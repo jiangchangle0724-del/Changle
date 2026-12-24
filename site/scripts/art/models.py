@@ -299,19 +299,39 @@ def freeze():
     ball(0.295, (0.03, 0.02, 1.40), m=mat("core", "#3a4a86", rough=0.5, metal=0.4))
 
 def wheel():
-    cols = ["pink", "coral", "amber", "lemon", "lime", "jade", "cyan", "blue", "violet", "orchid"]; n = len(cols); R = 0.78
+    """命运转盘 as it is in the game (src/games/wheel/world.ts): lacquer and gold round it, bulbs, a toy on every slice, 骰子团子 on the hub"""
+    import wheel as W3  # (the toys on its slices: wheel.py)
+    cols = ["#ff5a4d", "#ff8a2b", "#ffcb1f", "#94dc1c", "#1fd18b", "#1eaeff", "#7d74ff", "#e14ff0"]; n = len(cols); R = 0.70; Z = 0.98
+    off = 0.36  # (of a slice: the flapper beside a peg, and no toy under it)
+    gold = lambda: mat("gold", "#ffc04a", rough=0.16, metal=0.95, coat=0.5, sss=0)
     with Collect() as c:
+        g = gold(); lac = mat("lac", "#33189a", rough=0.42, coat=0.22, sss=0, spec=0.3)
         for i, col in enumerate(cols):
-            a0, a1 = 2 * math.pi * i / n, 2 * math.pi * (i + 1) / n; pts = [(0, 0)] + [(R * math.cos(a0 + (a1 - a0) * k / 14), R * math.sin(a0 + (a1 - a0) * k / 14)) for k in range(15)]
-            shape(pts, 0.10, 0.012, m=mat("seg" + col, col, rough=0.25, coat=0.9))
-        torus(R + 0.03, 0.065, m=mat("rim", "#f7f5ff", rough=0.15, coat=1)); 
-        for i in range(n): a = 2 * math.pi * i / n; ball(0.034, ((R + 0.03) * math.cos(a), (R + 0.03) * math.sin(a), 0.068), m=mat("peg", "gold", rough=0.15, metal=0.9, coat=0.5, sss=0))
-        cyl(0.17, 0.16, (0, 0, 0.05), b=0.05, m=INK()); ball(0.085, (0, 0, 0.14), (1, 1, 0.6), mat("hub", "gold", rough=0.15, metal=0.9, coat=0.5, sss=0))
-    g = group(c.objs, (0, 0, 0.98), (74, 0, 0)); g.rotation_euler = (Matrix.Rotation(math.radians(72), 4, "X") @ Matrix.Rotation(math.radians(8), 4, "Z")).to_euler()
-    shape([(-0.10, 0.12), (0.10, 0.12), (0, -0.13)], 0.09, 0.03, (0, -0.16, 1.88), (72, 0, 0), mat("ptr", "#ff4d6d", rough=0.18, coat=1))
-    st = mat("stand", "blue", rough=0.28, coat=0.9)
-    for s in (-1, 1): capsule((s * 0.10, 0.18, 0.92), (s * 0.50, 0.24, 0.05), 0.055, st)
-    box((1.22, 0.34, 0.09), (0, 0.20, 0.05), r=0.044, m=st)
+            # (the first slice's middle is at the top, and they go round the way the hands of a clock do)
+            a0, a1 = math.pi / 2 - 2 * math.pi * (i + off - 0.5) / n, math.pi / 2 - 2 * math.pi * (i + off + 0.5) / n
+            shape([(0, 0)] + [(R * math.cos(a0 + (a1 - a0) * k / 16), R * math.sin(a0 + (a1 - a0) * k / 16)) for k in range(17)], 0.10, 0.008, m=mat("seg%d" % i, col, rough=0.40, coat=0.30, spec=0.3))
+            capsule((0.1 * math.cos(a0), 0.1 * math.sin(a0), 0.055), (R * math.cos(a0), R * math.sin(a0), 0.055), 0.0095, g); ball(0.026, ((R - 0.02) * math.cos(a0), (R - 0.02) * math.sin(a0), 0.075), m=g, seg=20)
+        lathe(round_profile([(0.725, -0.06), (0.725, 0.075), (0.885, 0.075), (0.885, -0.06)], 0.03), lac, 128)
+        for r in (0.722, 0.890): torus(r, 0.0195, (0, 0, 0.066), m=g, seg=128)
+        lit = mat("bulb", "#fff3cf", rough=0.2, coat=0.6, sss=0, emit=2.4)
+        for i in range(16): a = 2 * math.pi * (i + 0.5) / 16; ball(0.031, (0.806 * math.cos(a), 0.806 * math.sin(a), 0.082), m=lit, seg=18)
+    tilt = math.radians(76); g3 = group(c.objs); g3.rotation_euler = (tilt, 0, 0); g3.location = (0, 0, Z)
+    # what each slice is for, standing on it with its head to the rim
+    for i, t in enumerate(("star", "truth", "sing", "gift", "safe", "animal", "dare", "photo")):
+        with Collect() as k: W3.TOYS[t]()
+        a = 2 * math.pi * (i + off) / n; e = group([o for o in k.objs if o.parent is None]); s = 0.172
+        up = Matrix.Rotation(tilt - math.pi / 2, 4, "X") @ Matrix.Rotation(a, 4, "Y")
+        e.matrix_world = Matrix.Translation((0, 0, Z)) @ up @ Matrix.Translation((0, -0.13, 0.335)) @ Matrix.Scale(s, 4)
+    with Collect() as k: dumpling((0, 0, 0), 0.40, arms="none")
+    e = group([o for o in k.objs if o.parent is None]); e.matrix_world = Matrix.Translation((0, 0, Z)) @ Matrix.Rotation(tilt - math.pi / 2, 4, "X") @ Matrix.Translation((0, -0.16, -0.235))
+    # the flapper: a white drop with a gold edge, hanging from a red gem
+    drop = lambda w, h: [(w * math.sin(t) * (1 if math.cos(t) > 0 else (1 + math.cos(t)) ** 0.55), h * (math.cos(t) if math.cos(t) > 0 else 2.1 * math.cos(t))) for t in np.linspace(0, 2 * math.pi, 49)[:-1]]
+    with Collect() as k:
+        shape(drop(0.135, 0.135)[::-1], 0.07, 0.022, m=gold()); shape(drop(0.108, 0.108)[::-1], 0.10, 0.03, (0, 0.004, 0.012), m=mat("flap", "#fbf8ff", rough=0.2, coat=1, sss=0.15)); ball(0.042, (0, 0.035, 0.065), (1, 1, 0.6), mat("gem", "#ff2f6d", rough=0.08, coat=1, emit=0.25))
+    e = group(k.objs); e.matrix_world = Matrix.Translation((0, 0, Z)) @ Matrix.Rotation(tilt, 4, "X") @ Matrix.Translation((0, 0.86, 0.17))
+    # what it stands on
+    st = mat("stand", "#4526b8", rough=0.36, coat=0.4, sss=0)
+    box((1.18, 0.60, 0.20), (0, 0.0, 0.10), r=0.09, m=st, seg=10); box((1.205, 0.625, 0.03), (0, 0.0, 0.10), r=0.014, m=gold())
 
 def fedora(col="ink", band="periwinkle"):
     m = mat("hat", col, rough=0.55, coat=0.25, sss=0)
@@ -628,8 +648,48 @@ def _lantern():
         text("福", 1.05, 0.02, (0, -0.655, 0.86), (90, 0, 0), mat("fu", "#ffd86b", rough=0.25, metal=0.4, coat=0.8, sss=0, emit=0.5), SERIF, b=0.006)
     group(c.objs, (0, 0, 0.04))
 
+def vip():
+    # 骰子团子 in a gold crown, on a cushion: a member's place at the table (changle.ca/member)
+    from undercover import w_crown
+    red = mat("cush", "#7a4dff", rough=0.42, coat=0.35, sss=0.1); trim = mat("cusht", "gold", rough=0.2, metal=0.85, coat=0.5, sss=0)
+    box((1.72, 1.50, 0.34), (0, 0.02, 0.17), r=0.17, m=red, seg=12)
+    tube([(0.80 * math.copysign(abs(math.cos(t)) ** 0.45, math.cos(t)), 0.02 + 0.69 * math.copysign(abs(math.sin(t)) ** 0.45, math.sin(t)), 0.17) for t in [2 * math.pi * i / 72 for i in range(73)]], 0.028, trim)
+    for x in (-1, 1):
+        for y in (-1, 1): ball(0.075, (0.82 * x, 0.02 + 0.71 * y, 0.17), m=trim)
+    with Collect() as c:
+        dumpling(arms="cheer", mood="happy"); w_crown()
+    group([o for o in c.objs if o.parent is None], (0, 0, 0.29), (0, 0, 0), 0.98)
+    for x, z, k in ((-1.02, 1.72, 0.13), (1.04, 1.40, 0.10), (0.92, 0.72, 0.07)): shape(star(k, k * 0.42), 0.05, 0.015, (x, -0.10, z), (90, 0, 0), mat("sp%.1f" % z, "gold", rough=0.2, metal=0.6, coat=0.6, sss=0))
+
+
+def peaks():
+    # 见山 (jian.changle.ca): a mountain painted blue and green, the moon behind it and mist round its foot
+    rock = mat("rock", "#ffffff", rough=0.28, coat=0.9, sss=0.04); nt = rock.node_tree
+    tc = nt.nodes.new("ShaderNodeTexCoord"); sep = nt.nodes.new("ShaderNodeSeparateXYZ"); half = nt.nodes.new("ShaderNodeMath"); ramp = nt.nodes.new("ShaderNodeValToRGB"); e = ramp.color_ramp.elements
+    for k, (at, col) in enumerate(((0.10, "#e8963f"), (0.25, "#35c98a"), (0.55, "#0d9c98"), (0.88, "#2456e0"))):
+        el = e[k] if k < 2 else e.new(at); el.position = at; el.color = srgb(col)
+    half.operation = "MULTIPLY"; half.inputs[1].default_value = 0.6
+    for a, b in ((tc.outputs["Object"], sep.inputs[0]), (sep.outputs["Z"], half.inputs[0]), (half.outputs[0], ramp.inputs[0]), (ramp.outputs[0], nt.nodes["Principled BSDF"].inputs["Base Color"])): nt.links.new(a, b)
+    def hill(X, Y, Z):
+        d = None
+        for x, y, h, foot, tip, lean in ((-0.12, 0.12, 1.36, 0.62, 0.20, 0.05), (0.50, 0.02, 0.92, 0.50, 0.17, 0.06), (-0.66, -0.02, 0.76, 0.44, 0.16, -0.03), (0.16, -0.26, 0.42, 0.36, 0.15, 0.0)):
+            q = sd_cap(X, Y, Z, (x, y, 0.0), (x + lean, y, h), foot, tip) + 0.020 * np.sin(np.arctan2(Y - y, X - x) * 6 + x * 9) * np.clip(Z / h, 0, 1) * np.clip(1.25 - 1.45 * Z / h, 0, 1)
+            d = q if d is None else smin(d, q, 0.13)
+        return smax(d, -Z, 0.04)
+    moon = ball(0.33, (0.37, 0.75, 1.30), m=mat("moon", "#ffdf8a", rough=0.32, coat=0.8, sss=0.2, emit=0.5))
+    hills = sdf_mesh(hill, (-1.2, -0.75, -0.05), (1.15, 0.85, 1.66), 160, rock)
+    def mist(X, Y, Z):
+        d = None
+        for x, y, z, r in ((-1.02, -0.36, 0.15, 0.15), (-0.74, -0.54, 0.22, 0.22), (-0.42, -0.66, 0.17, 0.17), (-0.12, -0.72, 0.13, 0.13), (0.18, -0.72, 0.13, 0.13), (0.46, -0.66, 0.19, 0.19), (0.78, -0.52, 0.27, 0.25), (1.06, -0.34, 0.17, 0.17)):
+            q = np.sqrt((X - x) ** 2 + (Y - y) ** 2 + (Z - z) ** 2) - r; d = q if d is None else smin(d, q, 0.13)
+        return smax(d, 0.02 - Z, 0.05)
+    fog = sdf_mesh(mist, (-1.3, -1.0, -0.02), (1.4, 0.0, 0.66), 170, mat("fog", "#ffffff", rough=0.36, coat=0.55, sss=0.3))
+    # as wide as the toys beside it on the Tools tab
+    return group([moon, hills, fog], scale=0.8)
+
+
 GAMES = dict(truth=(truth, "pink"), rogue=(rogue, "coral"), trip=(trip, "vermilion"), superlatives=(superlatives, "tangerine"), king=(king, "amber"), drama=(drama, "honey"), postit=(postit, "lemon"), limbo=(limbo, "lime"), prompts=(prompts, "mint"), euchre=(euchre, "jade"), dice=(dice, "aqua"), freeze=(freeze, "cyan"), wheel=(wheel, "blue"), undercover=(undercover, "periwinkle"), straightface=(straightface, "#9d7bff"), tune=(tune, "violet"), punchline=(punchline, "orchid"), draw=(draw, "rose"), dj=(dj, "#ff5ad8"), hide=(hide, "green"), dance=(dance, "#8f7bff"), hangon=(hangon, "#ff9f43"), lastcard=(lastcard, "#d36cff"))
-TOOLS = dict(when=(calendar, "#ff5a6e"), go=(go, "amber"), eat=(bowl, "coral"), tuan=(shop, "#ff4d6d"), split=(split, "pink"), currency=(currency, "gold"), clock=(clock, "cyan"), price=(scale, "jade"), wish=(jar, "lemon"), tip=(beer, "amber"), join=(stool, "#ff4d6d"), finance=(abacus, "violet"), nye=(nye, "gold"), cny=(lantern, "#ff2f3f"))
+TOOLS = dict(when=(calendar, "#ff5a6e"), go=(go, "amber"), eat=(bowl, "coral"), tuan=(shop, "#ff4d6d"), split=(split, "pink"), currency=(currency, "gold"), clock=(clock, "cyan"), price=(scale, "jade"), wish=(jar, "lemon"), tip=(beer, "amber"), join=(stool, "#ff4d6d"), finance=(abacus, "violet"), jian=(peaks, "jade"), nye=(nye, "gold"), cny=(lantern, "#ff2f3f"), vip=(vip, "gold"))
 ALL = {**GAMES, **TOOLS}
 
 def cloche():

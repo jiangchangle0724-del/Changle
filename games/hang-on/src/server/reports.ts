@@ -9,8 +9,8 @@
  */
 import type { GameMode } from '../physics/world';
 
-export type ReportKind = 'error' | 'rejection' | 'freeze' | 'offline' | 'webgl' | 'killed';
-const KINDS: readonly ReportKind[] = ['error', 'rejection', 'freeze', 'offline', 'webgl', 'killed'];
+export type ReportKind = 'error' | 'rejection' | 'freeze' | 'offline' | 'webgl' | 'killed' | 'stuck';
+const KINDS: readonly ReportKind[] = ['error', 'rejection', 'freeze', 'offline', 'webgl', 'killed', 'stuck'];
 /** tv：电视局的大屏；phone：手机局房主的手机；pad：电视局的手柄；padview：手机局里别人的手机（手柄加画面）。 */
 export type ReportScreen = 'tv' | 'phone' | 'pad' | 'padview';
 const SCREENS: readonly ReportScreen[] = ['tv', 'phone', 'pad', 'padview'];
@@ -116,7 +116,7 @@ export function readReport(body: unknown): ReportIn | null {
   if (typeof b.ms === 'number' && Number.isFinite(b.ms) && b.ms > 0) out.ms = Math.min(3_600_000, Math.round(b.ms));
   const phase = PHASES.find((p) => p === b.phase);
   if (phase) out.phase = phase;
-  if (typeof b.level === 'string' && /^[a-z]{2,12}-\d{2}$/.test(b.level)) out.level = b.level;
+  if (typeof b.level === 'string' && /^[a-z]{2,12}-(?:\d{2,3}|[a-z]{2,12})$/.test(b.level)) out.level = b.level;
   if (typeof b.players === 'number' && Number.isInteger(b.players) && b.players >= 1 && b.players <= 12) out.players = b.players;
   const mode = MODES.find((m) => m === b.mode);
   if (mode) out.mode = mode;
@@ -172,6 +172,8 @@ export const topFrame = (stack: string | undefined): string =>
 export function signature(r: ReportIn): string {
   if (r.kind === 'freeze' || r.kind === 'webgl' || r.kind === 'killed') return `${r.kind}|${r.screen}|${r.phase ?? '-'}`;
   if (r.kind === 'offline') return `offline|${r.screen}`;
+  // 卡住了自己回检查点：同一关、同一块地方（话的开头，一百像素一格）算一种
+  if (r.kind === 'stuck') return `stuck|${r.level ?? '-'}|${r.msg.split(' ')[0]}`;
   const file = topFrame(r.stack)
     .replace(/:\d+(:\d+)?$/, '')
     .replace(/-[\w-]{8}\.js$/, '.js');

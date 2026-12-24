@@ -4,12 +4,15 @@
  *   /                 home (party)          /g/<slug>          a game's card, over home
  *   /tools, /wish     the other home tabs   /g/<slug>/play     the game, on one phone (?c=: a link
  *   /tools/<tool>     a tool on its page                         of the game's own, 猜歌名's challenges)
- *                     (currency, clock, price)
+ *                     (currency, clock, price; ?t=&c=… : a time or a sum someone sent)
  *   /games/<id>       games for an occasion
+ *   /wish/<number>    the wish jar with that wish's star out   /wish/new: with a paper to write on
  *   /tools/finance    心里有数 · MoneyLens, which lives at money.changle.ca: the way in from there
  *                     (?handoff=<nonce>, tools/Finance.tsx)
+ *   /tools/jian       见山 · Worth the Climb, at jian.changle.ca: the way in for a member who wants Claude to write there (tools/Jian.tsx)
  *   /t/<CODE>         an online table       /tv, /tv/<CODE>    the big screen (?g=<slug>)
- *   /me, /me/friends, /admin, /u/<id>, /chat/<id>             accounts (/me/figure: the 3D figure's prototype;
+ *   /me, /me/friends, /admin, /u/<id>, /chat/<id>             accounts (/me/toy: making your 公仔;
+ *                                                             /me/figure: the lifelike figure before it, unlinked;
  *                                                             /me/email-cancel#<link>: cancels a waiting 换邮箱;
  *                                                             /me/delete-cancel#<link>: a waiting deletion)
  *   /dj               the DJ booth's speaker (a big screen)    /dj/test           its sound check
@@ -18,6 +21,8 @@
  *   /split, /split/<id>   两清: the ledgers on this phone, and one of them (its card is on the Tools tab)
  *   /member           membership: what members get, the prices, your free uses left (docs/membership.md)
  *   /settings, /login open that sheet over home (the address then goes back to /)
+ *   /en/…, /zh/…      the same page in one language, whatever the phone's (`inTongues`): what search
+ *                     engines list, as a page whose language depends on the reader is read by them in one only
  *
  * Links from before (changle.ca/#/g/truth, /#/r/ABCD, /#/tv/ABCD) are rewritten on arrival, so
  * every link ever shared, and 到此一游's own links, still land in the right place.
@@ -29,32 +34,44 @@
 import { useEffect, useRef, useState } from "react";
 import { GAMES, GAME_BY_ID, isGameId, type GameId } from "./games/registry";
 import type { HomeTab } from "./home/Home";
-import type { Lang } from "./i18n";
-import { TOOLS, isToolId, type ToolId } from "./tools/ids";
+import { bare, langIn, type Lang } from "./i18n";
+import { isToolId, type ToolId } from "./tools/ids";
 
 // The router needs only these names. Intros, search copy and game lists load with CollectionPage.
 export const COLLECTION_TITLES = {
   nianhui: { zh: "年会和团建游戏", en: "Office party games" },
-  family: { zh: "全家一起玩", en: "Games for the whole family" },
+  family: { zh: "全家一起玩", en: "Family games" },
   drinking: { zh: "酒桌游戏", en: "Drinking games" },
   icebreaker: { zh: "破冰游戏", en: "Icebreakers" },
 };
 export type CollectionId = keyof typeof COLLECTION_TITLES;
 const isCollectionId = (s: string): s is CollectionId => Object.prototype.hasOwnProperty.call(COLLECTION_TITLES, s);
 
+/** a desk of the back office (account/AdminPage.tsx) */
+export type AdminDesk = "now" | "numbers" | "content" | "members" | "settings";
+
 export type Route =
-  | { kind: "home"; tab: HomeTab; game?: GameId; open?: "settings" | "login" }
+  /** `wish`: one wish's own address, on the wish tab, or a new one to write */
+  | { kind: "home"; tab: HomeTab; game?: GameId; open?: "settings" | "login"; wish?: number | "new" }
   | { kind: "game"; id: GameId; c?: string }
-  | { kind: "tool"; id: ToolId }
+  /** `q`: what a link sent round carries (a time and its cities; an amount), as the address has it */
+  | { kind: "tool"; id: ToolId; q?: string }
   | { kind: "collection"; id: CollectionId }
   /** 心里有数 · MoneyLens's page here (tools/Finance.tsx). `handoff`: the nonce money.changle.ca sent the browser with, to get a code for. */
   | { kind: "finance"; handoff?: string }
+  /** the same for 见山 · Worth the Climb (tools/Jian.tsx), sent by jian.changle.ca */
+  | { kind: "jian"; handoff?: string }
   | { kind: "room"; code: string }
   | { kind: "me"; tab?: "friends" }
   | { kind: "figure" }
+  /** making your 公仔 */
+  | { kind: "toy" }
   | { kind: "emailCancel" }
+  /** a page of its own to sign in on. `next`: where they were going (a tool's door sent them) */
+  | { kind: "signin"; next?: string }
+  | { kind: "privacy" | "terms" }
   | { kind: "deleteCancel" }
-  | { kind: "admin" }
+  | { kind: "admin"; /** where it leads once it's open: another tool's own page for the owner */ next?: string; desk?: AdminDesk }
   /** `paid`: the Checkout session Stripe sent the buyer back with (worker/stripe.ts) */
   | { kind: "member"; paid?: string }
   | { kind: "user"; id: string }
@@ -69,11 +86,24 @@ export type Route =
 export type HistoryMark = {
   /** an entry this site added itself, so its ‹ can go back to the page before */
   inSite?: boolean;
+  /** a place of the bar at the bottom, opened on top of the games (goPlace) */
+  door?: boolean;
   /** an open sheet's entry (components/Sheet.tsx): the back button closes the sheet */
   sheet?: string;
 };
 
 const BY_SLUG = new Map(GAMES.map((g) => [g.slug, g.id]));
+
+/** An address a link names, when it's a page of ours: never another site, whatever it says (null). */
+export function ours(address: string): string | null {
+  if (!/^\/(?![/\\])/.test(address) || address.length > 300) return null;
+  try {
+    const u = new URL(address, "https://changle.ca");
+    return u.origin === "https://changle.ca" && !u.pathname.startsWith("//") ? u.pathname + u.search : null;
+  } catch {
+    return null;
+  }
+}
 
 /** A game from its address, or from its old id (the links before slugs used ids). */
 export function gameFrom(s: string): GameId | undefined {
@@ -97,21 +127,36 @@ export function homeSeason(now: Date) {
   if (date >= 1220 || date === 101) return "nye";
   if (now.getFullYear() === 2027 && date >= 120 && date <= 220) return "cny";
 }
+/** Days from today to the day itself, the New Year's or the Lunar New Year's: 1 means tonight, 0 or less that it has come. */
+export const daysTo = (season: "nye" | "cny", now: Date) => Math.round(((season === "cny" ? Date.UTC(2027, 1, 6) : Date.UTC(now.getFullYear() + (now.getMonth() ? 1 : 0), 0, 1)) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86_400_000);
 const USER = "(u[a-z0-9]{6,20})";
 const TABLE = "([A-Za-z0-9]{1,8})";
 
+/** What of an address's query is a tool's own: one-letter names, plain values. Everything else (from=, utm_…) goes. */
+function toolQuery(search: string) {
+  const own: string[] = [];
+  new URLSearchParams(search).forEach((v, k) => /^[a-z]$/.test(k) && /^[A-Za-z0-9.,_~-]{1,300}$/.test(v) && own.push(`${k}=${v}`));
+  return own.join("&");
+}
+
 export function parse(pathname: string, search = ""): Route {
-  const p = pathname.replace(/\/+$/, "") || "/";
+  const p = bare(pathname).replace(/\/+$/, "") || "/";
   let m: RegExpExecArray | null;
   if (p === "/") return { kind: "home", tab: "party" };
   if ((m = /^\/(nye|cny)(\/tv)?$/.exec(p))) return { kind: m[1] as "nye" | "cny", tv: !!m[2] };
   if (p === "/tools" || p === "/wish") return { kind: "home", tab: p.slice(1) as HomeTab };
-  if (p === "/tools/finance") {
+  // (a full stop a chat took for part of the link does no harm; one that has no number is the jar)
+  if ((m = /^\/wish\/(new|[1-9]\d{0,8})?/.exec(p))) return { kind: "home", tab: "wish", ...(m[1] ? { wish: Number(m[1]) || "new" } : {}) };
+  if (p === "/tools/finance" || p === "/tools/jian") {
+    const kind = p === "/tools/jian" ? "jian" : "finance";
     const h = new URLSearchParams(search).get("handoff");
     // (kept in the address while the page is up, so that it is still there after a sheet closes; only what could be a nonce is kept)
-    return h && /^[A-Za-z0-9_-]{20,64}$/.test(h) ? { kind: "finance", handoff: h } : { kind: "finance" };
+    return h && /^[A-Za-z0-9_-]{20,64}$/.test(h) ? { kind, handoff: h } : { kind };
   }
-  if ((m = /^\/tools\/([a-z]+)$/.exec(p)) && isToolId(m[1])) return { kind: "tool", id: m[1] };
+  if ((m = /^\/tools\/([a-z]+)$/.exec(p)) && isToolId(m[1])) {
+    const q = toolQuery(search);
+    return q ? { kind: "tool", id: m[1], q } : { kind: "tool", id: m[1] };
+  }
   if ((m = /^\/games\/([a-z]+)$/.exec(p)) && isCollectionId(m[1])) return { kind: "collection", id: m[1] };
   if (p === "/settings") return { kind: "home", tab: "party", open: "settings" };
   if (p === "/login") return { kind: "home", tab: "party", open: "login" };
@@ -125,7 +170,7 @@ export function parse(pathname: string, search = ""): Route {
       if (m[2] && g.stage) return { kind: "home", tab: "party", game: id };
       if (m[2] && g.ready) {
         const c = new URLSearchParams(search).get("c");
-        return c && /^[A-Za-z0-9_-]{1,1600}$/.test(c) ? { kind: "game", id, c } : { kind: "game", id };
+        return c && /^[A-Za-z0-9_-]{1,2400}$/.test(c) ? { kind: "game", id, c } : { kind: "game", id };
       }
       // (a hidden game has no card: only its own /play address opens it, nothing else is a page)
       if (!g.hidden) return { kind: "home", tab: "party", game: id };
@@ -133,11 +178,22 @@ export function parse(pathname: string, search = ""): Route {
   }
   if ((m = new RegExp(`^/t/${TABLE}$`).exec(p))) return { kind: "room", code: m[1].toUpperCase() };
   if (p === "/me") return { kind: "me" };
+  if (p === "/privacy" || p === "/terms") return { kind: p.slice(1) as "privacy" | "terms" };
+  if (p === "/signin") {
+    const next = ours(new URLSearchParams(search).get("next") ?? "");
+    return { kind: "signin", ...(next ? { next } : {}) };
+  }
   if (p === "/me/friends") return { kind: "me", tab: "friends" };
   if (p === "/me/figure") return { kind: "figure" };
+  if (p === "/me/toy") return { kind: "toy" };
   if (p === "/me/email-cancel") return { kind: "emailCancel" };
   if (p === "/me/delete-cancel") return { kind: "deleteCancel" };
-  if (p === "/admin") return { kind: "admin" };
+  if (p === "/admin") {
+    const q = new URLSearchParams(search);
+    const next = q.get("next") ?? "";
+    const desk = q.get("desk") ?? "";
+    return { kind: "admin", ...(/^\/(tuan|go)\/[\w/-]*$/.test(next) ? { next } : {}), ...(/^(numbers|content|members|settings)$/.test(desk) ? { desk: desk as AdminDesk } : {}) };
+  }
   if (p === "/member") {
     const paid = new URLSearchParams(search).get("paid");
     return paid && /^cs_(test|live)_\w{10,200}$/.test(paid) ? { kind: "member", paid } : { kind: "member" };
@@ -162,13 +218,14 @@ export function parse(pathname: string, search = ""): Route {
 export function pathOf(r: Route): string {
   switch (r.kind) {
     case "home":
-      return r.game ? `/g/${GAME_BY_ID[r.game].slug}` : r.tab === "party" ? "/" : `/${r.tab}`;
+      return r.game ? `/g/${GAME_BY_ID[r.game].slug}` : r.tab === "party" ? "/" : `/${r.tab}${r.wish ? `/${r.wish}` : ""}`;
     case "game":
       return `/g/${GAME_BY_ID[r.id].slug}/play${r.c ? `?c=${r.c}` : ""}`;
     case "tool":
-      return `/tools/${r.id}`;
+      return `/tools/${r.id}${r.q ? `?${r.q}` : ""}`;
     case "finance":
-      return `/tools/finance${r.handoff ? `?handoff=${r.handoff}` : ""}`;
+    case "jian":
+      return `/tools/${r.kind}${r.handoff ? `?handoff=${r.handoff}` : ""}`;
     case "collection":
       return `/games/${r.id}`;
     case "room":
@@ -177,12 +234,19 @@ export function pathOf(r: Route): string {
       return r.tab === "friends" ? "/me/friends" : "/me";
     case "figure":
       return "/me/figure";
+    case "toy":
+      return "/me/toy";
     case "emailCancel":
       return "/me/email-cancel";
+    case "signin":
+      return r.next ? `/signin?next=${encodeURIComponent(r.next)}` : "/signin";
+    case "privacy":
+    case "terms":
+      return `/${r.kind}`;
     case "deleteCancel":
       return "/me/delete-cancel";
     case "admin":
-      return "/admin";
+      return r.next ? `/admin?next=${r.next}` : r.desk && r.desk !== "now" ? `/admin?desk=${r.desk}` : "/admin";
     case "member":
       return r.paid ? `/member?paid=${r.paid}` : "/member";
     case "user":
@@ -203,6 +267,10 @@ export function pathOf(r: Route): string {
       return `/dev/show${r.search}`;
   }
 }
+
+/** The pages that also have an address in each language (scripts/postbuild.ts writes them). */
+export const inTongues = (r: Route) => r.kind === "collection" || r.kind === "tool" || (r.kind === "home" && r.tab !== "wish" && !r.open) || ((r.kind === "nye" || r.kind === "cny") && !r.tv) || (r.kind === "split" && !r.id);
+export const pathIn = (lang: Lang, r: Route) => `/${lang}${pathOf(r).replace(/^\/$/, "")}`;
 
 /** The address an old #-link stands for, or null when the hash isn't one. #/g/<id> opened the game itself. */
 export function fromLegacyHash(hash: string): string | null {
@@ -231,59 +299,27 @@ export function fromLegacyHash(hash: string): string | null {
   return "/";
 }
 
-const SITE = "开席 Lazy Susan";
+export const SITE = "开席 Lazy Susan";
+export const named = (name: string) => `${name} · ${SITE}`;
 
-/** The tab's title for a page (the per-game pages built by scripts/postbuild.ts use the same words). */
-export function titleOf(r: Route, lang: Lang): string {
+/** The tab's title for the front door, a game, a table and the big screen. The other pages': titles.ts, which comes with them. */
+export function titleHere(r: Route, lang: Lang): string | undefined {
   const zh = lang === "zh";
-  const named = (a: string, b: string) => `${zh ? a : b} · ${SITE}`;
   switch (r.kind) {
     case "home":
       if (r.game) return gameTitle(r.game);
-      if (r.tab === "tools") return named("工具", "Tools");
-      if (r.tab === "wish") return named("心愿单", "Wishlist");
-      return SITE;
+      return r.tab === "tools" ? named(zh ? "工具" : "Tools") : r.tab === "wish" ? named(zh ? "许愿罐" : "The Wish Jar") : SITE;
     case "game":
       return gameTitle(r.id);
-    case "tool":
-      return named(TOOLS[r.id].zh, TOOLS[r.id].en);
-    case "collection":
-      return named(COLLECTION_TITLES[r.id].zh, COLLECTION_TITLES[r.id].en);
-    case "finance":
-      return named("心里有数", "MoneyLens");
     case "room":
-      return named(`桌号 ${r.code}`, `Table ${r.code}`);
+      return named(`${zh ? "桌号" : "Table"} ${r.code}`);
     case "tv":
-      return r.game === "dj" ? named("打碟", "DJ Booth") : named("大屏幕", "Big screen");
-    case "djtest":
-      return named("打碟试音", "DJ Booth sound check");
-    case "cny":
-      return named("年夜饭游戏包", "Lunar New Year games");
-    case "nye":
-      return named("跨年夜", "New Year's Eve");
-    case "split":
-      return named("两清", "All Square");
-    case "me":
-    case "admin":
-      return named("我的", "Me");
-    case "member":
-      return named("会员", "Membership");
-    case "figure":
-      return named("3D 小人", "3D figure");
-    case "emailCancel":
-      return named("取消换邮箱", "Cancel email change");
-    case "deleteCancel":
-      return named("取消删号", "Cancel account deletion");
-    case "user":
-      return named("主页", "Profile");
-    case "chat":
-      return named("聊天", "Chat");
-    case "dev":
-      return SITE;
+      return named(r.game === "dj" ? (zh ? "打碟" : "DJ Booth") : zh ? "大屏幕" : "Big screen");
   }
 }
 
-export const gameTitle = (id: GameId) => `${GAME_BY_ID[id].name.zh} ${GAME_BY_ID[id].name.en} · ${SITE}`;
+/** (the per-game pages built by scripts/postbuild.ts use the same words) */
+export const gameTitle = (id: GameId) => named(`${GAME_BY_ID[id].name.zh} ${GAME_BY_ID[id].name.en}`);
 
 // ---------- moving between pages ----------
 
@@ -423,6 +459,23 @@ export function navigate(path: string, replace = false) {
 export const go = (r: Route, replace = false) => navigate(pathOf(r), replace);
 
 /**
+ * From one place of the bar at the bottom to another. The games are the front door: another place opens on top of them,
+ * and the others take turns there, so the phone's back button comes back to the games before it leaves the site.
+ */
+export function goPlace(r: Route) {
+  if (backs > 0) return;
+  const path = pathOf(r);
+  const { inSite = false, door } = (overlays.some((o) => o.pushed) || spare ? under : mark()) ?? {};
+  if (path === "/" && door) return goBackBy(closeAll() + 1);
+  goBackBy(closeAll());
+  settled(() => {
+    if (bare(window.location.pathname) === "/") window.history.pushState({ inSite: true, door: true } satisfies HistoryMark, "", path);
+    else window.history.replaceState({ inSite, door } satisfies HistoryMark, "", path);
+    window.dispatchEvent(new Event(NAV));
+  });
+}
+
+/**
  * One page back: the ‹ arrow, or closing a game's card. Never off the site: a page opened from
  * a link elsewhere goes home instead. A second tap while the first is on its way does nothing.
  */
@@ -453,7 +506,9 @@ function current(first = false): Route {
   if (stage) window.location.replace(stage);
   const r = parse(window.location.pathname, window.location.search);
   // the address as the site writes it: a game's old id, a trailing slash, a page that isn't one
-  const canonical = pathOf(r);
+  // (with its language in front for as long as it's read in that one)
+  const tongue = langIn(window.location.pathname);
+  const canonical = tongue && inTongues(r) && (first || document.documentElement.lang.startsWith(tongue)) ? pathIn(tongue, r) : pathOf(r);
   // (an invitation to one of 两清's ledgers carries its key after the #: that stays on while the address is tidied)
   if (canonical !== here()) window.history.replaceState(mark(), "", r.kind === "split" ? canonical + window.location.hash : canonical);
   return r;
@@ -488,7 +543,8 @@ export function useRoute() {
       const a = (e.target as Element | null)?.closest?.("a");
       if (!a || (a.target && a.target !== "_self") || a.hasAttribute("download")) return;
       const url = new URL(a.href, window.location.href);
-      if (url.origin !== window.location.origin || elsewhere(url.pathname)) return;
+      // (a page in one language is a file of its own, with more on it than the app's)
+      if (url.origin !== window.location.origin || elsewhere(url.pathname) || langIn(url.pathname)) return;
       e.preventDefault();
       navigate(fromLegacyHash(url.hash) ?? url.pathname + url.search);
     };

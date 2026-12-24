@@ -1,6 +1,6 @@
 // The parts every page of 跟一单 uses: the bar at the top, a sheet that rises from the bottom, a
 // stepper, a button that copies, a line that comes and goes, and a few small drawings.
-import type { ComponentChildren } from "preact";
+import { Fragment, type ComponentChildren } from "preact";
 import { kept } from "../kept";
 import { pushStep } from "../step";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -10,10 +10,13 @@ import type { Permit } from "../../engine/permits";
 import { BASE } from "../../base";
 import { dollars } from "../../engine/money";
 import type { Announcement } from "../../engine/announce";
-import type { Color } from "../../engine/look";
+import { backOn, isAway, type Away } from "../../engine/away";
+import { onlyRepeats, type Color } from "../../engine/look";
+import { dayWords } from "../../engine/slots";
 import { priceUnit, quantity, weighed, type ShopKind, type Unit } from "../../engine/types";
 import { allCarts, copyText } from "../api";
-import { asWritten, getLang, onLang, said, setLang, showWritten, t, translated, unitName, type Key } from "../i18n";
+import { underWay } from "../going";
+import { asWritten, getLang, onLang, said, setLang, showWritten, slotDayWords, t, translated, unitName, type Key } from "../i18n";
 import { mealText, type MealLine } from "../../engine/meal";
 import { GST_RATE, PST_RATE } from "../../engine/tax";
 
@@ -168,6 +171,24 @@ export const svg = (size: number, children: ComponentChildren, strokeWidth = 2.4
     {children}
   </svg>
 );
+/** A star: filled, or an outline. */
+export const IconStar = ({ size = 16, filled = true }: { size?: number; filled?: boolean }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill={filled ? "currentColor" : "none"} stroke="currentColor" stroke-width={2} stroke-linejoin="round" aria-hidden="true" focusable="false">
+    <path d="M12 3.6l2.5 5.2 5.7.8-4.1 4 1 5.7L12 16.6l-5.1 2.7 1-5.7-4.1-4 5.7-.8z" />
+  </svg>
+);
+
+/** A review's stars: as many filled as it gives, of five; said as "4 星". */
+export function Stars({ n, size = 14 }: { n: number; size?: number }) {
+  return (
+    <span class="stars" role="img" aria-label={t("starsLabel", { n })}>
+      {[1, 2, 3, 4, 5].map((at) => (
+        <IconStar key={at} size={size} filled={at <= n} />
+      ))}
+    </span>
+  );
+}
+
 export const IconCheck = ({ size = 20 }: IconProps) => svg(size, <path d="M5 12.5l4.5 4.5L19 7.5" />, 3);
 export const IconBack = ({ size = 20 }: IconProps) => svg(size, <path d="M14.5 5.5L8 12l6.5 6.5" />);
 export const IconClose = ({ size = 20 }: IconProps) => svg(size, <path d="M6 6l12 12M18 6L6 18" />);
@@ -221,12 +242,14 @@ export function Was({ price, compareAt, tag = false }: { price: number; compareA
   );
 }
 // (the tab bar's drawings: lines at rest; the page you're on fills its shape in, as a phone app's does)
-const IconHome = () =>
+/** its own front page, the shops: a stall under its awning (a house is changle.ca's, at the top left) */
+const IconShops = () =>
   svg(
     24,
     <>
-      <path class="tab-fill" d="M4 10.5L12 4l8 6.5V19a1.500 1.500 0 0 1-1.500 1.500H5.500A1.500 1.500 0 0 1 4 19z" />
-      <path class="tab-cut" d="M9.500 20.500V14h5v6.500" />
+      <path class="tab-fill" d="M5.500 11.500V19A1.500 1.500 0 0 0 7 20.500h10a1.500 1.500 0 0 0 1.500-1.500v-7.500" />
+      <path class="tab-fill" d="M3.800 9L5.500 4h13l1.700 5a2.730 2.730 0 0 1-5.460 0 2.730 2.730 0 0 1-5.480 0A2.730 2.730 0 0 1 3.800 9z" />
+      <path class="tab-cut" d="M9.750 20.500V16h4.500v4.500" />
     </>,
     2,
   );
@@ -253,15 +276,33 @@ const IconMe = () =>
  * those three pages only: a shop's, a group buy's and an order's page have their own way back, and
  * the cart bar at the bottom.
  */
-export function TabBar({ at }: { at: "home" | "cart" | "me" }) {
+/** A screen wide enough for a page's parts to stand beside each other (a buyer's: T99; 商家后台's: T84, T96). styles.css has the same widths. */
+export function useWide(from: 900 | 1200 = 900): boolean {
+  const wanted = `(min-width: ${from}px)`;
+  const [wide, setWide] = useState(() => matchMedia(wanted).matches);
+  useEffect(() => {
+    const query = matchMedia(wanted);
+    const again = () => setWide(query.matches);
+    query.addEventListener("change", again);
+    return () => query.removeEventListener("change", again);
+  }, []);
+  return wide;
+}
+
+type Place = "home" | "cart" | "me";
+export const TabBar = ({ at }: { at: Place }) => <Places at={at} class="tabbar" />;
+/** `at`: the one that's open, if any. */
+function Places({ at, class: kind }: { at?: Place; class: "tabbar" | "bar-places" }) {
   const carts = allCarts().length;
+  // (T113: what's under way is in the cart too. With nothing in the cart itself, a dot says there's something there)
+  const going = underWay();
   const tabs = [
-    { key: "home", href: `${BASE}/`, label: t("tabHome"), icon: <IconHome /> },
+    { key: "home", href: `${BASE}/`, label: t("tabHome"), icon: <IconShops /> },
     { key: "cart", href: `${BASE}/cart`, label: t("tabCart"), icon: <IconBag /> },
     { key: "me", href: `${BASE}/me`, label: t("tabMe"), icon: <IconMe /> },
   ] as const;
   return (
-    <nav class="tabbar" aria-label={t("tabsLabel")}>
+    <nav class={kind} aria-label={t("tabsLabel")}>
       {tabs.map((tab) => (
         <a key={tab.key} class="tabbar-tab" href={tab.href} aria-current={at === tab.key ? "page" : undefined}>
           <span class="tabbar-icon">
@@ -271,9 +312,11 @@ export function TabBar({ at }: { at: "home" | "cart" | "me" }) {
                 {carts}
               </span>
             )}
+            {tab.key === "cart" && !carts && going > 0 && <span class="tabbar-dot" aria-hidden="true" />}
           </span>
           <span>{tab.label}</span>
           {tab.key === "cart" && carts > 0 && <span class="hidden-words">{t("cartsN", { n: carts })}</span>}
+          {tab.key === "cart" && going > 0 && <span class="hidden-words">{t("goingN", { n: going })}</span>}
         </a>
       ))}
     </nav>
@@ -420,15 +463,35 @@ export function EmptyArt() {
   );
 }
 
+/** The way back to changle.ca's front page (lucide's house, as on the site). */
+const IconHouse = () =>
+  svg(
+    20,
+    <>
+      <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" />
+      <path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+    </>,
+  );
+
 /** The bar at the top: the mark and the tool's name (home), and the language. */
-export function TopBar() {
+/** Its name, and the other language; on a computer (T99) the app's places between them (`at`: the one that's open).
+ *  On the app's own places changle.ca's way out comes first, the same house and word at the top left as every game
+ *  and tool (Steve, 2026-12-22; site/src/ui/HallButton.tsx). A shop's page that somebody was sent keeps to the shop. */
+export function TopBar({ at }: { at?: Place }) {
   useLang();
   return (
     <header class="bar">
+      {at && (
+        <a class="bar-hall" href="/tools" aria-label={t("toHall")}>
+          <IconHouse />
+          <span>{t("hall")}</span>
+        </a>
+      )}
       <a class="bar-brand" href={`${BASE}/`}>
         <Mark size={28} />
         {t("brand")}
       </a>
+      <Places at={at} class="bar-places" />
       <LangSwitch />
     </header>
   );
@@ -795,6 +858,8 @@ export const permitLabels = {
   bees: "permitBees",
   organic: "permitOrganic",
   business: "permitBusiness",
+  liquor: "permitLiquor",
+  personal: "permitPersonal",
   cosmetic: "permitCosmetic",
   other: "permitOther",
 } as const satisfies Record<Permit, Key>;
@@ -829,13 +894,14 @@ export function Reach({ look, contact, heading: Heading = "h3" }: Pick<OrderPage
           )}
         </div>
       )}
-      {contact && <Copyable text={contact} label={t("copyContact")} />}
+      {contact && !(buttons && onlyRepeats(contact, look)) && <Copyable text={contact} label={t("copyContact")} />}
     </div>
   );
 }
 
 export function PayHow({ shop: { pays, pay }, heading: Heading = "h3" }: ShopFact) {
-  if (!pays?.ways.length && !pay) return null;
+  // (T109: with the money about to go, that a shop hasn't said how is worth saying)
+  if (!pays?.ways.length && !pay) return Heading ? null : <p class="hint">{t("payUnsaid")}</p>;
   // Only infer a payment address for an old, words-only shop.
   const payee = !pays?.ways.length && emailIn(pay);
   return (
@@ -969,6 +1035,8 @@ export const IconCalendar = ({ size = 18 }: IconProps) => svg(size, <path d="M5 
 
 /** A megaphone: 店铺公告. */
 export const IconHorn = ({ size = 18 }: IconProps) => svg(size, <path d="M4 10.5v3a1 1 0 0 0 1 1h2.5l7 4V5.5l-7 4H5a1 1 0 0 0-1 1zM18 9.5a4 4 0 0 1 0 5M8.5 14.5V19" />, 2);
+/** 休息几天 (T112): lucide's moon. */
+export const IconMoon = ({ size = 18 }: IconProps) => svg(size, <path d="M20.99 12.49a9 9 0 1 1-9.48-9.48 7 7 0 0 0 9.48 9.48z" />, 2);
 
 /** 文A: a text in another language. */
 export const IconTongues = ({ size = 18 }: IconProps) => svg(size, <path d="M3.500 6h9M8 4v2M10.500 6c-.8 3.200-3.200 6-6.500 7.500M5.500 9c1 2.200 3 3.800 5.500 4.700M12.500 20l4-9.500 4 9.500M13.800 17h5.400" />, 2);
@@ -1011,6 +1079,51 @@ export function Announce({ notice }: { notice: Announcement | null | undefined }
     <div class="announce" role="note" aria-label={t("announceLabel")}>
       <IconHorn />
       <Lines class="announce-words" text={notice.text} />
+    </div>
+  );
+}
+
+/** A sentence that breaks at its commas where it doesn't fit in a line, not in the middle of a day: "休息中，" / "周日 12月27日 10:00 开门". */
+export const Phrases = ({ text }: { text: string }) => (
+  <>
+    {(text.match(/.+?(?:[，。]|\. |$)/g) ?? [text]).map((part) => (
+      <Fragment key={part}>
+        <span class="phrase">{part.trimEnd()}</span>
+        {part.endsWith(" ") && " "}
+      </Fragment>
+    ))}
+  </>
+);
+
+/** 休息几天 (T112): a shop's days off in a line: "12月24日到26日休息", or that it's away now and when it's back. */
+export function awayWords(away: Away, now: number): string {
+  if (isAway(away, now)) return t("restNow", { day: dayWords(backOn(away), getLang()) });
+  if (away.from === away.until) return t("restOne", { day: dayWords(away.from, getLang()) });
+  // (the month once, where both are in it)
+  const [from, until] = [away.from, away.until].map((day) => slotDayWords(day, day).date);
+  return t("restRange", { from, until: away.from.slice(0, 7) === away.until.slice(0, 7) ? until.replace(/^(\d+月|[A-Z][a-z]+ )/, "") : until });
+}
+/** …and when it's back, where that isn't said in it. */
+export const backWords = (away: Away, now: number): string => (isAway(away, now) ? "" : t("restBack", { day: dayWords(backOn(away), getLang()) }));
+
+/**
+ * 休息几天 (T112): a shop's days off, at the top of its pages from two weeks before: that it's away and when it's back, or
+ * which days are coming; and what its people say about it.
+ */
+export function Rests({ away, now, more }: { away: Away | null | undefined; now: number; /** what that means where it stands */ more?: string }) {
+  if (!away) return null;
+  const back = backWords(away, now);
+  return (
+    <div class="rests" role="note" aria-label={t("restLabel")}>
+      <IconMoon />
+      <div class="rests-words">
+        <strong>
+          <Phrases text={awayWords(away, now)} />
+        </strong>
+        {back && <span>{back}</span>}
+        {away.say && <Lines class="rests-say" text={away.say} />}
+        {more && <span>{more}</span>}
+      </div>
     </div>
   );
 }

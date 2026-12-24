@@ -1,0 +1,83 @@
+/* A wish came true (TrueSheet.tsx, account/PerkNews.tsx): loaded only for someone it happened to. */
+.true {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  text-align: center;
+}
+.true-toy {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  width: 220px;
+  height: 188px;
+}
+.true-toy .ui-art {
+  width: 188px;
+}
+/* the light it stands in */
+.true-toy::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -40px;
+  background: repeating-conic-gradient(color-mix(in srgb, var(--gel-honey) 30%, transparent) 0 12deg, transparent 0 24deg);
+  mask-image: radial-gradient(closest-side, black 20%, transparent);
+}
+.true-confetti {
+  top: 44%;
+  left: 50%;
+}
+.true-lead {
+  color: var(--color-text-2);
+  font-weight: 700;
+  line-height: var(--leading);
+}
+.true-lead span {
+  display: block;
+  color: var(--color-text);
+  font-size: var(--text-lg);
+  font-weight: 800;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+/* (its glow would be cut off at the sheet's edges) */
+.true .btn {
+  box-shadow: none;
+}
+.true-gift {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  border-radius: var(--r-panel);
+  background: var(--color-surface);
+  text-align: left;
+}
+.true-gift p {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .true-toy::before {
+    animation: true-turn 24s linear infinite;
+  }
+  .true-toy .ui-art {
+    animation: true-in calc(var(--dur-emphasis) * 1.6) var(--ease-pop) backwards;
+  }
+}
+@keyframes true-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@keyframes true-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.5) rotate(-12deg);
+  }
+}

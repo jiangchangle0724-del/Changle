@@ -1,8 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Action, PenaltyEvent, RoomEvent, RoomView, ServerMsg, Stroke, StrokeOp } from "../shared/protocol";
-import { clearIntent, keepTablePid, saveLastRoom, saveName, screenId, tablePid } from "./config";
+import { clearIntent, isCode, keepTablePid, lastRoom, saveLastRoom, saveName, screenId, tablePid } from "./config";
 import { useAccount } from "../account/AccountContext";
+import { track } from "../lib/track";
 import { RoomSocket, type Status, type Stop } from "./socket";
+import { savedLook, saveLook } from "./table/look";
+import { isOver } from "./table/menu";
 
 /** The drawing on the board, kept outside React: points arrive many times a second. */
 export class StrokeStore {
@@ -89,7 +92,7 @@ const HOLD_MS = 6000;
  */
 const inGame = (a: Action) => a.a === "g" || (a.a === "spin" && a.scope !== "lobby");
 
-export function RoomProvider({ code, name, create, children, screen = false, game }: { code: string; name: string; create: boolean; children: ReactNode; screen?: boolean; game?: string }) {
+export function RoomProvider({ code, name, create, children, screen = false, game, onShow }: { code: string; name: string; create: boolean; children: ReactNode; screen?: boolean; game?: string; /** a big screen: somebody at that table scanned this one, to have their table on it */ onShow?: (code: string) => void }) {
   // (a phone the table recognised as a seat that dropped takes that seat's id: onMessage, adopt)
   const [me, setMe] = useState(() => (screen ? screenId() : tablePid(code)));
   const [status, setStatus] = useState<Status>("connecting");
@@ -106,6 +109,8 @@ export function RoomProvider({ code, name, create, children, screen = false, gam
   /** this phone took a dropped seat's id: say hello to the table as it, not as a new table */
   const adopted = useRef(false);
   const nameRef = useRef(name);
+  const show = useRef(onShow);
+  show.current = onShow;
   // events can arrive before React has rendered the room message just before them
   const roomRef = useRef<RoomView | null>(null);
   // Whether the screen is known to be current (socket.ts, onFresh). Right after the phone wakes
@@ -128,7 +133,7 @@ export function RoomProvider({ code, name, create, children, screen = false, gam
           return;
         case "event": {
           const e = m.e;
-          if (e.k === "penalty") setPens((q) => [...q, e].slice(-6));
+          if (e.k === "penalty" && !e.quiet) setPens((q) => [...q, e].slice(-6));
           if (e.k === "drank") setDrank((d) => ({ ...d, [e.pen]: [...(d[e.pen] ?? []), e.pid] }));
           for (const fn of listeners.current) fn(e);
           return;
@@ -146,6 +151,9 @@ export function RoomProvider({ code, name, create, children, screen = false, gam
           keepTablePid(code, m.pid);
           adopted.current = true;
           setMe(m.pid);
+          return;
+        case "show":
+          if (screen && isCode(m.code)) show.current?.(m.code);
           return;
       }
     },
@@ -222,7 +230,20 @@ export function RoomProvider({ code, name, create, children, screen = false, gam
     saveLastRoom(code);
     saveName(nameRef.current);
     clearIntent();
+    // (put away: this is when the way back to the table starts to count, config.ts lastRoom)
+    const away = () => document.hidden && lastRoom() && saveLastRoom(code);
+    document.addEventListener("visibilitychange", away);
+    return () => document.removeEventListener("visibilitychange", away);
   }, [seated, code]);
+  // asked to step away, or the table is over: nothing to come back to
+  useEffect(() => {
+    if (stopped?.kind === "error" && (stopped.code === "kicked" || stopped.code === "no-room")) saveLastRoom(null);
+  }, [stopped]);
+  // the first colour a table gives this phone is its own from then on
+  const color = room?.seats.find((s) => s.id === me)?.c;
+  useEffect(() => {
+    if (seated && color !== undefined && savedLook().c === undefined) saveLook({ c: color });
+  }, [seated, color]);
 
   const act = useCallback((a: Action) => {
     if (!fresh.current && inGame(a)) {
@@ -231,7 +252,15 @@ export function RoomProvider({ code, name, create, children, screen = false, gam
     }
     sock.current?.send({ t: "act", a });
   }, []);
-  const g = useCallback((x: string, rest: Record<string, unknown> = {}) => act({ a: "g", g: { x, ...rest } }), [act]);
+  const g = useCallback(
+    (x: string, rest: Record<string, unknown> = {}) => {
+      // 再来一局, from a game's last screen (打碟 counts its own)
+      const on = roomRef.current;
+      if ((x === "again" || x === "next") && on?.playing && on.playing !== "dj" && isOver(on.game)) track("again", on.playing, on.screens ? "tv" : "net");
+      act({ a: "g", g: { x, ...rest } });
+    },
+    [act],
+  );
   const stroke = useCallback(
     (op: StrokeOp) => {
       strokes.apply(op);

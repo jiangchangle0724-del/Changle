@@ -1,26 +1,28 @@
-import { Shuffle, SlidersHorizontal, SmilePlus } from "lucide-react";
+import { Shuffle, SlidersHorizontal } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { seatColor } from "../../account/Avatar";
 import { Choice } from "../../games/Setup";
 import { GAME_BY_ID } from "../../games/registry";
 import { haptic, sfx } from "../../lib/sfx";
 import { useYourTurn, Waiting } from "../../online/games/common";
 import { NetFrame } from "../../online/NetFrame";
-import { useReactionLabel } from "../../online/Overlays";
-import { SeatFace } from "../../online/People";
+import { useReactionLabel } from "../../online/reactions";
 import { useWatching } from "../../online/players";
-import { useRoom, useRoomEvent } from "../../online/RoomContext";
+import { useRoom } from "../../online/RoomContext";
+import { fetchFaces } from "../../online/table/Guest";
+import { FEELS } from "../../online/table/useCrowd";
 import { BOTS } from "../../shared/euchre";
-import { REACTIONS, type EuchreView } from "../../shared/protocol";
+import { REACTIONS, type EuchreView, type Reaction } from "../../shared/protocol";
 import { useStore } from "../../store";
 import { Button } from "../../ui/Button";
 import { Sheet } from "../../ui/Sheet";
 import "../../games/GameShell.css";
 import { useCoachOn } from "./coach";
 import { Finale } from "./Finale";
+import { lookOf, useShout } from "./people";
 import { EuchreRules } from "./Rules";
 import { seatOf } from "./scene";
-import { seen, type Layout, type Rel } from "./space";
+import { Body, tagAt } from "./Seat";
+import { beside, seen, type Layout, type Rel } from "./space";
 import { Table, type Who } from "./Board";
 
 /** The game is over: how long the last hand's points take to land before the end is shown. */
@@ -37,18 +39,14 @@ export function NetEuchre({ v, onLeave }: { v: EuchreView; onLeave: () => void }
     const pid = v.seats[seat]?.pid;
     if (!pid) return { name: BOTS[seat].name[lang], bot: BOTS[seat].id };
     const s = room?.seats.find((x) => x.id === pid);
-    return { name: pid === me ? (zh ? "你" : "You") : nameOf(pid), face: (size) => <SeatFace seat={s} size={size} />, mine: pid === me, away: s ? !s.on : false };
+    return { name: pid === me ? (zh ? "你" : "You") : nameOf(pid), look: s ? lookOf(s, room?.host) : { c: 0 }, mine: pid === me, away: !s?.on };
   };
 
-  // what someone calls out comes from their own chair as well as floating by
-  const label = useReactionLabel();
-  const [shout, setShout] = useState<{ id: number; seat: number; text: string } | null>(null);
-  const shouts = useRef(0);
-  useRoomEvent((e) => {
-    if (e.k !== "react") return;
-    const seat = v.seats.findIndex((s) => s.pid === e.pid);
-    if (seat >= 0 && seat !== v.mySeat) setShout({ id: ++shouts.current, seat, text: label(e.r) });
-  });
+  const shout = useShout(v);
+  useEffect(() => {
+    const id = window.setTimeout(fetchFaces, 1500);
+    return () => window.clearTimeout(id);
+  }, []);
 
   const acting = v.phase === "bid1" || v.phase === "bid2" || v.phase === "discard" || v.phase === "play";
   // (not while the cards are still being dealt: the table speaks up when they are down)
@@ -81,10 +79,11 @@ export function NetEuchre({ v, onLeave }: { v: EuchreView; onLeave: () => void }
 
   const players = [0, 1, 2, 3].map((seat) => {
     const s = room?.seats.find((x) => x.id === v.seats[seat]?.pid);
-    return s ? { name: s.name, color: seatColor(s) } : { name: BOTS[seat].name[lang], bot: BOTS[seat].id, color: 0 };
+    return s ? { name: s.name, look: lookOf(s, room?.host) } : { name: BOTS[seat].name[lang], bot: BOTS[seat].id };
   });
   const sides: [string, string] = v.mySeat === null ? (zh ? ["A 队", "B 队"] : ["Team A", "Team B"]) : zh ? ["我们", "对方"] : ["Us", "Them"];
-  const wait = v.mySeat === null && !watching ? (zh ? "座位满了，你这局在旁边看" : "The seats are full. You're watching this one.") : "";
+  const full = v.seats.every((s) => s.pid);
+  const wait = v.mySeat === null && !watching ? (zh ? `${full ? "座位满了，" : ""}你这局在旁边看` : `${full ? "The seats are full. " : ""}You're watching this one.`) : "";
 
   return (
     <NetFrame title={GAME_BY_ID.euchre.name} rules={<EuchreRules />} onLeave={onLeave} dock={false}>
@@ -97,8 +96,11 @@ export function NetEuchre({ v, onLeave }: { v: EuchreView; onLeave: () => void }
         onCoach={setCoach}
         onMove={(mv) => g("move", { mv })}
         next={isHost && v.phase === "hand" ? { label: zh ? "发下一手" : "Deal the next hand", onPress: () => g("next") } : null}
-        waiting={zh ? "下一手马上发" : "Next hand coming up"}
+        waiting={v.phase !== "hand" ? undefined : zh ? "下一手马上发" : "Next hand coming up"}
         shout={shout}
+        note={v.phase === "setup" || ended ? undefined : wait}
+        chairs={v.phase !== "setup" || watching || v.seats.every((s, seat) => s.pid || seat === v.mySeat) ? null : v.mySeat === null && !v.seats[0].pid ? "all" : "far"}
+        deals={isHost && v.mySeat === null}
         corner={v.phase === "setup" || ended ? null : <Reactions />}
       >
         {v.phase === "setup"
@@ -119,17 +121,24 @@ export function NetEuchre({ v, onLeave }: { v: EuchreView; onLeave: () => void }
               )
             : undefined}
       </Table>
-      {wait && v.phase !== "setup" && !ended && <p className="eu-note">{wait}</p>}
     </NetFrame>
   );
 }
 
-/** One button for the four things anyone can call out: the hand needs the row they usually have. */
+/** One button for the four things anyone can call out (the hand needs the row they usually have): this phone's own 团子, and it says what was called. */
 function Reactions() {
-  const { act } = useRoom();
+  const { act, room, me } = useRoom();
   const { lang } = useStore();
   const label = useReactionLabel();
   const [open, setOpen] = useState(false);
+  const [said, setSaid] = useState<{ n: number; r: Reaction } | null>(null);
+  useEffect(() => {
+    if (!said) return;
+    const id = window.setTimeout(() => setSaid(null), 1900);
+    return () => window.clearTimeout(id);
+  }, [said]);
+  const mine = room?.seats.find((s) => s.id === me);
+  const look = mine ? lookOf(mine, room?.host) : { c: 0 };
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -157,14 +166,20 @@ function Reactions() {
               act({ a: "react", r });
               haptic(8);
               setOpen(false);
+              setSaid({ n: Date.now(), r });
             }}
           >
             {label(r)}
           </button>
         ))}
       <button type="button" className="eu-react-open" aria-expanded={open} aria-label={lang === "zh" ? "喊一声" : "Call something out"} onClick={() => setOpen(!open)}>
-        <SmilePlus size={24} aria-hidden="true" />
+        <Body look={look} mood={said ? FEELS[said.r] : open ? "happy" : "idle"} />
       </button>
+      {said && !open && (
+        <span key={said.n} className="eu-say is-3 is-chat eu-said" aria-hidden="true">
+          {label(said.r)}
+        </span>
+      )}
     </div>
   );
 }
@@ -183,7 +198,10 @@ function Lobby({ v, L, who }: { v: EuchreView; L: Layout; who: (seat: number) =>
   const free = taken.length < 4;
   const says = [two ? (together ? (zh ? "你们俩一队" : "You two are partners") : zh ? "你们俩对打" : "You two are rivals") : free ? (zh ? "空位电脑补" : "Computers fill in") : zh ? "四个人都坐好了" : "All four seats taken", zh ? `先到 ${v.target} 分` : `First to ${v.target}`];
   const chairs = ([1, 2, 3, 0] as Rel[]).filter((r) => (r !== 0 || v.mySeat === null) && !v.seats[seatOf(r, base)].pid);
-  const at: Record<Rel, [number, number]> = { 0: [0, 0.5], 1: [-0.6, -0.42], 2: [0, -0.62], 3: [0.6, -0.42] };
+  const at: Record<Rel, [number, number]> = { 0: [0, 0.62], 1: [-0.6, -0.42], 2: [0, -0.62], 3: [0.6, -0.42] };
+  // the two at the sides keep clear of the name on the rail beside them, and of one another
+  const half = zh ? 40 : 46;
+  const across = (r: Rel, x: number) => (r === 1 || r === 3 ? Math.sign(x) * Math.max(half + 5, Math.min(Math.abs(x), Math.abs(tagAt(r, L).x - L.cx) - (zh ? 32 : 40) - 8 - half)) : x);
   return (
     <>
       {!watching &&
@@ -195,7 +213,7 @@ function Lobby({ v, L, who }: { v: EuchreView; L: Layout; who: (seat: number) =>
               key={seat}
               type="button"
               className="eu-sit"
-              style={{ left: L.cx + p.x, top: L.cy + p.y }}
+              style={{ left: L.cx + across(r, p.x), top: L.cy + p.y }}
               aria-label={zh ? `坐到${who(seat).name}的位子` : `Take ${who(seat).name}'s chair`}
               onClick={() => {
                 g("sit", { seat });
@@ -207,7 +225,8 @@ function Lobby({ v, L, who }: { v: EuchreView; L: Layout; who: (seat: number) =>
             </button>
           );
         })}
-      <div className="eu-lobby">
+      {/* (held sideways, beside the table: where a bid's buttons will be) */}
+      <div className="eu-lobby" style={L.wide ? beside(L) : undefined}>
         {v.mySeat === null && !free && <p>{zh ? "四个座位都有人了，你这局在旁边看" : "All four seats are taken. You're watching this one."}</p>}
         {isHost ? (
           <>

@@ -8,19 +8,23 @@ import { freshRoom, RoomEngine, type Output, type Profile, type RoomData } from 
 import { CODE_RE, LINE_ASK, LINE_OK, type ClientMsg, type ErrorCode, type ServerMsg } from "../src/shared/protocol";
 import { drawPicture, drawReady, type Pic } from "./draw";
 import { aiScene, type SceneEnv } from "./aiScene";
+import { aiTag, type TagEnv } from "./aiTag";
 import { Hub, type Reply } from "./hub";
 import { LyriaRelay, type LyriaEnv, type LyriaWhy, type RelayMsg } from "./lyria";
 import { cleanChoices, drawPrompt, LIMITED } from "../src/shared/draw";
-import { decodePiece, encodePiece, PHONE_BYTES_MIN } from "../src/shared/dj/songwire";
-import { ANSWER_HEADERS, isLocal, keyPrint, mayPass, networkOf, strangerId, type Limiter } from "./guard";
+import { decodeGot, decodePiece, encodeGot, encodePiece, PHONE_BYTES_MIN } from "../src/shared/dj/songwire";
+import { skyRoute } from "./sky";
+import { ANSWER_HEADERS, cutOff, isLocal, keyPrint, mayPass, networkOf, Pace, strangerId, type Limiter } from "./guard";
 
 export { Hub };
 // the door other changle.ca Workers send mail through (a named entrypoint: service bindings only)
 export { Mail } from "./mail";
 export { Handoff } from "./handoff";
 export { Member } from "./member";
+export { SignIn } from "./signIn";
+export { Tool } from "./tool";
 
-export interface Env extends LyriaEnv, SceneEnv {
+export interface Env extends LyriaEnv, SceneEnv, TagEnv {
   ROOMS: DurableObjectNamespace<Room>;
   HUB: DurableObjectNamespace<Hub>;
   RESEND_API_KEY?: string;
@@ -145,7 +149,8 @@ function placeOf(req: Request): string {
 /* ---------------- exchange rates ---------------- */
 
 type Fx = { rates: Record<string, number>; at: number; source: string };
-const KEEP = ["USD", "CAD", "CNY", "HKD", "EUR", "GBP", "JPY", "AUD", "TWD", "KRW", "SGD"];
+/** the currency tool's eleven, then the ones of places people go, for a 两清 ledger (src/split/currencies.ts) */
+const KEEP = ["USD", "CAD", "CNY", "HKD", "EUR", "GBP", "JPY", "AUD", "TWD", "KRW", "SGD", "MXN", "THB", "VND", "MYR", "PHP", "IDR", "MOP", "NZD", "CHF", "ISK", "NOK", "SEK", "DKK", "CZK", "HUF", "PLN", "TRY", "AED", "EGP", "MAD", "INR", "DOP", "CRC", "PEN", "BRL"];
 
 async function fetchRates(): Promise<Fx> {
   const pick = (r: Record<string, unknown>) => {
@@ -179,6 +184,7 @@ async function fetchRates(): Promise<Fx> {
 
 /** where the edge keeps the owner's edits to the site's words (GET /copy) */
 const copyKey = () => new Request("https://rooms.changle.ca/__copy/v1");
+const doorsKey = () => new Request("https://rooms.changle.ca/__doors/v1");
 
 async function fx(req: Request, ctx: ExecutionContext) {
   const cache = (caches as unknown as { default: Cache }).default;
@@ -203,9 +209,14 @@ async function api(req: Request, env: Env, ctx: ExecutionContext, url: URL): Pro
   const net = networkOf(req.headers.get("CF-Connecting-IP"));
   if (path !== "/stripe/webhook") {
     if (!(await mayPass(env.ASKS, net))) return slowDown(req);
-    if (/^\/auth\/(code|verify|signup)$/.test(path) && !(await mayPass(env.SIGNS, net))) return slowDown(req);
+    if (/^\/auth\/(code|verify|signup|google)$/.test(path) && !(await mayPass(env.SIGNS, net))) return slowDown(req);
   }
   if (path === "/fx" && req.method === "GET") return fx(req, ctx);
+  // the weather outside the world clock's windows
+  if (path === "/sky" && req.method === "GET") {
+    const { res, cache } = await skyRoute(url, ctx);
+    return cors(res, req, cache);
+  }
   // the time, so every phone and TV plays the background music on the same beat (lib/station.ts)
   if (path === "/time" && req.method === "GET") return cors(json({ now: Date.now() }), req);
   // 打碟's songs from YouTube: a link's title, a search (the owner's key)
@@ -253,6 +264,16 @@ async function api(req: Request, env: Env, ctx: ExecutionContext, url: URL): Pro
     ctx.waitUntil(cache.put(copyKey(), keep));
     return cors(res, req, "public, max-age=60");
   }
+  // which tools ask for a sign-in at the door (src/shared/doors.ts): kept and dropped as the words are
+  if (path === "/doors" && req.method === "GET") {
+    const cache = (caches as unknown as { default: Cache }).default;
+    const hit = await cache.match(doorsKey());
+    if (hit) return cors(hit, req, "public, max-age=30");
+    const res = json(await hub.doors());
+    const keep = new Response(res.clone().body, { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=60" } });
+    ctx.waitUntil(cache.put(doorsKey(), keep));
+    return cors(res, req, "public, max-age=30");
+  }
   // a sign-in kept in the cookie, for a phone whose storage was wiped (no body, no headers:
   // asked without a preflight)
   if (path === "/auth/restore" && req.method === "POST") {
@@ -283,6 +304,8 @@ async function api(req: Request, env: Env, ctx: ExecutionContext, url: URL): Pro
   if (path === "/avatar/draw" && req.method === "POST") return cors(await drawAvatar(req, env, hub, token), req);
   // 现编一出: a scene for 戏精大赏, written while the table watches (a line of JSON at a time)
   if (path === "/ai/scene" && req.method === "POST") return cors(await aiScene(await req.json().catch(() => null), env, hub, { token, device: (req.headers.get("X-Device") ?? "").slice(0, 48) }, ctx), req);
+  // 拍价签: price tags read off a photo for 哪个更划算 (/tools/price)
+  if (path === "/ai/tag" && req.method === "POST") return cors(await aiTag(req, env, hub, { token, device: (req.headers.get("X-Device") ?? "").slice(0, 48) }), req);
   let body: unknown = undefined;
   let bytes: ArrayBuffer | undefined;
   if (req.method === "GET") body = Object.fromEntries(url.searchParams);
@@ -300,7 +323,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext, url: URL): Pro
   }
   // signing out ends the session in the cookie too, even when the phone had lost its own copy
   const kept = path === "/auth/logout" ? cookieOf(req, SESSION_COOKIE) : "";
-  const signing = /^\/auth\/(code|verify|signup)$/.test(path);
+  const signing = /^\/auth\/(code|verify|google|signup)$/.test(path);
   const phone = signing ? phoneOf(req) : "";
   const r = (await hub.call({
     method: req.method,
@@ -311,7 +334,9 @@ async function api(req: Request, env: Env, ctx: ExecutionContext, url: URL): Pro
     body,
     bytes,
     type,
-    ...(signing ? { phone, place: placeOf(req) } : {}),
+    ...(signing ? { phone } : {}),
+    // (where from: for the owner's alarms and his log)
+    ...(signing || /^\/(admin|me\/passkeys)\//.test(path) ? { place: placeOf(req) } : {}),
   })) as unknown as Reply;
   if (r.bytes)
     return cors(
@@ -321,10 +346,11 @@ async function api(req: Request, env: Env, ctx: ExecutionContext, url: URL): Pro
       r.status === 200 && /^\/(avatar|figure)\//.test(path),
     );
   if (path === "/admin/copy" && req.method === "POST" && r.status === 200) ctx.waitUntil((caches as unknown as { default: Cache }).default.delete(copyKey()));
+  if (path === "/admin/doors" && r.status === 200) ctx.waitUntil((caches as unknown as { default: Cache }).default.delete(doorsKey()));
   let res = json(r.json ?? {}, r.status);
   // a new session (signed in, or signed up) goes into the cookie as well; signing out clears it
   const fresh = (r.json as { token?: unknown } | undefined)?.token;
-  if ((path === "/auth/verify" || path === "/auth/signup") && typeof fresh === "string") res = withCookie(withSessionCookie(res, req, fresh), req, PHONE_COOKIE, phone);
+  if (/^\/auth\/(verify|google|signup)$/.test(path) && typeof fresh === "string") res = withCookie(withSessionCookie(res, req, fresh), req, PHONE_COOKIE, phone);
   if (path === "/auth/logout") res = withSessionCookie(res, req, null);
   return cors(res, req);
 }
@@ -360,7 +386,7 @@ async function drawAvatar(req: Request, env: Env, hub: DurableObjectStub<Hub>, t
   const choices = cleanChoices(b.choices);
   const gate = await hub.drawGate({ token, ticket: typeof b.ticket === "string" ? b.ticket : "", ip, limited: LIMITED.includes(choices.outfit) });
   if ("error" in gate) {
-    const status = gate.error === "signin" ? 401 : gate.error === "paused" ? 503 : gate.error === "banned" || gate.error === "locked" ? 403 : 429;
+    const status = gate.error === "signin" ? 401 : gate.error === "paused" ? 503 : ["banned", "locked", "members"].includes(gate.error) ? 403 : 429;
     return json({ error: gate.error }, status);
   }
   const r = await drawPicture(env, pic, drawPrompt(choices, from === "photo" ? "photo" : "figure"));
@@ -392,12 +418,13 @@ export default {
     }
     if (url.pathname.startsWith("/api/")) return api(req, env, ctx, url);
     if (url.pathname === "/" || url.pathname === "/health") return cors(new Response("changle rooms ok"), req);
-    const m = /^\/room\/([A-Za-z0-9]{4})\/(ws|info|lyria|data)$/.exec(url.pathname);
+    const m = /^\/room\/([A-Za-z0-9]{4})\/(ws|info|lyria|data|show)$/.exec(url.pathname);
     if (!m) return cors(new Response("not found", { status: 404 }), req);
     if (!originOk(req)) return new Response("forbidden", { status: 403 });
     if (!(await mayPass(env.DOORS, networkOf(req.headers.get("CF-Connecting-IP"))))) return slowDown(req);
     const code = m[1].toUpperCase();
     if (!CODE_RE.test(code)) return cors(new Response("bad code", { status: 400 }), req);
+    if (m[2] === "show") return cors(req.method === "POST" ? await showHere(env, code, (url.searchParams.get("table") ?? "").toUpperCase()) : new Response("POST", { status: 405 }), req);
     const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
     const inner = new URL(req.url);
     inner.searchParams.set("code", code);
@@ -405,6 +432,19 @@ export default {
     return m[2] === "info" || m[2] === "data" ? cors(res, req) : res;
   },
 } satisfies ExportedHandler<Env>;
+
+/**
+ * POST /room/SCREEN/show?table=TABLE: someone at a table has scanned the code on a big screen (SCREEN). If
+ * nobody is sitting at that one, the screen shows their table instead. Whoever can read a screen's code is
+ * standing in front of it, and the worst they can do is show it another table: no more is asked of them.
+ */
+async function showHere(env: Env, screen: string, table: string): Promise<Response> {
+  if (!CODE_RE.test(table) || table === screen) return json({ error: "table" }, 400);
+  const room = (code: string, path: string, init?: RequestInit) => env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(`https://rooms.changle.ca/room/${code}/${path}`, init);
+  const there = (await (await room(table, `info?code=${table}`)).json()) as { exists: boolean; seated: number };
+  if (!there.exists || !there.seated) return json({ error: "table" }, 404);
+  return room(screen, `show?code=${screen}&table=${table}`, { method: "POST" });
+}
 
 export class Room extends DurableObject<Env> {
   private engine: RoomEngine | null = null;
@@ -416,8 +456,8 @@ export class Room extends DurableObject<Env> {
   private alarmAt: number | undefined = undefined;
   /** the DJ booth's song files from phones: the bytes each phone sent the big screen this minute (songPiece) */
   private songBytes = new Map<string, { at: number; bytes: number }>();
-  /** how many messages each line may still send now (see PER_SECOND) */
-  private allowance = new WeakMap<WebSocket, { left: number; at: number }>();
+  /** how fast each line may talk (see PER_SECOND) */
+  private pace = new Pace(BURST, PER_SECOND);
   /**
    * The keys to each seat, as fingerprints. A seat's id is no secret (everyone at the table is sent
    * it, to say whose turn it is), so the id alone doesn't open the seat: the phone that sat down there
@@ -433,14 +473,11 @@ export class Room extends DurableObject<Env> {
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(LINE_ASK, LINE_OK));
   }
 
-  /** False once a line has sent far more than any finger can: the rest is dropped until it calms down. */
+  /** False once a line has sent far more than any finger can: the rest is dropped until it calms down, and a line that never does is closed. */
   private mayTalk(ws: WebSocket, cost = 1) {
-    const now = Date.now();
-    const a = this.allowance.get(ws) ?? { left: BURST, at: now };
-    a.left = Math.min(BURST, a.left + ((now - a.at) / 1000) * PER_SECOND) - cost;
-    a.at = now;
-    this.allowance.set(ws, a);
-    return a.left > 0;
+    const how = this.pace.next(ws, Date.now(), cost);
+    if (how === "cut") cutOff(ws);
+    return how === "take";
   }
 
   private async load(code?: string): Promise<RoomEngine> {
@@ -486,6 +523,12 @@ export class Room extends DurableObject<Env> {
     if (url.pathname.endsWith("/lyria")) return this.lyriaSocket(req, url);
     // a game's big data (the DJ booth's song list): fetched once, not sent with every view
     if (url.pathname.endsWith("/data")) return Response.json(engine.gameData(), { headers: { "Cache-Control": "no-store" } });
+    if (url.pathname.endsWith("/show")) {
+      const may = engine.handOver;
+      if (may !== "ok") return json({ error: may }, may === "taken" ? 409 : 404);
+      for (const s of this.sockets()) if (s.screen) this.send(s.ws, { t: "show", code: url.searchParams.get("table") ?? "" });
+      return json({ ok: true });
+    }
     if (req.headers.get("Upgrade") !== "websocket") return Response.json(engine.info());
     if (this.ctx.getWebSockets().length >= LINES_MAX) {
       // (lines that never said who they are make room first)
@@ -646,7 +689,21 @@ export class Room extends DurableObject<Env> {
    */
   private async songPiece(ws: WebSocket, raw: ArrayBuffer) {
     const att = ws.deserializeAttachment() as Attachment | null;
-    if (!att?.pid || att.screen) return;
+    // (the big screen's word on how much of a phone's file it has: to that phone, nobody else)
+    if (att?.screen) {
+      const got = decodeGot(raw);
+      if (!got?.by || !this.mayTalk(ws)) return;
+      const out = encodeGot({ id: got.id, got: got.got });
+      for (const s of this.sockets())
+        if (!s.screen && s.pid === got.by)
+          try {
+            s.ws.send(out);
+          } catch {
+            /* gone */
+          }
+      return;
+    }
+    if (!att?.pid) return;
     const piece = decodePiece(raw);
     if (!piece) return;
     const engine = await this.load();
@@ -685,7 +742,9 @@ export class Room extends DurableObject<Env> {
     if (!att?.pid) return;
     const engine = await this.load();
     if (att.screen) {
-      engine.setScreens(this.screenCount(ws));
+      // (back on another line already: it never went)
+      const back = this.sockets().some((s) => s.screen && s.pid === att.pid && s.ws !== ws);
+      engine.setScreens(this.screenCount(ws), back ? undefined : att.pid);
       await this.commit(engine.flush());
       return;
     }

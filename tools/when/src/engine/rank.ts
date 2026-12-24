@@ -8,7 +8,7 @@
 // make. A best stretch that is the whole period says no more than the slot does: such a slot
 // counts as it always has, everyone who answered it.
 import { covering, entriesOf, isWhole, meet, type Meet } from "./minutes";
-import { parseSlot, partRange, slotsOf } from "./slots";
+import { parseSlot, partRange, slotOver, slotsOf } from "./slots";
 import type { Day, EventState, Lang, Part, Person, SlotKey } from "./types";
 
 export type Tally = {
@@ -25,19 +25,19 @@ export type Tally = {
   out: null | "must" | "few";
 };
 
-type Asked = Pick<EventState, "days" | "grain" | "people" | "minPeople">;
+type Asked = Pick<EventState, "days" | "grain" | "people" | "minPeople" | "hours">;
 
 /** Every slot of the gathering, in order, with who answered what. */
 export function tally(event: Asked): Tally[] {
   const must = event.people.filter((p) => p.must);
   const mustIds = must.map((p) => p.id);
-  return slotsOf(event.days, event.grain).map((slot) => {
+  return slotsOf(event.days, event.grain, event.hours).map((slot) => {
     const { day, part } = parseSlot(slot)!;
     const yes: string[] = [];
     const maybe: string[] = [];
     const no: string[] = [];
     for (const p of event.people) (p.answers[slot] === 2 ? yes : p.answers[slot] === 1 ? maybe : no).push(p.id);
-    const range = partRange(event.grain, part);
+    const range = partRange(event.grain, part, event.hours);
     const best = range ? meet(range, entriesOf(event.people, slot, range), mustIds) : null;
     // by the period, someone who must be there and answered but shares no half hour with the others who must
     const apart = !!range && !best && mustIds.length > 0 && yes.length + maybe.length > 0;
@@ -60,8 +60,8 @@ function outOf(t: Tally, must: readonly Person[], minPeople: number): Tally["out
  * A slot at a set time of it (the time the host set): who is free, and who will try, for
  * all of it. Without minutes, or for the whole period, the slot as everyone answered it.
  */
-export function atTime(t: Tally, people: readonly Person[], grain: EventState["grain"], from?: number, to?: number): Tally {
-  const range = partRange(grain, t.part);
+export function atTime(t: Tally, people: readonly Person[], grain: EventState["grain"], from?: number, to?: number, hours?: EventState["hours"]): Tally {
+  const range = partRange(grain, t.part, hours);
   if (!range) return t;
   if (from === undefined || to === undefined || isWhole([from, to], range)) return { ...t, meet: null };
   return { ...t, meet: { ...covering(entriesOf(people, t.slot, range), from, to), from, to } };
@@ -76,6 +76,17 @@ export function best(tallies: readonly Tally[], n = 3): Tally[] {
     .slice(0, n)
     .map(({ t }) => t);
 }
+
+/** The times still ahead. */
+const ahead = (event: Asked, now: number): Tally[] => tally(event).filter((t) => !slotOver(t.day, t.part, event.grain, now, event.hours));
+/** The time that sets itself once everyone's in (坐满就自动定): the best of those every one of them is free for, at the stretch they share; null when there is none. */
+export const everyonesTime = (event: Asked, now: number): Tally | null =>
+  best(
+    ahead(event, now).filter((t) => counted(t).yes.length === event.people.length),
+    1,
+  )[0] ?? null;
+/** The time that sets itself at the deadline (到点就自动定): the best as things stand, the one the page shows over the table; null when none will do. */
+export const leadingTime = (event: Asked, now: number): Tally | null => best(ahead(event, now), 1)[0] ?? null;
 
 /** Who can make a time: "6 个人都能来" when everyone can, "8 个人里 7 个有空，阿May 尽量来" otherwise; "7 of 8 free, May will try". */
 export function reason(t: Tally, people: readonly Person[], lang: Lang): string {

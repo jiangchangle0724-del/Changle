@@ -1,7 +1,8 @@
 import { Check, RotateCcw } from "lucide-react";
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import type { T } from "../../i18n";
 import { reduced } from "../../lib/motion";
+import { Tick } from "../../lib/tick";
 import type { PaperColor } from "./art";
 import { BUZZ, buzz, paper as sound } from "./feel";
 import { NoteCard, Written } from "./notes";
@@ -13,7 +14,7 @@ export type Answer = { word: T; ok: boolean };
  * What a turn brought home: every note it went through, landing on the wall one by one, each right one a
  * step higher. A nod can be misread, or a guess waved through: tapping a note changes it over.
  */
-export function Haul({ who, turn, paper, zh, onFlip }: { who: string; turn: Answer[]; paper: PaperColor; zh: boolean; onFlip: (i: number) => void }) {
+export function Haul({ who, turn, paper, zh, onFlip, film }: { who: string; turn: Answer[]; paper: PaperColor; zh: boolean; onFlip: (i: number) => void; /** the turn's film, to open */ film?: ReactNode }) {
   const gap = Math.min(150, 2000 / Math.max(1, turn.length));
   const [landed, setLanded] = useState(() => (reduced() ? turn.length : 0));
   const count = turn.length;
@@ -47,6 +48,7 @@ export function Haul({ who, turn, paper, zh, onFlip }: { who: string; turn: Answ
         <strong className="tabular">{right}</strong>
         <span>{zh ? "个" : "right"}</span>
       </h2>
+      {film}
       {count ? (
         <>
           <ul className="pi-haul-wall" style={{ "--cols": cols } as CSSProperties}>
@@ -72,6 +74,7 @@ export function Haul({ who, turn, paper, zh, onFlip }: { who: string; turn: Answ
                       <Check strokeWidth={3.6} />
                     </i>
                   )}
+                  <Tick />
                 </button>
               </li>
             ))}

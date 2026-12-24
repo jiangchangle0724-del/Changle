@@ -3,8 +3,11 @@
      name is drawn (from the game's own fonts), the picture has a tiny stand-in inside the page: neither
      waits for a file. Everything it needs is in here. -->
 <style>
+  /* (from the site's card to the table, and back, one page melts into the other, as in the site's other apps) */
+  @view-transition { navigation: auto; }
+  @media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
   html { background: #100d26; }
-  #boot { position: fixed; z-index: 90; inset: 0; overflow: hidden; background: #17132e url(data:image/webp;base64,UklGRtQAAABXRUJQVlA4IMgAAADwBQCdASoSABoAPu1qrlCppaQiqAqpMB2JaACdMoM8WQzbbYB4YOCSzaB58SvuGfLGMzrR1hYpMAD44VwJBhOdXUfbgZt+ldE3yg8eGwvp0IuXUX6tk16a7olWHVZE9seqqkVTajhRFZiLN0RAe+9OBOb9nAhzn/fzkY2SvIW86LAElH4QG24mqwx/qwBuPcuT5axQi82dbfWCAO+f5WZQwNXO2UPO+N20iJy8rdS91+ZVV4IDgo8qmLwiQlq+UliAhmX1mTsAAA==) 50% 0 / cover no-repeat; transition: opacity 0.4s ease-out; }
+  #boot { position: fixed; z-index: 90; inset: 0; overflow: hidden; background: #17132e url(data:image/webp;base64,UklGRsYCAABXRUJQVlA4WAoAAAAgAAAAEQAAHwAASUNDUMgBAAAAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADZWUDgg2AAAAPAFAJ0BKhIAIAA+tUyfSyckIqGoDVDgFolAFiPp70cNy3swDv3ai01+nBUfm1W2EnXQveGEfesAAP3wZPS7VNv0u0vSKlV7/V+Mlb8FYcozWdRKvwLFt2JPnuYeeTICWfr+xH5aib6sjpahD7uJ0pOCi8GGTziVyWXPO/vZEng4vVYBxFO65eqZIIbTNvLnKzXXm4yu7F3J+p8JzUsn1d7RPwKbfSFYoRp0caHIotpaj8qOnWp6qrDMTnlgt7QVNnwojkXB+naTyBX2AediFKf1KbKQo7VQAA==) 50% 0 / cover no-repeat; transition: opacity 0.4s ease-out; }
   #boot img { position: absolute; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; transform: scale(1.09); }
   #boot::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(14, 12, 34, 0.5), transparent 16%), linear-gradient(to top, #100d26 22%, transparent 60%); }
   #boot div { position: absolute; z-index: 1; left: 0; right: 0; bottom: max(15vh, 96px); display: grid; justify-items: center; gap: 22px; }
@@ -12,12 +15,17 @@
   #boot b { position: relative; width: 132px; height: 4px; overflow: hidden; border-radius: 4px; background: rgba(255, 255, 255, 0.18); }
   #boot b::before { content: ""; position: absolute; inset: 0; border-radius: 4px; background: #ffd166; animation: boot 1.3s cubic-bezier(0.4, 0, 0.2, 1) infinite; }
   @keyframes boot { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
-  #boot a { display: none; min-height: 48px; padding: 0 22px; border-radius: 24px; background: #ff8a6b; color: #17122f; font: 700 16px/48px system-ui, sans-serif; text-decoration: none; }
+  #boot a { display: none; padding: 11px 26px 12px; border-radius: 34px; background: #ff8a6b; color: #17122f; font: 700 16px/1.45 system-ui, sans-serif; text-align: center; text-decoration: none; }
   #boot.slow a { display: block; }
   #boot.slow b { display: none; }
   #boot.gone { opacity: 0; pointer-events: none; }
+  /* (as the lobby moves it on a short phone: hud.css) */
+  @media (max-height: 780px) and (max-aspect-ratio: 11/10) {
+    #boot { background-position: 50% -36px; }
+    #boot img { object-position: 50% -36px; }
+  }
   @media (min-aspect-ratio: 11/10) and (min-width: 560px) {
-    #boot { background-image: url(data:image/webp;base64,UklGRhYBAABXRUJQVlA4IAoBAAAQBQCdASoeABMAPu1kqk2ppaQiMAgBMB2JZgCdMoAlzBCP3vGfOJeAn5f8BfyThxYAAPw0jA4pg9Px6ABcSXc6UqNEHNt2mIFiB0dtc1lNIRqD5NKjF8Fwszc6XFjazNvXNKusiuObifkN4E/azO3b2/Z1upNcS7+NhTbFh5J2vKUe1S8hiOW5AxpIzfAAdkOjqinfYZWkxzFXuPwIvOjwLtHpTQXiV4slYSDqOxr1sukJ7pS6Vr2ewxiNN0pY3vOJ6A10W7SBmPwuvYqnsVP6F5vIFjNkEdY748j0FPFcnzl9qYavaSCUg0FgbSBVeOKM6X/4We2phCADWbXyXxsJx+d8Avp+WkAAAA==); background-position: 0 50%; }
+    #boot { background-image: url(data:image/webp;base64,UklGRuwCAABXRUJQVlA4WAoAAAAgAAAAHQAAEAAASUNDUMgBAAAAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADZWUDgg/gAAAFAGAJ0BKh4AEQA+tVCfSqclIqGwGAgA4BaJbACdMoR2j6AEJUE58c91opYd8M6x7OF6gH1GoZvlLkogAP7UMNfn+79U4Xe4L0m7yzXhz/9DTItKDH8FcEvukpYdC0TQijqZUOnalNb1RMTsPZZmxkeTpbnqc56XmEg3UxHjV2Wp0IXEk46r3Gvmqsxeh4HIHeSVykXRQv714o+Hwko8dwDxsq3llPpE5bBaGMkca9olBnuC5UpKI+/8B09GuPmjiVErayGHAc69+reEKqQBB7c7Mss9df1AJjJ2dgZyODhjwMhv263RiXS2cdRmWoMX2Lghg8bcUHfJ5wC6CPAA); background-position: 0 50%; }
     #boot img { object-position: 0 50%; }
     #boot::after { background: linear-gradient(rgba(14, 12, 34, 0.5), transparent 18%), linear-gradient(to left, #100d26 24%, rgba(16, 13, 38, 0.86) 42%, transparent 68%); }
     #boot div { left: auto; right: 4vw; bottom: 50%; width: min(430px, 46vw); transform: translateY(50%); }
@@ -34,7 +42,7 @@
   <div>
     <svg viewBox="0 0 330 142" role="img" aria-label="到此一游 Been There, Bought That">%LOGO%</svg>
     <b></b>
-    <a href="">网有点慢，点一下重试 · Slow connection, tap to retry</a>
+    <a href="">网有点慢，点一下重试<br />Slow connection, tap to retry</a>
   </div>
 </div>
 <script>

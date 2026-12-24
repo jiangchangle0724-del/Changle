@@ -6,11 +6,14 @@ import { GameShell, usePenalty } from "../../games/GameShell";
 import { GAME_BY_ID } from "../../games/registry";
 import { Resume, useKeepProgress } from "../../games/Resume";
 import { Choice, Toggle } from "../../games/Setup";
+import { holdNewVersion } from "../../lib/freshness";
 import { sfx } from "../../lib/sfx";
 import { track } from "../../lib/track";
+import { savedLook } from "../../online/table/look";
 import { applyMove, BOTS, collectTrick, newGame, nextHand, pauseFor, viewOf, type EMove, type EState } from "../../shared/euchre";
 import { botMove } from "../../shared/euchreBrain";
 import type { EuchreSeatView } from "../../shared/protocol";
+import { isSeated } from "../../shared/seat";
 import { useStore } from "../../store";
 import { Button } from "../../ui/Button";
 import { useCoachOn } from "./coach";
@@ -104,6 +107,14 @@ function EuchreGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [over]);
 
+  // this game is on this phone alone: when the site is updated while it's played, the page mustn't load itself afresh over it
+  const playing = !!s;
+  useEffect(() => {
+    if (!playing) return;
+    holdNewVersion(true);
+    return () => holdNewVersion(false);
+  }, [playing]);
+
   const start = () => {
     st.current = newGame(Math.random, Math.floor(Math.random() * 4), target);
     bump();
@@ -131,13 +142,17 @@ function EuchreGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
     d.run();
   };
 
+  // as this phone sits at every table (their 公仔, or online/table/look.ts), unless the account shows a photo
+  const [worn] = useState(savedLook);
+  const mini = !!account && isSeated(account.fg);
+  const look = { c: worn.c ?? account?.ac ?? 0, hat: worn.h, ...(mini ? { own: { id: account.id, uid: account.id, ac: account.ac, fg: account.fg } } : {}) };
   const who = (seat: number): Who =>
     seat === 0
-      ? { name: myName, mine: true, face: (size) => (account ? <Avatar uid={account.id} name={account.name} av={account.av} ac={account.ac} size={size} /> : <Avatar name={myName} size={size} />) }
+      ? { name: myName, mine: true, ...(account?.av && !mini ? { face: (size) => <Avatar uid={account.id} name={account.name} av={account.av} ac={account.ac} size={size} /> } : { look }) }
       : { name: BOTS[seat].name[lang], bot: BOTS[seat].id };
 
   // (on the picture to send round, "you" would be whoever is reading it)
-  const players = [{ name: account?.name || (zh ? "我" : "Me"), color: account ? (account.ac ?? 0) : 0 }, ...BOTS.slice(1).map((b) => ({ name: b.name[lang], bot: b.id, color: 0 }))];
+  const players = [{ name: account?.name || (zh ? "我" : "Me"), look }, ...BOTS.slice(1).map((b) => ({ name: b.name[lang], bot: b.id }))];
   const v = viewOf(st.current, 0, SEATS, target);
   const sides: [string, string] = zh ? ["我们", "对方"] : ["Us", "Them"];
   const setup =

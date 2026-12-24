@@ -131,20 +131,18 @@ wait ──speaker: live──▶ warm ──15 min──▶ build ──15 min�
   样的短裙，跳温柔柔和一点的。不同的曲风设计不同的衣服，不同的舞蹈，包括背景的灯光"): a whole song's own tempo
   says which (`lookOf`: under 90 BPM `sweet`, from 115 `club`, between `party`); with the DJ, or a
   song whose tempo wasn't found, the stretch (the cool-down `sweet`, the warm-up `party`, the build
-  and the peak `club`). Each look its outfits (`OUTFITS`, since Nov 21 all on the first
-  dancer: `sweet` the eyelet dress, the first-love blouse and pleated skirt, the cardigan and midi
-  skirt, the qipao set, the jade classical dance costume; `party` the lace dress, the rose-gold sequin
-  dress, the qipao set, the leather jacket, the wine-red evening gown, the champagne ballroom dress; `club` her own club outfit `her.glb.gz`, the leather jacket, the sequin dress, the lace
-  dress; `her-<id>.glb.gz`), a song wearing one of them (`outfitFor`: its id, the
+  and the peak `club`). Each look its outfits (`OUTFITS`; made over on Dec 22: five cuts, a chiffon
+  dress, a sequin slip, a satin evening gown, a leather set and a qipao, `fig/<cut>.fig.gz`, three
+  colours each, `COLOURS`; herself in `fig/person.fig.gz`, once for all of them), a song wearing one of them (`outfitFor`: its id, the
   same song the same outfit; no song, the first), fetched the first time it's wanted and changed into in a flash of light (an
   iPhone or iPad as the speaker keeps one at a time), its dances, and while a song plays whole the
   stage's lights (`look-*` on `.dj-stage`: the ballad's soft pink and gold, the beams slow and dim,
   no flashes; the party's gold and orchid; the club's pink and cyan, the beams quick and bright).
-  Her hair's ends and a skirt swing on springs as she moves (`dancer/springs.ts`, three-vrm's way:
-  their bones from `site/scripts/dj-dancer/real/springs.py`, kept off her by round shapes on her
-  bones); her face is the same in every outfit (Nov 21: `facekit.py`) and lit as its photo was
-  (`_FACE` on her vertices: the stage's light kept off it, mostly); she blinks every two to six seconds (where her eyes are is in her texture's alpha,
-  `eyes.py`: a lid the colour of the skin round them comes down); she walks the stage (Nov 20)
+  Her long hair hangs in sixteen locks that swing as she moves and lie on her chest and back
+  (`dancer/springs.ts`, kept off her by `solid.ts`'s `Field`), her skirts are cloth (`cloth.ts`);
+  her back, neck and hips turn as far from how she stands as the captured dancer's did (Dec 23,
+  `mocap/trunk.ts`); her face is the same in every outfit; she blinks every two to six seconds,
+  smiles, and looks at the room; she walks the stage (Nov 20)
   while someone is on the floor and no song's video is in the middle (`roam`): now and then, at a
   new dance, to a spot a few steps away not behind a floor dancer, in her look's walk (`WALKS`, a
   step on each beat or on every other), her canvas sliding along behind the floor's dancers; back to
@@ -207,9 +205,11 @@ card C4, the big screen's C5 (`docs/codex-tasks/dj/`).
 | `first` `{ yt }` or `{ id }` | anyone | 跨年 (below): this player wants a song as the new year's first, one they put forward (`[video id, title, singer]`, word-filtered) or one that is already (its video's id). One vote each; a song nobody wants any more goes; 12 at most. `first.list` in the view. |
 | `newyear` `{ key, yt? }` | the speaker | Midnight, as it counted it (`nye2027`, `cny2027`; only near that date, once each): the song on now ends and the new year's first goes in (`first: key` on it): the most wanted, else the next on the 歌单, else the speaker's own (`yt`). `first.done` is the key. |
 | `midnight` `{ on }` | the host | The countdown on (the default) or off: `first.on`. |
+| `here` `{ off }` | anyone | Near a new year: what this phone's clock is ahead of UTC, in minutes. The table's is what most say (`first.off`). |
 | `plan` `{ songs, name?, say? }` | anyone, and the shared phone | DJ 配歌 (below): the DJ's list for tonight, `[video id, title, singer]` each (12 at most, checked and word-filtered as a song found on YouTube is; none twice, none heard tonight or waiting), `name` in both languages, and `say`, the DJ's line for it. In place of the one before, whose songs waiting go. One a second a phone; an `fx` `plan`. |
 | `unplan` `{ yt? }` | whoever had it picked, the host | One song off the list, or all of it (its songs waiting go too). |
 | `tap` `{ on }` | the speaker | It wants a tap (its YouTube player's on the video before it plays with sound, an iPhone's or Safari's, the night's first song; or its own sound stopped, a phone's screen locked or a call), or doesn't any more: `deck.tap`, which the phones pass on. Gone with the song. |
+| `still` | a big screen | Since Dec 23: the night's on and this screen plays nothing: its page was opened again (a browser plays no sound till it's pressed), or it takes the place of a TV that went. Taken from the screen that played (the same browser's id) at once, from another only once that one's line has been closed `DECK.goneMs` (8 s); never while one plays. `deck.still`: the music holds where it stopped (`paused`, from the moment the TV's line closed), nothing comes up, the phones' player rests and says to press 接着放. Over with `play` from that screen, or its `grid` (an older page). |
 | `voice` `{ on }` | the host | 报幕 on the big screen, on (the default) or off: `voice` in the view (below). |
 | `dancer` `{ on }` | the host | The dancer on the big screen (Steve on Nov 18: "需要有个按钮可以关闭模特跳舞"), on (the default) or off: `dancer` in the view; another set keeps it. Off, the big screen lets go of her (her model and its drawing). |
 | `shuffle` `{ on }` | the host, or the speaker | The 歌单 in a random order (随机) or first come, first played (按顺序, the default): `shuffle` in the view. Another set keeps it. |
@@ -218,7 +218,7 @@ card C4, the big screen's C5 (`docs/codex-tasks/dj/`).
 | `dance` `{ bar, n, of }` | anyone | 跟着跳's bar, until Nov 14 when Steve took 跟着跳 out: an older phone's is taken as nothing. |
 | `songbeat` `{ id, off, bpm, slow }` | the speaker | Where a whole song's beats fall for 跟着跳, until Nov 14: an older speaker's is taken as nothing, nothing stored. |
 | `song` `{ by, id, code, local? }` | the speaker | How a song file sent from a player's phone went (below): an `fx` event `song` for that phone; one the TV had already (`there`, `local` its id): on that player's 歌单 too. |
-| `nosong` `{ id }` | the speaker | The video of the song up next won't play here (YouTube said so while the TV got it ready): it comes off that song (`ytNo`), whose drop plays the DJ's remix alone. Only the song up next with a video; said again, nothing more. |
+| `nosong` `{ id }` | the speaker | YouTube won't play a song's video here, getting it ready or as it came on: it comes off that song (`lost`) and another is found by its name (`find`, then `found`), once a song (Dec 22); one that had already come on goes back up next, off tonight's record. None found, that one refused too, or a song from another app's playlist: up next it plays as the DJ's remix (`ytNo`), on the air it's over. Said again, nothing more. |
 | `req` `{ text, song?, yt? }`, `unreq` `{ id }` | the speaker | The shared phone's own 点歌 (below): a song asked for as the table's (`SHARED_BY`), up to the table's 30 (not three); only its own taken back. |
 
 - **Nothing a player types reaches anyone else unchecked.** In a phone's or screen's view, a song's
@@ -689,10 +689,15 @@ soon as one is asked for.
   after one tap the same player starts every song by itself all night. A song that won't start by
   itself (untapped, or the browser said no) asks for a tap on the video, big, and the DJ plays on
   meanwhile, never silence; when it's heard, the DJ gives way.
-- **Can't be played here** (YouTube's error: removed, private, or its owner keeps it on YouTube):
-  found while getting it ready, the speaker says `nosong` and the room takes the video off the song
-  up next (`ytNo`: its player's phone says why), so its drop plays the DJ's remix alone; found once
-  it was to play, `songdone`.
+- **Can't be played here** (YouTube's error: removed, private, kept from this country, or its owner
+  keeps it on YouTube), getting it ready or as it comes on: the speaker says `nosong`, the room takes
+  the video off the song and has the speaker find another by its name (Dec 22; `lost`, `find`), once a
+  song. With a song on, that's between the two (one player, one video), the quiet switch on its way:
+  the switch is called off, the DJ plays on, and it goes in as soon as the other video's found. None
+  found: it plays as the DJ's remix (`ytNo`). Two found that YouTube refuses as well, and it isn't the
+  videos: no more are looked for on this screen till one plays (`lostN`; a search is the whole site's).
+  Till then four of the party songs weren't playable in
+  Canada and came on as a remix, or not at all.
 
 When the drop into it lands, **真歌时间**: the room sets `song` (the video, whose it is, and `at`, the
 drop's bar). The deck waits: no build-up, no fader, none of the pads that work the music (the room
@@ -705,7 +710,10 @@ style carrying on; anyone skips it from their phone (`next`); 12 minutes of it a
 `song`, which a pause stops). Then the DJ has its turn (Steve: "歌和 DJ 轮流"): the next song on the 歌单, up
 next already, waits at least a minute (`DECK.songGapMs`) before the DJ drops into it by itself; the
 table can build up and drop sooner. A big screen opened again mid-song picks the song up where the
-room is. The video plays in the same corner it waited in (Steve on Nov 5: the floor and the coach in
+room is. `song.at` follows the video (Dec 22): an ad before it or in it, or a slow start, holds the
+video back, and the speaker says when the song really started (`place`, once they're 0.6 s apart), so
+the phones' bar, what comes next and the floor's beat are right; a jump (`seek`) sends the video to
+the place itself. The video plays in the same corner it waited in (Steve on Nov 5: the floor and the coach in
 sight), over the whole TV while `full` is on (anyone's switch on their phone: `full`). On an iPhone
 or iPad as the speaker (`device.ts`; Steve on Nov 14, the shared phone reloaded as the video went over
 the TV or the next song came on) the player stays 640 by 360 inside and is drawn to its corner or the
@@ -811,13 +819,17 @@ its switch to them gone from the phone). Under the song box on every phone, 从�
 (`phone/SendSongs.tsx`): songs on the phone sent to the TV, each going on the sender's 歌单 the
 moment the TV has it, played whole when its turn comes (below). A file goes in pieces over the
 phone's own line to the table, as binary messages (`shared/dj/songwire.ts`: "SONG", the header's
-length, a JSON header `{ id, i, n, size, name, type }`, 256 KB of the file; 30 MB a file at most):
-the rooms server takes them from anyone seated at a DJ booth, 60 MB a minute a phone at most,
+length, a JSON header `{ id, i, n, size, name, type }`, 256 KB of the file; 200 MB a file at most
+since Dec 22):
+the rooms server takes them from anyone seated at a DJ booth, 300 MB a minute a phone at most,
 checks each (its length right for where it falls in the file), marks it as theirs (`by`, never the
 phone's word) and passes it straight on to the big screens; it keeps nothing. The TV puts the file
-back together (six at a time at most; one that goes quiet for a minute is given up on), keeps it in
-memory (400 MB of phone songs at most), listens to it like one chosen on its own computer, and keeps
-whose it is (`LocalSong.by`); then it tells the room how it went (`song` `{ by, id, code, local? }`,
+back together (six at a time at most; one that goes quiet for a minute is given up on), says back every
+few pieces how far it's got (`encodeGot`: the phone stays at most 16 pieces ahead), keeps it (2 GB a night;
+and since Dec 22 in the TV's browser for a week, `local/shelf.ts`: 3 GB, 200 files, so a page opened again
+still has them), listens to it like one chosen on its own computer, and keeps whose it is (`LocalSong.by`).
+A video (since Dec 22; 5 s to 30 minutes) plays with its picture in the middle (`PhoneVideo.tsx`; its own
+sound, or where the browser wants a tap first, muted with its sound from `PhoneSong`): `deck.song.video`; then it tells the room how it went (`song` `{ by, id, code, local? }`,
 `SONG_SENT`: added, not a sound file, too short, too long, can't be played, no room, already
 there) and the room tells that phone (an `fx` event `song`, `data: [code, the file's number]`). The
 phone sends one file at a time, a megabyte waiting on its line at most and under the table's
@@ -1156,8 +1168,12 @@ why, for whoever works here next:
   has a card: put a song forward as the new year's first, vote with a tap. From eight the TV shows the
   time left and the song ahead. The last ten seconds take over the TV (the record with the number on
   it, a hit a second made in the page, everyone's 团子 jumping, the song's sound down) and every phone
-  (the same number, in its owner's colour), counted on the rooms server's clock to the device's own
-  midnight, so they change together. At midnight the year, fireworks, and that song. It's marked on the
+  (the same number, in its owner's colour), counted on the rooms server's clock to one midnight, so they
+  change together. Whose midnight (Dec 22): each phone says what its clock is ahead of UTC (`here`, near a
+  new year only; put right for B.C. and Alberta by `src/lib/here.ts`), and the table goes by what most of
+  them say (`mostSay`, `first.off` in the view); until one has, a device goes by its own. A TV's own clock
+  isn't asked: one on old time zone tables is an hour behind in Vancouver all winter, and a box from China
+  is on Beijing's. At midnight the year, fireworks, and that song. It's marked on the
   night's record (2027 第一首). The host's switch is in 派对设置, that evening only. Local runs move a
   page's clock with `?now=` and start the rooms server with `--var DEV_ANY_DAY:1`;
   `scripts/dj_midnight_check.py` plays it through, both new years, both languages, `--calm`.
@@ -1166,15 +1182,24 @@ why, for whoever works here next:
   they keep of them goes to the room (`plan`) and plays whenever no song asked for waits: `takePlanned`
   makes each a request of the table's (`auto`, `plan`), so everything that puts asked-for songs first
   holds for it. One of them asked for is that player's from then on. `plan` in the view is what's left;
-  its name stays after the last is taken, for the songs still on. The picking is `POST /api/ai/songs`
-  (`worker/aiSongs.ts`: Haiku, over `ai.ts`'s gate, three free a day with the site's other AI): it gets
-  the words, our song list by number (under the heading each song belongs to) and the numbers heard
-  tonight, says who's there and what mix that wants, and answers with numbers and four spares, so only
-  songs we know come back, two by one singer at most unless they asked for that singer. Used up, off,
-  slow or wrong: the rules on the phone do it (`planOf`), and the sheet says so. The words are kept
-  nowhere. Every list has a line of the DJ's (`say`): the phone shows it, the TV shows it with the
+  its name stays after the last is taken, for the songs still on. For members the picking is `POST /api/ai/songs`
+  (`worker/aiSongs.ts`: Haiku, over `ai.ts`'s gate; Steve on Dec 22: what an AI does is the members'):
+  it gets the words, our song list by number (under the heading each song belongs to) and the numbers
+  heard tonight, says who's there and what mix that wants, and answers with numbers and four spares, so
+  only songs we know come back, two by one singer at most unless they asked for that singer. The words are
+  kept nowhere. Everyone else has the list from the rules on the phone (`planOf`), with the way to
+  membership under it, and so does a member when the AI is off, slow or wrong. The rules know the kinds
+  people say (who's there, what for, a mood), a singer of ours by name or nickname (`singersIn`), rock, a
+  broken heart, half and half (turn about), which new year by the day (`onDay`); no song about breaking up
+  at a birthday, a wedding or with children. Every list has a line of the DJ's (`say`): the phone shows it, the TV shows it with the
   list and says it (`announce.ts` `usePlanLine`, the 报幕 switch); the list's first song then comes in
   without a 报幕 of its own.
+- **Finding a song** (Dec 22; `SongBox.tsx`, `Singers.tsx`, `songs.ts`). By kind; by singer (歌手: a face
+  each, from a video of theirs, `faces.ts`; a tap for all we have of theirs); by typing: a name, a singer's
+  name or what people call them (all of theirs, `singerTyped`), pinyin or its first letters (`gbqq`,
+  `data/pinyin.ts`, made from our song lists and loaded with them). A search of YouTube costs one of the
+  site's hundred a day, so it's made only when we have nothing, or by its own button: never by the
+  keyboard's search key over songs of ours, and never for pinyin (`wordsFor`: the name it stands for).
 - **The party songs** (`data/djSongs.ts`) are made by `scripts/dj_songs/make.ts` from `wanted.txt`: add a
   line, run it, look at what it found. It asks `/yt/look` about every one: gone, kept from Canada, not a
   song's length. Run it once a month.

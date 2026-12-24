@@ -7,7 +7,10 @@
  *  4. The site's frame (UI plan C8) writes no raw font sizes, colors, shadows, corners or short
  *     durations. Until C8 is done, a file may keep at most what tests/raw-values.json allows, and
  *     that only goes down. `UPDATE_RAW=1 npx tsx tests/tokens.test.ts` writes the new, lower counts.
+ *  5. A class name new in this change is written outright in one stylesheet only.
+ *  6. A var(--name) new in this change is one that something declares.
  */
+import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -137,7 +140,85 @@ if (process.env.UPDATE_RAW) {
 }
 ok(true, `${FRAME.length} frame file(s) checked, ${rawLeft} raw value(s) left (C8 takes this to 0)`);
 
-// 5. a timer that waits on a duration token reads it in milliseconds, however the build writes it
+// 5. one name, one stylesheet. Every sheet a page has loaded stays loaded, so a name written outright in two of
+//    them is styled by both: 谁来了's small table once took .who-name from the players' picker, and every "pick
+//    someone" fell apart for whoever came by the home page (2026-12-22); the same evening a table's 今晚战绩 was
+//    squeezed into a strip for whoever had been to 我的, whose evenings were .night as well. Only what this change itself brings
+//    counts: a pull request is asked about its own names, never about what was there. (Rules inside @media are
+//    taken for a file changing its own look on purpose.)
+/** a rule's selectors, one by one: the comma inside `:is(.a, .b)` doesn't part them */
+function apart(head: string): string[] {
+  const all: string[] = [];
+  let deep = 0;
+  let from = 0;
+  for (let i = 0; i <= head.length; i++) {
+    if (head[i] === "(") deep++;
+    else if (head[i] === ")") deep--;
+    else if (i === head.length || (head[i] === "," && !deep)) {
+      all.push(head.slice(from, i).trim());
+      from = i + 1;
+    }
+  }
+  return all;
+}
+/** One thing dressed in two sheets on purpose: a base and what a place adds to it. Any other name in two sheets is two things. */
+const SAME = new Set([".board-cell", ".dj-share-col", ".dj-stage", ".djr", ".dm", ".dm-toss-btn", ".dm-verdict", ".game-roster", ".hero", ".net-screen", ".tv-qr-fallback", ".tvx", ".ui-sheet", ".watch", ".wordmark-dot"]);
+/** the class names a stylesheet has a rule of its own for, outside any @media and the like */
+function outright(css: string): Set<string> {
+  const names = new Set<string>();
+  let start = 0;
+  for (let i = 0; i < css.length; i++) {
+    if (css[i] === "}" || css[i] === ";") start = i + 1;
+    if (css[i] !== "{") continue;
+    const head = css.slice(start, i).trim();
+    if (!head.startsWith("@")) {
+      for (const one of apart(head)) if (/^\.[\w-]+$/.test(one)) names.add(one);
+      i = css.indexOf("}", i);
+    } else if (!head.startsWith("@layer")) {
+      for (let deep = 1; deep && ++i < css.length; ) deep += css[i] === "{" ? 1 : css[i] === "}" ? -1 : 0;
+    }
+    start = i + 1;
+  }
+  return names;
+}
+const plain = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, "");
+const sheets = new Map(walk("src").filter((p) => p.endsWith(".css")).map((p) => [p, plain(read(p))] as const));
+const homes = new Map<string, string[]>();
+for (const [p, css] of sheets) for (const name of outright(css)) homes.set(name, [...(homes.get(name) ?? []), p]);
+const twice = [...homes].filter(([name, files]) => files.length > 1 && !SAME.has(name));
+
+// 6. a var(--name) is one that exists: a misspelled one drops its whole line without a word (--space-5 is no token)
+const names = new Set<string>();
+for (const p of walk("src").filter((f) => /\.(css|tsx?)$/.test(f)))
+  // (declared in a stylesheet, or set from code: style={{ "--n": … }}, setProperty("--n", …))
+  for (const m of (sheets.get(p) ?? read(p)).matchAll(/(--[\w-]+)\s*:|["'`](--[\w-]+)["'`]/g)) names.add(m[1] ?? m[2]);
+const uses = (css: string) => new Set([...css.matchAll(/var\((--[\w-]+)\s*\)/g)].map((m) => m[1]));
+const missing = [...sheets].flatMap(([p, css]) => [...uses(css)].filter((n) => !names.has(n)).map((n) => [p, n] as const));
+
+/** a file as it was before this change: in CI, before this merge into main (its first parent); at a desk, where the branch left main */
+const git = (...args: string[]) => {
+  try {
+    return execFileSync("git", args, { cwd: here, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 1 << 26 });
+  } catch {
+    return "";
+  }
+};
+const head = git("rev-parse", "HEAD").trim();
+const left = process.env.CI ? "" : git("merge-base", "HEAD", "origin/main").trim();
+const base = left && left !== head ? left : git("rev-parse", "-q", "--verify", "HEAD^1").trim();
+const old = new Map<string, string>();
+const was = (p: string) => old.get(p) ?? old.set(p, plain(git("show", `${base}:./${p}`))).get(p)!;
+if (base) {
+  for (const [name, files] of twice) {
+    const brought = files.filter((p) => !outright(was(p)).has(name));
+    if (brought.length) ok(false, `${name} is styled in ${files.join(" and ")}, and both can be loaded at once: give the one in ${brought[0]} another name`);
+  }
+  for (const [p, n] of missing) if (!uses(was(p)).has(n)) ok(false, `${p} uses ${n}, which nothing declares`);
+}
+for (const [name, files] of twice) console.log(`note ${name} is styled in ${files.join(" and ")}: two things, or one more for SAME?`);
+ok(true, `${homes.size} class names, ${twice.length} of them in two stylesheets${base ? ", none from this change" : " (no history here to say since when)"}; ${missing.length} var() of a name that doesn't exist`);
+
+// 7. a timer that waits on a duration token reads it in milliseconds, however the build writes it
 // (it writes 150ms as .15s: read as a plain number, a sheet shut before its exit and a demo ran 1000 times too fast)
 ok(durationMs("150ms") === 150 && durationMs(".15s") === 150 && durationMs(" .4s") === 400, "durationMs reads 150ms and .15s alike");
 ok(durationMs("") === 0 && durationMs("var(--x)") === 0, "durationMs: no time is 0");

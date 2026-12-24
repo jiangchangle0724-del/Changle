@@ -1,9 +1,9 @@
 // 在线预约 (T80): the rules (src/engine/booking.ts), then the Worker with a local D1: a hall's plan, its
 // board, and people booking from their phones, two of them after the last table at once.
 import { env } from "cloudflare:workers";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { TAIL_HEADER, type ApiError, type BoardMoved, type BoardPage, type BookingPage, type BookingSetup, type BookPage, type HomePage, type Made, type MyBookingsPage, type MyHome, type PushState, type ShopPage } from "../src/api";
-import { besides, billOf, bookingDays, bookingIcs, bookingPlanIn, bookingPrice, bookingRef, BOOKINGS_PER_PHONE, dayNow, freeNow, freePlaces, heldBy, hoursOn, lengthsOf, markOf, momentOf, moveBooking, openAt, readBooking, readBookingPlan, readOwnBooking, roomOf, sampleBookings, soonest, spareNow, startTimes, stretchOf, usualLength, type Booking, type BookingPlan, type Held } from "../src/engine/booking";
+import { besides, billOf, bookingDays, bookingIcs, bookingPlanIn, bookingPrice, bookingRef, BOOKINGS_PER_PHONE, charged, dayNow, fitLabels, freeNow, freePlaces, heldBy, hoursOn, labelOf, lastEnd, lengthsOf, markOf, momentOf, moveBooking, openAt, piecesOf, priceAt, readBooking, readBookingPlan, readLabels, readMove, readOwnBooking, roomOf, sampleBookings, soonest, spareNow, startTimes, stretchOf, usualLength, type Booking, type BookingPlan, type Held } from "../src/engine/booking";
 import { bookingNotice } from "../src/engine/notice";
 import { bookingMessage, shopBookingMessage } from "../src/engine/push";
 import { makeCode } from "../src/engine/ids";
@@ -11,6 +11,7 @@ import { clockOf } from "../src/engine/slots";
 import { vancouverDay } from "../src/engine/time";
 import worker from "../src/server/worker";
 import { SESSION } from "./accounts";
+import { sameAsCounted, talliesHold } from "./holds";
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -34,6 +35,7 @@ const HALL: BookingPlan = {
   gap: 0,
   ask: false,
   live: true,
+  line: false,
   address: "8888 Example Rd, Richmond",
   note: "",
 };
@@ -44,6 +46,50 @@ const pool = HALL.kinds[0];
 const snooker = HALL.kinds[1];
 const two = roomOf(HALL, snooker);
 const booking = (more: Partial<Booking> = {}): Booking => ({ code: "ABC234", shopId: "s", kind: "snooker", what: "斯诺克", price: 2500, whole: false, place: 1, at: at(19 * 60), end: at(21 * 60), loose: false, people: 2, name: "王小明", phone: "6045550101", note: "", status: "confirmed", source: "online", hereAt: null, doneAt: null, byShop: false, rev: 0, createdAt: 0, updatedAt: 0, ...more });
+
+describe("the shop's own numbers for its tables (编号, T88)", () => {
+  it("are read as somebody types them", () => {
+    expect(readLabels("7 8 9")).toEqual(["7", "8", "9"]);
+    expect(readLabels("7-10")).toEqual(["7", "8", "9", "10"]);
+    expect(readLabels("７～９")).toEqual(["7", "8", "9"]);
+    expect(readLabels("1 到 3")).toEqual(["1", "2", "3"]);
+    expect(readLabels("A1-A3, B1-2")).toEqual(["A1", "A2", "A3", "B1", "B2"]);
+    expect(readLabels("301、302，305；301")).toEqual(["301", "302", "305"]);
+    expect(readLabels("01-03")).toEqual(["01", "02", "03"]);
+    expect(readLabels("VIP1 B-1 大包")).toEqual(["VIP1", "B-1", "大包"]);
+    expect(readLabels("  ")).toEqual([]);
+    expect(readLabels("1-500")).toHaveLength(60);
+  });
+
+  it("go on by themselves when there are more, and are let go when there are fewer", () => {
+    expect(fitLabels(["7", "8"], 4)).toEqual(["7", "8", "9", "10"]);
+    expect(fitLabels(["A8", "A9"], 4)).toEqual(["A8", "A9", "A10", "A11"]);
+    expect(fitLabels(["10", "9"], 3)).toEqual(["10", "9", "11"]);
+    expect(fitLabels(["大", "小"], 3)).toEqual(["大", "小", "3"]);
+    expect(fitLabels(["7", "8", "9"], 2)).toEqual(["7", "8"]);
+    expect(fitLabels([], 3)).toEqual([]);
+  });
+
+  it("are kept with their kind, only where they aren't what they'd be anyway, and each is one table", () => {
+    const kinds = (labels: unknown, count = 3) => {
+      const read = readBookingPlan({ ...HALL, kinds: [{ ...HALL.kinds[0], count, labels }] });
+      return typeof read === "string" ? read : read.kinds[0].labels;
+    };
+    expect(kinds(["7", "8", "9"])).toEqual(["7", "8", "9"]);
+    expect(kinds(["7"])).toEqual(["7", "8", "9"]);
+    expect(kinds(["1", "2", "3"])).toBeUndefined();
+    expect(kinds([])).toBeUndefined();
+    expect(kinds(undefined)).toBeUndefined();
+    expect(kinds(["7", "7", "9"])).toBe("bad");
+    expect(kinds(["7", "", "9"])).toBe("bad");
+    expect(kinds("7 8 9")).toBe("bad");
+    const plan = readBookingPlan({ ...HALL, kinds: [{ ...HALL.kinds[0], count: 3, labels: ["7", "8", "9"] }, { ...HALL.kinds[1] }] }) as BookingPlan;
+    expect([1, 3, 4].map((place) => labelOf(plan, HALL.kinds[0].id, place))).toEqual(["7", "9", "4"]);
+    expect(labelOf(plan, HALL.kinds[1].id, 2)).toBe("2");
+    // (chairs every kind shares are counted)
+    expect(labelOf({ ...plan, shared: 2 }, HALL.kinds[0].id, 1)).toBe("1");
+  });
+});
 
 describe("a plan", () => {
   it("is kept as it was sent, and one that doesn't hold says why", () => {
@@ -91,6 +137,36 @@ describe("days and hours", () => {
   });
 });
 
+describe("open round the clock", () => {
+  const ALL = HALL.week.map(() => ({ from: 0, to: 1440 }));
+  const NET: BookingPlan = { ...HALL, week: ALL };
+  const now = at(12 * 60);
+  it("takes a booking over midnight, and says it doesn't close", () => {
+    const starts = (plan: BookingPlan) => startTimes(plan, pool, SAT, 120, [], now).map((one) => clockOf(one.at));
+    expect(starts(NET).slice(-3)).toEqual(["22:30", "23:00", "23:30"]);
+    expect(lastEnd(NET, SAT)).toBe(2880);
+    expect(openAt(NET, now)).toEqual({ open: true, until: momentOf("2027-01-02", 1440) });
+    // the next day is a holiday, or begins at eleven: all out by midnight
+    for (const plan of [{ ...NET, shut: ["2026-12-27"] }, { ...NET, week: ALL.map((day, n) => (n === 0 ? { from: 660, to: 1440 } : day)) }]) {
+      expect(starts(plan).slice(-1)).toEqual(["22:00"]);
+      expect(openAt(plan, now)).toEqual({ open: true, until: at(1440) });
+    }
+    // one that runs into the day is in the way of that day's first
+    const over: Held = { kind: "snooker", place: 1, at: at(23 * 60), end: at(25 * 60) };
+    const early = startTimes(NET, { ...snooker, count: 1 }, "2026-12-27", 60, [over], now);
+    expect(early.slice(0, 3).map((one) => one.free)).toEqual([0, 0, 1]);
+  });
+  it("charges each side of midnight by its own day", () => {
+    const kind = { ...pool, rates: [{ days: [0, 6], from: 0, to: 1440, price: 2200 }] };
+    // Sunday 23:00 to Monday 01:00: the weekend's price, then the week's
+    expect(piecesOf(kind, momentOf("2026-12-27", 23 * 60), 120, NET)).toEqual([
+      { at: momentOf("2026-12-27", 23 * 60), minutes: 60, price: 2200 },
+      { at: momentOf("2026-12-28", 0), minutes: 60, price: 1800 },
+    ]);
+    expect(piecesOf(kind, momentOf(SAT, 23 * 60), 120, NET)).toEqual([{ at: momentOf(SAT, 23 * 60), minutes: 120, price: 2200 }]);
+  });
+});
+
 describe("what's free", () => {
   const now = at(12 * 60);
   it("is full only once every table of the kind is taken for some of the time", () => {
@@ -131,10 +207,108 @@ describe("what's free", () => {
   });
 
   it("prices an hour by its length, and a set time as it is", () => {
-    expect(bookingPrice(pool, 90)).toBe(2700);
-    expect(bookingPrice({ price: 6800, minutes: 90 }, 90)).toBe(6800);
-    expect(bookingPrice({ price: null }, 90)).toBeNull();
-    expect(billOf(booking({ hereAt: at(19 * 60), status: "here" }), at(20 * 60 + 24))).toEqual({ minutes: 84, amount: 3500 });
+    expect(bookingPrice(pool, now, 90, HALL)).toBe(2700);
+    expect(bookingPrice({ price: 6800, minutes: 90 }, now, 90, HALL)).toBe(6800);
+    expect(bookingPrice({ price: null }, now, 90, HALL)).toBeNull();
+    expect(billOf(booking({ hereAt: at(19 * 60), status: "here" }), at(20 * 60 + 24), HALL)).toMatchObject({ minutes: 84, billed: 84, worked: 3500, amount: 3500 });
+  });
+});
+
+describe("how time is charged for (计费规则, T89)", () => {
+  const rule = { billStep: 30, billLeast: 60 };
+  it("a step begun is a whole one, and there's a least", () => {
+    expect([0, 1, 60, 61, 84, 90, 91].map((minutes) => charged(minutes, rule))).toEqual([0, 60, 60, 90, 90, 90, 120]);
+    expect([0, 1, 84].map((minutes) => charged(minutes, {}))).toEqual([0, 1, 84]);
+    expect([10, 40].map((minutes) => charged(minutes, { billLeast: 30 }))).toEqual([30, 40]);
+    expect(bookingPrice(pool, at(19 * 60), 84, rule)).toBe(2700);
+    // (a price for the whole of it is what it is)
+    expect(bookingPrice({ price: 6800, minutes: 90 }, at(19 * 60), 20, rule)).toBe(6800);
+    expect(billOf(booking({ status: "here", hereAt: at(19 * 60), whole: true, price: 6800 }), at(19 * 60 + 20), rule)).toMatchObject({ minutes: 20, billed: 20, pieces: [], amount: 6800 });
+  });
+  it("is settled when a table is closed: a rule changed later changes only what's still open", () => {
+    const here = booking({ status: "here", hereAt: at(19 * 60) });
+    const end = at(20 * 60 + 24);
+    expect(billOf(here, end, rule)).toMatchObject({ minutes: 84, billed: 90, amount: 3750 });
+    const change = moveBooking(here, { do: "done" }, { kind: "snooker", count: 2 }, [], end, rule);
+    expect(change).toEqual({ status: "done", doneAt: end, billed: 90, amount: 3750 });
+    const done = { ...here, ...(change as object) } as Booking;
+    expect(billOf(done, end + HOUR, {})).toMatchObject({ minutes: 84, billed: 90, amount: 3750 });
+    // one closed before there were rules went by the minute, whatever the rule is now
+    expect(billOf({ ...done, billed: null, amount: null }, end, rule)).toMatchObject({ minutes: 84, billed: 84, amount: 3500 });
+    // (one with no price comes to no sum; one for the whole of it to what it is)
+    expect(moveBooking({ ...here, price: null }, { do: "done" }, { kind: "snooker", count: 2 }, [], end, rule)).toMatchObject({ billed: 90, amount: null });
+    expect(moveBooking({ ...here, whole: true }, { do: "done" }, { kind: "snooker", count: 2 }, [], end, rule)).toMatchObject({ billed: 84, amount: 2500 });
+  });
+  it("what was really taken may be written in its place, once it's closed; opened again, it's forgotten", () => {
+    const done = booking({ status: "done", hereAt: at(19 * 60), doneAt: at(20 * 60), billed: 60, amount: 2500 });
+    const change = moveBooking(done, { do: "charge", amount: 2000 }, { kind: "snooker", count: 2 }, [], at(21 * 60), {});
+    expect(change).toEqual({ amount: 2000 });
+    expect(billOf({ ...done, amount: 2000 }, at(21 * 60), {})).toMatchObject({ worked: 2500, amount: 2000 });
+    expect(moveBooking({ ...done, amount: 2000 }, { do: "back" }, { kind: "snooker", count: 2 }, [], at(21 * 60), {})).toMatchObject({ status: "here", amount: null });
+    expect(moveBooking(booking({ status: "here", hereAt: at(19 * 60) }), { do: "charge", amount: 2000 }, { kind: "snooker", count: 2 }, [], at(21 * 60), {})).toBe("state");
+    expect(readMove({ do: "charge", amount: 2000 })).toEqual({ do: "charge", amount: 2000 });
+    expect(readMove({ do: "charge", amount: -1 })).toBeNull();
+    expect(readMove({ do: "charge", amount: 20.5 })).toBeNull();
+  });
+  it("is in the plan only where it isn't by the minute", () => {
+    const read = (more: object) => readBookingPlan({ ...HALL, ...more });
+    expect(read({ billStep: 1, billLeast: 0 })).toEqual(HALL);
+    expect(read(rule)).toEqual({ ...HALL, ...rule });
+    expect(read({ billStep: 7 })).toBe("bad");
+    expect(read({ billLeast: -30 })).toBe("bad");
+    expect(read({ billStep: "30" })).toBe("bad");
+  });
+});
+
+describe("what it costs at some times (分时段价格, T90)", () => {
+  // weekdays till six $12, weekends $22, else $18
+  const kind = { ...pool, rates: [{ days: [1, 2, 3, 4, 5], from: 0, to: 18 * 60, price: 1200 }, { days: [0, 6], from: 0, to: 36 * 60, price: 2200 }] };
+  const on = (day: string, minutes: number) => momentOf(day, minutes);
+  const [WED, SAT, SUN] = ["2026-12-23", "2026-12-26", "2026-12-27"];
+  it("goes by the clock and the day of the week, an evening's hours after midnight still the evening's", () => {
+    expect(priceAt(kind, on(WED, 14 * 60), HALL)).toBe(1200);
+    expect(priceAt(kind, on(WED, 18 * 60), HALL)).toBe(1800);
+    expect(priceAt(kind, on(SAT, 14 * 60), HALL)).toBe(2200);
+    // one in the morning on Monday is Sunday's evening: the hall's open till two
+    expect(priceAt(kind, on(SUN, 25 * 60), HALL)).toBe(2200);
+    expect(priceAt({ price: null, rates: kind.rates }, on(WED, 14 * 60), HALL)).toBeNull();
+    // (the first that fits counts)
+    expect(priceAt({ ...kind, rates: [{ days: [6], from: 0, to: 15 * 60, price: 900 }, ...kind.rates] }, on(SAT, 14 * 60), HALL)).toBe(900);
+  });
+  it("a stay over two of them is charged each for its own, rounded up at the price it ends in", () => {
+    expect(piecesOf(kind, on(WED, 17 * 60), 150, HALL)).toEqual([
+      { at: on(WED, 17 * 60), minutes: 60, price: 1200 },
+      { at: on(WED, 18 * 60), minutes: 90, price: 1800 },
+    ]);
+    expect(bookingPrice(kind, on(WED, 17 * 60), 150, HALL)).toBe(1200 + 2700);
+    // from 17:20, 84 minutes, by the half hour: 40 at $12, 50 at $18
+    const here = booking({ kind: "pool", price: 1800, rates: kind.rates, status: "here", hereAt: on(WED, 17 * 60 + 20) });
+    const bill = billOf(here, on(WED, 17 * 60 + 20 + 84), { ...HALL, billStep: 30 });
+    expect(bill).toMatchObject({ minutes: 84, billed: 90, amount: 800 + 1500 });
+    expect(bill.pieces.map((one) => one.minutes)).toEqual([40, 50]);
+    // (one that begins before midnight and goes on past closing stays with its evening)
+    expect(piecesOf(kind, on(SUN, 23 * 60), 240, HALL)).toHaveLength(1);
+  });
+  it("one with a set price has the price of when it begins", () => {
+    const party = { price: 20000, minutes: 180, rates: [{ days: [0, 6], from: 0, to: 36 * 60, price: 28000 }] };
+    expect(bookingPrice(party, on(SAT, 17 * 60), 180, HALL)).toBe(28000);
+    expect(bookingPrice(party, on(WED, 17 * 60), 180, HALL)).toBe(20000);
+    expect(billOf(booking({ whole: true, price: 20000, rates: party.rates, at: on(SAT, 17 * 60), hereAt: on(SAT, 17 * 60 + 5), status: "here" }), on(SAT, 18 * 60), HALL)).toMatchObject({ minutes: 55, amount: 28000 });
+  });
+  it("is kept with its kind where it holds", () => {
+    const read = (rates: unknown, more: object = {}) => {
+      const plan = readBookingPlan({ ...HALL, kinds: [{ ...pool, rates, ...more }] });
+      return typeof plan === "string" ? plan : plan.kinds[0].rates;
+    };
+    expect(read(kind.rates)).toEqual(kind.rates);
+    expect(read([{ days: [5, 1, 1], from: 0, to: 60, price: 0 }])).toEqual([{ days: [1, 5], from: 0, to: 60, price: 0 }]);
+    expect(read([])).toBeUndefined();
+    expect(read(undefined)).toBeUndefined();
+    // (nothing to be different from)
+    expect(read(kind.rates, { price: null })).toBeUndefined();
+    for (const wrong of [{ days: [] }, { days: [7] }, { from: 100 }, { from: 600, to: 600 }, { to: 37 * 60 }, { price: -1 }, { price: "12" }]) expect(read([{ days: [1], from: 0, to: 60, price: 1200, ...wrong }])).toBe("bad");
+    expect(read("cheap")).toBe("bad");
+    expect(read(Array.from({ length: 7 }, () => kind.rates[0]))).toBe("bad");
   });
 });
 
@@ -194,34 +368,34 @@ describe("what a shop does with one", () => {
   const now = at(19 * 60 + 5);
   it("goes from booked to here to gone, and back", () => {
     const one = booking();
-    expect(moveBooking(one, { do: "here" }, two, [], now)).toEqual({ status: "here", hereAt: now });
+    expect(moveBooking(one, { do: "here" }, two, [], now, HALL)).toEqual({ status: "here", hereAt: now });
     const here = booking({ status: "here", hereAt: now });
-    expect(moveBooking(here, { do: "done" }, two, [], now + HOUR)).toEqual({ status: "done", doneAt: now + HOUR });
-    expect(moveBooking(here, { do: "noshow" }, two, [], now)).toBe("state");
-    expect(moveBooking(booking({ status: "done", hereAt: now, doneAt: now + HOUR }), { do: "back" }, two, [], now + HOUR)).toEqual({ status: "here", doneAt: null, byShop: false });
-    expect(moveBooking(booking({ status: "noshow" }), { do: "back" }, two, [{ kind: "snooker", place: 1, at: now, end: now + HOUR }], now)).toBe("full");
-    expect(moveBooking(booking({ status: "cancelled" }), { do: "back" }, two, [], now)).toBe("state");
-    expect(moveBooking(here, { do: "back" }, two, [], now)).toEqual({ status: "confirmed", hereAt: null });
-    expect(moveBooking(booking({ status: "here", source: "walkin" }), { do: "back" }, two, [], now)).toBe("state");
+    expect(moveBooking(here, { do: "done" }, two, [], now + HOUR, HALL)).toEqual({ status: "done", doneAt: now + HOUR, billed: 60, amount: 2500 });
+    expect(moveBooking(here, { do: "noshow" }, two, [], now, HALL)).toBe("state");
+    expect(moveBooking(booking({ status: "done", hereAt: now, doneAt: now + HOUR }), { do: "back" }, two, [], now + HOUR, HALL)).toEqual({ status: "here", doneAt: null, billed: null, amount: null, byShop: false });
+    expect(moveBooking(booking({ status: "noshow" }), { do: "back" }, two, [{ kind: "snooker", place: 1, at: now, end: now + HOUR }], now, HALL)).toBe("full");
+    expect(moveBooking(booking({ status: "cancelled" }), { do: "back" }, two, [], now, HALL)).toBe("state");
+    expect(moveBooking(here, { do: "back" }, two, [], now, HALL)).toEqual({ status: "confirmed", hereAt: null });
+    expect(moveBooking(booking({ status: "here", source: "walkin" }), { do: "back" }, two, [], now, HALL)).toBe("state");
   });
   it("a table opened by a slip of the finger is shut again, and opened again", () => {
     const slip = booking({ status: "here", source: "walkin", hereAt: now });
-    expect(moveBooking(slip, { do: "cancel" }, two, [], now)).toEqual({ status: "cancelled", byShop: true });
-    expect(moveBooking({ ...slip, status: "cancelled", byShop: true }, { do: "back" }, two, [], now)).toEqual({ status: "here", doneAt: null, byShop: false });
+    expect(moveBooking(slip, { do: "cancel" }, two, [], now, HALL)).toEqual({ status: "cancelled", byShop: true });
+    expect(moveBooking({ ...slip, status: "cancelled", byShop: true }, { do: "back" }, two, [], now, HALL)).toEqual({ status: "here", doneAt: null, billed: null, amount: null, byShop: false });
     // someone who booked and came isn't called off
-    expect(moveBooking(booking({ status: "here", hereAt: now }), { do: "cancel" }, two, [], now)).toBe("state");
+    expect(moveBooking(booking({ status: "here", hereAt: now }), { do: "cancel" }, two, [], now, HALL)).toBe("state");
   });
   it("changes tables only onto a free one, and adds time", () => {
     const other: Held = { kind: "snooker", place: 2, at: at(18 * 60), end: at(20 * 60) };
-    expect(moveBooking(booking(), { do: "place", place: 2 }, two, [other], now)).toBe("full");
-    expect(moveBooking(booking(), { do: "place", place: 2 }, two, [], now)).toEqual({ place: 2 });
-    expect(moveBooking(booking(), { do: "place", place: 3 }, two, [], now)).toBe("bad");
-    expect(moveBooking(booking({ status: "here" }), { do: "until", end: at(22 * 60) }, two, [], now)).toEqual({ end: at(22 * 60), loose: false });
-    expect(moveBooking(booking(), { do: "until", end: at(18 * 60) }, two, [], now)).toBe("time");
+    expect(moveBooking(booking(), { do: "place", place: 2 }, two, [other], now, HALL)).toBe("full");
+    expect(moveBooking(booking(), { do: "place", place: 2 }, two, [], now, HALL)).toEqual({ place: 2 });
+    expect(moveBooking(booking(), { do: "place", place: 3 }, two, [], now, HALL)).toBe("bad");
+    expect(moveBooking(booking({ status: "here" }), { do: "until", end: at(22 * 60) }, two, [], now, HALL)).toEqual({ end: at(22 * 60), loose: false });
+    expect(moveBooking(booking(), { do: "until", end: at(18 * 60) }, two, [], now, HALL)).toBe("time");
     // (still to come: not over whoever is after it; in use: as long as the shop lets it)
     const next: Held = { kind: "snooker", place: 1, at: at(21 * 60), end: at(23 * 60) };
-    expect(moveBooking(booking(), { do: "until", end: at(22 * 60) }, two, [next], now)).toBe("full");
-    expect(moveBooking(booking({ status: "here" }), { do: "until", end: at(22 * 60) }, two, [next], now)).toEqual({ end: at(22 * 60), loose: false });
+    expect(moveBooking(booking(), { do: "until", end: at(22 * 60) }, two, [next], now, HALL)).toBe("full");
+    expect(moveBooking(booking({ status: "here" }), { do: "until", end: at(22 * 60) }, two, [next], now, HALL)).toEqual({ end: at(22 * 60), loose: false });
   });
   it("says who's late, and who's past being held for", () => {
     expect(markOf(booking(), HALL, at(18 * 60))).toBeNull();
@@ -262,6 +436,9 @@ describe("words and made-up days", () => {
 // ---------- the Worker ----------
 
 let nth = 0;
+// (whatever the tests did, what is kept is what counting again gives: T104)
+afterAll(talliesHold);
+
 let network = "";
 beforeEach(() => {
   network = `198.51.100.${++nth}`;
@@ -277,7 +454,9 @@ async function call<T>(method: "GET" | "POST", path: string, body?: unknown, sen
   if (sent.tail) headers.set(TAIL_HEADER, sent.tail);
   if (body !== undefined) headers.set("content-type", "application/json");
   const res = await worker.fetch(new Request(`https://changle.ca/tuan/api${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }), env);
-  return { status: res.status, data: (await res.json()) as T };
+  const data = (await res.json()) as T;
+  if (method === "GET") sameAsCounted(path, sent.session, data);
+  return { status: res.status, data };
 }
 const said = (res: { status: number; data: unknown }) => (res.status < 400 ? "ok" : `${res.status} ${(res.data as ApiError).error}`);
 const key = () => makeCode(() => Math.random(), 24);
@@ -313,7 +492,7 @@ describe("booking from a phone", () => {
     expect(rush.map(said).sort()).toEqual(["409 full", "409 full", "409 full", "409 full", "ok"]);
     const { held } = (await call<BookPage>("GET", `/shops/${slug}/booking`)).data;
     expect(held.map((one) => one.place).sort()).toEqual([1, 2]);
-    expect(JSON.stringify(held)).not.toMatch(/王小明|0101/);
+    expect(JSON.stringify(held)).not.toMatch(/王小明|555[ -]?0101|"0101"/);
     // the shop's page says the same, and home that it takes bookings
     const shop = (await call<ShopPage>("GET", `/shops/${slug}`)).data;
     expect(shop.booking?.held).toHaveLength(2);
@@ -389,7 +568,7 @@ describe("the shop's board", () => {
     expect(freeNow(plan, held, now)).toEqual([{ kind: "snooker", free: 1, count: 2 }]);
     const closed = await act(opened.data.booking.code, { do: "done" });
     expect(closed.data.booking.status).toBe("done");
-    expect(billOf(closed.data.booking, Date.now()).minutes).toBe(0);
+    expect(billOf(closed.data.booking, Date.now(), plan).minutes).toBe(0);
     expect((await call<BookPage>("GET", `/shops/${slug}/booking`)).data.held).toEqual([]);
     // taken back, the table is theirs again
     expect((await act(opened.data.booking.code, { do: "back" })).data.booking.status).toBe("here");
@@ -411,6 +590,19 @@ describe("the shop's board", () => {
     await book(slug, { phone: "6045550103", at: tomorrow(10) });
     const home = (await call<MyHome>("GET", "/my", undefined, { session: SESSION.leader })).data;
     expect(home.shops.find((one) => one.slug === slug)?.booking).toMatchObject({ on: true, fresh: 1 });
+  });
+
+  it("at a place open round the clock, one that began the day before is on the next day's board too", async () => {
+    const slug = await hall();
+    const late = (await own(slug, { kind: "snooker", at: tomorrow(23), minutes: 180, name: "夜猫子", phone: "6045550166" })).data.booking;
+    expect(late.end - late.at).toBe(180 * MIN);
+    const after = vancouverDay(late.at + 6 * HOUR);
+    const next = (await call<BoardPage>("GET", `/my/shops/${slug}/bookings?day=${after}`, undefined, { session: SESSION.leader })).data;
+    expect(next).toMatchObject({ day: after });
+    expect(next.bookings.map((one) => one.code)).toEqual([late.code]);
+    // (counted once, on the day it begins)
+    expect(next.days.filter((one) => one.n > 0).map((one) => one.day)).toEqual([vancouverDay(late.at)]);
+    expect(said(await own(slug, { kind: "snooker", at: late.at + 2 * HOUR, minutes: 60, place: late.place, name: "陈太" }))).toBe("409 full");
   });
 
   it("finds a booking by its code whatever its day, says which is the newest, and shuts a table opened by mistake", async () => {

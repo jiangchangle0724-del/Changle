@@ -23,6 +23,12 @@
   // reads the status there, because changle.ca's bot protection challenges GitHub's machines
   // (5 November 2026). Everything people use stays on changle.ca/go.
   "workers_dev": true,
+  // The guard at the door (site/worker/guard.ts): how often one network may ask for anything here (a page
+  // brings thirty small pictures with it), and for the whole list.
+  "ratelimits": [
+    { "name": "ASKS", "namespace_id": "7511", "simple": { "limit": 2400, "period": 60 } },
+    { "name": "LISTS", "namespace_id": "7512", "simple": { "limit": 60, "period": 60 } }
+  ],
   "routes": [
     { "pattern": "changle.ca/go", "zone_name": "changle.ca" },
     { "pattern": "changle.ca/go/*", "zone_name": "changle.ca" }
@@ -36,9 +42,9 @@
   "version_metadata": { "binding": "VERSION" },
   // Cron runs on UTC. B.C. keeps UTC-7 all year since March 2026, so 13:00 UTC is 06:00 in
   // Vancouver; 14:00 is there in case the rules ever change back. The run checks the local hour.
-  // Three triggers a morning (06:00, 06:20, 06:40), one cron: each takes up to 30 steps, going on
-  // where the last stopped (the free plan's limits; see CONTRACTS.md).
-  "triggers": { "crons": ["0,20,40 13,14 * * *", "5 * * * *"] },
+  // The morning's run takes a turn every five minutes, one cron: each up to 27 steps, going on where
+  // the last stopped (the free plan's limits; see CONTRACTS.md), until it has published.
+  "triggers": { "crons": ["*/5 13,14 * * *", "5 * * * *"] },
   // Created by the first deploy (no ids here). The Worker applies migrations/ itself (src/schema.ts).
   "d1_databases": [{ "binding": "DB", "database_name": "changle-events" }],
   "kv_namespaces": [{ "binding": "CACHE" }],

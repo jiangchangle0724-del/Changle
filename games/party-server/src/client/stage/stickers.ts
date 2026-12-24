@@ -6,11 +6,9 @@ import { AmbientLight, Color, DirectionalLight, NoToneMapping, OrthographicCamer
 import { poseOf } from "../coach/moves";
 import { exaggerate } from "../coach/pose";
 import { faceOf, styleOf } from "../coach/style";
-import { Dancer } from "./dancer";
-import { costumeOf } from "./dress";
-import { handsOf } from "./hands";
-import type { Pack } from "./pack";
-import { printOf } from "./print";
+import { gripsOf } from "./hands";
+import type { Teacher } from "./teacher";
+import type { Wardrobe } from "./wardrobe";
 
 /** A sticker's size as drawn (px), and the room it shows (m). */
 const W = 232;
@@ -23,7 +21,8 @@ export class Stickers {
   private readonly scene = new Scene();
   private readonly cam = new OrthographicCamera((-TALL * W) / H / 2, (TALL * W) / H / 2, TALL / 2, -TALL / 2, 0.1, 20);
   private readonly target = new WebGLRenderTarget(W, H, { type: UnsignedByteType, samples: 4, colorSpace: SRGBColorSpace });
-  private dancer: Dancer | null = null;
+  /** whoever teaches this song, dressed for it; null while the suit's on its way */
+  private dancer: Teacher | null = null;
   private song: string | null | undefined;
   private queue: { key: string; move: string; at: number }[] = [];
   private busy = false;
@@ -34,7 +33,7 @@ export class Stickers {
 
   constructor(
     private readonly r: WebGLRenderer,
-    private readonly pack: Pack,
+    private readonly wardrobe: Wardrobe,
     env: Texture | null,
   ) {
     this.scene.environment = env;
@@ -54,17 +53,37 @@ export class Stickers {
     if (song !== this.song) {
       this.song = song;
       this.queue = [];
-      this.dancer ??= new Dancer(this.pack);
-      this.dancer.mesh.castShadow = this.dancer.mesh.receiveShadow = false;
-      const d = costumeOf(song);
-      this.dancer.wear({ ...d, print: printOf(d.marked) });
-      this.scene.add(this.dancer.mesh);
+      this.dress(song);
     }
     for (const move of moves)
       for (const at of STICKER_BEATS) {
         const key = this.key(move, at);
         if (!this.made.has(key) && !this.queue.some((q) => q.key === key)) this.queue.push({ key, move, at });
       }
+  }
+
+  private dress(song: string | null) {
+    if (this.dancer) {
+      this.scene.remove(this.dancer.mesh);
+      this.dancer.dispose();
+      this.dancer = null;
+    }
+    this.dancer = this.wardrobe.dressed(song);
+    if (!this.dancer) return this.wardrobe.want(song);
+    this.dancer.mesh.castShadow = this.dancer.mesh.receiveShadow = false;
+    this.scene.add(this.dancer.mesh);
+  }
+
+  /** Start on the shader the pictures want (World.prime says why). */
+  prime() {
+    this.dress(null);
+    const { r } = this;
+    const tone = r.toneMapping;
+    r.toneMapping = NoToneMapping;
+    r.setRenderTarget(this.target);
+    r.compile(this.scene, this.cam);
+    r.setRenderTarget(null);
+    r.toneMapping = tone;
   }
 
   /** A pose's sticker, or null while it's still to be drawn. */
@@ -78,7 +97,12 @@ export class Stickers {
 
   /** Draw the next one, if there is one: between frames, never two at once. */
   tick() {
-    if (this.busy || !this.dancer) return;
+    if (this.busy) return;
+    if (!this.dancer) {
+      if (!this.queue.length || !this.wardrobe.has(this.song ?? null)) return;
+      this.dress(this.song ?? null);
+      if (!this.dancer) return;
+    }
     if (this.atOnce) {
       if (!this.queue.length) return;
       for (let job = this.queue.shift(); job; job = this.queue.shift()) {
@@ -119,7 +143,7 @@ export class Stickers {
     // (a move that crosses the floor: caught in the middle of its picture)
     const pose = exaggerate(poseOf(doing, job.at, 0), st.big);
     d.setFace(faceOf(job.move, job.at) ?? st.face);
-    d.setHands(...handsOf(doing, job.at));
+    d.setHands(...gripsOf(doing, job.at));
     d.bones.still();
     d.frame({ ...pose, rx: 0, rz: 0, px: pose.px * 0.5 }, 0);
     d.rim(WHITE, WHITE, 0.15);

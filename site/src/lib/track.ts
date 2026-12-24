@@ -1,9 +1,10 @@
 import { API } from "../config";
+import { bare } from "../i18n";
 
 const channels = ["xhs", "wx", "qr", "poster", "venue", "friend"];
 const sources = [...channels, "search", "internal", "other", "direct"];
-const pages = ["home", "g", "tools", "eat", "when", "split", "tuan", "go", "member", "t"];
-type Event = "visit" | "start" | "again" | "join" | "share" | "pay";
+const pages = ["home", "g", "tools", "eat", "when", "split", "tuan", "go", "member", "t", "wish"];
+type Event = "visit" | "start" | "again" | "open" | "join" | "fill" | "set" | "share" | "pay";
 type Mode = "one" | "net" | "tv" | "-";
 
 function source(url: URL) {
@@ -47,7 +48,7 @@ function firstPage(landing?: string) {
   try {
     sessionStorage.setItem("changle.src", current);
   } catch { /* count once in memory */ }
-  const part = url.pathname.split("/")[1] || "home";
+  const part = bare(url.pathname).split("/")[1] || "home";
   send("visit", pages.includes(part) ? part : "other", "-", current);
   return current;
 }
@@ -58,7 +59,12 @@ export function visit(landing: string) {
   } catch { /* counting is optional */ }
 }
 
+/** the game this page last started: what is on at a table, for whoever tells of trouble there (oopsSend.ts) */
+let playing = "";
+export const lastGame = () => playing;
+
 export function track(e: Exclude<Event, "visit">, i: string, m: Mode = "-") {
+  if (e === "start") playing = i;
   try {
     if (!navigator.webdriver) send(e, i, m, firstPage());
   } catch { /* never interrupt play, even if fetch or storage is unavailable */ }

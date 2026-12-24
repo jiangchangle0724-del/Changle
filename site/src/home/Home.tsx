@@ -1,12 +1,18 @@
 import { Music } from "lucide-react";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { loadScreens } from "../elsewhere";
 import type { GameId } from "../games/registry";
 import { EASE, LIGHTS, play, setLight } from "../lib/motion";
 import { unlockAudio } from "../lib/sfx";
 import { useStore } from "../store";
 import { labels } from "../ui/labels";
 import { LangSwitch } from "../ui/LangSwitch";
+import { loadSheetDrag } from "../ui/useSheetDrag";
+import { LateSheet, ScreenGuard } from "../components/ScreenGuard";
+import { fetchSleeper } from "../online/table/Guest";
+import { loadModes } from "./GameSheet";
 import { PartyTab } from "./PartyTab";
+import { leavePlace, toPlace } from "./places";
 import { SeasonTag } from "./SeasonTag";
 // the tools and wishlist tabs aren't on the first screen: they load when opened, or once the home
 // page has settled (below), so the first download is smaller
@@ -28,6 +34,7 @@ const ORDER: HomeTab[] = ["party", "tools", "wish"];
 export function Home({
   tab,
   game,
+  wish,
   openSettings,
   onTab,
   onCard,
@@ -36,6 +43,8 @@ export function Home({
   tab: HomeTab;
   /** the game whose card is open (its address is /g/<slug>) */
   game?: GameId;
+  /** arrived at one wish's address (/wish/<id>), or to write one (/wish/new) */
+  wish?: number | "new";
   /** arrived at changle.ca/settings */
   openSettings?: boolean;
   onTab: (t: HomeTab) => void;
@@ -43,7 +52,7 @@ export function Home({
   onCard: (id: GameId | null) => void;
   onPlay: (id: GameId) => void;
 }) {
-  const { ui, lang, setLang, sound, setSound, music, setMusic } = useStore();
+  const { ui, lang, setLang, sound, setSound, music, setMusic, nameSeats } = useStore();
   // the background music, in sight (Steve 2026-11-25: a computer opened changle.ca and heard nothing,
   // the music being off on a new device and its switch in settings); switching it on is a tap, so the
   // browser lets the sound start right away
@@ -54,6 +63,9 @@ export function Home({
     setMusic(true);
     unlockAudio();
   };
+  // seats counted in one language say so in the other after a switch
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => nameSeats(), [lang]);
   const [settingsOpen, setSettingsOpen] = useState(!!openSettings);
   const prev = useRef(tab);
   const dir = ORDER.indexOf(tab) - ORDER.indexOf(prev.current);
@@ -73,9 +85,9 @@ export function Home({
     // (Safari has no requestIdleCallback)
     const idle = (cb: () => void) => ("requestIdleCallback" in window ? window.requestIdleCallback(cb, { timeout: 4000 }) : (window as Window).setTimeout(cb, 700));
     const next = ([load, ...rest]: (() => Promise<unknown>)[]) =>
-      idle(() => live && load && void load().then(() => next(rest), () => {}));
+      idle(() => live && load && void load().then(() => next(rest), () => next(rest)));
     // what a tap on the table needs first
-    const id = window.setTimeout(() => next([() => import("./GameModes"), () => import("../games/rules/RuleStrip"), loadTools, loadWishlist, () => import("../account/MePage")]), 1500);
+    const id = window.setTimeout(() => next([loadScreens, loadModes, loadSheetDrag, fetchSleeper, loadTools, loadWishlist, () => loadScreens().then((m) => m.loadMe())]), 1500);
     return () => {
       live = false;
       window.clearTimeout(id);
@@ -96,28 +108,32 @@ export function Home({
       </header>
       {/* music on, but the browser waits for a tap (a computer just opened, a phone back from its lock screen) */}
       {musicOn && (
-        <Suspense fallback={null}>
-          <SoundNudge lang={lang} />
-        </Suspense>
+        <ScreenGuard quiet>
+          <Suspense fallback={null}>
+            <SoundNudge lang={lang} />
+          </Suspense>
+        </ScreenGuard>
       )}
       <Panel key={tab} dir={dir}>
-        {tab === "party" && <PartyTab card={game} onCard={onCard} onPlay={onPlay} onWishlist={() => onTab("wish")} />}
+        {tab === "party" && <PartyTab card={game} onCard={onCard} onPlay={onPlay} onWishlist={() => (leavePlace("party", "wish"), onTab("wish"))} />}
         {/* a tab whose file is still on the way (a slow network, right after opening): its shape, not a blank (C5) */}
-        <Suspense
-          fallback={
-            <div className="tab-loading" aria-busy="true">
-              <span className="ui-visually-hidden">{labels.loading[lang]}</span>
-            </div>
-          }
-        >
-          {tab === "tools" && <ToolsTab />}
-          {tab === "wish" && <WishlistTab />}
-        </Suspense>
+        <ScreenGuard compact>
+          <Suspense
+            fallback={
+              <div className={tab === "wish" ? "tab-loading is-jar" : "tab-loading"} aria-busy="true">
+                <span className="ui-visually-hidden">{labels.loading[lang]}</span>
+              </div>
+            }
+          >
+            {tab === "tools" && <ToolsTab />}
+            {tab === "wish" && <WishlistTab wish={wish} />}
+          </Suspense>
+        </ScreenGuard>
       </Panel>
       {openSettings && (
-        <Suspense fallback={null}>
+        <LateSheet open={settingsOpen} onClose={() => setSettingsOpen(false)}>
           <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} />
-        </Suspense>
+        </LateSheet>
       )}
     </div>
   );
@@ -139,6 +155,7 @@ function Panel({ children, dir }: { children: React.ReactNode; dir: number }) {
   // a new tab slides in from the side it sits on (the panel is keyed by tab, so this runs per tab)
   useLayoutEffect(() => {
     if (dir === 0) return;
+    toPlace();
     play(ref.current, [{ transform: `translateX(${dir > 0 ? 28 : -28}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 420, easing: EASE.settle });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

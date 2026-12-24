@@ -1,5 +1,5 @@
 """
-Figures in the other online games: the lobby (everyone standing together, the host crowned),
+The other online games: the lobby (everyone round the table, the host crowned),
 King's Game (its own people, in its court) and Superlatives (the winner with a sash). Two players
 with drawn figures, two guests. Screenshots go to OUT.
 
@@ -11,7 +11,7 @@ import sys
 
 sys.argv = sys.argv[:1] + sys.argv[1:]
 import king_moves as K
-import stage_check as sc  # (the chibi pictures, phones and the anime sign-up)
+import stage_check as sc  # (phones, and signing up with a toy)
 
 from playwright.sync_api import sync_playwright
 
@@ -37,9 +37,9 @@ def start(host, title):
 
 
 def to_lobby(host, others):
-    host.click(".topbar .topbar-side .icon-btn")
-    host.wait_for_selector(".sheet button:has-text('回大厅')", timeout=5000)
-    host.click(".sheet button:has-text('回大厅')")
+    host.click(".topbar .ui-hall")
+    host.wait_for_selector(".sheet button:has-text('回到桌上')", timeout=5000)
+    host.click(".sheet button:has-text('回到桌上')")
     host.wait_for_selector(".lobby", timeout=8000)
     for p in others:
         p.wait_for_selector(".lobby", timeout=8000)
@@ -53,13 +53,14 @@ def main():
         bctx, b = sc.phone(browser)
         cctx, c = sc.phone(browser)
         dctx, d = sc.phone(browser)
-        sc.signup_anime(a, f"ana.{tag}@example.com", "Ana", sc.chibi((255, 156, 197), (72, 33, 63), (49, 185, 255)))
-        sc.signup_anime(b, f"bo.{tag}@example.com", "Bo", sc.chibi((140, 216, 255), (40, 36, 30), (255, 184, 46)))
-        a.goto(BASE + "g/kings-game")
-        a.get_by_role("button", name="每人用自己的手机").click()
-        a.wait_for_selector("#online-name")
-        a.get_by_role("button", name="开一桌", exact=True).click()
-        a.wait_for_selector(".lobby .faces", timeout=10000)
+        sc.signup_toy(a, f"ana.{tag}@example.com", "Ana")
+        sc.signup_toy(b, f"bo.{tag}@example.com", "Bo")
+        a.goto(BASE)
+        a.wait_for_selector(".dock-join")
+        a.click(".dock-join")
+        a.wait_for_selector(".join-open")
+        a.click(".join-open")
+        a.wait_for_selector(".lobby .rt-seat", timeout=10000)
         code = a.evaluate("location.pathname").split("/")[-1]
         for page, name in ((b, None), (c, "Cy"), (d, "Dee")):
             page.goto(BASE + f"#/r/{code}")
@@ -68,11 +69,11 @@ def main():
                 if name:
                     page.fill(".join-card input", name)
                 page.click(".join-card button[type=submit]")
-            page.wait_for_selector(".lobby .faces", timeout=10000)
-        a.wait_for_function("document.querySelectorAll('.lobby .face:not(.face-add)').length === 4", timeout=8000)
+            page.wait_for_selector(".lobby .rt-seat", timeout=10000)
+        a.wait_for_function("document.querySelectorAll('.lobby .rt-seat:not(.rt-stool)').length === 4", timeout=8000)
         a.wait_for_timeout(800)
-        check(a.locator(".room-figs .room-fig").count() == 4 and a.locator(".room-figs .fig-img").count() == 2, "the lobby: four standing, two drawn figures")
-        check(a.locator(".room-figs .room-fig-crown").count() == 1, "the host wears a small crown")
+        check(a.locator(".lobby .rt-seat .guest").count() == 4, "the lobby: four of them round the table")
+        check(a.locator('.lobby .rt-seat img[src*="hat-crown"]').count() == 1, "the host wears the crown")
         a.screenshot(path=f"{OUT}/1-lobby.png")
 
         # King's Game: the host moves it on, the drum, and the crown comes down on one of the four

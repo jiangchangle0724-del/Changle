@@ -32,11 +32,11 @@ const placed = (p: Place): CSSProperties => ({ left: `${p.x.toFixed(2)}cqw`, top
  * `pop`: the picture leans out over the card's edge (the big card in front). `small`: only the picture
  * and the rank, to be recognized rather than read.
  */
-export const CardFace = memo(function CardFace({ rank, suit, lang, custom, say, way, pop = false, small = false }: { rank: Rank; suit?: Suit; lang: Lang; custom: boolean; say?: ReactNode; /** this way of playing it, whatever the table plays (the rules sheet, where one is chosen) */ way?: Rule; pop?: boolean; small?: boolean }) {
+export const CardFace = memo(function CardFace({ rank, suit, lang, custom, say, way, act, pop = false, small = false }: { rank: Rank; suit?: Suit; lang: Lang; custom: boolean; say?: ReactNode; /** this way of playing it, whatever the table plays (the rules sheet, where one is chosen) */ way?: Rule; /** another scene than the rule's own (国王杯: the king who had all of it) */ act?: string; pop?: boolean; small?: boolean }) {
   const played = useRule(rank);
   const rule = way ?? played;
   const words = ruleWords(rule, custom);
-  const scene = sceneOf(rule, small);
+  const scene = sceneOf(act ? { id: act } : rule, small);
   const main = words.title[lang];
   const other = words.title[lang === "zh" ? "en" : "zh"];
   return (

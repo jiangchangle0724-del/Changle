@@ -4,6 +4,7 @@
 import type { Difficulty } from "../../../party-base/src/index";
 import { routineById, type Move, type Routine } from "../shared/catalog";
 import { songById, type Song } from "../shared/songs";
+import { CUES } from "../shared/realsteps";
 import { STEPS } from "../shared/steps";
 import type { Results, Team, TeamsResult } from "../shared/protocol";
 import type { Show, Stage } from "../shared/show";
@@ -155,6 +156,7 @@ export function goldAheadText(k: number): string {
 
 /** The TV once a gold move is judged: `n` of `of` dancers got it. */
 export function goldCheerText(n: number, of: number): string {
+  if (of === 1) return tr("金色动作，跳中了！", "Gold move! You got it");
   return n >= of ? tr("金色动作！全场都跳中了", "Gold move! Everyone got it") : tr(`金色动作！${n} 人跳中`, `Gold move! ${n} got it`);
 }
 
@@ -187,26 +189,73 @@ export const clockOf = (ms: number) => {
 
 /** How to do each move, in one line (the coach shows it; this says it). Mirrored like the coach: "right" is your right. */
 const HOW: Record<string, [string, string]> = {
-  "clap-2x": ["拍手两下，再把双手打开", "Clap twice, then open your hands out"],
-  "raise-arms": ["双手往上举，再收回肩膀", "Throw both arms up, then back to your shoulders"],
+  // the arms alone
+  "shoulder-roll": ["双肩往后绕圈，手臂放松", "Roll your shoulders back in circles, arms loose"],
+  "open-arms": ["双臂张开挺胸，再收回胸前", "Open your arms wide, chest up, then bring them in"],
   "side-wave": ["双手举过头，左右摇摆", "Arms up over your head, wave them side to side"],
   "handkerchief-flower": ["双手在两边转圈，一高一低再换", "Twirl your hands at your sides, one high, one low, then swap"],
-  "shoulder-roll": ["双肩往后绕圈，手臂放松", "Roll your shoulders back in circles, arms loose"],
-  "forward-push": ["双手往前推，再收回胸前", "Push both hands forward, then pull them back to your chest"],
-  "open-arms": ["双臂张开挺胸，再收回胸前", "Open your arms wide, chest up, then bring them in"],
-  "alternating-reach": ["右手往上伸，再换左手", "Reach up with your right hand, then your left"],
-  "side-step-touch": ["往左跨一步，右脚并过去拍手，再往右", "Step left, bring the right foot in and clap, then go right"],
+  "hand-jive-1": ["拍腿两下，拍手两下，手心朝下上下交叉两下，再换手两下", "Pat your thighs twice, clap twice, one hand over the other twice, then swap, twice"],
+  "hand-jive-2": ["右拳敲左拳两下，换过来两下，右拇指往后指两下，左拇指两下", "Fist on fist twice, swap, twice; right thumb over your shoulder twice, then the left"],
+  "disco-roll": ["小臂互相绕，越绕越高；再一根手指指天、指胯，两次", "Roll your forearms higher and higher, then point to the sky and down to your hip, twice"],
+  // the real steps
+  march: ["原地踏步，手臂前后甩", "March on the spot, arms swinging"],
   "march-clap": ["原地踏步，每两拍拍一下手", "March on the spot, clap every second beat"],
-  "cross-step": ["右脚往左前交叉，左脚后退，右脚往右，左脚回来", "Right foot crosses in front, left steps back, right steps out, left comes back"],
-  "yangge-twist": ["一前一后踏步扭腰，双手甩起来", "Step forward and back, twist your hips, swing your arms"],
-  "heel-tap": ["双手叉腰，脚跟轮流往前点地", "Hands on hips, tap one heel forward, then the other"],
-  "v-step": ["右脚左脚往前分开，再一只一只收回，手跟着举", "Right then left foot step out wide, then back in, arms up with them"],
-  "step-knee-lift": ["踏一步，另一只膝盖抬起来，手往下碰膝盖", "Step, lift the other knee, bring your hands down to it"],
-  "eight-step-sway": ["左右摇摆，前四拍手在头上，后面放低，最后拍手", "Sway side to side: arms up for four, then low, then a clap"],
-  "kemusan-hand-twirl": ["双手在身前绕圈，左右换边，脚轻轻踢出去", "Roll your hands round each other, side to side, flick your feet out"],
-  "grapevine-turn": ["往右跨，后交叉，再跨一步转一圈拍手，再往左", "Step right, cross behind, step and spin, clap; then back to the left"],
-  "squat-reach": ["蹲下双手前伸，站起来双手举高", "Squat with your arms forward, stand up and reach high"],
-  "side-lunge-punch": ["往右弓步出拳，回来，再往左", "Lunge right and punch, come back, then the left"],
+  "side-step-touch": ["往右跨一步，左脚收过来点一下、拍手；再往左", "Step right, bring the left foot in with a tap and a clap; then left"],
+  "side-close": ["右、并、右、点，手往上甩再拍手；再往左", "Right, together, right, tap, arms sweeping up to a clap; then left"],
+  "heel-tap": ["脚跟往前点一下、收回来，左右轮流，双手往下按", "One heel out in front and home, then the other, hands pressing down"],
+  "step-knee-lift": ["踏一步，另一只膝盖抬起来，双手从上面落到膝盖两边", "Step, lift the other knee, and bring your hands down round to it"],
+  "leg-curl": ["踏一步，另一只脚跟往后勾，双拳往前伸、再拉回来", "Step, curl the other heel up behind, fists out and pulled back"],
+  "hip-bump": ["双手叉腰，胯右右、左左，再右、左、右、左", "Hands on hips: bump right twice, left twice, then right, left, right, left"],
+  grapevine: ["往右一步，左脚从后面交叉，再一步，点一下拍手；再往左", "Step right, cross behind, step right, tap and clap; then back to the left"],
+  "grapevine-turn": ["往右走三步转一圈，点一下拍手；再往左转回来", "Three steps to the right turning once round, tap and clap; then back to the left"],
+  "v-step": ["右脚左脚往前分开，再一只一只收回，手跟着举、跟着放", "Right then left foot out wide in front, then back in, the arms going up and down with them"],
+  "k-step": ["往四个斜角走，每一步另一只脚跟过去点一下、拍手", "Step out to each corner and back, the other foot following with a tap and a clap"],
+  "walk-kick": ["往前走三步踢左脚，往后退三步点一下、拍手", "Walk up three and kick, walk back three, tap and clap"],
+  "walk-swing": ["往前走四步，往后退四步，手大大地甩", "Four steps up, four steps back, arms swinging big"],
+  "jazz-box": ["右脚跨到前面，左脚退，右脚往右，左脚并好：走一个方块", "Cross the right in front, back on the left, right to the side, left together: a box"],
+  "rocking-chair": ["右脚往前踩、回来，往后踩、回来，像摇椅", "Rock forward on the right and back, rock back and forward again, like a rocking chair"],
+  skater: ["往右滑一大步，左脚收到后面，左手甩到前面；再往左", "A long slide to the right, left foot tucked behind, left arm across; then to the left"],
+  charleston: ["右脚往前，踢左脚，左脚往后，右脚往后点，手反着甩", "Forward, kick, back, tap behind, the arms swinging against your legs"],
+  wipe: ["一只手叉腰，另一只手像擦窗户画半圆，左右换，胯跟着走", "One hand on your hip, the other wiping half a circle on a window, side to side, hips and all"],
+  "cross-step": ["右脚往左前方跨，左脚往右前方跨，右脚退、左脚退，手绢左右甩", "Right foot crosses in front, then the left, then step back, back, the hankies swinging"],
+  "yangge-twist": ["往前两步、往后两步，扭起腰，手绢一前一后甩", "Two steps up, two back, twisting your waist, a hanky in front and one behind"],
+  "cha-side": ["往右恰恰恰三小步，左脚往后踩、再回来；换左边", "Cha-cha-cha to the right, rock back on the left and forward; then the other way"],
+  jianzi: ["脚往里踢，另一边的手去碰；再往外踢，同一边的手去碰，像踢毽子", "Kick a foot up on the inside to the other hand, then on the outside to its own: a shuttlecock"],
+  "eight-step-sway": ["往前、脚跟点、退、点，往右、往左、收、收，每一步都甩胯", "Forward, heel, back, tap, out, out, in, in, and a hip on every step"],
+  "kemusan-hand-twirl": ["踩一步扣膝盖，双手在胯前绕花手，左右换", "Step and turn the other knee in, your hands rolling over that hip, side to side"],
+  "cha-basic": ["右脚往前、回来，恰恰恰；左脚往后、回来，恰恰恰", "Rock forward on the right, back, cha-cha-cha; rock back on the left, forward, cha-cha-cha"],
+  "salsa-side": ["往右一步、回来、并脚、停；再往左", "Out to the right, back, together, hold; then the left"],
+  "disco-fever": ["一只手叉腰，另一只手指天、再指胯，一拍一下，四拍换手", "One hand on your hip, the other points to the sky and down to your hip, four times, then swap"],
+  "raise-roof": ["左右点步，双手手心朝上，一拍一拍往上顶", "Step and tap side to side, both palms pushing the roof up on every beat"],
+  "cabbage-patch": ["双拳并着在胸前画大圈，重心左右换，四拍换方向", "Both fists together drawing a big circle, leaning into it; the other way after four"],
+  sprinkler: ["一只手放脑后，另一只手伸直，一格一格转过去，再一口气转回来", "One hand behind your head, the other arm ticking round, then all the way back"],
+  lawnmower: ["往下抓、往上拉，两次；再双手推着走", "Reach down and pull the cord, twice; then push it along"],
+  "shopping-cart": ["踏步推着车，右手从架子上拿两样放进去，再换左手", "March with your cart: take two things off the shelf with your right hand, then two with your left"],
+  swim: ["双手轮流往前划四下，再捏着鼻子往下沉、浮上来", "Four strokes of front crawl, then hold your nose, sink, and come up"],
+  twist: ["脚尖和膝盖左右拧，手反着甩，一边拧一边蹲下去、再起来", "Swivel your toes and knees side to side, arms the other way, down and up again"],
+  floss: ["双手一起甩：右、左、右（一手到身后）；左、右、左。胯反着走", "Swing both arms right, left, right with one behind you; then left, right, left. Hips the other way"],
+  "body-roll": ["胸口、肚子、胯，一节一节往前送，像一个波浪", "Chest, tummy, hips: one after the other, like a wave going down"],
+  "arm-roll": ["右、并、右、点，小臂一直绕，第四拍往两边打开", "Right, together, right, tap, rolling your forearms, and throw them open on four"],
+  "kick-ball-change": ["踢、后、踩，两次；往前走两步，退回来拍手", "Kick, ball, change, twice; walk up two, back, together and clap"],
+  "running-man": ["一只脚往前踩，另一只同时往后滑，再抬膝盖，左右轮流", "One foot steps forward as the other slides back, then the knee comes up; keep swapping"],
+  "t-step": ["一只脚转着往旁边挪，另一只脚点一下、收一下，四拍换边", "One foot swivels you sideways while the other taps and lifts; swap after four"],
+  // Dynamite, Gentleman, Levitating, Waka Waka, Uptown Funk, CAN'T STOP THE FEELING!
+  "dyn-fire": ["踏步时左右手轮流打开，再往右、往左大弓步，手往上划出去", "Step with one arm opening, then the other; then a big lunge right and left, the arm sweeping up"],
+  "dyn-head": ["双手抱头摇两下，往下打两拳，双手放耳边，再打开、踢一脚", "Hands behind your head, two punches down, hands by your ears, then open wide and kick"],
+  "gm-arrogant": ["一只手抱胸，一只手摸下巴，胯左右甩，表情要拽", "One arm folded, a hand at your chin, hips swinging, looking down your nose"],
+  "gm-snap": ["双手举在头两边打响指，胯左右甩", "Hands up beside your head, snapping, hips swinging"],
+  "gm-turn": ["双手叉腰转到背面甩胯，再转回来甩", "Hands on hips, turn your back and swing, then turn round and swing again"],
+  "lev-moon": ["小步左右点，手往下按、抖肩；再指你、指自己、往外、指天", "Little steps, hands pressing down, shoulders shaking; then point out, in, to the side, and up"],
+  "lev-need": ["右手放脑后左右摇，再指着天转一圈", "Right hand behind your head, sway; then a finger to the sky and once round"],
+  "lev-float": ["手心朝上慢慢托到头顶，再翻过来慢慢落下", "Palms up, float your arms up over your head, turn them over and float down"],
+  "lev-fly": ["往旁边跨一大步张开翅膀，收脚抱住自己，左右换", "A long step to the side with your wings out, then in, and hug yourself; both ways"],
+  "waka-eh": ["合掌踏步，手一拍一拍往上顶，第 5、6 拍双手往上抛开", "Palms together, marching, pushing up on every beat; throw your arms open on 5 and 6"],
+  "waka-hips": ["侧过身，双手举过头，屁股一拍一拍往后送；四拍换边", "Side on, arms up, pushing your hips back on every beat; the other side after four"],
+  "waka-stomp": ["蹲低往前倾，左右跺脚，双手跟着甩", "Low and leaning in, stamp from foot to foot, arms swinging with you"],
+  "uf-snap": ["往旁边一步，另一只脚在后面点，双手甩过去打响指", "Step out, tap behind, swing both arms over and snap"],
+  "uf-hot": ["蹲低扇风四拍，站起来双手举高，再掸掸左右肩膀", "Down low fanning yourself, up with your arms, then brush off your shoulders"],
+  "uf-watch": ["往右滑、往左滑，双手一摊，指自己眼睛，再指大家", "Slide right, slide left, palms up, two fingers at your eyes, then point at everyone"],
+  "cs-tube": ["双手举高软软地左右甩，第 7 拍瘪下去，第 8 拍弹起来", "Arms up and floppy, blown side to side; collapse on 7, shoot up on 8"],
   // the songs' own dances (src/shared/songmoves.ts)
   "horse-ride": ["两手腕交叉像握着缰绳，膝盖弯：右、左、右右，左、右、左左地跳", "Wrists crossed like holding the reins, knees bent: hop right, left, right-right, then left, right, left-left"],
   "horse-lasso": ["左手横在胸前，右手举过头顶转圈甩绳，脚继续骑马", "Left forearm across your chest, right hand circling over your head like a lasso, feet still riding"],
@@ -330,19 +379,21 @@ export function moveHow(m: Move): string {
   return h ? tr(h[0], h[1]) : "";
 }
 
-/** A move step by step in this page's language: how to stand, each count's line, what to keep in mind; null for a move without them. */
-export function moveSteps(m: Move): { ready: string; lines: { from: number; to: number; counts: string; text: string }[]; tip: string } | null {
+/** A move step by step in this page's language: how to stand, each count's line, what to keep in mind, what a teacher calls, the usual mistake; null for a move without them. */
+export function moveSteps(m: Move): { ready: string; lines: { from: number; to: number; counts: string; text: string }[]; tip: string; call: string; slip: string } | null {
   const s = STEPS[m.id];
   if (!s) return null;
   return {
     ready: tr(s.ready[0], s.ready[1]),
     lines: s.counts.map(([from, to, zh, en]) => ({ from, to, counts: from === to ? String(from) : `${from}-${to}`, text: tr(zh, en) })),
     tip: s.tip ? tr(s.tip[0], s.tip[1]) : "",
+    call: s.cue ? s.cue.map((c) => tr(CUES[c][0], CUES[c][1])).join(tr("、", ", ")) : "",
+    slip: s.slip ? tr(s.slip[0], s.slip[1]) : "",
   };
 }
 
-/** The list of a move's steps, the count being danced lit up by litCount; null for a move without them. */
-export function stepsList(m: Move): HTMLElement | null {
+/** The list of a move's steps, the count being danced lit up by litCount; `whole`: what a teacher calls and the usual mistake too. Null for a move without them. */
+export function stepsList(m: Move, whole = false): HTMLElement | null {
   const s = moveSteps(m);
   if (!s) return null;
   const box = el("div", "coach-steps");
@@ -355,7 +406,9 @@ export function stepsList(m: Move): HTMLElement | null {
     list.append(li);
   }
   box.append(el("p", "steps-ready", `${tr("准备：", "Ready: ")}${s.ready}`), list);
+  if (whole && s.call) box.append(el("p", "steps-tip", `${tr("口诀：", "Say it: ")}${s.call}`));
   if (s.tip) box.append(el("p", "steps-tip", s.tip));
+  if (whole && s.slip) box.append(el("p", "steps-tip", `${tr("容易错：", "Watch out: ")}${s.slip}`));
   return box;
 }
 

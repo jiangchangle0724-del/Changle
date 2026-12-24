@@ -9,7 +9,8 @@
 //
 // Each changle.ca account that has signed in here has one too (AccountDO): its ledgers, with their
 // keys (src/room/account.ts), and the room its files use. Who is signed in, the rooms server says
-// (src/server/who.ts).
+// (src/server/who.ts). And a phone nobody is signed in on has a list of its own the same way, a
+// spare for when it loses what it kept (src/server/phone.ts).
 //
 // Receipt photos and files are in the private bucket split-files (FILES), each at
 // "<ledger>/<file>". The Worker puts them there and reads them back; the ledger keeps the list, and
@@ -19,6 +20,7 @@
 // is charged what the ledgers keep. When a changle.ca account is deleted, the rooms server says so
 // through `Internal`, and its files go.
 import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
+import { cutOff, doorOf as whereFrom, mayPass, networkOf, Pace, sealed, tooFast, type Limiter } from "../../../../site/worker/guard";
 import { settlement, type Ledger } from "../../../../site/src/split/core";
 import { money } from "../../../../site/src/split/format";
 import { isEmail, mailOf } from "../../../../site/src/split/remind";
@@ -27,6 +29,8 @@ import { AccountRoom, INVITES_PER_DAY, STARTS_PER_DAY, type AccountFile, type Ac
 import { ID_RE, LedgerRoom, SETTLING_MS, type Count, type ErrorCode, type Fail, type FileInfo, type Logged, type Meta, type Store, type StoredFile, type Usage } from "../room/ledger";
 import { nextNight } from "../room/nightly";
 import { doorOf, type Sent as Mailed } from "./mail";
+import { mayUseAi } from "./member";
+import { newPhone, PHONE_DAYS, phoneOf, saysWaiting, withPhone } from "./phone";
 import { fakeItems, fakeRead, monthOf, READ_BUDGET, READS_PER_DAY, readItems, readReceipt, type ItemsReply, type ReadReply } from "./read";
 import {
   ACCOUNT_RE,
@@ -60,13 +64,17 @@ export interface Env {
   LEDGERS: DurableObjectNamespace<LedgerDO>;
   GATES: DurableObjectNamespace<GateDO>;
   ACCOUNTS: DurableObjectNamespace<AccountDO>;
+  /** the guard at the door (site/worker/guard.ts): how often one network may ask */
+  ASKS?: Limiter;
   /** the rooms server (site/worker), which says whose a sign-in is */
   ROOMS: Fetcher;
   /** receipt photos (stage three): the private bucket split-files, read and written only here */
   FILES: R2Bucket;
   /** the rooms server's door for mail (site/worker/mail.ts), its `Mail` entrypoint: reminders by mail (src/server/mail.ts) */
   MAIL?: Fetcher;
-  /** local runs and tests only: "1" lifts the daily allowance of new ledgers per network (not per account) */
+  /** the rooms server's door on membership (site/worker/member.ts), its `Member` entrypoint: who may have a receipt read (src/server/member.ts) */
+  MEMBER?: Fetcher;
+  /** local runs and tests only: "1" lifts a network's daily allowances (not an account's) */
   ALLOW_TEST_SETTINGS?: string;
   /** with ALLOW_TEST_SETTINGS only: an account's room for files, in bytes, smaller than QUOTA, for the tests to fill */
   TEST_QUOTA?: string;
@@ -81,8 +89,10 @@ export interface Env {
 }
 
 const BASE = "/split/api";
-/** Ledgers one network may make in a day. (One account may start STARTS_PER_DAY, src/room/account.ts.) */
-const MAKES_PER_DAY = 10;
+/** Ledgers one network may make in a day, signed in or not: a restaurant's Wi-Fi is one network. (One account may start STARTS_PER_DAY, src/room/account.ts.) */
+const MAKES_PER_DAY = 30;
+/** Phones nobody is signed in on that one network may bring in a day (each gets a list of its own: src/server/phone.ts). */
+const PHONES_PER_DAY = 60;
 /**
  * 催一下 by mail, a day (UTC): how many one account sends, and how many one address gets from
  * anyone here; each person in a ledger is reminded once. (The site sends 20 in all: the rooms
@@ -119,14 +129,21 @@ async function body(req: Request): Promise<Record<string, unknown> | null> {
   }
 }
 
-/** One more ledger today from this network; false when today's are used up. Networks are told apart by address, kept only as a fingerprint. */
-async function allowed(req: Request, env: Env): Promise<boolean> {
+/** One more today from this network, a ledger or a phone; false when today's are used up. Networks are told apart by address, kept only as a fingerprint. */
+async function allowed(req: Request, env: Env, what: "make" | "phone", limit: number): Promise<boolean> {
   if (env.ALLOW_TEST_SETTINGS === "1") return true;
-  const network = await sha256(`split:${req.headers.get("cf-connecting-ip") ?? "local"}`);
-  return env.GATES.get(env.GATES.idFromName(network)).take("make", MAKES_PER_DAY, today());
+  const network = await sha256(`split:${networkOf(req.headers.get("cf-connecting-ip")) || "local"}`);
+  return env.GATES.get(env.GATES.idFromName(network)).take(what, limit, today());
 }
 
 const accountOf = (env: Env, id: string) => env.ACCOUNTS.get(env.ACCOUNTS.idFromName(`u:${id}`));
+/** The list of a phone nobody is signed in on (src/server/phone.ts), found by its name's fingerprint. */
+const phoneListOf = async (env: Env, phone: string) => env.ACCOUNTS.get(env.ACCOUNTS.idFromName(`p:${await sha256(phone)}`));
+/** A ledger is an account's now, or gone: the phone that asks keeps no spare of it. */
+async function offPhone(req: Request, env: Env, id: string): Promise<void> {
+  const phone = phoneOf(req);
+  if (phone) await (await phoneListOf(env, phone)).drop(id).catch(() => undefined);
+}
 
 /** An account's room for files: QUOTA, or a smaller one the tests set. */
 const quotaOf = (env: Env) => (env.ALLOW_TEST_SETTINGS === "1" && /^\d{1,12}$/.test(env.TEST_QUOTA ?? "") ? Number(env.TEST_QUOTA) : QUOTA);
@@ -306,10 +323,11 @@ export class Internal extends WorkerEntrypoint<Env> {
 
 /**
  * Local runs and tests only (ALLOW_TEST_SETTINGS): a ledger's nightly check, as of a time to come;
- * an account's; an account deleted, the way the rooms server does it (the stand-in, through its
- * binding to `Internal`: tests/rooms); and two things that go wrong only rarely, for the nightly
- * checks to put right: a file in the bucket no ledger lists, and an account charged for a file no
- * ledger keeps. And the stand-in's mail door: what it sent, and how it answers.
+ * an account's; a phone's own list left unused; an account deleted, the way the rooms server does
+ * it (the stand-in, through its binding to `Internal`: tests/rooms); and two things that go wrong
+ * only rarely, for the nightly checks to put right: a file in the bucket no ledger lists, and an
+ * account charged for a file no ledger keeps. And the stand-in's mail door: what it sent, and how
+ * it answers.
  */
 async function testOnly(req: Request, env: Env, what: string | undefined): Promise<Response> {
   if (env.ALLOW_TEST_SETTINGS !== "1" || req.method !== "POST") return refuse("notfound", 404);
@@ -321,6 +339,12 @@ async function testOnly(req: Request, env: Env, what: string | undefined): Promi
     return json(await ledgerOf(env, ledger).nightlyAt(at));
   }
   if (what === "night" && typeof input.account === "string") return json({ used: await accountOf(env, input.account).check() });
+  // (a phone's own list, as if PHONE_DAYS had gone by without it; or an account's, which that is nothing to)
+  if (what === "unused") {
+    const phone = phoneOf(req);
+    const list = phone ? await phoneListOf(env, phone) : typeof input.account === "string" ? accountOf(env, input.account) : null;
+    return json({ gone: !!list && (await list.unused()) });
+  }
   if (what === "account-gone") return env.ROOMS.fetch(new Request("https://rooms.split.invalid/api/me", { method: "DELETE", headers: { authorization: req.headers.get("authorization") ?? "" } }));
   // (the stand-in's mail door: what it sent since last asked; and how it answers from now on, `is` "open", "full" or "down")
   if (what === "mails") return env.ROOMS.fetch(new Request("https://rooms.split.invalid/test/mails"));
@@ -455,8 +479,9 @@ async function myInvites(req: Request, env: Env, ctx: ExecutionContext, ledger: 
 
 /**
  * One of a ledger's files read as a receipt: the total, its currency, the shop (src/server/read.ts),
- * for the phone to fill in and the person to check. Signed in, with the key. Each account has
- * READS_PER_DAY a day ("limit", 429), and the month READ_BUDGET ("budget", 429: nothing more is
+ * for the phone to fill in and the person to check. Signed in, with the key. It is the members' and
+ * the owner's ("member", 403, for anyone else; "down", 503, when the rooms server can't say), each
+ * READS_PER_DAY a day ("limit", 429), and the month has READ_BUDGET ("budget", 429: nothing more is
  * read until the month is over). Without Google's key nothing is read ("off", 403). What Google
  * couldn't do is "failed" (502). The file goes to Google only for this, and nothing is kept.
  * `items` (…/items, 小票逐项分, 2026-11-27): its lines instead, each with what it came to, counted
@@ -476,6 +501,8 @@ async function readFile(req: Request, env: Env, ctx: ExecutionContext, stub: Dur
   if (!there.ok) return failed(there);
   const month = monthOf(Date.now());
   if (!(await budget(env).mayRead(month, budgetOf(env)))) return refuse("budget", 429);
+  const may = await mayUseAi(env.MEMBER, who.id);
+  if (!may) return may === null ? refuse("down", 503) : refuse("member", 403);
   if (!(await accountOf(env, who.id).mayRead(today(), READS_PER_DAY))) return refuse("limit", 429);
   const object = await env.FILES.get(fileKey(ledger, id));
   if (!object) return refuse("gone", 404);
@@ -504,7 +531,40 @@ async function mine(req: Request, env: Env, ctx: ExecutionContext, id: string | 
   const who = await signedIn(req, env, ctx);
   if (who instanceof Response) return who;
   if (!who) return refuse("signin", 401);
-  const account = accountOf(env, who.id);
+  const res = await listed(req, env, accountOf(env, who.id), id);
+  if (res.ok && id !== undefined && req.method === "PUT") await offPhone(req, env, id);
+  return res.ok ? saysWaiting(res, await someLeft(req, res, accountOf(env, who.id)), req) : res;
+}
+
+/** After what was asked of a list, is there anything in it? */
+async function someLeft(req: Request, res: Response, list: DurableObjectStub<AccountDO>): Promise<boolean> {
+  if (req.method === "PUT") return true;
+  if (req.method === "GET") return ((await res.clone().json()) as MyLedgers).ledgers.length > 0;
+  return (await list.list()).length > 0;
+}
+
+/**
+ * The same list, for a phone nobody is signed in on (src/server/phone.ts): known by its cookie,
+ * which the first ledger it keeps gives it. One without a cookie has nothing to list or let go of.
+ */
+async function phoneList(req: Request, env: Env, id: string | undefined): Promise<Response> {
+  const known = phoneOf(req);
+  if (!known) {
+    if (id === undefined && req.method === "GET") return json({ ledgers: [] } satisfies MyLedgers);
+    if (id !== undefined && req.method === "DELETE") return json({ ok: true });
+    if (id === undefined || req.method !== "PUT") return refuse("notfound", 404);
+    if (!(await allowed(req, env, "phone", PHONES_PER_DAY))) return refuse("limit", 429);
+  }
+  const phone = known ?? newPhone();
+  const list = await phoneListOf(env, phone);
+  const res = await listed(req, env, list, id);
+  if (!res.ok) return res;
+  await list.touched();
+  return saysWaiting(withPhone(res, phone, req), await someLeft(req, res, list), req);
+}
+
+/** A list of ledgers, an account's or a phone's own: all of it, one kept, or one let go. */
+async function listed(req: Request, env: Env, account: DurableObjectStub<AccountDO>, id: string | undefined): Promise<Response> {
   if (id === undefined) {
     if (req.method !== "GET") return refuse("notfound", 404);
     return json({ ledgers: await account.list() } satisfies MyLedgers);
@@ -532,122 +592,131 @@ async function mine(req: Request, env: Env, ctx: ExecutionContext, id: string | 
 
 export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-    const url = new URL(req.url);
-    if (url.pathname !== BASE && !url.pathname.startsWith(`${BASE}/`)) return refuse("notfound", 404);
-    const parts = url.pathname.slice(BASE.length).split("/").filter(Boolean);
-    if (parts[0] === "me" && parts[1] === "ledgers" && parts.length <= 3) return mine(req, env, ctx, parts[2]);
-    if (parts[0] === "me" && parts[1] === "files" && parts.length <= 3) return myFiles(req, env, ctx, parts[2]);
-    if (parts[0] === "me" && parts[1] === "invites" && parts.length <= 3) return myInvites(req, env, ctx, parts[2]);
-    if (parts[0] === "test" && parts.length === 2) return testOnly(req, env, parts[1]);
-    // (a ledger's address has at most four parts; a file read as a receipt, five)
-    if (parts[0] !== "ledgers" || parts.length > 5 || (parts.length === 5 && !(parts[2] === "files" && (parts[4] === "read" || parts[4] === "items")))) return refuse("notfound", 404);
-
-    // the live connection: its key comes as a protocol name, because a browser can't give it a header
-    if (parts.length === 3 && parts[2] === "live" && req.method === "GET") {
-      if (!ID_RE.test(parts[1])) return refuse("notfound", 404);
-      if (req.headers.get("upgrade")?.toLowerCase() !== "websocket") return new Response("expected websocket", { status: 426 });
-      const origin = req.headers.get("origin");
-      if (origin && new URL(origin).host !== url.host) return new Response("forbidden", { status: 403 });
-      const [name, key = ""] = (req.headers.get("sec-websocket-protocol") ?? "").split(",").map((s) => s.trim());
-      if (name !== LIVE_PROTOCOL || !KEY_RE.test(key)) return refuse("key", 403);
-      const headers = new Headers(req.headers);
-      headers.set(HASH_HEADER, await sha256(key));
-      return env.LEDGERS.get(env.LEDGERS.idFromName(parts[1])).fetch(new Request(req, { headers }));
-    }
-
-    const key = req.headers.get(KEY_HEADER) ?? "";
-    const keyHash = KEY_RE.test(key) ? await sha256(key) : null;
-    // the owner's key: on the request that makes the ledger, and on the owner's two
-    const owner = req.headers.get(OWNER_HEADER);
-    const ownerHash = owner !== null && KEY_RE.test(owner) ? await sha256(owner) : null;
-
-    if (parts.length === 1 && req.method === "POST") {
-      if (!keyHash) return refuse("key", 403);
-      // (an owner's key that isn't one makes no ledger: better than a ledger its maker can't lock)
-      if (owner !== null && !ownerHash) return refuse("bad", 400);
-      // A ledger is made for a phone signed in to changle.ca: it goes into the account's list, keys
-      // and all, and counts against the account's day. (Asked for again, one already made needs no
-      // sign-in: nothing new is made, and a phone that signed out meanwhile still gets its answer.)
-      const who = await signedIn(req, env, ctx);
-      if (who instanceof Response) return who;
-      const input = await body(req);
-      if (!input || typeof input.id !== "string" || !ID_RE.test(input.id)) return refuse("bad", 400);
-      const id = input.id;
-      const stub = env.LEDGERS.get(env.LEDGERS.idFromName(id));
-      // (keeping it in the list is a convenience: the phone holds the keys, and puts them in its account itself when this didn't)
-      const keep = async (owned: boolean) => {
-        if (who) await accountOf(env, who.id).keep({ id, key, owner: owned && ownerHash ? owner : undefined }).catch(() => undefined);
-      };
-      // a phone asking again for the ledger it has already made doesn't use up the day's allowance
-      // (and its owner's key is kept only if it is the one the ledger was made with)
-      const there = await stub.read(keyHash);
-      if (there.ok) {
-        await keep(await stub.owned(ownerHash));
-        return json({ seq: there.seq, ledger: there.ledger } satisfies Snapshot);
-      }
-      if (there.error !== "gone") return refuse("exists", 409);
-      if (!who) return refuse("signin", 401);
-      if (!(await allowed(req, env))) return refuse("limit", 429);
-      if (who && !(await accountOf(env, who.id).take(today(), STARTS_PER_DAY))) return refuse("limit", 429);
-      const made = await stub.create({ id, name: input.name, currency: input.currency, members: input.members, keyHash, ownerHash, now: Date.now() });
-      if (!made.ok) return failed(made);
-      await keep(true);
-      return json({ seq: made.seq, ledger: made.ledger } satisfies Snapshot, 201);
-    }
-
-    if (!ID_RE.test(parts[1] ?? "")) return refuse("notfound", 404);
-    const stub = env.LEDGERS.get(env.LEDGERS.idFromName(parts[1]));
-    if (parts.length === 5) return readFile(req, env, ctx, stub, parts[1], parts[3], keyHash, parts[4] === "items");
-    if (parts[2] === "files") return files(req, env, ctx, stub, parts[1], parts[3], keyHash);
-    if (parts.length > 3) return refuse("notfound", 404);
-
-    // The owner deletes it. Signed in, it also leaves the owner's list.
-    if (parts.length === 2 && req.method === "DELETE") {
-      const got = await stub.wipe(ownerHash);
-      if (!got.ok) return failed(got);
-      const who = await signedIn(req, env, ctx);
-      if (who && !(who instanceof Response)) await accountOf(env, who.id).drop(parts[1]);
-      return json({ ok: true });
-    }
-    if (parts.length === 2 && req.method === "GET") {
-      const since = url.searchParams.get("since");
-      if (since === null) {
-        // (the one thing a 查看链接's key does)
-        const got = await stub.look(keyHash);
-        return got.ok ? json({ seq: got.seq, ledger: got.ledger } satisfies Snapshot) : failed(got);
-      }
-      const got = await stub.since(keyHash, /^\d{1,15}$/.test(since) ? Number(since) : -1);
-      return got.ok ? json({ seq: got.seq, changes: got.changes } satisfies Since) : failed(got);
-    }
-    if (parts.length === 3 && parts[2] === "changes" && req.method === "POST") {
-      const input = await body(req);
-      if (!input) return refuse("bad", 400);
-      const got = await stub.push(keyHash, input.changes);
-      return got.ok ? json({ seq: got.seq, ledger: got.ledger, took: got.took } satisfies Pushed) : failed(got);
-    }
-    if (parts.length === 3 && parts[2] === "key" && req.method === "POST") {
-      const next = req.headers.get(NEXT_HEADER) ?? "";
-      if (!KEY_RE.test(next)) return refuse("bad", 400);
-      const got = await stub.rekey(ownerHash, await sha256(next));
-      return got.ok ? json({ seq: got.seq, ledger: got.ledger } satisfies Snapshot) : failed(got);
-    }
-    if (parts.length === 3 && parts[2] === "invites" && req.method === "POST") return invite(req, env, ctx, stub, parts[1], key, keyHash);
-    if (parts.length === 3 && parts[2] === "remind" && req.method === "POST") return remind(req, env, ctx, stub, parts[1], key, keyHash);
-    if (parts.length === 3 && parts[2] === "view" && req.method === "PUT") {
-      const view = req.headers.get(VIEW_HEADER) ?? "";
-      if (!KEY_RE.test(view)) return refuse("bad", 400);
-      const got = await stub.view(keyHash, await sha256(view));
-      return got.ok ? json({ ok: true }) : failed(got);
-    }
-    if (parts.length === 3 && parts[2] === "lock" && req.method === "POST") {
-      const input = await body(req);
-      if (!input) return refuse("bad", 400);
-      const got = await stub.lock(ownerHash, input.locked);
-      return got.ok ? json({ seq: got.seq, ledger: got.ledger } satisfies Snapshot) : failed(got);
-    }
-    return refuse("notfound", 404);
+    // the guard at the door, before a ledger is woken or a key tried
+    if (!(await mayPass(env.ASKS, whereFrom(req)))) return tooFast();
+    return sealed(await answer(req, env, ctx));
   },
 } satisfies ExportedHandler<Env>;
+
+/** Everything under /split/api, past the guard. */
+async function answer(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const url = new URL(req.url);
+  if (url.pathname !== BASE && !url.pathname.startsWith(`${BASE}/`)) return refuse("notfound", 404);
+  const parts = url.pathname.slice(BASE.length).split("/").filter(Boolean);
+  if (parts[0] === "me" && parts[1] === "ledgers" && parts.length <= 3) return mine(req, env, ctx, parts[2]);
+  if (parts[0] === "phone" && parts[1] === "ledgers" && parts.length <= 3) return phoneList(req, env, parts[2]);
+  if (parts[0] === "me" && parts[1] === "files" && parts.length <= 3) return myFiles(req, env, ctx, parts[2]);
+  if (parts[0] === "me" && parts[1] === "invites" && parts.length <= 3) return myInvites(req, env, ctx, parts[2]);
+  if (parts[0] === "test" && parts.length === 2) return testOnly(req, env, parts[1]);
+  // (a ledger's address has at most four parts; a file read as a receipt, five)
+  if (parts[0] !== "ledgers" || parts.length > 5 || (parts.length === 5 && !(parts[2] === "files" && (parts[4] === "read" || parts[4] === "items")))) return refuse("notfound", 404);
+
+  // the live connection: its key comes as a protocol name, because a browser can't give it a header
+  if (parts.length === 3 && parts[2] === "live" && req.method === "GET") {
+    if (!ID_RE.test(parts[1])) return refuse("notfound", 404);
+    if (req.headers.get("upgrade")?.toLowerCase() !== "websocket") return new Response("expected websocket", { status: 426 });
+    const origin = req.headers.get("origin");
+    if (origin && new URL(origin).host !== url.host) return new Response("forbidden", { status: 403 });
+    const [name, key = ""] = (req.headers.get("sec-websocket-protocol") ?? "").split(",").map((s) => s.trim());
+    if (name !== LIVE_PROTOCOL || !KEY_RE.test(key)) return refuse("key", 403);
+    const headers = new Headers(req.headers);
+    headers.set(HASH_HEADER, await sha256(key));
+    return env.LEDGERS.get(env.LEDGERS.idFromName(parts[1])).fetch(new Request(req, { headers }));
+  }
+
+  const key = req.headers.get(KEY_HEADER) ?? "";
+  const keyHash = KEY_RE.test(key) ? await sha256(key) : null;
+  // the owner's key: on the request that makes the ledger, and on the owner's two
+  const owner = req.headers.get(OWNER_HEADER);
+  const ownerHash = owner !== null && KEY_RE.test(owner) ? await sha256(owner) : null;
+
+  if (parts.length === 1 && req.method === "POST") {
+    if (!keyHash) return refuse("key", 403);
+    // (an owner's key that isn't one makes no ledger: better than a ledger its maker can't lock)
+    if (owner !== null && !ownerHash) return refuse("bad", 400);
+    // Anyone makes one (Steve, 2026-12-22). Signed in, it goes into the account's list, keys and
+    // all, and counts against the account's day. A sign-in that is nobody's, or that can't be
+    // checked now, doesn't stand in the way: the ledger is made, and the phone puts it in its
+    // account itself, once it can.
+    const said = await signedIn(req, env, ctx);
+    const who = said instanceof Response ? null : said;
+    const input = await body(req);
+    if (!input || typeof input.id !== "string" || !ID_RE.test(input.id)) return refuse("bad", 400);
+    const id = input.id;
+    const stub = env.LEDGERS.get(env.LEDGERS.idFromName(id));
+    // (keeping it in the list is a convenience: the phone holds the keys, and puts them in its account itself when this didn't)
+    const keep = async (owned: boolean) => {
+      if (who) await accountOf(env, who.id).keep({ id, key, owner: owned && ownerHash ? owner : undefined }).catch(() => undefined);
+    };
+    // a phone asking again for the ledger it has already made doesn't use up the day's allowance
+    // (and its owner's key is kept only if it is the one the ledger was made with)
+    const there = await stub.read(keyHash);
+    if (there.ok) {
+      await keep(await stub.owned(ownerHash));
+      return json({ seq: there.seq, ledger: there.ledger } satisfies Snapshot);
+    }
+    if (there.error !== "gone") return refuse("exists", 409);
+    if (!(await allowed(req, env, "make", MAKES_PER_DAY))) return refuse("limit", 429);
+    if (who && !(await accountOf(env, who.id).take(today(), STARTS_PER_DAY))) return refuse("limit", 429);
+    const made = await stub.create({ id, name: input.name, currency: input.currency, members: input.members, keyHash, ownerHash, now: Date.now() });
+    if (!made.ok) return failed(made);
+    await keep(true);
+    return json({ seq: made.seq, ledger: made.ledger } satisfies Snapshot, 201);
+  }
+
+  if (!ID_RE.test(parts[1] ?? "")) return refuse("notfound", 404);
+  const stub = env.LEDGERS.get(env.LEDGERS.idFromName(parts[1]));
+  if (parts.length === 5) return readFile(req, env, ctx, stub, parts[1], parts[3], keyHash, parts[4] === "items");
+  if (parts[2] === "files") return files(req, env, ctx, stub, parts[1], parts[3], keyHash);
+  if (parts.length > 3) return refuse("notfound", 404);
+
+  // The owner deletes it. It also leaves the owner's list: the account's, or the phone's own.
+  if (parts.length === 2 && req.method === "DELETE") {
+    const got = await stub.wipe(ownerHash);
+    if (!got.ok) return failed(got);
+    const who = await signedIn(req, env, ctx);
+    if (who && !(who instanceof Response)) await accountOf(env, who.id).drop(parts[1]);
+    await offPhone(req, env, parts[1]);
+    return json({ ok: true });
+  }
+  if (parts.length === 2 && req.method === "GET") {
+    const since = url.searchParams.get("since");
+    if (since === null) {
+      // (the one thing a 查看链接's key does)
+      const got = await stub.look(keyHash);
+      return got.ok ? json({ seq: got.seq, ledger: got.ledger } satisfies Snapshot) : failed(got);
+    }
+    const got = await stub.since(keyHash, /^\d{1,15}$/.test(since) ? Number(since) : -1);
+    return got.ok ? json({ seq: got.seq, changes: got.changes } satisfies Since) : failed(got);
+  }
+  if (parts.length === 3 && parts[2] === "changes" && req.method === "POST") {
+    const input = await body(req);
+    if (!input) return refuse("bad", 400);
+    const got = await stub.push(keyHash, input.changes);
+    return got.ok ? json({ seq: got.seq, ledger: got.ledger, took: got.took } satisfies Pushed) : failed(got);
+  }
+  if (parts.length === 3 && parts[2] === "key" && req.method === "POST") {
+    const next = req.headers.get(NEXT_HEADER) ?? "";
+    if (!KEY_RE.test(next)) return refuse("bad", 400);
+    const got = await stub.rekey(ownerHash, await sha256(next));
+    return got.ok ? json({ seq: got.seq, ledger: got.ledger } satisfies Snapshot) : failed(got);
+  }
+  if (parts.length === 3 && parts[2] === "invites" && req.method === "POST") return invite(req, env, ctx, stub, parts[1], key, keyHash);
+  if (parts.length === 3 && parts[2] === "remind" && req.method === "POST") return remind(req, env, ctx, stub, parts[1], key, keyHash);
+  if (parts.length === 3 && parts[2] === "view" && req.method === "PUT") {
+    const view = req.headers.get(VIEW_HEADER) ?? "";
+    if (!KEY_RE.test(view)) return refuse("bad", 400);
+    const got = await stub.view(keyHash, await sha256(view));
+    return got.ok ? json({ ok: true }) : failed(got);
+  }
+  if (parts.length === 3 && parts[2] === "lock" && req.method === "POST") {
+    const input = await body(req);
+    if (!input) return refuse("bad", 400);
+    const got = await stub.lock(ownerHash, input.locked);
+    return got.ok ? json({ seq: got.seq, ledger: got.ledger } satisfies Snapshot) : failed(got);
+  }
+  return refuse("notfound", 404);
+}
 
 /** The room's store, in the Durable Object's own SQLite. Nothing is written for a ledger nobody made. */
 function sqlStore(sql: SqlStorage): Store {
@@ -757,6 +826,7 @@ const asStoredFile = (r: Record<string, SqlStorageValue>): StoredFile => ({ id: 
 /** One ledger. */
 export class LedgerDO extends DurableObject<Env> {
   private room: LedgerRoom;
+  private readonly pace = new Pace(20, 1);
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -983,8 +1053,10 @@ export class LedgerDO extends DurableObject<Env> {
     return new Response(null, { status: 101, webSocket: client, headers: { "sec-websocket-protocol": LIVE_PROTOCOL } });
   }
 
-  async webSocketMessage(): Promise<void> {
-    // phones only listen here (changes go by POST); "ping" is answered before it gets this far
+  async webSocketMessage(ws: WebSocket): Promise<void> {
+    // phones only listen here (changes go by POST); "ping" is answered before it gets this far: a line
+    // that talks all the same is closed
+    if (this.pace.next(ws) === "cut") cutOff(ws);
   }
 
   async webSocketClose(ws: WebSocket, code: number): Promise<void> {
@@ -1004,7 +1076,7 @@ export class LedgerDO extends DurableObject<Env> {
   }
 }
 
-/** One network's daily allowance of new ledgers. Forgets everything two days after its last use. */
+/** One network's daily allowance of new ledgers, and of new phones. Forgets everything two days after its last use. */
 export class GateDO extends DurableObject<Env> {
   async take(kind: string, limit: number, day: string): Promise<boolean> {
     const key = `${kind}:${day}`;
@@ -1131,7 +1203,7 @@ function accountStore(sql: SqlStorage): AccountStore {
   };
 }
 
-/** One changle.ca account's ledgers ("my ledgers"), with their keys; and how many it started today. */
+/** One changle.ca account's ledgers ("my ledgers"), with their keys; and how many it started today. Or the ledgers of a phone nobody is signed in on (src/server/phone.ts). */
 export class AccountDO extends DurableObject<Env> {
   private room: AccountRoom;
 
@@ -1175,8 +1247,31 @@ export class AccountDO extends DurableObject<Env> {
     return this.room.settle(ledger, kept);
   }
 
-  /** The nightly check (its alarm): an account deleted, its files still going; otherwise what it is charged made what the ledgers keep. */
+  /**
+   * This is a phone's own list, and it was used: it is kept PHONE_DAYS from now. (It says so of
+   * itself, so that nothing but a phone's list is ever let go for not being used. A phone sends no
+   * files, so its alarm has nothing else to do.)
+   */
+  async touched(): Promise<void> {
+    await this.ctx.storage.put("phone", true);
+    await this.ctx.storage.setAlarm(Date.now() + PHONE_DAYS * 86_400_000);
+  }
+
+  /** Its alarm: a phone's own list hasn't been used for PHONE_DAYS, and goes; or it is an account's, and this is its nightly check. */
   async alarm(): Promise<void> {
+    if (!(await this.unused())) await this.night();
+  }
+
+  /** A phone's own list goes, and what says it was one. False for an account's, which stays as it is. */
+  async unused(): Promise<boolean> {
+    if (!(await this.ctx.storage.get<boolean>("phone"))) return false;
+    this.room.wipe();
+    await this.ctx.storage.delete("phone");
+    return true;
+  }
+
+  /** The nightly check: an account deleted, its files still going; otherwise what it is charged made what the ledgers keep. */
+  private async night(): Promise<void> {
     const me = this.room.self();
     if (me && this.forgetting()) await this.forget(me);
     else await this.check();

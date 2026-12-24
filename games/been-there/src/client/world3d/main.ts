@@ -1,18 +1,14 @@
 // The board's 3D layer (world3d.js, built on its own, loaded only where it's wanted: ui/World3D.tsx).
 // A transparent WebGL canvas over the board, its camera the board's own CSS camera (ui/Ride.tsx
 // viewBoard) worked out as a matrix, so what stands on the board stands exactly on its spaces, at rest,
-// while the phone's map is dragged and zoomed, and on a ride. On it: each team's traveler, a real person
-// (MakeHuman's CC0 bodies, media/3d/*.glb) with the team's own thing (camera, neck pillow, flag,
-// backpack, suitcase, globe), on a base of the team's colour; they walk and run from space to space,
-// face the table between moves, wave when their turn comes and react to what happens to them (the
-// moods the 2D tokens play). Real light and soft shadows fall on the board under them.
+// while the phone's map is dragged and zoomed, and on a ride. On it: each team's traveler, a vinyl toy
+// (toy.ts, media/3d/*.toy) with the team's own thing (camera, neck pillow, flag, backpack, suitcase,
+// globe), on a base of the team's colour; they bound from space to space, face the table between
+// moves, wave when their turn comes and react to what happens to them (the moods the 2D tokens play). In
+// the board's middle, a toy sea and its islands, where the cities the teams buy go up (isles.ts).
+// Real light and soft shadows fall on the board under them.
 import {
   ACESFilmicToneMapping,
-  AdditiveAnimationBlendMode,
-  AnimationAction,
-  AnimationClip,
-  AnimationMixer,
-  AnimationUtils,
   CanvasTexture,
   CircleGeometry,
   Color,
@@ -23,8 +19,6 @@ import {
   HemisphereLight,
   InstancedBufferAttribute,
   InstancedMesh,
-  LoopOnce,
-  LoopRepeat,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
@@ -34,31 +28,21 @@ import {
   PerspectiveCamera,
   PlaneGeometry,
   PMREMGenerator,
-  Quaternion,
   RingGeometry,
   Scene,
   ShadowMaterial,
   SRGBColorSpace,
   Vector3,
-  VectorKeyframeTrack,
   WebGLRenderer,
-  type KeyframeTrack,
-  type SkinnedMesh,
   type Texture,
 } from "three";
-import {
-  GLTFLoader,
-  type GLTF,
-} from "three/examples/jsm/loaders/GLTFLoader.js";
-import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
-import { stride, type Walk } from "../stride";
+import { lineAt, stride, type Walk } from "../stride";
 import { PLANT_MS, bank, dip, patch, pitch, settle, swell, turn } from "./gait";
 import { CALM, SHADOW_REST, drawDue, shadowDue } from "./pace";
-import { shareSkeletons } from "./skeletons";
+import { loadToy, Toy, type Act, type Base, type ToyKit, type Who } from "./toy";
 import { landmarkTown } from "./landmarks";
-import { Globe, type GlobeIn, type GlobeOptions } from "./globe";
+import { Isles, type IslesIn, type IslesOptions } from "./isles";
 import { Dice3D, type DiceIn } from "./dice";
 import { Cards, type CamNow, type CardColors, type DrawIn, type FreePart } from "./cards";
 import { Sparks } from "./sparks";
@@ -66,6 +50,7 @@ import { Town } from "./town";
 import { Lamps, lampAt } from "./night";
 import { Coins, GAP_S, coinsFor, type End } from "./coins";
 import { Pins, type OwnerIn } from "./pins";
+import { INK, Stamp3D, type StampIn } from "./stamp";
 import { bakePrint, type BoardPrint, type Paper, type PrintIn } from "./print";
 import { Room, type RoomNow } from "./room";
 import { askOnly, askScene, askShadows, built, open, pictures, sliceFor } from "./warm";
@@ -145,10 +130,8 @@ export interface FrameIn {
   buildings: BuildingIn[];
   /** How big the tokens are drawn (art/RoundBoard.tsx TOKEN_SCALE). */
   scale: number;
-  /** The fog the board wears on a ride (a CSS mask), worn by the canvas too. */
-  mask: string;
-  /** The globe in the middle: the team on turn's city, the latest flight, the table's rest (globe.ts). */
-  globe?: GlobeIn | null;
+  /** For the islands in the middle (isles.ts): the latest flight, and whether the game is a new one. */
+  isles?: Pick<IslesIn, "flight" | "fresh"> | null;
   /** How far through its day the room is (0 to 1: room.ts), the game's time. */
   day?: number;
   /** The throw in play (dice.ts): the dice fly in and lie on the board beside the thrower. */
@@ -165,6 +148,8 @@ export interface FrameIn {
   cheer?: { key: string; colors: string[]; at: number } | null;
   /** Who owns what (pins.ts): a pin in the owner's colour stands at each place. */
   owners?: OwnerIn[];
+  /** The latest landing (stamp.ts): a rubber stamp comes down beside the token and leaves its ink. */
+  stamp?: StampIn | null;
   print?: PrintIn;
   /** How far round the table the camera has gone (degrees: a game's opening shot): the room turns
    * with the board by that much, where otherwise it stays put on the screen as the board turns. */
@@ -199,8 +184,8 @@ export interface WorldOptions {
     scale?: number;
     along?: boolean;
   }[];
-  /** The real world as a globe in the board's middle, where its flat map is (a phone's: globe.ts). */
-  globe?: GlobeOptions;
+  /** The toy sea and its islands in the board's middle, where the page's flat map is (isles.ts). */
+  isles?: Omit<IslesOptions, "ring">;
   /** The step of `QUALITY` to start at (this visit found it slow before: ui/World3D.tsx). */
   quality?: number;
   /** The room the board sits in (room.ts): a wooden table under it, the window's sun and the lamp.
@@ -226,7 +211,11 @@ export interface WorldApi {
  * card to finish its first frame (`drawn`), before going on anyway; and how long the pictures still to
  * send keep it waiting once the programs are there (`grace`: the rest go with the first frame). How
  * much of a frame it spends asking, sending pictures and looking into programs: warm.ts `sliceFor`. */
-const WARM = { env: 4000, set: Infinity, asked: 8000, drawn: 2000, grace: 300 };
+const WARM = { env: 4000, set: Infinity, isles: 6000, asked: 8000, drawn: 2000, grace: 300 };
+/** The toy landmarks are taller than the ones the ring's scale was made for (World3D.tsx LANDMARK). */
+const RING_TOY = 0.8;
+/** The islands with no team on turn. */
+const NOWHERE: IslesIn = { on: null, flight: null };
 /** A traveler taken by a ride steps over to the ride's line in this long (s), then is where the ride says. */
 const RIDE_ONTO = 0.45;
 /** A probe: this many frames not drawn, after waiting no more than this many for the camera to rest
@@ -248,7 +237,7 @@ export const QUALITY = [
 export const sharpness = (level: number, w: number, h: number, screen: number): number =>
   Math.max(0.6, Math.min(screen, QUALITY[level].dpr, Math.sqrt(QUALITY[level].most / Math.max(1, w * h))));
 
-const KEYS = ["click", "snooze", "flaggy", "packy", "trunky", "globey"];
+const KEYS: Who[] = ["click", "snooze", "flaggy", "packy", "trunky", "globey"];
 const COLORS = [
   "#4a6683",
   "#8a4fc4",
@@ -259,34 +248,30 @@ const COLORS = [
 ];
 /** Board units to a metre, at a phone's token size (a traveler's about as tall as the 2D token). */
 const UNITS_PER_M = 70;
+/** How big the toys are made (their own lengths, toy.ts, in metres): about 1.5 m to the top of the head. */
+const TOY = 0.76;
 /** How big the travelers stand on the big screen (a phone's are TOKEN_SCALE.phone, 0.88). */
 const BIG_SCREEN = 1.12;
 /** The moods' gestures (played once, over standing still). */
-const GESTURE: Record<string, string> = {
+const GESTURE: Record<string, Act> = {
   happy: "cheer",
   shock: "shock",
   sad: "sad",
   curious: "think",
   smug: "smug",
 };
-const BASES = ["idle", "walk", "run", "samba"] as const;
-type Base = (typeof BASES)[number];
-/** Walking and running speeds the clips are made for (board units a second at a phone's size, per metre). */
-const WALK_MPS = 1.35;
 /** The layer's own clock (ms): the time its moves have been given, a slow frame counting for no more
  * than 60 ms of it. How long a talk between two travelers lasts is kept on it, so on a slow screen a
  * talk lasts as many frames as on a quick one: long enough to turn to each other and say their piece.
  * (When one begins goes by the real clock, like every pause between a traveler's looks about.) */
 let clock = 0;
 /** How near (metres, at a traveler's size) another traveler stands for the two to talk now and then:
- * on the same space. */
+ * on the same space, or the next. */
 const CHAT_R = 1.6;
-const RUN_MPS = 3.4;
+/** As fast as a traveler goes (metres a second): the lean into it is worked out from this. */
+const RUN_MPS = 4.8;
 
-const TMP_Q1 = new Quaternion();
 const TMP_V = new Vector3();
-const TMP_Q2 = new Quaternion();
-const TMP_Q3 = new Quaternion();
 const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
 const angDiff = (a: number, b: number) => {
   let d = (b - a) % (Math.PI * 2);
@@ -370,16 +355,11 @@ function cameraFor(f: FrameIn, view: Matrix4, proj: Matrix4) {
   );
 }
 
-interface Kit {
-  scene: Object3D;
-  hipsY: number;
-}
 class Traveler {
   root = new Group();
-  body: Object3D;
-  mixer: AnimationMixer;
-  base: Record<Base, AnimationAction>;
-  gestures: Record<string, AnimationAction> = {};
+  /** What leans, turns and gives: the toy, not the base under it. */
+  body = new Group();
+  toy: Toy;
   baseNow: Base = "idle";
   pos = new Vector3();
   heading = 0;
@@ -387,6 +367,8 @@ class Traveler {
   /** Seconds on the line of a ride or a walk (0: on neither). */
   rode = 0;
   line?: Walk;
+  /** Where it stood as that walk began, from the walk's first point (board units). */
+  lead?: { line: Walk; x: number; z: number };
   walk: WalkNow | null = null;
   landedRide?: number;
   landedAt = -Infinity;
@@ -395,15 +377,16 @@ class Traveler {
   arrivals = 0;
   mood = "idle";
   now = false;
-  seen = false;
   gone = 0;
   lift = 0;
+  /** How big it is beside one alone on its space, easing to what its place there asks for (`TokenIn.k`). */
+  size = 0;
+  sized = true;
   ring: Mesh;
   glow: Mesh;
   disc: Mesh;
-  playing: AnimationAction | null = null;
   /** A gesture that waits for it to stop walking. */
-  owed: string | null = null;
+  owed: Act | null = null;
   /** The last of its team's reactions it has acted out. */
   said = 0;
   /** Paying someone: where they stand, and till when (the frame clock, ms) it stays turned to them. */
@@ -412,44 +395,27 @@ class Traveler {
    * how many gestures it has made. */
   fold = -Infinity;
   made = 0;
-  /** When it next looks round, or nods, of its own accord, standing about (ms, the page's clock). */
+  /** When it next looks round, or does its own thing, standing about (ms, the page's clock). */
   fidget = performance.now() + 5000 + Math.random() * 9000;
   /** Talking with another traveler on its space: whom (seat), till when, and when it answers (a nod or
    * a shake of the head, the other having started it). */
   chat: { other: number; until: number; answer: number } | null = null;
-  /** What it holds in a hand (a flag, a suitcase, a globe): held upright as it was standing, whatever the
-   * hand does (a flag goes up with a wave, a suitcase hangs). */
-  upright: { node: Object3D; rel: Quaternion; own: Quaternion }[] = [];
   constructor(
     public seat: number,
     public kind: number,
-    kit: Kit,
-    clips: Map<string, AnimationClip>,
-    canonHipsY: number,
+    kit: ToyKit,
   ) {
-    this.body = kit.scene;
-    // (its six parts list the same 52 joints six times over: one skeleton between them)
-    shareSkeletons(this.body);
-    this.body.traverse((o) => {
-      const m = o as SkinnedMesh;
-      if (m.isMesh) {
-        m.castShadow = true;
-        m.frustumCulled = false;
-        const mat = m.material as MeshStandardMaterial;
-        if (mat && "envMapIntensity" in mat) mat.envMapIntensity = 0.55;
-      }
-    });
     const color = new Color(COLORS[kind] ?? "#888");
     // the base: a disc of the team's colour with a pale rim, as a board game's piece stands on
     const disc = new Mesh(
-      new CylinderGeometry(0.3, 0.33, 0.06, 40),
-      new MeshStandardMaterial({ color, roughness: 0.38, metalness: 0.15 }),
+      new CylinderGeometry(0.36, 0.4, 0.07, 44),
+      new MeshStandardMaterial({ color, roughness: 0.32, metalness: 0.1 }),
     );
-    disc.position.y = 0.03;
+    disc.position.y = 0.035;
     disc.castShadow = true;
     disc.receiveShadow = true;
     const ring = new Mesh(
-      new RingGeometry(0.3, 0.335, 48),
+      new RingGeometry(0.33, 0.362, 52),
       new MeshStandardMaterial({
         color: "#f4ead2",
         roughness: 0.5,
@@ -457,10 +423,10 @@ class Traveler {
       }),
     );
     ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.0605;
+    ring.position.y = 0.0705;
     // its turn: a soft light round the base
     const glow = new Mesh(
-      new RingGeometry(0.34, 0.62, 48),
+      new RingGeometry(0.41, 0.72, 52),
       new MeshBasicMaterial({
         color: color.clone().lerp(new Color("#ffffff"), 0.35),
         transparent: true,
@@ -473,76 +439,11 @@ class Traveler {
     this.disc = disc;
     this.ring = ring;
     this.glow = glow;
-    this.body.position.y = 0.06;
+    this.toy = new Toy(KEYS[kind] ?? KEYS[0], kit);
+    this.toy.root.scale.setScalar(TOY);
+    this.body.add(this.toy.root);
+    this.body.position.y = 0.07;
     this.root.add(glow, disc, ring, this.body);
-    this.body.updateMatrixWorld(true);
-    const bq = this.body.getWorldQuaternion(new Quaternion()).invert();
-    this.body.traverse((n) => {
-      if (n.name.startsWith("prop-up"))
-        this.upright.push({
-          node: n,
-          rel: bq.clone().multiply(n.getWorldQuaternion(new Quaternion())),
-          own: n.quaternion.clone(),
-        });
-    });
-    this.mixer = new AnimationMixer(this.body);
-    // the clips were made on one body: the hips' height scaled to this one's legs
-    const k = kit.hipsY / canonHipsY;
-    const fit = (c: AnimationClip) => {
-      const tracks = c.tracks.map((t: KeyframeTrack) => {
-        if (
-          !(t instanceof VectorKeyframeTrack) ||
-          !/Hips\.position$/.test(t.name)
-        )
-          return t;
-        const u = t.clone();
-        for (let i = 0; i < u.values.length; i++) u.values[i] *= k;
-        return u;
-      });
-      return new AnimationClip(c.name, c.duration, tracks);
-    };
-    const idle = fit(clips.get("idle")!);
-    this.base = {
-      idle: this.mixer.clipAction(idle),
-      walk: this.mixer.clipAction(fit(clips.get("walk")!)),
-      run: this.mixer.clipAction(fit(clips.get("run")!)),
-      samba: this.mixer.clipAction(
-        fit(clips.get("samba") ?? clips.get("idle")!),
-      ),
-    };
-    for (const b of BASES) {
-      this.base[b].setLoop(LoopRepeat, Infinity);
-      this.base[b].play();
-      this.base[b].setEffectiveWeight(b === "idle" ? 1 : 0);
-    }
-    // (no two travelers breathe in step)
-    this.base.idle.time = Math.random() * idle.duration;
-    for (const name of [
-      "wave",
-      "cheer",
-      "shock",
-      "sad",
-      "smug",
-      "think",
-      "nod",
-      "shake",
-    ]) {
-      const src = clips.get(name);
-      if (!src) continue;
-      const own = name === "nod" || name === "shake";
-      // (a copy: making a clip additive changes its tracks in place, and the clips are every
-      // traveler's; made twice, the second traveler's gestures folded its legs over its head)
-      const add = AnimationUtils.makeClipAdditive(
-        fit(src.clone()),
-        0,
-        own ? undefined : idle,
-      );
-      const act = this.mixer.clipAction(add);
-      act.blendMode = AdditiveAnimationBlendMode;
-      act.setLoop(LoopOnce, 1);
-      act.clampWhenFinished = false;
-      this.gestures[name] = act;
-    }
   }
   /** Tilt and compress about the feet. The root (where the traveler stands) never leans. */
   weight(speed: number, braking: number, dt: number, now: number) {
@@ -552,60 +453,31 @@ class Traveler {
     const lean = this.walk || since < 50 ? pitch(speed, braking) : 0;
     const roll = this.walk ? bank(speed, this.walk.dir) : 0;
     rot.set(settle(rot.x, lean, dt), this.heading, settle(rot.z, roll, dt), "YXZ");
-    this.body.scale.y = 1 - dip(since);
+    // (soft vinyl: it gives three times as far as a person's knees would, and bulges as it does)
+    const give = 3.2 * dip(since);
+    this.body.scale.set(1 + give * 0.45, 1 - give, 1 + give * 0.45);
     const spread = swell(since);
     this.disc.scale.set(spread, 1, spread);
     this.ring.scale.setScalar(spread);
   }
-  gesture(name: string) {
-    const a = this.gestures[name];
-    if (!a) return;
-    if (this.playing && this.playing !== a) this.playing.fadeOut(0.25);
-    a.reset();
-    a.setEffectiveWeight(1);
-    a.fadeIn(0.2);
-    a.play();
-    this.playing = a;
+  gesture(name: Act) {
+    this.toy.do(name);
     this.made++;
+  }
+  /** Acting something out. */
+  get acting() {
+    return this.toy.acting !== null;
+  }
+  setBase(b: Base) {
+    if (b === this.baseNow) return;
+    this.baseNow = b;
+    // (a gesture is played standing: walking off drops it)
+    if (b !== "idle") this.toy.drop();
   }
   /** For tests: how far its feet are above its hips now (a fold: its legs over its head). */
   watchFold() {
-    const hips = this.body.getObjectByName("mixamorigHips");
-    if (!hips) return;
-    const y = hips.getWorldPosition(TMP_V).y;
-    for (const n of ["mixamorigLeftFoot", "mixamorigRightFoot"]) {
-      const foot = this.body.getObjectByName(n);
-      if (foot) this.fold = Math.max(this.fold, foot.getWorldPosition(TMP_V).y - y);
-    }
-  }
-  /** After the clips have posed it: what it holds, upright again. */
-  holdUp() {
-    if (!this.upright.length) return;
-    this.root.updateMatrixWorld(true);
-    const body = this.body.getWorldQuaternion(TMP_Q1);
-    for (const u of this.upright) {
-      const hand = u.node.parent!.getWorldQuaternion(TMP_Q2);
-      const want = TMP_Q3.copy(body).multiply(u.rel);
-      // (a little of the hand's own swing kept)
-      u.node.quaternion.copy(u.own).slerp(hand.invert().multiply(want), 0.88);
-    }
-  }
-  setBase(b: Base, timeScale: number) {
-    this.base[b].timeScale = timeScale;
-    if (b === this.baseNow) return;
-    const from = this.base[this.baseNow];
-    const to = this.base[b];
-    to.enabled = true;
-    to.setEffectiveTimeScale(timeScale);
-    to.setEffectiveWeight(1);
-    if (b !== "idle") to.time = from.time % to.getClip().duration;
-    from.crossFadeTo(to, b === "idle" ? 0.28 : 0.18, false);
-    this.baseNow = b;
-    // (a gesture is played standing: walking off drops it)
-    if (b !== "idle" && this.playing) {
-      this.playing.fadeOut(0.15);
-      this.playing = null;
-    }
+    const y = this.toy.joint("hips").getWorldPosition(TMP_V).y;
+    for (const foot of this.toy.feet) this.fold = Math.max(this.fold, foot.getWorldPosition(TMP_V).y - y);
   }
 }
 
@@ -830,6 +702,8 @@ export function mountWorld(o: WorldOptions): WorldApi {
   const room = o.room ? new Room(R, T) : null;
   if (room) {
     scene.add(room.root);
+    // (scripts/photo.cjs photographs the bare table for the board without 3D)
+    if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug) (window as unknown as { __w3dScene: unknown }).__w3dScene = { scene, room: room.root };
     // (the lamp's shadows reach the things on the table round the board)
     kc.left = kc.bottom = -860;
     kc.right = kc.top = 860;
@@ -837,25 +711,27 @@ export function mountWorld(o: WorldOptions): WorldApi {
   }
   let look = "";
   const spot = new Vector3();
+  /** How far the room's lamp is up now, and the islands' sand. */
+  let lampNow = 0;
+  const sand = new Color("#ffe9bd");
 
   const town = new Town(scene);
   // (the street lamps round the ring, lit when the room's lamp is: night.ts)
   const lamps = new Lamps(scene);
-  // (each city's landmark on its space: static, built once)
-  if (o.landmarks?.length) scene.add(landmarkTown(o.landmarks));
-  const globe = o.globe
-    ? new Globe(o.globe, COLORS, renderer.capabilities.getMaxAnisotropy(), (t) => {
-        // (each picture goes to the graphics card as it arrives, a task of its own, not all of them in
-        // the frame the globe first shows in)
-        try {
-          if (!disposed) renderer.initTexture(t);
-        } catch {
-          // (then with its first frame, as before)
-        }
-      })
-    : null;
-  if (globe) scene.add(globe.root);
-  let globeBusy = false;
+  // The islands in the middle, and each city's landmark on its space, out of the same file (isles.ts).
+  // (without it: the landmarks as they were before it, built here)
+  const isles = o.isles ? new Isles({ ...o.isles, ring: o.landmarks?.map((l) => ({ ...l, scale: (l.scale ?? 1) * RING_TOY })) }) : null;
+  if (isles) scene.add(isles.root, isles.ring);
+  let landmarks = false;
+  const oldLandmarks = () => {
+    landmarks = true;
+    if (o.landmarks?.length) scene.add(landmarkTown(o.landmarks));
+  };
+  if (!isles) oldLandmarks();
+  let islesBusy = false;
+  const still = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+  /** The cities whose rent is being paid now (their landmarks in the middle have jumped). */
+  const renting = new Set<number>();
   // The dice: real ones, thrown onto the board (dice.ts).
   const dice = new Dice3D(o.colors.die ?? { face: "#f4ead5", edge: "#c9b994", pip: "#1d2340", red: "#c8102e" });
   scene.add(dice.root);
@@ -874,6 +750,16 @@ export function mountWorld(o: WorldOptions): WorldApi {
   // A pin in every place a team owns (pins.ts).
   const pins = new Pins();
   scene.add(pins.root);
+  // "Been here": the stamp that comes down beside a token as it lands (stamp.ts).
+  const stamper = new Stamp3D(Math.min(4, renderer.capabilities.getMaxAnisotropy()), (t) => {
+    try {
+      if (!disposed) renderer.initTexture(t);
+    } catch {
+      // (then with the frame it first shows in)
+    }
+  });
+  scene.add(stamper.root);
+  const inked = new Color();
   // Money changing hands: coins from the payer's traveler to the receiver's (coins.ts).
   const coins = new Coins(o.colors.coin);
   scene.add(coins.mesh);
@@ -882,31 +768,12 @@ export function mountWorld(o: WorldOptions): WorldApi {
   const paid = new Set<number>();
   let lastPay: { from: number; to: number; n: number } | null = null;
 
-  const loader = new GLTFLoader();
-  loader.setMeshoptDecoder(MeshoptDecoder);
-  const kits = new Map<number, Promise<Kit>>();
+  const kits = new Map<number, Promise<ToyKit>>();
   const kit = (kind: number) => {
     let p = kits.get(kind);
-    if (!p) {
-      p = loader
-        .loadAsync(o.assets(`${KEYS[kind] ?? KEYS[0]}.glb`))
-        .then((g: GLTF) => {
-          const top = g.scene.children[0];
-          return {
-            scene: g.scene,
-            hipsY: Number(top?.userData?.hipsY) || 0.86,
-          };
-        });
-      kits.set(kind, p);
-    }
+    if (!p) kits.set(kind, (p = loadToy(o.assets(`${KEYS[kind] ?? KEYS[0]}.toy`))));
     return p;
   };
-  let clips: Map<string, AnimationClip> | null = null;
-  let canonHipsY = 0.86;
-  const anims = loader.loadAsync(o.assets("anims.glb")).then((g: GLTF) => {
-    clips = new Map(g.animations.map((c) => [c.name, c]));
-    canonHipsY = Number(g.scene.children[0]?.userData?.hipsY) || 0.86;
-  });
   const travelers = new Map<number, Traveler>();
   const patches = travelerPatches(o.colors.shade);
   scene.add(patches.mesh);
@@ -918,19 +785,14 @@ export function mountWorld(o: WorldOptions): WorldApi {
     failed = true;
     o.onFail(why);
   };
-  anims.catch((e) => fail(`anims: ${(e as Error).message}`));
-
   const want = (t: TokenIn) => {
     if (travelers.has(t.seat) || pending.has(t.seat)) return;
     pending.add(t.seat);
-    Promise.all([kit(t.kind), anims])
-      .then(([k]) => {
+    kit(t.kind)
+      .then((k) => {
         pending.delete(t.seat);
-        if (disposed || !clips) return;
-        // (a second team of the same character gets its own copy)
-        const used = [...travelers.values()].some((x) => x.kind === t.kind);
-        const kk = used ? { scene: cloneSkinned(k.scene), hipsY: k.hipsY } : k;
-        const tr = new Traveler(t.seat, t.kind, kk, clips, canonHipsY);
+        if (disposed) return;
+        const tr = new Traveler(t.seat, t.kind, k);
         tr.pos.set(t.x, 0, t.y);
         tr.mood = t.mood;
         travelers.set(t.seat, tr);
@@ -970,7 +832,6 @@ export function mountWorld(o: WorldOptions): WorldApi {
   let ready = false;
   let shownW = 0;
   let shownH = 0;
-  let maskShown = "";
   let dpr = Math.min(window.devicePixelRatio || 1, QUALITY[level].dpr);
   /** Drawn frames since the shadow map was last drawn (starting, and after a change of quality: due). */
   let shadowAge = SHADOW_REST;
@@ -1014,18 +875,20 @@ export function mountWorld(o: WorldOptions): WorldApi {
       const busy =
         camNow !== camWas ||
         !!f.ride ||
-        globeBusy ||
+        islesBusy ||
         dice.leaving ||
         dice.moving ||
         !!f.draw ||
         sparks.busy ||
         pins.busy ||
+        stamper.busy ||
         [...travelers.values()].some(
           (t) =>
             t.baseNow !== "idle" ||
             t.speed > 1 ||
-            t.playing?.isRunning() ||
+            t.acting ||
             t.lift > 0.5 ||
+            !t.sized ||
             t.gone > 0,
         );
       // (a probe waits for the camera to rest, the travelers then only stopping a moment; not for long)
@@ -1063,11 +926,6 @@ export function mountWorld(o: WorldOptions): WorldApi {
       renderer.setSize(f.w, f.h, false);
       room?.size(f.w, f.h, dpr);
     }
-    if (f.mask !== maskShown) {
-      maskShown = f.mask;
-      o.canvas.style.setProperty("mask-image", f.mask || "none");
-      o.canvas.style.setProperty("-webkit-mask-image", f.mask || "none");
-    }
     cameraFor(f, view, proj);
     camera.matrixWorldInverse.copy(view);
     camera.matrixWorld.copy(view).invert();
@@ -1093,6 +951,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
       const r = room.update(f.day ?? 0, yaw, key, hemi, eye, clock / 1000);
       // (the board's own lights answer the room's: its street lamps, its windows, its pins' heads)
       lamps.update(r.lamp, dt);
+      lampNow = r.lamp;
       town.night(r.lamp);
       pins.night(r.lamp);
       rim.intensity = 1.5 * (0.35 + 0.65 * Math.min(1, r.sun / 2));
@@ -1107,7 +966,24 @@ export function mountWorld(o: WorldOptions): WorldApi {
       if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug)
         (window as unknown as { __w3dRoom: unknown }).__w3dRoom = { p: +r.p.toFixed(3), sun: +r.sun.toFixed(2), lamp: +r.lamp.toFixed(2), key: +r.keyI.toFixed(2), wall: r.wall, orbit: Math.round(f.orbit ?? 0) || 0, dark: +r.dark.toFixed(3), leak: +r.leak.toFixed(3), lamps: lamps.wave.count, beside: [10, 20, 30].map((i) => { const b = lampAt(i + 0.2); spot.set(b.x, 1, b.y).project(camera); return [+(spot.x / 2 + 0.5).toFixed(4), +(0.5 - spot.y / 2).toFixed(4)]; }) };
     }
-    globeBusy = !!(globe && f.globe && globe.update(f.globe, now, dt, key.position));
+    if (isles?.failed && !landmarks) oldLandmarks();
+    if (isles?.ready) {
+      for (const b of f.buildings) {
+        if (!b.rent) renting.delete(b.at);
+        else if (!renting.has(b.at)) {
+          renting.add(b.at);
+          const city = o.isles!.cityAt(b.at);
+          if (city) isles.hop(city);
+        }
+      }
+      // (where the team on turn is on its way round, a move's walk and all)
+      const turn = f.tokens.find((t) => t.now);
+      const at = turn && (travelers.get(turn.seat)?.pos ?? spot.set(turn.x, 0, turn.y));
+      const on = turn && at ? { deg: (Math.atan2(at.x, -at.z) * 180) / Math.PI, kind: turn.kind } : null;
+      islesBusy = isles.update({ ...NOWHERE, ...f.isles, on }, f.owners ?? [], now, dt, camYaw, lampNow, !!still?.matches, stage === "live");
+      // (a landmark coming up blows a little sand about)
+      for (const id of isles.born.splice(0)) if (isles.place(id, spot)) sparks.dust(spot.x, spot.z, 34, sand);
+    }
     // (the dice of the throw in play, thrown from the viewer's side to lie beside the thrower)
     const thrower = f.dice ? (f.ride?.seat === f.dice.seat ? f.ride : (f.tokens.find((t) => t.seat === f.dice!.seat) ?? null)) : null;
     const holder = !f.dice && f.hand ? (f.tokens.find((t) => t.seat === f.hand!.seat) ?? null) : null;
@@ -1136,6 +1012,11 @@ export function mountWorld(o: WorldOptions): WorldApi {
       if (cheered.length > 12) cheered.shift();
       sparks.fireworks(clock / 1000, f.cheer.colors.map((c) => new Color(c)));
     }
+    if (stamper.update(f.stamp ?? null, f.tokens, dice.lying, camYaw, dt) && f.stamp) {
+      const at = stamper.debug().at;
+      sparks.stamp(at[0], at[1], INK, inked.set(f.stamp.color));
+    }
+    if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug) (window as unknown as { __w3dStamp: unknown }).__w3dStamp = stamper.debug();
     sparks.update(clock / 1000, pxK, dpr);
     if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug) (window as unknown as { __w3dSparks: unknown }).__w3dSparks = { ...sparks.count, busy: sparks.busy };
     if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug) (window as unknown as { __w3dPins: unknown }).__w3dPins = pins.debug();
@@ -1163,20 +1044,27 @@ export function mountWorld(o: WorldOptions): WorldApi {
       const line = ride ? undefined : f.walks.get(t.seat);
       const previous = tr.line;
       tr.line = undefined;
-      if (line) {
-        const { from, delta, start, per, fan, ring } = line;
+      // (until its walk begins it stands where it stood, among the others: the dice are still in the air)
+      const off = !!line && now >= line.start;
+      if (line && now < line.start + Math.abs(line.delta) * line.per) tr.line = line;
+      if (line && off) {
+        const { from, delta, start, per } = line;
         const k = (now - start) / per, steps = Math.abs(delta), dir = Math.sign(delta);
-        const a = (f.angleOf(from + dir * stride(k, steps)) + fan) * Math.PI / 180;
-        gx = ring * Math.sin(a);
-        gz = -ring * Math.cos(a);
-        if (now < start + steps * per) {
-          tr.line = line;
-          if (k >= 0) tr.walk = { k, steps, from, dir };
+        const gone = stride(k, steps);
+        const { fan, ring, left } = lineAt(line, gone);
+        // (from where it stood, not from the middle of its space)
+        if (tr.lead?.line !== line) {
+          const a = f.angleOf(from) * Math.PI / 180;
+          tr.lead = { line, x: tr.pos.x - line.mid * Math.sin(a), z: tr.pos.z + line.mid * Math.cos(a) };
         }
+        const a = (f.angleOf(from + dir * gone) + fan) * Math.PI / 180;
+        gx = ring * Math.sin(a) + tr.lead.x * left;
+        gz = -ring * Math.cos(a) + tr.lead.z * left;
+        if (tr.line) tr.walk = { k, steps, from, dir };
       }
       if (!ride && previous && previous !== tr.line)
         arrived = now >= previous.start + Math.abs(previous.delta) * previous.per;
-      const guided = ride || line || arrived;
+      const guided = ride || off || arrived;
       // (where it should be: eased there, so a hand-over from the ride to the board never jumps; nor
       // the one onto the ride, from where it stood on its space to the ride's line: it steps over in
       // the ride's first moments, the dice still in the air, and is the ride's to the hair after that)
@@ -1193,10 +1081,15 @@ export function mountWorld(o: WorldOptions): WorldApi {
       const mps = tr.speed / scale;
       let goal: number;
       const going = mps > 0.25 && dist > 0.5;
-      if (going) {
+      // (a step or two to another place on its space, or onto the line of a walk while the dice are in the
+      // air: it hops across as it stands, still facing the table)
+      const across = going && !tr.walk && !off && dist < 60 && tr.lift < 1;
+      if (going && !across) {
         goal = Math.atan2(dx, dz);
-        if (mps > 2.2) tr.setBase("run", clamp(mps / RUN_MPS, 0.7, 1.7));
-        else tr.setBase("walk", clamp(mps / WALK_MPS, 0.7, 1.6));
+        tr.setBase("walk");
+      } else if (across) {
+        goal = Math.atan2(eye.x - tr.pos.x, eye.z - tr.pos.z);
+        tr.setBase("walk");
       } else {
         // standing: facing the table's edge nearest the viewer (dancing Rio's samba, for the table too),
         // or, talking with another traveler on its space, that one
@@ -1204,9 +1097,9 @@ export function mountWorld(o: WorldOptions): WorldApi {
         goal = other
           ? Math.atan2(other.pos.x - tr.pos.x, other.pos.z - tr.pos.z)
           : Math.atan2(eye.x - tr.pos.x, eye.z - tr.pos.z);
-        // (its speed is a slow readout, for the blend between a walk and a run: left to that, a traveler
-        // ran on the spot for 0.4 s after its last step. Come to the end of its walk, it stands at once.)
-        if (tr.speed < 6 || now - tr.landedAt < 500 || arrived) tr.setBase(t.dance ? "samba" : "idle", 1);
+        // (its speed is a slow readout: left to that, a traveler ran on the spot for 0.4 s after its last
+        // step. Come to the end of its walk, it stands at once.)
+        if (tr.speed < 6 || now - tr.landedAt < 500 || arrived) tr.setBase(t.dance ? "samba" : "idle");
       }
       // (a talk ends when its time is up, or either of them moves on or has its turn)
       if (tr.chat) {
@@ -1219,7 +1112,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
       }
       // (paying: it turns to whoever it pays till its last coin has left)
       if (tr.pays && clock < tr.pays.until && tr.speed < 6) goal = Math.atan2(tr.pays.x - tr.pos.x, tr.pays.z - tr.pos.z);
-      if (going) {
+      if (going && !across) {
         // (on its way: its heading keeps to its path)
         const by = angDiff(tr.heading, goal) * (1 - Math.exp(-dt / 0.08));
         tr.heading += by;
@@ -1254,10 +1147,11 @@ export function mountWorld(o: WorldOptions): WorldApi {
         tr.owed = null;
         tr.fidget = now + 6000 + Math.random() * 8000;
       } else if (now > tr.fidget) {
-        // (standing about: now and then a look round, or a nod; with another traveler standing about on
+        // (standing about: now and then a look round, or what it alone does (a picture taken, a nap, the
+        // world spun round); with another traveler standing about on
         // its space, more often a word with it: they turn to each other, one says something, a hand to
         // the chin or a nod, the other nods or shakes its head, and both turn back to the table)
-        if (tr.baseNow === "idle" && tr.speed < 1 && !tr.playing?.isRunning() && !tr.chat) {
+        if (tr.baseNow === "idle" && tr.speed < 1 && !tr.acting && !tr.chat) {
           let mate: Traveler | undefined;
           if (!t.now)
             for (const o of travelers.values())
@@ -1269,7 +1163,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
             mate.chat = { other: tr.seat, until, answer: clock + 1300 + Math.random() * 500 };
             tr.gesture(Math.random() < 0.5 ? "think" : "nod");
             mate.fidget = Math.max(mate.fidget, now + (until - clock) + 2000);
-          } else tr.gesture(Math.random() < 0.7 ? "look" : "nod");
+          } else tr.gesture(Math.random() < 0.6 ? "own" : "look");
         }
         tr.fidget = now + 8000 + Math.random() * 10000;
       }
@@ -1277,7 +1171,12 @@ export function mountWorld(o: WorldOptions): WorldApi {
       const glowGoal = t.now ? 0.55 + 0.2 * Math.sin(now / 380) : 0;
       gm.opacity += (glowGoal - gm.opacity) * (1 - Math.exp(-dt / 0.2));
       tr.glow.visible = gm.opacity > 0.01;
-      const s = scale * t.k;
+      // (smaller as others come to stand with it, bigger as they go, in step with its stepping over; and as big
+      // as one alone on its way)
+      const size = ride || tr.walk ? 1 : t.k;
+      tr.size = tr.size ? tr.size + (size - tr.size) * (1 - Math.exp(-dt / 0.1)) : size;
+      tr.sized = Math.abs(size - tr.size) < 0.004;
+      const s = scale * tr.size;
       tr.root.position.copy(tr.pos);
       // (sent straight over the middle, it flies up as its 2D token does; a step's little hop it runs instead)
       const lift = t.hop > 30 ? t.hop : 0;
@@ -1292,13 +1191,15 @@ export function mountWorld(o: WorldOptions): WorldApi {
       tr.weight(mps / RUN_MPS, (mps - moved / scale) / 1.5, wall, now);
       patches.place(tr, s);
       tr.root.visible = true;
-      tr.mixer.update(dt);
-      tr.holdUp();
+      tr.root.updateMatrixWorld(true);
+      // (how high over it the viewer is: it looks up at them)
+      const above = Math.atan2(eye.y - tr.root.position.y - 1.1 * s, Math.hypot(eye.x - tr.pos.x, eye.z - tr.pos.z));
+      tr.toy.update(dt, { base: tr.baseNow, walk: tr.walk, drift: mps, air: clamp(tr.lift / 60, 0, 1), scared: t.mood === "shock" || t.mood === "sad", mood: tr.mood, above });
       if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug) tr.watchFold();
     }
     town.update(f.buildings, now, dt);
     // (money changing hands: each payment the page plays crosses the board as coins at the same moment,
-    // from the payer's chest to the receiver's; the bank is the globe in the middle)
+    // from the payer's chest to the receiver's; the bank is the treasure chest in the middle)
     for (const pay of f.pays ?? []) {
       if (paid.has(pay.id) || now < pay.at) continue;
       paid.add(pay.id);
@@ -1308,7 +1209,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
         (seat: number): End =>
         (out) => {
           const tr = seat >= 0 ? travelers.get(seat) : undefined;
-          return tr ? out.set(tr.root.position.x, tr.root.position.y + 1.15 * tr.root.scale.x, tr.root.position.z) : out.set(0, globe ? 150 : 12, 0);
+          return tr ? out.set(tr.root.position.x, tr.root.position.y + 0.95 * tr.root.scale.x, tr.root.position.z) : isles ? isles.bank(out) : out.set(0, 12, 0);
         };
       const payer = pay.from >= 0 ? travelers.get(pay.from) : undefined;
       const payee = pay.to >= 0 ? travelers.get(pay.to) : undefined;
@@ -1316,11 +1217,13 @@ export function mountWorld(o: WorldOptions): WorldApi {
       const tall = (payer ?? payee)?.root.scale.x ?? UNITS_PER_M;
       const n = coins.pay(end(pay.from), end(pay.to), coinsFor(pay.amount), 1.3 * tall, pay.id, (last, at) => {
         if (!last) return;
+        if (pay.to < 0) isles?.paid();
         // (the last one in: a glint where it lands, and whoever was paid is glad of it)
         sparks.pin(at.x, at.z, gold, "coin");
         if (payee && !payee.owed) payee.owed = "cheer";
       });
       if (!n) continue;
+      if (pay.from < 0) isles?.paid();
       lastPay = { from: pay.from, to: pay.to, n };
       if (payer && payee) payer.pays = { x: payee.pos.x, z: payee.pos.z, until: clock + ((n - 1) * GAP_S + 0.35) * 1000 };
     }
@@ -1362,6 +1265,8 @@ export function mountWorld(o: WorldOptions): WorldApi {
       }
       if (stage === "set") {
         if (!f.tokens.length || !f.tokens.every((t) => travelers.has(t.seat))) return;
+        // (the islands' file too, so they're there from the first; not for long)
+        if (isles && !isles.ready && !isles.failed && clock - staged < WARM.isles) return;
         if (!asking) {
           // (the scene's own programs, a few things' at a time, and then its shadows')
           asking = true;
@@ -1479,9 +1384,8 @@ export function mountWorld(o: WorldOptions): WorldApi {
     }
     if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug)
       (window as unknown as { __w3dQuality: number }).__w3dQuality = level;
-    if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug && globe)
-      (window as unknown as { __w3dGlobe: unknown }).__w3dGlobe =
-        globe.debug(now);
+    if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug && isles)
+      (window as unknown as { __w3dIsles: unknown }).__w3dIsles = isles.debug();
     if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug)
       (window as unknown as { __w3dTown: unknown }).__w3dTown = [
         ...town.lots,
@@ -1497,13 +1401,9 @@ export function mountWorld(o: WorldOptions): WorldApi {
         seat: tr.seat,
         kind: tr.kind,
         base: tr.baseNow,
-        w: BASES.map((b) => +tr.base[b].getEffectiveWeight().toFixed(2)),
-        g: Object.entries(tr.gestures)
-          .filter(([, a]) => a.isRunning())
-          .map(
-            ([n, a]) =>
-              `${n}:${a.getEffectiveWeight().toFixed(2)}@${a.time.toFixed(2)}`,
-          ),
+        // (what it's acting out and how far into it, and its face)
+        g: tr.toy.acting ? `${tr.toy.acting}@${tr.toy.actingFor.toFixed(2)}` : null,
+        face: tr.toy.looks,
         mood: tr.mood,
         speed: +tr.speed.toFixed(1),
         walk: tr.walk,
@@ -1511,6 +1411,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
         head: +tr.heading.toFixed(2),
         // (where it stands on the board, the table unturned)
         pos: [+tr.pos.x.toFixed(2), +tr.pos.z.toFixed(2)],
+        size: +tr.size.toFixed(3),
         at: [
           Math.round(tr.root.position.x),
           Math.round(tr.root.position.y),
@@ -1520,11 +1421,8 @@ export function mountWorld(o: WorldOptions): WorldApi {
         chat: tr.chat ? tr.chat.other : null,
         made: tr.made,
         top: (() => {
-          const h = tr.body.getObjectByName("mixamorigHead");
-          const hp = tr.body.getObjectByName("mixamorigHips");
-          if (!h || !hp) return null;
-          const a = h.getWorldPosition(new Vector3()).sub(tr.root.position);
-          const b = hp.getWorldPosition(new Vector3()).sub(tr.root.position);
+          const a = tr.toy.joint("head").getWorldPosition(new Vector3()).sub(tr.root.position);
+          const b = tr.toy.joint("hips").getWorldPosition(new Vector3()).sub(tr.root.position);
           return [a.x, a.y, a.z, b.x, b.y, b.z].map((x) => Math.round(x));
         })(),
       }));

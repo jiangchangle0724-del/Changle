@@ -5,6 +5,7 @@
 import type { JSX } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { AmountChange, BulkMove, BulkMoved, CheckedPayment, OfferMove, OrderMove } from "../../api";
+import { cents, centsText } from "../cents";
 import { clearPacking, packingFor } from "../kept";
 import { replaceAddress } from "../nav";
 import { BASE } from "../../base";
@@ -25,9 +26,9 @@ import { clockOf, nextSlot, slotGroups, slotOf } from "../../engine/slots";
 import { vancouverClock, vancouverDay } from "../../engine/time";
 import { fullName, quantity, UNITS, weighed, weightOf, type Order, type Unit } from "../../engine/types";
 import { answerIssue, copyText, ApiFail, getMyOffer, getOrderSteps, moveOffer, moveOrder, moveOrders } from "../api";
-import { inWeChat, slotDayWords, slotWords, t, unitName, whenText } from "../i18n";
+import { amountOf, inWeChat, slotDayWords, slotWords, t, unitName, whenText } from "../i18n";
+import { saveCsv } from "../save";
 import { DealLines, multiText, spendText } from "./Deals";
-import { cents, centsText } from "./Editor";
 import { IssueAnswered, issueKindWord, IssueSaid } from "./Issue";
 import { ArrivedNote, Copyable, CopyButton, IconCheck, IconClock, IconSearch, Lines, MealNote, money, Sheet, Skeleton, TaxLines, Toast, TopBar, useLang, useTitle } from "./common";
 import type { PosterParts } from "./poster";
@@ -36,9 +37,10 @@ import { posterHeading, posterItem, ShopPoster } from "./ShopPoster";
 import { XhsButton, XhsSheet } from "./XhsSheet";
 import { IconAgain, IconBox, IconChat, IconDownload, IconEdit, IconEye, IconLink, IconLock, IconOpen, IconPhone, IconPoster } from "./icons-my";
 import { BackLink, offerState, useMerchant, onReturn, stateLine, stateWord, troubleOf, TroublePanel } from "./My";
-import { ding, DingRow, useSoundReady } from "./ding";
-import { dingOn, myShopHere } from "../api";
-import { type MyOfferPage, orderPhone, amountOf, caseText, dueAll, goodsText, ordersAt, phoneLink, phoneText, placeText, wayOf } from "./sheets";
+import { ding, DingRow } from "./ding";
+import { dingOn } from "../api";
+import { type MyOfferPage, orderPhone, caseText, dueAll, goodsText, ordersAt, phoneLink, phoneText, placeText, wayOf } from "./sheets";
+import { useSoundReady } from "./sound";
 
 type Tab = "orders" | "goods" | "places";
 type Filter = "all" | "new" | "unpaid" | "unpicked" | "issue" | "cancelled";
@@ -430,6 +432,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       order={order}
       warning={conflicts.get(order.code)}
       place={placeName(order)}
+      exact={order.how === "pickup" && page.points.some((point) => point.id === order.pickupId && point.exact)}
       post={wayOf(page, order.how, order.ruleId) === "post"}
       repeat={page.repeats[order.code] ?? 0}
       joined={order.invitedBy ? (page.orders.find((one) => one.code === order.invitedBy)?.name ?? null) : null}
@@ -619,7 +622,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   }
 
   return (
-    <div class={(reviewing || (bulk && chosen.size)) ? "page page-grouped page-with-dock" : "page page-grouped"}>
+    <div class={(reviewing || (bulk && chosen.size)) ? "page page-grouped page-wide page-with-dock" : "page page-grouped page-wide"}>
       <header class="bar">
         <BackLink or={`${BASE}/my`} />
         <button type="button" class="bar-lang" disabled={busy !== null} onClick={() => void load()}>
@@ -658,7 +661,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
         {state === "soon" && <p class="hint">{page.reminders > 0 ? `${t("opensWaiting")} ${t("opensReminders", { n: page.reminders })}` : t("opensWaiting")}</p>}
         {state === "draft" && offer.opensAt != null && now < offer.opensAt && <p class="hint">{t("draftOpens", { when: whenText(offer.opensAt) })}</p>}
         {/* a shop still waiting for the owner: its group buys aren't there for buyers yet, so there's no link to give */}
-        {page.shop.status === "pending" && <p class="hint">{t("applyPendingOffer")}</p>}
+        {page.shop.status === "pending" && <p class="hint">{t(store ? "applyPendingShelf" : "applyPendingOffer")}</p>}
         {/* the one thing to do while it isn't taking orders (yet, or again) */}
         {!goods ? null : state === "soon" ? (
           <button type="button" class="btn btn-primary btn-block" disabled={busy !== null} onClick={() => setOpening(true)}>
@@ -1416,10 +1419,7 @@ function PackingList({ page, now }: { page: MyOfferPage; now: number }) {
         <p class="hint" role="status">{t(packed.temporary ? "packVisit" : "packDevice")}</p>
       </div>
       <strong class="pack-total">
-        {stopQuantities(place).map(([unit, qty]) => {
-          if (qty <= 1000 || weighed(unit) || unit === "each") return amountOf(unit, qty);
-          return t(unit === "box" ? "packBoxes" : unit === "bag" ? "packBags" : "packUnits", { n: quantity(unit, qty), unit: unitName(unit) });
-        }).join(" · ")}
+        {stopQuantities(place).map(([unit, qty]) => amountOf(unit, qty)).join(" · ")}
       </strong>
       <ul class="sum-lines">
         {place.items.map(item => (
@@ -1483,15 +1483,7 @@ const csvWords = (): CsvWords => ({
 
 /** Save the orders as a spreadsheet (CSV, which Excel, Numbers and Google Sheets open): "本周大米团 订单 2026-11-14.csv". */
 function download(page: MyOfferPage) {
-  const text = ordersCsv(page, page.orders, csvWords());
-  const title = page.offer.title.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").trim().slice(0, 60);
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
-  link.download = `${title} ${t("csvFile")} ${vancouverClock(page.now).slice(0, 10)}.csv`;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+  saveCsv(`${page.offer.title.trim().slice(0, 60)} ${t("csvFile")} ${vancouverClock(page.now).slice(0, 10)}.csv`, ordersCsv(page, page.orders, csvWords()));
 }
 
 function changedLine(row: AmountChange): string {
@@ -1504,6 +1496,7 @@ function OrderCard({
   order,
   warning,
   place,
+  exact,
   post,
   repeat,
   joined,
@@ -1533,6 +1526,8 @@ function OrderCard({
   order: BookedOrder;
   warning?: string;
   place: string;
+  /** 门牌 (T111): where exactly it's picked up is told on its buyer's ticket, once it's confirmed */
+  exact: boolean;
   /** sent by post: handed over is sent */
   post: boolean;
   /** how many orders its buyer placed at this shop before it, still standing */
@@ -1644,6 +1639,7 @@ function OrderCard({
         </h3>
         {/* 预约时间: the time the buyer booked */}
         {order.point?.address && <Lines text={order.point.address} />}
+        {exact && !gone && order.pickedAt === null && (order.status === "new" || detail || whole) && <p class="hint">{t(order.status === "new" ? "doorNotYet" : "doorTold")}</p>}
         {!slot && (order.point?.hours || order.rule?.hours) && <p class="hint">{order.point?.hours || order.rule?.hours}</p>}
         {slot && (
           <p class="order-slot">
@@ -1801,7 +1797,7 @@ function stepWords(step: Step, post: boolean): string {
     case "settled":
       return t("stepSettled", { name });
     case "reviewed":
-      return /^[1-5]$/.test(step.note) ? t("stepReviewed", { n: step.note }) : t("stepReviewedPlain");
+      return /^[1-5]$/.test(step.note) ? t("stepReviewed", { n: Number(step.note) }) : t("stepReviewedPlain");
     case "here":
       return step.note ? t("stepHereNote", { note: step.note }) : t("stepHere");
   }

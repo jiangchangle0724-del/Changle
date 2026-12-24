@@ -6,10 +6,10 @@
  * everyone looks.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { POWER_RANK, RANKS, ROGUE_MS, ruleFor, type Card, type House, type Power, type Rank, type Rule } from "../../data/rogue13";
+import { cupNow, hasCup, KING, POWER_RANK, RANKS, ROGUE_MS, ruleFor, type Card, type House, type Power, type Rank, type Rule } from "../../data/rogue13";
 import type { Mood } from "../../games/rogueArt";
 import { TURN_MS } from "../../games/rogueBig";
-import { hostCalls, hostSays, hushHost, useHost, warmHost, type Table } from "../../games/rogueHost";
+import { cupCall, hostCalls, hostSays, hushHost, useHost, warmHost, type Table } from "../../games/rogueHost";
 import type { Person } from "../../games/rogueLog";
 import type { TableSeat } from "../../games/rogueTable";
 import type { RogueView, SeatView } from "../../shared/protocol";
@@ -41,7 +41,7 @@ export function useHostOnline(v: RogueView, tb: ReturnType<typeof useOnlineTable
   const opened = useRef(cardKey);
   useEffect(() => {
     if (!up || !rule || cardKey === opened.current || !speaks.card) return;
-    const id = window.setTimeout(() => hostCalls(rule, table), TURN_MS);
+    const id = window.setTimeout(() => hostCalls(rule, table, cupCall(tb.kings, v.cup ?? 0)), TURN_MS);
     return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [up, cardKey]);
@@ -74,7 +74,7 @@ export function useHostOnline(v: RogueView, tb: ReturnType<typeof useOnlineTable
 }
 
 /** The cards whose rule already says who pays. */
-export const tells = (r: Rule) => ["self-sip", "self-full", "left", "right", "sides", "all"].includes(r.kind);
+export const tells = (r: Rule) => ["self-sip", "self-full", "left", "right", "sides", "all", "cup"].includes(r.kind);
 
 export function useOnlineTable(v: RogueView, players: readonly SeatView[], custom: boolean) {
   const { now } = useRoom();
@@ -176,12 +176,23 @@ export function useOnlineTable(v: RogueView, players: readonly SeatView[], custo
       const hit = Object.keys(to).filter((id) => to[id] > (was[id] ?? 0));
       if (hit.length) {
         feel(hit, "wow", 900);
-        if (!custom) timers.current.push(window.setTimeout(() => feel(hit, "drink", 7000), 900));
+        // (国王杯: the deck's last king has all of the cup; whoever a card before it landed on has their own glass)
+        const whole = kind === "cup" ? (v.log?.[v.log.length - 1]?.hit ?? []) : [];
+        if (!custom)
+          timers.current.push(
+            window.setTimeout(() => {
+              feel(hit.filter((id) => whole.includes(id)), "cup", 7000);
+              feel(hit.filter((id) => !whole.includes(id)), "drink", 7000);
+            }, 900),
+          );
       }
       return to;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tallyKey, waiting]);
+  // 国王杯: what is in the cup, as far as the table has seen (a king that is up hasn't poured yet), and how many kings are still to come
+  const kings = v.stock?.[KING] ?? 0;
+  const cup = hasCup(house) ? cupNow(v.cup ?? 0, kings, waiting && v.card?.rank === "K") : null;
   const nose = v.interrupt?.kind === "nose" ? v.interrupt : null;
   const faces: Record<string, Mood | undefined> = { ...moods };
   if (nose) for (const p of sat) faces[p.id] = nose.tapped.includes(p.id) ? "nose" : p.id === nose.by ? "cheer" : "wow";
@@ -209,5 +220,5 @@ export function useOnlineTable(v: RogueView, players: readonly SeatView[], custo
   if (v.phase === "grab" && v.grab && !up) for (const [id, n] of Object.entries(v.grab.claimed)) marks[id] = n;
   const said = v.phase === "sevens" ? v.sevens?.log[v.sevens.log.length - 1] : undefined;
 
-  return { house, rule, cardKey, up, shuffling, letGo, idle, upNext, light, held, pile, seats, people, sat, colors, faces, marks, said, tally, beside, lit: up && v.card ? (v.card.rank as Rank) : null };
+  return { house, rule, cardKey, up, shuffling, letGo, idle, upNext, light, held, pile, seats, people, sat, colors, faces, marks, said, tally, beside, kings, cup, lit: up && v.card ? (v.card.rank as Rank) : null };
 }

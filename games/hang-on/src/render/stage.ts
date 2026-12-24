@@ -5,32 +5,38 @@
  * 镜头：跟着活着的人的中心走，把所有人框进来就缩，到关卡边缘就停；摔死时抖一下、慢 0.3 秒。
  * 所有动效读 docs/hang-on.md 的「动效清单」，减弱动效模式下不抖不闪不拉伸。
  */
-import { Application, Container, FillGradient, Graphics } from 'pixi.js';
+import { AlphaFilter, Application, Container, FillGradient, Graphics } from 'pixi.js';
 import { CFG } from '../physics/config';
 import type { Level, Pt } from '../physics/level';
 import type { SimEvent } from '../physics/world';
 import { moverAt, scrollFrame } from '../physics/motion';
-import type { SimView } from './view';
+import type { PlayerView, SimView } from './view';
 import { DEFAULT_LOOK, type Look } from '../look';
 import { EMOTE_SHOW_S, emoteWords, FART_REACH, FART_STINK_S } from '../emotes';
 import { tr } from '../i18n';
-import { CONFETTI, glow, hex, OUTLINE, PALETTES, textures, worldOf, type Palette, type Textures, type WorldId } from './art';
+import { CONFETTI, glow, hex, loadPaint, OUTLINE, PALETTES, picTexture, propFill, textures, worldOf, type Palette, type Textures, type WorldId } from './art';
 import { Backdrop } from './backdrop';
+import { holding, lineUp, type WinPose } from './cheer';
 import { Darkness } from './dark';
 import { Depth } from './depth';
 import { Dumpling, STINK } from './dumpling';
 import { Festive } from './festive';
 import type { FestId } from '../fest';
 import type { PlateId } from './plates';
+import { drawStop, nextStop, Wayfind } from './wayfind';
 import { moodOf } from './mood';
 import { Foreground } from './fore';
 import { FrameWatch } from './framewatch';
 import { Particles } from './fx';
-import { Terrain } from './terrain';
+import { paintsOf, Terrain } from './terrain';
 import { drawMechanics } from './mechanics';
 import { drawFogAndRings, drawGrillsAndBells } from './mechanics-b';
+import { drawBoulder } from './boulder';
+import { chaseColors, drawChase, drawChaseHint } from './chase';
 import { drawChaseBarrel } from './chase-barrel';
-import { drawClaw, drawCrafts, drawFlipZones, drawPeppers, drawSneezeMeters } from './mechanics-c';
+import { drawCrafts } from './crafts';
+import { FACES, tint } from '../ui/pics';
+import { drawClaw, drawFlipZones, drawPeppers, drawSneezeMeters } from './mechanics-c';
 import { clawHead } from '../physics/mechanics-c';
 import { ANCHOR, EDGE, edgeSpot, fadePhoneControls, phoneAxis, phoneZoom, readPhoneLayout } from '../pad/camera';
 
@@ -53,30 +59,8 @@ const PUNCH_ZOOM = 0.04;
 const PUNCH_DECAY = 4;
 /** 出事给镜头加多少抖（A14，三档：轻的落地、开门，中的被撞、台子塌、涨水，重的摔死）。 */
 const TRAUMA = { land: 0.3, key: 0.3, crumble: 0.4, tide: 0.4, bonk: 0.5, death: 0.75 } as const;
-/** 推大石头（11-26）的样子：底色、暗面、斑点；斑点在石头上的位置（角度、离圆心几成、半径几成）。 */
-const BOULDER_STYLE: Record<'table' | 'van' | 'kitchen' | 'snow' | 'house' | 'space', { fill: number; shade: number; spot: number }> = {
-  table: { fill: 0x9a5530, shade: 0x5e2f18, spot: 0x6b3419 },
-  van: { fill: 0x868e95, shade: 0x4f565c, spot: 0x6f8f4e },
-  kitchen: { fill: 0xf6efe4, shade: 0xc9bfb0, spot: 0xf28ca6 },
-  snow: { fill: 0xf4f8fc, shade: 0xb9cfe6, spot: 0xd6e5f4 },
-  house: { fill: 0xa1968c, shade: 0x6b625a, spot: 0x7c7168 },
-  space: { fill: 0x5f566c, shade: 0x2f2939, spot: 0x3f3749 },
-};
-const BOULDER_SPOTS: [number, number, number][] = [
-  [0.3, 0.5, 0.16],
-  [2.2, 0.55, 0.12],
-  [4.1, 0.45, 0.18],
-  [5.4, 0.7, 0.09],
-];
-/** 卷屏（11-26）追过来的那一片的颜色：整片、边上翻滚的团。 */
-const SCROLL_COLORS: Record<'table' | 'van' | 'kitchen' | 'snow' | 'house' | 'space', { fill: number; edge: number }> = {
-  table: { fill: 0x7a1f14, edge: 0xe8584a },
-  van: { fill: 0x2c3e52, edge: 0x9fb8c8 },
-  kitchen: { fill: 0xc9c4bb, edge: 0xffffff },
-  snow: { fill: 0xdfeaf6, edge: 0xffffff },
-  house: { fill: 0x140e1f, edge: 0x3a2a55 },
-  space: { fill: 0x123a5a, edge: 0x7fe3ff },
-};
+/** 洗衣房那关追人的是一只大木桶，不是一片雾。 */
+const rolls = (l: Level): boolean => l.id === 'house-220' && l.scroll?.dir === 'right';
 
 export interface PlayerStyle {
   name: string;
@@ -102,6 +86,9 @@ function boxOf(canvas: HTMLCanvasElement): [number, number] {
   const most = Math.max(innerWidth, innerHeight) + 2;
   return w >= 1 && h >= 1 && w <= most && h <= most ? [w, h] : [innerWidth, innerHeight];
 }
+/** 影子的颜色：月光一样的淡蓝，和谁的颜色都不像。 */
+const GHOST = '#cfe3ff';
+
 /** 台子塌了掉下来的碎块，按世界（A14）：桌布和木头、码头的木板、后厨的瓷盘和蒸笼、雪块、老宅的朽木和瓦、太空站的面板。 */
 const CRUMBS: Record<WorldId, number[]> = {
   table: [0xe8d5b0, 0xb08050, 0xfff6e9],
@@ -119,6 +106,8 @@ export class Stage {
    * 不在大厅是 null。
    */
   home: { left: number; top: number; width: number; height: number } | null = null;
+  /** 结算（3.0）：到顶的几个人就站在画面的这一块里接着蹦（src/ui/results.ts 量的）。不在结算、没地方放是 null。 */
+  podium: Stage['home'] = null;
   /** 主机按它缩放物理时间：摔死后慢 0.3 秒。 */
   timeScale = 1;
   readonly reduced: boolean;
@@ -151,6 +140,15 @@ export class Stage {
   private leadDots: { x: number; y: number; a: number }[] = [];
   /** 手机局：画面外面的队友在边上点一个头。 */
   private readonly edgeG = new Graphics();
+  private readonly wayfind = new Wayfind();
+  /** 左右两边让开多少（刘海、摄像头那个黑条），CSS 像素。 */
+  private notch = 0;
+  /** 正在玩（不是大厅、倒数、回放）：好一会儿没往前走就指路（wayfind.ts）。 */
+  guide = false;
+  /** 几秒没往前走了：正在指路（下一盏灯也不在画面里）才算，不然是 0。 */
+  get stalled(): number {
+    return this.wayfind.alpha > 0.5 ? this.wayfind.idle : 0;
+  }
   /** 这部手机是第几个人；电视（大家一起看）是 -1。 */
   private meNow = -1;
   /** 镜头往摇杆推的方向多看多少（世界像素，慢慢跟）。 */
@@ -263,6 +261,13 @@ export class Stage {
     return stage;
   }
 
+  /** 这一关台子的贴图都到了没有（拍关卡图的时候要等它）。 */
+  painted: Promise<unknown> = Promise.resolve();
+  /** 远景画和台子的贴图都到了（或者确定到不了）：第一眼就是整张好看的画面。 */
+  get dressed(): Promise<unknown> {
+    return Promise.all([this.backdrop?.ready, this.painted]);
+  }
+
   /** 画面多宽（CSS 像素）：声音偏左偏右照它算。 */
   get width(): number {
     return this.W;
@@ -275,6 +280,9 @@ export class Stage {
     if (W === this.W && H === this.H) return;
     this.W = W;
     this.H = H;
+    // 横拿的 iPhone 一头有摄像头那个黑条：边上的小牌子、队友的头往里让（--sl、--sr 是页面写好的安全边距）
+    const css = getComputedStyle(this.app.canvas);
+    this.notch = Math.max(0, ...['--sl', '--sr'].map((v) => parseFloat(css.getPropertyValue(v)) || 0));
     this.app.renderer.resize(W, H);
     this.backdrop?.resize(W, H);
     this.festive?.resize(W, H);
@@ -304,36 +312,20 @@ export class Stage {
 
   // ---------------------------------------------------------------- 关卡和人
 
-  /** 换关：重建背景、关卡画面、深渊。 */
-  setLevel(level: Level): void {
-    this.world_ = worldOf(level.world);
-    this.pal = PALETTES[this.world_];
-    this.backdrop?.destroy();
+  /**
+   * 换关：重建背景、关卡画面、深渊。
+   * edit：编辑器里挪了几块台子，还是这一关：世界没换就留着远景、近景和镜头，只重做台子那几层（拖着改的时候每帧都叫）。
+   */
+  setLevel(level: Level, edit = false): void {
+    this.painted = loadPaint(paintsOf(level));
+    const world = worldOf(level.world);
+    const rain = world === 'van' && (level.teaches === 'ice' || level.rects.some((r) => r.material === 'ice'));
+    const keep = edit && this.world_ === world && this.backdrop?.rain === rain;
+    this.world_ = world;
+    this.pal = PALETTES[world];
     this.depth?.view.destroy({ children: true });
     this.terrain?.view.destroy({ children: true });
-    // 节日关有自己的远景画就用它（圣诞关的雪山小镇）；节日那几天，同一个世界的别的关也用
-    const festPlate = level.fest ?? (this.fest === 'xmas' && this.world_ === 'snow' ? this.fest : null);
-    this.backdrop = new Backdrop(this.world_, this.pal, this.screenFx, (festPlate && this.plates[festPlate]) || this.plates[this.world_]);
-    this.backdrop.rain = this.world_ === 'van' && (level.teaches === 'ice' || level.rects.some((r) => r.material === 'ice'));
-    this.backdrop.resize(this.W, this.H);
-    this.backdrop.light = this.detail === 2;
-    this.root.addChildAt(this.backdrop.view, 0);
-    // 节日装饰（11-26）：压在远景前面、背景粒子和关卡后面
-    this.festive?.destroy();
-    const fest = level.fest ?? this.fest;
-    this.festive = fest ? new Festive(fest, this.world_, this.screenFx, this.reduced, this.detail < 2) : null;
-    if (this.festive) {
-      this.festive.resize(this.W, this.H);
-      this.root.addChildAt(this.festive.view, 1);
-    }
-    this.fore?.destroy();
-    this.fore = null;
-    this.watch.reset();
-    if (this.detail === 2) {
-      this.fore = new Foreground(this.world_, this.reduced);
-      this.fore.resize(this.W, this.H);
-      this.root.addChildAt(this.fore.view, this.root.getChildIndex(this.world) + 1);
-    }
+    if (!keep) this.setScene(level, rain);
     // 2.5D：台子后面露出来的侧面画在正面下面（A8）
     this.depth = new Depth(level, this.world_);
     this.depth.view.visible = this.detail > 0;
@@ -356,6 +348,7 @@ export class Stage {
     const rise = level.tide ? Math.max(0, level.deathY - (level.tide.top ?? level.goal.y)) : 0;
     a.rect(-3000, level.deathY - 8, level.w + 6000, 1400 + rise).fill(this.abyssGrad);
     this.abyssBody.y = 0;
+    if (edit) return;
     // 场地（坐不住、抢金元宝）只有一屏：镜头一开始就看全场，抢元宝每局换场地时不从边上摇过来
     if (level.arena) {
       this.cam.x = level.w / 2;
@@ -367,6 +360,34 @@ export class Stage {
     }
     this.screenFx.clear();
     this.fx.clear();
+  }
+
+  /** 台子后面和前面的：远景画、节日装饰、近景的光斑。 */
+  private setScene(level: Level, rain: boolean): void {
+    this.backdrop?.destroy();
+    // 节日关有自己的远景画就用它（圣诞关的雪山小镇）；节日那几天，同一个世界的别的关也用
+    const festPlate = level.fest ?? (this.fest === 'xmas' && this.world_ === 'snow' ? this.fest : null);
+    this.backdrop = new Backdrop(this.world_, this.pal, this.screenFx, (festPlate && this.plates[festPlate]) || this.plates[this.world_]);
+    this.backdrop.rain = rain;
+    this.backdrop.resize(this.W, this.H);
+    this.backdrop.light = this.detail === 2;
+    this.root.addChildAt(this.backdrop.view, 0);
+    // 节日装饰（11-26）：压在远景前面、背景粒子和关卡后面
+    this.festive?.destroy();
+    const fest = level.fest ?? this.fest;
+    this.festive = fest ? new Festive(fest, this.world_, this.screenFx, this.reduced, this.detail < 2) : null;
+    if (this.festive) {
+      this.festive.resize(this.W, this.H);
+      this.root.addChildAt(this.festive.view, 1);
+    }
+    this.fore?.destroy();
+    this.fore = null;
+    this.watch.reset();
+    if (this.detail === 2) {
+      this.fore = new Foreground(this.world_, this.reduced);
+      this.fore.resize(this.W, this.H);
+      this.root.addChildAt(this.fore.view, this.root.getChildIndex(this.world) + 1);
+    }
   }
 
   /** 玩家数量跟着 sim 走；样子（名字、颜色、帽子）另外给。 */
@@ -386,6 +407,39 @@ export class Stage {
     }
   }
 
+  /** 影子（src/host/shadow.ts）：自己最快的那一次这会儿的样子，每帧给；没有是 null。 */
+  ghost: { p: PlayerView; name: string; look: Look } | null = null;
+  private ghostD: Dumpling | null = null;
+  private ghostKey = '';
+  /** 整个人一起淡：胳膊、身子、描边叠着的地方才不会一块深一块浅。 */
+  private readonly ghostA = new AlphaFilter({ alpha: 0 });
+  private drawGhost(sim: SimView, dt: number): void {
+    const g = this.ghost;
+    const me = sim.players[0];
+    if (!g || !me || this.home) {
+      this.ghostA.alpha = 0;
+      if (this.ghostD) this.ghostD.view.visible = false;
+      return;
+    }
+    const d = (this.ghostD ??= new Dumpling(g.name, GHOST, g.look, this.reduced));
+    const key = `${g.name}|${JSON.stringify(g.look)}`;
+    if (key !== this.ghostKey) {
+      this.ghostKey = key;
+      d.setName(g.name);
+      d.setLook(g.look);
+    }
+    if (d.view.parent !== this.playersC) {
+      this.playersC.addChildAt(d.view, 0);
+      d.view.filters = [this.ghostA];
+    }
+    d.update(g.p, dt, null, this.t);
+    // 贴着自己的时候几乎看不见，离开了才看得清；摔死的那一会儿、到顶以后收掉
+    const far = Math.hypot(g.p.body.x - me.body.x, g.p.body.y - me.body.y);
+    const want = sim.won || g.p.dead ? 0 : Math.max(0.05, Math.min(0.5, (far - 34) / 190));
+    this.ghostA.alpha += (want - this.ghostA.alpha) * Math.min(1, dt * 7);
+    d.view.visible = this.ghostA.alpha > 0.02;
+  }
+
   setPlayerStyle(i: number, st: PlayerStyle): void {
     this.styles[i] = st;
     const d = this.dumplings[i];
@@ -400,6 +454,8 @@ export class Stage {
    * 坐不住的场地一屏就看全了，减弱动效时不扫。
    */
   intro(seconds = 2.6): void {
+    this.photo = null;
+    this.wonT = 0;
     if (this.reduced) return;
     this.introDur = seconds;
     this.introT = seconds;
@@ -567,7 +623,7 @@ export class Stage {
         case 'emote': {
           // 表情（11-25）：那个人头顶冒一句（各自的手机用各自的语言）
           const w = emoteWords(ev.emote);
-          this.dumplings[ev.player]?.emote(tr(w.zh, w.en), EMOTE_SHOW_S);
+          this.dumplings[ev.player]?.emote(tr(w.zh, w.en), EMOTE_SHOW_S, picTexture(tint(FACES[ev.emote], this.styles[ev.player]?.color ?? '')));
           break;
         }
         case 'achv': {
@@ -669,60 +725,26 @@ export class Stage {
     this.fx.burst({ x, y: y - 10, n: 4, texture: 'puff', colors: [0xffffff], speed: [30, 80], angle: -Math.PI / 2, spread: 0.6, life: [0.8, 1.4], size: [40, 80], grow: 2.2, alpha: 0.35, drag: 1 });
   }
 
-  /**
-   * 推大石头（11-26）：年夜饭桌是一个大狮子头，温哥华是花岗岩，后厨是大汤圆，雪山是大雪球，老宅是石绣球，太空站是小行星。
-   * 身上的斑点跟着滚（看得出在滚），左上角的高光不转。
-   */
-  private drawBoulder(g: Graphics, x: number, y: number, angle: number, r: number): void {
-    const k = BOULDER_STYLE[this.world_ as keyof typeof BOULDER_STYLE] ?? BOULDER_STYLE.van;
-    g.circle(x, y, r).fill(k.fill).stroke({ width: 3, color: OUTLINE });
-    g.circle(x + r * 0.16, y + r * 0.2, r * 0.78).fill({ color: k.shade, alpha: 0.32 });
-    for (const [a, d, s] of BOULDER_SPOTS) g.circle(x + Math.cos(angle + a) * r * d, y + Math.sin(angle + a) * r * d, r * s).fill({ color: k.spot, alpha: 0.85 });
-    g.circle(x - r * 0.36, y - r * 0.4, r * 0.24).fill({ color: 0xffffff, alpha: 0.24 });
-    g.circle(x - r * 0.46, y - r * 0.5, r * 0.08).fill({ color: 0xffffff, alpha: 0.5 });
-  }
-
   /** 卷屏（11-26）：被屏幕甩掉的人在边上噗一团（追过来的那一片的颜色）。 */
   private scrollPoof(x: number, y: number): void {
-    const c = SCROLL_COLORS[this.world_ as keyof typeof SCROLL_COLORS] ?? SCROLL_COLORS.van;
-    this.fx.burst({ x, y, n: 5, texture: 'puff', colors: [c.fill, c.edge], speed: [40, 140], life: [0.7, 1.2], size: [40, 90], grow: 2.2, alpha: 0.5, drag: 1 });
-    this.fx.burst({ x, y, n: this.reduced ? 6 : 14, texture: 'circle', colors: [c.edge, 0xffffff], speed: [160, 380], life: [0.3, 0.6], size: [5, 10], drag: 3 });
+    const [mid, light] = chaseColors(this.world_);
+    this.fx.burst({ x, y, n: 5, texture: 'puff', colors: [mid, light], speed: [40, 140], life: [0.7, 1.2], size: [40, 90], grow: 2.2, alpha: 0.5, drag: 1 });
+    this.fx.burst({ x, y, n: this.reduced ? 6 : 14, texture: 'circle', colors: [light, 0xffffff], speed: [160, 380], life: [0.3, 0.6], size: [5, 10], drag: 3 });
   }
 
-  /**
-   * 卷屏（11-26）：屏幕后面那条边上追过来的一片（年夜饭桌是辣锅的红雾，温哥华是海雾，后厨是蒸汽，雪山是雪崩，
-   * 老宅是黑影，太空站是能量墙），边上一溜翻滚的团；少动画时不翻滚。
-   */
+  /** 卷屏（11-26）：屏幕后面那条边上追过来的一片（chase.ts）；洗衣房那关是一个滚筒。 */
   private drawScroll(sim: SimView): void {
     const g = this.scrollG.clear();
     const f = scrollFrame(sim.level, sim.time);
     const sc = sim.level.scroll;
     if (!f || !sc) return;
-    if (sim.level.id === 'house-220' && sc.dir === 'right') {
+    if (rolls(sim.level)) {
       drawChaseBarrel(g, f.x, sim.level.h, sim.level.spawn.y, this.reduced);
       return;
     }
-    const c = SCROLL_COLORS[this.world_ as keyof typeof SCROLL_COLORS] ?? SCROLL_COLORS.van;
-    const t = this.reduced ? 0 : this.t;
-    const up = sc.dir === 'up';
-    const deep = 900;
-    if (up) {
-      const y = f.y + f.h;
-      g.rect(0, y, sim.level.w, deep).fill({ color: c.fill, alpha: 0.9 });
-      for (let k = 0; k < 4; k++) g.rect(0, y - 18 * (k + 1), sim.level.w, 18).fill({ color: c.fill, alpha: 0.55 - k * 0.13 });
-      for (let x = 30; x < sim.level.w; x += 70) {
-        const r = 26 + 10 * Math.sin(x * 0.07 + t * 2.4);
-        g.circle(x, y - 6 + 8 * Math.sin(x * 0.05 + t * 3), r).fill({ color: c.edge, alpha: 0.5 });
-      }
-      return;
-    }
-    const x = f.x;
-    g.rect(x - deep, 0, deep, sim.level.h).fill({ color: c.fill, alpha: 0.9 });
-    for (let k = 0; k < 4; k++) g.rect(x + 18 * k, 0, 18, sim.level.h).fill({ color: c.fill, alpha: 0.55 - k * 0.13 });
-    for (let y = 30; y < sim.level.h; y += 70) {
-      const r = 26 + 10 * Math.sin(y * 0.07 + t * 2.4);
-      g.circle(x + 6 + 8 * Math.sin(y * 0.05 + t * 3), y, r).fill({ color: c.edge, alpha: 0.5 });
-    }
+    const hw = this.W / 2 / this.cam.z;
+    const hh = this.H / 2 / this.cam.z;
+    drawChase(g, this.world_, sc.dir === 'up', sc.dir === 'up' ? f.y + f.h : f.x, { x0: this.cam.x - hw, x1: this.cam.x + hw, y0: this.cam.y - hh, y1: this.cam.y + hh }, this.reduced ? 0 : this.t);
   }
 
   /** 碰到机关的死法：电是一团火花，烫是一股白气加几滴红油，扎是一圈白点。 */
@@ -758,6 +780,10 @@ export class Stage {
       return;
     }
     this.atHome = false;
+    if (this.podium) {
+      this.podiumCamera(sim, dt, phonePlayer);
+      return;
+    }
     // 手机房主排在手柄后面；收到快照的手机由 PhoneView 明确传自己的座位。
     // compact 单独不启用避让（电视局和回放的镜头照旧）。
     const hostPhone = this.compact && document.body.classList.contains('phone');
@@ -802,7 +828,8 @@ export class Stage {
         y1 = Math.max(y1, tray.y);
       }
       // 卷屏（11-26）：镜头至少看得见整块屏幕（往右卷看得见后面那条边，跑到前头的人也看得见）
-      const f = scrollFrame(level, sim.time);
+      // 手机上只跟自己，近近地看：追兵在画面外面的时候边上有提示（drawEdges）
+      const f = phone ? null : scrollFrame(level, sim.time);
       if (f && level.scroll?.dir === 'up') {
         y0 = Math.min(y0, f.y + 60);
         y1 = Math.max(y1, f.y + f.h - 60);
@@ -911,6 +938,34 @@ export class Stage {
     cam.trauma = Math.max(0, cam.trauma - dt * TRAUMA_DECAY);
   }
 
+  /** 结算：赢的几个人（没人赢就是还活着的）站进 podium 那一块，脚下留一条台子。离得太远的不管，只看最热闹的那一堆。 */
+  private podiumCamera(sim: SimView, dt: number, me = -1): void {
+    const { cam } = this;
+    const box = this.podium!;
+    this.introT = 0;
+    this.meNow = -1;
+    const up = sim.players.filter((p) => !p.dead);
+    const happy = up.filter((p) => p.face === 'win');
+    const all = happy.length ? happy : up.length ? up : sim.players;
+    if (!all.length) return;
+    const near = (a: Pt): typeof all => all.filter((p) => Math.abs(p.body.x - a.x) < 330 && Math.abs(p.body.y - a.y) < 220);
+    const mine = all.find((p) => p.id === me);
+    const who = (mine ? [mine] : all).map((p) => near(p.body)).reduce((a, b) => (b.length > a.length ? b : a));
+    const xs = who.map((p) => this.row?.get(sim.players.indexOf(p))?.x ?? p.body.x);
+    const x0 = Math.min(...xs);
+    const x1 = Math.max(...xs);
+    const foot = Math.max(...who.map((p) => this.groundBelow(sim, p.body.x, p.body.y + CFG.bodyR - 6) ?? p.body.y + CFG.bodyR));
+    // 举起来的手加上跳的，脚上面要 160 高
+    const z = Math.max(0.5, Math.min(2.1, box.width / (x1 - x0 + 190), (box.height * 0.88) / 160));
+    const tx = (x0 + x1) / 2 + (this.W / 2 - (box.left + box.width / 2)) / z;
+    const ty = foot + (this.H / 2 - (box.top + box.height * 0.88)) / z;
+    const f = this.reduced ? 1 : Math.min(1, dt * 4);
+    cam.z += (z - cam.z) * f;
+    cam.x += (tx - cam.x) * f;
+    cam.y += (ty - cam.y) * f;
+    cam.trauma = 0;
+  }
+
   toScreen(p: Pt): Pt {
     const { cam } = this;
     return { x: (p.x - cam.x) * cam.z + this.W / 2, y: (p.y - cam.y) * cam.z + this.H / 2 };
@@ -964,10 +1019,17 @@ export class Stage {
     this.drawTrails(sim);
     this.syncPlayers(sim);
     this.drawLeads(sim, dt);
-    this.drawEdges(sim);
+    this.drawEdges(sim, dt);
     // 结束时只有赢的（笑着的）一起跳；坐不住时手抓久了要抖
     const slips = sim.rules?.mode === 'last';
-    sim.players.forEach((p, i) => this.dumplings[i]?.update(p, dt, sim.won && p.face === 'win', this.t, slips, moodOf(sim.level, sim.time, sim.tideY, p.body, p.dead)));
+    if (!sim.won) this.row = null;
+    // （手机上笑脸可能比「赢了」晚一张快照到：人数变了就重排）
+    else if (this.row?.size !== sim.players.filter((p) => p.face === 'win' && !p.dead).length) this.row = this.winners(sim);
+    const row = this.row;
+    sim.players.forEach((p, i) => {
+      this.dumplings[i]?.update(p, dt, row?.get(i) ?? null, this.t, slips, moodOf(sim.level, sim.time, sim.tideY, p.body, p.dead));
+    });
+    this.drawGhost(sim, dt);
     if (sim.sneezes?.length) drawSneezeMeters(this.holdG, sim, this.reduced);
     this.abyssBody.y = (sim.tideY ?? sim.level.deathY) - sim.level.deathY;
     this.drawAbyss(sim, dt);
@@ -977,6 +1039,80 @@ export class Stage {
     this.dark?.update(sim, this.world, dt);
     drawFogAndRings(this.fogG, sim, this.W, this.H, p => this.world.toGlobal(p), this.world.scale.x, this.reduced);
     this.app.renderer.render(this.app.stage);
+    // 晒图用：到顶以后纸屑撒开、大家跳起来的那一下，自己拍一张。刚画完马上拿，画布上才还有东西
+    if (sim.won && !this.photo && !this.home) {
+      this.wonT += dt;
+      if (this.wonT > 0.75) this.snap(sim);
+    }
+  }
+
+  /** 赢了的几个人站哪儿、脚下的台子多高、手里拿没拿东西。物理在赢的那一下就停了，算一次就够。 */
+  private row: Map<number, WinPose> | null = null;
+  private winners(sim: SimView): Map<number, WinPose> {
+    const who = sim.players.flatMap((p, i) => (p.face === 'win' && !p.dead ? [{ i, p, floor: this.groundBelow(sim, p.body.x, p.body.y + CFG.bodyR - 6), full: p.arms.map((a) => !!a.grip && holding(a.hand, sim.props)) }] : []));
+    // 站在同一块台子上、手里没拿东西的排成一排
+    const deck = who.find((w) => w.floor !== null && !w.full.some(Boolean))?.floor ?? null;
+    const line = deck === null ? [] : who.filter((w) => w.floor !== null && Math.abs(w.floor - deck) < 14 && !w.full.some(Boolean));
+    const xs = line.map((w) => w.p.body.x);
+    const at = xs.length && Math.max(...xs) - Math.min(...xs) < 420 ? lineUp(xs, (x) => [-18, 18].every((d) => Math.abs((this.groundBelow(sim, x + d, (deck as number) - 40) ?? Infinity) - (deck as number)) < 14)) : xs;
+    return new Map(who.map((w) => [w.i, { full: w.full, floor: w.floor, x: at[line.indexOf(w)] ?? w.p.body.x }]));
+  }
+
+  /** 到顶那一刻的画面（晒图用，src/ui/share-card.ts），宽 : 高 = 1.6；下一局开局扔掉。 */
+  photo: HTMLCanvasElement | null = null;
+  private wonT = 0;
+  private snap(sim: SimView): void {
+    const src = this.app.canvas;
+    const k = src.width / Math.max(1, this.W);
+    const ps = sim.players.filter((p) => !p.dead);
+    const xs = ps.map((p) => p.body.x);
+    const ys = ps.map((p) => p.body.y);
+    const at = ps.length ? this.toScreen({ x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 }) : { x: this.W / 2, y: this.H / 2 };
+    const row = ps.map((p) => this.row?.get(sim.players.indexOf(p))?.x ?? p.body.x);
+    const spread = ps.length ? Math.max(...row) - Math.min(...row) : 0;
+    // 大家占多宽就裁多宽，四周留一圈；不超出画面
+    const w = Math.max(Math.min(this.W, 360), Math.min(this.W, this.H * 1.6, (spread + 560) * this.cam.z));
+    const h = w / 1.6;
+    const x = Math.max(0, Math.min(this.W - w, at.x - w / 2));
+    const y = Math.max(0, Math.min(Math.max(0, this.H - h), at.y - h * 0.58));
+    const c = document.createElement('canvas');
+    c.width = 1056;
+    c.height = 660;
+    const g = c.getContext('2d');
+    if (!g) return;
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(src, x * k, y * k, w * k, h * k, 0, 0, c.width, c.height);
+    this.photo = c;
+  }
+
+  /** 编辑器里放下一样东西：四边冒一小圈灰，几颗星。 */
+  pop(x: number, y: number, w: number, h: number): void {
+    this.fx.burst({ x, y: y + h / 2, n: this.reduced ? 3 : 9, texture: 'puff', colors: [0xffffff], speed: [50, 60 + w * 0.7], angle: -Math.PI / 2, spread: 1.5, life: [0.25, 0.5], size: [18, 34], grow: 1.8, alpha: 0.55, drag: 3, jitter: Math.min(12, w / 24) });
+    this.fx.burst({ x, y, n: this.reduced ? 2 : 6, texture: 'star', colors: STAR_COLORS, speed: [120, 260], life: [0.25, 0.5], size: [7, 12], spin: 9, drag: 2 });
+  }
+
+  /** 给一整关拍张照（编辑器分享用）：box 这一块放满，四周留一点远景；宽 : 高 = 16 : 9。画完镜头放回去。 */
+  shoot(sim: SimView, box: { x: number; y: number; w: number; h: number }, wide = 1120): HTMLCanvasElement {
+    const was = { ...this.cam };
+    // 画布里正中最大的一块 16:9
+    const vw = Math.min(this.W, (this.H * 16) / 9);
+    const vh = (vw * 9) / 16;
+    this.cam.z = Math.min(vw / box.w, vh / box.h) * 0.97;
+    this.cam.x = box.x + box.w / 2;
+    this.cam.y = box.y + box.h / 2;
+    this.cam.trauma = 0;
+    this.draw(sim, 0);
+    const c = document.createElement('canvas');
+    c.width = wide;
+    c.height = Math.round((wide * 9) / 16);
+    const g = c.getContext('2d');
+    const k = this.app.canvas.width / Math.max(1, this.W);
+    if (g) {
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(this.app.canvas, ((this.W - vw) / 2) * k, ((this.H - vh) / 2) * k, vw * k, vh * k, 0, 0, c.width, c.height);
+    }
+    Object.assign(this.cam, was);
+    return c;
   }
 
   /** 一直掉帧：降一级（先关近景光斑和斜光，再不画台子的侧面）。截图、测试用的无头浏览器不降，画面才稳。 */
@@ -1015,12 +1151,15 @@ export class Stage {
   }
 
   /** 手机局：队友跑到画面外面去了，在边上点一个他颜色的头，尖角指着他。 */
-  private drawEdges(sim: SimView): void {
+  private drawEdges(sim: SimView, dt: number): void {
     const g = this.edgeG.clear();
-    if (this.meNow < 0 || sim.players.length < 2 || sim.level.arena) return;
+    this.drawWay(g, sim, dt);
+    if (this.meNow < 0 || sim.level.arena) return;
+    this.drawChaser(g, sim);
+    if (sim.players.length < 2) return;
     sim.players.forEach((p, i) => {
       if (i === this.meNow || p.dead || p.done) return;
-      const at = edgeSpot(this.toScreen(p.body), this.W, this.H, { x: 34, top: 84, bottom: 30 });
+      const at = edgeSpot(this.toScreen(p.body), this.W, this.H, { x: Math.max(34, this.notch + 22), top: 84, bottom: 30 });
       if (!at) return;
       const c = Math.cos(at.angle);
       const s = Math.sin(at.angle);
@@ -1034,6 +1173,31 @@ export class Stage {
         g.circle(at.x + e + c * 1.1, at.y - 1.5 + s * 1.1, 1.6).fill(0x2a1f3a);
       }
     });
+  }
+
+  /** 下一盏灯（都亮了就是终点）在画面外面、又好一会儿没离它更近：边上一个小牌子指着它。电视上看走得最前的那个人。 */
+  private drawWay(g: Graphics, sim: SimView, dt: number): void {
+    const to = this.guide && !sim.won && sim.rules?.mode !== 'race' ? nextStop(sim.level, sim.checkpoint) : null;
+    const who = (this.meNow >= 0 ? [sim.players[this.meNow]] : sim.players).filter((p) => p && !p.dead && !p.done) as PlayerView[];
+    if (!to || !who.length) return this.wayfind.rest();
+    const tv = this.meNow < 0;
+    const d = Math.min(...who.map((p) => Math.hypot(p.body.x - to.x, p.body.y - to.y)));
+    const at = edgeSpot(this.toScreen(to), this.W, this.H, tv ? { x: 70, top: 120, bottom: 70 } : { x: Math.max(40, this.notch + 28), top: 96, bottom: 44 });
+    const a = this.wayfind.update(`${sim.level.id}:${sim.checkpoint}`, d, !!at, dt);
+    if (at && a > 0.02) drawStop(g, at, to.goal, a, this.reduced ? 0 : this.t, hex(this.pal.lampOn), hex(this.pal.flag), tv ? 1.7 : 1);
+  }
+
+  /** 手机局：卷屏的追兵还在画面外面，边上告诉你它在哪、多近。 */
+  private drawChaser(g: Graphics, sim: SimView): void {
+    const f = scrollFrame(sim.level, sim.time);
+    const me = sim.players[this.meNow];
+    if (!f || !me || me.dead || me.done) return;
+    const up = sim.level.scroll?.dir === 'up';
+    const at = this.toScreen({ x: f.x, y: f.y + f.h });
+    // 最前面那排团比边多出一截：看得见团了就不用提示
+    const ahead = 40 * this.cam.z;
+    if (up ? at.y - ahead < this.H - 10 : at.x + ahead > 10) return;
+    drawChaseHint(g, this.world_, up, up ? f.y + f.h - me.body.y : me.body.x - f.x, this.W, this.H, this.toScreen(me.body), this.reduced ? 0 : this.t, rolls(sim.level));
   }
 
   private lessDetail(): void {
@@ -1091,7 +1255,7 @@ export class Stage {
       const corner = (lx: number, ly: number): [number, number] => [prop.x + lx * c - ly * s, prop.y + lx * s + ly * c];
       const pts = [corner(-w / 2, -h / 2), corner(w / 2, -h / 2), corner(w / 2, h / 2), corner(-w / 2, h / 2)].flat();
       if (prop.kind === 'seesaw') {
-        g.poly(pts).fill({ texture: table ? this.tex.wood : this.tex.metal, textureSpace: 'global' });
+        g.poly(pts).fill(propFill(table ? this.tex.wood : this.tex.metal, prop));
         g.poly(pts).stroke({ width: 3, color: table ? 0x8a5a2b : 0x5a6676, join: 'round' });
         const [tx0, ty0] = corner(-w / 2 + 4, -h / 2 + 1);
         const [tx1, ty1] = corner(w / 2 - 4, -h / 2 + 1);
@@ -1126,10 +1290,10 @@ export class Stage {
       } else if (prop.kind === 'craft') {
         // C31: crafts are drawn with their handles and thrust in drawCrafts
       } else if (prop.kind === 'boulder') {
-        this.drawBoulder(g, prop.x, prop.y, prop.angle, w / 2);
+        drawBoulder(g, this.world_, prop.x, prop.y, prop.angle, w / 2);
       } else {
         // 箱子：年夜饭桌上是蒸笼，温哥华是货箱
-        g.poly(pts).fill({ texture: table ? this.tex.wood : this.tex.metal, textureSpace: 'global' });
+        g.poly(pts).fill(propFill(table ? this.tex.wood : this.tex.metal, prop));
         if (table) {
           for (const f of [0.3, 0.7]) {
             const [ax, ay] = corner(-w / 2, -h / 2 + h * f);
@@ -1345,6 +1509,8 @@ export class Stage {
    */
   private drawEnvelopes(sim: SimView): void {
     const g = this.envG.clear();
+    // 大厅里不画：飘在按钮旁边像个能点的东西
+    if (this.home) return;
     const list = sim.envelopes ?? [];
     list.forEach((e, k) => {
       if (e.got) return;
@@ -1390,9 +1556,10 @@ export class Stage {
    */
   private drawShadows(sim: SimView): void {
     const g = this.shadowsG.clear();
-    for (const p of sim.players) {
+    for (const [i, p] of sim.players.entries()) {
       if (p.dead) continue;
-      const b = p.body;
+      // 赢了的在跳：影子跟着画出来的身子，不跟停住的物理
+      const b = sim.won && p.face === 'win' ? (this.dumplings[i]?.at ?? p.body) : p.body;
       const foot = b.y + CFG.bodyR;
       const gy = this.groundBelow(sim, b.x, foot - 6);
       if (gy === null) continue;
@@ -1509,15 +1676,24 @@ export class Stage {
     const x0 = Math.floor((this.cam.x - halfW - 80) / 40) * 40;
     const x1 = this.cam.x + halfW + 80;
     if (this.cam.y + this.H / 2 / this.cam.z < y - 60) return;
-    g.moveTo(x0, y + 400);
-    g.lineTo(x0, y);
-    for (let x = x0; x <= x1; x += 40) g.lineTo(x, y + Math.sin(x / 90 + this.t * 2.2) * 5 + Math.sin(x / 37 - this.t * 3.1) * 3);
-    g.lineTo(x1, y + 400);
-    g.closePath();
-    g.fill({ color: hex(this.pal.abyssTop), alpha: 0.93 });
-    g.moveTo(x0, y);
-    for (let x = x0; x <= x1; x += 40) g.lineTo(x, y + Math.sin(x / 90 + this.t * 2.2) * 5 + Math.sin(x / 37 - this.t * 3.1) * 3);
-    g.stroke({ width: 4, color: hex(this.pal.abyssLine), alpha: 0.55 });
+    const t = this.reduced ? 0 : this.t;
+    /** 往下 d 像素的那一道浪：越深越缓、越长。 */
+    const wave = (x: number, d: number): number => y + d + Math.sin(x / (90 + d * 0.8) + t * (2.2 - d * 0.005) + d) * (5 + d * 0.025) + Math.sin(x / 37 - t * 3.1 + d) * (d ? 1.6 : 3);
+    const sheet = (d: number, to: number): Graphics => {
+      g.moveTo(x0, to);
+      for (let x = x0; x <= x1 + 40; x += 40) g.lineTo(x, wave(x, d));
+      return g.lineTo(x1 + 40, to).closePath();
+    };
+    const deep = Math.max(y + 60, this.cam.y + this.H / 2 / this.cam.z + 20);
+    sheet(0, deep).fill({ color: hex(this.pal.abyssTop), alpha: 0.93 });
+    // 往下一层比一层深，不是平平的一片
+    for (const [d, a] of [[46, 0.2], [118, 0.24], [220, 0.3], [350, 0.34]] as const) if (y + d < deep) sheet(d, deep).fill({ color: hex(this.pal.abyssBottom), alpha: a });
+    g.moveTo(x0, wave(x0, 11));
+    for (let x = x0; x <= x1 + 40; x += 40) g.lineTo(x, wave(x, 0) + 9);
+    g.stroke({ width: 7, color: hex(this.pal.abyssLine), alpha: 0.2 });
+    g.moveTo(x0, wave(x0, 0));
+    for (let x = x0; x <= x1 + 40; x += 40) g.lineTo(x, wave(x, 0));
+    g.stroke({ width: 4.5, color: hex(this.pal.abyssLine), alpha: 0.75, join: 'round' });
     // 浮着的东西：辣椒圈和葱花 / 浪花
     for (let x = x0 + 20; x <= x1; x += 110) {
       const bob = Math.sin(x / 60 + this.t * 1.8) * 4;

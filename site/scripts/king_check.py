@@ -112,10 +112,12 @@ def give(pg, tag=None):
     pg.wait_for_selector(".kg-numbers")
     seal = btn(pg, "盖章下旨", "Seal it")
     ok(seal.is_disabled(), "no seal before the numbers are called")
-    want = pg.locator(".kg-order .is-blank").count()
+    # (someone may be in the order twice: as many as it takes, not as many as there are blanks)
+    want = 0
     nums = pg.locator(".kg-numbers button")
-    for i in range(want):
-        nums.nth(i).click()
+    while seal.is_disabled() and want < 3:
+        nums.nth(want).click()
+        want += 1
     ok(pg.locator(".kg-order .is-blank").count() == 0 and nums.locator("visible=true").count() >= 3, f"{want} called, every blank filled")
     ok(pg.locator(".kg-numbers [aria-pressed=true]").count() == want, "and the coins say which")
     if tag:
@@ -278,16 +280,17 @@ def net(browser):
         g = page(browser, name)
         g.goto(BASE + f"t/{code}", wait_until="domcontentloaded")
         g.get_by_placeholder(L("你的名字", "Your name")).fill(name)
-        g.get_by_role("button", name=L("入座", "Take a seat")).first.click()
+        g.get_by_role("button", name=L("坐下", "Sit down"), exact=True).click()
         until(lambda: room(g))
         return g
 
     phones = [join(n) for n in NAMES[:4]]
-    # one sits out to watch (the switch is in the table sheet)
+    # one sits out to watch (投到电视, in the table sheet)
     watcher = join("Wendy")
     watcher.locator(".table-btn").click()
     watcher.wait_for_timeout(500)
-    watcher.locator(".table-watch button").click()
+    watcher.locator(".ts-tv").click()
+    watcher.locator(".cast-phone", has_text=re.compile("我的手机|My phone")).click()
     watcher.keyboard.press("Escape")
     watcher.wait_for_timeout(400)
     host = next(g for g in phones if room(g)["host"] == me(g))

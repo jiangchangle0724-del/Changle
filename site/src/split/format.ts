@@ -1,20 +1,25 @@
 /**
  * How 两清 writes money for a person to read: the currency's own sign, digits in threes, and as many
- * decimals as that currency writes ("$1,234.50", "JP¥3,000"). The currencies are the site's own
- * list (tools/money.ts), the ones its exchange rates cover.
+ * decimals as that currency writes ("$1,234.50", "JP¥3,000"). Which currencies there are:
+ * currencies.ts, the ones the site's exchange rates cover.
  */
 import type { Lang } from "../i18n";
 import { CURRENCY_BY_CODE } from "../tools/money";
 import { fromMinor, type Decimals } from "./core";
+import { written } from "./currencies";
+import { CURRENCY_NAMES } from "./words";
 
 /** How many decimals this currency writes; a code the site doesn't know is treated as cents. */
-export const decimalsOf = (currency: string): Decimals => (CURRENCY_BY_CODE[currency]?.decimals === 0 ? 0 : 2);
+export const decimalsOf = (currency: string): Decimals => (written(currency)?.decimals === 0 ? 0 : 2);
 
 /** The currency's sign ("$", "JP¥"); a code the site doesn't know stands for itself. */
-export const signOf = (currency: string) => CURRENCY_BY_CODE[currency]?.symbol ?? `${currency} `;
+export const signOf = (currency: string) => written(currency)?.symbol ?? `${currency} `;
 
 /** The currency's name in the reader's language. */
-export const currencyName = (currency: string, lang: Lang) => CURRENCY_BY_CODE[currency]?.[lang] ?? currency;
+export const currencyName = (currency: string, lang: Lang) => (CURRENCY_BY_CODE[currency] ?? CURRENCY_NAMES[currency])?.[lang] ?? currency;
+
+/** The same where there is little room: a few characters in Chinese (比索, 马币), the code in English. */
+export const currencyShort = (currency: string, lang: Lang) => (lang === "zh" ? (CURRENCY_NAMES[currency]?.short ?? currencyName(currency, lang)) : currency);
 
 /** The day a moment falls on, on this phone's calendar: "2026-11-15". */
 export function localDay(at: number): string {

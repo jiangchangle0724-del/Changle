@@ -14,7 +14,7 @@ const store = new Map<string, string>();
 };
 
 const { fairSeats, headStart } = await import("../src/shared/truthFair");
-const { freshFirst, fitLines, keepHues, layLines, marked, unmarked, markSeen, OWN_MAX, phrasesOf, readOwn, readSeating, seatPeople, writeOwn, writeSeating } = await import("../src/games/truthRules");
+const { freshFirst, fitLines, layLines, marked, unmarked, markSeen, meant, meantSays, OWN_MAX, phrasesOf, readOwn, readSeating, seatedTonight, writeOwn, writeSeating } = await import("../src/games/truthRules");
 const { DARES, TRUTHS, SECRETS, limitsOf, heatFor, saysNo } = await import("../src/data/truthDare");
 const { SLIP_MAX, SLIP_TEXT } = await import("../src/shared/engine/games/truth");
 const { OWN_TEXT } = await import("../src/games/truthRules");
@@ -102,6 +102,21 @@ ok(layLines("你最近一次心软，答应了吗？", 8).lines === 2 && layLine
 ok(layLines("你最近一次心软，答应了吗？", 7).lines === 3 && layLines("你最近一次心软，答应了吗？", 7).bad < 0.5, "a phrase too long for a line goes on between two words");
 ok(marked("你偷吃过别人的东西吗？比如室友的外卖。", 8).split("\u200b").every((x) => !/^西|东$/.test(x)), `a word is never cut (${marked("你偷吃过别人的东西吗？比如室友的外卖。", 8).replace(/\u200b/g, "|")})`);
 ok(marked("你偷吃过别人的东西吗？比如室友的外卖。", 9).endsWith("\u200b比如室友的外卖。"), "a phrase that fits a line stays in one piece");
+ok(marked("用三种不同的语气说“我没生气”。", 7).split("\u200b").some((x) => x.includes("“我没生气”")), "a few words somebody says stay on one line");
+{
+  // the same words as lines for a brush (a card kept as a picture): all of them, in order, none too wide
+  const em = (t: string) => [...t].reduce((w, c) => w + (/[\u2e80-\uffef“”…]/.test(c) ? 1 : 0.55), 0);
+  const { breakLines } = await import("../src/games/truthRules");
+  const bad: string[] = [];
+  for (const t of every)
+    for (const k of [8, 12]) {
+      const lines = breakLines(marked(t, k), k, em);
+      const whole = (x: string) => x.replace(/\s/g, "");
+      if (whole(lines.join("")) !== whole(t) || lines.some((l) => em(l) > k + 0.01 || !l || /^[，。！？、；：”」）]/.test(l))) bad.push(`${k}: ${lines.join(" / ")}`);
+    }
+  ok(bad.length === 0, `every card as lines for a picture (${bad.length} wrong${bad.length ? `: ${bad.slice(0, 3).join(" | ")}` : ""})`);
+  ok(breakLines("Supercalifragilistic word", 8, em).every((l) => em(l) <= 8), "a word longer than a line is cut to fit");
+}
 ok(marked("Who here would you call at 3 a.m.?", 6) === "Who here would you call at 3 a.m.?", "English has its spaces");
 ok(every.every((t) => [6, 8, 11].every((k) => unmarked(marked(t, k)) === t)), "the marks aside, the words are the card's own");
 // every card, at an iPhone's card and at a small one's: big enough to read, and inside its box
@@ -198,22 +213,8 @@ for (const h of [1, 2, 3] as const) {
 }
 ok(BEDS[1].bpm < BEDS[2].bpm && BEDS[3].kick?.filter(Boolean).length === 2, "spicy runs quicker than mild; 特辣 beats like a heart (two kicks a bar)");
 
-// 6. who sits where: as they were put, whoever is new last; and everyone's color, theirs all evening
-const four = ["a", "b", "c", "d"].map((id) => ({ id, name: id.toUpperCase() }));
-const row = (people: { id: string }[]) => people.map((p) => p.id).join("");
-ok(row(seatPeople(four, null)) === "abcd", "nobody has been moved: in the order they were written");
+// 6. that somebody has put them where they sit (the order itself, and everyone's color: tests/crowd.test.ts)
 const moved = ["c", "b", "a", "d"];
-ok(row(seatPeople(four, moved)) === "cbad", "moved, they sit where they were put");
-const later = [four[0], four[2], four[3], { id: "e", name: "E" }, { id: "f", name: "F" }];
-ok(row(seatPeople(later, moved)) === "cadef", "b left, e and f came: they sit last");
-const worn = keepHues({}, four);
-ok(JSON.stringify(worn) === '{"a":0,"b":1,"c":2,"d":3}', "the colors go by the home page's order");
-const still = keepHues(worn, later);
-ok(still.a === 0 && still.c === 2 && still.d === 3, `b left, and nobody else's color changed (${JSON.stringify(still)})`);
-ok(still.e === 1 && still.f === 4, "whoever is new gets the first one nobody here has");
-const back = keepHues(still, [...later, four[1]]);
-ok(back.e === 1 && back.b === 5 && back.a === 0, `b back again, and somebody has theirs: one of their own (${JSON.stringify(back)})`);
-ok(keepHues(worn, [four[0], four[1]]).b === 1, "nobody has: the one they had");
 writeSeating(moved);
 ok(JSON.stringify(readSeating()) === JSON.stringify(moved), "the phone keeps the seats for next time");
 writeSeating(["seat-2", "seat-1"]);
@@ -222,6 +223,30 @@ localStorage.setItem("changle.truth.seats.v1", '{"order":[1,"a","seat-1"]}');
 ok(JSON.stringify(readSeating()) === '["a"]', "and drops what isn't a seat");
 localStorage.setItem("changle.truth.seats.v1", "nonsense");
 ok(readSeating() === null, "or the lot, when it can't be read");
+
+// 7. 左边的人: every card that names a seat is understood, and the one it means is where they really sit
+const four = ["a", "b", "c", "d"].map((id) => ({ id, name: id.toUpperCase() }));
+const row = (people: { id: string }[]) => people.map((p) => p.id).join("");
+writeSeating(["a", "b"]);
+ok(seatedTonight() && !seatedTonight(Date.now() + 13 * 60 * 60 * 1000), "seats are tonight's: another evening the same people sit somewhere else");
+localStorage.removeItem("changle.truth.seats.v1");
+ok(!seatedTonight(), "nobody has been put anywhere: no card can say who that is");
+const named = [...TRUTHS, ...DARES, ...SECRETS].filter((p) => /左边|右边|对面|旁边/.test(p.zh));
+const lost = named.filter((p) => !meant(p.zh, four, "a"));
+ok(named.length > 60 && lost.length === 1 && lost[0].zh.includes("最好看的人旁边"), `${named.length} cards name a seat, and all but “next to the best-looking one” say whose (${lost.map((p) => p.zh).join(" ")})`);
+const apart = named.filter((p) => meant(p.zh, four, "a") && meant(p.en, four, "a")?.side !== meant(p.zh, four, "a")?.side);
+ok(!apart.length, `the English says the same seat (${apart.map((p) => p.en).join(" | ")})`);
+const who = (text: string, order: { id: string; name: string }[], up: string) => row(meant(text, order, up)?.who ?? []);
+ok(who("左边的人", four, "a") === "b" && who("右边的人", four, "a") === "d" && who("对面的人", four, "a") === "c" && who("旁边的人", four, "a") === "bd" && who("左右两边的人", four, "a") === "bd", "clockwise from above, the next one is on the left");
+ok(who("左边的人", four, "d") === "a" && who("右边的人", four, "a") === "d", "round the end of the list too");
+const five = [...four, { id: "e", name: "E" }];
+ok(who("对面的人", five, "a") === "c" && who("对面的人", five, "d") === "a", "an odd table: across is the nearer one on the left");
+ok(who("旁边的人", four.slice(0, 2), "a") === "b" && who("左边的人", four.slice(0, 1), "a") === "" && who("左边的人", four, "z") === "", "with two it's the other one; alone, or not here, nobody");
+const says = (text: string, up: string, zh: boolean, me?: string) => meantSays(meant(text, [{ id: "a", name: "小美" }, { id: "b", name: "Kevin" }, { id: "c", name: "阿杰" }], up)!, zh, me);
+ok(says("左边的人", "a", true) === "左边是 Kevin" && says("左边的人", "b", true) === "左边是阿杰", "a Latin name keeps its space, a Chinese one needs none");
+ok(says("旁边的人", "a", true) === "旁边是 Kevin 和阿杰" && says("旁边的人", "b", false) === "阿杰 or 小美" && says("旁边的人", "c", false, "a") === "You or Kevin", `both neighbours (${says("旁边的人", "a", true)} · ${says("旁边的人", "b", false)})`);
+ok(says("左边的人", "a", true, "b") === "左边就是你" && says("the person on your left", "a", false, "b") === "On the left: you", "on the phone of the one it means, it's you");
+ok(says("从你左边开始数，找到第一个单身的人", "a", true) === "左边从 Kevin 开始" && says("从你左边开始数", "a", false) === "Start with Kevin", "a card that only starts there says so");
 
 console.log(failed ? `\n${failed} failed` : "\nall passed");
 process.exit(failed ? 1 : 0);

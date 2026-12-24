@@ -23,7 +23,8 @@ import { goalText } from '../goal-text';
 import { goalTargets } from '../goals';
 import { h } from '../ui/dom';
 import { star } from '../ui/glyphs';
-import { hitCount, hudOf, type HudState } from '../ui/hud';
+import { setRich } from '../ui/pics';
+import { fallen, hitCount, hudOf, type HudState } from '../ui/hud';
 import { handStates, type HandState } from '../ui/thumb';
 import { reportError } from '../report';
 import { trophyToast, unlockLines } from '../achv-ui';
@@ -40,6 +41,10 @@ const $ = <T extends HTMLElement>(id: string): T => {
 export type HomeBox = { left: number; top: number; width: number; height: number } | null;
 
 export class PhoneView {
+  /** 到顶那一刻的画面（晒图用）。 */
+  get photo(): HTMLCanvasElement | null {
+    return this.stage?.photo ?? null;
+  }
   /** 现在画的是哪一关（闪退记录用）。 */
   get levelId(): string {
     return this.sim.level.id;
@@ -48,6 +53,8 @@ export class PhoneView {
   /** 这部手机是第几个人（样子名单来了才知道）。 */
   me = -1;
   phase: Phase = 'lobby';
+  /** 正在手把手教（ui/coach.ts）：先不指路。 */
+  teaching = false;
   /** 收到过几张快照、放过几件事、看到几次到顶（检查脚本看）。 */
   snaps = 0;
   events = 0;
@@ -62,6 +69,7 @@ export class PhoneView {
   private constructor(
     private readonly stage: Stage | null,
     private readonly home: () => HomeBox,
+    private readonly podium: () => HomeBox,
   ) {
     this.sim = new RemoteSim((id) => levelById(id), LEVELS[0] as Level);
     sfx.attach(document);
@@ -70,11 +78,12 @@ export class PhoneView {
     requestAnimationFrame(() => this.frame());
   }
 
-  static async create(canvas: HTMLCanvasElement, opts: { render: boolean; home: () => HomeBox }): Promise<PhoneView> {
+  /** podium：结算的时候到顶的人站在哪一块（results.ts 的 scene()）。 */
+  static async create(canvas: HTMLCanvasElement, opts: { render: boolean; home: () => HomeBox; podium: () => HomeBox }): Promise<PhoneView> {
     // 节日装饰（11-26）：按这部手机的日期（节日关自己带节日）
     const fest = festNow(new Date(), new URLSearchParams(location.search).get('fest'));
     const stage = opts.render ? await Stage.create(canvas, { plates: PLATES, compact: true, fest }) : null;
-    return new PhoneView(stage, opts.home);
+    return new PhoneView(stage, opts.home, opts.podium);
   }
 
   /** 换了个房间：从头收（新房主的快照序号从 1 开始）。 */
@@ -152,8 +161,8 @@ export class PhoneView {
     this.relang();
   }
 
-  /** 玩的时候顶上那一条、两只手的样子（3.0，pad/main.ts 每帧来问）；不在玩是 null。 */
-  play(): { hud: HudState; hands: [HandState, HandState] } | null {
+  /** 玩的时候顶上那一条、两只手的样子（3.0，pad/main.ts 每帧来问）；不在玩是 null。fell：掉到下面几层去了（start：回去是回起点）。 */
+  play(): { hud: HudState; hands: [HandState, HandState]; fell: { start: boolean } | null } | null {
     const p = this.sim.players[this.me];
     if ((this.phase !== 'playing' && this.phase !== 'countdown') || !p) return null;
     const mode = this.cast_?.mode ?? 'climb';
@@ -161,6 +170,7 @@ export class PhoneView {
     return {
       hud: hudOf(this.sim, { playing: this.phase === 'playing', mode, me: this.me, gold: this.cast_?.gold, name: (i) => players[i]?.name || `P${i + 1}` }),
       hands: handStates(p, this.sim.leads[this.me], mode === 'last'),
+      fell: this.stage && !p.dead && fallen(this.sim.level, p.body, this.sim.checkpoint, this.stage.stalled) ? { start: this.sim.checkpoint < 0 } : null,
     };
   }
 
@@ -185,7 +195,7 @@ export class PhoneView {
     const m = this.menu_;
     if (m?.level.id === l.id && m.level.title) {
       const title = pickLang(m.level.title);
-      const label = m.holiday ? tr('节日', 'Holiday') : m.tiered ? tierName(m.tier) : '';
+      const label = m.daily?.on ? tr('每日一关', 'Daily level') : m.holiday ? tr('节日', 'Holiday') : m.tiered ? tierName(m.tier) : '';
       return label ? label + ' · ' + title : title;
     }
     // 按 id 找：按人数摆过的关卡是另一个对象
@@ -231,7 +241,8 @@ export class PhoneView {
 
   /** 倒数底下：这一关叫什么、三颗星怎么拿（和主机一样）。 */
   private countText(): void {
-    $('countLevel').textContent = this.levelName();
+    setRich($('countLevel'), this.levelName());
+    $('countTeach').textContent = this.menu_ ? pickLang(this.menu_.level.teach) : '';
     const mode = this.cast_?.mode ?? 'climb';
     const l = this.sim.level;
     const goals = mode === 'climb' || mode === 'team' ? goalTargets(l, Math.max(1, this.sim.players.length)).map((g) => goalText(g.key, g.target)) : [];
@@ -274,6 +285,8 @@ export class PhoneView {
     }
     if (this.stage) {
       this.stage.home = this.phase === 'lobby' ? this.home() : null;
+      this.stage.podium = this.phase === 'results' ? this.podium() : null;
+      this.stage.guide = this.phase === 'playing' && !this.teaching;
       this.stage.updateCamera(this.sim, dt, this.me);
       this.stage.draw(this.sim, dt);
     }
@@ -339,7 +352,7 @@ export class PhoneView {
   private bannerTimer: ReturnType<typeof setTimeout> | null = null;
   private banner(text: string, kind: 'good' | 'bad' = 'good'): void {
     const el = $('banner');
-    el.textContent = text;
+    setRich(el, text);
     el.className = `banner on ${kind}`;
     if (this.bannerTimer) clearTimeout(this.bannerTimer);
     this.bannerTimer = setTimeout(() => {

@@ -53,6 +53,8 @@ const IMAGE_DAYS = 60;
 const USER_AGENT = "changle.ca events (+https://changle.ca/go)";
 /** Pages that don't let a program read them (they answer with a sign-in or a challenge): only the words sent with the link are read. */
 const UNREADABLE = /(^|\.)(xiaohongshu\.com|xhslink\.com|douyin\.com|instagram\.com|facebook\.com|fb\.me|eventbrite\.[a-z.]+)$/i;
+/** Not a page of anyone's: an address in numbers, a name with no dot, one of our own. */
+const NOT_A_PAGE = /^(\[.*\]|[\d.]+|[^.]+)$|(^|\.)(changle\.ca|workers\.dev|localhost|local|internal)$/i;
 const EVENTBRITE = /^https?:\/\/(?:www\.)?eventbrite\.[a-z.]+\/e\/(?:[^/?#]*-)?(\d{9,20})(?:[/?#]|$)/i;
 
 const clean = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "").trim().slice(0, max) || null : null);
@@ -214,7 +216,7 @@ export async function readSubmission(env: SubmitEnv, s: { link: string | null; t
       if (draft) return { from: "eventbrite", draft, error: null };
     }
     const host = s.link ? new URL(s.link).hostname : "";
-    if (s.link && !UNREADABLE.test(host)) {
+    if (s.link && !UNREADABLE.test(host) && !NOT_A_PAGE.test(host)) {
       try {
         const res = await fetch(s.link, { headers: { "user-agent": USER_AGENT, accept: "text/html,*/*;q=0.5" }, redirect: "follow", signal: AbortSignal.timeout(8000) });
         if (res.ok && /html/i.test(res.headers.get("content-type") ?? "")) {

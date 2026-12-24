@@ -5,16 +5,28 @@
  * a download takes it.
  */
 import encodeQR from "qr";
-import { AV_COLORS, initialOf } from "../../lib/people";
+import type { Lang } from "../../i18n";
+import { art } from "../../lib/art";
+import { handOut } from "../../lib/handOut";
+import { CROWN, drawMood, moodsOf } from "../../online/table/moods";
 import { isRed, rankOf, suitOf, team } from "../../shared/euchre";
 import type { ECard, EuchreView } from "../../shared/protocol";
+import { isSeated } from "../../shared/seat";
 import { botPic, courtPic, suitPic, tablePic, type BotId } from "./art";
 import { SUIT_PATH } from "./Cards";
-import { bestOf } from "./Finale";
+import type { Look } from "./Seat";
 import { seen, PIC, TRICK, type Rel } from "./space";
 
-export type Player = { name: string; bot?: BotId; /** a person's own colour (AV_COLORS) */ color: number };
+export type Player = { name: string; bot?: BotId; /** a person, as they sit at the table */ look?: Look };
 export type ReportInput = { lang: "zh" | "en"; v: EuchreView; players: Player[]; when?: Date };
+
+/** Whoever took the most tricks in the whole game; on a tie, the one who made more of the hands they named. */
+export function bestOf(v: EuchreView): number | null {
+  const t = v.tally;
+  if (!t || !t.taken.some((n) => n > 0)) return null;
+  const key = (s: number) => t.taken[s] * 100 + t.made[s] * 10 + t.alone[s];
+  return [0, 1, 2, 3].reduce((a, b) => (key(b) > key(a) ? b : a));
+}
 
 const W = 1080;
 const H = 1920;
@@ -40,6 +52,41 @@ const load = (src: string) =>
     img.onerror = () => done(null);
     img.src = src;
   });
+
+/** Someone as one picture, arms up if they won: their 公仔 (online/table/moods.ts), or their 团子 (online/table/Guest.tsx lays the same layers over one another). */
+async function guestPic({ c, hat, crown, own }: Look, won: boolean): Promise<HTMLCanvasElement | null> {
+  const mini = own?.uid && isSeated(own.fg) ? await moodsOf(own.uid, own.fg).coming : null;
+  if (mini) {
+    const d = 360;
+    const pic = document.createElement("canvas");
+    pic.width = pic.height = d;
+    const g = pic.getContext("2d");
+    if (!g) return null;
+    drawMood(g, mini, won ? "cheer" : "dizzy", 0, 0, d);
+    const on = crown && (await load(art("guest", "hat-crown")));
+    const k = d * CROWN.size;
+    if (on) g.drawImage(on, (d - k) / 2, d * (mini.top + CROWN.sink) - k * CROWN.head, k, k);
+    return pic;
+  }
+  const top = crown ? "crown" : hat;
+  const [arm, body, face, on] = await Promise.all([won ? load(art("guest", `arm-${c}`)) : null, load(art("guest", `body-${c}`)), load(art("guest", won ? "face-happy" : "face-dizzy")), top ? load(art("guest", `hat-${top}`)) : null]);
+  if (!body) return null;
+  const d = 360;
+  const pic = document.createElement("canvas");
+  pic.width = pic.height = d;
+  const g = pic.getContext("2d");
+  if (!g) return null;
+  if (arm)
+    for (const side of [-1, 1]) {
+      g.save();
+      g.translate(d / 2 + side * 0.233 * d, 0.608 * d);
+      g.rotate((side * 32 * Math.PI) / 180);
+      g.drawImage(arm, -d / 2, -0.608 * d, d, d);
+      g.restore();
+    }
+  for (const layer of [body, face, on]) if (layer) g.drawImage(layer, 0, 0, d, d);
+  return pic;
+}
 
 async function fontsReady() {
   try {
@@ -69,7 +116,7 @@ export async function renderReport({ lang, v, players, when = new Date() }: Repo
   const last = v.lastTrick;
   const [table, ...rest] = await Promise.all([
     load(tablePic),
-    ...players.map((p, i) => (p.bot ? load(botPic(p.bot, (i - base + 4) % 2 ? "side" : "front", team(i) === v.winner ? "happy" : "sad")) : Promise.resolve(null))),
+    ...players.map((p, i) => (p.bot ? load(botPic(p.bot, (i - base + 4) % 2 ? "side" : "front", team(i) === v.winner ? "happy" : "sad")) : guestPic(p.look ?? { c: 0 }, team(i) === v.winner))),
     ...(last?.plays ?? []).map((p) => (["J", "Q", "K"].includes(rankOf(p.card)) ? load(courtPic(rankOf(p.card), suitOf(p.card))) : load(suitPic(suitOf(p.card))))),
     fontsReady().then(() => null),
   ]);
@@ -150,30 +197,17 @@ export async function renderReport({ lang, v, players, when = new Date() }: Repo
     const pic = faces[seat];
     if (pic) {
       ctx.save();
-      ctx.translate(x, y);
-      if (rel === 3) ctx.scale(-1, 1);
-      ctx.drawImage(pic, -at.size / 2, -at.size / 2, at.size, at.size);
+      // (a guest's picture stands lower in its box, with room over it for a hat)
+      const d = p.bot ? at.size : at.size * 1.14;
+      ctx.translate(p.bot ? x : x + (rel === 1 ? 14 : rel === 3 ? -14 : 0), p.bot || rel === 0 ? y : y - at.size * (rel === 2 ? 0.13 : 0.02));
+      if (rel === 3 && p.bot) ctx.scale(-1, 1);
+      ctx.drawImage(pic, -d / 2, -d / 2, d, d);
       ctx.restore();
-    } else {
-      const r = at.size * 0.36;
-      ctx.beginPath();
-      ctx.arc(x, y, r + 7, 0, 7);
-      ctx.fillStyle = MOON;
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, 7);
-      ctx.fillStyle = AV_COLORS[p.color % AV_COLORS.length];
-      ctx.fill();
-      ctx.fillStyle = NIGHT;
-      font(800, r * 0.9, DISPLAY);
-      ctx.textBaseline = "middle";
-      ctx.fillText(initialOf(p.name), x, y + r * 0.06);
-      ctx.textBaseline = "alphabetic";
     }
   };
   for (const rel of [2, 1, 3] as Rel[]) sit(rel);
   if (table) ctx.drawImage(table, cx - (PIC.w * R) / 2, cy + PIC.mid * R - (PIC.h * R) / 2, PIC.w * R, PIC.h * R);
-  const cardAt = (card: ECard, pic: HTMLImageElement | null, rel: Rel, best: boolean) => {
+  const cardAt = (card: ECard, pic: CanvasImageSource | null, rel: Rel, best: boolean) => {
     const t = TRICK[rel];
     const p = seen(t.u * 1.06, t.v * 1.02 - 0.05, 0, R);
     const w = R * 0.45 * p.s;
@@ -300,25 +334,5 @@ export async function renderReport({ lang, v, players, when = new Date() }: Repo
   return blob;
 }
 
-/** Hand the picture on: the phone's share sheet where there is one (WeChat is in it), a download otherwise. True if it went. */
-export async function sharePicture(blob: Blob): Promise<boolean> {
-  const file = new File([blob], "changle-euchre.png", { type: "image/png" });
-  try {
-    if (navigator.share && navigator.canShare?.({ files: [file] })) {
-      await navigator.share({ files: [file] });
-      return true;
-    }
-  } catch (error) {
-    // (closing the sheet is not a share, and must not start a download)
-    if (error instanceof DOMException && error.name === "AbortError") return false;
-  }
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = file.name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  return true;
-}
+/** Hand the picture on (lib/handOut). True if it went. */
+export const sharePicture = (blob: Blob, lang: Lang): Promise<boolean> => handOut(new File([blob], "changle-euchre.png", { type: "image/png" }), { lang });

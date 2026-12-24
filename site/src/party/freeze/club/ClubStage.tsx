@@ -3,29 +3,27 @@
  * everyone's name under their feet. In the hold each of them is a button: a tap or a flick pushes
  * them over, another tap stands them up again. With no graphics chip, or one too slow for it, the
  * drawn club (Drawn.tsx) takes the same place with the same names and buttons, so nothing in the
- * game depends on the 3D.
+ * game depends on the 3D. It's also what everyone sees first: the 3D is 200 KB and a second or two of
+ * getting ready, and fades in over it.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { reduced } from "../../../lib/anim";
 import { haptic } from "../../../lib/sfx";
 import type { Hat } from "../../../shared/looks";
 import { useStore } from "../../../store";
-import { isXmas, propsOf, type Prop } from "../../dj/crowd/moves";
 import type { Club, ClubEvent, Guest, Show, Tag } from "./club";
 import { Drawn } from "./Drawn";
-import { ratio, wants3d, watchFrames } from "./gl";
+import { ratio, resting, wants3d, watchFrames } from "./gl";
 import { insetsOf } from "./insets";
 import { clubNoise } from "./noise";
 import type { Sign } from "./screen";
+import { wear } from "./wear";
 import "./club.css";
 
 export type { Show, Sign };
 
 /** Someone on the floor: their name and colour, as everywhere else on the site. */
 export type ClubGuest = Omit<Guest, "prop"> & { name: string; /** what they picked to wear */ hat?: Hat };
-
-/** The hats people pick at the table (shared/looks.ts) that a 团子 on the floor has; any other, and it wears what propsOf gives it. */
-const WORN: Partial<Record<Hat, Prop>> = { party: "hat", phones: "phones", shades: "shades", bow: "bow", bunny: "bunny", cat: "cat", sprout: "sprout", beanie: "cap", santa: "santa" };
 
 export type ClubHandle = {
   /** a still of the floor as it is now (null from the drawn club) */
@@ -65,6 +63,9 @@ type Props = {
 const SLOW_MS = 42;
 const WATCH_MS = 1800;
 const WATCH_FRAMES = 14;
+/** the drawn club stays under the 3D while that fades in (club.css, --dur-emphasis) */
+const FADE_MS = 600;
+const nothing = () => {};
 
 type Mode = "3d" | "drawn";
 let known: Mode | null = null;
@@ -73,41 +74,44 @@ export function ClubStage(p: Props) {
   // (asked once a page: making and dropping a context each round would cost a phone some)
   const [mode, setMode] = useState<Mode>(() => (known ??= wants3d() ? "3d" : "drawn"));
   const [ready, setReady] = useState(false);
-  const props = useMemo(
-    () =>
-      propsOf(
-        p.guests.map((g) => g.id),
-        p.host,
-        isXmas(new Date()),
-      ),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [p.guests.map((g) => g.id).join(), p.host],
-  );
-  const guests: Guest[] = p.guests.map((g) => ({ id: g.id, color: g.color, prop: (g.id !== p.host && g.hat && WORN[g.hat]) || (props.get(g.id) ?? "sprout"), out: g.out, moved: g.moved, me: g.me, asleep: g.asleep }));
+  const [under, setUnder] = useState(true);
+  useEffect(() => {
+    if (!ready) return;
+    const id = window.setTimeout(() => setUnder(false), FADE_MS);
+    return () => window.clearTimeout(id);
+  }, [ready]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const props = useMemo(() => wear(p.guests, p.host), [p.guests.map((g) => `${g.id}:${g.hat ?? ""}`).join(), p.host]);
+  const guests: Guest[] = p.guests.map((g, i) => ({ id: g.id, color: g.color, prop: props[i], out: g.out, moved: g.moved, me: g.me, asleep: g.asleep }));
   const box = useRef<HTMLDivElement>(null);
   const [tags, setTags] = useState<Tag[]>([]);
   const put = useRef<(t: Tag[]) => void>(() => {});
   const club = useRef<Club | null>(null);
+  /** the names go by whichever club is seen: the drawn one until the 3D stands */
+  const drawn = (names: (t: Tag[]) => void) => <Drawn guests={guests} show={p.show} lit={p.lit} cut={p.cut} wide={!!p.wide} view={p.view} box={box} onTags={names} />;
   // (two layers, not one inside the other: the club is behind the page, the names and buttons over it)
   return (
     <>
       <div className={`fz-club is-${mode} ${p.wide ? "is-wide" : ""} ${ready || mode === "drawn" ? "is-ready" : ""}`} ref={box} role="img" aria-label={p.label}>
         {mode === "3d" ? (
-          <Live
-            {...p}
-            guests3={guests}
-            box={box}
-            club={club}
-            put={put}
-            onTags={setTags}
-            onReady={() => setReady(true)}
-            onFail={() => {
-              known = "drawn";
-              setMode("drawn");
-            }}
-          />
+          <>
+            {under && drawn(ready ? nothing : setTags)}
+            <Live
+              {...p}
+              guests3={guests}
+              box={box}
+              club={club}
+              put={put}
+              onTags={setTags}
+              onReady={() => setReady(true)}
+              onFail={() => {
+                known = "drawn";
+                setMode("drawn");
+              }}
+            />
+          </>
         ) : (
-          <Drawn guests={guests} show={p.show} lit={p.lit} cut={p.cut} wide={!!p.wide} view={p.view} box={box} onTags={setTags} />
+          drawn(setTags)
         )}
       </div>
       <Names {...p} tags={tags} put={put} club={club} />
@@ -221,6 +225,13 @@ function Live({
           const t = performance.now();
           const gap = t - prev;
           prev = t;
+          if (resting.on) {
+            // (a film is being made: the graphics chip is all its own, film/film.ts)
+            from = 0;
+            gaps = [];
+            raf = requestAnimationFrame(frame);
+            return;
+          }
           if (watch && shown) {
             if (!from) from = t;
             else if (gap < 1000) gaps.push(gap);

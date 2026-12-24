@@ -1,7 +1,7 @@
-import { customWay, fullDeck, POWER_RANK, RANKS, ROGUE_MS, ROGUE_NOTES as N, ruleFor, ruleWords, VARIANTS, type House, type Rank } from "../../../data/rogue13";
+import { cardsOf, customWay, fullDeck, POWER_RANK, RANKS, ROGUE_MS, ROGUE_NOTES as N, ruleFor, ruleWords, VARIANTS, type House, type Rank } from "../../../data/rogue13";
 import type { T } from "../../../i18n";
 import type { RogueHolders, RoguePhase, RogueView } from "../../protocol";
-import { byPenalty, intIn, range, type Api, type GameDef } from "../api";
+import { byPenalty, intIn, type Api, type GameDef } from "../api";
 
 const DECK = fullDeck();
 
@@ -37,6 +37,10 @@ type S = {
   order?: string[];
   /** whom the last deck landed on most: they wear the crown for this one */
   kings?: string[];
+  /** 国王杯: how many kings have poured into the cup this deck (tables from before it have none) */
+  cup?: number;
+  /** 快局: the host has the table play with half a deck */
+  quick?: boolean;
 };
 
 /** The rule a rank plays by at this table. */
@@ -77,7 +81,7 @@ function pass(s: S, api: Api) {
 function freshDeck(s: S, api: Api) {
   const most = Math.max(0, ...Object.values(s.tally ?? {}));
   s.kings = most ? Object.entries(s.tally ?? {}).filter(([, n]) => n === most).map(([id]) => id) : [];
-  s.deck = api.shuffle(range(DECK.length));
+  s.deck = api.shuffle(cardsOf(!!s.quick));
   s.card = null;
   s.drawer = null;
   s.holders = {};
@@ -85,10 +89,13 @@ function freshDeck(s: S, api: Api) {
   s.used = {};
   s.log = [];
   s.tally = {};
+  s.cup = 0;
   s.decks = (s.decks ?? 1) + 1;
   s.reshuffled = true;
   api.fx("shuffle");
 }
+
+const isKing = (c: number) => DECK[c].rank === "K";
 
 /** A timed round of a card is on: the camera and the nose wait (their screen would cover the round's buttons while its clock ran on). */
 const inRound = (s: S) => s.phase === "garden" || s.phase === "grab" || s.phase === "sevens";
@@ -98,18 +105,18 @@ function noteFor(s: S, api: Api) {
   return s.card !== null ? ruleWords(ruleOf(s, DECK[s.card].rank), api.customPenalty).title : undefined;
 }
 
-/** One more against each of them in this deck's tally. */
-function count(s: S, who: string[]) {
+/** One more against each of them in this deck's tally (or as many as the penalty is done). */
+function count(s: S, who: string[], times = 1) {
   const t = (s.tally ??= {});
-  for (const id of who) t[id] = (t[id] ?? 0) + 1;
+  for (const id of who) t[id] = (t[id] ?? 0) + times;
 }
 
 /** The card's own penalty: the stamp, and the names on the card's line of the deck's log. */
-function pen(s: S, api: Api, who: string[], kind: "sip" | "full", note = noteFor(s, api), delay = 0) {
-  api.penalty(who, kind, note, { buddy: s.holders.buddy, delay });
+function pen(s: S, api: Api, who: string[], kind: "sip" | "full", note = noteFor(s, api), delay = 0, times?: number) {
+  api.penalty(who, kind, note, { buddy: s.holders.buddy, delay, times });
   const line = s.log?.[s.log.length - 1];
   if (line && line.c === s.card) line.hit.push(...who);
-  count(s, who);
+  count(s, who, times);
 }
 
 /** The whole table's penalty (a waterfall, the king's round): everyone's, the buddy's included, on the card's line too. */
@@ -186,7 +193,7 @@ export const rogue: GameDef<S> = {
   min: 2,
   init(api) {
     return {
-      deck: api.shuffle(range(DECK.length)),
+      deck: api.shuffle(cardsOf(false)),
       turn: api.ids()[0],
       drawer: null,
       card: null,
@@ -258,6 +265,12 @@ export const rogue: GameDef<S> = {
             penAll(s, api, title, ROGUE_MS.told);
             s.phase = "done";
             return;
+          /* every king pours some in; the deck's last one drinks it all (or does the table's own penalty for each one saved up; with nothing in it, a table that changed its mind late, it is a king like any other) */
+          case "cup":
+            if (s.deck.some(isKing)) s.cup = (s.cup ?? 0) + 1;
+            else pen(s, api, [drawer], "full", s.cup ? byPenalty(api, N.cup, N.cupCustom) : title, ROGUE_MS.told, api.customPenalty && (s.cup ?? 0) > 1 ? s.cup : undefined);
+            s.phase = "done";
+            return;
           case "hold": {
             const key = rule.power;
             if (key) s.holders[key] = drawer;
@@ -311,9 +324,20 @@ export const rogue: GameDef<S> = {
           delete s.holders[was.power];
           if (was.power === "camera" || was.power === "nose") delete (s.used ??= {})[was.power];
         }
+        // (the king's cup starts, and stops, empty)
+        if (rank === "K") s.cup = 0;
         s.house ??= {};
         if (now.id === VARIANTS[rank][0].id) delete s.house[rank];
         else s.house[rank] = way;
+        return;
+      }
+
+      /* 快局: before a deck's first card, the host has the table play with half of it, or the whole again */
+      case "quick": {
+        const on = g.on === true;
+        if (!host || s.phase !== "draw" || s.log?.length || !s.deck.length || on === !!s.quick) return;
+        s.quick = on;
+        s.deck = api.shuffle(cardsOf(on));
         return;
       }
 
@@ -560,6 +584,8 @@ export const rogue: GameDef<S> = {
       deck: s.decks ?? 1,
       order: sit(s, api),
       kings: s.kings ?? [],
+      cup: s.cup ?? 0,
+      quick: !!s.quick,
       garden: s.garden,
       grab: s.grab ? { next: s.grab.next, claimed: s.grab.claimed, opens: s.grab.opens, endsAt: s.grab.endsAt } : null,
       sevens: s.sevens ? { n: s.sevens.n, speaker: s.sevens.speaker, endsAt: s.sevens.endsAt, log: s.sevens.log } : null,

@@ -8,7 +8,8 @@
  *  4. The three together (src/split/syncing.ts): a ledger opened, recorded in, watched, left;
  *     one joined from an invitation; the list asking after each of its ledgers.
  *  5. Signed in: the phone's ledgers and the account's "my ledgers" made one; taking a ledger off
- *     the account, and its owner deleting it for everyone.
+ *     the account, and its owner deleting it for everyone. And nobody signed in: the server's spare
+ *     of this phone's own, for when the phone has lost what it kept.
  *  6. A ledger's record (改动记录), read from the server a batch at a time.
  *  7. The 结清图: when this phone last made a ledger's picture, kept beside the ledger.
  *  8. Receipt photos: sent with the key and the sign-in, shown from what this phone has, taken off;
@@ -660,9 +661,8 @@ const { net } = await import("../src/split/net");
   answer = (a) => {
     const parts = a.path.replace("/split/api/", "").split("/");
     const who = whose(a);
-    // (a sign-in that ran out is nobody's, wherever it is sent)
-    if (a.auth && !who) return { status: 401, json: { error: "signin" } };
     if (parts[0] === "me") {
+      // (a sign-in that ran out is nobody's)
       if (!who) return { status: 401, json: { error: "signin" } };
       if (parts.length === 2) return { status: 200, json: { ledgers: listOf(who) } };
       const id = parts[2];
@@ -830,16 +830,16 @@ const { net } = await import("../src/split/net");
   ledgers.delete("owned-2");
   eq([await syncing.eraseLedger("owned-2"), store.heldOf("owned-2")], [true, null], "one already deleted (on another of the owner's phones): it is gone, and off this phone too");
 
-  // the sign-in ran out before a ledger could go up; signed in again, it goes up by itself
+  // the sign-in ran out before a ledger could go up: it goes up all the same, and into the account once someone is signed in again
   storage.setItem(net.SESSION_KEY, "expired-session-00000000000");
   syncing.openLedger(fresh("lapsed-1"), "s");
   await settle();
-  eq([syncing.syncOf("lapsed-1").trouble, store.heldOf("lapsed-1")?.made], ["signin", false], "a sign-in that ran out: the ledger can't go up, and the page is told why");
+  eq([syncing.syncOf("lapsed-1").trouble, store.heldOf("lapsed-1")?.made, store.heldOf("lapsed-1")?.acct], [null, true, undefined], "a sign-in that ran out: the ledger is made, and is this phone's own for now");
   syncing.setAccount(null);
   signIn("u1");
   await settle();
   await settle();
-  eq([syncing.syncOf("lapsed-1").trouble, store.heldOf("lapsed-1")?.made, store.heldOf("lapsed-1")?.acct], [null, true, "u1"], "signed in again: it goes up by itself, into the account's ledgers");
+  eq([store.heldOf("lapsed-1")?.acct, listOf("u1").some((m) => m.id === "lapsed-1")], ["u1", true], "signed in again: it is in the account's ledgers");
 
   // signed out again
   asked.length = 0;
@@ -876,6 +876,225 @@ const { net } = await import("../src/split/net");
   answer = beforeRace;
   const raced = store.heldOf("race-1");
   eq([raced?.acct, raced?.owner === K("P"), store.meOf("race-1"), syncing.listed(raced!, null), store.heldOf("race-2")], ["u1", true, "s", false, null], "signed out while they were coming: the one that came is the account's (out of sight), with its owner's key and who they are; the rest wait for the next sign-in");
+
+  // ---------- nobody signed in: the server's spare of this phone's own ledgers ----------
+  // (the spare is this phone's by a cookie, which no script sees: here, the one phone there is)
+  let spare: Mine[] = [];
+  const forAccounts = answer;
+  answer = (a) => {
+    const [list, what, id] = a.path.replace("/split/api/", "").split("/");
+    if (list !== "phone" || what !== "ledgers") return forAccounts(a);
+    if (a.auth) return { status: 400, json: { error: "bad" } };
+    if (!id) return { status: 200, json: { ledgers: spare } };
+    if (a.method === "DELETE") {
+      spare = spare.filter((m) => m.id !== id);
+      return { status: 200, json: { ok: true } };
+    }
+    const l = ledgers.get(id);
+    if (!l) return { status: 404, json: { error: "gone" } };
+    if (a.key !== l.key) return { status: 403, json: { error: "key" } };
+    // (one kept already is brought up to date where it is: the order is that of coming by them)
+    const was = spare.find((m) => m.id === id);
+    // (what isn't said stays as it was: the owner's key, who they are)
+    const said = (a.body as { me?: string | null }).me;
+    const me = said === undefined ? was?.me : said;
+    const owner = a.owner ?? was?.owner;
+    const mine: Mine = { id, key: a.key, ...(owner ? { owner } : {}), ...(me ? { me } : {}), at: was?.at ?? ++at };
+    spare = was ? spare.map((m) => (m === was ? mine : m)) : [mine, ...spare];
+    return { status: 200, json: { mine } };
+  };
+  const said = () => asked.map((a) => `${a.method} ${a.path.replace("/split/api/", "")}`);
+  const spareSaid = () => said().filter((line) => line.includes("phone/"));
+  /** 两清 opened on this phone, nobody signed in: the page knows so at once. (`wiped`: Safari has cleared what it kept.) */
+  const comeBack = async (wiped = false) => {
+    syncing.setAccount(null);
+    if (wiped) {
+      storage.map.clear();
+      store.write("none", (h) => h); // (the page starts from what is there)
+    }
+    asked.length = 0;
+    syncing.setAccount(null, true);
+    await settle();
+    await settle();
+  };
+  const inSpare = (id: string) => spare.find((m) => m.id === id);
+
+  signIn(null);
+  for (const h of store.everyHeld()) store.dropHeld(h.server.id);
+  storage.map.clear();
+  store.write("none", (h) => h);
+  asked.length = 0;
+  syncing.setAccount(null);
+  await settle();
+  eq(said(), [], "while the page is still finding out who is signed in, nothing is asked");
+  await comeBack();
+  eq([said(), store.everyHeld(), kept()], [["GET phone/ledgers"], [], { held: [], me: {} }], "a phone with no record of any ledgers, nobody signed in: asked for once, and there are none");
+  await comeBack();
+  eq(said(), [], "the next time it isn't asked again: the phone has a record now, an empty one");
+
+  // started here, nobody signed in
+  asked.length = 0;
+  syncing.openLedger(fresh("alone-01"), "s");
+  await settle();
+  await settle();
+  const own = store.heldOf("alone-01")!;
+  eq([said(), asked.some((a) => a.auth), own.made, own.acct], [["POST ledgers", "PUT phone/ledgers/alone-01"], false, true, undefined], "a ledger started with nobody signed in is made, and goes in this phone's spare; no account is asked about");
+  eq([inSpare("alone-01")?.key === own.key, inSpare("alone-01")?.owner === own.owner, inSpare("alone-01")?.me], [true, true, "s"], "with the owner's key, and who they are");
+
+  // joined here, and then who they are
+  onServer("alone-02", K("r"));
+  asked.length = 0;
+  await syncing.joinLedger("alone-02", K("r"));
+  await settle();
+  eq([spareSaid(), inSpare("alone-02")?.me], [["PUT phone/ledgers/alone-02"], undefined], "one joined by an invitation goes there too");
+  syncing.iAm("alone-02", "w");
+  await settle();
+  eq(inSpare("alone-02")?.me, "w", "and who they are, once they say");
+
+  // its owner changes the key, on this phone
+  const real2 = answer;
+  answer = (a) => {
+    if (!a.path.endsWith("/alone-01/key")) return real2(a);
+    const l = ledgers.get("alone-01")!;
+    l.key = a.next!;
+    return { status: 200, json: { seq: l.seq, ledger: l.ledger } };
+  };
+  syncing.rekeyLedger("alone-01");
+  await settle();
+  await settle();
+  answer = real2;
+  eq([store.heldOf("alone-01")?.key !== own.key, inSpare("alone-01")?.key === store.heldOf("alone-01")?.key], [true, true], "the owner changes the key here: the spare has the new one");
+
+  // Safari clears what the phone kept; the phone comes back
+  onServer("alone-03", K("t"), K("T"));
+  onServer("alone-04", K("u"));
+  spare = [{ id: "alone-03", key: K("t"), owner: K("T"), me: "s", at: 90 }, { id: "alone-gone", key: K("v"), at: 80 }, { id: "alone-04", key: K("u"), at: 70 }, ...spare];
+  const before4 = answer;
+  answer = (a) => (a.path === "/split/api/ledgers/alone-04" ? "nothing" : before4(a));
+  const keys = { one: store.heldOf("alone-01")!.key, owner: store.heldOf("alone-01")!.owner };
+  await comeBack(true);
+  eq([store.everyHeld().map((h) => h.server.id), store.heldOf("alone-01")?.key === keys.one, store.heldOf("alone-01")?.owner === keys.owner, store.meOf("alone-01"), store.meOf("alone-02"), store.heldOf("alone-03")?.owner === K("T")],
+    [["alone-03", "alone-02", "alone-01"], true, true, "s", "w", true], "a phone that lost everything has its ledgers back, the last one on top, still the owner where it was, and the same person in each");
+  eq([inSpare("alone-gone"), store.heldOf("alone-04")], [undefined, null], "one its owner deleted meanwhile goes off the spare; one that couldn't be read isn't here yet");
+  // (something started here in the meantime, and no answer about it: the one still missing is remembered all the same)
+  answer = (a) => (a.path === "/split/api/ledgers/alone-04" || (a.method === "PUT" && a.path.includes("/phone/")) ? "nothing" : before4(a));
+  onServer("alone-06", K("q"));
+  storage.map.clear();
+  store.write("none", (h) => h);
+  syncing.setAccount(null);
+  syncing.setAccount(null, true);
+  store.keepHeld({ ...join({ seq: 0, ledger: fresh("alone-06") }, K("q")) });
+  await settle();
+  await settle();
+  eq([store.heldOf("alone-04"), store.everyHeld().length], [null, 4], "wiped again, with something started before the spare answered: that and the three that can be read");
+  answer = before4;
+  await comeBack();
+  eq([!!store.heldOf("alone-04"), store.everyHeld().length], [true, 5], "and the one that couldn't be comes the next time");
+  await comeBack();
+  eq(said(), [], "all of it here, and gone over today: nothing is asked");
+  // (wiped, and no signal when it comes back: something new is started all the same, and the old ones still come once there is)
+  const before5 = answer;
+  answer = (a) => (a.path === "/split/api/phone/ledgers" ? "nothing" : before5(a));
+  await comeBack(true);
+  store.keepHeld({ ...join({ seq: 0, ledger: fresh("alone-06") }, K("q")) });
+  eq(store.everyHeld().length, 1, "wiped, and the spare can't be reached: only what is started now");
+  answer = before5;
+  await comeBack();
+  eq(store.everyHeld().map((h) => h.server.id).sort(), ["alone-01", "alone-02", "alone-03", "alone-04", "alone-06"], "the next time it can: the old ones are back beside it");
+  await comeBack();
+  eq(said(), [], "and that is that for today");
+
+  // Back by the link in the group chat, on a phone that was cleared, as most come back. Its ledger is read with the
+  // link's key, which says nothing about who they are; the spare knows.
+  onServer("alone-07", K("g"), K("G"));
+  spare = [{ id: "alone-07", key: K("g"), owner: K("G"), me: "w", at: ++at }, ...spare];
+  const known = () => [store.meOf("alone-07"), store.heldOf("alone-07")?.owner === K("G"), inSpare("alone-07")?.me, inSpare("alone-07")?.owner === K("G")];
+  const clear = () => {
+    storage.map.clear();
+    store.write("none", (h) => h);
+    syncing.setAccount(null);
+  };
+  clear();
+  await syncing.joinLedger("alone-07", K("g"));
+  const alone = [store.meOf("alone-07"), store.heldOf("alone-07")?.owner];
+  syncing.setAccount(null, true);
+  await settle();
+  await settle();
+  eq([alone, known()], [[undefined, undefined], ["w", true, "w", true]], "the ledger read first, the spare after it: they are who they were, its owner still is, and the spare goes on saying so");
+  spare = spare.map((m) => (m.id === "alone-07" ? { ...m, me: "s" } : m));
+  clear();
+  const before6 = answer;
+  answer = (a) => (a.method === "GET" && a.path.startsWith("/split/api/ledgers/") && !a.path.endsWith("/alone-07") ? "hangs" : before6(a));
+  syncing.setAccount(null, true);
+  await settle();
+  eq(store.everyHeld().length, 0, "(the spare has answered, and the first of its ledgers is slow in coming)");
+  await syncing.joinLedger("alone-07", K("g"));
+  eq([store.meOf("alone-07"), store.heldOf("alone-07")?.owner === K("G")], ["s", true], "the spare first, the ledger after it: known the moment the phone holds it");
+  await settle();
+  eq(known(), ["s", true, "s", true], "and the spare is told nothing less than it knew");
+  answer = before6;
+  // (each of those that were slow is given up on in its turn, and comes the next time)
+  for (let i = 0; i < 8; i++) {
+    pass(15_000);
+    await settle();
+  }
+  await comeBack();
+  await comeBack();
+  eq([store.everyHeld().length, said()], [6, []], "all of it here again");
+  await syncing.removeLedger("alone-07");
+  await settle();
+
+  // once a day, what the phone has and the spare hasn't goes there; nothing goes the other way
+  onServer("alone-05", K("x"));
+  store.keepHeld({ ...join({ seq: 0, ledger: fresh("alone-05") }, K("x")) });
+  store.keepHeld({ ...join({ seq: 0, ledger: fresh("others-99") }, K("y")), acct: "u2" });
+  spare = [...spare.filter((m) => m.id !== "alone-02"), { id: "elsewhere", key: K("z"), at: 1 }];
+  const clock = Date.now;
+  Date.now = () => clock() + 86_400_000;
+  await comeBack();
+  eq([said(), !!inSpare("alone-05"), inSpare("alone-02")?.me, inSpare("others-99"), store.heldOf("elsewhere")], [["GET phone/ledgers", "PUT phone/ledgers/alone-05", "PUT phone/ledgers/alone-02"], true, "w", undefined, null],
+    "the next day: what the spare lacks goes there, and only that; an account's ledger doesn't, and what the spare has besides isn't put on the phone");
+  Date.now = clock;
+
+  // an account's ledger, still on this phone out of sight, isn't the phone's own; and a sign-in is never sent about the ones that are
+  storage.setItem(net.SESSION_KEY, SESSION.u1);
+  asked.length = 0;
+  syncing.iAm("others-99", "s");
+  syncing.iAm("alone-05", "w");
+  await settle();
+  eq(asked.map((a) => [a.path.replace("/split/api/", ""), a.auth]), [["phone/ledgers/alone-05", undefined]], "who they are in an account's ledger isn't told to the spare; in the phone's own it is, with nothing said of any account");
+  storage.removeItem(net.SESSION_KEY);
+
+  // one at a time: the first answer is what gives a phone its cookie
+  asked.length = 0;
+  const quick = answer;
+  answer = (a) => (a.path.endsWith("phone/ledgers/alone-05") ? "hangs" : quick(a));
+  syncing.iAm("alone-05", "s");
+  syncing.iAm("alone-04", "w");
+  await settle();
+  eq(spareSaid(), ["PUT phone/ledgers/alone-05"], "one that hasn't been answered holds the next one back");
+  pass(15_000);
+  await settle();
+  eq([spareSaid(), inSpare("alone-04")?.me], [["PUT phone/ledgers/alone-05", "PUT phone/ledgers/alone-04"], "w"], "given up on, the next one goes");
+  answer = quick;
+
+  // taken off this phone
+  asked.length = 0;
+  ok(await syncing.removeLedger("alone-04"), "a ledger taken off this phone, nobody signed in");
+  await settle();
+  eq([said(), inSpare("alone-04"), store.heldOf("alone-04"), ledgers.has("alone-04")], [["DELETE phone/ledgers/alone-04"], undefined, null, true], "comes off its spare too; the ledger stays for the others");
+
+  // someone signs in: the phone's own are the account's from then on
+  asked.length = 0;
+  signIn("u2");
+  await settle();
+  await settle();
+  eq([["alone-01", "alone-02", "alone-03", "alone-05"].map((id) => store.heldOf(id)?.acct), listOf("u2").find((m) => m.id === "alone-01")?.owner === keys.owner, spareSaid()], [["u2", "u2", "u2", "u2"], true, []], "signed in: this phone's own go to the account, owner's keys and all (and the server takes them off the spare as it keeps them there)");
+  asked.length = 0;
+  syncing.iAm("alone-01", "w");
+  await settle();
+  eq(said(), ["PUT me/ledgers/alone-01"], "and from then on it is the account that is told, not the spare");
+  signIn(null);
   leave();
   pass(0);
 }
@@ -908,6 +1127,27 @@ const { net } = await import("../src/split/net");
   asked.length = 0;
   eq([await syncing.recordOf("rec-2"), asked.length], [[], 0], "a ledger not on the server yet: nothing to ask for, and nothing there");
   eq(await syncing.recordOf("not-on-this-phone"), null, "and none for a ledger this phone doesn't hold");
+}
+
+// ---------- 6b. a receipt read: whose it is to ask ----------
+{
+  const store = await import("../src/split/store");
+  const syncing = await import("../src/split/syncing");
+  const K = "q".repeat(43);
+  store.keepHeld(join({ seq: 1, ledger: fresh("read-1") }, K));
+  const said: Answer[] = [];
+  answer = () => said.shift() ?? { status: 404, json: { error: "notfound" } };
+  const read = { total: "42.50", currency: "CAD", merchant: "Tim Hortons", tip: null, tax: null, date: null, place: null, payment: null };
+  said.push({ status: 403, json: { error: "member" } });
+  eq([await syncing.readPhoto("read-1", "f".repeat(22)), syncing.readingOn("read-1")], ["member", true], "not a member's to have read: said so, and asked again for the next one (they may be one by then)");
+  said.push({ status: 200, json: { read } });
+  eq(((await syncing.readPhoto("read-1", "f".repeat(22))) as { total?: string } | null)?.total, "42.50", "and then it is read");
+  said.push({ status: 403, json: { error: "member" } });
+  eq(await syncing.readItems("read-1", "f".repeat(22)), "member", "its lines the same");
+  said.push({ status: 503, json: { error: "down" } });
+  eq([await syncing.readPhoto("read-1", "f".repeat(22)), syncing.readingOn("read-1")], [null, true], "nobody could say who is one: nothing read this time, and nobody is told they aren't");
+  said.push({ status: 429, json: { error: "budget" } });
+  eq([await syncing.readPhoto("read-1", "f".repeat(22)), syncing.readingOn("read-1"), await syncing.readPhoto("read-1", "f".repeat(22)), said.length], ["off", false, "off", 0], "the month's money spent: not asked again on this page");
 }
 
 // ---------- 7. the 结清图: when it was made, kept beside the ledger ----------
@@ -1153,6 +1393,7 @@ const { net } = await import("../src/split/net");
   eq([none?.merchant, none?.place, none?.payment, none?.total], [null, null, null, "20.00"], "nothing in them, or not words: none of them (the total still stands)");
   const refusals: [Answer, unknown][] = [
     [{ status: 403, json: { error: "off" } }, { status: 403, error: "off" }],
+    [{ status: 403, json: { error: "member" } }, { status: 403, error: "member" }],
     [{ status: 429, json: { error: "budget" } }, { status: 429, error: "budget" }],
     [{ status: 429, json: { error: "limit" } }, { status: 429, error: "limit" }],
     [{ status: 401, json: { error: "signin" } }, { status: 401, error: "signin" }],

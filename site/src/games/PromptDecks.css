@@ -1,64 +1,175 @@
 /*
- * 我从来没有 on one phone (PromptDecks.tsx). The deck and its cards, shared with the online
- * screen, are in PromptCard.css; this is only what the one-phone screen does.
+ * 我从来没有 on one phone (PromptDecks.tsx): the card in whatever room the bars and the faces leave it,
+ * and the faces under it. The cards themselves are in PromptCard.css, the faces in PromptPeople.css.
  */
-
-/* the card on top is thrown sideways for the next one: the page still scrolls and zooms under it
-   (motion's drag would allow only scrolling) */
-.pd-swipe {
-  touch-action: pan-y pinch-zoom !important;
-  cursor: grab;
+.pd-table {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+  /* the toy stands out over the card's top edge */
+  padding-top: var(--space-3);
 }
-.pd-swipe:active {
+/* (and it takes all of that room: GameShell.css's two springs, which hold a small game in the middle, are off) */
+.game-screen > .game-body.game-body:has(> .pd-table)::before,
+.game-screen > .game-body.game-body:has(> .pd-table)::after {
+  content: none;
+}
+.pd-table > .pd-deck {
+  flex: 1 1 0;
+  min-height: 130px;
+  max-height: 640px;
+  margin-block: auto var(--space-4);
+}
+.pd-side {
+  flex: none;
+  display: grid;
+  gap: var(--space-1);
+  margin-bottom: auto;
+}
+/* (a tablet lying on the table: the faces are tapped from every side, so they come up with it) */
+@media (min-width: 700px) and (min-height: 960px) {
+  .pd-side {
+    zoom: 1.45;
+  }
+}
+/* (the faces come down close to the buttons: the room is for the card) */
+.game-body:has(> .pd-table) + .game-foot {
+  margin-top: var(--space-2);
+}
+
+/* ---------- a card in the hand (Layer) ---------- */
+.pd-layer {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r-sheet);
+  will-change: transform;
+}
+.pd-layer.is-up {
+  cursor: grab;
+  /* the page still scrolls and zooms under it (motion's drag would allow only scrolling) */
+  touch-action: pan-y pinch-zoom !important;
+}
+.pd-layer.is-up:active {
   cursor: grabbing;
 }
-
-/* picking who drinks (谁做过, 指完了): the card steps back to a strip under the switches, so every
-   name sits above the bottom buttons. A phone held sideways keeps its card on the left. */
-@media not all and (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
-  .pd-deck .pd-card,
-  .pd-deck .pd-face {
-    transition:
-      min-height var(--dur-enter) var(--ease-out),
-      padding var(--dur-enter) var(--ease-out);
-  }
-  .pd-deck.is-compact {
-    margin-bottom: 0;
-  }
-  .pd-deck.is-compact .pd-under,
-  .pd-deck.is-compact .pd-other,
-  .pd-deck.is-compact .pd-pip {
-    display: none;
-  }
-  .pd-deck.is-compact .pd-card,
-  .pd-deck.is-compact .pd-face {
-    min-height: 0;
-  }
-  .pd-deck.is-compact .pd-face {
-    padding: var(--space-4) var(--space-6);
-    gap: var(--space-1);
-  }
-  .pd-deck.is-compact .pd-text.is-short {
-    font-size: var(--text-xl);
-  }
+.pd-layer:not(.is-up) {
+  pointer-events: none;
+}
+.pd-shade,
+.pd-glare {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.pd-shade {
+  background: var(--night);
+}
+/* the light it catches where it's held */
+.pd-glare > i {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 110cqmax;
+  aspect-ratio: 1;
+  margin: -55cqmax 0 0 -55cqmax;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--color-paper) 34%, transparent), transparent 72%);
 }
 
-/* 数手指: a shorter card leaves room under it for everyone's fingers */
-.pd-stage.has-hands .pd-deck {
-  --pd-card-h: 216px;
+/* ---------- what to do now, and the way back ---------- */
+.pd-ask {
+  display: grid;
+  grid-template-columns: var(--tap) minmax(0, 1fr) var(--tap);
+  align-items: center;
+  min-height: var(--tap);
 }
-.pd-stage.has-hands .pd-face {
-  padding-block: var(--space-6);
+.pd-ask > p {
+  margin: 0;
+  color: var(--color-text-2);
+  font-size: var(--text-md);
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+  text-wrap: balance;
+}
+.pd-ask > p.is-said {
+  color: var(--color-text);
+}
+.pd-undo {
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-surface) 82%, transparent);
+  color: var(--color-text);
+  transition:
+    opacity var(--dur-enter) var(--ease-out),
+    scale var(--dur-exit) var(--ease-out);
+}
+.pd-undo:disabled {
+  opacity: 0;
+}
+.pd-undo:active {
+  scale: 0.9;
 }
 
-/* a short screen keeps the card, the switches and the buttons in view */
-@media (max-height: 640px) {
-  .pd-stage .pd-deck {
-    --pd-card-h: 216px;
-  }
-  .pd-stage .pd-face {
-    padding: var(--space-6) var(--space-6);
-  }
+/* (in the setup sheet) */
+.pd-more-toy {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+}
+
+/* ---------- the two buttons: the one on the left goes when there's nothing to count ---------- */
+.game-actions > .pd-aside {
+  flex: 1 1 0;
+  display: flex;
+  min-width: 0;
+  transition:
+    flex-grow var(--dur-enter) var(--ease-out),
+    margin var(--dur-enter) var(--ease-out),
+    opacity var(--dur-exit) var(--ease-out);
+}
+.game-actions > .pd-aside.is-away {
+  flex-grow: 0.0001;
+  margin-inline-end: calc(-1 * var(--space-3));
+  overflow: hidden;
+  opacity: 0;
+}
+.pd-aside > .btn {
+  flex: 1;
+  min-width: 0;
+  gap: var(--space-1);
+  padding-inline: var(--space-2);
+  white-space: nowrap;
+}
+.pd-aside > .btn img {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  margin-inline-start: -4px;
+  object-fit: contain;
+}
+.game-actions > .pd-main {
+  flex: 1.2 1 0;
+  gap: var(--space-2);
+  /* (what it does and its color change together, at once: green fading into red goes through brown) */
+  transition-property: transform;
+}
+.pd-main-do {
+  flex: none;
+}
+.pd-main-who {
+  min-width: 0;
+  overflow: hidden;
+  opacity: 0.82;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* ---------- 3·2·1: the whole screen counts down, then everyone answers at once ---------- */
@@ -69,80 +180,55 @@
   display: grid;
   place-items: center;
   border: 0;
-  background: color-mix(in oklab, var(--color-bg) 84%, transparent);
-  backdrop-filter: blur(var(--space-2));
-  -webkit-backdrop-filter: blur(var(--space-2));
+  background: color-mix(in oklab, var(--color-bg) 86%, transparent);
   font: inherit;
   cursor: pointer;
 }
-.pd-count-n {
+.pd-count-beat {
   grid-area: 1 / 1;
+  display: grid;
+  justify-items: center;
+  max-width: 92vw;
+}
+.pd-count-beat img {
+  width: min(66vw, 44dvh, 380px);
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+  filter: drop-shadow(0 0 48px color-mix(in oklab, var(--gel) 45%, transparent));
+}
+.pd-count-beat b {
+  margin-top: calc(-1 * var(--space-4));
   color: var(--gel);
   font-family: var(--font-display);
-  font-size: calc(var(--text-4xl) * 2.5);
+  font-size: calc(var(--text-4xl) * 1.4);
   font-weight: 800;
-  line-height: var(--leading-tight);
-  text-shadow: 0 0 var(--space-12) color-mix(in oklab, var(--gel) 55%, transparent);
+  line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 /* the last word: the drink (or the point) everyone does at once */
-.pd-count-n.is-go {
-  max-width: 90vw;
+.pd-count-beat.is-go b {
+  margin-top: 0;
   color: var(--stop);
   font-size: var(--text-3xl);
+  line-height: var(--leading-tight);
   text-align: center;
-  text-shadow: 0 0 var(--space-12) color-mix(in oklab, var(--stop) 55%, transparent);
 }
 
-/* ---------- 颁奖: the titles once a game of 数手指 is over ---------- */
-.pd-awards {
-  padding: var(--space-4);
-  border-radius: var(--r-panel);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-flat);
-}
-.pd-awards-title {
-  margin: 0;
-  color: var(--gel);
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
-  font-weight: 800;
-}
-/* the titles stand like a wall of little trophies, two to a row, and come up one after another */
-.pd-awards .pd-recap {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-  margin-top: var(--space-3);
-}
-.pd-awards .pd-recap li {
-  align-content: start;
-  padding: var(--space-3);
-  border-radius: var(--r-tile);
-  background: var(--color-raised);
-  animation: pd-award-in var(--dur-enter) var(--ease-pop) both;
-  animation-delay: calc(var(--i, 0) * var(--dur-exit));
-}
-.pd-awards .pd-recap-title {
-  color: var(--gel);
-  font-weight: 700;
-}
-.pd-awards .pd-recap-n {
-  display: block;
-  font-size: var(--text-sm);
-}
-@keyframes pd-award-in {
-  from {
-    opacity: 0;
-    transform: translateY(var(--space-3)) scale(0.92);
+@media (max-height: 600px) {
+  .pd-table {
+    gap: var(--space-1);
+  }
+  .pd-ask {
+    min-height: 38px;
+  }
+  .pd-ask > p {
+    font-size: var(--text-sm);
   }
 }
+
 @media (prefers-reduced-motion: reduce) {
-  .pd-awards .pd-recap li {
-    animation-name: pd-award-fade;
-  }
-  @keyframes pd-award-fade {
-    from {
-      opacity: 0;
-    }
+  .pd-undo:active {
+    scale: none;
   }
 }

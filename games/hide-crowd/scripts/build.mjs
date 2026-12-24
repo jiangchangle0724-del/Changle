@@ -3,11 +3,15 @@
 //   starts), app.css (fonts, changle.ca's tokens, the game's styles), fonts/, art/, licences.txt.
 //   node scripts/build.mjs           build once
 //   node scripts/build.mjs --watch   rebuild on change
+//   node scripts/build.mjs --maps    with maps back to the source beside the scripts (scripts/where.mjs; never published)
 import * as esbuild from "esbuild";
 import { createHash } from "node:crypto";
 import { cp, copyFile, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { pageHeaders } from "../../../site/scripts/headers.mjs";
+import { turnable } from "./turn-css.mjs";
 
 const watch = process.argv.includes("--watch");
+const maps = process.argv.includes("--maps");
 const out = "dist/client/hide";
 await rm("dist/client", { recursive: true, force: true });
 await mkdir(out, { recursive: true });
@@ -30,13 +34,20 @@ for (const entry of await readdir("src/client/art", { recursive: true, withFileT
 const fontMarks = Object.fromEntries(await Promise.all(fonts.map(async (font) => [font, await mark(`src/client/fonts/${font}`)])));
 const markFonts = (text) => fonts.reduce((so, font) => so.replaceAll(`fonts/${font}`, `fonts/${font}?v=${fontMarks[font]}`), text);
 const FOR_GOOD = "  Cache-Control: public, max-age=31536000, immutable\n";
-await writeFile("dist/client/_headers", ["/hide/art/*", "/hide/fonts/*", "/hide/parts/*"].map((path) => `${path}\n${FOR_GOOD}`).join("\n"));
-
+// (a page that walks itself, for the pictures from Apple's iPhone simulator: scripts/ios-look.mjs; never online)
+const look = process.env.LOOK === "1";
+if (look) await copyFile("scripts/ios-look-page.js", `${out}/look.js`);
+const html = (await readFile("src/client/index.html", "utf8")).replace("  </body>", look ? '    <script src="/hide/look.js"></script>\n  </body>' : "  </body>");
 // app.html, not index.html: the bare /hide leads to the game's card on changle.ca, which the Worker
 // decides, so no file may answer it first.
-await writeFile(`${out}/app.html`, markFonts(await readFile("src/client/index.html", "utf8")).replace("art/share.jpg", `art/share.jpg?v=${artMarks["share.jpg"]}`));
+await writeFile(`${out}/app.html`, markFonts(html).replace("art/share.jpg", `art/share.jpg?v=${artMarks["share.jpg"]}`));
+// What the page says of itself to a browser (site/scripts/headers.mjs): its own scripts only, and
+// WebAssembly for the 3D models' decoder.
+const said = pageHeaders("/hide/*", { pages: [await readFile(`${out}/app.html`, "utf8")], more: { "script-src": ["'wasm-unsafe-eval'"] } });
+await writeFile("dist/client/_headers", ["/hide/art/*", "/hide/fonts/*", "/hide/parts/*"].map((path) => `${path}\n${FOR_GOOD}`).join("\n") + said);
+// (the site's tokens have a few sizes by the screen's width: by the picture's, here)
 const css = async () =>
-  markFonts(await readFile("src/client/fonts/fonts.css", "utf8")) + "\n" + (await readFile("src/client/tokens.css", "utf8")) + "\n" + (await readFile("src/client/styles.css", "utf8"));
+  markFonts(await readFile("src/client/fonts/fonts.css", "utf8")) + "\n" + (await readFile("src/client/tokens.css", "utf8")).replace(/([\d.]+)vw\b/g, "calc($1 * var(--vw))") + "\n" + turnable(await readFile("src/client/styles.css", "utf8"));
 await writeFile(`${out}/app.css`, await css());
 
 // Third-party licences in full: the bundles carry no comments, so the texts ship beside them.
@@ -75,6 +86,9 @@ for (const [name, url, file] of THIRD_PARTY) {
 }
 await writeFile(`${out}/licences.txt`, licences);
 
+/** the commit: a page that breaks says which one it was built from (src/client/oops.ts) */
+const BUILD = (process.env.WORKERS_CI_COMMIT_SHA ?? process.env.GITHUB_SHA ?? "").slice(0, 8) || "here";
+
 const context = await esbuild.context({
   entryPoints: { app: "src/client/main.tsx" },
   outdir: out,
@@ -83,9 +97,9 @@ const context = await esbuild.context({
   splitting: true,
   format: "esm",
   chunkNames: "parts/[name]-[hash]",
-  define: { ART_MARKS: JSON.stringify(artMarks) },
+  define: { ART_MARKS: JSON.stringify(artMarks), BUILD: JSON.stringify(BUILD) },
   minify: !watch,
-  sourcemap: watch ? "inline" : false,
+  sourcemap: watch ? "inline" : maps ? "external" : false,
   target: ["es2020", "chrome80", "safari14.1"],
   jsx: "automatic",
   jsxImportSource: "preact",

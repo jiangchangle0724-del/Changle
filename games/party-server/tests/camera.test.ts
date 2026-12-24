@@ -4,11 +4,13 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { Euler, Object3D, Quaternion, Vector3 } from "three";
 import type { Difficulty } from "../../party-base/src/index";
-import { coachBody, coachJoints, coachLandmarks, likeness, liveJoints, offParts, playerBody, raised, type Landmark } from "../src/client/camera/body";
+import { HIGH, coachBody, coachJoints, coachLandmarks, likeness, liveJoints, offParts, oneUp, playerBody, raised, type Landmark } from "../src/client/camera/body";
 import { ALIKE, CameraJudge, decidedAfter, targetOf } from "../src/client/camera/match";
 import { poseOf, type Doing } from "../src/client/coach/moves";
 import { BASE, type Pose } from "../src/client/coach/pose";
 import { ANKLE_Y, CHEST_Y, HIP_W, HIP_Y, SHOULDER_W, SHOULDER_Y, SPINE_Y } from "../src/client/coach/sizes";
+import { ROUTINES } from "../src/shared/catalog";
+import { SONGS } from "../src/shared/songs";
 import { buildShow, planRun, runEnd, spotAt, type RunBeat } from "../src/shared/show";
 import { BeatJudge, ratingOf, type Verdict } from "../src/shared/taps";
 
@@ -116,7 +118,7 @@ const near = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0]! - 
 describe("camera: bodies", () => {
   it("the coach's joints are where its rig puts them", () => {
     let n = 0;
-    for (const id of ["yangge-twist", "grapevine-turn", "squat-reach", "heel-tap", "side-lunge-punch", "kemusan-hand-twirl"]) {
+    for (const id of ["yangge-twist", "grapevine-turn", "jazz-box", "heel-tap", "charleston", "kemusan-hand-twirl"]) {
       for (let q = 0; q < 8; q += 0.75) {
         const pose = poseOf({ kind: "move", id }, q, 0);
         const mine = coachJoints(pose);
@@ -135,7 +137,7 @@ describe("camera: bodies", () => {
 
 
   it("a camera's landmarks of the coach give back the coach's body", () => {
-    for (const id of ["raise-arms", "side-step-touch", "step-knee-lift", "squat-reach", "alternating-reach"]) {
+    for (const id of ["raise-roof", "side-step-touch", "step-knee-lift", "leg-curl", "disco-fever"]) {
       for (const p of [0, 1, 2, 3]) {
         const pose = poseOf({ kind: "move", id }, p, 0);
         const seen = playerBody(coachLandmarks(pose))!;
@@ -146,10 +148,10 @@ describe("camera: bodies", () => {
 
   it("left for right is not the move: the coach is a mirror", () => {
     // (one arm up, the other down: a player lifting the wrong one)
-    const pose = poseOf({ kind: "move", id: "alternating-reach" }, 0, 0);
+    const pose = poseOf({ kind: "move", id: "disco-fever" }, 0, 0);
     let lm = coachLandmarks(pose).map((l) => ({ ...l, x: -l.x }));
     for (const [a, c] of SWAP) [lm[a], lm[c]] = [lm[c]!, lm[a]!];
-    const { weight } = targetOf({ move: { id: "alternating-reach" } as RunBeat["move"], count: 1 });
+    const { weight } = targetOf({ move: { id: "disco-fever" } as RunBeat["move"], count: 1 });
     const right = likeness(playerBody(coachLandmarks(pose))!, coachBody(pose), weight);
     const wrong = likeness(playerBody(lm)!, coachBody(pose), weight);
     assert.ok(right > 0.99 && wrong < ALIKE.easy, `right ${right.toFixed(2)}, wrong ${wrong.toFixed(2)}`);
@@ -163,10 +165,10 @@ describe("camera: bodies", () => {
 
   it("a move's weights favour the parts it moves", () => {
     const { weight: steps } = targetOf({ move: { id: "side-step-touch" } as RunBeat["move"], count: 1 });
-    const { weight: arms } = targetOf({ move: { id: "raise-arms" } as RunBeat["move"], count: 1 });
+    const { weight: arms } = targetOf({ move: { id: "side-wave" } as RunBeat["move"], count: 1 });
     // (PARTS: the arms 0 to 3, the legs 4 to 7)
     assert.ok(steps[5]! > arms[5]!, "shins count more in a step");
-    assert.ok(arms[0]! > arms[5]!, "upper arms more than shins in raise-arms");
+    assert.ok(arms[0]! > arms[5]!, "upper arms more than shins in side-wave");
   });
 });
 
@@ -174,7 +176,7 @@ describe("camera: on the TV", () => {
   it("a player's joints for the TV: the coach's size, on the floor, right on the TV's right", () => {
     const sizes: number[][] = [];
     for (const scale of [1, 0.6]) {
-      const lm = coachLandmarks(poseOf({ kind: "move", id: "raise-arms" }, 0, 0)).map((l) => ({ ...l, x: l.x * scale, y: l.y * scale, z: l.z * scale }));
+      const lm = coachLandmarks(poseOf({ kind: "move", id: "side-wave" }, 0, 0)).map((l) => ({ ...l, x: l.x * scale, y: l.y * scale, z: l.z * scale }));
       const j = liveJoints(lm)!;
       assert.equal(j.length, 30);
       assert.ok(j.every((n) => Number.isInteger(n)));
@@ -183,7 +185,7 @@ describe("camera: on the TV", () => {
       assert.ok(Math.abs(Math.min(j[23]!, j[25]!) - 7.5) <= 0.5, "the lower ankle at the coach's ankle height");
       assert.ok(j[1]! > j[3]!, "the head over the shoulders");
       assert.ok(j[15]! > 60 && j[15]! < 95, `the hips at a person's height (${j[15]})`);
-      assert.ok(j[11]! > j[1]!, "the wrists over the head in raise-arms");
+      assert.ok(j[11]! > j[1]!, "the wrists over the head in side-wave");
       sizes.push(j);
     }
     assert.deepEqual(sizes[0], sizes[1], "a child the same size as a grown-up");
@@ -192,8 +194,8 @@ describe("camera: on the TV", () => {
   });
 
   it("the parts got wrong: the wrong arm for a one-arm move, nothing for the right one", () => {
-    const pose = poseOf({ kind: "move", id: "alternating-reach" }, 0, 0);
-    const { weight } = targetOf({ move: { id: "alternating-reach" } as RunBeat["move"], count: 1 });
+    const pose = poseOf({ kind: "move", id: "disco-fever" }, 0, 0);
+    const { weight } = targetOf({ move: { id: "disco-fever" } as RunBeat["move"], count: 1 });
     let lm = coachLandmarks(pose).map((l) => ({ ...l, x: -l.x }));
     for (const [a, c] of SWAP) [lm[a], lm[c]] = [lm[c]!, lm[a]!];
     assert.equal(offParts(playerBody(coachLandmarks(pose))!, coachBody(pose), weight), 0);
@@ -235,10 +237,20 @@ describe("camera: a dance", () => {
     const still = dance({ still: true });
     // (a shaky picture of someone standing still: its shake isn't dancing)
     const shaky = dance({ still: true, noise: 0.025 });
-    const wrong = dance({ wrong: { kind: "move", id: "squat-reach" } });
-    assert.ok(still.moved <= 0.35, `still ${JSON.stringify(still)}`);
-    assert.ok(shaky.moved <= 0.35, `shaky ${JSON.stringify(shaky)}`);
+    const wrong = dance({ wrong: { kind: "move", id: "floss" } });
+    assert.ok(still.moved <= 0.05, `still ${JSON.stringify(still)}`);
+    assert.ok(shaky.moved <= 0.05, `shaky ${JSON.stringify(shaky)}`);
     assert.ok(wrong.moved <= 0.45, `wrong ${JSON.stringify(wrong)}`);
+  });
+
+  it("standing still, in a shaky picture too, is nothing in any dance there is", () => {
+    // (until 2026-12-23 it looked at the beat alone: three quarters of Gee's beats look like somebody standing)
+    const seen: string[] = [];
+    for (const d of [...ROUTINES, ...SONGS]) {
+      const r = dance({ still: true, noise: 0.025 }, d.difficulty, 15, d.id);
+      if (r.moved > 0.08) seen.push(`${d.id}: ${(100 * r.moved).toFixed(0)}%`);
+    }
+    assert.deepEqual(seen, []);
   });
 
   it("nobody in the picture: every beat missed", () => {
@@ -253,22 +265,47 @@ describe("camera: a dance", () => {
   });
 });
 
-describe("the sign to start (one phone by itself)", () => {
+describe("the signs (one phone by itself)", () => {
   const pose = (id: string, p: number) => coachLandmarks(poseOf({ kind: "move", id }, p, 0));
   it("is both hands over the head", () => {
     // (arms going up: at some point of the 8-count both are over the head)
-    const at = Array.from({ length: 32 }, (_, i) => raised(pose("raise-arms", i / 4)));
+    const at = Array.from({ length: 32 }, (_, i) => raised(pose("step-knee-lift", i / 4)));
     assert.ok(at.includes(true) && at.includes(false));
   });
   it("isn't standing, clapping or one hand up", () => {
     assert.equal(raised(coachLandmarks(BASE)), false);
     for (let p = 0; p < 8; p += 0.25) {
-      assert.equal(raised(pose("clap-2x", p)), false, `clap at ${p}`);
+      assert.equal(raised(pose("march-clap", p)), false, `clap at ${p}`);
       assert.equal(raised(pose("horse-lasso", p)), false, `lasso at ${p}`);
     }
   });
   it("needs both wrists in sight", () => {
-    const up = Array.from({ length: 32 }, (_, i) => pose("raise-arms", i / 4)).find(raised)!;
+    const up = Array.from({ length: 32 }, (_, i) => pose("step-knee-lift", i / 4)).find(raised)!;
     assert.equal(raised(up.map((l, i) => (i === 15 ? { ...l, visibility: 0.1 } : l))), false);
+  });
+
+  // (a standing player with these wrists and elbows, in the picture's own measure: the neck at 0, the nose a head over it)
+  const standing = coachLandmarks(BASE);
+  const neck = (standing[11]!.y + standing[12]!.y) / 2;
+  const head = neck - standing[0]!.y;
+  const holding = (at: Record<number, number>) => standing.map((l, i) => (at[i] === undefined ? l : { ...l, y: neck - at[i]! * head }));
+  it("one hand straight up is the sign for the next song, either hand", () => {
+    assert.equal(oneUp(holding({ 15: 2.8, 13: 1.4, 16: -2.5 })), true);
+    assert.equal(oneUp(holding({ 16: 2.8, 14: 1.4, 15: -2.5 })), true);
+  });
+  it("but not both, nor none, nor a hand at the brow, nor the other one up at the shoulder", () => {
+    assert.equal(oneUp(holding({ 15: 2.8, 13: 1.4, 16: 2.8, 14: 1.4 })), false);
+    assert.equal(oneUp(standing), false);
+    assert.equal(oneUp(holding({ 15: 1.4, 13: 0.4 })), false);
+    assert.equal(oneUp(holding({ 15: 2.8, 13: 1.4, 16: 0 })), false);
+  });
+  it("hands on the head to catch a breath start no dance over", () => {
+    const resting = holding({ 15: 1.6, 13: 1.1, 16: 1.6, 14: 1.1 });
+    assert.equal(raised(resting), true);
+    assert.equal(raised(resting, HIGH), false);
+    assert.equal(raised(holding({ 15: 2.8, 13: 1.4, 16: 2.8, 14: 1.4 }), HIGH), true);
+  });
+  it("neither sign is ever the other", () => {
+    for (const id of ["step-knee-lift", "horse-lasso", "march-clap", "horse-cross"]) for (let p = 0; p < 8; p += 0.125) assert.ok(!(oneUp(pose(id, p)) && raised(pose(id, p))), `${id} at ${p}`);
   });
 });

@@ -1,6 +1,6 @@
 // What phones and the server say to each other.
-import { PLANNED_FROM, canGo, check, closingTime, bearingDegrees, cuisinesOf, distanceMeters, doorOf, estimateWait, fitFor, lastOrderAt, openingTime, reachOf, reasonsFor, travelMinutes, vancouverClock } from "../engine";
-import type { Ballot, Center, Concern, CuisineId, Door, FitWhy, Lang, Limits, Mood, MoodPick, OccasionId, Off, Place, RangeId, Rating, Reason, WaitEstimate, Warning } from "../engine";
+import { PLANNED_FROM, canGo, check, closingTime, bearingDegrees, cuisinesOf, distanceMeters, doorOf, estimateWait, fitFor, has, lastOrderAt, openingTime, reachOf, reasonsFor, travelMinutes, vancouverClock } from "../engine";
+import type { Ballot, Center, Concern, CuisineId, Door, FitWhy, HasId, Lang, Limits, Mood, MoodPick, OccasionId, Off, Place, RangeId, Rating, Reason, WaitEstimate, Warning } from "../engine";
 
 export type { Lang };
 
@@ -12,7 +12,7 @@ export type { Lang };
 export const TIMING = {
   /** The tie-break spinner. */
   spin: 4_500,
-  /** Rooms stay this long after the last activity, so people can rate the meal. */
+  /** Rooms stay this long after the last activity, and after the meal if it was planned, so people can rate it. */
   roomTtl: 3 * 24 * 3600_000,
   /**
    * A phone that drops off (someone opens the map app or locks the screen) still counts as at the
@@ -62,6 +62,11 @@ export type ClientMsg =
    * stay, everyone's votes are cleared. It counts toward the table's searches (MAX_SEARCHES).
    */
   | { t: "research"; range: RangeId }
+  /**
+   * Host, in round 2 (接着找, Steve 2026-12-22): Google had more of what they want than one search brings.
+   * More of it, on the end of the list; the votes stay. It counts toward the table's searches.
+   */
+  | { t: "dig" }
   /**
    * Anyone at the table, in round 2, once everyone there ticked the same place and nobody vetoed
    * it (RoomView.match; Steve, 2026-11-26): that's where they eat, without waiting for the rest of
@@ -191,6 +196,8 @@ export interface CardView {
   reasons: Reason[];
   /** For the occasion and the meal: what makes it suit them ("fits" in reasons), or why it plainly doesn't. */
   fit?: { why: FitWhy[]; off?: Off };
+  /** What the line asked of the place, and it has (好停车: has.ts). */
+  has?: HasId[];
 }
 
 const soon = (t: number | undefined, from: number) => (t !== undefined && t - from < 24 * 3600_000 ? t : undefined);
@@ -208,6 +215,8 @@ export interface CardContext {
   at?: number;
   /** What the meal is for: a card says when a place suits it. */
   occasion?: OccasionId;
+  /** What the line asked of the place (has.ts). */
+  has?: readonly HasId[];
   /** One person at the table: nobody has to be told that someone wants this. */
   alone?: boolean;
 }
@@ -220,9 +229,10 @@ export function cardView(p: Place, rank: number, ctx: CardContext, extra: Partia
   const liked = extra.liked ?? [];
   const at = ctx.at !== undefined && ctx.at - ctx.now >= PLANNED_FROM ? ctx.at : undefined;
   // The week's opening hours stay on the server: the card says what they mean for this meal.
-  const { hours: _hours, opensNext: _next, asked: _asked, ...place } = p;
+  const { hours: _hours, hoursTo: _to, week: _week, opensNext: _next, asked: _asked, ...place } = p;
   const reach = reachOf(ctx.center, ctx.range);
   const door = doorOf(p, ctx.now, at);
+  const got = (ctx.has ?? []).filter((id) => has(p, id));
   return {
     place,
     rank,
@@ -247,6 +257,7 @@ export function cardView(p: Place, rank: number, ctx: CardContext, extra: Partia
     cuisines: [...liked, ...cuisinesOf(p).filter((c) => !liked.includes(c))].slice(0, 2),
     reasons: extra.reasons ?? reasonsFor(p, { limits: ctx.limits, center: ctx.center, range: ctx.range, liked: likes > 0 && !ctx.alone, occasion: ctx.occasion, now: ctx.now, at }),
     ...fitView(p, ctx, at),
+    ...(got.length ? { has: got } : {}),
   };
 }
 
@@ -279,12 +290,16 @@ export interface RoomView {
   area: string | null;
   /** The food in the line that opened the table, in its own words ("酸菜鱼"). */
   words: string | null;
+  /** What it asked of the place beyond the food (好停车: has.ts): the places that have it come first, and say so. */
+  has: HasId[];
   /** Opened by a line, straight to the places: there was no round 1 to go back to. */
   direct: boolean;
   /** Round 2, when everything they want is closed at the meal's time: the next lunch or dinner most of it is open. */
   better: number | null;
   /** Google searches this table can still run (see MAX_SEARCHES). */
   searchesLeft: number;
+  /** Round 2: Google has more of what they want ("dig" brings it), is being asked for it, or has no more. Null: nobody can say. */
+  left: "more" | "looking" | "none" | null;
   /** Round 2: places everyone at the table ticked and nobody vetoed, best first (two phones or more). */
   match: string[];
   /** Round 2: places of this search that haven't been at the top yet ("换一批", the "more" message). */
@@ -304,8 +319,9 @@ export interface RoomView {
   at: number | null;
   /** What the meal is for. */
   occasion: OccasionId;
-  /** Places open then but over someone's budget, left off the list (the list says how many). */
+  /** Places open then but over someone's budget, left off the list (the list says how many); and those of what they want. */
   overBudget: number;
+  wantedOver: number;
   /**
    * Everyone's limits merged, with no names, sent only with the result: shown live, a line appearing
    * as one person saves their card would give away whose it is.

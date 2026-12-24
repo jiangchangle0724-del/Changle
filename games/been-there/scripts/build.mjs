@@ -6,6 +6,7 @@ import * as esbuild from "esbuild";
 import { execSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, readdir, writeFile, copyFile, rm } from "node:fs/promises";
+import { pageHeaders } from "../../../site/scripts/headers.mjs";
 
 const watch = process.argv.includes("--watch");
 // The commit the pages are built from, for their error reports (src/client/report.ts): Cloudflare's
@@ -62,21 +63,12 @@ marks["app.css"] = markOf(css);
 // (scripts/satellite.mjs, credited on the credits page) and the game's music (scripts/music.mjs).
 // Pages fetch them when they're needed, so they ship as files beside the game and stay out of the
 // single-file pages.
-for (const kind of ["photos", "sounds", "map", "music", "3d"]) {
+for (const kind of ["photos", "sounds", "map", "music", "3d", "flat"]) {
   await mkdir(`${out}/${kind}`, { recursive: true });
   const names = (await readdir(`src/client/media/${kind}`)).filter((f) => !f.startsWith(".")).sort();
   for (const f of names) await copyFile(`src/client/media/${kind}/${f}`, `${out}/${kind}/${f}`);
   marks[kind] = markOf(...(await Promise.all(names.map((f) => readFile(`src/client/media/${kind}/${f}`)))));
 }
-// What a browser may keep, and how long. A file's address changes when what's in it does, so none of
-// these is ever out of date for longer than it takes to open the page (which is always asked for anew).
-await writeFile(
-  "dist/client/_headers",
-  [
-    ...["3d", "photos", "sounds", "map", "music", "fonts"].map((k) => `/trip/${k}/*\n  Cache-Control: public, max-age=2592000\n`),
-    ...["app.js", "app.css", "demo.js", "world3d.js", "globe.js"].map((f) => `/trip/${f}\n  Cache-Control: public, max-age=604800\n`),
-  ].join("\n"),
-);
 /** The same stylesheet with the fonts inside it, for the single-file pages. */
 async function inlineCss() {
   let css = await appCss();
@@ -127,11 +119,10 @@ async function licences() {
     parts.push(`=== ${name}\n${url}\n\n${text.trim()}\n`);
   }
   parts.push(
-    "=== The travelers (3d/*.glb)\nhttp://www.makehumancommunity.org/\n\n" +
-      "The people are MakeHuman / MPFB bodies, skins, hair and clothes (CC0 1.0, public domain dedication: https://creativecommons.org/publicdomain/zero/1.0/), built with humanforge (MIT, https://github.com/abdulrehman043/humanforge). " +
-      "Their idle, walk, run and nod moves are Mixamo motion captures (Adobe, https://www.mixamo.com/, used within this game under Mixamo's terms), taken from three.js's examples and fitted to these bodies; their other gestures and their things (camera, pillow, flag, backpack, suitcase, globe, hat) were made for this game.\n",
+    "=== The travelers (3d/*.toy)\n\n" +
+      "The six vinyl toys, their faces, their things and the way they move were made for this game (scripts/toys), out of the same shapes as changle.ca's own toys.\n",
   );
-  parts.push("=== Weather data\nhttps://open-meteo.com/\n\nWeather data by Open-Meteo.com, licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/\n");
+  parts.push("=== Weather data\nhttps://www.met.no/en\n\nWeather data by MET Norway (the Norwegian Meteorological Institute), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/\n");
   parts.push(
     "=== Satellite map (map/*.webp)\nhttps://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/\nhttps://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/\n\n" +
       "Blue Marble: Next Generation (July 2004, with topography and bathymetry) by Reto Stöckli, NASA Earth Observatory, and Black Marble 2016 by Joshua Stevens, NASA Earth Observatory, from Suomi NPP VIIRS data by Miguel Román, NASA Goddard Space Flight Center. " +
@@ -143,6 +134,27 @@ const LICENCES = await licences();
 await writeFile(`${out}/licences.txt`, LICENCES);
 /** The licences inside a single-file page, for the credits page to show. */
 const licenceBlock = () => `<script type="text/plain" id="licences">${LICENCES.replace(/<\//g, "<\\/")}</script>`;
+
+/**
+ * The `_headers` file. How long a browser may keep each file: its address changes when what's in it
+ * does, so none of these is ever out of date for longer than it takes to open the page (which is always
+ * asked for anew). And what the pages say of themselves (site/scripts/headers.mjs): their own scripts
+ * only, and no other site may show them. From elsewhere: Apple's half-minute song previews; and
+ * WebAssembly, for the 3D models' decoder.
+ */
+async function headers() {
+  const songs = ["https://itunes.apple.com", "https://audio-ssl.itunes.apple.com"];
+  const more = { "script-src": ["'wasm-unsafe-eval'"], "connect-src": songs, "media-src": songs, "img-src": ["https://rooms.changle.ca"] };
+  const pages = await Promise.all(["app.html", "demo.html"].map((f) => readFile(`${out}/${f}`, "utf8")));
+  await writeFile(
+    "dist/client/_headers",
+    [
+      ...["3d", "flat", "photos", "sounds", "map", "music", "fonts"].map((k) => `/trip/${k}/*\n  Cache-Control: public, max-age=2592000\n`),
+      ...["app.js", "app.css", "demo.js", "world3d.js", "globe.js"].map((f) => `/trip/${f}\n  Cache-Control: public, max-age=604800\n`),
+      pageHeaders("/trip/*", { pages, more, may: ["gyroscope", "accelerometer"] }),
+    ].join("\n"),
+  );
+}
 
 // Inside a claude.ai artifact the page is wrapped for us and :root already clears the phone's
 // notch and home bar, so the screens drop their own top inset there.
@@ -203,6 +215,7 @@ const pages = () => ({ ...common, define: defines(), entryPoints: { app: "src/cl
 const writePages = async () => {
   await page("app.html", "app.js");
   await page("demo.html", "demo.js");
+  await headers();
 };
 if (watch) {
   await writePages();

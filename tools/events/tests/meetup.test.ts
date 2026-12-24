@@ -102,33 +102,39 @@ describe("the groups followed", () => {
   });
 });
 
-describe("a morning's run, one group a step", () => {
+describe("a morning's run, five groups a step", () => {
   beforeEach(async () => {
     await ensureSchema(env.DB);
     await env.DB.exec("DELETE FROM meetup_groups");
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it("a group that fails (renamed, gone) is logged, and the groups after it are still read", async () => {
+  /** The groups in order of name, as they're read when all the seeds are followed at once. */
+  const groups = MEETUP_GROUPS.map((g) => g.urlname).sort();
+  const answers = (of: (group: string) => Response) => {
     const asked: string[] = [];
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input: RequestInfo | URL) => {
-      const url = String(input instanceof Request ? input.url : input);
-      asked.push(url);
-      return /\/(canadays-eng-jp-exchange|wasabi)\//.test(url) ? new Response("Not found", { status: 404 }) : new Response(spanglishers);
+      const group = /meetup\.com\/([^/]+)\/events\/ical\/$/.exec(String(input instanceof Request ? input.url : input))?.[1] ?? "";
+      asked.push(group);
+      return of(group);
     });
-    const step = (part: number) => fetchStep(env, { runId: w.runId, source: "meetup", part });
-    // the groups in order of name, the seeds all followed at once: an-effective-…, canadays-…, …, wasabi
-    expect((await step(0)).next).toBe(1);
-    const failed = await step(1);
-    expect(failed.log).toMatchObject({ via: "fetch", httpStatus: 404, error: "HTTP 404: Not found" });
-    expect(failed.next).toBe(2);
-    expect((await step(2)).log).toMatchObject({ httpStatus: 200, found: 7, error: null });
-    // the last one failing ends the source for the day
-    expect(await step(MEETUP_GROUPS.length - 1)).toMatchObject({ next: null, log: { error: "HTTP 404: Not found" } });
-    expect(asked.slice(0, 3)).toEqual([
-      "https://www.meetup.com/an-effective-language-practice-english-japanese/events/ical/",
-      "https://www.meetup.com/canadays-eng-jp-exchange/events/ical/",
-      "https://www.meetup.com/kits-beach-social-group/events/ical/",
-    ]);
+    return asked;
+  };
+  const step = (part: number) => fetchStep(env, { runId: w.runId, source: "meetup", part });
+
+  it("a group that's gone has nothing any more; one that fails is logged, and the rest are still read", async () => {
+    const asked = answers((g) => (g === groups[1] ? new Response("Not found", { status: 404 }) : g === groups[5] ? new Response("busy", { status: 503 }) : g === groups[2] || g === groups[6] ? new Response(spanglishers) : new Response(spanglishers.replace(/BEGIN:VEVENT[\s\S]*END:VEVENT\r?\n/, ""))));
+    const first = await step(0);
+    expect(asked).toEqual(groups.slice(0, 5));
+    expect(first).toMatchObject({ next: 1, log: { via: "fetch", httpStatus: 200, found: 7, error: null, note: `gone or private: ${groups[1]}` } });
+    const second = await step(1);
+    expect(second.log).toMatchObject({ httpStatus: 503, found: 7, error: `1 of 5 lists: ${groups[5]} HTTP 503: busy` });
+    const last = Math.ceil(groups.length / 5) - 1;
+    expect((await step(last)).next).toBeNull();
+  });
+
+  it("every one of five gone at once is Meetup changed, not they: the step's error", async () => {
+    answers(() => new Response("Not found", { status: 404 }));
+    expect((await step(0)).log.error).toBe("none of 5 lists is there any more: HTTP 404: Not found");
   });
 });

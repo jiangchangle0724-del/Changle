@@ -1,5 +1,5 @@
 /* 一本正经 · In All Seriousness: the engine, the card bank and the two views. Run with `npx tsx tests/straightface.test.ts` */
-import { existsSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
@@ -9,8 +9,15 @@ import { awards, cleanOwn, createGame, currentSpeaker, DEFAULT_OPTIONS, GameErro
 import { mulberry32 } from "../src/shared/straightface/rng";
 import type { Card, GameState, OwnCard, Player, RoundState, StraightFaceView } from "../src/shared/straightface/types";
 import { roundLines } from "../src/shared/straightface/scoring";
+import { ASKS, BLUFF_TIPS, HONEST_TIPS, oneOf } from "../src/data/straightfaceAsks";
+import { SENSES } from "../src/data/straightfaceNight";
+import { careers, traits } from "../src/shared/straightface/night";
+import { GAVEL_MS, running, runningTime } from "../src/shared/straightface/show";
+import { wrap } from "../src/party/straightface/lines";
+import { S as WORDS } from "../src/party/straightface/text";
+import { isOver } from "../src/online/table/menu";
 import { freshRoom, RoomEngine } from "../src/shared/engine/room";
-import { ONLINE_GAMES, ONLINE_MIN, type Action, type PenaltyEvent, type RoomEvent } from "../src/shared/protocol";
+import { ONLINE_GAMES, ONLINE_MIN, type Action, type GameView, type PenaltyEvent, type RoomEvent } from "../src/shared/protocol";
 import { sfAdmin, sfPublic, sfSchema } from "../worker/straightface";
 
 let failures = 0;
@@ -41,6 +48,7 @@ function test(name: string, fn: () => void) {
 }
 
 const cards = CARDS;
+const DRINKS = (x: { zh: string; en: string } | undefined) => !!x && (/喝(?!醉)|酒|干杯/.test(x.zh) || /\b(drinks?|drank|drinking|sips?|glass|downs?)\b/i.test(x.en));
 const here = fileURLToPath(new URL("..", import.meta.url));
 const deps: Deps = { cards };
 const mk = (n: number): Player[] => Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `P${i}`, seat: i }));
@@ -81,6 +89,49 @@ const fakeRound = (i: number, judgeId: string, honestId: string, accusedId: stri
   result: null,
 });
 
+/* ---------- the picture's lines ---------- */
+
+test("straightface: a line of the picture never starts with a comma, and never ends with an opening bracket", () => {
+  const w = (s: string) => [...s].length;
+  const cases: [string, number, string[]][] = [
+    ["一二三，四五「六七」", 3, ["一二三，", "四五", "「六七」"]],
+    ["字底的「鬲」是古代的锅，两边的", 11, ["字底的「鬲」是古代的锅，", "两边的"]],
+    ["A flat quick bread, baked", 12, ["A flat quick", "bread, baked"]],
+    ["Pneumonoultramicroscopic", 10, ["Pneumonoul", "tramicrosc", "opic"]],
+    ["", 5, []],
+  ];
+  for (const [text, max, want] of cases) ok(JSON.stringify(wrap(w, text, max)) === JSON.stringify(want), `${text} at ${max}: ${JSON.stringify(wrap(w, text, max))}`);
+  for (const c of cards)
+    for (const l of ["zh", "en"] as const)
+      for (const max of [20, 29]) {
+        const lines = wrap(w, c.definition[l], max);
+        ok(!lines.some((x, i) => (i > 0 && /^[，。、；：！？）」』”’》〉…]/.test(x)) || /[（「『“‘《〈]$/.test(x)), `${c.id} (${l}, ${max}): ${lines.join(" / ")}`);
+        ok(lines.join("").replace(/\s/g, "") === c.definition[l].replace(/\s/g, ""), `${c.id}: nothing lost`);
+      }
+});
+
+/* ---------- the type the dictionaries are printed in ---------- */
+
+test("straightface: every Chinese character of the cards' words is in the type's first file", () => {
+  const type = join(here, "src/party/straightface/type");
+  /** what each file of a stylesheet has */
+  const faces = (css: string) =>
+    [...readFileSync(join(type, css), "utf8").matchAll(/font-weight: (\d+);\s+src: url\("\.\/([^"]+)"\)[^}]*?unicode-range: ([^;]+);/g)].map(([, weight, file, range]) => ({
+      weight,
+      file,
+      has: new Set(range.split(", ").flatMap((r) => { const [a, b] = r.slice(2).split("-").map((x) => parseInt(x, 16)); return Array.from({ length: (b ?? a) - a + 1 }, (_, i) => a + i); })),
+    }));
+  const first = faces("song.css").find((f) => f.weight === "900")!;
+  const missing = new Set([...cards.map((c) => c.term.zh + c.term.en), WORDS.nightTitle.zh].join("").match(/\p{Script=Han}/gu)!.filter((c) => !first.has.has(c.codePointAt(0)!)));
+  ok(missing.size === 0, `not in it (run scripts/serious_font.py again): ${[...missing].join("")}`);
+  ok(statSync(join(type, first.file)).size < 140_000, "the first file stays a small one");
+  // the names' files: all there, and no character in two of them (a phone would fetch both)
+  const more = faces("song-more.css");
+  const seen = new Set(first.has);
+  ok(more.length > 20 && more.every((f) => existsSync(join(type, f.file)) && [...f.has].every((c) => !seen.has(c) && seen.add(c))), "each character is in one file");
+  ok([..."陳家豪詠詩梓涵喆"].every((c) => seen.has(c.codePointAt(0)!)), "names from here and from Hong Kong");
+});
+
 /* ---------- the card bank ---------- */
 
 test("straightface: the card bank is valid, bilingual, sourced, has a fun fact everywhere and leaks nothing", () => {
@@ -92,6 +143,7 @@ test("straightface: the card bank is valid, bilingual, sourced, has a fun fact e
   for (const c of cards) {
     ok(c.funFact.zh.length > 0 && c.funFact.en.length > 0, `${c.id} has a fun fact`);
     ok(c.source.length > 0, `${c.id} has a source`);
+    for (const l of ["zh", "en"] as const) ok(c.bluffSeeds[l].length === 4 && new Set(c.bluffSeeds[l]).size === 4, `${c.id}: four ideas to bluff with (${l})`);
     // the term is shown to the whole table: no gloss in brackets
     ok(!/[（(]/.test(c.term.zh) && !/[（(]/.test(c.term.en), `${c.id}: no brackets in the term`);
   }
@@ -366,6 +418,133 @@ test("straightface: the reveal's preLines never say who was honest; lines carry 
   }
   ok(res.lines.length === 3, "verdict, tag result, bet result");
   ok(res.lines[0].zh.includes(`+${r.level}`), "the verdict line carries the points");
+});
+
+test("straightface: each bluffer is shown the ideas in an order of their own, so two don't stand up with the same story", () => {
+  for (let k = 1; k <= 8; k++) {
+    const s = toExplain(createGame(mk(5), {}, 400 + k));
+    const r = s.current!;
+    const seeds = r.speakOrder.filter((id) => id !== r.honestId).map((id) => privateView(s, id, deps).bluffSeeds!);
+    ok(seeds.length === 3 && seeds.every((x) => x.length === 2 && x[0].zh !== x[1].zh && !!x[0].en), "two ideas each, in both languages");
+    ok(new Set([...seeds[0], ...seeds[1]].map((x) => x.zh)).size === 4, `the first two bluffers have none in common (${seeds.slice(0, 2).map((x) => x.map((y) => y.en).join(" + ")).join(" | ")})`);
+  }
+  // a full table: no two of the first six are handed the same pair, and the next round starts from another idea
+  const full = toExplain(createGame(mk(9), { maxRounds: 0 }, 77));
+  const pairs = (s: GameState) => s.current!.speakOrder.filter((id) => id !== s.current!.honestId).map((id) => privateView(s, id, deps).bluffSeeds!.map((x) => x.zh).sort().join());
+  ok(pairs(full).length === 7 && new Set(pairs(full).slice(0, 6)).size === 6, "six bluffers, six pairs");
+});
+
+test("straightface: one phone, everyone points at once: whoever was right taps their face, +1, and can take it back", () => {
+  let s = toExplain(createGame(mk(5), { sideBets: false }, 77));
+  const r = s.current!;
+  const bluffers = r.speakOrder.filter((id) => id !== r.honestId);
+  s = speakAll(s);
+  ok(s.phase === "accuse", "no second trip round for the phone: straight to the judge");
+  throws(() => reduce(s, { type: "POINTED", playerIds: [bluffers[0]] }, deps), "", "not before the books are open");
+  s = reduce(s, { type: "ACCUSE", byPlayerId: r.judgeId, targetId: bluffers[0] }, deps);
+  const before = { ...s.scores };
+  const one = reduce(s, { type: "POINTED", playerIds: [bluffers[1], r.honestId, r.judgeId, "nobody"] }, deps);
+  ok(one.scores[bluffers[1]] === before[bluffers[1]] + 1, "right: +1");
+  ok(one.scores[r.honestId] === before[r.honestId] && one.scores[r.judgeId] === before[r.judgeId], "not the honest one's own finger, not the judge's");
+  const two = reduce(one, { type: "POINTED", playerIds: [bluffers[0]] }, deps);
+  ok(two.scores[bluffers[1]] === before[bluffers[1]] && two.scores[bluffers[0]] === before[bluffers[0]] + 1, "sent again, it replaces the last one");
+  ok(JSON.stringify(reduce(two, { type: "POINTED", playerIds: [] }, deps).scores) === JSON.stringify(before), "and taken back, nothing is left of it");
+  ok(two.current!.result!.deltas[bluffers[0]] === (s.current!.result!.deltas[bluffers[0]] ?? 0) + 1, "the round's own points say so too");
+  let o = reduce(createGame(mk(3), { mode: "online" }, 5), { type: "START_ROUND" }, deps);
+  while (o.phase === "peek") o = reduce(o, { type: "PEEKED", playerId: o.current!.peekQueue[0] }, deps);
+  o = speakAll(o);
+  o = reduce(o, { type: "ACCUSE", byPlayerId: o.current!.judgeId, targetId: o.current!.speakOrder[0] }, deps);
+  throws(() => reduce(o, { type: "POINTED", playerIds: [o.current!.speakOrder[1]] }, deps), "", "online everyone bets on their own phone instead");
+});
+
+test("straightface: a big table's game can be shorter, and any game can stop after the round on show", () => {
+  ok(createGame(mk(9), { maxRounds: 5 }, 1).roundsPlanned === 5 && createGame(mk(4), { maxRounds: 5 }, 1).roundsPlanned === 4 && createGame(mk(9), {}, 1).roundsPlanned === 9, "no more rounds than asked for, never more than there are judges");
+  let s = createGame(mk(8), { maxRounds: 3, sideBets: false }, 12);
+  const judges = new Set<string>();
+  for (let i = 0; i < 9 && s.phase !== "finished"; i++) {
+    s = speakAll(toExplain(s));
+    judges.add(s.current!.judgeId);
+    s = reduce(s, { type: "ACCUSE", byPlayerId: s.current!.judgeId, targetId: s.current!.speakOrder[0] }, deps);
+    s = reduce(s, { type: "NEXT_ROUND" }, deps);
+  }
+  ok(s.phase === "finished" && s.rounds.length === 3 && judges.size === 3, `three rounds, three judges (${s.rounds.length})`);
+  let e = toExplain(createGame(mk(5), { sideBets: false }, 14));
+  throws(() => reduce(e, { type: "FINISH" }, deps), "", "nobody stops a round halfway");
+  e = speakAll(e);
+  e = reduce(e, { type: "ACCUSE", byPlayerId: e.current!.judgeId, targetId: e.current!.speakOrder[0] }, deps);
+  const end = reduce(e, { type: "FINISH" }, deps);
+  ok(end.phase === "finished" && end.rounds.length === 1 && end.roundsPlanned === 1 && JSON.stringify(end.scores) === JSON.stringify(e.scores), "the round on show counts, and that was the game");
+});
+
+test("straightface: the show: every blank book first, the judge's pick last, and if that is blank too, the honest one's", () => {
+  const ids = ["a", "b", "c", "d", "e", "f", "g", "h"];
+  for (let n = 2; n <= 8; n++) {
+    const all = ids.slice(0, n);
+    for (const [accused, honest] of [[all[0], all[n - 1]], [all[1], all[1]]]) {
+      const beats = running(all, accused, honest);
+      const opens = beats.flatMap((b) => (b.k === "open" ? [b] : []));
+      ok(opens.length === n && new Set(opens.map((b) => b.id)).size === n, `${n} books, each opens once`);
+      ok(opens.at(-1)!.id === honest && opens.filter((b) => b.true).length === 1 && opens.at(-1)!.true, "the one with the meaning is always the last to open");
+      ok(accused === honest || opens.at(-2)!.id === accused, "just before it, the judge's wrong pick");
+      ok(beats.every((b, i) => !i || b.at >= beats[i - 1].at) && beats.at(-1)!.k === "end", "in order, and it ends");
+      ok(runningTime(all, accused, honest) >= 4500 && runningTime(all, accused, honest) <= 11500, `not a blink, not a wait (${n}: ${runningTime(all, accused, honest)} ms)`);
+    }
+  }
+});
+
+test("straightface: tonight's dictionary: what everyone did is counted, and each gets a page of their own", () => {
+  let s = createGame(mk(5), { sideBets: false }, 90);
+  for (let i = 0; i < 5; i++) {
+    s = toExplain(s);
+    const r = s.current!;
+    const bluffers = r.speakOrder.filter((id) => id !== r.honestId);
+    s = reduce(s, { type: "NEXT_SPEAKER" }, deps);
+    if (i === 0) s = reduce(s, { type: "TAG_SUSPECT", byPlayerId: r.judgeId, targetId: bluffers[1] }, deps);
+    s = speakAll(s);
+    s = reduce(s, { type: "ACCUSE", byPlayerId: r.judgeId, targetId: i % 2 ? r.honestId : bluffers[0] }, deps);
+    if (i === 0) s = reduce(s, { type: "POINTED", playerIds: [bluffers[2]] }, deps);
+    s = reduce(s, { type: "NEXT_ROUND" }, deps);
+  }
+  const c = careers(s);
+  const sum = (k: keyof (typeof c)[string]) => Object.values(c).reduce((n, x) => n + x[k], 0);
+  ok(sum("sawThrough") === 2 && sum("misled") === 3 && sum("fooled") === 3 && sum("believed") === 2 && sum("doubted") === 3, "each round's judge, honest one and winner are counted once");
+  ok(sum("caught") === 1 && sum("spotted") === 1 && sum("unheard") === 5 * 3 - 3 - 1, `the tag, the finger and the unheard ones too (${sum("unheard")})`);
+  const t = traits(c);
+  ok(Object.keys(t).length === 5 && Object.entries(t).every(([id, k]) => k === "came" || c[id][k] > 0), `everyone has a page, for something they did (${Object.values(t).join()})`);
+  ok(new Set(Object.values(t)).size >= 4, "and hardly two the same");
+  ok(Object.values(traits(careers(createGame(mk(3), {}, 1)))).every((k) => k === "came"), "nobody played: they were at the table");
+});
+
+test("straightface: the questions, the tips and tonight's pages: both languages, short enough for their place, nothing about drinking", () => {
+  const wide = (x: string) => [...x].reduce((n, c) => n + (c > "⺀" ? 2 : 1), 0);
+  const both = (what: string, list: { zh: string; en: string }[], max: number) => {
+    ok(list.every((x) => !!x.zh.trim() && !!x.en.trim()), `${what}: in both languages`);
+    ok(new Set(list.map((x) => x.zh)).size === list.length && new Set(list.map((x) => x.en)).size === list.length, `${what}: no two the same`);
+    ok(list.every((x) => wide(x.zh) <= max && wide(x.en) <= max), `${what}: short enough (${list.filter((x) => wide(x.zh) > max || wide(x.en) > max).map((x) => x.en).join(" | ")})`);
+    // ("slow down" and "write it down" are no drinks)
+    ok(list.every((x) => !DRINKS({ zh: x.zh, en: x.en.replace(/(slow|write it|look) down/gi, "") })), `${what}: nothing about drinking (a family's table reads them too)`);
+  };
+  both("questions", ASKS, 56);
+  both("bluffers' tips", BLUFF_TIPS, 70);
+  both("the honest one's tips", HONEST_TIPS, 70);
+  ok(ASKS.length >= 40, `enough questions for a night (${ASKS.length})`);
+  const senses = Object.values(SENSES).flat();
+  both("tonight's meanings", senses.map((x) => x.means), 70);
+  both("how to use them", senses.map((x) => x.use), 80);
+  ok(senses.every((x) => x.use.zh.includes("{name}") && x.use.en.includes("{name}")), "every example uses the name");
+  // one table: nobody gets the tip their neighbour has
+  for (let round = 0; round < 6; round++) {
+    const got = Array.from({ length: 8 }, (_, seat) => oneOf(BLUFF_TIPS, round, seat).zh);
+    ok(new Set(got).size === got.length, `round ${round + 1}: eight bluffers, eight tips`);
+  }
+});
+
+test("straightface: every word on the screens exists in Chinese and English, with the same blanks to fill", () => {
+  for (const [key, x] of Object.entries(WORDS)) {
+    ok(!!x.zh.trim() && !!x.en.trim(), `${key}: in both languages`);
+    const blanks = (t: string) => [...new Set(t.match(/\{\w+\}/g) ?? [])].sort().join();
+    ok(blanks(x.zh) === blanks(x.en), `${key}: the same blanks (${blanks(x.zh)} / ${blanks(x.en)})`);
+  }
 });
 
 test("straightface: 3 players skip the bets; guards hold", () => {
@@ -656,7 +835,6 @@ function speakOnline(t: Table) {
   for (let i = 0; i < 12 && t.view(judge).phase === "explain"; i++) t.g(judge, "next", { at: t.eng.view(judge).game && (t.eng.d.game!.s as { g: GameState }).g.current!.speakerIdx });
 }
 
-const DRINKS = (x: { zh: string; en: string } | undefined) => !!x && (/喝(?!醉)|酒|干杯/.test(x.zh) || /\b(drinks?|drank|drinking|sips?|glass|downs?)\b/i.test(x.en));
 
 test("straightface online: on the board, the host deals, everyone reads their own part at once", () => {
   ok(ONLINE_GAMES.includes("straightface") && ONLINE_MIN.straightface === 3, "an online game for three or more");
@@ -752,8 +930,11 @@ test("straightface online: bets at once, the judge's verdict, penalties after th
   const lines = roundLines(v.facts!, (id) => NAMES[Number(id.slice(1))]);
   ok(lines.preLines[0].en.includes(NAMES[Number(judge.slice(1))]) && lines.lines[0].en.includes("fooled"), `worded with the names: ${lines.lines[0].en}`);
   ok(v.table!.scores[bluffers[1]] === v.facts!.level, "the named bluffer scored");
+  const showing = GAVEL_MS + runningTime(v.table!.speakOrder, bluffers[1], honest);
   ok(t.pens().length === 0, "no penalty before every phone has shown the honest one");
-  t.advance(4500);
+  t.advance(showing - 100);
+  ok(t.pens().length === 0, `nor while the books are still opening (${showing} ms)`);
+  t.advance(1000);
   const fooled = t.pens().find((p) => p.who.includes(judge));
   ok(!!fooled && !DRINKS(fooled.note) && fooled.kind === "sip", "then the fooled judge's penalty");
   ok(v.master === bluffers[1] && t.view(honest).master === bluffers[1], "the bluffer who fooled the judge picks someone");
@@ -772,18 +953,17 @@ test("straightface online: bets at once, the judge's verdict, penalties after th
   ok(t.view(judge).master === null && t.view(judge).picked === honest, "picked, once");
   t.g(bluffers[1], "pick", { target: judge });
   ok(t.pens().length === n + 1, "a second pick is nothing");
-  // the judge moves on; the next judge (or the host) starts the next round
-  if (judge !== "p0") t.g(judge, "round");
-  else t.g("p0", "round");
+  // the host makes the next words harder; the judge moves on, and the next round is dealt at once
   const b = t.view(judge);
-  ok(b.phase === "between" && !!b.nextJudge && b.nextJudge !== judge, `between rounds, the next judge: ${b.nextJudge}`);
-  const someoneElse = t.ids.find((id) => id !== b.nextJudge && id !== "p0")!;
-  t.g(someoneElse, "start");
-  ok(t.view(judge).phase === "between", "not anyone's to start");
+  ok(!!b.nextJudge && b.nextJudge !== judge, `the button says who judges next: ${b.nextJudge}`);
+  const someoneElse = t.ids.find((id) => id !== judge && id !== "p0")!;
+  t.g(someoneElse, "config", { level: 1 });
   t.g("p0", "config", { level: 3 });
-  t.g(b.nextJudge!, "start");
+  t.g(someoneElse, "round");
+  ok(t.view(judge).phase === "reveal" && t.view(judge).setup.level === 3, "only the judge or the host moves on, only the host sets the difficulty");
+  t.g(judge, "round");
   const r2 = t.view(judge);
-  ok(r2.phase === "peek" && r2.table?.judgeId === b.nextJudge && r2.table?.roundNumber === 2, "round two, its judge up");
+  ok(r2.phase === "peek" && r2.table?.judgeId === b.nextJudge && r2.table?.roundNumber === 2, "round two, its judge up, no stop in between");
   ok(r2.table?.level === 3 || CARDS.filter((c) => c.level === 3 && ["trivia", "food", "vancouver"].includes(c.pack)).length < 2, "dealt at the difficulty the host set");
 });
 
@@ -802,7 +982,7 @@ test("straightface online: with the table's own penalty, nothing says drink; a r
   ok(t.view(judge).phase !== "reveal", "the tagged one can't be named");
   t.g(judge, "accuse", { target: honest });
   ok(t.view(judge).phase === "reveal" && t.view(judge).master === null, "a right judge: nobody to pick");
-  t.advance(4500);
+  t.advance(12_000);
   const caught = t.pens().find((p) => p.who.includes(bluffers[0]));
   ok(!!caught && !DRINKS(caught.note), `the tagged bluffer's penalty, no drinking in it (${caught?.note?.en})`);
   ok(t.pens().every((p) => !DRINKS(p.note)), "no note says drink");
@@ -876,8 +1056,32 @@ test("straightface online: a seat that only watches is no part of it; a whole ga
   }
   const end = t.view("p0");
   ok(end.phase === "finished" && new Set(judges).size === 4 && judges.length === 4, `four rounds, four judges (${judges.join()})`);
-  ok(end.learned?.length === 4 && end.learned.every((l) => !!l.term.zh && !!l.definition.en), "the end: every word played, with its meaning");
+  ok(end.learned?.length === 4 && end.learned.every((l) => !!l.term.zh && !!l.definition.en && !!l.pack && !!l.level), "the end: every word played, with its meaning, its pack and how hard it was");
+  ok(Object.keys(end.night!.careers).length === 4 && JSON.stringify(t.view("tv").night) === JSON.stringify(end.night), "and what everyone did, the same on every screen");
   ok(Object.keys(end.table!.scores).length === 4, "a score for each of the four");
+});
+
+test("straightface online: the host picks how long, and can stop after any round; a big table starts on five", () => {
+  const t = table(4);
+  t.act("p0", { a: "start", game: "straightface" });
+  t.g("p1", "config", { rounds: 3 });
+  ok(t.view("p0").setup.rounds === null, "only the host");
+  t.g("p0", "config", { rounds: 4 });
+  ok(t.view("p0").setup.rounds === null, "only the lengths there are");
+  t.g("p0", "config", { rounds: 3, packs: ["trivia", "food"] });
+  t.g("p0", "deal");
+  ok(t.view("p1").table!.roundsPlanned === 3, "three rounds");
+  t.g("p0", "finish");
+  ok(t.view("p0").phase === "peek", "not halfway through a round");
+  const p = playRound(t);
+  t.g(p.judge === "p0" ? "p1" : p.judge, "finish");
+  ok(t.view("p0").phase === "reveal", "stopping is the host's");
+  t.g("p0", "finish");
+  const end = t.view("p2");
+  ok(end.phase === "finished" && end.learned?.length === 1 && end.table!.roundsPlanned === 1, "the round on show counts, and tonight's dictionary comes out");
+  const big = table(8);
+  dealOnline(big);
+  ok(big.view("p0").table!.roundsPlanned === 5, `eight people, nobody chose: five rounds (${big.view("p0").table!.roundsPlanned})`);
 });
 
 /** One round to its end: everyone reads, the judge hears everyone out, bets go in, the judge names the honest one. */
@@ -912,10 +1116,8 @@ test("straightface online: cards the table has played come last; which card it w
   ok(!s().seen.includes(fresh.id), "nothing is handed in once the game is on");
   const p = playRound(t);
   ok(t.view("p1").cardId === fresh.id && t.view("tv").cardId === fresh.id && t.view(p.judge).cardId === fresh.id, "the verdict: every screen knows the card (for its numbers and the flag)");
+  ok(t.view("p1").awards === null && !t.view("p1").night, "no titles and no pages before the end");
   t.g("p0", "round");
-  ok(t.view("p1").cardId === fresh.id, "and still between rounds");
-  ok(t.view("p1").awards === null, "no titles before the end");
-  t.g("p0", "start");
   ok(t.view("p1").phase === "peek" && !!t.view("p1").table?.term && t.view("p1").cardId === null, "every card played: the deal falls back on the played ones, and the new card is hidden again");
   for (let i = 0; i < 6 && t.view("p0").phase !== "finished"; i++) {
     if (t.view("p0").phase === "peek") playRound(t);
@@ -1054,6 +1256,11 @@ function memorySql(): Sql {
     },
   } as unknown as Sql;
 }
+
+test("straightface online: tonight's dictionary is the game's last screen, so the host has the way to the next game there", () => {
+  ok(isOver({ id: "straightface", phase: "finished" } as GameView), "the end is known for one");
+  ok(!isOver({ id: "straightface", phase: "reveal" } as GameView), "a round's result isn't");
+});
 
 test("straightface server: a round counts for its card and its table size; the numbers come back per card", () => {
   const sql = memorySql();

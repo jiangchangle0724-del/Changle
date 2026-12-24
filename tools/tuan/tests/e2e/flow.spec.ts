@@ -11,7 +11,7 @@ import { vancouverDay, vancouverTime } from "../../src/engine/time.ts";
 import { SESSION } from "../accounts.ts";
 import { JPEG_BASE64 } from "../photo.ts";
 import { offerDoc } from "../sample.ts";
-import { as, catchCopies, copied, DAY, fits, offerOf, order, ORDER_URL, phone, putAway, sheets, start, storeOf, typeWho, WECHAT, word } from "./help.ts";
+import { as, catchCopies, copied, DAY, fits, offerOf, order, ORDER_URL, phone, putAway, sheets, start, storeOf, typeWho, unfold, WECHAT, word } from "./help.ts";
 
 test.afterEach(putAway);
 
@@ -284,11 +284,15 @@ test("pick counted goods and something by weight, check out for pickup, and have
   expect(mine.orders[0]).toMatchObject({ code, seq: 1, name: "小林", phone: "6045550188", wechat: "xiaolin_88", how: "pickup", note: "鸡蛋请放上面", goods: 12849, fee: 0, status: "new" });
   expect(mine.orders[0].lines.map((line) => [line.name, line.qty])).toEqual([["五常大米 10kg", 2000], ["土鸡蛋 30 枚", 2000], ["手切羊肉片", 1500]]);
 
-  // the group buy's page lists who's in, with an empty cart again; home lists this phone's orders
+  // the group buy's page lists who's in, with an empty cart again; the cart's page has this phone's orders (T113), and its tab says so
   await page.getByRole("link", { name: "回到这个团" }).click();
   await expect(page.locator(".roster li")).toHaveText([/1\s*小林\s*5 件/]);
   await expect(dock(page)).toHaveCount(0);
   await page.goto("/tuan/");
+  await expect(page.locator(".home-title").first()).toBeVisible();
+  await expect(page.locator(".mine-ticket")).toHaveCount(0);
+  await expect(page.locator(".tabbar .tabbar-dot")).toBeVisible();
+  await page.locator(".tabbar").getByRole("link", { name: /^购物车\s*，1 个进行中$/ }).click();
   await expect(page.locator(".mine-ticket")).toHaveCount(1);
   await expect(page.locator(".mine-ticket")).toContainText(code);
   await expect(page.locator(".mine-ticket")).toContainText("大学区");
@@ -398,7 +402,6 @@ test("change an order, open it from another phone with the last four digits, can
   await expect(other.locator(".sums-total")).toHaveText("合计$84.80");
   // …and by its code from home, typed loosely
   await other.goto("/tuan/");
-  await expect(other.locator(".mine-ticket")).toHaveCount(1);
   // (the lookup is a link until it's wanted, and then the field is ready to type in)
   await other.getByRole("button", { name: "用订单号查单" }).click();
   await expect(other.locator('input[name="code"]')).toBeFocused();
@@ -908,7 +911,9 @@ test("预约时间: the merchant lets buyers book a time; a buyer picks a day an
   const { id } = await start(request);
   const merchant = await phone(browser, { session: SESSION.leader });
   await merchant.goto(`/tuan/my/t/${id}/edit`);
-  const panel = merchant.locator('section[aria-labelledby="slots-title"]');
+  const panel = merchant.locator("details.fold", { hasText: "预约时间" });
+  await expect(panel.locator("summary")).toContainText("没开，下单时不用选时间");
+  await unfold(merchant, "预约时间");
   await expect(panel.locator(".week-day")).toHaveCount(0);
   await panel.getByText("让顾客预约取货或送达时间").click();
   await expect(panel.locator(".week-day")).toHaveText(["周一", "周二", "周三", "周四", "周五", "周六", "周日"]);
@@ -960,6 +965,10 @@ test("预约时间: the merchant lets buyers book a time; a buyer picks a day an
   await expect(page).toHaveURL(ORDER_URL);
   await expect(page.locator(".order-time")).toHaveText("23:00–00:00");
   await expect(page.locator(".ticket-day")).toContainText(when.split(" ")[0]);
+  // (T110) its time for the phone's calendar; where to come is a word and no address, so there's no map to open
+  const calendar = page.getByRole("link", { name: "加到日历" });
+  expect(await (await request.get((await calendar.getAttribute("href"))!)).text()).toContain("SUMMARY:取货 · ");
+  await expect(page.getByRole("link", { name: "怎么去" })).toHaveCount(0);
   const { orders } = await sheets(request, booked);
   expect(orders[0].slotEnd! - orders[0].slotAt!).toBe(3_600_000);
 
@@ -1590,7 +1599,7 @@ test.describe("T42 · this week's pickups", () => {
     const search = page.getByRole("searchbox");
     // (the days side by side, today first; the other tests' shops have times to book, so home shows them)
     const { day, any } = await days(page);
-    await expect(day.first()).toHaveAccessibleName(/^今天 \d+月\d+日$/);
+    await expect(day.first()).toHaveAccessibleName(/^今天 \d+ · \d+月\d+日$/);
     await expect(day.nth(1)).toHaveAccessibleName(/^明天 /);
     await expect(day).toHaveCount(8);
     expect((await any.boundingBox())!.y).toBeGreaterThan((await search.boundingBox())!.y);
@@ -1640,7 +1649,7 @@ test.describe("T42 · this week's pickups", () => {
       await expect(sheet).toHaveCount(0);
     };
     const date = new Date(saturday + "T12:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" });
-    const picked = page.locator(".when-days").getByRole("button", { name: `${weekday === 5 ? "Tomorrow" : "Sat"} ${date}`, exact: true });
+    const picked = page.locator(".when-days").getByRole("button", { name: `${weekday === 5 ? "Tomorrow" : "Sat"} ${Number(saturday.slice(8))} · ${date}`, exact: true });
     // (a dot under a day with a time free)
     await expect(picked).toHaveClass(/when-free/);
     await picked.click();
@@ -1894,8 +1903,14 @@ test.describe("cart sheet gestures", () => {
     test.skip(browserName !== "chromium", "CDP animation speed");
     await slowRise(page);
     await dock(page).locator(".dock-cart").click();
-    // Leave room on screen for the pointer to move down.
-    await page.waitForFunction(() => document.querySelector(".sheet-top")!.getBoundingClientRect().bottom < innerHeight - 120);
+    // Stopped partway up, with room on screen for the pointer to move down: a slow machine may take any time to get there.
+    await page.waitForFunction(() => {
+      const [rising] = document.querySelector(".sheet")?.getAnimations() ?? [];
+      if (!rising) return false;
+      rising.pause();
+      rising.currentTime = Number(rising.effect!.getComputedTiming().duration) / 2;
+      return document.querySelector(".sheet-top")!.getBoundingClientRect().bottom < innerHeight - 120;
+    });
     const before = await position(page);
     expect(before).toBeGreaterThan(0);
     const { x, y } = await grab(page);

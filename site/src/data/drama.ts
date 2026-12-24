@@ -79,7 +79,7 @@ export const SCENES: DramaScene[] = [
     ),
     roles: [
       role(t("女朋友", "Girlfriend"), t("在车上找手机充电器时发现了香水", "Found the perfume looking for a phone charger in the car"), t("你上周偷偷查过他手机，不能让他知道", "You went through his phone last week and he must never find out")),
-      role(t("男朋友", "Boyfriend"), t("说香水是给妈妈的生日礼物", "Says the perfume is a birthday present for his mum"), t("你其实忘了纪念日，花是在加油站临时买的", "You forgot the anniversary; the flowers came from a gas station an hour ago")),
+      role(t("男朋友", "Boyfriend"), t("说香水是给妈妈的生日礼物", "Says the perfume is a birthday present for his mom"), t("你其实忘了纪念日，花是在加油站临时买的", "You forgot the anniversary; the flowers came from a gas station an hour ago")),
       role(t("闺蜜", "Best friend"), t("刚好来送蛋糕，和两个人都很熟", "Just dropped by with a cake; close to both of them"), t("你和男朋友偷偷在策划求婚，刚把求婚道具藏进了后备箱", "You and the boyfriend are secretly planning a proposal. You just hid the proposal props in the boot.")),
     ],
     culprit: t("偷偷劈腿的人", "The cheat"),
@@ -99,7 +99,7 @@ export const SCENES: DramaScene[] = [
     ),
     roles: [
       role(t("老板", "Boss"), t("抠门出名，今年第一次发大红包", "Famously stingy; first big bonus in years"), t("你其实把年终奖缩水了一半，怕被员工发现", "You quietly halved everyone's bonus and are afraid they'll find out")),
-      role(t("财务", "Accountant"), t("箱子一直锁在她的柜子里", "The box was locked in her cabinet the whole time"), t("你把柜子钥匙借给了实习生，没登记", "You lent the cabinet key to the intern and didn't log it")),
+      role(t("财务", "Accountant"), t("箱子一直锁在她的柜子里", "The box was locked in the accounts cabinet the whole time"), t("你把柜子钥匙借给了实习生，没登记", "You lent the cabinet key to the intern and didn't log it")),
       role(t("实习生", "Intern"), t("最后一个下班，什么都看见了", "Last to leave the office; saw everything"), t("你偷偷用公司打印机印了一百张简历准备跳槽", "You printed a hundred résumés on the company printer for your job hunt")),
       role(t("销售冠军", "Top salesperson"), t("业绩第一，以为最厚的那个是自己的", "Number one in sales; assumed the fattest envelope was theirs"), t("你的业绩有一半是做假单冲的", "Half your sales this year were fake orders")),
     ],
@@ -120,7 +120,7 @@ export const SCENES: DramaScene[] = [
     ),
     roles: [
       role(t("管家", "Butler"), t("在庄园工作三十年，钥匙平时由他保管", "Thirty years at the manor; usually keeps the keys"), t("你一直在偷偷把好酒换成便宜酒拿去卖", "You've been swapping the good wine for cheap bottles and selling the rest")),
-      role(t("大少爷", "Heir"), t("欠了一屁股赌债", "Up to his neck in gambling debts"), t("停电那十秒你在给债主发短信求宽限", "During the blackout you were texting your bookie for more time")),
+      role(t("大少爷", "Heir"), t("欠了一屁股赌债", "Up to the neck in gambling debts"), t("停电那十秒你在给债主发短信求宽限", "During the blackout you were texting your bookie for more time")),
       role(t("私人医生", "Private doctor"), t("说富豪的心脏受不了刺激", "Says the old man's heart can't take a shock"), t("你开的药其实是维生素，收的是天价诊费", "The pills you prescribe are vitamins and you bill a fortune")),
     ],
     culprit: t("凶手", "The culprit"),
@@ -542,7 +542,7 @@ export const SCENES: DramaScene[] = [
       role(t("拍卖主持", "Auctioneer"), t("已经喊过起拍价", "Has already announced the opening bid"), t("你用自己的小号抬过另一件拍品的价", "You used a second account to inflate the bidding on another lot.")),
       role(t("收藏家", "Collector"), t("说这幅画让自己想起往事", "Says the painting holds memories"), t("你送过一幅仿品给前任，对方今晚也可能来", "You once gave a copy to an ex who might show up tonight.")),
       role(t("装裱师", "Framer"), t("知道画框所有机关", "Knows every fastening"), t("你修画框时用了廉价配件，怕验货", "You used cheap fittings in the repair and dread an inspection.")),
-      role(t("艺术顾问", "Art adviser"), t("总说自己有内部买家", "Always mentions a private buyer"), t("你的神秘买家其实是你妈，她还没答应出钱", "Your mysterious buyer is your mum. She hasn’t agreed to pay.")),
+      role(t("艺术顾问", "Art adviser"), t("总说自己有内部买家", "Always mentions a private buyer"), t("你的神秘买家其实是你妈，她还没答应出钱", "Your mysterious buyer is your mom. She hasn’t agreed to pay.")),
     ],
     culprit: t("藏画的人", "The painting hider"),
     culpritCard: t("你把画卷进装饰纸筒，想让拍卖取消，趁机低价私下收走。便条是你临时写的。", "You rolled the painting into a decoration tube to derail the auction and negotiate a cheap private sale. You improvised the note."),
@@ -1203,7 +1203,7 @@ export const SCENES: DramaScene[] = [
     setup: t("姨妈眼看就要和牌，牌桌上偏偏少了一张红中。她去洗手间前放话：回来要是还找不到，今晚谁都别想走。", "Auntie was one tile from winning when a red dragon went missing from the mahjong table. On her way to the bathroom she announced that if it isn't found by the time she's back, nobody leaves tonight."),
     roles: [
       role(t("二叔", "Uncle"), t("今晚输得最多，一直在叹气", "Has lost the most tonight and keeps sighing"), t("你整晚都在偷看姨妈的牌", "You've been peeking at Auntie's tiles all night")),
-      role(t("表妹", "Cousin"), t("说自己根本不太会打麻将", "Insists she barely knows how to play"), t("你上周打牌欠了姨妈两百块，一直装忘了", "You owe Auntie two hundred dollars from last week's game and have been pretending to forget")),
+      role(t("表妹", "Cousin"), t("说自己根本不太会打麻将", "Swears it's only the third time ever playing"), t("你上周打牌欠了姨妈两百块，一直装忘了", "You owe Auntie two hundred dollars from last week's game and have been pretending to forget")),
       role(t("邻居阿姨", "Neighbour"), t("被拉来凑一桌", "Was dragged in to make up the table"), t("你一直故意喂牌给姨妈，因为她答应把饺子秘方传给你", "You've been feeding Auntie tiles on purpose because she promised you her dumpling recipe")),
     ],
     culprit: t("藏牌的人", "The tile thief"),

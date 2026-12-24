@@ -7,7 +7,7 @@ import { distanceMeters, vancouverDay, vancouverMs } from "../../src/engine";
 /** Opening hours for a day as [from, to] in hours; past 24 runs into the next day. "all": around the clock. */
 type Hours = [number, number][] | "all";
 
-interface Spot {
+export interface Spot {
   id: string;
   name: string;
   main: string;
@@ -24,7 +24,11 @@ interface Spot {
   about?: string;
   /** What people type to find it. */
   words: string;
+  /** What people write about it. */
+  said?: string[];
   book?: boolean;
+  /** Anything else Google says about it, in its own names. */
+  more?: object;
 }
 
 const LUNCH_DINNER: Hours = [[11, 15], [17, 21.5]];
@@ -34,7 +38,7 @@ const LATE: Hours = [[16, 26]];
 const MORNING: Hours = [[8, 16]];
 
 let n = 0;
-const spot = (name: string, main: string, at: [number, number], address: string, rating: number, count: number, words: string, o: Partial<Spot> = {}): Spot => ({
+export const spot = (name: string, main: string, at: [number, number], address: string, rating: number, count: number, words: string, o: Partial<Spot> = {}): Spot => ({
   id: `g${(n += 1)}`,
   name,
   main,
@@ -56,7 +60,7 @@ export const SPOTS: Spot[] = [
   spot("REVS Lanes", "bowling_alley", [49.2648, -122.9826], "5502 Lougheed Hwy, Burnaby", 3.8, 2743, "bowling pub", { types: ["amusement_center", "restaurant", "bar"], hours: [[10, 25]], price: undefined }),
   spot("Shu Yuan Szechuan House 蜀园", "chinese_restaurant", [49.2668, -122.9905], "5011 Hastings St, Burnaby", 4.3, 610, "sichuan 川菜", { types: ["sichuan_restaurant", "chinese_restaurant", "restaurant"] }),
   spot("Chili Garden 川味园", "chinese_restaurant", [49.2676, -123.0051], "4555 Lougheed Hwy, Burnaby", 4.1, 1200, "sichuan 川菜"),
-  spot("Red Lantern Kitchen", "chinese_restaurant", [49.2811, -122.9985], "4088 Hastings St, Burnaby", 4.4, 380, "sichuan 川菜", { hours: LUNCH_DINNER }),
+  spot("Red Lantern Kitchen", "chinese_restaurant", [49.2811, -122.9985], "4088 Hastings St, Burnaby", 4.4, 380, "sichuan 川菜", { hours: LUNCH_DINNER, said: ["Real Sichuan cooking: the boiled fish is numbing and hot.", "Lovely room, slow service."] }),
   spot("Yu Xiang Hunan", "chinese_restaurant", [49.2591, -122.9861], "5152 Canada Way, Burnaby", 4.5, 240, "sichuan hunan 川菜 湘菜", { hours: [[11, 22]] }),
   spot("Mama's Dessert Lab", "dessert_shop", [49.2682, -123.0008], "4567 Lougheed Hwy, Burnaby", 4.6, 900, "dessert cafe", { types: ["cafe"], hours: [[12, 24]], price: [5, 15] }),
   spot("Tim's Donuts & Coffee", "coffee_shop", [49.2715, -123.0127], "4120 Lougheed Hwy, Burnaby", 3.6, 700, "coffee cafe breakfast", { types: ["cafe", "breakfast_restaurant", "restaurant"], hours: "all", price: [1, 10] }),
@@ -74,8 +78,8 @@ export const SPOTS: Spot[] = [
   spot("Seoul Charcoal House", "korean_barbecue_restaurant", [49.1688, -123.1369], "8171 Ackroyd Rd #160, Richmond", 4.6, 1300, "korean bbq 韩国烤肉 烤肉", { types: ["korean_restaurant", "restaurant"], hours: NIGHT, price: [30, 60], book: true }),
   spot("K-Grill All You Can Eat", "korean_restaurant", [49.1829, -123.1331], "3700 No. 3 Rd, Richmond", 4.1, 1700, "korean bbq 烤肉 all you can eat 自助", { types: ["buffet_restaurant", "restaurant"], hours: NIGHT, price: [30, 45], about: "AYCE Korean barbecue." }),
   spot("Richmond Sushi Buffet", "sushi_restaurant", [49.1762, -123.1366], "8111 Ackroyd Rd, Richmond", 4.0, 2500, "sushi all you can eat 自助 寿司", { types: ["buffet_restaurant", "japanese_restaurant", "restaurant"], about: "All-you-can-eat sushi." }),
-  spot("Dragon Boat Hot Pot 龙船火锅", "hot_pot_restaurant", [49.1711, -123.1389], "5951 Minoru Blvd, Richmond", 4.5, 1900, "hot pot 火锅", { types: ["chinese_restaurant", "restaurant"], hours: [[11.5, 24]], book: true }),
-  spot("Copper Pot 铜锅涮肉", "hot_pot_restaurant", [49.1815, -123.1302], "4540 No. 3 Rd, Richmond", 4.4, 700, "hot pot 火锅 涮羊肉", { types: ["chinese_restaurant", "restaurant"], hours: [[11, 23]] }),
+  spot("Dragon Boat Hot Pot 龙船火锅", "hot_pot_restaurant", [49.1711, -123.1389], "5951 Minoru Blvd, Richmond", 4.5, 1900, "hot pot 火锅", { types: ["chinese_restaurant", "restaurant"], hours: [[11.5, 24]], book: true, more: { parkingOptions: { freeParkingLot: false, paidStreetParking: true } } }),
+  spot("Copper Pot 铜锅涮肉", "hot_pot_restaurant", [49.1815, -123.1302], "4540 No. 3 Rd, Richmond", 4.4, 700, "hot pot 火锅 涮羊肉", { types: ["chinese_restaurant", "restaurant"], hours: [[11, 23]], more: { parkingOptions: { freeParkingLot: true, paidStreetParking: true }, outdoorSeating: false } }),
   spot("Morning Steam Pot 晨火锅", "hot_pot_restaurant", [49.1662, -123.1361], "6551 No. 3 Rd, Richmond", 4.7, 500, "hot pot 火锅", { types: ["chinese_restaurant", "restaurant"], hours: [[11, 16]] }),
   spot("Harbour Court Seafood 海港阁酒家", "cantonese_restaurant", [49.1787, -123.1357], "8888 River Rd, Richmond", 4.2, 3400, "cantonese dim sum 粤菜 早茶 点心", { types: ["dim_sum_restaurant", "seafood_restaurant", "chinese_restaurant", "restaurant"], hours: [[9, 15], [17, 22]], price: [25, 50], book: true }),
   spot("Fisherman's Fry Co.", "fish_and_chips_restaurant", [49.1251, -123.1821], "3866 Bayview St, Richmond", 4.4, 5200, "fish and chips 炸鱼薯条 seafood", { types: ["seafood_restaurant", "restaurant"], hours: [[11, 20]] }),
@@ -155,6 +159,8 @@ const asGoogle = (s: Spot, now: number) => ({
   ...(s.about ? { editorialSummary: { text: s.about } } : {}),
   shortFormattedAddress: s.address,
   googleMapsUri: `https://maps.google.com/?cid=${s.id}`,
+  ...(s.said ? { reviews: s.said.map((text) => ({ text: { text }, originalText: { text } })) } : {}),
+  ...s.more,
 });
 
 /** What Google was asked, in order: for counting searches. */
@@ -162,12 +168,18 @@ export interface Asked {
   words?: string;
   types?: string[];
   openNow?: boolean;
+  /** It asked for the page from this place on. */
+  from?: number;
+  /** Where a search by words looked: [south, west, north, east]. */
+  box?: [number, number, number, number];
 }
 
 /** Answers like Google: put it in place of `fetch`. `spots`: another city, for a test of its own. */
 export function fakeGoogle(now: () => number, spots: Spot[] = SPOTS): { fetch: typeof fetch; asked: Asked[] } {
   const asked: Asked[] = [];
-  const answer = (list: Spot[]) => new Response(JSON.stringify(list.length ? { places: list.slice(0, 20).map((s) => asGoogle(s, now())) } : {}), { status: 200 });
+  /** Twenty at a time. A search by words says when there are more, and gives at most sixty. */
+  const answer = (list: Spot[], from = 0, pages = false) =>
+    new Response(JSON.stringify(list.length > from ? { places: list.slice(from, from + 20).map((s) => asGoogle(s, now())), ...(pages && list.length > from + 20 && from < 40 ? { nextPageToken: `from ${from + 20}` } : {}) } : {}), { status: 200 });
   const fake = (async (input: unknown, init?: RequestInit) => {
     const url = String(input);
     const q = init?.body ? JSON.parse(String(init.body)) : {};
@@ -181,8 +193,9 @@ export function fakeGoogle(now: () => number, spots: Spot[] = SPOTS): { fetch: t
       return answer(list.sort(q.rankPreference === "DISTANCE" ? (a, b) => far(a) - far(b) : popular));
     }
     if (/places:searchText$/.test(url)) {
-      asked.push({ words: q.textQuery, ...(q.openNow ? { openNow: true } : {}) });
+      const from = q.pageToken ? Number(String(q.pageToken).split(" ")[1]) : 0;
       const { low, high } = q.locationRestriction.rectangle;
+      asked.push({ words: q.textQuery, box: [low.latitude, low.longitude, high.latitude, high.longitude], ...(q.openNow ? { openNow: true } : {}), ...(from ? { from } : {}) });
       const inside = spots.filter((s) => s.at[0] >= low.latitude && s.at[0] <= high.latitude && s.at[1] >= low.longitude && s.at[1] <= high.longitude && (!q.openNow || openAt(s, now()) !== false));
       const words: string[] = String(q.textQuery).toLowerCase().split(/\s+/).filter((w: string) => w !== "restaurant");
       const said = (s: Spot) => `${s.name} ${s.words} ${s.about ?? ""}`.toLowerCase();
@@ -191,7 +204,7 @@ export function fakeGoogle(now: () => number, spots: Spot[] = SPOTS): { fetch: t
       const hits = (s: Spot) => bits.filter((b) => said(s).includes(b)).length;
       const list = inside.map((s) => ({ s, h: hits(s) }));
       // It fills up with whatever else is around, as Google does.
-      return answer(list.sort((a, b) => b.h - a.h || popular(a.s, b.s)).filter((x) => x.h > 0 || bits.length === 0 || x.s.types.includes("chinese_restaurant")).map((x) => x.s));
+      return answer(list.sort((a, b) => b.h - a.h || popular(a.s, b.s)).filter((x) => x.h > 0 || bits.length === 0 || x.s.types.includes("chinese_restaurant")).map((x) => x.s), from, true);
     }
     return new Response(JSON.stringify({}), { status: 200 });
   }) as typeof fetch;

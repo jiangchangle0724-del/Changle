@@ -49,6 +49,8 @@ body {
   -webkit-user-select: none;
   user-select: none;
   cursor: default;
+  /* (a finger drawn down the stage doesn't load the page again, mid-dance) */
+  overscroll-behavior: none;
 }
 p,
 h1,
@@ -80,6 +82,58 @@ ul {
 }
 .world.is-in .stage-canvas {
   opacity: 1;
+}
+/* the stage's ring of light comes on with the page itself, before any script (screen.html, solo.html):
+   where the lobby has it, gone in the haze where the floor will be. The stage comes up around it */
+.first-ring {
+  --h: 1vh;
+  --ring: calc(83 * var(--h));
+  position: absolute;
+  left: 35.5%;
+  top: 35.7%;
+  width: var(--ring);
+  height: var(--ring);
+  margin: calc(var(--ring) / -2) 0 0 calc(var(--ring) / -2);
+  -webkit-mask: linear-gradient(#000 76%, transparent 94%);
+  mask: linear-gradient(#000 76%, transparent 94%);
+  transition: opacity 700ms var(--ease-out);
+}
+@supports (height: 1dvh) {
+  .first-ring {
+    --h: 1dvh;
+  }
+}
+@media (max-aspect-ratio: 3 / 2) {
+  .first-ring {
+    --ring: calc(76 * var(--h));
+    top: 42.6%;
+  }
+}
+.first-ring path {
+  fill: none;
+  stroke: var(--gel-pink);
+  stroke-width: 6;
+  stroke-dasharray: 1;
+  opacity: 0.16;
+  animation: ring-on 900ms var(--ease-out) both;
+}
+.first-ring g:nth-child(2) path {
+  stroke: var(--gel-rose);
+  stroke-width: 2.6;
+  opacity: 0.4;
+}
+.first-ring g:nth-child(3) path {
+  stroke: #fff0f8;
+  stroke-width: 1.3;
+  opacity: 1;
+}
+@keyframes ring-on {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+.world.is-in .first-ring {
+  opacity: 0;
 }
 /* without a graphics chip: a neon coach in the middle, everybody along the bottom */
 .flat-coach {
@@ -173,6 +227,25 @@ body.has-tube .tube-box {
   font-weight: 600;
   color: var(--moon);
 }
+/* the way back to changle.ca's front page, for whoever has a mouse or a remote in hand */
+.tv-hall {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(10 * var(--u));
+  min-height: 44px;
+  margin-top: calc(24 * var(--u));
+  padding: 0 calc(26 * var(--u)) 0 calc(20 * var(--u));
+  border-radius: 999px;
+  background: rgba(14, 12, 34, 0.45);
+  color: #fff;
+  font-size: calc(28 * var(--u));
+  font-weight: 800;
+  text-decoration: none;
+}
+.tv-hall svg {
+  width: 1.3em;
+  height: 1.3em;
+}
 
 /* the ticket: big enough to scan from the sofa, torn along its dashes */
 .ticket {
@@ -234,7 +307,8 @@ body.has-tube .tube-box {
 .how {
   position: absolute;
   left: var(--edge);
-  bottom: calc(120 * var(--u));
+  /* (over the line the song's name is on: in English the two are long) */
+  bottom: calc(190 * var(--u));
   display: grid;
   gap: calc(18 * var(--u));
   font-size: calc(34 * var(--u));
@@ -1218,10 +1292,33 @@ body.has-tube .veil {
 .is-connecting .veil-title {
   font-size: calc(72 * var(--u));
 }
+/* (usually over before anyone could read it) */
+.is-connecting .veil {
+  animation: late 300ms 2500ms both;
+}
+@keyframes late {
+  from {
+    opacity: 0;
+  }
+}
 .veil-text {
   max-width: 26em;
   font-size: calc(36 * var(--u));
   line-height: 1.5;
+}
+.veil-btn {
+  min-height: 56px;
+  padding: 0 32px;
+  border: 0;
+  border-radius: 28px;
+  background: var(--gel-pink);
+  color: var(--night);
+  font: inherit;
+  font-size: max(18px, calc(32 * var(--u)));
+  font-weight: 800;
+  text-shadow: none;
+  pointer-events: auto;
+  cursor: pointer;
 }
 .cal {
   font-family: var(--font-display);
@@ -1252,6 +1349,12 @@ body.has-tube .veil {
   text-shadow: none;
   box-shadow: 0 0 calc(90 * var(--u)) rgba(255, 210, 74, 0.55);
   animation: ask 1.6s ease-in-out infinite alternate;
+}
+/* (in the lobby: clear of the ticket with the code, and of the song's name) */
+.is-lobby .ask {
+  right: calc(596 * var(--u));
+  bottom: calc(196 * var(--u));
+  max-width: calc(1180 * var(--u));
 }
 .ask b {
   font-size: calc(50 * var(--u));
@@ -1360,7 +1463,9 @@ body.has-tube .veil {
   *::after {
     animation-duration: 1ms !important;
     animation-delay: 0s !important;
-    transition-duration: 1ms !important;
+    /* (0s, not 1ms: a transition however short is one on every element for whatever changes, and while one runs an
+       iPhone draws a box before and after things that have nothing there) */
+    transition-duration: 0s !important;
   }
   /* (a word stays its while, then goes) */
   .word {

@@ -1,12 +1,14 @@
 import type { Heat } from "../../data/truthDare";
-import { DEFAULT_SLICES, widthOf, type Slice } from "../../data/wheel";
+import { DEFAULT_SLICES, IDEAS, widthOf, type Slice } from "../../data/wheel";
 import type { T } from "../../i18n";
 import { homeSeason } from "../../router";
-import { OWN_TOYS, type Toy } from "./looks";
+import type { Toy } from "./looks";
+
+export { IDEAS };
 
 /**
- * 命运转盘 · the wheels a table can put on: the ready-made ones, the things to do a slice can say,
- * the ones this phone keeps, and a wheel as a link (`?c=`), so a friend's phone can have it too.
+ * 命运转盘 · the wheels a table can put on: the ready-made ones, the things to do a slice can say, and
+ * the ones this phone keeps. (A wheel as a link or a code to scan: code.ts.)
  */
 
 const s = (id: string, zh: string, en: string, kind: Slice["kind"] = "custom"): Slice => ({ id, label: { zh, en }, kind });
@@ -152,24 +154,6 @@ export function seasonWheels(today: Date): Preset[] {
   return SEASONS.filter((p) => (p.id === "xmas" ? xmas : p.id === at));
 }
 
-/** Things to do, for a slice of the table's own: one tap instead of typing. */
-export const IDEAS: { toy: Toy; label: T }[] = [
-  { toy: "sing", label: { zh: "唱一句歌", en: "Sing a line" } },
-  { toy: "dance", label: { zh: "跳十秒舞", en: "Dance ten seconds" } },
-  { toy: "joke", label: { zh: "讲个冷笑话", en: "Tell a bad joke" } },
-  { toy: "mimic", label: { zh: "模仿一个人", en: "Mimic someone" } },
-  { toy: "animal", label: { zh: "学动物叫", en: "Animal sound" } },
-  { toy: "praise", label: { zh: "夸左边的人", en: "Praise your left" } },
-  { toy: "photo", label: { zh: "和左边合影", en: "Selfie, your left" } },
-  { toy: "squat", label: { zh: "深蹲十个", en: "Ten squats" } },
-  { toy: "star", label: { zh: "用方言说句话", en: "Say it in an accent" } },
-  { toy: "joke", label: { zh: "讲件糗事", en: "An oops story" } },
-  { toy: "star", label: { zh: "来段绕口令", en: "Tongue twister" } },
-  { toy: "dance", label: { zh: "走一圈猫步", en: "One catwalk lap" } },
-  { toy: "sing", label: { zh: "全桌合唱", en: "All sing" } },
-  { toy: "squat", label: { zh: "单脚站十秒", en: "One leg, ten seconds" } },
-  { toy: "photo", label: { zh: "摆搞怪表情", en: "Silliest face" } },
-];
 let made = 0;
 /** A slice of the table's own: a thing to do, with its toy. */
 export const ownSlice = (toy: Toy, label: T, w?: number): Slice => ({ id: `own-${toy}-${(made = (made + 1) % 1000).toString(36)}`, kind: "custom", label: { ...label }, ...(w && w !== 1 ? { w } : {}) });
@@ -179,8 +163,9 @@ const same = (a: readonly Slice[], b: readonly Slice[]) => a.length === b.length
 /** Which ready-made wheel a list of slices still is, if any. */
 export const presetOf = (list: readonly Slice[]) => [...PRESETS, ...SEASONS].find((p) => same(p.slices, list)) ?? null;
 
-/** What the wheel on the screen is called: a ready-made one, one this phone keeps, or just the table's own. */
-export function wheelName(list: readonly Slice[]): T {
+/** What the wheel on the screen is called: one the table `wrote`, a ready-made one, one this phone keeps, or just the table's own. */
+export function wheelName(list: readonly Slice[], wrote = false): T {
+  if (wrote) return { zh: "大家写的转盘", en: "Everyone's wheel" };
   const ready = presetOf(list);
   if (ready) return { zh: `${ready.name.zh}转盘`, en: `${ready.name.en} wheel` };
   const mine = loadMine().find((w) => same(w.slices, list));
@@ -198,6 +183,10 @@ export function refresh(list: readonly Slice[]): Slice[] {
 }
 
 /* ---------- the ones this phone keeps ---------- */
+
+/** What a wheel may be called, and how many slices the maker puts on one. */
+export const NAME_MAX = 16;
+export const SLICES_MAX = 12;
 
 export type SavedWheel = { id: string; name: string; slices: Slice[]; heat: Heat };
 const MINE_KEY = "lazysusan.wheel.mine.v1";
@@ -220,72 +209,3 @@ export function storeMine(list: SavedWheel[]) {
     /* fine */
   }
 }
-
-/* ---------- a wheel as a link ---------- */
-
-export const NAME_MAX = 16;
-export const LABEL_MAX = 16;
-export const SLICES_MAX = 12;
-
-const BUILT_IN = new Map(DEFAULT_SLICES.map((x) => [x.id, x]));
-/** One line of plain words, no longer than `max`: what comes in a link is anybody's. */
-const tidy = (x: unknown, max: number) =>
-  typeof x === "string"
-    ? Array.from(x.replace(/[\p{C}\p{Z}\s]+/gu, " ").trim())
-        .slice(0, max)
-        .join("")
-        .trim()
-    : "";
-
-const to64 = (text: string) => {
-  let bytes = "";
-  for (const b of new TextEncoder().encode(text)) bytes += String.fromCharCode(b);
-  return btoa(bytes).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-};
-const from64 = (code: string) => new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(atob(code.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)));
-
-/** The page takes at most 1600 characters after ?c= (router.ts). */
-const CODE_MAX = 1500;
-
-/** `[1, name, [[id], [id, zh, en, width], …]]`: a built-in slice in its own words is only its id. */
-export function packWheel(name: string, slices: readonly Slice[], both = true): string {
-  const rows = slices.slice(0, SLICES_MAX).map((x) => {
-    const b = BUILT_IN.get(x.id);
-    const plain = b && b.label.zh === x.label.zh && b.label.en === x.label.en;
-    const id = b ? x.id : /^(own-[a-z]+|task-[a-z]+)/.exec(x.id)?.[0] ?? "own-star";
-    const row: (string | number)[] = plain ? [id] : [id, tidy(x.label.zh, LABEL_MAX)];
-    const w = widthOf(x);
-    const en = both && x.label.en !== x.label.zh ? tidy(x.label.en, 24) : "";
-    if (!plain && (en || w !== 1)) row.push(en);
-    else if (plain && w !== 1) row.push("", "");
-    if (w !== 1) row.push(w);
-    return row;
-  });
-  const code = to64(JSON.stringify([1, tidy(name, NAME_MAX), rows]));
-  // (too much for a link in two languages: then in the first)
-  return both && code.length > CODE_MAX ? packWheel(name, slices, false) : code;
-}
-
-export function readWheel(code: string): { name: string; slices: Slice[] } | null {
-  try {
-    const got = JSON.parse(from64(code)) as [number, unknown, unknown[]];
-    if (!Array.isArray(got) || got[0] !== 1 || !Array.isArray(got[2])) return null;
-    const slices: Slice[] = [];
-    got[2].slice(0, SLICES_MAX).forEach((raw, i) => {
-      if (!Array.isArray(raw) || typeof raw[0] !== "string") return;
-      const b = BUILT_IN.get(raw[0]);
-      const zh = tidy(raw[1], LABEL_MAX);
-      const en = tidy(raw[2], 24) || zh;
-      if (!b && !zh) return;
-      const w = widthOf({ w: raw[3] as number });
-      const toy = (/^own-([a-z]+)$/.exec(raw[0])?.[1] ?? "star") as Toy;
-      const id = b ? b.id : /^task-[a-z]{1,12}$/.test(raw[0]) ? raw[0] : `own-${OWN_TOYS.includes(toy) ? toy : "star"}-l${i.toString(36)}`;
-      slices.push({ id, kind: b ? b.kind : "custom", label: zh ? { zh, en } : { ...b!.label }, ...(w !== 1 ? { w } : {}) });
-    });
-    return slices.length >= 2 ? { name: tidy(got[1], NAME_MAX), slices } : null;
-  } catch {
-    return null;
-  }
-}
-
-export const wheelLink = (name: string, slices: readonly Slice[], from: "friend" | "qr") => `https://changle.ca/g/wheel-of-fate/play?c=${packWheel(name, slices)}&from=${from}`;

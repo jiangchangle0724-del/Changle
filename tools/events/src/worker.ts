@@ -17,35 +17,42 @@
 //   GET /go/s/<slug>,…   a saved list (想去) as a page, to send to a friend (src/hub.ts renderPlan)
 //   GET /go/e/<slug>     one event's own page, what a shared link opens; /go/e/<slug>,….ics its calendar
 //                        file, or the saved list's (src/share.ts, src/hub.ts)
+//   POST /go/api/saved   what someone signed in keeps (想去): what changed on this phone, answered with the
+//                        account's list (src/wallet.ts)
 //   GET /go/preview      what's published, day by day: unlisted and not indexed, to check the run
 //   POST /go/api/handoff the libraries' pages, from the GitHub job (signed in by GitHub; src/handoff.ts): kept for
 //                        the run, or read at once when the run has gone past the library (src/arrival.ts)
 import { WorkerEntrypoint } from "cloudflare:workers";
+import { doorOf, mayPass, networkOf, smallBody, tooFast } from "../../../site/worker/guard";
 import { refreshWeather, WEATHER_KEY, type Weather } from "./weather";
 import { locateStep, placesCount, placeVenues, type VenueRow } from "./geo";
 import { AI_CRON, catchUp, translateStep } from "./ai";
-import { useArrival } from "./arrival";
+import { useArrival, useFollows } from "./arrival";
+import { learnOrganizers } from "./follows";
 import { receiveHandoff } from "./handoff";
 import { toIcs } from "./ics";
-import { AREA_LABEL, CATEGORY_LABEL, TAG_LABEL } from "./labels";
+import { AREA_LABEL, CATEGORY_LABEL, TAG_LABEL, type Lang } from "./labels";
 import { renderAdmin, renderSubmit } from "./forms";
 import { noticeOwner, ownerOf } from "./owner";
 import { deckFile, pickLang, renderEventPage, renderOffline, renderPage, renderPlan, TOKENS } from "./hub";
 import { ICON_PATH, iconOf, manifestOf, SERVICE_WORKER } from "./pwa";
 import { renderPreview } from "./preview";
 import { edged, edgeKey } from "./edge";
+import { editionOf, editionText, editionTimes, keepEdition, PICS_KEY, readEdition, type Edition } from "./edition";
+import { LANGS } from "./evs";
 import { safe } from "./safety";
-import { LIVE_KEY, MERGES_KEY, publish } from "./publish";
+import { LIVE_KEY, MERGES_KEY, publish, putOut, type Found } from "./publish";
 import { filterEvents, readQuery } from "./query";
 import { fetchStep, morningTurn, runDay, type StepArgs, type StepRunner } from "./run";
 import { ensureSchema } from "./schema";
 import { CALENDAR_PATH, calendarOf, EVENT_PATH, PLAN_PATH } from "./share";
-import { PIC_PATH, smallerPicture } from "./pictures";
+import { PIC_PATH, picturesOf, smallerPicture } from "./pictures";
 import { pictureOf, renderWeekly } from "./weekly";
 import { LEAFLET_CSS, LEAFLET_JS, LEAFLET_VERSION } from "./vendor/leaflet";
 import { SOURCE_BY_ID, SOURCES } from "./sources";
 import { decide, listSubmissions, posterOf, receive } from "./submit";
 import { vanParts, windowOf } from "./time";
+import { forgetWallet, wallet } from "./wallet";
 import type { Published } from "./types";
 
 /** The run's steps, each called through the loopback binding as a request of its own. */
@@ -53,14 +60,36 @@ export class Steps extends WorkerEntrypoint<Env> {
   fetchSource(args: StepArgs) {
     return fetchStep(this.env, args);
   }
+  // (a publish is four: what's in the database, the list, and its edition in each language)
   publish(args: { runId: string; note?: string }) {
-    return publish(this.env, args.runId, args.note ?? null);
+    const steps = this.ctx.exports.Steps;
+    return publish(this.env, args.runId, args.note ?? null, (f) => steps.putOut(f));
+  }
+  putOut(f: Found) {
+    const steps = this.ctx.exports.Steps;
+    return putOut(this.env, f, (json) => Promise.all(LANGS.map((lang) => steps.edition({ lang, json }))));
+  }
+  edition(args: { lang: Lang; json: string }) {
+    return keepEdition(this.env, args.lang, args.json);
   }
   translate(args: { runId: string; ids: string[]; part?: number }) {
     return translateStep(this.env, args);
   }
   locate(args: { venues: VenueRow[] }) {
     return locateStep(this.env.DB, args.venues);
+  }
+  learn() {
+    return learnOrganizers(this.env);
+  }
+}
+
+/**
+ * What only the rooms server reaches, through a Service Binding to this entrypoint (no address of changle.ca leads
+ * here): a changle.ca account is deleted, and what it kept goes with it.
+ */
+export class Internal extends WorkerEntrypoint<Env> {
+  async accountGone(account: unknown): Promise<{ saved: number }> {
+    return { saved: await forgetWallet(this.env.DB, account) };
   }
 }
 
@@ -69,7 +98,7 @@ const stepsOf = (env: Env, ctx?: ExecutionContext): StepRunner =>
   (ctx?.exports?.Steps as StepRunner | undefined) ?? { fetchSource: (a) => fetchStep(env, a), publish: (a) => publish(env, a.runId, a.note ?? null) };
 
 const json = (body: unknown, status = 200, cache = "no-store") =>
-  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": cache, "access-control-allow-origin": "*" } });
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": cache } });
 
 /**
  * The published list. `live` (a request with its context: not a test, which keeps nothing from one to
@@ -83,6 +112,31 @@ async function published(env: Env, live = false): Promise<Published | null> {
   const pub = await env.CACHE.get<Published>(LIVE_KEY, { type: "json", cacheTtl: 60 });
   if (live) kept = { at: Date.now(), pub };
   return pub;
+}
+
+/**
+ * The list as the pages read it, in one language (src/edition.ts), held for the same minute. None yet
+ * (the first hour after the deploy that brought them, 23 December 2026): made from the list.
+ */
+const editions = new Map<Lang, { at: number; edition: Edition | null }>();
+async function edition(env: Env, lang: Lang, live = false): Promise<Edition | null> {
+  const held = editions.get(lang);
+  if (live && held && Date.now() - held.at < 60_000) return held.edition;
+  let made = await readEdition(env, lang);
+  if (!made) {
+    const pub = await published(env, live);
+    made = pub && editionOf(pub, lang);
+  }
+  if (live) editions.set(lang, { at: Date.now(), edition: made });
+  return made;
+}
+
+/** The pictures on the list /go/pic may make smaller, by name. */
+async function pictures(env: Env, live: boolean): Promise<Record<string, string> | null> {
+  const kept = await env.CACHE.get<Record<string, string>>(PICS_KEY, { type: "json", cacheTtl: 300 });
+  if (kept) return kept;
+  const pub = await published(env, live);
+  return pub && picturesOf(pub.events);
 }
 
 const html = (body: string, cache = "no-store") =>
@@ -100,10 +154,10 @@ async function republish(env: Env, ctx?: ExecutionContext): Promise<void> {
 /** POST /go/api/submit: an event sent in (src/submit.ts); the owner is told by mail, after the answer. */
 async function submitted(req: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
   if (Number(req.headers.get("content-length") ?? 0) > 2_500_000) return json({ error: "too big" }, 413);
-  const body = await req.json().catch(() => null);
+  const body = await smallBody(req, 2_500_000);
   if (!body) return json({ error: "json" }, 400);
   await ensureSchema(env.DB);
-  const r = await receive(env, body, req.headers.get("cf-connecting-ip") ?? "unknown");
+  const r = await receive(env, body, networkOf(req.headers.get("cf-connecting-ip")) || "unknown");
   if (!r.ok) return json({ error: r.error }, r.status);
   if (r.id) {
     const told = noticeOwner(env, { id: r.id, link: r.link, text: r.text, title: r.draft?.title ?? null, hasImage: r.hasImage }).catch(() => "");
@@ -116,7 +170,7 @@ async function submitted(req: Request, env: Env, ctx?: ExecutionContext): Promis
 /** /go/api/admin/…: the owner's, signed in with changle.ca (src/owner.ts). */
 async function admin(req: Request, env: Env, path: string, ctx?: ExecutionContext): Promise<Response> {
   const who = await ownerOf(req, env);
-  if (!who.ok) return json({ error: who.status === 401 ? "signin" : who.status === 403 ? "owner only" : "down" }, who.status);
+  if (!who.ok) return json({ error: { 401: "signin", 403: "owner only", 423: "locked", 503: "down" }[who.status] }, who.status);
   await ensureSchema(env.DB);
   if (path === "/go/api/admin/submissions" && req.method === "GET") return json(await listSubmissions(env.DB));
   const poster = /^\/go\/api\/admin\/poster\/([a-z0-9]{6,16})$/.exec(path);
@@ -126,7 +180,7 @@ async function admin(req: Request, env: Env, path: string, ctx?: ExecutionContex
   }
   const one = /^\/go\/api\/admin\/submissions\/([a-z0-9]{6,16})$/.exec(path);
   if (one && req.method === "POST") {
-    const body = await req.json().catch(() => null);
+    const body = await smallBody(req, 64_000);
     const r = await decide(env, one[1], body, () => republish(env, ctx));
     return r.ok ? json(r) : json({ error: r.error }, r.status);
   }
@@ -144,7 +198,7 @@ async function listEvents(url: URL, env: Env, ics = false, live = false): Promis
     const label = ([zh, en]: readonly [string, string]) => `${zh} ${en}`;
     const name = ["玩什么 · What's On", ...q.cats.map((c) => label(CATEGORY_LABEL[c])), ...q.areas.map((a) => label(AREA_LABEL[a])), ...q.tags.map((t) => label(TAG_LABEL[t]))].join(" · ");
     const text = toIcs(events, { name, now: new Date() });
-    return new Response(text, { headers: { "content-type": "text/calendar; charset=utf-8", "cache-control": "public, max-age=1800", "access-control-allow-origin": "*" } });
+    return new Response(text, { headers: { "content-type": "text/calendar; charset=utf-8", "cache-control": "public, max-age=1800" } });
   }
   return json({ runId: pub.runId, generatedAt: pub.generatedAt, from, to, count: events.length, events }, 200, "public, max-age=300, stale-while-revalidate=3600");
 }
@@ -154,7 +208,7 @@ async function status(env: Env): Promise<Response> {
   const LAST = "(SELECT max(run_id) FROM fetch_log)";
   // One trip to the database for all of it, the stored answers asked beside it (10 December 2026:
   // one question after another, the status took 2.8 seconds).
-  const [rows, pub, merged, sky] = await Promise.all([
+  const [rows, pub, merged, sky, shown] = await Promise.all([
     env.DB.batch<Record<string, unknown>>([
       env.DB.prepare("SELECT max(run_id) AS run FROM fetch_log"),
       // how far the run has got: the step it goes on with (null once every source is done), the triggers so far
@@ -181,6 +235,7 @@ async function status(env: Env): Promise<Response> {
     env.CACHE.get<{ runId: string; merges: unknown[] }>(MERGES_KEY, "json"),
     // the weather the page shows (src/weather.ts): when it was asked, and how many days it has
     env.CACHE.get<Weather>(WEATHER_KEY, "json"),
+    editionTimes(env),
   ]);
   const last = rows[0].results[0] as { run: string | null } | undefined;
   const progress = last?.run ? (rows[1].results[0] ?? null) : null;
@@ -195,6 +250,8 @@ async function status(env: Env): Promise<Response> {
     progress,
     steps,
     published: pub ? { runId: pub.runId, generatedAt: pub.generatedAt, from: pub.from, to: pub.to, count: pub.count } : null,
+    // the list each language's pages show (src/edition.ts), by its time: the published one's, or they're behind
+    editions: shown,
     sources,
     history,
     counts,
@@ -242,12 +299,12 @@ async function get(req: Request, env: Env, url: URL, path: string, live: boolean
   // the two weeks for the page's script, in one language (src/view/ev.ts): asked for once, then every
   // change of day, kind or words is worked out on the phone
   if (path === "/go/api/deck") {
-    const pub = await published(env, live);
-    if (!pub) return json({ error: "not ready" }, 503);
-    return new Response(deckFile(pub, lang, Date.now(), await weather()), { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=300, stale-while-revalidate=3600" } });
+    const text = (await editionText(env, lang)) ?? JSON.stringify(await edition(env, lang, live));
+    if (text === "null") return json({ error: "not ready" }, 503);
+    return new Response(deckFile(text, await weather()), { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=300, stale-while-revalidate=3600" } });
   }
   // what's on, for everyone (src/hub.ts); in the language asked for, else the browser's own
-  if (path === "/go") return page(renderPage(await published(env, live), url.searchParams, lang, Date.now(), await weather()));
+  if (path === "/go") return page(renderPage(await edition(env, lang, live), url.searchParams, lang, Date.now(), await weather()));
   // 玩什么 as an app on the phone (src/pwa.ts): its manifest, its service worker (scope /go/), its icons, its offline page
   if (path === "/go/manifest.webmanifest")
     return new Response(manifestOf(url.searchParams.get("lang") === "en" ? "en" : "zh", TOKENS["--night"]), { headers: { "content-type": "application/manifest+json; charset=utf-8", "cache-control": "public, max-age=86400" } });
@@ -267,16 +324,16 @@ async function get(req: Request, env: Env, url: URL, path: string, live: boolean
   if (pic) return pictureOf(await published(env, live), pic[1]);
   // a listed event's picture made smaller, for the pages (src/pictures.ts)
   const small = PIC_PATH.exec(path);
-  if (small) return smallerPicture(await published(env, live), small[1], req.headers.get("via"));
+  if (small) return smallerPicture(await pictures(env, live), small[1], req.headers.get("via"));
   // one event's own page (a shared link), and the calendar file of one or of the saved list (src/share.ts)
   const one = EVENT_PATH.exec(path);
   if (one) {
-    const p = renderEventPage(await published(env, live), one[1], lang, Date.now(), await weather());
+    const p = renderEventPage(await edition(env, lang, live), one[1], lang, Date.now(), await weather());
     return page(p.html, p.status);
   }
   const plan = PLAN_PATH.exec(path);
   if (plan) {
-    const p = renderPlan(await published(env, live), plan[1].split(","), lang, Date.now(), await weather());
+    const p = renderPlan(await edition(env, lang, live), plan[1].split(","), lang, Date.now(), await weather());
     return page(p.html, p.status);
   }
   const cal = CALENDAR_PATH.exec(path);
@@ -304,6 +361,10 @@ async function answer(req: Request, env: Env, ctx?: ExecutionContext): Promise<R
   // check reads the status here (scripts/health.ts). Nothing else is served on it.
   if (url.hostname.endsWith(".workers.dev") && path !== "/go/api/status") return json({ error: "not found" }, 404);
   if (path === "/go/api/submit" && req.method === "POST") return submitted(req, env, ctx);
+  if (path === "/go/api/saved" && req.method === "POST") {
+    const r = await wallet(req, env, (await smallBody(req, 150_000)) as Record<string, unknown> | null);
+    return json(r.body, r.status);
+  }
   if (path.startsWith("/go/api/admin/")) return admin(req, env, path, ctx);
   if (req.method !== "GET" && req.method !== "HEAD") return json({ error: "method not allowed" }, 405);
   // The bare address moves to /go/ (12 December 2026). Cloudflare sends "changle.ca/go?…" to the
@@ -314,20 +375,26 @@ async function answer(req: Request, env: Env, ctx?: ExecutionContext): Promise<R
   // what everyone gets the same is kept at the edge for its five minutes (src/edge.ts); a test
   // (no context) keeps nothing from one request to the next
   const key = ctx && req.method === "GET" ? edgeKey(url, path, pickLang(url.searchParams, req.headers.get("accept-language")), env.VERSION?.id) : null;
-  return key ? edged(caches.default, key, (p) => ctx!.waitUntil(p), () => get(req, env, url, path, true)) : get(req, env, url, path, !!ctx);
+  // (kept with its headers: a page's policy is of the scripts in it)
+  return key ? edged(caches.default, key, (p) => ctx!.waitUntil(p), async () => safe(await get(req, env, url, path, true))) : get(req, env, url, path, !!ctx);
 }
 
 export default {
   // (ctx is optional for the tests, which call fetch without one: the steps are then called directly)
   async fetch(req, env, ctx?: ExecutionContext) {
+    // the guard at the door (site/worker/guard.ts): how often one network may ask, for anything at all
+    // and for the whole list (its calendar files too, which a phone asks for a few times a day)
+    const net = doorOf(req);
+    const path = new URL(req.url).pathname;
+    if (!(await mayPass(env.ASKS, net)) || (path.startsWith("/go/api/") && !(await mayPass(env.LISTS, net)))) return tooFast();
     return safe(await answer(req, env, ctx));
   },
 
 
-  // At :00, :20 and :40 past 13:00 and 14:00 UTC: the ones at 06:xx and 07:xx in Vancouver run (all
-  // six while B.C. keeps UTC-7; src/run.ts, morningTurn). Each goes on with the morning's run where the
-  // last stopped; 14:40 UTC publishes whatever it has. (ALLOW_TEST: any hour, and never the last, so a
-  // local run goes on until done.)
+  // Every five minutes from 13:00 to 14:55 UTC: the ones at 06:xx and 07:xx in Vancouver run (all of
+  // them while B.C. keeps UTC-7; src/run.ts, morningTurn). Each goes on with the morning's run where the
+  // last stopped; from 14:40 UTC on it publishes whatever it has. (ALLOW_TEST: any hour, and never the
+  // last, so a local run goes on until done.)
   // At :05 every hour: the weather of the days shown (src/weather.ts), where the list's places are
   // (src/geo.ts), then the Chinese the published page still lacks (src/ai.ts), then the page again.
   async scheduled(controller, env, ctx) {
@@ -336,10 +403,13 @@ export default {
       // (the columns it writes may be newer than the last run: a deploy at night)
       await ensureSchema(env.DB);
       const runId = (await published(env))?.runId ?? null;
-      // where the list's places are, for the map, a few an hour (src/geo.ts); then the Chinese, with
-      // the rest of the hour's 32 calls (9 rounds of 3), and the page again if either found something
+      // organizers to follow that are new, and their events (src/arrival.ts); where the list's places
+      // are, for the map, a few an hour (src/geo.ts); then the Chinese, with the rest of the hour's 32
+      // calls (rounds of 3), and the page again if any of them found something
+      const followed = await useFollows(ctx.exports.Steps, env.DB, runId);
       const placed = await placeVenues(ctx.exports.Steps, env.DB, runId, controller.scheduledTime);
-      await catchUp(ctx.exports.Steps, env.DB, runId, controller.scheduledTime, { rounds: 9, also: placed.found ? `places for ${placed.found} venues` : undefined });
+      const also = [followed.inWindow ? `${followed.inWindow} events of ${followed.organizers} new Eventbrite organizers` : "", placed.found ? `places for ${placed.found} venues` : ""].filter(Boolean).join("; ");
+      await catchUp(ctx.exports.Steps, env.DB, runId, controller.scheduledTime, { rounds: 8 - Math.ceil(followed.calls / 3), also: also || undefined });
       return;
     }
     const local = vanParts(controller.scheduledTime);

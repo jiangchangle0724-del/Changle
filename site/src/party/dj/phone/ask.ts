@@ -159,7 +159,10 @@ export function useAsk({ v, me, g, each = DECK.reqEach }: { v: DjView; me: strin
     return n >= 0 ? { r: line[n], n } : null;
   };
 
-  return { add, busy, last, dismiss: () => setLast(null), need, dropNeed: () => setNeed(null), inLine, line, shut, enough, full, ended, mine };
+  // the one just asked for is on already (nothing was playing: it starts within seconds)
+  const aired = !!last && !line.some((r) => r.key === last.key) && [...(d.now ? [d.now] : []), ...d.heard.slice(-3)].some((r) => r.key === last.key);
+
+  return { add, busy, last, aired, dismiss: () => setLast(null), need, dropNeed: () => setNeed(null), inLine, line, shut, enough, full, ended, mine };
 }
 export type Ask = ReturnType<typeof useAsk>;
 
@@ -178,12 +181,12 @@ let book: Promise<Book> | null = null;
 /** The song list (loaded the first time someone types a song: it's big), the ones with a video known first. */
 export function loadBook(): Promise<Book> {
   book ??= (async () => {
-    const [{ SONG_ROWS }, { toSimplified }, { DJ_SONGS }] = await Promise.all([import("../../../data/songs"), import("../../../data/t2s"), import("../../../data/djSongs")]);
+    const [{ SONG_ROWS }, { toSimplified }, { DJ_SONGS }, { typedAs }] = await Promise.all([import("../../../data/songs"), import("../../../data/t2s"), import("../../../data/djSongs"), import("../../../data/pinyin")]);
     const fold = folder(toSimplified);
     const known = DJ_SONGS.map(([yt, t, a], i): Entry => ({ id: -1 - i, t, a, c: 2, tk: fold(t), key: fold(`${t} ${a}`), yt }));
     const has = new Set(known.map((k) => k.key));
     const rest = SONG_ROWS.map((r): Entry => ({ id: r[0], t: r[1], a: r[2], c: r[9], tk: fold(r[1]), key: fold(`${r[1]} ${r[2]} ${r[3] || ""}`) })).filter((e) => !has.has(fold(`${e.t} ${e.a}`)));
-    return { list: [...known, ...rest], fold };
+    return { list: [...known, ...rest], fold, typedAs };
   })().catch((e) => {
     book = null;
     throw e;

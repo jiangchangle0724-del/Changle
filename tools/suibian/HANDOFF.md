@@ -105,7 +105,7 @@ All merged into `main`:
 * changle.ca/eat runs `main`. Cloudflare Workers Builds deploys `suibian` on every merge that touches
   `tools/suibian/*` (root `tools/suibian`, build `npm run build`, deploy `npx wrangler deploy`).
   The site deploys from `site/*` the same way (Pages project `changle`, root `site`, output `dist`).
-* Google sign-in is on: OAuth app published ("In production"), scopes `openid` and `profile`,
+* Google sign-in is on: OAuth app published ("In production"), scopes `openid`, `email` and `profile`,
   redirect URI `https://changle.ca/eat/auth/callback`.
 * Google Cloud project `changle-ca`: billing linked (free trial), Places API (New) on, the key
   limited to Places API (New). Budget "changle-ca monthly CA$20", email at 50% and 90%, with
@@ -140,18 +140,16 @@ All merged into `main`:
   for the meals each place serves and whether you can sit down (servesDinner, dineIn…; same price
   tier, no extra cost), an occasion has a search of its own (still four a table at most), and the
   other searches leave out kinds of place it rules out (Google's `excludedPrimaryTypes`).
-* Round 1 comes before the search (2026-11-11): the whole menu, 31 cuisines, and the table's other
-  searches go to what people liked. Five cuisines Google has no place type for (Sichuan,
-  Shanghainese, Northern Chinese, Chinese BBQ skewers, HK cafés) are found by a Text Search, at most
-  two a table. Text Search has its own Google allowance (1,000 a month free at this field tier, then
-  US$40 per 1,000, the same as Nearby) and its own daily quota, which has no cap set yet: set one
-  (about 100 a day) in the Cloud console next to the Nearby one.
-* More places per pick (branch `claude/suibian-more-places`): up to four searches per table
-  instead of two (README, "Where the places come from"). Google's free allowance for
-  this search is 1,000 a month, then US$40 per 1,000 (pricing page, 2026-11-03), so it now covers
-  about 250 picks a month instead of 500, and the daily cap `SearchNearbyRequestPerDayPerProject`
-  200 about 50 picks a day instead of 100. If people start seeing 搜索出错了 in the evening, raise
-  that cap.
+* The searches (2026-12-22, README, "Where the places come from"): at most four a go, now mostly by words (Text
+  Search) held to a city's edges, with their next pages; 接着找 is another go, and a table has four goes. A search costs
+  the same either way: 1,000 a month free for each kind at this field tier, then US$40 per 1,000 (pricing page,
+  2026-11-03). Nearby Search has a daily cap (`SearchNearbyRequestPerDayPerProject` 200); **Text Search has none yet**:
+  set one (about 300 a day) in the Cloud console next to it. If people start seeing 搜索出错了 in the evening, raise them.
+* Place Details is asked only for a card whose picture the search didn't bring (2026-12-23; README, "Cards"): reviews and
+  the pictures' names come with the searches at the same price.
+* The order (2026-12-22, README, "Which comes first"): how many people go, by the number of Google's ratings, weighs
+  most. Other sites' ratings aren't in it: Yelp's API is US$229 a month at least; TripAdvisor's terms forbid
+  mixing its ratings with others' or sorting by them; OpenTable, 大众点评 and 小红书 have no public API that gives them.
 * Delivery apps as a source of places: Uber Eats and DoorDash open their APIs only to approved
   merchants managing their own menus and orders (no search of other restaurants); none found for
   SkipTheDishes or 饭团 Fantuan; copying their pages breaks their terms. Google already lists more

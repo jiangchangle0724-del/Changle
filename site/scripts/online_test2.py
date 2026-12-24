@@ -23,7 +23,7 @@ def serve(host, index):
     host.locator(".menu-item").nth(index).click(); host.wait_for_timeout(1500)
 
 def back(host):
-    host.locator(".topbar .icon-btn").first.click(); host.wait_for_timeout(1000)
+    host.locator(".topbar .ui-hall").click(); host.wait_for_timeout(1000)
 
 with sync_playwright() as p:
     b = p.chromium.launch()
@@ -36,7 +36,7 @@ with sync_playwright() as p:
     host.get_by_role("button", name="联机").click(); host.wait_for_timeout(500)
     host.get_by_placeholder("你的名字").fill("Steve")
     host.get_by_role("button", name="开一桌").click(); host.wait_for_timeout(2500)
-    code = re.sub(r"\s", "", host.locator(".invite-code").inner_text())
+    code = re.sub(r"\s", "", host.locator(".sheet .call-number, .call-card .call-number").first.inner_text())
     for g, nm in [(amy, "小雨"), (ben, "Ben")]:
         g.goto(BASE + f"#/join/{code}", wait_until="networkidle"); g.wait_for_timeout(800)
         g.get_by_placeholder("你的名字").fill(nm)

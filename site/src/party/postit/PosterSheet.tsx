@@ -1,13 +1,15 @@
 import { Download, Share } from "lucide-react";
 import { useEffect, useState } from "react";
 import { GAME_BY_ID } from "../../games/registry";
+import { Tick } from "../../lib/tick";
 import { track } from "../../lib/track";
 import { byFinger, canShareFile, inWeChat, saveFile, shareFile } from "../../split/share";
 import { useStore } from "../../store";
 import { Button } from "../../ui/Button";
 import { Sheet } from "../../ui/Sheet";
 import { Skeleton } from "../../ui/Skeleton";
-import type { PosterInput } from "./poster";
+import type { PosterInput, TableInput } from "./poster";
+import { trouble } from "./trouble";
 import "./poster.css";
 
 type Made = { file: File; url: string; width: number; height: number };
@@ -25,7 +27,7 @@ const dataUrlOf = (blob: Blob): Promise<string> =>
  * 战报: a finished round as one picture, handed over as the 颁奖海报 is (party/superlatives/PosterSheet):
  * the phone's own share sheet, a download on a computer, a long press in WeChat's own browser.
  */
-export function PosterSheet({ open, onClose, input, net = false }: { open: boolean; onClose: () => void; input: () => PosterInput; net?: boolean }) {
+export function PosterSheet({ open, onClose, input, net = false }: { open: boolean; onClose: () => void; input: () => PosterInput | TableInput; net?: boolean }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   /** being made (undefined), couldn't be (null), or made */
@@ -39,13 +41,16 @@ export function PosterSheet({ open, onClose, input, net = false }: { open: boole
     setUnshared(false);
     void (async () => {
       try {
-        const { paintPoster, pngOf, posterName } = await import("./poster");
-        const canvas = await paintPoster(input());
+        const { paintPoster, paintTable, pngOf, posterName } = await import("./poster");
+        const of = input();
+        const canvas = await ("table" in of ? paintTable(of) : paintPoster(of));
         const png = await pngOf(canvas);
         const url = await dataUrlOf(png);
         if (!gone) setMade({ file: new File([png], posterName(Date.now()), { type: "image/png" }), url, width: canvas.width, height: canvas.height });
-      } catch {
-        if (!gone) setMade(null);
+      } catch (e) {
+        if (gone) return;
+        setMade(null);
+        trouble("no picture of the round", e);
       }
     })();
     return () => {
@@ -80,6 +85,7 @@ export function PosterSheet({ open, onClose, input, net = false }: { open: boole
             {shareable && (
               <Button size="lg" block icon={Share} onClick={() => void share()}>
                 {zh ? "发给朋友" : "Send it"}
+                <Tick />
               </Button>
             )}
             {!shareable && !weChat && (
@@ -93,6 +99,7 @@ export function PosterSheet({ open, onClose, input, net = false }: { open: boole
                 }}
               >
                 {zh ? "保存图片" : "Save the picture"}
+                <Tick />
               </Button>
             )}
           </div>

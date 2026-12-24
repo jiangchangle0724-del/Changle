@@ -1,6 +1,8 @@
 import { Camera, CameraOff, Check, Play, Square } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useGameRun } from "../../games/GameRun";
 import { GameShell, usePenalty } from "../../games/GameShell";
+import { NextUp } from "../../games/NextUp";
 import { Resume, useKeepProgress } from "../../games/Resume";
 import { GAME_BY_ID } from "../../games/registry";
 import { audioRunning } from "../../lib/audio/engine";
@@ -8,7 +10,7 @@ import { randInt } from "../../lib/random";
 import { holdBackground } from "../../lib/music";
 import { personColor } from "../../lib/people";
 import { haptic, sfx } from "../../lib/sfx";
-import { FREEZE_SONGS, planRound, songBpm, type Trick } from "../../shared/engine/games/freezeRound";
+import { drawSong, musicOk, planRound, songAfter, songBpm, type Trick } from "../../shared/engine/games/freezeRound";
 import { usePenaltyText, useStore } from "../../store";
 import { NameFace, useSecondsLeft } from "../common";
 import { useWakeLock } from "../sensors";
@@ -16,11 +18,15 @@ import { FreezeCamera } from "./camera";
 import { CamView, camTrouble, useFreezeCam, useMirrorDemo } from "./camview";
 import { ClubStage, type ClubGuest, type ClubHandle, type Show } from "./club/ClubStage";
 import { atEase, gotcha, woodWave } from "./club/noise";
+import { wear } from "./club/wear";
 import { startFreezeGroove, type FreezeGroove } from "./groove";
 import { CountIn, cutSign, HoldBar, HowTo, litSign, MirrorHint, mirrorSign, Options, RoundNote, setupSays, Splash, titleSign, TRICKS, useDemo, type Setup } from "./parts";
+import { useFreezeFilm } from "./film/Keep";
+import type { Take } from "./film/script";
 import { kickAudio, SoundLine } from "./sound";
-import type { Shot } from "./shots";
+import { holdAwards, type Shot } from "./shots";
 import { FreezeEnd } from "./Strip";
+import { warm } from "./tape";
 import { usePart, type Tempo } from "./usePart";
 import { loadVoice, roundLead, say, sayRound } from "./voice";
 import "../../styles/party.css";
@@ -64,10 +70,11 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   useEffect(() => holdBackground(), []);
   const { players, lang } = useStore();
   const zh = lang === "zh";
+  const host = useGameRun();
   useEffect(() => loadVoice(lang), [lang]);
   const [setup, setSetup] = useState<Setup>({
     mode: saved?.mode ?? "out",
-    track: FREEZE_SONGS.some((s) => s.id === saved?.track) ? saved!.track : "mix",
+    music: musicOk(saved?.track) ? saved.track : "mix",
     poses: saved?.poses ?? true,
     slowmo: saved?.slowmo ?? true,
     fakes: saved?.fakes ?? true,
@@ -83,7 +90,16 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   const [tune, setTune] = useState<Tune | null>(null);
   /** when the music really cut (the judge may have cut it), and how long everyone holds */
   const [cutAt, setCutAt] = useState(0);
-  const last = useRef<{ song: string | null; pose: number }>({ song: null, pose: saved?.pose ?? -1 });
+  const last = useRef({ pose: saved?.pose ?? -1 });
+  /** what has been played, and what plays next: fetched ahead, so it's there when the round starts */
+  const heard = useRef<string[]>([]);
+  const next = useRef("");
+  const lineUp = (song: string) => {
+    next.current = song;
+    void warm(song);
+  };
+  const any = (k: number) => randInt(0, k - 1);
+  useEffect(() => lineUp(drawSong(setup.music, heard.current, new Date(), any)), [setup.music]);
   const repeat = saved?.repeat ?? false;
   const fc = useFreezeCam();
   const camTimers = useRef<number[]>([]);
@@ -97,6 +113,8 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   const club = useRef<ClubHandle | null>(null);
   /** the floor at the end of each hold, for the photo strip */
   const shots = useRef<Shot[]>([]);
+  /** and what happened in it, for the film */
+  const takes = useRef<Take[]>([]);
   const penalty = usePenalty();
   const custom = usePenaltyText().isCustom;
   // Mid-song: wait for the judge to start this round again. A counted stamp returns after it.
@@ -105,7 +123,7 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   useKeepProgress<Kept>(
     {
       mode,
-      track: setup.track ?? "mix",
+      track: setup.music,
       phase: keptPhase,
       round: round + (stamped ? 1 : 0),
       alive,
@@ -153,7 +171,7 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   const play = (r: Tune) => {
     if (playing.current !== r) return;
     handle.current?.stop(0.05);
-    handle.current = startFreezeGroove(r.song, { startPerf: r.start, slowAtPerf: r.slowAt, slowEndPerf: r.slowEnd, fakeAtPerf: r.fakeAt, fakeEndPerf: r.fakeEnd });
+    handle.current = startFreezeGroove(r.song, { startPerf: r.start, slowAtPerf: r.slowAt, slowEndPerf: r.slowEnd, fakeAtPerf: r.fakeAt, fakeEndPerf: r.fakeEnd, round: r.round });
   };
   const restart = () => {
     const r = playing.current;
@@ -193,8 +211,10 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
 
   /** `walk`: someone tapped the phone that judges, and has to get back in front of it */
   const dance = (n: number, walk = true) => {
-    const plan = planRound(n, setup, last.current, (k) => randInt(0, k - 1), setup.track === "mix" ? undefined : setup.track);
-    last.current = { song: plan.song, pose: plan.pose < 0 ? last.current.pose : plan.pose };
+    const plan = planRound(n, setup, last.current, any, next.current || drawSong(setup.music, heard.current, new Date(), any));
+    if (plan.pose >= 0) last.current.pose = plan.pose;
+    heard.current = [...heard.current.filter((x) => x !== plan.song), plan.song].slice(-30);
+    lineUp(songAfter(n, plan.song, setup.music, heard.current, new Date(), any));
     setRound(n);
     setMoved([]);
     setHands(false);
@@ -239,6 +259,7 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
     setPhase("judge");
     const photo = setup.cam ? fc.get().still() : club.current?.photo(720, 720, round % 2 ? 1 : -1);
     if (photo) shots.current = [...shots.current, { round, picture: photo, moved: caught.map((id) => name[id]), pose: tune?.pose ?? -1 }].slice(-12);
+    if (tune) takes.current.push({ round, song: tune.song, pose: tune.pose, moved: caught, out: players.filter((p) => !alive.includes(p.id)).map((p) => p.id) });
     if (caught.length) setFalls((f) => Object.fromEntries([...Object.entries(f), ...caught.map((id) => [id, (f[id] ?? 0) + 1])]));
     if (left.length < alive.length) setOutAt((o) => Object.fromEntries([...Object.entries(o), ...caught.map((id) => [id, round])]));
     const after = () => {
@@ -264,6 +285,8 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   };
   const finish = () => {
     window.clearTimeout(timer.current);
+    // (the next game opens on another song)
+    lineUp(drawSong(setup.music, heard.current, new Date(), any));
     setPhase("end");
     setMoved([]);
     setCutAt(performance.now());
@@ -273,6 +296,8 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
 
   /* ---- the phone as the judge ---- */
   const camOn = !!setup.cam && phase !== "end" && (fc.status === "on" || fc.status === "loading");
+  /** the picture is up, but what sees people in it is still on its way: this round they judge by eye */
+  const noJudge = camOn && fc.status === "loading";
   useWakeLock(phase !== "setup" || camOn);
   useMirrorDemo(fc.get(), camOn && phase === "setup" && fc.status === "on");
   // nobody seen moving and nobody at the phone: the next round starts by itself
@@ -306,11 +331,31 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   const guests: ClubGuest[] = players.map((p, i) => ({ id: p.id, name: p.name, color: personColor(i), out: phase !== "setup" && !alive.includes(p.id), moved: phase === "setup" ? demo.moved.includes(p.id) : moved.includes(p.id) }));
   const pose = tune?.pose ?? -1;
   const winner = phase === "end" && mode === "out" ? alive[0] : undefined;
-  const lit = phase === "setup" || phase === "ready" ? titleSign(zh) : phase === "end" ? { word: winner ? name[winner] : zh ? "都是\n木头人" : "Well\nfrozen" } : litSign({ zh, round, pose, part: part === "wait" ? "wait" : part, fresh: tune?.fresh ?? null, fooled });
-  const camNote = setup.cam ? camTrouble(fc.status, zh) : null;
+  const lit = phase === "setup" || phase === "ready" ? titleSign(zh) : phase === "end" ? { word: winner ? name[winner] : zh ? "都是\n木头人" : "Well\nfrozen" } : litSign({ zh, round, pose, part: part === "wait" ? "wait" : part, fresh: tune?.fresh ?? null, fooled, song: tune?.song });
+  const people = players.map((p) => ({ name: p.name, falls: falls[p.id] ?? 0, outAt: outAt[p.id] }));
+  const film = useFreezeFilm({
+    ended: phase === "end",
+    reel: () => {
+      if (!takes.current.length) return null;
+      const props = wear(players);
+      return { cast: players.map((p, i) => ({ id: p.id, name: p.name, color: personColor(i), prop: props[i] })), takes: takes.current, winner: winner ?? null, stillest: holdAwards(people, mode, null).stillest, rounds: round };
+    },
+  });
+  const camNote = setup.cam ? camTrouble(fc.status, zh, fc.coming) : null;
   const judging = phase === "freeze" || phase === "judge";
   const canPush = judging || (phase === "dance" && part === "slow");
   const caughtNow = moved.filter((id) => alive.includes(id)).length;
+  /** what whoever is at the phone is asked, through the hold and after it */
+  const ask = (): [zh: string, en: string] => {
+    if (noJudge) return ["裁判还没到，这轮自己看：谁动了？点名字", "The judge isn't here yet. Who moved? Tap their name"];
+    if (phase === "freeze") return camOn ? ["别动！谁动谁现原形", "Hold it! Move and you turn back"] : ["谁动了？点一下推倒他", "Who moved? Tap to push them over"];
+    if (camOn) {
+      if (fc.moved) return ["红框里动了的是谁？点名字", "Who's in the red boxes? Tap their names"];
+      if (!fc.here) return ["没看到人：把手机对准大家", "Nobody in view: point the phone at everyone"];
+      return ["没看到谁动。漏了谁？点名字", "Nobody seen moving. Missed someone? Tap their name"];
+    }
+    return pose >= 0 ? ["谁动了，或者没摆好？点一下推倒", "Who moved, or missed the pose? Tap to push them over"] : ["好了，可以动了。谁动了？推倒他", "At ease. Who moved? Push them over"];
+  };
 
   const rules = (
     <>
@@ -364,9 +409,9 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
     phase === "setup" || phase === "ready" ? (
       <>
         {phase === "setup" && FreezeCamera.supported() && (
-          <button type="button" className="btn btn-ghost btn-lg fz-mirror" aria-pressed={!!setup.cam} onClick={() => judgeByCam(!setup.cam)}>
-            {setup.cam ? <CameraOff size={18} aria-hidden="true" /> : <Camera size={18} aria-hidden="true" />}
-            {setup.cam ? (zh ? "关摄像头" : "Camera off") : zh ? "手机当裁判" : "Phone judges"}
+          <button type="button" className="btn btn-ghost btn-lg fz-mirror" aria-pressed={!!setup.cam && !fc.down} onClick={() => judgeByCam(!setup.cam || fc.down)}>
+            {setup.cam && !fc.down ? <CameraOff size={18} aria-hidden="true" /> : <Camera size={18} aria-hidden="true" />}
+            {setup.cam ? (fc.down ? (zh ? "再试一次" : "Try again") : zh ? "关摄像头" : "Camera off") : zh ? "手机当裁判" : "Phone judges"}
           </button>
         )}
         <button
@@ -379,6 +424,7 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
               setFalls({});
               setOutAt({});
               shots.current = [];
+              takes.current = [];
               dance(1);
             } else dance(Math.max(1, round));
           }}
@@ -482,47 +528,23 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
         </div>
         <div className="fz-foot">
           {phase === "setup" && (camOn ? <MirrorHint here={fc.here} /> : <HowTo step={demo.step} />)}
-          {phase === "setup" && camNote && !camOn && <p className="hint fz-center">{camNote}</p>}
+          {phase === "setup" && camNote && !camOn && (
+            <p className="hint fz-center fz-cam-down" role="status">
+              {camNote}
+            </p>
+          )}
           {phase === "ready" && <p className="fz-line">{zh ? `接着第 ${Math.max(1, round)} 轮，准备好就放音乐` : `Back to round ${Math.max(1, round)}. Start the music when you're ready`}</p>}
           {phase === "dance" && (
             <>
               {part === "slow" ? <p className="fz-line is-ask">{zh ? "谁动得快？点一下推倒" : "Anyone moving fast? Tap to push them over"}</p> : <RoundNote fresh={tune?.fresh ?? null} pose={pose} />}
               {!tune?.fresh && pose < 0 && part !== "slow" && <p className="fz-line">{zh ? "跳！音乐随时会停" : "Dance! It can stop any moment"}</p>}
-              {camNote && <p className="hint fz-center">{camNote}</p>}
-              <SoundLine playing onRestart={restart} />
+              {camNote && !camOn && <p className="hint fz-center">{camNote}</p>}
+              <SoundLine playing song={tune?.song} onRestart={restart} />
             </>
           )}
           {judging && (
             <>
-              <p className="fz-line is-ask">
-                {phase === "freeze"
-                  ? camOn
-                    ? zh
-                      ? "别动！谁动谁现原形"
-                      : "Hold it! Move and you turn back"
-                    : zh
-                      ? "谁动了？点一下推倒他"
-                      : "Who moved? Tap to push them over"
-                  : camOn && fc.moved
-                    ? zh
-                      ? "红框里动了的是谁？点名字"
-                      : "Who's in the red boxes? Tap their names"
-                    : camOn && !fc.here
-                      ? zh
-                        ? "没看到人：把手机对准大家"
-                        : "Nobody in view: point the phone at everyone"
-                      : camOn
-                        ? zh
-                          ? "没看到谁动。漏了谁？点名字"
-                          : "Nobody seen moving. Missed someone? Tap their name"
-                        : pose >= 0
-                      ? zh
-                        ? "谁动了，或者没摆好？点一下推倒"
-                        : "Who moved, or missed the pose? Tap to push them over"
-                      : zh
-                        ? "好了，可以动了。谁动了？推倒他"
-                        : "At ease. Who moved? Push them over"}
-              </p>
+              <p className="fz-line is-ask">{ask()[zh ? 0 : 1]}</p>
               {phase === "freeze" ? <HoldBar endsPerf={cutAt + (tune?.hold ?? 0)} ms={tune?.hold ?? 1} /> : <span className="fz-hold is-done" />}
               {camOn && (
                 <div className="fz-picks">
@@ -538,8 +560,14 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
               )}
             </>
           )}
-          {phase === "end" && <FreezeEnd winner={winner ? name[winner] : null} people={players.map((p) => ({ name: p.name, falls: falls[p.id] ?? 0, outAt: outAt[p.id] }))} rounds={round} shots={shots.current} mode={mode} />}
+          {phase === "end" && (
+            <FreezeEnd winner={winner ? name[winner] : null} people={people} rounds={round} shots={shots.current} mode={mode} film={film.button}>
+              {/* the same people, another game: three a tap away (where the screen has the room; ‹ has them too) */}
+              {host && <NextUp after="freeze" onStart={host.next} onAll={onBack} />}
+            </FreezeEnd>
+          )}
         </div>
+        {film.sheet}
       </div>
     </GameShell>
   );

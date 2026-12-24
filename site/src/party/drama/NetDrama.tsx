@@ -1,4 +1,4 @@
-import { Clapperboard, House, Play, SkipForward, SlidersHorizontal, VenetianMask } from "lucide-react";
+import { Clapperboard, Play, SkipForward, SlidersHorizontal, Undo2, VenetianMask } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { GAME_BY_ID } from "../../games/registry";
 import { holdBackground } from "../../lib/music";
@@ -19,11 +19,16 @@ import { Sheet } from "../../ui/Sheet";
 import { Dock, HoldButton, NextButton, StageBill, StageCut, useActCue, useTalking, useTopOf, useTwistHold } from "./Act";
 import { BallotForm } from "./Ballot";
 import { CueButtons, CueCard } from "./CueCard";
+import { useAlong, useEarOpen } from "./along";
+import { Reader, ReaderButtons, ReaderWay } from "./Reader";
 import { Backdrop, Cast, Curtain, ReadingCard, Reveal, RoleCard, SceneClock, useStampDue, Slate, stageOf, StoryCard, creditOf, dressIn, dressOf, TwistBanner, useStartle, type Actor, type Face } from "./parts";
+import { usePicture } from "./PictureSheet";
+import { Press } from "./press";
 import { Rules } from "./Rules";
 import { DramaActionHost, useSettle } from "./ShellActions";
+import { useUpright } from "./upright";
 import { useBook } from "./book";
-import { Casting, castingWait, useCasting } from "./Casting";
+import { Casting, castingWait, LotsTitle, useCasting, useLanded } from "./Casting";
 import { ActorFigure } from "./Puppet";
 import { Ideas, nextWritten, WriteButton, Writing } from "./Own";
 import { Posters, showConfig, showOf, Tonight } from "./Setup";
@@ -35,7 +40,8 @@ import { scriptFor } from "./script";
 import { dramaSfx } from "./sound";
 import { CheerPill, SayStrip, TossLayer, TossPad, TossRow, type Kind } from "./toss";
 import { PhoneFinale, SkipCeremony } from "./ceremony";
-import { useNarration } from "./narrator";
+import { useNarration, useStepsAloud } from "./narrator";
+import { FamousHere, FamousRow, FilmRemote, useFamous } from "./film";
 
 export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) {
   const { room, me, isHost, g, act, nameOf, now } = useRoom();
@@ -44,6 +50,8 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
   const seats = room?.seats ?? [];
   const [writing, setWriting] = useState(false);
   const [exiting, setExiting] = useState(false);
+  // 客厅日报's whole page: here, so that it's still open when the host has moved on
+  const [openPage, pageSheet] = usePicture();
   const seat = (id: string) => seats.find((s) => s.id === id);
   const mine = seat(me);
   const player = !!mine && !mine.watch;
@@ -69,7 +77,13 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
   const actionRow = <div className="dm-dock-row" ref={setActionHost} />;
   const credit = creditOf(v, nameOf, zh, true);
   // 现编一出: the AI writes the next act from everyone's ideas; the host's phone does the asking
-  const ai = useSceneWriter({ v, send: g, zh, family, on: isHost && !!v.own });
+  const ai = useSceneWriter({ v, send: g, zh, family, on: isHost && !!v.own, only: !!v.own?.only && v.own.only === lang });
+  // what this phone reads, for the writer (a room from before this doesn't ask)
+  const tongue = v.own?.tongue;
+  useEffect(() => {
+    if (player && tongue !== undefined && tongue !== lang) g("speak", { lang });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [player, tongue, lang]);
   const ideas = (between: boolean) => player && <Ideas v={v} me={me} host={isHost} face={face} ai={isHost ? ai : undefined} between={between} onIdea={(text) => g("idea", { text })} onTake={(n) => g("unidea", { n })} />;
 
   // 全家模式 on the host's phone: nothing spicy at their table
@@ -107,10 +121,11 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
   const alone = players.length === 1;
   const tableScenes = (leave: (then: () => void) => void) => player && <TableScenes v={v} me={me} isHost={isHost} nameOf={nameOf} onWrite={() => leave(() => setWriting(true))} onRemove={(id) => g("unwrite", { id })} library={{ loading: libraryLoading, failed: libraryFailed, retry: () => { libAsked.current = false; setLibraryAttempt((n) => n + 1); } }} few={players.length < 3} full={writeFull(v, me, zh)} />;
 
-  // every scene's lines, and how to play each role: they come once this phone is in
-  useBook(`${v.round}|${v.phase}`);
+  // the scene's lines, and how to play each role: they come as it's dealt
+  useBook(v);
   // the scene has its own sound: the lounge music waits
   useEffect(() => holdBackground(), []);
+  useUpright();
   // phones that sleep through the scene make the vote wait for them: the screens stay on
   useWakeLock(v.phase !== "setup" && v.phase !== "end");
   // 跟读: the line the act is on, and the twist's own moment before the next one
@@ -119,7 +134,7 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
   const talking = useTalking(v, cue, now);
   // a double tap's second tap would press what comes up in the same place (交卷, then 现在揭晓 before
   // the others have voted; 说完了, then the next line gone too)
-  const settle = useSettle(`${v.round}|${v.phase}|${cue?.i ?? ""}|${hold.holding}|${v.voted.length > 0}|${!!v.myVote}|${v.ready.includes(me)}|${v.cast.map((c) => c.pid).join(",")}`);
+  const settle = useSettle(`${v.round}|${v.phase}|${v.mode === "read" ? "" : (cue?.i ?? "")}|${hold.holding}|${v.voted.length > 0}|${!!v.myVote}|${v.ready.includes(me)}|${v.cast.map((c) => c.pid).join(",")}`);
   useCue(v.phase === "brief", () => {
     dramaSfx.chimes();
     dramaSfx.deal();
@@ -127,12 +142,24 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
   // the game's theme off stage, the scene's own music on it, every phone on the same beat; with a
   // big screen at the table, the music plays there instead
   const screen = useHeld((room?.screens ?? 0) > 0, 5000);
-  useDramaMusic(v, sound && !screen, now);
+  // 朗读: the reader's phone goes along with them (their voice, or at a pace), and makes no sound while it listens
+  const along = useAlong(v, cue, acting, zh, now, (to) => g("cue", { at: v.cue?.i ?? 0, to }), () => g("cut"));
+  const listening = useEarOpen() && (v.phase === "brief" || v.phase === "act");
+  // 看原片: on the big screen when there is one, with this phone as its remote; else on this phone
+  const famous = useFamous(v, screen, (rest) => g("film", rest), acting || isHost ? { steps: (on) => g("steps", { on }), say: () => g("cue", { at: v.cue?.i ?? 0, again: true }) } : null);
+  // (the big screen has gone with the original on it: the host's phone lets the table go on)
+  const lost = !!v.film && !screen && isHost;
+  useEffect(() => {
+    if (lost) g("film", { do: "close" });
+  }, [lost, g]);
+  useDramaMusic(v, sound && !screen && !listening && !famous.watching, now);
   // 抽签: when nobody volunteered, the light goes round the names before the story, on every screen
-  const briefAt = v.endsAt - BRIEF_MS;
+  const briefAt = v.dealtAt ?? v.endsAt - BRIEF_MS;
   const casting = useCasting(v, players.length, briefAt, now);
+  const landed = useLanded(v, briefAt, now, casting.on);
   // 旁白: with no big screen, the host's phone reads the premise, the twist, the calls, the culprit
-  useNarration(v, sound && !screen && isHost && v.voice !== false && v.phase !== "end", zh, nameOf, castingWait(v, players.length));
+  useNarration(v, sound && !screen && !listening && !famous.watching && isHost && v.voice !== false && v.phase !== "end", zh, nameOf, castingWait(v, players.length));
+  useStepsAloud(v, sound && !screen && isHost, zh);
   useCue(v.phase === "act", () => {
     setSlate(true);
     setPeek(false);
@@ -148,8 +175,8 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
         {zh ? "换个玩法" : "Change the setup"}
       </button>
       <button type="button" className="dm-act-link" onClick={settle(() => (v.phase === "end" ? act({ a: "end" }) : setExiting(true)))}>
-        <House size={16} aria-hidden="true" />
-        {zh ? "回大厅" : "To the lobby"}
+        <Undo2 size={16} aria-hidden="true" />
+        {zh ? "回到桌上" : "To the table"}
       </button>
     </div>
   );
@@ -193,7 +220,7 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
   // the act has only just begun: the curtain is seen to open
   const rising = act_ && now() - (v.endsAt - v.actMs) < 4000;
   const stage = (open: boolean, lit: boolean, extra?: ReactNode) => (
-    <div className="dm-stagebox">
+    <div className={`dm-stagebox ${v.phase === "brief" ? "is-brief" : ""}`}>
       <Backdrop {...stageOf(v)} live={lit} twist={act_ && !!v.twist} late={act_ && late}>
         <Cast
           actors={actors}
@@ -206,6 +233,7 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
           startled={startled}
           onPick={act_ && house ? pick : undefined}
           aimed={act_ && house ? target?.pid : undefined}
+          waiting={v.phase === "brief" && casting.on ? v.cast.map((c) => c.pid).filter((pid) => !landed.includes(pid)) : undefined}
         />
         {act_ && <TossLayer v={v} sound={sound && !screen} zh={zh} />}
         <Curtain open={open} rise={rising} />
@@ -253,10 +281,13 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
     </div>
   );
   return (
+    <FamousHere.Provider value={famous.here}>
     <DramaActionHost.Provider value={actionHost}>
     {/* (its own button at the bottom, under the thumb, in place of the reactions row) */}
     <NetFrame title={GAME_BY_ID.drama.name} rules={<Rules />} onLeave={onLeave} dock={false} follow={false}>
       <div className={`dm ${act_ ? "is-acting" : v.phase === "setup" ? `is-setup ${v.own ? "is-own" : ""}` : ""}`}>
+        {screen && <FilmRemote v={v} send={(rest) => g("film", rest)} now={now} />}
+        {famous.sheet}
         {v.own?.writing && (
           <>
             <Writing v={v} sound={sound && !screen && isHost} />
@@ -300,9 +331,7 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
         )}
 
         {v.phase === "brief" &&
-          (casting.on ? (
-            <Casting v={v} ids={players.map((s) => s.id)} actors={actors} nameOf={nameOf} face={face} startedAt={briefAt} now={now} sound={sound && !screen} onSkip={casting.skip} />
-          ) : acting && !v.ready.includes(me) ? (
+          (acting && !casting.on && !v.ready.includes(me) ? (
             <>
               {v.mode === "read" && v.read ? <ReadingCard key={`${v.round}-${me}`} r={v.read} inShell onDone={() => g("ready")} doneLabel={zh ? "准备好了，开始读" : "Ready to read"} /> : myCard(false)}
               {hurry}
@@ -310,10 +339,10 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
             </>
           ) : (
             <>
-              {stage(false, false)}
-              <StoryCard v={v} credit={credit} />
-              {hurry}
-              <Dock>
+              {stage(false, false, casting.on && <LotsTitle n={v.cast.length} done={landed.length >= v.cast.length} />)}
+              {casting.on ? <Casting staged v={v} ids={players.map((s) => s.id)} actors={actors} nameOf={nameOf} face={face} startedAt={briefAt} now={now} sound={sound && !screen} onSkip={casting.skip} /> : <StoryCard v={v} credit={credit} />}
+              {!casting.on && hurry}
+              {!casting.on && <Dock>
                 <Waiting>
                   {v.mode === "read"
                     ? zh
@@ -323,14 +352,14 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
                       ? `演员在偷偷看牌（${v.ready.length}/${v.cast.length}）`
                       : `The actors are peeking at their cards (${v.ready.length}/${v.cast.length})`}
                 </Waiting>
-              </Dock>
+              </Dock>}
             </>
           ))}
 
         {act_ && cue && (
           <>
             {/* (the reader's phone is all words: the stage is everyone else's) */}
-            {!(acting && v.mode === "read") &&
+            {!along &&
               stage(true, true, (
                 <>
                   {cue.kind === "beat" && !cue.free && <SceneClock endsAt={v.endsAt} total={v.actMs} now={now} />}
@@ -338,11 +367,13 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
                   {slate && <Slate onDone={() => setSlate(false)} />}
                 </>
               ))}
-            <CueCard v={v} c={cue} actors={actors} me={me} now={now} culprit={!!v.me?.culprit} mood={asked} hold={hold} onTap={turn === "mine" ? () => next() : undefined} />
-            {acting && v.mode === "read" && (
-              <button type="button" className="dm-act-link" onClick={settle(() => g("cut"))}>
-                {zh ? "不读了，去打星" : "Stop here and vote"}
-              </button>
+            {along ? (
+              <>
+                <Reader a={along} v={v} c={cue} />
+                <ReaderWay a={along} />
+              </>
+            ) : (
+              <CueCard v={v} c={cue} actors={actors} me={me} now={now} culprit={!!v.me?.culprit} mood={asked} hold={hold} />
             )}
             {house && <SayStrip onSay={say} />}
             {house && v.mode === "show" && <FromTheHouse v={v} actors={on} me={me} aim={target?.pid} now={now} onCall={(c) => g("call", c)} onLock={(guess) => g("lock", { guess })} />}
@@ -366,7 +397,9 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
               </button>
             )}
             <Dock>
-              {acting ? (
+              {along ? (
+                <ReaderButtons a={along} settle={settle} />
+              ) : acting ? (
                 <>
                   {v.me && v.mode !== "read" && (
                     <button type="button" className={`btn btn-ghost btn-lg ${turn === "cast" ? "" : "dm-dock-icon"}`} onClick={() => setPeek(true)} aria-label={zh ? "看我的牌" : "My card"}>
@@ -475,9 +508,10 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
 
         {v.phase === "reveal" && v.result && !v.own?.writing && (
           <>
-            <Reveal v={v} actors={actors} me={me} face={face} nameOf={nameOf}>
+            <Reveal v={v} actors={actors} me={me} face={face} nameOf={nameOf} paper={<Press key={v.round} v={v} actors={actors} nameOf={nameOf} sound={sound && !screen} voice={sound && !screen && isHost && v.voice !== false} onOpen={openPage} />}>
               {player && !acting && on.length > 0 && isHost && <TossPad v={v} actors={on} onToss={toss} onSay={say} />}
               {player && !acting && on.length > 0 && !isHost && <SayStrip onSay={say} />}
+              {v.classic && <FamousRow c={v.classic} again />}
               {v.round < v.total && v.own && ideas(true)}
               {v.round < v.total && whosOn}
               {isHost && elsewhere}
@@ -520,8 +554,10 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
       </div>
       <SceneWriter open={writing} onClose={() => setWriting(false)} level={v.level} onAdd={(scene) => g("write", { scene })} full={() => writeFull(v, me, zh)} />
       <GameExitSheet open={exiting} onClose={() => setExiting(false)} onLeave={onLeave} />
+      {pageSheet}
     </NetFrame>
     </DramaActionHost.Provider>
+    </FamousHere.Provider>
   );
 }
 

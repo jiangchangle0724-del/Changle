@@ -9,6 +9,10 @@ interface Phone extends BrowserContextOptions {
   fresh?: boolean;
   /** What's kept on the phone from before. */
   kept?: Record<string, string>;
+  /** The rooms server's word on what asks for a sign-in (site/src/shared/doors.ts): nothing does unless it says so. */
+  doors?: Record<string, boolean>;
+  /** What the account signed in on this phone is told, and answers (POST /go/api/saved); null: no signal. */
+  account?: (told: { add: { id: string }[]; remove: string[] }) => unknown[] | null;
 }
 
 /** The phones a test has open. Left on, each goes on drawing and slows down the ones after it: put away after every test. */
@@ -28,7 +32,7 @@ export const thrown = new WeakMap<Page, string[]>();
 
 /** A phone with the page open, once its script has the two weeks. */
 export async function phone(browser: Browser, path = "/go/?lang=zh", o: Phone = {}): Promise<Page> {
-  const { at = T0, fresh, kept = {}, ...context } = o;
+  const { at = T0, fresh, kept = {}, doors = {}, account, ...context } = o;
   const c = await browser.newContext({ ...context, extraHTTPHeaders: { "x-now": at } });
   phones.push(c);
   const page = await c.newPage();
@@ -38,6 +42,12 @@ export async function phone(browser: Browser, path = "/go/?lang=zh", o: Phone = 
   page.on("console", (m) => /Content Security Policy|Content-Security-Policy/i.test(m.text()) && errors.push(m.text()));
   // the map's tiles are another site's
   await page.route("https://**", (r) => r.abort());
+  // (the rooms server's word on the door: open. Safari's engine calls a question that gets no answer an error on the page)
+  await page.route("https://rooms.changle.ca/api/doors", (r) => r.fulfill({ json: doors, headers: { "access-control-allow-origin": "*" } }));
+  if (account) await page.route("**/go/api/saved", (r) => {
+    const list = account(r.request().postDataJSON());
+    return list ? r.fulfill({ json: { list } }) : r.abort();
+  });
   await page.clock.setFixedTime(new Date(`${at}:00-07:00`));
   await page.addInitScript(
     ([k, seen]) => {

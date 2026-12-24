@@ -1,6 +1,8 @@
 import { Users } from "lucide-react";
 import { lazy, memo, startTransition, Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import { GAME_BY_ID, GAMES, isNewGame, type GameId, type GameMeta } from "../games/registry";
+import { fits, kindFor, onTheTable } from "../games/menu";
+import { readPlayed, rememberPlayed } from "../games/played";
+import { GAME_BY_ID, isNewGame, type GameId, type GameMeta } from "../games/registry";
 import type { T } from "../i18n";
 import { takeOff } from "../lib/flight";
 import { homeSfx as sfx } from "../lib/homeAudio";
@@ -9,16 +11,18 @@ import { COLLECTION_TITLES, homeSeason, nyeNow, pathOf, type CollectionId } from
 import { usePenaltyText, useStore } from "../store";
 import { Pill } from "../ui/Pill";
 import { Switch } from "../ui/Switch";
+import { Guide } from "../ui/Guide";
 import { Tile } from "../ui/Tile";
 import "../ui/base.css";
-import { fits, Hero } from "./Hero";
+import { Hero } from "./Hero";
+import { LateSheet } from "../components/ScreenGuard";
+import { cameBack } from "./back";
 import { GameSheet, quickSeats } from "./GameSheet";
+import { placeLeft, turnTo } from "./places";
 
 const PlayersSheet = lazy(() => import("../components/PlayersSheet").then((m) => ({ default: m.PlayersSheet })));
+const InstallCard = lazy(() => import("./InstallCard"));
 const OnlineSheet = lazy(() => import("../online/OnlineSheet").then((m) => ({ default: m.OnlineSheet })));
-
-/** The last few games played on this phone, newest first. */
-const PLAYED = "changle.played";
 
 type Filter = "all" | "drink" | "dry" | "body" | "online";
 const FILTERS: { key: Filter; label: T; drinkWord?: boolean }[] = [
@@ -29,22 +33,6 @@ const FILTERS: { key: Filter; label: T; drinkWord?: boolean }[] = [
   { key: "online", label: { zh: "线上", en: "Online" } },
 ];
 const passes = (g: GameMeta, f: Filter) => f === "all" || (f === "drink" ? !!g.drinking : f === "dry" ? !g.drinking : g.category === f);
-
-function readPlayed(): GameId[] {
-  try {
-    const list = JSON.parse(localStorage.getItem(PLAYED) ?? "[]");
-    return Array.isArray(list) ? list.filter((id): id is GameId => typeof id === "string" && id in GAME_BY_ID) : [];
-  } catch {
-    return [];
-  }
-}
-function rememberPlayed(id: GameId) {
-  try {
-    localStorage.setItem(PLAYED, JSON.stringify([id, ...readPlayed().filter((x) => x !== id)].slice(0, 5)));
-  } catch {
-    /* private window: nothing to remember with */
-  }
-}
 
 export function PartyTab({
   card,
@@ -58,11 +46,11 @@ export function PartyTab({
   onPlay: (id: GameId) => void;
   onWishlist: () => void;
 }) {
-  const { players, fillSeats, family } = useStore();
+  const { players, fillSeats, setCount, family } = useStore();
   // Shared tokens have exact copies in other apps. Only the Lunar New Year needs the lacquer palette.
   const cny = homeSeason(nyeNow()) === "cny";
   useEffect(() => {
-    if (cny) void import("../season/cny.css");
+    if (cny) import("../season/cny.css").catch(() => {});
   }, [cny]);
   // Load the roster editor on first use, then keep it for the closing slide and unfinished names.
   const [playersOpen, setPlayersOpen] = useState<boolean>();
@@ -71,14 +59,16 @@ export function PartyTab({
   // (fetched while the page is idle, so the first tap opens it at once)
   useEffect(() => {
     const id = setTimeout(() => {
-      void import("../components/PlayersSheet");
-      void import("../online/OnlineSheet");
+      import("../components/PlayersSheet").catch(() => {});
+      import("../online/OnlineSheet").catch(() => {});
     }, 2500);
     return () => clearTimeout(id);
   }, []);
 
-  const board = useMemo(() => GAMES.filter((g) => g.ready && !g.hidden && (!family || g.category !== "drink")), [family]);
+  useState(() => card && turnTo(card));
+  const board = useMemo(() => onTheTable(family), [family]);
   const [played] = useState(readPlayed);
+  const [again] = useState(() => cameBack(played));
   const sheet = card ? GAME_BY_ID[card] : null;
   // a card opened by its address (a shared link, the back button): the room takes its light
   useEffect(() => {
@@ -111,6 +101,11 @@ export function PartyTab({
         onOpen={(g) => openFrom(g, document.querySelector(".susan-dish[data-front] .susan-toy"))}
         onPeople={() => setPlayersOpen(true)}
       />
+      {again && (
+        <Suspense fallback={<div style={{ height: 96 }} />}>
+          <InstallCard />
+        </Suspense>
+      )}
       <Library board={board} onOpen={openFrom} onWishlist={onWishlist} />
 
       {/* the card steps aside while its online sheet is up; back closes that sheet and shows the card again */}
@@ -120,19 +115,22 @@ export function PartyTab({
         onClose={() => onCard(null)}
         onPlay={play}
         onQuickStart={quickStart}
-        onAddPeople={() => setPlayersOpen(true)}
+        onAddPeople={() => {
+          if (!players.length) setCount(4);
+          setPlayersOpen(true);
+        }}
         onOnline={(id) => setOnline({ open: true, game: id })}
         onWishlist={onWishlist}
       />
       {playersOpen !== undefined && (
-        <Suspense fallback={null}>
+        <LateSheet open={playersOpen} onClose={() => setPlayersOpen(false)}>
           <PlayersSheet open={playersOpen} onClose={() => setPlayersOpen(false)} />
-        </Suspense>
+        </LateSheet>
       )}
       {online && (
-        <Suspense fallback={null}>
+        <LateSheet open={online.open} onClose={() => setOnline({ open: false })}>
           <OnlineSheet open={online.open} game={online.game} onClose={() => setOnline({ open: false })} />
-        </Suspense>
+        </LateSheet>
       )}
     </div>
   );
@@ -151,12 +149,23 @@ const Library = memo(function Library({ board, onOpen, onWishlist }: { board: Ga
   const active: Filter = filters.some((f) => f.key === filter) ? filter : "all";
   const useFit = fit && n >= 2;
   // the first two rows with the page, the rest a moment later: laying out 22 names at once held up the table
-  const [all, setAll] = useState(false);
+  // (all of them at once for someone coming back to where they were on the board)
+  const [all, setAll] = useState(() => placeLeft() > 0);
   useEffect(() => {
+    if (all) return;
     const id = window.setTimeout(() => startTransition(() => setAll(true)), 350);
     return () => window.clearTimeout(id);
   }, []);
   const shown = board.filter((g) => passes(g, active) && (!useFit || fits(g, n)));
+  const wish = (
+    <button type="button" className="mode-btn library-wish" onClick={onWishlist}>
+      <img className="ui-art" src="/art/v1/thumb/wish.webp" alt="" width={288} height={288} loading="lazy" draggable={false} />
+      <span>
+        <strong>{zh ? <>没有<wbr />想玩的？</> : "Missing one?"}</strong>
+        <small>{zh ? "许个愿，票多的先做" : "Make a wish. Top votes get built."}</small>
+      </span>
+    </button>
+  );
   return (
     <section className="library" id="games" aria-labelledby="all-games">
       <div className="library-head">
@@ -193,7 +202,7 @@ const Library = memo(function Library({ board, onOpen, onWishlist }: { board: Ga
                 name={g.name}
                 lang={lang}
                 art={g.id}
-                category={g.category}
+                category={kindFor(g, family)}
                 players={{ min: g.minPlayers, max: g.maxPlayers }}
                 minutes={g.minutes}
                 drinking={g.drinking && !custom}
@@ -207,19 +216,17 @@ const Library = memo(function Library({ board, onOpen, onWishlist }: { board: Ga
               />
             </div>
           ))}
+          {/* it fills the last row, wherever the games stop in it */}
+          {(all || shown.length <= 6) && <div className="board-cell board-wish">{wish}</div>}
         </div>
       ) : (
-        <p className="hint board-empty" role="status">
-          {ui("noGames")}
-        </p>
+        <>
+          <p className="hint board-empty" role="status">
+            {ui("noGames")}
+          </p>
+          {wish}
+        </>
       )}
-      <button type="button" className="mode-btn library-wish" onClick={onWishlist}>
-        <img className="ui-art" src="/art/v1/thumb/wish.webp" alt="" width={288} height={288} loading="lazy" draggable={false} />
-        <span>
-          <strong>{zh ? "没有想玩的？" : "Missing one?"}</strong>
-          <small>{zh ? "许个愿，票多的先做" : "Wish for it. The most wanted get built first."}</small>
-        </span>
-      </button>
       <nav className="occasions" aria-label={zh ? "按场合挑" : "By occasion"}>
         {(Object.keys(COLLECTION_TITLES) as CollectionId[]).map((id) => (
           <a key={id} href={pathOf({ kind: "collection", id })}>
@@ -234,6 +241,7 @@ const Library = memo(function Library({ board, onOpen, onWishlist }: { board: Ga
           {ui("responsible")}
         </p>
       )}
+      <Guide of="home" />
     </section>
   );
 });

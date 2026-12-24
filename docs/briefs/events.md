@@ -47,14 +47,18 @@
 
 - 学校的活动（11 月 25 日 22:24 Steve：「SFU, UBC, KPU, BCIT, VCC, Douglas 等等这些温哥华的学校如果有适合大众参加的活动也可以加进去」）：只收大众能去的，以学校自己的标签为准，学生社团、说明会、典礼、学生服务不收（Showpass 上的学生社团照旧不收）。接了：UBC Thunderbirds、SFU Red Leafs 的比赛（SIDEARM 的 iCal，在大温哥华打的都收，主客场都算）；Capilano 表演中心（北温，它的活动列表页）；Langara 的 Studio 58 和给社区的讲座（没写地点的不收）；Douglas College 的剧场、画廊和标了 Community 的（它的戏有时标 Current Students）；VCC 的 Community Event（列表有日期，每个活动页有时间地点）。没接：BCIT（266 个说明会，往后四个月别的只有 3 个，也是校友和学生的）、KPU（学生服务为主，没标给谁看）、Emily Carr（403 挡程序）、TWU（连不上）。Capilano 的 robots.txt 不让机器人带 `search=`，请求里不带。
 - Meetup（11 月 28 日 22:56 Steve 问「meetup能不能加」）：读每个群组自己的公开日历（`meetup.com/<群组>/events/ical/`，Meetup 给手机日历订阅的那份，robots.txt 允许），不用钥匙、不花钱；不用它的 API（只给付费的 Pro 主办方），不读它的网页（网页里有地点，但那是抓网页）。关注谁：`src/follows.ts` 的 `MEETUP_GROUPS` 11 个做起点（中文俱乐部、中英和日英语言交换、桌游、同志玩家、Kits Beach 社交群），以后投稿里 Steve 同意的 Meetup 活动，它的群组也关注（D1 的 `meetup_groups`）。一步读一个群组。日历里没有地点：从标题、描述的第一行（短的）、邮编认，认不出写群组的城市；标题写着线上的不收，一对一的私教课不收。一个群组读不到（改名、关了）只记下来，后面的照读。
-- Eventbrite 按场地读（11 月 29 日）：主办方（organization）自己的活动单 Eventbrite 只给它的成员看，别人一律 403。它的开发者论坛上 Eventbrite 自己人给的办法（2019、2021 年）：别人的活动只能一场一场读，或者先问一场活动在哪个场地，再读那个场地的公开活动（`/v3/venues/{id}/events/`）。所以「关注一个主办方」现在是关注它办活动的场地，那个场地上别人办的公开活动也会读到。
+- Eventbrite 按主办方读（12 月 23 日起）：`/v3/organizers/{id}/events/`，谁的公开活动单都给看。关注的主办方写在 `src/follows.ts`（77 个写的是它办过的一场活动，每小时去问那场是谁办的；8 个直接写编号）。11 月 29 日到 12 月 22 日是按场地读（`/v3/venues/{id}/events/`），主办方的下一场常常新建一个场地，16 个场地有 12 个是空的。`/v3/organizations/{id}/events/` 是另一回事，只给成员看（403）。
+- 网站自己的活动页，用「食谱」读（12 月 23 日起，`src/lists.ts`、`src/parsers/list.ts`）：一家几行，写明活动从哪里开始、名字、日期、链接在哪里，不用给每家写一个解析器。加一家之前先看 robots.txt 和使用条款，不许程序读的不接。
+- 温哥华和列治文图书馆改读它们自己的活动 RSS（12 月 23 日起）：BiblioCommons 的条款只许程序读 RSS，原来读的是它网页用的接口。
+- 恋物、成人派对不收（12 月 23 日，`NOT_FOR_EVERYONE`）：清单是给所有人看的，也有小孩，每周图还要发出去。
+
 - 只有文字里写日期的来源，让 AI 读（12 月 1 日 00:10 Steve：「2，不用我同意，你直接放进去就行」）：北岸旅游局第一个（`src/aiRead.ts`）。AI 读的不经人看就上清单，所以只收文字里写着的：第一天的月和日要在文字里，时间文字里没写就只写日期，结束日没写就不要，地址、免费、票价没写都不收。同一活动别的渠道也有，留别的渠道那条。
 
 ## 现在
 
 （12 月 10 日整理；11 月的旧条目移到「记录」开头。）
 
-- 每天 06:00（温哥华）起抓 35 个来源，分 5、6 次触发、约 120 到 130 步，07:21 左右发布；之后每小时 :05 补天气、场馆坐标、中文名和介绍，有变化就重新发布。两周的清单 800 到 900 个活动（12 月 4 日 916 个，12 月 9 日 812 个：往圣诞走，图书馆的活动少了）。12 月 5 到 10 日每天都按时发布，没有一步出错。
+- 每天 06:00（温哥华）起抓 79 个来源（12 月 24 日起；之前 35 个），约 170 到 180 步，预计 06:30 左右发布，最晚 07:40；之后每小时 :05 补天气、场馆坐标、中文名和介绍，有变化就重新发布。两周的清单 800 到 900 个活动（12 月 4 日 916 个，12 月 9 日 812 个：往圣诞走，图书馆的活动少了）。12 月 5 到 10 日每天都按时发布，没有一步出错。
 - 页面 changle.ca/go（12 月 22 日的新版）：转盘城市和票、今天/明天/周末/日历、12 个玩具分类、哪一带、$20 以内、离我近的、说一句话搜索、帮我挑（掷骰子）、地图、票夹、分享海报、单个活动页、朋友的票夹、每周精选图（新画风）、投稿、日历订阅、装到手机桌面、离线能看。功能清单在 `docs/status/events.md`。
 - 12 月 10 日全面升级（Steve：「帮我进行完整的优化和系统的升级」，PR #1348、#1352、#1355、#1357、#1359，见记录）之后：
   - 图片：来源自己有小图的（Showpass、Squarespace、The Events Calendar 的几个站）向它们要；没有的（图书馆、旅游局、PNE 等）从 12 月 12 日起走 `/go/pic/<名字>`：Worker 请 Cloudflare 缩成 800 宽的 WebP（`cf.image`，Images 免费版每月 5000 张不同的图，超了只会缩不成、不会收费），存一周。小图不来都退回原图；首屏第一张图优先加载。
@@ -72,6 +76,7 @@
 
 ## 还剩什么
 
+- 12 月 23 日加了四十多个渠道之后：①12 月 24 日早上第一次读，看哪家不让 Worker 读（403、429），那几家改走图书馆那样的接力（`handoff`）或者拿掉。②AdmitOne（两周约 80 场，不少夜店和演唱会）和 Destination Vancouver（约 140 个，资料最全）的条款不许程序读，要 Steve 发邮件要许可（和 Fever 一样）；拿到以后一家半天能接好。③「提前看」：两周以外的大演唱会、大节日单独一页（Ticketmaster、Showpass 本来就给得到几个月后的），等 Steve 定。
 - 新版页面（12 月 22 日）之后：①**春夏的城市要在 2027 年 3 月前画好**：现在 48 张都是冬天（圣诞树、溜冰场、雪山，日出日落是 11 月到 1 月的），画法在 `tools/events/art/README.md`；元旦以后圣诞树先不碍事，2 月换掉更好。②「帮我排一天」（按天气、远近、预算把几场排成一条路线）：规则版不用钥匙能做；要更聪明的 AI 版得 Steve 在 Cloudflare 加一把钥匙，等他定。③票夹的提醒（开场前一天、前两小时）：装到桌面以后可以发通知，要先问 Steve 要不要。④看新版上线后一两周的数据（后台「数据」：来的人、点开活动的、分享的）再决定下一步砍什么、加什么。
 - 12 月 10 日全面升级之后还剩的（图片和手工坐标 12 月 12 日做了，见记录）：①旧数据：活动表从不删旧活动，日志也不删，照现在的速度 500 MB 的库够两三年，读行数已经不随历史涨了；要不要定期清（比如只留最近 90 天）是删数据，等 Steve 定，不急。②`compatibility_date` 想升到 2026-11-17 以后，要单独试新的模块加载方式和 `request.signal`。③日历订阅的整份文件 407 KB，Cloudflare 不压缩 text/calendar；还没人订过，先不动；按分类订阅的小得多。④内容安全策略现在允许页面里的脚本（`'unsafe-inline'`），想更严可以按脚本内容的哈希放行，但要先确认 Cloudflare 往页面里加了哪些脚本。⑤HSTS（强制 https）是整个 changle.ca 的设置，不是玩什么一个 Worker 该发的，交给网站那边或 Steve 在 Cloudflare 里开。⑥图片走 Worker 以后，每张图算一次 Worker 请求（免费版每天 10 万次）：滚完一整页约 40 次，12 月 12 日一天才几百次请求。哪天快到上限，就请 Steve 在 Cloudflare 控制台 Images > Transformations 打开 changle.ca 的开关、允许图片来源，把图片地址改成 `/cdn-cgi/image/…`（不经过 Worker）。这个开关 12 月 12 日我点的时候被自动模式拦下了（改 Cloudflare 设置），现在用不着。⑦搜索：先看首页和本周末两页收录得怎么样，再决定分类页、地区页、活动页进不进搜索，要不要加活动的 JSON-LD 标记。
 
@@ -92,7 +97,6 @@
 - A4 去重（README 里有 C4、C5 审查留下的注意事项）；验收门 A。
 - 投稿（Steve 11 月 25 日要的）：第一版 11 月 25 日做好（见记录）。还没做的：海报自动读（要能读中文的看图模型，先在 Cloudflare 的 AI Playground 试，读不好再考虑 Gemini，要 Steve 加钥匙）；新投稿的邮件提醒要网站那边在 `site/worker/notice.ts` 的 `NOTICES_A_DAY` 给 events 一个额度（跟一单现在占 60，留给登录验证码 40，要那边的对话决定怎么分）。原来的计划：`/go/submit` 让人贴链接、文字或海报截图；AI 读出名字、时间、地点、价格（文字用 Workers AI；海报要能读中文的看图模型，先在 Cloudflare 的 AI Playground 试，读不好再考虑 Gemini，要 Steve 加钥匙）；`/go/admin` 只有站长能进：照跟一单（`tools/tuan/src/server/who.ts`）的办法，页面带上 changle.ca 的登录，Worker 经 `ROOMS` 绑定问房间服务器是谁、`master` 才放行；Steve 改、同意或不要；同意的进 events（来源「投稿」），马上重新发布；是 Eventbrite 链接的，用钥匙直接读那场活动，同意时顺便关注它的主办方（`followEvent`）。通知 Steve：房间服务器的 `Mail` 入口（要在 `site/worker/notice.ts` 的 `NOTICES_A_DAY` 加 events，是网站那边的代码），或者每天的检查顺带开 issue。
 - Meetup（11 月 28 日接上）：地点是从标题认的，有认错的（Vangaymers 的一场写着 New Westminster 但场馆没认出来；Shindigs 的群组在温哥华，活动有的在素里，只有描述里写了才认得出）；29 日早上第一次读：11 步、53 个、新的 38 个、没出错，抽查 6 个（素里、Metrotown、Anvil Centre、Langley 的）时间和地点都和 Meetup 自己的页面一样。群组改名或没了：那一步 HTTP 404，后面的群组照读，但 meetup 当天算没读完（发布保留它之前列出的），每天的检查会开 issue。处理：从 `MEETUP_GROUPS` 删掉或改成新名字；可是起点群组已经写进 D1 的 `meetup_groups`，只删代码它还会被读，所以那一行也要删（删数据，先问 Steve），或者先改代码，让起点群组只读代码里还有的。还能加群组：在 `MEETUP_GROUPS` 里加，或者等投稿。
-- Eventbrite：11 月 30 日第一次按场地读，10 个场地都没被拒（不是 403），可每个都是 HTTP 400：场地的活动单不认 `page_size`，已经去掉。12 月 1 日早上再看 `/go/api/status` 的 eventbrite 每步读到多少、有没有错误。要是那时场地被拒（403），就只剩一场一场读（`/v3/events/{id}/`），那得先知道每场的编号，只能靠投稿。
 - GitHub 的定时任务这几天都晚 8 到 10 个小时：5:50 的图书馆接力实际下午一点半到三点才跑，2:23 的每日检查上午十点半到十二点半才跑（11 月 25 到 29 日）。所以早上 6 点那一轮，温哥华和列治文图书馆每天都是自己抓、被 403，清单先用前一天的，下午接力到了再重新发布（29 日 839 变 853）。12 月 3 日起接力晚上（UTC 01:00）也跑一次，交第二天的页（`handoffDates`），晚 8 到 10 小时也赶得上第二天早上 6 点那一轮；要看几天，早上的图书馆是不是都走 handoff。
 - Fever（feverup.com，11 月 29 日查的）：Astra Lumina 的主办方之一，大温很多「体验」类活动在它上面卖（烛光音乐会、沉浸展、导览）。它有官方的数据接口（developer.feverup.com，一个 MCP 服务器，`search_cities` 找城市代码，`search_events` 按城市和日期查，一次最多 100 个，有名字、链接、价格、场馆、每场的开始时间），目前免费，但有频率限制。程序每天自动用要「公司」那条路：`client_credentials`，不是自助的，要发邮件到 data-ai@feverup.com 申请 client_id 和 client_secret；token 大约一天有效，每天最多换两次。拿到以后 Steve 在 Cloudflare 加两个 Secret（`FEVER_CLIENT_ID`、`FEVER_CLIENT_SECRET`），这边接成一个来源（MCP 的 `initialize` 再 `tools/call`，在一步里做）。链接要原样用（带 Fever 的来源参数）。另外 Fever 有免费的联盟计划（Affiliate Program，按成交给佣金，有活动数据 feed），要不要做是 Steve 的生意决定。
 - 加新来源（11 月 25 日查过，29 日又查了 70 个网站）：Roundhouse、The Dance Centre、Evergreen 和高贵林市 11 月 29 日接上了（见记录）。还能接的：Luma 上具体社群的日历（科技、创业、AI）；Massey 剧院（The Events Calendar 的 iCal，但里面混着招聘启事，要先挑）。先不接：Richmond Oval（robots.txt 不让读 /wp-json/）、ISSofBC、MOSAIC、SUCCESS（多是给客户的讲座、线上课、求职说明会）、604 Now（编辑的清单）。别的市政府、美术馆、科学馆、太空馆、海事博物馆没有日历接口；白石市、本拿比旅游局挡程序。北岸旅游局 12 月 1 日接上（AI 读文字里的日期）；新西敏、兰里、列治文旅游局、卡皮拉诺吊桥公园、温哥华歌剧院 12 月 3 日接上（同样的办法）。12 月 2 日又问了约 110 个网站，还能考虑的：Lonsdale Quay（The Events Calendar，有结构化日期，可它的 SiteGround 主机连问几次就回 502，先不接，过几天再试）；Gulf of Georgia Cannery（英法两版帖子，正文是页面搭建器的长文字，要先挑）；Gastown 和 Mount Pleasant 的商圈（The Events Calendar，现在是空的）；Coastal Jazz（The Events Calendar，两个）。不行的：Early Music Vancouver、Vancouver Recital Society、太空馆（文字里没有日期），dtvan.ca、Granville Island（robots.txt 不让读），Gateway Theatre（问几次就 403），VanDusen 灯会（Showpass 已经有）。列治文旅游局（WordPress，页上有 JSON-LD）。Eventbrite 等 Steve 选 A 还是 B。「投稿」：网友或 Steve 贴链接、海报截图，AI 读出时间地点，Steve 点同意才上清单（小红书、微信群的活动只能这样来）。
@@ -100,6 +104,9 @@
 
 ## 交给别的对话
 
+- 随便那边（12 月 24 日）：玩什么的活动卡有了「去哪吃」，带着日期、钟点和谁去（`/eat/?from=go&date=…&time=…&occasion=friends|family|latenight`）过去。要是随便的地址还能收一个区（比如 `area=richmond`，玩什么的 7 个区见 `tools/events/src/types.ts` 的 `AREAS`），名单一打开就是活动附近的店；做好了说一声，玩什么这边加一个参数就行。
+- 全站设计来说一声（2026-12-22，Steve 要「进去之前先登录」）：玩什么的门做好了，由站长后台「进门先登录」开关，现在关着没开。开着时，没登录的人打开 /go/ 先去 changle.ca/signin，登录完回到原来那一页（`src/client/app.ts` 开头两行，`site/src/lib/door.ts`）；别人发来的活动链接（/go/e/…）和清单（/go/s/…）照样直接看。
+- 全站设计来说一声（2026-12-22 18:37 Steve 定的「先逛，收藏时再登录」）：第一次点心，没登录就弹「登录一下，就能收进票夹」（`src/client/app.ts` 的 `mayKeep`），登录回来，刚才点的那场已经在票夹里（`keepWanted`）。票夹从此跟着账号走，换手机也在（`src/wallet.ts`，`POST /go/api/saved`，表 `saved`，迁移 0017；手机这边 `src/client/saved.ts` 的 `tell`，没信号就留到下次再说）。开关在站长后台「进门先登录」（`site/src/shared/doors.ts` 的 `keep`），关掉就和以前一样。活动过了一个月自动删，删账号也删（`Internal.accountGone`）。测试：`tests/wallet.test.ts`、`tests/e2e/wallet.spec.ts`。
 - 网站（site）那边：`robots.txt` 加一行 `Sitemap: https://changle.ca/go/sitemap.xml`（玩什么的首页和本周末 12 月 12 日起可以收录）。在 Google Search Console 提交这个 sitemap 要 Steve 自己的账号。
 
 - 网站（site）那边：`changle.ca/go?…`（不带斜杠、带问号）会落到网站首页，Cloudflare 的路由 `changle.ca/go` 不认带问号的地址。玩什么这边 12 月 12 日已经让 `/go` 跳到 `/go/`，以后转发出去的都带斜杠；以前转发的、手打的 `changle.ca/go?…` 要网站那边加一条跳转（`/go?…` → `/go/?…`）。另一个办法是把玩什么的路由改成 `changle.ca/go*`，但那是改 Cloudflare 路由，要 Steve 同意，还得先确认网站没有以 `/go` 开头的别的地址。
@@ -303,3 +310,12 @@
   - 检查：单元测试 980 个；新的浏览器测试 22 个（`tests/e2e/`），Chromium 和 WebKit 各跑一遍，进了 CI；axe 白天、夜里、英文和每张弹层都没有严重问题，能点的都不小于 44；320 到 375 宽的小手机、平板、电脑、关掉脚本、减少动态效果都看过。
   - 09:46 上线，线上核对（Chromium 和 WebKit 各走一遍）：页面、脚本、图、`/go/api/deck`、单场活动、周末、地图（底图和 18 个玩具）、搜索、骰子、每周精选图、英文页、关掉脚本都正常，没有内容安全策略报错，service worker 换成了新版；脚本和图带一年缓存，不存在的回 404 且不缓存。`changle.ca/go/?…` 的预取会看到 503：是 Cloudflare 的 Speed Brain 对没缓存的预取这样答，不影响打开。
   - 当天按线上真数据又改了几处（PR #1939）：没到的周末开在最值得去的那一场（圣诞周末原来开在周五「限 6 人的晚餐」，没图没地址，现在是周六晚上 Commodore 的演出），已经开始的周末还是从现在开始；零下的气温写成 -2~2°（原来 -2–2° 像两个负号）；下面的菜单条不那么透，字不跟后面的玩具打架；转到天黑那一下字和底一起换，不会有一瞬间看不清。
+- 2026-12-22 晚 天气从 Open-Meteo 换成挪威气象局 MET Norway（「工具 · 生活小工具」对话做的，Steve：可以）：Open-Meteo 的免费接口只许非商业用，网站卖会员就不算了。改动都在 `src/weather.ts`，画面没变，页脚的来源跟着换。看得见的不同：①预报只到九、十天，日历上两周的最后几天没有天气（原来 16 天，其实那么远也不准）；②一天算什么天，看早上 7 点到半夜：下雨满两个小时才算有雨，半夜下的不算；③今天只看剩下的钟点（晚上雨停了就写阴），气温还是今天从早到晚的；④每周精选图上不再写「降雨几成」，挪威那边不给温哥华这个数。存的地方换成 KV `events:weather:met`，旧的两天后自己过期。
+- 2026-12-23 更多活动（Steve 12 月 22 日 23:31：「我现在想要你去看看还有没有什么渠道的活动没有被捕捉进来。我需要更多的活动」；PR #2263、#2271）：
+  - 盘点：看了约 280 个网站（图书馆、市政府、剧场、影院、酒吧、博物馆、社区中心、商圈、报纸、票务）。最大的漏洞是 Eventbrite：按场地读，16 个场地有 12 个是空的，每天只有两三个活动。
+  - 接上：Eventbrite 改按主办方读，关注的从 16 个加到 85 个；Meetup 多 8 个群组；36 家网站自己的活动页（`src/lists.ts`，名单见 `tools/events/README.md`）；Lonsdale Quay、高贵林旅游局、West End 商圈（日历接口）；会展中心、华裔博物馆、PuSh 艺术节、Gateway 剧院、Music on Main（AI 读日期）。用存下来的页面试算，两周从 400 个到 740 个左右，还没算 Eventbrite。
+  - 不接，和为什么：条款不许程序读：Destination Vancouver（Dine Out 也是它的）、AdmitOne、Humanitix、Songkick、Cypress Mountain、Tixr、RA、DICE；机器人检查页或直接挡：Nikkei Centre、Stanley Park Ecology、Oakridge Park、温哥华市政府、Emily Carr、中山公园、ACT Maple Ridge；robots.txt 挡：BCIT；没有用：新西敏图书馆（时间是错的）、Port Moody 图书馆、Marpole（球场出租）、TicketLeader（PNE 已经有）、Lansdowne、圣安德鲁教堂（没有单个活动的名字和页面）。
+  - 活动多了一倍，页面和发布都改快：发布分成四步（算清单、存清单、中文版、英文版），页面直接读做好的那一版，手机上 740 个活动比以前 400 个还快；早上的触发从每 20 分钟改成每 5 分钟，发布预计从 7 点前后提前到 06:30 左右；原始答案只留 7 天（KV 免费版 1 GB）。
+  - 改错：两家不同的跨年夜（松鸡山和 Cypress）因为「mountain」差点被合成一个，合并规则收紧；全大写的名字改成正常大小写；商标、门票字样从名字里去掉。
+- 2026-12-23 深夜 上线（23:05 那一次就生效）：85 个主办方全部认出来，先读了 24 个，多 28 个活动，清单 400 → 427。两个图书馆的 RSS 当晚用手动接力试过：温哥华两周内 66 个、列治文 60 个，和以前的接口一样多。其余来源 12 月 24 日早上 6 点第一次读。
+- 2026-12-24 「去哪吃」（12 月 22 日列的下一步，Steve：「可以做，这些等周四做」）：活动卡买票按钮下面多一块，晚上的活动有「先吃再去」，11 点前结束的有「看完去吃」（社交、求职是「结束去吃」，别的是「玩完去吃」），带着日期、钟点和谁去打开随便。市集、灯会、展览这种随时去的，给晚饭 6 点半；吃喝类、取消的、过了钟点的没有。规则在 `src/view/eat.ts`。Eventbrite 上算音乐的，晚上 9 点以后在酒吧、夜店的归「电音夜店」。

@@ -4,19 +4,27 @@
 // What's on the page is a whole plan all along: checked here as the server checks it, then saved in one go.
 import "../i18n-book";
 import type { ComponentChildren } from "preact";
-import { useEffect, useMemo, useState } from "preact/hooks";
-import type { BookingSetup } from "../../api";
+import { useEffect, useRef, useState } from "preact/hooks";
+import type { BookingSetup, Door } from "../../api";
 import { BASE } from "../../base";
-import { BOOKING_CLOSE_MAX, BOOKING_COUNT_MAX, BOOKING_KINDS_MAX, BOOKING_NOTE_MAX, BOOKING_PRESETS, BOOKING_SEATS_MAX, BOOKING_STEPS, BOOKING_UNITS, presetPlan, readBookingPlan, type BookingHours, type BookingKind, type BookingPlan, type BookingPreset, type BookingUnit, type PlanError } from "../../engine/booking";
+import { BILL_LEASTS, BILL_STEPS, charged, fitLabels, RATES_MAX, readLabels, BOOKING_CLOSE_MAX, BOOKING_COUNT_MAX, BOOKING_KINDS_MAX, BOOKING_NOTE_MAX, BOOKING_PRESETS, BOOKING_SEATS_MAX, BOOKING_STEPS, BOOKING_UNITS, presetPlan, readBookingPlan, type BookingHours, type BookingKind, type BookingPlan, type BookingPreset, type BookingRate, type BookingUnit, type PlanError } from "../../engine/booking";
 import { vancouverDay } from "../../engine/time";
-import { ApiFail, getBookSetup, getShop, saveBookSetup } from "../api";
+import type { ShopKind } from "../../engine/types";
+import { ApiFail, getShop } from "../api";
+import { getBookSetup, saveBookSetup } from "../api-book";
+import { cents, centsText } from "../cents";
 import { getLang, slotDayWords, t, type Key } from "../i18n";
 import { Facts, longText, priceLine, unitCount } from "./BookCard";
-import { BRAND_TOKENS, IconCheck, IconClose, IconDown, IconNext, IconPlus, Sheet, Skeleton, Stepper, svg, Toast, useLang, useTitle } from "./common";
-import { cents, centsText } from "./Editor";
+import { BRAND_TOKENS, IconCalendar, IconCheck, IconClose, IconDown, IconNext, IconPlus, Sheet, Skeleton, Stepper, svg, Toast, useLang, useTitle } from "./common";
+import { IconFloor } from "./Desk";
+import { DoorField } from "./DoorField";
 import { tick as felt } from "./haptic";
+import { IconEye } from "./icons-my";
 import { BackLink, onReturn, TroublePanel, useMerchant } from "./My";
+import { Opened } from "./Opened";
 import { PosterView } from "./PosterView";
+import { billText } from "./Times";
+import { SaveBar, useEdits, useLeaving } from "./Unsaved";
 
 const DAY = 24 * 60;
 
@@ -122,18 +130,28 @@ const dayWords = (day: string, today: string): string => {
   const holiday = HOLIDAYS[day.slice(5)];
   return [top, date, holiday ? t(holiday) : ""].filter(Boolean).join(" ");
 };
+/** 分时段价格 (T90): the days one may be for, in the phone's own picker: every day, the week, its ends, or a day by itself. */
+const RATE_DAYS: readonly (readonly number[])[] = [[0, 1, 2, 3, 4, 5, 6], [1, 2, 3, 4, 5], [1, 2, 3, 4], [0, 6], [0, 5, 6], [5, 6], [1], [2], [3], [4], [5], [6], [0]];
+/** "周一至周五", "周末", "周五、周六" */
+function daysText(days: readonly number[]): string {
+  if (days.length === 7) return t("bsRateEvery");
+  if (days.join() === "0,6") return t("bsRateWeekend");
+  // (a week starts on Monday here)
+  const week = days.map((day) => day || 7).sort();
+  const run = week.length > 2 && week.every((day, at) => day === week[0] + at);
+  const names = week.map((day) => dayName(day % 7));
+  return run ? t("bsRateRun", { from: names[0], to: names[names.length - 1] }) : names.join(getLang() === "zh" ? "、" : ", ");
+}
 const same = (a: BookingHours | null, b: BookingHours | null): boolean => (a === null || b === null ? a === b : a.from === b.from && a.to === b.to);
 
 export function BookSetup({ slug }: { slug: string }) {
   useLang();
   useTitle(t("bsTitle"));
   const { page, trouble, load, setPage } = useMerchant(`/my/shops/${slug}/booking`, () => getBookSetup(slug));
-  const [plan, setPlan] = useState<BookingPlan | null>(null);
+  // (what's typed stays while the page is read again; what the shop has already is where it starts)
+  const edits = useEdits<Plan>(`${slug}.booking`, page?.plan);
+  const plan = edits.now;
   const [toast, setToast] = useState<string | null>(null);
-  // (what's typed is kept while the page is read again; what the shop has already is where it starts)
-  useEffect(() => {
-    if (page?.plan && !plan) setPlan(page.plan);
-  }, [page]);
   useEffect(() => onReturn(() => void (plan || load())), [load, plan]);
   useEffect(() => {
     if (!toast) return;
@@ -141,7 +159,7 @@ export function BookSetup({ slug }: { slug: string }) {
     return () => clearTimeout(timer);
   }, [toast]);
   return (
-    <div class={plan ? "page page-grouped page-with-dock" : page && !page.plan ? "page" : "page page-grouped"} data-waiting={page || trouble ? undefined : ""}>
+    <div class={edits.changed ? "page page-grouped page-with-dock" : page && !plan ? "page" : "page page-grouped"} data-waiting={page || trouble ? undefined : ""}>
       <header class="bar">
         {page?.plan ? <BackLink key="board" or={`${BASE}/my/s/${slug}/bookings`} word="bdTitle" /> : <BackLink or={`${BASE}/my/shop`} />}
       </header>
@@ -150,17 +168,22 @@ export function BookSetup({ slug }: { slug: string }) {
       ) : !page ? (
         <Skeleton />
       ) : !plan ? (
-        page.plan ? <Skeleton /> : <First name={page.name} onPick={(preset) => (felt(), scrollTo(0, 0), setPlan(presetPlan(preset, PLACES[preset].kinds.map((key) => t(key)))))} />
+        <First name={page.name} kind={page.kind} onPick={(preset) => (felt(), scrollTo(0, 0), edits.set(presetPlan(preset, PLACES[preset].kinds.map((key) => t(key)))))} />
       ) : (
-        <Setup slug={slug} page={page} plan={plan} onPlan={setPlan} say={setToast} onSaved={(saved) => (setPage(saved), setPlan(saved.plan))} />
+        <Setup slug={slug} page={page} plan={plan} edits={edits} say={setToast} onSaved={(saved) => (setPage(saved), edits.drop())} />
       )}
       <Toast text={toast} />
     </div>
   );
 }
 
-/** 你的店是哪种: one tap, and the form is filled in. */
-function First({ name, onPick }: { name: string; onPick: (preset: BookingPreset) => void }) {
+/** What a shop of each kind most likely is. */
+const LIKELY: Partial<Record<ShopKind, BookingPreset[]>> = { play: ["pool", "ktv", "games", "court"], salon: ["beauty"], kitchen: ["tables"], bakery: ["tables"] };
+
+/** 你的店是哪种: one tap, and the form is filled in. The likely ones come first. */
+function First({ name, kind, onPick }: { name: string; kind: ShopKind; onPick: (preset: BookingPreset) => void }) {
+  const likely = LIKELY[kind] ?? [];
+  const presets = [...likely, ...BOOKING_PRESETS.filter((one) => !likely.includes(one))];
   return (
     <>
       <section class="hero">
@@ -168,7 +191,7 @@ function First({ name, onPick }: { name: string; onPick: (preset: BookingPreset)
         <p>{t("bsFirstLead", { name })}</p>
       </section>
       <div class="kind-tiles">
-        {BOOKING_PRESETS.map((preset) => (
+        {presets.map((preset) => (
           <button type="button" key={preset} class="kind-tile tint" data-kind={PLACES[preset].tint} onClick={() => onPick(preset)}>
             <span class="kind-tile-icon" aria-hidden="true">
               {svg(26, PLACES[preset].art, 1.8)}
@@ -198,7 +221,7 @@ function Tick({ name, on, onChange, title, hint }: { name: string; on: boolean; 
 }
 
 /** One of a few set answers, in the phone's own picker. */
-function Pick({ name, label, value, options, onChange }: { name: string; label: string; value: number; options: { value: number; words: string }[]; onChange: (value: number) => void }) {
+function Pick({ name, label, value, options, hint, onChange }: { name: string; label: string; value: number; options: { value: number; words: string }[]; /** what the one picked comes to */ hint?: string; onChange: (value: number) => void }) {
   return (
     <label class="field">
       <span class="field-label">{label}</span>
@@ -210,39 +233,61 @@ function Pick({ name, label, value, options, onChange }: { name: string; label: 
         ))}
         {!options.some((one) => one.value === value) && <option value={value}>{value}</option>}
       </select>
+      {hint && <span class="hint">{hint}</span>}
     </label>
   );
 }
 
-function Setup({ slug, page, plan, onPlan, onSaved, say }: { slug: string; page: BookingSetup; plan: BookingPlan; onPlan: (plan: BookingPlan) => void; onSaved: (saved: BookingSetup) => void; say: (text: string) => void }) {
+/** A plan as its shop sets it: with its 门牌 (T111), which nobody else's copy has. */
+type Plan = BookingPlan & Door;
+
+function Setup({ slug, page, plan, edits, onSaved, say }: { slug: string; page: BookingSetup; plan: Plan; edits: ReturnType<typeof useEdits<Plan>>; onSaved: (saved: BookingSetup) => void; say: (text: string) => void }) {
   const [busy, setBusy] = useState(false);
   const [wrong, setWrong] = useState<Key | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
-  const [sign, setSign] = useState(false);
+  // (from the first steps on 今天: straight to the sign for the door)
+  const [sign, setSign] = useState(() => new URLSearchParams(location.search).has("sign"));
+  const [opened, setOpened] = useState(false);
   const fresh = page.plan === null;
-  const changed = useMemo(() => JSON.stringify(page.plan) !== JSON.stringify(plan), [page.plan, plan]);
-  const set = (next: Partial<BookingPlan>) => {
+  const set = (next: Partial<Plan>) => {
     setWrong(null);
-    onPlan({ ...plan, ...next });
+    edits.set({ ...plan, ...next });
   };
   const lengths = Array.from({ length: Math.floor((12 * 60) / plan.step) }, (_, n) => (n + 1) * plan.step);
   const free = plan.kinds.some((kind) => kind.minutes === null);
+  /** 计费规则 (T89): only an hour's price is charged by time. */
+  const priced = plan.kinds.some((one) => one.minutes === null && one.price !== null);
+  const sample = plan.billStep ? 71 : 20;
+  // (whose booking waits for the shop: nobody's, theirs who didn't come before, everyone's)
+  const asks = plan.ask ? 2 : plan.wary ? 1 : 0;
 
-  async function save() {
+  /** Saved, or what's wrong said. */
+  async function save(): Promise<boolean> {
     const read = readBookingPlan(plan);
-    if (typeof read === "string") return setWrong(TROUBLES[read]);
+    if (typeof read === "string") {
+      setWrong(TROUBLES[read]);
+      return false;
+    }
     setBusy(true);
     setWrong(null);
     try {
-      onSaved(await saveBookSetup(slug, read));
-      say(t(read.on ? (fresh ? "bsOpened" : "bsSaved") : "bsSavedOff"));
+      onSaved(await saveBookSetup(slug, { ...read, door: plan.door?.trim() }));
+      if (!fresh || !read.on) say(t(read.on ? "bsSaved" : "bsSavedOff"));
       if (fresh) scrollTo({ top: 0 });
+      setBusy(false);
+      return true;
     } catch (e) {
       const why = e instanceof ApiFail ? e.code : "failed";
       setWrong(why === "network" ? "netDown" : why === "demo" ? "bsDemo" : why in TROUBLES ? TROUBLES[why as PlanError] : "failed");
     }
     setBusy(false);
+    return false;
   }
+  const discard = () => {
+    setWrong(null);
+    edits.drop();
+  };
+  const leaving = useLeaving(edits.changed && !busy, save, discard);
   const kind = plan.kinds.find((one) => one.id === editing) ?? null;
   return (
     <form
@@ -250,12 +295,14 @@ function Setup({ slug, page, plan, onPlan, onSaved, say }: { slug: string; page:
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        void save();
+        void save().then((went) => went && fresh && plan.on && setOpened(true));
       }}
     >
       <section class="hero">
         <h1>{t("bsTitle")}</h1>
         <p>{t(fresh ? "bsCheck" : "bsLead")}</p>
+        {!page.live && <p class="hint">{t("bsNotYet")}</p>}
+        {edits.again && <p class="hint">{t("editStillHere")}</p>}
       </section>
       {!fresh && (
         <nav class="plan-ways" aria-label={t("bsWays")}>
@@ -263,7 +310,7 @@ function Setup({ slug, page, plan, onPlan, onSaved, say }: { slug: string; page:
             <span>{t("bsToBoard")}</span>
             <IconNext size={16} />
           </a>
-          {page.plan?.on && (
+          {page.plan?.on && page.live && (
             <>
               <a class="how-chip" href={`${BASE}/s/${slug}/book`}>
                 <span>{t("bsToPage")}</span>
@@ -273,6 +320,14 @@ function Setup({ slug, page, plan, onPlan, onSaved, say }: { slug: string; page:
                 <span>{t("bsToSign")}</span>
                 <IconNext size={16} />
               </button>
+              <a class="how-chip" href={`${BASE}/my/s/${slug}/codes`}>
+                <span>{t("tsTitle")}</span>
+                <IconNext size={16} />
+              </a>
+              <a class="how-chip" href={`${BASE}/my/s/${slug}/screen?intro`}>
+                <span>{t("bsToScreen")}</span>
+                <IconNext size={16} />
+              </a>
             </>
           )}
         </nav>
@@ -297,7 +352,7 @@ function Setup({ slug, page, plan, onPlan, onSaved, say }: { slug: string; page:
               <button type="button" class="board-row" onClick={() => setEditing(one.id)}>
                 <span>
                   <strong>{one.name || t("bsNoName")}</strong>
-                  <Facts parts={[plan.shared ? "" : unitCount(plan.unit, one.count), one.minutes !== null ? longText(one.minutes) : "", one.price !== null ? priceLine(one) : t("bsNoPrice"), one.seats > 1 ? t("bookSeats", { n: one.seats }) : ""]} />
+                  <Facts parts={[plan.shared ? "" : unitCount(plan.unit, one.count), !plan.shared && one.labels && t("bsLabelled", { list: one.labels.length > 3 ? `${one.labels[0]}–${one.labels[one.labels.length - 1]}` : one.labels.join(" ") }), one.minutes !== null ? longText(one.minutes) : "", one.price !== null ? priceLine(one) : t("bsNoPrice"), one.seats > 1 ? t("bookSeats", { n: one.seats }) : ""]} />
                 </span>
                 <IconNext size={16} />
               </button>
@@ -341,9 +396,24 @@ function Setup({ slug, page, plan, onPlan, onSaved, say }: { slug: string; page:
             <Pick name="most" label={t("bsMost")} value={plan.most} options={lengths.filter((one) => one >= plan.least).map((value) => ({ value, words: longText(value) }))} onChange={(most) => set({ most })} />
           </div>
         )}
+        {priced && (
+          <div class="plan-two">
+            <Pick name="bill-step" label={t("bsBillStep")} value={plan.billStep ?? 1} options={BILL_STEPS.map((value) => ({ value, words: value === 1 ? t("bsBillMinute") : value === 60 ? t("bsBillHour") : t("bsBillSteps", { n: value }) }))} onChange={(billStep) => set({ billStep: billStep === 1 ? undefined : billStep })} />
+            <Pick name="bill-least" label={t("bsBillLeast")} value={plan.billLeast ?? 0} options={BILL_LEASTS.map((value) => ({ value, words: value === 0 ? t("bsBillAny") : longText(value) }))} onChange={(billLeast) => set({ billLeast: billLeast || undefined })} />
+            {billText(plan) && <p class="hint">{t("bsBillFor", { rule: billText(plan), n: sample, time: longText(charged(sample, plan)) })}</p>}
+          </div>
+        )}
         <Pick name="hold" label={t("bsHold")} value={plan.hold} options={[5, 10, 15, 20, 30].map((value) => ({ value, words: t("longMinutes", { n: value }) })).concat({ value: 0, words: t("bsHoldNone") })} onChange={(hold) => set({ hold })} />
-        <Tick name="ask" on={plan.ask} onChange={(ask) => set({ ask })} title={t("bsAsk")} hint={t(plan.ask ? "bsAskOn" : "bsAskOff")} />
+        <Pick
+          name="ask"
+          label={t("bsOnline")}
+          value={asks}
+          options={([[0, "bsAskNever"], [1, "bsAskWary"], [2, "bsAskAlways"]] as const).map(([value, words]) => ({ value, words: t(words) }))}
+          hint={t(asks === 2 ? "bsAskAlwaysHint" : asks === 1 ? "bsAskWaryHint" : "bsAskNeverHint")}
+          onChange={(how) => set({ ask: how === 2, wary: how === 1 ? true : undefined })}
+        />
         <Tick name="live" on={plan.live} onChange={(live) => set({ live })} title={t("bsLive")} hint={t("bsLiveHint")} />
+        <Tick name="line" on={plan.line} onChange={(line) => set({ line })} title={t("bsLine")} hint={t("bsLineHint")} />
         <details class="board-rest">
           <summary>
             {t("bsMoreRules")}
@@ -370,6 +440,9 @@ function Setup({ slug, page, plan, onPlan, onSaved, say }: { slug: string; page:
           <span class="field-label">{t("bsAddress")}</span>
           <input type="text" name="address" maxLength={120} autocomplete="street-address" placeholder={t("bsAddressHint")} value={plan.address} onInput={(event) => set({ address: event.currentTarget.value })} />
         </label>
+        <DoorField door={plan.door ?? ""} onDoor={(door) => set({ door })}>
+          {plan.door && !plan.ask && <p class="hint">{t("bsDoorOpen")}</p>}
+        </DoorField>
         <label class="field">
           <span class="field-label">{t("bsNote")}</span>
           <textarea name="note" rows={3} maxLength={BOOKING_NOTE_MAX} placeholder={t("bsNoteHint")} value={plan.note} onInput={(event) => set({ note: event.currentTarget.value })} />
@@ -381,12 +454,34 @@ function Setup({ slug, page, plan, onPlan, onSaved, say }: { slug: string; page:
           {t(wrong)}
         </p>
       )}
-      <div class="dock">
-        <button type="submit" class="btn btn-primary btn-block" disabled={busy || (!fresh && !changed)} aria-busy={busy}>
-          {t(busy ? "bsSaving" : fresh ? "bsOpen" : changed ? "bsSave" : "bsNoChange")}
-        </button>
-      </div>
-      {sign && page.plan && <DoorSign slug={slug} name={page.name} plan={page.plan} onClose={() => setSign(false)} />}
+      {fresh ? (
+        <div class="dock">
+          <button type="submit" class="btn btn-primary btn-block" disabled={busy} aria-busy={busy}>
+            {t(busy ? "bsSaving" : "bsOpen")}
+          </button>
+        </div>
+      ) : (
+        edits.changed && <SaveBar busy={busy} onDrop={discard} />
+      )}
+      {leaving}
+      {/* (the first save is the moment it opens for bookings, T106: what to do next, the sign that brings people in first) */}
+      {opened && (
+        <Opened
+          title={page.live ? "bsOpened" : "bsReady"}
+          line={page.live ? "openedNext" : "bsReadyLine"}
+          steps={
+            page.live
+              ? [
+                  { icon: <IconCalendar />, name: "floorSign", line: "floorSignLine", onClick: () => (setOpened(false), setSign(true)) },
+                  { icon: <IconEye />, name: "bsToPage", line: "bsTryIt", href: `${BASE}/s/${slug}/book` },
+                  { icon: <IconFloor />, name: "bsToBoard", line: "bsBoardLine", href: `${BASE}/my/s/${slug}/bookings` },
+                ]
+              : []
+          }
+          onClose={() => setOpened(false)}
+        />
+      )}
+      {sign && page.plan && page.live && <DoorSign slug={slug} name={page.name} plan={page.plan} onClose={() => setSign(false)} />}
       {kind && (
         <KindSheet
           key={kind.id}
@@ -405,6 +500,109 @@ function Setup({ slug, page, plan, onPlan, onSaved, say }: { slug: string; page:
   );
 }
 
+/** 分时段价格 (T90): the times it costs something else: cheaper on weekday afternoons, dearer at weekends. One tap adds one of those with its days and hours filled in; what it costs then is all there is to type. */
+function Rates({ kind, plan, onChange }: { kind: BookingKind; plan: BookingPlan; onChange: (rates: BookingRate[]) => void }) {
+  const rates = kind.rates ?? [];
+  // (a row's own, so that one taken away takes what was typed in it along)
+  const keys = useRef(rates.map((_, at) => at));
+  const put = (at: number, next: Partial<BookingRate>) => onChange(rates.map((one, n) => (n === at ? { ...one, ...next } : one)));
+  const add = (days: readonly number[], from: number, to: number) => {
+    felt();
+    keys.current.push(Math.max(-1, ...keys.current) + 1);
+    onChange([...rates, { days: [...days], from, to, price: kind.price ?? 0 }]);
+  };
+  const open = plan.week.filter((one): one is BookingHours => one !== null);
+  const [first, last] = [Math.min(...open.map((one) => one.from)), Math.max(...open.map((one) => one.to))];
+  const between = Array.from({ length: 72 }, (_, n) => (n + 1) * 30).filter((one) => one > first && one < last);
+  return (
+    <div class="field rates" role="group" aria-label={t("bsRates")}>
+      <span class="field-label">{t("bsRates")}</span>
+      {rates.length > 0 && (
+        <ul>
+          {rates.map((one, at) => (
+            <li key={keys.current[at]}>
+              <select name={`rate-${at}-days`} aria-label={t("bsRateDays")} value={one.days.join()} onChange={(event) => put(at, { days: event.currentTarget.value.split(",").map(Number) })}>
+                {[...RATE_DAYS, ...(RATE_DAYS.some((days) => days.join() === one.days.join()) ? [] : [one.days])].map((days) => (
+                  <option key={days.join()} value={days.join()}>
+                    {daysText(days)}
+                  </option>
+                ))}
+              </select>
+              <RatePrice name={`rate-${at}-price`} price={one.price} onChange={(price) => put(at, { price })} />
+              <span class="plan-hours">
+                <select name={`rate-${at}-from`} aria-label={t("bsFrom")} value={one.from} onChange={(event) => {
+                  const from = Number(event.currentTarget.value);
+                  put(at, { from, to: one.to > from ? one.to : BOOKING_CLOSE_MAX });
+                }}>
+                  {[0, ...new Set([...between, ...(one.from ? [one.from] : [])])].sort((a, b) => a - b).map((minute) => (
+                    <option key={minute} value={minute}>
+                      {minute === 0 ? t("bsRateOpen") : hourText(minute)}
+                    </option>
+                  ))}
+                </select>
+                <span aria-hidden="true">–</span>
+                <select name={`rate-${at}-to`} aria-label={t("bsTo")} value={one.to} onChange={(event) => put(at, { to: Number(event.currentTarget.value) })}>
+                  {[...new Set([...between, one.to, BOOKING_CLOSE_MAX])].filter((minute) => minute > one.from).sort((a, b) => a - b).map((minute) => (
+                    <option key={minute} value={minute}>
+                      {minute === BOOKING_CLOSE_MAX ? t("bsRateClose") : hourText(minute)}
+                    </option>
+                  ))}
+                </select>
+              </span>
+              <button type="button" class="icon-btn" aria-label={t("bsRateDrop")} onClick={() => (keys.current.splice(at, 1), onChange(rates.filter((_, n) => n !== at)))}>
+                <IconClose size={18} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {rates.length < RATES_MAX && (
+        <span class="row">
+          <button type="button" class="tab" onClick={() => add([1, 2, 3, 4, 5], 0, Math.max(first + 30, Math.min(18 * 60, last - 30)))}>
+            <IconPlus size={16} />
+            {t("bsRateDay")}
+          </button>
+          <button type="button" class="tab" onClick={() => add([0, 6], 0, BOOKING_CLOSE_MAX)}>
+            <IconPlus size={16} />
+            {t("bsRateWeekend")}
+          </button>
+          <button type="button" class="tab" onClick={() => add([0, 1, 2, 3, 4, 5, 6], Math.max(first, Math.min(18 * 60, last - 30)), BOOKING_CLOSE_MAX)}>
+            <IconPlus size={16} />
+            {t("bsRateOther")}
+          </button>
+        </span>
+      )}
+      <span class="hint">{t(rates.length > 1 ? "bsRatesOrder" : "bsRatesHint")}</span>
+    </div>
+  );
+}
+/** What it costs then: typed over what it usually is; kept as it was while what's typed isn't a price. */
+function RatePrice({ name, price, onChange }: { name: string; price: number; onChange: (price: number) => void }) {
+  const [text, setText] = useState(() => centsText(price));
+  const bad = cents(text) === null;
+  return (
+    <label class="rate-price">
+      <span aria-hidden="true">$</span>
+      <input
+        type="text"
+        name={name}
+        inputMode="decimal"
+        maxLength={8}
+        autocomplete="off"
+        aria-label={t("bsRatePrice")}
+        aria-invalid={bad ? "true" : undefined}
+        value={text}
+        onFocus={(event) => event.currentTarget.select()}
+        onInput={(event) => {
+          setText(event.currentTarget.value);
+          const read = cents(event.currentTarget.value);
+          if (read !== null) onChange(read);
+        }}
+      />
+    </label>
+  );
+}
+
 /** 门口的预约码: a picture to print for the door, or send to the shop's groups: what can be booked, and the code to scan before setting out. */
 function DoorSign({ slug, name, plan, onClose }: { slug: string; name: string; plan: BookingPlan; onClose: () => void }) {
   return (
@@ -419,10 +617,11 @@ function DoorSign({ slug, name, plan, onClose }: { slug: string; name: string; p
           logo: shop.look.logo,
           accent: getComputedStyle(document.documentElement).getPropertyValue(BRAND_TOKENS[shop.look.color] ?? BRAND_TOKENS.amber).trim(),
           dark: shop.look.color === "ink",
-          head: t(plan.live ? "bsSignLive" : "bsSignHead"),
-          also: t(plan.live ? "bsSignLiveEn" : "bsSignHeadEn"),
+          head: t(plan.line ? "bsSignLine" : plan.live ? "bsSignLive" : "bsSignHead"),
+          also: t(plan.line ? "bsSignLineEn" : plan.live ? "bsSignLiveEn" : "bsSignHeadEn"),
           kinds: plan.kinds.map((kind) => [kind.name, priceLine(kind)].filter(Boolean).join(" ")),
-          link: `${location.origin}${BASE}/s/${slug}/book`,
+          // (with a line: the shop's page, which starts with what's free, a number to take and the times to book)
+          link: `${location.origin}${BASE}/s/${slug}${plan.line ? "" : "/book"}`,
           brand: t("posterBrand"),
         });
       }}
@@ -519,12 +718,29 @@ function KindSheet({ kind, plan, onClose, onChange, onDrop }: { kind: BookingKin
   const [price, setPrice] = useState(kind.price === null ? "" : centsText(kind.price));
   const bad = price.trim() !== "" && cents(price) === null;
   const set = (next: Partial<BookingKind>) => onChange({ ...kind, ...next });
+  // 编号 (T88): the numbers on the tables; as many tables as numbers typed, and one more table takes the next number
+  const [labels, setLabels] = useState(kind.labels?.join(" ") ?? "");
+  const count = (next: number) => {
+    const fitted = kind.labels && fitLabels(kind.labels, next);
+    if (fitted) setLabels(fitted.join(" "));
+    set({ count: next, labels: fitted });
+  };
   return (
     <Sheet
       title={kind.name || t("bsAdd")}
       onClose={onClose}
       footer={
-        <button type="button" class="btn btn-primary btn-block" disabled={!kind.name.trim() || bad} onClick={onClose}>
+        <button
+          type="button"
+          class="btn btn-primary btn-block"
+          disabled={!kind.name.trim() || bad}
+          onClick={() => {
+            // (a time whose price isn't one yet: that's what is left to type)
+            const left = document.querySelector<HTMLInputElement>('.rates [aria-invalid="true"]');
+            if (left) left.focus();
+            else onClose();
+          }}
+        >
           {t("bsDone")}
         </button>
       }
@@ -537,8 +753,27 @@ function KindSheet({ kind, plan, onClose, onChange, onDrop }: { kind: BookingKin
         {!plan.shared && (
           <div class="book-long">
             <span class="field-label">{t("bsCount")}</span>
-            <Stepper text={unitCount(plan.unit, kind.count)} lessLabel={t("bsFewer")} moreLabel={t("bsMore")} onLess={() => set({ count: Math.max(1, kind.count - 1) })} onMore={() => set({ count: Math.min(BOOKING_COUNT_MAX, kind.count + 1) })} canLess={kind.count > 1} canMore={kind.count < BOOKING_COUNT_MAX} large />
+            <Stepper text={unitCount(plan.unit, kind.count)} lessLabel={t("bsFewer")} moreLabel={t("bsMore")} onLess={() => count(Math.max(1, kind.count - 1))} onMore={() => count(Math.min(BOOKING_COUNT_MAX, kind.count + 1))} canLess={kind.count > 1} canMore={kind.count < BOOKING_COUNT_MAX} large />
           </div>
+        )}
+        {!plan.shared && (
+          <label class="field">
+            <span class="field-label">{t("bsLabels")}</span>
+            <input
+              type="text"
+              name="kind-labels"
+              maxLength={400}
+              autocomplete="off"
+              placeholder={t("bsLabelsHint")}
+              value={labels}
+              onInput={(event) => {
+                setLabels(event.currentTarget.value);
+                const read = readLabels(event.currentTarget.value);
+                set(read.length ? { labels: read, count: read.length } : { labels: undefined });
+              }}
+            />
+            <span class="hint">{kind.labels && kind.labels.length > 1 ? t("bsLabelsRead", { list: kind.labels.length > 8 ? `${kind.labels.slice(0, 7).join(" ")} … ${kind.labels[kind.labels.length - 1]}` : kind.labels.join(" ") }) : t("bsLabelsLine")}</span>
+          </label>
         )}
         <Pick name="kind-minutes" label={t("bsMinutes")} value={kind.minutes ?? 0} options={[{ value: 0, words: t("bsMinutesFree") }, ...[15, 30, 45, 60, 75, 90, 105, 120, 150, 180, 240, 300].map((value) => ({ value, words: longText(value) }))]} onChange={(value) => set({ minutes: value || null })} />
         <label class="field">
@@ -560,6 +795,7 @@ function KindSheet({ kind, plan, onClose, onChange, onDrop }: { kind: BookingKin
           />
           {bad && <span class="problem">{t("bsPriceBad")}</span>}
         </label>
+        {kind.price !== null && <Rates kind={kind} plan={plan} onChange={(rates) => set({ rates: rates.length ? rates : undefined })} />}
         {plan.unit !== "seat" && (
           <div class="book-long">
             <span>

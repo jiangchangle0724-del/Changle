@@ -9,14 +9,14 @@ const t = (zh: string, en: string): T => ({ zh, en });
 const lcHow = (zh: string, en: string) =>
   t(`每人 7 张，跟颜色、数字或符号出牌，出不了就摸。剩一张要喊「${LC_CALL.zh}」，没喊被抓到摸 2 张。先出完的赢，剩牌最多的${zh}。`, `Seven cards each: match the colour, number or symbol, or draw. Call it at one card, or draw 2 if caught. First out wins; most cards left ${en}.`);
 
-/** `custom`: the same lines when this phone has its own penalty instead of drinking (games whose lines say drink) */
-export const HOW: Record<GameId, { how: T; custom?: T }> = {
+/** `custom`: the same lines when this phone has its own penalty instead of drinking (games whose lines say drink); `family`: in 全家模式, for a game with an edition of its own for it */
+export const HOW: Record<GameId, { how: T; custom?: T; family?: T }> = {
   truth: {
     how: t("瓶子停在谁面前，谁就选真心话或大冒险。不想答也不想做，就认罚。", "Whoever the bottle stops at picks truth or dare. Won't do either? Take the penalty."),
   },
   rogue: {
-    how: t("轮流抽牌，A 到 K 每张都有一条规矩：指定喝、陪酒、厕所券、摸鼻子……", "Take turns drawing. Ace to King, every card carries a rule: make someone drink, a drinking buddy, a bathroom pass, touch your nose…"),
-    custom: t("轮流抽牌，A 到 K 每张都有一条规矩：指定谁受罚、陪罚、厕所券、摸鼻子……", "Take turns drawing. Ace to King, every card carries a rule: hand someone the penalty, a penalty buddy, a bathroom pass, touch your nose…"),
+    how: t("轮流抽牌，A 到 K 每张都有一条规矩：指定喝、陪酒、厕所券、摸鼻子……赶时间就开快局，只用半副牌。", "Take turns drawing. Ace to King, every card carries a rule: make someone drink, a drinking buddy, a bathroom pass, touch your nose… In a hurry, play the quick one with half a deck."),
+    custom: t("轮流抽牌，A 到 K 每张都有一条规矩：指定谁受罚、陪罚、厕所券、摸鼻子……赶时间就开快局，只用半副牌。", "Take turns drawing. Ace to King, every card carries a rule: hand someone the penalty, a penalty buddy, a bathroom pass, touch your nose… In a hurry, play the quick one with half a deck."),
   },
   trip: {
     how: t(
@@ -25,8 +25,14 @@ export const HOW: Record<GameId, { how: T; custom?: T }> = {
     ),
   },
   superlatives: {
-    how: t("每轮一个称号，大家投票选人，票最多的拿奖也喝。也能玩偷偷问：一个人看题当众点名，被点名的喝一口才能看题。最后有颁奖典礼。", "One title a round. Everyone votes for a person; the winner takes the award and the drink. Or play paranoia: one person reads the title and names someone, who drinks to see it. Awards ceremony at the end."),
-    custom: t("每轮一个称号，大家投票选人，票最多的拿奖也受罚。也能玩偷偷问：一个人看题当众点名，被点名的受罚才能看题。最后有颁奖典礼。", "One title a round. Everyone votes for a person; the winner takes the award and the penalty. Or play paranoia: one person reads the title and names someone, who takes the penalty to see it. Awards ceremony at the end."),
+    how: t(
+      "主持人每轮念一个称号，数到三一起指，或者悄悄投票，再拆信封开奖。拿奖的人上台，喝一口，台下的人往台上扔花。也能玩偷偷问：一个人看题当众点名，被点的喝一口才能看题。最后拍大合照，每个人都有一个称号。",
+      "An announcer reads out a title. Point together on three, or vote in secret and open the envelope. The winner takes the stage and a drink while the rest throw flowers. Or play paranoia: one person reads the title and names someone, who drinks to see it. It ends with a group photo and a title for everyone.",
+    ),
+    custom: t(
+      "主持人每轮念一个称号，数到三一起指，或者悄悄投票，再拆信封开奖。拿奖的人上台受罚，台下的人往台上扔花。也能玩偷偷问：一个人看题当众点名，被点的受罚才能看题。最后拍大合照，每个人都有一个称号。",
+      "An announcer reads out a title. Point together on three, or vote in secret and open the envelope. The winner takes the stage and the penalty while the rest throw flowers. Or play paranoia: one person reads the title and names someone, who takes the penalty to see it. It ends with a group photo and a title for everyone.",
+    ),
   },
   king: {
     how: t(
@@ -40,8 +46,8 @@ export const HOW: Record<GameId, { how: T; custom?: T }> = {
   },
   drama: {
     how: t(
-      "每轮几个人上台演一段狗血剧情，其中一个人偷偷是小三或凶手。观众猜是谁，再给每个人的演技打星。被识破的、演得最差的受罚。",
-      "Each round a few players act out a soap-opera scene, and one of them is secretly the culprit. The audience guesses who, then gives every actor stars. Get caught, or act worst, and you pay.",
+      "每一幕几个人上台，照着手机念台词，演一出狗血剧，其中一个人偷偷是坏人。台下猜是谁，再给演技打星。坏人被揪出来就受罚，没揪出来就罚猜错的。",
+      "Each act, a few players go on stage and read their lines off the phone. It's a soap opera, and one of them is secretly the culprit. Everyone else guesses who, and gives the acting stars. Get caught and you pay; get away with it, and whoever guessed wrong does.",
     ),
   },
   postit: {
@@ -55,13 +61,14 @@ export const HOW: Record<GameId, { how: T; custom?: T }> = {
   prompts: {
     how: t("念一句“我曾经……”，做过的人喝。也可以换成“谁最有可能”，大家一起指人。", "Read “Never have I ever…”. Anyone who has, drinks. Switch to Most Likely To and everyone points at once."),
     custom: t("念一句“我曾经……”，做过的人受罚。也可以换成“谁最有可能”，大家一起指人。", "Read “Never have I ever…”. Anyone who has takes the penalty. Switch to Most Likely To and everyone points at once."),
+    family: t("每人五根手指。念一句“我曾经……”，做过的人弯一根，谁先弯完谁上台演个小节目。也可以换成“谁最有可能”，大家一起指人。", "Five fingers each. Read “Never have I ever…”: anyone who has folds one, and the first to run out goes on stage with a little act. Switch to Most Likely To and everyone points at once."),
   },
   euchre: {
     how: t("四个人两队，每人五张牌，一人出一张，最大的拿走这一墩，叫主的一队抢到三墩就得分，先到 10 分赢。人不够电脑来坐。不会也没关系，轮到你时队友悄悄教你。", "Two teams of two, five cards each. Everyone plays one and the highest takes the trick; the team that names trump needs three to score. First to 10 wins. Computers fill the empty chairs, and if you're new to it your partner whispers what to do."),
   },
   dice: {
-    how: t("掷出七往公杯里倒酒，八喝一半，九全喝，双一指定别人喝完。", "Roll a seven, top up the shared glass. Eight, drink half. Nine, drink it all. Snake eyes, pick someone to finish it."),
-    custom: t("掷出七罚池加码，八罚一半，九全罚，双一指定别人全罚。", "Roll a seven and the shared pot grows. Eight, take half of it. Nine, take it all. Snake eyes, pick someone to take the lot."),
+    how: t("掷到七往公杯里倒酒，倒多少自己定，溢出来自己喝光。八喝一半，九全喝，双一点别人喝。谁喝了谁接着掷。", "Throw a seven and pour into the shared glass, as much as you dare: spill it, and you drink it all. Eight, drink half. Nine, drink it all. Snake eyes, pick who drinks. Whoever drank throws next."),
+    custom: t("掷到七往杯里放糖，几颗糖罚几次，装不下全归你。八罚一半，九全罚，双一点别人罚。谁受罚谁接着掷。", "Throw a seven and drop sweets in the glass, one for each time of the penalty: too many, and they're all yours. Eight, take half. Nine, take them all. Snake eyes, pick who takes them. Whoever took it throws next."),
   },
   freeze: {
     how: t("音乐响就跳，突然停下时所有人定住不动。动了的人喝。联机时每部手机同时停。", "Dance while it plays. When it cuts out, everyone freezes. Whoever moves, drinks. Online, every phone stops at the same moment."),
@@ -71,22 +78,26 @@ export const HOW: Record<GameId, { how: T; custom?: T }> = {
     how: t("轮到谁谁甩转盘，指针停在哪格就做哪格。五套现成的，也能自己做一个发给朋友。", "Take turns flinging the wheel and do what the pointer says. Five ready-made wheels, or make your own and send it to friends."),
   },
   undercover: {
-    how: t("每人拿到一个词，卧底的词和大家不同。轮流描述，投票找出卧底。", "Everyone gets a word; the undercover's is slightly different. Describe yours in turn, then vote out the undercover."),
+    how: t("每人拿到一个词，卧底的词和大家不同。轮流描述，投票找出卧底。词有日常的、温哥华的，也能自己出题。", "Everyone gets a word; the undercover's is slightly different. Describe yours in turn, then vote out the undercover. Play with everyday words, Vancouver ones, or your own."),
   },
   straightface: {
     how: t(
-      "每轮一个裁判、一个冷门词。只有老实人看过真释义，其他人现编。大家轮流一本正经地解释，裁判追问、贴疑点，最后指认老实人。被指认的人得分，不管是不是老实人；指对了裁判也得分。裁判看走眼喝一口，骗到裁判的人指定一个人喝。",
-      "Each round: a judge and an obscure word. Only the honest one has read the real meaning; everyone else makes one up. Explain it in turn with a straight face; the judge asks, tags a suspect, then names the honest one. Whoever is named scores, honest or not; a right judge scores too. A fooled judge drinks, and the bluffer who fooled them picks someone to drink.",
+      "每轮一个裁判、一个冷门词。每人一本词典，只有老实人那本印了释义，拿到空白的就现编。大家轮流一本正经地解释，裁判追问，把问号贴给最可疑的人，最后指认老实人。被指认的人得分，不管是不是老实人；指对了裁判也得分。裁判看走眼喝一口，骗到裁判的人指定一个人喝。",
+      "Each round: a judge and an obscure word. Everyone gets a dictionary, but only the honest one's has the meaning in it; whoever opens a blank page makes one up. Explain it in turn with a straight face; the judge asks, puts the question mark on a suspect, then names the honest one. Whoever is named scores, honest or not; a right judge scores too. A fooled judge drinks, and the bluffer who fooled them picks someone to drink.",
     ),
     custom: t(
-      "每轮一个裁判、一个冷门词。只有老实人看过真释义，其他人现编。大家轮流一本正经地解释，裁判追问、贴疑点，最后指认老实人。被指认的人得分，不管是不是老实人；指对了裁判也得分。裁判看走眼受罚，骗到裁判的人指定一个人受罚。",
-      "Each round: a judge and an obscure word. Only the honest one has read the real meaning; everyone else makes one up. Explain it in turn with a straight face; the judge asks, tags a suspect, then names the honest one. Whoever is named scores, honest or not; a right judge scores too. A fooled judge takes the penalty, and the bluffer who fooled them picks someone to take it.",
+      "每轮一个裁判、一个冷门词。每人一本词典，只有老实人那本印了释义，拿到空白的就现编。大家轮流一本正经地解释，裁判追问，把问号贴给最可疑的人，最后指认老实人。被指认的人得分，不管是不是老实人；指对了裁判也得分。裁判看走眼受罚，骗到裁判的人指定一个人受罚。",
+      "Each round: a judge and an obscure word. Everyone gets a dictionary, but only the honest one's has the meaning in it; whoever opens a blank page makes one up. Explain it in turn with a straight face; the judge asks, puts the question mark on a suspect, then names the honest one. Whoever is named scores, honest or not; a right judge scores too. A fooled judge takes the penalty, and the bluffer who fooled them picks someone to take it.",
     ),
   },
   tune: {
     how: t(
-      "放真歌的 30 秒试听，抢答说出歌名，华语、英文或混着来。也可以只放旋律，或者用自己的音乐 App 放歌，这里只管抢答和计分。",
-      "Real songs play as 30-second previews: buzz in and name them, in Chinese, English or both. Or play melodies, or play songs from your own music app and use this for buzzers and scores.",
+      "挑一张唱片放上去，谁听出来就拍自己的团子，10 秒内从四个歌名里点出对的。唱针越靠外越值钱，答错喝一口。一个人也能玩，每天还有一张今日唱片。",
+      "Put a record on. Know the song? Slap your own dumpling and pick the right one of four titles in 10 seconds. The sooner, the more it's worth; wrong is a sip. Works alone too, with a new Today's Record every day.",
+    ),
+    custom: t(
+      "挑一张唱片放上去，谁听出来就拍自己的团子，10 秒内从四个歌名里点出对的。唱针越靠外越值钱，答错受罚。一个人也能玩，每天还有一张今日唱片。",
+      "Put a record on. Know the song? Slap your own dumpling and pick the right one of four titles in 10 seconds. The sooner, the more it's worth; wrong takes the penalty. Works alone too, with a new Today's Record every day.",
     ),
   },
   punchline: {
@@ -105,12 +116,12 @@ export const HOW: Record<GameId, { how: T; custom?: T }> = {
   },
   hide: {
     how: t(
-      "每人用自己的手机控制人群里的一个人，走得像电脑带着的路人，别人就认不出你。认出对手就出拳：打中得分，打到路人你会愣一下。先到 5 分的赢，被认出最多的喝一口。电视上看全场，不标出谁是真人。",
-      "Everyone steers one person in a crowd of computer-run passers-by from their own phone. Walk like them and nobody can tell it's you. Spot a rival and punch: a hit scores, a passer-by stuns you. First to 5 wins; whoever got spotted most takes a sip. The TV shows the whole crowd and never marks who's human.",
+      "每人用自己的手机控制人群里的一个人，走得像电脑带着的路人，别人就认不出你。认出对手就出拳，打到路人你会愣一下。默认玩淘汰挑战赛：8 个上场，打 5 关，每关换一种玩法（混战、烫手团子、抢皇冠、木头人），淘汰几个，人不够电脑来补；也可以只玩一种。没过关的喝一口。电视上看全场，不标出谁是真人。",
+      "Everyone steers one person in a crowd of computer-run passers-by from their own phone. Walk like them and nobody can tell it's you. Spot a rival and punch; a passer-by stuns you. It opens on the Gauntlet: eight go in, five stages, each a different way to play (a brawl, a hot dumpling, a crown to grab, statues) with a few out, and computers in the empty places. Or play just one of them. Whoever doesn't get through takes a sip. The TV shows the whole crowd and never marks who's human.",
     ),
     custom: t(
-      "每人用自己的手机控制人群里的一个人，走得像电脑带着的路人，别人就认不出你。认出对手就出拳：打中得分，打到路人你会愣一下。先到 5 分的赢，被认出最多的受罚。电视上看全场，不标出谁是真人。",
-      "Everyone steers one person in a crowd of computer-run passers-by from their own phone. Walk like them and nobody can tell it's you. Spot a rival and punch: a hit scores, a passer-by stuns you. First to 5 wins; whoever got spotted most takes the penalty. The TV shows the whole crowd and never marks who's human.",
+      "每人用自己的手机控制人群里的一个人，走得像电脑带着的路人，别人就认不出你。认出对手就出拳，打到路人你会愣一下。默认玩淘汰挑战赛：8 个上场，打 5 关，每关换一种玩法（混战、烫手团子、抢皇冠、木头人），淘汰几个，人不够电脑来补；也可以只玩一种。没过关的受罚。电视上看全场，不标出谁是真人。",
+      "Everyone steers one person in a crowd of computer-run passers-by from their own phone. Walk like them and nobody can tell it's you. Spot a rival and punch; a passer-by stuns you. It opens on the Gauntlet: eight go in, five stages, each a different way to play (a brawl, a hot dumpling, a crown to grab, statues) with a few out, and computers in the empty places. Or play just one of them. Whoever doesn't get through takes the penalty. The TV shows the whole crowd and never marks who's human.",
     ),
   },
   lastcard: {

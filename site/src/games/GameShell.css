@@ -3,6 +3,11 @@
  * one or two buttons at the bottom by the thumb. Loaded with the games, never with the home page.
  */
 
+/* a game that is in another colour for now (猜歌名: the record's) says its button's glow again, as global.css does */
+.game-screen {
+  --glow: 0 12px 32px -10px color-mix(in oklab, var(--gel) 72%, transparent);
+}
+
 /* tonight's people under the top bar, in the middle while they fit; the turn is ringed, the out are faded */
 .game-roster {
   display: flex;
@@ -41,15 +46,15 @@
 }
 
 /* the game stands in the middle of the room the bars leave it, however little there is of it
-   (林波舞, 戏精大赏, 木头人蹦迪, 谁是卧底 and 真心话大冒险 fill all of that room themselves) */
-.game-screen > .game-body:not(:has(> :is(.lb, .dm, .fz, .uc-fill, .td)))::before,
-.game-screen > .game-body:not(:has(> :is(.lb, .dm, .fz, .uc-fill, .td)))::after {
+   (林波舞, 戏精大赏, 木头人蹦迪, 谁是卧底, 真心话大冒险 and 你画我猜 fill all of that room themselves) */
+.game-screen > .game-body:not(:has(> :is(.lb, .dm, .fz, .uc-fill, .td, .dg)))::before,
+.game-screen > .game-body:not(:has(> :is(.lb, .dm, .fz, .uc-fill, .td, .dg)))::after {
   content: "";
   flex: 1 1 0;
   /* (the column's gap would push it off the middle) */
   margin-bottom: -16px;
 }
-.game-screen > .game-body:not(:has(> :is(.lb, .dm, .fz, .uc-fill, .td)))::after {
+.game-screen > .game-body:not(:has(> :is(.lb, .dm, .fz, .uc-fill, .td, .dg)))::after {
   margin: -16px 0 0;
 }
 .game-screen > .game-body > * {
@@ -114,7 +119,8 @@
 }
 .game-setup-done {
   position: sticky;
-  bottom: calc(-1 * (var(--safe-bottom) + var(--space-4)));
+  /* (down to the sheet's own edge, .sheet-body's 24px of padding included: no strip of the list under it) */
+  bottom: calc(-1 * max(var(--space-6), var(--safe-bottom) + var(--space-4)));
   z-index: 1;
   margin-top: var(--space-4);
   padding: var(--space-3) 0 calc(var(--safe-bottom) + var(--space-3));
@@ -149,8 +155,21 @@
 }
 
 /* the tally ‹ opens once a game is under way: who paid the most, everyone's count, three ways on */
+/* what there is to say, and next to it the poster of it (only once there is something) */
+.game-tally-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+.game-tally-top .ui-button {
+  flex: none;
+  padding-inline: var(--space-4);
+}
 .game-tally-headline {
-  margin: 0 0 var(--space-4);
+  margin: 0;
+  min-width: 0;
   font: 800 var(--text-lg) / var(--leading-tight) var(--font-display);
   overflow-wrap: anywhere;
 }
@@ -207,9 +226,22 @@
   grid-template-columns: 1fr 1fr;
   gap: var(--space-2);
 }
-/* keep playing: the main one, last and the whole width */
+/* the next game above them, and keep playing, the main one, last: both the whole width */
+.game-tally-actions > .next-up,
 .game-tally-actions > :last-child {
   grid-column: 1 / -1;
+}
+.game-tally-actions > .next-up {
+  margin-bottom: var(--space-1);
+}
+/* (not on a page 林波舞 has turned back upright: it's as narrow as a phone there) */
+@media (orientation: landscape) and (max-height: 520px) {
+  :where(html:not([data-turned])) .game-tally-actions {
+    grid-template-columns: 1fr 1fr 1.4fr;
+  }
+  :where(html:not([data-turned])) .game-tally-actions > :last-child {
+    grid-column: auto;
+  }
 }
 
 /* 这局还在，回来继续？ (Resume.tsx): the question in the middle, the two answers by the thumb */
@@ -220,6 +252,34 @@
   gap: var(--space-3);
   padding: var(--space-6) 0;
   text-align: center;
+}
+/* the game on its plate, and whoever it was left with, asleep in front of it */
+.game-resume-scene {
+  --each: min(68px, calc(88vw / var(--n) * 1.25));
+  display: grid;
+  justify-items: center;
+  margin-bottom: var(--space-3);
+}
+.game-resume-scene > img {
+  width: min(62vw, 34svh, 260px);
+  height: auto;
+}
+.game-resume-scene > div {
+  display: flex;
+  margin-top: calc(var(--each) * -0.42);
+}
+.game-resume-scene .guest {
+  width: var(--each);
+  margin-inline: calc(var(--each) * -0.13);
+}
+@media (max-height: 480px) {
+  .game-resume-scene {
+    --each: 50px;
+    margin-bottom: 0;
+  }
+  .game-resume-scene > img {
+    width: 28svh;
+  }
 }
 .game-resume-body h2 {
   margin: 0;
@@ -256,7 +316,7 @@
     min-height: var(--tap-crowded);
   }
   .game-screen:has(
-      > .game-body :is(.tn-stage, .deck-stack, .plate-draw, .plate-watch, .dm-stagebox),
+      > .game-body :is(.tn-stage, .deck-stack, .dm-stagebox),
       > .game-body > :is(.card-stage, .dice-stage, .wheel-svg),
       > .game-body .tn > .vinyl,
       > .game-body .pl > .sh-stage.is-phone,

@@ -1,6 +1,7 @@
 import { READ_DRESS, READ_KINDS } from "../../data/dramaReadingKinds";
 import { dressRole, isDress } from "../../data/dramaSets";
 import type { T } from "../../i18n";
+import { GALA_AFTER_PAY } from "../../shared/dramaTimes";
 import type { DramaView } from "../../shared/protocol";
 
 /*
@@ -68,6 +69,8 @@ export function nightAwards(v: Pick<DramaView, "acts" | "night">, ids: string[])
   const out: Award[] = [];
   const add = (key: AwardKey, title: T, ask: T, counts: Record<string, number>, min: number, stat: (n: number) => (zh: boolean) => string, tie?: Record<string, number>) => {
     const w = top(keep(counts), min, tie);
+    // (two can share one, but not if they're the whole table; with three level it's nobody's, but for best actor)
+    if (w && key !== "best" && ids.length > 1 && (w.winners.length > 2 || w.winners.length === ids.length)) return;
     if (w) out.push({ key, title, ask, ...w, stat: stat(w.n) });
   };
 
@@ -151,33 +154,31 @@ export function tonightsParts(v: Pick<DramaView, "acts">): Record<string, Part> 
  */
 export type CerStep = { k: "pre" } | { k: "intro" } | { k: "award"; i: number; open: boolean } | { k: "podium" } | { k: "montage" } | { k: "credits" } | { k: "done" };
 
-/**
- * seconds: the curtain coming down (last place's stamp lands 3 s into the curtain call and stays
- * about five: the ceremony waits for it), the opening, an award's nominees, its winner, the podium
- */
-const PRE_S = 8;
-const INTRO_S = 3.6;
-const NOMINATE_S = 2.4;
+/** seconds: the opening, an award's nominees (while the narrator says which it is), its winner, the podium */
+const INTRO_S = 4;
+/** (as long as the narrator takes to say which it is; the night's last, 「最后，最佳演员，颁给……」, is the longest) */
+const NOMINATE_S = 3.1;
+const LAST_NOMINATE_S = 4;
 const WIN_S = 4.6;
 const PODIUM_S = 8;
 /** the credits roll: longer for a longer night */
-export const creditsSeconds = (acts: number) => 9 + 3.6 * Math.min(acts, 24);
+export const creditsSeconds = (acts: number) => 9 + 4.1 * Math.min(acts, 24);
 
 /**
  * The ceremony, from when the curtain call began (`from`, seconds): every screen and phone at the
  * table runs it on the room's clock, so each award opens everywhere at once.
  */
-export function ceremonySteps(awards: number, acts: number, montage = 0): { s: CerStep; from: number }[] {
+export function ceremonySteps(awards: number, acts: number, montage = 0, pre = GALA_AFTER_PAY): { s: CerStep; from: number }[] {
   const out: { s: CerStep; from: number }[] = [];
   let at = 0;
   const push = (s: CerStep, d: number) => {
     out.push({ s, from: at });
     at += d;
   };
-  push({ k: "pre" }, PRE_S);
+  push({ k: "pre" }, pre / 1000);
   push({ k: "intro" }, INTRO_S);
   for (let i = 0; i < awards; i++) {
-    push({ k: "award", i, open: false }, NOMINATE_S);
+    push({ k: "award", i, open: false }, i === awards - 1 ? LAST_NOMINATE_S : NOMINATE_S);
     push({ k: "award", i, open: true }, WIN_S);
   }
   push({ k: "podium" }, PODIUM_S);

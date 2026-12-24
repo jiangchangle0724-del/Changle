@@ -1,0 +1,258 @@
+/*
+ * The big screen's private room (Room.tsx), in the 1600x900 stage's own pixels, reaching past every edge
+ * of it: 280 to the sides, 160 above and below. The pictures are public/art/v1/tv (docs/ART.md).
+ */
+.room {
+  position: absolute;
+  left: -280px;
+  top: -160px;
+  width: 2160px;
+  height: 1220px;
+  overflow: hidden;
+  background: var(--color-bg);
+  pointer-events: none;
+  /* the page's own black, round the stage (styles/tv.css) */
+  --dark: #07040a;
+}
+/* on an upright phone there is screen left over past the room: it goes dark there rather than ending */
+.room::before,
+.room::after {
+  content: "";
+  position: absolute;
+  /* (a little past the pictures: scaled, their last line of pixels would be left showing) */
+  inset: -4px -4px auto;
+  z-index: 1;
+  height: 114px;
+  background: linear-gradient(var(--dark) 4%, transparent);
+}
+.room::after {
+  top: auto;
+  bottom: -4px;
+  transform: scaleY(-1);
+}
+.room > div,
+.room-walls,
+.room-gel,
+.room-soft > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+/* ---------- outside the glass, from the back (Outside.tsx) ---------- */
+.room-air,
+.room-stars,
+.room-city,
+.room-front,
+.room-mist,
+.room-dull,
+.room-sky {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 2160px;
+  height: 640px;
+}
+/* (a grain finer than the eye sees over the long fade, or a TV shows its steps) */
+.room-air {
+  background:
+    url("/art/v1/tv/grain.webp"),
+    var(--sky);
+}
+.room-stars {
+  height: 300px;
+  background: url("/art/v1/tv/stars.webp") 0 0 / 100% 100%;
+}
+.room-cloud {
+  position: absolute;
+  left: 0;
+  width: calc(555px * var(--size));
+  height: calc(275px * var(--size));
+  opacity: 0;
+  transform: translateX(var(--x));
+}
+.room-cloud[data-up] {
+  opacity: 1;
+}
+/* the three of them stand side by side in one picture, 1500 across */
+.room-cloud > b {
+  position: absolute;
+  inset: 0;
+  opacity: var(--over, 1);
+  background: var(--art) 0 0 / calc(1500px * var(--size)) 100% no-repeat;
+}
+.room-cloud[data-shape="1"] {
+  width: calc(364px * var(--size));
+}
+.room-cloud[data-shape="1"] > b {
+  background-position-x: calc(-618px * var(--size));
+}
+.room-cloud[data-shape="2"] {
+  width: calc(500px * var(--size));
+}
+.room-cloud[data-shape="2"] > b {
+  background-position-x: calc(-1000px * var(--size));
+}
+.room-bank {
+  position: absolute;
+  left: 0;
+  top: 40px;
+  width: 2160px;
+  height: 320px;
+  opacity: var(--over);
+  background: var(--art) 0 0 / 100% 100%;
+}
+/* the city once more, without what is behind it: clouds go by between the two */
+.room-front {
+  -webkit-mask: url("/art/v1/tv/front.webp") 0 0 / 100% 100%;
+  mask: url("/art/v1/tv/front.webp") 0 0 / 100% 100%;
+}
+/* the further away, the more of it */
+.room-mist {
+  background: var(--haze);
+  -webkit-mask: url("/art/v1/tv/mist.webp") 0 0 / 100% 100%;
+  mask: url("/art/v1/tv/mist.webp") 0 0 / 100% 100%;
+}
+/* no sun on anything today */
+.room-dull {
+  background: #2f3a5c;
+}
+.room-plane {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 118px;
+  opacity: 0;
+}
+.room-plane > img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+/* the strips under the seat, behind the back and along the window, in the game's colour */
+.room-gel {
+  background: var(--gel);
+  opacity: 0.86;
+  -webkit-mask: url("/art/v1/tv/gel.webp") 0 0 / 100% 100%;
+  mask: url("/art/v1/tv/gel.webp") 0 0 / 100% 100%;
+}
+/* placed by the middle of its paper (47% down its picture), on the stage's own numbers */
+.room-lantern {
+  position: absolute;
+  aspect-ratio: 420 / 735;
+  margin: 160px 0 0 280px;
+  transform: translate(-49%, -47%);
+}
+.room-lantern::before {
+  content: "";
+  position: absolute;
+  inset: 4% -45% 8%;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--gel) 38%, transparent), transparent);
+}
+.room-lantern > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.room-lantern > i {
+  background: color-mix(in oklab, var(--gel) 82%, var(--color-text));
+  opacity: 0.9;
+  -webkit-mask: url("/art/v1/tv/lantern-glow.webp") 0 0 / 100% 100%;
+  mask: url("/art/v1/tv/lantern-glow.webp") 0 0 / 100% 100%;
+}
+/* out of focus: behind a game, and until the sharp pictures are here (under it, so it is only this that fades) */
+.room[data-here]:not([data-soft]) .room-soft {
+  opacity: 0;
+}
+.room-soft > i {
+  background:
+    radial-gradient(60% 70% at 50% 0%, color-mix(in oklab, var(--gel) 26%, transparent), transparent 76%),
+    linear-gradient(180deg, color-mix(in oklab, var(--color-bg) 58%, transparent), color-mix(in oklab, var(--color-bg) 82%, transparent));
+}
+.room:not([data-soft]) .room-soft > i {
+  opacity: 0.4;
+}
+.room:not([data-here]) .room-sharp {
+  opacity: 0;
+}
+
+/* a game's stage stands in it: its own background goes (styles/tv-show.css) */
+:is(.tv-canvas.has-room, .watch-canvas) .tvx {
+  background: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .room-city,
+  .room-walls,
+  .room-stars,
+  .room-mist,
+  .room-dull {
+    transition: opacity 2.4s linear;
+  }
+  .room-air.is-new,
+  .room-front,
+  .room-bank,
+  .room-mist,
+  .room-dull,
+  .room-wet {
+    animation: room-come 2.4s linear;
+  }
+  .room-cloud {
+    transition: opacity 2.4s linear;
+    animation: room-drift var(--drift) linear var(--at) infinite;
+  }
+  .room-plane {
+    animation: room-fly 92s linear 14s infinite;
+  }
+  .room-soft,
+  .room-soft > i {
+    transition: opacity calc(2 * var(--dur-emphasis)) var(--ease-out);
+  }
+  .room-gel,
+  .room-lantern > i {
+    transition: background-color calc(1.8 * var(--dur-emphasis));
+  }
+  /* a draught from somewhere */
+  .room-lantern {
+    transform-origin: 49% -160%;
+    animation: room-sway calc(6s + var(--i) * 0.9s) ease-in-out calc(var(--i) * -2.3s) infinite alternate;
+  }
+}
+@keyframes room-come {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes room-drift {
+  from {
+    transform: translateX(-620px);
+  }
+  to {
+    transform: translateX(2160px);
+  }
+}
+/* in from the right, down towards the water, and out of the picture again before the next */
+@keyframes room-fly {
+  from {
+    opacity: 1;
+    transform: translate(2170px, 196px) rotate(3deg);
+  }
+  28% {
+    opacity: 1;
+    transform: translate(-130px, 330px) rotate(3deg);
+  }
+  28.1%,
+  to {
+    opacity: 0;
+    transform: translate(-130px, 330px);
+  }
+}
+@keyframes room-sway {
+  from {
+    transform: translate(-49%, -47%) rotate(-0.9deg);
+  }
+  to {
+    transform: translate(-49%, -47%) rotate(0.9deg);
+  }
+}

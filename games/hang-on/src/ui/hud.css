@@ -10,7 +10,9 @@
   gap: 10px;
   padding: calc(10px + var(--st)) max(14px, var(--sr)) 0 max(14px, var(--sl));
 }
-.hud3 > div { display: flex; align-items: center; gap: 9px; min-width: 0; }
+/* 左右两边要多宽占多宽，绳子在剩下的地方里：红包加上摔了几次，左边比三分之一宽，以前绳子就压在摔了几次上面（12-22 的截图） */
+.hud3 > div { display: flex; align-items: center; gap: 9px; }
+.hud3 > .c { min-width: 0; }
 .hud3 > .r { justify-content: flex-end; }
 .hud3 button { pointer-events: auto; }
 .hud3 .disc { width: 46px; height: 46px; flex: none; }
@@ -19,8 +21,14 @@
 .hud3 .env .pop { animation: env-pop 0.5s var(--pop); }
 @keyframes env-pop { 0% { transform: scale(0.2) rotate(-30deg); } 60% { transform: scale(1.5) rotate(8deg); } }
 .hud3 .falls { color: #ffc2b8; }
+/* 掉到下面几层了：底下正中冒一个键，点一下回检查点 */
+.hud3 .fell { position: absolute; left: 50%; bottom: calc(12px + var(--sb, 0px)); translate: -50% 0; min-height: 50px; text-align: left; animation: fell-in 0.34s var(--pop); }
+.hud3 .fell span { display: grid; line-height: 1.25; }
+.hud3 .fell b { font-weight: inherit; white-space: nowrap; }
+.hud3 .fell small { font: 600 12px/1.3 var(--fb); color: var(--soft); white-space: nowrap; }
+@keyframes fell-in { from { opacity: 0; scale: 0.7; } }
 /* 走到哪儿了：一根绳子，检查点是结，头是每个人 */
-.trail { position: relative; width: clamp(120px, 27cqw, 340px); height: 36px; margin: 4px 12px 0; }
+.trail { position: relative; flex: 0 1 auto; width: clamp(120px, 27cqw, 340px); min-width: 72px; height: 36px; margin: 4px 12px 0; }
 .trail::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 10px; margin-top: -5px; border-radius: 5px; background: var(--veil); box-shadow: inset 0 0 0 2px rgba(255, 246, 230, 0.4); }
 .trail .done { position: absolute; left: 2px; top: 50%; height: 6px; margin-top: -3px; width: 0; max-width: calc(100% - 4px); border-radius: 3px; background: var(--sun); transition: width 0.25s linear; }
 .trail .cp { position: absolute; top: 50%; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; border-radius: 50%; background: #8d7f9c; box-shadow: 0 0 0 2.5px var(--line); transition: background 0.2s, transform 0.25s var(--pop); }
@@ -29,6 +37,9 @@
 .trail .head { position: absolute; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: var(--c); border: 3px solid var(--line); box-sizing: border-box; transition: left 0.25s linear, opacity 0.2s; }
 .trail .head.me { width: 24px; height: 24px; margin: -12px 0 0 -12px; box-shadow: 0 0 0 2.5px var(--paper); z-index: 1; }
 .trail .head.dead { opacity: 0.4; }
+/* 影子（自己最快的那一次）走到哪儿了 */
+.trail .ghost { position: absolute; top: 50%; width: 17px; height: 17px; margin: -8.5px 0 0 -8.5px; border-radius: 50%; border: 3px solid #cfe3ff; box-sizing: border-box; box-shadow: 0 0 0 2px var(--line), inset 0 0 0 1.5px var(--line); transition: left 0.25s linear; }
+.trail .ghost[hidden] { display: none; }
 .hud3 .score { gap: 12px; max-width: 46cqw; overflow: hidden; }
 /* 连接出了问题才冒出来的小条 */
 .links { position: absolute; left: max(14px, var(--sl)); top: calc(64px + var(--st)); display: grid; gap: 5px; justify-items: start; }
@@ -44,9 +55,12 @@
 @container frame (max-width: 700px) {
   .hud3:not(.tv) .trail { width: 22cqw; margin-inline: 4px 14px; }
 }
+@container frame (max-width: 620px) {
+  .hud3:not(.tv) .trail { width: 15cqw; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .trail .done, .trail .head, .trail .cp { transition: none; }
-  .hud3 .env .pop { animation: none; }
+  .trail .done, .trail .head, .trail .ghost, .trail .cp { transition: none; }
+  .hud3 .env .pop, .hud3 .fell { animation: none; }
 }
 .hud3 .who { background: color-mix(in srgb, var(--c) 88%, #fff); color: var(--line); }
 .hud3 .who .dot { width: 14px; height: 14px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 2.5px var(--line); }
@@ -64,6 +78,7 @@
   gap: 4px;
   padding-bottom: 7cqh;
   pointer-events: none;
+  transition: opacity 0.2s;
   background: radial-gradient(60cqw 60cqh at 50% 48%, rgba(24, 14, 38, 0.6), transparent 72%);
   color: var(--paper);
   font-family: var(--fd);
@@ -74,6 +89,8 @@
 .count .n.hit { animation: hit 0.5s var(--pop); }
 @keyframes hit { 0% { transform: scale(2.1); opacity: 0; } 45% { opacity: 1; } }
 .count b { font-size: clamp(20px, 6cqh, 40px); -webkit-text-stroke: 6px var(--line); paint-order: stroke fill; }
+.count p { max-width: 62cqw; margin: 0; font: 700 clamp(14px, 4.3cqh, 26px)/1.45 var(--fb); text-wrap: balance; -webkit-text-stroke: 4.5px var(--line); paint-order: stroke fill; }
+.count p:empty { display: none; }
 .count .goals { max-width: 60cqw; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; margin-top: 4px; font: 700 clamp(13px, 3.8cqh, 22px)/1.4 var(--fb); }
 .count .goals span { display: inline-flex; align-items: center; gap: 5px; padding: 3px 12px 4px 7px; border-radius: 999px; background: var(--veil); }
 @media (prefers-reduced-motion: reduce) { .count .n.hit { animation: none; } }

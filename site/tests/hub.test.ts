@@ -10,64 +10,16 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { Handoff } from "../worker/handoff";
 import Stripe from "stripe";
+import { CARDS } from "../src/data/straightface";
+import { callTo } from "../src/shared/calls";
 import { Hub, type Call } from "../worker/hub";
-import { dayKey, standingOf, useTool } from "../worker/membership";
+import { allowance, dayKey, standingOf, useTool } from "../worker/membership";
+import { state } from "./support/hub";
 
 let n = 0;
 const ok = (what: string) => console.log(`ok   ${++n}. ${what}`);
 
 type Row = Record<string, unknown>;
-/** a Durable Object's state, as much of it as the hub uses, over one SQLite database */
-function state(db = new DatabaseSync(":memory:"), alarm: number | null = null) {
-  const later: Promise<unknown>[] = [];
-  let ready: Promise<unknown> = Promise.resolve();
-  const bind = (a: unknown) => (a === undefined ? null : typeof a === "boolean" ? Number(a) : a instanceof ArrayBuffer ? new Uint8Array(a) : a);
-  const cursor = (rows: Row[], written: number) => ({
-    toArray: () => rows,
-    one: () => {
-      if (rows.length !== 1) throw new Error(`one(): ${rows.length} rows`);
-      return rows[0];
-    },
-    rowsWritten: written,
-    [Symbol.iterator]: () => rows[Symbol.iterator](),
-  });
-  const sql = {
-    exec(q: string, ...args: unknown[]) {
-      // (several statements at once, as the hub's set-up sends some)
-      if (!args.length && /;\s*\S/.test(q.trim().replace(/;\s*$/, ""))) {
-        db.exec(q);
-        return cursor([], 0);
-      }
-      const rows = db.prepare(q).all(...(args.map(bind) as never[])) as Row[];
-      const written = /^\s*(INSERT|UPDATE|DELETE|REPLACE)/i.test(q) ? Number((db.prepare("SELECT changes() AS c").get() as Row).c) : 0;
-      return cursor(rows, written);
-    },
-  };
-  const ctx = {
-    storage: {
-      sql,
-      getAlarm: async () => alarm,
-      setAlarm: async (t: number | Date) => void (alarm = Number(t)),
-      deleteAlarm: async () => void (alarm = null),
-    },
-    blockConcurrencyWhile: (f: () => Promise<unknown>) => (ready = f()),
-    waitUntil: (p: Promise<unknown>) => void later.push(p),
-    getWebSockets: () => [],
-    acceptWebSocket: () => {},
-  };
-  return {
-    db,
-    ctx,
-    alarm: () => alarm,
-    clearAlarm: () => void (alarm = null),
-    ready: () => ready,
-    /** everything the hub handed to waitUntil, finished */
-    settled: async () => {
-      while (later.length) await Promise.allSettled(later.splice(0));
-    },
-  };
-}
-
 type Env = Record<string, unknown>;
 async function hubOn(env: Env = {}, s = state()) {
   const hub = new Hub(s.ctx as never, { DEV_SHOW_CODES: "1", ADMIN_EMAILS: "boss@example.test", MASTER_EMAIL: "boss@example.test", ...env } as never);
@@ -498,7 +450,7 @@ const userCount = (s: { db: DatabaseSync }, id: string) => Number((s.db.prepare(
   ok("改字: another language, no words, or more than 2000 characters: turned away");
 }
 
-// ---- membership: games and tools free; three free AI uses a day, then a member's door (docs/membership.md) ----
+// ---- membership: games and tools free; what an AI does is the members' (docs/membership.md) ----
 {
   const { hub, s } = await hubOn();
   const boss = await join(hub, "boss@example.test", "boss-phone-0001");
@@ -508,6 +460,16 @@ const userCount = (s: { db: DatabaseSync }, id: string) => Number((s.db.prepare(
   const benId = String(((await req(hub, "GET", "/me", {}, ben.token, "ben-phone-0001")).json.user as Row).id);
   const bossId = String(((await req(hub, "GET", "/me", {}, boss.token, "boss-phone-0001")).json.user as Row).id);
 
+  // (Steve, 2026-12-22: every AI feature is the members'; the owner's, and a member's below)
+  const none = { ok: false, member: false, left: 0 };
+  assert.deepEqual([await hub.memberUse(annId, "ai"), await hub.memberUse(benId, "ai")], [none, none]);
+  assert.deepEqual(await hub.memberUse(bossId, "ai"), { ok: true, member: true, left: null });
+  assert.deepEqual(((await req(hub, "GET", "/me/member", {}, ann.token, "ann-phone-0001")).json.standing as Row).left, { ai: 0 });
+  assert.equal(Number((s.db.prepare("SELECT COUNT(*) AS n FROM uses").get() as Row).n), 0);
+  ok("会员: AI is for members and the owner; anyone else is turned away, and nothing is counted");
+
+  // should a day ever come with some free ones again: counted, and none too many
+  allowance.free = 3;
   const lefts = [] as (number | null)[];
   for (let i = 0; i < 4; i++) lefts.push(...[await hub.memberUse(annId, "ai")].map((r) => (r.ok ? r.left : -1)));
   assert.deepEqual(lefts, [2, 1, 0, -1]);
@@ -515,7 +477,7 @@ const userCount = (s: { db: DatabaseSync }, id: string) => Number((s.db.prepare(
   assert.deepEqual((st.standing as Row).left, { ai: 0 });
   assert.equal((st.standing as Row).member, null);
   assert.equal(st.lifeLeft, 5);
-  ok("会员: three free AI uses a day; the fourth is turned away; what's left today shows on /me/member");
+  ok("会员: with three free AI uses a day, the fourth is turned away; what's left today shows on /me/member");
 
   const sql = s.ctx.storage.sql as unknown as SqlStorage;
   const at = (iso: string) => Date.parse(iso);
@@ -538,6 +500,7 @@ const userCount = (s: { db: DatabaseSync }, id: string) => Number((s.db.prepare(
   for (let i = 0; i < 5; i++) assert.deepEqual(await hub.memberUse(bossId, "ai"), { ok: true, member: true, left: null });
   assert.deepEqual((await hub.memberStatus(bossId))?.left.ai, 3);
   ok("会员: the owner is never counted");
+  allowance.free = 0;
 
   const give = (body: unknown, token = boss.token) => req(hub, "POST", "/admin/members", body, token, token === boss.token ? "boss-phone-0001" : "ben-phone-0001");
   assert.equal((await give({ email: "ann@example.test", months: 1 }, ben.token)).status, 403);
@@ -564,7 +527,7 @@ const userCount = (s: { db: DatabaseSync }, id: string) => Number((s.db.prepare(
   const ended = await give({ uid: annId, end: true });
   assert.equal((ended.json.members as Row[]).some((r) => r.uid === annId), false);
   assert.deepEqual(await hub.memberUse(annId, "ai"), { ok: false, member: false, left: 0 });
-  ok("会员: ended by the owner, and the day's used-up free uses are still used up");
+  ok("会员: ended by the owner: turned away again");
 
   for (const who of ["ann", "ben"]) assert.equal((await give({ email: `${who}@example.test`, life: true })).status, 200);
   const extra = [] as string[];
@@ -1328,8 +1291,13 @@ function fakeStripe(live: boolean) {
   await hub.redeemHandoff(String((await codeFor(hub, ann.token)).json.code), "moneylens");
   const ben = await join(hub, "ben@example.test", "ben-phone-0001");
   const admin = (path: string, body: unknown, token = boss.token, device = "boss-phone-0001") => req(hub, "POST", path, body, token, device);
-  const overview = async () => (await req(hub, "GET", "/admin/overview", undefined, boss.token, "boss-phone-0001")).json as { waiting: Record<string, Row[]>; mails: Row[] };
+  const overview = async () => (await req(hub, "GET", "/admin/overview", undefined, boss.token, "boss-phone-0001")).json as { waiting: Record<string, Row[]>; mails: Row[]; todo: Row };
   const ids = (rows: Row[]) => rows.map((r) => (r.p as Row).id);
+
+  assert.deepEqual((await overview()).todo, { scenes: 0, cards: 0, unlocked: true, pay: "none", oops: 0 }, "nothing sent in, no lock on the back office, nobody can pay");
+  for (const device of ["ann-phone-0001", "ben-phone-0001"]) assert.equal((await req(hub, "POST", "/sf/report", { card: CARDS[0].id, reason: "wrong" }, undefined, device)).status, 200);
+  assert.equal((await overview()).todo.cards, 1, "one card flagged on two phones is one thing to look at");
+  ok("back office: what waits for the owner is counted on top");
 
   await req(hub, "DELETE", "/me", {}, ann.token);
   assert.deepEqual(ids((await overview()).waiting.deleting), [ann.id], "a waiting deletion shows, with who");
@@ -1412,6 +1380,24 @@ function fakeStripe(live: boolean) {
   assert.equal((await req(hub, "POST", "/me/email/confirm", { code: r.json.dev, oldCode: r.json.devNow }, gus.token, "gus-phone-0001")).status, 200);
   assert.equal(await hub.redeemHandoff(waiting, "moneylens"), null);
   ok("换邮箱: a handoff code asked for just before the change can't be traded after it (one phone, nothing else to sign out)");
+}
+
+// ---- signed out while a handoff code is being made: none is given ----
+{
+  const { hub, s } = await hubOn();
+  const hal = await join(hub, "hal@example.test", "hal-phone-0001");
+  const digest = crypto.subtle.digest;
+  let n = 0;
+  // (the first is his session looked up; it ends right after)
+  crypto.subtle.digest = (...a) => {
+    if (++n > 1) s.db.exec("DELETE FROM sessions");
+    return digest.apply(crypto.subtle, a);
+  };
+  const r = await codeFor(hub, hal.token, "hal-phone-0001");
+  crypto.subtle.digest = digest;
+  assert.deepEqual([r.status, r.json], [401, { error: "signin" }]);
+  assert.equal((s.db.prepare("SELECT COUNT(*) AS n FROM handoffs").get() as Row).n, 0);
+  ok("signed out while a handoff code is being made: no code");
 }
 
 // ---- the Mail door: 两清's reminders go to anyone, from whoever asked (worker/notice.ts, TO_ANYONE) ----
@@ -1546,6 +1532,235 @@ function fakeStripe(live: boolean) {
   assert.ok(told[0][1].includes("Lagos, NG · Windows Chrome"));
   assert.equal((await from("a-new-phones-cookie-00001", "Lagos, NG · Windows Chrome")).length, 2);
   ok("the owner's account on a phone it has never been on: he hears at every address of his, once");
+}
+
+// ---- 记价本: the price book on the account (src/shared/priceBook.ts) ----
+{
+  const { hub, s } = await hubOn();
+  const ann = await join(hub, "ann@example.test");
+  const ben = await join(hub, "ben@example.test", "ben-phone-0001");
+  const now = Date.now();
+  const thing = (id: string, name: string, price: string, ago: number, more: Row = {}) => ({ id, name, made: now - 9e8, t: now - ago, seen: [{ at: now - ago, price, qty: "12", unit: "each", cur: "CAD" }], ...more });
+  const put = (book: unknown, token = ann.token) => req(hub, "PUT", "/me/prices", { book }, token);
+  const get = async (token = ann.token) => (await req(hub, "GET", "/me/prices", {}, token)).json.book as ReturnType<typeof thing>[];
+  assert.deepEqual([(await req(hub, "GET", "/me/prices")).status, (await put([], "")).status], [401, 401]);
+  assert.deepEqual(await get(), []);
+  assert.deepEqual((await put([thing("eggs", "鸡蛋", "4.99", 5000)])).json.book, await get());
+  // another phone, which hasn't heard of the eggs, sends its milk; and later the eggs, taken out there
+  assert.deepEqual(((await put([thing("milk", "牛奶", "6.29", 4000)])).json.book as Row[]).map((i) => i.name), ["鸡蛋", "牛奶"]);
+  await put([{ id: "eggs", name: "", made: now - 9e8, t: now, seen: [], gone: true }]);
+  assert.deepEqual((await get()).map((i) => [i.id, (i as Row).gone ?? false]), [["eggs", true], ["milk", false]]);
+  ok("记价本: each phone sends its own, and the account has them all together; what one takes out is gone for all");
+  assert.deepEqual([(await put("x")).status, (await put(undefined)).status, (await put([{ ...thing("eggs", "x", "1", 0), junk: "y".repeat(100_000) }])).status], [400, 400, 400]);
+  await put([thing("oil0", "<script>", "4.99", 1, { admin: true }), { id: "../../x", name: "x" }, null, thing("free", "x", "free", 1)]);
+  assert.deepEqual((await get()).map((i) => i.name), ["", "牛奶", "<script>"]);
+  assert.deepEqual(Object.keys((await get())[2]), ["id", "name", "made", "t", "seen"]);
+  ok("记价本: too much is turned away, and only what the book's own rules can read is kept");
+  assert.deepEqual(await get(ben.token), []);
+  assert.equal((await req(hub, "DELETE", "/me", {}, ann.token)).status, 200);
+  assert.equal(Number((s.db.prepare("SELECT COUNT(*) AS n FROM price_books").get() as Row).n), 0);
+  ok("记价本: nobody else sees it, and it goes with the account");
+}
+
+// ---- 公仔 (toys.ts) ----
+{
+  const { hub, s } = await hubOn();
+  const ann = await join(hub, "ann@example.test", "toy-phone-0001");
+  const bob = await join(hub, "bob@example.test", "toy-phone-0002");
+  const jpeg = (k: number, size: number) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, k]), Buffer.alloc(size, k)]).toString("base64");
+  const webp = Buffer.concat([Buffer.from("RIFF\0\0\0\0WEBP", "latin1"), Buffer.alloc(3000, 7)]).toString("base64");
+  const toy = { v: 2, hair: "afro", wear: "hero", top: "crown", move: "flip", skin: 4 };
+  const send = (body: Row, who = ann) => req(hub, "PUT", "/me/toy", body, who.token);
+  const pic = async (path: string) => (await hub.call({ method: "GET", path, token: "", device: "", ip: "203.0.113.9" } as Call)) as { status: number; bytes?: ArrayBuffer; type?: string };
+  const first = async (path: string) => new Uint8Array((await pic(path)).bytes!)[3];
+
+  assert.equal((await send({ toy, full: jpeg(1, 4000), round: jpeg(2, 900), mime: "image/jpeg" }, { token: "nobody", id: "" })).status, 401);
+  assert.equal((await send({ full: jpeg(1, 4000), round: jpeg(2, 900), mime: "image/jpeg" })).status, 400);
+  assert.equal((await send({ toy, full: "aGVsbG8=", round: jpeg(2, 900), mime: "image/jpeg" })).status, 400);
+  assert.equal((await send({ toy, full: jpeg(1, 4000), round: jpeg(2, 900), mime: "text/html" })).status, 400);
+  assert.equal((await send({ toy, full: Buffer.alloc(4000, 65).toString("base64"), round: jpeg(2, 900), mime: "image/jpeg" })).status, 400);
+  let me = (await req(hub, "GET", "/me", undefined, ann.token)).json.user as Row;
+  assert.ok(me.face === "none" && !me.toy);
+  ok("a toy needs a session, clothes and real pictures");
+
+  let r = await send({ toy: { ...toy, hat: "x".repeat(50), color: 999 }, full: jpeg(1, 4000), round: jpeg(2, 900), mime: "image/jpeg", cut: webp, cutMime: "image/webp" });
+  me = r.json.user as Row;
+  assert.equal(r.status, 200);
+  assert.ok(me.face === "toy" && me.figure === true && me.av === 1);
+  assert.ok((me.toy as Row).hair === "afro" && (me.toy as Row).color === 0 && !("hat" in (me.toy as Row)));
+  assert.equal(await first(`/avatar/${ann.id}`), 2);
+  assert.equal(await first(`/figure/${ann.id}`), 1);
+  assert.equal((await pic(`/figure/${ann.id}/cut`)).type, "image/webp");
+  assert.equal((await hub.whoami(ann.token))?.fg, 1_000_001);
+  const seen = (await req(hub, "GET", `/users/${ann.id}`, undefined, bob.token)).json.user as Row;
+  assert.ok((seen.toy as Row).wear === "hero" && seen.figure === true && !("email" in seen));
+  ok("saved, it is the face everywhere: the round picture, the page, the games' stages");
+
+  // a photo instead: the toy is kept, and comes back with one tap
+  await hub.call({ method: "PUT", path: "/me/avatar", token: ann.token, device: "toy-phone-0001", ip: "203.0.113.9", bytes: new Uint8Array(Buffer.from(jpeg(5, 900), "base64")).buffer, type: "image/jpeg" } as Call);
+  me = (await req(hub, "GET", "/me", undefined, ann.token)).json.user as Row;
+  assert.ok(me.face === "photo" && (me.toy as Row).hair === "afro" && me.figure === false);
+  assert.equal(await first(`/avatar/${ann.id}`), 5);
+  assert.equal((await pic(`/figure/${ann.id}`)).status, 404);
+  assert.equal((await hub.whoami(ann.token))?.fg, 0);
+  assert.ok(!("toy" in ((await req(hub, "GET", `/users/${ann.id}`, undefined, bob.token)).json.user as Row)));
+  r = await req(hub, "POST", "/me/toy/use", {}, ann.token);
+  assert.ok((r.json.user as Row).face === "toy" && Number((r.json.user as Row).av) === 3);
+  assert.equal(await first(`/avatar/${ann.id}`), 2);
+  assert.equal((await req(hub, "POST", "/me/toy/use", {}, bob.token)).status, 404);
+  r = await req(hub, "DELETE", "/me/avatar", undefined, ann.token);
+  assert.ok((r.json.user as Row).face === "none" && (r.json.user as Row).av === 0 && !!(r.json.user as Row).toy);
+  assert.equal((await pic(`/avatar/${ann.id}`)).status, 404);
+  // (a number once used never comes back with another picture: phones keep each for good)
+  assert.equal(Number(((await req(hub, "POST", "/me/toy/use", {}, ann.token)).json.user as Row).av), 4);
+  const faces = (await req(hub, "GET", "/me/faces", undefined, ann.token)).json;
+  assert.ok(String(faces.toy).startsWith("data:image/jpeg;base64,/9j/") && faces.anime === null);
+  assert.equal((await req(hub, "GET", "/me/faces")).status, 401);
+  ok("another face hides it and keeps it; one tap puts it back");
+
+  // itself at a table (shared/seat.ts): sent along when it's dressed, or on its own for one from before
+  const seat = (body: Row, who = ann) => req(hub, "PUT", "/me/toy/seat", body, who.token);
+  /** a JPEG as a canvas writes it, up to where it says how large it is: `rows` of moods, four of 256 in a row, and their shapes under them */
+  const moods = (k: number, rows: number) => {
+    const head = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, ...Buffer.from("JFIF\0"), 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xff, 0xc0, 0, 17, 8, 0, 0, 4, 0, 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1]);
+    head.writeUInt16BE(rows * 256 * 2, 25);
+    return Buffer.concat([head, Buffer.alloc(4000, k)]).toString("base64");
+  };
+  const last = async () => new Uint8Array((await pic(`/figure/${ann.id}/seat`)).bytes!).at(-1);
+  assert.equal((await pic(`/figure/${ann.id}/seat`)).status, 404);
+  assert.ok(((await req(hub, "GET", "/me", undefined, ann.token)).json.user as Row).seated === false);
+  for (const bad of [{}, { seat: webp }, { seat: jpeg(8, 400) }, { seat: jpeg(8, 400_000) }]) assert.equal((await seat(bad)).status, 400);
+  assert.equal((await seat({ seat: moods(8, 4) }, bob)).status, 404);
+  // (one with fewer moods than there are now is shown, and her phone is told to draw it again)
+  me = (await seat({ seat: moods(7, 3) })).json.user as Row;
+  assert.ok(me.seated === false && Number(me.fg) > 2_000_000 && (await hub.whoami(ann.token))?.fg === me.fg && (await last()) === 7);
+  me = (await seat({ seat: moods(8, 4) })).json.user as Row;
+  assert.ok(me.seated === true && Number(me.fg) > 2_000_000 && (await hub.whoami(ann.token))?.fg === me.fg);
+  assert.equal(await last(), 8);
+  assert.equal((await pic(`/figure/${ann.id}/seat`)).type, "image/jpeg");
+  const redressed = (await send({ toy, full: jpeg(1, 4000), round: jpeg(2, 900), mime: "image/jpeg", cut: webp, cutMime: "image/webp", seat: moods(9, 4) })).json.user as Row;
+  assert.ok(Number(redressed.fg) === Number(me.fg) + 1 && redressed.seated === true && (await last()) === 9);
+  await req(hub, "DELETE", "/me/avatar", undefined, ann.token);
+  assert.ok((await pic(`/figure/${ann.id}/seat`)).status === 404 && (await hub.whoami(ann.token))?.fg === 0);
+  ok("it at a table, in every mood: kept with it, and gone with it when another face shows");
+
+  assert.equal((await req(hub, "DELETE", "/me", undefined, ann.token)).status, 200);
+  assert.equal((s.db.prepare("SELECT COUNT(*) AS n FROM toys").get() as Row).n, 0);
+  ok("deleting the account deletes its toy");
+}
+
+// ---- a friend called over to a table (src/shared/calls.ts) ----
+{
+  const { hub } = await hubOn();
+  const ann = await join(hub, "ann@example.test", "call-phone-0001");
+  const ben = await join(hub, "ben@example.test", "call-phone-0002");
+  const rang: { to: string; e: Row }[] = [];
+  (hub as unknown as { push: (to: string, e: Row) => void }).push = (to, e) => void rang.push({ to, e });
+  const say = (body: string) => req(hub, "POST", `/chat/${ben.id}`, { body }, ann.token, "call-phone-0001");
+  assert.equal((await say(callTo("KTV7"))).status, 403, "only between friends");
+  await req(hub, "POST", `/friends/${ben.id}`, {}, ann.token, "call-phone-0001");
+  await req(hub, "POST", `/friends/${ann.id}`, {}, ben.token, "call-phone-0002");
+  const heard = async (body: string) => {
+    rang.length = 0;
+    assert.equal((await say(body)).status, 200);
+    return rang.find((r) => r.to === ben.id && r.e.t === "msg")!.e;
+  };
+  assert.ok(!("who" in (await heard("今晚来吗"))), "words are just a message");
+  const e = await heard(callTo("KTV7"));
+  assert.equal((e.who as Row).name, "ann");
+  assert.ok(!JSON.stringify(e).includes("@"), "who it is, not their address");
+  assert.ok(rang.every((r) => r.to === ben.id || !r.e.who), "it doesn't ring on the caller's own phones");
+  await heard(callTo("KTV7"));
+  await heard(callTo("AB22"));
+  assert.equal((await say(callTo("KTV7"))).status, 429, "three calls in ten minutes to one friend");
+  assert.equal((await say("快来")).status, 200, "words still go through");
+  ok("a friend called over to a table: it says who's calling, only to them, and not without end");
+}
+
+// ---- friends come from the table and from a link ----
+{
+  const { hub, s } = await hubOn();
+  const cat = await join(hub, "cat@example.test", "easy-phone-0001");
+  const dog = await join(hub, "dog@example.test", "easy-phone-0005");
+  const eel = await join(hub, "eel@example.test", "easy-phone-0006");
+  const fox = await join(hub, "fox@example.test", "easy-phone-0007");
+  const played = (room: string, ended: number, who: { id: string }[]) => hub.recordGame({ game: "punchline", room, started: ended - 600_000, ended, players: who.map((w, i) => ({ pid: `p${i}`, uid: w.id, name: `n${i}`, drinks: i })) });
+  const now = Date.now();
+  played("AB12", now - 5000, [cat, dog, eel]);
+  played("AB12", now - 1000, [cat, dog]);
+  played("ZZ99", now - 1000, [fox]);
+  played("CD34", now - 90 * 86400_000, [cat, fox]);
+  const met = async () => ((await req(hub, "GET", "/friends/met", undefined, cat.token)).json.people as Row[]).map((p) => `${p.name}:${p.n}`);
+  assert.deepEqual(await met(), ["dog:2", "eel:1"]);
+  await req(hub, "POST", `/friends/${dog.id}`, {}, cat.token);
+  await req(hub, "POST", `/blocks/${eel.id}`, {}, cat.token);
+  assert.deepEqual(await met(), []);
+  assert.equal((await req(hub, "GET", "/friends/met")).status, 401);
+  ok("people from the same table lately, until they're friends, asked, or blocked");
+
+  const mine = (await req(hub, "GET", "/me/history", undefined, cat.token)).json;
+  assert.deepEqual(mine.games, { punchline: 3 });
+  ok("how often each game was played, for the shelf");
+
+  // (the last one written first; eel is blocked, so eel isn't there)
+  const there = (mine.history as Row[]).map((r) => ((mine.with as Record<string, string[]>)[String(r.id)] ?? []).map((id) => (mine.people as Record<string, Row>)[id].name));
+  assert.deepEqual(there, [["fox"], ["dog"], ["dog"]]);
+  assert.deepEqual(Object.keys((mine.people as Record<string, Row>)[dog.id]).sort(), ["ac", "av", "fg", "id", "name"]);
+  assert.ok(!("with" in (await req(hub, "GET", `/users/${dog.id}`, undefined, cat.token)).json));
+  ok("who was there, for the evening's group photo, without whoever's blocked");
+
+  const hello = await req(hub, "GET", `/hello/${cat.id}`);
+  assert.deepEqual(Object.keys(hello.json.user as Row).sort(), ["ac", "av", "figure", "id", "name"]);
+  assert.equal((await req(hub, "GET", "/hello/uaaaaaaaaaaaa")).status, 404);
+  ok("a link says who it's from: the name and the face, nothing else");
+
+  const mine2 = await req(hub, "PUT", "/me", { name: "小猫", city: "", gender: "", bio: "", phone: "", ac: 3 }, cat.token);
+  assert.ok(mine2.status === 200 && (mine2.json.user as Row).phone === "" && (mine2.json.user as Row).gender === "private" && (mine2.json.user as Row).city === "");
+  assert.equal((await req(hub, "PUT", "/me", { name: "小猫", phone: "12" }, cat.token)).json.error, "phone");
+  assert.equal((await req(hub, "PUT", "/me", { name: " " }, cat.token)).json.error, "name");
+  ok("only a name has to stay on a profile; the rest can be taken back");
+  void s;
+}
+
+// ---- AI avatars: a member's (Steve, Dec 22, 2026) ----
+{
+  const { hub, s } = await hubOn();
+  const boss = await join(hub, "boss@example.test", "boss-phone-0001");
+  const cat = await join(hub, "cat@example.test", "draw-phone-0001");
+  const dog = await join(hub, "dog@example.test", "draw-phone-0002");
+  const ask = (who: { token: string }) => hub.drawAllowance({ token: who.token, ticket: "" });
+  const draw = (who: { token: string }, limited = false) => hub.drawGate({ token: who.token, ticket: "", ip: "", limited });
+  const draws = async (who: { token: string }) => ((await req(hub, "GET", "/me", undefined, who.token)).json.user as Row).draws;
+
+  assert.deepEqual(await ask(cat), { left: 0, per: 20, members: true });
+  assert.deepEqual(await draw(cat), { error: "members" });
+  assert.equal(await draws(cat), false);
+  assert.deepEqual(await hub.drawGate({ token: "", ticket: "", ip: "" }), { error: "signin" });
+  ok("AI avatars: not without a membership");
+
+  assert.equal((await req(hub, "POST", "/admin/members", { email: "cat@example.test", months: 1 }, boss.token, "boss-phone-0001")).status, 200);
+  assert.equal(await draws(cat), true);
+  assert.deepEqual(await draw(cat), { key: "e:cat@example.test", left: 19 });
+  const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(3000, 7)]).toString("base64");
+  assert.equal((await req(hub, "PUT", "/me/figure", { full: jpeg, round: jpeg, mime: "image/jpeg", choices: {} }, cat.token)).status, 200);
+  assert.deepEqual(await ask(cat), { left: 19, per: 20 });
+  for (let i = 0; i < 19; i++) await draw(cat);
+  assert.deepEqual(await draw(cat), { error: "month" });
+  await hub.drawRefund({ key: "e:cat@example.test", ip: "" });
+  assert.deepEqual(await ask(cat), { left: 1, per: 20 });
+  assert.deepEqual(await draw(cat, true), { error: "locked" });
+  ok("AI avatars: a member draws, twenty a month, and choosing one doesn't end it");
+
+  await req(hub, "POST", "/admin/members", { email: "cat@example.test", end: true, uid: cat.id }, boss.token, "boss-phone-0001");
+  assert.deepEqual(await draw(cat), { error: "members" });
+  assert.equal((await req(hub, "DELETE", "/me/avatar", undefined, cat.token)).status, 200);
+  assert.equal(((await req(hub, "POST", "/me/figure/use", {}, cat.token)).json.user as Row).face, "anime");
+  ok("AI avatars: a membership over, the drawing you have is still yours to show");
+
+  assert.deepEqual(await draw(boss), { key: "e:boss@example.test", left: null });
+  s.db.prepare(`UPDATE users SET perks = 'wish' WHERE id = ?`).run(dog.id);
+  assert.ok("key" in (await draw(dog, true)));
+  ok("AI avatars: no limit for the owner; a wish come true draws its limited outfits");
 }
 
 console.log(`\nall ${n} passed`);

@@ -126,10 +126,46 @@ img {
   font-size: var(--text-sm);
   font-weight: 700;
   text-decoration: none;
+  white-space: nowrap;
   transition: transform 120ms var(--ease-out), background-color 120ms;
 }
 .chip.is-round {
   padding: 0;
+}
+/* the way back to changle.ca's front page: the house and its word */
+.chip.hall {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 0 14px 0 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+@media (max-width: 345px) {
+  .chip.hall {
+    justify-content: center;
+    padding: 0;
+  }
+  .chip.hall > span {
+    display: none;
+  }
+}
+/* the practice page in English: four things in one row, so its name gets the word's place */
+@media (max-width: 480px) {
+  .room .chip.hall:lang(en) {
+    justify-content: center;
+    padding: 0;
+  }
+  .room .chip.hall:lang(en) > span {
+    display: none;
+  }
+}
+/* …and on the narrowest it's read out only: the move's own name stands right below */
+@media (max-width: 380px) {
+  .room .brand:lang(en) {
+    font-size: 0;
+  }
 }
 .btn {
   display: grid;
@@ -507,8 +543,15 @@ img {
   font-weight: 700;
 }
 .lobby-head {
-  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 14px;
   padding: 0 var(--gutter);
+}
+.lobby-head h1,
+.lobby-head p {
+  grid-column: 1;
 }
 .lobby-head h1 {
   font-size: var(--text-2xl);
@@ -519,12 +562,8 @@ img {
   color: var(--color-text-2);
 }
 .btn.dice {
-  position: absolute;
-  right: var(--gutter);
-  top: 0;
-  bottom: 0;
-  height: fit-content;
-  margin: auto 0;
+  grid-column: 2;
+  grid-row: 1 / span 2;
   width: auto;
   min-height: 48px;
   padding: 0 18px;
@@ -606,6 +645,20 @@ img {
   display: grid;
   padding: 34px 12px 11px;
   background: linear-gradient(transparent, color-mix(in oklab, var(--b) 72%, #000) 46%);
+}
+/* the stars it has had on this phone */
+.pick-best {
+  display: flex;
+  gap: 2px;
+  margin: 0 0 4px -1px;
+}
+.pick-best svg {
+  width: 15px;
+  height: 15px;
+  fill: rgba(255, 255, 255, 0.26);
+}
+.pick-best .is-on {
+  fill: var(--gold);
 }
 .pick-name {
   display: -webkit-box;
@@ -976,6 +1029,7 @@ img {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+  font-size: inherit;
   font-weight: 800;
 }
 .run-mid {
@@ -1000,8 +1054,8 @@ img {
   width: var(--size);
   height: calc(var(--size) * 1.3);
   margin-top: 4px;
-  overflow: hidden;
-  border-radius: 0 0 calc(var(--size) / 2) calc(var(--size) / 2);
+  /* (cut round along the bottom; open at the top, where a crown goes up with a hop) */
+  clip-path: inset(-40% 0 0 0 round 0 0 calc(var(--size) / 2) calc(var(--size) / 2));
 }
 .run-me::before {
   content: "";
@@ -1437,7 +1491,9 @@ img {
 }
 @media (max-width: 340px) {
   .btn.dice {
-    position: static;
+    grid-column: 1;
+    grid-row: auto;
+    justify-self: start;
     margin-top: 10px;
   }
 }
@@ -1498,7 +1554,9 @@ img {
   *::after {
     animation-duration: 1ms !important;
     animation-delay: 0s !important;
-    transition-duration: 1ms !important;
+    /* (0s, not 1ms: a transition however short is one on every element for whatever changes, and while one runs an
+       iPhone draws a box before and after things that have nothing there) */
+    transition-duration: 0s !important;
   }
   .hold.is-holding::before {
     transition-duration: 700ms !important;
@@ -1653,6 +1711,11 @@ img {
   font-size: 12px;
   font-weight: 700;
 }
+.room-shelf h3 {
+  margin: 0;
+  padding: 0 var(--gutter) 10px;
+  font-size: var(--text-lg);
+}
 .room-moves {
   display: flex;
   flex-wrap: wrap;
@@ -1681,6 +1744,10 @@ html.is-solo,
 .is-solo body {
   background: transparent;
 }
+html.is-solo {
+  scrollbar-width: thin;
+  scrollbar-color: #4d4886 transparent;
+}
 .is-solo .page {
   min-height: 0;
   max-width: none;
@@ -1695,6 +1762,15 @@ html.is-solo,
   left: 0;
   right: 0;
   top: env(safe-area-inset-top);
+}
+/* (the stage behind can be bright there) */
+.is-solo .top::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: calc(-1 * env(safe-area-inset-top)) 0 -32px;
+  background: linear-gradient(rgba(14, 12, 34, 0.62), transparent);
+  pointer-events: none;
 }
 .is-solo .top .brand {
   flex: 1;
@@ -1775,25 +1851,104 @@ html.is-solo,
 .is-after .again-row {
   width: 100%;
 }
-.solo-again {
+/* what next: two pieces big enough to see from where they dance */
+.solo-next {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+  max-width: 460px;
+  margin-top: 4px;
+}
+.solo-go {
   position: relative;
   overflow: hidden;
-  background: var(--gel-lemon);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: end;
+  gap: 1px;
+  min-height: 116px;
+  padding: 14px 16px;
+  border-radius: 26px;
+  text-align: left;
+  transition: transform 120ms var(--ease-out);
 }
-.solo-again > * {
+.solo-go:active {
+  transform: scale(0.97);
+}
+.solo-go > b,
+.solo-go > small {
   position: relative;
 }
-.solo-again > i {
+.solo-go > b {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 22px;
+  line-height: 1.18;
+  font-weight: 800;
+}
+.solo-go > small {
+  font-size: 14px;
+  font-weight: 700;
+}
+.solo-go.is-again {
+  background: var(--gel-lemon);
+  color: var(--night);
+}
+.solo-go.is-next {
+  background: radial-gradient(90% 90% at 76% 34%, var(--a), var(--b));
+  text-shadow: 0 1px 8px rgba(8, 5, 24, 0.75);
+}
+.solo-go.is-next > img {
+  position: absolute;
+  right: -14%;
+  bottom: -26%;
+  width: auto;
+  height: 124%;
+}
+.solo-go.is-next::before {
+  content: "";
   position: absolute;
   inset: 0;
-  z-index: 0;
-  background: rgba(255, 255, 255, 0.55);
-  transform-origin: left;
-  transition: transform 110ms linear;
+  z-index: 1;
+  background: linear-gradient(transparent 34%, color-mix(in oklab, var(--b) 78%, transparent));
 }
-.solo-again small {
-  font-size: 13px;
-  font-weight: 600;
+.solo-go.is-next > b,
+.solo-go.is-next > small {
+  z-index: 1;
+}
+.solo-go .hands-up {
+  position: relative;
+  z-index: 1;
+  right: auto;
+  bottom: auto;
+  width: 78px;
+  height: 78px;
+  margin: 0 0 14px -4px;
+}
+.pick.is-all {
+  display: grid;
+  place-content: center;
+  padding: 12px;
+  background: var(--color-raised);
+  text-align: center;
+}
+.pick.is-all::before {
+  content: none;
+}
+.top-got {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 800;
+  text-shadow: 0 1px 6px rgba(8, 5, 24, 0.9);
+}
+.top-got svg {
+  width: 20px;
+  height: 20px;
+  fill: var(--gold);
 }
 
 /* getting ready */
@@ -1836,12 +1991,47 @@ html.is-solo,
   max-width: 100%;
   height: auto;
 }
+/* the next song, while its video comes: the coach in its costume, up and down with an unheard beat */
+.solo-ready-mid.is-wait {
+  align-content: end;
+  gap: 4px;
+  padding-bottom: 6vh;
+}
+.is-wait img {
+  width: auto;
+  height: min(46vh, 380px);
+  margin-bottom: -18px;
+  -webkit-mask-image: linear-gradient(#000 72%, transparent 98%);
+  mask-image: linear-gradient(#000 72%, transparent 98%);
+  transform-origin: 50% 100%;
+  animation: sway 560ms ease-in-out infinite alternate;
+}
+@keyframes sway {
+  from {
+    transform: rotate(-2.4deg);
+  }
+  to {
+    transform: rotate(2.4deg) translateY(-8px);
+  }
+}
 .solo-look {
   position: relative;
   display: grid;
   justify-items: center;
 }
-/* what it sees, from across the room: the frame's colour says it */
+/* what it sees, from across the room: the frame's colour says it, and the whole page's light once it's right */
+.solo-ready::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(76% 62% at 50% 50%, transparent 52%, var(--gel-mint) 190%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 260ms;
+}
+[data-sees="ok"] .solo-ready.is-look::after {
+  opacity: 1;
+}
 .solo-look .cam-view,
 .solo-cam .cam-view {
   box-shadow: 0 0 0 4px var(--color-text-2);
@@ -1875,6 +2065,10 @@ html.is-solo,
   border-top: 0;
   border-bottom: 30px solid var(--gel-lemon);
   animation: ask 700ms ease-in-out infinite alternate;
+}
+.tap-up.is-soon {
+  opacity: 0.35;
+  animation: none;
 }
 
 /* while it plays: the bar */
@@ -1934,6 +2128,9 @@ html.is-solo,
     left: auto;
     width: var(--column);
   }
+  .is-solo .top::before {
+    content: none;
+  }
   .is-solo .solo-now,
   .is-solo .solo-gap {
     position: fixed;
@@ -1953,7 +2150,9 @@ html.is-solo,
     margin-top: 0;
   }
   .is-solo .btn.dice {
-    position: static;
+    grid-column: 1;
+    grid-row: auto;
+    justify-self: start;
     margin-top: 12px;
   }
 }
@@ -1994,23 +2193,22 @@ html.is-solo,
   flex: 1;
 }
 .start-poster {
+  /* (the three side by side: no bigger than the screen's width lets them be) */
+  --u: 1vw;
   position: relative;
   flex: 1 1 0;
   min-height: 200px;
-  max-height: 520px;
+  max-height: min(520px, 104vw);
 }
 /* the stage's ring of light behind them */
 .start-poster::before {
   content: "";
   position: absolute;
-  left: 0;
-  right: 0;
-  top: 6%;
-  bottom: 6%;
-  margin: 0 auto;
-  width: min(74vw, 50vh);
-  height: auto;
-  max-height: min(74vw, 50vh);
+  left: 50%;
+  top: 48%;
+  height: min(92%, 78vw);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
   border: 8px solid color-mix(in oklab, var(--n) 74%, white);
   border-radius: 50%;
   box-shadow: 0 0 44px var(--n), inset 0 0 44px var(--n);
@@ -2022,7 +2220,7 @@ html.is-solo,
   right: 0;
   margin: 0 auto;
   width: auto;
-  height: 104%;
+  height: min(104%, calc(88 * var(--u)));
   object-fit: contain;
   /* (they're drawn to the knee) */
   -webkit-mask-image: linear-gradient(#000 64%, transparent 97%);
@@ -2031,7 +2229,7 @@ html.is-solo,
 }
 .start-dancer.d0,
 .start-dancer.d2 {
-  height: 78%;
+  height: min(78%, calc(64 * var(--u)));
   bottom: 0;
   filter: brightness(0.8);
 }
@@ -2112,12 +2310,12 @@ html.is-solo,
     grid-column: 1 / -1;
   }
   .start-poster {
+    --u: 0.47vw;
     min-height: 0;
     max-height: none;
   }
   .start-poster::before {
-    width: min(38vw, 74vh);
-    max-height: min(38vw, 74vh);
+    height: min(38vw, 74vh);
   }
   .start-ways {
     align-content: center;

@@ -1,12 +1,14 @@
 // The home page: make a gathering without typing a word. Turn the table to what it's for, put
 // plates on the days (this weekend has them already), and send it to friends. The title can be
-// written over, and a title that names days ("下周六火锅") puts the plates there by itself.
-import { ChevronDown, Pencil, Settings2 } from "lucide-preact";
+// written over, and a title that names days ("下周六火锅") puts the plates there by itself. Whoever
+// comes from the world clock with its cities makes a call between places (engine/call.ts) here.
+import { ChevronDown, Globe, Pencil, Settings2 } from "lucide-preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { BASE } from "../../base";
-import { activityOf, activityTitle, addDays, calendarWeeks, dateLabel, dayLabel, dayPicks, daysBetween, daysSaid, MAX_AHEAD, MAX_DAYS, pickOf, vancouverDay } from "../../engine";
-import type { Activity, Day, Grain } from "../../engine";
-import { adoptKey, api, ApiFail, crews, keepAdminCode, newKey, recents, remember, type Crew } from "../api";
+import { ACTIVITIES, activityOf, activityTitle, addDays, calendarWeeks, CALL_ACTIVITIES, callDays, CITY_BY_ID, cleanPlaces, dateLabel, dayLabel, dayPicks, daysBetween, daysSaid, everyoneIn, MAX_AHEAD, MAX_DAYS, pickOf, setDay, vancouverDay } from "../../engine";
+import type { Activity, Day, DayPick, EventState, Grain, Lang } from "../../engine";
+import { adoptKey, api, ApiFail, crews, forget, keepAdminCode, newKey, recents, remember, type Crew, type Recent } from "../api";
+import { tap } from "../carry";
 import { t, type Key } from "../i18n";
 import { track } from "../track";
 import { Sheet, TopBar, useLang } from "./common";
@@ -14,39 +16,106 @@ import { Plate } from "./Plate";
 import { Wheel } from "./Wheel";
 
 const WEEK = { zh: ["一", "二", "三", "四", "五", "六", "日"], en: ["M", "T", "W", "T", "F", "S", "S"] } as const;
-const PICK_WORD = { weekend: "pickWeekend", nextWeekend: "pickNext", weekendAfter: "pickAfter", twoWeeks: "pickTwo" } as const;
+const PICK_WORD = { days: "pickDays", weekend: "pickWeekend", nextWeekend: "pickNext", weekendAfter: "pickAfter", twoWeeks: "pickTwo" } as const;
 /** How far ahead the calendar shows at first, and how much more each time. */
 const AHEAD = 11;
 const MORE = 14;
+/** As far as it has to go for these days to be on it, in whole weeks. */
+const aheadFor = (today: Day, days: readonly Day[]): number => {
+  const beyond = daysBetween(today, days[days.length - 1] ?? today) - AHEAD;
+  return beyond > 0 ? Math.min(MAX_AHEAD, AHEAD + Math.ceil(beyond / 7) * 7) : AHEAD;
+};
+/** How many of the gatherings on this phone are looked up again as the page opens. */
+const LOOK = 5;
+/** For this many days after it, somebody may still say what it came to (算账). */
+const BILL_DAYS = 7;
 
 /** The gathering this one is made again from: a link from an old one's page ("?again=<code>"), as this phone remembers it. */
-function again(): { title: string; crew: Crew | null } | null {
+function again(): { title: string; crew: Crew | null; places?: string[] } | null {
   const code = new URLSearchParams(location.search).get("again");
   if (!code) return null;
   history.replaceState(history.state, "", location.pathname);
   const old = recents().find((r) => r.code === code);
-  return old ? { title: old.title, crew: crews().find((c) => c.code === code) ?? null } : null;
+  return old ? { title: old.title, crew: crews().find((c) => c.code === code) ?? null, places: old.places } : null;
+}
+
+/** What the world clock hands over: its cities, and the time it found when all of them are awake ("?c=vancouver,china&t=20261227T0200Z"). The days start from that one. */
+function fromClock(today: Day): { places: string[]; first: Day } | null {
+  const query = new URLSearchParams(location.search);
+  const places = cleanPlaces(query.get("c")?.split(","));
+  if (places.length === 0) return null;
+  const [, date = "", time = ""] = /^(\d{8})T(\d{4})Z$/.exec(query.get("t") ?? "") ?? [];
+  const at = Date.parse(`${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6)}T${time.slice(0, 2)}:${time.slice(2)}Z`);
+  const first = Number.isNaN(at) ? today : vancouverDay(at);
+  // (an address kept from last week, or one that somebody wrote: from today)
+  return { places, first: first >= today && daysBetween(today, first) < MAX_AHEAD - 7 ? first : today };
+}
+
+/**
+ * The gatherings on this phone, and how the ones without a time yet stand now: whoever made one
+ * sees from here that more have filled in, or that it can be set. And the ones just over: whoever was
+ * there sees that the bill is in.
+ */
+function useRecents(today: Day, onBack: () => void): { recent: Recent[]; now: Readonly<Record<string, EventState>> } {
+  const [recent, setRecent] = useState(recents);
+  const [now, setNow] = useState<Readonly<Record<string, EventState>>>({});
+  useEffect(() => {
+    const look = () => {
+      const list = recents();
+      setRecent(list);
+      const open = list.filter((r) => (r.settled ? !r.bill && !r.places && r.settled <= today && r.settled >= addDays(today, -BILL_DAYS) : !r.days?.length || r.days[r.days.length - 1] >= today));
+      for (const { code } of open.slice(0, LOOK))
+        api.get(code).then(
+          ({ state }) => setNow((before) => ({ ...before, [code]: state })),
+          // gone after its 60 days; anything else, and the line under it stays as it was
+          (error) => error instanceof ApiFail && error.status === 404 && (forget(code), setRecent(recents())),
+        );
+    };
+    look();
+    // back from one of them with the page as it was left: it has been looked at since
+    const back = (e: PageTransitionEvent) => e.persisted && (onBack(), look());
+    addEventListener("pageshow", back);
+    return () => removeEventListener("pageshow", back);
+  }, []);
+  return { recent, now };
+}
+/** The line under one of them; `news`: something this phone hasn't seen yet, or the host's to do. */
+function standing(r: Recent, state: EventState | undefined, today: Day, lang: Lang): { text: string; news: boolean } {
+  const settled = state ? setDay(state) : r.settled;
+  if (settled && state?.ledger && state.ledger.at !== r.bill) return { text: t("recentBill"), news: true };
+  if (settled && settled < today) return { text: t("settledPast"), news: false };
+  if (settled) return { text: t("recentSet", { day: dateLabel(settled, lang) }), news: !r.settled };
+  const n = state?.people.length ?? 0;
+  if (!state || n < 2) return { text: t(r.mine ? "recentMine" : "recentAsked"), news: false };
+  if (everyoneIn(state, state.people)) return { text: t(r.mine ? "recentReady" : "allIn"), news: r.mine };
+  const more = n - (r.n ?? n);
+  return more > 0 ? { text: t("recentMore", { n: more }), news: true } : { text: t("answered", { n }), news: false };
 }
 
 export function Home() {
   const lang = useLang();
   const today = useMemo(() => vancouverDay(Date.now()), []);
-  const picks = useMemo(() => dayPicks(today), [today]);
   const [before] = useState(again);
-  const [activity, setActivity] = useState<Activity>(() => (before ? activityOf(before.title) : "hotpot"));
+  // a call between places: the cities the world clock brought, or the old gathering's
+  const [clock] = useState(() => fromClock(today));
+  const places = clock?.places ?? before?.places ?? null;
+  const picks = useMemo<DayPick[]>(() => (places ? [{ kind: "days", days: callDays(places, clock?.first ?? today) }, ...dayPicks(today).slice(0, 2)] : dayPicks(today)), [today]);
+  const dishes = places ? CALL_ACTIVITIES : ACTIVITIES;
+  const [activity, setActivity] = useState<Activity>(() => (before ? activityOf(before.title) : dishes[0]));
   // the words over the dish's own; null while the dish says it
   const [typed, setTyped] = useState<string | null>(before?.title ?? null);
   const title = typed ?? activityTitle(activity, lang);
   const [picked, setPicked] = useState<ReadonlySet<Day>>(() => new Set(picks[0].days));
   // the days are as the host put them: a title that names others only offers them then
   const touched = useRef(false);
-  const [ahead, setAhead] = useState(AHEAD);
+  const [ahead, setAhead] = useState(() => aheadFor(today, picks[0].days));
   const [grain, setGrain] = useState<Grain>("periods");
   const [crew, setCrew] = useState<Crew | null>(before?.crew ?? null);
   const [more, setMore] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Key | null>(null);
-  const recent = useMemo(() => recents(), []);
+  // (it was left as the gathering's page was opening: another can be made)
+  const { recent, now } = useRecents(today, () => (setBusy(false), tap(null)));
   const crewList = useMemo(() => crews(), []);
   const field = useRef<HTMLInputElement>(null);
   const weeks = useMemo(() => calendarWeeks(today, ahead), [today, ahead]);
@@ -57,8 +126,7 @@ export function Home() {
     if (byHand) touched.current = true;
     setProblem(null);
     setPicked(new Set(days));
-    const reach = daysBetween(today, days[days.length - 1] ?? today);
-    if (reach > ahead) setAhead(Math.min(MAX_AHEAD, AHEAD + Math.ceil((reach - AHEAD) / 7) * 7));
+    setAhead(Math.max(ahead, aheadFor(today, days)));
   };
 
   // 一句话选日子: a title that names days puts the plates there, until the host has moved them;
@@ -138,12 +206,13 @@ export function Home() {
     if (picked.size > MAX_DAYS) return setProblem("tooManyDays");
     setBusy(true);
     setProblem(null);
+    tap(null);
     try {
       const key = newKey();
-      const made = await api.create({ title: name, days: [...picked].sort(), grain }, key);
+      const made = await api.create({ title: name, days: [...picked].sort(), grain, ...(places ? { places } : {}) }, key);
       adoptKey(made.code, key);
       keepAdminCode(made.code, made.adminCode);
-      remember({ code: made.code, title: made.state.title, mine: true, at: Date.now(), days: made.state.days, grain: made.state.grain });
+      remember({ code: made.code, title: made.state.title, mine: true, at: Date.now(), days: made.state.days, grain: made.state.grain, seat: false, places: made.state.places });
       track(before || crew ? "again" : "start");
       // the same people as before: their names are the new gathering's list (it can do without)
       if (crew) await api.host(made.code, { do: "edit", invited: crew.names }).catch(() => undefined);
@@ -162,28 +231,31 @@ export function Home() {
 
   const long = [...title].reduce((sum, ch) => sum + ((ch.codePointAt(0) ?? 0) >= 0x2e80 ? 2 : 1.1), 0);
   return (
-    <form class="page home" onSubmit={make} noValidate>
-      <TopBar title={t("brand")} back="/tools" backLabel={t("backToTools")} />
+    <form class="page home" data-been={recent.length > 0 ? "" : undefined} onSubmit={make} noValidate>
+      <TopBar title={t("brand")} back="/tools" backLabel={t("toHall")} hall />
       {recent.length > 0 && (
         <nav class="mine" aria-label={t("recentTitle")}>
           <ul>
-            {recent.map((r) => (
-              <li key={r.code}>
-                <a href={`${BASE}/${r.code}`}>
-                  <Plate activity={activityOf(r.title)} size={40} />
-                  <span>
-                    <b>{r.title}</b>
-                    <small>{r.settled ? t("recentSet", { day: dateLabel(r.settled, lang) }) : t(r.mine ? "recentMine" : "recentAsked")}</small>
-                  </span>
-                </a>
-              </li>
-            ))}
+            {recent.map((r) => {
+              const { text, news } = standing(r, now[r.code], today, lang);
+              return (
+                <li key={r.code}>
+                  <a href={`${BASE}/${r.code}`} data-news={news ? "" : undefined} onClick={(e) => tap(e.currentTarget)}>
+                    <Plate activity={activityOf(r.title)} size={40} />
+                    <span>
+                      <b>{r.title}</b>
+                      <small>{text}</small>
+                    </span>
+                  </a>
+                </li>
+              );
+            })}
           </ul>
         </nav>
       )}
       <div class="home-turn" data-offer={offered && touched.current ? "" : undefined}>
-        <h1 class="home-ask">{t("homeAsk")}</h1>
-        <Wheel at={activity} onPick={onPick} />
+        <h1 class="home-ask">{t(places ? "callAsk" : "homeAsk")}</h1>
+        <Wheel dishes={dishes} at={activity} onPick={onPick} lift={busy} />
         <div class="home-name">
           <label class="what" data-long={long > 30 ? "3" : long > 20 ? "2" : long > 13 ? "1" : undefined}>
             <span class="sr-only">{t("titleLabel")}</span>
@@ -219,7 +291,8 @@ export function Home() {
         <div class="picks" role="group" aria-label={t("daysLabel")}>
           {picks.map((x) => (
             <button key={x.kind} type="button" class="pick" aria-pressed={pick === x} onClick={() => choose(x.days)}>
-              {t(PICK_WORD[x.kind])}
+              {/* (a time found further on: which days those are, wherever the calendar has them) */}
+              {x.kind === "days" && daysBetween(today, x.days[0]) > 2 ? t("pickFrom", { day: dateLabel(x.days[0], lang) }) : t(PICK_WORD[x.kind])}
             </button>
           ))}
         </div>
@@ -250,18 +323,31 @@ export function Home() {
               {t("moreDays")}
             </button>
           )}
-          <button type="button" class="chip" onClick={() => setMore(true)} data-on={crew || grain === "day" ? "" : undefined}>
-            <Settings2 size={18} strokeWidth={2.2} aria-hidden="true" focusable="false" />
-            {crew ? t("crewOn", { n: crew.names.length }) : grain === "day" ? t("grainDay") : t("moreChoices")}
-          </button>
+          {(!places || crewList.length > 0) && (
+            <button type="button" class="chip" onClick={() => setMore(true)} data-on={crew || grain === "day" ? "" : undefined}>
+              <Settings2 size={18} strokeWidth={2.2} aria-hidden="true" focusable="false" />
+              {crew ? t("crewOn", { n: crew.names.length }) : grain === "day" ? t("grainDay") : t("moreChoices")}
+            </button>
+          )}
         </div>
       </div>
       <div class="home-go">
-        <ol class="steps" aria-label={t("stepsLabel")}>
-          <li aria-current="step">{t("step1")}</li>
-          <li>{t("step2")}</li>
-          <li>{t("step3")}</li>
-        </ol>
+        {/* how it goes, for someone who hasn't been here before; the others have the room for their days */}
+        {places ? (
+          <p class="home-places">
+            <Globe size={18} strokeWidth={2.4} aria-hidden="true" focusable="false" />
+            <span>
+              <b>{placeNames(places, lang)}</b>
+              <small>{t("callOwn")}</small>
+            </span>
+          </p>
+        ) : recent.length === 0 && (
+          <ol class="steps" aria-label={t("stepsLabel")}>
+            <li aria-current="step">{t("step1")}</li>
+            <li>{t("step2")}</li>
+            <li>{t("step3")}</li>
+          </ol>
+        )}
         {problem && (
           <p class="problem" role="alert">
             {t(problem)}
@@ -272,13 +358,20 @@ export function Home() {
         </button>
         <p class="fine">{t("footNote")}</p>
       </div>
-      {more && <MoreSheet grain={grain} onGrain={setGrain} crews={crewList} crew={crew} onCrew={setCrew} onClose={() => setMore(false)} />}
+      {more && <MoreSheet call={!!places} grain={grain} onGrain={setGrain} crews={crewList} crew={crew} onCrew={setCrew} onClose={() => setMore(false)} />}
     </form>
   );
 }
 
-/** What most gatherings never need: asking by the whole day, and the same people as last time. */
-function MoreSheet({ grain, onGrain, crews: list, crew, onCrew, onClose }: { grain: Grain; onGrain: (grain: Grain) => void; crews: Crew[]; crew: Crew | null; onCrew: (crew: Crew | null) => void; onClose: () => void }) {
+/** "温哥华、中国、多伦多", and past three of them how many there are. */
+function placeNames(places: readonly string[], lang: Lang): string {
+  const names = places.map((id) => CITY_BY_ID[id][lang]);
+  const few = names.slice(0, names.length > 4 ? 3 : 4).join(lang === "zh" ? "、" : ", ");
+  return names.length > 4 ? t("callPlaces", { names: few, n: names.length }) : few;
+}
+
+/** What most gatherings never need: asking by the whole day (a call is asked by the hour), and the same people as last time. */
+function MoreSheet({ call, grain, onGrain, crews: list, crew, onCrew, onClose }: { call: boolean; grain: Grain; onGrain: (grain: Grain) => void; crews: Crew[]; crew: Crew | null; onCrew: (crew: Crew | null) => void; onClose: () => void }) {
   const lang = useLang();
   return (
     <Sheet
@@ -290,22 +383,26 @@ function MoreSheet({ grain, onGrain, crews: list, crew, onCrew, onClose }: { gra
         </button>
       }
     >
-      <h3 class="list-title" id="grain-label">
-        {t("grainLabel")}
-      </h3>
-      <div class="choice" role="group" aria-labelledby="grain-label">
-        {(
-          [
-            ["periods", "grainPeriods", "grainPeriodsSub"],
-            ["day", "grainDay", "grainDaySub"],
-          ] as const
-        ).map(([value, name, sub]) => (
-          <button key={value} type="button" aria-pressed={grain === value} onClick={() => onGrain(value)}>
-            <b>{t(name)}</b>
-            <small>{t(sub)}</small>
-          </button>
-        ))}
-      </div>
+      {!call && (
+        <>
+          <h3 class="list-title" id="grain-label">
+            {t("grainLabel")}
+          </h3>
+          <div class="choice" role="group" aria-labelledby="grain-label">
+            {(
+              [
+                ["periods", "grainPeriods", "grainPeriodsSub"],
+                ["day", "grainDay", "grainDaySub"],
+              ] as const
+            ).map(([value, name, sub]) => (
+              <button key={value} type="button" aria-pressed={grain === value} onClick={() => onGrain(value)}>
+                <b>{t(name)}</b>
+                <small>{t(sub)}</small>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
       {list.length > 0 && (
         <>
           <h3 class="list-title" id="crew-label">

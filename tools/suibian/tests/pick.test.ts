@@ -2,11 +2,11 @@
 // like Google (fixtures/vancouver.ts). Steve's own three, from 2026-12-21, and what's around them.
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { SEARCHES_PER_PICK, areaOf, cityOf, intentAt, readLine, vancouverMs, vancouverWall, type Center, type Limits, type RangeId } from "../src/engine";
+import { CUISINES, MENU, SEARCHES_PER_PICK, areaOf, cityOf, cleanLimits, intentAt, mergeLimits, readLine, vancouverMs, vancouverWall, type Center, type CuisineId, type Limits, type RangeId } from "../src/engine";
 import { MAX_SEARCHES } from "../src/room/protocol";
 import { Room } from "../src/room/room";
-import { searchGoogle } from "../src/server/places";
-import { fakeGoogle } from "./fixtures/vancouver";
+import { digGoogle, searchGoogle } from "../src/server/places";
+import { SPOTS, fakeGoogle, spot, type Spot } from "./fixtures/vancouver";
 
 const realFetch = globalThis.fetch;
 afterEach(() => void (globalThis.fetch = realFetch));
@@ -19,9 +19,9 @@ const HERE: Center = { lat: 49.2655, lng: -122.9905 };
 const ME = "aaaaaaaa";
 const KEY = "aaaaaaaa-key-long-enough";
 
-function phone(start = LATE, from: Center = HERE) {
+function phone(start = LATE, from: Center = HERE, spots: Spot[] = SPOTS) {
   let now = start;
-  const google = fakeGoogle(() => now);
+  const google = fakeGoogle(() => now, spots);
   globalThis.fetch = google.fetch;
   const room = Room.create("1234", { now: () => now, random: () => 0 }, { host: ME, center: from, range: "drive10", demo: false });
   /** As the home page does it: the line read on the phone, the choices it doesn't mention left as they are. */
@@ -36,17 +36,23 @@ function phone(start = LATE, from: Center = HERE) {
       likes: i.likes ?? [],
       bans: i.bans ?? [],
       words: i.words,
-      limits: { ...limits, ...(i.halal ? { halal: true } : {}) },
+      has: i.has,
+      limits: i.limits ? mergeLimits([cleanLimits(limits), i.limits]) : limits,
       lang: "zh" as const,
     };
   };
   const search = async () => {
     const want = room.flush().want;
-    assert.equal(want?.k, "search");
-    if (want?.k !== "search") throw new Error("no search");
+    if (want?.k !== "search" && want?.k !== "dig") throw new Error("no search");
     google.asked.length = 0;
-    room.found(await searchGoogle("KEY", want.center, want.range, want.lang, { ...want, random: () => 0.4 }), want.run);
-    assert.ok(google.asked.length <= SEARCHES_PER_PICK + 1, `${google.asked.length} searches`);
+    const o = { ...want, random: () => 0.4 };
+    if (want.k === "dig") room.dug(await digGoogle("KEY", want.center, want.range, want.lang, want.leads, want.known, o), want.run);
+    else {
+      const got = await searchGoogle("KEY", want.center, want.range, want.lang, o);
+      room.found(got.places, want.run, got);
+    }
+    // One more, only when nothing they want is inside.
+    assert.ok(google.asked.length <= SEARCHES_PER_PICK + (want.k === "search" && google.asked.some((a) => a.box === undefined) ? 1 : 0), `${google.asked.length} searches`);
     return room.view(ME);
   };
   return {
@@ -176,6 +182,24 @@ test("清真火锅: halal counts for the whole pick; what someone can't eat goes
   assert.equal(v.cards[0].place.halal, "yes");
 });
 
+test("周六晚上richmond好停车的火锅: the one with a free lot comes first and says so; the same search answers it", async () => {
+  const s = phone(at(21, 23, 22));
+  await s.say("周六晚上richmond吃火锅");
+  // The same food, place and time, and somewhere to leave the car: no new search, another order.
+  assert.ok(s.room.ask(ME, KEY, s.choices("周六晚上richmond好停车的火锅")));
+  assert.equal(s.room.st.searches, 1);
+  const v = s.room.view(ME);
+  assert.deepEqual(v.has, ["parking"]);
+  const wanted = v.cards.filter((c) => c.wanted);
+  assert.deepEqual(wanted.map((c) => c.place.name), ["Copper Pot 铜锅涮肉", "Dragon Boat Hot Pot 龙船火锅", "Morning Steam Pot 晨火锅"], "a meter is less than a free lot; closed goes last all the same");
+  assert.deepEqual(wanted.map((c) => c.has), [["parking"], ["parking"], undefined]);
+  assert.deepEqual(wanted[0].place.traits?.parking, ["freeLot", "paidStreet"]);
+  // A new meal at the table asks for nothing yet.
+  s.room.handle(ME, { t: "ballot", approve: [wanted[0].place.id], veto: null, done: true });
+  s.room.handle(ME, { t: "again" });
+  assert.deepEqual(s.room.view(ME).has, []);
+});
+
 test("another line at the same table: the code stays, the same question costs nothing, and it stops at the table's searches", async () => {
   const s = phone();
   await s.say("附近的川菜");
@@ -216,8 +240,8 @@ test("an older search that answers late doesn't land on a newer question", async
   assert.ok(s.room.ask(ME, KEY, s.choices("周六晚上richmond吃火锅")));
   assert.equal(old.k, "search");
   if (old.k !== "search") return;
-  const places = await searchGoogle("KEY", old.center, old.range, old.lang, old);
-  s.room.found(places, old.run);
+  const got = await searchGoogle("KEY", old.center, old.range, old.lang, old);
+  s.room.found(got.places, old.run, got);
   assert.equal(s.room.st.phase, "finding", "still waiting for the hot pot");
   s.room.fail("searchFailed", old.run);
   assert.equal(s.room.st.phase, "finding");
@@ -274,4 +298,79 @@ test("every hour of the week, everywhere: never a place outside, never a closed 
     const open = v.cards.filter((c) => c.door === "open" || c.door === "unknown").map((c) => c.place.id);
     if (open.length) assert.ok(s.room.st.result!.tied.every((id) => open.includes(id)), where);
   }
+});
+
+/** The menu's 中餐 at one tap, in West Vancouver tomorrow at 18:30, from an iPhone, up to $35 a person. */
+const ALL_CHINESE: CuisineId[] = MENU.filter((c) => CUISINES[c].group === "chinese");
+const many = (n: number, make: (i: number) => Spot) => Array.from({ length: n }, (_, i) => make(i));
+
+test("明晚西温中餐: every Chinese place in West Vancouver, though all of downtown is more popular and in the same circle (Steve, 2026-12-22)", async () => {
+  const downtown = many(40, (i) => spot(`Downtown Dragon ${i} 龙${i}号`, "chinese_restaurant", [49.281 + (i % 8) * 0.0012, -123.135 + (i % 5) * 0.003], `${900 + i} Robson St, Vancouver`, 4.6, 3000 + i, "chinese 中餐 hot pot"));
+  const rice = ["The rice noodles were great", "Loved the beef noodle soup and the sour cabbage fish", "Cold noodles, so good"];
+  const west = [
+    // Everything Google calls it but what it is: a tea house.
+    spot("Old Cai Chinese Kitchen", "chinese_restaurant", [49.3281, -123.155], "1400 Marine Dr, West Vancouver", 4.3, 700, "chinese noodles", { types: ["noodle_shop", "tea_house", "dumpling_restaurant", "hot_pot_restaurant", "chinese_restaurant", "restaurant"], said: rice }),
+    // Only a hot pot place to Google.
+    spot("Great Way Hot Pot", "hot_pot_restaurant", [49.3262, -123.139], "700 Main St, West Vancouver", 4.7, 450, "hot pot", { types: ["restaurant"], price: [15, 25] }),
+    // Nothing but a restaurant, with a Chinese name.
+    spot("Moon Coop 月亮小馆", "restaurant", [49.3277, -123.1531], "1350 Marine Dr, West Vancouver", 4.9, 300, "chinese"),
+    spot("Bowl Full", "chinese_restaurant", [49.3285, -123.163], "1800 Marine Dr, West Vancouver", 4.6, 520, "chinese", { said: rice }),
+    spot("Ginger Garden 西溫小廚", "chinese_restaurant", [49.3283, -123.1568], "1500 Marine Dr, West Vancouver", 4.2, 90, "chinese", { types: ["cantonese_restaurant", "restaurant"] }),
+    spot("Long's Chinese Restaurant", "chinese_restaurant", [49.3345, -123.181], "2400 Marine Dr, West Vancouver", 4.1, 150, "chinese"),
+    spot("Ferry Chinese Restaurant", "chinese_restaurant", [49.3736, -123.274], "6600 Royal Ave, West Vancouver", 4.2, 180, "chinese"),
+    spot("Gold Banquet Hall 金宴", "chinese_restaurant", [49.3302, -123.17], "2100 Marine Dr, West Vancouver", 4.5, 900, "chinese", { price: [60, 90] }),
+  ];
+  const s = phone(at(22, 23, 34), HERE, [...downtown, ...west]);
+  const start = async (label: string, liked: CuisineId[], budget = 35) => {
+    const a = areaOf(label)!;
+    assert.ok(s.room.ask(ME, KEY, { center: { lat: a.lat, lng: a.lng, label }, range: "area", at: at(23, 18, 30), occasion: "casual", likes: liked, bans: [], limits: { budget }, lang: "zh" }));
+    return s.search();
+  };
+  const v = await start("West Vancouver", ALL_CHINESE);
+  assert.deepEqual(v.cards.map((c) => c.place.name).sort(), west.slice(0, 7).map((x) => x.name).sort(), list(v).join("\n"));
+  assert.ok(v.cards.every((c) => c.wanted));
+  // The ones more people go to first, not the one with the most stars.
+  assert.deepEqual(v.cards.slice(-3).map((c) => c.place.name).sort(), ["Ferry Chinese Restaurant", "Ginger Garden 西溫小廚", "Long's Chinese Restaurant"]);
+  assert.equal(v.left, "none", "and it knows that's all of them");
+  assert.deepEqual([v.overBudget, v.wantedOver], [1, 1], "the banquet hall is over the budget");
+  assert.ok(s.google.asked.length <= SEARCHES_PER_PICK);
+  // What each of them is: not a café, not an HK café because Google fills a search for those with what there is.
+  const is = Object.fromEntries(v.cards.map((c) => [c.place.name, c.place.cuisine]));
+  assert.deepEqual([is["Old Cai Chinese Kitchen"], is["Great Way Hot Pot"], is["Bowl Full"], is["Moon Coop 月亮小馆"], is["Ferry Chinese Restaurant"]], ["noodles", "hotpot", "noodles", "chinese", "chinese"]);
+  // More money: the banquet hall is there at once, nothing searched again.
+  s.room.handle(ME, { t: "limits", limits: { allergies: {}, custom: [], halal: false, vegetarian: false, budget: 0 } });
+  assert.equal(s.room.flush().want?.k, "details", "only its picture");
+  assert.equal(s.room.view(ME).cards.length, 8);
+  // One kind alone: the two that say so, none of the others Google lists after them.
+  const sichuan = await start("West Vancouver", ["hk_cafe"]);
+  assert.ok(!sichuan.cards.some((c) => c.wanted && !c.place.far), "there's no HK café in West Vancouver, whatever comes up for it");
+});
+
+test("接着找: a city with more than one search brings; again and again, until that's all of them", async () => {
+  // Along No. 3 Road, as they are: most of them close together.
+  const richmond = many(150, (i) => spot(`Richmond Kitchen ${i} 小厨${i}`, "chinese_restaurant", [49.15 + ((i * 37) % 100) * 0.0004, -123.15 + ((i * 53) % 100) * 0.0004], `${4000 + i} No. 3 Rd, Richmond`, 4.2, 100 + ((i * 7) % 90) * 20, "chinese 中餐"));
+  const s = phone(at(22, 19), HERE, richmond);
+  const a = areaOf("Richmond")!;
+  assert.ok(s.room.ask(ME, KEY, { center: { lat: a.lat, lng: a.lng, label: "Richmond" }, range: "area", at: null, occasion: "casual", likes: ALL_CHINESE, bans: [], limits: {}, lang: "zh" }));
+  let v = await s.search();
+  assert.equal(v.left, "more");
+  assert.ok(v.cards.length >= 40, `${v.cards.length} at first`);
+  assert.ok(s.google.asked.some((x) => x.from === 20), "the next page of what was full");
+  const first = v.cards[0].place.id;
+  s.room.handle(ME, { t: "ballot", approve: [first], veto: null, done: false });
+  s.room.flush();
+  const seen = [v.cards.length];
+  while (v.left === "more" && v.searchesLeft > 0) {
+    const before = v.cards.map((c) => c.place.id);
+    s.room.handle(ME, { t: "dig" });
+    assert.equal(s.room.view(ME).left, "looking");
+    s.room.handle(ME, { t: "dig" });
+    v = await s.search();
+    assert.deepEqual(v.cards.slice(0, before.length).map((c) => c.place.id), before, "what's there stays where it is; the new ones come after");
+    assert.deepEqual(v.you.ballot.approve, [first], "and so do the votes");
+    seen.push(v.cards.length);
+  }
+  assert.ok(seen.every((n, i) => !i || n > seen[i - 1] + 15), `each brings more: ${seen}`);
+  assert.ok(v.cards.length >= 120, `nearly all of the 150 with the table's four: ${seen}`);
+  assert.equal(new Set(v.cards.map((c) => c.place.id)).size, v.cards.length, "each once");
 });

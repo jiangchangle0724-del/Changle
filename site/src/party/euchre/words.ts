@@ -1,3 +1,4 @@
+import { sameColor } from "../../shared/euchre";
 import type { Advice, Why } from "../../shared/euchreBrain";
 import type { ESuit, EuchreView } from "../../shared/protocol";
 import { SUIT_NAME } from "./Cards";
@@ -26,14 +27,19 @@ export function whisper(a: Advice, lang: Lang): string {
 function SAY(w: Why, zh: boolean): string {
   switch (w.k) {
     case "up-right":
+      // (the card on the table may be the jack itself: it isn't in the hand yet)
+      if (w.jack) return zh ? "大王归你，要！" : "The top jack comes to you. Take it!";
       return zh ? "你有大王，要！" : "You hold the top jack. Take it!";
     case "up-many":
+      if (w.mine) return zh ? `加上这张，${SUIT_NAME[w.suit].zh}有 ${w.n} 张，要！` : `That makes ${w.n} ${SUIT_NAME[w.suit].en}. Take it!`;
       return zh ? `${SUIT_NAME[w.suit].zh}你有 ${w.n} 张，要！` : `You have ${w.n} ${SUIT_NAME[w.suit].en}. Take it!`;
     case "up-ours":
+      if (w.jack) return zh ? "大王归队友，要！" : "Your partner gets the top jack. Take it!";
       return zh ? "牌归队友，要！" : "It goes to your partner. Take it!";
     case "up-good":
       return zh ? "这手够强，要！" : "Strong enough. Take it!";
     case "no-theirs":
+      if (w.jack) return zh ? "要了大王归对方，别要" : "They'd get the top jack. Pass.";
       return zh ? "要了牌归对方，别要" : "They'd get the card. Pass.";
     case "no-few":
       return zh ? `${SUIT_NAME[w.suit].zh}太少，别要` : `Too few ${SUIT_NAME[w.suit].en}. Pass.`;
@@ -42,6 +48,8 @@ function SAY(w: Why, zh: boolean): string {
     case "call-right":
       return zh ? `叫${SUIT_NAME[w.suit].zh}，你有大王` : `${Cap(SUIT_NAME[w.suit].en)}: you hold the top jack.`;
     case "call-many":
+      // (two of the suit and the other jack: whoever is learning would count two)
+      if (w.left) return zh ? `叫${SUIT_NAME[w.suit].zh}，算上小王有 ${w.n} 张` : `${Cap(SUIT_NAME[w.suit].en)}: ${w.n}, counting the jack of ${SUIT_NAME[sameColor(w.suit)].en}.`;
       return zh ? `叫${SUIT_NAME[w.suit].zh}，你有 ${w.n} 张` : `${Cap(SUIT_NAME[w.suit].en)}: you have ${w.n}.`;
     case "call-good":
       return zh ? `叫${SUIT_NAME[w.suit].zh}，够强` : `${Cap(SUIT_NAME[w.suit].en)}: strong enough.`;
@@ -101,7 +109,7 @@ export function handEnd(r: NonNullable<EuchreView["result"]>, us: 0 | 1, side: (
         why: watching ? (zh ? `${other}叫了主，没拿到 3 墩` : `${other} named trump and fell short of 3 tricks`) : mine ? (zh ? "对方叫了主，没拿到 3 墩" : "They named trump and fell short of 3 tricks") : zh ? "我们叫了主，没拿到 3 墩" : "We named trump and fell short of 3 tricks",
       };
     case "alone":
-      return { title: zh ? "单干，全拿！" : "Alone, all five!", why: zh ? `${maker}一个人拿下 5 墩` : `${maker} took all 5 without a partner` };
+      return { title: zh ? "单干，全拿！" : "Solo sweep!", why: zh ? `${maker}一个人拿下 5 墩` : `${maker} took all 5 without a partner` };
     case "march":
       return { title: zh ? "五墩全拿！" : "All five!", why: zh ? `${who}叫了主，5 墩都是${watching ? "他们" : mine ? "我们" : "对方"}的` : `${they} named trump and took every trick` };
     default:

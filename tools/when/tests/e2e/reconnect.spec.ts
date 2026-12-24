@@ -1,7 +1,7 @@
 // A phone that loses the network, or never gets a live line: nothing tapped is lost, and the page
 // catches up by itself.
 import { expect, test, type WebSocketRoute } from "@playwright/test";
-import { ahead, closePhones, done, edit, on, open, phone, plan, said, savedAs, slot, stateOf } from "./helpers";
+import { ahead, closePhones, done, edit, on, open, phone, plan, said, savedAs, sheet, slot, stateOf } from "./helpers";
 
 test.afterEach(async ({ browser }) => {
   await closePhones(browser);
@@ -72,9 +72,15 @@ test("someone new, offline when they say who they are: what they tapped is kept 
   await done(guest).click();
   await guest.locator(".sheet input").fill("阿May");
   await guest.getByRole("button", { name: "入座" }).click();
+  // the sheet that asked says it isn't saved yet, and the button can be pressed again
+  await expect(sheet(guest).getByRole("alert")).toHaveText("没存上，会自动再试");
+  await expect(sheet(guest).getByRole("button", { name: "入座" })).toBeEnabled();
   await expect(slot(guest, days[1], "eve")).toHaveAttribute("data-mine", "yes");
   await guest.context().setOffline(false);
   await savedAs(request, p.code, "阿May", on(days, "eve:1"));
+  // and once it's through, it goes on to the table by itself, as if nothing had happened
+  await expect(sheet(guest)).toHaveCount(0);
+  await expect(guest.locator(".everyone")).toBeVisible();
 });
 
 test("with every WebSocket closed, the ten-second refresh still updates the page", async ({ browser, request }) => {

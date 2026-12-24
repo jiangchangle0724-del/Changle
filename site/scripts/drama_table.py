@@ -27,6 +27,11 @@ def shot(pg, out, tag):
     pg.screenshot(path=os.path.join(out, f"{tag}-{pg._name}.png"))
 
 
+def member(pg):
+    """This phone is a member's, and may ask the AI to write (the members' only, since Dec 22)."""
+    pg.route("**/ai/status*", lambda r: r.fulfill(json={"on": True, "left": 2}, headers={"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*"}))
+
+
 def phase(pg):
     return (view(pg) or {}).get("phase")
 
@@ -67,7 +72,14 @@ def turn_card(pg):
     clear_stamps([pg], wait=False)
     pg.locator(".dm-card-back").click()
     pg.wait_for_timeout(1000)
-    return pg.locator(".dm-card-front").inner_text()
+    words = pg.locator(".dm-card-front").inner_text()
+    # (on one phone the paper has another side: how to play it)
+    if pg.locator(".dm-card-front.is-side0").count():
+        press(pg, 200)
+        until(lambda: pg.locator(".dm-card-front.is-side1").count() == 1, 3000)
+        pg.wait_for_timeout(900)
+        words += "\n" + pg.locator(".dm-card-front").inner_text()
+    return words
 
 
 def hold(pg, ms=1700):
@@ -97,8 +109,8 @@ def room_points(pg, pick=0, star=4):
 def cut(pg):
     """收场 on the stage, or out of a reading."""
     pg.wait_for_timeout(SETTLE)
-    bill = pg.locator(".dm-stage-bill.is-cut")
-    (bill if bill.count() else pg.locator(".dm-act-link").first).click()
+    done = pg.locator(".dm-ra-done")
+    (done if done.count() else pg.locator(".dm-stage-bill.is-cut")).click()
 
 
 # ------------------------------------------------------------------ a table with a TV
@@ -120,7 +132,7 @@ def join(browser, code, name, lang=LANG, init=None, w=390, h=844):
     if init:
         g.add_init_script(init)
     g.goto(BASE + f"#/r/{code}", wait_until="networkidle")
-    g.wait_for_timeout(250)
+    until(lambda: g.locator(".join-card input").count() or room(g))  # the door, or a seat kept from before
     if g.locator(".join-card input").count():
         g.locator(".join-card input").fill(name)
         g.locator(".join-card button[type=submit]").click()

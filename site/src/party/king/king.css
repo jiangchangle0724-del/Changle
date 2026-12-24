@@ -243,6 +243,40 @@
 .kg-dock .btn {
   padding-inline: var(--space-4);
 }
+/* how many are playing (a table without names, before anyone has pulled) */
+.kg-dock > .kg-heads {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: 48px auto 48px;
+  align-items: center;
+  border-radius: var(--r-pill);
+  background: rgba(var(--kg-shade), 0.72);
+  box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--kg-gold) 34%, transparent);
+  color: var(--moon);
+  font-size: var(--text-md);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
+.kg-heads button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 60px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: none;
+  color: var(--kg-gold);
+  transition: transform 120ms var(--ease-out);
+}
+.kg-heads button:active {
+  transform: scale(0.86);
+}
+.kg-heads button:disabled {
+  color: var(--haze);
+  opacity: 0.4;
+}
 .kg-dock .btn-quiet {
   background: rgba(59, 53, 104, 0.92);
 }
@@ -302,6 +336,7 @@
   box-shadow: var(--shadow-flat);
 }
 .kg-heat button {
+  position: relative;
   white-space: nowrap;
   display: inline-flex;
   align-items: center;
@@ -319,26 +354,22 @@
   background: var(--dusk-3);
   color: var(--moon);
 }
-/* one, two or three little flames */
 .kg-chili {
-  --f: var(--gel-mint);
-  display: inline-block;
-  width: 7px;
-  height: 11px;
-  border-radius: 60% 40% 50% 50% / 72% 60% 44% 40%;
-  background: var(--f);
+  flex: none;
+  color: var(--gel-mint);
 }
 .kg-chili.is-2 {
-  --f: var(--gel-amber);
-  box-shadow: 9px 0 0 var(--f);
-  margin-right: 9px;
+  color: var(--gel-amber);
 }
 .kg-chili.is-3 {
-  --f: var(--stop);
-  box-shadow:
-    9px 0 0 var(--f),
-    18px 0 0 var(--f);
-  margin-right: 18px;
+  color: var(--stop);
+}
+.kg-stem {
+  stroke: var(--gel-mint);
+}
+/* (a green one's stem is a darker green) */
+.kg-chili.is-1 .kg-stem {
+  stroke: color-mix(in oklab, var(--gel-mint) 62%, var(--night));
 }
 .kg-offers {
   display: grid;
@@ -348,6 +379,7 @@
   list-style: none;
 }
 .kg-offer {
+  position: relative;
   display: grid;
   grid-template-columns: 56px minmax(0, 1fr);
   align-items: center;
@@ -444,7 +476,8 @@
   color: var(--kg-silk-1);
   font: 900 0.86em / 1 var(--font-display);
   font-variant-numeric: tabular-nums;
-  vertical-align: -0.28em;
+  /* (level with the characters beside it: their middle, not their baseline) */
+  vertical-align: 0.04em;
 }
 .kg-offer .kg-coin {
   background: color-mix(in oklab, var(--kg-gold) 20%, transparent);
@@ -475,6 +508,7 @@
   gap: var(--space-2);
 }
 .kg-coin.is-pick {
+  position: relative;
   width: 52px;
   height: 52px;
   margin: 0;
@@ -646,7 +680,8 @@
   background: var(--who);
   color: var(--night);
   line-height: 1.36;
-  vertical-align: baseline;
+  /* (the name on the line's own baseline: the coin in front of it has a higher one) */
+  vertical-align: 0.11em;
 }
 .kg-amen {
   justify-self: start;
@@ -662,6 +697,7 @@
   animation: kg-keepit var(--dur-enter) var(--ease-out) both;
 }
 .kg-keepit button {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -681,7 +717,7 @@
 .kg-keepit button:active {
   transform: scale(0.94);
 }
-/* (with three called, the third holds their number up right beside it: only the camera then) */
+/* (with three called, or two and the longer English word, the last one holds their number up right beside it: only the camera then) */
 .kg-keepit[data-small] button {
   justify-content: center;
   width: 44px;
@@ -886,6 +922,7 @@
   line-height: var(--leading);
 }
 .kg-recap {
+  margin-top: var(--space-4);
   padding: 0;
   list-style: none;
   color: var(--color-text-2);
@@ -988,6 +1025,28 @@
 .kf-slip.is-back {
   z-index: 3;
   filter: brightness(0.86);
+}
+/* someone who has just sat down says hello */
+.kf-late {
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  animation: kf-late 1.5s var(--ease-out) both;
+}
+@keyframes kf-late {
+  0% {
+    translate: 0 46px;
+    opacity: 0;
+  }
+  14%,
+  78% {
+    translate: 0 0;
+    opacity: 1;
+  }
+  100% {
+    translate: 0 -10px;
+    opacity: 0;
+  }
 }
 .kf-slip[data-gone] {
   visibility: hidden;
@@ -1106,6 +1165,7 @@
   .kg-keepit,
   .kg-keep img,
   .kf-called > *,
+  .kf-late,
   .kf-slip,
   .kf-tossed {
     animation: none;
@@ -1153,8 +1213,9 @@
   .kg:is(.is-order, .is-judge) > .kg-window {
     flex-basis: 84px;
   }
+  /* (never smaller than what's said the rest of the time) */
   .kg-say.is-big {
-    font-size: clamp(1.375rem, 7vw, 1.875rem);
+    font-size: clamp(1.75rem, 8.6vw, 2.25rem);
   }
   .kg.is-order > .kg-says {
     min-height: 0;

@@ -5,12 +5,13 @@
 // Someone new fills in first and says who they are last: until there is a name, what they tapped is
 // a draft kept on this phone, and it survives the page being closed. A phone that already has a name
 // (from any gathering) saves as it goes, half a second after the last tap.
-import { useEffect, useRef, useState } from "preact/hooks";
-import { crewOf } from "../engine";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { crewOf, setDay, slotBegins, slotEnds } from "../engine";
 import type { Answers, EventState, Here, Person, SlotKey, Times } from "../engine";
 import type { HostAction } from "../room/event";
 import type { Snapshot } from "../room/protocol";
-import { adoptKey, api, ApiFail, dropDraft, forget, keepDraft, keptDraft, remember, rememberCrew, savedName, saveName, storedKey } from "./api";
+import { adoptKey, api, ApiFail, dropDraft, forget, keepDraft, keptDraft, remember, rememberCrew, savedName, saveName, seenBill, storedKey } from "./api";
+import { given } from "./given";
 import type { Key } from "./i18n";
 import { watch } from "./live";
 
@@ -21,6 +22,8 @@ export type Say = (key: Key, vars?: Record<string, string | number>) => void;
 
 const SAVE_AFTER_MS = 450;
 const RETRY_SAVE_MS = 3000;
+/** How long one of the host's edits waits for the one before it. */
+const STUCK_MS = 4000;
 /** The row of someone who has tapped but not said who they are yet, as the page counts it. */
 export const UNNAMED = "unnamed";
 
@@ -40,11 +43,12 @@ const keepTimes = (answers: Answers, times: Times): Times => Object.fromEntries(
 export type MoveAsk = { key: string; here: string; there: string };
 
 /**
- * `moving`: a key someone's own "edit on another phone" link brought (换手机也能改). `onFirst`: the
+ * `moving`: a key someone's own "edit on another phone" link brought (换手机也能改). `on.first`: the
  * gathering has been looked at for the first time, with this phone's row in it, if it has one.
- * `onMoveAsk`: the link's key and this phone's own both have a row: ask which.
+ * `on.joined`: this phone's first answer here is saved. `on.moveAsk`: the link's key and this phone's
+ * own both have a row: ask which.
  */
-export function useGathering(code: string, moving: string | null, on: { say: Say; first: (state: EventState, mine: Person | undefined) => void; moveAsk: (ask: MoveAsk) => void }) {
+export function useGathering(code: string, moving: string | null, on: { say: Say; first: (state: EventState, mine: Person | undefined) => void; joined: () => void; moveAsk: (ask: MoveAsk) => void }) {
   const tell = useRef(on);
   tell.current = on;
   const say: Say = (key, vars) => tell.current.say(key, vars);
@@ -59,9 +63,11 @@ export function useGathering(code: string, moving: string | null, on: { say: Say
   });
   // which key the page looks and listens with: a key taken later opens the live line again
   const [keyTurn, setKeyTurn] = useState(0);
-  const [snap, setSnap] = useState<Snapshot | null>(null);
+  // the gathering as the page came with it: the page is whole at once, and asks the server all the same
+  const [had] = useState(() => (moving ? null : given(code)));
+  const [snap, setSnap] = useState<Snapshot | null>(had);
   // who else has the page open: the newest the page was told, by the server's clock
-  const [here, setHere] = useState<Here | null>(null);
+  const [here, setHere] = useState<Here | null>(had?.here ?? null);
   const takeHere = (fresh: Here) => setHere((before) => (before && before.at > fresh.at ? before : fresh));
   const [gone, setGone] = useState(false);
   /** false after a request couldn't reach the server at all, until one does */
@@ -80,6 +86,8 @@ export function useGathering(code: string, moving: string | null, on: { say: Say
   const saveTimer = useRef<ReturnType<typeof setTimeout>>();
   const saving = useRef(false);
   const firstLook = useRef(true);
+  // whose phone this is was the phone's own idea so far: the server's first answer says whether it's right
+  const unsure = useRef(had !== null);
   // the first look with a key a link brought says whose row this phone edits now
   const welcome = useRef(arrived?.taken ?? false);
 
@@ -87,34 +95,45 @@ export function useGathering(code: string, moving: string | null, on: { say: Say
   const take = (state: EventState, more: Partial<Pick<Snapshot, "host" | "me">> = {}) =>
     setSnap((before) => (before ? { ...before, ...more, state: state.v >= before.state.v ? state : before.state } : before));
 
+  /** The first look at it: whose row this phone has in it, what it had tapped before, and which screen comes first. */
+  const look = (first: Snapshot) => {
+    if (!firstLook.current) return;
+    firstLook.current = false;
+    const mine = first.me ? first.state.people.find((p) => p.id === first.me) : undefined;
+    if (mine) setName(mine.name);
+    else {
+      // what someone new tapped here before the page was closed
+      const kept = keptDraft(code, first.state);
+      if (kept) {
+        draftFor.current = null;
+        setDraft(kept);
+      }
+    }
+    tell.current.first(first.state, mine);
+    if (welcome.current) {
+      welcome.current = false;
+      if (mine) say("moveDone", { name: mine.name });
+      else say("moveNone");
+    }
+  };
+  useLayoutEffect(() => void (had && look(had)), []);
+
   const refresh = () =>
     api.get(code).then(
-      (fresh) => {
+      ({ key, ...fresh }) => {
         setReach(true);
+        // it was here before, and its browser has cleared what it kept since: it is who it was again,
+        // and the live line opens anew as them
+        if (key) (adoptKey(code, key), setKeyTurn((n) => n + 1));
         // An answer older than what the page has was on its way while something newer arrived
         // (this phone's name being saved, say): it takes nothing back. Not the gathering, not
         // "this row is yours", not "you manage this".
         setSnap((before) => (before && fresh.state.v < before.state.v ? { ...fresh, state: before.state, host: fresh.host || before.host, me: fresh.me ?? before.me } : fresh));
         if (fresh.here) takeHere(fresh.here);
-        remember({ code, title: fresh.state.title, mine: fresh.host, at: Date.now(), days: fresh.state.days, grain: fresh.state.grain, settled: fresh.state.settled?.day, seat: fresh.me !== null });
-        if (!firstLook.current) return;
-        firstLook.current = false;
-        const mine = fresh.me ? fresh.state.people.find((p) => p.id === fresh.me) : undefined;
-        if (mine) setName(mine.name);
-        else {
-          // what someone new tapped here before the page was closed
-          const kept = keptDraft(code, fresh.state);
-          if (kept) {
-            draftFor.current = null;
-            setDraft(kept);
-          }
-        }
-        tell.current.first(fresh.state, mine);
-        if (welcome.current) {
-          welcome.current = false;
-          if (mine) say("moveDone", { name: mine.name });
-          else say("moveNone");
-        }
+        remember({ code, title: fresh.state.title, mine: fresh.host, at: Date.now(), days: fresh.state.days, grain: fresh.state.grain, settled: setDay(fresh.state), seat: fresh.me !== null, me: fresh.me ?? undefined, n: fresh.state.people.length, places: fresh.state.places, bill: seenBill(code) });
+        if (unsure.current && fresh.me !== had!.me && !now.current.draft) firstLook.current = true;
+        unsure.current = false;
+        look(fresh);
       },
       (error) => {
         if (error instanceof ApiFail && error.status === 404) {
@@ -160,17 +179,19 @@ export function useGathering(code: string, moving: string | null, on: { say: Say
     );
   }, [snap]);
 
-  // the deadline passing changes the page (who's still to answer is marked): look again then
+  // the deadline passing changes the page (who's still to answer is marked), and so do the time that was
+  // set coming and going (算账, 聚过了): look again then
   const deadline = snap?.state.deadline ?? null;
+  const settled = snap?.state.settled ?? null;
+  const grain = snap?.state.grain ?? "periods";
   const [tick, setTick] = useState(0);
   useEffect(() => {
-    if (deadline === null) return;
-    const wait = deadline - Date.now();
-    if (wait <= 0) return;
-    // a timer can wait about 24 days at most; a later deadline is looked at again then
-    const timer = setTimeout(() => setTick((n) => n + 1), Math.min(wait + 100, 2 ** 31 - 1));
+    const waits = [deadline ?? 0, ...(settled ? [slotBegins(settled, grain, snap?.state.hours), slotEnds(settled.day, settled.part, grain, snap?.state.hours)] : [])].map((at) => at - Date.now()).filter((wait) => wait > 0);
+    if (!waits.length) return;
+    // a timer can wait about 24 days at most; a later one is looked at again then
+    const timer = setTimeout(() => setTick((n) => n + 1), Math.min(Math.min(...waits) + 100, 2 ** 31 - 1));
     return () => clearTimeout(timer);
-  }, [deadline, tick]);
+  }, [deadline, settled?.day, settled?.part, settled?.from, tick]);
 
   // the row being filled in for someone is gone (another host removed it): back to this phone's own
   useEffect(() => {
@@ -206,6 +227,7 @@ export function useGathering(code: string, moving: string | null, on: { say: Say
       dropDraft(code);
       setReach(true);
       take(saved.state, { me: saved.id });
+      if (!at.me) tell.current.joined();
       // the callbacks below look at `now` before the page has drawn this
       now.current.snap = now.current.snap && { ...now.current.snap, me: saved.id, state: saved.state };
       saving.current = false;
@@ -265,7 +287,14 @@ export function useGathering(code: string, moving: string | null, on: { say: Say
   useEffect(() => () => clearTimeout(saveTimer.current), []);
 
   // ---------- this phone's row, or the one it fills in for someone ----------
-  const state = snap?.state;
+  // An answer from the server is a tenth of a second away or more, and a thumb is quicker: what was
+  // tapped shows at once, and the next tap builds on it. Once the server has heard it all, its word stands.
+  /** what the host is changing about the gathering: who, how many, by when, the switch */
+  const [edits, setEdits] = useState<Partial<EventState> | null>(null);
+  /** the start times asked about that suit me (几点开始) */
+  const [said, setSaid] = useState<number[] | null>(null);
+  const heard = snap?.state;
+  const state = heard && (edits || said) ? { ...heard, ...edits, people: said ? heard.people.map((p) => (p.id === snap?.me ? { ...p, starts: said } : p)) : heard.people } : heard;
   const me = snap?.me ? state?.people.find((p) => p.id === snap.me) : undefined;
   const proxyRow = proxy ? state?.people.find((p) => p.id === proxy.id) : undefined;
   const editing = proxy ? proxyRow : me;
@@ -299,17 +328,45 @@ export function useGathering(code: string, moving: string | null, on: { say: Say
     return !!now.current.snap?.me && !now.current.draft;
   }
 
-  const act = (action: HostAction) =>
+  const send = (action: HostAction) =>
     api.host(code, action).then(
       (done) => (take(done.state), done),
       () => (say("failed"), null),
     );
-  /** The start times asked about that suit me (几点开始). */
-  const vote = (starts: number[]) =>
-    api.vote(code, starts).then(
-      (done) => take(done.state),
-      () => say("failed"),
-    );
+  /** The host's edits go one after another (or four seconds on, if one is stuck): two on their way at once could arrive the wrong way round. */
+  const line = useRef({ waiting: 0, last: Promise.resolve() as Promise<unknown> });
+  const act = (action: HostAction) => {
+    if (action.do !== "edit") return send(action);
+    const { do: _edit, ...fields } = action;
+    setEdits((before) => ({ ...before, ...(fields as Partial<EventState>) }));
+    const l = line.current;
+    l.waiting += 1;
+    const sent = Promise.race([l.last, new Promise((go) => setTimeout(go, STUCK_MS))]).then(() => send(action));
+    l.last = sent;
+    return sent.then((done) => {
+      l.waiting -= 1;
+      if (l.waiting === 0) setEdits(null);
+      return done;
+    });
+  };
+  /** One at a time too, the newest last; those tapped while one is on its way go together after it. */
+  const votes = useRef({ want: null as number[] | null, busy: false });
+  const vote = async (starts: number[]) => {
+    const v = votes.current;
+    setSaid((v.want = starts));
+    if (v.busy) return;
+    v.busy = true;
+    try {
+      for (let sent: number[] | null = null; sent !== v.want; ) {
+        sent = v.want;
+        take((await api.vote(code, sent!)).state);
+      }
+    } catch {
+      say("failed");
+    }
+    v.busy = false;
+    setSaid((v.want = null));
+  };
 
   /** Fill in for someone (代填): `id`, a row filled in for someone before; or a new one of `name`. False when it couldn't start. */
   async function fillFor(target: { id: string } | { name: string }): Promise<boolean> {

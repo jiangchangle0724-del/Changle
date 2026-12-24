@@ -5,20 +5,21 @@
 // corner of it. Everything is there in the HTML: the days, the kinds and the events are links, and a
 // sheet closes by a link, so it reads without script, opens at once and can be found by a search
 // engine. src/client/ takes over from there; both draw with the templates in src/view/.
+import { ourScript } from "./scripts";
 import { esc, shortDate, two, weekday, WEEKDAY, webUrl, type Lang } from "./labels";
 import names from "../dist/names.json";
-import { evOf, sharedPictures, sourceName } from "./evs";
+import { editionOf, type Edition } from "./edition";
 import { appHead } from "./pwa";
 import { addDays, vanParts } from "./time";
 import type { Published } from "./types";
 import { cmp, href, inView, openDay, readView, weekendOf, type Card, type View, type World } from "./view/days";
-import { dayOf, type Deck, type Ev, type Sky } from "./view/ev";
+import { dayOf, type Ev, type Sky } from "./view/ev";
 import * as I from "./view/icons";
 import { areaList, brief, clock, dayLinks, dayName, deckHtml, dockHtml, eventHtml, heart, hidden, listHtml, moreHtml, period, pick2, placeOf, resultsHtml, scene, skyHtml, wantHtml, whenNav, whenOf } from "./view/parts";
 import { findHtml, goneHtml, hourHtml, openSheet, stubHtml } from "./view/sheets";
 import { ART, cityAt, dullness, frameAt, isNight, lightWords, onTable, REST, skyAt, skyCss } from "./view/sky";
 import { CSS, TOKENS } from "./view/style";
-import { kindOf, type Weather } from "./weather";
+import type { Weather } from "./weather";
 
 export { TOKENS };
 
@@ -34,32 +35,25 @@ export function pickLang(params: URLSearchParams, acceptLanguage: string | null)
   return first ? (/^zh\b/i.test(first) ? "zh" : "en") : "zh";
 }
 
-/** A published list's events as the page has them, worked out once a language for as long as the Worker holds the list. */
-const EVS = new WeakMap<Published, Partial<Record<Lang, Ev[]>>>();
-export function evsOf(pub: Published, lang: Lang): Ev[] {
-  const kept = EVS.get(pub) ?? {};
-  if (!kept[lang]) {
-    const shared = sharedPictures(pub.events);
-    kept[lang] = pub.events.map((e) => evOf(e, lang, shared));
-    EVS.set(pub, kept);
-  }
-  return kept[lang]!;
-}
+/** The list a page is made from: its language's edition, ready made (src/edition.ts), or the list itself. */
+export type Listed = Edition | Published;
+const editionIn = (list: Listed, lang: Lang): Edition => ("evs" in list ? list : editionOf(list, lang));
+export const evsOf = (list: Listed, lang: Lang): Ev[] => editionIn(list, lang).evs;
 
-const skies = (weather: Weather | null): Record<string, Sky> => Object.fromEntries(Object.entries(weather?.days ?? {}).map(([d, x]) => [d, { k: kindOf(x.code), lo: x.lo, hi: x.hi, r: x.rain }]));
+const skies = (weather: Weather | null): Record<string, Sky> => Object.fromEntries(Object.entries(weather?.days ?? {}).map(([d, x]) => [d, { k: x.kind, lo: x.lo, hi: x.hi }]));
 
-export function worldOf(pub: Published, lang: Lang, now: number, weather: Weather | null): World {
+export function worldOf(list: Listed, lang: Lang, now: number, weather: Weather | null): World {
   const p = vanParts(now);
-  const first = p.date < pub.from ? pub.from : p.date > pub.to ? pub.to : p.date;
-  return { lang, today: p.date, now: `${p.date}T${two(p.hour)}:${two(p.minute)}`, off: p.offset, first, to: pub.to, evs: evsOf(pub, lang), days: skies(weather) };
+  const first = p.date < list.from ? list.from : p.date > list.to ? list.to : p.date;
+  return { lang, today: p.date, now: `${p.date}T${two(p.hour)}:${two(p.minute)}`, off: p.offset, first, to: list.to, evs: evsOf(list, lang), days: skies(weather) };
 }
 
-/** GET /go/api/deck: the two weeks for the page's script, in one language (src/view/ev.ts). */
-export function deckFile(pub: Published, lang: Lang, now: number, weather: Weather | null): string {
-  const w = worldOf(pub, lang, now, weather);
-  const file: Deck = { at: pub.generatedAt, from: w.first, to: w.to, days: w.days, evs: w.evs.filter((e) => dayOf(e.b ?? e.a) >= w.first) };
-  return JSON.stringify(file);
-}
+/**
+ * GET /go/api/deck: the two weeks for the page's script, in one language (src/view/ev.ts, Deck): the
+ * edition as it was kept, not read here (half a megabyte), with the weather put in front. (The script
+ * leaves out what was over before today itself.)
+ */
+export const deckFile = (edition: string, weather: Weather | null): string => `{"days":${JSON.stringify(skies(weather))},${edition.slice(1)}`;
 
 /** A link preview's picture when the event has none of its own: the city at dusk (art/og.html). */
 const OG_DEFAULT = "https://changle.ca/go/a/v1/og.jpg";
@@ -85,10 +79,10 @@ export interface Head {
  * left to the colour behind it. (The click on <html>: iPhone Safari only heeds touch-action near a
  * listener.)
  */
-const FIRST = `(function(d){var H=d.documentElement;H.className="js";H.addEventListener("click",function(){});d.addEventListener("error",function(e){var t=e.target;if(!t||t.tagName!=="IMG")return;var f=t.getAttribute("data-full");if(f){t.removeAttribute("data-full");t.src=f}else t.style.visibility="hidden"},true);try{var K="lazysusan.settings.v1",u=new URL(location.href),s=JSON.parse(localStorage.getItem(K)||"{}"),l=H.getAttribute("data-lang");if(!u.searchParams.has("lang")&&(s.lang==="zh"||s.lang==="en")&&s.lang!==l){u.searchParams.set("lang",s.lang);if(u.pathname==="/go")u.pathname="/go/";location.replace(u.href);return}var r=d.referrer&&new URL(d.referrer),n=performance.getEntriesByType("navigation")[0];if(r&&r.origin===location.origin&&!/^\\/go(\\/|$)/.test(r.pathname)&&(!n||n.type==="navigate"))H.classList.add("boot")}catch(_){}})(document);`;
+const FIRST = ourScript(`(function(d){var H=d.documentElement;H.className="js";H.addEventListener("click",function(){});d.addEventListener("error",function(e){var t=e.target;if(!t||t.tagName!=="IMG")return;var f=t.getAttribute("data-full");if(f){t.removeAttribute("data-full");t.src=f}else t.style.visibility="hidden"},true);try{var K="lazysusan.settings.v1",u=new URL(location.href),s=JSON.parse(localStorage.getItem(K)||"{}"),l=H.getAttribute("data-lang");if(!u.searchParams.has("lang")&&(s.lang==="zh"||s.lang==="en")&&s.lang!==l){u.searchParams.set("lang",s.lang);if(u.pathname==="/go")u.pathname="/go/";location.replace(u.href);return}var r=d.referrer&&new URL(d.referrer),n=performance.getEntriesByType("navigation")[0];if(r&&r.origin===location.origin&&!/^\\/go(\\/|$)/.test(r.pathname)&&(!n||n.type==="navigate"))H.classList.add("boot")}catch(_){}})(document);`);
 
 /** Straight after a deck that doesn't open on its first ticket: to the one it does, before anything is seen. */
-const TO_IT = `(function(o){var l=o.children[+o.getAttribute("data-at")];if(l)o.scrollLeft=l.offsetLeft+l.offsetWidth/2-o.clientWidth/2})(document.currentScript.previousElementSibling)`;
+const TO_IT = ourScript(`(function(o){var l=o.children[+o.getAttribute("data-at")];if(l)o.scrollLeft=l.offsetLeft+l.offsetWidth/2-o.clientWidth/2})(document.currentScript.previousElementSibling)`);
 
 const BOOT = `<style>#boot{display:none}.boot #boot{position:fixed;inset:0;z-index:999;display:grid;place-content:center;justify-items:center;gap:12px;padding:16px;text-align:center;background:#0e0c22;color:#f5f4fd;font:600 16px/1.5 system-ui;transition:opacity .28s linear}.boot #boot.off{opacity:0;pointer-events:none}
 #boot svg:first-child{width:58px;height:58px;transform-origin:50% 90%;filter:drop-shadow(0 3px 5px #0e0c2233)}
@@ -134,12 +128,12 @@ function feedLinks(v: View): string {
 }
 
 /** The page's foot: what else can be done with the list, and where it all comes from. */
-function footer(pub: Published, v: View, weather: boolean): string {
+function footer(list: Edition, v: View, weather: boolean): string {
   const lang = v.lang;
   const zh = lang === "zh";
   const t = pick2(lang);
-  const sources = [...new Set(pub.events.map((e) => sourceName(e.sourceName, lang)))];
-  const g = vanParts(Date.parse(pub.generatedAt));
+  const { sources } = list;
+  const g = vanParts(Date.parse(list.at));
   const updated = `${shortDate(g.date, lang)} ${clock(`${g.date}T${two(g.hour)}:${two(g.minute)}`, lang)}`;
   const osm = '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>';
   return (
@@ -147,7 +141,10 @@ function footer(pub: Published, v: View, weather: boolean): string {
     `<a href="/go/submit?lang=${lang}">${I.TICKET}<span>${t("清单上没有的活动，告诉我们", "Know one that isn't here? Send it in")}</span>${I.MORE}</a>${feedLinks(v)}` +
     `<button type="button" class="install" hidden>${I.PHONE}<span>${t("装到手机桌面，像 App 一样打开", "Add it to your home screen")}</span>${I.MORE}</button></div>` +
     `<p>${zh ? `每天早上 6 点更新，上次 ${updated}。时间、地点和票价以主办方的页面为准。` : `Updated every morning at 6, last ${updated}. Check the organiser's page for the latest times, places and prices.`}</p>` +
-    `<p>${sources.length ? (zh ? `活动来自 ${sources.map(esc).join("、")}。` : `Events from ${sources.map(esc).join(", ")}. `) : ""}${weather ? (zh ? `天气来自 <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>。` : `Weather by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>. `) : ""}` +
+    (sources.length
+      ? `<details class="from"><summary>${zh ? `活动来自 ${sources.length} 个来源` : `Events from ${sources.length} sources`}${I.MORE}</summary><p>${sources.map(esc).join(zh ? "、" : ", ")}</p></details>`
+      : "") +
+    `<p>${weather ? (zh ? `天气来自<a href="https://www.met.no/en" target="_blank" rel="noopener noreferrer">挪威气象局 MET Norway</a>。` : `Weather by <a href="https://www.met.no/en" target="_blank" rel="noopener noreferrer">MET Norway</a>. `) : ""}` +
     `${zh ? `地图 © ${osm} 贡献者；地点由 OpenStreetMap 和 BC Address Geocoder 查到（含 Open Government Licence – British Columbia 授权的信息），可能有偏差，以主办方写的地址为准。` : `Map © ${osm} contributors; places found with OpenStreetMap and the BC Address Geocoder (contains information licensed under the Open Government Licence – British Columbia) may be off, so go by the organiser's address.`}</p>` +
     `<p><a href="https://changle.ca/">changle.ca</a></p></footer>`
   );
@@ -161,7 +158,7 @@ interface Options {
 }
 
 /** The page: the stage, the deck, the kinds, the list, and a sheet over it when the address asks for one. */
-function app(pub: Published, w: World, v: View, open: string, o: Options, sheet: string, head: Head, at?: { day: string; h: number; s: string }): string {
+function app(list: Listed, w: World, v: View, open: string, o: Options, sheet: string, head: Head, at?: { day: string; h: number; s: string }): string {
   const lang = w.lang;
   const t = pick2(lang);
   const { shown, deck, at: i } = scene(w, v, at?.s);
@@ -177,18 +174,18 @@ function app(pub: Published, w: World, v: View, open: string, o: Options, sheet:
   const tickets = deckHtml(deck, w, i, v, shown, open);
   const late = open !== w.first && v.day === open && !v.weekend;
   // the runs stopped: say so, rather than show an old list as today's
-  const stale = pub.runId < addDays(w.today, -1);
+  const stale = list.runId < addDays(w.today, -1);
   const notes =
-    (stale ? `<p class="note">${t(`这几天没有更新，下面是 ${shortDate(pub.runId, lang)} 抓到的，有些活动可能变了。`, `No update for a few days: this is what was found on ${shortDate(pub.runId, lang)}, and some events may have changed.`)}</p>` : "") +
+    (stale ? `<p class="note">${t(`这几天没有更新，下面是 ${shortDate(list.runId, lang)} 抓到的，有些活动可能变了。`, `No update for a few days: this is what was found on ${shortDate(list.runId, lang)}, and some events may have changed.`)}</p>` : "") +
     (late && w.now.slice(11, 13) >= "20" ? `<p class="note late">${t("今晚差不多了，先给你看明天的。", "Tonight's nearly done, so here's tomorrow.")}</p>` : "");
   const body =
-    `<header class="top"><a class="round" href="/tools" aria-label="${t("回工具", "Back to tools")}">${I.BACK}</a>${whenNav(v, w, open)}<a class="round lang" href="${esc(other)}" data-lang="${lang === "zh" ? "en" : "zh"}" lang="${lang === "zh" ? "en" : "zh-CN"}" aria-label="${lang === "zh" ? "EN, English" : "中文"}">${lang === "zh" ? "EN" : "中"}</a></header>` +
+    `<header class="top"><a class="hall" href="/tools" aria-label="${t("回大厅", "Back to changle.ca's home page")}">${I.HOME}<span>${t("大厅", "Home")}</span></a>${whenNav(v, w, open)}<a class="round lang" href="${esc(other)}" data-lang="${lang === "zh" ? "en" : "zh"}" lang="${lang === "zh" ? "en" : "zh-CN"}" aria-label="${lang === "zh" ? "EN, English" : "中文"}">${lang === "zh" ? "EN" : "中"}</a></header>` +
     `<main class="two"><h1 class="vh">${t("玩什么 · 大温这两周去哪玩", "What's On · Greater Vancouver")}</h1><div class="left"><div class="stage" role="img" style="--on-sky:var(--${lightWords(h) ? "moon" : "night"})" aria-label="${t("转盘上的温哥华：转一转，看一天里几点有什么", "Vancouver on a turntable: turn it to see what's on by the hour")}">` +
     `<div class="sky"><div class="sky-in" style="background:${skyCss(h, dull)}"><div class="stars"${isNight(h) ? ' style="opacity:1"' : ""}></div></div></div>` +
     `<div class="table"><img class="still" src="${still}" width="1320" height="924" alt="" fetchpriority="high" decoding="async"></div>${hourHtml(w, v, hour, live)}</div>` +
     `<section class="deck" aria-label="${t("先看这几个", "Start with these")}"${tickets ? "" : " hidden"}><ol data-at="${i}">${tickets}</ol>${i ? `<script>${TO_IT}</script>` : ""}</section></div>` +
     `<div class="right"><section class="want wrap${v.cat || v.price ? " on" : ""}">${notes ? `<div class="notes">${notes}</div>` : ""}<h2>${t("想玩什么？", "In the mood for…")}</h2><ul>${wantHtml(v, w, open)}</ul><div class="pills">${moreHtml(v, w, open)}</div></section>` +
-    `<section class="list wrap" id="list">${listHtml(v, w, shown, open)}</section><div class="wrap">${footer(pub, v, !!o.weather)}</div></div></main>${dockHtml(v, w, open)}${sheet}` +
+    `<section class="list wrap" id="list">${listHtml(v, w, shown, open)}</section><div class="wrap">${footer(editionIn(list, lang), v, !!o.weather)}</div></div></main>${dockHtml(v, w, open)}${sheet}` +
     // where the pill's "选日子" and "哪一带" go without script; with it they open as sheets
     `<noscript><section class="wrap" id="days">${dayLinks(v, w, open)}</section><section class="wrap" id="areas">${areaList(v, w, open)}</section></noscript>`;
   return documentOf({ lang, body, head, world: w, view: v, open, hour: h, dull, first: still });
@@ -201,9 +198,9 @@ const notYet = (lang: Lang) => {
 };
 
 /** /go/: the page for the published events (null before the first run), a query and a language. */
-export function renderPage(pub: Published | null, params: URLSearchParams, lang: Lang, now = Date.now(), weather: Weather | null = null): string {
-  if (!pub) return notYet(lang);
-  const w = worldOf(pub, lang, now, weather);
+export function renderPage(list: Listed | null, params: URLSearchParams, lang: Lang, now = Date.now(), weather: Weather | null = null): string {
+  if (!list) return notYet(lang);
+  const w = worldOf(list, lang, now, weather);
   const open = openDay(w);
   const v = readView(params, w, open);
   const zh = lang === "zh";
@@ -215,7 +212,7 @@ export function renderPage(pub: Published | null, params: URLSearchParams, lang:
     const address = (l: Lang) => `${base}${v.weekend ? "&" : "?"}lang=${l}`;
     const wk = weekendOf(w.today, w.to).days;
     const dates = wk.length ? (zh ? `${shortDate(wk[0], lang)}${wk.length > 1 ? `–${+wk[wk.length - 1].slice(8, 10)}日` : ""}` : `${shortDate(wk[0], lang)}${wk.length > 1 ? `–${shortDate(wk[wk.length - 1], lang)}` : ""}`) : "";
-    const n = v.weekend ? w.evs.filter(inView(w, v)).filter((e) => dayOf(e.a) >= (wk[0] ?? "")).length : pub.events.length;
+    const n = v.weekend ? w.evs.filter(inView(w, v)).filter((e) => dayOf(e.a) >= (wk[0] ?? "")).length : w.evs.length;
     Object.assign(head, {
       index: true,
       url: address(lang),
@@ -229,7 +226,7 @@ export function renderPage(pub: Published | null, params: URLSearchParams, lang:
     } satisfies Head);
   }
   const sheet = v.q ? openSheet("s-find", findHtml(v.q, w), href(v, { q: null }, open), lang, true) : "";
-  return app(pub, w, v, open, { params, lang, now, weather }, sheet, head);
+  return app(list, w, v, open, { params, lang, now, weather }, sheet, head);
 }
 
 /** What's behind an event's or a list's sheet: its day (today when it began before). */
@@ -246,21 +243,21 @@ const hourOf = (e: Ev, day: string) => (e.k || dayOf(e.a) < day ? 13 : +e.a.slic
  * in a chat app (Open Graph). An event no longer listed (over, or changed at its source) gets a 404
  * that says so, over what's on now.
  */
-export function renderEventPage(pub: Published | null, slug: string, lang: Lang, now = Date.now(), weather: Weather | null = null): { status: number; html: string } {
-  if (!pub) return { status: 404, html: notYet(lang) };
-  const w = worldOf(pub, lang, now, weather);
+export function renderEventPage(list: Listed | null, slug: string, lang: Lang, now = Date.now(), weather: Weather | null = null): { status: number; html: string } {
+  if (!list) return { status: 404, html: notYet(lang) };
+  const w = worldOf(list, lang, now, weather);
   const open = openDay(w);
   const t = pick2(lang);
   const e = w.evs.find((x) => x.s === slug && dayOf(x.b ?? x.a) >= w.first);
   const { v, day } = behind(w, e, open);
   const o = { params: new URLSearchParams(), lang, now, weather };
   const close = href(v, {}, open);
-  if (!e) return { status: 404, html: app(pub, w, v, open, o, openSheet("s-one", goneHtml(t("这个活动已经结束了，或者主办方改了它的信息。", "This event is over, or its organiser changed it."), close, lang), close, lang), { title: t("找不到这个活动 · 玩什么", "Event not found · What's On") }) };
+  if (!e) return { status: 404, html: app(list, w, v, open, o, openSheet("s-one", goneHtml(t("这个活动已经结束了，或者主办方改了它的信息。", "This event is over, or its organiser changed it."), close, lang), close, lang), { title: t("找不到这个活动 · 玩什么", "Event not found · What's On") }) };
   const { big } = whenOf(e, day, lang);
   const description = [`${brief(day, lang)} ${WEEKDAY[lang][weekday(day)]} ${big}`.trim(), placeOf(e, lang), e.x].filter(Boolean).join(" · ");
   const picture = e.h ?? e.g ?? null;
   const head: Head = { title: `${e.t} · ${t("玩什么", "What's On")}`, description, url: `https://changle.ca/go/e/${slug}`, image: picture ? webUrl(picture) : null };
-  const page = app(pub, w, v, open, o, openSheet("s-one", eventHtml(e, day, w, 2), close, lang), head, { day, h: hourOf(e, day), s: e.s });
+  const page = app(list, w, v, open, o, openSheet("s-one", eventHtml(e, day, w, 2), close, lang), head, { day, h: hourOf(e, day), s: e.s });
   return { status: 200, html: page };
 }
 
@@ -270,9 +267,9 @@ export function renderEventPage(pub: Published | null, slug: string, lang: Lang,
  * phone's calendar; the first picture and names are a chat app's link preview. All of them gone from
  * the list: a 404 that says so, over what's on now.
  */
-export function renderPlan(pub: Published | null, slugs: string[], lang: Lang, now = Date.now(), weather: Weather | null = null): { status: number; html: string } {
-  if (!pub) return { status: 404, html: notYet(lang) };
-  const w = worldOf(pub, lang, now, weather);
+export function renderPlan(list: Listed | null, slugs: string[], lang: Lang, now = Date.now(), weather: Weather | null = null): { status: number; html: string } {
+  if (!list) return { status: 404, html: notYet(lang) };
+  const w = worldOf(list, lang, now, weather);
   const open = openDay(w);
   const zh = lang === "zh";
   const t = pick2(lang);
@@ -282,7 +279,7 @@ export function renderPlan(pub: Published | null, slugs: string[], lang: Lang, n
   const o = { params: new URLSearchParams(), lang, now, weather };
   const { v, day } = behind(w, found[0], open);
   const close = href(v, {}, open);
-  if (!found.length) return { status: 404, html: app(pub, w, v, open, o, openSheet("s-plan", goneHtml(t("这份票夹里的活动都已经结束了。", "Everything in this list is over."), close, lang), close, lang), { title: t("票夹过期了 · 玩什么", "List over · What's On") }) };
+  if (!found.length) return { status: 404, html: app(list, w, v, open, o, openSheet("s-plan", goneHtml(t("这份票夹里的活动都已经结束了。", "Everything in this list is over."), close, lang), close, lang), { title: t("票夹过期了 · 玩什么", "List over · What's On") }) };
   const title = zh ? `朋友约你去这 ${found.length} 场` : `${found.length} ${found.length === 1 ? "thing" : "things"} to go to together`;
   const inner =
     `<h2 class="panel-h">${esc(title)}</h2><ol class="stubs">${found.map((e) => stubHtml(e, on(e), w, false)).join("")}</ol>` +
@@ -296,7 +293,7 @@ export function renderPlan(pub: Published | null, slugs: string[], lang: Lang, n
     url: `https://changle.ca/go/s/${slugs.join(",")}`,
     image: picture,
   };
-  return { status: 200, html: app(pub, w, v, open, o, openSheet("s-plan", inner, close, lang), head, { day, h: hourOf(found[0], day), s: found[0].s }) };
+  return { status: 200, html: app(list, w, v, open, o, openSheet("s-plan", inner, close, lang), head, { day, h: hourOf(found[0], day), s: found[0].s }) };
 }
 
 /**

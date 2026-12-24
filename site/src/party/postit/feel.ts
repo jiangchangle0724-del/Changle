@@ -2,9 +2,10 @@
  * How 额头便利贴 sounds and feels in the hand: the paper's own noises, made in the browser like the
  * rest of the party's sounds (lib/sfx.ts), and the buzzes that go with them.
  *
- * Buzzing: Android phones buzz to a pattern (lib/sfx.ts haptic). iPhones' browsers can't buzz at
- * all; the one tick they give is a switch being flicked, and only while a finger is on the screen,
- * so on an iPhone a tap on one of this game's buttons ticks (tick) and the rest stays silent.
+ * Buzzing: an Android phone buzzes to a pattern (lib/sfx.ts haptic). An iPhone gives a page no buzz,
+ * only the tick of a switch that a finger flips (lib/tick): so every button of the game has a <Tick />
+ * in it, and paper pulled by hand ticks as it gives (feelOn). A nod or the clock, with no finger on the
+ * screen, stay silent in the hand there.
  */
 import { bus, burst, midiHz, note, tone } from "../../lib/audio/engine";
 import { haptic } from "../../lib/sfx";
@@ -37,6 +38,12 @@ export const paper = {
     if (!b) return;
     burst(b, { dur: 0.045, attack: 0.004, type: "bandpass", f: way > 0 ? 1500 : 2100, f2: way > 0 ? 2400 : 1300, q: 1.1, peak: 0.055, wet: 0.08 });
     tone(b, { f: 190, f2: 130, glide: 0.03, peak: 0.035, attack: 0.001, decay: 0.04, wet: 0.06 });
+  },
+  /** A bit of the glue letting go, as a sheet is pulled by hand: `far` 0 to 1, tighter the nearer it is to coming off. */
+  give(far: number) {
+    const b = bus();
+    if (!b) return;
+    burst(b, { dur: 0.004, decay: 0.014, type: "bandpass", f: vary(1500 + far * 2600, 0.15), q: 1.8, peak: 0.035 + far * 0.03, wet: 0.05 });
   },
   /** A note pressed on: a soft thump with a crisp edge. */
   stick() {
@@ -83,36 +90,8 @@ export const BUZZ = {
   land: 7,
 } as const;
 
-const IOS = typeof navigator !== "undefined" && /iP(hone|ad|od)/.test(navigator.userAgent) && !("vibrate" in navigator);
-let flicker: HTMLLabelElement | null = null;
+/** A buzz to the pattern, where the phone can. */
+export const buzz = (pattern: number | readonly number[]) => haptic(typeof pattern === "number" ? pattern : [...pattern]);
 
-/**
- * A buzz to the pattern where the phone can (Android). On an iPhone, the switch's own tick instead:
- * Safari ticks for a switch flicked while a finger is on the screen, and for nothing else, so there
- * it only answers taps (a nod or the clock stay silent in the hand).
- */
-export function buzz(pattern: number | readonly number[]) {
-  if (!IOS) return haptic(typeof pattern === "number" ? pattern : [...pattern]);
-  try {
-    if (!flicker) {
-      flicker = document.createElement("label");
-      flicker.setAttribute("aria-hidden", "true");
-      flicker.className = "pi-flicker";
-      const input = document.createElement("input");
-      input.type = "checkbox";
-      input.setAttribute("switch", "");
-      input.tabIndex = -1;
-      flicker.append(input);
-      document.body.append(flicker);
-    }
-    const was = document.activeElement as HTMLElement | null;
-    flicker.click();
-    // (the switch must not keep the focus: the keyboard, or the button, keep it)
-    if (was && document.activeElement !== was) was.focus({ preventScroll: true });
-  } catch {
-    /* no tick on this phone */
-  }
-}
-
-/** A light tick for a tap on one of the game's buttons. */
+/** A light buzz for a tap on one of the game's buttons (what an iPhone feels is the <Tick /> inside it). */
 export const tick = () => buzz(BUZZ.tick);

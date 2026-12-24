@@ -3,6 +3,7 @@
 // reduced motion it isn't drawn (the numbers, the cards and the log still say everything).
 import { useEffect, useRef, useState } from "preact/hooks";
 import { BOARD, JOURNEY_CARDS, POSTCARDS, houseCostAt, priceOf, type GameEvent, type GameState } from "../../engine";
+import { footMs } from "../../room/beats";
 import type { FeedItem, RoomView } from "../../room/protocol";
 import { Dice } from "../art/dice";
 import { BUZZ, buzz } from "../controls";
@@ -254,9 +255,12 @@ interface Notes {
   amount: number;
   /** When it sets off after the others of its moment (ms). */
   delay: number;
-  /** Which ends float the amount off: a phone's wallet counts its own (Cash). */
+  /** Which ends float the amount off: a team's, not the bank's; and a phone's wallet counts its own (Cash). */
   outLabel: boolean;
   inLabel: boolean;
+  /** Whose each end is (-1: the bank's): an amount stays with its team (`followAmounts`). */
+  outSeat: number;
+  inSeat: number;
   /** How far down each end's amount is moved (px), off another one at the same spot (`stackLabels`). */
   outDy?: number;
   inDy?: number;
@@ -278,6 +282,46 @@ function stackLabels(add: Notes[]) {
     if (c.outLabel) c.outDy = place(c.x0, c.y0);
     if (c.inLabel) c.inDy = place(c.x1, c.y1);
   }
+}
+
+/** The board the money crosses: a phone's, or the big screen's. */
+const boardOf = (phone: boolean) => document.querySelector<SVGSVGElement>(phone ? ".stage .roundboard" : ".tv-board .roundboard");
+/** The middle of something on the page (px on screen), or null when it isn't there. */
+function middle(el: Element | null | undefined): [number, number] | null {
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  return r.width || r.height ? [r.left + r.width / 2, r.top + r.height / 2] : null;
+}
+/** Where a team's token stands on screen; the bank is the middle of the board. (A team gone broke: where
+ * its token lies, fallen over, art/RoundBoard.tsx.) */
+const standsAt = (board: SVGSVGElement, seat: number): [number, number] =>
+  middle(seat >= 0 ? (board.querySelector(`[data-seat="${seat}"]`) ?? board.querySelector(`[data-fallen="${seat}"]`)) : null) ??
+  middle(board.querySelector(".rim")) ??
+  middle(board)!;
+/** On screen: an end off the edge, a token the map has scrolled away, comes in from the edge. */
+const onScreen = ([x, y]: [number, number]): [number, number] => [Math.min(innerWidth - 18, Math.max(18, x)), Math.min(innerHeight - 18, Math.max(18, y))];
+
+/**
+ * An amount floats off its team for two seconds and more, and the game doesn't wait for it: the table
+ * turns to the next team, or the team just paid sets off itself. Until they're gone the amounts go
+ * along, each with its own team. Returns what stops it.
+ */
+function followAmounts(box: HTMLElement, phone: boolean): () => void {
+  let frame = 0;
+  const step = () => {
+    frame = requestAnimationFrame(step);
+    const board = boardOf(phone);
+    if (!board) return;
+    // (every place read first, then every amount moved: one layout a frame)
+    const amounts = [...box.querySelectorAll<HTMLElement>(".money-amount")];
+    const at = new Map(amounts.map((el) => [el.dataset.seat!, onScreen(standsAt(board, Number(el.dataset.seat)))]));
+    for (const el of amounts) {
+      const [x, y] = at.get(el.dataset.seat!)!;
+      el.style.translate = `${(x - Number(el.dataset.x)).toFixed(1)}px ${(y - Number(el.dataset.y)).toFixed(1)}px`;
+    }
+  };
+  frame = requestAnimationFrame(step);
+  return () => cancelAnimationFrame(frame);
 }
 
 /**
@@ -403,10 +447,10 @@ export function moneyOf(e: GameEvent): { from: number; to: number; amount: numbe
  * the sum is paid in (notesFor), fluttering as paper does, with a riffle: on the big screen, every
  * payment (a deal's both ways). With the 3D board up the same payments cross the table as coins, from
  * traveler to traveler (world3d/coins.ts), and the big screen's notes stay away: the amounts still
- * float off at each end, and the till rings as the coins land. On a phone (`phone`), the money in and out of its own team, the bank's too,
- * flies into its wallet (the cash in the top bar) or out of it, to or from the token, the space (a
- * city bought, a building, the salary's corner) or the middle of the board; the cash counts as the
- * notes get there (`wallet`, Cash). */
+ * float off each team and go along with it (`followAmounts`), and the till rings as the coins land. On a
+ * phone (`phone`), the money in and out of its own team, the bank's too, flies into its wallet (the cash
+ * in the top bar) or out of it, to or from the token, the space (a city bought, a building, the salary's
+ * corner) or the middle of the board; the cash counts as the notes get there (`wallet`, Cash). */
 export function MoneyFx({ v, phone, after }: { v: RoomView; phone?: boolean; after?: number }) {
   const seen = useRef(v.feed[v.feed.length - 1]?.id ?? 0);
   const timers = useRef<number[]>([]);
@@ -427,13 +471,13 @@ export function MoneyFx({ v, phone, after }: { v: RoomView; phone?: boolean; aft
     if (reducedMotion()) return;
     // Back from a dropped connection, the payments missed meanwhile don't all fly at once.
     const fresh = news.filter((f) => serverNow() - f.at < 4000);
-    // Wait for the token to walk the short way round (RoundBoard: 220 ms + 120 ms a space, at most 1.8 s).
+    // Wait for the token to walk the short way round (RoundBoard, at a ride's own pace).
     let walk = 0;
     for (const f of fresh) {
       if (f.t !== "game" || f.e.t !== "move") continue;
       const n = BOARD.length;
       const d = (((f.e.to - f.e.from) % n) + n) % n;
-      walk = Math.max(walk, Math.min(1800, 220 + 120 * Math.min(d, n - d)));
+      walk = Math.max(walk, footMs(Math.min(d, n - d)));
     }
     const moves = phone
       ? []
@@ -452,41 +496,45 @@ export function MoneyFx({ v, phone, after }: { v: RoomView; phone?: boolean; aft
     if (purseOn && batch) batch.at = performance.now() + wait + Math.min(...purse.map((m, i) => i * NEXT_MS + (m.dir > 0 ? LANDS_MS : 0)));
     timers.current.push(
       window.setTimeout(() => {
-        const board = document.querySelector<SVGSVGElement>(phone ? ".stage .roundboard" : ".tv-board .roundboard");
+        const board = boardOf(!!phone);
         if (!board) return;
-        const mid = (el: Element | null | undefined): [number, number] | null => {
-          if (!el) return null;
-          const r = el.getBoundingClientRect();
-          return r.width || r.height ? [r.left + r.width / 2, r.top + r.height / 2] : null;
-        };
-        // (on screen: an end off the edge, a token the map has scrolled away, comes in from the edge)
-        const inView = ([x, y]: [number, number]): [number, number] => [Math.min(innerWidth - 18, Math.max(18, x)), Math.min(innerHeight - 18, Math.max(18, y))];
-        // (a team gone broke: where its token lies, fallen over: art/RoundBoard.tsx)
-        const where = (seat: number) =>
-          mid(seat >= 0 ? (board.querySelector(`[data-seat="${seat}"]`) ?? board.querySelector(`[data-fallen="${seat}"]`)) : null) ?? mid(board.querySelector(".rim")) ?? mid(board)!;
         const endOf = (end: End): [number, number] => {
-          if ("seat" in end) return inView(where(end.seat));
-          if ("bank" in end) return inView(where(-1));
+          if ("seat" in end) return onScreen(standsAt(board, end.seat));
+          if ("bank" in end) return onScreen(standsAt(board, -1));
           // (a city of the phone's own in its open 我的 list: its row; otherwise its space on the board)
           const lot = document.querySelector(`.p-mine .lot[data-at="${end.at}"]`);
-          return inView(mid(lot) ?? mid(board.querySelector(`.sp[data-at="${end.at}"] .wedge`)) ?? where(-1));
+          return onScreen(middle(lot) ?? middle(board.querySelector(`.sp[data-at="${end.at}"] .wedge`)) ?? standsAt(board, -1));
         };
         // (coins on the board: no notes over them, token to token is the coins' own way)
         const coins = realCoins();
         const add: Notes[] = moves.map((m) => {
-          const [x0, y0] = where(m.from);
-          const [x1, y1] = where(m.to);
-          return { id: m.id, x0, y0, x1, y1, bills: coins ? [] : notesFor(m.amount), amount: m.amount, delay: 0, outLabel: true, inLabel: true };
+          const [x0, y0] = onScreen(standsAt(board, m.from));
+          const [x1, y1] = onScreen(standsAt(board, m.to));
+          return { id: m.id, x0, y0, x1, y1, bills: coins ? [] : notesFor(m.amount), amount: m.amount, delay: 0, outLabel: m.from >= 0, inLabel: m.to >= 0, outSeat: m.from, inSeat: m.to };
         });
         // (the till, as the first coins land: world3d/coins.ts AIR_S)
         if (coins && moves.length) timers.current.push(window.setTimeout(() => sfx.coin(), 600));
-        const purse0 = purseOn ? mid(document.querySelector(".top .cash-tick")) : null;
+        const purse0 = purseOn ? middle(document.querySelector(".top .cash-tick")) : null;
         if (purse0)
           purse.forEach((m, i) => {
             const [bx, by] = endOf(m.end);
             const team = "seat" in m.end;
+            const seat = "seat" in m.end ? m.end.seat : -1;
             const [x0, y0, x1, y1] = m.dir > 0 ? [bx, by, ...purse0] : [...purse0, bx, by];
-            add.push({ id: Date.now() * 10 + i, x0, y0, x1, y1, bills: notesFor(m.amount), amount: m.amount, delay: i * NEXT_MS, outLabel: m.dir > 0 && team, inLabel: m.dir < 0 && team });
+            add.push({
+              id: Date.now() * 10 + i,
+              x0,
+              y0,
+              x1,
+              y1,
+              bills: notesFor(m.amount),
+              amount: m.amount,
+              delay: i * NEXT_MS,
+              outLabel: m.dir > 0 && team,
+              inLabel: m.dir < 0 && team,
+              outSeat: seat,
+              inSeat: seat,
+            });
           });
         if (!add.length) return;
         stackLabels(add);
@@ -498,9 +546,11 @@ export function MoneyFx({ v, phone, after }: { v: RoomView; phone?: boolean; aft
       }, wait),
     );
   }, [v.feed[v.feed.length - 1]?.id]);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => (flights.length && box.current ? followAmounts(box.current, !!phone) : undefined), [flights.length > 0]);
   if (!flights.length) return null;
   return (
-    <div class="money-fx" aria-hidden="true">
+    <div class="money-fx" aria-hidden="true" ref={box}>
       {flights.map((c) => (
         <div key={c.id}>
           {c.bills.map((bill, i) => (
@@ -518,12 +568,24 @@ export function MoneyFx({ v, phone, after }: { v: RoomView; phone?: boolean; aft
             </span>
           ))}
           {c.outLabel && (
-            <span class="money-amount out num" style={{ left: `${c.x0}px`, top: `${c.y0 + (c.outDy ?? 0)}px`, animationDelay: `${c.delay}ms` }}>
+            <span
+              class="money-amount out num"
+              data-seat={c.outSeat}
+              data-x={c.x0}
+              data-y={c.y0}
+              style={{ left: `${c.x0}px`, top: `${c.y0 + (c.outDy ?? 0)}px`, animationDelay: `${c.delay}ms` }}
+            >
               −{money(c.amount)}
             </span>
           )}
           {c.inLabel && (
-            <span class="money-amount in num" style={{ left: `${c.x1}px`, top: `${c.y1 + (c.inDy ?? 0)}px`, animationDelay: `${c.delay + 750}ms` }}>
+            <span
+              class="money-amount in num"
+              data-seat={c.inSeat}
+              data-x={c.x1}
+              data-y={c.y1}
+              style={{ left: `${c.x1}px`, top: `${c.y1 + (c.inDy ?? 0)}px`, animationDelay: `${c.delay + 750}ms` }}
+            >
               +{money(c.amount)}
             </span>
           )}

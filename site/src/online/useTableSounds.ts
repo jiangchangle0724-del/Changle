@@ -18,7 +18,13 @@ export function useTableSounds() {
         sfx.reaction(e.r, e.pid === me ? 1 : 0.75);
         return;
       case "join":
-        if (e.pid !== me) sfx.join();
+        if (e.pid === me) return;
+        if (room?.game) sfx.join();
+        else sfx.sit(room?.seats.length ?? 1);
+        return;
+      case "poke":
+        sfx.boop(e.pid === me || e.by === me ? 1 : 0.55);
+        if (e.pid === me) haptic([14, 40, 14]);
         return;
       case "left":
         if (e.pid !== me) sfx.leave();
@@ -30,6 +36,8 @@ export function useTableSounds() {
         }
         return;
       case "drank":
+        // (七八九: everybody has heard it go down already)
+        if (room?.game?.id === "dice") return;
         sfx.gulps(e.pid === me ? 3 : 2, e.pid === me ? 0.9 : 0.5);
         return;
       case "fx":
@@ -72,18 +80,6 @@ export function useTableSounds() {
         // after the stamp has landed on the one who called
         window.setTimeout(() => playPower("buddy"), 1400);
         return;
-      case "dice": {
-        sfx.dice(0.95, mine ? 1 : 0.8);
-        const [a, b] = e.data ?? [0, 0];
-        const sum = a + b;
-        window.setTimeout(() => {
-          if (a === 1 && b === 1) sfx.gong("small");
-          else if (sum === 7) sfx.pour(0.6);
-          else if (sum === 8 || sum === 9) sfx.drum();
-          else sfx.settle();
-        }, 980);
-        return;
-      }
       case "reveal":
         sfx.reveal();
         return;

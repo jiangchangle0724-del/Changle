@@ -5,11 +5,13 @@
 import type { T } from "../i18n";
 import type { House, Rank, Suit } from "../data/rogue13";
 import type { Cat } from "../data/prompts";
+import type { Words } from "../data/undercover";
 import type { DanmuLine } from "./dj/danmu";
 import type { FirstSong } from "./dj/midnight";
 import type { Plan } from "./dj/plan";
 import type { CrateSong, DeckState, DjPhase, Mix, Source, SongReq, StyleId, Track } from "./dj/types";
 import type { LcColor, LcPending } from "./lastcard/cards";
+import type { BestLine, How, TitleId } from "./punchline";
 import type { StraightFaceView } from "./straightface/types";
 import type { Hat } from "./looks";
 
@@ -44,10 +46,6 @@ export type GameId =
 /**
  * Every game, in the same spectrum order as the front door's board. New games that aren't on the
  * board yet go on the end (a table's `front` is an index into this list).
- *
- * `hangon` (抓紧了) has its table game ready (engine, phone and big screen, like 一起跳) but is not on
- * the list yet: its own page can't yet take over a room the table opened (`?room=CODE`, asked of the
- * hang-on chat in docs/briefs/hang-on.md). Once it can, it goes on the end here.
  */
 export const ONLINE_GAMES: GameId[] = ["truth", "rogue", "trip", "superlatives", "king", "drama", "postit", "limbo", "prompts", "euchre", "dice", "freeze", "wheel", "undercover", "tune", "punchline", "draw", "dj", "hide", "lastcard", "straightface", "dance", "hangon"];
 export const ONLINE_MIN: Record<GameId, number> = {
@@ -98,6 +96,7 @@ export type Fx =
   | "trouble"
   | "buddy"
   | "dice"
+  | "sip"
   | "reveal"
   | "correct"
   | "crown"
@@ -121,6 +120,10 @@ export type Fx =
   | "drop"
   | "ask"
   | "req"
+  /** 最佳称号: how far the presenter has the card out of its envelope (data [0 to 100]) */
+  | "pull"
+  /** 最佳称号: the house throws something at the stage (data [kind]) */
+  | "throw"
   /** 打碟's DJ 配歌: a player had the DJ pick tonight's list */
   | "plan"
   | "pad"
@@ -136,7 +139,9 @@ export type Fx =
 
 /** `say`: the penalty itself when the game names it ("15 push-ups"), shown instead of the drink. */
 /** `times`: with the table's own penalty, how many times it's done (7-8-9's pot); none is once ("two" is twice). */
-export type PenaltyEvent = { k: "penalty"; id: string; who: string[]; kind: PenaltyKind; note?: T; buddy?: string; say?: T; times?: number };
+/** `quiet`: the game says it on its own screen (猜歌名's sip, song after song): counted, no stamp over what's on. */
+/** `much`: how much of it, under the big word (七八九: 喝一半，约 2 口); `glass`: the glass it is drunk from, before and after. */
+export type PenaltyEvent = { k: "penalty"; id: string; who: string[]; kind: PenaltyKind; note?: T; buddy?: string; say?: T; times?: number; much?: T; glass?: [number, number]; quiet?: boolean };
 /**
  * How many times the table's own penalty is done: as the game says, else twice for two sips, once
  * otherwise. A forfeit the game names itself (`say`, Drama's "10 squats") is done once.
@@ -144,12 +149,26 @@ export type PenaltyEvent = { k: "penalty"; id: string; who: string[]; kind: Pena
 export function timesOf(p: { kind: PenaltyKind; times?: number; say?: unknown }): number {
   return p.times ?? (p.kind === "two" && !p.say ? 2 : 1);
 }
+/** What the table sets fireworks off for (online/fire): somebody's birthday, good news, thanks, a new face, a toast, or the season. */
+export const FIRE_SAYS = ["birthday", "congrats", "thanks", "welcome", "toast", "xmas", "newyear"] as const;
+export type FireSay = (typeof FIRE_SAYS)[number];
+/** From the tap to the first rocket: the show's own file and pictures come in that time, and everyone counts down. */
+export const FIRE_IN_MS = 4200;
+/** One show at a time, and a breath after it. */
+export const FIRE_AGAIN_MS = 25_000;
+
 export type RoomEvent =
   | PenaltyEvent
   | { k: "drank"; pid: string; pen: string }
   | { k: "react"; pid: string; r: Reaction }
+  /** 放烟花: over every screen at the table, from `at` (server time), for `pid` or for everyone */
+  | { k: "fire"; by: string; say: FireSay; at: number; pid?: string; /** 跨年, 除夕: `at` is that midnight (shared/dj/midnight.ts names it), and the last ten seconds are counted out */ eve?: string }
+  /** `pid`'s finger on the sky: a rocket of theirs goes up there (shares of the screen, from the top left) */
+  | { k: "spark"; pid: string; x: number; y: number }
   /** 拍一拍: `by` tapped `pid` on the head */
   | { k: "poke"; by: string; pid: string }
+  /** `pid` has 叫人 open on their phone, or has closed it */
+  | { k: "call"; pid: string; on: boolean }
   /** the host's hand on the lazy Susan: the game nearest the front, how far past it the table is (dishes) and how fast it turns (dishes a second) */
   | { k: "turn"; by: string; g: GameId; f: number; v: number }
   | { k: "spin"; scope: SpinScope; by: string; index: number; delta: number; duration: number }
@@ -188,6 +207,10 @@ export type RogueView = {
   order?: string[];
   /** whom the last deck landed on most: the crown is theirs for this one */
   kings?: string[];
+  /** 快局: this deck is half of one, two of every rank (rooms from before it: a whole one) */
+  quick?: boolean;
+  /** 国王杯: how many kings have poured into the cup this deck, one that is up included (data/rogue13.ts `cupNow` says what that leaves in it) */
+  cup?: number;
   /** `last`: who finished just before `speaker` (the word the judge may be reacting to) */
   garden: { kind: number; speaker: string; endsAt: number; said: number; last?: string } | null;
   /** `opens`: when the number may be tapped */
@@ -241,8 +264,15 @@ export type UndercoverView = {
   phase: "setup" | "word" | "talk" | "vote" | "guess" | "reveal" | "end";
   uc: number;
   blank: boolean;
-  /** 成人档: the host chose the grown-ups' words */
+  /** where the next deal's words come from; none from a rooms server before 2026-12-22, which only says whether it's 成人档 */
+  words?: Words;
   adult: boolean;
+  /** 自己出题: who has a pair written and waiting, and this phone's own (nobody sees anyone else's) */
+  own?: { wrote: string[]; mine: { civ: string; uc: string } | null } | null;
+  /** 自己出题: whose words this game is played with: the judge, who isn't in it */
+  judge?: string | null;
+  /** on the judge's phone only: who is who, and both words */
+  secret?: { roles: Record<string, UcRole>; civ: T; uc: T } | null;
   maxSide: number;
   round: number;
   inGame: string[];
@@ -295,6 +325,9 @@ export type DrawView = {
    * one character) and another letter.
    */
   hint: { zh: number; latin: number; en: string; step?: number; kind?: T | null; zhShown?: string | null } | null;
+  /** From halfway, for the players still guessing: pieces to tap in order instead of typing, and how many make the answer (none from an older server). */
+  bank?: { zh: string[]; en: string[]; zhN: number; enN: number };
+  /** The word: on the drawer's phone, on the phone of whoever has got it, and everywhere once the round is over. */
   word: T | null;
   /** `n`: each guess's own number, for the screens to tell guesses apart (none from a game begun on an older server).
    * `near`: a wrong guess that's nearly right, on the phones of the one who typed it and the drawer only. */
@@ -368,41 +401,76 @@ export type PromptsView = {
   mode: "never" | "likely";
   /** 分类 the cards come from (12-02; a room's view from before has none: every one but 辣) */
   packs?: Cat[];
+  /** 全家版 (12-22): a card costs a finger, and nobody drinks */
+  family?: boolean;
   phase: "draw" | "answer" | "reveal";
   reader: string;
+  /** who reads the next one: from the reveal, their one tap deals it (12-22) */
+  next?: string;
+  /** cards dealt this game, with the one that's out (12-22) */
+  n?: number;
   card: (T & { cat?: Cat }) | null;
+  /** the card that's out is one someone at the table wrote, or one the AI wrote for tonight; how many of those are still to come (12-22) */
+  own?: boolean;
+  ai?: boolean;
+  aiLeft?: number;
   /** 点名卡: the player the card names ({who} in its text); they sit it out */
   who?: string | null;
+  /** 加料卡 (12-22): two sips, or whoever hasn't (谁最有可能: the least likely); and whether they come at all */
+  twist?: "double" | "flip" | null;
+  twists?: boolean;
   endsAt: number;
   answered: string[];
   mine: boolean | string | null;
   /**
    * `only`: the one player who had done it, asked to tell the story (three or more answered);
    * `all`: every player had; `out`: who just folded their last finger (数手指), so the next card
-   * starts a new game.
+   * starts a new game; `drink`: who this one lands on (with 反转 not those who had); `act`: at a family
+   * table (data/prompts.ts, isFamily), the little act whoever is `out` does, null when the table has a
+   * penalty of its own for that.
    */
   result:
-    | (({ yes: string[]; counts: null; votes: null; top: null; only?: string | null; all?: boolean } | { yes: null; counts: Record<string, number>; votes: Record<string, string>; top: string[] }) & { out?: string[] })
+    | (({ yes: string[]; counts: null; votes: null; top: null; only?: string | null; all?: boolean } | { yes: null; counts: Record<string, number>; votes: Record<string, string>; top: string[] }) & { out?: string[]; drink?: string[]; act?: T | null })
     | null;
   left: number;
+  /** the table's own cards waiting, per game, and how many of them this phone wrote (12-22) */
+  slips?: { never: number; likely: number; mine: number };
   /** 数手指: how many each player started with (0: not counting) and how many each has folded */
   fingers?: 0 | 5 | 10;
   lost?: Record<string, number>;
   tally?: Record<string, PromptsTally>;
 };
 
-export type DiceOutcome = "seven" | "eight" | "nine" | "ones" | "safe";
+/** 七八九: `double` is any pair but the ones and the fours (the way round turns); `ones` is snake eyes */
+export type DiceOutcome = "seven" | "eight" | "nine" | "ones" | "double" | "safe";
+/** How the dice left the hand: which way and how hard (−100…100 across and away), over which spot of the bowl (none: a throw from the button), and the throw's own number. */
+export type DiceFling = { x: number; z: number; seed: number; from?: [number, number] };
 export type DiceView = {
   id: "dice";
   turn: string;
   level: number;
   /** With the table's own penalty the glass is a pot of it: how many times it holds (from 1). */
   pot: number;
-  phase: "roll" | "result" | "assign";
+  /** `pour`: a seven, and whoever threw it is pouring (or about to) */
+  phase: "roll" | "pour" | "result" | "assign";
   dice: [number, number];
   roll: number;
   rolledAt: number;
   outcome: DiceOutcome | null;
+  /* (what follows came with the table's real rules, 2026-12-22: a room from before has none of it) */
+  /** which way round it goes: 1 as they sit, −1 back */
+  dir?: 1 | -1;
+  /** the whole set of rules, or only 7, 8 and 9 */
+  full?: boolean;
+  /** how many times in a row whoever has the dice has just drunk */
+  again?: number;
+  /** pouring now: what the glass held, and since when */
+  pour?: { from: number; at: number } | null;
+  /** the last pour ran over */
+  over?: boolean;
+  fling?: DiceFling | null;
+  /** whoever throws after this one, if nothing gets in the way */
+  next?: string;
 };
 
 export type WheelSliceKind = "drink" | "safe" | "truth" | "dare" | "again" | "custom";
@@ -412,8 +480,8 @@ export type WheelView = {
   id: "wheel";
   turn: string;
   slices: WheelSliceView[];
-  /** fate: the disc has turned over to everyone's names, and a second spin picks one */
-  phase: "spin" | "spinning" | "result" | "pick" | "prompt" | "fate";
+  /** fate: the disc has turned over to everyone's names, and a second spin picks one. write: everyone is writing the next wheel, each on their own phone */
+  phase: "spin" | "spinning" | "result" | "pick" | "prompt" | "fate" | "write";
   result: number | null;
   revealAt: number;
   /** this spin, from which every phone works out the same turn (shared/wheelSpin.ts): where the disc was, how hard, and when (server time) */
@@ -430,16 +498,28 @@ export type WheelView = {
   promptKind: "truth" | "dare" | null;
   /** the truth and dare cards: 1 mild, 2 spicy (the host sets it) */
   heat: 1 | 2;
+  /** 大家来写: how many slices each person puts in, how many are in from whom, this phone's own (nobody else's words are told), and which ready-made ones needn't be offered again */
+  write?: { each: number; in: Record<string, number>; mine: WheelSliceView[]; taken: string[] } | null;
+  /** the wheel on is one the table wrote: which one (it counts up), 0 when it isn't */
+  wrote?: number;
+  /** whose slice it landed on */
+  by?: string | null;
+  /** this phone may put a new slice in: one of theirs has come up, or they sat down after the writing */
+  due?: "hit" | "late" | null;
+  /** tonight so far, for the picture of this wheel: how many spins, which slice came up most, how often, and who put it there */
+  night?: { spins: number; top: { i: number; n: number; by?: string } | null };
 };
 
+/** A title someone won: with how many votes, or (paranoia) the player who said it was them. */
+export type SuperAward = T & { n?: number; by?: string };
 export type SuperView = {
   id: "superlatives";
   /**
-   * setup: the host picks the packs, how many awards and the mode, then starts. The vote: vote,
-   * reveal. Paranoia (偷偷问): ask (the asker alone reads the title), dare (someone was named: they
+   * setup: the host picks the packs, how many awards and the mode, then starts. The vote: vote, open
+   * (one of the table pulls the winner out of the envelope), reveal. Paranoia (偷偷问): ask (the asker alone reads the title), dare (someone was named: they
    * pay a sip to see it, or pass), peek (they did or didn't). Then the ceremony.
    */
-  phase: "setup" | "vote" | "reveal" | "ceremony" | "ask" | "dare" | "peek";
+  phase: "setup" | "vote" | "open" | "reveal" | "ceremony" | "ask" | "dare" | "peek";
   round: number;
   total: number;
   /** the packs of titles in play (data/superlatives.ts PACKS); empty: every title */
@@ -461,17 +541,29 @@ export type SuperView = {
   stampAt: number;
   voted: string[];
   myVote: string | null;
+  /** (while the envelope is being opened: only on the presenter's own phone) */
   counts: Record<string, number> | null;
   winners: string[];
-  awards: Record<string, T[]>;
+  /** who opens the envelope: `g: { x: "pull", p }` as the card comes up (fx "pull" on every other screen), `{ x: "open" }` once it is out */
+  opener: string | null;
+  /** the host is in family mode: no 18+ pack, no titles about drinking */
+  family: boolean;
+  /** no voice reads the titles out (party/superlatives/host.ts); absent from an older server */
+  quiet?: boolean;
+  awards: Record<string, SuperAward[]>;
   /** how often each voter voted for the winner (the mind reader of the night, at the ceremony) */
   hits: Record<string, number>;
+  /** at the ceremony: every vote each of them got all night, and how many things each threw at the stage (`{ x: "throw", kind }`, fx "throw") */
+  nods: Record<string, number>;
+  threw: Record<string, number>;
   /** at the reveal: how many awards in a row this winner has taken (0 at a tie) */
   streak: number;
 };
 
 export type PunchAnswer = {
   text: string;
+  /** what it says in the other language, once somebody's phone has it (party/punchline/gloss.ts) */
+  gloss?: string;
   /** the rest is filled in at the result */
   by: string | null;
   votes: number | null;
@@ -501,6 +593,8 @@ export type PunchMatch = {
   sweep: number | null;
   /** one writer left it blank: the other took it without a vote */
   forfeit: boolean;
+  /** 开口说: nobody writes, they say it. How many have had the stage before the one on it now (all of them from the vote on); an answer's text is then whose it is, or the stock line they read out */
+  turn?: number;
 };
 export type PunchView = {
   id: "punchline";
@@ -524,9 +618,18 @@ export type PunchView = {
   before: Record<string, number>;
   winners: string[] | null;
   last: string[] | null;
+  /** at the end: the night's best lines, best first, and what every writer goes home with (absent from a server not yet updated) */
+  best?: BestLine[];
+  titles?: Record<string, TitleId>;
+  /** how this table plays it, the host's choice (absent on one phone, and from a server not yet updated) */
+  how?: How;
+  /** whose phone has the answers put into the other language (null: nobody's here can; absent on one phone, and from a server not yet updated) */
+  glosser?: string | null;
 };
 
 export type PostitReply = "yes" | "no" | "maybe";
+/** something a player has found out: their question (null: asked out loud), and how many said what. `id`: it came off a card (data/postitQuestions.ts) */
+export type PostitClue = { id?: string; q: T | null; yes: number; no: number; maybe: number };
 export type PostitView = {
   id: "postit";
   phase: "write" | "play" | "end";
@@ -546,9 +649,25 @@ export type PostitView = {
   pick?: string;
   asking: string | null;
   replies: Record<string, PostitReply>;
-  guess: { by: string; text: string; ok: boolean; at: number } | null;
+  /** `spoken`: said out loud and judged by the table (`text` is then the note's own word when right, empty when wrong) */
+  guess: { by: string; text: string; ok: boolean; at: number; spoken?: boolean } | null;
   solved: string[];
   tries: Record<string, number>;
+  // (a server not yet updated sends none of these: the phone then keeps to what it does send)
+  /** the question in both languages, when it came off a card or was asked out loud */
+  askingT?: T | null;
+  /** the card it came off (data/postitQuestions.ts) */
+  askingId?: string | null;
+  spoken?: boolean;
+  /** notes drawn with a finger, by whose forehead they are on; hidden as `notes` are */
+  inks?: Record<string, string>;
+  /** who wrote each note, once it has been guessed */
+  by?: Record<string, string>;
+  clues?: Record<string, PostitClue[]>;
+  /** a guess said out loud, waiting for the others to say right or wrong (`text`: typed, about a drawn note) */
+  claim?: { by: string; at: number; yes: string[]; no: string[]; text?: string } | null;
+  /** the table said no: when the turn moves on by itself (the server's clock) */
+  moveAt?: number | null;
 };
 
 export type FreezeView = {
@@ -556,9 +675,13 @@ export type FreezeView = {
   phase: "ready" | "dance" | "freeze" | "check" | "result" | "end";
   mode: "out" | "drink";
   round: number;
-  /** what a page opened before Dec 21 plays; `song` is this round's (shared/engine/games/freezeRound.ts) */
-  groove: string;
+  /** this round's song, the next round's (to fetch meanwhile), and what the host asked for: "mix", a kind, or one song (shared/engine/games/freezeRound.ts) */
+  tune?: string;
+  next?: string;
+  music?: string;
+  /** what a page opened before Dec 23 plays instead, and one opened before Dec 21 */
   song?: string;
+  groove: string;
   musicAt: number;
   stopAt: number;
   judgeAt: number;
@@ -695,6 +818,8 @@ export type TuneView = {
   seed: number;
   /** at the end of a game of real songs: each song, who scored how much on it, and whether every phone has it (b) */
   log: { id: number; pts: Record<string, number>; b: boolean }[] | null;
+  /** at the end: those songs' names and covers, in the same order (null for one the room no longer has) */
+  cards: (NonNullable<TuneView["song"]> | null)[] | null;
   /** ms into the preview where the reveal picks up */
   revealPos: number;
   /** the next preview, so phones can load it while this one plays */
@@ -902,6 +1027,15 @@ export type DramaView = {
   pen: "drink" | "move" | "prank";
   /** 旁白: a voice from the wings reads the premise, the twist, the calls and the awards */
   voice?: boolean;
+  /** 名场面: each step is read out as the act gets to it */
+  steps?: boolean;
+  /**
+   * 看原片: a famous scene's original is on, on the big screen. `n`: which of `classic.clips`; `from`, `at`: how far in
+   * it was (seconds), and since when it has been going from there; `say`: it wants a tap on the screen first, or it won't play
+   */
+  film?: { n: number; paused: boolean; vol: number; from: number; at: number; say: "tap" | "bad" | null } | null;
+  /** when the act on now was dealt */
+  dealtAt?: number;
   round: number;
   total: number;
   /**
@@ -939,7 +1073,8 @@ export type DramaView = {
    * 跟读, while the act plays (`shared/dramaCue.ts`): it is on cue `i` of `n` (at `n`, the last has
    * been read and the stage is free), since `at` on the table's clock; what a cue is depends on `kind`.
    */
-  cue?: { kind: "line" | "read" | "turn" | "beat"; n: number; i: number; at: number; twist: number | null } | null;
+  /** `hold`: how long the twist has the stage when the narrator says it, ms (a built-in scene's, as recorded) */
+  cue?: { kind: "line" | "read" | "turn" | "beat"; n: number; i: number; at: number; twist: number | null; hold?: number } | null;
   voted: string[];
   myVote: { guess: string | null; stars: Record<string, number> } | null;
   result: {
@@ -964,6 +1099,12 @@ export type DramaView = {
     left?: boolean;
     /** 当场识破: right guesses locked in during the act (one more point each), earliest first; `at`: ms into the act */
     early?: { pid: string; at: number }[];
+    /** the culprit got away, and an innocent had most of the votes (two or more) */
+    framed?: { pid: string; votes: number };
+    /** roses and tomatoes by the end of the act, before the bows add theirs */
+    thrown?: Record<string, [number, number]>;
+    /** 客厅日报: which one this is, counted from a number of the night's own (it says which jokes are in it) */
+    paper?: number;
   } | null;
   /**
    * 台下喊一嗓子, this act (everyone sees who called what): `again`, whoever just spoke says it again
@@ -1008,6 +1149,20 @@ export type DramaView = {
     by: string | null;
     credit: string | null;
     quiet?: boolean;
+    /**
+     * for its front page, all over again (party/drama/frontPage.ts, bigPage.ts): what the culprit was called, an
+     * innocent with most of the votes, how everyone voted, what was thrown before the bows, which paper it was;
+     * the premise, the twist once it had landed, the film; and the set
+     */
+    label?: T;
+    framed?: { pid: string; votes: number };
+    counts?: Record<string, number>;
+    thrown?: Record<string, [number, number]>;
+    paper?: number;
+    setup?: T;
+    twist?: T;
+    show?: T;
+    set?: { scene?: string; kind?: string; group?: string };
   }[];
   scores: Record<string, number>;
   /** best-actor awards so far */
@@ -1025,7 +1180,13 @@ export type DramaView = {
    * 现编一出, when it's what's on: the ideas thrown in so far, and while the AI is writing, since when
    * and what it has (the title, then the roles as they're named, then how many lines `of` how many)
    */
-  own?: { ideas: { n: number; by: string; text: string }[]; writing: { at: number; title: T | null; roles: { name: T; dress: string }[]; lines: number; of: number } | null } | null;
+  own?: {
+    ideas: { n: number; by: string; text: string }[];
+    writing: { at: number; title: T | null; roles: { name: T; dress: string }[]; lines: number; of: number } | null;
+    /** what this phone has said it reads (null: nothing yet), and the one language they all do (null: not all the same) */
+    tongue?: "zh" | "en" | null;
+    only?: "zh" | "en" | null;
+  } | null;
   /** who wants to act in the next scene, and who only wants to watch (no entry: either) */
   want?: Record<string, "act" | "watch">;
   /** the next scene's cast: `lo` to `hi` actors (one number once anyone volunteers); `ok` false when nobody can go on */
@@ -1039,6 +1200,8 @@ export type DramaView = {
   crowd?: boolean;
   /** when this act's penalty stamp lands (0: none on its way): the host's next button waits for it */
   stampAt?: number;
+  /** 谢幕: when the awards open (`endsAt` is when the curtain came down) */
+  galaAt?: number;
   /** a monologue: three secrets, one of them the actor's, for the audience to choose from */
   options?: T[] | null;
   /** 名场面: the set the host picked (Chinese film and TV, or English) */
@@ -1046,7 +1209,7 @@ export type DramaView = {
   /** whose stories come first: the groups the host picked (none: everyone's only) */
   groups?: DramaGroupKey[];
   /** the famous scene on now; `see` is what to search for to watch the original */
-  classic?: { id: string; set: "zh" | "en"; show: T; year: number; title: T; setup: T; beats: T[]; see: string } | null;
+  classic?: { id: string; set: "zh" | "en"; show: T; year: number; title: T; setup: T; beats: T[]; see: string; clips?: [id: string, seconds?: number][] } | null;
   /** 朗读: the set the host picked, and the kinds of piece on (none: every kind) */
   rset?: DramaReadSet;
   rkinds?: DramaReadKind[];
@@ -1122,13 +1285,13 @@ export type DjView = {
   boil?: { at: number; n: number };
   /** 跨年 (shared/dj/midnight.ts, Dec 21): the songs wanted as the new year's first, the last midnight
    *  counted down to here, and whether the host has it on (left out by a server a moment behind) */
-  first?: { list: FirstSong[]; done: string | null; on: boolean };
+  first?: { list: FirstSong[]; done: string | null; on: boolean; /** what the table's clock is ahead of UTC, in minutes, once a phone has said */ off?: number };
   /** DJ 配歌 (shared/dj/plan.ts, Dec 21): what's left of the DJ's list for tonight, its name and who had it picked */
   plan?: Plan | null;
 };
 
 /** The beginner deck as every phone and screen sees it (CONTRACTS.md, "The beginner deck"). */
-export type DeckView = Omit<DeckState, "pending" | "padAt" | "voteAt" | "reqAt" | "mixAt" | "gridFrom" | "speakerAt" | "decksAt" | "srcAt" | "crateAt" | "ctlAt" | "reqs" | "up" | "now" | "heard"> & {
+export type DeckView = Omit<DeckState, "pending" | "padAt" | "voteAt" | "reqAt" | "mixAt" | "gridFrom" | "speakerAt" | "goneAt" | "decksAt" | "srcAt" | "crateAt" | "ctlAt" | "reqs" | "up" | "now" | "heard"> & {
   reqs: ReqView[];
   up: ReqView | null;
   now: ReqView | null;
@@ -1181,6 +1344,12 @@ export type RoomView = {
   game: GameView | null;
   /** which game is on, even when this view leaves its details out (a big screen) */
   playing: GameId | null;
+  /**
+   * The host has put everyone where they really sit: `seats` (without those just watching) goes round
+   * the real table, clockwise as seen from above, so the next one is on each player's left. Gone as soon
+   * as someone new sits down, until the host has put them in their place too.
+   */
+  placed?: boolean;
   /** big screens (a TV or computer) showing this table right now */
   screens: number;
   /** the evening so far; in the lobby only, and only once a game has been finished */
@@ -1211,14 +1380,23 @@ export type Action =
   | { a: "watch"; pid?: string; on: boolean }
   | { a: "leave" }
   | { a: "makeHost"; pid: string }
+  /** the host: this is how the players really sit, clockwise as seen from above (every one of them; RoomView.placed) */
+  | { a: "sit"; order: string[] }
   | { a: "rename"; name: string }
   | { a: "react"; r: Reaction }
+  /** 放烟花, for somebody at the table (`pid`) or for all of it: between games only */
+  | { a: "fire"; say: FireSay; pid?: string }
+  | { a: "spark"; x: number; y: number }
+  /** the host's phone, a few seconds before the year turns where they are (`key`: which midnight, `at`: when) */
+  | { a: "eve"; key: string; at: number }
   /** how this phone's 团子 looks: a colour nobody else has, what it wears (null: nothing) */
   | { a: "look"; c?: number; h?: Hat | null }
   /** the game this player would like next (null: never mind) */
   | { a: "want"; game: GameId | null }
   /** 拍一拍: tap someone on the head */
   | { a: "poke"; pid: string }
+  /** 叫人 is open on this phone (or closed again): the big screens hold the table's code up for whoever is coming (RoomEvent "call") */
+  | { a: "call"; on: boolean }
   /** the host turning the lazy Susan, a few times a second while it moves (RoomEvent "turn") */
   | { a: "turn"; g: GameId; f: number; v: number }
   | { a: "drank"; pen: string }
@@ -1252,13 +1430,17 @@ export type ServerMsg =
   | { t: "pong"; c: number; s: number }
   | { t: "error"; code: ErrorCode }
   /** this phone is a seat that dropped (its name or account): say hello again as that seat (RoomEngine.claim) */
-  | { t: "adopt"; pid: string };
+  | { t: "adopt"; pid: string }
+  /** to a big screen nobody is sitting at: someone at another table scanned it, so it shows that table from now on */
+  | { t: "show"; code: string };
 
 /** A phone asking whether the line is still up, and the answer: Cloudflare answers for the table without waking it (worker/index.ts), so this is asked every few seconds. */
 export const LINE_ASK = "?";
 export const LINE_OK = "!";
 
-/** 你画我猜's inks, in the order the plate shows them: white, red, yellow, green, blue, pink. */
-export const INK_COLORS = ["#f5f4fd", "#ff4d6d", "#f5df3b", "#4be38f", "#31b9ff", "#ff5fa2"];
+/** 你画我猜's inks, in the order the plate shows them: white, then the rainbow (red, orange, yellow, green, blue, violet). */
+export const INK_COLORS = ["#f5f4fd", "#ff4453", "#ff8c42", "#f5df3b", "#4be38f", "#31b9ff", "#b072ff"];
+/** The red and the pink of a page opened before 2026-12-22: still good ink. */
+export const INK_BEFORE = ["#ff4d6d", "#ff5fa2"];
 /** The eraser's "ink": a stroke drawn with it takes ink off the board instead of putting it on. */
 export const INK_ERASER = "erase";

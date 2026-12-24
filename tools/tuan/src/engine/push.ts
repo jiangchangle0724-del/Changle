@@ -3,13 +3,17 @@
 // stands (confirmed, paid, the goods in, posted, cancelled), and of the goods it kept: one that
 // costs less than it was told of (a sale's price counts), or can be had again. On a lock screen anyone near may read
 // it. Leave personal details in the app. Each message is in the language the phone asked for.
-import { bookingClock, bookingWhen, type Booking } from "./booking";
+import { bookingClock, bookingWhen, labelOf, type Booking, type BookingPlan, type BookingUnit } from "./booking";
+import type { CustomRequest } from "./custom";
 import type { Issue } from "./issue";
+import { visitKind } from "./review";
+import type { Waiter } from "./line";
+import type { TableWant } from "./table";
 import { amountChanged } from "./summary";
 import { dollars } from "./money";
 import type { Sale } from "./sale";
 import { vancouverHour } from "./time";
-import { clockOf, momentText, slotOf, slotText } from "./slots";
+import { clockOf, momentText, slotOf, slotText, dayWords } from "./slots";
 import { priceUnit, weighed, type OfferBook, type Order, type Unit } from "./types";
 
 export type PushLang = "zh" | "en";
@@ -146,6 +150,9 @@ export function orderMessage(event: OrderEvent, lang: PushLang, book: OfferBook,
   // 预约时间: the time booked, where there is one (the hours it's ready for say less)
   const slot = slotOf(order);
   const booked = slot ? slotText(slot, lang) : "";
+  // (门牌, T111: never on a locked phone, only that the ticket has it now)
+  const door = place?.exact ? (zh ? "具体地址在你的取货票上" : "The exact address is on your ticket") : "";
+  const joined = (...parts: (string | undefined | false)[]) => parts.filter(Boolean).join(" · ");
   const [t, b] = ((): [string, string] => {
     if (event === "soon") {
       // (an hour before: the hours alone, and where)
@@ -153,14 +160,14 @@ export function orderMessage(event: OrderEvent, lang: PushLang, book: OfferBook,
       if (order.how === "pickup") return zh ? ["快到你约的取货时间了", line || where] : ["Your pickup time is coming up", line || where];
       return zh ? ["快到你约的送达时间了", line || where] : ["Your delivery time is coming up", line || where];
     }
-    if (event === "confirmed" && (order.final === null || order.paidAt !== null || amountChanged(order))) return [zh ? "商家确认了你的订单" : "Your order is confirmed", where];
-    if (event === "confirmed") return zh ? ["商家确认了你的订单", `${where} · 付款时在备注里写订单号 ${order.code}`] : ["Your order is confirmed", `${where} · Put ${order.code} in the payment note`];
+    if (event === "confirmed" && (order.final === null || order.paidAt !== null || amountChanged(order))) return [zh ? "商家确认了你的订单" : "Your order is confirmed", joined(where, door)];
+    if (event === "confirmed") return zh ? ["商家确认了你的订单", joined(where, `付款时在备注里写订单号 ${order.code}`, door)] : ["Your order is confirmed", joined(where, `Put ${order.code} in the payment note`, door)];
     if (event === "paid") return zh ? ["商家收到了你的付款", where] : ["The merchant got your payment", where];
     if (event === "sent") return zh ? ["已寄出", `${where}${order.track ? ` · 单号 ${order.track}` : ""}`] : ["Posted", `${where}${order.track ? ` · Tracking ${order.track}` : ""}`];
     if (event === "cancelled") return zh ? ["订单被取消了", `${where} · ${order.code}`] : ["Your order was cancelled", `${where} · ${order.code}`];
     // the goods are in
     if (order.how === "pickup") {
-      const line = [place?.name, booked, said || (booked ? "" : place?.hours)].filter(Boolean).join(" · ");
+      const line = joined(place?.name, booked, said || (booked ? "" : place?.hours), door);
       return zh ? ["到货了，可以去取了", line || where] : ["In: ready to pick up", line || where];
     }
     if (post) return zh ? ["到货了，就要寄出", said || where] : ["In: about to be posted", said || where];
@@ -175,6 +182,13 @@ export function reviewAskMessage(lang: PushLang, book: OfferBook, order: Order):
   const zh = lang === "zh";
   const where = `${book.shop.name} · ${offerName(book, zh)}`;
   return { t: zh ? "这一单怎么样？" : "How was your order?", b: zh ? `${where} · 点一下写评价` : `${where} · Tap to review it`, u: `/tuan/o/${order.code}?review=1`, g: `review-${order.code}` };
+}
+
+/** …and of a visit (T100): a time booked and over, or something made to order. */
+export function visitAskMessage(lang: PushLang, visit: string, one: { code: string; what: string; shop: string }): PushMessage {
+  const [zh, booked] = [lang === "zh", visitKind(visit) === "booking"];
+  const t = booked ? (zh ? "这次来得怎么样？" : "How was your visit?") : zh ? "做得合心意吗？" : "How did it turn out?";
+  return { t, b: `${one.shop} · ${one.what} · ${zh ? "点一下写评价" : "Tap to review it"}`, u: `/tuan/${booked ? "b" : "c"}/${one.code}?review=1`, g: `review-${visit}` };
 }
 
 // Leave names, notes and all free text behind the authenticated page.
@@ -199,6 +213,63 @@ export function bookingMessage(event: "confirmed" | "moved" | "cancelled" | "soo
   const zh = lang === "zh";
   const t = { confirmed: ["预约确认了", "Your booking is confirmed"], moved: ["商家改了你的预约时间", "The shop moved your booking"], cancelled: ["预约被商家取消了", "The shop cancelled your booking"], soon: ["快到你预约的时间了", "Your booking is coming up"] }[event][zh ? 0 : 1];
   return { t, b: `${shop} · ${event === "soon" ? bookingClock(booking.at, booking.end) : bookingWhen(booking, lang)} · ${booking.what}`, u: `/tuan/b/${booking.code}`, g: `booking-${booking.code}` };
+}
+
+/** 排队等位 (T85): a shop's phones hear of a number taken: which, for what, how many people, nobody's name. (One word a shop: a newer one takes its place.) */
+export function shopLineMessage(lang: PushLang, slug: string, one: Pick<Waiter, "no" | "what" | "people">): PushMessage {
+  const zh = lang === "zh";
+  return { t: zh ? `有人取号排队：${one.no} 号` : `In line: no. ${one.no}`, b: [one.what, one.people > 0 && (zh ? `${one.people} 人` : one.people === 1 ? "1 person" : `${one.people} people`)].filter(Boolean).join(" · "), u: `/tuan/my/s/${slug}/bookings`, g: `line-${slug}` };
+}
+
+/** A table as the shop calls it: "中式八球 3 号台", "Snooker, table 10". */
+const PLACE_WORDS: Record<BookingUnit, [string, string]> = { table: ["号台", "table"], desk: ["号桌", "table"], room: ["号房", "room"], court: ["号场", "court"], seat: ["号位", "seat"] };
+const tableSaid = (lang: PushLang, plan: BookingPlan, { kind, place }: Pick<TableWant, "kind" | "place">): string => {
+  const [what, label] = [plan.kinds.find((one) => one.id === kind)?.name, labelOf(plan, kind, place)];
+  return lang === "zh" ? `${what ? `${what} ` : ""}${label} ${PLACE_WORDS[plan.unit][0]}` : `${what ? `${what}, ` : ""}${PLACE_WORDS[plan.unit][1]} ${label}`;
+};
+/** 桌码 (T91): a shop's phones hear what a table asks for: which one and what, nobody's name. (One word a table: a newer one takes its place.) */
+export function shopTableMessage(lang: PushLang, slug: string, plan: BookingPlan, one: Pick<TableWant, "kind" | "place" | "what" | "lines">): PushMessage {
+  const zh = lang === "zh";
+  const b = {
+    order: () => one.lines.map((line) => `${line.name} ×${line.n}`).join(zh ? "、" : ", "),
+    help: () => (zh ? "想请人过去一下" : "They'd like someone to come"),
+    more: () => (zh ? "想多玩一会儿" : "They'd like more time"),
+    bill: () => (zh ? "想结账" : "They'd like the bill"),
+  }[one.what]();
+  return { t: tableSaid(lang, plan, one), b, u: `/tuan/my/s/${slug}/bookings`, g: `table-${slug}-${one.kind ?? "all"}-${one.place}` };
+}
+
+/** 休息几天 (T112): its own people hear, on the last day's afternoon, that it's open again tomorrow: in time to take one more. */
+export function backMessage(lang: PushLang, shop: { slug: string; name: string }): PushMessage {
+  const zh = lang === "zh";
+  return { t: zh ? "明天恢复营业" : "You're open again tomorrow", b: `${shop.name} · ${zh ? "想多休几天，点开改" : "Tap to take more days off"}`, u: `/tuan/my?shop=${shop.slug}`, g: `away-${shop.slug}` };
+}
+
+/** …and whoever took a number hears that they're next, and that it's their turn: said at once, whatever the hour. */
+export function lineMessage(event: "called" | "next", lang: PushLang, shop: string, one: Pick<Waiter, "code" | "no" | "what">, hold: number): PushMessage {
+  const zh = lang === "zh";
+  const t = event === "called" ? (zh ? `到你了：${one.no} 号` : `It's your turn: no. ${one.no}`) : zh ? "下一个就是你" : "You're next";
+  return { t, b: `${shop} · ${event === "called" ? (zh ? `位置给你留 ${hold} 分钟` : `They keep it for ${hold} minutes`) : one.what}`, u: `/tuan/q/${one.code}`, g: `line-${one.code}` };
+}
+
+/** 定制 (T83): its shop's phones hear of one asked for, of a yes to their price, of one called off, and of a note on it: what and for when, nobody's name nor words. */
+export function shopCustomMessage(event: "new" | "agreed" | "cancelled" | "note", lang: PushLang, slug: string, one: Pick<CustomRequest, "code" | "what" | "day">): PushMessage {
+  const zh = lang === "zh";
+  const t = { new: ["新的定制，等你报价", "Custom request: name your price"], agreed: ["客人同意了你的报价", "They said yes to your price"], cancelled: ["定制取消了", "A custom order was called off"], note: ["客人留言了", "A message on a custom order"] }[event][zh ? 0 : 1];
+  return { t, b: `${one.what} · ${dayWords(one.day, lang)}`, u: `/tuan/my/s/${slug}/customs/${one.code}`, g: `custom-${one.code}` };
+}
+
+/** …and the phone of whoever asked for it: a price, a no, that it's ready, that it's called off, or a note from the shop. */
+export function customMessage(event: "quoted" | "declined" | "ready" | "cancelled" | "note", lang: PushLang, shop: string, one: Pick<CustomRequest, "code" | "what" | "quote" | "how">): PushMessage {
+  const zh = lang === "zh";
+  const t = {
+    quoted: ["商家报价了", "The shop named its price"],
+    declined: ["商家这次做不了", "The shop can't make this one"],
+    ready: one.how === "pickup" ? ["做好了，可以来取了", "Ready: come and get it"] : ["做好了，按说好的日子送", "Ready: coming on the day"],
+    cancelled: ["商家取消了你的定制", "The shop called it off"],
+    note: ["商家给你留言了", "The shop wrote to you"],
+  }[event][zh ? 0 : 1];
+  return { t, b: [shop, one.what, event === "quoted" && one.quote ? dollars(one.quote.price) : ""].filter(Boolean).join(" · "), u: `/tuan/c/${one.code}`, g: `custom-${one.code}` };
 }
 
 export function hereMessage(lang: PushLang, book: OfferBook, order: Order): PushMessage {

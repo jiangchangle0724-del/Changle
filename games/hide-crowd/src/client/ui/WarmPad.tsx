@@ -6,8 +6,12 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { STUN_MS } from "../../engine";
 import type { ClientMsg } from "../../room/protocol";
 import type { DangoMood } from "../dango";
+import { holdOn, onPress, type At } from "../fingers";
 import { t } from "../i18n";
+import { wallNow } from "../now";
+import { SOON_MS, turned } from "../stick";
 import { buzz, sfx } from "../sound";
+import { boxOf } from "../turned";
 import { clauses, Icon } from "./chrome";
 import { push } from "./Controls";
 import { Dango, seatStyle } from "./Dango";
@@ -36,28 +40,31 @@ export function WarmPad(props: { seat: number; quiet: boolean; send: (message: C
   const [said, setSaid] = useState<{ id: number; down: boolean; name: string; seat: number } | null>(null);
   const stick = useRef<HTMLDivElement>(null);
   const fist = useRef<HTMLButtonElement>(null);
-  const pointer = useRef<number | null>(null);
+  /** a finger (or the mouse) has the stick */
+  const fingered = useRef(false);
   const now = useRef<Vec>(ZERO);
   const sent = useRef({ v: ZERO, at: 0 });
   const timers = useRef({ mood: 0, said: 0 });
 
+  const rounded = (v: Vec): Vec => ({ x: Math.round(v.x * 20) / 20, y: Math.round(v.y * 20) / 20 });
   const say = (always: boolean) => {
-    const v = { x: Math.round(now.current.x * 20) / 20, y: Math.round(now.current.y * 20) / 20 };
+    const v = rounded(now.current);
     const last = sent.current;
     const changed = v.x !== last.v.x || v.y !== last.v.y;
-    if (!changed && !(always && (v.x || v.y) && Date.now() - last.at >= KEEPALIVE_MS)) return;
-    if (send({ t: "warm", ...v }) !== false) sent.current = { v, at: Date.now() };
+    if (!changed && !(always && (v.x || v.y) && wallNow() - last.at >= KEEPALIVE_MS)) return;
+    if (send({ t: "warm", ...v }) !== false) sent.current = { v, at: wallNow() };
   };
   const move = (next: Vec) => {
     now.current = next;
     if (next.x || next.y) setUsed(true);
-    // (the first of a push goes out at once; from then on the clock below says it)
-    if (Date.now() - sent.current.at >= SAY_EVERY_MS || (!next.x && !next.y)) say(false);
+    // (a push, a turn and letting go are said at once; the rest of a thumb's wandering, by the clock below)
+    const since = wallNow() - sent.current.at;
+    if (since >= SAY_EVERY_MS || (!next.x && !next.y) || (since >= SOON_MS && turned(sent.current.v, rounded(next)))) say(false);
   };
-  const drag = (event: PointerEvent) => {
-    const box = stick.current!.getBoundingClientRect();
-    const x = event.clientX - box.left - box.width / 2;
-    const y = event.clientY - box.top - box.height / 2;
+  const drag = (at: At) => {
+    const box = boxOf(stick.current!);
+    const x = at.x - box.left - box.width / 2;
+    const y = at.y - box.top - box.height / 2;
     const away = Math.hypot(x, y) || 1;
     const out = Math.min(1, away / REACH);
     setThumb({ x: (x / away) * out, y: (y / away) * out });
@@ -65,7 +72,7 @@ export function WarmPad(props: { seat: number; quiet: boolean; send: (message: C
     move({ x: (x / away) * pace, y: (y / away) * pace });
   };
   const letGo = () => {
-    pointer.current = null;
+    fingered.current = false;
     setHeld(false);
     setThumb(ZERO);
     move(ZERO);
@@ -87,10 +94,26 @@ export function WarmPad(props: { seat: number; quiet: boolean; send: (message: C
     const timer = window.setInterval(() => say(true), SAY_EVERY_MS);
     return () => window.clearInterval(timer);
   }, [held]);
+  const hand = useRef({ drag, letGo });
+  hand.current = { drag, letGo };
   useEffect(() => {
-    const away = () => document.hidden && letGo();
+    const finger = holdOn(stick.current!, {
+      down: (at) => {
+        fingered.current = true;
+        setHeld(true);
+        hand.current.drag(at);
+      },
+      move: (at) => hand.current.drag(at),
+      up: () => hand.current.letGo()
+    });
+    const away = () => {
+      if (!document.hidden) return;
+      finger.drop();
+      letGo();
+    };
     document.addEventListener("visibilitychange", away);
     return () => {
+      finger.stop();
       document.removeEventListener("visibilitychange", away);
       if (now.current.x || now.current.y) letGo();
       window.clearTimeout(timers.current.mood);
@@ -107,7 +130,7 @@ export function WarmPad(props: { seat: number; quiet: boolean; send: (message: C
         face(message.down ? "dizzy" : "happy", message.down ? STUN_MS : SAID_MS);
         buzz(message.down ? [40, 50, 90] : [18, 40, 28]);
         if (quiet.current) sfx.bonk();
-        setSaid({ id: Date.now(), down: message.down, name: message.name, seat: message.seat });
+        setSaid({ id: wallNow(), down: message.down, name: message.name, seat: message.seat });
         window.clearTimeout(timers.current.said);
         timers.current.said = window.setTimeout(() => setSaid(null), SAID_MS);
       }),
@@ -134,20 +157,6 @@ export function WarmPad(props: { seat: number; quiet: boolean; send: (message: C
         role="group"
         tabIndex={0}
         aria-label={t("warmStick")}
-        onPointerDown={(event) => {
-          if (pointer.current !== null) return;
-          pointer.current = event.pointerId;
-          try {
-            event.currentTarget.setPointerCapture(event.pointerId);
-          } catch {
-            // (already let go of)
-          }
-          setHeld(true);
-          drag(event);
-        }}
-        onPointerMove={(event) => pointer.current === event.pointerId && drag(event)}
-        onPointerUp={(event) => pointer.current === event.pointerId && letGo()}
-        onPointerCancel={(event) => pointer.current === event.pointerId && letGo()}
         onKeyDown={(event) => {
           const way = ARROWS[event.key];
           if (!way || event.repeat) return;
@@ -157,7 +166,7 @@ export function WarmPad(props: { seat: number; quiet: boolean; send: (message: C
           move({ x: way.x * push(0.6), y: way.y * push(0.6) });
         }}
         onKeyUp={(event) => ARROWS[event.key] && letGo()}
-        onBlur={() => held && pointer.current === null && letGo()}
+        onBlur={() => held && !fingered.current && letGo()}
       >
         <span class="warm-knob" style={{ transform: `translate(${thumb.x * TRAVEL}px, ${thumb.y * TRAVEL}px)` }}>
           <Dango seat={seat} mood={mood} />
@@ -179,13 +188,7 @@ export function WarmPad(props: { seat: number; quiet: boolean; send: (message: C
         class="warm-fist"
         style={seatStyle(seat)}
         aria-label={t("punch")}
-        onPointerDown={(event) => {
-          event.preventDefault();
-          punch();
-        }}
-        onClick={(event) => {
-          if (event.detail === 0) punch();
-        }}
+        {...onPress(punch)}
       >
         <Icon name="fist" size={36} />
       </button>

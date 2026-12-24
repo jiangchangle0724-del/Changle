@@ -1,19 +1,23 @@
-import { DEFAULT_PACKS, deckFor, isPack, TITLES } from "../../../data/superlatives";
+import { deckFor, defaultPacks, freshFirst, inTurn, isPack, packsFor, TITLE_PACK, TITLES } from "../../../data/superlatives";
 import type { T } from "../../../i18n";
-import type { SuperView } from "../../protocol";
+import type { SuperAward, SuperView } from "../../protocol";
 import { byPenalty, clean, t, type Api, type GameDef } from "../api";
 
 /**
- * Superlatives: one award a round. Everyone votes (not for themselves); whoever gets the
- * most votes takes the award and drinks. After the last round, an awards ceremony.
+ * Superlatives: one award a round. Everyone votes (not for themselves), then one of them, a different
+ * one each time, pulls the winner out of an envelope while every other screen watches the card come up;
+ * the winner stands on the podium, the house throws roses and slippers, and they drink. After the last
+ * round, the group photo, everyone with a title.
  * It opens on the host's setup: which packs of titles are in play, how many awards, and the way
  * a round goes: the vote, or "paranoia" (偷偷问): one person alone reads the title and names
  * someone out loud; the one named drinks to see what it was, or stays curious. The one named
- * asks the next one. The ceremony shows every title at the end, seen or not.
+ * asks the next one. The ceremony shows every title at the end, seen or not. The packs and the way a
+ * round goes can also change in the middle of the night, and before a few more awards at its end; and the
+ * host can call the photograph before the last award (收场).
  */
 export type SuperMode = "vote" | "whisper";
 type S = {
-  phase: "setup" | "vote" | "reveal" | "ceremony" | "ask" | "dare" | "peek";
+  phase: "setup" | "vote" | "open" | "reveal" | "ceremony" | "ask" | "dare" | "peek";
   round: number;
   total: number;
   /** the vote, or paranoia (a game from before has none: the vote) */
@@ -24,7 +28,17 @@ type S = {
   seen?: boolean | null;
   /** the packs in play (a game from before the packs has none: every title) */
   packs: string[];
+  /** the host's phone is in family mode: nothing from the 18+ pack, nothing about drinking */
+  family?: boolean;
+  /** the host wants no voice reading the titles, on the big screen either */
+  quiet?: boolean;
+  /** who opens this award's envelope: the job goes round the table */
+  opener?: string | null;
   deck: number[];
+  /** the titles tonight has met, by place: other packs in the middle of it don't bring them back */
+  had?: number[];
+  /** the ones the host's phone has met on other nights, the latest last: they come after all the others */
+  met?: number[];
   title: T;
   custom: boolean;
   /** counts up at every new ballot (a new round, a title skipped or written): a vote names the ballot it was cast on */
@@ -33,9 +47,14 @@ type S = {
   endsAt: number;
   counts: Record<string, number> | null;
   winners: string[];
-  awards: Record<string, T[]>;
+  awards: Record<string, SuperAward[]>;
   /** how often each voter voted for the winner: the mind reader of the night */
   hits: Record<string, number>;
+  /** every vote each of them got all night, and what each of them threw at the stage */
+  nods?: Record<string, number>;
+  threw?: Record<string, number>;
+  /** when each of them last threw something (a hand that throws faster than this is a script) */
+  threwAt?: Record<string, number>;
   /** the same person winning award after award (a tie breaks it) */
   streak: { id: string; n: number } | null;
   /** when the moment's stamp lands (the winner's sip, the ceremony's toast); `stamped` once it has */
@@ -50,21 +69,54 @@ const ASK_MS = 60_000;
 const DARE_MS = 45_000;
 /** paranoia: the sip of the one who paid lands this soon after */
 export const PEEK_MS = 600;
-const ROUNDS = 8;
+/** the presenter who doesn't pull the card out: it comes out by itself */
+export const OPEN_MS = 16_000;
+/** the least between two throws of one phone, and between two places of the presenter's finger */
+const THROW_GAP = 70;
+/** the kinds of thing the house throws (party/superlatives/night/House.tsx KINDS, by place) */
+const THROWN = 5;
+const ROUNDS = 5;
 /** what a title looks like to someone who isn't to see it */
 export const HIDDEN: T = { zh: "？？？", en: "???" };
 /** how many awards a night can be set to */
 export const TOTALS = [5, 8, 12];
-/** the drum roll plays out, then the winner's stamp */
-export const STAMP_MS = 2600;
-/** the trophies come out, then the whole table's toast */
-export const TOAST_MS = 3200;
+/** the winner has their moment (a speech, the house throwing things), then the stamp; the host can call it sooner */
+export const STAMP_MS = 9000;
+/** everyone reads the photograph, then the whole table's toast; the host can call it sooner */
+export const TOAST_MS = 15_000;
+
+/**
+ * The packs in play, shuffled. The titles of `turns` (年终盘点; in the middle of a night, the packs just picked) come
+ * every other time, the first one too; the ones tonight has had stay out while there are others, and the ones the
+ * host's phone has met on other nights come last.
+ */
+function dealt(s: S, api: Api, turns: readonly string[] = ["year"]): number[] {
+  const all = deckFor(s.packs ?? [], !!s.family);
+  const left = all.filter((i) => !s.had?.includes(i));
+  return inTurn(freshFirst(api.shuffle(left.length ? left : all), s.met ?? []), (i) => turns.includes(TITLE_PACK[i]));
+}
 
 function draw(s: S, api: Api) {
-  if (!s.deck.length) s.deck = api.shuffle(deckFor(s.packs ?? []));
-  s.title = TITLES[s.deck.pop()!];
+  if (!s.deck.length) {
+    s.had = [];
+    s.deck = dealt(s, api);
+  }
+  const i = s.deck.pop()!;
+  (s.had ??= []).push(i);
+  s.title = TITLES[i];
   s.custom = false;
 }
+
+/** The host's packs, those on offer (at least one stays on): whether that is another choice, and which of them are new. */
+function takePacks(s: S, picked: unknown, api: Api): { changed: boolean; fresh: string[] } {
+  const was = s.packs ?? [];
+  const offered: readonly string[] = packsFor(!!s.family, api.now);
+  const packs = Array.isArray(picked) ? ([...new Set(picked.filter((p) => isPack(p) && offered.includes(p)))] as string[]) : [];
+  if (!packs.length) return { changed: false, fresh: [] };
+  s.packs = packs;
+  return { changed: packs.length !== was.length || packs.some((p) => !was.includes(p)), fresh: packs.filter((p) => !was.includes(p)) };
+}
+const isMode = (m: unknown): m is SuperMode => m === "vote" || m === "whisper";
 
 function openVote(s: S, api: Api) {
   s.phase = "vote";
@@ -99,20 +151,27 @@ function openAsk(s: S, api: Api, asker: string | null | undefined) {
   api.timer("ask", s.endsAt);
 }
 
-/** Paranoia: the next round (or the ceremony after the last), the one named asking. */
-function nextRound(s: S, api: Api, asker: string | null | undefined) {
-  if (s.round >= s.total) {
-    s.phase = "ceremony";
-    api.fx("win");
-    const most = Math.max(0, ...Object.values(s.awards).map((l) => l.length));
-    if (most) api.won(Object.keys(s.awards).filter((pid) => s.awards[pid].length === most));
-    stampLater(s, api, TOAST_MS);
-    return;
-  }
-  s.round += 1;
-  draw(s, api);
+/** The title that is up now, chosen the way the table plays: a vote, or (paranoia) `asker` reading it alone. */
+function openRound(s: S, api: Api, asker: string | null | undefined) {
   if (s.mode === "whisper") openAsk(s, api, asker);
   else openVote(s, api);
+}
+
+/** The night's end: the photograph, and the whole table's toast after it. */
+function ceremony(s: S, api: Api) {
+  s.phase = "ceremony";
+  api.fx("win");
+  const most = Math.max(0, ...Object.values(s.awards).map((l) => l.length));
+  if (most) api.won(Object.keys(s.awards).filter((pid) => s.awards[pid].length === most));
+  stampLater(s, api, TOAST_MS);
+}
+
+/** Paranoia: the next round (or the ceremony after the last), the one named asking. */
+function nextRound(s: S, api: Api, asker: string | null | undefined) {
+  if (s.round >= s.total) return ceremony(s, api);
+  s.round += 1;
+  draw(s, api);
+  openRound(s, api, asker);
 }
 
 /**
@@ -133,14 +192,24 @@ function stampNow(s: S, api: Api) {
   s.stamped = true;
   if (s.phase === "reveal") api.penalty(s.winners, "sip", s.title);
   // (paranoia: the sip buys the title; the stamp doesn't say it, the one who paid reads it on their phone)
-  if (s.phase === "peek" && s.seen && s.named) api.penalty([s.named], "sip", t("偷偷问：喝一口看题", "Paranoia: a sip to see it"));
-  if (s.phase === "ceremony") api.penalty(api.ids(), "everyone", byPenalty(api, t("颁奖典礼，全场干杯", "Awards night: everyone drinks"), t("颁奖典礼，全场一起来", "Awards night: everyone joins in")));
+  if (s.phase === "peek" && s.seen && s.named) api.penalty([s.named], "sip", byPenalty(api, t("偷偷问：喝一口看题", "Paranoia: a sip to see it"), t("偷偷问：受罚才能看题", "Paranoia: the penalty buys a look")));
+  if (s.phase === "ceremony") api.penalty(api.ids(), "everyone", byPenalty(api, t("颁奖夜，全场干杯", "Awards night: everyone drinks"), t("颁奖夜，全场一起来", "Awards night: everyone joins in")));
 }
 
 /** The stamp is still on its way: the host's button waits for it (NetSuper), and so does the game. */
 const stampPending = (s: S, api: Api) => s.stamped === false && api.now < s.stampAt;
 
-function reveal(s: S, api: Api) {
+/** Whoever opens the next envelope: the next seat after `from` whose phone is on (or just the next seat). */
+function presenter(api: Api, from: string | null | undefined): string | null {
+  const ids = api.ids();
+  if (!ids.length) return null;
+  const i = from ? ids.indexOf(from) : -1;
+  const round = ids.map((_, k) => ids[(i + 1 + k) % ids.length]);
+  return round.find((pid) => api.online(pid)) ?? round[0];
+}
+
+/** The votes are in: they are counted, and the winner goes in an envelope for one of the table to open. */
+function seal(s: S, api: Api) {
   api.clear("vote");
   const counts: Record<string, number> = {};
   for (const target of Object.values(s.votes)) if (api.has(target)) counts[target] = (counts[target] ?? 0) + 1;
@@ -148,16 +217,33 @@ function reveal(s: S, api: Api) {
   if (top === 0) {
     // nobody voted: draw another title and keep going
     draw(s, api);
-    openVote(s, api);
+    openRound(s, api, s.asker);
     return;
   }
   s.counts = counts;
   s.winners = Object.keys(counts).filter((pid) => counts[pid] === top);
-  for (const w of s.winners) (s.awards[w] ??= []).push(s.title);
+  s.opener = presenter(api, s.opener);
+  s.phase = "open";
+  s.endsAt = api.now + OPEN_MS;
+  api.timer("open", s.endsAt);
+}
+
+/** The award is its winners', and what the vote said of everyone is added to the night. */
+function give(s: S) {
+  const counts = s.counts ?? {};
+  for (const w of s.winners) (s.awards[w] ??= []).push({ ...s.title, n: counts[w] });
+  s.nods ??= {};
+  for (const [pid, n] of Object.entries(counts)) s.nods[pid] = (s.nods[pid] ?? 0) + n;
   s.hits ??= {};
   for (const [voter, target] of Object.entries(s.votes)) if (s.winners.includes(target)) s.hits[voter] = (s.hits[voter] ?? 0) + 1;
   const one = s.winners.length === 1 ? s.winners[0] : null;
   s.streak = one ? { id: one, n: s.streak?.id === one ? s.streak.n + 1 : 1 } : null;
+}
+
+/** The card is out: the winner has the award. */
+function reveal(s: S, api: Api) {
+  api.clear("open");
+  give(s);
   s.phase = "reveal";
   api.fx("award", s.winners[0]);
   stampLater(s, api, STAMP_MS);
@@ -171,26 +257,44 @@ function everyoneVoted(s: S, api: Api) {
 export const superlatives: GameDef<S> = {
   id: "superlatives",
   min: 3,
-  init() {
+  init(api) {
     // (the deck is dealt when the host starts, from the packs picked by then)
-    return { phase: "setup", round: 1, total: ROUNDS, packs: [...DEFAULT_PACKS], mode: "vote", asker: null, named: null, seen: null, deck: [], title: TITLES[0], custom: false, ballot: 0, votes: {}, endsAt: 0, counts: null, winners: [], awards: {}, hits: {}, streak: null, stampAt: 0, stamped: true };
+    return { phase: "setup", round: 1, total: ROUNDS, packs: defaultPacks(false, api.now), family: false, opener: null, mode: "vote", asker: null, named: null, seen: null, deck: [], title: TITLES[0], custom: false, ballot: 0, votes: {}, endsAt: 0, counts: null, winners: [], awards: {}, hits: {}, nods: {}, threw: {}, threwAt: {}, streak: null, stampAt: 0, stamped: true };
   },
 
   act(s, pid, g, api) {
     const host = api.isHost(pid);
     switch (g.x) {
       case "config": {
-        // the host's setup: the packs in play (at least one), how many awards
-        if (!host || s.phase !== "setup") {
+        // the host's setup: the packs in play (at least one), how many awards. In the middle of the night the packs,
+        // the way to play and the voice can still change: at once if nobody has voted yet, else from the next award
+        if (!host) {
           api.quiet();
           return;
         }
-        if (Array.isArray(g.packs)) {
-          const packs = [...new Set(g.packs.filter(isPack))];
-          if (packs.length) s.packs = packs;
+        if (s.phase !== "setup") {
+          const voice = typeof g.quiet === "boolean" && g.quiet !== !!s.quiet;
+          if (voice) s.quiet = !s.quiet;
+          const { changed, fresh } = takePacks(s, g.packs, api);
+          if (changed) s.deck = dealt(s, api, fresh.length ? fresh : undefined);
+          const other = isMode(g.mode) && g.mode !== (s.mode ?? "vote");
+          if (other) s.mode = g.mode as SuperMode;
+          if (!voice && !changed && !other) api.quiet();
+          else if ((changed || other) && ((s.phase === "vote" && !Object.keys(s.votes).length) || s.phase === "ask")) {
+            draw(s, api);
+            openRound(s, api, s.asker ?? pid);
+          }
+          return;
         }
+        if (typeof g.family === "boolean" && g.family !== !!s.family) {
+          // (family mode has packs of its own to start with)
+          s.family = g.family;
+          s.packs = defaultPacks(g.family, api.now);
+        }
+        takePacks(s, g.packs, api);
         if (typeof g.total === "number" && TOTALS.includes(g.total)) s.total = g.total;
-        if (g.mode === "vote" || g.mode === "whisper") s.mode = g.mode;
+        if (isMode(g.mode)) s.mode = g.mode;
+        if (typeof g.quiet === "boolean") s.quiet = g.quiet;
         return;
       }
       case "start": {
@@ -198,10 +302,11 @@ export const superlatives: GameDef<S> = {
           api.quiet();
           return;
         }
-        s.deck = api.shuffle(deckFor(s.packs));
+        s.had = [];
+        if (Array.isArray(g.met)) s.met = [...new Set(g.met.filter((i): i is number => Number.isInteger(i) && i >= 0 && i < TITLES.length))];
+        s.deck = dealt(s, api);
         draw(s, api);
-        if (s.mode === "whisper") openAsk(s, api, pid);
-        else openVote(s, api);
+        openRound(s, api, pid);
         return;
       }
       case "name": {
@@ -210,7 +315,7 @@ export const superlatives: GameDef<S> = {
         if (s.phase !== "ask" || pid !== s.asker || target === pid || !api.has(target)) return;
         api.clear("ask");
         s.named = target;
-        (s.awards[target] ??= []).push(s.title);
+        (s.awards[target] ??= []).push({ ...s.title, by: pid });
         s.phase = "dare";
         s.endsAt = api.now + DARE_MS;
         api.timer("dare", s.endsAt);
@@ -236,12 +341,49 @@ export const superlatives: GameDef<S> = {
           return;
         }
         s.votes[pid] = target;
-        if (everyoneVoted(s, api)) reveal(s, api);
+        if (everyoneVoted(s, api)) seal(s, api);
         return;
       }
       case "reveal": {
         if (!host || s.phase !== "vote" || !Object.keys(s.votes).length) return;
+        seal(s, api);
+        return;
+      }
+      case "pull": {
+        // the presenter's finger has the card this far out (0 to 1): every other screen follows it. Nothing
+        // to keep: a dozen of these a second, and the card is out in a moment
+        const p = Number(g.p);
+        if (s.phase === "open" && pid === s.opener && Number.isFinite(p)) api.fx("pull", pid, [Math.round(Math.min(1, Math.max(0, p)) * 100)]);
+        api.quiet();
+        return;
+      }
+      case "open": {
+        // the card is out of the envelope (or the host pulls it for a presenter who has put the phone down)
+        if (s.phase !== "open" || (pid !== s.opener && !host)) return;
         reveal(s, api);
+        return;
+      }
+      case "throw": {
+        // the house throws something at the stage: a rose, a kiss, a hand, a tomato, a slipper. It flies on every
+        // screen as an event; what was thrown is counted, and goes out with the next change
+        const kind = Number(g.kind);
+        const at = (s.threwAt ??= {});
+        if (s.phase === "reveal" && api.has(pid) && !s.winners.includes(pid) && Number.isInteger(kind) && kind >= 0 && kind < THROWN && api.now - (at[pid] ?? 0) >= THROW_GAP) {
+          at[pid] = api.now;
+          s.threw ??= {};
+          s.threw[pid] = (s.threw[pid] ?? 0) + 1;
+          api.fx("throw", pid, [kind]);
+        }
+        api.quiet();
+        return;
+      }
+      case "toast": {
+        // the host calls the stamp (the winner's sip, the whole table's) before it comes by itself
+        if (!host || (s.phase !== "reveal" && s.phase !== "ceremony") || s.stamped !== false) {
+          api.quiet();
+          return;
+        }
+        stampNow(s, api);
         return;
       }
       case "skip": {
@@ -272,26 +414,43 @@ export const superlatives: GameDef<S> = {
         nextRound(s, api, s.named ?? s.asker ?? pid);
         return;
       }
+      case "photo": {
+        // 收场: the photograph now, before the last award, with what has been given so far. A title nobody has won
+        // yet goes; one whose votes are in, still in its envelope, is given first
+        const given = s.phase === "vote" || s.phase === "ask" ? s.round - 1 : s.round;
+        if (!host || s.phase === "setup" || s.phase === "ceremony" || given < 1) {
+          api.quiet();
+          return;
+        }
+        for (const key of ["vote", "open", "stamp", "ask", "dare"]) api.clear(key);
+        if (s.phase === "open") give(s);
+        s.round = s.total = given;
+        ceremony(s, api);
+        return;
+      }
       case "more": {
-        // a few more rounds after the ceremony, keeping the trophies
+        // a few more rounds after the ceremony (`n` of them, other packs or another way to play if asked), keeping the trophies
         if (!host || s.phase !== "ceremony") return;
         if (stampPending(s, api)) {
           api.quiet();
           return;
         }
         stampNow(s, api);
-        s.total += 5;
+        const { changed, fresh } = takePacks(s, g.packs, api);
+        if (changed) s.deck = dealt(s, api, fresh.length ? fresh : undefined);
+        if (isMode(g.mode)) s.mode = g.mode;
+        s.total = s.round + (TOTALS.includes(g.n as number) ? (g.n as number) : ROUNDS);
         s.round += 1;
         draw(s, api);
-        if (s.mode === "whisper") openAsk(s, api, s.named ?? pid);
-        else openVote(s, api);
+        openRound(s, api, s.named ?? pid);
         return;
       }
     }
   },
 
   timer(s, key, _data, api) {
-    if (key === "vote" && s.phase === "vote") reveal(s, api);
+    if (key === "vote" && s.phase === "vote") seal(s, api);
+    if (key === "open" && s.phase === "open") reveal(s, api);
     if (key === "stamp") stampNow(s, api);
     // paranoia: an asker who sat on the title hands it to the next seat; one named who didn't answer passes
     if (key === "ask" && s.phase === "ask") openAsk(s, api, seatAfter(api, s.asker));
@@ -304,7 +463,9 @@ export const superlatives: GameDef<S> = {
   leave(s, pid, api) {
     delete s.votes[pid];
     for (const [voter, target] of Object.entries(s.votes)) if (target === pid) delete s.votes[voter];
-    if (s.phase === "vote" && Object.keys(s.votes).length && everyoneVoted(s, api)) reveal(s, api);
+    if (s.phase === "vote" && Object.keys(s.votes).length && everyoneVoted(s, api)) seal(s, api);
+    // the presenter leaving hands the envelope to the next seat
+    if (s.phase === "open" && pid === s.opener) s.opener = presenter(api, pid);
     // paranoia: the asker leaving hands the title on; the one named leaving passes on it
     if (s.phase === "ask" && pid === s.asker) openAsk(s, api, seatAfter(api, pid));
     if (s.phase === "dare" && pid === s.named) {
@@ -316,9 +477,12 @@ export const superlatives: GameDef<S> = {
 
   view(s, pid): SuperView {
     // paranoia: the title is the asker's alone until the one named pays to see it (a big screen never does)
-    const whisper = s.mode === "whisper";
     const reads = pid === s.asker || (s.phase === "peek" && !!s.seen && pid === s.named);
-    const hidden = whisper && (s.phase === "ask" || s.phase === "dare" || s.phase === "peek") && !reads;
+    // (by where the round is, not by the mode: the host may have picked another for the next one)
+    const hidden = (s.phase === "ask" || s.phase === "dare" || s.phase === "peek") && !reads;
+    // the envelope: only whoever opens it is told what is on the card (it is printed there, coming up under their finger)
+    const sealed = s.phase === "vote" || (s.phase === "open" && pid !== s.opener);
+    const over = s.phase === "ceremony";
     return {
       id: "superlatives",
       phase: s.phase,
@@ -336,10 +500,16 @@ export const superlatives: GameDef<S> = {
       stampAt: s.stamped === false ? s.stampAt : 0,
       voted: Object.keys(s.votes),
       myVote: s.votes[pid] ?? null,
-      counts: s.phase === "vote" ? null : s.counts,
-      winners: s.phase === "vote" ? [] : s.winners,
+      counts: sealed ? null : s.counts,
+      winners: sealed ? [] : s.winners,
+      opener: s.phase === "open" || s.phase === "reveal" ? (s.opener ?? null) : null,
+      family: !!s.family,
+      quiet: !!s.quiet,
       awards: s.awards,
       hits: s.hits ?? {},
+      // (what the photograph's titles are worked out from: party/superlatives/last.ts)
+      nods: over ? (s.nods ?? {}) : {},
+      threw: over ? (s.threw ?? {}) : {},
       streak: s.phase === "reveal" ? (s.streak?.n ?? 0) : 0,
     };
   },

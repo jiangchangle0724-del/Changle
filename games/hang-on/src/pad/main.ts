@@ -18,25 +18,33 @@ import { CODE_RE, type Cast, type FatalKey, type Menu, type MenuPerson, type Pad
 import { PLAYER_COLORS } from '../physics/config';
 import { installReports, watchCanvas, type ReportContext } from '../report';
 import { buzz, remember } from '../ui/dom';
+import { openCoach, taught, teachAgain, type Coach } from '../ui/coach';
 import { boardTitle, fetchBoard } from '../ui/daily-board';
+import { later, reopen } from '../again';
 import { localPoint } from '../ui/frame';
 import { mountFront, type Front } from '../ui/front';
 import { needsFullHelp, openFullHelp } from '../ui/full-help';
 import type { HomeKind, HomeModel } from '../ui/home';
 import { mountHud } from '../ui/hud';
 import { mountJoin } from '../ui/join';
+import { withShareCard } from '../ui/parts';
 import { openPause } from '../ui/pause';
 import { mountResults, type ResultsModel } from '../ui/results';
+import { secondFinger } from '../ui/second-finger';
 import { mountRotation } from '../ui/rotate';
 import { actionRow, enterFullscreen } from '../ui/settings';
 import { closeSheets, guardBack, onBack, sheetHost, type Sheet } from '../ui/sheet';
 import { mountThumb } from '../ui/thumb';
 import { bindControls } from './controls';
+import { Keep } from './keep';
 import type { PhoneView } from './view';
 
 // 在哪儿连按两下都不放大（两根手指照样能放大）。iPhone 的 Safari 只在点到"有人听点击"的东西附近时
 // 才看 touch-action（页面样式给每个元素都设了），所以让整页自己听着。
 document.documentElement.addEventListener('click', () => {});
+secondFinger();
+// 安卓的 Chrome 自己弹「添加到主屏幕」会盖住手柄，不让它弹（想加的人从浏览器菜单加）
+addEventListener('beforeinstallprompt', (e) => e.preventDefault());
 
 // 闪退自动记录（11-25）：一打开就开始听；下面的变量还没有的时候只报哪种屏幕
 installReports(() => {
@@ -300,9 +308,9 @@ function setViewing(on: boolean): void {
   const canvas = $<HTMLCanvasElement>('view');
   canvas.hidden = !on;
   if (!on || viewLoad) return;
-  viewLoad = import('./view')
+  viewLoad = later(() => import('./view'))
     .then(async ({ PhoneView }) => {
-      view = await PhoneView.create(canvas, { render: renderView, home: () => front?.scene() ?? null });
+      view = await PhoneView.create(canvas, { render: renderView, home: () => front?.scene() ?? null, podium: () => results.scene() });
       if (renderView) watchCanvas(canvas);
       if (room) view.room(room);
       if (cast) view.cast(cast);
@@ -312,9 +320,11 @@ function setViewing(on: boolean): void {
       ready();
     })
     .catch((e: unknown) => {
-      // 下载失败（断网）：下次进手机局再试；手柄照样能用
+      // 没下到（断网；或者网站刚更新过，旧文件没了）：手机局没有画面玩不了，自己重开这一页（会回到同一个房间）。
+      // 刚重开过还是没有：下次进手机局再试，手柄照样能用
       console.warn('[hang-on] 画面没加载上', e);
       viewLoad = null;
+      if (viewing) reopen();
     });
 }
 
@@ -339,7 +349,7 @@ function send(c: PadCmd): void {
   link?.command(c);
   buzz(15);
 }
-const say = { say: (e: EmoteId): void => link?.emote(e), toot: (): void => (link?.fart(), buzz(25)) };
+const say = { say: (e: EmoteId): void => link?.emote(e), toot: (): void => (link?.fart(), buzz(25)), color: (): string => myColor };
 /** 手指在大厅的场景上：自己的人往那儿伸手（手机局的画面里、电视上都看得到）。 */
 let reachAt: { x: number; y: number } | null = null;
 
@@ -386,6 +396,7 @@ function frontFor(kind: 'join' | 'pad'): Front {
     options: {
       easy: { on: () => assist, set: setAssist },
       touch: true,
+      teach: true,
       links: () => [linkLine()],
       ...(needsFullHelp() ? { fullHelp: () => void openFullHelp() } : {}),
       ...(tableNo ? { table: () => backToTable() } : {}),
@@ -422,14 +433,20 @@ function homeModel(m: Menu, r: RoomView, now: number): HomeModel {
   };
 }
 
-const results = mountResults(frameEl, {
-  next: () => send({ do: 'next' }),
-  again: () => send({ do: 'again' }),
-  lobby: () => send({ do: 'lobby' }),
-  rain: () => send({ do: 'rain' }),
-  replay: () => send({ do: 'replay' }),
-  board: () => front?.openBoard(),
-});
+const results = mountResults(
+  frameEl,
+  {
+    next: () => send({ do: 'next' }),
+    again: () => send({ do: 'again' }),
+    lobby: () => send({ do: 'lobby' }),
+    rain: () => send({ do: 'rain' }),
+    replay: () => send({ do: 'replay' }),
+    board: () => front?.openBoard(),
+    // 图和画图的东西用到才下
+    card: (m) => withShareCard((c) => menu && c.openCard(c.cardOf(m, { photo: view?.photo ?? null, menu, ...(view ? { world: view.sim.level.world ?? 'table' } : {}) }), room?.hostPlays ? 'net' : 'tv', () => undefined)),
+  },
+  { live: () => !!view && renderView && !!room?.hostPlays },
+);
 function resultsModel(m: Menu): ResultsModel | null {
   if (!m.results) return null;
   return {
@@ -465,6 +482,8 @@ function sync(now = performance.now()): void {
       rotation.play();
     }
     if (!play) controls.reset();
+    if (phase === 'playing' && !taught()) startCoach();
+    else if (phase !== 'playing') coach?.close();
   }
   padEl.hidden = !play;
   if (menu && room) frontFor(room.hostPlays ? 'join' : 'pad');
@@ -523,18 +542,50 @@ function tagText(s: PadStatus | null): string {
   return '';
 }
 
+/** 第一次玩的人：开局手把手教，就画在自己手里的摇杆和手套上。 */
+let coach: Coach | null = null;
+function startCoach(): void {
+  if (coach?.open || menu?.mode === 'rain') return;
+  const l = view?.sim.level;
+  coach = openCoach(frameEl, { root: padEl, keys: false, dir: !l || l.goal.x + l.goal.w / 2 >= l.spawn.x ? 1 : -1 });
+}
+function coachFrame(dt: number): void {
+  if (!coach?.open || room?.phase !== 'playing' || menuSheet) return;
+  if (view?.sim.won) return coach.pass();
+  const p = view?.sim.players[view.me];
+  // 电视局的手柄一秒只听主机说四次抓着没有，换手换得快会漏：按着、前面又有能抓的就算
+  const hold = (k: 0 | 1): boolean => (p ? !!p.arms[k].grip : (k ? grab.r : grab.l) && !!(status?.hands[k] || status?.can?.[k]));
+  coach.frame({ ax: aim.x, ay: aim.y, hold: [hold(0), hold(1)] }, dt);
+}
+
 /** 菜单（左上角）：别的人还在玩，这部手机只是打开一张纸。 */
 let menuSheet: Sheet | null = null;
 const playing = (): boolean => !!link && entered && (room?.phase === 'playing' || room?.phase === 'countdown');
+/** 这一局能不能自己回检查点（和 world.ts 的 canBack 一样）：场地类玩法没有检查点，坐不住摔了就出局。 */
+const canBack = (): boolean => room?.phase === 'playing' && !status?.out && ['climb', 'team', 'race'].includes(status?.mode ?? 'climb');
+/** 菜单开着的时候，抓着的手不松；关上以后再多抓一会儿，好把拇指放回去。 */
+const keep = new Keep();
+const myGrips = (): readonly boolean[] => view?.sim.players[view.me]?.arms.map((a) => !!a.grip) ?? status?.hands ?? [];
 function openMenu(): void {
   if (menuSheet || !playing()) return;
   emotes.close();
+  keep.start(myGrips());
+  controls.reset();
   controls.reset();
   menuSheet = openPause({
     stopped: () => false,
     touch: true,
-    onClose: () => (menuSheet = null),
+    onClose: () => {
+      menuSheet = null;
+      keep.end(performance.now());
+      controls.resume();
+    },
+    ...(canBack() ? { back: { start: !!view && view.sim.checkpoint < 0, go: () => (backFrames = 12) } } : {}),
     lobby: () => send({ do: 'lobby' }),
+    teach: () => {
+      teachAgain();
+      startCoach();
+    },
     code: () => link?.code ?? '',
     ...(tableNo ? { table: () => backToTable() } : {}),
     more: () => {
@@ -547,6 +598,7 @@ function openMenu(): void {
   });
 }
 hud.pause.addEventListener('click', openMenu);
+hud.back.addEventListener('click', () => (backFrames = 12));
 onBack(() => {
   if (!playing()) return false;
   openMenu();
@@ -561,7 +613,7 @@ function showPlay(): void {
     hud.set({ show: false });
     return;
   }
-  if (v) hud.set(v.hud);
+  if (v) hud.set(v.fell && canBack() ? { ...v.hud, back: v.fell } : v.hud);
   else {
     const text = tagText(s);
     hud.set({ show: true, who: { name: myName, color: myColor }, ...(s?.deaths ? { falls: s.deaths } : {}), ...(text ? { tag: { text, bad: !!s?.out } } : {}) });
@@ -573,6 +625,7 @@ function showPlay(): void {
     hands: v?.hands ?? [hand(0), hand(1)],
     ...(s.item !== undefined ? { item: { id: item, ready, on: !!s.itemOn, can: s.phase === 'playing' && ready >= 1 && !s.itemOn } } : {}),
     summon: s.phase === 'playing' && (s.teamDead ?? 0) > 0,
+    keep: keep.hands,
   });
 }
 
@@ -589,6 +642,8 @@ addEventListener('keyup', (e) => keys.delete(e.code));
 /** 道具、召唤要连发几帧，不可靠通道丢一两条也送得到；主机 1 秒内只算一次。 */
 let itemFrames = 0;
 let actFrames = 0;
+/** 回检查点（菜单里的键）：连发几帧，保证送到主机。 */
+let backFrames = 0;
 const { aim, grab } = controls;
 
 /** 大厅里拖着场景：往手指那边伸手。手机局从自己的人在画面上的位置算，电视局从中间那个大的算。 */
@@ -605,8 +660,11 @@ function reachInput(): { ax: number; ay: number } {
   return { ax: dx / len, ay: dy / len };
 }
 
+let lastTick = performance.now();
 function tick(now: number): void {
   requestAnimationFrame(tick);
+  const dt = Math.min(0.1, Math.max(0, (now - lastTick) / 1000));
+  lastTick = now;
   if (homeDirty || now - homeAt > 1000) sync(now);
   if (link && entered) {
     if (!playing()) {
@@ -629,13 +687,17 @@ function tick(now: number): void {
         buzz(20);
       }
       // 道具和召唤同时按：先发道具，召唤跟在后面
-      const act = itemFrames > 0 ? 'item' : actFrames > 0 ? 'summon' : undefined;
-      if (itemFrames > 0) itemFrames--;
+      const act = backFrames > 0 ? 'back' : itemFrames > 0 ? 'item' : actFrames > 0 ? 'summon' : undefined;
+      if (backFrames > 0) backFrames--;
+      else if (itemFrames > 0) itemFrames--;
       else if (actFrames > 0) actFrames--;
-      link.send({ ax, ay, gl: grab.l || keys.has('KeyQ'), gr: grab.r || keys.has('KeyE'), act });
+      const [gl, gr] = keep.apply(grab.l || keys.has('KeyQ'), grab.r || keys.has('KeyE'), myGrips(), now);
+      link.send({ ax, ay, gl, gr, act });
     }
   }
   showPlay();
+  coachFrame(dt);
+  if (view) view.teaching = !!coach?.open;
 }
 requestAnimationFrame(tick);
 

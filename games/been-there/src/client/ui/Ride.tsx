@@ -26,7 +26,8 @@ import { reducedMotion } from "../motion";
 import { mapCam, type MapHand } from "./mapView";
 import { BEAT, noteStamp, stride, type RidePlan } from "./ridePlan";
 import { shotAt, type Shot } from "./rideCam";
-import { stage } from "./stage3d";
+import { realStamp, stage } from "./stage3d";
+import { paintStamp } from "./stampPaint";
 import { DoublesCall, doublesKind } from "./Doubles";
 
 const N = BOARD.length;
@@ -36,9 +37,6 @@ const N = BOARD.length;
  * leaning board is drawn than its box, so its near edge reaches the bottom. The token stands at
  * 9 o'clock, so the way ahead runs up the screen. */
 export const CAM = { z: 1.9, ax: 40, ay: 250, tilt: 52, lens: 1.6, grow: 1.25, low: 62 };
-/** Where the far side of a first-person ride's board goes into the haze, down the board's frame on the
- * screen (%): gone above `from`, all there below `to`. */
-const FOG = { from: 24, to: 46 };
 /** The big screen only pushes in this far, flat, and pans this much of the way to the token. With the
  * 3D board in its room it comes down too, `low` degrees lower, and closer (`zLow`): a camera at the
  * table's edge, looking across the board at the travelers and into the room beyond. */
@@ -69,7 +67,7 @@ export interface Cam {
   tilt: number;
   /** How much bigger the leaning board is drawn than its box (about the camera's point). */
   g: number;
-  /** How far into the first-person ride: the far side fading into the sky, the sky itself (0 to 1). */
+  /** How far into the first-person ride: the sky behind the board (0 to 1). */
   fade: number;
   /** A phone's bigger map over the board as it shows (ui/mapView.ts, the board leaning back): zoomed
    * `mz` round the box's middle, then moved over (mx, my) (board units). None: 1, 0, 0. */
@@ -222,25 +220,20 @@ export function project(bx: number, by: number, c: Cam, size: number) {
 }
 
 /**
- * Where what stands over the middle of the board goes as the camera moves (the big screen's globe
- * and its centre card, `.board-cam`): over the middle of the board as it shows, as big as the board
- * is drawn there, upright. On a leaning board the globe is a ball in the hole of the ring, which shows
- * shorter than it is wide: it's drawn as tall as the hole shows, so it never covers the far side.
+ * Where the big screen's centre card goes as the camera moves (`.board-cam`): over the middle of the board
+ * as it shows, as big as the board is drawn there, upright.
  */
-export function camLayerTransform(c: Cam, size: number, ball: boolean): string {
+function camLayerTransform(c: Cam, size: number): string {
   const k = size / 1000;
   if (c.tilt < 0.05) return c.z === 1 && !c.tx && !c.ty ? "" : `translate(${(c.tx * k).toFixed(1)}px, ${(c.ty * k).toFixed(1)}px) scale(${c.z.toFixed(4)})`;
   const mid = project(0, 0, c, size);
-  const s = (mid.s / k) * (ball ? Math.cos((c.tilt * Math.PI) / 180) : 1);
-  return `translate(${(mid.x - size / 2).toFixed(1)}px, ${(mid.y - size / 2).toFixed(1)}px) scale(${s.toFixed(4)})`;
+  return `translate(${(mid.x - size / 2).toFixed(1)}px, ${(mid.y - size / 2).toFixed(1)}px) scale(${(mid.s / k).toFixed(4)})`;
 }
 
-/** Put the big screen's middle layers (`.board-cam`) where the board's middle is, for camera `c`. */
+/** Put the big screen's centre card (`.board-cam`) where the board's middle is, for camera `c`. */
 export function placeCamLayers(layers: HTMLElement[], c: Cam, size: number) {
-  for (const layer of layers) {
-    const tf = camLayerTransform(c, size, layer.classList.contains("board-under"));
-    if (layer.style.transform !== tf) layer.style.transform = tf;
-  }
+  const tf = camLayerTransform(c, size);
+  for (const layer of layers) if (layer.style.transform !== tf) layer.style.transform = tf;
 }
 
 /**
@@ -256,7 +249,6 @@ export function viewBoard(svg: HTMLElement | SVGElement, c: Cam, drawn: number, 
   const mz = c.mz ?? 1;
   const mapped = Math.abs(mz - 1) > 0.0001 || !!c.mx || !!c.my;
   const still = !mapped && c.tilt < 0.05 && c.z === 1 && !c.tx && !c.ty && Math.abs(turn) < 0.01;
-  const p = c.fade;
   // (about a line across the board at the camera's point; the zoom and the turn about its middle; a
   // phone's bigger map over all of it, as the board shows, round the box's middle)
   const ay = CAM.ay * k;
@@ -275,24 +267,6 @@ export function viewBoard(svg: HTMLElement | SVGElement, c: Cam, drawn: number, 
   if (svg.style.transform !== tf) {
     svg.style.transformOrigin = `50% ${(CAM.ay + 500) / 10}%`;
     svg.style.transform = tf;
-  }
-  // The far side of the board leaning back on a ride fades into the sky instead of ending at an edge
-  // (at rest the whole board shows, the far side too). The fade lies over the board's frame on the
-  // screen, the far part of the view going into the haze, not on the leaning board itself: a mask on a
-  // board in perspective makes the browser paint the board at one pixel to each of its own, whatever
-  // the zoom, so on a ride the names, icons and lines came out soft and stepped (11-29).
-  const fog = svg.parentElement?.classList.contains("board-pan") ? svg.parentElement : svg;
-  // (not with the 3D board in its room: there the board ends at its rim on a table, the room beyond)
-  const mask = p < 0.005 || stage.room?.walls ? "" : `linear-gradient(to bottom, transparent ${(FOG.from * p).toFixed(1)}%, #000 ${(FOG.to * p).toFixed(1)}%)`;
-  if (fog.dataset.mask !== mask) {
-    fog.dataset.mask = mask;
-    if (mask) {
-      fog.style.setProperty("mask-image", mask);
-      fog.style.setProperty("-webkit-mask-image", mask);
-    } else {
-      fog.style.removeProperty("mask-image");
-      fog.style.removeProperty("-webkit-mask-image");
-    }
   }
 }
 
@@ -419,7 +393,7 @@ export function Ride({
   const group = land ? GROUPS.find((g) => g.id === land.group) : null;
   const still = reducedMotion();
   const phone = mode !== "tv";
-  const dbl = plan.rolled ? doublesKind({ doubles: plan.doubles, steps: plan.thrown, jail: plan.fromJail }) : null;
+  const dbl = plan.rolled ? doublesKind({ doubles: plan.doubles, jail: plan.fromJail, third: plan.third }) : null;
 
   useLayoutEffect(() => {
     const el = root.current;
@@ -450,7 +424,7 @@ export function Ride({
     // (the camera moves the board's frame, not the drawing itself: a browser lays SVG text out again
     // whenever the drawing's own transform changes)
     const view = wrapEl?.querySelector<HTMLElement>(".board-view") ?? null;
-    // (on the big screen the globe and the middle of the board move with the camera too)
+    // (on the big screen the card over the middle of the board moves with the camera too)
     const camLayers = mode === "tv" ? Array.from(wrapEl?.querySelectorAll<HTMLElement>(".board-cam") ?? []) : [];
     // (how far the board leans back at rest, the whole of it showing: ui/Board.tsx boardLean)
     const lean = rig.current?.lean ?? 0;
@@ -462,6 +436,16 @@ export function Ride({
     noteStamp(plan.seat, plan.start + T.land, landsAt);
     el.dataset.land = String(Math.round(landsAt));
     const reduced = reducedMotion();
+    // (with the 3D board a real stamp comes down beside the token and leaves its ink on the board:
+    // world3d/stamp.ts. What it prints is painted now, the token still on its way, a moment after the
+    // throw's own work)
+    const painting = window.setTimeout(() => {
+      const drawing = el.querySelector<SVGSVGElement>(".ride-ink svg");
+      const painted = stage.room && drawing ? paintStamp(drawing, plan.key) : null;
+      if (!painted) return;
+      const [x, y] = xy(angleOf(landAt), TOKEN_R);
+      stage.stamp = { key: plan.key, x, y, land: startPerf + T.land - shift, quiet: reduced, ...painted };
+    }, 60);
     // Choose once so the camera doesn't switch paths as models finish loading.
     const ride3d = !reduced && plan.legs[0].steps > 0 && wrapEl?.classList.contains("w3d");
     const turnMs = (360 / N) * 1000 / TURN.max;
@@ -495,6 +479,23 @@ export function Ride({
     let snapFlat = false;
     let handed = false;
     const endAt = plan.jail ? 10 : landAt;
+    // The token stood a little aside among the others on its space, and will again where it lands
+    // (art/RoundBoard.tsx standing): it steps into the middle as the dice fall, and out of it in the end.
+    const asideOf = (spot: { x: number; y: number; k: number } | undefined, at: number): [number, number, number] => {
+      const [x, y] = xy(angleOf(at), TOKEN_R);
+      return spot && Math.hypot(spot.x - x, spot.y - y) < 160 ? [spot.x - x, spot.y - y, spot.k - 1] : [0, 0, 0];
+    };
+    const mine = rig.current?.svg.querySelector<SVGGElement>(`[data-seat="${plan.seat}"]`)?.dataset;
+    const from = asideOf(stage.stood.get(plan.seat), plan.legs[0].from);
+    const to = asideOf(mine && { x: Number(mine.hx), y: Number(mine.hy), k: Number(mine.hk ?? 1) }, endAt);
+    // (and as big as it stands there, `k` of one alone on its space. Into the middle by the frames that are
+    // drawn, `into` ms of them: a throw is just when a slow screen draws none for a moment)
+    let into = 0;
+    const aside = (t: number): [number, number, number] => {
+      const a = t >= T.walk ? 0 : reduced ? 1 : 1 - ease(clamp(Math.max(into / 450, 1 - (T.walk - t) / 200), 0, 1));
+      const b = t < T.land ? 0 : reduced ? 1 : ease(clamp((t - T.land - 450) / Math.max(200, T.end - T.land - 450), 0, 1));
+      return [from[0] * a + to[0] * b, from[1] * a + to[1] * b, from[2] * a + to[2] * b];
+    };
     /** Where the map comes to rest looking at the token on ring position `at`, the board turned to `rot`. */
     const settle = (at: number, rot: number, z: number): [number, number] => {
       const [x, y] = onScreen(at, rot, lean);
@@ -582,6 +583,7 @@ export function Ride({
       if (!r) return;
       const dt = lastNow ? Math.min(0.05, (now - lastNow) / 1000) : 0;
       lastNow = now;
+      into += dt * 1000;
       // (a frame's timestamp can come a few ms before the moment the ride starts)
       let t = Math.max(0, now - startPerf + shift);
       if (skipTo !== null) {
@@ -598,6 +600,7 @@ export function Ride({
         flatCut = true;
         snapFlat = true;
       }
+      if (stage.stamp?.key === plan.key) stage.stamp.land = now - (t - T.land);
       if (yaw === null) yaw = r.rotation();
       if (Number.isNaN(drawn)) drawn = r.rotation();
       const cam = flatCut && mode === "fp" ? "flat" : mode;
@@ -799,10 +802,11 @@ export function Ride({
         const [fx, fy] = xy(angleOf(foot), TOKEN_R);
         stage.ride = { seat: plan.seat, x: fx, y: fy };
       }
-      const pt = project(bx, by, c, size);
+      const [ox, oy, ok] = aside(t);
+      const pt = project(bx + ox, by + oy, c, size);
       pt.x += box.x;
       pt.y += box.y;
-      const sc = pt.s * scale;
+      const sc = pt.s * scale * (1 + ok);
       // The dice's box. Drawn dice: in the middle, then to the corner on the way in. Real dice (the 3D
       // board has thrown them, world3d/dice.ts): the drawn pair stays away, and the sum pops just over
       // the real ones and stays with them, kept inside the frame when the camera leaves them behind.
@@ -849,6 +853,7 @@ export function Ride({
       // out again every time.)
       if ((ink || stamp) && t >= T.land)
         once("stamped", () => {
+          if (realStamp(plan.key)) return;
           const [ix, iy] = xy(angleOf(landAt), INK_R);
           const ip = project(ix, iy, c, size);
           ip.x += box.x;
@@ -891,6 +896,7 @@ export function Ride({
     raf = requestAnimationFrame(frame);
     return () => {
       cancelAnimationFrame(raf);
+      clearTimeout(painting);
       sized.disconnect();
       if (stage.ride?.seat === plan.seat) stage.ride = null;
       if (stage.dice?.key === plan.key) stage.dice = null;
@@ -972,7 +978,10 @@ export function Ride({
       )}
       {plan.rolled && (
         <div class={`ride-dice${still ? " still" : ""}`}>
-          <p class="dice-sum num">{plan.thrown}</p>
+          <p class="dice-sum num">
+            {plan.thrown}
+            {plan.banned && <small>{t("banShort")}</small>}
+          </p>
           <Dice dice={plan.dice} seed={plan.key} size={mode === "tv" ? 64 : 40} />
         </div>
       )}

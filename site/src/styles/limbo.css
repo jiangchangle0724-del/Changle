@@ -82,6 +82,11 @@ html[data-turned] .ui-sheet {
   /* (its slide in is a transform too: it would undo the turn) */
   animation: none;
 }
+/* (over the beach, 3D and moving, a blur of the whole screen is a lot to ask of a phone: darker instead) */
+html[data-portrait] .ui-sheet::backdrop {
+  background: color-mix(in oklab, var(--night) 78%, transparent);
+  backdrop-filter: none;
+}
 html[data-turned="ccw"] .ui-sheet {
   transform: rotate(-90deg) translateX(-100dvh) translateY(calc(100vw - 100%));
 }
@@ -518,30 +523,30 @@ html[data-turned="cw"] .ui-game-menu {
 }
 
 /* ---------- the page over the picture ---------- */
-/* one phone: the shell's bar, people and buttons lie on the picture (GameShell `bleed`) */
+/* one phone: the shell's bar, people and buttons lie on the picture (GameShell `bleed`; 七八九's picture is one too, with a bar of its own) */
 .app:has(.lb) {
   /* (the picture reaches the edges by itself; nothing here scrolls) */
   overflow: clip;
 }
-.game-screen.is-bleed > .ui-game-header,
+.game-screen.is-bleed:has(.lb) > .ui-game-header,
 .net-screen:has(.lb) > .ui-game-header {
   background: transparent;
   backdrop-filter: none;
 }
 /* the round's number is the bar's, and the picture says it; and the giant word is the other language's name */
-.is-bleed .ui-game-status,
-.is-bleed .ui-game-header h1 small {
+.is-bleed:has(.lb) .ui-game-status,
+.is-bleed:has(.lb) .ui-game-header h1 small {
   display: none;
 }
-.is-bleed .ui-game-header h1 span {
+.is-bleed:has(.lb) .ui-game-header h1 span {
   overflow: visible;
   text-shadow: 0 1px 10px color-mix(in oklab, var(--night) 70%, transparent);
 }
 /* tonight's people: faces only, each in the colour of their shirt on the stage (the name of whoever is up is the giant word) */
-.is-bleed .game-roster {
+.is-bleed:has(.lb) .game-roster {
   margin-bottom: 0;
 }
-.is-bleed .game-roster .ui-roster-name {
+.is-bleed:has(.lb) .game-roster .ui-roster-name {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -553,14 +558,14 @@ html[data-turned="cw"] .ui-game-menu {
   display: none;
 }
 /* while somebody leans, the screen is a sign for the room: nothing on it to press by accident */
-.is-bleed > :is(.ui-game-header, .game-roster) {
+.is-bleed:has(.lb) > :is(.ui-game-header, .game-roster) {
   transition: opacity var(--dur-enter);
 }
 .is-bleed:has(.lb:is([data-phase="count"], [data-phase="try"])) > :is(.ui-game-header, .game-roster) {
   opacity: 0;
   pointer-events: none;
 }
-.is-bleed .game-foot {
+.is-bleed:has(.lb) .game-foot {
   background: none;
 }
 
@@ -979,16 +984,129 @@ html[data-turned="cw"] .ui-game-menu {
 :is(.lb-ends, .game-actions) > .lb-keep {
   flex: none;
 }
-/* the poster in its sheet: its own shape while it's drawn, and small enough to be seen whole */
+@media (max-width: 345px) {
+  .lb-keep-also {
+    display: none;
+  }
+}
+@media (max-width: 389px) {
+  .lb-keep-also.is-long {
+    display: none;
+  }
+}
+/* the film and the poster in their sheet: each its own shape while it's made, as tall as the other, and small enough to be seen whole (--tall: what everything round it leaves of the screen) */
+.lb-keeps {
+  --tall: max(220px, min(54.7dvh, 100dvh - 340px));
+  display: grid;
+  gap: var(--space-4);
+}
+/* (turned back upright, the page is as tall as the phone is long) */
+html[data-turned] .lb-keeps {
+  --tall: max(220px, min(54.7vw, 100vw - 340px));
+}
 .lb-poster {
   display: grid;
   justify-items: center;
   gap: var(--space-3);
 }
+.lb-film {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: var(--tall);
+  max-width: 100%;
+  aspect-ratio: 9 / 16;
+  overflow: hidden;
+  border-radius: var(--r-panel);
+  background: var(--color-raised);
+  color: var(--color-text-2);
+}
+.lb-film[hidden] {
+  display: none;
+}
+.lb-film-none {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  max-width: 34ch;
+  padding-block: var(--space-6);
+  line-height: var(--leading);
+  text-align: center;
+}
+.lb-film-none p {
+  margin: 0 0 var(--space-2);
+}
+.lb-film :is(canvas, video):not([hidden]) {
+  /* (one on the other) */
+  grid-area: 1 / 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* (before the first picture is on it) */
+.lb-film-soon {
+  position: absolute;
+  animation: lb-film-soon 1.1s ease-in-out infinite alternate;
+}
+@keyframes lb-film-soon {
+  from {
+    opacity: 0.35;
+  }
+}
+.lb-film-sound {
+  position: absolute;
+  right: var(--space-2);
+  bottom: var(--space-2);
+  display: grid;
+  place-items: center;
+  width: var(--tap-crowded);
+  height: var(--tap-crowded);
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--night) 66%, transparent);
+  color: var(--color-text);
+  cursor: pointer;
+}
+.lb-film-sound:active {
+  transform: scale(0.94);
+}
+/* while it's being made: where its button will be, filling up */
+.lb-film-wait {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  min-height: calc(var(--tap) + var(--space-4));
+  padding: var(--space-2) var(--space-6);
+  overflow: hidden;
+  border-radius: var(--r-pill);
+  background: var(--color-raised);
+  color: var(--color-text);
+  font-size: var(--text-lg);
+  font-weight: 800;
+}
+.lb-film-wait::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: color-mix(in oklab, var(--gel) 38%, var(--night));
+  transform: scaleX(var(--done));
+  transform-origin: 0 50%;
+  transition: transform var(--dur-enter) linear;
+}
+.lb-film-foot {
+  display: flex;
+  gap: var(--space-3);
+}
+.lb-film-foot > :last-child {
+  flex: 1;
+}
 .lb-poster-frame {
   display: grid;
   place-items: center;
-  width: min(100%, 41dvh);
+  width: min(100%, var(--tall) * 0.75);
   aspect-ratio: 3 / 4;
   overflow: hidden;
   border-radius: var(--r-panel);
@@ -1090,7 +1208,8 @@ html[data-turned="cw"] .ui-game-menu {
   .lb-how li,
   .lb-board li,
   .lb-record,
-  .lb-poster img {
+  .lb-poster img,
+  .lb-film-soon {
     animation: none;
   }
   .lb-cue-arrow {

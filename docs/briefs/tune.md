@@ -1,57 +1,103 @@
 # 游戏 · 猜歌名（tune）
 
-对话名「游戏 · 猜歌名」。网址 changle.ca/g/name-that-tune。档案建于 2026-11-02，从仓库里的文档和提交记录整理；以后由这个对话维护。
+对话名「游戏 · 猜歌名」。网址 changle.ca/g/name-that-tune。档案建于 2026-11-02；2026-12-22 大升级后重写了一遍（之前的样子看 git 里这个文件的旧版本）。
 
 ## 它是什么
 
-放真歌的 30 秒试听，抢答说出歌名，华语、英文或混着来。也可以只放旋律，或者用自己的音乐 App 放歌，这里只管抢答和计分。
+桌上一台唱片机。翻唱片架，挑一张唱片，点「放这张」。歌一响，谁听出来就拍自己的团子，唱片停下，10 秒内从四个歌名里点出对的。
+唱针在外圈 3 分、中圈 2 分、里圈 1 分，越早越值钱；答错喝一口（自定义惩罚照旧），这首不能再抢。放完一张，颁奖台、歌单、海报和挑战链接。
 
-2 到 15 人。单机：手机放真歌或旋律，也能当抢答器。
+1 到 15 人。三种玩法用同一套画面：
+- 一部手机平放在桌子中间：没人拿手机，没人记分，没人当裁判。一个人也能玩，四个歌名一直在，点错一次少一分。
+- 一桌每人用自己的手机：所有手机同一秒放同一首。「一起选」每人都答，「抢答」谁先拍谁答。
+- 电视大屏：左边唱片机，右边四个歌名和倒计时，大家的 3D 团子站在台前。
+
+歌是 Apple Music 的 30 秒试听。八音盒放机器自带的旋律，不用联网；「放你自己的歌」用你们的音乐 App 放，这里只管抢答和计分。
 
 ## 文件
 
 - 规则（联机时在房间服务器上跑）：`site/src/shared/engine/games/tune.ts`
-- 画面（单机和联机）：`site/src/party/tune/`
-- 内容：`site/src/data/tunes.ts`、`site/src/data/songs.ts`、`site/src/data/songPools.ts`
-- 首页卡片：`site/src/games/registry.ts` 里 id 是 `tune` 的那一项（共用文件，只改这一项）
+- 画面：`site/src/party/tune/`
+  - 一部手机：`Tune.tsx`（整局的流程）、`Shelf.tsx` 和 `Crate.tsx`（唱片架）、`Table.tsx`（一首歌从响到揭晓）、`Own.tsx`（放自己的歌）、`Who.tsx`（几个人）
+  - 联机的手机：`NetTune.tsx`、`useNetSong.ts`；电视：`TvTune.tsx`，样式在 `site/src/styles/tv-tune.css`
+  - 三边共用：`Deck.tsx`（唱片机）、`Buzzers.tsx`（团子和抢答器）、`looks.ts`（谁什么颜色、戴什么）、`Four.tsx`（四个歌名）、`Bloom.tsx`（揭晓）、`Finale.tsx`（颁奖台和歌单）、`How.tsx`（怎么玩：按钮上面那一行，和别的游戏同一个样子）、`Share.tsx` 和 `poster.ts`（海报）
+  - 选歌和朋友的挑战：`parts.tsx`（自己调一张）、`SingerSheet.tsx`、`ChallengeParts.tsx`，样式在 `parts.css`；分享是 `Share.tsx`（微信里不能存图也不能分享，只留「发挑战」，图长按就能存）
+  - 不带画面的：`tracks.ts`（发歌）、`daily.ts`（今日唱片）、`challenge.ts`（挑战链接）、`result.ts`、`tint.ts`（封面的颜色）、`deckSound.ts`
+- 唱片：`site/src/data/records.ts`（24 张，名字、颜色、放什么；圣诞、跨年、新年到日子才上架）。17 张是挑出来的歌单，歌名写在 `site/scripts/records/*.txt`
+- 歌：`site/src/data/songs.ts`（全部）；`site/src/data/records/`、`mates/`、`recordIds.ts`、`songPools.ts` 都是脚本生成的，不手改
+- 3D 图：`site/scripts/art/deck.py`（唱片机、唱片、唱臂）、`records.py`（每张唱片封套上的玩具），图在 `site/public/art/v1/deck`、`record`、`label`；桌边的人用全站的 `guest`（`site/src/online/table/Guest.tsx`）。
+  卡片上「看图就会」的三张和分享链接时的大图：开着 `npm run dev` 跑 `tune_shots.py` 拍游戏，再用 `how_tune.py` 画（Blender，一张两分钟）
+- 宣传用的图和视频：`site/scripts/tune_film/`（README 里有用法）。在本地网站上拍真的游戏，视频带着游戏自己的声音：`tape.py` 让页面的钟、动画和声音一格一格一起走，别的页面也能用
+- 首页卡片：`site/src/games/registry.ts` 里 id 是 `tune` 的那一项；上手三步在 `site/src/games/rules/frames.ts`
+- 打开得快：卡片一打开就先下载游戏（`site/src/games/ahead.ts` → `site/src/party/tune/ahead.ts`）；挑战链接的地址 `/g/name-that-tune/play` 有自己的一页（`site/scripts/postbuild.ts`），聊天里的预览写着猜歌名，游戏的文件和首页的一起下载
+
+## 加歌、改唱片
+
+1. 在 `site/scripts/records/<唱片>.txt` 写「歌手: 歌名 | 歌名」。
+2. `python3 scripts/song_records.py <唱片>` 去 Apple 找（一分钟约 20 首，找不到的会列出来；别的唱片不动），再加 `--write` 写进歌单。新加的老歌看一眼年份：Apple 写的是专辑的年份，揭晓时会显示出来，拿不准就不放。
+3. `npx tsx scripts/records.ts`、`npx tsx scripts/song-pools.ts`，然后 `npx tsx tests/tune.test.ts`。
 
 ## 测试
 
-- `site/tests/engine.test.ts` 里名字以 `tune` 开头的测试
-- `site/scripts/party_test.py`（单机和联机）
-- `site/tests/performer.test.ts`
-- `site/scripts/tune_quiz_check.py`（选择题连玩 20 首，看报错和内存；`ENGINE=webkit` 换成 WebKit，也就是 iPhone 的内核；`challenge` 一段也查联机发出的挑战）
+- `site/tests/tune.test.ts`（每张唱片的歌、手机和服务器给出同样的四个歌名、今日唱片、挑战链接、每人的样子）
+- `site/tests/engine.test.ts` 里名字以 `tune` 开头的测试（联机规则）
+- `site/scripts/tune_quiz_check.py`（开浏览器真玩：`solo` `people` `race` `iphone` `online` `buzz` `stress` `levels` `snap` `specials` `challenge` `daily` `own` `offline`，看报错和内存；`ENGINE=webkit` 换成 WebKit，也就是 iPhone 的内核）
+- `site/scripts/party_test.py`、`watch_test.py`、`watch_players_check.py` 里猜歌名的那几段
+- `site/scripts/live_tune_check.py`（上线后在 changle.ca 上走一遍）
+- 真手指：PR 正文写一行 `ios-touch: tune`，贴标签 `ios-touch`，苹果自己的 iPhone 模拟器里用苹果的驱动真点、真出声地玩两张唱片，听得到歌才算过（`site/scripts/ios_touch.mjs`，这个游戏的步骤在 `site/scripts/ios_touch/tune.mjs`）。先在 Linux 上用 WebKit 试一遍：`PLAYWRIGHT=<playwright 的位置> node scripts/ios_touch.mjs tune`。已经上线的也能跑，不用 PR：`gh workflow run ios-touch.yml -f only=tune`（GitHub 的 Mac 常常排不到，深夜最容易）
 
 ## 定过的事
 
-- 真歌用 Apple Music 的 30 秒试听，揭晓时附上 Apple Music 的链接。
-- 2026-11-05 Steve 定：继续用 Apple 试听。LICENSES.md 记着 Apple 的条款是用试听推广卖歌，他知道，照用。
-- 歌单分 7 种语言、8 个分类，可以选几种混着来；还有选择题模式。
-- 台上有两个会跳舞的小人，`site/tests/performer.test.ts` 逐帧检查手臂和腿。
-- 每首歌只加载一次，省内存。
-- 单机选择题是一桌人共用一部手机：猜错一个只锁这一个，其余还能接着猜。
-- 四选一分简单和难（参考 Soundle）。简单：每个歌名下写着歌手。难：只写歌名，错的三个尽量是同一个歌手的别的歌，不够再用别的歌手补。单机在选择题里选，联机选择题和抢答后的四选一都算，大屏幕也只写歌名。揭晓时照样写歌手。
-- 年代歌单（参考 Soundle）：语言、类别之外还能多选年代（80 年代以前、80、90、00、10、20 年代），按歌第一次发行的年份算。苹果按专辑算年份，老歌上了精选集就写成新年份（月亮代表我的心 写成 2018），所以 11-06 用 MusicBrainz 核过一遍：`scripts/fix-songs.mjs` 查了 3886 首可能有问题的，找到 3041 首，480 首改早了（只往早改，不往晚改，改进老歌年份的也算老歌）。以后加歌要再跑一次它。
-- 歌手专场（参考 Soundle）：选一位歌手，整局只放这位歌手的歌，四个选项也全是这位歌手的，所以不写歌手名，也不分简单和难。至少 15 首不同的歌、其中 10 首是自己唱的才有专场，现在 191 位；名单是 `src/data/songPools.ts` 的 SPECIALS，`scripts/song-pools.ts` 生成。选歌手在一个弹层里，按语言分，也能搜名字。
-- 一局里同一个歌名只放一次（有的歌在歌单里有两条，署名不同或发了两次）。池子里的歌比这局少（一位歌手、某个年代加某个类别），就每首放一次然后结束。联机同一桌连玩，池子不够时可以再放前几局放过的。
-- 歌单里同一个歌手的两种写法合并了（JOLIN蔡依林 就是 蔡依林），去掉了看不见的字符。
-- 挑战链接（参考 Soundle）：单机放真歌玩完，「发起挑战」用手机的分享发出一个链接（分享不了就复制），里面是这局的歌、玩法和这桌最高分。朋友打开直接进挑战，手机上没设人也行：同样的歌、同样的顺序、选择题同样的四个选项和顺序，最后和对方的分比。链接里什么都有（`?c=`，带校验），不存在任何地方。为了四个选项一样，每局的错选项都按这局的种子从内置歌单里出（不用当天的榜单歌）；内置歌单一改，旧链接的歌不变，错选项可能变。当天榜单上的歌发不出去，算分也不算它们。
-- 一秒猜歌（参考 Soundle 的 Snap）：真歌先放一秒，再放三秒，再一直放，都从同一处（hook）开始，猜到时放到第几段就是几分（3、2、1）。单机由拿手机的人点「多放一点」。联机所有手机一起放：0 秒放一秒，6 秒放三秒，13 秒起一直放，一局 25 秒（选择题 20 秒）；从哪儿放由主人的手机分析试听决定（第一次有人声的拍子，15 秒以内），发给服务器，其他手机照这个放；第一首在设置时就选好，大家先加载。抢答时暂停，答错后接着放刚才那段。
-- 联机也能发起挑战（11-20）：服务器记下这局的种子和每首歌谁得了分，放真歌的一局结束时每部手机都有「发起挑战」，发出去的是这桌最高分的人和他的分；不是他自己的手机发的，分享的话里写他的名字（「Mia 拿了 9 分」），不写「我拿了」。朋友打开和单机的挑战一样：同样的歌、同样的四个选项和顺序。服务器和手机用同一个函数从种子出四个选项（`shared/songs.ts` 的 `fourTitles`）。当天榜单上的歌照样发不出去。
+- 2026-11-05 Steve 定：继续用 Apple 试听，揭晓和歌单附 Apple Music 的链接。LICENSES.md 记着 Apple 的条款是用试听推广卖歌，他知道，照用。
+- 2026-12-21 Steve 要大升级（「我希望这是你见过世面的最惊艳的产品」），自己判断，做完再汇报。那次定的：
+  - 一打开就能玩：唱片架停在「人人会唱」（英文手机是 Pop Hits），两下就开始。以前设置页有 36 个以上的按钮。
+  - 歌要是一桌人都听过的。以前从一万首里随机抽，48 次里只有四分之一大家认识；现在 17 张唱片一共两千多首，都是挑过的。想要整个歌库，还有「自己调一张」「歌手专场」「今日全球榜」。
+  - 抢答不要裁判：拍自己的团子就停歌，点歌名就知道对错。
+  - 难度只有三档：轻松（写歌手）、难（只写歌名，常常四首都是同一个歌手的）、一秒猜歌（一秒、三秒、一直放）。
+  - 今日唱片：每天五首，所有人一样，一个人答，一天一次，记连续几天。日子按手机的当地时间，不存到服务器。
+  - 几个人、什么屏幕，每个团子都站在自己的格子里：大小看格子的宽和高，取小的那个（`buzzers.css` 的 `--bd-most`）。平板竖着放在桌上，格子比手机大一倍，唱片机让出地方。
+  - 颜色跟着唱片走：房间的灯、「第几轮」、按钮和按钮下面的光，都是眼前这张唱片的颜色（一部手机是 `GameShell` 的 `gel`，联机写在 `.shf`、`.tb`、`.nt-acts` 上）。
+  - 团子就是首页上的那几个人：颜色和帽子用全站「谁来了」给的（`lib/crowd.ts` 的 `c` 和 `h`），从首页、唱片架、抢答器到颁奖台都一样。少几个人再加回来，还是原来的团子、原来的名字。
+  - 手机横着放：左边唱片机，右边别的。按钮那一条不能盖到唱片机上（12-22 上线后发现下面三分之一和歌名被盖住过），高度按 Safari 的地址栏还在时算（844×340、667×331）。联机时主人的「下一首」站在「看答案」的位置。颁奖台留在左边不动，歌单和「下一道」在右边往下翻。`tune_quiz_check.py` 的 `race` 和 `online` 守着。
+  - 放着唱片的时候手机不熄屏（`lib/wakeLock.ts` 的 `useStaysLit`）：手机躺在桌子中间，一首歌 30 秒没人碰，iPhone 默认 30 秒就黑屏，歌也跟着停。十分钟没人碰才让它睡；颁奖台亮两分钟。
+  - iPhone 上拍团子、点歌名、点几个人、下一首，手里都轻轻一震（全站的 `lib/tick.tsx`，手指抬起来那一下）。团子一拍就该让位给歌名，可是抬手之前它得还在，所以在 iPhone 上它多留 0.45 秒，看不见，盖在歌名上面（`Table.tsx` 的 `lifting`；这段时间本来就不收歌名）。`tune_quiz_check.py` 的 `iphone` 守着。
+  - 「放你自己的歌」：歌可能就在这部 iPhone 的音乐 App 里放着。以前我们一出声，它就停了；现在进了这个玩法，声音改成和别的 App 一起放（`lib/audio/core.ts` 的 `soundAs("ambient")`），出来再改回去。代价是手机开着静音时听不到抢答声。
+  - 一张放完，最下面是全站的「下一道」（`NextUp`，同一桌人接着玩别的）；联机只有主人有，用的是「换个游戏」（`NextDish`），它会带大家回桌上，转到那一道。
+  - 联机时罚酒不盖住揭晓：谁喝一口写在各自团子头上，次数照样记；整局的最后一名才盖章。新开的桌子默认「人人会唱 + 一起选」。
+  - 老的舞台没有地方用了：`stage.tsx` `old-stage.css` `crew.tsx`、`scripts/stage_check.py`、`proto/stage-lab.*`。不进网页，留着不碍事，要删先问 Steve。会跳舞的小人（`performer.ts` `moves.ts`、`tests/performer.test.ts`）不能删：打碟的电视上还在用（`party/dj/Coach.tsx`）。
+- 一局里同一个歌名只放一次。池子里的歌比这局少，就每首放一次然后结束。联机同一桌连玩，池子不够时可以再放前几局放过的。
+- 歌手专场：至少 15 首不同的歌、其中 10 首是自己唱的才有专场，现在 201 位，`scripts/song-pools.ts` 生成。
+- 年份按歌第一次发行算（苹果按专辑算，老歌会写成新年份）：`scripts/fix-songs.mjs` 用 MusicBrainz 核过，只往早改。以后加的老歌要再跑一次。
+- 挑战链接：里面是这局的歌、玩法和这桌最高分，什么都在链接里（`?c=`，带校验），不存在任何地方。四个歌名按这局的种子出，手机和服务器用同一个函数（`shared/songs.ts` 的 `fourTitles`）。当天榜单上的歌发不出去，算分也不算它们。老链接照样能打开。
+- 一秒猜歌从哪儿放：一部手机自己分析试听（第一次有人声的拍子，15 秒以内）；联机由主人的手机算好发给服务器。
+- 手机没网：歌放不出来会重试一次，再换一首；连着两首都放不出来，说「网络断了」，分数还在，可以再试或者放八音盒。
 
 ## 还剩什么
 
-- 选择题偶尔闪退（Steve 10-31 报的）：11-05 找到并修了一个很像的原因。台上跟着拍子变的灯光每一帧都改两个小人所在整块的样式，Chrome 内核里页面内存一首涨 150 MB 左右（6 首从 100 MB 到 1.2 GB），关掉这一项就不涨，小人跳舞本身不涨。改成只改发光的那几块、粗一点的台阶、变了才改以后，8 首都稳在 180 MB 上下。iPhone 是另一种内核，还要 Steve 在 iPhone 上连玩几十首确认。`scripts/tune_quiz_check.py` 现在也会在页面内存往上爬时报错。11-11 换了一台机器再量：联机三部手机每首还涨 15 到 20 MB，修之前合并的那版也一样，不是后来的新功能造成的；把封面图挡掉就只涨 6 MB，大头是封面图，多半是浏览器按内存大小留的图片缓存。真 iPhone 上会不会也涨还不知道。11-20 用 WebKit（iPhone 的内核，桌面版）连玩：页面内存跟着解码好的试听涨落，每段约 10 MB，WebKit 不马上回收，最多攒过 13 段，回收后就掉下来，没有一直往上爬；#278 之前的旧版在 WebKit 里也一样，所以那个每帧改样式的问题只出在 Chrome 内核。桌面版 WebKit 最高到 1 GB 左右，iPhone 给一个页面的内存比这紧，所以还是要 Steve 在 iPhone 上连玩几十首确认。没有又便宜又稳的改法：浏览器解码试听不能解成单声道或低采样率，换成 audio 元素又对不上联机的同步。同一天 Chrome 内核联机三部手机每首一共涨 16 到 29 MB，不带这次改动的 main 也涨 22 MB，和 11-11 量的差不多（大头是封面图）。`tune_quiz_check.py` 原来拿三部手机的总数比一部手机的上限（每首 20 MB），常常误报，现在按每部手机算。
-- 参考 Soundle 的四条（Steve 11-05 说都做）都做了，11-20 联机也能发起挑战了。
+- 真 iPhone 上还没有试过这一版（只在 Chrome 和 WebKit 里跑过）：声音、震动、横过来、连玩两张唱片。以前报的「选择题偶尔闪退」也要靠真机确认，浏览器里内存一直是平的。
+- 歌单还可以继续挑：`scripts/records/*.txt` 里有些歌 Apple 上没有能用的版本，会列在脚本的输出里。
+- 下一步可以做的（等 Steve 选）：Apple Music 的推广链接（要他自己开户）、节日唱片（情人节、中秋）、一桌人各自往唱片里加一首歌。
 
 ## 交给别的对话
 
-- 平台（路由、首页）知道一下：挑战链接让 `site/src/router.ts` 给游戏地址留下 `?c=`（游戏自己的链接，现在只有猜歌名用），`site/src/App.tsx` 打开带 `?c=` 的游戏不再先跳到卡片加人。都是一两行，测试在 `site/tests/routes.test.ts`。首页 JS 压缩后没变（119.3 KB，预算 120 KB），没压缩多 0.2 KB。
+- 平台 · 房间与联机说的 `.stage` 撞名（12-22）：修了。大升级后没人用的旧零件（一步几分的小牌子、旧的抢答键、旧唱片、旧选择题）连样式一起拿掉了，`styles/party.css` 里不再有猜歌名的东西，少了一半；猜歌名自己的在 `party/tune/*.css`。
+- 挑战链接让 `site/src/router.ts` 给游戏地址留下 `?c=`，`site/src/App.tsx` 打开带 `?c=` 的游戏不再先跳到卡片加人。测试在 `site/tests/routes.test.ts`。
+- 平台（首页）：`site/src/games/ahead.ts` 让一个游戏在卡片打开时就先下载，别的游戏想要，加一行就行。
+- 打碟（dj）：`Floor3D.tsx` 多了两个可以不写的参数，`wear`（每人头上戴什么）和 `stagger`（两排错开站）；大屏的 `TvShow` 多了一个可以不写的 `gel`。
+- 共用的：`games/GameShell.tsx` 多了一个可以不写的 `gel`（游戏临时换一种颜色，按钮的光也跟着换）。
+- 联机桌（rooms）：从某个游戏的卡片开的桌，那个游戏在服务器上已经是选中的，可主人自己的桌子可能还在转。这时打开它的卡，按钮写着「开始」，按下去开的却是桌上转到的那个。改了一行：两边都是它才写「开始」（`Lobby.tsx` 的 `choice`）。
+- 平台（首页）：别的一部手机玩的游戏也可能半路黑屏（联机桌早就不会）。`lib/wakeLock.ts` 新加了 `useStaysLit(开着吗, 几分钟没人碰就让它睡)`，一行就行；要不要放进 `GameShell` 给所有游戏，你们定。
+- 共用的：两种弹层叠着开会出事。`ui/Sheet` 是系统的弹窗（最上层），`components/Sheet` 不是，从前者里直接打开后者（比如「谁来了」），它会藏在后面，看不见也点不到。先关自己，等 `--dur-exit` 过了再开下一个（见 `Who.tsx`）。
+- 共用的：罚酒事件多了 `quiet`（只记数，不盖章，`shared/protocol.ts`）；横过来的手机上，房间的灯光底下不再有一条硬边（`styles/landscape.css`）；`ui/Sheet` 打开时 iPhone 不再在最上面画一圈白线（焦点改成把小横条点亮，`ui/Sheet.css`）。
 
 ## 最近的改动
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-12-22 猜歌名: the phone in the middle of the table stays lit, and an iPhone's slap is felt (#2202)
+- 2026-12-22 猜歌名: a phone on its side shows the whole record and everyone's points, and another game at the end (#2070)
+- 2026-12-22 猜歌名: a 跨年 record, on the shelf from Dec 20 to Jan 3 (#2142)
+- 2026-12-22 猜歌名 made over: a crate of records, a record player, your own dumpling as the buzzer, on one phone, on everyone's and on the TV (#1984)
 - 2026-11-20 tune: a challenge sent from a phone that didn't win names the winner (#719)
 - 2026-11-20 tune: an online game can be sent on as a challenge; the check runs in WebKit too (#714)
 - 2026-11-06 Name That Tune: challenges count the songs this phone has, and never break on a repeat (#314)
@@ -80,3 +126,6 @@
 - 2026-11-11 Steve 同意，#273、#278 合并上线；同意歌手专场这个 PR 换设置页的参考截图（`update-screenshots`）。另一个对话复查了歌手专场和挑战链接，找出的问题都修了。
 - 2026-11-11 Steve 同意，#281、#286、#312、#314 按顺序合并上线，参考 Soundle 的四条都上线了。
 - 2026-11-20 Steve 说没做完的接着做（他不在家）。用 WebKit 查了 iPhone 闪退，联机也能发起挑战了；按新的项目规则，CI 过了自己合并（#714）。建了 `docs/status/tune.md`。在 changle.ca 上两部手机实玩了一局联机再发出挑战，发现没赢的人发出时话里写成「我拿了 3 分」，改成写赢的人的名字（#719）。
+- 2026-12-21 Steve 要全面扫描加大升级。扫出 15 个问题（设置太多、歌太冷门、抢答要裁判、第四个歌名在屏幕外、揭晓被罚酒盖住、一首歌加载不出来就没声音……），整个重做，12-22 上线。 12-22 下午 #1984 合并上线，上线后在 changle.ca 上三部手机加电视走了一遍。合并前又找出三处看不见的错：「写上名字」打开的弹层藏在后面、微信里「发挑战」没有任何反应、唱片换了颜色按钮还是紫的，一起修了。
+- 2026-12-22 晚上：接上全站的「下一道」时把横屏重新看了一遍，用 Safari 真正剩下的高度（340）。修了：唱片机下面三分之一和歌名被按钮的底盖住；颁奖台露不全；联机的主人看不到大家的分；十五个人时名字只剩一个字；答题时把手机转过来，「3 分」的牌子掉在原地。苹果的 iPhone 模拟器又没排到机器，改成不用 PR 也能跑，深夜再试。接着又补了三处：放歌时手机会自己黑屏；iPhone 上拍下去手里没有感觉；「放你自己的歌」一拍，音乐 App 就停了。
+- 2026-12-22 夜里：做了小红书的四张图和一段 18 秒的竖屏视频，建议 12-28（周一）晚上发（12-27 是戏精大赏的），文字在 Project 文档 `claude/name-that-tune-2026-12.md`。视频里的歌是八音盒的《友谊地久天长》，不用苹果的试听。

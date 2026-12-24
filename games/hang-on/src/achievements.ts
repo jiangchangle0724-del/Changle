@@ -16,7 +16,7 @@ export const ACHIEVEMENTS = [
   { id: 'lucky', icon: '🧧', zh: '红包到手', en: 'Lucky', howZh: '自己拿到一个红包', howEn: 'Pick up a red envelope yourself' },
   { id: 'gadget', icon: '🧊', zh: '道具达人', en: 'Gadgeteer', howZh: '用成一次道具', howEn: 'Use an item successfully' },
   { id: 'stinker', icon: '💨', zh: '熏到人了', en: 'Stinker', howZh: '放屁的时候旁边有人', howEn: 'Toot right next to someone' },
-  { id: 'chatty', icon: '💬', zh: '话痨', en: 'Chatterbox', howZh: '一局里说 10 句表情', howEn: 'Send 10 emotes in one game' },
+  { id: 'chatty', icon: '💬', zh: '话匣子', en: 'Chatterbox', howZh: '一局里说 10 句表情', howEn: 'Send 10 emotes in one game' },
   { id: 'dizzy', icon: '💫', zh: '眼冒金星', en: 'Seeing stars', howZh: '被摆锤撞晕一次', howEn: 'Get bonked by a pendulum' },
   { id: 'soup', icon: '🍲', zh: '掉进汤里', en: 'In the soup', howZh: '被涨上来的汤（水）淹到', howEn: 'Get caught by the rising soup (or water)' },
   // 到顶、赢了才算的
@@ -28,10 +28,10 @@ export const ACHIEVEMENTS = [
   { id: 'long', icon: '🧗', zh: '长关到顶', en: 'Long haul', howZh: '长关到顶', howEn: 'Reach the top of a long level' },
   { id: 'bigteam', icon: '👥', zh: '大团队', en: 'Big team', howZh: '大团队的关到顶', howEn: 'Reach the top of a Big team level' },
   { id: 'rainking', icon: '🌧️', zh: '红包王', en: 'Top catcher', howZh: '找到彩蛋红包雨，接得最多', howEn: 'Find the secret envelope rain and catch the most' },
-  { id: 'escort', icon: '🪙', zh: '护送大元宝', en: 'Gold escort', howZh: '大厅里打开「护送大元宝」，把它扛到顶', howEn: 'Turn on Gold escort in the lobby and carry the ingot to the top' },
+  { id: 'escort', icon: '🪙', zh: '护送大元宝', en: 'Gold escort', howZh: '开局前打开「护送大元宝」，把它扛到顶', howEn: 'Turn on Gold escort before a game and carry the ingot to the top' },
   { id: 'race', icon: '🏁', zh: '第一个到', en: 'First up', howZh: '比谁先赢一次', howEn: 'Win a Race' },
   { id: 'last', icon: '🪑', zh: '坐到最后', en: 'Last one hanging', howZh: '坐不住赢一次', howEn: 'Win Last one hanging' },
-  { id: 'gold', icon: '🪙', zh: '元宝到手', en: 'Gold rush', howZh: '抢元宝赢一局', howEn: 'Win a round of Grab the gold' },
+  { id: 'gold', icon: '👑', zh: '元宝到手', en: 'Gold rush', howZh: '抢元宝赢一局', howEn: 'Win a round of Grab the gold' },
 ] as const;
 
 export type AchvId = (typeof ACHIEVEMENTS)[number]['id'];

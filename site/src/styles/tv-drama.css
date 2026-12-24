@@ -933,7 +933,6 @@ html:lang(en) .tvd-sub-say.is-ask {
   background: linear-gradient(to bottom, color-mix(in oklab, var(--gel-honey) 45%, transparent), transparent 85%);
   clip-path: polygon(44% 0, 56% 0, 100% 100%, 0 100%);
   transform-origin: 50% 0;
-  mix-blend-mode: screen;
   animation: tvd-sweep 3.2s ease-in-out infinite alternate;
 }
 .tvd-cer-beams i + i {
@@ -947,35 +946,6 @@ html:lang(en) .tvd-sub-say.is-ask {
   to {
     transform: rotate(24deg);
   }
-}
-.tvd-cer-intro {
-  display: grid;
-  justify-items: center;
-  gap: 18px;
-  padding-top: 60px;
-  text-align: center;
-}
-.tvd-cer-trophy {
-  display: block;
-  width: 240px;
-  filter: drop-shadow(0 0 40px color-mix(in oklab, var(--gel-honey) 70%, transparent));
-  animation: dm-trophy 0.9s cubic-bezier(0.2, 1.6, 0.4, 1) both;
-}
-.tvd-cer-trophy img,
-.tvd-cer-trophy svg {
-  width: 100%;
-  height: auto;
-}
-.tvd-cer-title {
-  margin: 0;
-}
-.tvd-cer-title .tvx-bi {
-  align-items: center;
-  font-size: 84px;
-}
-.tvd-cer-night {
-  margin: 0;
-  font-size: 34px;
 }
 @keyframes tvd-award-in {
   from {
@@ -1026,6 +996,28 @@ html:lang(en) .tvd-sub-say.is-ask {
   font-size: 44px;
   font-weight: 900;
 }
+/* what the papers said: a clipping */
+.tvd-roll-paper {
+  width: fit-content;
+  max-width: 900px;
+  margin: 0 auto 22px;
+  padding: 12px 26px 14px;
+  border-radius: 2px;
+  background: color-mix(in oklab, var(--moon) 58%, var(--marquee));
+  color: var(--night);
+  font-family: "Songti SC", "STSong", "Noto Serif CJK SC", "Noto Serif SC", "SimSun", Georgia, "Times New Roman", serif;
+  font-size: 36px;
+  font-weight: 900;
+  line-height: 1.25;
+  text-wrap: balance;
+  rotate: -1.2deg;
+}
+:lang(en) .tvd-roll-paper {
+  font-family: Georgia, "Times New Roman", "Songti SC", "Noto Serif CJK SC", serif;
+}
+.tvd-roll-block:nth-child(odd) .tvd-roll-paper {
+  rotate: 1deg;
+}
 .tvd-roll-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1054,8 +1046,7 @@ html:lang(en) .tvd-sub-say.is-ask {
   font-size: 30px;
   font-weight: 800;
 }
-.tvd-roll-cheer span,
-.tvd-cer-night .dm-night-line {
+.tvd-roll-cheer span {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -1063,14 +1054,6 @@ html:lang(en) .tvd-sub-say.is-ask {
 .tvd-roll-cheer .dm-toss-art {
   width: 40px;
   height: 40px;
-}
-.tvd-cer-night .dm-night-line {
-  gap: 10px 28px;
-  font-size: 34px;
-}
-.tvd-cer-night .dm-toss-art {
-  width: 44px;
-  height: 44px;
 }
 /* the poster of the night */
 .tvd-poster {
@@ -1102,7 +1085,6 @@ html:lang(en) .tvd-sub-say.is-ask {
 }
 @media (prefers-reduced-motion: reduce) {
   .tvd-cer-beams i,
-.tvd-cer-trophy,
 .tvd-poster-img {
     animation: none;
   }
@@ -1113,74 +1095,6 @@ html:lang(en) .tvd-sub-say.is-ask {
   }
 }
 /* the curtain comes down on the night (last place pays over it), then the ceremony */
-.tvd-pre {
-  position: absolute;
-  inset: -120px 0 0;
-  overflow: hidden;
-}
-.tvd-pre-l,
-.tvd-pre-r {
-  position: absolute;
-  top: 0;
-  width: 52%;
-  height: 100%;
-  object-fit: cover;
-  animation: tvd-pre-l 1.2s var(--ease-out) both;
-}
-.tvd-pre-l {
-  left: 0;
-  object-position: right top;
-}
-.tvd-pre-r {
-  right: 0;
-  object-position: right top;
-  transform: scaleX(-1);
-  animation-name: tvd-pre-r;
-}
-@keyframes tvd-pre-l {
-  from {
-    transform: translateX(-100%);
-  }
-}
-@keyframes tvd-pre-r {
-  from {
-    transform: scaleX(-1) translateX(-100%);
-  }
-}
-.tvd-pre-say {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  display: grid;
-  justify-items: center;
-  gap: 14px;
-  padding: 36px 64px;
-  border-radius: 26px;
-  background: color-mix(in oklab, var(--night) 72%, transparent);
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--gel-honey) 60%, transparent);
-  text-align: center;
-  transform: translate(-50%, -50%);
-}
-.tvd-pre-say h1 {
-  margin: 0;
-}
-.tvd-pre-say .tvx-bi {
-  align-items: center;
-  font-size: 60px;
-}
-.tvd-pre-say p {
-  margin: 0;
-  color: var(--gel-honey);
-  font-size: 32px;
-  font-weight: 800;
-}
-@media (prefers-reduced-motion: reduce) {
-  .tvd-pre-l,
-  .tvd-pre-r {
-    animation: none;
-  }
-}
-
 /* 舞台灯光: the house lights go down while a scene plays; the stage keeps the light */
 .tvd .tvx-wash,
 .tvd .tvx-beam {

@@ -51,14 +51,14 @@ export type Stats = {
   mascot: { mood: string; x: number; y: number } | null;
   /** how many of the fireworks' stars are in the sky */
   stars: number;
-  /** (`px`, `py`: where their face is on the canvas) */
-  people: { id: string; pose: string; since: number; lean: number; z: number; hipY: number; at: string; face: string; px: number; py: number }[];
+  /** (`px`, `py`: where their face is on the canvas; `way`: how long their way under the bar takes, in the stage's own seconds, 0 for whoever isn't on it) */
+  people: { id: string; pose: string; since: number; lean: number; z: number; hipY: number; at: string; face: string; px: number; py: number; way: number }[];
 };
 
 export type World = {
   resize(w: number, h: number, dpr: number, view: View): void;
-  /** The game's colour and the hour of the evening. */
-  light(gel: string, hour: Hour): void;
+  /** The game's colour and the hour of the evening: it comes gradually, or it is that hour already (`now`). */
+  light(gel: string, hour: Hour, now?: boolean): void;
   /** The whole picture turned to one colour (at the bar: the game's; too far: red), `k` of the way. */
   flood(color: string, k: number): void;
   /** The bar for this angle; it drops (or rises) into place unless `snap`. */
@@ -108,6 +108,20 @@ const BACK_STAND = -1;
 const JOG = 2.9;
 /** Going under the bar, alone on it, time runs this fast. */
 const SLOW = 0.42;
+/** How long a way under the bar of `time` seconds takes to go by at that (seconds, in steps of `dt`): a film has them out on a beat (film/film.ts). */
+export function slowly(time: number, dt: number) {
+  let rate = 1;
+  let gone = 0;
+  let t = 0;
+  while (gone < time) {
+    rate = pacing(rate, gone < time * 0.9, dt);
+    gone += dt * rate;
+    t += dt;
+  }
+  return t;
+}
+/** Time slowing down, or picking up again. */
+const pacing = (rate: number, slow: boolean, dt: number) => rate + ((slow ? SLOW : 1) - rate) * Math.min(1, dt * (slow ? 9 : 5));
 /** In the slow light of a pass and the red one of a fall: the paper's colours. */
 const LAMPS = ["#ffc27a", "#ffa45c", "#ffd79a"];
 const PAPER = ["#ff5fa2", "#ffb82e", "#31b9ff", "#4be38f", "#b072ff", "#ffffff"];
@@ -484,7 +498,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
     // someone alone on the bar goes under it in slow motion, and the world picks up again as they come out
     const alone = figures.filter((f) => !f.leaving && f.spec.at === "bar");
     const slow = !reduced && alone.length === 1 && alone[0].pass && alone[0].state.pose === "pass" && now - alone[0].since < alone[0].pass.time * 0.9;
-    rate += ((slow ? SLOW : 1) - rate) * Math.min(1, real * (slow ? 9 : 5));
+    rate = pacing(rate, !!slow, real);
     const dt = real * rate;
     now += dt;
 
@@ -723,8 +737,6 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
     if (!fallen && stands.group.position.y > -0.05) shades.setMatrixAt(shade++, m4.makeScale(BAR_LEN + 0.2, 1, 0.24 + 0.18 * (y / 2)).setPosition(0, 0.004, 0));
     shades.count = shade;
     shades.instanceMatrix.needsUpdate = true;
-    if (opts.festive && !painter && float.group.visible && figures.length) crew.hat(float.brow(m4, opts.festive), figures[0].row);
-    crew.end();
 
     // the plinth comes up out of the water for a champion, and goes down again
     const top = figures.some((f) => f.spec.at === "top" && !f.leaving);
@@ -798,6 +810,9 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
       if (f0.state.pose === "lean" && f0.state.lean > 32) float.feel("wow", now, 0.4);
     } else float.watch(0);
     float.step(now, dt, director.yaw() * RAD, reduced);
+    // (its hat goes where it is now: a frame late, and a wave throws it clear of the hat)
+    if (opts.festive && !painter && float.group.visible && figures.length) crew.hat(float.brow(m4, opts.festive), figures[0].row);
+    crew.end();
     bits.step(now, dt);
     fire.step(now, dt, camera, director.horizon() / size.h, (color) => {
       popAt = now;
@@ -842,7 +857,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
     stats.people = figures.map((f) => {
       const e = f.rig.head.matrixWorld.elements;
       tmp.set(e[12], e[13] + HEAD_Y, e[14]).project(camera);
-      return { id: f.spec.id, pose: f.state.pose, since: Math.round((now - f.since) * 100) / 100, lean: Math.round(f.state.lean), z: Math.round(f.cur.z * 100) / 100, hipY: Math.round(f.cur.hipY * 100) / 100, at: f.spec.at, face: faceOf(f, now - f.since), px: Math.round(((tmp.x + 1) / 2) * size.w), py: Math.round(((1 - tmp.y) / 2) * size.h) };
+      return { id: f.spec.id, pose: f.state.pose, since: Math.round((now - f.since) * 100) / 100, lean: Math.round(f.state.lean), z: Math.round(f.cur.z * 100) / 100, hipY: Math.round(f.cur.hipY * 100) / 100, at: f.spec.at, face: faceOf(f, now - f.since), px: Math.round(((tmp.x + 1) / 2) * size.w), py: Math.round(((1 - tmp.y) / 2) * size.h), way: f.state.pose === "pass" ? (f.pass?.time ?? 0) : 0 };
     });
     return stats;
   };
@@ -889,7 +904,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
         fps = pace;
       }
     },
-    light(hex, h) {
+    light(hex, h, now = false) {
       if (hex !== gelHex) {
         gelHex = hex;
         gel.set(hex);
@@ -904,6 +919,9 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
       want.rim.set(h.rim);
       want.back.set(h.low);
       want.glitter = h.glitter;
+      if (!now) return;
+      for (const part of ["key", "above", "below", "rim", "back"] as const) lit[part].copy(want[part]);
+      lit.glitter = want.glitter;
     },
     flood(color, k) {
       if (k > 0) floodColor.set(color);

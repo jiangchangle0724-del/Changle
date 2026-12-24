@@ -12,6 +12,8 @@ import { Dango, seatStyle } from "./Dango";
 import { FlatLean, FlatMark, FlatStatues, useFlatMarks } from "./ModeFlat";
 import type { ModeShow } from "./modeFx";
 import { Flame } from "./modes";
+import { ownBlend, OwnPunch } from "../moves";
+import { wallNow } from "../now";
 import { reducedNow } from "../prefs";
 import { carried, drawn } from "../predict";
 
@@ -34,6 +36,13 @@ export function ArenaFallback(props: {
   receivedAt: number;
   /** this phone's round trip to the room: its own body is drawn that much further on (predict.ts) */
   lead?: number;
+  /** up to when the latest frame had heard this phone's stick (clock.ts; missing: receivedAt) */
+  heardAt?: number;
+  /** a frame between two of the room's steps (GameView.off) */
+  off?: number;
+  /** this phone's latest punch, and when it last blended in: seen at once (moves.ts) */
+  punchAt?: number;
+  blendAt?: number;
   /** the big screen's replay, while it plays: its frames are shown as they come */
   replay?: { pace: number } | null;
   impactId: number;
@@ -47,30 +56,44 @@ export function ArenaFallback(props: {
   you?: { seat: number; mood: DangoMood } | null;
   /** the other ways to play: what they have to show on the floor (modeFx.ts) */
   show?: ModeShow | null;
+  /** a level where everyone wears the same: which of the crowd's looks */
+  alike?: number | null;
 }) {
   const arenaRef = useRef<HTMLDivElement>(null);
   const avatarNodes = useRef<Array<HTMLDivElement | null>>([]);
   const turnNodes = useRef<Array<HTMLSpanElement | null>>([]);
   const avatarTargets = useRef(props.avatars);
   const leadRef = useRef(props.lead ?? 0);
+  const offRef = useRef(props.off ?? 0);
   const replayRef = useRef(props.replay ?? null);
   const speedRef = useRef(props.maxSpeed);
   const driftRef = useRef(props.drift);
   const receivedAtRef = useRef(props.receivedAt);
+  const heardAtRef = useRef(props.heardAt ?? props.receivedAt);
   const visuals = useRef<VisualAvatar[]>([]);
   const [shaking, setShaking] = useState(false);
   const [lit, setLit] = useState<number | null>(null);
   const show = props.show ?? null;
+  const ownPunch = useRef(new OwnPunch());
+  /** (this phone's own body: by its own clock, as in 3D) */
+  const poseOf = (avatar: AvatarView) => {
+    if (!avatar.me || avatar.n !== undefined || props.replay) return avatar.p;
+    const now = wallNow();
+    const lead = props.lead ?? 0;
+    return ownPunch.current.pose(ownBlend(avatar.p, props.blendAt ?? 0, now, props.receivedAt, lead), props.punchAt ?? 0, now, props.receivedAt, lead);
+  };
   const modeRef = useRef(show?.mode);
   modeRef.current = show?.mode;
   const marks = useFlatMarks(show);
   const flashId = useRef(props.flash?.id ?? 0);
   avatarTargets.current = props.avatars;
   leadRef.current = props.lead ?? 0;
+  offRef.current = props.off ?? 0;
   replayRef.current = props.replay ?? null;
   speedRef.current = props.maxSpeed;
   driftRef.current = props.drift;
   receivedAtRef.current = props.receivedAt;
+  heardAtRef.current = props.heardAt ?? props.receivedAt;
 
   useEffect(() => {
     let frame = 0;
@@ -95,7 +118,7 @@ export function ArenaFallback(props: {
       const carry = reduced ? 0 : delta / 1000;
       const snapshot = avatarTargets.current;
       // the crowd on from the latest frame at the speed it had, this phone's body by its stick (predict.ts)
-      const now = Date.now();
+      const now = wallNow();
       const over = snapshot.some((avatar) => avatar.n !== undefined && !avatar.live);
       const replay = !!replayRef.current;
       for (let index = 0; index < snapshot.length; index++) {
@@ -103,7 +126,7 @@ export function ArenaFallback(props: {
         const node = avatarNodes.current[index];
         if (!node) continue;
         // (a passer-by walking off at a round's end goes on past the floor's sides, out of the picture)
-        const on = drawn(avatar, !!avatar.me && !replay, avatar.p === "stunned" || over || replay, receivedAtRef.current, now, leadRef.current, speedRef.current, driftRef.current, topOf(modeRef.current));
+        const on = drawn(avatar, !!avatar.me && !replay, avatar.p === "stunned" || over || replay, avatar.me ? heardAtRef.current : receivedAtRef.current, now, leadRef.current, speedRef.current, driftRef.current, topOf(modeRef.current), offRef.current, avatar.me ? { bodies: snapshot, me: index } : undefined);
         const visual = visuals.current[index] ?? (visuals.current[index] = { x: on.x, y: on.y });
         if (snap) {
           visual.x = on.x;
@@ -179,13 +202,13 @@ export function ArenaFallback(props: {
       {/* the theatre's follow spot: its pool of light (where the room last said) */}
       {props.moment?.spot && (() => {
         const sweep = props.moment.spot;
-        const at = spotAt({ startsAt: 0, dir: sweep.dir, y: sweep.y, wave: sweep.wave, phase: sweep.phase }, sweep.sinceMs + Math.max(0, Date.now() - props.receivedAt));
+        const at = spotAt({ startsAt: 0, dir: sweep.dir, y: sweep.y, wave: sweep.wave, phase: sweep.phase }, sweep.sinceMs + Math.max(0, wallNow() - props.receivedAt));
         return <span class="flat-spot" style={{ left: `${at.x}%`, top: `${(at.y / ARENA.height) * 100}%`, width: `${SPOT_RADIUS * 2}%`, height: `${((SPOT_RADIUS * 2) / ARENA.height) * 100}%` }} aria-hidden="true" />;
       })()}
       {/* the seawall's bike: its line across the floor, and the bike on it (where the room last said) */}
       {props.moment?.bike && (() => {
         const bike = props.moment.bike;
-        const front = bikeX({ y: bike.y, dir: bike.dir, startsAt: 0 }, bike.sinceMs + Math.max(0, Date.now() - props.receivedAt));
+        const front = bikeX({ y: bike.y, dir: bike.dir, startsAt: 0 }, bike.sinceMs + Math.max(0, wallNow() - props.receivedAt));
         const top = ((bike.y - BIKE_REACH) / ARENA.height) * 100;
         return (
           <>
@@ -208,8 +231,8 @@ export function ArenaFallback(props: {
       {props.avatars.map((avatar, index) => (
         <div
           key={index}
-          class={`flat-avatar pose-${avatar.p}${avatar.me ? " is-me" : ""}${avatar.o ? " is-gone" : ""}${marks.has(index) || show?.glow?.body === index ? " is-marked" : ""}`}
-          style={{ "--look": `var(--look-${index % LOOK_COUNT})` }}
+          class={`flat-avatar pose-${poseOf(avatar)}${avatar.me ? " is-me" : ""}${avatar.o ? " is-gone" : ""}${marks.has(index) || show?.glow?.body === index ? " is-marked" : ""}`}
+          style={{ "--look": `var(--look-${(props.alike ?? index) % LOOK_COUNT})` }}
           ref={(node) => {
             avatarNodes.current[index] = node;
           }}

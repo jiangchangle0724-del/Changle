@@ -1,38 +1,43 @@
 /**
- * 一本正经's picture for the end of the night: the words the table learned, tonight's titles, and a
- * code to come and play. Drawn on a canvas in the phone, nothing sent anywhere until the player
- * shares it: 1080 wide, as tall as the words need and never shorter than 3:4 (the shape Xiaohongshu
- * shows whole). Colors and fonts are the site's own, read off its tokens. Loaded only when a player
- * asks for the picture (it brings the QR code maker with it).
+ * Tonight's dictionary, drawn on a canvas: a page of it in its cover, everyone at the table an entry, the
+ * words the table learned under them, and a code to come and play. 1080 wide, as tall as it needs and never
+ * shorter than 3:4 (the shape Xiaohongshu shows whole). Drawn in the phone; nothing is sent anywhere until
+ * the player shares it. Loaded only when asked for (it brings the QR code maker with it).
  */
 import QRCode from "qrcode";
+import { art } from "../../lib/art";
+import { few } from "./Entry";
+import { wrap } from "./lines";
+import { songReady } from "./song";
+import { THING } from "./things";
 
-export type Picture = {
+export type NightPage = {
   lang: "zh" | "en";
-  /** the game's name, and the lines under it */
+  game: string;
   title: string;
-  subtitle: string;
   date: string;
-  words: { term: string; definition: string }[];
-  titlesHeading: string;
-  /** each title: its picture, its name, who earned it, the line under it */
-  titles: { art: string; label: string; names: string; note: string }[];
+  people: { name: string; kind: string; means: string; use: string; score: string; color: string; first: boolean }[];
+  words: { main: string; sub: string; means: string }[];
+  wordsHeading: string;
   scan: string;
-  /** where the code leads, and the address printed beside it */
+  /** the game in one line, for whoever sees the picture and wasn't there */
+  about: string;
   url: string;
   site: string;
-  backdrop: string;
-  /** the game's own light */
   gel: string;
 };
 
-const W = 1080;
-const PAD = 72;
-/** 3:4 */
-const MIN_H = 1440;
-const INNER = W - PAD * 2;
-
 type Ctx = CanvasRenderingContext2D;
+const W = 1080;
+const EDGE = 44; // the cover's border round the page
+const PAD = 84; // the page's margin, to its red line's right
+const RIGHT = 60;
+const INK = "#2b2140";
+const INK2 = "#6d6183";
+const RED = "#c8302f";
+const RULE = "#d8c59b";
+const PAPER = "#fdf3dc";
+const GOLD = "#ffd479";
 
 function load(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -43,240 +48,256 @@ function load(src: string): Promise<HTMLImageElement> {
   });
 }
 
-/** A rounded rectangle's path. */
-function rounded(ctx: Ctx, x: number, y: number, w: number, h: number, r: number) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
-}
+/**
+ * The letters, each face from one size of it: measured at 100 and drawn at a scale. And only Latin letters are
+ * measured: a Chinese character is as wide as it is high, and to measure one on a canvas an iPhone works out its
+ * outline first, for every size and weight anew (two seconds for a page of them in the simulator, 2026-12-23).
+ */
+const EM = 100;
+const SQUARE = "\\u2e80-\\u9fff\\uf900-\\ufaff\\uff01-\\uff60\\u{20000}-\\u{3ffff}";
+/** a line in pieces: Chinese characters, spaces, words */
+const PIECES = new RegExp(`([${SQUARE}]+)|\\s+|[^\\s${SQUARE}]+`, "gu");
+type Face = "serif" | "slant" | "note" | "strong" | "text" | "display";
+/** What stands small beside a headword leans; Chinese characters never do. */
+const beside = (text: string, zh: Face): Face => (/\p{Script=Han}/u.test(text) ? zh : "slant");
 
-/** Chinese punctuation that may not start a line: it stays at the end of the one before. */
-const NO_START = /^[，。、；：！？）」』”’》〉…,.;:!?)\]]/;
-
-/** Lines of text no wider than `max`: Chinese breaks between characters, English between words. */
-export function wrap(ctx: Ctx, text: string, max: number): string[] {
-  const tokens = text.match(/[⺀-鿿豈-﫿　-〿＀-￯]|[^\s⺀-鿿豈-﫿　-〿＀-￯]+|\s+/g) ?? [];
-  const lines: string[] = [];
-  let line = "";
-  for (const tk of tokens) {
-    const next = line + tk;
-    if (!line.trim() || ctx.measureText(next).width <= max || NO_START.test(tk)) {
-      line = next;
-      continue;
-    }
-    lines.push(line.trimEnd());
-    line = tk.trimStart();
-  }
-  if (line.trim()) lines.push(line.trimEnd());
-  // a single word wider than the line (a long English word): cut it by letters
-  return lines.flatMap((l) => {
-    if (ctx.measureText(l).width <= max) return [l];
-    const out: string[] = [];
-    let part = "";
-    for (const ch of l) {
-      if (part && ctx.measureText(part + ch).width > max) {
-        out.push(part);
-        part = "";
-      }
-      part += ch;
-    }
-    return part ? [...out, part] : out;
-  });
-}
-
-/** The largest size from `start` down to `min` at which the text fits on one line. */
-function fit(ctx: Ctx, text: string, weight: number, family: string, max: number, start: number, min: number) {
-  let size = start;
-  for (; size > min; size -= 2) {
-    ctx.font = `${weight} ${size}px ${family}`;
-    if (ctx.measureText(text).width <= max) break;
-  }
-  ctx.font = `${weight} ${size}px ${family}`;
-  return size;
-}
-
-export async function drawPicture(p: Picture): Promise<HTMLCanvasElement> {
-  const css = getComputedStyle(document.documentElement);
-  const tok = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
-  const C = {
-    night: tok("--night", "#0e0c22"),
-    card: tok("--dusk-2", "#221f44"),
-    text: tok("--color-text", "#f5f4fd"),
-    text2: tok("--color-text-2", "#b6b4d0"),
-    line: tok("--color-line-soft", "rgba(255,255,255,0.1)"),
+function letters(faces: Record<Face, string>) {
+  const known = new Map<string, number>();
+  let ctx: Ctx;
+  let now: Face | "" = "";
+  const use = (face: Face) => {
+    if (now === face) return;
+    ctx.font = faces[face];
+    now = face;
   };
-  const display = tok("--font-display", "sans-serif");
-  const body = tok("--font-text", "sans-serif");
+  return {
+    /** (a canvas that has been given its size has forgotten its font) */
+    on(c: Ctx) {
+      ctx = c;
+      now = "";
+    },
+    width(face: Face, px: number, text: string) {
+      let em = 0;
+      for (const [piece, squares] of text.matchAll(PIECES)) {
+        const key = `${face} ${piece}`;
+        let w = squares ? [...squares].length * EM : known.get(key);
+        if (w === undefined) {
+          use(face);
+          w = ctx.measureText(piece).width;
+          known.set(key, w);
+        }
+        em += w;
+      }
+      return (em * px) / EM;
+    },
+    put(face: Face, px: number, text: string, x: number, y: number) {
+      use(face);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(px / EM, px / EM);
+      ctx.fillText(text, 0, 0);
+      ctx.restore();
+    },
+    /** the largest size, from `start` down to `min`, at which it is no wider than `max` */
+    fit(face: Face, text: string, max: number, start: number, min: number) {
+      return Math.max(min, Math.min(start, Math.floor((start * max) / Math.max(1, this.width(face, start, text)))));
+    },
+  };
+}
 
-  // the fonts first, or the first picture of the night comes out in the fallback
-  try {
-    await Promise.all([
-      document.fonts.load(`700 80px ${display}`, p.title + p.words.map((w) => w.term).join("")),
-      document.fonts.load(`400 34px ${body}`, p.subtitle + p.words.map((w) => w.definition).join("")),
-      document.fonts.load(`700 40px ${body}`, p.titles.map((x) => x.names).join("")),
-    ]);
-  } catch {
-    /* the fallback fonts draw too */
-  }
-  const [backdrop, ...arts] = await Promise.all([load(p.backdrop), ...p.titles.map((x) => load(x.art))]);
+/** Its turn for the page, whenever this has had it for a while: someone is looking at the last screen meanwhile. */
+function breather() {
+  let since = performance.now();
+  return async () => {
+    if (performance.now() - since < 12) return;
+    await new Promise((go) => setTimeout(go));
+    since = performance.now();
+  };
+}
 
-  // measure everything once, then draw at the measured places
-  const scratch = document.createElement("canvas").getContext("2d")!;
-  const titleSize = fit(scratch, p.title, 700, display, INNER, p.lang === "zh" ? 96 : 76, 44);
-  // a word's card: its lines and where each sits from the card's top
-  const PAD_X = 52;
-  const PAD_Y = 36;
-  const TEXT_W = INNER - PAD_X * 2;
-  const DEF = 34;
-  const DEF_LH = 52;
-  const words = p.words.map((w) => {
-    const termSize = fit(scratch, w.term, 700, display, TEXT_W, 56, 28);
-    const termLines = scratch.measureText(w.term).width > TEXT_W ? wrap(scratch, w.term, TEXT_W) : [w.term];
-    scratch.font = `400 ${DEF}px ${body}`;
-    const defLines = wrap(scratch, w.definition, TEXT_W);
-    const termAt = termLines.map((_, i) => PAD_Y + termSize * 0.92 + i * termSize * 1.2);
-    const lastTerm = termAt[termAt.length - 1];
-    const defAt = defLines.map((_, i) => lastTerm + termSize * 0.28 + 16 + DEF * 1.05 + i * DEF_LH);
-    const h = (defAt[defAt.length - 1] ?? lastTerm) + DEF * 0.3 + PAD_Y;
-    return { termSize, termLines, termAt, defLines, defAt, h };
-  });
-  const WORDS_TOP = 600;
-  const GAP = 22;
-  const wordsH = words.reduce((n, w) => n + w.h, 0) + GAP * Math.max(0, words.length - 1);
-  const ROW = 152;
-  const titlesH = p.titles.length ? 64 + 34 + p.titles.length * ROW : 0;
-  const FOOT = 330;
-  const H = Math.max(MIN_H, Math.ceil(WORDS_TOP + wordsH + titlesH + FOOT + PAD));
+export async function drawNight(p: NightPage): Promise<HTMLCanvasElement> {
+  const css = getComputedStyle(document.documentElement);
+  const body = css.getPropertyValue("--font-text").trim() || "sans-serif";
+  const display = css.getPropertyValue("--font-display").trim() || "sans-serif";
+  const serif = css.getPropertyValue("--sf-serif").trim() || "serif";
+  const printed = [p.title, ...p.people.map((x) => `${x.name}〔${x.kind}〕`), ...p.words.map((w) => w.main)].join("");
+  const [paper, cap, toy] = await Promise.all([load(THING.page), load(THING.mortar), load(art("hero", "straightface")), songReady(printed)]);
 
+  const X = EDGE + PAD;
+  const inner = W - EDGE - RIGHT - X;
   const canvas = document.createElement("canvas");
   canvas.width = W;
-  canvas.height = H;
-  const ctx = canvas.getContext("2d")!;
-  ctx.textBaseline = "alphabetic";
-
-  // the room: night, the game's own scene fading into it, a little of the game's light
-  ctx.fillStyle = C.night;
-  ctx.fillRect(0, 0, W, H);
-  const bh = (backdrop.naturalHeight / backdrop.naturalWidth) * W;
-  ctx.globalAlpha = 0.6;
-  ctx.drawImage(backdrop, 0, -40, W, bh);
-  ctx.globalAlpha = 1;
-  // the scene fades out well before it ends, so its edge never shows
-  const FADE = 1150;
-  const fade = ctx.createLinearGradient(0, 0, 0, FADE);
-  fade.addColorStop(0, C.night);
-  fade.addColorStop(0.07, "rgba(0,0,0,0)");
-  fade.addColorStop(0.35, "rgba(0,0,0,0)");
-  fade.addColorStop(1, C.night);
-  ctx.fillStyle = fade;
-  ctx.fillRect(0, 0, W, FADE);
-  ctx.fillStyle = C.night;
-  ctx.fillRect(0, FADE, W, H - FADE);
-  const glow = ctx.createRadialGradient(W / 2, H, 0, W / 2, H, W);
-  glow.addColorStop(0, p.gel + "33");
-  glow.addColorStop(1, p.gel + "00");
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, W, H);
-
-  // the name, the night, the date
-  ctx.textAlign = "center";
-  ctx.fillStyle = p.gel;
-  ctx.font = `700 ${titleSize}px ${display}`;
-  ctx.fillText(p.title, W / 2, 176);
-  ctx.fillStyle = C.text;
-  ctx.font = `700 46px ${body}`;
-  ctx.fillText(p.subtitle, W / 2, 252);
-  ctx.fillStyle = C.text2;
-  ctx.font = `400 30px ${body}`;
-  ctx.fillText(p.date, W / 2, 304);
-  ctx.textAlign = "left";
-
-  // the words
-  let y = WORDS_TOP;
-  words.forEach((w, i) => {
-    ctx.fillStyle = C.card;
-    ctx.globalAlpha = 0.94;
-    rounded(ctx, PAD, y, INNER, w.h, 28);
-    ctx.fill();
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = p.gel;
-    rounded(ctx, PAD, y + 26, 8, w.h - 52, 4);
-    ctx.fill();
-    ctx.fillStyle = C.text;
-    ctx.font = `700 ${w.termSize}px ${display}`;
-    w.termLines.forEach((l, k) => ctx.fillText(l, PAD + PAD_X, y + w.termAt[k]));
-    ctx.fillStyle = C.text2;
-    ctx.font = `400 ${DEF}px ${body}`;
-    w.defLines.forEach((l, k) => ctx.fillText(l, PAD + PAD_X, y + w.defAt[k]));
-    y += w.h + (i < words.length - 1 ? GAP : 0);
+  canvas.height = 10;
+  let ctx = canvas.getContext("2d")!;
+  const type = letters({
+    serif: `900 ${EM}px ${serif}`,
+    slant: `italic 500 ${EM}px ${serif}`,
+    note: `500 ${EM}px ${css.getPropertyValue("--sf-note").trim() || "serif"}`,
+    strong: `600 ${EM}px ${body}`,
+    text: `400 ${EM}px ${body}`,
+    display: `800 ${EM}px ${display}`,
   });
+  type.on(ctx);
+  const breathe = breather();
 
-  // tonight's titles
-  if (p.titles.length) {
-    y += 64;
-    ctx.fillStyle = C.text2;
-    ctx.font = `600 30px ${body}`;
-    ctx.fillText(p.titlesHeading, PAD, y + 26);
+  // measured and drawn by the same steps: once without ink to learn how tall it is, then for real
+  const page = async (ink: boolean): Promise<number> => {
+    const put = (face: Face, px: number, s: string, x: number, y: number) => ink && type.put(face, px, s, x, y);
+    const lines = (face: Face, px: number, s: string, max: number) => wrap((t) => type.width(face, px, t), s, max);
+    const line = (y: number, w = 2, color = RULE) => {
+      if (!ink) return;
+      ctx.fillStyle = color;
+      ctx.fillRect(X, y, inner, w);
+    };
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+    let y = EDGE + 118;
+    ctx.fillStyle = INK;
+    // (a curly apostrophe out of a Chinese font is as wide as a character)
+    const title = p.title.replace("’", "'");
+    put("serif", type.fit("serif", title, inner - 250, 92, 54), title, X, y);
+    // 骰子团子 with its book, sitting on the line under the title
+    if (ink) ctx.drawImage(toy, X + inner - 232, y - 142, 250, 250);
+    y += 54;
+    ctx.fillStyle = INK2;
+    put("strong", 30, `${p.game} · ${p.date}`, X, y);
     y += 34;
-    p.titles.forEach((x, i) => {
-      const cy = y + ROW / 2 + 8;
-      const r = 56;
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(PAD + r, cy, r, 0, Math.PI * 2);
-      ctx.clip();
-      ctx.drawImage(arts[i], PAD, cy - r, r * 2, r * 2);
-      ctx.restore();
-      ctx.strokeStyle = p.gel;
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.arc(PAD + r, cy, r + 2, 0, Math.PI * 2);
-      ctx.stroke();
-      const tx = PAD + r * 2 + 32;
-      const tw = W - PAD - tx;
-      ctx.fillStyle = p.gel;
-      ctx.font = `700 28px ${display}`;
-      ctx.fillText(x.label, tx, cy - 32);
-      ctx.fillStyle = C.text;
-      fit(ctx, x.names, 700, body, tw, 42, 26);
-      ctx.fillText(x.names, tx, cy + 16);
-      ctx.fillStyle = C.text2;
-      ctx.font = `400 28px ${body}`;
-      ctx.fillText(x.note, tx, cy + 56);
-      y += ROW;
-    });
-  }
+    line(y, 4);
+    line(y + 9, 2);
+    y += 26;
+
+    for (const [i, x] of p.people.entries()) {
+      await breathe();
+      y += 78;
+      // their colour, as a bookmark at the page's edge
+      if (ink) {
+        ctx.fillStyle = x.color;
+        ctx.beginPath();
+        ctx.moveTo(W - EDGE + 6, y - 44);
+        ctx.lineTo(W - EDGE - 40, y - 44);
+        ctx.lineTo(W - EDGE - 26, y - 22);
+        ctx.lineTo(W - EDGE - 40, y);
+        ctx.lineTo(W - EDGE + 6, y);
+        ctx.closePath();
+        ctx.fill();
+      }
+      const sw = type.width("strong", 30, x.score);
+      ctx.fillStyle = INK;
+      const px = type.fit("serif", x.name, inner - sw - 180, 58, 30);
+      put("serif", px, x.name, X, y);
+      const nw = type.width("serif", px, x.name);
+      if (x.first && ink) ctx.drawImage(cap, X - 34, y - 104, 84, 84 * (cap.naturalHeight / cap.naturalWidth));
+      ctx.fillStyle = INK2;
+      put(beside(x.kind, "note"), 30, p.lang === "zh" ? `〔${x.kind}〕` : x.kind, X + nw + 16, y);
+      ctx.fillStyle = RED;
+      put("strong", 30, x.score, X + inner - sw - 24, y);
+      y += 54;
+      ctx.fillStyle = INK;
+      for (const l of lines("strong", 34, x.means, inner - 10)) {
+        put("strong", 34, l, X, y);
+        y += 48;
+      }
+      ctx.fillStyle = INK2;
+      for (const l of lines("text", 30, x.use, inner - 10)) {
+        put("text", 30, l, X, y);
+        y += 44;
+      }
+      y += 6;
+      if (i < p.people.length - 1) line(y);
+    }
+
+    // the words
+    y += 40;
+    if (ink) {
+      ctx.fillStyle = INK;
+      ctx.fillRect(X, y, inner, 58);
+      ctx.fillStyle = PAPER;
+      put("strong", 30, p.wordsHeading, X + 22, y + 40);
+    }
+    y += 58 + 14;
+    for (const w of p.words) {
+      await breathe();
+      // (one or two characters: larger, as on the slips)
+      const top = { "is-char": 76, "is-pair": 52, "": 40 }[few(w.main)];
+      y += 50 + (top - 40) * 0.8;
+      ctx.fillStyle = INK;
+      const px = type.fit("serif", w.main, inner, top, 24);
+      put("serif", px, w.main, X, y);
+      const mw = type.width("serif", px, w.main);
+      const small = Math.min(28, px);
+      ctx.fillStyle = INK2;
+      const side = beside(w.sub, "text");
+      if (w.sub && mw + 18 + type.width(side, small, w.sub) <= inner) put(side, small, w.sub, X + mw + 18, y);
+      y += 44;
+      for (const l of lines("text", 28, w.means, inner)) {
+        put("text", 28, l, X, y);
+        y += 41;
+      }
+      y += 4;
+    }
+    return y;
+  };
+
+  const FOOT = 300;
+  const need = (await page(false)) + 30 + FOOT;
+  const H = Math.max(1440, Math.ceil(need));
+  canvas.height = H;
+  ctx = canvas.getContext("2d")!;
+  type.on(ctx);
+
+  // the cover, and the page in it
+  ctx.fillStyle = p.gel;
+  ctx.fillRect(0, 0, W, H);
+  const sheen = ctx.createLinearGradient(0, 0, W, H);
+  sheen.addColorStop(0, "rgba(255,255,255,0.28)");
+  sheen.addColorStop(0.35, "rgba(255,255,255,0)");
+  sheen.addColorStop(1, "rgba(20,8,60,0.5)");
+  ctx.fillStyle = sheen;
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = GOLD;
+  ctx.lineWidth = 4;
+  ctx.strokeRect(16, 16, W - 32, H - 32);
+  ctx.save();
+  ctx.shadowColor = "rgba(12,6,34,0.55)";
+  ctx.shadowBlur = 30;
+  ctx.shadowOffsetY = 10;
+  ctx.fillStyle = PAPER;
+  ctx.fillRect(EDGE, EDGE, W - EDGE * 2, H - EDGE * 2);
+  ctx.restore();
+  ctx.globalCompositeOperation = "multiply";
+  ctx.drawImage(paper, EDGE, EDGE, W - EDGE * 2, H - EDGE * 2);
+  ctx.globalCompositeOperation = "source-over";
+  ctx.fillStyle = "rgba(200,48,47,0.4)";
+  ctx.fillRect(X - 34, EDGE, 3, H - EDGE * 2);
+
+  await breathe();
+  await page(true);
 
   // the way in: a code to scan, and the address
-  const fy = H - PAD - 232;
-  ctx.strokeStyle = C.line;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(PAD, fy - 48);
-  ctx.lineTo(W - PAD, fy - 48);
-  ctx.stroke();
-  ctx.fillStyle = C.text;
-  rounded(ctx, PAD, fy, 232, 232, 24);
-  ctx.fill();
+  const fy = H - EDGE - 236;
+  ctx.fillStyle = RULE;
+  ctx.fillRect(X, fy - 34, inner, 4);
+  ctx.fillRect(X, fy - 25, inner, 2);
   const qr = QRCode.create(p.url, { errorCorrectionLevel: "M" });
   const n = qr.modules.size;
-  const cell = Math.floor(200 / n);
-  const q0 = PAD + (232 - cell * n) / 2;
-  const q1 = fy + (232 - cell * n) / 2;
-  ctx.fillStyle = C.night;
-  for (let row = 0; row < n; row++) {
-    for (let col = 0; col < n; col++) if (qr.modules.get(row, col)) ctx.fillRect(q0 + col * cell, q1 + row * cell, cell, cell);
+  const cell = Math.floor(196 / n);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(X, fy, cell * n + 24, cell * n + 24);
+  ctx.fillStyle = INK;
+  for (let row = 0; row < n; row++) for (let col = 0; col < n; col++) if (qr.modules.get(row, col)) ctx.fillRect(X + 12 + col * cell, fy + 12 + row * cell, cell, cell);
+  const fx = X + cell * n + 24 + 40;
+  ctx.fillStyle = INK;
+  const room = X + inner - fx;
+  // (Chinese has no display face of its own: no need to look for one)
+  const loud: Face = p.lang === "zh" ? "strong" : "display";
+  type.put(loud, type.fit(loud, p.scan, room, 46, 28), p.scan, fx, fy + 50);
+  ctx.fillStyle = INK2;
+  let ly = fy + 98;
+  for (const l of wrap((t) => type.width("text", 28, t), p.about, room).slice(0, 2)) {
+    type.put("text", 28, l, fx, ly);
+    ly += 40;
   }
-  const fx = PAD + 232 + 44;
-  ctx.fillStyle = C.text;
-  fit(ctx, p.scan, 700, display, W - PAD - fx, 48, 30);
-  ctx.fillText(p.scan, fx, fy + 104);
-  ctx.fillStyle = p.gel;
-  ctx.font = `600 34px ${body}`;
-  ctx.fillText(p.site, fx, fy + 160);
+  ctx.fillStyle = INK;
+  type.put("strong", 32, p.site, fx, Math.max(ly + 10, fy + 170));
   return canvas;
 }

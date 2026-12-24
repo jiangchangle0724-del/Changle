@@ -18,11 +18,162 @@ html.solo {
   border: 0;
   color-scheme: dark;
 }
+/* (not before it's drawn: a page on its way is a dark sheet over the ring of light) */
+html:not(.is-here) .solo-phone {
+  opacity: 0;
+  pointer-events: none;
+}
 [data-cover="bar"] .solo-phone {
   top: auto;
   bottom: 0;
   height: var(--bar);
 }
+
+/* ---------- before any script: the ring of light where the coach will stand, and the songs' sheet as it
+   will be, with the same measures (phone.css .top, .solo-list, .lobby-head, .shelves) */
+.solo .first-ring {
+  left: calc((100% - var(--column)) * 0.515);
+}
+[lang="en"] .boot .zh,
+.boot .en {
+  display: none;
+}
+[lang="en"] .boot .en {
+  display: inline;
+}
+.boot {
+  --gutter: 16px;
+  position: fixed;
+  z-index: 6;
+  inset: 0;
+  pointer-events: none;
+  transition: opacity 260ms var(--ease-out);
+}
+.boot.is-off {
+  opacity: 0;
+}
+.boot-brand {
+  position: absolute;
+  left: var(--gutter);
+  top: var(--sat);
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 20px;
+  line-height: 60px;
+  font-weight: 800;
+  text-shadow: 0 0 14px var(--gel-rose);
+}
+.boot-list {
+  position: absolute;
+  inset: 46% 0 0;
+  overflow: hidden;
+  padding: 22px var(--gutter) 0;
+  border-radius: 28px 28px 0 0;
+  background: linear-gradient(#1b1540, var(--night) 300px);
+}
+.boot-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 14px;
+}
+.boot-title {
+  margin: 0;
+  font-size: var(--text-2xl);
+  line-height: 1.2;
+  font-weight: 800;
+}
+.boot i {
+  display: block;
+  border-radius: 12px;
+  background: #2b2458;
+}
+.boot-list .boot-line {
+  grid-row: 2;
+  width: 66%;
+  height: 12px;
+  margin: 6px 0;
+}
+.boot-list .boot-dice {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  width: 112px;
+  height: 48px;
+  border-radius: 24px;
+}
+.boot-shelf {
+  width: 120px;
+  height: 16px;
+  margin-top: 21px;
+}
+.boot-row {
+  display: flex;
+  gap: 12px;
+  margin: 17px 0 31px;
+}
+.boot-list .boot-row i {
+  flex: 0 0 136px;
+  height: 186px;
+  border-radius: var(--r-tile);
+  animation: boot-wait 1.1s ease-in-out infinite alternate;
+}
+.boot-row i:nth-child(2) {
+  animation-delay: 160ms;
+}
+.boot-row i:nth-child(3) {
+  animation-delay: 320ms;
+}
+@keyframes boot-wait {
+  to {
+    opacity: 0.55;
+  }
+}
+.boot-slow {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(24px + var(--sab));
+  width: -moz-max-content;
+  width: max-content;
+  margin: 0 auto;
+  padding: 10px 18px;
+  border-radius: 22px;
+  background: var(--color-text);
+  color: var(--night);
+  font-size: 15px;
+  font-weight: 700;
+  animation: late 300ms 6s both;
+}
+@media (orientation: landscape) {
+  .boot-list {
+    inset: 0 0 0 calc(100% - var(--column));
+    padding-top: calc(64px + var(--sat));
+    border-radius: 28px 0 0 28px;
+  }
+  .boot-brand {
+    z-index: 1;
+    left: calc(100% - var(--column) + var(--gutter));
+  }
+  .boot-list .boot-dice {
+    grid-column: 1;
+    grid-row: 3;
+    margin-top: 11px;
+  }
+}
+@media (orientation: portrait) {
+  .solo .first-ring {
+    --ring: calc(51 * var(--h));
+    left: 50%;
+    top: 20%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .boot-list .boot-row i,
+  .first-ring path {
+    animation: none;
+  }
+}
+
 /* (the TV's page asks a phone held upright to be turned: not here) */
 .solo .hud > :not(.rotate) {
   visibility: visible;

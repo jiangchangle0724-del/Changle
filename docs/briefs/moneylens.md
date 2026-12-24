@@ -142,7 +142,17 @@ Steve 定的（要求第 1 节的六个决定，加一条对 IN-2 的修订）�
 
 ## 现在
 
-- 2026-12-22 18:00Z **大升级第十批：146 张画面从头再看一遍，收尾**（`claude/moneylens-last-details`，Claude 自己做，合并就上线）：
+- 2026-12-24 07:32Z **第十一批（续）：纸面上的杂东西不再弄丢交易**（`claude/moneylens-print-noise`，Claude 自己做，合并就上线）。把 11 种 PDF 排法和 25 种 CSV 排法各「弄脏」一遍再读，结果必须一模一样：
+  - PDF：页边竖着印的编号、斜着盖的「COPY」、表格右边的广告栏、页边的页码，以前会让旁边那笔交易不见（有时不吭声），现在都不算账单的内容；整页横着印的会转正；加粗是印两遍的、一个字母一段的、破折号和空格用别的字符的，都认得（`src/web/pdf.ts`、`src/core/pdftext.ts`、`src/core/pdfstatement.ts`）。
+  - CSV：别的软件另存过的（换行、编码、引号、千分位、括号负数、日期带时间）和最后一行「Total」都不影响（`src/core/anycsv.ts`）。
+  - 测试在 `tests/pdf-layouts.test.ts`、`tests/statement-layouts.test.ts`、`tests/pdf.test.ts`。
+- 2026-12-24 06:54Z **大升级第十一批：真账单读得更稳**（#2299，Claude 自己做，已上线）。Steve 12-23 说「继续」；没加新功能，先拿加拿大各家银行公开的账单格式（内容全是编的）把导入走了一遍，把会读错的修掉：
+  - **支票账户不再当成信用卡**：CSV 不写是哪种账户时，以前只数「出去的多还是进来的多」，支票账户会被认成信用卡（工资变成支出，买菜变成收入）。现在看证据：先看每笔后面的余额往哪边走，再看只有银行账户或只有信用卡才有的话，最后才数笔数（`kindOfCsv`，`src/app/whose.ts`）。
+  - **商家名认对**：很多银行先写「怎么付的」再写「付给谁」（「Point of sale purchase」下面才是店名）。以前整月都成了一家「Point of sale」，给一笔分了类，同样付法的都跟着分错。现在两样分开（新的 `src/core/how.ts`；`whoOf`、`lineTitle`），店名、搜索、归类、猜分类都只认「付给谁」。工资按公司叫，两份工资是两家；没有对方的叫「ATM withdrawal」这样的。
+  - **PDF 多认九种排法**：一天只印一次日期、日期在金额后面、每笔前面有编号、列名分两行、店名在第二行、旁边多一列类别、只有一列金额没有正负（从余额看出来）、还款单独一段。以前有的整份打不开，有的会悄悄少几笔。
+  - **导入前的预览**：先写店名，账单原话淡一点放下面一行（说的一样就不重复）。取现和「PAY」这种工资，分一分里会先猜好。
+  - 测试：`tests/statement-layouts.test.ts`（编的一个月，25 种 CSV 排法）、`tests/pdf-layouts.test.ts`（9 种 PDF 排法，加 300 份随机断页的）、`tests/how.test.ts`。以后碰到新排法，加在这里。
+- 2026-12-22 18:00Z **大升级第十批：146 张画面从头再看一遍，收尾**（#1967，Claude 自己做，已上线）：
   - **店名写对**：账单里没收进词典的店，首页、日历、看板、问一问以前会丢掉标点（「Mira's Pizza」写成「Mira S Pizza」，「A&W」写成「A W」），而流水里是对的。现在都按账单上写的（`writtenMerchant`，`src/core/classify.ts`；折叠以后和原来的 `guessMerchant` 是同一个，所以分组、规则、查找都不变）。中文界面里中文名在前、英文在后淡一点，处处一样（`MerchantName`、`merchantText`）。中文统一叫「商家」，不再混用「商户」。
   - **中文一句话不断在词中间**：首页那句话、发现、待办的说明只在停顿处换行（`word-break: keep-all`）。
   - **一次性的大数目不当成新价格**：平常 $10、这次扣了 $600，下个月还按 $10 预计；连着两次都是新价格才算（`costNext`，`src/app/series.ts`，超过平常两倍或不到一半才这样管）。
@@ -302,6 +312,7 @@ Phase 1（合成数据上搭）：
 
 ## 交给别的对话
 
+- 来自 平台 · 房间与联机（2026-12-22）：在 iPhone 上，页面等一份样式文件时，新出来的东西一律不显示（Safari 的规矩，主站今天修的，#1894）。你们的 `web/app/screenStyles.ts` 的 `stylesheet()` 是直接往页面加样式，弱网时换到一页还没下过的，那一页会先缺东西。改法写在 rooms.md 的「交给别的对话」。
 - 「平台 · 账号与头像」：三件事，写在 [`docs/moneylens/accounts-requests.md`](../moneylens/accounts-requests.md)。**第 1、2 件已经做好上线（#690，2026-11-20）**：交接码（主站 `POST /api/handoff`，256 位、60 秒、一次；`Handoff` 入口的 `redeem(code, aud)` 和 `exists(ids)`，用 service binding 接）、删号通知重试到成功。第 3 件换邮箱也上线了（#704，11-21）：换好的那一刻会调 `accountChanged(id)`，账号 id 不变，保险库照旧跟着 id 走。**先别加（2026-11-27 晚改；11-28 Steve 定了，见 `accounts-requests.md` 第 4、5 条）**：清空保险库的审查发现，绑上以后在主站删号会让保险库马上被清，绕过 7 天（评估第 3 节）。等第 4 条（用过 MoneyLens 的账号删号等 7 天、能取消）做好再加（绑法是 `site/worker/wrangler.jsonc` 的 services 加 `{ "binding": "MONEY", "service": "moneylens", "entrypoint": "Internal" }`）。加上以前，换邮箱和删号的通知到不了 MoneyLens（你们的队列每天重试一次，不会丢；绑上那一刻排着的通知都会送到）。另一条建议到时一起谈：主站拒绝这个账号登录、或者让它的手机退出时，经 `MONEY` 告诉 MoneyLens，保险库的清空就跟着等。
   - **新的一条（2026-11-27，#814 的审查提的，小事，不急）**：`site/worker/hub.ts` 的 `endSessions` 在「没有别的会话」时直接返回，不清交接码。所以换邮箱那一刻，如果这个账号有一个刚好过期的会话要过码，那个码还能在它的 60 秒里换成功，换出来的 MoneyLens 会话就在「所有设备重新登录」之后。请在 `emailMade` 里无条件清一次这个账号等着的码（`forgetHandoffs(this.sql, id, false)`），或者让每个码记下是哪个会话要的、会话没了码就作废。MoneyLens 不靠这一条挡人（登录时两头都对一遍登记处的戳），这只是让「换邮箱以后还能换成功的码，只可能是换了以后才要的」这句话成真。
 - 「平台 · 首页与上线」：全站的 Privacy Policy 和 Terms 要放在主站 `/legal/` 并且页脚有链接（PRIV-5、DOC-5）。草稿由这个对话出，页面和页脚归你们。另外 SEC-7 要求给仓库开自动的依赖更新 PR（Dependabot），这是 GitHub 设置，要 Steve 同意。

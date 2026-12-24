@@ -1,9 +1,11 @@
 // Once the time is set, what's left to decide: what time it starts (the host asks everyone), where to
-// eat (随便, changle.ca/eat) and what to play (开席, the site's home page); and the host's two ways
-// back, the hours and the whole choice.
-import { CalendarClock, Gamepad2, Utensils } from "lucide-preact";
+// eat (随便, changle.ca/eat) and what to play (开席, the site's home page); the host's two ways
+// back, the hours and the whole choice; and a gathering of their own, for a guest. After a call
+// between places nobody goes out to eat: the world clock shows what time and what sky everyone has.
+import { CalendarClock, CalendarPlus, Gamepad2, Globe, Utensils } from "lucide-preact";
 import { useState } from "preact/hooks";
-import { addDays, dayLabel, EAT_DAYS_AHEAD, eatLink, eatWhen } from "../../engine";
+import { BASE } from "../../base";
+import { addDays, clockLink, dayLabel, EAT_DAYS_AHEAD, eatLink, eatWhen, instant } from "../../engine";
 import { t } from "../i18n";
 import { Sheet, useLang } from "./common";
 import type { View } from "./view";
@@ -15,11 +17,12 @@ export function After({ view, host, onStarts, onTime, onReopen }: { view: View; 
   useLang();
   const [eating, setEating] = useState(false);
   const { day, part, from } = view.state.settled!;
+  const { places, hours } = view.state;
   // the host opens the table in 随便, which starts from this day and time (the minutes, where it was set to them)
   const eat = host && eatWhen(day, view.today) === "open" ? eatLink({ day, part, from }) : null;
   return (
     <section class="next">
-      <h2>{t("afterTitle")}</h2>
+      <h2>{t(host ? "afterTitle" : "afterGuest")}</h2>
       <div class="tiles">
         {host && onStarts && (
           <button type="button" class="tile" onClick={onStarts}>
@@ -27,7 +30,12 @@ export function After({ view, host, onStarts, onTime, onReopen }: { view: View; 
             {t("startTitle")}
           </button>
         )}
-        {eat ? (
+        {places ? (
+          <a class="tile" href={clockLink(places, instant(day, 0, from ?? hours?.[part]?.[0] ?? 0))}>
+            <Globe {...icon} />
+            {t("afterClock")}
+          </a>
+        ) : eat ? (
           <a class="tile" href={eat}>
             <Utensils {...icon} />
             {t("afterEat")}
@@ -42,6 +50,12 @@ export function After({ view, host, onStarts, onTime, onReopen }: { view: View; 
           <Gamepad2 {...icon} />
           {t("afterPlay")}
         </a>
+        {!host && (
+          <a class="tile" href={`${BASE}/`}>
+            <CalendarPlus {...icon} />
+            {t("ownOne")}
+          </a>
+        )}
       </div>
       {host && (
         <p class="next-host">

@@ -1,15 +1,17 @@
 import { useId, useSyncExternalStore } from "react";
 import {
-  ArrowLeft,
   CircleHelp,
+  House,
   MoreHorizontal,
   Tv,
   Volume2,
   VolumeX,
 } from "lucide-react";
 import { Button } from "./Button";
+import { HallButton } from "./HallButton";
 import { LangSwitch } from "./LangSwitch";
 import { gameLabels as labels } from "./gameLabels";
+import { useTight } from "./useTight";
 import type { GameHeaderProps } from "./types";
 import "./GameHeader.css";
 
@@ -41,6 +43,8 @@ export function GameHeader({
   const other = lang === "zh" ? "en" : "zh";
   const menuId = useId();
   const desktop = useSyncExternalStore(subscribeLayout, isDesktop, () => false);
+  const bar = useTight(title[lang]);
+  const extras = [extra ?? []].flat();
   const controls = (
     <>
       {sound && (
@@ -63,7 +67,9 @@ export function GameHeader({
           onClick={onHelp}
         />
       )}
-      {extra && <Button tone="icon" icon={extra.icon} label={extra.label} onClick={extra.onClick} />}
+      {extras.map((x) => (
+        <Button key={x.label} tone="icon" icon={x.icon} label={x.label} onClick={x.onClick} />
+      ))}
     </>
   );
   // the same choices folded behind ⋯ on a phone, each with its name: a menu of bare icons is a guess
@@ -84,26 +90,25 @@ export function GameHeader({
           {labels.rules[lang]}
         </Button>
       )}
-      {extra && (
-        <Button tone="quiet" size="sm" icon={extra.icon} onClick={extra.onClick}>
-          {extra.label}
+      {extras.map((x) => (
+        <Button key={x.label} tone="quiet" size="sm" icon={x.icon} onClick={x.onClick}>
+          {x.label}
         </Button>
-      )}
+      ))}
+      {/* (the same as at the top left, for whoever looks for the way out in here) */}
+      <Button tone="quiet" size="sm" icon={House} onClick={onBack}>
+        {labels.hall[lang]}
+      </Button>
     </>
   );
   // Preserve the 56px bar and centred title on phones; desktop has room for all actions. A browser
   // without popovers (iPhone before iOS 17) keeps them all in the bar rather than behind a menu it
   // couldn't open.
-  const count = [sound, onTv, onHelp, extra].filter(Boolean).length;
+  const count = [sound, onTv, onHelp].filter(Boolean).length + extras.length;
   const many = !desktop && canPopover && count > 1;
   return (
-    <header className="ui-game-header">
-      <Button
-        tone="icon"
-        icon={ArrowLeft}
-        label={labels.back[lang]}
-        onClick={onBack}
-      />
+    <header className="ui-game-header" ref={bar}>
+      <HallButton lang={lang} onClick={onBack} />
       <div className="ui-game-header-center">
         {/* (on a phone the round or the clock takes the second name's line: three lines don't fit the bar) */}
         <h1 title={`${title[lang]} · ${title[other]}`} className={status ? "has-status" : undefined}>

@@ -7,6 +7,12 @@ const OFFSET_MS = -7 * 3_600_000;
 /** The day in Vancouver at this moment: "2026-11-13". */
 export const vancouverDay = (ms: number): string => new Date(ms + OFFSET_MS).toISOString().slice(0, 10);
 
+/** The day so many after this one ("2026-12-31", 1: "2027-01-01"). */
+export const dayAfter = (day: string, days: number): string => new Date(Date.parse(`${day}T12:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+
+/** Whether that's a day there is ("2026-02-30" isn't). */
+export const realDay = (day: unknown): day is string => typeof day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(`${day}T00:00:00Z`)) && new Date(`${day}T00:00:00Z`).toISOString().slice(0, 10) === day;
+
 /** The day and the time on Vancouver's clock at this moment: "2026-11-13 15:26". */
 export const vancouverClock = (ms: number): string => new Date(ms + OFFSET_MS).toISOString().slice(0, 16).replace("T", " ");
 

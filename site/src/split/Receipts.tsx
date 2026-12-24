@@ -13,12 +13,13 @@
 import { ReceiptText, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Lang } from "../i18n";
+import { MembersAiLine } from "../member/MembersAi";
 import { useRates } from "../tools/fx";
 import { Button } from "../ui/Button";
 import { useToast } from "../ui/Toast";
 import { applyChange, type Change } from "./changes";
 import { nextRot, toMinor, type Ledger } from "./core";
-import { blankDraft, draftProblem, rated, readInto, saying, type Draft } from "./draft";
+import { blankDraft, draftProblem, newExpense, rated, readInto, saying, type Draft } from "./draft";
 import { decimalsOf, localDay, money, signOf } from "./format";
 import { asAmountText } from "./input";
 import { dayLabel, extrasText, spentOn } from "./lines";
@@ -29,6 +30,7 @@ import { newId } from "./store";
 import { dropPhoto, readPhoto, record, sendPhoto } from "./syncing";
 import { joinBill, saidOf, twinsOf, type Said, type Twin } from "./twins";
 import { doneLeaves } from "./keys";
+import { useMember } from "./member";
 import { say, type Word } from "./words";
 
 /** As many receipts as one go takes (a day's reading has room for 30), and how many go and are read together. */
@@ -72,6 +74,13 @@ export function Receipts({ ledger, me, files, lang, onClose, onSaved }: Props) {
     if (!someAsking || (!rates && !noRates)) return;
     setRows((rs) => rs.map((r) => (r.draft.asking ? { ...r, draft: rated(r.draft, ledger, rates, noRates) } : r)));
   }, [someAsking, rates, noRates, ledger]);
+  // Reading is the members' (member.ts): for anyone else each photo is there and its amount is typed.
+  const member = useMember();
+  const memberNow = useRef(member);
+  memberNow.current = member;
+  /** the server said so: not a member, or not any more */
+  const [refused, setRefused] = useState(false);
+  const byHand = !member || refused;
   const kept = useRef(new Set<string>());
   const ledgerNow = useRef(ledger);
   ledgerNow.current = ledger;
@@ -131,13 +140,14 @@ export function Receipts({ ledger, me, files, lang, onClose, onSaved }: Props) {
       }
       if (!sent.ok) put(n, { status: "failed", trouble: TROUBLE_WORD[sent.trouble] });
       else {
-        put(n, { status: "reading", file: sent.file });
-        const got = await readPhoto(ledger.id, sent.file);
+        put(n, { status: memberNow.current ? "reading" : "done", file: sent.file });
+        const got = memberNow.current ? await readPhoto(ledger.id, sent.file) : "member";
         if (gone) return;
         // (skipped while it was read: what was read is dropped; its photo went as it was skipped)
         if (skipped(n)) return one();
-        const filled = got && got !== "off" ? readInto(rowsNow.current[n].draft, got, ledger, ratesNow.current, Date.now()) : null;
-        const to: Partial<Row> = filled && got && got !== "off" ? { status: "done", draft: filled, read: true, said: saidOf(filled, localDay(Date.now()), got.time) } : { status: "done" };
+        if (got === "member") setRefused(true);
+        const filled = got && typeof got !== "string" ? readInto(rowsNow.current[n].draft, got, ledger, ratesNow.current, Date.now()) : null;
+        const to: Partial<Row> = filled && got && typeof got !== "string" ? { status: "done", draft: filled, read: true, said: saidOf(filled, localDay(Date.now()), got.time) } : { status: "done" };
         setRows((all) => mark(all.map((r, i) => (i === n ? { ...r, ...to } : r))));
       }
       return one();
@@ -163,28 +173,9 @@ export function Receipts({ ledger, me, files, lang, onClose, onSaved }: Props) {
       if (!to || !r.file) return;
       // (with the photos of the rows of its bill it took in, unless an amount was typed back into one)
       const photos = [r.file, ...(r.with ?? []).flatMap((n) => (rows[n].draft.text ? [] : [rows[n].file ?? ""]))].filter((f): f is string => !!f);
-      const { paidIn, files: _unsaid, tip, tax, date, merchant, place, payment, category, refund, payers, items: _lines, ...said } = to;
       const id = newId();
       // (one after another, in the order chosen, each with the turn for its odd cents)
-      const change: Change = {
-        do: "expense",
-        expense: {
-          kind: "expense",
-          id,
-          at: at + i,
-          ...said,
-          rot: nextRot(l),
-          ...(paidIn ? { paidIn } : {}),
-          files: photos,
-          ...(tip ? { tip } : {}),
-          ...(tax ? { tax } : {}),
-          ...(date ? { date } : {}),
-          ...(merchant ? { merchant } : {}),
-          ...(place ? { place } : {}),
-          ...(payment ? { payment } : {}),
-          ...(category ? { category } : {}), ...(refund ? { refund } : {}), ...(payers ? { payers } : {}),
-        },
-      };
+      const change: Change = { do: "expense", expense: newExpense(to, { id, at: at + i, rot: nextRot(l), files: photos }) };
       if (!record(ledger.id, change)) return;
       l = applyChange(l, change) ?? l;
       for (const f of photos) kept.current.add(f);
@@ -198,7 +189,8 @@ export function Receipts({ ledger, me, files, lang, onClose, onSaved }: Props) {
   return (
     <div className="split-page split-batch">
       <Bar lang={lang} close onBack={onClose} title={say(lang, "receiptsTitle")} />
-      <p className="split-batch-lead">{say(lang, "receiptsLead")}</p>
+      <p className="split-batch-lead">{say(lang, byHand ? "receiptsLeadType" : "receiptsLead")}</p>
+      {byHand && <MembersAiLine>{say(lang, "readMembers")}</MembersAiLine>}
       <ul className="split-batch-rows">
         {rows.map((r, i) => {
           const scanning = r.status === "sending" || r.status === "reading";
@@ -213,7 +205,7 @@ export function Receipts({ ledger, me, files, lang, onClose, onSaved }: Props) {
                   ? say(lang, r.trouble ?? "receiptsFailed")
                   : r.read
                     ? r.draft.merchant || say(lang, "receiptsNoName")
-                    : say(lang, "receiptsNone");
+                    : say(lang, byHand ? "receiptsType" : "receiptsNone");
           // (in another currency with no rate to be had, it can't be recorded here: said, so the count adds up)
           const noRate = r.status === "done" && draftProblem(r.draft, ledger)?.what === "rate";
           // (left out as one seen before: said, until its amount is typed back)

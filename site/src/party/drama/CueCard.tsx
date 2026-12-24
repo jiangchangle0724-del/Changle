@@ -7,9 +7,12 @@ import type { T } from "../../i18n";
 import type { DramaView } from "../../shared/protocol";
 import { useStore } from "../../store";
 import type { DramaCall } from "./calls";
+import { StepsPill } from "./film";
 import { ASK_GAP_MS, extraAt, nextTurn, opener, type LiveCue } from "./cues";
+import { Words } from "./Words";
 import { Ktv, ktvMs } from "./Ktv";
-import { canSpeak, speak } from "./narrator";
+import { canSpeak, speak, tongueOf } from "./narrator";
+import { useOneLook } from "./oneLook";
 import { clockText, dressOf, MiniMask, type Actor } from "./parts";
 import { colorOfSeat, Puppet } from "./Puppet";
 import { lookFor, type Mood } from "./puppetArt";
@@ -60,9 +63,9 @@ function Hear({ text, zh }: { text: string; zh: boolean }) {
   );
 }
 
-/** How big the line can be: short ones fill the card, long ones still fit it. */
+/** How big the line can be: short ones fill the card, long ones still fit it. (By its own letters: a scene may be in one language only.) */
 const sizeOf = (text: string, zh: boolean) => {
-  const n = zh ? Array.from(text).length : text.length / 2.4;
+  const n = tongueOf(text, zh ? "zh" : "en") === "zh" ? Array.from(text).length : text.length / 2.4;
   return n <= 18 ? "xl" : n <= 34 ? "lg" : "md";
 };
 
@@ -70,9 +73,9 @@ const sizeOf = (text: string, zh: boolean) => {
  * The card under the stage while an act plays. `me`: whose phone this is (none on the one phone,
  * lying on the table, which always shows whoever has the line). `mood`: what the house has just
  * called for from whoever is talking. `hold`: 剧情反转 has the card for now (Act.tsx, `useTwistHold`).
- * `onTap`: on to the next line, for a reader's tap on the words.
+ * (A reading's words, on the phone they're read from: Reader.tsx.)
  */
-export function CueCard({ v, c, actors, me, now, culprit = false, mood, hold, onTap }: { v: DramaView; c: LiveCue; actors: Actor[]; me?: string; now: () => number; culprit?: boolean; mood?: DramaCall | null; hold?: { holding: boolean; skippedAt: number }; onTap?: () => void }) {
+export function CueCard({ v, c, actors, me, now, culprit = false, mood, hold }: { v: DramaView; c: LiveCue; actors: Actor[]; me?: string; now: () => number; culprit?: boolean; mood?: DramaCall | null; hold?: { holding: boolean; skippedAt: number } }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const tx = (x: T) => (zh ? x.zh : x.en);
@@ -87,6 +90,9 @@ export function CueCard({ v, c, actors, me, now, culprit = false, mood, hold, on
   // how long the words had been going when this phone got them (less than nothing: they start in a
   // moment): a late phone joins in step, and one that cut the twist short starts there and then
   const since = useSince(`${key}|${c.at}`, () => now() - (hold?.skippedAt || c.starts));
+  const called = mood && mood.kind === "mood" ? MOODS[mood.mood] : null;
+  const look = useRef<HTMLElement>(null);
+  useOneLook(look, `${key}|${lang}|${c.free}|${called?.zh ?? ""}|${actors.length}`);
   // your turn: the phone says so, in your hand
   const said = useRef("");
   useEffect(() => {
@@ -102,7 +108,7 @@ export function CueCard({ v, c, actors, me, now, culprit = false, mood, hold, on
 
   if (holding && v.twist) return <TwistCard twist={v.twist} since={now() - c.at} />;
   if (c.free) return <FreeCard v={v} now={now} acting={mine || acting} />;
-  if (c.kind === "read") return <Prompt v={v} c={c} reading={mine} since={since} who={who} onTap={onTap} />;
+  if (c.kind === "read") return <Prompt v={v} c={c} since={since} who={who} />;
   const progress = <Progress c={c} />;
 
   // a scene in the actors' own words: the story's next step, the same for everyone
@@ -110,22 +116,23 @@ export function CueCard({ v, c, actors, me, now, culprit = false, mood, hold, on
     const mineCast = acting ? v.cast.find((x) => x.pid === me) : null;
     const first = mineCast && c.i === 0 ? (mineCast.first ?? opener(v, mineCast.role)) : null;
     return (
-      <section className={`dm-cue ${mine ? "is-mine" : "is-listening"} is-beat`} key={key} aria-live="polite">
+      <section ref={look} className={`dm-cue ${mine ? "is-mine" : "is-listening"} is-beat`} key={key} aria-live="polite">
         <header className="dm-cue-top">
-          <span className="dm-cue-tag">{zh ? `剧情第 ${c.i + 1} 步` : `Step ${c.i + 1} of the story`}</span>
+          <span className="dm-cue-tag">{zh ? `剧情第 ${c.i + 1} 步` : v.classic ? `Step ${c.i + 1}` : `Step ${c.i + 1} of the story`}</span>
           {progress}
+          {v.classic && <StepsPill />}
         </header>
-        {c.beat && <p className="dm-cue-say" data-size={sizeOf(tx(c.beat), zh)}>{tx(c.beat)}</p>}
+        {c.beat && <p className="dm-cue-say" data-size={sizeOf(tx(c.beat), zh)}><Words text={tx(c.beat)} /></p>}
         {v.twist && c.i === 2 && (
           <p className="dm-cue-ask">
             <span className="dm-cue-to">{zh ? "剧情反转" : "Twist"}</span>
-            {tx(v.twist)}
+            <Words text={tx(v.twist)} />
           </p>
         )}
         {first && (
           <p className="dm-cue-ask">
             <span className="dm-cue-to">{zh ? "你开口第一句" : "You open with"}</span>
-            {tx(first)}
+            <Words text={tx(first)} />
           </p>
         )}
         {mine && !first && <p className="dm-cue-note">{zh ? "用自己的话演，演到差不多了点「下一步」" : "Play it in your own words, then tap Next step"}</p>}
@@ -144,7 +151,7 @@ export function CueCard({ v, c, actors, me, now, culprit = false, mood, hold, on
     const upNext = mineNext && c.next === me;
     // (the stage above shows who has the line, in the light: here only their name goes before it)
     return (
-      <section className={`dm-cue is-listening ${upNext ? "is-next" : ""}`}>
+      <section ref={look} className={`dm-cue is-listening ${upNext ? "is-next" : ""}`}>
         {progress}
         <p className="dm-cue-sub" key={key} aria-live="polite">
           {who && <span className="dm-cue-by">{who.name}</span>}
@@ -171,9 +178,8 @@ export function CueCard({ v, c, actors, me, now, culprit = false, mood, hold, on
 
   const st = c.kind === "turn" && who ? pkStyle(who.role) : undefined;
   const extra = !table && c.kind === "line" ? extraAt(v, c.step, culprit) : null;
-  const called = mood && mood.kind === "mood" ? MOODS[mood.mood] : null;
   return (
-    <section className="dm-cue is-mine" key={key} style={who ? ({ ["--who" as string]: colorOfSeat(who.seat) } as CSSProperties) : undefined} aria-live="polite">
+    <section ref={look} className="dm-cue is-mine" key={key} style={who ? ({ ["--who" as string]: colorOfSeat(who.seat) } as CSSProperties) : undefined} aria-live="polite">
       <header className="dm-cue-top">
         {table && who && <PuppetFace actor={who} palace={palace} dress={dress} size={44} talking />}
         <span className="dm-cue-tag">{table ? (who ? (zh ? `${who.name} 念` : `${who.name}'s line`) : "") : zh ? "轮到你！" : "Your line!"}</span>
@@ -199,7 +205,9 @@ export function CueCard({ v, c, actors, me, now, culprit = false, mood, hold, on
       {extra && (
         <p className="dm-cue-extra">
           <MiniMask culprit={culprit} />
-          <span>{tx(extra)}</span>
+          <span>
+            <Words text={tx(extra)} />
+          </span>
         </p>
       )}
       {/* a duel is all in the how: always there; a role's habit, where there's room (it's on their card too) */}
@@ -248,7 +256,7 @@ function TwistCard({ twist, since }: { twist: T; since: number }) {
     <section className="dm-cue is-twist" ref={ref} role="status">
       <p className="dm-cue-twist-label">{zh ? "剧情反转！" : "Plot twist!"}</p>
       <p className="dm-cue-say" data-size={sizeOf(zh ? twist.zh : twist.en, zh)}>
-        {zh ? twist.zh : twist.en}
+        <Words text={zh ? twist.zh : twist.en} />
       </p>
     </section>
   );
@@ -277,11 +285,8 @@ function FreeCard({ v, now, acting }: { v: DramaView; now: () => number; acting:
   );
 }
 
-/**
- * A reading's words. The reader has all of it, the line they're on lit and brought to the middle, and a
- * tap anywhere on it (or the button) goes to the next; everyone else sees each line as it's read.
- */
-function Prompt({ v, c, reading, since, who, onTap }: { v: DramaView; c: LiveCue; reading: boolean; since: number; who?: Actor; onTap?: () => void }) {
+/** A reading's words as everyone else has them: each line as the reader gets to it. */
+function Prompt({ v, c, since, who }: { v: DramaView; c: LiveCue; since: number; who?: Actor }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const box = useRef<HTMLDivElement>(null);
@@ -290,24 +295,21 @@ function Prompt({ v, c, reading, since, who, onTap }: { v: DramaView; c: LiveCue
     const el = box.current;
     const on = el?.querySelector<HTMLElement>("[data-on]");
     if (!el || !on) return;
-    const top = on.offsetTop - (el.clientHeight - on.offsetHeight) * (reading ? 0.38 : 0.7);
-    el.scrollTo({ top, behavior: reduced() ? "auto" : "smooth" });
-  }, [c.i, reading]);
+    el.scrollTo({ top: on.offsetTop - (el.clientHeight - on.offsetHeight) * 0.7, behavior: reduced() ? "auto" : "smooth" });
+  }, [c.i]);
   return (
-    <section className={`dm-cue is-read ${reading ? "is-mine" : "is-listening"}`}>
+    <section className="dm-cue is-read is-listening">
       <header className="dm-cue-top">
         {who && <PuppetFace actor={who} dress={dressOf(v)} size={40} talking />}
-        <span className="dm-cue-tag">{reading ? (zh ? (v.read?.title.zh ?? "") : (v.read?.title.en ?? "")) : who ? (zh ? `${who.name} 在读` : `${who.name} is reading`) : ""}</span>
+        <span className="dm-cue-tag">{who ? (zh ? `${who.name} 在读` : `${who.name} is reading`) : ""}</span>
         <Progress c={c} />
       </header>
-      {/* (the button under it does the same: a tap anywhere on the words is for a reader who doesn't look down) */}
-      <div className="dm-tele" ref={box} onClick={reading ? onTap : undefined}>
-        {lines.map((l, i) => {
+      <div className="dm-tele" ref={box}>
+        {lines.slice(0, c.i + 1).map((l, i) => {
           const text = zh ? l.zh : l.en;
-          if (!reading && i > c.i) return null;
           return (
-            <p key={i} className={i < c.i ? "is-done" : i === c.i ? "is-on" : ""} data-on={i === c.i || undefined}>
-              {i === c.i ? <Ktv key={`${v.round}|${i}`} text={text} zh={zh} mode={reading ? "fill" : "reveal"} since={since} /> : text}
+            <p key={i} className={i < c.i ? "is-done" : "is-on"} data-on={i === c.i || undefined}>
+              {i === c.i ? <Ktv key={`${v.round}|${i}`} text={text} zh={zh} mode="reveal" since={since} /> : <Words text={text} />}
             </p>
           );
         })}
@@ -343,14 +345,22 @@ export function CueButtons({ c, role, crowd, nextName, talking, onNext, onBack, 
   const last = c.i === c.n - 1;
   // (a long name would push the rest of the button off it)
   const name = nextName && Array.from(nextName).length <= (zh ? 6 : 10) ? nextName : "";
+  // (on a narrow phone it breaks between the two, never inside a name)
+  const both = (one: string, two: string) => (
+    <span className="dm-both">
+      <span>{one}</span>
+      {zh ? "" : " "}
+      <span>{two}</span>
+    </span>
+  );
   let label: ReactNode;
   if (c.kind === "read") label = last ? (zh ? "读完了" : "Done reading") : zh ? "下一句" : "Next line";
   else if (c.kind === "beat") label = zh ? (last ? "演完这一步了" : "下一步") : last ? "Done with this step" : "Next step";
-  else if (role === "next") label = zh ? (c.kind === "turn" ? "TA 演完了，轮到我" : "TA 说完了，轮到我") : "They're done. My turn";
-  else if (c.kind === "turn") label = last ? (zh ? "演完了，去打星" : "Done: on to the stars") : name ? (zh ? `演完了，轮到 ${name}` : `Done. ${name} next`) : zh ? "演完了，换下一个" : "Done. Next one";
+  else if (role === "next") label = zh ? both(c.kind === "turn" ? "TA 演完了，" : "TA 说完了，", "轮到我") : both("They're done.", "My turn");
+  else if (c.kind === "turn") label = last ? (zh ? both("演完了，", "去打星") : both("Done:", "on to the stars")) : name ? (zh ? both("演完了，", `轮到 ${name}`) : both("Done.", `${name} next`)) : zh ? both("演完了，", "换下一个") : both("Done.", "Next one");
   else if (last) label = zh ? "说完了" : "Said it";
   else if (c.next === c.who) label = zh ? "下一句" : "Next line";
-  else label = name ? (zh ? `说完了，轮到 ${name}` : `Done. ${name} next`) : zh ? "说完了，下一句" : "Said it. Next";
+  else label = name ? (zh ? both("说完了，", `轮到 ${name}`) : both("Done.", `${name} next`)) : zh ? both("说完了，", "下一句") : both("Said it.", "Next");
   return (
     <>
       {role !== "next" && c.i > 0 && (

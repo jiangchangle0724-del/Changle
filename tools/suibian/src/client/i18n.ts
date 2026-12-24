@@ -3,7 +3,8 @@ import { areaOf, type CuisineId, type Lang, type Text } from "../engine";
 
 const S = {
   title: ["随便", "Whatever's Fine"],
-  toTools: ["工具", "Tools"],
+  hall: ["大厅", "Home"],
+  toHall: ["回大厅", "Back to changle.ca's home page"],
   pickTitle: ["定了", "The pick"],
   stamp: ["就它了！", "This one!"],
   posterBrand: ["随便 · changle.ca/eat", "Whatever's Fine · changle.ca/eat"],
@@ -58,7 +59,11 @@ const S = {
   when_lunch1: ["明天午饭", "Lunch tomorrow"],
   when_dinner1: ["明天晚饭", "Dinner tomorrow"],
   whenOther: ["选个时间", "Pick a time"],
+  /** The meal's day is a holiday, or further ahead than Google has dated hours for. */
+  holidayHours: ["{day}很多店会改营业时间，先打电话问问", "Hours often change on {day}: call first"],
+  usualHours: ["这天还早，先按平常的营业时间算", "That's a while away: these are the usual hours"],
   whenDay: ["哪天", "Day"],
+  nextDay: ["次日 {time}", "{time}"],
   whenTime: ["几点", "Time"],
   today: ["今天", "Today"],
   tomorrow: ["明天", "Tomorrow"],
@@ -75,6 +80,8 @@ const S = {
   reconnecting: ["网络断了，正在重新连接…", "Connection lost. Reconnecting…"],
   lastMeal: ["上次的「{name}」好吃吗？", "How was {name}?"],
   rateIt: ["去评分", "Rate it"],
+  nextMeal: ["{when} 去「{name}」", "{name}, {when}"],
+  seeIt: ["看看", "See it"],
   demo: ["示例数据：餐厅是编的，Google 还没接上", "Sample data: these restaurants are made up; Google isn't connected yet"],
   // diet card
   dietCard: ["我的忌口", "What I don't eat"],
@@ -126,6 +133,17 @@ const S = {
   sayBusy: ["正在找…", "Looking…"],
   seePlaces: ["直接看店", "Show places"],
   sayDone: ["听懂了：{what}", "Got it: {what}"],
+  sayTooFar: ["现在最远能约到{until}，挑个近一点的日子吧", "Tables can be planned up to {until} for now. Try an earlier day"],
+  sayLost: ["还不认识「{what}」在哪儿，换个区名，或在上面选一个", "I don't know where {what} is. Name an area, or pick one above"],
+  sayNot: ["不去{what}，那去哪个区？写进这句话，或在上面选一个", "Not {what}. Where then? Add an area to the line, or pick one above"],
+  dontGo: ["不去{what}", "Not {what}"],
+  sayAny: ["随便，好吃就行", "Anywhere good"],
+  sayCant: ["「{what}」我还挑不出来，先按评分和远近排", "I can't tell yet which {what}"],
+  hasItem: ["{what}的 {n} 家", "{n} with {what}"],
+  hasFirst: ["写明{list}排在前面", "{list} come first"],
+  hasFirst1: ["写明{list}排在前面", "{list} comes first"],
+  hasNone: ["没有一家写明{what}，先按评分和远近排", "None says it has {what}. Best nearby first"],
+  parkingIs: ["停车：{what}", "Parking: {what}"],
   sayNothing: ["没听出想吃什么、在哪吃或什么时候，换个说法试试", "I couldn't tell what, where or when. Try other words"],
   stepsLabel: ["进度", "Progress"],
   stepGather: ["等人", "Gather"],
@@ -169,6 +187,14 @@ const S = {
   ratings: ["{n} 条评价", "{n} reviews"],
   // the ranked list
   listCount: ["共 {n} 家", "{n} places"],
+  listCount1: ["共 1 家", "1 place"],
+  listSoFar: ["已找到 {n} 家", "{n} places so far"],
+  listSoFar1: ["已找到 1 家", "1 place so far"],
+  listAll: ["，能找到的都在这了", "; that's every one we can find"],
+  digMore: ["还有更多，接着找", "There are more: keep looking"],
+  digging: ["正在接着找…", "Looking for more…"],
+  digFailed: ["没找成，再点一次", "That didn't work. Tap it again"],
+  digOut: ["还有更多，这桌的搜索次数用完了", "There are more, but this table is out of searches"],
   rank: ["第 {n} 名", "Number {n}"],
   showMore: ["再看 {n} 家", "Show {n} more"],
   moreInfo: ["更多", "More"],
@@ -186,6 +212,8 @@ const S = {
     "有人对{what}严重过敏，这类菜常用，所以排在最后。去之前一定先问店里。",
     "Someone is severely allergic to {what}, which this kind of food often uses, so it's at the bottom. Ask the restaurant before you go.",
   ],
+  note_food: ["有人不吃{what}，这家的招牌菜多半离不开它。要去先看看还有什么别的。", "Someone doesn't eat {what}, and most of what this place is known for has it. See what else it has first."],
+  note_foodSevere: ["有人对{what}严重过敏，这家的招牌菜多半离不开它，所以排在最后，最好换一家。", "Someone is severely allergic to {what}, and most of what this place is known for has it, so it's at the bottom. Better pick another."],
   note_halal: [
     "有人只吃清真：这家没写清真，排在后面。可以问有没有清真肉，或者点素菜。",
     "Someone eats halal: this place doesn't say it is, so it's further down. Ask about halal meat, or order vegetarian.",
@@ -222,6 +250,20 @@ const S = {
     "Not every place delivers. Uber Eats and DoorDash open a search for it; Skip and Fantuan copy the name first, to paste into their search.",
   ],
   nameCopied: ["已复制店名", "Name copied"],
+  saidTitle: ["Google 点评", "Google reviews"],
+  saidOrder: ["按相关度排", "by relevance"],
+  saidTranslated: ["Google 翻译", "translated by Google"],
+  saidAll: ["去 Google 看全部 {n} 条", "All {n} on Google"],
+  saidStars: ["{n} 颗星", "{n} stars"],
+  elsewhere: ["去别处看点评", "Reviews elsewhere"],
+  how: ["怎么排的？", "How is this sorted?"],
+  howTitle: ["怎么排的", "How it's sorted"],
+  howWant: ["想吃的在最前面，开着的在关门的前面", "What you want comes first, and open places before closed ones"],
+  howCrowd: ["然后看去的人多不多：Google 上有几个人打过分，比有几颗星更重要", "Then where more people go: how many rated it on Google counts more than how many stars it has"],
+  howOld: ["开了几十年的老店加分：年份是一家家查来的，点卡上的年份能看到出处", "Up for a place that has been open for decades: we looked the years up, and the year on its card links to where"],
+  howStars: ["再看几颗星、上没上榜（米其林、中餐大奖这些）、大家在随便打的分", "Then its stars, the lists it's on (Michelin, the Chinese Restaurant Awards…), and the ratings people give here after the meal"],
+  howNear: ["近一点的加一点分，要排队的减一点", "A little up for being near, a little down for a queue"],
+  howDown: ["有人不能吃的、不适合这个场合的往后排，卡上会写原因", "Down for what someone can't eat or what doesn't suit the occasion: the card says why"],
   warn_unknownCuisine: ["不确定这家是什么菜，过敏的人请先确认", "Cuisine unclear: check before ordering if you have an allergy"],
   warn_priceUnknown: ["价格未知", "Price unknown"],
   google: ["数据来自 Google Maps", "Data from Google Maps"],
@@ -261,7 +303,7 @@ const S = {
   ],
   winnerOverBudget: ["这家超出了后来有人填的预算，可以重新来一轮。", "This place is over a budget someone added later: you could start over."],
   hoursUnknown: ["Google 上没有营业时间，去之前先打个电话", "Google has no opening hours for it: call before you go"],
-  home: ["回首页", "Home"],
+  home: ["回到随便", "Back to the start"],
   stepBack: ["上一步", "Back"],
   duelOffer: ["两人对决", "Duel"],
   duelOfferNote: ["前 {n} 家两两 PK，每场各选一家；选得不一样，就轮流做主", "The top {n} face off two at a time. You each pick one per match; when you differ, you take turns deciding"],
@@ -307,6 +349,7 @@ const S = {
   // more on each card
   oursRating: ["随便的用户 {pct}% 说好（{n} 人评过）", "{pct}% of our users liked it ({n} ratings)"],
   recommendBy: ["{by} 推荐", "{by}'s pick"],
+  openSince: ["{year} 年开的老店", "Open since {year}"],
   why_budget: ["预算以内", "Within budget"],
   why_near: ["离你很近", "Close by"],
   why_list: ["上过榜", "On a list"],
@@ -315,6 +358,7 @@ const S = {
   why_pick: ["站长推荐", "Steve's pick"],
   why_fans: ["随便用户好评", "Loved by our users"],
   why_topRated: ["Google 高分", "Top rated on Google"],
+  why_crowd: ["去的人多", "A crowd favourite"],
   // what makes a place suit the occasion (after "适合商务宴请：")
   fitWhy_listed: ["榜单推荐", "on a list for it"],
   fitWhy_upscale: ["高档", "upscale"],
@@ -449,9 +493,9 @@ const S = {
   pickForMe: ["随便，帮我挑", "Whatever, pick for me"],
   sortIs: ["排序：{now}。点一下换成{other}", "Sorted by {now}. Tap for {other}"],
   leadingIs: ["{name} 领先，{n} 人想去", "{name} leads, {n} want it"],
-  finding1: ["看看附近有哪些店…", "Looking at what's around…"],
-  finding2: ["挑出那时候开着的…", "Keeping the ones that are open…"],
-  finding3: ["按大家的口味排一排…", "Sorting by what you all like…"],
+  finding1: ["看看都有哪些店…", "Looking at what there is…"],
+  finding2: ["看看那时候谁家开着…", "Checking who's open then…"],
+  finding3: ["把最合适的排前面…", "Putting the best ones first…"],
   startedAlready: ["已经开始了", "Already started"],
   overHour: ["1 小时以上", "over an hour"],
   thanksWhy: ["下次这家排在哪儿，有你一票。", "It counts next time this place comes up."],
@@ -488,7 +532,8 @@ export const getLang = () => lang;
 /** A UI string with {placeholders} filled in. */
 export function t(key: Key, vars: Record<string, string | number> = {}, language: Lang = lang): string {
   const s = S[key]?.[language === "zh" ? 0 : 1] ?? key;
-  return s.replace(/\{(\w+)\}/g, (_, k) => (k in vars ? String(vars[k]) : `{${k}}`));
+  // "It opens 11:00 a.m." has its full stop already.
+  return s.replace(/\{(\w+)\}/g, (_, k) => (k in vars ? String(vars[k]) : `{${k}}`)).replace(/([ap]\.m\.)\./g, "$1");
 }
 
 export const has = (key: string): key is Key => key in S;

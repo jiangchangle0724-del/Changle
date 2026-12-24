@@ -1,0 +1,111 @@
+/* 放烟花: who for, what for (FireSheet.tsx) */
+.fire-pick {
+  display: grid;
+  gap: var(--space-4);
+}
+.fire-pick .hint {
+  margin: 0;
+  text-align: center;
+}
+.fire-who {
+  /* (four and a half of them on a phone, so it shows there are more) */
+  --each: clamp(66px, (100% - 4 * var(--space-2)) / 4.55, 84px);
+  display: flex;
+  gap: var(--space-2);
+  padding: 0 0 var(--space-1);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.fire-who::-webkit-scrollbar {
+  display: none;
+}
+.fire-who button {
+  display: grid;
+  flex: none;
+  justify-items: center;
+  width: var(--each);
+  padding: var(--space-1) 0 var(--space-2);
+  border-radius: var(--r-field);
+}
+.fire-who button[aria-checked="true"] {
+  background: var(--color-text);
+  color: var(--color-on-accent);
+}
+.fire-who .guest,
+.fire-who .fire-all {
+  width: 64px;
+  height: 64px;
+}
+.fire-who b {
+  overflow: hidden;
+  max-width: 100%;
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fire-says {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.fire-say {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  padding: var(--space-3) var(--space-2) var(--space-4);
+  border-radius: var(--r-panel);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
+}
+.fire-say img {
+  width: 88px;
+  height: 88px;
+}
+/* 谁过生日？: the cake stays lit, the rest step back, and the people are what there is to tap */
+.fire-say[aria-pressed="true"] {
+  background: var(--color-text);
+  color: var(--color-on-accent);
+}
+.fire-pick[data-ask] .fire-say:not([aria-pressed="true"]) {
+  opacity: 0.45;
+}
+.fire-pick[data-ask] .fire-who button {
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
+}
+/* one over: the last lies across both columns */
+.fire-say:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+  grid-template-columns: auto auto;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-2);
+}
+.fire-say b {
+  font-size: var(--text-lg);
+  font-weight: 800;
+  line-height: 1.35;
+}
+.fire-say:disabled {
+  opacity: 0.45;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fire-say {
+    transition: transform var(--dur-exit) var(--ease-out), opacity var(--dur-enter) var(--ease-out);
+  }
+  .fire-pick[data-ask] .fire-who button {
+    animation: fire-who-me var(--dur-emphasis) var(--ease-pop) backwards;
+  }
+  .fire-say:active {
+    transform: scale(0.96);
+  }
+}
+/* (is it me?) */
+@keyframes fire-who-me {
+  from {
+    transform: translateY(18%) scale(0.86);
+  }
+}

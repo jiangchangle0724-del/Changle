@@ -3,8 +3,8 @@ import { rgb } from "./paper/engine";
 
 /** This game's own pictures (scripts/art/postit.py): a figure for every deck, the pads and the single notes. */
 export const POSTIT_ART = "/art/v1/postit";
-/** A deck's figure, by the deck's id; "mix" is the mixed bag, "own" the words you write yourselves. */
-export const deckArt = (id: string) => `${POSTIT_ART}/deck-${id}.webp`;
+/** A deck's figure, by the deck's id; "mix" is the mixed bag, "own" (and own-…, own.ts) the words you write yourselves. */
+export const deckArt = (id: string) => `${POSTIT_ART}/deck-${id.startsWith("own-") ? "own" : id}.webp`;
 
 /** The colours the paper comes in. */
 export type PaperColor = "lemon" | "pink" | "aqua" | "lime" | "peach" | "lilac";
@@ -21,9 +21,26 @@ const PAD: Record<string, PaperColor> = {
   animals: "lemon", food: "lime", act: "pink", people: "aqua", places: "peach", things: "lilac", movies: "aqua", childhood: "pink",
   spicy: "lime", "good-times": "lemon", funny: "lilac", office: "peach", xmas: "aqua", cny: "lemon",
   vancouver: "aqua", china: "lemon", japan: "pink", korea: "peach", "southeast-asia": "lemon", india: "peach", "middle-east": "lilac",
-  italy: "lime", france: "pink", latin: "aqua", canada: "lime", mix: "lemon", own: "lime",
+  italy: "lime", france: "pink", latin: "aqua", canada: "lime", mix: "lemon", "own-new": "lime",
 };
-export const padOf = (deck: string): PaperColor => PAD[deck] ?? "lemon";
+/** (one of your own says its colour in its id: own-pink-x7k2) */
+export const padOf = (deck: string): PaperColor => {
+  const own = deck.startsWith("own-") ? (deck.split("-")[1] as PaperColor) : null;
+  return own && own in LIVE ? own : (PAD[deck] ?? "lemon");
+};
+
+/** The note each player's 团子 wears online, by its colour (shared/looks.ts, SEAT_COLORS): one it stands out on. */
+const WORN: PaperColor[] = ["lemon", "pink", "aqua", "lemon", "lime", "lilac", "aqua", "peach", "pink", "aqua", "lime", "peach", "lilac", "lemon", "aqua"];
+export const paperOn = (color: number): PaperColor => WORN[((color % 15) + 15) % 15];
+
+/** A picture to draw with, or null if it never came. */
+export const load = (src: string) =>
+  new Promise<HTMLImageElement | null>((done) => {
+    const img = new Image();
+    img.onload = () => done(img);
+    img.onerror = () => done(null);
+    img.src = src;
+  });
 
 /** Pictures asked for ahead of time, held so the browser keeps them at hand. */
 const held = new Map<string, HTMLImageElement>();

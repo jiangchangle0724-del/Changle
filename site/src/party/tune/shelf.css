@@ -1,0 +1,258 @@
+/* 猜歌名's first screen (Shelf.tsx): the crate, a line about the record, the player waiting underneath. */
+.shf {
+  /* the player is as big here as it will be on the next screen (table.css): it only has to move */
+  --tt-w: min(100vw - 2 * var(--gutter), var(--page-max) - 2 * var(--gutter), 60svh);
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+/* (the shell stands a game in the middle of its room, games/GameShell.css; this one fills all of it) */
+.screen.game-screen > .game-body:has(> .shf, > .shf-ask, > .shf-stuck, > .tb, > .fin)::before,
+.screen.game-screen > .game-body:has(> .shf, > .shf-ask, > .shf-stuck, > .tb, > .fin)::after {
+  content: none;
+}
+.shf-crate {
+  margin: 0 calc(-1 * var(--gutter));
+  padding-top: var(--space-6);
+}
+.shf-crate .crate-row {
+  --slot: clamp(150px, min(60vw, 30svh), 320px);
+}
+/* (two lines of words or one button, the same height: nothing moves as the records go by) */
+.shf-sub {
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  height: max(var(--tap), 2 * 1.45 * var(--text-md));
+  padding: 0 var(--space-4);
+  color: var(--color-text-2);
+  font-size: var(--text-md);
+}
+.shf-sub > p {
+  align-self: start;
+  margin: 0;
+  line-height: 1.45;
+  text-align: center;
+  text-wrap: balance;
+}
+/* the player, as far as the screen shows it */
+.shf-peek {
+  position: relative;
+  flex: 1;
+  min-height: 132px;
+  margin: 0 calc(-1 * var(--gutter)) calc(-1 * var(--space-4));
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 34px);
+  mask-image: linear-gradient(to bottom, transparent, #000 34px);
+}
+.shf-deck {
+  position: absolute;
+  top: 26px;
+  left: 50%;
+  width: var(--tt-w);
+  margin-left: calc(var(--tt-w) / -2);
+}
+.shf-crowd {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  padding: 40px var(--gutter) var(--space-3);
+  border: 0;
+  background: linear-gradient(to top, var(--color-bg) 26%, color-mix(in srgb, var(--color-bg) 64%, transparent) 62%, transparent);
+  color: var(--color-text);
+}
+.shf-one {
+  display: grid;
+  justify-items: center;
+  flex: 0 1 74px;
+  min-width: 0;
+}
+.shf-one .bd {
+  height: clamp(54px, 11svh, 84px);
+}
+.shf-one small {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* a place for one more */
+.shf-plus i {
+  display: grid;
+  place-items: center;
+  height: clamp(54px, 11svh, 84px);
+}
+.shf-plus svg {
+  box-sizing: content-box;
+  width: 20px;
+  height: 20px;
+  padding: 13px;
+  border-radius: 38%;
+  background: var(--color-raised);
+  box-shadow: var(--shadow-flat);
+  color: var(--color-text-2);
+}
+.shf-plus small {
+  color: var(--color-text-2);
+}
+.is-many .shf-one {
+  margin-inline: -4px;
+}
+.is-many .shf-plus i {
+  height: clamp(40px, 7svh, 56px);
+}
+.is-many .shf-plus svg {
+  width: 16px;
+  height: 16px;
+  padding: 9px;
+}
+.is-many .shf-one .bd {
+  height: clamp(40px, 7svh, 56px);
+}
+.is-many .shf-one small {
+  font-size: var(--text-xs);
+}
+.shf-crowd.is-crowd .shf-one small {
+  display: none;
+}
+/* (seven or eight of them on a narrow screen: their names would run into each other, and the pads have them) */
+@media (max-width: 350px), (orientation: landscape) and (max-width: 740px) and (max-height: 520px) {
+  .shf-crowd.is-many .shf-one small {
+    display: none;
+  }
+}
+@media (max-height: 700px) and (orientation: portrait) {
+  .shf-crate .crate-row {
+    padding-block: 8px 18px;
+  }
+  .shf-sub {
+    height: var(--tap);
+    font-size: var(--text-sm);
+  }
+}
+@media (max-height: 620px) and (orientation: portrait) {
+  .shf-crate {
+    padding-top: 14px;
+  }
+  .shf-crate .crate-row {
+    --slot: clamp(140px, min(60vw, 28svh), 320px);
+  }
+  .shf-crate .crate-all {
+    top: -38px;
+  }
+  .shf-peek {
+    min-height: 112px;
+  }
+  .shf-crowd {
+    padding-top: 20px;
+  }
+}
+/* a phone on its side: the crate on the left, everything else beside it */
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .shf {
+    --shf-left: min(54vw, 100svh + 40px);
+    position: static;
+    padding-left: calc(var(--shf-left) + var(--space-2));
+  }
+  .screen.game-screen > .game-body > .shf {
+    width: auto;
+    max-width: none;
+    margin-inline: 0;
+  }
+  .shf-crate {
+    position: absolute;
+    top: 54px;
+    bottom: 0;
+    left: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    width: var(--shf-left);
+    margin: 0;
+    padding-top: 0;
+  }
+  .shf-crate .crate-row {
+    --slot: min(100svh - 150px, 27vw);
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+  }
+  .shf-crate .crate-all {
+    top: auto;
+    bottom: -24px;
+    right: auto;
+    left: 50%;
+    translate: -50% 0;
+  }
+  .shf-sub {
+    height: var(--tap);
+    font-size: var(--text-sm);
+  }
+  .shf-peek {
+    min-height: 90px;
+    margin: 0;
+  }
+  .game-screen:has(.shf) > .game-foot {
+    margin-left: calc(min(54vw, 100svh + 40px) + var(--space-2) - var(--gutter));
+  }
+}
+@media (min-width: 720px) and (min-height: 521px) {
+  .shf {
+    --tt-w: min(560px, 60svh);
+  }
+  .shf-crate .crate-row {
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+  }
+  .shf-sub {
+    height: var(--tap);
+  }
+  .game-screen:has(.shf) > .game-foot > * {
+    width: min(100%, 520px);
+    margin-inline: auto;
+  }
+}
+
+/* ---- a friend's challenge, and no songs at all ---- */
+.shf-ask {
+  flex: 1;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-6);
+}
+.shf-ask-sleeve {
+  --sl-ink: #0e0c22;
+  --slot: min(56vw, 30svh, 250px);
+  --sl-out: 1;
+  width: var(--slot);
+  /* (the record stands out on the right: the pair of them in the middle) */
+  margin-right: calc(var(--slot) * 0.22);
+}
+.shf-stuck {
+  flex: 1;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-3);
+  text-align: center;
+}
+.shf-stuck h2 {
+  margin: 0;
+  font: 800 var(--text-xl) / var(--leading-tight) var(--font-display);
+}
+.shf-stuck p {
+  margin: 0;
+  color: var(--color-text-2);
+  line-height: var(--leading);
+}

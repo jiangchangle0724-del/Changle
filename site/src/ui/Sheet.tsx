@@ -7,6 +7,7 @@ import { labels } from "./labels";
 import { tokenMs } from "./tokenTime";
 import { useScreenAnchor } from "./screenAnchor";
 import { lockScroll } from "./scrollLock";
+import { useSheetDrag } from "./useSheetDrag";
 import type { CSSProperties } from "react";
 import type { SheetProps } from "./types";
 import "./Sheet.css";
@@ -20,18 +21,19 @@ export function Sheet(props: SheetProps) {
   shown.current = props.open;
   const onClose = useRef(props.onClose);
   onClose.current = props.onClose;
-  // a sheet on its way out (still fading) can't be closed a second time: a swipe on the handle is
-  // followed by a click on it, and Esc or the backdrop still work during the exit
+  // a sheet on its way out (still fading) can't be closed a second time: Esc and the backdrop still work during the exit
   const close = useRef(() => {
     if (shown.current) onClose.current();
   });
-  const start = useRef<{ x: number; y: number } | null>(null);
+  /** when it came up: the second tap of a double tap on what opened it lands on the page behind, and isn't "close" */
+  const upSince = useRef(0);
   const restore = useRef<(() => void) | null>(null);
   useEffect(() => {
     const node = dialog.current;
     if (!node) return;
     if (!props.open) {
       if (!node.open) return;
+      node.classList.remove("ui-sheet-up");
       node.classList.add("ui-sheet-leaving");
       // (the build writes 150ms as .15s: read as a number of milliseconds, the sheet shut at once)
       const timer = window.setTimeout(() => node.close(), tokenMs("--dur-exit", node));
@@ -46,11 +48,39 @@ export function Sheet(props: SheetProps) {
         restore.current = null;
       };
     }
-    node.classList.remove("ui-sheet-leaving");
+    // (opened again while it was leaving: what a throw left on it comes off too, as when it closes)
+    if (node.classList.contains("ui-sheet-leaving")) node.dispatchEvent(new Event("close"));
+    node.classList.remove("ui-sheet-leaving", "ui-sheet-up");
     if (!node.open) node.showModal();
+    upSince.current = performance.now();
+    // Once it's up it stands there by itself, no animation left on it; and if it isn't on the screen then, whatever
+    // the reason, it goes to the foot of it the plain way. (林波舞 on Steve's iPhone, 2026-12-22: the page dimmed, no
+    // sheet, and nothing to press: a dialog keeps every finger off the page under it.)
+    const up = window.setTimeout(() => {
+      if (!node.open || node.classList.contains("ui-sheet-leaving")) return;
+      node.classList.add("ui-sheet-up");
+      const r = node.getBoundingClientRect();
+      if (r.height > 0 && r.top < window.innerHeight - 40 && r.bottom > 40 && r.left < window.innerWidth - 40 && r.right > 40) return;
+      for (const own of ["position", "inset", "translate", "transform", "--screen-h"]) node.style.removeProperty(own);
+    }, tokenMs("--dur-enter", node) + 60);
+    // (it hands the focus to its first button, the handle, and Safari draws a white line round that even
+    // when it was a finger that opened it: the sheet itself takes it. A field that asked for it keeps it)
+    if (document.activeElement?.classList.contains("ui-sheet-handle")) node.focus({ preventScroll: true });
+    return () => window.clearTimeout(up);
   }, [props.open]);
-  // on an iPhone, stood on the bottom of the screen by its own numbers (ui/screenAnchor)
+  // on an iPhone, and on Android over its keyboard, stood on the bottom of the screen by its own numbers (ui/screenAnchor)
   useScreenAnchor(dialog, props.open, true);
+  // it follows the finger: dragged down, thrown away, sprung back (ui/sheetdrag)
+  useSheetDrag(true, () => {
+    const node = dialog.current;
+    return node && {
+      sheet: node,
+      handle: ".ui-sheet-handle",
+      dim: { on: node, pseudo: "::backdrop", frames: [{ opacity: 1 }, { opacity: 0 }] },
+      live: () => node.open && !node.classList.contains("ui-sheet-leaving"),
+      close: () => close.current(),
+    };
+  });
   useEffect(() => {
     const node = dialog.current;
     return () => {
@@ -61,6 +91,7 @@ export function Sheet(props: SheetProps) {
   return createPortal(
     <dialog
       ref={dialog}
+      tabIndex={-1}
       className={`ui-sheet${props.category ? ` ui-category-${props.category}` : ""}`}
       style={props.gel ? ({ "--gel": props.gel } as CSSProperties) : undefined}
       aria-modal="true"
@@ -87,7 +118,7 @@ export function Sheet(props: SheetProps) {
         );
         const first = targets[0];
         const last = targets[targets.length - 1];
-        if (event.shiftKey && document.activeElement === first) {
+        if (event.shiftKey && (document.activeElement === first || document.activeElement === event.currentTarget)) {
           event.preventDefault();
           last?.focus();
         } else if (!event.shiftKey && document.activeElement === last) {
@@ -96,7 +127,7 @@ export function Sheet(props: SheetProps) {
         }
       }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) {
+        if (event.target === event.currentTarget && performance.now() - upSince.current > 600) {
           const r = event.currentTarget.getBoundingClientRect();
           if (
             event.clientX < r.left ||
@@ -113,23 +144,6 @@ export function Sheet(props: SheetProps) {
         type="button"
         aria-label={labels.close[props.lang]}
         onClick={() => close.current()}
-        onPointerDown={(event) => {
-          start.current = { x: event.clientX, y: event.clientY };
-          event.currentTarget.setPointerCapture(event.pointerId);
-        }}
-        onPointerUp={(event) => {
-          const p = start.current;
-          start.current = null;
-          if (
-            p &&
-            event.clientY - p.y > 44 &&
-            event.clientY - p.y > Math.abs(event.clientX - p.x)
-          )
-            close.current();
-        }}
-        onPointerCancel={() => {
-          start.current = null;
-        }}
       >
         <span />
       </button>

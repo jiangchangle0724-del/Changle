@@ -39,6 +39,10 @@ describe('大厅的大键：不会只是灰着，写清楚差什么、一按就�
   });
   test('电视上还没有人：等人扫码；断线了：正在重连', () => {
     expect(startOf(menu({ players: 0, canStart: false }), { tv: true })).toMatchObject({ text: '等人扫码进来', act: null });
+    expect(startOf(menu({ players: 0, canStart: false }), { tv: true, keys: true }), '电脑上：不用等人，键盘就能玩').toMatchObject({ text: '用键盘玩', act: 'keys' });
+    expect(startOf(menu({ players: 1 }), { tv: true, keys: true })).toMatchObject({ text: '开始', act: 'start' });
+    expect(startOf(menu({ players: 0, canStart: false }), { tv: true, here: true }), '平板上：不用等人，就在这台上玩').toMatchObject({ text: '就在这台上玩', act: 'here' });
+    expect(startOf(menu({ players: 1 }), { tv: true, here: true })).toMatchObject({ text: '开始', act: 'start' });
     expect(startOf(menu(), { offline: true })).toMatchObject({ text: '正在重连…', act: null });
     expect(startOf(menu(), { offline: 'host' })).toMatchObject({ text: '等房主回来…', act: null });
   });

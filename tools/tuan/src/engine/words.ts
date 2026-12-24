@@ -13,6 +13,7 @@ export const WORD_KINDS = [
   "section", "good", "option", "pack", "set", "detail", "allergens", // its goods
   "place", "address", "when", "area", // how they get to the buyer
   "booking", "bookingnote", // 在线预约
+  "custom", "customask", "customnote", // 定制
   "coupon", "reply", "answer", "review", "question", // between a shop and its buyers
 ] as const;
 export type WordKind = (typeof WORD_KINDS)[number];
@@ -163,6 +164,58 @@ export function inLang(text: string, lang: "zh" | "en", saying: ReadonlyMap<stri
     at = is === undefined ? at + 1 : end;
   }
   return out.join(BETWEEN);
+}
+
+/** What stands around a name in a line of the site's own: 开团了：…, "Opens at 18:00: …", … and 2 more, …（原价 $12）. */
+const SEAMS = /(：|: |（|）| \(|\)|，|, | and \d+ more| 等 \d+ )/;
+
+/**
+ * A line the site made for somebody, with a merchant's names in it (a notification, T103), said in their language: the
+ * names are looked for, as nothing marks them there; the longest that's known counts, and one that isn't stays as it's
+ * written. `get`: the translation of a text at hand. With one that only notes what it's asked for, what to look up.
+ */
+export function lineIn(line: string, lang: "zh" | "en", get: (text: string) => string | undefined): string {
+  const other = (text: string): string | undefined => {
+    const its = langOf(text);
+    return its === null || its === lang ? undefined : get(text);
+  };
+  /** A name by itself, some in a list, or a good and its option with a space between. */
+  const named = (text: string): string => {
+    const whole = other(text);
+    if (whole !== undefined) return whole;
+    if (text.includes(LISTED)) return text.split(LISTED).map(named).join(LISTED);
+    for (let at = text.indexOf(" "); at > 0; at = text.indexOf(" ", at + 1)) {
+      const [first, rest] = [other(text.slice(0, at)), other(text.slice(at + 1))];
+      if (first !== undefined || rest !== undefined) return `${first ?? text.slice(0, at)} ${rest ?? text.slice(at + 1)}`;
+    }
+    return text;
+  };
+  const whole = other(line);
+  if (whole !== undefined) return whole;
+  // (what's said before a colon is the site's: the rest may be a title with a dot of its own in it)
+  const [, before, rest] = /^((?:(?! · ).){1,40}?(?:：|: ))(.+)$/s.exec(line) ?? [];
+  if (rest !== undefined) return before + lineIn(rest, lang, get);
+  const parts = line.split(BETWEEN);
+  const out: string[] = [];
+  for (let at = 0; at < parts.length; ) {
+    let end = parts.length;
+    let is: string | undefined;
+    while (end > at && (is = other(parts.slice(at, end).join(BETWEEN))) === undefined) end--;
+    out.push(is ?? parts[at].split(SEAMS).map((one, n) => (n % 2 ? one : named(one))).join(""));
+    at = is === undefined ? at + 1 : end;
+  }
+  return out.join(BETWEEN);
+}
+
+/** The language a page is asked for in, as its browser says it, or the app making a card of its link (T103); null: neither says. */
+export function askedLang(header: string | null): "zh" | "en" | null {
+  const said = (header ?? "")
+    .split(",")
+    .map((one) => /^\s*([a-z]{1,8})(?:-[a-z0-9-]+)?\s*(?:;\s*q=([\d.]+))?\s*$/i.exec(one))
+    .flatMap((one) => (one && Number(one[2] ?? 1) > 0 ? [{ tag: one[1].toLowerCase(), q: Number(one[2] ?? 1) }] : []))
+    .sort((a, b) => b.q - a.q);
+  if (!said.length) return null;
+  return said.find(({ tag }) => tag === "zh" || tag === "en")?.tag === "zh" ? "zh" : "en";
 }
 
 /** The texts on an answer that may have a translation: every string in it but the ones that can't be words (an id, a color, a picture), and the parts of names said together. */

@@ -1,68 +1,113 @@
 /**
  * 一本正经 · In All Seriousness online: every phone its own. The rooms server runs the one-phone game's
  * engine (src/shared/engine/games/straightface.ts); this screen renders this phone's own part (`v.me`)
- * and what the whole table may see (`v.table`), and sends what this player does. Someone who sat down
- * after the deal gets no part and watches the table's view.
+ * and what the whole table may see (`v.table`), and sends what this player does. Everyone has their own
+ * dictionary in their hand all round: hold the button by the thumb and it opens. Somebody at the table who
+ * isn't in this game gets no part, watches the table's view, and backs whom they believe.
  */
-import { Tag } from "lucide-react";
+import { BookOpen, Gavel, SlidersHorizontal } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { TimerArc } from "../../components/TimerArc";
+import { PlayerPicker } from "../../components/PlayerPicker";
 import { defaultPacks, type Pack } from "../../data/straightfacePacks";
+import { GameToy } from "../../games/GameToy";
 import { GAME_BY_ID } from "../../games/registry";
-import { sfx } from "../../lib/sfx";
+import { haptic, sfx } from "../../lib/sfx";
+import { afterTap, Tick } from "../../lib/tick";
 import { NetFrame } from "../../online/NetFrame";
-import { SeatFace } from "../../online/People";
 import { useCue, useRoom } from "../../online/RoomContext";
+import { bringIntoView } from "../../online/useActionsInView";
 import { usePlayers } from "../../online/players";
-import { HostButton, HostRow, useYourTurn, Waiting } from "../../online/games/common";
-import { isOwn, JUDGE_PROMPTS, MAX_PLAYERS, MIN_PLAYERS } from "../../shared/straightface/engine";
-import { roundLines } from "../../shared/straightface/scoring";
-import type { Level, StraightFaceView } from "../../shared/straightface/types";
+import { HostButton, HostRow, joinNames, useYourTurn, Waiting } from "../../online/games/common";
+import { isOwn, MAX_PLAYERS, MIN_PLAYERS } from "../../shared/straightface/engine";
+import { GAVEL_MS, runningTime } from "../../shared/straightface/show";
+import type { StraightFaceView } from "../../shared/straightface/types";
 import { usePenaltyText, useStore } from "../../store";
-import { Leaderboard } from "../common";
-import { BACKDROP } from "./art";
-import { CardNumbers, Deltas, HoldPart, Lines, MasterArt, OrderStrip, PackPicker, PackStrip, PickOne, RevealSequence, ReportCard, RoleArt, RoleCast, SpeakerRing, TermCard, useConfetti, useSay, Verdict, type RevealItem } from "./parts";
+import { Sheet } from "../../ui/Sheet";
+import { warmPacks } from "./art";
+import { PeekBook, usePeek } from "./Dictionary";
+import { WordLine } from "./Entry";
 import { cardStats, markSeen, seenCards, sendRound } from "./feedback";
+import { Night, type NightData, type NightRow } from "./Night";
 import { OwnForm } from "./own";
-import { SharePicture, Titles, type Tonight } from "./share";
+import { aboutMinutes, levelName, LevelChoice, Options, useConfetti, usualRounds, type Choices } from "./parts";
+import { PartPage } from "./PartPage";
+import { Decide, Fan, Moment, Result, Talk, WordUp, type Word } from "./Round";
+import { useRoomSize } from "./room";
+import { useSay } from "./say";
+import { useSeatPeople } from "./seatWho";
+import { NightPicture, warmPicture } from "./share";
+import { useCalmSheet } from "./sheet";
+import { BookShow, type Standing } from "./Show";
 import { cue } from "./sounds";
+import { GavelDown, OverAll, Speakers } from "./Stage";
 import { S } from "./text";
+import { CAST, warmThings, warmVerdict } from "./things";
+import { useFromTheTop, useUpright } from "./upright";
+import type { Who } from "./who";
+import "../../games/GameShell.css";
 import "../../styles/party.css";
 import "./straightface.css";
+import "./short.css";
 
-const LEVELS: Level[] = [1, 2, 3];
+/** The reveal on this phone: the gavel and the books, then (once nobody's drink is on the screen) what it all meant. */
+type Stage = "gavel" | "show" | "result";
 
 export default function NetStraightFace({ v, onLeave }: { v: StraightFaceView; onLeave: () => void }) {
-  const { room, me, isHost, g, nameOf, offset } = useRoom();
+  const { room, me, isHost, g, nameOf, offset, now, pens } = useRoom();
+  const size = useRoomSize("net");
   const { lang } = useStore();
   const say = useSay();
   const pen = usePenaltyText();
   const seated = usePlayers();
   const seats = room?.seats;
-  const names = useMemo(() => Object.fromEntries((seats ?? []).map((s) => [s.id, s.name])), [seats]);
-  const face = (id: string | null | undefined, size: number) => <SeatFace seat={seats?.find((s) => s.id === id)} size={size} />;
-  const who = (id: string | null | undefined) => (id && id === me ? say(S.you) : nameOf(id));
+  const who = useSeatPeople(seats);
+  /** In a row of faces this phone's own is "你"; in a sentence it has its name, like everyone. */
+  const rowOf = useMemo(() => {
+    const you = say(S.you);
+    return (ids: string[]): Who[] => ids.map((id) => (id === me ? { ...who(id), name: you } : who(id)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [who, me, lang]);
   const t = v.table;
   const mine = v.me;
   const phase = v.phase;
-  const judge = t?.judgeId ?? null;
-  const amJudge = !!judge && judge === me;
-  const penaltyWord = pen.isCustom ? say(S.penaltyWord) : say(S.drinkWord);
   const round = t?.roundNumber ?? 0;
+  const judge = who(t?.judgeId);
+  const amJudge = !!t?.judgeId && t.judgeId === me;
+  const word: Word | null = t?.term ? { term: t.term, pack: t.pack, level: t.level } : null;
+  const order = t?.speakOrder ?? [];
+  const idx = t?.speakerId ? order.indexOf(t.speakerId) : -1;
+  const penaltyWord = say(pen.isCustom ? S.penaltyWord : S.drinkWord);
 
-  // what only this phone keeps: has it looked at its part yet, whom it bet on, the tag picker, the
-  // judge's questions, how far the reveal has got
-  const [looked, setLooked] = useState(false);
-  const [myBet, setMyBet] = useState<string | null>(null);
-  const [tagOpen, setTagOpen] = useState(false);
-  const [askSet, setAskSet] = useState(0);
-  const [revealDone, setRevealDone] = useState(-1);
+  useUpright();
+  useEffect(() => warmThings(), []);
+  const packs = v.setup.packs as Pack[] | null;
   useEffect(() => {
-    setLooked(false);
+    const id = window.setTimeout(() => warmPacks(packs ?? []), 1200);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [packs?.join()]);
+
+  // what only this phone keeps: whom it bet on, whom the judge's finger is on, the sheets
+  const [myBet, setMyBet] = useState<string | null>(null);
+  const [pick, setPick] = useState<string | null>(null);
+  const [setOpen, setSetOpen] = useState(false);
+  const [levelOpen, setLevelOpen] = useState(false);
+  const settingUp = setOpen && isHost && phase === "setup";
+  const leveling = levelOpen && isHost && phase === "reveal";
+  useCalmSheet(settingUp || leveling);
+  const [looked, setLooked] = useState("");
+  // (a round dealt again after someone left keeps its number, not its word)
+  const roundKey = t?.term ? `${round}:${t.term.zh}` : "";
+  useEffect(() => {
     setMyBet(null);
-    setTagOpen(false);
-    // (a round dealt again after someone left keeps its number, not its word)
-  }, [round, phase === "setup", t?.term?.zh]);
+    setPick(null);
+  }, [roundKey]);
+
+  // one's own dictionary: in the hand while everyone reads, and a press away for the rest of the round
+  const reader = !!mine?.role && mine.role !== "judge";
+  const inRound = phase === "peek" || phase === "explain" || phase === "bets" || phase === "accuse";
+  const peek = usePeek(reader && inRound ? roundKey : "", () => setLooked(roundKey));
 
   // 自己出题: this phone is changing the word it handed in
   const [rewriting, setRewriting] = useState(false);
@@ -102,12 +147,38 @@ export default function NetStraightFace({ v, onLeave }: { v: StraightFaceView; o
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isHost, phase, v.setup.packs, lang]);
 
+  /* ---------- the reveal, in this phone's own time ---------- */
+  const f = v.facts;
+  const revealKey = phase === "reveal" && f ? `${round}:${v.cardId}` : "";
+  const length = f ? runningTime(order, f.accusedId, f.honestId) : 0;
+  // a phone that comes back when it is all over goes straight to what it meant
+  const late = useRef({ key: "", yes: false });
+  if (revealKey && late.current.key !== revealKey) late.current = { key: revealKey, yes: now() - v.stepAt > GAVEL_MS + length };
+  const [shown, setShown] = useState<{ key: string; at: Stage }>({ key: "", at: "gavel" });
+  const stage: Stage = shown.key === revealKey ? shown.at : late.current.yes ? "result" : "gavel";
+  const [hammered, setHammered] = useState("");
+  const [ended, setEnded] = useState("");
+  // the drinks land as the last book has been seen; what it all meant waits until they are off the screen
+  const drinking = pens.length > 0;
+  useEffect(() => {
+    if (!revealKey || ended !== revealKey || stage !== "show" || drinking) return;
+    const id = window.setTimeout(() => {
+      setShown({ key: revealKey, at: "result" });
+      cue.wipe();
+    }, 750);
+    return () => window.clearTimeout(id);
+  }, [revealKey, ended, stage, drinking]);
+  useEffect(() => {
+    if (phase !== "accuse" && phase !== "bets") return;
+    warmVerdict();
+    warmPicture((seats ?? []).map((s) => s.name));
+  }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // the sounds of the night, on each phone
   useCue(phase === "peek", () => {
     cue.deal();
     cue.termUp();
   });
-  useCue(phase === "reveal", () => cue.accuse());
   const { burst, layer } = useConfetti();
   useCue(phase === "finished", () => {
     cue.finale();
@@ -117,551 +188,440 @@ export default function NetStraightFace({ v, onLeave }: { v: StraightFaceView; o
   useYourTurn(iSpeak);
   useYourTurn(!!mine?.canBet);
   useYourTurn(amJudge && phase === "accuse");
-  const iPick = phase === "reveal" && v.master === me && revealDone === round;
+  const iPick = phase === "reveal" && v.master === me && stage === "result";
   useCue(iPick, () => cue.master());
 
   const rules = (
     <p>
       {lang === "zh"
-        ? `每轮一个裁判，一个冷门词。每个人在自己的手机上按住看身份：只有一个老实人看到真释义，其他人现编。大家轮流一本正经地解释这个词，裁判可以追问，可以给一个人贴「疑点」，最后在手机上指认谁是老实人。4 人以上时，解释完大家先在手机上押谁是老实人。被指认的人得分，不管他是不是老实人；指对了裁判也得分。${pen.isCustom ? "裁判看走眼要受罚，被疑点抓包的也要受罚，骗到裁判的人可以指定一个人受罚。" : "裁判看走眼喝一口，被疑点抓包的喝一口，骗到裁判的人可以指定一个人喝。"}每人当一次裁判，分最高的赢，同分看谁骗到裁判的次数多。`
-        : `Each round has a judge and an obscure word. Everyone holds their phone to see their part: only the honest one sees the real meaning; the rest make one up. Everyone explains the word with a straight face, the judge may ask questions, may tag one suspect, and finally names the honest one on their phone. With 4 or more, everyone first bets on their phone on who is honest. Whoever is named scores, honest or not; if the judge is right the judge scores too. ${pen.isCustom ? "A fooled judge takes the penalty, so does a tagged bluffer, and the bluffer who fooled the judge picks someone to take it." : "A fooled judge drinks, a tagged bluffer drinks, and the bluffer who fooled the judge picks someone to drink."} Everyone judges once; most points wins, ties go to whoever fooled the judge more.`}
+        ? `每轮一个裁判，一个没人听过的词。其他人每人手机里一本词典，只有一本印了释义，拿到它的是老实人；别人的都漏印了，只好现编。大家轮流上台解释，裁判可以追问，也可以给一个人贴问号。4 人以上时，讲完先在手机上押谁是老实人，再由裁判落槌。被裁判指到的人得分，不管他是不是老实人；指对了裁判也得分。问号贴对了裁判 +1，贴到老实人 −2；押对的 +1。${pen.isCustom ? "裁判看走眼要受罚，被贴中的也要受罚，骗到裁判的人挑一个人受罚。" : "裁判看走眼喝一口，被贴中的喝一口，骗到裁判的人挑一个人喝。"}分最高的赢，同分看谁骗到裁判的次数多。`
+        : `Each round has a judge, and a word nobody knows. Everyone else has a dictionary on their phone; only one has the meaning printed in it, and whoever has that one is the honest one. The others came out blank, so they make it up. They take the lectern in turn; the judge may ask questions, and may stick one question mark on somebody. With 4 or more, everyone then bets on their phone on who is honest, and the judge brings the gavel down. Whoever the judge names scores, honest or not; if the judge is right, so does the judge. A question mark on a bluffer is +1 for the judge, on the honest one −2; a right bet is +1. ${pen.isCustom ? "A fooled judge takes the penalty, so does whoever was rightly tagged, and the bluffer who fooled the judge picks someone to take it." : "A fooled judge drinks, so does whoever was rightly tagged, and the bluffer who fooled the judge picks someone to drink."} Most points wins; ties go to whoever fooled the judge more.`}
     </p>
   );
 
-  const levelSeg = (level: Level) => (
-    <div className="seg" role="group" aria-label={say(S.level)}>
-      {LEVELS.map((l) => (
-        <button key={l} type="button" aria-pressed={level === l} disabled={!isHost} onClick={() => g("config", { level: l })}>
-          {say(l === 1 ? S.level1 : l === 2 ? S.level2 : S.level3)}
-        </button>
-      ))}
-    </div>
-  );
-  const toggle = (label: string, hint: string, on: boolean, flip: () => void) => (
-    <div className="settings-row ink">
-      <span>
-        {label}
-        <small className="sf-sub">{hint}</small>
-      </span>
-      <button type="button" className={`btn btn-sm ${on ? "btn-jade" : "btn-ghost ink"}`} aria-pressed={on} disabled={!isHost} onClick={flip}>
-        {on ? (lang === "zh" ? "开" : "On") : lang === "zh" ? "关" : "Off"}
-      </button>
-    </div>
-  );
-  const term = t?.term ? <TermCard term={t.term} pack={t.pack} level={t.level} /> : null;
-  // my part stays a press away all round (and looks the same for the honest one and a bluffer)
-  const myPart = mine && mine.role && mine.role !== "judge" ? <HoldPart view={mine} compact /> : null;
-  // the audience: at the table, not in this game (sat down after the deal, or after the first nine)
+  /* ---------- the audience: at the table, not in this game (sat down after the deal, or after the first nine) ---------- */
   const crowd = v.crowd;
   const audience = !!t && !mine && seated.some((s) => s.id === me);
-  const late = !audience ? null : !crowd ? (
-    <p className="hint sf-center">{say(S.lateJoin)}</p>
+  const backing =
+    audience && crowd
+      ? {
+          picked: crowd.mine,
+          onPick: crowd.canBet
+            ? (id: string) => {
+                g("guess", { target: id });
+                cue.bet(crowd.count + 1);
+                haptic(8);
+              }
+            : undefined,
+        }
+      : undefined;
+  const aside = !audience ? null : !crowd ? (
+    <p className="sf-aside">{say(S.lateJoin)}</p>
   ) : (
-    <div className="panel sf-panel sf-crowd">
-      <p className="hint">{say(S.crowdYou)}</p>
-      {crowd.canBet && t && t.speakOrder.length > 0 ? (
+    <p className="sf-aside">
+      {crowd.mine ? <strong>{say(S.crowdDone, { name: nameOf(crowd.mine) })}</strong> : say(crowd.canBet ? S.backHint : S.crowdWait)}
+      {crowd.count > 0 && (
         <>
-          <p className="sup-ask">{say(S.betPick)}</p>
-          <PickOne
-            people={t.speakOrder.map((id) => ({ id, name: nameOf(id) }))}
-            face={face}
-            size={50}
-            onPick={(id) => {
-              g("guess", { target: id });
-              cue.bet(crowd.count + 1);
-            }}
-          />
+          <br />
+          <span className="tabular">{say(S.crowdCount, { n: crowd.count })}</span>
         </>
-      ) : crowd.mine ? (
-        <p>
-          <strong>{say(S.crowdDone, { name: nameOf(crowd.mine) })}</strong>
-        </p>
-      ) : (
-        phase === "peek" && <p className="hint">{say(S.crowdWait)}</p>
       )}
-      <p className="hint tabular">
-        {say(S.crowdCount, { n: crowd.count })} · {say(S.crowdLater)}
-      </p>
-    </div>
+    </p>
   );
 
-  /** the scores, highest first; a tie goes to whoever fooled a judge more often, then shares the place */
-  const board = () => {
-    const rows = v.players
-      .map((id) => ({ id, name: nameOf(id), score: t?.scores[id] ?? 0, fooled: v.fooled[id] ?? 0, place: 0 }))
-      .sort((a, b) => b.score - a.score || b.fooled - a.fooled || a.name.localeCompare(b.name));
-    rows.forEach((row, i) => {
-      const prev = rows[i - 1];
-      row.place = prev && prev.score === row.score && prev.fooled === row.fooled ? prev.place : i + 1;
-    });
-    return rows;
-  };
-  const scores = (rows: ReturnType<typeof board>) => (
-    <div className="panel sf-panel">
-      <span className="field-label">{say(S.scores)}</span>
-      <Leaderboard
-        rows={rows.map((b) => ({ id: b.id, name: who(b.id), score: b.score, face: face(b.id, 40), note: b.fooled === 1 ? say(S.fooledOnce) : b.fooled ? say(S.fooledTimes, { n: b.fooled }) : undefined }))}
-        unit={say(S.points)}
-        highlight={[me]}
-      />
-    </div>
-  );
+  /* ---------- what the phone shows ---------- */
 
   let body: ReactNode = null;
-  let actions: ReactNode = null;
+  let row: ReactNode = null;
+  let wait: ReactNode = null;
   let host: ReactNode = null;
+  let screen: string = phase;
+  const main = (label: ReactNode, onClick: () => void, more: { disabled?: boolean; quiet?: boolean; key?: string } = {}) => (
+    <button key={more.key} type="button" className={`btn btn-lg ${more.quiet ? "btn-quiet" : "btn-primary"}`} onClick={() => afterTap(onClick)} disabled={more.disabled}>
+      {label}
+      {!more.disabled && <Tick />}
+    </button>
+  );
+  /** The button one's own dictionary is held open with: the same one all round, by the thumb. */
+  const grip = (first = false) =>
+    reader && (
+      <button key="grip" type="button" className={`btn btn-lg peek-grip ${first ? "btn-primary" : "btn-quiet"} ${!first && row && !peek.held ? "is-small" : ""}`} aria-pressed={peek.held} {...peek.bind}>
+        <BookOpen size={20} aria-hidden="true" /> {say(peek.held ? S.peekHeld : first ? S.peekHow : row ? S.peekAgain : S.lookAgain)}
+      </button>
+    );
+  const self = who(me);
+  const book = reader && word && mine && (
+    <PeekBook peek={peek} color={self.color} face={self.face(100)} title={say(S.dictName, { name: self.name })} sub={say(S.dictOf)} label={say(S.peekLabel, { name: self.name })}>
+      <PartPage honest={mine.role === "honest"} term={word.term} definition={mine.definition} seeds={mine.bluffSeeds} round={round} seat={order.indexOf(me)} wrote={mine.wrote} />
+    </PeekBook>
+  );
 
   if (phase === "setup") {
-    const n = seated.length;
-    const packs = (v.setup.packs ?? defaultPacks(lang)) as Pack[];
-    body = (
-      <div className="stack sf-setup">
-        <RoleCast />
-        <div className="panel setup-panel">
-          <span className="field-label">{say(S.level)}</span>
-          {levelSeg(v.setup.level)}
-          <span className="field-label">
-            {say(isHost ? S.packs : S.hostPicked)} <small className="sf-sub-inline">{say(S.packsPicked, { n: packs.length })}</small>
-          </span>
-          {isHost ? <PackPicker picked={packs} onChange={(next) => g("config", { packs: next })} /> : <PackStrip packs={packs} />}
-          {toggle(say(S.seedsOn), say(S.seedsHint), v.setup.seeds, () => g("config", { seeds: !v.setup.seeds }))}
-          {n >= 4 && toggle(say(S.betsOn), say(S.betsHint), v.setup.bets, () => g("config", { bets: !v.setup.bets }))}
-          {toggle(say(S.ownOn), say(S.ownHint), !!v.setup.own, () => g("config", { own: !v.setup.own }))}
-          <p className="hint-ink">
-            {n > MAX_PLAYERS
-              ? `${say(S.seatedOnline, { n: MAX_PLAYERS, m: MAX_PLAYERS * 3 })} ${say(v.setup.bets ? S.crowdOverflow : S.crowdOverflowQuiet, { k: n - MAX_PLAYERS })}`
-              : n < MIN_PLAYERS
-                ? say(S.needThree, { n: MIN_PLAYERS - n })
-                : say(S.seatedOnline, { n, m: n * 3 })}{" "}
-            {n === MIN_PLAYERS && say(S.bestWith)}
-          </p>
-        </div>
-      </div>
-    );
-    // 自己出题: this phone's word (or the form for it), and how many have written
+    const n = Math.min(seated.length, MAX_PLAYERS);
+    const extra = seated.length - n;
+    const choices: Choices = { level: v.setup.level, rounds: v.setup.rounds ?? usualRounds(n), vote: v.setup.bets, seeds: v.setup.seeds, own: v.setup.own, packs: (v.setup.packs ?? defaultPacks(lang)) as Pack[] };
+    const plan = Math.min(choices.rounds || n, n);
+    const says = [levelName(say, choices.level), n >= MIN_PLAYERS && say(S.aboutMins, { r: plan, m: aboutMinutes(n, plan, true) }), choices.own && say(S.ownOn)].filter(Boolean).join(" · ");
     const w = v.writing;
     const sitting = seated.some((x) => x.id === me);
     const written = w ? w.written.filter((id) => seated.some((x) => x.id === id)).length : 0;
-    if (w && sitting) {
-      // the word to write comes first: it is what every phone has to do now
+    if (w && sitting && (!w.mine || rewriting)) {
+      // 自己出题: the word to write comes first, it is what every phone has to do now
+      screen = "write";
       body = (
-        <>
-          <div className="stack sf-setup sf-own-first">
-            {w.mine && !rewriting ? (
-              <div className="panel sf-panel sf-own-done">
-                <p>
-                  <strong>{say(S.ownHanded, { term: w.mine.term })}</strong>
-                </p>
-                <div className="row sf-own-actions">
-                  <button type="button" className="btn btn-ghost" onClick={() => g("write", { term: "" })}>
-                    {say(S.ownTakeBack)}
-                  </button>
-                  <button type="button" className="btn btn-ghost" onClick={() => setRewriting(true)}>
-                    {say(S.ownChange)}
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <OwnForm
-                draft={w.mine}
-                onSave={(d) => {
-                  g("write", d);
-                  setRewriting(false);
-                }}
-                onSkip={w.mine ? () => setRewriting(false) : undefined}
-                skipLabel={say(S.ownKeep)}
-              />
-            )}
-          </div>
-          {body}
-        </>
-      );
-    }
-    const count = w ? <p className="hint sf-center tabular">{say(S.ownWritten, { n: written, m: n })}</p> : null;
-    actions = isHost ? (
-      <>
-        {count}
-        {w && written < n && <p className="hint sf-center">{say(S.ownWaitOthers)}</p>}
-        <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => g("deal")} disabled={n < MIN_PLAYERS}>
-          {say(S.deal)}
-        </button>
-      </>
-    ) : (
-      <>
-        {count}
-        <Waiting>{say(S.waitDeal, { name: nameOf(room?.host) })}</Waiting>
-      </>
-    );
-  } else if (phase === "peek" && t?.term) {
-    // the word goes up on every phone; each player reads their own part, all at once
-    const reading = !!mine && mine.role !== "judge" && mine.mayPeekNow;
-    body = (
-      <div className="stack sf-stage">
-        <TermCard term={t.term} pack={t.pack} level={t.level} lead={say(S.termUp)} big deal />
-        {mine && mine.role && mine.role !== "judge" ? (
-          <HoldPart view={mine} onFirst={() => setLooked(true)} />
-        ) : (
-          <div className="sf-judge-line">
-            <RoleArt role="judge" size={64} />
-            <p className="hint">{amJudge ? <strong>{say(S.youJudge)}</strong> : say(S.judgeIs, { name: nameOf(judge) })}</p>
-          </div>
-        )}
-        {late}
-      </div>
-    );
-    const count = say(S.readyN, { n: t.peekedCount, m: t.peekTotal });
-    actions = reading ? (
-      looked && (
-        <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => g("peeked")}>
-          {say(S.gotIt)}
-        </button>
-      )
-    ) : (
-      <Waiting>
-        {mine && !amJudge ? say(S.waitOthers) : say(S.readingParts)} · {count}
-      </Waiting>
-    );
-    if (t.peekedCount < t.peekTotal) host = <HostButton onClick={() => g("force")}>{say(S.startNow)}</HostButton>;
-  } else if (phase === "explain" && t?.term) {
-    const speaking = t.speakerId;
-    const idx = speaking ? t.speakOrder.indexOf(speaking) : -1;
-    const asks = [0, 1, 2].map((i) => JUDGE_PROMPTS[(askSet * 3 + i) % JUDGE_PROMPTS.length]);
-    const tagged = mine?.suspectId ?? null;
-    body = (
-      <div className="stack sf-stage">
-        {term}
-        {myPart}
-        {idx < 0 ? (
-          <div className="panel sf-panel">
-            <span className="field-label">{say(S.order)}</span>
-            <OrderStrip order={t.speakOrder} names={names} current={-1} face={face} />
-            <p className="hint">{say(S.orderHint)}</p>
-          </div>
-        ) : (
-          <>
-            <SpeakerRing
-              name={iSpeak ? say(S.yourTurnExplain) : nameOf(speaking)}
-              seconds={t.timers.explain}
-              resetKey={`${round}-${idx}`}
-              index={idx}
-              total={t.speakOrder.length}
-              endsAt={v.stepAt + t.timers.explain * 1000}
-              offset={offset}
-            />
-            <OrderStrip order={t.speakOrder} names={names} current={idx} face={face} />
-            {iSpeak && <p className="hint sf-center">{say(S.explainHint)}</p>}
-            {amJudge &&
-              (tagOpen ? (
-                <div className="panel sf-panel">
-                  <p className="hint">{say(S.tagWho)}</p>
-                  <PickOne
-                    people={t.speakOrder.map((id) => ({ id, name: nameOf(id) }))}
-                    face={face}
-                    size={50}
-                    onPick={(id) => {
-                      g("tag", { target: id });
-                      cue.tag();
-                      setTagOpen(false);
-                    }}
-                  />
-                  <button type="button" className="link-btn sf-center" onClick={() => setTagOpen(false)}>
-                    {say(S.tagCancel)}
-                  </button>
-                </div>
-              ) : (
-                <div className="panel sf-panel sf-asks">
-                  <span className="field-label">{say(S.ask)}</span>
-                  <ul>
-                    {asks.map((a, i) => (
-                      <li key={i}>{lang === "zh" ? a.zh : a.en}</li>
-                    ))}
-                  </ul>
-                  <button type="button" className="link-btn" onClick={() => setAskSet((k) => k + 1)}>
-                    {say(S.moreAsks)}
-                  </button>
-                </div>
-              ))}
-          </>
-        )}
-        {late}
-      </div>
-    );
-    const next = () => g("next", { at: idx });
-    if (idx < 0) {
-      actions = amJudge ? (
-        <button type="button" className="btn btn-primary btn-lg btn-block" onClick={next}>
-          {say(S.startSpeaking)}
-        </button>
-      ) : (
-        <Waiting>{say(S.waitJudgeStart, { name: nameOf(judge) })}</Waiting>
-      );
-    } else if (amJudge) {
-      actions = (
-        <div className="sf-net-row">
-          <button type="button" className={`btn btn-lg ${tagged ? "btn-quiet" : "btn-ghost"}`} disabled={!!tagged || tagOpen} onClick={() => setTagOpen(true)}>
-            <Tag size={18} /> {tagged ? say(S.tagged, { name: nameOf(tagged) }) : say(S.tag)}
-          </button>
-          <button type="button" className="btn btn-primary btn-lg" onClick={next}>
-            {idx + 1 >= t.speakOrder.length ? say(S.lastSpeaker) : say(S.nextSpeaker)}
-          </button>
-        </div>
-      );
-    } else if (iSpeak) {
-      actions = (
-        <button type="button" className="btn btn-primary btn-lg btn-block" onClick={next}>
-          {say(S.done)}
-        </button>
+        <OwnForm
+          draft={w.mine}
+          onShow={(first) => bringIntoView([first])}
+          onSave={(d) => {
+            g("write", d);
+            setRewriting(false);
+          }}
+          onSkip={w.mine ? () => setRewriting(false) : undefined}
+          skipLabel={say(S.ownKeep)}
+        />
       );
     } else {
-      actions = <Waiting>{say(S.isExplaining, { name: nameOf(speaking) })}</Waiting>;
-    }
-    if (!amJudge && !iSpeak) host = <HostButton onClick={next}>{idx < 0 ? say(S.startSpeaking) : say(S.nextSpeaker)}</HostButton>;
-  } else if (phase === "bets" && t?.term) {
-    body = (
-      <div className="stack sf-stage">
-        {term}
-        {myPart}
-        {mine?.canBet ? (
-          <>
-            <p className="sup-ask">{say(S.betPick)}</p>
-            <p className="hint sf-center">{say(S.betHint)}</p>
-            <PickOne
-              people={t.speakOrder.filter((id) => id !== me).map((id) => ({ id, name: nameOf(id) }))}
-              face={face}
-              onPick={(id) => {
-                g("bet", { target: id });
-                setMyBet(id);
-                cue.bet(t.betsPlaced + 1);
-              }}
-            />
-          </>
-        ) : (
-          <div className="sf-judge-line">
-            <RoleArt role="judge" size={64} />
-            <p className="sup-ask">{amJudge ? say(S.betsNow) : myBet ? say(S.betDone, { name: nameOf(myBet) }) : say(S.betsNow)}</p>
-          </div>
-        )}
-        {late}
-      </div>
-    );
-    const count = say(S.betsIn, { n: t.betsPlaced, m: t.betsExpected });
-    actions = amJudge ? (
-      <>
-        <Waiting>{count}</Waiting>
-        <button type="button" className="btn btn-ghost btn-lg btn-block" onClick={() => g("close")}>
-          {say(S.closeBets)}
-        </button>
-      </>
-    ) : (
-      !mine?.canBet && <Waiting>{count}</Waiting>
-    );
-    if (!amJudge) host = <HostButton onClick={() => g("close")}>{say(S.closeBets)}</HostButton>;
-  } else if (phase === "accuse" && t?.term) {
-    const tagged = mine?.suspectId ?? null;
-    const clock = <TimerArc seconds={t.timers.accuse} running endsAt={v.stepAt + t.timers.accuse * 1000} offset={offset} size={56} resetKey={round} ticking={amJudge} />;
-    body = amJudge ? (
-      <div className="stack sf-stage">
-        {term}
-        <div className="sf-judge-line">
-          <RoleArt role="judge" size={64} />
-          <p className="sup-ask">{say(S.whoHonest)}</p>
-          {clock}
-        </div>
-        <p className="hint sf-center">{say(S.accuseHint)}</p>
-        <PickOne
-          people={t.speakOrder.map((id) => ({ id, name: nameOf(id) }))}
-          face={face}
-          onPick={(id) => g("accuse", { target: id })}
-          disabled={tagged ? [tagged] : []}
-          marks={tagged ? { [tagged]: say(S.taggedMark) } : {}}
-        />
-      </div>
-    ) : (
-      <div className="stack sf-stage">
-        {term}
-        {myPart}
-        <div className="sf-judge-line">
-          <RoleArt role="judge" size={64} />
-          <p className="sup-ask">{say(S.judgeDeciding, { name: nameOf(judge) })}</p>
-          {clock}
-        </div>
-        {late}
-      </div>
-    );
-  } else if (phase === "reveal" && t?.term && t.reveal && v.facts) {
-    const rv = t.reveal;
-    const f = v.facts;
-    const said = roundLines(f, nameOf);
-    const right = f.accusedId === f.honestId;
-    // the audience: how many backed the honest one, and (on an audience phone) whether this one did
-    const backed = crowd?.bets ? Object.values(crowd.bets) : [];
-    const crowdLine =
-      backed.length > 0 ? (
-        <p className="hint sf-crowd-line tabular">
-          {audience && crowd?.mine && <strong>{say(crowd.mine === rv.honestId ? S.crowdRight : S.crowdWrong)} </strong>}
-          {say(S.crowdResult, { n: backed.filter((x) => x === rv.honestId).length, m: backed.length })}
-        </p>
-      ) : null;
-    const items: RevealItem[] = [
-      {
-        key: "truth",
-        node: (
-          <TermCard term={t.term} pack={t.pack} level={t.level} lead={say(S.truth)}>
-            <p className="sf-def">{lang === "zh" ? rv.definition.zh : rv.definition.en}</p>
-          </TermCard>
-        ),
-      },
-      {
-        key: "fact",
-        node: (
-          <div className="panel sf-panel sf-fact">
-            {t.own ? (
-              <>
-                <span className="field-label">{say(S.ownBy, { name: who(t.authorId) })}</span>
-                {rv.funFact.zh && <p>{rv.funFact.zh}</p>}
-              </>
-            ) : (
-              <>
-                <span className="field-label">{say(S.funFact)}</span>
-                <p>{lang === "zh" ? rv.funFact.zh : rv.funFact.en}</p>
-                <CardNumbers stats={v.cardId ? stats[v.cardId] : undefined} />
-              </>
-            )}
-          </div>
-        ),
-      },
-      { key: "pre", node: <Lines lines={said.preLines} className="sf-pre" /> },
-      {
-        key: "honest",
-        node: <Verdict face={face(rv.honestId, 56)} name={who(rv.honestId)} right={right} onRight={() => burst({ x: 0.7, y: 0.55 })} />,
-      },
-      {
-        key: "points",
-        node: (
-          <div className="panel sf-panel">
-            <Lines lines={said.lines} />
-            <Deltas deltas={rv.result.deltas} names={Object.fromEntries(Object.keys(rv.result.deltas).map((id) => [id, who(id)]))} />
-            {crowdLine}
-          </div>
-        ),
-      },
-    ];
-    const shown = revealDone === round;
-    body = (
-      <div className="stack sf-stage">
-        <RevealSequence
-          key={round}
-          items={items}
-          onAllShown={() => setRevealDone(round)}
-          onStep={(key) => {
-            if (key === "honest") cue.verdict(right);
-            else if (key === "points") cue.points();
-            else if (key !== "truth") sfx.tap();
-          }}
-        />
-        {shown && v.cardId && !t.own && <ReportCard card={v.cardId} term={t.term} />}
-        {shown && v.master === me && (
-          <div className="panel sf-panel sf-master">
-            <MasterArt size={88} />
-            <p className="sup-ask">{say(S.youMaster, { penalty: penaltyWord })}</p>
-            <PickOne people={v.players.filter((id) => id !== me).map((id) => ({ id, name: nameOf(id) }))} face={face} size={50} onPick={(id) => g("pick", { target: id })} />
-          </div>
-        )}
-        {shown && v.master && v.master !== me && <Waiting>{say(S.masterPicking, { name: nameOf(v.master) })}</Waiting>}
-        {shown && v.picked && <p className="hint sf-center">{say(S.masterPicked, { name: who(f.accusedId), target: who(v.picked) })}</p>}
-      </div>
-    );
-    const last = round >= t.roundsPlanned;
-    if (amJudge || isHost) {
-      actions = !v.master && (
-        <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => g("round")} disabled={!shown}>
-          {last ? say(S.seeResult) : say(S.nextRound)}
-        </button>
-      );
-      if (v.master && v.master !== me) host = <HostButton onClick={() => g("round")}>{say(S.dontWait)}</HostButton>;
-    } else if (shown && !v.master) {
-      actions = <Waiting>{say(S.waitNext, { name: nameOf(judge) })}</Waiting>;
-    }
-  } else if (phase === "between" || phase === "lobby") {
-    const nj = v.nextJudge;
-    body = (
-      <div className="stack sf-stage">
-        {scores(board())}
-        <div className="panel sf-panel">
-          <span className="field-label">{say(S.nextJudge)}</span>
-          <div className="row sf-next-judge">
-            {face(nj, 44)}
-            <strong>{nj === me ? say(S.youJudgeNext) : nameOf(nj)}</strong>
-          </div>
-          <span className="field-label">{say(S.level)}</span>
-          {levelSeg(v.setup.level)}
-        </div>
-      </div>
-    );
-    actions =
-      isHost || nj === me ? (
-        <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => g("start")}>
-          {say(S.startRound, { n: round + 1 })}
-        </button>
-      ) : (
-        <Waiting>{say(S.waitStart, { name: nameOf(nj) })}</Waiting>
-      );
-  } else if (phase === "finished") {
-    const rows = board();
-    const top = rows.filter((b) => b.place === 1);
-    // tonight's words and titles, for the screen and the picture (the names are the table's, never "you")
-    const tonight: Tonight | null = v.awards ? { words: v.learned ?? [], awards: v.awards, name: (id) => nameOf(id), score: (id) => t?.scores[id] ?? 0, crowd: v.crowd?.right } : null;
-    body = (
-      <div className="stack sf-stage">
-        <div className="sf-final">
-          <p className="sf-final-title">{say(S.finished)}</p>
-          {top.length > 0 && (
-            <p className="sf-final-line">
-              {top.length === 1 ? say(S.winner, { name: who(top[0].id) }) : say(S.tie, { names: top.map((b) => who(b.id)).join(lang === "zh" ? "、" : ", "), penalty: penaltyWord })}
+      body = (
+        <div className="sf-lobby">
+          <GameToy id="straightface">
+            <strong className="sf-start">{say(S.startLine)}</strong>
+            <span className="sf-start-more">{say(S.startLine2)}</span>
+          </GameToy>
+          <Fan people={seated.slice(0, MAX_PLAYERS).map((s) => who(s.id))} />
+          {extra > 0 && <p className="sf-aside">{say(choices.vote ? S.crowdOverflow : S.crowdOverflowQuiet, { k: extra })}</p>}
+          {w?.mine && (
+            <p className="sf-aside sf-handed">
+              <strong>{say(S.ownHanded, { term: w.mine.term })}</strong>
+              <br />
+              <button type="button" className="link-btn" onClick={() => setRewriting(true)}>
+                {say(S.ownChange)}
+              </button>{" "}
+              <button type="button" className="link-btn" onClick={() => g("write", { term: "" })}>
+                {say(S.ownTakeBack)}
+              </button>
             </p>
           )}
         </div>
-        {scores(rows)}
-        {v.learned && v.learned.length > 0 && (
-          <div className="panel sf-panel">
-            <span className="field-label">{say(S.learned, { n: v.learned.length })}</span>
-            <ul className="sf-learned">
-              {v.learned.map((l, i) => (
-                <li key={i}>
-                  <strong>{lang === "zh" ? l.term.zh : l.term.en}</strong>
-                  <span>{lang === "zh" ? l.definition.zh : l.definition.en}</span>
-                </li>
-              ))}
-            </ul>
+      );
+    }
+    const count = w ? `${say(S.ownWritten, { n: written, m: n })} · ` : "";
+    const writing = screen === "write";
+    if (isHost) {
+      wait = (
+        <>
+          {w && !writing && written < n && <p className="sf-aside">{say(S.ownWaitOthers)}</p>}
+          <button type="button" className="game-setup" aria-haspopup="dialog" onClick={() => setSetOpen(true)}>
+            <SlidersHorizontal aria-hidden="true" />
+            <span className="game-setup-says">{says}</span>
+            <span className="game-setup-change">{lang === "zh" ? "换" : "Change"}</span>
+          </button>
+        </>
+      );
+      row = main(n < MIN_PLAYERS ? say(S.needMore, { n: MIN_PLAYERS - n }) : count + say(S.start), () => g("deal"), { disabled: n < MIN_PLAYERS, quiet: writing });
+    } else {
+      wait = writing ? (
+        <Waiting>{say(S.ownWritten, { n: written, m: n })}</Waiting>
+      ) : (
+        <>
+          <p className="sf-aside">{says}</p>
+          <Waiting>
+            {count}
+            {n < MIN_PLAYERS ? say(S.needMore, { n: MIN_PLAYERS - n }) : say(S.waitDeal, { name: nameOf(room?.host) })}
+          </Waiting>
+        </>
+      );
+    }
+  } else if (phase === "peek" && t && word) {
+    const count = say(S.readyN, { n: t.peekedCount, m: t.peekTotal });
+    if (reader) {
+      // one's own dictionary comes down, shut: hold it and it opens
+      const seen = looked === roundKey;
+      body = (
+        <div className="sf-look">
+          <WordLine term={word.term} />
+          <motion.div key={roundKey} className="sf-look-book side-picture" initial={{ y: -420, rotate: -16, opacity: 0 }} animate={{ y: 0, rotate: 0, opacity: 1 }} transition={{ type: "spring", stiffness: 190, damping: 22 }}>
+            {book}
+          </motion.div>
+        </div>
+      );
+      if (mine!.mayPeekNow) row = seen && !peek.held && main(say(S.peekDone), () => g("peeked"), { key: "go" });
+      else wait = <Waiting>{`${say(S.waitOthers)} · ${count}`}</Waiting>;
+      row = (
+        <>
+          {grip(!seen)}
+          {row}
+        </>
+      );
+    } else {
+      body = (
+        <WordUp word={word} readers={rowOf(v.players.filter((id) => id !== t.judgeId))} judge={judge} line={amJudge ? say(S.youJudge) : say(S.judgeSits, { name: judge.name })}>
+          {aside}
+        </WordUp>
+      );
+      wait = <Waiting>{`${say(S.readingParts)} · ${count}`}</Waiting>;
+    }
+    if (t.peekedCount < t.peekTotal) host = <HostButton onClick={() => g("force")}>{say(S.startNow)}</HostButton>;
+  } else if (phase === "explain" && t && word) {
+    const next = () => g("next", { at: idx });
+    const my = order.indexOf(me);
+    const people = rowOf(order);
+    if (idx < 0) {
+      body = (
+        <Moment who={judge} as="judge" title={say(S.allSeen)} lead={amJudge ? say(S.callThem) : my >= 0 ? say(S.youNth, { i: my + 1 }) : undefined}>
+          <Speakers people={people} at={-1} tagged={null} />
+          {aside}
+        </Moment>
+      );
+      if (amJudge) row = main(say(S.judgeOpens), next);
+      else wait = <Waiting>{say(S.waitJudgeStart, { name: judge.name })}</Waiting>;
+    } else {
+      const line = iSpeak ? say(S.explainHint) : my === idx + 1 ? say(S.youNext) : say(S.nthOf, { i: idx + 1, n: order.length });
+      body = (
+        <Talk
+          word={word}
+          people={people}
+          name={iSpeak ? <em className="sf-mine">{say(S.yourTurnExplain)}</em> : undefined}
+          at={idx}
+          seconds={t.timers.explain}
+          resetKey={`${round}-${idx}`}
+          endsAt={v.stepAt + t.timers.explain * 1000}
+          offset={offset}
+          tagged={mine?.suspectId ?? null}
+          seed={round * 7 + (room?.code.charCodeAt(0) ?? 0)}
+          onTag={amJudge ? (id) => g("tag", { target: id }) : undefined}
+          line={line}
+          backing={backing}
+          quiet={!iSpeak && !amJudge}
+        >
+          {aside}
+        </Talk>
+      );
+      const last = idx + 1 >= order.length;
+      const votes = v.setup.bets && v.players.length >= 4;
+      if (amJudge) row = main(last ? say(votes ? S.allBet : S.allDecide) : say(S.nextIs, { name: nameOf(order[idx + 1]) }), next);
+      else if (iSpeak) row = main(say(S.done), next, { key: "go" });
+    }
+    if (reader)
+      row = (
+        <>
+          {grip()}
+          {!peek.held && row}
+        </>
+      );
+    if (!amJudge && !iSpeak) host = <HostButton onClick={next}>{idx < 0 ? say(S.startSpeaking) : say(S.nextSpeaker)}</HostButton>;
+  } else if (phase === "bets" && t && word) {
+    const count = say(S.betsIn, { n: t.betsPlaced, m: t.betsExpected });
+    if (mine?.canBet) {
+      body = (
+        <div className="sf-accuse">
+          <div className="sf-ask side-picture">
+            <WordLine term={word.term} />
+            <h2 className="sf-title">{say(S.betPick)}</h2>
           </div>
-        )}
-        {tonight && <Titles tonight={tonight} />}
-        {tonight && tonight.words.length > 0 && <SharePicture tonight={tonight} />}
-      </div>
+          <PlayerPicker
+            players={order.filter((id) => id !== me).map((id) => ({ id, name: nameOf(id) }))}
+            face={(p, size) => who(p.id).face(size)}
+            onPick={(p) => {
+              g("bet", { target: p.id });
+              setMyBet(p.id);
+              cue.bet(t.betsPlaced + 1);
+              haptic(8);
+            }}
+          />
+          <p className="sf-lead">{say(S.betHint)}</p>
+        </div>
+      );
+    } else if (myBet) body = <Moment who={who(myBet)} as="honest" title={say(S.betDone, { name: nameOf(myBet) })} />;
+    else
+      body = (
+        <Moment who={judge} as="judge" title={say(S.betsNow)} lead={mine?.wrote ? say(S.ownYours) : undefined}>
+          {audience && <Speakers people={rowOf(order)} at={order.length} tagged={null} backing={backing} />}
+          {aside}
+        </Moment>
+      );
+    if (!mine?.canBet) wait = <Waiting>{count}</Waiting>;
+    if (amJudge) row = main(say(S.closeBets), () => g("close"), { quiet: true });
+    else host = <HostButton onClick={() => g("close")}>{say(S.closeBets)}</HostButton>;
+    if (reader) row = grip();
+  } else if (phase === "accuse" && t && word) {
+    if (amJudge) {
+      body = <Decide word={word} judge={judge} people={rowOf(order)} tagged={mine?.suspectId ?? null} pick={pick} onPick={setPick} />;
+      row = main(
+        pick ? (
+          <>
+            <Gavel size={20} aria-hidden="true" /> {say(S.accuseGavel, { name: nameOf(pick) })}
+          </>
+        ) : (
+          say(S.accusePick)
+        ),
+        () => pick && g("accuse", { target: pick }),
+        { disabled: !pick },
+      );
+    } else {
+      body = (
+        <Moment who={judge} as="judge" title={say(S.judgeDeciding, { name: judge.name })}>
+          <Speakers people={rowOf(order)} at={order.length} tagged={null} backing={backing} />
+          {aside}
+        </Moment>
+      );
+      row = grip();
+    }
+  } else if (phase === "reveal" && t && word && t.reveal && f) {
+    const rv = t.reveal;
+    const right = f.accusedId === f.honestId;
+    screen = stage === "result" ? (iPick ? "pick" : "result") : "show";
+    if (stage !== "result") {
+      const verdict = { judge, accused: who(f.accusedId), honest: who(f.honestId), speakers: order.map(who) };
+      body = stage === "show" && <BookShow verdict={verdict} onEnd={() => setEnded(revealKey)} onTruth={(at) => burst({ ...at, count: right ? 200 : 90 })} />;
+    } else if (iPick) {
+      body = (
+        <Moment art={<img className="sf-master" src={CAST.master} alt="" width={480} height={480} />} title={say(S.youMaster, { penalty: penaltyWord })}>
+          <PlayerPicker players={v.players.filter((id) => id !== me).map((id) => ({ id, name: nameOf(id) }))} face={(p, size) => who(p.id).face(size)} onPick={(p) => g("pick", { target: p.id })} />
+        </Moment>
+      );
+    } else {
+      const rows: Standing[] = rowOf([f.judgeId, ...order]).map((x) => ({
+        who: x,
+        part: x.id === f.judgeId ? "judge" : x.id === f.honestId ? "honest" : "bluffer",
+        tagged: f.suspectId === x.id,
+        delta: rv.result.deltas[x.id] ?? 0,
+        total: t.scores[x.id] ?? 0,
+      }));
+      // the audience: how many backed the honest one, and (on an audience phone) whether this one did
+      const backed = crowd?.bets ? Object.values(crowd.bets) : [];
+      body = (
+        <Result
+          word={word}
+          definition={rv.definition}
+          fact={rv.funFact}
+          author={t.own ? nameOf(t.authorId) : null}
+          numbers={(v.cardId && stats[v.cardId]) || [0, 0]}
+          judge={judge.name}
+          accused={nameOf(f.accusedId)}
+          right={right}
+          rows={rows}
+          fresh={!late.current.yes}
+          cardId={t.own ? null : v.cardId}
+        >
+          {v.picked && <p className="sf-note">{say(S.masterPicked, { name: nameOf(f.accusedId), target: nameOf(v.picked) })}</p>}
+          {backed.length > 0 && (
+            <p className="sf-aside tabular">
+              {audience && crowd?.mine && <strong>{say(crowd.mine === rv.honestId ? S.crowdRight : S.crowdWrong)} </strong>}
+              {say(S.crowdResult, { n: backed.filter((x) => x === rv.honestId).length, m: backed.length })}
+            </p>
+          )}
+        </Result>
+      );
+      const last = round >= t.roundsPlanned;
+      if (v.master) {
+        wait = <Waiting>{say(S.masterPicking, { name: nameOf(v.master) })}</Waiting>;
+        host = <HostButton onClick={() => g("round")}>{say(S.dontWait)}</HostButton>;
+      } else {
+        if (amJudge || isHost) row = main(last ? say(S.seeNight) : v.nextJudge ? say(S.nextRoundJudge, { name: nameOf(v.nextJudge) }) : say(S.nextRound), () => g("round"));
+        else wait = <Waiting>{say(S.waitNext, { name: judge.name })}</Waiting>;
+        if (!last)
+          host = (
+            <>
+              <HostButton onClick={() => setLevelOpen(true)}>{say(S.levelNow, { level: levelName(say, v.setup.level) })}</HostButton>
+              <HostButton onClick={() => g("finish")}>{say(S.stopHere)}</HostButton>
+            </>
+          );
+      }
+    }
+  } else if (phase === "between" || phase === "lobby") {
+    // (seldom seen: the next round is dealt as this one is done, unless somebody left just then)
+    const next = who(v.nextJudge);
+    body = <Moment who={next} as="judge" title={v.nextJudge === me ? say(S.youJudgeNext) : say(S.nextRoundJudge, { name: next.name })} />;
+    if (isHost || v.nextJudge === me) row = main(say(S.startRound, { n: round + 1 }), () => g("start"));
+    else wait = <Waiting>{say(S.waitStart, { name: next.name })}</Waiting>;
+  } else if (phase === "finished" && t) {
+    // the first place goes by score, then by who fooled a judge more often; then it is shared
+    const board: NightRow[] = v.players.map((id) => ({ id, score: t.scores[id] ?? 0, place: 0 })).sort((a, b) => b.score - a.score || (v.fooled[b.id] ?? 0) - (v.fooled[a.id] ?? 0) || nameOf(a.id).localeCompare(nameOf(b.id)));
+    board.forEach((b, i) => {
+      const prev = board[i - 1];
+      b.place = prev && prev.score === b.score && (v.fooled[prev.id] ?? 0) === (v.fooled[b.id] ?? 0) ? prev.place : i + 1;
+    });
+    const night: NightData = {
+      words: (v.learned ?? []).map((l) => ({ term: l.term, definition: l.definition, pack: l.pack ?? "", level: l.level ?? 2 })),
+      careers: v.night?.careers ?? {},
+      seed: v.night?.turn ?? 0,
+    };
+    const crowdRight = Object.entries(v.crowd?.right ?? {});
+    const best = Math.max(0, ...crowdRight.map(([, n]) => n));
+    body = (
+      <>
+        <Night night={night} who={who} board={board} penalty={penaltyWord} />
+        {best > 0 && <p className="sf-aside">{say(S.crowdBest, { names: joinNames(crowdRight.filter(([, n]) => n === best).map(([id]) => nameOf(id)), lang), n: best })}</p>}
+      </>
     );
-    actions = isHost ? (
-      <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => g("again")}>
-        {say(S.playAgain)}
-      </button>
-    ) : (
-      <Waiting>{say(S.waitAgain, { name: nameOf(room?.host) })}</Waiting>
+    row = (
+      <>
+        <NightPicture night={night} who={who} board={board} />
+        {isHost && main(say(S.playAgain), () => g("again"))}
+      </>
     );
+    if (!isHost) wait = <Waiting>{say(S.waitAgain, { name: nameOf(room?.host) })}</Waiting>;
   }
 
+  useFromTheTop(`${screen}-${round}`);
+  // under way, the bar says which round this is; the game's name goes under it
+  const bar = t && phase !== "setup" && phase !== "finished" && (
+    <span className="bi-title bi-sm">
+      <span className="tabular">{say(S.roundOf, { n: Math.max(1, phase === "between" || phase === "lobby" ? round + 1 : round), m: t.roundsPlanned })}</span>
+      <span>{GAME_BY_ID.straightface.name[lang]}</span>
+    </span>
+  );
   return (
-    <NetFrame title={GAME_BY_ID.straightface.name} rules={rules} onLeave={onLeave}>
-      <div className="sf sf-net">
-        <div className="sf-backdrop" aria-hidden="true" style={{ backgroundImage: `url(${BACKDROP})` }} />
-        {t && phase !== "setup" && phase !== "finished" && (
-          <p className="sf-net-round hint tabular">{say(S.round, { n: Math.max(1, phase === "between" || phase === "lobby" ? round + 1 : round) })} / {t.roundsPlanned}</p>
-        )}
-        <div className="sf-phase" key={`${phase}-${round}`}>
+    <NetFrame title={GAME_BY_ID.straightface.name} center={bar || undefined} rules={rules} onLeave={onLeave}>
+      <div className="sf sf-net" data-room={size}>
+        <div className="sf-phase" key={`${screen}-${round}`} data-phase={screen}>
           {body}
         </div>
-        {actions && <div className="sf-net-actions">{actions}</div>}
-        <HostRow>{host}</HostRow>
+        {(row || wait || host) && (
+          <div className="sf-foot" data-follow={screen === "write" ? undefined : "no"}>
+            {wait}
+            {row && <div className="sf-foot-row">{row}</div>}
+            <HostRow>{host}</HostRow>
+          </div>
+        )}
+        {/* one's own dictionary again, over whatever is going on, for as long as it is held */}
+        <AnimatePresence>
+          {phase !== "peek" && peek.held && book && (
+            <motion.div className="sf-over" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }}>
+              <motion.div initial={{ y: 120, rotate: 5 }} animate={{ y: 0, rotate: 0 }} exit={{ y: 160 }} transition={{ type: "spring", stiffness: 320, damping: 28 }}>
+                {book}
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+        {revealKey && !late.current.yes && hammered !== revealKey && (
+          <OverAll>
+            <GavelDown key={revealKey} onHit={() => setShown({ key: revealKey, at: "show" })} onDone={() => setHammered(revealKey)} />
+          </OverAll>
+        )}
         {layer}
       </div>
+      <Sheet open={settingUp} onClose={() => setSetOpen(false)} lang={lang} gel={GAME_BY_ID.straightface.gel} title={lang === "zh" ? "这局怎么玩" : "This game"}>
+        <div className="game-setup-body">
+          <Options
+            online
+            people={Math.min(seated.length, MAX_PLAYERS)}
+            value={{ level: v.setup.level, rounds: v.setup.rounds ?? usualRounds(Math.min(seated.length, MAX_PLAYERS)), vote: v.setup.bets, seeds: v.setup.seeds, own: v.setup.own, packs: (v.setup.packs ?? defaultPacks(lang)) as Pack[] }}
+            onChange={({ vote, ...c }) => {
+              sfx.tap();
+              g("config", vote === undefined ? c : { ...c, bets: vote });
+            }}
+          />
+        </div>
+        <div className="game-setup-done">
+          <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => setSetOpen(false)}>
+            {lang === "zh" ? "好了" : "Done"}
+          </button>
+        </div>
+      </Sheet>
+      <Sheet open={leveling} onClose={() => setLevelOpen(false)} lang={lang} gel={GAME_BY_ID.straightface.gel} title={say(S.levelSheet)}>
+        <LevelChoice level={v.setup.level} onPick={(level) => g("config", { level })} />
+      </Sheet>
     </NetFrame>
   );
 }

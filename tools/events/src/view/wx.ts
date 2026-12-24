@@ -3,19 +3,6 @@
 /** The kinds of weather the page tells apart. */
 export type WeatherKind = "clear" | "partly" | "cloudy" | "fog" | "drizzle" | "rain" | "snow" | "storm";
 
-/** A WMO weather code's kind (open-meteo.com/en/docs: 0 clear … 95–99 thunderstorm). */
-export function kindOf(code: number): WeatherKind {
-  if (code === 0) return "clear";
-  if (code <= 2) return "partly";
-  if (code === 3) return "cloudy";
-  if (code === 45 || code === 48) return "fog";
-  if (code >= 51 && code <= 57) return "drizzle";
-  if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) return "rain";
-  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return "snow";
-  if (code >= 95) return "storm";
-  return "cloudy";
-}
-
 export const WEATHER_LABEL: Record<WeatherKind, readonly [string, string]> = {
   clear: ["晴", "Clear"],
   partly: ["多云", "Partly cloudy"],

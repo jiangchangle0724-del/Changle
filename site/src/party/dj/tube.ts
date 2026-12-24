@@ -153,6 +153,8 @@ type Hooks = {
   ended(video: string): void;
   /** YouTube won't play it here */
   bad(video: string): void;
+  /** someone at this screen paused YouTube's own player, or played it on (a click on the video, a key): the room does the same */
+  hand(on: boolean, video: string): void;
 };
 
 /** How long a ready video takes to play once asked, at first (then learned: the middle of the last
@@ -165,6 +167,11 @@ const LEAD_MAX = 900;
  * song's very start goes by unheard). How fast a video starts varies; turning its sound on doesn't.
  */
 const ROLL_MS = 120;
+/** The player says where it is a little late (a few times a second): its start is the earliest of this many ms of its words. */
+const STARTS_MS = 2500;
+/** Stopped this long in the middle of a song, and nobody here asked it to (a jump stops it for a moment): someone paused it at the screen. Said again as often as this till the room has it. */
+const HAND_MS = 700;
+const HAND_AGAIN_MS = 2000;
 
 export class Tube {
   status: TubeStatus = "idle";
@@ -203,6 +210,13 @@ export class Tube {
   private wasOn = false;
   /** how loud a song plays here (100: whole) */
   private loud = 100;
+  /** when the song playing would have started to be where it is now, by each of the player's last words (performance.now()) */
+  private starts: { at: number; start: number }[] = [];
+  /** where the player last said it was */
+  private lastT = -1;
+  /** since when it's paused though its song plays, and when the room was last told */
+  private handAt = 0;
+  private handSaid = 0;
   private timer = 0;
   private tick = 0;
   private broken = new Set<string>();
@@ -227,6 +241,19 @@ export class Tube {
     } catch {
       return 0;
     }
+  }
+
+  /**
+   * When the song playing here started, by where its video is now (performance.now(); null: it isn't
+   * moving, or not known yet). Later than the room's start of it by however long an ad before it, or
+   * a slow start, held it back (Dec 22: the phones' bar ran that much ahead).
+   */
+  startedAt(video: string): number | null {
+    const now = performance.now();
+    if (this.video !== video || this.step !== "on") return null;
+    const last = this.starts[this.starts.length - 1];
+    if (this.starts.length < 3 || !last || now - last.at > 700) return null;
+    return Math.min(...this.starts.map((x) => x.start));
   }
 
   /** Where the player goes on the screen (it's made there the first time it's needed). */
@@ -356,16 +383,17 @@ export class Tube {
   }
 
   /**
-   * 快退 or 快进 (the room's, from a phone): the song going jumps `by` seconds from where it is here
-   * (an ad before it put it behind the room's clock: the jump is the same), never to before its start;
-   * paused, it stays paused there. Past its end, it ends.
+   * 快退, 快进 or the bar dragged (the room's, from a phone): the song going is at `to` seconds now;
+   * paused, it stays paused there; past its end, it ends. Within `slack` seconds of it already (the
+   * room only heard from here where it is): nothing to do.
    */
-  jump(video: string, by: number) {
+  goTo(video: string, to: number, slack: number) {
     const p = this.p;
-    if (this.gone || !p || !this.live || !this.going || this.video !== video || !by) return;
+    if (this.gone || !p || !this.live || !this.going || this.video !== video) return;
+    const want = Math.max(0, to);
     if (this.quiet) {
-      // (from cold, muted till its own picture moves: it picks up that much further on)
-      this.from = Math.max(0, this.from + by);
+      // (from cold, or an ad first: it picks up from there once its own picture moves)
+      this.from = want;
       return;
     }
     let t: number;
@@ -374,9 +402,10 @@ export class Tube {
     } catch {
       return;
     }
-    const to = Math.max(0, t + by);
-    p.seekTo(to, true);
-    this.note(`jumped ${by} s, to ${Math.round(to)} s`);
+    if (Math.abs(want - t) < slack) return;
+    this.starts = [];
+    p.seekTo(want, true);
+    this.note(`from ${Math.round(t)} s to ${Math.round(want)} s`);
   }
 
   /** The song is over, skipped, or isn't coming after all: quiet, ready for the next. */
@@ -416,6 +445,10 @@ export class Tube {
     this.stepAt = performance.now();
     this.stillAt = 0;
     this.mutedAt = 0;
+    this.starts = [];
+    this.lastT = -1;
+    this.handAt = 0;
+    this.handSaid = 0;
     if (status && status !== this.status) {
       this.status = status;
       this.h.status(status, this.armed);
@@ -455,6 +488,8 @@ export class Tube {
             onReady: () => this.ready(),
             onStateChange: (e) => {
               if (e.data === ENDED) this.look();
+              // (held by the room, and it plays: someone clicked it here)
+              if (e.data === PLAYING && this.step === "paused" && this.wasOn && performance.now() - this.stepAt > 300) this.h.hand(true, this.video);
             },
             onError: (e) => this.failed(e.data),
             onAutoplayBlocked: () => {
@@ -781,7 +816,25 @@ export class Tube {
           this.going = false;
           this.to("none", "idle");
           this.h.ended(this.video);
+          return;
         }
+        if (st === PAUSED) {
+          if (!this.handAt) this.handAt = now;
+          if (now - this.handAt > HAND_MS && now - this.handSaid > HAND_AGAIN_MS) {
+            this.handSaid = now;
+            this.h.hand(false, this.video);
+          }
+          return;
+        }
+        this.handAt = 0;
+        // where it is, each time it says so anew (an ad in the middle, a stall: it stands still)
+        if (st !== PLAYING || t === this.lastT) return;
+        this.lastT = t;
+        const start = now - t * 1000;
+        // (it jumped, or stood still a while: what it said before is no use)
+        const last = this.starts[this.starts.length - 1];
+        if (last && Math.abs(start - last.start) > 600) this.starts = [];
+        this.starts = [...this.starts.filter((x) => now - x.at < STARTS_MS), { at: now, start }];
         return;
       }
     }

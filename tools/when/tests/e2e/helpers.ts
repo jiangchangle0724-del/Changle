@@ -36,14 +36,15 @@ const post = async (request: APIRequestContext, path: string, key: string, data:
 /**
  * A gathering, with people in it. `people`: who has answered, by name; the one named `host` runs it
  * and answers from the same phone. Nobody has to be: a gathering always has its host's key.
+ * `places`: a call between these cities, as the world clock hands them over.
  */
 export async function plan(
   request: APIRequestContext,
   title: string,
-  { days = ahead(7), grain = "periods", people = {}, host = null, invited }: { days?: Day[]; grain?: Grain; people?: Record<string, Answers>; host?: string | null; invited?: string[] } = {},
+  { days = ahead(7), grain = "periods", people = {}, host = null, invited, places }: { days?: Day[]; grain?: Grain; people?: Record<string, Answers>; host?: string | null; invited?: string[]; places?: string[] } = {},
 ): Promise<Plan> {
   const mine = newKey();
-  const made = await post(request, "/events", mine, { title, days, grain });
+  const made = await post(request, "/events", mine, { title, days, grain, places });
   const keys: Record<string, string> = {};
   for (const [name, answers] of Object.entries(people)) {
     keys[name] = name === host ? mine : newKey();
@@ -101,6 +102,20 @@ export async function become(page: Page, p: Plan, who?: string) {
   );
 }
 
+/** From now on this phone's looks at a gathering wait until they are let go (saving isn't held up). */
+export async function hold(page: Page): Promise<() => void> {
+  let release!: () => void;
+  const released = new Promise<void>((ready) => (release = ready));
+  await page.route(/\/when\/api\/e\/[a-z0-9]+$/, async (route) => (await released, await route.continue()));
+  return release;
+}
+/** The pages this phone opens come without the gathering in them, as for a browser that doesn't say what it asks for (Safari before 16.4): they have to ask. */
+export const bare = (page: Page) =>
+  page.route(/\/when\/[a-z0-9]{8}$/, async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: (await response.text()).replace(/<script type="application\/json"[^]*?<\/script>/, "") });
+  });
+
 /** One cell of the grid in view: mine to fill in, or everyone's. */
 export const slot = (page: Page, day: Day, part: Part): Locator => page.locator(`.grid .cell[data-slot="${day}:${part}"]`);
 /** The time the table shows now: its words, over the round table (the second and third best wait beside it). */
@@ -155,15 +170,16 @@ export const closePhones = (browser: Browser) => Promise.all(browser.contexts().
 
 /** Nothing on the page is wider than the phone. */
 export const fits = (page: Page) => expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
-/** Every button in view can be pressed with a thumb: 44 high or more. */
+/** Every button in view can be pressed with a thumb: 44 high or more (one just let go of is, a moment later). */
 export async function thumbs(page: Page) {
-  const small = await page.evaluate(() =>
-    [...document.querySelectorAll("button, a[href]")]
-      .filter((el) => !el.closest("[aria-hidden=true], .wx-credit") && el.getClientRects().length > 0)
-      .map((el) => ({ el, box: el.getBoundingClientRect(), round: ["::before", "::after"].map((it) => getComputedStyle(el, it)) }))
-      // a small mark may have a larger place to tap round it
-      .filter(({ box, round }) => box.height > 0 && box.height < 43.5 && !round.some((hit) => hit.content !== "none" && hit.position === "absolute" && parseFloat(hit.height) >= 43.5))
-      .map(({ el, box }) => `${el.className}: ${el.textContent} (${Math.round(box.height)})`),
-  );
-  expect(small).toEqual([]);
+  const small = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll("button, a[href]")]
+        .filter((el) => !el.closest("[aria-hidden=true], .wx-credit") && el.getClientRects().length > 0)
+        .map((el) => ({ el, box: el.getBoundingClientRect(), round: ["::before", "::after"].map((it) => getComputedStyle(el, it)) }))
+        // a small mark may have a larger place to tap round it
+        .filter(({ box, round }) => box.height > 0 && box.height < 43.5 && !round.some((hit) => hit.content !== "none" && hit.position === "absolute" && parseFloat(hit.height) >= 43.5))
+        .map(({ el, box }) => `${el.className}: ${el.textContent} (${Math.round(box.height)})`),
+    );
+  await expect.poll(small).toEqual([]);
 }

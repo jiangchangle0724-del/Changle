@@ -2,6 +2,8 @@
 # opens the built site in Apple's iPhone simulator, photographs the pages in scripts/ios_look.sh and the
 # games under way in scripts/ios_scenes.mjs (that is where to add yours), and films the home page arriving. The pictures are the run's artifact (`gh run download`). Chromium on Linux (site / visual)
 # can't show what only Safari gets wrong: 3D layers, position: fixed, safe areas, system Chinese fonts.
+# A line "ios-look: freeze" in the pull request's text films only the scenes whose names begin so: the Macs
+# are few and every chat waits for them.
 # Free on a public repository. Nothing here blocks a merge.
 name: ios look
 
@@ -55,8 +57,12 @@ jobs:
 
   look:
     needs: build
-    runs-on: macos-latest
-    timeout-minutes: 30
+    # (the arm Macs are few, and some evenings none comes at all, as on 2026-12-22. A line in the pull request's text asks
+    # for another. "ios-mac: xcode-27": the newest iPhone, iOS 27, with a queue of its own; it came within three minutes
+    # four times out of five, 3D works, and it takes two or three times as long. "ios-mac: intel": within minutes and the
+    # same simulators, but several times slower, too slow for a page in 3D; each scene is given longer there)
+    runs-on: "${{ contains(github.event.pull_request.body, 'ios-mac: intel') && 'macos-26-intel' || contains(github.event.pull_request.body, 'ios-mac: xcode-27') && 'xcode-27' || 'macos-latest' }}"
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: site
@@ -75,7 +81,11 @@ jobs:
         with:
           name: ios-look-dist-${{ github.run_id }}
           path: site/dist/
-      - run: bash scripts/ios_look.sh
+      - run: |
+          ONLY=$(printf '%s\n' "$TEXT" | tr -d '\r' | sed -n 's/^ios-look: *//p' | head -1) bash scripts/ios_look.sh
+        env:
+          TEXT: ${{ github.event.pull_request.body }}
+          SLOW: "${{ contains(github.event.pull_request.body, 'ios-mac: intel') && '4' || '1' }}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

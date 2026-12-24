@@ -6,22 +6,29 @@ import { Choice } from "../../games/Setup";
 import { Resume, useKeepProgress } from "../../games/Resume";
 import { GAME_BY_ID } from "../../games/registry";
 import type { T } from "../../i18n";
+import { personHue } from "../../lib/people";
 import { sfx } from "../../lib/sfx";
 import { track } from "../../lib/track";
 import { usePenaltyText, useStore } from "../../store";
 import { Button } from "../../ui/Button";
+import { afterTap, Tick } from "../../lib/tick";
 import { enableSensors, useSensorStatus, useWakeLock } from "../sensors";
 import { deckArt, noteArt, padOf, POSTIT_ART, warm } from "./art";
 import { BUZZ, buzz, paper, tick } from "./feel";
+import { useFilm } from "./film";
 import { Haul, type Answer } from "./Haul";
-import { Who, Written } from "./notes";
+import { NoteSays, Who } from "./notes";
 import type { Face } from "./paper/faces";
-import { markerReady } from "./paper/marker";
+import { asDeck, blank, giftIn, hasIt, NEW, OWN, read, useOwn, type Gift, type OwnDeck } from "./own";
+import { AiRow, GiftSheet, OwnRow, OwnSheet } from "./OwnSheet";
+import { usePadAi } from "./padAi";
+import { marker, markerReady } from "./paper/marker";
 import { Podium } from "./Podium";
 import { PosterSheet } from "./PosterSheet";
+import { FilmCard, FilmsButton, FilmSwitch, Replay } from "./Replay";
 import { Shelf } from "./Shelf";
 import { HeadsStage, type StageHandle } from "./HeadsStage";
-import { markSeen, pileOf } from "./words";
+import { markSeen, NIGHT_MS, pileOf } from "./words";
 import "../../styles/party.css";
 import "./postit.css";
 
@@ -44,15 +51,14 @@ type Kept = { deck: string; seconds: number; phase: Phase; turns: Record<string,
 
 const COUNT_MS = 820;
 const TIME_MS = 1600;
-/** nobody knows yet: as big as the note takes it */
-const QUESTION: T = { zh: "?", en: "?" };
-const ASK = { w: 90, h: 72, most: 60 };
 const LAST_DECK = "changle.postit.deck";
-const lastDeck = () => {
+/** The deck they last had, and whether that was tonight. */
+const lastDeck = (): { id?: string; tonight: boolean } => {
   try {
-    return localStorage.getItem(LAST_DECK);
+    const [id, at] = (localStorage.getItem(LAST_DECK) ?? "").split("|");
+    return { id: id || undefined, tonight: Date.now() - Number(at || 0) < NIGHT_MS };
   } catch {
-    return null;
+    return { tonight: false };
   }
 };
 
@@ -78,11 +84,19 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
     const d = new Date();
     return `${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   }, []);
-  const decks = useMemo(() => decksFor(family, day), [family, day]);
-  const [deckId, setDeckId] = useState(() => saved?.deck ?? (decks[0].season ? decks[0].id : (lastDeck() ?? decks[0].id)));
+  const own = useOwn();
+  const decks = useMemo(() => [...decksFor(family, day), ...own.decks.map(asDeck), ...(own.decks.length < OWN.decks ? [NEW] : [])], [family, day, own.decks]);
+  // (a holiday's deck is what they see first, until they have picked something else tonight)
+  const [deckId, setDeckId] = useState(() => {
+    const last = lastDeck();
+    return saved?.deck ?? (decks[0].season && !last.tonight ? decks[0].id : (last.id ?? decks[0].id));
+  });
   // (family mode switched on mid-game: a deck that isn't for it goes back to the first)
   const deck: HeadsDeck = decks.find((d) => d.id === deckId) ?? decks[0];
   const color = padOf(deck.id);
+  /** the one being written, as it is now (one with nothing on it is on no shelf) */
+  const [draft, setDraft] = useState<OwnDeck | null>(null);
+  const [gift, setGift] = useState<Gift | null>(null);
   const [seconds, setSeconds] = useState(saved?.seconds ?? 60);
   const [phase, setPhase] = useState<Phase>(saved?.phase ?? { k: "setup" });
   const [turns, setTurns] = useState<Record<string, Answer[]>>(saved?.turns ?? {});
@@ -100,6 +114,9 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   const onPad = useRef<T | null>(null);
   onPad.current = word;
   const sensors = useSensorStatus();
+  const film = useFilm();
+  /** whose film is being watched */
+  const [watch, setWatch] = useState<string | null>(null);
   const penalty = usePenalty();
   const custom = usePenaltyText().isCustom;
   const i = "i" in phase ? phase.i : 0;
@@ -113,7 +130,7 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   // the pictures and the pen for what comes next
   useEffect(() => {
     void markerReady();
-    warm(noteArt(color), `${POSTIT_ART}/stuck-${color}.webp`, deckArt(deck.id), ...people.slice(0, 8).map((_, n) => `${POSTIT_ART}/who-${n % 15}.webp`));
+    warm(noteArt(color), `${POSTIT_ART}/stuck-${color}.webp`, deckArt(deck.id), ...people.slice(0, 8).map((_, n) => `${POSTIT_ART}/who-${personHue(n)}.webp`));
   }, [color, deck.id, people]);
 
   // coming back after a reload: a turn picks up behind the curtain, with its words and its time kept
@@ -132,21 +149,73 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
     stock(next);
     markSeen(next);
     setWord(next);
+    film.word(next);
   };
 
   const pickDeck = (id: string) => {
     setDeckId(id);
     pile.current = [];
+    if (id === NEW.id) return;
     try {
-      localStorage.setItem(LAST_DECK, id);
+      localStorage.setItem(LAST_DECK, `${id}|${Date.now()}`);
     } catch {
       // private browsing: it opens on the first deck next time
     }
   };
+  const ai = usePadAi(phase.k === "setup" && deck.group === "own");
+  const [byAi, setByAi] = useState(false);
+  const write = (id: string, ai = false) => {
+    setByAi(ai);
+    setDraft(own.decks.find((d) => d.id === id) ?? blank(own.decks));
+  };
+  const written = (d: OwnDeck) => {
+    setDraft(d);
+    own.put(d);
+    // (the pad it is on is in the middle once the sheet is gone; one thrown away leaves the blank one there)
+    pickDeck(d.words.length || d.name ? d.id : NEW.id);
+  };
+  // a pad came with the link: said once. The address is this game's own again before the sheet opens (which
+  // leaves this one behind it in the history, to come back to)
+  useEffect(() => {
+    const look = () => {
+      const g = giftIn(location.hash);
+      if (!g) return;
+      window.history.replaceState(window.history.state, "", location.pathname + location.search);
+      setGift(g);
+    };
+    look();
+    window.addEventListener("hashchange", look);
+    return () => window.removeEventListener("hashchange", look);
+  }, []);
+  const take = (g: Exclude<Gift, "broken">) => {
+    // (what is on them stays face down: whoever opened the link is going to guess them)
+    const d = hasIt(own.decks, g) ?? { ...blank(own.decks), ...g, shut: g.words };
+    own.put(d);
+    if (phase.k === "setup") pickDeck(d.id);
+    setGift(null);
+  };
+  // what has been on a forehead is no secret any more: on a friend's pad those lie face up now
+  useEffect(() => {
+    const d = phase.k === "done" ? own.decks.find((x) => x.id === deck.id) : undefined;
+    if (d?.shut) own.put(read(d, myTurn.map((x) => x.word.zh)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase.k]);
+  // (what people write may need characters the pen only fetches when they are asked for)
+  useEffect(() => {
+    if (deck.group === "own" && deck.words.length) void document.fonts?.load(marker(40), deck.name.zh + deck.words.map((w) => w.zh + w.en).join("")).catch(() => {});
+  }, [deck]);
 
+  /** A tap that moves the game on. */
+  const go = (to: () => void) => {
+    tick();
+    afterTap(to);
+  };
   const begin = async () => {
     tick();
+    // (both inside this tap: an iPhone asks again about a camera that is opened outside one)
+    film.arm();
     if (sensors === "off") await enableSensors();
+    else await new Promise<void>((on) => afterTap(on));
     const kept = resume.current?.i === i ? resume.current : null;
     resume.current = kept;
     if (kept?.word) setWord(kept.word);
@@ -176,6 +245,7 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
       const time = (resume.current?.left ?? seconds) * 1000;
       resume.current = null;
       ends.current = performance.now() + time;
+      film.roll({ id: people[phase.i].id, who: people[phase.i].name, total: time, turn: stage.current?.turn() ?? 0, word: onPad.current });
       setPhase({ k: "play", i: phase.i });
       sfx.gong("small", 0.8);
       buzz(BUZZ.go);
@@ -210,22 +280,29 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
     // the word it ended on is on the wall too, not counted: the table may say it was got in time
     const last = onPad.current;
     if (last) setTurns((t) => ({ ...t, [people[i].id]: [...(t[people[i].id] ?? []), { word: last, ok: false }] }));
+    film.timeUp();
     setPaused(false);
     setPhase({ k: "time", i });
   };
   useEffect(() => {
     if (phase.k !== "time") return;
-    const id = window.setTimeout(() => setPhase({ k: "done", i: phase.i }), TIME_MS);
+    const id = window.setTimeout(() => {
+      void film.cut(people[phase.i].id);
+      setPhase({ k: "done", i: phase.i });
+    }, TIME_MS);
     return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
 
   const pause = () => {
     if (!playing || paused) return;
     leftMs.current = ends.current - performance.now();
+    film.pause();
     setPaused(true);
   };
   const goOn = () => {
     ends.current = performance.now() + Math.max(1000, leftMs.current);
+    film.resume();
     setPaused(false);
   };
   // a call comes in, or the phone is put away: the turn waits
@@ -244,6 +321,7 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
     answered.current = now;
     const id = people[i].id;
     setTurns((t) => ({ ...t, [id]: [...(t[id] ?? []), { word, ok }] }));
+    film.answer(ok);
     stage.current?.tear(ok ? "down" : "up", ok ? "ok" : undefined);
     if (ok) {
       paper.got(run + 1);
@@ -261,7 +339,11 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   const scored = useRef(false);
   const [poster, setPoster] = useState(false);
   const [counted, setCounted] = useState(false);
-  const standings = people.map((p, n) => ({ id: p.id, name: p.name, color: n % 15, score: scoreOf(p.id) }));
+  /** the films of the round, whoever got the most first */
+  const filmed = people.slice().sort((a, b) => scoreOf(b.id) - scoreOf(a.id)).flatMap((p) => film.films[p.id] ?? []);
+  /** what is there to watch: this turn's, or at the end everybody's */
+  const playable = phase.k === "final" ? filmed : filmed.filter((f) => f.id === watch);
+  const standings = people.map((p, n) => ({ id: p.id, name: p.name, color: personHue(n), score: scoreOf(p.id) }));
   const shown = () => {
     if (scored.current) return;
     scored.current = true;
@@ -277,6 +359,7 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
     scored.current = false;
     setCounted(false);
     setTurns({});
+    film.drop();
     resume.current = null;
     track("again", "postit", "one");
     setPhase({ k: "ready", i: 0 });
@@ -285,6 +368,7 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
     scored.current = false;
     setCounted(false);
     setTurns({});
+    film.drop();
     resume.current = null;
     setPhase({ k: "setup" });
   };
@@ -298,34 +382,51 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   );
 
   const next = phase.k === "done" && i + 1 < people.length ? people[i + 1] : null;
+  /** enough on it to play */
+  const enough = deck.group !== "own" || deck.words.length >= OWN.least;
+  // (each its own button: one that turned into the next would show its colours changing)
   const actions =
     phase.k === "setup" ? (
-      <button type="button" className="btn btn-primary btn-lg" onClick={() => setPhase({ k: "ready", i: 0 })}>
-        {zh ? "开始" : "Start"}
+      <button key="start" type="button" className="btn btn-primary btn-lg" onClick={() => go(() => (enough ? setPhase({ k: "ready", i: 0 }) : write(deck.id)))}>
+        {enough ? (zh ? "开始" : "Start") : deck.words.length ? (zh ? `接着写，还差 ${OWN.least - deck.words.length} 个` : `Keep writing, ${OWN.least - deck.words.length} to go`) : zh ? "写一本" : "Write one"}
+        <Tick />
       </button>
     ) : phase.k === "ready" ? (
-      <button type="button" className="btn btn-primary btn-lg" onClick={() => void begin()}>
+      <button key="ready" type="button" className="btn btn-primary btn-lg" onClick={() => void begin()}>
         {sensors === "asking" ? (zh ? "正在开启动作感应" : "Turning on motion") : zh ? "准备好了" : "I'm ready"}
+        <Tick />
       </button>
     ) : phase.k === "done" && next ? (
-      <button type="button" className="btn btn-primary btn-lg" onClick={() => setPhase({ k: "ready", i: i + 1 })}>
+      <button key="next" type="button" className="btn btn-primary btn-lg" onClick={() => go(() => setPhase({ k: "ready", i: i + 1 }))}>
         {zh ? `下一位：${next.name}` : `Next: ${next.name}`}
+        <Tick />
       </button>
     ) : phase.k === "done" && !alone ? (
-      <button type="button" className="btn btn-primary btn-lg" onClick={() => setPhase({ k: "final" })}>
+      <button key="who" type="button" className="btn btn-primary btn-lg" onClick={() => go(() => setPhase({ k: "final" }))}>
         {zh ? "看谁猜得最多" : "See who got the most"}
+        <Tick />
       </button>
     ) : phase.k === "done" || phase.k === "final" ? (
       <>
-        <button type="button" className="btn btn-lg" onClick={another}>
+        <button key="another" type="button" className="btn btn-lg" onClick={() => go(another)}>
           {zh ? "换一本词" : "Another deck"}
+          <Tick />
         </button>
-        <button type="button" className="btn btn-primary btn-lg" onClick={again}>
+        <button key="again" type="button" className="btn btn-primary btn-lg" onClick={() => go(again)}>
           {zh ? "再来一轮" : "Go again"}
+          <Tick />
         </button>
       </>
     ) : undefined;
 
+  const mine = {
+    open: (id: string) => write(id),
+    says: (id: string) => {
+      const d = own.decks.find((x) => x.id === id);
+      if (d) return <OwnRow deck={d} zh={zh} onEdit={() => write(id)} />;
+      return ai.on ? <AiRow zh={zh} onOpen={() => write(id, true)} /> : <span>{zh ? "朋友的名字、公司的人、只有你们懂的梗" : "Friends, people at work, jokes only you get"}</span>;
+    },
+  };
   const setup =
     phase.k === "setup"
       ? {
@@ -352,18 +453,18 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
 
   return (
     <GameShell title={GAME_BY_ID.postit.name} rules={rules} onBack={onBack} penalty={penalty.call} onPenaltyDone={penalty.done} roster={{ turn: cur?.id }} actions={actions} setup={setup}>
-      <div className="pi">
+      <div className={phase.k === "final" ? "pi is-final" : "pi"}>
         {phase.k === "setup" && (
           <>
-            <p className="pi-pitch">{zh ? "手机举到额头上，大家给提示，你来猜" : "Phone to your forehead. They give clues, you guess"}</p>
-            <Shelf decks={decks} value={deck.id} onPick={pickDeck} zh={zh} family={family} day={day} />
+            <p className="pi-pitch">{zh ? "手机举到额头上，大家给提示，你来猜" : "Phone to forehead. They give clues, you guess"}</p>
+            <Shelf decks={decks} value={deck.id} onPick={pickDeck} zh={zh} family={family} day={day} mine={mine} />
           </>
         )}
 
         {phase.k === "ready" && cur && (
           <div className="pass-curtain pi-hand" key={cur.id}>
-            <Who color={players.length ? i : 4} paper={color} className="pi-hand-who side-picture">
-              <Written word={QUESTION} zh={zh} box={ASK} />
+            <Who color={players.length ? personHue(i) : 4} paper={color} className="pi-hand-who side-picture">
+              <NoteSays note={null} zh={zh} />
             </Who>
             <p className="pass-lead">{resume.current?.i === i ? (zh ? `还有 ${resume.current.left} 秒，接着来` : `${resume.current.left}s left. Carry on`) : zh ? "轮到" : "Up next"}</p>
             <p className="pass-name">{cur.name}</p>
@@ -377,7 +478,7 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
                 {zh ? "仰头，跳过" : "Tip back: pass"}
               </span>
             </div>
-            <p className="hint">
+            <p className={`hint ${sensors === "none" || sensors === "denied" ? "is-needed" : ""}`}>
               {sensors === "none" || sensors === "denied"
                 ? zh
                   ? "这部手机没有动作感应，旁边的人帮你点：下半边猜对，上半边跳过。"
@@ -386,6 +487,7 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
                   ? "手机拿来放额头上，屏幕朝外。别偷看。"
                   : "Take the phone, put it on your forehead, screen out. No peeking."}
             </p>
+            <FilmSwitch film={film} zh={zh} />
           </div>
         )}
 
@@ -405,12 +507,16 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
             total={seconds}
             feels={feels}
             paused={paused}
+            filming={film.rolling}
             onRaised={raised}
             onAnswer={answer}
             onPause={pause}
             onResume={goOn}
             onEnd={finishTurn}
-            onLeave={() => setPhase({ k: "ready", i })}
+            onLeave={() => {
+              film.cancel();
+              setPhase({ k: "ready", i });
+            }}
           />
         )}
 
@@ -422,6 +528,7 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
             paper={color}
             zh={zh}
             onFlip={(n) => setTurns((t) => ({ ...t, [cur.id]: (t[cur.id] ?? []).map((x, m) => (m === n ? { ...x, ok: !x.ok } : x)) }))}
+            film={film.films[cur.id] ? <FilmCard film={film.films[cur.id]} zh={zh} onOpen={() => setWatch(cur.id)} /> : film.cutting === cur.id ? <span className="pi-film is-coming" aria-hidden="true" /> : film.lost === cur.id ? <p className="pi-film-lost">{zh ? "这轮没录上：摄像头可能正被别的 App 用着" : "This turn wasn't filmed: another app may have the camera"}</p> : undefined}
           />
         )}
 
@@ -431,8 +538,10 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
             <Podium rows={standings} paper={color} zh={zh} onDone={shown} />
             {/* (its place is kept while the piles grow, so nothing moves when it turns up) */}
             <div className={`pi-share ${counted ? "is-in" : ""}`}>
-              <Button tone="quiet" icon={Share2} disabled={!counted} onClick={() => setPoster(true)}>
+              {filmed[0] && <FilmsButton film={filmed[0]} disabled={!counted} zh={zh} onOpen={() => setWatch(filmed[0].id)} />}
+              <Button tone="quiet" icon={Share2} disabled={!counted} onClick={() => (tick(), setPoster(true))}>
                 {zh ? "发战报" : "Share the round"}
+                <Tick />
               </Button>
             </div>
             <PosterSheet
@@ -443,6 +552,22 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
           </>
         )}
       </div>
+      <OwnSheet deck={draft} people={players.map((p) => p.name)} zh={zh} ai={ai} byAi={byAi} onWay={setByAi} family={family} onChange={written} onClose={() => setDraft(null)} />
+      <GiftSheet gift={gift} room={own.decks.length < OWN.decks || (!!gift && gift !== "broken" && !!hasIt(own.decks, gift))} zh={zh} onTake={take} onClose={() => setGift(null)} />
+      {watch && playable.length > 0 && (
+        <Replay
+          films={playable}
+          first={watch}
+          paper={color}
+          zh={zh}
+          you={!players.length}
+          onClose={() => setWatch(null)}
+          onDrop={(id) => {
+            film.drop(id);
+            if (playable.length < 2) setWatch(null);
+          }}
+        />
+      )}
     </GameShell>
   );
 }

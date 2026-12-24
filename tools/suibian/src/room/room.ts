@@ -67,6 +67,8 @@ export interface RoomState {
   occasion?: E.OccasionId;
   /** The food in the line that opened the table, in its own words: searched for as typed. */
   words?: string;
+  /** What the line asked of the place beyond its food (好停车: has.ts). */
+  has?: E.HasId[];
   /** Opened by a line and taken straight to the places (Steve, 2026-12-21): round 1 was the line. */
   direct?: boolean;
   /** The host's language: restaurant names and reviews come in it where Google has them. */
@@ -92,6 +94,11 @@ export interface RoomState {
   searches?: number;
   /** What the last search was for (searchKey): back in round 1 with nothing changed, no new search. */
   searchedFor?: string;
+  /** What that search had more of when it ran out of goes, for 接着找; and that it had no more of anything. */
+  leads?: E.Lead[];
+  all?: boolean;
+  /** 接着找 is on its way. */
+  digging?: boolean;
   /** Places whose details were asked for, once each per search (Google bills every ask). */
   detailed?: string[];
   /** Round 2's places that have been at the top of the list ("换一批" shows the ones that haven't). */
@@ -105,9 +112,25 @@ export interface RoomState {
   error: RoomView["error"];
 }
 
+/** What a search is for. `run`: which of the table's it is. */
+export interface Sought {
+  center: E.Center;
+  range: E.RangeId;
+  lang: Lang;
+  liked: E.CuisineId[];
+  words?: string;
+  occasion: E.OccasionId;
+  at: number;
+  now: boolean;
+  halal: boolean;
+  run: number;
+}
+
 /** Work the room needs from outside: a Google search (for the cuisines round 1 liked, most liked first), or details for the cards. */
 export type Want =
-  | { k: "search"; center: E.Center; range: E.RangeId; lang: Lang; liked: E.CuisineId[]; words?: string; occasion: E.OccasionId; at: number; now: boolean; halal: boolean; run: number }
+  | ({ k: "search" } & Sought)
+  /** 接着找: the same search again, in smaller parts of what it left. `known`: the places that are here already. */
+  | ({ k: "dig"; leads: E.Lead[]; known: Pick<E.Place, "id" | "lat" | "lng">[] } & Sought)
   | { k: "details"; ids: string[] };
 
 /** A line said on the home page, understood (Room.ask). */
@@ -119,6 +142,7 @@ export interface Ask {
   likes: E.CuisineId[];
   bans: E.CuisineId[];
   words?: string;
+  has?: E.HasId[];
   limits: unknown;
   lang: Lang;
   name?: string;
@@ -170,8 +194,13 @@ export class Room {
     );
   }
 
+  /** Untouched for TIMING.roomTtl, and that long after the meal it was planned for: the link has to work on the day, and to say how it was. */
   expired(): boolean {
-    return this.env.now() - this.st.lastActive > TIMING.roomTtl;
+    return this.env.now() > this.lasts();
+  }
+
+  private lasts(): number {
+    return Math.max(this.st.lastActive, this.st.at ?? 0) + TIMING.roomTtl;
   }
 
   /**
@@ -195,11 +224,11 @@ export class Room {
     m.limits = E.cleanLimits(o.limits);
     this.remember();
     this.toLobby();
-    Object.assign(st, { center: o.center, range: E.usualRange(o.range, o.center), at: E.cleanAt(o.at, this.env.now()), occasion: E.isOccasion(o.occasion) ? o.occasion : "casual", lang: o.lang, words: o.words, direct: true });
+    Object.assign(st, { center: o.center, range: E.usualRange(o.range, o.center), at: E.cleanAt(o.at, this.env.now()), occasion: E.isOccasion(o.occasion) ? o.occasion : "casual", lang: o.lang, words: o.words, has: o.has, direct: true });
     for (const c of o.bans) m.mood[c] = "ban";
     for (const c of o.likes) m.mood[c] = "like";
     // The same question again (back home, and ↑ once more): the places are already here.
-    if (before.places.length && before.searchedFor === this.searchKey()) Object.assign(st, { places: before.places, detailed: before.detailed });
+    if (before.places.length && before.searchedFor === this.searchKey()) Object.assign(st, { places: before.places, detailed: before.detailed, leads: before.leads, all: before.all });
     else if ((st.searches ?? 0) >= MAX_SEARCHES) {
       this.st = before;
       return false;
@@ -352,6 +381,18 @@ export class Room {
         for (const x of Object.values(this.st.members)) Object.assign(x, { ballot: { approve: [], veto: null }, ballotDone: false });
         this.search();
         break;
+      case "dig":
+        // 接着找 (Steve, 2026-12-22: 「我需要你把所有的都列出来」): what the last search left, as many times as
+        // the table has searches. The list stays as it is, votes and all; what's found goes on the end of it.
+        if (ph !== "cards" || !this.isHost(id) || this.st.digging || !this.st.leads?.length) return;
+        if ((this.st.searches ?? 0) >= MAX_SEARCHES) {
+          this.direct.push([id, { t: "toast", key: "searchLimit" }]);
+          return;
+        }
+        this.st.searches = (this.st.searches ?? 0) + 1;
+        this.st.digging = true;
+        this.want = this.digWant();
+        break;
       case "match": {
         // Everyone at the table ticked it and nobody vetoed it: that's where they eat.
         const ids = ph === "cards" && this.present(m) ? this.matches() : [];
@@ -414,7 +455,11 @@ export class Room {
         else if (ph === "duel") this.backFromDuel();
         // The result, back to round 2's cards: the same places, everyone votes again. Not once
         // someone has rated the meal (the ratings belong to this winner).
-        else if (ph === "result" && !Object.keys(this.st.ratings).length) this.backToCards();
+        // With only the winner left of them (rest(), or a search that found one), it's the lobby, to look again.
+        else if (ph === "result" && !Object.keys(this.st.ratings).length) {
+          if (this.st.places.length > 1) this.backToCards();
+          else this.toLobby({ keepMoods: true });
+        }
         else return;
         break;
       case "mood": {
@@ -452,13 +497,41 @@ export class Room {
 
   // ---- outside work ----
 
-  /** The search came back (after round 1): round 2's list. Places carry our own stats already. `run`: which search; an older one's answer is dropped. */
-  found(places: E.Place[], run = this.st.searches ?? 0) {
+  /**
+   * The search came back (after round 1): round 2's list. Places carry our own stats already. `run`: which
+   * search; an older one's answer is dropped. `left`: what it had more of, or that this is all there is.
+   */
+  found(places: E.Place[], run = this.st.searches ?? 0, left: { leads?: E.Lead[]; all?: boolean } = {}) {
     if (this.st.phase !== "finding" || run !== (this.st.searches ?? 0)) return;
     this.st.places = places;
     this.st.detailed = [];
+    this.st.leads = left.leads ?? [];
+    this.st.all = !!left.all;
     if (!places.length) return this.fail("nothingNearby");
     this.toCards();
+  }
+
+  /**
+   * 接着找 came back: what it found goes on the end of the list, the best of it first. Nothing moves under
+   * anyone's finger. Without an answer (`null`), what was left is still there to ask for.
+   */
+  dug(got: { places: E.Place[]; leads: E.Lead[]; all: boolean } | null, run = this.st.searches ?? 0) {
+    if (!this.st.digging || run !== (this.st.searches ?? 0)) return;
+    this.st.digging = false;
+    this.changed = true;
+    if (!got) return void this.direct.push([this.st.hostId, { t: "toast", key: "digFailed" }]);
+    // They've moved on: these places aren't for this screen.
+    if (this.st.phase !== "cards") return;
+    const known = new Set(this.st.places.map((p) => p.id));
+    const fresh = got.places.filter((p) => !known.has(p.id));
+    this.st.places = [...this.st.places, ...fresh];
+    this.st.leads = got.leads;
+    this.st.all = got.all;
+    const was = this.st.cards;
+    const added = this.ranked().filter((id) => !known.has(id));
+    const asked = (id: string) => this.wanted(id);
+    this.st.cards = [...was.filter(asked), ...added.filter(asked), ...was.filter((id) => !asked(id)), ...added.filter((id) => !asked(id))];
+    this.bump();
   }
 
   /** The search found nothing, or nothing fits: back to the lobby, round 1's picks kept for the next try. */
@@ -472,7 +545,7 @@ export class Room {
   enrich(details: Record<string, Partial<E.Place>>) {
     for (const p of this.st.places) {
       const d = details[p.id];
-      // A description from the search (in the table's language) beats the English one from details.
+      // What the search said (in the table's language) beats what came later.
       if (d) Object.assign(p, d, { id: p.id, cuisine: p.cuisine, about: p.about ?? d.about, summary: p.summary ?? d.summary });
     }
     this.bump();
@@ -558,6 +631,11 @@ export class Room {
     return { k: "search", center: this.st.center, range: this.st.range, lang: this.st.lang ?? "zh", liked: this.liked(), words: this.st.words, occasion: this.st.occasion ?? "casual", at, now: at === now, halal: this.table().halal, run: this.st.searches ?? 0 };
   }
 
+  /** What 接着找 asks for: also what a restarted server runs again. */
+  digWant(): Want & { k: "dig" } {
+    return { ...this.searchWant(), k: "dig", leads: this.st.leads ?? [], known: this.st.places.map(({ id, lat, lng }) => ({ id, lat, lng })) };
+  }
+
   /**
    * Cuisines more people liked than refused, most liked first. Between equals, what people picked on
    * its own goes first: round 1 lets a whole group be liked at once (all of 中餐), and each person's
@@ -578,7 +656,7 @@ export class Room {
   /** From round 2 back to round 1: everyone's picks stay to change, the votes go. */
   private backToMood() {
     this.newRound();
-    Object.assign(this.st, { phase: "mood", phaseEnds: null, cards: [], error: null, direct: false });
+    Object.assign(this.st, { phase: "mood", phaseEnds: null, cards: [], error: null, direct: false, digging: false });
     for (const m of Object.values(this.st.members)) Object.assign(m, { moodDone: false, ballot: { approve: [], veto: null }, ballotDone: false });
     this.bump();
   }
@@ -598,11 +676,12 @@ export class Room {
   }
 
   private toLobby(o: { keepMoods?: boolean } = {}) {
-    Object.assign(this.st, { phase: "lobby", phaseEnds: null, places: [], detailed: [], cards: [], result: null, ratings: {}, error: null, duel: null });
+    Object.assign(this.st, { phase: "lobby", phaseEnds: null, places: [], detailed: [], cards: [], result: null, ratings: {}, error: null, duel: null, leads: [], all: false, digging: false });
     for (const m of Object.values(this.st.members)) Object.assign(m, { mood: o.keepMoods ? m.mood : {}, moodDone: false, ballot: { approve: [], veto: null }, ballotDone: false });
     if (!o.keepMoods) {
       this.st.mealAt = this.env.now();
       delete this.st.words;
+      delete this.st.has;
       delete this.st.direct;
     }
     this.bump();
@@ -652,17 +731,21 @@ export class Room {
     return { likes, bans };
   }
 
-  /** Every place in range and budget, best first: what the table wants, then the rest. */
+  /**
+   * Every place in range, best first: what the table wants, then the rest. The ones over someone's budget
+   * come last, and off the list (liveCards): there as soon as that budget goes up.
+   */
   private ranked(): string[] {
     const now = this.env.now();
-    return E.rank({ ...this.wishes(), places: this.eligible(), limits: this.table(), center: this.st.center, range: this.st.range, now, at: this.when(now), occasion: this.st.occasion });
+    const fits = this.eligible();
+    const rank = (places: E.Place[]) => E.rank({ ...this.wishes(), places, limits: this.table(), center: this.st.center, range: this.st.range, now, at: this.when(now), occasion: this.st.occasion, has: this.st.has });
+    return [...rank(fits), ...rank(this.st.places.filter((p) => !fits.includes(p)))];
   }
 
   /** Round 2: the list. Round 1's "no" and everyone's diet move places down. */
   private toCards() {
-    const ids = this.ranked();
-    if (!ids.length) return this.fail("nothingFits");
-    this.st.cards = ids;
+    if (!this.eligible().length) return this.fail("nothingFits");
+    this.st.cards = this.ranked();
     this.st.featured = this.main().slice(0, E.TOP_COUNT);
     this.st.batch = (this.st.batch ?? 0) + 1;
     this.newRound();
@@ -676,9 +759,8 @@ export class Room {
 
   /** The same places in a new order, for another time or a new answer about food. The votes stay. */
   private rerank() {
-    const ids = this.ranked();
-    if (!ids.length) return; // over someone's budget, all of them: the cards say so themselves
-    this.st.cards = ids;
+    if (!this.eligible().length) return; // over someone's budget, all of them: the cards say so themselves
+    this.st.cards = this.ranked();
     this.st.featured = this.main().slice(0, E.TOP_COUNT);
     this.askDetails(this.st.featured);
     this.bump();
@@ -899,6 +981,7 @@ export class Room {
   }
 
   tick() {
+    if (this.env.now() - this.st.lastActive > TIMING.roomTtl && !this.expired()) this.rest();
     // A phone gone for longer than the grace: now it counts as away (the host's buttons pass on, a
     // round no longer waits for it), and everyone's screen is told.
     for (const m of Object.values(this.st.members)) {
@@ -919,8 +1002,33 @@ export class Room {
     }
   }
 
+  /**
+   * Planned for a day still to come, and nobody has touched it for three days: the table stays, but what
+   * Google said about the places goes, as it would have, all but the one they chose. Without one they're
+   * back in the lobby with their picks, and can search afresh.
+   */
+  private rest() {
+    if (this.rested()) return;
+    if (this.st.result) {
+      const { winner } = this.st.result;
+      this.st.places = this.st.places.filter((p) => p.id === winner);
+      this.st.cards = [winner];
+      this.st.featured = [];
+      this.bump();
+    } else {
+      this.toLobby({ keepMoods: true });
+      this.st.direct = false;
+    }
+    // Days later it's another evening: it may look again.
+    this.st.searches = 0;
+  }
+
+  private rested(): boolean {
+    return this.st.result ? this.st.places.length <= 1 : this.st.phase === "lobby";
+  }
+
   nextWake(): number | null {
-    const expiry = this.st.lastActive + TIMING.roomTtl + 1000;
+    const expiry = (this.rested() ? this.lasts() : this.st.lastActive + TIMING.roomTtl) + 1000;
     const graceEnds = Object.values(this.st.members)
       .filter((m) => !m.online && m.leftAt !== undefined)
       .map((m) => m.leftAt! + TIMING.awayGrace);
@@ -962,7 +1070,7 @@ export class Room {
     const rev = `${st.cardsVersion ?? 0}.${fingerprint(JSON.stringify(table))}.${Math.floor(now / CARDS_REFRESH)}.${at === now ? "now" : at}.${alone ? 1 : 2}`;
     if (this.cache?.rev === rev) return this.cache;
     const wishes = this.wishes();
-    const ctx = { center: st.center, range: st.range, limits: table, now, at, occasion: st.occasion, alone };
+    const ctx = { center: st.center, range: st.range, limits: table, now, at, occasion: st.occasion, has: st.has, alone };
     const cards = this.liveCards().map((cid, i) => {
       const p = st.places.find((x) => x.id === cid)!;
       return cardView(p, i + 1, ctx, E.moodFor(p, wishes));
@@ -974,9 +1082,9 @@ export class Room {
   /** The winner's card, kept even if someone who joined afterwards can't eat there, flagged then. */
   private winnerCard(won: E.Place, table: E.Limits, now: number): NonNullable<RoomView["winner"]> {
     const st = this.st;
-    const card = cardView(won, st.cards.indexOf(won.id) + 1, { center: st.center, range: st.range, limits: table, now, at: this.when(now), occasion: st.occasion, alone: this.alone() }, E.moodFor(won, this.wishes()));
+    const card = cardView(won, st.cards.indexOf(won.id) + 1, { center: st.center, range: st.range, limits: table, now, at: this.when(now), occasion: st.occasion, has: st.has, alone: this.alone() }, E.moodFor(won, this.wishes()));
     const v = E.check(won, table);
-    const severe = v.concerns.some((c) => c.k === "allergy" && c.level === "severe");
+    const severe = E.severeIn(v.concerns);
     return { ...card, unsafe: !v.ok ? "budget" : severe ? "severe" : false };
   }
 
@@ -1004,6 +1112,7 @@ export class Room {
     const list = this.cardList(table, now);
     const rs = Object.values(st.ratings);
     const playing = this.duelNow();
+    const over = (places: E.Place[]) => (st.phase === "lobby" || st.phase === "mood" || st.phase === "finding" ? 0 : E.overBudget(places, table, now, this.when(now)));
     const phaseDone = (m: Member) => (st.phase === "mood" ? m.moodDone : st.phase === "cards" ? m.ballotDone : st.phase === "duel" ? !!playing?.game.picks[m.id] : false);
     const won = (st.phase === "result" || st.phase === "spin") && st.result ? st.places.find((x) => x.id === st.result!.winner) : undefined;
     return {
@@ -1027,9 +1136,11 @@ export class Room {
       range: st.range,
       area: st.center.label ?? null,
       words: st.words ?? null,
+      has: st.has ?? [],
       direct: !!st.direct,
       better: st.phase === "cards" ? this.betterTime(now) : null,
       searchesLeft: Math.max(0, MAX_SEARCHES - (st.searches ?? 0)),
+      left: st.phase !== "cards" ? null : st.digging ? "looking" : st.leads?.length ? "more" : st.all ? "none" : null,
       match: this.matches(),
       moreLeft: st.phase === "cards" ? this.unfeatured().length : 0,
       batch: st.batch ?? 0,
@@ -1039,7 +1150,8 @@ export class Room {
       // Planned and still ahead; a time that has come (or passed) is "now".
       at: this.when(now) === now ? null : this.when(now),
       occasion: st.occasion ?? "casual",
-      overBudget: st.phase === "lobby" || st.phase === "mood" || st.phase === "finding" ? 0 : E.overBudget(st.places, table, now, this.when(now)),
+      overBudget: over(st.places),
+      wantedOver: table.budget ? over(st.places.filter((p) => this.wanted(p.id))) : 0,
       table: st.phase === "result" || st.phase === "spin" ? table : E.NO_LIMITS,
       chips: st.phase === "lobby" ? [] : this.menu(showCounts),
       cards: list.cards,

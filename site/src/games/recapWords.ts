@@ -1,4 +1,6 @@
-export const heading = { zh: "开席 · 今晚战报", en: "Lazy Susan · Tonight's recap" };
+export const heading = { zh: "今晚战报", en: "Tonight's recap" };
+/** the picture's title when nobody has paid for anything yet */
+export const played = { zh: "今晚玩了", en: "Tonight's game" };
 export const scan = { zh: "扫码开下一局", en: "Scan to start the next one" };
 export const others = { zh: "气氛担当", en: "Good vibes" };
 
@@ -18,4 +20,14 @@ export const performance = {
     { zh: "热场高手", en: "Warm-up act" },
   ],
   zero: { zh: "全身而退", en: "Got away clean" },
+};
+
+/** 我从来没有's 全家版, where what's counted is the fingers folded, for things they have done */
+export const stories = {
+  podium: [
+    { zh: "故事大王", en: "Most stories to tell" },
+    { zh: "见多识广", en: "Been there, done that" },
+    { zh: "也有故事", en: "A story or two" },
+  ],
+  zero: { zh: "一根没弯", en: "Not one finger down" },
 };

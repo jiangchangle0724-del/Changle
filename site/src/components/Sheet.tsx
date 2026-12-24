@@ -5,6 +5,7 @@ import { EASE, play } from "../lib/motion";
 import { useBackCloses } from "../router";
 import { useStore } from "../store";
 import { useScreenAnchor } from "../ui/screenAnchor";
+import { useSheetDrag } from "../ui/useSheetDrag";
 
 /** Open sheets, bottom to top: Esc closes only the top one. */
 const stack: number[] = [];
@@ -12,7 +13,7 @@ let sheetIds = 0;
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
- * A bottom sheet. It rises with a little weight, can be swiped down by its handle, and
+ * A bottom sheet. It rises with a little weight, follows a finger down (ui/sheetdrag), and
  * stays mounted until its exit animation has finished. The phone's back button closes it.
  */
 export function Sheet({
@@ -43,9 +44,9 @@ export function Sheet({
   useBackCloses(open, onClose, history);
   const [id] = useState(() => ++sheetIds);
   // a closing sheet (its exit animation still running) can't be closed a second time
-  const requestClose = () => {
-    if (open) onClose();
-  };
+  const closeRef = useRef<() => void>(onClose);
+  closeRef.current = () => open && onClose();
+  const requestClose = () => closeRef.current();
   const [mounted, setMounted] = useState(open);
   const back = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);
@@ -56,8 +57,22 @@ export function Sheet({
   if (open) keptArt.current = art;
 
   // on an iPhone the backdrop covers the screen by its own numbers, not position: fixed, and a finger
-  // on it doesn't scroll the page away underneath (ui/screenAnchor)
+  // on it doesn't scroll the page away underneath; on Android it does over the keyboard (ui/screenAnchor)
   useScreenAnchor(back, mounted, false, ".sheet-body");
+
+  // a finger drags it down from its top, or from anywhere on it that isn't scrolled down
+  const shown = useRef(open);
+  shown.current = open;
+  useSheetDrag(mounted, () =>
+    card.current &&
+    back.current && {
+      sheet: card.current,
+      handle: ".sheet-grip",
+      dim: { on: back.current, frames: [{ backgroundColor: getComputedStyle(back.current).backgroundColor }, { backgroundColor: "transparent" }] },
+      live: () => shown.current,
+      close: () => closeRef.current(),
+    },
+  );
 
   const exit = useRef<(Animation | null)[]>([]);
   useEffect(() => {
@@ -73,26 +88,31 @@ export function Sheet({
         closing.current = false;
         setMounted(false);
       };
-      // it leaves from wherever it is, a swipe partway down included; held there until it unmounts
       const fade = play(back.current, [{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: "ease-in", fill: "forwards" });
-      const drop = play(card.current, [{ transform: card.current?.style.transform || "none" }, { transform: "translateY(100%)" }], { duration: 280, easing: EASE.leave, fill: "forwards" });
+      // thrown away, it is on its way out already, at the finger's speed; held there until it unmounts
+      const drop = card.current?.classList.contains("sheet-flung") ? null : play(card.current, [{ transform: "none" }, { transform: "translateY(100%)" }], { duration: 280, easing: EASE.leave, fill: "forwards" });
       exit.current = [fade, drop];
-      if (drop) drop.onfinish = done;
+      const last = drop ?? fade;
+      if (last) last.onfinish = done;
       else done();
     }
   }, [open, mounted]);
 
+  /** when it came up: the second tap of a double tap on what opened it lands on the page behind, and isn't "close" */
+  const upSince = useRef(0);
   useLayoutEffect(() => {
     if (!mounted || !open || !card.current) return;
-    card.current.style.transform = "";
+    upSince.current = performance.now();
+    // (opened again while a throw was still carrying it out: what the drag left on it comes off, as when a dialog closes)
+    card.current.dispatchEvent(new Event("close"));
+    // a shared card is on the screen before the app is (scripts/cards.ts): this one takes its place as it stands
+    if (document.getElementById("shell")) return;
     play(back.current, [{ opacity: 0 }, { opacity: 1 }], { duration: 250, easing: "ease-out" });
     play(card.current, [{ transform: "translateY(100%)" }, { transform: "none" }], { duration: 550, easing: EASE.settle });
   }, [mounted, open]);
 
-  // (the latest onClose, read when Esc is pressed: an effect that depended on it re-ran on every
-  // render of the page under the sheet, and moved this sheet to the top of the stack each time)
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
+  // (Esc closes by the latest onClose: an effect that depended on it re-ran on every render of the
+  // page under the sheet, and moved this sheet to the top of the stack each time)
   useEffect(() => {
     if (!open) return;
     stack.push(id);
@@ -140,36 +160,10 @@ export function Sheet({
     }
   };
 
-  // swipe down on the handle area to dismiss
-  const drag = useRef<{ y: number; t: number } | null>(null);
-  const onDown = (e: React.PointerEvent) => {
-    drag.current = { y: e.clientY, t: performance.now() };
-    // the finger takes over from the rise, if it's still going
-    card.current?.getAnimations().forEach((a) => a.finish());
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-  };
-  const onMove = (e: React.PointerEvent) => {
-    if (!drag.current || !card.current) return;
-    const dy = Math.max(0, e.clientY - drag.current.y);
-    card.current.style.transform = `translateY(${dy}px)`;
-  };
-  const onUp = (e: React.PointerEvent) => {
-    if (!drag.current || !card.current) return;
-    const dy = Math.max(0, e.clientY - drag.current.y);
-    const v = dy / Math.max(1, performance.now() - drag.current.t);
-    drag.current = null;
-    // far or fast enough: it goes on down from where the finger left it
-    if (dy > 120 || v > 0.6) requestClose();
-    else {
-      card.current.style.transform = "";
-      play(card.current, [{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: 350, easing: EASE.pop });
-    }
-  };
-
   if (!mounted) return null;
   return createPortal(
     // only a tap on the backdrop itself closes: taps inside the sheet go on to the page (links stay in-page)
-    <div className="sheet-backdrop" ref={back} onClick={(e) => e.target === e.currentTarget && requestClose()}>
+    <div className="sheet-backdrop" ref={back} onClick={(e) => e.target === e.currentTarget && performance.now() - upSince.current > 600 && requestClose()}>
       <div
         ref={card}
         role="dialog"
@@ -182,7 +176,7 @@ export function Sheet({
         style={gel ? ({ ["--gel" as string]: gel } as React.CSSProperties) : undefined}
       >
         {open ? art : keptArt.current}
-        <div className="sheet-grip" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
+        <div className="sheet-grip">
           <div className="sheet-handle" aria-hidden="true" />
           <div className="sheet-head">
             {title ? (
@@ -192,7 +186,7 @@ export function Sheet({
             ) : (
               <span />
             )}
-            <button className="icon-btn sheet-close" onClick={requestClose} onPointerDown={(e) => e.stopPropagation()} aria-label={ui("close")}>
+            <button className="icon-btn sheet-close" onClick={requestClose} aria-label={ui("close")}>
               <X size={20} />
             </button>
           </div>

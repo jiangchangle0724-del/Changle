@@ -1,61 +1,44 @@
-import { Crosshair, Download, Eye, Paintbrush, RotateCcw, Shapes, Zap, type LucideIcon } from "lucide-react";
+import { ImageDown, RotateCcw } from "lucide-react";
 import { motion } from "motion/react";
-import { useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { T } from "../../i18n";
-import type { DrawAward } from "../../shared/protocol";
-import { drawingCard, shareCard } from "./card";
+import { confetti } from "../../lib/confetti";
+import { reduced } from "../../lib/motion";
+import type { Line } from "./awards";
+import { PictureSheet, type Picture } from "./PictureSheet";
 import { Replay, type Ink } from "./Replay";
+import { StreetEnd } from "./Street";
+import { glows } from "./Wall";
 
 export type Placing = { id: string; name: string; pts: number; face?: ReactNode };
 export type Piece = { key: string; ink: readonly Ink[] | null; word: T; by: string; got: string[] };
-
-const ICONS: Record<DrawAward["id"], LucideIcon> = { artist: Paintbrush, eye: Eye, fast: Zap, close: Crosshair, abstract: Shapes };
-
-/** An award's name and what it's for, in the reader's language. */
-export function awardText(a: DrawAward, zh: boolean): { title: string; why: string } {
-  const n = a.n ?? 0;
-  switch (a.id) {
-    case "artist":
-      return zh ? { title: "神笔马良", why: `画被猜中 ${n} 次` } : { title: "Master artist", why: `Guessed right ${n} ${n === 1 ? "time" : "times"}` };
-    case "eye":
-      return zh ? { title: "火眼金睛", why: `${n} 次第一个猜中` } : { title: "Sharpest eye", why: `First to get it ${n} ${n === 1 ? "time" : "times"}` };
-    case "fast":
-      return zh ? { title: "闪电手", why: `${n} 秒猜中「${a.word?.zh ?? ""}」` } : { title: "Quickest guess", why: `Got "${a.word?.en ?? ""}" in ${n}s` };
-    case "close":
-      return zh ? { title: "差一点先生", why: `${n} 次差一点` } : { title: "So close", why: `Nearly right ${n} times` };
-    case "abstract":
-      return zh ? { title: "抽象派大师", why: `「${a.word?.zh ?? ""}」没人看出来` } : { title: "Abstract master", why: `Nobody saw "${a.word?.en ?? ""}" in it` };
-  }
-}
-
-/** A round on one phone, for the lap's end: who drew what, who got it (nobody: null) and how fast. */
-export type SoloRound = { word: T; drawer: string; got: string | null; ms: number | null };
+/** Played alone (画给团子猜): what 团子 makes of it, in place of the winners, and what the pictures say. */
+export type Alone = { title: string; pose: string; score: number; of: number; today: boolean };
+export type LapProps = { zh: boolean; lap: number; top: Placing[]; awards: Line[]; pieces: Piece[]; actions: ReactNode; alone?: Alone };
 
 /**
- * The lap's awards on one phone, as the rooms server gives them online (without 差一点先生: nobody types
- * their guesses there): 神笔马良, 火眼金睛, 闪电手, 抽象派大师. A tie goes to whoever sits first.
+ * The end of a lap (everyone has drawn once): the drawings as neon signs along a street in the rain,
+ * with the winners on the cinema (Street.tsx). A phone that can't light it gets the same as a page.
  */
-export function soloAwards(log: readonly SoloRound[], order: readonly string[]): DrawAward[] {
-  const out: DrawAward[] = [];
-  const most = (pick: (r: SoloRound) => string | null) => {
-    const n = new Map<string, number>();
-    for (const r of log) {
-      const id = pick(r);
-      if (id && order.includes(id)) n.set(id, (n.get(id) ?? 0) + 1);
-    }
-    let best: [string, number] | null = null;
-    for (const id of order) if ((n.get(id) ?? 0) > (best?.[1] ?? 0)) best = [id, n.get(id)!];
-    return best;
-  };
-  const art = most((r) => (r.got ? r.drawer : null));
-  if (art) out.push({ id: "artist", pid: art[0], n: art[1] });
-  const eye = most((r) => r.got);
-  if (eye) out.push({ id: "eye", pid: eye[0], n: eye[1] });
-  const fast = log.filter((r) => r.got && r.ms !== null && order.includes(r.got)).sort((a, b) => (a.ms ?? 0) - (b.ms ?? 0))[0];
-  if (fast?.got) out.push({ id: "fast", pid: fast.got, n: Math.max(1, Math.round((fast.ms ?? 0) / 1000)), word: fast.word });
-  const lost = log.find((r) => !r.got && order.includes(r.drawer));
-  if (lost) out.push({ id: "abstract", pid: lost.drawer, word: lost.word });
-  return out;
+export function LapEnd(p: LapProps) {
+  const [flat, setFlat] = useState(() => !glows());
+  const burst = useRef<HTMLCanvasElement>(null);
+  // (alone with 团子, a good half of them have to be right)
+  const well = !p.alone || p.alone.score * 2 >= p.alone.of;
+  const cheer = useCallback(() => {
+    if (!reduced() && well) confetti(burst.current, { x: 0.5, y: 0.24, count: 170, spread: 120, power: 17 });
+  }, [well]);
+  useEffect(() => {
+    if (!flat) return;
+    const t = window.setTimeout(cheer, 250);
+    return () => window.clearTimeout(t);
+  }, [flat, cheer]);
+  return (
+    <>
+      <canvas ref={burst} className="draw-confetti" aria-hidden="true" />
+      {flat ? <Page {...p} /> : <StreetEnd {...p} onArrive={cheer} onFlat={() => setFlat(true)} />}
+    </>
+  );
 }
 
 /** The podium: second, first and third side by side, first standing tallest. */
@@ -88,9 +71,8 @@ function Podium({ top, zh }: { top: Placing[]; zh: boolean }) {
 }
 
 /** One drawing of the lap: tap it to watch it drawn again; keep it as a picture. */
-function PieceCard({ p, zh }: { p: Piece; zh: boolean }) {
+function PieceCard({ p, zh, onKeep }: { p: Piece; zh: boolean; onKeep: () => void }) {
   const [plays, setPlays] = useState(0);
-  const [busy, setBusy] = useState(false);
   const word = zh ? p.word.zh : p.word.en;
   return (
     <li className="lap-piece">
@@ -110,73 +92,57 @@ function PieceCard({ p, zh }: { p: Piece; zh: boolean }) {
         </span>
       </div>
       {p.ink && (
-        <button
-          type="button"
-          className="icon-btn lap-piece-save"
-          disabled={busy}
-          aria-label={zh ? `存成图片：${word}` : `Save as a picture: ${word}`}
-          onClick={async () => {
-            setBusy(true);
-            try {
-              const blob = await drawingCard(p.ink!, { word: p.word, by: p.by, zh });
-              if (blob) await shareCard(blob, `${zh ? "你画我猜" : "draw-and-guess"}-${p.word.en.replace(/\W+/g, "-").toLowerCase()}`);
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          <Download size={20} aria-hidden="true" />
+        <button type="button" className="icon-btn lap-piece-save" aria-label={zh ? `存成图片：${word}` : `Save as a picture: ${word}`} onClick={onKeep}>
+          <ImageDown size={20} aria-hidden="true" />
         </button>
       )}
     </li>
   );
 }
 
-/**
- * The end of a lap (everyone has drawn once): the podium, the lap's awards, and its drawings to watch
- * again or keep, then what's next (`actions`).
- */
-export function LapEnd({ zh, lap, top, awards, pieces, actions }: { zh: boolean; lap: number; top: Placing[]; awards: { a: DrawAward; who: string; face?: ReactNode }[]; pieces: Piece[]; actions: ReactNode }) {
+/** The same without the street: the podium, the lap's awards, and its drawings to watch again or keep. */
+function Page({ zh, lap, top, awards, pieces, actions, alone }: LapProps) {
+  const [picture, setPicture] = useState<Picture | null>(null);
+  const keep = (what: Picture["what"]) => setPicture({ what, zh, lap, alone, top: top.slice(0, 3).map(({ name, pts }) => ({ name, pts })), pieces: what === "street" ? pieces : [pieces[what]] });
   return (
     <div className="lap-end stack">
       <header className="lap-head">
-        <h2 className={zh ? "zh-display" : "en-display"}>{zh ? "这一圈画完了！" : "Everyone has drawn!"}</h2>
-        <p className="hint">{zh ? `第 ${lap} 圈 · ${pieces.length} 幅画` : `Lap ${lap} · ${pieces.length} ${pieces.length === 1 ? "drawing" : "drawings"}`}</p>
+        <h2 className={zh ? "zh-display" : "en-display"}>{alone ? alone.title : zh ? "这一圈画完了！" : "Everyone has drawn!"}</h2>
+        <p className="hint">{alone ? (zh ? "画给团子猜" : "Draw for Dumpling") : zh ? `第 ${lap} 圈 · ${pieces.length} 幅画` : `Lap ${lap} · ${pieces.length} ${pieces.length === 1 ? "drawing" : "drawings"}`}</p>
       </header>
       {top.length > 0 && <Podium top={top.slice(0, 3)} zh={zh} />}
       {awards.length > 0 && (
         <ul className="lap-awards">
-          {awards.map(({ a, who, face }, i) => {
-            const Icon = ICONS[a.id];
-            const { title, why } = awardText(a, zh);
-            return (
-              <motion.li key={a.id} className={`lap-award is-${a.id}`} initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.7 + i * 0.12 }}>
-                <span className="lap-award-icon">
-                  <Icon size={22} aria-hidden="true" />
+          {awards.map((a) => (
+            <li key={a.key} className="lap-award">
+              <span className="lap-award-text">
+                <span className="lap-award-title">{a.title}</span>
+                <span className="hint">
+                  {[a.who, a.why].filter(Boolean).join(" · ")}
                 </span>
-                <span className="lap-award-text">
-                  <span className="lap-award-title">{title}</span>
-                  <span className="hint">
-                    {who} · {why}
-                  </span>
-                </span>
-                {face}
-              </motion.li>
-            );
-          })}
+              </span>
+            </li>
+          ))}
         </ul>
       )}
       {pieces.length > 0 && (
         <section className="lap-gallery" aria-label={zh ? "这一圈的画" : "This lap's drawings"}>
           <h3 className="hint">{zh ? "这一圈的画（点一下再画一遍）" : "This lap's drawings (tap one to watch it again)"}</h3>
           <ul className="lap-pieces">
-            {pieces.map((p) => (
-              <PieceCard key={p.key} p={p} zh={zh} />
+            {pieces.map((p, i) => (
+              <PieceCard key={p.key} p={p} zh={zh} onKeep={() => keep(i)} />
             ))}
           </ul>
         </section>
       )}
-      <div className="lap-actions stack">{actions}</div>
+      <div className="lap-actions stack">
+        <button type="button" className="btn btn-ghost btn-block" onClick={() => keep("street")}>
+          <ImageDown size={20} aria-hidden="true" />
+          {zh ? "整圈存成一张图" : "The whole lap as a picture"}
+        </button>
+        {actions}
+      </div>
+      <PictureSheet picture={picture} onClose={() => setPicture(null)} />
     </div>
   );
 }

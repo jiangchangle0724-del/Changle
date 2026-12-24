@@ -5,10 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>抓紧了 · Hang On</title>
 <meta name="robots" content="noindex">
+<meta name="description" content="一群糯米团手拉手往上爬，谁都别松手。手机打开就玩，1 到 6 个人。 Dumplings climbing hand in hand: nobody lets go. Play on your phones, 1 to 6 people.">
+<!-- 链接发到聊天里的样子（图是 scripts/pictures.mjs 拍的） -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="changle.ca">
+<meta property="og:title" content="抓紧了 · Hang On">
+<meta property="og:description" content="一群糯米团手拉手往上爬，谁都别松手。手机打开就玩，1 到 6 个人。 Dumplings climbing hand in hand: nobody lets go. Play on your phones, 1 to 6 people.">
+<meta property="og:image" content="https://changle.ca/hang-on/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="抓紧了">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="/app.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icon-180.png">
 <meta name="theme-color" content="#2c2148">
 <style>
@@ -41,39 +53,14 @@
   <b id="bootName">抓紧了</b>
   <p id="bootLine" role="status">正在打开…</p>
 </div>
-<script>
-  // 下了很久、或者下不动（断网）：说一声，给个重开的键。用的是最普通的写法，模块没下来也跑得动
-  (function () {
-    var en = !/^zh/i.test(navigator.language || 'zh');
-    try { en = (localStorage.getItem('hang-on:lang') || (en ? 'en' : 'zh')) === 'en'; } catch (e) {}
-    if (/[?&]lang=en/.test(location.search)) en = true;
-    if (/[?&]lang=zh/.test(location.search)) en = false;
-    var line = document.getElementById('bootLine');
-    if (en) { document.getElementById('bootName').textContent = 'Hang On'; line.textContent = 'Opening…'; }
-    setTimeout(function () { if (document.getElementById('boot')) line.textContent = en ? 'Still downloading. Slow connection…' : '还在下载，网有点慢…'; }, 8000);
-    var asked = false;
-    var again = function (zh, eng) {
-      var boot = document.getElementById('boot');
-      if (!boot || asked) return;
-      asked = true;
-      line.textContent = en ? eng : zh;
-      var b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = en ? 'Try again' : '再试一次';
-      b.onclick = function () { location.reload(); };
-      boot.appendChild(b);
-    };
-    setTimeout(function () { again('等太久了，可能没连上。', 'This is taking too long.'); }, 25000);
-    addEventListener('error', function () { again('没打开，再试一次。', 'That did not open. Try again.'); });
-  })();
-</script>
+<!--boot-->
 
 <!-- 整块画面：手机锁着竖屏时它自己转 90 度（src/ui/rotate.ts）。大厅、顶上那一条、结算、各张纸都是 src/ui/ 里造的，放在这里面 -->
 <div id="frame">
   <canvas id="stage" aria-label="游戏画面" data-en-label="Game screen"></canvas>
   <!-- 房主自己手指底下的键（倒数和玩的时候） -->
   <div class="touch" id="touch" hidden></div>
-  <div class="count" id="countdown" hidden><span class="n" id="countNum">3</span><b id="countLevel"></b><div class="goals" id="countGoals" hidden></div></div>
+  <div class="count" id="countdown" hidden><span class="n" id="countNum">3</span><b id="countLevel"></b><p id="countTeach"></p><div class="goals" id="countGoals" hidden></div></div>
   <div class="banner" id="banner" aria-live="polite"></div>
   <!-- 观众（11-26）：盖在画面上的那一层、往上飘的起哄、观众条（押谁先掉）、投票 -->
   <div class="crowd-fx" id="crowdFx" aria-hidden="true"></div>

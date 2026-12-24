@@ -1,12 +1,12 @@
 // How the goods get to the buyer: every pickup point, delivery area and way by post, with their terms,
 // in the sheet the pickup slip opens (Slip.tsx); and home's choice of a day, an area and a way.
 import type { DeliveryRule, PickupPoint } from "../../engine/types";
-import { cloneElement } from "preact";
-import { createPortal } from "preact/compat";
+
 import { getLang, pickupDayLabel, shortWeekday, slotDayWords, slotWords, t } from "../i18n";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { vancouverDay } from "../../engine/time";
 import { Good } from "./Good";
+import { onBody } from "./onbody";
 import { areas, isArea, pickupMatch, type PickupWindow, type PickupFilter, type PickupMatch } from "../../engine/areas";
 import { clockOf, momentText, pickupDays } from "../../engine/slots";
 import { STORE_CLOSES } from "../../engine/offer";
@@ -41,6 +41,7 @@ export function HowSheet({ points, rules, onClose }: { points: PickupPoint[]; ru
                 <strong>{point.name}</strong>
                 {point.address && <Lines text={point.address} class="hint" />}
                 {point.hours && <span class="hint">{point.hours}</span>}
+                {point.exact && <span class="hint">{t("doorLater")}</span>}
               </li>
             ))}
           </ul>
@@ -217,8 +218,9 @@ export function DayStrip({ filter, change, open, setOpen, free }: PickupProps & 
         {days.map((day) => {
           const { top, date } = slotDayWords(day, vancouverDay(now));
           return (
-            <button key={day} type="button" class={free.has(day) ? "when-day when-free" : "when-day"} aria-pressed={filter.day === day} aria-label={`${top} ${date}`} onClick={() => pick(filter.day === day ? undefined : day)}>
-              <span class="when-week">{top}</span>
+            <button key={day} type="button" class={free.has(day) ? "when-day when-free" : "when-day"} aria-pressed={filter.day === day} aria-label={`${top} ${Number(day.slice(8))} · ${date}`} onClick={() => pick(filter.day === day ? undefined : day)}>
+              {/* (what's read begins with what's seen: so a voice can ask for it too) */}
+              <span class="when-week">{top}</span>{" "}
               <strong class="when-n">{Number(day.slice(8))}</strong>
             </button>
           );
@@ -241,7 +243,7 @@ export function PickupSheet({ filter, change, choices, open, setOpen }: PickupPr
     change(next);
     setOpen(null);
   }
-  return createPortal(
+  return onBody(
     <Sheet title={fields[open].title} onClose={() => setOpen(null)}>
       <ul class="mine">
         {options.map(({ value, label }) => {
@@ -256,7 +258,7 @@ export function PickupSheet({ filter, change, choices, open, setOpen }: PickupPr
           );
         })}
       </ul>
-    </Sheet>, document.body,
+    </Sheet>,
   );
 }
 
@@ -297,15 +299,15 @@ export function matchesFor(windows: Record<string, PickupWindow> | undefined, fi
 
 /** Keep the original good-cell, including its price, offer badges and cart controls. */
 export function TimedGood({ pickup, filtered, ...props }: Parameters<typeof Good>[0] & { pickup?: PickupMatch; filtered: boolean }) {
-  const cell = Good(props);
-  if (!pickup) return cell;
+  if (!pickup) return Good(props);
   const { closesAt } = pickup;
   const now = Date.now();
   const soon = closesAt > now && closesAt - now <= 86_400_000;
   const day = slotDayWords(vancouverDay(closesAt), vancouverDay(now)).top;
   // (its first time free, in a few words; where the shop sets none, nothing: the good's own page says to ask)
-  return cloneElement(cell, {}, cell.props.children,
-    pickup.slot && <p class="hint good-when">{t("pickupAt", { when: `${shortWeekday(vancouverDay(pickup.slot.at))} ${clockOf(pickup.slot.at)}` })}</p>,
-    soon && <p class="hint good-when">{t("orderBefore", { when: `${day} ${clockOf(closesAt)}` })}</p>,
-  );
+  const when = [
+    pickup.slot && t("pickupAt", { when: `${shortWeekday(vancouverDay(pickup.slot.at))} ${clockOf(pickup.slot.at)}` }),
+    soon && t("orderBefore", { when: `${day} ${clockOf(closesAt)}` }),
+  ].filter((line): line is string => !!line);
+  return Good({ ...props, when });
 }

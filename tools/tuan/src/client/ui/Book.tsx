@@ -15,18 +15,22 @@ import { BASE } from "../../base";
 import { bookingClock, bookingDays, bookingPrice, BOOKINGS_PER_PHONE, dayNow, dayOf, lengthsOf, roomOf, startTimes, usualLength, type BookingPlan, type Held } from "../../engine/booking";
 import { TAIL_RE, phoneDigits, phoneText } from "../../engine/phone";
 import { clockOf } from "../../engine/slots";
+import { whereTo } from "../../engine/place";
 import { vancouverDay } from "../../engine/time";
-import { ApiFail, booted, bookingIcsUrl, bookingTail, changeBooking, getBook, getBooking, newKey, placeBooking, rememberBooking, savedMe, saveMe } from "../api";
-import { getLang, inWeChat, slotDayWords, t, type Key } from "../i18n";
+import { ApiFail, booted, bookingTail, getBook, getBooking, newKey, savedMe, saveMe } from "../api";
+import { bookingIcsUrl, changeBooking, placeBooking, rememberBooking, reviewBooking, sendBookingShot } from "../api-book";
+import { came } from "../came";
+import { getLang, slotDayWords, t, type Key } from "../i18n";
 import { lookHref } from "../look";
 import { go, replaceAddress } from "../nav";
-import { longText, priceLine, unitCount, useClock, whenIn } from "./BookCard";
-import { brandStyle, Ghosts, IconBack, IconCalendar, IconCheck, IconPin, IconPlus, initial, LangSwitch, Lines, money, Reach, Sheet, Toast, TopBar, Translated, useLang, useTitle } from "./common";
+import { longText, priceLine, unitCount, useClock, WaitHere, whenIn } from "./BookCard";
+import { brandStyle, Ghosts, IconBack, IconCheck, IconPin, IconPlus, initial, LangSwitch, Lines, money, Reach, Rests, Sheet, Toast, TopBar, Translated, useLang, useTitle, useWide } from "./common";
 import { confetti } from "./confetti";
 import { tick as felt } from "./haptic";
 import { PushToggle } from "./push";
-import { QrCode, Stamp, TicketHead } from "./Ticket";
-import { dayState, DayStrip, dayWord, LongStepper, PeopleStepper, Times } from "./Times";
+import { ReviewForm } from "./ReviewForm";
+import { Door, QrCode, Stamp, ThereAndThen, TicketHead } from "./Ticket";
+import { billText, DayPrices, dayState, DayStrip, dayWord, LongStepper, PeopleStepper, Times } from "./Times";
 
 const DAY_MINUTES = 24 * 60;
 
@@ -100,7 +104,7 @@ export function BookView({ slug, query }: { slug: string; query: URLSearchParams
   }, [slug]);
   if (!page || (change && tail && !was))
     return (
-      <div class="page page-grouped" data-waiting={trouble ? undefined : ""}>
+      <div class="page page-grouped page-room page-mid" data-waiting={trouble ? undefined : ""}>
         <TopBar />
         {trouble ? (
           <div class="empty">
@@ -137,6 +141,7 @@ function Sheetful({ page, was, tail, asked, onAgain }: { page: BookPage; was: Bo
   const [problems, setProblems] = useState<{ time?: string; name?: string; phone?: string; form?: string }>({});
   const [tries, setTries] = useState(0);
   const [busy, setBusy] = useState(false);
+  const wide = useWide();
   const form = useRef<HTMLFormElement>(null);
 
   const days = useMemo(() => bookingDays(plan, now), [plan, dayNow(plan, now)]);
@@ -156,7 +161,11 @@ function Sheetful({ page, was, tail, asked, onAgain }: { page: BookPage; was: Bo
     return null;
   }, [free, picked.day, picked.minutes, kind, held]);
   const states = useMemo(() => new Map(days.map((one) => [one.day, dayState(plan, kind, one.day, picked.minutes, held, now)])), [days, kind, picked.minutes, held, now]);
-  const price = bookingPrice(kind, picked.minutes);
+  // (分时段价格, T90: what it comes to is known once there's a time)
+  const priceOf = (at: number) => bookingPrice(kind, at, picked.minutes, plan);
+  const price = time ? priceOf(time.at) : kind.rates ? null : priceOf(now);
+  /** 排队等位 (T85): how the line for this kind stands, where there's one to join. */
+  const waits = page.line?.find((one) => one.kind === kind.id && !one.free);
 
   const set = (next: Partial<Picked>) => {
     felt();
@@ -210,8 +219,30 @@ function Sheetful({ page, was, tail, asked, onAgain }: { page: BookPage; was: Bo
 
   const today = vancouverDay(now);
   const when = time ? `${dayWord(picked.day, vancouverDay(time.at), today)} ${bookingClock(time.at, time.end)}` : "";
+  // (on a computer it's under what the booking comes to, beside the rest: T99)
+  const foot = (
+    <>
+      {problems.form && (
+        <p class="problem center" role="alert">
+          {problems.form}
+        </p>
+      )}
+
+      <div class="dock">
+        {time && (
+          <p class="dock-when">
+            <strong>{when}</strong>
+            <span>{kind.name}</span>
+          </p>
+        )}
+        <button type="submit" class="btn btn-primary btn-block" disabled={busy} aria-busy={busy}>
+          {busy ? t("placing") : !time ? t("bookPick") : was ? t("bookMoveSubmit") : price !== null ? t("bookSubmitPay", { m: money(price) }) : t("bookSubmit")}
+        </button>
+      </div>
+    </>
+  );
   return (
-    <form class="page page-with-dock page-grouped" onSubmit={submit} noValidate ref={form}>
+    <form class="page page-with-dock page-grouped page-room page-form" onSubmit={submit} noValidate ref={form}>
       <header class="bar">
         <a class="bar-back" href={was ? `${BASE}/b/${was.booking.code}` : `${BASE}/s/${shop.slug}`} data-back="">
           <IconBack />
@@ -221,6 +252,7 @@ function Sheetful({ page, was, tail, asked, onAgain }: { page: BookPage; was: Bo
         <LangSwitch />
       </header>
 
+      <Rests away={shop.away} now={page.now} />
       <div class="checkout-ticket" style={brandStyle(shop.look.color)}>
         <div class="ticket-head">
           <TicketHead name={shop.name} logo={shop.look.logo} />
@@ -259,6 +291,7 @@ function Sheetful({ page, was, tail, asked, onAgain }: { page: BookPage; was: Bo
             {t("bookWhen")}
           </Step>
           <DayStrip days={days.map((one) => one.day)} day={picked.day} today={today} stateOf={(day) => states.get(day) ?? null} onPick={(day) => set({ day, at: null })} />
+          <DayPrices plan={plan} kind={kind} day={picked.day} />
           <LongStepper plan={plan} kind={kind} minutes={picked.minutes} onPick={(minutes) => set({ minutes })} />
           {states.get(picked.day) === "shut" ? (
             <p class="hint">{t("bookDayShut")}</p>
@@ -274,8 +307,10 @@ function Sheetful({ page, was, tail, asked, onAgain }: { page: BookPage; was: Bo
               )}
             </div>
           ) : (
-            <Times times={times} day={picked.day} count={roomOf(plan, kind).count} at={picked.at} onPick={(at) => set({ at })} />
+            <Times times={times} day={picked.day} count={roomOf(plan, kind).count} at={picked.at} priceOf={kind.rates && priceOf} onPick={(at) => set({ at })} />
           )}
+          {/* (at the door, or on the way: they needn't pick a time at all) */}
+          {!was && waits && picked.day === dayNow(plan, now) && <WaitHere slug={shop.slug} plan={plan} waits={[waits]} />}
           {atMost !== null && picked.at !== null && (
             <div class="book-atmost" role="status">
               <p>{t("bookAtMost", { time: clockOf(picked.at), long: longText(atMost) })}</p>
@@ -366,31 +401,18 @@ function Sheetful({ page, was, tail, asked, onAgain }: { page: BookPage; was: Bo
               <span>{plan.address}</span>
             </p>
           )}
+          {plan.exact && <p class="hint">{t(plan.ask ? "doorLater" : "doorAtOnce")}</p>}
           <p class="hint">{price !== null ? t("bookPay", { m: money(price) }) : t("bookPayThere")}</p>
+          {kind.price !== null && kind.minutes === null && billText(plan) && <p class="hint">{t("bookBilled", { rule: billText(plan) })}</p>}
           {plan.hold > 0 && <p class="hint">{t("bookHold", { n: plan.hold })}</p>}
           {plan.ask && <p class="hint">{t("bookAsks")}</p>}
           {plan.note && <Lines class="hint" text={plan.note} />}
-          <Translated of={[page.shop.name, plan.address, plan.note, ...plan.kinds.flatMap((one) => [one.name, one.note])]} />
+          <Translated of={[page.shop.name, page.shop.away?.say, plan.address, plan.note, ...plan.kinds.flatMap((one) => [one.name, one.note])]} />
+          {wide && foot}
         </section>
       </div>
 
-      {problems.form && (
-        <p class="problem center" role="alert">
-          {problems.form}
-        </p>
-      )}
-
-      <div class="dock">
-        {time && (
-          <p class="dock-when">
-            <strong>{when}</strong>
-            <span>{kind.name}</span>
-          </p>
-        )}
-        <button type="submit" class="btn btn-primary btn-block" disabled={busy} aria-busy={busy}>
-          {busy ? t("placing") : !time ? t("bookPick") : was ? t("bookMoveSubmit") : price !== null ? t("bookSubmitPay", { m: money(price) }) : t("bookSubmit")}
-        </button>
-      </div>
+      {!wide && foot}
     </form>
   );
 }
@@ -399,19 +421,17 @@ function Sheetful({ page, was, tail, asked, onAgain }: { page: BookPage; was: Bo
 
 const LIVE_MS = 20_000;
 
-/** How long there is still to go: "2 小时 10 分", "3 天"; nothing once it has come. */
-function untilText(ms: number): string {
-  const minutes = Math.ceil(ms / 60_000);
+/** How long there is still to go, as somebody would say it: "25 分钟", "2 小时 10 分", "9 小时", and from a day on by the calendar, "2 天". */
+function untilText(now: number, at: number): string {
+  const minutes = Math.ceil((at - now) / 60_000);
   if (minutes < 60) return t("longMinutes", { n: Math.max(1, minutes) });
-  if (minutes < 48 * 60) {
-    const hours = Math.floor(minutes / 60);
-    const rest = minutes % 60;
-    return rest ? `${t("longHours", { n: hours })} ${t("longMinutes", { n: rest })}` : t("longHours", { n: hours });
-  }
-  return t("bkDays", { n: Math.round(minutes / DAY_MINUTES) });
+  if (minutes >= DAY_MINUTES) return t("bkDays", { n: Math.max(1, Math.round((Date.parse(vancouverDay(at)) - Date.parse(vancouverDay(now))) / 86_400_000)) });
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest && hours < 6 ? `${t("longHours", { n: hours })} ${t("longMinutes", { n: rest })}` : t("longHours", { n: hours });
 }
 
-export function BookingView({ code, fresh, moved }: { code: string; fresh: boolean; moved: boolean }) {
+export function BookingView({ code, fresh, moved, asked = false }: { code: string; fresh: boolean; moved: boolean; /** from 评价提醒 */ asked?: boolean }) {
   useLang();
   const [tail, setTail] = useState(bookingTail(code) ?? "");
   const [typed, setTyped] = useState("");
@@ -438,7 +458,7 @@ export function BookingView({ code, fresh, moved }: { code: string; fresh: boole
     setBusy(false);
   }
   useLayoutEffect(() => {
-    if (fresh || moved) replaceAddress(location.pathname);
+    if (fresh || moved || asked) replaceAddress(location.pathname);
     if (tail) void open(tail);
     if (moved) setToast(t("bkMoved"));
   }, []);
@@ -486,7 +506,7 @@ export function BookingView({ code, fresh, moved }: { code: string; fresh: boole
 
   if (!page)
     return (
-      <div class="page page-grouped" data-waiting={tail && !problem ? "" : undefined}>
+      <div class="page page-grouped page-room page-mid" data-waiting={tail && !problem ? "" : undefined}>
         <TopBar />
         {tail && !problem ? (
           <Ghosts kind="list" />
@@ -501,7 +521,7 @@ export function BookingView({ code, fresh, moved }: { code: string; fresh: boole
           >
             <h1 class="panel-title">{t("bkTailTitle", { code })}</h1>
             <label class="field">
-              <span class="field-label">{t("tailLabel")}</span>
+              <span class="field-label">{t("bkTailLabel")}</span>
               <input type="text" name="tail" inputMode="numeric" pattern="[0-9]*" maxLength={4} autocomplete="off" class="code-input" value={typed} aria-invalid={problem ? "true" : undefined} onInput={(event) => setTyped(event.currentTarget.value.replace(/\D/g, "").slice(0, 4))} />
             </label>
             {problem && (
@@ -522,7 +542,7 @@ export function BookingView({ code, fresh, moved }: { code: string; fresh: boole
   const over = gone || booking.status === "done" || booking.status === "noshow";
   const coming = booking.status === "new" || booking.status === "confirmed";
   const title: Key = gone ? "bkStageGone" : booking.status === "new" ? "bkStageWait" : booking.status === "here" ? "bkStageHere" : booking.status === "done" ? "bkStageDone" : booking.status === "noshow" ? "bkStageMissed" : "bkStageOk";
-  const line = gone ? (booking.byShop ? t("bkByShop") : "") : booking.status === "new" ? t("bkWaitLine") : booking.status === "confirmed" ? (now < booking.at ? t("bkIn", { time: untilText(booking.at - now) }) : t("bkNow")) : "";
+  const line = gone ? (booking.byShop ? t("bkByShop") : "") : booking.status === "new" ? t("bkWaitLine") : booking.status === "confirmed" ? (now < booking.at ? t("bkIn", { time: untilText(now, booking.at) }) : t("bkNow")) : "";
   const { top, date } = slotDayWords(vancouverDay(booking.at), vancouverDay(now));
   const people = booking.people > 1 ? t("bookPeopleN", { n: booking.people }) : booking.people === 1 ? t("bookPeopleOne") : "";
   const again = `${BASE}/s/${shop.slug}/book?kind=${booking.kind}`;
@@ -536,7 +556,7 @@ export function BookingView({ code, fresh, moved }: { code: string; fresh: boole
           </a>
         </div>
       )}
-      <div class="page page-grouped">
+      <div class="page page-grouped page-room page-mid">
         <TopBar />
         <section class="hero receipt-head">
           {fresh && !over && (
@@ -575,6 +595,7 @@ export function BookingView({ code, fresh, moved }: { code: string; fresh: boole
                   {page.address && <p class="ticket-address">{page.address}</p>}
                 </div>
               </div>
+              <Door door={page.door} place={whereTo(page.door, page.address) || page.address} soon="doorSoon" />
             </div>
             <div class="ticket-foot">
               {coming && (
@@ -595,22 +616,28 @@ export function BookingView({ code, fresh, moved }: { code: string; fresh: boole
           </section>
         </div>
 
+        {/* (T100) it's over: how it was */}
+        <ReviewForm
+          mine={page.review ?? null}
+          may={page.mayReview === true}
+          ask="reviewAskVisit"
+          asked={asked}
+          send={async (review) => {
+            const got = await reviewBooking(code, tail, review);
+            setPage(got);
+            rememberBooking(got);
+          }}
+          photo={(large, small, medium) => sendBookingShot(code, tail, large, small, medium)}
+        />
+
+        {/* (桌码, T91: they're there, and their table has a page of its own) */}
+        {page.table && (
+          <a class="btn btn-primary btn-block" href={`${BASE}/s/${shop.slug}/${page.table}`}>
+            {t("bkTable")}
+          </a>
+        )}
         {coming && (
-          <div class="book-acts">
-            {/* (WeChat's own browser can't take a calendar file) */}
-            {!inWeChat() && (
-              <a class="btn btn-quiet" href={bookingIcsUrl(shop.slug, booking, getLang())}>
-                <IconCalendar />
-                {t("opensCalendar")}
-              </a>
-            )}
-            {page.address && (
-              <a class="btn btn-quiet" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(page.address)}`} target="_blank" rel="noopener noreferrer">
-                <IconPin size={18} />
-                {t("bkWay")}
-              </a>
-            )}
-          </div>
+          <ThereAndThen place={page.door ? "" : whereTo(page.address) || page.address} ics={bookingIcsUrl(shop.slug, booking, getLang())} />
         )}
         {live && !shop.demo && <PushToggle where={{ kind: "booking", code: booking.code, tail }} label={t("pushMe")} say={setToast} />}
 
@@ -687,3 +714,5 @@ export function BookingView({ code, fresh, moved }: { code: string; fresh: boole
     </>
   );
 }
+
+came("book", { BookView, BookingView });

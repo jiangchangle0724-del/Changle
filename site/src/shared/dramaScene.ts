@@ -49,15 +49,16 @@ export type SceneDraft = {
 const CJK = /[㐀-鿿豈-﫿]/;
 const LATIN = /[A-Za-z]/;
 
-function both(x: unknown, max: number): T {
+/** One text in both languages, `max` long at most (English says the same in about twice the letters); given once, it's used for both. */
+export function both(x: unknown, max: number): T {
+  const cut = (y: unknown) => clean(y, typeof y === "string" && !CJK.test(y) ? max * 2 : max);
   if (x && typeof x === "object") {
     const o = x as { zh?: unknown; en?: unknown };
-    const zh = clean(o.zh, max);
-    // (written twice: English says the same in about twice the letters)
+    const zh = cut(o.zh);
     const en = clean(o.en, max * 2);
-    return { zh: zh || en.slice(0, max), en: en || zh };
+    return { zh: zh || en, en: en || zh };
   }
-  const s = clean(x, max);
+  const s = cut(x);
   return { zh: s, en: s };
 }
 

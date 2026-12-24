@@ -36,6 +36,10 @@ export interface HomeModel {
   busy?: boolean;
   /** 电视上：键盘能不能加入、加入了没有。 */
   keyboard?: boolean;
+  /** 这是一台有鼠标、多半也有键盘的电脑：还没人来的时候，大键就是「用键盘玩」。 */
+  keys?: boolean;
+  /** 平板这样的触屏大屏：还没人来的时候，大键就是「就在这台上玩」（换成手机那种玩法，摇杆在屏幕上）。 */
+  here?: boolean;
   /** 手机锁着竖屏、画面自己转过来了（rotate.ts）：给一个转回去的键。 */
   turned?: boolean;
 }
@@ -52,6 +56,7 @@ export interface HomeActions {
   /** 手指在场景上：往那儿伸手；null 是放开了。 */
   reach(at: { x: number; y: number } | null): void;
   keyboard?(): void;
+  here?(): void;
   turn?(): void;
   /** 联机桌：回到桌上。ends：这一按会结束大家的这局（主机），要按两下。 */
   table?: { go(): void; ends: boolean };
@@ -66,10 +71,12 @@ export interface Home {
 }
 
 /** 开始键上写什么、按了做什么。人数不对的时候不是一个灰键，而是告诉人差什么、一按就去办。 */
-export function startOf(m: Menu, o: { offline?: boolean | 'host'; busy?: boolean; tv?: boolean } = {}): { text: string; act: 'start' | 'invite' | 'multi' | null; ic: IconName | null } {
+export function startOf(m: Menu, o: { offline?: boolean | 'host'; busy?: boolean; tv?: boolean; keys?: boolean; here?: boolean } = {}): { text: string; act: 'start' | 'invite' | 'multi' | 'keys' | 'here' | null; ic: IconName | null } {
   if (o.offline) return { text: o.offline === 'host' ? tr('等房主回来…', 'Waiting for the host…') : tr('正在重连…', 'Reconnecting…'), act: null, ic: null };
   if (m.side === 'solo' && m.players > 1) return { text: tr('人多了，换成多人', 'Switch to Multiplayer'), act: 'multi', ic: 'users' };
   if (m.players < m.min) {
+    if (o.keys && !m.players) return { text: tr('用键盘玩', 'Play with the keyboard'), act: 'keys', ic: 'keyboard' };
+    if (o.here && !m.players) return { text: tr('就在这台上玩', 'Play on this screen'), act: 'here', ic: 'play' };
     if (o.tv && !m.players) return { text: tr('等人扫码进来', 'Waiting for players'), act: null, ic: null };
     const k = m.min - m.players;
     return { text: tr(`还差 ${k} 个人`, `${k} more to start`), act: 'invite', ic: 'invite' };
@@ -111,6 +118,21 @@ export function mountHome(parent: HTMLElement, kind: HomeKind, act: HomeActions)
     (b.querySelector('.lb') as HTMLElement).textContent = text;
     b.setAttribute('aria-label', more || text);
   };
+  // 回大厅：changle.ca 的首页，和站里每个游戏、每个工具左上角的是同一个（site/src/ui/HallButton.tsx，Steve 2026-12-22）。
+  // 从一张桌子来的，这里是「回桌上」。房间里还有别人的时候，第一下只变红，免得一碰就把大家丢下
+  const hall = tool('home', () => goHome(), 'hallBtn');
+  hall.hidden = !!act.table;
+  let sure: ReturnType<typeof setTimeout> | null = null;
+  const goHome = (): void => {
+    if (sure || (last?.people.length ?? 0) < 2) return location.assign('/');
+    hall.classList.add('armed');
+    label(hall, tr('再按一下', 'Tap again'));
+    sure = setTimeout(() => {
+      sure = null;
+      hall.classList.remove('armed');
+      label(hall, tr('大厅', 'Home'), tr('回大厅', "Back to changle.ca's home page"));
+    }, 3000);
+  };
   // 回到桌上：主机按了是大家一起结束，第一下只变红
   const back = tool('exit', () => leave(), 'tableBtn');
   back.hidden = !act.table;
@@ -126,7 +148,7 @@ export function mountHome(parent: HTMLElement, kind: HomeKind, act: HomeActions)
       label(back, tr('回桌上', 'Table'));
     }, 3000);
   };
-  const tools = h('nav', { class: 'tools' }, back, turn, daily, gacha, ...(kind === 'tv' ? [] : [trophies]), settings);
+  const tools = h('nav', { class: 'tools' }, hall, back, turn, daily, gacha, ...(kind === 'tv' ? [] : [trophies]), settings);
 
   const scene = h('div', { class: 'scene', aria: { hidden: 'true' } });
   let finger: number | null = null;
@@ -170,6 +192,8 @@ export function mountHome(parent: HTMLElement, kind: HomeKind, act: HomeActions)
     if (startAct === 'start') act.start();
     else if (startAct === 'invite') act.invite();
     else if (startAct === 'multi') act.cmd({ do: 'side', side: 'multi' });
+    else if (startAct === 'keys') act.keyboard?.();
+    else if (startAct === 'here') act.here?.();
   });
   const why = h('p', { class: 'why', id: 'lobbyLine' });
   const deck = h('div', { class: 'deck' }, h('div', { class: 'level-row' }, prev, card, next), h('div', { class: 'go' }, start), why, ...(kind === 'tv' ? [kb] : []));
@@ -207,6 +231,7 @@ export function mountHome(parent: HTMLElement, kind: HomeKind, act: HomeActions)
       label(trophies, tr('成就', 'Awards'));
       label(chat, tr('表情', 'Emotes'));
       label(back, tr('回桌上', 'Table'), act.table?.ends ? tr('结束这局，回到桌上', 'End this game, back to the table') : tr('回到桌上', 'Back to the table'));
+      label(hall, tr('大厅', 'Home'), tr('回大厅', "Back to changle.ca's home page"));
       label(turn, tr('转回竖着', 'Upright'), tr('把画面转回竖着的', 'Turn the picture upright again'));
     });
     when('daily', menu.daily?.on, () => label(daily, menu.daily?.on ? tr('今日排行', 'Today') : tr('每日一关', 'Daily'), menu.daily?.on ? tr('今天的排行榜', "Today's board") : tr('每日一关', 'Daily level')));
@@ -214,7 +239,7 @@ export function mountHome(parent: HTMLElement, kind: HomeKind, act: HomeActions)
     gacha.hidden = !g || g.left === 0;
     when('gacha', g, () => {
       if (!g) return;
-      label(gacha, tr('扭蛋机', 'Prizes'), tr(`红包扭蛋机：攒了 ${g.coins} 个红包，扭一个要 ${g.price} 个`, `Prize machine: ${g.coins} red envelopes, one spin costs ${g.price}`));
+      label(gacha, tr('扭蛋机', 'Prizes'), tr(`红包扭蛋机：攒了 ${g.coins} 个红包，扭一个要 ${g.price} 个`, `Prizes: ${g.coins} red envelopes, one spin costs ${g.price}`));
       const disc = gacha.querySelector('.disc') as HTMLElement;
       disc.classList.toggle('sun', g.coins >= g.price);
       disc.replaceChildren(icon('gift'), ...(g.coins ? [h('span', { class: 'badge', text: String(g.coins) })] : []));
@@ -225,7 +250,7 @@ export function mountHome(parent: HTMLElement, kind: HomeKind, act: HomeActions)
     when('me', mine, () => {
       if (!mine) return;
       (me.querySelector('.disc') as HTMLElement).replaceChildren(avatar(mine.look, mine.color, 58), h('span', { class: 'pen' }, icon('shirt')));
-      label(me, tr('换装', 'Dress up'), tr('换个样子', 'Dress up'));
+      label(me, tr('换装', 'Dress up'));
     });
     bag.hidden = !m.item;
     when('bag', m.item, () => {
@@ -236,6 +261,8 @@ export function mountHome(parent: HTMLElement, kind: HomeKind, act: HomeActions)
     const others = m.people.filter((p) => !p.me);
     chat.hidden = !others.length;
     turn.hidden = !m.turned;
+    // 别人有几个：横着的窄屏照它收（home.css）
+    party.dataset.n = String(others.length);
     when('seats', m.people, () =>
       seats.replaceChildren(
         ...others.map((p) => {
@@ -248,7 +275,7 @@ export function mountHome(parent: HTMLElement, kind: HomeKind, act: HomeActions)
     const full = m.people.length >= MAX_SEATS;
     invite.hidden = kind === 'tv' || full;
     when('invite', [others.length], () => invite.replaceChildren(icon('invite'), others.length ? tr('邀请', 'Invite') : tr('邀请朋友', 'Invite friends')));
-    kb.hidden = kind !== 'tv' || m.keyboard === undefined;
+    kb.hidden = kind !== 'tv' || m.keyboard === undefined || (!!m.keys && !menu.players);
     when('kb', m.keyboard, () => kb.replaceChildren(icon('keyboard'), m.keyboard ? tr('键盘退出', 'Keyboard: leave') : tr('键盘也能玩', 'Play with keyboard')));
 
     when('card', [menu.level, menu.side, menu.mode, menu.tier, menu.holiday, menu.teams, menu.daily?.on, menu.custom?.on], () => {
@@ -263,7 +290,8 @@ export function mountHome(parent: HTMLElement, kind: HomeKind, act: HomeActions)
         h('span', { class: 'tx' }, h('span', { class: 'what', text: whatText(menu) }), h('span', { class: 'nm', id: 'levelName', text: pickLang(l.name) }), starsRow(l.stars), h('span', { class: 'teach', text: pickLang(l.teach) })),
         icon('right'),
       );
-      card.setAttribute('aria-label', tr(`${whatText(menu)}，${pickLang(l.name)}。点一下换关`, `${whatText(menu)}, ${pickLang(l.name)}. Tap to change`));
+      // 念出来的就是卡片上写的字（对着手机说「点茶布起步」才点得到），后面补一句干什么
+      card.setAttribute('aria-description', tr('点一下换关', 'Tap to change the level'));
       prev.disabled = l.n <= 1;
       next.disabled = l.n >= l.of;
     });
@@ -271,7 +299,7 @@ export function mountHome(parent: HTMLElement, kind: HomeKind, act: HomeActions)
     // 手机上点卡片进地图就行，左右两个键只会把关名挤断
     prev.hidden = next.hidden = alone || kind !== 'tv';
 
-    const s = startOf(menu, { ...(m.offline ? { offline: m.offline } : {}), ...(m.busy ? { busy: true } : {}), tv: kind === 'tv' });
+    const s = startOf(menu, { ...(m.offline ? { offline: m.offline } : {}), ...(m.busy ? { busy: true } : {}), tv: kind === 'tv', keys: !!m.keys && m.keyboard === false, here: !!m.here });
     startAct = s.act;
     start.disabled = !s.act;
     when('start', s, () => {
@@ -282,6 +310,10 @@ export function mountHome(parent: HTMLElement, kind: HomeKind, act: HomeActions)
     const line =
       kind === 'tv' && lost.length
         ? tr(`${lost.join('、')} 掉线了，等他回来`, `${lost.join(', ')} dropped out. Waiting for them`)
+        : s.act === 'keys' || s.act === 'here'
+        ? tr('或者用手机扫码，几个人一起玩', 'Or scan the code with your phones to play together')
+        : kind === 'tv' && m.keyboard && menu.players === 1
+        ? tr('按回车也能开始', 'Or press Enter')
         : kind === 'tv' && menu.players
         ? tr(`${menu.players} 个人到了，谁的手机上按「开始」都行`, `${menu.players} in. Anyone can press Start on their phone`)
         : kind !== 'tv' && menu.players > 1 && s.act === 'start'

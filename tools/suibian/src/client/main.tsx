@@ -1,6 +1,7 @@
 // Entry point, under /eat on changle.ca: /eat/ (home), /eat/r/1234 (a phone at table 1234),
 // /eat/r/1234/rate (after the meal).
 import { render } from "preact";
+import { atTheDoor, shutLast, signedIn } from "../../../../site/src/lib/door";
 import { BASE } from "../base";
 import { opening } from "./draft";
 import { setLang, t } from "./i18n";
@@ -41,6 +42,9 @@ function Shell({ children }: { children: preact.ComponentChildren }) {
   );
 }
 
+/** Where signing in at the door comes back to: the front page, with the day and time 约时间's link brought. */
+const front = () => `${BASE}/${location.search}`;
+
 /** The address the page was last drawn for. */
 let routed = "";
 
@@ -51,7 +55,7 @@ function route() {
   const path = location.pathname.startsWith(BASE) ? location.pathname.slice(BASE.length) || "/" : location.pathname;
   const table = path.match(/^\/r\/(\d{4})\/?$/);
   const rate = path.match(/^\/r\/(\d{4})\/rate\/?$/);
-  if (table?.[1] !== opening.code) opening.code = "";
+  if (table?.[1] !== opening.code) Object.assign(opening, { code: "", openOnly: false, cant: "" });
   if (table) {
     const { cid, key } = identity();
     update({ view: null, fatal: null, status: "connecting" });
@@ -69,6 +73,7 @@ function route() {
   update({ view: null, fatal: null, status: "idle" });
   document.title = "随便 · Whatever's Fine";
   const home = () => go("/");
+  if (!rate) void atTheDoor("eat", front());
   render(<Shell>{rate ? <Rate code={rate[1]} home={home} /> : <Home go={go} />}</Shell>, root);
 }
 
@@ -79,5 +84,12 @@ history.scrollRestoration = "manual";
 window.addEventListener("popstate", () => {
   if (location.pathname !== routed) route();
 });
-route();
-document.getElementById("boot")?.remove();
+const start = () => {
+  route();
+  document.getElementById("boot")?.remove();
+};
+// The door (进门先登录, which the owner shuts in changle.ca's back office): with nobody signed in on this
+// phone the front page may have to wait for a sign-in, so the opening screen stays up till that's known.
+// A phone that found it open last time doesn't wait, and a table's link never does.
+if (location.pathname.replace(/\/$/, "") !== BASE || signedIn() || shutLast("eat") === false) start();
+else void atTheDoor("eat", front()).then((gone) => gone || start());

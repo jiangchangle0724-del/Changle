@@ -1,6 +1,6 @@
 // Where the events come from, and how each is fetched and read, part by part (a page of a listing).
 // Adding a source: an entry here, a parser in src/parsers/, a saved response in tests/fixtures/.
-import { parseBiblioCommons, lastStartMs, type BcPage } from "./parsers/bibliocommons";
+import { feedParts, feedReaches, isLibraryFeed, moreAfter, parseLibraryFeed } from "./parsers/bibliocommons";
 import { parseBpl, type BplFeed } from "./parsers/bpl";
 import { parseIcal } from "./parsers/ical";
 import { isLwPage, parseLiveWhale } from "./parsers/livewhale";
@@ -14,13 +14,15 @@ import { isCareer } from "./career";
 import { parseCivicPlus } from "./parsers/civicplus";
 import { readCapped } from "./body";
 import { parseSidearm } from "./parsers/sidearm";
-import { followedGroups, followedVenues, MEETUP_GROUPS } from "./follows";
+import { followedGroups, followedOrganizers, learnOrganizers, MEETUP_GROUPS } from "./follows";
 import { readPosts } from "./aiRead";
 import { parseTicketmaster, type TmPage } from "./parsers/ticketmaster";
 import { parseHarbour } from "./parsers/harbour";
 import { parseCivic, parseSquarespaceEvents, parseViff } from "./parsers/venues";
-import { resolveArea } from "./area";
+import { here, resolveArea } from "./area";
+import { DAYS_ONLY_LISTS, SITE_LISTS } from "./lists";
 import { addDays, fromVan, vanIso, vanParts } from "./time";
+import { calm } from "./title";
 import type { Category, NormalizedEvent, Place, Source } from "./types";
 
 export interface Window {
@@ -32,9 +34,13 @@ export interface Window {
 export interface Parsed {
   events: NormalizedEvent[];
   more: boolean;
+  /** Of a list read by its key (`keys`): what to add to its address to ask for its next page. */
+  again?: string;
   /** For the day's log (what the AI read: src/aiRead.ts). */
   note?: string;
 }
+
+export { here };
 
 /** What a source's request needs from the Worker's settings: its key, if it has one. */
 export type RequestEnv = Pick<Env, "TICKETMASTER_KEY" | "EVENTBRITE_TOKEN">;
@@ -50,6 +56,11 @@ export interface SourceDef extends Source {
   /** What the day's log says when `keys` has nothing to read (default "nothing to read"). */
   noKeys?: string;
   /**
+   * How many of its lists (`keys`), or of its pages, one part reads side by side (default 1): short
+   * ones, to save the run's steps. `request` and `parse` are then given the page's own number.
+   */
+  perStep?: number;
+  /**
    * Read one part. `more`: there's a next part worth fetching. (May be async: HTMLRewriter is, and
    * so is a source the AI reads, with the Worker's `env`: src/aiRead.ts.)
    */
@@ -57,11 +68,14 @@ export interface SourceDef extends Source {
   /** At most this many parts in a run. */
   maxParts: number;
   /**
-   * The site refuses the Worker's requests: each morning a GitHub job reads its parts before the
-   * run, with the same requests, and hands them over (src/handoff.ts). The run reads those, and asks
-   * the site itself only for a part nothing was handed over for. (BiblioCommons pages only, for now.)
+   * The site refuses the Worker's requests: each morning a GitHub job reads its answer before the run,
+   * with the same request, and hands it over in the parts this cuts it into (src/handoff.ts). The run
+   * reads those, and asks the site itself only for a part nothing was handed over for. (The
+   * libraries' feeds, for now.)
    */
-  handoff?: boolean;
+  handoff?(raw: string, w: Window): string[];
+  /** The answer goes on for months, the soonest first: it's read until this says the newest of it is past the window. */
+  enough?(newest: string, w: Window): boolean;
 }
 
 /** Who's asking, for the sites we read (they can see it's us, and how to reach us). */
@@ -90,11 +104,10 @@ const DAY = 86_400_000;
 const vanDay = (ms: number) => vanIso(ms).slice(0, 10);
 
 /**
- * A public library's events on BiblioCommons (`lib`: its name there). 25 a page keeps a step well
- * inside its 10 ms of CPU (a page is 250 to 420 KB of JSON); two weeks is 7 to 12 pages. (It serves
- * at most 50 a page whatever the limit: never ask for more.) BiblioCommons has answered 403 to the
- * Worker since its first live run (2 November 2026), and 200 to the same request from anywhere else:
- * a GitHub job reads these pages at 05:50 and hands them over (src/handoff.ts).
+ * A public library's events on BiblioCommons (`lib`: its name there), from its own feed. BiblioCommons
+ * has answered 403 to the Worker since its first live run (2 November 2026), and 200 to the same
+ * request from anywhere else: a GitHub job reads the feed before the run and hands it over, some
+ * 50 events a part (src/handoff.ts).
  */
 function library(id: string, name: string, lib: string): SourceDef {
   return {
@@ -103,18 +116,16 @@ function library(id: string, name: string, lib: string): SourceDef {
     kind: "bibliocommons",
     tier: 1,
     lang: "en",
-    url: `https://gateway.bibliocommons.com/v2/libraries/${lib}/events/search`,
+    url: `https://${lib}.bibliocommons.com/events/rss/all`,
     maxParts: 24,
-    handoff: true,
-    request(part) {
-      return `${this.url}?limit=25&page=${part + 1}`;
+    enough: (newest, w) => feedReaches(newest, w.toMs),
+    handoff: (raw, w) => feedParts(raw, w.toMs),
+    request() {
+      return this.url;
     },
-    parse(raw, _part, w) {
-      const page = JSON.parse(raw) as BcPage;
-      const events = parseBiblioCommons(page, { source: this.id, library: lib });
-      const p = page.events.pagination;
-      const more = !!p && p.page < p.pages && lastStartMs(page) < w.toMs;
-      return { events, more };
+    parse(raw) {
+      if (!isLibraryFeed(raw)) throw new Error("not a library's events feed");
+      return { events: parseLibraryFeed(raw, this.id), more: moreAfter(raw) };
     },
   };
 }
@@ -194,9 +205,9 @@ function tribeVenue(id: string, name: string, api: string, home?: Place): Source
       if (!isTribePage(page)) throw new Error("not The Events Calendar's events");
       // at a venue that is one building, an event that names no place is there, and a room ("Studio
       // D") is one of its; The Dance Centre's calendar is the whole dance community's: none assumed
-      const events = parseTribe(page, this.id).map((e) =>
-        !home ? e : !e.place ? { ...e, place: home } : e.place.city ? e : { ...e, place: { ...home, name: `${home.name} · ${e.place.name}` } },
-      );
+      const events = parseTribe(page, this.id)
+        .map((e) => ({ ...e, title: calm(e.title) }))
+        .map((e) => (!home ? e : !e.place ? { ...e, place: home } : e.place.city ? e : { ...e, place: { ...home, name: home.name ? `${home.name} · ${e.place.name}` : e.place.name } }));
       return { events: here(events), more: (page.total_pages ?? 0) > part + 1 };
     },
   };
@@ -374,6 +385,17 @@ const VENUE_CALENDARS: SourceDef[] = [
     city: "Coquitlam",
     postalCode: "V3B 7Y3",
   }),
+  // Lonsdale Quay Market: its makers' stalls, bands in the food hall, board-game afternoons. (Its host
+  // turned away a burst of questions in December 2026; one a day it answers.)
+  tribeVenue("lonsdale-quay", "Lonsdale Quay Market", "https://lonsdalequay.com/wp-json/tribe/events/v1/events", {
+    name: "Lonsdale Quay Market",
+    address: "123 Carrie Cates Court",
+    city: "North Vancouver",
+    postalCode: "V7M 3K7",
+  }),
+  tribeVenue("visit-coquitlam", "Visit Coquitlam", "https://visitcoquitlam.ca/wp-json/tribe/events/v1/events", { name: null, city: "Coquitlam" }),
+  // the West End's business association: the Polar Bear Swim, the summer's street parties
+  tribeVenue("west-end", "West End BIA", "https://westendbia.com/wp-json/tribe/events/v1/events", { name: "West End", city: "Vancouver" }),
   {
     // The City of Coquitlam's own calendar (CivicPlus, its "City Calendar" category's iCal;
     // src/parsers/civicplus.ts): what the city puts on, a dozen events coming up at a time
@@ -452,6 +474,24 @@ const READ_BY_AI: SourceDef[] = [
     city: "North Vancouver",
     home: { name: "Capilano Suspension Bridge Park", address: "3735 Capilano Road", city: "North Vancouver", postalCode: "V7R 4J1" },
   }),
+  // The Vancouver Convention Centre: the shows and fairs anyone can walk into, among its conferences
+  readByAi("convention-centre", "Vancouver Convention Centre", "https://www.vancouverconventioncentre.com/wp-json/wp/v2/event", {
+    city: "Vancouver",
+    home: { name: "Vancouver Convention Centre", address: "1055 Canada Place", city: "Vancouver", postalCode: "V6C 0C3" },
+  }),
+  // the Chinese Canadian Museum in Chinatown: its talks, workshops and family days
+  readByAi("chinese-canadian-museum", "Chinese Canadian Museum", "https://www.chinesecanadianmuseum.ca/wp-json/wp/v2/program", {
+    city: "Vancouver",
+    home: { name: "Chinese Canadian Museum", address: "51 East Pender Street", city: "Vancouver", postalCode: "V6A 1S9" },
+  }),
+  // the PuSh Festival (21 January to 7 February 2027): new theatre, dance and music from everywhere
+  readByAi("push-festival", "PuSh Festival", "https://pushfestival.ca/wp-json/wp/v2/push_shows", { city: "Vancouver" }),
+  // Gateway Theatre in Richmond: its season, and the companies that hire it
+  readByAi("gateway-theatre", "Gateway Theatre", "https://www.gatewaytheatre.com/wp-json/wp/v2/event", {
+    city: "Richmond",
+    home: { name: "Gateway Theatre", address: "6500 Gilbert Road", city: "Richmond", postalCode: "V7C 3V4" },
+  }),
+  readByAi("music-on-main", "Music on Main", "https://www.musiconmain.ca/wp-json/wp/v2/c_concert", { city: "Vancouver" }),
   // Vancouver Opera's season, its talks, open rehearsals and the children's opera, wherever they are
   readByAi("vancouver-opera", "Vancouver Opera", "https://www.vancouveropera.ca/wp-json/wp/v2/vo_event", { city: "Vancouver" }),
 ];
@@ -459,7 +499,7 @@ const READ_BY_AI: SourceDef[] = [
 /** The sources read by the AI: in a merge, their listing is the last kept (src/merge.ts). */
 export const READ_BY_AI_IDS: ReadonlySet<string> = new Set(READ_BY_AI.map((s) => s.id));
 /** Sources that give a day and no time: one of their events is one with a ticket seller's of the same name, place and day (src/merge.ts). */
-export const DAY_ONLY_IDS: ReadonlySet<string> = new Set([...READ_BY_AI_IDS, "civic-theatres"]);
+export const DAY_ONLY_IDS: ReadonlySet<string> = new Set([...READ_BY_AI_IDS, "civic-theatres", ...DAYS_ONLY_LISTS]);
 
 export const SOURCES: SourceDef[] = [
   {
@@ -626,6 +666,7 @@ export const SOURCES: SourceDef[] = [
     lang: "en",
     url: "https://www.meetup.com/",
     maxParts: 40,
+    perStep: 5,
     keys: (env, part) => followedGroups(env, part === 0),
     noKeys: "no group followed",
     request(_part, _env, _w, key) {
@@ -640,6 +681,7 @@ export const SOURCES: SourceDef[] = [
   ...VENUE_CALENDARS,
   ...ORG_CALENDARS,
   ...MUSIC_VENUES,
+  ...SITE_LISTS,
   ...READ_BY_AI,
   {
     // Showpass's every date (src/parsers/showpass.ts): about 600 items in two weeks round Greater
@@ -682,27 +724,33 @@ export const SOURCES: SourceDef[] = [
     },
   },
   {
-    // Eventbrite, with Steve's own token (src/follows.ts): each venue followed, one a part, its
-    // public events still to come (one page, the soonest first: a venue's list takes no page_size,
-    // HTTP 400 on 30 November). Not each organization's list: Eventbrite gives that only to the
-    // organization's own members (HTTP 403, 29 November 2026).
+    // Eventbrite, with Steve's own token (src/follows.ts): each organizer followed, its public
+    // events still to come, the soonest first, 50 a page. (Not each organization's list, which goes
+    // only to its members: HTTP 403, 29 November 2026. Not each venue's either, since 23 December:
+    // most listed nothing.)
     id: "eventbrite",
     name: "Eventbrite",
     kind: "json",
     tier: 1,
     lang: "en",
     needs: "EVENTBRITE_TOKEN",
-    url: "https://www.eventbriteapi.com/v3/venues/",
+    url: "https://www.eventbriteapi.com/v3/organizers/",
     maxParts: 60,
-    keys: (env, part) => followedVenues(env, part === 0),
+    perStep: 4,
+    async keys(env, part) {
+      if (part === 0) await learnOrganizers(env);
+      return followedOrganizers(env);
+    },
     noKeys: "nothing followed yet",
     request(_part, env, _w, key) {
-      return `${this.url}${encodeURIComponent(key ?? "")}/events/?status=live&only_public=true&order_by=start_asc&expand=venue,ticket_availability,organizer&token=${encodeURIComponent(env.EVENTBRITE_TOKEN ?? "")}`;
+      return `${this.url}${encodeURIComponent(key ?? "")}/events/?status=live&order_by=start_asc&expand=venue,ticket_availability,organizer&token=${encodeURIComponent(env.EVENTBRITE_TOKEN ?? "")}`;
     },
-    parse(raw) {
+    parse(raw, _part, w) {
       const page = JSON.parse(raw) as unknown;
       if (!isEbPage(page)) throw new Error("not an Eventbrite events page");
-      return { events: eventbriteOpen(parseEventbrite(page, this.id)), more: false };
+      const all = parseEventbrite(page, this.id);
+      const next = page.pagination?.has_more_items && all.length && lastStart(all) < w.toMs ? page.pagination.continuation : null;
+      return { events: eventbriteOpen(all), more: false, ...(next ? { again: `&continuation=${encodeURIComponent(next)}` } : {}) };
     },
   },
   {
@@ -801,21 +849,9 @@ export function sfuOpen(events: NormalizedEvent[]): NormalizedEvent[] {
   });
 }
 
-/**
- * At a real place in Greater Vancouver: not online, and not somewhere the area can't be told (a
- * game in Victoria, a talk with no place). The colleges' sources and their teams keep only these.
- */
-export function here(events: NormalizedEvent[]): NormalizedEvent[] {
-  return events.filter((e) => {
-    if (e.online || !e.place) return false;
-    const where = resolveArea(e.place);
-    return !!where.area && !where.check && !where.outside;
-  });
-}
-
 /** A Meetup group's event that anyone can walk into: in person, round Vancouver, not a lesson booked one to one. */
 export function meetupOpen(events: NormalizedEvent[]): NormalizedEvent[] {
-  return here(events).filter((e) => !/\b(private lessons?|1 ?on ?1 [\w ]*lessons?)\b/i.test(e.title));
+  return here(events).filter((e) => !/\b(private lessons?|1 ?on ?1 [\w ]*lessons?)\b/i.test(e.title) && !NOT_FOR_EVERYONE.test(e.title));
 }
 
 /** Not something to walk into: a ceremony, an info session, a recruiter's table, a meeting. */
@@ -854,7 +890,7 @@ const SP_NOT_EVENTS =
  */
 export function showpassOpen(events: NormalizedEvent[]): NormalizedEvent[] {
   return events.filter((e) => {
-    if (e.online || !e.place || SP_NOT_EVENTS.test(e.title)) return false;
+    if (e.online || !e.place || SP_NOT_EVENTS.test(e.title) || NOT_FOR_EVERYONE.test(e.title)) return false;
     if (SP_STUDENTS.test(e.organizer ?? "") || SP_CAMPUS.test(e.place.postalCode ?? "")) return false;
     const where = resolveArea(e.place);
     return !!where.area && !where.check && !where.outside;
@@ -864,10 +900,15 @@ export function showpassOpen(events: NormalizedEvent[]): NormalizedEvent[] {
 /** A ticket for those who'd have a table there, not for those who come: "Employer Registration", "Exhibitor and Sponsor Registration". */
 const EB_NOT_VISITORS = /\b(exhibitors?|sponsors?|vendors?|employers?)( and (exhibitors?|sponsors?|vendors?))? (registration|tickets?|applications?|booths?|sign-?ups?)\b|\bregistration for (exhibitors|employers|vendors|sponsors)\b|^sponsor\b/i;
 
-/** Events on Eventbrite, as What's On keeps them: at a real place in Greater Vancouver (not online), for those who come. */
+/** A ticket with drinks for a night that has its own listing: "Saturday Party Pass @ cabana nightclub-No Line, No Cover + 3 Drinks!". */
+const EB_PASS = /\bparty pass\b/i;
+/** A sex or fetish night. The list is for everyone, children and the weekly pictures included. ("Kinky Boots" is a musical.) */
+const NOT_FOR_EVERYONE = /\b(fetish|bdsm|swingers?|play part(y|ies)|kinky?(?! boots))\b/i;
+
+/** Events on Eventbrite, as What's On keeps them: at a real place in Greater Vancouver (not online), for those who come, whoever they are. */
 export function eventbriteOpen(events: NormalizedEvent[]): NormalizedEvent[] {
   return events.filter((e) => {
-    if (e.online || !e.place || EB_NOT_VISITORS.test(e.title)) return false;
+    if (e.online || !e.place || EB_NOT_VISITORS.test(e.title) || EB_PASS.test(e.title) || NOT_FOR_EVERYONE.test(e.title)) return false;
     const where = resolveArea(e.place);
     return !!where.area && !where.check && !where.outside;
   });

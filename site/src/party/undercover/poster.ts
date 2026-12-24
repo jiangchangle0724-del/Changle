@@ -5,10 +5,11 @@
 import QRCode from "qrcode";
 import type { Lang, T } from "../../i18n";
 import { fitName, recapDate, recapLink } from "../../games/recapPoster";
+import { handOut } from "../../lib/handOut";
 import { UC_ART, type Member } from "./cast";
 import { lineup } from "./layout";
 
-export type Culprit = { who: Member; role: "uc" | "civ" | "blank"; lost: boolean };
+export type Culprit = { who: Member; role: "uc" | "civ" | "blank" | "judge"; lost: boolean };
 export type Case = { lang: Lang; winner: "uc" | "civ" | "blank"; civ: T; uc: T; people: Culprit[]; /** something somebody typed, worth remembering */ quote?: { who: string; line: string } | null };
 
 const W = 1080;
@@ -69,7 +70,7 @@ async function draw(c: Case): Promise<File> {
     QRCode.toCanvas(recapLink("undercover"), { margin: 3, scale: 6, errorCorrectionLevel: "M", color: { dark: night, light: token("color-paper") } }),
     Promise.all(
       c.people.map(async (p) => {
-        const [skin, arm, face, hat, mask] = await Promise.all([pic(`skin/${p.who.color}-lit`), pic(`arm/${p.who.color}`), faceOf(p.who.id), p.role === "uc" ? wear("fedora") : p.role === "blank" || !p.who.hat ? null : wear(p.who.hat), p.role === "uc" ? wear("mask") : null]);
+        const [skin, arm, face, hat, mask] = await Promise.all([pic(`skin/${p.who.color}-lit`), pic(`arm/${p.who.color}`), faceOf(p.who.id), p.role === "uc" ? wear("fedora") : p.role === "judge" ? wear("wig") : p.role === "blank" || !p.who.hat ? null : wear(p.who.hat), p.role === "uc" ? wear("mask") : null]);
         return { ...p, skin, arm, face, hat, mask };
       }),
     ),
@@ -144,7 +145,7 @@ async function draw(c: Case): Promise<File> {
       for (const side of [-1, 1]) {
         g.save();
         g.translate(x + side * 0.53 * s, y - 0.35 * s);
-        g.rotate((side * -(p.lost ? 8 : 150) * Math.PI) / 180);
+        g.rotate((side * -(p.lost ? 8 : p.role === "judge" ? 26 : 150) * Math.PI) / 180);
         g.drawImage(p.arm, -0.12 * s, -0.15 * s, 0.24 * s, 0.66 * s);
         g.restore();
       }
@@ -155,8 +156,8 @@ async function draw(c: Case): Promise<File> {
     g.font = `800 30px ${body}`;
     const name = fitName(p.who.name, s * 1.7, (t) => g.measureText(t).width);
     text(name, x, y + 32, 30, moon, s * 1.8, body, "center");
-    const role = p.role === "uc" ? (zh ? "卧底" : "Undercover") : p.role === "blank" ? (zh ? "白板" : "Blank") : zh ? "平民" : "Civilian";
-    text(role, x, y + 66, 25, p.role === "uc" ? stop : p.role === "blank" ? amber : muted, s * 1.8, body, "center");
+    const role = p.role === "uc" ? (zh ? "卧底" : "Undercover") : p.role === "blank" ? (zh ? "白板" : "Blank") : p.role === "judge" ? (zh ? "法官" : "Judge") : zh ? "平民" : "Civilian";
+    text(role, x, y + 66, 25, p.role === "uc" ? stop : p.role === "blank" ? amber : p.role === "judge" ? token("gel-violet") : muted, s * 1.8, body, "center");
   });
 
   /* ---- the line somebody will be hearing about ---- */
@@ -186,8 +187,10 @@ async function draw(c: Case): Promise<File> {
     g.strokeStyle = GOLD;
     g.stroke();
     text(title, x + 232, y + 34, 27, ink, 400, body, "center");
-    text(zh ? w.zh : w.en, x + 232, y + 92, 58, night, 410, display, "center");
-    text(zh ? w.en : w.zh, x + 232, y + 146, 28, BROWN, 410, body, "center");
+    // (a word of somebody's own is the same in both languages: once is enough)
+    const both = w.zh !== w.en;
+    text(zh ? w.zh : w.en, x + 232, y + (both ? 92 : 108), 58, night, 410, display, "center");
+    if (both) text(zh ? w.en : w.zh, x + 232, y + 146, 28, BROWN, 410, body, "center");
   });
 
   /* ---- where it was played ---- */
@@ -198,23 +201,5 @@ async function draw(c: Case): Promise<File> {
   return new File([blob], `changle-undercover-${recapDate(Date.now())}.png`, { type: "image/png" });
 }
 
-/** Draws it and hands it to the phone's share sheet, or saves it where there isn't one. True once it's out of our hands. */
-export async function shareCase(c: Case): Promise<boolean> {
-  const file = await draw(c);
-  const files = [file];
-  try {
-    if (navigator.share && navigator.canShare?.({ files })) {
-      await navigator.share({ files });
-      return true;
-    }
-  } catch (error) {
-    // closing the share sheet is not a download
-    if (error instanceof DOMException && error.name === "AbortError") return false;
-  }
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(file);
-  a.download = file.name;
-  a.click();
-  window.setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  return true;
-}
+/** Draws it and hands it out (lib/handOut). True once it's out of our hands. */
+export const shareCase = async (c: Case): Promise<boolean> => handOut(await draw(c), { lang: c.lang, title: c.lang === "zh" ? "结案报告" : "The case file" });

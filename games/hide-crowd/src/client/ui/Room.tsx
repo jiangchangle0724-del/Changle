@@ -1,28 +1,34 @@
 // A room, on a phone or a big screen: the line to the server, then the lobby, the round, the
 // penalty and the result. Back buttons lead to the changle.ca table the game came from; when the
 // host takes everyone back, every page follows by itself.
-import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { ARENAS } from "../../engine";
 import type { ClientMsg, Lang, Role, RoomView, ServerMsg } from "../../room/protocol";
 import { backToTable, BASE, onChangle, screenUrl, tableFrom } from "../base";
 import { afterGap } from "../fresh";
 import { t } from "../i18n";
 import { openRoomClient, type ConnectionState, type RoomConnection } from "../net";
+import { asHat, noteHats, type Hat } from "../dango";
+import { afterTry, hatsWon, loadLevels, savedHat, saveHat, whereNow, type LevelRecord, type Records } from "../levels";
+import { hold, wallNow } from "../now";
 import { usePlacesAhead } from "../placeFiles";
 import { openPractice } from "../practice";
 import { identity, savedName } from "../prefs";
 import { IconButton, Sheet, TopBar } from "./chrome";
+import { HatRack, type Wardrobe } from "./Hats";
 import { HomeScreenGuide, useHomeGuide } from "./HomeScreen";
+import { LevelAsks, LevelMap, LevelResult, SoloTabs, type SoloTab } from "./Levels";
 import { Lobby, PracticePick } from "./Lobby";
 import { Menu } from "./Menu";
 import { PenaltyStamp } from "./Penalty";
 import { Play } from "./Play";
 import { inRound, Result } from "./Result";
-import { TurnSideways, useUpright } from "./Sideways";
+import { TurnHint, useTurned } from "./Sideways";
 import { useLanded } from "./useLanded";
 import { TvPage } from "./Tv";
-import { audible, installAudioUnlock, loadVoices, watchAudible } from "../sound";
-import { newFrameClock, placeFrame, resetFrameClock } from "../clock";
+import { audible, hushMusic, installAudioUnlock, loadVoices, watchAudible } from "../sound";
+import { RoomClock, type Placed } from "../clock";
+import { LineKeeper, NO_LINE, picturesASecond, type NetStats } from "../line";
 import { Rules } from "./Rules";
 
 export interface Session {
@@ -35,10 +41,14 @@ export interface Session {
    * as the quickest lately (a frame held up on the way is still drawn as of when it was made)
    */
   receivedAt: number;
+  /** the same, for this phone's own body: up to when that frame had heard its stick (clock.ts) */
+  heardAt: number;
   /** server clock minus this device's */
   offset: number;
-  /** the line to the room: its quickest round trip lately, and how late the latest frames came (ms) */
+  /** the line to the room: its quickest round trip lately, how late frames come, and whether it's a slow one (line.ts) */
   net: NetStats;
+  /** what to tell the room of its line now, if it's time to (line.ts) */
+  word: LineKeeper["word"];
   /** false when it couldn't go out (the line is down) */
   send: (message: ClientMsg) => boolean;
   /** what the room says besides its views, as it comes (the lobby's warm-up); returns how to stop listening */
@@ -47,41 +57,35 @@ export interface Session {
 
 export type Listen = (hear: (message: ServerMsg) => void) => () => void;
 
-export interface NetStats {
-  trip: number;
-  late: number;
-}
-
-/** how late the latest frames came is shown (?fps=1) over this many */
-const FRAMES_KEPT = 20;
-
 function useSession(open: (onMessage: (message: ServerMsg) => void, onStatus: (status: ConnectionState) => void) => RoomConnection, key: string): Session {
   const [generation, setGeneration] = useState(0);
   const [view, setView] = useState<RoomView | null>(null);
   const [status, setStatus] = useState<ConnectionState>("connecting");
   const [fatal, setFatal] = useState<Session["fatal"]>(null);
-  const [receivedAt, setReceivedAt] = useState(0);
+  const [placed, setPlaced] = useState<Placed>({ madeAt: 0, heardAt: 0 });
   const offset = useRef(0);
   const awaiting = useRef(false);
   const connection = useRef<RoomConnection | null>(null);
-  const late = useRef<number[]>([]);
+  /** how this device's line to the room is (line.ts) */
+  const line = useRef(new LineKeeper());
+  const [net, setNet] = useState<NetStats>(NO_LINE);
   const listeners = useRef(new Set<(message: ServerMsg) => void>());
   useEffect(() => {
-    const clock = newFrameClock();
+    const clock = new RoomClock();
     const visibleEvents = afterGap();
     let gap = false;
-    let hiddenAt = document.hidden ? Date.now() : null;
-    const asleep = () => hiddenAt !== null && Date.now() - hiddenAt > 3_000;
+    let hiddenAt = document.hidden ? wallNow() : null;
+    const asleep = () => hiddenAt !== null && wallNow() - hiddenAt > 3_000;
     const markGap = () => {
       if (!gap) setGeneration((n) => n + 1);
       gap = true;
     };
     const visibility = () => {
       if (asleep()) markGap();
-      hiddenAt = document.hidden ? Date.now() : null;
+      hiddenAt = document.hidden ? wallNow() : null;
     };
     document.addEventListener("visibilitychange", visibility);
-    late.current = [];
+    line.current.reset();
     const conn = open(
       (message) => {
         if (message.t === "fatal") return setFatal(message.key);
@@ -93,26 +97,26 @@ function useSession(open: (onMessage: (message: ServerMsg) => void, onStatus: (s
           awaiting.current = false;
           setStatus("online");
         }
-        const now = Date.now();
+        const now = wallNow();
         // (frames come unevenly over the air: each is placed by when the room made it, by the room's
         // clock as the quickest frames tell it, so the crowd moves on evenly: clock.ts)
-        const madeAt = placeFrame(clock, message.view.now, now);
-        offset.current = clock.offset ?? 0;
-        late.current.push(now - madeAt);
-        if (late.current.length > FRAMES_KEPT) late.current.shift();
         const { game } = message.view;
+        const when = clock.place(message.view.now, now, game?.phase === "playing" && !game.off);
+        offset.current = clock.offset;
+        setNet(line.current.frame(now - when.madeAt, connection.current?.roundTrip?.() ?? 0, now, picturesASecond()));
+        noteHats(message.view.players);
         const events = game && visibleEvents(game.events, gap || asleep());
         setView(game && events && events !== game.events ? { ...message.view, game: { ...game, events } } : message.view);
         gap = false;
-        setReceivedAt(madeAt);
+        setPlaced(when);
         // (for the browser tests and anyone curious: what this page was last told)
         (window as unknown as { __hide?: RoomView }).__hide = message.view;
       },
       (next) => {
         // (a new line to the room: the old one's trip says nothing about this one's)
         if (next === "online") {
-          resetFrameClock(clock);
-          late.current = [];
+          clock.reset();
+          line.current.reset();
         }
         // Opening the socket does not make the last picture current.
         if (next === "offline") {
@@ -125,6 +129,7 @@ function useSession(open: (onMessage: (message: ServerMsg) => void, onStatus: (s
     connection.current = conn;
     return () => {
       document.removeEventListener("visibilitychange", visibility);
+      noteHats([]);
       conn.close();
       connection.current = null;
     };
@@ -135,8 +140,18 @@ function useSession(open: (onMessage: (message: ServerMsg) => void, onStatus: (s
     listeners.current.add(hear);
     return () => void listeners.current.delete(hear);
   }, []);
-  const net = { trip: connection.current?.roundTrip?.() ?? 0, late: late.current.length ? Math.max(...late.current) : 0 };
-  return { generation, view, status, fatal, receivedAt, offset: offset.current, net, send, listen };
+  const word = useCallback((now: number, round: number, fps: number) => line.current.word(now, round, fps), []);
+  return { generation, view, status, fatal, receivedAt: placed.madeAt, heardAt: placed.heardAt, offset: offset.current, net, word, send, listen };
+}
+
+/** In a round, the room is told how this phone's line is: at its start, and when it changes (line.ts). */
+function useLineTold({ view, status, word, send }: Session): void {
+  const playing = status === "online" && view?.phase === "playing" && !!view.game?.me;
+  useEffect(() => {
+    if (!playing || !view) return;
+    const said = word(wallNow(), view.round, picturesASecond());
+    if (said) send({ t: "line", ...said });
+  }, [playing, view]);
 }
 
 export function useRoomSession(code: string, role: Role, lang: Lang): Session {
@@ -275,18 +290,135 @@ export function RoomPage(props: PageProps & { code: string; role: Role }) {
 
   const fatalText = session.fatal ? t(session.fatal) : view?.ended ? t(props.role === "screen" ? "wentBack" : "ended") : null;
   if (props.role === "screen") return <TvPage reconnecting={session.status === "offline"} online={online} generation={session.generation} view={view} receivedAt={session.receivedAt} net={session.net} send={session.send} listen={session.listen} table={table} notice={fatalText ?? (session.status === "offline" && !view ? t("reconnecting") : null)} />;
-  return <PhoneRoom {...props} session={session} table={table} fatalText={fatalText} />;
+  return <PhoneInRoom {...props} session={session} table={table} fatalText={fatalText} />;
+}
+
+function PhoneInRoom(props: Omit<Parameters<typeof PhoneRoom>[0], "wardrobe">) {
+  useLineTold(props.session);
+  return <PhoneRoom {...props} wardrobe={useWardrobe(props.session)} />;
+}
+
+/**
+ * The hat your 团子 has on (闯关's, kept on this phone): the room is told once you're in it, and again
+ * whenever it has it otherwise (another hat put on, a room joined anew).
+ */
+function useWardrobe({ view, status, send }: Session): Wardrobe {
+  const [hat, setHat] = useState<Hat>(savedHat);
+  const me = view?.players.find((player) => player.you);
+  const told = me && asHat(me.hat);
+  const online = status === "online";
+  useEffect(() => {
+    if (online && told !== undefined && told !== hat) send({ t: "hat", hat });
+  }, [online, told, hat]);
+  const wear = useCallback((next: Hat) => {
+    saveHat(next);
+    setHat(next);
+  }, []);
+  return { hat, wear };
+}
+
+/**
+ * The phone's back button while a round is on: never straight off the page. (On many phones a swipe in from the
+ * edge of the glass is one, and that's where a thumb on the stick starts; in WeChat it closed the page.) By
+ * yourself it's the way out of the round; with friends the round goes on, and the menu comes up (`stays`), where
+ * leaving is a button.
+ */
+function useBackFromRound(on: boolean, back: () => void, stays: boolean): void {
+  const act = useRef({ back, stays });
+  act.current = { back, stays };
+  useEffect(() => {
+    if (!on) return;
+    const ours = () => !!(history.state as { hcRound?: boolean } | null)?.hcRound;
+    let popped = false;
+    const onPop = () => {
+      // (a sheet over the round closed: still in it)
+      if (ours()) return;
+      if (act.current.stays) history.pushState({ hcRound: true }, "");
+      else popped = true;
+      act.current.back();
+    };
+    // (after the sheet that started it has taken its own step back)
+    const timer = window.setTimeout(() => {
+      // (there already after a reload in the middle of one)
+      if (!ours()) history.pushState({ hcRound: true }, "");
+      window.addEventListener("popstate", onPop);
+    }, 160);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("popstate", onPop);
+      if (!popped) window.setTimeout(() => ours() && history.back(), 160);
+    };
+  }, [on]);
+}
+
+/**
+ * A round by yourself waits for you: while a sheet is over it, and from the moment the page is put away
+ * (`away` opens the menu, so it's still waiting when you're back).
+ */
+function usePause(running: boolean, covered: boolean, away: () => void): void {
+  const stopped = running && covered;
+  useEffect(() => {
+    if (!stopped) return;
+    hold(true);
+    hushMusic(true);
+    return () => {
+      hold(false);
+      hushMusic(false);
+    };
+  }, [stopped]);
+  useEffect(() => {
+    if (!running) return;
+    const hidden = () => {
+      if (!document.hidden) return;
+      hold(true);
+      away();
+    };
+    document.addEventListener("visibilitychange", hidden);
+    return () => document.removeEventListener("visibilitychange", hidden);
+  }, [running]);
+}
+
+/** Playing by yourself: which half is open (闯关, or whatever you like), and what this phone has got through. */
+interface Solo {
+  tab: SoloTab;
+  setTab: (tab: SoloTab) => void;
+  records: Records;
+  /** the level just played: how it stood before this try, which one your 团子 was up to then, and the hat it won (0: none) */
+  played: { round: number; id: number; before: LevelRecord; at: number; hat: Hat } | null;
+  /** the map has been seen since: nothing left to hop to */
+  seen: () => void;
+}
+
+function useSolo(view: RoomView | null, wear: Wardrobe["wear"]): Solo {
+  const [tab, setTab] = useState<SoloTab>(() => (/[?&](arena|play)=/.test(location.search) ? "free" : "levels"));
+  const [records, setRecords] = useState<Records>(loadLevels);
+  const [played, setPlayed] = useState<Solo["played"]>(null);
+  const level = view?.level;
+  const end = level?.end;
+  useEffect(() => {
+    if (!view || !level || !end || played?.round === view.round) return;
+    const next = afterTry(records, level.id, end);
+    // (a place's last one through: its hat goes on by itself)
+    const hat = hatsWon(next).find((won) => !hatsWon(records).includes(won)) ?? 0;
+    if (hat) wear(hat);
+    setPlayed({ round: view.round, id: level.id, before: records[level.id - 1], at: whereNow(records), hat });
+    setRecords(next);
+  }, [view?.round, !!end]);
+  const seen = useCallback(() => setPlayed((last) => last && { ...last, at: 0 }), []);
+  return { tab, setTab, records, played, seen };
 }
 
 export function PracticePage(props: PageProps) {
   useSoundReady();
   const session = usePracticeSession(props.lang);
+  const wardrobe = useWardrobe(session);
+  const solo = useSolo(session.view, wardrobe.wear);
   useWakeLock(session.view?.phase === "playing");
-  return <PhoneRoom {...props} code="0000" role="player" session={session} table={null} fatalText={null} practice />;
+  return <PhoneRoom {...props} code="0000" role="player" session={session} table={null} fatalText={null} wardrobe={wardrobe} practice={solo} />;
 }
 
-function PhoneRoom(props: PageProps & { code: string; role: Role; session: Session; table: string | null; fatalText: string | null; practice?: boolean }) {
-  const { session, table } = props;
+function PhoneRoom(props: PageProps & { code: string; role: Role; session: Session; table: string | null; fatalText: string | null; wardrobe: Wardrobe; practice?: Solo }) {
+  const { session, table, wardrobe, practice: solo } = props;
   const { view, send } = session;
   const [menu, setMenu] = useState(false);
   const [rules, setRules] = useState(false);
@@ -294,23 +426,32 @@ function PhoneRoom(props: PageProps & { code: string; role: Role; session: Sessi
   const [stampSeen, setStampSeen] = useState(0);
   const landed = useLanded(view?.phase === "over", view?.result?.round ?? 0, !!view?.result?.winner);
   const fullscreen = useFullscreen();
-  // (the round is played sideways; the lobby and the results read either way: a guest scans the code
-  // with the phone upright, and is in at once)
-  const upright = useUpright() && view?.phase === "playing";
+  // (the round is played sideways, whichever way the page is; the lobby and the results read either way: a
+  // guest scans the code with the phone upright, and is in at once)
+  const turned = useTurned(!view?.game || view.phase === "lobby" ? null : view.phase === "playing" ? "round" : "results");
   // an iPhone: no full screen for a page, so the Home Screen guide (from the lobby's line, the menu, the full-screen button)
   const home = useHomeGuide();
   const full = home.wanted || fullscreen.available ? { on: fullscreen.on, toggle: home.wanted ? home.show : fullscreen.toggle } : null;
 
   // the host going back to the table takes everyone (after a question)
-  const endsForEveryone = !props.practice && !!(view?.you.host && table && !view.ended);
+  const endsForEveryone = !solo && !!(view?.you.host && table && !view.ended);
+  const playing = !!view && view.phase !== "lobby" && !!view.game;
   const leave = () => {
-    // (practice came from the game's card on changle.ca: back to it, not to the page that sent us here)
-    if (props.practice) return location.assign(onChangle() ? "/g/hide-in-the-crowd" : `${BASE}/`);
+    // (by yourself: out of a round, back to the map or the picker; from there, back to the game's card on
+    // changle.ca, not to the page that sent us here)
+    if (solo && playing) {
+      setMenu(false);
+      send({ t: "lobby" });
+      return;
+    }
+    if (solo) return location.assign(onChangle() ? "/g/hide-in-the-crowd" : `${BASE}/`);
     if (endsForEveryone) return setConfirmEnd(true);
     send({ t: "leave" });
     if (table) backToTable(table);
     else location.assign(`${BASE}/`);
   };
+  useBackFromRound(playing && !view?.ended, solo ? leave : () => setMenu(true), !solo);
+  usePause(!!solo && view?.phase === "playing", menu || rules, () => rules || setMenu(true));
   const endForEveryone = () => {
     setConfirmEnd(false);
     send({ t: "end" });
@@ -319,10 +460,15 @@ function PhoneRoom(props: PageProps & { code: string; role: Role; session: Sessi
   };
 
   const custom = view?.settings.custom ?? "";
+  const seat = view?.players.find((player) => player.you)?.seat ?? 0;
+  // (what's been won, read again each time the menu opens)
+  const records = useMemo(() => solo?.records ?? loadLevels(), [solo?.records, menu]);
   const top = (
     <TopBar
+      hall={!!solo && !playing}
       onBack={leave}
       backLabel={t(table ? "backToTable" : "back")}
+      center={solo && !playing ? <SoloTabs tab={solo.tab} onTab={solo.setTab} /> : undefined}
       right={
         <>
           <IconButton icon="help" label={t("rulesTitle")} onClick={() => setRules(true)} />
@@ -342,17 +488,34 @@ function PhoneRoom(props: PageProps & { code: string; role: Role; session: Sessi
         onReduced={props.onReduced}
         fullscreen={fullscreen.available ? fullscreen : undefined}
         homeScreen={home.wanted}
-        screenHref={view && !props.practice ? screenUrl(view.code, table) : null}
+        screenHref={view && !solo ? screenUrl(view.code, table) : null}
+        line={solo || session.status !== "online" ? 0 : session.net.ms}
+        pictures={playing ? picturesASecond() : 0}
         leave={
           view
             ? {
-                label: t(props.practice ? "endPractice" : table ? "backToTable" : "back"),
+                label: t(solo ? (playing ? (view.level ? "levelQuit" : "freeQuit") : "endPractice") : table ? "backToTable" : "back"),
                 ask: endsForEveryone,
                 // (the menu stays open: this page is on its way out)
                 go: endsForEveryone ? endForEveryone : leave
               }
             : undefined
         }
+        pause={
+          solo && view?.phase === "playing"
+            ? {
+                about: view.level && !view.knockout && <LevelAsks level={view.level} />,
+                again: view.level
+                  ? () => {
+                      setMenu(false);
+                      send({ t: "level", id: view.level!.id, card: false });
+                    }
+                  : undefined,
+                out: { label: t(view.level ? "levelQuit" : "freeQuit"), go: leave }
+              }
+            : undefined
+        }
+        hats={!playing && hatsWon(records).length > 0 && <HatRack {...wardrobe} records={records} seat={seat} />}
         custom={custom}
       />
       <Sheet open={rules} title={t("rulesTitle")} onClose={() => setRules(false)}>
@@ -373,12 +536,9 @@ function PhoneRoom(props: PageProps & { code: string; role: Role; session: Sessi
     </>
   );
 
-  // a round held upright: one screen asks to turn the phone; the round goes on underneath
-  const turn = upright && <TurnSideways />;
   if (props.fatalText || !view)
     return (
-      <>
-      <main class="page" inert={upright}>
+      <main class="page">
         {top}
         <div class="page-body notice-body">
           {!props.fatalText && <span class="spinner" aria-hidden="true" />}
@@ -393,47 +553,44 @@ function PhoneRoom(props: PageProps & { code: string; role: Role; session: Sessi
         </div>
         {sheets}
       </main>
-      {turn}
-      </>
     );
 
-  // (practice opens on the four places to pick from; a room on its lobby)
+  // (by yourself it opens on the levels' map, or on what to play and where; a room on its lobby)
   if (view.phase === "lobby" || !view.game)
     return (
-      <>
-      <main class={props.practice ? "page is-picking" : `page has-dock${view.stage ? " has-warm" : ""}`} inert={upright}>
+      <main class={solo ? `page ${solo.tab === "levels" ? "is-map" : "is-picking"}` : `page has-dock${view.stage ? " has-warm" : ""}`}>
         {top}
         {session.status === "offline" && (
           <p class="conn-banner" role="status">
             {t("reconnecting")}
           </p>
         )}
-        {props.practice ? <PracticePick view={view} send={send} /> : <Lobby view={view} table={table} send={send} listen={session.listen} onHomeGuide={home.wanted ? home.show : undefined} />}
+        {solo?.tab === "levels" && <LevelMap records={solo.records} seat={seat} wardrobe={wardrobe} from={solo.played?.at || undefined} picked={solo.played?.id} onSeen={solo.seen} send={send} />}
+        {solo?.tab === "free" && <PracticePick view={view} send={send} />}
+        {!solo && <Lobby view={view} table={table} send={send} listen={session.listen} onHomeGuide={home.wanted ? home.show : undefined} />}
         {sheets}
       </main>
-      {turn}
-      </>
     );
 
   const result = view.result;
+  const level = view.level;
   // (the last blow lands, in slow motion, before the penalty and the results cover the arena)
   const stamp = view.phase === "over" && landed && result?.penalty && stampSeen !== result.round;
   const results = view.phase === "over" && landed && !stamp;
   return (
-    <>
-    <main class="room-play" inert={upright}>
-      <Play reconnecting={session.status === "offline"} generation={session.generation} landed={landed} view={view} game={view.game} receivedAt={session.receivedAt} serverOffset={session.offset} net={session.net} send={send} onMenu={() => setMenu(true)} fullscreen={full} music={props.practice} results={results} fullGuide={home.wanted ? home.show : undefined}>
+    <main class="room-play">
+      <Play reconnecting={session.status === "offline"} generation={session.generation} landed={landed} view={view} game={view.game} receivedAt={session.receivedAt} heardAt={session.heardAt} serverOffset={session.offset} net={session.net} send={send} onMenu={() => setMenu(true)} fullscreen={full} music={!!solo} results={results} fullGuide={home.wanted ? home.show : undefined}>
         {session.status === "offline" && (
           <p class="conn-banner is-floating" role="status">
             {t("reconnecting")}
           </p>
         )}
-        {results && <Result view={view} send={send} onTable={props.practice ? undefined : table ? leave : undefined} practice={props.practice} />}
+        {results && level?.end && solo && <LevelResult key={view.round} view={view} level={level} records={solo.records} before={solo.played?.round === view.round ? solo.played.before : solo.records[level.id - 1]} hat={solo.played?.round === view.round ? solo.played.hat : 0} send={send} />}
+        {results && !level?.end && <Result view={view} send={send} onTable={solo ? undefined : table ? leave : undefined} practice={!!solo} />}
       </Play>
       {stamp && result?.penalty && <PenaltyStamp penalty={result.penalty} table={inRound(view)} custom={custom} onDone={() => setStampSeen(result.round)} />}
       {sheets}
+      {turned && <TurnHint />}
     </main>
-    {turn}
-    </>
   );
 }

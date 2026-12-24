@@ -6,6 +6,7 @@ import { audioRunning } from "../lib/audio/engine";
 import { holdBackground } from "../lib/music";
 import { unlockAudio } from "../lib/sfx";
 import { setSoundEnabled } from "../lib/sound";
+import { howToMirror } from "../online/mirror";
 import { useRoom } from "../online/RoomContext";
 import { DANCE } from "../party/dance/link";
 import { HANGON } from "../party/hangon/link";
@@ -15,29 +16,38 @@ import { markWent as markWentStage, type StageLink } from "../party/stage/link";
 import { useWakeLock } from "../party/sensors";
 import { markWent, tripUrl } from "../party/trip/link";
 import type { DanceView, GameView, HangOnView, HideView, TripView } from "../shared/protocol";
+import { BigScreen } from "../components/bigScreen";
 import { useStore } from "../store";
-import { useNoPinch } from "./Frame";
-import { TvCorner, TvPenalties, TvReactions } from "./moments";
+import { useStage } from "./Frame";
+import { stageOf } from "./stageOf";
+import { Fireworks } from "../online/fire/Fireworks";
+import { Shouts } from "../online/table/Shouts";
+import { TvCorner } from "./corner";
+import { TvPenalties } from "./penalty";
 import { siteHost } from "./parts";
+import { Room } from "./Room";
+import { TvLobby } from "./TvLobby";
 import { TvView } from "./views";
+import { AskWay, useUnseen, Ways } from "./ways";
 import "../styles/tv.css";
 import "../styles/tv-show.css";
 import { Skeleton } from "../ui/Skeleton";
 import "./states.css";
 
 /**
- * A phone that only watches, during a game: the big screen's view of it, full screen, to mirror
- * to a TV. Held sideways it fills the screen; held upright it lies on its side, so turning the
+ * A phone that only watches: what the big screen shows, full screen, to mirror to a TV: the game, or
+ * between games the lobby (no `v`), with the code for everyone who is still to sit down. Held sideways it fills the screen; held upright it lies on its side, so turning the
  * phone reads it, rotation lock or not. The screen stays awake. The show's sounds play here when
  * no big screen is showing this table (this phone is likely the one on the TV), or when asked to.
- * A few buttons fade in at a tap: play (back to a seat in the game), sound, language.
+ * A few buttons fade in at a tap: language, sound, and the ways off it (ways.tsx): 变回玩家, and 退出, which
+ * leaves the table (this phone has a seat at it, unlike a TV).
  */
-export default function Watch({ v }: { v: GameView }) {
-  const { room, act, status, code, me } = useRoom();
+export default function Watch({ v }: { v?: GameView }) {
+  const { room, act, status, me, leave } = useRoom();
   const { lang, setLang, sound, setSound } = useStore();
   const zh = lang === "zh";
   useWakeLock(true);
-  useNoPinch();
+  useStage();
   useEffect(() => {
     document.documentElement.classList.add("watch-mode");
     return () => document.documentElement.classList.remove("watch-mode");
@@ -60,16 +70,21 @@ export default function Watch({ v }: { v: GameView }) {
     unlockAudio();
   };
 
-  const [idle, wake] = useIdle(5000);
+  const [idle, wake] = useIdle(v ? 5000 : 20000);
+  const unseen = useUnseen(idle);
+  const [exiting, setExiting] = useState(false);
   const box = useBox();
   // upright, the stage lies on its side
   const turned = box.h > box.w;
   const W = turned ? box.h : box.w;
   const H = turned ? box.w : box.h;
-  const k = Math.min(W / 1600, H / 900);
 
+  const [front, setFront] = useState("#ff5fa2");
+  const gel = v ? GAME_BY_ID[v.id].gel : front;
   let body: ReactNode;
-  if (v.id === "trip") body = <TripAway v={v} />;
+  // (this phone sounds the table itself, as every phone at it does)
+  if (!v) body = room && <TvLobby room={room} audio={false} mirrored onGel={setFront} />;
+  else if (v.id === "trip") body = <TripAway v={v} />;
   else if (v.id === "hide") body = <HideAway v={v} />;
   else if (v.id === "dance") body = <StageAway v={v} link={DANCE} />;
   else if (v.id === "hangon") body = <StageAway v={v} link={HANGON} />;
@@ -77,67 +92,77 @@ export default function Watch({ v }: { v: GameView }) {
   else body = <TvView v={v} sound={showSound} fallback={<Loading />} />;
 
   return createPortal(
-    <div className="watch" onPointerDown={wake} onKeyDown={wake}>
-      <div className={`watch-turn ${turned ? "is-turned" : ""}`} style={{ width: W, height: H }}>
-        <div className="watch-canvas" style={{ transform: `translate(-50%, -50%) scale(${k})`, ["--gel" as string]: GAME_BY_ID[v.id].gel } as CSSProperties}>
-          {body}
-          {v.id !== "dj" && v.id !== "trip" && v.id !== "hide" && v.id !== "dance" && v.id !== "hangon" && <TvCorner code={code} />}
-          <TvReactions />
-          {/* (this phone already stamps a penalty out loud, as every phone at the table does) */}
-          {room && <TvPenalties room={room} sound={false} />}
-        </div>
+    <BigScreen.Provider value>
+      <div className="watch" onPointerDown={wake} onKeyDown={wake}>
+        <div className={`watch-turn ${turned ? "is-turned" : ""}`} style={{ width: W, height: H }}>
+          <div className="watch-behind" style={stageOf(W, H, false)}>
+            <Room gel={gel} soft={!!v} />
+          </div>
+          <div className={`watch-canvas ${v ? "" : "is-loose"}`} style={{ ...stageOf(W, H, !!v), ["--gel" as string]: gel } as CSSProperties}>
+            {body}
+            {room && <TvCorner room={room} on={v?.id ?? null} chip={!!v && !["dj", "trip", "hide", "dance", "hangon"].includes(v.id)} gel={gel} sound={false} />}
+            <Shouts />
+            <Fireworks screen />
+            {/* (this phone already stamps a penalty out loud, as every phone at the table does) */}
+            {room && <TvPenalties room={room} sound={false} />}
+          </div>
 
-        <p className={`watch-note ${idle && status === "open" ? "is-idle" : ""}`} role="status">
-          {status === "open" ? <Eye size={16} /> : <WifiOff size={16} />}
-          <span>
-            {status !== "open"
-              ? zh
-                ? "正在重新连接…"
-                : "Reconnecting…"
-              : zh
-                ? "旁观中：这个画面可以投屏到电视"
-                : "Watching: mirror this screen to a TV"}
-          </span>
-        </p>
-        {want && sound && !armed && (
-          <button type="button" className="watch-gate" onClick={() => unlockAudio()}>
-            <Volume2 size={18} />
-            {zh ? "点一下，打开声音" : "Tap for sound"}
-          </button>
-        )}
-        <div className={`watch-bar ${idle ? "is-idle" : ""}`}>
-          <button type="button" className="watch-btn is-icon" onClick={() => setLang(zh ? "en" : "zh")} aria-label={zh ? "Switch to English" : "切换到中文"}>
-            {zh ? "EN" : "中"}
-          </button>
-          <button
-            type="button"
-            className="watch-btn is-icon"
-            aria-pressed={want && sound}
-            onClick={toggleSound}
-            aria-label={want && sound ? (zh ? "这台手机不放大屏的声音" : "No show sound on this phone") : zh ? "这台手机放大屏的声音" : "Play the show's sound on this phone"}
-          >
-            {want && sound ? <Volume2 size={20} /> : <VolumeX size={20} />}
-          </button>
-          {/* 木头人蹦迪: this phone, stood on the table, can judge through its camera (it then shows the game's camera screen) */}
-          {v.id === "freeze" && v.cam !== me && v.phase !== "end" && FreezeCamera.supported() && (
-            <button
-              type="button"
-              className="watch-btn"
-              onClick={() => {
-                void freezeCamera().start();
-                act({ a: "g", g: { x: "cam", on: true } });
-              }}
-            >
-              <Camera size={18} />
-              {zh ? "当摄像头裁判" : "Be the camera judge"}
+          <p className={`watch-note ${idle && status === "open" ? "is-idle" : ""}`} role="status">
+            {status === "open" ? <Eye size={16} /> : <WifiOff size={16} />}
+            <span>
+              {status !== "open"
+                ? zh
+                  ? "正在重新连接…"
+                  : "Reconnecting…"
+                : howToMirror(zh)}
+            </span>
+          </p>
+          {want && sound && !armed && (
+            <button type="button" className="watch-gate" onClick={() => unlockAudio()}>
+              <Volume2 size={18} />
+              {zh ? "点一下，打开声音" : "Tap for sound"}
             </button>
           )}
-          <button type="button" className="watch-btn is-main" onClick={() => act({ a: "watch", on: false })}>
-            {zh ? "上桌" : "Play"}
-          </button>
+          <div className={`watch-bar ${idle ? "is-idle" : ""} ${unseen}`}>
+            <button type="button" className="watch-btn is-icon" onClick={() => setLang(zh ? "en" : "zh")} aria-label={zh ? "EN, switch to English" : "中，切换到中文"}>
+              {zh ? "EN" : "中"}
+            </button>
+            <button
+              type="button"
+              className="watch-btn is-icon"
+              aria-pressed={want && sound}
+              onClick={toggleSound}
+              aria-label={want && sound ? (zh ? "这台手机不放大屏的声音" : "No show sound on this phone") : zh ? "这台手机放大屏的声音" : "Play the show's sound on this phone"}
+            >
+              {want && sound ? <Volume2 size={20} /> : <VolumeX size={20} />}
+            </button>
+            {/* 木头人蹦迪: this phone, stood on the table, can judge through its camera (it then shows the game's camera screen) */}
+            {v?.id === "freeze" && v.cam !== me && v.phase !== "end" && FreezeCamera.supported() && (
+              <button
+                type="button"
+                className="watch-btn"
+                onClick={() => {
+                  void freezeCamera().start();
+                  act({ a: "g", g: { x: "cam", on: true } });
+                }}
+              >
+                <Camera size={18} />
+                {zh ? "当摄像头裁判" : "Be the camera judge"}
+              </button>
+            )}
+            <Ways play look="watch-btn" main="watch-btn is-main" onWay={(way) => (way === "play" ? act({ a: "watch", on: false }) : setExiting(true))} />
+          </div>
+          {exiting && (
+            <AskWay
+              way="exit"
+              text={zh ? "这台手机会离开这桌，别人接着玩。想回来，再扫一次码就行。" : "This phone leaves the table, and everyone else plays on. To come back, scan the code again."}
+              onYes={leave}
+              onStay={() => setExiting(false)}
+            />
+          )}
         </div>
       </div>
-    </div>,
+    </BigScreen.Provider>,
     document.body,
   );
 }

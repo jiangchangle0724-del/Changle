@@ -415,6 +415,27 @@
 .rg-face-pick:active img {
   scale: 0.9;
 }
+@media (orientation: portrait) and (max-height: 640px) {
+  .rg-face-pick {
+    width: 64px;
+  }
+  .rg-face-pick img {
+    width: 60px;
+    height: 60px;
+  }
+}
+/* (more than eight of them: a little smaller, five in a row) */
+.rg-faces:has(> :nth-child(9)) .rg-face-pick {
+  width: 58px;
+}
+.rg-faces:has(> :nth-child(9)) .rg-face-pick img {
+  width: 56px;
+  height: 56px;
+  margin-bottom: -6px;
+}
+.rg-faces:has(> :nth-child(9)) .rg-face-pick span {
+  max-width: 56px;
+}
 .rg-photo-sub {
   width: 70%;
 }
@@ -516,6 +537,9 @@
   }
   .game-screen:has(.rgp) > .game-foot > .game-actions {
     padding: 0;
+  }
+  .game-screen:has(.rgp) > .game-foot > .game-setup {
+    margin-bottom: var(--space-2);
   }
   .game-screen:has(.rgp) > .game-foot > .game-actions > .btn {
     padding-inline: var(--space-3);

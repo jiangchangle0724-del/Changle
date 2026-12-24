@@ -1,14 +1,20 @@
 # Runs every time 约时间 · When Works changes: types, the rules and the room (unit tests), the build,
 # and phones in browsers: Chrome's engine, and WebKit (the engine in iPhone Safari and WeChat on
-# iOS). The design test compares the tool's tokens with the site's, so it runs when those change too.
+# iOS). The design test compares the tool's tokens with the site's, and the call's its cities with the
+# world clock's, so it runs when those change too; and the bill on the ticket is worked out by 两清's
+# own sums (算账), so it does for those as well.
 name: when
 
 on:
   push:
     branches: [main]
-    paths: ["tools/when/**", ".github/workflows/when.yml", "site/src/styles/tokens.css"]
+    paths: ["tools/when/**", ".github/workflows/when.yml", "site/src/styles/tokens.css", "site/src/shared/cities.ts", "site/src/tools/clock/meet.ts", "site/worker/guard.ts", "site/worker/files.ts", "site/scripts/headers.mjs", "site/src/split/core/**", "site/src/split/table.ts", "site/src/split/format.ts", "site/src/split/ops.ts", "site/src/tools/money.ts"]
   pull_request:
-    paths: ["tools/when/**", ".github/workflows/when.yml", "site/src/styles/tokens.css"]
+    paths: ["tools/when/**", ".github/workflows/when.yml", "site/src/styles/tokens.css", "site/src/shared/cities.ts", "site/src/tools/clock/meet.ts", "site/worker/guard.ts", "site/worker/files.ts", "site/scripts/headers.mjs", "site/src/split/core/**", "site/src/split/table.ts", "site/src/split/format.ts", "site/src/split/ops.ts", "site/src/tools/money.ts"]
+
+# (a job reads the code, and changes nothing in the repository)
+permissions:
+  contents: read
 
 # One run per change: a branch's pushes are checked through its pull request, and main after each
 # merge. A newer push to the same pull request stops the older run (HANDOFF.md, CI).
@@ -18,8 +24,12 @@ concurrency:
 
 jobs:
   test:
+    # each browser on a machine of its own: one after the other they had come to take over 20 minutes (2026-12-22)
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
     runs-on: ubuntu-latest
-    # the phones in two browsers take 13 to 19 minutes on GitHub's machines (2026-12-03): room to finish
     timeout-minutes: 30
     defaults:
       run:
@@ -32,16 +42,26 @@ jobs:
           cache: npm
           cache-dependency-path: tools/when/package-lock.json
       - run: npm ci
-      - run: npx playwright install --with-deps chromium webkit
+      # What the browser needs of Ubuntu comes from a mirror inside Azure, and some machines get 50 kB
+      # a second from it (2026-12-22: WebKit's took 26 minutes and weren't done). After four minutes
+      # the rest comes from Ubuntu's own servers.
+      - name: npx playwright install --with-deps ${{ matrix.browser }}
+        run: |
+          timeout 240 npx playwright install --with-deps ${{ matrix.browser }} && exit 0
+          sudo pkill -x apt-get || true
+          sleep 5
+          sudo dpkg --configure -a
+          sudo sed -i '/azure/d' /etc/apt/apt-mirrors.txt
+          npx playwright install --with-deps ${{ matrix.browser }}
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-      - run: npx playwright test
+      - run: npx playwright test --project=${{ matrix.browser }}
         env:
           CI: "1"
       - uses: actions/upload-artifact@v6
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.browser }}
           path: tools/when/playwright-report
           retention-days: 7

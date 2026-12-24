@@ -1,6 +1,7 @@
 // Counting what people do here, as the whole site does (AGENTS.md, "Counting what people do"):
-// daily totals on changle.ca's own server and nothing about any person. A gathering made, someone
-// filling in, a link or a picture passed on. No id, no name, no title, no code. A copy of
+// daily totals on changle.ca's own server and nothing about any person. A gathering made, its link
+// opened, someone filling in, the time set, a link or a picture passed on: the back office shows
+// them as steps. No id, no name, no title, no code. A copy of
 // site/src/lib/track.ts, for a page that isn't part of the site's own app; a visit counted by one
 // isn't counted again by the other (they share `changle.src`).
 const TO = "https://rooms.changle.ca/api/ev";
@@ -56,11 +57,16 @@ export function visit(): void {
   if (fresh && !off()) send("visit", "when", "-", from);
 }
 
-/** `start`: a gathering is made. `again`: made with the same people, or from an old one. `join`: someone fills in for the first time. `share`: a link, words or a picture passed on. */
-export function track(e: "start" | "again" | "join" | "share"): void {
+/**
+ * `start`: a gathering is made. `again`: made with the same people, or from an old one. `open`: a
+ * guest's phone has its link open for the first time. `join`: a guest fills in for the first time,
+ * counted with everyone who sits down anywhere on the site; `fill`: the same, counted as this
+ * tool's. `set`: the host sets the time. `share`: a link, words or a picture passed on.
+ */
+export function track(e: "start" | "again" | "open" | "join" | "fill" | "set" | "share"): void {
   if (off()) return;
   send(e, e === "join" ? (from === "qr" ? "scan" : "link") : "when", "net", from || "direct");
 }
 
 /** The gathering's address for passing on, saying how it will be opened. */
-export const passed = (link: string, by: "friend" | "qr"): string => `${link}?from=${by}`;
+export const passed = (link: string, by: "friend" | "qr"): string => link.replace(/(?=#)|$/, `?from=${by}`);

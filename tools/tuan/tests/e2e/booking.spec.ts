@@ -74,8 +74,13 @@ test("a hall sets up its bookings: what kind of place it is, then the numbers; i
   await page.locator('select[name="每天一样-to"]').selectOption("1440");
   await page.locator('input[name="address"]').fill("1234 Example Rd, Richmond");
   await page.getByRole("button", { name: "开始接预约" }).click();
-  await expect(page.locator(".toast")).toContainText("开好了，客人现在就能约");
-  await expect(page.locator(".dock button")).toHaveText("没有改动");
+  // (open from now on, T106: what to do next, a sheet of it, gone with a tap)
+  const opened = page.getByRole("dialog", { name: "开好了，客人现在就能约" });
+  await expect(opened.locator(".setup-step")).toHaveCount(3);
+  await expect(opened.getByRole("link", { name: "看客人看到的预约页" })).toHaveAttribute("href", `/tuan/s/${slug}/book`);
+  await fits(page, "a hall's bookings, just opened");
+  await opened.getByRole("button", { name: "关闭" }).click();
+  await expect(page.locator(".dock")).toHaveCount(0);
 
   // kept: opened again, it's as it was left, and the hours as they were said
   await page.reload();
@@ -88,7 +93,7 @@ test("a hall sets up its bookings: what kind of place it is, then the numbers; i
   await expect(buyer.locator(".book-has li").first()).toContainText("$18 / 小时");
   // …and the merchant's home has the way to its board
   await page.goto(`/tuan/my?shop=${slug}`);
-  await page.locator(".book-door").click();
+  await page.locator(".floor-now").click();
   await expect(page).toHaveURL(`/tuan/my/s/${slug}/bookings`);
   await expect(page.locator(".board-free")).toHaveText("现在空 9 张台");
 });
@@ -149,6 +154,42 @@ test("someone books a table for tomorrow, the hall moves it when they call, and 
   expect(day.days.find((one) => one.day === day.day)?.n).toBe(0);
 });
 
+test("a hall whose tables have numbers of their own: typed once, and the board and the wall say them", async ({ browser, request }) => {
+  const slug = await hall(request);
+  const page = await phone(browser, { session: SESSION.leader });
+  await page.goto(`/tuan/my/s/${slug}/booking`);
+  const pool = page.locator(".board-row").first();
+  await pool.click();
+  const sheet = page.getByRole("dialog", { name: "中式八球" });
+  // as many tables as numbers; and one table more takes the next number
+  await sheet.locator('input[name="kind-labels"]').fill("7-10");
+  await expect(sheet).toContainText("就是 7 8 9 10");
+  await expect(sheet).toContainText("4 张台");
+  await sheet.getByRole("button", { name: "多一个", exact: true }).click();
+  await expect(sheet.locator('input[name="kind-labels"]')).toHaveValue("7 8 9 10 11");
+  await sheet.getByRole("button", { name: "好了" }).click();
+  await expect(pool).toContainText("5 张台");
+  await expect(pool).toContainText("7–11 号");
+  await page.locator(".board-row").nth(1).click();
+  await page.getByRole("dialog", { name: "斯诺克" }).locator('input[name="kind-labels"]').fill("VIP1");
+  await page.getByRole("dialog").getByRole("button", { name: "好了" }).click();
+  await page.getByRole("button", { name: "保存", exact: true }).click();
+  await expect(page.locator(".dock")).toHaveCount(0);
+  await page.reload();
+  await expect(pool).toContainText("7–11 号");
+
+  await page.goto(`/tuan/my/s/${slug}/bookings`);
+  await expect(tile(page, 1).locator(".tile-n")).toHaveText("7");
+  await tile(page, 1).click();
+  await page.getByRole("dialog", { name: "中式八球 · 7 号台" }).getByRole("button", { name: "开台", exact: true }).click();
+  await expect(page.locator(".toast")).toContainText("7 号台");
+  await expect(page.locator(".board-room").nth(1).locator(".tile-n")).toHaveText("VIP1");
+  await page.getByRole("button", { name: "时间表" }).click();
+  await expect(page.locator(".time-place").nth(1)).toHaveText("7");
+  await page.goto(`/tuan/s/${slug}/screen`);
+  await expect(page.locator(".screen-tiles li strong")).toHaveText(["7", "8", "9", "10", "11", "VIP1"]);
+});
+
 test("whoever booked comes, whoever walks in gets a table, and a table's bill is its time", async ({ browser, request }) => {
   const slug = await hall(request);
   const booked = await noted(request, slug, 10);
@@ -161,7 +202,7 @@ test("whoever booked comes, whoever walks in gets a table, and a table's bill is
   await expect(due).toContainText("还有 10 分");
   await due.getByRole("button", { name: "到了" }).click();
   await expect(tile(page, 1)).toHaveAttribute("data-state", "busy");
-  await expect(page.locator(".toast")).toContainText("王小明到了，在1 号台");
+  await expect(page.locator(".toast")).toContainText("王小明到了，在 1 号台");
   await expect(due).toHaveCount(0);
 
   // someone walks in: opened with no set end, by a slip of the finger the first time

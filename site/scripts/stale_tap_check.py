@@ -3,7 +3,7 @@ the next round. Four phones at a table, 我从来没有, on the local servers.
 
 Cat's phone is "locked": its network goes off and its page is hidden. Meanwhile the others answer the
 card, the host reveals without her, moves on, and the next card is drawn. Cat's phone wakes (page
-visible, network back) with the old card still on it and taps 我做过 at once: that tap is dropped (the
+visible, network back) with the old card still on it and taps 做过 at once: that tap is dropped (the
 card has changed under it), and once the new card is on her screen her answer counts.
 
 Then the other way round: Cat's phone is away but nothing happens at the table; a tap right after it
@@ -44,19 +44,28 @@ def radio_on(pg):
     pg.context.set_offline(False)
 
 
-def draw(everyone):
-    """The reader draws the next card; back with its number."""
+def deal(everyone):
+    """The host deals the next card (as they can for whoever reads it); back with the card. One that names
+    a player (who doesn't answer it) or changes the drinking is revealed as it is and passed over."""
     host = everyone[0]
-    reader = by_pid(everyone, view(host)["reader"])
-    reader.get_by_role("button", name="抽一张").click()
-    ok(until(lambda: view(host)["phase"] == "answer"), f"card drawn by {reader._name}")
-    time.sleep(0.4)
+    for _ in range(12):
+        n = view(host)["n"]
+        host.locator(".pdn-foot .btn").first.click()
+        ok(until(lambda: view(host)["phase"] == "answer" and view(host)["n"] != n), "card dealt")
+        time.sleep(0.8)
+        v = view(host)
+        if not v.get("who") and not v.get("twist"):
+            break
+        answer([g for g in everyone if me(g) != v.get("who")], yes=[])
+        until(lambda: view(host)["phase"] == "reveal")
+        time.sleep(2)
+        T.clear_stamps(everyone)
     return view(host)["card"]
 
 
 def answer(phones, yes):
     for g in phones:
-        g.get_by_role("button", name="我做过" if g in yes else "没做过").click()
+        g.locator(".pdn-answer.is-yes" if g in yes else ".pdn-answer.is-no").click()
         time.sleep(0.2)
 
 
@@ -79,7 +88,7 @@ with sync_playwright() as p:
     cat = guests[1]
     others = [g for g in everyone if g is not cat]
     T.start_game(host, everyone, "prompts")
-    card0 = draw(everyone)
+    card0 = deal(everyone)
     ok(until(lambda: view(cat)["card"] == card0), "Cat sees the card")
     shot(cat, "card-before")
 
@@ -87,20 +96,17 @@ with sync_playwright() as p:
     lock(cat)
     time.sleep(0.8)
     answer(others, yes=others[:2])
-    host.get_by_role("button", name="不等了，直接开").click()
+    host.get_by_role("button", name="直接开").click()
     ok(until(lambda: view(host)["phase"] == "reveal"), "revealed without Cat")
     stamps_away(others, others[:2])
-    host.get_by_role("button", name="下一个").click()
-    ok(until(lambda: view(host)["phase"] == "draw"), "the host moved on")
-    ok(view(host)["reader"] != me(cat), "the next reader is not Cat")
-    card1 = draw(everyone)
+    card1 = deal([host] + [g for g in others if g is not host])
     ok(card1 != card0, f"a new card ({card0} -> {card1})")
     v = view(cat)
     ok(v["card"] == card0 and v["phase"] == "answer", "Cat's phone still shows the old card")
 
     # ---- Cat wakes and taps straight away, on the old screen
     wake(cat)
-    cat.get_by_role("button", name="我做过").click()
+    cat.locator(".pdn-answer.is-yes").click()
     shot(cat, "tapped-on-wake")
     radio_on(cat)
     ok(until(lambda: view(cat)["card"] == card1, 10000), "Cat's phone catches up to the new card")
@@ -110,7 +116,7 @@ with sync_playwright() as p:
     ok(view(cat)["mine"] is None, "Cat's own phone shows no answer either")
     shot(cat, "caught-up")
     # now a tap on the current screen counts
-    cat.get_by_role("button", name="没做过").click()
+    cat.locator(".pdn-answer.is-no").click()
     ok(until(lambda: me(cat) in view(host)["answered"], 4000), "an answer to the current card counts")
     ok(until(lambda: view(cat)["mine"] is False, 4000), "...and shows on her phone")
     errors(everyone)
@@ -119,14 +125,12 @@ with sync_playwright() as p:
     answer(others, yes=others[:1])
     ok(until(lambda: view(host)["phase"] == "reveal"), "second card revealed")
     stamps_away(everyone, others[:1])
-    host.get_by_role("button", name="下一个").click()
-    ok(until(lambda: view(host)["phase"] == "draw"), "on to the third card")
-    card2 = draw(everyone)
+    card2 = deal(everyone)
     ok(until(lambda: view(cat)["card"] == card2), "Cat sees the third card")
     lock(cat)
     time.sleep(1.5)
     wake(cat)
-    cat.get_by_role("button", name="我做过").click()
+    cat.locator(".pdn-answer.is-yes").click()
     radio_on(cat)
     ok(until(lambda: me(cat) in view(host)["answered"], 10000), "nothing moved on while the phone was away: the tap after waking counts")
     ok(until(lambda: view(cat)["mine"] is True, 4000), "...and shows on her phone")

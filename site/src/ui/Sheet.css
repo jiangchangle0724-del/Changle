@@ -4,8 +4,11 @@
   margin: 0 auto;
   width: 100%;
   max-width: var(--page-max);
-  /* (--screen-h: the screen's own height, set on an iPhone by ui/screenAnchor: the keyboard takes its share) */
+  /* (--screen-h: the screen's own height, set on a phone by ui/screenAnchor: the keyboard takes its share) */
   max-height: min(calc(100dvh - var(--safe-top) - var(--space-4)), calc(var(--screen-h, 100dvh) - var(--space-4)));
+  /* (it takes the focus while its way in still has its foot this far below the screen, and an iPhone scrolled
+     the page behind to show that foot: every sheet opened left the page a little further up. In sight enough) */
+  scroll-margin-bottom: calc(-1 * var(--motion-shift));
   padding: 0;
   border: 0;
   border-radius: var(--r-sheet) var(--r-sheet) 0 0;
@@ -15,6 +18,9 @@
   font-size: var(--text-md);
   line-height: var(--leading);
   overflow: hidden;
+}
+.ui-sheet:focus-visible {
+  outline: none;
 }
 .ui-sheet[open] {
   display: flex;
@@ -26,11 +32,32 @@
   backdrop-filter: var(--blur-scrim);
   animation: ui-sheet-fade var(--dur-enter) var(--ease-out) both;
 }
+/* up: it stands there with nothing playing on it any more, and its way out is a new animation */
+.ui-sheet.ui-sheet-up,
+.ui-sheet.ui-sheet-up::backdrop {
+  animation: none;
+}
 .ui-sheet.ui-sheet-leaving {
   animation: ui-sheet-in var(--dur-exit) var(--ease-out) reverse both;
 }
 .ui-sheet.ui-sheet-leaving::backdrop {
   animation: ui-sheet-fade var(--dur-exit) var(--ease-out) reverse both;
+}
+/* it follows the finger (ui/sheetdrag). Held, its own way in and out don't run over where the finger has
+   it; let go and back where it was, its way in doesn't play a second time (its way out still can);
+   thrown out, it goes the way it was thrown, and the backdrop fades with it. Nothing here moves by
+   itself, so less motion changes nothing: move.ts doesn't glide then */
+.ui-sheet.sheet-held,
+.ui-sheet.sheet-held::backdrop,
+.ui-sheet.sheet-flung {
+  animation: none;
+}
+.ui-sheet.sheet-held {
+  will-change: transform;
+}
+.ui-sheet.sheet-calm:not(.ui-sheet-leaving),
+.ui-sheet.sheet-calm:not(.ui-sheet-leaving)::backdrop {
+  animation: none;
 }
 .ui-sheet-handle {
   display: grid;
@@ -50,6 +77,14 @@
   border-radius: var(--r-pill);
   background: var(--color-line);
 }
+/* (a sheet opens with the focus on its handle, and an iPhone draws that as a line round the whole top of
+   the sheet: the little bar shows it instead) */
+.ui-sheet .ui-sheet-handle:focus-visible {
+  outline: none;
+}
+.ui-sheet-handle:focus-visible span {
+  background: var(--color-text);
+}
 .ui-sheet-heading {
   display: flex;
   align-items: start;
@@ -63,6 +98,7 @@
   align-self: center;
   font: 800 var(--text-xl) / var(--leading-tight) var(--font-display);
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 .ui-sheet-heading .ui-button {
   margin-left: auto;

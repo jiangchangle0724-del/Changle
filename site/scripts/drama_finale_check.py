@@ -64,19 +64,31 @@ def main():
         ok(not asked and not shadow and mine, f"nothing else asked meanwhile, no name under a shadow, and the winner's own phone says so ({asked}, {shadow}, {mine})")
         ok(until(lambda: tv.locator(".tvd-poster-img").count() == 1, 8000), "the poster on the big screen")
         shot(tv, OUT, "12-poster")
+        ok(until(lambda: tv.evaluate("() => { const i = document.querySelector('.tvd-poster-img'); return i?.complete && i.naturalWidth === 1080 && i.naturalHeight === 1440 && /头版|front page/i.test(document.querySelector('.tvd-poster-say').textContent); }"), 15000), "then the night's front pages, in turn")
+        tv.wait_for_timeout(900)
+        shot(tv, OUT, "12-front-page")
 
         # a phone: the results, every award, the poster to save
         # (whoever came last has one more forfeit, once the ceremony is over)
         fan.wait_for_timeout(1500)
         clear_stamps([fan])
         ok(fan.locator(".dm-prizes li").count() >= 1, "every award on the phone, once the ceremony is over")
+        ok(until(lambda: fan.locator(".dm-pile li").count() == 3, 6000), "three acts, three front pages")
         shot(fan, OUT, "13-results")
+        fan.locator(".dm-pile").scroll_into_view_if_needed()
+        shot(fan, OUT, "13-front-pages")
+        fan.locator(".dm-pile li button").nth(1).click()
+        ok(until(lambda: fan.locator("dialog[open] img.dm-poster-img").count() == 1, 9000), "a tap opens one, to keep")
+        fan.wait_for_timeout(400)
+        shot(fan, OUT, "13-page")
+        fan.locator("dialog[open] button").first.click()
+        fan.wait_for_timeout(500)
         fan.get_by_role("button", name=POSTER).click()
-        ok(until(lambda: fan.locator(".dm-poster-img").count() == 1, 10000), "the poster is drawn on the phone")
+        ok(until(lambda: fan.locator("dialog[open] .dm-poster-img").count() == 1, 10000), "the poster is drawn on the phone")
         fan.wait_for_timeout(400)
         shot(fan, OUT, "14-poster-sheet")
         data = fan.evaluate("""async () => {
-            const img = document.querySelector('.dm-poster-img');
+            const img = document.querySelector('dialog[open] .dm-poster-img');
             const b = await (await fetch(img.src)).blob();
             return await new Promise((done) => { const r = new FileReader(); r.onload = () => done(r.result); r.readAsDataURL(b); });
         }""")

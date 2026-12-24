@@ -19,6 +19,8 @@
   --eu-cloth-2: #024744;
   --eu-cloth-dark: #03231f;
   --eu-rail: #3a1f86;
+  --eu-violet: #5a41d6;
+  --eu-violet-2: #23155f;
   --eu-rose: #ff5c86;
   /* ours is the lamps' own gold, theirs the pink of the rail's light: apart in lightness too */
   --eu-us: var(--gel-honey);
@@ -31,9 +33,10 @@
   -webkit-user-select: none;
   user-select: none;
 }
+/* (nothing to see: Board.tsx reads from it how much the phone keeps at its edges) */
 .eu {
   height: 0;
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
 }
 .eu-back {
   z-index: -1;
@@ -146,24 +149,25 @@
   transform-origin: 50% 90%;
   animation: eu-breathe 3.4s ease-in-out calc(var(--n) * -0.9s) infinite alternate;
 }
-.eu-fig-in img {
+/* (its own faces only: a person's face is a picture further in) */
+.eu-fig-in > img {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   opacity: 0;
 }
-.eu-fig-in img.is-on {
+.eu-fig-in > img.is-on {
   opacity: 1;
 }
 /* (the side pictures look to the right, which is right for the seat on my left) */
-.eu-fig.is-3 .eu-fig-in img {
+.eu-fig.is-3 .eu-fig-in > img {
   transform: scaleX(-1);
 }
-.eu-fig-in img.eu-blink.is-on {
+.eu-fig-in > img.eu-blink.is-on {
   animation: eu-blink 4.3s linear calc(var(--n) * -1.7s) infinite;
 }
-.eu-fig[data-mood="blink"] img.eu-blink.is-on {
+.eu-fig[data-mood="blink"] .eu-fig-in > img.eu-blink.is-on {
   animation: none;
 }
 .eu-fig[data-mood="call"] .eu-fig-in {
@@ -177,6 +181,10 @@
 }
 .eu-fig[data-mood="sad"] .eu-fig-in {
   animation: eu-slump 0.6s var(--ease-out) forwards;
+}
+/* (a guest breathes, waves and hops by themselves: online/table/guest.css) */
+.eu-fig.is-guest .eu-fig-in {
+  animation: none;
 }
 @keyframes eu-breathe {
   from {
@@ -442,7 +450,8 @@
   border-radius: inherit;
 }
 .ec-back {
-  background: url("/art/v1/euchre/back.svg") center / 100% 100% no-repeat;
+  /* (plain violet till the picture is here: on a slow line the cards dealt were only shadows) */
+  background: url("/art/v1/euchre/back.svg") center / 100% 100% no-repeat, linear-gradient(135deg, var(--eu-violet), var(--eu-violet-2));
   box-shadow: 0 0.02em 0.06em rgba(4, 2, 24, 0.55);
   visibility: hidden;
 }
@@ -610,6 +619,7 @@
   touch-action: none;
 }
 .eu-key {
+  position: relative;
   flex: none;
   height: 100%;
   padding: 0;
@@ -837,6 +847,26 @@
   box-shadow: 0 0 9px color-mix(in oklab, var(--eu-side) 80%, transparent);
 }
 
+/* a short phone: the heads under the scores come up to the lamps, so these go beside the numbers */
+.is-low > .eu-score {
+  grid-template: "name name" "n lamps" / auto auto;
+  align-items: center;
+  column-gap: 8px;
+}
+.is-low > .eu-score.is-them {
+  grid-template-areas: "name name" "lamps n";
+}
+.is-low > .eu-score .eu-score-name {
+  grid-area: name;
+}
+.is-low > .eu-score b {
+  grid-area: n;
+}
+.is-low > .eu-score .eu-score-lamps {
+  grid-area: lamps;
+  margin-top: 0;
+}
+
 /* ---------- what to do, and what your partner would do ---------- */
 .eu-ask {
   position: absolute;
@@ -929,6 +959,14 @@
   filter: grayscale(0.7);
 }
 
+/* over the cards' buttons, for an iPhone's finger (Tick.tsx); nothing to see, and in nobody else's way */
+.eu-feel {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
 /* ---------- the buttons ---------- */
 .eu-dock {
   position: absolute;
@@ -973,6 +1011,15 @@
   flex: 1;
   max-width: 140px;
 }
+@media (max-width: 374px) {
+  .eu-btn:is(.is-main, .is-pass) {
+    padding: 0 8px;
+    font-size: var(--text-md);
+  }
+  .eu-btn.is-main {
+    flex: 2.2;
+  }
+}
 /* the whisper says no: then no is the one that stands out, and yes steps back (still a tap away) */
 .eu-btn.is-pass.is-hint {
   background: var(--eu-gold);
@@ -982,6 +1029,12 @@
   background: color-mix(in oklab, var(--gel) 20%, var(--color-raised));
   box-shadow: var(--shadow-float), inset 0 0 0 2px color-mix(in oklab, var(--gel) 75%, transparent);
   color: var(--color-text);
+}
+.eu-btn.is-pass.is-hint ~ .eu-btn.is-main .eu-suit.is-ink {
+  color: var(--color-text);
+}
+.eu-btn.is-pass.is-hint ~ .eu-btn.is-main .eu-suit.is-red {
+  color: var(--eu-rose);
 }
 .eu-btn.is-suit {
   flex: 1;
@@ -1064,6 +1117,7 @@
   transform: translateX(-50%);
 }
 .eu-order b {
+  white-space: nowrap;
   font-size: var(--text-md);
   line-height: 1.3;
   text-shadow: 0 1px 8px var(--eu-cloth-dark);
@@ -1210,12 +1264,10 @@
 }
 .eu-end strong {
   font: 900 calc(var(--r) * 0.3) / 1.12 var(--font-display);
+  white-space: nowrap;
   text-shadow: 0 0.05em 0 rgba(0, 0, 0, 0.35), 0 0 0.7em color-mix(in oklab, var(--eu-tone) 70%, transparent);
   color: var(--eu-tone);
   animation: eu-slam 0.36s var(--ease-out) backwards;
-}
-.eu-end.is-big strong {
-  font-size: calc(var(--r) * 0.32);
 }
 .eu-end.is-good {
   --eu-tone: var(--eu-us);
@@ -1303,6 +1355,7 @@
 .eu-over strong {
   color: var(--eu-tone);
   font: 900 calc(var(--r) * 0.34) / 1.1 var(--font-display);
+  white-space: nowrap;
   text-shadow: 0 0.05em 0 rgba(0, 0, 0, 0.35), 0 0 0.7em color-mix(in oklab, var(--eu-tone) 70%, transparent);
   animation: eu-slam 0.4s var(--ease-out) backwards;
 }
@@ -1404,6 +1457,11 @@
   place-items: center;
   height: 62px;
 }
+/* (as tall as the sweets beside it: its picture keeps room for a hat) */
+.eu-seatguest > .guest {
+  width: 118%;
+  margin: -14% -9% 0;
+}
 .eu-finale li b {
   max-width: 100%;
   overflow: hidden;
@@ -1422,7 +1480,7 @@
   background: var(--eu-side);
   vertical-align: 0.08em;
 }
-.eu-finale li span:not(.eu-seatpic) {
+.eu-finale li > span:not(.eu-seatpic, .eu-seatguest) {
   display: grid;
   font-size: var(--text-md);
   font-weight: 800;
@@ -1564,12 +1622,50 @@
 }
 .eu-ranks-sheet ul {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
   gap: 5px;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+.eu-ranks-all,
+.eu-ranks-last {
+  grid-template-columns: repeat(7, 1fr);
   container-type: inline-size;
+}
+/* under the seven, on the same seven columns: what everyone played last, and who took it */
+.eu-ranks-last {
+  display: grid;
+  gap: 5px;
+  margin-top: var(--space-1);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-line);
+}
+.eu-ranks-last.is-us {
+  --eu-side: var(--eu-us);
+}
+.eu-ranks-last.is-them {
+  --eu-side: var(--eu-them);
+}
+.eu-ranks-last p {
+  grid-area: 1 / 1 / 2 / 4;
+  align-self: center;
+  margin: 0 0 1.3em;
+  text-align: left;
+}
+.eu-ranks-last b {
+  display: block;
+  color: var(--eu-side);
+  font-size: var(--text-xs);
+}
+.eu-ranks-last small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.eu-ranks-sheet .is-won small {
+  color: var(--eu-side);
+}
+.eu-ranks-sheet .is-won .ec-still {
+  box-shadow: 0 0 0 0.05em var(--eu-side), 0 0 0.3em color-mix(in oklab, var(--eu-side) 70%, transparent);
 }
 .eu-ranks-sheet li {
   display: grid;
@@ -1626,6 +1722,7 @@
 }
 .eu-lobby p,
 .eu-note {
+  text-wrap: balance;
   margin: 0;
   color: var(--color-text);
   font-size: var(--text-sm);
@@ -1633,7 +1730,7 @@
   text-align: center;
 }
 .eu-note {
-  position: fixed;
+  position: absolute;
   z-index: 1;
   left: var(--gutter);
   right: var(--gutter);
@@ -1649,6 +1746,7 @@
   font-weight: 700;
 }
 .eu-react {
+  position: relative;
   display: grid;
   justify-items: end;
   gap: var(--space-2);
@@ -1670,14 +1768,66 @@
   box-shadow: var(--shadow-float), inset 0 0 0 1px var(--color-line);
   color: var(--color-text);
 }
+/* this phone's own 团子 looks out of it, hat and all */
+.eu-react-open .guest {
+  width: 62px;
+  margin: -17px -7px 0;
+}
 .eu-react.is-open .eu-react-open {
-  color: var(--eu-gold);
+  box-shadow: var(--shadow-float), inset 0 0 0 2px var(--eu-gold);
+}
+.eu-said {
+  right: 0;
+  bottom: calc(var(--tap-crowded) + 18px);
 }
 
 /* ---------- a phone held sideways ---------- */
-/* the hand in the middle, what to do on its left, the buttons on its right in two rows */
+/* the hand in the middle, what to do on its left, the buttons on its right in two rows; before the first
+   deal, what can be chosen and the button to deal stand there too, and the table is whole */
+.eu-front.is-wide .eu-lobby {
+  grid-template-columns: minmax(0, 1fr);
+  width: auto;
+  transform: none;
+}
+.eu-front.is-wide .game-setup-says {
+  white-space: normal;
+}
+@media (min-aspect-ratio: 5/4) and (max-height: 559px) {
+  .game-screen:has(.eu) > .game-foot {
+    position: fixed;
+    /* (space.ts makes the table about 0.84 of the height wide: PIC.w and R there) */
+    left: calc(50vw + 42vh + 14px);
+    right: max(var(--gutter), env(safe-area-inset-right, 0px));
+    bottom: calc(env(safe-area-inset-bottom, 0px) + var(--space-3));
+    margin: 0;
+    padding: 0;
+  }
+  .game-screen:has(.eu) .game-setup-says {
+    white-space: normal;
+  }
+}
+/* (a small one: the words need all of the room there is) */
+@media (min-aspect-ratio: 5/4) and (max-height: 559px) and (max-width: 720px) {
+  .screen:has(.eu) .game-setup {
+    flex-wrap: wrap;
+    row-gap: 0;
+    padding: var(--space-2) var(--space-3);
+    line-height: 1.35;
+  }
+  .screen:has(.eu) .game-setup > svg {
+    display: none;
+  }
+  :lang(en) .screen:has(.eu) .game-setup-says {
+    flex-basis: 100%;
+  }
+}
 .eu-front.is-wide .eu-score {
   top: calc(var(--eu-top) + 6px);
+}
+/* (what can be called out goes along, not up: there is no height for it) */
+.eu-front.is-wide .eu-react {
+  grid-auto-flow: column;
+  align-items: center;
 }
 .eu-dock.is-wide {
   flex-wrap: wrap;
@@ -1712,33 +1862,33 @@
   width: 44px;
 }
 /* (beside the table, under our score: no need to give it again) */
-.eu-front.is-wide .eu-over {
-  left: 19% !important;
-}
 .eu-front.is-wide .eu-over > span {
   display: none;
 }
 .eu-front.is-wide .eu-finale {
   left: auto;
-  right: 16px;
+  right: max(var(--gutter), env(safe-area-inset-right, 0px));
   width: 47%;
   transform: none;
   animation-name: eu-tell;
 }
 
 /* the next hand is dealt from the same place as the first */
-.eu-dock.is-next {
-  left: 50% !important;
-  right: auto !important;
-  top: auto !important;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--space-3)) !important;
+.eu-dock.is-next:not(.is-wide) {
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--space-3));
   width: min(100% - 2 * var(--gutter), 528px);
-  height: 60px !important;
+  height: 60px;
   translate: -50% 0;
 }
 .eu-dock.is-next .eu-btn {
   flex: 1;
   max-width: none;
+}
+.eu-dock.is-next.is-wide .eu-btn {
+  line-height: 1.2;
+  text-wrap: balance;
+  white-space: normal;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,0 +1,241 @@
+/* 猜歌名's crate (Crate.tsx): records in their sleeves, flipped through with a thumb. */
+.crate {
+  /* the sleeve's own ink */
+  --sl-ink: #0e0c22;
+  position: relative;
+  width: 100%;
+}
+.crate-row {
+  --slot: clamp(196px, min(60vw, 33svh), 300px);
+  position: relative;
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 16px calc(50% - var(--slot) / 2) 26px;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  touch-action: pan-x pan-y;
+}
+.crate-row::-webkit-scrollbar {
+  display: none;
+}
+.crate-slot {
+  position: relative;
+  flex: 0 0 var(--slot);
+  scroll-snap-align: center;
+  scroll-snap-stop: normal;
+}
+.crate-pick {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: var(--r-small);
+  will-change: transform;
+}
+.crate-pick:focus-visible {
+  outline: 3px solid var(--color-text);
+  outline-offset: 6px;
+}
+.crate-pick:active .sl-card {
+  scale: 0.98;
+}
+
+/* ---- a sleeve ---- */
+.sl {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+}
+.sl-card {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 10px;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--sl-gel) 88%, white) 0%, var(--sl-gel) 34%, var(--sl-deep) 104%);
+  box-shadow: 0 18px 34px rgb(0 0 0 / 0.5), inset 0 0 0 1px rgb(255 255 255 / 0.22);
+  transition: scale var(--dur-enter) var(--ease-out);
+}
+/* the rings a record leaves on an old sleeve, in the sleeve's own light */
+.sl-rings {
+  position: absolute;
+  inset: 16% -22% -26% 14%;
+  border-radius: 50%;
+  background: repeating-radial-gradient(closest-side, transparent 0 11.4%, rgb(255 255 255 / 0.16) 11.6% 12.2%, transparent 12.4% 14%);
+}
+.sl-name {
+  position: absolute;
+  z-index: 2;
+  left: 7.5%;
+  right: 6%;
+  top: 6.5%;
+  color: var(--sl-ink, #0e0c22);
+  font-family: var(--font-display);
+  font-size: calc(var(--slot, 230px) * 0.142);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.01em;
+  text-align: left;
+  text-wrap: balance;
+}
+.sl-name.is-long {
+  font-size: calc(var(--slot, 230px) * 0.106);
+}
+:lang(en) .sl-name {
+  font-size: calc(var(--slot, 230px) * 0.108);
+}
+:lang(en) .sl-name.is-long {
+  font-size: calc(var(--slot, 230px) * 0.09);
+}
+.sl-name small {
+  display: block;
+  margin-top: 0.3em;
+  font-size: 0.44em;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  opacity: 0.78;
+}
+.sl-toy {
+  position: absolute;
+  z-index: 1;
+  right: -3%;
+  bottom: -5%;
+  width: 88%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  filter: drop-shadow(0 10px 12px rgb(0 0 0 / 0.28));
+}
+.sl-shine {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: linear-gradient(90deg, rgb(0 0 0 / 0.26) 0, rgb(255 255 255 / 0.18) 1.4%, transparent 3.4%), linear-gradient(118deg, rgb(255 255 255 / 0.22) 0%, transparent 26%);
+}
+/* the record, out as far as the sleeve is in the middle (--sl-out) */
+.sl-disc {
+  position: absolute;
+  inset: 3%;
+  transform: translateX(calc(var(--sl-out, 0) * 25%));
+}
+.sl-turn {
+  position: absolute;
+  inset: -14%;
+}
+.sl.is-now .sl-turn {
+  animation: sl-turn 9s linear infinite;
+}
+@keyframes sl-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.sl-turn > img {
+  display: block;
+  width: 100%;
+}
+.sl-label {
+  position: absolute;
+  inset: 35.4%;
+  overflow: hidden;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, color-mix(in srgb, var(--sl-gel) 78%, white), var(--sl-gel) 46%, var(--sl-deep));
+}
+.sl-label img {
+  width: 100%;
+}
+
+/* the ones too small to read a second line on */
+.sl.is-small {
+  --slot: 112px;
+}
+.sl.is-small .sl-card {
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22);
+}
+.sl.is-small .sl-name {
+  font-size: var(--text-sm);
+}
+.sl.is-small .sl-name small {
+  display: none;
+}
+
+/* ---- round it ---- */
+.crate-step {
+  position: absolute;
+  z-index: 60;
+  top: 40%;
+  display: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-surface) 84%, transparent);
+  color: var(--color-text);
+}
+.crate-step:disabled {
+  opacity: 0;
+}
+.crate-step.is-back {
+  left: 8px;
+}
+.crate-step.is-on {
+  right: 8px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .crate-step {
+    display: grid;
+  }
+}
+.crate-all {
+  position: absolute;
+  z-index: 60;
+  right: var(--gutter);
+  top: -30px;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: none;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.crate-all:active {
+  color: var(--color-text);
+}
+.crate-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-3);
+  padding: 4px 0 var(--space-4); /* (room at the top for the ring round the chosen one) */
+}
+.crate-grid button {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: 10px;
+}
+.crate-grid button[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border: 3px solid var(--color-text);
+  border-radius: 13px;
+}
+@media (min-width: 560px) {
+  .crate-grid {
+    grid-template-columns: repeat(5, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sl.is-now .sl-turn {
+    animation: none;
+  }
+}

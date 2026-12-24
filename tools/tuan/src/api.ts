@@ -1,14 +1,21 @@
 // What goes between a phone and the server (/tuan/api/…): the shapes both sides agree on.
 // A buyer signs in to nothing. A merchant sends their changle.ca session ("Authorization: Bearer …").
 import type { ShopTax } from "./engine/tax";
-import type { Booking, BookingError, BookingPlan, BookingStatus, BookingUnit, Held, MoveError, PlanError } from "./engine/booking";
+import type { BillRule, Booking, BookingError, BookingPlan, BookingStatus, BookingUnit, Held, MoveError, Past, PlanError } from "./engine/booking";
+import type { FloorExtras, FloorNow, FloorReport } from "./engine/floor";
+import type { LineError, Waiter } from "./engine/line";
+import type { CodesError, MenuItem, TableCodes, TableWant, WantError } from "./engine/table";
+import type { ScreenCall } from "./engine/screen";
+import type { CustomDay, CustomError, CustomMoveError, CustomNote, CustomPlan, CustomPlanError, CustomRequest } from "./engine/custom";
 import type { Badge, BuyerBadgeId, ShopBadgeId } from "./engine/badges";
 import type { Permit } from "./engine/permits";
 import type { MealLine } from "./engine/meal";
 import type { CustomerNote } from "./engine/customers";
 import type { Announcement } from "./engine/announce";
+import type { Away } from "./engine/away";
 import type { InviteTerms } from "./engine/invite";
 import type { Issue } from "./engine/issue";
+import type { VisitKind } from "./engine/review";
 import type { Step } from "./engine/timeline";
 import type { StampState, StampTerms } from "./engine/stamps";
 import type { Gift, GiftWho } from "./engine/gifts";
@@ -20,6 +27,7 @@ import type { ShopError } from "./engine/shop";
 import type { Summary } from "./engine/summary";
 import type { Color, ShopLook } from "./engine/look";
 import type { OfferKind } from "./engine/types";
+import type { Spot } from "./engine/top";
 import type { Growth } from "./engine/growth";
 import type { Report, ReportGood } from "./engine/report";
 import type { PickupMatch, PickupWindow } from "./engine/areas";
@@ -34,6 +42,19 @@ import type { Arrived, DeliveryRule, How, Item, Offer, OfferStatus, Order, Order
 
 /** The last four digits of the buyer's phone number ride in this header: with the order's code, they open the order. */
 export const TAIL_HEADER = "x-tail";
+/**
+ * 下单先登录 (Steve, 2026-12-22): the buyer's changle.ca sign-in rides in this header with an order, and as this phone
+ * asks for the orders of its account. (Not in `authorization`: that says a merchant's own page is asking.)
+ */
+export const ACCOUNT_HEADER = "x-account";
+/** 没变就不重读 (T104): a merchant's page asks again with the count of changes its last answer came with (`rev`)... */
+export const SINCE_HEADER = "x-since";
+/** ...and is told only this while nothing at its shops has changed since: it still has the rest. */
+export interface Same {
+  same: true;
+  rev: string;
+  now: number;
+}
 
 export type ApiErrorCode =
   | "off" | "ai"
@@ -43,8 +64,14 @@ export type ApiErrorCode =
   | ApplyError
   | HelperError
   | BookingError
+  | WantError
+  | CodesError
+  | LineError
   | PlanError
   | MoveError
+  | CustomError
+  | CustomPlanError
+  | CustomMoveError
   | "demo"
   | "notfound"
   | "signin" // not signed in (or the sign-in has run out)
@@ -64,6 +91,7 @@ export type ApiErrorCode =
   | "stamps" // 集点卡 terms that don't hold (src/engine/stamps.ts)
   | "invite" // 邀请有礼 terms that don't hold (src/engine/invite.ts)
   | "notice" // 店铺公告: a notice that doesn't hold (src/engine/announce.ts)
+  | "away" // 休息几天: days that don't hold (src/engine/away.ts)
   | "gift" // 商家发券: a coupon that doesn't hold (src/engine/gifts.ts)
   | "giftnone" // 商家发券: no buyer of the shop is one of those chosen
   | "giftlimit" // 商家发券: the shop has sent as many times as it may today
@@ -115,6 +143,8 @@ export interface ShopCard extends Pick<Shop, "pays" | "permits"> {
   invite?: InviteTerms | null;
   /** 店铺公告 (src/engine/announce.ts): the notice hanging at its top now, or none */
   notice?: Announcement | null;
+  /** 休息几天 (T112, src/engine/away.ts): the days it's away, from two weeks before the first; or none */
+  away?: Away | null;
   /** 卫生许可 (src/engine/badges.ts): Van Finds checked its health permit as it stands; every page that shows its permits says so */
   permitChecked?: true;
 }
@@ -243,8 +273,12 @@ export interface HomeShop {
   health?: 1 | 2;
   /** 勋章: how many it has earned (home shows the shops with more first); none: none yet */
   badges?: number;
+  /** 休息几天 (T112): it's away today, until the end of this day ("2027-01-03") */
+  away?: string;
   /** 在线预约 (T80): it takes bookings on the site */
   books?: { unit: BookingUnit; /** free this minute, or null where it doesn't say, or is closed */ free: number | null };
+  /** 定制 (T83): what it makes to order, by name, where it does */
+  makes?: string[];
 }
 
 /** 勋章 as a buyer sees a shop's: earned, its level of how many; nothing of the numbers behind it. */
@@ -262,8 +296,49 @@ export interface PermitCheck {
   checked: boolean;
 }
 
+/** One of the goods at the front of 为你推荐 (热门 15, src/engine/top.ts), an option of it at a time as a shop's goods are. */
+export interface TopGood extends ShopGood {
+  offerId: string;
+  /** the shop's own, or a group buy's */
+  store: boolean;
+  shop: { slug: string; name: string; kind: ShopKind };
+  /** a best seller: how many different people bought it in the last thirty days */
+  buyers?: number;
+}
+export interface HomeTop {
+  /** the best sellers, the best first */
+  best: TopGood[];
+  /** today's promoted ones, in no order that means anything */
+  picks: TopGood[];
+}
+/** 推上首页 (GET /tuan/api/my/shops/<slug>/top): a merchant's side of it. */
+export interface TopPage {
+  name: string;
+  /** why this shop can't: an example; closed; or not shown on home */
+  why: "demo" | "closed" | "unlisted" | null;
+  today: string;
+  /** the days there are: the place it would get (null: none), how many are left for anybody, how many of its goods are there already; `away`: one of the shop's days off (休息几天) */
+  days: { day: string; spot: Spot | null; left: number; mine: number; away?: true }[];
+  /** what it may put there: with a picture, and to be had now (`title`: its group buy's, "" for the shop's own; `rests`: not to be had while the shop's away) */
+  goods: (ShopGood & { offerId: string; title: string; rests?: true })[];
+  /** what it has put there since thirty days ago: its days, how often it was seen and opened there, and the orders that came of it */
+  up: { offerId: string; itemId: string; name: string; photo: string | null; days: { day: string; kind: Spot }[]; seen: number; opened: number; sold: number }[];
+  /** a changle.ca member, and the kept places they may still take this month */
+  member: boolean;
+  memberLeft: number;
+  now: number;
+}
+/** What putting a good there answers: the page as it is now, the days it got, and those that were full. */
+export interface TopPut {
+  page: TopPage;
+  got: string[];
+  full: string[];
+}
+
 /** The tool's home: the group buys open now at the shops that are shown there (soonest to close first), and those shops. */
 export interface HomePage {
+  /** what stands at the front of 为你推荐 (热门 15), where the whole of home is asked for */
+  top?: HomeTop;
   windows?: Record<string, PickupWindow>;
   offers: HomeOffer[];
   shops: HomeShop[];
@@ -320,7 +395,7 @@ export interface ShopPage {
   windows?: Record<string, PickupWindow>;
   shop: ShopCard;
   /** its own goods while they're taking orders (src/engine/offer.ts STORE_CLOSES): their group buy's id, and the goods */
-  store: (ShopGoods & { id: string; points: PickupPoint[]; rules: DeliveryRule[]; deals: SpendDeal[]; coupons: Coupon[] }) | null;
+  store: (ShopGoods & { id: string; points: PickupPoint[]; rules: DeliveryRule[]; deals: SpendDeal[]; coupons: Coupon[]; /** 休息几天 (T112): to look at; nothing of it can be had till the shop's back */ rests?: true }) | null;
   /** its group buys (no drafts); the ones taking orders (or about to: `opensAt`, 定时开团) with their first picture and the names of their first goods */
   offers: { pickup?: PickupMatch; id: string; title: string; closesAt: number; opensAt: number | null; state: OfferState; photo: string | null; goods: string[] }[];
   /** what buyers say: its stars added up (or null, too few yet), how many reviews (`shots`: with pictures), the latest */
@@ -331,6 +406,8 @@ export interface ShopPage {
   badges: BadgeMark[];
   /** 在线预约 (T80): what can be booked there and what's taken, while it takes bookings */
   booking?: BookingNow;
+  /** 定制 (T83): what it makes to order, while it does */
+  custom?: CustomPlan;
   now: number;
 }
 
@@ -340,10 +417,36 @@ export interface ShopPage {
 export interface BookingNow {
   plan: BookingPlan;
   held: Held[];
+  /** 排队等位 (T85), where the shop has a line and it's open: how many wait for each kind, about how many minutes that is (null: nobody could say), and whether one's free for whoever walks in now */
+  line?: { kind: string; n: number; about: number | null; free: boolean }[];
 }
 /** The page someone books on (GET /tuan/api/shops/<slug>/booking). */
 export interface BookPage extends BookingNow {
-  shop: Pick<ShopCard, "slug" | "name" | "kind" | "look" | "contact" | "demo">;
+  shop: Pick<ShopCard, "slug" | "name" | "kind" | "look" | "contact" | "demo" | "away">;
+  now: number;
+}
+/** 店里的大屏 (T87, src/engine/screen.ts; GET /tuan/api/shops/<slug>/screen), for everyone in the room: the page people book on, the numbers called (the last one first) and those that wait. Nobody's name. */
+export interface ScreenPage extends BookPage {
+  calls: ScreenCall[];
+  waiting: number[];
+}
+/** 一个号 (T85, src/engine/line.ts), as whoever took it sees it (its code and the phone's last four open it, as an order). */
+export interface LinePage {
+  ticket: Pick<Waiter, "code" | "no" | "kind" | "what" | "people" | "name" | "status" | "calledAt" | "createdAt"> & { unit: BookingUnit; tail: string };
+  /** how many are before it; about how many minutes more, or null where nobody could say */
+  ahead: number;
+  about: number | null;
+  /** the place is kept so many minutes once it's called */
+  hold: number;
+  /** the evening it was taken on is over */
+  over: boolean;
+  shop: BookingPage["shop"];
+  address: string;
+  now: number;
+}
+/** What the shop did with one (POST /tuan/api/my/line/<code>). */
+export interface LineMoved {
+  waiter: Waiter;
   now: number;
 }
 /** A booking as the one who made it sees it (its code and the phone's last four open it, as an order). */
@@ -367,19 +470,30 @@ export interface MyBooking {
   price: number | null;
   createdAt: number;
 }
-export interface BookingPage {
+export interface BookingPage extends VisitSaid {
   booking: MyBooking;
   shop: Pick<ShopCard, "slug" | "name" | "contact" | "demo"> & { color: Color; logo: string | null; look: Pick<ShopLook, "wechat" | "phone" | "email" | "instagram"> };
   /** where to come, how long the place is kept for someone late (minutes), and what people should know */
   address: string;
+  /** 门牌 (T111): where exactly, once it's confirmed and until it's over; "": there's one, told then; absent: none given, or it's over */
+  door?: string;
   hold: number;
   words: string;
   /** may still be changed or cancelled by the one who made it: until it starts */
   mayChange: boolean;
+  /** 桌码 (T91): they're there now, and their table has a page: its address in the shop's ("x7k2-pool-3") */
+  table?: string;
   now: number;
+}
+/** Once it's over (T100; never at an example shop): its review, and whether its page may send one. */
+export interface VisitSaid {
+  review?: PublicReview | null;
+  mayReview?: boolean;
 }
 /** 我的 and home: a phone's bookings, each as its ticket shows it (POST /tuan/api/bookings/mine). */
 export interface BookingCard extends Pick<MyBooking, "code" | "what" | "unit" | "at" | "end" | "people" | "status" | "byShop"> {
+  /** it's over, and nobody has said how it was */
+  mayReview?: boolean;
   shop: { slug: string; name: string; color: Color; logo: string | null };
 }
 export interface MyBookingsPage {
@@ -387,11 +501,25 @@ export interface MyBookingsPage {
   now: number;
 }
 
+/** 休息几天 (T112; GET, POST /tuan/api/my/shops/<slug>/away): the days the shop is away, on or to come; and what stands for the days asked about (`?from=&until=`; its own, else), null where those aren't days it can be. */
+export interface AwayPage {
+  name: string;
+  away: Away | null;
+  /** (`loose`: its own goods' orders with no time of their own, still to be handed over, whatever the days) */
+  during: { orders: number; bookings: number; customs: number; loose: number } | null;
+  now: number;
+}
+/** 门牌 (T111), beside a plan among its shop's own settings, and nowhere else: undefined, sent by a page from before it was asked, leaves what's kept. */
+export interface Door {
+  door?: string;
+}
 /** The shop's own page of its plan (GET, POST /tuan/api/my/shops/<slug>/booking); null: it never made one. */
 export interface BookingSetup {
   name: string;
   kind: ShopKind;
-  plan: BookingPlan | null;
+  /** false while the shop waits for the site's owner: it can be set up, and nobody finds it yet */
+  live: boolean;
+  plan: (BookingPlan & Door) | null;
   /** bookings still to come: said before it's turned off */
   coming: number;
 }
@@ -405,6 +533,15 @@ export interface BoardPage {
   day: string;
   /** (a name and a number only for those who may see the shop's customers) */
   bookings: Booking[];
+  /** who's been before (T92), by the code of a booking still to come, or of whoever is here; those who give no number aren't in it */
+  past: Record<string, Past>;
+  /** 顾客备注和标签 (T101): the shop's word about whoever is still to come or here, by the last ten digits of their number; none for those who may not see its customers */
+  notes: Record<string, CustomerNote>;
+  /** 排队等位 (T85): who waits this evening, and who has just left the line; none where the shop has no line */
+  line: Waiter[];
+  /** 桌码 (T91): what its tables ask for that nobody has seen to, and what can be put on a bill; null: it has no codes */
+  codes: TableCodes | null;
+  wants: TableWant[];
   /** the days that can be looked at, each with how many are booked */
   days: { day: string; n: number }[];
   /** the newest one made on the site that's still to come, whatever its day: a new code here is a new booking */
@@ -414,6 +551,132 @@ export interface BoardPage {
 }
 export interface BoardMoved {
   booking: Booking;
+  now: number;
+}
+
+// ---------- 桌码 (T91, src/engine/table.ts) ----------
+
+/** A table as whoever plays there sees it, by the code on it (GET, and POST what it asks for, /tuan/api/shops/<slug>/table/<x7k2-pool-3>). Nobody's name is in it. */
+export interface TablePage {
+  shop: Pick<ShopCard, "slug" | "name" | "demo"> & { color: Color; logo: string | null };
+  /** its kind's name ("" where every kind is done at the same places), what the shop calls it, and what one is called */
+  what: string;
+  label: string;
+  unit: BookingUnit;
+  /** the shop starts a clock when somebody sits down: `stay` says how it runs */
+  live: boolean;
+  /** whoever has it now, since when and till when (null: as long as they like), what their time costs and what's on their bill */
+  stay: (Pick<Booking, "at" | "price" | "rates" | "whole" | "extras"> & { since: number; until: number | null }) | null;
+  /** …or whoever had it till a moment ago: how long, and what it came to; the stars they gave it (T100: null, none yet; left out, they were hardly there) */
+  over: { at: number; minutes: number; amount: number | null; stars?: number | null } | null;
+  /** how time is charged there */
+  rule: BillRule;
+  menu: MenuItem[];
+  /** what it asked for since they came, the newest first */
+  wants: Pick<TableWant, "id" | "what" | "lines" | "status" | "createdAt" | "updatedAt">[];
+  /** when somebody else has it booked today, or null */
+  next: number | null;
+  now: number;
+}
+/** The shop's own page of its codes (GET, POST /tuan/api/my/shops/<slug>/codes); `codes` null: it never made any. */
+export interface CodesSetup {
+  name: string;
+  look: Pick<ShopLook, "color" | "logo">;
+  demo: boolean;
+  plan: BookingPlan | null;
+  codes: TableCodes | null;
+}
+/** Something a table wanted, seen to (POST /tuan/api/my/wants/<id>); `booking`: whose bill it went on. */
+export interface WantMoved {
+  want: TableWant;
+  booking: Booking | null;
+  now: number;
+}
+
+// ---------- 定制 (T83, src/engine/custom.ts) ----------
+
+/** The page someone says what they'd like on (GET /tuan/api/shops/<slug>/custom). */
+export interface CustomOffer {
+  shop: Pick<ShopCard, "slug" | "name" | "kind" | "look" | "contact" | "demo" | "away">;
+  plan: CustomPlan;
+  /** from today to as far ahead as it goes */
+  days: CustomDay[];
+  now: number;
+}
+/** One as whoever asked for it sees it (its code and the phone's last four open it, as an order). */
+export interface MyCustom extends Pick<CustomRequest, "code" | "kind" | "what" | "answers" | "words" | "photos" | "like" | "day" | "askedDay" | "how" | "address" | "name" | "status" | "quote" | "depositAt" | "paidAt" | "byShop" | "why" | "createdAt"> {
+  tail: string;
+}
+export interface CustomPage extends VisitSaid {
+  custom: MyCustom;
+  notes: CustomNote[];
+  shop: Pick<ShopCard, "slug" | "name" | "contact" | "pay" | "pays" | "demo"> & { color: Color; logo: string | null; look: Pick<ShopLook, "wechat" | "phone" | "email" | "instagram"> };
+  /** where to come for it, and what people should know */
+  place: string;
+  /** 门牌 (T111): where exactly, once it's agreed and until they have it; "": there's one, told then; absent: none given, or it's over */
+  door?: string;
+  words: string;
+  now: number;
+}
+/** 我的 and home: a phone's, each as its ticket shows it (POST /tuan/api/customs/mine). */
+export interface CustomCard extends Pick<CustomRequest, "code" | "what" | "day" | "status"> {
+  /** they have it, and haven't said how it was */
+  mayReview?: boolean;
+  /** its price, once the shop has named one (cents) */
+  price: number | null;
+  /** the shop did or wrote something since it was last looked at */
+  fresh: boolean;
+  shop: { slug: string; name: string; color: Color; logo: string | null };
+}
+export interface MyCustomsPage {
+  customs: CustomCard[];
+  now: number;
+}
+
+/** The shop's own page of what it makes to order (GET, POST /tuan/api/my/shops/<slug>/custom); null: it never said. */
+export interface CustomSetup {
+  name: string;
+  kind: ShopKind;
+  /** false while the shop waits for the site's owner */
+  live: boolean;
+  look: Pick<ShopLook, "color" | "logo">;
+  demo: boolean;
+  plan: (CustomPlan & Door) | null;
+  /** pictures the shop has already, to show its work with: its goods', the newest first */
+  photos: string[];
+  /** how many aren't over yet: said before it's turned off */
+  open: number;
+}
+/** One as the shop sees it. `hidden`: a visitor's at an example shop, whose words and pictures are nobody else's to see. */
+export interface ShopCustom extends CustomRequest {
+  /** its buyer did or wrote something nobody at the shop has looked at */
+  fresh: boolean;
+  /** …and the other way round: they haven't looked since the shop last did something */
+  unseen?: boolean;
+  hidden?: true;
+}
+/** What a shop has been asked for (GET /tuan/api/my/shops/<slug>/customs): everything that isn't over, and what ended lately. */
+export interface CustomsPage {
+  name: string;
+  look: ShopLook;
+  /** 示例店: what's done here stays on this phone */
+  demo: boolean;
+  plan: CustomPlan | null;
+  customs: ShopCustom[];
+  rights: readonly Right[];
+  now: number;
+}
+/** One of them, with what's been written on it (GET /tuan/api/my/customs/<code>). */
+export interface ShopCustomPage {
+  custom: ShopCustom;
+  notes: CustomNote[];
+  shop: { slug: string; name: string; look: ShopLook; demo: boolean };
+  plan: CustomPlan | null;
+  /** how many it makes for that day already, this one not counted */
+  thatDay: number;
+  /** 顾客备注和标签 (T101): the shop's word about whoever asked, or null; left out for those who may not see its customers */
+  about?: CustomerNote | null;
+  rights: readonly Right[];
   now: number;
 }
 
@@ -452,6 +715,11 @@ export interface MinePage {
   gifts: GiftView[];
   /** 我的勋章 (src/engine/badges.ts): what the numbers of these orders have done at real shops (not examples), each badge with how far to its next */
   badges: Badge<BuyerBadgeId>[];
+}
+
+/** The orders placed from an account, for a phone signed in to it to keep as its own: newest first. */
+export interface AccountOrders {
+  orders: { code: string; tail: string; offerId: string; title: string; shop: string; at: number }[];
 }
 
 /** 商家发券 (src/engine/gifts.ts): a coupon a shop sent this phone's number, the number's last four, and one of this phone's orders of it at the shop (what an order using it shows). */
@@ -495,7 +763,12 @@ export interface Customer {
   phone: string;
   wechat: string;
   orders: number;
-  /** cents, less what deals took off */
+  /** (T101) times they've come (在线预约), and things made to order for them (定制) */
+  visits: number;
+  made: number;
+  /** they've a time booked and haven't come yet (with nothing had at all and this not so, they've asked for something to be made) */
+  coming: boolean;
+  /** cents, less what deals took off: orders, visits as they were billed, and what was made */
   spent: number;
   first: number;
   last: number;
@@ -582,7 +855,18 @@ export interface ReportPage {
   goods: ReportGood[];
   /** 订单从哪来: the orders in the report's periods by where they came in from, the most first */
   sources: ReportSource[];
+  /** what its tables came to; none where the shop never took bookings */
+  floor?: FloorSales;
   now: number;
+}
+
+/** What a shop's tables came to in the same periods (T86, src/engine/floor.ts), and how many were opened in each hour of the day (24 numbers, midnight first). */
+export interface FloorSales extends FloorReport {
+  unit: BookingUnit;
+  priced: boolean;
+  hours: number[];
+  /** 桌码 (T91): what was brought to them, in the sums above too */
+  brought: FloorExtras;
 }
 
 /** 订单从哪来: how many orders came in one way, and what they came to (null: orders from before where they came from was kept) */
@@ -628,10 +912,12 @@ export interface StampView extends StampTerms, StampState {
 export interface PublicReview {
   stars: number;
   words: string;
-  /** its buyer's name as it shows (王*美) */
+  /** its buyer's name as it shows (王*美); "" for whoever was at a table and left none */
   name: string;
-  /** what the order held, as it named it */
+  /** what the order held, as it named it; what was booked, or made */
   goods: string;
+  /** it's of a visit (T100): a time booked, or something made to order; without it, of an order */
+  of?: VisitKind;
   /** the merchant's answer, or "" */
   reply: string;
   /** its pictures (评价带照片), in order: none, or up to three */
@@ -822,7 +1108,7 @@ export interface ReviewsPage {
 
 /** A review as its shop's people see it, to answer it; the site's owner also takes one down. */
 export interface MyReview extends PublicReview {
-  /** its order's code */
+  /** what it's answered by: its order's code, or its own name where it's of a visit */
   code: string;
   hidden: boolean;
 }
@@ -881,6 +1167,8 @@ export interface OrderInput {
   from?: string;
   /** 订单从哪来 (src/engine/types.ts SOURCES): where this phone came in from on the visit that led to it; kept with a new order only */
   source?: Source;
+  /** 热门 15: the goods in it that this phone opened from the front of 为你推荐 within the day (their ids), for its merchant's numbers */
+  top?: string[];
 }
 
 /** An order as its buyer sees it. */
@@ -940,8 +1228,12 @@ export interface OrderPage {
     /** its color and logo, for the ticket (T78; a copy a phone kept from before has neither) */
     color?: Color;
     logo?: string | null;
+    /** 休息几天 (T112): the days it's away, on or coming, while this is still to be had from it at no set time */
+    away?: Away | null;
   };
   point: PickupPoint | null;
+  /** 门牌 (T111): where exactly it's picked up, once the shop has confirmed it and until it's in their hands; "": there's one, told then; absent: none given, or it's over */
+  door?: string;
   rule: DeliveryRule | null;
   /** the buyer may still change or cancel it themselves */
   mayChange: boolean;
@@ -966,6 +1258,8 @@ export interface Me {
   email: string;
   /** the site's owner: sets shops up, and may look after any of them */
   owner: boolean;
+  /** the owner, on a phone his key hasn't opened: /admin opens it */
+  locked?: true;
 }
 
 export interface MyOffer {
@@ -991,6 +1285,32 @@ export interface MyOffer {
   goods: number;
 }
 
+/** How a shop's floor stands this minute (在线预约, T80; T86), on its merchant's home. */
+export interface ShopFloor {
+  on: boolean;
+  /** how many are still to come today, wait for its word (whatever their day), and wait in line now (排队等位, T85) */
+  today: number;
+  fresh: number;
+  waiting: number;
+  /** 桌码 (T91): what its tables ask for that nobody has seen to */
+  wants: number;
+  /** somebody has booked with it on the site, ever */
+  first: boolean;
+  unit: BookingUnit;
+  /** it says what one costs (or did): what its tables came to is worth saying in money */
+  priced: boolean;
+  /** open now, and until when; or when it opens next */
+  open: boolean;
+  turns: number | null;
+  /** places free for half an hour or more (what its page says), and how every one of them stands */
+  spare: number;
+  now: FloorNow;
+  /** the next few to come, today's first; a name only for those who may see its customers */
+  coming: Pick<Booking, "code" | "at" | "what" | "people" | "name" | "status">[];
+  /** what its tables came to on each of the last seven days, today the last; for those who see its numbers */
+  days: { day: string; n: number; amount: number }[] | null;
+}
+
 export interface MyShop {
   /** 税和小费 (T73): what it charges, where it charges anything */
   tax?: ShopTax;
@@ -998,6 +1318,8 @@ export interface MyShop {
   since: number;
   /** whether the shop is shown on home */
   listed: boolean;
+  /** 休息几天 (T112): the days it's away, on or to come; none: none */
+  away?: Away;
   slug: string;
   name: string;
   kind: ShopKind;
@@ -1007,6 +1329,8 @@ export interface MyShop {
   rights: readonly Right[];
   /** its page has a cover or a logo: the first of a new shop's steps (Today.tsx) */
   dressed: boolean;
+  /** (T109) it says how it's paid, and how it's reached: what a buyer asks first, and another of those steps (absent: what this phone kept from before it was told) */
+  tells?: { pay: boolean; reach: boolean };
   /** 商家后台 (T81): its face, over its own pages */
   look: Pick<ShopLook, "color" | "logo" | "cover">;
   /** A merchant-uploaded cover that this shop can reuse on its goods. */
@@ -1024,8 +1348,10 @@ export interface MyShop {
   application?: Application;
   /** 勋章 (src/engine/badges.ts): every badge, with how far to its next; for those who see its numbers, once it's live */
   badges?: Badge<ShopBadgeId>[];
-  /** 在线预约 (T80): whether it takes bookings, how many are still to come today, and how many wait for its word; absent: it never set them up */
-  booking?: { on: boolean; today: number; fresh: number };
+  /** 在线预约 (T80): how its floor stands, for whoever works it; absent: it never set bookings up */
+  booking?: ShopFloor;
+  /** 定制 (T83): whether it makes things to order, how many wait for its word, how many are to be made or handed over by tomorrow, and how many aren't over; absent: it never set it up */
+  custom?: { on: boolean; fresh: number; due: number; open: number; /** anybody has asked it for something, ever */ asked: boolean };
 }
 
 /** Waiting for the site's owner; sent back to be changed; let in; turned down. */
@@ -1143,10 +1469,11 @@ export interface MyOfferPage<T extends MerchantOrder = MerchantOrder> {
 export interface MyOfferDoc {
   revision: number;
   /** `tax`: 税和小费 (T73), what the shop charges, where it charges anything */
-  shop: Pick<Shop, "slug" | "name" | "kind"> & { tax?: ShopTax };
+  shop: Pick<Shop, "slug" | "name" | "kind" | "status"> & { tax?: ShopTax };
   offer: Pick<Offer, "id" | "kind" | "status" | "title" | "note" | "closesAt" | "opensAt" | "roster" | "slots">;
   items: (Item & { used: boolean; pack?: string })[];
-  points: (PickupPoint & { used: boolean })[];
+  /** `door`: 门牌 (T111), what only the ticket of a confirmed order says */
+  points: (PickupPoint & { used: boolean; door: string })[];
   rules: (DeliveryRule & { used: boolean })[];
   /** 满减 and codes, and how many orders that stand have each code */
   deals: Deal[];

@@ -9,9 +9,12 @@ export type YtHit = { id: string; t: string; a: string; s?: number };
 /** A YouTube video id: 11 of letters, digits, - and _. */
 export const YT_ID = /^[A-Za-z0-9_-]{11}$/;
 
+/** The link in what was pasted: all of it, or the first one with words round it (an app's share text). */
+const linkIn = (text: string) => /https?:\/\/[^\s"'<>，。、）)】]+/i.exec(text)?.[0] ?? text.trim();
+
 /** The video id in a YouTube link (watch, youtu.be, shorts, embed, music.youtube.com), or null. */
 export function ytIdOf(text: string): string | null {
-  const s = text.trim();
+  const s = linkIn(text);
   if (YT_ID.test(s)) return null;
   let u: URL;
   try {
@@ -41,7 +44,7 @@ export const YT_LIST = /^[A-Za-z0-9_-]{12,64}$/;
  * nobody else can read it).
  */
 export function ytListOf(text: string): string | null {
-  const s = text.trim();
+  const s = linkIn(text);
   let u: URL;
   try {
     u = new URL(/^https?:\/\//i.test(s) ? s : `https://${s}`);
@@ -102,6 +105,21 @@ export const LONG_S = 600;
 export function timed(hits: readonly YtHit[], about: ReadonlyMap<string, number>): YtHit[] {
   const can = hits.flatMap((h) => (about.has(h.id) ? [{ ...h, ...(about.get(h.id) ? { s: about.get(h.id)! } : {}) }] : []));
   return [...can.filter((h) => (h.s ?? 0) <= LONG_S), ...can.filter((h) => (h.s ?? 0) > LONG_S)];
+}
+
+/** Shorter than one: a teaser, a verse of it. */
+export const SHORT_S = 75;
+const letters = (s: string) => s.toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu, "");
+/**
+ * Of a search's videos, the one that plays for a song nobody picks a video for (find.ts), never `not`:
+ * of a song's length, with its singer's name on it or its channel; else of a song's length; else what
+ * there is. (The first one was a 49-second clip of a song the first time it was tried for real.)
+ */
+export function songOf(hits: readonly YtHit[], artist: string, not?: string): YtHit | undefined {
+  const can = hits.filter((h) => h.id !== not);
+  const whole = can.filter((h) => h.s === undefined || (h.s >= SHORT_S && h.s <= LONG_S));
+  const who = letters(artist);
+  return (who && whole.find((h) => letters(h.t + h.a).includes(who))) || whole[0] || can[0];
 }
 
 /** A length as a clock says it: 4:58, 1:02:33. */

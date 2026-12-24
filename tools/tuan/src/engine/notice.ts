@@ -3,11 +3,13 @@
 // stay on the order page, behind the merchant's sign-in. The rooms server sends it (src/server/notify.ts).
 // Also what the mails about new reviews say, and the 每日小结 a shop can ask for each morning.
 import { bookingWhen } from "./booking";
+import { amountIn } from "./label";
 import { dollars, MILLI } from "./money";
 import type { Pulse } from "./pulse";
-import { slotOf, slotText } from "./slots";
+import type { VisitKind } from "./review";
+import { slotOf, slotText, dayWords } from "./slots";
 import { dueOf } from "./summary";
-import { quantity, weighed, WEIGHTS, type WeightUnit, type OfferBook, type Order } from "./types";
+import { quantity, weighed, WEIGHTS, type OfferBook, type Order } from "./types";
 
 /** At most one mail for a group buy in this long. */
 export const NOTICE_GAP_MS = 30 * 60_000;
@@ -87,19 +89,35 @@ export function bookingNotice(shop: string, one: { what: string; at: number; end
   };
 }
 
+/** 定制 (T83): someone asked for something to be made, or said yes to the price, for the shop's people whose phones aren't told. No name, no number, none of their words. */
+export function customNotice(shop: string, one: { what: string; day: string }, event: "new" | "agreed"): { subject: string; text: string } {
+  const [zh, en] = [`${one.what}，${dayWords(one.day, "zh")}要`, `${one.what}, for ${dayWords(one.day, "en")}`];
+  return {
+    subject: clip(event === "new" ? `温村好物 新的定制 · New custom request · ${shop}` : `温村好物 客人同意了报价 · They said yes · ${shop}`, SUBJECT_MAX),
+    text: [
+      event === "new" ? `有人想在「${shop}」定制：${zh}。` : `客人同意了「${shop}」的报价：${zh}。`,
+      event === "new" ? "点下面的链接看图和要求，报个价。" : "可以开始准备了，点下面的链接打开这一单。",
+      "",
+      event === "new" ? `Someone would like something made at ${shop}: ${en}.` : `They said yes to ${shop}'s price: ${en}.`,
+      event === "new" ? "Open the link below to see their pictures and name your price." : "You can start on it: open it from the link below.",
+    ].join("\n"),
+  };
+}
+
 /** Reviews written out one by one in their notice; any more are only counted. */
 export const REVIEWS_NOTICE_MAX = 5;
 
-/** A review on one line: its stars, who (kept short), its words cut short, what they bought. */
-function reviewText(review: { stars: number; name: string; words: string; goods: string }, zh: boolean): string {
+/** A review on one line: its stars, who (kept short), its words cut short, what they bought, came for or had made. */
+function reviewText(review: { stars: number; name: string; words: string; goods: string; of?: VisitKind }, zh: boolean): string {
   const stars = "★".repeat(review.stars) + "☆".repeat(5 - review.stars);
   const words = review.words ? clip(review.words.replace(/\s+/g, " "), 80) : zh ? "（没写字）" : "(no words)";
-  const goods = review.goods ? (zh ? `（买了：${clip(review.goods, 40)}）` : ` (bought: ${clip(review.goods, 40)})`) : "";
-  return zh ? `${stars} ${review.name}：${words}${goods}` : `${stars} ${review.name}: ${words}${goods}`;
+  const [did, didEn] = review.of === "booking" ? ["来过", "came for"] : review.of === "custom" ? ["定做的", "made to order"] : ["买了", "bought"];
+  const goods = review.goods ? (zh ? `（${did}：${clip(review.goods, 40)}）` : ` (${didEn}: ${clip(review.goods, 40)})`) : "";
+  return zh ? `${stars} ${review.name || "现场的客人"}：${words}${goods}` : `${stars} ${review.name || "A guest"}: ${words}${goods}`;
 }
 
 /** The notice of a shop's new reviews: `fresh`, the first of those it hasn't been told of, oldest first; `n`, how many in all. */
-export function reviewsNotice(shop: string, fresh: readonly { stars: number; name: string; words: string; goods: string }[], n: number): { subject: string; text: string } {
+export function reviewsNotice(shop: string, fresh: readonly Parameters<typeof reviewText>[0][], n: number): { subject: string; text: string } {
   const subject = clip(`温村好物 新评价 ${n} 条 · ${n} new review${n === 1 ? "" : "s"} · ${shop}`, SUBJECT_MAX);
   const listed = Math.min(fresh.length, REVIEWS_NOTICE_MAX);
   const rest = n - listed;
@@ -111,19 +129,11 @@ export function reviewsNotice(shop: string, fresh: readonly { stars: number; nam
 
 // ---------- 每日小结: yesterday's business, each morning, for a shop that asked for it ----------
 
-/** The words for an amount left, by unit: "2 盒", "2 boxes" (by the pound: "1.5 磅", "1.5 lb"). */
-const UNIT_WORDS: Record<Exclude<Order["lines"][number]["unit"], WeightUnit>, [string, string, string]> = {
-  each: ["个", "", ""],
-  box: ["盒", "box", "boxes"],
-  bag: ["袋", "bag", "bags"],
-  pack: ["包", "pack", "packs"],
-  portion: ["份", "portion", "portions"],
-};
+/** What's left of a good: "2 盒", "2 boxes" (by the pound: "1.5 磅", "1.5 lb"). */
 const leftText = (good: Pulse["low"][number], zh: boolean): string => {
   if (good.out) return zh ? `${clip(good.name, 20)} 卖完了` : `${clip(good.name, 20)} sold out`;
-  const [z, one, many] = weighed(good.unit) ? [WEIGHTS[good.unit].zh, good.unit, good.unit] : UNIT_WORDS[good.unit];
-  const n = quantity(good.unit, good.left);
-  return zh ? `${clip(good.name, 20)} 还剩 ${n} ${z}` : `${clip(good.name, 20)}: ${n}${good.left === MILLI ? (one ? ` ${one}` : "") : many ? ` ${many}` : ""} left`;
+  if (!zh) return `${clip(good.name, 20)}: ${amountIn(good.unit, good.left, "en")} left`;
+  return `${clip(good.name, 20)} 还剩 ${weighed(good.unit) ? `${quantity(good.unit, good.left)} ${WEIGHTS[good.unit].zh}` : amountIn(good.unit, good.left, "zh")}`;
 };
 
 /**

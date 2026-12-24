@@ -3,6 +3,7 @@ import re
 import time
 
 PULL = re.compile("帮我拔一支|Pull one for me")
+HOLD = re.compile("按住看签|按住再看一眼|Hold to look")
 GOT = re.compile("记住了|Got it")
 DRUM = re.compile("敲！|Drum!")
 SEAL = re.compile("盖章下旨|Seal it")
@@ -13,6 +14,13 @@ NEXT = re.compile("下一轮|Next round")
 def pull(pg, timeout=40000):
     """Pull a slip, hold to look at it, let go. It stays in the hand until got(pg)."""
     b = pg.get_by_role("button", name=PULL)
+    # (a new hand may not have reached this phone yet)
+    end = time.time() + 10
+    while time.time() < end and not b.count():
+        pg.wait_for_timeout(100)
+        if pg.get_by_role("button", name=HOLD).count():
+            pg.wait_for_timeout(500)
+            break
     if b.count():
         b.first.click()
     hold = pg.locator(".kg-dock .btn").first
@@ -59,8 +67,11 @@ def order(king, two=True, timeout=60000):
     pick = next((i for i in range(offers.count()) if offers.nth(i).locator(".kg-coin").count() == 2), 0) if two else 0
     offers.nth(pick).click()
     king.wait_for_selector(".kg-numbers")
-    want = king.locator(".kg-order .is-blank").count()
-    for i in range(want):
-        king.locator(".kg-numbers button").nth(i).click()
-    king.get_by_role("button", name=SEAL).click()
+    # (someone may be in the order twice: as many as it takes, not as many as there are blanks)
+    seal = king.get_by_role("button", name=SEAL)
+    want = 0
+    while seal.is_disabled() and want < 3:
+        king.locator(".kg-numbers button").nth(want).click()
+        want += 1
+    seal.click()
     return want

@@ -12,6 +12,7 @@ import { usePenaltyText } from "../../store";
 import { Bi, FacesIn, RoundTag, TvClock, TvShow, useArrivals, useConfetti, useLang, useSeats } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
 import { Backdrop, Cast, clockText, Curtain, eagleLine, headlineOf, MiniMask, quietNote, readBar, stageOf, creditOf, dressIn, dressOf, TwistBanner, useStartle, useSweep, type Actor } from "./parts";
+import { Press } from "./press";
 import { useBook } from "./book";
 import { useDramaMusic } from "./score";
 import { CallBanner, lockedText, moodTags, useLiveCalls } from "./calls";
@@ -23,7 +24,8 @@ import { Posters, showOf, summary } from "./Setup";
 import { ASK_GAP_MS, type LiveCue } from "./cues";
 import { Ktv, ktvMs } from "./Ktv";
 import { colorOfSeat } from "./Puppet";
-import { useNarration } from "./narrator";
+import { narrate, useNarration, useStepsAloud } from "./narrator";
+import { TvFilm } from "./film";
 import { TossLayer } from "./toss";
 import { CHAMPAGNE } from "./Gala";
 import { TvCeremony } from "./TvCeremony";
@@ -45,9 +47,9 @@ const VOTE_MS = 50_000;
 export default function TvDrama({ v, sound }: TvViewProps<DramaView>) {
   const { zh } = useLang();
   const { seat, name, players } = useSeats();
-  const { now } = useRoom();
-  // every scene's lines: they come once this screen is in
-  useBook(`${v.round}|${v.phase}`);
+  const { now, g } = useRoom();
+  // the scene's lines: they come as it's dealt
+  useBook(v);
   // everyone on stage is a puppet in their role's costume (or their own drawn figure)
   const actors: Actor[] = v.cast.map((c) => {
     const s = seat(c.pid);
@@ -77,9 +79,17 @@ export default function TvDrama({ v, sound }: TvViewProps<DramaView>) {
       .filter((c): c is { clip: Clip; title: string } => !!c);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [v.phase === "end", v.round, cam.state]);
-  useDramaMusic(v, sound && !replaying, now);
+  useDramaMusic(v, sound && !replaying && !v.film, now);
   // 旁白: the premise, the twist, the calls, the culprit (the awards: TvCeremony)
-  useNarration(v, sound && v.voice !== false && v.phase !== "end", zh, name, castingWait(v, players.length));
+  useNarration(v, sound && v.voice !== false && v.phase !== "end" && !v.film, zh, name, castingWait(v, players.length));
+  useStepsAloud(v, sound, zh);
+  // 看原片: 「先看一眼原片！」, and it has the screen (and the sound) to itself
+  useEffect(() => {
+    if (!v.film || !sound || v.voice === false || v.phase !== "brief") return;
+    const id = window.setTimeout(() => narrate(zh ? "zh" : "en", [{ show: "original" }]), 260);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!v.film]);
   useCue(v.phase === "vote", () => {
     if (sound) sfx.applause(1.8, 0.7);
   });
@@ -87,7 +97,7 @@ export default function TvDrama({ v, sound }: TvViewProps<DramaView>) {
   // a scene runs five minutes or more: its clock reads 5:00, a size smaller to fit the ring, and
   // just the seconds in the last minute
   const clock =
-    v.phase === "brief" ? (
+    v.film ? null : v.phase === "brief" ? (
       <TvClock key={`b${v.round}`} endsAt={v.endsAt} total={BRIEF_MS} sound={sound} />
     ) : v.phase === "act" && v.cue && (v.cue.kind === "line" || v.cue.kind === "read" || v.cue.kind === "turn") && v.cue.i < v.cue.n ? null : v.phase === "act" ? (
       // (an act with lines goes at the actors' pace: a clock only for its free minute)
@@ -110,7 +120,7 @@ export default function TvDrama({ v, sound }: TvViewProps<DramaView>) {
   const hold = useTwistHold(v, cue, now);
 
   // 抽签: when nobody volunteered, the light goes round the names before the story
-  const briefAt = v.endsAt - BRIEF_MS;
+  const briefAt = v.dealtAt ?? v.endsAt - BRIEF_MS;
   const casting = useCasting(v, players.length, briefAt, now);
   const staged = v.phase === "brief" || v.phase === "act" || v.phase === "vote" || v.phase === "reveal";
   return (
@@ -132,6 +142,7 @@ export default function TvDrama({ v, sound }: TvViewProps<DramaView>) {
       {v.phase === "reveal" && v.result && !v.own?.writing && <Truths v={v} actors={actors} />}
       {v.phase === "vote" && cam.state === "on" && <VoteReplay v={v} cam={cam} onPlaying={setReplaying} />}
       {v.phase === "end" && <TvCeremony v={v} sound={sound} clips={clips} onReplay={setReplaying} />}
+      {v.film && v.classic && <TvFilm v={v} zh={zh} now={now} say={(rest) => g("film", rest)} />}
     </TvShow>
   );
 }
@@ -210,6 +221,7 @@ function Theatre({ v, cue, holding, actors, sound, filming }: { v: DramaView; cu
       {acting && <CallBanner call={fresh} nameOf={name} sound={sound} />}
       {acting && filming && <RecLight />}
       {reveal && r && <Verdict v={v} actors={actors} step={step} />}
+      {reveal && r && <Press key={v.round} v={v} actors={actors} nameOf={name} sound={sound} voice={sound && v.voice !== false} big />}
     </div>
   );
 }

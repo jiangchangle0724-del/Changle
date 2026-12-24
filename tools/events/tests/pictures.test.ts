@@ -3,10 +3,10 @@
 import { describe, expect, it } from "vitest";
 import evergreen from "./fixtures/tribe/evergreen-2026-11-29.json?raw";
 import { esc } from "../src/labels";
-import { imgSrc, lighter, PIC_PATH, picKey, smallerPicture, throughUs } from "../src/pictures";
+import { imgSrc, lighter, PIC_PATH, picKey, picturesOf, smallerPicture, throughUs } from "../src/pictures";
 import { SOURCE_BY_ID } from "../src/sources";
 import { fromVan } from "../src/time";
-import type { PublicEvent, Published } from "../src/types";
+import type { PublicEvent } from "../src/types";
 
 describe("a lighter picture", () => {
   it("Showpass: the same picture from its thumbnails' host, fit in 800 x 800, a JPEG", () => {
@@ -62,7 +62,7 @@ describe("The Events Calendar sites' pictures", () => {
 describe("a picture made smaller here (/go/pic/<name>)", () => {
   const poster = "https://yourlibrary.bibliocommons.com/events/uploads/images/full/0a1b2c3d/winter-reading.png";
   const event = (id: string, imageUrl: string | null) => ({ id, title: id, imageUrl }) as unknown as PublicEvent;
-  const pub = { runId: "2026-12-12", events: [event("a", poster), event("b", poster), event("c", "https://s1.ticketm.net/dam/a/1/x_RETINA_PORTRAIT_16_9.jpg"), event("d", null)] } as unknown as Published;
+  const listed = picturesOf([event("a", poster), event("b", poster), event("c", "https://s1.ticketm.net/dam/a/1/x_RETINA_PORTRAIT_16_9.jpg"), event("d", null)]);
   type Asked = { url: string; init: RequestInit<RequestInitCfProperties> | undefined };
   const answering = (make: () => Response, asked: Asked[] = []) =>
     (async (url: string, init?: RequestInit<RequestInitCfProperties>) => {
@@ -102,7 +102,7 @@ describe("a picture made smaller here (/go/pic/<name>)", () => {
 
   it("asks Cloudflare for it 800 wide as a WebP and passes that on, kept a week", async () => {
     const asked: Asked[] = [];
-    const res = await smallerPicture(pub, picKey(poster), null, answering(resized, asked));
+    const res = await smallerPicture(listed, picKey(poster), null, answering(resized, asked));
     expect([res.status, res.headers.get("content-type"), res.headers.get("cache-control"), res.headers.get("x-content-type-options")]).toEqual([200, "image/webp", "public, max-age=604800", "nosniff"]);
     expect(await res.text()).toBe("webp bytes");
     expect(asked.map((a) => a.url)).toEqual([poster]);
@@ -113,7 +113,7 @@ describe("a picture made smaller here (/go/pic/<name>)", () => {
     const asked: Asked[] = [];
     const f = answering(resized, asked);
     for (const name of [picKey("https://img.example/anything.png"), picKey("https://s1.ticketm.net/dam/a/1/x_RETINA_PORTRAIT_16_9.jpg"), "zz"]) {
-      const res = await smallerPicture(pub, name, null, f);
+      const res = await smallerPicture(listed, name, null, f);
       expect([res.status, res.headers.get("x-go-pic")]).toEqual([404, "unlisted"]);
     }
     expect((await smallerPicture(null, picKey(poster), null, f)).status).toBe(404);
@@ -122,7 +122,7 @@ describe("a picture made smaller here (/go/pic/<name>)", () => {
 
   it("nothing when it isn't resized: resizing off (the picture as it came), an error of the resizer's, the source's refusal, a page", async () => {
     const why = async (make: () => Response) => {
-      const res = await smallerPicture(pub, picKey(poster), null, answering(make));
+      const res = await smallerPicture(listed, picKey(poster), null, answering(make));
       return [res.status, res.headers.get("x-go-pic"), res.headers.get("cache-control")];
     };
     expect(await why(() => new Response("the png as uploaded", { headers: { "content-type": "image/png" } }))).toEqual([404, "resizing off", "public, max-age=300"]);
@@ -132,12 +132,12 @@ describe("a picture made smaller here (/go/pic/<name>)", () => {
     const down = (async () => {
       throw new Error("unreachable");
     }) as unknown as typeof fetch;
-    expect((await smallerPicture(pub, picKey(poster), null, down)).headers.get("x-go-pic")).toBe("source unreached");
+    expect((await smallerPicture(listed, picKey(poster), null, down)).headers.get("x-go-pic")).toBe("source unreached");
   });
 
   it("never for the resizer's own request (no loop)", async () => {
     const asked: Asked[] = [];
-    const res = await smallerPicture(pub, picKey(poster), "2.0 image-resizing-proxy", answering(resized, asked));
+    const res = await smallerPicture(listed, picKey(poster), "2.0 image-resizing-proxy", answering(resized, asked));
     expect([res.status, res.headers.get("x-go-pic")]).toEqual([404, "loop"]);
     expect(asked).toEqual([]);
   });

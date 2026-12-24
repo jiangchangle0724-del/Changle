@@ -10,13 +10,15 @@ import { can, type Right } from "../../engine/helpers";
 import { photoUrl } from "../api";
 import { t, type Key } from "../i18n";
 import { replaceAddress } from "../nav";
-import { brandStyle, CopyButton, IconCalendar, IconNext, IconTongues, kindWord } from "./common";
-import { Desk, Face, isTaking, shutWord, type DeskAt } from "./Desk";
+import { awayWords, brandStyle, CopyButton, IconCalendar, IconMoon, IconNext, IconStar, IconTongues, kindWord } from "./common";
+import { useAwaySheet } from "./AwayBar";
+import { IconMade } from "./CustomCard";
+import { booksOnly, Columns, Desk, Face, isTaking, shutWord, useWide, type DeskAt } from "./Desk";
 import { DingRow } from "./ding";
 import { GiftSheet } from "./Gifts";
 import { IconChart, IconChat, IconCoins, IconEye, IconLink, IconPalette, IconPeople, IconPoster, IconTicket } from "./icons-my";
 import { ShopBadges } from "./MyBadges";
-import { IconStar, Rating } from "./Reviews";
+import { Rating } from "./Reviews";
 import { shopLink, ShopPoster } from "./ShopPoster";
 import { QuestionsDesk, ReviewsDesk } from "./Talk";
 import { XhsButton, XhsSheet } from "./XhsSheet";
@@ -74,19 +76,22 @@ function Part({ word, children }: { word: Key; children: ComponentChildren }) {
 function statusOf(shop: MyShop, now: number): { word: Key; on: boolean } {
   const shut = shutWord(shop);
   if (shut) return { word: shut, on: false };
-  return isTaking(shop, now) || shop.booking?.on ? { word: "wbTaking", on: true } : { word: "wbNotTaking", on: false };
+  return isTaking(shop, now) || shop.booking?.on || shop.custom?.on ? { word: "wbTaking", on: true } : { word: "wbNotTaking", on: false };
 }
 
 function ShopAt({ desk, asked }: { desk: DeskAt; asked: SheetName | null }) {
   const { home, shop, now, owner, looking, load, say } = desk;
+  const wide = useWide();
   const [sheet, setSheet] = useState<SheetName | null>(asked);
   const close = () => setSheet(null);
+  const rest = useAwaySheet({ shop, now, say, load });
   const may = (right: Right) => can(shop.rights, right);
   // (a shop still asking has no page yet, and what it says is changed in the asking itself)
   const live = shop.status !== "pending" && (owner || !shop.application);
   const at = `${BASE}/my/s/${shop.slug}`;
   const status = statusOf(shop, now);
-  return (
+  // its face and its buyers; its business and its people
+  const front = (
     <>
       <section class="wb-card" style={brandStyle(shop.look.color)}>
         <div class="wb-cover">{shop.look.cover && <img src={photoUrl(shop.look.cover, "m")} alt="" decoding="async" />}</div>
@@ -143,14 +148,18 @@ function ShopAt({ desk, asked }: { desk: DeskAt; asked: SheetName | null }) {
               <span>{t("custTile")}</span>
             </Row>
           )}
-          {may("customers") && shop.status === "live" && (
+          {/* (a coupon is for goods) */}
+          {may("customers") && shop.status === "live" && !booksOnly(shop) && (
             <Row icon={<IconTicket />} onClick={() => setSheet("gifts")}>
               <span>{t("giftTile")}</span>
             </Row>
           )}
         </Part>
       )}
-
+    </>
+  );
+  const back = (
+    <>
       {live && (may("handle") || may("numbers") || may("page")) && (
         <Part word="wbBusiness">
           {may("handle") && (
@@ -167,6 +176,18 @@ function ShopAt({ desk, asked }: { desk: DeskAt; asked: SheetName | null }) {
           {may("page") && (
             <Row icon={<IconCalendar size={20} />} href={`${at}/booking`}>
               <span>{t(shop.booking ? "doorSet" : "doorTile")}</span>
+            </Row>
+          )}
+          {/* 休息几天 (T112) */}
+          {may("page") && shop.status === "live" && (
+            <Row icon={<IconMoon size={20} />} onClick={() => rest.show()}>
+              <span>{shop.away ? awayWords(shop.away, now) : t("awayTitle")}</span>
+            </Row>
+          )}
+          {/* 定制 (T83): what it's been asked to make; where it never said what it makes, the way to say so */}
+          {(shop.custom || may("page")) && (
+            <Row icon={<IconMade size={20} />} href={shop.custom ? `${at}/customs` : `${at}/custom`}>
+              <span>{shop.custom?.fresh ? t("madeTileFresh", { n: shop.custom.fresh }) : t(shop.custom ? "madeDoor" : "madeTile")}</span>
             </Row>
           )}
         </Part>
@@ -192,13 +213,18 @@ function ShopAt({ desk, asked }: { desk: DeskAt; asked: SheetName | null }) {
       {!looking && (
         <section class="wb-part" aria-labelledby="wb-phone">
           <h2 class="wb-part-title" id="wb-phone">
-            {t("wbPhone")}
+            {t(wide ? "wbDevice" : "wbPhone")}
           </h2>
-          {live && may("handle") && <DingRow say={say} />}
+          {live && may("handle") && <DingRow books={booksOnly(shop)} say={say} />}
           <p class="hint">{t("signedInAs", { name: home.me.name, email: home.me.email })}</p>
         </section>
       )}
-
+    </>
+  );
+  return (
+    <>
+      {wide ? <Columns main={front} side={back} /> : [front, back]}
+      {rest.sheet}
       {sheet === "xhs" && <XhsSheet slug={shop.slug} onClose={close} />}
       {sheet === "poster" && <ShopPoster slug={shop.slug} name={shop.name} onClose={close} />}
       {sheet === "gifts" && may("customers") && <GiftSheet slug={shop.slug} name={shop.name} onClose={close} />}

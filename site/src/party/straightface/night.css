@@ -1,0 +1,176 @@
+/* 一本正经's end (Night.tsx): the first one's cap, and tonight's dictionary, a slip at a time. */
+.sf-night {
+  display: grid;
+  gap: var(--space-4);
+}
+.sf-night-top {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  /* (room for the cap) */
+  padding-top: var(--space-12);
+  text-align: center;
+}
+.sf-night-faces {
+  display: flex;
+  gap: var(--space-4);
+}
+.sf-night-top h2 {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 800;
+  line-height: var(--leading-tight);
+  text-wrap: balance;
+}
+.sf-night-tabs {
+  justify-self: center;
+}
+.sf-night-tabs button {
+  padding-inline: var(--space-6);
+  white-space: nowrap;
+}
+.sf-night-deck {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-3);
+  margin: 0 calc(-1 * var(--gutter));
+  padding: var(--space-2) 9% var(--space-6);
+  overflow-x: auto;
+  list-style: none;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.sf-night-deck::-webkit-scrollbar {
+  display: none;
+}
+.sf-night-deck > li {
+  display: grid;
+  flex: 0 0 min(88%, 360px);
+  scroll-snap-align: center;
+}
+.sf-slip {
+  align-content: start;
+  min-height: 252px;
+}
+.sf-slip-score {
+  color: var(--entry-red);
+  font-size: var(--text-sm);
+}
+.sf-slip-who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+}
+.sf-slip-who > span:last-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  min-width: 0;
+}
+.sf-slip .sf-slip-who .entry-word {
+  margin: 0;
+  /* (a long name is set smaller, not broken in two) */
+  font-size: clamp(20px, calc(168px / var(--ems, 4)), var(--text-3xl));
+}
+.sf-slip-who i {
+  color: var(--entry-ink-2);
+  font-family: var(--sf-note);
+  font-size: var(--text-md);
+}
+:lang(zh) .sf-slip-who i {
+  font-style: normal;
+}
+.sf-slip-who i::before {
+  content: "〔";
+}
+.sf-slip-who i::after {
+  content: "〕";
+}
+:lang(en) .sf-slip-who i::before,
+:lang(en) .sf-slip-who i::after {
+  content: "";
+}
+.sf-slip-use {
+  color: var(--entry-ink-2);
+  font-size: var(--text-md);
+  line-height: 1.6;
+}
+.sf-slip-use b {
+  margin-inline-end: var(--space-2);
+  padding: 1px 6px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  color: var(--entry-red);
+  font-size: var(--text-xs);
+}
+/* (the longest there is, fourteen characters, still goes on a line of the smallest phone) */
+.sf-slip-name {
+  white-space: nowrap;
+}
+.sf-slip-did {
+  align-self: end;
+  margin-top: auto;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--entry-rule);
+  color: var(--entry-ink-2);
+  font-size: var(--text-sm);
+}
+.sf-night-at {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+/* 换个游戏 on one phone (NextGame.tsx): one line, with the next game's toy standing out of it */
+.sf-night-next {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  max-width: 420px;
+  min-height: var(--tap-crowded);
+  margin: var(--space-3) auto 0;
+  padding: 0 var(--space-3) 0 var(--space-2);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-surface) 88%, transparent);
+  box-shadow: var(--shadow-flat);
+  color: var(--color-text);
+  font: 700 var(--text-md) / 1.2 var(--font-text);
+  text-align: start;
+  cursor: pointer;
+}
+.sf-night-next .ui-art {
+  width: 56px;
+  height: auto;
+  margin: -12px 0 -6px;
+}
+.sf-night-next b {
+  flex: none;
+  font-weight: 800;
+}
+.sf-night-next span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-2);
+  text-align: end;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sf-night-next svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--color-text-2);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sf-night-next {
+    transition: transform var(--dur-exit) var(--ease-out);
+  }
+  .sf-night-next:active {
+    transform: scale(0.97);
+  }
+}

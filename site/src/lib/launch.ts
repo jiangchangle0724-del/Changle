@@ -14,21 +14,24 @@ const paper = (shade: number) => ({
   color: "var(--color-bg)",
 });
 
+/** the bright pages of this site itself (styles/day.css); night stays night there, --color-bg doesn't */
+const cream = { background: "color-mix(in oklab, var(--gel-amber) 8%, var(--color-paper))", color: "var(--night)" };
+
 // Match each app's first frame. MoneyLens itself stays on its own origin.
 export const colors = {
-  when: night, go: night, eat: paper(5), tuan: paper(0),
-  split: night, finance: night, currency: night, clock: night, price: night,
+  when: cream, go: night, eat: paper(5), tuan: paper(0),
+  split: night, finance: night, currency: cream, clock: cream, price: cream,
 };
 
 /** Installed for the visible tab only. A failed warm-up can still be retried on tap. */
-export function warmTools(loadSplit: () => Promise<unknown>) {
+export function warmTools(loadPages: () => Promise<unknown>) {
   const script = document.createElement("script");
   script.type = "speculationrules";
   script.textContent = RULES_TEXT;
   document.head.append(script);
   const warm = () => {
-    // ToolPage is already in ToolsTab (also the router’s entry for it). Only these two are separate chunks.
-    void Promise.allSettled([loadSplit(), import("../tools/Finance")]);
+    // ToolPage is already in ToolsTab (also the router’s entry for it). 两清, each tool on that page and this are separate chunks.
+    void Promise.allSettled([loadPages(), import("../tools/Finance")]);
   };
   const idle = typeof window.requestIdleCallback === "function";
   const id = idle ? window.requestIdleCallback(warm) : window.setTimeout(warm, 1500);

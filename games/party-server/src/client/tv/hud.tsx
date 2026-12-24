@@ -7,6 +7,7 @@ import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import type { Results, Team } from "../../shared/protocol";
 import { starsOf } from "../../shared/stars";
 import { tr } from "../common";
+import { Hall } from "../hall";
 import { awardName, teamName, teamOutcome, teamPoints, teamWinsLine } from "../words";
 
 export interface HudPlayer {
@@ -164,6 +165,7 @@ function Brand() {
     <header class="marquee">
       <h1 class="brand">{tr("一起跳", "Dance Along")}</h1>
       <p class="tagline">{tr("手机拿在手里，跟着老师跳", "Phone in your hand, dance with the coach")}</p>
+      <Hall cls="tv-hall" />
     </header>
   );
 }
@@ -173,8 +175,10 @@ function Lobby({ v }: { v: HudView }) {
   const late = v.players.filter((p) => p.adrift);
   return (
     <div class="lobby">
-      <Brand />
-      {!some && (
+      {/* (the video to tap lies where the name does) */}
+      {v.setup !== "video" && <Brand />}
+      {/* (not while it asks for a tap: that's the one thing to do) */}
+      {!some && v.setup !== "sound" && v.setup !== "video" && (
         <ol class="how">
           <li><b>1</b>{tr("手机扫码", "Scan with your phone")}</li>
           <li><b>2</b>{tr("手机像荧光棒一样握着", "Hold it like a glow stick")}</li>
@@ -404,7 +408,11 @@ export function Hud({ v, from, fresh, tagsRef }: { v: HudView; from: Stickers | 
       {v.mood === "paused" && <Notice title={tr("暂停", "Paused")} text={v.solo ? tr("点「继续」就接着跳，会先倒回去放一小段。", "Tap Carry on: it picks up from here, after a short run-up.") : tr("主人点「继续」就接着跳，会先倒回去放一小段。", "When the host taps Carry on, it picks up from here, after a short run-up.")} />}
       {v.mood === "held" && v.held && <Notice title={v.held.title} text={v.held.text} />}
       {v.mood === "ended" && !v.solo && <Notice title={tr("房间已结束", "The room has ended")} text={tr("跳得开心！想再来，刷新这一页就是新房间。", "Good dancing! Reload this page for a new room.")} />}
-      {v.mood === "fatal" && <Notice title={tr("开不了房间", "Couldn't open a room")} text={tr("看看网络，再刷新一下这一页。", "Check the connection, then reload this page.")} />}
+      {v.mood === "fatal" && (
+        <Notice title={tr("开不了房间", "Couldn't open a room")} text={tr("看看网络，再试一次。", "Check the connection, then try again.")}>
+          <button type="button" class="veil-btn" onClick={() => location.reload()}>{tr("再试一次", "Try again")}</button>
+        </Notice>
+      )}
       {v.mood === "connecting" && <Notice title={tr("连接中……", "Connecting…")} />}
       <p class="cheer" aria-live="polite">{v.cheer}</p>
       {v.setup === "sound" && !v.solo && (

@@ -4,6 +4,7 @@
  */
 import { ACHV_KEY, achvInfo, cleanAchvList, type AchvId } from './achievements';
 import { tr } from './i18n';
+import { setRich } from './ui/pics';
 
 /** 这部手机（这台设备）上记着的成就。 */
 export function loadAchvs(): AchvId[] {
@@ -62,12 +63,25 @@ export function trophyToast(box: HTMLElement, text: string): void {
   pump(box);
 }
 
+/** 正在手把手教（ui/coach.ts）：先等着，不盖住要看的那句话；教完了再冒。 */
+const teaching = (): boolean => !!document.querySelector('.coach');
+const held = new WeakSet<HTMLElement>();
+
 function pump(box: HTMLElement): void {
   const queue = waiting.get(box);
+  if (queue?.length && teaching()) {
+    if (held.has(box)) return;
+    held.add(box);
+    setTimeout(() => {
+      held.delete(box);
+      pump(box);
+    }, 500);
+    return;
+  }
   while (queue?.length && box.children.length < MAX_TOASTS) {
     const el = document.createElement('div');
     el.className = 'trophy';
-    el.textContent = queue.shift() ?? '';
+    setRich(el, queue.shift() ?? '');
     box.append(el);
     setTimeout(() => {
       el.remove();

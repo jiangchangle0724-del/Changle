@@ -1,0 +1,438 @@
+/* 一本正经's reveal (Show.tsx): the row of dictionaries, who stands out of each, and what a round was worth. */
+.show {
+  /* how wide a book is when it has come forward (Show.tsx reads it off .show-size): as big as the screen has room for */
+  --hero: min(76vw, 340px, calc((100svh - 216px) * 0.72));
+  position: relative;
+  display: grid;
+  /* the line, and a stage as high as that book: the row stands in the middle of it, and the book comes forward there */
+  grid-template-rows: auto minmax(calc(var(--hero) * 4 / 3), auto);
+  justify-items: center;
+  gap: var(--space-6);
+  width: 100%;
+  padding: 0;
+  background: none;
+  color: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+.show-size {
+  position: absolute;
+  width: var(--hero);
+  height: 0;
+}
+.show-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-6);
+  min-height: 64px;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 800;
+  line-height: 1.3;
+  text-wrap: balance;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+/* (the wig is wider than the face it is on) */
+.show-line .worn {
+  margin-inline-start: 18px;
+}
+/* (the verdict itself, bigger than what leads up to it) */
+.show-line:is([data-line="right"], [data-line="honest"], [data-line="wrong"]) {
+  font-size: var(--text-2xl);
+}
+.show-line:is([data-line="right"], [data-line="honest"]) {
+  color: var(--color-warning);
+}
+.show-line[data-line="wrong"] {
+  color: var(--color-danger);
+}
+.show-row {
+  --dw: 108px;
+  --across: var(--space-4);
+  /* (so many in a line, and a shorter last line in the middle under it) */
+  display: flex;
+  flex-wrap: wrap;
+  place-content: center;
+  gap: var(--space-6) var(--across);
+  width: calc(var(--cols, 3) * (var(--dw) + var(--across)));
+  margin: 0;
+  /* (room for a halo) */
+  padding: calc(var(--dw) * 0.2) 0 0;
+  list-style: none;
+}
+/* how many across, and how big: two rows at most */
+.show.n-2 .show-row { --cols: 2; --dw: min(36vw, 148px); }
+.show.n-3 .show-row { --cols: 3; --dw: min(27vw, 112px); }
+.show.n-4 .show-row { --cols: 2; --dw: min(33vw, 132px, calc((100svh - 316px) * 0.34)); }
+.show.n-5 .show-row,
+.show.n-6 .show-row { --cols: 3; --dw: min(27vw, 110px, calc((100svh - 316px) * 0.34)); }
+.show.n-7 .show-row,
+.show.n-8 .show-row { --cols: 4; --dw: min(20vw, 84px); --across: var(--space-3); }
+
+.show-book {
+  position: relative;
+  display: grid;
+  flex: none;
+  align-content: start;
+  justify-items: center;
+  gap: var(--space-2);
+  width: var(--dw);
+}
+.show-lift {
+  position: relative;
+  display: block;
+  width: var(--dw);
+  aspect-ratio: 3 / 4;
+}
+.show-hold {
+  position: absolute;
+  inset: 0;
+}
+.show-book .dict {
+  --dw: inherit;
+}
+/* come forward: it is laid out at the size it has there, and small where it came from, so its cover stays sharp */
+.show-book:is(.is-up, .is-back) .show-hold {
+  --dw: var(--hero);
+  inset: calc(50% - var(--hero) * 2 / 3) auto auto calc(50% - var(--hero) / 2);
+  width: var(--hero);
+  aspect-ratio: 3 / 4;
+}
+.show-book.is-up .show-hold {
+  translate: var(--tx) var(--ty);
+}
+.show-book.is-back .show-hold {
+  scale: calc(1 / var(--big));
+}
+/* the light it stands in */
+.show-book.is-up .show-hold::before {
+  content: "";
+  position: absolute;
+  inset: -30% -62%;
+  z-index: -1;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--gel) 58%, transparent), transparent);
+}
+.show-name {
+  display: grid;
+  justify-items: center;
+  max-width: 100%;
+  min-height: 38px;
+}
+.show-name strong {
+  max-width: calc(var(--dw) + var(--space-3));
+  overflow: hidden;
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.show-name small {
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+.show-book.is-true .show-name small {
+  color: var(--color-warning);
+}
+/* the one the judge named: a ring of light round it while it is shut, and the gavel by the name (the ring is
+   the page's, under the cover: on the cover itself it would reach over the hinge, and be cut through there) */
+.show-book.is-picked {
+  --ring: 3px;
+}
+.show-book.is-picked:is(.is-shut, .is-roll) .dict-page {
+  box-shadow: 0 0 0 calc(var(--dw) * 0.013 + var(--ring)) var(--color-text), 0 0 calc(var(--ring) * 9) calc(var(--dw) * 0.013) color-mix(in srgb, var(--color-text) 45%, transparent);
+}
+.show-gavel {
+  display: inline-block;
+  width: 22px;
+  height: 22px;
+  margin: -5px 2px -5px 0;
+  rotate: 24deg;
+  vertical-align: middle;
+}
+.show-book.is-back {
+  z-index: 3;
+}
+.show-book.is-up {
+  z-index: 4;
+}
+.show:has(.is-up) .show-book:not(.is-up) {
+  opacity: 0.34;
+}
+/* (whose it is, is in the line over it) */
+.show-book.is-up .show-name {
+  opacity: 0;
+}
+.show-name {
+  transition: opacity var(--dur-emphasis) var(--ease-out);
+}
+.show-book {
+  transition: opacity var(--dur-emphasis) var(--ease-out);
+}
+.show-page {
+  position: absolute;
+  inset: 0;
+}
+.show-page.is-true {
+  background: radial-gradient(90% 70% at 50% 46%, #fff6c9, #ffd35c 60%, #ffb82e);
+}
+/* who stands out of it: bigger than the page, like a pop-up book's */
+.show-pop {
+  position: absolute;
+  inset: auto -30% -6% -30%;
+  width: 160%;
+  max-width: none;
+  transform-origin: 50% 92%;
+  pointer-events: none;
+  filter: drop-shadow(0 8px 10px rgba(20, 8, 40, 0.45));
+}
+/* (filling a phone's screen, a finger up: it stays on the screen) */
+.show-book.is-up.is-blank .show-pop {
+  inset-inline: -23%;
+  width: 146%;
+}
+/* (round, and no larger than a phone's screen can show of it: it turns for as long as it is there. Show.tsx draws it) */
+.show-rays {
+  position: absolute;
+  top: calc(50% - var(--dw) * 1.18);
+  left: calc(50% - var(--dw) * 1.18);
+  z-index: -1;
+  width: calc(var(--dw) * 2.36);
+  height: calc(var(--dw) * 2.36);
+  color: var(--color-warning);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .show-book {
+    animation: show-deal 460ms var(--ease-pop) backwards;
+    animation-delay: calc(var(--i) * 55ms);
+  }
+  .show-line {
+    animation: show-line 260ms var(--ease-out);
+  }
+  .show-line[data-line="right"],
+  .show-line[data-line="wrong"],
+  .show-line[data-line="honest"] {
+    animation: show-slam 340ms var(--ease-pop);
+  }
+  /* forward in one leap, a little past its size and back; then two heartbeats, and it can't keep still */
+  .show-book.is-up .show-hold {
+    animation: show-up 640ms cubic-bezier(0.3, 0.7, 0.3, 1) backwards;
+  }
+  .show-book.is-back .show-hold {
+    animation: show-back 460ms cubic-bezier(0.5, 0, 0.3, 1) backwards;
+  }
+  .show-book.is-up .show-hold::before {
+    animation: show-glow 640ms var(--ease-out) backwards;
+  }
+  .show-book.is-roll .show-lift {
+    transform-origin: calc(50% + var(--tx)) calc(50% + var(--ty));
+    animation: show-throb 420ms var(--ease-out) 660ms 2;
+  }
+  .show-book.is-roll .dict {
+    animation: show-shiver 80ms linear 640ms infinite alternate;
+  }
+  .show.is-settled :is(.show-book, .show-hold, .show-hold::before) {
+    animation: none;
+  }
+  .show-rays {
+    animation:
+      show-rays-in 500ms var(--ease-out),
+      show-turn 18s linear infinite;
+  }
+}
+@keyframes show-deal {
+  from {
+    opacity: 0;
+    translate: 0 46px;
+    rotate: calc((var(--i) - 2) * 7deg);
+  }
+}
+@keyframes show-line {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+@keyframes show-slam {
+  from {
+    opacity: 0;
+    scale: 1.8;
+  }
+}
+@keyframes show-up {
+  from {
+    translate: 0 0;
+    scale: calc(1 / var(--big));
+  }
+  45% {
+    rotate: var(--lean);
+  }
+  72% {
+    scale: 1.07;
+  }
+}
+@keyframes show-back {
+  from {
+    translate: var(--tx) var(--ty);
+    scale: 1;
+  }
+}
+@keyframes show-glow {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes show-throb {
+  0%,
+  45%,
+  100% {
+    scale: 1;
+  }
+  20% {
+    scale: 1.05;
+  }
+  65% {
+    scale: 1.03;
+  }
+}
+@keyframes show-shiver {
+  from {
+    transform: rotate(-0.9deg);
+  }
+  to {
+    transform: rotate(0.9deg);
+  }
+}
+@keyframes show-rays-in {
+  from {
+    opacity: 0;
+    scale: 0.4;
+  }
+}
+@keyframes show-turn {
+  to {
+    rotate: 360deg;
+  }
+}
+
+/* ---------- what it was worth ---------- */
+.standings {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr));
+  gap: var(--space-3) var(--space-1);
+  margin: 0;
+  padding: var(--space-6) 0 0;
+  list-style: none;
+}
+.standings.n-3 { --cols: 3; }
+.standings.n-4 { --cols: 4; }
+.standings.n-5 { --cols: 5; }
+.standings.n-6 { --cols: 6; }
+.standings.n-7,
+.standings.n-8 { --cols: 4; }
+.standings.n-9 { --cols: 5; }
+.standings li > * {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  width: 100%;
+  padding: var(--space-1) 2px;
+  border-radius: var(--r-field);
+}
+.standings-face {
+  position: relative;
+  display: grid;
+  margin-bottom: 2px;
+}
+.standings:is(.n-5, .n-6) .worn {
+  --ws: 44px !important;
+}
+.standings:is(.n-5, .n-6) .worn > .avatar {
+  width: 44px !important;
+  height: 44px !important;
+}
+/* a big table: two rows of small faces */
+.standings:is(.n-7, .n-8, .n-9) {
+  row-gap: var(--space-3);
+  padding-top: var(--space-4);
+}
+.standings:is(.n-7, .n-8, .n-9) .worn {
+  --ws: 40px !important;
+}
+.standings:is(.n-7, .n-8, .n-9) .worn > .avatar {
+  width: 40px !important;
+  height: 40px !important;
+}
+.standings:is(.n-7, .n-8, .n-9) li > * {
+  gap: 0;
+  padding-block: 2px;
+}
+.standings:is(.n-7, .n-8, .n-9) small i {
+  display: none;
+}
+.standings-delta {
+  position: absolute;
+  inset: -10px -16px auto auto;
+  min-width: 26px;
+  padding: 3px 6px;
+  border-radius: var(--r-pill);
+  background: var(--color-success);
+  color: var(--color-on-accent);
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  font-weight: 800;
+  line-height: 1.1;
+  text-align: center;
+}
+.standings-delta.is-down {
+  background: var(--color-danger);
+  color: var(--color-on-danger);
+}
+.standings-name {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.standings small {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  width: 100%;
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+.standings small i {
+  display: block;
+  height: 4px;
+  max-width: 44px;
+  min-width: 4px;
+  border-radius: var(--r-pill);
+  background: var(--gel);
+}
+.standings li.is-on > * {
+  background: color-mix(in oklab, var(--color-success) 16%, transparent);
+  outline: 2px solid var(--color-success);
+  outline-offset: -2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .standings-delta {
+    animation: standings-pop 420ms var(--ease-pop) backwards;
+    animation-delay: calc(500ms + var(--i) * 70ms);
+  }
+  .standings.is-dealt .standings-delta {
+    animation-delay: 0ms;
+  }
+}
+@keyframes standings-pop {
+  from {
+    opacity: 0;
+    scale: 0;
+    translate: 0 16px;
+  }
+}

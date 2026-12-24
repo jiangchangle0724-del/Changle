@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { stride } from "../src/client/stride";
 import type { GameEvent } from "../src/engine";
+import { footMs, playMs } from "../src/room/beats";
 import type { FeedItem, RoomView } from "../src/room/protocol";
 import {
   BEAT,
@@ -202,6 +203,7 @@ test("a ride gives way to what's on a clock: an auction, our Shanghai quiz, a vo
     cardId: null,
     dice: [1, 2],
     thrown: 3,
+    banned: false,
     doubles: false,
     rolled: true,
     start: Date.now() + 1000,
@@ -218,27 +220,46 @@ test("a ride gives way to what's on a clock: an auction, our Shanghai quiz, a vo
   assert.equal(rideUrgent(at({ deadline: Date.now() - 1 }), plan), false);
 });
 
-test("the beat clock: dice 0.6 s, push 0.3 s, 0.2 s a space (a long move runs), the stamp, the window", () => {
+test("the beat clock: dice 0.6 s, push 0.3 s, 0.29 s a space (a long move steps along), the stamp, the window", () => {
   const t = timesFor([leg(0, 7, 7)], false);
   assert.equal(t.dice, 600);
   assert.equal(t.walk, 900);
-  assert.equal(t.legs[0].per, 200);
-  assert.equal(t.land, 900 + 7 * 200);
+  assert.equal(t.legs[0].per, 290);
+  assert.equal(t.land, 900 + 7 * 290);
   assert.equal(t.ready, t.land + 350);
   assert.equal(t.end, t.ready + 500);
-  // Twelve spaces run at 0.15 s; the whole walk never takes more than 1.8 s.
-  assert.equal(perSpace(12, 1), 150);
-  for (let n = 1; n <= 12; n++) assert.ok(n * perSpace(n, 1) <= 1800);
-  // A card's move after it: a pause on its space, then 0.15 s a space, or a fade when it's far.
+  // Twelve spaces go at a quarter of a second each; the whole walk never takes more than 3 s.
+  assert.equal(perSpace(12, 1), 250);
+  for (let n = 1; n <= 13; n++) assert.ok(footMs(n) <= 3000 + 1e-6);
+  assert.equal(footMs(0), 0);
+  // A card's move after it: a pause on its space, then 0.23 s a space, or a fade when it's far.
   const card = timesFor([leg(0, 7, 7), leg(7, 4, 3, { dir: -1, by: "card" }), leg(4, 24, 20, { by: "card", cut: true })], false);
-  assert.equal(card.legs[1].at, card.legs[0].at + 7 * 200 + BEAT.pause);
+  assert.equal(card.legs[1].at, card.legs[0].at + 7 * 290 + BEAT.pause);
   assert.equal(card.legs[1].per, BEAT.cardStep);
   assert.equal(card.legs[2].at, card.legs[1].at + 3 * BEAT.cardStep + BEAT.pause);
   assert.equal(card.legs[2].cut, BEAT.cut);
   assert.equal(card.land, card.legs[2].at + BEAT.cut);
 });
 
-test("later turns go quicker, but never past 0.15 s a space (the camera turns 60 degrees a second at most)", () => {
+test("the server waits as long as the screens play: the walk, the stamp, the gate; nothing when nobody moved", () => {
+  const roll: GameEvent = { t: "roll", p: 1, dice: [3, 4], steps: 7 };
+  const move = (from: number, to: number, p = 1): GameEvent => ({ t: "move", p, from, to });
+  assert.equal(playMs([], 1), 0);
+  assert.equal(playMs([roll], 1), 0, "stuck in Immigration");
+  assert.equal(playMs([roll, move(0, 7)], 1), 900 + 7 * 290 + 350);
+  assert.equal(playMs([roll, move(0, 7)], 11), 600 + 300 * 0.7 + 7 * 230 + 350, "a later turn's pace");
+  assert.equal(playMs([move(0, 7)], 1), 300 + 7 * 290 + 350, "a car permit's move has no dice before it");
+  assert.equal(playMs([roll, move(0, 7), move(7, 4), move(2, 9, 0)], 1), 900 + 7 * 290 + 300 + 3 * 230 + 350, "a card's three back; not what a rule did to another team");
+  assert.equal(playMs([roll, move(23, 30), { t: "jail", p: 1 } as GameEvent], 1), 900 + 7 * 290 + 350 + 400);
+  // The same sums as the ride itself, whatever was thrown.
+  for (const [from, to] of [[0, 3], [5, 12], [28, 40 - 1], [33, 3]]) {
+    const v = view([ev(roll), ev(move(from, to))], [1], 0, 1);
+    const plan = planRide(v)!;
+    assert.equal(playMs([roll, move(from, to)], 1), withTimes(plan).t.ready, `${from} to ${to}`);
+  }
+});
+
+test("later turns go quicker, but never past 0.23 s a space (each one can be counted; the camera turns 40 degrees a second at most)", () => {
   assert.equal(paceOf(1, false), 1);
   assert.equal(paceOf(3, false), 1);
   assert.equal(paceOf(4, false), 0.85);
@@ -251,7 +272,7 @@ test("later turns go quicker, but never past 0.15 s a space (the camera turns 60
       const per = perSpace(n, pace);
       assert.ok(per >= BEAT.quick, `${n} spaces at ${pace}`);
       // a space is 9 degrees of the ring: the camera follows at per ms a space
-      assert.ok((9 / per) * 1000 <= 60 + 1e-9);
+      assert.ok((9 / per) * 1000 <= 40);
     }
   // The pace comes from the team's own turns: its 4th turn goes at 0.85.
   const v = view([ev({ t: "roll", p: 0, dice: [3, 4], steps: 7 }), ev({ t: "move", p: 0, from: 0, to: 7 })], [0], 3, 0);
@@ -260,7 +281,7 @@ test("later turns go quicker, but never past 0.15 s a space (the camera turns 60
   assert.equal(t.walk, BEAT.dice + BEAT.push * 0.85);
 });
 
-test("from the tap to the decision: at most 4 s more than the 1.7 s before, the worst moves included", () => {
+test("from the tap to the decision: at most 4.2 s more than the 1.7 s before, the worst moves included", () => {
   const worst = [
     timesFor([leg(0, 12, 12)], true),
     timesFor([leg(0, 7, 7), leg(7, 30, 23, { by: "card", cut: true })], true),

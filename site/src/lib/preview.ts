@@ -4,7 +4,7 @@
  * song at the same moment (and the buzzer's sound ducks the music like any other cue). If a
  * phone can't decode the clip, a plain audio element plays it instead.
  */
-import { bus, ctxTimeAt } from "./audio/engine";
+import { bus, ctxTimeAt, type Bus } from "./audio/engine";
 
 /**
  * A decoded preview is ~11 MB of samples, and a phone tab that holds too many is closed by the phone:
@@ -13,6 +13,15 @@ import { bus, ctxTimeAt } from "./audio/engine";
  */
 const KEEP = 2;
 const loads = new Map<string, Promise<AudioBuffer | null>>();
+/** previews Apple's server says it no longer has */
+const dead = new Set<string>();
+export const isDead = (url: string) => dead.has(url);
+/** previews this phone asked for twice with no answer at all, and how many of those in a row */
+const lost = new Set<string>();
+let row = 0;
+export const isLost = (url: string) => lost.has(url);
+/** One song that doesn't come is that song. Two in a row is the connection. */
+export const cutOff = () => row >= 2;
 
 function decode(c: BaseAudioContext, data: ArrayBuffer): Promise<AudioBuffer> {
   return new Promise((resolve, reject) => {
@@ -34,11 +43,27 @@ export function loadPreview(url: string): Promise<AudioBuffer | null> {
   p = (async () => {
     const b = bus();
     if (!b) return null;
-    const r = await fetch(url, { mode: "cors", credentials: "omit" });
-    if (!r.ok) throw new Error(String(r.status));
+    const ask = () => fetch(url, { mode: "cors", credentials: "omit" });
+    // (a phone between two cell towers: once more, a moment later)
+    const r = await ask()
+      .catch(() => new Promise((go) => setTimeout(go, 700)).then(ask))
+      .catch((e: unknown) => {
+        lost.add(url);
+        row++;
+        throw e;
+      });
+    lost.delete(url);
+    row = 0;
+    if (!r.ok) {
+      if (r.status === 403 || r.status === 404 || r.status === 410) dead.add(url);
+      throw new Error(String(r.status));
+    }
     return await decode(b.c, await r.arrayBuffer());
   })().catch(() => null);
   loads.set(url, p);
+  // one that didn't work isn't kept: asked for again, it's tried again
+  const mine = p;
+  void mine.then((buf) => !buf && loads.get(url) === mine && loads.delete(url));
   while (loads.size > KEEP) loads.delete(loads.keys().next().value as string);
   return p;
 }
@@ -48,14 +73,40 @@ export function forgetPreviews() {
   loads.clear();
 }
 
-export type PreviewHandle = { stop: (fade?: number) => void };
+/** `brake`: a hand on the record. The pitch falls away as it stops, instead of a plain fade. */
+export type PreviewHandle = { stop: (fade?: number, brake?: boolean) => void };
+
+/** Every song runs through one gate on its way to the music bus, and a meter listens there: the record
+ *  player's lights read it (songMeter). */
+const gates = new WeakMap<BaseAudioContext, { gate: GainNode; meter: AnalyserNode }>();
+function songGate(b: Bus) {
+  let g = gates.get(b.c);
+  if (!g) {
+    const gate = b.c.createGain();
+    const meter = b.c.createAnalyser();
+    meter.fftSize = 1024;
+    meter.smoothingTimeConstant = 0.72;
+    gate.connect(b.music);
+    gate.connect(meter);
+    g = { gate, meter };
+    gates.set(b.c, g);
+  }
+  return g;
+}
+/** What the songs sound like now, or null where this phone has no sound. */
+export function songMeter(): AnalyserNode | null {
+  const b = bus();
+  return b ? songGate(b).meter : null;
+}
 
 /**
  * Play a decoded preview from `offset` seconds, now or at a moment on the performance clock.
  * Starting late skips ahead, so a phone that loaded slowly joins at the right spot. With `seconds`
  * it fades out over the last `fadeOut` seconds (0.8 by default; a one-second snippet wants less).
+ * `wind`: the record picks up speed over that many seconds, and is where it should be once it's there
+ * (so phones that let go of it together stay together).
  */
-export function playPreview(buf: AudioBuffer, opts: { startPerf?: number; offset?: number; seconds?: number; volume?: number; fadeIn?: number; fadeOut?: number } = {}): PreviewHandle | null {
+export function playPreview(buf: AudioBuffer, opts: { startPerf?: number; offset?: number; seconds?: number; volume?: number; fadeIn?: number; fadeOut?: number; wind?: number } = {}): PreviewHandle | null {
   const b = bus();
   if (!b) return null;
   const c = b.c;
@@ -77,12 +128,19 @@ export function playPreview(buf: AudioBuffer, opts: { startPerf?: number; offset
   const end = Math.min(buf.duration - offset, opts.seconds ?? Infinity);
   try {
     src.buffer = buf;
-    src.connect(g).connect(b.music);
+    src.connect(g).connect(songGate(b).gate);
     g.gain.setValueAtTime(0, at);
     g.gain.linearRampToValueAtTime(vol, at + fade);
     if (Number.isFinite(end)) {
       g.gain.setValueAtTime(vol, at + Math.max(fade, end - (opts.fadeOut ?? 0.8)));
       g.gain.linearRampToValueAtTime(0, at + end);
+    }
+    const wind = opts.wind ?? 0;
+    if (wind > 0) {
+      const slow = 0.25;
+      src.playbackRate.setValueAtTime(slow, at);
+      src.playbackRate.linearRampToValueAtTime(1, at + wind);
+      offset = Math.min(buf.duration - 0.3, offset + (wind * (1 - slow)) / 2);
     }
     src.start(at, offset);
     if (Number.isFinite(end)) src.stop(at + end + 0.05);
@@ -94,13 +152,19 @@ export function playPreview(buf: AudioBuffer, opts: { startPerf?: number; offset
   }
   let stopped = false;
   return {
-    stop(f = 0.15) {
+    stop(f = 0.15, brake = false) {
       if (stopped) return;
       stopped = true;
       try {
         const t = c.currentTime;
         g.gain.cancelScheduledValues(t);
         g.gain.setValueAtTime(g.gain.value, t);
+        if (brake) {
+          src.playbackRate.cancelScheduledValues(t);
+          src.playbackRate.setValueAtTime(1, t);
+          src.playbackRate.linearRampToValueAtTime(0.05, t + f);
+          g.gain.setValueAtTime(g.gain.value, t + f * 0.55);
+        }
         g.gain.linearRampToValueAtTime(0, t + f);
         src.stop(t + f + 0.05);
       } catch {

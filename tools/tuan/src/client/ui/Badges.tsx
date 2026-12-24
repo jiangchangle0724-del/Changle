@@ -4,12 +4,12 @@
 // badge newly earned is cheered once on this phone: the seal pops in, light runs over it, and a
 // burst of paper comes from it (none of the moving where motion isn't welcome).
 import { useEffect, useRef, useState } from "preact/hooks";
-import { createPortal } from "preact/compat";
 import type { ComponentChildren } from "preact";
 import { BUYER_NEEDS, SHOP_NEEDS, STARS_AT, type Badge, type BuyerBadgeId, type ShopBadgeId } from "../../engine/badges";
 import { dollars } from "../../engine/money";
 import { t, type Key } from "../i18n";
 import { confetti } from "./confetti";
+import { onBody } from "./onbody";
 import { IconCheck, Sheet } from "./common";
 
 export type BadgeKind = "shop" | "buyer";
@@ -51,6 +51,28 @@ const SHOP_LOOKS: Record<ShopBadgeId, Look> = {
       <>
         <path d="M7 3.5h10v17l-2.5-1.6-2.5 1.6-2.5-1.6L7 20.5z" />
         <path d="M10 8.5h4M10 12h4M10 15.5h2" />
+      </>
+    ),
+  },
+  visits: {
+    name: "bVisits",
+    gel: "--gel-jade",
+    drawing: (
+      <>
+        <path d="M5 20.5V5.5l9-2v17" />
+        <path d="M14 5.5h5v15M3 20.5h18" />
+        <path d="M11 12v1.5" />
+      </>
+    ),
+  },
+  made: {
+    name: "bMade",
+    gel: "--gel-coral",
+    drawing: (
+      <>
+        <path d="M4.5 13.5h15v6.5h-15zM6.5 13.5v-2.8h11v2.8" />
+        <path d="M12 10.7V8M4.5 16.6c1.3 1 2.5 1 3.8 0 1.2-1 2.4-1 3.7 0s2.5 1 3.7 0c1.3-1 2.5-1 3.8 0" />
+        <path d="M12 3.6c1.2 1.3 1.2 2.7 0 3-1.2-.3-1.2-1.7 0-3z" />
       </>
     ),
   },
@@ -184,6 +206,8 @@ export function levelLabel(kind: BadgeKind, id: string, level: number): string {
     const need = SHOP_NEEDS[id as Exclude<ShopBadgeId, "health">][level - 1];
     if (id === "sales") return t("bSalesAt", { money: wholeDollars(need) });
     if (id === "orders") return need === 1 ? t("bFirstOrder") : t("bOrdersAt", { n: need });
+    if (id === "visits") return need === 1 ? t("bFirstVisit") : t("bVisitsAt", { n: need });
+    if (id === "made") return need === 1 ? t("bFirstMade") : t("bMadeAt", { n: need });
     if (id === "goods") return t("bGoodsAt", { n: need });
     if (id === "photos") return t("bPhotosAt", { n: need });
     if (id === "stars") return t("bStarsAt", { n: need, stars: STARS_AT });
@@ -304,7 +328,7 @@ export function BadgeSheet({ kind, badge, how, about, onClose }: { kind: BadgeKi
   // (a shop's page for buyers says only what it has earned; its own people and a buyer see the way on)
   const full = badge.next !== undefined;
   // (on the body: over everything on the page, the tab bar along the bottom too)
-  return createPortal(
+  return onBody(
     <Sheet title={t(look.name)} onClose={onClose}>
       <div class="badge-detail">
         <Medal kind={kind} badge={badge} size="lg" ring={full} />
@@ -331,7 +355,6 @@ export function BadgeSheet({ kind, badge, how, about, onClose }: { kind: BadgeKi
         )}
       </div>
     </Sheet>,
-    document.body,
   );
 }
 
@@ -362,7 +385,7 @@ export function BadgeStack({ badges }: { badges: readonly BadgeView[] }) {
         {t("homeBadges", { n: shown.length })}
       </button>
       {/* (on the body: the page's head is a layer of its own, under the row of parts and the cart) */}
-      {open && createPortal(
+      {open && onBody(
         <Sheet title={t("badgesShop")} onClose={() => setOpen(false)}>
           <ul class="badge-wall">
             {shown.map((badge, at) => (
@@ -376,7 +399,6 @@ export function BadgeStack({ badges }: { badges: readonly BadgeView[] }) {
           </ul>
           <p class="hint">{t("badgeAboutShop")}</p>
         </Sheet>,
-        document.body,
       )}
     </>
   );
@@ -392,7 +414,7 @@ export function HealthMark({ level, children }: { level: number; children?: Comp
         {level > 0 && <Medal kind="shop" badge={badge} size="xs" />}
         {t(level >= 2 ? "healthShort2" : level ? "healthShort1" : "permit")}
       </button>
-      {open && createPortal(
+      {open && onBody(
         <Sheet title={t(level > 0 ? "bHealth" : "permit")} onClose={() => setOpen(false)}>
           {level > 0 && (
             <div class="badge-detail">
@@ -403,7 +425,6 @@ export function HealthMark({ level, children }: { level: number; children?: Comp
           )}
           {children}
         </Sheet>,
-        document.body,
       )}
     </>
   );
@@ -467,7 +488,7 @@ export function BadgeCheer({ kind, fresh, line, onAll, onClose }: { kind: BadgeK
       cheering = false;
     };
   }, []);
-  return createPortal(
+  return onBody(
     <Sheet
       title={t("badgeNewTitle")}
       onClose={onClose}
@@ -505,6 +526,5 @@ export function BadgeCheer({ kind, fresh, line, onAll, onClose }: { kind: BadgeK
         )}
       </div>
     </Sheet>,
-    document.body,
   );
 }

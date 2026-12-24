@@ -32,36 +32,6 @@
 .settings-row.ink {
   color: var(--moon);
 }
-.table-tv {
-  margin-top: 10px;
-  padding: 8px 0;
-}
-.table-tv-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-.table-tv-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.table-tv small {
-  overflow-wrap: anywhere;
-}
-
-/* a label beside a small control (heat, mode) */
-.segmented-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-.segmented-row .lang-tab button {
-  font-size: var(--text-sm);
-  padding: 0 14px;
-}
 
 /* ---------- game shell ---------- */
 .game-body {
@@ -126,19 +96,6 @@
   justify-content: center;
 }
 
-.rule-card {
-  padding: 20px 18px 18px;
-}
-.rule-title {
-  font-size: var(--text-2xl);
-  margin-bottom: 8px;
-  color: var(--gel);
-}
-.rule-body {
-  font-size: var(--text-md);
-  line-height: var(--leading);
-}
-
 .card-flow {
   display: flex;
   flex-direction: column;
@@ -157,24 +114,10 @@
   background: var(--stop);
   color: var(--color-on-danger);
 }
-
-.prompt-card {
-  position: relative;
-  min-height: 190px;
-  padding: 28px 22px 22px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 12px;
-  text-align: center;
-}
 .prompt-text {
   font-size: var(--text-xl);
   line-height: var(--leading);
   font-weight: 800;
-  text-wrap: balance;
-}
-.prompt-other {
   text-wrap: balance;
 }
 .word-big {
@@ -189,79 +132,9 @@
   font-size: var(--text-2xl);
   font-weight: 700;
 }
-.king-red {
-  color: var(--gel-amber);
-}
 
 .setup-card {
   padding: 10px 18px 18px;
-}
-.reveal-card {
-  padding: 22px 18px;
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  align-items: center;
-}
-.crown-card {
-  width: 100%;
-}
-.reveal-role {
-  display: inline-block;
-  margin-top: 6px;
-  padding: 6px 16px;
-  border-radius: var(--r-pill);
-  font-weight: 800;
-  color: var(--night);
-  background: var(--go);
-}
-.reveal-role.undercover {
-  background: var(--stop);
-  color: var(--color-on-danger);
-}
-.reveal-role.blank {
-  background: var(--gel-amber);
-}
-.reveal-role.small {
-  margin: 0;
-  padding: 2px 10px;
-  font-size: var(--text-sm);
-}
-.role-list {
-  list-style: none;
-  margin: 12px 0 0;
-  padding: 0;
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.role-list li {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 8px 4px;
-  border-bottom: 1px solid var(--line-soft);
-  font-weight: 700;
-}
-.score-list {
-  list-style: none;
-  margin: 0;
-  padding: 0 4px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.score-list li {
-  display: flex;
-  justify-content: space-between;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--line-soft);
-  font-weight: 700;
-}
-.score-list li .tabular {
-  font-family: var(--font-display);
 }
 .holder-svg {
   /* the cup and the stick held up over it, all of it on the screen */
@@ -406,6 +279,7 @@
   color: var(--moon);
   text-align: center;
   text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 .stamp-seal {
   position: relative;
@@ -555,13 +429,6 @@
 }
 
 /* ---------- dice ---------- */
-.dice-stage {
-  display: flex;
-  align-items: center;
-  justify-content: space-around;
-  gap: 12px;
-  padding: 6px 0;
-}
 .bowl {
   width: 216px;
   height: 216px;
@@ -578,43 +445,8 @@
     inset 0 16px 34px 4px color-mix(in oklab, var(--night) 80%, transparent),
     0 22px 50px -18px color-mix(in oklab, var(--gel) 60%, transparent);
 }
-.bowl-dice {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-}
-.dice-under {
-  min-height: 124px;
-}
-@media (max-height: 620px) {
-  .dice-under {
-    min-height: 0;
-  }
-}
-.dice-sum {
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-size: var(--text-4xl);
-  line-height: 1;
-  color: var(--moon);
-}
-.dice-hot {
-  color: var(--stop);
-  text-shadow: 0 0 30px color-mix(in oklab, var(--stop) 50%, transparent);
-}
-.dice-outcome {
-  font-size: var(--text-lg);
-  font-weight: 800;
-  color: var(--gel);
-  text-align: center;
-}
 
 /* ---------- drawing board ---------- */
-.plate-draw {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
 .plate-surface {
   position: relative;
   width: 100%;
@@ -631,9 +463,6 @@
     inset 0 0 0 1.5px var(--line),
     0 20px 50px -24px color-mix(in oklab, var(--gel) 70%, transparent);
 }
-.plate-disabled {
-  opacity: 0.7;
-}
 .plate-canvas {
   position: absolute;
   inset: 0;
@@ -641,67 +470,8 @@
   height: 100%;
   cursor: crosshair;
 }
-.plate-tools {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-}
-.inks {
-  display: flex;
-  gap: 4px;
-  align-items: center;
-}
-.swatch,
-.brush {
-  position: relative;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-}
-.swatch::before {
-  content: "";
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: var(--swatch);
-  transition:
-    transform var(--dur-exit) var(--ease-out),
-    outline-color var(--dur-exit);
-  outline: 2px solid transparent;
-  outline-offset: 3px;
-}
-.swatch.ink-on::before,
-.brush.ink-on span {
-  transform: scale(1.15);
-  outline: 2px solid var(--moon);
-  outline-offset: 3px;
-}
-.brush span {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: var(--dusk-3);
-  outline: 2px solid transparent;
-  outline-offset: 2px;
-  transition: transform var(--dur-exit) var(--ease-out);
-}
-.brush span i {
-  display: block;
-  border-radius: 50%;
-  background: var(--moon);
-}
 
 /* ---------- truth or dare's heat, on the wheel too ---------- */
-.heat-tab button.heat-spicy[aria-pressed="true"] {
-  background: var(--stop);
-  color: var(--color-on-danger);
-}
 
 /* ---------- prompt decks ---------- */
 .deck-stage {
@@ -789,6 +559,34 @@
   text-decoration: none;
 }
 
+/* what a screen waits for (most often it's there before anyone could read it: then no words flash by) */
+.broken[role="status"] {
+  animation: broken-wait var(--dur-enter) var(--dur-emphasis) both;
+}
+@keyframes broken-wait {
+  from {
+    opacity: 0;
+  }
+}
+/* one of tonight's people, asleep until there's a signal (or dizzy) */
+.broken-one {
+  width: 104px;
+  height: 104px;
+}
+.broken-here {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+.broken-here .hint {
+  flex-basis: 100%;
+}
+.broken-here img {
+  width: 48px;
+  height: 48px;
+  margin: -8px -4px -8px -8px;
+}
 /* a screen that broke, shown inside the room instead of the whole page */
 .broken-compact {
   padding: 32px 4px;

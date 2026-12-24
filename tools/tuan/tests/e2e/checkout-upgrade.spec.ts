@@ -195,12 +195,16 @@ test("11 · cold checkout and refresh skip the catalog, including its pictures a
   await page.goto(url + "?go=checkout");
   await expect(page.locator("form .sums-total")).toContainText("$22.50");
   await page.waitForLoadState("networkidle");
-  const bytes = await page.evaluate(() => ["navigation", "resource"].flatMap(type =>
-    performance.getEntriesByType(type) as PerformanceResourceTiming[]).reduce((sum, e) => sum + e.transferSize, 0));
+  // (what it takes to draw it: the other pages' scripts come after that, once the phone has nothing else to do)
+  const bytes = await page.evaluate(() => {
+    const [visit] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
+    const files = (performance.getEntriesByType("resource") as PerformanceResourceTiming[]).filter(e => e.startTime < visit.loadEventStart);
+    return [visit, ...files].reduce((sum, e) => sum + e.transferSize, 0);
+  });
   if (browserName === "chromium") {
     console.log("Direct checkout transfer (bytes)", bytes);
     expect(bytes).toBeGreaterThan(0);
-    expect(bytes).toBeLessThan(180 * 1024);
+    expect(bytes).toBeLessThan(140 * 1024);
   }
   expect(pictures).toEqual([]);
   await expect(page.locator("html")).not.toHaveAttribute("data-catalog", "mounted");

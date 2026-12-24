@@ -1,7 +1,7 @@
 /** Made by scripts/rogue_voice.py: where each of the host's lines is in its file (seconds in, seconds long). */
 export type HostFile = { file: string; lines: Record<string, [number, number]> };
 
-export const HOST: Record<"zh" | "en", Record<"base" | "pay" | "house", HostFile>> = {
+export const HOST: Record<"zh" | "en", Record<"base" | "pay" | "house" | "cup" | "cam", HostFile>> = {
   zh: {
     base: {
       file: "/sounds/rogue/host-zh.mp3",
@@ -74,6 +74,23 @@ export const HOST: Record<"zh" | "en", Record<"base" | "pay" | "house", HostFile
         round: [21.944, 2.107],
       },
     },
+    cup: {
+      file: "/sounds/rogue/host-zh-cup.mp3",
+      lines: {
+        cup: [0.1, 2.192],
+        cupLast: [2.493, 2.695],
+        cupPay: [5.388, 2.712],
+        cupLastPay: [8.3, 2.784],
+      },
+    },
+    cam: {
+      file: "/sounds/rogue/host-zh-cam.mp3",
+      lines: {
+        caught: [0.1, 1.667],
+        both: [1.967, 2.172],
+        steady: [4.338, 1.476],
+      },
+    },
   },
   en: {
     base: {
@@ -144,6 +161,23 @@ export const HOST: Record<"zh" | "en", Record<"base" | "pay" | "house", HostFile
         rulemaker: [14.239, 1.659],
         categories: [16.098, 1.668],
         round: [17.966, 1.847],
+      },
+    },
+    cup: {
+      file: "/sounds/rogue/host-en-cup.mp3",
+      lines: {
+        cup: [0.1, 1.356],
+        cupLast: [1.656, 1.482],
+        cupPay: [3.338, 1.249],
+        cupLastPay: [4.786, 1.4],
+      },
+    },
+    cam: {
+      file: "/sounds/rogue/host-en-cam.mp3",
+      lines: {
+        caught: [0.1, 1.112],
+        both: [1.412, 1.119],
+        steady: [2.731, 1.189],
       },
     },
   },

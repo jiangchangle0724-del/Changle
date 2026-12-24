@@ -368,6 +368,30 @@
   justify-items: center;
   gap: var(--space-2);
 }
+/* the same people, another game: under the photos where there's room (‹ has it everywhere) */
+.fz-end > .next-up {
+  display: none;
+  width: 100%;
+  max-width: 440px;
+  margin-top: var(--space-2);
+}
+@media (min-height: 640px) and (orientation: portrait) {
+  .fz-end > .next-up {
+    display: block;
+  }
+}
+/* an iPhone with Safari's bars: lower stages, and the section's name goes, so the winner keeps the floor */
+@media (max-height: 779px) {
+  .fz-end > .next-up > .next-up-head {
+    display: none;
+  }
+  .fz-end .next-up-dish .ui-tile-stage {
+    aspect-ratio: 2.1;
+  }
+  .fz-end .next-up-dish .ui-art {
+    width: 50%;
+  }
+}
 .fz-end-title {
   margin: 0;
   font: 900 var(--text-xl) / 1.25 var(--font-display);
@@ -390,6 +414,13 @@
   justify-content: center;
   gap: var(--space-2);
   width: 100%;
+}
+/* what there is to keep of the night: the film, and the photos */
+.fz-keep {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
 }
 .fz-photo {
   margin: 0;
@@ -547,18 +578,34 @@
   background: color-mix(in oklab, var(--night) 70%, transparent);
   color: var(--moon);
 }
+/* someone asked for the judge and it isn't coming: why, where they're looking */
+.fz .hint.fz-cam-down {
+  color: var(--color-warning);
+  font-weight: 700;
+}
+/* the judge is still on its way: how far along, under everyone's faces */
 .fz-chip.fz-cam-note {
   position: absolute;
-  top: 38%;
+  bottom: var(--space-4);
   left: 50%;
   width: max-content;
   max-width: 84%;
+  overflow: hidden;
   padding: var(--space-2) var(--space-4);
   border-radius: var(--r-panel);
   font-size: var(--text-md);
   line-height: var(--leading);
   text-align: center;
   transform: translateX(-50%);
+}
+.fz-cam-note::after {
+  position: absolute;
+  inset: auto 0 0;
+  height: 4px;
+  background: var(--gel);
+  content: "";
+  transform: scaleX(var(--come));
+  transform-origin: left;
 }
 /* before the game: who it sees, big enough to read from two steps back */
 .fz-mirror-hint {
@@ -639,6 +686,94 @@
 }
 .fz-sound .link-btn {
   gap: 6px;
+}
+.fz-sound-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 var(--space-4);
+}
+/* what's playing */
+.fz-playing {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.fz-playing > svg {
+  color: var(--gel);
+}
+
+/* choosing the music (Music.tsx): the kinds three by two, the songs of one under them; a song's three bars move while it's being heard */
+.fz-kinds {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-2);
+}
+.fz-kinds .chip {
+  justify-content: center;
+  min-height: var(--tap-crowded);
+}
+.fz-songs {
+  padding: var(--space-3);
+  border-radius: var(--r-panel);
+  background: var(--color-bg);
+}
+.fz-songs .chip {
+  gap: var(--space-2);
+}
+.fz-bars {
+  display: inline-flex;
+  align-items: end;
+  gap: 2px;
+  width: 13px;
+  height: 14px;
+}
+.fz-bars > i {
+  flex: 1;
+  height: 100%;
+  border-radius: 1px;
+  background: currentColor;
+  opacity: 0.55;
+  transform: scaleY(0.36);
+  transform-origin: bottom;
+}
+.fz-bars > i:nth-child(2) {
+  transform: scaleY(0.8);
+}
+.fz-bars > i:nth-child(3) {
+  transform: scaleY(0.55);
+}
+.is-heard .fz-bars > i {
+  opacity: 1;
+}
+/* (on its way) */
+.is-coming .fz-bars > i {
+  opacity: 0.3;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .is-heard .fz-bars > i {
+    animation: fz-bar 460ms ease-in-out infinite alternate;
+  }
+  .is-heard .fz-bars > i:nth-child(2) {
+    animation-duration: 340ms;
+    animation-delay: -200ms;
+  }
+  .is-heard .fz-bars > i:nth-child(3) {
+    animation-duration: 560ms;
+    animation-delay: -120ms;
+  }
+}
+@keyframes fz-bar {
+  from {
+    transform: scaleY(0.25);
+  }
+  to {
+    transform: scaleY(1);
+  }
 }
 .fz-sound .link-btn.is-loud {
   color: var(--gel);

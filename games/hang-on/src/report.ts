@@ -10,7 +10,8 @@
 import type { GameMode } from './physics/world';
 import type { ReportIn, ReportKind, ReportPhase, ReportScreen } from './server/reports';
 
-declare const __BUILD__: string;
+/** 这一页是哪一版：写在页面头里（vite.config.ts 的 pageHead）。 */
+const build = (): string => document.querySelector<HTMLMetaElement>('meta[name="build"]')?.content || 'dev';
 
 /** 页面这会儿在干什么：报的时候读。 */
 export interface ReportContext {
@@ -98,7 +99,7 @@ function send(kind: ReportKind, msg: string, stack: string, ms?: number, ctx: Re
     level: ctx.level,
     players: ctx.players,
     mode: ctx.mode,
-    build: typeof __BUILD__ === 'string' ? __BUILD__ : 'dev',
+    build: build(),
     lang: ctx.lang,
   };
   const text = JSON.stringify(body);
@@ -117,6 +118,13 @@ export function reportError(err: unknown): void {
   if (!installed) return;
   const e = err instanceof Error ? err : null;
   send('error', e ? `${e.name}: ${e.message}` : String(err), ownStack(e?.stack));
+}
+
+/** 有人按了「卡住了？回检查点」：在哪一关的哪儿、两只手在哪儿（12-22）。看得出哪里老是卡住人；不带是谁。 */
+export function reportStuck(at: { x: number; y: number }, hands: readonly { x: number; y: number }[], time: number): void {
+  if (!installed) return;
+  const xy = (q: { x: number; y: number }, by = 1): string => `${Math.round(q.x / by) * by},${Math.round(q.y / by) * by}`;
+  send('stuck', `${xy(at, 100)} 人 ${xy(at)} 手 ${hands.map((q) => xy(q)).join(' ')} 第 ${Math.round(time)} 秒`, '');
 }
 
 /** 盯着画面的 canvas：WebGL 丢了（内存不够时手机会收走，屏幕黑掉）就报。 */

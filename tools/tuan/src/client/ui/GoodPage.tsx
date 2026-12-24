@@ -17,13 +17,13 @@ import { keptToo } from "./push";
 import { leftText, packPrice, soldWords, t, whenText } from "../i18n";
 import { multiText, Perks } from "./Deals";
 import { SaleBand } from "./Sale";
-import { DemoBanner, SmallPicture } from "./Shop";
+import { DemoBanner, SmallPicture } from "./ShopParts";
 import { Good, tilesOf } from "./Good";
 import { BuyerShots, Rating, ReviewItem } from "./Reviews";
 import { pickupMatch } from "../../engine/areas";
 import { firstFree, Slip } from "./Slip";
 import { usePickup } from "./Ways";
-import { Allergens, CopyButton, IconCheck, IconClock, IconNext, IconShare, initial, Keep, money, Note, Price, priceSuffix, qtyText, Roll, Sheet, Stepper, TopBar, Translated, Was } from "./common";
+import { Allergens, brandStyle, CopyButton, IconCheck, IconClock, IconNext, IconShare, Keep, KindIcon, money, Note, Price, priceSuffix, qtyText, Roll, Sheet, Stepper, TopBar, Translated, Was } from "./common";
 
 /** Orders a good needs before its page says how many it has had. */
 const SOLD_FROM = 3;
@@ -127,7 +127,7 @@ export function GoodPage(props: GoodPageProps) {
   return (
     <>
     {page.shop.demo && <DemoBanner slug={page.shop.slug} />}
-    <div class={dock ? "page page-cover page-good page-with-dock" : "page page-cover page-good"}>
+    <div class={dock ? "page page-cover page-good page-room page-with-dock" : "page page-cover page-good page-room"}>
       <TopBar />
       {/* all of each picture, edge to edge, on a blur of itself; more than one, a row to swipe through */}
       <div class="detail-media">
@@ -141,8 +141,8 @@ export function GoodPage(props: GoodPageProps) {
             ))}
           </div>
         ) : (
-          <div class="detail-slide detail-initial" aria-hidden="true">
-            {initial(item.name)}
+          <div class="detail-slide detail-plain" style={brandStyle(page.shop.look.color)} aria-hidden="true">
+            <KindIcon kind={page.shop.kind} size={80} />
           </div>
         )}
         {pictures.length > 1 && (
@@ -152,6 +152,8 @@ export function GoodPage(props: GoodPageProps) {
         )}
       </div>
 
+      {/* (on a computer beside its pictures: T99) */}
+      <div class="room-main">
       <section class="detail-info">
         <h1 class="detail-name">{item.name}</h1>
         <p class="item-price detail-price">
@@ -235,6 +237,36 @@ export function GoodPage(props: GoodPageProps) {
         )}
       </section>
 
+      {/* the way to have it: along the foot of a phone, under what it is on a computer */}
+      {dock && (
+        <div class="dock dock-ink">
+          {props.pieces > 0 && (
+            <button type="button" class="dock-cart" aria-label={`${t("cartCount", { n: props.pieces })} ${props.estimate ? `${t("estimate")} ` : ""}${money(props.total)}`} onClick={props.onCart}>
+              <span class="dock-count">
+                <Roll text={t("cartCount", { n: props.pieces })} />
+              </span>
+              <span class="dock-total">
+                <Roll text={`${props.estimate ? `${t("estimate")} ` : ""}${money(props.total)}`} />
+              </span>
+            </button>
+          )}
+          {qty === 0 && !gone ? (
+            <button type="button" class={props.pieces > 0 ? "btn btn-primary" : canBuy ? "btn btn-quiet detail-add" : "btn btn-primary detail-add"} onClick={byWeight ? props.onPick : props.onAdd}>
+              {byWeight ? t("pickWeight") : t("addToCart", { m: money(lineAmount(item.price, item.least)) })}
+            </button>
+          ) : (
+            <button type="button" class="btn btn-primary" onClick={props.onCheckout}>
+              {t("checkout")}
+            </button>
+          )}
+          {canBuy && (
+            <button type="button" class={props.pieces ? "btn btn-quiet" : "btn btn-primary detail-buy-now"} onClick={buyNow}>
+              {t("buyNow")}
+            </button>
+          )}
+        </div>
+      )}
+
       {/* 套餐: each of what's in it and how many, for the chosen option (src/engine/meal.ts) */}
       {item.meal?.length ? (
         <section class="panel">
@@ -267,7 +299,7 @@ export function GoodPage(props: GoodPageProps) {
               <ReviewItem key={`${review.at}:${review.name}`} review={review} />
             ))}
           </ul>
-        ) : <p class="hint">{t("goodNoReviews")}</p>}
+        ) : <p class="hint">{t(talk.count ? "goodReviewOthers" : "goodReviewFirst")}</p>}
         {talk && talk.count > talk.reviews.length && (
           <a class="btn btn-quiet btn-block" href={`${shopHref}#reviews`}>
             {t("goodShopReviews", { n: talk.count })}
@@ -277,6 +309,8 @@ export function GoodPage(props: GoodPageProps) {
 
       {/* 问大家: what's been asked about it and answered, and a question of one's own */}
       <AskPanel offerId={page.offer.id} itemId={item.id} name={name} talk={talk} />
+
+      </div>
 
       {tiles.length > 0 && (
         <section class="detail-more">
@@ -291,34 +325,6 @@ export function GoodPage(props: GoodPageProps) {
 
       <p class="foot">{t("footMoney")}</p>
 
-      {dock && (
-        <div class="dock dock-ink">
-          {props.pieces > 0 && (
-            <button type="button" class="dock-cart" aria-label={`${t("cartCount", { n: props.pieces })} ${props.estimate ? `${t("estimate")} ` : ""}${money(props.total)}`} onClick={props.onCart}>
-              <span class="dock-count">
-                <Roll text={t("cartCount", { n: props.pieces })} />
-              </span>
-              <span class="dock-total">
-                <Roll text={`${props.estimate ? `${t("estimate")} ` : ""}${money(props.total)}`} />
-              </span>
-            </button>
-          )}
-          {qty === 0 && !gone ? (
-            <button type="button" class={props.pieces > 0 ? "btn btn-primary" : canBuy ? "btn btn-quiet detail-add" : "btn btn-primary detail-add"} onClick={byWeight ? props.onPick : props.onAdd}>
-              {byWeight ? t("pickWeight") : t("addToCart", { m: money(lineAmount(item.price, item.least)) })}
-            </button>
-          ) : (
-            <button type="button" class="btn btn-primary" onClick={props.onCheckout}>
-              {t("checkout")}
-            </button>
-          )}
-          {canBuy && (
-            <button type="button" class={props.pieces ? "btn btn-quiet" : "btn btn-primary detail-buy-now"} onClick={buyNow}>
-              {t("buyNow")}
-            </button>
-          )}
-        </div>
-      )}
       {props.children}
     </div>
     </>
@@ -329,7 +335,7 @@ export function GoodPage(props: GoodPageProps) {
 export function GoodGone({ page }: { page: OfferPage }) {
   const store = page.offer.kind === "store";
   return (
-    <div class="page">
+    <div class="page page-room page-mid">
       <TopBar />
       <div class="empty">
         <h1>{t("goodGoneTitle")}</h1>

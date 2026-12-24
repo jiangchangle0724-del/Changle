@@ -1,14 +1,20 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { BigScreen } from "../components/bigScreen";
+import { stageOf } from "./stageOf";
 import "../styles/tv.css";
 
-/** How much the 1600x900 canvas is scaled to fit a box this size. */
-const fitOf = (w: number, h: number) => Math.min(w / 1600, h / 900);
-
 /**
- * While the big screen's picture is up, two fingers don't zoom it (tv.css). A page that is zoomed
- * in already says so (`is-zoomed` on the page), so it can still be pinched back out.
+ * While the big screen's picture is up: the page says so (`html[data-stage]`), and the sizes a phone held
+ * sideways gives a game (styles/landscape.css) leave the stage alone. And two fingers don't zoom it (tv.css):
+ * a page that is zoomed in already says that too (`is-zoomed`), so it can still be pinched back out.
  */
-export function useNoPinch() {
+export function useStage() {
+  useLayoutEffect(() => {
+    document.documentElement.dataset.stage = "";
+    return () => {
+      delete document.documentElement.dataset.stage;
+    };
+  }, []);
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) return;
@@ -25,23 +31,23 @@ export function useNoPinch() {
 
 /**
  * The TV's canvas, also used while the rest of its files download. `outside` goes on the screen
- * itself, next to the canvas, in the page's own units (a word for a phone held upright).
+ * itself, next to the canvas, in the page's own units (a word for a phone held upright). `behind`
+ * is on the canvas's scale but under it, and not cut off at its edges (the room: Room.tsx). `grow`: a game is on.
  *
  * The scale follows the box the canvas sits in, as the browser lays it out (Steve on Nov 14, the
  * DJ booth's shared phone: sometimes the stage came up small in the middle after the phone turned
  * sideways, or too big with its top and bottom cut off). An iPhone can tell a page its new size a
  * moment after it turns, so the box is watched, and looked at again a moment after a turn.
  */
-export function Fit({ children, outside }: { children: ReactNode; outside?: ReactNode }) {
+export function Fit({ children, outside, behind, grow = false, loose = false }: { children: ReactNode; outside?: ReactNode; behind?: ReactNode; grow?: boolean; /** what goes past the stage's edges is seen there too, as the room behind it is (the lobby) */ loose?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
-  const [k, setK] = useState(() => fitOf(window.innerWidth, window.innerHeight));
-  useNoPinch();
+  const [[w, h], setSize] = useState<[number, number]>(() => [window.innerWidth, window.innerHeight]);
+  useStage();
   useLayoutEffect(() => {
     const el = box.current;
     const fit = () => {
-      const w = el?.clientWidth || window.innerWidth;
-      const h = el?.clientHeight || window.innerHeight;
-      if (w > 0 && h > 0) setK(fitOf(w, h));
+      const now: [number, number] = [el?.clientWidth || window.innerWidth, el?.clientHeight || window.innerHeight];
+      if (now[0] > 0 && now[1] > 0) setSize((was) => (was[0] === now[0] && was[1] === now[1] ? was : now));
     };
     fit();
     let later: number[] = [];
@@ -64,9 +70,18 @@ export function Fit({ children, outside }: { children: ReactNode; outside?: Reac
     };
   }, []);
   return (
-    <div className="tv-fit" ref={box}>
-      <div className="tv-canvas" style={{ transform: `translate(-50%, -50%) scale(${k})` }}>{children}</div>
-      {outside}
-    </div>
+    <BigScreen.Provider value>
+      <div className="tv-fit" ref={box}>
+        {behind && (
+          <div className="tv-behind" style={stageOf(w, h, false)}>
+            {behind}
+          </div>
+        )}
+        <div className={`tv-canvas ${behind ? "has-room" : ""} ${loose ? "is-loose" : ""}`} style={stageOf(w, h, grow)}>
+          {children}
+        </div>
+        {outside}
+      </div>
+    </BigScreen.Provider>
   );
 }

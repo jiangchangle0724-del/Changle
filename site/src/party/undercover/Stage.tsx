@@ -16,7 +16,7 @@ export type Light = "on" | "low" | "off" | "siren" | "cold" | "party";
 const NO_LOOK: Look = {};
 const BULBS = 36;
 /** What the game shows later on, fetched while there's time: a hat must be there the moment the lamp comes on. */
-const LATER = ["card-back", "card-front", "wear/fedora", "wear/mask", "wear/cage-back", "wear/cage-front"];
+const LATER = ["card-back", "card-front", "wear/fedora", "wear/mask", "wear/cage-back", "wear/cage-front", "wear/wig"];
 /** The first moments: nothing but eyes for this long, then the lamp, and everybody caught in it for this long. */
 const EYES_MS = 460;
 const CAUGHT_MS = 620;

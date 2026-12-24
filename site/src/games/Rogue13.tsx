@@ -2,25 +2,27 @@ import { Layers } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { usePenaltyText, useStore, type Player } from "../store";
-import { Deck as CardDeck } from "../lib/random";
+import { Deck as CardDeck, shuffle } from "../lib/random";
+import { personHue } from "../lib/people";
 import { haptic, sfx } from "../lib/sfx";
-import { fullDeck, POWER_RANK, ROGUE_MS, ROGUE_NOTES, ruleFor, ruleWords, VARIANTS, type Card, type CustomWay, type Power, type Rank, type Rule } from "../data/rogue13";
+import { cardsOf, CUP_ALL, cupNow, fullDeck, hasCup, KING, perRank, POWER_RANK, ROGUE_MS, ROGUE_NOTES, ruleFor, ruleWords, VARIANTS, type Card, type CustomWay, type Power, type Rank, type Rule } from "../data/rogue13";
 import { AV_COLORS } from "../account/Avatar";
 import { GameShell, usePenalty, useTurnOrder } from "./GameShell";
 import { Resume, useKeepProgress } from "./Resume";
 import { seatArt, warm, type Mood } from "./rogueArt";
 import { BigCard, LANDED_MS, TURN_MS } from "./rogueBig";
-import { releaseShot, SavePhoto, Snapshot, useViewfinder, Viewfinder, type Shot } from "./rogueCamera";
+import { askOf, canShoot, Opening, releaseShot, SavePhoto, Snapshot, useEye, useViewfinder, Viewfinder, type Shot } from "./rogueCamera";
 import { Deck, type DeckHandle, type Spot } from "./rogueDeck";
 import { HouseContext } from "./rogueCards";
+import { CUP_HOW, cupLine, KingsCup, POUR_MS } from "./rogueCup";
 import { Hand, handSpot, type Held } from "./rogueHand";
-import { RogueRules, useHouseStorage } from "./rogueHouse";
+import { RogueRules, RogueSetup, setupSays, useHouseStorage } from "./rogueHouse";
 import { RogueLog, stockOf, type LogLine, type Person } from "./rogueLog";
 import { Drinkers } from "./rogueDrinkers";
 import { Faces, GardenPick, SevensStart } from "./rogueParts";
 import { useSoloRound } from "./rogueRound";
 import { ShakeHint, useShakeToShuffle } from "./rogueShake";
-import { hostCalls, hostLeft, hostOpens, hostSays, hushHost, useHost, warmHost, type Table } from "./rogueHost";
+import { cupCall, hostCalls, hostLeft, hostOpens, hostSays, hushHost, useHost, warmHost, type Table } from "./rogueHost";
 import { playPower, playSting, stingOf, warmHi } from "./rogueSounds";
 import { RoundTable, type TableSeat } from "./rogueTable";
 import { warmCards } from "./rogueWarm";
@@ -49,8 +51,8 @@ const RIFFLE_MS = 1050;
 const TELL_MS = 2300;
 const ASK_MS = 1500;
 
-/** A power being used: the camera's freeze and its photo, or a question put to the table. */
-type Using = { power: "camera"; step: "freeze" | "judge" } | { power: "nose"; step: "touch" | "ask" } | { power: "wc" } | { power: "trouble" };
+/** A power being used: the camera opening (`blind`: they'd rather not), the freeze and its photo, or a question put to the table. */
+type Using = { power: "camera"; step: "open" | "freeze" | "judge"; blind?: boolean } | { power: "nose"; step: "touch" | "ask" } | { power: "wc" } | { power: "trouble" };
 
 type Kept = {
   cards: number[];
@@ -70,6 +72,10 @@ type Kept = {
   decks?: number;
   /** last deck's kings, by name: they wear the crown for this one */
   kings?: string[];
+  /** 国王杯: how many kings have poured into the cup this deck, one that is up included */
+  cup?: number;
+  /** 快局: this deck is half of one */
+  quick?: boolean;
   /** everyone's colour, by id: it stays theirs when people swap seats */
   colors?: Record<string, number>;
 };
@@ -78,6 +84,17 @@ type Kept = {
 const CARDS = fullDeck();
 /** Set once someone has pulled a card on this phone: nobody needs showing again. */
 const PULLED_KEY = "changle.rogue.pulled";
+/** This phone's tables play with half a deck (快局), until somebody says otherwise. */
+const QUICK_KEY = "changle.rogue.quick";
+const quickKept = () => {
+  try {
+    return localStorage.getItem(QUICK_KEY) === "1";
+  } catch {
+    return false;
+  }
+};
+/** A deck shuffled: all of it, or the half a 快局 is played with. */
+const deal = (deck: CardDeck<Card>, quick: boolean) => deck.restore(shuffle(cardsOf(quick)));
 
 export function Rogue13({ onBack }: { onBack: () => void }) {
   return (
@@ -91,9 +108,11 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const { players, swapPlayers, ui, tr, lang, sound } = useStore();
   const zh = lang === "zh";
   const custom = usePenaltyText().isCustom;
+  const [quick, setQuick] = useState(() => (saved ? !!saved.quick : quickKept()));
   const [firstDeck] = useState(() => {
     const deck = new CardDeck<Card>(CARDS);
     if (saved) deck.restore(saved.cards);
+    else deal(deck, quick);
     // (left at the very end of a deck: it comes back there, at its recap, not to a fresh one)
     if (saved && !saved.cards.length) while (deck.remaining) deck.draw();
     return deck;
@@ -109,7 +128,8 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const [tally, setTally] = useState<Record<string, number>>(saved?.tally ?? {});
   const [decks, setDecks] = useState(saved?.decks ?? 1);
   const [kings, setKings] = useState<string[]>(saved?.kings ?? []);
-  const [colors] = useState<Record<string, number>>(() => saved?.colors ?? Object.fromEntries(players.map((p, i) => [p.id, i % AV_COLORS.length])));
+  const [cup, setCup] = useState(saved?.cup ?? 0);
+  const [colors] = useState<Record<string, number>>(() => saved?.colors ?? Object.fromEntries(players.map((p, i) => [p.id, personHue(i)])));
   const [logOpen, setLogOpen] = useState(false);
   // (the kept places change exactly when the count does)
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -119,10 +139,12 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   // the stamp on screen ends the turn (a card's penalty), or not (a power's: whatever was up stays)
   const [turnStamp, setTurnStamp] = useState(false);
   const [played, setPlayed] = useState(!!saved);
+  // a king has just poured: the table watches the cup rise before the next player is up
+  const [pouring, setPouring] = useState(false);
   // A stamp that ends the turn has already counted: pick up at the next draw without paying twice.
-  const ending = !!penalty.call && turnStamp;
+  const ending = (!!penalty.call && turnStamp) || pouring;
   useKeepProgress<Kept>(
-    { cards: deck.current.keep(), card: ending ? null : card, phase: ending ? "idle" : phase, holders, wcUsed, used, turn: ending ? (turn.index + 1) % Math.max(1, players.length) : turn.index, log, tally, decks, kings, colors },
+    { cards: deck.current.keep(), card: ending ? null : card, phase: ending ? "idle" : phase, holders, wcUsed, used, turn: ending ? (turn.index + 1) % Math.max(1, players.length) : turn.index, log, tally, decks, kings, cup, quick, colors },
     played,
   );
 
@@ -151,7 +173,8 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     return hushHost;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  useEffect(() => Object.values(colors).forEach((c) => (["idle", "wow", "drink"] as Mood[]).forEach((m) => warm(seatArt(c, m)))), [colors]);
+  const cupOut = hasCup(house);
+  useEffect(() => Object.values(colors).forEach((c) => (["idle", "wow", "drink", ...(cupOut ? ["cup"] : [])] as Mood[]).forEach((m) => warm(seatArt(c, m)))), [colors, cupOut]);
 
   // The bottom button changes what it does as the screen moves on without moving from under the thumb,
   // so the second half of a quick double tap lands on the new button. That tap is the same tap.
@@ -191,7 +214,7 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
 
   /** A new deck: the kept cards are back in it, and whoever the last one landed on most is its king. */
   const freshDeck = () => {
-    deck.current.reset();
+    deal(deck.current, quick);
     const most = Math.max(0, ...players.map((p) => tally[p.name] ?? 0));
     setKings(most ? players.filter((p) => tally[p.name] === most).map((p) => p.name) : []);
     setHolders({});
@@ -199,8 +222,23 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     setUsed({});
     setTally({});
     setLog([]);
+    setCup(0);
     setDecks((d) => d + 1);
     setRemaining(deck.current.remaining);
+  };
+
+  /** 快局 or a whole deck, before its first card: this one is dealt again, and the phone remembers for next time. */
+  const resize = (half: boolean) => {
+    setQuick(half);
+    deal(deck.current, half);
+    setRemaining(deck.current.remaining);
+    if (sound) sfx.cardSlide();
+    try {
+      if (half) localStorage.setItem(QUICK_KEY, "1");
+      else localStorage.removeItem(QUICK_KEY);
+    } catch {
+      /* this time only, then */
+    }
   };
 
   /** The next card: off the deck, turned over on its way up. */
@@ -212,6 +250,9 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     setGoesTo("pile");
     setLog((l) => [...l, { rank: c.rank, suit: c.suit, by: me?.name ?? "", hit: [] }]);
     const r = ruleFor(c.rank, house);
+    // (a king pours, unless it is the deck's last)
+    const more = deck.current.keep().filter((i) => CARDS[i].rank === "K").length;
+    if (r.kind === "cup" && more) setCup((n) => n + 1);
     const sting = stingOf(r);
     if (sound) window.setTimeout(() => sfx.flip(), 120);
     // its moment, as it lands: a power's own cue, or its kind's sting and buzz
@@ -221,13 +262,13 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
         haptic([12, 30, 12]);
         if (sound && r.power) playPower(r.power);
       }
-      if (sound) hostCalls(r, table);
+      if (sound) hostCalls(r, table, cupCall(more, cup));
     }, TURN_MS);
   };
 
   const draw = (spot: Spot | null) => {
     // one card at a time
-    if (card || shuffling || round.round) return;
+    if (card || shuffling || pouring || round.round) return;
     moveOn();
     untouched.current = false;
     hushHost();
@@ -264,7 +305,7 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   };
 
   const byId = (id: string) => players.find((p) => p.id === id);
-  const colorOf = (id: string) => colors[id] ?? Math.max(0, players.findIndex((p) => p.id === id)) % AV_COLORS.length;
+  const colorOf = (id: string) => colors[id] ?? personHue(Math.max(0, players.findIndex((p) => p.id === id)));
   /** Someone's name in their 团子's colour. */
   const name = (p?: Player | null) => (p ? <b style={{ color: AV_COLORS[colorOf(p.id)] }}>{p.name}</b> : null);
 
@@ -307,13 +348,13 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     if (call.kind !== "safe")
       setTally((t) => {
         const n = { ...t };
-        for (const w of hit) n[w] = (n[w] ?? 0) + 1;
+        for (const w of hit) n[w] = (n[w] ?? 0) + (call.times ?? 1);
         return n;
       });
     const ids = players.filter((p) => hit.includes(p.name)).map((p) => p.id);
     feel(ids, "wow", 900);
     penalty.show(line ? { ...call, note: call.note ? `${call.note} · ${line}` : line } : call, () => {
-      if (!custom) feel(ids, "drink", 2600);
+      if (!custom) feel(ids, call.kind === "full" && cupOut ? "cup" : "drink", 2600);
       if (endsTurn) endTurn();
     });
     // the buddy's toast, once the stamp has landed
@@ -337,11 +378,15 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
         return { who: [...new Set([turn.left.name, turn.right.name])], kind: "sip", note };
       case "all":
         return { who: [], kind: "everyone", note };
+      // the deck's last king has the whole cup, or the table's own penalty as often as it was saved up; the ones before it only pour
+      case "cup":
+        return stock[KING] ? null : { who: [me.name], kind: "full", note: cup ? tr(custom ? ROGUE_NOTES.cupCustom : ROGUE_NOTES.cup) : note, times: custom && cup > 1 ? cup : undefined };
       default:
         return null;
     }
   };
   const told = answer(rule);
+  const pours = rule?.kind === "cup" && !told;
 
   const round = useSoloRound(players, turn.index, name, (who, note) => punish({ who: who.map((p) => p.name), kind: "sip", note: tr(note) }, true));
 
@@ -354,6 +399,16 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     if (told) {
       setCard(null);
       punish(told, true);
+      return;
+    }
+    if (pours) {
+      setCard(null);
+      setPouring(true);
+      feel([me.id], "cheer", 1500);
+      later(POUR_MS, () => {
+        setPouring(false);
+        endTurn();
+      });
       return;
     }
     if (rule.kind === "pick" || rule.kind === "judge") {
@@ -412,13 +467,13 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   };
 
   // a card with one answer gives it, and one that asks for somebody asks, by themselves; a tap is sooner. Not while a sheet covers it.
-  const auto = phase === "up" && !!card && !penalty.call && (told ? TELL_MS : rule?.kind === "pick" ? ASK_MS : 0);
+  const auto = phase === "up" && !!card && !penalty.call && (told || pours ? TELL_MS : rule?.kind === "pick" ? ASK_MS : 0);
   const goRef = useRef(go);
   goRef.current = go;
   useEffect(() => {
     if (!auto) return;
     let id = window.setTimeout(function fire() {
-      const words = told ? hostLeft() : 0;
+      const words = told || pours ? hostLeft() : 0;
       if (document.querySelector('[role="dialog"]')) id = window.setTimeout(fire, 500);
       // (the host is on his last word: the stamp waits for it)
       else if (words > 80 && words < 1200) id = window.setTimeout(fire, words);
@@ -433,23 +488,36 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const [gone, setGone] = useState<string | null>(null);
   // the phone's back button puts a power away, like a sheet
   useBackCloses(!!using, () => setUsing(null));
-  const busy = !!using || !!card || !!round.round || !!penalty.call || shuffling;
+  const busy = !!using || !!card || !!round.round || !!penalty.call || shuffling || pouring;
 
-  // the camera card takes a real photo (rogueCamera.tsx): the phone's camera opens for the freeze, the shutter goes at its end
-  const vf = useViewfinder(using?.power === "camera" && using.step === "freeze");
+  // the camera card takes a real photo (rogueCamera.tsx): the phone's camera opens, the table freezes, the shutter goes at the end of it
+  const filming = using?.power === "camera" && using.step !== "judge" && !using.blind;
+  const vf = useViewfinder(filming);
+  const eye = useEye(vf, filming && using.step === "freeze" && vf.status === "on");
+  const opening = using?.power === "camera" && using.step === "open";
+  useEffect(() => {
+    // (it opens, it can't, or it needn't: now they freeze, and not while the phone is still asking)
+    if (!opening || (filming && canShoot() && vf.status !== "on" && vf.status !== "failed")) return;
+    setUsed((u) => ({ ...u, camera: true }));
+    setUsing((u) => (u?.power === "camera" ? { ...u, step: "freeze" } : u));
+    if (sound) hostSays("freeze", table);
+    haptic(30);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [opening, filming, vf.status]);
   const [shot, setShot] = useState<Shot | null>(null);
   const shotRef = useRef<Shot | null>(null);
   shotRef.current = shot;
   useEffect(() => () => releaseShot(shotRef.current), []);
   /** The freeze is over: the shutter (the still, if the camera is on), and the holder looks at the photo. */
   const shoot = async () => {
+    const spots = eye();
     const taken = await vf.snap();
     setFlash(Date.now());
     if (sound) playPower("camera");
     haptic(30);
     setShot((old) => {
       releaseShot(old);
-      return taken;
+      return taken && { ...taken, spots };
     });
     setUsing((u) => (u?.power === "camera" ? { power: "camera", step: "judge" } : u));
   };
@@ -457,10 +525,8 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const use = (power: Power) => {
     if (busy) return;
     if (power === "camera" && !used.camera) {
-      setUsed((u) => ({ ...u, camera: true }));
-      setUsing({ power: "camera", step: "freeze" });
-      if (sound) hostSays("freeze", table);
-      haptic(30);
+      setUsing({ power: "camera", step: "open" });
+      haptic(12);
     } else if (power === "nose" && !used.nose) {
       setUsed((u) => ({ ...u, nose: true }));
       setUsing({ power: "nose", step: "touch" });
@@ -503,7 +569,7 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       players.map((p, i) => ({
         id: p.id,
         name: p.name,
-        color: colors[p.id] ?? i % AV_COLORS.length,
+        color: colors[p.id] ?? personHue(i),
         crown: kings.includes(p.name),
         drinks: tally[p.name] ?? 0,
         powers: held.filter(([, h]) => h.id === p.id).map(([rank, , power]) => ({ rank, power, used: power === "wc" ? wcUsed : power === "camera" || power === "nose" ? !!used[power] : false })),
@@ -586,16 +652,24 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       );
     else
       actions = (
-        <button type="button" className={`btn btn-lg ${rule.kind === "hold" || rule.kind === "judge" ? "btn-primary" : "btn-penalty"} ${auto ? "rg-auto" : ""}`} style={auto ? ({ "--auto": `${LANDED_MS + auto}ms` } as CSSProperties) : undefined} onClick={() => !tooSoon() && go()}>
+        <button type="button" className={`btn btn-lg ${rule.kind === "hold" || rule.kind === "judge" || pours ? "btn-primary" : "btn-penalty"} ${auto ? "rg-auto" : ""}`} style={auto ? ({ "--auto": `${LANDED_MS + auto}ms` } as CSSProperties) : undefined} onClick={() => !tooSoon() && go()}>
           {told
             ? told.kind === "everyone"
               ? custom
                 ? ui("everyone")
                 : ui("everyoneDrinks")
               : zh
-                ? `${told.who.join("、")} ${custom ? "受罚" : told.kind === "full" ? "干一杯" : "喝一口"}`
-                : `${told.who.join(" & ")} ${custom ? "pay up" : told.who.length > 1 ? "drink" : told.kind === "full" ? "finishes it" : "drinks"}`
-            : rule.kind === "pick"
+                ? `${told.who.join("、")} ${custom ? (told.times ? `受罚 ${told.times} 次` : "受罚") : told.kind === "full" ? (rule.kind === "cup" && cup ? "整杯喝掉" : "干一杯") : "喝一口"}`
+                : `${told.who.join(" & ")} ${custom ? (told.times ? `takes all ${told.times}` : "pay up") : told.who.length > 1 ? "drink" : told.kind === "full" ? "finishes it" : "drinks"}`
+            : pours
+              ? custom
+                ? zh
+                  ? "攒好了"
+                  : "It's in"
+                : zh
+                  ? "倒好了"
+                  : "Poured"
+              : rule.kind === "pick"
               ? ui("pickOne")
               : rule.kind === "judge"
                 ? zh
@@ -606,6 +680,10 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
                   : "Keep it"}
         </button>
       );
+  } else if (pouring) {
+    const left = stock[KING];
+    say = custom ? zh ? <>杯子里攒了 {cup} 次</> : <>{cup} saved up in the cup</> : zh ? <>{name(me)} 倒进去了</> : <>{name(me)} poured some in</>;
+    actions = <p className="rg-tip">{zh ? (left > 1 ? `还有 ${left} 张 K` : custom ? "下一张 K 全包了" : "下一张 K 全喝掉") : left > 1 ? `${left} kings to go` : custom ? "The next king pays them all" : "The next king drinks it all"}</p>;
   } else {
     if (seating) {
       pick = everyone;
@@ -635,14 +713,19 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
             </>
           );
         })()
-      : undefined;
+      : rule?.kind === "cup" && me
+        ? cupLine(zh, custom, stock[KING], told ? cup : cup - 1, me.name)
+        : undefined;
 
   /* ---------------- the rules sheet, the log ---------------- */
   /** A rank switches its way of playing: a held card of its old power goes back in the deck (the classic way leaves no entry). */
   const pickWay = (rank: Rank, id: string) => {
+    if (card?.rank === rank) return;
     const was = ruleFor(rank, house);
     const now = ruleFor(rank, { [rank]: id });
     if (was.power && was.power !== now.power) setHolders((h) => (h[rank] ? { ...h, [rank]: undefined } : h));
+    // (the king's cup starts, and stops, empty)
+    if (rank === "K") setCup(0);
     setHouse((h) => {
       const n = { ...h };
       if (now.id === VARIANTS[rank][0].id) delete n[rank];
@@ -654,6 +737,7 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const writeWay = (rank: Rank, way: CustomWay) => {
     const was = ruleFor(rank, house);
     if (was.power) setHolders((h) => (h[rank] ? { ...h, [rank]: undefined } : h));
+    if (rank === "K") setCup(0);
     setHouse((h) => ({ ...h, [rank]: way }));
   };
   const rules = <RogueRules house={house} onPick={pickWay} onWrite={writeWay} locked={card?.rank ?? null} how={howOnOnePhone} />;
@@ -682,6 +766,8 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
 
   const victims = penalty.call ? players.filter((p) => (penalty.call!.who.length ? penalty.call!.who.includes(p.name) : true)) : [];
   const big_ = card && phase === "up" ? { ...card, key: `${decks}-${remaining}` } : null;
+  // before a deck's first card, how the kings play is one line above the button
+  const fresh = !log.length && remaining > 0 && !card && !shuffling;
 
   return (
     <HouseContext.Provider value={house}>
@@ -693,7 +779,8 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
         onPenaltyDone={penalty.done}
         roster={{ turn: me?.id, hidden: true }}
         actions={actions}
-        figure={victims.length ? <Drinkers colors={victims.map((p) => colorOf(p.id))} mood={custom ? "wow" : "drink"} /> : undefined}
+        figure={victims.length ? <Drinkers colors={victims.map((p) => colorOf(p.id))} mood={custom ? "wow" : penalty.call?.kind === "full" && cupOut ? "cup" : "drink"} /> : undefined}
+        setup={fresh ? { says: setupSays(house, zh, quick), children: <RogueSetup house={house} onPick={pickWay} quick={quick} onQuick={resize} rules={rules} /> } : undefined}
       >
         <div ref={root} className={`rgp ${big_ ? "is-up" : ""} ${round.round ? "is-round" : ""}`}>
           <div className="rgp-bar">
@@ -723,12 +810,14 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
             moods={round.view ? { ...moods, ...round.view.moods } : moods}
             marks={round.view?.marks}
             stock={stock}
+            per={perRank(quick)}
             lit={big_?.rank ?? null}
             sober={custom}
             seating={seating}
             chosen={chosen}
             dim={!!big_}
           >
+            {cupOut && <KingsCup {...cupNow(cup, stock[KING], big_?.rank === "K")} per={perRank(quick)} next={stock[KING] === 1} sound={sound} wait={!!penalty.call} />}
             {round.view ? (
               round.view.middle
             ) : (
@@ -749,18 +838,21 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
             from={from}
             to={() => (goesTo === "hand" ? handSpot(hand.current) : (top.current?.pileSpot() ?? pileOf(root.current)))}
             say={line}
+            act={rule?.kind === "cup" && told && cup ? CUP_ALL : undefined}
             onTap={() => told || rule?.kind === "pick" ? !tooSoon() && go() : undefined}
           />
         </div>
-        <RogueLog open={logOpen} onClose={() => setLogOpen(false)} stock={stock} log={log} people={people} recap={out} onShuffle={out ? () => draw(null) : undefined} recapExtra={<ShakeHint shake={shake} />} deck={decks} />
+        <RogueLog open={logOpen} onClose={() => setLogOpen(false)} stock={stock} per={perRank(quick)} log={log} people={people} recap={out} onShuffle={out ? () => draw(null) : undefined} recapExtra={<ShakeHint shake={shake} />} deck={decks} />
 
         <AnimatePresence>
           {flash > 0 && <motion.div key={flash} className="camera-flash" initial={{ opacity: 0.95 }} animate={{ opacity: 0 }} transition={{ duration: 0.7, ease: "easeOut" }} onAnimationComplete={() => setFlash(0)} />}
         </AnimatePresence>
         <AnimatePresence>
           {using?.power === "camera" && camera && (
-            <motion.div key={using.step} className="interrupt-layer" role="dialog" aria-modal="true" aria-label={zh ? "照相机" : "Camera"} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-              {using.step === "freeze" ? (
+            <motion.div key={using.step === "judge" ? "judge" : "freeze"} className="interrupt-layer" role="dialog" aria-modal="true" aria-label={zh ? "照相机" : "Camera"} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+              {using.step === "open" ? (
+                <Opening vf={vf} onSkip={() => setUsing({ power: "camera", step: "open", blind: true })} onCancel={() => setUsing(null)} />
+              ) : using.step === "freeze" ? (
                 <div className="interrupt-stage">
                   {/* the camera's picture in the frame while the table holds still; the shutter goes when the seconds run out */}
                   <div className="rg-photo">
@@ -779,11 +871,11 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
                 <div className="interrupt-stage">
                   <div className="rg-photo">
                     <div className="rg-photo-pic">{shot ? <Snapshot shot={shot} /> : <img className="rg-photo-sub" src={seatArt(colorOf(camera.id), "wow")} alt="" />}</div>
-                    <p className="rg-photo-line">{zh ? "谁动了？" : "Who moved?"}</p>
+                    <p className="rg-photo-line">{askOf(shot, zh)}</p>
                   </div>
                   <Faces people={players.filter((p) => p.id !== camera.id)} colorOf={colorOf} onPick={(p) => powerPenalty(p, ROGUE_NOTES.camera)} />
                   <div className="rg-photo-actions">
-                    <button type="button" className="btn btn-ghost" onClick={() => setUsing(null)}>
+                    <button type="button" className={`btn ${shot?.spots?.length === 0 ? "btn-primary" : "btn-ghost"}`} onClick={() => setUsing(null)}>
                       {zh ? "没人动" : "Nobody moved"}
                     </button>
                     {shot && <SavePhoto shot={shot} name={`changle-rogue-${Date.now()}`} />}
@@ -825,10 +917,11 @@ const ROUND_HOW: Record<NonNullable<Rule["play"]>, T> = {
 const ONE_PHONE_HOW_BY_ID: Record<string, T> = {
   question: { zh: "问题大师牌摆在下面。谁答了你的问题，点那张牌，点他。", en: "The question master's card sits below. Tap it and touch whoever answered you." },
   rulemaker: { zh: "规矩牌摆在下面。谁犯规了，点那张牌，点他。", en: "The rule's card sits below. Tap it and touch whoever broke it." },
+  cup: CUP_HOW,
 };
 const ONE_PHONE_HOW: Partial<Record<Power, T>> = {
   buddy: { zh: "以后谁被罚，罚单上会提醒喊陪酒。", en: "From now on every penalty reminds the table to call the buddy." },
-  camera: { zh: "照相机牌摆在下面，只能用一次。点那张牌，手机的摄像头打开，大家定住几秒，咔嚓一下，看照片点出动了的人。", en: "The camera card sits below, good for one shot. Tap it: the phone's camera opens, everyone holds still, click, and the photo tells who moved." },
+  camera: { zh: "照相机牌摆在下面，只能用一次。点那张牌，对准大家，镜头一开都定住。咔嚓一下，谁动了，照片上用红笔圈出来，你点他。", en: "The camera card sits below, good for one shot. Tap it and point the phone at everyone: they hold still, click, and whoever moved is ringed in red on the photo. Touch them." },
   nose: { zh: "摸鼻子牌摆在下面，只能用一次。点那张牌，大家都摸鼻子，再点最后一个摸到的。", en: "The nose card sits below, good for one call. Tap it, everyone touches their nose, then touch whoever was last." },
   wc: { zh: "WC 票摆在下面。谁要去厕所，点那张牌，点自己。", en: "The pass sits below. Whoever needs to go taps it and touches themselves." },
   trouble: { zh: "神经病牌摆在下面。谁接了你的话，点那张牌，点他。", en: "The troublemaker card sits below. Tap it and touch whoever answered you." },

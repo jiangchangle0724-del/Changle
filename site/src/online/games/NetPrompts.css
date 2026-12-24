@@ -1,0 +1,148 @@
+/* 我从来没有 on every phone online (NetPrompts.tsx): the same cards and faces as on one phone, and two big answers */
+/* (the English name is long: a little smaller on a phone, it stays on one line beside the table's buttons) */
+@media (max-width: 400px) {
+  .pdn-screen .topbar-title .lead-en > :first-child {
+    font-size: min(var(--text-md), 3.5vw);
+  }
+}
+.pdn {
+  padding-top: 0;
+  gap: var(--space-2);
+}
+.pdn-top {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.pdn-top > .game-setup {
+  min-height: var(--tap);
+}
+.pdn-says {
+  flex: 1;
+  margin: 0;
+  /* (in the middle of the page, not of what the button beside it leaves) */
+  padding-inline-start: calc(var(--tap) + var(--space-2));
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: var(--tap);
+  text-align: center;
+}
+.net-body > .pdn > .pd-deck {
+  min-height: 150px;
+  margin-top: var(--space-6);
+}
+/* a big table: two rows of people, and the card gives way to them */
+.net-body > .pdn.is-many > .pd-deck {
+  min-height: 124px;
+}
+.pdn.is-many .pd-one-from {
+  height: 18px;
+  margin-top: -5px;
+}
+@media (max-height: 720px) {
+  .net-body > .pdn.is-many > .pd-deck {
+    margin-top: var(--space-3);
+    margin-bottom: var(--space-3);
+  }
+  .pdn.is-many .has-voters > .pd-one {
+    padding-top: 4px;
+  }
+}
+.pdn .pd-layer {
+  touch-action: auto;
+  cursor: default;
+}
+.pdn-foot {
+  display: grid;
+  align-content: end;
+  min-height: 64px;
+}
+/* 全家版's stage: 换一个 beside the way on */
+.pdn-foot:has(> .btn + *) {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: center;
+  gap: var(--space-3);
+}
+.pdn-answers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+.pdn-answer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 64px;
+  border-radius: var(--r-pill);
+  background: var(--color-raised);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-lg);
+  font-weight: 800;
+  transition:
+    scale var(--dur-exit) var(--ease-out),
+    opacity var(--dur-enter) var(--ease-out),
+    background-color var(--dur-enter) var(--ease-out);
+}
+.pdn-answer img {
+  width: 40px;
+  height: 40px;
+  margin-inline-start: -8px;
+  object-fit: contain;
+}
+.pdn-answer.is-yes[aria-pressed="true"] {
+  background: var(--stop);
+  color: var(--night);
+}
+.pdn-answer.is-no[aria-pressed="true"] {
+  background: var(--moon);
+  color: var(--night);
+}
+.pdn-answer.is-less {
+  opacity: 0.55;
+}
+.pdn-answer:active {
+  scale: 0.96;
+}
+/* the way to write a card, and how many are waiting */
+.pdn-pen {
+  position: relative;
+}
+.pdn-pen b {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 20px;
+  padding: 0 5px;
+  border-radius: var(--r-pill);
+  background: var(--gel-aqua);
+  color: var(--night);
+  font: 800 var(--text-xs) / 20px var(--font-text);
+}
+/* (the host's 直接开 is wider than the round buttons it stands in for) */
+.pdn .pd-ask:has(> .host-btn) {
+  grid-template-columns: var(--tap) minmax(0, 1fr) auto;
+}
+.pdn .pd-ask > .host-btn {
+  min-height: 38px;
+  padding-inline: var(--space-3);
+}
+/* a short phone */
+@media (max-height: 600px) {
+  .net-body > .pdn > .pd-deck {
+    margin-top: var(--space-4);
+    margin-bottom: var(--space-3);
+  }
+  .pdn-foot,
+  .pdn-answer {
+    min-height: 54px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pdn-answer:active {
+    scale: none;
+  }
+}

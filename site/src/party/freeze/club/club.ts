@@ -17,7 +17,7 @@ import type { Insets } from "./insets";
 import { benchFor, floorOf, floorsFor, wingsFor, type Floor } from "./layout";
 import { makeRoom, type Gels } from "./room";
 import { drawSign, signKey, type Sign } from "./screen";
-import { statueOf } from "./statue";
+import { crownRig, rigOf, type Rig } from "./statue";
 import { beatAt, partAt, type Tempo } from "./time";
 import { clubUniforms, noiseTexture } from "./wood";
 
@@ -43,7 +43,8 @@ export type Show =
   | { kind: "dance"; tempo: Tempo; round: number }
   /** the music cut `at` (performance.now ms); `pose`: the one to strike, or -1 */
   | { kind: "freeze"; at: number; pose: number; round: number }
-  | { kind: "end"; at: number; winner: string | null };
+  /** `tempo`: music to dance to round the winner, from its first beat on (the film has some) */
+  | { kind: "end"; at: number; winner: string | null; tempo?: Tempo };
 
 export type Tag = { id: string; x: number; y: number; /** the top of its head */ head: number; /** one 团子 wide, in pixels */ px: number; bench: boolean };
 
@@ -57,6 +58,8 @@ export type ClubOptions = {
   calm: boolean;
   /** the letters on the screen */
   font: string;
+  /** how much of the free height the winner takes at the end (a film has no buttons to leave room for) */
+  close?: number;
   onEvent?: (e: ClubEvent, id?: string) => void;
 };
 
@@ -73,8 +76,13 @@ type Body = {
   /** hopping over to a new place since (ms), from where */
   hop: { at: number; x: number; y: number; z: number; size: number } | null;
   /** its last pose, and how it was when time stopped */
-  now: Pose & { foot?: number };
-  held: Pose & { foot?: number };
+  now: Pose;
+  held: Pose;
+  /** the shape its arms and legs make as a statue, how far they're out, and when they began to come (ms) */
+  rig: Rig | null;
+  limb: number;
+  sprung: number;
+  crowned: boolean;
   lift: number;
   vy: number;
   landed: boolean;
@@ -103,7 +111,7 @@ const pop = (k: number) => {
   const x = clamp(k) - 1;
   return 1 + 2.7 * x * x * x + 1.7 * x * x;
 };
-const mixPose = (a: Pose & { foot?: number }, b: Pose & { foot?: number }, k: number): Pose & { foot: number } => ({
+const mixPose = (a: Pose, b: Pose, k: number): Pose => ({
   x: mix(a.x, b.x, k),
   y: mix(a.y, b.y, k),
   squash: mix(a.squash, b.squash, k),
@@ -113,11 +121,17 @@ const mixPose = (a: Pose & { foot?: number }, b: Pose & { foot?: number }, k: nu
   left: mix(a.left, b.left, k),
   right: mix(a.right, b.right, k),
   open: mix(a.open, b.open, k),
-  foot: mix(a.foot ?? 0, b.foot ?? 0, k),
 });
+/** how the body of a statue sits on its arms and legs (statue.ts says where those go) */
+const seated = (r: Rig): Pose => ({ ...REST, lean: r.lean, nod: r.nod, turn: r.turn, open: r.open });
+
+/** the longest step whatever falls over takes at once (s) */
+const STEP = 1 / 60;
 
 /** how far the wood has got, `t` seconds after the cut, in 团子 from the middle of the floor */
 const woodReach = (t: number) => (t < 0.05 ? -9 : 11.5 * (t - 0.05) ** 1.3);
+/** when it gets to someone standing `d` from there */
+const woodAt = (d: number) => 0.05 + ((d + 0.2) / 11.5) ** (1 / 1.3);
 /** and the colour coming back, from the first beat */
 const thawReach = (t: number) => (t < 0 ? -9 : 26 * t ** 1.25);
 
@@ -301,6 +315,9 @@ export function makeClub(THREE: Three, RoundedBoxGeometry: typeof RoundedBox, ca
     return Math.PI / 2 - clamp(side, -1, 1) * 0.95;
   };
 
+  /** how high the bench is on a phone, and how far back */
+  const BENCH = 0.62;
+  const benchAt = () => Math.min(floor.back - 1.9, -2.7);
   /** Everyone to their places: the ones still in on the floor, the ones out on the bench. */
   const lay = (now: number, jump: boolean) => {
     const list = order.map((id) => bodies.get(id)!).filter(Boolean);
@@ -319,8 +336,8 @@ export function makeClub(THREE: Three, RoundedBoxGeometry: typeof RoundedBox, ca
     room.spread.d = floor.front - floor.back + 6;
     fit();
     // the bench: higher on a TV, where the camera looks straight across the floor, and either side of the sign
-    const step = o.wide ? 1.3 : 0.62;
-    const benchZ = Math.min(floor.back - 1.9, -2.7);
+    const step = o.wide ? 1.3 : BENCH;
+    const benchZ = benchAt();
     const unit = px(1, step, benchZ).x - px(0, step, benchZ).x;
     const clear = ((px(room.uniforms.uScreen.value.x / 2, 3, room.wall.position.z).x - midX()) / unit || 0) + 0.25;
     const spots = o.wide ? wingsFor(off.length, clear, (midX() - 30) / unit) : benchFor(off.length);
@@ -351,8 +368,8 @@ export function makeClub(THREE: Three, RoundedBoxGeometry: typeof RoundedBox, ca
     return { x: ((v3.x + 1) / 2) * W, y: ((1 - v3.y) / 2) * H };
   };
   /** How far back to stand so a floor of people fits between the top bar and the buttons. */
-  const fitOf = (f: Floor, end: boolean, share = 0) => {
-    const half = end ? 1.45 : Math.max(0.9, f.half + 0.68);
+  const fitOf = (f: Floor, end: boolean, share = 0, spare = 0.68) => {
+    const half = end ? 1.45 : Math.max(0.9, f.half + spare);
     const z1 = end ? 1.1 : f.front + 0.55;
     const z0 = end ? -0.6 : f.back - 0.4;
     const tall = end ? 2.3 : 1.45;
@@ -404,7 +421,7 @@ export function makeClub(THREE: Three, RoundedBoxGeometry: typeof RoundedBox, ca
   const fit = () => {
     if (W < 2 || H < 2) return;
     const end = show.kind === "end" && !!show.winner;
-    const m = fitOf(floor, end);
+    const m = fitOf(floor, end, end ? o.close : 0);
     const free = { top: insets.top, bottom: H - insets.bottom };
     fitted.pitch = m.pitch;
     fitted.dist = m.dist;
@@ -416,7 +433,11 @@ export function makeClub(THREE: Three, RoundedBoxGeometry: typeof RoundedBox, ca
     const wallZ = Math.min(floor.back - (benched ? 3.6 : 2.5), -3.6);
     room.wall.position.z = room.wallBelow.position.z = wallZ;
     aim(0, m.pitch, m.dist, 0, 0.5, 0, fitted.shift);
-    hangSign(wallZ, free.top, m.top + fitted.shift, o.wide ? 1.05 : 0.94, o.wide ? 6 : 6.2);
+    // (on a phone whoever is out sits right under the sign: it hangs over their heads too)
+    const out = end || o.wide ? 0 : order.filter((id) => bodies.get(id)?.bench).length;
+    const row = out ? Math.max(...benchFor(out).map((s) => s.z)) : 0;
+    const heads = out ? px(0, BENCH + row * 0.5 + 0.8, benchAt() - row * 0.72).y : Infinity;
+    hangSign(wallZ, free.top, Math.min(heads, m.top + fitted.shift), o.wide ? 1.05 : 0.94, o.wide ? 6 : 6.2);
     // the mirror ball in the corner over their heads, clear of the screen; the lamps hang out of sight
     const ground = (sx: number, sy: number, z: number) => {
       const p = new THREE.Vector3((sx / W) * 2 - 1, 1 - (sy / H) * 2, 0.5).unproject(camera).sub(camera.position);
@@ -481,7 +502,7 @@ export function makeClub(THREE: Three, RoundedBoxGeometry: typeof RoundedBox, ca
       list.forEach((g, k) => {
         let b = bodies.get(g.id);
         if (!b) {
-          b = { g, k, seed: crowd.seed(g.id), bench: !!g.out && show.kind !== "freeze", x: NaN, y: 0, z: 0, size: 1, to: { x: 0, y: 0, z: 0, size: 1 }, hop: null, now: { ...REST }, held: { ...REST }, lift: 0, vy: 0, landed: true, fall: 0, fallV: 0, fallTo: Math.PI / 2, finger: null, aimed: -1e9, wood: 0, crack: 0, gold: 0, burstAt: -1e9, poke: -1e9 };
+          b = { g, k, seed: crowd.seed(g.id), bench: !!g.out && show.kind !== "freeze", x: NaN, y: 0, z: 0, size: 1, to: { x: 0, y: 0, z: 0, size: 1 }, hop: null, now: { ...REST }, held: { ...REST }, rig: null, limb: 0, sprung: 0, crowned: false, lift: 0, vy: 0, landed: true, fall: 0, fallV: 0, fallTo: Math.PI / 2, finger: null, aimed: -1e9, wood: 0, crack: 0, gold: 0, burstAt: -1e9, poke: -1e9 };
           bodies.set(g.id, b);
           moved = true;
         }
@@ -507,6 +528,7 @@ export function makeClub(THREE: Three, RoundedBoxGeometry: typeof RoundedBox, ca
           b.lift = b.y - b.to.y + b.now.y * b.size;
           b.vy = 0;
           b.landed = b.lift < 0.02;
+          b.rig = rigOf(next.pose, b.seed, next.round);
         }
         if (was.kind !== "freeze" || was.at !== next.at) swing = next.round % 2 ? 1 : -1;
         wooden = true;
@@ -613,7 +635,7 @@ export function makeClub(THREE: Three, RoundedBoxGeometry: typeof RoundedBox, ca
         if (part === "fake") power = 0.05;
         if (part === "wait") power = wooden ? 1 : 0.55 + 0.45 * clamp((now - s.tempo.start) / 600 + 1);
       } else if (s.kind === "end") {
-        beat = (now - s.at) / 500;
+        beat = s.tempo && now >= s.tempo.start ? beatAt(s.tempo, now) : (now - s.at) / 500;
         pulse = 0.8;
       } else if (s.kind === "idle") {
         beat = now / 640;
@@ -673,7 +695,7 @@ export function makeClub(THREE: Three, RoundedBoxGeometry: typeof RoundedBox, ca
       const stands: Stand[] = [];
       for (const b of list) {
         const stiff = isWood(b.x, b.z);
-        let pose: Pose & { foot?: number } = REST;
+        let pose: Pose = REST;
         let eyes: Eyes = "open";
         let step = dt;
         let clock = sec + b.seed * 10;
@@ -700,12 +722,13 @@ export function makeClub(THREE: Three, RoundedBoxGeometry: typeof RoundedBox, ca
         if (s.kind === "freeze" || stiff) {
           /* stopped dead */
           const t = s.kind === "freeze" ? ft : 9;
-          const target = s.kind === "freeze" ? statueOf(s.pose, b.seed) : null;
-          if (s.kind === "freeze" && t < 0.24) {
-            // a breath as they are, then the pose, snapped into
-            pose = target ? mixPose(b.held, target, o.calm ? 1 : pop((t - 0.07) / 0.15)) : b.held;
-          } else pose = target ? { ...target } : { ...b.now };
-          pose = { ...pose, y: 0, open: target ? pose.open : Math.max(0, b.held.open) };
+          const shape = b.rig ?? (b.rig = rigOf(-1, b.seed));
+          // as they are until the wood gets to them; then arms and legs spring out, into what the wall asks for
+          const from = woodAt(Math.hypot(b.x, b.z)) - 0.03;
+          const k = o.calm ? 1 : pop((t - from) / 0.21);
+          if (s.kind === "freeze") b.limb = k;
+          pose = s.kind === "freeze" ? mixPose(b.held, seated(shape), k) : { ...b.now };
+          pose.y = 0;
           if (s.kind === "freeze" || !b.landed) {
             // hung in the air until the wood has them; then down, like the wood they are
             const fallsAt = 0.52 + b.seed * 0.12;
@@ -725,7 +748,7 @@ export function makeClub(THREE: Three, RoundedBoxGeometry: typeof RoundedBox, ca
             }
           }
           eyes = "blank";
-          step = s.kind === "freeze" && t < 0.24 ? Math.max(dt, 0.03) : 0;
+          step = s.kind === "freeze" && t < from + 0.24 ? Math.max(dt, 0.03) : 0;
           clock = b.seed * 10;
           b.now = pose;
           // straining at it, just before the first beat
@@ -742,7 +765,9 @@ export function makeClub(THREE: Three, RoundedBoxGeometry: typeof RoundedBox, ca
           b.now = pose;
         } else if (s.kind === "end") {
           if (s.winner === b.g.id) {
-            pose = { ...REST, left: 0.98, right: 0.98, open: 0.9, turn: 0, squash: 0 };
+            // on the drum, turning to gold: both arms up, one leg kicked
+            b.rig = crownRig();
+            pose = seated(b.rig);
             step = Math.max(dt, 0.03);
           } else pose = poseAt(beat, 0.9, false, b.k);
           b.now = pose;
@@ -767,12 +792,23 @@ export function makeClub(THREE: Three, RoundedBoxGeometry: typeof RoundedBox, ca
               const w = clamp((still - 0.45) / 0.7);
               if (w >= 1 && b.wood < 1) (say("knock", b.g.id), (shake = Math.max(shake, 0.03)));
               b.wood = Math.max(b.wood, w);
-              if (b.wood > 0.02) pose = { ...REST, left: 0.12, right: 0.12 };
+              if (b.wood > 0.02) {
+                // held still: a statue already, a new one each time
+                if (b.limb === 0) ((b.rig = rigOf(-1, b.seed, Math.floor(sec))), (b.sprung = now));
+                pose = seated(b.rig!);
+              }
             }
             if (b.wood > 0.5) eyes = "blank";
           }
           b.now = pose;
         }
+
+        /* arms and legs: out for as long as it's a statue, and folded away as it breaks out */
+        const crowned = s.kind === "end" && s.winner === b.g.id && now - s.at > 450;
+        if (crowned && !b.crowned) b.sprung = now;
+        b.crowned = crowned;
+        if (crowned || (s.kind === "idle" && !!b.g.me && b.wood > 0.02)) b.limb = o.calm ? 1 : pop((now - b.sprung) / 240);
+        else if (s.kind !== "freeze" && !stiff) b.limb = o.calm ? 0 : Math.max(0, b.limb - dt * 9);
 
         /* a tap, or breaking out: up it goes */
         if (!stiff && !down && !o.calm) {
@@ -787,9 +823,11 @@ export function makeClub(THREE: Three, RoundedBoxGeometry: typeof RoundedBox, ca
           b.fall += (want - b.fall) * Math.min(1, dt * 26);
         } else if (down) {
           if (o.calm) b.fall = 1;
-          if (b.fall < 1 || b.fallV !== 0) {
-            b.fallV += (3.2 + 24 * Math.sin((Math.max(0.03, b.fall) * Math.PI) / 2)) * dt;
-            b.fall += b.fallV * dt;
+          // (in small steps: at fifteen pictures a second one long step would have it bouncing, and thudding, for ever)
+          for (let left = dt; left > 1e-4 && (b.fall < 1 || b.fallV !== 0); left -= STEP) {
+            const h = Math.min(left, STEP);
+            b.fallV += (3.2 + 24 * Math.sin((Math.max(0.03, b.fall) * Math.PI) / 2)) * h;
+            b.fall += b.fallV * h;
             if (b.fall >= 1) {
               b.fall = 1;
               if (b.fallV > 1.1) {
@@ -826,6 +864,9 @@ export function makeClub(THREE: Three, RoundedBoxGeometry: typeof RoundedBox, ca
           fall: Math.abs(b.fall),
           fallTo: b.fallTo + (tip ? Math.PI : 0),
           pose,
+          // (as they fold away they go with the dancing body)
+          rig: b.rig && { ...b.rig, lean: pose.lean, nod: pose.nod, turn: pose.turn },
+          limb: b.limb,
           t: clock,
           dt: step,
           eyes: b.gold > 0.5 ? "blank" : eyes,
@@ -929,7 +970,7 @@ export function makeClub(THREE: Three, RoundedBoxGeometry: typeof RoundedBox, ca
       tags = stands.map((q) => {
         const b = bodies.get(q.id)!;
         const foot = px(q.x, b.y, q.z + 0.52 * q.size);
-        const head = px(q.x, b.y + 1.22 * q.size, q.z);
+        const head = px(q.x, b.y + (1.22 + 0.4 * Math.min(1, b.limb)) * q.size, q.z);
         const side = px(q.x + 0.5, b.y + 0.5, q.z);
         const other = px(q.x - 0.5, b.y + 0.5, q.z);
         return { id: q.id, x: foot.x, y: foot.y, head: head.y, px: Math.max(8, Math.hypot(side.x - other.x, side.y - other.y)), bench: b.bench };
@@ -963,11 +1004,12 @@ export function makeClub(THREE: Three, RoundedBoxGeometry: typeof RoundedBox, ca
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       insets = { top: 0, bottom: 0, side: w * 0.04, right: 0 };
-      const tight = fitOf(floor, false, 0.74);
+      // (room for arms held out)
+      const tight = fitOf(floor, false, 0.74, 0.98);
       const low = Math.min(tight.pitch, 0.34);
       aim(0.26 * side, low, tight.dist, 0, 0.5, 0, 0);
       const mid = (px(0, 0, floor.front + 0.55).y + px(0, 1.45, floor.back - 0.4).y) / 2;
-      aim(0.26 * side, low, tight.dist, 0, 0.5, 0, h * 0.6 - mid);
+      aim(0.26 * side, low, tight.dist, 0, 0.5, 0, h * 0.67 - mid);
       // (the sign whole, over their heads)
       hangSign(room.wall.position.z, h * 0.035, px(0, 1.3, floor.back - 0.4).y, 1, 6.2);
       renderer.render(scene, camera);

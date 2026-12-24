@@ -34,7 +34,8 @@ for (const [hold, device, viewport] of HOLDS)
       localStorage.setItem("bt.demo.room", JSON.stringify(st));
     });
     await p.page.reload();
-    await expect(p.page.locator(".inforce-chip")).toBeVisible({ timeout: 20_000 });
+    // (the news; a city's rule that's on has a chip of its own beside it)
+    await expect(p.page.locator(".inforce-chip:not(.rule)")).toBeVisible({ timeout: 20_000 });
     // (the page's first picture has gone: until then nothing under it takes a tap)
     await expect(p.page.locator("#boot")).toHaveCount(0);
     const seen = new Map<string, number>();
@@ -46,6 +47,8 @@ for (const [hold, device, viewport] of HOLDS)
         const btn = ask.querySelector<HTMLElement>(".btn.primary") ?? ask.querySelector<HTMLElement>(".btn");
         const box = btn?.getBoundingClientRect();
         const win = body.getBoundingClientRect();
+        // (the window is still on its way up, its button below the screen's edge: the next look)
+        if (box && box.top + box.height / 2 >= innerHeight) return null;
         // (a tap at the middle of its main button, if the window shows it: a tall question scrolls)
         const shown = !!box && box.top >= win.top - 1 && box.bottom <= win.bottom + 1;
         const hit = shown ? document.elementFromPoint(box!.left + box!.width / 2, box!.top + box!.height / 2) : null;

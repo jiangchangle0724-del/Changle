@@ -29,7 +29,7 @@ It is one of changle.ca's games, so it wears two looks, one inside the other:
 | --- | --- |
 | Phone, lobby | Either way up (a guest scans the code with the phone upright and is in at once); sideways, who's in on the left, where to hide on the right. The table's code, and how to open the big screen or how many watch; the eight places at the table (`ui/Seats.tsx`), each player's 团子 with their name, yours glad and with a swap on it (a tap changes its flavour), and in the first empty place a plus, 叫人来 (Asking someone in, below); the whole-match and penalty switches (the host's; lines for everyone else); on an iPhone in Safari, a line about playing full screen; the four places as pictures (`ArenaVote`: the 团子 of whoever picked each stand on it); how to play in three little films (`ui/Frames.tsx`). Start under the thumb (the host; one short, it reads 还差 1 人，叫人来 and opens the same sheet) or "waiting for the host". With a big screen up, a stick and a fist either side of it (`ui/WarmPad.tsx`): you're already in the crowd there (Warming up, below). |
 | Phone, a round | Sideways, the only way it's played: the arena fills the screen. Along the top everyone's 团子 with their points (`ui/Heads.tsx`: you first, or in a knockout in their order with the cut as a line; the leader crowned; a face glad after a tag, dizzy after being spotted, asleep while its phone is away; a point flies up into the chip it goes to), the clock with what the round's played to under it, the menu and full screen. The stick under the left thumb, Punch (big, the gel, a ring round it when it would reach someone), Blend in and Distract under the right (`ui/Controls.tsx`). The foot of the screen, between the thumbs, is the one place the game talks to you: the crowd's order as a moment comes (停下，看海 · 渡轮鸣笛了, a line running out with it, `ui/Order.tsx`), how you did once it's over (跟上了, or 大家都停着，就你在动), a word about you (打到路人了，愣一下), the side quest's four spots while you're at one, a first round's tip; a second one stands on the first. Over the crowd, high up, only the calls: who got whom. Your own body has your 团子 over it (below). |
-| Phone, held upright in a round | One screen over everything (`ui/Sideways.tsx`): a phone outline turning sideways, "turn your phone sideways", and how to turn off the iPhone's Portrait Orientation Lock (elsewhere: auto-rotate). The round goes on underneath; turning the phone picks up where it was. The lobby, practice's picker, the penalty and the results read either way up. A computer's narrow window is left alone (it only applies to touch screens). |
+| Phone, upright in a round | The same picture, lying on its side in the page (below, "Held upright"), and for three seconds a word over it: 手机横过来拿, with a phone turning. A phone that turns its page by itself is then as if it had been held sideways all along. |
 | Phone, the full-screen guide (an iPhone in Safari) | Safari on an iPhone can't make a page full screen (an iPad's can: there the full-screen button does it), so the game shows the two ways round it (`ui/HomeScreen.tsx`): quickest, Safari's page menu (the three lines at the left of the address bar, aA or ··· on older iOS) and Hide Toolbar, which leaves a sliver of address and gives the game the rest; all of the screen, changle.ca on the Home Screen. A little iPhone acts out the four taps to the Home Screen (Share, Add to Home Screen, Open as Web App and Add, the Home Screen with the new icon), two and a half seconds each, and the step it's on lights up beside it; with reduced motion it holds the first scene. It opens from the lobby's line, the menu and the full-screen button (until 2026-12-21 it opened by itself over an iPhone's first lobby, before its owner had seen what they'd come to). Inside WeChat or another app's browser, a first step says to open the page in Safari. Added from the game, the Home Screen gets changle.ca itself (the site's manifest, icon and name 开席), never the room. |
 | Phone, a round in Safari's bars (an iPhone) | When Safari's toolbar and tab bar take part of the screen (held sideways, the page is over 60 points shorter than the screen), a line under the top bar shows the page menu's icon and says to choose Hide Toolbar, with More ways (the guide) and a close button. It goes when the bars do, after 15 s, or for good when closed (Steve, 2026-11-12, from an iPhone in Safari). |
 | Phone, joined mid-round | The arena and the scores, and "you're watching this round, you're in the next one". |
@@ -38,7 +38,7 @@ It is one of changle.ca's games, so it wears two looks, one inside the other:
 | Big screen, a round | The arena at the screen's own size, and over it: the clock in the middle of the top with what the round's played to, the players either side of it (their 团子, big, names, a pip a point); along the bottom the crowd's moment, or "nobody is marked" for a round's first eight seconds; in a knockout, the tricksters in the corner with the punches each has drawn. In the drill, the stage's count big over the back of the crowd; a player's distraction turns the camera towards the swing for a moment. The announcer's calls, big, high over the crowd (see "The announcer"). |
 | Big screen, end of a round | The last blow in slow motion, the ring round the winner with the word 胜利 / VICTORY over it, the crowd's cheer and a dance tune, the round's best moment again, the penalty stamp for seven seconds, then the results over the party the way a phone has them: who won on the left over the winner dancing, the card on the right, what's next under it (but nothing about who spotted whom). |
 | Phone, the menu (⋯) | Language, sound, music, reduced motion, full screen (on an iPhone: the full-screen guide instead), this device as the big screen, where the art comes from, the way back to the table (in a round too; the host's asks first, since it takes everyone back), and the rules. |
-| Practice (`/hide/practice`) | One phone against computers hidden in the crowd (`src/client/practice.ts`: a room of its own in the page): the game card's one-phone button. It opens on what to play, five cards in a row, and the four places as tall picture cards under them (`PracticePick` in `ui/Lobby.tsx`); a tap on a place starts there. At the end, Play again keeps both and 换个玩法 comes back here, the place just played tagged 刚玩过 Just played. `?arena=market` on the address starts 混战 there at once, `&play=statues` something else (the tests and the capture scripts use them). No penalty. |
+| Practice (`/hide/practice`) | One phone against computers hidden in the crowd (`src/client/practice.ts`: a room of its own in the page): the game card's one-phone button. Two halves, on tabs in the top bar. **闯关 Levels**, which it opens on: the map (`ui/Levels.tsx`; see Levels below). **自由玩 Free play**: what to play, five cards in a row, and the four places as tall picture cards under them (`PracticePick` in `ui/Lobby.tsx`); a tap on a place starts there. At the end, Play again keeps both and 换个玩法 comes back here, the place just played tagged 刚玩过 Just played. `?level=5` on the address starts that level at once, `?arena=market` 混战 there, `&play=statues` something else (the tests and the capture scripts use them). No penalty. A round by yourself waits for you (⏸): see Levels. |
 | Credits (`/hide/credits`, and the menu) | Where every picture and model comes from. |
 
 The big screen is laid out on a 1920 x 1080 stage scaled to the screen (`Stage` in `ui/Tv.tsx`),
@@ -90,6 +90,24 @@ original, drawn in code), and it's the same one everywhere:
 * **You learn the moments by doing them**: the order says what to do, and after it your phone says how
   you did (`addStep`, `verdictOf`; only yours).
 
+## Held upright: the picture turns itself
+
+A round is played sideways, and many phones never turn their page: most people keep theirs locked upright, and
+WeChat's pages don't turn until its settings say they may. Until 2026-12-23 one screen covered the round and asked
+to turn the phone, which on those phones led nowhere. Now the round's picture lies on its side in the page, a
+quarter clockwise (`src/client/turned.ts`, `ui/Sideways.tsx`: `is-turned` on the root), and whoever plays turns the
+phone in their hand. The lobby and the map stay upright; the results lie on their side too on a phone that has never
+turned its page by itself (it's still held sideways).
+
+It's the same picture to the pixel (`tests/e2e/turned.spec.ts` compares the boxes), as long as nothing asks the page:
+
+* sizes by the screen are `calc(… * var(--dvh))` and `var(--vw)`, its edges `--safe-top`, `--safe-right`,
+  `--safe-bottom`, `--safe-left`: never `dvh`, `vw` or `env()` in `styles.css` (`tests/turned.test.ts`);
+* a rule about the screen's width, height or way up is written once, as for a page held sideways: the build says it
+  again for the turned picture, asking the other side (`scripts/turn-css.mjs`);
+* in code, where a finger is and an element's box come from `inPicture`, `boxOf` and `wide`, not from `clientX`,
+  `getBoundingClientRect` and `innerWidth`.
+
 ## The stick
 
 It comes up wherever the left thumb lands, anywhere on the screen's left side, and trails a thumb that
@@ -97,6 +115,19 @@ wanders off. **Its middle walks at the crowd's pace** (`push`, `STROLL`: from 0.
 is the passers-by's 7.4, held): walking like a passer-by used to mean holding a stick at exactly 57 %.
 Out past the inner line is a run, its rim and knob turn amber, and a run shows. The keyboard and a gamepad
 drive the same knob.
+
+**A thumb is followed by the browser's touch events, never by pointer events** (`src/client/fingers.ts`,
+2026-12-23): with several fingers on the glass, once Chromium has taken one of them for a swipe it can stop
+sending the page pointer events for good, and the stick and the fist died together until the page was loaded
+again. Every touch also says which fingers there are, so a lift nobody heard is made good at the next one. A
+thumb that never left the glass while the controls went away and came back (the line dropped, the next stage)
+goes on walking, and one already resting there as they come up has the stick. Phones give a click to the first
+finger only, so what the other thumb taps while the first holds the stick (the menu, full screen) is clicked for
+it (`secondFinger`). A button that acts as it's pressed is spread with `onPress`; a new stick uses `holdOn`.
+
+**The phone's back button in a round never leaves the page** (`useBackFromRound`): on many phones a swipe in
+from the edge of the glass is one, and that's where a thumb on the stick starts. By yourself it leads back to the
+map; with friends the menu comes up, where leaving is a button, and the round goes on.
 
 ## The arena: floor, camera, the rules' marks
 
@@ -679,7 +710,7 @@ player pick the place as soon as they're in, and each place's round felt too sho
   62 s; with lying low too, about 2.5 minutes for a player who stands still or stops with the crowd,
   a little over 2 for one who walks about, 2 at the theatre and the night market (more happens there).
   They use both their distractions now, spread over the longer round.
-* **Practice opens on the picker** (`PracticePick`, `ui/Lobby.tsx`): the four places as the lobby's
+* **Practice opened on the picker** (`PracticePick`, `ui/Lobby.tsx`; since 2026-12-22 it's the free half, beside the levels): the four places as the lobby's
   cards, a line about each (渡轮一鸣笛，全场停下看海 and so on, kept short for the cards; a Chinese
   line breaks between its clauses, never inside one), and a tap starts the round there (the room's
   vote and Start in one; the room waits in its lobby until then). After the round, Play again keeps
@@ -845,6 +876,57 @@ the flavours), so all of it can be played alone, with a friend, or by eight.
 * **On the floor** (`ui/modeFx.ts`): the ring of fire, the burning 团子, the burst, the crown and its glint, the big
   dumpling, the two lines, the bubbles. Without WebGL, plain marks (`ui/ModeFlat.tsx`).
 
+## Levels: 闯关 (2026-12-22)
+
+The third part of Steve's "关卡太少了": something to get through by yourself. Thirty-two levels on one phone, a
+chapter of eight at each place, from one beginner in a park to the whole gauntlet against seven sharp ones.
+
+* **A level** (`room/levels.ts`) is a round of one of the ways to play with a twist to it, and **three goals, a star
+  each**. The first is what it takes to get through; the other two are for doing it well, and may come in different
+  tries. It's over the moment there's nothing left to win or to lose (`settled`), so a try is half a minute to two
+  and a half. Goals are to reach (rivals spotted, the side quest, passes, seconds with the crown), to come out on top
+  of (first, or in the first so many), or not to go over (hits taken, passers-by hit, times caught, punches, seconds).
+* **What's odd about one**: everyone in the same clothes (全场撞衫: a rival can't be followed by a red coat); the
+  station's lights going out every 13 s (老停电); half the crowd, or the floor packed; quick calls; a short fuse; only
+  so many punches; nothing to do but hide until time's up; three lives.
+* **Who's against you**: four kinds of computer. The first levels' (-1) go after nobody, swing at thin air and walk on
+  through every moment. The sharper ones punch more, so they're easier to spot and harder to hide from: it's lives
+  and time that make a level hard, not how many to spot.
+* **How hard**: measured with three make-believe people who see what a page shows (a beginner, one with the idea, a
+  good player), sixteen tries each: a beginner gets through nine in ten of the first five levels and a bit over half of the last chapter's,
+  a good player four in five nearly everywhere. Change a level's numbers only with a measurement like it.
+* **The map** (`LevelMap`): each chapter is its place from the air with nobody in it (`map-*.webp`, taken in the game
+  by `tools/places/maps.mjs`), at its own hour, so the day goes by from the first level to the last. The eight stand on
+  its floor along a dotted trail: a round plate in the colour of how it's played, its number, its stars. Not open yet:
+  a night plate with a lock, only its rim in that colour. Your 团子 stands on the one you're up to, and hops on when
+  you're back from getting through it. Held sideways the chapters stand side by side, each as tall as the screen;
+  upright and on a computer one under another (upright: two rows of four, there and back).
+* **What it asks** (`LevelSheet`): a tap on a plate opens a sheet: the film of how it's played, the three goals, what's
+  odd about it, who's against you, how long. No scroll on a phone held sideways. Start goes straight to the count;
+  going on from the results shows the same on the opening card instead (`LevelCardText`).
+* **While it's on** (`LevelGoals`): one line under the clock: lives and punches if there are only so many, the main goal
+  and how far along it is, three stars as they stand (hollow: still to be had; lit; red: gone). The other two are
+  spelled out for the first seconds and whenever one changes, then make room for the crowd.
+* **At the end** (`LevelResult`): the stars stamped on one by one, a note higher each, what each was for, the next level
+  under the thumb. Lost: one line on what to try (`hintFor`).
+* **Nobody's stuck**: lost three times, the next one opens all the same (`LET_BY`).
+* **A round by yourself waits** (`now.ts`, `usePause` in `ui/Room.tsx`): the menu (⏸ in the corner), the rules, the phone
+  held upright or the page put away hold the page's own clock, and everything with it. The phone's back button leads
+  out of the round to the map, not off the page.
+* **While a place is still coming in**, its picture from the air lies over the arena (`arena__cover`) until the place and
+  its people have been drawn, or the clock starts.
+* **Kept on the phone** (`hc.levels`, `client/levels.ts`), nowhere else. Only practice can play a level: a room on the
+  server takes no notice of the message.
+* **Hats** (`ui/Hats.tsx`): a whole place got through gives your 团子 the hat that goes with it: 船长帽 the captain's cap
+  (the seawall), 列车长帽 the conductor's (the station), 状元帽 the scholar's with its two wings (the theatre), 灯笼帽 the
+  lantern (the night market). It's on at once, and goes with you into friends' rooms: in the lobby, along the top of a
+  round, over your own head, on names, results, the shared picture and the big screen, so what's won alone shows in
+  company. Only for show: no body in the crowd ever wears one, which would give its player away. In the corner of a
+  chapter's picture the 团子 sleeps under its hat, how many of the eight are through beside it, and wakes up once it's
+  yours; a tap shows all four (in a room: the menu, once there's one to put on). The phone keeps which is on
+  (`hc.hat`) and tells the room (`hat`), which takes its word. Drawn in `dango.ts`, up to 13 of its 58 units over the
+  square it stands in, so nothing around it moves; a crown goes on in its place.
+
 ## The announcer
 
 By the rules of Honor of Kings and League of Legends (Steve, 2026-11-25; every tag since 2026-12-04:
@@ -993,11 +1075,12 @@ anybody.
 | `src/client/tokens.css` | changle.ca's tokens, copied from the site. Don't edit here: copy the site's file over it. |
 | `src/client/styles.css` | The game's own colours (the gel, the arena and the crowd) at the top, then the frame: room light, top bar, buttons, panels, switches, sheets, the lobby, a round on a phone (upright and sideways), the result, the penalty stamp, the big screen, the flat arena. |
 | `src/client/fonts/` | The site's two fonts, subsets copied from `games/been-there` (SIL OFL 1.1, licences beside them). |
-| `src/client/dango.ts`, `ui/Dango.tsx`, `ui/marker.ts`, `ui/Heads.tsx`, `ui/Seats.tsx` | The 团子: the drawing (for the page and for a canvas), over your body in the arena, along the top of a round, round the lobby's table. |
+| `src/client/dango.ts`, `ui/Dango.tsx`, `ui/marker.ts`, `ui/Heads.tsx`, `ui/Seats.tsx`, `ui/Hats.tsx` | The 团子: the drawing with its hats (for the page and for a canvas), over your body in the arena, along the top of a round, round the lobby's table; the hats won in 闯关, to put on. |
 | `src/client/ui/party.ts`, `ui/Result.tsx`, `src/client/poster.ts`, `ui/PosterSheet.tsx`, `ui/snapshot.ts`, `ui/InviteSheet.tsx`, `ui/Qr.tsx`, `src/client/track.ts` | The winner's ring and its light, the results, the match poster, asking someone in, the QR code, the counter. |
 | `src/client/ui/Ready.tsx`, `ui/Order.tsx`, `ui/Coach.tsx`, `ui/Frames.tsx` | A round's opening count, the crowd's orders and how you did, a first round's tips, the rules in three little films. |
 | `src/client/ui/chrome.tsx`, `ui/Rules.tsx` | Top bar, bilingual title, icon buttons and line icons, the switch, the sheet; the rules. |
 | `src/engine/modes.ts`, `src/room/gauntlet.ts`, `src/room/computers.ts` | The other ways to play, 淘汰挑战赛, and the computers in empty places. |
+| `src/room/levels.ts`, `src/client/levels.ts`, `src/client/ui/Levels.tsx`, `src/client/now.ts` | 闯关: the levels and how a goal is judged; what a phone keeps of them, and the goals in words; the map, the sheet, the goals by the clock and the stars; the page's clock, which a round by yourself can hold. |
 | `src/client/ui/ModeCard.tsx`, `ui/modes.tsx`, `ui/modeFx.ts`, `ui/ModeFlat.tsx` | Picking what to play, the opening card and the road; the calls, the lines and the sounds; what's on the floor, in 3D and flat. |
 | `src/client/ui/Lobby.tsx`, `Play.tsx`, `Controls.tsx`, `Result.tsx`, `Penalty.tsx`, `Menu.tsx` | The phone's screens. |
 | `src/client/ui/Tv.tsx` | The big screen. |
@@ -1011,7 +1094,10 @@ anybody.
 | `tools/studio/` | The studio the how-to-play films are drawn in, by the game's own people: hiding, walking, punching, and one for each of the other ways to play. |
 | `tools/blender/`, `tools/moves/` | The scripts that trimmed Quaternius's clips, and the one that built the sets the game used until 2026-12-21 (kept, with its files, in `tools/blender/source/`). |
 | `tools/voice/make.py` | The announcer's calls: Kokoro speech, made big, over a stinger, to `art/voice/*.mp3` (model files downloaded beside it, never committed). |
-| `src/client/ui/Sideways.tsx`, `ui/HomeScreen.tsx`, `device.ts` | The turn-sideways screen, the iPhone's full-screen guide and its line in a round, and what kind of phone this is. |
+| `src/client/fingers.ts` | The thumbs on the glass: a stick's finger, a button pressed as it's touched, a second finger's tap. |
+| `src/client/oops.ts`, `src/client/parts.ts`, `scripts/where.mjs` | What goes wrong on somebody's page, told to changle.ca's back office (数据 · 出错); a split-off part of the page that didn't come; reading a stack back to the source. |
+| `src/client/turned.ts`, `ui/Sideways.tsx`, `scripts/turn-css.mjs` | The round's picture on its side in an upright page. |
+| `src/client/ui/HomeScreen.tsx`, `device.ts` | The iPhone's full-screen guide and its line in a round, and what kind of phone this is. |
 | `src/client/i18n.ts` | Every word, in Chinese and English (`tests/strings.test.ts` checks both exist, no em dashes, no curly quotes). |
 
 ## The art: where it comes from
@@ -1020,6 +1106,7 @@ anybody.
 | --- | --- | --- | --- | --- |
 | `thumb-*.webp` | 25 to 40 KB each | The lobby's pictures of the four places, 520 x 390 | Pictures of the game itself, taken by `tools/places/pictures.mjs` (until 2026-12-21 three of them were AI-made) | ours |
 | `how-*.webp` | 7, 49 and 40 KB | How to play: three little films, 440 x 264, eight drawings side by side (the first is one) | The game's own people, drawn by `tools/studio/` (`node tools/studio/frames.mjs http://127.0.0.1:8790`) | ours |
+| `map-*.webp` | 28 to 44 KB each | 闯关's map: the four places from the air with nobody in them, 1280 x 560; also over the arena until a place is in | Pictures of the game itself, taken by `tools/places/maps.mjs` | ours |
 | `share.jpg` | 107 KB | What a room's link looks like in a chat, 1200 x 630 (and `site/public/og/hide-in-the-crowd.png`, the game's page's) | A picture of the game itself: `tools/places/pictures.mjs`, `share` | ours |
 | `crowd-toys.glb` | 237 KB | The crowd: a 31-bone skeleton at a toy's proportions and the wardrobe (heads, hair, hats, clothes, shoes, bags, things to hold), meshopt-packed | Sculpted from scratch in code by `tools/people/build_people.py` (Python: numpy, scikit-image, fast-simplification); the skeleton's joints are Quaternius's mannequin's, shortened | ours; the skeleton CC0 1.0 |
 | `crowd-clips.bin` | 84 KB | The sixteen clips everyone moves with (three ways of standing, two walks, a jog, a punch, a fall, a get-up, a recoil, a dance, a nod, a shake of the head, eating, leaning on a rail, a lantern held out), each bone's turns as 16-bit numbers, 15 a second | Quaternius's Universal Animation Library 1 and 2, trimmed by `tools/blender/build_crowd_people.py` and `tools/moves/build_crowd_moves.py` (their files, with the mannequins the game used until 2026-12-21, are in `tools/people/source/`), brought to the toys' proportions by `build_people.py` | CC0 1.0 (public domain) |
@@ -1106,43 +1193,82 @@ trademark, and keep it within the budgets. Look at it in the real crowd on a pho
   mesh's colours) is made at the start for the same reason.
 * **Without WebGL** (an old phone, a lost GPU context) the flat arena draws the same crowd from
   above with plain elements. `?flat=1` asks for it on purpose (the browser tests use it).
-* **The server sends each phone a small frame 20 times a second** (positions rounded to
-  hundredths): about 2 KB a frame, compressed on the way (the WebSocket's permessage-deflate).
-* **Between frames, nothing waits for the network** (Steve, 2026-12-04: lag and stutter with
-  several phones; `src/client/predict.ts`). Frames come unevenly over the air, so each is placed by
-  when the room made it (`clock.ts`: the room's clock less the quickest frame's trip of the last two
-  seconds; when that quickest frame drops out, the reading slips 10 ms a second, never in one go),
-  not when it came, and every body moves on from it at the speed it had (`coast`, at most 200 ms): a
-  late frame no longer stops the crowd and then jumps it. A phone's own body is drawn a round trip
-  further on (`ahead`): the room's own 50 ms steps replayed on the room's beat, each by the stick
-  this phone had sent by the step's end (a stick the room stopped hearing for 250 ms let go, as the
-  room lets it go), and only the step under way by the stick as it is; at most 350 ms on from the
-  frame, then the body waits for the next. It starts, stops and turns with the thumb, not a round
-  trip later, and lands where the room will have it (in the tests, within 0.06 of the floor's 100
-  units, where it was within 0.12). The picture carries every body on at its speed between frames
+* **The server sends each phone a small frame 20 times a second** (positions rounded to hundredths):
+  about 2 KB a frame, compressed on the way (the WebSocket's permessage-deflate). A punch gets a
+  step and a frame of its own as it begins and as it lands (`nextPunch`, `off` on the frame):
+  waiting for the next step cost it up to 50 ms, twice. In a round nothing else is said between two
+  steps: every frame is the whole picture, and one sent in between shows everyone where the last
+  step left them (the room's own watchdog did that every five seconds).
+* **A punch lands on the phone that threw it 160 ms after the press, near or far** (Steve,
+  2026-12-22: 「多人联机玩起来还是会有延迟」; before, 200 to 250 ms at home and over 300 on mobile data). Each
+  phone knows how late it sees the room (`line.ts`: its round trip, and how late frames usually are
+  on top) and says so now and then (`line`); the room gives its punches that much of their wind-up
+  back, all but the last 40 ms (`WINDUP_LEAST_MS`: a line of 120 ms is made up for whole), and
+  throws them from where that phone draws its own body, a trip ahead (`asItsPhoneHasIt`), so a quick
+  turn and a punch hit as surely from far away. 木头人's stare waits as much longer. **None of it gives
+  anyone away**: a passer-by's punch, a computer's and a distraction's begin anywhere between two
+  steps too, and wind up as long as one of the phones here (`asFromAPhone`); in the theatre's drill,
+  where the whole crowd punches at once, a player's waits for the beat with it. (A test plays ten
+  rounds and checks that on the big screen no kind of punch can be told from another by when it
+  begins or how long it winds up.)
+* **On the phone, nothing of your own waits** (`moves.ts`): a press winds the fist up, sounds,
+  starts the button's ring and puts on your 团子's fierce face in the next picture; the fist flies out
+  and comes back by the phone's own clock; blending in shows at once. The room's word goes where it
+  knows better (knocked down first, a punch turned down), and a wind-up a line brought late isn't
+  played twice. A press up to 220 ms before the punch is ready again is kept and thrown the moment
+  it is. The stick goes out at once as it's pushed, let go of or turned sharply (`stick.ts`), the
+  rest of a thumb's wandering 20 times a second. Someone else's fist whose blow lands before its
+  wind-up is through catches up in a picture or two (`people.ts`).
+* **A slow line says so** (over 180 ms for two seconds, or every tenth frame that late): 网络有点慢 under
+  the clock with its milliseconds, and in the menu, always, how the line is and what to try. A phone
+  that draws fewer than 30 pictures a second isn't blamed on its line (its pongs wait their turn
+  behind the pictures too); in a round the menu also says how it keeps up with them (画面: 每秒 58 张).
+* **A new room is the nearest of a dozen** (`src/server/nearest.ts`). A Durable Object stays for
+  good where its code was first asked for, and where that is can only be hinted at: from Vancouver,
+  ten codes asked for "in western North America" were 10 to 83 ms away, ten asked for from there 28
+  to 43. So the Worker, right beside whoever opens the room, offers itself a dozen codes (every
+  third beside the opener, the rest somewhere in the west), asks each twice (the second answer is
+  its distance) and takes the nearest free one: at once if it's within 12 ms, else once the others
+  have had 220 ms more (a nearer one may only have been slower to be made).
+* **Between frames, nothing waits for the network** (Steve, 2026-12-04: lag and stutter with several
+  phones; `src/client/predict.ts`). Frames come unevenly over the air, so each is placed by when the
+  room made it (`clock.ts`: the room's clock less the quickest frame's trip of the last two seconds;
+  when that quickest frame drops out, the reading slips 10 ms a second, never in one go; read apart for
+  this phone's own body, `RoomClock`, since on a busy host the beat's timer comes a steady while after
+  its time, and by then the room has heard more of the stick than the step's date says), not when
+  it came, and every body moves on from it at the speed it had (`coast`, at most 200 ms): a late
+  frame no longer stops the crowd and then jumps it. A phone's own body is drawn a round trip
+  further on (`ahead`): the room's own 50 ms steps replayed on the room's beat (a punch's own frame
+  says how far into a step it was made), each by the stick this phone had sent by the step's end (a
+  stick the room stopped hearing for 250 ms let go, as the room lets it go), and only the step under
+  way by the stick as it is; at most 350 ms on from the frame, then the body waits for the next. It
+  starts, stops and turns with the thumb, not a round trip later, and lands where the room will have
+  it (in the tests, within 0.06 of the floor's 100 units, where it was within 0.12). It feels the
+  crowd as it goes, as in the room (2026-12-22: `lean`, `bump`): left out, it walked on into whoever
+  was in its way and every frame put it back, twenty small tugs a second, the longer the line the
+  bigger. (Worked out over six rounds of walking through people: a third of what it was off, and
+  half of what it was put back.) The picture carries every body on at its speed between frames
   (never past where it's drawn: a body that stops at a wall isn't carried on into it) and eases only
   what the next frame corrects, so a body walking steadily is drawn where it is, not an easing's
-  length behind; after a long gap (back from the background) everyone is put straight where
-  they are. A passer-by walking off at a round's end goes on past the floor's side, out of the
-  picture (it was held at the edge, walking on the spot). The line (`net.ts`): one ping at a time
-  every 2 s (answered by the room without waking it, `setWebSocketAutoResponse`), the round trip the
-  quickest of the last six and measured afresh on every new line; an open line that brings nothing
-  for 6.5 s while the page is shown is given up and opened again (timed on the page's own clock, so
-  a device clock put forward drops nothing); the room's no (4004) is final.
-  The stick counts as sent only when it went out, and goes out again when the line is back; any
-  tilt of it is resent every 150 ms; the controls come up and go with it let go. A punch winds up on
-  its own phone at once only when the room will take it (ready, not knocked down, the line up), and
-  the room's frames take over when they come. `?fps=1` shows the round trip and how late the latest
-  frames came (往返, 晚到). A second opinion on all this came from GPT, twice (2026-12-12, before
-  and on the change; the brief has what was taken and what wasn't).
+  length behind; after a long gap (back from the background) everyone is put straight where they
+  are. A passer-by walking off at a round's end goes on past the floor's side, out of the picture
+  (it was held at the edge, walking on the spot). The line (`net.ts`): one ping at a time every 2 s
+  (answered by the room without waking it, `setWebSocketAutoResponse`), the round trip the quickest
+  of the last six and measured afresh on every new line; an open line that brings nothing for 6.5 s
+  while the page is shown is given up and opened again (timed on the page's own clock, so a device
+  clock put forward drops nothing); the room's no (4004) is final. The stick counts as sent only
+  when it went out, and goes out again when the line is back; any tilt of it is resent every 150 ms;
+  the controls go with it let go, and come up under a thumb that's still there. `?fps=1` shows the round trip and how late the latest
+  frames came (往返, 晚到). A second opinion on all this came from GPT, twice (2026-12-12, before and on
+  the change; the brief has what was taken and what wasn't).
 
 ## What a design change has to keep
 
 1. **Nothing marks a player** on the big screen or in any phone's data (above).
 2. **A round is played sideways** (844 x 390, and 667 x 375 with eight players): nothing scrolls
-   sideways, every button is at least 44 px, the penalty stamp fits; held upright, the turn screen covers
-   a round and it carries on underneath; the lobby and the results read either way up
-   (`tests/e2e/phone.spec.ts`).
+   sideways, every button is at least 44 px, the penalty stamp fits; held upright, the picture lies on
+   its side in the page and is the same one; the lobby and the results read either way up
+   (`tests/e2e/phone.spec.ts`, `turned.spec.ts`).
 3. **Thumbs never zoom.** In a round the arena and the controls are `touch-action: none` and a touch
    on the controls is kept from the browser; a button waiting for its move stays a live target
    (`aria-disabled`, not `disabled`), so a quick second tap lands on it instead of falling through as a
@@ -1155,7 +1281,7 @@ trademark, and keep it within the budgets. Look at it in the real crowd on a pho
 8. **Reduced motion**: the phone's setting or the menu's switch stops the stamp's slam and shake,
    the camera's shake, kicks, sweeps and glances, the blows' flash, squash, stretch and burst, the
    walk's bounce, the swooshes and the dust, the
-   firecrackers' flight, flash, smoke and jolt, and the confetti, holds the dizzy stars, the turn screen's phone and the guide's little iPhone still, and brings the
+   firecrackers' flight, flash, smoke and jolt, and the confetti, holds the dizzy stars, the turning phone and the guide's little iPhone still, and brings the
    drill's count up without a pop, and the 团子 is simply over the new body; the crowd still moves (that is the game).
 9. **The penalty follows the table**: the table's own penalty replaces every drink word.
 10. **The art stays credited and within budget** (`tests/arenaAssets.test.ts`).

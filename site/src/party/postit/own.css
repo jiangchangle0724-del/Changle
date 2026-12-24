@@ -1,0 +1,351 @@
+/* 额头便利贴: a pad of your own (OwnSheet.tsx): writing it, and one that came from a friend. */
+.pi-own {
+  --wall: clamp(104px, 62dvh - 190px, 320px);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.pi-own-name input {
+  font-weight: 700;
+}
+/* the wall the notes go up on: it scrolls by itself, so the line for the next one stays put */
+.pi-own-wall {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  align-content: start;
+  gap: var(--space-1);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  height: var(--wall);
+  margin: 0;
+  padding: var(--space-2);
+  border-radius: var(--r-field);
+  background: var(--color-bg);
+  list-style: none;
+}
+.pi-own-wall:has(> .pi-own-none) {
+  align-content: center;
+}
+.pi-own-wall > li:not(.pi-own-none) {
+  /* (--wait: a pad the AI has written comes down note by note) */
+  animation: pi-own-stick var(--dur-enter) var(--ease-out) var(--wait, 0ms) backwards;
+}
+.pi-own-wall > li:not(.pi-own-none):nth-child(3n + 1) {
+  rotate: -2deg;
+}
+.pi-own-wall > li:nth-child(3n + 2) {
+  rotate: 1.4deg;
+}
+@keyframes pi-own-stick {
+  from {
+    opacity: 0;
+    scale: 1.45;
+    translate: 0 26px;
+  }
+}
+.pi-own-wall button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  transition: scale var(--dur-exit) var(--ease-out);
+}
+.pi-own-wall button:active {
+  scale: 0.94;
+}
+/* face down, from a friend: nothing on it but that there is something under it */
+.pi-own-wall .is-down .pi-note-on {
+  opacity: 0.42;
+}
+.pi-own-wall .is-turned .pi-note {
+  animation: pi-own-turn var(--dur-enter) var(--ease-out);
+}
+@keyframes pi-own-turn {
+  from {
+    transform: perspective(300px) rotateY(82deg);
+  }
+}
+.pi-own-none {
+  grid-column: 1 / -1;
+  padding: 0 var(--space-6);
+  color: var(--color-text-2);
+  font-size: var(--text-md);
+  line-height: var(--leading);
+  text-align: center;
+  text-wrap: balance;
+}
+.pi-own-says {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 var(--space-2);
+  min-height: var(--tap);
+  margin-block: calc(-1 * var(--space-2));
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+.pi-own-says > button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: none;
+  color: var(--gel-lemon);
+  font: 700 var(--text-sm) / 1 var(--font-text);
+}
+.pi-own-says > .is-names {
+  padding: 0 var(--space-4) 0 var(--space-3);
+  background: var(--color-raised);
+  color: var(--color-text);
+}
+.pi-own-says svg {
+  width: 16px;
+  height: 16px;
+}
+.pi-own-add {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  border: 0;
+  border-radius: var(--r-field);
+  background: var(--gel);
+  color: var(--on-gel);
+  transition: scale var(--dur-exit) var(--ease-out);
+}
+.pi-own-add:active:not(:disabled) {
+  scale: 0.94;
+}
+.pi-own-add:disabled {
+  background: var(--color-raised);
+  color: var(--color-text-3);
+}
+/* ---- the other way to fill a pad: say a theme, and the AI writes it (padAi.ts) ---- */
+.pi-own-form {
+  display: flex;
+  gap: var(--space-2);
+}
+.pi-own-form > .field {
+  flex: 1;
+  min-width: 0;
+}
+.pi-own-way {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--r-field);
+  background: var(--color-raised);
+  color: var(--gel-lemon);
+  font: 700 var(--text-sm) / 1 var(--font-text);
+  transition: scale var(--dur-exit) var(--ease-out);
+}
+.pi-own-way:active:not(:disabled) {
+  scale: 0.96;
+}
+.pi-own-way:disabled {
+  opacity: 0.5;
+}
+.pi-own-way svg {
+  width: 18px;
+  height: 18px;
+}
+/* themes to tap, in a line that runs on to the right */
+.pi-own-says.is-themes {
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  gap: var(--space-2);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.pi-own-says.is-themes > button {
+  flex: none;
+  position: relative;
+  isolation: isolate;
+  background: none;
+  color: var(--color-text);
+  white-space: nowrap;
+}
+.pi-own-says.is-themes > button::before {
+  content: "";
+  position: absolute;
+  inset: var(--space-1) 0;
+  z-index: -1;
+  border-radius: var(--r-pill);
+  background: var(--color-raised);
+}
+.pi-own-says.is-themes > [aria-pressed="true"] {
+  color: var(--on-gel);
+}
+.pi-own-says.is-themes > [aria-pressed="true"]::before {
+  background: var(--gel);
+}
+/* while it writes: blank notes, coming and going one after another */
+.pi-own-wall > li.pi-own-ghost:not(.pi-own-none) {
+  animation: pi-own-ghost 1.4s ease-in-out calc(var(--i) * 0.11s) infinite alternate backwards;
+}
+@keyframes pi-own-ghost {
+  from {
+    opacity: 0.12;
+  }
+  to {
+    opacity: 0.5;
+  }
+}
+.pi-own.is-members {
+  gap: var(--space-4);
+}
+
+.pi-own-foot {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-2);
+}
+.pi-own-foot.is-sure {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.pi-own-foot > :only-child {
+  grid-column: 1 / -1;
+}
+/* (a sheet's body scrolls, and would cut the glow off square) */
+:is(.pi-own-foot, .pi-gift) > .ui-button-primary {
+  box-shadow: none;
+}
+
+/* ---- on the shelf ---- */
+.pi-own-row {
+  display: inline-flex;
+  gap: var(--space-2);
+}
+.pi-own-row > button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: 700 var(--text-sm) / 1 var(--font-text);
+}
+.pi-own-row svg {
+  width: 16px;
+  height: 16px;
+}
+/* (on the narrowest phones the words alone, so they stay in one line with how many there are) */
+@media (max-width: 359px) {
+  .pi-own-row {
+    gap: var(--space-1);
+  }
+  .pi-own-row svg {
+    display: none;
+  }
+}
+
+/* ---- from a friend ---- */
+.pi-gift {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+}
+.pi-gift-pad {
+  position: relative;
+  width: min(58vw, 230px, 32dvh);
+  aspect-ratio: 1;
+  container-type: inline-size;
+  animation: pi-own-stick var(--dur-emphasis) var(--ease-pop);
+}
+.pi-gift-pad > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.pi-gift-pad > img:last-child {
+  inset: auto -7% -5% auto;
+  width: 71%;
+  height: 71%;
+}
+.pi-gift-pad > span {
+  position: absolute;
+  left: 15%;
+  right: 16%;
+  top: 14%;
+  color: var(--color-on-accent);
+  font-family: "Changle Marker", var(--font-zh);
+  font-size: 14cqw;
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+  rotate: -1deg;
+  -webkit-text-stroke: 0.035em currentColor;
+}
+.pi-gift > p {
+  display: grid;
+  gap: var(--space-1);
+  color: var(--color-text-2);
+  font-size: var(--text-md);
+  line-height: var(--leading);
+  text-align: center;
+  text-wrap: balance;
+}
+.pi-gift strong {
+  color: var(--color-text);
+  font-size: var(--text-lg);
+}
+/* a phone on its side: the wall on the left, the writing beside it */
+@media (orientation: landscape) and (max-height: 520px) {
+  .pi-own {
+    --wall: 100%;
+    display: grid;
+    grid-template: repeat(4, auto) / repeat(2, minmax(0, 1fr));
+    gap: var(--space-2) var(--space-4);
+  }
+  .pi-own > * {
+    grid-column: 2;
+  }
+  .pi-own > .pi-own-wall {
+    grid-area: 1 / 1 / -1 / 2;
+    min-height: 0;
+    /* (as tall as what is beside it, however many notes there are) */
+    contain: size;
+  }
+  .pi-own-says {
+    margin-block: 0;
+  }
+  .pi-own.is-members {
+    display: flex;
+    gap: var(--space-3);
+  }
+  .pi-own-foot > .ui-button-primary {
+    padding-inline: var(--space-3);
+    white-space: nowrap;
+  }
+  .pi-gift {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: var(--space-6);
+  }
+  .pi-gift > .pi-gift-pad {
+    grid-row: 1 / span 2;
+    width: 42dvh;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pi-own-wall > li:not(.pi-own-none),
+  .pi-own-wall > li.pi-own-ghost:not(.pi-own-none),
+  .pi-own-wall .is-turned .pi-note,
+  .pi-gift-pad {
+    animation: none;
+  }
+}

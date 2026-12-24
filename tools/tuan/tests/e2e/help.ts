@@ -1,7 +1,7 @@
 // What the phone-in-a-browser tests share: a shop and a group buy made through the API (as the
 // owner's panel and a merchant's own pages do), the merchant's own view of it, a phone of its own
 // (a browser context: its own storage), and catching what a page copies.
-import { expect, type APIRequestContext, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { expect, type APIRequestContext, type APIResponse, type Browser, type BrowserContext, type Page, type Route } from "@playwright/test";
 import type { Made, MyOfferDoc, MyOfferPage, OfferPage, OrderPage } from "../../src/api";
 import { SESSION } from "../accounts.ts";
 import { offerDoc } from "../sample.ts";
@@ -13,10 +13,19 @@ export const ORDER_URL = /\/tuan\/o\/[2-9A-HJKMNP-Z]{6}$/;
 export const as = (session: string) => ({ authorization: `Bearer ${session}` });
 export const word = () => Math.random().toString(36).slice(2, 10).replace(/[^a-z]/g, "x");
 
-/** A shop of its own and a group buy in it, open for a day: tests/sample.ts, with `more` on top. The leader's account runs the shop. */
-export async function start(request: APIRequestContext, more: Record<string, unknown> = {}): Promise<{ id: string; url: string; slug: string }> {
+/**
+ * What an address answers, all of it, for a test that changes it on the way: a merchant's page that looks again asks
+ * only whether anything has changed since (T104, src/client/api.ts `lookAgain`), and is told no more than that.
+ */
+export function whole(route: Route): Promise<APIResponse> {
+  const { "x-since": _, ...headers } = route.request().headers();
+  return route.fetch({ headers });
+}
+
+/** A shop of its own and a group buy in it, open for a day: tests/sample.ts, with `more` on top (`of`: on top of the shop's own). The leader's account runs the shop. */
+export async function start(request: APIRequestContext, more: Record<string, unknown> = {}, of: Record<string, unknown> = {}): Promise<{ id: string; url: string; slug: string }> {
   const slug = `rice-${word()}`;
-  const shop = await request.post("/tuan/api/admin/shops", { headers: as(SESSION.owner), data: { slug, name: "大米团（测试）", about: "每周一团，周五到货。", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com\n备注里写订单号", members: ["leader@example.com"] } });
+  const shop = await request.post("/tuan/api/admin/shops", { headers: as(SESSION.owner), data: { slug, name: "大米团（测试）", about: "每周一团，周五到货。", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com\n备注里写订单号", members: ["leader@example.com"], ...of } });
   expect(shop.status(), await shop.text()).toBe(200);
   const made = await request.post(`/tuan/api/my/shops/${slug}/offers`, { headers: as(SESSION.leader), data: { ...offerDoc(Date.now() + DAY), ...more } });
   expect(made.status(), await made.text()).toBe(201);
@@ -69,11 +78,22 @@ export async function putAway(): Promise<void> {
   for (const context of phones.splice(0)) await context.close();
 }
 
-/** A phone of its own. `session`: signed in at changle.ca with that account (the site keeps the sign-in in the phone's storage). */
-export async function phone(browser: Browser, options: Parameters<Browser["newContext"]>[0] & { session?: string } = {}): Promise<Page> {
-  const { session, ...rest } = options;
+/** A page of the site's, stood in for: it takes part in the pages' slide, as the site's do. */
+export const ELSEWHERE = "<!doctype html><meta name='viewport' content='width=device-width,initial-scale=1,viewport-fit=cover'><style>@view-transition{navigation:auto}</style><h1>elsewhere</h1>";
+
+/**
+ * A phone of its own. `session`: signed in at changle.ca with that account (the site keeps the sign-in
+ * in the phone's storage). `shut`: the front page asks for a sign-in; `first`: an order does (the rooms server's word on it).
+ */
+export async function phone(browser: Browser, options: Parameters<Browser["newContext"]>[0] & { session?: string; shut?: boolean; first?: boolean } = {}): Promise<Page> {
+  const { session, shut = false, first = false, ...rest } = options;
   const context = await browser.newContext(rest);
   phones.push(context);
+  // (answered in the page and not with `route`: once that is on, Playwright's WebKit sends a picture's upload without its body)
+  await context.addInitScript(([tuan, order]) => {
+    const ask = window.fetch;
+    window.fetch = (what, how) => (String(what) === "https://rooms.changle.ca/api/doors" ? Promise.resolve(Response.json({ tuan, order })) : ask.call(window, what, how));
+  }, [shut, first]);
   if (session) await context.addInitScript((token) => localStorage.setItem("changle.session", token), session);
   return context.newPage();
 }
@@ -93,17 +113,31 @@ export const copied = (page: Page) => page.evaluate(() => (window as unknown as 
  */
 export async function still(page: Page): Promise<void> {
   await page.evaluate(async () => {
-    for (const motion of document.getAnimations()) {
-      // (motion in time only: what follows the scroll has no end to go to, nor what goes round for ever)
-      if (motion.timeline !== document.timeline) continue;
-      try {
-        if (motion.effect?.getComputedTiming().endTime !== Infinity) motion.finish();
-      } catch {
-        // (no end after all)
+    // (what ends may set off something else, and a page may still be drawing: again, until two frames go by with nothing new)
+    for (let quiet = 0, tries = 0; quiet < 2 && tries < 120; tries++) {
+      // (a page being turned, src/client/nav.ts: the next one is drawn, and rises in, only once the last one is taken down)
+      let moved = document.documentElement.hasAttribute("data-flip");
+      for (const motion of document.getAnimations()) {
+        // (motion in time only: what follows the scroll has no end to go to, nor what goes round for ever)
+        if (motion.timeline !== document.timeline || motion.playState === "finished") continue;
+        try {
+          if (motion.effect?.getComputedTiming().endTime === Infinity) continue;
+          motion.finish();
+          moved = true;
+        } catch {
+          // (no end after all)
+        }
       }
+      quiet = moved ? 0 : quiet + 1;
+      await new Promise((done) => requestAnimationFrame(() => done(undefined)));
     }
-    await new Promise((done) => requestAnimationFrame(() => done(undefined)));
   });
+}
+
+/** A part of the editor folded to a row (T95, src/client/ui/Editor.tsx), opened by its name. */
+export async function unfold(page: Page, name: string): Promise<void> {
+  const fold = page.locator("details.fold").filter({ has: page.locator("summary strong", { hasText: new RegExp(`^${name}$`) }) });
+  if (!(await fold.evaluate((one) => (one as HTMLDetailsElement).open))) await fold.locator("summary").click();
 }
 
 /**
@@ -111,8 +145,8 @@ export async function still(page: Page): Promise<void> {
  * radio or its tick box), and nothing reaches past the screen's edges (but what scrolls sideways inside
  * its own strip: the section chips, this phone's orders on home, home's finds once there are more
  * than a few, demo shops, the cart's 凑单, checkout's days to book, on a shop's page its chips, its
- * first shelf, its latest reviews and its next times to book, a hall's day across its tables, and the
- * views of a merchant's orders).
+ * first shelf, its latest reviews and its next times to book, a hall's day across its tables, the
+ * views of a merchant's orders, and what a shop made before).
  */
 export async function fits(page: Page, where: string): Promise<void> {
   // (sizes are measured when nothing is still moving: a stepper popping in is smaller for a moment)
@@ -129,7 +163,7 @@ export async function fits(page: Page, where: string): Promise<void> {
       if (box.width < 43.5 || box.height < 43.5) small.push(`${name(el)} ${Math.round(box.width)}×${Math.round(box.height)}`);
     }
     const wide: string[] = [];
-    const strips = ".tabs, .again, .goods-row, .goods-large, .stores-row, .gallery-track, .coupons, .fill-row, .slot-days, .shop-chips, .reviews-row, .deck-row, .when-days, .book-next-times, .timeline, .wb-views";
+    const strips = ".tabs, .again, .goods-row, .goods-large, .stores-row, .gallery-track, .coupons, .fill-row, .slot-days, .shop-chips, .reviews-row, .deck-row, .when-days, .book-next-times, .timeline, .wb-views, .made-shots, .made-like-row";
     for (const el of document.querySelectorAll("#app *")) {
       if (el.closest(strips) && !el.matches(strips)) continue;
       const box = el.getBoundingClientRect();

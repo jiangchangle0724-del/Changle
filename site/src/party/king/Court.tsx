@@ -1,6 +1,7 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
 import { createPortal } from "react-dom";
 import { reduced } from "../../lib/anim";
+import { feelOn, type Feel } from "../../lib/feel";
 import { Flat, type FlatRef } from "./Flat";
 import { giveUp3D, testSharp, want3D } from "./gl";
 import { playCue, playDrum } from "./sound";
@@ -97,10 +98,23 @@ export function Court({
   const live = useRef({ guests, show, open, mark, sound, drums, onOut: took, onFace, onDone, onDrum, onCue });
   live.current = { guests, show, open, mark, sound, drums, onOut: took, onFace, onDone, onDrum, onCue };
   const calm = reduced();
+  /** an iPhone's ticks under the finger (null: it isn't one) */
+  const feel = useRef<Feel | null>(null);
+  useEffect(() => {
+    if (tv || !win.current) return;
+    const mine = (feel.current = feelOn(win.current));
+    return () => {
+      mine?.stop();
+      feel.current = null;
+    };
+  }, [tv]);
+  useEffect(() => feel.current?.mode(drums ? "drum" : open ? "drag" : null), [drums, open]);
   /** what either court calls out: only the one that's showing is heard */
   const cueOf = (from: "3d" | "flat") => (c: Cue, k?: number) => {
     if ((from === "3d") !== !!booted.current) return;
     playCue(c, k, live.current.sound);
+    // (from slip to slip, up notch by notch, and free with a pop)
+    if (c === "tick" || c === "notch" || c === "pop") feel.current?.tick(c === "pop" ? 2 : 1);
     live.current.onCue?.(c, k);
   };
 
@@ -319,14 +333,16 @@ export function Court({
     };
     window.addEventListener("pointerup", letGo);
     window.addEventListener("pointercancel", letGo);
+    // (a finger on the switches laid here is theirs: the phone does nothing else with it)
+    const keep = () => !feel.current && e.preventDefault();
     if (live.current.drums) {
-      e.preventDefault();
+      keep();
       beat(e.clientX, e.clientY);
       return;
     }
     const s = booted.current?.stage;
     if (s ? s.deal.down(e.pointerId, ...at(e)) : flat.current?.down(e.pointerId, ...at(e))) {
-      e.preventDefault();
+      keep();
       booted.current?.wake();
       try {
         e.currentTarget.setPointerCapture(e.pointerId);

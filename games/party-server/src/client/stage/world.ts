@@ -2,45 +2,7 @@
 // beat of a full streak); behind the coach a round neon gate that dances like an equaliser; beams from
 // above, and the song's own weather in its own colours. Everything keeps the beat it's told. The
 // dancers (dancer.ts) are lit by the same few lights the site's toys are.
-import {
-  AdditiveBlending,
-  BoxGeometry,
-  BufferAttribute,
-  BufferGeometry,
-  CircleGeometry,
-  Color,
-  ConeGeometry,
-  DirectionalLight,
-  DoubleSide,
-  Group,
-  InstancedMesh,
-  LatheGeometry,
-  LinearFilter,
-  LinearMipmapLinearFilter,
-  Matrix4,
-  Mesh,
-  MeshBasicMaterial,
-  MeshStandardMaterial,
-  NeutralToneMapping,
-  PCFShadowMap,
-  PMREMGenerator,
-  PerspectiveCamera,
-  PlaneGeometry,
-  Points,
-  Quaternion,
-  RingGeometry,
-  SRGBColorSpace,
-  Scene,
-  ShaderMaterial,
-  SphereGeometry,
-  TorusGeometry,
-  Vector2,
-  Vector3,
-  Vector4,
-  WebGLRenderTarget,
-  WebGLRenderer,
-  type Material,
-} from "three";
+import { AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CircleGeometry, Color, ConeGeometry, DirectionalLight, DoubleSide, Group, InstancedMesh, LatheGeometry, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshBasicMaterial, type MeshDepthMaterial, MeshStandardMaterial, NeutralToneMapping, NoToneMapping, PCFShadowMap, PMREMGenerator, PerspectiveCamera, PlaneGeometry, Points, Quaternion, RingGeometry, SRGBColorSpace, Scene, ShaderMaterial, SkinnedMesh, SphereGeometry, TorusGeometry, Vector2, Vector3, Vector4, WebGLRenderTarget, WebGLRenderer, type Material, type Texture } from "three";
 import { HOUSE, type Theme, type Weather } from "../../shared/themes";
 import { envScene } from "./light";
 
@@ -119,7 +81,11 @@ export class World {
   /** 0: everything; 1: no reflections; 2: fewer pixels; 3: no shadows either */
   level = 0;
 
-  constructor(private readonly reduced: boolean) {
+  /** `env`: the light everything shines with, worked out ahead of time (light.ts); without it, it's worked out here. */
+  constructor(
+    private readonly reduced: boolean,
+    env: Texture | null = null,
+  ) {
     const r = new WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance", stencil: false });
     this.renderer = r;
     r.outputColorSpace = SRGBColorSpace;
@@ -132,11 +98,15 @@ export class World {
     this.canvas = r.domElement;
     this.canvas.className = "stage-canvas";
     const { scene } = this;
-    const pm = new PMREMGenerator(r);
-    const env = pm.fromScene(envScene(), 0.03);
-    scene.environment = env.texture;
+    if (env) this.owned.push(env);
+    else {
+      const pm = new PMREMGenerator(r);
+      const made = pm.fromScene(envScene(), 0.03);
+      env = made.texture;
+      this.owned.push(made, pm);
+    }
+    scene.environment = env;
     scene.environmentIntensity = 0.95;
-    this.owned.push(env, pm);
 
     this.key = new DirectionalLight("#fff4e6", 2.1);
     this.key.position.set(-2.6, 5.4, 4.8);
@@ -530,26 +500,80 @@ void main() {
         const q = Math.sqrt(1 - u * u);
         dir.set([q * Math.cos(a), u, q * Math.sin(a), 0.65 + 0.35 * Math.random()], i * 4);
       }
-      const geo = new BufferGeometry();
-      geo.setAttribute("position", new BufferAttribute(new Float32Array(n * 3), 3));
-      geo.setAttribute("aDir", new BufferAttribute(dir, 4));
       const c = s % 3 === 0 ? this.cN.clone() : s % 3 === 1 ? new Color("#ffd24a") : this.cA.clone().lerp(new Color("#ffffff"), 0.4);
-      const mat = new ShaderMaterial({
-        uniforms: { uAge: { value: 0 }, uC: { value: c }, uO: { value: new Vector3((s - (shells - 1) / 2) * 1.75 + (Math.random() - 0.5) * 0.5, 2.55 + Math.random() * 0.55, -1.5 - Math.random() * 0.6) }, uH: this.skyMat.uniforms.uH! },
-        vertexShader: `attribute vec4 aDir; uniform float uAge, uH; uniform vec3 uO; varying float vF; varying float vT; void main() { float t = clamp(uAge, 0.0, 1.0); float e = 1.0 - pow(1.0 - t, 3.0);
-  vec3 p = uO + aDir.xyz * aDir.w * 1.25 * e - vec3(0.0, 0.75 * t * t, 0.0); vF = (1.0 - t) * (0.6 + 0.4 * sin(uAge * 60.0 + aDir.x * 50.0)); vT = aDir.w; vec4 mv = viewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = uH * 0.085 * (1.0 - 0.55 * t) / -mv.z; }`,
-        fragmentShader: `varying float vF; varying float vT; uniform vec3 uC; void main() { float d = length(gl_PointCoord * 2.0 - 1.0); gl_FragColor = vec4(mix(uC, vec3(1.0), smoothstep(0.35, 0.0, d)) * pow(max(0.0, 1.0 - d), 1.8) * vF * 2.0, 1.0); }`,
-        blending: AdditiveBlending,
-        depthWrite: false,
-        transparent: true,
-      });
-      const pts = new Points(geo, mat);
-      pts.frustumCulled = false;
-      pts.renderOrder = 7;
+      const { pts, mat } = this.shell(dir, c, new Vector3((s - (shells - 1) / 2) * 1.75 + (Math.random() - 0.5) * 0.5, 2.55 + Math.random() * 0.55, -1.5 - Math.random() * 0.6));
       this.scene.add(pts);
       this.bursts.push({ pts, mat, born: this.t + s * 0.16 });
     }
     this.pop(0.8);
+  }
+
+  /** One shell: its sparks' ways out (and how far), its colour, where it bursts. */
+  private shell(dir: Float32Array, color: Color, at: Vector3): { pts: Points; mat: ShaderMaterial } {
+    const geo = new BufferGeometry();
+    geo.setAttribute("position", new BufferAttribute(new Float32Array((dir.length / 4) * 3), 3));
+    geo.setAttribute("aDir", new BufferAttribute(dir, 4));
+    const mat = new ShaderMaterial({
+      uniforms: { uAge: { value: 0 }, uC: { value: color }, uO: { value: at }, uH: this.skyMat.uniforms.uH! },
+      vertexShader: `attribute vec4 aDir; uniform float uAge, uH; uniform vec3 uO; varying float vF; varying float vT; void main() { float t = clamp(uAge, 0.0, 1.0); float e = 1.0 - pow(1.0 - t, 3.0);
+  vec3 p = uO + aDir.xyz * aDir.w * 1.25 * e - vec3(0.0, 0.75 * t * t, 0.0); vF = (1.0 - t) * (0.6 + 0.4 * sin(uAge * 60.0 + aDir.x * 50.0)); vT = aDir.w; vec4 mv = viewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = uH * 0.085 * (1.0 - 0.55 * t) / -mv.z; }`,
+      fragmentShader: `varying float vF; varying float vT; uniform vec3 uC; void main() { float d = length(gl_PointCoord * 2.0 - 1.0); gl_FragColor = vec4(mix(uC, vec3(1.0), smoothstep(0.35, 0.0, d)) * pow(max(0.0, 1.0 - d), 1.8) * vF * 2.0, 1.0); }`,
+      blending: AdditiveBlending,
+      depthWrite: false,
+      transparent: true,
+    });
+    const pts = new Points(geo, mat);
+    pts.frustumCulled = false;
+    pts.renderOrder = 7;
+    return { pts, mat };
+  }
+
+  /**
+   * Start on every shader the stage will want, as it's drawn and as the mirror sees it: the lanterns'
+   * and a firework's too, first seen in the middle of a dance. Made on first use, they hold the page
+   * up while the graphics chip works them out: a second or more at the start, and a stumble later.
+   */
+  prime() {
+    const { renderer: r, scene, camera } = this;
+    // (as fit() will have it: a stage without shadows has shaders of its own)
+    this.key.castShadow = this.level < 3;
+    // (kept: a firework's shader goes with the last one using it, and the next would start over)
+    const spark = this.shell(new Float32Array(4), new Color(), new Vector3());
+    this.owned.push(spark.pts.geometry, spark.mat);
+    scene.add(spark.pts);
+    r.compile(scene, camera);
+    if (this.level < 1) {
+      const tone = r.toneMapping;
+      r.toneMapping = NoToneMapping;
+      r.setRenderTarget(this.mirror);
+      for (const seen of [this.table, this.gate, this.lanterns, this.cast, spark.pts]) r.compile(seen, camera, scene);
+      r.setRenderTarget(null);
+      r.toneMapping = tone;
+    }
+    scene.remove(spark.pts);
+    // (the shadows are drawn with materials of their own, which compile() doesn't look at)
+    if (this.key.castShadow) {
+      const seen = new Set<Material>();
+      for (const one of this.cast.children) {
+        if (!(one instanceof Mesh) || !one.customDepthMaterial || seen.has(one.customDepthMaterial)) continue;
+        seen.add(one.customDepthMaterial);
+        const dark = one instanceof SkinnedMesh ? new SkinnedMesh(one.geometry, one.customDepthMaterial) : new Mesh(one.geometry, one.customDepthMaterial);
+        if (dark instanceof SkinnedMesh) dark.bind((one as SkinnedMesh).skeleton, (one as SkinnedMesh).bindMatrix);
+        // (three draws a shadow with the far sides, a cloth's with both; and with the picture on it, if it has one)
+        const lit = one.material as MeshStandardMaterial;
+        one.customDepthMaterial.side = lit.side === DoubleSide ? DoubleSide : BackSide;
+        (one.customDepthMaterial as MeshDepthMaterial).map = lit.map;
+        r.setRenderTarget(this.mirror);
+        r.compile(dark, camera, scene);
+        r.setRenderTarget(null);
+      }
+    }
+  }
+
+  /** Every shader started on is there. */
+  get primed(): boolean {
+    // (three has it, its types don't)
+    return (this.renderer.info.programs ?? []).every((p) => (p as unknown as { isReady(): boolean }).isReady());
   }
 
   private t = 0;

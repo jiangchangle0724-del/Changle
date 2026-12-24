@@ -6,7 +6,7 @@ import litWide from "./art/lit-wide.webp";
 import tall from "./art/tall.webp";
 import wide from "./art/wide.webp";
 import type { Mood } from "./faceArt";
-import { hatSheet, paintGuest, paintHat, TALL } from "./guestArt";
+import { hatSheet, paintGuest, paintHat, tallOf } from "./guestArt";
 import { paintSlip, PX, PY, SLIP_FACE, type SlipSide } from "./slipArt";
 import type { Cue, Guest, Show } from "./stage/stage";
 import type { Mark } from "./stage/deal";
@@ -95,6 +95,8 @@ export function Flat({
   const [over, setOver] = useState(0);
   const [landed, setLanded] = useState(false);
   const power = useRef(0);
+  /** the tossed crown has come down */
+  const fallen = useRef<(() => void) | null>(null);
   const king = "king" in show ? show.king : null;
   const showKey = JSON.stringify(show);
   useEffect(() => {
@@ -169,15 +171,20 @@ export function Flat({
       } else if (at === "toss") cue("toss");
       else cue("catch", 0.5);
       const long = calm ? 60 : at === "call" ? 1300 + lag : at === "toss" ? 2300 : 1100;
-      if (at === "toss")
-        ids.push(
-          window.setTimeout(() => {
-            setLanded(true);
-            cue("catch", show.wins ? 1 : 0);
-          }, calm ? 40 : 1250),
-        );
+      if (at === "toss") {
+        // (told by the crown itself when it's down: a slow phone may start it late. The clock's only for one that never says)
+        fallen.current = () => {
+          fallen.current = null;
+          setLanded(true);
+          cue("catch", show.wins ? 1 : 0);
+        };
+        ids.push(window.setTimeout(() => fallen.current?.(), calm ? 40 : 1700));
+      }
       ids.push(window.setTimeout(() => onDone?.(at), long));
-      return () => ids.forEach((id) => window.clearTimeout(id));
+      return () => {
+        fallen.current = null;
+        ids.forEach((id) => window.clearTimeout(id));
+      };
     }
     // (what it says is all in the show)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -211,6 +218,29 @@ export function Flat({
     return () => ids.forEach((id) => window.clearTimeout(id));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cup?.key]);
+
+  // one more sat down: one more slip goes in
+  const had = useRef(total);
+  useEffect(() => {
+    if (had.current && total > had.current) cue("deal", 0.9);
+    had.current = total;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [total]);
+
+  // and whoever it is says hello, beside the cup for a moment
+  const [late, setLate] = useState<string | null>(null);
+  const here = guests.map((g) => g.id).join(" ");
+  const sat = useRef(here);
+  useEffect(() => {
+    const before = sat.current.split(" ");
+    sat.current = here;
+    const fresh = cup ? guests.filter((g) => !before.includes(g.id)).at(-1) : undefined;
+    setLate(fresh?.id ?? null);
+    if (!fresh) return;
+    const id = window.setTimeout(() => setLate(null), 1500);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [here]);
 
   // nobody touches them: every so often one puts its head up and drops back, to say how it's done
   useEffect(() => {
@@ -443,6 +473,11 @@ export function Flat({
       {cup && (
         <>
           {cup.turn && who(cup.turn) && <Person g={who(cup.turn)!} size={cupH * 0.62} x={Math.max(cupH * 0.3, mid.x - cupH * 0.92)} y={cupTop + cupH * 0.93} mood="up" name />}
+          {late && who(late) && (
+            <div key={late} className="kf-late">
+              <Person g={who(late)!} size={cupH * 0.62} x={Math.min(area.w - cupH * 0.3, mid.x + cupH * 0.92)} y={cupTop + cupH * 0.93} mood="happy" name />
+            </div>
+          )}
           <div className="kf-cup" style={{ width: cupH * 1.274, height: cupH, transform: `translate(${mid.x - cupH * 0.637}px, ${cupTop}px)` }}>
             <img src={cupPic} alt="" />
           </div>
@@ -474,13 +509,14 @@ export function Flat({
           {guests.map((g, i) => {
             const s = photoSpot(i);
             const it = landed && over === i;
-            return <Person key={g.id} g={g} size={photoSize * (it ? 1.12 : 1)} x={s.x} y={s.y} z={n - i} mood={it ? "happy" : landed ? "wow" : show.at === "guess" ? "up" : "worried"} bare={it} />;
+            // (whoever it is comes up over the rest, wherever they stood)
+            return <Person key={g.id} g={g} size={photoSize * (it ? 1.12 : 1)} x={s.x} y={s.y - (it ? photoSize * 0.3 : 0)} z={it ? 30 : n - i} mood={it ? "happy" : landed ? "wow" : show.at === "guess" ? "up" : "worried"} bare={it} />;
           })}
           <img
             className={`kf-crown${landed ? " is-down" : ""}`}
             src={crownPic}
             alt=""
-            style={{ width: photoSize * 0.86, transform: `translate(${photoSpot(over).x - photoSize * 0.43}px, ${photoSpot(over).y - photoSize * (landed ? 1.52 : 1.62)}px)`, zIndex: 40 }}
+            style={{ width: photoSize * 0.86, transform: `translate(${photoSpot(over).x - photoSize * 0.43}px, ${photoSpot(over).y - photoSize * (landed ? 1.82 : 1.62)}px)`, zIndex: 40 }}
           />
         </>
       )}
@@ -506,6 +542,7 @@ export function Flat({
           <Person g={who(show.rebel)!} size={calledSize} x={mid.x + calledSize * 0.72} y={frontY} mood={!landed ? "up" : show.wins ? "happy" : "sad"} bare={landed && show.wins} name />
           <img
             className="kf-tossed"
+            onAnimationEnd={() => fallen.current?.()}
             src={crownPic}
             alt=""
             style={{ width: calledSize * 0.86, "--x": `${mid.x - calledSize * 0.43}px`, "--y": `${area.y + area.ah * 0.12}px`, "--to": `${mid.x + calledSize * (show.wins ? 0.72 : -0.72) - calledSize * 0.43}px`, "--down": `${frontY - calledSize * 1.52}px` } as CSSProperties}
@@ -552,7 +589,7 @@ function Person({ g, size, x, y, z, mood, crowned = false, bare = crowned, name 
     if (!c) return;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     c.width = Math.round(px * 1.5 * dpr);
-    c.height = Math.round(px * TALL * dpr);
+    c.height = Math.round(px * tallOf(g) * dpr);
     const pen = c.getContext("2d")!;
     paintGuest(pen, px * dpr, g, mood);
     if (bare) return;
@@ -564,7 +601,7 @@ function Person({ g, size, x, y, z, mood, crowned = false, bare = crowned, name 
   }, [px, g, mood, bare]);
   return (
     <div className="kf-person" style={{ transform: `translate(${x}px, ${y}px)`, zIndex: z }}>
-      <canvas ref={ref} style={{ width: px * 1.5, height: px * TALL }} />
+      <canvas ref={ref} style={{ width: px * 1.5, height: px * tallOf(g) }} />
       {crowned && <img src={crownPic} alt="" className="kf-worn" style={{ width: px * 0.86, bottom: px * 0.97 }} />}
       {name && <span className="kg-tag" data-on="1" style={{ "--who": g.color, maxWidth: typeof name === "number" ? name : undefined } as CSSProperties}>{g.name}</span>}
     </div>

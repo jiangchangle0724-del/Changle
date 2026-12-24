@@ -1,0 +1,57 @@
+# 约时间 in Chrome on an Android phone (Google's emulator), with a finger that taps, drags and types on the phone's
+# own keyboard (tools/when/scripts/android): the label `android-finger` on a pull request asks for it. The
+# summary says where every field and button was and whether the finger reached it; the artifact has a picture of
+# each step. On Linux, so it starts within minutes (the iPhone's counterpart is `ios-finger`, when-ios.yml).
+# Nothing here blocks a merge.
+name: when android
+
+on:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: when-android-${{ github.event.pull_request.number }}-${{ github.event.label.name }}
+  cancel-in-progress: true
+
+jobs:
+  finger:
+    if: github.event.label.name == 'android-finger' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Take the label off, so putting it on again runs this again
+        run: gh api -X DELETE "repos/$REPO/issues/$PR/labels/android-finger" || true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tools/when/package-lock.json
+      - run: npm ci
+        working-directory: tools/when
+      - run: npm run build
+        working-directory: tools/when
+      # (the emulator needs the machine's own virtualization, which is there but not open to everyone)
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - run: bash tools/when/scripts/android/run.sh android
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: when-android-${{ github.run_id }}
+          path: android/
+          retention-days: 14

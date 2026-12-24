@@ -1,19 +1,29 @@
 import { Check, Crown, LogOut, Tv, UserPlus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAccount, type PublicUser } from "../account/AccountContext";
-import { Avatar, seatColor } from "../account/Avatar";
+import { AV_COLORS, Avatar, seatColor } from "../account/Avatar";
+import { useBigScreen } from "../components/bigScreen";
 import { Sheet } from "../components/Sheet";
 import { api, ApiError } from "../lib/api";
 import { sfx } from "../lib/sfx";
 import type { SeatView } from "../shared/protocol";
+import { isSeated } from "../shared/seat";
 import { useStore } from "../store";
 import { useRoom } from "./RoomContext";
 import { EmptyState } from "../ui/EmptyState";
 import { Skeleton } from "../ui/Skeleton";
 import { ToastProvider, useToast } from "../ui/Toast";
+import { Sitter } from "./table/Sitter";
 
-/** A seat's face: the profile photo, or their letter on the seat's own colour (nobody else at the table has it). */
+/** A seat's face: the profile photo, or their letter on the seat's own colour (nobody else at the table has it); on a big screen, themselves as they sit at the table (their 公仔, or 骰子团子), unless it's a photo they show. */
 export function SeatFace({ seat, size = 40, className = "" }: { seat: SeatView | undefined; size?: number; className?: string }) {
+  const big = useBigScreen();
+  if (big && seat && (isSeated(seat.fg) || !(seat.uid && seat.av)))
+    return (
+      <span className={`avatar seat-guest ${className}`} style={{ width: size, height: size, ["--tc" as string]: AV_COLORS[seatColor(seat)] }} role="img" aria-label={seat.name}>
+        <Sitter seat={seat} mood={seat.on ? "idle" : "sleep"} later />
+      </span>
+    );
   if (!seat) return <Avatar name="?" size={size} className={className} />;
   return <Avatar uid={seat.uid} name={seat.name} av={seat.av ?? 0} ac={seatColor(seat)} size={size} className={className} frame={seat.fr} />;
 }
@@ -81,7 +91,7 @@ function Person({ seat, onClose }: { seat: SeatView | null; onClose: () => void 
           {uid && status === "in" && !user && (failed ? <EmptyState tone="error" title={failed === "missing" ? (zh ? "找不到这个人" : "This profile doesn't exist") : (zh ? "没连上，检查一下网络" : "Couldn't connect. Check your connection")} action={failed === "network" ? { label: zh ? "再试一次" : "Try again", onClick: () => setAttempt((n) => n + 1) } : undefined} /> : <Skeleton lang={lang} lines={3} width="100%" slowText={zh ? "网有点慢，马上就好" : "Slow connection, nearly there"} />)}
           {user && (
             <p className="me-tags">
-              <span className="tag">{user.city}</span>
+              {user.city && <span className="tag">{user.city}</span>}
             </p>
           )}
           {user?.bio && <p className="person-card-bio">{user.bio}</p>}

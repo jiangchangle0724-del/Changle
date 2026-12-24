@@ -14,18 +14,19 @@ test("主人在桌上点回大厅：还在游戏里的两部手机和大屏几�
   // (what the table says it is on: the game, until its host ends it)
   let game: string | null = "trip";
   const asked = new Map<BrowserContext, number>();
-  /** This context's pages know where the tables are, and find the table and its page there. */
+  /** This context's pages know where the tables are, and find the table and its page there. (The real address: the pages' policy lets them ask no other.) */
   const atTable = async (ctx: BrowserContext) => {
     asked.set(ctx, 0);
-    await ctx.addInitScript(() => localStorage.setItem("bt.tables", "http://tables.test"));
-    await ctx.route(`http://tables.test/room/${TABLE}/info`, (route) => {
+    await ctx.addInitScript(() => localStorage.setItem("bt.tables", "https://rooms.changle.ca"));
+    await ctx.route(`https://rooms.changle.ca/room/${TABLE}/info`, (route) => {
       asked.set(ctx, asked.get(ctx)! + 1);
       return route.fulfill({ headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: JSON.stringify({ exists: true, seated: 2, online: 1, host: "甲", game, full: false }) });
     });
-    // (the table's own pages, on changle.ca: a seat's at /#/r/CODE, the big screen's at /tv/CODE)
+    // (the table's own pages, on changle.ca: a seat's at /#/r/CODE, the big screen's at /tv/CODE. One page
+    // melts into the other there, and a page that doesn't take part makes the browser say so.)
     await ctx.route(
       (url) => url.host === "127.0.0.1:8787" && (url.pathname === "/" || url.pathname.startsWith("/tv/")),
-      (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html><title>table</title><p>the table</p>" }),
+      (route) => route.fulfill({ contentType: "text/html", body: `<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><title>table</title><style>@view-transition{navigation:auto}</style><p>the table</p>` }),
     );
   };
   const screen = async (b: Browser): Promise<Phone> => {

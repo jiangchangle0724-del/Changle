@@ -15,7 +15,7 @@ import { vancouverClock } from "../../src/engine/time.ts";
 import { SESSION } from "../accounts.ts";
 import { JPEG_BASE64 } from "../photo.ts";
 import { offerDoc, sampleBook } from "../sample.ts";
-import { as, catchCopies, copied, DAY, fits, offerOf, order, phone, putAway, shopOnly, start, still, storeOf, WECHAT, word } from "./help.ts";
+import { as, catchCopies, copied, DAY, fits, offerOf, order, phone, putAway, shopOnly, start, still, storeOf, WECHAT, whole, word } from "./help.ts";
 
 test.afterEach(putAway);
 
@@ -331,7 +331,8 @@ test("收款对账: the bank's emails pasted on the phone are matched to orders 
   await merchant.goto(`/tuan/my/shop?shop=${slug}`);
   await merchant.getByRole("link", { name: /^收款对账/ }).click();
   await expect(merchant).toHaveURL(`/tuan/my/s/${slug}/pay`);
-  await expect(merchant.locator(".hero h1")).toHaveText("大米团（测试） · 收款对账");
+  await expect(merchant.locator(".hero h1")).toHaveText("收款对账");
+  await expect(merchant.locator(".hero .shop-name")).toHaveText("大米团（测试）");
   await merchant.locator('textarea[name="paste"]').fill(pasted);
   await merchant.getByRole("button", { name: "对一对" }).click();
   await expect(merchant.locator(".pay-counts")).toHaveText(/对上 1 笔\s*要看一眼 1 笔\s*没对上 1 笔/);
@@ -472,7 +473,8 @@ test("销售报表: the total counts up against the stretch before, a bar a stre
   await merchant.goto(`/tuan/my?shop=${slug}`);
   await merchant.locator(".wb-sales").click();
   await expect(merchant).toHaveURL(`/tuan/my/s/${slug}/report`);
-  await expect(merchant.locator(".hero h1")).toHaveText("大米团（测试） · 销售报表");
+  await expect(merchant.locator(".hero h1")).toHaveText("销售报表");
+  await expect(merchant.locator(".hero .shop-name")).toHaveText("大米团（测试）");
   await expect(merchant.getByRole("button", { name: "按周" })).toHaveAttribute("aria-pressed", "true");
   await expect(merchant.locator(".rep-total")).toHaveText("$114.00");
   await expect(merchant.locator(".rep-change")).toHaveText("前一段还没有生意");
@@ -955,7 +957,7 @@ test("店铺 to 装修店铺 and back keeps the document, scroll and shop, and s
     release();
   }
   await refresh;
-  await expect(page.locator(".shop-save")).toHaveCount(0);
+  await expect(page.locator(".dock")).toHaveCount(0);
   await page.locator("label.pick", { hasText: "手作暖调" }).click();
   const save = page.getByRole("button", { name: "保存", exact: true });
   await save.scrollIntoViewIfNeeded();
@@ -1138,7 +1140,7 @@ test("an account without a shop asks for one, a step at a time; the owner sends 
   await expect(progress).toHaveAttribute("aria-valuenow", "1");
 
   // what it sells: one tap, and on
-  await expect(asker.getByRole("heading", { name: "你卖什么？" })).toBeVisible();
+  await expect(asker.getByRole("heading", { name: "你的店做什么？" })).toBeVisible();
   await expect(asker.getByRole("button", { name: "下一步" }), "nothing chosen yet: the tap is the way on").toHaveCount(0);
   await fits(asker, "asking for a shop: what it sells");
   await asker.getByRole("button", { name: "私厨" }).click();
@@ -1160,7 +1162,7 @@ test("an account without a shop asks for one, a step at a time; the owner sends 
   await asker.locator(".wiz-more summary").click();
 
   // how buyers reach it and pay: all of it can wait
-  await expect(asker.locator(".wiz-more summary")).toContainText("买家怎么找你、怎么付钱？");
+  await expect(asker.locator(".wiz-more summary")).toContainText("客人怎么找你、怎么付钱？");
   await expect(asker.getByRole("button", { name: "跳过" })).toBeVisible();
   await asker.locator('[name="about"]').fill("每周三开团，周五取。");
   const fillContactAndPayment = async () => {
@@ -1181,7 +1183,7 @@ test("an account without a shop asks for one, a step at a time; the owner sends 
   await expect.poll(draft).toMatchObject({ step: 2, name, reachOpen: true });
   for (const field of ["contact", "reach", "pay", "pays"]) expect(await draft()).not.toHaveProperty(field);
   await asker.reload();
-  await expect(asker.locator(".wiz-more summary")).toContainText("买家怎么找你、怎么付钱？");
+  await expect(asker.locator(".wiz-more summary")).toContainText("客人怎么找你、怎么付钱？");
   for (const field of ["wechat", "phone", "email", "pay"]) await expect(asker.locator(`[name="${field}"]`)).toHaveValue("");
   await fillContactAndPayment();
   await asker.getByRole("button", { name: "下一步" }).click();
@@ -1202,10 +1204,11 @@ test("an account without a shop asks for one, a step at a time; the owner sends 
   await asker.getByRole("button", { name: "提交申请" }).click();
   await expect(asker.getByRole("heading", { name: "申请交上去了" })).toBeVisible();
   await expect(asker.getByText(`站长看过以后，结果会发到 ${email}。`)).toBeVisible();
-  await expect(asker.getByRole("link", { name: "先写草稿" })).toHaveAttribute("href", `/tuan/my/new/${slug}`);
+  const ready = asker.getByRole("link", { name: "先把店准备好" });
+  await expect(ready).toHaveAttribute("href", "/tuan/my");
   expect(await asker.evaluate(() => localStorage.getItem("tuan.apply")), "sent: nothing kept").toBeNull();
   expect(await draft()).toBeNull();
-  await asker.getByRole("link", { name: "商家后台" }).click();
+  await ready.click();
 
   // waiting for the owner: where it stands, and no page yet
   const panel = asker.locator(".page-desk", { hasText: name });
@@ -1213,7 +1216,21 @@ test("an account without a shop asks for one, a step at a time; the owner sends 
   await expect(panel.locator(".asked-track")).toContainText(`结果会发到 ${email}`);
   await expect(panel.getByRole("link", { name: "修改申请" })).toHaveAttribute("href", "/tuan/my/apply");
   await expect(panel.getByRole("link", { name: "看店铺主页" })).toHaveCount(0);
-  await expect(panel.getByRole("link", { name: "先写草稿" })).toBeVisible();
+  // (T108: every way to sell, to get one ready meanwhile)
+  await expect(panel.getByRole("link", { name: "周末卖一批" })).toHaveAttribute("href", `/tuan/my/new/${slug}`);
+  await expect(panel.locator(".wb-way")).toHaveCount(4);
+  // its goods put up now: said that they're ready, and nobody sees them yet
+  await panel.getByRole("button", { name: "每天都卖" }).click();
+  await asker.getByRole("button", { name: "加商品" }).click();
+  await asker.locator('[name="item-name"]').fill("红烧牛肉");
+  await asker.locator('[name="item-price"]').fill("18");
+  await asker.locator(".sheet").getByRole("button", { name: "确定" }).click();
+  await asker.locator('[name="point-name"]').fill("温西家门口");
+  await asker.getByRole("button", { name: "放好，通过后就开卖" }).click();
+  await expect(asker.getByRole("heading", { name: "商品放好了" })).toBeVisible();
+  await fits(asker, "its goods ready, and waiting");
+  await asker.getByRole("link", { name: "回到今天" }).click();
+  await expect(panel.locator('.wb-way[data-way="shelf"]')).toContainText("放好了 1 样，点这里接着加");
   expect((await asker.goto(`/tuan/s/${slug}`))?.status()).toBe(404);
   await expect(asker.getByText("没有这家店")).toBeVisible();
 
@@ -1277,6 +1294,8 @@ test("an account without a shop asks for one, a step at a time; the owner sends 
   await panel.locator(".tabbar-tab", { hasText: "店铺" }).click();
   await panel.getByRole("link", { name: "看店铺主页" }).click();
   await expect(asker.locator(".shop-head h1")).toHaveText(name);
+  // (what it put up while it waited is on sale from the first minute)
+  await expect(asker.getByText("红烧牛肉").first()).toBeVisible();
   await asker.locator(".shop-chips .shop-chip").first().click();
   await expect(asker.getByRole("dialog").getByText("Vancouver Coastal Health FP-1234")).toBeVisible();
   await asker.goBack();
@@ -1317,7 +1336,7 @@ test("asking for a shop signed out: signing in comes first, then every step, and
   await page.getByRole("button", { name: "提交申请" }).click();
   await expect(page.getByRole("heading", { name: "申请交上去了" })).toBeVisible();
   await expect(page.getByText(`站长看过以后，结果会发到 ${email}。`)).toBeVisible();
-  await page.getByRole("link", { name: "商家后台" }).click();
+  await page.getByRole("link", { name: "先把店准备好" }).click();
   await expect(page.locator(".wb-name")).toHaveText("周末烘焙");
   await expect(page.locator(".wb-title .chip")).toHaveText("待审核");
 });
@@ -1545,8 +1564,8 @@ test("what buyers say: a buyer reviews an order in their hands from its page; th
   expect((await request.post(`/tuan/api/my/orders/${code}`, { headers: as(SESSION.leader), data: { do: "picked", on: true } })).ok()).toBe(true);
   await buyer.reload();
   await expect(buyer.getByRole("heading", { name: "这一单怎么样？" })).toBeVisible();
-  await buyer.getByRole("button", { name: "发表评价" }).click();
-  await expect(buyer.getByText("先选几颗星")).toBeVisible();
+  // (stars first: nothing to send, or to write, before some are picked)
+  await expect(buyer.getByRole("button", { name: "发表评价" })).toHaveCount(0);
   await buyer.getByRole("radio", { name: "4 星" }).check();
   await buyer.locator('textarea[name="words"]').fill("米很香，下次还买");
   // a picture or two (评价带照片): each sent as it's picked, one taken back out
@@ -1786,7 +1805,7 @@ test("顾客名单: the merchant finds each customer once, sorts them, calls one
   await merchant.goto(`/tuan/my/shop?shop=${at.slug}`);
   await merchant.getByRole("link", { name: "顾客名单" }).click();
   await expect(merchant).toHaveURL(new RegExp(`/tuan/my/s/${at.slug}/customers$`));
-  await expect(merchant.locator(".hero h1")).toHaveText("大米团（测试） 的顾客");
+  await expect(merchant.locator(".hero h1")).toHaveText("顾客名单");
   await expect(merchant.getByText("共 2 位顾客 · 1 位回头客")).toBeVisible();
   // the latest first; each number once, by its latest name
   await expect(merchant.locator(".customer-who strong")).toHaveText(["王小美", "李雷"]);
@@ -2204,7 +2223,7 @@ test("装修店铺 opens one section at a time and offers the saved shop from it
   const current = page.locator("details.shop-section[open] > summary");
   await expect(sections).toHaveCount(7);
   await expect(current.locator("strong")).toHaveText("门面");
-  const bar = page.locator(".shop-save");
+  const bar = page.locator(".dock");
   await expect(bar).toHaveCount(0);
   for (const title of ["收款和许可", "集点卡和邀请有礼", "公告", "每日小结", "店员", "店铺资料"]) {
     await sections.locator("summary").getByText(title, { exact: true }).click();
@@ -2760,7 +2779,7 @@ test("a saved shop's toast fades away before it leaves the page", async ({ brows
   await page.goto(`/tuan/my/s/${slug}`);
   await page.getByText("店铺资料", { exact: true }).click();
   await page.locator('[name="tagline"]').fill("每周五取货");
-  await page.locator(".shop-save button").click();
+  await page.locator('.dock [type="submit"]').click();
   const toast = page.locator(".toast");
   await expect(toast).toContainText("存好了。");
   // Check every frame so even a short exit is observed.
@@ -2788,7 +2807,7 @@ test("AI 写小红书: write, edit, restore the template and keep edits when bus
   const page = await phone(browser, { session: SESSION.leader });
   await catchCopies(page);
   await page.route("**/tuan/api/my", async route => {
-    const response = await route.fetch();
+    const response = await whole(route);
     await route.fulfill({ response, json: { ...await response.json(), ai: true } });
   });
   const post = {
@@ -2922,7 +2941,7 @@ test.describe("T30 shared phone", () => {
     await expect(name).toHaveValue("虚构松饼店");
     expect.soft(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain("made-up-");
     await change(SESSION.asker2);
-    await expect(page.getByRole("heading", { name: "你卖什么？" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "你的店做什么？" })).toBeVisible();
     await page.getByRole("button", { name: "私厨" }).click();
     await expect(name).toHaveValue("");
     await name.fill("虚构果酱店");
@@ -2930,6 +2949,6 @@ test.describe("T30 shared phone", () => {
     await change("");
     await expect.poll(() => page.evaluate(() => JSON.stringify(localStorage))).not.toContain("虚构果酱店");
     await change(SESSION.asker2);
-    await expect(page.getByRole("heading", { name: "你卖什么？" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "你的店做什么？" })).toBeVisible();
   });
 });

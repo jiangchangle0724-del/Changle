@@ -1,14 +1,15 @@
-// The big screen (TV or laptop): the board, everyone's standing, and how to join. No controls.
+// The big screen (TV or laptop): the board, everyone's standing, and how to join. No controls but the two
+// ways off it (TvWays.tsx).
 // Every team's move plays here too, in step with the thrower's phone (ridePlan.ts): the dice, a
 // small push in after the token, the departures board flipping up the cities it passes, the stamp.
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { RoomView } from "../../room/protocol";
-import { money, spaceName, t } from "../i18n";
+import { getLang, money, spaceName, t } from "../i18n";
 import { audioReady, isMuted, sfx } from "../sound";
 import { serverNow } from "../store";
 import { useWakeLock } from "../wake";
-import { Board, latestFlight, moodOf, reducedMotion } from "./Board";
+import { Board, flightToFly, moodOf, reducedMotion } from "./Board";
 import { Countdown, GameTitle, TEAM_COLORS, moneyOrHidden, seatName, teamLabel, teamOf } from "./common";
 import { PlacePic } from "./AskParts";
 import { Departures } from "./Departures";
@@ -16,17 +17,18 @@ import { quizItemText } from "./feedText";
 import { FitColumn } from "./Fit";
 import { ForfeitHold } from "./Forfeit";
 import { TvFinale } from "./Finale";
-import { Arrival, Clock, Feed, lastId } from "./Game";
+import { Arrival, Clock, Feed, arrivedAt, lastId } from "./Game";
 import { useHeld, useRerenderAt } from "./held";
 import { FaceRing, wayTo } from "./Hud";
 import { CrownIcon, RobotIcon } from "./icons";
-import { file, joinUrl, tableFrom } from "../base";
+import { file, joinUrl, playHere, tableFrom } from "../base";
 import { Qr } from "./Lobby";
 import { CardFace, MoneyFx, TvDice, useFreshCard, useTableCard } from "./Moments";
 import { doublesKind } from "./Doubles";
 import { SetCall } from "./Sets";
 import { DealCall } from "./Deal";
 import { NewsBanner } from "./News";
+import { TvOn } from "./RulesOn";
 import { LocalSong, TvNowPlaying } from "./Local";
 import { rowsOf } from "./Ride";
 import { moveInPlay, rideEnd, rideLand, rideReady, useTableMove, type RidePlan } from "./ridePlan";
@@ -37,6 +39,7 @@ import { TriviaCard } from "./Trivia";
 import { IdleNote, useIdleWarn } from "./TurnClock";
 import { reactionWord, useSays } from "./Reactions";
 import { WorldBanner, WorldCard } from "./World";
+import { TvWays } from "./TvWays";
 
 /** What's on it is read from a sofa: every size on the page goes by the screen's own (tv.css .on-tv). */
 function useTvPage() {
@@ -50,7 +53,40 @@ export function Screen({ v }: { v: RoomView }) {
   // (a TV left on the board shouldn't go dark between turns)
   useWakeLock(true);
   useTvPage();
-  return v.phase === "lobby" ? <TvLobby v={v} /> : <TvGame v={v} />;
+  return (
+    <>
+      {v.phase === "lobby" ? <TvLobby v={v} /> : <TvGame v={v} />}
+      <TvWays lang={getLang()} people={v.members.some((m) => m.online && m.role !== "screen")} started={v.phase !== "lobby"} onPlay={() => playHere(v.code, tableFrom(v))} />
+    </>
+  );
+}
+
+/** The code to type in, as large as its column takes: four W's are half again as wide as four of most. */
+function JoinCode({ code, table }: { code: string; table: boolean }) {
+  const el = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => {
+    let there = true;
+    const fit = () => {
+      const p = el.current;
+      if (!there || !p) return;
+      p.style.fontSize = "";
+      const over = p.scrollWidth / p.clientWidth;
+      if (over > 1) p.style.fontSize = `${parseFloat(getComputedStyle(p).fontSize) / over}px`;
+    };
+    fit();
+    // (its own letters may come after it)
+    void document.fonts?.ready.then(fit);
+    addEventListener("resize", fit);
+    return () => {
+      there = false;
+      removeEventListener("resize", fit);
+    };
+  }, [code]);
+  return (
+    <p class={table ? "code tablecode" : "code num"} ref={el}>
+      {code}
+    </p>
+  );
 }
 
 /** Before the game: the table, the code to scan, and everyone who's here as they come in. */
@@ -69,13 +105,14 @@ function TvLobby({ v }: { v: RoomView }) {
           <Qr text={joinUrl(v.code, table, "qr")} size={260} />
           <div>
             <p class="tv-scan">{t("scanIn")}</p>
-            <p class={table ? "code tablecode" : "code num"}>{table ?? v.code}</p>
+            <JoinCode code={table ?? v.code} table={!!table} />
             <p class="muted">{t(table ? "scanToJoinTable" : "scanToJoin", { host: location.host })}</p>
           </div>
         </div>
         <p class="tv-wait">
           <i />
-          {people.length === 0 ? t("tvNobody") : t("tvHostStarts", { name: host?.name || t("hostName") })}
+          {/* (a game takes two teams, a computer's counts: Lobby.tsx) */}
+          {people.length === 0 ? t("tvNobody") : v.teams.length < 2 ? t("needTwo") : t("tvHostStarts", { name: host?.name || t("hostName") })}
         </p>
       </section>
       {v.teams.length > 0 && (
@@ -168,6 +205,8 @@ function TvGame({ v }: { v: RoomView }) {
   // The arrival card comes up when the token lands.
   const landAt = move ? rideLand(move) : 0;
   useRerenderAt(landAt);
+  // (a city's card or a question is up in the column: the board over it says only who's awaited)
+  const brief = !!g.trivia || !!arrivedAt(v, landAt);
   const dance = useDanceClock(v);
   const idle = useIdleWarn(v);
   // With the 3D board in its room a drawn card comes off the real deck on the table and is held up for
@@ -180,7 +219,7 @@ function TvGame({ v }: { v: RoomView }) {
     return (
       <main class="screen over big finale">
         <div class="tv-board" key="board">
-          <Board v={v} big globe finale={g.s.winner ?? 0} />
+          <Board v={v} big finale={g.s.winner ?? 0} />
         </div>
         {/* (the teams' place along the top, kept: the table stays the size it was) */}
         <div class="tv-top" data-hud="top" aria-hidden="true" />
@@ -194,7 +233,6 @@ function TvGame({ v }: { v: RoomView }) {
         <Board
           v={v}
           big
-          globe
           center={TvCenter({ v, card: onTable ? null : card, idle })}
           over={
             <>
@@ -219,7 +257,8 @@ function TvGame({ v }: { v: RoomView }) {
             big as there's room for. Under it the last things that happened. */}
         <FitColumn class="tv-now">
           <TriviaCard v={v} big />
-          <Departures v={v} move={move} />
+          <Departures v={v} move={move} brief={brief} />
+          <TvOn v={v} />
           <Arrival v={v} after={landAt} />
           <WorldBanner v={v} big />
           <NewsBanner v={v} big />
@@ -231,7 +270,7 @@ function TvGame({ v }: { v: RoomView }) {
               {t("betQuestion", { team: seatName(v, g.bets.seat) })} {t("betOdds", { yes: g.bets.yes, no: g.bets.no })}
             </p>
           )}
-          <Feed v={v} n={4} said />
+          <Feed v={v} n={3} said />
           {v.settings.hideCash && <p class="hint cash-note">{t("cashHiddenNote")}</p>}
         </div>
       </aside>
@@ -339,8 +378,9 @@ function useScreenSounds(v: RoomView, move: RidePlan | null) {
       if (wait > 30) timers.current.push(window.setTimeout(play, wait));
       else play();
     };
-    const flight = latestFlight(v);
-    if (flight && fresh.some((f) => f.id === flight.key)) at(rideEnd(move), sfx.flight);
+    // (the plane, as it takes off for its island: a moment after the stamp)
+    const flight = flightToFly(v);
+    if (flight && fresh.some((f) => f.id === flight.key)) at(serverNow() + (flight.at ?? 0) - performance.now(), sfx.flight);
     if (fresh.some((f) => f.t === "game" && f.e.t === "news" && f.e.on)) sfx.news();
     if (fresh.some((f) => f.t === "game" && f.e.t === "turn")) sfx.turn();
     if (fresh.some((f) => f.t === "party" || f.t === "timeup")) sfx.alert();

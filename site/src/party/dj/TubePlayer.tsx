@@ -11,6 +11,12 @@ import "./states.css";
 const LET_GO_S = 0.12;
 const HEARD_S = 0.3;
 const BACK_S = 3;
+/** The room's place in the song and the video's this near (seconds): the same (right after 暂停 or 播放, a little further: a start takes its time). */
+const SAME_S = 0.8;
+const SAME_HELD_S = 2.5;
+/** The video this far from where the room has it: the room's told, at most this often. */
+const APART_MS = 600;
+const PLACE_GAP_MS = 3000;
 
 /** The song playing or about to: its server time, and (a drop's) the bar it starts on. */
 type Target = { id: string; yt: string; by: string; at: number; bar?: number; room: boolean };
@@ -34,6 +40,8 @@ export function TubePlayer({
   nosong,
   tap,
   len,
+  place,
+  hand,
   stopped = false,
   low = false,
 }: {
@@ -49,6 +57,10 @@ export function TubePlayer({
   tap: (on: boolean) => void;
   /** how long the song playing is, in seconds, once YouTube's player knows: the room's bar */
   len: (id: string, seconds: number) => void;
+  /** the song really started at server time `at` here, not at `was` as the room has it (an ad before it, a slow start): the room's bar follows */
+  place: (id: string, at: number, was: number) => void;
+  /** someone paused the video at this screen, or played it on: the room, and every phone's player, with it */
+  hand: (on: boolean) => void;
   /** this page's own sound stopped (a phone's screen locked, a call): it wants a tap too */
   stopped?: boolean;
   /** the song's sound down under something else (the year's last seconds) */
@@ -70,8 +82,8 @@ export function TubePlayer({
   const next = !target && up ? up : null;
   // 暂停 (the phones' player): the song held where it is, the DJ quiet with it, till 播放
   const held = !!d.paused;
-  const latest = useRef({ target, next, speaker, now, barTime, done, nosong, tap, held });
-  latest.current = { target, next, speaker, now, barTime, done, nosong, tap, held };
+  const latest = useRef({ target, next, speaker, now, barTime, done, nosong, tap, held, hand });
+  latest.current = { target, next, speaker, now, barTime, done, nosong, tap, held, hand };
   /** the song the DJ has given way to (or is set to, on its drop's bar) */
   const away = useRef<{ yt: string } | null>(null);
   /**
@@ -94,6 +106,15 @@ export function TubePlayer({
     // (paused: the DJ stays quiet till 播放)
     if (latest.current.held) return;
     latest.current.speaker?.giveWay(false, seconds);
+  };
+  /** YouTube won't play this one here. (Still on a moment later, a rooms server that only knows it of a song up next: it's over.) */
+  const refused = (t: Target) => {
+    latest.current.nosong(t.id);
+    if (!t.room) return;
+    window.setTimeout(() => {
+      const on = latest.current.target;
+      if (on?.room && on.id === t.id && on.yt === t.yt) latest.current.done(t.id);
+    }, 2500);
   };
 
   useEffect(() => {
@@ -124,12 +145,15 @@ export function TubePlayer({
       },
       bad: (yt) => {
         const L = latest.current;
-        // YouTube won't play it here: the room takes the video off it (its remix plays), or ends it
+        // YouTube won't play it here: the room has another video found for it, or goes on without it
         if (L.target?.yt === yt) {
           back(0.6);
-          if (L.target.room) L.done(L.target.id);
-          else L.nosong(L.target.id);
+          refused(L.target);
         } else if (L.next?.yt === yt) L.nosong(L.next.id);
+      },
+      hand: (on, yt) => {
+        const L = latest.current;
+        if (L.target?.room && L.target.yt === yt && L.held === on) L.hand(on);
       },
     });
     if (slot.current) t.attach(slot.current);
@@ -147,6 +171,20 @@ export function TubePlayer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => tube.current?.low(low), [low]);
+  // a click on the video goes to YouTube's page inside it, and the keys would too from then on (F, M, a
+  // remote's OK): this page has them back, and hears of the hand on the mouse (its buttons come up)
+  useEffect(() => {
+    const out = () =>
+      window.setTimeout(() => {
+        const at = document.activeElement;
+        if (!(at instanceof HTMLIFrameElement) || !slot.current?.contains(at)) return;
+        at.blur();
+        window.focus();
+        window.dispatchEvent(new PointerEvent("pointermove"));
+      }, 0);
+    window.addEventListener("blur", out);
+    return () => window.removeEventListener("blur", out);
+  }, []);
 
   // YouTube's player loads as soon as a song from YouTube is asked for, not on its drop
   const asked = !!up || !!tubeSong || d.reqs.some((r) => !!r.yt);
@@ -182,8 +220,7 @@ export function TubePlayer({
       return;
     }
     if (t.isBad(target.yt)) {
-      if (target.room) L.done(target.id);
-      else L.nosong(target.id);
+      refused(target);
       return;
     }
     // 暂停: held where it is (a song this page hasn't started yet, or a switch into one that lands
@@ -198,16 +235,39 @@ export function TubePlayer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, target?.at, held]);
 
-  // 快退 and 快进 (a phone's): the room's place in the song moved; the video here jumps as far (播放
-  // after 暂停 moves the song's start by the time it was held: no jump)
-  const place = useRef<{ id: string; at: number; paused: boolean } | null>(null);
+  // 快退, 快进 and the bar dragged (a phone's): the room's place in the song moved, and the video here
+  // goes to it. (播放 after 暂停 moves the song's start by the time it was held, and the room hears
+  // from here where the video is: the video's there already)
+  const was = useRef<{ id: string; at: number; paused: boolean } | null>(null);
   useEffect(() => {
-    const was = place.current;
-    place.current = tubeSong ? { id: tubeSong.id, at: tubeSong.at, paused: held } : null;
-    if (!tubeSong || !was || was.id !== tubeSong.id || was.at === tubeSong.at || was.paused !== held) return;
-    tube.current?.jump(tubeSong.yt, (was.at - tubeSong.at) / 1000);
+    const w = was.current;
+    was.current = tubeSong ? { id: tubeSong.id, at: tubeSong.at, paused: held } : null;
+    if (!tubeSong || !w || w.id !== tubeSong.id || w.at === tubeSong.at) return;
+    tube.current?.goTo(tubeSong.yt, ((d.paused || now()) - tubeSong.at) / 1000, w.paused === held ? SAME_S : SAME_HELD_S);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tubeSong?.id, tubeSong?.at, held]);
+
+  // where the video really is in the song (an ad before it or in it, a slow start, a jump that had to
+  // load): the room's told when they're apart, so the phones' bar, the TV's and what comes next are
+  // right, and the floor dances from the song's own start
+  const sayPlace = useRef(place);
+  sayPlace.current = place;
+  const roomAt = tubeSong?.at ?? 0;
+  const playingYt = tubeSong?.yt ?? null;
+  const playingId = tubeSong?.id ?? null;
+  useEffect(() => {
+    if (!playingId || !playingYt || held || status !== "playing") return;
+    let last = -Infinity;
+    const id = window.setInterval(() => {
+      const started = tube.current?.startedAt(playingYt) ?? null;
+      if (started === null || performance.now() - last < PLACE_GAP_MS) return;
+      const at = Math.round(latest.current.now() + (started - performance.now()));
+      if (Math.abs(at - roomAt) < APART_MS) return;
+      last = performance.now();
+      sayPlace.current(playingId, at, roomAt);
+    }, 500);
+    return () => window.clearInterval(id);
+  }, [playingId, playingYt, roomAt, held, status]);
 
   // 暂停 holds the DJ too (no song, or one not heard yet); 播放 brings it back, unless a song it gave
   // way to plays on

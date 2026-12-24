@@ -1,112 +1,112 @@
-import { useEffect, useState } from "react";
-import { Die } from "../../components/Dice";
-import { Glass } from "../../components/Glass";
-import type { T } from "../../i18n";
-import type { DiceOutcome, DiceView } from "../../shared/protocol";
+import { useEffect, useRef, useState } from "react";
+import { DiceStage } from "../../games/dice/Stage";
+import { useTable, type Sip } from "../../games/dice/useTable";
+import { LEGEND, saysOf, tagOf, TONE } from "../../games/dice/words";
+import type { DiceView } from "../../shared/protocol";
 import { usePenaltyText } from "../../store";
-import { Bi, TvLineup, TvShow, useLang, useSeats, type PersonState } from "../../tv/show";
+import { Bi, TvLineup, TvShow, useLang, useSeats } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
-import { useReached } from "../RoomContext";
+import { useOwnStamp } from "../ownStamp";
+import { useRoom, useRoomEvent } from "../RoomContext";
 import "../../styles/tv-dice.css";
 
-/** how long the dice tumble (the server's ROLL_MS) */
-const ROLL_MS = 1000;
-const t = (zh: string, en: string): T => ({ zh, en });
-
-const SAYS: Record<DiceOutcome, T> = {
-  seven: t("七！往公杯里加酒", "Seven! Pour more in"),
-  eight: t("八！喝掉一半", "Eight! Drink half"),
-  nine: t("九！全部喝完", "Nine! Drink it all"),
-  ones: t("双一！指定一个人喝完", "Snake eyes! Pick who finishes it"),
-  safe: t("安全", "Safe"),
-};
-/** with the table's own penalty the glass is a pot of it */
-const SAYS_POT: Record<DiceOutcome, T> = {
-  seven: t("七！罚池加一次", "Seven! One more in the pot"),
-  eight: t("八！罚一半", "Eight! Half the pot"),
-  nine: t("九！全罚", "Nine! The whole pot"),
-  ones: t("双一！指定一个人全罚", "Snake eyes! Pick who takes the pot"),
-  safe: t("安全", "Safe"),
-};
-const STRIP: { o: DiceOutcome; n: string; say: T; pot: T }[] = [
-  { o: "seven", n: "7", say: t("加酒", "Pour"), pot: t("加一次", "+1") },
-  { o: "eight", n: "8", say: t("喝一半", "Half"), pot: t("罚一半", "Half") },
-  { o: "nine", n: "9", say: t("全喝", "All of it"), pot: t("全罚", "All of it") },
-  { o: "ones", n: "1+1", say: t("指定一人", "Pick one"), pot: t("指定一人", "Pick one") },
-  { o: "safe", n: "", say: t("其他安全", "Else safe"), pot: t("其他安全", "Else safe") },
-];
+/** A glass that goes down by itself is down by then (their phone doesn't say how far they have got); and one they are done with is looked at this long. */
+const STAMP_MS = 4300;
+const DONE_MS = 1300;
+/** Nobody drinks for longer than this. */
+const LONG_MS = 40_000;
 
 /**
- * 七八九 on the big screen: the shared glass the whole table drinks from (or the pot of the table's
- * own penalty), the two dice tumbling the moment a phone rolls them, what the roll means, and the
- * rules along the bottom so anyone glancing up can follow.
+ * 七八九 on the big screen: the table itself fills it, the very throw the phones show, the bottle running
+ * while somebody holds their thumb down. Whose throw it is and what it said stand beside it, and the
+ * strip along the bottom tells anyone glancing up what each throw does.
  */
-export default function TvDice({ v }: TvViewProps<DiceView>) {
+export default function TvDice({ v, sound }: TvViewProps<DiceView>) {
   const { tx, tr } = useLang();
-  const { seat, name } = useSeats();
+  const { seat, name, players } = useSeats();
+  const { now } = useRoom();
   const custom = usePenaltyText().isCustom;
-  const landed = useReached(v.rolledAt + ROLL_MS);
-  const rolling = v.roll > 0 && !landed;
 
-  // the glass only moves once the dice have landed
-  const [level, setLevel] = useState(v.level);
-  const [pot, setPot] = useState(v.pot ?? 1);
+  /* somebody drinks: the screen is the glass, behind the stamp's words, and goes down as theirs does */
+  const [sip, setSip] = useState<(Sip & { who: string }) | null>(null);
+  const t = useTable({ v, at: (x) => performance.now() + (x - now()), custom, sound, vol: 1, sip });
+  useRoomEvent((e) => {
+    if (e.k === "penalty" && (e.glass || e.times)) setSip({ id: e.id, who: e.who[0], from: e.glass?.[0] ?? 1, to: e.glass?.[1] ?? 0, take: e.times, mine: false });
+    if (e.k === "fx" && e.fx === "sip" && e.data) t.table.follow(e.data[0], e.data[1] ?? 0, performance.now());
+  });
+  const sipId = sip?.id;
+  useOwnStamp(sipId ? { pen: sipId } : null);
   useEffect(() => {
-    if (!landed) return;
-    setLevel(v.level);
-    setPot(v.pot ?? 1);
-  }, [landed, v.level, v.pot]);
+    if (!sipId) return;
+    const gone = () => setSip(null);
+    const ids = [window.setTimeout(() => !t.table.followed && gone(), STAMP_MS), window.setTimeout(gone, LONG_MS)];
+    return () => ids.forEach((id) => window.clearTimeout(id));
+  }, [sipId, t.table]);
+  const over = v.phase === "roll" || t.drunk;
+  useEffect(() => {
+    if (!sipId || !over) return;
+    const id = window.setTimeout(() => setSip(null), t.drunk ? DONE_MS : 0);
+    return () => window.clearTimeout(id);
+  }, [sipId, over, t.drunk]);
+  const tag = useRef<HTMLDivElement>(null);
 
-  const out = v.roll > 0 && landed && v.phase !== "roll" ? v.outcome : null;
-  const hot = out === "eight" || out === "nine" || out === "ones";
+  /* counting up while it runs */
+  const [level, setLevel] = useState(v.level);
+  useEffect(() => {
+    if (!t.pouring) return;
+    const id = window.setInterval(() => setLevel(Math.min(1, t.table.poured(performance.now()))), 100);
+    return () => window.clearInterval(id);
+  }, [t.pouring, t.table]);
+  const settled = v.phase === "roll" || (t.landed && v.outcome === "seven" && v.phase === "result" && !v.over);
+  useEffect(() => {
+    if (settled) setLevel(v.level);
+  }, [settled, v.level]);
+
+  const out = v.roll > 0 && t.landed && v.phase !== "roll" ? v.outcome : null;
+  const says = out ? saysOf(v, { custom, name, two: players.length < 3, theirs: true }) : null;
+  const hot = out === "eight" || out === "nine" || out === "ones" || !!v.over;
   const who = seat(v.turn);
-  const state: PersonState = rolling ? "speaking" : !out ? "speaking" : out === "safe" ? "win" : hot ? "lose" : "spot";
-  const says = custom ? SAYS_POT : SAYS;
+  const next = v.next && v.next !== v.turn ? name(v.next) : "";
 
   return (
-    <TvShow game="dice" className={`tvdc is-${v.phase} ${hot ? "is-hot" : ""}`} phase={v.phase}>
-      <div className="tvdc-glass">
-        <Glass level={level} size={210} />
-        <p className="tvdc-glass-name">{custom ? <Bi t={t(`罚池 ×${pot}`, `The pot ×${pot}`)} /> : <Bi t={t("公杯", "The shared glass")} />}</p>
-      </div>
-
-      <div className={`tvdc-bowl ${rolling ? "is-rolling" : ""}`}>
-        <div className="tvdc-dice">
-          <Die value={v.dice[0]} rolling={rolling} size={190} />
-          <Die value={v.dice[1]} rolling={rolling} size={190} delay={0.08} />
+    <TvShow game="dice" className={`tvdc is-${v.phase} ${hot ? "is-hot" : ""} ${sip ? "is-sip" : ""} ${custom ? "is-own" : ""}`} phase={v.phase}>
+      <DiceStage table={t.table} hand={null} onThrow={() => {}} onNews={t.hear} label={tx("碗里两颗骰子", "Two dice in the bowl")} dice={v.dice} sweets={t.sweets} tag={tag} drinker={sip ? name(sip.who) : undefined} tv className="tvdc-box">
+        <div ref={tag} className="tvdc-tag" data-on={(!out || out === "seven") && !sip ? "" : undefined}>
+          <b className="tabular">{tr(tagOf(level, t.sweets))}</b>
         </div>
-        {out && (
-          <p className={`tvdc-sum tabular ${hot ? "is-hot" : ""}`} key={`sum-${v.roll}`}>
-            {v.dice[0] + v.dice[1]}
-          </p>
-        )}
-      </div>
+      </DiceStage>
 
-      <div className="tvdc-side" key={`${v.phase}-${v.roll}-${out ?? ""}-${v.turn}`}>
-        {out ? (
-          <h1 className={`tvdc-head is-${out}`}>
-            <Bi t={says[out]} />
-          </h1>
+      <div className="tvdc-side" key={`${v.phase}-${v.roll}-${out ?? ""}-${v.turn}`} data-tone={out ? TONE[out] : undefined}>
+        {says ? (
+          <>
+            <p className="tvdc-name">{name(v.turn)}</p>
+            <p className={`tvdc-sum tabular ${says.big.length > 2 ? "is-long" : ""}`}>{says.big}</p>
+            <h1 className="tvdc-head">
+              <Bi t={says.line} />
+            </h1>
+            {says.sub && <p className="tvdc-line">{tr(says.sub)}</p>}
+          </>
         ) : (
-          <h1 className="tvdc-head">{rolling ? <Bi t={t("骰子在转……", "Rolling…")} /> : <Bi t={t("掷骰子", "Roll the dice")} />}</h1>
+          <>
+            {who && <TvLineup people={[{ seat: who, state: "speaking" }]} big={260} className="tvdc-who" />}
+            <h1 className="tvdc-head">
+              {(v.again ?? 0) > 0 && v.phase === "roll" ? (
+                <Bi t={custom ? { zh: "受罚的，接着掷", en: "Took it, so throws again" } : { zh: "喝了的，接着掷", en: "Drank, so throws again" }} />
+              ) : (
+                <Bi t={{ zh: "掷骰子", en: "Throw the dice" }} />
+              )}
+            </h1>
+            {next && <p className="tvdc-line">{tx(`下一个 ${next}`, `Next: ${next}`)}</p>}
+          </>
         )}
-        {who && <TvLineup people={[{ seat: who, state }]} big={220} className="tvdc-who" />}
-        <p className="tvdc-line">
-          {v.phase === "assign" && out
-            ? custom
-              ? tx(`${name(v.turn)} 在挑谁受罚`, `${name(v.turn)} is choosing who takes it`)
-              : tx(`${name(v.turn)} 在挑谁喝完`, `${name(v.turn)} is choosing who finishes it`)
-            : out
-              ? tx(`${name(v.turn)} 掷的`, `${name(v.turn)}'s roll`)
-              : tx(`轮到 ${name(v.turn)}，在手机上掷`, `${name(v.turn)}'s turn: rolling on their phone`)}
-        </p>
+        {v.phase === "assign" && out && <p className="tvdc-line">{custom ? tx(`${name(v.turn)} 在挑谁受罚`, `${name(v.turn)} is choosing who takes it`) : tx(`${name(v.turn)} 在挑谁喝`, `${name(v.turn)} is choosing who drinks`)}</p>}
       </div>
 
       <ol className="tvdc-rules">
-        {STRIP.map((r) => (
-          <li key={r.o} className={out === r.o ? "is-now" : ""}>
-            {r.n && <b className="tabular">{r.n}</b>}
-            <span>{tr(custom ? r.pot : r.say)}</span>
+        {LEGEND.filter((c) => c.o !== "double" || v.full !== false).map((c) => (
+          <li key={c.o} className={out === c.o ? "is-now" : ""} data-tone={TONE[c.o]}>
+            <b className="tabular">{tr(c.n)}</b>
+            <span>{tr(custom ? c.own : c.say)}</span>
           </li>
         ))}
       </ol>

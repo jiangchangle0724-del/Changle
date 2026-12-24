@@ -2,18 +2,23 @@
    what's typed, a song's colours, the crowd's steps, the night's poster. Run with
    `npx tsx tests/dj-party.test.ts`; the rules themselves are in engine.test.ts. */
 import { DJ_SONGS } from "../src/data/djSongs";
+import { typedAs } from "../src/data/pinyin";
+import { toSimplified } from "../src/data/t2s";
 import { albumOf } from "../src/party/dj/album";
 import { isXmas, JUMP_MS, jumpAt, moveAt, poseAt, propsOf, STEP_BEATS } from "../src/party/dj/crowd/moves";
 import { clockOf } from "../src/party/dj/now";
-import { pickOf, saidSong, searchBook, tidy, type Book, type Entry } from "../src/party/dj/phone/songs";
+import { FACE_FROM } from "../src/party/dj/phone/faces";
+import { folder, pickOf, saidSong, searchBook, singerTyped, tidy, wordsFor, type Book, type Entry } from "../src/party/dj/phone/songs";
 import { honorsOf, statsOf, type Poster } from "../src/party/dj/poster";
 import { huesOf, lightOf } from "../src/party/dj/tint";
+import { fitAlone, fitBeside } from "../src/party/dj/tv/fit";
 import { BOIL, fillOf, meterAdd, meterAt, resting } from "../src/shared/dj/boil";
-import { ahead, firstName, leftText, MIDNIGHT, midnightNear, midnightOk, wants } from "../src/shared/dj/midnight";
+import { hereOffset } from "../src/lib/here";
+import { ahead, firstName, leftText, MIDNIGHT, midnightNear, midnightOk, midnightSoon, mostSay, wants } from "../src/shared/dj/midnight";
 import { pickKnown } from "../src/shared/dj/autonext";
-import { PLAN, moodsIn, planName, planOf, planSay } from "../src/shared/dj/plan";
+import { onDay, PLAN, moodsIn, planName, planOf, planSay, singersIn } from "../src/shared/dj/plan";
 import type { ReqView } from "../src/shared/protocol";
-import { DJ_MOODS, hasSongs, inSeason, moodsOn, songsOf } from "../src/shared/dj/moods";
+import { DJ_MOODS, hasSongs, inSeason, moodsOn, singersOf, songsOf } from "../src/shared/dj/moods";
 
 let failures = 0;
 function ok(cond: unknown, msg: string) {
@@ -62,13 +67,39 @@ test("the moods by the day: 圣诞 in December, 跨年 over New Year, 过年 bef
   eq(on(7, 1)[0], "hot", "热门 first");
   const en = moodsOn(7, 1, false).map((x) => x.key);
   ok(en.indexOf("en") < en.indexOf("ktv"), "in English, English songs before 必唱");
-  const zh = songsOf(DJ_SONGS, "hot", true, 0, 6);
-  const enHot = songsOf(DJ_SONGS, "hot", false, 0, 6);
+  const zh = songsOf(DJ_SONGS, "hot", true).slice(0, 6);
+  const enHot = songsOf(DJ_SONGS, "hot", false).slice(0, 6);
   ok(zh.every((s) => /\p{Script=Han}/u.test(s[1] + s[2])), "a Chinese page's 热门 starts in Chinese");
   ok(enHot.every((s) => !/\p{Script=Han}/u.test(s[1] + s[2])), "an English one's in English");
-  const a = songsOf(DJ_SONGS, "hot", true, 0, 12).map((s) => s[0]);
-  const b = songsOf(DJ_SONGS, "hot", true, 1, 12).map((s) => s[0]);
-  ok(new Set(a).size === a.length && a.some((x) => !b.includes(x)), "换一批: others, none twice");
+  const all = songsOf(DJ_SONGS, "hot", true).map((s) => s[0]);
+  ok(new Set(all).size === all.length && all.length === DJ_SONGS.filter((s) => s[3].split(" ").includes("hot")).length, "all of a mood's songs, none twice: 再看 12 首 goes on through them");
+});
+
+test("歌手: a KTV's way in (Dec 22): faces, most songs first, the page's language ahead, nobody who isn't a singer", () => {
+  const zh = singersOf(DJ_SONGS, true, FACE_FROM);
+  const en = singersOf(DJ_SONGS, false);
+  eq(zh.slice(0, 3).map((x) => x.a), ["周杰伦", "五月天", "陈奕迅"], "the most songs first");
+  ok(zh.length > 80 && zh.every((x) => x.n > 1 && x.n === DJ_SONGS.filter((s) => s[2] === x.a).length), "everyone with more than one, counted right");
+  ok(zh.slice(0, 16).some((x) => x.a === "BLACKPINK") && en.slice(0, 16).every((x) => !/\p{Script=Han}/u.test(x.a)), "both pages: who their guests ask for, on the first screen");
+  ok(!zh.some((x) => ["儿歌", "新年歌", "Christmas", "群星"].includes(x.a)), "a kind of song isn't a singer");
+  ok(zh.every((x) => DJ_SONGS.some((s) => s[0] === x.yt && s[2] === x.a)), "each face from a video of their own");
+  const wrong = Object.entries(FACE_FROM).filter(([a, t]) => !DJ_SONGS.some((s) => s[2] === a && s[1] === t));
+  eq(wrong, [], "the pictures picked by eye: their songs are still on the list");
+});
+
+test("a song by its pinyin, or its first letters, as at a KTV: gbqq (Dec 22)", () => {
+  eq([typedAs("gbqq", "告白气球"), typedAs("gaobaiqiqiu", "告白气球"), typedAs("gaobaiqq", "告白气球"), typedAs("gb", "告白气球"), typedAs("gaob", "告白气球"), typedAs("gaobaiqiqi", "告白气球")], [2, 2, 2, 1, 1, 2], "letters, syllables, both; its start; the last still being typed");
+  eq([typedAs("gbqx", "告白气球"), typedAs("gbqqq", "告白气球"), typedAs("g", "告白气球"), typedAs("bqq", "告白气球"), typedAs("love", "爱"), typedAs("ab", "ABBA")], [0, 0, 0, 0, 0, 0], "a letter off, one too many, one alone, not from the start; not for a name with no Chinese in it");
+  eq([typedAs("kuaile", "快乐"), typedAs("yinyue", "音乐"), typedAs("rad", "热爱105度的你"), typedAs("ra105dudeni", "热爱105度的你")], [2, 2, 0, 2], "one written the same and said two ways; numbers as they are");
+  const fold = folder(toSimplified);
+  const entry = ([yt, t, a]: (typeof DJ_SONGS)[number], i: number): Entry => ({ id: -1 - i, t, a, c: 2, tk: fold(t), key: fold(`${t} ${a}`), yt });
+  const b: Book = { list: DJ_SONGS.map(entry), fold, typedAs };
+  const first = (q: string) => searchBook(b, q)[0]?.t;
+  eq(["gbqq", "hai kuo", "hktk", "qingtian", "tmm", "yequ", "happy", "bad guy"].map(first), ["告白气球", "海阔天空", "海阔天空", "晴天", "甜蜜蜜", "夜曲", "Happy", "bad guy"], "found, and an English name is still an English name");
+  eq(["周杰伦", "周杰倫", "周董", "Jay Chou", "zjl", "zhou jie lun", "ldh", "beyond", "TAYLOR SWIFT", "wangfei"].map((q) => singerTyped(DJ_SONGS, q, b)), ["周杰伦", "周杰伦", "周杰伦", "周杰伦", "周杰伦", "周杰伦", "刘德华", "Beyond", "Taylor Swift", "王菲"], "a singer's name, a name people call them, their letters");
+  eq(["晴天", "周杰伦 晴天", "z", "zj", "wo", "love"].map((q) => singerTyped(DJ_SONGS, q, b)), [null, null, null, null, null, null], "a song's name, or both, or too little: a search");
+  const words = (q: string) => wordsFor(q, searchBook(b, q)[0], singerTyped(DJ_SONGS, q, b), b);
+  eq(["gbqq", "zjl", "Jay Chou", "happy", "晴天", "wonderful tonight"].map(words), ["告白气球 周杰伦", "周杰伦", "周杰伦", "happy", "晴天", "wonderful tonight"], "asked of YouTube by name, never by the letters");
 });
 
 test("said, not typed: what's left is the song", () => {
@@ -170,8 +201,8 @@ test("the night in numbers, and who was what", () => {
   eq(honorsOf({ ...p, star: null, bdays: [], asker: null, spark: null }, true, String), [], "a quiet night: none");
 });
 
-test("跨年 and 春节: which midnight is near, on this device's own clock; how long is left", () => {
-  const near = (y: number, m: number, d: number, h = 0, min = 0, sec = 0) => midnightNear(new Date(y, m - 1, d, h, min, sec).getTime());
+test("跨年 and 春节: which midnight is near, by the clock of where the table is; how long is left", () => {
+  const near = (y: number, m: number, d: number, h = 0, min = 0, sec = 0, off = -420) => midnightNear(Date.UTC(y, m - 1, d, h, min, sec) - off * 60_000, off);
   eq(near(2026, 12, 31, 16, 59), null, "ten to five on New Year's Eve: not yet");
   const eve = near(2026, 12, 31, 20)!;
   eq([eve.on.key, eve.left], ["nye2027", 4 * 3600], "eight in the evening: four hours to 2027");
@@ -179,11 +210,21 @@ test("跨年 and 春节: which midnight is near, on this device's own clock; how
   eq(near(2027, 1, 1, 1, 0, 1), null, "over an hour in: over");
   eq([near(2027, 2, 5, 22)!.on.key, near(2027, 2, 5, 22)!.on.word.zh, near(2028, 1, 25, 23)!.on.key], ["cny2027", "羊年", "cny2028"], "春节, on its own day each year");
   eq([near(2026, 12, 21, 20), near(2027, 2, 14, 23), near(2027, 7, 1, 23)], [null, null, null], "any other night: none");
-  const van = Date.UTC(2027, 0, 1, 8); // midnight in Vancouver
+  eq([near(2026, 12, 31, 23, 59, 50, 480)!.left, near(2026, 12, 31, 20, 0, 0, 0)!.left], [10, 4 * 3600], "in Beijing, in London: their own midnight");
+  const van = Date.UTC(2027, 0, 1, 7); // midnight in Vancouver
   eq([midnightOk("nye2027", van), midnightOk("nye2027", van - 24 * 3600_000), midnightOk("nye2027", van + 24 * 3600_000), midnightOk("cny2027", van), midnightOk("cny2027", Date.UTC(2027, 1, 6, 8))], [true, false, false, false, true], "the room takes a midnight about when it is");
   eq(["nye", "nyeNaN", "cny2031", "x", 5, null, undefined].map((k) => midnightOk(k, van)), Array(7).fill(false), "nonsense: no");
   eq([firstName("nye2027", true), firstName("cny2027", true), firstName("nye2027", false), firstName("cny2027", false)], ["2027 第一首", "羊年第一首", "First of 2027", "New year's first"], "what its first song is called");
   eq([leftText(11229), leftText(429.2), leftText(42), leftText(0), leftText(-3)], ["3:07:09", "7:10", "0:42", "0:00", "0:00"], "how long is left");
+});
+
+test("跨年: whose clock it is (Dec 22): B.C. and Alberta kept summer time, and an old phone doesn't know; a TV goes by the phones", () => {
+  const eve = Date.UTC(2027, 0, 1, 6, 59, 50);
+  eq([hereOffset(eve, "America/Vancouver", -480), hereOffset(eve, "America/Vancouver", -420), hereOffset(eve, "America/Edmonton", -420), hereOffset(eve, "America/Los_Angeles", -480), hereOffset(eve, "Asia/Shanghai", 480)], [-420, -420, -360, -480, 480], "Vancouver on old tables is put right; the rest are believed");
+  eq(hereOffset(Date.UTC(2026, 0, 15), "America/Vancouver", -480), -480, "the winter before was the old time");
+  eq(midnightNear(eve, hereOffset(eve, "America/Vancouver", -480))!.left, 10, "ten seconds to midnight in Vancouver, whatever the phone's tables are");
+  eq([mostSay({ a: -420, b: -420, c: 480 }, ["a", "b", "c"], "c"), mostSay({ a: -420, c: 480 }, ["a", "c"], "a"), mostSay({ a: -420, c: 480 }, ["a", "c"], "c"), mostSay({ a: -420, c: 480 }, ["c"], null), mostSay({}, ["a"], "a")], [-420, -420, 480, 480, null], "what most phones say; the host's of two; only who's still here; nobody yet");
+  eq([midnightSoon(eve), midnightSoon(Date.UTC(2026, 11, 31, 3)), midnightSoon(Date.UTC(2027, 1, 5, 20)), midnightSoon(Date.UTC(2026, 11, 28)), midnightSoon(Date.UTC(2027, 5, 1))], [true, true, true, false, false], "the phones say it only about then");
 });
 
 test("the new year's first song: one vote each, the most wanted, the first put forward of two the same", () => {
@@ -226,10 +267,25 @@ test("DJ 配歌 by the rules (when the AI can't): the kinds of songs in what peo
     ["dinner with my parents, then karaoke", "slow old ktv"],
     ["随便", "hot ktv"],
     ["", "hot ktv"],
+    ["30 个人的摇滚生日", "rock bday"],
+    ["失恋了，想哭", "sad slow"],
+    ["两个人在家，安静一点", "slow"],
+    ["结婚纪念日", "duet slow"],
+    ["来点对唱", "duet ktv"],
+    ["old English songs", "old en"],
+    ["old friends coming over", "hot ktv"],
+    ["打麻将", "hot ktv"],
+    ["公司年会", "hot ktv"],
+    ["一半老外一半中国人", "en zh"],
+    ["old friends, 90s", "old ktv"],
+    ["Chinese New Year with grandparents", "cny old"],
+    ["my husband's birthday", "bday ktv"],
   ];
   for (const [words, want] of says) eq(moodsIn(words).join(" "), want, words);
   eq([planName("爸妈也在").zh, planName("a birthday").en], ["爸妈也会唱", "Birthday night"], "its name, after the first thing said");
-  for (const words of ["爸妈也在", "有小朋友", "跨年", "生日", "圣诞", "过年", "老外朋友", "粤语", "k-pop", "对唱", "跳起来", "唱 K", "边吃边聊", "随便"])
+  eq([planName("怀旧").zh, planName("爸妈爱听的老歌").zh, planName("摇滚生日").zh], ["老歌局", "爸妈也会唱", "寿星最大局"], "old songs without the parents aren't theirs; a birthday's a birthday");
+  eq([onDay("新年派对", 12, 31), onDay("新年派对", 1, 28), onDay("中国新年", 12, 31)], ["跨年派对", "过年派对", "中国新年"], "which new year, by the day");
+  for (const words of ["摇滚", "失恋", "中文歌", "爸妈也在", "有小朋友", "跨年", "生日", "圣诞", "过年", "老外朋友", "粤语", "k-pop", "对唱", "跳起来", "唱 K", "边吃边聊", "随便"])
     ok(planSay(words).zh.length <= 20 && planSay(words).en.length <= PLAN.say * 2 && !/[。.]$/.test(planSay(words).zh), `what the DJ says of it: one short line (${planSay(words).zh})`);
 });
 
@@ -248,6 +304,67 @@ test("DJ 配歌 by the rules: always a whole list, no song twice, no more than t
   ok(l.slice(0, 3).every((s) => kindsOf(s).includes("old")) && l.slice(3, 6).every((s) => kindsOf(s).includes("slow")) && l.slice(6).every((s) => kindsOf(s).includes("ktv")), `each kind its share, in order: ${l.map((s) => s[1]).join()}`);
   ok(planOf(DJ_SONGS, "跳舞", false, new Set(), seq()).every((s) => !/\p{Script=Han}/u.test(s[1])), "on an English page, English songs first");
   ok(planOf(DJ_SONGS.slice(0, 3), "随便", true).length <= 3, "a short catalogue: what there is");
+});
+
+test("DJ 配歌 by the rules, for everyone who isn't a member: a singer by name, half and half, a quiet night, and no break-up song at a birthday", () => {
+  const list = (words: string, zh = true, k = 1) => planOf(DJ_SONGS, words, zh, new Set(), seq(k * 17));
+  const who = (words: string) => singersIn(DJ_SONGS, words).map((x) => x.a).join();
+  eq([who("周杰伦和林俊杰"), who("放点周董"), who("some Jay Chou please"), who("霉霉专场"), who("BTS and BLACKPINK")], ["周杰伦,林俊杰", "周杰伦", "周杰伦", "Taylor Swift", "BTS,BLACKPINK"], "singers, by the names people use");
+  eq([who("Lisa's birthday"), who("Taylor's birthday"), who("she's the dancing queen"), who("JJ's house"), who("Christmas in the journey")], ["", "", "", "", ""], "a guest's name, or a word that's a band's too: nobody");
+  for (let k = 1; k <= 20; k++) {
+    ok(list("周杰伦专场", true, k).every((s) => s[2] === "周杰伦"), "nothing but them");
+    const some = list("来点五月天", true, k);
+    ok(some.length === PLAN.songs && some.slice(0, 5).every((s) => s[2] === "五月天") && some.slice(5).every((s) => s[2] !== "五月天"), `most of it, first: ${some.map((s) => s[2]).join()}`);
+    const both = list("爸妈也在，放点邓丽君", true, k);
+    ok(both.slice(0, 4).every((s) => s[2] === "邓丽君") && both.slice(4).every((s) => kindsOf(s).includes("old")), "half theirs, half what else was said");
+    const half = list("一半老外一半中国人", true, k);
+    ok(half.length === PLAN.songs && half.every((s, i) => /\p{Script=Han}/u.test(s[1] + s[2]) === (i % 2 === 1)), `turn about: ${half.map((s) => s[1]).join()}`);
+    ok(list("rainy day, coffee", false, k).every((s) => kindsOf(s).includes("slow") && kindsOf(s).includes("en")), "a quiet day in English");
+    for (const words of ["女朋友生日", "结婚纪念日", "小朋友生日"]) ok(!list(words, true, k).some((s) => /分手|散|后来|体面|泡沫|离歌|演员|过火|冰雨/.test(s[1])), `${words}: ${list(words, true, k).map((s) => s[1]).join()}`);
+    ok(list("失恋了", true, k).length === PLAN.songs && list("just broke up", false, k).length === PLAN.songs, "a whole list for a broken heart");
+  }
+  // what holds for the whole night holds for every song
+  const every = (words: string, zh: boolean, ...kinds: string[]) => {
+    for (let k = 1; k <= 20; k++) {
+      const l = list(words, zh, k);
+      if (l.length !== PLAN.songs || !l.every((s) => kinds.every((m) => kindsOf(s).includes(m)))) return ok(false, `${words}: all of it ${kinds.join(" and ")}: ${l.map((s) => `${s[1]} [${s[3]}]`).join(", ")}`);
+    }
+    ok(true, `${words}: all of it ${kinds.join(" and ")}`);
+  };
+  every("八十年代的老歌", true, "old");
+  every("爸妈也在，先吃饭再唱 K", true, "old");
+  every("英文老歌", true, "en", "old");
+  every("粤语慢歌", true, "yue", "slow");
+  every("来点对唱", true, "duet");
+  every("跳起来", true, "party");
+  every("K-pop 之夜", true, "kpop");
+  every("old English songs", false, "en", "old");
+  for (let k = 1; k <= 20; k++) {
+    const both = list("爸妈喜欢老歌，年轻人喜欢韩流", true, k);
+    ok(both.filter((s) => kindsOf(s).includes("old")).length === 4 && both.filter((s) => kindsOf(s).includes("kpop")).length === 4, "no song is both: half and half");
+    const guests = list("老外朋友来家里", true, k).filter((s) => /\p{Script=Han}/u.test(s[1] + s[2])).length;
+    ok(guests === 4, "guests who speak English have half of it, not all");
+    ok(list("some Jay Chou please", false, k).every((s) => /\p{Script=Han}/u.test(s[1] + s[2])), "a Chinese singer on an English page: what goes with him is Chinese too");
+    ok(list("30 个人的生日", true, k).filter((s) => kindsOf(s).includes("bday")).every((s) => !kindsOf(s).includes("kids")) && list("小朋友生日", true, k).some((s) => kindsOf(s).includes("bday") && kindsOf(s).includes("kids")), "the children's birthday song is for children");
+    ok(!list("两个人在家，安静一点", true, k).some((s) => /分手|散|后来|体面|泡沫|离歌|演员|过火|冰雨|搁浅|认错/.test(s[1])), "two at home: nothing about breaking up");
+  }
+  const n = (words: string) => planName(words, DJ_SONGS);
+  eq([n("周董专场").zh, n("some Jay Chou").en, n("喜欢 Taylor Swift").zh, n("周杰伦和 BTS").zh, n("BTS and BLACKPINK").en], ["周杰伦专场", "Jay Chou night", "Taylor Swift 专场", "周杰伦和 BTS", "BTS & BLACKPINK"], "named after them, as they were called");
+  for (const words of ["周杰伦专场", "Taylor Swift and Lady Gaga", "付笛声"]) ok(Array.from(planSay(words, DJ_SONGS).zh).length <= PLAN.say && planSay(words, DJ_SONGS).en.length <= PLAN.say * 2, `short enough to say: ${planSay(words, DJ_SONGS).zh}`);
+});
+test("a song's name on the TV: whole, a little smaller, then its row to itself; cut only when it's a sentence", () => {
+  eq(fitBeside(500, 200, 100, 20), { two: false, k: 1 }, "room for both: as big as they come");
+  eq(fitBeside(300, 200, 100, 20), { two: false, k: 300 / 320 }, "a little too long: both a little smaller");
+  eq(fitBeside(388, 368, 161, 20), { two: true, k: 0.8 }, "Uptown Funk, Mark Ronson: two rows, the name no bigger than its row's own size");
+  eq(fitBeside(388, 600, 161, 20), { two: true, k: 388 / 600 }, "BIRDS OF A FEATHER: as big as the row takes");
+  eq(fitBeside(388, 2000, 161, 20), { two: true, k: 0.5 }, "a sentence: half its size, then cut");
+  eq(fitBeside(451, 200, 100, 20, true).two, true, "on two rows it stays there, more room or not (no jump while it's on)");
+  eq(fitBeside(388, 600, 0, 20), { two: false, k: 388 / 600 }, "no singer known: one row");
+  eq([fitBeside(0, 200, 100, 20), fitBeside(300, 0, 0, 20)], [{ two: false, k: 1 }, { two: false, k: 1 }], "not laid out yet: left alone");
+  eq(fitAlone(170, 150, true), { two: false, k: 1 }, "up next, a short one");
+  eq(fitAlone(170, 180, true), { two: false, k: 170 / 180 }, "seven characters: a little smaller");
+  eq(fitAlone(170, 300, true), { two: true, k: 0.88 }, "longer: a second row");
+  eq(fitAlone(560, 700), { two: false, k: 0.8 }, "a card over the video: one row");
 });
 
 test("自动续歌 from our own songs, no search spent: like the last few, not the singer just heard, nothing heard tonight, a holiday's only on it", () => {

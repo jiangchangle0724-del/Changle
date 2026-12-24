@@ -1,5 +1,6 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { iconsTogether } from "./scripts/icons-together";
 import { stylesAhead } from "./scripts/styles-ahead";
 
 export default defineConfig({
@@ -7,6 +8,12 @@ export default defineConfig({
   build: {
     target: "es2020",
     assetsInlineLimit: 0,
+    // (a browser from before 2023 fetches a page's files one after the other instead of together: it can do without the
+    // half kilobyte that everybody else would download for it)
+    modulePreload: { polyfill: false },
+    // (read by scripts/postbuild.ts, which takes it out of dist again)
+    manifest: true,
+    rollupOptions: { output: { manualChunks: iconsTogether(), onlyExplicitManualChunks: true } },
   },
   server: {
     // 到此一游 lives at changle.ca/trip (games/been-there in the changle-ca repository). Run it

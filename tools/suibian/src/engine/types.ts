@@ -56,8 +56,8 @@ export type AllergenId = "peanut" | "treenut" | "shellfish" | "fish" | "sesame" 
  */
 export type AllergyLevel = "avoid" | "severe";
 
-/** Per-person budget ceiling in CAD; 0 means no limit. */
-export type Budget = 0 | 20 | 35 | 60;
+/** Per-person budget ceiling in whole CAD; 0 means no limit. The diet card offers BUDGETS, a line can say any ("人均30"). */
+export type Budget = number;
 
 /** Something not on the list, typed by the person (香菜, pork, mushrooms…). */
 export interface CustomItem {
@@ -76,6 +76,24 @@ export interface Limits {
 }
 
 export const NO_LIMITS: Limits = { allergies: {}, custom: [], halal: false, vegetarian: false, budget: 0 };
+
+/** What someone wrote about a place on Google, with what Google's terms want beside it: who, when, and the way to the review itself. */
+export interface Said {
+  by: string;
+  /** Their Google profile, and their picture. */
+  uri?: string;
+  face?: string;
+  stars?: number;
+  /** When (ms since epoch). */
+  at?: number;
+  text: string;
+  /** In the table's language by Google's translation. */
+  translated?: true;
+  /** The review itself, on Google Maps. */
+  url?: string;
+  /** It says how long they queued. */
+  queue?: true;
+}
 
 /** A restaurant as the rules see it, made from Google Places (or demo data) plus our own numbers. */
 export interface Place {
@@ -106,8 +124,12 @@ export interface Place {
   openNow?: boolean;
   /** When it next closes (ms since epoch). */
   closesAt?: number;
-  /** When it's open in the coming week, as [opens, closes] in ms since epoch (Google's dated hours). */
+  /** When it's open in the coming week, as [opens, closes] in ms since epoch (Google's dated hours); empty when it's shut all week. */
   hours?: [number, number][];
+  /** What `hours` covers ends here (ms since epoch). */
+  hoursTo?: number;
+  /** Its usual week, as [opens, closes] in minutes from Sunday 0:00: for a meal after `hoursTo`. */
+  week?: [number, number][];
   /** When it opens next (ms since epoch), as Google says for a place that is closed. */
   opensNext?: number;
   reservable?: boolean;
@@ -124,6 +146,8 @@ export interface Place {
   photoBy?: { name: string; uri?: string };
   /** A Google review that mentions queueing, with its author (shown with attribution). */
   waitQuote?: { text: string; author: string };
+  /** What people say on Google, in the order Google gives them: only for a card at the top or opened (Kept, places.ts). */
+  said?: Said[];
   /** Google's one-line description of the place (its editorial summary), when it has one. */
   about?: string;
   /** Google's short address, used to tell branches of the same name apart. */
@@ -132,6 +156,8 @@ export interface Place {
   badges?: Badge[];
   /** Steve's own pick for it: a line of why, and food-blogger posts about it (src/data/picks.json). */
   recommend?: Recommend;
+  /** The year it opened, for places we know to be long open (src/data/since.json): Google doesn't say. */
+  since?: Since;
   /** Our own post-meal numbers for this place. */
   ours?: PlaceStats;
   /** The search for the table's own words ("酸菜鱼") found it: its place in Google's answer, from 1. */
@@ -154,6 +180,13 @@ export interface Traits {
   dessert?: boolean;
   music?: boolean;
   outdoor?: boolean;
+  /** Where to leave the car, as Google has it; empty when it says there is nowhere. */
+  parking?: ParkingId[];
+  dogs?: boolean;
+  /** Good for watching a game. */
+  sports?: boolean;
+  /** A wheelchair gets in. */
+  access?: boolean;
   /** Google calls it fast food, a bar or pub, or fine dining (any of its types). */
   fastFood?: boolean;
   bar?: boolean;
@@ -178,6 +211,9 @@ export interface Traits {
  * food, or a bar.
  */
 export type PlaceKind = "cafe" | "sweets" | "breakfast" | "counter" | "fastFood" | "bar";
+
+/** A kind of parking Google knows (has.ts). */
+export type ParkingId = "freeLot" | "freeGarage" | "freeStreet" | "paidLot" | "paidGarage" | "paidStreet" | "valet";
 
 export interface PlaceStats {
   up: number;
@@ -214,6 +250,12 @@ export interface Badge {
   url?: string;
   /** A list for an occasion (most romantic, best private rooms, family-friendly, late night…): which ones. */
   occasions?: string[];
+}
+
+/** When a place opened, and the page that says so. */
+export interface Since {
+  year: number;
+  url?: string;
 }
 
 /** A post about a place on a food-blogger platform (小红书, 抖音, TikTok, Instagram, YouTube, a blog). */

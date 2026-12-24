@@ -16,25 +16,27 @@ esbuild into `dist/client/when`; the Worker serves them and answers the API.
 
 | Folder | What |
 | --- | --- |
-| `src/engine/` | The rules, with no browser and no Cloudflare in them: Vancouver days (`time.ts`), days, slots and how a time is said (`slots.ts`), how the days are laid out (`blocks.ts`), the days a new gathering starts from (`picks.ts`), what it is for, read off its title (`activity.ts`), the best three (`rank.ts`), codes (`ids.ts`), what follows once a time is set (`after.ts`), the calendar file and the Google Calendar link (`ics.ts`), B.C.'s holidays, festivals and long weekends to the end of 2028 (`holidays.ts`) and what the grid says about them (`daynotes.ts`), filling in many slots at once (`quick.ts`), reading a sentence about when someone is free (`sentence.ts`), times within a period to the minute (`minutes.ts`), what time to start (`start.ts`), who the host means to ask and who is still to answer (`invited.ts`), when to answer by (`deadline.ts`), the words to paste into the group chat (`copy.ts`), what a link shows in a chat (`card.ts`), who else has the page open (`here.ts`), the weather at a time (`weather.ts`). |
+| `src/engine/` | The rules, with no browser and no Cloudflare in them: Vancouver days (`time.ts`), days, slots and how a time is said (`slots.ts`), how the days are laid out (`blocks.ts`), the days a new gathering starts from (`picks.ts`), what it is for, read off its title (`activity.ts`), the best three (`rank.ts`), codes (`ids.ts`), what follows once a time is set (`after.ts`), the calendar file and the Google Calendar link (`ics.ts`), a call between places (`call.ts`, `zone.ts`, `lay.ts`, `reader.ts`; below), B.C.'s holidays, festivals and long weekends to the end of 2028 (`holidays.ts`) and what the grid says about them (`daynotes.ts`), filling in many slots at once (`quick.ts`), reading a sentence about when someone is free (`sentence.ts`), times within a period to the minute (`minutes.ts`), what time to start (`start.ts`), who the host means to ask and who is still to answer (`invited.ts`), when to answer by (`deadline.ts`), the words to paste into the group chat (`copy.ts`), what a link shows in a chat (`card.ts`), who else has the page open (`here.ts`), the weather at a time (`weather.ts`). |
 | `src/room/event.ts` | One gathering: who answered what, what was set, who may change which part. Plain logic over a small store. |
 | `src/room/protocol.ts` | What the phones and the server say to each other. |
 | `src/server/worker.ts` | The Worker: routes, the page's title and link picture, the Durable Object that wraps a gathering (`EventDO`, SQLite), the daily allowances (`GateDO`). |
-| `src/client/` | The phone pages. `ui/Home.tsx` with its turntable (`Wheel.tsx`); `ui/Event.tsx`, a gathering's page, and its three screens: my times (`Fill.tsx`), everyone's (`Everyone.tsx`, the best time over the table in `Hero.tsx` and `Table.tsx`) and the ticket (`Ticket.tsx`); `Grid.tsx` has both grids. The sheets are in `Answers.tsx`, `Host.tsx`, `Me.tsx`, `Share.tsx`, `Picture.tsx`, `Start.tsx`, `Times.tsx`, on the sheet itself in `common.tsx`. `gathering.ts` is what this phone knows and has still to save; `seats.ts` who sits where; `picture.ts` the pictures to pass around; `room.ts` how much height the browser leaves; `letgo.ts` how fast a finger let go; `track.ts` the site's counter; `i18n.ts` every word, Chinese and English. Styles: `tokens.css` (a copy of the site's), `styles.css`, and a sheet for each part in `styles/`, in the order of `styles/order.json`. `art/` draws the dishes and the table; `share/` holds the icons and the link pictures. |
+| `src/client/` | The phone pages. `ui/Home.tsx` with its turntable (`Wheel.tsx`); `ui/Event.tsx`, a gathering's page, and its three screens: my times (`Fill.tsx`), everyone's (`Everyone.tsx`, the best time over the table in `Hero.tsx` and `Table.tsx`) and the ticket (`Ticket.tsx`, with the bill in `Bill.tsx`); `Grid.tsx` has both grids. The sheets are in `Answers.tsx`, `Host.tsx`, `Me.tsx`, `Share.tsx`, `Picture.tsx`, `Start.tsx`, `Times.tsx`, on the sheet itself in `common.tsx`. `gathering.ts` is what this phone knows and has still to save; `seats.ts` who sits where; `picture.ts` the pictures to pass around; `room.ts` how much height the browser leaves; `letgo.ts` how fast a finger let go; `track.ts` the site's counter; `i18n.ts` every word, Chinese and English. Styles: `tokens.css` (a copy of the site's), `styles.css`, and a sheet for each part in `styles/`, in the order of `styles/order.json`. `art/` draws the dishes and the table; `share/` holds the icons and the link pictures. |
 | `scripts/` | `build.mjs` builds the pages; `og.mjs` draws `share/` (by hand, after changing the table's art). |
 | `tests/` | The rules, the room and the design rules (`npm test`), and phones in browsers (`tests/e2e`, `npm run test:e2e`; what every browser test starts from is in `tests/e2e/helpers.ts`). |
 
 ### What is kept, and for how long
 
 Each gathering is one Durable Object with its own SQLite database: the gathering (its name, days,
-what was set, the host's list of names and deadline) and one row per person (a name and their
+what was set, the host's list of names or how many there will be, the deadline, and which ledger its bill is in,
+with the key that opens it) and one row per person (a name and their
 answers). Nothing else: no accounts, no email, no phone numbers. It deletes itself 60 days after it
-was made (an alarm). While a page is open, its socket carries the fingerprint of that phone's key
+was made (an alarm, which also sets the time at a deadline). While a page is open, its socket carries the fingerprint of that phone's key
 (below); it goes with the socket.
 
-The site's own counter gets daily totals (a visit, a gathering made, someone filling in for the first
-time, something passed on) and nothing about any gathering or person (`src/client/track.ts`; AGENTS.md,
-"Counting what people do"). Links passed on carry `?from=friend`, codes `?from=qr`.
+The site's own counter gets daily totals (a visit, a gathering made, its link opened for the first time
+by a guest, a guest filling in for the first time, the time set, something passed on) and nothing about
+any gathering or person (`src/client/track.ts`; AGENTS.md, "Counting what people do"). The back office
+shows them as steps, so it can be seen where people drop out. Links passed on carry `?from=friend`, codes `?from=qr`.
 
 ### Who may change what
 
@@ -50,6 +52,27 @@ sends it with each request in `x-when-key`. The server keeps only the key's SHA-
 - Another phone becomes a host with the link or the code under 管理 (the host's tools), "run it from
   another phone", or with the 6-digit admin code there. Five wrong codes in a row and that gathering
   takes none for an hour; one network may try 20 a day across all gatherings, and make 30 a day.
+- A ledger is put on the ticket by someone with a row, and there is one: another is refused, unless someone
+  in it says the first can't be opened any more. Everyone with the link is told that there is one, who put it
+  there and how many are in it. What opens it is told to the people in it and nobody else: the gathering's
+  link may have gone further than the table.
+
+### A phone that has lost what it kept
+
+Safari clears whatever a page's own scripts have kept after seven days of use without a visit
+([webkit.org/tracking-prevention](https://webkit.org/tracking-prevention/)), and a gathering is often
+further off than that: its host would come back a stranger to it, and so would everyone who answered.
+A cookie a server set is left alone. So a phone the gathering knows is given its key back as one
+(`src/server/phone.ts`): out of reach of any script on the page, sent to that gathering's page and API and
+nowhere else, good until the gathering is deleted. Nobody gets one for only looking.
+
+- The page a browser opens then says what that phone is to the gathering (`Given`, its row and whether it
+  is the host's), so it is right from the first frame. The phone's own memory goes first where it has any.
+- Its next request comes with a key the gathering has never seen, and gets the old one back
+  (`Snapshot`, `key`), which the phone keeps again and uses from then on.
+- The way to the ledger on its ticket is asked for beside that request, so before the answer; and a bill can be recorded
+  before it, on a slow line. Both go by the cookie's key where the one they come with is nobody's here (`known` in
+  `src/room/event.ts`).
 
 ### Another phone, the same row (换手机也能改)
 
@@ -66,6 +89,17 @@ makes the row theirs.
   this phone runs the gathering and the link's key doesn't, it keeps its own; this phone has no row,
   it takes the link's; both have a row, it asks. The link pasted into a tab already on the gathering
   starts the page again. Both phones then edit the row, and each one's live line listens with that key.
+
+### Whole at once
+
+A browser opening a gathering gets it with the page: the Worker writes the gathering into it as JSON (what
+the API gives anyone with the link), so a friend sees the grid the moment the page's script runs, before
+the server has been asked anything (`src/client/given.ts`; a third of a second sooner on a slow 4G line).
+What this phone is to the gathering, which row is its own and whether it's the host's, the phone remembers
+itself (`when.recent`). Where it doesn't know, or the browser doesn't say what it is asking for
+(`Sec-Fetch-Dest`: Safari before 16.4), the page asks first and shows its shape meanwhile. It asks all the
+same otherwise, and takes what's newer. A chat fetching the link for its preview gets the title and the
+picture, and nobody's name or times.
 
 ### Keeping pages up to date
 
@@ -90,6 +124,11 @@ of theirs (`pings.ts`), and they get up or sit down at the table. When the host 
 page looking at the table turns into the ticket; someone in the middle of filling in keeps their grid
 and is told, with the way there.
 
+**A quick thumb.** An answer from the server is a tenth of a second away or more, so what someone taps
+shows at once and the next tap builds on it: times in the grid (a draft, sent 0.45 s after the last
+tap), start times (`vote`), and what the host changes about the gathering (`act`, `do: "edit"`). They go to
+the server one after another, the newest last, and once it has heard them its word stands (`gathering.ts`).
+
 ## The pages
 
 **What it looks like.** changle.ca's games are the night; its tools are the kitchen by day. The page is
@@ -102,9 +141,14 @@ makes the page, the pictures people send on and the link previews.
 **The home page** makes a gathering without typing a word: turn the table to what it's for (or tap the
 title and write one), and send it. This weekend has its plates already; next weekend, both weeks or any
 other days are a tap or a swipe over the calendar. A title that names days ("下周末去徒步", "Badminton
-before Dec 20") moves the plates there by itself, and says so (`daysSaid` in `sentence.ts`). Under "more"
+before Dec 20") moves the plates there by itself, and says so (`daysSaid` in `sentence.ts`). The line
+that says how it goes, in three steps, is for someone who hasn't been here; the others have its room for
+their days. Under "more"
 is whether to ask by the period or the day, and, once this phone has hosted one, the same people as
-last time (`crewOf`; kept only in that phone's browser, `when.crews`, the three newest for 60 days).
+last time (`crewOf`; kept only in that phone's browser, `when.crews`, the three newest for 60 days). At
+the top are the gatherings this phone knows, and how those without a time stand now: how many more have
+filled in since it last looked, or that everyone has and the time can be set (`useRecents`; the five
+newest are asked about as the page opens).
 
 **My times** is one question and a grid: days across, periods down, seven days to a band, so a week is
 on the screen at once, evenings included, above the button (`room.ts` measures how much height the
@@ -129,8 +173,8 @@ browser leaves: Safari with both its bars leaves an iPhone 664 of its 844 pixels
 **Everyone's** opens with the answer: the best time in large words over the table, and who can make it (from
 the second answer on; one person alone sits at a table that's waiting for the others).
 A swipe goes to the second and third best (dots under the words say they're there), the turntable turning
-with the finger and people getting up and sitting down. Whoever is still to answer has a stool with a dashed ring, and a line under the table
-with a button to nudge them. Under that, all the times: each cell fills like a cup with the share of
+with the finger and people getting up and sitting down. Whoever is still to answer has a stool with a dashed ring (with their name, where the host wrote names),
+and a line under the table with a button to nudge them. Under that, all the times: each cell fills like a cup with the share of
 people who are free (stripes for those who will try), with the number on it; full, it turns to ink; the
 best has a ring and a star. A tap says who. The names over the grid pick whose times it counts. With 15
 days or more, a small calendar of them comes first (`Glance.tsx`); on a computer a card by the mouse
@@ -138,8 +182,14 @@ says who is free. The host has one main button, 就定周六晚上, and everythi
 how few is too few, filling in for someone, another phone) behind 管理. When everyone who answered is
 busy, it says so and offers other days, with the same people and title.
 
+A guest who has filled in is done, and the bar at the bottom says so; its button tells the group, which is
+how the host hears of it: a page in WeChat can't notify anyone. The words list who has filled in, one to a
+line as a group counts itself in, then the best time so far. With everyone who was asked in, that button
+is the page's one amber thing, and the words ask the host to set the time.
+
 **The ticket** has the date, what it is, the weather, who's coming and who hasn't said; adding it to the
-calendar and telling the group; then what's left: what time to start, where to eat, what to play. Whoever
+calendar and telling the group; then what's left: what time to start, where to eat, what to play, and, for
+a guest, a gathering of their own (before there is a ticket, that stands at the end of the page). Whoever
 it doesn't count yet, a friend who opens the link late or one who had said no, has one thing to do, under
 the thumb: 我也来. It asks their name if the phone doesn't know it, marks them free for the time that's
 set (all of it) and leaves their other answers alone; a start time tapped on the way is saved too. The
@@ -152,8 +202,29 @@ A phone held sideways has the question on the left and the grid beside it.
 **Every sheet** follows the finger down by its top and goes when let go far enough or flicked; a tap
 beside it, Escape and the phone's back button close it too. The page under it is ready at once.
 
+**With a phone's keyboard up**, a sheet stands on the keys (2026-12-22). A keyboard comes up over the page,
+which keeps its size, so whatever is at its foot is behind it: in an iPhone's Safari that was the sheet
+asking a friend who they are, the last thing they do. `src/client/keys.ts` tells the page how much of it
+can be seen, and styles.css keeps the sheet, and any notice, to that. With little height left, over the
+keys or with the phone on its side, a sheet draws itself together, and the field and its button stay in
+sight. A name that can't be saved for want of a signal is told right there, goes on trying, and once it's
+through the page goes on to the table by itself.
+
+**From one page to the next** nothing is cut (2026-12-22): the dish in front of the turntable flies to where
+it stands on the gathering's page, its title with it, and the turntable's amber draws in under it, into the
+round table, into the plate beside the title, or out over the page where the ticket lies. The way back is
+the same the other way round: the dish lands in the list at the top, where that gathering now is, or on
+the turntable when another like it was asked for. The two are pages of their own, since WeChat's share
+sends the address a page was opened with; so the browser does the carrying (view transitions between
+pages: Chrome 126, Safari 18.2; any other changes pages as pages always have). It carries things to where
+they stand in the next page's very first frame, which has to be whole for that: the gathering comes with
+its page, and a page come to from here waits for its script (`blocking="render"`, set by the Worker from
+the Referer). What flies and how is in `src/client/carry.ts` and in `styles.css` under "from one page to
+the next". With reduced motion nothing flies.
+
 **A link in a chat** shows the gathering's name and a picture of its table with the right dish on it
-(WeChat shows only the title), and once the time is set, the time (`card.ts`, `worker.ts`).
+(WeChat shows only the title): how many have filled in, from the second on, and once the time is set, the
+time (`card.ts`, `worker.ts`).
 
 ### Periods of the day
 
@@ -212,11 +283,30 @@ A page in WeChat can't send anyone a notification, so the page gives words to pa
 
 - **Who's asked** (要请谁): the names the host means to ask, a line each or with 、，, between, 40 at most. A
   name counts as answered once someone of that name has a row; letters match in any case or width.
+- **How many** (连你一共几个人, `seats`): one tap instead of names. The table is then set for exactly that
+  many, the free chairs dashed, and everyone sees how many are left. The host is asked over the table
+  while nobody else has come, and again under it later. Names go before a number; either way the page
+  knows when everyone's in (`leftOf` and `everyoneIn` in `invited.ts`), and says so on every phone, in the
+  link's title and to whoever is asked to call the host.
+- **坐满就自动定** (`auto`, a switch under the table, off until the host turns it on): once everyone's in, the
+  server sets the best of the times all of them are free (`everyonesTime` in `rank.ts`), at the stretch they
+  share. Nobody "will try" at such a time; with none, it's left to the host. The last one in is seen sitting
+  down, then every page turns into the ticket. Choosing again turns it off. The switch lies below the table,
+  so it's also offered in one tap once the host has said how many, or who.
 - **Answer by** (截止时间): one of the coming evenings with a tap, or any day and time. When it comes, every
   page marks it passed and who is still to answer. Answers are still taken after it.
-- **The words** (`src/engine/copy.ts`): an invitation, a nudge, the result; three tones (正经, 轻松, 搞笑),
+- **到点就自动定** (the same switch, `auto`, with a deadline): one person who never answers would hold the time up
+  for good, so when the deadline comes the best time as things stand is set, the one over the table
+  (`leadingTime`). It takes two answers and a time that will do; otherwise it stays open. The gathering's alarm
+  wakes it then, with no page open (`settleIfDue` in `event.ts`), and a deadline has its say once: turned on
+  after it, or chosen again, nothing sets itself until there's another. It's offered in one tap once a deadline
+  is set; and where the switch is on without one, a deadline is. With everyone in and a time for all of them
+  neither is: there's nothing to wait for, and turning it on would set the time on the spot.
+- **The words** (`src/engine/copy.ts`): an invitation; from the second answer on, how far it has got
+  (`rollText`); a nudge, by name where the host wrote a list; the result. Three tones (正经, 轻松, 搞笑),
   three lines each, in the page's language or the other one. The tone a phone last picked stays
-  (`when.tone`).
+  (`when.tone`). They never start with `#接龙`: WeChat turns that into a list of its own, where people sign
+  up without opening the link.
 
 ### What time to start (几点开始)
 
@@ -256,11 +346,73 @@ Only a host gets the link, so one gathering opens one table; everyone else is to
 table's link. 随便 plans meals for a week: for a day further off, it says from when. **What to play** goes
 to 开席, the site's home page.
 
+### Splitting the bill (算账)
+
+From when the time that was set begins (`slotBegins`: its start, or its period's; a whole day from midnight on), the
+ticket's main button is 算账, and the page redraws itself at that moment. The date takes two lines from then on, and
+the dish is smaller on a small phone, so that the slip and the main button are both on the first screen (390 × 664 and 375 × 553). Two weeks after it, the next time comes first and 算账 second.
+
+1. The ticket hands everyone it counts over to 两清 (changle.ca/split): their names, their ids here, the gathering's
+   name and its day, in the tab's own `sessionStorage` and never in a link (`site/src/split/table.ts`, which both tools
+   use). Someone the ticket doesn't count yet says who they are first, and is counted.
+2. 两清 opens on 记一笔 with all of them in it: the amount is all there is to type. Once it's recorded, 两清 tells
+   `POST /when/api/e/<code>/ledger` which ledger it is, and goes back to the ticket.
+3. A slip prints out from under the ticket (`src/client/ui/Bill.tsx`), on every phone that has it open and the first
+   time any other opens it: what it came to, who paid, what each one's part is where that is the same for everyone,
+   and what is mine to pay or to get. Its sums are 两清's own (`src/engine/bill.ts` over `site/src/split/core`), read from
+   `GET /split/api/ledgers/<id>` with the ledger's key as the page opens, every half minute and whenever it comes back to
+   the front, and soon again after a look that came to nothing (a restaurant's basement); a phone that holds the ledger shows its own copy at once. Everybody square: it is stamped 两清.
+4. The main button is what is mine to do: 转给小美 (straight to 结清, as myself: nobody asks who I am), 发到群里 for
+   whoever is owed, 再约一次 once it is all square. The link sent is the gathering's, whose ticket lets each of them in;
+   where the ticket can't let everyone in (somebody was added in 两清, or the host had filled in for them here), it is the
+   ledger's own invitation. Whoever isn't in it is told whom to ask for that.
+5. Dinner, then karaoke, then the taxi: whoever paid for the next one taps 再记一笔 on their own ticket. 两清 opens on
+   记一笔 alone, as them, on the day it was, and comes back here (`view: "add"`), where the new total shows itself
+   (`cameTo`), as it does on a ticket that lies open. The slip itself opens the ledger.
+
+A ledger that can't be opened any more (deleted, or its owner changed the key) is said to be so, and 算账 starts another
+in its place. Without a signal the button says so and stays, except on a phone that has 两清 already, where the whole site
+opens without one: what is recorded then reaches the ticket when there is a signal. The link's title in a chat says that
+the bill is in, and so does the front page's list, with a red dot until it has been looked at.
+
 ### Time
 
 Vancouver time is UTC-7 all year: B.C. stopped changing its clocks on 8 March 2026, and every day in a
 gathering is after that. `src/engine/time.ts` has the offset once; nothing asks a phone's or the server's
-time-zone table (some still say UTC-8 in winter).
+time-zone table (some still say UTC-8 in winter). A gathering where people meet is in Vancouver's time
+for whoever opens it: someone in Toronto asked to dinner here needs to know when it is here. A phone on
+another clock (`offClock`) says so: "都是温哥华时间" over the grid, and by the time that's best or set.
+
+### A call between places (跟外地的人视频)
+
+The world clock (世界时间, `/tools/clock`) finds the hours when everyone in its cities is awake. Its 投票
+comes here with them: `/when/?c=vancouver,china&t=20261227T0200Z`, the cities by its ids and a time it
+found (`voteLink` in `site/src/tools/clock/link.ts`, read by `fromClock` in `ui/Home.tsx`). The home page
+then has the phone's dish in front, the coming days on its calendar and the cities over the button; made
+from there, the gathering keeps `places`, and it is a call:
+
+- **It asks about the hours when all of them are awake**, seven in the morning to eleven at night by
+  each one's own clock, and leaves out the periods that have none (`awakeHours` in `src/engine/call.ts`;
+  when they never are, the hours when the most of them are). The room works them out once, as the
+  gathering is made, and keeps them (`hours`): every phone asks about the same ones. A period's minutes
+  are then those wherever they count: the best stretch, a start time, the calendar.
+- **Everyone reads it on their own clock.** The grid has the reader's days across and hours down
+  (`lay.ts`): Saturday evening here is under Sunday, beside "9–14", for someone in China. Where the
+  clocks change there, a new band starts with the new hours. Everything a screen says about a time goes
+  through `reader.ts`. What is kept and sent is Vancouver's time as ever, so an answer is the same slot
+  for everyone.
+- Whose clock is the phone's own (`readerZone`). It is said under the question, "都是中国时间", and a tap
+  there reads the page by another place's (`Clock.tsx`), on this phone only.
+- **What is passed on has the time in every place**: the words, the link's title, the result picture. The
+  ticket lists them under its date. In place of where to eat it has the way back to the world clock at
+  that moment.
+- Saying it in words, another gathering's answers, the early hours and the weather are about Vancouver,
+  so a call doesn't offer them. And nobody paid for it: when its time comes, its ticket has no bill.
+
+`zone.ts` turns a moment into a place's day and minutes with the phone's own tables, except where those
+can be old (Vancouver, and Alberta and Manitoba, which stopped changing their clocks too). `cities.ts` is
+a copy of the clock's list, as `track.ts` is of the site's counter: this app is built on its own. A test
+holds the two together, and `when.yml` runs it when the site's list changes.
 
 ## Run it
 
@@ -284,9 +436,27 @@ npm test               # the rules, the room, the design rules (tokens only, bot
 npm run test:e2e       # phones in a browser against wrangler dev (installs: npx playwright install chromium)
 ```
 
+两清 is another Worker, so its pages and its ledgers are stood in for here (`bill.spec.ts`); the other side of the hand-over is
+in `site/tests/split-table.test.ts` and `site/scripts/split_check.ts table`. To walk the two together on one computer: this tool on port
+8796 (`npx wrangler dev --port 8796`), 两清's server on 8794 and the site's own `npm run dev`, which passes both on, at 127.0.0.1:5173. Look at
+the built site too (`npm run build`, `npx vite preview`): React draws pages there more than once before they are up, which the dev server didn't show.
+
 On a computer where Playwright's browsers can't be downloaded: `PW_CHROME=1 npm run test:e2e` uses
 the computer's own Chrome. CI (`.github/workflows/when.yml`) runs all of it, the browser tests in
 Chromium and WebKit.
+
+What only a phone shows is looked at in one: a label on a pull request asks for it, and the run's summary says
+what was found (none of them blocks a merge).
+
+| label | what | how long |
+| --- | --- | --- |
+| `android-finger` | Chrome on an Android phone (Google's emulator), with a finger: taps, drags, the phone's own keyboard, the phone on its side. Of every field and button it says where it was and whether the finger reached it, with a picture of each step (`scripts/android`) | 4 minutes |
+| `ios-finger` | the same in Safari on an iPhone (Apple's simulator, on GitHub's Mac, with Apple's own test tool: `scripts/ios/finger`) | 30 minutes, and the wait for a Mac |
+| `ios-when` | Safari on the iPhone again: the pages go through themselves and are filmed at a fifth of their speed, for what flies between them and how the bill prints (`scripts/ios`; an empty page stands in for 两清's) | 15 minutes, and the wait |
+| `webkit-when` | the last one in WebKit on Linux | 3 minutes |
+
+The first time the two fingers were sent (2026-12-23) they found the sheet behind the keyboard mended, and a
+turntable that turned back when it was flicked on a slow phone (`wheel.spec.ts`).
 
 When looking at a change, look at it at **390 × 664** (an iPhone in Safari), **375 × 553** (a small one) and
 in WeChat (393 × 753), not only at a phone's full 844: that is how the evenings came to be under the
@@ -314,6 +484,9 @@ Worker `when` is connected to this repository in Cloudflare (Workers Builds) wit
 `main`, build watch path `tools/when/*`, preview builds off, and the build token 随便 also uses. The
 routes (changle.ca/when and changle.ca/when/*) and the two Durable Objects are in `wrangler.jsonc`; there
 are no secrets. The build shows up as the check "Workers Builds: when" on the merge commit.
+
+The bill's sums and its hand-over are 两清's files (`site/src/split/core`, `format.ts`, `table.ts`), built into this tool's
+page. The watch path doesn't cover them: a change to those alone is on the ticket from this tool's next change on.
 
 The `Content-Security-Policy` header in `src/server/worker.ts` lets a page run its own files and
 Cloudflare's visitor statistics (Steve asked for them on 2026-11-13), and send the site's own counter to

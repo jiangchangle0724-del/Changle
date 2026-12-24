@@ -56,3 +56,25 @@ export function phoneKey(): string {
   write(globalThis.localStorage, KEY, memoryKey);
   return memoryKey;
 }
+
+const LAST = "lazysusan.lastRoom";
+/** The table this phone sat at last and never left on purpose, for as long as an evening lasts. */
+const EVENING_MS = 5 * 3600_000;
+export function lastRoom(now = Date.now()) {
+  const [code, at] = (read(globalThis.localStorage, LAST) ?? "").split(" ");
+  return now - Number(at) < EVENING_MS ? code : "";
+}
+export const saveLastRoom = (code: string | null) => write(globalThis.localStorage, LAST, code && `${code} ${Date.now()}`);
+
+const SHOWN = "changle.screen.table";
+/**
+ * The DJ table this browser was the big screen of, and how long ago, for as long as an evening lasts: its
+ * page closed in the middle of a night and opened again at changle.ca/dj goes back to it (TvApp.tsx). Kept
+ * while it's on the screen; let go of when the night's over, or this screen is taken off it on purpose.
+ */
+export function lastShown(now = Date.now()): { code: string; ago: number } | null {
+  const [code, at] = (read(globalThis.localStorage, SHOWN) ?? "").split(" ");
+  const ago = now - Number(at);
+  return code && ago >= 0 && ago < EVENING_MS ? { code, ago } : null;
+}
+export const saveShown = (code: string | null) => write(globalThis.localStorage, SHOWN, code && `${code} ${Date.now()}`);

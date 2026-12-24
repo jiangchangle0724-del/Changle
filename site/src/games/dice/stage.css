@@ -1,0 +1,311 @@
+/*
+ * 七八九 · the table (dice/Stage.tsx): the box the picture is framed in, the picture itself behind the
+ * whole screen, the still one that is there first, and the place the finger takes the dice from.
+ */
+.dc-box {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 150px;
+}
+/* what stands on the picture, sized by the box. (Never on the box itself: Safari before 18.4 and Chrome
+   before 129 hold a fixed child inside a size container, and the picture is one) */
+.dc-front {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  pointer-events: none;
+}
+/* behind everything on the page, in front of the room's light */
+.dc-sky {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background: radial-gradient(120% 60% at 50% 22%, color-mix(in oklab, var(--gel-violet) 26%, var(--night)) 0%, var(--night) 72%);
+}
+.dc-sky canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.5s var(--ease-out);
+}
+.dc-box[data-deep] .dc-sky canvas {
+  opacity: 1;
+}
+
+/* what is read lies on the night: the picture darkens under the bar and the names, more while the glass
+   stands behind them, and towards the foot of the screen */
+.dc-sky::before,
+.dc-sky::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  height: calc(var(--safe-top) + 210px);
+  background: linear-gradient(to bottom, color-mix(in oklab, var(--night) 90%, transparent) 26%, color-mix(in oklab, var(--night) 62%, transparent) 62%, transparent);
+  opacity: 0.42;
+  transition: opacity var(--dur-emphasis);
+}
+.dc-sky::after {
+  inset: auto 0 0;
+  height: 46%;
+  background: linear-gradient(to top, color-mix(in oklab, var(--night) 86%, transparent) 12%, color-mix(in oklab, var(--night) 48%, transparent) 58%, transparent);
+  opacity: 0.8;
+}
+.dc-box[data-shot="bowl"] .dc-sky::before {
+  opacity: 1;
+}
+.dc-box[data-shot="drink"] .dc-sky::before,
+.dc-box[data-shot="drink"] .dc-sky::after {
+  opacity: 0;
+}
+
+/* the still picture: the same table photographed, the same dice and glass as the rest of the site laid on it */
+.dc-still {
+  position: absolute;
+  width: 0;
+  height: 0;
+  transition: transform var(--dur-emphasis) var(--ease-out);
+}
+.dc-still-table {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -50%);
+  background: url("/art/v1/dice/table.webp") center / 100% 100% no-repeat;
+}
+/* what stands behind the bowl: cut out along its rim */
+.dc-still-behind {
+  position: absolute;
+  left: calc(var(--u) * -3.4);
+  top: calc(var(--u) * -6);
+  width: calc(var(--u) * 6.8);
+  height: calc(var(--u) * 7);
+  -webkit-mask-image: radial-gradient(ellipse calc(var(--u) * 3) calc(var(--u) * 2.01) at 50% calc(var(--u) * 6.93), transparent 99.3%, var(--night) 100%);
+  mask-image: radial-gradient(ellipse calc(var(--u) * 3) calc(var(--u) * 2.01) at 50% calc(var(--u) * 6.93), transparent 99.3%, var(--night) 100%);
+}
+.dc-still-glass {
+  position: absolute;
+  left: 50%;
+  /* (its foot stands on the coaster) */
+  bottom: calc(var(--u) * 1.72);
+  transform: translateX(-50%);
+}
+.dc-still-dice {
+  position: absolute;
+  left: 0;
+  top: calc(var(--u) * 0.73);
+  display: flex;
+  gap: calc(var(--u) * 0.42);
+  transform: translate(-50%, -50%);
+  transition:
+    transform var(--dur-enter) var(--ease-out),
+    opacity var(--dur-enter);
+}
+.dc-still-dice > :first-child {
+  transform: translateY(calc(var(--u) * -0.19)) rotate(-7deg);
+}
+.dc-still-dice > :last-child {
+  transform: translateY(calc(var(--u) * 0.22)) rotate(9deg);
+}
+/* (the pictures have room round them: Dice.css) */
+.dc-still-die {
+  width: calc(var(--u) * 1.863);
+  height: calc(var(--u) * 1.863);
+  margin: calc(var(--u) * -0.2565);
+}
+.dc-still-dice.is-rolling .dc-still-die {
+  animation: dc-still-roll 0.36s linear infinite;
+}
+@keyframes dc-still-roll {
+  to {
+    rotate: 1turn;
+  }
+}
+.dc-still-dice.is-held {
+  transform: translate(-50%, -110%) scale(1.12);
+}
+.dc-still-sweets {
+  position: absolute;
+  left: 22%;
+  right: 22%;
+  bottom: 14%;
+  display: flex;
+  flex-wrap: wrap-reverse;
+  justify-content: center;
+}
+.dc-still-sweets i {
+  width: 48%;
+  aspect-ratio: 1;
+  margin: -2% 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, var(--moon) 0 8%, transparent 30%), var(--c);
+}
+.dc-still-sweets i:nth-child(1) {
+  --c: var(--gel-pink);
+}
+.dc-still-sweets i:nth-child(2) {
+  --c: var(--gel-honey);
+}
+.dc-still-sweets i:nth-child(3) {
+  --c: var(--gel-aqua);
+}
+.dc-still-sweets i:nth-child(4) {
+  --c: var(--gel-violet);
+}
+.dc-still-sweets i:nth-child(5) {
+  --c: var(--gel-lime);
+}
+.dc-still-sweets i:nth-child(6) {
+  --c: var(--gel-tangerine);
+}
+/* the phone is the glass: beer up to as much as there is, a head on it; level, however the phone is held
+   (its top edge is the surface, turned about the middle of the screen and moved to where it lies: Stage.tsx) */
+.dc-still-beer {
+  --roll: 0deg;
+  --line: 0px;
+  position: absolute;
+  left: calc(50% - 150vmax);
+  top: 50%;
+  width: 300vmax;
+  height: 200vmax;
+  transform: rotate(var(--roll)) translateY(var(--line));
+  transform-origin: 50% 0;
+  background:
+    radial-gradient(circle at 24% 60%, color-mix(in oklab, var(--gel-honey) 60%, transparent) 0 3px, transparent 4px) 0 0 / 180px 210px,
+    radial-gradient(circle at 70% 38%, color-mix(in oklab, var(--gel-honey) 60%, transparent) 0 4px, transparent 5px) 0 0 / 240px 260px,
+    radial-gradient(circle at 84% 78%, color-mix(in oklab, var(--gel-honey) 60%, transparent) 0 3px, transparent 4px) 0 0 / 150px 330px,
+    linear-gradient(to bottom, var(--gel-amber), var(--gel-tangerine) 40vmax, color-mix(in oklab, var(--gel-tangerine) 46%, var(--night)) 90vmax);
+  border-top: clamp(26px, 5vh, 44px) solid color-mix(in oklab, var(--gel-honey) 22%, var(--moon));
+  opacity: 0;
+  transition: opacity var(--dur-emphasis);
+}
+/* (its top is round bubbles, not a ruled line) */
+.dc-still-beer::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 100%;
+  height: 20px;
+  margin-bottom: calc(clamp(26px, 5vh, 44px) - 2px);
+  --cream: color-mix(in oklab, var(--gel-honey) 22%, var(--moon));
+  background:
+    radial-gradient(circle at 50% 100%, var(--cream) 16px, transparent 17px) 0 100% / 44px 40px repeat-x,
+    radial-gradient(circle at 50% 100%, var(--cream) 10px, transparent 11px) 9px 100% / 27px 40px repeat-x;
+}
+.dc-box[data-shot="drink"]:not([data-deep]) .dc-still-beer {
+  opacity: 1;
+}
+.dc-box[data-shot="bowl"] .dc-still {
+  transform: translateY(calc(var(--u) * -0.7)) scale(1.06);
+}
+.dc-box[data-shot="glass"] .dc-still {
+  transform: translateY(calc(var(--u) * 3.6)) scale(1.5);
+}
+/* (under the words of the stamp) */
+.dc-box[data-shot="taken"] .dc-still {
+  transform: translateY(calc(var(--u) * 5)) scale(1.35);
+}
+.dc-box[data-shot="glass"] .dc-still-dice {
+  opacity: 0.25;
+}
+
+/* what is still in the glass, written across it while somebody drinks: it stays level when the phone is tipped */
+.dc-left {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  margin: auto;
+  width: max-content;
+  max-width: 94%;
+  height: max-content;
+  color: var(--moon);
+  text-shadow:
+    0 0 3px var(--night),
+    0 2px 6px var(--night),
+    0 0 26px color-mix(in oklab, var(--night) 72%, transparent);
+  opacity: 0;
+  transition: opacity var(--dur-enter);
+}
+.dc-left[data-on] {
+  opacity: 1;
+}
+/* (somebody else's glass, tipping in front of everyone: it is written under it; on the big screen beside it) */
+.dc-left[data-aside] {
+  translate: 0 25dvh;
+}
+@media (orientation: landscape) {
+  .dc-left[data-aside] {
+    translate: 26dvw 0;
+  }
+}
+.dc-left > span {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+.dc-left em {
+  max-width: 100%;
+  overflow: hidden;
+  font: 800 var(--text-2xl) / 1.25 var(--font-display);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dc-left b {
+  min-width: 0.7em;
+  font: 800 clamp(8rem, 44vw, 13rem) / 0.9 var(--font-display);
+  letter-spacing: -0.05em;
+  text-align: center;
+  animation: dc-left-in var(--dur-emphasis) var(--ease-pop) both;
+}
+.dc-left small {
+  font-size: var(--text-xl);
+  font-weight: 800;
+}
+.dc-left small:empty {
+  display: none;
+}
+.dc-left strong {
+  font: 800 clamp(3rem, 15vw, 5rem) / 1 var(--font-display);
+  letter-spacing: -0.02em;
+  animation: dc-left-in var(--dur-emphasis) var(--ease-pop) both;
+}
+@keyframes dc-left-in {
+  from {
+    transform: scale(1.35);
+    opacity: 0.2;
+  }
+}
+
+/* the finger: the dice while they may be thrown, the bottle while it may be held */
+.dc-grip {
+  position: absolute;
+  inset: 0 calc(-1 * var(--gutter));
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.dc-grip:is(.is-dice, .is-press) {
+  touch-action: none;
+  cursor: grab;
+}
+.dc-grip.is-dice:active {
+  cursor: grabbing;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dc-still,
+  .dc-still-dice {
+    transition: none;
+  }
+  .dc-still-dice.is-rolling .dc-still-die,
+  .dc-left :is(b, strong) {
+    animation: none;
+  }
+}

@@ -306,7 +306,13 @@
 .uc-card-word strong {
   font-size: min(3.5rem, calc(var(--card) * 0.746 * 0.78 / var(--ems, 3)));
   line-height: 1.12;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   text-wrap: balance;
+}
+/* it breaks where fit.ts says, and nowhere else */
+.uc-cut {
+  word-break: keep-all;
 }
 .uc-card-word em {
   font-style: normal;
@@ -314,7 +320,8 @@
   font-weight: 600;
   color: var(--ink-soft);
 }
-.uc-card-word span {
+.uc-card-word > span {
+  white-space: pre-line;
   font-size: var(--text-sm);
   font-weight: 600;
   line-height: 1.4;
@@ -455,6 +462,60 @@
 .uc-paper.is-uc small {
   color: var(--ink-red);
 }
+/* 自己出题: the same two cards, with the word still to be written on them */
+.uc-write {
+  gap: 0;
+  cursor: text;
+}
+.uc-write-in {
+  display: grid;
+  align-content: center;
+  width: 100%;
+  min-height: 44px;
+}
+.uc-write-in::after,
+.uc-write textarea {
+  grid-area: 1 / 1;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  /* as big as the word will be on the cards; under 16px an iPhone would zoom the page to type */
+  font: 800 var(--text-xl) / 1.2 var(--font-display);
+  font-size: max(16px, min(var(--text-xl), calc(100cqi / var(--ems, 3))));
+  text-align: center;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.uc-write-in::after {
+  content: attr(data-text) " ";
+  visibility: hidden;
+}
+.uc-write textarea {
+  height: 100%;
+  overflow: hidden;
+  resize: none;
+  background: none;
+  color: var(--night);
+}
+.uc-write textarea:focus-visible {
+  outline: none;
+}
+.uc-write textarea::placeholder {
+  color: color-mix(in oklab, var(--ink-soft) 62%, var(--paper));
+}
+.uc-write:focus-within {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--gold) 45%, transparent);
+}
+
+/* ---------- where the words come from, on the table from the second game on ---------- */
+.uc-packs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
 .uc-confetti {
   position: absolute;
   inset: 0;
@@ -469,6 +530,11 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: 0 var(--space-2);
+}
+
+/* 换个游戏, in its sheet */
+.uc-next {
+  padding-bottom: var(--space-3);
 }
 
 /* a quiet way out of the main road: 忘词了, 换一组 */
@@ -521,6 +587,10 @@
   }
   .uc-words {
     margin-block: auto !important;
+  }
+  /* close up, somebody may be standing behind the buttons */
+  .screen:has(.uc-fill) :is(.game-actions, .uc-buttons) > .btn-ghost {
+    background: color-mix(in oklab, var(--color-bg) 72%, transparent);
   }
   .uc-card {
     --card: clamp(150px, 48vh, 220px);

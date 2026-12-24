@@ -2,7 +2,8 @@
 // and half as large again: nothing wider than the phone, every button a thumb's size, no word
 // running out of its column. And WeChat's old browser, which won't let a page copy.
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { WECHAT, act, ahead, closePhones, closeSheet, done, edit, fits, on, open, plan, sheet, slot, thumbs, type Plan } from "./helpers";
+import { placesAt } from "../../src/engine";
+import { WECHAT, act, ahead, closePhones, closeSheet, day, done, edit, fits, on, open, plan, sheet, slot, thumbs, type Plan } from "./helpers";
 
 test.afterEach(async ({ browser }) => {
   await closePhones(browser);
@@ -25,7 +26,7 @@ async function uncrowded(page: Page) {
       if (is.width > room.width + 1.5) out.push(`${words.className || words.tagName} "${words.textContent}": ${Math.round(is.width)} > ${Math.round(room.width)}`);
     }
     // what's written on the ticket stays on it, the huge date too
-    for (const words of document.querySelectorAll<HTMLElement>(".ticket-card h1, .ticket-num, .ticket-side > *, .ticket-hours, .ticket-who > span, .starts-q")) {
+    for (const words of document.querySelectorAll<HTMLElement>(".ticket-card h1, .ticket-num, .ticket-side > *, .ticket-hours, .ticket-card .places li > *, .ticket-who > span, .starts-q")) {
       const range = document.createRange();
       range.selectNodeContents(words);
       const [is, card] = [range.getBoundingClientRect(), words.closest(".ticket-card")!.getBoundingClientRect()];
@@ -78,6 +79,13 @@ for (const viewport of [
         await expect(sheet(guest)).toBeVisible();
         await look(guest);
         await guest.context().close();
+        // a guest who's done: what happens next, and telling the group, its button in sight however long the words
+        const told = await phoneOf(browser, p, NAMES[1], { viewport, locale }, text);
+        await look(told);
+        await done(told).click();
+        await expect(sheet(told).locator(".sheet-foot .btn")).toBeInViewport({ ratio: 1 });
+        await look(told);
+        await told.context().close();
         // the host: everyone's table and times, the tools, passing it on, a time, the ticket
         const host = await phoneOf(browser, p, "host", { viewport, locale }, text);
         await look(host);
@@ -86,7 +94,7 @@ for (const viewport of [
         await done(host).click();
         for (const open of [
           () => host.getByRole("button", { name: zh ? "管理" : "Manage", exact: true }).click(),
-          () => host.getByRole("button", { name: zh ? "发给朋友" : "Send to friends" }).last().click(),
+          () => host.getByRole("button", { name: zh ? "发到群里" : "Tell the group" }).click(),
           () => host.locator(".person").nth(2).click(),
           () => host.locator(".grid-all .cell[data-best]").click(),
         ]) {
@@ -112,6 +120,60 @@ for (const viewport of [
         await look(late);
       });
 
+// "Today" is the longest word over a column, and only there on the day itself.
+test("today's name stays in its column on every phone, in large text too", async ({ browser, request }) => {
+  const p = await plan(request, TITLE, { days: [day(0), ...ahead(6)], people: { 佳佳: on(days, "eve:1") } });
+  for (const width of [320, 360, 390, 430])
+    for (const locale of ["zh-CN", "en-CA"])
+      for (const text of ["100%", "150%"]) {
+        const page = await phoneOf(browser, p, undefined, { viewport: { width, height: 664 }, locale }, text);
+        await expect(page.locator(".grid-day[data-today] small")).toHaveText(locale === "zh-CN" ? "今天" : "Today");
+        await uncrowded(page);
+        await page.context().close();
+      }
+});
+
+// A call between places has the most to say: hours to the quarter and a new day halfway down beside
+// the grid, whose clock it is over it, and every place's own time on the ticket.
+const PLACES = ["vancouver", "sanfrancisco", "mexicocity", "saopaulo", "toronto", "halifax", "winnipeg"];
+for (const locale of ["zh-CN", "en-CA"])
+  for (const text of ["100%", "150%"])
+    test(`a call between seven places, on a small phone in Nepal, ${locale.slice(0, 2)}, text at ${text}: every screen fits`, async ({ browser, request }) => {
+      test.slow();
+      const zh = locale === "zh-CN";
+      const options = { viewport: { width: 320, height: 568 }, locale, timezoneId: "Asia/Kathmandu" };
+      const p = await plan(request, TITLE, { days: ahead(6), places: PLACES, people: everyone, host: NAMES[0] });
+      const guest = await phoneOf(browser, p, undefined, options, text);
+      await look(guest);
+      await guest.locator(".grid-fill .cell").nth(8).click();
+      await guest.locator(".foot-link").click();
+      await look(guest);
+      await closeSheet(guest);
+      await guest.locator(".whose").click();
+      await look(guest);
+      await guest.context().close();
+      const host = await phoneOf(browser, p, "host", options, text);
+      await look(host);
+      for (const open of [
+        () => host.getByRole("button", { name: zh ? "管理" : "Manage", exact: true }).click(),
+        () => host.locator(".person").nth(2).click(),
+        () => host.locator(".grid-all .cell[data-best]").click(),
+      ]) {
+        await open();
+        await expect(sheet(host)).toBeVisible();
+        await look(host);
+        await closeSheet(host);
+      }
+      await act(request, p, { do: "settle", slot: `${days[1]}:afternoon`, from: 870, to: 1050 });
+      await expect(host.locator(".ticket")).toBeVisible();
+      // (whose clocks read the same share a line: Toronto and Winnipeg in winter, others in summer)
+      await expect(host.locator(".places li")).toHaveCount(placesAt({ grain: "periods", places: PLACES }, "en", days[1], "afternoon", 870, 1050).length);
+      await look(host);
+      await act(request, p, { do: "starts", times: [870, 885, 900, 930] });
+      await expect(host.locator(".starts-times button")).toHaveCount(4);
+      await look(host);
+    });
+
 for (const locale of ["zh-CN", "en-CA"])
   test(`the home page fits every size, ${locale.slice(0, 2)}`, async ({ browser }) => {
     for (const viewport of [
@@ -131,6 +193,29 @@ for (const locale of ["zh-CN", "en-CA"])
     }
   });
 
+for (const locale of ["zh-CN", "en-CA"])
+  test(`which days are asked about is over the button at once, on a small phone too, ${locale.slice(0, 2)}`, async ({ browser }) => {
+    for (const who of ["new", "been here", "from the world clock"])
+      for (const viewport of [
+        { width: 375, height: 553 },
+        { width: 320, height: 568 },
+      ]) {
+        const been = who === "been here";
+        // (someone new is told how it goes in one line, and at 320 wide that has the place)
+        if (who === "new" && viewport.width === 320) continue;
+        const page = await (await browser.newContext({ viewport, locale })).newPage();
+        if (been) await page.addInitScript(() => localStorage.setItem("when.recent", JSON.stringify([{ code: "zzzzzzzz", title: "周末火锅", mine: true, at: Date.now(), settled: "2026-12-26", seat: false }])));
+        await page.goto(who === "from the world clock" ? "/when/?c=vancouver,china,toronto" : "/when");
+        await expect(page.locator(".mine a")).toHaveCount(been ? 1 : 0);
+        const button = (await page.locator(who === "from the world clock" ? ".home-places" : ".home-go .btn").boundingBox())!.y;
+        for (const pick of await page.locator(".pick").all()) {
+          const box = (await pick.boundingBox())!;
+          expect(box.y + box.height, `${viewport.width} × ${viewport.height}, ${who}`).toBeLessThanOrEqual(button);
+        }
+        await page.context().close();
+      }
+  });
+
 for (const manual of [false, true])
   test(`WeChat without a clipboard: ${manual ? "a field holds the words and the link, to press and copy" : "the old way of copying works, or the field is there"}`, async ({ browser, request }) => {
     const p = await plan(request, "周末火锅", { days, people: { Steve: on(days, "eve:1"), 阿May: on(days, "eve:1") }, host: "Steve" });
@@ -140,7 +225,7 @@ for (const manual of [false, true])
       if (forceManual) document.execCommand = () => false;
     }, manual);
     await page.reload();
-    await page.getByRole("button", { name: "发给朋友" }).last().click();
+    await page.getByRole("button", { name: "发到群里" }).click();
     await sheet(page).getByRole("button", { name: "复制，发到群里" }).click();
     const field = sheet(page).locator(".copy-manual textarea");
     const copied = sheet(page).getByRole("button", { name: "好了，去群里粘贴" });

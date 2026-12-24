@@ -48,22 +48,22 @@ export interface Ev {
   q?: string;
 }
 
-/** The two weeks as the phone gets them. */
+/** The two weeks as the phone gets them: the list's edition in its language (src/edition.ts), and the weather. */
 export interface Deck {
   /** The list's own time: a newer one means a newer list. */
   at: string;
+  /** The first and the last day published. */
   from: string;
   to: string;
   days: Record<string, Sky>;
   evs: Ev[];
 }
 
-/** A day's weather: its kind, the lowest and highest °C, the likeliest rain in %. */
+/** A day's weather: its kind, the lowest and highest °C. */
 export interface Sky {
   k: string;
   lo: number;
   hi: number;
-  r: number | null;
 }
 
 export const dayOf = (iso: string): string => iso.slice(0, 10);

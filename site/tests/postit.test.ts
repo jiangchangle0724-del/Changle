@@ -7,13 +7,28 @@
  *  2. What comes up (words.ts): nothing twice until the deck has run out, then what was seen
  *     longest ago; family mode leaves out the grown-up decks and words; a holiday's deck comes
  *     first while it lasts.
- *  3. The marker pen (scripts/marker_font.py) has every character the decks write.
+ *  3. The marker pen (scripts/marker_font.py) has every character the decks and the question cards write.
+ *  4. A note drawn with a finger (scribble.ts) comes out the other end as it went in, near enough, in
+ *     few enough characters.
+ *  5. A turn's film (film.ts): its own time stops while the turn is paused, every word is on it from
+ *     when it came up to when it went, and the picture is turned once, not twice. A phone that says it
+ *     can record and gives nothing is found out before the turn. The microphone stays open while it
+ *     films (lib/audio/core.ts).
+ *  6. A pad people write themselves (own.ts): a pasted list comes apart, a deck comes out of its link as
+ *     it went in and nothing else does, a friend's stays face down until it is read, and a long phrase
+ *     breaks between its words (paper/pieces.ts).
  */
 import { readFileSync } from "node:fs";
 import { decksFor, HEADS_DECKS, inSeason, MARKED, NOTES, wordsOf } from "../src/data/postit";
+import { QUESTIONS } from "../src/data/postitQuestions";
+import { setRecording, unlockAudio } from "../src/lib/audio/core";
+import { FilmClock, filmTypes, Script, turnOf, whatRecords } from "../src/party/postit/film";
 import { Head, type Go } from "../src/party/postit/head";
 import { padOf } from "../src/party/postit/art";
+import { asDeck, blank, giftIn, hasIt, OWN, packDeck, read, unpackDeck, withWords, wordsIn, type OwnDeck } from "../src/party/postit/own";
+import { pieces } from "../src/party/postit/paper/pieces";
 import { freshIn, pileOf } from "../src/party/postit/words";
+import { hasMark, pack, PACK_MAX, path, unpack, type Stroke } from "../src/party/postit/scribble";
 
 let failed = 0;
 function ok(cond: unknown, msg: string) {
@@ -129,9 +144,146 @@ function play(head: Head, poses: [number, number, number, number][], shake = 0.6
   const has = new Set<number>();
   for (const [, a, b] of css.matchAll(/U\+([0-9a-f]+)(?:-([0-9a-f]+))?/g)) for (let c = parseInt(a, 16); c <= parseInt(b ?? a, 16); c++) has.add(c);
   const missing = new Set<string>();
-  const words = [...HEADS_DECKS.flatMap((d) => [d.name, ...d.words]), ...NOTES.map((n) => n.t)];
+  const words = [...HEADS_DECKS.flatMap((d) => [d.name, ...d.words]), ...NOTES.map((n) => n.t), ...QUESTIONS.map((x) => x.t)];
   for (const w of words) for (const c of w.zh + w.en) if (!has.has(c.codePointAt(0)!)) missing.add(c);
-  ok(missing.size === 0, `the marker pen has every character the decks write (run scripts/marker_font.py: ${[...missing].join("")})`);
+  ok(missing.size === 0, `the marker pen has every character the decks and the question cards write (run scripts/marker_font.py: ${[...missing].join("")})`);
+}
+
+{
+  // two loops and a dash, at a finger's pace
+  const loop = (cx: number, cy: number, r: number, turns: number): Stroke => Array.from({ length: 90 }, (_, i) => [cx + r * Math.cos((i / 89) * turns * 2 * Math.PI) + i, cy + r * Math.sin((i / 89) * turns * 2 * Math.PI)]);
+  const drawn: Stroke[] = [loop(300, 400, 180, 1), loop(650, 420, 120, 2), [[100, 800], [500, 803], [900, 800]], [[500, 100]]];
+  const line = pack(drawn);
+  const back = unpack(line);
+  ok(/^[\w~.-]+$/.test(line) && line.length < 700, `plain characters, and few of them (${line.length})`);
+  ok(back.length === 4 && back[3].length === 1, "every stroke, and a dot is a dot");
+  // every point drawn is close to the line that came out
+  const near = ([x, y]: [number, number], s: Stroke) => Math.min(...s.slice(1).map((b, i) => {
+    const a = s[i];
+    const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+    return Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy);
+  }), s.length === 1 ? Math.hypot(x - s[0][0], y - s[0][1]) : Infinity);
+  const worst = Math.max(...drawn.flatMap((s, i) => s.map((p) => near(p, back[i]))));
+  ok(worst < 4, `nowhere more than a hair off (${worst.toFixed(1)} of 1000)`);
+  const mess: Stroke[] = Array.from({ length: 60 }, (_, k) => Array.from({ length: 200 }, (_, i): [number, number] => [500 + 480 * Math.sin(i * 1.7 + k), 500 + 480 * Math.cos(i * 2.3 + k * 3)]));
+  ok(pack(mess).length <= PACK_MAX && pack(mess).length > 0, "a scribbled-over note still fits");
+  ok(unpack("").length === 0 && unpack("A.~~~.????").every((s) => s.every(([x, y]) => x >= 0 && x <= 1000 && y >= 0 && y <= 1000)), "nonsense is nothing, or stays on the note");
+  ok(hasMark(drawn) && !hasMark([[[5, 5]]]) && !hasMark([]), "a stray touch is not a drawing");
+  ok(path([[1, 1]]).startsWith("M1 1l") && !path(loop(5, 5, 3, 1)).includes("NaN"), "and it draws");
+}
+
+{
+  const clock = new FilmClock();
+  ok(clock.at(500) === 0, "nothing has been filmed before the camera runs");
+  clock.start(1000);
+  clock.start(1200);
+  ok(clock.at(1500) === 500, "started once, however often it is said");
+  clock.stop(2000);
+  ok(clock.at(9000) === 1000, "a pause isn't in the film");
+  clock.start(9000);
+  clock.stop(9400);
+  clock.stop(9900);
+  ok(clock.at(20000) === 1400, "and what comes after it follows straight on");
+
+  const w = HEADS_DECKS[0].words;
+  const script = new Script();
+  script.word(w[0], -30);
+  script.answer(true, 2000);
+  script.word(w[1], 2000);
+  script.answer(false, 3500);
+  script.word(w[2], 3500);
+  script.end(null, 6000);
+  script.answer(true, 6400);
+  ok(script.shots.map((s) => `${s.from}-${s.to} ${s.ok}`).join() === "0-2000 true,2000-3500 false,3500-6000 null", "every word from when it came up to when it went, and the last one still up at the gong");
+  const late = new Script();
+  late.word(w[0], 0);
+  late.word(w[1], 900);
+  ok(late.shots[0].to === 900 && late.shots[0].ok === null, "a word nobody answered ends where the next begins");
+
+  ok(turnOf(90, { w: 720, h: 1280 }) === 90 && turnOf(-90, { w: 720, h: 1280 }) === -90, "a phone on its side, its picture lying down: turned like the words");
+  ok(turnOf(90, { w: 1280, h: 720 }) === 0, "stood up by the browser already: left alone");
+  ok(turnOf(0, { w: 1280, h: 720 }) === 0 && turnOf(180, { w: 720, h: 1280 }) === 180, "a laptop's, and one held upside down");
+
+  // a recorder that takes every kind of film, and has pictures only for the ones in `real`
+  let real: string[] = [];
+  const asked: string[] = [];
+  class Recorder {
+    static isTypeSupported = (t: string) => t.startsWith("video/mp4");
+    state = "inactive";
+    ondataavailable = (_: { data: { size: number } }) => {};
+    onstop = () => {};
+    constructor(_: unknown, private readonly o: { mimeType: string }) {
+      asked.push(o.mimeType);
+    }
+    start() {
+      this.state = "recording";
+      this.ondataavailable({ data: { size: 1219 } });
+      if (real.includes(this.o.mimeType)) setTimeout(() => this.ondataavailable({ data: { size: 60_000 } }), 5);
+    }
+    stop() {
+      this.state = "inactive";
+      this.ondataavailable({ data: { size: 0 } });
+      this.onstop();
+    }
+  }
+  Object.assign(globalThis, { MediaRecorder: Recorder });
+  const [best, next] = filmTypes();
+  ok(/avc1\.42E028/.test(best) && filmTypes().every((t) => !/42E01E/.test(t)), "720p is asked for in a level that holds it");
+  real = [best, next];
+  ok((await whatRecords({} as MediaStream, 60)) === best && asked.length === 1, "what works is kept, and nothing else is tried");
+  real = [next];
+  ok((await whatRecords({} as MediaStream, 60)) === next, "one that gives nothing but a header is passed over");
+  real = [];
+  ok((await whatRecords({} as MediaStream, 60)) === best, "and if none does, the best may yet");
+
+  const audioSession = { type: "auto" };
+  Object.defineProperty(navigator, "audioSession", { value: audioSession, configurable: true });
+  setRecording(true);
+  const open = audioSession.type;
+  unlockAudio();
+  ok(open === "play-and-record" && audioSession.type === open, "an iPhone lets the microphone open, and a tap for sound doesn't cut it off");
+  setRecording(false);
+  ok(audioSession.type === "playback", "and it plays past the silent switch again after");
+}
+
+{
+  const list = wordsIn("1. 老王的假发\n2、楼下奶茶店\n- 阿May的狗\n3.14\n\n  New   York \t老王的假发, new york；KTV｜包厢");
+  ok(list.join("|") === "老王的假发|楼下奶茶店|阿May的狗|3.14|New York|KTV|包厢", `a pasted list comes apart: no numbers, no dashes, nothing twice (${list.join("|")})`);
+  ok(wordsIn("老王 小李 小张").length === 3 && wordsIn("New York City").length === 1 && wordsIn("周杰伦 演唱会").length === 1, "names in a row are a list, a phrase is not");
+  ok(wordsIn("a\u202eb\u0007c\u200b") [0] === "a b c" && wordsIn("好".repeat(80))[0].length === OWN.chars, "nothing hidden in it, and none longer than a note takes");
+  ok(wordsIn("Mia", ["mia"]).length === 0, "what is up already isn't put up again");
+
+  const zh = { name: "我们公司", words: ["老王的假发", "去年圣诞节那次唱歌", "🎂 生日蛋糕", "iPhone 充电线", "Karaoke"] };
+  const en = { name: "", words: ["Dave's wig", "That ski trip", "IKEA meatballs"] };
+  const round = [zh, en].every((d) => JSON.stringify(unpackDeck(packDeck(d))) === JSON.stringify(d));
+  ok(round && packDeck(zh)[0] === "w" && packDeck(en)[0] === "u" && /^[A-Za-z0-9_-]+$/.test(packDeck(zh)), "a deck comes out of its link as it went in, Chinese in two bytes each");
+  const most = { name: "满", words: Array.from({ length: OWN.words }, (_, i) => `第${i}个很长很长的词`) };
+  ok(packDeck(most).length < 4000 && unpackDeck(packDeck(most))?.words.length === OWN.words, `a full one still fits in a link (${packDeck(most).length} letters)`);
+  // (cut in its very last word, every word is there and nobody could tell)
+  const short = Array.from({ length: packDeck(zh).length - 1 }, (_, i) => packDeck(zh).slice(0, i));
+  ok([...short, "u***", "q" + packDeck(en).slice(1)].every((c) => (unpackDeck(c)?.words.length ?? zh.words.length) === zh.words.length) && giftIn("#pad=wAAA") === "broken" && giftIn("#/g/postit") === null && giftIn("") === null, "a link cut short is said to be, and any other is none of ours");
+  ok(unpackDeck(packDeck({ name: "x".repeat(90), words: Array.from({ length: 400 }, (_, i) => `w${i}`) }))?.words.length === OWN.words, "one somebody made by hand gets no more room than ours");
+
+  const mine: OwnDeck[] = [];
+  for (let i = 0; i < 8; i++) mine.push({ ...blank(mine), words: [`w${i}`] });
+  ok(new Set(mine.slice(0, 6).map((d) => padOf(d.id))).size === 6 && new Set(mine.map((d) => d.id)).size === 8, "each new pad is another colour until they run out");
+  ok(asDeck(mine[0]).group === "own" && wordsOf(asDeck({ ...mine[0], words: ["啤酒"] }), true).length === 1, "and family mode leaves what they wrote themselves alone");
+  ok(hasIt(mine, { words: ["w3"] }) === mine[3] && !hasIt(mine, { words: ["w3", "w4"] }), "the same pad sent twice is known");
+
+  const both = wordsIn("Bubble tea = 奶茶\n老王的假发＝Dave's wig\n奶茶\n1+1=2\nNew York=纽约=NYC");
+  ok(both.join("|") === "奶茶=Bubble tea|老王的假发=Dave's wig|1+1=2|New York=纽约=NYC", `a word in both languages is one word (${both.join("|")})`);
+  const two = asDeck({ ...mine[0], words: both }).words;
+  ok(two[0].zh === "奶茶" && two[0].en === "Bubble tea" && two[2].zh === "1+1=2" && two[2].en === "1+1=2" && JSON.stringify(unpackDeck(packDeck({ name: "", words: both }))?.words) === JSON.stringify(both), "and says each in its own, through a link too");
+
+  const gift: OwnDeck = { ...mine[0], words: both, shut: both };
+  const once = read(gift, ["奶茶", "别的"]);
+  ok(once.shut?.length === 3 && !once.shut.includes(both[0]) && once.words.length === 4 && withWords(once, both.slice(1)).shut?.length === 3 && withWords(once, [both[1]]).shut?.length === 1, "a friend's words lie face down until they are read");
+  ok(!("shut" in read(gift, both)) && !("shut" in withWords(gift, ["新的"])), "and a pad with none left is like any other");
+
+  const cut = (t: string) => pieces(t).map((p) => p.text).join("/");
+  ok(cut("公司年会抽奖") === "公司年会/抽奖" && cut("永远修不好的打印机") === "永远修/不好的/打印机" && cut("《泰坦尼克号》的结尾") === "《泰坦尼克号》的/结尾", `a long one breaks between its words (${cut("公司年会抽奖")}, ${cut("永远修不好的打印机")}, ${cut("《泰坦尼克号》的结尾")})`);
+  ok(cut("老王的假发") === "老王的假发" && cut("New York") === "New/York" && pieces("上次在温哥华岛露营的时候大家一起迷路的那个晚上").length <= 9, "a short one stays whole");
 }
 
 console.log(failed ? `${failed} failure(s)` : "all passed");

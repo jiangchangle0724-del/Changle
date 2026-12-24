@@ -6,8 +6,9 @@ main site's (`site/src/split/`); this Worker answers only `changle.ca/split/api`
 The plan is `docs/split.md`; where it stands and what's next is in `docs/briefs/split.md`.
 **It is live** at `changle.ca/split/api` since 2026-11-13, and the pages at changle.ca/split keep
 their ledgers on it (how a phone talks to it is `site/src/split/net.ts`, and when,
-`site/src/split/syncer.ts`; a signed-in account's ledgers, `site/src/split/syncing.ts`). Since step
-6b the pages sign in to start a ledger.
+`site/src/split/syncer.ts`; a signed-in account's ledgers, `site/src/split/syncing.ts`). Nobody
+needs an account to start a ledger (Steve, 2026-12-22; from step 6c until then the maker had to be
+signed in).
 
 ## How a change goes live
 
@@ -28,6 +29,7 @@ Builds), or a change there will publish the site and leave the server behind.
 | `src/room/protocol.ts` | What the phones and the server say to each other, address by address. |
 | `src/server/worker.ts` | The Worker: routes, the Durable Object that wraps a ledger (`LedgerDO`, SQLite), the one per account (`AccountDO`, SQLite), the daily allowance of new ledgers per network (`GateDO`), and `Internal`, the entrypoint only the rooms server reaches (an account deleted). |
 | `src/server/who.ts` | Whose a sign-in is: asked of the rooms server over the `ROOMS` binding. |
+| `src/server/phone.ts` | A phone nobody is signed in on: the cookie it is known by, and why it has one. |
 | `tests/` | The room and the account (`npm test`), and the server itself on Cloudflare's own runtime (`npm run test:server`, which starts `wrangler dev` with the stand-in rooms server in `tests/rooms`, which knows the sessions in `tests/accounts.ts` and who is friends with whom, is bound back to `Internal` as the real one is, and says an account is deleted the way the real one does; and a bucket kept on disk; an account's room there is `TEST_QUOTA` bytes, small enough to fill). |
 
 What a change does, that it counts once, and what is refused are **not** here: those rules are the
@@ -51,6 +53,13 @@ are: that is what lets a new phone signed in to the account open its ledgers, an
 owner. Only that account's sign-in reads them. No email, no names, no addresses: the account is
 its id at the rooms server. A network's address is kept only as a fingerprint, for two days, to
 count the ledgers it made today.
+
+A phone nobody is signed in on that holds a ledger has a list of the same kind, a spare: Safari
+clears what a page has kept on an iPhone after a week without a visit, keys and all, and a cookie
+the server set is what it leaves alone. The cookie is a random name (`HttpOnly`, sent only to
+`/split/api`), and the list is found by its fingerprint. The page asks for it only when it has
+nothing of its own. A ledger that goes to an account, or that its owner deletes, leaves the spare,
+and a spare nobody comes back for in 400 days is forgotten.
 
 Receipt photos and PDFs go in one R2 bucket, `split-files` (the `FILES` binding), made in the
 dashboard on 2026-11-14: private, no public address, read and written only by this Worker, each
@@ -154,8 +163,8 @@ address), and keeps the answer five minutes under the session's fingerprint. The
 
 ### Reading a receipt
 
-`POST …/ledgers/<id>/files/<file>/read`, signed in, with the key: one of the ledger's photos (or a
-PDF) is sent to Google's Gemini (`src/server/read.ts`), which says what was paid in all, in what
+`POST …/ledgers/<id>/files/<file>/read`, signed in as a member of changle.ca (or its owner), with the
+key: one of the ledger's photos (or a PDF) is sent to Google's Gemini (`src/server/read.ts`), which says what was paid in all, in what
 currency and at which shop, in JSON of a shape it is given. The answer is `{ "read": { "total":
 "42.50", "currency": "CAD", "merchant": "Tim Hortons" } }` (the total as digits with a dot; the
 currency only when it is one a ledger can be in; either of the other two can be null; with the tip,
@@ -173,6 +182,10 @@ person to check; nothing is kept here or by Google beyond the answer.
   Flash-Lite, then 3.5 Flash-Lite if Google no longer serves the first), and counted on a Durable
   Object of its own (`GateDO` "read-budget"); once the month has spent its `READ_BUDGET`, nothing is
   read until the next month (429 `budget`). About half a cent buys ten readings.
+- It is the members' (Steve, 2026-12-22: what an AI does is theirs, `docs/membership.md`): before each
+  one the rooms server is asked (`src/server/member.ts`, its `Member` entrypoint). For anyone else it
+  is 403 `member`, and the phone keeps the photo, says whose the reading is, and has the amount typed;
+  when the rooms server can't say, 503 `down`.
 - 30 a day for one account (429 `limit`).
 - Without the secret `GEMINI_API_KEY` (Steve adds it in Cloudflare) nothing is read (403 `off`),
   and the phone shows nothing of it. Google failing or not answering is 502 `failed`.
@@ -246,6 +259,11 @@ npm test              # the room
 npm run test:server   # the Worker, on this machine
 npm run dev           # http://localhost:8794/split/api, with the stand-in rooms server
 ```
+
+A finger goes through all of it on a real phone's system when a pull request gets a label: `android-split` in Chrome
+on Google's Android emulator (Linux, minutes), `ios-split` in Safari on Apple's iPhone simulator (a Mac, which has to
+be waited for). The run's summary says where every field and button was and whether the finger reached it, and its
+artifact has a picture of every step (`scripts/phones`, `.github/workflows/split-phones.yml`).
 
 `npm run dev` runs the stand-in rooms server beside the Worker (`tests/rooms`), so a sign-in works
 on this machine with the test sessions in `tests/accounts.ts`, and with any session

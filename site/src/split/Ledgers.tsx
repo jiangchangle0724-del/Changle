@@ -1,10 +1,12 @@
 /**
- * changle.ca/split: the ledgers on this phone, and starting a new one. Signed in, the list is the
- * account's ledgers (the ones on this phone kept here only are among them until they reach the
- * account); signed out, the ones kept on this phone only. Starting one (Start.tsx) needs a sign-in.
+ * changle.ca/split: the ledgers on this phone, and starting a new one (Start.tsx), which nobody has
+ * to sign in for. Signed in, the list is the account's ledgers (the ones on this phone kept here
+ * only are among them until they reach the account); signed out, the ones kept on this phone only,
+ * with a line under them on having them everywhere.
  */
 import { CircleAlert, CloudOff, LogIn, Lock, Plus, WifiOff } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useAccount } from "../account/AccountContext";
 import { BiTitle, LangTab } from "../components/TopBar";
 import type { Lang } from "../i18n";
 import { go, navigate } from "../router";
@@ -24,9 +26,9 @@ import { turn } from "./turns";
 import { Invitations, useInvitations } from "./Friends";
 import { Bar, FacePile } from "./parts";
 import { useStartLedger } from "./Start";
-import { isKept, useSaved } from "./store";
+import { everyHeld, isKept, useSaved } from "./store";
 import type { Held } from "./sync";
-import { browse, listed, syncMine, useMine, useSync } from "./syncing";
+import { askAgain, browse, listed, syncMine, useBack, useMine, useSync } from "./syncing";
 import { say, W, type Word } from "./words";
 import { WorldPicture } from "./World";
 import { worldOf } from "./worldname";
@@ -40,13 +42,18 @@ export const tellList = (word: Word) => {
   news = word;
 };
 
+/** So much recorded in this phone's own ledgers, and they are worth having on more than this phone. */
+const WORTH_KEEPING = 3;
+
 // The list remounts on every trip back from a ledger. Only the first visit gets an entrance.
 let arrived = false;
 
 export function Ledgers({ onBack }: { onBack: () => void }) {
   const { lang } = useStore();
   const saved = useSaved();
-  const { account, status, start, sheet } = useStartLedger(lang);
+  const { me: user, status, openSignIn } = useAccount();
+  const account = status === "in" && user ? user.id : null;
+  const { start, sheet } = useStartLedger(lang);
   const toast = useToast();
   // each card says where you stand after what others recorded: the server is asked while the list is up
   useEffect(() => browse(), []);
@@ -56,6 +63,14 @@ export function Ledgers({ onBack }: { onBack: () => void }) {
     news = null;
   }, [toast, lang]);
   const shown = saved.ledgers.flatMap((l, i) => (listed(saved.held[i], account) ? [{ ledger: l, held: saved.held[i] }] : []));
+  // Signed in from the line under the ledgers: once they are the account's, the page says so.
+  const keeping = useRef(false);
+  useEffect(() => {
+    if (!keeping.current || !account) return;
+    keeping.current = false;
+    void syncMine().then(() => everyHeld().some((h) => h.acct === account) && toast(say(lang, "keptAll"), { tone: "success" }));
+  }, [account, toast, lang]);
+  const worthKeeping = status === "out" && shown.reduce((n, s) => n + s.ledger.entries.filter((e) => e.gone === undefined).length, 0) >= WORTH_KEEPING;
   // One clock for all the cards, refreshed on returning to the list after the phone slept.
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -77,8 +92,10 @@ export function Ledgers({ onBack }: { onBack: () => void }) {
   // show at once, and the rest join them as they come.)
   // (while the page is still finding out who is signed in, it may be someone with ledgers: not "none" yet either)
   const mine = useMine();
-  const finding = !shown.length && (status === "loading" || (!!account && (mine.account !== account || mine.state === "looking" || mine.state === "idle")));
-  const unfound = !!account && !shown.length && mine.account === account && mine.state === "failed";
+  // (nobody signed in, on a phone that lost everything it kept, an iPhone after a week away: its own are on their way back)
+  const back = useBack();
+  const finding = !shown.length && (status === "loading" || (account ? mine.account !== account || mine.state === "looking" || mine.state === "idle" : back === "looking"));
+  const unfound = !shown.length && (account ? mine.account === account && mine.state === "failed" : back === "failed");
   const empty = !finding && !unfound && !shown.length && !invitations.waiting.length;
   const kept = isKept();
   const cards = useRef<HTMLUListElement>(null);
@@ -95,6 +112,7 @@ export function Ledgers({ onBack }: { onBack: () => void }) {
     <div className="split-page">
       <Bar
         lang={lang}
+        hall
         onBack={onBack}
         title={<BiTitle name={W.name} size="sm" />}
         right={
@@ -114,7 +132,7 @@ export function Ledgers({ onBack }: { onBack: () => void }) {
           <Skeleton lang={lang} shape="block" slowText={say(lang, "slow")} />
         </div>
       ) : unfound ? (
-        <EmptyState tone="error" icon={WifiOff} title={say(lang, "ledgersUnfound")} body={say(lang, "ledgersUnfoundBody")} action={{ label: say(lang, "ledgersRetry"), onClick: () => void syncMine() }} />
+        <EmptyState tone="error" icon={WifiOff} title={say(lang, "ledgersUnfound")} body={say(lang, "ledgersUnfoundBody")} action={{ label: say(lang, "ledgersRetry"), onClick: () => (account ? void syncMine() : askAgain()) }} />
       ) : shown.length ? (
         <>
           <Together shown={shown.map((s) => s.ledger)} me={saved.me} lang={lang} />
@@ -125,6 +143,22 @@ export function Ledgers({ onBack }: { onBack: () => void }) {
               </li>
             ))}
           </ul>
+          {worthKeeping && (
+            <div className="split-keep">
+              <span>{say(lang, "keepAll")}</span>
+              <Button
+                tone="quiet"
+                size="sm"
+                icon={LogIn}
+                onClick={() => {
+                  keeping.current = true;
+                  openSignIn();
+                }}
+              >
+                {say(lang, "signIn")}
+              </Button>
+            </div>
+          )}
         </>
       ) : (
         empty && <FirstTime lang={lang} />
@@ -135,15 +169,22 @@ export function Ledgers({ onBack }: { onBack: () => void }) {
         </p>
       )}
       <div className={empty ? "split-first-actions" : "split-dock"}>
-        {/* (while the page is still finding out who is signed in, it says what it will do, and does it once it knows) */}
         {/* (one main button: with an invitation waiting, that is its 加入) */}
-        <Button tone={unfound || invitations.waiting.length ? "quiet" : "primary"} size="lg" block icon={account || status === "loading" ? Plus : LogIn} onClick={start}>
-          {say(lang, account || status === "loading" ? "start" : "startSignIn")}
+        <Button tone={unfound || invitations.waiting.length ? "quiet" : "primary"} size="lg" block icon={Plus} onClick={start}>
+          {say(lang, "start")}
         </Button>
         {empty && (
-          <Button tone="quiet" block onClick={() => turn("next", () => go({ kind: "split", id: SAMPLE }), true)}>
-            {say(lang, "trySample")}
-          </Button>
+          <div className={status === "out" ? "split-pair" : undefined}>
+            <Button tone="quiet" block onClick={() => turn("next", () => go({ kind: "split", id: SAMPLE }), true)}>
+              {say(lang, "trySample")}
+            </Button>
+            {/* someone with ledgers already, on a phone that doesn't know them */}
+            {status === "out" && (
+              <Button tone="quiet" block onClick={() => openSignIn()}>
+                {say(lang, "signInMine")}
+              </Button>
+            )}
+          </div>
         )}
       </div>
       {sheet}

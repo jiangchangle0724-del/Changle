@@ -6,8 +6,10 @@
 import type { ShopWord } from "../api";
 import { announcementIn } from "../engine/announce";
 import { bookingPlanIn } from "../engine/booking";
+import { customPlanIn } from "../engine/custom";
 import { lookOf } from "../engine/look";
 import { mealOf } from "../engine/meal";
+import { codesIn } from "../engine/table";
 import { vancouverDay } from "../engine/time";
 import { DETAIL_START, questionsOf, startOf, textsIn, toSay, wantedIn, type ShopText, type WordKind } from "../engine/words";
 import { translateWords } from "./claude";
@@ -33,7 +35,7 @@ async function textsOf(db: D1Database, shopId: string, now: number): Promise<{ n
   const shown = "f.shop_id = ?1 AND f.status != 'draft' AND (f.kind = 'store' OR f.closes_at > ?2)";
   const since = now - OLD_MS;
   const [shops, offers, items, points, rules, notes, reviews, questions, answers] = await db.batch<Row>([
-    db.prepare("SELECT name, COALESCE(NULLIF(category, ''), kind) AS kind, status, tagline, about, contact, pay, permit, look, notice, booking FROM shops WHERE id = ?1").bind(shopId),
+    db.prepare("SELECT name, COALESCE(NULLIF(category, ''), kind) AS kind, status, tagline, about, contact, pay, permit, look, notice, away_say, booking, codes, custom FROM shops WHERE id = ?1").bind(shopId),
     db.prepare(`SELECT kind, title, note, arrived_note FROM offers f WHERE ${shown} ORDER BY created_at DESC LIMIT 60`).bind(shopId, since),
     db.prepare(`SELECT DISTINCT i.section, i.name, i.variant, i.pack, i.meal, i.detail, i.allergens FROM items i JOIN offers f ON f.id = i.offer_id WHERE ${shown} LIMIT ${GOODS_MOST}`).bind(shopId, since),
     db.prepare(`SELECT DISTINCT p.name, p.address, p.hours FROM pickup_points p JOIN offers f ON f.id = p.offer_id WHERE ${shown} LIMIT 100`).bind(shopId, since),
@@ -54,6 +56,7 @@ async function textsOf(db: D1Database, shopId: string, now: number): Promise<{ n
   add("line", shop.tagline);
   add("about", shop.about);
   add("notice", announcementIn(shop.notice)?.text);
+  add("notice", shop.away_say);
   add("open", lookOf(text(shop.look)).hours);
   add("contact", shop.contact);
   add("pay", shop.pay);
@@ -89,6 +92,22 @@ async function textsOf(db: D1Database, shopId: string, now: number): Promise<{ n
     }
     add("address", plan.address);
     add("bookingnote", plan.note);
+  }
+  // (桌码, T91: what its tables may ask for)
+  const codes = codesIn(shop.codes);
+  if (codes?.on) for (const one of codes.menu) add("good", one.name);
+  const makes = customPlanIn(shop.custom);
+  if (makes?.on) {
+    for (const kind of makes.kinds) {
+      add("custom", kind.name);
+      add("customnote", kind.note);
+      for (const ask of kind.asks) {
+        add("customask", ask.name);
+        for (const choice of ask.choices) add("customask", choice.name);
+      }
+    }
+    add("address", makes.address);
+    add("customnote", makes.note);
   }
   for (const row of notes.results) add("coupon", row.note);
   for (const row of reviews.results) {
@@ -210,11 +229,12 @@ export async function wordsOn(db: D1Database, answer: unknown): Promise<Record<s
     .bind(JSON.stringify(texts))
     .all<{ src: string; said: string; own: number; slug: string }>();
   if (!results.length) return null;
-  // (two shops may say the same thing: the one this is about has its say, and between two of them the plain translation)
+  // (two shops may say the same thing: the one this is about has its say, and between two of them, or where it isn't said
+  // whose it is, the plain translation)
   const slugs = slugsIn(answer);
   const best = new Map<string, { said: string; rank: number }>();
   for (const { src, said, own, slug } of results) {
-    const rank = (slugs.has(slug) ? 2 : 0) + (slugs.size > 1 ? 1 - own : own);
+    const rank = (slugs.has(slug) ? 2 : 0) + (slugs.size === 1 ? own : 1 - own);
     if (slugs.size && !slugs.has(slug) && own) continue;
     const had = best.get(src);
     if (said !== src && (!had || rank > had.rank)) best.set(src, { said, rank });

@@ -4,13 +4,14 @@
  */
 import './results.css';
 import { sfx } from '../audio/sfx';
-import { goalText } from '../goal-text';
+import { goalShort } from '../goal-text';
 import { onLang, tr } from '../i18n';
 import type { Look } from '../look';
 import type { Results } from '../net/protocol';
 import type { GameMode } from '../physics/world';
-import { resultsTitle, teamName } from '../results';
+import { resultsTitle, teamName, versus } from '../results';
 import { avatar, h, reducedMotion } from './dom';
+import { localBox } from './frame';
 import { envelope, ingot, star } from './glyphs';
 import { icon, type IconName } from './icons';
 
@@ -25,6 +26,8 @@ export interface ResultsModel {
   people: ResultPerson[];
   /** 高手几秒。 */
   par?: number;
+  /** 一个人闯关：这一局以前自己最快几秒（影子那一次）；头一回到顶没有。 */
+  best?: number;
   /** 关名（「3. 筷子桥」）。 */
   level: string;
   hasNext: boolean;
@@ -44,15 +47,20 @@ export interface ResultsActions {
   rain(): void;
   replay(): void;
   board(): void;
+  /** 晒一下：出一张这一局的图（电视上没有这一项）。 */
+  card?(m: ResultsModel): void;
 }
 export interface ResultsView {
   readonly el: HTMLElement;
   set(m: ResultsModel | null): void;
+  /** 到顶的几个人站在画面的哪一块接着蹦（Stage.podium）；没在结算、背后没有画面、挤得放不下是 null。 */
+  scene(): { left: number; top: number; width: number; height: number } | null;
 }
 
-const time = (s: number): string => (s >= 60 ? `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}` : s.toFixed(1));
+export const time = (s: number): string => (s >= 60 ? `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}` : s.toFixed(1));
 
-export function mountResults(parent: HTMLElement, act: ResultsActions, opts: { tv?: boolean } = {}): ResultsView {
+/** live：背后有没有真画面（电视局的手柄没有）。 */
+export function mountResults(parent: HTMLElement, act: ResultsActions, opts: { tv?: boolean; live?: () => boolean } = {}): ResultsView {
   const el = h('section', { class: opts.tv ? 'results tv' : 'results', id: 'results', hidden: true, aria: { live: 'polite' } });
   parent.append(el);
   let last: ResultsModel | null = null;
@@ -67,8 +75,13 @@ export function mountResults(parent: HTMLElement, act: ResultsActions, opts: { t
     return b;
   };
 
+  /** 空的一块：背后的真画面里，到顶的几个人就在这儿蹦。 */
+  const stage = h('div', { class: 'res-stage', aria: { hidden: 'true' } });
+
   const render = (m: ResultsModel, fresh: boolean): void => {
     const { r } = m;
+    const live = opts.live?.() ?? false;
+    el.classList.toggle('live', live);
     const mode: GameMode = r.mode ?? 'climb';
     const climb = mode === 'climb' || mode === 'team';
     const name = (i: number): string => m.people[i]?.name ?? `P${i + 1}`;
@@ -78,16 +91,20 @@ export function mountResults(parent: HTMLElement, act: ResultsActions, opts: { t
       return p ? avatar(p.look, p.color, px) : h('span');
     };
     const goals = r.goals ?? [];
+    // 电视局的手柄背后没有画面：自己的糯米团在这儿蹦（没赢的站着）
+    const me = m.people.findIndex((p) => p.me);
+    const won = climb || !!r.winners?.includes(me);
+    const p = m.people[me];
+    const mine = !live && p ? h('span', { class: won ? 'res-me won' : 'res-me' }, avatar(p.look, p.color, 128, 'ava', won ? 'cheer' : 'stand')) : null;
     // ---- 上面：星、标题、用时
     const stars = goals.length
       ? h(
-          'div',
-          { class: 'big-stars', role: 'img', label: tr(`${goals.filter((g) => g.ok).length} 颗星，一共 ${goals.length} 颗`, `${goals.filter((g) => g.ok).length} of ${goals.length} stars`) },
-          ...goals.map((g, i) => {
-            const s = h('span', { class: g.ok ? 'bs on' : 'bs', style: `--i:${i}` }, star(g.ok));
-            if (g.fresh) s.append(h('i', { class: 'new', text: tr('新', 'New') }));
-            return s;
-          }),
+          'ul',
+          { class: 'big-stars', id: 'goalList', label: tr(`${goals.filter((g) => g.ok).length} 颗星，一共 ${goals.length} 颗`, `${goals.filter((g) => g.ok).length} of ${goals.length} stars`) },
+          // 每颗星底下写着怎么才有它：没拿到的也知道差在哪
+          ...goals.map((g, i) =>
+            h('li', { class: g.ok ? 'bs on' : 'bs', style: `--i:${i}` }, h('span', { class: 'st' }, star(g.ok), g.fresh ? h('i', { class: 'new', text: tr('新', 'New') }) : null), h('span', { class: 'cap', text: goalShort(g.key, g.target) })),
+          ),
         )
       : null;
     const fast = climb && m.par && r.time <= m.par;
@@ -101,17 +118,19 @@ export function mountResults(parent: HTMLElement, act: ResultsActions, opts: { t
         { class: 'res-time' },
         icon('timer'),
         h('b', { id: 'winTime', text: time(r.time) }),
-        climb && m.par ? h('span', { class: fast ? 'fast' : '', text: fast ? tr(`比高手的 ${m.par} 秒还快！`, `Faster than the pros (${m.par} s)!`) : tr(`高手 ${m.par} 秒`, `Pros: ${m.par} s`) }) : null,
+        climb && m.best !== undefined
+          ? h('span', { class: r.time < m.best ? 'fast' : '', id: 'versus', text: versus(r.time, m.best) })
+          : climb && m.par
+            ? h('span', { class: fast ? 'fast' : '', text: fast ? tr(`比高手的 ${m.par} 秒还快！`, `Faster than the pros (${m.par} s)!`) : tr(`高手 ${m.par} 秒`, `Pros: ${m.par} s`) })
+            : null,
       ),
-      goals.length
-        ? h('ul', { class: 'goal-list', id: 'goalList' }, ...goals.map((g) => h('li', { class: g.ok ? 'ok' : '' }, star(g.ok), goalText(g.key, g.target))))
-        : null,
-      r.envelopes && r.envelopes.of
+      r.envelopes && r.envelopes.got
         ? h('p', { class: 'res-env' }, envelope(true), tr(`这一局捡到 ${r.envelopes.got} / ${r.envelopes.of}`, `${r.envelopes.got} of ${r.envelopes.of} this run`), r.envelopes.fresh ? h('b', { text: tr(`，扭蛋机多了 ${r.envelopes.fresh} 个`, `, ${r.envelopes.fresh} new for the prize machine`) }) : null)
         : null,
       r.escort ? h('p', { class: 'res-env' }, ingot(), tr('大元宝也送到了', 'The big ingot made it too')) : null,
       m.daily ? h('p', { class: 'res-line' }, icon('calendar'), h('span', { id: 'dailyLine', text: m.daily })) : null,
       m.crowd ? h('p', { class: 'res-line' }, icon('eye'), h('span', { id: 'crowdLine', text: m.crowd })) : null,
+      live ? stage : mine,
     );
 
     // ---- 下面：每个人
@@ -147,7 +166,8 @@ export function mountResults(parent: HTMLElement, act: ResultsActions, opts: { t
         : null,
     );
     const nextText = mode === 'rain' ? tr('接着闯关', 'Keep climbing') : mode === 'last' || mode === 'gold' ? tr('换个场地', 'Next arena') : tr('下一关', 'Next level');
-    const againText = climb ? tr('再来一次', 'Play again') : tr('再来一局', 'Rematch');
+    // 568 宽的小手机上英文放不下，换短的（results.css）
+    const again = h('span', { class: 'say', data: { short: tr('再来', 'Again') }, text: climb ? tr('再来一次', 'Play again') : tr('再来一局', 'Rematch') });
     const keys = h(
       'div',
       { class: 'res-keys' },
@@ -156,19 +176,27 @@ export function mountResults(parent: HTMLElement, act: ResultsActions, opts: { t
       h(
         'div',
         { class: 'res-two' },
-        mode === 'rain' ? null : key('againBtn', m.hasNext ? 'key' : 'key sun big', [icon('redo'), againText], act.again),
-        key('lobbyBtn2', 'key', [icon('home'), tr('大厅', 'Lobby')], act.lobby),
+        mode === 'rain' ? null : key('againBtn', m.hasNext ? 'key' : 'key sun big', [icon('redo'), again], act.again),
+        key('lobbyBtn2', 'key', [icon('users'), tr('回房间', 'Room')], act.lobby),
         m.replay ? extra('replayBtn', 'film', tr(`回放：${m.replay.zh}`, `Replay: ${m.replay.en}`), act.replay) : null,
         m.board ? extra('dailyBoardBtn', 'trophy', tr('今日排行', "Today's board"), act.board) : null,
+        act.card ? extra('cardBtn', 'camera', tr('晒一下', 'Show it off'), () => act.card?.(m)) : null,
       ),
     );
     el.classList.toggle('fresh', fresh && !reducedMotion());
+    // 星星一颗颗砸下来，砸一下响一下（和 results.css 的节奏对着）
+    if (fresh) goals.filter((g) => g.ok).forEach((g, k) => setTimeout(() => last && sfx.star(k), reducedMotion() ? 0 : 430 + goals.indexOf(g) * 280));
     el.replaceChildren(h('div', { class: 'res-card' }, h('p', { class: 'res-level', text: m.level }), head, h('div', { class: 'res-right' }, side, keys)));
   };
   onLang(() => last && render(last, false));
 
   return {
     el,
+    scene() {
+      if (el.hidden || !stage.isConnected) return null;
+      const b = localBox(stage);
+      return b.h < 78 || b.w < 120 ? null : { left: b.x, top: b.y, width: b.w, height: b.h };
+    },
     set(m) {
       last = m;
       el.hidden = !m;

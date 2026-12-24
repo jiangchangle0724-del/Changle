@@ -28,42 +28,42 @@ with sync_playwright() as p:
     host, guests, code = T.seat_table(browser, ["Amy", "Ben", "Cat"])
     ben, cat = guests
     everyone = [host, ben, cat]
-    CAST = "这台手机投屏电视"
-    ok(host.get_by_role("button", name=CAST).count() == 0, "the host's own phone has no mirror button (the games wait on the host's buttons)")
-    ok(ben.get_by_role("button", name=CAST).count() == 1 and cat.get_by_role("button", name=CAST).count() == 1, "every guest's lobby has one")
+    CAST = "投到电视"
+
+    def open_tv(pg):
+        pg.get_by_role("button", name=CAST).first.click()
+        pg.wait_for_selector(".cast")
+        pg.wait_for_timeout(500)
+
+    def shut(pg):
+        pg.keyboard.press("Escape")
+        pg.wait_for_timeout(500)
+
+    def phone_of(pg, name):
+        return pg.locator(".cast-phone", has_text=name)
+
+    ok(all(g.locator(".topbar").get_by_role("button", name=CAST).count() == 1 for g in everyone), "every phone's lobby has the TV button at the top")
     shot(ben, "lobby-button")
     # Ben makes his phone the TV
-    ben.get_by_role("button", name=CAST).click()
+    open_tv(ben)
+    ok(ben.locator(".cast-phone").count() == 1, "a guest can only pick their own phone")
+    phone_of(ben, "我的手机").click()
     ok(until(lambda: watching(host, "Ben")), "Ben's seat only watches now")
-    ok(until(lambda: ben.locator(".lobby-cast.is-on").count() == 1), "his lobby says this phone is the TV")
-    ok(ben.get_by_role("button", name="回来玩").count() == 1, "...with the way back to playing")
-    ok(until(lambda: host.locator(".face", has_text="Ben").locator(".face-watch").inner_text() == "投屏"), "on the others' phones his face says 投屏")
+    ok(until(lambda: ben.locator(".watch .tv-lobby").count() == 1), "his phone shows the big screen's lobby")
+    ok(until(lambda: "屏幕" in ben.locator(".watch-note").inner_text()), "...and tells him how to mirror it")
+    ok(ben.locator(".watch-btn.is-main").count() == 1, "...with the way back to playing")
     shot(ben, "casting")
-    shot(host, "lobby-host")
-    # the host makes Cat's phone the TV, from her face
-    host.locator(".face", has_text="Cat").locator(".face-dot").click()
-    sheet_btn = host.get_by_role("button", name="用这台手机投屏电视")
-    ok(until(lambda: sheet_btn.count() == 1, 4000), "the host's tap on a face offers to use that phone as the TV")
-    shot(host, "person-sheet")
-    sheet_btn.click()
+    # the host makes Cat's phone the TV
+    open_tv(host)
+    ok(host.locator(".cast-phone").count() == 3 and phone_of(host, "Ben").get_attribute("aria-pressed") == "true", "the host sees everyone's phone, Ben's on the TV")
+    phone_of(host, "Cat").click()
     ok(until(lambda: watching(host, "Cat")), "Cat's seat only watches now")
-    ok(until(lambda: cat.locator(".lobby-cast.is-on").count() == 1), "her lobby says so")
-    # the same face now offers the way back
-    host.locator(".face", has_text="Cat").locator(".face-dot").click()
-    back_btn = host.get_by_role("button", name="让 TA 回来玩")
-    ok(until(lambda: back_btn.count() == 1, 4000), "...and the face now offers to bring her back")
-    host.keyboard.press("Escape")
-    host.wait_for_timeout(400)
-    # a guest's own phone has no such button on a face (only the host's does)
-    ben.locator(".face", has_text="Cat").locator(".face-dot").click()
-    ben.wait_for_timeout(600)
-    ok(ben.get_by_role("button", name="让 TA 回来玩").count() == 0 and ben.get_by_role("button", name="用这台手机投屏电视").count() == 0, "a guest's tap on a face has no table buttons")
-    ben.keyboard.press("Escape")
-    ben.wait_for_timeout(400)
+    shot(host, "host-picks")
+    shut(host)
+    ok(until(lambda: cat.locator(".watch .tv-lobby").count() == 1), "her phone shows the big screen's lobby")
     # Ben comes back to playing
-    ben.get_by_role("button", name="回来玩").click()
+    ben.locator(".watch-btn.is-main").click()
     ok(until(lambda: not watching(host, "Ben")), "Ben plays again")
-    ok(until(lambda: ben.get_by_role("button", name=CAST).count() == 1), "...and has the mirror button back")
     # a game: Cat's phone, the TV, shows the big screen's view; Amy and Ben play
     T.start_game(host, everyone, "prompts")
     ok(until(lambda: cat.locator(".watch .watch-canvas").count() == 1, 8000), "in the game, the phone that is the TV shows the big screen's view")

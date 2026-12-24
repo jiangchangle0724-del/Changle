@@ -13,8 +13,10 @@ from and on what terms. Update it with every new source. Last checked: 2026-11-0
 | The host's own songs (我的歌) | Files on the host's own computer or phone. Played in the host's own browser; sent from the host's phone to the big screen in pieces through the rooms server, which passes them on and keeps nothing (`shared/dj/songwire.ts`, `worker/index.ts`). | The host's: like playing music from their own phone at their own party. The site never stores, lists or shares them. | Live (from the phone: PR #113) |
 | The song list | Titles, artists and Apple's ids and preview addresses (`site/src/data/songs.ts`). Names and links, no audio. | Facts and links. | Live |
 | The dancers on the floor (and 跟着跳's coach until Nov 14: then a robot made in code, `site/src/party/dj/coach/`, now only where the TV's dancer below can't be shown) | "Robot Expressive" by Tomás Laulhé (Quaternius), modified by Don McCurdy, as in the three.js examples (`site/public/models/robot.glb`, its own dance, wave, punch, jump and other animations; on the floor each player's copy is in their own colour). Not a sound, listed with the booth's other outside pieces. | CC0 1.0 (public domain). | Coach live (PR #129, Nov 5); the floor in its own PR (Nov 11) |
+| 木头人蹦迪's films, and 林波舞's (not a sound, listed with the other outside pieces) | [Mediabunny](https://github.com/Vanilagy/mediabunny) 1.66.8 and, where a browser can't write AAC itself (Safari before iOS 26), its [`@mediabunny/aac-encoder`](https://www.npmjs.com/package/@mediabunny/aac-encoder) 1.66.8 (npm, unmodified): write the pictures drawn on the phone and their sound into an MP4 (`site/src/film/filming.ts`, `site/src/party/limbo/film/film.ts`). Loaded only when somebody asks for a film. | MPL-2.0: used as published, its source is at the link. The encoder carries FFmpeg's AAC encoder, unmodified, under the LGPL (its notices are in the package's `licenses/`). | Live once the film's PR is merged (2026-12-24) |
+| 额头便利贴's kept films (not a sound, listed with the other outside pieces) | [Mediabunny](https://github.com/Vanilagy/mediabunny) 1.66.8 (npm, unmodified): reads the film the phone's own browser recorded and writes it again as an MP4 with the words drawn on it, all on the phone (`site/src/party/postit/keep.ts`). Loaded only when somebody keeps a film. | MPL-2.0: used as published, its source is at the link. | Live once the replay's PR is merged (2026-12-22) |
 | The 3D figure (/me/figure, accounts; not a sound, listed with the other outside pieces) | `site/public/models/figure/` (built by `site/scripts/figure/`, README there): a man and a woman made from MakeHuman's human, with the data of [MPFB2](https://github.com/makehumancommunity/mpfb2) (commit `9de0707`, Nov 12 2026: the base mesh, the shape, face, body (height, weight, muscle) and expression targets, the Mixamo rig and its weights) and MakeHuman's system assets ([makehuman_system_assets_cc0.zip](https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip): two skins, two casual suits, two pairs of shoes, the eyes and 7 of their colours, eyebrows, eyelashes and 10 hairstyles), dressed and fitted by our own code (`human.mjs`; MPFB2's own code, GPL, is not used), the logo on the shirts painted out, the suits' textures made grey to be coloured on the page, textures to WebP, meshopt-compressed, gzipped. The moves aren't in the files: 21 of them written here (站着, 摆酷, 照相, 睡觉, 挥刀, 挥手, 鼓掌, 点赞, 欢呼, 跳舞, 比心, 干杯, 打碟, 大哭, 晕倒, 鞠躬, 抱拳, 敬礼, 叉腰, 摊手, 思考) as key poses, solved in the browser for the body on screen by our own code (`site/src/account/figure/pose/`), no outside motion; the props (sword, phone, beer, shades, headphones) are made from shapes in code. The man 686 KB, the woman 639 KB, each other hairstyle its own file (73 to 247 KB), each other eye colour a 4 KB WebP (`eyes/`). | CC0 1.0 (public domain): MPFB2's LICENSE.md, part C (its assets, the targets, rigs and weights among them), and the asset pack's own files ("explicitly released as CC0 in september 2020"). No credit needed; MakeHuman is named here and in the build's README anyway. (Before Nov 14 the prototype used Ready Player Me's sample avatar and 17 clips from their animation library, licensed with their avatars only; all of it is gone from the site.) | Prototype (#503, Nov 13); our moves and props (#522, Nov 14); MakeHuman's figure, sculpting (Nov 14); the owner's /me only |
-| The DJ's dancer on the TV (the bar's dancer lifting the room; since Nov 18 the design Steve chose, made real; not a sound, listed with the booth's other outside pieces) | `site/public/models/dancer/` (built by `site/scripts/dj-dancer/`, README there). **Her outfits** (Nov 19: one a look, `her.glb.gz` her club outfit, `her-sweet.glb.gz` her first-love skirt; Nov 20 `her-party.glb.gz` her party dress): each the same original design redrawn in that outfit by ChatGPT, her hair's and a skirt's swinging bones added by our code (`springs.py`); the first-love and party ones given to TRELLIS already cut out by us (rembg, below), so BRIA's step didn't run for them; on Nov 21 every outfit's face was swapped for one in a model photo Steve picked (AI-generated, he says), laid on by `facekit.py` (OpenCV's seamless clone), and the same night, as it looked pasted on, every look went back to her own outfit and face (`her-sweet` and `her-party` remade on her own model since, as the new ones are); since Nov 21 eight more outfits, all on her own model (her face, hair and body): `her-qipao`, `her-lace`, `her-leather`, `her-eyelet`, `her-cardigan`, `her-gown`, `her-ballroom`, `her-classical`, each designed by ChatGPT on Steve's account from her design sheet and a photo of the clothes Steve sent (AI-generated, he says), the clothes' colours painted on her texture and a skirt made of its own by our code (`reskin.py`, `skirt.py`), about 1.9 MB each, fetched when worn; their faces fitted to the model's with the face's points found by Google's [MediaPipe face landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker) (Apache 2.0, run here, not on the site). 1.8 and 1.9 MB. **Her**: an original design drawn for us by ChatGPT on Steve's account (front and back, no real person's face), made 3D by Microsoft's [TRELLIS.2](https://huggingface.co/microsoft/TRELLIS.2-4B) on its free Hugging Face Space with Steve's account (the Space cuts the picture out with BRIA RMBG-2.0 before modelling; that model is CC BY-NC 4.0, non-commercial: changle.ca is free; to be clear of it, give TRELLIS our own cut-out, an RGBA picture skips that step), the design's two pictures baked onto the model, the inner wall dropped, simplified, a skeleton found and skinned by our own code (`site/scripts/dj-dancer/real/`; the pictures cut out with [rembg](https://github.com/danielgatis/rembg)'s isnet-general-use model, MIT and Apache 2.0, run here). 1.5 MB. **Her dances**: 15 dances, 2 idles and 3 walks from [Adobe Mixamo](https://www.mixamo.com) (motion capture of real dancers, downloaded with Steve's Adobe account; 6 of the dances and the walks added Nov 20), put on her skeleton and cut into loops on their own beat by our code (`mocap/`), 6 to 110 KB each, fetched as she needs them. Since Nov 21 also 8 dances learnt from two dance-cover videos on YouTube Steve chose (ILLIT "It's Me", a one-take solo cover; KATSEYE "Gnarly", Lisa Rhee's cover), and 2 from a Chinese classical dance demonstration found there (身韵摇臂组合, front-on, `N2yDRrqMOmM`), and 2 of ballet from a teacher's centre adagio class demonstration found there (`kluF9swNZsk`). Her two expressions (a smile, her brows up; since Nov 21) placed by Google's MediaPipe face landmarker (Apache 2.0, run here) on a picture of her own face: the dancer's body read from each frame by Google's [MediaPipe pose landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker) (heavy model, Apache 2.0, run here), put on her skeleton by our code (`mocap/fromvideo.ts`); neither video nor song is kept or served. | TRELLIS.2 (the model and the Space): MIT, its outputs ours. ChatGPT's picture: ours under OpenAI's terms. Mixamo's animations: royalty-free in personal and commercial projects under Adobe's terms, not to be passed on as animation files on their own (ours are in our own format, on our own character, only for this page). The two covers' moves: the songs' choreography as danced in videos Steve chose (Nov 21); only her motion, in our format, is served. | MakeHuman version Nov 14; this one Nov 18 |
+| The DJ's dancer on the TV (the bar's dancer lifting the room; made over on Dec 22; not a sound, listed with the booth's other outside pieces) | `site/public/models/dancer/` (built by `site/scripts/dj-dancer/`, README there). **Her** (`fig/`): her body is MakeHuman's human (the base mesh, shape targets, Mixamo rig and weights in [MPFB2](https://github.com/makehumancommunity/mpfb2)'s data; its code, GPL, isn't used), put on her own skeleton, reshaped and dressed by our code (`body/`; what her clothes always cover isn't in the files); her head is [ICT-FaceKit](https://github.com/ICT-VGL/ICT-FaceKit)'s, sculpted by our code (`head/`) to four pictures of a person who doesn't exist, drawn by Google's Gemini on Steve's account, their skin laid on it, its points found by Google's [MediaPipe face landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker) (Apache 2.0, run here, not on the site); her eyes, hair, clothes, shoes and their patterns are made in code. **Her dances**: 15 dances, 2 idles and 3 walks from [Adobe Mixamo](https://www.mixamo.com) (motion capture of real dancers, downloaded with Steve's Adobe account; 6 of the dances and the walks added Nov 20), put on her skeleton and cut into loops on their own beat by our code (`mocap/`), 6 to 110 KB each, fetched as she needs them. Since Nov 21 also 8 dances learnt from two dance-cover videos on YouTube Steve chose (ILLIT "It's Me", a one-take solo cover; KATSEYE "Gnarly", Lisa Rhee's cover), and 2 from a Chinese classical dance demonstration found there (身韵摇臂组合, front-on, `N2yDRrqMOmM`), and 2 of ballet from a teacher's centre adagio class demonstration found there (`kluF9swNZsk`). The dancer's body read from each frame by Google's [MediaPipe pose landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker) (heavy model, Apache 2.0, run here), put on her skeleton by our code (`mocap/fromvideo.ts`); neither video nor song is kept or served. (The 11 files `her*.glb.gz` beside them are the dancer before that, Nov 18 to Dec 22: ChatGPT's designs made 3D by TRELLIS.2; no page uses them any more, and git's history has how they were made.) | MakeHuman's data: CC0 1.0 (MPFB2's LICENSE.md, part C). ICT-FaceKit: MIT, "Copyright (c) 2020 USC Institute for Creative Technologies"; its notice and terms are in its LICENSE, and go for the head in `person.fig.gz`. Gemini's pictures: ours under Google's terms. Mixamo's animations: royalty-free in personal and commercial projects under Adobe's terms, not to be passed on as animation files on their own (ours are in our own format, on our own character, only for this page). The covers' moves: the songs' choreography as danced in videos Steve chose (Nov 21); only her motion, in our format, is served. | MakeHuman version Nov 14; TRELLIS version Nov 18; this one Dec 22 |
 | 报幕 (the big screen saying who a song is from) | The device's own voice (the browser's Web Speech API). | The device's. Nothing is generated or stored by the site. | Live (Nov 2) |
 
 ## Not used
@@ -59,8 +61,23 @@ The game's spoken lines (`site/public/sounds/freeze/`, 木头人！, the poses' 
 [Kokoro-82M-v1.1-zh](https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh) (Chinese), small open speech
 models under the Apache License 2.0, run with [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx)
 (MIT). The voices are the models' own stock voices, no real person's voice was cloned, and the words are
-the site's own. Pitched up and mixed by the script. The music (`site/src/lib/nightset.ts`,
+the site's own. Pitched up and mixed by the script. The nine club songs (`site/src/lib/nightset.ts`,
 `site/src/lib/music.ts`) and every other sound in the game are the site's own code: no recordings.
+
+The twenty recorded songs (`site/public/sounds/freeze/songs/`, since 2026-12-23) were arranged, played and
+mixed by `site/scripts/freeze_songs/`: our own arrangements, nobody's recording or sample of a song.
+
+* **The tunes** are in the public domain, their composers dead for over 70 years: Mozart (Rondo alla Turca),
+  Offenbach (the galop from *Orphée aux enfers*), Tchaikovsky (the Dance of the Little Swans), Bizet (the
+  Habanera, after Iradier, and the Toreador's song), Grieg (In the Hall of the Mountain King), Rossini
+  (*Guillaume Tell*), Rimsky-Korsakov (the Flight of the Bumblebee), Beethoven (Ode to Joy), Pierpont
+  (Jingle Bells), Leontovych (Shchedryk, the Carol of the Bells; not its 1936 English words); or folk tunes:
+  茉莉花, 两只老虎 (Frère Jacques), 新年好 (Oh My Darling, Clementine's tune), the Irish jig, the sea shanty.
+  广场舞, 漂移, 像素, 旁遮普鼓 and 桑巴 are ours.
+* **The instruments**: [Surge XT](https://github.com/surge-synthesizer/surge), an open-source synthesizer
+  (GPL-3.0: its code; what's played on it belongs to whoever plays it), and the FluidR3 General MIDI
+  orchestra by Frank Wen (MIT), through FluidSynth (LGPL-2.1). None of the three is on the site, only the
+  finished songs. The drums are made from sines and noise by our own code.
 
 With the phone as the judge (手机当裁判, since 2026-12-22) the game finds people's outlines in the
 camera's picture, on the phone itself: `site/public/models/freeze/selfie_segmenter.tflite` is Google's
@@ -78,6 +95,24 @@ License 2.0), their own stock voices, the site's own words. `hi.mp3` beside them
 README there). The game's pictures (`site/public/art/v1/rogue/`) are the site's own, modelled and
 rendered in Blender by `site/scripts/art/rogue.py` and `rogue_table.py`: nothing bought, nothing borrowed.
 
+# 戏精大赏 · Drama Queens: the narrator
+
+The narrator's lines, every scene's story and twist, a famous scene's steps and the newsboy's shout
+(`site/public/sounds/drama/`, since 2026-12-22) are **AI voices**: recorded with MiniMax's speech model on
+Steve's own account (voices from its library: `Chinese (Mandarin)_Humorous_Elder`, `English_Jovialman`, and
+`English_Comedian` for the newsboy), the site's own words. The Chinese newsboy and the English of 43 famous
+scenes (`OLD_VOICE` in `site/scripts/drama_voice_words.ts`) are still the first set, made the same way as
+木头人蹦迪's above: Kokoro models (Apache License 2.0), their own stock voices. The music and every other
+sound in the game are the site's own code.
+
+# 戏精大赏 · Drama Queens: the famous scenes' sets, and their originals
+
+The 48 sets of the famous scenes (`site/public/drama/classic-*.webp`) are **AI-made**: drawn on 2026-12-22 with
+豆包 (ByteDance's Doubao) on Steve's account, from prompts that describe the kind of place (a beach at dawn, a palace
+hall, a diner) with nobody in it, no words and no marks; every one was looked at. They are places in general, not
+copies of a film's set. 看原片 plays clips other people have put on YouTube and Bilibili
+(`site/src/data/dramaClips.ts`) in those sites' own players; nothing of theirs is downloaded or kept.
+
 # 约时间 · When Works: the pictures
 
 The four pictures in `tools/when/src/client/art/` are **AI-made**, drawn with OpenAI's built-in
@@ -89,7 +124,7 @@ product's name or picture as a reference. The prompts' main points are recorded 
 属于 **AI 生成图片**。提示词只描述要画的东西，不使用其他产品的名称或图片作参考；提示词要点
 记录在 `tools/when/src/client/art/README.md`。
 
-# 额头便利贴 · Post-it Note: the marker pen, the paper and the pictures
+# 额头便利贴 · Sticky Note: the marker pen, the paper and the pictures
 
 * **The marker pen** the notes are written with (`site/src/party/postit/paper/marker*.woff2`, since
   2026-12-22) is [霞鹜漫黑 LXGW Marker Gothic](https://github.com/lxgw/LxgwMarkerGothic), SIL Open Font
@@ -115,3 +150,17 @@ no player sees them.
 * The analyser (`ui-sound-design/tools/analyze-sound.mjs`) runs on the assistant's own computer only,
   on a sound file it's given, and calls `ffmpeg` for anything but a WAV; its preview page
   (`assets/sound-preview.html`) loads Google's fonts when opened. Neither is part of the site.
+
+# Where the weather comes from: 世界时间, 到此一游 and 玩什么
+
+* **The forecasts** are [MET Norway](https://www.met.no/en)'s (the Norwegian Meteorological Institute, the
+  people behind yr.no), from its Locationforecast 2.0. They're under
+  [CC BY 4.0 and the Norwegian Licence for Open Government Data 2.0](https://api.met.no/doc/License): free to
+  use, commercially too, with the source named. It's named with a link at the foot of 世界时间's 城市
+  sheet, in 到此一游's credits and at the foot of 玩什么, and on every picture with a temperature on it. We cut a forecast down to the temperature, the clouds and what falls
+  (`site/src/shared/sky.ts`).
+* **How it's asked for** is in [its terms](https://api.met.no/doc/TermsOfService): `site/worker/sky.ts` keeps
+  them for 世界时间 and 到此一游, `tools/events/src/weather.ts` for 玩什么.
+* **Not Open-Meteo**, which 到此一游 and 玩什么 used until 2026-12-22: its free API is for non-commercial use
+  only, and a site with memberships isn't that. (约时间's weather is Environment Canada's.)
+* **The skies, the rain and the cities** are the site's own drawings, in code (`site/src/tools/clock/`).

@@ -24,7 +24,7 @@ const offset = (s: Spot, f: Flight) => ({ x: (s.x - f.mid.x) / f.k, y: (s.y - f.
 
 const FLY: Transition = { type: "spring", stiffness: 190, damping: 21, mass: 0.9 };
 
-export function BigCard({ card, from, to, say, below, onTap, max = 380 }: { card: (Card & { key: string }) | null; /** where the finger let go of it */ from: Spot | null; /** where it goes when it leaves */ to: () => Spot | null; say?: ReactNode; /** what stands under it (a clock running down) */ below?: ReactNode; onTap?: () => void; /** how wide it may be, in px (the big screen has room for more) */ max?: number }) {
+export function BigCard({ card, from, to, say, act, below, onTap, max = 380 }: { card: (Card & { key: string }) | null; /** where the finger let go of it */ from: Spot | null; /** where it goes when it leaves */ to: () => Spot | null; say?: ReactNode; /** another scene on it than its rule's own */ act?: string; /** what stands under it (a clock running down) */ below?: ReactNode; onTap?: () => void; /** how wide it may be, in px (the big screen has room for more) */ max?: number }) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(280);
   useLayoutEffect(() => {
@@ -51,7 +51,7 @@ export function BigCard({ card, from, to, say, below, onTap, max = 380 }: { card
   else if (!leaving.current) leaving.current = to();
   const f: Flight = { from, to: leaving.current, mid, k: mid.k, w: width };
   return (
-    <div ref={box} className="rgb" aria-live="polite">
+    <div ref={box} className={`rgb ${card ? "is-here" : ""}`} aria-live="polite">
       <AnimatePresence custom={f}>
         {card && (
           <motion.div
@@ -69,7 +69,7 @@ export function BigCard({ card, from, to, say, below, onTap, max = 380 }: { card
                   : { ...offset(g.to, g), rotateX: g.to.tip, rotateZ: g.to.turn, opacity: [1, 1, 0], transition: { duration: 0.36, ease: [0.5, 0, 0.6, 1], opacity: { duration: 0.36, times: [0, 0.82, 1] } } },
             }}
           >
-            <Turning card={card} say={say} onTap={onTap} calm={!!calm} />
+            <Turning card={card} say={say} act={act} onTap={onTap} calm={!!calm} />
             {below}
           </motion.div>
         )}
@@ -79,7 +79,7 @@ export function BigCard({ card, from, to, say, below, onTap, max = 380 }: { card
 }
 
 /** The card itself, both sides: over it goes, once; then it can be leaned with a finger. */
-function Turning({ card, say, onTap, calm }: { card: Card; say?: ReactNode; onTap?: () => void; calm: boolean }) {
+function Turning({ card, say, act, onTap, calm }: { card: Card; say?: ReactNode; act?: string; onTap?: () => void; calm: boolean }) {
   const { lang } = useStore();
   const custom = usePenaltyText().isCustom;
   const house = useHouse();
@@ -126,7 +126,7 @@ function Turning({ card, say, onTap, calm }: { card: Card; say?: ReactNode; onTa
           <CardBack />
         </div>
         <div className="rgb-side">
-          <CardFace rank={card.rank} suit={card.suit} lang={lang} custom={custom} say={say} pop />
+          <CardFace rank={card.rank} suit={card.suit} lang={lang} custom={custom} say={say} act={act} pop />
         </div>
       </motion.div>
       {landed && !calm && <Burst sting={sting} />}

@@ -103,13 +103,15 @@ vi.mock('../pad/look-preview', () => ({ drawLook() {} }));
 // 界面的几块（3.0）：这里只测大厅的逻辑，画出来的样子归 phone-check / lobby-check
 vi.mock('../ui/dom', () => ({ h: () => new harness.Element(), reducedMotion: () => true }));
 vi.mock('../ui/glyphs', () => ({ star: () => new harness.Element() }));
-vi.mock('../ui/hud', () => ({ mountHud: () => ({ pause: new harness.Element(), emote: new harness.Element(), set() {} }), hudOf: () => ({ show: true }), hitCount: (el: { textContent: string }, n: number) => (el.textContent = String(n)) }));
+vi.mock('../ui/pics', () => ({ setRich: (el: { textContent: string }, t: string) => (el.textContent = t) }));
+vi.mock('../ui/hud', () => ({ mountHud: () => ({ pause: new harness.Element(), emote: new harness.Element(), back: new harness.Element(), set() {} }), hudOf: () => ({ show: true }), fallen: () => false, hitCount: (el: { textContent: string }, n: number) => (el.textContent = String(n)) }));
 vi.mock('../ui/thumb', () => ({ mountThumb: () => ({ set() {} }), handStates: () => [{ hold: false, can: false }, { hold: false, can: false }] }));
 vi.mock('../ui/settings', () => ({ enterFullscreen: async () => {} }));
 vi.mock('../ui/sheet', () => ({ sheetHost() {}, closeSheets() {}, guardBack() {}, onBack() {}, sheetOpen: () => false }));
 vi.mock('../ui/front', () => ({ mountFront: (_el: unknown, o: unknown) => ((harness.front = o), { set() {}, scene: () => null, spin() {}, openBoard() {}, openInvite() {}, refresh() {}, remove() {} }) }));
 vi.mock('../ui/results', () => ({ mountResults: (_el: unknown, o: unknown) => ((harness.keys = o), { set: (m: unknown) => (harness.result = m) }) }));
 vi.mock('../ui/rotate', () => ({ mountRotation: () => ({ play() {}, on: false, toggle() {} }) }));
+vi.mock('../ui/coach', () => ({ taught: () => true, teachAgain() {}, openCoach: () => ({ open: false, frame() {}, close() {} }) }));
 vi.mock('../ui/full-help', () => ({ needsFullHelp: () => false, openFullHelp() {} }));
 vi.mock('../ui/invite', () => ({ qrSvg: () => '' }));
 vi.mock('../ui/daily-board', () => ({ boardTitle: () => '', fetchBoard: async () => ({}) }));
@@ -154,7 +156,8 @@ async function boot(search: string): Promise<void> {
       classList: { toggle: (c: string, on: boolean) => (on ? harness.bodyClasses.add(c) : harness.bodyClasses.delete(c)), contains: (c: string) => harness.bodyClasses.has(c) },
     },
   });
-  vi.stubGlobal('window', { addEventListener() {} });
+  // 物理引擎走一步要看 window.performance 的钟（newSim 里的 loosen 会先走一步），没有它整个引擎就崩了
+  vi.stubGlobal('window', { addEventListener() {}, performance });
   vi.stubGlobal('ResizeObserver', class { observe(): void {} });
   vi.stubGlobal('getComputedStyle', () => ({ gap: '8px' }));
   vi.stubGlobal('location', { origin: 'http://localhost', search });

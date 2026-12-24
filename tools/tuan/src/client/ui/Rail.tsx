@@ -1,0 +1,49 @@
+// 商家后台 on a computer (T96): on every page of it the places stand at the side, where they stand on the places' own
+// (Desk.tsx), with whose shop it is over them. A phone never fetches this: there the way back is at the page's top.
+import type { MerchantRoute } from "../../engine/routes";
+import { BASE } from "../../base";
+import { getMy, shopShown } from "../api";
+import { useLang } from "./common";
+import { Face, floorOf, ordersWait, Places, placesOf, placesWere, type Place } from "./Desk";
+import { useMerchant } from "./My";
+
+/** Which of the places each page is part of. (The board is the front desk's own screen: it keeps all of it. 店里的大屏 is for the wall.) */
+export const PART_OF: Partial<Record<MerchantRoute, Place>> = {
+  orders: "orders",
+  customs: "orders",
+  custom: "orders",
+  edit: "goods",
+  create: "goods",
+  top: "goods",
+  shop: "shop",
+  customers: "shop",
+  report: "shop",
+  payments: "shop",
+  booking: "shop",
+  codes: "shop",
+  makes: "shop",
+  words: "shop",
+  growth: "site",
+  weekly: "site",
+};
+
+/** `id`: the shop's address in the page's, or the group buy's. */
+export function Rail({ at, id }: { at: Place; id: string }) {
+  useLang();
+  const { page: home, trouble } = useMerchant("/my", getMy);
+  const shop = home && (home.shops.find((one) => one.slug === id || one.offers.some((offer) => offer.id === id)) ?? shopShown(home.shops, ""));
+  const { places, floor } = home ? { places: placesOf(home.me.owner, shop ?? undefined), floor: floorOf(shop) } : placesWere();
+  return (
+    <div class="my-rail">
+      {shop ? (
+        <a class="wb-shop" href={`${BASE}/my?shop=${shop.slug}`}>
+          <Face shop={shop} />
+          <span class="wb-name">{shop.name}</span>
+        </a>
+      ) : (
+        <span class="wb-shop" />
+      )}
+      {!trouble && <Places at={at} places={places} floor={floor} fresh={ordersWait(shop)} asking={home?.applications?.length ?? 0} />}
+    </div>
+  );
+}

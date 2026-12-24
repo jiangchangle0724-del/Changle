@@ -1,9 +1,10 @@
 // Who this phone is in a gathering: saying it (last, once the times are filled in), changing it,
 // and taking it along to one's other phone.
 import { Smartphone } from "lucide-preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Person } from "../../engine";
 import { t } from "../i18n";
+import { showField } from "../keys";
 import { CopyButton, Qr, Sheet, useLang } from "./common";
 import { Face } from "./Faces";
 
@@ -11,7 +12,7 @@ import { Face } from "./Faces";
  * 你是谁: a name for the row, the last thing before it's saved. Someone on the host's list taps
  * their name and types nothing. `tone`: the color their seat will have.
  */
-export function NameSheet({ first, name, waiting, tone, busy, onName, onClose, onMove }: { /** saying it for the first time here */ first: boolean; name: string; waiting: readonly string[]; tone: number; busy: boolean; onName: (name: string) => void; onClose: () => void; onMove?: () => void }) {
+export function NameSheet({ first, name, waiting, tone, busy, stuck = false, onName, onClose, onMove }: { /** saying it for the first time here */ first: boolean; name: string; waiting: readonly string[]; tone: number; busy: boolean; /** no signal: it isn't saved yet, and goes on trying by itself */ stuck?: boolean; onName: (name: string) => void; onClose: () => void; onMove?: () => void }) {
   useLang();
   const [typed, setTyped] = useState(name);
   const [asked, setAsked] = useState(false);
@@ -27,6 +28,10 @@ export function NameSheet({ first, name, waiting, tone, busy, onName, onClose, o
     return () => clearTimeout(timer);
   }, [busy]);
   const clean = typed.trim();
+  const problem = asked && !clean ? "nameNeeded" : stuck && !busy ? "saveFailed" : null;
+  // a line more, and maybe a keyboard under it: the field and its button stay in sight
+  const form = useRef<HTMLFormElement>(null);
+  useLayoutEffect(() => showField(form.current!.closest<HTMLElement>(".sheet-body")!), [problem]);
   const send = (event: Event) => {
     event.preventDefault();
     if (!clean) return setAsked(true);
@@ -44,7 +49,7 @@ export function NameSheet({ first, name, waiting, tone, busy, onName, onClose, o
           ))}
         </div>
       )}
-      <form class="who-form" onSubmit={send} noValidate>
+      <form class="who-form" ref={form} onSubmit={send} noValidate>
         <label class="field">
           <span class="field-label">{t(listed ? "whoOther" : "nameLabel")}</span>
           <input
@@ -59,9 +64,9 @@ export function NameSheet({ first, name, waiting, tone, busy, onName, onClose, o
             onInput={(event) => (setTyped(event.currentTarget.value), setAsked(false))}
           />
         </label>
-        {asked && !clean && (
+        {problem && (
           <p class="problem" role="alert">
-            {t("nameNeeded")}
+            {t(problem)}
           </p>
         )}
         <button type="submit" class="btn btn-ink btn-block btn-lg" disabled={busy} aria-busy={busy}>

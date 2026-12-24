@@ -30,6 +30,8 @@ art, and commit `src/client/pictures/`; a test fails while a drawing is newer th
 a capsule that says what's chosen and opens a sheet (`ui/Sheet.tsx`) with only that question. The first screen of
 every step fits an iPhone with Safari's bars on it (390×664): the first restaurant is there whole, its two answers
 included.
+On a small phone the list's pictures are lower, so the first place's two answers show without scrolling (a browser
+test looks, on an iPhone SE in both languages).
 
 **Motion and feel.** What a finger holds is the finger: the table, a card in the deck and a sheet are moved by one
 transform written straight on them, let go at the finger's speed, and can be caught again on the way
@@ -41,8 +43,12 @@ reduced motion all of it becomes a short fade. Nothing moves while the table is 
 
 **Smooth on a slow phone** (Steve, 2026-12-21: 「使用起来有点卡顿不够流畅」). What keeps it so: a tap redraws only what
 it changes (`kept()` in `ui/common.tsx`: a card that says the same thing isn't drawn again; the home table is a
-component of its own); a long list puts three cards on the screen at once and the others one a frame, and the phone
-skips the ones out of sight; nothing asks for sizes while something moves (`Sheet` and `SwipeDeck` keep theirs); a
+component of its own); a long list puts three cards on the screen at once and the others one a frame, when the screen
+has arrived or a finger touches it, and only the first three make an entrance, and none while the whole screen makes
+one (whatever moves by itself is a picture of its own to the phone, as big as itself); the deck draws the card it will
+need next while nothing moves, not as one flies off; none of the cards is skipped for being out of sight (`content-visibility` made Safari stand still three times as long in a scroll:
+measured, 2026-12-22); no gradient on anything that grows with the page (Safari paints all of it again for every new
+card: `body::before` is plain, `body::after` holds the light and keeps its size); nothing asks for sizes while something moves (`Sheet` and `SwipeDeck` keep theirs); a
 moving part writes on its own element, never a variable on the page, which would make the phone go over every
 element; no blur or CSS shadow on anything that moves. To see how smooth it is on an iPhone, put the label
 `ios-suibian` on a pull request (`.github/workflows/suibian-ios.yml`): Safari in Apple's simulator goes through the
@@ -55,15 +61,18 @@ How a table goes:
    starting from the area its network seems to be in; how far, from the phone's own position; what it's for). The
    dishes picked are liked already in their first round. Friends scan the code in
    the middle of the table, or tap the link; they never sign in. The host doesn't have to either for a few tables a
-   day (`GUEST_TABLES_A_DAY` in `wrangler.jsonc`, for the whole site; `src/server/guests.ts`), and signs in after that.
+   day (`GUEST_TABLES_A_DAY` in `wrangler.jsonc`, for the whole site; `src/server/guests.ts`), and signs in after that;
+   with 进门先登录 on for 随便 in changle.ca's back office, the front page asks first (`site/src/lib/door.ts`) and
+   nobody opens a table without signing in (`doorShut`, `src/server/who.ts`). A friend's link never asks.
    **Nobody to wait for?** Say it in a line (「周六晚上在 richmond 跟朋友吃自助烤肉」) and the arrow goes straight to the
    restaurants (Steve, 2026-12-21), as 直接看店 does for the dishes tapped. The table opens with its search already
-   running (`go: true` on `POST /eat/api/rooms`), the searching screen is there at the tap, and the first round is
+   running (`go: true` on `POST /eat/api/rooms`), the searching screen is there at the tap, saying what was understood
+   (♡ 自助烤肉, 📍 列治文, 🕐 周六 18:30; each goes to its capsule over the list when that comes), and the first round is
    skipped (`RoomView.direct`). Back is the line, still there to change; the next one is asked at the same table
    (`POST /eat/api/rooms/:code/ask`, `Room.ask`) while nobody else has sat down, so a changed word doesn't use up
    another table. Friends can still be asked along from there. What the phone keeps for that: `src/client/draft.ts`.
 2. Whoever sits down is asked one thing: 有不能吃的吗？ 都能吃 is one tap; 有忌口 opens a sheet with allergies incl.
-   chili (don't eat / severe), anything else they type in (香菜, pork…; these only warn), halal, vegetarian, budget.
+   chili (don't eat / severe), anything else they type in (香菜, pork…), halal, vegetarian, budget.
    Only the budget takes places off the list (the owner's call, 2026-11-11): the rest move places down and say why.
    The table's summary ("someone here doesn't eat peanuts", never who) comes only with the result (shown live, a line
    popping up as one person saves theirs would give them away); in round 2 a card that moved down says so the same
@@ -96,9 +105,11 @@ How a table goes:
    Round 1's 🚫 and someone's diet move places down,
    each with a line on the card: "有人不吃辣椒：川湘菜也有不辣的…" (what can still be ordered there,
    from `src/engine/tips.ts`: Google has no menus, so it's about the kind of food), and a severe
-   allergy puts its cuisines at the bottom ("去之前一定先问店里"). The top six are full cards (when
+   allergy puts its cuisines at the bottom ("去之前一定先问店里"). For anything typed or said (「不吃牛肉」)
+   that's the places built on it, by their name, what they mainly serve or their kind (`src/engine/foods.ts`:
+   台北牛肉面, a burger place, a steakhouse); for the others the table's summary is the reminder to ask. The top six are full cards (when
    nothing was liked, at most two per cuisine; only places nobody has a problem with); the rest are
-   shorter cards that open, ten more at a time. Every card has its rank, a short intro (cuisine,
+   shorter cards that open; the list goes on by itself as you scroll. Every card has its rank, a short intro (cuisine,
    what it mainly serves from its name and Google type, price range), distance and rough walking
    and driving minutes, rating, last-order time, a wait estimate (green, amber, red), call and map buttons,
    and Google's AI summary when it has one. 想去 as many as you'd go to; one secret 否决 each.
@@ -129,17 +140,45 @@ account (its last search, a pick to ask about) goes the next time its person ope
 
 **When** is asked with what it's for, on the home page (the host can change both in the lobby):
 now, today's or tomorrow's lunch (12:00) or dinner (18:30) while they're still
-ahead, or any half hour in the coming week. A planned meal checks each place against its opening
-hours then (Google's `currentOpeningHours` periods, which come with the search and cover today and
-the next six days, so that's as far ahead as it goes); places Google has no hours for stay on the
+ahead, or any half hour in the four weeks ahead, a day's going on to 4:30 the next morning (`PLAN_DAYS`; 2026-12-22, it was one week, and 「下周三」 or
+「跨年」 in a line quietly meant now). A planned meal checks each place against its opening
+hours then: for today and the next six days Google's own for those very dates, holidays and all
+(`currentOpeningHours`); after that its usual week (`regularOpeningHours`, `Place.week`), and the page says so. On a
+holiday it says to call first (`hoursNote` in `src/client/when.ts`; the days people go out for are in
+`src/engine/days.ts`, the lunar ones as a table to add a year to). Places Google has no hours for stay on the
 list, lower, with "call before you go". Cards then say until when a place is open that day instead
 of last orders, the wait estimate is for that day and hour, and the result and the
 message for the group chat carry the time. A plan whose time has come (less than 15 minutes ahead)
-is just "now". Voting is still live; the asynchronous planned rooms in DESIGN.md (decision 2) are
+is just "now". A planned table is kept until three days after its meal, so the link in the group chat works on the
+day and can rate it after; untouched for three days before that, it lets go of what Google said about the places but
+the one they chose (`Room.rest`), and until the meal the home page has it one tap away. Voting is still live; the asynchronous planned rooms in DESIGN.md (decision 2) are
 not built.
 
+**A line can say all of it** (`src/engine/intent-local.ts`, its words in `words.ts`): what to eat, or a place by its
+name; the day by a weekday, a date or a holiday, and the time; the area; who with or how many; what someone doesn't eat
+(「不吃牛肉」, 「对花生过敏」, "gluten free"), which goes on the diet card for this meal and is never searched for, a word
+we know or not (「不吃牛蛙」, "allergic to kiwi"); what they don't want tonight (「昨天刚吃过火锅」, "anywhere but downtown"); a price
+(「人均30以内」, "cheap"); how far; only what's open. Traditional characters and Cantonese are read as the same words
+(「聽日夜晚食火鍋」). What it can't do it says, and stays where it is: a day more than four weeks ahead, a place that isn't
+one of the areas (「Whistler」), or 「别去 downtown」 with downtown on the capsule and no other area named (`Intent.not`).
+「随便」, 「饿了」 and 「评分高的」 are answers too: the best nearby (`Intent.any`). What nothing we have tells (安静, 有包间:
+`CANT` in `intent.ts`) is named in a line on the list, next to a food or by itself. 宵夜 is half past ten, or now when it
+is asked late; after midnight is that night's (「周六晚上一点」 is Sunday 1:00, 「周六凌晨一点」 Saturday 1:00).
+
+What is left of a line is searched for only when it can be a food or a place's name: it follows 吃, "craving" or "try",
+or it is all there is, and it's written like a dish or a name, not like the rest of a sentence (「老板请客」, "before the
+canucks game"; `unknownFood`, `SENTENCE`, `COMMON`). Nine hundred lines with their answers are in `tests/fixtures/`: add
+the one that was read wrong before changing a rule.
+
+**What a line asks of the place** (`src/engine/has.ts`, 2026-12-22): parking, a patio, dogs, the game on, live music, a way
+in for a wheelchair (「好停车的火锅」). Google says which places have them (`parkingOptions`, `allowsDogs`…; a search is
+billed by its dearest field, so they cost nothing more). Among what they want to eat those come first, by 0.7 of a point: a
+good deal, never more than the food. A place that says it hasn't goes down, one that doesn't say stays where it is. The
+card says it (parking by its easiest kind, 免费停车场 before a meter), the list says how many do, and every card's
+details say where to park, asked or not. The same food asked again with parking uses no search.
+
 **Where**: an area is that area and nowhere else (Steve, 2026-12-21: 「我都说了在richmond，结果出来的餐厅到处都是」).
-`src/engine/areas.ts` has 27 of them: a whole city (Richmond, Burnaby…) by the city in a place's address, a
+`src/engine/areas.ts` has 29 of them: a whole city (Richmond, Burnaby…) by the city in a place's address, a
 neighbourhood (Metrotown, Chinatown…) by a circle; every place found is checked against it (`inReach`). In an area a
 card says its street, not how far it is from the area's middle. Only when none of what they want is inside does one more
 search look further out, and the list says they're outside (`Place.far`). From the phone's own position it's
@@ -147,26 +186,49 @@ search look further out, and the list says they're outside (`Place.far`). From t
 50 km, which covers Greater Vancouver from anywhere in the city). Any distance is for that time only: the next visit
 starts with the last walk or drive.
 
-**Where the places come from** (`src/engine/search.ts`). Google returns at most 20 restaurants per
-search, so asking one circle for its most popular and its nearest gave the same 40 places every
-time, and in a big area like Burnaby most restaurants never came up. Round 1 now comes before the
-search, so a table's (at most) four searches go where people want to eat: the whole circle's most
-popular; then each cuisine more people liked than refused, most liked first, over the whole circle
-(by Google's place types, a Nearby Search; for the six Google has no type for, Sichuan,
-Shanghainese, Northern Chinese, Chinese BBQ skewers, HK cafés and all you can eat, a Text Search by words, at most
-two a table; liked cuisines past the fourth search are added to the last search by type); and with
-what's left: walking, the nearest; inside a drive, smaller circles turned a different way each
-time; for any distance, other neighbourhoods picked at random. A search that fails doesn't lose the
-others. Everything those searches find that is open and within budget is on the list, in a fixed
-order: the same places give the same ranking (no random nudge, no "seen lately"; both went with the
-list, 2026-11-11).
+**Where the places come from** (`src/engine/search.ts`). A table asks for a kind of food in a place at a time, and
+gets every one of them Google knows there (Steve, 2026-12-22: 「我选了明晚西温中餐，你就给我四个？Lao Cai 为什么没上榜，
+我需要你把所有的都列出来」). Google has two kinds of search, and neither gives it all at once:
 
-A Text Search names a cuisine for the places it finds that said nothing else ("Chinese restaurant"
-found by a search for Sichuan is Sichuan, `foundBy()`), with one exception: **all you can eat**
-(Steve, 2026-11-25: picked near Metrotown, and the first places weren't). Google's search for it
-("all you can eat") also lists the sushi bar and the noodle shop next door, so a place only counts
-as all you can eat when it says so itself: a buffet type, or 自助 / 放题 / AYCE / all-you-can-eat in
-its name or in Google's description of it.
+* by its place types (Nearby Search): in a circle, the 20 most popular in it, no second page. The circle around West
+  Vancouver has downtown in it, across the water, and downtown had all 20: that's why there were four;
+* by words (Text Search): inside a rectangle, 20 at a time, and it says when there is more (a page token, 60 at most).
+
+So one go (at most four searches, `SEARCHES_PER_PICK`) works like this. In a city the words come first, held to the
+city's own edges ("Chinese restaurant", "hot pot", "Sichuan restaurant"), and one search by types for the most popular; in a circle the
+types come first. With more cuisines liked than searches, the ones that are kin go together (`KIN`: all of 中餐 is
+"Chinese restaurant" and "hot pot", which to Google is often nothing else). A search that comes back full of what they
+want is asked for its next page before anything else is; only when none is does the last search go to whatever else is
+around (`spare`). A dish someone typed (酸菜鱼) is asked for in their words; a cuisine's bare name (中餐) isn't asked twice. With
+something wanted and still more to have, the list ends in **接着找** (`dig`, the host): the same words again in smaller
+and smaller parts of the area, split where the places found so far are, four searches a go, each go one of the table's
+four (`MAX_SEARCHES`). What it finds goes on the end of the list, so nothing moves under a finger, and the votes stay.
+When nothing had more, the list says so: 「共 7 家，能找到的都在这了」.
+
+With nothing in particular wanted, the searches are for the area: its most popular, the occasion's kinds of place, the
+nearest when walking, smaller circles inside a drive turned a different way each time, other neighbourhoods for any
+distance. A search that fails doesn't lose the others. Everything found is on the list, the closed ones too, but the
+places over someone's budget: the list says how many those are, with 改预算 next to it, and they're there at once when the budget goes up.
+
+A search by words fills up its page with whatever is near: ask for Sichuan in West Vancouver and it lists every Chinese
+place there is. So a place that said nothing else ("Chinese restaurant") counts as the cuisine it was found by
+(`foundBy()`) only when someone's review says so (the searches bring five reviews a place at no extra cost,
+`speaksOf()`), or when the search had more of them than fit on a page and Google has no type for that cuisine (it has one for hot pot: a
+place without it is a neighbour); and a Chinese place whose name says nothing is what two of
+its reviews say it is (`cuisineHeard()`: noodles, hot pot, Cantonese…). One exception, **all you can eat**
+(Steve, 2026-11-25: picked near Metrotown, and the first places weren't): a place counts only when it says so itself: a
+buffet type, or 自助 / 放题 / AYCE / all-you-can-eat in its name or in Google's description of it.
+
+**Which comes first** (`score()` and `WEIGHTS` in `src/engine/pick.ts`). What they want before the rest, what's open then
+before what's closed, places for the occasion before the ones plainly not. Then the score, and in it most of all **how
+many people go** (Steve, 2026-12-22: 「你应该优先推荐这些评论多的或者开业时间长的，评分可能低一点但是人家去的人多啊」), as far as
+the number of Google's ratings tells. Twice as many ratings are worth 0.14 points, a whole star 0.33, so 4.3 from 3,500 people comes
+before 4.9 from 300, while between two places about as well known the stars decide. Below 4 stars a place loses ground
+fast, however many go. **Years count too** (「开业时间长的」), for the places we know them of (`since.json`): 0.1 points at twenty years, 0.3 at
+forty, as much as four times the ratings. A place on a list (Michelin, the Chinese Restaurant Awards…), or open for decades, counts as known with few
+ratings of its own, and each list adds a little; then our own ratings, the distance, the queue, the occasion, and what someone at the table doesn't eat. The same places give the same order. A card says 去的人多
+from 1,000 ratings, and every card shows how many there are. 怎么排的？ under the list says all this in six lines
+(Google's terms want whoever reads a list to know what sorts it).
 
 **What a place is** (`cuisineGuess()` in `src/engine/cuisines.ts`). Steve, 2026-11-13: a table that
 wanted 中式烧烤 · 串串 got Earls and Cactus Club before The Meat Up BBQ, an all-you-can-eat skewer
@@ -196,7 +258,7 @@ for allergies.
 
 **What it's for** (`src/engine/occasion.ts`). Steve, 2026-11-11: a business dinner put a 4.5★ bagel
 shop first. Each occasion now weighs everything we know about a place, a Google star being worth
-about 0.67 points and the occasion up to about 2: the kind of place from Google's main type (a café,
+0.33 points and the occasion up to about 2: the kind of place from Google's main type (a café,
 bakery or dessert shop, a breakfast or bagel place, a counter or takeout-only spot, fast food, a
 bar), fine dining, price, bookings, wine and cocktails, good for groups or kids, a kids' menu, which
 meals it serves (Google's servesDinner and the like), how late it's open, the words of Google's
@@ -217,15 +279,23 @@ the budget left out.
 
 Each card can carry more than Google's numbers, all from free sources:
 
-* **A one-line description**: Google's own editorial summary of the place, when it has one: from
-  the search, in the table's language; when Google has none in that language (some places only
-  have an English one), the English one from the details request the top cards already make.
-  Neither costs anything extra.
+* **What people say** (2026-12-23; Steve: 「把所有能用到的网络上的餐厅评论点评分数都加进来……列在餐厅卡片上供玩家参考」).
+  Google gives up to five reviews a place, translated to the table's language, in the search itself, at no extra
+  cost. A card at the top shows a line of the first one; opened, it shows three, in Google's order and saying so
+  (the one about the queue among them), each with who said it, how many stars, when, and a link to it, as Google's
+  terms want. They and the picture's name stay beside the table on the server (`kept`, worker.ts), not in it: the table is
+  written down on every tap. A card gets them once it's at the top or opened, and only its picture is then asked for.
+  Asking Google about the place itself (Place Details, what every one of those cards did until then) is left for a
+  place whose picture the search didn't bring: a table costs about US$0.20 instead of 0.35.
+* **Where else to look** (`src/client/elsewhere.ts`): links that look the place up on 小红书, Yelp and Tripadvisor, by
+  the name people know it by there. Their ratings can't be shown here: Yelp's API is US$229 a month at least,
+  Tripadvisor's terms forbid showing its ratings beside others' or sorting by them, and 小红书, 大众点评 and OpenTable have no
+  public API for them (looked up 2026-12-22). The links send no referrer.
+* **A one-line description**: Google's own editorial summary of the place, when it has one in the table's language,
+  from the search.
 * **Google's AI summary** (`generativeSummary`): English only, in Canada, for food places that have
-  one; always shown with its "Summarized with Gemini" line and a link to report it, as Google
-  requires. From the search for every place (so mostly when the table uses English), and from the
-  English details for the top cards. It costs nothing more: the search and details already bill at
-  the tier it's in.
+  one, so when the table uses English; always shown with its "Summarized with Gemini" line and a link to report it,
+  as Google requires. From the search. (Its summary of the reviews isn't out in Canada.)
 * **List badges** (🏅 Michelin, Vancouver Magazine Restaurant Awards, Canada's 100 Best, the
   Chinese Restaurant Awards incl. their Elite 30 Canada, OpenTable's Top 100 in Canada, enRoute's
   Best New Restaurants, Yelp's Top 100 Places to Eat in Canada): from `src/data/lists.json`, kept
@@ -241,6 +311,10 @@ Each card can carry more than Google's numbers, all from free sources:
   cities, not restaurants); Yelp's latest Canada list is 2024's.
 * **Steve's pick**: a line of why, in Chinese and English, and links to food-blogger posts (小红书,
   抖音, TikTok, Instagram, YouTube, blogs), from `src/data/picks.json`.
+* **Since when** ("1988 年开的老店"): the year a place opened, for 66 long-open ones, from `src/data/since.json`. Google
+  doesn't say, and there's no free service that does, so each year was looked up (2026-12-24: the restaurant's own site, local
+  news, the tourism offices) and links to the page that says it. Only places open twenty years or more; one branch
+  of a chain has its own year, so nearly every entry has an address.
 * **Our users' rating**: thumbs-up share from the post-meal ratings, once three people have rated.
 * **Order delivery** (`src/client/delivery.ts`): a fold under call and map with Uber Eats, DoorDash,
   饭团 Fantuan and Skip. Uber Eats (`ubereats.com/search?q=`) and DoorDash
@@ -252,7 +326,7 @@ There is deliberately no combined score: Google's terms don't let us turn its ra
 of our own, and TikTok and Instagram have no API that can search posts by restaurant (scraping them
 breaks their terms), so food-blogger posts come in by hand through `picks.json`.
 
-To add a place to either file, add an entry; `npm test` checks both files (names, zh and en text,
+To add a place to one of the three files, add an entry; `npm test` checks them (names, zh and en text,
 https links, known list ids, years), so a bad edit fails CI instead of the app.
 
 ```jsonc
@@ -264,6 +338,8 @@ https links, known list ids, years), so a bad edit fails CI instead of the app.
 { "name": "Kissa Tanto", "address": "263 E Pender St",
   "note": { "zh": "意日融合，约会首选", "en": "Italian-Japanese, a date-night favourite" }, "by": "Steve",
   "links": [{ "platform": "小红书", "url": "https://www.xiaohongshu.com/…", "title": "探店" }] }
+// src/data/since.json → "places"
+{ "name": "Phnom Penh", "address": "244 E Georgia St", "city": "Vancouver", "since": 1985, "url": "https://guide.michelin.com/…" }
 ```
 
 Places are matched by name (case, accents, " - Robson St" and words like "Restaurant" don't
@@ -297,9 +373,9 @@ street number ("150-8888 River Rd") still match.
 | `src/base.ts` | `BASE = "/eat"`: where the tool lives on changle.ca. |
 | `src/engine` | The rules: cuisines and round 1's menu (`cuisines.ts`), what the meal is for (`occasion.ts`), which searches to run (`search.ts`), diet limits (with the table of what each allergen is common in, `limits.ts`), what can still be ordered (`tips.ts`), what a place mainly serves (`dishes.ts`), wait estimates, the ranked list, counting votes. No network. |
 | `src/room` | One table from lobby to result. No network inside, so it's easy to test. |
-| `src/server` | The Cloudflare Worker: rooms (one Durable Object each), Google Places, who is signed in (a changle.ca account through the `SITE` binding, `who.ts`; Google for a while longer, `auth.ts`), the few tables a day without signing in (`guests.ts`), what signed-in people don't eat, our per-restaurant ratings, and a table's own title and preview for its link. |
+| `src/server` | The Cloudflare Worker: rooms (one Durable Object each), Google Places, who is signed in (a changle.ca account through the `SITE` binding, `who.ts`; Google goes through here for the whole of changle.ca, `auth.ts`: this Worker holds the key and hands the rooms server who it is), the few tables a day without signing in (`guests.ts`), what signed-in people don't eat, our per-restaurant ratings, and a table's own title and preview for its link. |
 | `src/client` | The phone pages (Preact), Chinese and English. One file a screen in `ui/`: `Home`, `Lobby`, `Mood` (round 1), `Waiting`, `Finding`, `Cards` (round 2, with `RankedList`, `SwipeDeck`, `Radar`, `Duel`), `Spin`, `Result`, `Rate`; `Table.tsx` only says which. Shared: `Susan` (the turning table), `Seats`, `Sheet`, `PlaceCard`. `art/` is the drawings, `physics.ts` what a finger can throw. Plus `privacy.html` and `terms.html`, plain HTML at `/eat/privacy` and `/eat/terms`. |
-| `src/data` | Kept by hand: `lists.json` (list badges) and `picks.json` (Steve's picks), matched to Google's places in `src/server/curated.ts`. |
+| `src/data` | Kept by hand: `lists.json` (list badges), `picks.json` (Steve's picks) and `since.json` (the year a long-open place opened), matched to Google's places in `src/server/curated.ts`. |
 | `tests` | Rules and room tests (Node), and phones in a browser (`tests/e2e`, Playwright): a whole table, and the privacy and terms pages. |
 
 ## Run it on a computer
@@ -344,8 +420,8 @@ Anyone can start a table; restaurants are made up and say so.
 **2. Google sign-in.** In [Google Cloud console](https://console.cloud.google.com/), create a
 project (e.g. "changle-ca"), then:
 1. APIs & Services → OAuth consent screen (also called "Google Auth Platform"): user type
-   **External**; app name 随便; support email yours. Data Access: only `openid` and `profile`
-   (no email needed). Branding: authorized domain `changle.ca`, home page
+   **External**; app name 随便; support email yours. Data Access: only `openid`, `email` and `profile`
+   (the email is for changle.ca's accounts; nothing here keeps it). Branding: authorized domain `changle.ca`, home page
    `https://changle.ca/eat`, privacy policy `https://changle.ca/eat/privacy`, terms
    `https://changle.ca/eat/terms` (Google won't let an external app be published without these;
    the two pages are `src/client/privacy.html` and `terms.html`, and must stay true to what the
@@ -375,9 +451,9 @@ its sign-in, so there the page offers the changle.ca account's code by email onl
    server, never sent to phones).
 4. Billing → Budgets & alerts: a monthly budget (e.g. CA$20) with email alerts at 50% and 90%.
 5. APIs & Services → Places API (New) → Quotas: cap requests per day, e.g. Nearby Search 200,
-   Text Search 100, Place Details 600, Place Photos 600. Each table runs up to four searches (two
-   of them may be Text Searches, for cuisines Google has no type for), so that is about 50 tables a
-   day; past it, searches fail until tomorrow instead of costing more.
+   Text Search 300, Place Details 600, Place Photos 600. Each go runs up to four searches, most of them
+   Text Searches in a city, and a table has four goes; past the cap, searches fail until tomorrow instead of
+   costing more.
 6. Cloudflare: add Secret `GOOGLE_PLACES_KEY`.
 
 Check: open changle.ca/eat; the yellow "示例数据" banner is gone. Start a table where you are: after
@@ -387,8 +463,9 @@ them), opening hours and phone numbers. If the table says "搜索出错了", ope
 wrong API, or Places API (New) isn't enabled; `google 429` means today's quota is used up.
 
 Real Google data is used only when both sign-in and the Places key are set, so that what strangers can
-spend has a limit: three tables a day without signing in is about what Google gives free by itself. Each table makes up to 4 searches, plus details and one photo for each of
-the six full cards at the top of the list; the rest of the list comes from the searches alone.
+spend has a limit: three tables a day without signing in is about what Google gives free by itself. Each table makes up to 4 searches (and up to 4 more each time
+someone looks further, asks another line or taps 接着找, four goes in all), plus one photo for each of
+the six full cards at the top of the list and each card someone opens; everything else comes from the searches.
 What the meal is for uses fields the searches already return at the same price (good for groups,
 wine, cocktails, kids' menu…). Google gives every kind of request a monthly free allowance; a group of friends eating
 out a few times a week should stay well inside it, but look at Billing after the first week to
@@ -417,7 +494,10 @@ be sure.
   `GUEST_PHONE` and `GUEST_NET` in `src/server/guests.ts`.
 * How far each range reaches: `RANGES` and the tabs' `RANGE_MODES` in `src/engine/clock.ts`.
 * The areas, how each is checked, and the words for them in a line: `NEIGHBOURHOODS` in `src/engine/areas.ts`.
-* What a line can say: `src/engine/intent-local.ts`, its sentences in `tests/fixtures/intent-lines.jsonl`.
+* What a line can say: the words in `src/engine/words.ts` and the areas' in `areas.ts`, how they're read in
+  `src/engine/intent-local.ts`, sentences with their answers in `tests/fixtures/intent-lines*.jsonl`.
+* How far ahead a meal can be planned: `PLAN_DAYS` in `src/engine/clock.ts`. Holidays, and which of them change
+  restaurants' hours: `HOLIDAYS` in `src/engine/days.ts` (`LUNAR` needs a new year now and then; a test says when).
 
 Icons use `lucide-preact` 0.546.0; avatars use `AVATAR_GELS` in `src/client/ui/colors.ts`, in table member order. Coming from elsewhere, `/eat/?date=2026-12-24&time=19:00&occasion=friends`
 (约时间's link) fills in the capsules, and `?from=` (xhs, wx, qr, poster, venue, friend) is counted and then taken off the

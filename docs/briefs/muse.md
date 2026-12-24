@@ -74,7 +74,7 @@ AGENTS.md、`docs/status/muse.md`、这份档案、`docs/muse/log.md` 最上面�
 
 ## 交给别的对话
 
-- 工具 · 单位换算：小红书版「哪个更划算」（`site/src/xhs/price.tsx`）直接用 `PackCompare`。改它的参数或存的键，`npx tsc --noEmit` 会提醒；改完告诉这个对话重新打包上传。
+- 工具 · 单位换算：小红书版「哪个更划算」（`site/src/xhs/price.tsx`）直接用网站的 `UnitPrice`（没有汇率、拍照、分享、记价本和存储）。2026-12-22 画面整个换成了货架，当晚又小改一次（没有照片可读时不再叫人拍照），`npm run xhs` 重新打过、查过（11 个文件，约 160 KB），要重新上传。以后改它的参数，`npx tsc --noEmit` 会提醒；改完告诉这个对话重新打包上传。
 
 ## 最近的改动
 

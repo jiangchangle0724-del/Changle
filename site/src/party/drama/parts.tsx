@@ -1,5 +1,5 @@
-import { DramaAction } from "./ShellActions";
-import { Clapperboard, Drama as DramaIcon, ExternalLink, Eye, Feather, Film, Mic, Sparkles, Star, VenetianMask } from "lucide-react";
+import { DramaAction, useSettle } from "./ShellActions";
+import { Clapperboard, Drama as DramaIcon, ExternalLink, Eye, Feather, Film, Mic, Sparkles, Star, Undo2, VenetianMask } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { GROUPS, KINDS, PK_DEMO, pkSeeUrl, pkStyle, type DramaKind, type PkStyle } from "../../data/dramaKit";
 import { DRAWN_ART } from "../../data/dramaArt";
@@ -16,8 +16,13 @@ import type { DramaCard, DramaView, SeatView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
 import { Both } from "../common";
 import { Pill } from "../../ui/Pill";
+import { openEar } from "./along";
 import { roleGuide } from "./book";
 import { beatsOf } from "./cues";
+import { FamousRow } from "./film";
+import { useWhole } from "./oneLook";
+import { EarSwitch } from "./Reader";
+import { Words } from "./Words";
 import { ActorFigure } from "./Puppet";
 import { revealMoods } from "./moods";
 import type { Mood } from "./puppetArt";
@@ -51,31 +56,38 @@ const READ_STAGE: Record<ReadKind, DramaKind | "classic" | null> = {
   deadpan: null,
 };
 
+/** Where an act is set: a scene of its own, one of its kind, a community's, the duel's stage or a film set. */
+export type Set = { scene?: string; kind?: string; pk?: boolean; classic?: boolean; /** which famous scene */ famous?: string; group?: string };
+
 /** What the stage shows for the act on now: a scene's own picture, kind and group, the duel, a famous scene, a reading's set. */
-export function stageOf(v: Pick<DramaView, "mode" | "scene" | "read">): { scene?: string; kind?: string; pk?: boolean; classic?: boolean; group?: string } {
+export function stageOf(v: Pick<DramaView, "mode" | "scene" | "read" | "classic">): Set {
   if (v.mode === "read" && v.read) {
     const at = READ_STAGE[v.read.kind];
     return at === "classic" ? { classic: true } : at ? { kind: at } : {};
   }
   // (one written at the table borrows a built-in scene's picture)
-  return { scene: v.mode === "show" ? (v.scene?.art ?? v.scene?.id) : undefined, kind: v.scene?.kind, pk: v.mode === "pk", classic: v.mode === "classic", group: v.scene?.group };
+  return { scene: v.mode === "show" ? (v.scene?.art ?? v.scene?.id) : undefined, kind: v.scene?.kind, pk: v.mode === "pk", classic: v.mode === "classic", famous: v.classic?.id, group: v.scene?.group };
 }
 
 /* ------------------------------------------------------------------ the stage */
+
+/** The pictures a set could have, best first (what Backdrop says below). */
+export const setsOf = ({ scene, kind, pk, classic, famous, group }: Set): string[] =>
+  (pk ? ["pk"] : classic ? [`classic-${famous}`, "classic", "stage"] : [`scene-${scene}`, `group-${group}`, ...(isKind(kind) ? [`kind-${kind}`] : []), "stage"]).filter(
+    (n) => !(n.startsWith("classic") || n.startsWith("group-") || n.startsWith("scene-")) || DRAWN_ART.has(n),
+  );
 
 /**
  * The set: the scene's backdrop (a family dining room, a palace hall...), slowly drifting while a
  * scene plays, with the cast standing along the front and the curtain in front of it all.
  *
  * A built-in scene has a picture of its own (`scene-<id>`), a scene set in one community's everyday
- * life one for that community (`group-cn`...), and a famous scene the film set (`classic`), each
- * once drawn (`DRAWN_ART`); until then, or if one won't load, the next: the community's, the
- * scene's kind, the empty stage.
+ * life one for that community (`group-cn`...), and a famous scene its own (`classic-<id>`), or the film
+ * set (`classic`), each once drawn (`DRAWN_ART`); until then, or if one won't load, the next: the
+ * community's, the scene's kind, the empty stage.
  */
-export function Backdrop({ scene, kind, pk, classic, group, live, children, tall, twist, late }: { scene?: string; kind?: string; pk?: boolean; classic?: boolean; group?: string; live?: boolean; children?: ReactNode; tall?: boolean; twist?: boolean; late?: boolean }) {
-  const names = (pk ? ["pk"] : classic ? ["classic", "stage"] : [`scene-${scene}`, `group-${group}`, ...(isKind(kind) ? [`kind-${kind}`] : []), "stage"]).filter(
-    (n) => !(n === "classic" || n.startsWith("group-") || n.startsWith("scene-")) || DRAWN_ART.has(n),
-  );
+export function Backdrop({ scene, kind, pk, classic, famous, group, live, children, tall, twist, late }: Set & { live?: boolean; children?: ReactNode; tall?: boolean; twist?: boolean; late?: boolean }) {
+  const names = setsOf({ scene, kind, pk, classic, famous, group });
   const key = names.join("|");
   const [tries, setTries] = useState(0);
   useEffect(() => setTries(0), [key]);
@@ -196,8 +208,9 @@ export function useStartle(twist: T | null | undefined, ms = 2600): boolean {
  * and the rest of the stage goes dark.
  * `onPick`: each can be tapped (someone watching throws at them); `aimed` has the ring at their feet.
  * `prize`: what the best are given, when it isn't the trophy (the night's awards, Gala.tsx).
+ * `waiting`: not on yet (the lots are still being drawn): their place is kept.
  */
-export function Cast({ actors, culprit, best, prize, tags, moods, speaking, talking = true, dress, palace, startled, onPick, aimed }: { actors: Actor[]; culprit?: string | null; best?: string[]; prize?: ReactNode; tags?: Record<string, ReactNode>; moods?: Record<string, Mood>; speaking?: string | null; talking?: boolean; dress?: T; palace?: boolean; startled?: boolean; onPick?: (pid: string) => void; aimed?: string | null }) {
+export function Cast({ actors, culprit, best, prize, tags, moods, speaking, talking = true, dress, palace, startled, onPick, aimed, waiting }: { actors: Actor[]; culprit?: string | null; best?: string[]; prize?: ReactNode; tags?: Record<string, ReactNode>; moods?: Record<string, Mood>; speaking?: string | null; talking?: boolean; dress?: T; palace?: boolean; startled?: boolean; onPick?: (pid: string) => void; aimed?: string | null; waiting?: string[] }) {
   const { lang } = useStore();
   return (
     <div className={`dm-cast n${actors.length} ${speaking ? "has-speaker" : ""}`}>
@@ -207,7 +220,7 @@ export function Cast({ actors, culprit, best, prize, tags, moods, speaking, talk
         const talks = speaking === a.pid;
         const mood: Mood = startled ? "scared" : (moods?.[a.pid] ?? (isBest ? "proud" : "calm"));
         return (
-          <div key={a.pid} className={`dm-actor ${isCulprit ? "is-culprit" : ""} ${isBest ? "is-best" : ""} ${talks ? "is-speaking" : ""} ${aimed === a.pid ? "is-aimed" : ""}`} style={{ ["--i" as string]: i }} data-pid={a.pid}>
+          <div key={a.pid} className={`dm-actor ${isCulprit ? "is-culprit" : ""} ${isBest ? "is-best" : ""} ${talks ? "is-speaking" : ""} ${aimed === a.pid ? "is-aimed" : ""} ${waiting?.includes(a.pid) ? "is-waiting" : ""}`} style={{ ["--i" as string]: i }} data-pid={a.pid}>
             <span className="dm-actor-spot" aria-hidden="true" />
             <span className="dm-actor-figure">
               <ActorFigure seat={a.seat} role={dress ?? a.dress ?? a.role} palace={palace ?? a.palace} mood={mood} talking={talks && talking} />
@@ -352,7 +365,7 @@ export function Playbill({ v, credit }: { v: DramaView; credit?: string | null }
             <Both t={v.classic.title} />
           </h2>
           <p className="dm-premise">{zh ? v.classic.setup.zh : v.classic.setup.en}</p>
-          <SeeOriginal c={v.classic} />
+          <FamousRow c={v.classic} />
           <Beats beats={v.classic.beats} />
           {v.peer && v.phase !== "reveal" && (
             <p className="dm-peer-note">{zh ? "这一幕没人当观众：演完以后，演员互相打星，不能投自己。" : "Nobody's watching this one: when it's over, the actors rate each other (never themselves)."}</p>
@@ -391,15 +404,18 @@ export function StoryCard({ v, credit }: { v: DramaView; credit?: string | null 
         {v.classic && ` · ${tx(v.classic.show)}`}
         {kind && ` · ${tx(kind.name)}`}
       </p>
-      <h2>{title ? tx(title) : v.pk ? (zh ? `「${v.pk.line.zh}」` : `“${v.pk.line.en}”`) : ""}</h2>
+      <h2>
+        <Words text={title ? tx(title) : v.pk ? (zh ? `「${v.pk.line.zh}」` : `“${v.pk.line.en}”`) : ""} />
+      </h2>
       {credit && (
         <p className="dm-credit">
           <Feather size={14} strokeWidth={2.4} aria-hidden="true" />
           {zh ? `编剧：${credit}` : `Written by ${credit}`}
         </p>
       )}
+      {v.classic && <FamousRow c={v.classic} />}
       <p className="dm-story-text">
-        {v.scene ? tx(v.scene.setup) : v.classic ? tx(v.classic.setup) : v.read ? tx(v.read.how) : zh ? "同一句台词，两种演法。谁演得更像？" : "Same line, two ways. Who sells it?"}
+        <Words text={v.scene ? tx(v.scene.setup) : v.classic ? tx(v.classic.setup) : v.read ? tx(v.read.how) : zh ? "同一句台词，两种演法。谁演得更像？" : "Same line, two ways. Who sells it?"} />
       </p>
       {v.scene && !v.options && (
         <p className="dm-hunt">
@@ -408,7 +424,6 @@ export function StoryCard({ v, credit }: { v: DramaView; credit?: string | null 
         </p>
       )}
       {v.options && <Secrets v={v} />}
-      {v.classic && <SeeOriginal c={v.classic} />}
       {v.peer && <p className="dm-peer-note">{zh ? "没人当观众：演完互相指认，不能指自己。" : "Nobody's watching: afterwards you'll judge each other, never yourself."}</p>}
     </section>
   );
@@ -470,33 +485,24 @@ export function ReadingCard({ r, onDone, doneLabel, inShell }: { r: NonNullable<
       <ReadKindLine k={r.kind} />
       <h3 className="dm-title">{zh ? r.title.zh : r.title.en}</h3>
       <ReadHow r={r} />
+      {/* (above the words: they should have seen it before the phone asks about its microphone) */}
+      {onDone && <EarSwitch />}
       <ReadingText r={r} />
       {onDone && (
         <DramaAction inShell={inShell}>
-          <button type="button" className="btn btn-primary btn-lg btn-block" onClick={onDone}>
+          <button
+            type="button"
+            className="btn btn-primary btn-lg btn-block"
+            onClick={() => {
+              openEar(zh);
+              onDone();
+            }}
+          >
             {doneLabel ?? (zh ? "准备好了" : "Ready")}
           </button>
         </DramaAction>
       )}
     </div>
-  );
-}
-
-/** Where to watch the original: a video search, on Bilibili for the Chinese set and YouTube for the English. */
-export function SeeOriginal({ c }: { c: { set: "zh" | "en"; see: string } }) {
-  const { lang } = useStore();
-  const zh = lang === "zh";
-  return (
-    <a
-      className="dm-card-see dm-see-original"
-      href={pkSeeUrl(c.set, c.see)}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label={zh ? "看原片（在新页面打开视频搜索）" : "Watch the original (opens a video search in a new page)"}
-    >
-      {zh ? "看原片" : "Watch the original"}
-      <ExternalLink size={16} strokeWidth={2.4} aria-hidden="true" />
-    </a>
   );
 }
 
@@ -648,8 +654,10 @@ function StyleHelp({ st, line }: { st: PkStyle | undefined; line?: T | null }) {
  * what both actors say); in a famous scene (`first`, its opening line, and `see`, the original)
  * there's nothing secret. `extras`: what else to slip in, for a phone that will lie on the table
  * where everyone can read it. `holder`: on one phone, whom to hand it to, on the back of the card.
+ * There the paper has two sides (Dec 22), everybody's alike: who you are and what you're hiding, big;
+ * turned over, how to play it. One long side ended under the button on most phones, for most roles.
  */
-export function RoleCard({ role, brief, card, culprit, pk, onDone, doneLabel, inShell, line, sceneId, first, see, script, figure, solo, extras, holder }: { role: T; brief: T; card: DramaCard; culprit: T | null; pk: boolean; onDone?: () => void; doneLabel?: string; inShell?: boolean; line?: T | null; sceneId?: string | null; first?: T | null; see?: { set: "zh" | "en"; see: string } | null; script?: RoleScript; figure?: ReactNode; solo?: boolean; extras?: T[]; holder?: string }) {
+export function RoleCard({ role, brief, card, culprit, pk, onDone, doneLabel, inShell, line, sceneId, first, see, script, figure, solo, extras, holder }: { role: T; brief: T; card: DramaCard; culprit: T | null; pk: boolean; onDone?: () => void; doneLabel?: string; inShell?: boolean; line?: T | null; sceneId?: string | null; first?: T | null; see?: NonNullable<DramaView["classic"]> | null; script?: RoleScript; figure?: ReactNode; solo?: boolean; extras?: T[]; holder?: string }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const classic = !!first;
@@ -659,20 +667,80 @@ export function RoleCard({ role, brief, card, culprit, pk, onDone, doneLabel, in
   const opens = classic ? first! : guide?.first;
   const title = pk ? card.secret : role;
   const [flipped, setFlipped] = useState(false);
+  // the side that's towards you; the other isn't there at all, whatever the browser makes of
+  // backface-visibility (WebKit showed the secret, mirrored, before anyone had turned the card)
+  const [front, setFront] = useState(false);
   const [backOk, setBackOk] = useState(true);
   const inner = useRef<HTMLDivElement>(null);
+  const paper = useRef<HTMLDivElement>(null);
+  const tx = (x: T) => (zh ? x.zh : x.en);
+  // (on their own phone one side holds it all, but for the longest in English on the smallest phones)
+  const [long, setLong] = useState(false);
+  const two = (!!holder || long) && !pk && !classic && !!(play || opens || extras?.length || tx(card.task));
+  const [side, setSide] = useState<0 | 1>(0);
+  const turning = useRef(false);
+  const settle = useSettle(String(side));
+  useWhole(paper, `${lang}|${side}|${tx(title)}|${two}`, two ? undefined : () => setLong(true));
   const flip = () => {
     if (flipped) return;
     setFlipped(true);
     sfx.flip();
     haptic(12);
-    if (inner.current && !reduced()) gsap.fromTo(inner.current, { rotateY: 0 }, { rotateY: 180, duration: 0.7, ease: "back.out(1.4)" });
+    const el = inner.current;
+    if (!el || reduced()) return setFront(true);
+    gsap.fromTo(el, { rotateY: 0 }, { rotateY: 180, duration: 0.7, ease: "back.out(1.4)", onUpdate: () => setFront(Number(gsap.getProperty(el, "rotateY")) > 90), onComplete: () => setFront(true) });
   };
-  const tx = (x: T) => (zh ? x.zh : x.en);
+  /** The paper over, to its other side: edge on, the words change. */
+  const turnOver = (to: 0 | 1) => {
+    if (turning.current) return;
+    sfx.flip();
+    haptic(12);
+    const el = inner.current;
+    if (!el || reduced()) return setSide(to);
+    const way = to ? 90 : -90;
+    turning.current = true;
+    gsap
+      .timeline({ onComplete: () => void (turning.current = false) })
+      .fromTo(el, { rotateY: 180 }, { rotateY: 180 + way, duration: 0.2, ease: "power2.in", overwrite: true, onComplete: () => setSide(to) })
+      .fromTo(el, { rotateY: 180 - way }, { rotateY: 180, duration: 0.45, ease: "back.out(1.4)", immediateRender: false });
+  };
+  const how = (
+    <>
+      {play && (
+        <p className="dm-card-play">
+          {!two && <strong>{zh ? "怎么演" : "How to play it"}</strong>}
+          {tx(play)}
+        </p>
+      )}
+      {!!extras?.length && (
+        <div className="dm-card-task dm-card-extras">
+          <p className="dm-card-label">{zh ? "台上再顺手做两件事" : "Two more things to slip in"}</p>
+          {extras.map((x, i) => (
+            <p key={i}>
+              <b>{zh ? `第 ${i + 2} 步` : `Step ${i + 2}`}</b>
+              {tx(x)}
+            </p>
+          ))}
+        </div>
+      )}
+      {opens && (
+        <div className="dm-card-task dm-card-first">
+          <p className="dm-card-label">{zh ? "开口第一句" : "Open with"}</p>
+          <p>{tx(opens)}</p>
+        </div>
+      )}
+    </>
+  );
+  const task = tx(card.task) && (
+    <div className="dm-card-task">
+      <p className="dm-card-label">{zh ? "秘密任务" : "Secret task"}</p>
+      <p>{tx(card.task)}</p>
+    </div>
+  );
   return (
-    <div className="dm-cardwrap">
+    <div className={`dm-cardwrap ${see ? "has-film" : ""}`}>
       <div className={`dm-card ${flipped ? "is-flipped" : ""}`}>
-        <div className="dm-card-inner" ref={inner} style={reduced() && flipped ? { transform: "rotateY(180deg)" } : undefined}>
+        <div className={`dm-card-inner ${front ? "is-front" : ""}`} ref={inner} style={reduced() && flipped ? { transform: "rotateY(180deg)" } : undefined}>
           <button type="button" className={`dm-card-back ${holder ? "is-handed" : ""}`} onClick={flip}>
             {backOk ? <img src={art("card-back")} alt="" onError={() => setBackOk(false)} /> : <DramaIcon size={64} strokeWidth={1.6} />}
             {holder && (
@@ -683,7 +751,7 @@ export function RoleCard({ role, brief, card, culprit, pk, onDone, doneLabel, in
             )}
             <span className="dm-card-tap">{holder ? (zh ? "拿到了？点一下，偷偷看" : "Got it? Tap to peek") : zh ? "点一下，偷偷看" : "Tap to peek"}</span>
           </button>
-          <div className="dm-card-front">
+          <div className={`dm-card-front ${two ? `is-side${side}` : ""}`} ref={paper}>
             <header className="dm-card-who">
               {figure && (
                 <span className="dm-card-figure" aria-hidden="true">
@@ -691,12 +759,12 @@ export function RoleCard({ role, brief, card, culprit, pk, onDone, doneLabel, in
                 </span>
               )}
               <span>
-                <small>{pk ? (zh ? "你要演成" : "Play it") : zh ? "你演" : "You play"}</small>
+                <small>{two && side ? (zh ? "怎么演" : "How to play it") : pk ? (zh ? "你要演成" : "Play it") : zh ? "你演" : "You play"}</small>
                 <h3 className={`dm-card-role ${(zh ? title.zh.length > 6 : title.en.length > 14) ? "is-long" : ""}`}>{tx(title)}</h3>
-                {!pk && !classic && tx(brief) && <span className="dm-card-brief">{tx(brief)}</span>}
+                {!pk && !classic && tx(brief) && !(two && side) && <span className="dm-card-brief">{tx(brief)}</span>}
               </span>
             </header>
-            {!pk && !classic && (
+            {!pk && !classic && !(two && side) && (
               <div className="dm-card-secret">
                 <p className="dm-card-label">
                   <MiniMask culprit={false} />
@@ -704,9 +772,11 @@ export function RoleCard({ role, brief, card, culprit, pk, onDone, doneLabel, in
                     ? zh ? "你藏着的秘密" : "What you're hiding"
                     : card.culprit
                       ? zh ? `你就是「${culprit ? culprit.zh : ""}」` : `You are ${culprit ? culprit.en.replace(/^The /, "the ") : ""}`
-                      : zh ? "你是好人，但有个小秘密" : "You're innocent, with a little secret"}
+                      : zh ? "你是好人，但有个小秘密" : "Innocent, with a secret"}
                 </p>
-                <p>{tx(card.secret)}</p>
+                <p>
+                  <Words text={tx(card.secret)} />
+                </p>
                 <p className="dm-card-aim">
                   {solo
                     ? zh ? "别直说，让大家猜。" : "Never say it. Let them guess."
@@ -716,35 +786,14 @@ export function RoleCard({ role, brief, card, culprit, pk, onDone, doneLabel, in
                 </p>
               </div>
             )}
-            {play && (
-              <p className="dm-card-play">
-                <strong>{zh ? "怎么演" : "How to play it"}</strong>
-                {tx(play)}
-              </p>
-            )}
-            {!!extras?.length && (
-              <div className="dm-card-task dm-card-extras">
-                <p className="dm-card-label">{zh ? "台上再顺手做两件事" : "Two more things to slip in"}</p>
-                {extras.map((x, i) => (
-                  <p key={i}>
-                    <b>{zh ? `第 ${i + 2} 步` : `Step ${i + 2}`}</b>
-                    {tx(x)}
-                  </p>
-                ))}
-              </div>
-            )}
-            {opens && (
-              <div className="dm-card-task dm-card-first">
-                <p className="dm-card-label">{zh ? "开口第一句" : "Open with"}</p>
-                <p>{tx(opens)}</p>
-              </div>
-            )}
+            {(!two || side === 1) && how}
             {pk && <StyleHelp st={st} line={line} />}
-            {tx(card.task) && (
-              <div className="dm-card-task">
-                <p className="dm-card-label">{zh ? "秘密任务" : "Secret task"}</p>
-                <p>{tx(card.task)}</p>
-              </div>
+            {(!two || side === 1) && task}
+            {two && side === 1 && (
+              <button type="button" className="dm-card-over" onClick={settle(() => turnOver(0))}>
+                <Undo2 size={16} strokeWidth={2.4} aria-hidden="true" />
+                {zh ? "翻回去，看我的秘密" : "Back to my secret"}
+              </button>
             )}
           </div>
         </div>
@@ -761,11 +810,11 @@ export function RoleCard({ role, brief, card, culprit, pk, onDone, doneLabel, in
           <ExternalLink size={16} strokeWidth={2.4} aria-hidden="true" />
         </a>
       )}
-      {see && flipped && <SeeOriginal c={see} />}
+      {see && flipped && <FamousRow c={see} />}
       {onDone && (
         <DramaAction inShell={inShell}>
-          <button type="button" className="btn btn-primary btn-lg btn-block" disabled={!flipped} onClick={onDone}>
-            {doneLabel ?? (zh ? "记住了" : "Got it")}
+          <button type="button" className="btn btn-primary btn-lg btn-block" disabled={!flipped} onClick={two ? settle(side ? onDone : () => turnOver(1)) : onDone}>
+            {two && !flipped ? (zh ? "先点开牌，偷偷看" : "Tap the card first") : two && !side ? (zh ? "翻过来，看怎么演" : "Turn over: how to play it") : (doneLabel ?? (zh ? "记住了" : "Got it"))}
           </button>
         </DramaAction>
       )}
@@ -988,7 +1037,7 @@ export function useSweep(actors: { pid: string }[], on: boolean, key: string): s
  * every card turns over; the stars count up and the best actor takes the trophy. `quick`: a thumb held
  * for it already had the drum. `children`: what comes after (who's on next), once it's all out.
  */
-export function Reveal({ v, actors, me, face, nameOf, quick, children }: { v: DramaView; actors: Actor[]; me?: string; face: Face; nameOf?: (pid: string) => string; quick?: boolean; children?: ReactNode }) {
+export function Reveal({ v, actors, me, face, nameOf, quick, paper, children }: { v: DramaView; actors: Actor[]; me?: string; face: Face; nameOf?: (pid: string) => string; quick?: boolean; paper?: ReactNode; children?: ReactNode }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const r = v.result!;
@@ -1042,6 +1091,7 @@ export function Reveal({ v, actors, me, face, nameOf, quick, children }: { v: Dr
           <div className={`dm-spot-culprit ${step >= 1 && v.mode === "show" && !options ? "is-on" : ""}`} aria-hidden="true" />
           <Cast actors={actors} culprit={step >= 1 && v.mode === "show" && !options ? r.culprit : null} best={step >= 3 ? r.best : []} moods={revealMoods(v, step)} speaking={swept} talking={false} dress={dressOf(v)} palace={stageOf(v).kind === "palace"} />
         </Backdrop>
+        {paper}
       </div>
       <div className="dm-verdict" data-step={step}>
         {step === 0 && !(r.quiet && v.mode === "read") ? (
@@ -1148,7 +1198,7 @@ export function Reveal({ v, actors, me, face, nameOf, quick, children }: { v: Dr
 
 /* ------------------------------------------------------------------ setup */
 
-export type Config = Pick<DramaView, "mode" | "level" | "diff" | "pen" | "total" | "cset" | "groups" | "rset" | "rkinds" | "voice" | "own">;
+export type Config = Pick<DramaView, "mode" | "level" | "diff" | "pen" | "total" | "cset" | "groups" | "rset" | "rkinds" | "voice" | "steps" | "own">;
 
 /** What each level means, under the picker. */
 export function diffNote(diff: DramaView["diff"], zh: boolean): string {
@@ -1234,6 +1284,11 @@ export function SetupPanel({ cfg, onChange }: { cfg: Config; onChange: (c: Parti
         { value: true, label: zh ? "要" : "On" },
         { value: false, label: zh ? "不要" : "Off" },
       ])}
+      {cfg.mode === "classic" &&
+        seg("steps", zh ? "每一步的提示念出来" : "Read each step out loud", [
+          { value: true, label: zh ? "要" : "On" },
+          { value: false, label: zh ? "不要" : "Off" },
+        ])}
       {cfg.mode === "show" && !cfg.own && GROUPS.length > 0 && <GroupPicker picked={cfg.groups ?? []} onChange={(groups) => onChange({ groups })} />}
       {cfg.mode === "read" && <KindPicker picked={cfg.rkinds ?? []} onChange={(rkinds) => onChange({ rkinds })} />}
     </div>

@@ -2,13 +2,15 @@ import { Hand, Mic, MonitorSpeaker } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { GAME_BY_ID } from "../../../games/registry";
 import { confetti } from "../../../lib/confetti";
+import { askWhere, hereOffset } from "../../../lib/here";
 import { haptic } from "../../../lib/sfx";
 import { useRoom, useTicker } from "../../../online/RoomContext";
+import { midnightSoon } from "../../../shared/dj/midnight";
 import type { DjView, ReqView } from "../../../shared/protocol";
 import { useStore } from "../../../store";
 import { colorOf } from "../crowd/who";
 import { useMeter } from "../meter";
-import { useMidnight } from "../midnight/clock";
+import { PREVIEW_MS, useMidnight } from "../midnight/clock";
 import { MidnightPhone } from "../midnight/PhoneMidnight";
 import { useDjNames } from "../names";
 import { nowOf } from "../now";
@@ -33,6 +35,23 @@ import "../../../styles/dj-deck.css";
 import "../../../styles/dj-remote.css";
 
 export type { G } from "./ask";
+
+/** The TV gone this long, and the phones say so. */
+const TV_GONE_MS = 5000;
+
+/** True while `on`, and for `ms` after. */
+function useStays(on: boolean, ms: number): boolean {
+  const [stays, setStays] = useState(on);
+  useEffect(() => {
+    if (on) {
+      setStays(true);
+      return;
+    }
+    const t = window.setTimeout(() => setStays(false), ms);
+    return () => window.clearTimeout(t);
+  }, [on, ms]);
+  return on || stays;
+}
 
 /**
  * 打碟 on a phone (Dec 21, made over; before, one page three screens long): three tabs at the thumb,
@@ -116,15 +135,23 @@ export function DeckPad({ v }: { v: DjView }) {
   // the page in the song's colour; its beat, for what pulses
   const now = nowOf(v, zh);
   const tint = useTint(now.yt);
+  // (the sheets in the song's colour too, as the page under them)
+  const lit = tint?.main ?? gel;
   const beat = useBeat(v);
   const { style: beatStyle } = useBeatStyle(beat, v.deck.song?.id ?? "dj");
   const style = useMemo(() => ({ ...(tint ? { "--tint": tint.main, "--tint-2": tint.second } : {}), ...beatStyle }) as CSSProperties, [tint, beatStyle]);
 
   // 跨年 and 春节 (Dec 21): the new year's first song, picked together; the last ten seconds on every phone
-  const near = useMidnight(v.first?.on === false || v.phase === "end");
+  const near = useMidnight(v.first?.on === false || v.phase === "end", v.first?.off);
+  useEffect(() => {
+    // (Dec 22: the table counts down on the phones' time: a TV's own may be years old, or another country's)
+    if (midnightSoon(Date.now() + PREVIEW_MS)) void askWhere().then(() => g("here", { off: hereOffset(Date.now() + PREVIEW_MS) }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const own = room?.seats.find((s) => s.id === me);
 
-  const noTv = (room?.screens ?? 0) === 0;
+  // (a TV that blinks off for a moment, its page refreshed or its Wi-Fi back at once, still counts)
+  const noTv = !useStays((room?.screens ?? 0) > 0, TV_GONE_MS);
   const singer = v.deck.song?.sing && !v.deck.paused ? v.deck.song : null;
   const aired = now.r;
   const bday = live && aired?.bday ? aired : null;
@@ -136,8 +163,9 @@ export function DeckPad({ v }: { v: DjView }) {
         <p className="djr-tv" role="status">
           <MonitorSpeaker size={22} aria-hidden="true" />
           <span>
-            {zh ? "还没有电视：在电视或电脑上打开 " : "No TV yet: on a TV or computer, open "}
+            {live ? (zh ? "连不上电视了，歌单给你们留着。在电视上打开 " : "Can't reach the TV. Your playlist is safe: on the TV, open ") : zh ? "还没有电视：在电视或电脑上打开 " : "No TV yet: on a TV or computer, open "}
             <b>changle.ca/tv/{code}</b>
+            {live && (zh ? " 就接着放" : " to carry on")}
           </span>
         </p>
       )}
@@ -156,6 +184,11 @@ export function DeckPad({ v }: { v: DjView }) {
       <div className="djr-bottom">
         {ask.last ? (
           <AskedCard ask={ask} g={g} zh={zh} gift={(r) => setGift(r.id)} />
+        ) : live && v.deck.still && !noTv ? (
+          <p className="djr-nudge is-warn" role="status">
+            <Hand size={22} aria-hidden="true" />
+            {zh ? "电视停了，去按一下「接着放」" : "The TV stopped. Press “Keep the music going” on it"}
+          </p>
         ) : planned > 0 && v.plan?.by === me ? (
           <button type="button" className="djr-nudge" onClick={() => go("queue")}>
             <Toy name="crate" />
@@ -185,13 +218,13 @@ export function DeckPad({ v }: { v: DjView }) {
         <Dock v={v} me={me} g={g} zh={zh} nameOf={nameOf} tab={tab} go={go} count={ask.line.length} open={() => setSheet("now")} />
       </div>
 
-      <NowSheet v={v} me={me} g={g} zh={zh} nameOf={nameOf} gel={tint?.main ?? gel} on={sheet === "now"} close={() => setSheet(null)} />
-      <PartySheet v={v} g={g} zh={zh} gel={gel} on={sheet === "party"} close={() => setSheet(null)} />
-      <PlanSheet v={v} g={g} zh={zh} gel={gel} on={sheet === "plan"} close={() => setSheet(null)} sent={() => setPlanned((n) => n + 1)} />
+      <NowSheet v={v} me={me} g={g} zh={zh} nameOf={nameOf} gel={lit} on={sheet === "now"} close={() => setSheet(null)} />
+      <PartySheet v={v} g={g} zh={zh} gel={lit} on={sheet === "party"} close={() => setSheet(null)} />
+      <PlanSheet v={v} g={g} zh={zh} gel={lit} on={sheet === "plan"} close={() => setSheet(null)} sent={() => setPlanned((n) => n + 1)} />
       {near && <MidnightPhone near={near} v={v} zh={zh} gel={own ? colorOf(own) : gel} />}
-      <SongSheet r={find(pick)} mine={find(pick)?.by === me} host={isHost} g={g} zh={zh} gel={gel} close={() => setPick(null)} gift={(r) => setGift(r.id)} />
-      <GiftSheet r={find(gift)} g={g} zh={zh} gel={gel} close={() => setGift(null)} />
-      <NeedSheet ask={ask} zh={zh} gel={gel} />
+      <SongSheet r={find(pick)} mine={find(pick)?.by === me} host={isHost} g={g} zh={zh} gel={lit} close={() => setPick(null)} gift={(r) => setGift(r.id)} />
+      <GiftSheet r={find(gift)} g={g} zh={zh} gel={lit} close={() => setGift(null)} />
+      <NeedSheet ask={ask} zh={zh} gel={lit} />
 
       <canvas ref={bits} className="djr-bits" aria-hidden="true" />
       {boil > 0 && (

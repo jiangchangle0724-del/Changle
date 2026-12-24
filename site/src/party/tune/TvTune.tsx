@@ -1,439 +1,439 @@
-import { Disc3, Lock, Music, Radio, Zap } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { Tune } from "../../data/tunes";
-import { beatsFor } from "../../lib/beats";
-import { holdBackground, type TuneHandle } from "../../lib/music";
-import { forgetPreviews, loadPreview } from "../../lib/preview";
+import { Check, Zap } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { labelArt, REC, recOf, shelf, sleeveArt, subOf, type Rec, type RecordId } from "../../data/records";
+import { TUNES } from "../../data/tunes";
+import { holdBackground } from "../../lib/music";
 import { sfx } from "../../lib/sfx";
-import { SeatFace } from "../../online/People";
 import { useCue, useRoom } from "../../online/RoomContext";
 import type { SeatView, TuneView } from "../../shared/protocol";
-import { CATS, ERAS, parsePool, SOURCES } from "../../shared/songs";
-import { Bi, FacesIn, RoundTag, TvBoard, TvClock, TvPodium, TvShow, useArrivals, useLang, useSeats } from "../../tv/show";
+import { RoundTag, TvShow, useArrivals, useConfetti, useLang, useSeats } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
-import { perfAt } from "../sensors";
-import { tuneCrew, type Mate, type MateState } from "./crew";
-import { clipSeconds, CoverLabel, playClip, playSnippets, stageNow, startSong, tuneChoice, useSnippetOn, useSongAudio, Vinyl, type QuizChoice } from "./parts";
+import type { Say } from "../dj/Floor";
+import { Floor3D } from "../dj/Floor3D";
+import { Bloom } from "./Bloom";
+import { Buddy, useFigures, type BuddyMood } from "./Buzzers";
+import { looksOfSeats, type Look } from "./looks";
+import { poolWords } from "./ChallengeParts";
+import { Crate } from "./Crate";
+import { Deck, type DeckMood } from "./Deck";
+import { Podium, stepsOf } from "./Finale";
+import { Four } from "./Four";
+import { levelName, songsWord } from "./How";
+import { netResult } from "./netResult";
+import { tuneChoice } from "./parts";
+import { headline, takes, type Result } from "./result";
 import { specialBy, specialName } from "./specials";
-import { TuneStage, type StageCue, type StageTiming } from "./stage";
+import { tintOf, type Tint } from "./tint";
+import { useNetSong } from "./useNetSong";
 import "../../styles/party.css";
 import "../../styles/tv-tune.css";
 
-const ANSWER_MS = 10_000;
-const DJ_ANSWER_MS = 30_000;
-
 /**
- * 猜歌名 on the big screen: the music show. The two performers either side of the record sing and
- * dance to the song, everyone at the table on the front of the stage; whoever buzzes in steps into
- * the spotlight with the four titles up beside them; the reveal puts the cover on the record and
- * the title up in lights; the podium at the end. On the screen that plays the show, the song plays
- * from the same second as every phone.
+ * 猜歌名 on the big screen (made over Dec 22 2026): the record player as big as the stage allows, the
+ * four titles beside it, and everyone at the table along the front, in 3D, dancing to the song. The
+ * record the host is looking at comes past before the first song; when a song is out its cover fills
+ * the player and lights the room, and the scores overtake each other beside it. On the screen that
+ * plays the show, the song plays from the same second as every phone.
  */
 export default function TvTune({ v, sound }: TvViewProps<TuneView>) {
-  const { now, room } = useRoom();
+  const { room, nameOf } = useRoom();
   const { zh } = useLang();
-  const { players } = useSeats();
-  const songs = v.mode === "songs";
-  const melody = v.mode === "melody";
-  const djMode = v.mode === "dj";
-  const dj = djMode ? (room?.host ?? null) : null;
-  const quiz = v.quiz;
+  const { seats, players } = useSeats();
+  const custom = !!room?.penalty.trim();
+  const host = room?.host;
+  const dj = v.mode === "dj";
+  const song = useNetSong(v, sound);
+  const rec = recOf(v.mode, v.pool);
+  const ready = v.phase === "ready";
+  const end = v.phase === "end";
+  const reveal = v.phase === "reveal";
+  const answering = v.phase === "answer";
 
   // the game has its own soundtrack: the lounge music waits
   useEffect(() => (sound ? holdBackground() : undefined), [sound]);
 
-  /* ---------- songs: the same preview from the same second as every phone ---------- */
+  // everyone in the colour and the hat they have on the phones (the DJ plays the songs, so isn't guessing)
+  const seatKey = `${host}|${dj}|${seats.map((s) => `${s.id}:${s.c}:${s.h}:${s.on}:${s.watch}:${s.name}`).join()}`;
+  const looks = useMemo(() => looksOfSeats(seats, host), [seatKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFigures(looks);
+  const floor = useMemo(() => seats.filter((s) => players.some((p) => p.id === s.id) && (!dj || ready || s.id !== host)), [seatKey, ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const audio = useSongAudio(songs && sound ? v.audio : null);
-  useEffect(() => {
-    if (songs && sound && v.pre) void loadPreview(v.pre);
-  }, [songs, sound, v.pre]);
-  // decoded songs are big: none kept after the last song, or once the game is gone
-  useEffect(() => {
-    if (!songs || v.phase === "end") forgetPreviews();
-  }, [songs, v.phase]);
-  useEffect(() => () => forgetPreviews(), []);
-  const canPlay = audio.status === "ready" || audio.status === "failed";
-  const beats = useMemo(() => (audio.url && audio.buf ? beatsFor(audio.url, audio.buf) : null), [audio.url, audio.buf]);
-  const snapKey = v.snap ? `${v.stageAt.join(",")}|${v.endsAt}|${v.hook}` : "";
-  useEffect(() => {
-    if (!songs || v.phase !== "listen" || !canPlay) return;
-    if (v.snap) {
-      // one second: the same snippets as every phone, from the same spot at the same moments
-      const hs = playSnippets(audio, v.stageAt, v.endsAt, v.hook, now());
-      return () => hs.forEach((h) => h?.stop(0.08));
-    }
-    const h = startSong(audio, { startPerf: perfAt(v.startAt, now()), offset: 0 });
-    return () => h?.stop(0.12);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [songs, v.phase, canPlay, audio.url, v.startAt, snapKey]);
-  // at the reveal the song plays on from where it stopped
-  useEffect(() => {
-    if (!songs || v.phase !== "reveal" || !canPlay) return;
-    const h = startSong(audio, { offset: v.revealPos / 1000, seconds: 9, fadeIn: 0.35 });
-    return () => h?.stop(0.5);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [songs, v.phase, v.round, canPlay, audio.url]);
-  // the dance keeps the song's time whether or not this screen plays it
-  const revealAt = useMemo(() => performance.now(), [v.phase === "reveal", v.round]); // eslint-disable-line react-hooks/exhaustive-deps
-  const songTiming = useMemo<StageTiming | null>(
-    () => (!songs ? null : v.phase === "listen" ? { startPerf: perfAt(v.startAt, now()), offset: 0 } : v.phase === "reveal" ? { startPerf: revealAt, offset: v.revealPos / 1000 } : null),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [songs, v.phase, v.startAt, revealAt],
-  );
+  /* ---------- the song is out: its cover, and what it brought each of them ---------- */
 
-  /* ---------- melodies: the notes, played on the server's clock ---------- */
-
-  const clip = useMemo<Tune | null>(() => (v.clip ? { title: { zh: "", en: "" }, bpm: v.clip.bpm, notes: v.clip.notes, up: v.clip.up } : null), [v.clip?.bpm, v.clip?.notes, v.clip?.up]);
-  const stageKey = v.stageAt.join(",");
-  const listening = melody && v.phase === "listen" && !!clip;
+  const [tint, setTint] = useState<Tint | null>(null);
   useEffect(() => {
-    if (!sound || !listening || !clip) return;
-    const handles: (TuneHandle | null)[] = [];
-    const current = stageNow(v.stageAt, now());
-    v.stageAt.forEach((at, i) => {
-      const lead = at - now();
-      if (lead > 0) handles.push(playClip(clip, i, perfAt(at, now())));
-      else if (i === current && -lead < clipSeconds(clip, i) * 1000 + 4000) handles.push(playClip(clip, i));
-    });
-    return () => handles.forEach((h) => h?.stop());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sound, listening, clip, v.round, stageKey]);
+    if (!reveal || !v.song?.art) return setTint(null);
+    let on = true;
+    void tintOf(v.song.art).then((t) => on && setTint(t));
+    return () => {
+      on = false;
+    };
+  }, [reveal, v.song?.art]);
+  const [told, setTold] = useState(false);
+  const marks = v.quiz && !dj;
   useEffect(() => {
-    if (!sound || !melody || v.phase !== "reveal" || !clip) return;
-    const h = playClip(clip, 2);
-    return () => h?.stop();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sound, melody, v.phase, v.round]);
-  const melodyTiming = useMemo<StageTiming | null>(() => (melody && v.stageAt.length ? { startPerf: perfAt(v.stageAt[0], now()), offset: 0 } : null), [melody, stageKey]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  /* ---------- the clock of the song: which clip, whether it has started ---------- */
-
-  const [stage, setStage] = useState(0);
-  useEffect(() => {
-    if (v.phase !== "listen") return;
-    setStage(stageNow(v.stageAt, now()));
-    const timers = v.stageAt.map((at, i) => window.setTimeout(() => setStage(i), Math.max(0, at - now())));
-    return () => timers.forEach((t) => window.clearTimeout(t));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [v.phase, stageKey]);
-  const [started, setStarted] = useState(false);
-  useEffect(() => {
-    if (v.phase !== "listen" || djMode) return setStarted(v.phase === "answer");
-    const at = v.stageAt[0] ?? 0;
-    setStarted(now() >= at);
-    const id = window.setTimeout(() => setStarted(true), Math.max(0, at - now()));
+    if (!reveal) return setTold(false);
+    const id = window.setTimeout(() => setTold(true), marks ? 1500 : 700);
     return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [v.phase, stageKey, djMode]);
+  }, [reveal, v.round]);
+  const before = useRef<{ round: number; scores: Record<string, number> } | null>(null);
+  if (v.phase === "listen" && before.current?.round !== v.round) before.current = { round: v.round, scores: { ...v.scores } };
+  const was = before.current?.round === v.round ? before.current.scores : v.scores;
+  const won = (pid: string) => (reveal ? (v.scores[pid] ?? 0) - (was[pid] ?? 0) : 0);
+  const winners = v.quiz ? v.right : v.correct ? [v.correct] : [];
 
-  /* ---------- the stage's moments ---------- */
+  /* ---------- what they do on the floor ---------- */
 
-  const seats = room?.seats ?? [];
-  // someone buzzes in: their buzzer sounds here
-  useCue(v.phase === "answer", () => {
-    if (sound) sfx.buzz(Math.max(0, seats.findIndex((s) => s.id === v.buzzer)));
+  const fires = useRef(new Map<string, number>());
+  const hop = (pid: string | null) => pid && fires.current.set(pid, performance.now());
+  useCue(answering, () => {
+    if (sound) sfx.buzz(Math.max(0, players.findIndex((s) => s.id === v.buzzer)));
+    hop(v.buzzer);
   });
   useArrivals(v.answered, sound);
-  const [missCue, setMissCue] = useState<StageCue | null>(null);
-  const misses = v.locked.length;
-  const lastMisses = useRef(misses);
+  const answered = useRef(0);
   useEffect(() => {
-    if (misses > lastMisses.current) setMissCue({ kind: "wrong", at: performance.now() });
-    lastMisses.current = misses;
-  }, [misses]);
-  const someoneGotIt = quiz ? v.right.length > 0 : v.correct !== null;
-  const revealCue = useMemo<StageCue>(() => ({ kind: someoneGotIt ? "right" : "wrong", at: v.round }), [someoneGotIt, v.round]);
-  // everyone at the table on the stage (the DJ plays the songs, so the DJ isn't up there)
-  const onStage = players.filter((s) => !djMode || s.id !== dj);
-  const crew = useMemo(
-    () => tuneCrew(onStage, "", v),
+    v.answered.slice(answered.current).forEach(hop);
+    answered.current = v.answered.length;
+  }, [v.answered.length]);
+  const burst = useConfetti();
+  useEffect(() => {
+    if (!told || !winners.length) return;
+    const jump = () => winners.forEach(hop);
+    jump();
+    const id = window.setInterval(jump, 700);
+    const off = window.setTimeout(() => window.clearInterval(id), 5600);
+    return () => (window.clearInterval(id), window.clearTimeout(off));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [onStage.map((s) => `${s.id}:${s.on}:${s.fg ?? 0}`).join(), v.phase, v.buzzer, v.locked.join(), v.correct, v.quiz, v.right.join(), v.last?.pid, v.last?.ok, v.phase === "end" ? JSON.stringify(v.scores) : ""],
-  );
-  const scores = onStage.map((s) => ({ seat: s, score: v.scores[s.id] ?? 0, hot: v.phase === "reveal" && (quiz ? v.right.includes(s.id) : v.correct === s.id) }));
-
-  const tag =
-    v.phase === "ready" ? null : v.phase === "end" ? (
-      <RoundTag>{zh ? `${v.round} 首` : `${v.round} songs`}</RoundTag>
-    ) : (
-      <RoundTag>
-        {zh ? `第 ${v.round} 首` : `Song ${v.round}`}
-        <small>{zh ? ` / 共 ${v.total} 首` : ` of ${v.total}`}</small>
-      </RoundTag>
-    );
-  const clock =
-    v.phase === "listen" && !djMode ? (
-      <TvClock key={`l${v.round}`} endsAt={v.endsAt} total={Math.max(1, v.endsAt - (songs ? v.startAt : (v.stageAt[0] ?? v.endsAt)))} sound={sound} paused={v.pausedAt} />
-    ) : v.phase === "answer" ? (
-      <TvClock key={`a${v.round}-${v.buzzer}`} endsAt={v.answerEndsAt} total={djMode ? DJ_ANSWER_MS : ANSWER_MS} sound={sound} />
-    ) : null;
-
-  // one second: the stage moves while a snippet plays, from the hook on
-  const snipOn = useSnippetOn(songs && v.snap && v.phase === "listen", v.stageAt, v.endsAt, now);
-  const snapTiming = useMemo<StageTiming | null>(
-    () => (songs && v.snap && v.phase === "listen" && v.stageAt.length ? { startPerf: perfAt(v.stageAt[Math.min(stage, v.stageAt.length - 1)], now()), offset: v.hook / 1000 } : null),
+  }, [told]);
+  const says = useMemo<Say[]>(
+    () =>
+      floor.flatMap((s, i): Say[] => {
+        const say = (n: number, text: string, kind: string) => [{ id: v.round * 1000 + i * 10 + n, pid: s.id, text, kind, icon: Check }];
+        if (told) return won(s.id) > 0 ? say(1, `+${won(s.id)}`, "good") : v.quiz && !winners.includes(s.id) ? say(2, custom ? (zh ? "受罚" : "penalty") : zh ? "喝" : "sip", "sip") : [];
+        if (v.phase === "listen" && v.quiz && v.answered.includes(s.id)) return say(3, "", "in");
+        if (!reveal && v.locked.includes(s.id)) return say(4, zh ? "歇一下" : "out", "out");
+        if (answering && v.buzzer === s.id) return say(5, zh ? "我！" : "Me!", "good");
+        return [];
+      }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [songs, v.snap, v.phase, stageKey, stage, v.hook],
+    [floor, told, v.phase, v.round, v.answered.length, v.locked.length, v.buzzer, zh],
   );
-  const hearing = v.phase === "listen" && (songs && v.snap ? snipOn : started);
-  const record = (
-    <Vinyl
-      spinning={hearing || (v.phase === "reveal" && songs)}
-      label={v.phase === "reveal" && songs && v.song ? <CoverLabel art={v.song.art} /> : v.phase === "ready" || v.phase === "end" ? <Music size={54} strokeWidth={2.2} /> : djMode ? "DJ" : "?"}
-    />
-  );
-  const timing = songs ? (snapTiming ?? songTiming) : melodyTiming;
-  const playing = hearing || (v.phase === "reveal" && songs && !!v.song);
+  const moodOf = (pid: string): BuddyMood =>
+    reveal ? (winners.includes(pid) ? "win" : v.quiz || v.locked.includes(pid) ? "lose" : "easy") : v.buzzer === pid ? "up" : v.locked.includes(pid) ? "out" : v.quiz && v.answered.includes(pid) ? "up" : song.hearing ? "bop" : "easy";
 
-  if (v.phase === "end")
+  /* ---------- the last screen ---------- */
+
+  const playing = floor;
+  const result = useMemo<Result | null>(
+    () => (end ? netResult(v, rec, playing, looks, zh) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [end, v.log, v.cards, JSON.stringify(v.scores), zh, seatKey],
+  );
+
+  const tag = ready || end ? null : (
+    <RoundTag>
+      {zh ? `第 ${v.round} 首` : `Song ${v.round}`}
+      {!dj && <small>{zh ? ` / 共 ${v.total} 首` : ` of ${v.total}`}</small>}
+    </RoundTag>
+  );
+  const gel = tint?.main ?? rec.gel;
+
+  if (end && result)
     return (
-      <TvShow game="tune" className="tvt is-end" phase={v.phase} round={tag}>
-        <h1 className="tvt-end-title">
-          <Bi t={{ zh: "最终得分", en: "Final scores" }} />
-        </h1>
-        <TvPodium rows={scores} unit={zh ? "分" : "pts"} sound={sound} className="tvt-podium" />
+      <TvShow game="tune" className="tvt is-end" phase={v.phase} gel={result.people[0]?.score ? result.people[0].look.color : rec.gel}>
+        <End r={result} zh={zh} sound={sound} burst={burst} />
       </TvShow>
     );
 
+  const mood: DeckMood = answering ? "held" : reveal ? (winners.length ? "right" : "over") : song.hearing ? "play" : "idle";
+  const said = v.song ? { t: v.song.t, by: zh ? v.song.a : v.song.ae } : song.melody && v.tune >= 0 && TUNES[v.tune] ? { t: tuneChoice(v.tune, zh).t, by: tuneChoice(v.tune, zh).a } : null;
   return (
-    <TvShow game="tune" className={`tvt is-${v.phase}`} phase={v.phase} round={tag} clock={clock}>
-      <div className="tvt-stage">
-        <Names crew={crew} />
-        <TuneStage
-          singer={songs ? v.singer : 0}
-          playing={playing}
-          beats={songs ? beats : null}
-          timing={playing ? timing : null}
-          fallbackBpm={melody ? (v.clip?.bpm ?? 100) : 100}
-          mood={songs ? v.mood : ""}
-          songKey={songs ? (v.audio ?? (v.song ? v.song.id : "")) : `r${v.round}`}
-          cue={v.phase === "reveal" ? revealCue : missCue}
-          crew={crew}
+    <TvShow game="tune" className={`tvt is-${v.phase} ${floor.length > 8 ? "is-crowded" : ""}`} phase={v.phase} round={tag} gel={gel}>
+      <div className="tvt-deck" key={ready ? "empty" : "on"}>
+        <Deck
+          live={song.live}
+          mood={mood}
+          gel={rec.gel}
+          deep={rec.deep}
+          empty={ready}
+          prices={dj || ready ? undefined : song.bands}
+          stage={!dj && !reveal && !ready && (song.started || answering) ? song.stage : null}
+          hand={v.buzzer ? looks.get(v.buzzer)?.color : undefined}
+          label={ready ? null : <img className="is-toy" src={labelArt(rec)} alt="" draggable={false} />}
+          zh={zh}
         >
-          {record}
-        </TuneStage>
+          {reveal && said && <Bloom song={{ t: said.t, by: said.by, cover: v.song?.art || null, link: null, key: v.round }} tint={tint} got={winners.length > 0} toy={sleeveArt(rec)} />}
+        </Deck>
       </div>
-      <aside className="tvt-side">
-        {v.phase === "ready" && <Ready v={v} />}
-        {v.phase === "listen" && <Listen v={v} stage={stage} started={started} dj={dj} />}
-        {v.phase === "answer" && <Answer v={v} />}
-        {v.phase === "reveal" && <Reveal v={v} scores={scores} />}
-      </aside>
+      {ready ? (
+        <Ready v={v} rec={rec} host={nameOf(host)} zh={zh} />
+      ) : (
+        <div className="tvt-side" key={v.round}>
+          {reveal && told ? (
+            <Told said={said} year={v.song?.y} people={floor} looks={looks} scores={v.scores} was={was} winners={winners} zh={zh} nameOf={nameOf} />
+          ) : (
+            <Play v={v} song={song} looks={looks} n={floor.length} dj={dj} zh={zh} nameOf={nameOf} host={host} />
+          )}
+        </div>
+      )}
+      <Crowd seats={floor} looks={looks} host={host} song={song} says={says} fires={fires} moodOf={moodOf} slow={v.mood === "sad"} tint={{ main: tint?.main ?? rec.gel, second: tint ? rec.gel : REC.jpop.gel }} />
+      {v.noSongs && <p className="tvt-note">{zh ? "这张唱片没有歌了，主人换一张" : "This record has run out of songs: the host picks another"}</p>}
     </TvShow>
   );
 }
 
-/**
- * Everyone's name under their feet on the front of the stage, for the room to read (the stage
- * itself names only whoever is up). Where each stands is where the stage puts them (crew.tsx).
- */
-function Names({ crew }: { crew: Mate[] }) {
-  const row = crew.filter((m) => !RAISED.includes(m.state));
-  return (
-    <div className="tvt-names" aria-hidden="true">
-      {row.map((m, k) => (
-        <span key={m.seat.id} data-state={m.state} style={{ left: `calc(2% + ${0.96 * (row.length === 1 ? 50 : 10 + (80 * k) / (row.length - 1))}%)` }}>
-          {m.seat.name}
-        </span>
-      ))}
-    </div>
-  );
-}
-const RAISED: MateState[] = ["spot", "win", "first", "second", "third"];
-
 /* ------------------------------------------------------------------ before the first song */
 
-function Ready({ v }: { v: TuneView }) {
-  const { zh } = useLang();
-  const pool = parsePool(v.pool);
-  const langs = pool ? SOURCES.filter((x) => pool.srcs.includes(x.key)).map((x) => (zh ? x.zh : x.en)) : [];
-  const cats = pool ? CATS.filter((c) => pool.cats.includes(c.key)).map((c) => (zh ? c.zh : c.en)) : [];
-  const eras = pool ? ERAS.filter((e) => pool.eras.includes(e.key)).map((e) => (zh ? e.zh : e.en)) : [];
-  const special = pool?.singer ? specialBy(pool.singer) : null;
-  const singer = pool?.singer ? (special ? specialName(special, zh) : pool.singer) : "";
-  const Icon = v.mode === "songs" ? Radio : v.mode === "melody" ? Music : Disc3;
+/** The host's crate, going by on the TV as they flip through it. */
+function Ready({ v, rec, host, zh }: { v: TuneView; rec: Rec; host: string; zh: boolean }) {
+  const [today] = useState(() => new Date());
+  const recs = useMemo(() => shelf(zh, today, false), [zh, today]);
+  const special = v.pool.startsWith("@") ? specialBy(v.pool.slice(1)) : null;
+  const titles: Partial<Record<RecordId, string>> | undefined = special ? { singer: specialName(special, zh) } : undefined;
+  const how = [v.mode === "songs" && levelName(v.snap ? "snap" : v.hard ? "hard" : "easy", zh), v.mode === "dj" ? (zh ? "抢答" : "Buzz in") : v.quiz ? (zh ? "一起选" : "Everyone picks") : zh ? "抢答" : "Buzz in", songsWord(v.total, zh)].filter(Boolean).join(" · ");
   return (
     <div className="tvt-ready">
-      <Bi t={{ zh: "主人选好了就放第一首", en: "The host plays the first one when ready" }} />
-      <ul className="tvt-chips">
-        <li className="is-mode">
-          <Icon size={28} strokeWidth={2.4} />
-          {v.mode === "songs" ? (zh ? "真歌" : "Real songs") : v.mode === "melody" ? (zh ? "旋律" : "Melodies") : "DJ"}
-        </li>
-        {v.mode === "songs" && singer && <li>{zh ? `歌手专场：${singer}` : `One singer: ${singer}`}</li>}
-        {v.mode === "songs" && !singer && langs.length > 0 && <li>{langs.join(zh ? "、" : ", ")}</li>}
-        {v.mode === "songs" && !singer && <li>{cats.length ? cats.join(zh ? "、" : ", ") : zh ? "所有类别" : "Every kind"}</li>}
-        {v.mode === "songs" && !singer && eras.length > 0 && <li>{eras.join(zh ? "、" : ", ")}</li>}
-        {v.mode !== "dj" && <li>{v.quiz ? (zh ? "选择题" : "Multiple choice") : zh ? "抢答" : "Buzz in"}</li>}
-        {v.mode === "songs" && v.hard && !singer && <li>{zh ? "难：只写歌名" : "Hard: titles only"}</li>}
-        {v.mode === "songs" && v.snap && <li>{zh ? "一秒猜歌" : "One second"}</li>}
-        <li className="tabular">{zh ? `${v.total} 首` : `${v.total} songs`}</li>
-      </ul>
-      <p className="tvt-note">
-        {v.mode === "songs"
-          ? zh
-            ? "每部手机和这块屏幕同时放同一首歌，越早猜出来分越高"
-            : "Every phone and this screen play the same song. The sooner you name it, the more it's worth."
-          : v.mode === "melody"
-            ? zh
-              ? "经典旋律，越早猜出来分越高"
-              : "Classic tunes. The sooner you name it, the more it's worth."
-            : zh
-              ? "主人用自己的音乐 App 放歌，大家抢答"
-              : "The host plays songs from their own app; everyone buzzes in"}
-      </p>
-      {v.noSongs && <p className="tvt-miss">{zh ? "这个歌单还没有歌，主人换一个" : "No songs in this pool yet: the host picks another"}</p>}
+      <p className="tvt-line">{zh ? `${host} 在挑唱片` : `${host} is picking a record`}</p>
+      <Crate recs={recs} at={rec.id} onAt={() => {}} onOpen={() => {}} titles={titles} disabled />
+      <p className="tvt-sub">{rec.kind === "mix" ? poolWords(v.pool, zh) : subOf(rec, zh)}</p>
+      <p className="tvt-how">{how}</p>
     </div>
   );
 }
 
 /* ------------------------------------------------------------------ the song is on */
 
-/** Three clips, three prices: the sooner you get it, the more it's worth. */
-function Ladder({ stage }: { stage: number }) {
-  const { zh } = useLang();
-  return (
-    <ol className="tvt-ladder">
-      {[3, 2, 1].map((pts, i) => (
-        <li key={pts} className={i === stage ? "is-now" : i < stage ? "is-past" : ""}>
-          <b className="tabular">{pts}</b>
-          {zh ? "分" : pts === 1 ? "pt" : "pts"}
-        </li>
-      ))}
-    </ol>
-  );
-}
+function Play({ v, song, looks, n, dj, zh, nameOf, host }: { v: TuneView; song: ReturnType<typeof useNetSong>; looks: Map<string, Look>; n: number; dj: boolean; zh: boolean; nameOf: (id: string | null | undefined) => string; host: string | undefined }) {
+  const { offset } = useRoom();
+  const answering = v.phase === "answer";
+  const reveal = v.phase === "reveal";
+  const [left, setLeft] = useState(10);
+  useEffect(() => {
+    if (!answering) return;
+    const look = () => setLeft(Math.max(0, Math.ceil((v.answerEndsAt - (Date.now() + offset)) / 1000)));
+    look();
+    const id = window.setInterval(look, 200);
+    return () => window.clearInterval(id);
+  }, [answering, v.answerEndsAt, offset]);
 
-function Listen({ v, stage, started, dj }: { v: TuneView; stage: number; started: boolean; dj: string | null }) {
-  const { zh } = useLang();
-  const { seat, players } = useSeats();
-  const locked = v.locked.map((pid) => seat(pid)).filter((s): s is SeatView => !!s);
-  if (v.mode === "dj")
+  const choices = song.melody ? (v.options ?? []).map((o) => tuneChoice(o, zh)) : (v.choices ?? []);
+  const right = !reveal ? null : song.melody ? v.tune : (v.song?.id ?? null);
+  const price = 3 - song.stage;
+  const who = v.buzzer ? looks.get(v.buzzer) : undefined;
+  if (answering && who)
     return (
-      <div className="tvt-listen">
-        <Bi t={{ zh: "知道是什么歌就抢！", en: "Know it? Buzz in!" }} />
-        <p className="tvt-note">{zh ? `${seat(dj)?.name ?? "主人"} 在放歌` : `${seat(dj)?.name ?? "The host"} is playing the songs`}</p>
-        {locked.length > 0 && <Locked seats={locked} />}
+      <>
+        <div className="tvt-who" style={{ ["--tc" as string]: who.color } as CSSProperties}>
+          <Buddy look={who} mood="up" />
+          <p>
+            <strong>{nameOf(v.buzzer)}</strong>
+            <span>{dj ? (zh ? "说出歌名！" : "Name it!") : zh ? "是哪首？" : "Which one?"}</span>
+          </p>
+          {!dj && <b className={`tabular ${left <= 3 ? "is-short" : ""}`}>{left}</b>}
+        </div>
+        {!dj && <Four choices={choices} disabled />}
+      </>
+    );
+  if (dj || (!v.quiz && !reveal))
+    return (
+      <div className="tvt-race">
+        {dj ? <p className="tvt-line">{zh ? `${nameOf(host)} 在放歌` : `${nameOf(host)} is playing`}</p> : <Price price={price} on={song.started} quiz={false} zh={zh} />}
+        <p className="tvt-slap">
+          <Zap size={92} strokeWidth={2.2} fill="currentColor" aria-hidden="true" />
+          {zh ? "听出来就拍手机！" : "Know it? Slap your phone!"}
+        </p>
       </div>
     );
-  const choices: QuizChoice[] | null = v.quiz ? (v.mode === "songs" ? v.choices : v.options ? v.options.map((o) => tuneChoice(o, zh)) : null) : null;
   return (
-    <div className="tvt-listen">
-      <Ladder stage={stage} />
-      {choices ? (
-        <>
-          <Titles choices={choices} answer={null} />
-          <p className="tvt-answered">
-            <FacesIn seats={v.answered.map((pid) => seat(pid))} size={46} />
-            <span className="tabular">{zh ? `${v.answered.length}/${players.length} 人选了` : `${v.answered.length} of ${players.length} picked`}</span>
-          </p>
-        </>
+    <>
+      {reveal ? (
+        <p className="tvt-line">{zh ? "答案是" : "It was"}</p>
       ) : (
-        <>
-          <p className="tvt-buzz">
-            <Zap size={60} strokeWidth={2.4} />
-            <Bi t={{ zh: "知道是什么歌就抢！", en: "Know it? Buzz in!" }} />
-          </p>
-          <p className="tvt-note">{started ? (zh ? "在手机上按「抢」，再从四个歌名里选" : "Hit Buzz on your phone, then pick the title from four") : zh ? "歌马上来……" : "Here it comes…"}</p>
-          {locked.length > 0 && <Locked seats={locked} />}
-        </>
+        <Price price={price} on={song.started} quiz zh={zh}>
+          <small className="tabular">{zh ? `${v.answered.length}/${n} 选好了` : `${v.answered.length} of ${n} in`}</small>
+        </Price>
       )}
-      {v.last && !v.last.ok && <p className="tvt-miss">{zh ? `${seat(v.last.pid)?.name ?? "?"} 答错了` : `${seat(v.last.pid)?.name ?? "?"} got it wrong`}</p>}
-    </div>
+      {(v.quiz || reveal) && <Four key={v.round} choices={choices} right={right} blank={!song.started && !reveal} disabled />}
+    </>
   );
 }
 
-function Locked({ seats }: { seats: SeatView[] }) {
-  const { zh } = useLang();
+/** What the song is worth now. */
+function Price({ price, on, quiz, zh, children }: { price: number; on: boolean; quiz: boolean; zh: boolean; children?: React.ReactNode }) {
   return (
-    <p className="tvt-locked">
-      <Lock size={26} strokeWidth={2.6} />
-      <span>{zh ? "这首答错了" : "Locked out"}</span>
-      <FacesIn seats={seats} size={42} />
+    <p className="tvt-line">
+      {!on ? (
+        zh ? "听好了" : "Listen"
+      ) : (
+        <span>
+          {zh ? (quiz ? "现在选对，值" : "现在抢，值") : quiz ? "Get it now for" : "Buzz now for"}{" "}
+          <b className="tabular" key={price}>
+            {price}
+          </b>{" "}
+          {zh ? "分" : price === 1 ? "point" : "points"}
+        </span>
+      )}
+      {on && children}
     </p>
   );
 }
 
-/** The four titles, A to D; at the reveal the right one lights up. */
-function Titles({ choices, answer }: { choices: QuizChoice[]; answer: number | null }) {
-  const { zh } = useLang();
-  return (
-    <ol className="tvt-titles">
-      {choices.map((c, i) => (
-        <li key={c.id} className={answer !== null ? (c.id === answer ? "is-right" : "is-off") : ""}>
-          <span className="tvt-letter" aria-hidden="true">
-            {String.fromCharCode(65 + i)}
-          </span>
-          <span className="tvt-title-text">
-            <strong>{c.t}</strong>
-            {(zh ? c.a : c.ae) && <small>{zh ? c.a : c.ae}</small>}
-          </span>
-        </li>
-      ))}
-    </ol>
-  );
-}
+/* ------------------------------------------------------------------ the answer, and who's ahead */
 
-/* ------------------------------------------------------------------ someone buzzed in */
-
-function Answer({ v }: { v: TuneView }) {
-  const { zh } = useLang();
-  const { seat } = useSeats();
-  const who = seat(v.buzzer);
-  const choices: QuizChoice[] | null = v.mode === "songs" ? v.choices : v.mode === "melody" && v.options ? v.options.map((o) => tuneChoice(o, zh)) : null;
+/** how many of them, and how tall a row, so the board ends where the hats begin */
+const rowsOf = (n: number, long: boolean, said: boolean) => (n <= 4 ? { max: long ? 3 : 4, row: 58 } : { max: 5 - (long ? 1 : 0) - (said ? 1 : 0), row: 54 });
+function Told({ said, year, people, looks, scores, was, winners, zh, nameOf }: { said: { t: string; by: string } | null; year?: number; people: SeatView[]; looks: Map<string, Look>; scores: Record<string, number>; was: Record<string, number>; winners: string[]; zh: boolean; nameOf: (id: string) => string }) {
+  // the board as it stood, then the points land and they overtake each other
+  const [landed, setLanded] = useState(false);
+  useEffect(() => {
+    const id = window.setTimeout(() => setLanded(true), 700);
+    return () => window.clearTimeout(id);
+  }, []);
+  const at = landed ? scores : was;
+  const order = (by: Record<string, number>) => people.slice().sort((a, b) => (by[b.id] ?? 0) - (by[a.id] ?? 0));
+  const rank = new Map(order(at).map((s, i) => [s.id, i]));
+  // (those on the board now or a moment ago: someone leaving it slides out under its edge)
+  const top = Math.max(1, ...people.map((s) => scores[s.id] ?? 0));
+  const long = [...(said?.t ?? "")].reduce((n, ch) => n + (/[⺀-鿿가-힯぀-ヿ]/.test(ch) ? 2 : 1.1), 0);
+  // (past four, the tags on the floor say who got it: words only for nobody, or everybody)
+  const say = people.length <= 4 || winners.length === 0 || winners.length === people.length;
+  const { max, row } = rowsOf(people.length, long > 26, say);
   return (
-    <div className="tvt-answer">
-      <p className="tvt-buzzer">
-        {who && <SeatFace seat={who} size={76} />}
-        <span>{zh ? `${who?.name ?? "?"} 抢到了！` : `${who?.name ?? "?"} buzzed!`}</span>
-      </p>
-      {choices ? <Titles choices={choices} answer={null} /> : <p className="tvt-note">{zh ? "说出歌名，DJ 来判" : "Say the title. The DJ decides."}</p>}
+    <div className="tvt-told">
+      {said && (
+        <div className="tvt-song">
+          <strong className={long > 26 ? "is-long" : long > 14 ? "is-mid" : ""}>{said.t}</strong>
+          <span>
+            {said.by}
+            {year ? <small className="tabular">{year}</small> : null}
+          </span>
+        </div>
+      )}
+      {say && (
+        <p className="tvt-got">
+          {winners.length === 0 ? (zh ? "这首没人猜到" : "Nobody got this one") : winners.length === people.length ? (zh ? "全都答对了！" : "Everyone got it!") : zh ? `${winners.map(nameOf).join("、")} 答对了` : `${winners.map(nameOf).join(", ")} got it`}
+        </p>
+      )}
+      <ol className="tvt-board" style={{ ["--row" as string]: `${row}px`, height: Math.min(max, people.length) * row } as CSSProperties}>
+        {people.map((s) => {
+          const r = rank.get(s.id) ?? 0;
+          const n = at[s.id] ?? 0;
+          const more = (scores[s.id] ?? 0) - (was[s.id] ?? 0);
+          return (
+            <li key={s.id} className={more > 0 ? "is-hot" : ""} style={{ ["--tc" as string]: looks.get(s.id)?.color, transform: `translateY(${r * row}px)`, zIndex: people.length - r, opacity: r < max ? 1 : 0 } as CSSProperties}>
+              <Buddy look={looks.get(s.id)!} mood={more > 0 ? "win" : "easy"} />
+              <span className="tvt-name">{s.name}</span>
+              <i style={{ transform: `scaleX(${Math.max(0.02, n / top)})` }} aria-hidden="true" />
+              <b className="tabular" key={n}>
+                {n}
+              </b>
+            </li>
+          );
+        })}
+      </ol>
     </div>
   );
 }
 
-/* ------------------------------------------------------------------ the answer */
+/* ------------------------------------------------------------------ everyone, along the front */
 
-function Reveal({ v, scores }: { v: TuneView; scores: { seat: SeatView; score: number; hot: boolean }[] }) {
-  const { zh } = useLang();
-  const { seat } = useSeats();
-  const choices: QuizChoice[] | null = v.quiz ? (v.mode === "songs" ? v.choices : v.options ? v.options.map((o) => tuneChoice(o, zh)) : null) : null;
-  const winners = v.quiz ? v.right : v.correct ? [v.correct] : [];
-  let title: ReactNode = null;
-  if (choices && v.mode === "melody") title = null;
-  else if (v.mode === "songs" && v.song)
-    title = (
-      <div className="tvt-song">
-        <strong>{v.song.t}</strong>
-        <small>{zh ? v.song.a : v.song.ae}</small>
-        <span className="tvt-credit">{zh ? "歌曲试听由 Apple Music 提供" : "Song previews from Apple Music"}</span>
-      </div>
-    );
-  else if (v.mode === "melody" && v.tune >= 0) {
-    const c = tuneChoice(v.tune, zh);
-    title = (
-      <div className="tvt-song">
-        <strong>{c.t}</strong>
-        <small>{c.a}</small>
-      </div>
-    );
-  }
+const NONE: never[] = [];
+
+function Crowd({ seats, looks, host, song, says, fires, moodOf, slow, tint }: { seats: SeatView[]; looks: Map<string, Look>; host: string | undefined; song: ReturnType<typeof useNetSong>; says: Say[]; fires: { current: Map<string, number> }; moodOf: (pid: string) => BuddyMood; slow: boolean; tint: { main: string; second: string } }) {
+  const [gl, setGl] = useState<"wait" | "on" | "off">("wait");
+  // one clock for as long as the floor is up; what it reads is the song's of the moment
+  const now = useRef(song.beatNow);
+  now.current = song.beatNow;
+  const [clock] = useState(() => ({ beat: () => now.current() }));
+  const wear = useMemo(() => new Map([...looks].map(([id, l]) => [id, l.prop])), [looks]);
+  const n = seats.length;
   return (
-    <div className="tvt-reveal">
-      {title}
-      {choices && <Titles choices={choices} answer={v.mode === "songs" ? (v.song?.id ?? null) : v.tune} />}
-      <p className={`tvt-got ${winners.length ? "is-yes" : ""}`}>
-        {winners.length ? (
-          <>
-            <FacesIn seats={winners.map((pid) => seat(pid))} size={52} />
-            <span>{zh ? `${winners.map((pid) => seat(pid)?.name ?? "?").join("、")} 答对了` : `${winners.map((pid) => seat(pid)?.name ?? "?").join(", ")} got it`}</span>
-          </>
-        ) : (
-          <span>{zh ? "这首没人答对" : "Nobody got this one"}</span>
+    <>
+      {gl !== "off" && (
+        <Floor3D seats={seats} flames={NONE} says={says} host={host} clock={clock} level={0.9} slow={slow} boiling={false} roomy={false} stagger fires={fires} tint={tint} wear={wear} shown={gl === "on"} onReady={() => setGl("on")} onFail={() => setGl("off")} />
+      )}
+      {gl !== "on" && (
+        <div className={`tvt-row ${n > 8 ? "is-crowded" : ""}`} style={{ ["--n" as string]: Math.max(1, n), ["--beat" as string]: `${song.beat?.len ?? 0.6}s`, ["--since" as string]: `${-(song.beat?.since ?? 0)}s` } as CSSProperties} aria-hidden="true">
+          {seats.map((s, i) => {
+            const say = says.filter((x) => x.pid === s.id).at(-1);
+            return (
+              <span key={s.id} className={`tvt-one ${s.on ? "" : "is-away"}`} style={{ ["--tc" as string]: looks.get(s.id)?.color } as CSSProperties}>
+                {say && (
+                  <span className={`tvx-say is-${say.kind}`} key={say.id}>
+                    {say.kind === "in" ? <Check size={26} strokeWidth={3.6} /> : say.text}
+                  </span>
+                )}
+                <Buddy look={looks.get(s.id)!} mood={moodOf(s.id)} i={i} />
+                <span className={`dj-name ${s.id === host ? "is-host" : ""}`}>{s.name}</span>
+              </span>
+            );
+          })}
+        </div>
+      )}
+    </>
+  );
+}
+
+/* ------------------------------------------------------------------ the end */
+
+function End({ r, zh, sound, burst }: { r: Result; zh: boolean; sound: boolean; burst: ReturnType<typeof useConfetti> }) {
+  useEffect(() => {
+    const ids: number[] = [];
+    if (sound) {
+      sfx.drumroll(1.2);
+      ids.push(window.setTimeout(() => sfx.cheer(2.6), 1500));
+    }
+    ids.push(window.setTimeout(() => burst({ x: 0.3, y: 0.5, count: 240, spread: 120, power: 28 }), 1300));
+    return () => ids.forEach((id) => window.clearTimeout(id));
+    // once, as it opens
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const rest = r.people.slice(stepsOf(r.people).length);
+  const songs = r.songs.slice(0, 8);
+  return (
+    <div className={`tvt-end ${songs.length ? "" : "is-alone"}`}>
+      <div className="tvt-stand">
+        <h1>{headline(r, zh)}</h1>
+        <Podium ranked={r.people} />
+        {rest.length > 0 && (
+          <ul className={`tvt-rest ${rest.length > 6 ? "is-many" : ""} ${rest.length > (songs.length > 6 ? 6 : 9) ? "is-faces" : ""}`}>
+            {rest.map((p) => (
+              <li key={p.id} style={{ ["--tc" as string]: p.look.color } as CSSProperties}>
+                <Buddy look={p.look} mood={takes(r.people, p)} />
+                <span>{p.name}</span>
+                <b className="tabular">{p.score}</b>
+              </li>
+            ))}
+          </ul>
         )}
-      </p>
-      {!choices && <TvBoard rows={scores} unit={zh ? "分" : "pts"} max={5} className="tvt-board is-small" />}
+      </div>
+      {songs.length > 0 && (
+        <section className="tvt-songs">
+          <h2>{zh ? "这张唱片放了" : "On this record"}</h2>
+          <ol className={songs.length > 6 ? "is-many" : ""}>
+            {songs.map((x, i) => {
+              const who = x.got.map((g) => r.people.find((p) => p.id === g.id)).filter((p) => !!p);
+              return (
+                <li key={x.key} style={{ ["--k" as string]: i } as CSSProperties}>
+                  <img src={x.art || labelArt(r.rec)} alt="" onError={(e) => ((e.currentTarget.onerror = null), (e.currentTarget.src = labelArt(r.rec)))} />
+                  <span>
+                    <strong>{x.t}</strong>
+                    <small>{x.by}</small>
+                  </span>
+                  <span className="tvt-by">
+                    {who.slice(0, 4).map((p) => (
+                      <Buddy key={p.id} look={p.look} />
+                    ))}
+                    {who.length > 4 && <b className="tabular">+{who.length - 4}</b>}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      )}
     </div>
   );
 }

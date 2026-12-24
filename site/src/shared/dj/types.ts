@@ -101,7 +101,7 @@ export type Source = "fake" | "lyria" | "local";
  * name, to show and to ask for. `t` its title, `a` its artist, `bpm` its tempo, `s` its seconds;
  * `by`, the player whose phone sent it (none: added on the computer itself).
  */
-export type CrateSong = { id: string; t: string; a: string; bpm: number; s: number; by?: string };
+export type CrateSong = { id: string; t: string; a: string; bpm: number; s: number; by?: string; /** (Dec 22) a video, its picture on the TV too */ v?: 1 };
 /** the host's songs a night keeps at most (their names go to the room in one message) */
 export const CRATE_MAX = 200;
 
@@ -261,9 +261,12 @@ export type SongReq = {
    *  (Steve on Nov 2, his plan's 观众点歌: never downloaded, never mixed), and its title there */
   yt?: string;
   ytT?: string;
-  /** the big screen found its video won't play outside YouTube (removed, private, or embedding off)
-   *  while getting it ready: the video was taken off it, its remix plays alone */
+  /** its video won't play here (removed, private, kept from this country or from other sites) and no
+   *  other was found: its remix plays alone */
   ytNo?: boolean;
+  /** the video of it that wouldn't play here (Dec 22): the speaker finds another by its name (`find`),
+   *  once a song */
+  lost?: string;
   /** (a clip the DJ can play over its drums: no licensed source sets one now; LICENSES.md) */
   p?: string;
   /** one of the host's own songs (a night of them): its id in the room's `crate` */
@@ -298,11 +301,13 @@ export type SongReq = {
   first?: string;
   /** the phone's own mark on what it asked for (Dec 21): how it knows the song on the 歌单 is that tap's */
   key?: string;
+  /** (Dec 22) `local` is a video: its picture plays on the TV too */
+  video?: true;
   /** 导入歌单 from another app (网易云 `ne`, QQ 音乐 `qq`, Spotify `sp`): a song named in its playlist,
    *  its name and singer the app's (word-filtered, for the whole table); `find`, its video still to be
    *  found on YouTube, which the speaker does once it's up next (one search a song that plays; none
    *  found: the DJ's remix) */
-  from?: "ne" | "qq" | "sp";
+  from?: "ne" | "qq" | "sp" | "am";
   find?: true;
 };
 
@@ -383,6 +388,8 @@ export type DeckState = {
     id: string;
     yt?: string;
     local?: string;
+    /** (Dec 22) that file is a video */
+    video?: true;
     by: string;
     at: number;
     /** 唱歌模式: its player sings it, `cheers` the table's so far; `full`, the room put its video
@@ -405,6 +412,10 @@ export type DeckState = {
   /** the big screen's YouTube player wants a tap on the video before it plays with sound (an
    *  iPhone's or Safari's, the night's first song): the speaker says so, the phones pass it on */
   tap: boolean;
+  /** (Dec 23) no screen plays the night: the TV's page was opened again (or another took its place) and
+   *  waits for a press on 接着放, or it went and nobody came back. The room holds the music where it
+   *  stopped (`paused`), and the phones say what to do; 播放 from the screen that plays ends it */
+  still: boolean;
   /** the table's mixer on the speaker's output (混音台) */
   mixer: MixerState;
   /** the room's own bookkeeping (not sent to the phones): when each phone last had a pad, a pick,
@@ -419,11 +430,16 @@ export type DeckState = {
   gridFrom: string | null;
   gridSetAt: number;
   speakerAt: number;
+  /** when the line of the screen that plays closed (its page shut, its Wi-Fi gone: it may play on), 0 while it's here */
+  goneAt: number;
   decksAt: number;
   srcAt: number;
   crateAt: number;
   /** the last 切歌 or 上一曲 the room took (two phones pressing at once skip one song, not two) */
   ctlAt: number;
+  /** videos found in the place of one that wouldn't play here and refused as well, in a row: two, and
+   *  no more are looked for (it isn't the video; a search is the whole site's) */
+  lostN?: number;
 };
 
 /* ------------------------------------------------------------------ the mixer (混音台) */
@@ -500,6 +516,8 @@ export const DECK = {
    *  gives the bars (another screen can take over once it has said nothing for `speakerQuietMs`) */
   gridGapMs: 1000,
   speakerQuietMs: 30_000,
+  /** the speaker's line closed this long ago: another screen can take its place at once (a TV back on its Wi-Fi sooner stays it) */
+  goneMs: 8000,
   /** the countdown: `countFrom` down to 1, `countBeats` beats each (about a second), then DROP for
    *  the cue's beat, the beat before the bar: 17 beats, about 8 seconds at 125 BPM */
   countFrom: 8,
@@ -587,7 +605,7 @@ export type DjCommand =
   | { x: "autonext"; on: boolean }
   /** 导入歌单: a YouTube playlist's songs at once, each [video id, title, channel]; or another app's
    *  (`from`), each [name, singer], their videos found later */
-  | { x: "import"; yt?: [string, string, string][]; names?: [string, string][]; from?: "ne" | "qq" | "sp" }
+  | { x: "import"; yt?: [string, string, string][]; names?: [string, string][]; from?: "ne" | "qq" | "sp" | "am" }
   /** the speaker: the video it found on YouTube for the song up next named in another app's playlist (none: `yt` left out) */
   | { x: "found"; id: string; yt?: [string, string, string] }
   /** the speaker: a photo from player `by` is on the wall */
@@ -621,6 +639,8 @@ export type DjCommand =
   | { x: "first"; id: string }
   /** (Dec 21) the host: the countdown to midnight on or off */
   | { x: "midnight"; on: boolean }
+  /** (Dec 22) near a new year: what this phone's own clock is ahead of UTC, in minutes. The table counts down on what most of them say */
+  | { x: "here"; off: number }
   /** (Dec 21) DJ 配歌 (plan.ts): the DJ's list for tonight (each: video, title, singer), in place of the one before */
   | { x: "plan"; songs: [string, string, string][]; name?: [zh: string, en: string] }
   /** (Dec 21) one song off the DJ's list (`yt`), or all of it: whoever had it picked, or the host */
@@ -679,11 +699,16 @@ export type DjCommand =
   | { x: "songdone"; id: string }
   /** (Dec 21) the speaker: how long the song playing whole is, in seconds (YouTube's player says) */
   | { x: "len"; id: string; s: number }
-  /** the speaker: the video of the song up next won't play here (YouTube's answer while getting it
-   *  ready): it comes off that song, which plays as the DJ's remix alone */
+  /** (Dec 22) the speaker: the song playing whole really started at server time `at` there, not at `was` (an
+   *  ad before it or in it, a slow start): the bar, what comes next and the dance go by the video */
+  | { x: "place"; id: string; at: number; was: number }
+  /** the speaker: a song's video won't play here (YouTube's answer, getting it ready or as it came on):
+   *  another is found by its name, once; none, and it plays as the DJ's remix alone */
   | { x: "nosong"; id: string }
   /** the speaker: its YouTube player wants a tap on the video (or doesn't any more) */
-  | { x: "tap"; on: boolean };
+  | { x: "tap"; on: boolean }
+  /** (Dec 23) a screen in the middle of the night that plays nothing yet: its page was opened again and waits for 接着放 */
+  | { x: "still" };
 
 /** Most 🔥 or ❄️ a phone sends: one per this many ms. */
 export const FIRE_GAP_MS = 400;
@@ -777,7 +802,7 @@ export type RoomState = {
   boil: { at: number; n: number };
   /** 跨年 (midnight.ts, Dec 21): the songs wanted as the new year's first; the last midnight this table
    *  counted down to, by its key; and the host's switch, on unless they turn it off */
-  first: { list: FirstSong[]; done: string | null; on: boolean };
+  first: { list: FirstSong[]; done: string | null; on: boolean; /** what each phone's clock is ahead of UTC, in minutes, near a new year (`mostSay`) */ here?: Record<string, number> };
   /** DJ 配歌 (plan.ts, Dec 21): the DJ's list for tonight, what's left of it, played whenever no song
    *  asked for waits (empty once it's all played: its name stays for the ones still on) */
   plan: Plan | null;

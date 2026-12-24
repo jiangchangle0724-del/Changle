@@ -4,7 +4,7 @@
 // read when a page is asked for, so a badge can't be out of date or bought.
 import type { Permits } from "./permits";
 
-export const SHOP_BADGES = ["health", "sales", "orders", "goods", "photos", "stars", "regulars", "years"] as const;
+export const SHOP_BADGES = ["health", "sales", "orders", "visits", "made", "goods", "photos", "stars", "regulars", "years"] as const;
 export type ShopBadgeId = (typeof SHOP_BADGES)[number];
 export const BUYER_BADGES = ["orders", "shops", "reviews", "pictures", "invites", "early"] as const;
 export type BuyerBadgeId = (typeof BUYER_BADGES)[number];
@@ -18,23 +18,29 @@ export interface Badge<Id extends string = string> {
 }
 
 /** 卫生许可: the permits that come from health and food safety rules (src/engine/permits.ts). */
-export const HEALTH_PERMITS = ["health", "foodsafe", "sfc", "market"] as const;
+export const HEALTH_PERMITS = ["health", "foodsafe", "sfc", "market", "personal"] as const;
 
 /** What a shop has done, as its badges count it. */
 export interface ShopFacts {
   /** 卫生许可: 0 none, 1 registered (the merchant's word, vouched for), 2 checked by the site's owner as they stand */
   health: 0 | 1 | 2;
-  /** cents of goods handed over (what they came to, less deals and what was given back; no taxes or tips) */
+  /** cents of goods handed over (what they came to, less deals and what was given back; no taxes or tips), of visits that are over and of what was made to order */
   sales: number;
   /** orders handed over */
   orders: number;
+  /** 接待 (T105): times booked or tables opened that are over; 定制: what was made to order and collected */
+  visits: number;
+  made: number;
+  /** what it's there for: it takes bookings, it makes to order (whether it lists goods shows by itself) */
+  books: boolean;
+  makes: boolean;
   /** goods listed now (taking orders), by name; and how many of them have a picture */
   goods: number;
   pictured: number;
   /** its stars added up, or null (too few reviews); and how many reviews */
   stars: number | null;
   reviews: number;
-  /** buyers with two orders or more */
+  /** customers who had something there twice or more: an order, a visit, something made */
   regulars: number;
   /** days since it opened */
   days: number;
@@ -48,6 +54,8 @@ export interface ShopFacts {
 export const SHOP_NEEDS: Record<Exclude<ShopBadgeId, "health">, readonly number[]> = {
   sales: [100_000, 500_000, 1_000_000, 5_000_000],
   orders: [1, 50, 200, 1000],
+  visits: [1, 100, 500, 2000],
+  made: [1, 10, 50, 200],
   goods: [10, 30, 100],
   photos: [5, 20],
   stars: [10, 50],
@@ -98,16 +106,27 @@ export function healthOf(permits: Permits | undefined, numbers: string, checked:
   return checked !== null && checked === permits.at ? 2 : 1;
 }
 
+/**
+ * The ones a shop can earn (T105): a pool hall that lists no goods isn't asked for ten of them, and a bakery isn't
+ * asked for visits. A shop that does none of the three yet has its goods ahead of it.
+ */
+function forIt(facts: ShopFacts): (id: ShopBadgeId) => boolean {
+  const sells = facts.goods > 0 || facts.orders > 0 || !(facts.books || facts.makes || facts.visits || facts.made);
+  return (id) => (id === "orders" || id === "goods" || id === "photos" ? sells : id === "visits" ? facts.books || facts.visits > 0 : id === "made" ? facts.makes || facts.made > 0 : true);
+}
+
 export function shopBadges(facts: ShopFacts): Badge<ShopBadgeId>[] {
   const starsOk = facts.stars !== null && facts.stars >= STARS_AT;
   const stars = SHOP_NEEDS.stars.filter((need) => starsOk && facts.reviews >= need).length;
   const allPictured = facts.goods > 0 && facts.pictured >= facts.goods;
   const photos = SHOP_NEEDS.photos.filter((need) => allPictured && facts.goods >= need).length;
   const top = (id: keyof typeof SHOP_NEEDS) => SHOP_NEEDS[id].length;
-  return [
+  const badges: Badge<ShopBadgeId>[] = [
     { id: "health", level: facts.health, top: 2, next: null },
     counted("sales", SHOP_NEEDS.sales, facts.sales),
     counted("orders", SHOP_NEEDS.orders, facts.orders),
+    counted("visits", SHOP_NEEDS.visits, facts.visits),
+    counted("made", SHOP_NEEDS.made, facts.made),
     counted("goods", SHOP_NEEDS.goods, facts.goods),
     // (the next: as many goods, every one with a picture: what it has pictured of them)
     { id: "photos", level: photos, top: top("photos"), next: photos < top("photos") ? { need: Math.max(SHOP_NEEDS.photos[photos], facts.goods), have: Math.min(facts.pictured, facts.goods) } : null },
@@ -116,6 +135,8 @@ export function shopBadges(facts: ShopFacts): Badge<ShopBadgeId>[] {
     counted("regulars", SHOP_NEEDS.regulars, facts.regulars),
     counted("years", SHOP_NEEDS.years, facts.days),
   ];
+  const its = forIt(facts);
+  return badges.filter((badge) => its(badge.id));
 }
 
 export function buyerBadges(facts: BuyerFacts): Badge<BuyerBadgeId>[] {

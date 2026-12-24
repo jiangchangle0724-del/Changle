@@ -6,32 +6,35 @@ import { track } from "../../lib/track";
 import { team } from "../../shared/euchre";
 import type { EuchreView } from "../../shared/protocol";
 import { botPic } from "./art";
-import { Trim } from "./Moments";
-import type { Player } from "./report";
-import type { Who } from "./Seat";
+import { Big } from "./Moments";
+import { bestOf, renderReport, sharePicture, type Player } from "./report";
+import { Body, type Who } from "./Seat";
 import type { Layout } from "./space";
 import type { Lang } from "./words";
 
-/** Whoever took the most tricks in the whole game; on a tie, the one who made more of the hands they named. */
-export function bestOf(v: EuchreView): number | null {
-  const t = v.tally;
-  if (!t || !t.taken.some((n) => n > 0)) return null;
-  const key = (s: number) => t.taken[s] * 100 + t.made[s] * 10 + t.alone[s];
-  return [0, 1, 2, 3].reduce((a, b) => (key(b) > key(a) ? b : a));
-}
-
 export function SeatPic({ who, seat, size, mood }: { who: Who; seat: number; size: number; mood: "happy" | "sad" | "idle" }) {
-  return who.bot ? <img src={botPic(who.bot, "front", mood)} width={size} height={size} alt="" draggable={false} data-seat={seat} /> : <span className="eu-seatpic">{who.face?.(Math.round(size * 0.74))}</span>;
+  if (who.bot) return <img src={botPic(who.bot, "front", mood)} width={size} height={size} alt="" draggable={false} data-seat={seat} />;
+  if (who.look)
+    return (
+      <span className="eu-seatguest" style={{ width: size, height: size }}>
+        <Body look={who.look} mood={who.away ? "sleep" : mood === "happy" ? "cheer" : mood === "sad" ? "dizzy" : "idle"} />
+      </span>
+    );
+  return <span className="eu-seatpic">{who.face?.(Math.round(size * 0.74))}</span>;
 }
 
-/** The picture to send round (report.ts), drawn while the confetti falls: a phone's share sheet opens only straight from the tap. */
+/**
+ * The picture to send round (report.ts), drawn while the confetti falls: a phone's share sheet opens only
+ * straight from the tap. Its code comes with the table, not when it's wanted: the site is updated many
+ * times a day, and by the end of a game a file still to be fetched can be gone.
+ */
 function useReport(v: EuchreView, lang: Lang, players: Player[] | undefined, mode: "one" | "net") {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const made = useRef<Promise<Blob> | null>(null);
   const draw = () => {
     if (!players) return Promise.reject(new Error("nobody"));
-    return (made.current ??= import("./report").then((r) => r.renderReport({ lang, v, players })));
+    return (made.current ??= renderReport({ lang, v, players }));
   };
   useEffect(() => {
     made.current = null;
@@ -45,9 +48,7 @@ function useReport(v: EuchreView, lang: Lang, players: Player[] | undefined, mod
     setBusy(true);
     setFailed(false);
     try {
-      const blob = await draw();
-      const { sharePicture } = await import("./report");
-      if (await sharePicture(blob)) track("share", "euchre", mode);
+      if (await sharePicture(await draw(), lang)) track("share", "euchre", mode);
     } catch {
       made.current = null;
       setFailed(true);
@@ -83,13 +84,14 @@ export function Finale({ v, who, L, lang, sides, players, mode = "one", cheer, o
   const t = v.tally;
   const order = [0, 1, 2, 3].map((r) => (base + [0, 2, 1, 3][r]) % 4);
   const title = watching ? (zh ? `${sides[won ? 0 : 1]}赢了！` : `${sides[won ? 0 : 1]} wins!`) : won ? (zh ? "我们赢了！" : "We win!") : zh ? "对方赢了" : "They win";
+  // over the table; held sideways, to its left, under our score. (On the TV it is names, however long: they stay between the two scores.)
+  const mid = L.wide ? L.w * 0.19 : L.cx;
+  const room = tv ? 1000 : L.wide ? 2 * (mid - L.side) : L.R * 1.75;
   return (
     <>
       <canvas className="eu-confetti" ref={canvas} aria-hidden="true" />
-      <div className={`eu-over ${watching ? "is-plain" : won ? "is-good" : "is-bad"} ${cheer ? "has-cheer" : ""}`} style={{ left: L.cx, top: L.wide ? L.top + (L.h - L.top) * 0.56 : L.cy + L.R * 0.02, ["--r" as string]: `${L.R}px` } as CSSProperties}>
-        <strong>
-          <Trim text={title} />
-        </strong>
+      <div className={`eu-over ${watching ? "is-plain" : won ? "is-good" : "is-bad"} ${cheer ? "has-cheer" : ""}`} style={{ left: mid, top: L.wide ? L.top + (L.h - L.top) * 0.56 : L.cy + L.R * 0.02, ["--r" as string]: `${L.R}px` } as CSSProperties}>
+        <Big text={title} size={L.R * 0.34} room={room} />
         <span className="tabular">
           {v.score[us]} : {v.score[1 - us]}
         </span>

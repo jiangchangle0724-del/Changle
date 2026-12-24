@@ -3,13 +3,18 @@ import { lazy, Suspense, useState, type MouseEvent, type ReactNode } from "react
 import { useAccount } from "../account/AccountContext";
 import { Avatar } from "../account/Avatar";
 import { homeSfx as sfx } from "../lib/homeAudio";
-import { go, pathOf, type Route } from "../router";
+import { goPlace, pathOf, type Route } from "../router";
+import { lastRoom } from "../online/phone";
 import { useStore } from "../store";
+import { leavePlace } from "./places";
 import "./dock.css";
 
 const OnlineSheet = lazy(() => import("../online/OnlineSheet").then((m) => ({ default: m.OnlineSheet })));
 // scan a table's QR code to join it: the camera and the decoder download when it first opens
 const ScanSheet = lazy(() => import("../online/ScanSheet").then((m) => ({ default: m.ScanSheet })));
+
+// the way back to a table this phone dropped out of: fetched only by a phone that was at one
+const BackToTable = lazy(() => import("../online/table/BackToTable"));
 
 export type Place = "party" | "tools" | "wish" | "me";
 const ROUTES: Record<Place, Route> = {
@@ -39,7 +44,8 @@ export function Dock({ at }: { at: Place }) {
         e.preventDefault();
         if (at === id) return window.scrollTo({ top: 0, behavior: "smooth" });
         sfx.tap();
-        go(ROUTES[id], true);
+        leavePlace(at, id);
+        goPlace(ROUTES[id]);
       }}
     >
       <span className="dock-icon">
@@ -52,6 +58,11 @@ export function Dock({ at }: { at: Place }) {
 
   return (
     <>
+      {lastRoom() && (
+        <Suspense fallback={null}>
+          <BackToTable />
+        </Suspense>
+      )}
       <nav className="dock" aria-label={zh ? "主导航" : "Main"}>
         {place("party", zh ? "聚会" : "Party", <Wine aria-hidden="true" />)}
         {place("tools", zh ? "工具" : "Tools", <LayoutGrid aria-hidden="true" />)}
@@ -65,7 +76,7 @@ export function Dock({ at }: { at: Place }) {
         {place(
           "me",
           zh ? "我的" : "Me",
-          me ? <Avatar uid={me.id} name={me.name} av={me.av} ac={me.ac} size={28} /> : <UserRound aria-hidden="true" />,
+          me ? <Avatar uid={me.id} name={me.name} av={me.av} ac={me.ac} size={28} frame={me.frame} /> : <UserRound aria-hidden="true" />,
           me?.deletePending ? <span className="badge dock-badge">!</span> : waiting > 0 ? <span className="badge dock-badge tabular">{waiting > 99 ? "99+" : waiting}</span> : null,
         )}
       </nav>

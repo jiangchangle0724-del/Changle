@@ -6,12 +6,60 @@
     <meta name="theme-color" content="#0e0c22" />
     <meta name="description" content="一台手机就能跳：3D 老师带着你跳，摄像头给每一拍打分。Dance with just your phone: a 3D coach leads, the camera scores every beat." />
     <title>一起跳 · Dance Along</title>
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="changle.ca" />
+    <meta property="og:title" content="一起跳：一台手机就能跳 · Dance with just your phone" />
+    <meta property="og:description" content="手机立起来，跟着 3D 老师跳，摄像头给每一拍打分。Stand your phone up, follow the 3D coach, and its camera scores every beat." />
+    <meta property="og:url" content="https://changle.ca/party/solo" />
+    <meta property="og:image" content="https://changle.ca/party/share.jpg?v=__SHARE__" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="/favicon.svg" />
-    <link rel="preload" href="/party/dancer.gz?v=__DANCER__" as="fetch" crossorigin />
     <link rel="stylesheet" href="/party/solo.css?v=__SOLOCSS__" />
+    <!-- (the stage, which the script asks for once the songs are up, on its way behind them) -->
+    <link rel="preload" href="/party/stage.js?v=__STAGE__" as="script" fetchpriority="low" />
+    <link rel="preload" href="/party/dancer.gz?v=__DANCER__" as="fetch" crossorigin fetchpriority="low" />
+    <link rel="preload" href="/party/env.gz?v=__ENV__" as="fetch" crossorigin fetchpriority="low" />
+    <script>
+      // the language, before anything is drawn (as common.ts has it)
+      (function () {
+        var l;
+        try {
+          l = localStorage.getItem("party:lang");
+        } catch (e) {}
+        if (l !== "zh" && l !== "en") l = /MicroMessenger/i.test(navigator.userAgent) || /^zh/i.test(navigator.language) ? "zh" : "en";
+        document.documentElement.lang = l === "zh" ? "zh-CN" : "en";
+      })();
+    </script>
   </head>
   <body class="is-screen" data-mood="connecting">
+    <div class="world">
+      <svg class="first-ring" viewBox="0 0 100 100" aria-hidden="true">
+        <g><path pathLength="1" d="M50 97A47 47 0 0 1 50 3" /><path pathLength="1" d="M50 97A47 47 0 0 0 50 3" /></g>
+        <g><path pathLength="1" d="M50 97A47 47 0 0 1 50 3" /><path pathLength="1" d="M50 97A47 47 0 0 0 50 3" /></g>
+        <g><path pathLength="1" d="M50 97A47 47 0 0 1 50 3" /><path pathLength="1" d="M50 97A47 47 0 0 0 50 3" /></g>
+      </svg>
+    </div>
     <div id="app"></div>
+    <!-- everything there is to touch: the songs are up before this page's own script is even here (tv/solo.ts) -->
+    <iframe class="solo-phone" src="/party/join?solo" title="一起跳 · Dance Along" allow="camera; screen-wake-lock; web-share; clipboard-write"></iframe>
+    <!-- the page as it's about to be, before any script: gone once the songs are drawn (tv/solo.ts) -->
+    <div class="boot" aria-hidden="true">
+      <p class="boot-brand"><span class="zh">一起跳</span><span class="en">Dance Along</span></p>
+      <div class="boot-list">
+        <div class="boot-head">
+          <p class="boot-title"><span class="zh">选一首，马上跳</span><span class="en">Pick one and dance</span></p>
+          <i class="boot-line"></i>
+          <i class="boot-dice"></i>
+        </div>
+        <i class="boot-shelf"></i>
+        <div class="boot-row"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <i class="boot-shelf"></i>
+        <div class="boot-row"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+      <p class="boot-slow"><span class="zh">网有点慢，马上就好……</span><span class="en">A slow connection: nearly there…</span></p>
+    </div>
     <script src="/party/screen.js?v=__SCREEN__"></script>
   </body>
 </html>

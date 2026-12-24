@@ -13,13 +13,14 @@ import type { RoomView } from "../../room/protocol";
 import { weatherKind } from "../../room/weather";
 import { localClock } from "../art/places";
 import { CityPoster } from "../art/posters";
+import { FLY_MS } from "../art/RouteMap";
 import { Stamp } from "../art/stamps";
 import { getLang, t, tx } from "../i18n";
 import { HELLO } from "../local";
 import { preloadCity, sfx } from "../sound";
 import { serverNow } from "../store";
 import { useWeather, weatherLabel } from "../weather";
-import { latestFlight, reducedMotion } from "./Board";
+import { flightToFly, reducedMotion } from "./Board";
 import { SeatChip } from "./common";
 
 interface Landing {
@@ -74,7 +75,7 @@ export function Touchdown({ v, big, after, busy }: { v: RoomView; big?: boolean;
   const clocked = inTheWay(v) || !!busy;
   const busyNow = useRef(busy);
   busyNow.current = busy;
-  // The real weather there right now (live, from Open-Meteo through the game's server), if known.
+  // The real weather there right now (live, from MET Norway through the game's server), if known.
   const wx = useWeather(show?.city ?? land?.city);
   const wxNow = useRef(wx);
   wxNow.current = wx;
@@ -101,14 +102,14 @@ export function Touchdown({ v, big, after, busy }: { v: RoomView; big?: boolean;
     preloadCity(land.city);
     // On a phone, the city's sound only plays when there's no big screen in the room to play it.
     const loud = big || !v.members.some((m) => m.role === "screen" && m.online);
-    // Let the dice land and the token finish walking first, and on the big screen let the plane land
-    // if it flew here from another region (the flight is keyed by the landing, just before the stamp).
-    const flight = latestFlight(v);
+    // Let the dice land and the token finish walking first (`after`: the move is over), and on the big
+    // screen let the plane land on its island if it flew here from another region (it took off with the
+    // stamp; the flight is keyed by the landing, just before that).
+    const flight = flightToFly(v);
     const flew = !!flight && land.id - Number(flight.key) >= 1 && land.id - Number(flight.key) <= 3;
-    // (The scene starts once the move is over, `after`; on the big screen, once the plane has flown
-    // there too, which it does after the move.)
     const wait = Math.max(0, (after ?? 0) - serverNow());
-    const lead = !big ? Math.max(1500, wait + 60) : wait ? wait + (flew ? 3300 : 300) : flew ? 3300 : 2000;
+    const flown = flew ? Math.max(0, (flight.at ?? 0) - performance.now()) + FLY_MS : 0;
+    const lead = !big ? Math.max(1500, wait + 60) : flown ? Math.max(wait, flown) + 300 : wait ? wait + 300 : 2000;
     later(lead, () => {
       // The game moved on while the dice were up (a clock came up, or the team threw again): no scene.
       if (busyNow.current || inTheWay(latest.current) || threwSince(latest.current, land)) return stop();

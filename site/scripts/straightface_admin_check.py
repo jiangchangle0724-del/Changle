@@ -24,6 +24,8 @@ import urllib.request
 
 from playwright.sync_api import sync_playwright
 
+from sign_up import code_in, who
+
 BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:5173/").rstrip("/") + "/"
 API = (sys.argv[2] if len(sys.argv) > 2 else "http://127.0.0.1:8787").rstrip("/") + "/api"
 ORIGIN = BASE.rstrip("/")
@@ -49,7 +51,7 @@ def check(ok: bool, what: str):
         fails.append(what)
 
 
-def call(method: str, path: str, body=None, token: str = "", device: str = "", ip: str = ""):
+def call(method: str, path: str, body=None, token: str = "", device: str = ""):
     """The API as a phone calls it: JSON in and out, the phone's id, the session if signed in."""
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(API + path, data=data, method=method)
@@ -60,8 +62,6 @@ def call(method: str, path: str, body=None, token: str = "", device: str = "", i
         req.add_header("Authorization", "Bearer " + token)
     if device:
         req.add_header("X-Device", device)
-    if ip:
-        req.add_header("CF-Connecting-IP", ip)
     try:
         with urllib.request.urlopen(req, timeout=20) as r:
             return r.status, json.loads(r.read() or b"{}")
@@ -88,25 +88,9 @@ def phone(browser, lang: str):
 
 def enter(pg, email: str, name: str):
     """Sign in with the code the dev server shows; a new account fills in its profile."""
-    pg.goto(BASE)
-    pg.wait_for_selector(".acct-signin", timeout=15000)
-    pg.click(".acct-signin")
-    pg.wait_for_selector("#si-email")
-    pg.fill("#si-email", email)
-    pg.click(".signin button[type=submit]")
-    pg.wait_for_selector(".otp-input")
-    pg.wait_for_function("document.querySelector('.otp-input').value.length === 6")
-    pg.click(".signin button[type=submit]")
-    pg.wait_for_selector(".profile-form, .acct-me", timeout=10000)
-    if pg.locator(".profile-form").count():
-        pg.fill("#pf-name", name)
-        pg.fill("#pf-phone", "+1 604 555 01" + str(random.randint(10, 99)))
-        pg.fill("#pf-city", "Vancouver")
-        pg.click(".pf-genders .chip >> nth=0")
-        pg.fill("#pf-bio", "周末组局。")
-        pg.check(".pf-check input")
-        pg.click(".profile-form button[type=submit]")
-        pg.wait_for_selector(".acct-me", timeout=10000)
+    code_in(pg, BASE, email)
+    if pg.locator(".signup").count():
+        who(pg, name)
     return pg.evaluate("localStorage.getItem('changle.session') || ''")
 
 
@@ -116,7 +100,7 @@ def shot(pg, name: str):
 
 def desk(pg):
     """The 一本正经 section of the back office, once it has loaded."""
-    pg.goto(BASE + "#/admin")
+    pg.goto(BASE.rstrip("/") + "/admin?desk=content")
     pg.wait_for_selector(".sfa", timeout=15000)
     pg.wait_for_selector(".sfa .sfa-table", timeout=15000)
     pg.wait_for_timeout(300)
@@ -162,7 +146,7 @@ def main():
         def round_(card, fooled, players):
             nonlocal posted
             posted += 1
-            return call("POST", "/sf/round", {"card": card, "fooled": fooled, "players": players}, device=f"seed-{RUN}-{posted}", ip=f"10.9.{posted // 200}.{posted % 200}")
+            return call("POST", "/sf/round", {"card": card, "fooled": fooled, "players": players}, device=f"seed-{RUN}-{posted}")
         codes = [round_(EASY, i == 0, 4)[0] for i in range(10)]
         check(codes == [200] * 10, f"ten rounds on {EASY}, the judge right in nine ({codes})")
         round_("mondegreen", True, 3)
@@ -181,8 +165,8 @@ def main():
             (f"flag-{RUN}-b", FLAGGED, "easy", "", "en"),
             (f"flag-{RUN}-c", EASY, "other", "test: just checking", "en"),
         ]:
-            check(call("POST", "/sf/report", {"card": card, "reason": reason, "note": note, "lang": lang}, device=dev, ip="10.8.0.1")[0] == 200, f"{dev} flags {card}")
-        call("POST", "/sf/report", {"card": FLAGGED, "reason": "unfit", "note": "", "lang": "zh"}, device=f"flag-{RUN}-a", ip="10.8.0.1")
+            check(call("POST", "/sf/report", {"card": card, "reason": reason, "note": note, "lang": lang}, device=dev)[0] == 200, f"{dev} flags {card}")
+        call("POST", "/sf/report", {"card": FLAGGED, "reason": "unfit", "note": "", "lang": "zh"}, device=f"flag-{RUN}-a")
         st, d = call("GET", "/admin/sf", token=token)
         check(len([r for r in d["waiting"] if r["card"] == FLAGGED]) == 2, "the same phone flagging the same card again is still one report")
 

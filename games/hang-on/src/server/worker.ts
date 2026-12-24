@@ -2,7 +2,7 @@
 // 信令、直连失败时中转输入。一个 Durable Object 一个房间，逻辑在 src/server/room.ts（纯，有测试）。
 //   POST /hang-on/api/rooms                 开房：{} 或 { hostPlays: true }（手机局）-> { code }
 //   GET  /hang-on/api/rooms/CODE            联机桌问这局怎么样了 -> { exists, phase: lobby | playing | over }
-//   GET  /hang-on/api/rooms/CODE/ws         房间的 WebSocket：?role=host&key=… | ?role=pad&id=…&name=… | ?role=watch&id=…&name=…（观众，11-26）
+//   GET  /hang-on/api/rooms/CODE/ws         房间的 WebSocket：?role=host&key=… | ?role=pad&id=…&key=…&name=… | ?role=watch&id=…&key=…&name=…（观众，11-26）
 //                                           （联机桌开的房先没有主机，主机页带 ?room=CODE 进来就是 role=host）
 //   POST /hang-on/api/report                页面出了事自己报（闪退自动记录，src/report.ts）-> 204
 //   GET  /hang-on/api/reports               报过的毛病汇总（src/server/reports.ts，`npm run reports` 打出来）
@@ -11,6 +11,8 @@
 //   GET  /hang-on/r/CODE                    二维码的链接：手柄页，房间码填好
 //   /hang-on/、/hang-on/pad/、/hang-on/watch/ 页面（dist/hang-on，vite build；watch 是观众页，11-26）
 import { DurableObject } from 'cloudflare:workers';
+import { cutOff, doorOf, mayPass, Pace, sealed, SeatKeys, smallBody, tooFast } from '../../../../site/worker/guard';
+import { fileOf } from '../../../../site/worker/files';
 import { CODE_ALPHABET, CODE_RE, HOST_KEY_RE, SEAT_ID_RE, type ClientMsg, type FatalKey, type ServerMsg } from '../net/protocol';
 import { browserOf, keepReport, makeLimiter, readReport, reportSummary, topFrame, type ReportIn, type ReportStore } from './reports';
 import { boardOf, keepRun, type BoardStore } from './board';
@@ -19,13 +21,20 @@ import { makeCode, NO_ROOM, Room, type From, type Out, type RoomData, type Table
 
 /** 一条消息的上限：SDP offer 两三千字节，再大就不对了。 */
 const MAX_MSG = 16_384;
+/** 一条连接能发多快：先一阵，再每秒这么多。绕路的手柄每秒 30 条；主机要回每个手柄的 ping、发快照和提示，多给些。 */
+const BURST = 900;
+const PER_SECOND = 180;
 
 export class HangOnRoom extends DurableObject<Env> {
   private room: Room | null = null;
   private alarmAt: number | null = null;
+  private readonly pace = new Pace(BURST, PER_SECOND);
+  /** 每个座位的钥匙：座位 id 房间里人人都收得到，光有 id 坐不进去（site/worker/guard.ts）。 */
+  private readonly keys: SeatKeys;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
+    this.keys = new SeatKeys(ctx.storage);
     ctx.blockConcurrencyWhile(async () => {
       const d = await ctx.storage.get<RoomData>('r');
       if (d) this.room = new Room(d, () => Date.now());
@@ -39,6 +48,7 @@ export class HangOnRoom extends DurableObject<Env> {
     for (const ws of this.ctx.getWebSockets()) ws.close(4000, 'ended');
     this.room = new Room(Room.create(code, Date.now(), { hostPlays }), () => Date.now());
     await this.ctx.storage.put('r', this.room.d);
+    await this.keys.forget();
     await this.wake();
     return true;
   }
@@ -67,13 +77,17 @@ export class HangOnRoom extends DurableObject<Env> {
     const seat = role === 'host' ? null : (q.get('id') ?? '');
     if (role !== 'host' && !SEAT_ID_RE.test(seat ?? '')) return refuse('badRequest');
     const from: From = { role, seat };
-    const key = role === 'host' ? (q.get('key') ?? '') : '';
-    const why = room.connect(from, q.get('name') ?? undefined, HOST_KEY_RE.test(key) ? key : undefined);
+    const key = q.get('key') ?? '';
+    // 观众和手柄各记各的（同一台手机两样都当过）
+    const place = `${role}:${seat}`;
+    if (seat && !(await this.keys.opens(place, key))) return refuse('badRequest');
+    const why = room.connect(from, q.get('name') ?? undefined, role === 'host' && HOST_KEY_RE.test(key) ? key : undefined);
     if (why) {
       room.flush();
       return refuse(why);
     }
     server.serializeAttachment(from);
+    if (seat) await this.keys.keep(place, key, (p) => room.has(p));
     server.send(JSON.stringify({ t: 'welcome', role, seat, code: room.d.code } satisfies ServerMsg));
     server.send(JSON.stringify(room.roomMsg()));
     await this.commit();
@@ -81,8 +95,10 @@ export class HangOnRoom extends DurableObject<Env> {
   }
 
   async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer) {
+    const how = this.pace.next(ws);
+    if (how === 'cut') return cutOff(ws);
     const from = ws.deserializeAttachment() as From | null;
-    if (!this.room || !from || typeof message !== 'string' || message.length > MAX_MSG) return;
+    if (how === 'skip' || !this.room || !from || typeof message !== 'string' || message.length > MAX_MSG) return;
     let msg: ClientMsg;
     try {
       msg = JSON.parse(message) as ClientMsg;
@@ -293,55 +309,64 @@ function randomInt(n: number): number {
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
-    const path = url.pathname;
-    if (path === '/hang-on/api/report') {
-      if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405);
-      return report(req, env, ctx);
-    }
-    if (path === '/hang-on/api/reports') {
-      if (req.method !== 'GET') return json({ error: 'method not allowed' }, 405);
-      return json(await reportBox(env).summary());
-    }
-    if (path === '/hang-on/api/daily') {
-      if (req.method === 'POST') return daily(req, env);
-      if (req.method !== 'GET') return json({ error: 'method not allowed' }, 405);
-      const day = url.searchParams.get('day') ?? '';
-      const level = url.searchParams.get('level') ?? '';
-      const who = url.searchParams.get('who') ?? '';
-      if (!DAY_RE.test(day) || !LEVEL_RE.test(level)) return json({ error: 'bad day or level' }, 400);
-      return json(await boardBox(env).board(day, level, WHO_RE.test(who) ? who : undefined));
-    }
-    if (path === '/hang-on/api/rooms') {
-      if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405);
-      // 手机局：{ "hostPlays": true }（房主自己也玩）；读不出来就当电视局
-      let hostPlays = false;
-      try {
-        const body = (await req.json()) as { hostPlays?: unknown } | null;
-        hostPlays = body?.hostPlays === true;
-      } catch {
-        // 空的或不是 JSON
-      }
-      for (let i = 0; i < 20; i++) {
-        const code = makeCode(CODE_ALPHABET, randomInt);
-        if (await env.ROOMS.get(env.ROOMS.idFromName(code)).open(code, hostPlays)) return json({ code });
-      }
-      return json({ error: 'busy' }, 503);
-    }
-    const st = /^\/hang-on\/api\/rooms\/([A-Za-z0-9]{4})\/?$/.exec(path);
-    if (st) {
-      if (req.method !== 'GET') return json({ error: 'method not allowed' }, 405);
-      const code = st[1]!.toUpperCase();
-      if (!CODE_RE.test(code)) return json(NO_ROOM);
-      return json(await env.ROOMS.get(env.ROOMS.idFromName(code)).status());
-    }
-    const ws = /^\/hang-on\/api\/rooms\/([A-Za-z0-9]{4})\/ws$/.exec(path);
-    if (ws) {
-      const code = ws[1]!.toUpperCase();
-      if (!CODE_RE.test(code)) return json({ error: 'no such room' }, 404);
-      return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(req);
-    }
-    const r = /^\/hang-on\/r\/([A-Za-z0-9]{4})\/?$/.exec(path);
-    if (r) return Response.redirect(new URL(`/hang-on/pad/?code=${r[1]!.toUpperCase()}`, url).toString(), 302);
-    return env.ASSETS.fetch(req);
+    if (!url.pathname.startsWith('/hang-on/api/')) return page(req, env, url);
+    // 门口的守卫：叫醒房间、试房间码之前先看这个网络问得快不快
+    const net = doorOf(req);
+    if (!(await mayPass(env.ASKS, net))) return tooFast();
+    if (url.pathname === '/hang-on/api/rooms' && req.method === 'POST' && !(await mayPass(env.OPENS, net))) return tooFast();
+    return sealed(await answer(req, env, ctx, url));
   },
 } satisfies ExportedHandler<Env>;
+
+/** 页面，和二维码的链接（手柄页，房间码填好）。 */
+function page(req: Request, env: Env, url: URL): Response | Promise<Response> {
+  const r = /^\/hang-on\/r\/([A-Za-z0-9]{4})\/?$/.exec(url.pathname);
+  return r ? Response.redirect(new URL(`/hang-on/pad/?code=${r[1]!.toUpperCase()}`, url).toString(), 302) : fileOf(env.ASSETS, req);
+}
+
+/** /hang-on/api 下面的一切。 */
+async function answer(req: Request, env: Env, ctx: ExecutionContext, url: URL): Promise<Response> {
+  const path = url.pathname;
+  if (path === '/hang-on/api/report') {
+    if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405);
+    return report(req, env, ctx);
+  }
+  if (path === '/hang-on/api/reports') {
+    if (req.method !== 'GET') return json({ error: 'method not allowed' }, 405);
+    return json(await reportBox(env).summary());
+  }
+  if (path === '/hang-on/api/daily') {
+    if (req.method === 'POST') return daily(req, env);
+    if (req.method !== 'GET') return json({ error: 'method not allowed' }, 405);
+    const day = url.searchParams.get('day') ?? '';
+    const level = url.searchParams.get('level') ?? '';
+    const who = url.searchParams.get('who') ?? '';
+    if (!DAY_RE.test(day) || !LEVEL_RE.test(level)) return json({ error: 'bad day or level' }, 400);
+    return json(await boardBox(env).board(day, level, WHO_RE.test(who) ? who : undefined));
+  }
+  if (path === '/hang-on/api/rooms') {
+    if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405);
+    // 手机局：{ "hostPlays": true }（房主自己也玩）；读不出来就当电视局
+    const body = (await smallBody(req)) as { hostPlays?: unknown } | null;
+    const hostPlays = body?.hostPlays === true;
+    for (let i = 0; i < 20; i++) {
+      const code = makeCode(CODE_ALPHABET, randomInt);
+      if (await env.ROOMS.get(env.ROOMS.idFromName(code)).open(code, hostPlays)) return json({ code });
+    }
+    return json({ error: 'busy' }, 503);
+  }
+  const st = /^\/hang-on\/api\/rooms\/([A-Za-z0-9]{4})\/?$/.exec(path);
+  if (st) {
+    if (req.method !== 'GET') return json({ error: 'method not allowed' }, 405);
+    const code = st[1]!.toUpperCase();
+    if (!CODE_RE.test(code)) return json(NO_ROOM);
+    return json(await env.ROOMS.get(env.ROOMS.idFromName(code)).status());
+  }
+  const ws = /^\/hang-on\/api\/rooms\/([A-Za-z0-9]{4})\/ws$/.exec(path);
+  if (ws) {
+    const code = ws[1]!.toUpperCase();
+    if (!CODE_RE.test(code)) return json({ error: 'no such room' }, 404);
+    return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(req);
+  }
+  return json({ error: 'not found' }, 404);
+}

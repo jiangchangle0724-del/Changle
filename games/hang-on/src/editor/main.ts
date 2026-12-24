@@ -1,388 +1,279 @@
 /**
- * 关卡编辑器（11-26，14 样的第 14 样）：/hang-on/editor/。画关、试玩、分享。
- * 关在 `model.ts`（每一步改完收拾一遍，总是能玩）；这里画（2D 画布，网格对齐 20 像素）、点（鼠标、手指、两根手指缩放）、
- * 试玩（和游戏同一套物理、画面）、分享（整关压成一串码放进链接，不存服务器）、草稿和「我的关」（存在这台设备上）。
+ * 关卡编辑器（11-26 做，12-22 换成 3.0）：/hang-on/editor/。画关、试玩、分享。
+ * 画面就是游戏自己的 Stage（`still.ts` 给它一个停着的局面），所以搭出来什么样、玩起来就什么样；
+ * 上面盖一块透明的 2D 画布，只画网格、选中的框、手指底下要放的那一样。试玩不换页，镜头滑过去接着玩（`play.ts`）。
+ * 关在 `model.ts`（每一步改完收拾一遍，总是能玩）；几张纸在 `sheets.ts`；草稿和「我的关」存在这台设备上。
  */
-import { applyStatic, getLang, langButton, onLang, tr } from '../i18n';
-import { cleanCustom, CUSTOM_MATERIALS, CUSTOM_WORLDS, decodeLevel, encodeLevel, LIMITS, type CustomWorld } from '../custom';
-import { MATERIALS, PALETTES, WORLD_MATERIAL, worldOf } from '../render/art';
-import { boxOf, DRAG_TOOLS, GRID, History, hit, move, place, remove, resizable, resize, restyle, ropeEnd, SIZES, spawnHasFloor, starter, tidy, TOOLS, type HazardKind, type Material, type Ref, type Tool } from './model';
+import './editor.css';
+import { sfx } from '../audio/sfx';
+import { cleanCustom, CUSTOM_MATERIALS, decodeLevel, LIMITS, type CustomWorld } from '../custom';
+import { langButton, onLang, pickLang, tr } from '../i18n';
+import { cleanLook, DEFAULT_LOOK, type Look } from '../look';
+import { PLAYER_COLORS } from '../physics/config';
 import type { Level, Pt, Rect } from '../physics/level';
-import type { Sim, PadInput } from '../physics/world';
-import type { Stage } from '../render/stage';
+import { MATERIALS, WORLD_MATERIAL, worldOf } from '../render/art';
+import { PAINTS, type Paint } from '../render/paints';
+import { PLATES } from '../render/plates';
+import { Stage } from '../render/stage';
+import { h, reducedMotion } from '../ui/dom';
+import { icon } from '../ui/icons';
+import { mountRotation } from '../ui/rotate';
+import { secondFinger } from '../ui/second-finger';
+import { sheetHost, sheetOpen } from '../ui/sheet';
+import { shot } from '../ui/shots';
+import { boxOf, DRAG_TOOLS, duplicate, GRID, History, hit, move, place, remove, resizable, resize, restyle, room, ropeEnd, snap, spawnHasFloor, tidy, type Material, type Ref } from './model';
+import { startPlay, warmUp, type Play } from './play';
+import { openLevel, openMine, openNew, openShare, openWon, sizeName, store, type Desk } from './sheets';
+import { Still } from './still';
+import { TEMPLATES } from './templates';
+import { toolArt } from './tool-art';
+import { GROUPS, LIST_TEXT, MAT_TEXT, PICKS, WORLD_TEXT, type Pick } from './words';
 
 // 在哪儿连按两下都不放大；iPhone 只在有人听点击的地方附近看 touch-action
 document.documentElement.addEventListener('click', () => {});
+secondFinger();
+
+// 老一点的 Safari 画布没有圆角框：画方的
+if (!CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.prototype.roundRect = function (x: number, y: number, w: number, t: number) { this.rect(x, y, w, t); };
 
 const $ = <T extends HTMLElement>(id: string): T => {
   const e = document.getElementById(id);
   if (!e) throw new Error(`#${id} missing`);
   return e as T;
 };
-
-applyStatic();
-langButton($<HTMLButtonElement>('langBtn'));
-
-// ---------------------------------------------------------------- 名字
-
-const TOOL_TEXT: Record<Tool, { icon: string; zh: string; en: string; hintZh: string; hintEn: string }> = {
-  select: { icon: '👆', zh: '选', en: 'Select', hintZh: '点一样东西选中，拖着挪；拉四个角改大小。拖空的地方挪画面，滚轮或两根手指放大缩小', hintEn: 'Tap a piece to select it and drag to move it; drag a corner to resize. Drag empty space to pan; scroll or pinch to zoom' },
-  rect: { icon: '🟫', zh: '台子', en: 'Platform', hintZh: '按住拖出一块台子（点一下放一块小的）；下面选材料：冰滑，别的都抓得住', hintEn: 'Drag to draw a platform (tap for a small one); pick the material below. Ice is slippery' },
-  peg: { icon: '🪝', zh: '把手', en: 'Handle', hintZh: '点一下放一个把手：小小一根，只能抓', hintEn: 'Tap to place a handle: a small bar you can only grab' },
-  spawn: { icon: '🙂', zh: '出生点', en: 'Start', hintZh: '点一下，大家从这里出发（只有一个）', hintEn: 'Tap to set where everyone starts (just one)' },
-  goal: { icon: '🏁', zh: '终点', en: 'Goal', hintZh: '点一下或者拖一个框，到这里就过关（只有一个）', hintEn: 'Tap or drag a box: reach it to win (just one)' },
-  checkpoint: { icon: '🚩', zh: '检查点', en: 'Checkpoint', hintZh: '点一下放一面旗：摔下去从最近的旗子回来', hintEn: 'Tap to plant a flag: fall and you come back at the last flag' },
-  rope: { icon: '🪢', zh: '绳子', en: 'Rope', hintZh: '点一下挂一根绳子；选中以后拖下面那头改长短', hintEn: 'Tap to hang a rope; select it and drag its end to change the length' },
-  spring: { icon: '🕯️', zh: '弹簧', en: 'Spring', hintZh: '拖出一个弹簧：站上去会被弹起来', hintEn: 'Drag to draw a spring: step on it and it throws you up' },
-  cookie: { icon: '🍪', zh: '饼干', en: 'Cookie', hintZh: '拖出一块饼干：一会儿有、一会儿没有', hintEn: 'Drag to draw a cookie: it comes and goes' },
-  spike: { icon: '🔺', zh: '尖刺', en: 'Spikes', hintZh: '拖出一片要命的东西：碰到就摔；下面选尖刺、烫、电', hintEn: 'Drag to draw something deadly: touch it and you fall. Pick spikes, heat or shocks below' },
-  crate: { icon: '📦', zh: '箱子', en: 'Crate', hintZh: '点一下放一个箱子：能推、能抓、能垫脚', hintEn: 'Tap to place a crate: push it, grab it, stand on it' },
-  boulder: { icon: '🪨', zh: '大石头', en: 'Boulder', hintZh: '点一下放一块大石头：又圆又重，几个人一起推；选中以后拖边改大小', hintEn: 'Tap to place a boulder: round and heavy, push it together; select it and drag its edge to resize' },
-  erase: { icon: '🧽', zh: '擦掉', en: 'Erase', hintZh: '点哪样擦哪样（出生点、终点擦不掉）', hintEn: 'Tap a piece to erase it (not the start or the goal)' },
-};
-const MAT_TEXT: Record<Material, { zh: string; en: string }> = {
-  wood: { zh: '木头', en: 'Wood' },
-  cloth: { zh: '布', en: 'Cloth' },
-  ceramic: { zh: '瓷', en: 'China' },
-  metal: { zh: '铁', en: 'Metal' },
-  bamboo: { zh: '竹子', en: 'Bamboo' },
-  brick: { zh: '砖', en: 'Brick' },
-  snow: { zh: '雪', en: 'Snow' },
-  ice: { zh: '冰（滑）', en: 'Ice (slippery)' },
-  hull: { zh: '舱壁', en: 'Hull' },
-  noodle: { zh: '面条', en: 'Noodle' },
-};
-const HAZ_TEXT: Record<HazardKind, { icon: string; zh: string; en: string; color: string }> = {
-  spike: { icon: '🔺', zh: '尖刺', en: 'Spikes', color: '#c9ced8' },
-  hot: { icon: '🔥', zh: '烫', en: 'Heat', color: '#ff7a3d' },
-  zap: { icon: '⚡', zh: '电', en: 'Shock', color: '#ffe14d' },
-};
-const WORLD_TEXT: Record<CustomWorld, { zh: string; en: string }> = {
-  table: { zh: '年夜饭桌', en: 'Dinner table' },
-  van: { zh: '温哥华', en: 'Vancouver' },
-  kitchen: { zh: '后厨', en: 'Kitchen' },
-  snow: { zh: '雪山', en: 'Snowy peak' },
-  house: { zh: '老宅', en: 'Old house' },
-  space: { zh: '太空站', en: 'Space station' },
-};
-const LIST_TEXT: Record<Ref['list'], { zh: string; en: string }> = {
-  rects: { zh: '台子', en: 'Platform' },
-  springs: { zh: '弹簧', en: 'Spring' },
-  fading: { zh: '饼干', en: 'Cookie' },
-  hazards: { zh: '要命的', en: 'Deadly' },
-  crates: { zh: '箱子', en: 'Crate' },
-  boulders: { zh: '大石头', en: 'Boulder' },
-  ropes: { zh: '绳子', en: 'Rope' },
-  checkpoints: { zh: '检查点', en: 'Checkpoint' },
-  spawn: { zh: '出生点', en: 'Start' },
-  goal: { zh: '终点', en: 'Goal' },
-};
+const frameEl = $('frame');
+sheetHost(frameEl);
+const touchy = matchMedia('(hover: none), (pointer: coarse)').matches;
+document.documentElement.lang = tr('zh-CN', 'en');
+document.title = tr('抓紧了 · 自己做一关', 'Hang On · Make a level');
 
 // ---------------------------------------------------------------- 状态
 
 const DRAFT = 'hang-on:editor:draft';
-const MINE = 'hang-on:editor:mine';
-interface Mine {
-  code: string;
-  name: string;
-  at: number;
-}
-const store = {
-  get<T>(k: string): T | null {
-    try {
-      const v = localStorage.getItem(k);
-      return v ? (JSON.parse(v) as T) : null;
-    } catch {
-      return null;
-    }
-  },
-  set(k: string, v: unknown): void {
-    try {
-      localStorage.setItem(k, JSON.stringify(v));
-    } catch {
-      // 存不下就算了
-    }
-  },
-};
-
+const nameless = (): string => tr('我的关', 'My level');
 const fresh = (): Level => {
-  const l = starter();
-  const name = tr('我的关', 'My level');
-  return { ...l, name: { zh: name, en: name } };
+  const l = (TEMPLATES[0] as (typeof TEMPLATES)[number]).make();
+  return { ...l, name: { zh: nameless(), en: nameless() } };
 };
-
 /** 开页面：链接里带码就开那一关，没有就接着上次的草稿，再没有就新的。 */
 async function firstLevel(): Promise<Level> {
   const code = location.hash.slice(1);
-  if (code) {
-    const l = await decodeLevel(code);
-    if (l) return tidy({ ...l, id: 'custom-draft' });
-  }
-  const draft = cleanCustom(store.get<unknown>(DRAFT), 'custom-draft');
-  return draft ?? fresh();
+  const linked = code ? await decodeLevel(code) : null;
+  if (linked) return tidy({ ...linked, id: 'custom-draft' });
+  return cleanCustom(store.get<unknown>(DRAFT), 'custom-draft') ?? fresh();
 }
 
-let hist = new History(await firstLevel());
-let tool: Tool = 'select';
-let material: Material = (WORLD_MATERIAL[worldOf(hist.level.world)] as Material | undefined) ?? 'wood';
-let hazard: HazardKind = 'spike';
+const homeMaterial = (world: string | undefined): Material => (WORLD_MATERIAL[worldOf(world)] as Material | undefined) ?? 'wood';
+const hist = { now: new History(await firstLevel()) };
+let pick: Pick = PICKS[0] as Pick;
+let material: Material = homeMaterial(hist.now.level.world);
 let sel: Ref | null = null;
 /** 正在拖的时候的样子（松手才进撤销）。 */
 let preview: Level | null = null;
-const level = (): Level => preview ?? hist.level;
+const level = (): Level => preview ?? hist.now.level;
+
+/** 画面跟不跟得上：关变了，下一帧重做台子。 */
+let stale = false;
+let dirty = true;
+let play: Play | null = null;
 
 function commit(next: Level, ref: Ref | null = sel): void {
-  hist.push(next);
-  sel = ref && boxOf(hist.level, ref) ? ref : null;
-  store.set(DRAFT, hist.level);
+  hist.now.push(next);
+  after(ref);
+}
+function after(ref: Ref | null = sel): void {
+  // 地址里还带着刚打开、刚分享的那一版：改过了就去掉，刷新时接着草稿，不回到老的
+  if (location.hash.length > 1) history.replaceState(history.state, '', location.pathname + location.search);
+  preview = null;
+  sel = ref && boxOf(hist.now.level, ref) ? ref : null;
+  store.set(DRAFT, hist.now.level);
+  stale = true;
   renderUi();
-  redraw();
 }
 
-// ---------------------------------------------------------------- 上面一排、工具、材料
+// ---------------------------------------------------------------- 画面
 
-const nameIn = $<HTMLInputElement>('name');
-const worldSel = $<HTMLSelectElement>('world');
-const sizeSel = $<HTMLSelectElement>('size');
-
-function renderTop(): void {
-  const l = hist.level;
-  if (document.activeElement !== nameIn) nameIn.value = l.name?.zh ?? '';
-  worldSel.replaceChildren(
-    ...CUSTOM_WORLDS.map((w) => {
-      const o = document.createElement('option');
-      o.value = w;
-      o.textContent = getLang() === 'zh' ? WORLD_TEXT[w].zh : WORLD_TEXT[w].en;
-      o.selected = l.world === w;
-      return o;
-    }),
-  );
-  const sizes = [...SIZES];
-  if (!sizes.some((s) => s.w === l.w && s.h === l.h)) sizes.push({ w: l.w, h: l.h, zh: '现在的', en: 'Current' });
-  sizeSel.replaceChildren(
-    ...sizes.map((s) => {
-      const o = document.createElement('option');
-      o.value = `${s.w}x${s.h}`;
-      o.textContent = `${tr(s.zh, s.en)} ${s.w} × ${s.h}`;
-      o.selected = s.w === l.w && s.h === l.h;
-      return o;
-    }),
-  );
-}
-nameIn.addEventListener('change', () => {
-  const n = nameIn.value.trim() || tr('我的关', 'My level');
-  commit(tidy({ ...hist.level, name: { zh: n, en: n } }));
-});
-worldSel.addEventListener('change', () => {
-  const w = worldSel.value as CustomWorld;
-  material = (WORLD_MATERIAL[worldOf(w)] as Material | undefined) ?? material;
-  commit(tidy({ ...hist.level, world: w }));
-});
-sizeSel.addEventListener('change', () => {
-  const [w, h] = sizeSel.value.split('x').map(Number) as [number, number];
-  commit(tidy({ ...hist.level, w, h }));
-  fit();
-});
-
-function renderTools(): void {
-  const box = $('tools');
-  box.replaceChildren(
-    ...TOOLS.map((t) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'tool';
-      b.setAttribute('role', 'radio');
-      b.setAttribute('aria-checked', String(t === tool));
-      const i = document.createElement('span');
-      i.textContent = TOOL_TEXT[t].icon;
-      i.setAttribute('aria-hidden', 'true');
-      b.append(i, document.createTextNode(tr(TOOL_TEXT[t].zh, TOOL_TEXT[t].en)));
-      b.addEventListener('click', () => {
-        tool = t;
-        if (t !== 'select') sel = null;
-        renderUi();
-        redraw();
-      });
-      return b;
-    }),
-  );
-  $('ed').classList.toggle('select', tool === 'select');
-}
-
-/** 下面一排：材料（台子、把手、饼干、箱子）或者要命的种类（尖刺）；选中了一样就改那一样。 */
-function renderPicks(): void {
-  const box = $('picks');
-  const selList = sel?.list;
-  const wantsMat = ['rect', 'peg', 'cookie', 'crate'].includes(tool) || selList === 'rects' || selList === 'fading' || selList === 'crates';
-  const wantsHaz = tool === 'spike' || selList === 'hazards';
-  const chip = (label: string, color: string, on: boolean, click: () => void): HTMLButtonElement => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'chip';
-    b.setAttribute('role', 'radio');
-    b.setAttribute('aria-checked', String(on));
-    const dot = document.createElement('i');
-    dot.style.background = color;
-    b.append(dot, document.createTextNode(label));
-    b.addEventListener('click', click);
-    return b;
-  };
-  const kids: HTMLElement[] = [];
-  const lab = (t: string): HTMLElement => {
-    const s = document.createElement('span');
-    s.className = 'lab';
-    s.textContent = t;
-    return s;
-  };
-  if (wantsMat) {
-    const current = sel && selList !== 'hazards' ? (selMaterial() ?? material) : material;
-    kids.push(lab(tr('材料', 'Material')));
-    for (const m of CUSTOM_MATERIALS)
-      kids.push(
-        chip(tr(MAT_TEXT[m].zh, MAT_TEXT[m].en), MATERIALS[m]?.base ?? '#999', m === current, () => {
-          material = m;
-          if (sel) commit(restyle(hist.level, sel, { material: m }));
-          else renderUi();
-        }),
-      );
+const stageCanvas = $<HTMLCanvasElement>('stage');
+const stage = await Stage.create(stageCanvas, { plates: PLATES, compact: touchy });
+const still = new Still(hist.now.level);
+/** 自己的样子站在出生点上。 */
+const look = ((): Look => {
+  try {
+    const v = localStorage.getItem('hang-on:look');
+    return v ? cleanLook(JSON.parse(v)) : DEFAULT_LOOK;
+  } catch {
+    return DEFAULT_LOOK;
   }
-  if (wantsHaz) {
-    const current = sel?.list === 'hazards' ? (hist.level.hazards?.[sel.i]?.kind ?? hazard) : hazard;
-    kids.push(lab(tr('种类', 'Kind')));
-    for (const k of ['spike', 'hot', 'zap'] as const)
-      kids.push(
-        chip(`${HAZ_TEXT[k].icon} ${tr(HAZ_TEXT[k].zh, HAZ_TEXT[k].en)}`, HAZ_TEXT[k].color, k === current, () => {
-          hazard = k;
-          if (sel) commit(restyle(hist.level, sel, { hazard: k }));
-          else renderUi();
-        }),
-      );
-  }
-  box.replaceChildren(...kids);
-  box.hidden = !kids.length;
-}
-function selMaterial(): Material | null {
-  if (!sel || (sel.list !== 'rects' && sel.list !== 'fading' && sel.list !== 'crates')) return null;
-  return ((hist.level[sel.list]?.[sel.i] as { material?: string } | undefined)?.material as Material | undefined) ?? null;
-}
-
-function renderBottom(): void {
-  $<HTMLButtonElement>('undoBtn').disabled = !hist.canUndo;
-  $<HTMLButtonElement>('redoBtn').disabled = !hist.canRedo;
-  $<HTMLButtonElement>('delBtn').disabled = !sel || sel.list === 'spawn' || sel.list === 'goal';
-  const l = hist.level;
-  const counts = `${tr('台子', 'Platforms')} ${l.rects.length}/${LIMITS.rects}`;
-  $('sel').textContent = sel ? `${tr('选中：', 'Selected: ')}${tr(LIST_TEXT[sel.list].zh, LIST_TEXT[sel.list].en)} · ${counts}` : counts;
-  $('hint').textContent = tr(TOOL_TEXT[tool].hintZh, TOOL_TEXT[tool].hintEn);
-  const warn = $('warn');
-  warn.hidden = spawnHasFloor(l);
-  warn.textContent = tr('出生点底下没有台子：一开局就会掉下去', 'Nothing under the start: everyone falls right away');
-}
-function renderUi(): void {
-  renderTop();
-  renderTools();
-  renderPicks();
-  renderBottom();
-}
-onLang(() => {
-  applyStatic();
-  renderUi();
-  redraw();
-});
-
-$('undoBtn').addEventListener('click', () => {
-  if (hist.undo()) after();
-});
-$('redoBtn').addEventListener('click', () => {
-  if (hist.redo()) after();
-});
-$('delBtn').addEventListener('click', delSel);
-$('fitBtn').addEventListener('click', () => {
-  fit();
-  redraw();
-});
-$('newBtn').addEventListener('click', () => {
-  commit(fresh(), null);
-  fit();
-});
-function after(): void {
-  sel = sel && boxOf(hist.level, sel) ? sel : null;
-  store.set(DRAFT, hist.level);
-  renderUi();
-  redraw();
-}
-function delSel(): void {
-  if (!sel || sel.list === 'spawn' || sel.list === 'goal') return;
-  commit(remove(hist.level, sel), null);
-}
-
-// ---------------------------------------------------------------- 画
+})();
+// 编辑的时候名字写在牌子上（缩小了也看得清），画面里不写
+const dress = (name: string): void => stage.setPlayerStyle(0, { name, color: PLAYER_COLORS[0] as string, look });
+dress('');
+stage.setLevel(hist.now.level);
 
 const canvas = $<HTMLCanvasElement>('ed');
 const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
-const view = { cx: 1280, cy: 360, z: 0.4 };
 let W = 1;
 let H = 1;
 let dpr = 1;
-const touchy = matchMedia('(hover: none), (pointer: coarse)').matches;
+interface View {
+  cx: number;
+  cy: number;
+  z: number;
+}
+const view: View = { cx: 1280, cy: 360, z: 0.4 };
+/** 正往哪儿滑（看全、试玩回来）；手一动就停。 */
+let glide: View | null = null;
 
 function sizeCanvas(): void {
-  const r = canvas.getBoundingClientRect();
+  W = Math.max(1, canvas.clientWidth || frameEl.clientWidth);
+  H = Math.max(1, canvas.clientHeight || frameEl.clientHeight);
   dpr = Math.min(2, devicePixelRatio || 1);
-  W = Math.max(1, r.width);
-  H = Math.max(1, r.height);
   canvas.width = Math.round(W * dpr);
   canvas.height = Math.round(H * dpr);
+  dirty = true;
 }
-function fit(): void {
-  sizeCanvas();
-  const l = hist.level;
-  view.z = Math.min((W - 40) / l.w, (H - 60) / (l.h + 90));
-  view.cx = l.w / 2;
-  view.cy = (l.h + 70) / 2;
+/** 没被工具占着的那一块（画面上的像素）。 */
+function clear(): { l: number; t: number; r: number; b: number } {
+  const f = frameEl.getBoundingClientRect();
+  const t = tools.getBoundingClientRect();
+  const p = top.getBoundingClientRect();
+  const upright = f.height > f.width;
+  return { l: upright ? 10 : t.right - f.left + 12, t: p.bottom - f.top + 14, r: f.width - 14, b: upright ? t.top - f.top - 84 : f.height - 70 };
+}
+/** 整关正好放进没被占着的那一块。 */
+function whole(): View {
+  const l = hist.now.level;
+  const s = clear();
+  const w = Math.max(120, s.r - s.l);
+  const t = Math.max(120, s.b - s.t);
+  const z = Math.min(w / (l.w + 60), t / (l.h + 120));
+  return { z, cx: l.w / 2 + (W / 2 - (s.l + w / 2)) / z, cy: (l.h + 60) / 2 + (H / 2 - (s.t + t / 2)) / z };
+}
+/** 刚打开的时候：竖着的手机上整关只有一小条，看不清也点不准，先看出生点那一头，放大到高度正好。 */
+function opening(): View {
+  const v = whole();
+  if (H <= W) return v;
+  const l = hist.now.level;
+  const s = clear();
+  const z = Math.min((s.b - s.t) / (l.h + 120), 0.5);
+  if (z <= v.z) return v;
+  const half = (s.r - s.l) / 2 / z;
+  return { ...v, z, cx: Math.max(half - 30, Math.min(l.w - half + 30, l.spawn.x + half * 0.7)), cy: (l.h + 60) / 2 + (H / 2 - (s.t + s.b) / 2) / z };
+}
+function fit(now = false, to: () => View = whole): void {
+  const v = to();
+  if (now || reducedMotion()) {
+    Object.assign(view, v);
+    glide = null;
+  } else glide = v;
+  dirty = true;
 }
 const toWorld = (sx: number, sy: number): Pt => ({ x: (sx - W / 2) / view.z + view.cx, y: (sy - H / 2) / view.z + view.cy });
 const toScreen = (p: Pt): Pt => ({ x: (p.x - view.cx) * view.z + W / 2, y: (p.y - view.cy) * view.z + H / 2 });
-
-let drawQueued = false;
-function redraw(): void {
-  if (drawQueued) return;
-  drawQueued = true;
-  requestAnimationFrame(() => {
-    drawQueued = false;
-    draw();
-  });
+/** 别把整关拖没了：镜头中间最远到关外面一点。 */
+function leash(): void {
+  const l = hist.now.level;
+  view.cx = Math.max(-80, Math.min(l.w + 80, view.cx));
+  view.cy = Math.max(-120, Math.min(l.h + 160, view.cy));
 }
 
-function draw(): void {
-  const l = level();
-  const pal = PALETTES[worldOf(l.world)];
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const sky = ctx.createLinearGradient(0, 0, 0, H);
-  sky.addColorStop(0, pal.skyTop);
-  sky.addColorStop(1, pal.skyBottom);
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, W, H);
-  const z = view.z;
-  ctx.setTransform(dpr * z, 0, 0, dpr * z, dpr * (W / 2 - view.cx * z), dpr * (H / 2 - view.cy * z));
-  const px = 1 / z;
-  // 关卡范围、网格、每一屏的边
-  ctx.fillStyle = 'rgba(255,255,255,0.05)';
-  ctx.fillRect(0, 0, l.w, l.h);
-  const step = z * 40 >= 8 ? 40 : 200;
+let last = performance.now();
+let odd = false;
+function loop(now: number): void {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, (now - last) / 1000);
+  if (play) {
+    last = now;
+    play.frame(dt);
+    return;
+  }
+  // 没在动手的时候半速画就够了：远景的光在飘，电脑不用转得呼呼响
+  odd = !odd;
+  if (odd && !dirty && !stale && !glide && !action) return;
+  last = now;
+  if (glide) {
+    const k = Math.min(1, dt * 9);
+    view.cx += (glide.cx - view.cx) * k;
+    view.cy += (glide.cy - view.cy) * k;
+    view.z *= (glide.z / view.z) ** k;
+    if (Math.abs(glide.cx - view.cx) < 1 && Math.abs(glide.cy - view.cy) < 1 && Math.abs(glide.z / view.z - 1) < 0.004) {
+      Object.assign(view, glide);
+      glide = null;
+    }
+    dirty = true;
+  }
+  if (stale) {
+    stale = false;
+    dirty = true;
+    still.set(level());
+    stage.setLevel(level(), true);
+  }
+  still.time += dt;
+  stage.cam.x = view.cx;
+  stage.cam.y = view.cy;
+  stage.cam.z = view.z;
+  stage.draw(still, dt);
+  if (dirty || sel) draw(now);
+  dirty = false;
+}
+
+// ---------------------------------------------------------------- 盖在上面的：网格、框、要放的那一样
+
+const SUN = '#ffd23f';
+const INK = '#2a1f3a';
+const PAPER = '#fff6e6';
+
+/** 一块小牌子：墨底奶油字。 */
+function tag(text: string, x: number, y: number, bg = 'rgba(30,20,46,.78)', fg = PAPER): void {
+  const px = 1 / view.z;
+  ctx.font = `800 ${13 * px}px HO, "PingFang SC", "Noto Sans SC", system-ui, sans-serif`;
+  const w = ctx.measureText(text).width + 16 * px;
   ctx.beginPath();
-  for (let x = 0; x <= l.w; x += step) {
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, l.h);
-  }
-  for (let y = 0; y <= l.h; y += step) {
-    ctx.moveTo(0, y);
-    ctx.lineTo(l.w, y);
-  }
-  ctx.strokeStyle = 'rgba(255,255,255,0.06)';
-  ctx.lineWidth = px;
-  ctx.stroke();
-  ctx.setLineDash([10 * px, 8 * px]);
+  ctx.roundRect(x - w / 2, y - 11 * px, w, 22 * px, 11 * px);
+  ctx.fillStyle = bg;
+  ctx.fill();
+  ctx.fillStyle = fg;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, x, y + 0.5 * px);
+}
+
+function draw(now: number): void {
+  const l = level();
+  const z = view.z;
+  const px = 1 / z;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.setTransform(dpr * z, 0, 0, dpr * z, dpr * (W / 2 - view.cx * z), dpr * (H / 2 - view.cy * z));
+  const a = toWorld(0, 0);
+  const b = toWorld(W, H);
+  // 关外面压暗，一眼看得出边在哪
+  ctx.fillStyle = 'rgba(24,14,38,.5)';
+  ctx.beginPath();
+  ctx.rect(a.x, a.y, b.x - a.x, b.y - a.y);
+  ctx.rect(0, 0, l.w, l.h);
+  ctx.fill('evenodd');
+  // 网格：放大了一格 20，平时 40，每 200 重一点
+  const lines = (step: number, alpha: number): void => {
+    ctx.beginPath();
+    for (let x = Math.max(0, Math.ceil(a.x / step) * step); x <= Math.min(l.w, b.x); x += step) {
+      ctx.moveTo(x, Math.max(0, a.y));
+      ctx.lineTo(x, Math.min(l.h, b.y));
+    }
+    for (let y = Math.max(0, Math.ceil(a.y / step) * step); y <= Math.min(l.h, b.y); y += step) {
+      ctx.moveTo(Math.max(0, a.x), y);
+      ctx.lineTo(Math.min(l.w, b.x), y);
+    }
+    ctx.strokeStyle = `rgba(255,246,230,${alpha})`;
+    ctx.lineWidth = px;
+    ctx.stroke();
+  };
+  const busy = !!action && action.kind !== 'pan' && action.kind !== 'pinch';
+  if (z * GRID >= 11) lines(GRID, busy ? 0.1 : 0.05);
+  if (z * 40 >= 9) lines(40, busy ? 0.12 : 0.07);
+  lines(200, busy ? 0.2 : 0.13);
+  // 电视上一屏一屏的边
+  ctx.setLineDash([12 * px, 9 * px]);
   ctx.beginPath();
   for (let x = 1280; x < l.w; x += 1280) {
     ctx.moveTo(x, 0);
@@ -392,242 +283,105 @@ function draw(): void {
     ctx.moveTo(0, y);
     ctx.lineTo(l.w, y);
   }
-  ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+  ctx.strokeStyle = 'rgba(255,246,230,.34)';
+  ctx.lineWidth = 1.5 * px;
   ctx.stroke();
-  // 掉下去的线
+  // 掉到这儿算摔
   ctx.beginPath();
   ctx.moveTo(0, l.deathY);
   ctx.lineTo(l.w, l.deathY);
-  ctx.strokeStyle = 'rgba(239,90,90,0.8)';
-  ctx.lineWidth = 2 * px;
+  ctx.strokeStyle = '#ff6f61';
+  ctx.lineWidth = 3 * px;
   ctx.stroke();
   ctx.setLineDash([]);
-  ctx.strokeStyle = 'rgba(255,255,255,0.4)';
-  ctx.lineWidth = 2 * px;
+  tag(tr('掉到这儿算摔', 'Below this is a fall'), Math.max(70 * px, Math.min(l.w - 70 * px, view.cx)), l.deathY, '#ff6f61', INK);
+  ctx.strokeStyle = 'rgba(255,246,230,.55)';
+  ctx.lineWidth = 2.5 * px;
   ctx.strokeRect(0, 0, l.w, l.h);
-  label(tr('掉到这里算摔', 'Falling past here is a fall'), 8, l.deathY - 6 * px, 'rgba(255,160,160,0.9)', 'left');
-
-  for (const r of l.rects) (r.kind === 'peg' ? drawPeg : drawPlatform)(r);
-  for (const f of l.fading ?? []) drawCookie(f);
-  for (const s of l.springs ?? []) drawSpring(s);
-  for (const z2 of l.hazards ?? []) drawHazard(z2);
-  for (const c of l.crates ?? []) drawCrate(c);
-  (l.ropes ?? []).forEach((_, i) => drawRope(l, i));
-  for (const b of l.boulders ?? []) drawBoulder(b.x, b.y, b.r ?? 56);
-  drawGoal(l.goal);
-  for (const c of l.checkpoints ?? []) drawFlag(c);
-  drawSpawn(l.spawn);
-  // 正在画的框
-  if (action?.kind === 'draw') {
-    const r = dragBox(action.start, action.now, action.tool);
-    ctx.fillStyle = 'rgba(246,196,83,0.25)';
-    ctx.fillRect(r.x, r.y, r.w, r.h);
-    ctx.strokeStyle = '#f6c453';
-    ctx.lineWidth = 2 * px;
-    ctx.strokeRect(r.x, r.y, r.w, r.h);
-    label(`${r.w} × ${r.h}`, r.x + r.w / 2, r.y - 8 * px, '#f6c453', 'center');
-  }
-  drawSelection(l);
-}
-
-function label(text: string, x: number, y: number, color: string, align: CanvasTextAlign): void {
-  const px = 1 / view.z;
-  ctx.font = `700 ${13 * px}px "Noto Sans SC", system-ui, sans-serif`;
-  ctx.textAlign = align;
-  ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = 'rgba(0,0,0,0.5)';
-  ctx.fillText(text, x + px, y + px);
-  ctx.fillStyle = color;
-  ctx.fillText(text, x, y);
-}
-const matOf = (m: string | undefined): { base: string; dark: string; light: string } => MATERIALS[m ?? 'wood'] ?? (MATERIALS.wood as { base: string; dark: string; light: string });
-function drawPlatform(r: Rect): void {
-  const m = matOf(r.material);
-  ctx.fillStyle = m.base;
-  ctx.fillRect(r.x, r.y, r.w, r.h);
-  ctx.fillStyle = m.light;
-  ctx.fillRect(r.x, r.y, r.w, Math.min(6, r.h / 3));
-  ctx.strokeStyle = m.dark;
-  ctx.lineWidth = 2 / view.z;
-  ctx.strokeRect(r.x, r.y, r.w, r.h);
-}
-function drawPeg(r: Rect): void {
-  const m = matOf(r.material);
-  ctx.fillStyle = m.base;
-  ctx.strokeStyle = m.dark;
-  ctx.lineWidth = 2 / view.z;
+  // 终点多大一块（旗子是画面里的）
+  const g = l.goal;
+  ctx.setLineDash([8 * px, 7 * px]);
+  ctx.strokeStyle = SUN;
+  ctx.lineWidth = 2.5 * px;
   ctx.beginPath();
-  ctx.roundRect(r.x, r.y, r.w, r.h, r.h / 2);
-  ctx.fill();
+  ctx.roundRect(g.x, g.y, g.w, g.h, 12 * px);
   ctx.stroke();
-}
-function drawCookie(f: Rect): void {
-  ctx.fillStyle = '#e0b26b';
-  ctx.fillRect(f.x, f.y, f.w, f.h);
-  ctx.fillStyle = '#7a4a1f';
-  for (let x = f.x + 12; x < f.x + f.w - 6; x += 26) ctx.fillRect(x, f.y + f.h / 2 - 3, 6, 6);
-  ctx.setLineDash([8 / view.z, 6 / view.z]);
-  ctx.strokeStyle = '#7a4a1f';
-  ctx.lineWidth = 2 / view.z;
-  ctx.strokeRect(f.x, f.y, f.w, f.h);
   ctx.setLineDash([]);
-}
-function drawSpring(s: Rect): void {
-  ctx.fillStyle = '#fff3d6';
-  ctx.fillRect(s.x, s.y, s.w, s.h);
-  ctx.strokeStyle = '#c8a46a';
-  ctx.lineWidth = 2 / view.z;
-  ctx.strokeRect(s.x, s.y, s.w, s.h);
-  // 上面一道红（弹的那一面）和一个往上的箭头
-  ctx.fillStyle = '#e8413c';
-  ctx.fillRect(s.x, s.y, s.w, Math.min(10, s.h / 4));
-  ctx.beginPath();
-  ctx.moveTo(s.x + s.w / 2, s.y - 26);
-  ctx.lineTo(s.x + s.w / 2 - 12, s.y - 8);
-  ctx.lineTo(s.x + s.w / 2 + 12, s.y - 8);
-  ctx.closePath();
-  ctx.fillStyle = 'rgba(255,243,214,0.8)';
-  ctx.fill();
-}
-function drawHazard(z: Rect & { kind?: string }): void {
-  const k = (z.kind ?? 'spike') as HazardKind;
-  ctx.fillStyle = k === 'hot' ? '#c43b1c' : k === 'zap' ? '#3a3f8a' : '#5a6070';
-  ctx.fillRect(z.x, z.y, z.w, z.h);
-  ctx.fillStyle = HAZ_TEXT[k].color;
-  const n = Math.max(1, Math.round(z.w / 24));
-  const tw = z.w / n;
-  ctx.beginPath();
-  for (let i = 0; i < n; i++) {
-    ctx.moveTo(z.x + i * tw, z.y + Math.min(z.h, 20));
-    ctx.lineTo(z.x + i * tw + tw / 2, z.y);
-    ctx.lineTo(z.x + (i + 1) * tw, z.y + Math.min(z.h, 20));
+  if (sel?.list !== 'goal') tag(tr('终点', 'Goal'), g.x + g.w / 2, g.y - 16 * px);
+  if (sel?.list !== 'spawn') tag(tr('出生点', 'Start'), l.spawn.x, l.spawn.y - 30 - 16 * px);
+
+  if (action?.kind === 'draw') ghost(dragBox(action.start, action.now, action.pick), true);
+  else if (over && !action && !touchy) {
+    if (hover) {
+      const r = boxOf(l, hover);
+      if (r) frame(r, pick.id === 'erase' ? '#ff6f61' : PAPER, 2.5, 0, now);
+    } else if (pick.tool !== 'select' && pick.tool !== 'erase') ghost(spot(over, pick), false);
   }
-  ctx.fill();
-}
-function drawCrate(c: Rect): void {
-  ctx.fillStyle = '#b07a3e';
-  ctx.fillRect(c.x, c.y, c.w, c.h);
-  ctx.strokeStyle = '#6b4520';
-  ctx.lineWidth = 3 / view.z;
-  ctx.strokeRect(c.x, c.y, c.w, c.h);
-  ctx.beginPath();
-  ctx.moveTo(c.x, c.y);
-  ctx.lineTo(c.x + c.w, c.y + c.h);
-  ctx.moveTo(c.x + c.w, c.y);
-  ctx.lineTo(c.x, c.y + c.h);
-  ctx.stroke();
-}
-function drawRope(l: Level, i: number): void {
-  const r = l.ropes?.[i];
-  if (!r) return;
-  const end = ropeEnd(l, i);
-  ctx.strokeStyle = '#e9d6a8';
-  ctx.lineWidth = 6 / view.z;
-  ctx.beginPath();
-  ctx.moveTo(r.anchor.x, r.anchor.y);
-  ctx.lineTo(end.x, end.y);
-  ctx.stroke();
-  ctx.fillStyle = '#8a6a3a';
-  for (let k = 1; k < r.segments; k++) ctx.fillRect(r.anchor.x - 4, r.anchor.y + k * r.segLen - 2, 8, 4);
-  ctx.beginPath();
-  ctx.arc(r.anchor.x, r.anchor.y, 8, 0, Math.PI * 2);
-  ctx.fillStyle = '#5a5f6e';
-  ctx.fill();
-}
-function drawBoulder(x: number, y: number, r: number): void {
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
-  ctx.fillStyle = '#8b7d6b';
-  ctx.fill();
-  ctx.strokeStyle = '#4e463c';
-  ctx.lineWidth = 3 / view.z;
-  ctx.stroke();
-  ctx.fillStyle = '#6f6455';
-  for (const [dx, dy, rr] of [
-    [-0.35, -0.2, 0.18],
-    [0.25, 0.15, 0.22],
-    [0.05, -0.45, 0.12],
-  ] as const) {
-    ctx.beginPath();
-    ctx.arc(x + dx * r, y + dy * r, rr * r, 0, Math.PI * 2);
-    ctx.fill();
+  if (sel) {
+    const r = boxOf(l, sel);
+    if (r) {
+      frame(r, SUN, 3, 5, now);
+      const s = (touchy ? 9 : 7) * px;
+      for (const q of handles(l, sel)) {
+        ctx.beginPath();
+        ctx.arc(q.x, q.y, s, 0, Math.PI * 2);
+        ctx.fillStyle = PAPER;
+        ctx.fill();
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 3 * px;
+        ctx.stroke();
+      }
+    }
   }
+  placeSel();
 }
-function drawGoal(g: Rect): void {
-  ctx.fillStyle = 'rgba(155,207,131,0.3)';
-  ctx.fillRect(g.x, g.y, g.w, g.h);
-  ctx.strokeStyle = '#9BCF83';
-  ctx.lineWidth = 3 / view.z;
-  ctx.strokeRect(g.x, g.y, g.w, g.h);
-  label(`🏁 ${tr('终点', 'Goal')}`, g.x + g.w / 2, g.y - 8 / view.z, '#d7f2c8', 'center');
-}
-function drawFlag(c: Pt): void {
-  ctx.strokeStyle = '#fff6e9';
-  ctx.lineWidth = 3 / view.z;
+
+/** 虚线框：慢慢走的蚂蚁线，墨边垫底，什么颜色上都看得清。 */
+function frame(r: Rect, color: string, width: number, out: number, now: number): void {
+  const px = 1 / view.z;
+  const o = out * px;
   ctx.beginPath();
-  ctx.moveTo(c.x, c.y + 24);
-  ctx.lineTo(c.x, c.y - 56);
+  ctx.roundRect(r.x - o, r.y - o, r.w + 2 * o, r.h + 2 * o, 7 * px);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = (width + 2.6) * px;
   ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(c.x, c.y - 56);
-  ctx.lineTo(c.x + 30, c.y - 46);
-  ctx.lineTo(c.x, c.y - 36);
-  ctx.closePath();
-  ctx.fillStyle = '#f6c453';
-  ctx.fill();
-}
-function drawSpawn(p: Pt): void {
-  ctx.beginPath();
-  ctx.arc(p.x, p.y, 24, 0, Math.PI * 2);
-  ctx.fillStyle = '#ffd6de';
-  ctx.fill();
-  ctx.strokeStyle = '#2a1f3a';
-  ctx.lineWidth = 3 / view.z;
+  ctx.setLineDash([11 * px, 7 * px]);
+  ctx.lineDashOffset = reducedMotion() ? 0 : (-now / 46) * px;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width * px;
   ctx.stroke();
-  ctx.fillStyle = '#2a1f3a';
-  for (const dx of [-8, 8]) {
-    ctx.beginPath();
-    ctx.arc(p.x + dx, p.y - 3, 3, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  label(tr('出生点', 'Start'), p.x, p.y - 32 / view.z, '#ffd6de', 'center');
+  ctx.setLineDash([]);
+  ctx.lineDashOffset = 0;
 }
-/** 选中的那样：金色虚线框，能改大小的四个角各一个小方块；绳子底下一个圆、大石头右边一个圆。 */
+/** 要放的那一样：影子和多大。 */
+function ghost(r: Rect, solid: boolean): void {
+  const px = 1 / view.z;
+  const m = pick.tool === 'rect' || pick.tool === 'peg' || pick.tool === 'cookie' || pick.tool === 'crate' ? MATERIALS[material]?.base : pick.hazard ? { spike: '#d3dbe6', hot: '#ff6a3d', zap: '#ffd23f' }[pick.hazard] : SUN;
+  ctx.globalAlpha = solid ? 0.62 : 0.34;
+  ctx.beginPath();
+  if (pick.tool === 'boulder' || pick.tool === 'spawn') ctx.arc(r.x + r.w / 2, r.y + r.h / 2, r.w / 2, 0, Math.PI * 2);
+  else ctx.roundRect(r.x, r.y, r.w, r.h, 8 * px);
+  ctx.fillStyle = m ?? SUN;
+  ctx.fill();
+  ctx.globalAlpha = solid ? 1 : 0.8;
+  ctx.strokeStyle = solid ? SUN : PAPER;
+  ctx.lineWidth = (solid ? 3 : 2) * px;
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  if (solid) tag(`${r.w} × ${r.h}`, r.x + r.w / 2, r.y - 17 * px, SUN, INK);
+}
+/** 能拉的圆点：四个角；绳子底下一个、大石头右边一个。 */
 function handles(l: Level, ref: Ref): Pt[] {
   if (ref.list === 'ropes') return [ropeEnd(l, ref.i)];
   if (ref.list === 'boulders') {
     const b = l.boulders?.[ref.i];
     return b ? [{ x: b.x + (b.r ?? 56), y: b.y }] : [];
   }
-  if (!resizable(ref)) return [];
-  const r = boxOf(l, ref);
-  return r
-    ? [
-        { x: r.x, y: r.y },
-        { x: r.x + r.w, y: r.y },
-        { x: r.x + r.w, y: r.y + r.h },
-        { x: r.x, y: r.y + r.h },
-      ]
-    : [];
-}
-function drawSelection(l: Level): void {
-  if (!sel) return;
-  const r = boxOf(l, sel);
-  if (!r) return;
-  const px = 1 / view.z;
-  ctx.setLineDash([8 * px, 6 * px]);
-  ctx.strokeStyle = '#f6c453';
-  ctx.lineWidth = 2 * px;
-  ctx.strokeRect(r.x - 4 * px, r.y - 4 * px, r.w + 8 * px, r.h + 8 * px);
-  ctx.setLineDash([]);
-  const s = (touchy ? 14 : 10) * px;
-  for (const h of handles(l, sel)) {
-    ctx.fillStyle = '#f6c453';
-    ctx.strokeStyle = '#2a1f3a';
-    ctx.lineWidth = 2 * px;
-    ctx.fillRect(h.x - s / 2, h.y - s / 2, s, s);
-    ctx.strokeRect(h.x - s / 2, h.y - s / 2, s, s);
-  }
+  const r = resizable(ref) ? boxOf(l, ref) : null;
+  if (!r) return [];
+  // 小的东西圆点往外让一点，不然四个点把它整个盖住了
+  const o = Math.max(0, (touchy ? 15 : 8) - Math.min(r.w, r.h) * view.z * 0.25) / view.z;
+  return [{ x: r.x - o, y: r.y - o }, { x: r.x + r.w + o, y: r.y - o }, { x: r.x + r.w + o, y: r.y + r.h + o }, { x: r.x - o, y: r.y + r.h + o }];
 }
 
 // ---------------------------------------------------------------- 点
@@ -636,95 +390,115 @@ type Action =
   | { kind: 'pan'; sx: number; sy: number; cx: number; cy: number }
   | { kind: 'move'; ref: Ref; start: Pt; base: Level; moved: boolean }
   | { kind: 'resize'; ref: Ref; corner: number; base: Level }
-  | { kind: 'draw'; tool: Tool; start: Pt; now: Pt; sx: number; sy: number }
-  | { kind: 'tap'; tool: Tool; now: Pt }
+  | { kind: 'draw'; pick: Pick; start: Pt; now: Pt }
+  | { kind: 'tap'; pick: Pick; now: Pt }
   | { kind: 'pinch'; d0: number; z0: number; w0: Pt };
 let action: Action | null = null;
-const pointers = new Map<number, { x: number; y: number }>();
+const pointers = new Map<number, Pt>();
 let spaceDown = false;
+/** 鼠标在哪儿（世界里）、底下是哪一样。 */
+let over: Pt | null = null;
+let hover: Ref | null = null;
 
-const local = (e: PointerEvent | WheelEvent): { x: number; y: number } => {
+const local = (e: PointerEvent | WheelEvent): Pt => {
   const r = canvas.getBoundingClientRect();
   return { x: e.clientX - r.left, y: e.clientY - r.top };
 };
-/** 拖出来的框；点一下（几乎没拖）给一块默认大小的。 */
-function dragBox(a: Pt, b: Pt, t: Tool): Rect {
-  const tiny = Math.hypot(b.x - a.x, b.y - a.y) * view.z < 10;
-  if (tiny) {
-    const size = t === 'rect' ? { w: 240, h: 40 } : t === 'spring' ? { w: 90, h: 120 } : t === 'cookie' ? { w: 140, h: 24 } : t === 'spike' ? { w: 120, h: 24 } : { w: 120, h: 160 };
-    const x = Math.round((a.x - size.w / 2) / GRID) * GRID;
-    const y = Math.round((a.y - size.h / 2) / GRID) * GRID;
-    return { x, y, w: size.w, h: size.h };
-  }
-  const x0 = Math.round(Math.min(a.x, b.x) / GRID) * GRID;
-  const y0 = Math.round(Math.min(a.y, b.y) / GRID) * GRID;
-  const x1 = Math.max(x0 + GRID, Math.round(Math.max(a.x, b.x) / GRID) * GRID);
-  const y1 = Math.max(y0 + GRID, Math.round(Math.max(a.y, b.y) / GRID) * GRID);
-  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+const SPOT: Partial<Record<Pick['tool'], [number, number]>> = { rect: [240, 40], spring: [90, 120], cookie: [140, 24], spike: [120, 24], goal: [120, 160], peg: [40, 16], crate: [80, 80], boulder: [112, 112], spawn: [48, 48], checkpoint: [32, 80], rope: [16, 176] };
+/** 在这儿点一下会放多大一块、放在哪儿（对齐网格）。 */
+function spot(p: Pt, k: Pick): Rect {
+  const [w, t] = SPOT[k.tool] ?? [40, 40];
+  const x = snap(p.x);
+  const y = snap(p.y);
+  if (k.tool === 'rope') return { x: x - 8, y, w, h: t };
+  if (k.tool === 'checkpoint') return { x: x - 16, y: y - 56, w, h: t };
+  if (DRAG_TOOLS.includes(k.tool) && k.tool !== 'goal') return { x: snap(p.x - w / 2), y: snap(p.y - t / 2), w, h: t };
+  return { x: x - w / 2, y: y - t / 2, w, h: t };
 }
-function handleAt(sx: number, sy: number): number {
-  if (!sel || tool !== 'select') return -1;
-  const reach = touchy ? 22 : 12;
-  return handles(hist.level, sel).findIndex((h) => {
-    const s = toScreen(h);
-    return Math.abs(s.x - sx) <= reach && Math.abs(s.y - sy) <= reach;
+/** 拖出来的框；点一下（几乎没拖）给一块默认大小的。 */
+function dragBox(a: Pt, b: Pt, k: Pick): Rect {
+  if (Math.hypot(b.x - a.x, b.y - a.y) * view.z < 10) return spot(a, k);
+  // 最小多大和 model.ts 的 place 一样：看着多大，放下就多大
+  const min = k.tool === 'spike' ? GRID : k.tool === 'goal' ? 80 : 40;
+  const x0 = snap(Math.min(a.x, b.x));
+  const y0 = snap(Math.min(a.y, b.y));
+  return { x: x0, y: y0, w: Math.max(min, snap(Math.max(a.x, b.x)) - x0), h: Math.max(min, snap(Math.max(a.y, b.y)) - y0) };
+}
+function handleAt(p: Pt): number {
+  if (!sel) return -1;
+  const reach = touchy ? 24 : 13;
+  return handles(hist.now.level, sel).findIndex((q) => {
+    const s = toScreen(q);
+    return Math.hypot(s.x - p.x, s.y - p.y) <= reach;
   });
 }
+const slack = (): number => (touchy ? 14 : 6) / view.z;
 
 canvas.addEventListener('pointerdown', (e) => {
-  canvas.setPointerCapture(e.pointerId);
+  if (sheetOpen()) return;
+  try {
+    canvas.setPointerCapture(e.pointerId);
+  } catch {
+    // 脚本点的没有这根手指
+  }
+  (document.activeElement as HTMLElement | null)?.blur?.();
+  glide = null;
   const p = local(e);
   pointers.set(e.pointerId, p);
+  dirty = true;
   if (pointers.size === 2) {
     // 两根手指：缩放、挪画面，正在做的不算
+    if (preview) stale = true;
     preview = null;
     const [a, b] = [...pointers.values()] as [Pt, Pt];
     action = { kind: 'pinch', d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, z0: view.z, w0: toWorld((a.x + b.x) / 2, (a.y + b.y) / 2) };
-    redraw();
     return;
   }
   if (pointers.size > 2) return;
-  if (spaceDown || e.button === 1) {
-    action = { kind: 'pan', sx: p.x, sy: p.y, cx: view.cx, cy: view.cy };
-    return;
-  }
-  if (e.button === 2) return;
+  const pan = (): void => void (action = { kind: 'pan', sx: p.x, sy: p.y, cx: view.cx, cy: view.cy });
+  if (spaceDown || e.button === 1 || e.button === 2) return pan();
   const w = toWorld(p.x, p.y);
-  const pad = (touchy ? 14 : 6) / view.z;
-  if (tool === 'select') {
-    const corner = handleAt(p.x, p.y);
-    if (corner >= 0 && sel) {
-      action = { kind: 'resize', ref: sel, corner, base: hist.level };
-      return;
-    }
-    const h = hit(hist.level, w, pad);
-    if (h) {
-      sel = h;
-      action = { kind: 'move', ref: h, start: w, base: hist.level, moved: false };
-      renderUi();
-      redraw();
-      return;
-    }
-    sel = null;
-    renderUi();
-    action = { kind: 'pan', sx: p.x, sy: p.y, cx: view.cx, cy: view.cy };
-    redraw();
+  // 选中的那样，圆点总是拉得动（不管手里是什么工具）
+  const corner = handleAt(p);
+  if (corner >= 0 && sel) {
+    action = { kind: 'resize', ref: sel, corner, base: hist.now.level };
     return;
   }
-  if (tool === 'erase') {
-    const h = hit(hist.level, w, pad);
-    if (h) commit(remove(hist.level, h), null);
+  if (pick.tool === 'select') {
+    const q = hit(hist.now.level, w, slack());
+    choose(q);
+    if (q) action = { kind: 'move', ref: q, start: w, base: hist.now.level, moved: false };
+    else pan();
     return;
   }
-  if (DRAG_TOOLS.includes(tool)) action = { kind: 'draw', tool, start: w, now: w, sx: p.x, sy: p.y };
-  else action = { kind: 'tap', tool, now: w };
+  if (pick.tool === 'erase') {
+    const q = hit(hist.now.level, w, slack());
+    if (q && (q.list === 'spawn' || q.list === 'goal')) say(tr('出生点和终点擦不掉，只能挪', 'The start and the goal can only be moved'));
+    else if (q) {
+      const r = boxOf(hist.now.level, q);
+      if (r) stage.pop(r.x + r.w / 2, r.y + r.h / 2, r.w, r.h);
+      sfx.tick();
+      commit(remove(hist.now.level, q), null);
+    }
+    return;
+  }
+  // 按在刚放好、还选着的那样上：是要挪它
+  const mine = sel && hit(hist.now.level, w, 0);
+  if (sel && mine && mine.list === sel.list && ('i' in mine ? mine.i : 0) === ('i' in sel ? sel.i : 0)) {
+    action = { kind: 'move', ref: sel, start: w, base: hist.now.level, moved: false };
+    return;
+  }
+  sel = null;
+  action = DRAG_TOOLS.includes(pick.tool) ? { kind: 'draw', pick, start: w, now: w } : { kind: 'tap', pick, now: w };
 });
 
 canvas.addEventListener('pointermove', (e) => {
-  if (!pointers.has(e.pointerId)) return;
   const p = local(e);
+  if (e.pointerType === 'mouse' && !action) aimAt(p);
+  if (!pointers.has(e.pointerId)) return;
   pointers.set(e.pointerId, p);
   if (!action) return;
+  dirty = true;
   if (action.kind === 'pinch') {
     if (pointers.size < 2) return;
     const [a, b] = [...pointers.values()] as [Pt, Pt];
@@ -734,412 +508,491 @@ canvas.addEventListener('pointermove', (e) => {
     const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
     view.cx = action.w0.x - (mid.x - W / 2) / view.z;
     view.cy = action.w0.y - (mid.y - H / 2) / view.z;
+    leash();
   } else if (action.kind === 'pan') {
     view.cx = action.cx - (p.x - action.sx) / view.z;
     view.cy = action.cy - (p.y - action.sy) / view.z;
+    leash();
   } else if (action.kind === 'move') {
     const w = toWorld(p.x, p.y);
     const dx = w.x - action.start.x;
     const dy = w.y - action.start.y;
     if (Math.hypot(dx, dy) * view.z >= 4) action.moved = true;
-    if (action.moved) preview = move(action.base, action.ref, dx, dy);
-  } else if (action.kind === 'resize') {
-    preview = resize(action.base, action.ref, action.corner, toWorld(p.x, p.y));
-  } else {
-    action.now = toWorld(p.x, p.y);
-  }
-  redraw();
+    if (action.moved) show(move(action.base, action.ref, dx, dy));
+  } else if (action.kind === 'resize') show(resize(action.base, action.ref, action.corner, toWorld(p.x, p.y)));
+  else action.now = toWorld(p.x, p.y);
 });
+/** 拖着的时候真的样子跟着手走；和上一格一样就不重做。 */
+let shown = '';
+function show(next: Level): void {
+  const key = JSON.stringify(next);
+  if (key === shown) return;
+  shown = key;
+  preview = next;
+  stale = true;
+}
 
 function endPointer(e: PointerEvent, cancel: boolean): void {
   if (!pointers.delete(e.pointerId)) return;
   const a = action;
   if (!a) return;
+  dirty = true;
+  shown = '';
   if (a.kind === 'pinch') {
     if (pointers.size < 2) action = null;
     return;
   }
   action = null;
   if (cancel) {
+    if (preview) stale = true;
     preview = null;
-    redraw();
     return;
   }
   if (a.kind === 'move' || a.kind === 'resize') {
     const next = preview;
-    preview = null;
     if (next) commit(next, a.ref);
-    else redraw();
-  } else if (a.kind === 'draw') {
-    const r = dragBox(a.start, a.now, a.tool);
-    const res = place(hist.level, a.tool, { x: r.x, y: r.y }, { x: r.x + r.w, y: r.y + r.h }, { material, hazard });
-    if (res.ref) commit(res.level, res.ref);
-    else full(a.tool);
-  } else if (a.kind === 'tap') {
-    const res = place(hist.level, a.tool, a.now, a.now, { material, hazard });
-    if (res.ref) commit(res.level, res.ref);
-    else full(a.tool);
-  } else redraw();
+    else renderUi();
+  } else if (a.kind === 'draw' || a.kind === 'tap') {
+    const r = a.kind === 'draw' ? dragBox(a.start, a.now, a.pick) : null;
+    const from = r ? { x: r.x, y: r.y } : a.now;
+    const to = r ? { x: r.x + r.w, y: r.y + r.h } : a.now;
+    const res = place(hist.now.level, a.pick.tool, from, to, { material, hazard: a.pick.hazard ?? 'spike' });
+    if (!res.ref) return full(a.pick);
+    commit(res.level, res.ref);
+    const b = boxOf(hist.now.level, res.ref);
+    if (b) stage.pop(b.x + b.w / 2, b.y + b.h / 2, b.w, b.h);
+    sfx.tick();
+    used.add(a.pick.id);
+    tip();
+  }
 }
 canvas.addEventListener('pointerup', (e) => endPointer(e, false));
 canvas.addEventListener('pointercancel', (e) => endPointer(e, true));
+canvas.addEventListener('pointerleave', () => {
+  over = null;
+  hover = null;
+  dirty = true;
+});
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+let slide = false;
+let wheelAt = 0;
 canvas.addEventListener(
   'wheel',
   (e) => {
     e.preventDefault();
+    glide = null;
     const p = local(e);
-    const before = toWorld(p.x, p.y);
-    view.z = Math.min(3, Math.max(0.08, view.z * Math.exp(-e.deltaY * 0.0015)));
-    view.cx = before.x - (p.x - W / 2) / view.z;
-    view.cy = before.y - (p.y - H / 2) / view.z;
-    redraw();
+    // 触控板两根手指滑是挪，捏和鼠标滚轮是缩放。滚轮一格跳一百上下，触控板一点一点来；一口气滑下来的算同一种
+    const now = performance.now();
+    if (e.ctrlKey || e.metaKey) slide = false;
+    else if (now - wheelAt > 240) slide = e.deltaMode === 0 && (e.deltaX !== 0 || Math.abs(e.deltaY) < 50);
+    wheelAt = now;
+    if (slide) {
+      view.cx += e.deltaX / view.z;
+      view.cy += e.deltaY / view.z;
+    } else {
+      const before = toWorld(p.x, p.y);
+      view.z = Math.min(3, Math.max(0.08, view.z * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015))));
+      view.cx = before.x - (p.x - W / 2) / view.z;
+      view.cy = before.y - (p.y - H / 2) / view.z;
+    }
+    leash();
+    dirty = true;
   },
   { passive: false },
 );
+/** 鼠标挪到哪儿：底下是什么、手形换不换。 */
+function aimAt(p: Pt): void {
+  over = toWorld(p.x, p.y);
+  const near = pick.tool === 'select' || pick.tool === 'erase' ? hit(hist.now.level, over, slack()) : null;
+  hover = near;
+  const grip = handleAt(p) >= 0;
+  canvas.style.cursor = grip ? 'nwse-resize' : spaceDown ? 'grab' : pick.tool === 'select' ? (near ? 'move' : 'grab') : pick.tool === 'erase' ? 'pointer' : 'crosshair';
+  dirty = true;
+}
 /** 这样放满了。 */
-function full(t: Tool): void {
-  const warn = $('warn');
-  warn.hidden = false;
-  warn.textContent = tr(`${TOOL_TEXT[t].zh}放满了`, `No room for another ${TOOL_TEXT[t].en.toLowerCase()}`);
-  setTimeout(renderBottom, 2000);
+function full(k: Pick): void {
+  say(tr(`${k.zh}放满了，擦掉几个再放`, `No room for another ${k.en.toLowerCase()}. Erase one first`));
 }
 
+// ---------------------------------------------------------------- 键盘
+
 addEventListener('keydown', (e) => {
-  if (!$('play').hidden) return;
-  const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement;
-  if (typing) return;
+  if (play || sheetOpen()) return;
   const mod = e.metaKey || e.ctrlKey;
-  if (e.code === 'Space') {
-    spaceDown = true;
-    e.preventDefault();
-  } else if ((e.key === 'Delete' || e.key === 'Backspace') && sel) {
-    e.preventDefault();
-    delSel();
-  } else if (mod && e.key.toLowerCase() === 'z') {
-    e.preventDefault();
-    if (e.shiftKey ? hist.redo() : hist.undo()) after();
-  } else if (mod && e.key.toLowerCase() === 'y') {
-    e.preventDefault();
-    if (hist.redo()) after();
-  } else if (e.key === 'Escape') {
-    sel = null;
-    renderUi();
-    redraw();
-  }
+  const key = e.key.toLowerCase();
+  if (e.code === 'Space') spaceDown = true;
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && sel) drop();
+  else if (mod && key === 'z') step(e.shiftKey ? 'redo' : 'undo');
+  else if (mod && key === 'y') step('redo');
+  else if (mod && key === 'd') again();
+  else if (e.key === 'Escape') {
+    choose(null);
+    setPick(PICKS[0] as Pick);
+  } else if (e.key.startsWith('Arrow') && sel) {
+    const d = { ArrowLeft: [-GRID, 0], ArrowRight: [GRID, 0], ArrowUp: [0, -GRID], ArrowDown: [0, GRID] }[e.key] ?? [0, 0];
+    commit(move(hist.now.level, sel, d[0] as number, d[1] as number));
+  } else return;
+  e.preventDefault();
 });
 addEventListener('keyup', (e) => {
   if (e.code === 'Space') spaceDown = false;
 });
-addEventListener('resize', () => {
-  sizeCanvas();
-  redraw();
-});
 
-// ---------------------------------------------------------------- 分享、我的关
-
-const shareDlg = $<HTMLDialogElement>('shareDlg');
-const mineDlg = $<HTMLDialogElement>('mineDlg');
-let urls = { play: '', edit: '' };
-
-async function share(): Promise<void> {
-  const l = hist.level;
-  const code = await encodeLevel(l);
-  if (!code) return;
-  urls = { play: `${location.origin}/hang-on/?custom=${code}`, edit: `${location.origin}/hang-on/editor/#${code}` };
-  history.replaceState(null, '', `#${code}`);
-  $<HTMLInputElement>('playUrl').value = urls.play;
-  $<HTMLInputElement>('editUrl').value = urls.edit;
-  $<HTMLAnchorElement>('openPlay').href = urls.play;
-  const mine = (store.get<Mine[]>(MINE) ?? []).filter((m) => m.code !== code);
-  mine.unshift({ code, name: l.name?.zh ?? '', at: Date.now() });
-  store.set(MINE, mine.slice(0, 30));
-  if (!shareDlg.open) shareDlg.showModal();
+function choose(ref: Ref | null): void {
+  sel = ref;
+  dirty = true;
+  renderUi();
 }
-/** 复制链接；浏览器不让的话把框里的字选上（框是文字框，能长按复制）。 */
-async function copy(field: HTMLInputElement, btn: HTMLButtonElement): Promise<void> {
-  let ok = false;
-  try {
-    await navigator.clipboard.writeText(field.value);
-    ok = true;
-  } catch {
-    field.focus();
-    field.select();
-    try {
-      ok = document.execCommand('copy');
-    } catch {
-      ok = false;
-    }
-  }
-  const was = btn.textContent;
-  btn.textContent = ok ? tr('复制好了 ✓', 'Copied ✓') : tr('复制不了：链接选上了，长按复制', 'Could not copy: the link is selected, long-press to copy');
-  setTimeout(() => (btn.textContent = was), 1800);
+function step(way: 'undo' | 'redo'): void {
+  if (!hist.now[way]()) return;
+  sfx.tick();
+  after();
 }
-$('shareBtn').addEventListener('click', () => void share());
-$('copyPlay').addEventListener('click', (e) => void copy($<HTMLInputElement>('playUrl'), e.currentTarget as HTMLButtonElement));
-$('copyEdit').addEventListener('click', (e) => void copy($<HTMLInputElement>('editUrl'), e.currentTarget as HTMLButtonElement));
-$('shareDone').addEventListener('click', () => shareDlg.close());
+function drop(): void {
+  if (!sel || sel.list === 'spawn' || sel.list === 'goal') return;
+  const r = boxOf(hist.now.level, sel);
+  if (r) stage.pop(r.x + r.w / 2, r.y + r.h / 2, r.w, r.h);
+  sfx.tick();
+  commit(remove(hist.now.level, sel), null);
+}
+function again(): void {
+  if (!sel) return;
+  const res = duplicate(hist.now.level, sel);
+  if (!res.ref) return say(tr('放满了，擦掉几个再放', 'No room for more. Erase one first'));
+  sfx.tick();
+  commit(res.level, res.ref);
+}
 
-function renderMine(): void {
-  const list = store.get<Mine[]>(MINE) ?? [];
-  $('mineNone').hidden = list.length > 0;
-  $('mineList').replaceChildren(
-    ...list.map((m) => {
-      const li = document.createElement('li');
-      const nm = document.createElement('span');
-      nm.className = 'nm';
-      nm.textContent = m.name || tr('没起名字', 'Untitled');
-      const at = document.createElement('small');
-      const d = new Date(m.at);
-      at.textContent = `${d.getMonth() + 1}/${d.getDate()}`;
-      const open = document.createElement('button');
-      open.type = 'button';
-      open.className = 'btn main';
-      open.textContent = tr('打开', 'Open');
-      open.addEventListener('click', async () => {
-        const l = await decodeLevel(m.code);
-        if (!l) return;
-        hist = new History(tidy({ ...l, id: 'custom-draft' }));
-        sel = null;
-        history.replaceState(null, '', `#${m.code}`);
-        store.set(DRAFT, hist.level);
-        mineDlg.close();
-        fit();
-        renderUi();
-        redraw();
-      });
-      const del = document.createElement('button');
-      del.type = 'button';
-      del.className = 'btn';
-      del.textContent = tr('删掉', 'Delete');
-      del.setAttribute('aria-label', tr(`删掉「${m.name}」`, `Delete "${m.name}"`));
-      del.addEventListener('click', () => {
-        store.set(
-          MINE,
-          (store.get<Mine[]>(MINE) ?? []).filter((x) => x.code !== m.code),
-        );
-        renderMine();
-      });
-      li.append(nm, at, open, del);
-      return li;
-    }),
+// ---------------------------------------------------------------- 工具、材料、顶上那一排
+
+const ui = h('div', { class: 'ed-ui' });
+const top = h('header', { class: 'ed-top' });
+const tools = h('div', { class: 'ed-tools', id: 'tools', role: 'radiogroup' });
+const picks = h('div', { class: 'ed-picks', id: 'picks', hidden: true });
+const steps = h('div', { class: 'ed-steps' });
+const tipEl = h('p', { class: 'ed-tip off', id: 'hint', role: 'status' });
+const selBar = h('div', { class: 'ed-sel', id: 'selBar', hidden: true });
+ui.append(selBar, tipEl, picks, tools, steps, top);
+frameEl.append(ui);
+
+const chip = h('button', { class: 'ed-level', id: 'levelBtn', click: () => void openLevel(desk) });
+const undoBtn = h('button', { class: 'disc', id: 'undoBtn', click: () => step('undo') }, icon('undo'));
+const redoBtn = h('button', { class: 'disc', id: 'redoBtn', click: () => step('redo') }, icon('again'));
+const fitBtn = h('button', { class: 'disc', id: 'fitBtn', click: () => fit() }, icon('expand'));
+steps.append(undoBtn, redoBtn, fitBtn);
+
+function renderTop(): void {
+  const word = (el: HTMLElement, zh: string, en: string): void => {
+    const t = tr(zh, en);
+    el.setAttribute('aria-label', t);
+    el.title = t;
+  };
+  word(undoBtn, '撤销', 'Undo');
+  word(redoBtn, '重做', 'Redo');
+  word(fitBtn, '看整关', 'See it all');
+  const lang = h('button', { class: 'disc', id: 'langBtn' });
+  langButton(lang);
+  const disc = (id: string, name: Parameters<typeof icon>[0], at: string, zh: string, en: string, click: () => void): HTMLElement => h('div', { class: `ic ${at}` }, h('button', { class: 'disc', id, label: tr(zh, en), title: tr(zh, en), click }, icon(name)), h('span', { text: tr(zh, en), aria: { hidden: 'true' } }));
+  top.replaceChildren(
+    h('a', { class: 'disc', id: 'homeBtn', href: '/hang-on/', label: tr('回游戏', 'Back to the game'), title: tr('回游戏', 'Back to the game') }, icon('home')),
+    chip,
+    h('span', { class: 'grow' }),
+    disc('newBtn', 'plus', 'b', '新的', 'New', () => void openNew(desk)),
+    disc('mineBtn', 'folder', 'c', '我的关', 'Mine', () => void openMine(desk)),
+    disc('shareBtn', 'share', 'a', '分享', 'Share', () => void openShare(desk)),
+    lang,
+    h('button', { class: 'key sun', id: 'testBtn', click: () => void test() }, icon('play'), tr('试玩', 'Try it')),
+  );
+  $('testBtn').addEventListener('pointerenter', warmUp, { once: true });
+  canvas.setAttribute('aria-label', tr('搭关卡的地方', 'The level you are building'));
+  tools.setAttribute('aria-label', tr('工具', 'Tools'));
+  tools.replaceChildren(
+    h('div', { class: 'roll' }, ...GROUPS.flatMap((g) => [
+      ...(g.zh ? [h('h3', { text: tr(g.zh, g.en) })] : []),
+      h(
+        'div',
+        { class: 'grp' },
+        ...g.picks.map((k) => h('button', { class: 'tool', role: 'radio', data: { tool: k.id }, title: tr(k.hintZh, k.hintEn), click: () => (sfx.tick(), setPick(k)) }, toolArt(k.id), h('span', { text: tr(k.zh, k.en) }))),
+      ),
+    ])),
   );
 }
-$('mineBtn').addEventListener('click', () => {
-  renderMine();
-  mineDlg.showModal();
-});
-$('mineDone').addEventListener('click', () => mineDlg.close());
-
-// ---------------------------------------------------------------- 试玩（和游戏同一套物理、画面）
-
-let stage: Stage | null = null;
-let sim: Sim | null = null;
-let raf = 0;
-let playLevel: Level | null = null;
-const keys = new Set<string>();
-const mouse = { x: 0, y: 0, active: false, L: false, R: false };
-const stickIn = { ax: 0, ay: 0, L: false, R: false, id: null as number | null, sx: 0, sy: 0 };
-const playCanvas = $<HTMLCanvasElement>('stage');
-let engine: Promise<{ Stage: typeof import('../render/stage').Stage; createSim: typeof import('../physics/world').createSim; CFG: typeof import('../physics/config').CFG; sfx: typeof import('../audio/sfx').sfx; PLATES: typeof import('../render/plates').PLATES }> | null = null;
-/** 试玩的东西（画面、物理、声音）第一次点「试玩」才下载。 */
-const loadEngine = () =>
-  (engine ??= Promise.all([import('../render/stage'), import('../physics/world'), import('../physics/config'), import('../audio/sfx'), import('../render/plates')]).then(([s, w, c, a, p]) => ({ Stage: s.Stage, createSim: w.createSim, CFG: c.CFG, sfx: a.sfx, PLATES: p.PLATES })));
-
-async function startPlay(): Promise<void> {
-  playLevel = { ...hist.level, id: 'custom-test' };
-  $('play').hidden = false;
-  $('won').hidden = true;
-  $('touch').hidden = !touchy;
-  $('keys').hidden = touchy;
-  const e = await loadEngine();
-  stage ??= await e.Stage.create(playCanvas, { plates: e.PLATES, compact: touchy });
-  stage.resize();
-  e.sfx.attach(document);
-  sfxNow = e.sfx;
-  stepDt = e.CFG.step;
-  await restartPlay();
-  cancelAnimationFrame(raf);
-  last = performance.now();
-  acc = 0;
-  raf = requestAnimationFrame(frame);
+function setPick(k: Pick): void {
+  if (k !== pick || k.tool !== 'select') sel = null;
+  pick = k;
+  hover = null;
+  canvas.style.cursor = '';
+  renderUi();
+  tip();
 }
-async function restartPlay(): Promise<void> {
-  if (!playLevel || !stage) return;
-  const e = await loadEngine();
-  sim?.destroy();
-  sim = await e.createSim(playLevel, 1, { mode: 'climb' });
-  // 和正式玩一样的手感（3.0，world.ts 的 live）
-  sim.live = true;
-  stage.setLevel(sim.level);
-  stage.reset();
-  stage.syncPlayers(sim);
-  stage.intro(1.6);
-  $('won').hidden = true;
+
+/** 换了哪样工具、选中了什么：亮哪个、底下出哪一排材料、撤销按不按得动。 */
+let chipWas = '';
+function renderUi(): void {
+  dirty = true;
+  const l = hist.now.level;
+  for (const b of tools.querySelectorAll<HTMLElement>('.tool')) {
+    const k = PICKS.find((x) => x.id === b.dataset.tool) as Pick;
+    b.setAttribute('aria-checked', String(k === pick));
+    b.classList.toggle('full', !room(l, k.tool));
+  }
+  undoBtn.disabled = !hist.now.canUndo;
+  redoBtn.disabled = !hist.now.canRedo;
+  const world = (l.world ?? 'table') as CustomWorld;
+  const line = `${pickLang(WORLD_TEXT[world])} · ${sizeName(l)}`;
+  const key = [l.name?.zh, line].join();
+  if (key !== chipWas) {
+    chipWas = key;
+    chip.setAttribute('aria-description', tr('这一关的名字和样子，点一下改', 'This level: tap to rename or change it'));
+    chip.replaceChildren(shot('', world, false), h('span', { class: 'tx' }, h('b', { id: 'levelName', text: l.name?.zh ?? '' }), h('small', { text: line })), icon('pencil'));
+  }
+  renderPicks();
+  renderSel();
+  // 出生点底下空的：一开局就掉下去，这句一直挂着
+  const bad = !spawnHasFloor(l);
+  tipEl.classList.toggle('warn', bad);
+  if (bad) {
+    tipEl.textContent = tr('出生点底下没有台子，一开局就会掉下去', 'There is nothing under the start: everyone falls right away');
+    tipEl.classList.remove('off');
+  } else if (warned) tip();
+  warned = bad;
 }
-function stopPlay(): void {
-  cancelAnimationFrame(raf);
-  sim?.destroy();
-  sim = null;
-  keys.clear();
-  $('play').hidden = true;
+let warned = false;
+
+/** 用过的工具不再提示怎么用。 */
+const used = new Set<string>();
+let tipTimer: ReturnType<typeof setTimeout> | null = null;
+function tip(): void {
+  if (!spawnHasFloor(hist.now.level)) return;
+  if (tipTimer) clearTimeout(tipTimer);
+  if (used.has(pick.id)) return void tipEl.classList.add('off');
+  tipEl.textContent = tr(pick.hintZh, pick.hintEn);
+  tipEl.classList.remove('off');
+  tipTimer = setTimeout(() => tipEl.classList.add('off'), 7000);
+}
+
+function pickedMaterial(): Material | null {
+  if (!sel || (sel.list !== 'rects' && sel.list !== 'fading' && sel.list !== 'crates')) return null;
+  return ((hist.now.level[sel.list]?.[sel.i] as { material?: Material } | undefined)?.material ?? null) as Material | null;
+}
+/** 底下那一排材料：台子、把手、箱子。选中了一样就改那一样。饼干就是饼干，不挑。 */
+function renderPicks(): void {
+  const mine = sel ? sel.list === 'rects' || sel.list === 'crates' : pick.tool === 'rect' || pick.tool === 'peg' || pick.tool === 'crate';
+  picks.hidden = !mine;
+  if (!mine) return;
+  const current = pickedMaterial() ?? material;
+  const row = h(
+    'div',
+    { class: 'roll', role: 'radiogroup', label: tr('材料', 'Material') },
+    ...CUSTOM_MATERIALS.map((m) => {
+      const st = MATERIALS[m];
+      const url = m === 'noodle' ? undefined : PAINTS[m as Paint];
+      return h(
+        'button',
+        {
+          class: 'mat',
+          role: 'radio',
+          aria: { checked: String(m === current) },
+          data: { mat: m },
+          click: () => {
+            sfx.tick();
+            material = m;
+            if (sel) commit(restyle(hist.now.level, sel, { material: m }));
+            else renderPicks();
+          },
+        },
+        h('i', { style: `background-color:${st?.base ?? '#999'};${url ? `--m:url("${url}")` : '--m:none'}` }),
+        h('span', { text: pickLang(MAT_TEXT[m]) }),
+      );
+    }),
+  );
+  const x = picks.querySelector('.roll')?.scrollLeft ?? 0;
+  picks.replaceChildren(h('div', {}, row));
+  row.scrollLeft = x;
+}
+
+/** 选中的那样旁边的小条：叫什么、再来一个、删掉。 */
+let selWas = '';
+function renderSel(): void {
+  selBar.hidden = !sel;
+  if (!sel) {
+    selWas = '';
+    return;
+  }
+  const fixed = sel.list === 'spawn' || sel.list === 'goal';
+  const kind = sel.list === 'hazards' ? PICKS.find((k) => k.hazard === hist.now.level.hazards?.[(sel as { i: number }).i]?.kind) : undefined;
+  const name = kind ? tr(kind.zh, kind.en) : sel.list === 'rects' && hist.now.level.rects[sel.i]?.kind === 'peg' ? tr('把手', 'Handle') : pickLang(LIST_TEXT[sel.list]);
+  const key = `${name}${fixed}${tr('zh', 'en')}`;
+  if (key === selWas) return;
+  selWas = key;
+  selBar.replaceChildren(
+    h('span', { text: name }),
+    ...(fixed
+      ? []
+      : [h('button', { id: 'copyBtn', label: tr('再来一个', 'Another one'), title: tr('再来一个', 'Another one'), click: again }, toolArt('copy')), h('button', { id: 'delBtn', label: tr('删掉', 'Delete'), title: tr('删掉', 'Delete'), click: drop }, toolArt('bin'))]),
+  );
+  selBar.style.paddingRight = fixed ? '13px' : '';
+}
+/** 小条跟着那样东西走：放在上面，上面没地方就放底下，不出画面。 */
+function placeSel(): void {
+  const r = sel && !(action?.kind === 'move' && action.moved) && action?.kind !== 'resize' ? boxOf(level(), sel) : null;
+  selBar.style.visibility = r ? '' : 'hidden';
+  if (!r) return;
+  const a = toScreen({ x: r.x, y: r.y });
+  const b = toScreen({ x: r.x + r.w, y: r.y + r.h });
+  const w = selBar.offsetWidth;
+  const t = selBar.offsetHeight;
+  const c = clear();
+  const x = Math.max(c.l, Math.min(c.r - w, (a.x + b.x) / 2 - w / 2));
+  const lift = sel?.list === 'spawn' ? 40 : 18;
+  const y = a.y - t - lift > c.t ? a.y - t - lift : Math.min(c.b - t, b.y + 18);
+  selBar.style.transform = `translate(${Math.round(x)}px, ${Math.round(Math.max(c.t, y))}px)`;
+}
+
+/** 底下冒一句，过一会儿自己没了。 */
+let noteEl: HTMLElement | null = null;
+function say(text: string): void {
+  noteEl?.remove();
+  const el = h('div', { class: 'note ed-note', role: 'status', text });
+  noteEl = el;
+  frameEl.append(el);
+  setTimeout(() => el.remove(), 2600);
+}
+
+// ---------------------------------------------------------------- 几张纸要的
+
+const desk: Desk = {
+  level: () => hist.now.level,
+  change: (next) => commit(next, sel),
+  swap(next, said) {
+    hist.now.push(tidy({ ...next, id: 'custom-draft' }));
+    material = homeMaterial(hist.now.level.world);
+    after(null);
+    setPick(PICKS[0] as Pick);
+    fit(false, opening);
+    say(said);
+  },
+  // 换地方：照老地方默认材料搭的台子跟着换成新地方的
+  setWorld(w) {
+    const l = hist.now.level;
+    const was = homeMaterial(l.world);
+    const now = homeMaterial(w);
+    const swap = <T extends { material?: string }>(xs: T[] | undefined): T[] | undefined => xs?.map((x) => (x.material === was ? { ...x, material: now } : x));
+    if (material === was) material = now;
+    commit(tidy({ ...l, world: w, rects: swap(l.rects) ?? [], ...(l.crates ? { crates: swap(l.crates) } : {}) } as Level));
+  },
+  setSize(w, t) {
+    commit(tidy({ ...hist.now.level, w, h: t }));
+    fit(false, opening);
+  },
+  play: () => void test(),
+  picture() {
+    const l = hist.now.level;
+    still.set(l);
+    stage.setLevel(l, true);
+    return stage.shoot(still, { x: 0, y: 0, w: l.w, h: l.h });
+  },
+  say,
+};
+
+// ---------------------------------------------------------------- 试玩
+
+const rotation = mountRotation(frameEl, () => {});
+let starting = false;
+async function test(): Promise<void> {
+  if (play || starting) return;
+  starting = true;
+  const btn = $<HTMLButtonElement>('testBtn');
+  btn.disabled = true;
+  try {
+    const back = { ...view };
+    const p = await startPlay(stage, frameEl, hist.now.level, touchy, {
+      back: () => finish(back),
+      won: (r) => {
+        const next = openWon(r, { again: () => p.restart(), back: () => finish(back), share: () => (finish(back), void openShare(desk)) });
+        void next;
+      },
+    });
+    dress(tr('我', 'Me'));
+    // 手机锁着竖屏：和正式玩一样，整块画面转过来
+    if (touchy) rotation.play();
+    choose(null);
+    play = p;
+    last = performance.now();
+  } catch (err) {
+    console.error(err);
+    say(tr('没打开，再点一次试试', 'That did not open. Try again'));
+  } finally {
+    starting = false;
+    btn.disabled = false;
+  }
+}
+/** 回去改：镜头从人身上滑回刚才看的地方。 */
+function finish(to: View): void {
+  if (!play) return;
+  const cam = { cx: stage.cam.x, cy: stage.cam.y, z: stage.cam.z };
+  play.stop();
+  play = null;
+  if (rotation.on) rotation.toggle();
+  Object.assign(view, reducedMotion() ? to : cam);
+  glide = reducedMotion() ? null : to;
+  dress('');
+  stale = true;
   sizeCanvas();
-  redraw();
+  still.set(hist.now.level);
+  stage.setLevel(hist.now.level, true);
+  stage.reset();
+  renderUi();
+  last = performance.now();
 }
-let last = 0;
-let acc = 0;
-function readInput(): PadInput {
-  let ax = 0;
-  let ay = 0;
-  if (keys.has('KeyA') || keys.has('ArrowLeft')) ax -= 1;
-  if (keys.has('KeyD') || keys.has('ArrowRight')) ax += 1;
-  if (keys.has('KeyW') || keys.has('ArrowUp')) ay -= 1;
-  if (keys.has('KeyS') || keys.has('ArrowDown')) ay += 1;
-  if (!ax && !ay && stickIn.id !== null) {
-    ax = stickIn.ax;
-    ay = stickIn.ay;
-  }
-  const p1 = sim?.players[0];
-  if (!ax && !ay && mouse.active && !touchy && p1 && stage) {
-    const s = stage.toScreen(p1.body);
-    const dx = mouse.x - s.x;
-    const dy = mouse.y - s.y;
-    const d = Math.hypot(dx, dy);
-    if (d > 24) {
-      ax = dx / Math.max(d, 90);
-      ay = dy / Math.max(d, 90);
-    }
-  }
-  return { ax, ay, gl: keys.has('KeyQ') || keys.has('ShiftLeft') || mouse.L || stickIn.L, gr: keys.has('KeyE') || keys.has('ShiftRight') || mouse.R || stickIn.R };
-}
-function frame(now: number): void {
-  raf = requestAnimationFrame(frame);
-  if (!sim || !stage) return;
-  const dt = Math.min(0.05, (now - last) / 1000);
-  last = now;
-  const step = stepDt;
-  acc += dt * stage.timeScale;
-  sim.setInput(0, readInput());
-  while (acc >= step) {
-    sim.step(step);
-    stage.handleEvents(sim, sim.events);
-    sfxNow?.handleEvents(sim, sim.events);
-    for (const ev of sim.events) if (ev.type === 'win') showWon();
-    acc -= step;
-  }
-  stage.updateCamera(sim, dt);
-  stage.draw(sim, dt);
-  $('clock').textContent = sim.time.toFixed(1);
-  $('falls').textContent = String(sim.players.reduce((s, p) => s + p.deaths, 0));
-}
-let sfxNow: { handleEvents(sim: Sim, ev: Sim['events']): void } | null = null;
-let stepDt = 1 / 60;
-function showWon(): void {
-  if (!sim) return;
-  const falls = sim.players.reduce((s, p) => s + p.deaths, 0);
-  $('wonLine').textContent = tr(`${sim.time.toFixed(1)} 秒，摔了 ${falls} 次。好玩的话就分享出去！`, `${sim.time.toFixed(1)} s, ${falls} ${falls === 1 ? 'fall' : 'falls'}. If it's fun, share it!`);
-  $('won').hidden = false;
-}
-$('testBtn').addEventListener('click', () => void startPlay());
-$('backBtn').addEventListener('click', stopPlay);
-$('back2Btn').addEventListener('click', stopPlay);
-$('restartBtn').addEventListener('click', () => void restartPlay());
-$('againBtn').addEventListener('click', () => void restartPlay());
-addEventListener('keydown', (e) => {
-  if ($('play').hidden) return;
-  keys.add(e.code);
-  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
-  if (e.key === 'Escape') stopPlay();
-});
-addEventListener('keyup', (e) => keys.delete(e.code));
-addEventListener('blur', () => keys.clear());
-playCanvas.addEventListener('pointermove', (e) => {
-  if (e.pointerType !== 'mouse') return;
-  mouse.x = e.clientX;
-  mouse.y = e.clientY;
-  mouse.active = true;
-});
-playCanvas.addEventListener('pointerdown', (e) => {
-  if (e.pointerType !== 'mouse') return;
-  if (e.button === 0) mouse.L = true;
-  if (e.button === 2) mouse.R = true;
-});
-addEventListener('pointerup', (e) => {
-  if (e.pointerType !== 'mouse') return;
-  if (e.button === 0) mouse.L = false;
-  if (e.button === 2) mouse.R = false;
-});
-playCanvas.addEventListener('contextmenu', (e) => e.preventDefault());
-const hold = (el: HTMLElement, key: 'L' | 'R'): void => {
-  const on = (e: PointerEvent): void => {
-    e.preventDefault();
-    stickIn[key] = true;
-    el.classList.add('down');
-    el.setPointerCapture?.(e.pointerId);
-  };
-  const off = (e: PointerEvent): void => {
-    e.preventDefault();
-    stickIn[key] = false;
-    el.classList.remove('down');
-  };
-  el.addEventListener('pointerdown', on);
-  el.addEventListener('pointerup', off);
-  el.addEventListener('pointercancel', off);
-  el.addEventListener('lostpointercapture', off);
-};
-hold($('padL'), 'L');
-hold($('padR'), 'R');
-const stickEl = $('stick');
-const knob = $('knob');
-const moveStick = (e: PointerEvent): void => {
-  let dx = e.clientX - stickIn.sx;
-  let dy = e.clientY - stickIn.sy;
-  const d = Math.hypot(dx, dy) || 1;
-  if (d > 44) {
-    dx = (dx / d) * 44;
-    dy = (dy / d) * 44;
-  }
-  stickIn.ax = dx / 44;
-  stickIn.ay = dy / 44;
-  knob.style.transform = `translate(${dx}px, ${dy}px)`;
-};
-stickEl.addEventListener('pointerdown', (e) => {
-  stickIn.id = e.pointerId;
-  const r = stickEl.getBoundingClientRect();
-  stickIn.sx = r.left + r.width / 2;
-  stickIn.sy = r.top + r.height / 2;
-  stickEl.setPointerCapture(e.pointerId);
-  moveStick(e);
-});
-stickEl.addEventListener('pointermove', (e) => {
-  if (e.pointerId === stickIn.id) moveStick(e);
-});
-const endStick = (e: PointerEvent): void => {
-  if (e.pointerId !== stickIn.id) return;
-  stickIn.id = null;
-  stickIn.ax = 0;
-  stickIn.ay = 0;
-  knob.style.transform = '';
-};
-stickEl.addEventListener('pointerup', endStick);
-stickEl.addEventListener('pointercancel', endStick);
 
 // ---------------------------------------------------------------- 开始
 
-fit();
+onLang(() => {
+  document.title = tr('抓紧了 · 自己做一关', 'Hang On · Make a level');
+  chipWas = '';
+  selWas = '';
+  renderTop();
+  renderUi();
+  tip();
+});
+renderTop();
 renderUi();
-redraw();
+sizeCanvas();
+fit(true, opening);
+new ResizeObserver(() => {
+  if (play) return;
+  const had = { W, H };
+  sizeCanvas();
+  // 转了屏、窗口大变样：重新看整关；只是挪了几个像素就留着
+  if (Math.abs(had.W - W) + Math.abs(had.H - H) > 60) fit(true, opening);
+}).observe(canvas);
+sfx.attach(document);
+tip();
+requestAnimationFrame(loop);
+void Promise.race([stage.dressed, new Promise((r) => setTimeout(r, 900))]).then(() => {
+  const boot = document.getElementById('boot');
+  boot?.classList.add('gone');
+  setTimeout(() => boot?.remove(), 400);
+});
+
 // 检查脚本用：现在的关、选的工具
 (window as unknown as { editor: unknown }).editor = {
   get level() {
-    return hist.level;
+    return hist.now.level;
   },
   get tool() {
-    return tool;
+    return pick.id;
+  },
+  get sel() {
+    return sel;
   },
   get sim() {
-    return sim;
+    return play?.sim ?? null;
   },
+  stage,
+  LIMITS,
   view,
   toScreen,
 };

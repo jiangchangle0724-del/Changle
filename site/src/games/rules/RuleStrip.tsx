@@ -13,9 +13,17 @@ const words = {
   step: { zh: "第 {n} 步，共 3 步", en: "Step {n} of 3" },
 } satisfies Record<string, T>;
 
+/** Whether a picture can be shown at once: the page has it already (a shared card's own first picture: scripts/cards.ts, where it always can). */
+function cached(src: string) {
+  if (typeof Image === "undefined") return true;
+  const img = new Image();
+  img.src = src;
+  return img.complete;
+}
+
 /** 看图就会: a game's rules as three pictures with a short line each. */
 export function RuleStrip({ id, frames, gel }: { id: string; frames: readonly [RuleFrame, RuleFrame, RuleFrame]; gel: string }) {
-  const { tr } = useStore();
+  const { tr, family } = useStore();
   const { isCustom } = usePenaltyText();
   const still = useRef(typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches).current;
   const [at, setAt] = useState(0);
@@ -60,14 +68,20 @@ export function RuleStrip({ id, frames, gel }: { id: string; frames: readonly [R
     setAt((n + 3) % 3);
   };
 
-  const shown = (f: RuleFrame) => (isCustom && f.custom ? { say: f.custom.say, scene: f.custom.scene ?? f.scene } : f);
-  const { scene } = shown(frames[at]);
+  const shown = (f: RuleFrame) => {
+    const dry = (family && f.family) || (isCustom && f.custom);
+    return dry ? { say: dry.say, scene: dry.scene ?? f.scene, photo: dry.photo ?? f.photo } : f;
+  };
+  const { scene, photo: shot } = shown(frames[at]);
+  // the first frame is there with the card; only from the first step on does one come in
+  const stepped = useRef(false);
+  if (at) stepped.current = true;
 
   // photographs of the game: all three are asked for as the card opens, so a step seldom waits for one
-  const [here, setHere] = useState<readonly string[]>([]);
+  const [here, setHere] = useState<readonly string[]>(() => frames.flatMap((f) => shown(f).photo ?? []).map(tr).filter(cached));
   useEffect(() => {
     let open = true;
-    for (const { photo } of frames) {
+    for (const { photo } of frames.map(shown)) {
       if (!photo) continue;
       const src = tr(photo);
       const img = new Image();
@@ -77,8 +91,8 @@ export function RuleStrip({ id, frames, gel }: { id: string; frames: readonly [R
     return () => {
       open = false;
     };
-  }, [frames, tr]);
-  const shot = frames[at].photo;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [frames, isCustom, family, tr]);
   const asked = shot && tr(shot);
   const photo = asked && here.includes(asked) ? asked : undefined;
   // a frame that came on before its photograph shows its drawing, and keeps it under the photograph
@@ -88,7 +102,7 @@ export function RuleStrip({ id, frames, gel }: { id: string; frames: readonly [R
   const drawn = !photo || early.current.yes;
 
   return (
-    <section className="rule-strip" aria-label={tr(words.how)} style={{ ["--gel" as string]: gel }}>
+    <section className={stepped.current ? "rule-strip" : "rule-strip is-first"} aria-label={tr(words.how)} style={{ ["--gel" as string]: gel }}>
       <div
         className="rs-stage"
         aria-hidden="true"

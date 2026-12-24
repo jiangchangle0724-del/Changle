@@ -3,7 +3,7 @@
 // city; every key screen at 390x844, 375x667 and 320x568 with no sideways scrolling and its buttons at
 // least 44 px, inside the screen; and the keyboard never covering a trade's amounts.
 import { devices, expect, test, type Page } from "@playwright/test";
-import { closeAll, createRoom, explain, fits, joinWithTeam, newPhone, openMenu, quizOff, tap, type Phone } from "./phones";
+import { closeAll, createRoom, explain, fits, joinWithTeam, newPhone, openMenu, quizOff, tap, track, watch, type Phone } from "./phones";
 
 test.afterEach(closeAll);
 
@@ -284,15 +284,51 @@ test("轮到谁，镜头推过去：回合一换，地图慢慢推近轮到的�
   expect(p.errors).toEqual([]);
 });
 
-test("慢的屏幕（一秒十帧）：回合一换，桌子转到轮到的那一队就停住，不来回抖；地图也跟着停下来", async ({ browser, request }) => {
-  test.setTimeout(240_000);
-  // Our team throws first, 1 + 2, and the computer's 2 + 3: the table turns a few spaces' worth each
-  // time the turn passes (round, not dipping out as it does for a long way).
-  const code = await createRoom(request, { test: { inOrder: true, dice: [1, 2, 2, 3] } });
-  const p = await newPhone(browser, "慢", { ...iphone, locale: "zh-CN" });
-  // Every frame of this page comes a tenth of a second after the last, as on a phone that draws slowly
-  // (a turn worked out a frame at a time went past its goal and back on such a screen, for good).
+test("我们的棋子还在走，回合就过去了：镜头等它走完，再推近轮到的那一队", async ({ browser, request }) => {
+  test.setTimeout(120_000);
+  // Our team throws first, 4 + 6: the passport corner asks nothing, so the turn can end while our token walks.
+  const code = await createRoom(request, { test: { inOrder: true, dice: [4, 6, 1, 2] } });
+  const p = await newPhone(browser, "等", { ...iphone, locale: "zh-CN" });
   await p.ctx.addInitScript(() => {
+    (window as unknown as { __turnPush: boolean }).__turnPush = true;
+  });
+  await startWithComputer(p, code);
+  await untilOurThrow(p);
+  // (whether the turn went to the computer's team while our walk had the map, and the most the map has
+  // been pushed in on that team since)
+  await p.page.evaluate(() => {
+    const w = window as unknown as { __after: { passed: boolean; most: number } };
+    w.__after = { passed: false, most: 0 };
+    const look = () => {
+      const theirs = !document.querySelector(".banner.me");
+      if (document.querySelector(".stage .ride")) w.__after.passed ||= theirs;
+      else if (w.__after.passed && theirs) {
+        const tf = document.querySelector<HTMLElement>(".stage .board-pan")?.style.transform ?? "";
+        w.__after.most = Math.max(w.__after.most, tf && tf !== "none" ? new DOMMatrixReadOnly(tf).a : 1);
+      }
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  const after = () => p.page.evaluate(() => (window as unknown as { __after: { passed: boolean; most: number } }).__after);
+  // (our throw, then the end of our turn, tapped the moment it's there: behind the walk)
+  await expect(async () => {
+    await tap(p, { bid: 0, declineBuys: true });
+    expect((await after()).passed, "the turn passed while our token was walking").toBe(true);
+  }).toPass({ timeout: 30_000, intervals: [100] });
+  await expect.poll(async () => (await after()).most, { timeout: 30_000, message: "in on the computer's team, once our token is down" }).toBeGreaterThan(ZOOM_M * 1.02);
+  expect(p.errors).toEqual([]);
+});
+
+test("慢的屏幕（一秒十帧）：回合一换，大屏的桌子转到轮到的那一队就停住，不来回抖；手机的地图也跟着停下来", async ({ browser, request }) => {
+  test.setTimeout(240_000);
+  // Our team throws first, 1 + 2, and the computer's 2 + 3: the big screen's table turns a few spaces'
+  // worth each time the turn passes (round, not dipping out as it does for a long way). A phone's own
+  // table keeps its team where it is; its map goes over to the team on turn.
+  const code = await createRoom(request, { test: { inOrder: true, dice: [1, 2, 2, 3] } });
+  // Every frame of these pages comes a tenth of a second after the last, as on a screen that draws
+  // slowly (a turn worked out a frame at a time went past its goal and back on such a screen, for good).
+  const slowly = () => {
     const waiting = new Map<number, FrameRequestCallback>();
     let id = 0;
     window.requestAnimationFrame = (cb) => {
@@ -308,22 +344,32 @@ test("慢的屏幕（一秒十帧）：回合一换，桌子转到轮到的那�
       waiting.clear();
       for (const cb of run) cb(now);
     }, 100);
-  });
+  };
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, locale: "zh-CN" });
+  track(ctx);
+  await ctx.addInitScript(slowly);
+  const tv: Phone = { name: "大屏", ctx, page: await ctx.newPage(), errors: [], log: [], taps: 0 };
+  watch(tv, tv.page);
+  await tv.page.goto(`/trip/tv/${code}`);
+  await expect(tv.page.locator(".lobby-tv")).toBeVisible({ timeout: 20_000 });
+  const p = await newPhone(browser, "慢", { ...iphone, locale: "zh-CN" });
+  await p.ctx.addInitScript(slowly);
   await startWithComputer(p, code);
   await untilOurThrow(p);
   await expect(p.page.locator(".stage .boardwrap")).toHaveAttribute("data-map", "m");
-  // How the table is turned, noted ten times a second (not by the page's frames): each time it changes.
-  await p.page.evaluate(() => {
+  await expect(tv.page.locator(".screen svg.roundboard")).toBeVisible({ timeout: 20_000 });
+  // How the big screen's table is turned, noted ten times a second (not by the page's frames): each time it changes.
+  await tv.page.evaluate(() => {
     const w = window as unknown as { __turned: { t: number; at: string }[] };
     w.__turned = [];
     setInterval(() => {
-      const at = document.querySelector(".stage svg.roundboard > g > g[transform^='rotate(']")?.getAttribute("transform") ?? "";
+      const at = document.querySelector(".screen svg.roundboard > g > g[transform^='rotate(']")?.getAttribute("transform") ?? "";
       const last = w.__turned[w.__turned.length - 1];
       if (!last || last.at !== at) w.__turned.push({ t: performance.now(), at });
     }, 100);
   });
   const turned = () =>
-    p.page.evaluate(() => {
+    tv.page.evaluate(() => {
       const w = window as unknown as { __turned: { t: number; at: string }[] };
       const last = w.__turned[w.__turned.length - 1];
       return { times: w.__turned.length, still: last ? performance.now() - last.t : 0 };
@@ -339,15 +385,17 @@ test("慢的屏幕（一秒十帧）：回合一换，桌子转到轮到的那�
     await p.page.waitForTimeout(300);
   }
   await untilOurThrow(p);
-  expect((await turned()).times, "the table turned, a little at a time").toBeGreaterThan(5);
+  // (our throw is up as the turn comes to us, the table only then on its way round)
+  await expect.poll(async () => (await turned()).times, { timeout: 20_000, message: "the table turned, a little at a time" }).toBeGreaterThan(2);
   // It comes to rest: not a change in three seconds (it used to tremble a quarter of a degree either
-  // way, every frame), and the map that follows the team on turn stands still as well.
+  // way, every frame), and the phone's map that follows the team on turn stands still as well.
   await expect.poll(async () => (await turned()).still, { timeout: 30_000, message: "the table at rest" }).toBeGreaterThan(3_000);
   await expect(p.page.locator(".stage .board-pan.moving"), "the map at rest").toHaveCount(0, { timeout: 15_000 });
   expect(p.errors).toEqual([]);
+  expect(tv.errors).toEqual([]);
 });
 
-test("几队停在同一座城：棋子大了，个个整个看得见、不互相挡住，各带队的字母", async ({ browser, request }) => {
+test("几队停在同一座城：公仔个个够大、都在屏幕里，近的站在前面，后面的脸不被挡住，各带队的字母", async ({ browser, request }) => {
   test.setTimeout(240_000);
   // Every team's first throw is 3 + 5: all three land on Mexico City. Then nobody throws again.
   const code = await createRoom(request, { test: { dice: [3, 5, 3, 5, 3, 5] } });
@@ -401,17 +449,18 @@ test("几队停在同一座城：棋子大了，个个整个看得见、不互�
         };
       });
     });
-  const overlap = (p: { left: number; top: number; right: number; bottom: number }, q: typeof p) => {
-    const w = Math.max(0, Math.min(p.right, q.right) - Math.max(p.left, q.left));
-    const h = Math.max(0, Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top));
-    const area = (r: typeof p) => (r.right - r.left) * (r.bottom - r.top);
-    return (w * h) / Math.min(area(p), area(q));
+  // (a toy is half head, on a short body: how much of its face the one in front of it covers)
+  const hidden = (back: { left: number; top: number; right: number; bottom: number }, front: typeof back) => {
+    const chin = (back.top + back.bottom) / 2;
+    const w = Math.max(0, Math.min(back.right, front.right) - Math.max(back.left, front.left));
+    const h = Math.max(0, Math.min(chin, front.bottom) - Math.max(back.top, front.top));
+    return (w * h) / ((back.right - back.left) * (chin - back.top));
   };
   // (how tall the one furthest back is drawn depends on which slot of the fan it stands in, and the
-  // board leans back: the three come out between about 26 and 31 px at 中, 17 and 20 at 小)
+  // board leans back: the three come out between about 53 and 63 px at 中, 35 and 42 at 小)
   for (const [size, label, tall] of [
-    ["m", "中", 25],
-    ["s", "小", 16],
+    ["m", "中", 48],
+    ["s", "小", 31],
   ] as const) {
     if (size !== "m") await pickSize(a, label);
     await expect(a.page.locator(".stage .boardwrap")).toHaveAttribute("data-map", size);
@@ -423,8 +472,9 @@ test("几队停在同一座城：棋子大了，个个整个看得见、不互�
     const list = await tokens(a.page);
     await still.evaluate((el) => (el as HTMLElement).remove());
     await a.page.screenshot({ path: `test-results/tokens-shared-${size}.png` });
-    const pairs = list.flatMap((p, i) => list.slice(i + 1).map((q) => overlap(p, q).toFixed(2)));
-    console.log(`tokens at ${size}: heights ${list.map((t) => t.h.toFixed(1)).join(", ")} px; overlaps ${pairs.join(", ")}`);
+    // (in the order they're drawn: a later one is over an earlier one)
+    const pairs = list.flatMap((p, i) => list.slice(i + 1).map((q) => hidden(p, q).toFixed(2)));
+    console.log(`tokens at ${size}: heights ${list.map((t) => t.h.toFixed(1)).join(", ")} px; faces covered ${pairs.join(", ")}`);
     expect(list.length).toBe(3);
     for (const t of list) {
       expect(t.inside, `${size}: every token in sight (${JSON.stringify(list)})`).toBe(true);
@@ -432,7 +482,10 @@ test("几队停在同一座城：棋子大了，个个整个看得见、不互�
       expect(t.letter, `${size}: every token sharing the city wears its team's letter`).toBe(true);
     }
     for (let i = 0; i < list.length; i++)
-      for (let j = i + 1; j < list.length; j++) expect(overlap(list[i], list[j]), `${size}: tokens ${i} and ${j} hardly overlap`).toBeLessThan(0.3);
+      for (let j = i + 1; j < list.length; j++) {
+        expect(list[j].bottom, `${size}: the nearer of ${i} and ${j} is in front`).toBeGreaterThan(list[i].bottom - 2);
+        expect(hidden(list[i], list[j]), `${size}: ${j} doesn't cover the face of ${i}`).toBeLessThan(0.3);
+      }
   }
   for (const p of phones) expect(p.errors).toEqual([]);
 });

@@ -12,6 +12,7 @@ import { other, t, type Key } from "../i18n";
 import { callQueue } from "../callQueue";
 import type { DangoMood } from "../dango";
 import { freshEvents } from "../fresh";
+import { wallNow } from "../now";
 import { buzz, installAudioUnlock, loadVoices, say, setMusicMood, sfx, startMusic, stopMusic, type MusicMood } from "../sound";
 import { Icon, type IconName } from "./chrome";
 import { Dango, seatStyle } from "./Dango";
@@ -121,19 +122,20 @@ export function useRoundSounds(game: GameView, seconds: number, options: { scree
     }
   }, [game.events]);
 
-  // a punch thrown: your own (a phone), or anyone's (the big screen sees them all anyway), one whoosh
-  // however many at once (the drill's whole crowd has its own, in the count's sound)
+  // a punch thrown, on the big screen: anyone's (it sees them all anyway), one whoosh however many at once
+  // (the drill's whole crowd has its own, in the count's sound). A phone's own is heard as it's pressed (Play)
   const poses = useRef<string[]>([]);
   const moment = game.moment?.kind ?? null;
   useEffect(() => {
+    if (!screen) return;
     let thrown = false;
     game.avatars.forEach((avatar, index) => {
       const before = poses.current[index];
-      if (avatar.p === "windup" && before !== "windup" && before !== undefined && (avatar.me || (screen && moment !== "drill"))) thrown = true;
+      if (avatar.p === "windup" && before !== "windup" && before !== undefined && moment !== "drill") thrown = true;
       poses.current[index] = avatar.p;
     });
     if (thrown) sfx.whoosh();
-  }, [game.avatars]);
+  }, [game.avatars, screen]);
 
   // the ferry horn, the bike's bell, the busker, the lights going out, the gong, the stage's count, the
   // follow spot, the firecrackers, the fireworks
@@ -225,9 +227,9 @@ export function useThinningNews(game: GameView): boolean {
   const since = useRef<number | null>(null);
   const ready = game.phase === "playing" && game.thinning && !game.moment;
   if (!game.thinning) since.current = null;
-  else if (ready && since.current === null) since.current = Date.now();
+  else if (ready && since.current === null) since.current = wallNow();
   // (the room's frames come many times a second while a round is on, so this is looked at often enough)
-  return ready && since.current !== null && Date.now() - since.current < THINNING_SHOWN_MS;
+  return ready && since.current !== null && wallNow() - since.current < THINNING_SHOWN_MS;
 }
 
 /** On the big screen: the whole crowd stops, or starts to leave: say why, while it lasts (a phone has its short order: Order.tsx). */
@@ -260,7 +262,7 @@ export interface Drill {
 }
 
 /** How far into the theatre's drill this screen is (ms), or null outside one. */
-export function drillElapsed(game: GameView, receivedAt: number, at = Date.now()): number | null {
+export function drillElapsed(game: GameView, receivedAt: number, at = wallNow()): number | null {
   if (game.phase !== "playing" || game.moment?.kind !== "drill") return null;
   return DRILL_MS - game.moment.endsInMs + Math.max(0, at - receivedAt);
 }
@@ -510,7 +512,8 @@ export function clockOf(view: RoomView, game: GameView): RoundClock {
     wholeMs,
     last: !!knockout?.final || (!!match && match.of > 1 && match.index >= match.of),
     overtime: !!game.overtime,
-    ...(stage ? { part: [(stage.stage - 1) / stage.stages, stage.stage / stage.stages] as [number, number] } : {})
+    // (a level that's played after dark: the end of the day from the start)
+    ...(stage ? { part: [(stage.stage - 1) / stage.stages, stage.stage / stage.stages] as [number, number] } : view.level?.twists.includes("dark") ? { part: [0.9, 1] as [number, number] } : {})
   };
 }
 

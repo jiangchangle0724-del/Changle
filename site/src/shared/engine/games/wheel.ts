@@ -1,5 +1,6 @@
-import { DEFAULT_SLICES, NO_LUCK, sliceLabel, stampNote, widthOf, withLuck, type Luck } from "../../../data/wheel";
+import { countHit, cutLabel, DEFAULT_SLICES, eachOf, mostHit, NO_LUCK, ownId, OWN_TOYS, putInBy, sliceLabel, takenBut, stampNote, wheelOf, widthOf, withLuck, WRITTEN, type Hits, type Luck, type OwnToy } from "../../../data/wheel";
 import { DARES, promptText, TRUTHS, type Heat } from "../../../data/truthDare";
+import { maskDanmu } from "../../dj/danmu";
 import type { WheelSliceKind, WheelSliceView, WheelView } from "../../protocol";
 import { MIN_TRAVEL, ringOf, SHOW, speedTo, turn, TURN_OVER, type Ring } from "../../wheelSpin";
 import { clean, intIn, num, range, t as say, type Api, type GameDef } from "../api";
@@ -9,6 +10,9 @@ import { clean, intIn, num, range, t as say, type Api, type GameDef } from "../a
  * works out where that stops (shared/wheelSpin.ts: every phone and the big screen work out the same),
  * lets everyone see it land, and then does what the slice says. Once the penalty is out or the card is
  * done, the next person's turn comes by itself.
+ *
+ * 大家来写: everyone puts a slice or more on the wheel from their own phone. Nobody is told whose is
+ * whose until the wheel stops on it; whoever wrote that one may then put a new one in its place.
  */
 type S = {
   turn: string;
@@ -28,10 +32,21 @@ type S = {
   who?: "self" | "fate";
   again?: boolean;
   luck?: Luck;
+  /** tonight's spins, and how often each slice came up */
+  spins?: number;
+  hits?: Hits;
   /** which turn this is, so a timer left over from the last one does nothing */
   n?: number;
   /** who sat here, in order, when this turn began: whoever comes after one who leaves */
   order?: string[];
+  /** 大家来写, while it's on: how many each puts in, and what is in from whom */
+  write?: { each: number; got: Record<string, WheelSliceView[]> } | null;
+  /** the wheel on is one the table wrote: whose each slice is, in the wheel's order (null: ours), and whether it has come up */
+  by?: ({ pid: string; hit?: boolean } | null)[] | null;
+  /** new slices waiting to go on with the next turn, one a person */
+  fresh?: Record<string, WheelSliceView>;
+  /** how many wheels this table has written */
+  wrote?: number;
 };
 
 const KINDS: WheelSliceKind[] = ["drink", "safe", "truth", "dare", "again", "custom"];
@@ -39,6 +54,10 @@ const KINDS: WheelSliceKind[] = ["drink", "safe", "truth", "dare", "again", "cus
 /** After a penalty the phones show it full screen; after a card that is done there is nothing to look at. */
 const NEXT_AFTER_PENALTY = 4500;
 const NEXT_AFTER_CARD = 900;
+/** Somebody's own words landed: a moment longer, for everyone to see whose they are. */
+const SHOW_BY = 1000;
+/** Everyone's are in: the last face lights up, then the disc turns over. */
+const UP_AFTER = 1300;
 
 function defaults(): WheelSliceView[] {
   return DEFAULT_SLICES.map((s) => ({ id: s.id, label: { ...s.label }, kind: s.kind }));
@@ -46,8 +65,72 @@ function defaults(): WheelSliceView[] {
 
 const ringFor = (s: S): Ring => ringOf(s.slices.map(widthOf));
 
+/** A slice's words as somebody typed them: one line, no invisible marks, no longer than a slice, the worst words starred out. */
+const typed = (x: unknown) => maskDanmu(cutLabel(clean(typeof x === "string" ? x.replace(/[\p{C}\p{Z}\s]+/gu, " ") : "", 60)));
+
+/** A slice as a phone puts it in: one of the wheel's own, by its id, or a thing to do in their words (its toy is in the id). */
+function putIn(raw: unknown): WheelSliceView | null {
+  const r = (raw ?? {}) as { id?: unknown; label?: { zh?: unknown; en?: unknown } };
+  const id = clean(r.id, 16);
+  const ours = DEFAULT_SLICES.find((x) => x.id === id);
+  if (ours) return { id: ours.id, kind: ours.kind, label: { ...ours.label } };
+  const zh = typed(r.label?.zh);
+  const en = typed(r.label?.en) || zh;
+  if (!en) return null;
+  const toy = /^own-([a-z]+)/.exec(id)?.[1] as OwnToy;
+  return { id: `own-${OWN_TOYS.includes(toy) ? toy : "star"}`, kind: "custom", label: { zh: zh || en, en } };
+}
+
+/** What everyone put in goes onto the wheel. */
+function turnUp(s: S, api: Api) {
+  const got = s.write?.got ?? {};
+  const put = api.ids().flatMap((pid) => (got[pid] ?? []).map((slice) => ({ slice, by: { pid } })));
+  if (!put.length) return;
+  const { slices, by } = wheelOf(put, (list) => api.shuffle(list));
+  s.slices = slices;
+  s.by = by;
+  s.wrote = (s.wrote ?? 0) + 1;
+  s.write = null;
+  start(s, s.turn, api);
+}
+
+/** Everyone whose phone is here has put theirs in: the disc turns over by itself in a moment. */
+function allIn(s: S, api: Api) {
+  const w = s.write;
+  if (s.phase !== "write" || !w) return;
+  const here = api.ids().filter((id) => api.online(id));
+  if (here.length && here.every((id) => (w.got[id]?.length ?? 0) >= w.each)) api.timer("up", api.now + UP_AFTER, s.n ?? 0);
+  else api.clear("up");
+}
+
+/** Whether `pid` may put a new slice in: one of theirs has come up, or they sat down after the writing. */
+function due(s: S, pid: string): "hit" | "late" | null {
+  if (!s.by || s.fresh?.[pid]) return null;
+  const mine = s.by.filter((b) => b?.pid === pid);
+  if (mine.some((b) => b!.hit)) return "hit";
+  return !mine.length && s.slices.length < WRITTEN.most ? "late" : null;
+}
+
+/** The new ones go on between two turns: in the place of the one that came up, or as one more. */
+function freshen(s: S) {
+  if (!s.by || !s.fresh) return;
+  const slices = [...s.slices];
+  const by = [...s.by];
+  for (const [pid, x] of Object.entries(s.fresh)) {
+    const at = by.findIndex((b) => b?.pid === pid && b.hit);
+    const i = at < 0 ? slices.length : at;
+    if (i >= WRITTEN.most) continue;
+    slices[i] = ownId(x, i);
+    by[i] = { pid };
+  }
+  s.slices = slices;
+  s.by = by;
+  s.fresh = undefined;
+}
+
 /** A fresh turn: `who` spins. */
 function start(s: S, who: string, api: Api, again = false) {
+  freshen(s);
   s.turn = who;
   s.phase = "spin";
   s.result = null;
@@ -80,8 +163,12 @@ function askFate(s: S, api: Api, list: string[], why: "pick" | "doer") {
 /** What the slice does to `pid`. */
 function settle(s: S, api: Api, pid: string) {
   const slice = s.slices[s.result!];
-  const { luck, line } = withLuck(s.luck ?? NO_LUCK, pid, slice, api.customPenalty);
+  const { luck, line: lucky } = withLuck(s.luck ?? NO_LUCK, pid, slice, api.customPenalty);
   s.luck = luck;
+  // somebody's own words: the stamp says whose, or that they walked into it themselves
+  const by = s.by?.[s.result!]?.pid;
+  const name = by && by !== pid ? api.name?.(by) : "";
+  const line = by === pid || name ? putInBy(name ?? "", by === pid) : lucky;
   const note = line ?? stampNote(slice, api.customPenalty);
   switch (slice.kind) {
     case "safe":
@@ -103,7 +190,7 @@ function settle(s: S, api: Api, pid: string) {
       return start(s, s.turn, api, true);
     case "custom":
       // a slice the table wrote itself is a thing to do: the stamp says it, in its own words
-      api.penalty([pid], "sip", undefined, { say: sliceLabel(slice, api.customPenalty) });
+      api.penalty([pid], "sip", by ? line : undefined, { say: sliceLabel(slice, api.customPenalty) });
       return over(s, api, NEXT_AFTER_PENALTY);
     case "drink":
       if (slice.id === "pick" && pid === s.turn) {
@@ -128,6 +215,10 @@ function settle(s: S, api: Api, pid: string) {
 function apply(s: S, api: Api) {
   if (s.phase !== "spinning" || s.result === null) return;
   const slice = s.slices[s.result];
+  const by = s.by?.[s.result];
+  if (by) by.hit = true;
+  if (slice.kind !== "again") s.spins = (s.spins ?? 0) + 1;
+  s.hits = countHit(s.hits, slice);
   const ids = api.ids();
   // the table plays "a second spin picks": only for what one person does
   if (s.who === "fate" && ids.length > 1 && slice.kind !== "safe" && slice.kind !== "again" && slice.id !== "all" && slice.id !== "pick") return askFate(s, api, ids, "doer");
@@ -171,7 +262,39 @@ export const wheel: GameDef<S> = {
         s.again = false;
         // (for the older pages: they turn their own wheel to the slice)
         api.spin("wheel", pid, go.index, Math.max(-5000, Math.min(5000, go.to - go.from)), Math.min(6.5, go.time));
-        api.timer("apply", s.revealAt + SHOW);
+        api.timer("apply", s.revealAt + SHOW + (s.by?.[go.index] ? SHOW_BY : 0));
+        return;
+      }
+      case "write": {
+        // 大家来写: the host asks everyone for a slice, or calls it off
+        if (!host) return;
+        if (g.on === false) {
+          if (s.phase !== "write") return;
+          s.write = null;
+          start(s, s.turn, api);
+          return;
+        }
+        if ((s.phase !== "spin" && s.phase !== "result") || api.ids().length < 2) return;
+        start(s, s.turn, api);
+        s.phase = "write";
+        s.write = { each: eachOf(api.ids().length), got: {} };
+        return;
+      }
+      case "put": {
+        if (!api.has(pid) || !Array.isArray(g.slices)) return;
+        if (s.phase === "write" && s.write) {
+          // (all of this phone's at once, each time it changes one)
+          const list = g.slices.slice(0, s.write.each).map(putIn).filter((x): x is WheelSliceView => !!x);
+          s.write.got = { ...s.write.got, [pid]: list };
+          return allIn(s, api);
+        }
+        const x = due(s, pid) && putIn(g.slices[0]);
+        if (x) s.fresh = { ...s.fresh, [pid]: x };
+        return;
+      }
+      case "up": {
+        // the host won't wait for the rest
+        if (host && s.phase === "write") turnUp(s, api);
         return;
       }
       case "pick": {
@@ -205,7 +328,7 @@ export const wheel: GameDef<S> = {
       }
       case "skip": {
         // (the turn the host meant to skip: a second tap, or one sent late, mustn't skip the next player too)
-        if (!host || s.phase === "spinning" || s.phase === "fate" || (g.at !== undefined && g.at !== `${s.phase}:${s.turn}`)) return;
+        if (!host || s.phase === "spinning" || s.phase === "fate" || s.phase === "write" || (g.at !== undefined && g.at !== `${s.phase}:${s.turn}`)) return;
         start(s, api.next(s.turn), api);
         return;
       }
@@ -213,17 +336,19 @@ export const wheel: GameDef<S> = {
         if (!host || (s.phase !== "spin" && s.phase !== "result")) return;
         if (!Array.isArray(g.slices)) return;
         const list: WheelSliceView[] = [];
-        for (const raw of g.slices.slice(0, 12)) {
+        for (const raw of g.slices.slice(0, WRITTEN.most)) {
           const r = raw as { id?: unknown; kind?: unknown; w?: unknown; label?: { zh?: unknown; en?: unknown } };
           const kind = KINDS.includes(r.kind as WheelSliceKind) ? (r.kind as WheelSliceKind) : "custom";
-          const zh = clean(r.label?.zh, 16);
-          const en = clean(r.label?.en, 24) || zh;
+          const zh = cutLabel(clean(r.label?.zh, 60));
+          const en = cutLabel(clean(r.label?.en, 60)) || zh;
           if (!zh && !en) continue;
           const w = widthOf({ w: r.w as number | undefined });
           list.push({ id: clean(r.id, 16) || `c${list.length}`, kind, label: { zh: zh || en, en }, ...(w !== 1 ? { w } : {}) });
         }
         if (list.length < 2) return;
         s.slices = list;
+        s.by = null;
+        s.fresh = undefined;
         // (a result on the screen is of the old wheel, so that turn spins again)
         start(s, s.turn, api);
         return;
@@ -245,6 +370,9 @@ export const wheel: GameDef<S> = {
       case "reset": {
         if (!host || s.phase === "spinning" || s.phase === "fate") return;
         s.slices = defaults();
+        s.write = null;
+        s.by = null;
+        s.fresh = undefined;
         start(s, s.turn, api);
         return;
       }
@@ -254,6 +382,7 @@ export const wheel: GameDef<S> = {
   timer(s, key, d, api) {
     if (key === "apply") return apply(s, api);
     if (d !== undefined && d !== (s.n ?? 0)) return;
+    if (key === "up" && s.phase === "write") return turnUp(s, api);
     if (key === "next" && s.phase === "result") start(s, api.next(s.turn), api);
     if (key === "fate" && s.phase === "fate" && s.fate && s.result !== null) {
       const { list, to, why } = s.fate;
@@ -267,6 +396,10 @@ export const wheel: GameDef<S> = {
     }
   },
 
+  // 大家来写 waits for whoever is here
+  join: (s, _pid, api) => allIn(s, api),
+  presence: (s, _pid, _on, api) => allIn(s, api),
+
   leave(s, pid, api) {
     const ids = api.ids();
     if (s.turn === pid) {
@@ -274,13 +407,20 @@ export const wheel: GameDef<S> = {
       const order = s.order ?? [];
       const at = order.indexOf(pid);
       const after = at < 0 ? undefined : [...order.slice(at + 1), ...order.slice(0, at)].find((id) => ids.includes(id));
-      start(s, after ?? ids[0] ?? "", api);
-    } else if (s.phase === "prompt" && s.doer === pid) over(s, api, NEXT_AFTER_CARD);
+      if (s.phase === "write") s.turn = after ?? ids[0] ?? "";
+      else start(s, after ?? ids[0] ?? "", api);
+    }
+    if (s.phase === "write") return ids.length < 2 ? (void (s.write = null), start(s, s.turn, api)) : allIn(s, api);
+    if (s.phase === "prompt" && s.doer === pid) over(s, api, NEXT_AFTER_CARD);
   },
 
-  view(s, _pid, api): WheelView {
+  view(s, pid, api): WheelView {
+    const by = s.result !== null ? s.by?.[s.result]?.pid : undefined;
     const list = s.promptKind === "dare" ? DARES : TRUTHS;
     const p = s.prompt !== null ? list[s.prompt] : null;
+    const top = mostHit(s.slices, s.hits);
+    // (whose it is, only once it has come up on this wheel)
+    const wrote = top && s.by?.[top.i]?.hit ? s.by[top.i]!.pid : undefined;
     return {
       id: "wheel",
       turn: s.turn,
@@ -298,6 +438,11 @@ export const wheel: GameDef<S> = {
       promptKind: s.promptKind,
       // (the wheel only plays 1 or 2; Heat also has 3 now, for 真心话大冒险's extreme cards)
       heat: s.heat === 2 ? 2 : 1,
+      write: s.phase === "write" && s.write ? { each: s.write.each, in: Object.fromEntries(api.ids().map((id) => [id, s.write!.got[id]?.length ?? 0])), mine: s.write.got[pid] ?? [], taken: takenBut(pid, s.write.got) } : null,
+      wrote: s.by ? (s.wrote ?? 1) : 0,
+      by: by && api.name?.(by) !== "" ? by : null,
+      due: api.has(pid) ? due(s, pid) : null,
+      night: { spins: s.spins ?? 0, top: top && { ...top, ...(wrote && api.name?.(wrote) !== "" ? { by: wrote } : {}) } },
     };
   },
 };

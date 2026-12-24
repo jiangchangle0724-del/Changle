@@ -6,9 +6,13 @@ name: hang-on
 on:
   push:
     branches: [main]
-    paths: ["games/hang-on/**", ".github/workflows/hang-on.yml"]
+    paths: ["games/hang-on/**", ".github/workflows/hang-on.yml", "site/worker/guard.ts", "site/worker/files.ts", "site/scripts/headers.mjs", "site/scripts/styles-ahead.ts"]
   pull_request:
-    paths: ["games/hang-on/**", ".github/workflows/hang-on.yml"]
+    paths: ["games/hang-on/**", ".github/workflows/hang-on.yml", "site/worker/guard.ts", "site/worker/files.ts", "site/scripts/headers.mjs", "site/scripts/styles-ahead.ts"]
+
+# (a job reads the code, and changes nothing in the repository)
+permissions:
+  contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -87,5 +91,37 @@ jobs:
       - run: npm run link-check
       - run: npm run lobby-check
       - run: npm run phone-check
+      - run: cat wrangler.log
+        if: failure()
+
+  # iPhone 的 Safari 是另一套引擎，有的排法只在它那儿坏：用同一个引擎把每个界面走一遍（scripts/safari-check.mjs）
+  safari:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: games/hang-on
+    env:
+      WRANGLER_SEND_METRICS: "false"
+      CI: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: games/hang-on/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps webkit
+      - run: npm run build
+      - name: 起本地房间服务
+        run: |
+          (npx wrangler dev --port 8787 --ip 127.0.0.1 > wrangler.log 2>&1 &)
+          for i in $(seq 1 45); do
+            if curl -s -o /dev/null -w "%{http_code}" -X POST http://127.0.0.1:8787/hang-on/api/rooms | grep -q 200; then echo up; exit 0; fi
+            sleep 2
+          done
+          echo "wrangler dev 没起来"; cat wrangler.log; exit 1
+      - run: npm run safari-check
       - run: cat wrangler.log
         if: failure()

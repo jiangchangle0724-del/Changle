@@ -277,6 +277,9 @@ export type SkeletonProps = {
   slowText?: ReactNode;
 };
 
+/** A game's own button in its bar: an icon there, the icon and its name behind ⋯ on a phone. */
+export type ExtraAction = { icon: LucideIcon; label: string; onClick: () => void };
+
 /** GameHeader 游戏顶栏: the fixed 56px bar on every game screen: back, the game's name, round or time left, sound, TV view. */
 export type GameHeaderProps = {
   title: T;
@@ -289,8 +292,8 @@ export type GameHeaderProps = {
   onTv?: () => void;
   /** opens the rules */
   onHelp?: () => void;
-  /** one more button, only if a game truly needs it: an icon in the bar, the icon and its name in the ⋯ menu */
-  extra?: { icon: LucideIcon; label: string; onClick: () => void };
+  /** one more button (or two), only if a game truly needs it: an icon in the bar, the icon and its name in the ⋯ menu */
+  extra?: ExtraAction | ExtraAction[];
   /** switch the page's language: 中 | EN, always in the bar, never folded into ⋯ (LangSwitch) */
   onLang?: () => void;
 };
@@ -312,6 +315,10 @@ export type PenaltyCall = {
   say?: string;
   /** with a penalty of the table's own: how many times (7-8-9's pot); two sips is twice anyway */
   times?: number;
+  /** how much of it, in the game's own words (七八九: 喝一半，约 2 口), under the big word */
+  much?: string;
+  /** the glass it's drunk from, before and after (0 to 1), when the game knows */
+  glass?: [number, number];
 };
 
 /**

@@ -15,6 +15,10 @@
   --board-edge-hi: #222a49;
   /* The brass ring the 3D board's globe sits in (world3d/globe.ts). */
   --globe-ring: #c4a061;
+  /* the sea printed round the 3D board's islands (world3d/print.ts paintChart) */
+  --chart-near: #1f6a9c;
+  --chart-far: #173a6b;
+  --chart-ink: #cfeaf4;
   --lamp: #ffe9c4;
   --map-sea: #16203a;
   --map-land: #3c4669;
@@ -353,8 +357,8 @@
     stroke-dashoffset: -30;
   }
 }
-/* On a dark board the tokens get the characters' paper edge (--face-edge, styles.css). */
-.roundboard .token .react {
+/* On a dark board the drawn characters get a paper edge (--face-edge, styles.css); the toys need none. */
+.roundboard .token .react:not(:has(.figure)) {
   filter: var(--face-edge, none);
 }
 /* The token whose turn it is hops on its spot.
@@ -377,11 +381,11 @@
   pointer-events: none;
 }
 
-/* ---------- the real world in the middle (art/SatMap.ts, art/RouteMap.tsx) ----------
-   NASA's satellite pictures, painted in a canvas under the board, exactly where the drawn map's circle
-   is (radius 320 of the board's 1000), turning with the table. Once it's painted the drawn map gives
-   way: the board's dark disc becomes a ring round it, and the drawn sea and land fade out over it. */
-.satmap {
+/* ---------- the islands in the middle (art/RouteMap.tsx) ----------
+   The 3D board's own sea and islands, a picture from right above (scripts/toys/flat.cjs), under the board
+   exactly where its middle is (radius 320 of the board's 1000), turning with the table. Once it's in, the
+   board's dark disc becomes a ring round it, and the plain sea over it fades out. */
+.islesmap {
   position: absolute;
   left: 18%;
   top: 18%;
@@ -390,10 +394,55 @@
   border-radius: 50%;
   pointer-events: none;
 }
-.roundboard.sat-on .rim {
+.roundboard.map-on .rim {
   display: none;
 }
-/* Life on the map (art/MapLife.tsx), over the real world and under the board: a little airliner now and
+/* What stands on them: a city somebody has, on a plate of their colour, with a flag; the bank's chest. */
+.roundboard .sights {
+  pointer-events: none;
+}
+.roundboard .sights .plate {
+  stroke: #fffaf0;
+  stroke-width: 1.8;
+}
+.roundboard .sights .plate.down {
+  fill-opacity: 0.45;
+}
+.roundboard .sight-shade {
+  fill: rgba(10, 44, 62, 0.3);
+}
+.roundboard .sight-flag .pole {
+  fill: none;
+  stroke: #fffaf0;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.roundboard .sight.down > image {
+  opacity: 0.55;
+}
+/* (just bought, or another team's now: up it comes, about its foot, after its stamp) */
+.roundboard .sight.fresh {
+  animation: sight-up 0.85s var(--rise) 0.3s both;
+}
+@keyframes sight-up {
+  0% {
+    transform: scale(0.2, 0);
+  }
+  55% {
+    transform: scale(0.9, 1.22);
+  }
+  78% {
+    transform: scale(1.06, 0.93);
+  }
+}
+/* A toy as a picture (characters.tsx Figure), on its base. */
+.figure .fig-ring {
+  fill: none;
+  stroke: #fffaf0;
+  stroke-width: 2.2;
+  opacity: 0.85;
+}
+/* Life on the map (art/MapLife.tsx), over the islands and under the board: a little airliner now and
    then between two cities the teams have been to, its contrail behind it; the cities with buildings on
    the ring glowing, a hotel's brighter. Each a small box of its own the browser moves by itself. */
 .map-life {
@@ -454,7 +503,7 @@
 .map-life .life-glow.hotel::before {
   inset: -80%;
 }
-.roundboard.sat-on .rim-ring {
+.roundboard.map-on .rim-ring {
   display: inline;
 }
 .roundboard .routemap .base {
@@ -463,20 +512,11 @@
     visibility 0s linear 0.6s;
 }
 /* (gone for good once it has faded: never painted again, frame after frame of a move) */
-.roundboard.sat-on .routemap .base {
+.roundboard.map-on .routemap .base {
   opacity: 0;
   visibility: hidden;
 }
-/* The equator and the tropics, printed faintly over the real world. */
-.roundboard .routemap .grid {
-  display: none;
-  stroke: var(--board-ink);
-}
-.roundboard.sat-on .routemap .grid {
-  display: inline;
-  opacity: 0.2;
-}
-/* Each city in its region's colour, ringed in ink and set off the picture by a dark halo. */
+/* (on the drawn world: each city in its region's colour, ringed in ink, set off by a dark halo) */
 .roundboard .routemap .dot-edge {
   fill: rgba(6, 8, 24, 0.55);
 }
@@ -506,7 +546,7 @@
 .roundboard .flight .fly-shadow {
   fill: rgba(4, 6, 18, 0.42);
 }
-.roundboard .flight .fly-art {
+.roundboard .flight .fly-art:not(:has(.figure)) {
   filter: var(--face-edge, none);
 }
 
@@ -941,8 +981,7 @@
   }
 }
 .roundboard .token:not(.now) > .hop {
-  transform-box: fill-box;
-  transform-origin: 50% 100%;
+  transform-origin: 0 42px;
 }
 .roundboard .token:not(.now) > .hop[data-idle="bob"] {
   animation: idle-bob 1.3s ease-in-out;
@@ -1412,9 +1451,9 @@
   fill: var(--board-paper);
   font: 800 17px var(--display);
 }
+/* (about its feet: in the character's own box, characters.tsx) */
 .roundboard .react {
-  transform-box: fill-box;
-  transform-origin: 50% 100%;
+  transform-origin: 60px 110px;
 }
 .roundboard .r-happy {
   animation: r-jump 0.75s cubic-bezier(0.3, 0.7, 0.4, 1) 2;

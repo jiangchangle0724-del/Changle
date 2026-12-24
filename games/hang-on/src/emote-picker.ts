@@ -5,7 +5,7 @@
  */
 import { EMOTES, EMOTE_GAP_MS, FART_GAP_MS, type EmoteId } from './emotes';
 import { tr } from './i18n';
-import { icon } from './ui/icons';
+import { FACES, pic, picOf, tint } from './ui/pics';
 
 export interface EmotePicker {
   readonly isOpen: boolean;
@@ -14,12 +14,14 @@ export interface EmotePicker {
   toggle(): void;
 }
 
-export function emotePicker(trigger: HTMLButtonElement, opts: { host: HTMLElement; say: (e: EmoteId) => void; toot: () => void; now?: () => number }): EmotePicker {
+export function emotePicker(trigger: HTMLButtonElement, opts: { host: HTMLElement; say: (e: EmoteId) => void; toot: () => void; color?: () => string; now?: () => number }): EmotePicker {
   const now = opts.now ?? ((): number => performance.now());
   // 那一排第一次打开时才做出来：没人点的页面（电视局的大屏）一个键也不多
   let box: HTMLDivElement | null = null;
+  // 键上的脸是自己那个颜色；换了座位颜色，下次打开重做
+  let dyed = '';
   const last = { say: -Infinity, toot: -Infinity };
-  const key = (zh: string, en: string, kind: 'say' | 'toot', gap: number, act: () => void): HTMLButtonElement => {
+  const key = (face: SVGSVGElement | null, zh: string, en: string, kind: 'say' | 'toot', gap: number, act: () => void): HTMLButtonElement => {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = kind === 'toot' ? 'emote toot' : 'emote';
@@ -28,7 +30,7 @@ export function emotePicker(trigger: HTMLButtonElement, opts: { host: HTMLElemen
     t.dataset.zh = zh;
     t.dataset.en = en;
     t.textContent = tr(zh, en);
-    if (kind === 'toot') b.append(icon('wind'));
+    if (face) b.append(face);
     b.append(t);
     b.addEventListener('click', (ev) => {
       ev.stopPropagation();
@@ -50,17 +52,17 @@ export function emotePicker(trigger: HTMLButtonElement, opts: { host: HTMLElemen
     el.hidden = true;
     el.setAttribute('role', 'menu');
     for (const e of EMOTES) {
-      const b = key(e.zh, e.en, 'say', EMOTE_GAP_MS, () => opts.say(e.id));
+      const b = key(picOf(tint(FACES[e.id], dyed)), e.zh, e.en, 'say', EMOTE_GAP_MS, () => opts.say(e.id));
       b.dataset.emote = e.id;
       el.append(b);
     }
-    el.append(key('噗～', 'Toot', 'toot', FART_GAP_MS, opts.toot));
+    el.append(key(pic('💨'), '噗～', 'Toot', 'toot', FART_GAP_MS, opts.toot));
     opts.host.append(el);
     return el;
   };
   trigger.setAttribute('aria-haspopup', 'menu');
   trigger.setAttribute('aria-expanded', 'false');
-  const outside = (ev: PointerEvent): void => {
+  const outside = (ev: Event): void => {
     const t = ev.target as Node | null;
     if (t && (box?.contains(t) || trigger.contains(t))) return;
     picker.close();
@@ -70,17 +72,23 @@ export function emotePicker(trigger: HTMLButtonElement, opts: { host: HTMLElemen
       return !!box && !box.hidden;
     },
     open() {
-      box ??= build();
-      if (!box.hidden) return;
+      const color = opts.color?.() ?? '';
+      if (box && !box.hidden) return;
+      if (!box || color !== dyed) {
+        box?.remove();
+        dyed = color;
+        box = build();
+      }
       box.hidden = false;
       trigger.setAttribute('aria-expanded', 'true');
-      document.addEventListener('pointerdown', outside, true);
+      // 手指看 touchstart（理由在 pad/controls.ts），鼠标看 pointerdown
+      for (const type of ['pointerdown', 'touchstart']) document.addEventListener(type, outside, { capture: true, passive: true });
     },
     close() {
       if (!box || box.hidden) return;
       box.hidden = true;
       trigger.setAttribute('aria-expanded', 'false');
-      document.removeEventListener('pointerdown', outside, true);
+      for (const type of ['pointerdown', 'touchstart']) document.removeEventListener(type, outside, { capture: true });
     },
     toggle() {
       if (picker.isOpen) picker.close();

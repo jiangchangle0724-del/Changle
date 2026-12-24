@@ -1,5 +1,5 @@
-// One phone: practice against the computer (it opens on the four places to pick from), the screens a
-// phone shows (the lobby either way up; a round sideways: an upright phone is asked to turn), a first
+// One phone: practice against the computer (its free half: what to play, and the four places), the screens a
+// phone shows (the lobby either way up; a round sideways: turned.spec.ts has the upright phones), a first
 // round's tips, and an iPhone's ways to full screen (hide Safari's toolbar, or the Home Screen).
 import { expect, type Page } from "@playwright/test";
 import { bigTargets, newRoom, noErrors, noSideScroll, phone, shot, test, until } from "./helpers";
@@ -10,7 +10,8 @@ const sheetReady = (page: Page) => expect.poll(() => page.evaluate(() => !!docum
 test("practice: pick what to play and a place, then one phone against three computer rivals hidden in the crowd", async ({ browser }) => {
   const me = await phone(browser, "Steve");
   await me.goto("/hide/practice?flat=1");
-  // it opens on what there is to play and the four places, and waits
+  // (it opens on the levels: levels.spec.ts) the other half is what there is to play and the four places, and waits
+  await me.getByRole("tab", { name: "自由玩" }).click();
   await expect(me.getByRole("heading", { name: "一个人玩" })).toBeVisible();
   await expect(me.getByRole("radio", { name: /淘汰挑战赛/ })).toBeChecked();
   await expect(me.locator(".pick-options .arena-option")).toHaveCount(4);
@@ -91,7 +92,6 @@ test("the lobby works either way up: a guest scans the code with the phone uprig
   await expect(steve.locator(".seats")).toContainText("Mia");
   await expect(steve.getByRole("button", { name: "开始" })).toBeVisible();
   for (const page of [steve, mia]) {
-    await expect(page.locator(".turn-layer")).toHaveCount(0);
     await expect(page.locator(".seat")).toHaveCount(8);
     await noSideScroll(page);
     await bigTargets(page);
@@ -108,21 +108,6 @@ test("the lobby works either way up: a guest scans the code with the phone uprig
   await expect(mia.locator(".arena-voters .dango")).toHaveCount(1);
   await shot(steve, "phone-lobby-upright");
   noErrors(steve, mia);
-});
-
-test("held upright in a round, a phone is asked to turn sideways, and the round carries on underneath", async ({ browser }) => {
-  const kev = await phone(browser, "Kev", "zh", { size: { width: 390, height: 844 } });
-  await kev.goto("/hide/practice?arena=plaza&flat=1");
-  test.skip(!(await kev.evaluate(() => matchMedia("(pointer: coarse)").matches)), "this browser doesn't call itself a touch screen");
-  await expect(kev.locator(".turn-layer")).toBeVisible();
-  await expect(kev.locator(".turn-title")).toHaveText("横过来玩");
-  await until(kev, (v) => v.phase === "playing" && !!v.game?.me);
-  await expect(kev.locator("main.room-play")).toHaveAttribute("inert", "");
-  await shot(kev, "phone-upright-turn");
-  await kev.setViewportSize({ width: 844, height: 390 });
-  await expect(kev.locator(".turn-layer")).toHaveCount(0);
-  await expect(kev.locator(".controls .move-punch")).toBeVisible();
-  noErrors(kev);
 });
 
 test("sideways: nothing scrolls sideways, every button is big enough, a double tap never zooms", async ({ browser, request }) => {
@@ -259,4 +244,43 @@ test("in a round on an iPhone, while Safari's bars take part of the screen, a li
   await full.waitForTimeout(800);
   await expect(full.locator(".bars-hint")).toHaveCount(0);
   noErrors(steve, full);
+});
+
+test("in WeChat, no button that would do nothing: the link goes by its own menu, the result's picture by a long press", async ({ browser, request }) => {
+  const code = await newRoom(request, { test: { roundMs: 1_500, readyMs: 300 } });
+  const steve = await phone(browser, "Steve", "zh", { wechat: true });
+  // (a phone whose browser says it could share, as WeChat's does)
+  await steve.addInitScript(() => {
+    Object.assign(navigator, { share: async () => undefined, canShare: () => true });
+  });
+  await steve.goto(`/hide/r/${code}?flat=1`);
+  await steve.getByRole("button", { name: "还差 1 人，叫人来" }).click();
+  await expect(steve.locator(".invite")).toContainText("点右上角的 ···");
+  await expect(steve.locator(".invite-actions .btn")).toHaveText(["复制链接"]);
+  await noSideScroll(steve);
+  await shot(steve, "phone-wechat-invite");
+  await sheetReady(steve);
+  await steve.keyboard.press("Escape");
+  await expect(steve.locator(".sheet")).toHaveCount(0);
+  const mia = await phone(browser, "Mia", "en");
+  await mia.goto(`/hide/r/${code}?flat=1`);
+  await steve.getByRole("button", { name: "开始" }).click();
+  await until(steve, (v) => v.phase === "over", 30_000);
+  const go = steve.getByRole("button", { name: "继续" });
+  await expect(go.or(steve.locator(".result"))).toBeVisible({ timeout: 20_000 });
+  if (await go.isVisible()) await go.click();
+  await steve.getByRole("button", { name: "分享战报" }).click();
+  await expect(steve.locator(".poster-picture")).toHaveAttribute("src", /^data:image\/jpeg/);
+  await expect(steve.locator(".poster-side")).toContainText("长按图片，发给朋友");
+  await expect(steve.locator(".poster-side .btn")).toHaveCount(0);
+  await shot(steve, "phone-wechat-poster");
+  noErrors(steve, mia);
+});
+
+test("a file that isn't there is never remembered as missing", async ({ request }) => {
+  // (while an update spreads, a phone can ask for a file that its data centre doesn't have yet)
+  const gone = await request.get("/hide/parts/Arena3D-NOTHERE1.js");
+  expect(gone.status()).toBe(404);
+  expect(gone.headers()["cache-control"]).toBe("no-store");
+  expect((await request.get("/hide/art/share.jpg")).headers()["cache-control"]).toContain("immutable");
 });

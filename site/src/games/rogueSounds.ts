@@ -353,6 +353,18 @@ export function render(power: Power, b: Bus, vol = 1) {
   cues[power](b, vol);
 }
 
+/** A felt pen going once round on a photo: a long squeaky stroke, then the bit where it crosses itself (rogueCamera.tsx). */
+export function playMarker(vol = 1) {
+  const b = bus();
+  if (b) marker(b, vol);
+}
+export function marker(b: Bus, vol = 1) {
+  burst(b, { at: 0, dur: 0.4, attack: 0.05, decay: 0.08, type: "bandpass", f: 2100, q: 2.2, peak: 0.27 * vol, wet: 0.1 });
+  held(b, { f: 1250, f2: 1720, at: 0.02, dur: 0.24, peak: 0.038 * vol, type: "triangle", wobble: 90, wet: 0.12 });
+  held(b, { f: 1680, f2: 1180, at: 0.26, dur: 0.16, peak: 0.034 * vol, type: "triangle", wobble: 90, wet: 0.12 });
+  burst(b, { at: 0.43, dur: 0.008, decay: 0.04, type: "lowpass", f: 900, q: 0.8, peak: 0.2 * vol, wet: 0.1 });
+}
+
 /* ---------- each kind of card's own moment as it turns up (Steve, 12-02: 每张牌有自己的仪式) ---------- */
 
 /** What a card's turn sounds and feels like, by what the card asks; a power's card has its power's cue instead. */
@@ -361,6 +373,7 @@ export type Sting = "king" | "whip" | "roll" | "wave" | "tick";
 export function stingOf(rule: Rule): Sting | null {
   switch (rule.kind) {
     case "self-full":
+    case "cup":
       return "king";
     case "pick":
       return "whip";

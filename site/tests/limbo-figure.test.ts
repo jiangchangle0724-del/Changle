@@ -23,6 +23,8 @@
  *     three and four fully tuck the inner arms, printing the accepted grazing distances.
  *  9. The season's hats (hats.ts): they stand up over the head, so they give as the bar goes over;
  *     frame by frame no corner of one is in the bar, and they stand up again after.
+ * 10. Waving in the group photo (one row of two, three or four): from the hand going up to it being
+ *     down again, it touches nobody else's head, hair or hat.
  *  As CI runs it (half a minute or so) it goes through the ends of the rows and a spread of the rest;
  *  `FULL=1 npx tsx tests/limbo-figure.test.ts` goes through every place and every way under (ten minutes).
  */
@@ -30,6 +32,7 @@ import * as THREE from "three";
 import { ARM_CLEAR, BAR_R, FACE, FWD, POLE_X, Z_AFTER, Z_BEFORE, advance, applyJoints, barHeight, buildFigure, fallTurn, jogging, leaning, makeParts, onBack, placesFor, planPass, roundTheStand, slantFor, standAt, standing, targetFor, tuckFor, type ArmRoom, type FigureState, type Joints, type Pass } from "../src/party/limbo/scene3d/figure";
 import { FALL_DEG, fallLine } from "../src/party/limbo/measure";
 import { DUCK, hatOn, press } from "../src/party/limbo/scene3d/hats";
+import { photo, type Place } from "../src/party/limbo/scene3d/places";
 import { cone, santa } from "../src/party/limbo/scene3d/shapes";
 import { LIMBO_ANGLES, TILT_SIDES } from "../src/shared/engine/games/limbo";
 
@@ -654,10 +657,95 @@ function rowGap(poses: Pt[][], places: { slot: number; depth: number }[]) {
         }
         after = Math.min(after, k);
       }
+    // waiting behind the bar and going down to it, however low it is: nothing to duck under yet, and the hat isn't in it on the way
+    let standing = { k: 1, bar: 0 };
+    let going = { d: -Infinity, at: "" };
+    for (const bar of [20, 25, 30, 38, 45, 51, 60, 67, 73, 78, 82, 86, 90]) {
+      const y = barHeight(bar);
+      const { slot, depth } = placesFor(1)[0];
+      for (let deg = 0; deg <= bar; deg++) {
+        const cur = leaning(deg, 0);
+        cur.z = Z_BEFORE;
+        applyJoints(rig, cur, 1, 0);
+        const p = standAt(cur, slot, depth);
+        rig.root.position.set(p.x, 0, p.z);
+        rig.root.updateMatrixWorld(true);
+        const k = press(kind, rig.meshes[3].matrixWorld, () => y - BAR_R);
+        if (deg === 0 && k < standing.k) standing = { k, bar };
+        hatOn(at, rig.meshes[3].matrixWorld, kind, k);
+        for (let i = 0; i < corners.count; i++) {
+          v.fromBufferAttribute(corners, i).applyMatrix4(at);
+          const d = BAR_R - Math.hypot(v.y - y, v.z);
+          if (d > going.d) going = { d, at: `${deg}° back behind the ${bar}° bar, pressed to ${k.toFixed(2)}` };
+        }
+      }
+    }
     const name = kind === "xmas" ? "a Santa hat" : "a paper cone";
+    ok(standing.k > 0.97, `${name} stands up while whoever wears it stands behind the bar (${standing.k.toFixed(2)} of its height${standing.bar ? ` at the ${standing.bar}° bar` : ""})`);
+    ok(going.d < 0, `and it isn't in the bar on the way down to it: ${cm(-going.d)} cm off it at the nearest (${going.at})`);
     ok(worst.d < 0, `${name} is never in the bar: ${cm(-worst.d)} cm off it at the nearest (${worst.at}); left standing it would be ${cm(free)} cm in`);
     ok(flattest < 0.6 && after > 0.97, `it is pressed down to ${flattest.toFixed(2)} of its height, and stands again after (${after.toFixed(2)})`);
   }
+}
+
+// 10. waving in the group photo
+{
+  const at = new THREE.Matrix4();
+  const hats = [santa(), cone()].map((g) => g.getAttribute("position"));
+  /** The corners of some of the body's parts in the photo's place `p` (and of both hats, for a head). */
+  const corners = (j: Joints, p: Place, parts: number[], hat = false) => {
+    applyJoints(rig, j, 1, 0);
+    rig.root.rotation.y = p.yaw;
+    rig.root.position.set(p.x, 0, p.z);
+    rig.root.updateMatrixWorld(true);
+    const out: [number, number, number][] = [];
+    const add = (pos: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, m: THREE.Matrix4) => {
+      for (let i = 0; i < pos.count; i++) out.push(v.fromBufferAttribute(pos, i).applyMatrix4(m).toArray());
+    };
+    for (const i of parts) add(rig.meshes[i].geometry.getAttribute("position"), rig.meshes[i].matrixWorld);
+    if (hat) (["xmas", "nye"] as const).forEach((kind, i) => add(hats[i], hatOn(at, rig.meshes[3].matrixWorld, kind, 1)));
+    return out;
+  };
+  // (only what is within a hand's breadth is looked at: the heads' corners are kept by the 5 cm cube they are in)
+  const CUBE = 0.05;
+  let near = { d: CUBE, at: "nobody nearer than that" };
+  for (const n of [2, 3, 4]) {
+    const spots = photo(n).filter((p) => !p.sit);
+    const heads = spots.map((p) => {
+      const cubes = new Map<string, [number, number, number][]>();
+      for (const c of corners(standing(), p, [NAMES.indexOf("head"), NAMES.indexOf("hair")], true)) {
+        const key = c.map((q) => Math.floor(q / CUBE)).join();
+        const cube = cubes.get(key);
+        if (cube) cube.push(c);
+        else cubes.set(key, [c]);
+      }
+      return cubes;
+    });
+    spots.forEach((p, i) => {
+      for (const phase of [0.4, 2.1, 4.2]) {
+        const cur = standing();
+        const st: FigureState = { pose: "wave", lean: 0, side: 0 };
+        for (let f = 0; f < 45; f++) {
+          // (two seconds of it, and the hand comes down)
+          advance(cur, f < 30 ? st : { ...st, pose: "idle" }, (f % 30) / 15, f / 15, phase, null, 1 / 15);
+          const arm = corners({ ...cur, x: 0, z: 0 }, p, ["right forearm", "right hand"].map((x) => NAMES.indexOf(x)));
+          heads.forEach((head, k) => {
+            if (k === i || Math.abs(spots[k].x - p.x) > 0.8) return;
+            for (const a of arm) {
+              const [x, y, z] = a.map((q) => Math.floor(q / CUBE));
+              for (let c = 0; c < 27; c++)
+                for (const b of head.get([x + (c % 3) - 1, y + (Math.floor(c / 3) % 3) - 1, z + Math.floor(c / 9) - 1].join()) ?? []) {
+                  const d = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+                  if (d < near.d) near = { d, at: `${n} people, number ${i + 1} to number ${k + 1}, ${(f / 15).toFixed(2)} s in` };
+                }
+            }
+          });
+        }
+      }
+    });
+  }
+  rig.root.rotation.y = FACE;
+  ok(near.d > 0.01, `waving in the group photo, a hand is never nearer than ${cm(near.d)} cm to anyone else's head or hat (${near.at})`);
 }
 
 console.log(failed ? `\n${failed} FAILED` : "\nall passed");

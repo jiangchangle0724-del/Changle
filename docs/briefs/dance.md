@@ -4,7 +4,7 @@
 
 ## 它是什么
 
-电视上是一个 3D 舞台：老师在中间的转台上按拍子跳，每个人自己的 3D 团子站在两边，手里的手机（体感）或者手机的摄像头带着它动，每一拍头上蹦出评价，跳完大家站成一排亮星星。一首歌分学、跳、结算三段；20 个 8 拍基础动作拼成 6 套练习舞，每套配一首我们自己写的曲子（电视现场合成）；另外有 25 首热歌（电视上用 YouTube 官方播放器放原版；14 首跳原版舞，5 首新年舞照歌词编，6 首配简单舞；每首的拍子都在视频里量好了，手机上选了就跳）。投屏到电视的那台设备不用碰：开头点一下出声（iPhone 再点一下视频），之后选歌、开始、暂停都在主人的手机上。大厅里老师轮流穿每首歌的衣服跳两下招牌动作，客人在手机上点想跳的歌，电视和主人都看得到。每跳 3 首提醒喝水，跳了半小时提醒歇一会儿。打碟原计划也用这个底座，后来做在主站里（`site/src/party/dj/`）。
+电视上是一个 3D 舞台：老师在中间的转台上按拍子跳，每个人自己的 3D 团子站在两边，手里的手机（体感）或者手机的摄像头带着它动，每一拍头上蹦出评价，跳完大家站成一排亮星星。一首歌分学、跳、结算三段；35 个真的舞步拼成 6 套练习舞，每套配一首我们自己写的曲子（电视现场合成）；另外有 25 首热歌（电视上用 YouTube 官方播放器放原版；14 首跳原版舞，5 首新年舞照歌词编，6 首派对金曲跳 MV 里的招牌动作；每首的拍子都在视频里量好了，手机上选了就跳）。投屏到电视的那台设备不用碰：开头点一下出声（iPhone 再点一下视频），之后选歌、开始、暂停都在主人的手机上。大厅里老师轮流穿每首歌的衣服跳两下招牌动作，客人在手机上点想跳的歌，电视和主人都看得到。每跳 3 首提醒喝水，跳了半小时提醒歇一会儿。打碟原计划也用这个底座，后来做在主站里（`site/src/party/dj/`）。
 
 ## 文件
 
@@ -12,7 +12,7 @@
   - 一支舞怎么排：`src/shared/show.ts`；舞和动作从哪来：`src/shared/catalog.ts`
   - 手机判每一拍：`src/shared/taps.ts`；房间算连击和结算：`src/server/tally.ts`
   - 音箱端的声音和音效：`src/client/synth.ts`（乐器、混响、回声）；六套练习舞的原创曲：`src/client/tunes.ts`（简谱写的旋律、和弦、鼓点），试听：`scripts/tunes-preview.cjs`；两边页面上的字：`src/client/words.ts`
-  - 3D 舞台（12-22 起）：`src/client/stage/`（`show.ts` 每一刻谁站哪、镜头怎么走，`world.ts` 舞台和灯，`dancer.ts` 老师和每个人的身体，`troupe.ts` 玩家，`dress.ts` 衣服，`places.ts` 站位）；模型是代码在 Blender 里做的：`art/`，打包成 `assets/dancer/dancer.gz`；老师怎么跳：`src/client/coach/`（`moves.ts` 每个动作的关键帧）；动作页 `src/client/moves.tsx`（changle.ca/party/moves）
+  - 3D 舞台（12-22 起）：`src/client/stage/`（`show.ts` 每一刻谁站哪、镜头怎么走，`world.ts` 舞台和灯，`teacher.ts` 老师（`body.ts` 骨架，`solve.ts` 不穿模，`face.ts` 脸，`fingers.ts`、`hands.ts` 手，`outfits.ts` 每首歌穿哪套、什么颜色，`wardrobe.ts` 按需要下载衣服），`dancer.ts` 玩家的 3D 团子，`troupe.ts` 玩家，`dress.ts` 团子的衣服，`places.ts` 站位）；模型是代码在 Blender 里做的：`art/`，打包成 `assets/dancer/dancer.gz`；老师怎么跳：`src/client/coach/`（`basics.ts` 真舞步，按步法表写：哪只脚、第几拍、踩在哪、踩不踩实；`footwork.ts` 让重心、胯、弹动跟着脚走；`hits.ts` 六首派对金曲的招牌动作和坐着跳的；`flow.ts` 从一个动作接到下一个；老歌的关键帧在 `songmoves.ts`、`partymoves.ts`、`newyearmoves.ts`）；每个动作怎么做的字：`src/shared/realsteps.ts`（真舞步：脚、手分开写，口诀，容易错在哪）、`steps.ts`（歌自己的动作）；动作页 `src/client/moves.tsx`（changle.ca/party/moves）
   - 电视画面：`src/client/screen.ts`（算什么时候显示什么）、`src/client/tv/`（字和卡片）；手机画面：`src/client/join.ts`（时钟、体感、判拍）、`src/client/phone/`（样子）；歌的封面和 16 个团子的头像：`scripts/covers.cjs` 用舞台自己画
   - 手机体感：`src/client/motion.ts`、`src/shared/peaks.ts`
   - 电视延迟：主人在大厅点「校准电视延迟」量（party-base 的 `calibrateFromTaps`）；没量过的房间每跳完一首从大家的动作学（`src/server/tally.ts` 的 `learnedShift`，`session.ts` 的 `learnDelay`，party-base 的 `DELAY_LEARNED`）
@@ -31,8 +31,8 @@
 
 ## 测试
 
-- `games/party-base`：`npm test`（45 个）；`games/party-server`：`npm run typecheck`、`npm test`（196 个）、`npm run build`；`games/dance`：`npm test`（138 个）；CI `.github/workflows/party.yml`
-- 一台手机自己跳：`games/party-server/scripts/solo-check.cjs`；真 iPhone、iPad：PR 上贴标签 `party-look`
+- `games/party-base`：`npm test`（45 个）；`games/party-server`：`npm run typecheck`、`npm test`（217 个）、`npm run build`；`games/dance`：`npm test`（137 个）；CI `.github/workflows/party.yml`
+- 一台手机自己跳：`games/party-server/scripts/solo-check.cjs`；真 iPhone 的 Safari：PR 上贴标签 `party-look`
 - 浏览器里把一支舞从头跳到结算：`games/party-server/scripts/song-check.cjs`（Worker 要带 `--var ALLOW_TEST_SETTINGS:1` 跑，见 README），约两分半；中间会让一台手机断网 2.5 秒
 - 对时：`games/party-server/scripts/timing-check.cjs`（本地，或 `BASE=https://changle.ca` 测线上）
 - 体感和电视小人：`scripts/motion-check.cjs`（一台手机用假手跳）；热歌和电视的设置：`scripts/song-yt-check.cjs`（假的 YouTube 播放器：云端的浏览器里真 YouTube 不让放，错误 150；也查电视自己开房间、没有按钮、要声音时请人点一下、跟着主人的语言）。都要本地 Worker 带 `ALLOW_TEST_SETTINGS`。
@@ -180,7 +180,37 @@
   - 原来的老师和小人（`src/client/coach/` 的 `rig.ts`、`stage.ts`、`lights.ts`、`replay.ts`）和旧样式 `src/client/party.css` 没人用了，文件先留着，删要 Steve 点头。
   - 上面这些是 #1903（12-22）。同一天接着做了**一台手机自己跳**（`/party/solo`，平板、电脑也行）：以前没有电视就完全玩不了，从小红书、微信点进来的人都是这样。做法：舞台页是电视那一页，手机页放在它上面的一个框里（`src/client/tv/solo.ts`），两边还是同一个房间，所以判拍、打分、画面和投电视时一模一样。流程：选歌，手机立起来，退后（页面会出声说「再退后一点」），举起双手 0.9 秒就开始，不用跑回来点手机；跳完再举双手就再跳一遍。没有摄像头或者不想被拍，可以不打分跟着跳。苹果手机第一首歌要先点一下视频。竖着拿：视频在最上面（不低于 200 像素、不盖住），下面是动作和接下来，再下面是老师从头到脚。
   - 入口页 `/party` 重做：两个大按钮，手机上「就用这台手机跳」在前，电脑和电视上「投到电视，大家一起跳」在前。主站首页的卡片在手机上多一个按钮「用手机玩」（`site/src/games/registry.ts` 一行）。
-  - 真 iPhone 和 iPad 的 Safari 截图：PR 上贴标签 `party-look`，GitHub 的 Mac 开两台模拟器跳一支短舞（`scripts/ios-look.mjs`）。
+  - 真 iPhone 的 Safari 截图：PR 上贴标签 `party-look`，GitHub 的 Mac 开一台模拟器自己跳一支短舞，电视用 Mac 自己的 Safari（`scripts/ios-look.mjs`）。Mac 要排很久的队（12-22 那次排了一小时没排上），等不到就用下面的办法。
+  - 不用等 Mac 也能看 Safari 的样子：云端装 Playwright 的 WebKit（`npx playwright install webkit`，和 Safari 同一个引擎），同一个脚本两三分钟放完全部场景。12-22 这样查出并修了：电视上请人点视频的黄条压住二维码、练习舞和结算时还露着没用的视频、英文大厅左下三步和歌名叠在一起、手机上戴皇冠的团子跳起来被切掉头顶。
+  - 网慢或者连不上 YouTube：以前会一直等下去，现在 20 到 30 秒没动静就说「连不上 YouTube」并回到选歌（电视和一台手机都一样）；歌还没到就举手也算数，歌一到自己开始；「下一首」的视频不让放，自动换另一首。歌还在准备时换一首，也不会放成上一首的视频了。`solo-check` 会查这几种情况。
+  - 打开的头两秒：以前是「黑屏 → 连接中…… → 又黑一下 → 上台中…… → 歌单」，歌单要 2 秒多才出来。现在 `solo.html` 一到（0.3 秒）就画好整页（光圈从地上往两边亮起来、标题、歌单的底板，位置和真的歌单一样）；歌单不等房间也不等 3D，自己先出来就能点，点了的歌等房间开好自己开始；3D 舞台最后从同一个光圈里亮出来。电视页也先亮光圈。开房间时网断了一下会自己再试三次，真不行给「再试一次」按钮。
+  - iPhone 第一首歌要在视频上点一下：以前视频还没来就让人退后站好，等视频来了又得走回来点。现在先说「先别走开，视频马上来」，点完再退后；这段时间也不念「举起双手开始」。
+  - 舞台准备好之前页面不卡：在 Steve 的电脑上量，第一次打开时显卡现算 23 个着色器，整页卡住 1.6 秒（手机只会更久），之后第一次出灯笼、放烟花、画动作贴纸还会各顿一下。现在 21 个全部在第一张画面之前就开始算，边算页面边能点（`World.prime`、`Show.warm`）；打光用的反射图提前算好放进文件（`assets/dancer/env.gz`，52 KB，`scripts/env.cjs`），不用每台手机自己算，画面对比过看不出差别。`scripts/shaders-check.cjs` 查有没有哪个是中途才算的，舞台上加了新东西跑一下。
+  - 分享链接有图了：`/party`、`/party/solo`、电视页、朋友扫码的链接以前发出去只有字，现在是财神老师带大家举手跳的一张图（`assets/share.jpg`，`scripts/share.cjs` 用舞台自己画的）。主站 `/g/dance-along` 用同一张（`site/public/og/dance-along.jpg`，#2036）。
+- 12-22 #1928 上线后接着做的（一台手机自己跳，从头到尾不用走回手机）：
+  - 跳完手机出声说几颗星、下一首是什么；**举双手再跳一遍，举一只手跳下一首**，歌自己准备好就开始。结算页上这两个也是两块大按钮，手指点也行。
+  - 每首歌的封面上亮着这台手机跳过的最好成绩（几颗星，只存在手机里），右上角是一共拿了几颗，破了自己的纪录写「新纪录！」。
+  - 苹果手机开着静音键时，我们自己的声音（练习舞的曲子、倒数、音效）以前一点都听不到，只有 YouTube 有声；照主站的做法改好了，切到别的应用再回来没声音的老毛病也一起治了。苹果手机要先在点一下里开过口才会说话，这个也补了。
+  - 老师和团子转身时，袖子和裤腿以前会像拧毛巾一样拧住（侧身、背身、换衣服转圈时看得到，运动服的白条跑到前面去），骨头改成跟着自己的身体转（`stage/bones.ts`，有测试）。
+  - 摄像头要用的 9 MB 在点歌那一刻就开始下载，页面写着百分之几；手机页没加载出来会自己再要一次；练习舞跳完 9 秒自己出结果（人在两三米外，点不到「看结果」）。
+  - 英文小屏幕上标题被「随便来一首」压住、长名字被截断（Watermelon Dumpl）、入口页的光圈在矮屏幕上变扁，都修了；每一页用 axe 查过，没有严重的问题。
+
+- 12-22 晚上 Steve 说「人物模型做的不够精致，会出现逻辑错误，手和身体会互相穿梭，并且教学上也可以更细节。深度去优化。舞蹈内容去网上学真实的舞蹈。这个既要让大家嗨起来还能教会 0 基础舞者跳舞」。分三步做，每步单独上线。第一步，人和穿模：
+  - 量了一遍：原来 193 个「动作 × 歌」里 150 个有手、手臂或腿插进身体超过 1.2 厘米，最深 24.4 厘米；团子的手套大拇指还长在了反的一边。
+  - 老师换成两个真人比例的舞蹈老师：女生「小乐」、男生「小常」（自己设计的，不像任何真人；四肢长度没变，摄像头打分照旧），每首歌由合适的那个穿自己的一套教，18 套衣服 25 种配色：西装、和服、唐装、财神袍、百褶裙、牛仔、卫衣……有五根手指（会指、会比心、会叉腰、会拍手）、一绺一绺的头发、会眨眼说话的脸。做法：Python 里写形状，变成网格、绑 64 根骨头（`art/coach/`），一套 0.3 到 0.45 MB，要跳哪首才下载哪套。
+  - 不穿模：`stage/solve.ts` 每一帧先让手肘让开，再把手挪开，再弯手腕；拍手时两个手掌贴在一起，叉腰的手贴在腰上，交叉的脚一前一后。`tests/touch.test.ts` 把每首歌的每个动作穿着那首歌的衣服、每八分之一拍查一遍：插进去超过 2 厘米、手臂突然跳开、拍手拍不到，测试就不过。以后加动作也归它管。
+  - 团子还是骰子团子，大拇指改对了，手也不再插进大脑袋里。
+  - 舞台第一张画面之前就把老师、团子、影子的着色器都备好并一直留着（换人、换衣服时不再现算）。
+  - 没有的文件不再让手机记一年（抓紧了交过来的）：`worker.ts` 用 `site/worker/files.ts` 的 `fileOf`。
+  第二步，真的舞步（去哪学的见 `docs/dance-along.md` 的「真舞步从哪学的」）：
+  - 原来的 20 个动作是我们编的手势，换成 35 个真舞步：踏步、踏并步、交叉步、V 字步、爵士方步、恰恰、查尔斯顿、扭扭舞、跑步人、曳步 T 字步、牙线舞、十字步、秧歌、毽子步、八步摇、科目三花手……六支练习舞用它们重排，一支舞 4、6、8 个动作，按乐句一段一段来，先每个两遍、再连起来。「全身节拍挑战」改名「派对舞步时光机」（从 1920 年代跳到 2017 年）。动作页另外多 13 个（K 字步、摇椅步、萨尔萨、洒水器、割草机……），分成「先学这几步、广场舞、派对经典、再上一层、坐着也能跳」。
+  - 六首以前只是几个简单动作轮着跳的歌（Dynamite、Gentleman、Levitating、Waka Waka、Uptown Funk、Can't Stop the Feeling），改成跳它们自己 MV 里的招牌动作（点燃大弓步、傲慢舞、月光、合掌抛手、太烫了、充气人……），主歌配真舞步，沿着歌的段落排。
+  - 脚是按步法表走的：每一拍知道哪只脚踩实、哪只脚轻点，重心、胯、弹动跟着脚走，所以不打滑、不顺拐；每个动作都是右脚先走、跳完右脚又空出来，随便哪两个都接得上；换动作前半拍身体就开始准备，第 1 拍准时到位。手绢和红飘带是真的布，会甩会垂。
+  - 每个动作的字重写：脚和手分开写、老师喊的口诀（走、后、走、点）、容易错在哪和怎么改，中英文。
+  - 六支练习舞各有一身衣服和自己的颜色。
+  - 每首歌自己的动作穿着那首歌的衣服、按那首歌的幅度逐拍重看了一遍，十几个动作的手重新摆（捂脸、搭额头往远看、指自己眼睛再指大家、合掌贴脸、吃饺子……）。规矩：手放在脸上、身上的地方，幅度再大也不推开（`pose.ts` 的 `exaggerate`）；拍手前两只手先并排，再合上（`kit.ts` 的 `meet`），手指不会互相穿。
+  - 摄像头打分修了一个漏洞：站着不动以前在有的歌里也能拿 87%（老师自己动得少的那几拍，站着就算像）。现在四拍里至少要动到老师的两成多才算（`camera/match.ts` 的 `dancing()`）：站着不动 0 到 3%，照着跳还是 99% 到 100%；老师自己停住的那几拍不算。
+  - 新测试 `tests/steps.test.ts`：站着的脚不许滑、手不许跳、第 1 拍手要到位、每个动作的字要齐；`tests/camera.test.ts`：每支舞站着不动不超过 8%。
 
 ## 现在
 
@@ -216,9 +246,19 @@
 
 - 12-12 下午合并上线 #1421（战报卡）、#1434（分两队的 5 处修正）。合并前 159 个测试、song-check、teams-check、timing-check 都过。上线后查过：正式站的手机页里有战报卡的代码（二维码地址在）；打开一个不存在的房间，手机上写「找不到这个房间」，下面「自己开一局一起跳」链到 `/g/dance-along?from=qr`；没有报错。
 - 12-12 晚上合并上线 #1461（新年五首）。合并前 162 个测试、类型检查、构建都过；17 个新动作在动作页上逐拍截图看过（挡住脸的手改低了）；本地开房间，手机选歌页五首排最前、写「新年舞」，没有报错。上线后查过：正式站的手机选歌页同样五首排最前，动作页的吃饺子能画出来，没有报错。歌在电视上真放要在家里的浏览器（云上 YouTube 不给放）。
+- 12-22 合并上线 #1903（电视 3D 舞台、手机新样子）、#1928（一台手机自己跳、入口页）、#1970（举手选下一首、网慢和 Safari 的毛病、头两秒）、#2027（歌单一打开就在、分享图）、#2054（舞台准备时页面不卡）、#2036（主站卡片的分享图）。合并前 204 个测试、八个浏览器检查都过，WebKit 把全部场景放了一遍。上线后查过：从主站卡片「用手机玩」一路走到热身都对；手机网速下歌单 0.7 到 0.8 秒出来（早上是 2.2 秒）；在 Steve 电脑的浏览器里（真显卡，着色器缓存清掉）舞台准备时最长卡 0.2 秒（之前 1.6 秒）；用真 YouTube 跳了 APT. 和恭喜发财的开头，歌和舞同时开始。计数和统计都拦住了没算进去。
+- 12-22 查恭喜发财时发现：开始跳的那一刻，准备好的视频有时会被放掉重新下载，多等 2 秒（手机页先知道要开始，电视页还没知道）。改成电视页自己知道了才放手，`solo-check` 会查。
+- 12-22 晚上合并上线 #2223（两个真人比例的舞蹈老师、不穿模）。上线后查过：正式站的首页、动作页、选歌页都是新老师和新封面，没有报错。
+- 12-22 傍晚合并 #2085（就是上面那条）、#2096：从 `/party` 进来的人，点进 `/party/solo` 以后来源都记成了「站内」；现在入口页先记下来（微信、打字进来的都对了）。
 
 ## 还剩什么
 
+- 下一步（12-22 想的，按值不值得排，做哪个看 Steve）：
+  1. 真机跳一遍：一台手机自己跳（立稳、退后 2 到 3 米、举手）、电视上三五个人。这是唯一云端查不了的。
+  2. 过年推：五首新年舞和入口页都现成，跟着路线图的春节冲刺（1-18 到 2-06）发小红书和微信群，链接用 `changle.ca/party/solo?from=xhs`、`?from=wx`，最好配一段真人跳的 10 秒视频。小红书笔记写好了：项目文档 `claude/xiaohongshu-drafts-2026-12.md` 第 8 篇（元旦后发一次，过年前换封面再发一次），5 张图 12-22 发在这个对话里。1-10 第一次看数据时在后台「数据」里看：`one`（一台设备自己跳）和 `tv` 哪个多、`again` 和 `share` 有多少，再决定往哪边加。
+  3. 和老师同框的短视频：左边是你、右边是老师，跳完一键发。最能带人来，但要录几秒画面（只在手机里），现在页面上写着「不录也不上传」，要 Steve 点头。
+  4. 一台设备两个人一起跳（电脑、平板最合适）：姿势模型本来就一次看两个人，要给第二个人自己的判拍。
+  5. 更多歌（每首先量拍子）、困难模式（A3）。
 - 另外 5 首原版舞（APT.、爱你、最炫民族风、科目三、Macarena）的一步一步文字写好了（第二个 PR）。动作本身还没照视频抽帧细看：科目三的歌视频是一张图（DJ 版），最炫民族风是唱片公司的音频，都没有舞，要另找教学视频看（YouTube 上能嵌入的）；爱你的 MV 副歌是一排女生手拉手跳，不是正面的舞。
 - 换上的 8 首要 Steve 真跳一遍看：Cha-Cha Slide 的口令位置是排出来的（误差大概一拍），哪句老师早了或晚了告诉我是第几句；Watch Me 后面几个舞（stanky leg 到 duff）是照常见跳法做的；海草舞的视频是转载，哪天没了要换；极乐净土是简化版，要更像原版就再细抽帧。
 - 真机测试（要 Steve）：Mac 或 iPad 投到 Apple TV，iPhone 扫码。
@@ -239,17 +279,32 @@
 
 ## 交给别的对话
 
+- 给 平台 · 首页与上线（2026-12-22）：带问号的短地址（`/eat?from=wx`、`/go?fbclid=…`、`/party?from=xhs`，八个独立应用都一样）原来开到网站首页，应用打不开：Cloudflare 只把不带问号的 `/eat` 交给应用。到此一游的对话下午交给你们的就是这件，一起跳要发帖，等不及先改了：`site/public/_redirects` 里八行（`/eat /eat/ 302`，问号后面的跟着走），`tests/routes.test.ts` 会查，新开的独立应用也要加一行（HANDOFF.md 写了）。你们不用再做。
+- 给 平台 · 首页与上线（2026-12-22）：Cloudflare 一次只发布一个 Worker，每次合并十来个 Worker 全排一遍，后来的合并又把前面没轮到的顶掉；一起跳排在最后，12-22 下午合并完等了 50 分钟才上线。每个 Worker 设「只在自己的文件夹和共用文件（`site/worker/guard.ts`、`site/scripts/headers.mjs`、`package-lock.json`）变了才发布」（Settings → Build → Build watch paths）就不用排了。这是 Cloudflare 设置，要先问 Steve。
+- 给 平台 · 首页与上线（2026-12-22，#1949）：你们那个 PR 和 #1970、#1970 之后的这个都改了 `games/party-server/scripts/build.mjs` 和 `src/client/join.ts`，合并 main 时会冲突。`build.mjs` 里请留住 `LOOK` 那两处（只在 `LOOK=1` 时给页面加一个脚本，给 Safari 截图用），`_headers` 用你们的 `pageHeaders`。`solo.html` 里有一小段定语言的脚本，要算进 `script-src` 的 hash（你们是照页面内容算的，应该自动就有）。`/party/solo` 里嵌着 `/party/join?solo`，`frame-ancestors` 要留 `'self'`，`Permissions-Policy` 不要挡 `camera`、`screen-wake-lock`、`web-share`。
+- 给 平台 · 首页与上线（2026-12-22）：年夜饭页 `/cny`（`site/src/season/cnyText.ts` 的 `dinnerGames`）里没有一起跳，可它有五首新年舞（恭喜发财、好运来、拜新年、欢乐中国年、Celebration），一台手机就能跳，适合全家。加不加、放第几个你们定（现在 6 个正好两排）。
 - 给 平台 · 首页与上线（2026-12-22）：一起跳现在一台手机就能玩。`site/src/games/registry.ts` 里它的 `stage` 加了一行 `phone`（和抓紧了一样的写法），所以手机上卡片的第一个按钮是「用手机玩」，去 `/party/solo`。卡片上那句「跟着电视一起跳，手机听拍子」可以改成也说到没有电视，要改你们改。
 
 - 给 平台 · 房间与联机（2026-12-10，Steve 要的）：动了你们两个文件各几行。`site/src/party/stage/link.ts` 的 `StageLink` 多了可选的 `watchGoes`；`NetStage.tsx` 里只看的座位（`watch`）在 `link.watchGoes` 为真、不是只用手机的房间、这个房间码还没去过舞台（`wentTo(id, code, true)`）时，直接 `markWent` 再去 `link.stageUrl`，和电视一样；去过了回到桌子还是原来那张卡片和按钮。只有一起跳开了（`dance/link.ts`），抓紧了没变。不合适就改回去，告诉这个对话。
 - 给 平台 · 房间与联机（2026-11-26，#809）：#654 交过来的三件都做好上线了。`?table=` 留在地址里；手机和舞台页顶上有「回到桌子 / Back to the table」（手机回 /t/桌号；舞台页回打开它的那页：电视 /tv/桌号，只看的手机 /t/桌号）；房间结束 1.5 秒后写好 `sessionStorage["dance.over"]`（舞台页也写 `dance.over.tv`）再回去；`GET /party/api/rooms/CODE` → `{ exists, phase }` 有了，`site/src/party/dance/link.ts` 照 `hidePhase` 接上了 `dancePhase`。不用再做什么；只是 `site/src/party/stage/link.ts` 第 94 行注释「Neither game sets it yet」现在不对了（一起跳会写），那是你们的文件，下次顺手改。
 - 平台 · 首页与上线：一起跳卡片（`site/src/home/GameSheet.tsx` 里 `g.stage` 那一段）的字按 Steve 11-11 说的改：第一个按钮「电视或电脑当舞台 / A TV or computer is the stage」改成「这台手机/电脑投屏电视 / Mirror this phone or computer to the TV」，小字改成「投到电视上当舞台，这台不参与游玩；大家用自己的手机跳 / It's the stage on the TV, not a player; everyone dances with their own phone」；点开以后的说明改成「把这台手机或电脑投屏到电视（iPhone、iPad、Mac 用 AirPlay），手机横过来，再点下面的按钮。电视上会出二维码，大家用自己的手机扫码加入。/ Mirror this phone or computer to the TV (AirPlay from an iPhone, iPad or Mac), turn a phone sideways, then tap the button below. A QR code comes up on the TV; everyone scans it with their own phone.」，按钮「就用这台设备当舞台」改成「开始当舞台 / Start the stage」。舞台页自己会处理横屏（这边已经做了），卡片只改字。
 - 游戏 · 打碟：知会一下，不用做什么。一起跳也用 YouTube 在电视上放歌（自己的 `games/party-server/src/client/tube.ts`，照打碟的规矩：一直露着、不下载、Safari 先点一下视频）。它跳舞要对准拍子，所以每 4 毫秒读一次视频的时钟，取最早的那个，误差几毫秒；打碟想更准可以参考。一起跳的 3D 老师是代码画的（`src/client/coach/`），打碟想换掉机器人也可以引。一起跳没有和打碟共用底座：打碟的「跟着跳」是主站里的另一套（10 个动作，每拍看手的加速度够不够 2.5 m/s²）；一起跳是 20 个动作、party-base 的打分。以后打碟想用一起跳的动作库或打分，`games/dance/` 和 `games/party-base/src/scoring.ts` 都是纯 TypeScript，可以直接引。一起跳接传感器（A2）时会参考打碟的 `site/src/party/dj/phone/DancePad.tsx`（iPhone 授权、去掉重力）。
+- 来自 抓紧了（2026-12-22）：没有的文件回 404 却让手机记一年。改好了（12-22 晚上，`fileOf`），不用再做。
 
 ## 最近的改动
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-12-23 一起跳: real dance steps, learned from how they're taught; six more songs danced as their videos dance them; standing still scores nothing（这个 PR）
+- 2026-12-22 一起跳: two dance teachers, dressed for each song, and nothing goes through anything（#2223）
+- 2026-12-22 一起跳: a visit that starts at /party keeps where it came from（#2096）
+- 2026-12-22 一起跳: the video held ready is the one that plays（#2085）
+- 2026-12-22 一起跳: the stage gets ready without holding the page up（#2054）
+- 2026-12-22 一起跳: a picture of its own when a link to it is shared（#2036、#2027）
+- 2026-12-22 一起跳: one phone by itself opens straight to its songs（#2027）
+- 2026-12-22 一起跳: nobody walks back to the phone (one hand up: the next song), stars on the covers, sound on a silenced iPhone, sleeves that turn with the body（#1970）
+- 2026-12-22 一起跳: one phone is enough (/party/solo), and a start page with the two ways to dance（#1928）
+- 2026-12-22 一起跳: the TV is one 3D stage with everyone's dancer on it, the phone a glow stick（#1903）
 - 2026-12-12 一起跳: five New Year songs with dances made from their words（#1461，两个提交：歌和动作；豆包审过后的修改）
 - 2026-12-12 一起跳: the team battle after Codex's review (five fixes)（#1434）
 - 2026-12-12 Dance Along C10 · Share result cards and start again from expired links（#1421，Codex，我加了一个提交）
@@ -329,3 +384,6 @@
 - 2026-12-10 Steve 发了三张截图：只看的 iPad 上那张「一起跳有自己的舞台」卡片不要了；手机选了歌以后「先学再跳、直接跳、开始」要弹出来，不要滑到最下面；「我在」去掉。做了：只看的座位直接进舞台（见「交给别的对话」）；选歌弹出底部的一张（`join.ts` 的 `danceSheet`，两个大按钮各自直接开始，「换一首」或返回键关掉），原来最下面的「开始：歌名」和两个模式按钮拿掉；「我在」按钮拿掉（服务器还认 `here`，旧页面发了也没事）。摄像头、体感打不开时的提示里还写着「点大按钮跳」，一起改成开体感或开摄像头。五个浏览器检查都过（timing-check 去掉了「我在」那一步），弹出的那张在 iPhone 大小的浏览器里截图看过。
 - 2026-12-12 Steve 说「继续做」，电脑开着，随意用别的模型。写了 Codex 卡 C9（分两队的纯逻辑，#1371），在 Codex 网页里跑，它开了 #1374，审过合并；自己做了房间、电视、手机（#1392），修了 1280×720 电视的教练栏和结算。#1392 请 Codex 审时它的额度用完了，改请 Gemini 读服务器那部分，按它的意见改了两处。见「定过的事」。
 - 2026-12-12 下午 Steve 说 Codex、DeepSeek 恢复了，WorkBuddy、豆包多用，名单外的先问，Antigravity 最后才用。照路线图做了战报卡（Codex 卡 C10，#1416 卡、#1421 代码）和 Codex 审查后的 5 处修正（#1434）；豆包找了春节和跨年的歌，在 YouTube 上核对了官方来源，等 Steve 挑。见「定过的事」。
+- 2026-12-22 首页对话：游戏卡片「看图就会」的三张换成一起跳自己的舞台（电视和手机都行、老师和大家、五颗星），三句话也照现在的玩法改了。舞台的底图用 `scripts/share.cjs` 拍（加了 `SIZE` 和 `WORDS=0` 两个设置，原来的用法不变），拼成卡片的是 `site/scripts/art/dance_how.py`，怎么跑写在文件开头。
+- 2026-12-21 到 22 Steve 说用最新的模型完整扫描、迭代大升级，「你见过世面的最惊艳的产品」。做了电视 3D 舞台、手机新样子、一台手机自己跳、入口页（#1903 到 #2096），见「定过的事」和「现在」。还等他说要不要的四样：和老师同框的短视频；Cloudflare 加 www 的 DNS 记录；每个 Worker 只在自己的文件夹变了才发布；删 5 个没人用的旧文件。
+- 2026-12-22 晚上 Steve 说「人物模型做的不够精致，会出现逻辑错误，手和身体会互相穿梭，并且教学上也可以更细节。深度去优化。舞蹈内容去网上学真实的舞蹈。这个既要让大家嗨起来还能教会 0 基础舞者跳舞」。分三步：老师重做、不穿模（#2223）；真的舞步（这个 PR）；教学拆成先看、只练脚、只练手、慢慢合、跟上音乐，老师开口教（下一个 PR）。

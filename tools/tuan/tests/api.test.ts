@@ -13,7 +13,7 @@ import { INVITE_GIFTS_MAX } from "../src/engine/invite";
 import type { CustomerNote } from "../src/engine/customers";
 import type { Issue } from "../src/engine/issue";
 import { env } from "cloudflare:workers";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type MinePage, type GiftsPage, type Moved, type MyHome, type MyOfferDoc, type DeskPage, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type ShopGoods, type ShopPage, type HelpfulState, type InviteCard, type CustomersPage, type PublicQuestion, type QuestionsPage, type BulkMoved, type StepsPage, type HelpersPage, type PaymentsPage, type ReportPage } from "../src/api";
 import testShopAddress from "../migrations/0003_test_shop_address.sql";
 import agreementFile from "../migrations/0060_order_agreement.sql";
@@ -26,16 +26,20 @@ import { orderLimits, takeOrder, ORDERS_PER_PHONE } from "../src/engine/order";
 import { vancouverDay, vancouverTime } from "../src/engine/time";
 import { networkOf, sha256 } from "../src/server/gate";
 import { sendSummaries } from "../src/server/notify";
-import { actPass, announceArrival, askReviews, tellArrived, pushKeys, remindOpens, remindSlots, tellGifts, tellKeepers, tellShopKeepers } from "../src/server/push";
+import { actPass, announceArrival, askReviews, askVisits, tellArrived, pushKeys, remindOpens, remindSlots, tellGifts, tellKeepers, tellShopKeepers } from "../src/server/push";
 import { slotText, clockOf, momentText } from "../src/engine/slots";
 import { statements } from "../src/server/schema";
 import type { Notice } from "../src/server/mail";
 import { whoKey } from "../src/server/who";
 import worker from "../src/server/worker";
 import { SESSION } from "./accounts";
+import { sameAsCounted, talliesHold } from "./holds";
 import { offerDoc } from "./sample";
 
 let nth = 0;
+// (whatever the tests did, what is kept is what counting again gives: T104)
+afterAll(talliesHold);
+
 let network = "";
 beforeEach(() => {
   network = `203.0.113.${++nth}`;
@@ -59,7 +63,9 @@ async function call<T>(method: "GET" | "POST" | "PUT", path: string, sent: Sent 
   if (sent.body !== undefined) headers.set("content-type", sent.type ?? "application/json");
   const body = sent.body === undefined ? undefined : typeof sent.body === "string" ? sent.body : JSON.stringify(sent.body);
   const res = await worker.fetch(new Request(`https://changle.ca/tuan/api${path}`, { method, headers, body }), env);
-  return { status: res.status, data: (await res.json()) as T, headers: res.headers };
+  const data = (await res.json()) as T;
+  if (method === "GET") sameAsCounted(path, sent.session, data);
+  return { status: res.status, data, headers: res.headers };
 }
 const get = <T>(path: string, sent?: Sent) => call<T>("GET", path, sent);
 const post = <T>(path: string, body: unknown, sent: Sent = {}) => call<T>("POST", path, { ...sent, body });
@@ -124,6 +130,14 @@ describe("T46 · owner tasks", () => {
   it("refuses a merchant and rejects a broken cursor", async () => {
     expect(said(await get("/owner/tasks", { session: SESSION.leader }))).toBe("403 forbidden");
     expect(said(await tasks("?cursor=oops"))).toBe("400 bad");
+  });
+
+  it("the owner on a phone his key hasn't opened is nobody special, and told so", async () => {
+    expect(said(await get("/owner/tasks", { session: SESSION.ownerLocked }))).toBe("403 forbidden");
+    expect(said(await post("/admin/shops", { slug: "locked-out" }, { session: SESSION.ownerLocked }))).toBe("403 forbidden");
+    const home = (await get<import("../src/api").MyHome>("/my", { session: SESSION.ownerLocked })).data;
+    expect(home.me).toMatchObject({ owner: false, locked: true });
+    expect((await get<import("../src/api").MyHome>("/my", { session: SESSION.owner })).data.me).not.toHaveProperty("locked");
   });
 
   it("finds old work beyond 50 shops and 30 offers, without buyer details or gaps at ties", async () => {
@@ -963,7 +977,7 @@ describe("changing a group buy", () => {
     await place(at, [["土鸡蛋", 1000]], { phone: "604-555-0177", how: "delivery", pickupId: undefined, ruleId: at.rule("列治文"), address: "8888 No. 3 Rd" });
     const doc = (await docOf(at)).data;
     // (its kind too, and what it charges where it charges anything: 税, T73)
-    expect(doc.shop).toEqual({ slug: at.slug, name: "大米团（测试）", kind: "leader" });
+    expect(doc.shop).toEqual({ slug: at.slug, name: "大米团（测试）", kind: "leader", status: "live" });
     expect(doc.offer).toMatchObject({ id: at.id, status: "open", title: "本周大米团 · 周五到货", roster: "names" });
     expect(doc.items.map((i) => [i.name, i.used, i.sold])).toEqual([["五常大米 10kg", true, 2000], ["东北珍珠米 15lb", false, 0], ["黄小米 2lb", false, 0], ["土鸡蛋 30 枚", true, 1000], ["手切羊肉片", false, 0]]);
     expect(doc.items[0]).toMatchObject({ id: at.item("五常大米"), section: "米面", detail: "当季新米", price: 3800, unit: "bag", step: 1000, least: 1000, stock: 40_000, perBuyer: null });
@@ -2082,8 +2096,8 @@ describe("顾客名单", () => {
     const first = (await list()).data;
     expect({ total: first.total, again: first.again }).toEqual({ total: 2, again: 1 });
     expect(first.customers).toEqual([
-      { key: "6045550151", name: "王小美", phone: "6045550151", wechat: "wang-ayi", orders: 2, spent: came(a1) + came(a2), first: a1.createdAt, last: a2.createdAt, brought: 1, coupons: 0, note: "", tags: [] },
-      { key: "6045550152", name: "李雷", phone: "6045550152", wechat: "", orders: 1, spent: came(b1), first: b1.createdAt, last: b1.createdAt, brought: 0, coupons: 0, note: "", tags: [] },
+      { key: "6045550151", name: "王小美", phone: "6045550151", wechat: "wang-ayi", orders: 2, visits: 0, made: 0, coming: false, spent: came(a1) + came(a2), first: a1.createdAt, last: a2.createdAt, brought: 1, coupons: 0, note: "", tags: [] },
+      { key: "6045550152", name: "李雷", phone: "6045550152", wechat: "", orders: 1, visits: 0, made: 0, coming: false, spent: came(b1), first: b1.createdAt, last: b1.createdAt, brought: 0, coupons: 0, note: "", tags: [] },
     ]);
     // a coupon to the ones picked: only the shop's own customers get one
     const send = (phones: unknown) => post<GiftsPage>(`/my/shops/${at.slug}/gifts`, { who: "picked", phones, off: 500, min: 0, days: 7, note: "" }, { session: SESSION.leader });
@@ -3420,12 +3434,61 @@ describe("T44 · one quote and one document revision", () => {
 
 describe("the pages", () => {
   /** A page as a phone asks for it: its status, its text, its headers. */
-  async function open(path: string, method = "GET") {
-    const res = await worker.fetch(new Request(`https://changle.ca${path}`, { method, headers: { "cf-connecting-ip": network } }), env);
+  async function open(path: string, method = "GET", cookie = "") {
+    const res = await worker.fetch(new Request(`https://changle.ca${path}`, { method, headers: { "cf-connecting-ip": network, ...(cookie && { cookie }) } }), env);
     return { status: res.status, html: await res.text(), headers: res.headers };
   }
   const titleOf = (html: string) => /<title>([^<]*)<\/title>/.exec(html)?.[1];
   const cardOf = (html: string) => /<meta property="og:title" content="([^"]*)"/.exec(html)?.[1];
+
+  it("brings the opened page's own script and styles, and no other page's (T93)", async () => {
+    const at = await start();
+    const opened = { "/tuan/": "home", [`/tuan/t/${at.id}`]: "offer", [`/tuan/t/${at.id}?go=checkout`]: "offer", "/tuan/o/k7m2pq": "order", [`/tuan/s/${at.slug}`]: "shop", "/tuan/me": "me", "/tuan/cart": "me", "/tuan/b/K7M2PQ": "book", "/tuan/q/K7M2PQ": "line", "/tuan/c/K7M2PQ": "custom", "/tuan/sell": "sell", "/tuan/privacy": "privacy", "/tuan/nothing/here": "" };
+    for (const [path, name] of Object.entries(opened)) {
+      const { html } = await open(path);
+      const marked = [...html.matchAll(/<(link|script)[^>]* data-for="([^"]*)"[^>]*>/g)];
+      expect([path, [...new Set(marked.map((one) => one[2]))]]).toEqual([path, [name]]);
+      // (a script of its own, before the app's: it's there by the time the app draws)
+      const scripts = [...html.matchAll(/<script type="module"([^>]*) src="([^"]+)"/g)].map((one) => /data-for="(\w+)"/.exec(one[1])?.[1] ?? "app");
+      expect([path, scripts]).toEqual([path, name ? [name, "app"] : ["app"]]);
+      // where the larger sheets are, for the pages after it
+      expect(html).toMatch(/<meta name="usual-styles" content="\/tuan\/assets\/usual-[A-Z0-9]+\.css" \/>/);
+      expect(html).toMatch(/<meta name="other-styles" content="\/tuan\/assets\/other-[A-Z0-9]+\.css" \/>/);
+    }
+    // a merchant's the same (T107), with what every one of them says; all of them wear one stylesheet
+    for (const [path, name] of Object.entries({ "/tuan/my": "home", "/tuan/my/orders": "list", "/tuan/my/apply": "apply", [`/tuan/my/t/${at.id}`]: "orders", [`/tuan/my/s/${at.slug}/bookings`]: "bookings" })) {
+      const { html } = await open(path);
+      expect([path, [...new Set([...html.matchAll(/ data-for="([^"]*)"/g)].map((one) => one[1]))]]).toEqual([path, [name]]);
+      expect([path, [...html.matchAll(/<script type="module"([^>]*) src="([^"]+)"/g)].map((one) => /data-for="(\w+)"/.exec(one[1])?.[1] ?? "")]).toEqual([path, ["", name, ""]]);
+      expect(html).not.toContain("usual-styles");
+    }
+  });
+
+  it("holds the first frame of a page the phone says it has, and of no other (翻页不闪白, T107)", async () => {
+    const at = await start();
+    const held = (html: string) => [...html.matchAll(/<script type="module"[^>]*>/g)].map((one) => one[0].includes('blocking="render"'));
+    const build = async (path: string) => /<meta name="build" content="([bm][A-Z0-9]{8})"/.exec((await open(path)).html)![1];
+    const [b, m] = [await build("/tuan/"), await build("/tuan/my")];
+    const shop = `/tuan/s/${at.slug}`;
+    // a phone that says nothing, says it of an older version, or of another page: its opening screen is better
+    for (const cookie of ["", "tuan-has=bAAAAAAAA.home.shop", `tuan-has=${b}.home`, `tuan-has=${m}.shop`, `tuan-has=${b}.shop<script>`, `x-tuan-has=${b}.shop`]) {
+      const { html } = await open(shop, "GET", cookie);
+      expect([cookie, held(html)]).toEqual([cookie, [false, false]]);
+      expect(html).toMatch(/<link rel="stylesheet" data-for="shop" href="\/tuan\/assets\/shop-/);
+    }
+    const said = `seen=1; tuan-has=${b}.home.shop.book~${m}.home.bookings; other=2`;
+    const mine = await open(shop, "GET", said);
+    expect(held(mine.html)).toEqual([true, true]);
+    // (in the head, or the browser wouldn't wait; and in the styles the usual pages share, which are there too)
+    expect(mine.html.indexOf('blocking="render"')).toBeLessThan(mine.html.indexOf("</head>"));
+    expect(mine.html).toMatch(/<link rel="stylesheet" data-for="" href="\/tuan\/assets\/usual-[A-Z0-9]+\.css" \/>/);
+    expect((await open("/tuan/b/K7M2PQ", "GET", said)).html).toMatch(/<link rel="stylesheet" data-for="book" href="\/tuan\/assets\/book-/);
+    expect(held((await open("/tuan/my", "GET", said)).html)).toEqual([true, true, true]);
+    expect(held((await open(`/tuan/my/s/${at.slug}/bookings`, "GET", said)).html)).toEqual([true, true, true]);
+    expect(held((await open("/tuan/my/orders", "GET", said)).html)).toEqual([false, false, false]);
+    // an answer that isn't a page is left alone
+    expect((await open("/tuan/api/home", "GET", said)).html).not.toContain("blocking");
+  });
 
   it("is one file for home, a group buy, an order and a shop: never kept, nothing foreign runs on it, no search engine lists any but home and a shop that's shown", async () => {
     const at = await start();
@@ -3434,9 +3497,11 @@ describe("the pages", () => {
       expect([path, res.status]).toEqual([path, 200]);
       expect(res.headers.get("content-type")).toMatch(/^text\/html/);
       expect(res.html).toContain('<div id="app"></div>');
-      expect(res.html).toMatch(/<script type="module" src="\/tuan\/assets\/app-[A-Z0-9]+\.js" blocking="render"><\/script>/);
+      expect(res.html).toMatch(/<script type="module" src="\/tuan\/assets\/app-[A-Z0-9]+\.js"><\/script>/);
       expect(res.html).toMatch(/<link rel="modulepreload" href="\/tuan\/assets\/chunk-[A-Z0-9]+\.js" \/>/);
-      expect(res.html).toMatch(/<link rel="stylesheet" href="\/tuan\/assets\/app-[A-Z0-9]+\.css" \/>/);
+      // (a merchant's pages have all the styles; a buyer's, one sheet: this page's own)
+      expect(res.html.match(/<link rel="stylesheet"/g)).toHaveLength(1);
+      expect(res.html).toMatch(path.startsWith("/tuan/my") ? /<link rel="stylesheet" href="\/tuan\/assets\/app-[A-Z0-9]+\.css" \/>/ : /<link rel="stylesheet" data-for="(home|offer|order|shop)" href="\/tuan\/assets\/\1-[A-Z0-9]+\.css" \/>/);
       expect(res.headers.get("cache-control")).toBe("no-store");
       expect([path, res.headers.get("x-robots-tag")]).toEqual([path, path === "/tuan/" || path === `/tuan/s/${at.slug}` ? null : "noindex, nofollow"]);
       expect(res.headers.get("referrer-policy")).toBe("same-origin");
@@ -3448,6 +3513,9 @@ describe("the pages", () => {
       expect(csp).toContain("connect-src 'self' https://cloudflareinsights.com https://rooms.changle.ca;");
       expect(csp).not.toContain("unsafe");
     }
+    // 装修店铺 on a computer has the shop's own page beside it (T97): that one may be framed, by our own site alone
+    const framedBy = async (path: string) => /frame-ancestors ([^;]+)/.exec((await open(path)).headers.get("content-security-policy") ?? "")?.[1];
+    expect(await Promise.all([`/tuan/s/${at.slug}?mirror`, "/tuan/?mirror", `/tuan/t/${at.id}?mirror`, `/tuan/my/s/${at.slug}?mirror`].map(framedBy))).toEqual(["'self'", "'none'", "'none'", "'none'"]);
     // home is at /tuan/: /tuan, and the preview it was before it went on the site's Tools tab, lead there
     for (const path of ["/tuan", "/tuan/preview", "/tuan/preview/"]) {
       const res = await open(path);
@@ -3500,6 +3568,19 @@ describe("the pages", () => {
     expect(map).toContain("<loc>https://changle.ca/tuan/sell</loc>");
     // (only /tuan/sell: nothing under it)
     expect((await open("/tuan/sell/more")).status).toBe(404);
+  });
+
+  it("台球厅的页 (T94): listed the same way, with its own title, line and picture", async () => {
+    const hall = await open("/tuan/hall");
+    expect([hall.status, hall.headers.get("x-robots-tag")]).toEqual([200, null]);
+    expect(cardOf(hall.html)).toBe("台球厅、KTV、美甲的预约和开台 Bookings for halls, karaoke and salons · 温村好物 Van Finds");
+    expect(/<meta property="og:image" content="([^"]*)"/.exec(hall.html)?.[1]).toBe("https://changle.ca/tuan/share/hall.jpg");
+    expect(/<meta name="description" content="([^"]*)"/.exec(hall.html)?.[1]).toMatch(/^客人在手机上看空位.*不抽成。People see what/);
+    expect(/<link rel="canonical" href="([^"]*)"/.exec(hall.html)?.[1]).toBe("https://changle.ca/tuan/hall");
+    const picture = await env.ASSETS.fetch(new Request("https://changle.ca/tuan/share/hall.jpg"));
+    expect([picture.status, picture.headers.get("content-type")]).toEqual([200, "image/jpeg"]);
+    expect(await (await worker.fetch(new Request("https://changle.ca/tuan/sitemap.xml"), env)).text()).toContain("<loc>https://changle.ca/tuan/hall</loc>");
+    expect((await open("/tuan/hall/more")).status).toBe(404);
   });
 
   it("names a group buy's page for the group buy and its shop, as text", async () => {
@@ -3649,10 +3730,12 @@ describe("the pages", () => {
     expect(titleOf(shopPage.html)).toBe("大米团（测试） · 温村好物 Van Finds");
     expect((await open("/tuan/s/no-such-shop")).status).toBe(404);
     expect((await open("/tuan/s/Not%20A%20Shop")).status).toBe(404);
-    // changing a group buy, starting one, what a shop says about itself and its customers are the same page again
+    // changing a group buy, starting one, what a shop says about itself and its customers are the same page again, each
+    // with its own script (T107)
+    const bare = (html: string) => html.replace(/<(?:link|script)[^>]* data-for="[^"]*"[^>]*>(?:<\/script>)?/g, "").split("\n").filter((line) => line.trim()).join("\n");
     for (const path of [`/tuan/my/t/${at.id}/edit`, "/tuan/my/t/zzzz9999/edit", `/tuan/my/new/${at.slug}`, "/tuan/my/new/no-such-shop", `/tuan/my/s/${at.slug}`, "/tuan/my/s/no-such-shop", `/tuan/my/s/${at.slug}/customers`]) {
       const res = await open(path);
-      expect([path, res.status, res.html === real.html]).toEqual([path, 200, true]);
+      expect([path, res.status, bare(res.html) === bare(real.html)]).toEqual([path, 200, true]);
     }
     for (const path of [`/tuan/my/t/${at.id}/orders`, "/tuan/my/new", "/tuan/my/new/Not%20A%20Shop", `/tuan/my/new/${at.slug}/more`, `/tuan/my/s/${at.slug}/more`]) expect([path, (await open(path)).status]).toEqual([path, 404]);
     // …and the API still wants the sign-in
@@ -4028,6 +4111,14 @@ describe("asking to open a shop", () => {
     expect(await pageOf(`/tuan/t/${made.data.id}`)).toBe(404);
     // the merchant sees it as their own
     expect(said(await get(`/my/offers/${made.data.id}`, { session: SESSION.asker2 }))).toBe("ok");
+    // (T108: its shelf can be filled meanwhile too, once; the editor knows that the shop's still waiting)
+    const shelf = await post<Made>(`/my/shops/${slug}/store`, {}, { session: SESSION.asker2 });
+    expect(shelf.status).toBe(200);
+    expect((await post<Made>(`/my/shops/${slug}/store`, {}, { session: SESSION.asker2 })).data.id).toBe(shelf.data.id);
+    expect((await get<MyOfferDoc>(`/my/offers/${shelf.data.id}/doc`, { session: SESSION.asker2 })).data).toMatchObject({ shop: { status: "pending" }, offer: { kind: "store", status: "draft" } });
+    expect(said(await get(`/offers/${shelf.data.id}`))).toBe("404 notfound");
+    // (T109: what it said of being paid and reached counts among its first steps)
+    expect(mine.shops[0].tells).toEqual({ pay: true, reach: true });
 
     // the owner: a mail with the shop's name and who asked (what it says stays behind the sign-in), and the asking at the top of their home
     const told = await mails();
@@ -4705,6 +4796,23 @@ describe("手机推送", () => {
     expect(to(answered, shop.endpoint)).toHaveLength(0);
   });
 
+  it("商家的话 (T103): a buyer who reads English is told of their order with the shop's and the group buy's names in English", async () => {
+    const at = await start();
+    const { offer, shop } = (await get<OfferPage>(`/offers/${at.id}`)).data;
+    const { id: shopId } = (await env.DB.prepare("SELECT id FROM shops WHERE slug = ?").bind(at.slug).first<{ id: string }>())!;
+    for (const [src, said] of [[shop.name, "Rice Club"], [offer.title, "This week's rice"]]) await env.DB.prepare("INSERT INTO words (shop_id, src, said, kind, at) VALUES (?, ?, ?, 'title', 1)").bind(shopId, src, said).run();
+    const [english, chinese] = [await phone("english"), await phone("chinese")];
+    const first = (await place(at, [["五常大米", 1000]], { phone: "604-555-0147" })).data.order;
+    for (const [who, lang] of [[english, "en"], [chinese, "zh"]] as const) expect(said(await post(`/orders/${first.code}/push`, { do: "on", sub: who.sub, lang }, { tail: "0147" }))).toBe("ok");
+    await pushed();
+    expect(said(await move(first.code, { do: "paid", on: true }))).toBe("ok");
+    const paid = await pushed();
+    expect((await english.read(to(paid, english.endpoint)[0])).b).toBe("Rice Club · This week's rice");
+    expect((await chinese.read(to(paid, chinese.endpoint)[0])).b).toBe(`${shop.name} · ${offer.title}`);
+    // (the other shops here have the same name: theirs is said as it's written again)
+    await env.DB.prepare("DELETE FROM words WHERE shop_id = ?").bind(shopId).run();
+  });
+
   it("评价提醒: an order in its buyer's hands three hours with no review is asked about once, on the phones that follow it; not sooner, not long after, not one reviewed or cancelled", async () => {
     const at = await start();
     const asked = await phone("review");
@@ -4734,6 +4842,29 @@ describe("手机推送", () => {
     expect((await look()).map((one) => one.u)).toEqual([`/tuan/o/${soon}?review=1`]);
     const marks = await env.DB.prepare(`SELECT code, review_told FROM orders WHERE code IN (?, ?, ?, ?)`).bind(due, soon, long, reviewed).all<{ code: string; review_told: number | null }>();
     expect(Object.fromEntries(marks.results.map((row) => [row.code, row.review_told !== null]))).toEqual({ [due]: true, [soon]: true, [long]: false, [reviewed]: false });
+  });
+
+  it("评价提醒 of a visit (T100): the phones that follow a booking that's over are asked once, as many as a run has left", async () => {
+    const at = await start();
+    const asked = await phone("visited");
+    const { id } = (await env.DB.prepare("SELECT id FROM shops WHERE slug = ?").bind(at.slug).first<{ id: string }>())!;
+    const over = async (code: string) => {
+      const then = Date.now() - 4 * 3_600_000;
+      await env.DB.prepare("INSERT INTO bookings (code, shop_id, client_key, kind, what, place, at, end_at, name, phone, phone_key, status, source, here_at, done_at, created_at, updated_at) VALUES (?1, ?2, ?1, 'pool', '中式八球', 1, ?3, ?3, '王小明', '6045550166', '6045550166', 'done', 'online', ?3, ?3, ?3, ?3)").bind(code, id, then).run();
+      expect((await post<PushState>(`/bookings/${code}/push`, { do: "on", sub: asked.sub, lang: "zh" }, { tail: "0166" })).data).toEqual({ on: true });
+      return code;
+    };
+    const [first, second] = [await over("VSTAAA"), await over("VSTBBB")];
+    await pushed();
+    const look = async (most: number) => {
+      await askVisits(env, Date.now(), most);
+      return Promise.all(to(await pushed(), asked.endpoint).map(asked.read));
+    };
+    expect(await look(0)).toEqual([]);
+    expect(await look(1)).toEqual([{ t: "这次来得怎么样？", b: "大米团（测试） · 中式八球 · 点一下写评价", u: expect.stringMatching(/^\/tuan\/b\/VST(AAA|BBB)\?review=1$/), g: expect.stringMatching(/^review-b:VST/) }]);
+    expect(await look(5)).toHaveLength(1);
+    expect(await look(5)).toEqual([]);
+    await env.DB.prepare("DELETE FROM bookings WHERE code IN (?, ?)").bind(first, second).run();
   });
 
   it("拼单: a friend's order from an order's link tells the phones that asked of that order, at once; its own number's doesn't", async () => {
@@ -5085,6 +5216,21 @@ describe("手机推送", () => {
     expect((await read(at.id)).status).toBe(404);
     expect((await read((await start()).id)).status).toBe(404);
     expect((await read("zzzz9999")).status).toBe(404);
+  });
+
+  it("加到日历 (T110): when something's to be picked up at a shop, with the address of that shop's own place", async () => {
+    const at = await start({ points: [{ name: "本拿比", address: "123 Example St, Burnaby", hours: "" }] });
+    const other = await start();
+    const { points } = await page(at);
+    const read = async (query: string, slug = at.slug) => worker.fetch(new Request(`https://changle.ca/tuan/api/shops/${slug}/pickup.ics?${query}`, { headers: { "cf-connecting-ip": network } }), env);
+    const from = Math.ceil(Date.now() / HOUR) * HOUR + DAY;
+    const file = await read(`at=${from}&end=${from + HOUR}&how=pickup&point=${points[0].id}`);
+    expect([file.status, file.headers.get("content-type")]).toEqual([200, "text/calendar; charset=utf-8"]);
+    expect((await file.text()).replace(/\r\n /g, "")).toContain("LOCATION:123 Example St\\, Burnaby");
+    // (another shop's place isn't this one's; a day; and nothing that isn't a time)
+    expect(await (await read(`at=${from}&end=${from + HOUR}&point=${points[0].id}`, other.slug)).text()).not.toContain("LOCATION");
+    expect(await (await read(`day=${new Date(from).toISOString().slice(0, 10)}&lang=en`)).text()).toContain("SUMMARY:Pick up · ");
+    for (const query of ["", "at=1&end=2", `at=${from}&end=${from}`, "day=2020-01-01", "day=soon"]) expect((await read(query)).status, query).toBe(404);
   });
 
   it("上新提醒: a kept shop's group buy put up ahead is said as coming, with when it opens; its news says so too", async () => {
@@ -5925,6 +6071,19 @@ describe("T53 · merchant retries and concurrent edits", () => {
       shop: { tagline: "新鲜松塔", about: "每周六出炉" }, listed: false, notice,
     });
     expect((await post<MyShopPage>(path, { ...old, changed: ["notice"], notice: null }, leader)).data.notice).toBeNull();
+  });
+
+  it("T109 · 怎么收款、怎么找你: only those two are saved from their own sheet, and 今天 knows once they're there", async () => {
+    const { slug } = await start();
+    const path = `/my/shops/${slug}`;
+    const mine = async () => (await get<MyHome>("/my", leader)).data.shops.find((one) => one.slug === slug)!.tells;
+    await post(path, { changed: ["contact", "pay", "pays", "about", "look.instagram"], contact: "", pay: "", pays: { ways: [], email: "", cardFee: 0, tax: { gst: true, gstNo: "123456789RT0001", pst: false, pstNo: "", tips: true } }, about: "每周六出炉", look: { instagram: "" } }, leader);
+    expect(await mine()).toEqual({ pay: false, reach: false });
+    // (as src/client/ui/TellSheet.tsx sends it: the taxes said before go along, the rest isn't in it)
+    const { pays } = (await get<MyShopPage>(path, leader)).data.shop;
+    const saved = await post<MyShopPage>(path, { changed: ["pays", "look.wechat", "look.phone"], pays: { ...pays, ways: ["etransfer", "cash"], email: "bakery@example.com" }, look: { wechat: "bakery-test", phone: "" } }, leader);
+    expect(saved.data.shop).toMatchObject({ about: "每周六出炉", pays: { ways: ["cash", "etransfer"], email: "bakery@example.com", tax: { gst: true, tips: true } }, look: { wechat: "bakery-test" } });
+    expect(await mine()).toEqual({ pay: true, reach: true });
   });
 
   it("M06 · two simultaneous edits to separate parts of the shop layout both stick", async () => {

@@ -2,7 +2,7 @@
 
 The room server and pages of 一起跳 · Dance Along. It wires the shared base in `games/party-base`
 (types, clock sync, calibration, scoring, the room state machine: pure functions, read its
-`CONTRACTS.md`) and the move library in `games/dance` (20 moves, 6 dances, and `session-flow.ts`,
+`CONTRACTS.md`) and the move library in `games/dance` (35 real steps, 6 dances, and `session-flow.ts`,
 which lays a dance out beat by beat) to a Cloudflare Worker, one Durable Object per room, and its
 pages: the TV's 3D stage, the phones, one phone by itself, the moves to practise. The plan is `docs/dance-along.md`; the brief (what's done, what's next) is
 `docs/briefs/dance.md`. (打碟 · DJ Booth was planned on this base too; it was built in the site
@@ -81,9 +81,11 @@ instead, `site/src/party/dj/`.)
   where the player's moves from half a beat before it to a quarter after best line up with the
   coach's (poses, and how each part moves: the same way as the coach's, and at least a share as
   much, so standing still or a shaky picture isn't dancing; weighted to the parts the move is
-  about), and if
+  about, those held away from just standing too), and if
   alike enough (`ALIKE`: 0.55 easy, 0.62 medium, 0.7 hard; guesses to tune with real dancers) the
-  beat was danced then, else not. It tells the page's judge beat by beat (`BeatJudge.decide` in
+  beat was danced then, else not. Whoever hasn't done a fifth of the coach's moving over the last four
+  beats isn't dancing, however alike they stand (`dancing()`; where the coach holds still, nobody has
+  to move): standing still is 0 to 3% in every dance (`tests/camera.test.ts`). It tells the page's judge beat by beat (`BeatJudge.decide` in
   `src/shared/taps.ts`), which settles each beat a little later for it (`lagMs`), and from there all
   is as with the motion sensor: the verdicts, the bars, the TV's floor, the results. The phone shows
   像老师 N% while a dance plays. In WeChat the camera may not open: the page says to open it in
@@ -103,12 +105,30 @@ instead, `site/src/party/dj/`.)
   whose song, what the coach does, the beat, the players, how much of each side the words take) it
   puts everyone in their place (`places.ts`: the coach in the middle of what the words leave free,
   the players at both wings, one class on the right in a lesson, a line at the bow) and moves the
-  camera. `dancer.ts` is a body: one model for the coach and all sixteen players
-  (`assets/dancer/dancer.gz`, 0.45 MB, modelled and rigged by `art/` in Blender; `pack.ts` reads
-  it), faces drawn on the head, clothes and hats per song (`dress.ts`, `print.ts`), arms and legs
-  reaching the coach's poses by IK (`bones.ts`), its glowing hand the one to follow. `troupe.ts` is
-  the players: each one's 团子 in their colour, moving as hard as their phone does. `stickers.ts`
-  photographs the coach's own poses for the card of moves.
+  camera. The coach is one of two teachers, 小乐 and 小常, whoever the song suits (`outfits.ts`: which
+  suit, its colours, hair, eyes), each suit a file of its own (`assets/coach/<suit>.gz`, 0.3 to 0.45
+  MB, made by `art/coach/`; `suit.ts` reads it), fetched when a song wants it and kept while the next
+  few play (`wardrobe.ts`). `teacher.ts` is what they're made of (skin, hair that shines along its
+  locks, cloth, satin, denim, knit, metal; `face.ts` draws the face), `body.ts` the skeleton that takes
+  a pose, `fingers.ts` and `hands.ts` the hands, `solve.ts` what keeps hands, arms and legs out of
+  each other, the head and the body (below). The glowing hand is the one to follow. The players are
+  one lighter model (`dancer.ts`, `bones.ts`, `dress.ts`; `assets/dancer/dancer.gz`, 0.45 MB, from
+  `art/` in Blender; `pack.ts` reads it), their arms kept out of their big heads by the same solver.
+  `troupe.ts` is the players: each one's 团子 in their colour, moving as hard as their phone does.
+  `stickers.ts` photographs the coach's own poses for the card of moves.
+- **Nothing goes through anything** (`solve.ts`): a move says where the wrists and feet should be; every
+  frame the arms look for the nearest way to do it with the elbow turned aside, then the hand moved
+  out, then the wrist bent along what it touches, against capsules of the trunk, the head (and its
+  hat), the legs, a skirt and the other arm; palms that clap meet skin to skin, a hand laid on a hip
+  lies on it, crossed feet go one in front of the other. It starts afresh from the pose each time, so
+  the same moment always looks the same. `tests/touch.test.ts` dances every move of every song in
+  that song's own clothes, an eighth of a beat at a time: nothing more than 2 cm into anything, no
+  arm that jumps, and the clap's palms together. A new move that fails it says where: give crossed
+  hands different depths, or say which way the fingers point (`hand()`, `clapAt()` in `coach/kit.ts`).
+  It starts without holding the page up (`Show.warm`): every shader it will ever want, a firework's and
+  the lanterns' too, is started on before the first picture and waited for while the page goes on
+  (`World.prime`; `scripts/shaders-check.cjs` checks that none is made later), and the light everything
+  shines with comes worked out (`assets/dancer/env.gz`, 52 KB, `scripts/env.cjs`).
   It watches its own speed and leaves things out when a TV is slow (`Show.pace`: the mirror first,
   then the glow, then sharpness); a device without a graphics chip gets the words, the move card's
   drawings and the list of results on a plain neon background (`goFlat` in `screen.ts`). `?gl=any`
@@ -198,10 +218,21 @@ instead, `site/src/party/dj/`.)
   Android's Chrome goes full screen and sideways with the setup's tap). It's never a player.
   Sounds for the room (`synth.ts`): a pop for a hit (a note higher for each in a row), bells every 8
   beats of the floor's streak, a boom with the fireworks, a fanfare for the results.
-- **How the coach moves** (`src/client/coach/`): each move of the library is a loop of key frames on
-  the beat (`moves.ts`: hands and feet as positions, the way a teacher says it; `pose.ts`: the pose,
-  blending, the bounce on every beat; `style.ts`: faces and clothes per song), read by the
-  stage's dancer and by the camera mode's judge (`sizes.ts`). It's everyone's mirror:
+- **How the coach moves** (`src/client/coach/`). Since 2026-12-22 the library is real steps, as a
+  beginners' class, a party and a square (广场舞) dance them (where each was looked up:
+  `docs/dance-along.md`). A step is written as a step sheet has it, which foot comes down on which
+  count, where, with the weight or without (`basics.ts`: `R(0, "step", 0.25), L(1, "touch", 0.08)`),
+  and `footwork.ts` makes the rest follow: the weight goes over the standing foot, the hips and
+  the bounce with it, a foot swings round the other leg and never through it. What the arms do is key
+  frames over that (`pose.ts`). `hits.ts` has six songs' own moves and the arms-only ones,
+  `moves.ts` a few more; the older songs' are key frames all through (`songmoves.ts`,
+  `partymoves.ts`, `newyearmoves.ts`). Every move starts with the right foot free and gives it back
+  free, so any runs into any other: `flow.ts` sets off for the next one a little before the change, and
+  a foot that's standing stays where it stands till its next step (`tests/steps.test.ts`: no foot slides,
+  no hand jumps, the hands are there on count 1). `style.ts`: faces and how big, per song (a hand laid on the
+  face or the body stays where it's laid, `exaggerate` in `pose.ts`);
+  `holds.ts`: the handkerchiefs and ribbons (`stage/cloth.ts` moves the cloth). The stage's teachers
+  and the camera mode's judge (`sizes.ts`) read the same poses. It's everyone's mirror:
   what it does on the screen's left, the players do on their left. (`crowd.ts` draws the
   flat fallback's small dancers and the move card's figures there; `rig.ts`, `stage.ts`, `lights.ts`
   and `replay.ts` are the coach of before 2026-12-22, no longer built into any page.)
@@ -210,7 +241,7 @@ instead, `site/src/party/dj/`.)
   the chords are played, drum patterns) and played on the beat by `src/client/synth.ts`'s Web Audio
   instruments (no audio files): 广场初体验 a 笛子 over a plucked 古筝-like arpeggio, 坐着也能嗨 a
   whistled hook with electric piano and hand claps, 秧歌扭起来 a 唢呐 over a 笙 drone with the 锣鼓
-  (大鼓, 镲, 大锣, 小锣), 流行踏步派对 disco house, 广场摇摆串烧 big 广场舞 dance-pop, 全身节拍挑战
+  (大鼓, 镲, 大锣, 小锣), 流行踏步派对 disco house, 广场摇摆串烧 big 广场舞 dance-pop, 派对舞步时光机
   EDM. Gentle in the warm-up and cool-down, lighter in the teaching, everything in the dance (a
   fill, a crash, a riser every 4th 8-count; a harmony on the second time round); bells where a
   move starts, in the tune's key. A dance without a tune (the checks' test dance) gets a plain
@@ -219,8 +250,8 @@ instead, `site/src/party/dj/`.)
   every tune).
 - **Songs** (`src/shared/songs.ts`): famous songs played on the TV from YouTube's own player
   (`src/client/tube.ts`: in sight in the top left corner, never covered, never downloaded; the
-  same rules as 打碟's player). Fourteen are danced to their own famous dance, laid along the song
-  (`Song.dance`, `aligned`): 江南Style's horse dance, Macarena, 科目三, 最炫民族风, 爱你, APT., the
+  same rules as 打碟's player). Each has its dance laid along the song (`Song.dance`). Fourteen are
+  danced to their own famous dance: 江南Style's horse dance, Macarena, 科目三, 最炫民族风, 爱你, APT., the
   Cupid Shuffle, the Cha-Cha Slide, Y.M.C.A., Watch Me, the Ketchup Song, Gee, 海草舞; their moves are
   `src/shared/songmoves.ts` (the coach's key frames: `src/client/coach/songmoves.ts` and, for the
   eight added 11-12, `partymoves.ts`), each taught count by count (`src/shared/steps.ts`). A caller's
@@ -229,8 +260,10 @@ instead, `site/src/party/dj/`.)
   江南Style's was worked out from its official video frame by frame (sheets of frames on the beat,
   drawn from the video in a browser): the horse ride and the lasso, "Eh~ Sexy Lady"'s hands-on-hips
   hip shake, the tour bus's disco point, little PSY's groove, the strut across the disco.
-  Their parts were placed from the songs' timed lyrics. The other six are danced with a few of the
-  library's easiest moves, two 8-counts each, round and round (`pattern`). Five New Year songs
+  Their parts were placed from the songs' timed lyrics. Six party anthems without a famous dance
+  (`Song.anthem`: Dynamite, Gentleman, Levitating, Waka Waka, Uptown Funk, Can't Stop the Feeling) do
+  what their own videos do, looked at beat by beat and made simple (`coach/hits.ts`), with real steps
+  between. Five New Year songs
   (12-12: 恭喜发财, 好运来, 拜新年, 欢乐中国年, Celebration; `Song.festive`) have dances made from
   their words, 17 moves of their own that can all be danced sitting down (拱手拜年, 招财进宝, 搓麻将,
   千纸鹤, 敲敲门, 吃饺子, 举杯, 放烟花…; key frames in `src/client/coach/newyearmoves.ts`), sharing a
@@ -258,9 +291,11 @@ instead, `site/src/party/dj/`.)
   dance is over the video fades out over 2.5 s and stops (`Tube.fadeOut`), so the song never plays
   on without the coach. YouTube refusing the video (`songFailed`): back to the lobby, and the phones
   say why. No 这一段再来 in a song.
-- **`/party/moves`** (`src/client/moves.tsx`): every move danced by the coach on the TV's own stage,
-  song by song and the practice dances', at its own tempo or slowed down, with a click track and what
-  to do on each count: to learn at home before a party. `?move=<id>` picks one, `?still=<beat>` stops
+- **`/party/moves`** (`src/client/moves.tsx`): every move danced by the coach on the TV's own stage:
+  48 real steps in groups (`STEP_SHELVES`: what to learn first, the square's, the party's, the next
+  level, in a chair) and each song's own, at its own tempo or slowed down, with a click track, what
+  to do on each count, what a teacher calls (口诀) and the usual mistake (`src/shared/realsteps.ts`: the
+  feet and the hands apart): to learn at home before a party. `?move=<id>` picks one, `?still=<beat>` stops
   it there; `window.coachShow(id, beat)` is for photographing it.
 - **`/party/join`**, a phone: `src/client/join.ts` is its clockwork (the clock, the sensors, the beats,
   what's true now as one `PhoneView`), `src/client/phone/` what it looks like (`ui.tsx`, `bits.tsx`,
@@ -282,22 +317,33 @@ instead, `site/src/party/dj/`.)
   nothing, and joins that room as its only player and host, so a dance is judged, scored and drawn
   exactly as it is with a TV. The two talk directly only for what a room can't do (`window.partySolo`):
   a tap on the phone's page turning the stage's sound on, the next song's video got ready, how much of
-  the screen the phone's page takes. What it shows is `src/client/phone/solo.tsx`:
+  the screen the phone's page takes. **What opens first**: `solo.html` draws the page before any script
+  (`.boot`: the ring of light, the songs' sheet waiting, with the measures of the real ones, in the
+  phone's language); the phone's page is in the same HTML, so its songs are up without waiting for the
+  stage's script or for a room (a song tapped by then starts once there's a room); the stage, heavy to
+  make, comes after them, around the same ring. What it shows is `src/client/phone/solo.tsx`:
   the songs under the coach showing them off (a tap on the stage picks the one it's showing); getting
   ready, with the camera: the phone stood up, its player far enough back to be seen head to toe (said
   out loud too, by the browser's own voice, as they're across the room), **both hands over the head for
-  0.9 s to start** (`raised` in `camera/sense.ts`), so nobody runs back from the phone; a bar while it
-  plays, with what the camera sees; the results, where both hands up again (1.5 s, from 5 s in: people
-  cheer first) dance it once more. Without a camera, or by choice, they follow along unscored. An iPhone
-  or Safari asks for one tap on the first song's video, before the player steps back. The camera rests
-  30 s after nobody needs it.
+  0.9 s to start** (`raised` in `camera/body.ts`), so nobody runs back from the phone; a bar while it
+  plays, with what the camera sees; the results, where nobody has to walk over either: said out loud, how
+  it went and the two signs for what's next, **both hands up for the same dance again, one hand
+  (`oneUp`) for the next song**, which starts by itself (1.5 s, from 5 s in: people cheer first; arms
+  really up, as hands resting on the head aren't; the same two are big buttons for a tap). Without a camera, or by choice, they follow along unscored. An iPhone
+  or Safari asks for one tap on the first song's video, before the player steps back. The camera's files
+  (17 MB, about 9 over the line) start coming when a song is tapped, and the page says how far along they
+  are; the camera rests 30 s after nobody needs it. A practice dance's minute of winding down is cut
+  short after 9 s: its player can't reach 看结果 from there.
   Upright (`src/client/tv/solo.css`): the video across the top (never under 200 px, nothing over it: the
   frame is only a bar while a song plays), the move and what's next under it, the coach head to toe in
   what's left (`Moment.heights`, measured from the page), the bar. On its side it's laid out as the TV.
 - **`/party`** (`src/client/start.tsx`): on this device by itself, or on the TV with everyone; whichever
   this device is better at comes first.
-- **The pictures** are the stage's own dancer, photographed: `node scripts/covers.cjs [ids…]` (software
-  3D in Chromium, a few minutes) draws `assets/covers/<song>.webp` and the 16 players' portraits,
+- **The stars each song has had** on this phone are on its cover, kept in its own storage and nowhere
+  else (`phone/best.ts`); the results say 新纪录 when they beat it, and one phone by itself counts them
+  all at the top.
+- **The pictures** are the stage's own dancers, photographed: `node scripts/covers.cjs [ids…]` (software
+  3D in Chromium, half a minute) draws `assets/covers/<song>.webp` and the 16 players' portraits,
   `assets/people/<look>.webp` (face), `-a` (waving), `-b` (cheering), from `art/covers.ts`. Add a song:
   give it its two lobby moves and its cover pose in `src/shared/signature.ts`, then draw its cover.
 - **Our own counter** (`src/client/track.ts`, grow-C1): the TV counts a dance started (`start`, later
@@ -380,8 +426,17 @@ the tally kept in the lobby, turning it off, and no page errors. About a minute.
 `scripts/solo-check.cjs` (the same Worker) dances on one phone by itself with a pretend YouTube player and
 a pretend camera. Checked: one player, the host; it waits for the sign, and both hands up start the
 song; the video in sight, 200 px high or more, with nothing of ours over it; a word and the stars for the
-beats; a player like the coach scores; both hands up again after the results; Safari's one tap on the
-video asked for before the first song; no page errors. About a minute and a half.
+beats; a player like the coach scores; after the results both hands up dance it again, and one hand
+starts the next song, the one offered; the kept stars on the covers; a slow network (the sign given early
+counts), a next song that won't play here (another one), a room that takes its time (the songs are up
+all the same), no YouTube at all (it says so); Safari's one tap on the video asked for before the first
+song, with its player still by the phone; no page errors. About three minutes.
+
+`scripts/shaders-check.cjs` (no Worker: `npm run build` first) draws the stage through every scene, in
+software, with everything it has and with the least: no shader is made after the first picture.
+
+`scripts/share.cjs` draws the picture a shared link shows (`assets/share.jpg`, every page's `og:image`)
+with the TV's own stage (`art/share.ts`): run it again after a costume, the dancer or the stage changes.
 
 `scripts/camera-check.cjs` (the same Worker) dances the short test dance in the camera mode: Ann's
 and Bob's cameras are pretend ones (no camera, no model: `partyDebug.camera`), Ann dancing the
@@ -392,15 +447,28 @@ most 35%, Cat's camera sees head to toe, the TV (1920×1080) draws Ann and Bob f
 with a word over Ann, the results' highlight is Ann's (played back), Ann's five stars lit, no page errors. Screenshots of the phones in the folder
 given. About a minute.
 
-`scripts/ios-look.mjs` plays a short dance in Apple's own Safari, an iPad simulator as the TV and an
-iPhone simulator as the host's phone, and photographs each step. It needs a Mac: put the label
-`party-look` on a pull request and GitHub runs it (`.github/workflows/party-look.yml`); the pictures are
-the run's artifact.
+`scripts/ios-look.mjs` plays a short dance in Apple's own Safari, the Mac's as the TV and an iPhone
+simulator as the host's phone, then as one phone by itself, and photographs each step (that last one is
+filmed too). It needs a Mac: put the label `party-look` on a pull request and GitHub runs it
+(`.github/workflows/party-look.yml`); the pictures are the run's artifact. Nobody can tap a simulator
+from a script, so pages built with `LOOK=1` play themselves (`scripts/ios-look-page.js`: a scene a
+visit). On anything but a Mac the same scenes play in Playwright's WebKit (`npx playwright install
+webkit`), Safari's engine without the iPhone around it: two minutes, where the queue for GitHub's Macs can
+be an hour.
 
-The dancer's model is made by code: `art/` (Blender as a Python package: `pip install bpy numpy pillow scikit-image`,
-Python 3.11). `python art/pack.py` models, rigs, dresses and packs the whole of it into
-`assets/dancer/dancer.gz` in about 6 minutes; run it only after changing something in `art/`, then
-redraw the pictures (`node scripts/covers.cjs`).
+Everybody's models are made by code, in Python 3.11 (`pip install bpy numpy pillow scikit-image numba`).
+
+* **The teachers** (`art/coach/`): shapes written as distances (`figure.py` the two of them, `hand.py`,
+  `hair.py` lock by lock, `clothes.py`, `hats.py`, `shoes.py`), turned into a mesh, simplified
+  (`thin.mjs`: `npm install --no-save meshoptimizer` here first), settled back on the shape, given their light in
+  the folds, hung on 64 bones (`rig.py`) and packed (`suit.py`). `art/coach/all.sh [suits…]` makes
+  them, two at a time, about half a minute each (`PYTHON=` for the Python to use); `build.py` lists
+  who wears what. A new song: a suit there is, in other colours, in `src/client/stage/outfits.ts`, or
+  a new one in `build.py`.
+* **The players** (`art/*.py`, Blender): `python art/pack.py` models, rigs, dresses and packs them all
+  into `assets/dancer/dancer.gz` in about 6 minutes.
+
+After either, `npm test`, then redraw the pictures (`node scripts/covers.cjs`, `node scripts/share.cjs`).
 
 ## Live
 

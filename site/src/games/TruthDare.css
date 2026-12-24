@@ -115,6 +115,139 @@
   opacity: 0;
   transition-duration: var(--dur-exit);
 }
+/* the card just played, still lying there: at the end of the same line (TruthShot) */
+.td-lastcard {
+  grid-row: 3;
+  z-index: 1;
+  justify-self: end;
+  align-self: end;
+  display: grid;
+  place-items: center;
+  width: var(--tap-crowded);
+  height: var(--tap-crowded);
+  margin-right: var(--gutter);
+  padding: 0;
+  background: none;
+  transition: opacity var(--dur-emphasis) var(--ease-out);
+}
+.td-lastcard > span {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 46px;
+  border-radius: var(--r-small);
+  background:
+    radial-gradient(130% 90% at 12% 0%, color-mix(in oklab, var(--color-paper) 48%, transparent), transparent 58%),
+    var(--k);
+  box-shadow:
+    inset 0 0 0 1.5px color-mix(in oklab, var(--color-paper) 55%, transparent),
+    0 var(--space-1) var(--space-3) color-mix(in oklab, var(--k) 45%, transparent);
+  color: var(--night);
+  transform: rotate(8deg);
+  transition: transform var(--dur-enter) var(--ease-out);
+  animation: td-lastcard var(--dur-emphasis) var(--ease-pop) 180ms both;
+}
+.td-lastcard:active > span {
+  transform: rotate(8deg) scale(0.92);
+}
+.td-lastcard svg {
+  width: 20px;
+  height: 20px;
+}
+.td:has(> .td-lastcard) > .td-setup {
+  margin-right: calc(var(--gutter) + var(--tap-crowded) + var(--space-2));
+}
+.td[data-up] .td-lastcard {
+  opacity: 0;
+  pointer-events: none;
+}
+@keyframes td-lastcard {
+  from {
+    opacity: 0;
+    transform: translateX(60px) rotate(34deg) scale(0.7);
+  }
+}
+/* ...and the sheet with its picture: as large as the sheet has room for beside its head, its foot and the two answers */
+.td-shot {
+  --rest: calc(366px + var(--safe-top) + var(--safe-bottom));
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+}
+.td-shot > .set-item {
+  width: 100%;
+}
+/* (the two answers say what they're about) */
+.td-shot .set-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.td-shot .set-note {
+  text-align: center;
+}
+.td-shot-frame {
+  display: grid;
+  place-items: center;
+  width: min(100%, max(126px, (100vh - var(--rest)) * 0.75));
+  width: min(100%, max(126px, (100dvh - var(--rest)) * 0.75));
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border-radius: var(--r-panel);
+  background: color-mix(in oklab, var(--k) 12%, var(--color-raised));
+  color: var(--color-text-2);
+  text-align: center;
+}
+.td-shot-frame img {
+  display: block;
+  width: 100%;
+  height: auto;
+  /* (the one picture here a long press may save) */
+  -webkit-touch-callout: default;
+  -webkit-user-select: auto;
+  user-select: auto;
+  animation: td-develop 520ms var(--ease-out) both;
+}
+@keyframes td-develop {
+  from {
+    opacity: 0;
+    transform: scale(1.05);
+    filter: brightness(1.8) saturate(0.4);
+  }
+}
+.td-shot .hint {
+  margin: 0;
+}
+.td-shot .is-loud {
+  color: var(--color-text);
+  font-weight: 700;
+}
+.td-shot-foot {
+  display: flex;
+  gap: var(--space-3);
+}
+.td-shot-foot > * {
+  flex: 1 1 0;
+  padding-inline: var(--space-3);
+  white-space: nowrap;
+}
+/* (a short screen: what the picture shows anyway isn't said as well) */
+@media (max-height: 700px) {
+  .td-shot {
+    --rest: calc(302px + var(--safe-top) + var(--safe-bottom));
+  }
+  /* (in WeChat: how to keep it is the one thing it has to say) */
+  .td-shot[data-loud] {
+    --rest: calc(338px + var(--safe-top) + var(--safe-bottom));
+  }
+  .td-shot :is(.hint:not(.is-loud), .set-note) {
+    display: none;
+  }
+}
 /* in the sheet, the heat it's on burns in its own color */
 .td-heat[data-heat="2"] button[aria-pressed="true"] {
   background: var(--gel-coral);
@@ -170,13 +303,14 @@
   --out: 1.05;
   --line: calc(var(--seat) * 0.06 + 22px);
   --side: calc(var(--space-6) + var(--space-1));
+  --hats: calc(var(--seat) * var(--cap, 0));
   --d: min(
     (100cqw - var(--seat) - var(--side)) / (var(--out) * var(--wide, 1)),
     88cqw,
-    (100cqh - var(--seat) - 2 * var(--line)) * 2 / (var(--out) * (1 + var(--low, 1))),
-    (100cqh - var(--seat) / 2 - 1.5 * var(--line)) * 2 / (var(--out) + 1)
+    (100cqh - var(--seat) - var(--hats) - 2 * var(--line)) * 2 / (var(--out) * (1 + var(--low, 1))),
+    (100cqh - var(--seat) / 2 - var(--hats) - 1.5 * var(--line)) * 2 / (var(--out) + 1)
   );
-  --above: calc((var(--d) * var(--out) + var(--seat)) / 2 + var(--line));
+  --above: calc((var(--d) * var(--out) + var(--seat)) / 2 + var(--hats) + var(--line));
   --below: max(var(--d) / 2 + var(--line) / 2, (var(--d) * var(--out) * var(--low, 1) + var(--seat)) / 2 + var(--line));
   position: relative;
   top: calc((var(--above) - var(--below)) / 2);
@@ -314,7 +448,7 @@
 }
 .td-seat[data-up] .td-seat-name {
   top: auto;
-  bottom: calc(100% + 1px);
+  bottom: calc(100% * (1 + var(--hat, 0)) + 1px);
 }
 .td-table[data-many] .td-seat-name {
   font-size: var(--text-xs);
@@ -366,7 +500,7 @@
 /* (their name stays clear of the finger) */
 .td-table[data-seating] .td-seat[data-held] .td-seat-name {
   top: auto;
-  bottom: calc(100% + 1px);
+  bottom: calc(100% * (1 + var(--hat, 0)) + 1px);
   transform: translateX(-50%);
 }
 /* (in place of the settings line, and as tall: the table must not move) */
@@ -500,6 +634,18 @@
   max-width: none;
   height: 142.86%;
   opacity: 0;
+}
+/* what they wear: the lobby's own picture (art/v1/guest) of the same toy, which stands a little lower in it */
+.dp-hat {
+  position: absolute;
+  top: -38.9%;
+  left: -21.2%;
+  width: 142.86%;
+  max-width: none;
+  height: 142.86%;
+}
+.td-doll[data-shades] :is(.dp-look, .dp-wide, .dp-glad, .dp-ouch, .dp-shut) {
+  visibility: hidden;
 }
 .td-doll[data-body] .dp-flat {
   display: none;
@@ -879,6 +1025,18 @@
   width: var(--text-md);
   height: var(--text-md);
 }
+/* the card as a picture: its name goes first where the card's head is full */
+.td-keep:last-child:not(:first-child) {
+  margin-left: 0;
+}
+.td-corner:has(> :nth-child(3)) .td-keep {
+  width: var(--tap);
+  justify-content: center;
+  padding: 0;
+}
+.td-corner:has(> :nth-child(3)) .td-keep > span {
+  display: none;
+}
 .td-face .kind-tag {
   display: inline-flex;
   align-items: center;
@@ -928,6 +1086,51 @@
   line-height: 1.24;
   overflow-wrap: break-word;
   text-wrap: balance;
+}
+/* whom it means by 左边的人: their face, looking out of a tag of its own, and who they are */
+.td-whom {
+  --who: calc(var(--tap) + var(--space-1));
+  display: flex;
+  align-items: center;
+  align-self: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  min-height: var(--tap);
+  /* (a hat reaches out of it) */
+  margin: var(--space-3) 0 0;
+  padding: 0 var(--space-4) 0 var(--space-3);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--night) 12%, transparent);
+  font-size: var(--text-lg);
+  font-weight: 900;
+  line-height: 1.2;
+}
+/* (two of them, two names) */
+.td-whom:has(.td-whom-faces > :nth-child(2)) {
+  --who: var(--tap);
+  font-size: var(--text-md);
+}
+/* (it's whoever holds this phone) */
+.td-whom[data-me] {
+  background: var(--night);
+  color: var(--moon);
+}
+.td-whom-faces {
+  display: inline-flex;
+  flex: none;
+  /* (they stand on its lower edge) */
+  margin-top: calc(var(--space-2) * -1);
+}
+.td-whom-faces > span {
+  width: var(--who);
+  height: var(--who);
+}
+.td-whom-faces > span + span {
+  margin-left: calc(var(--space-1) * -1);
+}
+.td-whom-faces .avatar {
+  width: 100% !important;
+  height: 100% !important;
 }
 .td-note {
   position: relative;
@@ -1034,6 +1237,15 @@
   .td-face {
     gap: var(--space-1);
     padding-block: var(--space-2) var(--space-3);
+  }
+  .td-whom {
+    --who: var(--space-8);
+    min-height: var(--space-8);
+    margin-top: 0;
+    font-size: var(--text-md);
+  }
+  .td-whom-faces {
+    margin-top: 0;
   }
   .td-note {
     padding: var(--space-1) var(--space-2);
@@ -1460,6 +1672,17 @@
   display: grid;
   gap: var(--space-3);
 }
+/* (the AI's half is the members') */
+.own-members {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.own-members svg {
+  width: 1em;
+  height: 1em;
+  color: var(--gel-amber);
+}
 .own-lead,
 .own-count {
   margin: 0;
@@ -1531,7 +1754,7 @@
 }
 
 /* 这桌的人: who came, who left, their names, their limits, their seats */
-.people {
+.td-people {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
@@ -1885,6 +2108,27 @@ span.people-name {
     grid-area: 3 / 2;
     margin-inline: 0;
   }
+  .td-lastcard {
+    grid-area: 3 / 2;
+    margin: 0;
+  }
+  .td:has(> .td-lastcard) > .td-setup {
+    margin-right: calc(var(--tap-crowded) + var(--space-2));
+  }
+  /* (the picture beside the two answers) */
+  .td-shot {
+    --rest: calc(236px + var(--safe-top) + var(--safe-bottom));
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--space-6);
+  }
+  .td-shot-frame {
+    grid-row: 1 / span 2;
+    width: max(100px, (100dvh - var(--rest)) * 0.75);
+  }
+  .td-shot > .set-item > .set-note {
+    display: block;
+  }
   .td-dock {
     grid-area: 4 / 2;
     flex-direction: column-reverse;
@@ -1988,14 +2232,15 @@ span.people-name {
   .td-glass .td-drawn {
     transition: opacity var(--dur-emphasis) var(--ease-out);
   }
-  /* everyone sits down, one just after the other (and whoever comes later, on their own) */
-  .td-seat {
+  /* everyone sits down, one just after the other (and whoever comes later, on their own); once: a
+     change of seats moves them on the page too, which would start it again */
+  .td-seat:not(.is-sat) {
     animation: td-sit 420ms var(--ease-pop) calc(var(--i, 0) * 240ms / var(--n, 1)) backwards;
   }
   .td-seat[data-face="near"] .td-doll {
     animation: td-shiver 160ms linear infinite;
   }
-  .td-table[data-seating] .td-seat:not([data-held]) .td-doll {
+  .td-table[data-seating] .td-seat:not([data-held], [data-own]) .td-doll {
     animation: td-wiggle 260ms ease-in-out calc(var(--i) * -90ms) infinite alternate;
   }
   .td-seat[data-face="laugh"] .td-seat-face {

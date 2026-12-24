@@ -15,7 +15,11 @@ export interface Api {
   has(pid: string): boolean;
   /** Seated (playing or just watching) and with the app open right now. */
   online(pid: string): boolean;
+  /** What they are called at this table: "" once they have left (the rooms server knows; a one-phone stand-in needn't). */
+  name?(pid: string): string;
   isHost(pid: string): boolean;
+  /** A seat's name, for a line that has to say it (a card about someone at the table). In a room only. */
+  nameOf?(pid: string): string;
   /** Signed in with one of the site owner's accounts (only the rooms server knows; false elsewhere). */
   isOwner(pid: string): boolean;
   /** local runs only: a new year's midnight on any day (Host.anyDay) */
@@ -25,7 +29,7 @@ export interface Api {
   /** The id before `before` in seat order. */
   prev(before: string, among?: string[]): string;
   /** `say`: what to do instead of drinking, when the game names it (push-ups, a dare). */
-  penalty(who: string[], kind: PenaltyKind, note?: T, opts?: { buddy?: string; delay?: number; say?: T; times?: number }): void;
+  penalty(who: string[], kind: PenaltyKind, note?: T, opts?: { buddy?: string; delay?: number; say?: T; times?: number; much?: T; glass?: [number, number]; quiet?: boolean }): void;
   fx(fx: Fx, pid?: string, data?: number[]): void;
   /** These players have just won a match of this game (a team, a side, a tie: all of them): tonight's record at the table counts it. */
   won(pids: string[]): void;
@@ -62,10 +66,14 @@ export interface GameDef<S> {
    * True when it changed something (anything else costs nothing: a screen can't be kicked).
    */
   screen?(s: S, sid: string, g: GameAction, api: Api): boolean;
+  /** A big screen's line closed (its page shut, its Wi-Fi gone). */
+  screenGone?(s: S, sid: string, api: Api): void;
   view(s: S, pid: string, api: Api): GameView;
   timer?(s: S, key: string, data: unknown, api: Api): void;
   join?(s: S, pid: string, api: Api): void;
   leave?(s: S, pid: string, api: Api): void;
+  /** The host may put people in other seats now (Action "sit"): nothing going on counts on a place in `ids()`. */
+  reseat?(s: S): boolean;
   /** A seated player's phone dropped off (on: false) or came back (on: true) mid-game. */
   presence?(s: S, pid: string, on: boolean, api: Api): void;
   canStroke?(s: S, pid: string): boolean;

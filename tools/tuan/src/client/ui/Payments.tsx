@@ -12,8 +12,10 @@ import { matchNotices, PASTE_MAX, readNotices, type Match, type Notice } from ".
 import { ApiFail, getMyPayments, moveOrders } from "../api";
 import { t } from "../i18n";
 import { IconCheck, money, Toast, Skeleton, useLang, useTitle } from "./common";
-import { sold, useSoundReady } from "./ding";
+import { useWide } from "./Frame";
+import { sold } from "./ding";
 import { BackLink, useMerchant, onReturn, troubleOf, TroublePanel, type Trouble } from "./My";
+import { useSoundReady } from "./sound";
 
 /** The most codes one bulk move takes (the server's own limit). */
 const BULK_MAX = 200;
@@ -57,6 +59,7 @@ export function Payments({ slug }: { slug: string }) {
   const matched = useRef(new Map<string, CheckedPayment>());
   const [changed, setChanged] = useState<ReadonlyMap<string, string>>(() => new Map());
   const [example, setExample] = useState(false);
+  const wide = useWide();
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   // (just marked: the orders that turned paid, which tick themselves)
@@ -232,21 +235,13 @@ export function Payments({ slug }: { slug: string }) {
   };
 
   return (
-    <div class={chosen.size ? "page page-grouped page-with-dock" : "page page-grouped"}>
+    <div class={chosen.size ? "page page-grouped page-wide page-with-dock" : "page page-grouped page-wide"}>
       <header class="bar">
         <BackLink or={`${BASE}/my/shop`} />
       </header>
       <section class="hero">
-        {/* (the shop's name and the page's, each kept whole when the line breaks: not 阿梅家的饺/子) */}
-        <h1>
-          {page ? (
-            <>
-              <span>{page.name}</span> <span>· {t("reconTitle")}</span>
-            </>
-          ) : (
-            t("reconTitle")
-          )}
-        </h1>
+        {page && <p class="shop-name">{page.name}</p>}
+        <h1>{t("reconTitle")}</h1>
         <p>{t("reconLead")}</p>
       </section>
       {trouble ? (
@@ -254,7 +249,8 @@ export function Payments({ slug }: { slug: string }) {
       ) : !page ? (
         <Skeleton />
       ) : (
-        <>
+        <div class="beside">
+          <div>
           <section class="panel">
             <label class="field">
               <span class="field-label">{t("reconPaste")}</span>
@@ -283,7 +279,7 @@ export function Payments({ slug }: { slug: string }) {
                 </button>
               )}
             </div>
-            {!found && (
+            {!found && !wide && (
               <details class="pay-example" open={example} onToggle={(event) => setExample(event.currentTarget.open)}>
                 <summary>{t("reconExample")}</summary>
                 <p class="hint">{t("reconExampleLine")}</p>
@@ -297,6 +293,16 @@ export function Payments({ slug }: { slug: string }) {
               {t("amountToCheck")} · {t("reconOrderLine", { seq: order.seq, name: order.name, due: money(order.due), title: order.title || t("shopGoods") })}
             </p>
           ))}
+          </div>
+          <div>
+          {/* (beside the paste on a computer, in reach before anything is matched) */}
+          {!found && wide && (
+            <section class="panel pay-example">
+              <h2 class="panel-title">{t("reconExample")}</h2>
+              <p class="hint">{t("reconExampleLine")}</p>
+              <pre>{EXAMPLE}</pre>
+            </section>
+          )}
           {found && counts && (
             <section class="panel" aria-live="polite">
               {found.length === 0 ? (
@@ -329,7 +335,8 @@ export function Payments({ slug }: { slug: string }) {
               )}
             </section>
           )}
-        </>
+          </div>
+        </div>
       )}
       {chosen.size > 0 && (
         <div class="dock">

@@ -1,11 +1,14 @@
 // Where everyone sits: the round table from above, in a box of 390 by 392 with its middle at 0,0.
 // Whoever holds the phone sits nearest them, at the bottom; the others go round clockwise in the
-// order they joined. With few people the table still shows six places, the free ones as stools.
+// order they joined. With few people the table still shows six places, the free ones as stools,
+// unless it's known how many there will be: then it is set for exactly those.
 
 export const VIEW = { w: 390, h: 392 } as const;
 /** The table's edge, and where the turntable's is. */
 export const TABLE_R = 112;
 export const SUSAN_R = 66;
+/** The dish in the middle of it, on its plate. */
+export const DISH_R = 37;
 /** A table is set for at least this many. */
 export const FEWEST = 6;
 
@@ -44,9 +47,9 @@ export const HEAD_R = 21;
 /** The order a small table fills up in: across from each other first. */
 const FILL: readonly number[] = [0, 3, 1, 4, 5, 2];
 
-/** `n` people; `mine`: the first of them is whoever holds the phone, and sits at the bottom. */
-export function seatPlan(n: number, mine = false): SeatPlan {
-  const places = Math.max(FEWEST, n);
+/** `n` people; `mine`: the first of them is whoever holds the phone, and sits at the bottom. `exact`: places for those and no more. */
+export function seatPlan(n: number, mine = false, exact = false): SeatPlan {
+  const places = exact && n >= 2 ? n : Math.max(FEWEST, n);
   const start = mine ? 90 : -90;
   const place = (index: number): Seat => {
     const angle = start + (index * 360) / places;
@@ -60,8 +63,8 @@ export function seatPlan(n: number, mine = false): SeatPlan {
   // the widest a head can be and leave a gap to the next one
   const room = (2 * Math.PI * (TABLE_R + 25)) / places;
   const scale = Math.min(1, round((room - 5) / (HEAD_R * 2) * 100) / 100);
-  const order = n >= FEWEST ? Array.from({ length: n }, (_, i) => i) : FILL.slice(0, n);
-  const free = n >= FEWEST ? [] : FILL.slice(n);
+  const order = n >= places ? Array.from({ length: n }, (_, i) => i) : FILL.slice(0, n);
+  const free = n >= places ? [] : FILL.slice(n);
   return { seats: order.map(place), stools: free.map(place), scale, names: places <= 12 };
 }
 

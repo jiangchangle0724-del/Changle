@@ -38,6 +38,8 @@ export type GameMeta = {
   maxPlayers: number;
   /** stage gel: the color the room turns when this game is up */
   gel: string;
+  /** made for a phone held upright: nobody is told to turn it sideways for a bigger picture (ui/ScreenHints) */
+  upright?: boolean;
   /** built and playable today; the rest show as coming soon */
   ready: boolean;
   /**
@@ -75,7 +77,10 @@ export type GameMeta = {
    * stage gel above stays the game's own light): drink 喝酒局, brain 动脑, body 动身体, online 线上
    */
   category: Exclude<Category, "tool">;
-  /** Explicit all-ages badge. Family mode also keeps other non-drinking games on the board. */
+  /**
+   * Explicit all-ages badge. Family mode also keeps other non-drinking games on the board, and of the
+   * drinking ones those that have an edition for the family (我从来没有's 全家版).
+   */
   family?: true;
   /** how long a round usually takes, in minutes (on its card) */
   minutes: number;
@@ -85,6 +90,8 @@ export type GameMeta = {
   newUntil?: string;
   /** one-phone play needs a different number of names (0: none, the game asks for itself), or works differently */
   solo?: { min: number; hint: T };
+  /** 马上开始's line where people without a name aren't called 1号, 2号… (`{n}`: how many it starts with) */
+  unnamed?: T;
 };
 
 const t = (zh: string, en: string): T => ({ zh, en });
@@ -130,7 +137,7 @@ export const GAMES: GameMeta[] = [
     maxPlayers: 15,
     gel: "#ff8a6b",
     category: "online",
-    minutes: 45,
+    minutes: 40,
     ready: true,
     newUntil: "2026-12-01",
     // (its own page has its own people, computer teams among them: nobody to seat here first)
@@ -145,16 +152,18 @@ export const GAMES: GameMeta[] = [
     maxPlayers: 15,
     gel: "#ff8c42",
     category: "brain",
-    minutes: 15,
+    family: true,
+    minutes: 10,
     ready: true,
     newUntil: "2026-12-01",
-    solo: { min: 3, hint: t("传手机偷偷投票、一起指，或者偷偷问", "Pass it round for secret votes, point together, or play paranoia") },
+    solo: { min: 3, hint: t("数到三一起指，或者传手机悄悄投票", "Point together on three, or pass it round for secret votes") },
   },
   {
     id: "king",
     slug: "kings-game",
     name: t("国王游戏", "King's Game"),
     blurb: t("抽签，国王说了算", "Draw a stick. The king decides."),
+    unnamed: t("先来 {n} 个人，进去能加，一部手机传着玩", "Starts with {n}, add more inside. One phone passed around"),
     minPlayers: 3,
     maxPlayers: 15,
     gel: "#ffb82e",
@@ -168,7 +177,7 @@ export const GAMES: GameMeta[] = [
     family: true,
     slug: "drama-queens",
     name: t("戏精大赏", "Drama Queens"),
-    blurb: t("演一出狗血剧，揪出谁是小三", "Act out a soap opera. Find the culprit."),
+    blurb: t("照着念台词，揪出谁在撒谎", "Read your lines. Find the liar."),
     // one person at a table can play (monologues and readings, the room guessing out loud); one phone passed round takes three
     minPlayers: 1,
     maxPlayers: 15,
@@ -176,14 +185,14 @@ export const GAMES: GameMeta[] = [
     category: "brain",
     minutes: 20,
     ready: true,
-    newUntil: "2026-12-01",
-    solo: { min: 3, hint: t("手机传着看身份牌，演完再传着投票", "Pass it round to read the cards, then again to vote") },
+    newUntil: "2027-01-15",
+    solo: { min: 3, hint: t("手机传着看身份牌，演完全桌一起指", "Pass it round to read the cards, then everyone points") },
   },
   {
     id: "postit",
     family: true,
     slug: "post-it",
-    name: t("额头便利贴", "Post-it Note"),
+    name: t("额头便利贴", "Sticky Note"),
     blurb: t("贴在额头上，猜我是谁", "Stuck to your forehead. Who am I?"),
     minPlayers: 2,
     maxPlayers: 15,
@@ -192,7 +201,8 @@ export const GAMES: GameMeta[] = [
     minutes: 10,
     ready: true,
     newUntil: "2027-01-15",
-    solo: { min: 0, hint: t("举到额头上，大家给提示", "Hold it to your forehead, the room gives clues") },
+    solo: { min: 0, hint: t("举到额头上，大家给提示", "Phone to forehead, the room gives clues") },
+    upright: true,
   },
   {
     id: "limbo",
@@ -211,9 +221,11 @@ export const GAMES: GameMeta[] = [
   },
   {
     id: "prompts",
+    family: true,
     slug: "never-have-i-ever",
     name: t("我从来没有", "Never Have I Ever"),
-    blurb: t("做过的喝，谁最有可能", "Done it? Drink. Plus Most Likely To."),
+    // (a drink for friends, a finger for the family: it says neither)
+    blurb: t("做过的认罚，谁最有可能", "Done it? Pay up. Plus Most Likely To."),
     minPlayers: 2,
     maxPlayers: 15,
     gel: "#4be38f",
@@ -269,7 +281,7 @@ export const GAMES: GameMeta[] = [
     id: "wheel",
     slug: "wheel-of-fate",
     name: t("命运转盘", "Wheel of Fate"),
-    blurb: t("惩罚由转盘定", "The wheel sets the penalty."),
+    blurb: t("转到什么做什么，大家一起写", "Spin it, do it. Everyone fills the wheel."),
     minPlayers: 1,
     maxPlayers: 15,
     gel: "#5b9bff",
@@ -313,15 +325,15 @@ export const GAMES: GameMeta[] = [
     family: true,
     slug: "name-that-tune",
     name: t("猜歌名", "Name That Tune"),
-    blurb: t("几个音就能猜出来吗", "Can you name it in a few notes?"),
-    minPlayers: 2,
+    blurb: t("前奏一响，抢着说歌名", "Name the song before the chorus hits"),
+    minPlayers: 1,
     maxPlayers: 15,
     gel: "#b072ff",
     category: "brain",
     minutes: 15,
     ready: true,
     newUntil: "2026-12-01",
-    solo: { min: 1, hint: t("手机放真歌或旋律，也能当抢答器", "The phone plays real songs or melodies, or becomes the buzzers") },
+    solo: { min: 1, hint: t("手机放桌子中间，听出来就拍自己的团子", "Phone in the middle. Know the song? Slap your dumpling") },
   },
   {
     id: "punchline",
@@ -334,7 +346,8 @@ export const GAMES: GameMeta[] = [
     category: "online",
     minutes: 20,
     ready: true,
-    newUntil: "2026-12-01",
+    newUntil: "2027-01-15",
+    upright: true,
     solo: { min: 3, hint: t("手机传一圈，偷偷写答案", "Pass it round and write in secret") },
   },
   {
@@ -343,12 +356,16 @@ export const GAMES: GameMeta[] = [
     slug: "draw-and-guess",
     name: t("你画我猜", "Draw & Guess"),
     blurb: t("画出来，一分钟内猜", "Draw it, guess it in a minute."),
-    minPlayers: 2,
+    // (one: 画给团子猜, party/draw/Solo.tsx)
+    minPlayers: 1,
     maxPlayers: 15,
     gel: "#ff9cc5",
     category: "brain",
     minutes: 15,
     ready: true,
+    // (made over on Dec 22)
+    newUntil: "2027-01-15",
+    solo: { min: 2, hint: t("手机传着画，大家抢着猜", "Pass the phone to draw. Everyone shouts guesses") },
   },
   {
     id: "dj",
@@ -380,8 +397,9 @@ export const GAMES: GameMeta[] = [
     category: "online",
     minutes: 10,
     ready: true,
-    newUntil: "2026-12-03",
-    solo: { min: 0, hint: t("一台手机：和三个电脑对手练手", "One phone: practise against three computer rivals") },
+    // (made over on Dec 21 and 22: five ways to play, a gauntlet, levels for one)
+    newUntil: "2027-01-04",
+    solo: { min: 0, hint: t("一台手机：闯 32 关，越往后越难", "One phone: 32 levels, harder as you go") },
   },
   // 最后一张: new (2026-11-05), online only, hidden until Steve has played a round. Its name lives in
   // shared/lastcard/name.ts; /g/last-card/play opens a table for it (party/lastcard/Start.tsx)
@@ -407,7 +425,7 @@ export const GAMES: GameMeta[] = [
     family: true,
     slug: "dance-along",
     name: t("一起跳", "Dance Along"),
-    blurb: t("跟着电视一起跳，手机听拍子", "Dance with the TV. Your phone keeps the beat."),
+    blurb: t("跟着老师一起跳，一台手机就行", "Dance with the coach. One phone will do."),
     minPlayers: 1,
     maxPlayers: 15,
     gel: "#8f7bff",

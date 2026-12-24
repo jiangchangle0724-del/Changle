@@ -11,10 +11,12 @@ import type { T } from "../../../i18n";
 import { DANMU, maskDanmu } from "../../dj/danmu";
 import { cueAt, cuePlan, FREE_MS, STEPS, TURN_MS, type CuePlan } from "../../dramaCue";
 import { isDress } from "../../../data/dramaSets";
-import { cleanScene, hasText, IDEA_CHARS, IDEAS_EACH, IDEAS_MOST, MOST_ROLES } from "../../dramaScene";
+import { both, cleanScene, hasText, IDEA_CHARS, IDEAS_EACH, IDEAS_MOST, MOST_ROLES } from "../../dramaScene";
 import type { DramaCard, DramaView, PenaltyKind } from "../../protocol";
 import { clean, intIn, t, type Api, type GameDef } from "../api";
-import { BRIEF_MS, CALL_GAP, CALLS_EACH, SAY_GAP, TOSS_GAP } from "../../dramaTimes";
+import { CLIPS } from "../../../data/dramaClips";
+import { TWIST_S } from "../../../data/dramaTwistTimes";
+import { BRIEF_MS, CALL_GAP, CALLS_EACH, GALA_AFTER_PAY, GALA_NOW, LAST_PAYS, SAY_GAP, STAMP_AFTER, TOSS_GAP } from "../../dramaTimes";
 
 /**
  * 戏精大赏 · Drama Queens. Each round a few players act: in a scene, one of them is secretly the
@@ -95,6 +97,12 @@ type Written = {
   /** 现编一出: written by the AI, from the ideas of these people */
   ideas?: string[];
 };
+/**
+ * A famous scene's original on the big screen, worked from the phones. `n`: the clip, or its spare; `from`, `at`: how
+ * far in it was, and since when it has been going from there; `say`: what the big screen says about it (it wants a tap
+ * first, or it won't play); `left`: what was left of the time to read the cards.
+ */
+type Film = { n: number; paused: boolean; vol: number; from: number; at: number; say: "tap" | "bad" | null; left: number };
 type S = {
   phase: DramaView["phase"];
   mode: Mode;
@@ -103,6 +111,12 @@ type S = {
   pen: Pen;
   /** 旁白: a voice reads each act's premise, the twist, the calls and the awards (on the screen that plays the show) */
   voice: boolean;
+  /** 名场面: each step is read out as the act gets to it (Dec 22; off, the actors read it off the phone) */
+  steps?: boolean;
+  /** 看原片: the original is on, on the big screen (null: it isn't) */
+  film?: Film | null;
+  /** when the act on now was dealt */
+  dealtAt?: number;
   total: number;
   /** how many acts the host picked: three more at the curtain call add to `total`, not to this */
   plan: number;
@@ -120,6 +134,8 @@ type S = {
   wn: number;
   /** 现编一出: on, the ideas waiting (numbered), and while the AI is at it, since when and what it has so far */
   own: boolean;
+  /** what each phone reads, for the writer (each says so while 现编一出 is on) */
+  tongues?: Record<string, "zh" | "en">;
   ideas: { n: number; by: string; text: string }[];
   ideaN: number;
   writing: { at: number; title: T | null; roles: { name: T; dress: string }[]; lines: number; of: number } | null;
@@ -154,6 +170,8 @@ type S = {
   stamp: { ids: string[]; kind: PenaltyKind; note: T; say: T | null; at: number } | null;
   ready: string[];
   endsAt: number;
+  /** 谢幕: when the awards open: once last place has paid, or almost at once with nobody to */
+  galaAt?: number;
   actMs: number;
   twistAt: number;
   twisted: boolean;
@@ -181,6 +199,8 @@ type S = {
   sayN: number;
   /** 谢幕: the night's acts, as they were revealed (the awards and the credits) */
   acts: ActLog[];
+  /** 客厅日报: the number of tonight's next paper, from one of the night's own (null: none yet) */
+  press: number | null;
   result: DramaView["result"];
   scores: Record<string, number>;
   acted: Record<string, number>;
@@ -191,8 +211,8 @@ type S = {
  * The most an act runs (Steve, Nov 12: every scene at least five minutes, a reading at least
  * three); the actors or the host call cut as soon as it's done. A scene, a monologue too: five
  * minutes, six when it's hard, half a minute more for each actor past four. A duel: five. A famous
- * scene: five, half a minute more for each actor past two. A reading: three (the longest piece
- * takes under two out loud).
+ * scene: five, half a minute more for each actor past two. A reading: five too, since it ends by itself
+ * at the last word (Dec 22; the longest piece takes under two minutes out loud, and some like to take their time).
  */
 const ACT_MS: Record<Diff, number> = { starter: 300_000, easy: 300_000, hard: 360_000 };
 /** the scenes' difficulty a table's level leans on (新手 plays the easy ones, with lines) */
@@ -200,8 +220,13 @@ const sceneDiff = (s: S): DramaDiff => (s.diff === "hard" ? "hard" : "easy");
 const PER_ACTOR_MS = 30_000;
 const PK_MS = 300_000;
 const CLASSIC_MS = 300_000;
-const READ_MS = 180_000;
+const READ_MS = 300_000;
 const VOTE_MS = 50_000;
+/** 看原片: the longest sketch is under thirteen minutes; and then a while to read the cards again */
+const FILM_MS = 15 * 60_000;
+const AFTER_FILM_MS = 40_000;
+/** how loud it starts, of 100 (there's room to turn it up) */
+const FILM_VOL = 70;
 /**
  * 台下送花、扔番茄、飘弹幕 (how often: dramaTimes.ts): one person's roses (or tomatoes) at one actor count
  * TOSS_COUNTS times an act; more still fly. The act keeps its latest SAY_KEEP lines.
@@ -557,10 +582,27 @@ function newRound(s: S, api: Api) {
   }
   for (const pid of s.cast) s.acted[pid] = (s.acted[pid] ?? 0) + 1;
   s.phase = "brief";
+  s.dealtAt = api.now;
+  s.film = null;
+  api.clear("film");
   s.endsAt = api.now + BRIEF_MS;
   api.timer("brief", s.endsAt);
   api.fx("card");
 }
+
+/** 看原片 is over: whoever was reading a card has a while more, and if they've all read theirs, up goes the curtain. */
+function closeFilm(s: S, api: Api) {
+  const f = s.film;
+  if (!f) return;
+  s.film = null;
+  api.clear("film");
+  if (s.phase !== "brief") return;
+  if (s.cast.every((c) => s.ready.includes(c) || !api.has(c))) return startAct(s, api);
+  s.endsAt = api.now + Math.max(f.left, AFTER_FILM_MS);
+  api.timer("brief", s.endsAt);
+}
+/** 剧情反转 has the stage from its sting (a second) until the narrator has said it, and a breath after. */
+const holdFor = (secs: number) => Math.max(6000, Math.round(1000 + secs * 1000 + 600));
 
 /** The act on now has lines for its actors to read: written with it, or a 新手 table and a scene with a script. */
 function scripted(s: S): boolean {
@@ -626,6 +668,8 @@ function moveCue(s: S, api: Api, by: 1 | -1) {
 
 function startAct(s: S, api: Api) {
   api.clear("brief");
+  api.clear("film");
+  s.film = null;
   s.phase = "act";
   s.actMs = actLength(s);
   s.endsAt = api.now + s.actMs;
@@ -747,18 +791,32 @@ function parts(s: S): { pid: string; role: T; dress?: string }[] {
 
 /** The act just revealed goes into the night's log, for the curtain call. */
 function logAct(s: S, entry: Omit<ActLog, "mode" | "title" | "cast" | "palace" | "culprit" | "cheer" | "by" | "credit">) {
+  const sc = s.mode === "show" ? current(s) : null;
+  const cl = s.mode === "classic" && s.classic !== null ? CLASSICS[s.classic] : null;
+  const rd = s.mode === "read" && s.read !== null ? READINGS[s.read] : null;
   s.acts.push({
     mode: s.mode,
     title: actTitle(s),
     cast: parts(s),
     ...(current(s)?.kind === "palace" ? { palace: true } : {}),
     culprit: s.mode === "show" ? s.culprit : null,
+    // (for its front page)
+    ...(sc ? { label: sc.culprit, setup: sc.setup, set: { scene: sc.art ?? sc.id, kind: sc.kind, ...(sc.group ? { group: sc.group } : {}) }, ...(s.twisted ? { twist: twistOf(s, sc) } : {}) } : {}),
+    ...(cl ? { setup: cl.setup, show: cl.show } : {}),
+    ...(rd ? { set: { kind: rd.kind } } : {}),
     cheer: s.cheer,
     by: s.cur?.by ?? null,
     credit: s.cur && !s.cur.by ? s.cur.credit : null,
     ...entry,
   });
   if (s.acts.length > ACTS_KEPT) s.acts.splice(0, s.acts.length - ACTS_KEPT);
+}
+
+/** 客厅日报: the number of this act's paper. */
+function nextPaper(s: S, api: Api): number {
+  const n = s.press ?? api.int(10_000);
+  s.press = n + 1;
+  return n;
 }
 
 /** The bows are over: the roses and tomatoes thrown at them go into the act's log too. */
@@ -839,10 +897,16 @@ function reveal(s: S, api: Api) {
     if (c) cards[pid] = c;
   }
   const say = losers.size ? penaltyText(s, api) : null;
-  s.result = { culprit: s.culprit, caught, counts, stars, cards, best, losers: [...losers], right, penalty: say, gained, answer: answerOf(s), ...(early.length ? { early } : {}) };
+  // the wrong one: whoever innocent had the most votes, if there was more than one
+  const most = Math.max(0, ...s.cast.filter((pid) => pid !== s.culprit).map((pid) => counts[pid] ?? 0));
+  const framed = s.mode === "show" && !solo && !caught && most > 1 ? { framed: { pid: s.cast.find((pid) => pid !== s.culprit && counts[pid] === most)!, votes: most } } : {};
+  const paper = nextPaper(s, api);
+  // (a copy: the bows add theirs)
+  const thrown = Object.fromEntries(Object.entries(s.cheer).map(([pid, [roses, tomatoes]]) => [pid, [roses, tomatoes] as [number, number]]));
+  s.result = { culprit: s.culprit, caught, counts, stars, cards, best, losers: [...losers], right, penalty: say, gained, answer: answerOf(s), ...(early.length ? { early } : {}), ...framed, thrown, paper };
   const target = s.mode === "show" && s.culprit ? (solo ? String(answerOf(s)) : s.culprit) : null;
   const fooled = target === null ? 0 : vs.filter((pid) => pid !== s.culprit && s.votes[pid]?.guess && s.votes[pid].guess !== target).length;
-  logAct(s, { caught, fooled, best, stars, right, early: early.map((e) => e.pid) });
+  logAct(s, { caught, fooled, best, stars, right, early: early.map((e) => e.pid), ...framed, counts, thrown, paper });
   s.phase = "reveal";
   api.fx(caught || s.mode !== "show" ? "reveal" : "wrong", s.culprit ?? undefined);
   if (best.length) api.fx("award", best[0]);
@@ -850,8 +914,8 @@ function reveal(s: S, api: Api) {
     const sc = current(s);
     const note =
       s.mode === "show" && sc ? sc.title : s.mode === "classic" && s.classic !== null ? CLASSICS[s.classic].title : reading && s.read !== null ? READINGS[s.read].title : PK_LINES[s.pk?.line ?? 0];
-    // after the reveal has played (drum roll, mask, cards, trophy) and been read
-    stampLater(s, api, [...losers], "sip", note, say, s.mode === "show" ? 8000 : 5500);
+    // after the reveal has played (drum roll, mask, cards, trophy, the paper) and been read
+    stampLater(s, api, [...losers], "sip", note, say, STAMP_AFTER);
   }
 }
 
@@ -866,10 +930,17 @@ function quietReveal(s: S, api: Api, left = false) {
     const c = card(s, pid);
     if (c) cards[pid] = c;
   }
-  s.result = { culprit: s.culprit, caught: false, counts: {}, stars: {}, cards, best: [], losers: [], right: [], penalty: null, gained: {}, answer: answerOf(s), quiet: true, ...(left ? { left: true } : {}) };
-  logAct(s, { caught: false, fooled: 0, best: [], stars: {}, right: [], early: [], quiet: true });
+  const paper = nextPaper(s, api);
+  s.result = { culprit: s.culprit, caught: false, counts: {}, stars: {}, cards, best: [], losers: [], right: [], penalty: null, gained: {}, answer: answerOf(s), quiet: true, ...(left ? { left: true } : {}), paper };
+  logAct(s, { caught: false, fooled: 0, best: [], stars: {}, right: [], early: [], quiet: true, paper });
   s.phase = "reveal";
   api.fx("reveal");
+}
+
+/** The one language every phone at the table reads, if they've all said so (a phone that's gone dark doesn't count). */
+function oneTongue(s: S, api: Api): "zh" | "en" | null {
+  const said = api.ids().filter((id) => api.online(id)).map((id) => s.tongues?.[id]);
+  return said[0] && said.every((x) => x === said[0]) ? said[0] : null;
 }
 
 function stampLater(s: S, api: Api, ids: string[], kind: PenaltyKind, note: T, say: T | null, ms: number) {
@@ -907,10 +978,12 @@ function finish(s: S, api: Api) {
   const last = ids.filter((pid) => (s.scores[pid] ?? 0) === lo);
   const hi = Math.max(0, ...ids.map((pid) => s.scores[pid] ?? 0));
   if (hi > Math.max(0, lo)) api.won(ids.filter((pid) => (s.scores[pid] ?? 0) === hi));
-  if (last.length && last.length < ids.length) {
+  const pays = last.length > 0 && last.length < ids.length;
+  if (pays) {
     const say = penaltyText(s, api);
-    stampLater(s, api, last, "two", t("戏精大赏：最后一名", "Drama Queens: last place"), say, 3000);
+    stampLater(s, api, last, "two", t("戏精大赏：最后一名", "Drama Queens: last place"), say, LAST_PAYS);
   }
+  s.galaAt = api.now + (pays ? GALA_AFTER_PAY : GALA_NOW);
 }
 
 export const drama: GameDef<S> = {
@@ -973,6 +1046,7 @@ export const drama: GameDef<S> = {
       says: [],
       sayN: 0,
       acts: [],
+      press: null,
       result: null,
       stamp: null,
       scores: {},
@@ -1009,6 +1083,7 @@ export const drama: GameDef<S> = {
     s.says ??= [];
     s.sayN ??= 0;
     s.acts ??= [];
+    s.press ??= null;
     s.cue ??= 0;
     s.cueSince ??= 0;
     switch (g.x) {
@@ -1026,6 +1101,7 @@ export const drama: GameDef<S> = {
         if (g.diff === "starter" || g.diff === "easy" || g.diff === "hard") s.diff = g.diff;
         if (g.pen === "drink" || g.pen === "move" || g.pen === "prank") s.pen = g.pen;
         if (typeof g.voice === "boolean") s.voice = g.voice;
+        if (typeof g.steps === "boolean") s.steps = g.steps;
         if (typeof g.own === "boolean") {
           s.own = g.own;
           if (g.own) s.mode = "show";
@@ -1051,7 +1127,40 @@ export const drama: GameDef<S> = {
       case "ready": {
         if (s.phase !== "brief" || !s.cast.includes(pid) || s.ready.includes(pid)) return;
         s.ready.push(pid);
-        if (s.cast.every((c) => s.ready.includes(c) || !api.has(c))) startAct(s, api);
+        // (while the original is on, the curtain waits for it)
+        if (!s.film && s.cast.every((c) => s.ready.includes(c) || !api.has(c))) startAct(s, api);
+        return;
+      }
+      case "steps": {
+        // 名场面: whether the steps are read out, from anyone on stage or the host, any time
+        if (typeof g.on !== "boolean" || (!host && !s.cast.includes(pid))) return;
+        s.steps = g.on;
+        return;
+      }
+      case "film": {
+        // 看原片: on the big screen, before the act or after it; anyone at the table can work it
+        if (!api.ids().includes(pid) || s.mode !== "classic" || s.classic === null || (s.phase !== "brief" && s.phase !== "reveal")) return;
+        const f = s.film;
+        if (g.do === "open") {
+          if (f || !CLIPS[CLASSICS[s.classic].id]) return;
+          s.film = { n: 0, paused: false, vol: FILM_VOL, from: 0, at: api.now, say: null, left: s.phase === "brief" ? s.endsAt - api.now : 0 };
+          if (s.phase === "brief") api.clear("brief");
+          api.timer("film", api.now + FILM_MS);
+        } else if (g.do === "mine") {
+          // no big screen: someone is watching it on their own phone, and the curtain waits for them
+          const secs = intIn(g.secs, 1, FILM_MS / 1000);
+          if (secs === null || s.phase !== "brief") return api.quiet();
+          s.endsAt = Math.max(s.endsAt, api.now + secs * 1000 + AFTER_FILM_MS);
+          api.timer("brief", s.endsAt);
+        } else if (!f) return api.quiet();
+        else if (g.do === "close") closeFilm(s, api);
+        else if (g.do === "pause" && !f.paused) {
+          f.from += (api.now - f.at) / 1000;
+          f.paused = true;
+        } else if (g.do === "play" && f.paused) {
+          f.at = api.now;
+          f.paused = false;
+        } else if (g.do === "vol") f.vol = intIn(g.vol, 0, 100) ?? f.vol;
         return;
       }
       case "go": {
@@ -1062,7 +1171,23 @@ export const drama: GameDef<S> = {
       case "cue": {
         // 跟读: the next cue (or, `back`, the one before), from anyone on stage or the host. `at` is the
         // one the phone was showing: two people tapping at once move it on once
-        if (s.phase !== "act" || (!host && !s.cast.includes(pid)) || g.at !== s.cue) return;
+        if (s.phase !== "act" || (!host && !s.cast.includes(pid))) return;
+        // 朗读 goes by itself: the reader's phone says which line they've got to (`to`; past the last, it's over)
+        if (s.mode === "read" && g.to !== undefined) {
+          const { n } = plan(s);
+          if (typeof g.to !== "number" || !Number.isInteger(g.to) || g.to < 0 || g.to > n || g.to === s.cue) return;
+          if (g.to === n) return startVote(s, api);
+          s.cue = g.to;
+          s.cueSince = api.now;
+          // (nothing to keep if the room went down a moment later: their phone says it again)
+          return api.light();
+        }
+        if (g.at !== s.cue) return;
+        // (再念一遍: the same step, from the top)
+        if (g.again === true) {
+          s.cueSince = api.now;
+          return api.light();
+        }
         moveCue(s, api, g.back === true ? -1 : 1);
         return;
       }
@@ -1213,7 +1338,8 @@ export const drama: GameDef<S> = {
         if (!host || (s.phase !== "reveal" && s.phase !== "end") || !stampSettled(s, api)) return;
         for (const k of ["brief", "act", "twist", "vote"]) api.clear(k);
         closeAct(s);
-        Object.assign(s, { phase: "setup", round: 0, total: s.plan, scene: null, cur: null, cast: [], roles: [], order: [], classic: null, read: null, culprit: null, tasks: {}, pk: null, ready: [], endsAt: 0, actMs: 0, twistAt: 0, twisted: false, cue: 0, cueSince: 0, votes: {}, calls: [], locks: {}, cheer: {}, given: {}, tossAt: {}, says: [], result: null } satisfies Partial<S>);
+        api.clear("film");
+        Object.assign(s, { film: null, phase: "setup", round: 0, total: s.plan, scene: null, cur: null, cast: [], roles: [], order: [], classic: null, read: null, culprit: null, tasks: {}, pk: null, ready: [], endsAt: 0, actMs: 0, twistAt: 0, twisted: false, cue: 0, cueSince: 0, votes: {}, calls: [], locks: {}, cheer: {}, given: {}, tossAt: {}, says: [], result: null } satisfies Partial<S>);
         return;
       }
       case "idea": {
@@ -1230,6 +1356,12 @@ export const drama: GameDef<S> = {
         s.ideas = s.ideas.filter((x) => x.n !== g.n || (x.by !== pid && !host));
         return;
       }
+      case "speak": {
+        // a phone says which language it reads: a table that all reads one is written for in that alone
+        if ((g.lang !== "zh" && g.lang !== "en") || !api.ids().includes(pid) || s.tongues?.[pid] === g.lang) return api.quiet();
+        (s.tongues ??= {})[pid] = g.lang;
+        return;
+      }
       case "writing": {
         // the host's phone has asked the AI for a scene, and passes on what it has so far
         if (!host || !s.own || (s.phase !== "setup" && s.phase !== "reveal")) return;
@@ -1238,15 +1370,11 @@ export const drama: GameDef<S> = {
           api.clear("writing");
           return;
         }
-        const pair = (x: unknown, most: number): T => {
-          const o = (x ?? {}) as { zh?: unknown; en?: unknown };
-          return { zh: clean(o.zh, most), en: clean(o.en, most * 2) };
-        };
-        const title = pair(g.title, 30);
+        const title = both(g.title, 30);
         s.writing = {
           at: s.writing?.at ?? api.now,
           title: hasText(title) ? title : null,
-          roles: (Array.isArray(g.roles) ? (g.roles as { name?: unknown; dress?: unknown }[]) : []).slice(0, MOST_ROLES).map((r) => ({ name: pair(r?.name, 16), dress: isDress(r?.dress) ? r.dress : "" })).filter((r) => hasText(r.name)),
+          roles: (Array.isArray(g.roles) ? (g.roles as { name?: unknown; dress?: unknown }[]) : []).slice(0, MOST_ROLES).map((r) => ({ name: both(r?.name, 16), dress: isDress(r?.dress) ? r.dress : "" })).filter((r) => hasText(r.name)),
           lines: intIn(g.lines, 0, MOST_ROLES * STEPS) ?? 0,
           of: intIn(g.of, 0, MOST_ROLES * STEPS) ?? 0,
         };
@@ -1305,8 +1433,24 @@ export const drama: GameDef<S> = {
     }
   },
 
+  /** What the big screen says about the original it's playing: over, won't play (then the spare), wants a tap first, or going. */
+  screen(s, _sid, g, api) {
+    const f = s.film;
+    if (g.x !== "film" || !f || s.classic === null || g.n !== f.n) return false;
+    if (g.is === "over") closeFilm(s, api);
+    else if (g.is === "bad") {
+      if (f.say === "bad") return false;
+      if (f.n + 1 < CLIPS[CLASSICS[s.classic].id].length) Object.assign(f, { n: f.n + 1, from: 0, at: api.now, paused: false, say: null } satisfies Partial<Film>);
+      else f.say = "bad";
+    } else if (g.is === "tap" && f.say === null) f.say = "tap";
+    else if (g.is === "on" && f.say !== null) f.say = null;
+    else return false;
+    return true;
+  },
+
   timer(s, key, _data, api) {
     if (key === "stamp") stampNow(s, api);
+    else if (key === "film") closeFilm(s, api);
     else if (key === "writing") s.writing = null;
     else if (key === "brief" && s.phase === "brief") startAct(s, api);
     // (a table that goes cue by cue gets it on its cue: never in the middle of the second step)
@@ -1343,7 +1487,7 @@ export const drama: GameDef<S> = {
       }
     }
     if (s.phase === "vote" && Object.keys(s.votes).length && everyoneVoted(s, api)) reveal(s, api);
-    if (s.phase === "brief" && s.cast.length && s.cast.every((c) => s.ready.includes(c) || !api.has(c) || c === pid)) startAct(s, api);
+    if (s.phase === "brief" && !s.film && s.cast.length && s.cast.every((c) => s.ready.includes(c) || !api.has(c) || c === pid)) startAct(s, api);
   },
 
   view(s, pid, api): DramaView {
@@ -1362,6 +1506,9 @@ export const drama: GameDef<S> = {
       diff: s.diff,
       pen: s.pen,
       voice: s.voice ?? true,
+      steps: s.steps ?? true,
+      film: s.film && (s.phase === "brief" || s.phase === "reveal") ? { n: s.film.n, paused: s.film.paused, vol: s.film.vol, from: s.film.from, at: s.film.at, say: s.film.say } : null,
+      ...(live && s.dealtAt ? { dealtAt: s.dealtAt } : {}),
       round: s.round,
       total: s.total,
       scene:
@@ -1396,7 +1543,7 @@ export const drama: GameDef<S> = {
         : [],
       cset: s.cset ?? "zh",
       groups: s.groups ?? [],
-      classic: cl ? { id: cl.id, set: cl.set, show: cl.show, year: cl.year, title: cl.title, setup: cl.setup, beats: cl.beats, see: cl.see } : null,
+      classic: cl ? { id: cl.id, set: cl.set, show: cl.show, year: cl.year, title: cl.title, setup: cl.setup, beats: cl.beats, see: cl.see, clips: CLIPS[cl.id] } : null,
       rset: s.rset ?? "zh",
       rkinds: s.rkinds ?? [],
       read: rd ? { id: rd.id, set: rd.set, kind: rd.kind, title: rd.title, how: rd.how, lines: words ? rd.lines : [] } : null,
@@ -1404,10 +1551,11 @@ export const drama: GameDef<S> = {
       me: (s.phase === "brief" || s.phase === "act" || s.phase === "vote") ? card(s, pid) : null,
       ready: s.ready,
       endsAt: s.endsAt,
+      ...(s.phase === "end" && s.galaAt ? { galaAt: s.galaAt } : {}),
       actMs: s.actMs,
       twistAt: s.twistAt,
       // 跟读: which cue the act is on, of how many
-      cue: s.phase === "act" ? { ...plan(s), i: s.cue ?? 0, at: s.cueSince ?? 0 } : null,
+      cue: s.phase === "act" ? { ...plan(s), i: s.cue ?? 0, at: s.cueSince ?? 0, ...(scene && !s.cur && TWIST_S[scene.id] ? { hold: holdFor(TWIST_S[scene.id]) } : {}) } : null,
       twist: scene && (s.twisted || s.phase === "vote" || s.phase === "reveal") ? twistOf(s, scene) : null,
       voted: Object.keys(s.votes),
       myVote: s.votes[pid] ?? null,
@@ -1429,7 +1577,7 @@ export const drama: GameDef<S> = {
       // what's been written here: titles only, the cards stay secret until played
       mine: s.mine.map((w) => ({ id: w.id, title: w.scene.title, by: w.by, played: s.used.includes(w.id) })),
       lib: s.lib.length,
-      own: s.own ? { ideas: s.ideas ?? [], writing: s.writing ?? null } : null,
+      own: s.own ? { ideas: s.ideas ?? [], writing: s.writing ?? null, tongue: s.tongues?.[pid] ?? null, only: oneTongue(s, api) } : null,
       want: Object.fromEntries(Object.entries(s.want ?? {}).filter(([p]) => ids.includes(p))),
       next: upNext(s, api),
       peer: live && peerVote(s, api),

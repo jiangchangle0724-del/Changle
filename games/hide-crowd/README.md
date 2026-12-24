@@ -31,7 +31,8 @@ How it looks, where the art comes from and what a design change has to keep: [DE
   host closes it there, so everyone lands in the table's lobby. (Whoever is the table's host by
   then: a seat that stayed at the table takes the role over when the host has been away a while.)
 * **One phone:** the game card's one-phone button opens `changle.ca/hide/practice`, one player
-  against computers. It opens on what to play and the four places (`?arena=market` on the address
+  against computers: 闯关, thirty-two levels on a map (`?level=5` on the address starts one at once;
+  the stars are kept on the phone), or free play, what to play and the four places (`?arena=market`
   starts 混战 there at once, `&play=gauntlet|hot|crown|statues` something else).
 * **Addresses.** The Worker answers `changle.ca/hide` and `changle.ca/hide/*` (the routes in
   `wrangler.jsonc`); the rest of changle.ca is the site. A bare `/hide` leads to the game's card on
@@ -75,16 +76,20 @@ the flat arena instead of 3D; `?hour=0` to `1` holds the light at one hour of th
 
 ```sh
 npm run typecheck
-npm test             # rules, room, privacy, penalty, the crowd, practice's rivals, the people,
+npm test             # rules, room, privacy, penalty, the crowd, practice's rivals, the levels, the people,
                      # design tokens, strings, art budgets
 npm run test:e2e     # phones and a big screen in Chromium: joining, a round, a tag, the penalty,
-                     # the big screen hiding the players, the hand-off from a table, practice
+                     # the big screen hiding the players, the hand-off from a table, practice, the levels
 ```
 
 GitHub runs all three on every push, in Chromium and WebKit (`.github/workflows/hide-crowd.yml`).
 Locally, `E2E_PORT` picks the test server's port and `PW_CHROMIUM` a Chromium already on the
 machine. Each browser test closes the phones and screens it opened (the `test` in
 `tests/e2e/helpers.ts`), so write new ones with that `test`.
+
+A page that breaks on somebody's phone tells changle.ca by itself (`src/client/oops.ts`); Steve sees it in
+the back office (数据 · 出错). `node scripts/where.mjs "<a line of the stack>"` gives the line of the source: check
+out the commit it names first.
 
 ## Put it online
 

@@ -19,6 +19,7 @@ import { Toy } from "../toys";
 import { appleTouch } from "../device";
 import { clockOf, nowOf, useBar, usePlace } from "../now";
 import { coverOf } from "../tint";
+import { RowName, SongName } from "./fit";
 
 const L = (zh: boolean, a: string, b: string) => (zh ? a : b);
 /** how long a song just come on stands out, its name bigger, who asked for it beside it */
@@ -77,6 +78,9 @@ export function IdleScene({ v, code, zh, start, players, nameOf }: { v: DjView; 
   const round = L(zh, "扫码点歌 · 一点就放 · CHANGLE.CA/DJ · ", "SCAN · PICK A SONG · IT PLAYS · CHANGLE.CA/DJ · ");
   // (asked for by name only: this screen is finding its video, find.ts)
   const up = !start ? v.deck?.up : null;
+  // (2026-12-23) its page opened again in the middle of the night: the music waits for a press
+  const held = !!start && !!v.deck?.still;
+  const on = held && v.deck?.song ? nowOf(v, zh).title : null;
   return (
     <section className={`tvx-idle${start ? " is-before" : ""}`} aria-label={L(zh, "扫码点歌", "Scan to pick a song")}>
       <div className={`tvx-disc${start ? "" : " is-on"}`} data-lit>
@@ -99,10 +103,14 @@ export function IdleScene({ v, code, zh, start, players, nameOf }: { v: DjView; 
         <Arm down={!start} />
       </div>
       <div className="tvx-idle-side">
-        <h1>{up ? (up.text ?? L(zh, "一首歌", "A song")) : players ? L(zh, "点一首，马上放", "Pick a song. It plays") : L(zh, "扫码点歌", "Scan to pick songs")}</h1>
+        <h1 className={!zh && !up && players ? "is-lines" : undefined}>{held ? L(zh, "歌停在这儿了", "The music\nstopped") : up ? (up.text ?? L(zh, "一首歌", "A song")) : players ? L(zh, "点一首，马上放", "Pick a song.\nIt plays") : L(zh, "扫码点歌", "Scan to pick songs")}</h1>
         <p>
-          {up
-            ? L(zh, `${up.auto ? djBy(up, true) : `${nameOf(up.by)} 点的`}，正在找视频`, `${up.auto ? djBy(up, false) : `${nameOf(up.by)}'s pick`}, finding the video`)
+          {held
+            ? on
+              ? L(zh, `《${on}》放到一半，歌单都还在`, `Halfway through ${on}. Your playlist is still here`)
+              : L(zh, "歌单都还在", "Your playlist is still here")
+            : up
+            ? L(zh, `${up.auto ? djBy(up, true) : `${nameOf(up.by)} 点的`}，${up.find ? "正在找视频" : "马上开始"}`, `${up.auto ? djBy(up, false) : `${nameOf(up.by)}'s pick`}, ${up.find ? "finding the video" : "coming right up"}`)
             : start || !players
               ? L(zh, "手机当遥控器，不用下载", "Your phone is the remote. No app")
               : L(zh, "歌单空着，DJ 先热场", "Nothing lined up yet: the DJ warms up")}
@@ -190,26 +198,24 @@ export function NowStrip({ v, zh, nameOf }: { v: DjView; zh: boolean; nameOf: (p
         <span ref={bar} />
       </span>
       <Record key={h.r?.id ?? h.title} yt={h.yt} name={h.title} spin={h.on && !held} />
-      <span key={`t${h.r?.id ?? h.title}`} className="tvx-now-text">
-        <b>{h.title}</b>
-        {h.artist && <span>{h.artist}</span>}
-      </span>
-      {/* (one row: the front row's hats jump up to just under it) */}
+      <SongName key={`t${h.r?.id ?? h.title}`} title={h.title} artist={h.artist} />
+      {/* (one row: the front row's hats jump up to just under it. Its first seconds the name has the
+          room, no clock: the bar over it says where it is) */}
       <span className="tvx-now-side">
         {held ? (
           <span className="tvx-now-time is-held">
             <Pause size={22} fill="currentColor" aria-hidden="true" />
             {L(zh, "暂停了，手机上点播放", "Paused. Press play on a phone")}
           </span>
-        ) : h.on && place ? (
+        ) : !h.on || !place ? (
+          <span className="tvx-now-time">{L(zh, "马上放", "Coming up")}</span>
+        ) : fresh ? null : (
           <span className="tvx-now-time tabular">
             {clockOf(place.at)}
             {place.len ? ` / ${clockOf(place.len)}` : ""}
           </span>
-        ) : (
-          <span className="tvx-now-time">{L(zh, "马上放", "Coming up")}</span>
         )}
-        {h.r && !held && (big ? <strong className="tvx-now-call">{h.r.sing && <Mic size={26} aria-hidden="true" />}{callOf(h.r, zh, nameOf)}</strong> : <By r={h.r} zh={zh} nameOf={nameOf} size={34} />)}
+        {h.r && !held && (big ? <strong className="tvx-now-call">{h.r.sing && <Mic size={26} aria-hidden="true" />}<RowName text={callOf(h.r, zh, nameOf)} room={h.r.sing ? 306 : 340} /></strong> : <By r={h.r} zh={zh} nameOf={nameOf} size={34} />)}
       </span>
     </section>
   );
@@ -248,7 +254,7 @@ export function Line({ v, code, zh, nameOf }: { v: DjView; code: string; zh: boo
   ];
   const rest = line.length - ROWS;
   return (
-    <aside className="tvx-line">
+    <aside className="djx-line">
       <div className="tvx-join">
         <Qr code={code} />
         <span>
@@ -264,7 +270,7 @@ export function Line({ v, code, zh, nameOf }: { v: DjView; code: string; zh: boo
               <li key={r.id}>
                 <Cover yt={r.yt} name={r.text ?? "♪"} />
                 <span>
-                  <b>{r.text ?? L(zh, "一首歌", "A song")}</b>
+                  <RowName text={r.text ?? L(zh, "一首歌", "A song")} room={170} wrap />
                   {r.sing || r.to || r.bday ? (
                     <em>
                       <Toy name={r.sing ? "mic" : r.bday ? "cake" : "gift"} />
@@ -277,10 +283,10 @@ export function Line({ v, code, zh, nameOf }: { v: DjView; code: string; zh: boo
               </li>
             ))}
           </ol>
-          {rest > 0 && <p className="tvx-line-rest">{zh ? `后面还有 ${rest} 首${v.shuffle ? "，随机放" : ""}` : `${rest} more${v.shuffle ? ", shuffled" : ""}`}</p>}
+          {rest > 0 && <p className="djx-line-rest">{zh ? `后面还有 ${rest} 首${v.shuffle ? "，随机放" : ""}` : `${rest} more${v.shuffle ? ", shuffled" : ""}`}</p>}
         </>
       ) : (
-        <p className="tvx-line-empty">
+        <p className="djx-line-empty">
           <ListMusic size={34} aria-hidden="true" />
           <b>{L(zh, "还空着", "Empty so far")}</b>
           {L(zh, "扫码点一首", "Scan and pick one")}
@@ -325,7 +331,7 @@ export function OverVideo({ v, code, zh, nameOf }: { v: DjView; code: string; zh
           <Record yt={h.yt} name={h.title} spin large />
           <span>
             <small>{callOf(r, zh, nameOf)}</small>
-            <b>{h.title}</b>
+            <RowName text={h.title} room={824} />
             {h.artist && <span>{h.artist}</span>}
           </span>
         </div>
@@ -335,7 +341,7 @@ export function OverVideo({ v, code, zh, nameOf }: { v: DjView; code: string; zh
           <Cover yt={next.yt} name={next.text ?? "♪"} />
           <span>
             <small>{next.sing ? L(zh, "下一位准备", "Get ready") : L(zh, "下一首", "Up next")}</small>
-            <b>{next.sing ? nameOf(next.by) : (next.text ?? L(zh, "一首歌", "A song"))}</b>
+            <RowName text={next.sing ? nameOf(next.by) : (next.text ?? L(zh, "一首歌", "A song"))} room={560} />
             <span>{next.sing ? (next.text ?? "") : callOf(next, zh, nameOf)}</span>
           </span>
         </div>

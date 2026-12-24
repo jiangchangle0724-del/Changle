@@ -1,0 +1,23 @@
+/** Written by scripts/freeze_songs/make.py: the recorded songs, one loop each. `starts`: the bars a round can start on. */
+export const SONG_FILES: Record<string, { file: string; secs: number; bars: number; starts: number[] }> = {
+  turkish: { file: "/sounds/freeze/songs/turkish-bcf27e04.mp3", secs: 61.875011, bars: 33, starts: [0, 9, 17, 25] },
+  cancan: { file: "/sounds/freeze/songs/cancan-b19da127.mp3", secs: 38.918912, bars: 24, starts: [0, 8, 16] },
+  king: { file: "/sounds/freeze/songs/king-ad3be41f.mp3", secs: 58.181814, bars: 32, starts: [0, 8, 16, 24] },
+  carmen: { file: "/sounds/freeze/songs/carmen-395233f7.mp3", secs: 58.77551, bars: 24, starts: [0, 8, 16] },
+  bumblebee: { file: "/sounds/freeze/songs/bumblebee-903e67dd.mp3", secs: 36.27907, bars: 26, starts: [0, 10, 18] },
+  gallop: { file: "/sounds/freeze/songs/gallop-3159679b.mp3", secs: 40.0, bars: 24, starts: [0, 8, 16] },
+  swans: { file: "/sounds/freeze/songs/swans-de5fd1cd.mp3", secs: 51.428571, bars: 24, starts: [0, 8, 16] },
+  jasmine: { file: "/sounds/freeze/songs/jasmine-7441f95a.mp3", secs: 55.384626, bars: 24, starts: [0, 8, 16] },
+  newyear: { file: "/sounds/freeze/songs/newyear-7b6c1c15.mp3", secs: 45.0, bars: 24, starts: [0, 8, 16] },
+  square: { file: "/sounds/freeze/songs/square-e28516a7.mp3", secs: 44.307687, bars: 24, starts: [0, 8, 16] },
+  tigers: { file: "/sounds/freeze/songs/tigers-81a38296.mp3", secs: 41.739138, bars: 24, starts: [0, 8, 16] },
+  jingle: { file: "/sounds/freeze/songs/jingle-8074a159.mp3", secs: 49.65517, bars: 24, starts: [0, 8, 16] },
+  bells: { file: "/sounds/freeze/songs/bells-b755e04f.mp3", secs: 48.81356, bars: 24, starts: [0, 8, 16] },
+  joy: { file: "/sounds/freeze/songs/joy-eb136a67.mp3", secs: 44.307687, bars: 24, starts: [0, 8, 16] },
+  jig: { file: "/sounds/freeze/songs/jig-a4749828.mp3", secs: 45.714286, bars: 24, starts: [0, 8, 16] },
+  shanty: { file: "/sounds/freeze/songs/shanty-a1861eec.mp3", secs: 51.428571, bars: 24, starts: [0, 8, 16] },
+  pixel: { file: "/sounds/freeze/songs/pixel-6170f9e4.mp3", secs: 38.4, bars: 24, starts: [0, 8, 16] },
+  phonk: { file: "/sounds/freeze/songs/phonk-f88f9bee.mp3", secs: 44.307687, bars: 24, starts: [0, 8, 16] },
+  bhangra: { file: "/sounds/freeze/songs/bhangra-7a207253.mp3", secs: 55.384626, bars: 24, starts: [0, 8, 16] },
+  samba: { file: "/sounds/freeze/songs/samba-28368e79.mp3", secs: 46.45161, bars: 24, starts: [0, 8, 16] },
+};

@@ -15,7 +15,7 @@ const ROLL = '.decide[data-kind="roll"]:not(.waiting) .btn.primary:not(.off)';
  * checked here is where things are and what they do. */
 const LIGHT = 'sessionStorage.setItem("bt.w3d.q", "2");';
 
-test("立体棋盘：真人旅行者站上棋盘，2D 棋子让开；掷骰走过去；设置里关掉，2D 棋子回来", async ({
+test("立体棋盘：公仔旅行者站上棋盘，2D 棋子让开；掷骰走过去；设置里关掉，2D 棋子回来", async ({
   browser,
 }) => {
   test.setTimeout(180_000);
@@ -109,9 +109,9 @@ test("立体棋盘：真人旅行者站上棋盘，2D 棋子让开；掷骰走�
     p.page.evaluate(() => Number(/rotateX\((-?[\d.]+)deg\)/.exec(document.querySelector<HTMLElement>(".board-view")!.style.transform)?.[1] ?? 0));
   await expect.poll(leanNow, { timeout: 15_000 }).toBeCloseTo(38, 0);
 
-  // Off in the settings: the 2D tokens are back, and the drawn faces.
+  // Off in the settings: the 2D tokens are back, pictures of the same toys, their portraits as they were.
   await openMenu(p);
-  await p.page.getByText("立体棋盘和真人旅行者").click();
+  await p.page.getByText("立体棋盘和公仔旅行者").click();
   await p.page.keyboard.press("Escape");
   await expect(p.page.locator(".boardwrap.w3d")).toHaveCount(0, {
     timeout: 10_000,
@@ -120,10 +120,11 @@ test("立体棋盘：真人旅行者站上棋盘，2D 棋子让开；掷骰走�
   await expect(
     p.page.locator(".roundboard [data-seat] .token").first(),
   ).toBeVisible();
-  await expect(p.page.locator(".face.portrait")).toHaveCount(0);
+  await expect(p.page.locator('.roundboard [data-seat="0"] .figure image')).toHaveAttribute("href", /\/flat\/click-[a-z]+\.webp/);
+  await expect(p.page.locator(".roundboard.map-on")).toBeVisible({ timeout: 15_000 });
+  await expect(p.page.locator(".face.portrait:visible").first()).toBeVisible();
   // (and the board is seen as the 2D board is)
   await expect.poll(leanNow, { timeout: 10_000 }).toBeCloseTo(26, 0);
-  await expect(p.page.locator("svg.face:visible").first()).toBeVisible();
   expect(p.errors).toEqual([]);
 });
 
@@ -168,17 +169,18 @@ test("走棋的人是走过去的：掷骰那一刻不会先朝终点窜一下�
   // here, however few)
   const walk = await p.page.evaluate(() => (window as unknown as { __walk: [number, number, number][] }).__walk);
   expect(walk.length).toBeGreaterThan(5);
-  // (how far round the ring from the first place, in spaces: nine degrees each)
+  // (how far round the ring from Departure, at the bottom, in spaces: nine degrees each. It begins a little
+  // to a side of the middle, among the others there)
   const deg = (x: number, z: number) => (Math.atan2(x, -z) * 180) / Math.PI;
-  const a0 = deg(walk[0]![1], walk[0]![2]);
+  const a0 = 180;
   const along = walk.map(([t, x, z]) => {
     let d = deg(x, z) - a0;
     while (d < -90) d += 360;
     return { t, at: d / 9, off: Math.hypot(x - walk[0]![1], z - walk[0]![2]), r: Math.hypot(x, z) };
   });
   const end = along[along.length - 1]!;
-  expect(end.at).toBeGreaterThan(11);
-  expect(end.at).toBeLessThan(13);
+  expect(end.at).toBeGreaterThan(11.4);
+  expect(end.at).toBeLessThan(12.6);
   // Before it sets off (the dice in the air, the camera coming in): it only steps over to the ride's
   // line on its own space. (It used to make for the space it would land on, straight across the board,
   // for a frame, and be pulled back.)
@@ -242,7 +244,8 @@ test("自己走完，电脑队也一口气走过六格：每帧都在圈上，�
   expect(await frame(0, 100)).toMatchObject({ walk: null, arrivals: 1 });
   expect(await tap(p)).toBe("end");
 
-  // Departure is at the bottom. The computer team stands alone, nine degrees per space.
+  // Departure is at the bottom. The computer team stands alone, nine degrees per space (two spaces from
+  // ours when it lands: nobody has to step aside).
   const along = (x: number, z: number) => (Math.atan2(-x, z) * 20) / Math.PI;
   const crossed = new Set<number>();
   let previous = 0;
@@ -267,10 +270,88 @@ test("自己走完，电脑队也一口气走过六格：每帧都在圈上，�
     expect(end.off).toBeLessThan(1);
     expect(along(...end.pos)).toBeCloseTo(seat ? 6 : 4, 1);
   }
+  // Both landings were stamped with the real stamp, the computer team's too: the drawn one stays away.
+  expect(await p.page.evaluate(() => (window as unknown as { __w3dStamp: { hits: number } }).__w3dStamp.hits)).toBe(2);
+  await expect(p.page.locator(".other-stamp")).toHaveClass(/\breal\b/);
   expect(p.errors).toEqual([]);
 });
 
-test("落地那一刻：旅行者到了先站稳，等章盖下来再转身朝桌子（半秒，不是一下子拧过来），不在原地接着跑；骰子的点数在章落下之前收起；震动落在章碰到纸的那一刻", async ({ browser }) => {
+test("几队站在一起，别的队掷骰：骰子还在滚的时候谁都不动；它一走，留下的才补上，它沿着格子边上那一圈往前走，最后两格才让到自己的位置", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const { defaultBrowserType: _ignored, ...iphone } = devices["iPhone 13"];
+  const p = await newPhone(browser, "让", { ...iphone, locale: "zh-CN" });
+  await p.page.clock.install();
+  // (both throws 5 + 6: the second team joins ours in Istanbul, behind it)
+  await p.ctx.addInitScript(`window.__demoTest = { dice: [5, 6, 5, 6] }; window.__w3dDebug = true;
+    localStorage.setItem("bt.w3d", "1"); localStorage.setItem("bt.w3d.keep", "1"); localStorage.setItem("bt.muted", "1"); ${LIGHT}`);
+  await p.page.goto("/trip/demo");
+  test.skip(!(await p.page.evaluate(() => !!document.createElement("canvas").getContext("webgl2"))), "this browser has no WebGL2");
+  await p.page.getByRole("button", { name: "开始", exact: true }).click();
+  await expect(p.page.locator(".boardwrap.w3d")).toBeVisible({ timeout: 60_000 });
+  await expect(p.page.locator(ROLL)).toBeVisible();
+  await p.page.clock.pauseAt(await p.page.evaluate(() => Date.now() + 2000));
+  type Toy = { seat: number; x: number; y: number; hx: number; hy: number; size: number; goes: boolean; walk: { k: number; steps: number } | null };
+  const frame = async (ms: number) => {
+    await p.page.clock.fastForward(ms);
+    return p.page.evaluate(() =>
+      (window as unknown as { __w3d: { seat: number; pos: [number, number]; size: number; walk: { k: number; steps: number } | null }[] }).__w3d.map((t): Toy => {
+        const { hx, hy, walking } = document.querySelector<SVGGElement>(`.roundboard [data-seat="${t.seat}"]`)!.dataset;
+        return { seat: t.seat, x: t.pos[0], y: t.pos[1], hx: Number(hx), hy: Number(hy), size: t.size, goes: walking !== undefined, walk: t.walk };
+      }),
+    );
+  };
+  // Our own throw and what it asks, to the end of our turn.
+  expect(await tap(p)).toBe("roll");
+  for (let i = 0, asked: string | null = null; i < 80 && asked !== "end"; i++) {
+    await frame(150);
+    asked = await tap(p);
+  }
+  // Then a computer's, from among the others on Departure.
+  let stood = await frame(50);
+  let now = stood;
+  for (let i = 0; i < 80 && !now.some((t) => t.goes); i++) {
+    stood = now;
+    now = await frame(50);
+  }
+  const goer = now.find((t) => t.goes)!;
+  expect(goer, "a computer team has thrown").toBeTruthy();
+  const from = stood.find((t) => t.seat === goer.seat)!;
+  const near = stood.filter((t) => t.seat !== goer.seat && Math.hypot(t.x - from.x, t.y - from.y) < 150);
+  expect(near.length, "others stand with it").toBeGreaterThan(1);
+  const gone = (t: Toy) => Math.hypot(t.x - stood.find((o) => o.seat === t.seat)!.x, t.y - stood.find((o) => o.seat === t.seat)!.y);
+  // (round the ring from Departure, at the bottom: nine degrees a space)
+  const along = (t: { x: number; y: number }) => (Math.atan2(-t.x, t.y) * 180) / Math.PI;
+  let waited = 0;
+  let last = along(from);
+  let rings = 0;
+  for (let i = 0; i < 160; i++) {
+    const me = now.find((t) => t.seat === goer.seat)!;
+    if (!me.walk && me.goes && gone(me) < 1) {
+      waited++;
+      for (const t of now) expect(gone(t), `${t.seat} waits for the dice`).toBeLessThan(1);
+    } else if (me.walk) {
+      expect(along(me), "it only goes on").toBeGreaterThan(last - 0.7);
+      last = Math.max(last, along(me));
+      const spaces = stride(me.walk.k, me.walk.steps);
+      if (spaces > 2.1 && spaces < me.walk.steps - 2.1) {
+        rings++;
+        expect(Math.abs(Math.hypot(me.x, me.y) - 294), `on the ring beside the spaces, ${spaces.toFixed(1)} along`).toBeLessThan(6);
+        expect(me.size).toBeCloseTo(1, 1);
+      }
+    } else if (waited && now.every((t) => Math.hypot(t.x - t.hx, t.y - t.hy) < 1)) break;
+    now = await frame(50);
+  }
+  expect(waited, "the dice rolled first").toBeGreaterThan(5);
+  expect(rings).toBeGreaterThan(5);
+  // Everybody in place: those who stayed have closed up, and it stands in the row behind ours.
+  for (const t of now) expect(Math.hypot(t.x - t.hx, t.y - t.hy), `${t.seat} in its place`).toBeLessThan(1);
+  expect(Math.max(...near.map((o) => gone(now.find((t) => t.seat === o.seat)!)))).toBeGreaterThan(15);
+  const end = now.find((t) => t.seat === goer.seat)!;
+  expect(Math.hypot(end.x, end.y)).toBeLessThan(230);
+  expect(p.errors).toEqual([]);
+});
+
+test("落地那一刻：旅行者到了先站稳，等章盖下来再转身朝桌子（半秒，不是一下子拧过来），不在原地接着跑；骰子的点数在章落下之前收起；一枚真的木柄章从空中落到棋子旁边，碰到棋盘的那一刻震动、溅墨点，抬走以后印子留在棋盘上", async ({ browser }) => {
   test.setTimeout(240_000);
   const { defaultBrowserType: _ignored, ...iphone } = devices["iPhone 13"];
   const p = await newPhone(browser, "落地", { ...iphone, locale: "zh-CN" });
@@ -286,11 +367,12 @@ test("落地那一刻：旅行者到了先站稳，等章盖下来再转身朝�
   await expect(p.page.locator(ROLL)).toBeVisible();
   // One frame a tick, whatever the machine (as in the walk's test above).
   await p.page.clock.pauseAt(await p.page.evaluate(() => Date.now() + 2000));
-  type Row = { rel: number | null; head: number; base: string; arrivals: number; dice: string | null; buzz: [number, string][]; land: number };
+  type Stamp = { key: number | null; up: number | null; hits: number; at: [number, number]; inks: [number, number][] };
+  type Row = { rel: number | null; head: number; base: string; arrivals: number; dice: string | null; buzz: [number, string][]; land: number; pos: [number, number]; stamp: Stamp; drops: number; drawn: boolean };
   const frame = async (ms: number): Promise<Row> => {
     await p.page.clock.fastForward(ms);
     return p.page.evaluate(() => {
-      const w = window as unknown as { __w3d?: { seat: number; head: number; base: string; arrivals: number }[]; __buzz: [number, string][] };
+      const w = window as unknown as { __w3d?: { seat: number; head: number; base: string; arrivals: number; pos: [number, number] }[]; __buzz: [number, string][]; __w3dStamp: Stamp; __w3dSparks: { stamp: number } };
       const me = (w.__w3d ?? []).find((t) => t.seat === 0);
       const ride = document.querySelector<HTMLElement>(".ride");
       const land = Number(ride?.dataset.land ?? 0);
@@ -303,6 +385,11 @@ test("落地那一刻：旅行者到了先站稳，等章盖下来再转身朝�
         arrivals: me?.arrivals ?? 0,
         dice: document.querySelector<HTMLElement>(".ride-dice")?.style.opacity ?? null,
         buzz: w.__buzz,
+        pos: me?.pos ?? [0, 0],
+        stamp: w.__w3dStamp,
+        drops: w.__w3dSparks.stamp,
+        // (the drawn stamp and its ink, laid over the board without the 3D one)
+        drawn: !!document.querySelector(".ride-ink.on"),
       };
     });
   };
@@ -356,6 +443,24 @@ test("落地那一刻：旅行者到了先站稳，等章盖下来再转身朝�
   for (let i = at + 1; i <= by700; i++) done += turn(rows[i - 1].head, rows[i].head);
   expect(Math.abs(done), "it had its back to the table: round to face it").toBeGreaterThan(2.2);
   expect(Math.abs(total)).toBeLessThan(Math.PI + 0.3);
+
+  // A real stamp drops out of the air beside it, touches the board when the drawn one did, 80 ms after
+  // the landing (the thump and the buzz are for then), throwing up a ring of ink, and is gone; its ink
+  // stays on the board, by the token.
+  const down = rows.findIndex((r) => r.stamp.up === 0);
+  expect(down).toBeGreaterThan(0);
+  expect(rows[down].rel!).toBeGreaterThanOrEqual(80);
+  expect(rows[down].rel!).toBeLessThan(80 + 40);
+  const falling = rows.slice(0, down).filter((r) => r.stamp.up !== null);
+  expect(falling.length).toBeGreaterThan(8);
+  for (let i = 1; i < falling.length; i++) expect(falling[i].stamp.up!, `at ${falling[i].rel} ms`).toBeLessThan(falling[i - 1].stamp.up!);
+  expect(rows[down - 1].drops).toBe(0);
+  expect(rows[down].drops).toBe(1);
+  const left = rows[rows.length - 1];
+  expect(left.stamp).toMatchObject({ up: null, hits: 1 });
+  expect(left.stamp.inks).toEqual([[left.stamp.key, 0.92]]);
+  expect(Math.hypot(left.stamp.at[0] - left.pos[0], left.stamp.at[1] - left.pos[1])).toBeLessThan(150);
+  expect(rows.some((r) => r.drawn), "the drawn one stays away").toBe(false);
 
   // The buzz for the landing: once, as the stamp touches the page, not as it starts down.
   const buzzes = rows[rows.length - 1].buzz.filter(([, pattern]) => pattern === "30").map(([when]) => when - rows[rows.length - 1].land);
@@ -421,7 +526,7 @@ test("立体棋盘出来以后，看不见的 2D 棋子不再蹦：等掷骰的�
   expect(q.errors).toEqual([]);
 });
 
-test("立体棋盘上的房子：开罗三栋、开普敦两栋、墨西哥城一座酒店，都立在格子上，每处有主人颜色的图钉，地球上这三座城亮灯，去过的城市之间有小飞机；再盖一栋马上升起来", async ({
+test("立体棋盘上的房子：开罗三栋、开普敦两栋、墨西哥城一座酒店，都立在格子上，每处有主人颜色的图钉，中间的小岛上这三座城的地标也立着；再盖一栋马上升起来", async ({
   browser,
 }) => {
   test.setTimeout(150_000);
@@ -450,8 +555,6 @@ test("立体棋盘上的房子：开罗三栋、开普敦两栋、墨西哥城�
       [8, 1, 5],
     ])
       Object.assign(d[at], { owner, houses, mort: false });
-    // (and it has been to Cairo, Istanbul and Dubai: the globe's planes fly between them)
-    st.game.s.ps[0].stamps = ["cairo", "istanbul", "dubai"];
     localStorage.setItem("bt.demo.room", JSON.stringify(st));
   });
   await p.page.reload();
@@ -459,11 +562,13 @@ test("立体棋盘上的房子：开罗三栋、开普敦两栋、墨西哥城�
   await expect(p.page.locator(".boardwrap.w3d")).toBeVisible({
     timeout: 45_000,
   });
-  // On the globe in the middle, the three cities built on glow; now and then a little airliner flies
-  // between two of the cities been to.
-  const globe = () => p.page.evaluate(() => (window as unknown as { __w3dGlobe?: { glows: number; ambients: number } }).__w3dGlobe ?? null);
-  await expect.poll(async () => (await globe())?.glows, { timeout: 30_000 }).toBe(3);
-  await expect.poll(async () => (await globe())?.ambients, { timeout: 30_000 }).toBeGreaterThanOrEqual(1);
+  // On the islands in the middle, the landmarks of the three cities that are somebody's stand; the rest are for sale.
+  const standing = () =>
+    p.page.evaluate(() => {
+      const isles = (window as unknown as { __w3dIsles?: { cities?: Record<string, { color: string | null; up: number }> } }).__w3dIsles;
+      return Object.entries(isles?.cities ?? {}).filter(([, c]) => c.color && c.up === 1).map(([id]) => id).sort();
+    });
+  await expect.poll(standing, { timeout: 30_000 }).toEqual(["cairo", "capetown", "mexicocity"]);
   // The 2D buildings step aside; the town has the same ones standing.
   await expect(p.page.locator('.roundboard .bldg[data-at="1"]')).toBeHidden();
   const town = () =>
@@ -561,10 +666,10 @@ test("两个手指：捏合放大缩小地图（停在最近的一档），转�
   expect(p.errors).toEqual([]);
 });
 
-test("立体棋盘中间的地球：升起来，平面地图让开；有队飞去别的地区，飞机沿大圆航线飞、地球跟着转；关掉 3D，平面地图回来", async ({ browser }) => {
+test("立体棋盘中间的小岛：平面地图让开；买下一座城，它的地标从岛上长出来、底座换成主人的颜色；走到哪座岛边上哪座岛亮；有队飞去别的地区，小飞机从一座岛飞到另一座；关掉 3D，平面地图回来", async ({ browser }) => {
   test.setTimeout(240_000);
   const { defaultBrowserType: _ignored, ...iphone } = devices["iPhone 13"];
-  const p = await newPhone(browser, "地球", { ...iphone, locale: "zh-CN" });
+  const p = await newPhone(browser, "小岛", { ...iphone, locale: "zh-CN" });
   await p.ctx.addInitScript(`window.__demoTest = { dice: [4, 5], speed: 0.3 }; window.__w3dDebug = true;
     try { localStorage.setItem("bt.w3d", "1"); localStorage.setItem("bt.w3d.keep", "1"); localStorage.setItem("bt.muted", "1"); ${LIGHT} } catch {}`);
   await p.page.goto("/trip/demo");
@@ -574,37 +679,43 @@ test("立体棋盘中间的地球：升起来，平面地图让开；有队飞�
   });
   test.skip(!gl, "this browser has no WebGL");
   await p.page.getByRole("button", { name: "开始", exact: true }).click();
-  // Up out of the board once its pictures are in; the flat map, its flights and its planes step aside.
-  await expect(p.page.locator(".boardwrap.w3d.globe3d")).toBeVisible({ timeout: 60_000 });
-  const globe = () => p.page.evaluate(() => (window as unknown as { __w3dGlobe?: { up: boolean; risen: boolean; flying: boolean; flights: number; plane: boolean; clouds: boolean; drift: number } }).__w3dGlobe ?? null);
-  await expect.poll(async () => (await globe())?.risen, { timeout: 15_000 }).toBe(true);
-  // Clouds gather over it once they're drawn, and drift round the world.
-  await expect.poll(async () => (await globe())?.clouds, { timeout: 45_000 }).toBe(true);
-  const drift = (await globe())!.drift;
-  await expect.poll(async () => (await globe())!.drift, { timeout: 30_000 }).toBeGreaterThan(drift);
+  // There with the board; the flat map, its flights and its planes step aside. Every city is for sale.
+  await expect(p.page.locator(".boardwrap.w3d.isles3d")).toBeVisible({ timeout: 60_000 });
+  type Isles = { up: boolean; near: number; rings: number[]; flying: boolean; flights: number; cities: Record<string, { color: string | null; up: number; flag: number; isle: number }> };
+  const isles = () => p.page.evaluate(() => (window as unknown as { __w3dIsles?: Isles }).__w3dIsles ?? null);
+  await expect.poll(async () => Object.values((await isles())?.cities ?? {}).filter((c) => !c.color && !c.up).length, { timeout: 15_000 }).toBe(22);
   expect(await p.page.locator(".roundboard .routemap").evaluate((el) => getComputedStyle(el).visibility)).toBe("hidden");
-  // Played on (buying nothing) till a team flies to another region: the airliner flies it. (Noted in
-  // the page as it happens: a flight is a few seconds, and a slow machine's looks are further apart.)
+  // Our first throw is 4 + 5, Rio. Bought, its landmark comes up on its region's island, in our colour,
+  // and our flag after it; and that island has our ring in the water round it while we're there.
+  for (const end = Date.now() + 60_000; Date.now() < end && !(await isles())?.cities.rio.color; ) if (!(await tap(p))) await p.page.waitForTimeout(100);
+  await expect.poll(async () => { const c = (await isles())!.cities.rio; return [c.up, c.flag]; }, { timeout: 20_000 }).toEqual([1, 1]);
+  const rio = (await isles())!.cities.rio;
+  expect(rio.color).toBe(await p.page.evaluate(() => document.querySelector('.roundboard .sp[data-at="9"] .om circle')?.getAttribute("fill")));
+  // Played on (buying nothing) till a team flies to another region: a little airliner flies from island
+  // to island. (Noted in the page as it happens: a flight is a few seconds, and a slow machine's looks
+  // are further apart. So are the islands the teams on turn are by.)
   await p.page.evaluate(() => {
-    const w = window as unknown as { __w3dGlobe?: { flying: boolean; plane: boolean }; __flew?: boolean };
+    const w = window as unknown as { __w3dIsles?: Isles; __flew?: boolean; __near?: number[] };
+    w.__near = [];
     const look = () => {
-      if (w.__w3dGlobe?.flying && w.__w3dGlobe.plane) w.__flew = true;
+      const g = w.__w3dIsles;
+      if (g?.flying) w.__flew = true;
+      if (g?.near && g.rings[g.near] > 0.5 && !w.__near!.includes(g.near)) w.__near!.push(g.near);
       requestAnimationFrame(look);
     };
     requestAnimationFrame(look);
   });
-  let flew = false;
-  for (const end = Date.now() + 150_000; Date.now() < end && !flew; ) {
-    if (await p.page.evaluate(() => !!(window as unknown as { __flew?: boolean }).__flew)) flew = true;
-    else if (!(await tap(p, { declineBuys: true }))) await p.page.waitForTimeout(100);
-  }
-  expect(flew, `a flight flown on the globe (${JSON.stringify(await globe())})`).toBe(true);
-  await expect.poll(async () => (await globe())?.flying, { timeout: 15_000 }).toBe(false);
+  const seen = () => p.page.evaluate(() => { const w = window as unknown as { __flew?: boolean; __near: number[] }; return { flew: !!w.__flew, near: w.__near.length }; });
+  let last = await seen();
+  for (const end = Date.now() + 150_000; Date.now() < end && !(last.flew && last.near > 1); last = await seen()) if (!(await tap(p, { declineBuys: true }))) await p.page.waitForTimeout(100);
+  expect(last.flew, `a flight between the islands (${JSON.stringify(await isles()).slice(0, 300)})`).toBe(true);
+  expect(last.near, "the island a team is by lights up, one and then another").toBeGreaterThan(1);
+  await expect.poll(async () => (await isles())?.flying, { timeout: 15_000 }).toBe(false);
   // Off in the settings: the flat map is back.
   await openMenu(p);
-  await p.page.getByText("立体棋盘和真人旅行者").click();
+  await p.page.getByText("立体棋盘和公仔旅行者").click();
   await p.page.keyboard.press("Escape");
-  await expect(p.page.locator(".boardwrap.globe3d")).toHaveCount(0, { timeout: 10_000 });
+  await expect(p.page.locator(".boardwrap.isles3d")).toHaveCount(0, { timeout: 10_000 });
   await expect(p.page.locator(".roundboard .routemap")).toBeVisible();
   expect(p.errors).toEqual([]);
 });
@@ -849,19 +960,15 @@ test("房间：立体棋盘放在木桌上，窗外的太阳照进来；这一�
   // night sky; and it goes as any other, the board still in its room.
   await at(0.7);
   await p.page.evaluate(() => {
-    const w = window as unknown as { __skyWall?: string; __w3dSeen?: number[][]; __rideTop?: number[]; __rideMask?: string };
+    const w = window as unknown as { __skyWall?: string; __w3dSeen?: number[][]; __rideTop?: number[] };
     new MutationObserver(() => {
       const wall = document.querySelector<HTMLElement>(".ride-sky")?.style.getPropertyValue("--room-wall");
       if (wall) w.__skyWall = wall;
     }).observe(document.querySelector(".boardwrap")!, { childList: true, subtree: true, attributes: true, attributeFilter: ["style"] });
-    // (and, the camera right down on the move: what's drawn along the top of the frame, and whether
-    // the board's far side is faded out)
+    // (and, the camera right down on the move: what's drawn along the top of the frame)
     const look = () => {
       const sky = document.querySelector<HTMLElement>(".ride-sky");
-      if (sky && Number(sky.style.opacity) > 0.99 && w.__w3dSeen) {
-        w.__rideTop = [0, 5, 10, 15, 20].map((i) => w.__w3dSeen![i][3]);
-        w.__rideMask = document.querySelector<HTMLElement>(".board-pan")?.dataset.mask ?? "";
-      }
+      if (sky && Number(sky.style.opacity) > 0.99 && w.__w3dSeen) w.__rideTop = [0, 5, 10, 15, 20].map((i) => w.__w3dSeen![i][3]);
       requestAnimationFrame(look);
     };
     requestAnimationFrame(look);
@@ -869,9 +976,8 @@ test("房间：立体棋盘放在木桌上，窗外的太阳照进来；这一�
   await p.page.locator(ROLL).click({ timeout: 30_000 });
   await expect.poll(() => p.page.evaluate(() => (window as unknown as { __skyWall?: string }).__skyWall ?? null), { timeout: 30_000 }).toBe(night.now!.wall);
   // Past the table's far edge is the room (chairs, the floor, the wall): the drawing is solid right
-  // across the top of the frame, and the board isn't faded into a sky.
+  // across the top of the frame.
   await expect.poll(() => p.page.evaluate(() => (window as unknown as { __rideTop?: number[] }).__rideTop ?? null), { timeout: 30_000 }).toEqual([255, 255, 255, 255, 255]);
-  expect(await p.page.evaluate(() => (window as unknown as { __rideMask?: string }).__rideMask)).toBe("");
   await expect(p.page.locator(ROLL)).toHaveCount(0, { timeout: 20_000 });
   await expect.poll(async () => (await room()).now?.lamp, { timeout: 20_000 }).toBe(1);
   await expect(p.page.locator(".boardwrap.w3d")).toBeVisible();
@@ -1095,11 +1201,9 @@ test("骰子是真的：从自己这边扔上棋盘，停在掷骰那一队旁�
   // What the first throw shows (the dice, their sum's sign, the walls the ride looks at) has its
   // drawing programs made as the board comes up, none as it's thrown: the browser makes one the first
   // time it's drawn and the page waits for it, a tenth of a second and more for the three a throw used
-  // to make. Counted from when the middle of the board is up too (the globe's pictures come in after
-  // the board, and its clouds are drawn a few rows a frame).
-  await expect
-    .poll(() => p.page.evaluate(() => { const g = (window as unknown as { __w3dGlobe?: { risen: boolean; clouds: boolean } }).__w3dGlobe; return !!g?.risen && !!g?.clouds; }), { timeout: 45_000 })
-    .toBe(true);
+  // to make. Counted from when the middle of the board is there too (the islands' file may come after
+  // the board).
+  await expect.poll(() => p.page.evaluate(() => !!(window as unknown as { __w3dIsles?: { up: boolean } }).__w3dIsles?.up), { timeout: 45_000 }).toBe(true);
   const made = () => p.page.evaluate(() => (window as unknown as { __made: number }).__made);
   const madeBefore = await made();
   expect(madeBefore, "the layer's programs are counted").toBeGreaterThan(10);
@@ -1329,7 +1433,7 @@ test("买下一处，图钉落到棋盘上时溅起一把主人颜色的火花�
   type Sparks = { pin: number; coin: number; shell: number; busy: boolean };
   const sparks = () => p.page.evaluate(() => (window as unknown as { __w3dSparks?: Sparks }).__w3dSparks ?? null);
   // Nothing alight on a board nobody has bought anything on.
-  await expect.poll(sparks, { timeout: 30_000 }).toEqual({ pin: 0, coin: 0, shell: 0, busy: false });
+  await expect.poll(sparks, { timeout: 30_000 }).toMatchObject({ pin: 0, coin: 0, shell: 0, busy: false });
   // Played on, buying what's offered: the first pin put in throws its sparks, once.
   for (const end = Date.now() + 120_000; Date.now() < end; ) {
     const pins = await p.page.evaluate(() => ((window as unknown as { __w3dPins?: unknown[] }).__w3dPins ?? []).length);
@@ -1380,10 +1484,12 @@ test("大屏也在房间里：抽到的牌从桌上的牌堆上来，举给全�
   await expect.poll(() => tv.page.evaluate(() => (window as unknown as { __w3dRoom?: { wall: string } }).__w3dRoom?.wall ?? ""), { timeout: 20_000 }).toMatch(/^#[0-9a-f]{6}$/);
   // Noted in the big screen's page, frame by frame: the card off the real deck (what it's doing, how
   // wide it's held), whether the page ever laid its own card or its disc over the middle of the
-  // board meanwhile, and how far back the board leaned on a move (as the move's camera sets it).
+  // board meanwhile (until this phone answers something: a card that sends us to a city nobody has can
+  // start an auction, and that does belong there), and how far back the board leaned on a move (as the
+  // move's camera sets it).
   await tv.page.evaluate(() => {
     type Card = { deck: string; phase: string; wide: number };
-    const w = window as unknown as { __w3dCard?: Card | null; __tvSaw: { phases: string[]; deck: string; wide: number; page: boolean; disc: boolean; lean: number; rest: number; now: string | null } };
+    const w = window as unknown as { __w3dCard?: Card | null; __tvSaw: { phases: string[]; deck: string; wide: number; page: boolean; disc: boolean; lean: number; rest: number; now: string | null; asked?: boolean } };
     const leanOf = () => Number(document.querySelector<HTMLElement>(".screen .board-view")?.style.transform.match(/rotateX\(([\d.]+)deg\)/)?.[1] ?? 0);
     w.__tvSaw = { phases: [], deck: "", wide: 0, page: false, disc: false, lean: 0, rest: leanOf(), now: null };
     const look = () => {
@@ -1394,7 +1500,7 @@ test("大屏也在房间里：抽到的牌从桌上的牌堆上来，举给全�
         w.__tvSaw.deck = c.deck;
         if (c.phase === "held") w.__tvSaw.wide = Math.max(w.__tvSaw.wide, c.wide);
         if (document.querySelector(".screen .drawn-card")) w.__tvSaw.page = true;
-        if (document.querySelector(".screen .center-disc")) w.__tvSaw.disc = true;
+        if (!w.__tvSaw.asked && document.querySelector(".screen .center-disc")) w.__tvSaw.disc = true;
       }
       requestAnimationFrame(look);
     };
@@ -1419,6 +1525,7 @@ test("大屏也在房间里：抽到的牌从桌上的牌堆上来，举给全�
   // Then it goes back onto its pile: when its time is up, or sooner with the next throw. (What comes
   // next depends on the card drawn: it may ask us something, send us on, or leave us to throw again,
   // those were doubles. This phone answers whatever it's asked.)
+  await tv.page.evaluate(() => ((window as unknown as { __tvSaw: { asked?: boolean } }).__tvSaw.asked = true));
   for (const end = Date.now() + 30_000; Date.now() < end; ) {
     if ((await saw()).now === null) break;
     if (!(await tap(p, { bid: 0, declineBuys: true }))) await p.page.waitForTimeout(200);
@@ -1439,21 +1546,35 @@ test("大屏也在房间里：抽到的牌从桌上的牌堆上来，举给全�
   expect(p.errors).toEqual([]);
 });
 
-test("大屏上付钱：立体棋盘上金币从付钱的旅行者飞到收钱的，页面不再同时飞钞票，两头的金额照样冒出来；没开立体棋盘的大屏还是飞钞票", async ({ browser, request, contextOptions }) => {
+test("大屏上付钱：立体棋盘上金币从付钱的旅行者飞到收钱的，页面不再同时飞钞票，两头的金额照样冒出来，桌子转向下一队时跟着自己的队走；没开立体棋盘的大屏还是飞钞票", async ({ browser, request, contextOptions }) => {
   test.setTimeout(270_000);
   // Both teams' first throw is 3 + 5: the first buys Mexico City, the second lands there and pays its rent.
   // (After those the dice are anyone's guess.)
   const code = await createRoom(request, { test: { inOrder: true, dice: [3, 5, 3, 5] } });
   // Two big screens in the same room: one with the 3D board, one with the drawn board. Each notes the
-  // most banknotes it ever showed at once, and every amount that floated off.
+  // most banknotes it ever showed at once, every amount that floated off, and how well one that began
+  // beside a team went along as the table turned that team away (`along`: 1, still beside it; 0, left behind).
   const screen = async (name: string, w3d: boolean): Promise<Phone> => {
     const ctx = await browser.newContext({ ...contextOptions, viewport: { width: 960, height: 540 }, isMobile: false, hasTouch: false, deviceScaleFactor: 1 });
     track(ctx);
-    await ctx.addInitScript(`window.__w3dDebug = true; window.__money = { notes: 0, amounts: [] };
+    await ctx.addInitScript(`window.__w3dDebug = true; window.__money = { notes: 0, amounts: [], along: 0 };
+      const began = new Map();
       setInterval(() => {
         const m = window.__money;
         m.notes = Math.max(m.notes, document.querySelectorAll(".money-fx .note").length);
-        for (const e of document.querySelectorAll(".money-fx .money-amount")) if (!m.amounts.includes(e.textContent)) m.amounts.push(e.textContent);
+        for (const e of document.querySelectorAll(".money-fx .money-amount")) {
+          if (!m.amounts.includes(e.textContent)) m.amounts.push(e.textContent);
+          const token = document.querySelector('.tv-board .roundboard [data-seat="' + e.dataset.seat + '"]');
+          if (!token) continue;
+          const r = token.getBoundingClientRect();
+          const at = [r.left + r.width / 2, r.top + r.height / 2];
+          if (!began.has(e)) began.set(e, at);
+          const gone = Math.hypot(at[0] - began.get(e)[0], at[1] - began.get(e)[1]);
+          if (gone < 60) continue;
+          const moved = (e.style.translate || "0px 0px").split(" ").map(parseFloat);
+          const off = Math.hypot(+e.dataset.x + moved[0] - at[0], +e.dataset.y + (moved[1] || 0) - at[1]);
+          m.along = Math.max(m.along, 1 - off / gone);
+        }
       }, 40);
       try { localStorage.setItem("bt.w3d", "${w3d ? 1 : 0}"); localStorage.setItem("bt.w3d.keep", "1"); localStorage.setItem("bt.muted", "1"); ${LIGHT} } catch {}`);
     const tv: Phone = { name, ctx, page: await ctx.newPage(), errors: [], log: [], taps: 0 };
@@ -1477,7 +1598,7 @@ test("大屏上付钱：立体棋盘上金币从付钱的旅行者飞到收钱�
   await expect(real.page.locator(".screen .boardwrap.w3d")).toBeVisible({ timeout: 60_000 });
   await expect(drawn.page.locator(".screen .boardwrap")).toBeVisible();
   type Coins = { flying: number; landed: number; last: { from: number; to: number; n: number } | null };
-  type Money = { notes: number; amounts: string[] };
+  type Money = { notes: number; amounts: string[]; along: number };
   const seen = (tv: Phone) =>
     tv.page.evaluate(() => {
       const w = window as unknown as { __w3dCoins?: Coins; __money: Money };
@@ -1488,24 +1609,35 @@ test("大屏上付钱：立体棋盘上金币从付钱的旅行者飞到收钱�
   // its owner. The second throw brings one; but a payment over 4 s old by the time a busy screen gets to it
   // isn't played (ui/Moments.tsx MoneyFx), and on a slow machine it may be a later one.
   const rents = (m: Money) => m.amounts.filter((x) => x.startsWith("+$") && m.amounts.includes(x.replace("+", "−")));
+  let coins: Coins | null = null;
   const paid = async () => {
     const r = await seen(real);
     const d = await seen(drawn);
-    const last = r.coins?.last;
+    const last = (coins = r.coins)?.last;
     return !!last && last.from >= 0 && last.to >= 0 && r.coins!.flying === 0 && d.money.notes > 0 && rents(r.money).some((x) => rents(d.money).includes(x));
   };
+  let both = false;
   for (const end = Date.now() + 200_000; Date.now() < end; ) {
-    if (await paid()) break;
+    // (asked once: by the next look, another payment's coins may be on their way)
+    if ((both = await paid())) break;
     let acted = false;
     for (const p of [a, b]) if (await tap(p)) acted = true;
     if (!acted) await a.page.waitForTimeout(150);
   }
-  expect(await paid(), "a rent was paid on both screens").toBe(true);
+  expect(both, "a rent was paid on both screens").toBe(true);
+  // (played on, till the table has turned with an amount still up)
+  for (const end = Date.now() + 60_000; Date.now() < end && (await seen(drawn)).money.along < 0.6; ) {
+    let acted = false;
+    for (const p of [a, b]) if (await tap(p)) acted = true;
+    if (!acted) await a.page.waitForTimeout(150);
+  }
+  expect((await seen(drawn)).money.along, "an amount goes along with its team").toBeGreaterThan(0.6);
   const r = await seen(real);
   const d = await seen(drawn);
   // The 3D screen: coins (four at least, all landed), never a banknote, and the amounts at both ends.
-  expect(r.coins!.last!.n).toBeGreaterThanOrEqual(4);
-  expect(r.coins!.landed).toBeGreaterThanOrEqual(r.coins!.last!.n);
+  // (those of that rent: by now another payment's may be on their way)
+  expect(coins!.last!.n).toBeGreaterThanOrEqual(4);
+  expect(coins!.landed).toBeGreaterThanOrEqual(coins!.last!.n);
   expect(r.money.notes, "no banknotes over the coins").toBe(0);
   expect(r.money.amounts.some((t) => t.startsWith("−$"))).toBe(true);
   expect(r.money.amounts.some((t) => t.startsWith("+$"))).toBe(true);
@@ -1572,9 +1704,7 @@ test("开场不卡：浏览器能在一边建画图程序的时候，立体棋�
   // The first throw makes none (they were all asked for as the board came up, the shadows' too), so
   // uses none early either. Counted from when the middle of the board is up, as in the dice's test.
   await expect(p.page.locator(ROLL)).toBeVisible({ timeout: 30_000 });
-  await expect
-    .poll(() => p.page.evaluate(() => { const g = (window as unknown as { __w3dGlobe?: { risen: boolean; clouds: boolean } }).__w3dGlobe; return !!g?.risen && !!g?.clouds; }), { timeout: 45_000 })
-    .toBe(true);
+  await expect.poll(() => p.page.evaluate(() => !!(window as unknown as { __w3dIsles?: { up: boolean } }).__w3dIsles?.up), { timeout: 45_000 }).toBe(true);
   const before = await aside();
   await p.page.locator(ROLL).click();
   await expect.poll(() => p.page.evaluate(() => ((window as unknown as { __w3dDice?: unknown[] }).__w3dDice ?? []).length), { timeout: 30_000, message: "the dice are thrown" }).toBe(2);
@@ -1622,11 +1752,18 @@ test("开场镜头：新的一局，立体棋盘出来时镜头先绕到桌子�
   await expect.poll(async () => (await round()).slice(-1)[0], { timeout: 30_000 }).toBe(0);
   const rested = await view();
   expect(rested).not.toBe("");
+  // (and by then the islands in its middle have come up out of the sea, one after another)
+  const risen = () => p.page.evaluate(() => (window as unknown as { __w3dIsles?: { risen: number[] } }).__w3dIsles?.risen ?? []);
+  await expect.poll(risen, { timeout: 30_000 }).toEqual(Array(9).fill(1));
   // The same game again (the page reloaded): no opening shot, and the board rests as it did.
   await p.page.reload();
   await expect(p.page.locator(".boardwrap.w3d")).toBeVisible({ timeout: 60_000 });
   await p.page.waitForTimeout(3000);
   expect((await round()).every((o) => o === 0)).toBe(true);
-  expect(await view()).toBe(rested);
+  // (the camera's last hundredth of a degree may still be settling when the first look is taken)
+  const numbers = (s: string) => [...s.matchAll(/-?\d+(?:\.\d+)?/g)].map((m) => Number(m[0]));
+  const [then, now] = [numbers(rested), numbers(await view())];
+  expect(now).toHaveLength(then.length);
+  now.forEach((n, k) => expect(Math.abs(n - then[k]!), `${rested} / now ${now.join(" ")}`).toBeLessThan(0.06));
   expect(p.errors).toEqual([]);
 });

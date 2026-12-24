@@ -9,6 +9,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { GAME_BY_ID } from "../../games/registry";
 import { reduced } from "../../lib/anim";
+import { Tick } from "../../lib/tick";
 import { trackShare } from "../../lib/track";
 import { byFinger, canShareFile, inWeChat, saveFile, shareFile } from "../../split/share";
 import { useStore } from "../../store";
@@ -45,10 +46,11 @@ export function useKeep(court: RefObject<CourtRef | null>) {
   /** the button, in the corner of the court: `what` it would keep (null: nothing to keep just now) */
   const button = (what: Omit<Kept, "still"> | null) =>
     what && (
-      <span className="kg-keepit" aria-live="off" data-small={what.called.length > 2 || undefined}>
+      <span className="kg-keepit" aria-live="off" data-small={what.called.length > (zh ? 2 : 1) || undefined}>
         <button type="button" onClick={() => keep(what)}>
           <Camera size={20} aria-hidden="true" />
           <span>{zh ? "留影" : "Picture"}</span>
+          <Tick />
         </button>
       </span>
     );

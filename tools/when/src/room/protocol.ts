@@ -5,6 +5,11 @@ import type { ErrorCode, HostAction } from "./event";
 
 export const KEY_HEADER = "x-when-key";
 
+/** Where a gathering's page has the gathering itself (a Given, as JSON) when a browser opens it: the id of that element. */
+export const GIVEN = "given";
+/** `me` and `host`: what this phone is to it, where the server knows the phone by its cookie (src/server/phone.ts). */
+export type Given = { state: EventState } & Partial<Pick<Snapshot, "me" | "host">>;
+
 /**
  * The first thing a phone says over the WebSocket, once it is open: which key is its own, so the
  * others can be told who has the page open. (A browser can't send a header with a WebSocket, and
@@ -12,8 +17,8 @@ export const KEY_HEADER = "x-when-key";
  */
 export type Hello = { t: "hi"; key: string };
 
-/** POST /when/api/events */
-export type CreateBody = { title: string; days: Day[]; grain: Grain };
+/** POST /when/api/events. `places`: a call between these cities (engine/call.ts), by the world clock's ids. */
+export type CreateBody = { title: string; days: Day[]; grain: Grain; places?: string[] };
 /** The admin code is shown once, here, and never again. */
 export type Created = { code: string; adminCode: string; state: EventState };
 
@@ -26,6 +31,8 @@ export type Snapshot = {
   me: string | null;
   /** who else has the page open right now */
   here: Here;
+  /** the key this phone had here before it lost what it kept (src/server/phone.ts): its own again from now on */
+  key?: string;
 };
 
 /** POST /when/api/e/<code>/me */
@@ -40,6 +47,15 @@ export type Hosted = { state: EventState; id?: string };
 /** POST /when/api/e/<code>/start: the start times asked about that suit this phone's person (几点开始) */
 export type VoteBody = { starts: number[] };
 export type Voted = { state: EventState };
+
+/**
+ * 算账. GET /when/api/e/<code>/ledger: where the ledger on the ticket is, and what opens it, for the people
+ * in it. POST puts one there (site/src/split/tables.ts does, from 两清's page, once something is recorded
+ * in it): who is in it, by their row here; `instead` of one that can't be opened any more.
+ */
+export type LedgerWay = { id: string; key: string };
+export type LedgerBody = LedgerWay & { people: string[]; instead?: boolean };
+export type LedgerPut = { state: EventState };
 
 /** POST /when/api/e/<code>/claim */
 export type ClaimBody = { adminCode: string };

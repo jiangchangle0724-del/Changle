@@ -1,0 +1,15 @@
+/* 晒一下：图是真的一张图，长按能存（整个页面别处长按不出菜单，这里放开） */
+.card-body { display: grid; gap: 14px; justify-items: center; }
+.card-pic { position: relative; width: min(100%, 300px); aspect-ratio: 3 / 4; border-radius: 16px; background: var(--tan, #e9d3ad); overflow: hidden; box-shadow: 0 0 0 4px var(--line), 0 10px 22px rgba(20, 10, 34, 0.35); }
+.card-img { display: block; width: 100%; height: 100%; object-fit: cover; -webkit-touch-callout: default; -webkit-user-select: auto; user-select: auto; }
+.card-img:not([src]) { visibility: hidden; }
+.card-side { display: grid; gap: 12px; width: min(100%, 300px); }
+.card-side .key { width: 100%; box-sizing: border-box; }
+.card-note { margin: 0; min-height: 1.4em; font: 600 14px/1.45 var(--fb); color: var(--soft, #6d5a86); text-align: center; }
+/* 横着的手机：图在左边占满高，键在右边 */
+@container frame (orientation: landscape) {
+  /* 宽要写死：写 auto 的话，iPhone 的 Safari 照图本来的 1080 宽给，旁边的键就被挤出去了 */
+  .card-body { --ph: min(66cqh, 560px); grid-template-columns: calc(var(--ph) * 0.75) minmax(0, 1fr); align-items: center; gap: 22px; }
+  .card-pic { width: calc(var(--ph) * 0.75); height: var(--ph); }
+  .card-side { justify-self: center; }
+}

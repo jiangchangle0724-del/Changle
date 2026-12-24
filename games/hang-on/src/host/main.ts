@@ -18,7 +18,7 @@ import { EMOTE_GAP_MS, EMOTES, FART_GAP_MS, FART_REACH, fartKind, type EmoteId }
 import { emotePicker } from '../emote-picker';
 import { AchvRound, type AchvId, type Award } from '../achievements';
 import { loadAchvs, saveAchvs, trophyToast, unlockLines } from '../achv-ui';
-import { installReports, reportError, watchCanvas, type ReportContext } from '../report';
+import { installReports, reportError, reportStuck, watchCanvas, type ReportContext } from '../report';
 import { dailyLevel, FEST_LEVELS, festLevel, levelById, levelLabel, LEVELS, levelsFor, ruleTierOfLevel, TEAM_LEVELS, teachText, tierOfLevel, withTiredNote } from '../levels';
 import { vancouverDay, type DailyAnswer, type DailyRun } from '../daily';
 import { decodeLevel, isCustom } from '../custom';
@@ -40,33 +40,43 @@ import { Highlights, momentOf, SNAP_EVERY, type Clip } from './highlights';
 import { CrowdBook, FX, fxBanner, SLOW_SCALE, type CheerId, type CrowdIn, type FxId } from '../crowd';
 import { betText, cheersAbove, floatCheer, floatLine, fxName, setFxLayer } from '../crowd-ui';
 import { bindControls } from '../pad/controls';
+import { Keep } from '../pad/keep';
 import { h } from '../ui/dom';
 import { star } from '../ui/glyphs';
-import { hitCount, hudOf, mountHud } from '../ui/hud';
+import { setRich } from '../ui/pics';
+import { alongOf, fallen, hitCount, hudOf, mountHud } from '../ui/hud';
 import { handStates, mountThumb } from '../ui/thumb';
 import { openPause } from '../ui/pause';
+import { openCoach, taught, teachAgain, type Coach } from '../ui/coach';
 import { boardTitle, fetchBoard } from '../ui/daily-board';
 import { mountFront } from '../ui/front';
 import type { HomeModel } from '../ui/home';
 import { needsFullHelp, openFullHelp } from '../ui/full-help';
 import { qrSvg } from '../ui/invite';
-import { mountResults } from '../ui/results';
+import { mountResults, type ResultsModel } from '../ui/results';
+import { withShareCard } from '../ui/parts';
 import { mountRotation } from '../ui/rotate';
+import { secondFinger } from '../ui/second-finger';
 import { enterFullscreen } from '../ui/settings';
 import { closeSheets, guardBack, onBack, sheetHost, sheetOpen, type Sheet } from '../ui/sheet';
 import { PLATES } from '../render/plates';
 import { Stage } from '../render/stage';
+import type { PlayerView } from '../render/view';
 import { resultsOf, resultsTitle } from '../results';
 import { goalsOf, goalTargets, starLine, type Goal } from '../goals';
 import { goalText } from '../goal-text';
 import { track, type Where } from '../track';
 import { envelopeTotal, record, starsOf } from './progress';
 import { clearAbove, DROP, idleInput, standSpots } from './idle';
+import { bestRun, keepRun, Recorder, Shadow, stamp } from './shadow';
 import type { Results } from '../net/protocol';
 
 // 在哪儿连按两下都不放大（两根手指照样能放大）。iPhone 的 Safari 只在点到"有人听点击"的东西附近时
 // 才看 touch-action（页面样式给每个元素都设了），所以让整页自己听着。
 document.documentElement.addEventListener('click', () => {});
+secondFinger();
+// 安卓的 Chrome 自己弹「添加到主屏幕」会盖住手柄，不让它弹（想加的人从浏览器菜单加）
+addEventListener('beforeinstallprompt', (e) => e.preventDefault());
 
 const $ = <T extends HTMLElement>(id: string): T => {
   const e = document.getElementById(id);
@@ -181,6 +191,8 @@ async function newSim(l: Level, n: number, r?: Rules): Promise<Sim> {
   const s = await createSim(l, n, r);
   // 大厅里只是站着玩（lobbyStep），不用帮手找地方抓
   s.live = phase !== 'lobby';
+  // 手不许卡住：大厅里站着也算
+  s.loosen();
   return s;
 }
 /** 画面上现在画的是哪一版关卡（按人数摆出来的那个对象）。 */
@@ -213,6 +225,12 @@ let kbAssist = false;
 /** 慢一点（11-26）：全场慢到 SLOW_MODE 倍，记在这台主机上。 */
 let slowMode = stored('hang-on:slow', (v) => v === '1') ?? false;
 const SLOW_MODE = 0.8;
+/** 影子（12-22，shadow.ts）：一个人闯关时和自己最快的一次一起出发。开关记在这台设备上，不写就是开。 */
+let shadowOn = stored('hang-on:shadow', (v) => v !== '0') ?? true;
+/** 这一局在记的、在放的（没有就是 null），和开局以前自己最快几秒（结算时比）。 */
+let recorder: Recorder | null = null;
+let shadow: Shadow | null = null;
+let bestWas: number | null = null;
 /** 每个人道具没用成（拉面没抓着墙）几次了：小包里带上，手柄看到变了就提示。 */
 let itemFails: number[] = [];
 /** 手机局：样子名单要不要马上补发（有人进出、换样子、换阶段）。 */
@@ -293,9 +311,13 @@ const thumb = mountThumb($('touch'));
 let pauseSheet: Sheet | null = null;
 const alone = (): boolean => localOn() && !(room?.seats.length ?? 0);
 const paused = (): boolean => !!pauseSheet && phase === 'playing' && alone();
+/** 菜单开着的时候，抓着的手不松；关上以后再多抓一会儿，好把拇指放回去。 */
+const keep = new Keep();
+const myGrips = (): boolean[] => sim.players[localIndex()]?.arms.map((a) => !!a.grip) ?? [];
 function openMenu(): void {
   if (pauseSheet || (phase !== 'playing' && phase !== 'countdown')) return;
   emotes.close();
+  keep.start(myGrips());
   touch.reset();
   sfx.tick();
   pauseSheet = openPause({
@@ -303,16 +325,28 @@ function openMenu(): void {
     touch: phoneMode,
     onClose: () => {
       pauseSheet = null;
+      keep.end(performance.now());
+      touch.resume();
       if (phase === 'playing') music.setPhase('playing');
     },
     ...(phase === 'playing' && alone() ? { restart: () => void resetSim() } : {}),
+    ...(phase === 'playing' && localOn() && sim.canBack ? { back: { start: sim.checkpoint < 0, go: () => void sim.back(localIndex()) } } : {}),
     lobby: () => link?.act({ type: 'LOBBY' }),
+    ...(localOn()
+      ? {
+          teach: () => {
+            teachAgain();
+            if (phase === 'playing') startCoach();
+          },
+        }
+      : {}),
     ...(tableNo ? { table: () => backToTable(true) } : {}),
     ...(alone() ? {} : { code: () => link?.code ?? '' }),
   });
   if (paused()) music.setPhase('results');
 }
 hud.pause.addEventListener('click', openMenu);
+hud.back.addEventListener('click', () => void sim.back(localIndex()));
 // 返回键：玩着就打开菜单，不会一下子离开这一局
 onBack(() => {
   if (phase !== 'playing' && phase !== 'countdown') return false;
@@ -601,7 +635,7 @@ function renderCrowd(): void {
   for (const k of crowd.bets.values()) if (keys.includes(k)) counts.set(k, (counts.get(k) ?? 0) + 1);
   const t = document.createElement('div');
   t.className = 't';
-  t.textContent = tr(`👀 观众 ${n} · 押谁先掉`, `👀 ${n} watching · who falls first?`);
+  setRich(t, tr(`👀 观众 ${n} · 押谁先掉`, `👀 ${n} watching · who falls first?`));
   const rows = keys.flatMap((k, i) => {
     const c = counts.get(k);
     if (!c) return [];
@@ -650,9 +684,9 @@ function renderVote(now: number): void {
   if (key === voteShown) return;
   voteShown = key;
   el.hidden = false;
-  $('voteLeft').textContent = tr(`👀 观众投票 · 还剩 ${left} 秒`, `👀 Crowd vote · ${left}s left`);
-  $('voteA').textContent = `${fxName(v.a)} ${n[0]}`;
-  $('voteB').textContent = `${n[1]} ${fxName(v.b)}`;
+  setRich($('voteLeft'), tr(`👀 观众投票 · 还剩 ${left} 秒`, `👀 Crowd vote · ${left}s left`));
+  setRich($('voteA'), `${fxName(v.a)} ${n[0]}`);
+  setRich($('voteB'), `${n[1]} ${fxName(v.b)}`);
   const all = n[0] + n[1];
   $('voteBarA').style.width = `${all ? (n[0] / all) * 100 : 50}%`;
   $('voteBarB').style.width = `${all ? (n[1] / all) * 100 : 50}%`;
@@ -694,7 +728,7 @@ function recordHighlight(): void {
   hlAt = sim.time;
 }
 
-/** 结算页上点了：盖住结算页，左上角写「⏪ 精彩回放 · 阿一 松手了」，慢放那一段。 */
+/** 结算页上点了：盖住结算页，顶上写「精彩回放 · 阿一 松手了」，慢放那一段。 */
 function playReplay(): void {
   const clip = highlights.best;
   if (!clip || phase !== 'results' || replay) return;
@@ -713,7 +747,7 @@ function playReplay(): void {
 }
 
 function replayLabel(clip: Clip): string {
-  return tr(`⏪ 精彩回放 · ${clip.moment.zh}`, `⏪ Replay · ${clip.moment.en}`);
+  return tr(`精彩回放 · ${clip.moment.zh}`, `Replay · ${clip.moment.en}`);
 }
 
 /** 放一帧：到点的快照喂进去（里面的事照样出声、出特效），匀好，画。放完了回结算页。 */
@@ -1082,6 +1116,8 @@ function onPhase(next: Phase): void {
   // 手机局：倒数和玩的时候房主的摇杆、抓键压在画面上；页面的样式（横过来的提示）按阶段走
   $('touch').hidden = !phoneMode || (next !== 'countdown' && next !== 'playing');
   document.body.dataset.phase = next;
+  if (next === 'playing' && !taught()) startCoach();
+  else if (next !== 'playing') coach?.close();
   castDirty = true;
   menuDirty = true;
   // 红包雨（11-26）完了回大厅：先换回闯关
@@ -1119,7 +1155,8 @@ function countdown(): void {
   stage.intro(2.6);
   lastGoals = null;
   hitCount($('countNum'), n);
-  $('countLevel').textContent = countLabel();
+  setRich($('countLevel'), countLabel());
+  $('countTeach').textContent = mode === 'climb' || mode === 'team' ? pickLang(teachText(level)) : pickLang(modeHintText(mode, teamsOn));
   const goals = goalTexts();
   $('countGoals').hidden = !goals.length;
   $('countGoals').replaceChildren(...goals.map((t) => h('span', {}, star(true), t)));
@@ -1141,9 +1178,9 @@ function countdown(): void {
 function name(i: number): string {
   return playerNames()[i] || `P${i + 1}`;
 }
-/** 倒数时写的：不是闯关就带上玩法，分难度的带上难度。 */
+/** 倒数时写的：不是闯关就带上玩法，分难度的带上难度；每日一关就写每日一关。 */
 function countLabel(): string {
-  const pre = [mode === 'climb' ? '' : modeName(mode), holidayOn ? tr('节日', 'Holiday') : tiered(mode) ? tierName(tier) : ''].filter(Boolean);
+  const pre = dailyOn ? [tr('每日一关', 'Daily level')] : [mode === 'climb' ? '' : modeName(mode), holidayOn ? tr('节日', 'Holiday') : tiered(mode) ? tierName(tier) : ''].filter(Boolean);
   return [...pre, pickLang(titleNow())].join(' · ');
 }
 
@@ -1230,6 +1267,35 @@ function goldWin(w: number | undefined): void {
     void resetSim().then(() => banner(tr(`第 ${goldRound} 局`, `Round ${goldRound}`)));
   }, 2000);
 }
+function setShadow(on: boolean): void {
+  shadowOn = on;
+  try {
+    localStorage.setItem('hang-on:shadow', on ? '1' : '0');
+  } catch {
+    // 记不住就记不住
+  }
+}
+/** 新的一局摆好了：一个人闯关就开始记，有自己最快的那一次就拿出来。护送大元宝慢得多，不比；自制关不记。 */
+function armShadow(): void {
+  recorder = null;
+  shadow = null;
+  bestWas = null;
+  if (sim.rules.mode !== 'climb' || sim.players.length !== 1 || sim.escort || isCustom(sim.level)) return;
+  recorder = new Recorder();
+  const best = bestRun(sim.level);
+  if (!best) return;
+  bestWas = best.t;
+  if (shadowOn) shadow = new Shadow(best);
+}
+/** 到检查点：横幅后面跟一句比那一次快几秒（绿的）、慢几秒（红的）。 */
+function checkpointBanner(index: number): void {
+  banner(tr('检查点 ✓', 'Checkpoint ✓'));
+  const then = shadow?.cp[index];
+  if (then === undefined) return;
+  const d = Math.round((sim.time - then) * 10) / 10;
+  const text = d === 0 ? tr('一样快', 'Level') : d < 0 ? tr(`快 ${(-d).toFixed(1)} 秒`, `${(-d).toFixed(1)} s ahead`) : tr(`慢 ${d.toFixed(1)} 秒`, `${d.toFixed(1)} s behind`);
+  $('banner').append(h('span', { class: d > 0 ? 'vs behind' : 'vs', text }));
+}
 /** 闯关、大团队：到顶了，算这一局的小目标、记下拿到的星和红包。 */
 function scoreGoals(): void {
   if (sim.rules.mode !== 'climb' && sim.rules.mode !== 'team') return;
@@ -1238,6 +1304,8 @@ function scoreGoals(): void {
   const got = sim.envelopes.flatMap((e, k) => (e.got ? [k] : []));
   const goals = goalsOf(sim.level, sim.players.length, { time: sim.time, deaths: sim.players.map((p) => p.deaths), envelopes: got.length });
   const rec = record(sim.level.id, goals, got);
+  if (recorder) keepRun(sim.level.id, recorder.done(sim.time, stamp(sim.level)), Date.now());
+  recorder = null;
   lastGoals = { goals: rec.goals, envelopes: { got: got.length, of: sim.envelopes.length, fresh: rec.newEnvelopes, total: envelopeTotal() } };
   menuDirty = true;
 }
@@ -1258,6 +1326,7 @@ function showResults(): void {
     r: fullResults(),
     people: sim.players.map((p, i) => ({ name: name(i), color: p.color, look: playerLook(i), ...(i === localIndex() ? { me: true } : {}) })),
     ...(level.par ? { par: level.par.seconds } : {}),
+    ...(bestWas !== null && sim.rules.mode === 'climb' && sim.players.length === 1 ? { best: bestWas } : {}),
     level: countLabel(),
     hasNext: hasNext(),
     ...(rainReady() ? { rain: true } : {}),
@@ -1266,6 +1335,10 @@ function showResults(): void {
     ...(dailyLine() ? { daily: dailyLine(), board: dailyRes?.state !== 'failed' } : {}),
     ...(crowdLine() ? { crowd: crowdLine() } : {}),
   });
+}
+/** 晒一下：这一局的图（图和画图的东西用到才下）。 */
+function openMyCard(m: ResultsModel): void {
+  withShareCard((c) => c.openCard(c.cardOf(m, { photo: stage.photo, menu: menuFor(), world: level.fest === 'xmas' ? 'xmas' : (level.world ?? 'table') }), whereNow(), () => undefined));
 }
 /** 下一关：红包雨下完了先换回闯关。 */
 function playNext(): void {
@@ -1283,8 +1356,10 @@ function startGame(): void {
 }
 $('replaySkip').addEventListener('click', endReplay);
 // 表情、放屁（11-25）：这台设备上玩的人（手机局的房主、电视局里键盘加入的）点右上角的笑脸；键盘按 P 放屁
-const sayMine = { host: $('frame'), say: (e: EmoteId): void => void (localIndex() >= 0 && emoteFrom(localIndex(), e)), toot: (): void => void (localIndex() >= 0 && fartFrom(localIndex())) };
+const sayMine = { host: $('frame'), say: (e: EmoteId): void => void (localIndex() >= 0 && emoteFrom(localIndex(), e)), toot: (): void => void (localIndex() >= 0 && fartFrom(localIndex())), color: (): string => sim.players[localIndex()]?.color ?? '' };
 const emotes = emotePicker(hud.emote, sayMine);
+/** 有鼠标的多半是电脑，也就有键盘；电视、平板没有。 */
+const mouse = matchMedia('(any-hover: hover) and (any-pointer: fine)');
 function toggleKeyboard(): void {
   keyboard = !keyboard;
   hud.emote.hidden = !localOn();
@@ -1403,6 +1478,7 @@ async function resetSim(): Promise<void> {
   syncStageLevel();
   stage.reset();
   syncPlayers();
+  armShadow();
   if (phase === 'lobby') {
     standUp();
     renderLobby();
@@ -1410,9 +1486,10 @@ async function resetSim(): Promise<void> {
 }
 /** 大厅里已经站着的人；不在里面的是刚进来的，从上面掉下来。 */
 let stood = new Set<string>();
+let spots: { x: number; y: number }[] = [];
 function standUp(): void {
   const who = sim.players.map((_, i) => seatOrder[i] ?? 'me');
-  const spots = standSpots(level, who.length);
+  spots = standSpots(level, who.length);
   who.forEach((id, i) => {
     const p = spots[i];
     if (p) sim.teleport(i, p.x, !stage.reduced && !stood.has(id) && clearAbove(level, p) ? p.y - DROP : p.y);
@@ -1424,7 +1501,7 @@ function standUp(): void {
 let bannerTimer: ReturnType<typeof setTimeout> | null = null;
 function banner(text: string, kind: 'bad' | 'good' = 'good'): void {
   const el = $('banner');
-  el.textContent = text;
+  setRich(el, text);
   el.className = `banner on ${kind}`;
   if (bannerTimer) clearTimeout(bannerTimer);
   bannerTimer = setTimeout(() => {
@@ -1575,12 +1652,13 @@ const front = mountFront($('frame'), {
   start: startGame,
   cmd: runCmd,
   reach: (at) => (reachAt = at),
-  chat: { say: (e) => emoteFrom(localIndex(), e), toot: () => fartFrom(localIndex()) },
+  chat: { say: (e) => emoteFrom(localIndex(), e), toot: () => fartFrom(localIndex()), color: () => sim.players[localIndex()]?.color ?? '' },
   turn: () => {
     rotation.toggle();
     homeDirty = true;
   },
   ...(touchHost || phoneMode ? {} : { keyboard: toggleKeyboard }),
+  ...(touchHost && !tableNo ? { here: swapKind } : {}),
   ...(tableNo ? { table: { go: () => backToTable(true), ends: true } } : {}),
   wardrobe: {
     look: localLook,
@@ -1604,7 +1682,9 @@ const front = mountFront($('frame'), {
   trophies: () => haveOf('local'),
   options: {
     ...(phoneMode ? { easy: { on: localAssist, set: setLocalAssist } } : {}),
+    shadow: { on: () => shadowOn, set: setShadow },
     touch: phoneMode,
+    ...(phoneMode ? { teach: true } : {}),
     ...(needsFullHelp() ? { fullHelp: () => void openFullHelp() } : {}),
     links: () =>
       [...(link?.peers.values() ?? [])].map((p) => {
@@ -1617,15 +1697,15 @@ const front = mountFront($('frame'), {
     // 联机桌上手机局还是电视局是桌子定的（桌上有没有大屏），不在这里换
     ...(matchMedia('(pointer: coarse)').matches && !tableNo ? { swap: { tv: !phoneMode, go: swapKind } } : {}),
     ...(tableNo ? { table: () => backToTable(true) } : {}),
-    // 做关用电脑：手机局里大家是来玩的
-    ...(phoneMode || touchHost ? {} : { editor: '/hang-on/editor/' }),
+    // 自己做一关（12-22 起手机上也能做）：只有遥控器的电视点不了，联机桌上大家等着，不放
+    ...(tableNo || matchMedia('(any-pointer: none)').matches ? {} : { editor: '/hang-on/editor/' }),
   },
   board: { title: () => boardTitle(today, daily.name ?? { zh: daily.id, en: daily.id }), load: () => fetchBoard(today, daily.id, boardId) },
 });
 const results = mountResults(
   $('frame'),
-  { next: playNext, again: () => link?.act({ type: 'START' }), lobby: () => link?.act({ type: 'LOBBY' }), rain: startRain, replay: playReplay, board: () => front.openBoard() },
-  { tv: !phoneMode },
+  { next: playNext, again: () => link?.act({ type: 'START' }), lobby: () => link?.act({ type: 'LOBBY' }), rain: startRain, replay: playReplay, board: () => front.openBoard(), ...(phoneMode || mouse.matches ? { card: openMyCard } : {}) },
+  { tv: !phoneMode, live: () => renderOn },
 );
 const rotation = mountRotation($('frame'), () => touch.reset());
 
@@ -1679,7 +1759,8 @@ function homeModel(): HomeModel | null {
     ...(socketDown ? { offline: true } : {}),
     ...(resetting || !link ? { busy: true } : {}),
     ...(rotation.on ? { turned: true } : {}),
-    ...(touchHost || phoneMode ? {} : { keyboard }),
+    ...(touchHost || phoneMode ? {} : { keyboard, keys: mouse.matches }),
+    ...(touchHost && !tableNo ? { here: true } : {}),
   };
 }
 
@@ -1709,6 +1790,7 @@ function lobbyStep(dt: number, now: number): void {
     sim.setInput(i, (i === me ? reachInput(i) : theirs) ?? (stage.reduced ? { ax: 0, ay: 0, gl: false, gr: false } : idleInput(i, t)));
   });
   while (acc >= DT) {
+    spots.forEach((p, i) => sim.stayNear(i, p.x, DT));
     sim.step(DT);
     sim.time = 0;
     stage.handleEvents(sim, sim.events);
@@ -1721,7 +1803,7 @@ function renderAll(): void {
   renderNote();
   renderLobby();
   if (lastFatal) $('fatalLine').textContent = fatalLine(lastFatal);
-  if (phase === 'countdown') $('countLevel').textContent = countLabel();
+  if (phase === 'countdown') setRich($('countLevel'), countLabel());
   if (replay) $('replayBadge').textContent = replayLabel(replay.clip);
   renderCrowd();
   voteShown = '';
@@ -1745,7 +1827,11 @@ addEventListener('keydown', (e) => {
   }
   if (e.code === 'KeyP' && !e.repeat && !typing && localOn()) fartFrom(localIndex());
   if (e.code === 'Escape' && !e.repeat && !e.defaultPrevented) openMenu();
-  if (e.code === 'Enter' && !e.repeat && phase === 'lobby' && !sheetOpen() && !(e.target instanceof HTMLButtonElement)) startGame();
+  if (e.repeat || typing || phase !== 'lobby' || sheetOpen() || e.ctrlKey || e.metaKey || e.altKey) return;
+  // 还没人的时候，按游戏用的键就进来，再按回车开始
+  const joins = /^(Key[WASDQEF]|Arrow\w+|Space|Enter)$/.test(e.code) && !(e.target instanceof HTMLButtonElement);
+  if (joins && !keyboard && !phoneMode && !touchHost && !peopleNow().length) toggleKeyboard();
+  else if (e.code === 'Enter' && !(e.target instanceof HTMLButtonElement)) startGame();
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
@@ -1786,7 +1872,9 @@ function touchInput(): PadInput {
   return input;
 }
 function localInput(): PadInput {
-  return phoneMode ? touchInput() : keyboardInput();
+  const input = phoneMode ? touchInput() : keyboardInput();
+  [input.gl, input.gr] = keep.apply(input.gl, input.gr, myGrips(), performance.now());
+  return input;
 }
 
 async function phoneScreen(): Promise<void> {
@@ -1841,6 +1929,18 @@ function padHands(i: number): Pick<PadStatus, 'can' | 'power'> {
   return { can: [hs[0].can, hs[1].can], ...(hs.some((h) => h.power !== undefined) ? { power: [r2(hs[0].power ?? 1), r2(hs[1].power ?? 1)] } : {}) };
 }
 const r2 = (v: number): number => Math.round(v * 100) / 100;
+/** 第一次玩的人：开局手把手教（src/ui/coach.ts），这台设备上玩的人才教；加入的手机各教各的。 */
+let coach: Coach | null = null;
+function startCoach(): void {
+  if (coach?.open || !localOn() || mode === 'rain') return;
+  const { spawn, goal } = sim.level;
+  coach = openCoach($('frame'), { root: $('touch'), keys: !phoneMode, dir: goal.x + goal.w / 2 >= spawn.x ? 1 : -1 });
+}
+function coachFrame(dt: number): void {
+  const p = sim.players[localIndex()];
+  if (coach?.open && sim.won) return coach.pass();
+  if (coach?.open && p && !paused()) coach.frame({ ax: p.aim.x, ay: p.aim.y, hold: [!!p.arms[0].grip, !!p.arms[1].grip] }, dt);
+}
 /** 房主自己手指底下的键：每帧跟着局面换样子。 */
 function showThumb(): void {
   const me = localIndex();
@@ -1851,18 +1951,26 @@ function showThumb(): void {
     hands: handStates(p, sim.leads[me], sim.rules.mode === 'last'),
     ...(sim.itemsOn ? { item: { id, ready: sim.itemReady(me), on: !!p.itemOn, can: phase === 'playing' && sim.itemReady(me) >= 1 && !p.itemOn && !p.dead } } : {}),
     summon: phase === 'playing' && !p.dead && teamDead(me) > 0,
+    keep: keep.hands,
   });
 }
 /** 顶上那一条。 */
+/** 影子到这时候过了第几个检查点（一个没过是 -1）。 */
+const passed = (cp: readonly number[], t: number): number => cp.reduce((n, at, i) => (at !== null && at <= t ? i : n), -1);
 function showHud(): void {
   const on = phase === 'countdown' || phase === 'playing';
   if (!on) {
     hud.set({ show: false });
     return;
   }
+  const bar = hudOf(sim, { playing: phase === 'playing', mode, me: localIndex(), gold: { round: goldRound, wins: goldWins() }, name });
+  // 影子走到哪儿了
+  if (bar.trail && stage.ghost && shadow) bar.trail = { ...bar.trail, ghost: sim.time >= shadow.t ? 1 : alongOf(sim.level, stage.ghost.p.body, passed(shadow.cp, sim.time)) };
+  const mine = localOn() && sim.canBack ? sim.players[localIndex()] : undefined;
   hud.set({
-    ...hudOf(sim, { playing: phase === 'playing', mode, me: localIndex(), gold: { round: goldRound, wins: goldWins() }, name }),
+    ...bar,
     ...(phoneMode ? {} : { code: link?.code ?? '', crowd: audienceNow().length }),
+    ...(mine && !mine.dead && fallen(sim.level, mine.body, sim.checkpoint, stage.stalled) ? { back: { start: sim.checkpoint < 0 } } : {}),
   });
 }
 function sendStatus(): void {
@@ -1893,6 +2001,7 @@ function sendStatus(): void {
 
 function onEvents(): void {
   for (const ev of sim.events) {
+    if (ev.type === 'stuck') reportStuck(ev, sim.players[ev.player]?.arms.map((a) => a.hand) ?? [], sim.time);
     // 成就（11-25）：松手、召唤、接住、红包、道具、被撞晕、掉进汤里
     award(roundNow().onEvent(ev));
     // 精彩回放（11-26）：值得回放的事记一下，从事前 3 秒录到事后 1.5 秒
@@ -1953,7 +2062,10 @@ function onEvents(): void {
       banner(tr(`${name(ev.player)} 把 ${who.join('、')} 拉了回来`, `${name(ev.player)} pulled ${who.join(' & ')} back`));
     }
     // 比谁先人人都有自己的检查点，横幅太多，不出
-    if (ev.type === 'checkpoint' && sim.rules.mode !== 'race') banner(tr('检查点 ✓', 'Checkpoint ✓'));
+    if (ev.type === 'checkpoint' && sim.rules.mode !== 'race') {
+      checkpointBanner(ev.index);
+      recorder?.pass(ev.index, sim.time);
+    }
     if (ev.type === 'finish') banner(tr(`${name(ev.player)} 到了！第 ${ev.place} 个`, `${name(ev.player)} made it! #${ev.place}`));
     if (ev.type === 'out') banner(tr(`${name(ev.player)} 出局`, `${name(ev.player)} is out`), 'bad');
     if (ev.type === 'envelope') {
@@ -2217,13 +2329,13 @@ function frame(now: number): void {
     reportError(e);
   }
   requestAnimationFrame(frame);
-  bootDone();
+  if (!booted) void bootDone();
 }
-/** 第一帧画出来了：打开时的那一页收掉。 */
+/** 第一帧画出来了，再等一下远景画和贴图（最多三分之一秒，网慢就先揭开，画自己淡进来），把打开时的那一页收掉：第一眼就是整张画面，不是半成品。 */
 let booted = false;
-function bootDone(): void {
-  if (booted) return;
+async function bootDone(): Promise<void> {
   booted = true;
+  await Promise.race([stage.dressed, new Promise((r) => setTimeout(r, 300))]);
   const boot = document.getElementById('boot');
   boot?.classList.add('gone');
   setTimeout(() => boot?.remove(), 400);
@@ -2238,6 +2350,11 @@ function frameBody(now: number): void {
     acc += dt * stage.timeScale * (now < slowUntil ? SLOW_SCALE : 1) * (slowMode ? SLOW_MODE : 1);
     while (acc >= DT) {
       sim.step(DT);
+      if (recorder && !sim.won) {
+        // 半路有人进来就不是一个人了：不记、不放
+        if (sim.players.length === 1) recorder.push(sim.time, sim.players[0] as PlayerView);
+        else recorder = shadow = null;
+      }
       stage.handleEvents(sim, sim.events);
       sfx.handleEvents(sim, heard(sim.events));
       tension.events(sim.events);
@@ -2252,6 +2369,11 @@ function frameBody(now: number): void {
   else acc = 0;
   if (homeDirty || (phase === 'lobby' && now - homeAt > 1000)) showHome();
   stage.home = phase === 'lobby' ? front.scene() : null;
+  stage.podium = phase === 'results' && !replay ? results.scene() : null;
+  // 好一会儿没往前走就指路；手把手教的时候先不插嘴
+  stage.guide = phase === 'playing' && !replay && !coach?.open;
+  const ghost = shadow && !replay && phase !== 'lobby' ? shadow.at(sim.time) : null;
+  stage.ghost = ghost ? { p: ghost, name: tr('最快的你', 'Your best'), look: playerLook(0) } : null;
   broadcast(now);
   crowdTick(now);
   crowdSend(now);
@@ -2263,6 +2385,7 @@ function frameBody(now: number): void {
   trayHint(now);
   showHud();
   if (phoneMode) showThumb();
+  if (phase === 'playing') coachFrame(dt);
   if (now - statusAt >= STATUS_MS) {
     statusAt = now;
     sendStatus();

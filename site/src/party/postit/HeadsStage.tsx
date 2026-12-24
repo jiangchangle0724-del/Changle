@@ -1,9 +1,11 @@
 import { ArrowDown, ArrowUp, Check, Pause, X } from "lucide-react";
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
 import { reduced } from "../../lib/anim";
+import { afterTap, feelOn, Tick, type Feel } from "../../lib/tick";
 import { useBackCloses } from "../../router";
 import { Button } from "../../ui/Button";
 import { paperRgb, type PaperColor } from "./art";
+import { BUZZ, buzz, paper as sound, tick } from "./feel";
 import { Head, type Turn } from "./head";
 import type { Face } from "./paper/faces";
 import { markerReady } from "./paper/marker";
@@ -16,12 +18,18 @@ export type StageHandle = {
   tear: (way: Way, mark?: "ok") => void;
   /** stamp the sheet on top */
   stamp: (text: string) => void;
+  /** how the words are turned: how the phone is held, on a page that isn't */
+  turn: () => Turn;
 };
 
 export type StageStep = "raise" | "count" | "play" | "time";
 
 /** Paper drawn by the graphics chip where there is one (and `?paper=flat` for the tests, and to compare). */
 const plainPaper = () => typeof location !== "undefined" && /[?&]paper=flat\b/.test(location.href);
+
+/** How far a sheet is pulled before it comes off when let go, and from one bit of its glue to the next, of the screen's height. */
+const OFF = 0.2;
+const GLUE = 0.05;
 
 /** Where the finger went, along the stage's own up and down, however the stage is turned on the page. */
 const along = (dx: number, dy: number, turn: Turn) => (turn === 0 ? dy : turn === 180 ? -dy : turn === 90 ? -dx : dx);
@@ -50,6 +58,7 @@ export function HeadsStage({
   total,
   feels,
   paused,
+  filming = false,
   onRaised,
   onAnswer,
   onPause,
@@ -76,6 +85,8 @@ export function HeadsStage({
   /** the phone feels itself move */
   feels: boolean;
   paused: boolean;
+  /** the front camera is on: whoever is in its picture is told so */
+  filming?: boolean;
   onRaised: () => void;
   onAnswer: (ok: boolean) => void;
   onPause: () => void;
@@ -127,7 +138,7 @@ export function HeadsStage({
     };
   }, [paper]);
 
-  useImperativeHandle(ref, () => ({ tear: (way, mark) => pad.current?.tear(way, mark), stamp: (text) => pad.current?.stamp(text) }), []);
+  useImperativeHandle(ref, () => ({ tear: (way, mark) => pad.current?.tear(way, mark), stamp: (text) => pad.current?.stamp(text), turn: () => now.current.turn }), []);
 
   useLayoutEffect(() => {
     if (w && band.current) pad.current?.size(w, h, band.current.offsetHeight, zh);
@@ -196,12 +207,27 @@ export function HeadsStage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, endsAt, total, paused]);
 
-  // a finger: the paper follows it, and goes when it is pulled far or flicked
-  const finger = useRef<{ id: number; x: number; y: number; at: number; last: number; lastAt: number; v: number; moved: boolean } | null>(null);
+  // an iPhone's finger feels it too (lib/tick): the taps go through a switch then, and are read from the
+  // finger itself, because the buttons under it don't hear them
+  const zones = useRef<(HTMLButtonElement | null)[]>([]);
+  const feel = useRef<Feel[]>([]);
+  useEffect(() => {
+    if (step !== "play" || paused) return;
+    const both = zones.current.flatMap((z) => (z && feelOn(z)) || []);
+    both.forEach((f) => f.mode("drag"));
+    feel.current = both;
+    return () => {
+      both.forEach((f) => f.stop());
+      feel.current = [];
+    };
+  }, [step, paused]);
+
+  // a finger: the paper follows it, its glue giving bit by bit, and goes when it is pulled far or flicked
+  const finger = useRef<{ id: number; x: number; y: number; at: number; last: number; lastAt: number; v: number; moved: boolean; way: Way; gave: number } | null>(null);
   const swiped = useRef(false);
   const press = (e: React.PointerEvent, way: Way) => {
     if (step !== "play" || paused || finger.current || !e.isPrimary) return;
-    finger.current = { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp, last: 0, lastAt: e.timeStamp, v: 0, moved: false };
+    finger.current = { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp, last: 0, lastAt: e.timeStamp, v: 0, moved: false, way, gave: 0 };
     swiped.current = false;
     pad.current?.hold(way, 0.07);
   };
@@ -226,6 +252,14 @@ export function HeadsStage({
       f.lastAt = e.timeStamp;
     }
     pad.current?.hold(d > 0 ? "down" : "up", Math.min(0.9, Math.abs(d) / (h * 0.85)), true);
+    const gives = Math.min(OFF / GLUE, Math.floor(Math.abs(d) / (h * GLUE)));
+    if (gives > f.gave) {
+      const off = gives * GLUE >= OFF;
+      sound.give(gives / (OFF / GLUE));
+      buzz(off ? BUZZ.pass : BUZZ.notch);
+      feel.current.forEach((x) => x.tick(off ? 2 : 1));
+    }
+    f.gave = gives;
   };
   const letGo = (e: React.PointerEvent, dropped = false) => {
     const f = finger.current;
@@ -234,12 +268,13 @@ export function HeadsStage({
     if (!f.moved) {
       // (a tap: the button under it answers)
       pad.current?.hold("down", 0);
+      if (feel.current.length && !dropped) answer(f.way === "down");
       return;
     }
     swiped.current = true;
     const d = along(e.clientX - f.x, e.clientY - f.y, turn);
     const v = e.timeStamp - f.lastAt > 90 ? 0 : f.v;
-    const goes = !dropped && (Math.abs(d) > h * 0.2 || (Math.abs(v) > 0.45 && Math.sign(v) === Math.sign(d)));
+    const goes = !dropped && (Math.abs(d) > h * OFF || (Math.abs(v) > 0.45 && Math.sign(v) === Math.sign(d)));
     if (goes) answer(d > 0);
     else pad.current?.hold(d > 0 ? "down" : "up", 0);
   };
@@ -292,12 +327,21 @@ export function HeadsStage({
         <div className="heads-band" ref={band}>
           {step === "play" || step === "time" ? (
             <>
-              <span className="heads-time tabular" aria-label={zh ? `还剩 ${left} 秒` : `${left} seconds left`}>
-                {left}
+              <span className="heads-left">
+                <span className="heads-time tabular" aria-label={zh ? `还剩 ${left} 秒` : `${left} seconds left`}>
+                  {left}
+                </span>
+                {filming && (
+                  <span className="heads-rec">
+                    <i aria-hidden="true" />
+                    <span>{zh ? "录像中" : "Filming"}</span>
+                  </span>
+                )}
               </span>
               {step === "play" && (
-                <button type="button" className="heads-icon" aria-label={zh ? "暂停" : "Pause"} onClick={onPause}>
+                <button type="button" className="heads-icon" aria-label={zh ? "暂停" : "Pause"} onClick={() => (tick(), onPause())}>
                   <Pause aria-hidden="true" />
+                  <Tick />
                 </button>
               )}
               <span className="heads-right">
@@ -316,8 +360,9 @@ export function HeadsStage({
             <>
               <strong className="heads-who">{zh ? (you ? "你来猜" : `${who} 来猜`) : you ? "Your turn" : `${who} guesses`}</strong>
               {step === "raise" && (
-                <button type="button" className="heads-icon" aria-label={zh ? "先不开始" : "Not yet"} onClick={onLeave}>
+                <button type="button" className="heads-icon" aria-label={zh ? "先不开始" : "Not yet"} onClick={() => (tick(), afterTap(onLeave))}>
                   <X aria-hidden="true" />
+                  <Tick />
                 </button>
               )}
             </>
@@ -327,11 +372,15 @@ export function HeadsStage({
           </span>
         </div>
         <div className="heads-pad" ref={holder} role="img" aria-label={reads} />
-        {step === "raise" && <button type="button" className="heads-zone heads-start" aria-label={zh ? "开始" : "Start"} onClick={onRaised} />}
+        {step === "raise" && (
+          <button type="button" className="heads-zone heads-start" aria-label={zh ? "开始" : "Start"} onClick={() => afterTap(onRaised)}>
+            <Tick />
+          </button>
+        )}
         {step === "play" && (
           <>
-            <button type="button" className="heads-zone heads-pass" aria-label={zh ? "跳过" : "Pass"} {...zone(false)} />
-            <button type="button" className="heads-zone heads-ok" aria-label={zh ? "猜对" : "Got it"} {...zone(true)} />
+            <button type="button" className="heads-zone heads-pass" ref={(el) => void (zones.current[0] = el)} aria-label={zh ? "跳过" : "Pass"} {...zone(false)} />
+            <button type="button" className="heads-zone heads-ok" ref={(el) => void (zones.current[1] = el)} aria-label={zh ? "猜对" : "Got it"} {...zone(true)} />
             {!feels && (
               <>
                 <span className="heads-hint is-pass" aria-hidden="true">
@@ -351,11 +400,13 @@ export function HeadsStage({
             <p>{zh ? "暂停了" : "Paused"}</p>
             <small>{zh ? `${you ? "" : `${who} `}还有 ${left} 秒` : `${left} seconds left`}</small>
             <div>
-              <Button tone="quiet" size="lg" onClick={onEnd}>
+              <Button tone="quiet" size="lg" onClick={() => (tick(), afterTap(onEnd))}>
                 {zh ? "这轮到这儿" : "End this turn"}
+                <Tick />
               </Button>
-              <Button tone="primary" size="lg" onClick={onResume}>
+              <Button tone="primary" size="lg" onClick={() => (tick(), afterTap(onResume))}>
                 {zh ? "继续" : "Go on"}
+                <Tick />
               </Button>
             </div>
           </div>

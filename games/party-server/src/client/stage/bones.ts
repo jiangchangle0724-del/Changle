@@ -2,28 +2,40 @@
 // bone is, the arms and legs bent to reach (two-bone IK). The sizes are coach/sizes.ts's, which the
 // camera's judge shares. On top of the pose, what a body does by itself: the head and chest arrive a
 // little after the hips, a landing presses down and springs back, and hands go round the head and the
-// chest, never through them. Pure sums (three.js without a page), so the covers (art/) use it too.
+// chest, never through them (solve.ts, as the teachers' do; a 团子's head is a good deal bigger than the
+// person's the moves were written for). Pure sums (three.js without a page), so the covers (art/) use it too.
 import { Bone, Matrix4, Quaternion, Vector3 } from "three";
-import type { Pose, V3 } from "../coach/pose";
+import type { Pose } from "../coach/pose";
 import { ANKLE_Y, CHEST_Y, FOREARM, HIP_W, HIP_Y, SHIN, SHOULDER_W, SHOULDER_Y, SPINE_Y, THIGH, UPPER_ARM } from "../coach/sizes";
+import type { HandShape } from "./hands";
 import type { Pack } from "./pack";
+import { Arm, CAP, putCap, solveArms, type Build as Limbs, type World } from "./solve";
 
 export const NECK_Y = SHOULDER_Y + 0.04;
 export const HEAD_Y = 0.05;
 const HIP_DROP = 0.04;
 const DOWN = new Vector3(0, -1, 0);
 const SIDES = ["R", "L"] as const;
-/** 0 at a, 1 at b, eased (either way round) */
-const smooth = (a: number, b: number, x: number) => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
 type Side = (typeof SIDES)[number];
 
 /** How a dancer differs from the coach's build: a bigger head for the small ones. */
 export interface Build {
   head: number;
 }
+
+/** Its limbs, sleeves and trouser legs and all; its mittens. */
+const LIMBS: Limbs = { upper: UPPER_ARM, fore: FOREARM, thigh: THIGH, shin: SHIN, armR: [0.076, 0.068, 0.052], legR: [0.100, 0.086, 0.066], palm: 0.036, hand: 1.18, shoe: 0.074 };
+/** the mittens' own points to keep out of things (x, y, z, how thick): the palm's sides and middle, then the fingertips, the thumb's */
+const PALM = [0.040, -0.100, 0.002, 0.034, -0.040, -0.100, 0.002, 0.034, 0, -0.055, 0.004, 0.038];
+const MITTENS: Record<HandShape, Float64Array> = {
+  open: Float64Array.from([...PALM, 0.004, -0.190, 0.018, 0.026, 0.066, -0.176, 0.016, 0.026, -0.070, -0.170, 0.016, 0.026, 0.112, -0.092, 0.028, 0.026]),
+  fist: Float64Array.from([...PALM, 0, -0.112, 0.040, 0.034, 0.034, -0.108, 0.036, 0.032, -0.034, -0.108, 0.036, 0.032, 0.020, -0.080, 0.064, 0.026]),
+  point: Float64Array.from([...PALM, 0, -0.112, 0.040, 0.034, 0.032, -0.208, 0.008, 0.026, -0.034, -0.108, 0.036, 0.032, 0.020, -0.080, 0.064, 0.026]),
+  thumb: Float64Array.from([...PALM, 0, -0.112, 0.040, 0.034, 0.034, -0.108, 0.036, 0.032, -0.034, -0.108, 0.036, 0.032, 0.140, -0.066, 0.022, 0.026]),
+  vee: Float64Array.from([...PALM, -0.026, -0.206, 0.010, 0.026, 0.060, -0.200, 0.010, 0.026, -0.034, -0.108, 0.036, 0.032, 0.020, -0.080, 0.064, 0.026]),
+};
+const mirrored = (a: Float64Array) => a.map((x, i) => (i % 4 ? x : -x));
+const MITTENS_L = Object.fromEntries(Object.entries(MITTENS).map(([k, v]) => [k, mirrored(v)])) as Record<HandShape, Float64Array>;
 
 /** A value that follows another on a spring: it overshoots a little and settles. */
 class Spring {
@@ -63,6 +75,11 @@ export class Bones {
   private pressure = 0;
   /** half the head, and its middle from the head's bone */
   private readonly skull: { c: Vector3; h: Vector3 };
+  readonly arms = { R: new Arm(1), L: new Arm(-1) };
+  /** what a hand stays out of, this frame */
+  readonly solid: World = { trunk: new Float64Array(CAP * 8), trunkN: 0, head: new Float64Array(CAP * 4), headN: 0, legs: new Float64Array(CAP * 4), legsN: 0, front: [0, 0, 1] };
+  /** how many times the arms are gone over */
+  rounds = 5;
 
   constructor(
     pack: Pack,
@@ -119,10 +136,9 @@ export class Bones {
   private readonly v = { a: new Vector3(), b: new Vector3(), c: new Vector3(), d: new Vector3(), n: new Vector3(), t: new Vector3() };
   private readonly q = { a: new Quaternion(), b: new Quaternion(), c: new Quaternion(), d: new Quaternion(), chest: new Quaternion(), hip: new Quaternion(), root: new Quaternion() };
   private readonly m = new Matrix4();
-  private readonly headInv = new Matrix4();
 
-  /** Into a pose. `dt` in seconds since the last one (0: a still). */
-  apply(p: Pose, dt: number) {
+  /** Into a pose, its hands in these shapes. `dt` in seconds since the last one (0: a still). */
+  apply(p: Pose, dt: number, hands: readonly [HandShape, HandShape] = ["open", "open"]) {
     const g = (n: string) => this.b.get(n)!;
     const L = this.lag;
     if (this.fresh || dt <= 0 || dt > 0.25) {
@@ -162,10 +178,8 @@ export class Bones {
       const sh = s === "R" ? p.sR : p.sL;
       g(`sh${s}`).position.set((s === "R" ? 1 : -1) * SHOULDER_W, SHOULDER_Y + sh[0], sh[1]);
     }
-    this.root.updateMatrixWorld(true);
-    this.headInv.copy(this.head.matrixWorld).invert();
-    const chestQ = this.chest.getWorldQuaternion(this.q.chest);
-    for (const s of SIDES) this.reach(s, s === "R" ? p.hR : p.hL, s === "R" ? p.sR : p.sL, s === "R" ? p.eR : p.eL, s === "R" ? p.pR : p.pL, chestQ);
+    // (what it stands on first: the turntable may have turned since)
+    this.root.updateWorldMatrix(true, true);
     const hipQ = this.hips.getWorldQuaternion(this.q.hip);
     const rootQ = this.root.getWorldQuaternion(this.q.root);
     for (const s of SIDES) {
@@ -180,72 +194,86 @@ export class Bones {
       g(`foot${s}`).quaternion.copy(shin).invert().multiply(world);
     }
     this.root.updateMatrixWorld(true);
+    this.reach(p, hands);
+    this.root.updateMatrixWorld(true);
   }
 
-  private reach(s: Side, hand: V3, sh: readonly [number, number], elbow: V3, palmTo: V3, chestQ: Quaternion) {
+  /** a capsule between two places on a bone, in the body's own space */
+  private put(c: Float64Array, i: number, of: Bone, a: readonly [number, number, number], b: readonly [number, number, number], ra: number, rb = ra) {
+    const p = of.localToWorld(this.v.a.set(...a)).applyMatrix4(this.toBody);
+    const q = of.localToWorld(this.v.b.set(...b)).applyMatrix4(this.toBody);
+    putCap(c, i * CAP, p.x, p.y, p.z, q.x, q.y, q.z, ra, rb);
+  }
+  private readonly toBody = new Matrix4();
+
+  /** Both arms where the pose wants them, or as near as the head, the chest, the legs and each other let them. */
+  private reach(p: Pose, hands: readonly [HandShape, HandShape]) {
     const g = (n: string) => this.b.get(n)!;
-    // the wrist: between the shoulders plus the pose's offset, in the chest's frame
-    const target = this.v.t.set(hand[0], SHOULDER_Y + hand[1] + sh[0], hand[2] + sh[1]);
-    // (across the body: these hands are longer than the moves reckoned, so the wrist stops short and the hand lands where it should)
-    const over = hand[0] * (s === "R" ? -1 : 1);
-    if (over > 0.04) target.x = (s === "R" ? -1 : 1) * (0.04 + (over - 0.04) * 0.42);
-    this.aroundChest(target);
-    this.chest.localToWorld(target);
-    this.aroundHead(target, s === "R" ? 1 : -1);
-    const pole = this.v.n.set(...elbow).applyQuaternion(chestQ);
-    const fore = this.twoBone(g(`up${s}`), g(`lo${s}`), UPPER_ARM, FOREARM, target, pole);
-    // the hand along the forearm, its palm turned where the pose says
-    const palm = this.v.c.set(...palmTo).applyQuaternion(chestQ);
-    const y = this.v.a.set(0, 1, 0).applyQuaternion(fore);
-    const z = this.v.b.copy(palm).addScaledVector(y, -palm.dot(y));
-    if (z.lengthSq() < 1e-6) z.set(0, 0, 1).addScaledVector(y, -y.z);
-    z.normalize();
-    const x = this.v.d.crossVectors(y, z).normalize();
-    this.m.makeBasis(x, y, z);
-    g(`hand${s}`).quaternion.copy(fore).invert().multiply(this.q.d.setFromRotationMatrix(this.m));
-  }
-
-  /** A wrist stays outside the chest (its hand is bigger than the pose's authors reckoned). */
-  private aroundChest(t: Vector3) {
-    if (t.y > SHOULDER_Y + 0.05 || t.y < -0.30) return;
-    const rx = 0.205;
-    const rz = 0.185;
-    const k = Math.hypot(t.x / rx, t.z / rz);
-    if (k >= 1 || t.z < -0.06) return;
-    // (out through the front, mostly)
-    t.z = Math.max(t.z, rz * Math.sqrt(Math.max(0, 1 - (t.x / rx) ** 2)));
-  }
-
-  /**
-   * And outside the head, a good deal bigger than the person's the moves were written for, and never
-   * in front of the face: hands at the cheeks go beside them, hands at the mouth under the chin, hands
-   * on the head on top of it. Blended all the way, so a hand passing by swings round without a jump.
-   */
-  private aroundHead(world: Vector3, side: number) {
+    const w = this.solid;
+    // (everything in the space the body stands in: the mesh may be small, turned, squashed)
+    const top = this.root.parent;
+    this.toBody.copy(top ? top.matrixWorld : IDENTITY).invert();
+    const inv = this.q.a.setFromRotationMatrix(this.m.extractRotation(top ? top.matrixWorld : IDENTITY)).invert();
+    const T = w.trunk;
+    this.put(T, 0, this.chest, [-0.110, 0.190, -0.004], [0.110, 0.190, -0.004], 0.078);
+    this.put(T, 1, this.chest, [-0.056, 0.100, 0.004], [0.056, 0.100, 0.004], 0.118);
+    this.put(T, 2, this.chest, [-0.044, -0.060, 0.006], [0.044, -0.060, 0.006], 0.118);
+    this.put(T, 3, this.hips, [-0.050, 0.010, -0.004], [0.050, 0.010, -0.004], 0.116);
+    this.put(T, 4, this.hips, [-0.060, -0.050, -0.010], [0.060, -0.050, -0.010], 0.114);
+    w.trunkN = 5;
+    // the head, a rounded box
     const { c, h } = this.skull;
-    const p = this.v.d.copy(world).applyMatrix4(this.headInv).sub(c);
-    const room = 0.078 / this.build.head;
-    // (how far in, on a rounded box with room for the hand, reaching a little further in front: 1 on it)
-    // (below, hardly any: hands on the shoulders stay there)
-    const q = [Math.abs(p.x) / (h.x + room), Math.abs(p.y) / (h.y + (p.y > 0 ? room : 0.012)), (p.z > 0 ? p.z / (h.z + room + 0.085) : -p.z / (h.z + room)) || 0];
-    const k = (q[0]! ** 5 + q[1]! ** 5 + q[2]! ** 5) ** 0.2;
-    const w = smooth(1.10, 0.90, k);
-    if (w <= 0) return;
-    const ax = Math.abs(p.x);
-    const top = smooth(0.40, 0.85, p.y / h.y) * (1 - smooth(0.75, 1.15, ax / h.x));
-    const beside = smooth(0.030, 0.085, ax) * (1 - top);
-    const under = Math.max(0, 1 - top - beside);
-    const s = p.x === 0 ? side : Math.sign(p.x);
-    const x = top * p.x + beside * s * (h.x + room * 0.94) + under * (p.x + side * 0.030);
-    const y = top * (h.y + room) + beside * p.y + under * -(h.y + room * 0.42);
-    const z = top * Math.max(p.z, 0.02) + beside * Math.min(Math.max(p.z, -0.04), h.z * 0.62) + under * (h.z * 0.80);
-    p.set(p.x + (x - p.x) * w, p.y + (y - p.y) * w, p.z + (z - p.z) * w);
-    world.copy(p.add(c)).applyMatrix4(this.head.matrixWorld);
+    const r = h.z * 0.92;
+    const k = this.build.head;
+    for (let i = 0; i < 3; i++) {
+      const y = c.y + (i - 1) * (h.y - r);
+      this.put(w.head, i, this.head, [-(h.x - r), y, c.z], [h.x - r, y, c.z], (r + 0.012) * k);
+    }
+    w.headN = 3;
+    for (const [i, s] of SIDES.entries()) {
+      this.put(w.legs, i, g(`th${s}`), [0, 0, 0], [0, -THIGH, 0], LIMBS.legR[0], LIMBS.legR[1]);
+    }
+    w.legsN = 2;
+    const chestQ = this.chest.getWorldQuaternion(this.q.chest).premultiply(inv);
+    const f = this.v.c.set(0, 0, 1).applyQuaternion(chestQ);
+    w.front = [f.x, f.y, f.z];
+    for (const s of SIDES) {
+      const a = this.arms[s];
+      const [hand, palm, elbow, sh] = s === "R" ? [p.hR, p.pR, p.eR, p.sR] : [p.hL, p.pL, p.eL, p.sL];
+      const S = g(`up${s}`).getWorldPosition(this.v.a).applyMatrix4(this.toBody);
+      [a.sx, a.sy, a.sz] = [S.x, S.y, S.z];
+      const t = this.chest.localToWorld(this.v.t.set(hand[0], SHOULDER_Y + hand[1] + sh[0], hand[2] + sh[1])).applyMatrix4(this.toBody);
+      [a.tx, a.ty, a.tz] = [t.x, t.y, t.z];
+      const e = this.v.d.set(...elbow).applyQuaternion(chestQ);
+      [a.ex, a.ey, a.ez] = [e.x, e.y, e.z];
+      const n = this.v.n.set(...palm).applyQuaternion(chestQ);
+      [a.nx, a.ny, a.nz] = [n.x, n.y, n.z];
+      a.fk = 0;
+      a.hand = (s === "R" ? MITTENS : MITTENS_L)[s === "R" ? hands[0] : hands[1]];
+      a.points = 7;
+    }
+    solveArms(this.arms.R, this.arms.L, w, LIMBS, this.rounds);
+    for (const s of SIDES) {
+      const a = this.arms[s];
+      const up = g(`up${s}`);
+      const lo = g(`lo${s}`);
+      const upQ = this.q.b.copy(chestQ);
+      const d = this.v.a.set(a.cx - a.sx, a.cy - a.sy, a.cz - a.sz).normalize();
+      up.quaternion.setFromUnitVectors(DOWN, d.applyQuaternion(this.q.c.copy(upQ).invert()));
+      upQ.multiply(up.quaternion);
+      const e = this.v.b.set(a.wx - a.cx, a.wy - a.cy, a.wz - a.cz).normalize();
+      lo.quaternion.setFromUnitVectors(DOWN, e.applyQuaternion(this.q.c.copy(upQ).invert()));
+      upQ.multiply(lo.quaternion);
+      this.m.makeBasis(this.v.a.fromArray(a.X), this.v.b.fromArray(a.Y), this.v.c.fromArray(a.Z));
+      g(`hand${s}`).quaternion.copy(upQ).invert().multiply(this.q.d.setFromRotationMatrix(this.m));
+    }
   }
 
   /**
    * Two-bone IK: turn `upper` (along its own -y, `l1` long) and `lower` (at its end, `l2` long) so the
-   * end of `lower` is at `target`, bending towards `pole`. Returns lower's turn in the world.
+   * end of `lower` is at `target`, bending towards `pole`. Returns lower's turn in the world. It's
+   * swung from hanging straight down as its own body sees it, so a sleeve or a trouser leg goes round
+   * with a body that turns, rather than being wrung.
    */
   private twoBone(upper: Bone, lower: Bone, l1: number, l2: number, target: Vector3, pole: Vector3): Quaternion {
     const A = upper.getWorldPosition(this.v.a);
@@ -263,12 +291,13 @@ export class Bones {
     const upperDir = this.v.d.copy(to).multiplyScalar(cosA).addScaledVector(n, sinA);
     // (from the elbow to the end, both along these directions)
     const lowerDir = this.v.a.copy(to).multiplyScalar(d).addScaledVector(upperDir, -l1).normalize();
-    const upperWorld = this.q.a.setFromUnitVectors(DOWN, upperDir);
     const parent = upper.parent!.getWorldQuaternion(this.q.b);
-    upper.quaternion.copy(parent).invert().multiply(upperWorld);
+    upper.quaternion.setFromUnitVectors(DOWN, upperDir.applyQuaternion(this.q.c.copy(parent).invert()));
+    const upperWorld = this.q.a.copy(parent).multiply(upper.quaternion);
     const local = lowerDir.applyQuaternion(this.q.b.copy(upperWorld).invert()).normalize();
     lower.quaternion.setFromUnitVectors(DOWN, local);
     upper.updateWorldMatrix(false, true);
     return this.q.c.copy(upperWorld).multiply(lower.quaternion);
   }
 }
+const IDENTITY = new Matrix4();

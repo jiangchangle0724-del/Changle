@@ -1,4 +1,5 @@
 import type { ComponentChildren } from "preact";
+import { came } from "../came";
 import { track as trackEvent } from "../track";
 // An order's own page: where it is and what's next, its ticket (Ticket.tsx, T78: when, where, and the
 // code to show there), how to pay (with the order code to put in the payment note), what was ordered,
@@ -14,18 +15,20 @@ import { weighed } from "../../engine/types";
 import { PushToggle } from "./push";
 import { lookHref } from "../look";
 import { ANSWER_MAX } from "../../engine/questions";
+import { whereTo } from "../../engine/place";
 import { dueOf } from "../../engine/summary";
 import { go, replaceAddress } from "../nav";
-import { answerQuestion, ApiFail, cancelOrder, copyText, getOrderHere, keepMyRef, photoUrl, rememberOrder, previewCart, tailOf } from "../api";
-import { inviteRewardText, inviteValidity, paymentHint, pickupStage, slotWords, t, unitName, whenText, type Key } from "../i18n";
+import { answerQuestion, ApiFail, cancelOrder, copyText, getOrderHere, keepMyRef, photoUrl, pickupIcsUrl, rememberOrder, previewCart, reviewOrder, tailOf, uploadReviewPhoto } from "../api";
+import { amountOf, getLang, inviteRewardText, inviteValidity, paymentHint, pickupStage, slotWords, t, whenText, type Key } from "../i18n";
 import { confetti } from "./confetti";
 import { DealLines } from "./Deals";
 import { IconPresent } from "./Stamps";
 import { IssuePanel } from "./Issue";
 import { HerePanel, mayHere } from "./Here";
-import { ReviewPanel } from "./Reviews";
-import { Ticket } from "./Ticket";
-import { CopyButton, Ghosts, IconCheck, IconCopy, IconDown, IconShare, initial, Lines, MealNote, money, PayHow, qtyText, Reach, Sheet, TaxLines, Toast, TopBar, Translated, useLang, useTitle } from "./common";
+import { ReviewForm } from "./ReviewForm";
+import { ReviewItem } from "./Reviews";
+import { Ticket, ThereAndThen } from "./Ticket";
+import { CopyButton, Ghosts, IconCheck, IconCopy, IconDown, IconShare, initial, Lines, MealNote, money, PayHow, qtyText, Reach, Rests, Sheet, TaxLines, Toast, TopBar, Translated, useLang, useTitle } from "./common";
 
 /** Keep the success announcement separate from the label that returns after two seconds. */
 function OrderCopy({ text, invite = false }: { text: string; invite?: boolean }) {
@@ -309,7 +312,7 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
 
   if (!page) {
     return (
-      <div class="page page-grouped">
+      <div class="page page-grouped page-room page-mid">
         <TopBar />
         {tail && !problem ? (
           <Ghosts kind="list" />
@@ -402,9 +405,11 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
         </a>
       </div>
     )}
-    <div class="page page-grouped">
+    <div class="page page-grouped page-room page-order">
       <TopBar />
 
+      {/* (on a computer its ticket stays in sight at the left, the rest at the right: T99) */}
+      <div class="room-side">
       {/* where it is and what's next, in a line (said aloud as it changes), then its steps at a glance */}
       <section class="hero receipt-head">
         {fresh && !gone && (
@@ -444,14 +449,38 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
         {pickup && <button type="button" class="btn btn-quiet btn-sm ticket-jump" onClick={showPickup}>{t("showPickup")}</button>}
       </section>
 
+      {/* (休息几天, T112: nobody's there on those days, and this has no time of its own) */}
+      <Rests away={shop.away} now={page.now} />
       <Ticket page={page} fresh={fresh}>
         {pickup && mayHere(page, page.now) && <HerePanel page={page} code={code} tail={tail} onPage={setPage} say={setToast} />}
       </Ticket>
+      {/* (T110: still to be picked up, or brought at a time: where, and when) */}
+      {!gone && !order.picked && !(order.how === "delivery" && rule?.kind === "post") && (
+        <ThereAndThen place={pickup && !page.door ? whereTo(point?.address) : ""} ics={order.slot ? pickupIcsUrl(shop.slug, order.slot, order.how, pickup ? (point?.id ?? "") : "", getLang()) : null} />
+      )}
       {/* (told on the phone, locked or not, as it moves: push.tsx) */}
       {live && !kept && !shop.demo && <PushToggle where={{ kind: "order", code: order.code, tail }} label={t("pushMe")} say={setToast} />}
+      </div>
+
+      <div class="room-main">
 
       {/* in their hands: what they think of it (src/engine/review.ts) */}
-      {!shop.demo && <ReviewPanel page={page} code={code} tail={tail} asked={asked} onPage={setPage} />}
+      {!shop.demo && (
+        <ReviewForm
+          mine={page.review ?? null}
+          may={page.mayReview === true}
+          ask="reviewAsk"
+          asked={asked}
+          send={async (review) => setPage(await reviewOrder(code, tail, review))}
+          photo={(large, small, medium) => uploadReviewPhoto(code, tail, large, small, medium)}
+        >
+          {page.review && (
+            <ul class="reviews">
+              <ReviewItem review={{ ...page.review, name: order.name, goods: "", ref: page.review.ref ?? "", helpful: page.review.helpful ?? 0 }} helpful="count" />
+            </ul>
+          )}
+        </ReviewForm>
+      )}
 
       {/* 订单有问题: what went wrong with it, said to its shop (src/engine/issue.ts) */}
       {!shop.demo && <IssuePanel
@@ -501,8 +530,7 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
                 <span>
                   {line.name}{" "}
                   <span class="hint">
-                    × {qtyText(line.unit, line.qty)}
-                    {weighed(line.unit) ? "" : ` ${unitName(line.unit)}`}
+                    × {amountOf(line.unit, line.qty)}
                     {line.actual !== null && ` · ${t("weighed", { w: qtyText(line.unit, line.actual) })}`}
                   </span>
                   <MealNote meal={line.meal} />
@@ -581,6 +609,7 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
         {t(offer.kind === "store" ? "toShop" : "toOffer")}
       </a>
       <p class="foot">{t("footMoney")}</p>
+      </div>
 
       {asking && (
         <Sheet
@@ -669,3 +698,5 @@ function track(confirmed: boolean, paid: boolean, arrived: boolean, picked: bool
     [last, picked],
   ];
 }
+
+came("order", { OrderView });

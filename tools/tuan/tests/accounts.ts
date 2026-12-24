@@ -5,6 +5,8 @@
 export const SESSION = {
   /** the site's owner */
   owner: "test-session-owner-0000000",
+  /** the owner again, on a phone his key hasn't opened */
+  ownerLocked: "test-session-owner-locked0",
   /** runs the test shop */
   leader: "test-session-leader-000000",
   /** has an account, runs nothing */
@@ -25,23 +27,33 @@ export const SESSION = {
   /** helpers at someone else's shop who ask for a shop of their own (T29 B25): one for each browser */
   helpAskChromium: "test-session-helpask-chromium",
   helpAskWebkit: "test-session-helpask-webkit0",
+  /** ask for a hall, and set it up while they wait (T106): one for each browser */
+  hallAskChromium: "test-session-hallask-chromium",
+  hallAskWebkit: "test-session-hallask-webkit0",
+  /** ask for a cake shop, and get it ready while they wait (T108): one for each browser */
+  cakeAskChromium: "test-session-cakeask-chromium",
+  cakeAskWebkit: "test-session-cakeask-webkit0",
   /** 卖出第一单: each runs one shop of its own, made by the phone-in-a-browser test of each browser */
   firstChromium: "test-session-first-chromium",
   firstWebkit: "test-session-first-webkit00",
+  /** a changle.ca member (会员), who runs a shop */
+  member: "test-session-member-000000",
   /** a session the rooms server has never heard of */
   nobody: "test-session-nobody-000000",
   /** the rooms server can't answer for this one (503) */
   down: "test-session-down-00000000",
 } as const;
 
-export const ACCOUNTS: Record<string, { id: string; name: string; email: string; master: boolean } | "down"> = {
-  [SESSION.owner]: { id: "uowner01", name: "Steve", email: "owner@example.com", master: true },
+export const ACCOUNTS: Record<string, { id: string; name: string; email: string; master: boolean; owner?: boolean; member?: { until: number } | null } | "down"> = {
+  [SESSION.owner]: { id: "uowner01", name: "Steve", email: "owner@example.com", master: true, owner: true },
+  [SESSION.ownerLocked]: { id: "uowner01", name: "Steve", email: "owner@example.com", master: false, owner: true },
   [SESSION.leader]: { id: "uleader1", name: "团长", email: "leader@example.com", master: false },
+  [SESSION.member]: { id: "umember1", name: "小唐", email: "member@example.com", master: false, member: { until: 4_102_444_800_000 } },
   [SESSION.visitor]: { id: "uvisit01", name: "路人", email: "visitor@example.com", master: false },
   [SESSION.helper]: { id: "uhelper1", name: "小陈", email: "helper@example.com", master: false },
   [SESSION.helper2]: { id: "uhelper2", name: "小周", email: "helper2@example.com", master: false },
   ...Object.fromEntries(
-    (["asker1", "asker2", "asker3", "asker4", "asker5", "asker6", "askerChromium", "askerWebkit", "helpAskChromium", "helpAskWebkit", "firstChromium", "firstWebkit"] as const).map((name) => [SESSION[name], { id: `u${name}`, name: `店主 ${name.slice(5)}`, email: `${name.toLowerCase()}@example.com`, master: false }]),
+    (["asker1", "asker2", "asker3", "asker4", "asker5", "asker6", "askerChromium", "askerWebkit", "helpAskChromium", "helpAskWebkit", "hallAskChromium", "hallAskWebkit", "cakeAskChromium", "cakeAskWebkit", "firstChromium", "firstWebkit"] as const).map((name) => [SESSION[name], { id: `u${name}`, name: `店主 ${name.slice(5)}`, email: `${name.toLowerCase()}@example.com`, master: false }]),
   ),
   [SESSION.down]: "down",
 };

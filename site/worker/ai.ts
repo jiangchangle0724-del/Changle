@@ -185,7 +185,8 @@ export function checkedLine(answer: Answer, players: number, dry: boolean) {
   return { zh, en };
 }
 
-function recordCost(sql: SqlStorage, month: string, usage: Answer["usage"]) {
+/** `month`, or something of its own in that month ("gloss@2026-12", worker/aiGloss.ts), which counts beside it. */
+export function recordCost(sql: SqlStorage, month: string, usage: Answer["usage"]) {
   if (!usage) return;
   const tokens = (n = 0) => Number.isSafeInteger(n) && n > 0 ? n : 0;
   const input = tokens(usage.input_tokens) + tokens(usage.cache_read_input_tokens);
@@ -230,12 +231,13 @@ export function gate(sql: SqlStorage, env: AiEnv, account: string | undefined, d
   return { day, month, capUsd, microUsd, key, off, uid };
 }
 
-/** One forced-tool call to Haiku. The player pays a use only when `read` accepts the answer. */
+/** One forced-tool call to Haiku. The player pays a use only when `read` accepts the answer (never with `free`: the site's own errands, worker/wishes.ts). */
 export async function ask<T>(
   sql: SqlStorage, g: ReturnType<typeof gate>, master: boolean, now: number,
   call: { system: string; tool: { name: string }; maxTokens: number; content: string },
   read: (answer: Answer) => T | null,
   tell = false,
+  free = false,
 ): Promise<{ value: T; left: number | null } | { off: Off | "rejected" }> {
   const { uid, key, month, capUsd, microUsd, day } = g;
   if (!reserve(sql, uid, microUsd, capUsd, now, HOLD, 15_000)) return { off: "error" };
@@ -260,7 +262,7 @@ export async function ask<T>(
     if (controller.signal.aborted) return { off: "timeout" };
     const value = read(answer);
     if (value === null) return { off: tell ? "rejected" : "error" };
-    const used = useTool(sql, uid, "ai", now, master);
+    const used = free ? { ok: true as const, left: null } : useTool(sql, uid, "ai", now, master);
     if (!used.ok) return { off: "limit" };
     sql.exec(`INSERT INTO ai_daily (day, n) VALUES (?, 1) ON CONFLICT(day) DO UPDATE SET n = n + 1`, day);
     return { value, left: used.left };

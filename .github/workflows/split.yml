@@ -6,9 +6,13 @@ name: split
 on:
   push:
     branches: [main]
-    paths: ["tools/split/**", ".github/workflows/split.yml", "site/src/split/**", "site/src/tools/money.ts"]
+    paths: ["tools/split/**", ".github/workflows/split.yml", "site/src/split/**", "site/src/tools/money.ts", "site/worker/guard.ts", "site/scripts/headers.mjs"]
   pull_request:
-    paths: ["tools/split/**", ".github/workflows/split.yml", "site/src/split/**", "site/src/tools/money.ts"]
+    paths: ["tools/split/**", ".github/workflows/split.yml", "site/src/split/**", "site/src/tools/money.ts", "site/worker/guard.ts", "site/scripts/headers.mjs"]
+
+# (a job reads the code, and changes nothing in the repository)
+permissions:
+  contents: read
 
 # One run per change: a branch's pushes are checked through its pull request, and main after each
 # merge. A newer push to the same pull request stops the older run (HANDOFF.md, CI).

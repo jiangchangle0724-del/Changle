@@ -14,7 +14,7 @@
 import { h, render as paint } from "preact";
 import qrcode from "qrcode-generator";
 import { calibrateFromTaps, type CalibrationResult, type RoomState } from "../../../party-base/src/index";
-import { METRONOME_ID } from "../shared/catalog";
+import { METRONOME_ID, routineById } from "../shared/catalog";
 import { lookAt } from "../shared/looks";
 import { COMBO_FULL, SONG_SYNC_MS, type Floor, type Person, type Results, type RoutineInfo, type ServerMsg, type Team } from "../shared/protocol";
 import { PREVIEW_BEATS, anchorsOf, buildShow, danceStart, goldIn, introOf, nextChange, planRun, runKey, spotAt, type RunBeat, type Show } from "../shared/show";
@@ -36,7 +36,7 @@ import { Tube, tapFirst } from "./tube";
 import { playTuneBeat, tuneFor } from "./tunes";
 import { LOBBY_BEAT_MS, demoAt, demoOrder, type Demo } from "./tv/demo";
 import { Hud, type HudView, type Mood } from "./tv/hud";
-import { SOLO, columnShare, coverWith, heightTaken, openPhone, over, underShare, type SoloStage } from "./tv/solo";
+import { SOLO, bootOff, columnShare, coverWith, heightTaken, meetPhone, over, phoneInto, phoneUp, roomCode, underShare, type SoloStage } from "./tv/solo";
 import { allPerfectText, awardName, difficultyName, goldCheerText, litCount, moveName, moveOther, moveSteps, ratingWords, remindWords, routineName, showMinutes, songArtist, songTitle, stageHint, stageName, stepsList } from "./words";
 
 /** Calibration: 8 clicks, 1.2 s apart (so a tap up to 400 ms late still pairs with the right click). */
@@ -179,7 +179,7 @@ const SETUP_VIDEO = SONGS[0]!.videoId;
 function setupStep(): "sound" | "video" | "done" | "none" {
   if (!sock || fatal) return "none";
   if (!synth.running) return "sound";
-  if (!tube.armed && tube.status !== "bad" && tube.status !== "offline") return "video";
+  if (!tube.armed && !tube.failedLately) return "video";
   return "done";
 }
 
@@ -187,6 +187,7 @@ function setupStep(): "sound" | "video" | "done" | "none" {
 let soloSong: string | null = null;
 const forPhone: SoloStage = {
   wake,
+  room: roomCode,
   need(id) {
     soloSong = id;
     songTick();
@@ -194,22 +195,28 @@ const forPhone: SoloStage = {
   },
   video() {
     if (!soloSong || !songById(soloSong)) return "none";
-    if (tube.status === "bad" || tube.status === "offline") return "bad";
-    return !tube.ready ? "loading" : tube.armed ? "ready" : "tap";
+    if (tube.status === "bad" || tube.status === "offline") return tube.status;
+    return tube.armed ? (tube.ready ? "ready" : "loading") : tube.ready ? "tap" : "soon";
   },
-  demo: () => demoNow(pageClock())?.song ?? null,
+  // (no name over an empty stage)
+  demo: () => (stage === undefined ? null : (demoNow(pageClock())?.song ?? null)),
   cover: coverWith,
   chime: () => synth.sparkle(),
 };
 
 /** The song it's about to start, when that has a costume and colours of its own. */
-const soonNow = (): string | null => (soloSong && songById(soloSong) ? soloSong : null);
+const soonNow = (): string | null => (soloSong && (songById(soloSong) || routineById(soloSong)) ? soloSong : null);
 
 /** The song the room is on (learning, dancing, or its results), as a show. */
 function currentSong(): { show: Show; song: Song } | null {
   if (!state || !routine || (state.phase !== "learning" && state.phase !== "dancing" && state.phase !== "results")) return null;
   const sh = buildShow(routine.routineId, routine.mode);
   return sh && sh.song ? { show: sh, song: sh.song } : null;
+}
+/** The dance that's on, a song or a practice dance: whose colours and costume it is. */
+function onNow(): string | null {
+  if (!state || !routine || (state.phase !== "learning" && state.phase !== "dancing" && state.phase !== "results")) return null;
+  return songById(routine.routineId) || routineById(routine.routineId) ? routine.routineId : null;
 }
 
 /**
@@ -220,8 +227,9 @@ function currentSong(): { show: Show; song: Song } | null {
 function songTick() {
   tube.tick();
   const cur = currentSong();
-  // (setting up on an iPhone or in Safari: a video to tap once, before any song is picked)
-  const setup = !SOLO && !cur && setupStep() === "video" && tapFirst();
+  // (setting up on an iPhone or in Safari: a video to tap once, before any song is picked. Only in the
+  // lobby: a practice dance has its own tune, and the results their own thing to show)
+  const setup = !SOLO && state?.phase === "lobby" && setupStep() === "video" && tapFirst();
   // (one phone by itself: the song's video is got ready while its player steps back)
   const soon = soloSong && (!cur || state?.phase === "results") ? songById(soloSong) : null;
   document.body.classList.toggle("has-tube", setup || !!cur || !!soon);
@@ -353,6 +361,7 @@ function wake() {
   }
 }
 for (const type of ["pointerup", "touchend", "click", "keydown"]) document.addEventListener(type, wake, { capture: true, passive: true });
+document.addEventListener("visibilitychange", () => synth.outOfSight(document.hidden));
 
 /**
  * A phone as the stage (mirrored to the TV, the TV shows its screen as it is): sideways and full
@@ -370,7 +379,7 @@ function sideways() {
   else turn();
 }
 
-async function openRoom() {
+async function openRoom(tries = 0): Promise<void> {
   rejoining = false;
   try {
     const res = await fetch("/party/api/rooms", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ speakerAt: pageClock() }) });
@@ -379,8 +388,11 @@ async function openRoom() {
     history.replaceState(null, "", `#${c}`);
     connect(c);
   } catch {
+    // (a moment without a network: asked for again before anyone's told)
+    if (tries < 3) return void setTimeout(() => void openRoom(tries + 1), 700 * 2 ** tries);
     fatal = { t: "fatal", key: "noRoom" };
     render();
+    addEventListener("online", () => location.reload(), { once: true });
   }
 }
 
@@ -391,7 +403,6 @@ function connect(c: string) {
     if (open) for (let i = 0; i < 5; i++) setTimeout(() => sync.ping(), i * 150);
     render();
   });
-  if (SOLO) openPhone(c, forPhone);
 }
 
 function onMsg(m: ServerMsg) {
@@ -403,6 +414,9 @@ function onMsg(m: ServerMsg) {
       if (m.state.phase === "learning" && before !== "learning") takes.clear();
       state = m.state;
       routine = m.routine;
+      if (SOLO && code) phoneInto(code);
+      // (the song got ready is the room's own now)
+      if (state.phase === "learning" || state.phase === "dancing") soloSong = null;
       results = m.results;
       people = m.people ?? {};
       teams = m.teams ?? null;
@@ -755,7 +769,7 @@ function hudView(now: number): HudView {
     code,
     url: roomUrl().replace(/^https?:\/\//, ""),
     qr: qrOf(),
-    setup: mood === "lobby" || mood === "results" || mood === "title" || mood === "connecting" ? setupStep() : synth.running ? "done" : "sound",
+    setup: mood === "lobby" || mood === "title" || mood === "connecting" ? setupStep() : synth.running ? "done" : "sound",
     players: lineUp().map(({ p: pl, team }) => ({ id: pl.id, name: pl.name, color: colorOf(pl.id), isHost: pl.isHost, adrift: adrift(pl.id), ...(people[pl.id]?.want ? { want: people[pl.id]!.want! } : {}), ...(team !== undefined ? { team } : {}) })),
     teams: teams ? teamWins : null,
     demo: shows ? { id: shows.id, title: songTitle(shows), artist: songArtist(shows) } : null,
@@ -826,10 +840,15 @@ function calText(): string {
 
 let lightOf = "";
 function render() {
+  if (SOLO && fatal && !roomCode()) {
+    // (no room to be had: said here, so the phone's page steps aside)
+    document.documentElement.classList.remove("is-here");
+    bootOff();
+  }
   const v = hudView(pageClock());
   shown = keyOf(v);
-  const song = state?.phase === "lobby" ? (soloSong ? soonNow() : (v.demo?.id ?? null)) : (currentSong()?.song.id ?? null);
-  // the page's colours: the song's
+  const song = state?.phase === "lobby" ? (soloSong ? soonNow() : (v.demo?.id ?? null)) : onNow();
+  // the page's colours: the dance's
   const t = themeOf(song);
   const light = `${t.a}|${t.b}|${t.neon}`;
   if (light !== lightOf) {
@@ -914,7 +933,7 @@ function stickersFor() {
   if (!sh || sh.kind === "metronome") return;
   const order: string[] = [];
   for (const b of [...sh.lead, ...sh.dance, ...sh.tail]) if (b.move && !order.includes(b.move.id)) order.push(b.move.id);
-  stage.stickers.want(sh.song?.id ?? null, order.length ? order : sh.song ? songMoves(sh.song) : []);
+  stage.stickers.want(sh.song?.id ?? sh.routine?.id ?? null, order.length ? order : sh.song ? songMoves(sh.song) : []);
 }
 
 // ---------- each frame
@@ -983,7 +1002,7 @@ function momentNow(now: number, local: number): Moment {
   const p = playing;
   const spot = running() ? spotAt(p.run, now) : null;
   const f = floor;
-  const song = state?.phase === "lobby" || state?.phase === "calibrating" ? null : (currentSong()?.song.id ?? null);
+  const song = state?.phase === "lobby" || state?.phase === "calibrating" ? null : onNow();
   const lesson = playing.steps && (mood === "learn" || mood === "title");
   const base = { scene: mood === "learn" && !lesson ? ("dance" as const) : SCENES[mood], lesson, song, players: SOLO && mood !== "results" ? [] : playersNow(local, now), star: null as string | null, sides: sidesNow(mood), heights: SOLO ? heightTaken(mood === "results" ? "results" : mood === "lobby" || mood === "connecting" || mood === "calibrating" || mood === "ended" ? "lobby" : "run", mood === "dance" || mood === "learn") : null, local, hype: f?.streak ? (f.streak % COMBO_FULL || COMBO_FULL) / COMBO_FULL : 0, lit: f?.streak ? f.streak % COMBO_FULL || COMBO_FULL : 0, gold: false };
   if (mood === "results") {
@@ -991,20 +1010,22 @@ function momentNow(now: number, local: number): Moment {
     // (a song counted in long beats: its results at a livelier pace)
     const beat = Math.max(0, (now - endedAt) / (beatMs > 700 ? beatMs / 2 : beatMs));
     const moves = starring?.moves ?? [];
-    const doing: Doing = beat < 4 || !moves.length ? { kind: "cheer" } : { kind: "move", id: moves[Math.floor((beat - 4) / 8) % moves.length]! };
-    return { ...base, doing, p: doing.kind === "cheer" ? beat % 2 : (beat - 4) % 8, beat, on: 0.7, star: starring?.id ?? null };
+    const on = (b: number): { doing: Doing; p: number } => (b < 4 || !moves.length ? { doing: { kind: "cheer" }, p: b % 2 } : { doing: { kind: "move", id: moves[Math.floor((b - 4) / 8) % moves.length]! }, p: (b - 4) % 8 });
+    const next = Math.floor(beat) + 1;
+    return { ...base, ...on(beat), then: { ...on(next), in: next - beat }, beat, on: 0.7, star: starring?.id ?? null };
   }
   // (one device by itself, getting ready: the coach, dressed for it, shows the sign to start)
   if (mood === "lobby" && SOLO && over.how === "under") {
     const beat = Math.max(0, now - lobbyAt) / LOBBY_BEAT_MS;
-    return { ...base, song: soonNow(), doing: { kind: "move", id: "raise-arms" }, p: beat % 8, beat, on: 0.5 };
+    return { ...base, song: soonNow(), doing: { kind: "move", id: "side-wave" }, p: beat % 8, beat, on: 0.5 };
   }
   const demo = mood === "lobby" ? demoNow(now) : null;
-  if (demo) return { ...base, song: demo.song, doing: demo.doing, p: demo.p, beat: demo.beat, on: lobbyPlaying ? 0.6 : 0.35 };
+  if (demo) return { ...base, song: demo.song, doing: demo.doing, p: demo.p, then: demo.then, beat: demo.beat, on: lobbyPlaying ? 0.6 : 0.35 };
   if (!spot || mood === "title") return { ...base, doing: { kind: "idle" }, p: 0, beat: spot ? spot.i + spot.frac : local / 600, on: spot ? 0.5 : 0 };
   const b = p.run[spot.i]!;
   const { doing, p: pos } = doingAt(b, spot.frac);
-  return { ...base, doing, p: pos, beat: spot.i + spot.frac, on: b.stage === "dance" ? 1 : 0.55, gold: !!b.gold };
+  const nx = nextChange(p.run, spot.i, spot.frac);
+  return { ...base, doing, p: pos, then: nx ? { ...doingAt(nx.beat, 0), in: nx.beats } : null, beat: spot.i + spot.frac, on: b.stage === "dance" ? 1 : 0.55, gold: !!b.gold };
 }
 
 /** Without the stage: a neon coach in the middle, everybody along the bottom, in 2D. */
@@ -1141,8 +1162,9 @@ setInterval(() => {
 
 // ---------- the stage, behind everything
 
-const worldBox = el("div", "world");
-document.body.prepend(worldBox);
+// (it's in the page already, with its ring of light on)
+const worldBox = document.querySelector<HTMLElement>(".world") ?? el("div", "world");
+if (!worldBox.isConnected) document.body.prepend(worldBox);
 
 function goFlat() {
   flat = { coach: new Crowd(reducedMotion), crowd: new Crowd(reducedMotion) };
@@ -1152,7 +1174,7 @@ function goFlat() {
   flat.coach.attach(a);
   flat.crowd.attach(b);
 }
-void loadStage(reducedMotion).then((s) => {
+void (SOLO ? phoneUp : Promise.resolve()).then(() => loadStage(reducedMotion)).then((s) => {
   stage = s;
   if (s) {
     s.attach(worldBox);
@@ -1189,6 +1211,7 @@ Object.assign(window, {
     state: () => state,
     pulses: () => Object.fromEntries(pulses),
     tube: () => ({ status: tube.status, zero: tube.zero() }),
+    videoOf: (id: string) => songById(id)?.videoId ?? null,
     /** the dance's end, for the checks: the song fades out */
     fade: () => tube.fadeOut(),
     routine: () => routine,
@@ -1203,4 +1226,5 @@ Object.assign(window, {
 setLang(getLang(), false);
 render();
 requestAnimationFrame(frame);
+if (SOLO) meetPhone(forPhone);
 void begin();

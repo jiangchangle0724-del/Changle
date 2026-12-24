@@ -11,6 +11,11 @@
  * iPhone that keeps one playing in the background can hand it back silent for good, still saying
  * "running" (WebKit bugs 276687, 263627, 281955). Coming back, it starts again and its clock is
  * checked; one that a tap still can't bring back is replaced by a new context at the next tap.
+ *
+ * And an iPhone can lose the sound with the page in front all along, after a notification or another
+ * tab made one of its own (WebKit bugs 283419, 276687): still "running", and nothing tells the page.
+ * Stopped and started it is back, so that is done whenever nobody would hear it: as a game opens, when
+ * the window has the focus again, and before the first sound after a while of silence (`refreshAudio`).
  */
 
 export type Bus = { c: AudioContext; out: GainNode; verb: GainNode; music: GainNode; dry: GainNode };
@@ -24,11 +29,14 @@ let noiseBuf: AudioBuffer | null = null;
 const isIOS = () =>
   typeof navigator !== "undefined" && (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
 
+/** what our sound is to an iPhone (soundAs) */
+let as = "playback";
+
 function askForPlaybackSession() {
   try {
     const s = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
     if (s) {
-      if (s.type !== "playback") s.type = "playback";
+      if (s.type !== as) s.type = as;
       return true;
     }
   } catch {
@@ -182,6 +190,25 @@ function park() {
   if (A && A.c.state === "running") void settle(A.c.suspend());
 }
 
+/**
+ * Stop the sound and start it again (an iPhone only: see the top of this file). Settles when it runs, or after
+ * `ms`. For a moment when nothing plays, or when somebody says there is no sound: a game's next round, say.
+ */
+export function refreshAudio(ms = 400): Promise<void> {
+  if (!A || A.c.state !== "running" || !isIOS() || as === "play-and-record" || document.visibilityState === "hidden") return Promise.resolve();
+  const { c } = A;
+  return settle(c.suspend().then(() => c.resume()), ms);
+}
+
+/** when a sound was last asked for, and an ear at the speaker: whether anything is to be heard right now */
+let askedAt = 0;
+let ear: AnalyserNode | null = null;
+function silent() {
+  const now = new Float32Array(256);
+  ear?.getFloatTimeDomainData(now);
+  return now.every((x) => Math.abs(x) < 1e-4);
+}
+
 let installed = false;
 let wakeAt = 0;
 
@@ -229,6 +256,23 @@ export function initAudio() {
   window.addEventListener("pageshow", (e) => {
     if ((e as PageTransitionEvent).persisted) wake();
   });
+  // (back from the Control Center or a banner pulled down: the page was never hidden)
+  window.addEventListener("focus", () => isIOS() && document.visibilityState === "visible" && wake());
+}
+
+/**
+ * Say so before a microphone opens, and when it has closed: an iPhone whose page asked for "playback"
+ * won't open one, and cuts off one that is open if it is asked for "playback" then (WebKit bug 236219).
+ */
+export const setRecording = (on: boolean) => soundAs(on ? "play-and-record" : "playback");
+
+/**
+ * "playback" has the phone to itself and is heard past the silent switch, and the first sound of it stops whatever
+ * music app was on. "ambient" lets that music go on under ours: a game whose songs come from the players' own app.
+ */
+export function soundAs(type: "playback" | "ambient" | "play-and-record") {
+  as = type;
+  askForPlaybackSession();
 }
 
 /** Call from inside a tap when the person turns sound on, or to be sure audio is awake. */
@@ -328,6 +372,10 @@ export function bus(): Bus | null {
       const out = c.createGain();
       out.gain.value = 1;
       out.connect(glue).connect(makeup).connect(limit).connect(c.destination);
+      askedAt = Date.now();
+      ear = c.createAnalyser();
+      ear.fftSize = 256;
+      limit.connect(ear);
       const dry = c.createGain();
       dry.gain.value = 1;
       dry.connect(out);
@@ -350,6 +398,9 @@ export function bus(): Bus | null {
       void settle(A.c.resume());
       tell();
     }
+    const now = Date.now();
+    if (now - askedAt > 20_000 && silent()) void refreshAudio();
+    askedAt = now;
     return A;
   } catch {
     return null;

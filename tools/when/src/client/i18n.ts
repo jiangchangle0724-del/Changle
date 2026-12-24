@@ -1,11 +1,13 @@
 // Every word a person reads, in Chinese and in English. The language follows changle.ca's (its
 // Tools card hands it over in `when.lang`), then the phone's own, and the switch at the top right
 // changes it at any time.
+import { spaced } from "../engine/text";
 import type { Lang } from "../engine/types";
 
 const STRINGS = {
   brand: { zh: "约时间", en: "When Works" },
-  backToTools: { zh: "回到工具", en: "Back to the tools" },
+  hall: { zh: "大厅", en: "Home" },
+  toHall: { zh: "回大厅", en: "Back to changle.ca's home page" },
   backHome: { zh: "回到约时间首页", en: "Back to the When Works home page" },
   switchLang: { zh: "换成英文 English", en: "换成中文 Switch to Chinese" },
 
@@ -18,6 +20,8 @@ const STRINGS = {
   titleDaysPick: { zh: "只问标题里那几天", en: "Only the days in the title" },
   daysLabel: { zh: "哪几天", en: "Which days" },
   daysCount: { zh: "选了 {n} 天", en: "{n} days picked" },
+  pickDays: { zh: "这几天", en: "Coming days" },
+  pickFrom: { zh: "{day}起", en: "From {day}" },
   pickWeekend: { zh: "这周末", en: "This weekend" },
   pickNext: { zh: "下周末", en: "Next weekend" },
   pickAfter: { zh: "再下个周末", en: "The one after" },
@@ -44,7 +48,14 @@ const STRINGS = {
   recentMine: { zh: "我约的", en: "Yours" },
   recentAsked: { zh: "朋友约的", en: "You're invited" },
   recentSet: { zh: "定了 {day}", en: "Set for {day}" },
+  recentBill: { zh: "账单出来了", en: "The bill's in" },
+  recentMore: { zh: "又有 {n} 个人填好了", en: "{n} more answered" },
+  recentReady: { zh: "都填好了，去定时间", en: "Ready to set the time" },
   footNote: { zh: "不用登录，60 天后自动删除", en: "No sign-in. Deleted after 60 days." },
+  // a call between places, from the world clock (engine/call.ts)
+  callAsk: { zh: "哪天视频？", en: "When shall we call?" },
+  callPlaces: { zh: "{names}等 {n} 个地方", en: "{names} and more, {n} places" },
+  callOwn: { zh: "每个人看到的，都是自己那边的时间", en: "Everyone sees it in their own time" },
 
   // ---------- a gathering ----------
   loading: { zh: "正在打开", en: "Opening" },
@@ -67,6 +78,11 @@ const STRINGS = {
   askWhen: { zh: "你哪些时候有空？", en: "When are you free?" },
   askProxy: { zh: "{name}哪些时候有空？", en: "When is {name} free?" },
   askHow: { zh: "点一下，或者按着划过去", en: "Tap, or swipe across" },
+  whoseTime: { zh: "都是{time}", en: "All in {time}" },
+  clockTitle: { zh: "看哪里的时间？", en: "Whose clock?" },
+  clockHint: { zh: "每个人打开，看到的都是自己那边的时间。点一个地方，看看那边的人看到什么。", en: "Everyone sees this page in their own time. Pick a place to see it as they do there." },
+  clockNow: { zh: "现在 {when}", en: "{when} now" },
+  clockHere: { zh: "你这里", en: "you're here" },
   brushLabel: { zh: "点一下是什么意思", en: "What a tap means" },
   legendFree: { zh: "有空", en: "Free" },
   legendMaybe: { zh: "尽量来", en: "Will try" },
@@ -206,11 +222,29 @@ const STRINGS = {
   outFew: { zh: "不到 {n} 个人，所以不推荐。", en: "Fewer than {n} people, so it isn't suggested." },
   pick: { zh: "就定这个", en: "Set this one" },
   youreIn: { zh: "你坐下了", en: "You're in" },
-  youreInLine: { zh: "等发起人定时间", en: "Next, the host sets the time" },
+  youreInLine: { zh: "等发起人定时间", en: "Waiting for the host" },
   callMore: { zh: "再叫人", en: "Invite" },
+  allIn: { zh: "大家都填好了", en: "Everyone's in" },
+  allInLine: { zh: "叫发起人来定时间", en: "Over to the host" },
+  allInNone: { zh: "叫发起人换几天", en: "Time for other days" },
+  ownOne: { zh: "我也约一局", en: "Plan my own" },
+  ownLine: { zh: "选几天，发个链接就行", en: "Pick some days and send a link" },
   missingLine: { zh: "还差 {n} 个：{names}", en: "Still to answer ({n}): {names}" },
   missingLate: { zh: "已经截止，还差 {n} 个：{names}", en: "Past the deadline, still to answer ({n}): {names}" },
   missingNone: { zh: "名单上的人都填了", en: "Everyone on the list has answered" },
+  chairsLeft: { zh: "还差 {n} 个人", en: "{n} still to answer" },
+  chairsLate: { zh: "已经截止，还差 {n} 个人", en: "Past the deadline, {n} still to answer" },
+  autoTitle: { zh: "坐满就自动定", en: "Set it when everyone's in" },
+  autoWhy: { zh: "有大家都能来的时间，就直接定下来", en: "If there's a time everyone can make" },
+  autoWhyBy: { zh: "{when} 还没坐满，就定最合适的", en: "Not all in by {when}? Then the best so far" },
+  autoDue: { zh: "到点就自动定", en: "Set it at the deadline" },
+  autoDueWhy: { zh: "{when} 定下当时最合适的", en: "Whatever's best {when}" },
+  autoLate: { zh: "怕有人一直不填？加个截止时间", en: "Someone may never answer? Add a deadline" },
+  autoSoon: { zh: "坐满就自动定时间", en: "Sets itself when all are in" },
+  autoSoonBy: { zh: "最晚{when} 自动定", en: "Sets itself by {when}" },
+  autoNow: { zh: "时间自己定下来了", en: "Setting the time" },
+  chairsYou: { zh: "就差你了", en: "You're the last one" },
+  chairsNone: { zh: "{n} 个人都填了", en: "All {n} have answered" },
   wordsNudge: { zh: "催一下", en: "Nudge" },
   liveSet: { zh: "定了：{when}", en: "Set: {when}" },
   liveSee: { zh: "看看", en: "See it" },
@@ -225,6 +259,13 @@ const STRINGS = {
   invitedCountOne: { zh: "1 个名字", en: "1 name" },
   invitedTooMany: { zh: "最多 {n} 个名字", en: "{n} names at most" },
   invitedSave: { zh: "存好", en: "Save" },
+  seatsOf: { zh: "一共几个？", en: "Of how many?" },
+  seatsTitle: { zh: "连你一共几个人？", en: "How many in all?" },
+  seatsWhy: { zh: "摆好椅子，人一齐就知道", en: "Set the chairs, and you'll know when everyone's in" },
+  seatsN: { zh: "一共 {n} 个人", en: "{n} people" },
+  seatsNames: { zh: "写名字，还看得到差谁", en: "Add names, and see who's missing" },
+  seatsOnly: { zh: "不写名字，只说几个人", en: "Just say how many" },
+  seatsNone: { zh: "不数人数", en: "Don't count" },
   invitedPlaceholder: { zh: "阿May、小王、老李", en: "May, Sam, Lee" },
   crewLabel: { zh: "还是上次那帮人？", en: "The same people as before?" },
   crewNone: { zh: "不是", en: "No" },
@@ -233,8 +274,10 @@ const STRINGS = {
   crewOn: { zh: "叫上次那 {n} 个人", en: "The same {n} people" },
   crewFrom: { zh: "跟以前哪次一样", en: "The same people as" },
   deadlineTitle: { zh: "截止时间", en: "Answer by" },
-  deadlineWhy: { zh: "到时候标出还差谁", en: "Then it shows who's missing" },
-  deadlineHint: { zh: "到时候页面上会标出还差谁。过了截止也还能填。", en: "When it comes, the page shows who's still to answer. People can still answer after it." },
+  deadlineWhy: { zh: "到时候标出还差谁，也能自动定", en: "Shows who's missing, or sets the time" },
+  deadlineHint: { zh: "到时候页面上会标出还差谁，也可以让时间自己定下来。过了截止也还能填。", en: "When it comes, the page shows who's still to answer, and the time can set itself. People can still answer after it." },
+  deadlineSet: { zh: "{when} 截止", en: "Deadline: {when}" },
+  deadlineSets: { zh: "{when} 自动定时间", en: "The time gets set {when}" },
   deadlineDay: { zh: "哪天", en: "Day" },
   deadlineTime: { zh: "几点", en: "Time" },
   deadlineTonight: { zh: "今晚", en: "Tonight" },
@@ -246,7 +289,8 @@ const STRINGS = {
   deadlineGo: { zh: "就到这个时候", en: "Answer by then" },
   deadlineClear: { zh: "不设截止", en: "No deadline" },
   deadlinePast: { zh: "这个时间已经过了", en: "That time has passed" },
-  deadlineMeta: { zh: "{when}前填好", en: "Answer by {when}" },
+  deadlineMeta: { zh: "{when} 前填好", en: "Answer by {when}" },
+  deadlineAuto: { zh: "{when}，到点自动定", en: "{when}, then it's set" },
   deadlineOver: { zh: "已经截止", en: "Past the deadline" },
   minPeople: { zh: "至少几个人", en: "Least number of people" },
   minWhy: { zh: "人不够的时间不推荐", en: "Times with fewer aren't suggested" },
@@ -344,6 +388,7 @@ const STRINGS = {
   setTimeCount: { zh: "这个时间：{why}", en: "At this time: {why}" },
   again: { zh: "再约一次", en: "Do it again" },
   afterTitle: { zh: "接着定", en: "What's next" },
+  afterGuest: { zh: "接下来", en: "What's next" },
   // someone the ticket doesn't count yet: a friend who opens the link late, or who had said no
   notSaid: { zh: "{names} 还没说", en: "{names} yet to answer" },
   notSaidMany: { zh: "还有 {n} 个没说", en: "{n} yet to answer" },
@@ -352,12 +397,42 @@ const STRINGS = {
   afterTell: { zh: "发到群里", en: "Tell the group" },
   afterEat: { zh: "去哪吃", en: "Where to eat" },
   afterPlay: { zh: "玩什么", en: "What to play" },
+  afterClock: { zh: "各地几点", en: "World clock" },
   calAdd: { zh: "加到日历", en: "Add to calendar" },
   calGoogle: { zh: "用 Google 日历", en: "Use Google Calendar" },
   calFile: { zh: "下载日历文件", en: "Get a calendar file" },
   calWeChat: { zh: "微信里加不了日历。点右上角 ···，选「在浏览器打开」，再点一次。", en: "Calendars don't open inside WeChat. Tap ···, choose Open in browser, then tap this again." },
   eatLaterNote: { zh: "「随便」只排一周以内的饭，{day} 起可以选。", en: "Whatever's Fine plans meals up to a week ahead. It opens for this one on {day}." },
   eatWait: { zh: "等发起人去「随便」开一桌。开好了，链接会发到群里，大家进去投票选餐厅。", en: "The host opens a table in Whatever's Fine and sends its link to the group. Everyone votes on a restaurant there." },
+  settledToday: { zh: "就是今天", en: "It's today" },
+  settledNow: { zh: "正在聚", en: "On now" },
+  // 算账: what was spent, once it has begun
+  billStart: { zh: "算账", en: "Split the bill" },
+  billStartHint: { zh: "{n} 个人的名字都带过去，打个金额就行", en: "All {n} names come along. Just type the amount." },
+  billStartOne: { zh: "打个金额，再加上一起的人", en: "Type the amount, then add who was there." },
+  billStartMany: { zh: "一个账本最多 {n} 个人，先带前 {n} 个", en: "A ledger takes {n} people. The first {n} come along." },
+  billOffline: { zh: "没有信号，连上网再算", en: "No signal. Try again once you're online." },
+  billOpen: { zh: "进账本", en: "Open ledger" },
+  billMore: { zh: "再记一笔", en: "Add another" },
+  billTotal: { zh: "一共", en: "Total" },
+  billNone: { zh: "还没记账", en: "Nothing recorded yet" },
+  billPay: { zh: "你该给{name}", en: "You owe {name}" },
+  billPayMany: { zh: "你该给 {n} 个人", en: "You owe {n} people" },
+  billGet: { zh: "你该收", en: "You're owed" },
+  billAlone: { zh: "账本里还只有你", en: "Only you so far" },
+  billEven: { zh: "你两清了", en: "You're all square" },
+  billClear: { zh: "大家都两清了", en: "Everyone is square" },
+  billGo: { zh: "转给{name}", en: "Pay {name}" },
+  billGoMany: { zh: "去转账", en: "Pay them" },
+  billSeal: { zh: "两清", en: "Settled" },
+  billLive: { zh: "{name}算好账了", en: "{name} split the bill" },
+  billBy: { zh: "{name}算了账", en: "{name} split the bill" },
+  billByAny: { zh: "账算好了", en: "The bill is split" },
+  billAsk: { zh: "你也在的话，找{name}要账本的邀请", en: "In on it? Ask {name} for an invitation" },
+  billAskAny: { zh: "你也在的话，找他们要账本的邀请", en: "In on it? Ask them for an invitation" },
+  billPeople: { zh: "{n} 个人", en: "{n} people" },
+  billLost: { zh: "这个账本打不开了，可能删了，也可能换过链接。", en: "This ledger won't open. It may be deleted, or its link changed." },
+  billAgain: { zh: "重新算账", en: "Split it again" },
   // what time to start (几点开始), asked once the time is set
   startTitle: { zh: "几点开始", en: "Start time" },
   startSheetHint: { zh: "挑 2 到 5 个时间发给大家，大家点自己可以的，你再定一个。", en: "Pick 2 to 5 times. Everyone taps the ones that suit them, then you set one." },
@@ -406,7 +481,12 @@ export const onLang = (listener: () => void): (() => void) => {
 
 /** A line in the reader's language, with {placeholders} filled in. */
 export function t(key: Key, vars: Record<string, string | number> = {}): string {
-  return STRINGS[key][lang].replace(/\{(\w+)\}/g, (_, name: string) => String(vars[name] ?? ""));
+  const words = STRINGS[key][lang];
+  return words.replace(/\{(\w+)\}/g, (slot, name: string, at: number) => {
+    const said = String(vars[name] ?? "");
+    return lang === "zh" && PEOPLE.has(name) ? spaced(said, words[at - 1], words[at + slot.length]) : said;
+  });
 }
+const PEOPLE: ReadonlySet<string> = new Set(["name", "names", "who"]);
 
 document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";

@@ -5,26 +5,13 @@ import { haptic, sfx } from "../../lib/sfx";
 import { reduced } from "../../lib/motion";
 import { UC_ART } from "./cast";
 import { Fingerprint } from "./Fingerprint";
+import { wordEms } from "./fit";
+import { WordText } from "./WordText";
 
 /** Long enough to have read it: shorter, and they're shown how it works. */
 const READ = 320;
 /** A second quick tap opens it for this long, for whoever can't keep a finger down. */
 const TAPPED = 2600;
-
-/**
- * How many letters' width a word takes set on its card, in ems: up to four Chinese characters go on
- * one line and more on two; an English word is never broken, so the longest one says how big.
- */
-export function wordEms(text: string): number {
-  const letter = (c: string) => (/[ᄀ-￿]/.test(c) ? 1 : /[A-Z0-9mwMW]/.test(c) ? 0.94 : /[iljtfr' -]/.test(c) ? 0.5 : 0.78);
-  const wide = (t: string) => [...t].reduce((n, c) => n + letter(c), 0);
-  if (/[ᄀ-￿]/.test(text)) {
-    const all = wide(text);
-    return all <= 4.2 ? all : Math.max(3, all / 2 + 0.3);
-  }
-  const words = text.split(/[\s/]+/).filter(Boolean);
-  return Math.max(...words.map(wide), wide(text) / 3) * 1.05;
-}
 
 /**
  * The word card: face down it's lacquer and gold with a fingerprint on it. Hold it and it turns
@@ -196,9 +183,10 @@ export function SecretCard({
             <span className="uc-card-word">
               <small>{title}</small>
               <strong className={zh ? "zh-display" : "en-display"} style={{ "--ems": wordEms(word).toFixed(2) } as CSSProperties}>
-                {word}
+                <WordText>{word}</WordText>
               </strong>
-              {second && <em>{second}</em>}
+              {/* (a word of somebody's own is the same in both) */}
+              {second && second !== word && <em>{second}</em>}
               {note && <span>{note}</span>}
             </span>
           )}

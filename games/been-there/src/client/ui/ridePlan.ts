@@ -7,42 +7,25 @@
 // The beats (ms from the throw), for the first three turns of a team:
 //   0     the dice tumble (on the thrower's phone from the tap, before the server answers)
 //   600   they settle and the number jumps out; the camera pushes in for 300 ms
-//   900   the walk: 200 ms a space (a long move runs, 150 ms at the quickest), a flap of the
-//         departures board on each space; a card's move after it pauses 300 ms, walks 150 ms a
+//   900   the walk: 290 ms a space (a long move steps along, 230 ms at the quickest), a flap of the
+//         departures board on each space; a card's move after it pauses 300 ms, walks 230 ms a
 //         space when it's short and cuts (a 500 ms fade) when it's far
 //   land  the stamp comes down (80 ms), holds (120 ms) and lifts; Immigration's gate drops 400 ms
 //   ready the decision window is back (stamp + 350 ms) while the camera pulls out for 500 ms
 // Later turns go quicker (pace 0.85 from the 4th, 0.7 from the 11th; a second throw after doubles
-// goes at 0.85 at most), but never quicker than 150 ms a space: the camera that follows the token
-// would turn faster than 60 degrees a second.
+// goes at 0.85 at most), but never quicker than 230 ms a space: every space can be counted as it's
+// stepped on, and the camera that follows the token turns 40 degrees a second at most.
+// (The numbers and the sums are in room/beats.ts: the server waits by them too.)
 import { useEffect, useRef, useState } from "preact/hooks";
-import { BOARD, type GameEvent } from "../../engine";
+import type { GameEvent } from "../../engine";
+import { BEAT, legOf, paceOf, timesFor, type Leg, type RideTimes } from "../../room/beats";
 import type { FeedItem, RoomView } from "../../room/protocol";
 import { reducedMotion } from "../motion";
 import { prefs } from "../prefs";
 import { serverNow } from "../store";
 
-const N = BOARD.length;
-
 type Roll = Extract<GameEvent, { t: "roll" }>;
 type Move = Extract<GameEvent, { t: "move" }>;
-
-/** One stretch of a move: the dice's, or a card's or a city's that follows it. */
-export interface Leg {
-  from: number;
-  to: number;
-  /** 1 forward; -1 back (only the red-eye card goes back, three spaces). */
-  dir: 1 | -1;
-  /** Spaces walked: 0 when the throw leaves the token where it is (Mexico City's ban). */
-  steps: number;
-  /** Paid for passing Departure on the way. */
-  salary: number;
-  /** What moved it: the dice, a card (its id), or a city's rule. */
-  by: "dice" | "card" | "rule";
-  card?: string;
-  /** A far move after the first: a quick fade to where it lands, not a walk all that way. */
-  cut: boolean;
-}
 
 export interface RidePlan {
   /** Feed id of the throw: each one is played once. */
@@ -58,7 +41,11 @@ export interface RidePlan {
   /** The dice as thrown, and what they came to. */
   dice: number[];
   thrown: number;
+  /** Mexico City's ban took a die out of it (the total says so, or 5 + 2 going two looks like a mistake). */
+  banned: boolean;
   doubles: boolean;
+  /** The third doubles in a row: off to Immigration. */
+  third?: boolean;
   /** The throw was a team's way out of Immigration (doubles there: out free, and no second throw). */
   fromJail?: boolean;
   /** Whether the beat starts with the dice (not when the move waited for a decision: a car permit). */
@@ -70,107 +57,13 @@ export interface RidePlan {
   t: RideTimes;
 }
 
-/** When each beat happens, in ms after `start`. */
-export interface RideTimes {
-  /** The dice settle and the number jumps out; the camera pushes in from here… */
-  dice: number;
-  /** …to here, where the walk starts. */
-  walk: number;
-  /** Each leg's start, and the time for each of its spaces (`cut`: its fade instead). */
-  legs: { at: number; per: number; cut?: number }[];
-  /** The last step lands: the stamp comes down. */
-  land: number;
-  /** The decision window is back and the camera pulls out… */
-  ready: number;
-  /** …and the ride is over. */
-  end: number;
-}
-
-export const BEAT = {
-  dice: 600,
-  push: 300,
-  /** A space's walk: 200 ms, quicker on a long move, never under 150 ms (60 degrees a second). */
-  slow: 200,
-  quick: 150,
-  /** A move's walk takes no more than this (until it's at its quickest). */
-  walk: 1800,
-  /** A card's move: a pause on the card's space, then 150 ms a space, or a fade cut past 6 spaces. */
-  pause: 300,
-  cardStep: 150,
-  cutPast: 6,
-  cut: 500,
-  /** Staying put: one hop. */
-  hop: 300,
-  /** The stamp: down 80, held 120, lifted 150. */
-  stamp: 350,
-  /** It touches the page this long after the landing: the thump, the buzz and the camera's knock are
-   * for this moment, not for the one it starts down at. */
-  touch: 80,
-  gate: 400,
-  pull: 500,
-  /** A throw older than this is history, not a ride (a phone coming back to the page). */
-  fresh: 9000,
-};
-
-/** Before the first-person move there was a 1.7 s dice moment: the new beat may add at most 4 s to it. */
+/** Before the first-person move there was a 1.7 s dice moment: the longest throw (a dozen spaces, and a
+ * card that walks it on) may add at most this to it. */
 export const OLD_MOMENT = 1700;
-export const MAX_EXTRA = 4000;
+export const MAX_EXTRA = 4200;
 
-const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
-
-/** How fast a team's moves go by now: its turn number this game, and whether this is a throw after doubles. */
-export const paceOf = (turn: number, again: boolean) => Math.min(turn <= 3 ? 1 : turn <= 10 ? 0.85 : 0.7, again ? 0.85 : 1);
-
+export { BEAT, paceOf, perSpace, timesFor, type Leg, type RideTimes } from "../../room/beats";
 export { stride } from "../stride";
-
-/** ms a space for a throw's own walk. */
-export const perSpace = (steps: number, pace: number) => Math.max(BEAT.quick, clamp(BEAT.walk / Math.max(1, steps), BEAT.quick, BEAT.slow) * pace);
-
-export function timesFor(legs: Leg[], jail: boolean, pace = 1, rolled = true): RideTimes {
-  const dice = rolled ? BEAT.dice : 0;
-  const walk = dice + BEAT.push * pace;
-  let t = walk;
-  const out: RideTimes["legs"] = [];
-  legs.forEach((l, i) => {
-    if (i) t += BEAT.pause * pace;
-    if (!l.steps) {
-      out.push({ at: t, per: BEAT.hop });
-      t += BEAT.hop;
-    } else if (l.cut) {
-      out.push({ at: t, per: 0, cut: BEAT.cut });
-      t += BEAT.cut;
-    } else {
-      const per = i ? BEAT.cardStep : perSpace(l.steps, pace);
-      out.push({ at: t, per });
-      t += l.steps * per;
-    }
-  });
-  const ready = t + BEAT.stamp + (jail ? BEAT.gate : 0);
-  return { dice, walk, legs: out, land: t, ready, end: ready + BEAT.pull };
-}
-
-const fwd = (from: number, to: number) => (((to - from) % N) + N) % N;
-
-/** The most a throw can take a token forward: double six, and a car permit's one more. */
-const MOST_THROWN = 13;
-
-/** A move as a leg. The dice's goes forward as far as it went (what they came to, or a Singapore car
- * permit's one more or less); a card's goes forward to where it sends the token, except the
- * red-eye, which goes back three. */
-function legOf(e: Move, roll: Roll | null, first: boolean, by: Leg["by"]): Leg {
-  const salary = e.salary ?? 0;
-  const base = { from: e.from, to: e.to, salary, by };
-  const d = fwd(e.from, e.to);
-  if (roll) {
-    // (both dice banned by Mexico City: a move of no spaces; with a permit's one less, a space back)
-    if (d === 0) return { ...base, dir: 1, steps: 0, cut: false };
-    if (d > MOST_THROWN && !salary) return { ...base, dir: -1, steps: N - d, cut: false };
-    return { ...base, dir: 1, steps: d, cut: !first && d > BEAT.cutPast };
-  }
-  if (!salary && N - d === 3) return { ...base, dir: -1, steps: 3, cut: false };
-  const steps = d || N;
-  return { ...base, dir: 1, steps, cut: !first && steps > BEAT.cutPast };
-}
 
 /** Feed items this close together came out of one thing done on the server (a throw and all it led to). */
 const SAME_STEP = 300;
@@ -270,6 +163,7 @@ export function planMove(v: RoomView, seats: number[] | null, now = serverNow())
   const turn = (s.ps[seat]?.turns ?? 0) + (s.turn === seat ? 1 : 0);
   const pace = paceOf(Math.max(1, turn), throwAgain(feed, i, seat));
   const dice = rollItem.e.dice;
+  const ban = s.fx?.ban;
   return {
     key: rollItem.id,
     seat,
@@ -279,7 +173,9 @@ export function planMove(v: RoomView, seats: number[] | null, now = serverNow())
     cardId,
     dice,
     thrown: rollItem.e.steps,
+    banned: !!ban && rollItem.e.steps < dice.reduce((a, b) => a + b, 0) && dice.some((d) => d === ban.lo || d === ban.hi),
     doubles: !!rollItem.e.doubles,
+    third: !!rollItem.e.third,
     fromJail: !!rollItem.e.jail,
     rolled,
     start,

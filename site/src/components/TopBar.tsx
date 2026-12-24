@@ -41,12 +41,16 @@ export function BiTitle({ name, size = "md", align = "center" }: { name: T; size
 export function TopBar({
   title,
   onBack,
+  lead,
   onHelp,
   left,
   right,
 }: {
   title?: T;
+  /** one step back: an arrow */
   onBack?: () => void;
+  /** in the arrow's place: the way back to the hall (ui/HallButton), on a game's or a tool's own first page */
+  lead?: ReactNode;
   onHelp?: () => void;
   /** beside the back button, e.g. a game's 中 | EN (LangSwitch) */
   left?: ReactNode;
@@ -54,8 +58,9 @@ export function TopBar({
 }) {
   const { ui } = useStore();
   return (
-    <header className={left ? "topbar topbar-fit" : "topbar"}>
+    <header className={left || lead ? "topbar topbar-fit" : "topbar"}>
       <div className="topbar-side">
+        {lead}
         {onBack && (
           <button className="icon-btn" onClick={onBack} aria-label={ui("back")}>
             <ChevronLeft size={22} />

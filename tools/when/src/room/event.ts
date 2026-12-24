@@ -6,12 +6,14 @@
 // room never keeps a key, only its SHA-256 fingerprint. A row can be changed only with the key it
 // was made with. The phone that made the gathering is its host; another phone becomes one by
 // giving the 6-digit admin code.
-import { cleanInvited, INVITED_MAX } from "../engine/invited";
+import { awakeHours, cleanPlaces } from "../engine/call";
+import { cleanInvited, everyoneIn, INVITED_MAX } from "../engine/invited";
 import { cleanTimes, isWhole, MIN_SPAN } from "../engine/minutes";
+import { everyonesTime, leadingTime, type Tally } from "../engine/rank";
 import { cleanAnswers, cleanDays, parseSlot, partRange, slotsOf } from "../engine/slots";
 import { cleanText } from "../engine/text";
 import { cleanStarts, startFits, startWindow } from "../engine/start";
-import type { Day, EventState, Grain, Here, Person, SlotKey } from "../engine/types";
+import type { Day, EventState, Grain, Here, OnTicket, Person, SlotKey } from "../engine/types";
 
 export const MAX_PEOPLE = 40;
 /**
@@ -29,9 +31,21 @@ export const ADMIN_LOCK_MS = 3_600_000;
 /** Phones that can manage one gathering. */
 export const MAX_HOSTS = 8;
 
-export type Meta = Omit<EventState, "people" | "starts"> & {
+/** Where a ledger is and what opens it (算账), as 两清's phones make them. */
+const LEDGER_ID = /^[A-Za-z0-9_-]{6,64}$/;
+const LEDGER_KEY = /^[A-Za-z0-9_-]{22,128}$/;
+
+export type Meta = Omit<EventState, "people" | "starts" | "seats" | "auto" | "ledger"> & {
   /** the start times asked about (几点开始); a gathering that never asked has none */
   starts?: number[];
+  /** how many there will be; a gathering whose host never said has none */
+  seats?: number;
+  /** the time sets itself once everyone's in, or at the deadline; not in a gathering whose host never asked for that */
+  auto?: boolean;
+  /** the deadline that has had its say already: it has it once (settleIfDue) */
+  passed?: number;
+  /** what was spent (算账): the ledger, with the key that opens it, which only the people in it are told */
+  ledger?: OnTicket & { key: string };
   /** fingerprints of the keys of the phones that manage this gathering */
   hosts: string[];
   admin: { hash: string; salt: string; fails: number; lockedUntil: number };
@@ -59,7 +73,7 @@ export type HostAction =
   | { do: "starts"; times: unknown }
   /** set the start: one of those, or any time the set time allows */
   | { do: "start"; at: unknown }
-  | { do: "edit"; title?: unknown; minPeople?: unknown; deadline?: unknown; invited?: unknown }
+  | { do: "edit"; title?: unknown; minPeople?: unknown; deadline?: unknown; invited?: unknown; /** how many there will be, the host too; 0 to say nothing of it again */ seats?: unknown; auto?: unknown }
   | { do: "must"; id: string; must: boolean }
   /** fill in for someone (代填): a new row of that name without `id`; with it, one made this way before */
   | { do: "proxy"; id?: unknown; name: unknown; answers: unknown; times?: unknown }
@@ -85,14 +99,16 @@ export class EventRoom {
     return this.meta?.title ?? null;
   }
 
-  /** Make the gathering. `today` is the Vancouver day at `now`. */
-  create(input: { code: string; title: unknown; days: unknown; grain: unknown; hostHash: string; adminHash: string; adminSalt: string; now: number; today: Day }): Ok | Fail {
+  /** Make the gathering. `today` is the Vancouver day at `now`; `places`: a call between these (engine/call.ts). */
+  create(input: { code: string; title: unknown; days: unknown; grain: unknown; places?: unknown; hostHash: string; adminHash: string; adminSalt: string; now: number; today: Day }): Ok | Fail {
     if (this.meta) return fail("exists");
     const title = cleanText(input.title, TITLE_MAX);
     const days = cleanDays(input.days, input.today);
     // "half" is still taken from a page opened before the periods came in (2026-11-14)
     const grain: Grain | null = input.grain === "periods" || input.grain === "day" || input.grain === "half" ? input.grain : null;
     if (!title || !days || !grain) return fail("bad");
+    // the hours when everyone in those places is awake are worked out once, here, so every phone asks about the same ones
+    const places = grain === "periods" ? cleanPlaces(input.places) : [];
     this.meta = {
       code: input.code,
       title,
@@ -104,6 +120,7 @@ export class EventRoom {
       invited: [],
       minPeople: 1,
       settled: null,
+      ...(places.length > 0 ? { places, hours: awakeHours(places, days) } : {}),
       v: 1,
       hosts: [input.hostHash],
       admin: { hash: input.adminHash, salt: input.adminSalt, fails: 0, lockedUntil: 0 },
@@ -115,9 +132,9 @@ export class EventRoom {
   /** What every phone is shown; null when there is no such gathering (never made, or deleted). */
   state(): EventState | null {
     if (!this.meta) return null;
-    const { hosts: _hosts, admin: _admin, ...shown } = this.meta;
+    const { hosts: _hosts, admin: _admin, passed: _passed, ledger, ...shown } = this.meta;
     // a gathering made before the list came in (2026-11-14) has none
-    return { ...shown, invited: shown.invited ?? [], starts: shown.starts ?? [], people: [...this.rows.values()].map(({ keyHash: _key, joinedAt: _joined, ...person }) => person) };
+    return { ...shown, invited: shown.invited ?? [], seats: shown.seats ?? 0, auto: shown.auto ?? false, starts: shown.starts ?? [], ledger: ledger ? { id: ledger.id, by: ledger.by, people: ledger.people, at: ledger.at } : null, people: [...this.rows.values()].map(({ keyHash: _key, joinedAt: _joined, ...person }) => person) };
   }
 
   isHost(keyHash: string | null): boolean {
@@ -129,6 +146,11 @@ export class EventRoom {
     if (!keyHash) return null;
     for (const row of this.rows.values()) if (row.keyHash === keyHash) return row.id;
     return null;
+  }
+
+  /** The key a phone goes by here: the one it comes with; or, where nobody has that one, the one it had (`was`) before its browser cleared it, and doesn't have back yet (src/server/phone.ts). */
+  private known(keyHash: string | null, was: string | null): string | null {
+    return this.rowOf(keyHash) || this.isHost(keyHash) ? keyHash : (was ?? keyHash);
   }
 
   /**
@@ -160,8 +182,8 @@ export class EventRoom {
     if (!meta) return fail("gone");
     const name = cleanText(input.name, NAME_MAX);
     if (!name) return fail("name");
-    const answers = cleanAnswers(input.answers, new Set(slotsOf(meta.days, meta.grain)));
-    const times = cleanTimes(input.times, answers, meta.grain);
+    const answers = cleanAnswers(input.answers, new Set(slotsOf(meta.days, meta.grain, meta.hours)));
+    const times = cleanTimes(input.times, answers, meta.grain, meta.hours);
     const mine = this.rowOf(input.keyHash);
     if (typeof input.id === "string" && this.rows.has(input.id) && input.id !== mine) return fail("forbidden");
     let row = mine ? this.rows.get(mine)! : null;
@@ -181,6 +203,7 @@ export class EventRoom {
     if (Object.keys(times).length) row.times = times;
     else delete row.times;
     this.store.saveRow(row);
+    this.settleIfFull(input.now);
     this.bump();
     return { ok: true, id: row.id, fresh };
   }
@@ -193,10 +216,10 @@ export class EventRoom {
     let made: string | undefined;
     switch (action?.do) {
       case "settle": {
-        const at = slotsOf(meta.days, meta.grain).indexOf(action.slot);
+        const at = slotsOf(meta.days, meta.grain, meta.hours).indexOf(action.slot);
         if (at < 0) return fail("bad");
         const { day, part } = parseSlot(action.slot)!;
-        const range = partRange(meta.grain, part);
+        const range = partRange(meta.grain, part, meta.hours);
         if (!range || (action.from === undefined && action.to === undefined)) {
           meta.settled = { day, part, at: now };
           this.stopAsking();
@@ -213,10 +236,12 @@ export class EventRoom {
       }
       case "reopen":
         meta.settled = null;
+        // chosen again by hand: it doesn't set itself at the next answer
+        meta.auto = false;
         this.stopAsking();
         break;
       case "starts": {
-        const times = cleanStarts(action.times, startWindow(meta.grain, meta.settled));
+        const times = cleanStarts(action.times, startWindow(meta.grain, meta.settled, meta.hours));
         if (!times) return fail("bad");
         meta.starts = times;
         // a vote for a time still asked about stands
@@ -224,7 +249,7 @@ export class EventRoom {
         break;
       }
       case "start": {
-        if (!meta.settled || !startFits(action.at, startWindow(meta.grain, meta.settled))) return fail("bad");
+        if (!meta.settled || !startFits(action.at, startWindow(meta.grain, meta.settled, meta.hours))) return fail("bad");
         // within a time set to the minute it moves the start; on a whole period it says when it starts
         meta.settled = { ...meta.settled, from: action.at };
         this.stopAsking();
@@ -251,6 +276,17 @@ export class EventRoom {
           if (!invited) return fail("bad");
           meta.invited = invited;
         }
+        if (action.seats !== undefined) {
+          const n = action.seats;
+          // one person needs no date
+          if (typeof n !== "number" || !Number.isInteger(n) || n < 0 || n === 1 || n > MAX_PEOPLE) return fail("bad");
+          meta.seats = n;
+        }
+        if (action.auto !== undefined) {
+          meta.auto = action.auto === true;
+          // turned on when the deadline has gone by: that one is over, and it waits for everyone only
+          if (meta.auto && meta.deadline !== null && meta.deadline <= now) meta.passed = meta.deadline;
+        }
         break;
       }
       case "must": {
@@ -264,8 +300,8 @@ export class EventRoom {
         // a row no phone holds the key to: only a host changes it, and a host changes no other row
         const name = cleanText(action.name, NAME_MAX);
         if (!name) return fail("name");
-        const answers = cleanAnswers(action.answers, new Set(slotsOf(meta.days, meta.grain)));
-        const times = cleanTimes(action.times, answers, meta.grain);
+        const answers = cleanAnswers(action.answers, new Set(slotsOf(meta.days, meta.grain, meta.hours)));
+        const times = cleanTimes(action.times, answers, meta.grain, meta.hours);
         let row: Row;
         if (action.id === undefined) {
           if (this.rows.size >= MAX_PEOPLE) return fail("full");
@@ -296,6 +332,7 @@ export class EventRoom {
       default:
         return fail("bad");
     }
+    this.settleIfFull(now);
     this.bump();
     return made ? { ok: true, id: made } : { ok: true };
   }
@@ -320,6 +357,38 @@ export class EventRoom {
     return { ok: true };
   }
 
+  /**
+   * 算账: someone who was there has started a ledger for it in 两清, and everyone's ticket says so. Where
+   * it is and what opens it is for the people in it only (`ledgerFor`): the gathering's own link may have
+   * gone further than the table. One is enough, so another is refused; unless this one can't be opened any
+   * more (deleted, or its owner changed the key), which someone in it says with `instead`.
+   */
+  putLedger(keyHash: string, input: { id?: unknown; key?: unknown; people?: unknown; instead?: unknown }, now: number, was: string | null = null): Ok | Fail {
+    const meta = this.meta;
+    if (!meta) return fail("gone");
+    const from = this.known(keyHash, was);
+    const by = this.rowOf(from);
+    if (!by && !this.isHost(from)) return fail("forbidden");
+    const { id, key } = input;
+    if (!meta.settled || typeof id !== "string" || !LEDGER_ID.test(id) || typeof key !== "string" || !LEDGER_KEY.test(key) || !Array.isArray(input.people)) return fail("bad");
+    // the same one again: the answer to the first time was lost on the way
+    if (meta.ledger?.id === id && meta.ledger.key === key) return { ok: true };
+    if (meta.ledger && !(input.instead === true && by && meta.ledger.people.includes(by))) return fail("exists");
+    // whoever isn't one of the gathering's own (added in 两清) comes in by the ledger's own invitation
+    const people = [...new Set([...(by ? [by] : []), ...(input.people as unknown[])])].filter((p): p is string => typeof p === "string" && this.rows.has(p));
+    meta.ledger = { id, key, by, people, at: now };
+    this.bump();
+    return { ok: true };
+  }
+
+  /** What opens the ledger on the ticket, for someone who is in it. */
+  ledgerFor(keyHash: string | null, was: string | null = null): Ok<{ id: string; key: string }> | Fail {
+    if (!this.meta) return fail("gone");
+    const { ledger } = this.meta;
+    const row = this.rowOf(this.known(keyHash, was));
+    return ledger && row && ledger.people.includes(row) ? { ok: true, id: ledger.id, key: ledger.key } : fail("forbidden");
+  }
+
   /** Each vote keeps only the times still asked about. */
   private keepVotes(asked: readonly number[]): void {
     for (const row of this.rows.values()) {
@@ -330,6 +399,41 @@ export class EventRoom {
       else delete row.starts;
       this.store.saveRow(row);
     }
+  }
+
+  /** 坐满就自动定: everyone the host means to ask is in, and there's a time all of them are free. */
+  private settleIfFull(now: number): void {
+    const meta = this.meta!;
+    if (!meta.auto || meta.settled) return;
+    const state = this.state()!;
+    const time = everyoneIn(state, state.people) ? everyonesTime(state, now) : null;
+    if (time) this.settleAt(time, now);
+  }
+
+  /** When the time sets itself by the clock (到点就自动定): the deadline, where the host asked for that, until it has come once. */
+  get dueAt(): number | null {
+    const m = this.meta;
+    return m?.auto && !m.settled && m.deadline !== null && m.passed !== m.deadline ? m.deadline : null;
+  }
+
+  /**
+   * The deadline has come and someone never answered: the best time as things stand is set, the one
+   * the page shows over the table. Where there's nothing to go by (one answer, or no time that will
+   * do) it stays open, for the host. True when a time was set.
+   */
+  settleIfDue(now: number): boolean {
+    const due = this.dueAt;
+    if (due === null || now < due) return false;
+    this.meta!.passed = due;
+    const state = this.state()!;
+    const time = state.people.length >= 2 ? leadingTime(state, now) : null;
+    if (time) this.settleAt(time, now);
+    this.bump();
+    return time !== null;
+  }
+
+  private settleAt({ day, part, meet }: Tally, now: number): void {
+    this.meta!.settled = { day, part, at: now, ...(meet ? { from: meet.from, to: meet.to } : {}) };
   }
 
   /** The time set again, or not set: what time to start is asked afresh, if at all. */

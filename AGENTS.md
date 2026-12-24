@@ -97,6 +97,16 @@ sends `POST https://rooms.changle.ca/api/ev` with `{e, i, m, s}` as JSON and no 
 card has the values). Links on posters, QR codes and invitations carry `?from=` (xhs, wx, qr,
 poster, venue, friend). Never send a name, an id, an email or anything else about a person.
 
+## When a page breaks
+
+A page of the main site tells of its own trouble since 2026-12-22 (`site/src/lib/oops.ts`): an error in our code, a
+screen that broke, one that stood still, lost its 3D picture or was closed by the phone, and nothing about who it
+was. Steve sees it in the back office (数据 · 出错) and pastes it to the chat it belongs to; `node scripts/where.mjs
+"<a line of the stack>"` in `site/` gives the line of the source. An error you catch yourself but a player still
+notices: `oops("error", e)`. A standalone app can send the same to `POST https://rooms.changle.ca/api/oops`
+(`site/worker/oops.ts` has the fields), or hand it on from its own server through the tool door
+(`env.SITE.oops`, `site/worker/tool.ts`; 见山 does). Never put a name or anything a person typed into an error's message.
+
 ## Design
 
 * Follow [docs/DESIGN.md](docs/DESIGN.md) for the full rules.
@@ -105,8 +115,10 @@ poster, venue, friend). Never send a name, an id, an email or anything else abou
 * New screens use `site/src/ui/`; interfaces are in `types.ts`, previews in `site/ui-preview.html`.
 * Night colors only. Text on bright gels, kind colors, success, warning and danger is night-colored.
   The exceptions are 跟一单 (`tools/tuan`), bright since 2026-11-26, 心里有数 (`tools/moneylens`), bright
-  since 2026-11-29, 随便 (`tools/suibian`), bright since 2026-12-02 (all Steve's call), and 约时间
-  (`tools/when`), bright since its 2026-12-21 upgrade: see their READMEs.
+  since 2026-11-29, 随便 (`tools/suibian`), bright since 2026-12-02 (all Steve's call), 约时间 (`tools/when`),
+  bright since its 2026-12-21 upgrade, and in the site itself 哪个更划算 (`/tools/price`), 汇率 and 世界时间
+  (`/tools/currency`, `/tools/clock`), bright since their 2026-12-22 upgrades: see their READMEs and
+  docs/briefs/price.md and tools.md.
   玩什么 (`tools/events`) is paper by day and night after dusk, by the hour its turntable is at (2026-12-21).
 * A game, a tool or an occasion is shown by its 3D toy (`<Art name="king" />`, [docs/ART.md](docs/ART.md)),
   never by a stock picture or a line icon; line icons are for what a button does.
@@ -122,6 +134,9 @@ poster, venue, friend). Never send a name, an id, an email or anything else abou
 * The master account can long-press any words on changle.ca and change them for everyone
   (`src/shared/copy.ts`; the back office's 改字 lists them). The code keeps the original words, so
   live text can differ from it: never read text back from the page to decide anything.
+* The way back to the front page is 大厅 (`site/src/ui/HallButton.tsx`; an app of its own has the same one) at the
+  top left of every game and tool. An arrow is one step back inside something. A table's own lobby is 桌上. A big
+  screen has 退出 instead, beside 变回玩家 (`site/src/tv/ways.tsx`).
 * A sheet closes on the phone's back button (`useBackCloses`); a page keeps its address.
 * Motion uses token durations and easings; with reduced motion, nothing slides or shakes.
 * The home page's first download has a CI budget (`site/scripts/budget.ts`); load new parts later.

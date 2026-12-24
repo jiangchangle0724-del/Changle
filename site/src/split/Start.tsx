@@ -5,34 +5,37 @@
  * have shared ledgers with are a tap away (familiar.ts), and anyone can come in by the link later and
  * say their own name. The currency is the one most ledgers settle in until it is changed.
  */
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, ChevronRight, Import } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useAccount } from "../account/AccountContext";
 import { Avatar } from "../account/Avatar";
 import type { Lang } from "../i18n";
 import { haptic } from "../lib/sound";
-import { savedName } from "../online/config";
+import { track } from "../lib/track";
+import { savedName, saveName } from "../online/config";
 import { go } from "../router";
-import { CURRENCIES } from "../tools/money";
 import { Button } from "../ui/Button";
 import { Pill } from "../ui/Pill";
 import { RosterChip } from "../ui/RosterChip";
 import { Sheet } from "../ui/Sheet";
 import { MAX_MEMBERS } from "./core";
-import { freshNames } from "./familiar";
+import { freshNames, nameOnce } from "./familiar";
+import { CurrencyPills } from "./CurrencyPills";
 import { PickFriends } from "./Friends";
 import { currencyName } from "./format";
 import { justStarted, pickFriends } from "./invites";
 import { enterGoesTo } from "./keys";
 import { Known } from "./Known";
+import { MoveIn } from "./MoveIn";
 import { LEDGER_NAME_MAX, NAME_MAX, startLedger, tidy } from "./ops";
-import { keepInSight } from "./parts";
+import { keepInSight, useKeyboardUp } from "./parts";
 import { markOf, TONES } from "./people";
 import type { Person } from "./shape";
-import { newId } from "./store";
-import { openLedger, record } from "./syncing";
+import { newId, useSaved } from "./store";
+import { listed, openLedger, record } from "./syncing";
 import { turn } from "./turns";
-import { NAME_IDEAS, say } from "./words";
+import { nameIdeas } from "./season";
+import { say } from "./words";
 import { WorldPicture, WorldStrip } from "./World";
 import { worldFor } from "./worldname";
 import type { World } from "./worlds";
@@ -40,32 +43,19 @@ import type { World } from "./worlds";
 /** A friend's face in the chips of the others: the size of a small chip's face (src/ui/RosterChip.css, .ui-roster-sm). */
 const FACE = 32;
 
-/** Both the list and the example start an entirely new ledger through the same sign-in. */
+/** Starting one, from the list or from the example: the button's press, and the sheet it opens (a group on Splitwise moves in from there, with a sheet of its own). Nobody needs to be signed in. */
 export function useStartLedger(lang: Lang) {
-  const { me: user, status, openSignIn, signInOpen } = useAccount();
-  const account = status === "in" && user ? user.id : null;
-  const [starting, setStarting] = useState(false);
-  // Signed out, the button signs in first, and once that is done the sheet it was pressed for opens.
-  // Pressed while the page is still finding out who is signed in, it waits to know. The sign-in
-  // closed without signing in, it was never pressed.
-  const wants = useRef<"no" | "wait" | "signin">("no");
-  useEffect(() => {
-    if (wants.current === "no") return;
-    if (account) {
-      wants.current = "no";
-      setStarting(true);
-    } else if (wants.current === "wait" && status === "out") {
-      wants.current = "signin";
-      openSignIn();
-    } else if (wants.current === "signin" && !signInOpen) wants.current = "no";
-  }, [account, status, signInOpen, openSignIn]);
-  const start = () => {
-    if (account) return setStarting(true);
-    wants.current = status === "loading" ? "wait" : "signin";
-    if (status !== "loading") openSignIn();
+  const [sheet, setSheet] = useState<"start" | "move" | null>(null);
+  const close = () => setSheet(null);
+  return {
+    start: () => setSheet("start"),
+    sheet: (
+      <>
+        <StartLedger open={sheet === "start"} onClose={close} onMoveIn={() => setSheet("move")} lang={lang} />
+        <MoveIn open={sheet === "move"} onClose={close} lang={lang} />
+      </>
+    ),
   };
-  const sheet = <StartLedger open={starting} onClose={() => setStarting(false)} lang={lang} />;
-  return { account, status, start, sheet };
 }
 
 /** One of the others in a ledger being started: a name typed, or a friend on changle.ca picked (by their name there). */
@@ -76,18 +66,21 @@ type Other = { name: string; friend?: Person };
  * friends on changle.ca picked, who get an invitation as it starts), and the currency it settles in.
  * Once started, the ledger comes up with its invitation open, for everyone else.
  */
-function StartLedger({ open, onClose, lang }: { open: boolean; onClose: () => void; lang: Lang }) {
+function StartLedger({ open, onClose, onMoveIn, lang }: { open: boolean; onClose: () => void; onMoveIn: () => void; lang: Lang }) {
   const { me: user } = useAccount();
   const [name, setName] = useState("");
   /** the world picked, whatever the name says; none: the one the name asks for */
   const [picked, setPicked] = useState<World | null>(null);
   const [choosing, setChoosing] = useState(false);
   const world = picked ?? worldFor(name);
-  // (the name you go by on the site, on this phone or on your account)
+  // (over a phone's keyboard the sheet is as low as it goes: split.css, is-typing)
+  const typing = useKeyboardUp(open);
+  // (the name you go by on the site, on this phone or on your account; or in the ledger you were in last)
+  const saved = useSaved();
   const [me, setMe] = useState(() => tidy(savedName(), NAME_MAX));
-  const known = tidy(user?.name ?? "", NAME_MAX);
+  const known = tidy(user?.name ?? "", NAME_MAX) || nameOnce(saved.ledgers.flatMap((l, i) => (listed(saved.held[i], user?.id ?? null) ? [{ ledger: l, me: saved.me[l.id] }] : [])));
   useEffect(() => setMe((now) => now || known), [known]);
-  /** your own name is asked for only when the site has none; a tap on your face changes it (and then it stays asked: nothing jumps) */
+  /** your own name is asked for only when there is none to go by; a tap on your face changes it (and then it stays asked: nothing jumps) */
   const [naming, setNaming] = useState(false);
   const asked = naming || !(known || tidy(savedName(), NAME_MAX));
   const [others, setOthers] = useState<Other[]>([]);
@@ -141,8 +134,11 @@ function StartLedger({ open, onClose, lang }: { open: boolean; onClose: () => vo
     const mine = newId();
     const people = everyoneElse.map((o) => ({ ...o, id: newId() }));
     const ledger = startLedger(newId(), name, currency, [{ id: mine, name: me }, ...people.map(({ id, name: n }) => ({ id, name: n }))]);
+    track(saved.held.length ? "again" : "start", "split");
     // (it is held on this phone from here on, and made on the server as soon as that can be reached)
     openLedger(ledger, mine);
+    // (nobody signed in, and no name on this phone yet: this is it, and neither the next ledger nor a game asks again)
+    if (!user && !tidy(savedName(), NAME_MAX)) saveName(tidy(me, NAME_MAX));
     if (picked && picked !== worldFor(ledger.name)) record(ledger.id, { do: "world", world: picked });
     // the friends picked are invited once the server has it, as the person made for each
     pickFriends(ledger.id, people.flatMap((p) => (p.friend ? [{ to: p.friend.id, name: p.friend.name, member: p.id }] : [])));
@@ -158,12 +154,12 @@ function StartLedger({ open, onClose, lang }: { open: boolean; onClose: () => vo
       category="tool"
       title={say(lang, "start")}
       footer={
-        <Button size="lg" block disabled={!ready} onClick={start}>
+        <Button size={typing ? "md" : "lg"} block disabled={!ready} onClick={start}>
           {say(lang, "startIt")}
         </Button>
       }
     >
-      <div className={`split-form split-start is-world-${world}`}>
+      <div className={`split-form split-start is-world-${world}${typing ? " is-typing" : ""}`}>
         <div className="split-start-world">
           <button type="button" aria-expanded={choosing} aria-label={say(lang, "worldPick")} onClick={() => setChoosing(!choosing)}>
             <WorldPicture world={world} />
@@ -179,7 +175,7 @@ function StartLedger({ open, onClose, lang }: { open: boolean; onClose: () => vo
           </label>
           {/* a name in one tap, its world with it: nothing to type */}
           <div className="split-ideas" role="group" aria-label={say(lang, "nameIdeas")}>
-            {NAME_IDEAS[lang].map((idea) => (
+            {nameIdeas(lang).map((idea) => (
               <Pill key={idea} kind="toggle" tone={name === idea ? "tool" : "neutral"} selected={name === idea} onToggle={() => setName(idea)}>
                 {idea}
               </Pill>
@@ -249,25 +245,23 @@ function StartLedger({ open, onClose, lang }: { open: boolean; onClose: () => vo
             <ChevronDown aria-hidden="true" />
           </button>
           {currencies && (
-            <div className="split-pills" role="group" aria-label={say(lang, "settleIn")}>
-              {CURRENCIES.map((c) => (
-                // the light is on the one that is chosen, and only there
-                <Pill
-                  key={c.code}
-                  kind="toggle"
-                  tone={currency === c.code ? "tool" : "neutral"}
-                  selected={currency === c.code}
-                  onToggle={() => {
-                    setCurrency(c.code);
-                    setCurrencies(false);
-                  }}
-                >
-                  {lang === "zh" ? c.zh : c.code}
-                </Pill>
-              ))}
-            </div>
+            <CurrencyPills
+              value={currency}
+              lang={lang}
+              label={say(lang, "settleIn")}
+              onPick={(code) => {
+                setCurrency(code);
+                setCurrencies(false);
+              }}
+            />
           )}
         </div>
+        {/* (a group that has been on Splitwise until now: it needn't start from nothing) */}
+        <button type="button" className="split-field split-menu-row" onClick={onMoveIn}>
+          <Import aria-hidden="true" />
+          <strong>{say(lang, "moveIn")}</strong>
+          <ChevronRight aria-hidden="true" />
+        </button>
       </div>
     </Sheet>
   );

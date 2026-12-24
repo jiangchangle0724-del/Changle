@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { SESSION } from "../accounts.ts";
 import type { ShopPage } from "../../src/api";
-import { ORDER_URL, phone, putAway, shopOnly, start, still, storeOf, typeWho } from "./help.ts";
+import { ELSEWHERE, ORDER_URL, phone, putAway, shopOnly, start, still, storeOf, typeWho } from "./help.ts";
 
 test.afterEach(putAway);
 
@@ -304,8 +304,10 @@ test.describe("T66 #14 merchant startup", () => {
     });
     await page.goto(url);
     await expect(page.locator(".item").first()).toBeVisible();
+    // (a buyer's other pages come in while the phone has nothing else to do, T93)
+    await page.waitForLoadState("networkidle");
     const buyer = new Set(scripts);
-    const links = () => page.locator('head link[rel="modulepreload"], head script[type="module"][async][src]')
+    const links = () => page.locator('head link[rel="modulepreload"], head script[type="module"][src]')
       .evaluateAll(nodes => nodes.map(node => node.getAttribute("href") ?? node.getAttribute("src")!));
     expect(await links()).not.toContainEqual(expect.stringMatching(/\/my-/));
     scripts.clear();
@@ -321,8 +323,13 @@ test.describe("T66 #14 merchant startup", () => {
     expect([...buyer].some(path => path.includes("/my-"))).toBe(false);
     expect((await page.reload())?.headers()["cache-control"]).toBe("no-store");
     expect(await links()).toEqual(cold);
+    // (another page of theirs brings its own script instead of 今天's, T107)
+    scripts.clear();
     await page.goto("/tuan/my/t/" + id);
-    expect(await links()).toEqual(expect.arrayContaining(cold));
+    await expect(page.locator(".loading")).toBeHidden();
+    const orders = await links();
+    expect(orders).not.toContainEqual(expect.stringMatching(/\/my-/));
+    expect(orders.length).toBeGreaterThan(5);
   });
 
   test("the service worker never keeps merchant HTML with the buyer shell", async ({ browser }) => {
@@ -453,4 +460,21 @@ test.describe("T66 #14 merchant entry failure", () => {
     await expect(page.locator(".wb-name")).toHaveText(shop.name);
     await expect(page).toHaveURL("/tuan/my");
   });
+});
+
+test("the door, shut: home goes to sign in and says where back to; a shop's link comes straight in, and home from there asks", async ({ browser, request }) => {
+  const { slug, name } = await shopOnly(request);
+  const page = await phone(browser, { shut: true });
+  await page.route("**/signin?**", (route) => route.fulfill({ contentType: "text/html", body: ELSEWHERE }));
+  await page.goto(home);
+  await expect(page).toHaveURL(/\/signin\?next=%2Ftuan%2F$/);
+  await page.goto(`/tuan/s/${slug}`);
+  await expect(page.locator("h1")).toHaveText(name);
+  await page.locator("a.bar-brand").click();
+  await expect(page).toHaveURL(/\/signin\?next=%2Ftuan%2F$/);
+  // someone signed in on this phone comes straight in
+  await page.evaluate(() => localStorage.setItem("changle.session", "a-session-made-up-for-this-test"));
+  await page.goto(home);
+  await expect(page.locator(".tabbar")).toBeVisible();
+  await expect(page).toHaveURL(/\/tuan\/$/);
 });

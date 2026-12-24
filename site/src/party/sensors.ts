@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
+export { useWakeLock } from "../lib/wakeLock";
+
 /**
  * The phone's motion sensors, for games that use your body: Freeze Dance (did you move?),
  * Limbo (how far back are you leaning?) and the forehead game (nod for yes, tilt back to pass).
@@ -126,6 +128,16 @@ export function upOf(beta: number, gamma: number): [number, number, number] {
 }
 
 /**
+ * How far the screen's picture is turned from the way the phone is held upright, in degrees, as the
+ * phone turned: 90 when its top points left, −90 when it points right. (`screen.orientation.angle`
+ * says the opposite on iOS 16.4: bugs.webkit.org/show_bug.cgi?id=254863. The old name is the same everywhere.)
+ */
+export function screenTurn(): number {
+  const old = (window as unknown as { orientation?: number }).orientation;
+  return typeof old === "number" ? old : (window.screen.orientation?.angle ?? 0);
+}
+
+/**
  * How far back someone is leaning and how far they tilt to one side (right is positive), holding
  * the phone upright against their chest, from where "up" points in it. Gamma alone can't say: near
  * upright it jumps (a phone standing straight up reports a sideways tilt as gamma ±90). With no
@@ -231,37 +243,6 @@ export function useMotionWatch(on: boolean, onMove: (strength: number) => void, 
 /** Map a server timestamp to this phone's performance clock (for starting audio on the beat). */
 export function perfAt(serverAt: number, serverNow: number) {
   return performance.now() + (serverAt - serverNow);
-}
-
-/** Keep the screen on while `on` (a phone held to a forehead shouldn't dim). */
-export function useWakeLock(on: boolean) {
-  useEffect(() => {
-    if (!on) return;
-    type Lock = { release: () => Promise<void>; addEventListener?: (t: "release", fn: () => void) => void };
-    let lock: Lock | null = null;
-    let gone = false;
-    const nav = navigator as Navigator & { wakeLock?: { request: (t: "screen") => Promise<Lock> } };
-    const take = (): Promise<void> | undefined =>
-      nav.wakeLock
-        ?.request("screen")
-        .then((l) => {
-          if (gone) return void l.release();
-          lock = l;
-          // (let go by the browser while the page is still up, a battery saver say: asked for again)
-          l.addEventListener?.("release", () => {
-            if (!gone && document.visibilityState === "visible") window.setTimeout(() => !gone && void take(), 1000);
-          });
-        })
-        .catch(() => {});
-    void take();
-    const vis = () => document.visibilityState === "visible" && void take();
-    document.addEventListener("visibilitychange", vis);
-    return () => {
-      gone = true;
-      document.removeEventListener("visibilitychange", vis);
-      void lock?.release().catch(() => {});
-    };
-  }, [on]);
 }
 
 /** How still the phone is right now: 1 is perfectly still, 0 is a dance move. Smoothed. */

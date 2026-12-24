@@ -14,8 +14,9 @@ import type { Ledger } from "./core";
 import type { Made } from "./picture";
 import { asHeld, isRecord, isText } from "./shape";
 import { shown, type Held } from "./sync";
+// (its name is there, for 约时间's ticket to read by: table.ts, heldHere)
+import { HELD as KEY } from "./table";
 
-const KEY = "changle.split.v2";
 /**
  * Where the first sample kept its ledgers, on the phone and nowhere else. They are not carried
  * over (decided 2026-11-13, docs/briefs/split.md): the old record comes off the phone.
@@ -77,6 +78,22 @@ function read(): Saved {
 
 /** What is kept, as this page last knew it. */
 const current = (): Saved => (state ??= read());
+
+/**
+ * Has this phone no record of ledgers at all, not even an empty one? Then it has never had any, or
+ * what it kept was cleared: Safari does that by itself, a week of using it without a visit here.
+ */
+export function blank(): boolean {
+  try {
+    return localStorage.getItem(KEY) === null;
+  } catch {
+    return false;
+  }
+}
+/** Its ledgers were looked for and there is nothing to bring back: it keeps a record from now on, if an empty one, and isn't blank again. */
+export function begin() {
+  if (blank()) commit(fresh());
+}
 
 /**
  * What is kept at this moment, to write from. Another tab may have written since this page last

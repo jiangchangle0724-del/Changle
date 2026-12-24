@@ -6,7 +6,6 @@
 import type { Category } from "./categories";
 import type { World } from "./worlds";
 import type { Lang, T } from "../i18n";
-import type { Code } from "../tools/money";
 
 // These two names in the example weekend have the same spelling in both languages.
 export const SAMPLE_NAMES = { s: "Steve", j: "Jason" };
@@ -18,7 +17,7 @@ export const W = {
   noLedgers: { zh: "还没有账本", en: "No ledgers yet" },
   firstTitle: { zh: "一起出去玩，钱的事交给两清", en: "Out together? Leave the money to us" },
   firstStep1: { zh: "边玩边记", en: "Note as you go" },
-  firstStep2: { zh: "朋友扫码加入", en: "Friends join by link" },
+  firstStep2: { zh: "朋友扫码加入", en: "Friends hop in" },
   firstStep3: { zh: "最后转一次", en: "Settle in one go" },
   trySample: { zh: "先看看示例", en: "See an example" },
   sampleBand: { zh: "这是示例，随便点", en: "An example: tap around" },
@@ -30,8 +29,11 @@ export const W = {
   sampleLifts: { zh: "滑雪票", en: "Lift tickets" },
   sampleCoffee: { zh: "山顶咖啡", en: "Summit coffee" },
   start: { zh: "开一个账本", en: "Start a ledger" },
-  // signed out, the same button signs in first: starting a ledger needs a changle.ca account
-  startSignIn: { zh: "登录，开一个账本", en: "Sign in to start a ledger" },
+  // nobody signed in: the way back to an account's ledgers, under the button that starts one; and
+  // under this phone's own, once there is something in them worth keeping
+  signInMine: { zh: "登录找回账本", en: "Sign in" },
+  keepAll: { zh: "登录一下，换了手机账本也在", en: "Sign in to have these on any phone" },
+  keptAll: { zh: "账本都放进你的账号了", en: "Your ledgers are in your account now" },
   lastNow: { zh: "刚刚", en: "just now" },
   lastMinutes: { zh: "{n} 分钟前", en: "{n} min ago" },
   lastHours: { zh: "{n} 小时前", en: "{n} h ago" },
@@ -77,6 +79,31 @@ export const W = {
   worldPick: { zh: "换小世界", en: "Change the little world" },
   worldPickNote: { zh: "账本里每个人看到的都会换。", en: "It changes for everyone in the ledger." },
   settleIn: { zh: "用什么货币结算", en: "Settle in" },
+  moreCurrencies: { zh: "更多", en: "More" },
+  // 从 Splitwise 搬过来 (MoveIn.tsx). What its menu says is in English there whatever the phone speaks
+  moveIn: { zh: "从 Splitwise 搬过来", en: "Move in from Splitwise" },
+  moveInWhy: { zh: "每一笔都搬过来，每个人差多少都不变。", en: "Every expense comes along, and everyone stands exactly where they did." },
+  moveInStep1: { zh: "在电脑上打开 splitwise.com，点开那个群组", en: "On a computer, open the group on splitwise.com" },
+  moveInStep2: { zh: "点右上角的齿轮，选 Export as spreadsheet", en: "Click the gear at the top right, then Export as spreadsheet" },
+  moveInStep3: { zh: "存下来的文件，在这里选上", en: "Choose the file it saved here" },
+  moveInChoose: { zh: "选文件", en: "Choose the file" },
+  moveInOther: { zh: "换一个文件", en: "Another file" },
+  moveInNotIt: { zh: "这不是 Splitwise 导出来的文件。要的是它存下来的那张 .csv 表格。", en: "This isn't a file from Splitwise. It should be the .csv it saved." },
+  moveInTooBig: { zh: "这个群组有 {people} 个人、{lines} 笔，一个账本放不下（最多 {most} 个人、{mostLines} 笔）。", en: "This group has {people} people and {lines} expenses, more than one ledger holds ({most} people, {mostLines} expenses)." },
+  moveInAllStrange: { zh: "里面都是 {codes}，两清还没有这种货币。", en: "It is all in {codes}, which ledgers here don't settle in yet." },
+  moveInNothing: { zh: "里面没有谁欠谁的账，不用搬。", en: "Nobody owes anybody in it, so there is nothing to move." },
+  moveInName: { zh: "Splitwise 搬来的", en: "From Splitwise" },
+  moveInWhoFirst: { zh: "先点一下你是哪一位", en: "First, tap which one you are" },
+  moveInDo: { zh: "搬过来", en: "Move it in" },
+  moveInSum: { zh: "{n} 笔花销，一共 {sum}。", en: "Expenses: {n}, {sum} in all. " },
+  moveInSumPaid: { zh: "{n} 笔花销，一共 {sum}，还有 {m} 笔转账。", en: "Expenses: {n}, {sum} in all. Payments: {m}. " },
+  moveInSame: { zh: "每个人差多少，和那边一样。", en: "Everyone stands where they did." },
+  moveInRate: { zh: "{codes}按今天的汇率折成{currency}，原来的数也留着。", en: "{codes} at today's rate, in {currency}. What was paid is kept beside it." },
+  moveInRateWait: { zh: "正在查今天的汇率…", en: "Getting today's rate…" },
+  moveInNoRate: { zh: "里面有别的货币，查不到今天的汇率。有信号了会自己再查。", en: "Some of it is in another currency, and today's rate can't be had. It tries again by itself." },
+  moveInStrange: { zh: "{n} 笔 {codes} 没搬，两清还没有这种货币。", en: "Left behind: {n} in {codes}, which ledgers here don't settle in yet." },
+  moveInIdle: { zh: "{n} 笔谁也不欠谁的，没搬。", en: "Left behind: {n} that nobody owes anybody for." },
+  moveInOdd: { zh: "{n} 笔的数对不上，没搬。", en: "Left behind: {n} that didn't add up." },
   startIt: { zh: "开账本", en: "Start the ledger" },
   nameTaken: { zh: "已经有人叫这个名字了", en: "Someone already has that name" },
   full: { zh: "一个账本最多 {n} 人", en: "A ledger holds {n} people at most" },
@@ -85,6 +112,9 @@ export const W = {
   // a ledger
   expenses: { zh: "账目", en: "Expenses" },
   settle: { zh: "结清", en: "Settle up" },
+  monthlyDue: { zh: "「{name}」又该记了", en: "{name} is due again" },
+  monthlyLast: { zh: "上次 {day}，{amount}", en: "Last time {day}, {amount}" },
+  monthlyAdd: { zh: "记上", en: "Record" },
   settleTime: { zh: "两天没记账了，要结了吗？", en: "Nothing new for two days. Time to settle?" },
   settleSee: { zh: "看怎么结", en: "See how" },
   views: { zh: "账目和结清", en: "Expenses and settling up" },
@@ -157,6 +187,8 @@ export const W = {
   readFromReceipt: { zh: "金额是从小票上读的，看一眼对不对", en: "Read off the receipt. Check it's right" },
   readNothing: { zh: "没读出金额，手填一下", en: "Couldn't read a total. Type it in" },
   readHint: { zh: "拍张小票", en: "Snap the receipt" },
+  // what an AI does is the members' (docs/membership.md): the way in, where the reading would be
+  readMembers: { zh: "会员可以让 AI 读出金额", en: "Members can have AI read it" },
   // 记一笔 closed unsaved and opened again soon: what was typed is back, said under the amount
   draftBack: { zh: "已恢复草稿", en: "Draft restored" },
   draftFresh: { zh: "重新来", en: "Start over" },
@@ -169,6 +201,18 @@ export const W = {
   sentencePaid: { zh: "{who}付", en: "{who} paid" },
   sentenceFor: { zh: "{who}平分", en: "{who}, evenly" },
   sentenceFill: { zh: "填上", en: "Fill it in" },
+  // 一句话 at the ledger's foot (SayIt.tsx): the row it will be under it, recorded from there, several at once
+  sayHow: { zh: "打字，或者按键盘上的麦克风说一句。", en: "Type it, or tap the mic on your keyboard." },
+  sayMany: { zh: "几笔一起记：一行一笔，从聊天里贴过来也行。", en: "Several at once: one per line, or paste them from a chat." },
+  sayEdit: { zh: "改一改", en: "Edit" },
+  sayDone: { zh: "记好了", en: "Saved" },
+  sayDoneMany: { zh: "记好 {n} 笔", en: "Save {n}" },
+  sayAmount: { zh: "还差金额。", en: "How much was it?" },
+  sayRate: { zh: "正在看今天的汇率…", en: "Getting today's rate…" },
+  sayNoRate: { zh: "没连上，查不到今天的汇率。点「改一改」自己填。", en: "Not connected, so today's rate isn't known. Tap Edit to type one in." },
+  sayUnread: { zh: "没看到金额，没算进去：{what}", en: "No amount, so left out: {what}" },
+  saySumRight: { zh: "加起来 {sum}，和合计对得上。", en: "They add up to {sum}, as the list says." },
+  saySumOff: { zh: "加起来 {sum}，合计写的是 {total}。", en: "They add up to {sum}. The list says {total}." },
   readExtras: { zh: "从小票读的：{what}", en: "Receipt: {what}" },
   withExtras: { zh: "含{extras}", en: "with {extras}" },
   extraTip: { zh: "小费 {amount}", en: "tip {amount}" },
@@ -192,6 +236,9 @@ export const W = {
   waySentence: { zh: "一句话", en: "Say it" },
   receiptsTitle: { zh: "几张小票", en: "Several receipts" },
   receiptsLead: { zh: "每张小票记一笔：你付的，大家平分。金额不对就改，不记的那张把金额清空。", en: "One expense per receipt, paid by you and shared by everyone. Fix an amount, or clear it to leave that one out." },
+  // (for someone who isn't a member: nothing is read, and each amount is typed)
+  receiptsLeadType: { zh: "每张小票记一笔：你付的，大家平分。填上金额就记，空着的那张不记。", en: "One expense per receipt, paid by you and shared by everyone. Type each amount; leave one empty to leave it out." },
+  receiptsType: { zh: "填一下金额", en: "Type the amount" },
   receiptsReading: { zh: "正在读小票…", en: "Reading the receipt…" },
   receiptsNone: { zh: "没读出来，填一下金额", en: "Couldn't read it. Type the amount" },
   receiptsNoName: { zh: "没认出店名", en: "No name on it" },
@@ -281,6 +328,9 @@ export const W = {
   whoLocked: { zh: "账本锁上了，现在加不了人。", en: "This ledger is locked, so nobody can be added right now." },
   nameListed: { zh: "名单里已经有这个名字了。是你的话，点上面的名字。", en: "That name is already on the list. If it's you, tap it above." },
   slow: { zh: "网有点慢，马上就好", en: "Slow connection, nearly there" },
+  // come from 约时间's ticket (FromTable.tsx): recorded, and on its way back there
+  tableToTicket: { zh: "记好了，放到票上", en: "Got it. On its way to the ticket" },
+  tableOther: { zh: "票上已经有一个账本了，这一笔记在这个新的里面。", en: "The ticket already has a ledger. This one is separate." },
   joinAway: { zh: "没连上", en: "Couldn't connect" },
   joinAwayBody: { zh: "检查一下网络，再试一次。", en: "Check your connection and try again." },
   retry: { zh: "再试一次", en: "Try again" },
@@ -305,12 +355,8 @@ export const W = {
     en: "The invite link was changed, so this phone can't open the ledger online for now. Open the new invite link to carry on. What's recorded here is kept.",
   },
   troubleTaken: { zh: "这个账本存不到云端，只在这部手机上。重开一个账本就好。", en: "This ledger can't be kept online, so it's only on this phone. Starting a new one fixes it." },
-  // (opened signed in, and by the time it could go up the sign-in had run out, or was signed out of)
-  troubleSignin: {
-    zh: "要登录才能把这个账本存到云端。登录以后接着存，这里记的还留着。",
-    en: "This ledger needs a sign-in to go online. Sign in to carry on. What's recorded here is kept.",
-  },
   signIn: { zh: "登录", en: "Sign in" },
+  signInHint: { zh: "换手机也看得到", en: "Have it on any phone" },
   troubleStuck: {
     zh: "云端没收下这部手机发去的改动，先留在手机上。过一会儿再打开试试。",
     en: "The server didn't take what this phone sent, so it stays on this phone. Try opening it again in a while.",
@@ -383,6 +429,7 @@ export const W = {
   itemsTab: { zh: "按小票", en: "Items" },
   itemsButton: { zh: "读小票上的每一样", en: "Read the items" },
   itemsHint: { zh: "读出小票上的每一样，点谁吃了什么，没点的先大家平分。", en: "Read each item off the receipt and tap who had what; anything untapped is shared for now." },
+  itemsMembers: { zh: "会员可以让 AI 读出每一样", en: "Members can have AI read them" },
   itemsPhotoFirst: { zh: "先在详情那一行拍一张小票。", en: "Take a photo of the receipt on the details line first." },
   itemNamed: { zh: "第 {n} 项", en: "Item {n}" },
   itemsCount: { zh: "共 {n} 样。点一下认领，没人认领的先平分。", en: "{n} items. Tap to claim. Unclaimed items are shared for now." },
@@ -499,6 +546,7 @@ export const W = {
   historyHub: { zh: "改成都转给{who}", en: "Set everyone to settle up with {who}" },
   historyHubOff: { zh: "改回最少几笔转账", en: "Back to the fewest transfers" },
   historyWorld: { zh: "小世界换成了{world}", en: "Changed the little world to {world}" },
+  historyWorldNew: { zh: "新的", en: "a new one" },
   historyWorldOff: { zh: "小世界改回跟着名字走", en: "The little world follows the name again" },
   worldTable: { zh: "团子", en: "Dumpling" },
   worldDinner: { zh: "聚餐", en: "Dinner" },
@@ -510,6 +558,7 @@ export const W = {
   worldParty: { zh: "派对", en: "Party" },
   worldCamp: { zh: "露营", en: "Camping" },
   worldFly: { zh: "旅行", en: "Travel" },
+  worldChristmas: { zh: "圣诞", en: "Christmas" },
   worldNewyear: { zh: "过年", en: "New Year" },
   worldGames: { zh: "打牌", en: "Game night" },
   worldShop: { zh: "买菜", en: "Groceries" },
@@ -718,13 +767,15 @@ export const W = {
   transfers: { zh: "{n} 笔转账，全部两清", en: "{n} transfers and everyone is square" },
   transferOne: { zh: "1 笔转账，全部两清", en: "One transfer and everyone is square" },
   fewest: { zh: "最少的转法，照着转就行。", en: "The fewest it can take. Just follow the list." },
-  remaining: { zh: "还剩 {n} 笔", en: "{n} to go" },
+  remaining: { zh: "转了 {done} 笔，还剩 {n} 笔", en: "{done} paid, {n} to go" },
   followList: { zh: "照着转就行。", en: "Just follow the list." },
   settleWay: { zh: "怎么转", en: "How to settle" },
   wayFewest: { zh: "最少几笔", en: "Fewest" },
   wayHub: { zh: "都转给一个人", en: "All to one" },
   hubAll: { zh: "大家都转给{who}。", en: "Everyone pays {who}." },
+  hubAllYou: { zh: "大家都转给你。", en: "Everyone pays you." },
   hubOn: { zh: "大家都转给{who}，{who}再转给该收钱的人。", en: "Everyone pays {who}, and {who} pays whoever is owed." },
+  hubOnYou: { zh: "大家都转给你，你再转给该收钱的人。", en: "Everyone pays you, and you pay whoever is owed." },
   hubChange: { zh: "换人", en: "Change" },
   hubPick: { zh: "谁来收钱？", en: "Who collects?" },
   hubPickBody: { zh: "欠钱的人都转给 TA，TA 再转给该收钱的人。每个人最多转一次。", en: "Everyone who owes pays them, and they pay whoever is owed. Each person makes one transfer at most." },
@@ -735,6 +786,16 @@ export const W = {
   notPaid: { zh: "还没转", en: "Not yet" },
   markPaid: { zh: "标成已转", en: "Mark as paid" },
   undoPaid: { zh: "撤销已转", en: "Undo paid" },
+  undoPaidFor: { zh: "撤销已转：{what}", en: "Undo paid: {what}" },
+  unmarkPaidFor: { zh: "撤销已转：{line}，{amount}", en: "Undo paid: {line}, {amount}" },
+  // 已转, opened (Paid.tsx)
+  paidWhen: { zh: "{when} 标成已转", en: "Marked as paid: {when}" },
+  paidWrong: { zh: "标错了就撤销，这笔又算没转。", en: "Marked by mistake? Undo it, and it is unpaid again." },
+  paidUndone: { zh: "撤销了，这笔又算没转", en: "Undone: unpaid again" },
+  paidAfterAll: { zh: "改回已转", en: "It was paid" },
+  // (paid straight, with everyone settling through one person: what that one has to pass on is less)
+  paidAroundMe: { zh: "没经过你，你要转给 {to} 的少了 {amount}。", en: "It went straight, so you have {amount} less to pass on to {to}." },
+  paidAround: { zh: "直接转的，{hub} 要转给 {to} 的少了 {amount}。", en: "It went straight, so {hub} has {amount} less to pass on to {to}." },
   // the ring at a transfer's start (SettleView): what it does, for a screen reader; and the toast once it's done
   markPaidFor: { zh: "标成已转：{line}，{amount}", en: "Mark as paid: {line}, {amount}" },
   paidMarked: { zh: "标成已转了", en: "Marked as paid" },
@@ -936,9 +997,39 @@ export function say(lang: Lang, key: Word, fill?: Record<string, string | number
   return s;
 }
 
+/** What the currencies of the places people go are called (currencies.ts); the site's own eleven are in tools/money.ts. `short`: where there is
+ * room for a few characters only (the corner of 记一笔), and there it is clear whose it is. */
+export const CURRENCY_NAMES: Record<string, T & { short?: string }> = {
+  MXN: { zh: "墨西哥比索", en: "Mexican peso", short: "比索" },
+  THB: { zh: "泰铢", en: "Thai baht" },
+  VND: { zh: "越南盾", en: "Vietnamese dong" },
+  MYR: { zh: "马来西亚林吉特", en: "Malaysian ringgit", short: "马币" },
+  PHP: { zh: "菲律宾比索", en: "Philippine peso", short: "比索" },
+  IDR: { zh: "印尼盾", en: "Indonesian rupiah" },
+  MOP: { zh: "澳门元", en: "Macau pataca" },
+  NZD: { zh: "新西兰元", en: "New Zealand dollar" },
+  CHF: { zh: "瑞士法郎", en: "Swiss franc" },
+  ISK: { zh: "冰岛克朗", en: "Icelandic króna" },
+  NOK: { zh: "挪威克朗", en: "Norwegian krone" },
+  SEK: { zh: "瑞典克朗", en: "Swedish krona" },
+  DKK: { zh: "丹麦克朗", en: "Danish krone" },
+  CZK: { zh: "捷克克朗", en: "Czech koruna" },
+  HUF: { zh: "匈牙利福林", en: "Hungarian forint", short: "福林" },
+  PLN: { zh: "波兰兹罗提", en: "Polish złoty", short: "兹罗提" },
+  TRY: { zh: "土耳其里拉", en: "Turkish lira", short: "里拉" },
+  AED: { zh: "阿联酋迪拉姆", en: "UAE dirham", short: "迪拉姆" },
+  EGP: { zh: "埃及镑", en: "Egyptian pound" },
+  MAD: { zh: "摩洛哥迪拉姆", en: "Moroccan dirham", short: "迪拉姆" },
+  INR: { zh: "印度卢比", en: "Indian rupee", short: "卢比" },
+  DOP: { zh: "多米尼加比索", en: "Dominican peso", short: "比索" },
+  CRC: { zh: "哥斯达黎加科朗", en: "Costa Rican colón", short: "科朗" },
+  PEN: { zh: "秘鲁索尔", en: "Peruvian sol", short: "索尔" },
+  BRL: { zh: "巴西雷亚尔", en: "Brazilian real", short: "雷亚尔" },
+};
+
 /** Country names for hereCurrency, with the zone names phones use (including older spellings).
  * Mexico has a currency of its own even though the picker doesn't offer it yet. */
-export const CURRENCY_PLACES: { currency: Code | "MXN"; place: T; zones: string[] }[] = [
+export const CURRENCY_PLACES: { currency: string; place: T; zones: string[] }[] = [
   {
     currency: "CAD", place: { zh: "加拿大", en: "Canada" },
     zones: [
@@ -1001,6 +1092,30 @@ export const CURRENCY_PLACES: { currency: Code | "MXN"; place: T; zones: string[
       "Indian/Cocos", "Pacific/Norfolk",
     ],
   },
+  { currency: "THB", place: { zh: "泰国", en: "Thailand" }, zones: ["Asia/Bangkok"] },
+  { currency: "VND", place: { zh: "越南", en: "Vietnam" }, zones: ["Asia/Ho_Chi_Minh", "Asia/Saigon"] },
+  { currency: "MYR", place: { zh: "马来西亚", en: "Malaysia" }, zones: ["Asia/Kuala_Lumpur", "Asia/Kuching"] },
+  { currency: "PHP", place: { zh: "菲律宾", en: "the Philippines" }, zones: ["Asia/Manila"] },
+  { currency: "IDR", place: { zh: "印尼", en: "Indonesia" }, zones: ["Asia/Jakarta", "Asia/Makassar", "Asia/Ujung_Pandang", "Asia/Pontianak", "Asia/Jayapura"] },
+  { currency: "MOP", place: { zh: "澳门", en: "Macau" }, zones: ["Asia/Macau", "Asia/Macao"] },
+  { currency: "NZD", place: { zh: "新西兰", en: "New Zealand" }, zones: ["Pacific/Auckland", "Pacific/Chatham", "NZ", "NZ-CHAT"] },
+  { currency: "CHF", place: { zh: "瑞士", en: "Switzerland" }, zones: ["Europe/Zurich"] },
+  { currency: "ISK", place: { zh: "冰岛", en: "Iceland" }, zones: ["Atlantic/Reykjavik", "Iceland"] },
+  { currency: "NOK", place: { zh: "挪威", en: "Norway" }, zones: ["Europe/Oslo"] },
+  { currency: "SEK", place: { zh: "瑞典", en: "Sweden" }, zones: ["Europe/Stockholm"] },
+  { currency: "DKK", place: { zh: "丹麦", en: "Denmark" }, zones: ["Europe/Copenhagen"] },
+  { currency: "CZK", place: { zh: "捷克", en: "Czechia" }, zones: ["Europe/Prague"] },
+  { currency: "HUF", place: { zh: "匈牙利", en: "Hungary" }, zones: ["Europe/Budapest"] },
+  { currency: "PLN", place: { zh: "波兰", en: "Poland" }, zones: ["Europe/Warsaw", "Poland"] },
+  { currency: "TRY", place: { zh: "土耳其", en: "Türkiye" }, zones: ["Europe/Istanbul", "Asia/Istanbul", "Turkey"] },
+  { currency: "AED", place: { zh: "阿联酋", en: "the UAE" }, zones: ["Asia/Dubai"] },
+  { currency: "EGP", place: { zh: "埃及", en: "Egypt" }, zones: ["Africa/Cairo", "Egypt"] },
+  { currency: "MAD", place: { zh: "摩洛哥", en: "Morocco" }, zones: ["Africa/Casablanca"] },
+  { currency: "INR", place: { zh: "印度", en: "India" }, zones: ["Asia/Kolkata", "Asia/Calcutta"] },
+  { currency: "DOP", place: { zh: "多米尼加", en: "the Dominican Republic" }, zones: ["America/Santo_Domingo"] },
+  { currency: "CRC", place: { zh: "哥斯达黎加", en: "Costa Rica" }, zones: ["America/Costa_Rica"] },
+  { currency: "PEN", place: { zh: "秘鲁", en: "Peru" }, zones: ["America/Lima"] },
+  { currency: "BRL", place: { zh: "巴西", en: "Brazil" }, zones: ["America/Sao_Paulo", "America/Bahia", "America/Fortaleza", "America/Recife", "America/Manaus", "Brazil/East", "Brazil/West"] },
   { currency: "EUR", place: { zh: "安道尔", en: "Andorra" }, zones: ["Europe/Andorra"] },
   { currency: "EUR", place: { zh: "奥地利", en: "Austria" }, zones: ["Europe/Vienna"] },
   { currency: "EUR", place: { zh: "比利时", en: "Belgium" }, zones: ["Europe/Brussels"] },
@@ -1062,6 +1177,16 @@ export const FIRST_WORLDS: readonly (readonly [World, T])[] = [
   ["road", { zh: "落日自驾", en: "Road trip" }],
 ];
 
+/**
+ * What the time of year puts first (season.ts): from one day to another, month and day, both of them in it; the first
+ * page's ledger then, and the name that can be had in one tap. (年夜饭 is eaten between January 20 and February 20.)
+ */
+export const SEASONS: readonly { from: string; to: string; world: World; ledger: T; idea: T }[] = [
+  { from: "12-01", to: "12-26", world: "christmas", ledger: { zh: "圣诞聚餐", en: "Christmas dinner" }, idea: { zh: "圣诞", en: "Christmas" } },
+  { from: "12-27", to: "12-31", world: "newyear", ledger: { zh: "一起跨年", en: "New Year's Eve" }, idea: { zh: "跨年", en: "New Year's Eve" } },
+  { from: "01-15", to: "02-20", world: "newyear", ledger: { zh: "年夜饭", en: "Lunar New Year" }, idea: { zh: "年夜饭", en: "Lunar New Year" } },
+];
+
 /** Names for a ledger that can be had in one tap (Start.tsx), each with a little world of its own. */
 export const NAME_IDEAS: Record<Lang, readonly string[]> = {
   zh: ["聚餐", "周末出游", "合租", "生日", "自驾", "KTV", "麻将", "团购"],
@@ -1073,7 +1198,8 @@ export const NAME_IDEAS: Record<Lang, readonly string[]> = {
  * wherever it is, 海底捞 is dinner and 上海 a city before either is the sea.
  */
 export const WORLD_SAYS: readonly (readonly [World, RegExp])[] = [
-  ["party", /生日|庆生|派对|轰趴|毕业典礼|婚礼|结婚|订婚|单身夜|满月|百日宴|开业|庆功|圣诞|万圣|情人节|\b(birthday|b-?day|party|wedding|bachelor(ette)?|baby shower|graduation|halloween|christmas|x-?mas|valentine'?s?)\b/i],
+  ["christmas", /圣诞|平安夜|交换礼物|\b(christmas|x-?mas|secret santa|white elephant|gift exchange)\b/i],
+  ["party", /生日|庆生|派对|轰趴|毕业典礼|婚礼|结婚|订婚|单身夜|满月|百日宴|开业|庆功|万圣|情人节|\b(birthday|b-?day|party|wedding|bachelor(ette)?|baby shower|graduation|halloween|valentine'?s?)\b/i],
   ["newyear", /过年|年夜|除夕|春节|跨年|元旦|新年|新春|拜年|元宵|灯会|\b(new year'?s?|nye|cny|lunar)\b/i],
   ["dinner", /火锅|海底捞|海鲜|聚餐|饭局|烧烤|烤肉|寿司|拉面|早茶|小龙虾|串串|麻辣|\b(hot ?pot|bbq|sushi|ramen|dim sum|potluck)\b/i],
   ["snow", /滑雪|雪山|雪场|玩雪|单板|双板|惠斯勒|班夫|落基|二世谷|北海道|缆车|\b(ski(ing)?|snow(board(ing)?)?|whistler|blackcomb|banff|cypress|grouse|big white|sun peaks|revelstoke|niseko|hokkaido)\b/i],
@@ -1089,6 +1215,18 @@ export const WORLD_SAYS: readonly (readonly [World, RegExp])[] = [
   ["dinner", /吃|饭|餐|宴|宵夜|夜宵|奶茶|咖啡|下午茶|点心|酒席|聚会|团建|\b(dinner|lunch|brunch|breakfast|supper|food|eat(ing|s)?|restaurant|pizza|coffee|tea|boba)\b/i],
   ["fly", /机票|飞|航班|旅行|旅游|出游|出国|度假|假期|蜜月|签证|行程|回国|日本|韩国|泰国|欧洲|冰岛|\b(trip|travel(l?ing)?|flights?|fly|vacation|holiday|honeymoon|getaway|japan|korea|thailand|europe|iceland|italy|spain)\b/i],
 ];
+
+/** The months as a bill's name says them (11月房租, Nov rent), January first, in the same order of spellings each. */
+export const MONTHS_SAID: readonly (readonly string[])[] = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十", "十一", "十二"].map((zh, i) => [
+  `${i + 1}月`,
+  `${zh}月`,
+  ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][i],
+  ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][i],
+]);
+
+/** What a bill that comes every month is called (smart.ts, monthlyDue): known by its name from its first time on. */
+export const MONTHLY_SAYS =
+  /房租|租金|月租|网费|宽带|水电|电费|水费|煤气|燃气|暖气|话费|手机费|管理费|物业|车位费|月费|会员费|\b(rent|internet|wi-?fi|hydro|electric(ity)?( bill)?|water bill|gas bill|heating|utilit(y|ies)|phone (bill|plan)|strata|hoa|netflix|spotify|disney\+|icloud|subscriptions?)\b/i;
 
 /**
  * Not lines to show: the words a note or a business's name uses for each kind of spending
@@ -1141,6 +1279,46 @@ export const KIND_HINTS: typeof KIND_SAYS = {
 export const KIND_TURNS = /\s(?:at|for|to|in|from|near|by|with|on)\s|\s?@\s?|去|到|在|[,，;；(（]/i;
 
 /**
+ * What the file Splitwise makes of a group calls things (splitwise.ts): a payment, in the languages it comes in; its
+ * kinds of spending as ours (rent, power and the internet are where you live, as in KIND_SAYS); and the vague ones,
+ * which count only where the note itself says nothing. The rest (General, Pets, Insurance) say nothing here.
+ */
+export const MOVED_FROM = {
+  payment: ["payment", "zahlung", "pago", "paiement", "pagamento", "betaling", "betalning", "płatność", "оплата", "支付", "付款", "支払い", "お支払い", "결제", "지불"],
+  kinds: {
+    "dining out": "food",
+    liquor: "food",
+    groceries: "groceries",
+    "household supplies": "groceries",
+    taxi: "transport",
+    car: "transport",
+    "gas/fuel": "transport",
+    parking: "transport",
+    plane: "transport",
+    "bus/train": "transport",
+    bicycle: "transport",
+    hotel: "lodging",
+    rent: "lodging",
+    mortgage: "lodging",
+    electricity: "lodging",
+    "heat/gas": "lodging",
+    water: "lodging",
+    trash: "lodging",
+    cleaning: "lodging",
+    "tv/phone/internet": "lodging",
+    games: "fun",
+    movies: "fun",
+    music: "fun",
+    sports: "fun",
+    clothing: "shopping",
+    gifts: "shopping",
+    electronics: "shopping",
+    furniture: "shopping",
+  } as Record<string, Category>,
+  vague: { "food and drink": "food", "food and drink - other": "food", transportation: "transport", "transportation - other": "transport", entertainment: "fun", "entertainment - other": "fun", utilities: "lodging", "utilities - other": "lodging" } as Record<string, Category>,
+};
+
+/**
  * Not lines to show: the words 一句话记账 (sentence.ts) reads an expense out of one sentence by, in
  * both languages. Words with Latin letters count only as whole words, in any case; the others
  * wherever they are. Where two overlap, the longer one wins.
@@ -1155,10 +1333,17 @@ export const SENTENCE_SAYS = {
   punctuation: ["逗号", "句号", "comma", "full stop"],
   /** someone, then one of these: they paid (先, 已经 may come between) */
   paidAfter: ["付款", "付了", "付的", "付", "买单", "买的单", "结账", "结的账", "请客", "请的", "出的", "出了", "出钱", "掏的钱", "掏钱", "垫付了", "垫付", "垫了", "垫的", "垫", "刷卡", "刷的卡", "paid for it", "paid for", "paid", "got it", "covered it", "covered", "treat", "'s treat", "\u2019s treat"],
+  /** the same, with nothing more after it (小王请; 小王请假 isn't) */
+  paidAtEnd: ["请"],
   selfTreat: ["我请客", "我 请客"],
   paidBetween: ["先", "已经", "already"],
   /** one of these, then someone: they paid */
   paidBefore: ["paid by"],
+  /** a name by itself is who paid (打车 24 我, 晚饭 186 小王), unless one of these comes right before it, with a space: 蛋糕 给 小王 58 */
+  notTheirs: ["给", "帮", "替", "为", "送", "还", "欠", "to", "from", "of", "with", "at"],
+  /** whoever is typing, by itself anywhere in a line; the English one only at either end (call me a cab) */
+  meAlone: ["我"],
+  meAtAnEnd: ["me"],
   /** "on me", "dinner on Steve": at the end of a part of the sentence */
   paidOn: ["on"],
   /** everyone it could be for */
@@ -1171,6 +1356,8 @@ export const SENTENCE_SAYS = {
   alone: ["一人", "一个人"],
   perItem: ["each way", "each day", "each night", "each time", "each ticket"],
   totalBefore: ["一共", "总共", "合计", "共", "total"],
+  /** what a line that adds up the list begins with */
+  totalLine: ["合计", "总计", "共计", "总共", "一共", "总额", "total", "in total", "sum", "altogether"],
   peopleUnits: ["个人", "人", "位", "people", "persons"],
   pair: ["俩人", "俩"],
   justUs: ["就我俩", "只有我俩", "我们俩", "just us two", "just the two of us"],
@@ -1205,6 +1392,11 @@ export const SENTENCE_SAYS = {
     ["周六", "星期六", "礼拜六", "saturday"],
   ],
   lastWeek: ["上", "last"],
+  /** a date: 2026年12月20日, 12月20号; December 20, Dec 20 */
+  yearMark: "年",
+  monthMark: "月",
+  dayMarks: "日号",
+  months: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
   /** Chinese numerals: digits (两 is 2) and the places they stand for */
   digits: "零〇一二两三四五六七八九",
   digitValues: [0, 0, 1, 2, 2, 3, 4, 5, 6, 7, 8, 9],
@@ -1236,6 +1428,32 @@ export const SENTENCE_SAYS = {
     TWD: ["新台币", "台币", "TWD", "NT$"],
     SGD: ["新加坡元", "新币", "SGD", "S$"],
     AUD: ["澳元", "澳币", "AUD", "A$"],
+    // (the places people go. No code that is a word as well, try, mad, pen, mop; and no peso or krone that doesn't say whose)
+    MXN: ["墨西哥比索", "Mexican pesos", "MXN", "MX$"],
+    THB: ["泰铢", "铢", "baht", "THB", "฿"],
+    VND: ["越南盾", "Vietnamese dong", "VND", "₫"],
+    MYR: ["马来西亚林吉特", "林吉特", "令吉", "马币", "ringgit", "MYR"],
+    PHP: ["菲律宾比索", "Philippine pesos", "₱"],
+    IDR: ["印尼盾", "rupiah", "IDR"],
+    MOP: ["澳门元", "澳门币", "葡币", "patacas", "MOP$"],
+    NZD: ["新西兰元", "纽币", "纽元", "NZD", "NZ$"],
+    CHF: ["瑞士法郎", "瑞郎", "法郎", "Swiss francs", "francs", "CHF"],
+    ISK: ["冰岛克朗", "ISK"],
+    NOK: ["挪威克朗", "NOK"],
+    SEK: ["瑞典克朗", "SEK"],
+    DKK: ["丹麦克朗", "DKK"],
+    CZK: ["捷克克朗", "koruna", "CZK"],
+    HUF: ["匈牙利福林", "福林", "forint", "HUF"],
+    PLN: ["波兰兹罗提", "兹罗提", "zloty", "PLN"],
+    TRY: ["土耳其里拉", "里拉", "Turkish lira", "lira", "₺"],
+    AED: ["阿联酋迪拉姆", "迪拉姆", "dirhams", "AED"],
+    EGP: ["埃及镑", "Egyptian pounds", "EGP"],
+    MAD: ["摩洛哥迪拉姆", "Moroccan dirhams"],
+    INR: ["印度卢比", "卢比", "rupees", "INR", "₹"],
+    DOP: ["多米尼加比索", "Dominican pesos", "RD$"],
+    CRC: ["哥斯达黎加科朗", "科朗", "colones", "CRC"],
+    PEN: ["秘鲁索尔", "索尔"],
+    BRL: ["巴西雷亚尔", "雷亚尔", "reais", "BRL", "R$"],
   } as Record<string, string[]>,
   /** money signs that say no currency of their own */
   plainSigns: ["$", "¥", "￥"],

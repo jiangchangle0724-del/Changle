@@ -2,8 +2,8 @@
 // someone, and running the gathering from another phone. Each opens a sheet of its own.
 import { CalendarX2, ChevronRight, HandHelping, KeyRound, ListChecks, Smartphone, UsersRound } from "lucide-preact";
 import { useState } from "preact/hooks";
-import { addDays, clock, dayLabel, deadlineAt, deadlineDays, deadlineLabel, deadlinePicks, INVITED_MAX, sameName, splitNames, vancouverDay, vancouverMinutes, weekdayLabel, withNames } from "../../engine";
-import type { Day, EventState, Person } from "../../engine";
+import { addDays, clock, dayLabel, deadlineAt, deadlineDays, deadlinePicks, INVITED_MAX, sameName, splitNames, wallAt, weekdayLabel, withNames } from "../../engine";
+import type { Day, EventState, Person, Reader } from "../../engine";
 import type { HostAction } from "../../room/event";
 import { adminCodeOf, api, ApiFail, type Crew } from "../api";
 import { t, type Key } from "../i18n";
@@ -13,7 +13,7 @@ import { field, minutesOf } from "./Times";
 
 const icon = { size: 22, strokeWidth: 2, "aria-hidden": true, focusable: "false" } as const;
 
-export function ManageSheet({ state, late, onAct, onOpen, onClose }: { state: EventState; late: boolean; onAct: (action: HostAction) => void; onOpen: (what: "invited" | "deadline" | "proxy" | "move" | "admin") => void; onClose: () => void }) {
+export function ManageSheet({ state, say, late, onAct, onOpen, onClose }: { state: EventState; say: Reader; late: boolean; onAct: (action: HostAction) => void; onOpen: (what: "invited" | "deadline" | "proxy" | "move" | "admin") => void; onClose: () => void }) {
   const lang = useLang();
   const names = state.invited.join(lang === "zh" ? "、" : ", ");
   return (
@@ -24,7 +24,7 @@ export function ManageSheet({ state, late, onAct, onOpen, onClose }: { state: Ev
             <ListChecks {...icon} />
             <span>
               <b>{t("invitedTitle")}</b>
-              <small>{names || t("invitedWhy")}</small>
+              <small>{names || (state.seats ? t("seatsN", { n: state.seats }) : t("invitedWhy"))}</small>
             </span>
             <ChevronRight {...icon} />
           </button>
@@ -34,7 +34,7 @@ export function ManageSheet({ state, late, onAct, onOpen, onClose }: { state: Ev
             <CalendarX2 {...icon} />
             <span>
               <b>{t("deadlineTitle")}</b>
-              <small>{state.deadline === null ? t("deadlineWhy") : late ? t("deadlineOver") : deadlineLabel(state.deadline, lang)}</small>
+              <small>{state.deadline === null ? t("deadlineWhy") : late ? t("deadlineOver") : state.auto && !state.settled ? t("deadlineAuto", { when: say.moment(state.deadline) }) : say.moment(state.deadline)}</small>
             </span>
             <ChevronRight {...icon} />
           </button>
@@ -192,7 +192,7 @@ export function ProxySheet({ people, onStart, onClose }: { people: readonly Pers
 }
 
 /** The host's list of who to ask, as typed: one name a line, or with 、，, between. */
-export function InvitedSheet({ invited, crews, onSave, onClose }: { invited: string[]; crews: Crew[]; onSave: (list: string[]) => void; onClose: () => void }) {
+export function InvitedSheet({ invited, crews, onSave, onSeats, onClose }: { invited: string[]; crews: Crew[]; onSave: (list: string[]) => void; /** only how many, without names */ onSeats: () => void; onClose: () => void }) {
   useLang();
   const [text, setText] = useState(() => invited.join("\n"));
   // as the server will keep it: each name once
@@ -230,22 +230,54 @@ export function InvitedSheet({ invited, crews, onSave, onClose }: { invited: str
       <p class={many ? "problem" : "hint"} aria-live="polite">
         {many ? t("invitedTooMany", { n: INVITED_MAX }) : list.length === 1 ? t("invitedCountOne") : t("invitedCount", { n: list.length })}
       </p>
+      {invited.length === 0 && list.length === 0 && (
+        <button type="button" class="link-btn center" onClick={onSeats}>
+          {t("seatsOnly")}
+        </button>
+      )}
+    </Sheet>
+  );
+}
+
+const COUNTS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 20] as const;
+/** 连你一共几个人: that many chairs go round the table, and the page knows when everyone's in. Names say it better, a tap away. */
+export function SeatsSheet({ seats, answered, onSet, onNames, onClose }: { seats: number; /** no fewer chairs than have answered */ answered: number; onSet: (n: number) => void; onNames: () => void; onClose: () => void }) {
+  useLang();
+  return (
+    <Sheet title={t("seatsTitle")} sub={t("seatsWhy")} onClose={onClose}>
+      <div class="counts" role="group" aria-label={t("seatsTitle")}>
+        {COUNTS.filter((n) => n >= answered).map((n) => (
+          <button key={n} type="button" aria-pressed={n === seats} onClick={() => onSet(n)}>
+            {n}
+          </button>
+        ))}
+      </div>
+      <button type="button" class="link-btn center" onClick={onNames}>
+        {t("seatsNames")}
+      </button>
+      {seats > 0 && (
+        <button type="button" class="link-btn center" onClick={() => onSet(0)}>
+          {t("seatsNone")}
+        </button>
+      )}
     </Sheet>
   );
 }
 
 /** When to answer by: one of the evenings coming up, with one tap; or any day and time up to the last day asked about. */
-export function DeadlineSheet({ state, onSet, onClear, onClose }: { state: EventState; onSet: (at: number) => void; onClear: () => void; onClose: () => void }) {
+export function DeadlineSheet({ state, say, onSet, onClear, onClose }: { state: EventState; say: Reader; onSet: (at: number) => void; onClear: () => void; onClose: () => void }) {
   const lang = useLang();
   const now = Date.now();
-  const today = vancouverDay(now);
-  const picks = deadlinePicks(now, state.days);
-  const days = deadlineDays(today, state.days);
+  const today = say.today(now);
+  // (in a call: the days as they are by the host's own clock)
+  const asked = state.days.map((d) => say.dayOf(d, "eve", 18 * 60));
+  const picks = deadlinePicks(now, asked, say.tz);
+  const days = deadlineDays(today, asked);
   const set = state.deadline !== null && state.deadline > now ? state.deadline : null;
   const [own, setOwn] = useState(picks.length === 0 || (set !== null && picks.every((pick) => pick.at !== set)));
   // the deadline there is, while it's ahead; otherwise the first evening offered
-  const [[day, minutes], setPick] = useState<[Day, number]>(() => (set !== null ? [vancouverDay(set), vancouverMinutes(set)] : [picks[0]?.day ?? days[days.length - 1], picks[0]?.minutes ?? 20 * 60]));
-  const at = deadlineAt(day, minutes);
+  const [[day, minutes], setPick] = useState<[Day, number]>(() => (set !== null ? [wallAt(say.tz, set).day, wallAt(say.tz, set).minutes] : [picks[0]?.day ?? days[days.length - 1], picks[0]?.minutes ?? 20 * 60]));
+  const at = deadlineAt(day, minutes, say.tz);
   const past = at <= now;
   const typed = (event: Event) => {
     const next = minutesOf((event.currentTarget as HTMLInputElement).value);

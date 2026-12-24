@@ -20,6 +20,7 @@ export type RuleKind =
   | "all" // everyone
   | "group" // one of the table's own rounds starts (`play`), the loser drinks
   | "judge" // the table plays something off the screen, then the drawer names who lost (or nobody)
+  | "cup" // 国王杯: every king pours into the cup on the table, the deck's last one pays for all of it
   | "hold"; // the holder keeps a standing power
 
 /** The five standing powers (the `hold` cards), by name: who holds each, and each one's sound. */
@@ -115,6 +116,8 @@ export const ROGUE_NOTES = {
   trouble: { zh: "神经病：接了话", en: "Troublemaker: you answered" },
   wc: { zh: "没有 WC 票：先喝再去", en: "No bathroom pass: drink first" },
   wcCustom: { zh: "没有 WC 票：先受罚再去", en: "No bathroom pass: penalty first" },
+  cup: { zh: "国王杯：整杯喝掉", en: "King's Cup: every last drop" },
+  cupCustom: { zh: "国王杯：攒的都归你", en: "King's Cup: all of them are yours" },
 } satisfies Record<string, T>;
 
 /** A card's words for the table's penalty: drinking, or the host's own (`custom`). */
@@ -364,9 +367,9 @@ const HEAVEN = judge(
 const FLOOR = judge(
   "floor",
   { zh: "摸地", en: "Floor" },
-  [{ zh: "你一摸地大家都摸，最慢的喝", en: "Touch the floor and all follow. The last one down drinks." }, { zh: "你一摸地大家都摸，最慢的受罚", en: "Touch the floor and all follow. The last one down pays." }],
+  [{ zh: "你一摸地大家都摸，最慢的喝", en: "Touch the floor and all follow. The last one down drinks." }, { zh: "你一摸地大家都摸，最慢的受罚", en: "Touch the floor and all follow. The last one to touch it pays." }],
   { zh: "这张牌打完之前，你随时可以摸地板，大家得跟着摸，最后一个摸到的喝。", en: "Before this card is done, touch the floor whenever you like. Everyone follows; the last hand down drinks." },
-  { zh: "这张牌打完之前，你随时可以摸地板，大家得跟着摸，最后一个摸到的受罚。", en: "Before this card is done, touch the floor whenever you like. Everyone follows; the last hand down takes the penalty." },
+  { zh: "这张牌打完之前，你随时可以摸地板，大家得跟着摸，最后一个摸到的受罚。", en: "Before this card is done, touch the floor whenever you like. Everyone follows; the last one to touch it takes the penalty." },
 );
 const TRUTH = judge(
   "truth",
@@ -384,6 +387,29 @@ const WATERFALL: Omit<Rule, "rank"> = {
   custom: { line: { zh: "从你开始，全场一起受罚", en: "Everyone takes the penalty, from you." }, rule: { zh: "全场一起受罚，从你开始依次往下。", en: "Everyone takes the penalty, starting with you, round the table." } },
 };
 const ME: Omit<Rule, "rank"> = { id: "me", kind: "self-sip", title: { zh: "自己喝", en: "Me" }, rule: { zh: "自己喝一口。", en: "You take a sip." }, line: { zh: "自己喝一口", en: "You drink." }, custom: { line: { zh: "你自己受罚", en: "You take the penalty." }, title: { zh: "自罚", en: "On You" }, rule: { zh: "你自己受罚。", en: "You take the penalty." } } };
+
+/**
+ * 国王杯 (Dec 22), what the Kings Cup of the world is named after: a big empty cup stands in the middle of
+ * the table, every king pours some of their own drink in, and whoever turns the deck's last king drinks
+ * it all. A table with a penalty of its own saves one up with every king, and the last one does them all.
+ */
+const CUP: Omit<Rule, "rank"> = {
+  id: "cup",
+  kind: "cup",
+  title: { zh: "国王杯", en: "King's Cup" },
+  rule: {
+    zh: "桌子中间放一个大空杯。抽到 K，往里倒一点自己的酒，倒多少随你。这副牌的最后一张 K，整杯喝掉。",
+    en: "Put a big empty cup in the middle. Draw a king and pour in some of your drink, as much as you like. The deck's last king drinks the whole cup.",
+  },
+  line: { zh: "往杯子里倒一点，最后一张 K 全喝掉", en: "Pour some in. The last king drinks it all." },
+  custom: {
+    rule: {
+      zh: "抽到 K 先不罚，往杯子里攒一次。这副牌的最后一张 K，杯子里攒了几次就受罚几次。",
+      en: "A king pays nothing yet: it saves one penalty up in the cup. The deck's last king takes every one that is in it.",
+    },
+    line: { zh: "往杯子里攒一次罚，最后一张 K 全包了", en: "Save one up in the cup. The last king pays them all." },
+  },
+};
 
 /**
  * Every way each rank can play, the classic one first. A power stays with its classic rank (two
@@ -442,7 +468,10 @@ export const VARIANTS: Record<Rank, Rule[]> = Object.fromEntries(
                             ? [CATEGORIES]
                             : rank === "Q"
                               ? [TRUTH]
-                              : [{ id: "round", kind: "all", title: { zh: "国王请客", en: "King's Round" }, rule: { zh: "全场每人喝一口。", en: "Everyone takes a sip." }, line: { zh: "全场每人喝一口", en: "Everyone takes a sip." }, custom: { line: { zh: "全场都受罚", en: "Everyone takes the penalty." }, rule: { zh: "全场每人都受罚。", en: "Everyone takes the penalty." } } }];
+                              : [
+                                  CUP,
+                                  { id: "round", kind: "all", title: { zh: "国王请客", en: "King's Round" }, rule: { zh: "全场每人喝一口。", en: "Everyone takes a sip." }, line: { zh: "全场每人喝一口", en: "Everyone takes a sip." }, custom: { line: { zh: "全场都受罚", en: "Everyone takes the penalty." }, rule: { zh: "全场每人都受罚。", en: "Everyone takes the penalty." } } },
+                                ];
     return [rank, [RULE_BY_RANK[rank], ...more.map((m) => ({ ...m, rank }))]];
   }),
 ) as Record<Rank, Rule[]>;
@@ -459,6 +488,22 @@ export function ruleFor(rank: Rank, house?: House | null): Rule {
   return (way && VARIANTS[rank].find((r) => r.id === way)) || RULE_BY_RANK[rank];
 }
 
+/** Whether this table plays 国王杯: the cup stands on it. */
+export const hasCup = (house?: House | null) => ruleFor("K", house).kind === "cup";
+/** The K's place in a deck's stock (how many of each rank are still in it, in RANKS order). */
+export const KING = RANKS.indexOf("K");
+/** The card of the king who has all of it coming has a scene of its own (games/roguePlaces.ts): the empty cup upside down on its head, to prove it. */
+export const CUP_ALL = "cupAll";
+/**
+ * The cup as the table sees it. `poured`: the kings that have poured into it this deck, one that is up
+ * included; `kings`: how many are still in the deck; `up`: a king is up in front of the table, and what it
+ * does to the cup is still to come. Gone by, the deck's last king has drunk whatever was in it.
+ */
+export function cupNow(poured: number, kings: number, up: boolean): { holds: number; drunk: boolean } {
+  if (kings > 0) return { holds: Math.max(0, poured - (up ? 1 : 0)), drunk: false };
+  return up ? { holds: poured, drunk: false } : { holds: 0, drunk: poured > 0 };
+}
+
 /** The rank that hands out a power (powers stay with their classic rank). */
 export const POWER_RANK: Record<Power, Rank> = { buddy: "2", camera: "5", nose: "6", wc: "8", trouble: "10" };
 
@@ -467,3 +512,10 @@ export function fullDeck(): Card[] {
   for (const suit of SUITS) for (const rank of RANKS) deck.push({ rank, suit });
   return deck;
 }
+
+/** 快局 (Dec 22): half the deck, a black suit and a red one, so two of every rank and a game half as long. */
+const QUICK_SUITS: Suit[] = ["spade", "heart"];
+/** The cards a deck is shuffled from, as places in fullDeck(). */
+export const cardsOf = (quick: boolean): number[] => fullDeck().flatMap((c, i) => (!quick || QUICK_SUITS.includes(c.suit) ? [i] : []));
+/** How many of each rank are in it. */
+export const perRank = (quick: boolean) => (quick ? QUICK_SUITS : SUITS).length;

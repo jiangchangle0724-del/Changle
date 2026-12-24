@@ -46,18 +46,20 @@ for (const id of board) {
     checkWords(where, frame.say);
     checkScene(where, frame.scene);
     // a photograph is there, and light enough for a card on a phone's connection
-    for (const file of frame.photo ? new Set([frame.photo.zh, frame.photo.en]) : []) {
+    const shots = [frame.photo, frame.custom?.photo, frame.family?.photo].flatMap((p) => (p ? [p.zh, p.en] : []));
+    for (const file of new Set(shots)) {
       const { size } = statSync(new URL(`../public${file}`, import.meta.url));
       assert(size > 5_000 && size < 80_000, `${where}: ${file} is ${Math.round(size / 1024)} KB`);
     }
     const drinking = DRINK_ZH.test(frame.say.zh) || DRINK_EN.test(frame.say.en) || drinks(frame.scene);
     if (drinking) assert(frame.custom, `${where}: drinks, so it needs a penalty version`);
-    if (frame.custom) {
-      checkWords(`${where} custom`, frame.custom.say);
-      assert(!DRINK_ZH.test(frame.custom.say.zh) && !DRINK_EN.test(frame.custom.say.en), `${where}: the penalty words don't drink`);
-      const scene = frame.custom.scene ?? frame.scene;
-      checkScene(`${where} custom`, scene);
-      assert(!drinks(scene), `${where}: the penalty picture has no drink`);
+    for (const [kind, dry] of [["custom", frame.custom], ["family", frame.family]] as const) {
+      if (!dry) continue;
+      checkWords(`${where} ${kind}`, dry.say);
+      assert(!DRINK_ZH.test(dry.say.zh) && !DRINK_EN.test(dry.say.en), `${where}: the ${kind} words don't drink`);
+      const scene = dry.scene ?? frame.scene;
+      checkScene(`${where} ${kind}`, scene);
+      assert(!drinks(scene), `${where}: the ${kind} picture has no drink`);
     }
     count++;
   });

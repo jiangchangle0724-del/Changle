@@ -2,24 +2,27 @@ import { Shuffle } from "lucide-react";
 import { AnimatePresence, useReducedMotion } from "motion/react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { usePenaltyText, useStore, type Player } from "../store";
-import { Deck } from "../lib/random";
+import { Deck, shuffle } from "../lib/random";
 import { personColor } from "../lib/people";
 import { haptic, sfx } from "../lib/sfx";
-import { DEFAULT_SLICES, NO_LUCK, sliceLabel, stampNote, widthOf, withLuck, type Slice } from "../data/wheel";
+import { DEFAULT_SLICES, eachOf, mostHit, NO_LUCK, putInBy, sliceLabel, stampNote, takenBut, wheelOf, widthOf, withLuck, type Slice } from "../data/wheel";
 import { DARES, promptText, TRUTHS, type Heat, type Prompt } from "../data/truthDare";
 import { GameShell, usePenalty, useTurnOrder } from "./GameShell";
 import { Resume, useKeepProgress } from "./Resume";
 import { PlayerPicker } from "../components/PlayerPicker";
 import { NameFace } from "../party/common";
 import { UI } from "../i18n";
-import { countLanding, emptyStats, WheelPulse, WheelRecap, type WheelStats } from "./wheelUi";
+import { countLanding, emptyStats, someDid, WheelPulse, WheelRecap, type WheelStats } from "./wheelUi";
 import { Wheel } from "./wheel/engine";
 import { colorsFor, facesOf, slicesOf, soundOf } from "./wheel/looks";
 import { GoButton, spinWords, WheelAsk, WheelCard, WheelName, WheelToast } from "./wheel/parts";
-import { isSame, loadMine, readWheel, refresh, storeMine } from "./wheel/presets";
+import { readWheel } from "./wheel/code";
+import { isSame, loadMine, refresh, storeMine } from "./wheel/presets";
+import type { Tonight } from "./wheel/Send";
 import { GiftSheet, WheelShop } from "./wheel/Shop";
 import { wheelSfx } from "./wheel/sound";
-import { ringOf, SHOW } from "../shared/wheelSpin";
+import { PutIn, PutInHead, WhoseSlice } from "./wheel/Write";
+import { near, ringOf, SHOW } from "../shared/wheelSpin";
 import { useSideways, WheelStage } from "./wheel/Stage";
 import "./wheel.css";
 
@@ -30,6 +33,9 @@ const TAUGHT_KEY = "lazysusan.wheel.taught";
 
 /** Who does what the wheel says: the one who spun, or someone a second spin picks. */
 export type Doer = "self" | "fate";
+
+/** Somebody's own words landed: a moment longer, for everyone to see whose they are. */
+const SHOW_BY = 1000;
 
 const kept = (key: string) => {
   try {
@@ -63,6 +69,8 @@ function decksFor(heat: Heat) {
 
 type Kept = {
   slices: Slice[];
+  /** the table wrote this wheel: who each slice is from, in the wheel's order (null: ours) */
+  by?: (string | null)[] | null;
   heat?: Heat;
   stats?: WheelStats;
   result: Slice | null;
@@ -100,6 +108,10 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
   const [editing, setEditing] = useState(false);
   /** each new wheel put on turns the disc over to it */
   const [coat, setCoat] = useState(0);
+  /** the table wrote this wheel: who each slice is from, by name; nobody is told before it lands */
+  const [by, setBy] = useState<(string | null)[] | null>(saved?.by ?? null);
+  /** 大家来写: the phone is going round. `at`: whose turn it is to write; `open`: they have it in their hand */
+  const [writing, setWriting] = useState<{ at: number; open: boolean; got: Record<string, Slice[]> } | null>(null);
   const [gift, setGift] = useState(() => {
     const g = sent ? readWheel(sent) : null;
     return g && !isSame(g.slices, slices) ? g : null;
@@ -154,11 +166,15 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
 
   /* ---------- the wheel ---------- */
   const [wheel] = useState(() => new Wheel(ringOf(slices.map(widthOf))));
-  const side = names ? "who" : `what${coat}`;
+  const side = writing ? "write" : names ? "who" : `what${coat}`;
   const colorOf = (p: Player) => personColor(Math.max(0, players.findIndex((x) => x.id === p.id)));
-  const faces = names ? facesOf(names.list.map((p) => ({ name: p.name, color: colorOf(p) }))) : slicesOf(slices, label, custom);
+  const faces = writing
+    ? facesOf(players.map((p) => ({ name: p.name, color: colorOf(p), mood: writing.got[p.id]?.length ? "cheer" : "idle" })))
+    : names
+      ? facesOf(names.list.map((p) => ({ name: p.name, color: colorOf(p) })))
+      : slicesOf(slices, label, custom);
   // the disc is on its way back to the hand: nothing decided, nothing open
-  const free = !inFlight && !result && !picking && !prompt && !names && !stamped;
+  const free = !inFlight && !result && !picking && !prompt && !names && !stamped && !writing;
 
   const settled = (i: number) => {
     // (a phone put away mid-spin comes back with its clicks still to play: it has landed, no more of them)
@@ -258,11 +274,61 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
     // (once the sheet is out of the way, so the disc is seen turning over)
     window.setTimeout(() => {
       setSlices(list);
+      setBy(null);
       setFront(0);
       setAgain(false);
       setCoat((n) => n + 1);
       if (sound) wheelSfx.over();
     }, 240);
+  };
+
+  /* ---------- 大家来写: the phone goes round, and everyone puts something on ---------- */
+  const each = eachOf(players.length);
+  const writer = writing ? players[writing.at] : undefined;
+  const theirs = (writer && writing?.got[writer.id]) || [];
+  // the disc comes round to whoever writes
+  useEffect(() => {
+    if (!writing) return;
+    let raf = 0;
+    let from = 0;
+    let t0 = 0;
+    const step = (now: number) => {
+      // (the names' side is still on its way up)
+      if (wheel.flipping || wheel.ring.wide.length !== players.length) return void (raf = requestAnimationFrame(step));
+      if (!t0) {
+        t0 = now;
+        from = wheel.turned;
+      }
+      const k = still ? 1 : Math.min(1, (now - t0) / 520);
+      wheel.rest(from + near(-wheel.ring.mid[writing.at] - from) * (1 - (1 - k) ** 3));
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [writing?.at, !writing]);
+  const startWriting = () => window.setTimeout(() => {
+    setAgain(false);
+    setWriting({ at: 0, open: false, got: {} });
+    if (sound) wheelSfx.over();
+  }, 240);
+  const some = !!writing && Object.values(writing.got).some((x) => x.length);
+  const handOn = () => {
+    if (!writing) return;
+    haptic(10);
+    if (writing.at < players.length - 1) return setWriting({ ...writing, at: writing.at + 1, open: false });
+    // that was the last one: over it goes
+    const put = players.flatMap((p) => (writing.got[p.id] ?? []).map((slice) => ({ slice, by: p.name })));
+    setWriting(null);
+    if (sound) wheelSfx.over();
+    if (!put.length) return;
+    const made = wheelOf(put, shuffle);
+    setSlices(made.slices);
+    setBy(made.by);
+    // (a new wheel: the same words on the one before came up for somebody else's, and whose these are is a secret)
+    setStats((st) => ({ ...st, hits: undefined }));
+    setFront(0);
+    setCoat((n) => n + 1);
   };
   const giftOver = () => {
     setGift(null);
@@ -300,9 +366,12 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
   const settle = (s: Slice, p: Player) => {
     const say = label(s);
     const { luck, line } = withLuck(stats.luck ?? NO_LUCK, p.name, s, custom);
-    const more = line ?? stampNote(s, custom);
+    // somebody at the table put it in: the stamp says who
+    const from = by?.[front];
+    const whose = from ? putInBy(from, from === p.name) : undefined;
+    const more = whose ?? line ?? stampNote(s, custom);
     const note = more && tr(more);
-    setStats((st) => ({ ...countLanding(st, p.name, s), luck }));
+    setStats((st) => ({ ...countLanding(st, p.name, s, from), luck }));
     const i = Math.max(0, players.findIndex((x) => x.id === p.id));
     const n = players.length;
     if (s.kind === "truth" || s.kind === "dare") {
@@ -321,7 +390,7 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
     }
     if (s.kind === "drink") return penalty.show({ who: [p.name], kind: s.id === "full" ? "full" : s.id === "two" ? "two" : "sip", note }, finish);
     // a slice the table wrote itself is a thing to do: the stamp says it, in its own words
-    penalty.show({ who: [p.name], kind: "sip", say }, finish);
+    penalty.show({ who: [p.name], kind: "sip", say, note: whose && tr(whose) }, finish);
   };
 
   /** The show is over: what the slice (or the name) means happens. */
@@ -356,11 +425,14 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
   };
   const latest = useRef(go);
   latest.current = go;
+  /** whose slice it stopped on */
+  const from = result ? by?.[front] : null;
   const showing = !inFlight && !stamped && !prompt && !picking && !editing && (names ? !!chosen : !!result);
   useEffect(() => {
     if (!showing) return;
-    const id = window.setTimeout(() => latest.current(), SHOW);
+    const id = window.setTimeout(() => latest.current(), SHOW + (from && !names ? SHOW_BY : 0));
     return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showing, chosen]);
 
   // under the stamp the wheel goes back to how it stands for the next one
@@ -379,6 +451,7 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
   useKeepProgress<Kept>(
     {
       slices,
+      by,
       heat: heatSet,
       stats,
       result: inFlight && !names ? null : stamped ? null : result,
@@ -399,8 +472,25 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
   const sideways = useSideways();
   useEffect(() => wheel.makeRoom(sideways && (picking || !!prompt)), [wheel, sideways, picking, prompt]);
   const words = spinWords(lang, me?.name, again);
+  // for the picture of tonight's wheel: who is here, whether they wrote it, what came up most and whose that was
+  const most = mostHit(slices, stats.hits);
+  const seat = (name?: string | null) => (players.some((p) => p.name === name) ? players.findIndex((p) => p.name === name) : undefined);
+  const tonight: Tonight = { people: players, wrote: !!by, night: { spins: stats.spins, top: most && { ...most, by: seat(by?.[most.i]) } } };
 
-  const actions = prompt ? (
+  const full = theirs.length >= each;
+  const last = !!writing && writing.at === players.length - 1;
+  const nextUp = writing && players[writing.at + 1]?.name;
+  const actions = writing ? (
+    !writing.open ? (
+      <button type="button" className="btn btn-primary btn-lg" onClick={() => setWriting({ ...writing, open: true })}>
+        {zh ? `我是 ${writer?.name}` : `I'm ${writer?.name}`}
+      </button>
+    ) : (
+      <button type="button" className={`btn btn-lg ${full ? "btn-primary" : "btn-ghost"}`} disabled={last && !some && !full} onClick={handOn}>
+        {last ? (zh ? "翻开转盘" : "Turn it over") : full || theirs.length ? (zh ? `好了，传给 ${nextUp}` : `Done. Pass it to ${nextUp}`) : zh ? `跳过，传给 ${nextUp}` : `Skip. Pass it to ${nextUp}`}
+      </button>
+    )
+  ) : prompt ? (
     <>
       <button type="button" className="btn btn-ghost btn-lg" style={{ color: "var(--haze)" }} onClick={() => penalty.show({ who: [cardFor ?? me.name], kind: "sip" }, finish)}>
         {ui("pass")}
@@ -427,8 +517,8 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
   const rules = (
     <p>
       {zh
-        ? "轮到谁谁转：用手指把转盘甩起来，或者点一下按钮；按住按钮能蓄力。指针停在哪一格，就照那一格做。轻轻一碰、慢慢拨，都不算。点按钮上面那一行，可以换一套转盘、自己写每一格，也可以让转盘再转一次，点名谁来做。"
-        : "Whoever's turn it is spins: fling the wheel with a finger, or tap the button; hold it to wind up. Do what the slice under the pointer says. A tap or a slow turn on the wheel doesn't count. Tap the line above the button to swap wheels, write your own slices, or have a second spin pick who does it."}
+        ? "轮到谁谁转：用手指把转盘甩起来，或者点一下按钮；按住按钮能蓄力。指针停在哪一格，就照那一格做。轻轻一碰、慢慢拨，都不算。点按钮上面那一行，可以换一套转盘、自己写每一格，或者选「大家来写」：手机传一圈，每人偷偷塞一格，转到了才知道是谁塞的。也可以让转盘再转一次，点名谁来做。"
+        : "Whoever's turn it is spins: fling the wheel with a finger, or tap the button; hold it to wind up. Do what the slice under the pointer says. A tap or a slow turn on the wheel doesn't count. Tap the line above the button to swap wheels, write your own slices, or pass the phone round so that everyone puts a secret one in: whose it was comes out when the wheel stops on it. A second spin can also pick who does it."}
     </p>
   );
 
@@ -440,17 +530,18 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
       penalty={penalty.call}
       onPenaltyDone={penalty.done}
       // (nobody's turn yet until the first spin: whoever only came to look leaves without a tally; the button has the name)
-      roster={{ turn: played ? me?.id : undefined }}
+      roster={{ turn: writing ? writer?.id : played ? me?.id : undefined }}
       actions={actions}
-      recap={<WheelRecap stats={stats} lang={lang} />}
+      acts={someDid(stats)}
+      recap={<WheelRecap stats={stats} lang={lang} slices={slices} tonight={tonight} />}
     >
       <WheelPulse color={tint} on={showing && result?.id === "all" && !names && !still} />
       <WheelStage
         wheel={wheel}
         slices={faces}
-        sizes={names ? undefined : slices.map(widthOf)}
+        sizes={names || writing ? undefined : slices.map(widthOf)}
         side={side}
-        front={names ? 0 : front}
+        front={writing ? writing.at : names ? 0 : front}
         hand={free && !editing && !gift}
         covered={stamped}
         className={close ? "is-close" : ""}
@@ -476,7 +567,32 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
         {showing && <div className="wheel-skip" aria-hidden="true" onClick={() => latest.current()} />}
       </WheelStage>
 
-      <WheelName slices={slices} heat={heat} fate={doer === "fate"} away={close || stamped} disabled={!free} onOpen={() => setEditing(true)} />
+      <AnimatePresence>
+        {from && showing && !names && (
+          <WhoseSlice key="by" face={<NameFace name={from} size={34} />}>
+            {from === me?.name ? (zh ? `${from} 自己塞的！` : `${from}'s own idea!`) : zh ? `${from} 塞的` : `${from} put this in`}
+          </WhoseSlice>
+        )}
+      </AnimatePresence>
+      {writing && writer ? (
+        <div className="wheel-writing">
+          {writing.open ? (
+            <>
+              <PutInHead small title={full ? (zh ? "塞好了" : "All in") : zh ? `${writer.name}，塞 ${each} 格` : `${writer.name}: ${each === 1 ? "one slice" : `${each} slices`}`} line={full ? (zh ? "点一下还能改，传出去就没人看得到了" : "Tap one to change it") : zh ? "别让别人看到" : "Don't let anyone see"} />
+              <PutIn key={writer.id} mine={theirs} taken={takenBut(writer.id, writing.got)} each={each} dry={custom} sound={sound} onPut={(list) => setWriting((x) => x && { ...x, got: { ...x.got, [writer.id]: list } })} />
+            </>
+          ) : (
+            <>
+              <PutInHead title={zh ? `把手机给 ${writer.name}` : `Pass the phone to ${writer.name}`} line={zh ? `每人往转盘里塞 ${each} 格，转到了才知道是谁塞的` : `${each === 1 ? "A slice" : `${each} slices`} each. Whose is whose comes out when the wheel stops`} />
+              <button type="button" className="link-btn wheel-writing-off" onClick={() => setWriting(null)}>
+                {zh ? "不写了" : "Never mind"}
+              </button>
+            </>
+          )}
+        </div>
+      ) : (
+        <WheelName slices={slices} heat={heat} fate={doer === "fate"} wrote={!!by} away={close || stamped} disabled={!free} onOpen={() => setEditing(true)} />
+      )}
 
       <AnimatePresence>
         {prompt && result ? (
@@ -497,7 +613,7 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
         ) : null}
       </AnimatePresence>
 
-      <WheelShop open={editing} onClose={() => setEditing(false)} slices={slices} onUse={wearWheel} heat={heatSet} onHeat={setHeat} doer={doer} onDoer={setDoer} />
+      <WheelShop open={editing} onClose={() => setEditing(false)} slices={slices} onUse={wearWheel} onWrite={players.length > 1 ? startWriting : undefined} phones="one" heat={heatSet} onHeat={setHeat} doer={doer} onDoer={setDoer} tonight={tonight} />
       <GiftSheet
         gift={gift}
         onClose={giftOver}

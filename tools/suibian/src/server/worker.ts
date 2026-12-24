@@ -3,7 +3,7 @@
 //
 //   GET  /api/me                 → { user, loginEnabled, card, last }
 //   PUT  /api/me/card            ← Limits           save my diet card (signed in)
-//   POST /api/me/last            ← { code, name }   remember my last table, to ask how it was
+//   POST /api/me/last            ← { code, name, meal }   remember my last table, to ask how it was (once it's eaten)
 //   DELETE /api/me               → 204              forget everything about me
 //   GET  /auth/google, /auth/callback, POST /auth/logout
 //   POST /api/rooms              ← { cid, center, range, at, occasion } → { code }   (signed in: 10 a day; not: a few a day for the whole site, guests.ts; `at`: a planned meal, or none for now)
@@ -22,14 +22,16 @@
 // Real Google data needs both the Places key and Google login set up (so that what it costs can be
 // counted). Without them the server runs on made-up demo restaurants.
 import { DurableObject } from "cloudflare:workers";
+import { fileOf } from "../../../../site/worker/files";
+import { cutOff, doorOf, mayPass, networkOf, Pace, sealed, smallBody, tooFast, type Limiter } from "../../../../site/worker/guard";
 import { BASE } from "../base";
 import { NEIGHBOURHOODS, areaOf, cleanAt, cleanIntent, cleanLimits, distanceMeters, isOccasion, isRange, vancouverWall, type Center, type Limits, type Place, type PlaceStats, type RangeId, type Rating } from "../engine";
 import { type ClientMsg, type WireView } from "../room/protocol";
 import { Room, cleanRating, type Ask, type RoomEnv, type RoomState, type Want } from "../room/room";
-import { currentUser, finishLogin, loginEnabled, logout, startLogin, testSession } from "./auth";
+import { currentUser, finishLogin, loginEnabled, logout, startLogin, testSession, type AuthEnv } from "./auth";
 import { oneMore, type GuestDay } from "./guests";
-import { sessionOf, whoIs } from "./who";
-import { demoPlaces, detailsGoogle, keepAbout, searchGoogle } from "./places";
+import { doorShut, sessionOf, whoIs } from "./who";
+import { demoFound, detailsGoogle, digGoogle, searchGoogle, type Found, type Kept } from "./places";
 import { placePhoto } from "./photo";
 import { INTENTS_PER_DAY, askClaude } from "./intent";
 
@@ -38,10 +40,15 @@ export interface Env {
   USERS: DurableObjectNamespace<UserDO>;
   PLACES: DurableObjectNamespace<PlaceDO>;
   ASSETS: Fetcher;
+  /** The guard at the door (site/worker/guard.ts): how often one network may ask, and open a table. */
+  ASKS?: Limiter;
+  OPENS?: Limiter;
   /** changle.ca's rooms server: whose site session this is (who.ts). */
   SITE?: Fetcher;
-  /** Its door for AI features: three uses a day for each account, members without limit (docs/membership.md). */
+  /** Its door for AI features: for members only (docs/membership.md). */
   MEMBER?: { use(uid: string, tool: string): Promise<{ ok: boolean }> };
+  /** Its door for signing in to changle.ca itself with Google (auth.ts). */
+  SIGNIN?: AuthEnv["SIGNIN"];
   /** Tables a day without signing in, on the whole site (guests.ts). */
   GUEST_TABLES_A_DAY?: string;
   GOOGLE_PLACES_KEY?: string;
@@ -55,6 +62,9 @@ export interface Env {
 }
 
 const ROOMS_PER_DAY = 10;
+/** What one phone may send: a burst of taps, then this many a second. */
+const BURST = 80;
+const PER_SECOND = 12;
 
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
@@ -99,7 +109,7 @@ const CID = /^[a-f0-9]{8,64}$/;
 function cleanAsk(body: Record<string, unknown>): Ask | null {
   const center = cleanCenter(body.center);
   if (!center) return null;
-  const { likes = [], bans = [], words } = cleanIntent(body);
+  const { likes = [], bans = [], words, has } = cleanIntent(body);
   return {
     center,
     range: isRange(body.range) ? body.range : "drive10",
@@ -108,6 +118,7 @@ function cleanAsk(body: Record<string, unknown>): Ask | null {
     likes,
     bans,
     words,
+    has,
     limits: body.limits,
     lang: body.lang === "en" ? "en" : "zh",
     name: typeof body.name === "string" ? body.name : undefined,
@@ -138,114 +149,124 @@ export default {
     if (path === "/auth/logout" && req.method === "POST") return logout(req);
 
     const parts = path.split("/").filter(Boolean);
-    if (parts[0] !== "api") return env.ASSETS.fetch(req);
-    if (parts[1] === "photo" && parts.length === 2 && req.method === "GET") return placePhoto(url.searchParams.get("u"));
-    const me = await whoAsks(req, env);
-
-    if (parts[1] === "test" && parts[2] === "login" && req.method === "POST" && env.ALLOW_TEST_SETTINGS === "1" && env.SESSION_SECRET) {
-      const body = (await req.json().catch(() => ({}))) as { sub?: string; name?: string };
-      const sub = body.sub ?? "test";
-      await user(env, sub).setName(body.name ?? "Test");
-      return new Response(null, { status: 204, headers: { "set-cookie": await testSession(req, env, sub, body.name ?? "Test") } });
-    }
-
-    if (parts[1] === "me") {
-      if (parts.length === 2 && req.method === "GET") {
-        const data = me ? await user(env, me.sub).me() : { card: null, last: null };
-        // The first time with a changle.ca account on a phone that is signed in here with Google too:
-        // the diet card and the last table come along.
-        if (me?.account && !data.card && !data.last) {
-          const old = await currentUser(req, env);
-          const kept = old ? await user(env, old.sub).me() : null;
-          if (kept && (kept.card || kept.last)) {
-            await user(env, me.sub).adopt(kept);
-            Object.assign(data, kept);
-          }
-        }
-        // Cards saved before a field existed (e.g. typed items) come back filled in.
-        const card = data.card ? cleanLimits(data.card) : null;
-        return json({ user: me ? { name: me.name, via: me.account ? "site" : "google" } : null, near: nearest(req), loginEnabled: loginEnabled(env), demo: !usesGoogle(env), ai: !!env.ANTHROPIC_API_KEY && !!env.MEMBER && !!me?.account, ...data, card });
-      }
-      if (!me) return json({ error: "login" }, 401);
-      if (parts.length === 2 && req.method === "DELETE") {
-        await user(env, me.sub).wipe();
-        return logout(req);
-      }
-      if (parts[2] === "card" && req.method === "PUT") {
-        await user(env, me.sub).setCard(cleanLimits(await req.json().catch(() => ({}))));
-        return json({ ok: true });
-      }
-      if (parts[2] === "last" && req.method === "POST") {
-        const body = (await req.json().catch(() => ({}))) as { code?: string; name?: string };
-        if (typeof body.name !== "string" || !/^\d{4}$/.test(body.code ?? "")) return json({ error: "bad" }, 400);
-        await user(env, me.sub).setLast({ code: body.code!, name: body.name.slice(0, 80), at: Date.now() });
-        return json({ ok: true });
-      }
-    }
-
-    // The one-line start: the line goes to Claude, the home page's choices come back.
-    if (parts[1] === "intent" && parts.length === 2 && req.method === "POST") {
-      // Each line costs a little money, so it's counted against a changle.ca account like the site's
-      // other AI features (docs/membership.md); anyone else's page reads the line by itself.
-      if (!env.ANTHROPIC_API_KEY || !env.MEMBER) return json({ error: "off" }, 503);
-      if (!me?.account) return json({ error: "login" }, 401);
-      const body = (await req.json().catch(() => ({}))) as { text?: unknown };
-      if (typeof body.text !== "string" || !body.text.trim()) return json({ error: "bad" }, 400);
-      if (!(await user(env, me.sub).take("intents", today(), INTENTS_PER_DAY))) return json({ error: "quota" }, 429);
-      const may = await env.MEMBER.use(me.account, "ai").catch(() => null);
-      if (!may?.ok) return json({ error: may ? "quota" : "off" }, may ? 429 : 503);
-      try {
-        return json({ intent: await askClaude(env.ANTHROPIC_API_KEY, body.text, Date.now()) });
-      } catch (e) {
-        console.error("intent", e instanceof Error ? e.message : e);
-        return json({ error: "missed" }, 502);
-      }
-    }
-
-    if (parts[1] === "rooms" && parts.length === 2 && req.method === "POST") {
-      const body = (await req.json().catch(() => ({}))) as { cid?: string; key?: unknown; go?: unknown } & Record<string, unknown>;
-      const ask = cleanAsk(body);
-      if (!ask) return json({ error: "badPlace" }, 400);
-      if (!CID.test(body.cid ?? "")) return json({ error: "bad" }, 400);
-      const denied = await takeUse(env, me, req, body.cid!);
-      if (denied) return denied;
-      const range: RangeId = isRange(body.range) ? body.range : "walk20";
-      const go = body.go === true && typeof body.key === "string" ? { key: body.key, ask } : undefined;
-      for (let i = 0; i < 40; i++) {
-        const code = roomCode();
-        if (await env.ROOMS.get(env.ROOMS.idFromName(code)).init(code, { host: body.cid!, center: ask.center, range, demo: !usesGoogle(env), lang: ask.lang, at: ask.at, occasion: ask.occasion }, go)) return json({ code });
-      }
-      return json({ error: "busy" }, 503);
-    }
-
-    const code = parts[2];
-    if (parts[1] === "rooms" && code && /^\d{4}$/.test(code)) {
-      const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
-      if (parts.length === 3 && req.method === "GET") return json(await stub.info());
-      if (parts[3] === "ask" && req.method === "POST") {
-        const body = (await req.json().catch(() => ({}))) as { cid?: string; key?: unknown } & Record<string, unknown>;
-        const ask = cleanAsk(body);
-        if (!ask || !CID.test(body.cid ?? "") || typeof body.key !== "string") return json({ error: "bad" }, 400);
-        // 409: the table is gone, isn't theirs alone any more, or has run its searches: open another.
-        return (await stub.ask(body.cid!, body.key, ask)) ? json({ ok: true }) : json({ error: "new" }, 409);
-      }
-      if (parts[3] === "rate" && req.method === "POST") {
-        const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
-        const r = cleanRating(body);
-        if (!r || typeof body.cid !== "string") return json({ error: "bad" }, 400);
-        const status = await stub.rate(body.cid, r);
-        // 409: this phone already rated it. 410: nothing to rate here, or the table's ratings are full.
-        return status === "new" ? json({ ok: true }) : json({ error: status }, status === "again" ? 409 : 410);
-      }
-      if (parts[3] === "ws") {
-        if (req.headers.get("Upgrade")?.toLowerCase() !== "websocket") return new Response("expected websocket", { status: 426 });
-        return stub.fetch(req);
-      }
-    }
-
-    return json({ error: "notFound" }, 404);
+    if (parts[0] !== "api") return fileOf(env.ASSETS, req);
+    // The guard at the door: before a table is woken, or a code tried.
+    const net = doorOf(req);
+    if (!(await mayPass(env.ASKS, net))) return tooFast();
+    if (parts[1] === "rooms" && parts.length === 2 && req.method === "POST" && !(await mayPass(env.OPENS, net))) return tooFast();
+    return sealed(await answer(req, env, url, parts));
   },
 } satisfies ExportedHandler<Env>;
+
+/** Everything under /eat/api. */
+async function answer(req: Request, env: Env, url: URL, parts: string[]): Promise<Response> {
+  if (parts[1] === "photo" && parts.length === 2 && req.method === "GET") return placePhoto(url.searchParams.get("u"));
+  const me = await whoAsks(req, env);
+
+  if (parts[1] === "test" && parts[2] === "login" && req.method === "POST" && env.ALLOW_TEST_SETTINGS === "1" && env.SESSION_SECRET) {
+    const body = ((await smallBody(req)) ?? {}) as { sub?: string; name?: string };
+    const sub = body.sub ?? "test";
+    await user(env, sub).setName(body.name ?? "Test");
+    return new Response(null, { status: 204, headers: { "set-cookie": await testSession(req, env, sub, body.name ?? "Test") } });
+  }
+
+  if (parts[1] === "me") {
+    if (parts.length === 2 && req.method === "GET") {
+      const data = me ? await user(env, me.sub).me() : { card: null, last: null };
+      // The first time with a changle.ca account on a phone that is signed in here with Google too:
+      // the diet card and the last table come along.
+      if (me?.account && !data.card && !data.last) {
+        const old = await currentUser(req, env);
+        const kept = old ? await user(env, old.sub).me() : null;
+        if (kept && (kept.card || kept.last)) {
+          await user(env, me.sub).adopt(kept);
+          Object.assign(data, kept);
+        }
+      }
+      // Cards saved before a field existed (e.g. typed items) come back filled in.
+      const card = data.card ? cleanLimits(data.card) : null;
+      return json({ user: me ? { name: me.name, via: me.account ? "site" : "google" } : null, near: nearest(req), loginEnabled: loginEnabled(env), demo: !usesGoogle(env), ai: !!env.ANTHROPIC_API_KEY && !!env.MEMBER && !!me?.account, ...data, card });
+    }
+    if (!me) return json({ error: "login" }, 401);
+    if (parts.length === 2 && req.method === "DELETE") {
+      await user(env, me.sub).wipe();
+      return logout(req);
+    }
+    if (parts[2] === "card" && req.method === "PUT") {
+      await user(env, me.sub).setCard(cleanLimits((await smallBody(req)) ?? {}));
+      return json({ ok: true });
+    }
+    if (parts[2] === "last" && req.method === "POST") {
+      const body = ((await smallBody(req)) ?? {}) as { code?: string; name?: string; meal?: unknown };
+      if (typeof body.name !== "string" || !/^\d{4}$/.test(body.code ?? "")) return json({ error: "bad" }, 400);
+      const meal = cleanAt(body.meal, Date.now()) ?? undefined;
+      await user(env, me.sub).setLast({ code: body.code!, name: body.name.slice(0, 80), at: Date.now(), ...(meal ? { meal } : {}) });
+      return json({ ok: true });
+    }
+  }
+
+  // The one-line start: the line goes to Claude, the home page's choices come back.
+  if (parts[1] === "intent" && parts.length === 2 && req.method === "POST") {
+    // Each line costs a little money, so it's counted against a changle.ca account like the site's
+    // other AI features (docs/membership.md); anyone else's page reads the line by itself.
+    if (!env.ANTHROPIC_API_KEY || !env.MEMBER) return json({ error: "off" }, 503);
+    if (!me?.account) return json({ error: "login" }, 401);
+    const body = ((await smallBody(req)) ?? {}) as { text?: unknown };
+    if (typeof body.text !== "string" || !body.text.trim()) return json({ error: "bad" }, 400);
+    if (!(await user(env, me.sub).take("intents", today(), INTENTS_PER_DAY))) return json({ error: "quota" }, 429);
+    const may = await env.MEMBER.use(me.account, "ai").catch(() => null);
+    if (!may?.ok) return json({ error: may ? "quota" : "off" }, may ? 429 : 503);
+    try {
+      return json({ intent: await askClaude(env.ANTHROPIC_API_KEY, body.text, Date.now()) });
+    } catch (e) {
+      console.error("intent", e instanceof Error ? e.message : e);
+      return json({ error: "missed" }, 502);
+    }
+  }
+
+  if (parts[1] === "rooms" && parts.length === 2 && req.method === "POST") {
+    const body = ((await smallBody(req)) ?? {}) as { cid?: string; key?: unknown; go?: unknown } & Record<string, unknown>;
+    const ask = cleanAsk(body);
+    if (!ask) return json({ error: "badPlace" }, 400);
+    if (!CID.test(body.cid ?? "")) return json({ error: "bad" }, 400);
+    const denied = await takeUse(env, me, req, body.cid!);
+    if (denied) return denied;
+    const range: RangeId = isRange(body.range) ? body.range : "walk20";
+    const go = body.go === true && typeof body.key === "string" ? { key: body.key, ask } : undefined;
+    for (let i = 0; i < 40; i++) {
+      const code = roomCode();
+      if (await env.ROOMS.get(env.ROOMS.idFromName(code)).init(code, { host: body.cid!, center: ask.center, range, demo: !usesGoogle(env), lang: ask.lang, at: ask.at, occasion: ask.occasion }, go)) return json({ code });
+    }
+    return json({ error: "busy" }, 503);
+  }
+
+  const code = parts[2];
+  if (parts[1] === "rooms" && code && /^\d{4}$/.test(code)) {
+    const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
+    if (parts.length === 3 && req.method === "GET") return json(await stub.info());
+    if (parts[3] === "ask" && req.method === "POST") {
+      const body = ((await smallBody(req)) ?? {}) as { cid?: string; key?: unknown } & Record<string, unknown>;
+      const ask = cleanAsk(body);
+      if (!ask || !CID.test(body.cid ?? "") || typeof body.key !== "string") return json({ error: "bad" }, 400);
+      // 409: the table is gone, isn't theirs alone any more, or has run its searches: open another.
+      return (await stub.ask(body.cid!, body.key, ask)) ? json({ ok: true }) : json({ error: "new" }, 409);
+    }
+    if (parts[3] === "rate" && req.method === "POST") {
+      const body = ((await smallBody(req)) ?? {}) as Record<string, unknown>;
+      const r = cleanRating(body);
+      if (!r || typeof body.cid !== "string") return json({ error: "bad" }, 400);
+      const status = await stub.rate(body.cid, r);
+      // 409: this phone already rated it. 410: nothing to rate here, or the table's ratings are full.
+      return status === "new" ? json({ ok: true }) : json({ error: status }, status === "again" ? 409 : 410);
+    }
+    if (parts[3] === "ws") {
+      if (req.headers.get("Upgrade")?.toLowerCase() !== "websocket") return new Response("expected websocket", { status: 426 });
+      return stub.fetch(req);
+    }
+  }
+
+  return json({ error: "notFound" }, 404);
+}
 
 /**
  * The area the phone seems to be in, by its network as Cloudflare places it (roughly a city), for a
@@ -260,12 +281,13 @@ function nearest(req: Request): string | undefined {
   return best.m < 15_000 ? best.n.en : undefined;
 }
 
-/** Starting a table counts toward the account's ten a day; without signing in, toward the few a day guests share. */
+/** Starting a table counts toward the account's ten a day; without signing in, toward the few a day guests share (none while the door is shut). */
 async function takeUse(env: Env, me: Me | null, req: Request, cid: string): Promise<Response | null> {
   if (!loginEnabled(env)) return null;
   const day = today();
   if (me) return (await user(env, me.sub).takeRoom(day, ROOMS_PER_DAY)) ? null : json({ error: "quota" }, 429);
-  const net = await fingerprint(`${env.SESSION_SECRET}|${day}|${req.headers.get("cf-connecting-ip") ?? ""}`);
+  if (await doorShut(env.SITE)) return json({ error: "login" }, 401);
+  const net = await fingerprint(`${env.SESSION_SECRET}|${day}|${networkOf(req.headers.get("cf-connecting-ip"))}`);
   const site = Math.max(0, Number(env.GUEST_TABLES_A_DAY ?? 0) || 0);
   return (await user(env, "guests").takeGuest({ day, phone: cid, net }, site)) ? null : json({ error: "login" }, 401);
 }
@@ -309,6 +331,7 @@ export class RoomDO extends DurableObject<Env> {
   /** The alarm that is set (ms since epoch), so it isn't written again with every message. */
   private wakeAt: number | null = null;
   private readonly roomEnv: RoomEnv = { now: () => Date.now(), random: randomUnit };
+  private readonly pace = new Pace(BURST, PER_SECOND);
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -324,6 +347,7 @@ export class RoomDO extends DurableObject<Env> {
       this.room.presence(ctx.getWebSockets().flatMap((ws) => (ws.deserializeAttachment() as Attachment | null)?.id ?? []));
       // Restarted in the middle of a search: start it again.
       if (st.phase === "finding") void this.work(this.room.searchWant());
+      else if (st.digging) void this.work(this.room.digWant());
     });
   }
 
@@ -383,8 +407,10 @@ export class RoomDO extends DurableObject<Env> {
   }
 
   async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer) {
+    const how = this.pace.next(ws);
+    if (how === "cut") return cutOff(ws);
     const att = ws.deserializeAttachment() as Attachment | null;
-    if (!this.room || !att || typeof message !== "string" || message.length > 8192) return;
+    if (how === "skip" || !this.room || !att || typeof message !== "string" || message.length > 8192) return;
     let msg: ClientMsg;
     try {
       msg = JSON.parse(message);
@@ -422,6 +448,7 @@ export class RoomDO extends DurableObject<Env> {
     this.room.tick();
     if (this.room.expired()) {
       this.room = null;
+      this.kept = undefined;
       await this.ctx.storage.deleteAll();
       return;
     }
@@ -434,13 +461,23 @@ export class RoomDO extends DurableObject<Env> {
     if (!room) return;
     const key = room.st.demo ? undefined : this.env.GOOGLE_PLACES_KEY;
     try {
-      if (want.k === "search") {
-        const places = key ? await searchGoogle(key, want.center, want.range, want.lang, { liked: want.liked, words: want.words, occasion: want.occasion, at: want.at, now: want.now, halal: want.halal, random: randomUnit }) : demoPlaces(want.center, want.range, Date.now(), want.lang);
+      if (want.k !== "details") {
+        const o = { liked: want.liked, words: want.words, occasion: want.occasion, at: want.at, now: want.now, halal: want.halal, random: randomUnit };
+        const got: Found = !key
+          ? demoFound(want.center, want.range, Date.now(), want.lang, want.k === "dig")
+          : want.k === "dig"
+            ? await digGoogle(key, want.center, want.range, want.lang, want.leads, want.known, o)
+            : await searchGoogle(key, want.center, want.range, want.lang, o);
         // Our own numbers, for real places only (demo ones are made up).
-        if (key) await Promise.all(places.map(async (p: Place) => (p.ours = (await this.env.PLACES.get(this.env.PLACES.idFromName(p.id)).get()) ?? undefined)));
-        if (this.room === room) room.found(places, want.run);
+        if (key) await Promise.all(got.places.map(async (p: Place) => (p.ours = (await this.env.PLACES.get(this.env.PLACES.idFromName(p.id)).get()) ?? undefined)));
+        if (this.room === room) {
+          await this.keep(got.kept, want.k === "dig");
+          if (want.k === "dig") room.dug(got, want.run);
+          else room.found(got.places, want.run, got);
+        }
       } else if (key) {
-        const got = await Promise.allSettled(want.ids.map(async (id) => [id, await detailsGoogle(key, id)] as const));
+        const kept = await this.keptOnes();
+        const got = await Promise.allSettled(want.ids.map(async (id) => [id, await detailsGoogle(key, id, room.st.lang ?? "zh", kept[id])] as const));
         const details: Record<string, Partial<Place>> = {};
         for (const g of got) if (g.status === "fulfilled") details[g.value[0]] = g.value[1];
         if (this.room === room) room.enrich(details);
@@ -448,8 +485,25 @@ export class RoomDO extends DurableObject<Env> {
     } catch (e) {
       console.error("places", String(e));
       if (want.k === "search" && this.room === room) room.fail("searchFailed", want.run);
+      if (want.k === "dig" && this.room === room) room.dug(null, want.run);
     }
     await this.commit();
+  }
+
+  /**
+   * What only a card at the top or opened shows (what people say, its picture's name), for every place the
+   * searches found. It stays on the side: the table itself is written down on every tap. Each search has its own
+   * piece, because one may be 2 MB at most and a place takes about 6 KB.
+   */
+  private kept: Record<string, Kept> | undefined;
+  private async keep(more: Record<string, Kept>, add: boolean) {
+    const before = add ? await this.keptOnes() : {};
+    if (!add) await this.ctx.storage.delete([...(await this.ctx.storage.list({ prefix: "kept" })).keys()]);
+    this.kept = { ...before, ...more };
+    await this.ctx.storage.put(`kept:${this.room?.st.searches ?? 0}`, more);
+  }
+  private async keptOnes(): Promise<Record<string, Kept>> {
+    return (this.kept ??= Object.assign({}, ...(await this.ctx.storage.list<Record<string, Kept>>({ prefix: "kept" })).values()));
   }
 
   /** Persist, tell everyone, start any outside work, set the next wake-up. */
@@ -493,8 +547,8 @@ export class RoomDO extends DurableObject<Env> {
   }
 }
 
-/** The last table someone went to, to ask how it was. */
-type Last = { code: string; name: string; at: number; rated?: boolean };
+/** The last table someone decided at, to ask how it was; `meal`: when they eat, if that was planned. */
+type Last = { code: string; name: string; at: number; meal?: number; rated?: boolean };
 
 /** One logged-in person: their diet card, last table and today's count. */
 export class UserDO extends DurableObject<Env> {

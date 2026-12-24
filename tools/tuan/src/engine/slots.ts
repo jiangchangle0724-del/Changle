@@ -4,7 +4,8 @@
 // how many days ahead; the buyer picks one at checkout. Times are Vancouver's (src/engine/time.ts).
 // Pure rules: the server keeps the plan with its group buy and each order's time with the order.
 
-import { vancouverClock, vancouverDay, vancouverHour, vancouverTime } from "./time";
+import { isAway, type Away } from "./away";
+import { dayAfter, vancouverClock, vancouverDay, vancouverHour, vancouverTime } from "./time";
 
 export interface SlotPlan {
   /** the days of the week it runs: 0 Sunday to 6 Saturday */
@@ -153,10 +154,15 @@ export function momentText(at: number, lang: "zh" | "en"): string {
   return lang === "zh" ? `${month}月${date}日 周${WEEK_ZH[week]} ${clockOf(at)}` : `${WEEK_EN[week]} ${MONTH_EN[month - 1]} ${date}, ${clockOf(at)}`;
 }
 
+/** A Vancouver day: "12月12日 周六", "Sat Dec 12". */
+export function dayWords(day: string, lang: "zh" | "en"): string {
+  const [, month, date] = day.split("-").map(Number);
+  const week = weekdayOf(day);
+  return lang === "zh" ? `${month}月${date}日 周${WEEK_ZH[week]}` : `${WEEK_EN[week]} ${MONTH_EN[month - 1]} ${date}`;
+}
+
 /** The weekday of a Vancouver date ("2026-12-05": 6, a Saturday). */
 export const weekdayOf = (day: string): number => new Date(`${day}T12:00:00Z`).getUTCDay();
-/** The Vancouver date so many days after this one. */
-const dayAfter = (day: string, days: number): string => new Date(Date.parse(`${day}T12:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
 /** Today and the next seven dates on the same clock as checkout. */
 export function pickupDays(now: number): string[] {
@@ -167,14 +173,15 @@ export function pickupDays(now: number): string[] {
 /**
  * The times that can be booked now, by day: from today for `ahead` days, on the plan's days of the
  * week, each starting at least `lead` minutes from now; a time with as many orders as it takes is
- * full (`taken`: how many orders that stand each time has, by its start). Days with none are left out.
+ * full (`taken`: how many orders that stand each time has, by its start). Days with none are left out, and so are the days
+ * its shop is away (`away`, src/engine/away.ts: a shop's own goods only).
  */
-export function slotDays(plan: SlotPlan, now: number, taken: ReadonlyMap<number, number>, showSpots = false): SlotDay[] {
+export function slotDays(plan: SlotPlan, now: number, taken: ReadonlyMap<number, number>, showSpots = false, away: Away | null = null): SlotDay[] {
   const out: SlotDay[] = [];
   const today = vancouverDay(onClock(now));
   for (let n = 0; n < plan.ahead; n++) {
     const day = dayAfter(today, n);
-    if (!plan.days.includes(weekdayOf(day))) continue;
+    if (!plan.days.includes(weekdayOf(day)) || isAway(away, now, day)) continue;
     const slots: Slot[] = [];
     for (let start = plan.from; start + plan.length <= plan.to; start += plan.length) {
       const wall = vancouverTime(day, Math.floor(start / 60), start % 60);
@@ -194,10 +201,10 @@ export function slotDays(plan: SlotPlan, now: number, taken: ReadonlyMap<number,
  * now), "slotfull" when it's taken up. `kept`: the time the order being changed already has, which
  * it keeps even once it's too soon to book.
  */
-export function slotFor(plan: SlotPlan, at: unknown, now: number, taken: ReadonlyMap<number, number>, kept: number | null = null): { at: number; end: number } | "slot" | "slotfull" {
+export function slotFor(plan: SlotPlan, at: unknown, now: number, taken: ReadonlyMap<number, number>, kept: number | null = null, away: Away | null = null): { at: number; end: number } | "slot" | "slotfull" {
   if (typeof at !== "number" || !Number.isSafeInteger(at)) return "slot";
   if (kept !== null && at === kept) return { at, end: at + plan.length * 60_000 };
-  const slot = slotDays(plan, now, taken)
+  const slot = slotDays(plan, now, taken, false, away)
     .flatMap((day) => day.slots)
     .find((one) => one.at === at);
   if (!slot) return "slot";

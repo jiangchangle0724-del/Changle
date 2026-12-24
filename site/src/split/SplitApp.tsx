@@ -5,8 +5,8 @@
  *
  * A ledger is kept on the server (tools/split), and every phone that has it keeps a copy with
  * whatever it has recorded and not yet sent (store.ts, syncing.ts), so it works with no signal.
- * Starting one needs a changle.ca sign-in, and then the account keeps its ledgers; joining one
- * from an invitation doesn't. It has no card on the Tools tab yet: its address is the only way in.
+ * Nobody needs an account, to start one or to join one (Steve, 2026-12-22). Signed in to
+ * changle.ca, the account keeps the ledgers, and every phone signed in to it has them.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAccount } from "../account/AccountContext";
@@ -17,6 +17,8 @@ import "../ui/base.css";
 import { ToastProvider } from "../ui/Toast";
 import { viewKeyFrom } from "./invite";
 import { settlement } from "./core";
+import { FromTable } from "./FromTable";
+import { heldCounts } from "./held";
 import { SAMPLE, SAMPLE_ME, sampleLedger } from "./sample";
 import { ExpenseList, ExpenseSearch, Hero, LedgerPage, useSearching, ViewTabs } from "./LedgerPage";
 import { Ledgers } from "./Ledgers";
@@ -26,8 +28,9 @@ import { SettleView } from "./SettleView";
 import "./split.css";
 import { useStartLedger } from "./Start";
 import { heldOf } from "./store";
-import { holdSheets } from "./sheetdrag";
 import { setAccount, startSyncing, syncMine } from "./syncing";
+import { tableHere, tableTaken } from "./table";
+import { tellTables } from "./tables";
 import { Viewing } from "./ViewLink";
 import { arrive, turn } from "./turns";
 import { toolLight, useWorldLight } from "./World";
@@ -41,28 +44,46 @@ export function SplitApp({ id, onBack }: { id?: string; onBack: () => void }) {
   }, [id]);
   // what this phone recorded and couldn't send goes up while 两清 is open, whichever screen is showing
   useEffect(() => startSyncing(), []);
+  // (and a finger that stays down before it lifts has tapped all the same)
+  useEffect(() => heldCounts(), []);
+  // (and with it, where a table was handed over: its ticket hears which ledger it is, as soon as there is a signal)
+  useEffect(() => {
+    const tell = () => document.visibilityState === "visible" && void tellTables();
+    tell();
+    window.addEventListener("online", tell);
+    document.addEventListener("visibilitychange", tell);
+    return () => {
+      window.removeEventListener("online", tell);
+      document.removeEventListener("visibilitychange", tell);
+    };
+  }, []);
+  // a table handed over by 约时间's ticket: 记一笔 for everyone who was there, in place of the list
+  const [table, setTable] = useState(() => (id ? null : tableHere()));
+  useEffect(() => tableTaken(), []);
+  useEffect(() => {
+    if (id) setTable(null);
+  }, [id]);
   // a page turning (turns.ts) goes on once the new page is in: a ledger opened, the list back; or 两清 closed
   useLayoutEffect(() => arrive(), [id]);
   useLayoutEffect(() => () => arrive(), []);
-  // its sheets follow the finger: dragged down, thrown away, sprung back (sheetdrag.ts)
-  useEffect(() => holdSheets(), []);
   // Signed in, the account's ledgers and this phone's are made one: now, when the sign-in changes,
   // and whenever the page comes back to the front (another of the account's phones may have
-  // started one, or taken one off).
+  // started one, or taken one off). Nobody signed in, this phone's are gone over with their spare.
   const { me, status } = useAccount();
   const account = status === "in" && me ? me.id : null;
+  const out = status === "out";
   useEffect(() => {
-    setAccount(account);
+    setAccount(account, out);
     if (!account) return;
     const onFront = () => document.visibilityState === "visible" && void syncMine();
     document.addEventListener("visibilitychange", onFront);
     return () => document.removeEventListener("visibilitychange", onFront);
-  }, [account]);
+  }, [account, out]);
   return (
     <ToastProvider>
       {/* (a ledger's page starts afresh for each ledger: which view it was on belongs to that ledger) */}
       <div className="split ui-category-tool">
-        {id === SAMPLE ? <SamplePage /> : id ? <OneLedger key={id} id={id} /> : <Ledgers onBack={onBack} />}
+        {id === SAMPLE ? <SamplePage /> : id ? <OneLedger key={id} id={id} /> : table ? <FromTable table={table} /> : <Ledgers onBack={onBack} />}
       </div>
     </ToastProvider>
   );
@@ -98,7 +119,7 @@ function SamplePage() {
           <Hero ledger={ledger} me={SAMPLE_ME} lang={lang} rollFrom={null} />
           <Seats ledger={ledger} me={SAMPLE_ME} lang={lang} />
           {(searching || query) && <ExpenseSearch field={searchField} value={query} onChange={setQuery} onDone={() => setSearching(false)} lang={lang} />}
-          <ExpenseList ledger={ledger} me={SAMPLE_ME} lang={lang} landed={null} onLanded={() => {}} query={query} onSearch={searching || query ? undefined : openSearch} />
+          <ExpenseList ledger={ledger} me={SAMPLE_ME} lang={lang} query={query} onSearch={searching || query ? undefined : openSearch} />
         </section>
       ) : (
         <section className="split-panel" id="split-settle" role="tabpanel" aria-labelledby="split-settle-tab">

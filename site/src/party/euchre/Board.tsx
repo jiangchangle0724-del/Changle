@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { haptic, sfx } from "../../lib/sfx";
+import { afterTap, Tick } from "../../lib/tick";
 import { team, trickWinner, type EMove } from "../../shared/euchre";
 import type { ECard, ESuit, EuchreView } from "../../shared/protocol";
 import { afterTable, cardPics, warm, type Mood } from "./art";
@@ -14,12 +15,13 @@ import { Ranks } from "./Ranks";
 import { awayPose, DEAL_MS, dealTime, deckPose, KITTY_AT, orderOf, poseOf, relOf, sceneOf, seatOf, socketOf, TURN_AT, wonPose, type Sprite } from "./scene";
 import { Figure, Tag, type Bubble, type Who } from "./Seat";
 import { eu } from "./sounds";
-import { besideRail, EYE, layoutOf, TRICK, type Layout, type Rel } from "./space";
+import { beside, besideRail, EYE, layoutOf, scoreAt, TRICK, type Layout, type Rel } from "./space";
 import { callOut, chatter, handEnd, namedTitle, outcomeOf, suitWord, whisper, type Chat, type Lang } from "./words";
 import "../../ui/base.css";
 import "./euchre.css";
 
 export type { Who } from "./Seat";
+export type Shout = { id: number; seat: number; text: string; feel?: Bubble["feel"] };
 
 const RELS: Rel[] = [2, 1, 3, 0];
 type Shown = Sprite & { leaving?: boolean };
@@ -49,8 +51,11 @@ export function Table({
   onHurry,
   next,
   waiting,
+  note,
   corner,
   shout,
+  chairs = null,
+  deals = false,
   children,
 }: {
   v: EuchreView;
@@ -70,9 +75,15 @@ export function Table({
   next?: { label: string; onPress: () => void } | null;
   /** ...or what everyone is waiting for */
   waiting?: string;
+  /** a line at the foot of the screen, for someone who didn't get a chair */
+  note?: string;
   corner?: ReactNode;
   /** something a person has just called out: said from their chair */
-  shout?: { id: number; seat: number; text: string } | null;
+  shout?: Shout | null;
+  /** before the first deal: a button stands at the empty chairs (the nearest one's too: "all"), and what lies on the cloth makes room */
+  chairs?: "far" | "all" | null;
+  /** nobody sits here, but the buttons that deal do: the host only watches */
+  deals?: boolean;
   /** the setup's own buttons, or the end of the game, over the table */
   children?: (L: Layout) => ReactNode;
 }) {
@@ -100,18 +111,20 @@ export function Table({
       // (under the bar, and the line a host who only watches gets; not under "no sound yet", which comes and goes)
       const bars = tv ? [] : [...(spot.closest(".screen")?.querySelectorAll(":scope > header, :scope > .watch-strip") ?? [])];
       const top = tv ? 26 : Math.round(Math.max(0, ...bars.map((b) => b.getBoundingClientRect().bottom)) + 4);
-      const safe = parseFloat(getComputedStyle(spot).paddingBottom) || 0;
-      const sig = [w, h, top, safe, holds].join();
+      const keeps = getComputedStyle(spot);
+      const safe = parseFloat(keeps.paddingBottom) || 0;
+      const ends = Math.max(parseFloat(keeps.paddingLeft) || 0, parseFloat(keeps.paddingRight) || 0);
+      const sig = [w, h, top, safe, ends, holds, deals].join();
       if (!w || !h || sig === last) return;
       last = sig;
-      setL(layoutOf({ w, h, top, safe }, { hand: holds, tv }));
+      setL(layoutOf({ w, h, top, safe, ends }, { hand: holds, tv, deals }));
     };
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(layer);
     ro.observe(spot.parentElement!);
     return () => ro.disconnect();
-  }, [tv, holds]);
+  }, [tv, holds, deals]);
   useEffect(() => afterTable(() => warm(cardPics())), []);
   // held upright the table is at its biggest: no hint to turn the phone (ui/ScreenHints.tsx); held sideways, the one about the toolbar may come
   useEffect(() => {
@@ -154,7 +167,7 @@ export function Table({
     return () => window.clearTimeout(id);
   }, [full, trickId]);
 
-  const scene = useMemo(() => sceneOf(v, pending, winSeat), [v, pending, winSeat]);
+  const scene = useMemo(() => sceneOf(v, pending, winSeat, !!chairs), [v, pending, winSeat, chairs]);
   const [src, setSrc] = useState(scene);
   const [list, setList] = useState<Shown[]>(scene);
   if (src !== scene) {
@@ -362,7 +375,7 @@ export function Table({
   useEffect(() => {
     if (!shout) return;
     const id = `s${shout.id}`;
-    setSays((s) => ({ ...s, [shout.seat]: { id, text: shout.text, tone: "chat" } }));
+    setSays((s) => ({ ...s, [shout.seat]: { id, text: shout.text, tone: "chat", feel: shout.feel } }));
     later(() => setSays((s) => (s[shout.seat]?.id === id ? { ...s, [shout.seat]: undefined } : s)), 2200);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shout?.id]);
@@ -530,15 +543,17 @@ export function Table({
 
   const cards = v.hand.filter((c) => c !== pending);
   const trumpShown = v.trump;
-  // while hearts are only on offer, the hand shows what they'd be worth
-  const wouldBe = v.trump ?? (v.phase === "bid1" && v.upcard && up ? (v.upcard.slice(-1) as ESuit) : v.phase === "setup" ? "H" : null);
-  const ask = myTurn ? `${askOf(v, lang, who(v.dealer).name)}${flick ? (zh ? "。点一下，或往上一甩" : ". Tap it, or flick it up") : ""}` : sitting && v.phase === "play" ? (zh ? "队友单干，你歇一手" : "Your partner goes alone. Sit back.") : over && ended && !next && waiting ? waiting : "";
+  // while hearts are only on offer, the hand shows what they'd be worth; later, what the suit my partner would name is
+  const wouldBe = v.trump ?? (v.phase === "bid1" && v.upcard && up ? (v.upcard.slice(-1) as ESuit) : v.phase === "setup" ? "H" : advice?.move.t === "call" ? advice.move.suit : null);
+  const solo = bidding && alone ? (zh ? "单干：队友歇着，五墩全拿得 4 分" : "Alone: your partner sits out. All five tricks score 4.") : null;
+  const ask = myTurn ? `${solo ?? askOf(v, lang, who(v.dealer).name)}${flick ? (zh ? "。点一下，或往上一甩" : ". Tap it, or flick it up") : ""}` : sitting && (v.phase === "play" || v.phase === "trick") ? (zh ? "队友单干，你歇一手" : "Your partner goes alone. Sit back.") : over && ended && !next && waiting ? waiting : "";
   // (what it said stays on it while it fades)
   const asked = useRef<Omit<Parameters<typeof Ask>[0], "L" | "lang" | "no" | "coach"> | null>(null);
-  if (ask) asked.current = { ask, advice: myTurn && advice ? whisper(advice, lang) : null, go: advice?.move.t !== "pass", onCoach: myTurn ? onCoach : undefined, up: bidding };
+  if (ask) asked.current = { ask, advice: myTurn && advice ? whisper(advice, lang) : null, go: advice?.move.t !== "pass" && advice?.why.k !== "cant-win", onCoach: myTurn ? onCoach : undefined, up: bidding };
   const news = useNews(v, who, lang, up);
   const end = ended && v.result ? { ...handEnd(v.result, us, (t) => sides[t === us ? 0 : 1], v.maker === null ? "" : who(v.maker).name, me === null, lang), points: `${sides[v.result.team === us ? 0 : 1]} +${v.result.points}`, tone: (me === null ? "plain" : v.result.team === us ? "good" : "bad") as "good" | "bad" | "plain", big: v.result.points > 1 } : null;
   const cls = `${tv ? "is-tv" : ""} ${L?.wide ? "is-wide" : ""}`;
+  const score = L && scoreAt(L);
 
   return (
     <div className={`eu ${cls}`} ref={anchor} data-phase={v.phase}>
@@ -549,7 +564,7 @@ export function Table({
           <>
             {RELS.filter((r) => r !== 0).map((rel) => {
               const seat = seatOf(rel, base);
-              return <Figure key={rel} rel={rel} who={who(seat)} mood={moodOf(seat)} turn={acting && up && v.turn === seat} dim={v.sitter === seat && !over} L={L} />;
+              return <Figure key={rel} rel={rel} who={who(seat)} mood={moodOf(seat)} feel={says[seat]?.feel} turn={acting && up && v.turn === seat} dim={v.sitter === seat && !over} L={L} />;
             })}
             <TablePic L={L} trump={trumpShown} lamps={named ? "chase" : ended && v.result && (v.phase === "end" || v.result.points > 1) && (me === null || v.result.team === us) ? "party" : ""} />
             <Sockets L={L} ours={v.tricks[us]} theirs={v.tricks[1 - us]} show={!!v.trump && !named} called={v.maker === null ? null : team(v.maker) === us ? "us" : "them"} />
@@ -558,7 +573,7 @@ export function Table({
         )}
         </div>
       </div>
-      <div className={`eu-front ${cls}`} ref={front} onScroll={(e) => (e.currentTarget.scrollTop = 0)} style={{ ["--eu-top" as string]: `${L?.top ?? 0}px`, ["--eu-edge" as string]: `${L ? (tv ? 48 : Math.max(16, L.cx - Math.max(L.R * 1.7, 272))) : 16}px` } as CSSProperties}>
+      <div className={`eu-front ${cls}`} ref={front} onScroll={(e) => (e.currentTarget.scrollTop = 0)} style={{ ["--eu-top" as string]: `${L?.top ?? 0}px`, ["--eu-edge" as string]: `${score?.edge ?? 16}px` } as CSSProperties}>
         {onHurry && <button type="button" className="eu-hurry" tabIndex={-1} aria-label={zh ? "快一点" : "Hurry up"} onClick={() => (over ? ended : up && !named) && onHurry()} />}
         {L && (
           <>
@@ -576,7 +591,7 @@ export function Table({
               ))}
             </div>
             {/* (whoever sits nearest is seen from behind: in front of the cards they hold) */}
-            {me === null && <Figure rel={0} who={who(0)} mood={moodOf(0)} turn={acting && up && v.turn === 0} dim={v.sitter === 0 && !over} L={L} />}
+            {me === null && <Figure rel={0} who={who(0)} mood={moodOf(0)} feel={says[0]?.feel} turn={acting && up && v.turn === 0} dim={v.sitter === 0 && !over} L={L} />}
             {RELS.filter((r) => r !== 0 || me === null).map((rel) => {
               const seat = seatOf(rel, base);
               return (
@@ -593,31 +608,38 @@ export function Table({
               );
             })}
             {live && (
-              <div ref={boards}>
+              <div ref={boards} className={score?.low ? "is-low" : undefined}>
                 <Score side="us" label={sides[0]} n={v.score[us]} target={v.target} lit={lit[us]} />
                 <Score side="them" label={sides[1]} n={v.score[1 - us]} target={v.target} lit={lit[1 - us]} />
               </div>
             )}
-            {!live && <Order L={L} zh={zh} />}
+            {!live && chairs !== "all" && <Order L={L} zh={zh} low={!!chairs} />}
             {named && <Named key={named.id} L={L} suit={named.suit} title={namedTitle(named.suit, lang)} who={named.seat === me ? (zh ? "你叫的，要拿 3 墩" : "You called it: take 3 tricks") : zh ? `${who(named.seat).name}叫的，要拿 3 墩` : `${who(named.seat).name} needs 3 tricks`} alone={named.alone ? (zh ? "单干！" : "Alone!") : null} />}
             {end && !children && <HandEnd L={L} end={end} />}
-            {me !== null && live && cards.length > 0 && (
+            {me !== null && live && !over && (
               <Hand L={L} cards={cards} keyOf={keyOf} engine={engine} rest={(c) => handPose({ key: keyOf(c), card: c, place: { at: "hand", i: cards.indexOf(c), n: cards.length } }, L)} legal={v.legal} act={act} trump={wouldBe} zh={zh} onPlay={playCard} onNo={refuse} onCarry={carry} />
             )}
             {me !== null && <div className={`eu-asks ${ask && !named ? "is-on" : ""}`}>{asked.current && <Ask L={L} {...asked.current} coach={coach} no={no?.text ?? null} lang={lang} />}</div>}
             {myTurn && bidding && <Bids v={v} lang={lang} alone={alone} setAlone={setAlone} onMove={send} advice={advice} L={L} />}
             {ended && next && !children && (
-              <Row L={L} className="is-next">
-                <button type="button" className="eu-btn is-main" onClick={next.onPress}>
+              <Row L={L} next>
+                <button type="button" className="eu-btn is-main" onClick={() => afterTap(next.onPress)}>
+                  <Tick />
                   {next.label}
                 </button>
               </Row>
             )}
-            {me !== null && v.trump && !named && !over && <Ranks v={v} L={L} lang={lang} />}
+            {me !== null && v.trump && !named && !over && <Ranks v={v} L={L} lang={lang} who={who} us={us} />}
+            {/* (held sideways a bid's buttons stand in two rows: over both) */}
             {corner && (
-              <div className="eu-corner" style={L.wide ? { right: 16, bottom: L.h - L.dock.top + 10 } : { right: besideRail(L), bottom: L.h - L.dock.top + 8 }}>
+              <div className="eu-corner" style={L.wide ? { right: L.side, bottom: L.h - L.dock.top + 66 } : { right: besideRail(L), bottom: L.h - L.dock.top + 8 }}>
                 {corner}
               </div>
+            )}
+            {note && (
+              <p className="eu-note" style={L.wide ? beside(L) : undefined}>
+                {note}
+              </p>
             )}
             {children?.(L)}
           </>
@@ -681,9 +703,9 @@ const CardView = memo(function CardView({ id, card, trump, zh, look, bind }: { i
 });
 
 /** Before the first deal: which card beats which, on the cloth. */
-function Order({ L, zh }: { L: Layout; zh: boolean }) {
+function Order({ L, zh, low }: { L: Layout; zh: boolean; low: boolean }) {
   return (
-    <p className="eu-order" style={{ left: L.cx, top: L.cy + L.R * 0.3, width: L.R * 1.5 }}>
+    <p className="eu-order" style={{ left: L.cx, top: L.cy + L.R * (low ? 0.42 : 0.3), width: L.R * 1.5 }}>
       <b>{zh ? "红心做主时，这样比大小" : "With hearts as trump"}</b>
       <span>
         <i>{zh ? "大" : "high"}</i>

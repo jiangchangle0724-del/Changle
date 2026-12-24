@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { fitName, rankRecap, recapDate, recapLink } from "../src/games/recapPoster";
+import { crowdRows, fitName, rankRecap, recapDate, recapLink } from "../src/games/recapPoster";
 import { heading, scan } from "../src/games/recapWords";
 
 const scores = [0, 5, 1, 4, 2].map((count, i) => ({ name: "Seat " + i, count }));
@@ -15,6 +15,10 @@ assert.deepEqual(rankRecap(scores, true).map(r => [r.title.zh, r.title.en]), [
   ["今晚最佳表演", "Star of the show"], ["舞台常客", "Regular on stage"],
   ["热场高手", "Warm-up act"], ["气氛担当", "Good vibes"], ["全身而退", "Got away clean"],
 ]);
+assert.deepEqual(rankRecap(scores, "stories").map(r => [r.title.zh, r.title.en]), [
+  ["故事大王", "Most stories to tell"], ["见多识广", "Been there, done that"],
+  ["也有故事", "A story or two"], ["气氛担当", "Good vibes"], ["一根没弯", "Not one finger down"],
+]);
 const tied = rankRecap([scores[1], { name: " 小  夏 ", count: 5 }, scores[4], scores[0], scores[0]], true);
 assert.deepEqual(tied.map(r => r.place), [1, 1, 3, 4, 4]);
 assert.equal(tied[1].name, " 小  夏 ");
@@ -22,15 +26,23 @@ assert.deepEqual(tied[0].title, tied[1].title);
 assert.deepEqual(tied[3].title, tied[4].title);
 assert.equal(rankRecap(scores.slice(0, 2), false)[1].title.zh, "滴酒不沾");
 assert.deepEqual(rankRecap([], false), []);
-const many = Array.from({ length: 15 }, (_, count) => ({ name: String(count), count }));
-assert.deepEqual(rankRecap(many, false).map(r => r.count), [14, 13, 12, 11, 10, 9, 8, 7]);
-console.log("ok   Stable ranks, ties, zero, eight seats, empty tally, drinking and custom/family titles in both languages");
+const many = Array.from({ length: 15 }, (_, count) => ({ name: String(count), count, c: count }));
+assert.deepEqual(rankRecap(many, false).map(r => [r.count, r.c]), many.map(r => [r.count, r.c]).reverse());
+console.log("ok   Stable ranks, ties, zero, everyone there, empty tally, drinking and custom/family titles in both languages");
+
+// whoever isn't on the podium stands in front of it, as large as there is room for, and nobody off the picture
+for (let n = 1; n <= 15; n++) for (const high of [230, 336]) {
+  const { rows, per, size, cell } = crowdRows(n, high);
+  assert(rows * per >= n && (rows - 1) * per < n, `${n} people in ${rows} rows of ${per}`);
+  assert(per * cell <= 952 && size >= 85 && size * 0.8 * rows < high, `${n} people fit: ${size}px`);
+}
+console.log("ok   The crowd in front of the podium fits, for one person and for fifteen");
 
 const measure = (s: string) => Array.from(s).length;
 assert.equal(fitName("蓝 Berry", 7, measure), "蓝 Berry");
 assert.equal(fitName("蓝 Berry", 5, measure), "蓝 Be…");
 assert.equal(fitName("e\u0301clair", 2, measure), "…");
-assert.deepEqual(heading, { zh: "开席 · 今晚战报", en: "Lazy Susan · Tonight's recap" });
+assert.deepEqual(heading, { zh: "今晚战报", en: "Tonight's recap" });
 assert.deepEqual(scan, { zh: "扫码开下一局", en: "Scan to start the next one" });
 assert.equal(recapLink("seven-eight-nine"), "https://changle.ca/g/seven-eight-nine?from=poster");
 assert.equal(recapDate(Date.parse("2026-12-20T06:59:59Z")), "2026-12-19");
@@ -56,7 +68,7 @@ if (process.argv.includes("--screenshots")) {
         locale: zh ? "zh-CN" : "en-CA", timezoneId: "Asia/Shanghai", serviceWorkers: "block",
       });
       await page.routeWebSocket("**/*", ws => ws.close());
-      // zh: the AI is on and writes a line with slots (grow-C12); en: no AI, so no button.
+      // zh: a member's: the AI writes a line with slots (grow-C12); en: anyone else's: the way to membership, no button.
       const asked: string[] = [];
       await page.route("**/*", route => {
         const url = new URL(route.request().url());
@@ -64,8 +76,8 @@ if (process.argv.includes("--screenshots")) {
           const headers = { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Credentials": "true" };
           if (url.pathname === "/api/ai/line") asked.push(route.request().postData() ?? "");
           const json = url.pathname === "/api/status" ? { paused: false }
-            : zh && url.pathname === "/api/ai/status" ? { on: true, left: 3 }
-            : zh && url.pathname === "/api/ai/line" ? { line: { zh: "{A} 今晚喝了 7 次，{H} 滴酒不沾", en: "{A} drank 7 times; {H} stayed dry." }, left: 2 }
+            : url.pathname === "/api/ai/status" ? { on: true, left: zh ? null : 0 }
+            : zh && url.pathname === "/api/ai/line" ? { line: { zh: "{A} 今晚喝了 7 次，{H} 滴酒不沾", en: "{A} drank 7 times; {H} stayed dry." }, left: null }
             : {};
           return route.fulfill({ headers, json });
         }
@@ -88,22 +100,25 @@ if (process.argv.includes("--screenshots")) {
       await page.goto(origin + play);
       const tap = (name: string) => page.getByRole("button", { name, exact: true }).tap();
       await tap(zh ? "继续这局" : "Pick it up");
-      await tap(zh ? "返回" : "Back");
+      await tap(zh ? "回大厅" : "Back to the home page");
       if (zh) {
         await tap("让 AI 点评一句");
         await page.getByText("小夏 今晚喝了 7 次，阿柚 滴酒不沾").waitFor();
-        await page.getByText("今天还剩 2 次").waitFor();
         const sent = JSON.parse(asked[0]);
         assert.deepEqual(sent, { game: { zh: "真心话大冒险", en: "Truth or Dare" }, drinks: true, family: false, counts: [7, 5, 4, 3, 3, 2, 1, 0] });
         assert.doesNotMatch(asked[0], /Milo|桃子|Kai|小夏|Jo|蓝莓|Coco|阿柚/);
         console.log("ok   AI line: only the game, the counts and the table's settings leave the phone; names filled in here");
       } else {
+        assert.equal(await page.getByRole("link", { name: "Members get a line from the AI" }).getAttribute("href"), "/member");
         assert.equal(await page.getByRole("button", { name: "Ask AI for a line" }).count(), 0);
         assert.equal(asked.length, 0);
       }
-      const [download] = await Promise.all([page.waitForEvent("download"), tap(zh ? "分享战报" : "Share the recap")]);
-      assert.equal(download.suggestedFilename(), "changle-truth-or-dare-2026-12-19.png");
-      const path = `test-results/recap-${lang}.png`;
+      // (a phone without a share sheet: the picture comes on a sheet of its own, lib/handOut.ts)
+      await tap(zh ? "分享战报" : "Share the recap");
+      await page.locator(".picture-out img").waitFor();
+      const [download] = await Promise.all([page.waitForEvent("download"), tap(zh ? "保存图片" : "Save the picture")]);
+      assert.equal(download.suggestedFilename(), "changle-truth-or-dare-2026-12-19.jpg");
+      const path = `test-results/recap-${lang}.jpg`;
       await download.saveAs(path);
 
       // Decode the finished picture with the site's own scanner, as in nye.test.ts.
@@ -119,9 +134,9 @@ if (process.argv.includes("--screenshots")) {
         ctx.drawImage(image, 0, 0);
         const { jsQR } = window as unknown as { jsQR: typeof import("jsqr").default };
         return [width, height, jsQR(ctx.getImageData(0, 0, width, height).data, width, height)?.data];
-      }, "data:image/png;base64," + (await readFile(path)).toString("base64"));
-      assert.deepEqual(result, [1080, 1350, "https://changle.ca/g/truth-or-dare?from=poster"]);
-      console.log("ok  ", path, "390x844 phone, 1080x1350 PNG, Vancouver date and decoded QR");
+      }, "data:image/jpeg;base64," + (await readFile(path)).toString("base64"));
+      assert.deepEqual(result, [1080, 1440, "https://changle.ca/g/truth-or-dare?from=poster"]);
+      console.log("ok  ", path, "390x844 phone, 1080x1440 JPEG, Vancouver date and decoded QR");
       await page.close();
     }
   } finally {

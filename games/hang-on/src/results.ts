@@ -119,3 +119,11 @@ export function renderGoldScore(el: HTMLElement, round: number, wins: readonly n
   });
   el.replaceChildren(...parts);
 }
+
+/** 一个人闯关的结算：和自己最快的一次比（影子，src/host/shadow.ts）。 */
+export const versus = (now: number, best: number): string => {
+  const gap = Math.round(Math.abs(now - best) * 100) / 100;
+  if (!gap) return tr('和自己最快一样快', 'Level with your best');
+  const d = gap.toFixed(gap < 0.1 ? 2 : 1);
+  return now < best ? tr(`比自己最快又快了 ${d} 秒！`, `Your best by ${d} s!`) : tr(`离自己最快还差 ${d} 秒`, `${d} s off your best`);
+};

@@ -1,6 +1,8 @@
 #!/bin/bash
 # The built site in Apple's iPhone simulator (macOS with Xcode only; .github/workflows/ios-look.yml runs it).
 # Usage: bash scripts/ios_look.sh [path ...]     pictures land in ios-look/
+# ONLY="freeze" bash scripts/ios_look.sh         just the scenes that begin with these words (ios_scenes.mjs)
+# SLOW=4 bash scripts/ios_look.sh                four times as long for each scene (an Intel Mac)
 set -u
 cd "$(dirname "$0")/.."
 OUT=ios-look; mkdir -p "$OUT"
@@ -24,16 +26,26 @@ for runtime, devices in json.load(sys.stdin)["devices"].items():
         if n: found.append((int(m[1]), int(m[2]), int(n[1]), bool(n[2]), d["udid"], d["name"]))
 found.sort(); print(found[-1][4]); print(found[-1], file=sys.stderr)')
 echo "simulator $ID"
+# the site opens in the phone's language: Chinese first, as most of its visitors have it (written down before the
+# phone starts: a running one that is told has to start again, and that is minutes)
+PREFS="$HOME/Library/Developer/CoreSimulator/Devices/$ID/data/Library/Preferences"; mkdir -p "$PREFS"
+defaults write "$PREFS/.GlobalPreferences" AppleLanguages -array zh-Hans-CA en-CA
+defaults write "$PREFS/.GlobalPreferences" AppleLocale -string zh_CA
 xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b > /dev/null
+if ! xcrun simctl spawn "$ID" defaults read "Apple Global Domain" AppleLanguages | grep -q zh-Hans; then
+  xcrun simctl spawn "$ID" defaults write "Apple Global Domain" AppleLanguages -array zh-Hans-CA en-CA
+  xcrun simctl spawn "$ID" defaults write "Apple Global Domain" AppleLocale -string zh_CA
+  xcrun simctl shutdown "$ID"; xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b > /dev/null
+fi
+echo "up after $SECONDS s"
 xcrun simctl status_bar "$ID" override --time 9:41 --batteryState charged --batteryLevel 100 2>/dev/null
-# the site opens in the phone's language: Chinese first, as most of its visitors have it
-xcrun simctl spawn "$ID" defaults write "Apple Global Domain" AppleLanguages -array zh-Hans-CA en-CA
-xcrun simctl spawn "$ID" defaults write "Apple Global Domain" AppleLocale -string zh_CA
-xcrun simctl shutdown "$ID"; xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b > /dev/null
 curl -s --retry 20 --retry-connrefused --retry-delay 1 -o /dev/null http://127.0.0.1:4173/
 
 # Safari's first start shows its own welcome; get that over with on a blank page
 xcrun simctl openurl "$ID" "http://127.0.0.1:4173/robots.txt"; sleep 25
+# (iOS 27 is busy with itself for its first minutes on these machines, and a page takes a quarter of a minute to draw)
+if [ "$(sw_vers -productVersion | cut -d. -f1)" -ge 27 ]; then xcrun simctl openurl "$ID" "http://127.0.0.1:4173/"; sleep 300; fi
+if [ -z "${ONLY:-}" ]; then
 xcrun simctl io "$ID" recordVideo --codec h264 --force "$OUT/home.mp4" & FILM=$!
 sleep 3
 i=0
@@ -47,12 +59,13 @@ for page in "${PAGES[@]}"; do
   xcrun simctl io "$ID" screenshot "$OUT/$(printf %02d $i)$(echo "${page%%\?*}" | tr / -).png" > /dev/null 2>&1
   i=$((i + 1))
 done
+fi
 # games under way (ios_scenes.mjs puts a driver into this copy of the site that taps for us)
 if [ $# -eq 0 ]; then
   node scripts/ios_scenes.mjs dist > "$OUT/scenes.tsv"
   while IFS=$'\t' read -r name page seconds film <&3; do
     if [ -n "$film" ]; then xcrun simctl io "$ID" recordVideo --codec h264 --force "$OUT/$name.mp4" & FILM=$!; sleep 2; fi
-    xcrun simctl openurl "$ID" "http://127.0.0.1:4173$page"; sleep "$seconds"
+    xcrun simctl openurl "$ID" "http://127.0.0.1:4173$page"; sleep $((seconds * ${SLOW:-1}))
     xcrun simctl io "$ID" screenshot "$OUT/$name.png" > /dev/null 2>&1
     if [ -n "$film" ]; then kill -INT $FILM; wait $FILM 2>/dev/null; fi
   done 3< "$OUT/scenes.tsv"

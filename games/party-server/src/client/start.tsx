@@ -2,9 +2,11 @@
 // device is better at comes first. Someone with a code from a TV has their own way in.
 import { render as paint } from "preact";
 import { getLang, setLang, tr } from "./common";
+import { Hall } from "./hall";
 import { cover } from "./phone/pictures";
 import { festiveSeason } from "../shared/songs";
 import { themeOf } from "../shared/themes";
+import { source } from "./track";
 
 /** A phone or a tablet in the hand; else a laptop, or a TV's own browser. */
 const hand = matchMedia("(pointer: coarse)").matches;
@@ -14,6 +16,7 @@ const cast = season ? ["song-hao-yun-lai", "song-gong-xi-fa-cai", "song-bai-xin-
 /** Where they came from goes along (links from posters and codes carry it). */
 const from = new URLSearchParams(location.search).get("from");
 const to = (path: string) => (from ? `${path}?from=${encodeURIComponent(from)}` : path);
+source();
 
 function Start() {
   const t = themeOf(cast[1]!);
@@ -32,7 +35,7 @@ function Start() {
   return (
     <div class="start" style={{ "--a": t.a, "--b": t.b, "--n": t.neon } as Record<string, string>}>
       <header class="top">
-        <a class="chip" href="/">changle.ca</a>
+        <Hall />
         <span class="start-gap" />
         <button type="button" class="chip" onClick={() => (setLang(getLang() === "zh" ? "en" : "zh"), render())}>{getLang() === "zh" ? "EN" : "中文"}</button>
       </header>

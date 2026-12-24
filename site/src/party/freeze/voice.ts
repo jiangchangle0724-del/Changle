@@ -16,7 +16,8 @@ const loaded = new Map<string, AudioBuffer | Promise<AudioBuffer | null>>();
 
 async function fetchVoice(b: Bus, lang: Lang): Promise<AudioBuffer | null> {
   try {
-    const res = await fetch(VOICE[lang].file);
+    // (280 KB, first heard ten seconds in: after what the first screen needs)
+    const res = await fetch(VOICE[lang].file, { priority: "low" });
     if (!res.ok || !/audio|octet/.test(res.headers.get("content-type") ?? "")) return null;
     return await b.c.decodeAudioData(await res.arrayBuffer());
   } catch {
@@ -36,6 +37,13 @@ export function loadVoice(lang: Lang) {
     return buf;
   });
   loaded.set(key, p);
+}
+
+/** This language's voice, once it's here (film/sound.ts); null when it can't be had. */
+export async function voiceOf(lang: Lang): Promise<AudioBuffer | null> {
+  loadVoice(lang);
+  const b = bus();
+  return b ? ((await loaded.get(`${lang}@${b.c.sampleRate}`)) ?? null) : null;
 }
 
 let talking: { src: AudioBufferSourceNode; until: number } | null = null;

@@ -12,7 +12,7 @@
 // the camera faces the player as the TV does, so the player's right hand is the coach's R hand
 // (everyone's mirror) and the picture's right is the TV's left.
 
-import type { Pose } from "../coach/pose";
+import { BASE, type Pose } from "../coach/pose";
 import { ANKLE_Y, CHEST_Y, FOREARM, HIP_W, HIP_Y, SHIN, SHOULDER_W, SHOULDER_Y, SPINE_Y, THIGH, UPPER_ARM } from "../coach/sizes";
 
 export const PARTS = ["upperArmR", "foreArmR", "upperArmL", "foreArmL", "thighR", "shinR", "thighL", "shinL", "footR", "footL", "back"] as const;
@@ -224,15 +224,33 @@ export function playerBody(lm: readonly Landmark[]): Body | null {
   return b.sure[N - 1]! > 0.2 ? b : null;
 }
 
-/** Both wrists over the head (y goes down in a picture), elbows up at the shoulders or higher. */
-export function raised(lm: readonly Landmark[]): boolean {
+/**
+ * Both wrists over the head (y goes down in a picture), elbows up at the shoulders or higher. `over`:
+ * how far over the nose, in the height from the shoulders to it: just past the brow, or (HIGH) well
+ * clear of the head, which hands resting on it, as people out of breath do, are not.
+ */
+export const HIGH = 0.95;
+export function raised(lm: readonly Landmark[], over = 0.45): boolean {
   const seen = (i: number) => (lm[i]?.visibility ?? 1) > 0.4;
   if (![0, 11, 12, 15, 16].every(seen)) return false;
   const neck = (lm[11]!.y + lm[12]!.y) / 2;
   const head = neck - lm[0]!.y;
   if (head <= 0) return false;
-  const over = lm[0]!.y - 0.45 * head;
-  return lm[15]!.y < over && lm[16]!.y < over && lm[13]!.y < neck + 0.35 * head && lm[14]!.y < neck + 0.35 * head;
+  const line = lm[0]!.y - over * head;
+  return lm[15]!.y < line && lm[16]!.y < line && lm[13]!.y < neck + 0.35 * head && lm[14]!.y < neck + 0.35 * head;
+}
+
+/** One hand straight up, well over the head, and the other hanging down: the sign for the next song. */
+export function oneUp(lm: readonly Landmark[]): boolean {
+  const seen = (i: number) => (lm[i]?.visibility ?? 1) > 0.4;
+  if (![0, 11, 12, 15, 16].every(seen)) return false;
+  const neck = (lm[11]!.y + lm[12]!.y) / 2;
+  const head = neck - lm[0]!.y;
+  if (head <= 0) return false;
+  // (a hand at the brow or in the hair is no sign: this one is a good way over it, and its elbow is up too)
+  const up = (wrist: number, elbow: number) => lm[wrist]!.y < lm[0]!.y - HIGH * head && lm[elbow]!.y < neck + 0.1 * head;
+  const down = (wrist: number) => lm[wrist]!.y > neck + 0.8 * head;
+  return (up(15, 13) && down(16)) || (up(16, 14) && down(15));
 }
 
 // ---------- a player on the TV
@@ -311,9 +329,13 @@ export function likeness(player: Body, coach: Body, weight: Float32Array = BASE_
   return of > 0 ? sum / of : 0;
 }
 
+/** somebody just standing there */
+const STANDING = coachBody(BASE);
+
 /**
  * Which parts a move is about: each part's weight, more for a part the coach moves a lot in it (how
- * far its direction strays over the move's beats), less for one that only stands by.
+ * far its direction strays over the move's beats) or holds somewhere it isn't when you just stand
+ * there (hands on the cheeks), less for one that only stands by.
  */
 export function moveWeights(bodies: readonly Body[]): Float32Array {
   const w = new Float32Array(N);
@@ -324,7 +346,8 @@ export function moveWeights(bodies: readonly Body[]): Float32Array {
     let spread = 0;
     for (const b of bodies) spread += Math.acos(Math.max(-1, Math.min(1, (b.dir[3 * k]! * m[0]! + b.dir[3 * k + 1]! * m[1]! + b.dir[3 * k + 2]! * m[2]!) / len)));
     spread /= Math.max(1, bodies.length);
-    w[k] = BASE_WEIGHT[k]! * (0.3 + Math.min(1, spread / 0.35));
+    const away = Math.acos(Math.max(-1, Math.min(1, (STANDING.dir[3 * k]! * m[0]! + STANDING.dir[3 * k + 1]! * m[1]! + STANDING.dir[3 * k + 2]! * m[2]!) / len)));
+    w[k] = BASE_WEIGHT[k]! * (0.3 + Math.min(1, Math.max(spread / 0.35, away / 1.1)));
   }
   return w;
 }

@@ -108,8 +108,21 @@ test("every class a page uses has its styles, and no styles are left over", () =
 
 // The words: the ones a buyer's pages use in src/client/i18n.ts, the ones only the merchant's pages
 // use in src/client/i18n-my.ts (they come with the merchant's own script), the 开店 page's in
-// src/client/i18n-sell.ts and 在线预约's in src/client/i18n-book.ts (they come with those pages' own).
-const wordFiles = { buyer: ["../src/client/i18n.ts", "STRINGS"], merchant: ["../src/client/i18n-my.ts", "MY_STRINGS"], sell: ["../src/client/i18n-sell.ts", "SELL_STRINGS"], book: ["../src/client/i18n-book.ts", "BOOK_STRINGS"] };
+// src/client/i18n-sell.ts, 在线预约's in src/client/i18n-book.ts, 排队等位's in src/client/i18n-line.ts and 定制's in src/client/i18n-custom.ts (they
+// come with those pages' own), the shop's side of 定制 in src/client/i18n-make.ts, 店里的大屏's in src/client/i18n-screen.ts, and
+// 桌码's in src/client/i18n-table.ts, and the halls' page's in src/client/i18n-hall.ts.
+const wordFiles = {
+  buyer: ["../src/client/i18n.ts", "STRINGS"],
+  merchant: ["../src/client/i18n-my.ts", "MY_STRINGS"],
+  sell: ["../src/client/i18n-sell.ts", "SELL_STRINGS"],
+  book: ["../src/client/i18n-book.ts", "BOOK_STRINGS"],
+  line: ["../src/client/i18n-line.ts", "LINE_STRINGS"],
+  custom: ["../src/client/i18n-custom.ts", "CUSTOM_STRINGS"],
+  make: ["../src/client/i18n-make.ts", "MAKE_STRINGS"],
+  screen: ["../src/client/i18n-screen.ts", "SCREEN_STRINGS"],
+  table: ["../src/client/i18n-table.ts", "TABLE_STRINGS"],
+  hall: ["../src/client/i18n-hall.ts", "HALL_STRINGS"],
+};
 const words = Object.fromEntries(
   Object.entries(wordFiles).map(([who, [path, name]]) => {
     const source = read(path);
@@ -124,14 +137,25 @@ const uiFiles = readdirSync(here("../src/client/ui/"));
 /** The files of a buyer's pages: what src/client/main.tsx brings in. The build checks the same from the other side (scripts/build.mjs). */
 /** The 开店 page: a script of its own, with its own words (and the buyer's it shares, which every page has). */
 const sellFiles = ["ui/Sell.tsx"];
+/** The halls' page (T94): the same way. */
+const hallFiles = ["ui/Hall.tsx"];
 /** 在线预约 (T80): booking, and a booking's own page, a script of their own; the shop's side of it comes with the merchant's pages and these words. */
 const bookFiles = ["ui/Book.tsx", "ui/Times.tsx"];
-const boardFiles = ["ui/Board.tsx", "ui/BookSetup.tsx"];
-const buyerFiles = ["main.tsx", "api.ts", "ui/Offer.tsx", "ui/Order.tsx", "ui/Home.tsx", "ui/Shop.tsx", "ui/Good.tsx", "ui/Ways.tsx", "ui/Slip.tsx", "ui/Ticket.tsx", "ui/CartLines.tsx", "ui/Tabs.tsx", "ui/Reviews.tsx", "ui/Issue.tsx", "ui/Me.tsx", "ui/GoodPage.tsx", "ui/Deals.tsx", "ui/Sale.tsx", "ui/Stamps.tsx", "ui/common.tsx", "ui/install.tsx", "ui/push.tsx", "ui/Opens.tsx", "ui/Here.tsx", "ui/Badges.tsx", "ui/BookCard.tsx", "ui/lazy.tsx"];
+const boardFiles = ["ui/Board.tsx", "ui/BoardLine.tsx", "ui/BoardParts.tsx", "ui/BoardWants.tsx", "ui/BookSetup.tsx", "ui/TableSetup.tsx"];
+/** 排队等位 (T85): taking a number, and one's own page, a script of their own. (LineWatch.tsx says 到你了 on the tool's other pages, in the words those have.) */
+const lineFiles = ["ui/Line.tsx"];
+/** 定制 (T83): the same way. Asking for one, and one's own page; and the shop's side of it. */
+const customFiles = ["ui/Custom.tsx", "ui/CustomTalk.tsx", "ui/Calendar.tsx"];
+const makeFiles = ["ui/CustomDesk.tsx", "ui/CustomWrite.tsx", "ui/CustomSetup.tsx"];
+/** 桌码 (T91): a table's own page, a script of its own; the shop's side of it is on its board and in its settings. */
+const tableFiles = ["ui/TableTop.tsx"];
+/** 店里的大屏 (T87): opened from the merchant's pages, or by its address on a TV; its words are its own. */
+const screenFiles = ["ui/Screen.tsx"];
+const buyerFiles = ["main.tsx", "came.ts", "api.ts", "going.ts", "ui/Privacy.tsx", "ui/ShopParts.tsx", "ui/NotFound.tsx", "ui/clock.ts", "ui/lazy.tsx", "ui/arrows.ts", "ui/Offer.tsx", "ui/Order.tsx", "ui/Home.tsx", "ui/Top.tsx", "ui/Shop.tsx", "ui/Good.tsx", "ui/Ways.tsx", "ui/Slip.tsx", "ui/Ticket.tsx", "ui/CartLines.tsx", "ui/Tabs.tsx", "ui/Reviews.tsx", "ui/ReviewForm.tsx", "ui/Visits.tsx", "ui/Issue.tsx", "ui/Me.tsx", "ui/GoodPage.tsx", "ui/Deals.tsx", "ui/Sale.tsx", "ui/Stamps.tsx", "ui/common.tsx", "ui/install.tsx", "ui/push.tsx", "ui/Opens.tsx", "ui/Here.tsx", "ui/Badges.tsx", "ui/BookCard.tsx", "ui/CustomCard.tsx", "ui/PrivatePicture.tsx", "ui/lazy.tsx", "ui/LineWatch.tsx", "ui/sound.ts", "ui/onbody.tsx"];
 
 test("every word a person reads is there in both languages", () => {
   for (const [who, { lines }] of Object.entries(words)) {
-    assert.ok(lines.length > (who === "sell" || who === "book" ? 20 : 60));
+    assert.ok(lines.length > (who === "buyer" || who === "merchant" ? 60 : 20), who);
     for (const line of lines) {
       assert.match(line, /zh: "[^"]+|zh: '[^']+/, line);
       assert.match(line, /en: "(?:[^"\\]|\\.)+"/, line);
@@ -142,29 +166,57 @@ test("every word a person reads is there in both languages", () => {
   assert.deepEqual(twice, [], "a word is in one of the lists, not two");
 });
 
+test("what a shop starts from is kept whole, in both languages: no ready-made name is longer than its field", () => {
+  // (the fields' own lengths: src/engine/custom.ts and booking.ts, kinds 24; a question and a choice of one, 30)
+  const setups = client("ui/CustomSetup.tsx") + client("ui/BookSetup.tsx");
+  const kinds = [...setups.matchAll(/\bkinds?: (?:\[([^\]]*)\]|"(\w+)")/g)].flatMap(([, many, one]) => (one ? [one] : [...many.matchAll(/"(\w+)"/g)].map(([, key]) => key))).filter((key) => /^(?:cz|bs)(?!Err)[A-Z]/.test(key));
+  const asks = [...setups.matchAll(/\{ name: "(\w+)", kind: "\w+", must: \w+(?:, choices: "(\w+)")? \}/g)].flatMap(([, name, choices]) => [name, choices].filter(Boolean));
+  assert.ok(kinds.length > 10 && asks.length > 15, `${kinds.length} kinds, ${asks.length} questions`);
+  const said = new Map(Object.values(words).flatMap(({ lines }) => lines.map((line) => /^\s+(\w+): \{ zh: "([^"]*)", en: "([^"]*)" \}/.exec(line)).filter(Boolean).map(([, key, zh, en]) => [key, { zh, en }])));
+  const long = [[kinds, 24], [asks, 30]].flatMap(([keys, most]) => keys.flatMap((key) => ["zh", "en"].flatMap((lang) => said.get(key)[lang].split(",").map((one) => one.trim()).filter((one) => [...one].length > most).map((one) => `${key} (${lang}): ${one}`))));
+  assert.deepEqual(long, []);
+});
+
 test("no line is left over: every one is asked for by a page", () => {
   // (that every line a page asks for exists is the type checker's job: t() takes only the keys of the two lists)
-  const pages = [...uiFiles.map((name) => `ui/${name}`), "main.tsx", "my.tsx", "api.ts"].map(client).join("\n") + words.buyer.rest + words.merchant.rest + words.sell.rest;
-  const keys = [...words.buyer.keys, ...words.merchant.keys, ...words.sell.keys, ...words.book.keys];
-  assert.deepEqual(keys.filter((key) => !pages.includes(`"${key}"`)).sort(), [], "in i18n.ts, i18n-my.ts, i18n-sell.ts or i18n-book.ts, asked for by no page");
+  const pages = [...uiFiles.map((name) => `ui/${name}`), "main.tsx", "my.tsx", "api.ts"].map(client).join("\n") + Object.values(words).map(({ rest }) => rest).join("\n");
+  const keys = Object.values(words).flatMap(({ keys }) => keys);
+  assert.deepEqual(keys.filter((key) => !pages.includes(`"${key}"`)).sort(), [], "in one of the i18n files, asked for by no page");
 });
 
 test("a buyer's page asks only for words it downloads, and a merchant's word is only a merchant's", () => {
   const buyer = buyerFiles.map(client).join("\n") + words.buyer.rest;
   assert.deepEqual(words.merchant.keys.filter((key) => buyer.includes(`"${key}"`)).sort(), [], "move these to i18n.ts: a buyer's page uses them");
-  const merchant = [...uiFiles.map((name) => `ui/${name}`).filter((path) => !buyerFiles.includes(path) && !sellFiles.includes(path) && !bookFiles.includes(path)), "my.tsx"].map(client).join("\n");
-  // (booking downloads the buyer's words too)
+  const merchant = [...uiFiles.map((name) => `ui/${name}`).filter((path) => !buyerFiles.includes(path) && !sellFiles.includes(path) && !hallFiles.includes(path) && !bookFiles.includes(path) && !lineFiles.includes(path) && !customFiles.includes(path) && !tableFiles.includes(path)), "my.tsx"].map(client).join("\n");
+  // (booking, a line and 定制 download the buyer's words too)
   const booking = bookFiles.map(client).join("\n");
-  const merchantOnly = words.buyer.keys.filter((key) => merchant.includes(`"${key}"`) && !buyer.includes(`"${key}"`) && !booking.includes(`"${key}"`));
+  const waiting = lineFiles.map(client).join("\n");
+  const making = customFiles.map(client).join("\n");
+  const table = tableFiles.map(client).join("\n");
+  const merchantOnly = words.buyer.keys.filter((key) => merchant.includes(`"${key}"`) && ![buyer, booking, waiting, making, table].some((text) => text.includes(`"${key}"`)));
   assert.deepEqual(merchantOnly.sort(), [], "move these to i18n-my.ts: only the merchant's pages use them");
   // the 开店 page's words are its own, and it never asks for the merchant's (it doesn't download them)
   const sell = sellFiles.map(client).join("\n");
   assert.deepEqual(words.sell.keys.filter((key) => buyer.includes(`"${key}"`) || merchant.includes(`"${key}"`)).sort(), [], "move these to i18n.ts: another page uses them");
   assert.deepEqual(words.merchant.keys.filter((key) => sell.includes(`"${key}"`)).sort(), [], "the 开店 page asks for a merchant's word it never downloads");
-  // 在线预约's are its own pages' and the shop's side of it: a page that doesn't bring them never asks for one
-  const others = [...uiFiles.map((name) => `ui/${name}`).filter((path) => !bookFiles.includes(path) && !boardFiles.includes(path)), "main.tsx", "my.tsx", "api.ts"].map(client).join("\n") + words.buyer.rest;
-  assert.deepEqual(words.book.keys.filter((key) => others.includes(`"${key}"`)).sort(), [], "move these to i18n.ts: another page uses them");
-  assert.deepEqual([...words.merchant.keys, ...words.sell.keys].filter((key) => booking.includes(`"${key}"`)).sort(), [], "booking asks for a word it never downloads");
+  // the halls' page's words are its own too
+  const hall = hallFiles.map(client).join("\n");
+  assert.deepEqual(Object.entries(words).filter(([who]) => who !== "buyer" && who !== "hall").flatMap(([, { keys }]) => keys).filter((key) => hall.includes(`"${key}"`)), [], "the halls' page asks for a word it never downloads");
+  // 在线预约's are its own pages' and the shop's side of it: a page that doesn't bring them never asks for one; 定制's the same
+  const but = (...files) => [...uiFiles.map((name) => `ui/${name}`).filter((path) => !files.includes(path)), "main.tsx", "my.tsx", "api.ts"].map(client).join("\n") + words.buyer.rest;
+  const asked = (keys, text) => keys.filter((key) => text.includes(`"${key}"`)).sort();
+  assert.deepEqual(asked(words.book.keys, but(...bookFiles, ...boardFiles)), [], "move these to i18n.ts: another page uses them");
+  assert.deepEqual(asked([...words.merchant.keys, ...words.sell.keys], booking), [], "booking asks for a word it never downloads");
+  assert.deepEqual(asked(words.line.keys, but(...lineFiles)), [], "move these to i18n.ts, or the desk's to i18n-book.ts: another page uses them");
+  assert.deepEqual(asked([...words.merchant.keys, ...words.sell.keys, ...words.book.keys, ...words.custom.keys, ...words.make.keys], waiting), [], "a line asks for a word it never downloads");
+  assert.deepEqual(asked(words.custom.keys, but(...customFiles, ...makeFiles)), [], "move these to i18n.ts: another page uses them");
+  assert.deepEqual(asked(words.make.keys, but(...makeFiles)), [], "move these: a page that isn't the shop's side of 定制 uses them");
+  assert.deepEqual(asked(words.screen.keys, but(...screenFiles)), [], "move these: a page that isn't the screen uses them");
+  assert.deepEqual(asked([...words.sell.keys, ...words.book.keys, ...words.line.keys, ...words.custom.keys, ...words.make.keys], screenFiles.map(client).join("\n")), [], "the screen asks for a word it never downloads");
+  assert.deepEqual(asked([...words.merchant.keys, ...words.sell.keys, ...words.book.keys, ...words.make.keys], making), [], "定制 asks for a word it never downloads");
+  assert.deepEqual(asked(words.table.keys, but(...tableFiles)), [], "move these: a page that isn't a table's uses them");
+  assert.deepEqual(asked(words.hall.keys, but(...hallFiles)), [], "move these: a page that isn't the halls' uses them");
+  assert.deepEqual(asked(Object.entries(words).filter(([who]) => who !== "buyer" && who !== "table").flatMap(([, { keys }]) => keys), table), [], "a table's page asks for a word it never downloads");
 });
 
 test("a buyer's stylesheet is the same rules in the same order, without what no buyer's script has a word of", () => {
@@ -175,7 +227,7 @@ test("a buyer's stylesheet is the same rules in the same order, without what no 
     `@font-face{font-family:"a.b"}.a{color:red}.a:is(.gone,.b)>i{x:1}@media print{.b{animation:turn 1s}}html[data-x="}"] .a{x:5}@keyframes turn{to{x:6}}`,
   );
   // every class a buyer's file names keeps every one of its own rules
-  const files = [...buyerFiles, ...bookFiles, ...sellFiles].map(client);
+  const files = [...buyerFiles, ...bookFiles, ...lineFiles, ...customFiles, ...tableFiles, ...sellFiles, ...hallFiles].map(client);
   const theirs = wordsIn(files);
   const kept = stylesFor(styles, (one) => theirs.has(one));
   const count = (text, name) => [...text.matchAll(/([^{}]+)\{/g)].filter((rule) => rule[1].split(",").some((selector) => selector.trim() === `.${name}`)).length;

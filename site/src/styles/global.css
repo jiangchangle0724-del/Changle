@@ -97,6 +97,11 @@ body,
 #root {
   height: 100%;
 }
+/* (what flies past the side of the screen, a stamp coming down or a light thrown up, is cut off there:
+   an Android phone draws the whole page smaller to fit it in, and big again once it is gone) */
+#root {
+  overflow-x: clip;
+}
 
 html {
   -webkit-text-size-adjust: 100%;
@@ -114,6 +119,20 @@ body {
   -webkit-font-smoothing: antialiased;
   overscroll-behavior-y: none;
   touch-action: manipulation;
+}
+
+/* 哪个更划算 (/tools/price) is a page in daylight: from its first paint, before its own styles are here
+   (tools/price/price.css; scripts/postbuild.ts marks the page, UnitPrice.tsx the rest of the time) */
+:root[data-page="price"] {
+  --dusk: color-mix(in oklab, var(--night) 7%, var(--color-paper));
+  --dusk-2: var(--dusk);
+}
+:root[data-page="price"],
+:root[data-page="price"] body {
+  background: color-mix(in oklab, var(--gel-amber) 8%, var(--color-paper));
+}
+:root[data-page="price"] .room-light {
+  display: none;
 }
 
 /* the room light: a colored wash spilling down from the top of the screen */
@@ -141,10 +160,14 @@ body {
   outline: none;
 }
 
-:focus-visible {
+/* ([data-finger], main.tsx: a finger is in use, not a keyboard) */
+:where(html:not([data-finger])) :focus-visible {
   outline: 2px solid var(--moon);
   outline-offset: 3px;
   border-radius: var(--r-small);
+}
+html[data-finger] :focus-visible:not(input, textarea, select) {
+  outline: none;
 }
 
 ::-webkit-scrollbar {
@@ -229,12 +252,6 @@ p {
   line-height: var(--leading);
 }
 
-.hint-ink {
-  color: var(--haze);
-  font-size: var(--text-sm);
-  line-height: var(--leading);
-}
-
 .muted {
   color: var(--fog);
 }
@@ -276,6 +293,8 @@ p {
 .app,
 .hero,
 .sheet,
+.ui-sheet,
+.net-screen,
 .game-card,
 .tv {
   --glow: 0 12px 32px -10px color-mix(in oklab, var(--gel) 72%, transparent);
@@ -366,8 +385,7 @@ p {
   color: var(--moon);
 }
 
-.btn-jade,
-.btn-go {
+.btn-jade {
   background: var(--go);
   color: var(--night);
 }
@@ -453,30 +471,10 @@ p {
   padding: 0 11px;
   font-size: var(--text-sm);
 }
-.chip-selected,
 .chip[aria-pressed="true"] {
   background: var(--gel);
   color: var(--on-gel);
   box-shadow: none;
-}
-.chip-porcelain {
-  background: var(--dusk-3);
-}
-.chip-out {
-  opacity: 0.4;
-  text-decoration: line-through;
-}
-.chip-x {
-  display: inline-grid;
-  place-items: center;
-  width: var(--tap);
-  height: var(--tap);
-  border-radius: var(--r-pill);
-  margin-right: calc(-1 * var(--space-4));
-  margin-left: calc(-1 * var(--space-3));
-  color: var(--haze);
-  flex-shrink: 0;
-  margin-block: calc(-1 * var(--space-1));
 }
 .chip:disabled {
   opacity: 0.4;
@@ -529,9 +527,6 @@ p {
 .field textarea {
   resize: none;
   line-height: var(--leading);
-}
-.field-ink {
-  background: var(--dusk);
 }
 .field-label {
   display: block;
@@ -691,6 +686,16 @@ p {
   align-items: flex-end;
   justify-content: center;
 }
+/* (Safari 26 lets the page show through its bar at the bottom, below the sheet: there is more of the sheet there) */
+.sheet::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  height: 160px;
+  background: inherit;
+}
 .sheet {
   position: relative;
   width: 100%;
@@ -708,6 +713,10 @@ p {
 .sheet:focus,
 .sheet:focus-visible {
   outline: none;
+}
+/* in hand (ui/sheetdrag) */
+.sheet.sheet-held {
+  will-change: transform;
 }
 .sheet-handle {
   width: 40px;
@@ -732,11 +741,12 @@ p {
 .sheet-close {
   margin-right: -8px;
 }
+/* (as wide as the sheet, and down to its foot: a button's glow isn't cut off square) */
 .sheet-body {
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 4px 2px 6px;
-  margin: 0 -2px;
+  padding: 4px 18px 24px;
+  margin: 0 -18px -18px;
   line-height: var(--leading);
 }
 
@@ -763,23 +773,15 @@ p {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  /* (no transition at all, not a very short one: that is one on every element for whatever changes, and while one runs an
+     iPhone draws a box before and after things that have nothing there; the keys of a keypad moved up by one) */
   *,
   *::before,
   *::after {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
+    transition-duration: 0s !important;
     scroll-behavior: auto !important;
-  }
-}
-
-.chip-in {
-  animation: chip-in var(--dur-emphasis) var(--ease-pop) both;
-}
-@keyframes chip-in {
-  from {
-    opacity: 0;
-    scale: 0.6;
   }
 }
 
@@ -809,6 +811,10 @@ p {
  * none, a list that only scrolls up and down) still wins.
  */
 @layer page-defaults {
+  /* (a picture that didn't come: lib/pictures.ts) */
+  img[data-lost] {
+    visibility: hidden;
+  }
   *,
   *::before,
   *::after {

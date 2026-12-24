@@ -8,20 +8,25 @@
 // rows, tells every open phone when something changes and who else has the page open, and deletes
 // itself 60 days after it was made.
 import { DurableObject } from "cloudflare:workers";
-import { BASE } from "../base";
-import { linkCard, type LinkCard } from "../engine/card";
+import { fileOf } from "../../../../site/worker/files";
+import { cutOff, doorOf, mayPass, networkOf, Pace, sealed, tooFast, type Limiter } from "../../../../site/worker/guard";
+import { BASE, ours } from "../base";
+import { linkCard } from "../engine/card";
 import { toIcs } from "../engine/ics";
 import { ADMIN_RE, CODE_RE, KEY_RE, makeAdminCode, makeCode } from "../engine/ids";
 import { vancouverDay } from "../engine/time";
-import type { Here } from "../engine/types";
+import type { EventState, Here } from "../engine/types";
 import { NO_FORECAST, readForecast, WEATHER_SOURCE, type Forecast } from "../engine/weather";
-import { EventRoom, QUIET_MS, type ErrorCode, type Fail, type HostAction, type Meta, type Row, type Store } from "../room/event";
-import { KEY_HEADER, type ApiError, type Claimed, type Created, type Hello, type Hosted, type Push, type Saved, type Snapshot, type Voted } from "../room/protocol";
+import { EventRoom, KEEP_MS, QUIET_MS, type ErrorCode, type Fail, type HostAction, type Meta, type Row, type Store } from "../room/event";
+import { GIVEN, KEY_HEADER, type ApiError, type Claimed, type Created, type Given, type Hello, type Hosted, type LedgerPut, type LedgerWay, type Push, type Saved, type Snapshot, type Voted } from "../room/protocol";
+import { keptKey, withKey } from "./phone";
 
 export interface Env {
   ASSETS: Fetcher;
   EVENTS: DurableObjectNamespace<EventDO>;
   GATES: DurableObjectNamespace<GateDO>;
+  /** the guard at the door (site/worker/guard.ts): how often one network may ask */
+  ASKS?: Limiter;
   /** local runs and tests only: "1" lifts the daily allowances below */
   ALLOW_TEST_SETTINGS?: string;
 }
@@ -43,10 +48,10 @@ async function sha256(text: string): Promise<string> {
 }
 const adminHash = (salt: string, code: string) => sha256(`${salt}:${code}`);
 
-/** The phone's key, fingerprinted; null when it sent none or one that isn't a key. */
-async function keyOf(req: Request): Promise<string | null> {
+/** The phone's key; null when it sent none or one that isn't a key. */
+function keyOf(req: Request): string | null {
   const key = req.headers.get(KEY_HEADER) ?? "";
-  return KEY_RE.test(key) ? sha256(key) : null;
+  return KEY_RE.test(key) ? key : null;
 }
 
 async function body(req: Request): Promise<Record<string, unknown> | null> {
@@ -63,8 +68,18 @@ async function body(req: Request): Promise<Record<string, unknown> | null> {
 /** One more use of `kind` today from this network; false when today's are used up. Networks are told apart by address, kept only as a fingerprint. */
 async function allowed(req: Request, env: Env, kind: string, limit: number): Promise<boolean> {
   if (env.ALLOW_TEST_SETTINGS === "1") return true;
-  const network = await sha256(`when:${req.headers.get("cf-connecting-ip") ?? "local"}`);
+  const network = await sha256(`when:${networkOf(req.headers.get("cf-connecting-ip")) || "local"}`);
   return env.GATES.get(env.GATES.idFromName(network)).take(kind, limit, vancouverDay(Date.now()));
+}
+
+/**
+ * One more time set, in the site's own daily totals (src/client/track.ts, which counts the rest):
+ * at the deadline it sets itself, most often with nobody's page there to say so. Nothing about the
+ * gathering goes with it, and whether it gets there holds nothing up.
+ */
+async function countSet(env: Env): Promise<void> {
+  if (env.ALLOW_TEST_SETTINGS === "1") return;
+  await fetch("https://rooms.changle.ca/api/ev", { method: "POST", headers: { origin: "https://changle.ca" }, body: JSON.stringify({ e: "set", i: "when", m: "net", s: "other" }) }).catch(() => undefined);
 }
 
 /** The last part of a gathering's calendar file's address: /when/api/e/CODE/calendar.ics. */
@@ -83,16 +98,41 @@ const PAGE_HEADERS: Record<string, string> = {
   "content-security-policy": "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://rooms.changle.ca https://cloudflareinsights.com wss://changle.ca ws://127.0.0.1:* ws://localhost:*; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   "referrer-policy": "same-origin",
   "x-content-type-options": "nosniff",
+  "strict-transport-security": "max-age=63072000; includeSubDomains",
+  "cross-origin-opener-policy": "same-origin-allow-popups",
+  "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
 };
 
-async function page(req: Request, env: Env, url: URL, card: LinkCard | null, status: number): Promise<Response> {
+/**
+ * Come to from another of this tool's own pages, so its script is on the phone already: the page
+ * waits for that (a moment) and is whole in its first frame, which the browser needs to carry
+ * things across to (src/client/carry.ts). Anyone else sees the opening screen while it loads.
+ */
+function fromHere(req: Request, url: URL): boolean {
+  const from = req.headers.get("referer") ?? "";
+  return URL.canParse(from) && new URL(from).origin === url.origin && ours(new URL(from).pathname);
+}
+
+/** `given`: the gathering the page is about, and what the phone opening it is to it, where that's known. */
+async function page(req: Request, env: Env, url: URL, given: Given | null, status: number): Promise<Response> {
   const file = await env.ASSETS.fetch(new Request(new URL(`${BASE}/`, url), { headers: req.headers }));
   const headers = new Headers(file.headers);
   for (const [name, value] of Object.entries(PAGE_HEADERS)) headers.set(name, value);
   const res = new Response(file.body, { status: file.ok ? status : file.status, headers });
-  if (!card) return res;
+  const near = fromHere(req, url);
+  if (!given && !near) return res;
+  const out = new HTMLRewriter();
+  if (near) out.on("script[src]", { element: (el) => void el.setAttribute("blocking", "render") });
+  if (!given) return out.transform(res);
+  // Someone opening it gets the gathering with the page (src/client/given.ts). A chat making its
+  // link preview gets only what the link says: nobody's name or times are in it.
+  if (req.headers.get("sec-fetch-dest") === "document") {
+    const text = JSON.stringify(given).replace(/</g, "\\u003c");
+    out.on("#app", { element: (el) => void el.before(`<script type="application/json" id="${GIVEN}">${text}</script>`, { html: true }) });
+  }
+  const card = linkCard(given.state);
   const say = (content: string) => ({ element: (el: Element) => void el.setAttribute("content", content) });
-  return new HTMLRewriter()
+  return out
     .on("title", { element: (el) => void el.setInnerContent(card.title) })
     .on('meta[property="og:title"]', say(card.title))
     .on('meta[name="description"]', say(card.line))
@@ -130,96 +170,133 @@ async function weather(env: Env, ctx: ExecutionContext): Promise<Response> {
 
 export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-    const url = new URL(req.url);
-    if (url.pathname !== BASE && !url.pathname.startsWith(`${BASE}/`)) return new Response("not found", { status: 404 });
-    const parts = url.pathname.slice(BASE.length).split("/").filter(Boolean);
-
-    if (parts.length === 0) return page(req, env, url, null, 200);
-    if (parts.length === 1 && CODE_RE.test(parts[0])) {
-      const card = await env.EVENTS.get(env.EVENTS.idFromName(parts[0])).card();
-      return page(req, env, url, card, card ? 200 : 404);
-    }
-    if (parts[0] !== "api") return env.ASSETS.fetch(req);
-
-    // ---------- the API ----------
-    const keyHash = await keyOf(req);
-
-    if (parts.length === 2 && parts[1] === "events" && req.method === "POST") {
-      if (!keyHash) return refuse("key", 400);
-      const input = await body(req);
-      if (!input) return refuse("bad", 400);
-      if (!(await allowed(req, env, "make", MAKES_PER_DAY))) return refuse("limit", 429);
-      const now = Date.now();
-      const adminCode = makeAdminCode(rand);
-      const salt = makeCode(rand, 16);
-      const hashed = await adminHash(salt, adminCode);
-      for (let tries = 0; tries < 5; tries++) {
-        const code = makeCode(rand);
-        const made = await env.EVENTS.get(env.EVENTS.idFromName(code)).create({ code, title: input.title, days: input.days, grain: input.grain, hostHash: keyHash, adminHash: hashed, adminSalt: salt, now, today: vancouverDay(now) });
-        if (made.ok) return json({ code, adminCode, state: made.state } satisfies Created, 201);
-        if (made.error !== "exists") return failed(made);
-      }
-      return refuse("bad", 500);
-    }
-
-    if (parts.length === 2 && parts[1] === "weather" && req.method === "GET") return weather(env, ctx);
-
-    if (parts[1] !== "e" || !CODE_RE.test(parts[2] ?? "")) return refuse("notfound", 404);
-    const stub = env.EVENTS.get(env.EVENTS.idFromName(parts[2]));
-    const what = parts[3];
-
-    if (parts.length === 3 && req.method === "GET") {
-      const snap = await stub.snapshot(keyHash);
-      return snap ? json(snap satisfies Snapshot) : refuse("notfound", 404);
-    }
-    if (parts.length === 4 && what === "ws" && req.method === "GET") {
-      if (req.headers.get("upgrade")?.toLowerCase() !== "websocket") return new Response("expected websocket", { status: 426 });
-      const origin = req.headers.get("origin");
-      if (origin && new URL(origin).host !== url.host) return new Response("forbidden", { status: 403 });
-      return stub.fetch(req);
-    }
-    // The time that was set, as a calendar file. An iPhone opens it straight in its Calendar; it
-    // isn't there until a time is set, and it is never kept, since the host can choose again.
-    if (parts.length === 4 && what === CALENDAR_FILE && req.method === "GET") {
-      const state = (await stub.snapshot(null))?.state;
-      if (!state?.settled) return new Response("not found", { status: 404, headers: { "cache-control": "no-store" } });
-      const { day, part, at, from, to } = state.settled;
-      return new Response(toIcs({ code: state.code, title: state.title, day, part, setAt: at, from, to }), {
-        headers: {
-          "content-type": "text/calendar; charset=utf-8",
-          "content-disposition": `inline; filename="when-${state.code}.ics"`,
-          "cache-control": "no-store",
-          "x-content-type-options": "nosniff",
-        },
-      });
-    }
-    if (parts.length !== 4 || req.method !== "POST") return refuse("notfound", 404);
-    if (!keyHash) return refuse("key", 400);
-    const input = await body(req);
-    if (!input) return refuse("bad", 400);
-
-    if (what === "me") {
-      const saved = await stub.saveMine(keyHash, input);
-      return saved.ok ? json({ id: saved.id, state: saved.state } satisfies Saved) : failed(saved);
-    }
-    if (what === "start") {
-      const voted = await stub.vote(keyHash, input.starts);
-      return voted.ok ? json({ state: voted.state } satisfies Voted) : failed(voted);
-    }
-    if (what === "host") {
-      const done = await stub.hostAct(keyHash, input as unknown as HostAction);
-      return done.ok ? json({ state: done.state, ...(done.id ? { id: done.id } : {}) } satisfies Hosted) : failed(done);
-    }
-    if (what === "claim") {
-      const code = typeof input.adminCode === "string" ? input.adminCode.trim() : "";
-      if (!ADMIN_RE.test(code)) return refuse("wrong", 403);
-      if (!(await allowed(req, env, "claim", CLAIMS_PER_DAY))) return refuse("limit", 429);
-      const claimed = await stub.claim(keyHash, code);
-      return claimed.ok ? json({ host: true } satisfies Claimed) : failed(claimed);
-    }
-    return refuse("notfound", 404);
+    // the guard at the door, before a gathering is woken or a code tried
+    if (!(await mayPass(env.ASKS, doorOf(req)))) return tooFast();
+    return sealed(await answer(req, env, ctx));
   },
 } satisfies ExportedHandler<Env>;
+
+/** The fingerprint of the key this phone was given back (./phone.ts), if it has one. */
+async function keptHash(req: Request): Promise<string | null> {
+  const kept = keptKey(req);
+  return kept && (await sha256(kept));
+}
+
+/** The pages and the API, past the guard. */
+async function answer(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const url = new URL(req.url);
+  if (!ours(url.pathname)) return new Response("not found", { status: 404 });
+  const parts = url.pathname.slice(BASE.length).split("/").filter(Boolean);
+
+  if (parts.length === 0) return page(req, env, url, null, 200);
+  if (parts.length === 1 && CODE_RE.test(parts[0])) {
+    const stub = env.EVENTS.get(env.EVENTS.idFromName(parts[0]));
+    const kept = keptKey(req);
+    const snap: Snapshot | null = kept ? await stub.snapshot(await sha256(kept)) : null;
+    const state: EventState | null = kept ? (snap?.state ?? null) : await stub.look();
+    const res = await page(req, env, url, state && { state, ...(snap?.host || snap?.me ? { host: snap.host, me: snap.me } : {}) }, state ? 200 : 404);
+    // friends' plans are for whoever has the link: a search engine that comes across one leaves it out
+    res.headers.set("x-robots-tag", "noindex");
+    return res;
+  }
+  if (parts[0] !== "api") return fileOf(env.ASSETS, req);
+
+  // ---------- the API ----------
+  const key = keyOf(req);
+  const keyHash = key && (await sha256(key));
+
+  if (parts.length === 2 && parts[1] === "events" && req.method === "POST") {
+    if (!key || !keyHash) return refuse("key", 400);
+    const input = await body(req);
+    if (!input) return refuse("bad", 400);
+    if (!(await allowed(req, env, "make", MAKES_PER_DAY))) return refuse("limit", 429);
+    const now = Date.now();
+    const adminCode = makeAdminCode(rand);
+    const salt = makeCode(rand, 16);
+    const hashed = await adminHash(salt, adminCode);
+    for (let tries = 0; tries < 5; tries++) {
+      const code = makeCode(rand);
+      const made = await env.EVENTS.get(env.EVENTS.idFromName(code)).create({ code, title: input.title, days: input.days, grain: input.grain, places: input.places, hostHash: keyHash, adminHash: hashed, adminSalt: salt, now, today: vancouverDay(now) });
+      if (made.ok) return withKey(json({ code, adminCode, state: made.state } satisfies Created, 201), key, code, made.state.expiresAt, req);
+      if (made.error !== "exists") return failed(made);
+    }
+    return refuse("bad", 500);
+  }
+
+  if (parts.length === 2 && parts[1] === "weather" && req.method === "GET") return weather(env, ctx);
+
+  if (parts[1] !== "e" || !CODE_RE.test(parts[2] ?? "")) return refuse("notfound", 404);
+  const code = parts[2];
+  const stub = env.EVENTS.get(env.EVENTS.idFromName(code));
+  const what = parts[3];
+  /** The answer to a phone the gathering knows by this key: it keeps the key for good (./phone.ts), unless it has already. */
+  const known = (res: Response, until: number) => (key && keptKey(req) !== key ? withKey(res, key, code, until, req) : res);
+
+  if (parts.length === 3 && req.method === "GET") {
+    const snap: Snapshot | null = await stub.snapshot(keyHash);
+    if (!snap) return refuse("notfound", 404);
+    if (snap.host || snap.me) return known(json(snap), snap.state.expiresAt);
+    // nobody the gathering knows, by the key it has now: maybe by the one it had
+    const kept = keptKey(req);
+    const was: Snapshot | null = kept && kept !== key ? await stub.snapshot(await sha256(kept)) : null;
+    return json(was && (was.host || was.me) ? ({ ...was, key: kept! } satisfies Snapshot) : snap);
+  }
+  if (parts.length === 4 && what === "ws" && req.method === "GET") {
+    if (req.headers.get("upgrade")?.toLowerCase() !== "websocket") return new Response("expected websocket", { status: 426 });
+    const origin = req.headers.get("origin");
+    if (origin && new URL(origin).host !== url.host) return new Response("forbidden", { status: 403 });
+    return stub.fetch(req);
+  }
+  // The time that was set, as a calendar file. An iPhone opens it straight in its Calendar; it
+  // isn't there until a time is set, and it is never kept, since the host can choose again.
+  if (parts.length === 4 && what === CALENDAR_FILE && req.method === "GET") {
+    const state = (await stub.snapshot(null))?.state;
+    if (!state?.settled) return new Response("not found", { status: 404, headers: { "cache-control": "no-store" } });
+    const { day, part, at, from, to } = state.settled;
+    return new Response(toIcs({ code: state.code, title: state.title, day, part, setAt: at, from, to, hours: state.hours?.[part] }), {
+      headers: {
+        "content-type": "text/calendar; charset=utf-8",
+        "content-disposition": `inline; filename="when-${state.code}.ics"`,
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+      },
+    });
+  }
+  // what opens the ledger on its ticket, for someone who is in it
+  if (parts.length === 4 && what === "ledger" && req.method === "GET") {
+    const way = await stub.ledgerFor(keyHash, await keptHash(req));
+    return way.ok ? json({ id: way.id, key: way.key } satisfies LedgerWay) : failed(way);
+  }
+  if (parts.length !== 4 || req.method !== "POST") return refuse("notfound", 404);
+  if (!keyHash) return refuse("key", 400);
+  const input = await body(req);
+  if (!input) return refuse("bad", 400);
+
+  if (what === "me") {
+    const saved = await stub.saveMine(keyHash, input);
+    return saved.ok ? known(json({ id: saved.id, state: saved.state } satisfies Saved), saved.state.expiresAt) : failed(saved);
+  }
+  if (what === "start") {
+    const voted = await stub.vote(keyHash, input.starts);
+    return voted.ok ? json({ state: voted.state } satisfies Voted) : failed(voted);
+  }
+  if (what === "ledger") {
+    const put = await stub.putLedger(keyHash, input, await keptHash(req));
+    return put.ok ? json({ state: put.state } satisfies LedgerPut) : failed(put);
+  }
+  if (what === "host") {
+    const done = await stub.hostAct(keyHash, input as unknown as HostAction);
+    return done.ok ? json({ state: done.state, ...(done.id ? { id: done.id } : {}) } satisfies Hosted) : failed(done);
+  }
+  if (what === "claim") {
+    const typed = typeof input.adminCode === "string" ? input.adminCode.trim() : "";
+    if (!ADMIN_RE.test(typed)) return refuse("wrong", 403);
+    if (!(await allowed(req, env, "claim", CLAIMS_PER_DAY))) return refuse("limit", 429);
+    const claimed = await stub.claim(keyHash, typed);
+    return claimed.ok ? known(json({ host: true } satisfies Claimed), Date.now() + KEEP_MS) : failed(claimed);
+  }
+  return refuse("notfound", 404);
+}
 
 /** The room's store, in the Durable Object's own SQLite. Nothing is written for a gathering nobody made. */
 function sqlStore(sql: SqlStorage): Store {
@@ -269,19 +346,31 @@ const sameHere = (here: Here) => JSON.stringify([here.ids, here.others, here.hos
 /** One gathering. */
 export class EventDO extends DurableObject<Env> {
   private room: EventRoom;
+  /** a phone says who it is once; anything like a stream of words is somebody else */
+  private readonly pace = new Pace(20, 1);
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.room = new EventRoom(sqlStore(ctx.storage.sql));
   }
 
-  /** Its 60 days are up (the alarm can be a little late): gone already, as far as anyone can tell. */
+  /**
+   * There is such a gathering, as it stands this moment (the alarm can be a little late): its 60
+   * days are not up, and a time that sets itself at the deadline has been set.
+   */
   private async live(): Promise<boolean> {
     const until = this.room.expiresAt;
     if (until === null) return false;
-    if (Date.now() < until) return true;
-    await this.end();
-    return false;
+    const now = Date.now();
+    if (now >= until) {
+      await this.end();
+      return false;
+    }
+    if (this.room.settleIfDue(now)) {
+      this.changed();
+      this.ctx.waitUntil(countSet(this.env));
+    }
+    return true;
   }
 
   private async end(): Promise<void> {
@@ -373,18 +462,18 @@ export class EventDO extends DurableObject<Env> {
     return left;
   }
 
-  /** While anyone has the page open, wake within a minute to let go of the phones that went quiet. */
-  private async sweepSoon(): Promise<void> {
+  /** Wake at this moment at the latest; the alarm works out the next one from there. */
+  private async wakeBy(at: number): Promise<void> {
     const until = this.room.expiresAt;
     if (until === null) return;
-    const soon = Math.min(until, Date.now() + SWEEP_MS);
+    const soon = Math.min(until, at);
     const set = await this.ctx.storage.getAlarm();
     if (set === null || set > soon) await this.ctx.storage.setAlarm(soon);
   }
 
-  /** What its link says in a chat; null when there's no such gathering. */
-  async card(): Promise<LinkCard | null> {
-    return (await this.live()) ? linkCard(this.room.state()!) : null;
+  /** The gathering as anyone with its link sees it; null when there's no such gathering. */
+  async look(): Promise<EventState | null> {
+    return (await this.live()) ? this.room.state() : null;
   }
 
   async create(input: Parameters<EventRoom["create"]>[0]): Promise<WithState | Fail> {
@@ -415,7 +504,21 @@ export class EventDO extends DurableObject<Env> {
   async hostAct(keyHash: string, action: HostAction): Promise<WithState<{ id?: string }> | Fail> {
     if (!(await this.live())) return { ok: false, error: "gone" };
     const done = this.room.hostAct(keyHash, action, Date.now(), () => makeCode(rand, 10));
-    return done.ok ? { ok: true, state: this.changed(), ...(done.id ? { id: done.id } : {}) } : done;
+    if (!done.ok) return done;
+    const state = this.changed();
+    if (this.room.dueAt !== null) await this.wakeBy(this.room.dueAt);
+    return { ok: true, state, ...(done.id ? { id: done.id } : {}) };
+  }
+
+  async putLedger(keyHash: string, input: Record<string, unknown>, was: string | null): Promise<WithState | Fail> {
+    if (!(await this.live())) return { ok: false, error: "gone" };
+    const put = this.room.putLedger(keyHash, input, Date.now(), was);
+    return put.ok ? { ok: true, state: this.changed() } : put;
+  }
+
+  async ledgerFor(keyHash: string | null, was: string | null): Promise<{ ok: true; id: string; key: string } | Fail> {
+    if (!(await this.live())) return { ok: false, error: "gone" };
+    return this.room.ledgerFor(keyHash, was);
   }
 
   async claim(keyHash: string, code: string): Promise<{ ok: true } | Fail> {
@@ -441,7 +544,9 @@ export class EventDO extends DurableObject<Env> {
 
   /** A phone saying which key is its own (Hello); nothing else is listened to. "ping" is answered before it gets here. */
   async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
-    if (typeof message !== "string" || message.length > 200) return;
+    const how = this.pace.next(ws);
+    if (how === "cut") return cutOff(ws);
+    if (how === "skip" || typeof message !== "string" || message.length > 200) return;
     let said: Partial<Hello> | null;
     try {
       said = JSON.parse(message) as Partial<Hello> | null;
@@ -457,7 +562,8 @@ export class EventDO extends DurableObject<Env> {
       return; // closed while this was on its way
     }
     this.tellHere();
-    await this.sweepSoon();
+    // while anyone has the page open, wake within a minute to let go of the phones that went quiet
+    await this.wakeBy(Date.now() + SWEEP_MS);
   }
 
   async webSocketClose(ws: WebSocket, code: number): Promise<void> {
@@ -478,13 +584,11 @@ export class EventDO extends DurableObject<Env> {
     this.tellHere(ws);
   }
 
-  /** The 60 days are up; or, while anyone has the page open, time to let go of the phones that went quiet. */
+  /** The 60 days are up, or the time sets itself at the deadline (both in live()); or, while anyone has the page open, time to let go of the phones that went quiet. */
   async alarm(): Promise<void> {
-    const until = this.room.expiresAt;
-    if (until === null) return;
-    if (Date.now() >= until) return this.end();
+    if (!(await this.live())) return;
     const left = this.tellHere();
-    await this.ctx.storage.setAlarm(left > 0 ? Math.min(until, Date.now() + SWEEP_MS) : until);
+    await this.ctx.storage.setAlarm(Math.min(this.room.expiresAt!, this.room.dueAt ?? Infinity, left > 0 ? Date.now() + SWEEP_MS : Infinity));
   }
 }
 

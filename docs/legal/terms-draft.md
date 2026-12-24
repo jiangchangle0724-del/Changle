@@ -28,7 +28,7 @@ changle.ca (including its party games, online rooms, and tools) is operated by *
 - **MoneyLens (`money.changle.ca`):** Currently restricted to the site owner during private development. Public use will be governed by separate MoneyLens Terms and disclaimers.
 
 ## 5. Memberships, Billing, and Refunds
-- **Free Uses & Membership:** Certain tools (`随便 /eat`, `两清 /split`, and `心里有数 MoneyLens` once open) include 3 free uses per account; opening a shop on `跟一单 /tuan` requires an active membership (subject to owner approval).
+- **What Is Free & Membership:** Every game and tool is free, without a limit on uses, and so is opening a shop on `跟一单 /tuan` (subject to owner approval). AI features (for example questions, plays, playlists or party wheels written by an AI, and price tags and receipts read from a photo) are for members only, without limit within fair use.
 - **Pricing & Taxes:** Membership tiers are billed in Canadian dollars (CAD): Monthly (`C$5.20/month`), Annual (`C$52/year`), and Lifetime (`C$520` one-time, limited to 5 slots site-wide). No GST or PST is added for now: the operator is below the registration thresholds, and this is to be checked again with an accountant before they are reached.
 - **Payments:** Processed by **Stripe**. You can manage or cancel your subscription at any time via the Stripe Customer Portal link on the Membership page; when a cancellation takes effect `[PLACEHOLDER: to confirm; this depends on Stripe's settings and is not set in the code]`.
 - **Renewal, cancellation and refunds:**
@@ -93,7 +93,7 @@ changle.ca（包括网站上的派对游戏、联机房间及各类工具）由 
 - **心里有数 / MoneyLens (`money.changle.ca`)：** 目前在内测阶段仅对站长本人开放。正式开放时将适用单独的 MoneyLens 条款与免责声明。
 
 ## 5. 会员、计费与退款
-- **免费次数与会员：** 部分工具（`随便 /eat`、`两清 /split` 以及正式开放后的 `心里有数 MoneyLens`）每个账号包含 3 次免费使用额度；在 `跟一单 /tuan` 开店需要有效会员身份（且需站长审核）。
+- **免费内容与会员：** 全部游戏和工具免费、不限次；在 `跟一单 /tuan` 开店也免费（需站长审核）。AI 功能（例如 AI 出题、编剧、配歌、做转盘，拍照读价签和小票）只供会员使用，在正常使用范围内不限次。
 - **价格与税费：** 会员以加元（CAD）计费：月付 `C$5.20/月`、年付 `C$52/年`、终身会员 `C$520` 一次付清（全站限量 5 个）。目前不另加 GST 或 PST：站长的营业额在登记门槛以下，接近门槛之前会再请会计确认。
 - **付款管理：** 付款由 **Stripe** 处理。您可随时通过会员页面的 Stripe 账单门户管理或取消订阅，取消何时生效 `[PLACEHOLDER: 待确认；取决于 Stripe 设置，代码中未设定]`。
 - **续费、取消与退款：**

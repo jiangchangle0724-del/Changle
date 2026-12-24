@@ -71,6 +71,17 @@ import m0068 from "../../migrations/0068_taxes_tips.sql";
 import m0069 from "../../migrations/0069_permit_checked.sql";
 import m0070 from "../../migrations/0070_bookings.sql";
 import m0071 from "../../migrations/0071_words.sql";
+import m0072 from "../../migrations/0072_customs.sql";
+import m0073 from "../../migrations/0073_line.sql";
+import m0074 from "../../migrations/0074_billed.sql";
+import m0075 from "../../migrations/0075_tables.sql";
+import m0076 from "../../migrations/0076_visit_reviews.sql";
+import m0077 from "../../migrations/0077_tallies.sql";
+import m0078 from "../../migrations/0078_came.sql";
+import m0079 from "../../migrations/0079_doors.sql";
+import m0080 from "../../migrations/0080_away.sql";
+import m0081 from "../../migrations/0081_account.sql";
+import m0082 from "../../migrations/0082_top.sql";
 
 // (a file that has been applied on the live database is never edited again: a change is a new file, added here)
 const MIGRATIONS: [name: string, sql: string][] = [
@@ -145,17 +156,37 @@ const MIGRATIONS: [name: string, sql: string][] = [
   ["0069_permit_checked", m0069],
   ["0070_bookings", m0070],
   ["0071_words", m0071],
+  ["0072_customs", m0072],
+  ["0073_line", m0073],
+  ["0074_billed", m0074],
+  ["0075_tables", m0075],
+  ["0076_visit_reviews", m0076],
+  ["0077_tallies", m0077],
+  ["0078_came", m0078],
+  ["0079_doors", m0079],
+  ["0080_away", m0080],
+  ["0081_account", m0081],
+  ["0082_top", m0082],
 ];
 
-/** A migration file as statements: comments dropped, split at each ";". (No ";" inside a string or a comment in these files.) */
+/** A migration file as statements: comments dropped, split at each ";", a trigger whole, up to its END. (No ";" inside a string or a comment in these files.) */
 export function statements(sql: string): string[] {
-  return sql
+  const parts = sql
     .split("\n")
     .map((line) => line.replace(/--.*$/, ""))
     .join("\n")
-    .split(";")
-    .map((s) => s.trim())
-    .filter(Boolean);
+    .split(";");
+  const out: string[] = [];
+  let trigger = "";
+  for (const part of parts) {
+    if (trigger || /^\s*CREATE TRIGGER\b/i.test(part)) {
+      trigger += `${part};`;
+      if (part.trim().toUpperCase() !== "END") continue;
+      out.push(trigger.trim());
+      trigger = "";
+    } else if (part.trim()) out.push(part.trim());
+  }
+  return out;
 }
 
 async function apply(db: D1Database): Promise<void> {

@@ -430,6 +430,32 @@ html:has(.game) {
   color: var(--gold);
   font-weight: 800;
 }
+/* (what the chips open: a card each) */
+.p-now {
+  display: grid;
+  gap: 14px;
+}
+/* (a city's rule that's on: what it does, in the gold of something to mind) */
+.inforce-chip.rule {
+  color: var(--gold);
+}
+.rule-icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.rule-icon .ri-pips {
+  stroke-width: 2.6;
+}
+.rule-icon .ri-no {
+  stroke: var(--gel);
+  stroke-width: 2.4;
+}
 .game .now-playing {
   grid-template-columns: 28px minmax(0, 1fr);
   max-width: 320px;
@@ -1779,6 +1805,14 @@ html:has(.game) {
   box-shadow: var(--glass-rim);
   font-size: 0.875rem;
 }
+.lobby-top .hall {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  gap: 4px;
+  padding: 6px 14px 6px 10px;
+  font-weight: 800;
+}
 .lobby-card {
   position: relative;
   display: grid;
@@ -1808,11 +1842,6 @@ html:has(.game) {
 .lobby-card h1 small {
   color: #e4e1f6;
 }
-@media (max-height: 620px) and (max-aspect-ratio: 11/10) {
-  .lobby-card h1 {
-    --logo: 58px;
-  }
-}
 .lobby-goal {
   color: var(--gold);
   font: 700 1rem/1.35 var(--font);
@@ -1827,6 +1856,19 @@ html:has(.game) {
   margin: 2px 0 0;
   padding: 0;
   list-style: none;
+}
+/* (six still make one row, a size down) */
+.lobby-card .teams.six {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.lobby-card .teams.six .face-ring {
+  --ring: clamp(42px, 13.4vw, 58px) !important;
+}
+/* (the face goes with its ring, whatever size that is here) */
+.lobby-card .teams .face {
+  --size: calc(var(--ring) * 0.8) !important;
+  width: calc(var(--ring) * 0.8);
+  height: calc(var(--ring) * 0.8);
 }
 .lobby-card .teams li {
   display: block;
@@ -1876,6 +1918,10 @@ html:has(.game) {
   font: 600 0.72rem/1.2 var(--font);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.lobby-card .teams.six b {
+  font-size: 0.78rem;
+  letter-spacing: -0.02em;
 }
 .lobby-card .teams .mine .face-ring {
   box-shadow: 0 0 0 3px var(--gold);
@@ -2150,6 +2196,48 @@ html:has(.game) {
   height: 8px;
   border-radius: 50%;
   background: var(--gold);
+}
+/* (a phone's browser with its bars up, and any phone shorter than a whole iPhone: the card a size down and
+   the picture up a little, so the six travelers stand clear of it. boot.html moves its picture the same) */
+@media (max-height: 780px) and (max-aspect-ratio: 11/10) {
+  .lobby {
+    padding-top: calc(var(--st) + clamp(72px, 100dvh - 452px, 300px));
+  }
+  .lobby-pic::before {
+    background-position: 50% -36px;
+  }
+  .lobby-card {
+    gap: 10px;
+  }
+  .lobby-card::before {
+    top: -40px;
+    background: linear-gradient(transparent, rgba(16, 13, 38, 0.66) 56px, rgba(16, 13, 38, 0.9) 140px, #100d26 230px);
+  }
+  .lobby-card h1 {
+    --logo: 52px;
+  }
+  .lobby-card h1 small {
+    display: none;
+  }
+  .lobby-card .teams button {
+    min-height: 88px;
+    gap: 2px;
+  }
+  .lobby-card .teams .face-ring,
+  .add-face {
+    --ring: 52px !important;
+    width: 52px;
+    height: 52px;
+  }
+  .stepper {
+    height: 48px;
+  }
+  .stepper button {
+    height: 44px;
+  }
+  .btn.big {
+    min-height: 58px;
+  }
 }
 @media (min-aspect-ratio: 11/10) and (min-width: 560px) {
   .lobby {
@@ -3506,6 +3594,9 @@ input.switch:checked::after {
   text-align: center;
   cursor: pointer;
   transition: transform 0.14s var(--ease-out);
+}
+a.set-tile {
+  text-decoration: none;
 }
 .set-tile:active {
   transform: scale(0.95);

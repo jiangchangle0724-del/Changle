@@ -1,7 +1,8 @@
 import { motion } from "motion/react";
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { AV_COLORS } from "../../account/Avatar";
-import { wordEms } from "./SecretCard";
+import { wordEms } from "./fit";
+import { WordText } from "./WordText";
 import "../../games/Undercover.css";
 
 /** A phone on its side: the words go in a column on the right, as in every other game (styles/landscape.css). */
@@ -77,7 +78,8 @@ export const Name = ({ who }: { who: { name: string; color: number } }) => (
 
 /** 三、二、一，指！ over everything; a tap skips it. */
 export function CountIn({ n, lang, onSkip }: { n: number; lang: "zh" | "en"; onSkip?: () => void }) {
-  const word = n > 0 ? String(n) : lang === "zh" ? "指！" : "Point!";
+  // (a Chinese ！ has half its square empty on the right: so big, the word would hang well to the left)
+  const word = n > 0 ? String(n) : lang === "zh" ? "指!" : "Point!";
   return (
     <button type="button" className="uc-count" onClick={onSkip} aria-label={lang === "zh" ? "数到一，一起指" : "Point on zero"}>
       <motion.span key={n} className={lang === "zh" ? "zh-display" : "en-display"} style={{ "--ems": wordEms(word).toFixed(2) } as CSSProperties} initial={{ scale: 1.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 520, damping: 24 }}>
@@ -101,8 +103,10 @@ export function WordPairCards({ civ, uc, lang, delay = 0 }: { civ: { zh: string;
       ).map(([side, title, w], i) => (
         <motion.div key={side} className={`uc-paper is-${side}`} initial={{ rotateX: -92, opacity: 0 }} animate={{ rotateX: 0, opacity: 1 }} transition={{ type: "spring", stiffness: 260, damping: 22, delay: delay + i * 0.22 }}>
           <small>{title}</small>
-          <strong style={{ "--ems": wordEms(zh ? w.zh : w.en).toFixed(2) } as CSSProperties}>{zh ? w.zh : w.en}</strong>
-          <em>{zh ? w.en : w.zh}</em>
+          <strong style={{ "--ems": wordEms(zh ? w.zh : w.en).toFixed(2) } as CSSProperties}>
+            <WordText>{zh ? w.zh : w.en}</WordText>
+          </strong>
+          {w.zh !== w.en && <em>{zh ? w.en : w.zh}</em>}
         </motion.div>
       ))}
     </div>
