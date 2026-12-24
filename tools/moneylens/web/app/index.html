@@ -19,7 +19,13 @@
     <!-- modulepreload -->
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <!-- the app takes this place as it starts; where it cannot, the stylesheet shows this after a while -->
+      <div class="unopened">
+        <p>还没打开？网慢的话，再等一下。一直停在这里，多半是浏览器太旧了：更新一下手机系统，或者换个新一点的浏览器打开。</p>
+        <p lang="en">Not open yet? On a slow connection, give it a moment. If it stays like this, the browser is probably too old: update the phone's system, or open this page in a newer browser.</p>
+      </div>
+    </div>
     <noscript>请打开 JavaScript / Please turn on JavaScript</noscript>
     <script type="module" src="/assets/__JS__" data-screens="__SCREENS__"></script>
   </body>

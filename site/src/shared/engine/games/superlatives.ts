@@ -1,4 +1,4 @@
-import { deckFor, defaultPacks, freshFirst, inTurn, isPack, packsFor, TITLE_PACK, TITLES } from "../../../data/superlatives";
+import { deckFor, defaultPacks, freshFirst, inTurn, isPack, leads, packsFor, TITLE_PACK, TITLES } from "../../../data/superlatives";
 import type { T } from "../../../i18n";
 import type { SuperAward, SuperView } from "../../protocol";
 import { byPenalty, clean, t, type Api, type GameDef } from "../api";
@@ -86,11 +86,11 @@ export const STAMP_MS = 9000;
 export const TOAST_MS = 15_000;
 
 /**
- * The packs in play, shuffled. The titles of `turns` (年终盘点; in the middle of a night, the packs just picked) come
- * every other time, the first one too; the ones tonight has had stay out while there are others, and the ones the
+ * The packs in play, shuffled. The titles of `turns` (the 18+ packs, else 年终盘点; in the middle of a night, the packs
+ * just picked) come every other time, the first one too; the ones tonight has had stay out while there are others, and the ones the
  * host's phone has met on other nights come last.
  */
-function dealt(s: S, api: Api, turns: readonly string[] = ["year"]): number[] {
+function dealt(s: S, api: Api, turns: readonly string[] = leads(s.packs ?? [])): number[] {
   const all = deckFor(s.packs ?? [], !!s.family);
   const left = all.filter((i) => !s.had?.includes(i));
   return inTurn(freshFirst(api.shuffle(left.length ? left : all), s.met ?? []), (i) => turns.includes(TITLE_PACK[i]));

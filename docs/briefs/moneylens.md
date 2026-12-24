@@ -142,7 +142,19 @@ Steve 定的（要求第 1 节的六个决定，加一条对 IN-2 的修订）�
 
 ## 现在
 
-- 2026-12-24 07:42Z **第十二批：账单自己写着的，自动分**（`claude/moneylens-what-for`，Claude 自己做，合并就上线）：
+- 2026-12-24 08:45Z **第十四批：旧一点的手机也打得开，导入少问一句**（`claude/moneylens-older-phones`，Claude 自己做，合并就上线）。查真账单怎么读的时候顺手发现的：
+  - **iOS 16.3 和更早的 iPhone 打开是一张白页**，从 11 月底起就是：程序里有几条「往前看」的写法，那些 Safari 读不懂，整个程序就停了。现在换掉了（`swap`，`src/core/text.ts`；新旧两种写法拿一百万条随机描述比过，结果一条不差），`tests/older-phones.test.ts` 不让它再混进来。
+  - **颜色**：iOS 16.1 和更早的不会「调色」（`color-mix`），账户卡片会变成白底白字。固定的颜色改在打包时先算好（`scripts/mix.mjs`），新手机上看着和以前一样（逐像素比过，最多差 2/255）。
+  - **再旧、实在打不开的**：等十二秒，页面自己会说「多半是浏览器太旧了」，中英文都有，不再是一张白页。
+  - **少问一句**：信用卡 CSV 里没有还款、但几乎每一笔都是同一个方向的，那就是消费，不再停下来问「钱的方向对吗？」。
+  - 同意条款那一页的字不再跟着首页一起下载（`consent-words.ts`），首次下载再少 1.2 KB。
+  - 给别的聊天：主站首页没事，但 `site/src/shared/songs.ts`、`split/`、`data/truthDare.ts`、`party/tune/charts.ts`、`games/PromptDecks.tsx` 和 `games/hide-crowd` 里也有同样的「往前看」写法，那几个页面在旧 iPhone 上多半打不开。
+- 2026-12-24 07:54Z **第十三批：银行自己写的商家类别用起来**（#2322，Claude 自己做，已上线，线上演示核对过）。Steve 12 月说过「给花费进行归类有一点麻烦费脑子，能不能结合更多网络信息」：有些信用卡的账单本来就写着每家店是做什么的（CSV 里的「Merchant Category Description」「Category」，PDF 里的「Spend Categories」），以前读到就丢了。
+  - 现在跟着交易一起存（`trade`），词典不认得的店就照它分（`src/core/trade.ts`：「Fast Food Restaurants」是外食，「Automated Fuel Dispensers」是交通……）。卡组织公开的两百多种商家类别逐条过了一遍，和词典一个分法。包两类的（「Retail and Grocery」、健身房和高尔夫同一个类别）、说得太泛的，只在分一分里当猜测（`src/app/hints.ts`）。点开那笔写着「账单上写着「…」，按这个分的」。
+  - **以前存过的也能补**：把同一份账单再导入一次，不会重复存，会说「以前存的 N 笔还没分类，可以照它补上」，每一笔旁边写着会补成哪一类，按一下就好；几份一起选也行。
+  - 顺序：自己分的、自己的规则、自己的商家 → 账单写的用途（第十二批）→ 常见商家 → 银行写的商家类别。
+  - 测试 `tests/trade.test.ts`，整站走查加了一段。
+- 2026-12-24 07:42Z **第十二批：账单自己写着的，自动分**（#2313，Claude 自己做，已上线）：
   - **工资不再当成退款**：在 Costco、Tim Hortons、Superstore 上班的人，发的工资以前会被分到「买菜」「外食」，当成店家退钱。现在进来的钱写着是工资，就是工资，不管是谁发的。
   - **自动转账的代码**：加拿大每一笔自动转账都带一个全国统一的代码（Payments Canada 标准 007，各家银行一样），印在名字后面（「PAY/PAY」工资、「INS/ASS」保险、「MTG/HYP」房贷、「TAX/TAX」税……），或者写成「Insurance」再在下面写名字。现在照它分类（`src/core/aft.ts`），排在自己的规则和商家之后、常见商家之前；说不清的（「MSP/DIV」杂项、「BPY/FAC」账单）不猜。点开那一笔，会写「账单上写着「PAY/PAY」，按这个分的」。
   - **政府的钱**：CANADA FED、CANADA PRO、CANADA FPT、CANADA GST、CANADA RIT（退税）、2026 年 7 月改名的 Groceries and Essentials Benefit，都认得，有中文名。

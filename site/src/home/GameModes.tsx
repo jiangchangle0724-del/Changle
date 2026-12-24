@@ -1,4 +1,4 @@
-import { Bot, Play, RadioTower, Smartphone, Sparkles, Tv, UserPlus } from "lucide-react";
+import { Bot, Play, RadioTower, Send, Smartphone, Sparkles, Tv, UserPlus } from "lucide-react";
 import { MemberMark } from "../account/MemberMark";
 import { HOW } from "../games/how";
 import type { GameMeta } from "../games/registry";
@@ -205,17 +205,26 @@ export function Modes({
           </span>
         </button>
       )}
-      {/* 你画我猜 for one: 团子 does the guessing (party/draw/Solo.tsx) */}
+      {/* 你画我猜 for one: 团子 does the guessing (party/draw/Solo.tsx), or a friend who gets the drawing as a link (party/draw/friend) */}
       {g.id === "draw" && (
-        <button type="button" className="mode-btn" onClick={() => (primeAudio(), go({ kind: "game", id: "draw", c: "solo" }))}>
-          <Bot size={22} />
-          <span>
-            <strong>
-              {zh ? "一个人：画给团子猜" : "Solo: draw for Dumpling"} {SOLO_FOR_MEMBERS && <MemberMark lang={lang} />}
-            </strong>
-            <small>{zh ? "六个词，每个 20 秒，它一边看一边猜" : "Six words, 20 seconds each. It guesses as you draw"}</small>
-          </span>
-        </button>
+        <div className="mode-pair">
+          <button type="button" className="mode-btn" onClick={() => (primeAudio(), go({ kind: "game", id: "draw", c: "solo" }))}>
+            <Bot size={22} />
+            <span>
+              <strong>
+                {zh ? "画给团子猜" : "For Dumpling"} {SOLO_FOR_MEMBERS && <MemberMark lang={lang} />}
+              </strong>
+              <small>{zh ? "一个人玩，它边看边猜" : "Play solo: it guesses as you draw"}</small>
+            </span>
+          </button>
+          <button type="button" className="mode-btn" onClick={() => (primeAudio(), go({ kind: "game", id: "draw", guess: true }))}>
+            <Send size={22} />
+            <span>
+              <strong>{zh ? "画给朋友猜" : "For a friend"}</strong>
+              <small>{zh ? "画一幅，发个链接过去" : "Draw one and send it as a link"}</small>
+            </span>
+          </button>
+        </div>
       )}
       {g.id === "punchline" && (
         <button type="button" className="mode-btn" onClick={bigScreen} aria-expanded={tvHelp}>

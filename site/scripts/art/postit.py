@@ -220,6 +220,35 @@ def funny():
 def xmas():
     xmas_tree(); face(-0.12, -0.78, 0.50, 0.72, mood="happy")
 
+def nye():
+    """a party popper at midnight: the night sky with gold stars on it, lit up from inside, laughing at its own bang"""
+    navy = gloss("night", "#3a34c4", 0.16); g = mat("gd2", "#ffc64a", rough=0.2, metal=0.55, coat=1, sss=0); R0, R1, H = 0.27, 0.70, 1.04; wide = lambda z: R0 + (R1 - R0) * z / H; slope = math.degrees(math.atan((R1 - R0) / H))
+    def on(a, z):
+        """a spot on its side, a degrees round from the front"""
+        return Vector((wide(z) * math.sin(R(a)), -wide(z) * math.cos(R(a)), z))
+    with Collect() as c:
+        lathe(round_profile([(0, 0), (R0, 0), (R1, H), (R1 - 0.06, H + 0.01), (R1 - 0.10, H - 0.02)], 0.05), navy); lathe([(R1 - 0.05, H), (R1 - 0.12, H - 0.10), (R1 - 0.30, H - 0.26), (0, H - 0.34)], glow("flash", "#ffd45a", 1.3))
+        torus(R1 - 0.03, 0.068, (0, 0, H), m=g); torus(wide(0.15) + 0.004, 0.038, (0, 0, 0.15), m=g); ball(0.085, (0, 0, -0.05), m=g); tube([(0, 0, -0.10), (-0.05, -0.02, -0.20), (0.03, -0.03, -0.28)], 0.022, g, bez=True)
+        for a, z, k in ((-60, 0.84, 0.088), (57, 0.88, 0.066), (-58, 0.38, 0.056), (60, 0.42, 0.078), (3, 0.90, 0.056), (-16, 0.255, 0.040)):
+            o = shape(star(k, k * 0.50), 0.05, 0.014, on(a, z), (0, 0, 0), g); o.rotation_euler = (Euler((0, 0, R(a))).to_matrix() @ Euler((R(90 + slope), 0, 0)).to_matrix()).to_euler()
+        with Collect() as f: face(0, 0, 0, 0.86, mood="happy", ink=LIGHT())
+        for o in f.objs:
+            # (its cheeks go round the side with it)
+            if o.type == "MESH" and abs(o.location.x) > 0.30: a = o.location.x / wide(0.60); o.location = (wide(0.60) * math.sin(a), wide(0.60) * (1 - math.cos(a)) - 0.012, o.location.z); o.rotation_euler = (0, 0, a)
+        group(f.objs, on(0, 0.62) + Vector((0, 0.004, 0)), (slope, 0, 0))
+    TILT, at = 27, Vector((-0.52, 0, 0.18)); group(c.objs, at, (0, TILT, 0))
+    ax = Vector((math.sin(R(TILT)), 0, math.cos(R(TILT)))); sd = Vector((ax.z, 0, -ax.x)); mouth = at + ax * (H - 0.06); cols = ["#ff5f9e", "#4be3d0", "#ffe14a", "#fff6ee", "#b48bff", "#8be04e"]
+    for j, (s0, bend, far, col) in enumerate(((-0.42, -0.20, 0.78, "#ff5f9e"), (0.12, 0.10, 0.92, "#ffe14a"), (0.56, 0.36, 0.60, "#4be3d0"))):
+        pts = []
+        for i in range(32): t = i / 31; a = i * 0.60; w = 0.095 * min(1, 0.25 + t * 3); pts.append(mouth + ax * (far * t) + sd * (s0 * t + bend * t * t + w * math.cos(a)) + Vector((0, -0.12 * min(1, t * 5) + w * math.sin(a), 0)))
+        tube(pts, 0.040, glow("ribbon" + col, col, 0.18), bez=True, res=5)
+    rs = random.Random(27)
+    for i, (u, v, k) in enumerate(((0.44, -0.10, 1.25), (0.70, -0.72, 1.1), (0.48, 0.42, 1.2), (0.86, -0.12, 1.0), (0.26, 0.78, 1.0), (0.96, -0.52, 1.0), (0.82, 0.62, 1.15), (0.34, -0.66, 1.0), (1.04, 0.24, 1.0), (0.52, 0.98, 0.95), (0.18, 0.32, 0.9), (0.60, -0.38, 0.8))):
+        m = glow("bit%d" % (i % 6), cols[i % 6], 0.22); q = mouth + ax * u + sd * v + Vector((0, -0.16 - 0.10 * rs.random(), 0))
+        if i % 3 == 0: shape(star(0.125 * k, 0.062 * k), 0.06, 0.018, q, (90 + rs.uniform(-20, 20), rs.uniform(-25, 25), 0), m)
+        elif i % 3 == 1: ball(0.066 * k, q, m=m, seg=28)
+        else: box((0.16 * k, 0.035, 0.105 * k), q, (rs.uniform(-30, 30), rs.uniform(-50, 50), rs.uniform(-30, 30)), 0.014, m, 3)
+
 def cny():
     """a red envelope"""
     r = gloss("env", "#f0263c", 0.28); g = mat("gd", "#ffc64a", rough=0.2, metal=0.55, coat=1, sss=0)
@@ -465,13 +494,13 @@ def stuck(name):
 
 
 DECKS = dict(animals=animals, food=food, act=act, people=people, places=places, things=things, movies=movies, office=office, childhood=childhood,
-             spicy=spicy, **{"good-times": good_times}, funny=funny, xmas=xmas, cny=cny,
+             spicy=spicy, **{"good-times": good_times}, funny=funny, xmas=xmas, nye=nye, cny=cny,
              china=china, japan=japan, korea=korea, **{"southeast-asia": southeast_asia}, india=india, **{"middle-east": middle_east}, italy=italy, france=france, latin=latin, canada=canada, vancouver=vancouver,
              mix=mix, own=own)
 
-FIT = {"act": 0.90, "people": 0.90, "things": 0.90, "middle-east": 0.80, "latin": 0.90, "italy": 1.06, "china": 1.10, "vancouver": 0.94, "india": 0.94, "places": 0.96, "good-times": 0.98, "animals": 0.96}
+FIT = {"nye": 0.86, "act": 0.90, "people": 0.90, "things": 0.90, "middle-east": 0.80, "latin": 0.90, "italy": 1.06, "china": 1.10, "vancouver": 0.94, "india": 0.94, "places": 0.96, "good-times": 0.98, "animals": 0.96}
 TURN = {"vancouver": 24, "animals": 0}
-SHIFT = {"act": (-0.02, 0, 0), "people": (-0.10, 0, 0.12), "animals": (-0.12, 0, 0.05), "italy": (0, 0, -0.04), "latin": (-0.06, 0, 0.26), "france": (0, 0, 0.0), "middle-east": (0.06, 0, 0.06), "korea": (0, 0, 0.0), "vancouver": (-0.10, 0, 0.05)}
+SHIFT = {"nye": (-0.01, 0, -0.07), "act": (-0.02, 0, 0), "people": (-0.10, 0, 0.12), "animals": (-0.12, 0, 0.05), "italy": (0, 0, -0.04), "latin": (-0.06, 0, 0.26), "france": (0, 0, 0.0), "middle-east": (0.06, 0, 0.06), "korea": (0, 0, 0.0), "vancouver": (-0.10, 0, 0.05)}
 
 def lit():
     """the paper's own light: one soft lamp up on the left, a little of the room's pink and blue"""
