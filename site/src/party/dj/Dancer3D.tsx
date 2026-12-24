@@ -83,7 +83,7 @@ export function Dancer3D({ clock, mood, look, outfit, roam, light = false, onRea
     let stop = () => {};
     void (async () => {
       try {
-        const [T, { loadFigure }, { feetOf, plantFeet, standFeet }, { entryOf }, { bodyFrom, keepHands }, { makeStage, stageLight }, { makeGlow }] = await Promise.all([import("three"), import("./dancer/figure"), import("./dancer/plant"), import("./dancer/entry"), import("./dancer/hands"), import("./dancer/stage"), import("./dancer/glow")]);
+        const [T, { loadFigure }, { feetOf, plantFeet, standFeet }, { entryOf }, { bodyFrom, keepHands }, { makeStage, stageLight }, { makeGlow }, { makeGlance, breeze }, { heed, heedOf }] = await Promise.all([import("three"), import("./dancer/figure"), import("./dancer/plant"), import("./dancer/entry"), import("./dancer/hands"), import("./dancer/stage"), import("./dancer/glow"), import("./dancer/alive"), import("./dancer/heed")]);
         if (gone) return;
         // her outfits, each loaded the first time it's wanted (with the dances she's on at the time)
         const outfits = new Map<string, Her>();
@@ -223,7 +223,7 @@ export function Dancer3D({ clock, mood, look, outfit, roam, light = false, onRea
         const hipsOf = new WeakMap<Her, InstanceType<typeof T.Object3D>>();
         const feetOfHer = new WeakMap<Her, ReturnType<typeof feetOf>>();
         const mood = { smile: 0, brows: 0 };
-        const headOf = new WeakMap<Her, { head?: InstanceType<typeof T.Object3D>; neck?: InstanceType<typeof T.Object3D>; yaw: number; pitch: number }>();
+        const headOf = new WeakMap<Her, ReturnType<typeof heedOf>>();
         const at = new T.Vector3();
         // her middle at her own place on the stage; how far right she may go (her middle clear of the
         // stage's edge, and of a song file's card); the floor's dancers' middles and half widths (none
@@ -260,6 +260,9 @@ export function Dancer3D({ clock, mood, look, outfit, roam, light = false, onRea
         // her blinks: every two to six seconds, now and then twice running
         let blinkAt = prev + 1500;
         let twice = false;
+        // (her eyes rest and jump as a person's do; the air on the stage: dancer/alive.ts)
+        const glance = makeGlance();
+        const NO_AIR = [0, 0, 0] as const;
         const frame = () => {
           const t = performance.now();
           const gap = t - prev;
@@ -458,39 +461,18 @@ export function Dancer3D({ clock, mood, look, outfit, roam, light = false, onRea
             her!.root.updateMatrixWorld(true);
             keepHands(body);
           }
-          // her head to the room (Nov 21; Steve: "人物面部和头部表情僵硬"): turned a good way toward
-          // the camera when the dance turns it away (not all the way: the dance's own turns stay),
-          // settling there smoothly, and a small nod on each beat while she dances
+          // her head to the room, a small nod on each beat while she dances (dancer/heed.ts)
           let head = headOf.get(her!);
-          if (!head) headOf.set(her!, (head = { head: her!.root.getObjectByName("Head"), neck: her!.root.getObjectByName("Neck"), yaw: 0, pitch: 0 }));
-          if (head.head && head.neck) {
+          if (head === undefined) headOf.set(her!, (head = heedOf(her!.root)));
+          if (head) {
             her!.root.updateMatrixWorld(true);
-            const hq = head.head.getWorldQuaternion(new T.Quaternion());
-            const fwd = new T.Vector3(0, 0, 1).applyQuaternion(hq);
-            const to = camera.position.clone().sub(head.head.getWorldPosition(new T.Vector3())).normalize();
-            const yawTo = Math.atan2(to.x, to.z) - Math.atan2(fwd.x, fwd.z);
-            const wrap = Math.atan2(Math.sin(yawTo), Math.cos(yawTo));
-            // (Nov 21, Steve: "侧面人脸看起来还是很怪异": her face kept to the room as much as her neck lets it)
-            const yawWant = still.matches || walking ? 0 : Math.max(-1.0, Math.min(1.0, wrap * 0.85));
-            // (Dec 24: up and down as well, further than before: the camera's below her eyes, and seen from below a face is all chin)
-            const pitchWant = still.matches || walking ? 0 : Math.max(-0.26, Math.min(0.2, (Math.asin(to.y) - Math.asin(fwd.y)) * 0.72));
-            const ease = 1 - Math.exp(-dt * 4);
-            head.yaw += (yawWant - head.yaw) * ease;
-            head.pitch += (pitchWant - head.pitch) * ease;
-            const nod = on && !walking && !still.matches ? 0.05 * Math.pow(Math.max(0, Math.cos(2 * Math.PI * (b - Math.floor(b)))), 4) : 0;
-            const turn = (bone: InstanceType<typeof T.Object3D>, part: number, extra: number) => {
-              const parent = bone.parent!.getWorldQuaternion(new T.Quaternion());
-              const world = bone.getWorldQuaternion(new T.Quaternion());
-              const d = new T.Quaternion().setFromEuler(new T.Euler(-(head!.pitch * part) + extra, head!.yaw * part, 0, "YXZ"));
-              bone.quaternion.copy(parent.invert().multiply(d.multiply(world)));
-              bone.updateMatrixWorld(true);
-            };
-            turn(head.neck, 0.4, nod * 0.4);
-            turn(head.head, 0.6, nod * 0.6);
+            const own = still.matches || walking;
+            heed(head, camera.position, dt, on && !own ? 0.05 * Math.pow(Math.max(0, Math.cos(2 * Math.PI * (b - Math.floor(b)))), 4) : 0, own);
           }
           // her hair and skirt follow (by the time that really went by: on a slow screen they'd fall behind her)
           // (the page was away a while: her clothes put on her again as she is now)
           if (gap > 400) her!.still();
+          her!.air?.(still.matches ? NO_AIR : breeze(t / 1000));
           her!.swing(Math.min(0.2, gap / 1000));
           // her face (Nov 21; Steve: "表情可以做但要很细致"): a soft smile while she dances, a little more
           // and less over a phrase, fainter standing easy; her brows lift a moment as each new dance
@@ -512,7 +494,7 @@ export function Dancer3D({ clock, mood, look, outfit, roam, light = false, onRea
             twice = !twice && Math.random() < 0.2;
           }
           // (her eyes on the room, wherever the dance has her head)
-          her!.look?.(camera.position);
+          her!.look?.(camera.position, still.matches ? undefined : glance(t / 1000, dt));
           her!.root.updateMatrixWorld(true);
           // the stage's lights on the beat, her rim lights with them
           const lift = lit.update(0, on ? b : null, gel, beamK, flashK);
