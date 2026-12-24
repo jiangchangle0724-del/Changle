@@ -76,11 +76,16 @@ async function check(page: Page, screen: string) {
     const hidden = (el: Element) => el.closest("details:not([open]) > :not(summary)") ||
       // (a tab's count sits on its icon's corner, past its edge)
       el.matches(".hidden-words, .first-said, .tabbar-icon") || !el.getClientRects().length || getComputedStyle(el).visibility === "hidden";
+    // (a row that slides goes out to the phone's edges on purpose; nothing else may stick out beside it)
+    const onlySlides = (el: Element) => {
+      const out = [...el.children].filter((child) => child.getBoundingClientRect().right > el.getBoundingClientRect().right + 1);
+      return out.length > 0 && out.every((child) => getComputedStyle(child).overflowX === "auto" && child.getBoundingClientRect().right <= phone.width);
+    };
     if (document.documentElement.scrollWidth > phone.width) problems.add("page scroll");
     for (const el of root.querySelectorAll<HTMLElement>("*")) {
       if (!el.clientWidth || !el.clientHeight || hidden(el)) continue;
       const style = getComputedStyle(el);
-      if (el.scrollWidth > el.clientWidth + 1 && style.textOverflow !== "ellipsis" && style.overflowX !== "auto" && !el.matches("input,textarea")) {
+      if (el.scrollWidth > el.clientWidth + 1 && style.textOverflow !== "ellipsis" && style.overflowX !== "auto" && !el.matches("input,textarea") && !onlySlides(el)) {
         problems.add(describe(el) + " spills " + el.scrollWidth + "/" + el.clientWidth);
       }
     }
