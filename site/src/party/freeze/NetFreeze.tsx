@@ -190,11 +190,11 @@ export function NetFreeze({ v, onLeave }: { v: FreezeView; onLeave: () => void }
     asleep: v.phase === "ready" && !v.sensors.includes(s.id) && !(s.id === me && (sensors === "on" || sensors === "none" || sensors === "denied")),
   }));
   const winner = v.winner ? nameOf(v.winner) : null;
-  const lit = v.phase === "ready" ? titleSign(zh) : v.phase === "end" ? { word: winner ?? (zh ? "都是\n木头人" : "Well\nfrozen") } : litSign({ zh, round: v.round, pose: v.pose, part, fresh: v.fresh ?? null, fooled });
+  const lit = v.phase === "ready" ? titleSign(zh) : v.phase === "end" ? { word: winner ?? (zh ? "都是\n木头人" : "Well\nfrozen") } : litSign({ zh, round: v.round, pose: v.pose, part, fresh: v.fresh ?? null, fooled, song: v.tune ?? v.song });
   const pushing = (v.phase === "freeze" || v.phase === "check") && isHost && !camLive;
   const mySeat = players.find((s) => s.id === me);
   const mine = mySeat && colorOf(mySeat);
-  const setup: Setup = { mode: v.mode, poses: v.poses, slowmo: v.slowmo, fakes: v.fakes ?? true };
+  const setup: Setup = { mode: v.mode, music: v.music ?? "mix", poses: v.poses, slowmo: v.slowmo, fakes: v.fakes ?? true };
   const awake = players.filter((s) => v.sensors.includes(s.id)).length;
   // one left: the last to fall drinks first, then the winner is crowned
   const final = knockout && v.phase === "result" && v.alive.length <= 1;
@@ -407,7 +407,7 @@ export function NetFreeze({ v, onLeave }: { v: FreezeView; onLeave: () => void }
               {lateSensor}
               {camOffer}
               {camControls}
-              <SoundLine playing onRestart={() => restart.current()} />
+              <SoundLine playing song={v.tune ?? v.song} onRestart={() => restart.current()} />
             </>
           )}
 
@@ -534,6 +534,7 @@ export function NetFreeze({ v, onLeave }: { v: FreezeView; onLeave: () => void }
             setup={setup}
             onChange={(next) => {
               if (next.mode) g("mode", { mode: next.mode });
+              if (next.music) g("music", { id: next.music });
               if (next.poses !== undefined) g("poses", { on: next.poses });
               if (next.slowmo !== undefined) g("slowmo", { on: next.slowmo });
               if (next.fakes !== undefined) g("fakes", { on: next.fakes });

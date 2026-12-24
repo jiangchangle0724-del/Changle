@@ -16,7 +16,7 @@ export function AnotherGame({ lang, onAll }: { lang: "zh" | "en"; onAll: () => v
       </button>
       <Sheet open={open} onClose={() => setOpen(false)} lang={lang} title={say}>
         <div className="uc-next">
-          <NextUp after="undercover" onStart={run.next} onAll={onAll} />
+          <NextUp after="undercover" onStart={run.next} onAll={onAll} titled={false} />
         </div>
       </Sheet>
     </>

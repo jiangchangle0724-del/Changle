@@ -16,16 +16,17 @@ import { BASE } from "../../base";
 import { CUSTOM_ANSWER_MAX, CUSTOM_SENT_MAX, CUSTOM_WORDS_MAX, customFrom, customOver, CUSTOMS_PER_PHONE, quoteOver, type CustomAsk, type CustomMove } from "../../engine/custom";
 import { plainDollars } from "../../engine/money";
 import { phoneDigits, phoneText, TAIL_RE } from "../../engine/phone";
+import { whereTo } from "../../engine/place";
 import { dayWords } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
-import { ApiFail, booted, customTail, getCustom, getCustomOffer, newKey, photoUrl, savedMe, saveMe } from "../api";
+import { ApiFail, booted, customTail, getCustom, getCustomOffer, newKey, photoUrl, pickupIcsUrl, savedMe, saveMe } from "../api";
 import { askCustom, changeCustom, customDraft, keepCustomDraft, rememberCustom, reviewCustom, sendCustomPhoto, sendCustomShot, writeCustom, type CustomInput } from "../api-custom";
 import { came } from "../came";
 import { getLang, slotDayWords, t, type Key } from "../i18n";
 import { lookHref } from "../look";
 import { go, replaceAddress } from "../nav";
 import { Calendar } from "./Calendar";
-import { brandStyle, Ghosts, IconBack, IconCheck, IconClose, IconPhoto, IconPin, initial, LangSwitch, Lines, money, PayHow, Reach, Sheet, Toast, TopBar, Translated, useLang, useTitle, useWide } from "./common";
+import { brandStyle, Ghosts, IconBack, IconCheck, IconClose, IconPhoto, IconPin, initial, LangSwitch, Lines, money, PayHow, Reach, Rests, Sheet, Toast, TopBar, Translated, useLang, useTitle, useWide } from "./common";
 import { confetti } from "./confetti";
 import { fromText } from "./CustomCard";
 import { MadeTrack, PickPictures, readyAll, Talk, Wanted, type Ready } from "./CustomTalk";
@@ -34,7 +35,7 @@ import { PrivatePicture } from "./PrivatePicture";
 import { PushToggle } from "./push";
 import { ReviewForm } from "./ReviewForm";
 import { ReviewItem } from "./Reviews";
-import { QrCode, Stamp, TicketHead } from "./Ticket";
+import { Door, QrCode, Stamp, TicketHead, ThereAndThen } from "./Ticket";
 
 /** A step of the sheet: its number, or a tick once it's done (as checkout's). */
 function Step({ id, done, children }: { id: string; done: boolean; children: string }) {
@@ -289,6 +290,7 @@ function Asking({ page, kind: askedKind, like: askedLike, onAgain }: { page: Cus
         <LangSwitch />
       </header>
 
+      <Rests away={shop.away} now={page.now} />
       <div class="checkout-ticket" style={brandStyle(shop.look.color)}>
         <div class="ticket-head">
           <TicketHead name={shop.name} logo={shop.look.logo} />
@@ -438,10 +440,15 @@ function Asking({ page, kind: askedKind, like: askedLike, onAgain }: { page: Cus
               {problems.address && <span class="problem">{problems.address}</span>}
             </label>
           ) : (
-            <p class="book-address">
-              <IconPin size={18} />
-              <span>{plan.address || t("cfPlaceAsk")}</span>
-            </p>
+            <>
+              {(plan.address || !plan.exact) && (
+                <p class="book-address">
+                  <IconPin size={18} />
+                  <span>{plan.address || t("cfPlaceAsk")}</span>
+                </p>
+              )}
+              {plan.exact && <p class="hint">{t("cfDoorLater")}</p>}
+            </>
           )}
         </section>
 
@@ -507,7 +514,7 @@ function Asking({ page, kind: askedKind, like: askedLike, onAgain }: { page: Cus
           </ol>
           <p class="hint">{t("cfNoPay")}</p>
           {plan.note && <Lines class="hint" text={plan.note} />}
-          <Translated of={[shop.name, plan.address, plan.note, ...plan.kinds.flatMap((one) => [one.name, one.note]), ...kind.asks.flatMap((ask) => [ask.name, ...ask.choices.map((choice) => choice.name)])]} />
+          <Translated of={[shop.name, shop.away?.say, plan.address, plan.note, ...plan.kinds.flatMap((one) => [one.name, one.note]), ...kind.asks.flatMap((ask) => [ask.name, ...ask.choices.map((choice) => choice.name)])]} />
           {wide && foot}
         </section>
       </div>
@@ -781,6 +788,7 @@ export function CustomTicket({ code, fresh, lost, asked = false }: { code: strin
                   {custom.how === "delivery" ? <Lines text={custom.address} class="ticket-address" /> : page.place && <p class="ticket-address">{page.place}</p>}
                 </div>
               </div>
+              <Door door={page.door} place={whereTo(page.door, page.place)} soon="ctDoorSoon" />
               {page.words && <Lines text={page.words} class="ticket-note" />}
               <div class="made-wanted">
                 <h2 class="field-label">{t("ctWanted")}</h2>
@@ -805,6 +813,8 @@ export function CustomTicket({ code, fresh, lost, asked = false }: { code: strin
         </div>
         <Translated of={[shop.name, custom.what, page.place, page.words, ...custom.answers.flatMap((answer) => [answer.name, answer.own ? "" : answer.value])]} />
 
+        {/* (T110: agreed, and still to come: where, and which day) */}
+        {coming && <ThereAndThen place={custom.how === "pickup" && !page.door ? whereTo(page.place) : ""} ics={pickupIcsUrl(shop.slug, { day: custom.day }, custom.how, "", getLang())} />}
         {live && !shop.demo && <PushToggle where={{ kind: "custom", code: custom.code, tail }} label={t("pushMe")} say={setToast} />}
 
         {/* (T100) they have it: how it turned out, with a picture of it if they like */}

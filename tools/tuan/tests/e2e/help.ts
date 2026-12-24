@@ -22,10 +22,10 @@ export function whole(route: Route): Promise<APIResponse> {
   return route.fetch({ headers });
 }
 
-/** A shop of its own and a group buy in it, open for a day: tests/sample.ts, with `more` on top. The leader's account runs the shop. */
-export async function start(request: APIRequestContext, more: Record<string, unknown> = {}): Promise<{ id: string; url: string; slug: string }> {
+/** A shop of its own and a group buy in it, open for a day: tests/sample.ts, with `more` on top (`of`: on top of the shop's own). The leader's account runs the shop. */
+export async function start(request: APIRequestContext, more: Record<string, unknown> = {}, of: Record<string, unknown> = {}): Promise<{ id: string; url: string; slug: string }> {
   const slug = `rice-${word()}`;
-  const shop = await request.post("/tuan/api/admin/shops", { headers: as(SESSION.owner), data: { slug, name: "大米团（测试）", about: "每周一团，周五到货。", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com\n备注里写订单号", members: ["leader@example.com"] } });
+  const shop = await request.post("/tuan/api/admin/shops", { headers: as(SESSION.owner), data: { slug, name: "大米团（测试）", about: "每周一团，周五到货。", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com\n备注里写订单号", members: ["leader@example.com"], ...of } });
   expect(shop.status(), await shop.text()).toBe(200);
   const made = await request.post(`/tuan/api/my/shops/${slug}/offers`, { headers: as(SESSION.leader), data: { ...offerDoc(Date.now() + DAY), ...more } });
   expect(made.status(), await made.text()).toBe(201);
@@ -83,17 +83,17 @@ export const ELSEWHERE = "<!doctype html><meta name='viewport' content='width=de
 
 /**
  * A phone of its own. `session`: signed in at changle.ca with that account (the site keeps the sign-in
- * in the phone's storage). `shut`: the front page asks for a sign-in (the rooms server's word on it).
+ * in the phone's storage). `shut`: the front page asks for a sign-in; `first`: an order does (the rooms server's word on it).
  */
-export async function phone(browser: Browser, options: Parameters<Browser["newContext"]>[0] & { session?: string; shut?: boolean } = {}): Promise<Page> {
-  const { session, shut = false, ...rest } = options;
+export async function phone(browser: Browser, options: Parameters<Browser["newContext"]>[0] & { session?: string; shut?: boolean; first?: boolean } = {}): Promise<Page> {
+  const { session, shut = false, first = false, ...rest } = options;
   const context = await browser.newContext(rest);
   phones.push(context);
   // (answered in the page and not with `route`: once that is on, Playwright's WebKit sends a picture's upload without its body)
-  await context.addInitScript((tuan) => {
+  await context.addInitScript(([tuan, order]) => {
     const ask = window.fetch;
-    window.fetch = (what, how) => (String(what) === "https://rooms.changle.ca/api/doors" ? Promise.resolve(Response.json({ tuan })) : ask.call(window, what, how));
-  }, shut);
+    window.fetch = (what, how) => (String(what) === "https://rooms.changle.ca/api/doors" ? Promise.resolve(Response.json({ tuan, order })) : ask.call(window, what, how));
+  }, [shut, first]);
   if (session) await context.addInitScript((token) => localStorage.setItem("changle.session", token), session);
   return context.newPage();
 }

@@ -183,11 +183,19 @@ describe("with five months of orders behind it", () => {
     }
   });
 
-  it("the look every ten minutes for what's to be sent", async () => {
+  /** The cron's look so many minutes past the start of a day (UTC), whatever the time is: what it read. */
+  const look = async (minute: number): Promise<number> => {
     read = 0;
     worst = { rows: 0, sql: "" };
-    await worker.scheduled!({ scheduledTime: Date.now(), cron: "*/10 * * * *", noRetry() {} } as ScheduledController, { ...env, DB } as Env, { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext);
-    expect(read, `${worst.rows} of them: ${worst.sql.replace(/\s+/g, " ").slice(0, 160)}`).toBeLessThan(FEW * 2);
+    const day = 86_400_000;
+    await worker.scheduled!({ scheduledTime: Math.floor(Date.now() / day) * day + minute * 60_000, cron: "*/10 * * * *", noRetry() {} } as ScheduledController, { ...env, DB } as Env, { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext);
+    return read;
+  };
+  it("the look every ten minutes for what's to be sent, and each hour for the best sellers", async () => {
+    expect(await look(30), `${worst.rows} of them: ${worst.sql.replace(/\s+/g, " ").slice(0, 160)}`).toBeLessThan(FEW * 2);
+    // (热门 15 counts a quiet month's orders when there's been one since the last count, each a few times over; not again before the next)
+    expect(await look(60)).toBeLessThan(MANY * 5);
+    expect(await look(120), `${worst.rows} of them: ${worst.sql.replace(/\s+/g, " ").slice(0, 160)}`).toBeLessThan(FEW * 2);
   });
 });
 

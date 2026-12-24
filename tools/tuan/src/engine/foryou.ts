@@ -92,3 +92,49 @@ export function forYouOrder<T extends Candidate>(goods: readonly T[], phone: Rem
   });
   return out.sort((a, b) => (order.get(`${a.offerId}\n${a.name}`) ?? 0) - (order.get(`${b.offerId}\n${b.name}`) ?? 0));
 }
+
+// ---------- the row on home, for everybody (T113) ----------
+
+interface Shown {
+  offerId: string;
+  id: string;
+  name: string;
+  shop: { slug: string };
+}
+/** (a good's options are one tile; the same good in another of its shop's group buys is said once) */
+const tileOf = (good: Shown): string => `${good.offerId}\n${good.name}`;
+const goodOf = (good: Shown): string => `${good.shop.slug}\n${good.name}`;
+
+/** However many stand at its front, so many tiles at least follow them. */
+export const FOR_YOU_AFTER = 6;
+/**
+ * 为你推荐 stands first on home, whether a phone remembers anything or not (Steve, 2026-12-22: it's where a shop puts its
+ * goods forward). At its `front`, in the order given, what sold best and what merchants put there today (src/engine/top.ts);
+ * then what this phone may like (`picks`); then goods of the shops there, in the shops' own order, one of each shop's in
+ * turn, 示例店 (`demo`) after the real ones; so many tiles in all, a good's options with it, and some of the phone's own
+ * whatever stands before them. What's in 限时特价 (`apart`, "offerId:id") is said there, and at the front, not between.
+ */
+export function homeRow<F extends Shown, P extends Shown, G extends Shown>(front: readonly F[], picks: readonly P[], goods: readonly G[], demo: ReadonlySet<string>, apart: ReadonlySet<string>, tiles = FOR_YOU_TILES): (F | P | G)[] {
+  const out: (F | P | G)[] = [];
+  const had = new Set<string>();
+  let room = Infinity;
+  const put = (list: readonly (F | P | G)[]) => {
+    const good = goodOf(list[0]);
+    if (had.has(good) || had.size >= room) return;
+    had.add(good);
+    out.push(...list);
+  };
+  const tilesIn = <T extends Shown>(list: readonly T[], without: ReadonlySet<string> = apart): T[][] => {
+    const by = new Map<string, T[]>();
+    for (const good of list) if (!without.has(`${good.offerId}:${good.id}`)) by.set(tileOf(good), [...(by.get(tileOf(good)) ?? []), good]);
+    return [...by.values()];
+  };
+  tilesIn(front, new Set()).forEach(put);
+  room = had.size ? Math.max(tiles, had.size + FOR_YOU_AFTER) : tiles;
+  tilesIn(picks).forEach(put);
+  const shops = new Map<string, G[][]>();
+  for (const tile of tilesIn(goods)) shops.set(tile[0].shop.slug, [...(shops.get(tile[0].shop.slug) ?? []), tile]);
+  const [real, shown] = [[...shops].filter(([slug]) => !demo.has(slug)), [...shops].filter(([slug]) => demo.has(slug))];
+  for (const group of [real, shown]) for (let at = 0; group.some(([, list]) => at < list.length); at++) for (const [, list] of group) if (list[at]) put(list[at]);
+  return out;
+}
