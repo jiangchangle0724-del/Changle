@@ -86,7 +86,7 @@ test.describe("T50 · prices and pickup filters", () => {
 
       test("a shop found without 子 can clear a filter that hides all its goods", async ({ page }) => {
         await page.goto("/tuan/?q=水饺子");
-        await expect(page.locator(`a.store[href="${shop}"]`)).toBeVisible();
+        await expect(page.locator(`a.kept-card[href="${shop}"]`)).toBeVisible();
         await page.getByRole("button", { name: zh ? "任何区域" : "Any area" }).click();
         await page.getByRole("dialog").getByRole("button", { name: zh ? "列治文" : "Richmond" }).click();
         await page.goto(shop);

@@ -362,6 +362,84 @@ await chase('iPhone 15 Pro landscape', 'zh');
 await chase('iPhone SE landscape', 'en');
 await chase('iPhone 15 Pro', 'zh');
 
+/** 追今天的第一名（12-24）：大厅那一条、陪练带路的卡片、坐上第一、排行榜、有第一名的卡片、没追上。榜是假的（真的归 daily-check 管）。 */
+async function daily(device, lang) {
+  const who = `${device}${lang === 'zh' ? '' : ' 英文'}：每日一关`;
+  const errors = [];
+  let n = 0;
+  const see = async (p, name) => {
+    await snap(p, join(out, `${device.replaceAll(' ', '-')}-${lang}-daily-${++n}.png`));
+    const bad = await p.evaluate(trouble);
+    check(`${who}：${name}`, !bad.length, bad.join('；'));
+  };
+  for (const taken of [false, true]) {
+    const ctx = await browser.newContext({ ...devices[device], deviceScaleFactor: 1, locale: lang === 'zh' ? 'zh-CN' : 'en-CA' });
+    // 12 月 28 日是碗沿小缝：没有照钟走的机关，陪练会停下来等
+    await ctx.addInitScript((name) => {
+      const off = Date.parse('2026-12-28T20:00:00Z') - Date.now();
+      const D = Date;
+      globalThis.Date = class extends D {
+        constructor(...a) {
+          if (a.length) super(...a);
+          else super(D.now() + off);
+        }
+        static now() {
+          return D.now() + off;
+        }
+      };
+      localStorage.setItem('hang-on:taught', '1');
+      if (name) localStorage.setItem('hang-on:name', name);
+    }, taken ? (lang === 'zh' ? '小糯米' : 'Dumpling') : '');
+    const solo = taken ? [{ names: [lang === 'zh' ? '芝麻汤圆' : 'Marshmallow'], players: 1, seconds: 5.5, falls: 0, at: 1 }, { names: ['Jo'], players: 1, seconds: 99.9, falls: 4, at: 2, assist: true }] : [];
+    const board = () => ({ day: '2026-12-28', level: 'table-02', solo, multi: [], count: { solo: solo.length, multi: 0 }, mine: { solo: solo.findIndex((e) => e.me) + 1 || null, multi: null } });
+    await ctx.route('**/hang-on/api/daily*', (r) => {
+      if (r.request().method() !== 'POST') return r.fulfill({ json: board() });
+      const q = r.request().postDataJSON();
+      const me = { names: q.names, players: 1, seconds: q.seconds, falls: q.falls, at: 3, look: q.look, me: true };
+      solo.push(me);
+      solo.sort((a, b) => a.seconds - b.seconds);
+      return r.fulfill({ json: { side: 'solo', rank: solo.indexOf(me) + 1, of: solo.length, best: true, solo, fastest: q.seconds } });
+    });
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => errors.push(e.message));
+    await p.goto(`${BASE}/hang-on/?lang=${lang}&fest=none`);
+    await p.waitForFunction(() => window.hangOn?.link && !document.getElementById('home').hidden && !document.getElementById('boot') && hangOn.home()?.menu.canStart, null, { timeout: 40000 });
+    await p.waitForFunction((kind) => hangOn.home().strip?.kind === kind, taken ? 'first' : 'empty', { timeout: 15000 });
+    await p.waitForTimeout(700);
+    await see(p, taken ? '大厅那一条：第一名是谁' : '大厅那一条：第一名还空着');
+    await p.locator('#todayStrip').tap();
+    await p.waitForFunction(() => hangOn.level.id === 'table-02' && hangOn.stage.ghost?.stand && hangOn.home().menu.canStart, null, { timeout: 15000 });
+    await p.waitForTimeout(900);
+    await see(p, taken ? '第一名在旁边等' : '陪练在旁边等');
+    await p.locator('#startBtn').tap();
+    await p.waitForFunction(() => hangOn.phase === 'playing' && hangOn.sim.time > 6.5, null, { timeout: 60000 });
+    if (!taken) check(`${who}：陪练走在前面，停下来等`, await p.evaluate(() => hangOn.stage.ghost?.stand === true && hangOn.stage.ghost.p.body.x - hangOn.sim.players[0].body.x > 100));
+    await p.evaluate(() => { const g = hangOn.sim.level.goal; hangOn.sim.teleport(0, g.x + g.w / 2 - 50, g.y + g.h - 34); });
+    await p.waitForFunction(() => hangOn.phase === 'results' && !document.getElementById('results').hidden, null, { timeout: 30000 });
+    // 解锁了什么的条子收掉以后再量
+    await p.waitForTimeout(4200);
+    check(`${who}：${taken ? '没追上写差几秒' : '第一个到顶就是第一名'}`, await p.evaluate((taken) => !!document.querySelector('#winTitle .crown') !== taken && document.querySelectorAll('#deathList li').length === (taken ? 3 : 1), taken), await p.locator('#winTitle').textContent());
+    await see(p, taken ? '没追上' : '今天你第一');
+    if (!taken) {
+      await p.locator('#dailyBoardBtn').tap();
+      await p.locator('.sheet.board .faces li').first().waitFor({ state: 'visible', timeout: 8000 });
+      await p.waitForTimeout(500);
+      await see(p, '今天的排行榜');
+      await p.locator('.sheet > header > .disc').last().tap();
+      await p.waitForTimeout(350);
+      await p.locator('#lobbyBtn2').tap();
+      await p.waitForFunction(() => hangOn.phase === 'lobby' && hangOn.home()?.menu.daily.today?.top?.me && hangOn.home().menu.canStart, null, { timeout: 15000 });
+      await p.waitForTimeout(900);
+      await see(p, '自己是第一名的大厅');
+    }
+    await ctx.close();
+  }
+  check(`${who}：页面没报错`, !errors.length, errors.slice(0, 3).join('；'));
+}
+await daily('iPhone 15 Pro landscape', 'zh');
+await daily('iPhone SE landscape', 'en');
+await daily('iPhone 15 Pro', 'zh');
+
 /** 网站刚更新：前面放一个小代理，头 `left` 次要 `re` 的都说没有（不用 page.route：WebKit 里它拦过的会自己记着）。 */
 async function updated() {
   const miss = { re: /^$/, left: 0 };

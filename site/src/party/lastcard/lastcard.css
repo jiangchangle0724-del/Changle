@@ -10,7 +10,8 @@
 .lcs,
 .tvlc,
 .lc-card,
-.lc-mark {
+.lc-mark,
+.lc-legend {
   --lc-red: var(--gel-coral);
   --lc-yellow: var(--gel-lemon);
   --lc-green: var(--gel-mint);

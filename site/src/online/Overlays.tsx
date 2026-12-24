@@ -4,9 +4,11 @@ import { allBut, PenaltyStamp } from "../components/PenaltyStamp";
 import { haptic } from "../lib/sfx";
 import { afterTap, Tick } from "../lib/tick";
 import { usePenaltyText, useStore } from "../store";
-import { useRoom } from "./RoomContext";
+import { useRoom, useRoomEvent } from "./RoomContext";
 import { SeatFace } from "./People";
 import { Drinkers } from "../games/rogueDrinkers";
+import { KissMark, Lady, LadyButton, ladyHeard, ladyNext, ladySaid, useLady } from "../games/rogueLady";
+import { ladyLine, warmLady } from "../games/rogueLadyVoice";
 import { tableColors } from "./games/rogueColors";
 import { useStampOf } from "./ownStamp";
 import { playersOf } from "./players";
@@ -19,7 +21,7 @@ export { useReactionLabel } from "./reactions";
 
 export function NetPenaltyLayer() {
   const { pens, dismissPen, me, nameOf, room, act, drank } = useRoom();
-  const { ui, tr, lang } = useStore();
+  const { ui, tr, lang, sound } = useStore();
   const custom = usePenaltyText().isCustom;
   const pen = pens[0] ?? null;
   const [called, setCalled] = useState<string | null>(null);
@@ -40,14 +42,41 @@ export function NetPenaltyLayer() {
   // (七八九 shows the drinking itself, behind the words)
   const own = useStampOf(pen?.id);
 
-  // a phone that is only watching lets the stamp go by itself (a game that shows the drinking itself takes
-  // it away when they are done: this is only in case it doesn't)
-  const long = !!own;
+  // 流氓十三张: whoever has to drink, anyone at the table can have 小姐 over (games/rogueLady.tsx). Every phone with this
+  // stamp up sees her; she speaks on the big screen when there is one, else on the phone that asked.
+  const hosted = room?.playing === "rogue" && !!pen && pen.kind !== "safe";
+  const lady = useLady(hosted ? penId : null);
+  const alone = sound && !room?.screens;
   useEffect(() => {
-    if (!pen || mine) return;
-    const id = window.setTimeout(() => dismissPen(pen.id), pen.kind === "safe" ? 2600 : long ? 40_000 : 4200);
+    if (!hosted) return;
+    ladyNext(custom);
+    if (alone) warmLady(lang, "more");
+  }, [hosted, alone, custom, lang]);
+  useRoomEvent((e) => {
+    if (e.k !== "lady" || e.pid === me) return;
+    ladyHeard(e.line, custom);
+    if (hosted && e.pen === penId) lady.say(e.line, false);
+  });
+  const askedAt = useRef(0);
+  const askLady = () => {
+    if (!pen || performance.now() - askedAt.current < 700) return;
+    askedAt.current = performance.now();
+    const line = ladyNext(custom);
+    lady.say(line, alone);
+    act({ a: "lady", pen: pen.id, line });
+    ladySaid(custom);
+  };
+
+  // a phone that is only watching lets the stamp go by itself (a game that shows the drinking itself takes
+  // it away when they are done: this is only in case it doesn't); with 小姐 on, once she has finished
+  const long = !!own;
+  const said = lady.now ? `${lady.now.n}${lady.now.talking}` : "";
+  useEffect(() => {
+    if (!pen || mine || lady.now?.talking) return;
+    const id = window.setTimeout(() => dismissPen(pen.id), pen.kind === "safe" ? 2600 : long ? 40_000 : said ? 3000 : 4200);
     return () => window.clearTimeout(id);
-  }, [pen, mine, long, dismissPen]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pen, mine, long, said, dismissPen]);
 
   // 流氓十三张: the next player draws without waiting, and the new card takes other people's stamps off this phone
   const deal = room?.game?.id === "rogue" ? room.game.left : null;
@@ -66,7 +95,7 @@ export function NetPenaltyLayer() {
   const colors = (room.playing === "rogue" || room.playing === "superlatives" || room.playing === "truth" || room.playing === "king") && pen.kind !== "safe" ? tableColors(playersOf(room.seats)) : null;
   // (国王杯: the deck's last king has the whole cup, in both hands)
   const cup = pen.kind === "full" && room.game?.id === "rogue" && room.game.house?.K === "cup";
-  const figure = colors ? <Drinkers colors={pen.who.map((id) => colors[id] ?? 0)} mood={custom || pen.say ? "wow" : cup ? "cup" : "drink"} hats={room.playing === "superlatives" ? pen.who.map((id) => room.seats.find((s) => s.id === id)?.h) : undefined} /> : undefined;
+  const figure = colors ? <Drinkers colors={pen.who.map((id) => colors[id] ?? 0)} mood={lady.now?.talking ? "cheer" : custom || pen.say ? "wow" : cup ? "cup" : "drink"} hats={room.playing === "superlatives" ? pen.who.map((id) => room.seats.find((s) => s.id === id)?.h) : undefined} /> : undefined;
 
   // (最佳称号: whoever proves it has the whole table drink, and a dozen names would push the buttons off a small phone)
   const but = room.playing === "superlatives" && !everyone ? allBut(call.who, playersOf(room.seats).map((s) => s.name), lang === "zh") : null;
@@ -93,6 +122,9 @@ export function NetPenaltyLayer() {
 
   const buddyName = pen.buddy ? nameOf(pen.buddy) : "";
   const canBuddy = mine && !!pen.buddy && pen.buddy !== me && called !== pen.id;
+
+  const askHer = hosted ? <LadyButton here={!!lady.now} onAsk={askLady} small={mine} /> : null;
+  const company = hosted ? { button: askHer, stage: lady.now && ladyLine(lady.now.id) ? <Lady id={lady.now.id} n={lady.now.n} lang={lang} /> : null } : undefined;
 
   const actions = mine && own?.button ? (
     own.button
@@ -133,9 +165,18 @@ export function NetPenaltyLayer() {
             {custom ? ui("callBuddyPenalty", { name: buddyName }) : ui("callBuddy", { name: buddyName })}
           </button>
         )}
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => dismissPen(pen.id)}>
-          {ui("later")}
-        </button>
+        {askHer ? (
+          <div className="stamp-row">
+            {askHer}
+            <button type="button" className="btn btn-ghost" onClick={() => dismissPen(pen.id)}>
+              {ui("later")}
+            </button>
+          </div>
+        ) : (
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => dismissPen(pen.id)}>
+            {ui("later")}
+          </button>
+        )}
       </div>
     )
   ) : undefined;
@@ -150,7 +191,15 @@ export function NetPenaltyLayer() {
       actions={actions}
       volume={mine ? 1 : 0.7}
       emptied={mine && iDrank}
-      figure={figure}
+      figure={lady.now?.kissed ? (
+        <>
+          {figure}
+          <KissMark />
+        </>
+      ) : (
+        figure
+      )}
+      company={company}
       scene={!!own}
     />
   );

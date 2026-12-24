@@ -68,8 +68,11 @@ function DayPage({ id, q }: { id: "currency" | "clock"; q: string }) {
   return (
     <div className="screen tool-page day ui-category-tool">
       <GameHeader title={TOOLS[id]} lang={lang} onBack={leave} onLang={() => setLang(lang === "zh" ? "en" : "zh")} />
-      <Suspense fallback={<div className="day-wait" aria-busy="true" />}>{id === "currency" ? <Money q={q} /> : <Clock q={q} />}</Suspense>
-      <Guide of={id} />
+      <Suspense fallback={<div className="day-wait" aria-busy="true" />}>
+        {id === "currency" ? <Money q={q} /> : <Clock q={q} />}
+        {/* (what people ask comes with the tool: there before it, it stood on the first screen and then jumped away from under a finger) */}
+        <Guide of={id} />
+      </Suspense>
     </div>
   );
 }

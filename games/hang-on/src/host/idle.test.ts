@@ -59,3 +59,26 @@ it('来追我：他的影子在大厅里站得下的单人关占八成以上：�
   expect(waits.length / solo.length).toBeGreaterThan(0.8);
   expect(Math.min(...waits)).toBeGreaterThan(80);
 });
+
+it('大厅里站着不走开：每日一关的每一关站半分钟，人还在原地（太空站有两关起点就在失重区里，以前一会儿就飘出画面，12-24）', async () => {
+  const { DAILY_LEVELS } = await import('../levels');
+  const { createSim } = await import('../physics/world');
+  const DT = 1 / 120;
+  for (const l of DAILY_LEVELS) {
+    const sim = await createSim(l, 1, { mode: 'climb' });
+    sim.loosen();
+    const at = standSpots(l, 1)[0]!;
+    sim.teleport(0, at.x, at.y);
+    let far = 0;
+    for (let i = 0; i < 30 / DT; i++) {
+      sim.setInput(0, idleInput(0, i * DT));
+      sim.stayNear(0, at.x, DT, at.y - 14);
+      sim.step(DT);
+      sim.time = 0;
+      if (i > 2 / DT) far = Math.max(far, Math.hypot(sim.players[0]!.body.x - at.x, sim.players[0]!.body.y - at.y));
+    }
+    expect(far, `${l.id} ${l.name?.zh}`).toBeLessThan(90);
+    expect(sim.players[0]!.dead, l.id).toBe(false);
+    sim.destroy();
+  }
+}, 60_000);

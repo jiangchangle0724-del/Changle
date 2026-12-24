@@ -10,6 +10,9 @@
 //   DELETE /split/api/ledgers/<id>          its owner deletes it                 → { ok: true }
 //   POST /split/api/ledgers/<id>/invites    invite a friend on changle.ca, signed in  InviteBody → InviteSent (201 for a new one; 200 when nothing new)
 //   PUT  /split/api/ledgers/<id>/view       make its 查看链接 (the link's key in the VIEW_HEADER)  → { ok: true }
+//   POST /split/api/ledgers/<id>/remind     remind someone who owes me by mail, signed in  RemindBody → Reminded
+//   POST /split/api/ledgers/<id>/thank      I got a payment: thank whoever made it by mail, signed in  ThankBody → Thanking
+//   GET  /split/api/ledgers/<id>/thank      how my thank-yous in it stand, signed in    → Thanks
 //
 //   GET    /split/api/ledgers/<id>/files         its receipt photos and files      → Files
 //   PUT    /split/api/ledgers/<id>/files/<file>  store one, signed in; the body is the file (a FILE_TYPES type, at most FILE_MAX) → Stored (201; 200 when it was stored already)
@@ -25,6 +28,8 @@
 //   DELETE /split/api/me/files/unused       those no expense uses go now, from every ledger (not one stored in the last hour) → MyFiles
 //   GET    /split/api/me/invites            the invitations from friends waiting for me → MyInvites
 //   DELETE /split/api/me/invites/<id>       the one to this ledger goes (said no to, or used) → { ok: true }
+//   GET    /split/api/me/people             the emails I wrote down, and whether thank-yous go by themselves → MyPeople
+//   PUT    /split/api/me/people             write some down, or take them away; switch it on or off  PeopleBody → MyPeople
 //
 //   GET    /split/api/phone/ledgers         the ledgers of this phone, nobody signed in on it, keys and all → MyLedgers
 //   PUT    /split/api/phone/ledgers/<id>    keep one there (or update it)        { me? } → MineBody
@@ -91,11 +96,21 @@
 // account, key and all, for INVITE_DAYS, until they keep the ledger (putting it in "my ledgers"
 // takes it away) or say no. The phone that invited tells the friend itself, with a message in the
 // site's chat. Nothing is sent by mail. An account deleted takes the invitations waiting for it.
+//
+// Thanking for a payment (Steve, 2026-12-24; src/room/thanks.ts): a signed-in account writes down its
+// people's emails, once for a name (in the next ledger the same name has the same one, until another is
+// written down there). They are its own: no ledger carries them, nobody else in one reads them, and they
+// go with the account. When its phone says it got a payment (a transfer to the person it
+// is in that ledger), the server waits two minutes, looks whether the payment still stands, and mails
+// whoever made it, through the same door as a reminder. The mail is the server's own words: how much,
+// for which ledger, thank you. It has no link: a namesake would see a ledger that isn't theirs.
 import type { Sent, Took } from "../../../../site/src/split/changes";
 import type { Ledger, Member } from "../../../../site/src/split/core";
+import type { Address } from "../../../../site/src/split/remind";
 import type { Items, ItemsReply, Read, ReadReply } from "../server/read";
 import type { Invite, Invited, Mine, Storage } from "./account";
 import type { Count, ErrorCode, FileInfo, Logged, Snapshot } from "./ledger";
+import type { ThankState } from "./thanks";
 
 export const KEY_HEADER = "x-split-key";
 export const OWNER_HEADER = "x-split-owner";
@@ -150,7 +165,17 @@ export type MyInvites = { invites: Invite[] };
 export type RemindBody = { member: string; to: string; lang: "zh" | "en" };
 /** It went out. */
 export type Reminded = { sent: true };
-export type { Count, FileInfo, Invite, Invited, Items, ItemsReply, Mine, Read, ReadReply, Snapshot, Storage };
+/** 大家的邮箱: emails to write down, each for a person of a ledger ("" takes theirs away), and whether thank-yous go by themselves; each left out stays as it is. */
+export type PeopleBody = { people?: Address[]; on?: boolean };
+/** The emails the account has written down, the last one first, and whether thank-yous go by themselves. */
+export type MyPeople = { people: Address[]; on: boolean };
+/** I got this payment (the transfer's id): thank whoever made it, in this language. `hand`: asked for from the payment itself, so it goes at once, switched on or not. */
+export type ThankBody = { transfer: string; lang: "zh" | "en"; hand?: boolean };
+/** How that stands, and in how many ms it goes (a phone's clock may be minutes off, so no time of day). */
+export type Thanking = { state: ThankState; in: number };
+/** How the account's thank-yous in a ledger stand, by payment. */
+export type Thanks = { thanks: Record<string, Thanking> };
+export type { Address, Count, FileInfo, Invite, Invited, Items, ItemsReply, Mine, Read, ReadReply, Snapshot, Storage, ThankState };
 
 /**
  * "limit": this network, or this account, has made today's allowance of ledgers (or sent today's
@@ -165,7 +190,9 @@ export type { Count, FileInfo, Invite, Invited, Items, ItemsReply, Mine, Read, R
  * hasn't said who it is in the ledger; "settled" (409), that person owes it nothing now; "again"
  * (429), they were reminded today already; "limit" (429), the account's reminders today, or that
  * address's, are used up; "today" (429), the site's are; "to" (400), the address is one the site
- * doesn't mail; "mail" (503), it didn't go out.
+ * doesn't mail; "mail" (503), it didn't go out. A thank-you: "me" too; "settled" (409), there is no
+ * such payment to the account; "to" (400), it has no email for whoever made it, or has them switched
+ * off.
  */
 export type ApiError = { error: ErrorCode | "limit" | "notfound" | "signin" | "down" | "quota" | "big" | "friends" | "off" | "member" | "budget" | "failed" | "me" | "settled" | "again" | "today" | "to" | "mail" };
 

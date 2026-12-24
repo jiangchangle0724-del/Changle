@@ -12,9 +12,9 @@ import type { Weather } from "./weather";
  * for it, and who will try, as the page counts them. `from` and `to`: the minutes, when
  * the time was set to them. `weather`: its forecast, where the forecast reaches it.
  */
-export function resultWords(input: { title: string; day: Day; part: Part; from?: number; to?: number; tally: Tally; people: readonly Person[]; url: string; weather?: Weather | null; starts?: readonly number[]; missing?: readonly string[]; late?: number; call?: ResultWords["call"]; weekly?: ResultWords["weekly"]; where?: string; vote?: boolean }): ResultWords {
+export function resultWords(input: { title: string; day: Day; part: Part; from?: number; to?: number; tally: Tally; people: readonly Person[]; url: string; weather?: Weather | null; starts?: readonly number[]; missing?: readonly string[]; late?: number; call?: ResultWords["call"]; weekly?: ResultWords["weekly"]; /** by their ids */ away?: readonly string[]; skipped?: readonly Day[]; where?: string; vote?: boolean }): ResultWords {
   const { yes, maybe } = counted(input.tally);
-  const names = maybe.map((id) => input.people.find((p) => p.id === id)?.name ?? "").filter(Boolean);
+  const named = (ids: readonly string[]) => ids.map((id) => input.people.find((p) => p.id === id)?.name ?? "").filter(Boolean);
   return {
     title: input.title,
     url: input.url,
@@ -24,13 +24,13 @@ export function resultWords(input: { title: string; day: Day; part: Part; from?:
     to: input.to,
     coming: yes.length,
     asked: input.people.length,
-    maybe: names,
+    maybe: named(maybe),
     weather: input.weather ?? null,
     starts: input.starts ?? [],
     missing: input.missing ?? [],
     late: input.late ?? 0,
     ...(input.call ? { call: input.call } : {}),
-    ...(input.weekly ? { weekly: input.weekly } : {}),
+    ...(input.weekly ? { weekly: input.weekly, away: named(input.away ?? []), skipped: input.skipped ?? [] } : {}),
     ...(input.where ? { where: input.where } : {}),
     ...(input.vote ? { vote: true } : {}),
   };

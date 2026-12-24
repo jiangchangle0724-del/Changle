@@ -6,8 +6,8 @@
 //                                           （联机桌开的房先没有主机，主机页带 ?room=CODE 进来就是 role=host）
 //   POST /hang-on/api/report                页面出了事自己报（闪退自动记录，src/report.ts）-> 204
 //   GET  /hang-on/api/reports               报过的毛病汇总（src/server/reports.ts，`npm run reports` 打出来）
-//   POST /hang-on/api/daily                 每日一关到顶的成绩（11-26，src/daily.ts 的 DailyRun）-> { side, rank, of, best }
-//   GET  /hang-on/api/daily?day=&level=&who= 这一天这一关的单人榜、多人榜（src/server/board.ts）-> Board
+//   POST /hang-on/api/daily                 每日一关到顶的成绩（11-26，src/daily.ts 的 DailyRun）-> DailyAnswer；信不过的（doubt）是 422
+//   GET  /hang-on/api/daily?day=&level=&who= 这一天这一关的单人榜、多人榜（src/server/board.ts）-> Board；&first=1 带上第一名的影子
 //   POST /hang-on/api/chase                 来追我（12-24，src/chase.ts）：放一个影子 -> { id }
 //   GET  /hang-on/api/chase/ID              影子和追过的人 -> Chase；没有（30 天没人追就清掉）是 404
 //   POST /hang-on/api/chase/ID              追完交一份 -> ChaseAnswer
@@ -22,7 +22,9 @@ import { browserOf, keepReport, makeLimiter, readReport, reportSummary, topFrame
 import { boardOf, keepRun, type BoardStore } from './board';
 import { addRun, makeChase, readChase } from './chase';
 import { CHASE_DAYS, CHASE_MAX_BODY, CHASE_PATH, CHASE_RE, chaseBoot, chaseId, chaseWords, cleanChase, cleanChaseRun, type Chase, type ChaseIn, type ChaseRun } from '../chase';
-import { cleanRun, DAY_RE, LEVEL_RE, WHO_RE, type DailyRun } from '../daily';
+import { CLIMB_MAX_BODY, type Course } from '../climb';
+import { cleanRun, DAY_RE, doubt, LEVEL_RE, WHO_RE, type DailyRun } from '../daily';
+import courses from '../guides/courses.json';
 import { makeCode, NO_ROOM, Room, type From, type Out, type RoomData, type TableStatus } from './room';
 
 /** 一条消息的上限：SDP offer 两三千字节，再大就不对了。 */
@@ -282,8 +284,8 @@ export class HangOnBoard extends DurableObject<Env> {
     return keepRun(this.store(), run, Date.now());
   }
 
-  async board(day: string, level: string, who?: string) {
-    return boardOf(this.store(), day, level, who);
+  async board(day: string, level: string, who?: string, first?: boolean) {
+    return boardOf(this.store(), day, level, who, first);
   }
 
   // 来追我（12-24）：一条链接一个盒子，名字是 `c:编号`。只有这种盒子有闹钟：30 天没人追，整个清掉。
@@ -308,22 +310,26 @@ export class HangOnBoard extends DurableObject<Env> {
   }
 }
 
-const runsFrom = makeLimiter(20);
+// 追第一名的人一局接一局（最短的关十几秒）：一个地址十分钟最多 80 份（12-24 以前 20）
+const runsFrom = makeLimiter(80);
 const boardBox = (env: Env) => env.BOARD.get(env.BOARD.idFromName('all'));
 
-/** 每日一关的一份成绩：收拾，不对的不收，一个地址十分钟最多 20 份。 */
-async function daily(req: Request, env: Env): Promise<Response> {
-  const text = await req.text().catch(() => '');
-  if (text.length > 4096) return new Response(null, { status: 413 });
-  let body: unknown;
-  try {
-    body = JSON.parse(text);
-  } catch {
-    return refused('not JSON', req, text.length);
-  }
-  const run = cleanRun(body, Date.now());
-  if (!run) return refused('not a run', req, text.length);
+/** 每日一关的一份成绩：收拾，不对的不收；一个人的再看信不信得过（快得不可能、影子不是爬上去的）。 */
+async function daily(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const run = cleanRun(await smallBody(req, CLIMB_MAX_BODY), Date.now());
+  if (!run) return refused('not a run', req, 0);
   if (!runsFrom(req.headers.get('cf-connecting-ip') ?? '?', Date.now())) return new Response(null, { status: 429 });
+  const why = doubt(run, courses as unknown as Record<string, Course>);
+  if (why) {
+    // 记进出错的那一本：万一冤枉了真玩的人，看得到是哪一关、多快（不记是谁）
+    const browser = browserOf(req.headers.get('user-agent') ?? '');
+    ctx.waitUntil(
+      reportBox(env)
+        .keep({ kind: 'error', msg: `daily run refused: ${why}`, screen: 'phone', phase: 'results', level: run.level, players: 1, ms: Math.round(run.seconds * 1000), stack: `at ${run.level} (daily.ts:1:1)` }, browser)
+        .catch(() => {}),
+    );
+    return json({ error: why }, 422);
+  }
   return json(await boardBox(env).keep(run));
 }
 
@@ -435,13 +441,13 @@ async function answer(req: Request, env: Env, ctx: ExecutionContext, url: URL): 
     return json(await reportBox(env).summary());
   }
   if (path === '/hang-on/api/daily') {
-    if (req.method === 'POST') return daily(req, env);
+    if (req.method === 'POST') return daily(req, env, ctx);
     if (req.method !== 'GET') return json({ error: 'method not allowed' }, 405);
     const day = url.searchParams.get('day') ?? '';
     const level = url.searchParams.get('level') ?? '';
     const who = url.searchParams.get('who') ?? '';
     if (!DAY_RE.test(day) || !LEVEL_RE.test(level)) return json({ error: 'bad day or level' }, 400);
-    return json(await boardBox(env).board(day, level, WHO_RE.test(who) ? who : undefined));
+    return json(await boardBox(env).board(day, level, WHO_RE.test(who) ? who : undefined, url.searchParams.get('first') === '1'));
   }
   const ch = /^\/hang-on\/api\/chase(?:\/([A-Za-z0-9]{1,16}))?\/?$/.exec(path);
   if (ch) return chase(req, env, (ch[1] ?? '').toUpperCase());

@@ -17,6 +17,7 @@ import { loadRoom, roomHere } from "./online/door";
 import { SiteGate } from "./components/SiteGate";
 import { langIn } from "./i18n";
 import { api } from "./lib/api";
+import { pageAgain } from "./ui/footEdge";
 // every screen that isn't the front door, an online table or the big screen (screens.tsx): the list of them is
 // a file too, or this one would grow by every file of every game
 const Screen = lazy(() => loadScreens().then((m) => ({ default: m.Screen })));
@@ -288,6 +289,7 @@ function Scene({ sceneKey, children }: { sceneKey: string; children: React.React
     }
     if (!ref.current) return;
     toPlace();
+    pageAgain();
     // no transform may stay behind (play() leaves none): it would pin every full-screen layer in the game to this box
     play(ref.current, [{ opacity: 0, transform: "translateY(18px)" }, { opacity: 1, transform: "none" }], { duration: 450, easing: EASE.settle });
   }, [sceneKey]);

@@ -1,0 +1,399 @@
+/*
+ * 流氓十三张's 小姐 on the stamp (games/rogueLady.tsx, components/PenaltyStamp.tsx): she has the stage, whoever is
+ * drinking stands at her feet, what she says is over her head, and the stamp's own words are in a line under them.
+ */
+.stamp-stage.has-company {
+  /* as tall as the screen leaves her, once the words and the buttons have their room */
+  --lady: clamp(176px, calc(100vh - 392px), 400px);
+  --lady: clamp(176px, calc(100dvh - 392px), 400px);
+  /* and whoever is drinking, at her feet */
+  --who: min(34vw, calc(var(--lady) * 0.42));
+  gap: 10px;
+}
+.has-company:has(.rg-drinkers:not([data-n="1"])) {
+  --who: min(28vw, calc(var(--lady) * 0.34));
+}
+/* (what flies off her stays off the page's own width) */
+.stamp-layer:has(.has-company) {
+  overflow-x: hidden;
+}
+.stamp-cast {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+.has-company .stamp-cast {
+  height: calc(var(--lady) + 54px);
+}
+.has-company .stamp-seal {
+  flex-direction: row;
+  gap: 12px;
+  min-height: 0;
+  padding: 0 8px;
+}
+.has-company .stamp-big {
+  font-size: clamp(48px, 15vw, 68px);
+}
+.has-company .stamp-big.en-display {
+  font-size: clamp(38px, 12vw, 54px);
+}
+.has-company .stamp-custom .stamp-big {
+  font-size: clamp(24px, 7vw, 34px);
+}
+
+/* ---------- she ---------- */
+.xj {
+  position: absolute;
+  inset: 0;
+}
+.xj-her {
+  position: absolute;
+  bottom: 0;
+  left: 61%;
+  width: calc(var(--lady) * 0.7333);
+  height: var(--lady);
+  margin-left: calc(var(--lady) * -0.3667);
+}
+/* more than one of them: she stands between them */
+.stamp-cast:has(.rg-drinkers:not([data-n="1"])) .xj-her {
+  left: 50%;
+}
+.xj-her canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.xj-light {
+  position: absolute;
+  inset: 4% -16% -4%;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--gel-pink) 62%, transparent), color-mix(in oklab, var(--gel-pink) 16%, transparent) 62%, transparent);
+}
+.xj-in,
+.xj-hop {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+.xj-heart {
+  position: absolute;
+  left: var(--x);
+  bottom: 44%;
+  width: calc(var(--lady) * 0.115 * var(--s));
+  height: auto;
+  opacity: 0;
+}
+
+/* ---------- what she says ---------- */
+.xj-says {
+  position: absolute;
+  z-index: 3;
+  bottom: calc(var(--lady) + 4px);
+  left: 50%;
+  width: max-content;
+  max-width: 100%;
+  margin: 0;
+  padding: 9px 18px 10px;
+  border-radius: var(--r-panel);
+  background: var(--moon);
+  color: var(--night);
+  font-size: var(--text-lg);
+  font-weight: 800;
+  line-height: 1.3;
+  text-align: center;
+  text-wrap: balance;
+  transform: translateX(-50%);
+  box-shadow: var(--shadow-float);
+}
+.xj-says::after {
+  content: "";
+  position: absolute;
+  top: calc(100% - 9px);
+  left: calc(50% + 6px);
+  width: 16px;
+  height: 16px;
+  border-radius: 0 0 5px;
+  background: inherit;
+  transform: rotate(45deg) skew(12deg, 12deg);
+}
+
+/* ---------- whoever is drinking, at her feet ---------- */
+.has-company .stamp-figure {
+  position: absolute;
+  z-index: 2;
+  inset: auto 0 -4px;
+  margin: 0;
+}
+.has-company .rg-drinkers {
+  justify-content: space-between;
+}
+.has-company .stamp-figure > .rg-drinkers > *,
+.has-company .stamp-figure > .rg-drinkers:not([data-n="1"]) > * {
+  width: var(--who);
+}
+.has-company .stamp-figure > .rg-drinkers:not([data-n="1"]) > * + * {
+  margin-left: 0;
+}
+.has-company .stamp-figure > .rg-drinkers:is([data-n="4"], [data-n="5"], [data-n="6"], [data-n="7"]) > * {
+  flex: 0 1 min(21vw, calc(var(--lady) * 0.26));
+  width: auto;
+  min-width: 0;
+}
+/* the mark of a kiss, on the first one's cheek */
+.xj-kissed {
+  position: absolute;
+  z-index: 1;
+  bottom: calc(var(--who) * 0.27);
+  left: calc(var(--who) * 0.59);
+  width: calc(var(--who) * 0.23);
+  height: auto;
+  transform: rotate(-16deg);
+}
+/* on its way there */
+.xj-blown {
+  position: absolute;
+  z-index: 3;
+  bottom: calc(var(--lady) * 0.6);
+  left: calc(61% - var(--lady) * 0.04);
+  width: calc(var(--who) * 0.23);
+  height: auto;
+  opacity: 0;
+}
+
+/* ---------- the button that has her over ---------- */
+.stamp-foot:has(> .xj-ask) {
+  gap: 10px;
+}
+.stamp-foot > .xj-ask {
+  margin-top: 6px;
+}
+.stamp-foot > .xj-ask + .stamp-done {
+  flex: 0 1 220px;
+  min-width: 130px;
+}
+.btn.xj-ask {
+  white-space: nowrap;
+  flex: none;
+  gap: 8px;
+  padding: 0 20px 0 9px;
+  background: var(--gel-pink);
+  color: var(--night);
+  box-shadow: 0 10px 30px -12px color-mix(in oklab, var(--gel-pink) 80%, transparent);
+}
+.xj-ask img {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--gel-pink) 40%, var(--night));
+}
+
+/* online the one who drinks has more to press: she is as much shorter */
+.has-company:has(.stamp-actions) {
+  --lady: clamp(176px, calc(100vh - 446px), 400px);
+  --lady: clamp(176px, calc(100dvh - 446px), 400px);
+}
+.has-company:has(.stamp-actions .btn-penalty) {
+  --lady: clamp(176px, calc(100vh - 506px), 400px);
+  --lady: clamp(176px, calc(100dvh - 506px), 400px);
+}
+.stamp-row {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+}
+
+/* ---------- a phone held sideways: she in the middle, the words on her left, the buttons on her right ---------- */
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .stamp-cast {
+    grid-area: glass;
+  }
+  .stamp-foot:has(> .xj-ask) {
+    flex-direction: column;
+    align-items: center;
+  }
+  .stamp-foot > .xj-ask + .stamp-done {
+    flex: none;
+    min-width: 170px;
+  }
+  .stamp-stage.has-company {
+    --lady: calc(100vh - 100px);
+    --lady: calc(100dvh - 100px);
+    --who: calc(var(--lady) * 0.33);
+    max-width: 820px;
+    column-gap: 4px;
+  }
+  .has-company .stamp-cast {
+    width: calc(var(--lady) * 1.06);
+    height: calc(var(--lady) + 68px);
+  }
+  .has-company .stamp-seal {
+    flex-direction: column;
+    gap: 4px;
+  }
+  .xj-says {
+    font-size: var(--text-md);
+    max-width: calc(100% + 40px);
+  }
+}
+
+/* ---------- the big screen: at its side, beside the stamp or after it ---------- */
+.tv-lady {
+  --lady: 700px;
+  position: absolute;
+  z-index: 29;
+  right: 10px;
+  bottom: 0;
+  width: 700px;
+  height: 860px;
+  pointer-events: none;
+}
+.tv-lady .xj-her {
+  left: 58%;
+}
+.tv-lady .xj-says {
+  bottom: 708px;
+  max-width: 640px;
+  padding: 20px 38px 22px;
+  border-radius: 40px;
+  font-size: 40px;
+}
+.tv-lady .xj-says::after {
+  top: calc(100% - 20px);
+  width: 36px;
+  height: 36px;
+}
+.tv-stamp:has(~ .tv-lady) .tv-stamp-row,
+.tv-stamp:has(~ .tv-lady) .tv-stamp-note {
+  translate: -300px 0;
+  transition: translate 0.4s var(--ease-out);
+}
+
+/* ---------- moving ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .xj:not(.is-here) .xj-in {
+    opacity: 0;
+  }
+  .xj-in {
+    transform-origin: 50% 100%;
+  }
+  .is-here > .xj-her > .xj-in {
+    animation: xj-in 0.62s var(--ease-pop) both;
+  }
+  .xj-light {
+    animation: xj-light 0.5s var(--ease-out) both;
+  }
+  .xj-hop {
+    transform-origin: 50% 100%;
+    animation: xj-hop 0.42s var(--ease-out);
+  }
+  .xj-her canvas {
+    transform-origin: 50% 98%;
+    animation: xj-sway 2.7s ease-in-out infinite alternate;
+  }
+  .xj-says {
+    transform-origin: 54% 118%;
+    animation: xj-says 0.36s var(--ease-pop) both;
+  }
+  .xj-heart {
+    animation: xj-heart 2.7s ease-out var(--d) infinite;
+  }
+  .xj-kissed {
+    animation: xj-kissed 0.34s var(--ease-pop) both;
+  }
+  /* (it leaves her lips as her hand comes down: rogueLady.tsx, KISS) */
+  .xj-blown {
+    animation: xj-blown 0.62s cubic-bezier(0.3, 0, 0.6, 1) var(--at) both;
+  }
+  .tv-lady.is-leaving {
+    animation: xj-leaves 0.42s ease-in both;
+  }
+}
+@keyframes xj-in {
+  from {
+    opacity: 0;
+    transform: translateX(58%) rotate(13deg) scale(0.86);
+  }
+  35% {
+    opacity: 1;
+  }
+}
+@keyframes xj-light {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+@keyframes xj-hop {
+  25% {
+    transform: scale(1.05, 0.94);
+  }
+  60% {
+    transform: scale(0.98, 1.03);
+  }
+}
+@keyframes xj-sway {
+  from {
+    transform: rotate(-1.5deg);
+  }
+  to {
+    transform: rotate(1.5deg) translateX(1.5%);
+  }
+}
+@keyframes xj-says {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) scale(0.5) rotate(4deg);
+  }
+}
+@keyframes xj-heart {
+  0% {
+    opacity: 0;
+    transform: translateY(0) scale(0.2) rotate(var(--r));
+  }
+  18% {
+    opacity: 1;
+    transform: translate(3px, calc(var(--lady) * -0.09)) scale(1) rotate(var(--r));
+  }
+  60% {
+    opacity: 0.95;
+    transform: translate(-4px, calc(var(--lady) * -0.3)) scale(1) rotate(calc(var(--r) * -0.4));
+  }
+  100% {
+    opacity: 0;
+    transform: translate(3px, calc(var(--lady) * -0.5)) scale(0.8) rotate(var(--r));
+  }
+}
+@keyframes xj-kissed {
+  from {
+    opacity: 0;
+    transform: rotate(-16deg) scale(2.4);
+  }
+}
+@keyframes xj-leaves {
+  to {
+    opacity: 0;
+    transform: translateX(80%) rotate(9deg);
+  }
+}
+@keyframes xj-blown {
+  0% {
+    opacity: 0;
+    transform: scale(0.3) rotate(10deg);
+  }
+  20% {
+    opacity: 1;
+  }
+  55% {
+    transform: scale(1.9) rotate(-22deg);
+  }
+  92% {
+    opacity: 1;
+  }
+  100% {
+    bottom: calc(var(--who) * 0.27);
+    left: calc(var(--who) * 0.59);
+    opacity: 0;
+    transform: scale(1) rotate(-16deg);
+  }
+}

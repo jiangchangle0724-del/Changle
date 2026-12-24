@@ -157,8 +157,8 @@ export function placesAt(call: Pick<EventState, "grain" | "hours" | "places">, l
 /**
  * The same as the group reads it: the first place's time and whose it is, to stand in a sentence
  * ("12月26日 周六 19:00（温哥华时间）"), and a line for each of the others ("中国：12月27日 周日 10:00").
- * `weekly`: it is every week ("每周六 19:00（温哥华时间）", "中国：每周日 10:00"); `day`, in the first place, is
- * then the date of this one. Null for a gathering that isn't a call.
+ * `weekly`: as what it is every week ("每周六 19:00（温哥华时间）", "中国：每周日 10:00"); `day`, in the first
+ * place, is then the date of this one. Null for a gathering that isn't a call.
  */
 export function callSaid(call: Pick<EventState, "grain" | "hours" | "places">, lang: Lang, day: Day, part: Part, from?: number, to?: number, weekly = false): { when: string; others: string[]; day: string } | null {
   const [first, ...rest] = placesAt(call, lang, day, part, from, to);
