@@ -8,7 +8,8 @@
  *   4. the user's merchant aliases, the longest matching phrase;
  *   5. a payment to a credit card, told by the line's own words: on the card, money in that the
  *      card thanks for ("PAYMENT - THANK YOU"); on another account, where the vault holds a card,
- *      money out that names a card and paying it. Not income and not spending (ACC-4);
+ *      money out that names a card and paying it. Not income and not spending (ACC-4); and one that
+ *      only puts money into a payment app whose own bill has what it paid for (app/funds.ts);
  *   6. what the statement itself says the payment is for: the code of an automatic payment, or its
  *      description ("PAY/PAY", "Insurance": aft.ts), and money in that says it is pay;
  *   7. the site's own merchant dictionary (curated by the operator from public information),
@@ -27,7 +28,7 @@
  */
 import { purposeOf } from "./aft";
 import { howName, isKind, said } from "./how";
-import type { Source } from "./model";
+import type { Source, Wallet } from "./model";
 import { hanOf } from "./han";
 import { fold, swap } from "./text";
 import { tradeOf } from "./trade";
@@ -108,6 +109,8 @@ export type Book = {
   cards?: ReadonlySet<string>;
   /** Is there an account for cash? Then money taken out of a machine goes there, and is spent when it is paid with. */
   cash?: boolean;
+  /** Which payment app a line only puts money into, if its bill has the payment: by the line's id (app/funds.ts). */
+  funds?: (id: string) => Wallet | undefined;
   /** Resolve the other leg by transaction id for a kept move. */
   reciprocal?: (id: string, partner: string) => boolean;
   pairedAccount?: (id: string) => string | undefined;
@@ -338,6 +341,8 @@ export function classify(t: Classifiable, book: Book): Classified {
   }
   if (alias?.category !== undefined && known.has(alias.category)) return { category: alias.category, source: "alias", by: alias.id, ...named };
   if (known.has(CARD_PAYMENT) && paysCard(t, hay, book)) return { category: CARD_PAYMENT, source: "card", ...named };
+  const app = known.has(TRANSFER) && t.id !== undefined ? book.funds?.(t.id) : undefined;
+  if (app) return { category: TRANSFER, source: "funds", by: app, ...named };
   const cash = known.has(TRANSFER) ? takesCash(t, hay, book) : undefined;
   if (cash) return { category: TRANSFER, source: "kind", by: cash, ...named };
   const purpose = purposeOf(t, fold(t.description)) ?? paid(t, hay, book);

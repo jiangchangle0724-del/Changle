@@ -1,6 +1,6 @@
 # MoneyLens security assessment
 
-Version 0.50, 24 December 2026 / 版本 0.50，2026 年 12 月 24 日。It records the choices the requirements leave to this document
+Version 0.51, 24 December 2026 / 版本 0.51，2026 年 12 月 24 日。It records the choices the requirements leave to this document
 ([`docs/moneylens.md`](../moneylens.md): VAULT-2, VAULT-6, VAULT-7) and grows with the code. So far
 it covers the vault's cryptography, which is the only security-sensitive code that exists
 (`tools/moneylens/src/vault/`). Sessions, the handoff, sync, the allowlist and the content security
@@ -118,13 +118,17 @@ Version 0.50 adds exchange rates and lines written down by hand (1.34): one publ
 browser, neither with anything of a person's records in it. No sign-in, session, encryption or sync code changes.
 版本 0.50 加入汇率和手记的账（1.34）：多一条公开的路，浏览器里多存一样东西，都不带任何人的账。登录、会话、加密、同步的代码没有动。
 
+Version 0.51 adds bills read off pictures (1.35): a worker that runs WebAssembly under a policy of its own and can fetch
+nothing but the app's files. The page's policy is as it was, and no sign-in, session, encryption or sync code changes.
+版本 0.51 加入从截图读账单（1.35）：多一个在后台认字的 worker，只有它能运行 WebAssembly，除了应用自己的文件什么都取不了。页面的安全策略没有变，登录、会话、加密、同步的代码没有动。
+
 ## 1. The vault
 
 ### 1.1 What is used
 
 Everything is the browser's own WebCrypto (`crypto.subtle`, `crypto.getRandomValues`). There is no
-cryptographic library and no home-made algorithm. The content security policy therefore needs no
-`'wasm-unsafe-eval'`.
+cryptographic library and no home-made algorithm. The page's content security policy therefore needs no
+`'wasm-unsafe-eval'` (the worker that reads pictures has it, in a policy of its own: 1.35).
 
 | Purpose | Algorithm | Parameters |
 |---|---|---|
@@ -3108,3 +3112,43 @@ chequing account). No new data leaves the device: the record is sealed and synce
 **Tests.** `tests/rates.test.ts` (the Bank's answer, a year refused, a day looked up, amounts told to the cent),
 `tests/onemoney.test.ts`, `tests/entry.test.ts`; `tests/platform/server.test.ts` (the route, and with the gate shut);
 `scripts/check-app.ts`: no rate is asked for with one currency, and for two only a year, with no cookie, and what is kept.
+
+### 1.35 Bills read off pictures (IN-5 as amended)
+
+Steve asked on 24 December 2026 to be able to bring in screenshots of his Alipay and WeChat Pay bills. Written by Claude.
+It touches no sign-in, session, encryption, sync or authorization code, so SEC-9 asks for no second reviewer; it adds
+one policy, for one script.
+
+**Where a picture goes.** Nowhere. The page opens it (`createImageBitmap`), hands its dots to a worker
+(`assets/ocr-<hash>.js`, `web/app/ocr.ts`), and gets back pieces of text and where they stand. The chosen files stay in
+the page's memory while their lines are looked at, to show the part of a picture a line was read from, and go with the
+screen. The lines that are saved are records like any other: sealed, with long numbers cut to their last four digits
+as the lines are made (`maskNumbers`, `src/core/shots.ts`), and with no picture and no file name.
+
+**What reads it.** Two small neural networks (PaddleOCR's PP-OCRv4 mobile, Apache-2.0) and ONNX Runtime 1.18.0 (MIT) in
+WebAssembly on one thread, all four files served from this origin and fetched the first time a picture is chosen. They
+turn dots into characters and do nothing else: no language model, no service of anybody's, no learning from what is read.
+The networks are files in the repository (`models/`; `scripts/ocr/halve.py` says how they were made); the runtime is an
+npm package pinned by the lock file, as everything shipped is.
+
+**The policy.** The page's is unchanged: no WebAssembly, no `eval`, workers from this origin only. A worker goes by the
+policy of its own script's answer, so `src/server/worker.ts` gives that one path (`/assets/ocr-<hash>.js`)
+`default-src 'none'; script-src 'wasm-unsafe-eval'; connect-src https://money.changle.ca/assets/`: it can run
+WebAssembly, fetch the app's public files, and nothing more. It cannot reach `/api`, another origin, or load a script.
+
+| Threat | How | What stands against it |
+|---|---|---|
+| A picture, or what is on it, leaves the device | A fault or a planted change in the runtime, a network, or our own code | The worker can ask only for paths under `/assets/` here, with no way to send a body anywhere that keeps one; the page's own policy is as before. The browser check chooses pictures and finds no request but for the app's files (`scripts/check-app.ts`) |
+| A picture made to harm what opens it | A malformed PNG or JPEG | It is decoded by the browser, as any picture on any page is; our code sees only its dots. The worker has no storage and no session, and is ended after the last picture, after 45 seconds of silence, or with the screen |
+| Text on a picture that acts | Words made to look like markup or instructions | Read as text, shown as text only (IMP-5); no model takes instructions from it |
+| Wrong figures believed | A digit misread, a row missed | The preview (IMP-6): the month's total the app itself prints is checked against the lines, rows cut by an edge are named and left out, a line read with doubt is shown beside its picture, every line can be. A doubtful digit is looked at three times and goes by two. On invented pictures (1,900 rows in ten kinds: other phones' letters, large text, the dark, English, squeezed by a chat, long ones) every amount and day was right. Real ones will be harder: the check and the person are what it rests on |
+| Pictures of other people's bills | A person chooses them | As for any statement (ALLOW-4): the terms ask that the accounts are one's own |
+| Seeing that someone reads pictures | The first time, eleven megabytes are fetched | A network log shows that an address fetched the files that read pictures; they are the same for everyone and nothing says what was read |
+
+**What the browser keeps.** The four files in its HTTP cache, as it keeps the app's others. Nothing in `localStorage`,
+nothing new in IndexedDB.
+
+**Tests.** `tests/shots.test.ts` (from pieces of text to payments: both apps, English, refunds, moves, cut rows,
+overlapping pictures, the month's total, a line put right), `tests/ocr.test.ts` (the reader around stand-ins for the
+networks, and the worker's loader), `tests/ledger.test.ts` (a bill, then the next picture of it), `tests/third-import.test.ts`
+(the policy, and what the code may touch), `scripts/check-app.ts` (two invented pictures through the real networks).

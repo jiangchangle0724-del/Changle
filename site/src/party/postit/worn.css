@@ -1,0 +1,165 @@
+/*
+ * 额头便利贴, 面对面 with a phone each: the code the other one scans (Two.tsx), and what lies over a word that has come
+ * down from a forehead (WornStage.tsx). The stage itself is heads.css, the two notes to pick from are board.css.
+ */
+
+/* ---- covered. There at once, whole, nothing fades in: it is there so that nobody reads what is under it */
+.pi-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(8px, 2.6dvh, 22px);
+  padding: calc(var(--safe-top) + var(--space-4)) var(--space-4) calc(var(--safe-bottom) + var(--space-4));
+  background: linear-gradient(rgb(14 12 34 / 0.07), transparent 84px), var(--paper);
+  color: var(--color-on-accent);
+  text-align: center;
+}
+.pi-cover > * {
+  animation: pi-cover-in var(--dur-enter) var(--ease-out) backwards;
+}
+@keyframes pi-cover-in {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+}
+.pi-cover-ask {
+  font: 400 clamp(34px, 6.6dvh, 54px) / 1.1 "Changle Marker", var(--font-zh);
+  -webkit-text-stroke: 0.03em currentColor;
+}
+.pi-cover > .pi-says {
+  flex: none;
+  gap: 5vw;
+  width: 100%;
+}
+.pi-cover .pi-say {
+  width: min(42vw, 30dvh, 230px);
+}
+.pi-cover-on {
+  font-size: var(--text-lg);
+  font-weight: 700;
+  text-wrap: balance;
+}
+.pi-cover-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+}
+.pi-cover-none {
+  position: relative;
+  min-height: var(--tap-crowded);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-on-accent) 11%, transparent);
+  color: inherit;
+  font-size: var(--text-md);
+  font-weight: 700;
+  transition: scale var(--dur-exit) var(--ease-out);
+}
+.pi-cover-none:active {
+  scale: 0.96;
+}
+.pi-cover button:focus-visible {
+  outline: 3px solid var(--color-on-accent);
+  outline-offset: 3px;
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .pi-cover {
+    display: grid;
+    grid-template: auto auto auto / auto minmax(0, 320px);
+    align-content: center;
+    justify-content: center;
+    justify-items: start;
+    column-gap: var(--space-8);
+    text-align: start;
+  }
+  .pi-cover > .pi-says {
+    grid-area: 1 / 1 / -1 / 2;
+    width: auto;
+    gap: var(--space-4);
+  }
+  .pi-cover .pi-say {
+    width: min(23vw, 52dvh);
+  }
+  .pi-cover-foot {
+    justify-content: flex-start;
+  }
+}
+
+/* ---- the code for the other one */
+.pi-code {
+  display: grid;
+  justify-items: center;
+  gap: clamp(10px, 2.2dvh, 16px);
+  width: 100%;
+  text-align: center;
+}
+/* a note with the code on it, as big as there is room for: a camera has to read it (the rest of the screen is 326px) */
+.pi-code-note {
+  --w: clamp(170px, 100dvh - 326px, min(76vw, 320px));
+  width: var(--w);
+  padding: calc(var(--w) * 0.085) calc(var(--w) * 0.08) calc(var(--w) * 0.08);
+  border-radius: 3px 3px 24px 3px;
+  background: linear-gradient(rgb(14 12 34 / 0.06), transparent 44px), var(--paper);
+  box-shadow: 0 22px 34px -18px rgb(0 0 0 / 0.8);
+  rotate: -1.2deg;
+  animation: pi-camp-in var(--dur-emphasis) var(--ease-out) backwards;
+}
+.pi-code-note > span,
+.pi-code-note svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.pi-code-says {
+  max-width: 22em;
+  color: var(--color-text-2);
+  font-size: var(--text-md);
+  line-height: var(--leading);
+  text-wrap: balance;
+}
+.pi-code-says > strong {
+  color: var(--color-text);
+}
+/* (whoever has just opened the link) */
+.pi-hand > .pi-hand-says {
+  max-width: 21em;
+  margin-top: var(--space-2);
+  color: var(--color-text-2);
+  font-size: var(--text-md);
+  line-height: var(--leading);
+  text-wrap: balance;
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .pi-code {
+    grid-template: auto auto auto / auto minmax(0, 300px);
+    align-content: center;
+    justify-content: center;
+    justify-items: start;
+    gap: var(--space-2) var(--space-8);
+    text-align: start;
+  }
+  .pi-code-note {
+    grid-area: 1 / 1 / -1 / 2;
+    --w: min(38vw, 100dvh - 142px);
+  }
+  .pi-code > h2 {
+    align-self: end;
+  }
+  .pi-hand > .pi-hand-says {
+    justify-self: center;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pi-cover > *,
+  .pi-code-note {
+    animation: none;
+  }
+}

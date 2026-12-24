@@ -24,12 +24,12 @@ import { tidy } from "../core/text";
 import { findDuplicates } from "../core/dedupe";
 import { isDay as isCalendarDay, type Day } from "../core/dates";
 import { isId, newId } from "../core/ids";
-import { WALLETS, type Account, type AccountKind, type CsvLayout, type ImportRecord, type ParsedLine, type ParsedStatement, type Txn } from "../core/model";
+import { WALLETS, type Wallet, type Account, type AccountKind, type CsvLayout, type ImportRecord, type ParsedLine, type ParsedStatement, type Txn } from "../core/model";
 import { isMinor } from "../core/money";
 import { reconcile, type Reconciliation } from "../core/reconcile";
 import { entryOf, type Json, type Value } from "../vault/records";
 import type { Store } from "../vault/sync";
-import { onceFor } from "./once";
+import { onceFor, turnAll } from "./once";
 import { reciprocal } from "./relationships";
 import { DICTIONARY } from "./dictionary";
 import type { Changed } from "./transactions";
@@ -133,6 +133,16 @@ export function sameAccounts(store: Store): Account[][] {
   return out.sort((a, b) => order(a[0]!, b[0]!));
 }
 
+type Funds = (store: Store) => ReadonlyMap<string, Wallet>;
+let funds: Funds | null = null;
+/** How to know the lines that only put money into a payment app: funds.ts, brought in for a book with an app's bill in it (web/app/ui/room.ts). True when it was not known before. */
+export function goByFunds(find: Funds): boolean {
+  if (find === funds) return false;
+  funds = find;
+  turnAll();
+  return true;
+}
+
 /** What classification goes by: the built-in categories and the person's own, their rules and their aliases. */
 export function bookOf(store: Store): Book {
   return onceFor(store, "book", () => ({
@@ -149,6 +159,7 @@ export function bookOf(store: Store): Book {
     },
     cards: new Set(accounts(store).filter((a) => a.kind === "credit").map((a) => a.id)),
     cash: accounts(store).some((a) => a.wallet === "cash" && !a.closed),
+    funds: (id) => funds?.(store).get(id),
   }));
 }
 
@@ -238,6 +249,8 @@ export type Choice = {
   account: string | { name: string; kind: AccountKind };
   /** Lines the check was unsure about (`likely`) that the person says are new, by their place in `rows`. */
   alsoNew?: readonly number[];
+  /** Lines the person leaves out, by their place in `rows`: read off a picture (shots.ts), and no payment of theirs. */
+  without?: readonly number[];
   /** The layout a CSV file was read with, to keep with the account for the next file (anycsv.ts). */
   layout?: CsvLayout;
 };
@@ -251,6 +264,10 @@ export type Saved =
    * file is larger than a record may be. Nothing was saved.
    */
   | { ok: false; why: "another-account" | "changed-account" | "wrong-account" | "nothing-new" | "too-big" };
+
+/** Whether saving a preview saves its line at `index`. */
+export const takes = (shown: Preview, index: number, { alsoNew = [], without: left = [] }: Pick<Choice, "alsoNew" | "without">): boolean =>
+  !left.includes(index) && (shown.rows[index]!.status === "fresh" || (shown.rows[index]!.status === "likely" && alsoNew.includes(index)));
 
 const without = <T extends object>(x: T): Value => Object.fromEntries(Object.entries(x).filter(([, v]) => v !== undefined)) as Value;
 
@@ -271,8 +288,7 @@ export function save(store: Store, shown: Preview, choice: Choice, now: Date = n
     account = { id: newId(), kind: choice.account.kind, currency: statement.account.currency, name: choice.account.name, ...(statement.institution ? { institution: statement.institution } : {}), ...(statement.account.last4 ? { last4: statement.account.last4 } : {}), ...(statement.account.wallet ? { wallet: statement.account.wallet } : {}) };
     records.push({ kind: "account", group: BOOK, value: without({ ...account, layout: choice.layout as Json | undefined }) });
   }
-  const also = new Set(choice.alsoNew ?? []);
-  const taken = shown.rows.filter((row, index) => row.status === "fresh" || (row.status === "likely" && also.has(index)));
+  const taken = shown.rows.filter((_, index) => takes(shown, index, choice));
   const fill = (): number => shown.fills.filter(({ id, trade }) => store.change(id, { trade }).ok).length;
   if (!taken.length) {
     const filled = fill();

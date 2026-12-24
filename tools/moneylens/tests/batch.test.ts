@@ -129,6 +129,10 @@ test("a question the file leaves open, a guess at the kind of account, lines tha
   assert.equal(lookOf(found(plain)), null);
   const [guess] = await listOf(store, [month("10")]);
   assert.equal(lookOf(found(guess)), "guessed");
+  // (a payment app's bill read off pictures with doubt: its lines are looked at beside them)
+  const bill: ParsedStatement = { parser: "wechat-shot", account: { kind: "chequing", currency: "CNY", wallet: "wechat" }, lines: [{ posted: "2026-12-20", amount: -800, description: "INVENTED", ref: "@2026-12-20 10:00 800" }], unread: 0, warnings: ["read-with-doubt"] };
+  assert.equal(lookOf(await ready(store, { from: "shots", statement: bill }, suggest(store), again)), "doubt");
+  assert.equal(lookOf(await ready(store, { from: "shots", statement: { ...bill, warnings: [] } }, suggest(store), again)), null);
   // not one of them is saved with the others
   const now = await saveTogether(store, [asks!, plain!, guess!].map((item, key) => ({ ...item, key })), suggest(store), again, here);
   assert.deepEqual(now.items.map((item) => item.at), ["found", "saved", "found"]);

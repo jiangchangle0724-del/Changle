@@ -21,6 +21,10 @@
  *  7. Sides (teams.ts): dealt round the table, still right when somebody comes or goes.
  *  8. Face to face (duel.ts): who looks, who asks, what they are told, who has won, and the way back
  *     from a tap beside it.
+ *  9. A phone each (pair.ts): a pile in two halves, and the one half through a QR code and out again.
+ * 10. A phone that stays on a forehead (worn.ts), turned about in space as a hand turns it: up only when
+ *     it is up, covered before anybody can read it, back when it is back, and still through a nod, a
+ *     laugh and a look aside.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { decksFor, HEADS_DECKS, inSeason, MARKED, NOTES, wordsOf } from "../src/data/postit";
@@ -34,6 +38,8 @@ import { pieces } from "../src/party/postit/paper/pieces";
 import { freshIn, pileOf } from "../src/party/postit/words";
 import { hasMark, pack, PACK_MAX, path, unpack, type Stroke } from "../src/party/postit/scribble";
 import * as duel from "../src/party/postit/duel";
+import { dealPair, halves, packPair, pairIn, unpackPair } from "../src/party/postit/pair";
+import { facingOf, Worn } from "../src/party/postit/worn";
 import { cross, dealOut, mostTeams, tidy, upFor } from "../src/party/postit/teams";
 
 let failed = 0;
@@ -350,6 +356,112 @@ function play(head: Head, poses: [number, number, number, number][], shake = 0.6
   ok(duel.covered(deck, true, 0) === "" && duel.covered(deck, true, 1) === "□□□" && duel.covered(deck, true, 2) === "长□□" && duel.covered({ zh: "x", en: "Harry Potter's hat" }, false, 2) === "H□□□□ □□□□□□'□ □□□", "a hint says how long the word is, the next one how it begins");
   const hints = duel.hinted(duel.hinted(duel.hinted(d)));
   ok(hints.hints === duel.HINTS, "and there are no more than that");
+}
+
+{
+  for (const deck of HEADS_DECKS) {
+    const [mine, theirs] = halves(pileOf(deck, false, {}));
+    const back = unpackPair(packPair(deck, theirs));
+    if (!back || back.deck !== deck.id || JSON.stringify(back.words) !== JSON.stringify(theirs)) ok(false, `${deck.id}: the other phone gets its half in the order it was dealt`);
+    if (mine.length + theirs.length !== Math.min(128, deck.words.length) || mine.some((w) => theirs.includes(w)) || Math.abs(mine.length - theirs.length) > 1) ok(false, `${deck.id}: two halves, no word in both`);
+  }
+  const people = HEADS_DECKS.find((d) => d.id === "people")!;
+  const pile = pileOf(people, false, {});
+  const [mine, theirs] = halves(pile);
+  ok(mine[0] === pile[pile.length - 1] && theirs[0] === pile[pile.length - 2], "a pile is dealt out by turns from its end: what hasn't been seen tonight comes first");
+  const code = packPair(people, theirs);
+  ok(code.length < 40 && !theirs.some((w) => code.includes(w.en) || code.includes(w.zh)), `the code is short, and gives nothing away (${code})`);
+  ok(JSON.stringify((pairIn(`#vs=${code}`) as { words: unknown }).words) === JSON.stringify(theirs) && pairIn("#pad=u06abc") === null && pairIn("") === null, "it comes out of the link's end, and no other link is taken for one");
+  ok(pairIn("#vs=people.") === "broken" && pairIn("#vs=nothing.0123") === "broken" && pairIn("#vs=own.u03zz") === "broken" && pairIn("#vs=") === "broken", "a link that lost something on its way says so");
+  const own = asDeck({ id: "own-lime-abcd", name: "我们公司", words: ["老王的假发", "奶茶=Bubble tea", ...Array.from({ length: 60 }, (_, i) => `第${i}次团建`)] });
+  const ownPile = pileOf(own, false, {});
+  const dealt = dealPair(own, ownPile);
+  const got = unpackPair(dealt.code);
+  ok(dealt.words.length >= 6 && got?.words.length === dealt.words.length && !got.words.some((w) => dealt.words.some((x) => x.zh === w.zh)) && got.words[0].zh === ownPile[ownPile.length - 2].zh && got.name.zh === "我们公司", `words people wrote go along whole, as many as a code can take (${got?.words.length} each)`);
+  const long = asDeck({ id: "own-lime-abcd", name: "很长很长的一本名字啊", words: Array.from({ length: 40 }, (_, i) => `${"长".repeat(20)}${i}=${"long ".repeat(6)}${i}`) });
+  ok(dealt.code.length <= 260 && dealPair(long, pileOf(long, false, {})).code.length < 520, `and never so many that a camera can't read it (${dealt.code.length} letters, ${dealPair(long, pileOf(long, false, {})).code.length} with the longest there are)`);
+  ok(dealPair(people, pile).words.length === 24, "a deck of ours goes as numbers: all of it");
+}
+{
+  // a phone somewhere in space: which way its screen looks from above, how far up, and how it is held (0 upright, 90 on its side)
+  type Pose = { yaw: number; up: number; roll?: number };
+  const R = Math.PI / 180;
+  /** what the phone says of it: alpha, beta and gamma, as the standard makes them of a rotation */
+  const says = ({ yaw, up, roll = 0 }: Pose): [number, number, number] => {
+    const [a, b, c] = [yaw * R, up * R, roll * R];
+    const n = [Math.sin(a) * Math.cos(b), -Math.cos(a) * Math.cos(b), Math.sin(b)];
+    const u = [-Math.sin(a) * Math.sin(b), Math.cos(a) * Math.sin(b), Math.cos(b)];
+    const r = [u[1] * n[2] - u[2] * n[1], u[2] * n[0] - u[0] * n[2], u[0] * n[1] - u[1] * n[0]];
+    const x = r.map((v, i) => v * Math.cos(c) - u[i] * Math.sin(c));
+    const y = u.map((v, i) => v * Math.cos(c) + r[i] * Math.sin(c));
+    const beta = Math.asin(Math.max(-1, Math.min(1, y[2])));
+    // (dead straight, the first and the last of them turn it the same way: it is all put down to the first)
+    if (Math.abs(y[2]) > 1 - 1e-12) return [Math.atan2(x[1], x[0]) / R, beta / R, 0];
+    if (n[2] > 0) return [Math.atan2(-y[0], y[1]) / R, beta / R, Math.atan2(-x[2], n[2]) / R];
+    return [Math.atan2(y[0], -y[1]) / R, (y[2] >= 0 ? Math.PI - beta : -Math.PI - beta) / R, Math.atan2(x[2], -n[2]) / R];
+  };
+  const near = (a: number, b: number) => Math.abs(((((a - b + 180) % 360) + 360) % 360) - 180) < 0.01;
+  ok([0, 37, 90, 170, -120].every((yaw) => [-40, -5, 0, 5, 50].every((up) => [0, 30, 90, -90, 180].every((roll) => near(facingOf(...says({ yaw, up, roll }))!, yaw - 90)))), "which way the screen looks is told from the phone's three angles, however it is held and right through where they jump");
+  ok(facingOf(...says({ yaw: 0, up: 85 })) === null && facingOf(null, 90, 0) === null, "but not when it looks at the ceiling, or can't tell");
+
+  /** Poses one after the other: seconds to get there, seconds held. */
+  const go = (w: Worn, steps: [Pose, number, number][], from: Pose, blind = false) => {
+    const out: { what: "up" | "off"; at: number; pose: Pose }[] = [];
+    let p = from;
+    const one = (q: Pose) => {
+      const k = 0.7 * Math.sin(t / 41);
+      const [a, b, c] = says({ yaw: q.yaw + k, up: q.up + k * 0.8, roll: q.roll });
+      const what = w.read(blind ? null : a, b, c, t);
+      if (what) out.push({ what, at: t, pose: q });
+      t += 1000 / 60;
+    };
+    for (const [to, move, hold] of steps) {
+      const was = p;
+      const n = Math.round(move * 60);
+      for (let i = 1; i <= n; i++) {
+        const e = (i / n) ** 2 * (3 - (2 * i) / n);
+        one((p = { yaw: was.yaw + (to.yaw - was.yaw) * e, up: was.up + (to.up - was.up) * e, roll: to.roll }));
+      }
+      for (let i = 0; i < hold * 60; i++) one(to);
+      p = to;
+    }
+    return { out, said: out.map((x) => x.what).join(" "), p };
+  };
+  for (const roll of [0, 90, -90]) {
+    const how = roll ? `on its side (${roll})` : "upright";
+    const reading: Pose = { yaw: 180, up: 45, roll };
+    const worn: Pose = { yaw: 0, up: 2, roll };
+    const fresh = () => {
+      const w = new Worn();
+      w.again();
+      return w;
+    };
+    const up = (w: Worn) => go(w, [[worn, 0.7, 1.2]], reading);
+    let w = fresh();
+    ok(go(w, [[reading, 0, 1], [{ yaw: 178, up: 6, roll }, 0.4, 1.5]], reading).said === "" && go(w, [[worn, 0.8, 1]], { yaw: 178, up: 6, roll }).said === "up", `${how}: read held up straight, it waits; on the forehead, it goes up`);
+    ok(go(w, [[{ yaw: 3, up: -26, roll }, 0.3, 0.1], [worn, 0.3, 0.4], [{ yaw: -4, up: 30, roll }, 0.35, 0.5], [worn, 0.4, 0.4], [{ yaw: 48, up: 4, roll }, 0.3, 0.6], [worn, 0.3, 0.3], [{ yaw: 75, up: 0, roll }, 14, 1]], worn).said === "", `${how}: a nod, a laugh, a look aside and a slow turn leave it up`);
+    for (const [name, way] of [["swung round", [[{ yaw: 180, up: 48, roll }, 0.55, 1]]], ["tipped over first", [[{ yaw: 10, up: -80, roll }, 0.35, 0.05], [{ yaw: 180, up: 50, roll }, 0.4, 1]]], ["brought down slowly", [[{ yaw: 180, up: 40, roll }, 2.4, 1]]], ["swung round without tilting it", [[{ yaw: 185, up: 5, roll }, 0.5, 1]]]] as [string, [Pose, number, number][]][]) {
+      w = fresh();
+      up(w);
+      const got = go(w, way, worn);
+      ok(got.said === "off" && Math.cos(got.out[0].pose.yaw * R) * Math.cos(got.out[0].pose.up * R) > -0.36, `${how}: ${name}, it is covered before they can read it (at ${got.out[0] && Math.round(got.out[0].pose.yaw)}° round, ${got.out[0] && Math.round(got.out[0].pose.up)}° up)`);
+    }
+    w = fresh();
+    up(w);
+    go(w, [[{ yaw: 180, up: 45, roll }, 0.6, 1]], worn);
+    ok(go(w, [[{ yaw: 176, up: 4, roll }, 0.5, 4]], { yaw: 180, up: 45, roll }).said === "", `${how}: covered, it stays covered while they read what is on it, held up straight or not`);
+    ok(go(w, [[{ yaw: 12, up: 3, roll }, 0.7, 1.2]], { yaw: 176, up: 4, roll }).said === "up", `${how}: back on the forehead, it goes on`);
+    w = fresh();
+    up(w);
+    w.down();
+    ok(go(w, [[worn, 0, 3]], worn).said === "" && go(w, [[reading, 0.6, 0.5], [worn, 0.7, 1.2]], worn).said === "up", `${how}: covered by a finger while it is up, it stays covered till it has been down`);
+    w = fresh();
+    ok(go(w, [[worn, 0.7, 1.2]], reading, true).said === "up" && go(w, [[reading, 0.6, 1], [{ yaw: 180, up: 3, roll }, 0.4, 3]], worn, true).said === "off" && !w.knows, `${how}: a phone that can't tell where it is turned goes up, is covered, and waits to be told`);
+  }
+  // picked up from the table it lay on when they pressed the button, straight to the forehead
+  const w = new Worn();
+  w.again();
+  ok(go(w, [[{ yaw: 0, up: 0 }, 0.8, 1]], { yaw: 40, up: 88 }).said === "up", "from the table straight up, too");
 }
 
 console.log(failed ? `${failed} failure(s)` : "all passed");
