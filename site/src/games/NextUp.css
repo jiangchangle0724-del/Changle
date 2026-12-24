@@ -1,8 +1,49 @@
 /* 下一道 (NextUp.tsx): three games on their small stages and the way to all of them, four across */
-.next-up > h3 {
-  margin: 0 0 var(--space-2);
+.next-up-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+.next-up-head h3 {
+  margin: 0;
   color: var(--color-text-2);
   font: 700 var(--text-sm) / var(--leading-tight) var(--font-text);
+}
+/* a wish for one that isn't here: a quiet line beside the section's name, with a finger's room mostly above it (the dishes
+   are right below); under the dishes where the name isn't said */
+.next-up-wish {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  color: var(--color-text-2);
+  font: 500 var(--text-sm) / var(--leading-tight) var(--font-text);
+  text-decoration: none;
+  white-space: pre;
+}
+.next-up-wish::after {
+  content: "";
+  position: absolute;
+  inset: calc(var(--space-6) * -1) calc(var(--space-2) * -1) calc(var(--space-1) * -1);
+}
+.next-up-row + .next-up-wish {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--space-2);
+  padding-block: var(--space-4);
+}
+.next-up-row + .next-up-wish::after {
+  content: none;
+}
+.next-up-wish b {
+  color: var(--color-text);
+  font-weight: 700;
+}
+.next-up-wish svg {
+  width: 1.15em;
+  height: 1.15em;
+  opacity: 0.7;
 }
 .next-up-row {
   display: grid;
@@ -51,7 +92,7 @@
 /* a phone on its side has no height to give: lower stages, and their name for the section goes (not on a page 林波舞 has
    turned back upright: that is as tall as the phone is long) */
 @media (orientation: landscape) and (max-height: 520px) {
-  :where(html:not([data-turned])) .next-up > h3 {
+  :where(html:not([data-turned])) .next-up-head {
     display: none;
   }
   :where(html:not([data-turned])) .next-up-dish .ui-tile-stage {

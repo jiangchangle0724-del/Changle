@@ -92,3 +92,43 @@ export function forYouOrder<T extends Candidate>(goods: readonly T[], phone: Rem
   });
   return out.sort((a, b) => (order.get(`${a.offerId}\n${a.name}`) ?? 0) - (order.get(`${b.offerId}\n${b.name}`) ?? 0));
 }
+
+// ---------- the row on home, for everybody (T113) ----------
+
+interface Shown {
+  offerId: string;
+  id: string;
+  name: string;
+  shop: { slug: string };
+}
+/** (a good's options are one tile; the same good in another of its shop's group buys is said once) */
+const tileOf = (good: Shown): string => `${good.offerId}\n${good.name}`;
+const goodOf = (good: Shown): string => `${good.shop.slug}\n${good.name}`;
+
+/**
+ * 为你推荐 stands first on home, whether a phone remembers anything or not (Steve, 2026-12-22: it's where a shop will be
+ * able to put its goods forward). What this phone may like comes first (`picks`); then goods of the shops there, in the
+ * shops' own order, one of each shop's in turn, 示例店 (`demo`) after the real ones; so many tiles at most, a good's
+ * options with it. What's in 限时特价 (`apart`, "offerId:id") is said there.
+ */
+export function homeRow<P extends Shown, G extends Shown>(picks: readonly P[], goods: readonly G[], demo: ReadonlySet<string>, apart: ReadonlySet<string>, tiles = FOR_YOU_TILES): (P | G)[] {
+  const out: (P | G)[] = [];
+  const had = new Set<string>();
+  const put = (list: readonly (P | G)[]) => {
+    const good = goodOf(list[0]);
+    if (had.has(good) || had.size >= tiles) return;
+    had.add(good);
+    out.push(...list);
+  };
+  const tilesIn = <T extends Shown>(list: readonly T[]): T[][] => {
+    const by = new Map<string, T[]>();
+    for (const good of list) if (!apart.has(`${good.offerId}:${good.id}`)) by.set(tileOf(good), [...(by.get(tileOf(good)) ?? []), good]);
+    return [...by.values()];
+  };
+  tilesIn(picks).forEach(put);
+  const shops = new Map<string, G[][]>();
+  for (const tile of tilesIn(goods)) shops.set(tile[0].shop.slug, [...(shops.get(tile[0].shop.slug) ?? []), tile]);
+  const [real, shown] = [[...shops].filter(([slug]) => !demo.has(slug)), [...shops].filter(([slug]) => demo.has(slug))];
+  for (const group of [real, shown]) for (let at = 0; group.some(([, list]) => at < list.length); at++) for (const [, list] of group) if (list[at]) put(list[at]);
+  return out;
+}

@@ -1,86 +1,69 @@
-// Public libraries on BiblioCommons: their own events listing, as JSON, oldest first (what's on
-// now first, then what starts next). In Greater Vancouver only Vancouver's (vpl) and Richmond's
-// (yourlibrary) publish events there; Burnaby, Surrey, the North Shore's and the Tri-Cities' don't
-// (and "bpl" is Boston's). Library programs are free. The library's own labels decide the category
-// and the tags by rule: who it's for, what kind, which language. An event given by dates alone (an
-// exhibition, a scavenger hunt over a week) is all-day.
+// Public libraries on BiblioCommons: their own events, as the RSS feed each of them offers
+// (https://vpl.bibliocommons.com/events/rss/all), the soonest first, half a year of them, with the
+// feed's own fields for an event (bc:start_date_local, bc:location). BiblioCommons' terms let a program
+// read its feeds and nothing else of its pages: until 23 December 2026 this read the address those
+// pages use themselves. In Greater Vancouver only Vancouver's (vpl) and Richmond's (yourlibrary) have
+// events in theirs; Burnaby, Surrey, the North Shore's and the Tri-Cities' don't (and "bpl" is
+// Boston's). Library programs are free. The library's own labels decide the category and the tags by
+// rule: who it's for, what kind, which language. An event given by dates alone (an exhibition, a
+// scavenger hunt over a week) is all-day.
 import { fromVan, vanIso } from "../time";
 import type { Category, Lang, NormalizedEvent, Tag } from "../types";
 import { plainText } from "./ical";
 
-interface BcEvent {
-  id: string;
-  definition: {
-    start: string;
-    end?: string | null;
-    title: string;
-    description?: string | null;
-    branchLocationId?: string | null;
-    audienceIds?: string[];
-    typeIds?: string[];
-    languageIds?: string[];
-    featuredImageId?: string | null;
-    isCancelled?: boolean | null;
-  };
-}
-interface BcLocation {
-  id: string;
-  name: string;
-  address?: { number?: string; street?: string; city?: string; zip?: string } | null;
-  mapLocation?: { centrePoint?: { lat?: number; lng?: number } | null } | null;
-}
-export interface BcPage {
-  events: { results?: string[]; items?: string[]; pagination?: { page: number; pages: number } };
-  entities: {
-    events: Record<string, BcEvent>;
-    locations?: Record<string, BcLocation>;
-    eventAudiences?: Record<string, { name: string }>;
-    eventTypes?: Record<string, { name: string }>;
-    eventLanguages?: Record<string, { name: string }>;
-    images?: Record<string, { url?: string }>;
-  };
-}
-
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
-const KIDS = /baby|babies|toddler|preschool|school age|tween|family|children|kids/i;
+const KIDS = /baby|babies|toddler|preschool|school age|tween|famil(y|ies)|children|kids/i;
 const NEWCOMERS = /newcomer|esl/i;
+/** A language as the feed names it: in itself ("國語", "汉语"), or in English. */
+const CHINESE = /chinese|mandarin|cantonese|[国國汉漢粤粵]语|[国國汉漢粤粵]語|中文|普通话/i;
 
 /** The library's types and audiences to one of the 9 categories, or null (left to the AI). */
 export function categoryOf(types: string[], audiences: string[]): Category | null {
   if (types.some((t) => /storytime/i.test(t)) || (audiences.length > 0 && audiences.every((a) => KIDS.test(a)))) return "family";
-  if (types.some((t) => /performing arts/i.test(t))) return "shows";
+  if (types.some((t) => /performing arts|music & performances/i.test(t))) return "shows";
   if (types.some((t) => /career|employment|job/i.test(t))) return "career";
   if (types.some((t) => /film|author|talks|arts & culture|indigenous|book club|writing/i.test(t))) return "arts";
-  if (types.some((t) => /meetup|games/i.test(t))) return "social";
+  if (types.some((t) => /meetup|games|gaming/i.test(t))) return "social";
   return null;
 }
 
-export interface BcOptions {
-  source: string;
-  /** "vpl": the library's BiblioCommons name, for the event links. */
-  library: string;
+/** What's between two marks (the first of each), or null. */
+function between(text: string, open: string, close: string): string | null {
+  const from = text.indexOf(open);
+  if (from < 0) return null;
+  const to = text.indexOf(close, from + open.length);
+  return to < 0 ? null : text.slice(from + open.length, to);
 }
+/** One of the feed's own fields, as text. */
+const bc = (text: string, name: string) => plainText(between(text, `<bc:${name}>`, `</bc:${name}>`));
+const ITEM = "<item>";
+const START = "<bc:start_date_local>";
+const startOf = (item: string) => between(item, START, "<")?.trim() ?? "";
+const number = (s: string | null) => (s !== null && Number.isFinite(Number(s)) ? Number(s) : null);
 
-export function parseBiblioCommons(page: BcPage, opts: BcOptions): NormalizedEvent[] {
-  const e = page.entities;
-  const ids = page.events.results ?? page.events.items ?? [];
+/** Is this a library's events feed (its own, or a part of one: feedParts)? */
+export const isLibraryFeed = (raw: string) => /^\s*<\?xml\b/.test(raw) && raw.slice(0, 1000).includes('xmlns:bc="http://bibliocommons.com/rss/1.0/modules/event/"');
+
+/** Every event on a feed that has a name and a date. */
+export function parseLibraryFeed(raw: string, source: string): NormalizedEvent[] {
   const out: NormalizedEvent[] = [];
-  for (const id of ids) {
-    const ev = e.events[id];
-    if (!ev) continue;
-    const d = ev.definition;
-    const startMs = fromVan(d.start);
-    if (!Number.isFinite(startMs)) continue;
-    const endMs = d.end ? fromVan(d.end) : NaN;
+  for (const item of raw.split(ITEM).slice(1)) {
+    const url = between(item, "<link>", "</link>")?.trim() ?? "";
+    const id = /\/events\/([0-9a-f]{24})$/.exec(url)?.[1];
+    const title = plainText(between(item, "<title>", "</title>"));
+    const start = startOf(item);
+    const startMs = fromVan(start);
+    if (!id || !title || !Number.isFinite(startMs)) continue;
+    const end = bc(item, "end_date_local");
+    const endMs = end ? fromVan(end) : NaN;
     // dates only ("2026-10-28" to "2026-11-03"): all-day, the end its last day
-    const datesOnly = DATE_ONLY.test(d.start.trim());
-    const names = (ids: string[] | undefined, table: Record<string, { name: string }> | undefined) => (ids ?? []).map((x) => table?.[x]?.name).filter((x): x is string => !!x);
-    const audiences = names(d.audienceIds, e.eventAudiences);
-    const types = names(d.typeIds, e.eventTypes);
-    const languages = names(d.languageIds, e.eventLanguages);
-    const loc = d.branchLocationId ? e.locations?.[d.branchLocationId] : undefined;
-    const online = d.branchLocationId === "BC_VIRTUAL";
-    const chinese = languages.some((l) => /chinese|mandarin|cantonese/i.test(l));
+    const datesOnly = DATE_ONLY.test(start);
+    const labels: Record<string, string[]> = {};
+    for (const [, domain, name] of item.matchAll(/<category domain="(\w+)">([^<]*)</g)) (labels[domain] ??= []).push(plainText(name) ?? "");
+    const { Audience: audiences = [], Type: types = [], Language: languages = [] } = labels;
+    const online = bc(item, "is_virtual") === "true";
+    const loc = online ? null : between(item, "<bc:location>", "</bc:location>");
+    const chinese = languages.some((l) => CHINESE.test(l));
     const english = languages.length === 0 || languages.some((l) => /english/i.test(l));
     const lang: Lang = chinese ? (english && languages.length > 1 ? "both" : "zh") : "en";
     const tags: Tag[] = ["free"];
@@ -88,27 +71,28 @@ export function parseBiblioCommons(page: BcPage, opts: BcOptions): NormalizedEve
     if (audiences.some((a) => NEWCOMERS.test(a))) tags.push("newcomers");
     if (chinese) tags.push("chinese");
     if (!online) tags.push("indoor");
-    const a = loc?.address;
+    const place = !loc ? null : {
+      name: bc(loc, "name"),
+      address: [bc(loc, "number"), bc(loc, "street")].filter(Boolean).join(" ") || null,
+      city: bc(loc, "city"),
+      postalCode: bc(loc, "zip"),
+      lat: number(bc(loc, "latitude")),
+      lon: number(bc(loc, "longitude")),
+    };
+    // (its pictures' address leads on to this one)
+    const image = /<enclosure url="(https?:\/\/[^"]+)" type="image\//.exec(item)?.[1];
+    const words = between(item, "<description>", "</description>");
     out.push({
-      source: opts.source,
-      sourceEventId: ev.id,
-      url: `https://${opts.library}.bibliocommons.com/events/${ev.id}`,
-      title: d.title.trim(),
-      description: plainText(d.description),
-      start: datesOnly ? d.start.trim() : vanIso(startMs),
-      end: datesOnly ? (d.end && DATE_ONLY.test(d.end.trim()) ? d.end.trim() : null) : Number.isFinite(endMs) ? vanIso(endMs) : null,
+      source,
+      sourceEventId: id,
+      url,
+      title,
+      description: plainText(words && (between(words, "<![CDATA[", "]]>") ?? words)),
+      start: datesOnly ? start : vanIso(startMs),
+      end: datesOnly ? (end && DATE_ONLY.test(end) ? end : null) : Number.isFinite(endMs) ? vanIso(endMs) : null,
       allDay: datesOnly,
-      status: d.isCancelled ? "cancelled" : "scheduled",
-      place: online || !loc
-        ? null
-        : {
-            name: loc.name,
-            address: a ? [a.number, a.street].filter(Boolean).join(" ") || null : null,
-            city: a?.city ?? null,
-            postalCode: a?.zip ?? null,
-            lat: loc.mapLocation?.centrePoint?.lat ?? null,
-            lon: loc.mapLocation?.centrePoint?.lng ?? null,
-          },
+      status: bc(item, "is_cancelled") === "true" ? "cancelled" : "scheduled",
+      place,
       online,
       priceMin: 0,
       priceMax: 0,
@@ -117,31 +101,31 @@ export function parseBiblioCommons(page: BcPage, opts: BcOptions): NormalizedEve
       sourceCategories: [...types, ...audiences],
       tags,
       lang,
-      imageUrl: d.featuredImageId ? (e.images?.[d.featuredImageId]?.url ?? null) : null,
-      organizer: loc?.name ?? null,
+      imageUrl: image?.replace(/^http:/, "https:").replace("/events/images/", "/events/uploads/images/") ?? null,
+      organizer: place?.name ?? null,
     });
   }
   return out;
 }
 
-const isObject = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
-
-/**
- * Is this (parsed JSON) an events page the parser can read: the listing (ids, paging) and, when it
- * lists any, the events by id? For a page handed over from outside (src/handoff.ts).
- */
-export function isBcPage(x: unknown): x is BcPage {
-  if (!isObject(x) || !isObject(x.events) || !isObject(x.entities)) return false;
-  const ids = x.events.results ?? x.events.items;
-  if (ids !== undefined && !(Array.isArray(ids) && ids.every((id) => typeof id === "string"))) return false;
-  if (Array.isArray(ids) && ids.length > 0 && !isObject(x.entities.events)) return false;
-  const p = x.events.pagination;
-  return p === undefined || (isObject(p) && typeof p.page === "number" && typeof p.pages === "number");
+/** Has the feed come as far as `ms`, by the last event's start in what came last? (4 MB of it is half a year; two weeks are a tenth.) */
+export function feedReaches(newest: string, ms: number): boolean {
+  const at = newest.lastIndexOf(START);
+  return at >= 0 && fromVan(startOf(newest.slice(at))) >= ms;
 }
 
-/** The last event's start on a page (the listing is oldest first): past the window, stop paging. */
-export function lastStartMs(page: BcPage): number {
-  const ids = page.events.results ?? page.events.items ?? [];
-  const last = ids.length ? page.entities.events[ids[ids.length - 1]] : undefined;
-  return last ? fromVan(last.definition.start) : NaN;
+/** Events in one part of a feed: a part is a step of the run, with 10 ms of CPU. */
+const PART = 50;
+/** At a part's end: there's another after it. */
+const MORE = "<!-- more in the next part -->";
+export const moreAfter = (part: string) => part.endsWith(MORE);
+
+/** A feed's events that start before `toMs`, in parts, each of them a feed the parser reads. */
+export function feedParts(raw: string, toMs: number, size = PART): string[] {
+  const [head, ...items] = raw.split(ITEM);
+  const close = "</item>";
+  // (cut off half-way, an event is past the window: that's where reading stopped)
+  const mine = items.filter((i) => i.includes(close) && fromVan(startOf(i)) < toMs).map((i) => ITEM + i.slice(0, i.indexOf(close) + close.length));
+  const parts = Array.from({ length: Math.max(1, Math.ceil(mine.length / size)) }, (_, n) => mine.slice(n * size, (n + 1) * size));
+  return parts.map((of, n) => `${[head.trimEnd(), ...of].join("\n")}\n</channel></rss>${n < parts.length - 1 ? MORE : ""}`);
 }

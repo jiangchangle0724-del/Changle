@@ -41,6 +41,7 @@ export function HowSheet({ points, rules, onClose }: { points: PickupPoint[]; ru
                 <strong>{point.name}</strong>
                 {point.address && <Lines text={point.address} class="hint" />}
                 {point.hours && <span class="hint">{point.hours}</span>}
+                {point.exact && <span class="hint">{t("doorLater")}</span>}
               </li>
             ))}
           </ul>

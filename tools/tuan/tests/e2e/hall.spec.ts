@@ -36,7 +36,7 @@ test("an evening goes by under the hall: a table opened, a line, a number called
   await page.goto("/tuan/hall");
   await expect(page).toHaveTitle("台球厅、KTV、美甲：在线预约和开台 · 温村好物");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("人来了没位置？让他先看好再来");
-  await expect(page.getByRole("link", { name: "免费开一家" }).first()).toHaveAttribute("href", "/tuan/my/apply");
+  await expect(page.getByRole("link", { name: "免费开一家" }).first()).toHaveAttribute("href", "/tuan/my/apply?book");
   await fits(page, "the halls' page");
   const clock = page.locator(".hall-time");
   const floor = page.locator(".hall-floor");
@@ -78,10 +78,10 @@ test("the example hall is a tap away, as a guest, at the desk, at a table and on
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Full when they show up? Let them check first");
   await page.locator("#hall-see").scrollIntoViewIfNeeded();
   await fits(page, "the halls' page in English");
-  // somebody plays at the table it opens: its clock is running
+  // somebody plays at the table it opens, and its clock is running; at night and in the morning its made-up people may all be gone
   await page.getByRole("link", { name: "A table's own code" }).click();
   await expect(page).toHaveURL(/\/tuan\/s\/[a-z0-9-]+\/[a-z0-9]{4}-[a-z0-9]+-\d+$/);
-  await expect(page.getByRole("timer")).toBeVisible();
+  await expect(page.getByRole("timer").or(page.getByText("The clock isn't running yet"))).toBeVisible();
 });
 
 test("the shops' page leads here, and here leads back", async ({ browser }) => {
@@ -91,4 +91,76 @@ test("the shops' page leads here, and here leads back", async ({ browser }) => {
   await expect(page).toHaveURL(/\/tuan\/hall$/);
   await page.getByRole("link", { name: "卖东西的店看这里" }).click();
   await expect(page).toHaveURL(/\/tuan\/sell$/);
+});
+
+test("a hall's first day (T106): asked for, set up while it waits, open; then somebody books, and the tables are a tab away", async ({ browser, request, browserName }) => {
+  const session = browserName === "webkit" ? SESSION.hallAskWebkit : SESSION.hallAskChromium;
+  const slug = `lao-chen-${word()}`;
+  const page = await phone(browser, { session, extraHTTPHeaders: NET });
+  await page.goto("/tuan/hall");
+  await page.getByRole("link", { name: "免费开一家" }).first().click();
+  // asked in a hall's words: its kinds first, a hall's name in the empty field, its permits, its own declaration
+  await expect(page.getByRole("heading", { name: "你的店做什么？" })).toBeVisible();
+  await expect(page.locator(".kind-tile").first()).toHaveText("玩乐场地");
+  await expect(page.locator(".kind-tile").nth(1)).toHaveText("美容美发");
+  await page.locator(".kind-tile").first().click();
+  await expect(page.locator('[name="shopname"]')).toHaveAttribute("placeholder", "比如：老街台球");
+  await expect(page.locator('[name="slug"]')).toHaveAttribute("placeholder", "old-street-pool");
+  await page.fill('[name="shopname"]', "老陈台球");
+  await page.fill('[name="slug"]', slug);
+  await page.getByRole("button", { name: "下一步" }).click();
+  await expect(page.getByRole("button", { name: "酒牌（BC 省）" })).toBeVisible();
+  // (nothing to vouch for until there's a permit)
+  await expect(page.locator('[name="vouch"]')).toHaveCount(0);
+  await page.getByRole("button", { name: "市政府营业执照" }).click();
+  await expect(page.locator('[name="vouch"]')).toHaveCount(1);
+  await page.getByRole("button", { name: "市政府营业执照" }).click();
+  await expect(page.locator('[name="vouch"]')).toHaveCount(0);
+  const declare = page.locator("label.apply-declare");
+  await expect(declare).toContainText("对店里的服务负责");
+  await expect(declare).toContainText("不经营场地");
+  await fits(page, "asking for a hall");
+  await declare.click();
+  await page.getByRole("button", { name: "提交申请" }).click();
+  await expect(page.getByRole("heading", { name: "申请交上去了" })).toBeVisible();
+
+  // while it waits: its bookings set up, and nobody told that they can book yet
+  await page.getByRole("link", { name: "先把预约设好" }).click();
+  await expect(page).toHaveURL(`/tuan/my/s/${slug}/booking`);
+  await expect(page.locator(".kind-tile").first()).toHaveText("台球厅");
+  await page.locator(".kind-tile").first().click();
+  await expect(page.getByText("店铺还在审核，通过以后客人才看得到。")).toBeVisible();
+  // (open round the clock, so that the test doesn't mind the hour)
+  await page.locator('select[name="每天一样-from"]').selectOption("0");
+  await page.locator('select[name="每天一样-to"]').selectOption("1440");
+  await page.getByRole("button", { name: "开始接预约" }).click();
+  const ready = page.getByRole("dialog", { name: "预约设好了" });
+  await expect(ready).toContainText("店铺审核通过以后，客人马上就能约。");
+  await ready.getByRole("link", { name: "回到今天" }).click();
+  await expect(page).toHaveURL(/\/tuan\/my$/);
+  await expect(page.getByText("开店接预约")).toBeVisible();
+  await expect(page.locator(".tabbar-tab")).toHaveText(["今天", "商品", "店铺"]);
+  await page.getByRole("link", { name: "预约设好了，再看看" }).click();
+  await expect(page.locator(".plan-ways .how-chip")).toHaveCount(1);
+
+  // let in: its page takes bookings at once, and the next one is on 今天 whatever its day
+  const { applications } = (await (await request.get("/tuan/api/my", { headers: as(SESSION.owner) })).json()) as { applications: { shop: { slug: string }; revision: string }[] };
+  const mine = applications.find((one) => one.shop.slug === slug)!;
+  const answered = await request.post(`/tuan/api/admin/applications/${slug}`, { headers: as(SESSION.owner), data: { do: "accept", revision: mine.revision } });
+  expect(answered.status(), await answered.text()).toBe(200);
+  const tomorrow = new Date(Date.now() + 86_400_000).toLocaleDateString("en-CA", { timeZone: "America/Vancouver" });
+  const at = Date.parse(`${tomorrow}T19:00:00-07:00`);
+  const booked = await request.post(`/tuan/api/shops/${slug}/bookings`, { headers: NET, data: { key: `${word()}${word()}${word()}`, kind: "kind1", at, minutes: 60, people: 2, name: "王小明", phone: "604-555-0186" } });
+  expect(booked.status(), await booked.text()).toBe(201);
+  await page.goto("/tuan/my");
+  await expect(page.locator(".floor-one")).toContainText("明天19:00");
+  await expect(page.locator(".floor-one")).toContainText("王小明");
+  await expect(page.locator(".tabbar-tab")).toHaveText(["今天", "台面", "商品", "店铺"]);
+  await fits(page, "a hall's 今天 with its first booking");
+  await page.locator(".tabbar-tab", { hasText: "台面" }).click();
+  await expect(page).toHaveURL(`/tuan/my/s/${slug}/bookings`);
+  // nobody comes today any more: tomorrow's are a tap away
+  await expect(page.locator(".ding-row .live")).toHaveText("新预约会自己出现");
+  await page.getByRole("button", { name: "明天有 1 个预约" }).click();
+  await expect(page.getByRole("button", { name: /王小明/ })).toBeVisible();
 });

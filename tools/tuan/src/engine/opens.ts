@@ -3,6 +3,7 @@
 // nothing can be ordered, and at its time it opens by itself (nothing runs then: every reading works
 // the state out from the clock). A buyer taps 开团提醒我 and their phone is told when it opens
 // (src/server/push.ts remindOpens), or puts the time in their calendar (opensIcs). Pure rules.
+import { icsOf } from "./ics";
 import type { Offer } from "./types";
 
 /** The timer runs every ten minutes: the phones that asked are told at the run nearest the opening, so at most this long before it. */
@@ -35,30 +36,7 @@ export function opensAfterEdit(was: Pick<Offer, "status" | "opensAt">, sent: num
   return was.status !== "draft" ? now : null;
 }
 
-// ---------- 加到日历: the opening as a calendar file (RFC 5545) ----------
-
-export const icsText = (text: string): string => text.replace(/\\/g, "\\\\").replace(/([;,])/g, "\\$1").replace(/\r?\n/g, "\\n");
-export const icsTime = (ms: number): string => new Date(ms).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
-const utf8 = new TextEncoder();
-/** One line, folded where it would run past 75 bytes (each next piece starts with a space), never inside a character. */
-export function icsFold(line: string): string {
-  const out: string[] = [];
-  let piece = "";
-  let bytes = 0;
-  for (const char of line) {
-    const size = utf8.encode(char).length;
-    // (a piece after the first carries its leading space: 74 bytes of its own)
-    if (bytes + size > (out.length ? 74 : 75)) {
-      out.push(piece);
-      piece = "";
-      bytes = 0;
-    }
-    piece += char;
-    bytes += size;
-  }
-  out.push(piece);
-  return out.join("\r\n ");
-}
+// ---------- 加到日历: the opening as a calendar file (src/engine/ics.ts) ----------
 
 /** What the calendar file says: the group buy, its shop, when it opens and closes, and its page. */
 export interface OpensEvent {
@@ -77,27 +55,15 @@ export interface OpensEvent {
  */
 export function opensIcs(event: OpensEvent, lang: "zh" | "en", now: number): string {
   const zh = lang === "zh";
-  const what = zh ? `开团：${event.title}（${event.shop}）` : `Opens: ${event.title} (${event.shop})`;
-  const lines = [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "PRODID:-//changle.ca//Van Finds//EN",
-    "CALSCALE:GREGORIAN",
-    "BEGIN:VEVENT",
-    `UID:opens-${event.id}@changle.ca`,
-    `DTSTAMP:${icsTime(now)}`,
-    `DTSTART:${icsTime(event.opensAt)}`,
-    `DTEND:${icsTime(Math.max(event.opensAt + 60_000, Math.min(event.closesAt, event.opensAt + 30 * 60_000)))}`,
-    `SUMMARY:${icsText(what)}`,
-    `DESCRIPTION:${icsText(zh ? `到点就能下单：${event.url}` : `Ordering opens at this time: ${event.url}`)}`,
-    `URL:${event.url}`,
-    "BEGIN:VALARM",
-    "ACTION:DISPLAY",
-    `DESCRIPTION:${icsText(what)}`,
-    "TRIGGER:-PT5M",
-    "END:VALARM",
-    "END:VEVENT",
-    "END:VCALENDAR",
-  ];
-  return `${lines.map(icsFold).join("\r\n")}\r\n`;
+  return icsOf(
+    {
+      uid: `opens-${event.id}`,
+      title: zh ? `开团：${event.title}（${event.shop}）` : `Opens: ${event.title} (${event.shop})`,
+      when: { at: event.opensAt, end: Math.max(event.opensAt + 60_000, Math.min(event.closesAt, event.opensAt + 30 * 60_000)) },
+      about: zh ? `到点就能下单：${event.url}` : `Ordering opens at this time: ${event.url}`,
+      url: event.url,
+      alert: 5,
+    },
+    now,
+  );
 }
