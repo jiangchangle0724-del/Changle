@@ -1,7 +1,7 @@
 import type { Lang } from "../../i18n";
 import { api, ApiError } from "../../lib/api";
-import { copyText } from "../../lib/clipboard";
 import { reduced } from "../../lib/motion";
+import { passOn } from "../../lib/passOn";
 import { track } from "../../lib/track";
 import type { Wish } from "../../shared/wish";
 import { fill, said, W } from "./words";
@@ -65,24 +65,13 @@ export function sorry(e: unknown, lang: Lang): string {
   return w[lang];
 }
 
-/** Give a wish to a friend: the phone's own share sheet, or the link copied. "copied" when it was copied. */
+/** Give a wish to a friend: the phone's own share sheet, or the link copied. */
 export async function shareWish(w: Wish, lang: Lang): Promise<"shared" | "copied" | "no"> {
-  const url = `${location.origin}/wish/${w.id}?from=friend`;
   const zh = lang === "zh";
-  const text = fill(w.mine ? (zh ? "我许了个愿：「{w}」。你也想要的话，点亮它的星星。" : "I made a wish: \"{w}\". Want it too? Light its star.") : zh ? "「{w}」，你想要吗？想要就点亮它的星星。" : "\"{w}\": want this too? Light its star.", { w: said(w, lang) });
-  if (navigator.share) {
-    try {
-      await navigator.share({ title: "许愿罐 · changle.ca", text, url });
-      track("share", "wish", "-");
-      return "shared";
-    } catch (e) {
-      // (closing the share sheet isn't a failure)
-      if ((e as Error).name === "AbortError") return "no";
-    }
-  }
-  const copied = await copyText(`${text}\n${url}`);
-  if (copied) track("share", "wish", "-");
-  return copied ? "copied" : "no";
+  const words = fill(w.mine ? (zh ? "我许了个愿：「{w}」。你也想要的话，点亮它的星星。" : "I made a wish: \"{w}\". Want it too? Light its star.") : zh ? "「{w}」，你想要吗？想要就点亮它的星星。" : "\"{w}\": want this too? Light its star.", { w: said(w, lang) });
+  const how = await passOn(words, `${location.origin}/wish/${w.id}?from=friend`);
+  if (how !== "no") track("share", "wish", "-");
+  return how;
 }
 
 /** A folded star goes from one place on the screen to another, in an arc, turning once, and waits there for whatever it came for. */
