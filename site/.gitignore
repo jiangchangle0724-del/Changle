@@ -17,3 +17,4 @@ local-shots/straightface*/
 ios-touch/
 # 最佳称号's voice auditions (scripts/superlatives_voices.ts --try)
 voices-try/
+voices-raw/
