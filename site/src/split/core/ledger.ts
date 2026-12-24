@@ -81,6 +81,9 @@ export const expensesOf = (l: Ledger): Expense[] => {
   return l.entries.filter((e): e is Expense => e.kind === "expense" && kept(e) && !problem(e, roster));
 };
 
+/** What was bought here: the expenses that count, but for what was brought from another ledger (it was spent there). */
+export const boughtOf = (l: Ledger): Expense[] => expensesOf(l).filter((e) => !e.carried);
+
 /** The transfers that count: not taken out, and sound. */
 export const transfersOf = (l: Ledger): Transfer[] => {
   const roster = rosterOf(l);
@@ -95,7 +98,7 @@ export const portionsOf = (e: Expense, l: Ledger) => (e.items ? itemPortions(e.a
 export const paidBy = (e: Pick<Expense, "payer" | "amount" | "payers">): Record<string, number> => e.payers ?? { [e.payer]: e.amount };
 
 /** What was spent in all: the expenses, less the refunds (types.ts, refund). */
-export const spent = (l: Ledger) => expensesOf(l).reduce((a, e) => a + (e.refund ? -e.amount : e.amount), 0);
+export const spent = (l: Ledger) => boughtOf(l).reduce((a, e) => a + (e.refund ? -e.amount : e.amount), 0);
 
 /**
  * Whose turn it is for the odd cents on the next expense: one place on for every odd cent any

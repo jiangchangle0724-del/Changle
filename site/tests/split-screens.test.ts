@@ -1493,9 +1493,9 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   const back = { kind: "transfer" as const, id: "t1", at: 5, from: "w", to: "s", amount: 2000 };
   const l: Ledger = { ...start, entries: [dinner, taxi, gone, back] };
   const [steve, wang, mei, jason] = peopleOf(l);
-  eq(steve, { id: "s", paid: 12000, share: 5500, sent: 0, received: 2000, net: 4500 }, "Steve: paid $120, his share $40 + $15, received $20 from 小王: gets $45 back");
-  eq(wang, { id: "w", paid: 3000, share: 5500, sent: 2000, received: 0, net: -500 }, "小王: paid $30, share $55, sent $20: owes $5");
-  eq([mei.net, jason], [-4000, { id: "j", paid: 0, share: 0, sent: 0, received: 0, net: 0 }], "阿美 owes her $40; Jason, in nothing, is at zero; an expense taken out counts for nobody");
+  eq(steve, { id: "s", paid: 12000, share: 5500, sent: 0, received: 2000, carried: 0, net: 4500 }, "Steve: paid $120, his share $40 + $15, received $20 from 小王: gets $45 back");
+  eq(wang, { id: "w", paid: 3000, share: 5500, sent: 2000, received: 0, carried: 0, net: -500 }, "小王: paid $30, share $55, sent $20: owes $5");
+  eq([mei.net, jason], [-4000, { id: "j", paid: 0, share: 0, sent: 0, received: 0, carried: 0, net: 0 }], "阿美 owes her $40; Jason, in nothing, is at zero; an expense taken out counts for nobody");
   eq(peopleOf(l).map((p) => p.net), l.members.map((m) => balances(l)[m.id]), "where each stands is the ledger's own balance");
   eq(personLine(steve, "CAD", "zh"), "付了 $120.00 · 摊 $55.00 · 已收 $20.00", "Steve's line: paid, share, received");
   eq(personLine(wang, "CAD", "en"), "Paid $30.00 · Share $55.00 · Sent $20.00", "小王's, in English: what he sent instead");

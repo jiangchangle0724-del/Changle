@@ -111,6 +111,12 @@ export type Expense = {
    * no `items`.
    */
   items?: Item[];
+  /**
+   * 上一本带过来的 (Steve, 2026-12-24; carry.ts): nothing bought here. What was still to be paid in another ledger, brought to
+   * be settled in this one: whoever was owed there paid it, whoever owed bears it. That ledger's id, and its name when it
+   * was. It counts in what everyone owes, and never in what was spent (ledger.ts, boughtOf).
+   */
+  carried?: { from: string; name: string };
   /** when it was taken out, if it was: any number here means taken out (0 too), and it counts for nothing */
   gone?: number;
 };
@@ -123,6 +129,11 @@ export type Transfer = {
   from: string;
   to: string;
   amount: number;
+  /**
+   * 带到下一本了 (2026-12-24; carry.ts): nobody paid. It went to another ledger, to be settled there: that one's id, its name
+   * when it did, and the entry it is part of there. It counts here as paid does: nobody owes it here any more.
+   */
+  moved?: { to: string; name: string; as: string };
   gone?: number;
 };
 

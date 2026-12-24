@@ -99,6 +99,10 @@ export function historyOf(now: Ledger, log: Logged[], waiting: Sent[], me: strin
     switch (c.do) {
       case "expense": {
         entries.set(c.expense.id, { ...c.expense, kind: "expense" });
+        if (c.expense.carried) {
+          lines.push(line(say(lang, "historyCarried", { name: c.expense.carried.name, amount: amount(c.expense.amount) })));
+          break;
+        }
         lines.push(line(say(lang, c.expense.refund ? "historyRefund" : "historyExpense", { what: expense(c.expense) })));
         break;
       }
@@ -123,6 +127,15 @@ export function historyOf(now: Ledger, log: Logged[], waiting: Sent[], me: strin
       case "out": {
         const e = entries.get(c.entry);
         if (e) entries.set(c.entry, { ...e, gone: c.at });
+        // (between two ledgers: it went back, and can't be had again from this end alone)
+        if (e?.kind === "expense" && e.carried) {
+          lines.push(line(say(lang, "historyCarriedBack", { name: e.carried.name, amount: amount(e.amount) })));
+          break;
+        }
+        if (e?.kind === "transfer" && e.moved) {
+          lines.push(line(say(lang, "historyMovedBack", { name: e.moved.name, what: paid(e) })));
+          break;
+        }
         const there = inNow(c.entry);
         const offer = !locked && e?.kind === "expense" && lastOut.get(c.entry) === s.key && there?.gone !== undefined && clock - s.at <= RESTORE_DAYS * DAY;
         lines.push(line(say(lang, e?.kind === "transfer" ? "historyUnpaid" : "historyOut", { what: what(e) }), offer ? { action: { word: "restore", change: { do: "back", entry: c.entry } } } : {}));
@@ -140,7 +153,7 @@ export function historyOf(now: Ledger, log: Logged[], waiting: Sent[], me: strin
       case "transfer": {
         const t: Transfer = { ...c.transfer, kind: "transfer" };
         entries.set(t.id, t);
-        lines.push(line(say(lang, "historyPaid", { what: paid(t) })));
+        lines.push(line(t.moved ? say(lang, "historyMoved", { name: t.moved.name, what: paid(t) }) : say(lang, "historyPaid", { what: paid(t) })));
         break;
       }
       case "member": {
