@@ -96,13 +96,14 @@ for (const id of LISTS) {
 
 /* the shelf through the year */
 {
-  const on = (d: string, zh = true, daily = true) => shelf(zh, new Date(`${d}T12:00:00`), daily).map((r) => r.id);
+  const on = (d: string, zh = true, daily = true, group = false) => shelf(zh, new Date(`${d}T12:00:00`), daily, group).map((r) => r.id);
   ok(on("2026-12-21").slice(0, 3).join() === "daily,hits,xmas" && firstRec(true) === "hits" && !on("2026-12-21").includes("cny"), "December: it opens at 人人会唱, today's record on its left and 圣诞 on its right");
   ok(on("2027-02-06")[2] === "cny" && !on("2027-02-06").includes("xmas"), "New Year: 新年 there instead");
   ok(on("2026-12-21")[3] === "nye" && on("2026-12-31")[2] === "nye" && on("2027-01-03")[2] === "nye" && !on("2026-12-31").includes("xmas") && !on("2027-01-04").includes("nye") && !on("2026-12-19").includes("nye"), "跨年: from Dec 20, after 圣诞, then in its place, and over into January");
-  ok(!on("2027-06-01").some((x) => x === "xmas" || x === "nye" || x === "cny") && on("2027-06-01").length === CRATE.length - 3, "the rest of the year none of them, and everything else is there");
-  ok(on("2027-06-01", false)[1] === "en" && firstRec(false) === "en" && new Set(on("2027-06-01", false)).size === CRATE.length - 3, "an English phone starts at Pop Hits, nothing lost");
-  ok(on("2027-06-01", true, false)[1] === "hits" && !on("2027-06-01", true, false).includes("daily") && on("2027-06-01", true, false).length === CRATE.length - 4, "at a table of phones: no record of the day, and still one on either side");
+  ok(!on("2027-06-01").some((x) => x === "xmas" || x === "nye" || x === "cny") && on("2027-06-01").length === CRATE.length - 4 && !on("2027-06-01").includes("ours"), "the rest of the year none of them, and everything else is there");
+  ok(on("2027-06-01", false)[1] === "en" && firstRec(false) === "en" && new Set(on("2027-06-01", false)).size === CRATE.length - 4, "an English phone starts at Pop Hits, nothing lost");
+  ok(on("2027-06-01", true, false)[1] === "hits" && !on("2027-06-01", true, false).includes("daily") && on("2027-06-01", true, false).length === CRATE.length - 5, "without the record of the day there's still one on either side");
+  ok(on("2026-12-24", true, true, true).slice(0, 3).join() === "ours,hits,xmas" && on("2026-12-24", true, true, true).includes("daily") && on("2026-12-24", false, false, true).slice(0, 2).join() === "ours,en", "with enough of them to guess whose: a song from each on its left, in place of the day's, which is for one");
   ok(CRATE.filter((r) => isList(r.id)).length === LISTS.length, "every list is on the shelf");
 }
 

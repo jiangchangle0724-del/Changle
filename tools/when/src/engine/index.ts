@@ -17,6 +17,7 @@ export * from "./lay";
 export * from "./picks";
 export * from "./quick";
 export * from "./minutes";
+export * from "./places";
 export * from "./rank";
 export * from "./reader";
 export * from "./sentence";

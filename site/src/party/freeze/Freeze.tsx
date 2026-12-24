@@ -22,7 +22,8 @@ import { wear } from "./club/wear";
 import { startFreezeGroove, type FreezeGroove } from "./groove";
 import { CountIn, cutSign, HoldBar, HowTo, litSign, MirrorHint, mirrorSign, Options, RoundNote, setupSays, Splash, titleSign, TRICKS, useDemo, type Setup } from "./parts";
 import { useFreezeFilm } from "./film/Keep";
-import type { Take } from "./film/script";
+import { clipsToKeep, type Take } from "./film/script";
+import type { Clip } from "./film/shoot";
 import { kickAudio, SoundLine } from "./sound";
 import { holdAwards, type Shot } from "./shots";
 import { FreezeEnd } from "./Strip";
@@ -115,6 +116,8 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   const shots = useRef<Shot[]>([]);
   /** and what happened in it, for the film */
   const takes = useRef<Take[]>([]);
+  /** with the phone as the judge: the seconds round the cut, as its camera had them */
+  const clips = useRef(new Map<number, Promise<Clip | null>>());
   const penalty = usePenalty();
   const custom = usePenaltyText().isCustom;
   // Mid-song: wait for the judge to start this round again. A counted stamp returns after it.
@@ -230,7 +233,7 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
     const r: Tune = { song: plan.song, round: n, bpm: songBpm(plan.song), start, slowAt: at(plan.slowAt), slowEnd: at(plan.slowEnd), fakeAt: at(plan.fakeAt), fakeEnd: at(plan.fakeEnd), stop: start + plan.stop, hold: plan.hold, fresh: plan.fresh, pose: plan.pose };
     playing.current = r;
     setTune(r);
-    if (setup.cam) fc.get().live(r);
+    if (setup.cam) fc.get().live(r, r.stop);
     if (running)
       void kickAudio().then(() => {
         play(r);
@@ -260,6 +263,12 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
     const photo = setup.cam ? fc.get().still() : club.current?.photo(720, 720, round % 2 ? 1 : -1);
     if (photo) shots.current = [...shots.current, { round, picture: photo, moved: caught.map((id) => name[id]), pose: tune?.pose ?? -1 }].slice(-12);
     if (tune) takes.current.push({ round, song: tune.song, pose: tune.pose, moved: caught, out: players.filter((p) => !alive.includes(p.id)).map((p) => p.id) });
+    const { footage, here } = fc.get();
+    if (setup.cam && footage && here) {
+      clips.current.set(round, footage);
+      const keep = clipsToKeep(takes.current, (r) => clips.current.has(r));
+      for (const r of [...clips.current.keys()]) if (!keep.has(r)) clips.current.delete(r);
+    }
     if (caught.length) setFalls((f) => Object.fromEntries([...Object.entries(f), ...caught.map((id) => [id, (f[id] ?? 0) + 1])]));
     if (left.length < alive.length) setOutAt((o) => Object.fromEntries([...Object.entries(o), ...caught.map((id) => [id, round])]));
     const after = () => {
@@ -338,7 +347,7 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
     reel: () => {
       if (!takes.current.length) return null;
       const props = wear(players);
-      return { cast: players.map((p, i) => ({ id: p.id, name: p.name, color: personColor(i), prop: props[i] })), takes: takes.current, winner: winner ?? null, stillest: holdAwards(people, mode, null).stillest, rounds: round };
+      return { cast: players.map((p, i) => ({ id: p.id, name: p.name, color: personColor(i), prop: props[i] })), takes: takes.current, winner: winner ?? null, stillest: holdAwards(people, mode, null).stillest, rounds: round, clips: clips.current };
     },
   });
   const camNote = setup.cam ? camTrouble(fc.status, zh, fc.coming) : null;
@@ -383,7 +392,7 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
             ? "点「手机当裁判」，把手机立起来对着大家。音乐一停，画面里的人全变成木雕，谁动了谁现原形；没人动，它自己接着放下一轮。"
             : "Tap Phone judges and stand it up facing everyone. When the music stops you all turn to wood in its picture, and whoever moves turns back. If nobody does, it starts the next round by itself."}
         </li>
-        <li>{zh ? "画面只留在这部手机上，不上传。" : "The picture stays on this phone. Nothing is uploaded."}</li>
+        <li>{zh ? "画面只留在这部手机上，不上传。变木头那几秒，玩完能存成小视频。" : "The picture stays on this phone. Nothing is uploaded. The seconds in wood can be saved as a video at the end."}</li>
       </ul>
       <h3 className="fz-rules-more">{zh ? "从第二轮起，每轮多一个花样" : "From round 2, one new trick a round"}</h3>
       <ul className="fz-rules">
@@ -425,6 +434,7 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
               setOutAt({});
               shots.current = [];
               takes.current = [];
+              clips.current = new Map();
               dance(1);
             } else dance(Math.max(1, round));
           }}

@@ -341,6 +341,40 @@ try {
   assert(check('手机局里别的手机按「开始」也能开局', (await phase('countdown')) >= 0));
   for (const [i, pad] of pads.entries()) check(`手机 ${i + 1} 开局后大厅收起`, (await until(async () => !(await shown(pad.page, '#home')), 3000)) >= 0);
 
+  // ---------- 玩到一半有人来、有人走（12-24）：谁都不换身体；走开的不等 ----------
+  assert(check('又开始玩了', (await phase('playing')) >= 0));
+  // 拿摔的次数当记号：房主 7，手机 1 是 5，手机 2 是 3
+  await host.evaluate(() => {
+    const seats = hangOn.peers().map((p) => p.seat);
+    const at = [...seats, 'local'].map((k) => hangOn.seatOrder.indexOf(k));
+    [5, 3, 7].forEach((n, k) => (hangOn.sim.players[at[k]].deaths = n));
+  });
+  const mineOn = (page) => page.evaluate(() => { const v = hangOnPad.view; return v.sim.players[v.me]?.deaths; });
+  const hostMine = () => host.evaluate(() => { const p = hangOn.sim.players[hangOn.localIndex]; return { deaths: p.deaths, x: p.body.x, y: p.body.y }; });
+  const stood = await hostMine();
+  const late = await context(PHONE, 'pad3');
+  await late.page.goto(`${BASE}/hang-on/pad/?code=${code}&render=0`);
+  await late.page.locator('#name').fill('阿三');
+  await late.page.locator('#joinBtn').tap();
+  check('玩到一半又进来一个人', (await until(() => host.evaluate(() => hangOn.sim.players.length === 4), 8000)) >= 0);
+  await sleep(600);
+  const still3 = await hostMine();
+  check('房主还是自己那个身体，没被挤回起点', still3.deaths === 7 && Math.hypot(still3.x - stood.x, still3.y - stood.y) < 40, JSON.stringify([stood, still3]));
+  check('别的手机也还是自己', (await mineOn(pads[0].page)) === 5 && (await mineOn(pads[1].page)) === 3 && (await mineOn(late.page)) === 0, [await mineOn(pads[0].page), await mineOn(pads[1].page), await mineOn(late.page)].join(' / '));
+  // 手机 2 关掉页面：几秒以后写着他走开了，别的人都到了就过关，不陪着站
+  await pads[1].ctx.close();
+  const left2 = await until(() => host.evaluate(() => hangOn.sim.players.filter((p) => p.away).length === 1), 40000);
+  check('手机 2 关了页面：过几秒主机知道他走开了', left2 >= 0, `${left2.toFixed(0)} ms`);
+  check('手机 1 上写着他走开了', (await until(() => pads[0].page.evaluate(() => /阿二 走开了/.test(document.getElementById('banner').textContent)), 6000)) >= 0);
+  await host.evaluate(() => {
+    const g = hangOn.sim.level.goal;
+    hangOn.sim.players.forEach((p, i) => !p.away && hangOn.sim.teleport(i, g.x + g.w / 2 + (i - 1) * 40, g.y + g.h / 2));
+  });
+  check('剩下的人都到顶就过关，不等走开的那个', (await until(() => host.evaluate(() => hangOn.sim.won), 6000)) >= 0);
+  check('结算出来了，四个人都在', (await until(() => pads[0].page.evaluate(() => !document.getElementById('results').hidden && document.querySelectorAll('#deathList li').length === 4), 8000)) >= 0);
+  await screenshot(pads[0].page, 'pad1-come-go');
+  await late.ctx.close();
+
   // ---------- 手机锁着竖屏：开局自己把画面转过来，摇杆跟着转；回大厅可以转回竖着的 ----------
   const tall = await context({ ...PHONE, viewport: { width: 390, height: 760 } }, 'tall');
   await tall.page.goto(`${BASE}/hang-on/?lang=zh&level=table-01&render=0`);

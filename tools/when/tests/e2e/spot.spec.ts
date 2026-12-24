@@ -117,6 +117,41 @@ test("pasted from a map: its link is kept for the tap, and the rest is the name"
   expect((await stateOf(request, p.code)).spot).toEqual({ name: "科学馆" });
 });
 
+test("one tap brings in what was copied in a map; if nothing comes, or the browser can't, there's still the long press", async ({ browser, request }) => {
+  const p = await set(request, "看展");
+  const host = await open(browser, p, "host");
+  const button = sheet(host).getByRole("button", { name: "粘贴", exact: true });
+  /** What the phone answers when the page asks for what was copied: the words, or its owner's no. */
+  const copied = (text: string | null) =>
+    host.evaluate((text) => {
+      const readText = () => (text === null ? Promise.reject(new DOMException("", "NotAllowedError")) : Promise.resolve(text));
+      Object.defineProperty(navigator.clipboard, "readText", { configurable: true, value: readText });
+    }, text);
+
+  await copied(null);
+  await add(host).click();
+  await button.click();
+  await expect(sheet(host)).toContainText("没读到复制的内容，长按框里粘贴也行");
+  await expect(field(host)).toHaveValue("");
+  await thumbs(host);
+
+  await copied("Science World\nhttps://maps.app.goo.gl/AbC123");
+  await button.click();
+  await expect(field(host)).toHaveValue("Science World");
+  await expect(field(host), "the keyboard stays where it was").toBeFocused();
+  await expect(sheet(host)).toContainText("地图链接带上了");
+  await expect(sheet(host)).not.toContainText("没读到");
+  await expect(button, "it was for an empty field").toHaveCount(0);
+  await save(host).click();
+  await expect(spot(host)).toHaveAttribute("href", "https://maps.app.goo.gl/AbC123");
+
+  await host.evaluate(() => Object.defineProperty(navigator.clipboard, "readText", { configurable: true, value: undefined }));
+  await host.getByRole("button", { name: "改地点" }).click();
+  await field(host).fill("");
+  await expect(sheet(host)).toContainText("再写个名字");
+  await expect(button).toHaveCount(0);
+});
+
 test("while the time is open the invitation says where, and the next gathering has it one tap away", async ({ browser, request }) => {
   const p = await plan(request, "爬山", { days, people: { Steve: on(days, "morning:1") }, host: "Steve" });
   const host = await open(browser, p, "host");

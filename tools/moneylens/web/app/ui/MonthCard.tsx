@@ -12,11 +12,12 @@ import { Figure } from "./figure";
 import { Chevron } from "./glyphs";
 import { columnAt, useSize } from "./line";
 import { gestures } from "./motion";
+import { parted } from "./sentence";
 
 /** A sentence with one part set apart: the words around it come from the translation, in its own order. */
 function set(key: Key, values: Record<string, string>, part: string, as: ComponentChildren) {
   const [before, after] = t(key, { ...values, [part]: "\0" }).split("\0");
-  return <>{before}{as}{after}</>;
+  return <>{parted(before!)}{as}{parted(after!)}</>;
 }
 
 /**
@@ -30,10 +31,10 @@ export function Story({ standing, month, currency, categoryText }: { standing: S
   const then = span === "today" ? t("storyThen") : span === "reach" ? t("storyThenSame", { month: before }) : t("storyThenWhole", { month: before });
   const way = by > 0 ? "is-up" : "is-down";
   return <p class="month-story">
-    {span === "reach" && t("storyReach")}
-    {near ? t("storyNear", { then }) : <>
+    {span === "reach" && parted(t("storyReach"))}
+    {near ? parted(t("storyNear", { then })) : <>
       {set(by > 0 ? "storyMore" : "storyLess", { then }, "amount", <strong class={way}>{amountText(Math.abs(by), currency)}</strong>)}
-      {why && t(why.by > 0 ? "storyWhyMore" : "storyWhyLess", { category: inSentence(why.category, categoryText(why.category)), amount: amountText(Math.abs(why.by), currency) })}
+      {why && parted(t(why.by > 0 ? "storyWhyMore" : "storyWhyLess", { category: inSentence(why.category, categoryText(why.category)), amount: amountText(Math.abs(why.by), currency) }))}
     </>}
     {t("storyEnd")}
   </p>;

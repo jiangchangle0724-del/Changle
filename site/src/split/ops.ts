@@ -231,7 +231,7 @@ export function addTransfer(l: Ledger, t: Omit<Transfer, "kind" | "gone">): Ledg
 }
 
 /** A 53-bit fingerprint of some text (cyrb53, public domain), in letters and digits. */
-function fingerprint(text: string): string {
+export function fingerprint(text: string): string {
   let h1 = 0xdeadbeef;
   let h2 = 0x41c6ce57;
   for (let i = 0; i < text.length; i++) {

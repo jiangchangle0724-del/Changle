@@ -5,6 +5,7 @@
 // play. No server, no penalty.
 import { ARENAS, SIMULATION_STEP_MS, type ArenaId, type MatchState, type Mode } from "../engine";
 import type { Level } from "../room/computers";
+import { crowdOf, dayIn } from "../room/daily";
 import { LEVELS } from "../room/levels";
 import type { ClientMsg, Lang, Play, RoomView, ServerMsg } from "../room/protocol";
 import { Room } from "../room/room";
@@ -122,7 +123,8 @@ export function openPractice(
       if (message.t === "level") {
         // (from the start again, in the middle of it)
         if (room.st.game?.phase === "playing") room.st.game = null;
-        room.playLevel(message.id, now, message.card);
+        const day = dayIn(message.id);
+        room.playLevel(message.id, now, message.card, day === null ? undefined : crowdOf(day, message.go ?? 0));
       } else {
         // (picked by hand from the lobby: no level any more; the last level's own gauntlet goes on by itself)
         if (message.t === "start" && !room.st.game) room.playLevel(null, now);

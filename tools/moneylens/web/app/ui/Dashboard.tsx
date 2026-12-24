@@ -26,6 +26,7 @@ import { Plans } from "./Plans";
 import { standalone } from "./install";
 import { isDemo } from "./room";
 import { screen } from "./screen";
+import { parted } from "./sentence";
 
 /**
  * Whether the home has been drawn since the page was opened: the first time, it comes together (its first card rises
@@ -47,7 +48,7 @@ export function WayIn({ sign, said, why, go }: { sign?: string; said: string; wh
       {sign ? <Sign d={sign} /> : <Swatch category={null} />}
       <span class="sort-prompt-text">
         <span>{said}</span>
-        <span id={id} aria-hidden="true">{why}</span>
+        <span id={id} aria-hidden="true">{parted(why)}</span>
       </span>
       <Chevron />
     </button>

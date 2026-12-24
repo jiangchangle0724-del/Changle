@@ -1,0 +1,24 @@
+/* 谁干的 on every phone online (NetWho.tsx): 我从来没有's table (NetPrompts.css), and what only this way to play has */
+/* yes, that's me: the one of the two that does something */
+.pdn-answer.nw-give {
+  background: var(--gel-blue);
+  color: var(--night);
+}
+/* (结案 has something to press on it) */
+.pdn .pd-layer:has(.is-closed) {
+  pointer-events: auto;
+}
+/* what they could still do, and what comes next */
+.nw-pair {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+}
+.nw-pair > .btn {
+  min-width: 0;
+  gap: var(--space-1);
+  padding-inline: var(--space-3);
+  white-space: nowrap;
+}

@@ -11,8 +11,8 @@ import { addDays, instant, weekday } from "../src/engine/time";
 const run = (from: string, n: number) => Array.from({ length: n }, (_, i) => addDays(from, i));
 
 test("every dish on the turntable is what its own title is about, in both languages", () => {
-  assert.equal(ACTIVITIES.length, 12);
-  assert.equal(new Set(ACTIVITIES).size, 12);
+  assert.equal(ACTIVITIES.length, 13);
+  assert.equal(new Set(ACTIVITIES).size, 13);
   for (const activity of ACTIVITIES) {
     if (activity === "own") continue;
     assert.equal(activityOf(activityTitle(activity, "zh")), activity);
@@ -34,7 +34,9 @@ test("titles as people write them", () => {
     bbq: ["烤肉", "Backyard BBQ"],
     coffee: ["奶茶", "Coffee chat", "下午茶"],
     meal: ["年夜饭", "聚餐", "Dim sum", "包饺子", "Team lunch"],
-    own: ["开会", "同学聚会", "Barbara's thing", "", "🎉"],
+    call: ["跟爸妈视频", "视频会议", "微信语音", "FaceTime with mum", "Zoom catch-up"],
+    // (a video that's being made is no call)
+    own: ["开会", "同学聚会", "Barbara's thing", "", "🎉", "周六拍视频", "一起剪个视频", "视频号拍摄"],
   };
   for (const [activity, titles] of Object.entries(said)) for (const title of titles) assert.equal(activityOf(title), activity, title);
 });

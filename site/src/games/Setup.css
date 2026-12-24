@@ -111,6 +111,17 @@
   flex: none;
   opacity: 0;
 }
+.set-way > img {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin: -4px 0 -4px -4px;
+  object-fit: contain;
+}
+.set-way:has(> img) > span {
+  flex: 1;
+  min-width: 0;
+}
 .set-way[aria-pressed="true"] {
   background: color-mix(in oklab, var(--gel) 20%, var(--color-surface));
   outline: 2px solid var(--gel);

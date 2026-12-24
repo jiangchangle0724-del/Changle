@@ -73,7 +73,7 @@ export function FreezeEnd({ winner, people, rounds, shots, mode, net = false, fi
           {film}
           {four.length > 0 && (
             <Button tone="quiet" icon={canShare ? Share2 : Download} busy={busy} onClick={save}>
-              {four.length === 4 ? (zh ? "存下这四格" : "Keep these four") : zh ? "存下照片" : "Keep the photos"}
+              {four.length === 4 ? (zh ? "存下这四格" : "Save these 4") : zh ? "存下照片" : "Save photos"}
             </Button>
           )}
         </div>

@@ -80,7 +80,7 @@ test("the browser is kept as its family and major version only", () => {
 test("one problem is one entry: the same message from the same file, whatever the build's columns and numbers", () => {
   const a = readReport({ kind: "error", msg: "x is undefined at 12", stack: "f@/trip/app.js:1:2345", screen: "phone" })!;
   const b = readReport({ kind: "error", msg: "x is undefined at 13", stack: "f@/trip/app.js:1:9999", screen: "tv" })!;
-  const c = readReport({ kind: "error", msg: "x is undefined at 12", stack: "f@/trip/globe.js:1:2345", screen: "tv" })!;
+  const c = readReport({ kind: "error", msg: "x is undefined at 12", stack: "f@/trip/world3d.js:1:2345", screen: "tv" })!;
   assert.equal(signature(a), signature(b));
   assert.notEqual(signature(a), signature(c));
   assert.equal(signature(readReport({ kind: "freeze", msg: "frozen 7 s", screen: "phone", phase: "playing" })!), "freeze|phone|playing");

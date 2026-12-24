@@ -1,6 +1,6 @@
 import { Dices, Flag, Share2, Undo2 } from "lucide-react";
-import { animate, AnimatePresence, motion, motionValue, useMotionValue, useReducedMotion, useSpring, useTransform, type MotionStyle, type MotionValue } from "motion/react";
-import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { animate, AnimatePresence, motionValue, useReducedMotion, type MotionStyle } from "motion/react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { usePenaltyText, useStore } from "../store";
 import { art } from "../lib/art";
 import { confetti } from "../lib/confetti";
@@ -8,19 +8,25 @@ import { shuffle } from "../lib/random";
 import { personHue } from "../lib/people";
 import { haptic, sfx } from "../lib/sfx";
 import { track } from "../lib/track";
-import { speedOf, step, type Speed, type Trail } from "../lib/trail";
-import { CARDS, CATS, FAMILY, FAMILY_ALL, MILD, SHOWS, type Cat, type Mode } from "../data/prompts";
+import type { Speed } from "../lib/trail";
+import { CARDS, CATS, FAMILY, FAMILY_ALL, MILD, SHOWS, type Cat, type Mode, type Way } from "../data/prompts";
 import { UI, type T } from "../i18n";
 import { Guest } from "../online/table/Guest";
 import { awardsOf, FAMILY_FINGERS, familyFingers, FINGERS, type Fingers } from "../shared/prompts";
+import { WHO_PLAYERS } from "../shared/whodid";
 import { GameShell, usePenalty } from "./GameShell";
 import { Resume, useKeepProgress } from "./Resume";
-import { Choice, More, Toggle } from "./Setup";
+import { Choice, More, Toggle, Ways } from "./Setup";
 import { CatTiles, CoverCard, PromptCard, PromptDeck, PromptsRecap, sayOf, ShowCard, Stamp, TitlesCard, toggled, TOY } from "./PromptCard";
 import { PromptAi, PromptAiNote, usePromptsAi } from "./PromptAi";
+import { Countdown } from "./PromptCount";
+import { away, FLICK, home, Layer, useWidth, type Place } from "./PromptLayer";
 import { PromptOwn } from "./PromptOwn";
 import { PromptPeople } from "./PromptPeople";
 import { freshFirst, markSeen, ownCard, readOwn, writeOwn, type OwnPrompt } from "./promptsRules";
+import { WayTabs, WAY_TOY, wayName } from "./WayTabs";
+import { WhoDecks } from "./WhoDecks";
+import type { WhoTable } from "./whoTable";
 import { again, crown, fit, lay, pay, slip, stage, swap, tap, tear, turn, type Dealt, type House, type Paid, type Table } from "./promptsTable";
 import "./PromptDecks.css";
 
@@ -29,7 +35,7 @@ import "./PromptDecks.css";
  * whoever has done it taps their face; the card is thrown off either side, they drink, and the next
  * one is already there. What a card comes to and what's dealt next is in promptsTable.ts.
  */
-type Kept = { t: Table; packs: Cat[]; fingers: Fingers; twists: boolean };
+type Kept = { t: Table; packs: Cat[]; fingers: Fingers; twists: boolean; /** 谁干的 was on (WhoDecks.tsx), and this is how it stood */ who?: WhoTable };
 
 /** (a game kept from one kind of table isn't picked up at the other: 全家版 keeps under a number of its own) */
 const KEPT = { friends: 4, family: 1004 };
@@ -38,198 +44,53 @@ export function PromptDecks({ onBack }: { onBack: () => void }) {
   const { family } = useStore();
   return (
     <Resume<Kept> game="prompts" version={family ? KEPT.family : KEPT.friends}>
-      {(saved) => <PromptGame onBack={onBack} saved={saved} />}
+      {(saved) => <Both onBack={onBack} saved={saved} />}
     </Resume>
   );
 }
 
-/* ---------- a card in the hand ---------- */
-
-/** Where a card is: moved by the finger, a throw or the way home. The card under it watches its `x`. */
-type Place = { x: MotionValue<number>; y: MotionValue<number>; o: MotionValue<number> };
-/** How far (px), or how fast (px/s), a card has to go sideways to leave. */
-const FAR = 100;
-const FAST = 450;
-/** What a button throws with, as a thumb would. */
-const FLICK: Speed = { x: 1500, y: -320 };
-
-const home = (p: Place, v: Speed = { x: 0, y: 0 }) => {
-  animate(p.x, 0, { type: "spring", stiffness: 480, damping: 32, velocity: v.x });
-  animate(p.y, 0, { type: "spring", stiffness: 480, damping: 32, velocity: v.y });
-};
-
-/**
- * One card of the stack. The top one follows the finger both ways, tips toward where it's held and
- * catches the light; as it goes, the one under it comes up, its toy popping out last. Nothing here
- * waits for an animation: a card on its way back can be caught, and the next one thrown while the
- * last is still in the air. A face tapped under it doesn't draw it again: only what's on it does
- * (`what`, and `says` for the rest).
- */
-const Layer = memo(function Layer({
-  role,
-  place,
-  above,
-  width,
-  fresh,
-  can,
-  still,
-  onThrow,
-  onTouch,
-  children,
-}: {
-  role: "up" | "next" | "gone";
-  place: Place;
-  /** where the card on top of this one is, or was */
-  above: Place;
-  width: number;
-  /** dealt while the game is on: it comes up from below */
-  fresh: boolean;
-  can: boolean;
-  still: boolean;
-  /** these two stay the same all game */
-  onThrow: (dir: number, v: Speed) => void;
-  /** tapped, not thrown */
-  onTouch: () => void;
-  what: Dealt;
-  says: string;
-  children: (toy: MotionStyle) => ReactNode;
-}) {
-  // 0 on top, 1 under it, 2 not dealt yet; and what's left of that as the card above is pulled away
-  const depth = useMotionValue(role !== "next" ? 0 : fresh && !still ? 2 : 1);
-  useEffect(() => {
-    if (role === "gone") return;
-    const to = role === "next" ? 1 : 0;
-    if (still) return depth.set(to);
-    const run = animate(depth, to, role === "next" ? { type: "spring", stiffness: 260, damping: 30 } : { type: "spring", stiffness: 380, damping: 21 });
-    return () => run.stop();
-  }, [role, still, depth]);
-  const low = useTransform([depth, above.x], ([d, x]: number[]) => d * (1 - 0.85 * Math.min(1, Math.abs(x) / (width * 0.7))));
-
-  // held by its top half it swings one way, by its bottom half the other, as a real card does
-  const grip = useRef(1);
-  const rotate = useTransform([place.x, low], ([x, d]: number[]) => (x / width) * 14 * grip.current + Math.min(1, d) * 2.2 - 0.6);
-  const y = useTransform([place.y, low], ([v, d]: number[]) => v + d * 10);
-  const scale = useTransform(low, (d) => 1 - d * 0.035);
-  const opacity = useTransform([place.o, low], ([o, d]: number[]) => o * Math.min(1, Math.max(0, 2 - d)));
-  const shade = useTransform(low, (d) => Math.max(0, Math.min(1, d)) * 0.34);
-  // the toy: flat in the deck, out as the card comes up, a little behind the card as it moves
-  const toy: MotionStyle = {
-    x: useTransform(place.x, (x) => x * -0.07),
-    rotate: useTransform(place.x, (x) => x * 0.03),
-    scale: useTransform(low, (d) => 1 - d * 0.5),
-    opacity: useTransform(low, (d) => Math.min(1, Math.max(0, (0.75 - d) / 0.5))),
-    transformOrigin: "50% 80%",
+/** The cards, or 谁干的: while one is on, the other waits as it was. */
+function Both({ onBack, saved }: { onBack: () => void; saved: Kept | null }) {
+  const cards = useRef<Kept | null>(saved);
+  const who = useRef<WhoTable | null>(saved?.who ?? null);
+  const [way, setWay] = useState<Way>(saved?.who ? "who" : (saved?.t.mode ?? "never"));
+  const been = useRef(false);
+  const go = (to: Way) => {
+    been.current = true;
+    setWay(to);
   };
-
-  const tipX = useSpring(0, { stiffness: 320, damping: 24 });
-  const tipY = useSpring(0, { stiffness: 320, damping: 24 });
-  const glare = useSpring(0, { stiffness: 260, damping: 30 });
-  const glareX = useMotionValue(0);
-  const glareY = useMotionValue(0);
-  const dragging = useRef(false);
-  const from = useRef(0);
-  // where the finger came down and went from there, and where the card was then: for a tap (motion's own
-  // would make every card a stop for the Tab key, and calls a drag that ends on the card a tap) and a throw
-  const trail = useRef<Trail>([]);
-  const start = useRef(0);
-  const hold = (e: PointerEvent<HTMLElement>) => {
-    const box = e.currentTarget.getBoundingClientRect();
-    const px = (e.clientX - box.left) / box.width - 0.5;
-    const py = (e.clientY - box.top) / box.height - 0.5;
-    glareX.set(px * box.width);
-    glareY.set(py * box.height);
-    if (still) return;
-    tipX.set(py * -9);
-    tipY.set(px * 9);
-    glare.set(1);
-  };
-  const letGo = () => {
-    tipX.set(0);
-    tipY.set(0);
-    glare.set(0);
-  };
-  /** Let go here, this fast: gone, if that's far or fast enough, or back home. */
-  const land = (x: number, v: Speed) => {
-    const back = Math.sign(v.x) !== Math.sign(x) && Math.abs(v.x) > 250;
-    if (!back && (Math.abs(x) > Math.min(FAR, width * 0.3) || (Math.abs(v.x) > FAST && Math.abs(x) > 10))) onThrow(Math.sign(x), v);
-    else home(place, v);
-  };
-
+  const [packs, setPacks] = useState<Cat[]>(saved?.packs ?? []);
+  if (way === "who" && cards.current)
+    return (
+      <WhoDecks
+        onBack={onBack}
+        saved={who.current}
+        kept={cards.current}
+        packs={packs}
+        onPacks={(p) => {
+          cards.current = { ...cards.current!, packs: p };
+          setPacks(p);
+        }}
+        onWay={(mode, now) => {
+          who.current = now;
+          go(mode);
+        }}
+      />
+    );
   return (
-    <motion.div
-      className={`pd-layer is-${role}`}
-      aria-hidden={role === "up" ? undefined : true}
-      style={{ x: place.x, y, rotate, scale, opacity, rotateX: tipX, rotateY: tipY }}
-      drag={can ? "x" : false}
-      dragMomentum={false}
-      onPointerDown={(e) => {
-        trail.current = can ? [step(e)] : [];
-        start.current = place.x.get();
-        if (!can) return;
-        const box = e.currentTarget.getBoundingClientRect();
-        if (Math.abs(place.x.get()) < 4) grip.current = e.clientY - box.top > box.height * 0.6 ? -1 : 1;
-        hold(e);
+    <PromptGame
+      onBack={onBack}
+      saved={cards.current}
+      start={way === "likely" ? "likely" : "never"}
+      counted={been.current}
+      onWho={(now) => {
+        cards.current = now;
+        setPacks(now.packs);
+        go("who");
       }}
-      onPointerMove={(e) => {
-        if (!can || !(e.buttons || e.pointerType === "touch")) return;
-        hold(e);
-        if (trail.current.length) trail.current.push(step(e));
-      }}
-      onPointerUp={(e) => {
-        letGo();
-        const [at] = trail.current;
-        // (a drag that motion saw ends below)
-        if (!can || dragging.current || !at) return;
-        trail.current.push(step(e));
-        const dx = e.clientX - at.x;
-        const dy = e.clientY - at.y;
-        const v = speedOf(trail.current);
-        trail.current = [];
-        if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
-          // over before the page drew a single frame of it
-          place.x.set(start.current + dx);
-          land(start.current + dx, v);
-        }
-        // caught on its way home and let go again without a drag, or just tapped
-        else if (Math.abs(place.x.get()) > 0.5) home(place);
-        else if (Math.hypot(dx, dy) < 8) onTouch();
-      }}
-      onPointerCancel={() => {
-        trail.current = [];
-        letGo();
-      }}
-      onPointerLeave={letGo}
-      onDragStart={() => {
-        dragging.current = true;
-        place.y.stop();
-        from.current = place.y.get();
-      }}
-      onDrag={(_, info) => place.y.set(from.current + info.offset.y * 0.55)}
-      onDragEnd={(e, { velocity }) => {
-        dragging.current = false;
-        letGo();
-        const [at] = trail.current;
-        if (at && e.type === "pointerup") {
-          // (where the finger is, not where the last frame drew the card)
-          const up = step(e as globalThis.PointerEvent);
-          const v = speedOf([...trail.current, up]);
-          trail.current = [];
-          const x = start.current + up.x - at.x;
-          place.x.set(x);
-          land(x, v);
-        } else land(place.x.get(), velocity);
-      }}
-    >
-      {children(toy)}
-      <motion.span className="pd-shade" style={{ opacity: shade }} aria-hidden="true" />
-      {role === "up" && (
-        <span className="pd-glare" aria-hidden="true">
-          <motion.i style={{ x: glareX, y: glareY, opacity: glare }} />
-        </span>
-      )}
-    </motion.div>
+    />
   );
-}, (was, now) => (Object.keys(now) as (keyof typeof now)[]).every((k) => k === "children" || was[k] === now[k]));
+}
 
 /** The stamp on the card that's up. It lands without the card itself being drawn, or measured, again. */
 const Stamped = createContext<{ key: number; says: string | null }>({ key: 0, says: null });
@@ -245,61 +106,6 @@ function StampOn({ card, kept, still }: { card: number; /** what a card in the a
   );
 }
 
-/* ---------- 3·2·1 ---------- */
-
-/** Each beat, and the last word held a little longer (game choreography, not a token). */
-const COUNT_BEAT = 620;
-const COUNT_GO = 760;
-
-/**
- * 数到三: the glove counts it down for the whole table, and on the last beat everyone drinks (or
- * points) at once, so nobody can wait to see the others first. A tap anywhere skips it.
- */
-function Countdown({ go, toy, sound, still, onDone }: { go: string; toy: string; sound: boolean; still: boolean; onDone: () => void }) {
-  const [beat, setBeat] = useState(3);
-  const done = useRef(onDone);
-  done.current = onDone;
-  const finished = useRef(false);
-  const finish = () => {
-    if (finished.current) return;
-    finished.current = true;
-    done.current();
-  };
-  useEffect(() => {
-    if (beat < 0) return finish();
-    if (sound) {
-      if (beat > 0) sfx.countdown(beat);
-      else sfx.gong("small");
-    }
-    haptic(beat > 0 ? 12 : 40);
-    const t = window.setTimeout(() => setBeat((b) => b - 1), beat > 0 ? COUNT_BEAT : COUNT_GO);
-    return () => window.clearTimeout(t);
-    // finish only reads refs
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [beat, sound]);
-  return (
-    <motion.button type="button" className="pd-count" onClick={finish} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}>
-      <span className="ui-visually-hidden">{go}</span>
-      <AnimatePresence initial={false}>
-        {beat >= 0 && (
-          <motion.span
-            key={beat}
-            className={`pd-count-beat${beat === 0 ? " is-go" : ""}`}
-            aria-hidden="true"
-            initial={still ? { opacity: 0 } : { opacity: 0, scale: 0.5, rotate: beat % 2 ? 14 : -14, y: 60 }}
-            animate={{ opacity: 1, scale: 1, rotate: 0, y: 0 }}
-            exit={still ? { opacity: 0 } : { opacity: 0, scale: 1.35, transition: { duration: 0.16 } }}
-            transition={{ type: "spring", stiffness: 560, damping: 24 }}
-          >
-            <img src={art("hero", beat > 0 ? `count-${beat}` : toy)} alt="" width={640} height={640} draggable={false} />
-            <b>{beat > 0 ? beat : go}</b>
-          </motion.span>
-        )}
-      </AnimatePresence>
-    </motion.button>
-  );
-}
-
 /* ---------- the game ---------- */
 
 /** Taps on the main button closer together than this are one press (a quick double tap). */
@@ -311,7 +117,7 @@ const LAY_AFTER = 420;
 /** A card in the air: what it looked like when it left. */
 type Gone = Pick<Table, "paid" | "mode" | "tally" | "n" | "out"> & { d: Dealt };
 
-function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }) {
+function PromptGame({ onBack, saved, start, counted, onWho }: { onBack: () => void; saved: Kept | null; /** which of the two to begin with, back from 谁干的 */ start: Mode; counted: boolean; /** to 谁干的, and how this one stands */ onWho: (now: Kept) => void }) {
   const { players, lang, sound, family, customPenalty } = useStore();
   const zh = lang === "zh";
   const still = useReducedMotion() ?? false;
@@ -344,9 +150,12 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   };
 
   const [t, setT] = useState<Table>(() => {
-    if (saved) return !saved.t.out.length || saved.t.up.kind !== "card" ? saved.t : family ? stage(saved.t, nextAct()) : crown(saved.t);
+    if (saved) {
+      const was = !saved.t.out.length || saved.t.up.kind !== "card" ? saved.t : family ? stage(saved.t, nextAct()) : crown(saved.t);
+      return was.mode === start ? was : swap(was, start, house);
+    }
     const mine = (m: Mode) => own.filter((c) => c.mode === m).map(ownCard).sort(() => Math.random() - 0.5);
-    return lay("never", house, { never: freshFirst("never", CARDS.never), likely: freshFirst("likely", CARDS.likely) }, { never: mine("never"), likely: mine("likely") });
+    return lay(start, house, { never: freshFirst("never", CARDS.never), likely: freshFirst("likely", CARDS.likely) }, { never: mine("never"), likely: mine("likely") });
   });
   // what the sounds, the stamp and the throws that come a moment later act on
   const live = useRef(t);
@@ -371,14 +180,7 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   const [sharing, setSharing] = useState(false);
   const deck = useRef<HTMLDivElement>(null);
   const burst = useRef<HTMLCanvasElement>(null);
-  const [width, setWidth] = useState(340);
-  useEffect(() => {
-    const el = deck.current;
-    if (!el) return;
-    const see = new ResizeObserver(() => setWidth(el.offsetWidth || 340));
-    see.observe(el);
-    return () => see.disconnect();
-  }, []);
+  const width = useWidth(deck);
   const timers = useRef<number[]>([]);
   useEffect(() => () => timers.current.forEach((id) => window.clearTimeout(id)), []);
   const later = (ms: number, fn: () => void) => {
@@ -387,7 +189,7 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   // the counting gloves are big: ask for them before the first count; and for the little toys on 分类
   useEffect(() => {
     const id = window.setTimeout(() => {
-      for (const n of ["count-3", "count-2", "count-1", "cheers"]) new Image().src = art("hero", n);
+      for (const n of ["count-3", "count-2", "count-1", "cheers", "bag-left", "bag-right"]) new Image().src = art("hero", n);
       for (const n of [...(family ? FAMILY : CATS).map((k) => TOY[k.id]), TOY.own]) new Image().src = art("thumb", n);
     }, 1200);
     return () => window.clearTimeout(id);
@@ -424,10 +226,7 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
     const { key } = was.up;
     const end = () => setGone((g) => g.filter((x) => x.d.key !== key));
     setGone((g) => [{ ...was, d: was.up }, ...g.filter((x) => x.d.key !== key)]);
-    if (still) return void animate(p.o, 0, { duration: 0.15 }).then(end);
-    const speed = dir * Math.min(4200, Math.max(700, Math.abs(v.x)));
-    animate(p.y, p.y.get() + Math.max(-240, Math.min(240, v.y * 0.2)) + 30, { duration: 0.6, ease: [0.2, 0.7, 0.3, 1] });
-    animate(p.x, dir * (window.innerWidth / 2 + width * 0.8), { type: "spring", stiffness: 110, damping: 19, velocity: speed, restDelta: 30, restSpeed: 60 }).then(end);
+    away(p, dir, v, width, still, end);
   };
   const show = (now: Table) => {
     setT(now);
@@ -610,7 +409,13 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   /* ---------- how it's played ---------- */
 
   const change = (next: Partial<House>, base = t) => setT(fit(base, { ...house, ...next }));
-  const switchMode = (m: Mode) => {
+  const switchMode = (m: Way, close?: () => void) => {
+    if (m === "who") {
+      // (the sheet goes first, then the table is another)
+      close?.();
+      later(close ? 260 : 0, () => onWho({ t: live.current, packs, fingers, twists }));
+      return;
+    }
     if (m === t.mode) return;
     forget();
     fly(t, -1, { x: -FLICK.x, y: FLICK.y });
@@ -758,25 +563,37 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
 
   const setup = {
     says: [
-      never ? (zh ? "我从来没有" : "Never have I ever") : zh ? "谁最有可能" : "Most likely to",
+      wayName(t.mode, lang),
       family ? (zh ? "全家版" : "Family") : packs.includes("spicy") ? (zh ? "带辣" : "Spicy included") : packs.length === MILD.length && (zh ? "不带辣" : "Nothing spicy"),
       packs.length < (family ? FAMILY_ALL : MILD).length && !packs.includes("spicy") && (zh ? `${packs.length} 类题` : `${packs.length} categor${packs.length > 1 ? "ies" : "y"}`),
       fingers > 0 && (zh ? `${family ? "" : "数 "}${fingers} 根手指` : `${fingers} fingers`),
     ],
-    children: (
+    children: (close: () => void) => (
       <>
-        <Choice
+        <Ways<Way>
           label={zh ? "玩法" : "Way to play"}
           value={t.mode}
-          onPick={switchMode}
-          note={
-            never
-              ? line({ zh: "念出来，做过的人喝", en: "Read it out. Anyone who has, drinks" }, { zh: "念出来，做过的人受罚", en: "Read it out. Anyone who has takes the penalty" }, { zh: "念出来，做过的人弯一根手指", en: "Read it out. Anyone who has folds a finger" })
-              : line({ zh: "念出来，数到三一起指人，被指最多的喝", en: "Read it out, point on three. The most pointed-at drinks" }, { zh: "念出来，数到三一起指人，被指最多的受罚", en: "Read it out, point on three. The most pointed-at takes the penalty" }, { zh: "念出来，数到三一起指人，被指最多的弯一根", en: "Read it out, point on three. The most pointed-at folds a finger" })
-          }
+          onPick={(m) => switchMode(m, close)}
           options={[
-            { value: "never", label: zh ? "我从来没有" : "Never have I ever" },
-            { value: "likely", label: zh ? "谁最有可能" : "Most likely to" },
+            {
+              value: "never",
+              toy: WAY_TOY.never,
+              label: wayName("never", lang),
+              note: line({ zh: "念出来，做过的人喝", en: "Read it out. Anyone who has, drinks" }, { zh: "念出来，做过的人受罚", en: "Read it out. Anyone who has takes the penalty" }, { zh: "念出来，做过的人弯一根手指", en: "Read it out. Anyone who has folds a finger" }),
+            },
+            {
+              value: "likely",
+              toy: WAY_TOY.likely,
+              label: wayName("likely", lang),
+              note: line({ zh: "数到三一起指人，被指最多的喝", en: "Point on three. The most pointed-at drinks" }, { zh: "数到三一起指人，被指最多的受罚", en: "Point on three. The most pointed-at takes the penalty" }, { zh: "数到三一起指人，被指最多的弯一根", en: "Point on three. The most pointed-at folds a finger" }),
+            },
+            {
+              value: "who",
+              toy: WAY_TOY.who,
+              label: wayName("who", lang),
+              note: players.length < WHO_PLAYERS ? (zh ? "要三个人" : "Needs three players") : zh ? "每人偷偷交一件真事，大家猜是谁" : "Everyone hands in something they've done. Guess whose it is",
+              off: players.length < WHO_PLAYERS,
+            },
           ]}
         />
         <section className="set-item">
@@ -892,6 +709,7 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
       title={UI.gamePrompts}
       rules={rules}
       onBack={onBack}
+      counted={counted}
       penalty={penalty.call}
       onPenaltyDone={penalty.done}
       counts={Object.fromEntries(players.filter((p) => t.drinks[p.id]).map((p) => [p.name, t.drinks[p.id]]))}
@@ -901,6 +719,7 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
       recap={<PromptsRecap lang={lang} people={people} tally={t.tally} />}
     >
       <div className="pd-table">
+        {up.kind === "cover" && t.n === 0 && <WayTabs way={t.mode} players={players.length} lang={lang} onPick={(w) => switchMode(w)} />}
         <Stamped.Provider value={stamped}>
           <PromptDeck ref={deck}>
             {stack.map(({ role, g }) => (

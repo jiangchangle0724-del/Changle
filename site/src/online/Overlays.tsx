@@ -1,6 +1,6 @@
 import { Check } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { PenaltyStamp } from "../components/PenaltyStamp";
+import { allBut, PenaltyStamp } from "../components/PenaltyStamp";
 import { haptic } from "../lib/sfx";
 import { afterTap, Tick } from "../lib/tick";
 import { usePenaltyText, useStore } from "../store";
@@ -19,7 +19,7 @@ export { useReactionLabel } from "./reactions";
 
 export function NetPenaltyLayer() {
   const { pens, dismissPen, me, nameOf, room, act, drank } = useRoom();
-  const { ui, tr } = useStore();
+  const { ui, tr, lang } = useStore();
   const custom = usePenaltyText().isCustom;
   const pen = pens[0] ?? null;
   const [called, setCalled] = useState<string | null>(null);
@@ -68,9 +68,11 @@ export function NetPenaltyLayer() {
   const cup = pen.kind === "full" && room.game?.id === "rogue" && room.game.house?.K === "cup";
   const figure = colors ? <Drinkers colors={pen.who.map((id) => colors[id] ?? 0)} mood={custom || pen.say ? "wow" : cup ? "cup" : "drink"} hats={room.playing === "superlatives" ? pen.who.map((id) => room.seats.find((s) => s.id === id)?.h) : undefined} /> : undefined;
 
-  const names = everyone ? (
+  // (最佳称号: whoever proves it has the whole table drink, and a dozen names would push the buttons off a small phone)
+  const but = room.playing === "superlatives" && !everyone ? allBut(call.who, playersOf(room.seats).map((s) => s.name), lang === "zh") : null;
+  const names = everyone || but ? (
     <span className="stamp-name-list">
-      <span>{custom ? ui("everyone") : ui("everyoneDrinks")}</span>
+      <span>{but ?? (custom ? ui("everyone") : ui("everyoneDrinks"))}</span>
       {drankIds.length > 0 && <span className="stamp-drank-count tabular">{`${drankIds.length}/${pen.who.length} ${doneMark}`}</span>}
     </span>
   ) : (

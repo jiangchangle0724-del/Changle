@@ -143,6 +143,22 @@
   right: calc(var(--beside) + var(--face) * -0.2);
   bottom: calc(var(--beside) * 0.3 - 9px);
 }
+/* 谁干的: a paper bag over their head, drawn in the same place as they are (docs/ART.md) */
+.pd-one-bag {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  --own: calc(var(--i) * -0.77s);
+}
+.pd-one-face:not(.is-guest) > .pd-one-bag {
+  inset: -42% -40% -16%;
+}
+.pd-one-face > :is(.guest, .avatar, .mini) {
+  transition: opacity 0s linear 0.12s;
+}
+.pd-one.is-bagged .pd-one-face > :is(.guest, .avatar, .mini) {
+  opacity: 0;
+}
 /* sips so far */
 .pd-one-n {
   position: absolute;
