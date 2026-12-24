@@ -34,7 +34,9 @@ test("titles as people write them", () => {
     bbq: ["烤肉", "Backyard BBQ"],
     coffee: ["奶茶", "Coffee chat", "下午茶"],
     meal: ["年夜饭", "聚餐", "Dim sum", "包饺子", "Team lunch"],
-    own: ["开会", "同学聚会", "Barbara's thing", "", "🎉"],
+    call: ["跟爸妈视频", "视频会议", "微信语音", "FaceTime with mum", "Zoom catch-up"],
+    // (a video that's being made is no call)
+    own: ["开会", "同学聚会", "Barbara's thing", "", "🎉", "周六拍视频", "一起剪个视频", "视频号拍摄"],
   };
   for (const [activity, titles] of Object.entries(said)) for (const title of titles) assert.equal(activityOf(title), activity, title);
 });

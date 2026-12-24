@@ -54,17 +54,21 @@ function terms(line: Pick<Txn, "description" | "memo">) {
   return { place: name.join(" "), tokens };
 }
 
-// ("PAY" is the bank's own word for it where a line of money in begins or ends with it, and is no wallet's name)
-const PAY = /^(?:PAY|PAIE)(?: |$)|(?:^|(?<!APPLE|GOOGLE|SAMSUNG|SHOP|AMAZON|BILL) )PAY$/, WITHDRAWN = /(?:^| )(?:WITHDRAWAL|RETRAIT|W D)(?: |$)/;
+/** What an automatic payment is for (core/aft.ts), where a bank sets the English code alone after the name, or one that leaves it open. */
+const CODED: Record<string, string> = { INS: "insurance", MTG: "housing", TAX: "taxes", "RLS LOY": "housing", "LOY RLS": "housing" };
+const WITHDRAWN = /(?:^| )(?:WITHDRAWAL|RETRAIT|W D)(?: |$)/;
 /**
  * A guess from a word in the wording (`guessFor`), and where none says anything, from the bank's own words for the
- * line: money in that it calls "PAY" is pay, and cash from a machine goes on what no statement can say.
+ * line: money in that begins with "PAY" is pay, "COASTBIRD INS" is insurance, and cash from a machine goes on what no
+ * statement can say.
  */
 function hintOf(line: Txn, book: Book): { category: string; by: string } | null {
   const hint = guessFor(line, book), has = (id: string): boolean => book.categories.some((c) => c.id === id);
   if (hint) return hint;
-  if (line.amount > 0) return PAY.test(fold(line.description)) && has("pay") ? { category: "pay", by: "PAY" } : null;
-  const { how, itself } = said(line.description);
+  const words = fold(line.description), { how, itself } = said(line.description);
+  if (line.amount > 0) return /^(?:PAY|PAIE) /.test(words) && has("pay") ? { category: "pay", by: "PAY" } : null;
+  const code = /(?:RLS LOY|LOY RLS|(?<= )(?:INS|MTG|TAX))$/.exec(words)?.[0];
+  if (code && has(CODED[code]!)) return { category: CODED[code]!, by: code };
   return itself && WITHDRAWN.test(fold(how)) && has("other") ? { category: "other", by: howName(how) } : null;
 }
 

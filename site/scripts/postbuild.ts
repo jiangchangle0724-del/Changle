@@ -28,7 +28,7 @@ import { TOOLS, type ToolId } from "../src/tools/ids";
 import { csp } from "./csp";
 import { drawCards } from "./cards";
 import { FOUND, PAGES } from "./found";
-import { collectionGuide, gameGuide, GUIDE_CSS, homeGuide } from "./guide";
+import { collectionGuide, gameGuide, GUIDE_CSS, homeGuide, toolGuide } from "./guide";
 import { type Built, filesOf, openings, withOpening } from "./openings";
 import { openingWish, WISH_LIGHT } from "./openingWish";
 
@@ -182,7 +182,7 @@ const toolIds = Object.keys(TOOLS) as ToolId[];
 const BRIGHT: Record<ToolId, { mark: string; bar: string }> = { currency: { mark: "day", bar: "#fffaf1" }, clock: { mark: "day", bar: "#fffaf1" }, price: { mark: "price", bar: "#fff9ee" } };
 const TOOL_FILES: Record<ToolId, string> = { currency: "Currency", clock: "WorldClock", price: "PricePage" };
 for (const id of toolIds) {
-  inEach(`/tools/${id}`, { title: `${TOOLS[id].zh} ${TOOLS[id].en} · ${NAME}`, description: TOOL_WORDS[id], image: picture(id) ?? picture("default"), bright: BRIGHT[id], head: early("screens", "ToolsTab", TOOL_FILES[id]) }, PAGES[`/tools/${id}`]);
+  inEach(`/tools/${id}`, { title: `${TOOLS[id].zh} ${TOOLS[id].en} · ${NAME}`, description: TOOL_WORDS[id], image: picture(id) ?? picture("default"), bright: BRIGHT[id], head: early("screens", "ToolsTab", TOOL_FILES[id]) }, PAGES[`/tools/${id}`], { guide: (lang) => toolGuide(id, lang) });
 }
 // 两清 · All Square at /split (a ledger's own address, /split/<id>, is this page too, so an invite link's
 // preview in a chat says 两清: public/_redirects; it isn't indexed: public/_headers)

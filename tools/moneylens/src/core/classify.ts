@@ -9,9 +9,11 @@
  *   5. a payment to a credit card, told by the line's own words: on the card, money in that the
  *      card thanks for ("PAYMENT - THANK YOU"); on another account, where the vault holds a card,
  *      money out that names a card and paying it. Not income and not spending (ACC-4);
- *   6. the site's own merchant dictionary (curated by the operator from public information),
+ *   6. what the statement itself says the payment is for: the code of an automatic payment, or its
+ *      description ("PAY/PAY", "Insurance": aft.ts), and money in that says it is pay;
+ *   7. the site's own merchant dictionary (curated by the operator from public information),
  *      the longest matching phrase;
- *   7. a category an AI suggested for it, if the user turned that on.
+ *   8. a category an AI suggested for it, if the user turned that on.
  *
  * A line nothing files can still be guessed at from a word in it that says what kind of place it
  * is ("RESTAURANT", "PHARMACY": `guessFor`). A guess files nothing: it is offered to the person,
@@ -22,6 +24,7 @@
  * the user's own choices and AI suggestions are stored on a transaction. Rules, aliases and
  * suggestions belong to one user and are never shared (ISO-5).
  */
+import { purposeOf } from "./aft";
 import { howName, isKind, said } from "./how";
 import type { Source } from "./model";
 import { fold } from "./text";
@@ -294,6 +297,16 @@ function paysCard(t: Classifiable, hay: string, book: Book): boolean {
   return t.amount < 0 && (book.cards?.size ?? 0) > 0 && CARD_NAMED.test(hay) && CARD_PAYING.test(hay) && !DEBIT_CARD.test(hay);
 }
 
+/** "PAY" is the bank's own word where it ends a line of money in, or what says how that came; not where it is a wallet's name. */
+const PAYS = /(?:^|(?<!(?:^| )(?:APPLE|GOOGLE|SAMSUNG|SHOP|AMAZON|WECHAT|LINE|META|BILL)) )PAY$/;
+/** Is this money in that says it is pay? Whoever it names: a shop pays its own staff, and that is no refund of the shop's. */
+function paid(t: Classifiable, hay: string, book: Book): { category: string; by: string } | null {
+  if (t.amount <= 0) return null;
+  const entry = book.dictionary && longest(book.dictionary, hay, (e) => e.category === "pay");
+  if (entry) return { category: "pay", by: phraseOf(entry.phrase) };
+  return PAYS.test(fold(t.description)) || PAYS.test(fold(said(t.description).how)) ? { category: "pay", by: "PAY" } : null;
+}
+
 export function classify(t: Classifiable, book: Book): Classified {
   const known = idsOf(book.categories);
   const hay = haystack(t);
@@ -313,7 +326,9 @@ export function classify(t: Classifiable, book: Book): Classified {
   }
   if (alias?.category !== undefined && known.has(alias.category)) return { category: alias.category, source: "alias", by: alias.id, ...named };
   if (known.has(CARD_PAYMENT) && paysCard(t, hay, book)) return { category: CARD_PAYMENT, source: "card", ...named };
-  if (entry && known.has(entry.category)) return { category: entry.category, source: "dictionary", by: phraseOf(entry.phrase), ...named };
+  const purpose = purposeOf(t, fold(t.description)) ?? paid(t, hay, book);
+  if (purpose && known.has(purpose.category)) return { ...purpose, source: "kind", ...named };
+  if (entry && known.has(entry.category)) return { category: entry.category, source: merchant ? "dictionary" : "kind", by: phraseOf(entry.phrase), ...named };
 
   if (book.ai && t.suggested && known.has(t.suggested.category)) {
     const confidence = Math.min(1, Math.max(0, Number(t.suggested.confidence) || 0));

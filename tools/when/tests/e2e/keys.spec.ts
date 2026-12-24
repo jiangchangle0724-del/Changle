@@ -116,6 +116,9 @@ for (const [size, covers] of [
     await field(host).fill(["佳佳", "老王", "阿杰", "思思", "大刘", "安妮"].join("\n"));
     await seen(host);
     await shut(host);
+    await manage(host, /^去哪儿/);
+    await seen(host);
+    await shut(host);
 
     const other = await typing(browser, p, size, "佳佳");
     await other.getByRole("button", { name: "我是发起人" }).click();

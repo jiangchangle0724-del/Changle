@@ -15,6 +15,23 @@ const money = (n: number): string => (Math.abs(n) / 100).toFixed(2).replace(/\B(
 const left = (n: number, dollar = ""): string => `${n < 0 ? "-" : ""}${dollar}${money(n)}`;
 const leftOd = (n: number): string => `${money(n)}${n < 0 ? "OD" : ""}`;
 
+/** The ways a PDF can set the same words on the same page: each word by itself, letter by letter, in pieces cut anywhere, a hair off the line, in any order, or twice for what is bold. */
+export const SET = ["word by word", "word by word, the spaces too", "letter by letter", "in pieces", "off the line", "in any order", "twice"] as const;
+export function setAs(page: PdfPage, how: (typeof SET)[number], random: () => number): PdfPage {
+  const runs = page.runs.flatMap((run): PdfRun[] => {
+    const piece = (from: number, to: number): PdfRun => ({ ...run, text: run.text.slice(from, to), x: run.x + width(run.text.slice(0, from), run.h), w: width(run.text.slice(from, to), run.h) });
+    if (how === "in any order") return [run];
+    if (how === "off the line") return [{ ...run, y: run.y + (random() - 0.5) * 1.2 }];
+    if (how === "twice") return [run, { ...run, x: run.x + 0.3 }];
+    const cuts = [0];
+    for (let i = 1; i < run.text.length; i++) if (how === "letter by letter" || (how === "in pieces" ? random() < 0.2 : run.text[i] === " " || run.text[i - 1] === " ")) cuts.push(i);
+    const pieces = cuts.map((from, i) => piece(from, cuts[i + 1] ?? run.text.length));
+    return how === "in pieces" || how === "word by word, the spaces too" ? pieces : pieces.filter((one) => one.text.trim() !== "");
+  });
+  if (how === "in any order") for (let i = runs.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [runs[i], runs[j]] = [runs[j]!, runs[i]!]; }
+  return { ...page, runs };
+}
+
 export type Kind = "pay" | "shop" | "sent" | "bill" | "rent" | "cash" | "fee" | "thanks" | "refund";
 export type Entry = { day: number; kind: Kind; who: string; amount: number; after: number };
 export const month = (opening: number, entries: [day: number, kind: Kind, who: string, amount: number][]): Entry[] => {
@@ -163,9 +180,10 @@ export function namesOverTwo(): PdfPage[] {
 
 /** A card's: payments, interest and charges under headings of their own, a payment as a plain number, a column of categories (which one long name runs up to). */
 export function headed(): PdfPage[] {
-  const X = { date: 50, posted: 90, words: 135, extra: 330, amount: 480 };
+  const long = "HOLLYHOCK ORCHARD #120  NORTH VANCOUVER BC";
+  const X = { date: 50, posted: 90, words: 135, extra: tenth(135 + width(long, 9) + 2), amount: 480 };
   const names = (y: number, extra: string): PdfRun[] => [at("Trans", X.date, y, 7), at("Post", X.posted, y, 7), at("date", X.date, y + 8, 7), at("date", X.posted, y + 8, 7), at("Description", X.words, y + 8, 7), ...(extra ? [at(extra, X.extra, y + 8, 7)] : []), ending("Amount($)", X.amount, y + 8, 7)];
-  const line = (e: Entry, y: number, extra = ""): PdfRun[] => [at(`Dec ${String(e.day).padStart(2, "0")}`, X.date, y), at(`Dec ${String(e.day + 1).padStart(2, "0")}`, X.posted, y), at(e.kind === "thanks" ? "PAYMENT THANK YOU/PAIEMENT MERCI" : e.who === "HOLLYHOCK ORCHARD" ? `${e.who} #120  NORTH VANCOUVER BC` : `${e.who}   VANCOUVER    BC`, X.words, y), ...(extra ? [at(extra, X.extra, y)] : []), ending(`${e.kind === "refund" ? "-" : ""}${money(e.amount)}`, X.amount, y)];
+  const line = (e: Entry, y: number, extra = ""): PdfRun[] => [at(`Dec ${String(e.day).padStart(2, "0")}`, X.date, y), at(`Dec ${String(e.day + 1).padStart(2, "0")}`, X.posted, y), at(e.kind === "thanks" ? "PAYMENT THANK YOU/PAIEMENT MERCI" : e.who === "HOLLYHOCK ORCHARD" ? long : `${e.who}   VANCOUVER    BC`, X.words, y), ...(extra ? [at(extra, X.extra, y)] : []), ending(`${e.kind === "refund" ? "-" : ""}${money(e.amount)}`, X.amount, y)];
   const one = [at("Invented Visa Card", 50, 40, 14), at("Account number", 330, 60), at("4502 XXXX XXXX 8739", 420, 60), at("Statement Date", 330, 76), at("December 23, 2026", 330, 88), at("Previous balance", 50, 110), ending("$359.12", 300, 110), at("Payments", 50, 122), ending("- $200.00", 300, 122), at("Total balance", 50, 134), ending(`= ${DUE}`, 300, 134)];
   const two = [at("Transactions from November 24 to December 23, 2026", 50, 40), at("Your payments", 50, 60, 12), ...names(74, ""), ...line(CARD[2]!, 96), at("Total payments", 50, 110), ending("$200.00", X.amount, 110), at("Your new charges and credits", 50, 140, 12), ...names(154, "Spend Categories"), at("Card number 4502 XXXX XXXX 8739", 50, 176)];
   CARD.filter((e) => e.kind !== "thanks").forEach((e, i) => two.push(...line(e, 190 + i * 12, "Retail and Grocery")));

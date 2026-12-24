@@ -47,8 +47,11 @@ const WORDS: readonly (readonly [Exclude<Activity, "own">, RegExp])[] = [
   ["call", /视频|通话|语音|打电话|电话会|网聊|连线|连麦|\b(?:(?:video|phone|group|family|catch[\s-]?up)\s?(?:call|chat)|call\s(?:mom|mum|dad|home|grandma|grandpa)|face\s?time|zoom|skype|google\s?meet)\b/i],
 ];
 
+/** A video that is made or watched is no call: whoever goes out filming isn't asked where everybody is (no lookbehind: an older iPhone can't read one). */
+const FILMED = /(?:拍|录|剪|看|刷|做|发|短)(?:个|点|条|些|几条)?视频|视频(?:拍摄|剪辑|制作|素材|号|会员)/;
+
 /** What a title is about; "own" when it says nothing this knows. */
 export function activityOf(title: string): Activity {
-  for (const [activity, words] of WORDS) if (words.test(title)) return activity;
+  for (const [activity, words] of WORDS) if (words.test(title)) return activity === "call" && FILMED.test(title) ? "own" : activity;
   return "own";
 }

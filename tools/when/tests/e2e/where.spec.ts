@@ -196,7 +196,12 @@ test("a call with a name of its own is a call still; words that say so bring the
   await expect(front(page)).toHaveAccessibleName("视频聊天");
   await expect(line(page)).toContainText("大家都在哪？");
   await expect(sheet(page)).toHaveCount(0);
+  // (going out to film something is no call)
+  await title(page).fill("周六去拍视频");
+  await expect(front(page)).toHaveAccessibleName("自己写");
+  await expect(line(page)).toHaveCount(0);
   await title(page).fill("周六跟爸妈吃饭");
+  await expect(front(page)).toHaveAccessibleName("吃顿饭");
   await expect(line(page)).toHaveCount(0);
   // the cities picked for it, whatever it's called
   await dish(page, "视频聊天").click();
