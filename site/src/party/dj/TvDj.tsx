@@ -499,6 +499,7 @@ export default function TvDj({ v }: { v: DjView }) {
           tap={(on) => g("tap", { on })}
           len={(id, s) => g("len", { id, s })}
           place={(id, at, was) => g("place", { id, at, was })}
+          hand={(on) => g(on ? "play" : "pause")}
           stopped={booth.stopped}
           low={counting}
         />
@@ -508,6 +509,8 @@ export default function TvDj({ v }: { v: DjView }) {
       {/* a video a phone sent, with its picture */}
       {live && v.deck && <PhoneVideo v={v} crate={booth.crate} speaker={speaker} now={now} muted={mutedFilm} onMute={setMutedFilm} low={counting} done={(id) => g("songdone", { id })} len={(id, s) => g("len", { id, s })} />}
       {live && v.deck && v.phase !== "end" && covered && <OverVideo v={v} code={code} zh={zh} nameOf={nameOf} />}
+      {/* (YouTube's page has the mouse all over the screen: at its top edge this page has it, for the buttons up there) */}
+      {covered && <div className="tvx-reach" aria-hidden="true" />}
       {/* 甩表情 and 全场沸腾 (Dec 21) */}
       {v.phase !== "end" && <TossLayer v={v} zh={zh} nameOf={nameOf} fires={fires} light={light} covered={covered} onBoil={onBoil} />}
       {/* 弹幕 from the phones, across everything (the video too) */}
@@ -546,7 +549,15 @@ export default function TvDj({ v }: { v: DjView }) {
       {/* the big screen's own 点歌 (the shared phone), and a phone held upright asked to turn sideways */}
       <SharedPhone v={v} shown={tools} />
       {live && booth.stopped && (
-        <button type="button" className="dj-wake" onClick={() => booth.wake()}>
+        <button
+          type="button"
+          className="dj-wake"
+          onClick={() => {
+            booth.wake();
+            // (the video stopped with the sound, and the room with it)
+            if (v.deck?.paused) g("play");
+          }}
+        >
           <Play size={30} strokeWidth={2.6} />
           {zh ? "声音停了，点一下接着放" : "The sound stopped. Tap to carry on"}
         </button>
