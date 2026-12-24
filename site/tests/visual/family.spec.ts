@@ -3,7 +3,7 @@ import { FRAMES } from '../../src/games/rules/frames';
 import { expect, players, test } from './fixtures';
 
 const allAges = [
-  'dance', 'dj', 'drama', 'draw', 'euchre', 'freeze', 'hangon', 'hide', 'limbo',
+  'crack', 'dance', 'dj', 'drama', 'draw', 'euchre', 'freeze', 'hangon', 'hide', 'limbo',
   'orderup', 'postit', 'prompts', 'spill', 'straightface', 'superlatives', 'trip', 'tune', 'undercover',
 ];
 const board = GAMES.filter(g => g.ready && !g.hidden);

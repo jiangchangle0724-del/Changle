@@ -105,6 +105,16 @@ export const HOW: Record<GameId, { how: T; custom?: T; family?: T }> = {
       "Everyone's phone is a bowl of soup, full to the brim and flat on the palm. When the music is slow, one jolt spills it. When it speeds up you can move fast and go for other people's hands. The last full bowl wins, best of three. With one phone, pass it round the table: if the music stops on you or it spills on you, take the penalty.",
     ),
   },
+  crack: {
+    how: t(
+      "两个人并排对着手机坐好，其他人照着屏幕上的提示逗他们，谁先笑谁喝一口，手机的前置摄像头当裁判。一轮 45 秒，都没笑就对视 15 秒。赢的人守擂，连守三次封石头脸。也能一个人坐镜头前，全场轮流来逗。每人有手机就开一桌，各看各的，最后一个没笑的赢。画面只在手机里看，不上传。",
+      "Two people sit side by side facing the phone while everyone else does whatever the screen says to make them laugh. First to crack takes a sip, and the front camera is the judge. A round is 45 seconds, then 15 of staring at each other. The winner keeps the chair, and three in a row makes a Stone Face. Or put one person in the chair against the whole room. With a phone each, every phone watches its owner and the last straight face wins. The picture never leaves the phone.",
+    ),
+    custom: t(
+      "两个人并排对着手机坐好，其他人照着屏幕上的提示逗他们，谁先笑谁受罚，手机的前置摄像头当裁判。一轮 45 秒，都没笑就对视 15 秒。赢的人守擂，连守三次封石头脸。也能一个人坐镜头前，全场轮流来逗。每人有手机就开一桌，各看各的，最后一个没笑的赢。画面只在手机里看，不上传。",
+      "Two people sit side by side facing the phone while everyone else does whatever the screen says to make them laugh. First to crack takes the penalty, and the front camera is the judge. A round is 45 seconds, then 15 of staring at each other. The winner keeps the chair, and three in a row makes a Stone Face. Or put one person in the chair against the whole room. With a phone each, every phone watches its owner and the last straight face wins. The picture never leaves the phone.",
+    ),
+  },
   straightface: {
     how: t(
       "每轮一个裁判、一个冷门词。每人一本词典，只有老实人那本印了释义，拿到空白的就现编。大家轮流一本正经地解释，裁判追问，把问号贴给最可疑的人，最后指认老实人。被指认的人得分，不管是不是老实人；指对了裁判也得分。裁判看走眼喝一口，骗到裁判的人指定一个人喝。一个人也能玩：三个人都说知道，你来当裁判，每天五个词。",
