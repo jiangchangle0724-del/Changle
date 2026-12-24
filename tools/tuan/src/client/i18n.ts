@@ -785,7 +785,7 @@ const STRINGS = {
   pushOnMine: { zh: "开好了：每一单有变化，手机锁着也会通知你，以后下的单也是。", en: "Done: you'll hear as each order moves, even with the phone locked, and of orders you place later too." },
   meNotify: { zh: "订单通知", en: "Order alerts" },
   meNotifyLine: { zh: "订单有变化时，手机锁着也通知你", en: "Hear when an order moves, phone locked or not" },
-  pushOnMerchant: { zh: "开好了：来了新订单，手机锁着也会通知你。", en: "Done: you'll hear of new orders, even with the phone locked." },
+  pushOnMerchant: { zh: "开好了：来了新订单，手机锁着也会通知你。每天早上 8 点，再说一声今天要做什么。", en: "Done: you'll hear of new orders, even with the phone locked, and at 8 each morning what's due that day." },
   pushOnOpens: { zh: "好了：一开团就通知你，手机锁着也会。", en: "Done: you'll hear the moment it opens, even with the phone locked." },
   promoTitle: { zh: "店券和邀请奖励通知", en: "Coupon and referral alerts" },
   promoLabel: { zh: "这家店的优惠", en: "This shop's offers" },

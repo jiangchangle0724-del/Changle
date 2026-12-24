@@ -118,24 +118,43 @@ test("今天 asks a merchant for the bell, once: taught on an iPhone in Safari a
   await app.addInitScript(() => {
     const sub = { options: { applicationServerKey: new Uint8Array([1]).buffer }, toJSON: () => ({ endpoint: "https://push.test/t116", keys: { auth: "a", p256dh: "b" } }) };
     const registration = { pushManager: { getSubscription: async () => sub } };
-    let permission = "default";
+    // (said yes to once, a phone doesn't forget it with the page)
+    let permission = localStorage.getItem("test.may") ?? "default";
     Object.defineProperty(navigator, "standalone", { value: true });
     Object.defineProperty(navigator, "serviceWorker", { value: { ready: Promise.resolve(registration), getRegistration: async () => registration, register: async () => registration } });
-    Object.defineProperty(window, "Notification", { value: { get permission() { return permission; }, requestPermission: async () => (permission = "granted") } });
+    Object.defineProperty(window, "Notification", { value: { get permission() { return permission; }, requestPermission: async () => (localStorage.setItem("test.may", "granted"), (permission = "granted")) } });
     Object.defineProperty(window, "PushManager", { value: {} });
   });
   await app.route("**/api/push", (route) => route.fulfill({ json: { key: "AQ" } }));
   const told: unknown[] = [];
   await app.route("**/api/my/push", (route) => {
-    told.push(route.request().postDataJSON().do);
+    const { do: what, morning } = route.request().postDataJSON() as { do: string; morning: boolean };
+    told.push(`${what}${morning ? ", mornings too" : ""}`);
     return route.fulfill({ json: { on: true } });
   });
   await app.goto(today);
   await expect(card(app).locator("h2")).toHaveText("还差一步：打开通知");
   await fits(app, "the one step left");
   await card(app).getByRole("button", { name: "打开" }).click();
-  await expect(app.locator(".toast")).toHaveText("开好了：来了新订单，手机锁着也会通知你。");
+  await expect(app.locator(".toast")).toHaveText("开好了：来了新订单，手机锁着也会通知你。每天早上 8 点，再说一声今天要做什么。");
   await expect(card(app)).toHaveCount(0);
-  expect(told).toEqual(["on"]);
+  expect(told).toEqual(["on, mornings too"]);
   await still(app);
+
+  // 早上一条 (T119): under 店铺, theirs to turn off by itself, and on again
+  await app.goto("/tuan/my/shop");
+  const early = app.getByRole("button", { name: "早上说一声" });
+  await expect(early).toHaveAttribute("aria-pressed", "true");
+  await early.click();
+  await expect(app.locator(".toast")).toHaveText("好，早上不说了。");
+  await expect(early).toHaveAttribute("aria-pressed", "false");
+  await fits(app, "the phone's own part of 店铺");
+  await app.reload();
+  await expect(early).toHaveAttribute("aria-pressed", "false");
+  await early.click();
+  await expect(early).toHaveAttribute("aria-pressed", "true");
+  expect(told).toEqual(["on, mornings too", "on", "on, mornings too"]);
+  // (the alerts off, there's no morning word to choose)
+  await app.getByRole("button", { name: "锁屏通知" }).click();
+  await expect(early).toHaveCount(0);
 });

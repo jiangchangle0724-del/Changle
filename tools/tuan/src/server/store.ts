@@ -1919,7 +1919,7 @@ function storedRights(value: unknown): readonly Right[] {
   }
 }
 
-function membership(row: Row): { role: MemberRole; rights: readonly Right[] } {
+export function membership(row: Row): { role: MemberRole; rights: readonly Right[] } {
   return row.role === "full" ? { role: "full", rights: RIGHTS } : { role: "helper", rights: storedRights(row.rights) };
 }
 

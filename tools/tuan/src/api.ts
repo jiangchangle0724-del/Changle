@@ -1492,6 +1492,8 @@ export interface PushKey {
 /** A phone asks to be told, or not any more: of a merchant's new orders (POST /tuan/api/my/push), of an order's moves (POST /tuan/api/orders/<code>/push). */
 export interface PushInput {
   do: "on" | "off";
+  /** 早上一条 (T119), for a merchant's phone: whether it hears each morning what's due too; left out: as it was */
+  morning?: boolean;
   /** as the browser gives it (PushSubscription.toJSON()) */
   sub: { endpoint: string; keys: { p256dh: string; auth: string } };
   lang: "zh" | "en";

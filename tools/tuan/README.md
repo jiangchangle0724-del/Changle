@@ -1865,6 +1865,12 @@ above). Not in WeChat, where it says how to get out.
   orders, bookings and things to make that wait for this merchant's word, at all their shops: said by its pages each
   time they've counted (`src/client/waiting.ts`), and one more by the service worker for each push that brings one while
   no page is open (a message's `w`). Only where the phone has a place for it, which an iPhone does once it may notify.
+- **早上一条** (T119, `src/engine/morning.ts`, `src/server/morning.ts`, `0085_morning.sql`): a phone that hears of new orders
+  hears once a day, from eight in the morning, what's due that day at the shops its owner works for: how much there is to
+  hand over (orders with a time today, deliveries whose goods are in, 定制), bookings and the first of them, group buys
+  that close, and what waits to be confirmed; numbers and times, nobody's name. A day with nothing in it says nothing.
+  The timer takes six accounts a run between eight and ten, all their shops in one go. On with the alerts, and theirs to
+  turn off by itself under 店铺 (`push_subs.morning`, for that phone alone).
 - **On the phone** (`ui/push.tsx`): turned on from a tap (the phone's permission first, straight from
   the tap: Safari asks only then), the subscription made with the Worker's key (made again if it was
   made with another), the Worker told; what it asked for is kept on the phone (`tuan.push`) and

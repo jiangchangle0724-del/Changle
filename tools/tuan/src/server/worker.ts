@@ -149,7 +149,7 @@ import { contactHint, type AiItem, type AiXhs } from "../api";
 import { copiesOf, customPhotoKey, mediumFits, photoId, photoKey, issuePhotoKey, readCapped, serveIssuePhoto, servePhoto, servePrivate, MEDIUM_MAX, type PhotoType } from "./photos";
 import { serveMedia } from "./media";
 import { flush, notify, notifyReviews } from "./notify";
-import { actPass, askReviews, askVisits, dropSub, keepGoodSub, keepOpenSub, keepShopSub, keepSub, pushKeys, readActPass, remindBack, remindOpens, remindSlots, sendPushes, tellGifts, subsOf, tellKeepers, tellShopKeepers, testHostOf, announceArrival, tellArrived, REVIEW_PHONES_PER_RUN, type PushKind } from "./push";
+import { actPass, askReviews, askVisits, dropSub, keepGoodSub, keepOpenSub, keepShopSub, keepSub, pushKeys, readActPass, remindBack, remindOpens, remindSlots, sendPushes, tellGifts, subsOf, tellKeepers, tellMornings, tellShopKeepers, testHostOf, announceArrival, tellArrived, REVIEW_PHONES_PER_RUN, type PushKind } from "./push";
 import { clearDemoVisits, freshenDemos } from "./demo";
 import { clearDemoBookings, newestOf, takenAtShops, bookingByCode, bookingByKey, bookingsBetween, bookingsByCodes, bookingsSoon, boardsToday, broughtOf, changeBooking, countsOf, floorHoursOf, floorRowsOf, heldOf, insertBooking, lastStay, markBookingsTold, pastOf, ownPlanOf, planOf, savePlan, stayOf, toComeOf, type BoardToday } from "./bookings";
 import { addNote, changeCustom, clearDemoCustoms, customByCode, customByKey, customPlanOf, customsBring, customsByCodes, customShops, customsOf, customsToBring, customDaysOf, customGoodsOf, customSums, insertCustom, insertWritten, keepCustomPhoto, notesOf, openAtShop, openOf, customPhotosOf, ownCustomPlanOf, saveCustomPlan, sawCustom, shopPhotos, takenDays, theirPhotos, THE_THING, type KeptCustom } from "./customs";
@@ -1930,7 +1930,7 @@ async function pushSwitch(req: Request, env: Env, kind: PushKind, ref: string, n
   const input = await body(req, PUSH_BODY_MAX);
   const sub = readSub(input?.sub, testHostOf(env));
   if (!input || (input.do !== "on" && input.do !== "off") || !sub) return refuse("bad");
-  if (input.do === "on") await keepSub(env.DB, kind, ref, sub, readLang(input.lang), now);
+  if (input.do === "on") await keepSub(env.DB, kind, ref, sub, readLang(input.lang), now, kind === "merchant" && typeof input.morning === "boolean" ? input.morning : undefined);
   else await dropSub(env.DB, kind, ref, sub.endpoint);
   return json({ on: input.do === "on" } satisfies PushState);
 }
@@ -4736,6 +4736,8 @@ export default {
       const opened = await remindOpens(env, Date.now()).catch((e) => (console.error("tuan opens", e), 0));
       // Arrival retries share this tick's push budget with booked slots and openings.
       const arrivals = await tellArrived(env, Date.now(), undefined, PUSH_SENDS_MAX - slots - opened).catch((e) => (console.error("tuan arrivals", e), PUSH_SENDS_MAX));
+      // 早上一条 (T119): from eight, what's due today; a run that has told many others leaves it to the next
+      if (slots + opened + arrivals <= 10) await tellMornings(env, Date.now()).catch((e) => console.error("tuan mornings", e));
       // 商家的话 (T82): what shops wrote and nobody has put into the other language yet, two shops a run
       if (!slots && !opened && !arrivals) await sayDue(env, Date.now(), 2).catch((e) => console.error("tuan words", e));
       // 收藏提醒 and 上新提醒: the goods and the shops phones kept, a few each run, by day only (what

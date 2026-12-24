@@ -9,6 +9,7 @@ import type { Issue } from "./issue";
 import { visitKind } from "./review";
 import type { Waiter } from "./line";
 import type { TableWant } from "./table";
+import { toHand, type Morning } from "./morning";
 import { amountChanged } from "./summary";
 import { dollars } from "./money";
 import type { Sale } from "./sale";
@@ -256,6 +257,27 @@ export function shopTableMessage(lang: PushLang, slug: string, plan: BookingPlan
 export function backMessage(lang: PushLang, shop: { slug: string; name: string }): PushMessage {
   const zh = lang === "zh";
   return { t: zh ? "明天恢复营业" : "You're open again tomorrow", b: `${shop.name} · ${zh ? "想多休几天，点开改" : "Tap to take more days off"}`, u: `/tuan/my?shop=${shop.slug}`, g: `away-${shop.slug}` };
+}
+
+/** 早上一条 (T119): what's due today, in one line: how much there is to hand over, or what else the day holds, then what it's made of. Nobody's name. */
+export function morningMessage(lang: PushLang, day: Morning): PushMessage {
+  const zh = lang === "zh";
+  const hand = toHand(day);
+  const s = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+  const from = (at: number | null) => (at === null ? "" : zh ? `，${clockOf(at)} 起` : ` from ${clockOf(at)}`);
+  const t = hand ? (zh ? `今天要交 ${hand} 单` : `${hand} to hand over today`)
+    : day.booked ? (zh ? `今天有 ${day.booked} 个预约` : `${s(day.booked, "booking")} today`)
+    : day.closing ? (zh ? `今天有 ${day.closing} 个团截单` : `${s(day.closing, "group buy")} close${day.closing === 1 ? "s" : ""} today`)
+    : zh ? `有 ${day.waiting} 单等你确认` : `${day.waiting} waiting for your word`;
+  const parts = [
+    day.pick > 0 && (zh ? `${day.pick} 单来取${from(day.pickAt)}` : `${s(day.pick, "pickup")}${from(day.pickAt)}`),
+    day.bring > 0 && (zh ? `${day.bring} 单要送` : s(day.bring, "delivery", "deliveries")),
+    day.made > 0 && (zh ? `${day.made} 个定制` : `${day.made} made to order`),
+    day.booked > 0 && (hand ? (zh ? `${day.booked} 个预约${from(day.bookedAt)}` : `${s(day.booked, "booking")}${from(day.bookedAt)}`) : zh ? `第一个 ${clockOf(day.bookedAt ?? 0)}` : `The first at ${clockOf(day.bookedAt ?? 0)}`),
+    day.closes && (day.closing > 1 && (hand || day.booked) ? (zh ? `${day.closing} 个团截单` : `${day.closing} group buys close`) : zh ? `${day.closes.title} ${clockOf(day.closes.at)} 截单` : `${day.closes.title} closes at ${clockOf(day.closes.at)}`),
+    day.waiting > 0 && (hand || day.booked || day.closing ? (zh ? `${day.waiting} 单等你确认` : `${day.waiting} to confirm`) : zh ? "点开看看" : "Tap to have a look"),
+  ];
+  return { t, b: parts.filter(Boolean).join(" · "), u: "/tuan/my", g: "morning" };
 }
 
 /** …and whoever took a number hears that they're next, and that it's their turn: said at once, whatever the hour. */
