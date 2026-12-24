@@ -288,6 +288,27 @@ describe("去哪吃, a meal by an event (src/view/eat.ts)", () => {
     expect(meals(D, "2026-12-30", { allDay: true, start: D, end: "2026-12-30" })).toEqual(["after 18:30"]);
   });
 
+  it("once it shuts, when that's before dinner; a show's run gives its shows' hour, not when it shuts", () => {
+    expect(meals("2026-12-01T10:00", "2027-01-10T17:00")).toEqual(["after 17:30"]);
+    expect(meals(`${D}T10:00`, `${D}T16:00`)).toEqual(["after 16:30"]);
+    // a fair from Monday evening to Wednesday afternoon: only Wednesday ends then
+    expect(meals("2026-12-21T17:00", `${D}T15:00`)).toEqual(["after 15:30"]);
+    expect(meals("2026-12-21T17:00", "2026-12-24T15:00")).toEqual(["after 18:30"]);
+    expect(meals("2026-12-22T14:00", "2026-12-24T14:00")).toEqual(["after 18:30"]);
+  });
+
+  it("a night out that opens at five: dinner first, and nothing by last night's party", () => {
+    expect(meals(`${D}T17:00`, "2026-12-24T02:00")).toEqual(["before 18:30"]);
+    expect(meals("2026-11-08T17:45", "2026-12-31T21:15")).toEqual(["before 18:30"]);
+    expect(meals("2026-12-22T21:00", `${D}T03:00`)).toEqual([]);
+  });
+
+  it("none by a dinner whatever its kind, by its own name in either language", () => {
+    for (const title of ["New Years Eve Banquet", "Glitz and Glamour Dinner and Dance Party", "New Year's Eve Three Course Menu", "Breakfast with Santa", "跨年晚宴"]) expect(meals(`${D}T19:00`, `${D}T21:00`, { title, category: "festivals" })).toEqual([]);
+    expect(meals(`${D}T19:00`, `${D}T21:00`, { title: "New Year's Eve Gala" })).toEqual(["before 17:30", "after 21:30"]);
+    expect(meals(`${D}T19:00`, `${D}T21:00`, { title: "New Year's Eve Gala", titleZh: "跨年晚宴" })).toEqual(["before 17:30", "after 21:30"]);
+  });
+
   it("none by a meal, a night called off, or once its hour has gone by", () => {
     expect(meals(`${D}T18:30`, `${D}T21:00`, { category: "food" })).toEqual([]);
     expect(meals(`${D}T18:30`, `${D}T21:00`, { status: "cancelled" })).toEqual([]);

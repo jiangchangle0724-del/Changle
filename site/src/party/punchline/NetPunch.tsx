@@ -15,7 +15,7 @@ import { Button } from "../../ui/Button";
 import { prop } from "../../ui/props";
 import { Sheet } from "../../ui/Sheet";
 import { useWakeLock } from "../sensors";
-import { useGloss, useMayGloss } from "./gloss";
+import { mayGloss, useGloss } from "./gloss";
 import { HowForm, saysHow } from "./HowForm";
 import { Keepsake } from "./Keepsake";
 import { Chat, isHalf, Sent, useIdeas, type Draft } from "./parts";
@@ -60,12 +60,16 @@ export function NetPunch({ v, onLeave }: { v: PunchView; onLeave: () => void }) 
     [g],
   );
 
-  // the answers in the other language: a member's phone has them put into it, once they are up, for the whole table
-  const may = useMayGloss() && v.how?.gloss !== false && !v.how?.say;
+  // the answers in the other language: one phone has them put into it, once they are up, for the whole table
+  const may = mayGloss() && v.how?.gloss !== false && !v.how?.say;
   const nobody = v.glosser !== undefined && v.glosser !== me && !room?.seats.some((s) => s.id === v.glosser && s.on);
+  const place = Math.max(0, (room?.seats ?? []).filter((s) => s.on).findIndex((s) => s.id === me));
   useEffect(() => {
-    if (may && nobody) g("gloss", { lines: [] });
-  }, [may, nobody, g]);
+    if (!may || !nobody) return;
+    // (any phone can: the first at the table says so at once, the next only if nobody has by then)
+    const t = window.setTimeout(() => g("gloss", { lines: [] }), place * 400);
+    return () => window.clearTimeout(t);
+  }, [may, nobody, place, g]);
   useGloss(
     may && v.glosser === me,
     m && m.turn === undefined ? m.answers.flatMap((a) => (a.gloss ? [] : [{ text: a.text, ask: m.prompt }])) : [],
@@ -240,7 +244,7 @@ function Foot({ v, who, chatting, onDie }: { v: PunchView; who: Who; chatting: b
   const early = !!v.how && v.round === 1 && (v.phase === "write" || (v.how.say && v.phase === "present" && m?.n === 1));
   return (
     <div className={`pn-foot ${chatting ? "is-low" : ""} ${early ? "is-early" : ""}`}>
-      {early && <HowLine how={v.how!} glossed={!!v.glosser} />}
+      {early && <HowLine how={v.how!} />}
       {/* (nobody starts the show over their own half-written answer: that waits till the host's are in) */}
       {!(early && chatting) && (
         <HostRow>
@@ -252,7 +256,7 @@ function Foot({ v, who, chatting, onDie }: { v: PunchView; who: Who; chatting: b
 }
 
 /** The host's: how the table plays it, on one line, and the sheet to change it. Everybody starts over with the change. */
-function HowLine({ how, glossed }: { how: How; glossed: boolean }) {
+function HowLine({ how }: { how: How }) {
   const { g } = useRoom();
   const { lang } = useStore();
   const zh = lang === "zh";
@@ -297,7 +301,7 @@ function HowLine({ how, glossed }: { how: How; glossed: boolean }) {
           </Button>
         }
       >
-        <HowForm net glossed={glossed} how={mine} onChange={(c) => setMine((x) => ({ ...x, ...c }))} />
+        <HowForm net how={mine} onChange={(c) => setMine((x) => ({ ...x, ...c }))} />
       </Sheet>
     </>
   );

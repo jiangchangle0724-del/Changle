@@ -23,10 +23,13 @@ import { ONLINE_GAMES, timesOf, type Action, type GameView, type PenaltyEvent, t
 import { POT_MAX, potStep } from "../src/shared/engine/games/dice";
 import { PARTY_KINDS, POSE_DEEPEST, TILT_SIDES, atFloor, barAngleAt, kindFor, limboAngle, steadyMs } from "../src/shared/engine/games/limbo";
 import { BETWEEN_MS, CHECK_MS, CROWN_MS, SLOW_GRACE_MS } from "../src/shared/engine/games/freeze";
-import { FREEZE_SONGS, planRound, POSE_COUNT, songBpm, tricksOn } from "../src/shared/engine/games/freezeRound";
+import { drawSong, FREEZE_SONGS, inSeason, musicOk, olden, planRound, POSE_COUNT, sectionOf, songAfter, songBpm, SONG_KINDS, tricksOn } from "../src/shared/engine/games/freezeRound";
 import { POSES } from "../src/party/freeze/poses";
 import { freezeJudge, slowJudge } from "../src/party/freeze/motion";
 import { slowGrid, slowSteps, styleOf } from "../src/party/freeze/groove";
+import { SONG_FILES } from "../src/party/freeze/songFiles";
+import { MUSIC_KINDS, musicSays, songName, songsOf } from "../src/party/freeze/songs";
+import { clickIn, heardBy } from "../src/party/freeze/tape";
 import { beatAt, partAt } from "../src/party/freeze/club/time";
 import { floorOf, floorsFor, rowsOf } from "../src/party/freeze/club/layout";
 import { bonesOf, crownRig, LEG, rigOf, seedOf, type Limb } from "../src/party/freeze/club/statue";
@@ -3929,7 +3932,7 @@ test("punchline: the host chooses how the table plays it, until the first prompt
   seed = seedWas;
 });
 
-test("punchline: the other language under the answers, brought by one member's phone for the whole table", () => {
+test("punchline: the other language under the answers, brought by one phone for the whole table", () => {
   // (the prompts are dealt from the shared random sequence: put it back, or every prompt added here deals the later games other cards)
   const seedWas = seed;
   type PV = V<"punchline">;
@@ -4000,7 +4003,7 @@ test("punchline: the other language under the answers, brought by one member's p
   lines("p3", [stock.zh, "something else"], [typed, "T in the other language"]);
   ok(under()[stock.zh] === stock.en && under()[typed] === "T in the other language", "then both");
   s.glosser = null;
-  ok(v().match!.answers.every((x) => x.gloss === undefined), "without a member's phone none has: it would give the stock ones away");
+  ok(v().match!.answers.every((x) => x.gloss === undefined), "without a phone that brings them none has: it would give the stock ones away");
   t.g("p2", "gloss", { lines: "no" });
   ok(v().glosser === "p2", "(a phone with nothing to say yet is still one that can)");
 
@@ -4429,11 +4432,18 @@ test("freeze: round 1 is only dance and freeze; then one new trick a round, then
   const all = { poses: true, slowmo: true, fakes: true };
   let seed = 7;
   const int = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
-  let was = { song: null as string | null, pose: -1 };
+  const day = new Date(2027, 4, 1);
+  let was = { pose: -1 };
+  let song = drawSong("mix", [], day, int);
+  const heard: string[] = [];
   let slows = 0;
   let fakes = 0;
-  for (let r = 1; r <= 80; r++) {
-    const p = planRound(r, all, was, int);
+  for (let r = 1; r <= 240; r++) {
+    const p = planRound(r, all, was, int, song);
+    ok(p.song === song, "the song that was lined up");
+    heard.push(song);
+    song = songAfter(r, song, "mix", heard, day, int);
+    ok((r % 2 === 1) === (song === p.song), "two rounds to a song");
     const beat = 60000 / songBpm(p.song);
     if (r === 1) ok(p.pose === -1 && !p.slowAt && !p.fakeAt && p.fresh === null, "round 1: nothing but the music and the stop");
     ok(p.fresh === ([null, "pose", "slow", "fake"][r - 1] ?? null), `round ${r} brings ${p.fresh ?? "nothing new"}`);
@@ -4454,18 +4464,76 @@ test("freeze: round 1 is only dance and freeze; then one new trick a round, then
     }
     ok(p.stop >= 6500 && p.stop < 32000, `a dance of a fair length (${p.stop})`);
     ok(p.hold >= 3600 && p.hold <= 6200, "the hold");
-    was = { song: p.song, pose: p.pose };
+    was = { pose: p.pose };
   }
-  ok(slows > 15 && fakes > 15, `both keep coming back (${slows} slow, ${fakes} fake of 80)`);
-  ok(planRound(9, all, was, int).hold > planRound(2, all, was, int).hold, "a longer hold as the game goes on");
-  ok(planRound(5, all, was, int, "fiesta").song === "fiesta", "the song someone chose");
+  ok(slows > 45 && fakes > 45, `both keep coming back (${slows} slow, ${fakes} fake of 240)`);
+  ok(planRound(9, all, was, int, "neon").hold > planRound(2, all, was, int, "neon").hold, "a longer hold as the game goes on");
   // whichever are switched on come in order, with no empty round between
   ok(tricksOn({ poses: false, slowmo: true, fakes: true }).join() === "slow,fake", "the ones that are on");
-  ok(planRound(2, { poses: false, slowmo: false, fakes: true }, was, int).fresh === "fake", "with only one on, round 2 brings it");
-  const none = planRound(9, { poses: false, slowmo: false, fakes: false }, was, int);
+  ok(planRound(2, { poses: false, slowmo: false, fakes: true }, was, int, "neon").fresh === "fake", "with only one on, round 2 brings it");
+  const none = planRound(9, { poses: false, slowmo: false, fakes: false }, was, int, "neon");
   ok(none.pose === -1 && !none.slowAt && !none.fakeAt && !none.fresh, "all off: always plain");
-  for (const s of FREEZE_SONGS) ok(styleOf(s.id).bpm === s.bpm && s.old in GROOVES, `the server knows ${s.id}'s tempo, and what an older page plays for it`);
   ok(POSES.length === POSE_COUNT, "the server and the pictograms count the same poses");
+});
+
+test("freeze: the songs: where they come from, and which comes next", () => {
+  let seed = 11;
+  const int = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+  const summer = new Date(2027, 6, 1);
+  for (const s of FREEZE_SONGS) {
+    ok(styleOf(s.id).bpm === s.bpm, `${s.id}: played live, it's at the server's tempo`);
+    const was = olden(s.id);
+    ok(!!FREEZE_SONGS.find((x) => x.id === was.song)?.groove && was.groove in GROOVES && (was.song === s.id || !s.groove), `${s.id}: what an older page plays for it`);
+    ok(!!songName(s.id)?.zh && !!songName(s.id)?.en, `${s.id}: a name in both languages`);
+    // a recording, or one of the nine played live
+    const f = SONG_FILES[s.id];
+    ok(!!f === !s.groove, `${s.id}: ${s.groove ? "live" : "a recording"}`);
+    if (!f) continue;
+    ok(Math.abs(f.secs - (f.bars * 240) / s.bpm) < 0.0005, `${s.id}: the recording's length is its bars at that tempo`);
+    ok(f.starts.length >= 3 && f.starts[0] === 0 && f.starts.every((b, i) => Number.isInteger(b) && b < f.bars && (!i || b > f.starts[i - 1])), `${s.id}: places to start on`);
+    ok(existsSync(new URL(`../public${f.file}`, import.meta.url)), `${s.id}: its file is there`);
+  }
+  ok(new Set(FREEZE_SONGS.map((s) => songName(s.id)!.zh)).size === FREEZE_SONGS.length, "no two called the same");
+
+  // a mix: another kind each time, none back before half of the others have been
+  const heard: string[] = [];
+  for (let i = 0; i < 400; i++) {
+    const id = drawSong("mix", heard, summer, int);
+    const kind = (x: string) => FREEZE_SONGS.find((s) => s.id === x)!.kind;
+    if (i) ok(kind(id) !== kind(heard[i - 1]), "another kind of music");
+    ok(!heard.slice(-10).includes(id), `${id} so soon again`);
+    ok(kind(id) !== "holiday", "no carols in July");
+    heard.push(id);
+  }
+  ok(new Set(heard).size === FREEZE_SONGS.filter((s) => !s.season).length, "everything gets its turn");
+  for (const k of SONG_KINDS) {
+    const own = songsOf(k).map((s) => s.id);
+    const got: string[] = [];
+    for (let i = 0; i < 40; i++) got.push(drawSong(k, got, summer, int));
+    ok(got.every((x, i) => own.includes(x) && x !== got[i - 1]) && new Set(got).size === own.length, `only ${k}, all of it, never the same twice running`);
+    ok(!!MUSIC_KINDS[k].zh && musicSays(k, true) === MUSIC_KINDS[k].zh, "and its name");
+  }
+  ok(drawSong("fiesta", ["fiesta"], summer, int) === "fiesta" && musicSays("fiesta", false) === "Latin", "or one song all night");
+  ok(musicOk("mix") && musicOk("guofeng") && musicOk("swans") && !musicOk("nope") && !musicOk(undefined) && !musicOk({}), "what can be asked for");
+
+  // the holidays' songs come up around their day only
+  const mixes = (d: Date) => new Set(Array.from({ length: 300 }, () => drawSong("mix", [], d, int)));
+  ok(mixes(new Date(2026, 11, 23)).has("jingle") && !mixes(new Date(2026, 11, 28)).has("jingle") && !mixes(new Date(2026, 10, 30)).has("bells"), "carols in December, up to Boxing Day");
+  for (const [d, on] of [[new Date(2026, 11, 26), false], [new Date(2026, 11, 31), true], [new Date(2027, 0, 3), true], [new Date(2027, 0, 10), false], [new Date(2027, 0, 22), true], [new Date(2027, 1, 20), true], [new Date(2027, 1, 21), false], [new Date(2028, 0, 26), true]] as const) ok(inSeason("year", d) === on, `新年好 ${on ? "" : "not "}on ${d.toDateString()}`);
+
+  // where a round starts in it: another section the second time, the same on every phone
+  ok([1, 2, 3, 4, 5].map((r) => sectionOf(r, 3)).join() === "0,1,2,1,0" && [1, 2, 3, 4, 5].map((r) => sectionOf(r, 4)).join() === "0,1,2,3,0" && sectionOf(7, 1) === 0, "its sections in turn");
+  // half speed: as many bars heard as the step grid counts, and a late phone comes in at the right place
+  const g = slowGrid(0.125, 32, 32);
+  for (const n of [0, 10, 32, 40, 64, 80]) ok(Math.abs(heardBy(g.at(n), g.at(32), g.at(64)) - n * 0.125) < 1e-9, `step ${n} of the music`);
+  ok(heardBy(7, 0, 0) === 7, "no slow part");
+  // the click that says how late a decoder is
+  const x = new Float32Array(48000);
+  x.fill(0.1);
+  ok(clickIn(x, 48000) === null, "no click");
+  x[2300] = -0.7;
+  x[20000] = 1;
+  ok(clickIn(x, 48000) === 2300 / 48000, "found, and not the music after it");
 });
 
 test("freeze: the statues strike what the wall shows, each its own", () => {
@@ -4515,6 +4583,7 @@ test("freeze: only the host sets it up; the round's trick and times reach every 
   t.g("p0", "go");
   const lead = t.view<V<"freeze">>("p1").musicAt - clock;
   const seen: number[] = [];
+  let lined: string | undefined;
   for (let r = 1; r <= 6; r++) {
     v = t.view<V<"freeze">>("p1");
     ok(v.phase === "dance" && v.round === r, `round ${r}`);
@@ -4523,7 +4592,9 @@ test("freeze: only the host sets it up; the round's trick and times reach every 
     if (r === 4) ok(v.fakeAt! > v.musicAt && v.fakeEnd! > v.fakeAt! && v.stopAt > v.fakeEnd!, "the fake stop's times, on the server's clock");
     if (r > 1) ok(v.pose >= 0 && v.pose !== seen[seen.length - 1], "a new pose");
     seen.push(v.pose);
-    ok(FREEZE_SONGS.some((s) => s.id === v.song && s.old === v.groove), "a song, and the groove an older page plays");
+    ok(musicOk(v.tune) && v.song === olden(v.tune).song && v.groove === olden(v.tune).groove, "a song, and what an older page plays");
+    if (r > 1) ok(v.tune === lined, "the one the last round lined up");
+    lined = v.next;
     if (v.fakeAt) {
       t.advance(v.fakeAt + 300 - clock);
       t.g("p1", "moved");
@@ -4536,11 +4607,20 @@ test("freeze: only the host sets it up; the round's trick and times reach every 
   const u = setup(2);
   u.act("p0", { a: "start", game: "freeze" });
   for (const x of ["poses", "slowmo", "fakes"]) u.g("p0", x, { on: false });
+  // the host chooses the music, and the phones know the first song before the round
+  u.g("p1", "music", { id: "swans" });
+  ok(u.view<V<"freeze">>("p1").music === "mix", "only the host");
+  u.g("p0", "music", { id: "../secret" });
+  ok(u.view<V<"freeze">>("p1").music === "mix", "only what there is");
+  u.g("p0", "music", { id: "guofeng" });
+  const first = u.view<V<"freeze">>("p1");
+  ok(first.music === "guofeng" && FREEZE_SONGS.find((s) => s.id === first.next)?.kind === "guofeng", "a kind of music");
   u.g("p0", "mode", { mode: "drink" });
   u.g("p0", "go");
   for (let r = 0; r < 5; r++) {
     v = u.view<V<"freeze">>("p1");
     ok(v.pose === -1 && !v.slowAt && !v.fakeAt && !v.fresh, "all off: always plain");
+    ok((r > 0 || v.tune === first.next) && FREEZE_SONGS.find((s) => s.id === v.tune)?.kind === "guofeng", "and only that kind of music");
     freezeRound(u);
     u.advance(BETWEEN_MS + 100);
   }
@@ -4680,7 +4760,7 @@ test("freeze: slow motion: never round 1, on bar lines, fast movers caught only 
     if (r < 3) ok(v.slowAt === 0, "not before the round that brings it");
     if (v.slowAt) {
       slowRounds++;
-      const bar = (4 * 60000) / songBpm(v.song!);
+      const bar = (4 * 60000) / songBpm(v.tune!);
       const into = (v.slowAt - v.musicAt) / bar;
       const long = (v.slowEnd - v.slowAt) / bar;
       ok(Math.abs(into - Math.round(into)) < 1e-6 && Math.round(into) >= 2 && Math.round(into) <= 3, `slows on a bar line, after 2 or 3 bars (${into})`);

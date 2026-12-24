@@ -194,6 +194,11 @@ export const WEIGHTS = {
    * 4.3 from 3,500 people comes before 4.9 from 300, and a real difference in stars still counts.
    */
   crowd: 1.1,
+  /**
+   * How long it has been open (「开业时间长的」), for the places we know it of (since.json): 20 years are worth 0.1,
+   * 40 all of it, as much as four times the ratings.
+   */
+  years: 0.3,
   ours: 1.2,
   distance: 0.35,
   /** A queue costs less than what it says about the place: the crowd is what brings it. */
@@ -219,16 +224,27 @@ export const FEW_RATINGS = 20;
 /** The crowd counts from here to here: everyone knows the ones past that. */
 const CROWD_FROM = FEW_RATINGS;
 const CROWD_TO = 5000;
-/** A place someone vouches for (a pick, a list) is known, however few rated it on Google. */
+/** A place someone vouches for (a pick, a list), or that has been there for decades, is known, however few rated it on Google. */
 const VOUCHED = 500;
+/** Open this many years, a place is a 老店: since.json holds only those. */
+export const OLD_FROM = 20;
+/** Years count from here to here. */
+const YEARS_FROM = 10;
+const YEARS_TO = 40;
 /** Below this many stars, how many people go says less and less for it: 3.4 from a food court's thousands is still 3.4. */
 const FAIR = 4;
 const UNFAIR = 2;
 
 /** 0 to 1: hardly anyone rated it, or everyone has. */
 export function crowdOf(p: Place): number {
-  const n = Math.max(p.ratings ?? 0, p.recommend || p.badges?.length ? VOUCHED : 0);
+  const n = Math.max(p.ratings ?? 0, p.recommend || p.badges?.length || p.since ? VOUCHED : 0);
   return Math.min(1, Math.max(0, Math.log(n / CROWD_FROM) / Math.log(CROWD_TO / CROWD_FROM)));
+}
+
+/** 0 to 1: how long it has been open, when we know. */
+export function yearsOf(p: Place, now: number): number {
+  if (!p.since) return 0;
+  return Math.min(1, Math.max(0, (vancouverDay(now).y - p.since.year - YEARS_FROM) / (YEARS_TO - YEARS_FROM)));
 }
 
 export interface ScoreContext {
@@ -253,7 +269,7 @@ export function fitFor(p: Place, ctx: ScoreContext): Fit {
 export function score(p: Place, ctx: ScoreContext): number {
   const n = p.ratings ?? 0;
   const bayes = (PRIOR_COUNT * PRIOR_RATING + n * (p.rating ?? PRIOR_RATING)) / (PRIOR_COUNT + n);
-  let s = WEIGHTS.google * ((Math.max(bayes, FAIR) - 3.5) / 1.5 - UNFAIR * Math.max(0, FAIR - bayes)) + WEIGHTS.crowd * crowdOf(p);
+  let s = WEIGHTS.google * ((Math.max(bayes, FAIR) - 3.5) / 1.5 - UNFAIR * Math.max(0, FAIR - bayes)) + WEIGHTS.crowd * crowdOf(p) + WEIGHTS.years * yearsOf(p, ctx.now);
   const o = p.ours;
   const total = o ? o.up + o.mid + o.down : 0;
   if (o && total) s += WEIGHTS.ours * Math.min(1, total / 4) * ((o.up + 0.5 * o.mid) / total - 0.5);
@@ -267,7 +283,7 @@ export function score(p: Place, ctx: ScoreContext): number {
   if (isOpen(p, ctx.now, at) === undefined) s -= WEIGHTS.unknownHours;
   if (p.recommend) s += WEIGHTS.recommend;
   if (p.badges?.length) s += WEIGHTS.badges + WEIGHTS.badgesMore * (Math.min(4, new Set(p.badges.map((b) => b.source)).size) - 1);
-  if (n < FEW_RATINGS && !p.recommend) s -= WEIGHTS.fewRatings;
+  if (n < FEW_RATINGS && !p.recommend && !p.since) s -= WEIGHTS.fewRatings;
   if (p.asked) s += WEIGHTS.asked * Math.max(0, 1 - (p.asked - 1) / 20);
   s += fitFor(p, ctx).points + WEIGHTS.has * hasPoints(p, ctx.has);
   return s;
@@ -350,7 +366,7 @@ const better = (a: Scored, b: Scored) =>
  * the ones it said no to, and places someone is severely allergic to the food of at the very bottom.
  * Within each, the ones open then come before the ones that aren't. Within that, places for the
  * occasion and the meal before the ones plainly not, then the score: how many people go and how they
- * rate it, our own ratings, the lists it's on, distance, wait, the occasion, the diet. When the table
+ * rate it, how long it has been open, our own ratings, the lists it's on, distance, wait, the occasion, the diet. When the table
  * asked for something, a closed place nobody asked for is only in the way, so it's left off. When nobody
  * liked anything, the top takes at most `perCuisine` of a cuisine so the first few are a real choice.
  * The same search gives the same list (nothing random).
