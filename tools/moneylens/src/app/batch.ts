@@ -63,7 +63,8 @@ export function lookOf(found: Found): Look | null {
   if (found.stray) return "whose";
   // (a CSV file never says what kind of account it is: once the first of a new account's is looked at and saved, the
   // rest are found to be that account's, and go in together)
-  if (found.odd || ("fresh" in found.target && (found.target.because === "guess" || found.read.from === "csv"))) return "guessed";
+  if (found.odd || ("fresh" in found.target && (found.target.because === "guess" || (found.read.from === "csv" && !found.statement.account.wallet)))) return "guessed";
+  if (found.statement.off) return "mismatch";
   if (found.shown.reconciliation.status === "mismatch") return "mismatch";
   // (lines nobody could read are none of the account's where the sums agree without them)
   if (found.statement.unread > 0 && found.shown.reconciliation.status !== "reconciled") return "unread";
@@ -128,7 +129,7 @@ export async function ready(store: Store, read: Read, suggest: Suggest, again: A
   // (a new account holds nothing: the preview is made for no account, so that no line is taken for one it already has)
   const shown = preview(store, statement, "held" in target ? target.held.id : "");
   const questions = layout && read.text !== undefined ? questionsOf(statement) : [];
-  const stray = "held" in target && read.from === "csv" && isStray(store, target.held.id, statement, shown);
+  const stray = "held" in target && read.from === "csv" && !statement.account.wallet && isStray(store, target.held.id, statement, shown);
   return { read, statement, target, shown, questions, ...(layout ? { layout } : {}), ...(odd ? { odd } : {}), ...(stray ? { stray } : {}) };
 }
 

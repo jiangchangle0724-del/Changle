@@ -3487,7 +3487,8 @@ html.is-tv body::before {
 }
 .tv-warm {
   position: absolute;
-  top: 72px;
+  /* (under 变回玩家 and 退出, which stand over the top of the picture for a while) */
+  top: 124px;
   right: 584px;
   padding: var(--space-2) var(--space-6);
   border-radius: var(--r-pill);
@@ -3573,8 +3574,11 @@ html.is-tv body::before {
   font-size: var(--text-md);
 }
 .tv-code {
-  font-size: var(--text-4xl);
+  /* (always on one line: a code is any four letters, and with an M or a W among them they are half as wide again) */
+  font-size: var(--text-3xl);
   line-height: 1.1;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
 }
 .tv-wait {
   color: var(--color-text-2);
