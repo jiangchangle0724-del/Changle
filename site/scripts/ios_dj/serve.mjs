@@ -248,12 +248,13 @@ const answers = {
   "/__look": (w) => (picture(w.name), {}),
 };
 
-// The rooms server (wrangler, 8787) through this one's own address, at /__rooms: iOS 27's Safari never got through to a second
+// The table (tv.mjs, ROOMS_PORT) through this one's own address, at /__rooms: iOS 27's Safari never got through to a second
 // port of the same computer (Dec 24: the page came, 正在入座 stayed).
 const ROOMS = "/__rooms";
+const AT = Number(process.env.ROOMS_PORT ?? 8787);
 const server = createServer((q, s) => {
   if (q.url.startsWith(`${ROOMS}/`)) {
-    const to = request({ host: "127.0.0.1", port: 8787, path: q.url.slice(ROOMS.length), method: q.method, headers: { ...q.headers, host: "127.0.0.1:8787" } }, (r) => {
+    const to = request({ host: "127.0.0.1", port: AT, path: q.url.slice(ROOMS.length), method: q.method, headers: { ...q.headers, host: `127.0.0.1:${AT}` } }, (r) => {
       s.writeHead(r.statusCode, r.headers);
       r.pipe(s);
     });
@@ -285,9 +286,9 @@ const server = createServer((q, s) => {
 // (a table's socket: handed on as it came)
 server.on("upgrade", (q, from, first) => {
   if (!q.url.startsWith(`${ROOMS}/`)) return void from.destroy();
-  const to = connect(8787, "127.0.0.1", () => {
+  const to = connect(AT, "127.0.0.1", () => {
     const heads = [];
-    for (let i = 0; i < q.rawHeaders.length; i += 2) heads.push(`${q.rawHeaders[i]}: ${/^host$/i.test(q.rawHeaders[i]) ? "127.0.0.1:8787" : q.rawHeaders[i + 1]}`);
+    for (let i = 0; i < q.rawHeaders.length; i += 2) heads.push(`${q.rawHeaders[i]}: ${/^host$/i.test(q.rawHeaders[i]) ? `127.0.0.1:${AT}` : q.rawHeaders[i + 1]}`);
     to.write(`GET ${q.url.slice(ROOMS.length)} HTTP/1.1\r\n${heads.join("\r\n")}\r\n\r\n`);
     if (first.length) to.write(first);
     from.pipe(to).pipe(from);

@@ -73,7 +73,7 @@ final class Finger: XCTestCase {
 
   func test1Safari() {
     _ = ask("/__open", ["url": table])
-    serve("in Safari", minutes: 11)
+    serve("in Safari", minutes: 16)
   }
 
   /// The same as an app: run.sh put it on the home screen before the phone came up.
@@ -86,6 +86,6 @@ final class Finger: XCTestCase {
     _ = ask("/__look", ["name": "B00 the home screen"])
     guard icon.exists else { print("FINGER | from the home screen | its icon isn't there |"); XCTFail("no icon"); return }
     icon.tap()
-    serve("from the home screen", minutes: 11)
+    serve("from the home screen", minutes: 16)
   }
 }

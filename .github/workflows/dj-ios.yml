@@ -1,8 +1,8 @@
 # 打碟's phone page in a real iPhone's Safari, and opened from its home screen: put the label `ios-dj` on a pull request,
 # and in Apple's iPhone simulator a finger sits down at a table, types, scrolls, asks for songs, changes tabs and opens
 # the sheets (site/scripts/ios_dj/finger/Finger.swift: that is where to add to it). The run's summary says where the
-# player and the sheets were each time and what the page itself thought; its artifact has a picture of every step and a
-# film (`gh run download`). Free on a public repository, on a Mac every chat waits for. Nothing here blocks a merge.
+# player and the sheets were each time and what the page itself thought; its artifact has a picture of every step
+# (`gh run download`). Free on a public repository, on a Mac every chat waits for. Nothing here blocks a merge.
 name: dj ios
 
 on:
@@ -60,7 +60,7 @@ jobs:
     # an hour and a half). A line "ios-mac: latest" in the pull request's text asks for the other. Not an Intel one: with no
     # graphics chip a page like this takes minutes to draw)
     runs-on: "${{ contains(github.event.pull_request.body, 'ios-mac: latest') && 'macos-latest' || 'xcode-27' }}"
-    timeout-minutes: 45
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: site

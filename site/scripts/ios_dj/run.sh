@@ -5,7 +5,7 @@
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd); SITE=$(cd "$HERE/../.." && pwd)
 mkdir -p "$1"; OUT=$(cd "$1" && pwd)
-STATE=$(mktemp -d); WORK=$(mktemp -d)
+WORK=$(mktemp -d)
 SUMMARY=${GITHUB_STEP_SUMMARY:-/dev/null}
 trap 'pkill -P $$ 2>/dev/null; xcrun simctl shutdown all 2>/dev/null' EXIT
 stamp() { echo "$(date +%T)  $*"; }
@@ -24,17 +24,16 @@ for runtime, devices in json.load(sys.stdin)["devices"].items():
 found.sort(); print(found[-1][4]); print(found[-1], file=sys.stderr)')
 stamp "starting"
 xcrun simctl boot "$ID"
-(cd "$SITE" && WRANGLER_SEND_METRICS=false CI=1 exec npx wrangler dev -c worker/wrangler.jsonc --port 8787 --ip 127.0.0.1 --persist-to "$STATE") > "$OUT/rooms.log" 2>&1 &
+(cd "$SITE" && npx esbuild scripts/ios_dj/tv.mjs --bundle --platform=node --alias:cloudflare:workers=./tests/support/cloudflare-workers.mjs --outfile="$WORK/tv.cjs" --log-level=warning) || exit 1
+node "$WORK/tv.cjs" 8787 "$WORK/code" > "$OUT/tv.log" 2>&1 &
 node "$HERE/serve.mjs" 4173 "$SITE/dist" "$OUT/said.log" "$OUT/pictures" "$ID" > "$OUT/site.log" 2>&1 &
 FINGER=(-project "$HERE/finger/Finger.xcodeproj" -scheme Finger -derivedDataPath "$WORK/built")
 xcodebuild build-for-testing "${FINGER[@]}" -destination "generic/platform=iOS Simulator" ARCHS="$(uname -m)" > "$OUT/build.log" 2>&1 & BUILD=$!
 xcrun simctl bootstatus "$ID" -b > /dev/null; stamp "the phone is up"
 xcrun simctl spawn "$ID" defaults write "Apple Global Domain" AppleLanguages -array zh-Hans-CA en-CA
 xcrun simctl spawn "$ID" defaults write "Apple Global Domain" AppleLocale -string zh_CA
-for i in $(seq 1 300); do curl -s -o /dev/null http://127.0.0.1:8787/ && curl -s -o /dev/null http://127.0.0.1:4173/ && break; sleep 1; done; stamp "the servers are up"
-(cd "$SITE" && exec nice -n 10 node "$HERE/tv.mjs" http://127.0.0.1:4173 "$WORK/code") > "$OUT/tv.log" 2>&1 &
-for i in $(seq 1 120); do [ -s "$WORK/code" ] && break; sleep 1; done
-CODE=$(cat "$WORK/code" 2>/dev/null); [ -n "$CODE" ] || { cat "$OUT/tv.log"; tail -20 "$OUT/rooms.log"; exit 1; }; stamp "the TV is up: $CODE"
+for i in $(seq 1 60); do [ -s "$WORK/code" ] && curl -s -o /dev/null http://127.0.0.1:4173/ && break; sleep 1; done
+CODE=$(cat "$WORK/code" 2>/dev/null); [ -n "$CODE" ] || { cat "$OUT/tv.log" "$OUT/site.log"; exit 1; }; stamp "the table and its TV are up: $CODE"
 # on the home screen as an app, as Safari's 添加到主屏幕 would leave it (through Safari's own sheet it never got there on a
 # Mac this slow): there when the phone comes up again
 CLIPS="$HOME/Library/Developer/CoreSimulator/Devices/$ID/data/Library/WebClips/$(uuidgen).webclip"; mkdir -p "$CLIPS"
@@ -45,10 +44,9 @@ plistlib.dump({"URL": sys.argv[2], "Title": "打碟", "FullScreen": True, "IconI
 PY
 xcrun simctl shutdown "$ID"; xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b > /dev/null; stamp "the phone again, the page on its home screen"
 wait $BUILD || { grep -E "error:" "$OUT/build.log" | sort -u | head -40; tail -20 "$OUT/build.log"; exit 1; }; stamp "the finger is built"
-xcrun simctl io "$ID" recordVideo --codec hevc --force "$OUT/finger.mp4" & film=$!
+# (no film: two gigabytes of it in half an hour took more of this Mac than the phone got, Dec 24. The pictures say it)
 TEST_RUNNER_PAGE="http://127.0.0.1:4173/#/r/$CODE" xcodebuild test-without-building "${FINGER[@]}" -destination "platform=iOS Simulator,id=$ID" -parallel-testing-enabled NO -resultBundlePath "$WORK/result.xcresult" > "$OUT/finger.log" 2>&1
 stamp "the finger is done"
-kill -INT $film; wait $film 2>/dev/null
 { echo "**A finger, on $(xcrun simctl list devices | grep "$ID" | sed 's/ (.*//;s/^ *//')**"; echo; echo "| where | how it went |"; echo "|---|---|"
   grep -o 'FINGER |.*' "$OUT/finger.log" | sed 's/^FINGER //'; echo
   grep -E "error:|Test Case.*(passed|failed)" "$OUT/finger.log" | sed 's/^/    /'; echo
