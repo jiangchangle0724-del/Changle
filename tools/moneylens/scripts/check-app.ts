@@ -3829,7 +3829,7 @@ try {
     await demo.getByRole("button", { name: "看 10 月的小结", exact: true }).click();
     await title(demo, "月度小结").waitFor();
     // (the $400 dinner entered above did all of it)
-    await demo.locator(".review-cover .month-story").getByText(/^比 9 月多花 \$[\d,]+\.\d\d，主要是外食多了\s\$[\d,]+\.\d\d。$/).waitFor();
+    await demo.locator(".review-cover .month-story").getByText(/^比\s9\s月多花 \$[\d,]+\.\d\d，主要是外食多了\s\$[\d,]+\.\d\d。$/).waitFor();
     await demo.getByText(/^\d+ 个预算，守住了 \d+ 个。$/).waitFor();
     await demo.getByRole("heading", { name: "定期扣的钱", exact: true }).waitFor();
     await banner();
@@ -3943,12 +3943,17 @@ try {
     // conflicting choices and a hint, so it must stay in the queue when the sure ones are filed.
     await homeTitle(demo).waitFor();
     await place(demo, "流水");
-    for (const [day, description, category] of [
-      ["20", "WISPFOG GALLERY", "entertainment"], ["23", "WISPFOG OUTFITTERS", "shopping"],
-      ["26", "WISPFOG PARKING", ""], ["27", "PAPERRAIL GREEN", ""], ["28", "VELVETSPOON HARBOUR", ""],
-    ] as const) {
-      await enterLine(demo, { day: "2026-11-" + day, amount: day + ".50", what: description, ...(category ? { under: category } : {}) });
-    }
+    for (const [day, what, under] of [["20", "WISPFOG GALLERY", "entertainment"], ["23", "WISPFOG OUTFITTERS", "shopping"]] as const)
+      await enterLine(demo, { day: "2026-11-" + day, amount: day + ".50", what, under });
+    // (the other three come in a file: one written down by hand is filed at once by what the quick sort would offer)
+    await demo.getByRole("button", { name: "导入账单", exact: true }).click();
+    await demo.setInputFiles("#statement-file", file("wispfog.csv", "Date,Description,Amount\n2026-11-26,WISPFOG PARKING,-26.50\n2026-11-27,PAPERRAIL GREEN,-27.50\n2026-11-28,VELVETSPOON HARBOUR,-28.50\n"));
+    await demo.getByRole("button", { name: "换一个账户", exact: true }).click();
+    await demo.getByLabel("叫它什么").fill("Wispfog 卡");
+    await demo.getByRole("button", { name: "用这个账户", exact: true }).click();
+    await demo.getByRole("button", { name: "存进保险库（3 笔）", exact: true }).click();
+    await demo.getByRole("button", { name: "好了", exact: true }).click();
+    await homeTitle(demo).waitFor();
     await demo.getByRole("button", { name: "有 3 笔还没分类", exact: true }).click();
     const primary = demo.locator(".sort-guess-take");
     const review = demo.locator(".sort-review");
