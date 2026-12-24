@@ -583,7 +583,13 @@ html[data-set] body {
   font-size: var(--text-lg);
   font-weight: 800;
 }
-/* a narrow phone: who's coming goes under their heads */
+/* a narrow phone, or one whose text is larger: who's coming goes under their heads */
+:root[data-room="tight"] .set-page:not([data-begun]) .ticket-who {
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-1);
+  text-align: center;
+}
 @media (max-width: 379px) {
   .ticket-card .ticket-who {
     flex-direction: column;
