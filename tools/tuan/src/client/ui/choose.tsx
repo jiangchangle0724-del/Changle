@@ -16,7 +16,7 @@ export function CartGood({ qtyOf, onSet, ...tile }: Omit<Parameters<typeof Timed
   const [sheet, setSheet] = useState<typeof import("./ChooseSheet") | null>(null);
   const from = useRef<Element | null>(null);
   const { coming, get } = useSoon(() => import("./ChooseSheet"), Boolean(tile.onMore) && (options !== null || weighed(good.unit)));
-  const href = `${BASE}/t/${offerId}/${good.id}`;
+  const pageOf = (one: ShopGood) => `${BASE}/t/${offerId}/${one.id}`;
   return (
     <>
       <TimedGood
@@ -25,12 +25,12 @@ export function CartGood({ qtyOf, onSet, ...tile }: Omit<Parameters<typeof Timed
         choosing={coming}
         onChoose={(button) => {
           from.current = button;
-          get(setSheet, () => go(href));
+          get(setSheet, () => go(pageOf(good)));
         }}
       />
       {sheet &&
         onBody(
-          <sheet.ChooseSheet good={good} options={options} shop={tile.shop} color={tile.color} href={href} qtyOf={qtyOf} onSet={(one, qty) => onSet(one, qty, qty > qtyOf(one) ? from.current : null)} onClose={() => setSheet(null)} />,
+          <sheet.ChooseSheet good={good} options={options} shop={tile.shop} color={tile.color} pageOf={pageOf} qtyOf={qtyOf} onSet={(one, qty) => onSet(one, qty, qty > qtyOf(one) ? from.current : null)} onClose={() => setSheet(null)} />,
         )}
     </>
   );
