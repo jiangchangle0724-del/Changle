@@ -173,9 +173,8 @@ test("knocking five seconds without an answer, it starts again: nobody says when
   assert.equal(FakeSocket.all.length, 1);
   mock.timers.tick(200);
   assert.ok(first.closed && first.onopen === null);
-  assert.equal(statuses[statuses.length - 1], "offline");
-  mock.timers.tick(1_000);
-  assert.equal(FakeSocket.all.length, 2);
+  assert.equal(FakeSocket.all.length, 2, "at once: it has waited long enough");
+  assert.deepEqual(statuses.slice(-2), ["offline", "connecting"]);
   // (one that comes through is left alone)
   socket().open();
   for (let at = 0; at < 6_000; at += 500) {
@@ -187,6 +186,26 @@ test("knocking five seconds without an answer, it starts again: nobody says when
   connection.close();
   mock.timers.tick(20_000);
   assert.equal(FakeSocket.all.length, 2);
+});
+
+test("a network so slow that five seconds aren't enough still gets in: each knock in a row has longer", () => {
+  const { connection, socket } = connect();
+  const made: number[] = [];
+  for (let at = 0; at < 60_000; at += 100) {
+    if (FakeSocket.all.length > made.length) made.push(at);
+    mock.timers.tick(100);
+  }
+  assert.deepEqual(made.slice(1).map((at, k) => at - made[k]), [5_000, 8_000, 12_000, 12_000, 12_000]);
+  // (it's through in the end, and the next time it's lost the count starts afresh)
+  socket().open();
+  socket().lose(1006);
+  mock.timers.tick(1_000);
+  const n = FakeSocket.all.length;
+  mock.timers.tick(4_900);
+  assert.equal(FakeSocket.all.length, n);
+  mock.timers.tick(200);
+  assert.equal(FakeSocket.all.length, n + 1);
+  connection.close();
 });
 
 test("the network's back: it knocks at once, not when the timer says, and not on the attempt that was lost with it", () => {

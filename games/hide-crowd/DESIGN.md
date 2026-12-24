@@ -1285,9 +1285,10 @@ trademark, and keep it within the budgets. Look at it in the real crowd on a pho
   rest of a thumb's wandering 20 times a second. Someone else's fist whose blow lands before its
   wind-up is through catches up in a picture or two (`people.ts`).
 * **A line that's lost is looked for at once** (`net.ts`). An attempt that isn't through in 5 s is begun again: nobody
-  says when one has come to nothing, and a phone at the edge of its Wi-Fi sat at 正在重新连接 for good (2026-12-24). A
-  phone that wakes, or says its network is back, asks its line for anything at all and gives it 2.5 s; an open line that
-  brings nothing for 6.5 s is dead too.
+  says when one has come to nothing, and a phone at the edge of its Wi-Fi sat at 正在重新连接 for good (2026-12-24). The
+  next ones in a row have 8 s and 12: a network so slow that 5 s aren't enough still gets in. A phone that wakes, or says
+  its network is back, asks its line for anything at all and gives it 2.5 s; an open line that brings nothing for 6.5 s
+  is dead too.
 * **A slow line says so** (over 180 ms for two seconds, or every tenth frame that late): 网络有点慢 under
   the clock with its milliseconds, and in the menu, always, how the line is and what to try. One that's only slow now
   and then is 网络不稳，时快时慢, without a number: most of it comes quickly, and the number said so (until 2026-12-24

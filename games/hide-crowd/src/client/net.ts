@@ -21,8 +21,11 @@ const PING_EVERY_MS = 2_000;
 const PINGS_KEPT = 6;
 /** an open line that has brought nothing for this long, not even a pong, is dead: three pings' worth */
 const SILENT_MS = 6_500;
-/** knocking this long without an answer is no use (a network that's there but leads nowhere): it's begun again */
-const OPEN_WITHIN_MS = 5_000;
+/**
+ * knocking this long without an answer is no use (a network that's there but leads nowhere): it's begun again. Each time
+ * in a row it gets longer, for a network so slow that five seconds never were enough: it still has to get in
+ */
+const OPEN_WITHIN_MS = [5_000, 8_000, 12_000];
 /** a phone that slept, or found its network again, often has a line that only looks open: it has this long to bring something */
 const PROVE_WITHIN_MS = 2_500;
 const PING = JSON.stringify({ t: "ping" } satisfies ClientMsg);
@@ -61,6 +64,8 @@ export function openRoomClient(
   let opening: number | undefined;
   let proving: number | undefined;
   let tries = 0;
+  /** attempts in a row that came to nothing without a word */
+  let hung = 0;
   let pinger: number | undefined;
   /**
    * the ping still out (one at a time: a pong is then always its own ping's), and when anything last
@@ -88,7 +93,7 @@ export function openRoomClient(
     }
   };
 
-  /** The line that looks open isn't: a new one. */
+  /** The line that looks open isn't, or the knock that's still out never gets there: a new one at once. */
   const renew = (dead: WebSocket) => {
     drop(dead);
     socket = null;
@@ -124,14 +129,13 @@ export function openRoomClient(
     // a minute and more)
     opening = window.setTimeout(() => {
       if (socket !== next) return;
-      drop(next);
-      socket = null;
-      onStatus("offline");
-      again();
-    }, OPEN_WITHIN_MS);
+      hung++;
+      renew(next);
+    }, OPEN_WITHIN_MS[Math.min(hung, OPEN_WITHIN_MS.length - 1)]);
     next.onopen = () => {
       window.clearTimeout(opening);
       tries = 0;
+      hung = 0;
       // (a new line: the old one's round trips say nothing about it, Wi-Fi to mobile data say)
       trips.length = 0;
       pingAt = null;
@@ -187,6 +191,7 @@ export function openRoomClient(
     }
     // (closed, or an attempt from before it slept)
     if (retry !== undefined) window.clearTimeout(retry);
+    hung = 0;
     drop(live);
     connect();
   };
