@@ -693,6 +693,25 @@ p {
 :is(.sheet, .ui-sheet) > .foot-edge {
   background-color: inherit;
 }
+/* A whole screen of nothing over it hides it: confetti's canvas is there only while something flies (lib/confetti.ts). */
+canvas:is([class$="-confetti"], [class$="-paper"], [class$="-bits"]):not([width]) {
+  visibility: hidden;
+}
+/* And Safari looks again when something fixed has moved, not when a sheet has only gone: the sheet's colour stayed on the
+   page. So a dot of nothing in the corner of every page is a pixel taller for as long as a sheet is there. */
+body::after {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  background: linear-gradient(transparent, transparent);
+  pointer-events: none;
+}
+body:has(> :is(.sheet-backdrop, dialog[open]))::after {
+  height: 2px;
+}
 
 /* ---------- sheet ---------- */
 .sheet-backdrop {
