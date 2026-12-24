@@ -159,6 +159,13 @@
   bottom: 0;
   left: 0;
 }
+/* (a tall hat over the first of them, clear of the team's name in the corner) */
+.tvd-ng-teams.n2 .dm-cast.n3 {
+  --fig-h: 220px;
+}
+.tvd-ng-teams.n2 .dm-cast.n4 {
+  --fig-h: 202px;
+}
 .tvd-ng-teams.n3 .dm-cast {
   --fig-h: 206px;
 }
@@ -201,7 +208,7 @@
 }
 /* (over their heads, on the curtain) */
 .tvd-ng.is-wait .tvd-theatre.is-act .dm-cast {
-  --fig-h: 262px;
+  --fig-h: 236px;
 }
 .tvd-ng-up {
   position: absolute;
@@ -270,7 +277,7 @@
   font-size: 40px;
 }
 .tvd-ng.is-out .tvd-theatre.is-act .dm-cast {
-  --fig-h: 262px;
+  --fig-h: 240px;
 }
 .tvd-ng-stamp.is-done strong {
   color: var(--go);
