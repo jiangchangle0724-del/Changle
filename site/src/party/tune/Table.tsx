@@ -1,6 +1,6 @@
 import { ChevronRight, ExternalLink, FastForward, Play, RotateCcw, Volume2 } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { themeOf, type OurTheme } from "../../data/ourThemes";
+import type { OurTheme } from "../../data/ourThemes";
 import { labelArt, sleeveArt, type Rec } from "../../data/records";
 import { TUNES } from "../../data/tunes";
 import { beatIndexAt, beatsFor } from "../../lib/beats";
@@ -22,6 +22,7 @@ import { Four } from "./Four";
 import type { Dressed } from "./looks";
 import { clipSeconds, hookOf, playClip, tuneChoice, useSongAudio } from "./parts";
 import { SongPlayer } from "./player";
+import { Question } from "./Question";
 import { TuneAction } from "./ShellActions";
 import { tintOf, type Tint } from "./tint";
 import type { Track } from "./tracks";
@@ -709,7 +710,7 @@ export function Table({ rec, tracks, rounds, dealt, theme, way, people, scores, 
           discRef={disc}
           zh={zh}
         >
-          {shown && title && <Bloom song={{ t: title.t, by, y: track.y || undefined, cover: track.art || null, link: track.link || null, key: track.id }} tint={tint} got={!!got?.pts} toy={sleeveArt(rec)} peek={own.length ? { who: told ? people.filter((p) => own.includes(p.id)).map((p) => ({ look: looks.get(p.id)!, name: p.name })) : null, says: told && theme ? themeOf(theme, nameOf(own[0]), zh) : undefined } : null} />}
+          {shown && title && <Bloom song={{ t: title.t, by, y: track.y || undefined, cover: track.art || null, link: track.link || null, key: track.id }} tint={tint} got={!!got?.pts} toy={sleeveArt(rec)} peek={own.length ? { who: told ? people.filter((p) => own.includes(p.id)).map((p) => ({ look: looks.get(p.id)!, name: p.name })) : null, says: told && theme ? <Question theme={theme} of={nameOf(own[0])} zh={zh} /> : undefined } : null} />}
         </Deck>
       </div>
       <div className={`tb-below ${titles ? "has-titles" : ""}`}>
@@ -815,7 +816,7 @@ export function Table({ rec, tracks, rounds, dealt, theme, way, people, scores, 
 
 const NONE: string[] = [];
 /** Some names, each in its own colour. */
-function Names({ of, looks, zh }: { of: Person[]; looks: ReturnType<typeof useLooks>; zh: boolean }) {
+export function Names({ of, looks, zh }: { of: { id: string; name: string }[]; looks: ReturnType<typeof useLooks>; zh: boolean }) {
   return of.map((p, i) => (
     <b key={p.id} style={{ color: looks.get(p.id)?.color }}>
       {i ? (zh ? "和" : " and ") : ""}

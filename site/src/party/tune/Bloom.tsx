@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { Buddy } from "./Buzzers";
 import type { Look } from "./looks";
 import type { Tint } from "./tint";
@@ -6,7 +6,7 @@ import "./bloom.css";
 
 export type Shown = { t: string; by: string; y?: number; cover: string | null; link: string | null; key: string | number };
 /** 一人一首: whoever brought it, behind the cover: only a shadow till they're told (`who`), then out they come, with what the song is to them */
-export type Peek = { who: { look: Look; name: string }[] | null; says?: string };
+export type Peek = { who: { look: Look; name: string }[] | null; says?: ReactNode };
 
 /**
  * The song is out: its cover comes up off the record's label, the light turns to the cover's colours,

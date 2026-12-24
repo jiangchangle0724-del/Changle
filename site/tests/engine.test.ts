@@ -6106,6 +6106,9 @@ function ours(n: number, quiz = true) {
 tuneTest("一人一首: everyone puts a song in, nobody else is told which, and three make a record", () => {
   const { t, ids, v, o, s, songs } = ours(4);
   ok(o().each === 1 && ours(3).o().each === 2, "one each; two each when there are only three of them");
+  t.g("p0", "mode", { mode: "ours", theme: "rain" });
+  ok(o().theme === "rain", "the host's phone brings the question with it");
+  t.g("p0", "mode", { mode: "ours", theme: "nonsense" });
   t.g("p1", "theme", { id: "ktv" });
   ok(o().theme === "year", "only the host picks the question");
   t.g("p0", "theme", { id: "nonsense" });
@@ -6127,7 +6130,7 @@ tuneTest("一人一首: everyone puts a song in, nobody else is told which, and 
   t.g("p0", "theme", { id: "year" });
   ok(o().theme === "ktv", "the question stays once someone has answered it");
   t.g("p0", "go");
-  ok(v().phase === "gather", "one song is no record");
+  ok(v().phase === "gather" && o().songs === 1, "one song is no record");
   t.g("p2", "put", { i: 0, row: [987654321, "我的歌", "某人", "", 0, 2025, "AudioPreview221/v4/aa/bb/cc/mzaf_1", "1|Music/v4/a.jpg", "tw", 0, 0, 0] });
   t.g("p3", "put", { i: 0, id: songs[3][0] });
   t.g("p1", "go");
@@ -6153,6 +6156,7 @@ tuneTest("一人一首: it's nobody's to win who brought it; then whose was it",
   t.g(rest[2], "answer", { choice: s().choices.find((c) => c.id !== s().song.id)!.id });
   ok(v().phase === "reveal" && v().scores[rest[0]] === 3 && !v().scores[own] && !v().right.includes(own), "over once the others have answered, and theirs doesn't count");
   let w = o().whose!;
+  ok(!t.pens().length, "who drinks waits too: whoever neither got it nor drinks would be the one");
   ok(w.open && w.by === null && !JSON.stringify(v(rest[0]).ours).includes(`"${own}"]`), "whose it was isn't said yet");
   t.g(rest[0], "guess", { pid: own });
   ok(!o().whose!.in.length, "the title has its moment first");
@@ -6169,6 +6173,7 @@ tuneTest("一人一首: it's nobody's to win who brought it; then whose was it",
   w = o().whose!;
   ok(!w.open && w.by!.join() === own && w.right.join() === rest[0], "told as soon as everyone has guessed");
   ok(v().scores[rest[0]] === 4 && v().scores[rest[1]] === 3 && !v().scores[own], "a point for seeing it");
+  ok(t.pens().length === 1 && t.pens()[0].who.join() === rest[2] && t.pens()[0].quiet === true, "and a sip for whoever missed the title, now that it's told");
   t.advance(6600);
   ok(v().phase === "listen" && v().round === 2 && by()[0] !== own, "on to the next by itself, someone else's");
 
@@ -6179,9 +6184,10 @@ tuneTest("一人一首: it's nobody's to win who brought it; then whose was it",
   t.advance(2600 + 20_000);
   ok(v().phase === "reveal" && !v().right.length, "nobody knew it");
   t.advance(1900);
+  ok(t.pens().length === drank, "nothing yet of who drinks");
+  others.forEach((p, i) => t.g(p, "guess", { pid: others[(i + 1) % 3] }));
   const pens = t.pens().slice(drank);
   ok(pens.length === 1 && pens[0].who.join() === second && pens[0].quiet === true, "only whoever brought it drinks");
-  others.forEach((p, i) => t.g(p, "guess", { pid: others[(i + 1) % 3] }));
   ok(!o().whose!.right.length && v().scores[second] === (second === rest[0] ? 5 : second === own ? 1 : second === rest[1] ? 4 : 1), "kept from all of them: a point");
   // the host has heard enough: told at once, then on
   t.g("p0", "go");
@@ -6191,7 +6197,7 @@ tuneTest("一人一首: it's nobody's to win who brought it; then whose was it",
   ok(!o().whose!.open && v().phase === "reveal", "the host's button tells it first");
   t.g("p0", "go");
   t.advance(2600 + 20_000);
-  t.advance(1900 + 12_100);
+  t.advance(1900 + 15_100);
   ok(!o().whose!.open && !o().whose!.right.length, "nobody says anything: told when the time is up, and no point for it");
   t.g("p0", "go");
   ok(v().phase === "end" && v().log!.length === 4 && v().log!.every((r) => r.by!.length === 1) && v().log![0].saw!.join() === rest[0], "the last screen knows whose each was, and who saw it");
@@ -6229,6 +6235,19 @@ tuneTest("一人一首: a race, two with the same song, and people who leave", (
   t.act(gone, { a: "leave" });
   t.advance(31_000);
   ok(v().phase === "reveal" && (by().length > 1 || o().whose === null), "whoever brought it has gone home: nobody to guess about");
+});
+
+tuneTest("一人一首: three people who thought of the same song", () => {
+  const { t, ids, v, o, songs } = ours(3);
+  t.g("p0", "each", { n: 1 });
+  t.g("p0", "go");
+  ids.forEach((p) => t.g(p, "put", { i: 0, id: songs[0][0] }));
+  t.g("p0", "go");
+  ok(v().phase === "gather" && o().songs === 1, "all three the same: nobody could win it, so one of them puts in another");
+  t.g("p2", "put", { i: 0, id: songs[1][0] });
+  ok(o().songs === 2, "two songs");
+  t.g("p0", "go");
+  ok(v().phase === "listen" && v().total === 2, "are enough");
 });
 
 test("drama: a scene with a hidden culprit, secret cards, guesses, stars and a penalty", () => {

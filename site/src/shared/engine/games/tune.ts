@@ -3,7 +3,7 @@ import { LISTEN_MS, STAGE_GAPS, TUNES } from "../../../data/tunes";
 import { RECORD_IDS } from "../../../data/recordIds";
 import type { ListId } from "../../../data/records";
 import { SONG_ROWS } from "../../../data/songs";
-import { deckOf, eachFor, ourFour, OURS_LEAST, OURS_MOST, type OurSong } from "../../ours";
+import { deckOf, eachFor, ourFour, OURS_LEAST, OURS_MOST, OURS_SONGS, type OurSong } from "../../ours";
 import type { TuneView } from "../../protocol";
 import { cardOf, checkRow, DEFAULT_HOOK_MS, fourTitles, fromRow, HOOK_MAX_MS, knowMates, knowRecord, matesOf, moodOf, pickSong, poolSize, previewUrl, samePool, shownChoices, SNAP_GAPS, SNAP_MS, SNAP_QUIZ_MS, specialOf, type Song, type SongPool } from "../../songs";
 import { range, t, type Api, type GameDef } from "../api";
@@ -115,7 +115,7 @@ const END_STAMP_MS = 3600;
 const HEARD_MAX = 1500;
 /** 一人一首: the title has its moment, then they guess whose it was; and a moment for that too */
 const WHOSE_LEAD_MS = 1800;
-const WHOSE_MS = 12_000;
+const WHOSE_MS = 15_000;
 const WHOSE_NEXT_MS = 6500;
 
 const CATALOG: Song[] = SONG_ROWS.map(fromRow);
@@ -149,6 +149,15 @@ const cardFor = (s: S, id: number) => {
   const song = byId.get(id) ?? s.extra.find((x) => x.id === id) ?? s.ours?.deck.find((x) => x.song.id === id)?.song;
   return song ? shown(song) : null;
 };
+
+/** 一人一首: everyone's songs so far, made into a record */
+const oursOf = (s: S, at: string[], rand: () => number) =>
+  deckOf(
+    at.flatMap((p) => (s.ours?.put[p] ?? []).map((song) => ({ pid: p, song }))),
+    rand,
+  );
+/** how many each: what the host picked, or what suits so many people */
+const eachIn = (s: S, at: string[]) => s.ours?.each || eachFor(at.length);
 
 /** the songs a game plays: as many as the host picked, or all the pool has if fewer (one singer, a small decade); 一人一首: theirs */
 const roundsOf = (s: S) => (s.ours ? s.ours.deck.length : s.mode === "songs" && s.size ? Math.min(s.total, s.size) : s.total);
@@ -261,8 +270,6 @@ function reveal(s: S, api: Api) {
   }
   if (s.ours) {
     const by = ownersOf(s).filter((p) => players(s, api).includes(p));
-    // (nobody knew it: that's on whoever brought it)
-    if (!s.correct && by.length) api.penalty(by, "sip", t("一人一首：没人听过", "Our Mixtape: nobody knew it"), { quiet: true });
     // (whoever brought it has gone home, or there's nobody left to guess about: on with the next)
     if (by.length && players(s, api).length >= OURS_LEAST) {
       const startsAt = api.now + WHOSE_LEAD_MS;
@@ -270,8 +277,21 @@ function reveal(s: S, api: Api) {
       api.timer("whose", s.whose.endsAt);
       return;
     }
+    oursDrink(s, api);
   }
   if (s.mode !== "dj") api.timer("next", api.now + (s.mode === "songs" ? SONG_NEXT_MS : NEXT_MS));
+}
+
+/** 一人一首: who drinks to this song. Those who missed it; or, when nobody knew it, whoever brought it. */
+function oursDrink(s: S, api: Api) {
+  const at = players(s, api);
+  const by = ownersOf(s).filter((p) => at.includes(p));
+  if (!s.correct) {
+    if (by.length) api.penalty(by, "sip", t("一人一首：没人听过", "Our Mixtape: nobody knew it"), { quiet: true });
+    return;
+  }
+  const missed = s.quiz ? guessers(s, api).filter((p) => !s.right.includes(p)) : [];
+  if (missed.length) api.penalty(missed, "sip", t("猜歌名：没猜中", "Name That Tune: missed it"), { quiet: true });
 }
 
 /** Whose it was, told: a point for everyone who saw it, or one for whoever kept it from them all. */
@@ -286,6 +306,8 @@ function tell(s: S, api: Api) {
   for (const p of w.right.length ? w.right : said.length ? by : []) s.scores[p] = (s.scores[p] ?? 0) + 1;
   const last = s.log?.at(-1);
   if (last) last.saw = w.right;
+  // (only now: whoever neither knew it nor drinks would give themselves away)
+  oursDrink(s, api);
   api.fx(w.right.length ? "correct" : "wrong", w.right[0]);
   api.timer("next", api.now + WHOSE_NEXT_MS);
 }
@@ -303,8 +325,8 @@ function settleQuiz(s: S, api: Api) {
   if (right.length) api.fx("correct", right[0]);
   else api.fx("wrong");
   // (quiet: the reveal is the song's moment, on every phone. The game's own screen says who drinks)
-  // (一人一首: when nobody knew it, that's on whoever brought it)
-  if (missed.length && (right.length || !s.ours)) api.penalty(missed, "sip", t("猜歌名：没猜中", "Name That Tune: missed it"), { quiet: true });
+  // (一人一首: once it's told whose it was, oursDrink)
+  if (missed.length && !s.ours) api.penalty(missed, "sip", t("猜歌名：没猜中", "Name That Tune: missed it"), { quiet: true });
 }
 
 function finish(s: S, api: Api) {
@@ -423,7 +445,7 @@ export const tune: GameDef<S> = {
         if (g.mode === "ours") {
           if (s.phase !== "ready") return;
           s.mode = "songs";
-          s.ours = { theme: OUR_THEMES[0].id, each: eachFor(api.ids().length), put: {}, deck: [] };
+          s.ours = { theme: OUR_THEMES.some((x) => x.id === g.theme) ? (g.theme as string) : OUR_THEMES[0].id, each: 0, put: {}, deck: [] };
           s.next = null;
           return;
         }
@@ -458,7 +480,7 @@ export const tune: GameDef<S> = {
         // someone's own song: one of ours by its id, or the whole of one their phone found on Apple (checked, as the charts are)
         const o = s.ours;
         const i = Number(g.i);
-        if (!o || s.phase !== "gather" || !api.ids().includes(pid) || !Number.isInteger(i) || i < 0 || i >= o.each) return;
+        if (!o || s.phase !== "gather" || !api.ids().includes(pid) || !Number.isInteger(i) || i < 0 || i >= eachIn(s, api.ids())) return;
         const song = typeof g.id === "number" ? byId.get(g.id) : checkRow(g.row);
         const mine = o.put[pid] ?? [];
         if (!song || i > mine.length || mine.some((x, k) => k !== i && x.id === song.id)) return;
@@ -532,16 +554,14 @@ export const tune: GameDef<S> = {
           if (api.ids().length < OURS_LEAST) return;
           s.ours.put = {};
           s.ours.deck = [];
+          // (nobody said how many each: it goes by who's here now, and stays that)
+          s.ours.each ||= eachFor(api.ids().length);
           s.phase = "gather";
           return;
         }
         if (host && s.ours && s.phase === "gather") {
-          const at = api.ids();
-          const deck = deckOf(
-            at.flatMap((p) => (s.ours!.put[p] ?? []).map((song) => ({ pid: p, song }))),
-            () => api.rand(),
-          );
-          if (deck.length < OURS_LEAST) return;
+          const deck = oursOf(s, api.ids(), () => api.rand());
+          if (deck.length < OURS_SONGS || api.ids().length < OURS_LEAST) return;
           s.ours.deck = deck.slice(0, OURS_MOST);
           go(s, api);
           return;
@@ -650,7 +670,7 @@ export const tune: GameDef<S> = {
     if (s.quiz && s.phase === "listen" && s.mode !== "dj" && waiting.length && waiting.every((p) => s.answers[p])) reveal(s, api);
   },
 
-  view(s, pid): TuneView {
+  view(s, pid, api): TuneView {
     const done = s.phase === "reveal" || s.phase === "end";
     const songs = s.mode === "songs";
     const live = s.phase === "listen" || s.phase === "answer" || s.phase === "reveal";
@@ -669,7 +689,8 @@ export const tune: GameDef<S> = {
       ours: s.ours
         ? {
             theme: s.ours.theme,
-            each: s.ours.each,
+            each: eachIn(s, api.ids()),
+            songs: s.phase === "gather" ? oursOf(s, api.ids(), () => 0).length : s.ours.deck.length,
             // (how many each has put in; what they are is only their own phone's to know)
             count: Object.fromEntries(Object.entries(s.ours.put).map(([p, xs]) => [p, xs.length])),
             mine: (s.ours.put[pid] ?? []).map(shown),

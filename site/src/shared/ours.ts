@@ -7,13 +7,19 @@ import { decoysFor, seeded, sharesSinger, titleKey, type Song } from "./songs";
  */
 export type OurSong = { song: Song; by: string[] };
 
-/** three songs make a record; and three people, or there's nobody to guess about */
+/** three people, or there's nobody to guess about */
 export const OURS_LEAST = 3;
+/** and two songs at the very least (three people, and two of them thought of the same one) */
+export const OURS_SONGS = 2;
 export const OURS_MOST = 20;
 /** how many each when nobody has said: two for three people, or it's over before it starts */
 export const eachFor = (people: number) => (people <= 3 ? 2 : 1);
 
-const same = (a: Song, b: Song) => a.id === b.id || (titleKey(a.t) === titleKey(b.t) && sharesSinger(a.a, b.a));
+type Named = Pick<Song, "id" | "t" | "a">;
+const same = (a: Named, b: Named) => a.id === b.id || (titleKey(a.t) === titleKey(b.t) && sharesSinger(a.a, b.a));
+
+/** how many different songs these are */
+export const differentOf = (songs: Named[]) => songs.filter((x, i) => !songs.slice(0, i).some((y) => same(x, y))).length;
 
 /**
  * Everyone's songs as a record: shuffled, nobody's two in a row while that can be helped. The same song put
@@ -43,7 +49,7 @@ export function deckOf(put: { pid: string; song: Song }[], rand: () => number): 
 }
 
 /** records whose songs stand out among any others: a carol beside three love songs answers itself */
-const APART = ["xmas", "cny", "kids"];
+export const APART = ["xmas", "cny", "kids"];
 type Lists = Record<string, readonly number[]>;
 const sets = new WeakMap<Lists, { rest: Set<number>; apart: Set<number>[] }>();
 /** The songs people know that could be mistaken for this one: on our records, a carol's among the carols. */

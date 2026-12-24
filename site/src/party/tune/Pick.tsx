@@ -7,7 +7,7 @@ import { haptic, sfx } from "../../lib/sfx";
 import { artUrl } from "../../shared/songs";
 import { useStore } from "../../store";
 import "../../ui/base.css";
-import { askApple, loadFinder, type Finder, type Found } from "./find";
+import { askApple, fold, loadFinder, startersFor, type Finder, type Found } from "./find";
 import "./gather.css";
 import { wholeOf } from "./whole";
 
@@ -53,18 +53,11 @@ export function Picker({ ask, theme, taken = [], onPut, Act, other }: Props) {
 
   useEffect(() => {
     let on = true;
-    void Promise.all([loadFinder(), theme.from === "new" ? null : import("../../data/recordIds")]).then(
-      ([f, ids]) => {
+    void Promise.all([loadFinder(), import("../../data/recordIds")]).then(
+      ([f, { RECORD_IDS }]) => {
         if (!on) return;
         setFinder(f);
-        const from = theme.from === "new" || !ids ? "new" : theme.from.flatMap((l) => ids.RECORD_IDS[l]);
-        const some = f.some(from, zh);
-        // (a page in Chinese starts from Chinese songs, whatever else the record has)
-        const mine = some.filter((s) => (zh ? s.l === 0 || s.l === 2 : s.l === 1));
-        const all = mine.length >= SEEDS * 2 ? mine : some;
-        // (what everybody knows first; this year's Cantonese after this year's Mandarin, there being far more of it)
-        const rank = (s: Found) => (s.known ? 0 : s.l === 2 ? 2 : 1);
-        setSeeds([0, 1, 2].flatMap((k) => shuffle(all.filter((s) => rank(s) === k))));
+        setSeeds(startersFor(f, RECORD_IDS, theme.from, zh, shuffle));
         setPage(0);
       },
       () => on && setLost(true),
@@ -93,7 +86,9 @@ export function Picker({ ask, theme, taken = [], onPut, Act, other }: Props) {
   };
   const askRef = useRef(askNow);
   askRef.current = askNow;
-  const few = typed.length > 1 && hits.length < FEW && (!!finder || lost);
+  // (found by its first letters, or by that very title: Apple isn't troubled for more unless they ask)
+  const letters = zh && hits.length > 0 && /^[a-z]{2,6}$/i.test(typed);
+  const few = typed.length > 1 && hits.length < FEW && !letters && !hits.some((h) => h.known && fold(h.t) === fold(typed)) && (!!finder || lost);
   useEffect(() => {
     if (!few) return;
     const id = window.setTimeout(() => askRef.current(typed), STILL_MS);
@@ -125,12 +120,13 @@ export function Picker({ ask, theme, taken = [], onPut, Act, other }: Props) {
       <div className="pk is-chosen" ref={top}>
         <p className="pk-ask">{ask}</p>
         <Chosen f={chosen} zh={zh} />
-        <Act>
+        {/* (keys: or the list's own button stays where it is and the other goes after it) */}
+        <Act key="again">
           <button type="button" className="btn btn-ghost btn-lg btn-block" onClick={() => setChosen(null)}>
             {zh ? "换一首" : "Another one"}
           </button>
         </Act>
-        <Act>
+        <Act key="put">
           <button
             type="button"
             className="btn btn-primary btn-lg btn-block"
@@ -147,86 +143,90 @@ export function Picker({ ask, theme, taken = [], onPut, Act, other }: Props) {
     );
   return (
     <div className="pk" ref={top}>
-      <p className="pk-ask">{ask}</p>
-      <div className="field pk-field">
-        <Search size={19} aria-hidden="true" />
-        <input
-          ref={field}
-          type="search"
-          inputMode="search"
-          value={q}
-          onChange={(e) => setQ(e.target.value.slice(0, 80))}
-          onFocus={(e) => {
-            // (the keyboard takes half the screen: the field goes to the top, and what it finds has the rest)
-            const el = e.currentTarget;
-            window.setTimeout(() => el.isConnected && el.closest(".pk-field")?.scrollIntoView({ block: "start", behavior: "smooth" }), 280);
-          }}
-          onKeyDown={(e) => {
-            if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
-            e.currentTarget.blur();
-            if (typed && !hits.length) askNow(typed);
-          }}
-          placeholder={zh ? "歌名、歌手，或首字母：qt" : "Song or singer"}
-          aria-label={zh ? "找一首歌" : "Find a song"}
-          autoComplete="off"
-          autoCorrect="off"
-          spellCheck={false}
-          enterKeyHint="search"
-        />
-        {q && (
-          <button
-            type="button"
-            className="icon-btn"
-            aria-label={zh ? "清空" : "Clear"}
-            onClick={() => {
-              setQ("");
-              field.current?.focus();
+      <div className="pk-top">
+        <p className="pk-ask">{ask}</p>
+        <div className="field pk-field">
+          <Search size={19} aria-hidden="true" />
+          <input
+            ref={field}
+            type="search"
+            inputMode="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value.slice(0, 80))}
+            onFocus={(e) => {
+              // (the keyboard takes half the screen: the field goes to the top, and what it finds has the rest)
+              const el = e.currentTarget;
+              if (matchMedia("(orientation: landscape) and (max-height: 520px)").matches) return;
+              window.setTimeout(() => el.isConnected && el.closest(".pk-field")?.scrollIntoView({ block: "start", behavior: "smooth" }), 280);
             }}
-          >
-            <X size={18} />
-          </button>
-        )}
-      </div>
-
-      {!typed ? (
-        <>
-          <div className="pk-head">
-            <h3>{zh ? "没想好？这些里挑一首" : "Nothing in mind? Start here"}</h3>
-            {seeds.length > SEEDS && (
-              <button type="button" className="pk-again" onClick={() => setPage((p) => ((p + 1) * SEEDS + SEEDS <= seeds.length ? p + 1 : 0))}>
-                <Shuffle size={16} aria-hidden="true" />
-                {zh ? "换一批" : "More"}
-              </button>
-            )}
-          </div>
-          <ul className="pk-list" key={page}>
-            {shown.length ? shown.map(row) : !lost && Array.from({ length: SEEDS }, (_, i) => <li key={i} className="pk-blank" aria-hidden="true" />)}
-          </ul>
-          {lost && <p className="pk-say">{zh ? "网断了，歌单没加载出来" : "No connection: the songs didn't load"}</p>}
-        </>
-      ) : (
-        <>
-          {hits.length > 0 && <ul className="pk-list">{hits.map(row)}</ul>}
-          {more.length > 0 && (
-            <>
-              <div className="pk-head">
-                <h3>{zh ? "Apple Music 上还有" : "Also on Apple Music"}</h3>
-              </div>
-              <ul className="pk-list">{more.map(row)}</ul>
-            </>
-          )}
-          {waiting && <p className="pk-say" role="status">{zh ? "去 Apple Music 找…" : "Asking Apple Music…"}</p>}
-          {refused && <p className="pk-say" role="status">{zh ? "Apple 这会儿忙不过来，等几秒再找一次" : "Apple is busy. Try again in a few seconds"}</p>}
-          {askedIt && !more.length && !hits.length && <p className="pk-say" role="status">{zh ? "没找到。换个写法，或者只写歌名" : "Not found. Try the title alone"}</p>}
-          {!waiting && !askedIt && typed.length > 1 && (finder || lost) && !(hits.length > 0 && /^[a-z]{2,5}$/i.test(typed) && zh) && (
-            <button type="button" className="pk-apple" onClick={() => askNow(typed)}>
-              <Search size={17} aria-hidden="true" />
-              <span>{zh ? `去 Apple Music 找「${typed}」` : `Look on Apple Music for “${typed}”`}</span>
+            onKeyDown={(e) => {
+              if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+              e.currentTarget.blur();
+              if (typed && !hits.length) askNow(typed);
+            }}
+            placeholder={zh ? "歌名、歌手，或首字母：qt" : "Song or singer"}
+            aria-label={zh ? "找一首歌" : "Find a song"}
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            enterKeyHint="search"
+          />
+          {q && (
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label={zh ? "清空" : "Clear"}
+              onClick={() => {
+                setQ("");
+                field.current?.focus();
+              }}
+            >
+              <X size={18} />
             </button>
           )}
-        </>
-      )}
-      {other && <Act>{other}</Act>}
+        </div>
+      </div>
+      <div className="pk-found">
+        {!typed ? (
+          <>
+            <div className="pk-head">
+              <h3>{zh ? "没想好？这些里挑一首" : "Nothing in mind? Start here"}</h3>
+              {seeds.length > SEEDS && (
+                <button type="button" className="pk-again" onClick={() => setPage((p) => ((p + 1) * SEEDS + SEEDS <= seeds.length ? p + 1 : 0))}>
+                  <Shuffle size={16} aria-hidden="true" />
+                  {zh ? "换一批" : "More"}
+                </button>
+              )}
+            </div>
+            <ul className="pk-list" key={page}>
+              {shown.length ? shown.map(row) : !lost && Array.from({ length: SEEDS }, (_, i) => <li key={i} className="pk-blank" aria-hidden="true" />)}
+            </ul>
+            {lost && <p className="pk-say">{zh ? "网断了，歌单没加载出来" : "No connection: the songs didn't load"}</p>}
+          </>
+        ) : (
+          <>
+            {hits.length > 0 && <ul className="pk-list">{hits.map(row)}</ul>}
+            {more.length > 0 && (
+              <>
+                <div className="pk-head">
+                  <h3>{zh ? "Apple Music 上还有" : "Also on Apple Music"}</h3>
+                </div>
+                <ul className="pk-list">{more.map(row)}</ul>
+              </>
+            )}
+            {waiting && <p className="pk-say" role="status">{zh ? "去 Apple Music 找…" : "Asking Apple Music…"}</p>}
+            {refused && <p className="pk-say" role="status">{zh ? "Apple 这会儿忙不过来，等几秒再找一次" : "Apple is busy. Try again in a few seconds"}</p>}
+            {askedIt && !more.length && !hits.length && <p className="pk-say" role="status">{zh ? "没找到。换个写法，或者只写歌名" : "Not found. Try the title alone"}</p>}
+            {!waiting && !askedIt && typed.length > 1 && (finder || lost) && !letters && (
+              <button type="button" className="pk-apple" onClick={() => askNow(typed)}>
+                <Search size={17} aria-hidden="true" />
+                <span>{zh ? `去 Apple Music 找「${typed}」` : `Look on Apple Music for “${typed}”`}</span>
+              </button>
+            )}
+          </>
+        )}
+      </div>
+      {other && <Act key="other">{other}</Act>}
     </div>
   );
 }

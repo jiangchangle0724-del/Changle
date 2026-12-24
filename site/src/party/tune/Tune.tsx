@@ -15,11 +15,12 @@ import { setLight } from "../../lib/motion";
 import { seatNumber } from "../../lib/people";
 import { track as count } from "../../lib/track";
 import { useStaysLit } from "../../lib/wakeLock";
-import { eachFor, OURS_LEAST } from "../../shared/ours";
+import { differentOf, eachFor, OURS_LEAST } from "../../shared/ours";
 import { DEFAULT_POOL } from "../../shared/songs";
 import { go } from "../../router";
 import { usePenaltyText, useStore } from "../../store";
 import { ToastProvider } from "../../ui/Toast";
+import { keepAsked, readAsked } from "./asked";
 import { challengeFrom, newSeed, readChallenge, type Challenge } from "./challenge";
 import { ChallengeIntro, ChallengeResult } from "./ChallengeParts";
 import { Sleeve } from "./Crate";
@@ -88,25 +89,6 @@ export function Tune({ onBack, challenge }: { onBack: () => void; challenge?: st
   );
 }
 
-/** 一人一首's questions this phone has asked lately, the latest last: they come round again after all the others */
-const ASKED = "changle.tune.asked";
-const readAsked = (): string[] => {
-  try {
-    const x = JSON.parse(localStorage.getItem(ASKED) ?? "[]") as unknown;
-    return Array.isArray(x) ? x.filter((k): k is string => typeof k === "string") : [];
-  } catch {
-    return [];
-  }
-};
-const keepAsked = (ids: string[]) => {
-  try {
-    localStorage.setItem(ASKED, JSON.stringify(ids.slice(-40)));
-  } catch {
-    /* private mode: it just isn't kept */
-  }
-  return ids;
-};
-
 function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | null; code?: string }) {
   const { players, lang, family } = useStore();
   const custom = usePenaltyText().isCustom;
@@ -130,6 +112,10 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
   const [singing, setSinging] = useState(false);
   const [mix, setMix] = useState(DEFAULT_POOL);
   const [daily, setDaily] = useState<DailyDone | null>(readDaily);
+  // (down to two of them: nobody left to guess about, and the record goes back in its box)
+  useEffect(() => {
+    if (!many) setAt((was) => (was === "ours" ? firstRec(zh) : was));
+  }, [many, zh]);
   // 一人一首: the question next in turn, and how many songs each
   const [askedIds, setAskedIds] = useState(readAsked);
   const themes = useMemo(() => themesFor(today, askedIds, family), [today, askedIds, family]);
@@ -224,7 +210,7 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
       setGame({ ...base, pool: "", way: how.level === "snap" ? "snap" : "whole", total: people.length * perHead, ours: { theme: theme.id, each: perHead, put: [] } });
       setRound(1);
       setScores({});
-      setAskedIds(keepAsked([...askedIds.filter((x) => x !== theme.id), theme.id]));
+      setAskedIds(keepAsked(theme.id));
       setThemeAt(0);
       return setPhase("gather");
     }
@@ -238,7 +224,7 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
 
   // 一人一首: everyone's song is in, and the record they made goes on
   const played = (put: Put[], off: From) => {
-    if (game?.ours) start({ ...game, seed: newSeed(), total: new Set(put.map((p) => p.found.id)).size, ours: { ...game.ours, put } }, off);
+    if (game?.ours) start({ ...game, seed: newSeed(), total: differentOf(put.map((p) => p.found)), ours: { ...game.ours, put } }, off);
   };
   const onTurn = useCallback((turn: number) => setRound(turn + 1), []);
 

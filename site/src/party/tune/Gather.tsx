@@ -1,41 +1,23 @@
 import { Hand, Play as PlayIcon, RotateCcw, SkipForward } from "lucide-react";
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
-import { themeOf, type OurTheme } from "../../data/ourThemes";
-import { REC } from "../../data/records";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import type { OurTheme } from "../../data/ourThemes";
 import { useKeepProgress } from "../../games/Resume";
 import { haptic, sfx } from "../../lib/sfx";
-import { OURS_LEAST } from "../../shared/ours";
+import { differentOf, OURS_SONGS } from "../../shared/ours";
 import { useStore } from "../../store";
 import { Buddy, useFigures, useLooks } from "./Buzzers";
 import { needleDrop, sleeveSlide } from "./deckSound";
 import { boxOf, type From } from "./flight";
 import type { Found } from "./find";
 import type { Dressed, Look } from "./looks";
+import { cutsFrom, OurDisc } from "./OurDisc";
 import { Picker } from "./Pick";
-import { ScoreDisc, type Cut } from "./ScoreDisc";
+import { Question } from "./Question";
 import { TuneAction } from "./ShellActions";
 import "./gather.css";
 
 export type Put = { pid: string; found: Found };
 export type GatherKept = { put: Put[]; turn: number };
-
-/** everyone's stretch of the record so far, in their colours, and the places still empty */
-export function cutsFrom(colors: (string | undefined)[], all: number): Cut[] {
-  return Array.from({ length: Math.max(all, colors.length) }, (_, i) => (colors[i] ? { pts: 3, colors: [colors[i]!] } : { pts: 0, colors: [] }));
-}
-
-/** The record so far, a stretch of its groove for every song that has gone in. */
-export function OurDisc({ cuts, n, of, zh, discRef, children }: { cuts: Cut[]; n: number; of: number; zh: boolean; discRef?: RefObject<HTMLDivElement | null>; children?: ReactNode }) {
-  return (
-    <div className="ga-disc" ref={discRef}>
-      <ScoreDisc cuts={cuts} gel={REC.ours.gel} deep={REC.ours.deep}>
-        <strong className="tabular">{n}</strong>
-        <small className="tabular">{zh ? `共 ${of} 首` : `of ${of}`}</small>
-      </ScoreDisc>
-      {children}
-    </div>
-  );
-}
 
 /**
  * 一人一首 on one phone: it goes round, and everyone sneaks a song in. Whose turn it is, a screen nobody else
@@ -56,7 +38,7 @@ export function Gather({ people, theme, each, saved, keepWith, onTurn, onDone }:
 
   const has = (pid: string, list = put) => list.filter((p) => p.pid === pid);
   const who = people[turn];
-  const songs = new Set(put.map((p) => p.found.id)).size;
+  const songs = differentOf(put.map((p) => p.found));
   const cuts = cutsFrom(
     put.map((p) => looks.get(p.pid)?.color),
     people.length * each,
@@ -86,7 +68,7 @@ export function Gather({ people, theme, each, saved, keepWith, onTurn, onDone }:
           <>
             <Buddy look={looks.get(who.id)!} className="pk-me" />
             <span>
-              {themeOf(theme, null, zh)}
+              <Question theme={theme} of={null} zh={zh} />
               {each > 1 && <em className="tabular">{zh ? `第 ${mine.length + 1} 首，共 ${each} 首` : `${mine.length + 1} of ${each}`}</em>}
             </span>
           </>
@@ -128,15 +110,24 @@ export function Gather({ people, theme, each, saved, keepWith, onTurn, onDone }:
       </Turn>
     );
 
-  const enough = songs >= OURS_LEAST;
+  const enough = songs >= OURS_SONGS;
+  const short = people.some((p) => has(p.id).length < each);
   return (
     <div className="ga is-ready">
-      <h2 className="ga-ask">{enough ? (zh ? `收齐了，${songs} 首` : `${songs} songs are in`) : zh ? `才 ${songs} 首，凑够 ${OURS_LEAST} 首才能放` : `${songs} so far. It takes ${OURS_LEAST}`}</h2>
+      <h2 className="ga-ask">{enough ? (zh ? `收齐了，${songs} 首` : `${songs} songs are in`) : put.length > 1 ? (zh ? "你们放的是同一首！" : "You all picked the same song!") : zh ? "歌还不够，再传一圈" : "Not enough songs yet"}</h2>
       <OurDisc cuts={cuts} n={put.length} of={people.length * each} zh={zh} discRef={disc} />
       <Rules zh={zh} />
-      {people.some((p) => has(p.id).length < each) && (
+      {(short || !enough) && (
         <TuneAction>
-          <button type="button" className={`btn btn-lg btn-block ${enough ? "btn-ghost" : "btn-primary"}`} onClick={() => setTurn(after(0, put))}>
+          <button
+            type="button"
+            className={`btn btn-lg btn-block ${enough ? "btn-ghost" : "btn-primary"}`}
+            onClick={() => {
+              // (all in, and all the same: from the start)
+              if (!short) setPut([]);
+              setTurn(short ? after(0, put) : 0);
+            }}
+          >
             <RotateCcw size={18} aria-hidden="true" />
             {zh ? "再传一圈" : "Round again"}
           </button>
@@ -166,7 +157,9 @@ function Turn({ zh, theme, name, look, first, children }: { zh: boolean; theme: 
   return (
     <div className="ga" style={{ ["--tc" as string]: look.color } as CSSProperties}>
       <p className="ga-lead">{first ? (zh ? "手机传一圈，每人偷偷放一首" : "Pass the phone. Everyone sneaks one in") : zh ? "这轮放的是" : "This round"}</p>
-      <h2 className="ga-ask">{zh ? theme.zh : themeOf(theme, null, false)}</h2>
+      <h2 className="ga-ask">
+        <Question theme={theme} of={zh ? undefined : null} zh={zh} />
+      </h2>
       {children}
       <p className="ga-hand">
         <small>{zh ? "手机交给" : "Pass the phone to"}</small>
@@ -177,10 +170,10 @@ function Turn({ zh, theme, name, look, first, children }: { zh: boolean; theme: 
 }
 
 /** What's different about this record, said once it's made: three short lines. */
-export function Rules({ zh, net = false }: { zh: boolean; net?: boolean }) {
+export function Rules({ zh, net = false, race = false }: { zh: boolean; /** at a table of phones */ net?: boolean; /** ...where they slap, and don't all pick */ race?: boolean }) {
   return (
     <ol className="ga-rules">
-      <li>{zh ? (net ? "歌响了，选出对的歌名" : "手机放桌子中间，听出来就拍自己的团子") : net ? "When it plays, pick the right title" : "Phone in the middle. Know it? Slap your own dumpling"}</li>
+      <li>{zh ? (!net ? "手机放桌子中间，听出来就拍自己的团子" : race ? "听出来就拍，再选出歌名" : "歌响了，选出对的歌名") : !net ? "Phone in the middle. Know it? Slap your own dumpling" : race ? "Know it? Slap, then pick the title" : "When it plays, pick the right title"}</li>
       <li>{zh ? "自己放的那首别出声，装作没听过" : "Your own song: keep a straight face"}</li>
       <li>{zh ? (net ? "再猜这首是谁放的，猜中加一分" : "谁答对，谁来猜这首是谁放的") : net ? "Then guess whose it was: a point if you're right" : "Whoever gets it guesses whose it was"}</li>
     </ol>

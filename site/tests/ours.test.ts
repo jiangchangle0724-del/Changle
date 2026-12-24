@@ -5,7 +5,7 @@ import { LISTS } from "../src/data/records";
 import { SONG_ROWS } from "../src/data/songs";
 import { linesOf, prizes } from "../src/party/tune/ourWords";
 import type { Result } from "../src/party/tune/result";
-import { deckOf, eachFor, ourFour } from "../src/shared/ours";
+import { deckOf, differentOf, eachFor, ourFour } from "../src/shared/ours";
 import { fromRow, seeded, titleKey, type Song } from "../src/shared/songs";
 
 let n = 0;
@@ -35,6 +35,8 @@ test("the same song from two of them is one song of both: another release of it 
   const d = deckOf(put(["x", a], ["y", { ...a, id: 1, t: "晴天 " }], ["z", ALL[5]], ["x", a]), () => 0.5);
   assert.equal(d.length, 2);
   assert.deepEqual(d.find((o) => o.song.id !== ALL[5].id)!.by, ["x", "y"]);
+  assert.equal(differentOf([a, { ...a, id: 1, t: "晴天 " }, ALL[5]]), 2);
+  assert.equal(differentOf([]), 0);
 });
 test("the four titles: the song once, three others people know, none of them on this record, no carol among love songs", () => {
   const known = new Set(Object.values(RECORD_IDS).flat());

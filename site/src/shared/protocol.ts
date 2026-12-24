@@ -825,6 +825,8 @@ export type TuneView = {
     /** the question (data/ourThemes.ts), and how many songs each */
     theme: string;
     each: number;
+    /** how many different songs they make so far */
+    songs: number;
     /** how many each has put in, and this phone's own */
     count: Record<string, number>;
     mine: SongCard[];

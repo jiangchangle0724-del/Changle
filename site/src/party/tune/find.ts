@@ -4,6 +4,7 @@
  * ("qt" is 晴天). A song that isn't one of ours comes from Apple's own search, asked only when it has to be:
  * Apple answers a home some twenty times a minute, and a whole party shares one home's address.
  */
+import { APART } from "../../shared/ours";
 import { checkRow, cleanTitle, guessLang, type Song, type SongRow } from "../../shared/songs";
 
 /** A song as the list shows it. `row`: the whole of it, for one that came from Apple (ours are known by their id). */
@@ -139,6 +140,34 @@ export function makeFinder(list: string, typedAs: (letters: string, name: string
       return shown(es, es.length);
     },
   };
+}
+
+/**
+ * A few to start from when nothing comes to mind, in the page's own language first: from the question's records;
+ * or this year's (`"new"`: no more than two by one singer, and no nursery rhyme that was only put out again), then
+ * the ones everybody sings. `mix` shuffles.
+ */
+export function startersFor(f: Finder, lists: Record<string, readonly number[]>, from: readonly string[] | "new", zh: boolean, mix: <T>(xs: T[]) => T[]): Found[] {
+  const home = (s: Found) => (zh ? s.l === 0 || s.l === 2 : s.l === 1);
+  const of = (ls: readonly string[]) => f.some(ls.flatMap((l) => lists[l] ?? []), zh);
+  if (from !== "new") {
+    const all = of(from);
+    const mine = mix(all.filter(home));
+    return mine.length >= 12 ? mine : [...mine, ...mix(all.filter((s) => !home(s)))];
+  }
+  const apart = new Set(APART.flatMap((l) => lists[l] ?? []));
+  const by = new Map<string, number>();
+  const fresh = mix(f.some("new", zh)).filter((s) => {
+    if (!home(s) || apart.has(s.id)) return false;
+    by.set(s.a, (by.get(s.a) ?? 0) + 1);
+    return by.get(s.a)! <= 2;
+  });
+  // (known ones before the rest; Cantonese after Mandarin, there being far more of it)
+  const rank = (s: Found) => (s.known ? 0 : s.l === 2 ? 2 : 1);
+  const first = [0, 1].flatMap((k) => fresh.filter((s) => rank(s) === k));
+  const seen = new Set(first.map((s) => s.id));
+  const rest = mix(of(zh ? ["hits", "ktv"] : ["en"])).filter((s) => home(s) && !seen.has(s.id));
+  return [...first, ...rest, ...fresh.filter((s) => rank(s) === 2)];
 }
 
 /* ------------------------------------------------------------------ Apple's own search */

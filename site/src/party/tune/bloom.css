@@ -144,6 +144,10 @@
   text-wrap: balance;
   animation: bl-title 420ms var(--ease-pop) 260ms both;
 }
+.bl-title .bl-says span {
+  color: inherit;
+  font: inherit;
+}
 .bl-title {
   position: absolute;
   left: 0;

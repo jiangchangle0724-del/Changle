@@ -45,7 +45,7 @@ export type Pad = { id: string; name: string; look: Look; score: number; mood: B
  * wins; no holder of the phone, no judge. The grid keeps every one of them big enough for a hand coming
  * in from across the table.
  */
-export function Buzzers({ pads, onBuzz, live, beat, label, children }: { pads: Pad[]; onBuzz?: (id: string, i: number) => void; /** they can be hit now */ live: boolean; /** the song's beat: seconds a beat, and how long ago one fell */ beat?: { len: number; since: number } | null; /** what a tap on them says, when that isn't the buzzer */ label?: string; children?: ReactNode }) {
+export function Buzzers({ pads, onBuzz, live, beat, label, plain, children }: { pads: Pad[]; onBuzz?: (id: string, i: number) => void; /** they can be hit now */ live: boolean; /** the song's beat: seconds a beat, and how long ago one fell */ beat?: { len: number; since: number } | null; /** what a tap on them says, when that isn't the buzzer */ label?: string; /** no points on them (they're people to pick from, not buzzers) */ plain?: boolean; children?: ReactNode }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const n = pads.length;
@@ -54,7 +54,7 @@ export function Buzzers({ pads, onBuzz, live, beat, label, children }: { pads: P
   const over = n % cols;
   return (
     <div
-      className={`bz ${live ? "is-live" : ""} ${n > 8 ? "is-crowd" : ""} n${n}`}
+      className={`bz ${live ? "is-live" : ""} ${n > 8 ? "is-crowd" : ""} ${plain ? "is-plain" : ""} n${n}`}
       style={{ ["--cols" as string]: cols, ["--rows" as string]: Math.ceil(n / cols), ["--beat" as string]: `${beat?.len ?? 0.6}s`, ["--since" as string]: `${-(beat?.since ?? 0)}s` } as CSSProperties}
       role="group"
       aria-label={label ?? (zh ? "抢答：点自己的团子" : "Buzz in: tap your own")}
@@ -83,10 +83,12 @@ export function Buzzers({ pads, onBuzz, live, beat, label, children }: { pads: P
             <Buddy look={p.look} mood={p.mood} i={i} />
             <span className="bz-name">{p.name}</span>
           </span>
-          <span className="bz-score tabular" key={p.score}>
-            {p.score}
-            <span className="ui-visually-hidden">{zh ? "分" : p.score === 1 ? " point" : " points"}</span>
-          </span>
+          {!plain && (
+            <span className="bz-score tabular" key={p.score}>
+              {p.score}
+              <span className="ui-visually-hidden">{zh ? "分" : p.score === 1 ? " point" : " points"}</span>
+            </span>
+          )}
           {p.plus ? <span className="bz-plus tabular">+{p.plus}</span> : null}
           <Tick />
         </button>

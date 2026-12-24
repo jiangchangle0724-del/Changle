@@ -13,6 +13,15 @@
   min-height: 0;
   padding-top: var(--space-3);
 }
+/* the question's two halves: whole, on one line or two */
+.ga-half {
+  display: inline-block;
+}
+/* (one above the other; side by side on a phone held sideways, below) */
+.pk-top,
+.pk-found {
+  display: contents;
+}
 .pk-ask {
   display: flex;
   align-items: center;
@@ -25,7 +34,7 @@
   line-height: 1.25;
   text-wrap: balance;
 }
-.pk-ask > span:last-child {
+.pk-ask > span:not(.bd) {
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -384,7 +393,158 @@
   font-size: var(--text-sm);
   font-weight: 800;
 }
+/* at a table of phones: everyone in front of the record they're making, and who is still looking for a song */
+.ga.is-net {
+  justify-content: flex-start;
+  gap: 10px;
+  padding-block: var(--space-3) var(--space-2);
+}
+.ga.is-net .ga-ask {
+  font-size: var(--text-xl);
+}
+.ga.is-net .ga-disc {
+  width: min(54vw, 27svh, 340px);
+  margin: 0;
+}
+.ga-who {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2) 2px;
+  width: 100%;
+  margin: -44px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ga-who li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  /* (six in a row on any phone: five of them, and the place for one more) */
+  flex: 0 0 min(62px, (100% - 10px) / 6);
+  min-width: 0;
+}
+.ga-who li > .bd {
+  height: 56px;
+}
+.ga-who li:not(.is-in, .ga-more) > .bd {
+  opacity: 0.72;
+}
+.ga-who li.is-away {
+  opacity: 0.5;
+}
+.ga-who small {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ga-who .is-in small {
+  color: var(--color-text);
+}
+/* over their head: in, or how many of theirs, or still looking */
+.ga-mark {
+  position: absolute;
+  top: -4px;
+  right: 2px;
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 4px;
+  border-radius: var(--r-pill);
+  background: var(--color-raised);
+  box-shadow: 0 0 0 3px var(--color-bg);
+  color: var(--color-text-2);
+  font: 800 var(--text-xs) / 1 var(--font-display);
+  font-style: normal;
+}
+.is-in > .ga-mark {
+  background: var(--tc);
+  color: var(--color-bg);
+  animation: ga-in 420ms var(--ease-pop) both;
+}
+.ga-mark svg {
+  width: 15px;
+  height: 15px;
+}
+@keyframes ga-in {
+  from {
+    transform: scale(0.2);
+  }
+}
+/* (three dots, thinking) */
+.ga-mark > span {
+  width: 14px;
+  height: 4px;
+  background: radial-gradient(circle at 2px 2px, currentColor 1.7px, transparent 2px) 0 0 / 5px 4px;
+  animation: ga-think 1.4s steps(4, jump-none) infinite;
+}
+@keyframes ga-think {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+.ga-more button {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  min-height: 76px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+}
+.ga-more i {
+  display: grid;
+  place-items: center;
+  height: 56px;
+}
+.ga-more svg {
+  box-sizing: content-box;
+  width: 18px;
+  height: 18px;
+  padding: 11px;
+  border-radius: 38%;
+  background: var(--color-raised);
+  box-shadow: var(--shadow-flat);
+  color: var(--color-text-2);
+}
+.ga-mine {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+.ga.is-net .ga-rules {
+  margin-top: var(--space-1);
+}
+/* (ten and more: a smaller record, and them closer together) */
+.ga.is-net.is-many .ga-disc {
+  width: min(46vw, 22svh, 300px);
+}
+.ga.is-many .ga-who {
+  gap: 4px 2px;
+}
+@media (max-height: 620px) and (orientation: portrait) {
+  .ga.is-net {
+    gap: var(--space-2);
+    padding-top: var(--space-2);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .is-in > .ga-mark,
+  .ga-mark > span,
   .pk-list > li,
   .pk-sleeve,
   .pk-disc,
@@ -404,11 +564,42 @@
     padding-block: 0;
     text-align: left;
   }
+  .ga.is-net {
+    grid-template-rows: repeat(4, auto);
+    align-content: safe center;
+    row-gap: 6px;
+  }
+  .ga.is-net .ga-ask {
+    font-size: var(--text-lg);
+  }
+  .ga.is-net .ga-disc {
+    width: min(30vw, 100svh - 150px);
+  }
+  .ga.is-net .ga-who {
+    justify-content: flex-start;
+    margin: 0;
+  }
+  .ga-who li > .bd,
+  .ga-more i {
+    height: 46px;
+  }
+  .ga-more button {
+    min-height: 64px;
+  }
+  .ga.is-net .ga-mine {
+    justify-content: flex-start;
+  }
+  .ga.is-net .ga-rules {
+    display: none;
+  }
   .ga-disc {
     grid-column: 1;
     grid-row: 1 / span 4;
     width: min(34vw, 100svh - var(--bar-h) - 84px);
     margin: 0;
+  }
+  .ga-next.bd {
+    bottom: -4%;
   }
   .ga > :not(.ga-disc) {
     grid-column: 2;
@@ -420,8 +611,48 @@
   .ga-hand strong {
     font-size: var(--text-2xl);
   }
-  .pk-list {
-    grid-template-columns: 1fr 1fr;
+  /* (finding a song: what to look for on the left, and stays; what there is on the right) */
+  .pk:not(.is-chosen),
+  .ng:has(> .pk:not(.is-chosen)) {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    column-gap: var(--space-6);
+    padding-top: var(--space-1);
+  }
+  .pk-top {
+    position: sticky;
+    top: 0;
+    display: grid;
+    grid-area: 1 / 1;
+    grid-template-columns: minmax(0, 1fr);
+    align-self: start;
+    gap: var(--space-3);
+    min-width: 0;
+    padding-top: var(--space-1);
+  }
+  .pk-top .pk-ask {
+    justify-content: flex-start;
+    font-size: var(--text-lg);
+  }
+  .pk-found {
+    display: grid;
+    grid-area: 1 / 2;
+    align-content: start;
+    gap: var(--space-3);
+    min-width: 0;
+  }
+  .pk-found .pk-head {
+    min-height: 40px;
+  }
+  .ng > .pk:not(.is-chosen) {
+    display: contents;
+  }
+  .ng > .nt-pick {
+    grid-area: 1 / 1;
+    align-self: end;
+  }
+  .ng > .is-chosen + .nt-pick {
+    align-self: auto;
   }
   .pk-one {
     grid-template-columns: auto minmax(0, 1fr);
@@ -430,8 +661,15 @@
     column-gap: var(--space-6);
     text-align: left;
   }
+  /* (they've read what it has to be: the cover can have that room) */
+  .pk.is-chosen .pk-ask {
+    display: none;
+  }
+  .pk-one {
+    padding: 0;
+  }
   .pk-sleeve {
-    --w: min(26vw, 100svh - var(--bar-h) - 130px);
+    --w: min(30vw, 100svh - 156px);
     grid-row: 1 / span 2;
     margin-bottom: 0;
   }
@@ -444,9 +682,47 @@
     justify-self: start;
   }
 }
-/* a tablet or a computer: the list in two columns */
+/* a tablet or a computer: the list in two columns, and everything on the record bigger */
 @media (min-width: 700px) and (min-height: 521px) {
+  .app:has(.pk, .ga) {
+    max-width: 760px;
+  }
   .pk-list {
     grid-template-columns: 1fr 1fr;
+  }
+  .pk-ask,
+  .ga.is-net .ga-ask {
+    font-size: var(--text-3xl);
+  }
+  .ga.is-net {
+    gap: var(--space-4);
+    padding-top: var(--space-8);
+  }
+  .ga.is-net .ga-disc {
+    width: min(420px, 40svh);
+  }
+  .ga.is-net .ga-who {
+    gap: var(--space-3) var(--space-2);
+    margin-top: -76px;
+  }
+  .ga.is-net .ga-who li {
+    flex-basis: 96px;
+  }
+  .ga-who li > .bd,
+  .ga-more i {
+    height: 88px;
+  }
+  .ga-who small {
+    font-size: var(--text-md);
+  }
+  .ga-mark {
+    top: 0;
+    right: 10px;
+    min-width: 30px;
+    height: 30px;
+    font-size: var(--text-sm);
+  }
+  .ga-rules li {
+    font-size: var(--text-lg);
   }
 }
