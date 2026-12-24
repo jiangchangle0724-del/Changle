@@ -129,6 +129,9 @@ export function gripsOf(d: Doing, p: number): [Grip, Grip] {
   if (d.kind === "invite") return ["open", "hold"];
   if (d.kind === "idle") return ["easy", "easy"];
   if (d.kind === "clap") return ["flat", "flat"];
+  // (the lesson: watch me; only the feet, only the hands; clapping everybody in)
+  if (d.kind === "ready") return d.part === "look" ? [p < 1.8 ? "vee" : "point", "hold"] : d.part === "feet" ? ["hold", "hold"] : d.part === "hands" ? ["open", "open"] : ["flat", "flat"];
+  if (d.kind === "move" && d.only === "feet") return ["hold", "hold"];
   const h = d.kind === "move" ? HANDS[d.id] : d.kind === "cheer" ? "vee" : undefined;
   if (!h) return ["open", "open"];
   let pair: Pair = "open";

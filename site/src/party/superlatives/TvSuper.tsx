@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { seatColor } from "../../account/Avatar";
-import { PACK_NAMES, PACKS } from "../../data/superlatives";
+import { heatOf, PACK_NAMES, PACKS, proveOf } from "../../data/superlatives";
 import { useRoom, useRoomEvent } from "../../online/RoomContext";
 import { HIDDEN } from "../../shared/engine/games/superlatives";
 import type { SuperView } from "../../shared/protocol";
@@ -16,6 +16,7 @@ import { Sign } from "./night/Sign";
 import { Theatre, type Scene } from "./night/Theatre";
 import type { WinnerHandle, WinnerStar } from "./night/Winner";
 import { FinaleScene, Named, Said, WinScene } from "./parts";
+import { Offer, ProveScene } from "./Prove";
 import { modeName } from "./Rules";
 import { useSeatMemory } from "./seats";
 import { play } from "./sounds";
@@ -68,6 +69,8 @@ export default function TvSuper({ v, sound }: TvViewProps<SuperView>) {
   const ids = [...players.map((p) => p.id), ...gone(Object.keys(v.awards).filter((id) => v.awards[id].length > 0))];
   const awards: Record<string, Won[]> = Object.fromEntries(Object.entries(v.awards).map(([id, list]) => [id, list.map((a) => ({ ...a, by: a.by ? name(a.by) : undefined }))]));
 
+  /** 来真的: what whoever won this title can do about it */
+  const dare = v.phase === "reveal" && !v.custom ? proveOf(v.title) : null;
   const tag = (
     <RoundTag>
       {v.phase === "setup" ? (zh ? `${v.total} 个奖` : `${v.total} awards`) : zh ? `第 ${v.round} 个奖` : `Award ${v.round}`}
@@ -82,7 +85,7 @@ export default function TvSuper({ v, sound }: TvViewProps<SuperView>) {
       round={tag}
       clock={v.phase === "vote" ? <TvClock endsAt={v.endsAt} total={VOTE_MS} sound={sound} /> : v.phase === "ask" ? <TvClock endsAt={v.endsAt} total={ASK_MS} sound={false} /> : v.phase === "dare" ? <TvClock endsAt={v.endsAt} total={DARE_MS} sound={sound} /> : null}
     >
-      <Theatre wide className="is-tv" scene={scene} shut={v.phase === "setup"} quiet={!sound}>
+      <Theatre wide className="is-tv" scene={scene} heat={heatOf(v.packs)} shut={v.phase === "setup"} quiet={!sound}>
         {v.phase === "setup" && (
           <div className="aw-pass tvs-wait">
             <span className="tvs-cup" aria-hidden="true">
@@ -127,8 +130,25 @@ export default function TvSuper({ v, sound }: TvViewProps<SuperView>) {
           </>
         )}
 
-        {v.phase === "reveal" && v.counts && (
-          <WinScene winners={v.winners.map(star)} names={and(v.winners)} title={tr(v.title)} handle={winner} quiet={!sound} said={<Said zh={zh} winners={v.winners} counts={v.counts} voted={v.voted} streak={v.streak} name={name} />}>
+        {v.phase === "reveal" && v.real === "on" && dare && (
+          <ProveScene stars={v.winners.map(star)} names={and(v.winners)} dare={dare} zh={zh} handle={winner} still>
+            <House key={v.round} ref={house} people={cast.filter((s) => !v.winners.includes(s.id))} target={winner} only="" label={zh ? "台下的人" : "The house"} quiet={!sound} />
+          </ProveScene>
+        )}
+        {v.phase === "reveal" && v.counts && !(v.real === "on" && dare) && (
+          <WinScene
+            winners={v.winners.map(star)}
+            names={and(v.winners)}
+            title={tr(v.title)}
+            handle={winner}
+            quiet={!sound}
+            said={
+              <>
+                <Said zh={zh} winners={v.winners} counts={v.counts} voted={v.voted} streak={v.streak} name={name} />
+                {v.real === "asked" && dare && <Offer dare={dare} zh={zh} />}
+              </>
+            }
+          >
             <House key={v.round} ref={house} people={cast.filter((s) => !v.winners.includes(s.id))} target={winner} only="" label={zh ? "台下的人" : "The house"} quiet={!sound} />
           </WinScene>
         )}
@@ -148,7 +168,7 @@ export default function TvSuper({ v, sound }: TvViewProps<SuperView>) {
 
         {v.phase === "ceremony" && (
           <>
-            <FinaleScene people={ids.map(star)} last={lastTitles({ ids, awards, hits: v.hits, nods: v.nods ?? {}, threw: v.threw ?? {}, rounds: v.round })} awards={awards} best={bestOf({ ids, awards })} tr={tr} zh={zh} quiet={!sound} />
+            <FinaleScene people={ids.map(star)} last={lastTitles({ ids, awards, hits: v.hits, nods: v.nods ?? {}, threw: v.threw ?? {}, proved: v.proved, rounds: v.round })} awards={awards} best={bestOf({ ids, awards })} tr={tr} zh={zh} quiet={!sound} />
             <p className="tvs-take">{zh ? "合照在每个人的手机上，点「存合照」" : "The photo is on everyone's phone"}</p>
           </>
         )}

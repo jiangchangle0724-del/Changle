@@ -10,6 +10,7 @@ import type { GameMode } from '../physics/world';
 import { minPlayers, SIDES, TIERS } from '../sides';
 import { h } from './dom';
 import { icon, type IconName } from './icons';
+import { nightArt } from './party-art';
 import { openSheet, type Sheet } from './sheet';
 import { shot } from './shots';
 import { starsRow } from './home';
@@ -58,7 +59,7 @@ export function openMap(get: () => Menu, cmd: (c: PadCmd) => void, onClose: () =
     extra: () => seg(tr('单人还是多人', 'Solo or multiplayer'), SIDES, get().side, sideName, (side) => cmd({ do: 'side', side }), 'sides'),
     body: (close) => {
       const m = get();
-      const special = !!(m.daily?.on || m.custom?.on);
+      const special = !!(m.daily?.on || m.custom?.on || m.party?.on);
       const tierNow = special ? null : m.holiday ? 'holiday' : m.tier;
       const tiers: (0 | 1 | 2 | 'holiday')[] = [...TIERS, ...(m.mode === 'climb' && m.holiday !== undefined ? (['holiday'] as const) : [])];
       const list = m.list ?? [];
@@ -66,7 +67,7 @@ export function openMap(get: () => Menu, cmd: (c: PadCmd) => void, onClose: () =
       const all = list.reduce((n, l) => n + (l.stars?.length ?? 0), 0);
       // 节日关、今天的每日一关、带来的自制关：排在格子最前面，颜色不一样
       const today = (ic: IconName, cls: string, id: string, what: string, name: string, level: string, world: string, on: boolean, c: PadCmd): HTMLElement => {
-        const pic = shot(level, world);
+        const pic = cls === 'night' ? nightArt() : shot(level, world);
         pic.append(h('span', { class: 'num today' }, icon(ic)));
         if (on) pic.append(h('span', { class: 'picked' }, icon('check')));
         return h(
@@ -112,6 +113,8 @@ export function openMap(get: () => Menu, cmd: (c: PadCmd) => void, onClose: () =
         );
       });
       const specials = [
+        // 派对夜（12-23）：两个人以上才有得比
+        m.party && m.side === 'multi' ? today('crown', 'night', 'mapParty', tr('一晚五局 · 颁冠军', 'Five rounds, one crown'), tr('派对夜', 'Party Night'), 'party', 'table', m.party.on, { do: 'party', on: true }) : null,
         m.fest ? today('party', 'fest', 'festBtn', tr('这几天才有', 'Holiday special'), pickLang(m.fest.name), `fest-${m.fest.id}`, m.fest.id, m.fest.on, { do: 'fest' }) : null,
         m.daily ? today('calendar', 'daily', 'mapDaily', tr('每日一关 · 有排行', 'Daily · with a board'), pickLang(m.daily.name), m.daily.id, m.daily.world, m.daily.on, { do: 'daily' }) : null,
         m.custom ? today('hammer', 'custom', 'customBtn', tr('自制关', 'Custom level'), pickLang(m.custom.name), 'custom', 'table', m.custom.on, { do: 'custom' }) : null,
@@ -125,7 +128,7 @@ export function openMap(get: () => Menu, cmd: (c: PadCmd) => void, onClose: () =
               m.mode === 'race' ? seg(tr('怎么分', 'Teams'), [false, true], m.teams, (x) => (x ? tr('甜队对咸队', 'Sweet vs Savory') : tr('各跑各的', 'Free for all')), (on) => cmd({ do: 'teams', on }), 'teams') : null,
             )
           : null,
-        m.side === 'multi' ? h('p', { class: 'map-hint', text: `${modeHint(m.mode, m.teams)}${minPlayers(m.side, m.mode) > m.players ? tr(`（要 ${minPlayers(m.side, m.mode)} 个人）`, ` (needs ${minPlayers(m.side, m.mode)} players)`) : ''}` }) : null,
+        m.side === 'multi' ? h('p', { class: 'map-hint', text: m.party?.on ? tr('派对夜：接红包、坐不住、一起闯关、抢元宝、比谁先，每局记分，最后颁冠军', 'Party Night: envelopes, last one hanging, a climb together, the gold and a race. Every round scores') : `${modeHint(m.mode, m.teams)}${minPlayers(m.side, m.mode) > m.players ? tr(`（要 ${minPlayers(m.side, m.mode)} 个人）`, ` (needs ${minPlayers(m.side, m.mode)} players)`) : ''}` }) : null,
         h(
           'div',
           { class: 'map-row' },

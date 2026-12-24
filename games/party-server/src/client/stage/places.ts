@@ -47,10 +47,13 @@ export function rows(n: number, wide: number): Spot[] {
   const from = 1.32;
   const each = Math.max(0.36, (wide * 0.97 - 0.26 - from) / 2);
   const s = Math.min(n <= 3 ? 0.64 : 0.56, each * 1.1);
+  // (a squarer screen: a step nearer the coach, so nobody's cut off at the edge)
+  const last = n >= 3 ? 2 : n === 2 ? 1.5 : 1;
+  const near = Math.min(0.34, Math.max(0, from + last * each + s * 0.5 - wide));
   return Array.from({ length: n }, (_, i) => {
     const row = Math.floor(i / 3);
     const inRow = Math.min(3, n - row * 3);
-    return { x: from + (i % 3) * each + (row % 2 ? each * 0.5 : inRow === 1 ? each : inRow === 2 ? each * 0.5 : 0), z: 0.30 - row * 0.80, s };
+    return { x: from - near + (i % 3) * each + (row % 2 ? each * 0.5 : inRow === 1 ? each : inRow === 2 ? each * 0.5 : 0), z: 0.30 - row * 0.80, s };
   });
 }
 

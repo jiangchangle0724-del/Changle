@@ -107,7 +107,7 @@ test("pay is from whoever the wording names, and two employers are two; pay from
     [line("SALARY CLOUDPEBBLE LTD"), "CLOUDPEBBLE LTD", "Cloudpebble Ltd"], [line("RENT PAYMENT MOONBURROW HOMES"), "MOONBURROW HOMES", "Moonburrow Homes"], [line("PAYROLL DEPOSIT 000123"), "Payroll", "Payroll Deposit"], [line("PAYROLL"), "Payroll", "Payroll"], [line("SALARY", "****4821"), "Salary", "Salary"],
   ] as const) {
     const classified = classify(txn, book);
-    assert.equal(classified.source, "dictionary", txn.description);
+    assert.equal(classified.source, "kind", txn.description);
     assert.equal(lineMerchant(txn, classified), name, txn.description);
     assert.equal(lineTitle(txn), title, txn.description);
   }

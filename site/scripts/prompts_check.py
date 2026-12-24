@@ -4,8 +4,10 @@ which the tidy scripts had walked past (docs/briefs/prompts.md).
 
 usage: python3 scripts/prompts_check.py [base_url] play  [seed] [steps] [390x664] [reduced] [family]
        python3 scripts/prompts_check.py [base_url] table [seed] [steps] [phones] [family]
-       python3 scripts/prompts_check.py [base_url] fit   [family] [tv]
+       python3 scripts/prompts_check.py [base_url] fit   [family] [tv] [390x664 ...]
        python3 scripts/prompts_check.py [base_url] flick
+       python3 scripts/prompts_check.py [base_url] who   [seed] [steps] [390x664] [reduced] [family]
+       python3 scripts/prompts_check.py [base_url] hunt  [seed] [steps] [phones] [family]
   play   one phone: faces, throws, the button, the last card back, the settings, a reload, the other language.
          Every ten steps the card lies straight, the page is as wide as the phone and the button leads on
   table  the same online: answers, the host's settings, cards of their own, a reload, a phone without signal
@@ -15,6 +17,9 @@ usage: python3 scripts/prompts_check.py [base_url] play  [seed] [steps] [390x664
          under the tag, no character left alone on a line. Run it after adding cards or changing how they are printed
          (tv: at the big screen's sizes only)
   family the same in 全家模式: 全家版's cards, its little acts, a finger for each card (the host's phone only, online)
+  who    谁干的 on one phone, the same hands: handing in, taking back, skipping, pointing, a reload, away to the
+         cards and back. Every ten steps the page fits the phone and the button leads on
+  hunt   谁干的 on every phone. Every ten steps all of them are at the same place, and it goes on from there
   flick  quick flicks and slow drags on a phone that draws four frames a second, twelve, and as many as it likes:
          every flick throws the card, no slow short drag does (src/lib/trail.ts)
 CHROME=/path/to/chrome for a browser other than Playwright's own.
@@ -127,7 +132,7 @@ def play(browser):
                 pg.locator(".game-setup").tap(timeout=1500)
                 pg.wait_for_timeout(500)
                 for _ in range(rnd.choice([1, 1, 2, 3])):
-                    f = pg.locator(".game-setup-body").locator(".seg button:not([disabled]), .pd-pick:not([disabled]):not(.is-write), .ui-switch:not([disabled])")
+                    f = pg.locator(".game-setup-body").locator(".set-way:nth-child(-n+2), .seg button:not([disabled]), .pd-pick:not([disabled]):not(.is-write), .ui-switch:not([disabled])")
                     if not f.count():
                         break
                     k = rnd.randrange(f.count())
@@ -238,7 +243,7 @@ def table(browser):
                 host.locator(".game-setup").first.tap(timeout=1500)
                 host.wait_for_timeout(450)
                 for _ in range(rnd.choice([1, 2, 3])):
-                    f = host.locator("dialog[open]").locator(".seg button:not([disabled]), .pd-pick:not([disabled]):not(.is-write), .ui-switch:not([disabled])")
+                    f = host.locator("dialog[open]").locator(".set-way:nth-child(-n+2), .seg button:not([disabled]), .pd-pick:not([disabled]):not(.is-write), .ui-switch:not([disabled])")
                     if f.count():
                         tap(f.nth(rnd.randrange(f.count())))
                         host.wait_for_timeout(rnd.choice([60, 300]))
@@ -246,8 +251,9 @@ def table(browser):
             elif a == "own" and g.locator('.pdn-pen[aria-label="自己出题"]').count():
                 tap(g.locator(".pdn-pen"))
                 g.wait_for_timeout(500)
+                g.locator("dialog[open] .po-pen").tap(timeout=1500)
                 g.locator("dialog[open] .po-pen").fill(rnd.choice(["在厕所睡着过", "把盐当成糖", "坐过站还假装没事"]) + str(rnd.randrange(99)), timeout=1500)
-                tap(g.locator("dialog[open] button[type=submit]"))
+                tap(g.locator("dialog[open] .po .ui-button-primary"))
                 g.wait_for_timeout(400)
                 g.keyboard.press("Escape")
             elif a == "reload":
@@ -293,7 +299,7 @@ def table(browser):
 MEASURE = """async ({ lang, names, family, size, only }) => {
   // (the page's own copies: Vite gives a file that changed since it started another address)
   const loaded = performance.getEntriesByType('resource').map((r) => r.name), at = (path) => loaded.find((n) => n.split('?')[0].endsWith(path)) ?? path;
-  const [react, client, card, data, store] = await Promise.all(['/deps/react.js', '/deps/react-dom_client.js', '/src/games/PromptCard.tsx', '/src/data/prompts.ts', '/src/store.tsx'].map((x) => import(at(x))));
+  const [react, client, card, whoCard, data, store] = await Promise.all(['/deps/react.js', '/deps/react-dom_client.js', '/src/games/PromptCard.tsx', '/src/games/WhoCard.tsx', '/src/data/prompts.ts', '/src/store.tsx'].map((x) => import(at(x))));
   const h = (react.default ?? react).createElement, { createRoot } = client.default ?? client;
   if (size) document.querySelector('.pd-deck').style.cssText = `flex: none; width: ${size[0]}px; height: ${size[1]}px; min-height: 0`;
   const layer = document.querySelector('.pd-layer.is-up'), deck = document.querySelector('.pd-deck').getBoundingClientRect();
@@ -312,6 +318,13 @@ MEASURE = """async ({ lang, names, family, size, only }) => {
       for (const name of who ? names : [''])
         for (const twist of who || family || only === 'hands' ? [null] : [null, 'flip']) all.push([c, name, twist, h(card.PromptCard, { mode, card: { zh: c.zh, en: c.en, cat: data.catAt(c, packs) }, lang, name, twist })]);
     }
+  // 谁干的: the same cards read out with somebody standing on them, and the longest anyone can write
+  const deed = (c) => all.push([c, '', 'who', h(whoCard.WhoCard, { card: { zh: c.zh, en: c.en, cat: 'life' }, lang, tag: lang === 'zh' ? '匿名 · 15 / 15' : 'Anonymous · 15 of 15' })]);
+  if (only !== 'acts') {
+    for (const c of data.CARDS.never) if (!c.off && packs.includes(data.catAt(c, packs)) && !c.zh.includes('{who}')) deed(c);
+    const long = lang === 'zh' ? '趁大家都睡着的时候偷偷把冰箱里最后一块蛋糕吃掉了，第二天还跟着一起找是谁吃的呢' : "told my mom I was at the library for three whole years and never set foot in it";
+    deed({ zh: long, en: long });
+  }
   if (family && only !== 'hands') for (const c of data.SHOWS) for (const name of [...names, '外婆、小表妹和 Alexandra']) all.push([c, name, null, h(card.ShowCard, { lang, who: name, act: c })]);
   for (const [c, name, twist, drawn] of all) {
     root.render(h(store.StoreProvider, null, h('div', { style: { display: 'contents' }, 'data-n': n }, drawn)));
@@ -350,15 +363,286 @@ def fit(browser):
     hands = [(1600, 900, [920, 400, "hands"]), (1600, 900, [860, 370, "hands"])]
     big = hands + ([(1600, 900, [960, 560, "acts"])] if FAMILY else [(1600, 900, size) for size in ([1240, 570], [860, 380], [760, 500])])
     screens = big if "tv" in ARGS else screens + big
+    only = [tuple(map(int, a.split("x"))) for a in ARGS[1:] if re.fullmatch(r"\d+x\d+", a)]
+    if only:
+        screens = [x for x in screens if x[:2] in only]
     for w, h, n in screens:
         for lang in ("zh", "en"):
             size = n if isinstance(n, list) else None
             pg = alone(browser, 4 if size else n, w, h, lang)
+            # (with a card up: the three ways over the cover are gone, and the card has their room)
+            pg.locator(".pd-main").tap()
+            pg.wait_for_timeout(900)
             r = pg.evaluate(MEASURE, {"lang": lang, "family": FAMILY, "size": size, "only": size[2] if size and len(size) > 2 else None, "names": ["Li", "阿杰", "Alexandra", "🐯虎妞", "STEVE WINWOOD", "温哥华最能喝的那个小王子"]})
             print(f"{'the big screen' if size else f'{w}x{h}, {n} people'}, {lang}: a card is {r['deck'][0]}x{r['deck'][1]}, {r['n']} looks, {r['room']}px to spare, {len(r['out'])} wrong", flush=True)
             for x in r["out"][:4]:
                 wrong(*x)
             pg.context.close()
+
+
+WHO = """() => {
+  const kept = JSON.parse(localStorage.getItem('changle.game.prompts') || 'null'), w = kept && kept.data.who, main = document.querySelector('.pd-main');
+  return { ways: document.querySelectorAll('.pd-ways').length, phase: w ? w.phase : 'cover', turn: w ? w.turn : 0, n: w ? w.n : 0, pile: w ? w.pile.length : 0, pointed: w ? w.pointed.length : 0, told: w && w.told && w.told.how,
+    cards: document.querySelectorAll('.pd-table .pd-layer').length, wide: Math.max(document.scrollingElement.scrollWidth, innerWidth), tall: document.scrollingElement.scrollHeight - innerHeight, says: main && main.textContent, off: main && main.disabled };
+}"""
+
+
+def who(browser):
+    w, h = map(int, next((a for a in ARGS if "x" in a and a[0].isdigit()), "390x664").split("x"))
+    n = rnd.choice([3, 3, 4, 6, 9, 15])
+    pg = alone(browser, n, w, h, reduced="reduced" in ARGS)
+    pg.locator(".pd-ways button").last.tap()
+    pg.wait_for_timeout(900)
+    cdp = pg.context.new_cdp_session(pg)
+    did, rounds = [], 0
+
+    def throw(dx, ms, k):
+        box = pg.locator(".pd-layer.is-up").bounding_box()
+        x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] * 0.7
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y}]})
+        for i in range(1, k + 1):
+            cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x + dx * i / k, "y": y}]})
+            pg.wait_for_timeout(ms)
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+
+    def shut():
+        if pg.locator(".game-setup-done button").count():
+            pg.locator(".game-setup-done button").click(timeout=2500)
+            pg.wait_for_timeout(450)
+        while pg.locator("dialog[open]").count():
+            pg.keyboard.press("Escape")
+            pg.wait_for_timeout(450)
+
+    for i in range(STEPS):
+        s = pg.evaluate(WHO)
+        a = rnd.choices(["main", "aside", "face", "throw", "back", "own", "count", "settings", "away", "reload", "language"], [16, 3, 9, 5, 1, 0.8, 0.5, 0.7, 0.4, 0.4, 0.3])[0]
+        did.append(f"{a} {s['phase']}")
+        try:
+            if a in ("main", "language"):
+                pg.locator({"main": ".pd-main:not([disabled])", "language": ".ui-lang"}[a]).first.tap(timeout=1200)
+            elif a == "aside" and pg.locator(".game-actions .btn").count() > 1 and s["phase"] != "guess":
+                pg.locator(".game-actions .btn").first.tap(timeout=1200)
+            elif a == "face" and pg.locator(".pd-one:not([aria-disabled])").count():
+                f = pg.locator(".pd-one:not([aria-disabled])")
+                f.nth(rnd.randrange(f.count())).tap(timeout=1200)
+            elif a == "throw" and s["phase"] == "pick":
+                throw(rnd.choice([-190, -80, 50, 80, 190]), rnd.choice([5, 14]), 6)
+            elif a == "back" and s["phase"] in ("pass", "middle") and pg.locator(".wd-write").count():
+                pg.locator(".wd-write").tap(timeout=1200)
+            elif a == "own" and s["phase"] == "pick":
+                pg.locator(".wd-write").tap(timeout=1200)
+                pg.wait_for_timeout(500)
+                if rnd.random() < 0.7:
+                    pg.locator(".po-pen").tap(timeout=1200)
+                    pg.locator(".po-pen").fill(rnd.choice(["在厕所睡着过", "把盐当成糖", "坐过站还假装没事", "told my mom I was at the library for three whole years and never set foot in it"]))
+                    pg.locator(".po .ui-button-primary").tap(timeout=1200)
+                pg.wait_for_timeout(500)
+                shut()
+            elif a == "count" and s["phase"] == "guess":
+                pg.locator(".wd-count").tap(timeout=1200)
+                pg.wait_for_timeout(rnd.choice([200, 3000]))
+                if pg.locator(".pd-count").count():
+                    pg.locator(".pd-count").tap(timeout=1200)
+            elif a == "settings":
+                pg.locator(".game-setup").tap(timeout=1200)
+                pg.wait_for_timeout(500)
+                f = pg.locator(".game-setup-body .pd-pick:not([disabled])")
+                f.nth(rnd.randrange(f.count())).tap(timeout=1200)
+                pg.wait_for_timeout(200)
+                shut()
+            elif a == "away":
+                # to the cards and back: what's been handed in is still there
+                was = pg.evaluate(WHO)
+                pg.locator(".game-setup").tap(timeout=1200)
+                pg.wait_for_timeout(500)
+                pg.locator(".set-way").nth(rnd.randrange(2)).tap(timeout=1200)
+                pg.wait_for_timeout(900)
+                pg.locator(".game-setup").tap(timeout=1200)
+                pg.wait_for_timeout(500)
+                pg.locator(".set-way").nth(2).tap(timeout=1200)
+                pg.wait_for_timeout(900)
+                now = pg.evaluate(WHO)
+                if (was["n"], was["pile"]) != (now["n"], now["pile"]):
+                    wrong("away and back, and something is gone", was, now, did[-12:])
+            elif a == "reload":
+                pg.wait_for_timeout(300)
+                pg.reload()
+                pg.wait_for_timeout(700)
+                r = pg.locator(".game-resume .game-actions button")
+                if r.count():
+                    r.last.click()
+                pg.wait_for_selector(".pd-table", timeout=5000)
+                pg.wait_for_timeout(300)
+        except Exception as e:
+            if "pd-count" not in str(e):
+                print("    ", i, did[-1], str(e).splitlines()[0][:90])
+        pg.wait_for_timeout(rnd.choice([0, 20, 60, 150, 400, 900]))
+        if i % 10 == 9:
+            shut()
+            pg.wait_for_timeout(2700)
+            s = pg.evaluate(WHO)
+            if s["cards"] != (2 if s["phase"] == "pick" else 1):
+                wrong("not one card on the table", s, did[-12:])
+            if s["wide"] != w or s["tall"] > 1:
+                wrong("the page doesn't fit the phone", s, did[-12:])
+            # (a few places further each time, or it never gets to the end of a round)
+            for _ in range(4):
+                s = pg.evaluate(WHO)
+                if s["phase"] == "guess" and not s["pointed"]:
+                    pg.locator(".pd-one:not([aria-disabled])").nth(rnd.randrange(n)).tap(timeout=1500)
+                    pg.wait_for_timeout(200)
+                    s = pg.evaluate(WHO)
+                if s["off"]:
+                    wrong("the button is off", s, did[-12:])
+                    break
+                pg.wait_for_timeout(400)
+                pg.locator(".pd-main").tap(timeout=2000)
+                pg.wait_for_timeout(2600 if s["phase"] == "guess" else 900)
+                t = pg.evaluate(WHO)
+                if all(s[k] == t[k] for k in ("phase", "turn", "n", "pile", "told", "says")):
+                    wrong("the button leads nowhere", s, did[-12:])
+                    break
+                rounds += t["phase"] == "over"
+    if pg._errs:
+        wrong("page errors", pg._errs[:3])
+    print(f"谁干的 on one phone, seed {SEED}, {STEPS} steps, {n} people, {w}x{h}: {rounds} rounds seen to the end, at {pg.evaluate(WHO)['phase']}, {bad} wrong")
+
+
+def hunt(browser):
+    many = NUMBERS[2] if len(NUMBERS) > 2 else 4
+    host, guests, code = P.seat_table(browser, NAMES[:many])
+    if FAMILY:
+        host.add_init_script("{ const k = 'lazysusan.settings.v1'; localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k)), family: true })); }")
+        host.reload()
+        until(lambda: room(host))
+        host.wait_for_timeout(800)
+    everyone, away, did, rounds = [host] + guests, {}, [], 0
+    P.start_game(host, everyone, "prompts")
+    host.locator(".game-setup").first.tap()
+    host.wait_for_timeout(500)
+    host.locator(".set-way").nth(2).tap()
+    until(lambda: view(host).get("hunt"))
+    host.locator("dialog[open]").get_by_role("button", name="好了", exact=True).tap()
+    host.wait_for_timeout(600)
+    at = lambda g: (view(g) or {}).get("hunt") or {}
+    here = lambda: [g for g in everyone if g not in away]
+
+    def tap(what):
+        try:
+            what.first.tap(timeout=1200)
+        except Exception:
+            pass
+
+    def back(all_of_them=False, step=0):
+        for g, (url, when) in list(away.items()):
+            if all_of_them or step >= when:
+                g.goto(url, wait_until="load")
+                until(lambda: view(g))
+                del away[g]
+
+    def drive():
+        """one place further, the way people would find it; False when 45 seconds aren't enough"""
+        was, end = (at(host).get("phase"), at(host).get("n")), time.time() + 45
+        while time.time() < end:
+            P.clear_stamps(here(), wait=False)
+            now = (at(host).get("phase"), at(host).get("n"))
+            if now != was:
+                return True
+            for g in here():
+                if now[0] == "hand" and not at(g).get("given"):
+                    tap(g.locator(".pdn-answer.nw-give"))
+                elif now[0] == "hand" and g.locator(".wd-ask.is-more > .pd-undo").count():
+                    tap(g.locator(".wd-ask.is-more > .pd-undo"))
+                elif now[0] == "guess" and not at(g).get("pick"):
+                    tap(g.locator(".pd-one:not([aria-disabled])").nth(rnd.randrange(many)))
+                elif now[0] != "guess":
+                    tap(g.locator(".pdn-foot .btn-primary, .pdn-foot .btn", has_text=re.compile("念第一件|不等了|下一件|看结案|再来一轮")))
+            host.wait_for_timeout(350)
+        return False
+
+    for i in range(STEPS):
+        P.clear_stamps(here(), wait=False)
+        g = rnd.choice(here())
+        phase = at(g).get("phase")
+        a = rnd.choices(["act", "back", "own", "settings", "away", "reload", "offline", "leave"], [20, 1.5, 1, 0.6, 0.35, 0.8, 0.6, 0.35])[0]
+        did.append(f"{a} {g._name} {phase}")
+        try:
+            if a == "act":
+                x = g.locator(".pd-one:not([aria-disabled])") if phase == "guess" else g.locator(".pdn-answer, .pdn-foot .btn:not([disabled]), .wd-cold button")
+                if x.count():
+                    x.nth(rnd.randrange(x.count())).tap(timeout=1200)
+            elif a in ("back", "own") and g.locator(".wd-write").count():
+                undo = "撤回" in g.locator(".wd-write").inner_text()
+                if a == "back" and undo:
+                    tap(g.locator(".wd-write"))
+                elif a == "own" and not undo:
+                    tap(g.locator(".wd-write"))
+                    g.wait_for_timeout(500)
+                    g.locator("dialog[open] .po-pen").tap(timeout=1500)
+                    g.locator("dialog[open] .po-pen").fill(rnd.choice(["在厕所睡着过", "把盐当成糖", "坐过站还假装没事"]) + str(rnd.randrange(99)), timeout=1500)
+                    tap(g.locator("dialog[open] .po .ui-button-primary"))
+                    g.wait_for_timeout(400)
+                    g.keyboard.press("Escape")
+            elif a == "settings":
+                host.locator(".game-setup").first.tap(timeout=1500)
+                host.wait_for_timeout(450)
+                f = host.locator("dialog[open] .pd-pick:not([disabled])")
+                tap(f.nth(rnd.randrange(f.count())))
+                host.wait_for_timeout(200)
+                tap(host.locator("dialog[open]").get_by_role("button", name="好了", exact=True))
+            elif a == "away":
+                # the host tries another way to play for a card, and comes back to it
+                host.locator(".game-setup").first.tap(timeout=1500)
+                host.wait_for_timeout(450)
+                tap(host.locator(".set-way").nth(rnd.randrange(2)))
+                until(lambda: not at(host))
+                host.wait_for_timeout(rnd.choice([100, 900]))
+                tap(host.locator(".set-way").nth(2))
+                until(lambda: at(host))
+                tap(host.locator("dialog[open]").get_by_role("button", name="好了", exact=True))
+            elif a == "reload":
+                g.reload()
+                until(lambda: view(g))
+            elif a == "offline":
+                g.context.set_offline(True)
+                g.wait_for_timeout(rnd.choice([400, 2500]))
+                g.context.set_offline(False)
+                until(lambda: view(g))
+            elif a == "leave" and g is not host and len(here()) > 3:
+                away[g] = (g.url, i + rnd.randrange(3, 12))
+                g.goto("about:blank")
+        except Exception as e:
+            did.append("     " + str(e).splitlines()[0][:80])
+        back(step=i)
+        host.wait_for_timeout(rnd.choice([0, 30, 120, 500]))
+        if i % 10 == 9:
+            back(all_of_them=True)
+            for g in everyone:
+                if g.locator("dialog[open]").count():
+                    g.keyboard.press("Escape")
+                    g.wait_for_timeout(250)
+            # (a few places further each time, or it never gets to the end of a round)
+            went = True
+            for _ in range(4):
+                went = went and drive()
+                rounds += at(host).get("phase") == "over"
+            host.wait_for_timeout(900)
+            seen = [(at(g).get("phase"), at(g).get("n"), at(g).get("left"), len(at(g).get("gave", []))) for g in everyone]
+            if not went:
+                wrong("it stands still for 45 seconds", seen, did[-20:])
+            if len(set(seen)) != 1:
+                wrong("not all at the same place", seen, did[-20:])
+            sizes = [g.evaluate("Math.max(document.scrollingElement.scrollWidth, innerWidth)") for g in everyone]
+            if set(sizes) != {390}:
+                wrong("a page is wider than its phone", sizes, did[-20:])
+            # nobody's phone is told whose it is before it's out
+            v = at(host).get("verdict")
+            if at(host).get("phase") == "guess" and v or v and v["how"] == "cold" and v["by"]:
+                wrong("the phones know who did it", v)
+    errs = [(g._name, e[:200]) for g in everyone for e in g._errs if not re.search("WebSocket|ERR_|Failed to load|(local|session)Storage' property|vibrate", e)]
+    if errs:
+        wrong("page errors", errs[:3])
+    print(f"谁干的 at table {code}, seed {SEED}, {STEPS} steps, {many} phones: {rounds} rounds seen to the end, {bad} wrong")
 
 
 def flick(browser):
@@ -383,6 +667,6 @@ def flick(browser):
 with sync_playwright() as p:
     chrome = os.environ.get("CHROME")
     b = p.chromium.launch(executable_path=chrome) if chrome else p.chromium.launch()
-    {"play": play, "table": table, "fit": fit, "flick": flick}[WHAT](b)
+    {"play": play, "table": table, "fit": fit, "flick": flick, "who": who, "hunt": hunt}[WHAT](b)
     b.close()
 sys.exit(1 if bad else 0)

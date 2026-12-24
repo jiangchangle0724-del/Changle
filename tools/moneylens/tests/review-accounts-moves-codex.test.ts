@@ -103,7 +103,7 @@ test("a concurrent import retains a live owner", async () => {
   const r = save(other, preview(other, file("2222", 21, "TEA"), b.account), { account: b.account });
   assert.ok(r.ok);
   await sync();
-  assert.equal(s.get(r.importId)?.account, a.account);
+  assert.equal(s.get(r.importId!)?.account, a.account);
 });
 
 test("a late line follows a chain and a second reconciliation writes nothing", async () => {

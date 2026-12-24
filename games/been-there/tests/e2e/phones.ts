@@ -180,23 +180,30 @@ export async function flip(sheet: Locator, name: RegExp, on: boolean) {
 }
 
 /**
- * No sideways scrolling, and every button in sight at least 44 px tall and inside the screen across.
- * `main` must also be whole on the screen: the one thing this screen asks for.
+ * Wait till what slides in is there: a window, a sheet, the menu at the foot. On its way a window is scaled down a
+ * little, and all of them are below the screen; and a slow test machine may draw no frame of it for seconds.
  */
-export async function fits(p: Phone, label: string, main?: string) {
-  // (a window or sheet still sliding in is measured once it's there: on its way it's scaled down a little)
-  await p.page
+export async function settled(page: Page) {
+  await page
     .waitForFunction(
       () =>
         document.getAnimations().every((a) => {
           const timing = a.effect?.getComputedTiming();
           const target = (a.effect as KeyframeEffect | null)?.target as Element | null;
-          return a.playState !== "running" || !Number.isFinite(Number(timing?.endTime)) || !target?.matches?.(".playwin, .sheet-bg, .sheet, .quizpop, .world-card");
+          return a.playState !== "running" || !Number.isFinite(Number(timing?.endTime)) || !target?.matches?.(".playwin, .sheet-bg, .sheet, .quizpop, .world-card, nav.tabs");
         }),
       null,
-      { timeout: 3000 },
+      { timeout: 6000 },
     )
     .catch(() => {});
+}
+
+/**
+ * No sideways scrolling, and every button in sight at least 44 px tall and inside the screen across.
+ * `main` must also be whole on the screen: the one thing this screen asks for.
+ */
+export async function fits(p: Phone, label: string, main?: string) {
+  await settled(p.page);
   const r = await p.page.evaluate((main) => {
     const shown = (el: Element) => {
       const s = getComputedStyle(el);

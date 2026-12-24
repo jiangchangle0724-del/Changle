@@ -1098,6 +1098,13 @@ try {
   await searchBox.fill("4.00");
   await lines.filter({ hasText: "MONTHLY FEE" }).first().waitFor();
   assert.ok(!(await lines.allInnerTexts()).some((text) => /tim hortons/i.test(text)), "an amount search listed a line of another amount");
+  // pay goes by who pays it, and opened it says by which of the statement's own words it was filed
+  await searchBox.fill("acme foods");
+  await lines.first().filter({ hasText: "Acme Foods Ltd" }).filter({ hasText: "工资" }).click();
+  await page.getByText("账单上写着「PAYROLL」，按这个分的。", { exact: true }).waitFor();
+  await lines.first().filter({ hasText: "按账单上写的" }).filter({ hasText: "PAYROLL DEPOSIT · ACME FOODS LTD" }).waitFor();
+  await screen(page, "ledger-by-statement");
+  await lines.first().click();
   await searchBox.fill("tim hortons");
   await page.getByText("2 笔", { exact: true }).waitFor();
   // Send a finger through Chromium so pan/zoom, pointer capture and the trailing click all
@@ -4182,6 +4189,42 @@ try {
       await demo.locator(".wallet-card").filter({ hasText: name }).filter({ hasText: `${lines} 笔交易` }).waitFor({ state: "attached" });
     console.log("C80: seven files chosen together, four saved with one press, a CSV's account looked at once, one named and left out");
 
+    // A bank that says what kind of merchant each is: lines saved from an export without it are filed when the same days
+    // come in again with it, and nothing is saved twice. A line filed so says by which of the bank's words.
+    const willow = (kinds: boolean) => `Date,Description${kinds ? ",Merchant Category Description" : ""},Amount\n${([["01", "WILLOW CORNER", '"Grocery Stores, Supermarkets"', "12.34"], ["03", "WILLOW NOOK", "Fast Food Restaurants", "6.25"], ["05", "WILLOW YARD", "Payment Service Provider", "31.00"]] as const).map(([day, who, kind, amount]) => `2026-10-${day},${who}${kinds ? `,${kind}` : ""},-${amount}`).join("\n")}\n`;
+    await demo.getByRole("button", { name: "导入账单", exact: true }).click();
+    await demo.setInputFiles("#statement-file", file("willow.csv", willow(false)));
+    await demo.getByRole("button", { name: "换一个账户", exact: true }).click();
+    await demo.getByLabel("叫它什么").fill("Willow 卡");
+    await demo.getByRole("button", { name: "用这个账户", exact: true }).click();
+    await demo.getByRole("button", { name: "存进保险库（3 笔）", exact: true }).click();
+    await demo.getByRole("button", { name: "好了", exact: true }).click();
+    await homeTitle(demo).waitFor();
+    await demo.getByRole("button", { name: "导入账单", exact: true }).click();
+    await demo.setInputFiles("#statement-file", file("willow-kinds.csv", willow(true)));
+    await demo.getByRole("button", { name: "换一个账户", exact: true }).click();
+    await demo.getByRole("radio", { name: /^Willow 卡/ }).check();
+    await demo.getByRole("button", { name: "用这个账户", exact: true }).click();
+    await demo.getByText("3 笔都已经有了。", { exact: true }).waitFor();
+    await demo.getByText("这份账单写着每家店是做什么的。以前存的 2 笔还没分类，可以照它补上。", { exact: true }).waitFor();
+    // (which lines, and what each becomes, before anything is changed)
+    assert.match(await demo.locator("ul.lines").innerText(), /Willow Corner[\s\S]*已经有了，补成「买菜」[\s\S]*Willow Nook[\s\S]*已经有了，补成「外食」[\s\S]*Willow Yard[\s\S]*10 月 5 日\s*已经有了\s*$/);
+    await screen(demo, "demo-import-fills-zh");
+    await demo.getByRole("button", { name: "补上 2 笔的分类", exact: true }).click();
+    await demo.getByText("给以前的 2 笔补上了分类。", { exact: true }).waitFor();
+    await screen(demo, "demo-import-filled-zh");
+    await demo.getByRole("button", { name: "好了", exact: true }).click();
+    await homeTitle(demo).waitFor();
+    await demo.locator(".wallet-card").filter({ hasText: "Willow 卡" }).filter({ hasText: "3 笔交易" }).waitFor({ state: "attached" });
+    await demo.getByRole("button", { name: "流水", exact: true }).click();
+    await demo.getByLabel("找一笔（描述或备注里的字，或者金额）").fill("willow");
+    const willows = demo.locator(".line-head");
+    await willows.filter({ hasText: "Willow Corner" }).filter({ hasText: "买菜" }).waitFor();
+    await willows.filter({ hasText: "Willow Yard" }).filter({ hasText: "未分类" }).waitFor();
+    await willows.filter({ hasText: "Willow Nook" }).filter({ hasText: "外食" }).click();
+    await demo.getByText("账单上写着「Fast Food Restaurants」，按这个分的。", { exact: true }).waitFor();
+    console.log("a bank's own kind of merchant files what an earlier export did not say, once");
+
     assert.deepEqual(demoRequests.filter((url) => new URL(url).pathname.startsWith("/api/")), [], "demo made an API request");
     assert.deepEqual(demoRequests.filter((url) => new URL(url).origin !== ORIGIN), [], "demo requested another origin");
     assert.deepEqual(await demo.evaluate("demoIdb"), { opens: 0, writes: 0 });
@@ -4193,6 +4236,48 @@ try {
     assert.deepEqual(demoErrors, []);
   } finally {
     await demoContext.close();
+  }
+
+  // A phone some years old (iOS 15.4 to 16.1): styles that mix no colours, patterns that cannot look behind them, none of
+  // the methods that came later. It opens all the same, in its own colours, and reads a file. One older still, which
+  // cannot start the app at all, is not left with an empty page.
+  const older = await browser.newContext({ locale: "zh-CN", timezoneId: "America/Vancouver", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, ignoreHTTPSErrors: true, userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 15_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.6 Mobile/15E148 Safari/604.1" });
+  try {
+    await older.addInitScript(`{
+      const Now = RegExp, Then = function (pattern, flags) {
+        if (/\\(\\?<[=!]/.test(pattern instanceof Now ? pattern.source : pattern)) throw new SyntaxError("Invalid regular expression: invalid group specifier name");
+        return new Now(pattern, flags);
+      };
+      Then.prototype = Now.prototype;
+      Object.setPrototypeOf(Then, Now);
+      globalThis.RegExp = Then;
+      for (const [on, names] of [[Array.prototype, ["toSorted", "toReversed", "toSpliced", "with"]], [Object, ["groupBy"]], [Map, ["groupBy"]], [Set.prototype, ["union", "intersection", "difference"]], [Promise, ["withResolvers", "try"]], [AbortSignal, ["any", "timeout"]], [Document.prototype, ["startViewTransition"]], [globalThis, ["requestIdleCallback", "CompressionStream", "DecompressionStream"]]]) for (const name of names) delete on[name];
+    }`);
+    await older.route("**/*.css", (route) => route.fulfill({ contentType: "text/css", body: readFileSync(`dist/app${new URL(route.request().url()).pathname}`, "utf8").replaceAll("color-mix(", "no-such-mix(") }));
+    const aged = await older.newPage(), agedErrors: string[] = [];
+    aged.on("pageerror", (error) => agedErrors.push(String(error)));
+    await aged.goto(`${ORIGIN}/demo`);
+    await homeTitle(aged).waitFor();
+    const cards = await aged.evaluate(`[...document.querySelectorAll(".wallet-card-face")].map((card) => getComputedStyle(card).backgroundImage)`) as string[];
+    assert.ok(cards.length > 1 && cards.every((card) => /^linear-gradient\(135deg, rgb\(/.test(card)) && new Set(cards).size > 1, `each account's card has its colour: ${cards}`);
+    const months = await aged.evaluate(`[...document.querySelectorAll(".months-bar [class*=category-]")].map((part) => getComputedStyle(part).color)`) as string[];
+    assert.ok(new Set(months).size > 3, `the months are in their categories' colours: ${months}`);
+    await screen(aged, "older-phone-home-zh");
+    await aged.getByRole("button", { name: "导入账单", exact: true }).click();
+    await aged.setInputFiles("#statement-file", file("aged.csv", "Date,Description,Amount\n2026-12-01,WILLOW CORNER 4500123456789012 VANCOUVER BC,-12.34\n2026-12-03,WILLOW NOOK,-6.25\n"));
+    await aged.getByText("WILLOW CORNER ****9012 VANCOUVER BC", { exact: true }).waitFor();
+    assert.deepEqual(agedErrors, []);
+    const oldest = await older.newPage();
+    await oldest.route("**/*.js", (route) => route.abort());
+    await oldest.goto(`${ORIGIN}/demo`);
+    const told = oldest.locator(".unopened");
+    assert.equal(await told.isVisible(), false, "nothing is said while the app may still be on its way");
+    await oldest.evaluate(`document.querySelector(".unopened").getAnimations().forEach((wait) => wait.finish())`);
+    assert.match(await told.innerText(), /一直停在这里，多半是浏览器太旧了[\s\S]*the browser is probably too old/);
+    await screen(oldest, "older-phone-told");
+    console.log("a phone some years old opens the app in its colours and reads a file; one that cannot is told so");
+  } finally {
+    await older.close();
   }
 
   console.log(`the app in the browser: ok (${shots || "no"} pictures)`);

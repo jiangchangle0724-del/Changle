@@ -30,7 +30,7 @@ import { slowGrid, slowSteps, styleOf } from "../src/party/freeze/groove";
 import { SONG_FILES } from "../src/party/freeze/songFiles";
 import { MUSIC_KINDS, musicSays, songName, songsOf } from "../src/party/freeze/songs";
 import { clickIn, heardBy } from "../src/party/freeze/tape";
-import { beatsIn, filmScript, partAt as filmPart, takesFor, type Take } from "../src/party/freeze/film/script";
+import { beatsIn, clipsToKeep, clipTime, filmScript, partAt as filmPart, takesFor, type Take } from "../src/party/freeze/film/script";
 import { beatAt, partAt } from "../src/party/freeze/club/time";
 import { floorOf, floorsFor, rowsOf } from "../src/party/freeze/club/layout";
 import { bonesOf, crownRig, LEG, rigOf, seedOf, type Limb } from "../src/party/freeze/club/statue";
@@ -67,6 +67,7 @@ import { deckFor, TITLES as SUPER_TITLES, yearTurns } from "../src/data/superlat
 import { lastTitles } from "../src/party/superlatives/last";
 import { cupNow, RANKS as ROGUE_RANKS, ROGUE_MS, RULES as ROGUE_RULES, ruleWords, VARIANTS as ROGUE_VARIANTS, type Rank } from "../src/data/rogue13";
 import { DARES, limitsOf, promptText, saysNo, SECRETS, TRUTHS } from "../src/data/truthDare";
+import { cardAt, FESTIVE } from "../src/data/truthFestive";
 import { FLIP_MS, SLIP_MAX } from "../src/shared/engine/games/truth";
 import { fairSeats } from "../src/shared/truthFair";
 import { KING_TOSS_MS } from "../src/shared/engine/games/king";
@@ -749,7 +750,7 @@ test("truth: each heat deals only its own cards", () => {
     ok(count(list, 1) >= least && count(list, 2) >= least && count(list, 3) >= hottest, `${name}: ${count(list, 1)} mild, ${count(list, 2)} spicy, ${count(list, 3)} extreme`);
   }
   // 特辣: whoever gets touched is named (by seat, or the table picks), can say no, and nobody outside the table is pulled in
-  for (const p of DARES.filter((d) => d.heat === 3)) {
+  for (const p of [...DARES, ...FESTIVE.dare].filter((d) => d.heat === 3)) {
     if (/亲|抱|摸|喂|吻|膝盖|脖子|耳朵|心口|背起|签/.test(p.zh.replace(/亲爱的|飞吻|最想亲的人/g, ""))) {
       ok(limitsOf(p.zh, "dare").includes("touch"), `an extreme dare that touches is kept from a no-touching player (${p.zh})`);
       ok(/左边|对面|旁边|在座|大家悄悄/.test(p.zh), `an extreme dare that touches says who (${p.zh})`);
@@ -757,13 +758,59 @@ test("truth: each heat deals only its own cards", () => {
     }
     ok(!/前任|通讯录|朋友圈|发给|打电话|视频/.test(p.zh), `no extreme dare reaches anyone outside the table (${p.zh})`);
   }
-  ok(![...TRUTHS, ...DARES, ...SECRETS].some((p) => /几岁|多大|how old/i.test(p.zh + p.en)), "no card asks anyone's age");
+  ok(![...TRUTHS, ...DARES, ...SECRETS, ...Object.values(FESTIVE).flat()].some((p) => /几岁|多大|how old/i.test(p.zh + p.en)), "no card asks anyone's age");
   // a willing partner can always back out without paying for it: only the one who drew the card is penalized
-  ok(!DARES.some((p) => p.heat === 3 && /谁先.{0,6}谁认罚|输的人认罚/.test(p.zh)), "no extreme dare penalizes the partner");
+  ok(![...DARES, ...FESTIVE.dare].some((p) => p.heat === 3 && /谁先.{0,6}谁认罚|输的人认罚/.test(p.zh)), "no extreme dare penalizes the partner");
   // a whisper is answered with someone at the table, and no truth asks the same thing
-  ok(SECRETS.every((p) => /谁/.test(p.zh) && /\b(who|whose)\b/i.test(p.en)), "every whisper asks who");
-  ok(!SECRETS.some((p) => /喝|酒|干杯/.test(p.zh)), "no whisper mentions drinking");
-  ok(!SECRETS.some((p) => TRUTHS.some((q) => q.zh === p.zh)), "no whisper is also a truth");
+  const whispers = [...SECRETS, ...FESTIVE.secret];
+  ok(whispers.every((p) => /谁/.test(p.zh) && /\b(who|whose)\b/i.test(p.en)), `every whisper asks who (${whispers.filter((p) => !/谁/.test(p.zh) || !/\b(who|whose)\b/i.test(p.en)).map((p) => p.en)})`);
+  ok(!whispers.some((p) => /喝|酒|干杯/.test(p.zh)), "no whisper mentions drinking");
+  ok(!whispers.some((p) => [...TRUTHS, ...FESTIVE.truth].some((q) => q.zh === p.zh)), "no whisper is also a truth");
+  ({ seed, clock } = was);
+});
+
+test("truth: on Christmas its own cards are dealt too, and not a day longer", () => {
+  type TV = Extract<GameView, { id: "truth" }>;
+  const was = { seed, clock };
+  clock = Date.parse("2026-12-24T20:00:00-07:00");
+  const t = setup(3);
+  t.act("p0", { a: "start", game: "truth" });
+  t.g("p0", "seats", { order: ["p0", "p1", "p2"] });
+  let up = 0;
+  /** the next round's card, on the phone of whoever it's for (and what the others' phones know of it) */
+  const round = (kind: "truth" | "dare" | "secret") => {
+    const to = (up + 1) % 3;
+    t.act(`p${up}`, { a: "spin", scope: "truth", index: to, delta: 720 + ((to - up + 3) % 3) * 120, duration: 1 });
+    clock += 1200;
+    t.g(`p${to}`, "pick", { kind });
+    const seen = t.view<TV>(`p${to}`);
+    const others = t.view<TV>(`p${(to + 1) % 3}`);
+    if (kind === "secret") {
+      t.g(`p${to}`, "name", { who: `p${(to + 1) % 3}` });
+      clock += FLIP_MS + 50;
+      t.eng.tick?.();
+    }
+    t.g(`p${to}`, "done");
+    up = to;
+    return { seen, others };
+  };
+  const got = Array.from({ length: 9 }, () => round("truth").seen);
+  ok(got.map((v) => (v.season === "xmas" ? "x" : v.season ? "?" : ".")).join("") === "x..x..x..", `one truth in three is a Christmas one (${got.map((v) => v.season ?? "-").join()})`);
+  ok(got.every((v) => !!v.prompt && FESTIVE.truth.some((c) => c.zh === v.prompt!.zh) === (v.season === "xmas")), "and says so exactly when it is");
+  ok(round("dare").seen.season === "xmas", "the first dare too");
+  const { seen, others } = round("secret");
+  ok(seen.season === "xmas" && !!seen.prompt && others.season === undefined && others.prompt === null, "a whisper of tonight's is nobody else's business");
+  // the night goes on past the feast with the decks it has
+  clock = Date.parse("2026-12-27T00:30:00-07:00");
+  const left = (t.eng.d.game!.s as { decks: Record<string, number[]> }).decks.truth1.filter((i) => cardAt("truth", i)!.season).length;
+  const after = Array.from({ length: 6 }, () => round("truth").seen);
+  ok(left > 0 && after.every((v) => v.season === undefined && !!v.prompt), `${left} Christmas cards still in the deck, none of them dealt on the 27th`);
+  // ...and whatever is shuffled now is the new night's
+  t.g("p0", "heat", { heat: 2 });
+  ok(round("truth").seen.season === "nye", "a deck shuffled now has New Year's in it");
+  clock = Date.parse("2026-11-15T20:00:00-07:00");
+  t.g("p0", "heat", { heat: 3 });
+  ok(Array.from({ length: 4 }, () => round("truth").seen).every((v) => v.season === undefined), "an ordinary night has none");
   ({ seed, clock } = was);
 });
 
@@ -3411,6 +3458,79 @@ test("superlatives: secret votes, the envelope, the award, the photograph", ownD
   ok(v.ballot === 4, "a title the host wrote is a new ballot");
 }));
 
+test("superlatives: 来真的, whoever wins a 特辣 title proves it and the others drink, or doesn't and has two", ownDice(() => {
+  const nothing = (o: Output) => !o.changed && !o.light && !o.persist && o.events.length === 0;
+  const t = setup(4);
+  const see = (pid = "p1") => t.view<V<"superlatives">>(pid);
+  const last = () => t.pens()[t.pens().length - 1];
+  /** everyone votes for p2 (p2 for p3), and the host opens it */
+  const award = () => {
+    for (const pid of ["p0", "p1", "p2", "p3"]) t.g(pid, "vote", { target: pid === "p2" ? "p3" : "p2", ballot: see().ballot });
+    t.g("p0", "open");
+  };
+  t.act("p0", { a: "start", game: "superlatives" });
+  t.g("p0", "config", { packs: ["extreme"], total: 8 });
+  t.g("p0", "start");
+  ok(see().phase === "vote" && !see().real, "nothing is asked before there is a winner");
+  award();
+  ok(see().phase === "reveal" && see().winners.join() === "p2" && see().real === "asked", "the winner is asked");
+  ok(nothing(t.g("p1", "real", { yes: true })) && nothing(t.g("p2", "real", { yes: "sure" })), "it is theirs to say, yes or no");
+  t.advance(10_000);
+  ok(see().real === "asked" && !t.pens().length, "and there is time to think: no sip falls on them after nine seconds");
+  t.g("p0", "next");
+  ok(see().phase === "reveal", "the host can't go on over it");
+  // they are at it, and they do it
+  t.g("p2", "real", { yes: true });
+  ok(see().real === "on" && see("p3").real === "on" && !t.pens().length, "they are at it, on every phone");
+  t.g("p0", "real", { yes: true });
+  ok(see().real === "done" && t.pens().length === 1 && last().kind === "sip" && [...last().who].sort().join() === "p0,p1,p3", "done: everybody else drinks");
+  ok(nothing(t.g("p2", "real", { yes: false })), "and it is settled once");
+  t.g("p0", "next");
+  ok(see().phase === "vote" && see().round === 2 && !see().real, "on to the next");
+  // too shy
+  award();
+  t.g("p2", "real", { yes: false });
+  ok(see().real === "no" && t.pens().length === 2 && last().kind === "two" && last().who.join() === "p2", "too shy: two sips");
+  t.g("p0", "next");
+  // tried, and the table wasn't convinced
+  award();
+  t.g("p0", "real", { yes: true });
+  t.g("p0", "real", { yes: false });
+  ok(last().kind === "two" && last().who.join() === "p2" && t.pens().length === 3, "it didn't count: two sips as well (the host can say either for them)");
+  t.g("p0", "next");
+  // nobody says a word
+  award();
+  t.advance(45_100);
+  ok(see().real === "no" && last().kind === "two" && t.pens().length === 4, "45 seconds of silence are a no");
+  t.g("p0", "next");
+  award();
+  t.g("p2", "real", { yes: true });
+  t.advance(120_100);
+  ok(see().real === "done" && last().kind === "sip" && last().who.length === 3 && t.pens().length === 5, "two minutes at it with nobody saying otherwise are a yes");
+  t.g("p0", "next");
+  // a title the table wrote itself asks nothing, nor does one from any other pack
+  t.g("p0", "custom", { text: "今晚最会点歌" });
+  award();
+  ok(!see().real, "nobody has to prove what the table wrote");
+  t.advance(9100);
+  ok(last().kind === "sip" && last().who.join() === "p2", "a sip, as ever");
+  t.g("p0", "config", { packs: ["spicy"] });
+  t.g("p0", "next");
+  award();
+  ok(!see().real, "辣 is only a title");
+  t.g("p0", "toast");
+  t.g("p0", "config", { packs: ["extreme"] });
+  t.g("p0", "next");
+  // the one who was to do it goes home
+  award();
+  t.g("p2", "real", { yes: true });
+  const before = t.pens().length;
+  t.act("p2", { a: "leave" });
+  ok(!see().real && !t.pens().slice(before).some((p) => p.who.length && !p.who.includes("p2")), "gone home in the middle of it: nobody drinks for that");
+  t.g("p0", "next");
+  ok(see().phase === "ceremony" && see().proved?.p2 === 2 && !see().proved?.p1, "the photograph knows who proved it, and how often");
+}));
+
 test("superlatives: the presenter leaves, or their phone is off: someone else has the envelope", ownDice(() => {
   const t = setup(4);
   const see = (pid: string) => t.view<V<"superlatives">>(pid);
@@ -4506,6 +4626,32 @@ test("freeze: the film: which rounds are in it, and when everything happens", ()
     }
   }
   ok(filmPart(filmScript(night), 99).k === "end", "and after it, the end");
+
+  // the phone as the judge: what its camera had of each round
+  const box = { x0: 0.3, x1: 0.6, y0: 0.2, y1: 0.9 };
+  const clips = new Map([
+    [1, { cut: 3.1, secs: 6.7, movers: [{ at: 1.9, box }] }],
+    [2, { cut: 0, secs: 4.2, movers: [] }],
+    [4, { cut: 3.2, secs: 9.2, movers: [{ at: 5.1, box }, { at: 5.6, box }] }],
+  ]);
+  const f = filmScript(night, clips);
+  const has = f.parts.flatMap((p) => (p.k === "dance" || p.k === "freeze" ? [`${p.k}${p.take.round}`] : []));
+  ok(has.join() === "dance1,freeze1,dance4,freeze4", `only the rounds it had, the best and the last of them (${has})`);
+  ok(f.parts.every((p, i) => p.end > p.at && (!i || Math.abs(p.at - f.parts[i - 1].end) < 1e-9)) && f.secs < 23, `one after another, ${f.secs.toFixed(1)} s`);
+  for (const p of f.parts) {
+    if (p.k === "end") continue;
+    const clip = clips.get(p.take.round)!;
+    const [from, to] = [clipTime(p, p.at), clipTime(p, p.end - 0.001)];
+    ok(from >= 0 && to <= clip.secs + 0.05, `${p.k}: inside the clip (${from.toFixed(2)} to ${to.toFixed(2)} of ${clip.secs})`);
+    if (p.k === "dance") ok(Math.abs(to - clip.cut) < 0.01, "the dancing runs up to the cut");
+    if (p.k === "freeze") {
+      ok(Math.abs(from - clip.cut) < 1e-9 && p.falls > p.at + 1 && p.falls < p.end - 0.8, "the hold from the cut on, and whoever moves in full view");
+      ok(Math.abs(clipTime(p, p.falls) - clip.cut - clip.movers[0].at) < 1e-9, "just when they did, with the empty seconds before it left out");
+    }
+  }
+  const still = filmScript([night[1]], clips);
+  ok(still.parts.map((p) => p.k).join() === "open,freeze,end", "cut by hand before the camera was rolling: straight into the hold");
+  ok([...clipsToKeep(night, (r) => clips.has(r))].join() === "1,4", "the other clips can go");
 });
 
 test("freeze: the songs: where they come from, and which comes next", () => {
@@ -6145,6 +6291,172 @@ tuneTest("tune: an online game sent on as a challenge: its songs, who scored on 
   ok((t.eng.d.game!.s as S).seed !== seed && t.view<V<"tune">>("p1").log === null, "the next game: a new seed, and the log only at its end");
 });
 
+/* 一人一首: a song from each of them (Dec 23) */
+type Ours = NonNullable<V<"tune">["ours"]>;
+function ours(n: number, quiz = true) {
+  const t = setup(n);
+  const ids = Array.from({ length: n }, (_, i) => `p${i}`);
+  t.act("p0", { a: "start", game: "tune" });
+  t.g("p0", "quiz", { on: quiz });
+  t.g("p0", "mode", { mode: "ours" });
+  const v = (pid = "p0") => t.view<V<"tune">>(pid);
+  const o = (pid = "p0") => v(pid).ours as Ours;
+  const s = () => t.eng.d.game!.s as { song: { id: number; t: string }; round: number; stageAt: number[]; choices: { id: number }[]; ours: { put: Record<string, unknown[]>; deck: { song: { id: number }; by: string[] }[] } };
+  const songs = SONG_ROWS.filter((r) => r[4] === 0 && r[9] === 1).slice(0, 40);
+  const by = () => s().ours.deck[s().round - 1].by;
+  return { t, ids, v, o, s, songs, by };
+}
+tuneTest("一人一首: everyone puts a song in, nobody else is told which, and three make a record", () => {
+  const { t, ids, v, o, s, songs } = ours(4);
+  ok(o().each === 1 && ours(3).o().each === 2, "one each; two each when there are only three of them");
+  t.g("p0", "mode", { mode: "ours", theme: "rain" });
+  ok(o().theme === "rain", "the host's phone brings the question with it");
+  t.g("p0", "mode", { mode: "ours", theme: "nonsense" });
+  t.g("p0", "pool", { pool: "@周杰伦" });
+  t.g("p0", "mode", { mode: "ours" });
+  t.g("p1", "theme", { id: "ktv" });
+  ok(o().theme === "year", "only the host picks the question");
+  t.g("p0", "theme", { id: "nonsense" });
+  t.g("p0", "theme", { id: "ktv" });
+  ok(o("p2").theme === "ktv", "everyone sees which it is");
+  t.g("p1", "put", { i: 0, id: songs[0][0] });
+  ok(!Object.keys(o().count).length, "nothing goes in before the host opens it");
+  t.g("p0", "go");
+  ok(v("p3").phase === "gather" && v().audio === null, "everyone's song first");
+  t.g("p1", "put", { i: 0, id: songs[0][0] });
+  t.g("p1", "put", { i: 1, id: songs[1][0] });
+  t.g("p2", "put", { i: 0, id: 12345 });
+  t.g("p2", "put", { i: 0, row: ["x"] });
+  t.g("p2", "put", { i: 0, row: [987654321, "我的歌", "某人", "", 0, 2025, "https://example.com/a.m4a", "", "tw", 0, 0, 0] });
+  ok(JSON.stringify(o().count) === '{"p1":1}', "one of ours, one each; a made-up song, or one that isn't on Apple's server, stays out");
+  ok(o("p1").mine[0].id === songs[0][0] && !o("p2").mine.length && !JSON.stringify(v("p2")).includes(String(songs[0][0])), "only their own phone knows which");
+  t.g("p1", "put", { i: 0, id: songs[2][0] });
+  ok(o("p1").mine.length === 1 && o("p1").mine[0].id === songs[2][0], "they can change their mind");
+  t.g("p0", "theme", { id: "year" });
+  ok(o().theme === "ktv", "the question stays once someone has answered it");
+  t.g("p0", "go");
+  ok(v().phase === "gather" && o().songs === 1, "one song is no record");
+  t.g("p2", "put", { i: 0, row: [987654321, "我的歌", "某人", "", 0, 2025, "AudioPreview221/v4/aa/bb/cc/mzaf_1", "1|Music/v4/a.jpg", "tw", 0, 0, 0] });
+  t.g("p3", "put", { i: 0, id: songs[3][0] });
+  t.g("p1", "go");
+  ok(v().phase === "gather", "only the host starts it");
+  t.g("p0", "go");
+  ok(v().phase === "listen" && v().total === 3 && s().ours.deck.length === 3, "three do, without the host's");
+  ok(ids.every((p) => v(p).choices === null || v(p).choices!.length === 4) && new Set(s().choices.map((c) => c.id)).size === 4, "four titles");
+  t.advance(2600);
+  ok(v("p1").choices!.every((c) => !!c.a), "with their singers, though a singer special was on before");
+  ok(s().choices.filter((c) => s().ours.deck.some((d) => d.song.id === c.id)).length === 1, "none of them another song on this record");
+});
+tuneTest("一人一首: it's nobody's to win who brought it; then whose was it", () => {
+  const { t, ids, v, o, s, songs, by } = ours(4);
+  t.g("p0", "go");
+  ids.forEach((p, i) => t.g(p, "put", { i: 0, id: songs[i][0] }));
+  t.g("p0", "go");
+  t.advance(2600);
+  const [own] = by();
+  const rest = ids.filter((p) => p !== own);
+  ok(o(own).isMine && rest.every((p) => !o(p).isMine), "their own phone says it's theirs, no other does");
+  t.g(own, "answer", { choice: s().song.id });
+  ok(v().answered.includes(own), "they can tap one, so as not to give themselves away");
+  t.g(rest[0], "answer", { choice: s().song.id });
+  t.g(rest[1], "answer", { choice: s().song.id });
+  t.g(rest[2], "answer", { choice: s().choices.find((c) => c.id !== s().song.id)!.id });
+  ok(v().phase === "reveal" && v().scores[rest[0]] === 3 && !v().scores[own] && !v().right.includes(own), "over once the others have answered, and theirs doesn't count");
+  let w = o().whose!;
+  ok(!t.pens().length, "who drinks waits too: whoever neither got it nor drinks would be the one");
+  ok(w.open && w.by === null && !JSON.stringify(v(rest[0]).ours).includes(`"${own}"]`), "whose it was isn't said yet");
+  t.g(rest[0], "guess", { pid: own });
+  ok(!o().whose!.in.length, "the title has its moment first");
+  t.advance(1900);
+  t.g(own, "guess", { pid: rest[0] });
+  t.g(rest[0], "guess", { pid: rest[0] });
+  ok(!o().whose!.in.length, "not for whoever brought it to say, and nobody guesses themselves");
+  t.g(rest[0], "guess", { pid: own });
+  t.g(rest[0], "guess", { pid: rest[1] });
+  t.g(rest[1], "guess", { pid: rest[0] });
+  w = o(rest[0]).whose!;
+  ok(w.open && w.in.length === 2 && w.mine === own && o(rest[1]).whose!.mine === rest[0], "one guess each, their own to see");
+  t.g(rest[2], "guess", { pid: rest[1] });
+  w = o().whose!;
+  ok(!w.open && w.by!.join() === own && w.right.join() === rest[0], "told as soon as everyone has guessed");
+  ok(v().scores[rest[0]] === 4 && v().scores[rest[1]] === 3 && !v().scores[own], "a point for seeing it");
+  ok(t.pens().length === 1 && t.pens()[0].who.join() === rest[2] && t.pens()[0].quiet === true, "and a sip for whoever missed the title, now that it's told");
+  t.advance(6600);
+  ok(v().phase === "listen" && v().round === 2 && by()[0] !== own, "on to the next by itself, someone else's");
+
+  // nobody knows it: that's on whoever brought it; nobody sees whose: a point for them
+  const second = by()[0];
+  const others = ids.filter((p) => p !== second);
+  const drank = t.pens().length;
+  t.advance(2600 + 20_000);
+  ok(v().phase === "reveal" && !v().right.length, "nobody knew it");
+  t.advance(1900);
+  ok(t.pens().length === drank, "nothing yet of who drinks");
+  others.forEach((p, i) => t.g(p, "guess", { pid: others[(i + 1) % 3] }));
+  const pens = t.pens().slice(drank);
+  ok(pens.length === 1 && pens[0].who.join() === second && pens[0].quiet === true, "only whoever brought it drinks");
+  ok(!o().whose!.right.length && v().scores[second] === (second === rest[0] ? 5 : second === own ? 1 : second === rest[1] ? 4 : 1), "kept from all of them: a point");
+  // the host has heard enough: told at once, then on
+  t.g("p0", "go");
+  t.advance(2600 + 20_000 + 1900);
+  ok(o().whose!.open, "the third");
+  t.g("p0", "go");
+  ok(!o().whose!.open && v().phase === "reveal", "the host's button tells it first");
+  t.g("p0", "go");
+  t.advance(2600 + 20_000);
+  t.advance(1900 + 15_100);
+  ok(!o().whose!.open && !o().whose!.right.length, "nobody says anything: told when the time is up, and no point for it");
+  t.g("p0", "go");
+  ok(v().phase === "end" && v().log!.length === 4 && v().log!.every((r) => r.by!.length === 1) && v().log![0].saw!.join() === rest[0], "the last screen knows whose each was, and who saw it");
+  ok(v().cards!.every((c) => !!c), "and what they were");
+  t.g("p0", "again");
+  ok(v().phase === "ready" && !!o() && !Object.keys(o().count).length, "another round of it, empty");
+  t.g("p0", "pool", { pool: "#hits" });
+  ok(v().ours === null, "or another record");
+});
+tuneTest("一人一首: a race, two with the same song, and people who leave", () => {
+  const { t, ids, v, o, s, songs, by } = ours(5, false);
+  t.g("p0", "go");
+  t.g("p0", "put", { i: 0, id: songs[0][0] });
+  t.g("p1", "put", { i: 0, id: songs[0][0] });
+  t.g("p2", "put", { i: 0, id: songs[1][0] });
+  t.g("p3", "put", { i: 0, id: songs[2][0] });
+  t.g("p0", "go");
+  ok(v().total === 3 && s().ours.deck.some((d) => d.by.join() === "p0,p1"), "the same song twice is one song of two people's");
+  t.advance(2600);
+  const own = by();
+  own.forEach((p) => t.g(p, "buzz"));
+  ok(v().phase === "listen", "nobody slaps on their own song");
+  const rest = ids.filter((p) => !own.includes(p));
+  for (const p of rest) {
+    t.g(p, "buzz");
+    t.g(p, "answer", { choice: s().choices.find((c) => c.id !== s().song.id)!.id });
+  }
+  ok(v().phase === "reveal" && v().correct === null, "everyone who could has missed: over");
+  t.advance(1900);
+  rest.forEach((p) => t.g(p, "guess", { pid: own[own.length - 1] }));
+  ok(o().whose!.right.length === rest.length, "either of the two is right");
+  t.g("p0", "go");
+  t.advance(2600);
+  const gone = by()[0];
+  t.act(gone, { a: "leave" });
+  t.advance(31_000);
+  ok(v().phase === "reveal" && (by().length > 1 || o().whose === null), "whoever brought it has gone home: nobody to guess about");
+});
+
+tuneTest("一人一首: three people who thought of the same song", () => {
+  const { t, ids, v, o, songs } = ours(3);
+  t.g("p0", "each", { n: 1 });
+  t.g("p0", "go");
+  ids.forEach((p) => t.g(p, "put", { i: 0, id: songs[0][0] }));
+  t.g("p0", "go");
+  ok(v().phase === "gather" && o().songs === 1, "all three the same: nobody could win it, so one of them puts in another");
+  t.g("p2", "put", { i: 0, id: songs[1][0] });
+  ok(o().songs === 2, "two songs");
+  t.g("p0", "go");
+  ok(v().phase === "listen" && v().total === 2, "are enough");
+});
+
 test("drama: a scene with a hidden culprit, secret cards, guesses, stars and a penalty", () => {
   type V = V<"drama">;
   const t = setup(6);
@@ -7542,6 +7854,52 @@ test("drama: every famous scene in both languages, with its parts, its steps and
   t.g("p0", "start");
   const v = t.view<V>("p1");
   ok(v.cast.length === 4 && !!v.peer === false, "four on stage, two watch and vote");
+});
+
+test("drama: the live sound can be switched off before and during, and the music knows when the story turns", () => {
+  type V = V<"drama">;
+  const t = setup(4);
+  t.act("p0", { a: "start", game: "drama" });
+  ok(t.view<V>("p1").scape === true, "on, to begin with");
+  t.g("p1", "config", { scape: false });
+  ok(t.view<V>("p1").scape === true, "only the host sets the table");
+  t.g("p0", "config", { mode: "show", scape: false, total: 2 });
+  ok(t.view<V>("p1").scape === false, "off, before the show");
+  t.g("p0", "config", { scape: true });
+  t.g("p0", "start");
+  const cast = t.view<V>("p0").cast.map((c) => c.pid);
+  for (const c of cast) t.g(c, "ready");
+  let v = t.view<V>("p0");
+  ok(v.phase === "act" && !!v.cue && !v.cue.turned, "the act is on, and hasn't turned");
+  const out = t.ids.find((id) => id !== "p0" && !cast.includes(id));
+  if (out) t.g(out, "scape", { on: false });
+  ok(t.view<V>("p0").scape === true, "not for the audience to switch");
+  t.g(cast[0], "scape", { on: false });
+  ok(t.view<V>("p0").scape === false, "an actor can, in the middle");
+  t.g("p0", "scape", { on: "yes" });
+  ok(t.view<V>("p0").scape === false, "on or off, nothing else");
+  t.g("p0", "scape", { on: true });
+  while ((v = t.view<V>("p0")).cue && v.cue!.i < v.cue!.twist!) {
+    t.advance(2000);
+    t.g("p0", "cue", { at: v.cue!.i });
+  }
+  ok(v.cue!.turned === clock && !!v.twist, "it turns as the twist lands");
+  const turned = v.cue!.turned;
+  t.advance(3000);
+  t.g("p0", "cue", { at: v.cue!.i });
+  t.g("p0", "cue", { at: t.view<V>("p0").cue!.i, back: true });
+  ok(t.view<V>("p0").cue!.turned === turned, "once, however they go back and forth");
+  // a famous scene has no twist: with its third step
+  const c = setup(4);
+  c.act("p0", { a: "start", game: "drama" });
+  c.g("p0", "config", { mode: "classic", total: 2 });
+  c.g("p0", "start");
+  for (const p of c.view<V>("p0").cast.map((x) => x.pid)) c.g(p, "ready");
+  c.g("p0", "cue", { at: 0 });
+  ok(!c.view<V>("p0").cue?.turned, "not at the second step");
+  c.advance(4000);
+  c.g("p0", "cue", { at: 1 });
+  ok(c.view<V>("p0").cue?.turned === clock, "at the third");
 });
 
 test("drama: a famous scene's original on the big screen, worked from the phones; and its steps read out", () => {
@@ -10301,10 +10659,10 @@ test("custom penalty: no card, command or note tells anyone to drink", () => {
   }
   for (const c of KING_COMMANDS) ok(!drinks(commandText(c, true)), `king command without drinking (${commandText(c, true).zh})`);
   for (const sl of DEFAULT_SLICES) ok(!drinks(sliceLabel(sl, true)), `wheel slice ${sl.id} without drinking (${sliceLabel(sl, true).zh})`);
-  for (const d of DARES) if (d.custom) ok(!drinks(promptText(d, true)), `dare without drinking (${promptText(d, true).zh})`);
+  for (const d of [...DARES, ...FESTIVE.dare]) if (d.custom) ok(!drinks(promptText(d, true)), `dare without drinking (${promptText(d, true).zh})`);
   // the wheel of fate deals the mild cards as they are, so a drinking card is spicy and has a dry version
   // (told by its Chinese: "turned down" or "get down on one knee" isn't a drink)
-  for (const p of [...TRUTHS, ...DARES]) {
+  for (const p of [...TRUTHS, ...DARES, ...FESTIVE.truth, ...FESTIVE.dare]) {
     if (/喝(?!醉)|酒|干杯/.test(p.zh)) ok(p.heat >= 2 && !!p.custom && !drinks(promptText(p, true)), `a drinking card is spicy and has a dry version (${p.zh})`);
   }
 

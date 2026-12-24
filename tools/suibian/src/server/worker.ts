@@ -10,7 +10,7 @@
 //                                  with { key, name, likes, bans, words, limits } too (`go`: said in a line): the
 //                                  table opens with its search already running
 //   POST /api/rooms/:code/ask    ← the same: another line at a table I still have to myself → { ok }, or 409
-//   GET  /api/rooms/:code        → { exists, phase }
+//   GET  /api/rooms/:code        → { exists, phase, winner, place, born, ratings }   (also asked by the ticket in 约时间 it's for: client/ticket.ts)
 //   GET  /api/rooms/:code/ws     → WebSocket (cid, key, name, lang in the query)
 //   POST /api/rooms/:code/rate   ← { cid, overall, liked, wait }
 //   /, /r/:code, /r/:code/rate   → the app's page (home, a phone at a table, rating the meal)
@@ -372,10 +372,12 @@ export class RoomDO extends DurableObject<Env> {
     const r = this.room;
     if (!r || r.expired()) return { exists: false };
     const st = r.st;
+    const chosen = st.phase === "result" && st.result ? st.places.find((p) => p.id === st.result!.winner) : undefined;
     // After "start over", the rate link in the group chat is still about the meal before it.
-    const winner = st.phase === "result" && st.result ? st.places.find((p) => p.id === st.result!.winner)?.name : (st.last?.name ?? undefined);
+    const winner = chosen ? chosen.name : st.phase === "result" ? undefined : (st.last?.name ?? undefined);
     const rs = Object.values(st.ratings);
-    return { exists: true, phase: st.phase, winner, ratings: { n: rs.length, liked: rs.filter((x) => x.liked).length } };
+    // `place`: Google's own number for it, for a map. `born`: which table this is, since its four digits are used again once it's gone.
+    return { exists: true, phase: st.phase, winner, place: chosen && !st.demo ? chosen.id : undefined, born: st.createdAt, ratings: { n: rs.length, liked: rs.filter((x) => x.liked).length } };
   }
 
   async rate(cid: string, rating: Rating): Promise<"new" | "again" | "closed"> {

@@ -1,22 +1,33 @@
 // The tool as an app on a phone's home screen (manifest.webmanifest, src/client/sw.js). As the page
 // starts (main.tsx): the service worker, once the page is up; and where the browser offers to
 // install the app (Chrome on Android, and on computers), its offer, kept for the button on 我的
-// rather than the browser's own bar over the page. An iPhone makes no such offer: 我的 says the two
-// taps there instead. Not in WeChat (it can't), not once it's on the home screen, not once turned
-// down here (kept on the phone).
+// rather than the browser's own bar over the page. An iPhone makes no such offer: its taps are taught
+// instead (T116: InstallSheet.tsx, which comes when it's wanted), from 我的's card and from every bell
+// (push.tsx). The card isn't there in WeChat, nor once it's on the home screen, nor once turned down
+// (kept on the phone).
 import { useEffect, useState } from "preact/hooks";
 import { BASE } from "../../base";
 import { declineInstall, installDeclined } from "../api";
-import { inWeChat, t } from "../i18n";
+import { getLang, inWeChat, onLang, t } from "../i18n";
 import { IconClose } from "./common";
+import type { Why } from "./InstallSheet";
+import { onBody } from "./onbody";
 
 type Offer = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
 let offer: Offer | null = null;
 const told = new Set<() => void>();
 const tell = () => told.forEach((one) => one());
 
-/** Once, as the page starts. */
-export function startApp(): void {
+/** Once, as the page starts. `office`: the back office, which is an app of its own (its name, its icon, 今天 as it opens: my.webmanifest). */
+export function startApp(office = false): void {
+  // (an iPhone's app has its name in the page's language, and all of changle.ca in it: scripts/build.mjs)
+  const about = onIPhone() && document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
+  const named = () => {
+    document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute("content", t(office ? "brandShop" : "brand"));
+    if (about) about.href = about.href.replace(/(-ios(-en)?)?\.webmanifest$/, getLang() === "en" ? "-ios-en.webmanifest" : "-ios.webmanifest");
+  };
+  named();
+  onLang(named);
   addEventListener("beforeinstallprompt", (event) => {
     event.preventDefault();
     offer = event as Offer;
@@ -32,8 +43,18 @@ export function startApp(): void {
 export const onHomeScreen = (): boolean => matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 export const onIPhone = (): boolean => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
-/** On 我的: put the app on the home screen (a button where the browser offers it, the taps on an iPhone), or not. */
-export function InstallCard() {
+/** How to put it on this phone's home screen: `teach` opens it, over the page `guide` is drawn in. */
+export function useGuide(why: Why, say: (text: string) => void) {
+  const [sheet, setSheet] = useState<typeof import("./InstallSheet") | null>(null);
+  return {
+    teach: () => void import("./InstallSheet").then(setSheet, () => say(t("netDown"))),
+    guide: sheet && onBody(<sheet.InstallSheet why={why} onClose={() => setSheet(null)} />),
+  };
+}
+
+/** On 我的: put the app on the home screen (a button where the browser offers it; the taps taught, on an iPhone), or not. */
+export function InstallCard({ say }: { say: (text: string) => void }) {
+  const { guide, teach } = useGuide("app", say);
   const [, redraw] = useState(0);
   const [no, setNo] = useState(installDeclined);
   useEffect(() => {
@@ -59,12 +80,10 @@ export function InstallCard() {
         <h2 class="install-title" id="install-title">
           {t("installTitle")}
         </h2>
-        <p class="hint">{t(iphone ? "installIphone" : "installLine")}</p>
-        {!iphone && (
-          <button type="button" class="btn btn-primary btn-sm" onClick={() => void install()}>
-            {t("installGo")}
-          </button>
-        )}
+        <p class="hint">{t("installLine")}</p>
+        <button type="button" class="btn btn-primary btn-sm" onClick={iphone ? teach : () => void install()}>
+          {t(iphone ? "installShow" : "installGo")}
+        </button>
       </div>
       <button
         type="button"
@@ -77,6 +96,7 @@ export function InstallCard() {
       >
         <IconClose />
       </button>
+      {guide}
     </section>
   );
 }

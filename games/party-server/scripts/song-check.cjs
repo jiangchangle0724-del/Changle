@@ -3,13 +3,14 @@
 //   npm run build && npx wrangler dev --var ALLOW_TEST_SETTINGS:1
 //   BASE=http://127.0.0.1:8787 node scripts/song-check.cjs
 // The host calibrates (taps TV_DELAY ms after each click, as if the TV played them that late), then
-// starts the short test dance (two moves, 16 beats; no page lists it) in learn mode and lets it run:
-// the warm-up and the teaching, then the dance by itself. Each phone taps its big button the way a
+// starts the short test dance (two moves, 16 beats; no page lists it) in learn mode: 热身够了，开始学 on
+// from the warm-up, 再来一遍 in the first move's slow part, then lets it run: the rest of the lesson,
+// then the dance by itself. Each phone taps its big button the way a
 // player would: Ann on every beat she hears (the TV's delay included), Bob 90 ms late, Cat never.
 // Checked: the room moves into the dance by itself without the pages planning anything new, the
 // floor together on the TV, 看结果, the results (who danced, the awards, on the TV and each phone);
 // then 再跳一遍 straight into the dance, 这一段再来 in the middle of it while Bob's connection drops
-// for a moment, the results again; then back to the lobby and the end. A run takes about two and a half minutes (the warm-up is a minute).
+// for a moment, the results again; then back to the lobby and the end. A run takes about two and a half minutes.
 const { chromium, devices } = require("playwright");
 
 const BASE = process.env.BASE || "http://127.0.0.1:8787";
@@ -114,19 +115,33 @@ async function hold(page, name) {
   // ---- 1: learn mode, left to run by itself
   await ann.evaluate(() => window.partyDebug.act({ type: "START_LEARNING", routineId: "test-short", mode: "learn" }));
   await speaker.waitForFunction(() => window.partyDebug.state()?.phase === "learning" && window.partyDebug.run().length > 0);
+  // the speaker shows the warm-up, the moves being taught; the phones the move and the button
+  await speaker.waitForTimeout(4500);
+  const warmText = await speaker.locator(".now .phase").textContent();
+  /** Ann holds a button of the lesson's: how soon after it the part she asked for is counted in (ms). */
+  const lesson = async (name, n, part) => {
+    const was = await speaker.evaluate(() => window.partyDebug.plans());
+    await hold(ann, name);
+    await speaker.waitForFunction((p) => window.partyDebug.plans() > p, was, { timeout: 5000 });
+    return speaker.evaluate(([n, part]) => Math.round(window.partyDebug.run().find((b) => b.n === n && b.part === part).t - window.partyDebug.now()), [n, part]);
+  };
+  // on from the warm-up: the first move's look; in its slow part, once more; the teacher says so
+  const skipped = await lesson("热身够了，开始学", 1, "look");
+  await speaker.waitForFunction(() => { const r = window.partyDebug.run(); return window.partyDebug.now() > r.find((b) => b.n === 1 && b.part === "slow" && !b.ready).t + 1500; }, null, { timeout: 30000, polling: 100 });
+  const onceMore = await lesson("再来一遍", 1, "slow");
+  await speaker.waitForTimeout(1500);
+  const said = await speaker.evaluate(() => window.partyDebug.said());
   const plansBefore = await speaker.evaluate(() => window.partyDebug.plans());
   const run1 = await speaker.evaluate(() => window.partyDebug.run());
   await tapAlong(0, 0);
   await tapAlong(1, BOB_LATE);
-  // the speaker shows the warm-up, the moves being taught; the phones the move and the button
-  await speaker.waitForTimeout(4500);
-  const warmText = await speaker.locator(".now .phase").textContent();
   const leadEnd = run1.find((b) => b.stage === "countdown").t;
   const msToLeadEnd = leadEnd - (await speaker.evaluate(() => window.partyDebug.now()));
   console.log(`(the warm-up and teaching: ${Math.round(msToLeadEnd / 1000)} s more)`);
   // (the phones go by the beat as the room hears it: the TV's delay after the speaker plays it; the
   // first beat to follow is judged once its window has closed)
-  const firstFollow = run1.find((b) => b.stage === "follow").t + audioOffsetMs;
+  const now1 = await speaker.evaluate(() => window.partyDebug.now());
+  const firstFollow = run1.find((b) => b.stage === "follow" && b.score && b.t > now1 + 300).t + audioOffsetMs;
   await speaker.waitForFunction((t) => window.partyDebug.now() > t + 1200, firstFollow, { timeout: msToLeadEnd + 5000, polling: 100 });
   const followText = await ann.locator(".run-stage").textContent();
   const annVerdictInFollow = await ann.evaluate(() => window.partyDebug.judged()?.verdict ?? null);
@@ -196,7 +211,7 @@ async function hold(page, name) {
   const result = {
     code,
     audioOffsetMs,
-    lead: { warmText, followText, annVerdictInFollow, plansBefore, plansAfter },
+    lead: { warmText, skipped, onceMore, said, followText, annVerdictInFollow, plansBefore, plansAfter },
     floor: floor1,
     results1: line(results1),
     tv: tvAwards,
@@ -211,7 +226,10 @@ async function hold(page, name) {
   const checks = {
     "calibrated near the TV's delay": Math.abs(audioOffsetMs - TV_DELAY) <= 20,
     "the TV showed the warm-up": warmText === "热身",
-    "the phone showed your turn while teaching": followText === "跟一遍",
+    "热身够了，开始学: on from the warm-up to the first move": skipped > -400 && skipped < 1000,
+    "再来一遍: the same part counted in again": onceMore > -400 && onceMore < 1000,
+    "the teacher says how the move goes, calls it, and says once more": said.includes("march") && said.includes("again") && said.includes("c8") && said.length > 8,
+    "the phone showed your turn while teaching": followText === "一起慢慢跳",
     "taps judged while following": annVerdictInFollow === "hit",
     "the dance followed the lead with nothing planned again": plansAfter === plansBefore,
     "the floor on the TV": floor1.best >= 12 && floor1.dancers === 2,

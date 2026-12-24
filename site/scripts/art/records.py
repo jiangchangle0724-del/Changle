@@ -317,8 +317,30 @@ def daily():
     group(c.objs, (-0.22, -0.14, 0), (-5, 0, -8))
 
 
+def ours():
+    """one of each of theirs: three of them hold up one record, a stretch of its groove in the colour of each"""
+    R, cz, y = 0.66, 0.70, -0.50; before = set(bpy.context.scene.objects)
+    def one(loc, rot, k, col, mood, hands, look=(0, 0)):
+        m = mat("sk" + col, col, rough=0.32, coat=0.6, sss=0.16)
+        with Collect() as c: box((1.18, 1.04, 1.12), (0, 0, 0.58), r=0.36, m=m, seg=14); face(0, -0.50, 0.64, 1.16, mood=mood, look=look)
+        group(c.objs, loc, rot, k)
+        # their hands, over the record's edge
+        for a in hands: a = math.radians(a); ball(0.098, (R * math.cos(a), y - 0.03, cz + R * math.sin(a)), (1, 1.1, 1), m)
+    one((0.0, 0.10, 1.10), (0, 0, 0), 0.74, "#ff5fa2", "happy", (72, 108))
+    one((-0.86, -0.02, 0.44), (0, -7, 0), 0.74, "#31b9ff", "smile", (177, 213), look=(1.0, 0.5))
+    one((0.86, -0.02, 0.44), (0, 7, 0), 0.74, "#ffb82e", "happy", (3, -33))
+    with Collect() as v:
+        vinyl((0, 0, 0), R, "white")
+        for i, col in enumerate(("#ff5fa2", "#ffb82e", "#31b9ff")):
+            a0 = math.radians(90 + 54 - 120 * i); n = 28
+            tube([(0.485 * math.cos(a0 - math.radians(108) * t / n), 0.485 * math.sin(a0 - math.radians(108) * t / n), 0.030) for t in range(n + 1)], 0.050, mat("gr" + col, col, rough=0.2, coat=1, sss=0.05))
+        heart(0.17, 0.05, M("lbh", "rose"), (0, -0.01, 0.075), (-90, 0, 0))
+    group(v.objs, (0, y, cz), (91, 0, 0))
+    group([o for o in bpy.context.scene.objects if o not in before and o.parent is None], (0, 0, 0.04), (0, 0, 0), 0.87)
+
+
 RECORDS = dict(hits=hits, ktv=ktv, en=boombox, throwback=cassette, canto=neon, gold=radio, y2k=player, viral=viral, love=love, kpop=lightstick, jpop=catphones, screen=clapper, kids=duck,
-               xmas=santa, vpop=nonla, classic=piano, world=globe, box=musicbox, own=speaker, singer=spotlight, mix=mixer, daily=daily)
+               xmas=santa, vpop=nonla, classic=piano, world=globe, box=musicbox, own=speaker, singer=spotlight, mix=mixer, daily=daily, ours=ours)
 
 
 def draw(name, draft=False):

@@ -4,6 +4,8 @@
 import type { Difficulty } from "../../../party-base/src/index";
 import { routineById, type Move, type Routine } from "../shared/catalog";
 import { songById, type Song } from "../shared/songs";
+import { HALVES } from "../shared/halves";
+import type { Part } from "../shared/lesson";
 import { CUES } from "../shared/realsteps";
 import { STEPS } from "../shared/steps";
 import type { Results, Team, TeamsResult } from "../shared/protocol";
@@ -322,7 +324,7 @@ const HOW: Record<string, [string, string]> = {
   "ymca-groove": ["左右踏步，脚并过来时拍手", "Step side to side, clapping as the feet come together"],
   "ymca-pump": ["踏步，右拳往天上打一下，再换左拳", "Step side to side, punching your right fist up to the sky, then the left"],
   "ymca-letters": ["用双臂摆出字母：Y、M、C、A，一拍一个；再踏步拍手", "Make the letters with your arms, one a beat: Y, M, C, A; then step and clap"],
-  "wm-watch": ["手指先指自己眼睛，再指向大家，然后肩膀跟着拍子弹", "Point at your eyes, then out at everyone, then bounce your shoulders"],
+  "wm-watch": ["两根手指先指自己的眼睛，再指向大家，然后肩膀跟着拍子弹", "Two fingers at your own eyes, then out at everyone, then bounce your shoulders"],
   "wm-whip": ["弹两下，右手往前一甩、身体往后靠（Whip）；再举右手左右挥（Nae Nae）", "Two bounces, then throw your right arm out front and lean back (whip); then wave your right hand up high (nae nae)"],
   "wm-whip2": ["Whip 两下，再举右手左右挥（Nae Nae）", "Whip twice, then wave your right hand up high (nae nae)"],
   "wm-stanky": ["右膝弯着往里扣、往外转，四拍后换左腿；手臂张开放低", "Bend your right knee and roll it in and out, then the left leg after four beats; arms out low"],
@@ -387,15 +389,76 @@ export function moveSteps(m: Move): { ready: string; lines: { from: number; to: 
     ready: tr(s.ready[0], s.ready[1]),
     lines: s.counts.map(([from, to, zh, en]) => ({ from, to, counts: from === to ? String(from) : `${from}-${to}`, text: tr(zh, en) })),
     tip: s.tip ? tr(s.tip[0], s.tip[1]) : "",
-    call: s.cue ? s.cue.map((c) => tr(CUES[c][0], CUES[c][1])).join(tr("、", ", ")) : "",
+    call: s.cue ? s.cue.flatMap((c) => (c ? tr(CUES[c][0], CUES[c][1]) : [])).join(tr("、", ", ")) : "",
     slip: s.slip ? tr(s.slip[0], s.slip[1]) : "",
   };
 }
 
-/** The list of a move's steps, the count being danced lit up by litCount; `whole`: what a teacher calls and the usual mistake too. Null for a move without them. */
-export function stepsList(m: Move, whole = false): HTMLElement | null {
+// ---------- the lesson's parts (lesson.ts)
+
+/** A part in a word or two, for the row that shows how far a move has got. */
+export function partName(p: Part): string {
+  return { look: tr("看", "Watch"), feet: tr("脚", "Feet"), hands: tr("手", "Hands"), slow: tr("慢", "Slow"), full: tr("原速", "Full"), link: tr("连起来", "Join") }[p];
+}
+/** What everybody does in this part, big; `whole`: the move had its feet and its hands apart first. */
+export function partTitle(p: Part, apart: boolean): string {
+  switch (p) {
+    case "look":
+      return tr("先看老师跳", "Watch first");
+    case "feet":
+      return tr("只练脚", "Just the feet");
+    case "hands":
+      return tr("只练手", "Just the hands");
+    case "slow":
+      return apart ? tr("手脚合起来，慢慢跳", "Feet and hands together, slowly") : tr("一起慢慢跳", "Together, slowly");
+    case "full":
+      return tr("原速来一遍！", "Now at full speed!");
+    case "link":
+      return tr("两个动作连起来", "Join the two together");
+  }
+}
+/** A word for everybody, a move learned (`n`: which comes next). */
+export const praise = (n: number): string => (zh() ? ["漂亮！", "跳得真棒！", "学得真快！", "太好了！"] : ["Lovely!", "Nice!", "You've got it!", "Great!"])[n % 4]!;
+/** ... and how: where to look, what to leave out. `prints`: its steps are on the floor. */
+export function partHint(p: Part, prints: boolean): string {
+  switch (p) {
+    case "look":
+      return tr("站着看，不用动", "Stand and watch, no need to move");
+    case "feet":
+      return prints ? tr("手叉腰，照地上的脚印踩：黄色右脚，白色左脚", "Hands on your hips, step on the prints: yellow is right, white is left") : tr("手叉腰，只动脚", "Hands on your hips, only the feet move");
+    case "hands":
+      return tr("脚站稳，黄手套是你的右手", "Feet still. The yellow glove is your right hand");
+    case "slow":
+      return tr("跟着口令，一拍一个", "One word a beat: follow the call");
+    case "full":
+      return tr("和音乐一样快", "As fast as the music");
+    case "link":
+      return tr("跳完一个，直接接下一个", "Straight from one into the next");
+  }
+}
+
+/** What a beat of a dance is, for "Next: …": its part of the lesson, its move, or its stage. `now`: the beat that's on. */
+export function nextName(b: { stage: Stage; move: Move | null; part?: Part; n?: number }, now: { n?: number } | null): string {
+  if (b.part && now?.n === b.n) return partTitle(b.part, false);
+  return b.move ? moveName(b.move) : stageName(b.stage);
+}
+
+/** What's called on each of the eight counts (the feet's, the hands' or the whole move's): "" where nothing new comes. */
+export function calls(m: Move, part?: Part): string[] {
+  const half = part === "feet" || part === "hands" ? HALVES[m.id]?.[part] : undefined;
+  const cue = half ?? STEPS[m.id]?.cue;
+  if (!cue?.length) return [];
+  return Array.from({ length: 8 }, (_, k) => {
+    const c = cue[k % cue.length];
+    return c ? CUES[c][zh() ? 0 : 1] : "";
+  });
+}
+
+/** The list of a move's steps, the count being danced lit up by litCount; `whole`: what a teacher calls and the usual mistake too; `part`: in a lesson, only what that part of it needs. Null for a move without them. */
+export function stepsList(m: Move, whole = false, part?: Part): HTMLElement | null {
   const s = moveSteps(m);
   if (!s) return null;
+  if (part && part !== "look" && part !== "link") return partList(m, part, s);
   const box = el("div", "coach-steps");
   const list = el("ol");
   for (const l of s.lines) {
@@ -412,11 +475,29 @@ export function stepsList(m: Move, whole = false): HTMLElement | null {
   return box;
 }
 
-/** Lights up the line of a steps list (stepsList) that has this count; 0 lights none. */
+/** One part's lines beside the coach: the feet's own, the hands' own; or all of it, and what goes wrong at first. */
+function partList(m: Move, part: Part, s: NonNullable<ReturnType<typeof moveSteps>>): HTMLElement {
+  const own = part === "feet" || part === "hands" ? STEPS[m.id]?.[part] : undefined;
+  const lines = own?.length ? own.map(([from, to, cn, en]) => ({ from, to, counts: from === to ? `${from}` : `${from}-${to}`, text: tr(cn, en) })) : s.lines;
+  const box = el("div", "coach-steps");
+  const list = el("ol");
+  for (const l of lines) {
+    const li = el("li");
+    li.dataset.from = String(l.from);
+    li.dataset.to = String(l.to);
+    li.append(el("b", "", l.counts), document.createTextNode(l.text));
+    list.append(li);
+  }
+  box.append(list);
+  if (part === "slow" && s.slip) box.append(el("p", "steps-slip", s.slip));
+  else if ((part === "full" || part === "slow") && s.tip) box.append(el("p", "steps-tip", s.tip));
+  return box;
+}
+
+/** Lights up the line of a steps list (stepsList) that has this count, or the last one before it (nothing new on this one); 0 lights none. */
 export function litCount(box: HTMLElement | null | undefined, count: number) {
   if (!box) return;
-  for (const li of box.querySelectorAll<HTMLElement>("li")) {
-    const on = count >= Number(li.dataset.from) && count <= Number(li.dataset.to);
-    li.classList.toggle("is-now", on);
-  }
+  const all = [...box.querySelectorAll<HTMLElement>("li")];
+  const now = all.filter((li) => count >= Number(li.dataset.from)).at(-1);
+  for (const li of all) li.classList.toggle("is-now", li === now);
 }

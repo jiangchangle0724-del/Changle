@@ -23,7 +23,7 @@ import { live, type Do, type Mate, type PhoneView, type SheetOf, type Solo } fro
 import { makeCard } from "./share";
 import { phoneHere, type Cover, type SoloStage, type VideoIs } from "./tv/solo";
 import { track as count } from "./track";
-import { awardName, danceName, difficultyName, goldAheadText, moveName, ratingWords, songArtist, stageName, teamName, teamOutcome, teamPoints } from "./words";
+import { awardName, danceName, difficultyName, goldAheadText, moveName, nextName, partTitle, ratingWords, songArtist, stageName, teamName, teamOutcome, teamPoints } from "./words";
 
 const app = document.getElementById("app")!;
 
@@ -49,6 +49,8 @@ let people: Record<string, Person> = {};
 /** 分两队比赛, when the host has it on: who is on which team, and the dances each has won. */
 let teams: Record<string, Team> | null = null;
 let teamWins: [number, number] = [0, 0];
+/** The host would rather the teacher said nothing out loud. */
+let quiet = false;
 let fatal: Extract<ServerMsg, { t: "fatal" }> | null = null;
 let notice = "";
 let noticeTimer: ReturnType<typeof setTimeout> | null = null;
@@ -304,6 +306,7 @@ function onMsg(m: ServerMsg) {
       people = m.people ?? {};
       teams = m.teams ?? null;
       teamWins = m.teamWins ?? [0, 0];
+      quiet = m.quiet === true;
       const mine = people[myId]?.look;
       if (mine !== undefined && mine !== wishLook) keepLook(mine);
       if (state.phase === "calibrating" && before !== "calibrating") calTaps = 0;
@@ -445,6 +448,10 @@ function track() {
     tracking = { key, show, heard, zero: show && a && s && start !== null ? start - a.fromBeat * show.beatMs + s.audioOffsetMs : null, judge: null, last: null, recent: [], batches: kept, sent: 0 };
     judgedShown = -1;
     streak = 0;
+    if (show !== old.show) {
+      slowly.clear();
+      again.clear();
+    }
   }
   const now = speakerNow();
   if (!tracking.judge && tracking.heard.length && now !== null && s?.difficulty) tracking.judge = new BeatJudge(tracking.heard, s.difficulty, now);
@@ -457,6 +464,32 @@ function tapMove(local: number) {
   tracking.judge.move(at);
 }
 
+/**
+ * One phone by itself, its camera watching: a move that went wrong slowly (under ONCE_MORE of its beats)
+ * is taught slowly once more before it comes at full speed, without anybody touching the phone. Once a move.
+ */
+const ONCE_MORE = 0.45;
+const slowly = new Map<number, { hit: number; of: number }>();
+const again = new Set<number>();
+function onceMore(b: RunBeat) {
+  // (a beat into the full speed's count-in: the last slow one has been judged by then)
+  if (b.part !== "full" || !b.ready || b.count !== 6 || again.has(b.n!)) return;
+  const s = slowly.get(b.n!);
+  if (!s || s.of < 5 || s.hit / s.of >= ONCE_MORE || cam?.status !== "ok") return;
+  again.add(b.n!);
+  slowly.delete(b.n!);
+  act({ type: "LESSON", to: "again" });
+}
+
+/** Before the lesson's first part, a practice dance's warm-up is on (or about to be): the host's button goes on from it. */
+let warming = false;
+function isWarming(): boolean {
+  const run = tracking.heard;
+  const now = speakerNow();
+  const first = run.find((b) => b.part);
+  return !!first && run[0]!.stage === "warmup" && (now === null || now < first.t);
+}
+
 /** Judge the beats whose window has closed; send the dance's whole bars to the room. */
 function judgeBeats(now: number) {
   const j = tracking.judge;
@@ -464,6 +497,10 @@ function judgeBeats(now: number) {
   const judged = j.settle(now);
   for (const x of judged) {
     tracking.last = x;
+    if (x.beat.part === "slow") {
+      const s = slowly.get(x.beat.n!) ?? { hit: 0, of: 0 };
+      slowly.set(x.beat.n!, { hit: s.hit + (x.verdict === "miss" ? 0 : 1), of: s.of + 1 });
+    }
     if (x.beat.danceBeat !== null) {
       tracking.recent.push(x.verdict);
       if (tracking.recent.length > 8) tracking.recent.shift();
@@ -989,6 +1026,7 @@ function viewNow(): PhoneView {
             artist: song ? songArtist(song) : "",
             lesson: phase === "learning",
             teach: phase === "learning" && routine?.mode === "learn",
+            warm: isWarming(),
             paused: routine?.pausedAt !== undefined,
             held: routine?.heldAt !== undefined,
             // (the warm-up, the teaching or the dance is going: every button needs a short hold)
@@ -1003,6 +1041,7 @@ function viewNow(): PhoneView {
     calTaps,
     back: tableUrl(),
     measure,
+    quiet,
     solo: SOLO ? soloNow() : null,
   };
 }
@@ -1104,7 +1143,8 @@ function frame() {
       if (b && !first && spot!.frac < 0.5) {
         pulsesOfLight.push(local);
         if (pulsesOfLight.length > 400) pulsesOfLight.shift();
-        beatLit = { at: local, k: b.stage === "watch" || b.stage === "intro" ? 0.05 : (b.count - 1) % 4 === 0 ? 0.22 : 0.13 };
+        if (SOLO && cam?.on) onceMore(b);
+        beatLit = { at: local, k: b.stage === "watch" || b.stage === "intro" || b.ready ? 0.05 : (b.count - 1) % 4 === 0 ? 0.22 : 0.13 };
       }
     }
     if (spot && b && b.stage !== "watch") bob = Math.exp(-spot.frac * 3.4);
@@ -1179,10 +1219,14 @@ function showBeat(t: number) {
   const scored = !!b?.score;
   if (scored && !heardBeat.scored) tracking.last = null;
   heardBeat = { scored, stage: b?.stage ?? null };
+  if (warming !== isWarming()) {
+    warming = !warming;
+    render();
+  }
   const box = live.stage?.closest<HTMLElement>(".run");
   if (box) {
     // (watching the coach, or nothing on yet: the light's down)
-    const dim = !b || b.stage === "watch" || b.stage === "intro";
+    const dim = !b || b.stage === "watch" || b.stage === "intro" || !!b.ready;
     box.toggleAttribute("data-dim", dim);
   }
   const put = (e: HTMLElement | null, text: string) => {
@@ -1194,11 +1238,11 @@ function showBeat(t: number) {
     put(live.next, "");
     return;
   }
-  put(live.stage, b.stage === "dance" ? "" : b.stage === "intro" ? tr("听前奏，准备好", "The intro: get ready") : stageName(b.stage));
+  put(live.stage, b.stage === "dance" ? "" : b.stage === "intro" ? tr("听前奏，准备好", "The intro: get ready") : b.part ? partTitle(b.part, false) : stageName(b.stage));
   put(live.move, b.move ? moveName(b.move) : "");
   const g = goldIn(run, spot!.i, 4);
   // (on the gold move itself, only that)
-  put(live.next, [g === null ? "" : goldAheadText(g), preview && g === null ? `${tr("接下来：", "Next: ")}${preview.move ? moveName(preview.move) : stageName(preview.stage)}` : ""].filter(Boolean).join(" · "));
+  put(live.next, [g === null ? "" : goldAheadText(g), preview && g === null ? `${tr("接下来：", "Next: ")}${nextName(preview, b)}` : ""].filter(Boolean).join(" · "));
   const dots = live.dots?.children;
   if (dots) for (let i = 0; i < dots.length; i++) dots[i]!.className = i === b.count - 1 ? "is-now" : i < b.count - 1 ? "is-on" : "";
 }

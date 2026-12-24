@@ -62,6 +62,8 @@ export interface MoveAnim {
   extra?: (p: number, pose: Pose) => void;
   /** a move written as steps (footwork.ts): which foot comes down where, on which count */
   feet?: Feet;
+  /** the steps a lesson shows on the floor, when the feet themselves are key frames' (songfeet.ts) */
+  prints?: Feet;
 }
 
 export const add = (v: V3, x: number, y: number, z: number): V3 => [v[0] + x, v[1] + y, v[2] + z];

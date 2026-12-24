@@ -1503,7 +1503,7 @@ def t_prompts(t):
     shot(t.screens, "pr-03-reveal")
     clear_stamps(t.players)
     t.host.locator(".game-setup").click()
-    t.host.locator(".seg button", has_text=L("谁最有可能", "Most likely")).click()
+    t.host.locator(".set-way", has_text=L("谁最有可能", "Most likely")).click()
     ok(until(lambda: view(t.tv)["mode"] == "likely" and view(t.tv)["phase"] == "draw", 4000), "prompts: most likely to")
     t.host.get_by_role("button", name=L("好了", "Done"), exact=True).click()
     time.sleep(0.5)
@@ -1517,6 +1517,38 @@ def t_prompts(t):
     ok(until(lambda: t.tv.locator(".tvpr-board li.is-hot").count() == 1, 4000), "prompts: the most votes, up top")
     t.tv.wait_for_timeout(900)
     shot(t.screens, "pr-04-likely")
+    clear_stamps(t.players)
+    # 谁干的: a bag over whoever has handed something in, and nobody's secret on a screen everyone sees
+    t.host.locator(".game-setup").click()
+    t.host.locator(".set-way", has_text=L("谁干的", "Who did it")).click()
+    hunt = lambda pg: (view(pg) or {}).get("hunt") or {}
+    ok(until(lambda: hunt(t.tv).get("phase") == "hand", 4000), "prompts: who did it")
+    t.host.get_by_role("button", name=L("好了", "Done"), exact=True).click()
+    time.sleep(0.6)
+    for i, g in enumerate(t.players):
+        g.locator(".pdn-answer.nw-give").click()
+        ok(until(lambda: all(pg.locator(".tvpr-bag").count() == i + 1 for pg in t.screens), 5000), f"prompts: {i + 1} in a bag on every screen")
+    deeds = [hunt(g)["last"][LANG] for g in t.players]
+    no_secrets(t, deeds, "prompts who hand")
+    ok(all(hunt(pg)["last"] is None and not hunt(pg)["given"] for pg in t.screens), "prompts: nor in their copy of the game")
+    t.tv.wait_for_timeout(700)
+    shot(t.screens, "pr-05-who-in")
+    by_pid(t, view(t.host)["reader"]).locator(".pdn-foot .btn-primary").click()
+    ok(until(lambda: hunt(t.tv).get("phase") == "guess", 4000), "prompts: one is read out")
+    ok(until(lambda: all(pg.locator(".tvpr-deck .pd-card.is-who .wd-suspect.is-on").count() == 1 for pg in t.screens), 4000), "prompts: large, with whoever it is in a bag")
+    ok(all(hunt(pg)["yours"] is None and hunt(pg)["verdict"] is None and "by" not in hunt(pg) for pg in t.screens), "prompts: the screens don't know whose it is")
+    it = next(g for g in t.players if hunt(g)["yours"] is not None)
+    rest = [g for g in t.players if g is not it]
+    for g in rest:
+        g.locator(".pd-one", has_text=(it if g is rest[0] else rest[0])._name).first.click()
+        time.sleep(0.2)
+    ok(until(lambda: all(len(view(pg)["answered"]) == 2 for pg in t.screens), 4000), "prompts: two have pointed")
+    it.locator(".pd-one", has_text=rest[0]._name).first.click()
+    ok(until(lambda: hunt(t.tv).get("phase") == "told", 4000), "prompts: all three have")
+    ok(until(lambda: all(pg.locator(".tvpr-deck .wd-suspect.is-off").count() == 1 for pg in t.screens), 8000), "prompts: off comes the bag")
+    ok(until(lambda: t.tv.locator(".tvpr-verdict").count() == 1 and it._name in t.tv.locator(".tvpr-verdict").inner_text(), 3000), "prompts: and it says who")
+    t.tv.wait_for_timeout(900)
+    shot(t.screens, "pr-06-who-caught")
     clear_stamps(t.players)
     t.end()
 
