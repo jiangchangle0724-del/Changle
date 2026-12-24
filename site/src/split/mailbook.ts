@@ -12,12 +12,12 @@
 import { useEffect, useSyncExternalStore } from "react";
 import type { Lang } from "../i18n";
 import type { Ledger, Member } from "./core";
-import { bookNet, mineNet, thankNet, thanksNet } from "./net";
+import { bookNet, mineNet, remindAllNet, thankNet, thanksNet } from "./net";
 import { addressOf, contactOf, isEmail, keepContact, tidyEmail, type Address } from "./remind";
-import { asBook, isRecord, isText, type Thanking } from "./shape";
+import { asBook, isRecord, isText, type ReminderCame, type Thanking } from "./shape";
 import { heldOf, meOf } from "./store";
 import { shown } from "./sync";
-import { sentAll } from "./syncing";
+import { hearNow, sentAll } from "./syncing";
 
 /**
  * The emails, the last one written down first; whether whoever pays is thanked by itself; and whether all of that is in the
@@ -179,6 +179,20 @@ export function emailFor(ledger: Ledger, m: Member, now: Book | null): { email: 
   if (isEmail(phone)) return { email: phone, from: "phone" };
   const pay = tidyEmail(m.pay ?? "");
   return isEmail(pay) ? { email: pay, from: "pay" } : { email: "", from: null };
+}
+
+/**
+ * 提醒所有还没转的人 (Steve, 2026-12-24): the site mails each of them, at the address given, what they have left to transfer.
+ * What was recorded here goes up first, so the mails say what the page does; and the account's list hears who they are in
+ * the ledger, and that they started it when they did: whom they may remind hangs on that. What came of each; or "away" when
+ * nothing answered, and "failed" when the server said no to all of it (signed out meanwhile, say).
+ */
+export async function remindAll(ledger: string, people: { member: string; to: string }[], lang: Lang): Promise<Record<string, ReminderCame> | "away" | "failed"> {
+  const h = (await hearNow(ledger)) ? heldOf(ledger) : undefined;
+  if (!h) return "away";
+  await mineNet.put(ledger, h.key, h.owner, meOf(ledger));
+  const got = await remindAllNet(ledger, h.key, people, lang);
+  return got.data ?? (got.status ? "failed" : "away");
 }
 
 // ---------- the payments that came in ----------

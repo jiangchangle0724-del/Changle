@@ -21,10 +21,10 @@
 // through `Internal`, and its files go.
 import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
 import { cutOff, doorOf as whereFrom, mayPass, networkOf, Pace, sealed, tooFast, type Limiter } from "../../../../site/worker/guard";
-import { settlement, type Ledger } from "../../../../site/src/split/core";
+import { bcDay, MAX_MEMBERS, settlement, type Ledger } from "../../../../site/src/split/core";
 import { money } from "../../../../site/src/split/format";
-import { dueNow, lateAsk } from "../../../../site/src/split/interest";
 import { NAME_MAX, tidy } from "../../../../site/src/split/ops";
+import { owingMe, reminderOf, stillOwing } from "../../../../site/src/split/owing";
 import { isEmail, mailOf, signedBy, thanksOf, type Address } from "../../../../site/src/split/remind";
 import { viewKeyOf, viewLink } from "../../../../site/src/split/viewKey";
 import { AccountRoom, INVITES_PER_DAY, STARTS_PER_DAY, type AccountFile, type AccountStore, type Invite, type Invited, type Kept, type Mine, type Reserved, type Storage } from "../room/account";
@@ -58,11 +58,14 @@ import {
   type Push,
   type Pushed,
   type Reminded,
+  type RemindedAll,
+  type ReminderCame,
   type Since,
   type Snapshot,
   type Stored,
   type Thanking,
   type Thanks,
+  type ToRemind,
 } from "../room/protocol";
 import { friendOf, sessionOf, sha256, whoIs, type Who } from "./who";
 
@@ -128,6 +131,8 @@ const KEY_CHANGED = 4403;
 const DELETED = 4404;
 const failed = (f: Fail) => refuse(f.error, STATUS[f.error]);
 const today = () => new Date().toISOString().slice(0, 10);
+/** The day in B.C.: once a day for a person is a day as they live it, not one that turns at five in the afternoon as the site's allowances do. */
+const dayHere = () => `here${bcDay(Date.now())}`;
 
 async function body(req: Request): Promise<Record<string, unknown> | null> {
   if (Number(req.headers.get("content-length") ?? 0) > BODY_MAX) return null;
@@ -362,7 +367,7 @@ async function testOnly(req: Request, env: Env, what: string | undefined): Promi
     return json({ gone: !!list && (await list.unused()) });
   }
   if (what === "account-gone") return env.ROOMS.fetch(new Request("https://rooms.split.invalid/api/me", { method: "DELETE", headers: { authorization: req.headers.get("authorization") ?? "" } }));
-  // (the stand-in's mail door: what it sent since last asked; and how it answers from now on, `is` "open", "full" or "down")
+  // (the stand-in's mail door: what it sent since last asked; and how it answers from now on, `is` "open", "full", "down" or "once")
   if (what === "mails") return env.ROOMS.fetch(new Request("https://rooms.split.invalid/test/mails"));
   if (what === "door" && typeof input.is === "string") return env.ROOMS.fetch(new Request(`https://rooms.split.invalid/test/door?is=${encodeURIComponent(input.is)}`));
   if (what === "loose" && ledger && file) {
@@ -427,59 +432,101 @@ const gateOf = (env: Env, name: string) => env.GATES.get(env.GATES.idFromName(na
  * nowhere (only a fingerprint of it, for its day's count). Each person in a ledger is reminded once
  * a day; an account sends REMINDS_PER_DAY, an address gets REMINDS_TO_ONE; a reminder that didn't
  * go out gives back what it took.
+ *
+ * 提醒所有还没转的人 (Steve, 2026-12-24): several people in one request, an address for each, one mail to
+ * each with all they have left to transfer, and what came of every one of them in the answer. Asked
+ * this way by whoever started the ledger, it is anyone in it who hasn't paid, whoever the money is
+ * for; by anyone else, those who owe them (site/src/split/owing.ts). It is all done here even if the
+ * phone goes away meanwhile.
  */
 async function remind(req: Request, env: Env, ctx: ExecutionContext, stub: DurableObjectStub<LedgerDO>, ledger: string, key: string, keyHash: string | null): Promise<Response> {
   const who = await signedIn(req, env, ctx);
   if (who instanceof Response) return who;
   if (!who) return refuse("signin", 401);
   const input = await body(req);
-  const member = typeof input?.member === "string" && MEMBER_RE.test(input.member) ? input.member : null;
-  const to = typeof input?.to === "string" && isEmail(input.to) ? input.to.trim().toLowerCase() : null;
+  const several = input?.people !== undefined;
+  const people = asToRemind(several ? input?.people : [{ member: input?.member, to: input?.to }]);
   const lang = input?.lang === "zh" || input?.lang === "en" ? input.lang : null;
-  if (!member || !to || !lang) return refuse("bad", 400);
+  if (!people || !lang) return refuse("bad", 400);
   const got = await stub.read(keyHash);
   if (!got.ok) return failed(got);
   const l = got.ledger;
-  // who the account is in this ledger, as its phones told it (src/room/account.ts, `me`)
-  const me = (await accountOf(env, who.id).list()).find((m) => m.id === ledger)?.me;
-  const from = l.members.find((m) => m.id === me);
-  if (!me || !from) return refuse("me", 409);
-  const owing = l.members.find((m) => m.id === member);
-  const step = owing && member !== me ? settlement(l).steps.find((s) => !s.paid && s.from === member && s.to === me) : undefined;
-  if (!owing || !step) return refuse("settled", 409);
-  const day = today();
-  const taken: string[] = [];
-  const giveBack = () => Promise.all(taken.map((name) => gateOf(env, name).give("remind", day)));
-  const gates: [string, number, "again" | "limit"][] = [
-    [`remind:${ledger}:${member}`, 1, "again"],
-    [`remind:u:${who.id}`, REMINDS_PER_DAY, "limit"],
-    [`remind:to:${await sha256(`split:${to}`)}`, REMINDS_TO_ONE, "limit"],
-  ];
-  for (const [name, most, why] of gates) {
-    if (!(await gateOf(env, name).take("remind", most, day))) {
-      await giveBack();
-      return refuse(why, 429);
-    }
-    taken.push(name);
-  }
-  const view = await viewKeyOf(key);
-  const shown = await stub.view(keyHash, await sha256(view));
+  // who the account is in this ledger, as its phones told it (src/room/account.ts, `me`), and whether it started it
+  const mine = (await accountOf(env, who.id).list()).find((m) => m.id === ledger);
+  const from = l.members.find((m) => m.id === mine?.me);
+  if (!mine || !from) return refuse("me", 409);
+  const everyone = several && !!mine.owner && (await stub.owned(await sha256(mine.owner)));
+  const owing = several ? stillOwing(l, from.id, everyone) : owingMe(l, from.id);
   const now = Date.now();
-  const { subject, text } = mailOf({ who: owing.name, from: signedBy(from.name, who.name), ledger: l.name, amount: money(dueNow(l, step, now), l.currency, lang), late: lateAsk(l, step, now, lang), pay: from.pay }, lang);
-  let sent: Mailed;
-  try {
-    sent = env.MAIL
-      ? await doorOf(env.MAIL).send({ app: "split", to, by: who.id, subject, text, ...(shown.ok ? { link: viewLink(SITE, ledger, view) } : {}), lang })
-      : { status: "failed", why: "no-mail" };
-  } catch (e) {
-    console.error("split: a reminder didn't reach the mail door", e);
-    sent = { status: "failed", why: "down" };
+  let view: Promise<string | undefined> | undefined;
+  const link = async () => {
+    const made = await viewKeyOf(key);
+    return (await stub.view(keyHash, await sha256(made))).ok ? viewLink(SITE, ledger, made) : undefined;
+  };
+  const one = async ({ member, to }: ToRemind): Promise<ReminderCame> => {
+    const o = owing.find((x) => x.who.id === member);
+    if (!o) return "settled";
+    const taken: [name: string, day: string][] = [];
+    const giveBack = () => Promise.all(taken.map(([name, day]) => gateOf(env, name).give("remind", day)));
+    const gates: [name: string, most: number, day: string, why: "again" | "limit"][] = [
+      [`remind:${ledger}:${member}`, 1, dayHere(), "again"],
+      [`remind:u:${who.id}`, REMINDS_PER_DAY, today(), "limit"],
+      [`remind:to:${await sha256(`split:${to}`)}`, REMINDS_TO_ONE, today(), "limit"],
+    ];
+    for (const [name, most, day, why] of gates) {
+      if (!(await gateOf(env, name).take("remind", most, day))) {
+        await giveBack();
+        return why;
+      }
+      taken.push([name, day]);
+    }
+    const signed = signedBy(from.name, who.name);
+    const { subject, text } = mailOf({ ...reminderOf(l, o, from.id, signed, now, lang), from: signed }, lang);
+    const page = await (view ??= link());
+    let sent: Mailed;
+    try {
+      sent = env.MAIL ? await doorOf(env.MAIL).send({ app: "split", to, by: who.id, subject, text, ...(page ? { link: page } : {}), lang }) : { status: "failed", why: "no-mail" };
+    } catch (e) {
+      console.error("split: a reminder didn't reach the mail door", e);
+      sent = { status: "failed", why: "down" };
+    }
+    if (sent.status === "sent") return "sent";
+    await giveBack();
+    if (sent.status === "full") return "today";
+    console.error("split: a reminder didn't go out", sent.why);
+    return sent.why === "to" ? "to" : "mail";
+  };
+  if (!several) {
+    const came = await one(people[0]);
+    return came === "sent" ? json({ sent: true } satisfies Reminded) : refuse(came, REMINDER_NO[came]);
   }
-  if (sent.status === "sent") return json({ sent: true } satisfies Reminded);
-  await giveBack();
-  if (sent.status === "full") return refuse("today", 429);
-  console.error("split: a reminder didn't go out", sent.why);
-  return sent.why === "to" ? refuse("to", 400) : refuse("mail", 503);
+  // (one after the other, for the mail service's sake; one it didn't take is tried once more at the end)
+  const all = async () => {
+    const reminded: Record<string, ReminderCame> = {};
+    for (const p of people) reminded[p.member] = Object.values(reminded).includes("today") ? "today" : await one(p);
+    const missed = people.filter((p) => reminded[p.member] === "mail");
+    if (missed.length) await new Promise((soon) => setTimeout(soon, 1000));
+    for (const p of missed) reminded[p.member] = await one(p);
+    return reminded;
+  };
+  const work = all();
+  ctx.waitUntil(work.catch(() => undefined));
+  return json({ reminded: await work } satisfies RemindedAll);
+}
+
+/** What a reminder that didn't go out is refused with, when it was the only one asked for. */
+const REMINDER_NO: Record<Exclude<ReminderCame, "sent">, number> = { settled: 409, again: 429, limit: 429, today: 429, to: 400, mail: 503 };
+
+/** Whom to remind and at which address, as a phone sends them, tidied; null when something in it isn't that, or somebody is in it twice. */
+function asToRemind(x: unknown): ToRemind[] | null {
+  if (!Array.isArray(x) || !x.length || x.length > MAX_MEMBERS) return null;
+  const people: ToRemind[] = [];
+  for (const p of x as unknown[]) {
+    const { member, to } = (p ?? {}) as Record<string, unknown>;
+    if (typeof member !== "string" || !MEMBER_RE.test(member) || typeof to !== "string" || !isEmail(to) || people.some((q) => q.member === member)) return null;
+    people.push({ member, to: to.trim().toLowerCase() });
+  }
+  return people;
 }
 
 /** People and their emails as a phone sends them, tidied; null when something in it isn't that. An empty email takes that person's away. */

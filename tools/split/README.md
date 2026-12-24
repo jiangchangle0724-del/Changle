@@ -236,12 +236,21 @@ email. The Resend key stays on the rooms server.
   person's 收款方式, who it is from, and the ledger's 查看链接 as its button (made here as the phones
   make it, `site/src/split/viewKey.ts`). The address is passed to the door and kept nowhere (only a
   fingerprint of it, for its day's count).
-- A day (UTC): each person in a ledger once (429 `again`); 10 from one account, 3 to one address
-  from anyone (429 `limit`); 20 for the whole site, the rooms server's allowance (429 `today`). A
-  reminder that didn't go out gives back what it took. An address the site doesn't mail is 400
-  `to`; the door not sending, 503 `mail`.
+- A day: each person in a ledger once (429 `again`; B.C.'s day, UTC-7, so it doesn't turn at five
+  in the afternoon there); 10 from one account, 3 to one address from anyone (429 `limit`); 20 for
+  the whole site, the rooms server's allowance (429 `today`; these three by the UTC day, as the mail
+  service counts). A reminder that didn't go out gives back what it took. An address the site doesn't
+  mail is 400 `to`; the door not sending, 503 `mail`.
+- 提醒还没转的人, several in one go (Steve, 2026-12-24): the same address with `{ "people": [{ "member",
+  "to" }], "lang" }`, up to a ledger's worth, answers 200 `{ "reminded": { "<person's id>": "sent" |
+  "again" | "limit" | "today" | "settled" | "to" | "mail" } }`, what came of each. Asked this way by
+  the account that started the ledger (its list has the owner's key), it is anyone who still has
+  something to transfer, whoever that is for; by anyone else, those who owe them; `settled` for the
+  rest (`site/src/split/owing.ts`, `stillOwing`, which the page asks too). One mail each, with all of
+  theirs. They go one after the other, those the mail service didn't take once more at the end, and
+  all of them even if the phone goes away meanwhile.
 - Locally the stand-in rooms server's `Mail` keeps what it is handed: `POST /test/mails` reads it
-  (and empties it), `POST /test/door` `{ "is": "full" | "down" | "open" }` says how it answers
+  (and empties it), `POST /test/door` `{ "is": "full" | "down" | "once" | "open" }` says how it answers (`once`: the next one fails)
   (with `ALLOW_TEST_SETTINGS` only).
 
 ### 收到钱，发邮件谢谢

@@ -1,7 +1,8 @@
 /**
- * 大家的邮箱 on the screens (Steve, 2026-12-24; how it works is mailbook.ts). Four pieces:
+ * 大家的邮箱 on the screens (Steve, 2026-12-24; how it works is mailbook.ts):
  *  - MailRow, on 结清 under the list, while there is money coming to this phone's owner: how many are written down. It opens
  *  - MailSheet, which 成员 opens too: everyone's email, typed once, and the switch for thanking whoever pays by itself.
+ *  - useMails, MailLine and MailLook: the lines on it and the mail to look at, which 提醒还没转的人 has too (RemindAll.tsx).
  *  - useMail and MailField: one person's, on an open transfer (Reminder.tsx) and on a payment (Thanked).
  *  - Thanked, on a payment that came in (Paid.tsx): what became of its thank-you, or the way to send one.
  */
@@ -44,44 +45,129 @@ export function MailRow({ ledger, me, lang, onOpen }: { ledger: Ledger; me: stri
 /** Where an address in a field is from, when it wasn't written down for this very person of this ledger. */
 const FROM: Record<"name" | "phone" | "pay", Word> = { name: "mailFromName", phone: "mailFromPhone", pay: "mailFromPay" };
 
-export function MailSheet({ open, onClose, ledger, me, lang }: { open: boolean; onClose: () => void; ledger: Ledger; me: string | undefined; lang: Lang }) {
-  const toast = useToast();
-  const { me: account } = useAccount();
+/** Several people's emails as they are typed, a field each (大家的邮箱 here, and RemindAll.tsx). `open`: the sheet they are on; each time it opens they start from what is kept. */
+export function useMails(ledger: Ledger, who: Member[], open: boolean) {
   const book = useBook();
   /** what was typed, by person; everyone else's stands as it is kept */
   const [typed, setTyped] = useState<Record<string, string>>({});
   /** whose isn't an email (said once the cursor has left it) */
   const [wrong, setWrong] = useState<string[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [look, setLook] = useState(false);
-  const fields = useRef<(HTMLInputElement | null)[]>([]);
-  const keyboard = useKeyboardUp(open);
+  const fields = useRef<Record<string, HTMLInputElement | null>>({});
   useEffect(() => {
     if (!open) return;
     setTyped({});
     setWrong([]);
+  }, [open]);
+  const valueOf = (m: Member) => typed[m.id] ?? emailFor(ledger, m, book).email;
+  const isWrong = (m: Member) => !!tidyEmail(valueOf(m)) && !isEmail(tidyEmail(valueOf(m)));
+  return {
+    ledger,
+    who,
+    book,
+    fields,
+    typed,
+    valueOf,
+    /** theirs, when it is one a mail can go to; or "" */
+    goodOf: (m: Member) => (isWrong(m) ? "" : tidyEmail(valueOf(m))),
+    /** what isn't an email, once it has been left */
+    badOf: (m: Member) => wrong.includes(m.id) && isWrong(m),
+    set: (m: Member, value: string) => setTyped((t) => ({ ...t, [m.id]: value })),
+    left: (m: Member) => {
+      if (typed[m.id] !== undefined) setTyped((t) => ({ ...t, [m.id]: tidyEmail(t[m.id] ?? "") }));
+      setWrong((w) => (isWrong(m) ? [...new Set([...w, m.id])] : w.filter((x) => x !== m.id)));
+    },
+    /** What there is to write down: what was typed, and (`all`, by the button) what was only offered too. */
+    news: (all: boolean): Address[] =>
+      who.flatMap((m) => {
+        const was = emailFor(ledger, m, book);
+        const email = tidyEmail(valueOf(m));
+        const kept = was.from === "book" || was.from === "name";
+        if (isWrong(m) || (kept ? email === was.email : !email) || (typed[m.id] === undefined && !all)) return [];
+        return [{ ledger: ledger.id, member: m.id, name: m.name, email }];
+      }),
+    /** One that isn't an email: said, and the cursor goes to the first of them. False when they are all fine. */
+    lookAgain: () => {
+      const bad = who.filter(isWrong);
+      if (!bad.length) return false;
+      setWrong(bad.map((m) => m.id));
+      fields.current[bad[0].id]?.focus();
+      return true;
+    },
+  };
+}
+export type ManyMails = ReturnType<typeof useMails>;
+
+/** One of them: their face and name, the field under it, and what there is to say about what is in it. `sum`: beside the name. `beside`: at the end of the line. `also`: said first. `said`: instead of where the address is from, and whether that is good news. */
+export function MailLine({ mails, m, lang, sum, beside, also, said, tone, className }: { mails: ManyMails; m: Member; lang: Lang; sum?: ReactNode; beside?: ReactNode; also?: string; said?: string; tone?: "good" | "off"; className?: string }) {
+  const { ledger, who, book, fields } = mails;
+  // (of its own: 大家的邮箱 and 提醒还没转的人 are both on the page, whichever is open)
+  const id = useId();
+  const i = who.indexOf(m);
+  const next = who[i + 1];
+  const was = emailFor(ledger, m, book);
+  const bad = mails.badOf(m);
+  const about = bad ? say(lang, "mailWrong") : said || (mails.typed[m.id] === undefined && was.from && was.from !== "book" ? say(lang, FROM[was.from], { who: m.name }) : "");
+  const how = bad ? "off" : said ? tone : undefined;
+  return (
+    <li className={className}>
+      <label className="split-mail">
+        <Face name={m.name} ledger={ledger} id={m.id} />
+        <span className="split-mail-name">
+          {m.name}
+          {sum}
+        </span>
+        <input
+          ref={(el) => {
+            fields.current[m.id] = el;
+          }}
+          type="email"
+          inputMode="email"
+          autoComplete="off"
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+          maxLength={120}
+          placeholder={say(lang, "remindEmailHint")}
+          value={mails.valueOf(m)}
+          aria-label={say(lang, "mailOf", { who: m.name })}
+          aria-invalid={bad || undefined}
+          aria-describedby={about ? id : undefined}
+          onChange={(e) => mails.set(m, e.target.value)}
+          onBlur={() => mails.left(m)}
+          enterKeyHint={next ? "next" : "done"}
+          onKeyDown={next ? enterGoesTo(() => fields.current[next.id]) : doneLeaves}
+        />
+      </label>
+      {beside}
+      {also && <p className="split-note">{also}</p>}
+      {about && (
+        <p id={id} className={`split-note${how ? ` is-${how}` : ""}`}>
+          {how === "off" && <CircleAlert aria-hidden="true" />}
+          {how === "good" && <Check aria-hidden="true" />}
+          {about}
+        </p>
+      )}
+    </li>
+  );
+}
+
+export function MailSheet({ open, onClose, ledger, me, lang }: { open: boolean; onClose: () => void; ledger: Ledger; me: string | undefined; lang: Lang }) {
+  const toast = useToast();
+  const { me: account } = useAccount();
+  const others = ledger.members.filter((m) => m.id !== me);
+  const mails = useMails(ledger, others, open);
+  const { book } = mails;
+  const [busy, setBusy] = useState(false);
+  const [look, setLook] = useState(false);
+  const keyboard = useKeyboardUp(open);
+  useEffect(() => {
+    if (!open) return;
     setBusy(false);
     setLook(false);
   }, [open]);
-  const others = ledger.members.filter((m) => m.id !== me);
-  const valueOf = (m: Member) => typed[m.id] ?? emailFor(ledger, m, book).email;
-  const isWrong = (m: Member) => !!tidyEmail(valueOf(m)) && !isEmail(tidyEmail(valueOf(m)));
-  /** What there is to write down: what was typed, and (`all`, by the button) what was only offered too. */
-  const news = (all: boolean): Address[] =>
-    others.flatMap((m) => {
-      const was = emailFor(ledger, m, book);
-      const email = tidyEmail(valueOf(m));
-      const kept = was.from === "book" || was.from === "name";
-      if (isWrong(m) || (kept ? email === was.email : !email) || (typed[m.id] === undefined && !all)) return [];
-      return [{ ledger: ledger.id, member: m.id, name: m.name, email }];
-    });
   const save = async () => {
-    const bad = others.find(isWrong);
-    if (bad) {
-      setWrong(others.filter(isWrong).map((m) => m.id));
-      return fields.current[others.indexOf(bad)]?.focus();
-    }
-    const now = news(true);
+    if (mails.lookAgain()) return;
+    const now = mails.news(true);
     if (!now.length && book?.is !== "away") return onClose();
     setBusy(true);
     const ok = await writeDown(now);
@@ -94,7 +180,7 @@ export function MailSheet({ open, onClose, ledger, me, lang }: { open: boolean; 
   };
   // closed any other way, what was typed is kept all the same
   const leave = () => {
-    const now = news(false);
+    const now = mails.news(false);
     onClose();
     if (now.length) void writeDown(now).then((ok) => (ok ? toast(say(lang, "mailsKept")) : toast(say(lang, "mailsAway"), { tone: "warning" })));
   };
@@ -147,67 +233,32 @@ export function MailSheet({ open, onClose, ledger, me, lang }: { open: boolean; 
           </p>
         )}
         <ul className="split-mails-list">
-          {others.map((m, i) => {
-            const was = emailFor(ledger, m, book);
-            const bad = wrong.includes(m.id) && isWrong(m);
-            const note = bad ? say(lang, "mailWrong") : typed[m.id] === undefined && was.from && was.from !== "book" ? say(lang, FROM[was.from], { who: m.name }) : "";
-            return (
-              <li key={m.id}>
-                <label className="split-mail">
-                  <Face name={m.name} ledger={ledger} id={m.id} />
-                  <span className="split-mail-name">{m.name}</span>
-                  <input
-                    ref={(el) => {
-                      fields.current[i] = el;
-                    }}
-                    type="email"
-                    inputMode="email"
-                    autoComplete="off"
-                    autoCapitalize="off"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    maxLength={120}
-                    placeholder={say(lang, "remindEmailHint")}
-                    value={valueOf(m)}
-                    aria-label={say(lang, "mailOf", { who: m.name })}
-                    aria-invalid={bad || undefined}
-                    aria-describedby={note ? `split-mail-${m.id}` : undefined}
-                    onChange={(e) => setTyped({ ...typed, [m.id]: e.target.value })}
-                    onBlur={() => {
-                      if (typed[m.id] !== undefined) setTyped((t) => ({ ...t, [m.id]: tidyEmail(t[m.id] ?? "") }));
-                      setWrong((w) => (isWrong(m) ? [...new Set([...w, m.id])] : w.filter((x) => x !== m.id)));
-                    }}
-                    enterKeyHint={i < others.length - 1 ? "next" : "done"}
-                    onKeyDown={i < others.length - 1 ? enterGoesTo(() => fields.current[i + 1]) : doneLeaves}
-                  />
-                </label>
-                {note && (
-                  <p id={`split-mail-${m.id}`} className={`split-note${bad ? " is-off" : ""}`}>
-                    {bad && <CircleAlert aria-hidden="true" />}
-                    {note}
-                  </p>
-                )}
-              </li>
-            );
-          })}
+          {others.map((m) => (
+            <MailLine key={m.id} mails={mails} m={m} lang={lang} />
+          ))}
         </ul>
-        {mail && (
-          <div>
-            <button type="button" className="split-field split-more" aria-expanded={look} aria-controls="split-mails-look" onClick={() => setLook(!look)}>
-              <span>{say(lang, "mailsLook")}</span>
-              <ChevronDown aria-hidden="true" />
-            </button>
-            <div id="split-mails-look" className="split-mails-look" hidden={!look}>
-              <p className="split-remind-text">
-                <strong>{mail.subject}</strong>
-                {`\n\n${mail.text}`}
-              </p>
-              <p className="split-note">{say(lang, "mailsFrom")}</p>
-            </div>
-          </div>
-        )}
+        {mail && <MailLook id="split-mails-look" open={look} onOpen={setLook} mail={mail} lang={lang} note={say(lang, "mailsFrom")} />}
       </div>
     </Sheet>
+  );
+}
+
+/** 看看邮件怎么写的: folded, the mail word for word, and something to know about it (`note`). */
+export function MailLook({ id, open, onOpen, mail, lang, note }: { id: string; open: boolean; onOpen: (open: boolean) => void; mail: { subject: string; text: string }; lang: Lang; note: string }) {
+  return (
+    <div>
+      <button type="button" className="split-field split-more" aria-expanded={open} aria-controls={id} onClick={() => onOpen(!open)}>
+        <span>{say(lang, "mailsLook")}</span>
+        <ChevronDown aria-hidden="true" />
+      </button>
+      <div id={id} className="split-mails-look" hidden={!open}>
+        <p className="split-remind-text">
+          <strong>{mail.subject}</strong>
+          {`\n\n${mail.text}`}
+        </p>
+        <p className="split-note">{note}</p>
+      </div>
+    </div>
   );
 }
 
