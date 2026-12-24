@@ -172,7 +172,12 @@ async function iphone() {
       break;
     } catch (e) {
       say("no session:", e.message);
-      simctl("io", d.udid, "screenshot", join(OUT, `no-session-${Date.now() - began}.png`));
+      // (a look at the phone, if it gives one soon: not worth the run)
+      try {
+        execFileSync("xcrun", ["simctl", "io", d.udid, "screenshot", join(OUT, `no-session-${Date.now() - began}.png`)], { stdio: "ignore", timeout: 30_000, killSignal: "SIGKILL" });
+      } catch {
+        say("and no picture of it");
+      }
       await wait(5000);
     }
   }
