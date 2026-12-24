@@ -305,6 +305,8 @@ export function dressed(me: Self, wear: Fig, outfit: string): Her {
       mesh.castShadow = mesh.receiveShadow = true;
       // (what you see through is drawn after what's under it: told, or three.js goes by where each sheet happened to be made)
       mesh.renderOrder = (mesh.material as THREE.Material).transparent ? 1 + nth + (skirt ? 0 : 3) : 0;
+      // (a sleeve fallen flat: its two sides lie in one place, and each hid the other in little teeth)
+      if (!skirt) (mesh.material as THREE.Material).depthWrite = false;
       root.add(mesh);
       return { drape, mesh, off: l.off };
     });

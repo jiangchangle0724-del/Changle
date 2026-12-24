@@ -145,7 +145,8 @@ wait ──speaker: live──▶ warm ──15 min──▶ build ──15 min�
   what's brightest on her spills a little light (`glow.ts`, the first thing a slow TV is spared);
   her back, neck and hips turn as far from how she stands as the captured dancer's did (Dec 23,
   `mocap/trunk.ts`); her face is the same in every outfit; she blinks every two to six seconds,
-  smiles, and looks at the room; she walks the stage (Nov 20)
+  smiles, and looks at the room, her eyes resting and jumping as a person's do (`alive.ts`, Dec 24; the
+  stage's air too, which moves her hair and what she wears: none with reduced motion); she walks the stage (Nov 20)
   while someone is on the floor and no song's video is in the middle (`roam`): now and then, at a
   new dance, to a spot a few steps away not behind a floor dancer, in her look's walk (`WALKS`, a
   step on each beat or on every other), her canvas sliding along behind the floor's dancers; back to
