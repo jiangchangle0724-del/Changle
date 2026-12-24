@@ -131,6 +131,22 @@ test("the costume fits the part", () => {
   ok(costumeOf({ zh: "Grandma", en: "Grandma" })?.top === "granny" && costumeOf({ zh: "The boss", en: "The boss" })?.outfit === "suit", "English names are read too");
 });
 
+test("nobody in a famous scene is dressed by chance", () => {
+  const library = new Set(SCENES.flatMap((s) => s.roles.map((r) => r.name.zh)));
+  for (const c of CLASSICS)
+    for (const r of c.roles) {
+      const wears = costumeOf(r.name);
+      ok(!!wears, `${c.id}: ${r.name.zh} has something to wear`);
+      const l = lookFor(r.name, "p", AV_COLORS[1]);
+      ok(Object.values(puppetLayers(l)).every(drawn) && drawn(puppetSvg(l, "laugh", true)), `${c.id}: ${r.name.zh} draws`);
+    }
+  const outfit = (zh: string) => costumeOf({ zh, en: "" })?.outfit;
+  ok(outfit("李云龙") === "army" && outfit("苏丽珍") === "qipao" && outfit("白素贞") === "hanfu" && outfit("刘启") === "space", "soldiers, a qipao, silks, a space suit");
+  // a second child in a family scene is no bandit: a name the library has too keeps the library's clothes
+  ok(library.has("老二") && outfit("老二") === undefined && outfit("老二（弟兄）") === "servant", "and a name of the library's isn't taken");
+  ok(costumeOf({ zh: "constructor", en: "" }) === null, "nor is one that isn't a name at all");
+});
+
 test("the same person looks the same all night, in their own colour", () => {
   const a = lookFor({ zh: "老板", en: "Boss" }, "steve", "#4be38f");
   const b = lookFor({ zh: "厨师", en: "Chef" }, "steve", "#4be38f");
