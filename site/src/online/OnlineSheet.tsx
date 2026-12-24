@@ -25,7 +25,7 @@ export function OnlineSheet({ open, onClose, game, join, onScan }: { open: boole
   const { ui, lang } = useStore();
   const zh = lang === "zh";
   const { me } = useAccount();
-  const last = useLastTable(open);
+  const last = useLastTable(open, true);
   const g = game ? GAME_BY_ID[game] : null;
   const known = savedName() || me?.name.slice(0, 14) || "";
   // the table's file comes while the code is being typed; on a slow line, what was pressed says it's on its way

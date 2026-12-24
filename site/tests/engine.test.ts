@@ -449,6 +449,39 @@ test("leave: seat freed, host handed on, game told", () => {
   ok(t.eng.d.host === "p1", "returning player is not host again");
 });
 
+test("回大厅 by a slip: the seat, the part in the game and the table itself are kept for half a minute", () => {
+  const out = (t: ReturnType<typeof setup>, pid: string) => {
+    t.act(pid, { a: "leave", hold: true });
+    t.eng.setOnline(pid, false);
+    t.eng.flush();
+  };
+  const t = setup(4);
+  t.act("p0", { a: "start", game: "undercover" });
+  out(t, "p0");
+  ok(t.eng.d.seats.length === 4 && t.eng.d.seats.find((s) => s.id === "p0")?.on === false, "away, not gone");
+  t.advance(20_000);
+  t.eng.flush();
+  ok(t.eng.hello("p0", "Steve", false) === null && t.eng.d.host === "p0", "back in time: the same seat, and still the host");
+  t.eng.flush();
+  t.advance(60_000);
+  t.eng.flush();
+  ok(t.eng.d.seats.length === 4 && t.eng.d.host === "p0" && !!t.eng.d.game, "and nothing comes of it later");
+  // somebody who meant it
+  out(t, "p1");
+  t.advance(31_000);
+  ok(!t.eng.d.seats.some((s) => s.id === "p1") && t.events.some((e) => e.k === "left" && e.pid === "p1"), "not back in half a minute: the seat goes, and the table hears it");
+  // the host who meant it: the table is somebody else's by then
+  out(t, "p0");
+  t.advance(31_000);
+  t.eng.flush();
+  ok(t.eng.d.seats.length === 2 && t.eng.d.host === "p2", "the table passes on");
+  // everybody goes home
+  for (const p of ["p2", "p3"]) out(t, p);
+  t.advance(31_000);
+  t.eng.flush();
+  ok(!t.eng.exists && !t.eng.d.game, "the last one out ends the game");
+});
+
 test("host away: the table passes to a player who is here, never to a watcher, and waits for someone to come back", () => {
   // p0 hosts, p1 only watches (the phone on the TV, say), p2 plays
   const t = setup(3);
