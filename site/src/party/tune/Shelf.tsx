@@ -1,6 +1,6 @@
 import { ListMusic, Mic, Plus, Shuffle } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { themeOf, type OurTheme } from "../../data/ourThemes";
+import { themeOf, unbroken, type OurTheme } from "../../data/ourThemes";
 import { subOf, type Rec, type RecordId } from "../../data/records";
 import { MOST } from "../../lib/crowd";
 import { setLight } from "../../lib/motion";
@@ -90,14 +90,14 @@ export function Shelf({ recs, at, onAt, onOpen, singer, onSinger, singerOpen, on
           </button>
         ) : rec.kind === "ours" && theme && !disabled ? (
           <button type="button" className="hw-pill shf-theme" onClick={onTheme}>
-            <span key={theme.id}>{zh ? theme.zh : themeOf(theme, null, false)}</span>
+            <span key={theme.id}>{zh ? theme.zh : unbroken(themeOf(theme, null, false))}</span>
             <em>
               <Shuffle size={15} aria-hidden="true" />
               {zh ? "换一题" : "Another"}
             </em>
           </button>
         ) : rec.kind === "ours" && theme ? (
-          <p>{zh ? `每人放一首：${theme.zh}` : themeOf(theme, null, false)}</p>
+          <p>{zh ? `每人放一首：${theme.zh}` : unbroken(themeOf(theme, null, false))}</p>
         ) : (
           <p>{say?.[rec.id] ?? subOf(rec, zh)}</p>
         )}

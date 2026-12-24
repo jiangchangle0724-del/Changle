@@ -64,11 +64,11 @@ export function themesFor(today: Date, asked: readonly string[] = [], family = f
   return [...all.filter((t) => late(t) < 0), ...all.filter((t) => late(t) >= 0).sort((a, b) => late(a) - late(b))];
 }
 
-/** "most-played" stays on one line */
+/** For showing: "most-played" stays on one line. */
 export const unbroken = (s: string) => s.replace(/(\w)-(?=\w)/g, "$1-\u2060");
 
 /** How it's told: to whoever is picking ("你今年…", "Your…"), or of someone ("小美今年…", "Mei's…"). */
 export const themeOf = (t: OurTheme, name: string | null, zh: boolean) => {
   if (zh) return name === null ? `你${t.zh}` : /[A-Za-z0-9]$/.test(name) || /^[A-Za-z]/.test(t.zh) ? `${name} ${t.zh}` : `${name}${t.zh}`;
-  return name === null ? `Your ${unbroken(t.en)}` : `${name}'s ${unbroken(t.en)}`;
+  return name === null ? `Your ${t.en}` : `${name}'s ${t.en}`;
 };
