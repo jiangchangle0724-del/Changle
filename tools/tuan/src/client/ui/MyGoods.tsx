@@ -7,7 +7,7 @@ import { can } from "../../engine/helpers";
 import { amountOf, t, type Key } from "../i18n";
 import { Columns, Desk, useWide, type DeskAt } from "./Desk";
 import { offerState } from "./My";
-import { OfferRow, SellWays } from "./Lists";
+import { OfferRow, SellWays, TopWay } from "./Lists";
 
 /** Those that are over are folded away once there are more than this many. */
 const OVER_SHOWN = 2;
@@ -42,6 +42,8 @@ function GoodsAt({ desk: { shop, now, came, looking } }: { desk: DeskAt }) {
   const lists = (
     <>
       {!looking && <SellWays shop={shop} />}
+      {/* 推上首页 (MyTop.tsx): once there's something to sell */}
+      {!looking && shop.status !== "pending" && can(shop.rights, "goods") && shop.offers.some((offer) => offerState(offer, now) === "open") && <TopWay slug={shop.slug} />}
       {shelf && (
         <section class="wb-part" aria-labelledby="wb-shelf">
           <h2 class="wb-part-title" id="wb-shelf">

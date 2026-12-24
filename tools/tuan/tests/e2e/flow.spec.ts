@@ -1599,7 +1599,7 @@ test.describe("T42 · this week's pickups", () => {
     const search = page.getByRole("searchbox");
     // (the days side by side, today first; the other tests' shops have times to book, so home shows them)
     const { day, any } = await days(page);
-    await expect(day.first()).toHaveAccessibleName(/^今天 \d+月\d+日$/);
+    await expect(day.first()).toHaveAccessibleName(/^今天 \d+ · \d+月\d+日$/);
     await expect(day.nth(1)).toHaveAccessibleName(/^明天 /);
     await expect(day).toHaveCount(8);
     expect((await any.boundingBox())!.y).toBeGreaterThan((await search.boundingBox())!.y);
@@ -1649,7 +1649,7 @@ test.describe("T42 · this week's pickups", () => {
       await expect(sheet).toHaveCount(0);
     };
     const date = new Date(saturday + "T12:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" });
-    const picked = page.locator(".when-days").getByRole("button", { name: `${weekday === 5 ? "Tomorrow" : "Sat"} ${date}`, exact: true });
+    const picked = page.locator(".when-days").getByRole("button", { name: `${weekday === 5 ? "Tomorrow" : "Sat"} ${Number(saturday.slice(8))} · ${date}`, exact: true });
     // (a dot under a day with a time free)
     await expect(picked).toHaveClass(/when-free/);
     await picked.click();

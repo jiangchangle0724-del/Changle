@@ -43,3 +43,17 @@ test('none they would like: a paper for the wish jar is a tap away too, and the 
   await expect(page).toHaveURL(/\/g\/rogue-thirteen\/play$/);
   await expect(page.locator('.game-screen')).toBeVisible();
 });
+
+test('the tools end with the same: what is missing goes into the wish jar', async ({ page }) => {
+  await page.goto('/tools');
+  const last = page.locator('.tools > :last-child');
+  await expect(last).toHaveAttribute('href', '/wish/new');
+  await last.click();
+  await expect(page.locator('#wish-text')).toBeVisible();
+  await expect(page).toHaveURL('/wish');
+  await page.goBack();
+  await expect(page.locator('#wish-text')).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL('/tools');
+  await expect(last).toBeAttached();
+});
