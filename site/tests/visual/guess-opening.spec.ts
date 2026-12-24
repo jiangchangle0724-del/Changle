@@ -25,7 +25,8 @@ for (const { width, height, isMobile, lang } of sizes)
       await page.route(/rooms\.changle\.ca/, route => route.abort());
       if (!app) await page.route(/\/assets\/index-[^/]+\.js$/, () => {});
       await page.goto(`${path}?c=${umbrella[0]}`, { waitUntil: 'commit' });
-      await expect(page.locator('#shell')).toHaveCount(app ? 0 : 1);
+      // (where the app is there after three seconds, a busy machine of GitHub's can take ten)
+      await expect(page.locator('#shell')).toHaveCount(app ? 0 : 1, { timeout: 20_000 });
       await expect(page.locator('.dg-rack .btn')).toHaveText(lang === 'zh' ? '开始猜' : 'Start guessing');
       await expect(page.locator('.dg-top .dg-line')).toHaveText(lang === 'zh' ? '朋友画了一幅，给你猜' : 'A friend drew this for you');
       if (app) await expect(page.locator('.dg.is-friend[data-phase=open]')).toBeVisible();
