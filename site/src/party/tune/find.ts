@@ -100,9 +100,10 @@ export function makeFinder(list: string, typedAs: (letters: string, name: string
     const seen = new Set<string>();
     const out: Found[] = [];
     for (const e of es) {
-      const key = `${e.ft}|${e.fa}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
+      // (one with its title in two languages, "昨日重现 · Yesterday Once More", is the same song as the one with either)
+      const keys = [e.ft, ...(e.t.includes(" · ") ? e.t.split(" · ").map(fold) : [])].map((t) => `${t}|${e.fa}`);
+      if (keys.some((k) => seen.has(k))) continue;
+      keys.forEach((k) => seen.add(k));
       out.push({ id: e.id, t: e.t, a: e.a, ae: e.ae, l: e.l, y: e.y, known: e.known });
       if (out.length >= max) break;
     }

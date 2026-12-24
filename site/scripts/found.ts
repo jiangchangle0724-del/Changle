@@ -430,6 +430,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
       steps: ["翻一翻，挑一张唱片，手机放桌子中间。", "歌响了，谁听出来就拍屏幕上自己的团子，唱片会停下。", "10 秒内，从四个歌名里点出对的。", "越早越值钱：唱针在外圈 3 分，中圈 2 分，里圈 1 分。答错喝一口，这首歌不能再抢。"],
       asks: [
         ["有哪些歌？", "二十多张唱片：人人会唱、KTV 必点、千禧金曲、港乐经典、爸妈金曲、欧美大热、K-Pop、日语和动漫、儿歌动画，还有歌手专场，两百位随你挑。"],
+        ["「一人一首」怎么玩？", "三个人起。出一个题目，比如「今年单曲循环最多的一首」，手机传一圈，每人偷偷放一首。歌一响先抢歌名，答对的人再猜这首是谁放的：猜中加一分，没猜中，放歌的人加一分。最后有一张这桌人的歌单。"],
         ["一个人能玩吗？", "能。每天还有一张今日唱片，五首歌，全世界都一样，比比谁分高。"],
         ["没有网能玩吗？", "八音盒那张不用联网：生日快乐、茉莉花、欢乐颂。"],
       ],
@@ -440,6 +441,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
       steps: ["Flip through the crate, put a record on, and leave the phone in the middle.", "Know the song? Slap your own dumpling on the screen, and the record stops.", "You have 10 seconds to pick the right one of four titles.", "Sooner is worth more: 3 points, then 2, then 1. Wrong is a sip, and you're out till the next song."],
       asks: [
         ["What songs are there?", "More than 20 records: pop hits, throwbacks from the 60s to the 90s, love songs, film and TV, K-Pop, J-Pop and anime, Mandopop and Cantopop. Or one singer all night, out of 200."],
+        ["Can we play with our own songs?", "Yes: three or more of you, on the record called Our Mixtape. It asks for, say, your most-played song of the year; the phone goes round and everyone sneaks one in. Name the song first, then guess whose it is. At the end you have the whole table's playlist."],
         ["Can I play alone?", "Yes. There's a new Today's Record every day too: five songs, the same ones for everybody."],
         ["Does it work without internet?", "The Music Box record does. It plays tunes everyone knows by itself."],
       ],
