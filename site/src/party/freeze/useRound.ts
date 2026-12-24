@@ -36,9 +36,11 @@ export function useRound(v: FreezeView, lang: Lang, sound: boolean) {
   useEffect(() => {
     if (sound) loadVoice(lang);
   }, [sound, lang]);
-  // the next round's song, fetched while this one plays (the first while everyone gets ready)
+  // the next round's song, fetched while this one plays; the first while everyone gets ready, once the host has settled on the music
   useEffect(() => {
-    if (sound && v.phase !== "end") void warm(v.next);
+    if (!sound || v.phase === "end") return;
+    const id = window.setTimeout(() => void warm(v.next), v.phase === "ready" ? 1200 : 0);
+    return () => window.clearTimeout(id);
   }, [sound, v.phase, v.next]);
 
   // the cut, once a round: at its time on this device's clock, or when the server says so if that comes first

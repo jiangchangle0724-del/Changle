@@ -5,15 +5,16 @@ import { unlockAudio } from "../../lib/audio/engine";
 import { SONG_KINDS } from "../../shared/engine/games/freezeRound";
 import { useStore } from "../../store";
 import { startFreezeGroove, type FreezeGroove } from "./groove";
-import { KINDS, kindOf, songName, songsOf } from "./songs";
+import { kindOf, MUSIC_KINDS, songName, songsOf } from "./songs";
+import { warm } from "./tape";
 
 /** how much of a song is heard before it fades */
 const TASTE_MS = 9000;
 
-/** Play a few bars of a song: which one is playing (null: none), and the way to start and stop it. */
+/** Play a few bars of a song: which one was asked for (null: none), whether it's here yet, and the way to start and stop it. */
 function useTaste() {
-  const [on, setOn] = useState<string | null>(null);
-  const now = useRef<{ groove: FreezeGroove | null; timer: number } | null>(null);
+  const [on, setOn] = useState<{ id: string; heard: boolean } | null>(null);
+  const now = useRef<{ id: string; groove: FreezeGroove | null; timer: number } | null>(null);
   const stop = useCallback(() => {
     if (!now.current) return;
     window.clearTimeout(now.current.timer);
@@ -25,10 +26,17 @@ function useTaste() {
     (id: string) => {
       stop();
       unlockAudio();
-      const groove = startFreezeGroove(id, { startPerf: performance.now() + 90 });
-      if (!groove) return;
-      now.current = { groove, timer: window.setTimeout(stop, TASTE_MS) };
-      setOn(id);
+      const mine = { id, groove: null as FreezeGroove | null, timer: 0 };
+      now.current = mine;
+      setOn({ id, heard: false });
+      // (its own recording or nothing: what stands in for it in a round is another tune)
+      void warm(id, true).then(() => {
+        if (now.current !== mine) return;
+        mine.groove = startFreezeGroove(id, { startPerf: performance.now() + 90 });
+        if (!mine.groove) return stop();
+        mine.timer = window.setTimeout(stop, TASTE_MS);
+        setOn({ id, heard: true });
+      });
     },
     [stop],
   );
@@ -61,7 +69,7 @@ export function MusicChoice({ music, onPick }: { music: string; onPick: (music: 
         </button>
         {SONG_KINDS.map((k) => (
           <button key={k} type="button" className="chip" aria-pressed={kind === k} onClick={() => pick(k)}>
-            {zh ? KINDS[k].zh : KINDS[k].en}
+            {zh ? MUSIC_KINDS[k].zh : MUSIC_KINDS[k].en}
           </button>
         ))}
       </div>
@@ -71,7 +79,7 @@ export function MusicChoice({ music, onPick }: { music: string; onPick: (music: 
             <button
               key={s.id}
               type="button"
-              className={`chip ${taste.on === s.id ? "is-heard" : ""}`}
+              className={`chip ${taste.on?.id !== s.id ? "" : taste.on.heard ? "is-heard" : "is-coming"}`}
               aria-pressed={music === s.id}
               onClick={() => {
                 // (tapped again: back to all of its kind)

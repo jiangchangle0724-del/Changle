@@ -33,10 +33,10 @@ export function clickIn(x: Float32Array, rate: number): number | null {
   return at < 0 ? null : at / rate;
 }
 
-async function load(b: Bus, id: string): Promise<Tape | null> {
+async function load(b: Bus, id: string, now: boolean): Promise<Tape | null> {
   const f = SONG_FILES[id];
   try {
-    const res = await fetch(f.file);
+    const res = await fetch(f.file, { priority: now ? "high" : "low" });
     if (!res.ok || !/audio|octet/.test(res.headers.get("content-type") ?? "")) return null;
     const buf = await b.c.decodeAudioData(await res.arrayBuffer());
     const click = clickIn(buf.getChannelData(0), buf.sampleRate);
@@ -47,8 +47,8 @@ async function load(b: Bus, id: string): Promise<Tape | null> {
   }
 }
 
-/** Fetch a song ahead of its round. Null when it has no recording, or it can't be had: it's played live then (groove.ts). */
-export function warm(id: string | null | undefined): Promise<Tape | null> {
+/** Fetch a song ahead of its round (`now`: someone is waiting to hear it). Null when it has no recording, or it can't be had: it's played live then (groove.ts). */
+export function warm(id: string | null | undefined, now = false): Promise<Tape | null> {
   if (!id || !SONG_FILES[id]) return Promise.resolve(null);
   const had = tapes.get(id);
   if (had) {
@@ -60,7 +60,7 @@ export function warm(id: string | null | undefined): Promise<Tape | null> {
   const b = bus();
   // someone who asked their phone to save data gets the live music, which needs none
   if (!b || (navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return Promise.resolve(null);
-  const p = load(b, id).then((t) => {
+  const p = load(b, id, now).then((t) => {
     if (tapes.get(id) !== p) return t;
     if (t) tapes.set(id, t);
     else tapes.delete(id);

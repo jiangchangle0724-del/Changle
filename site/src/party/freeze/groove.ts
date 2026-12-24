@@ -55,7 +55,7 @@ type Round = { startPerf: number; slowAtPerf?: number; slowEndPerf?: number; fak
 type Playing = { end: (t: number, fade: number) => void };
 
 /** what makes the recordings as loud as the live music, out of the phone's speaker */
-const TAPE_GAIN = 1.05;
+const TAPE_GAIN = 1.25;
 
 /**
  * Play a song from `startPerf` (its first beat, performance.now ms), slowing between `slowAtPerf` and
@@ -159,7 +159,7 @@ export function startFreezeGroove(id: string, o: Round): FreezeGroove | null {
   let now = tape ? onTape(tape, 0) : live();
   // the recording arrives while its stand-in plays: it takes over at the next bar line
   if (!tape)
-    void warm(id).then((t) => {
+    void warm(id, true).then((t) => {
       if (!t || over) return;
       const at = origin + grid.at(Math.ceil(grid.after(c.currentTime + 0.12 - origin) / 16) * 16);
       if (at > cut - 1) return;

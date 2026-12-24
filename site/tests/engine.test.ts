@@ -28,7 +28,7 @@ import { POSES } from "../src/party/freeze/poses";
 import { freezeJudge, slowJudge } from "../src/party/freeze/motion";
 import { slowGrid, slowSteps, styleOf } from "../src/party/freeze/groove";
 import { SONG_FILES } from "../src/party/freeze/songFiles";
-import { KINDS, musicSays, songName, songsOf } from "../src/party/freeze/songs";
+import { MUSIC_KINDS, musicSays, songName, songsOf } from "../src/party/freeze/songs";
 import { clickIn, heardBy } from "../src/party/freeze/tape";
 import { beatAt, partAt } from "../src/party/freeze/club/time";
 import { floorOf, floorsFor, rowsOf } from "../src/party/freeze/club/layout";
@@ -4388,7 +4388,7 @@ test("freeze: the songs: where they come from, and which comes next", () => {
     const got: string[] = [];
     for (let i = 0; i < 40; i++) got.push(drawSong(k, got, summer, int));
     ok(got.every((x, i) => own.includes(x) && x !== got[i - 1]) && new Set(got).size === own.length, `only ${k}, all of it, never the same twice running`);
-    ok(!!KINDS[k].zh && musicSays(k, true) === KINDS[k].zh, "and its name");
+    ok(!!MUSIC_KINDS[k].zh && musicSays(k, true) === MUSIC_KINDS[k].zh, "and its name");
   }
   ok(drawSong("fiesta", ["fiesta"], summer, int) === "fiesta" && musicSays("fiesta", false) === "Latin", "or one song all night");
   ok(musicOk("mix") && musicOk("guofeng") && musicOk("swans") && !musicOk("nope") && !musicOk(undefined) && !musicOk({}), "what can be asked for");

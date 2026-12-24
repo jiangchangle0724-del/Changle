@@ -34,7 +34,7 @@ const NAMES: Record<string, T> = {
   newyear: { zh: "新年好", en: "Happy New Year" },
 };
 
-export const KINDS: Record<SongKind, T> = {
+export const MUSIC_KINDS: Record<SongKind, T> = {
   classic: { zh: "名曲", en: "Classics" },
   guofeng: { zh: "国风", en: "Chinese" },
   party: { zh: "派对", en: "Party" },
@@ -48,6 +48,6 @@ export const songsOf = (kind: SongKind) => FREEZE_SONGS.filter((s) => s.kind ===
 
 /** What was asked for, in a word or two: 随机换歌, 国风, 土耳其进行曲. */
 export const musicSays = (music: string, zh: boolean): string => {
-  const t = music === "mix" ? { zh: "随机换歌", en: "Mixed music" } : (songName(music) ?? KINDS[music as SongKind]);
+  const t = music === "mix" ? { zh: "随机换歌", en: "Mixed music" } : (songName(music) ?? MUSIC_KINDS[music as SongKind]);
   return zh ? t.zh : t.en;
 };

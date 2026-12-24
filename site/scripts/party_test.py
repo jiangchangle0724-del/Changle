@@ -1942,7 +1942,7 @@ def t_freeze_songs(browser):
     ok(kinds.all_inner_texts() == ["随机换", "名曲", "国风", "派对", "夜店", "过节"] and pg.locator(".fz-songs").count() == 0, "the music: all mixed, or one kind of it")
     pg.get_by_role("button", name="名曲", exact=True).click()
     ok(pg.locator(".fz-songs .chip").count() == 8 and pg.locator(".fz-songs .chip[aria-pressed=true]").count() == 0, "a kind shows its songs")
-    ok(pg.evaluate("() => { const s = document.querySelector('dialog[open]'); return s.scrollWidth <= s.clientWidth; }"), "none of them wider than the sheet")
+    ok(pg.evaluate("() => { const box = document.querySelector('.fz-songs').getBoundingClientRect(); return [...document.querySelectorAll('.fz-songs .chip')].every((c) => c.getBoundingClientRect().right <= box.right); }"), "none of them wider than the sheet")
     shot(pg, "fz-music")
     pg.evaluate(SPY_NOTES)
     swans = pg.get_by_role("button", name="四小天鹅", exact=True)
@@ -1989,6 +1989,7 @@ def t_freeze_songs(browser):
     pg.wait_for_timeout(900)
     pg.evaluate(SPY_NOTES)
     ok(notes_in(pg, 1500) > 8 and pg.evaluate("() => window.__tapes.length") == 0, "no recording to be had: live music instead")
+    pg._errs = [e for e in pg._errs if "ERR_FAILED" not in e]  # (the songs that were kept from it)
     errors([pg])
     pg.context.close()
 

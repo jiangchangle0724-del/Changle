@@ -743,6 +743,10 @@
 .is-heard .fz-bars > i {
   opacity: 1;
 }
+/* (on its way) */
+.is-coming .fz-bars > i {
+  opacity: 0.3;
+}
 @media (prefers-reduced-motion: no-preference) {
   .is-heard .fz-bars > i {
     animation: fz-bar 460ms ease-in-out infinite alternate;

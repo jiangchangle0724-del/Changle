@@ -10,7 +10,7 @@ import { randInt } from "../../lib/random";
 import { holdBackground } from "../../lib/music";
 import { personColor } from "../../lib/people";
 import { haptic, sfx } from "../../lib/sfx";
-import { musicOk, drawSong, planRound, songAfter, songBpm, type Trick } from "../../shared/engine/games/freezeRound";
+import { drawSong, musicOk, planRound, songAfter, songBpm, type Trick } from "../../shared/engine/games/freezeRound";
 import { usePenaltyText, useStore } from "../../store";
 import { NameFace, useSecondsLeft } from "../common";
 import { useWakeLock } from "../sensors";
@@ -279,6 +279,8 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   };
   const finish = () => {
     window.clearTimeout(timer.current);
+    // (the next game opens on another song)
+    lineUp(drawSong(setup.music, heard.current, new Date(), any));
     setPhase("end");
     setMoved([]);
     setCutAt(performance.now());
