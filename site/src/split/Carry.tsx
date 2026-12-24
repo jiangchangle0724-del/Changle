@@ -177,6 +177,7 @@ export function CarrySheet({ open, from, onClose, ledger, me, lang, onCarried }:
           )}
           <p className="split-note">{say(lang, "carryBody", { name: c.from.name })}</p>
           <Sides nets={c.nets} ledger={ledger} me={me} lang={lang} currency={c.from.currency} />
+          {c.late && <p className="split-note">{say(lang, "carryLate")}</p>}
           {gone.length > 0 && <p className="split-note">{say(lang, "carryStay", { who: gone.join(say(lang, "nameAnd")), n: c.stay.length })}</p>}
           {strangers.length > 0 && <p className="split-note">{say(lang, "carrySeen", { who: strangers.join(say(lang, "nameAnd")) })}</p>}
           {abroad && <p className="split-note">{rate ? say(lang, "carryRate", { from: c.from.currency, rate, to: ledger.currency }) : say(lang, "carryNoRate")}</p>}
