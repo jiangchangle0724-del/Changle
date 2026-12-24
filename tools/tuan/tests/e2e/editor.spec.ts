@@ -720,8 +720,10 @@ test("on a shop's page its goods go into the cart from their tiles and the cart 
   await expect(rice.locator(".step-n")).toHaveText("2");
   await expect(buyer.locator(".dock-count")).toHaveText("2 件");
   await expect(buyer.locator(".dock-total")).toHaveText("$76.00");
-  // sold by weight: its + opens its details on their page, where the weight is chosen
-  await expect(buyer.locator(".good-cell", { hasText: "手切羊肉片" }).getByRole("link", { name: "选重量：手切羊肉片" })).toHaveAttribute("href", `/tuan/t/${id}/${(await offerOf(request, id)).items.find((item) => item.name === "手切羊肉片")?.id}`);
+  // sold by weight: its + asks how much right there (choose.spec.ts), and its own page is a tap further
+  await buyer.getByRole("button", { name: "选重量：手切羊肉片" }).click();
+  await expect(buyer.getByRole("dialog", { name: "手切羊肉片" }).getByRole("link", { name: "看详情" })).toHaveAttribute("href", `/tuan/t/${id}/${(await offerOf(request, id)).items.find((item) => item.name === "手切羊肉片")?.id}`);
+  await buyer.keyboard.press("Escape");
   await fits(buyer, "a shop's page with a cart");
   // the cart is the goods' page's own: checkout opens there; back is the goods, then the shop, the cart as it was
   await buyer.locator(".dock").getByRole("link", { name: "去结算" }).click();

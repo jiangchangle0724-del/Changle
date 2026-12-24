@@ -290,6 +290,7 @@ const STRINGS = {
   less: { zh: "减少 {name}", en: "Less {name}" },
   more: { zh: "增加 {name}", en: "More {name}" },
   choose: { zh: "选重量：{name}", en: "Choose a weight: {name}" },
+  chooseMore: { zh: "看详情", en: "See more about it" },
   optsLabel: { zh: "选规格：{name}", en: "Choose an option: {name}" },
   packUnit: { zh: " / {unit} · {pack}", en: " per {unit} · {pack}" },
   packEach: { zh: " / 个 · {pack}", en: " each · {pack}" },

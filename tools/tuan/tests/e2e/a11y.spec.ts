@@ -50,6 +50,9 @@ test("a buyer's screens: home, a shop, a group buy, a good's details, kinds and 
   await buyer.locator(".good-buy button.add").first().click();
   await expect(buyer.locator(".dock")).toBeVisible();
   await scan("a shop's page, with a cart");
+  await buyer.getByRole("button", { name: "选重量：手切羊肉片" }).click();
+  await expect(buyer.getByRole("dialog", { name: "手切羊肉片" })).toBeVisible();
+  await scan("how much of one, asked over a shop's page");
   await buyer.goto(`/tuan/t/${at.id}`);
   await expect(buyer.locator(".items").first()).toBeVisible();
   await scan("a group buy");

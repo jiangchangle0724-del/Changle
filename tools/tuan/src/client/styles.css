@@ -1860,6 +1860,13 @@ a.shop-name {
   box-shadow: none;
   color: var(--on-press);
 }
+.opt-price {
+  color: var(--color-text-2);
+  font-weight: 500;
+}
+.opt[aria-checked="true"] .opt-price {
+  color: inherit;
+}
 .opt-gone {
   color: var(--color-text-2);
   text-decoration: line-through;
@@ -2053,6 +2060,28 @@ a.shop-name {
   display: flex;
   justify-content: center;
   padding: var(--space-4) 0;
+}
+/* 在原地选 (T133): what's being chosen, over its options and how much of it */
+.choose-head {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+}
+.choose-pic {
+  margin: 0;
+}
+.choose-what {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+.choose-what .item-price strong {
+  font-size: var(--text-xl);
+}
+.choose-more {
+  padding: 0;
 }
 .picks {
   display: flex;
