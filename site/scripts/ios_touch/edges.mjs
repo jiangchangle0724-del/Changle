@@ -78,21 +78,25 @@ export default async (h) => {
   await h.wait(1500);
   await foot("3-closed", dark, "closed, it is the game's dark again");
 
-  // Pages that say no colour at their foot: a sheet's doesn't stay there either. On 最后一张's there is only the room's
-  // light, as big as the screen, and from a thing like that Safari takes no new colour while it has an old one.
+  // Pages that say no colour at their foot: a sheet's doesn't stay there either. On 最后一张's (which opens with a sheet
+  // up) there is only the room's light, as big as the screen, and from a thing like that Safari takes no new colour
+  // while it has an old one.
   for (const [page, name, there] of [["last-card", "light", ".room-light"], ["draw-and-guess", "wall", ".dg-wall"]]) {
     await h.open(`/g/${page}/play`, { players: 4 });
     h.check(await h.seen(there, 20000), `${name}: nothing at the foot of the page`);
     await h.calm();
     await h.wait(3000);
-    const was = await strip(`4-${name}`);
+    await h.js(`(document.querySelector(".sheet-close")?.click(), 1)`);
+    await h.wait(1500);
+    const own = await colour("var(--color-bg)");
+    await foot(`4-${name}`, own, "the page's own dark");
     await h.js(`([...document.querySelectorAll("header button")].find((b) => /玩法/.test(b.innerText + b.ariaLabel)).click(), 1)`);
     h.check(await h.seen(".sheet", 20000), "how it's played");
     await h.wait(1600);
     await foot(`5-${name}-rules`, await colour("var(--dusk)"), "the sheet goes on to the foot of the glass");
     await h.js(`(document.querySelector(".sheet-close").click(), 1)`);
     await h.wait(1500);
-    await foot(`6-${name}`, was, "closed, it is as it was");
+    await foot(`6-${name}`, own, "closed, it is the page's own again");
   }
 
   // the dock, over a list: as the page opens, and once a finger has pushed it up (Safari's bar shrinks then)
