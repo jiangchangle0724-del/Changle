@@ -1660,7 +1660,8 @@ export type Action =
   | { a: "kick"; pid: string }
   /** just watch (or play again): yourself, or the host for anyone */
   | { a: "watch"; pid?: string; on: boolean }
-  | { a: "leave" }
+  /** `hold`: the seat is kept for half a minute, in case it was a slip */
+  | { a: "leave"; hold?: boolean }
   | { a: "makeHost"; pid: string }
   /** the host: this is how the players really sit, clockwise as seen from above (every one of them; RoomView.placed) */
   | { a: "sit"; order: string[] }

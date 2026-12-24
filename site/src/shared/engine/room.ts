@@ -98,6 +98,8 @@ export type Output = {
 };
 
 const HOST_GRACE = 25_000;
+/** A seat left by 回大厅 is kept this long, as if its phone had only dropped: sometimes it was a slip (Steve, 2026-12-24). */
+const LEAVE_GRACE = 30_000;
 /** Coordinates (two per point) kept for one drawing: about 240 KB of JSON at most. */
 const MAX_INK = 40_000;
 const REUSE_AFTER = 10 * 60_000;
@@ -252,6 +254,8 @@ export class RoomEngine {
       const g = this.gameDef();
       if (g && d.game) g.def.join?.(d.game.s, pid, this.api());
     } else {
+      // (back within the half minute after 回大厅: they never left)
+      this.clearTimer(`leave:${pid}`);
       back = !seat.on;
       seat.on = true;
       seat.name = uniqueName(d.seats, pid, name);
@@ -428,6 +432,27 @@ export class RoomEngine {
     return true;
   }
 
+  /** Off the table on purpose: the seat goes, the game hears of it, and a host hands the table on. */
+  private goodbye(pid: string) {
+    const d = this.d;
+    const g = this.gameDef();
+    d.seats = d.seats.filter((s) => s.id !== pid);
+    if (g && d.game) g.def.leave?.(d.game.s, pid, this.api());
+    this.event({ k: "left", pid });
+    if (d.host === pid) {
+      const next = this.nextHost(true);
+      d.host = next?.id ?? "";
+      this.clearTimer("host-away");
+      if (next) this.event({ k: "host", pid: next.id });
+    }
+    // the last one out ends the game, except one a big screen runs (the DJ booth plays on)
+    if (!d.seats.length && !this.screenRun()) {
+      this.finishPlay();
+      d.game = null;
+      this.clearGameTimers();
+    }
+  }
+
   /* ---------------- actions ---------------- */
 
   act(pid: string, a: Action) {
@@ -499,23 +524,11 @@ export class RoomEngine {
         return;
       }
       case "leave": {
-        // a player gives up their seat (not banned: the link still works later)
-        const g = this.gameDef();
-        d.seats = d.seats.filter((s) => s.id !== pid);
-        if (g && d.game) g.def.leave?.(d.game.s, pid, this.api());
-        this.event({ k: "left", pid });
-        if (d.host === pid) {
-          const next = this.nextHost(true);
-          d.host = next?.id ?? "";
-          this.clearTimer("host-away");
-          if (next) this.event({ k: "host", pid: next.id });
-        }
-        // the last one out ends the game, except one a big screen runs (the DJ booth plays on)
-        if (!d.seats.length && !this.screenRun()) {
-          this.finishPlay();
-          d.game = null;
-          this.clearGameTimers();
-        }
+        // a player gives up their seat (not banned: the link still works later). With `hold` it is theirs a little
+        // longer, their part in the game and the table they host with it; the phone hangs up right after, so the
+        // others see them away (hello takes the seat back, due() lets it go)
+        if (a.hold) this.setTimer(`leave:${pid}`, this.h.now() + LEAVE_GRACE);
+        else this.goodbye(pid);
         this.out.changed = true;
         return;
       }
@@ -795,6 +808,11 @@ export class RoomEngine {
           this.d.host = next.id;
           this.event({ k: "host", pid: next.id });
         }
+        continue;
+      }
+      if (ready.key.startsWith("leave:")) {
+        const pid = ready.key.slice(6);
+        if (this.d.seats.some((s) => s.id === pid && !s.on)) this.goodbye(pid);
         continue;
       }
       if (ready.key.startsWith("pen:")) {
