@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// The game in a real iPhone's Safari (Apple's simulator), before it ships: a round with friends, the map and the four
-// places, photographed, with how many pictures a second it draws and how long a punch takes there. Chromium and
+// The game in a real iPhone's Safari (Apple's simulator), before it ships: a round with friends, the map, 今日一关 and the
+// four places, photographed, with how many pictures a second it draws and how long a punch takes there. Chromium and
 // WebKit on Linux can't show what only the phone does: its bars, its safe edges, its fonts, its graphics.
 //
 // Put the label `ios-hide` on a pull request and it runs (.github/workflows/hide-crowd-ios.yml); the pictures and
@@ -254,6 +254,7 @@ try {
     const { code } = await (await fetch(`${SERVER}/hide/api/rooms`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ test: { roundMs: 40_000 } }) })).json();
     await play("room", `/hide/r/${code}`);
     await play("map", "/hide/practice");
+    await play("today", "/hide/today");
     // (each place at an hour of its own, from the afternoon to the night)
     for (const [arena, hour] of [["plaza", 0.1], ["metro", 0.5], ["gallery", 0.75], ["market", 1]]) await play("place", `/hide/practice?play=classic&arena=${arena}&hour=${hour}`, 120);
   } else wrong++;

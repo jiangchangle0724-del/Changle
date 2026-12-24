@@ -2,6 +2,7 @@
 // scans across the table, or the link, sent or copied.
 import { useState } from "preact/hooks";
 import { joinUrl } from "../base";
+import { copyText } from "../copy";
 import { inWeChat } from "../device";
 import { t } from "../i18n";
 import { track } from "../track";
@@ -25,20 +26,7 @@ export function InviteSheet(props: { open: boolean; onClose: () => void; code: s
     }
   };
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(sent);
-    } catch {
-      // (an older browser: a hidden field, selected and copied)
-      const field = document.createElement("textarea");
-      field.value = sent;
-      field.readOnly = true;
-      field.style.position = "fixed";
-      field.style.opacity = "0";
-      document.body.appendChild(field);
-      field.select();
-      document.execCommand("copy");
-      field.remove();
-    }
+    await copyText(sent);
     track("share", "net");
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1_800);
