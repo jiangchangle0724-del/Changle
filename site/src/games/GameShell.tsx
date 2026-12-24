@@ -73,6 +73,8 @@ export type GameShellProps = {
   bleed?: boolean;
   /** the game's own picture on the stamp, in place of the glass (whoever it landed on, drinking) */
   figure?: ReactNode;
+  /** the stamp's names in fewer words ("everyone but Mia", `allBut`); the tally still counts `penalty.who` */
+  names?: ReactNode;
   /** the game shows the penalty itself, on the whole screen behind the stamp's words (七八九) */
   scene?: boolean;
   /** and its own button there in place of Continue (hold to drink) */
@@ -107,6 +109,7 @@ export function GameShell({
   recap,
   bleed,
   figure,
+  names: stampNames,
   scene = false,
   drink,
   gel,
@@ -276,7 +279,7 @@ export function GameShell({
         <div className="rules-text">{rules}</div>
       </Sheet>
       <GameTally open={tallyOpen} game={game ?? undefined} dots={dots} acts={acts} gel={gel ?? run?.gel} recap={typeof recap === "function" ? recap(() => setTallyOpen(false)) : recap} onKeep={() => setTallyOpen(false)} onAgain={again} onNext={next} onLeave={() => leave()} />
-      <PenaltyStamp call={penalty} onDone={onPenaltyDone} figure={figure} scene={scene} actions={drink} />
+      <PenaltyStamp call={penalty} onDone={onPenaltyDone} figure={figure} names={stampNames} scene={scene} actions={drink} />
       <ScreenHints lang={lang} rotate={!game || !GAME_BY_ID[game]?.upright} />
     </div>
     </MotionConfig>
