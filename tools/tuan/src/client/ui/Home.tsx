@@ -19,6 +19,7 @@ import { track } from "../track";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { ForYouPage, ForYouWhy, HomeOffer, HomePage, HomeShop, SearchPage, ShopGood } from "../../api";
 import { BASE } from "../../base";
+import { useLookAgain } from "../back";
 import { areas } from "../../engine/areas";
 import { homeRow } from "../../engine/foryou";
 import { ORDER_RE, tidyOrderCode } from "../../engine/ids";
@@ -188,6 +189,9 @@ export function Home({ search }: { search: URLSearchParams }) {
     if (el && el.getBoundingClientRect().top < parseFloat(getComputedStyle(el).scrollMarginTop)) el.scrollIntoView();
   };
 
+  // (looked at again after a while: what's on now)
+  const [round, setRound] = useState(0);
+  useLookAgain(() => setRound((n) => n + 1), 5 * 60_000);
   useEffect(() => {
     let current = true;
     setFailed(false);
@@ -200,7 +204,7 @@ export function Home({ search }: { search: URLSearchParams }) {
     if (kept) show(kept);
     getHome(...args).then(show, () => { if (current) setFailed(true); });
     return () => { current = false; };
-  }, [args]);
+  }, [args, round]);
 
   const publicQuery = looksPersonal(query) ? "" : query.trim();
   // the goods: asked of the server once typing rests (only the latest answer counts)

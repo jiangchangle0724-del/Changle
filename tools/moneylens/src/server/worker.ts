@@ -15,6 +15,8 @@
  *   dist/app): one page, its script, styles, fonts and icon, and the licences of the fonts and
  *   the code in it. They hold nobody's data. With the gate shut, the page is two lines saying so
  *   and nothing else is handed out.
+ * - `GET /rates/2026` hands out a year of public exchange rates (rates.ts): the Bank of Canada is asked from here, so
+ *   that the page asks nobody but this server. The answer is kept at the edge; a request that finds none kept is counted.
  * - `GET /enter` starts a sign-in: a nonce in a cookie only this origin can set, and on to the
  *   main site, which asks the accounts service for a handoff code bound to that nonce and sends
  *   the browser back with it (ARCH-3). Only from this origin's own page: a browser sent to
@@ -70,6 +72,7 @@ import { sweep, windDown, type SweepDoors, type Swept } from "./sweep";
 import { addressKey, fromOurOrigin, isAccount, labelOf, noCookie, NONCE_COOKIE, nonceCookie, readNonce, readSession, SESSION_COOKIE, sessionCookie } from "./request";
 import { hashOf, newToken } from "./sessions";
 import { addUsage, addFeedback, ownerView, pruneUsage, type Usage, type Feedback } from "./usage";
+import { askBank, keptFor, yearAsked } from "./rates";
 import { HEAD_MAX } from "./wire";
 import { addSurvey, pendingSurvey, saveSurvey, surveyDelivered, surveyTotals, type PendingSurvey } from "./survey";
 import { forOwner } from "./survey-schema";
@@ -205,6 +208,7 @@ async function route(request: Request, env: Env): Promise<Response> {
   const path = new URL(request.url).pathname;
   if (path === "/enter") return enter(request, config);
   if (path === "/inbox") return inboxPost(request, env, config);
+  if (path.startsWith("/rates/")) return rates(request, env, config, path);
   if (!path.startsWith("/api/")) return page(request, env, config, path);
   if (request.method !== "POST") return reply(405, JSON.stringify({ ok: false, why: "post-only" }), `${JSON_TYPE}; charset=utf-8`, [], { Allow: "POST" });
   if (!fromOurOrigin(request.headers, config.origin)) return refuse(403, "origin");
@@ -258,6 +262,25 @@ async function page(request: Request, env: Env, config: Config, path: string): P
   if (found.status !== 200) return refuse(404, "no-such-thing");
   const type = path === "/manifest.webmanifest" ? "application/manifest+json" : found.headers.get("Content-Type");
   return reply(200, found.body, type, [], file ? { "Cache-Control": KEPT } : front ? { "Content-Security-Policy": PAGE_POLICY } : {});
+}
+
+/** A year of exchange rates (rates.ts): from the edge's copy, or else asked of the Bank of Canada and kept there. */
+async function rates(request: Request, env: Env, config: Config, path: string): Promise<Response> {
+  const now = new Date(), year = yearAsked(path, now);
+  if (year === null || config.gate.mode === "closed") return refuse(404, "no-such-thing");
+  if (request.method !== "GET") return reply(405, JSON.stringify({ ok: false, why: "get-only" }), `${JSON_TYPE}; charset=utf-8`, [], { Allow: "GET" });
+  // (public figures, the same for everyone: they may be kept, as a file under /assets is)
+  const told = (body: BodyInit | null): Response => reply(200, body, `${JSON_TYPE}; charset=utf-8`, [], { "Cache-Control": "public, max-age=3600, no-transform" });
+  const edge = caches.default, key = new Request(`${config.origin}/rates/${year}`);
+  const kept = await edge.match(key);
+  if (kept) return told(kept.body);
+  if (!isLimiter(env.ASKS)) return refuse(503, "not-set-up");
+  if (!(await within(env.ASKS, request))) return refuse(429, "slow-down");
+  const found = await askBank(year);
+  if (!found) return refuse(503, "unavailable");
+  const body = JSON.stringify(found);
+  await edge.put(key, new Response(body, { headers: { "Content-Type": JSON_TYPE, "Cache-Control": `public, max-age=${keptFor(year, now)}` } }));
+  return told(body);
 }
 
 /** Starts a sign-in: the nonce goes into a cookie here and, with the browser, to the main site. */

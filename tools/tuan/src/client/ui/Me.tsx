@@ -8,6 +8,7 @@
 import { useEffect, useState } from "preact/hooks";
 import type { CouponsPage, GiftView, LookPage, MineCard, NewsPage, ShopNews, StampView } from "../../api";
 import { BASE } from "../../base";
+import { useLookAgain } from "../back";
 import { priceCart } from "../../engine/order";
 import { fullName } from "../../engine/types";
 import { accountOrders, keepAccountOrders, allCarts, ApiFail, BACK_MS, type Cart, claimedEvery, dropClaimed, getOffer, keepGood, keepStands, keptCards, type KeptGood, keptGoods, lookCoupons, lookGoods, lookMine, markLooked, myBookings, myCustoms, myOrders, photoUrl, saveCart, settle, shopNews } from "../api";
@@ -60,10 +61,12 @@ export function Me() {
   useEffect(() => {
     if (signedIn())
       accountOrders().then(
-        (got) => { if (keepAccountOrders(got.orders)) setRound(1); },
+        (got) => { if (keepAccountOrders(got.orders)) setRound((n) => n + 1); },
         () => undefined,
       );
   }, []);
+  // (looked at again after a while: how its orders stand now)
+  useLookAgain(() => setRound((n) => n + 1));
   return <MePage key={round} />;
 }
 
@@ -607,6 +610,13 @@ function OrdersGoing({ short, onLooked }: { short: boolean; onLooked: () => void
 }
 
 export function Carts() {
+  // (looked at again after a while: how what's under way stands now)
+  const [round, setRound] = useState(0);
+  useLookAgain(() => setRound((n) => n + 1));
+  return <CartsPage key={round} />;
+}
+
+function CartsPage() {
   useLang();
   useTitle(t("tabCart"));
   const [carts, setCarts] = useState(allCarts);

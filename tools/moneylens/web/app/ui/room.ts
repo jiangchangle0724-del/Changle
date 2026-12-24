@@ -1,12 +1,42 @@
 import { openLedger } from "../../../src/app/relationships";
 // This device's copy of the vault, opened: for the open vault's screen and for the import screen laid over it, each
 // of which holds it while it is shown (one tab at a time: src/web/idbcache.ts).
+import { useEffect, useState } from "preact/hooks";
+import { yearsWanted } from "../../../src/app/onemoney";
 import type { OpenVault } from "../../../src/vault/crypto";
 import { MemoryCache } from "../../../src/vault/memory";
 import type { Store } from "../../../src/vault/sync";
 import { holdCache } from "../../../src/web/idbcache";
 import { HttpRemote } from "../../../src/web/remote";
 import type { Remote } from "../../../src/vault/sync";
+
+/**
+ * Has the exchange rates ready that a book in more than one currency is told in one by (rates.ts); nothing for any
+ * other. Whatever comes of it, the book can be shown: without them, each currency is added up by itself.
+ */
+export async function priced(store: Store): Promise<void> {
+  // (which years: the day in London does)
+  if (yearsWanted(store, new Date().toISOString().slice(0, 10)).length) await import("./rates").then(({ ratesFor }) => ratesFor(store)).catch(() => undefined);
+}
+
+/** For a screen that is up while a first line in another currency is saved or comes from another device: the rates are fetched, and it is drawn again with them. */
+export function useRates(store: Store | null): void {
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    const again = (): void => redraw((n) => n + 1);
+    addEventListener("rates", again);
+    return () => removeEventListener("rates", again);
+  }, []);
+  useEffect(() => { if (store) void priced(store); }, [store, store?.changes]);
+}
+
+/** Something was written down by hand on a screen that does not look after the server itself: kept on this device and sent. */
+export async function sendOn(store: Store): Promise<void> {
+  try {
+    await store.flush();
+    await store.sync(roomRemote());
+  } catch { /* (kept here: it goes the next time a screen looks at the server) */ }
+}
 
 type ScreenRemote = Remote & { readonly signedOut: number | null; readonly locked: boolean };
 let demo: { vault: OpenVault; store: Store; remote: ScreenRemote; sample: () => File } | null = null;
@@ -36,12 +66,14 @@ export async function openRoom(vault: OpenVault): Promise<Room | "taken"> {
   opened = true;
   if (demo) {
     if (vault !== demo.vault) throw new Error("another demo vault");
+    await priced(demo.store);
     return { store: demo.store, cache: "none", release: () => void demo!.store.flush() };
   }
   const held = await holdCache();
   if (held === "taken") return "taken";
   try {
     const store = await openLedger(vault, held === "unavailable" ? new MemoryCache() : held.cache);
+    await priced(store);
     return { store, cache: held === "unavailable" ? "none" : "ok", release: held === "unavailable" ? () => undefined : () => held.release(store.flush()) };
   } catch (e) {
     if (held !== "unavailable") held.release();

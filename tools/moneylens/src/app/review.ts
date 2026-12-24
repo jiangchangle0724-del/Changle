@@ -10,6 +10,7 @@ import { budgetsOf, progressOf, type Progress } from "./budgets";
 import { insightsOf, type Insight } from "./insights";
 import { accounts, txns } from "./ledger";
 import { standingOf, type Standing } from "./month";
+import { inOne } from "./onemoney";
 import { overviewData, paceOf, type Share } from "./overview";
 import { reachOf } from "./reach";
 import { seriesOf } from "./series";
@@ -52,7 +53,8 @@ const daysOf = (month: string): { first: Day; last: Day } => {
  * The month's review in each currency it has lines in, the busiest currency first; none for a month with no lines.
  * `today`: the day it is read, which says how far each account is known by now.
  */
-export function reviewOf(store: Store, month: string, today: Day = daysOf(month).last): MonthReview[] {
+export function reviewOf(book: Store, month: string, today: Day = daysOf(month).last): MonthReview[] {
+  const store = inOne(book);
   const { first, last } = daysOf(month);
   const reach = reachOf(store, today);
   const before = addMonths(first, -1);
