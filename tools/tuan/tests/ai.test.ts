@@ -239,7 +239,8 @@ describe("聪明搜索", () => {
   it("finds 韭菜水饺 once across phrases and refreshes goods even on a cache hit", async () => {
     const doc = { ...offerDoc(Date.now() + 86_400_000), items: [{ name: "韭菜水饺", price: 999, unit: "bag" }] };
     expect((await call(shop + "/offers", doc)).status).toBe(201);
-    send.mockResolvedValueOnce(answer(["饺子", "水饺", "韭菜"]));
+    // (one that finds nothing isn't said)
+    send.mockResolvedValueOnce(answer(["虾饺", "水饺", "韭菜"]));
     expect(await also("dumplings")).toMatchObject({
       status: 200, data: { terms: ["水饺", "韭菜"], goods: [{ name: "韭菜水饺", ordered: 0 }] },
     });

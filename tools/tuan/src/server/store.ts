@@ -37,6 +37,7 @@ import { STAMP_CODE, stampState, stampTermsIn, type StampState, type StampTerms 
 import { GIFT_CODE, GIFT_SENDS_A_DAY, GIFT_RECENT_DAYS, GIFT_TO_MAX, giftUntil, type Gift, type GiftTerms } from "../engine/gifts";
 import { tagsIn, tagsInUse, type CustomerNote } from "../engine/customers";
 import { ANSWERS_SHOWN } from "../engine/questions";
+import { otherNames, plainOf, writings } from "../engine/alike";
 import { announcementIn, type Announcement } from "../engine/announce";
 import { AWAY_TOLD_FROM, awayIn, awayLeft, isAway, type Away } from "../engine/away";
 import { ISSUE_KINDS, ISSUE_PHOTOS_MAX, listIn, type Issue, type IssueAnswer, type NewIssue } from "../engine/issue";
@@ -1809,37 +1810,57 @@ export async function goodsOf(db: D1Database, offerIds: string[], limit: number,
   return results.map((row) => ({ offerId: text(row.offer_id), ...shopGoodOf(row, now) }));
 }
 
+/** The most characters put in another's place: a database's expression may be a hundred deep, each of these makes it one deeper, and the rest of the search is sixty. (More only in a search of four long words: then the rare ones are left as they are.) */
+const WRITINGS_MAX = 28;
+/**
+ * How a text of the database is compared with these (T127, src/engine/alike.ts; they're in simplified characters): its
+ * traditional characters, those of them that matter here, count as the simplified ones, so 餃子 is found by 饺子. The
+ * characters come from the table, never from what's typed, so they stand in the SQL as they are.
+ */
+function comparedWith(texts: readonly string[]): (expr: string) => string {
+  const pairs = writings(texts).slice(0, WRITINGS_MAX);
+  return (expr) => pairs.reduce((inner, [other, char]) => `replace(${inner}, '${other}', '${char}')`, `lower(${expr})`);
+}
+
 /**
  * Goods taking orders now at the shops shown on home, found by what's typed: each of its words
  * somewhere in the good's name, option, part of the list or words, or its shop's name. The best
- * first: its name starting with all that's typed, then holding it, then holding more of its words
- * (typing 饺子 finds every dumpling before the pancakes of a shop called 阿梅家的饺子); what can be had
- * before what can't; then the most sold. Each is looked for in its translation too (T82, src/server/words.ts):
- * "dumplings" finds 手工水饺.
+ * first: its name starting with all that's typed, then holding it, then calling it something else (土豆, 薯仔), then
+ * holding more of its words (typing 饺子 finds every dumpling before the pancakes of a shop called 阿梅家的饺子); what can
+ * be had before what can't; then the most sold. Each is looked for in its translation too (T82, src/server/words.ts):
+ * "dumplings" finds 手工水饺. Traditional and simplified characters are the same here (T127).
  */
 export async function findGoods(db: D1Database, words: string[], whole: string, now: number, limit: number, shopToo = true, available?: Availability): Promise<({ offerId: string; store: boolean; shop: { slug: string; name: string; kind: ShopKind } } & ShopGood)[]> {
+  // (what's bound, each value once: a statement takes a hundred)
+  const bound: (string | number)[] = [];
+  const put = (value: string | number): string => `?${(bound.indexOf(value) + 1) || bound.push(value)}`;
+  const at = put(now);
   const allow = matching(available);
-  // (instr, not LIKE: D1 refuses a LIKE pattern over 50 bytes, 16 Chinese characters typed; lower() on
-  // both sides keeps it blind to case, as LIKE was, for the Latin letters)
+  const typed = plainOf(whole);
+  // Chinese names that omit 子 or 儿 (包子, 鲜肉包): every full match also contains the stem. Filter once, then put full
+  // matches (elsewhere than in the name too) first before applying the limit. Leave suggested terms and mixed queries alone.
+  const shorten = shopToo && /^\p{Script=Han}+[子儿]$/u.test(typed);
+  const terms = shorten ? [typed.slice(0, -1)] : words.map(plainOf);
+  const called = otherNames(typed);
+  const ways = terms.map((term) => [term, ...(shorten ? called : otherNames(term))]);
+  const compared = comparedWith([typed, ...called, ...ways.flat()]);
+  // (instr, not LIKE: D1 refuses a LIKE pattern over 50 bytes, 16 Chinese characters typed)
+  const has = (expr: string, any: readonly string[]): string => `(${any.map((one) => `instr(${expr}, ${put(one)}) > 0`).join(" OR ")})`;
   // (shopToo false, for 聪明搜索's words: only the good's own words, or a shop called 乐乐包子 brings all its goods)
-  const where = `(instr(lower(i.name || ' ' || COALESCE(wn.said, '') || ' ' || COALESCE(i.variant, '') || ' ' || COALESCE(i.section, '') || ' ' || COALESCE(i.detail, '')${shopToo ? " || ' ' || s.name" : ""}), lower(?)) > 0
-    OR EXISTS (SELECT 1 FROM words w WHERE w.shop_id = s.id AND w.src IN (i.variant, i.section, i.detail${shopToo ? ", s.name" : ""}) AND instr(lower(w.said), lower(?)) > 0))`;
-  const twice = (terms: string[]) => terms.flatMap((term) => [term, term]);
-  const named = "lower(i.name || ' ' || COALESCE(wn.said, ''))";
-  // Every full match also contains the stem. Filter once, then put full matches (elsewhere than in
-  // the name too) first before applying the limit. Leave suggested terms and mixed queries alone.
-  const shorten = shopToo && /^\p{Script=Han}+[子儿]$/u.test(whole);
-  const terms = shorten ? [whole.slice(0, -1)] : words;
+  const said = compared(`i.name || ' ' || COALESCE(wn.said, '') || ' ' || COALESCE(i.variant, '') || ' ' || COALESCE(i.section, '') || ' ' || COALESCE(i.detail, '')${shopToo ? " || ' ' || s.name" : ""}`);
+  const where = (any: readonly string[]): string => `(${has(said, any)}
+    OR EXISTS (SELECT 1 FROM words w WHERE w.shop_id = s.id AND w.src IN (i.variant, i.section, i.detail${shopToo ? ", s.name" : ""}) AND ${has(compared("w.said"), any)}))`;
+  const named = compared("i.name || ' ' || COALESCE(wn.said, '')");
   const { results } = await db
     .prepare(
       `SELECT i.offer_id, i.id, i.name, i.variant, i.pack, i.meal, i.section, i.price, i.compare_at, i.sale_price, i.sale_from, i.sale_until, i.multi_n, i.multi_pct, COALESCE(i.weight_unit, i.unit) AS unit, i.photo, i.step, i.least, i.stock, i.sold, i.per_buyer, f.kind AS offer_kind, s.slug, s.name AS shop_name, ${S_KIND}
        FROM items i JOIN offers f ON f.id = i.offer_id JOIN shops s ON s.id = f.shop_id LEFT JOIN words wn ON wn.shop_id = s.id AND wn.src = i.name
-       WHERE s.status = 'live' AND s.listed = 1 AND f.status = 'open' AND (f.kind = 'store' OR f.closes_at > ?) AND ${OPENED} AND ${HAD(now)} AND ${terms.map(() => where).join(" AND ")}
-         ${allow.sql} ${available?.filtered ? "AND (i.stock IS NULL OR i.stock - i.sold >= i.least)" : ""}
-       ORDER BY CASE instr(${named}, lower(?)) WHEN 1 THEN 0 WHEN 0 THEN 2 ELSE 1 END, ${terms.map(() => `(instr(${named}, lower(?)) > 0)`).join(" + ")} DESC, ${shorten ? `(${where}) DESC,` : ""} (i.stock IS NOT NULL AND i.stock - i.sold < i.least), i.sold DESC, s.created_at DESC, i.pos
-       LIMIT ?`,
+       WHERE s.status = 'live' AND s.listed = 1 AND f.status = 'open' AND (f.kind = 'store' OR f.closes_at > ${at}) AND ${OPENED.replace("?", at)} AND ${HAD(now)} AND ${ways.map(where).join(" AND ")}
+         ${allow.args.length ? allow.sql.replace("?", put(allow.args[0])) : ""} ${available?.filtered ? "AND (i.stock IS NULL OR i.stock - i.sold >= i.least)" : ""}
+       ORDER BY CASE instr(${named}, ${put(typed)}) WHEN 1 THEN 0 WHEN 0 THEN ${called.length ? `CASE WHEN ${has(named, called)} THEN 2 ELSE 3 END` : "3"} ELSE 1 END, ${terms.map((term) => has(named, [term])).join(" + ")} DESC, ${shorten ? `${where([typed])} DESC,` : ""} (i.stock IS NOT NULL AND i.stock - i.sold < i.least), i.sold DESC, s.created_at DESC, i.pos
+       LIMIT ${put(limit)}`,
     )
-    .bind(now, now, ...twice(terms), ...allow.args, whole, ...terms, ...(shorten ? twice([whole]) : []), limit)
+    .bind(...bound)
     .all<Row>();
   return results.map((row) => ({ offerId: text(row.offer_id), store: row.offer_kind === "store", shop: { slug: text(row.slug), name: text(row.shop_name), kind: row.kind as ShopKind }, ...shopGoodOf(row, now) }));
 }
