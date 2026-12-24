@@ -74,7 +74,7 @@ test("a level is over the moment it's won: the last rival spotted, the other goa
   at.run(100);
   const view = at.view();
   assert.equal(view.phase, "over");
-  assert.deepEqual(view.level?.end, { passed: true, stars: [true, true, true] });
+  assert.deepEqual(view.level?.end, { passed: true, stars: [true, true, true], ms: 300 });
   assert.equal(view.result?.youWon, true);
 });
 
@@ -87,7 +87,7 @@ test("hearts: punched three times and it's lost, however many are spotted; a bro
   at.me().tagged = 3;
   at.run(100);
   assert.equal(at.view().phase, "over");
-  assert.deepEqual(at.view().level?.end, { passed: false, stars: [false, false, false] });
+  assert.deepEqual(at.view().level?.end, { passed: false, stars: [false, false, false], ms: 200 });
   assert.equal(at.view().level?.hearts, 0);
   // the points of the side quest are no rivals spotted
   const fed = onLevel(3);

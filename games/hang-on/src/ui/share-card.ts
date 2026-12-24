@@ -9,6 +9,8 @@ import { sfx } from '../audio/sfx';
 import { pickLang, tr } from '../i18n';
 import { DEFAULT_LOOK, type Look } from '../look';
 import type { Menu } from '../net/protocol';
+import { standings, type PartyView } from '../party';
+import { awardName, awardNote } from '../party-text';
 import { drawLook } from '../pad/look-preview';
 import { PLATES, type PlateId } from '../render/plates';
 import { resultsTitle } from '../results';
@@ -17,6 +19,7 @@ import { h } from './dom';
 import { glove, star } from './glyphs';
 import { whatText } from './home';
 import { icon } from './icons';
+import { crown, steamer } from './party-art';
 import { plain } from './pics';
 import { time, type ResultsModel } from './results';
 import { openSheet, type Sheet } from './sheet';
@@ -53,11 +56,11 @@ export const picture = (src: string): Promise<HTMLImageElement | null> =>
     img.onerror = () => done(null);
     img.src = src;
   });
-export const svgPicture = (svg: SVGSVGElement, px: number): Promise<HTMLImageElement | null> => {
+export const svgPicture = (svg: SVGSVGElement, px: number, py = px): Promise<HTMLImageElement | null> => {
   const c = svg.cloneNode(true) as SVGSVGElement;
   c.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
   c.setAttribute('width', String(px));
-  c.setAttribute('height', String(px));
+  c.setAttribute('height', String(py));
   return picture(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(c))}`);
 };
 
@@ -166,6 +169,30 @@ export function drawLogo(g: CanvasRenderingContext2D, gl: HTMLImageElement | nul
   if (gr) g.drawImage(gr, x0 + total - 42, 8, 84, 84);
 }
 
+/** 底下一条：扫一下就能玩。 */
+function drawFoot(g: CanvasRenderingContext2D, what: string): void {
+  box(g, 46, 1204, 988, 200, 38);
+  g.fillStyle = PAPER;
+  g.fill();
+  g.lineWidth = 9;
+  g.strokeStyle = INK;
+  g.stroke();
+  words(g, tr('扫一下就能玩，不用下载', 'Scan to play. No download'), 86, 1296, { size: 54, color: INK, max: 700 });
+  words(g, `changle.ca/hang-on · ${what}`, 88, 1354, { size: 33, color: '#6d5a86', max: 700 });
+  const qr = qrcode(0, 'M');
+  qr.addData(PLAY);
+  qr.make();
+  const count = qr.getModuleCount();
+  const cell = Math.floor(172 / count);
+  const qw = cell * count;
+  const qx = 1034 - 20 - qw;
+  const qy = Math.round(1204 + (200 - qw) / 2);
+  g.fillStyle = '#fff';
+  g.fillRect(qx - 6, qy - 6, qw + 12, qw + 12);
+  g.fillStyle = '#1a1226';
+  for (let r = 0; r < count; r++) for (let k = 0; k < count; k++) if (qr.isDark(r, k)) g.fillRect(qx + k * cell, qy + r * cell, cell, cell);
+}
+
 /** 画那张图。 */
 export async function drawCard(m: CardModel): Promise<HTMLCanvasElement> {
   const c = document.createElement('canvas');
@@ -257,27 +284,7 @@ export async function drawCard(m: CardModel): Promise<HTMLCanvasElement> {
     if (p.note) words(g, p.note, px, y + face * 0.9 + 71, { size: 26, color: SUN, max: step - 12, align: 'center', edge: 8 });
   });
 
-  // ---- 底下一条：扫一下就能玩
-  box(g, 46, 1204, 988, 200, 38);
-  g.fillStyle = PAPER;
-  g.fill();
-  g.lineWidth = 9;
-  g.strokeStyle = INK;
-  g.stroke();
-  words(g, tr('扫一下就能玩，不用下载', 'Scan to play. No download'), 86, 1296, { size: 54, color: INK, max: 700 });
-  words(g, `changle.ca/hang-on · ${m.what}`, 88, 1354, { size: 33, color: '#6d5a86', max: 700 });
-  const qr = qrcode(0, 'M');
-  qr.addData(PLAY);
-  qr.make();
-  const count = qr.getModuleCount();
-  const cell = Math.floor(172 / count);
-  const qw = cell * count;
-  const qx = 1034 - 20 - qw;
-  const qy = Math.round(1204 + (200 - qw) / 2);
-  g.fillStyle = '#fff';
-  g.fillRect(qx - 6, qy - 6, qw + 12, qw + 12);
-  g.fillStyle = '#1a1226';
-  for (let r = 0; r < count; r++) for (let k = 0; k < count; k++) if (qr.isDark(r, k)) g.fillRect(qx + k * cell, qy + r * cell, cell, cell);
+  drawFoot(g, m.what);
   return c;
 }
 
@@ -313,6 +320,120 @@ export function cardOf(m: ResultsModel, o: { photo: HTMLCanvasElement | null; me
     stars: (r.goals ?? []).map((g) => g.ok),
     people: order.map((i) => ({ name: name(i), color: m.people[i]?.color ?? '#fff', look: m.people[i]?.look ?? DEFAULT_LOOK, note: note(i), won: climb || !!r.winners?.includes(i) })),
   };
+}
+
+// ---------------------------------------------------------------- 派对夜（12-23）：一张领奖台
+
+export interface NightCard {
+  world: string;
+  /** 「六六 是今晚的冠军！」。 */
+  title: string;
+  /** 按名次排；note 是名头，冠军没有。 */
+  people: { name: string; color: string; look: Look; place: number; total: number; award?: string; note?: string }[];
+}
+
+export function nightOf(v: PartyView, world: string): NightCard {
+  const list = standings(v);
+  const champs = list.filter((s) => s.place === 1).map((s) => s.row.name);
+  const names = champs.join(tr('、', ' & '));
+  return {
+    world,
+    title: champs.length > 1 ? tr(`${names} 并列冠军！`, `${names} share the crown!`) : tr(`${names} 是今晚的冠军！`, `${names} wins the night!`),
+    people: list.map((s) => ({ name: s.row.name, color: s.row.color, look: s.row.look, place: s.place, total: s.total, ...(s.row.award ? { award: pickLang(awardName(s.row.award)), note: pickLang(awardNote(s.row.award)) } : {}) })),
+  };
+}
+
+export async function drawNight(m: NightCard): Promise<HTMLCanvasElement> {
+  const c = document.createElement('canvas');
+  c.width = CARD.w;
+  c.height = CARD.h;
+  const g = c.getContext('2d');
+  if (!g) throw new Error('no 2d context');
+  const all = [m.title, ...m.people.flatMap((p) => [p.name, p.award ?? '', p.note ?? '']), '抓紧了 Hang On 派对夜五局打完分扫一下就能玩，不用下载0123456789'].join('');
+  await document.fonts?.load(`800 60px 'HO'`, all).catch(() => undefined);
+  const [plate, gl, gr, box1, top] = await Promise.all([
+    picture(PLATES[m.world as PlateId] ?? PLATES.table ?? ''),
+    svgPicture(glove('l', true), 160),
+    svgPicture(glove('r', true), 160),
+    svgPicture(steamer(), 480, 171),
+    svgPicture(crown(), 480, 375),
+  ]);
+  drawBack(g, plate, true);
+  // 冠军背后的光
+  const [cx, floor] = [CARD.w / 2, 978];
+  const two = m.people.length === 2;
+  g.save();
+  g.translate(two ? cx - 190 : cx, 580);
+  for (let i = 0; i < 16; i++) {
+    g.rotate(Math.PI / 8);
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.lineTo(-90, -900);
+    g.lineTo(90, -900);
+    g.closePath();
+    g.fillStyle = i % 2 ? 'rgba(255,224,138,.07)' : 'rgba(255,224,138,.13)';
+    g.fill();
+  }
+  g.restore();
+  drawLogo(g, gl, gr);
+  words(g, tr('派对夜 · 五局打完', 'Party Night · five rounds'), cx, 236, { size: 40, color: '#e9dcf7', max: 900, align: 'center', edge: 10 });
+  words(g, m.title, cx, 322, { size: 78, color: SUN, max: 980, align: 'center', edge: 22 });
+
+  const face = (p: NightCard['people'][number], x: number, y: number, px: number, up: boolean): void => {
+    const a = document.createElement('canvas');
+    a.width = a.height = Math.round(px * 1.5);
+    drawLook(a, p.place === 1 || p.look.hat === 'crown' ? { ...p.look, hat: 'none' } : p.look, p.color, up ? 'cheer' : 'stand');
+    g.drawImage(a, x - px / 2, y, px, px);
+    if (p.place === 1 && top) g.drawImage(top, x - px * 0.215, y + px * 0.19, px * 0.43, px * 0.336);
+  };
+  // ---- 前三名站在摞起来的蒸笼上：中间冠军，左边第二，右边第三
+  const [first, second, third, ...rest] = m.people;
+  const tops: [NightCard['people'][number] | undefined, number, number, number, number][] = [
+    [second, two ? cx + 230 : cx - 330, 3 - Math.min(3, second?.place ?? 3) + 1, 250, 290],
+    [third, cx + 330, 3 - Math.min(3, third?.place ?? 3) + 1, 250, 290],
+    [first, two ? cx - 190 : cx, 3, 330, 400],
+  ];
+  for (const [p, x, n, w, px] of tops) {
+    if (!p) continue;
+    const hh = w * 0.356;
+    let y = floor;
+    for (let k = 0; k < n; k++) {
+      y -= hh * (k ? 0.9 : 1);
+      if (box1) g.drawImage(box1, x - w / 2, y, w, hh);
+    }
+    face(p, x, y - px * 0.82, px, true);
+    // 名次牌
+    g.beginPath();
+    g.arc(x, floor - hh * 0.42, 30, 0, Math.PI * 2);
+    g.fillStyle = p.place === 1 ? SUN : PAPER;
+    g.fill();
+    g.lineWidth = 7;
+    g.strokeStyle = INK;
+    g.stroke();
+    words(g, String(p.place), x, floor - hh * 0.42 + 14, { size: 40, color: INK, max: 60, align: 'center' });
+    words(g, p.name, x, floor + 46, { size: 42, color: PAPER, max: w + 30, align: 'center', edge: 11 });
+    words(g, p.award ? `${p.total} ${tr('分', 'pts')} · ${p.award}` : `${p.total} ${tr('分', 'pts')}`, x, floor + 86, { size: 28, color: SUN, max: w + 60, align: 'center', edge: 9 });
+  }
+  // ---- 别的人在底下一排
+  rest.forEach((p, i) => {
+    const x = cx + (i - (rest.length - 1) / 2) * 320;
+    face(p, x - 96, 1052, 132, false);
+    words(g, p.name, x - 28, 1124, { size: 32, color: PAPER, max: 190, edge: 9 });
+    words(g, `${p.total} ${tr('分', 'pts')}${p.award ? ` · ${p.award}` : ''}`, x - 28, 1160, { size: 24, color: SUN, max: 190, edge: 8 });
+  });
+  drawFoot(g, tr('派对夜', 'Party Night'));
+  return c;
+}
+
+/** 派对夜打完了：领奖台的图。 */
+export function openNight(m: NightCard, where: Where, onClose: () => void): Sheet {
+  return openPicture({
+    title: () => tr('晒一下', 'Show it off'),
+    alt: tr('今晚的领奖台', "Tonight's podium"),
+    draw: () => drawNight(m),
+    sent: () => track('share', where, 'hangon'),
+    onClose,
+  });
 }
 
 /** 打开那张纸：左边是图，右边发出去、存下来。 */

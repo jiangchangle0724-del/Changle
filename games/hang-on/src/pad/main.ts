@@ -18,7 +18,7 @@ import { CODE_RE, type Cast, type FatalKey, type Menu, type MenuPerson, type Pad
 import { PLAYER_COLORS } from '../physics/config';
 import { installReports, watchCanvas, type ReportContext } from '../report';
 import { buzz, remember } from '../ui/dom';
-import { openCoach, taught, teachAgain, type Coach } from '../ui/coach';
+import { openCoach, taught, teachAgain, wayIn, type Coach } from '../ui/coach';
 import { boardTitle, fetchBoard } from '../ui/daily-board';
 import { later, reopen } from '../again';
 import { localPoint } from '../ui/frame';
@@ -425,7 +425,7 @@ function homeModel(m: Menu, r: RoomView, now: number): HomeModel {
   return {
     menu: m,
     people: [mine, ...sent.filter((p) => p.seat !== mySeat)],
-    ...(itemsIn(m.mode) ? { item } : {}),
+    ...(m.party?.on || itemsIn(m.mode) ? { item } : {}),
     code: r.code,
     audience: r.watchers,
     ...(offline(now) ? { offline: true } : !r.hostConnected ? { offline: 'host' as const } : {}),
@@ -443,7 +443,7 @@ const results = mountResults(
     replay: () => send({ do: 'replay' }),
     board: () => front?.openBoard(),
     // 图和画图的东西用到才下
-    card: (m) => withShareCard((c) => menu && c.openCard(c.cardOf(m, { photo: view?.photo ?? null, menu, ...(view ? { world: view.sim.level.world ?? 'table' } : {}) }), room?.hostPlays ? 'net' : 'tv', () => undefined)),
+    card: (m) => withShareCard((c) => m.party ? c.openNight(c.nightOf(m.party, m.party.rounds[m.party.rounds.length - 1]?.world ?? 'table'), room?.hostPlays ? 'net' : 'tv', () => undefined) : menu && c.openCard(c.cardOf(m, { photo: view?.photo ?? null, menu, ...(view ? { world: view.sim.level.world ?? 'table' } : {}) }), room?.hostPlays ? 'net' : 'tv', () => undefined)),
   },
   { live: () => !!view && renderView && !!room?.hostPlays },
 );
@@ -458,6 +458,7 @@ function resultsModel(m: Menu): ResultsModel | null {
     ...(m.rain ? { rain: true } : {}),
     ...(m.replay ? { replay: m.replay } : {}),
     ...(m.daily?.on ? { board: true } : {}),
+    ...(m.party?.on ? { party: m.party, me: mySeat } : {}),
   };
 }
 
@@ -536,7 +537,8 @@ function gotStatus(s: PadStatus): void {
 }
 function tagText(s: PadStatus | null): string {
   if (!s) return '';
-  if (s.out) return tr('出局了', "You're out");
+  // 一次没掉就「出局」的，是坐不住打到一半才来的人
+  if (s.out) return s.deaths ? tr('出局了', "You're out") : tr('下一局上', 'Next round');
   if (s.place) return tr(`第 ${s.place} 个到`, `#${s.place} at the top`);
   if (s.team !== undefined) return s.team === 0 ? tr('甜队', 'Team Sweet') : tr('咸队', 'Team Savory');
   return '';
@@ -545,9 +547,9 @@ function tagText(s: PadStatus | null): string {
 /** 第一次玩的人：开局手把手教，就画在自己手里的摇杆和手套上。 */
 let coach: Coach | null = null;
 function startCoach(): void {
-  if (coach?.open || menu?.mode === 'rain') return;
-  const l = view?.sim.level;
-  coach = openCoach(frameEl, { root: padEl, keys: false, dir: !l || l.goal.x + l.goal.w / 2 >= l.spawn.x ? 1 : -1 });
+  // 红包雨是彩蛋，不教；派对夜拿它热身，正好在这一局里学
+  if (coach?.open || (menu?.mode === 'rain' && !menu.party)) return;
+  coach = openCoach(frameEl, { root: padEl, keys: false, dir: wayIn(view?.sim.level, view?.sim.players[view.me]?.body.x), arena: ['rain', 'last', 'gold'].includes(menu?.mode ?? '') });
 }
 function coachFrame(dt: number): void {
   if (!coach?.open || room?.phase !== 'playing' || menuSheet) return;
@@ -615,8 +617,9 @@ function showPlay(): void {
   }
   if (v) hud.set(v.fell && canBack() ? { ...v.hud, back: v.fell } : v.hud);
   else {
-    const text = tagText(s);
-    hud.set({ show: true, who: { name: myName, color: myColor }, ...(s?.deaths ? { falls: s.deaths } : {}), ...(text ? { tag: { text, bad: !!s?.out } } : {}) });
+    // 派对夜：这部手机上看不到电视，中间写着现在是第几局、玩什么
+    const text = tagText(s) || (menu?.party?.on ? pickLang(menu.level.title ?? menu.level.name) : '');
+    hud.set({ show: true, who: { name: myName, color: myColor }, ...(s?.deaths ? { falls: s.deaths } : {}), ...(text ? { tag: { text, bad: !!s?.out && s.deaths > 0 } } : {}) });
   }
   if (!s) return;
   const hand = (k: 0 | 1): { hold: boolean; can: boolean; power?: number } => ({ hold: s.hands[k], can: !!s.can?.[k], ...(s.power && s.power[k] < 0.98 ? { power: s.power[k] } : {}) });

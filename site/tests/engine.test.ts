@@ -7783,6 +7783,52 @@ test("drama: every famous scene in both languages, with its parts, its steps and
   ok(v.cast.length === 4 && !!v.peer === false, "four on stage, two watch and vote");
 });
 
+test("drama: the live sound can be switched off before and during, and the music knows when the story turns", () => {
+  type V = V<"drama">;
+  const t = setup(4);
+  t.act("p0", { a: "start", game: "drama" });
+  ok(t.view<V>("p1").scape === true, "on, to begin with");
+  t.g("p1", "config", { scape: false });
+  ok(t.view<V>("p1").scape === true, "only the host sets the table");
+  t.g("p0", "config", { mode: "show", scape: false, total: 2 });
+  ok(t.view<V>("p1").scape === false, "off, before the show");
+  t.g("p0", "config", { scape: true });
+  t.g("p0", "start");
+  const cast = t.view<V>("p0").cast.map((c) => c.pid);
+  for (const c of cast) t.g(c, "ready");
+  let v = t.view<V>("p0");
+  ok(v.phase === "act" && !!v.cue && !v.cue.turned, "the act is on, and hasn't turned");
+  const out = t.ids.find((id) => id !== "p0" && !cast.includes(id));
+  if (out) t.g(out, "scape", { on: false });
+  ok(t.view<V>("p0").scape === true, "not for the audience to switch");
+  t.g(cast[0], "scape", { on: false });
+  ok(t.view<V>("p0").scape === false, "an actor can, in the middle");
+  t.g("p0", "scape", { on: "yes" });
+  ok(t.view<V>("p0").scape === false, "on or off, nothing else");
+  t.g("p0", "scape", { on: true });
+  while ((v = t.view<V>("p0")).cue && v.cue!.i < v.cue!.twist!) {
+    t.advance(2000);
+    t.g("p0", "cue", { at: v.cue!.i });
+  }
+  ok(v.cue!.turned === clock && !!v.twist, "it turns as the twist lands");
+  const turned = v.cue!.turned;
+  t.advance(3000);
+  t.g("p0", "cue", { at: v.cue!.i });
+  t.g("p0", "cue", { at: t.view<V>("p0").cue!.i, back: true });
+  ok(t.view<V>("p0").cue!.turned === turned, "once, however they go back and forth");
+  // a famous scene has no twist: with its third step
+  const c = setup(4);
+  c.act("p0", { a: "start", game: "drama" });
+  c.g("p0", "config", { mode: "classic", total: 2 });
+  c.g("p0", "start");
+  for (const p of c.view<V>("p0").cast.map((x) => x.pid)) c.g(p, "ready");
+  c.g("p0", "cue", { at: 0 });
+  ok(!c.view<V>("p0").cue?.turned, "not at the second step");
+  c.advance(4000);
+  c.g("p0", "cue", { at: 1 });
+  ok(c.view<V>("p0").cue?.turned === clock, "at the third");
+});
+
 test("drama: a famous scene's original on the big screen, worked from the phones; and its steps read out", () => {
   type V = V<"drama">;
   const t = setup(4);

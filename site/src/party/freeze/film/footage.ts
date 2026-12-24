@@ -54,6 +54,7 @@ export async function openFootage(script: Script, clips: Map<number, Clip>, cv: 
   let part: Part | null = null;
   let frames: AsyncGenerator<VideoSample | null, void, unknown> | null = null;
   let had = false;
+  let ended = false;
 
   const lay = (g: CanvasRenderingContext2D, s: VideoSample, q: ReturnType<typeof placed>, clip: Clip) => {
     g.setTransform(1, 0, 0, 1, 0, 0);
@@ -173,6 +174,16 @@ export async function openFootage(script: Script, clips: Map<number, Clip>, cv: 
           );
         }
       }
+      if (p.k === "end" && !last && !ended) {
+        // (the picture they end on: the hold as it was, without the red round whoever moved, now that somebody has won)
+        ended = true;
+        const o = open.get(p.round);
+        const s = await o?.sink.getSample(o.clip.secs + 0.02);
+        if (o && s) {
+          lay(ng, s, o.at, o.clip);
+          s.close();
+        }
+      }
       if (frames && p.k !== "end") {
         const o = open.get(p.take.round)!;
         const next = await frames.next();
@@ -187,7 +198,9 @@ export async function openFootage(script: Script, clips: Map<number, Clip>, cv: 
         g.setTransform(k, 0, 0, k, 0, 0);
         if (p.k === "end") {
           if (last) return last();
-          g.drawImage(now, 0, 0, W, H);
+          // (up a little, as the board comes: their faces stay over it)
+          const up = 240 * (1 - (1 - clamp((t - p.card) / 0.5)) ** 3);
+          g.drawImage(now, 0, -up, W, H);
           g.globalAlpha = 0.45 * clamp((t - p.at) / 0.6);
           g.fillStyle = look.night;
           g.fillRect(0, 0, W, H);
