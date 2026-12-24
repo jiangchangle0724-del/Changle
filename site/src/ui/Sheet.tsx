@@ -139,6 +139,8 @@ export function Sheet(props: SheetProps) {
         }
       }}
     >
+      {/* (first in it: a sheet's body leaves room for the home bar while it is the last) */}
+      <i className="foot-edge" />
       <button
         className="ui-sheet-handle"
         type="button"
@@ -160,7 +162,6 @@ export function Sheet(props: SheetProps) {
         {props.children}
       </div>
       {props.footer && <div className="ui-sheet-footer">{props.footer}</div>}
-      <i className="foot-edge" />
     </dialog>,
     document.body,
   );

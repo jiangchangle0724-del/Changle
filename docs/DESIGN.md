@@ -272,6 +272,12 @@
 - 工具页每个工具一张 amber 的 Tile（Steve 2026-11-13：都像随便那样）。有自己 Worker 的（约时间、随便）点了去它的网址；汇率、世界时间、单价换算点了进站内自己的页 /tools/<id>，顶上是和游戏一样的 GameHeader（大厅、中英文名），房间灯是工具的 amber（`site/src/tools/ToolPage.tsx`）。单价换算 2026-12-22 改成「哪个更划算」，有自己的顶栏（大厅、三个页签、中EN）和亮的货架。汇率和世界时间的卡片写的是此刻的一句话（100 加元等于多少，爸妈家现在几点）。
 - 两清的账本各有一个小世界（2026-12-21）：转盘上的一个 3D 场景（16 个，Blender 做的，做法和源文件在 `tools/split/worlds/README.md`），看账本名挑，也能自己换。账本里的房间灯是它转盘那圈光的颜色（`site/src/split/split.css` 的 `.is-world-…`），按钮和选中的东西还是工具的 amber；账本列表和第一页还是 amber。它站的真是转盘：手指横着拨能转（`TurningWorld.tsx`，绕一圈的 48 张图），松手自己转回正面，记好一笔和全部两清时自己转一圈；少动的时候只跟手。
 - 中文正文行高 1.65、英文 1.5，正文跟着 `--leading`；页面允许双指缩放。只有大屏的画面不行（电视页 `.tv-fit`、只看的手机 `.watch`）：1600x900 的舞台缩小了放，iPhone 的 Safari 放大它时按原尺寸乘倍数去画，内存不够就崩（Steve 2026-11-21）。已经放大了的页面还能两指缩回来（`tv.css`、`Frame.tsx` 的 `useNoPinch`）。
+- iPhone 屏幕外面的两条（2026-12-24；照 WebKit 的源代码，在苹果的模拟器里看过）。iOS 26 起 Safari 自己的栏是透的：时钟后面那 62 点、底栏后面那 98 点（缩小时 58 点）不算网页的屏幕，`fixed`、`sticky` 的东西到边就断，网页在那里又露出来。
+  - 底下：站在屏幕最底下的东西，里面放一个 `<i className="foot-edge" />`（`global.css`）。它自己什么也不画，只告诉 Safari 那一条涂什么颜色：平常是页面的底色，弹层里是弹层的颜色，要别的就给它写 `background-color`。
+    Safari 是这样挑的：底边正中间、往里 4 点，最上面的那个元素；`fixed` 或 `sticky`、和屏幕一样宽、高过 10 点、有 `background-color` 才算（`::before`、`::after` 和渐变都不算）。没有颜色它就拍一条照片，亮按钮脚下的光就成了一大块棕色。
+    首页的底栏、游戏的底部（`.game-foot`）、两种弹层已经有了，新的弹层和按钮行用它们就行；自己另做一个贴着屏幕底的，记得放。
+  - 顶上：弹层后面的暗幕多画出去 `--beyond`，时钟后面也一样暗、一样糊（它在 iPhone 上是铺在页面里的，画得出去；`fixed` 的不行）。
+  - 看一遍：`ios-touch: edges`（`site/scripts/ios_touch/edges.mjs`），它自己看照片上的颜色对不对。
 - 网页上的字不能选、不能复制，双击不放大（Steve 2026-11-05）；输入框里的字照常能选、能粘贴，双指照常能放大。写在 `global.css` 最后的 `@layer page-defaults`：每个元素都带 `touch-action: manipulation`（iPhone 的 Safari 进了能滚动的框就不认外面的设置），别处写了 `touch-action` 或 `user-select` 的照样算数。iPhone 的 Safari 只在点到「有人听点击」的东西附近时才看 touch-action，所以 `main.tsx` 让整页（`<html>`）听着点击（Steve 2026-11-20：哪儿都不许双击放大）。独立应用（/trip /hide /eat /when /tuan /go /party /hang-on）也是这两样：每个元素 `touch-action: manipulation`，再加这一行监听；新应用照做。要复制的东西（邀请链接、打赏邮箱、个人页的 ID）给一个复制按钮。
 - 站长账号（MASTER_EMAIL）可以长按网站上的任何字直接改，所有人一分钟内看到（Steve 2026-11-21，`src/shared/copy.ts`、`account/CopyEditor.tsx`，后台「改字」能逐条恢复）。按原文一模一样地替换，中英文页面都算；代码里的字是原文，线上可能不一样，所以别靠读页面上的字做判断。站长自己的说明和后台的改字列表不跟着换（`data-copy-off`）。
 - 共用的小按钮、芯片和语言开关至少 44，挨得近的分段按钮用 48。

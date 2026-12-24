@@ -29,8 +29,6 @@ function eye(name) {
 const apart = (a, b) => Math.max(...a.map((x, i) => Math.abs(x - b[i])));
 
 export default async (h) => {
-  const TRY = !!process.env.TRY || REAL;
-  const style = (css) => h.js(`(() => { let s = document.getElementById("probe"); if (!s) { s = document.createElement("style"); s.id = "probe"; } document.head.append(s); s.textContent = ${JSON.stringify(css)}; return 1; })()`);
   /** a colour as this page has it: [r, g, b] */
   const colour = (css) => h.js(`(() => { const c = document.createElement("canvas").getContext("2d", { willReadFrequently: true }); const d = document.createElement("i"); d.style.color = ${JSON.stringify(css)}; document.body.append(d); c.fillStyle = getComputedStyle(d).color; d.remove(); c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3); })()`);
   /** a picture, and the strip at the foot of it: is it this colour all the way down, beside Safari's buttons? */
@@ -87,6 +85,7 @@ export default async (h) => {
   h.check(await h.seen("dialog.ui-sheet[open]", 20000), "how to");
   await h.wait(1600);
   await foot("5-dialog", await colour("var(--color-sheet)"), "a dialog goes on to the foot of the glass");
+  h.check(await h.js(`(() => { const b = document.querySelector("dialog[open] .ui-sheet-body"); return b.scrollWidth <= b.clientWidth; })()`), "and nothing in it is wider than it is");
   await h.js(`(document.querySelector("dialog[open] .ui-sheet-handle").click(), 1)`);
   await h.wait(1500);
   await foot("6-closed", night, "closed, it is the dock's dark again");
@@ -106,14 +105,10 @@ export default async (h) => {
   h.check(await h.seen(".shop-corner", 20000), "a page in daylight");
   await h.wait(2500);
   await h.shot("9-day");
-  for (const [k, css] of [["", ""], ...(TRY ? [["-from12", "@keyframes ui-sheet-fade { from { opacity: 0.12; } }"]] : [])]) {
-    await style(css);
-    await h.js(`(document.querySelector(".shop-corner").click(), 1)`);
-    h.check(await h.seen("dialog.ui-sheet[open]", 20000), "the last few");
-    await h.wait(1600);
-    await foot(`10-day-dialog${k}`, await colour("var(--color-sheet)"), "a bright dialog goes on to the foot of the glass");
-    await h.js(`(document.querySelector("dialog[open] .ui-sheet-handle").click(), 1)`);
-    await h.wait(1500);
-  }
+  await h.js(`(document.querySelector(".shop-corner").click(), 1)`);
+  h.check(await h.seen("dialog.ui-sheet[open]", 20000), "the last few");
+  await h.wait(1600);
+  await foot("10-day-dialog", await colour("var(--color-sheet)"), "a bright dialog goes on to the foot of the glass");
+  await clock("10-day-dialog", "and the bright page is dimmed behind the clock");
   h.check(!(await h.errors()).length, "no errors");
 };
