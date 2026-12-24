@@ -64,7 +64,7 @@ const Y4M = process.env.CAMERA_Y4M || "";
   // the results' highlight: Ann's best eight beats, played back
   await tv.waitForTimeout(1500);
   const highlight = await tv.evaluate(() => window.partyDebug.highlight());
-  // everyone's stars (easy: in the order they came): Ann all five and a superstar, Bob none
+  // everyone's stars (easy: in the order they came): Ann all five and a superstar, Bob none or not there
   const stars = await tv.evaluate(() => [...document.querySelectorAll(".star-row")].map((r) => ({ name: r.querySelector(".star-name")?.textContent, lit: r.querySelectorAll(".star.is-on").length, superstar: !!r.querySelector(".star-badge") })));
   await tv.screenshot({ path: `${OUT}/camera-tv-results.png` });
   await ann.waitForSelector(".after");
@@ -76,11 +76,12 @@ const Y4M = process.env.CAMERA_Y4M || "";
   console.log(JSON.stringify(result, null, 1));
   const ok =
     by.Ann && by.Ann.hitRate >= 0.8 &&
-    by.Bob && by.Bob.movedRate <= 0.35 &&
+    // (standing still all along: not a dancer at all, or one who hardly was)
+    (!by.Bob || by.Bob.movedRate <= 0.1) &&
     floor.find((f) => f.name === "Ann")?.live && floor.find((f) => f.name === "Bob")?.live &&
     floor.find((f) => f.name === "Ann")?.rated !== null &&
     highlight && highlight.name === "Ann" && highlight.shown &&
-    stars[0]?.name === "Ann" && stars[0].lit === 5 && stars[0].superstar && stars[1]?.lit === 0 &&
+    stars[0]?.name === "Ann" && stars[0].lit === 5 && stars[0].superstar && !stars[1]?.lit &&
     (!Y4M || catCamera === "ok") &&
     errors.length === 0;
   console.log(ok ? "OK" : "FAILED");

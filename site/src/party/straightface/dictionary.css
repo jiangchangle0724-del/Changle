@@ -281,7 +281,7 @@
   margin: var(--space-1) 0 0;
   font-family: var(--sf-serif);
   /* two lines at most (a line of the two takes about 0.62 of the word), measured by the slip on a phone */
-  font-size: min(var(--word), max(var(--text-xl), calc(var(--share, 1) * var(--lines, 1.62) * 100cqi / var(--ems, 1))));
+  font-size: min(calc(var(--word) * var(--few, 1)), max(var(--text-xl), calc(var(--share, 1) * var(--lines, 1.62) * 100cqi / var(--ems, 1))));
   font-weight: 900;
   letter-spacing: -0.01em;
   line-height: 1.12;
@@ -299,6 +299,29 @@
 /* a Chinese word: in one line, however many characters */
 .entry.is-one {
   --lines: 1;
+}
+/* one or two of them: big enough to be seen stroke by stroke, and how they are read beside them, so that the slip
+   is no taller for it */
+.entry.is-char {
+  --few: 2;
+}
+.entry.is-pair {
+  --few: 1.4;
+}
+.entry:is(.is-char, .is-pair):has(> .entry-read) {
+  grid-template-columns: fit-content(70%) 1fr;
+  column-gap: var(--space-3);
+}
+.entry:is(.is-char, .is-pair):has(> .entry-read) > * {
+  grid-column: 1 / -1;
+}
+.entry:is(.is-char, .is-pair) > .entry-word:has(+ .entry-read) {
+  grid-column: 1;
+}
+.entry:is(.is-char, .is-pair) > .entry-read {
+  grid-column: 2;
+  align-self: end;
+  padding-bottom: var(--space-1);
 }
 .sf .entry {
   container-type: inline-size;
@@ -366,7 +389,7 @@
 .wordline strong {
   /* (printed, wherever it is: a serif looks smaller than the site's own face at the same size) */
   font-family: var(--sf-serif);
-  font-size: calc(var(--text-2xl) * 1.15);
+  font-size: calc(var(--text-2xl) * 1.15 * var(--few, 1));
   font-weight: 900;
   letter-spacing: -0.01em;
   line-height: 1.12;
@@ -377,6 +400,26 @@
 }
 .wordline.is-xlong strong {
   font-size: calc(var(--text-lg) * 1.15);
+}
+/* (how it is read stands beside it, and the word in the middle all the same) */
+.wordline:is(.is-char, .is-pair) {
+  grid-template-columns: 1fr auto 1fr;
+  align-items: end;
+  column-gap: var(--space-2);
+}
+.wordline:is(.is-char, .is-pair) strong {
+  grid-column: 2;
+}
+.wordline:is(.is-char, .is-pair) span {
+  grid-column: 3;
+  padding-bottom: var(--space-1);
+  text-align: start;
+}
+.wordline.is-char {
+  --few: 1.7;
+}
+.wordline.is-pair {
+  --few: 1.25;
 }
 .wordline span {
   color: var(--color-text-2);
@@ -409,7 +452,7 @@
 }
 .part-word strong {
   font-family: var(--sf-serif);
-  font-size: calc(var(--dw) * 0.108);
+  font-size: calc(var(--dw) * 0.108 * var(--few, 1));
   font-weight: 900;
   line-height: 1.2;
   overflow-wrap: anywhere;
@@ -419,6 +462,20 @@
 }
 .part.is-xlong .part-word strong {
   font-size: calc(var(--dw) * 0.064);
+}
+.part:is(.is-char, .is-pair) .part-word {
+  grid-template-columns: auto 1fr;
+  align-items: end;
+  column-gap: calc(var(--dw) * 0.04);
+}
+.part.is-char {
+  --few: 1.75;
+}
+.part.is-pair {
+  --few: 1.35;
+}
+.part:is(.is-char, .is-pair) .part-word span {
+  padding-bottom: calc(var(--dw) * 0.014);
 }
 .part-word span,
 .part-tip {

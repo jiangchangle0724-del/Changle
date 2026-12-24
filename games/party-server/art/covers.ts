@@ -16,7 +16,6 @@ import type { Teacher } from "../src/client/stage/teacher";
 import { Wardrobe } from "../src/client/stage/wardrobe";
 import { LOOKS } from "../src/shared/looks";
 import { COVERED, signatureOf } from "../src/shared/signature";
-import { isSongId } from "../src/shared/songs";
 import { themeOf } from "../src/shared/themes";
 
 /** Drawn this many times bigger, then brought down: smooth edges. */
@@ -104,7 +103,7 @@ async function ready() {
   };
 
   async function cover(id: string, w: number, h: number, q = 0.86, as?: { move: string; at: number }): Promise<string> {
-    const song = isSongId(id) ? id : null;
+    const song = id;
     const sig = signatureOf(id)!;
     const [move, at] = as ? [as.move, as.at] : sig.pose;
     scene.remove(player.mesh);

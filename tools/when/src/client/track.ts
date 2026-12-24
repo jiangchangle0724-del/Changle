@@ -69,4 +69,4 @@ export function track(e: "start" | "again" | "open" | "join" | "fill" | "set" | 
 }
 
 /** The gathering's address for passing on, saying how it will be opened. */
-export const passed = (link: string, by: "friend" | "qr"): string => `${link}?from=${by}`;
+export const passed = (link: string, by: "friend" | "qr"): string => link.replace(/(?=#)|$/, `?from=${by}`);

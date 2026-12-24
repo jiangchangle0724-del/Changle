@@ -109,8 +109,8 @@ def room_points(pg, pick=0, star=4):
 def cut(pg):
     """收场 on the stage, or out of a reading."""
     pg.wait_for_timeout(SETTLE)
-    bill = pg.locator(".dm-stage-bill.is-cut")
-    (bill if bill.count() else pg.locator(".dm-act-link").first).click()
+    done = pg.locator(".dm-ra-done")
+    (done if done.count() else pg.locator(".dm-stage-bill.is-cut")).click()
 
 
 # ------------------------------------------------------------------ a table with a TV

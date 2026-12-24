@@ -72,9 +72,9 @@ const sizeOf = (text: string, zh: boolean) => {
  * The card under the stage while an act plays. `me`: whose phone this is (none on the one phone,
  * lying on the table, which always shows whoever has the line). `mood`: what the house has just
  * called for from whoever is talking. `hold`: 剧情反转 has the card for now (Act.tsx, `useTwistHold`).
- * `onTap`: on to the next line, for a reader's tap on the words.
+ * (A reading's words, on the phone they're read from: Reader.tsx.)
  */
-export function CueCard({ v, c, actors, me, now, culprit = false, mood, hold, onTap }: { v: DramaView; c: LiveCue; actors: Actor[]; me?: string; now: () => number; culprit?: boolean; mood?: DramaCall | null; hold?: { holding: boolean; skippedAt: number }; onTap?: () => void }) {
+export function CueCard({ v, c, actors, me, now, culprit = false, mood, hold }: { v: DramaView; c: LiveCue; actors: Actor[]; me?: string; now: () => number; culprit?: boolean; mood?: DramaCall | null; hold?: { holding: boolean; skippedAt: number } }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const tx = (x: T) => (zh ? x.zh : x.en);
@@ -107,7 +107,7 @@ export function CueCard({ v, c, actors, me, now, culprit = false, mood, hold, on
 
   if (holding && v.twist) return <TwistCard twist={v.twist} since={now() - c.at} />;
   if (c.free) return <FreeCard v={v} now={now} acting={mine || acting} />;
-  if (c.kind === "read") return <Prompt v={v} c={c} reading={mine} since={since} who={who} onTap={onTap} />;
+  if (c.kind === "read") return <Prompt v={v} c={c} since={since} who={who} />;
   const progress = <Progress c={c} />;
 
   // a scene in the actors' own words: the story's next step, the same for everyone
@@ -283,11 +283,8 @@ function FreeCard({ v, now, acting }: { v: DramaView; now: () => number; acting:
   );
 }
 
-/**
- * A reading's words. The reader has all of it, the line they're on lit and brought to the middle, and a
- * tap anywhere on it (or the button) goes to the next; everyone else sees each line as it's read.
- */
-function Prompt({ v, c, reading, since, who, onTap }: { v: DramaView; c: LiveCue; reading: boolean; since: number; who?: Actor; onTap?: () => void }) {
+/** A reading's words as everyone else has them: each line as the reader gets to it. */
+function Prompt({ v, c, since, who }: { v: DramaView; c: LiveCue; since: number; who?: Actor }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const box = useRef<HTMLDivElement>(null);
@@ -296,24 +293,21 @@ function Prompt({ v, c, reading, since, who, onTap }: { v: DramaView; c: LiveCue
     const el = box.current;
     const on = el?.querySelector<HTMLElement>("[data-on]");
     if (!el || !on) return;
-    const top = on.offsetTop - (el.clientHeight - on.offsetHeight) * (reading ? 0.38 : 0.7);
-    el.scrollTo({ top, behavior: reduced() ? "auto" : "smooth" });
-  }, [c.i, reading]);
+    el.scrollTo({ top: on.offsetTop - (el.clientHeight - on.offsetHeight) * 0.7, behavior: reduced() ? "auto" : "smooth" });
+  }, [c.i]);
   return (
-    <section className={`dm-cue is-read ${reading ? "is-mine" : "is-listening"}`}>
+    <section className="dm-cue is-read is-listening">
       <header className="dm-cue-top">
         {who && <PuppetFace actor={who} dress={dressOf(v)} size={40} talking />}
-        <span className="dm-cue-tag">{reading ? (zh ? (v.read?.title.zh ?? "") : (v.read?.title.en ?? "")) : who ? (zh ? `${who.name} 在读` : `${who.name} is reading`) : ""}</span>
+        <span className="dm-cue-tag">{who ? (zh ? `${who.name} 在读` : `${who.name} is reading`) : ""}</span>
         <Progress c={c} />
       </header>
-      {/* (the button under it does the same: a tap anywhere on the words is for a reader who doesn't look down) */}
-      <div className="dm-tele" ref={box} onClick={reading ? onTap : undefined}>
-        {lines.map((l, i) => {
+      <div className="dm-tele" ref={box}>
+        {lines.slice(0, c.i + 1).map((l, i) => {
           const text = zh ? l.zh : l.en;
-          if (!reading && i > c.i) return null;
           return (
-            <p key={i} className={i < c.i ? "is-done" : i === c.i ? "is-on" : ""} data-on={i === c.i || undefined}>
-              {i === c.i ? <Ktv key={`${v.round}|${i}`} text={text} zh={zh} mode={reading ? "fill" : "reveal"} since={since} /> : <Words text={text} />}
+            <p key={i} className={i < c.i ? "is-done" : "is-on"} data-on={i === c.i || undefined}>
+              {i === c.i ? <Ktv key={`${v.round}|${i}`} text={text} zh={zh} mode="reveal" since={since} /> : <Words text={text} />}
             </p>
           );
         })}

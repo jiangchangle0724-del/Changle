@@ -18,6 +18,13 @@ export function payLine(names: string, n: number, zh: boolean, custom: boolean):
   return zh ? `${names} ${custom ? "受罚" : "喝一口"}` : `${names}, ${custom ? "pay up" : "drink"}`;
 }
 
+/** 偷偷问, on to the next title: whoever was named asks it (by name, unless that is too long for a button with others beside it). */
+export function askLine(name: string, zh: boolean, you = false): string {
+  if (you) return zh ? "下一题，你来问" : "Next: you ask";
+  if (widthOf(name) > 9) return zh ? "下一题" : "Next title";
+  return zh ? `下一题，${name} 来问` : `Next: ${name} asks`;
+}
+
 /** The winner on the podium with the house in front (`children`), and paper over all of it as they land. */
 export function WinScene({ winners, names, title, handle, said, quiet, children }: { winners: WinnerStar[]; names: string; title: string; handle: RefObject<WinnerHandle | null>; said?: ReactNode; quiet?: boolean; children?: ReactNode }) {
   const paper = usePaper();

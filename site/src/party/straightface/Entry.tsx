@@ -39,12 +39,15 @@ export function fitOf(word: string): "" | "is-long" | "is-xlong" {
   return longest >= 17 || all > 34 ? "is-xlong" : longest >= 10.5 || all > 22 ? "is-long" : "";
 }
 
+/** One or two Chinese characters: there is room to see them stroke by stroke (a rare one, 鬻, was a blot). */
+export const few = (word: string): "" | "is-char" | "is-pair" => (/^\p{Script=Han}{1,2}$/u.test(word) ? ([...word].length === 1 ? "is-char" : "is-pair") : "");
+
 /** The word on its own, for a screen where something else is the matter. */
 export function WordLine({ term, className = "" }: { term: T; className?: string }) {
   const { lang } = useStore();
   const w = headword(term, lang);
   return (
-    <p className={`wordline ${fitOf(w.main)} ${className}`}>
+    <p className={`wordline ${fitOf(w.main) || few(w.main)} ${className}`}>
       <strong lang={ascii(w.main) ? "en" : undefined}>{w.main}</strong>
       {w.sub && <span>{w.sub}</span>}
     </p>
@@ -122,7 +125,7 @@ export function Entry({
     if (theirs) void moreSong(w.main);
   }, [theirs, w.main]);
   return (
-    <article className={`entry ${state} ${inOne(w.main) ? "is-one" : fitOf(w.main)} ${className}`} style={{ backgroundImage: `url(${THING.page})`, ["--ems" as string]: serifEms(w.main), ...style } as CSSProperties}>
+    <article className={`entry ${state} ${inOne(w.main) ? `is-one ${few(w.main)}` : fitOf(w.main)} ${className}`} style={{ backgroundImage: `url(${THING.page})`, ["--ems" as string]: serifEms(w.main), ...style } as CSSProperties}>
       <EntryHead pack={pack} level={level} />
       <h2 className="entry-word" lang={ascii(w.main) ? "en" : undefined}>
         {w.main}

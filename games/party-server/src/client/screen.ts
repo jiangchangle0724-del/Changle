@@ -14,7 +14,7 @@
 import { h, render as paint } from "preact";
 import qrcode from "qrcode-generator";
 import { calibrateFromTaps, type CalibrationResult, type RoomState } from "../../../party-base/src/index";
-import { METRONOME_ID } from "../shared/catalog";
+import { METRONOME_ID, routineById } from "../shared/catalog";
 import { lookAt } from "../shared/looks";
 import { COMBO_FULL, SONG_SYNC_MS, type Floor, type Person, type Results, type RoutineInfo, type ServerMsg, type Team } from "../shared/protocol";
 import { PREVIEW_BEATS, anchorsOf, buildShow, danceStart, goldIn, introOf, nextChange, planRun, runKey, spotAt, type RunBeat, type Show } from "../shared/show";
@@ -205,13 +205,18 @@ const forPhone: SoloStage = {
 };
 
 /** The song it's about to start, when that has a costume and colours of its own. */
-const soonNow = (): string | null => (soloSong && songById(soloSong) ? soloSong : null);
+const soonNow = (): string | null => (soloSong && (songById(soloSong) || routineById(soloSong)) ? soloSong : null);
 
 /** The song the room is on (learning, dancing, or its results), as a show. */
 function currentSong(): { show: Show; song: Song } | null {
   if (!state || !routine || (state.phase !== "learning" && state.phase !== "dancing" && state.phase !== "results")) return null;
   const sh = buildShow(routine.routineId, routine.mode);
   return sh && sh.song ? { show: sh, song: sh.song } : null;
+}
+/** The dance that's on, a song or a practice dance: whose colours and costume it is. */
+function onNow(): string | null {
+  if (!state || !routine || (state.phase !== "learning" && state.phase !== "dancing" && state.phase !== "results")) return null;
+  return songById(routine.routineId) || routineById(routine.routineId) ? routine.routineId : null;
 }
 
 /**
@@ -842,8 +847,8 @@ function render() {
   }
   const v = hudView(pageClock());
   shown = keyOf(v);
-  const song = state?.phase === "lobby" ? (soloSong ? soonNow() : (v.demo?.id ?? null)) : (currentSong()?.song.id ?? null);
-  // the page's colours: the song's
+  const song = state?.phase === "lobby" ? (soloSong ? soonNow() : (v.demo?.id ?? null)) : onNow();
+  // the page's colours: the dance's
   const t = themeOf(song);
   const light = `${t.a}|${t.b}|${t.neon}`;
   if (light !== lightOf) {
@@ -928,7 +933,7 @@ function stickersFor() {
   if (!sh || sh.kind === "metronome") return;
   const order: string[] = [];
   for (const b of [...sh.lead, ...sh.dance, ...sh.tail]) if (b.move && !order.includes(b.move.id)) order.push(b.move.id);
-  stage.stickers.want(sh.song?.id ?? null, order.length ? order : sh.song ? songMoves(sh.song) : []);
+  stage.stickers.want(sh.song?.id ?? sh.routine?.id ?? null, order.length ? order : sh.song ? songMoves(sh.song) : []);
 }
 
 // ---------- each frame
@@ -997,7 +1002,7 @@ function momentNow(now: number, local: number): Moment {
   const p = playing;
   const spot = running() ? spotAt(p.run, now) : null;
   const f = floor;
-  const song = state?.phase === "lobby" || state?.phase === "calibrating" ? null : (currentSong()?.song.id ?? null);
+  const song = state?.phase === "lobby" || state?.phase === "calibrating" ? null : onNow();
   const lesson = playing.steps && (mood === "learn" || mood === "title");
   const base = { scene: mood === "learn" && !lesson ? ("dance" as const) : SCENES[mood], lesson, song, players: SOLO && mood !== "results" ? [] : playersNow(local, now), star: null as string | null, sides: sidesNow(mood), heights: SOLO ? heightTaken(mood === "results" ? "results" : mood === "lobby" || mood === "connecting" || mood === "calibrating" || mood === "ended" ? "lobby" : "run", mood === "dance" || mood === "learn") : null, local, hype: f?.streak ? (f.streak % COMBO_FULL || COMBO_FULL) / COMBO_FULL : 0, lit: f?.streak ? f.streak % COMBO_FULL || COMBO_FULL : 0, gold: false };
   if (mood === "results") {
@@ -1005,20 +1010,22 @@ function momentNow(now: number, local: number): Moment {
     // (a song counted in long beats: its results at a livelier pace)
     const beat = Math.max(0, (now - endedAt) / (beatMs > 700 ? beatMs / 2 : beatMs));
     const moves = starring?.moves ?? [];
-    const doing: Doing = beat < 4 || !moves.length ? { kind: "cheer" } : { kind: "move", id: moves[Math.floor((beat - 4) / 8) % moves.length]! };
-    return { ...base, doing, p: doing.kind === "cheer" ? beat % 2 : (beat - 4) % 8, beat, on: 0.7, star: starring?.id ?? null };
+    const on = (b: number): { doing: Doing; p: number } => (b < 4 || !moves.length ? { doing: { kind: "cheer" }, p: b % 2 } : { doing: { kind: "move", id: moves[Math.floor((b - 4) / 8) % moves.length]! }, p: (b - 4) % 8 });
+    const next = Math.floor(beat) + 1;
+    return { ...base, ...on(beat), then: { ...on(next), in: next - beat }, beat, on: 0.7, star: starring?.id ?? null };
   }
   // (one device by itself, getting ready: the coach, dressed for it, shows the sign to start)
   if (mood === "lobby" && SOLO && over.how === "under") {
     const beat = Math.max(0, now - lobbyAt) / LOBBY_BEAT_MS;
-    return { ...base, song: soonNow(), doing: { kind: "move", id: "raise-arms" }, p: beat % 8, beat, on: 0.5 };
+    return { ...base, song: soonNow(), doing: { kind: "move", id: "side-wave" }, p: beat % 8, beat, on: 0.5 };
   }
   const demo = mood === "lobby" ? demoNow(now) : null;
-  if (demo) return { ...base, song: demo.song, doing: demo.doing, p: demo.p, beat: demo.beat, on: lobbyPlaying ? 0.6 : 0.35 };
+  if (demo) return { ...base, song: demo.song, doing: demo.doing, p: demo.p, then: demo.then, beat: demo.beat, on: lobbyPlaying ? 0.6 : 0.35 };
   if (!spot || mood === "title") return { ...base, doing: { kind: "idle" }, p: 0, beat: spot ? spot.i + spot.frac : local / 600, on: spot ? 0.5 : 0 };
   const b = p.run[spot.i]!;
   const { doing, p: pos } = doingAt(b, spot.frac);
-  return { ...base, doing, p: pos, beat: spot.i + spot.frac, on: b.stage === "dance" ? 1 : 0.55, gold: !!b.gold };
+  const nx = nextChange(p.run, spot.i, spot.frac);
+  return { ...base, doing, p: pos, then: nx ? { ...doingAt(nx.beat, 0), in: nx.beats } : null, beat: spot.i + spot.frac, on: b.stage === "dance" ? 1 : 0.55, gold: !!b.gold };
 }
 
 /** Without the stage: a neon coach in the middle, everybody along the bottom, in 2D. */

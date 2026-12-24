@@ -67,7 +67,7 @@
   --peek-rest: 334px;
 }
 .sf[data-room~="close"] .lect {
-  --lect-rest: 488px;
+  --lect-rest: 502px;
 }
 .sf[data-room~="close"] .sf-night-at {
   display: none;
@@ -91,8 +91,14 @@
 .sf[data-room~="small"] .sf-word .entry {
   padding-block: var(--space-3);
 }
+.sf[data-room~="small"] .sf-word .entry.is-char {
+  --few: 1.6;
+}
+.sf[data-room~="small"] .wordline.is-char {
+  --few: 1.4;
+}
 .sf[data-room~="small"] .sf-word .entry.is-barred .entry-def {
-  max-height: 3lh;
+  max-height: 2lh;
   overflow: hidden;
 }
 .sf[data-room~="small"] .sf-word .sf-fan {
@@ -128,7 +134,7 @@
 }
 /* whoever explains is beside the lectern, not under it: the judge needs the faces above the button */
 .sf[data-room~="small"] .sf-talk {
-  --talk-rest: 428px;
+  --talk-rest: 440px;
   gap: var(--space-3);
 }
 .sf-net[data-room~="small"] .sf-talk {

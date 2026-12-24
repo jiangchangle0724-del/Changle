@@ -169,7 +169,11 @@ export function carry(): void {
   const another = new URLSearchParams(location.search).has("again");
   addEventListener("pageswap", (e) => {
     const to = e.activation?.entry?.url;
-    if (!e.viewTransition || still() || (to && !ours(new URL(to).pathname))) return;
+    if (!e.viewTransition) return;
+    // (off to a page that takes no part in it, 两清 or 大厅: the browser calls it off, and that is no trouble of ours)
+    e.viewTransition.ready.catch(() => undefined);
+    e.viewTransition.finished.catch(() => undefined);
+    if (still() || (to && !ours(new URL(to).pathname))) return;
     // (someone quick: what flew here may not have landed yet)
     const chosen = tapped;
     letGo();
