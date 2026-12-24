@@ -4,7 +4,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { ROUTINES } from "../src/shared/catalog";
-import { TUNES, chordNotes, melodyEighths, readMelody, tuneFor } from "../src/client/tunes";
+import { TUNES, bandFor, chordNotes, melodyEighths, readMelody, tuneFor } from "../src/client/tunes";
+import { SONGS } from "../src/shared/songs";
 
 describe("the practice dances' tunes", () => {
   it("every dance in the library has its own, and they're all different", () => {
@@ -12,6 +13,15 @@ describe("the practice dances' tunes", () => {
     assert.equal(new Set(TUNES.map((t) => t.phrases.map((p) => p.melody).join("|"))).size, TUNES.length);
     assert.equal(tuneFor("song-gangnam-style"), null);
     assert.equal(tuneFor(null), null);
+  });
+
+  it("every song's lesson has a band under it: the drums and gongs for New Year's, the square's for China's, disco or something harder for the rest", () => {
+    const bands = new Map(SONGS.map((s) => [s.id, bandFor(s.id).id]));
+    for (const s of SONGS) assert.ok(tuneFor(bands.get(s.id)), s.id);
+    for (const s of SONGS.filter((x) => x.festive && x.id !== "song-celebration")) assert.equal(bands.get(s.id), "square-medium", s.id);
+    assert.equal(bands.get("song-hai-cao-wu"), "square-hard");
+    // (every id in the list is a song's)
+    assert.deepEqual([...bands.values()].reduce<Record<string, number>>((n, b) => ({ ...n, [b]: (n[b] ?? 0) + 1 }), {}), { "pop-hard": 4, "pop-medium": SONGS.length - 12, "square-hard": 4, "square-medium": 4 });
   });
 
   it("every phrase is a whole 8-count of notes that read, over two chords that read", () => {
