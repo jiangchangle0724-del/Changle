@@ -458,7 +458,9 @@ test("something sells out while it's in the cart", async ({ browser, request }) 
   await expect(page.locator(".toast")).toHaveText("有东西不够了，已经按剩下的改好，请再看一眼。");
   await expect(page.locator("form.page")).toHaveCount(0);
   await expect(row(page, "土鸡蛋 30 枚").locator(".item-tag-warn")).toHaveText("卖完了");
-  await expect(row(page, "土鸡蛋 30 枚").locator(".add, .stepper")).toHaveCount(0);
+  // (none to add: where the + was, 到货告诉我, T126)
+  await expect(row(page, "土鸡蛋 30 枚").locator(".add:not(.add-waits), .stepper")).toHaveCount(0);
+  await expect(row(page, "土鸡蛋 30 枚").locator(".add-waits")).toBeVisible();
   await expect(dock(page).locator(".dock-count")).toHaveText("1 件");
   await expect(dock(page).locator(".dock-total")).toHaveText("$38.00");
 
