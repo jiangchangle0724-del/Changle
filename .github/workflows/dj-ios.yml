@@ -56,8 +56,10 @@ jobs:
 
   finger:
     needs: build
-    # (not an Intel one: with no graphics chip a page like this takes minutes to draw)
-    runs-on: macos-latest
+    # (xcode-27: the newest iPhone, and a queue of its own, shorter than macos-latest's (Dec 24: twice nobody came for this in
+    # an hour and a half). A line "ios-mac: latest" in the pull request's text asks for the other. Not an Intel one: with no
+    # graphics chip a page like this takes minutes to draw)
+    runs-on: "${{ contains(github.event.pull_request.body, 'ios-mac: latest') && 'macos-latest' || 'xcode-27' }}"
     timeout-minutes: 45
     defaults:
       run:
