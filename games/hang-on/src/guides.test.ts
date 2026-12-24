@@ -32,13 +32,21 @@ describe('陪练', () => {
     expect(k.least).toBeLessThanOrEqual(g.t * 0.45);
     expect(k.least).toBeLessThan((level.par?.seconds ?? 60) * 0.2);
     let last = 0;
-    for (const [f, x, y] of g.stops) {
+    expect(g.stops.length).toBeGreaterThanOrEqual(3);
+    for (const [f, x, y, leave, beat] of g.stops) {
       expect(f).toBeGreaterThan(last + HZ / 2);
-      last = f;
-      // 站的地方就在那一张旁边，脚下是一块台子
-      const p = new Shadow(g).at(f / HZ)!;
-      expect(Math.hypot(p.body.x - x, p.body.y - y)).toBeLessThan(80);
-      expect(level.rects.some((r) => Math.abs(r.y - (y + CFG.bodyR)) <= 1 && x > r.x && x < r.x + r.w)).toBe(true);
+      expect(leave).toBeGreaterThanOrEqual(f);
+      last = leave;
+      expect(beat).toBeGreaterThanOrEqual(0);
+      // 停下来、动身的时候都在那儿旁边；脚下是一块台子，失重区里就飘着
+      const run = new Shadow(g);
+      for (const i of [f, leave]) {
+        const p = run.at(i / HZ)!;
+        expect(Math.hypot(p.body.x - x, p.body.y - y)).toBeLessThan(80);
+        expect(p.dead).toBe(false);
+      }
+      const ground = level.rects.some((r) => Math.abs(r.y - (y + CFG.bodyR)) <= 1 && x > r.x && x < r.x + r.w);
+      expect(ground || (level.zerog ?? []).some((r) => x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h), `(${x}, ${y})`).toBe(true);
     }
     expect(last).toBeLessThan(g.t * HZ);
     expect(g.end[0]).toBeGreaterThan(level.goal.x - 240);

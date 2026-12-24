@@ -3,7 +3,7 @@
 - 现状：changle.ca/hang-on，48 关闯关、9 关多人、6 关大团队、4 个节日关，电视局和手机局。2.0（Steve 11-27「最难的关一点也不难、多人要真配合」，12-13 做完）：24 个 v2 新关是「困难」，老困难挪「中等」，计划在 docs/hang-on-2.0/；单人列表里每关都有一个人的回放，space-47、space-48 一个人过不了，写了 solo: false。3.0（Steve 12-21「完整扫描、迭代大升级」）：手感、大厅、结算、手把手教、贴图、关卡编辑器、影子、出图，四步都上线了（#1883 到 #2044）。
 - 派对夜（12-24）：两个人以上，大厅「开始」旁边，一晚五局、每局记分、领先的戴皇冠、最后领奖台。规矩在 `src/party.ts`，CONTRACTS「派对夜契约」，`npm run party-check`。
 - 来追我（12-24）：一个人到顶以后把自己最快一次的影子换成一条链接 `/hang-on/c/编号`，朋友点开就追，追上了「回敬」。`src/chase.ts`、`src/host/chaser.ts`，CONTRACTS「来追我契约」，`npm run chase-check`。30 天没人追就清掉。
-- 追今天的第一名（12-24）：一个人在每日一关上，和今天最快的那个人的影子一起跑，超过他，皇冠和影子就换成你；第一名还空着由「陪练」带路（上线前半个月，单人榜一天都没有人）。`src/today.ts`、`src/host/today.ts`、`src/host/guide.ts`，CONTRACTS「追今天的第一名契约」，`npm run daily-check`。改了每日一关里的关要跑 `npm run guide`。
+- 追今天的第一名（12-24）：一个人在每日一关上，和今天最快的那个人的影子一起跑，超过他，皇冠和影子就换成你；第一名还空着由「陪练」带路（上线前半个月，单人榜一天都没有人）：每一关都停下来等人，要坐台子的等台子来了才上。`src/today.ts`、`src/host/today.ts`、`src/host/guide.ts`，CONTRACTS「追今天的第一名契约」，`npm run daily-check`。改了每日一关里的关要跑 `npm run guide`。
 - 有人来有人走（12-24）：玩到一半进来的加到最后、走了的只收他自己的身体，谁都不换身体；6 秒没消息算走开了，过关不等他。CONTRACTS「玩到一半有人来、有人走」。
 - 断线（12-24）：没有人说断了的线（Wi-Fi 边上、Wi-Fi 换流量）十来秒自己看得出来、自己重连，`src/net/socket.ts`，数和主站的 `site/src/online/socket.ts` 一样；`link-check` 里有一道会哑的门。
 - 不迷路（12-22）：升降台有路线和到站的牌子（`src/render/rails.ts`）、6 秒没往前走边上指路（`wayfind.ts`）、掉到下面几层底下冒「回检查点」（`#fellBtn`）、升降台压下来人站到上面（`hopOn`）、按「回检查点」会记一份在哪儿卡的（`npm run reports` 里 `stuck` 开头的）。

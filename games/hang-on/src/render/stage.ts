@@ -38,7 +38,7 @@ import { drawCrafts } from './crafts';
 import { FACES, tint } from '../ui/pics';
 import { drawClaw, drawFlipZones, drawPeppers, drawSneezeMeters } from './mechanics-c';
 import { clawHead } from '../physics/mechanics-c';
-import { ANCHOR, EDGE, edgeSpot, fadePhoneControls, phoneAxis, phoneZoom, readPhoneLayout } from '../pad/camera';
+import { ANCHOR, clearOf, EDGE, edgeSpot, fadePhoneControls, phoneAxis, phoneZoom, readPhoneLayout, type ViewRect } from '../pad/camera';
 
 export interface Camera {
   x: number;
@@ -143,6 +143,8 @@ export class Stage {
   private readonly wayfind = new Wayfind();
   /** 左右两边让开多少（刘海、摄像头那个黑条），CSS 像素。 */
   private notch = 0;
+  /** 手机上两只手套、道具键压着哪儿：边上的小牌子不放在它们底下。 */
+  private keys: ViewRect[] = [];
   /** 正在玩（不是大厅、倒数、回放）：好一会儿没往前走就指路（wayfind.ts）。 */
   guide = false;
   /** 几秒没往前走了：正在指路（下一盏灯也不在画面里）才算，不然是 0。 */
@@ -809,6 +811,7 @@ export class Stage {
     const me = phonePlayer ?? (hostPhone ? (this.hostAt ?? sim.players.length - 1) : -1);
     const root = this.compact && me >= 0 ? document.getElementById(hostPhone ? 'touch' : 'pad') : null;
     const phone = root ? readPhoneLayout(root) : null;
+    this.keys = phone?.controls.map((c) => c.rect) ?? [];
     const local = phone ? sim.players[me] : undefined;
     this.meNow = this.compact ? me : -1;
     // 镜头跟着还在路上的人（比谁先到了终点的、走开了的不算：等着一个没人管的身体，画面越拉越远）
@@ -1180,8 +1183,9 @@ export class Stage {
     if (sim.players.length < 2) return;
     sim.players.forEach((p, i) => {
       if (i === this.meNow || p.dead || p.done) return;
-      const at = edgeSpot(this.toScreen(p.body), this.W, this.H, { x: Math.max(34, this.notch + 22), top: 84, bottom: 30 });
-      if (!at) return;
+      const edge = edgeSpot(this.toScreen(p.body), this.W, this.H, { x: Math.max(34, this.notch + 22), top: 84, bottom: 30 });
+      if (!edge) return;
+      const at = clearOf(edge, this.keys, this.W, 26);
       const c = Math.cos(at.angle);
       const s = Math.sin(at.angle);
       const tip = (d: number, w: number): number[] => [at.x + c * d, at.y + s * d, at.x + c * 4 - s * w, at.y + s * 4 + c * w, at.x + c * 4 + s * w, at.y + s * 4 - c * w];
@@ -1205,7 +1209,7 @@ export class Stage {
     const d = Math.min(...who.map((p) => Math.hypot(p.body.x - to.x, p.body.y - to.y)));
     const at = edgeSpot(this.toScreen(to), this.W, this.H, tv ? { x: 70, top: 120, bottom: 70 } : { x: Math.max(40, this.notch + 28), top: 96, bottom: 44 });
     const a = this.wayfind.update(`${sim.level.id}:${sim.checkpoint}`, d, !!at, dt);
-    if (at && a > 0.02) drawStop(g, at, to.goal, a, this.reduced ? 0 : this.t, hex(this.pal.lampOn), hex(this.pal.flag), tv ? 1.7 : 1);
+    if (at && a > 0.02) drawStop(g, clearOf(at, this.keys, this.W), to.goal, a, this.reduced ? 0 : this.t, hex(this.pal.lampOn), hex(this.pal.flag), tv ? 1.7 : 1);
   }
 
   /** 手机局：卷屏的追兵还在画面外面，边上告诉你它在哪、多近。 */

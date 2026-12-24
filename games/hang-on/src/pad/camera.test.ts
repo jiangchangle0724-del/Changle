@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ANCHOR, EDGE, edgeSpot, fadePhoneControls, overlaps, phoneAxis, phoneZoom, type PhoneLayout } from './camera';
+import { ANCHOR, clearOf, EDGE, edgeSpot, fadePhoneControls, overlaps, phoneAxis, phoneZoom, type PhoneLayout } from './camera';
 import { Stage } from '../render/stage';
 import type { SimView } from '../render/view';
 
@@ -68,6 +68,32 @@ it('points at a teammate off the screen from the edge, not at one in view', () =
   expect(right.angle).toBeCloseTo(0);
   const up = edgeSpot({ x: 426, y: -900 }, 852, 393, pad)!;
   expect(up.y).toBeCloseTo(80);
+});
+
+it('moves a sign at the edge out from under the gloves, the short way, and keeps where it points', () => {
+  // 844×390 的手机上两只手套和道具键（线上量的）
+  const keys = [{ x: 667, y: 295, w: 76, h: 76 }, { x: 743, y: 256, w: 80, h: 80 }, { x: 672, y: 218, w: 60, h: 60 }];
+  const box = { x: 667 - 30, y: 218 - 30, w: 823 - 667 + 60, h: 371 - 218 + 60 };
+  const pad = { x: 40, top: 96, bottom: 44 };
+  for (let deg = 0; deg < 360; deg += 3) {
+    const a = (deg * Math.PI) / 180;
+    const at = edgeSpot({ x: 422 + Math.cos(a) * 3000, y: 195 + Math.sin(a) * 3000 }, 844, 390, pad)!;
+    const out = clearOf(at, keys, 844);
+    expect(out.angle).toBe(at.angle);
+    expect(out.x > box.x && out.x < box.x + box.w && out.y > box.y && out.y < box.y + box.h, `${deg}`).toBe(false);
+    expect(out.x > 39.9 && out.x < 804.1 && out.y > 95.9 && out.y < 346.1, `${deg} ${out.x},${out.y}`).toBe(true);
+    // 本来就看得见的不动
+    if (!(at.x > box.x && at.x < box.x + box.w && at.y > box.y && at.y < box.y + box.h)) expect(out).toBe(at);
+  }
+  // 往右、往右下：停在手套上面一点；往下偏右：挪到手套左边
+  expect(clearOf({ x: 804, y: 300, angle: 0.4 }, keys, 844)).toEqual({ x: 804, y: 188, angle: 0.4 });
+  expect(clearOf({ x: 690, y: 346, angle: 1 }, keys, 844)).toEqual({ x: 637, y: 346, angle: 1 });
+  // 左手模式：键在左边，往右挪
+  const left = keys.map((k) => ({ ...k, x: 844 - k.x - k.w }));
+  expect(clearOf({ x: 154, y: 346, angle: 2 }, left, 844)).toEqual({ x: 207, y: 346, angle: 2 });
+  // 电视上没有手套
+  const tv = { x: 804, y: 300, angle: 0 };
+  expect(clearOf(tv, [], 844)).toBe(tv);
 });
 
 it('keeps the TV following the group and centres arenas', () => {

@@ -3515,7 +3515,7 @@ def t_freeze_online_camera(browser):
     everyone = [host] + guests
     lu.locator(".table-btn").click()
     lu.wait_for_timeout(500)
-    lu.locator(".ts-tv").click(); lu.locator(".cast-phone", has_text=re.compile("我的手机|My phone")).click()
+    lu.locator(".ts-tv", has_text=re.compile("投到电视|Put it on a TV")).click(); lu.locator(".cast-phone", has_text=re.compile("我的手机|My phone")).click()
     ok(until(lambda: any(s["id"] == me(lu) and s.get("watch") for s in room(host)["seats"])), "Lu just watches")
     lu.keyboard.press("Escape")
     lu.wait_for_timeout(400)
