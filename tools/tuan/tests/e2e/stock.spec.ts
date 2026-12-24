@@ -57,7 +57,7 @@ test("sold out: a tap where the + was and it's noted, kept, and the same on its 
   await expect(page.locator(".detail-add")).toBeVisible();
   await expect(ask(page)).toHaveCount(0);
   await page.goto("/tuan/me");
-  await expect(page.locator(".good-cell", { hasText: EGGS })).toContainText("到货了");
+  await expect(page.locator("section[aria-labelledby='me-goods'] li", { hasText: EGGS })).toContainText("到货了");
 });
 
 test("on an iPhone still in Safari it's noted all the same, and how to have the phone ring is a tap away", async ({ browser, request }) => {
