@@ -60,6 +60,8 @@
   overflow-wrap: anywhere;
 }
 .import-destination > p {
+  /* (an account's name is not broken in the middle of a word) */
+  word-break: keep-all;
   flex: 1 1 12rem;
   margin: 0;
   font-weight: 600;
@@ -232,3 +234,10 @@ label.btn {
 .inbox-shortcut { margin: 0; }
 .inbox-steps { display: grid; gap: var(--space-3); margin: 0; padding-inline-start: var(--space-6); line-height: var(--leading); }
 .inbox-steps .inbox-copy { margin-block-start: var(--space-2); }
+
+/* the statement's own words under a line's name: one line of them, to find it on the paper by */
+.preview-line > .line-words {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -45,6 +45,13 @@ export function Rules({ zh, custom, net = false }: { zh: boolean; custom: Return
           ? `想换题库或玩法，${net ? "主人" : ""}随时点灯牌下面的「换题库」${net ? "" : "，或者右上角的 ⋯"}。拍完合照也能换了再来几个。`
           : `For other titles, or another way to play, ${net ? "the host taps" : "tap"} Packs under the sign at any time${net ? "" : ", or the ⋯ at the top"}. You can switch after the photo too, before a few more.`}
       </p>
+      {!net && (
+        <p>
+          {zh
+            ? "点错了人能马上改，没看清就再数一次。有人晚到、先走，或者还没写名字，点右上角 ⋯ 里的「谁来了」，不影响已经颁出去的奖。"
+            : "Tapped the wrong person? Take it back, or count again. Somebody late, leaving early or still without a name? Tap Who's here in the ⋯ at the top. Awards already given stay given."}
+        </p>
+      )}
       <p>
         {zh
           ? `不用颁完也能收场：两个奖中间${net ? "主人" : ""}点「收场」，马上拍大合照。`

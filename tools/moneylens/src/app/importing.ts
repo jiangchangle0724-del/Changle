@@ -72,7 +72,7 @@ export function readFile(bytes: Uint8Array, hints: Hints): Reading {
   }
   if (!hints.kind && read.ok) {
     const table = csvPreview(text) ?? undefined;
-    const kinds = read.statements.map((statement) => kindOfCsv(statement, table));
+    const kinds = read.statements.map((statement) => kindOfCsv(statement, table, read.layout));
     // Re-infer the layout too: changing the kind can reverse signs and printed balances.
     if (kinds.includes("credit")) return ofCsv(text, readStatementFile(bytes, hinted({ ...hints, kind: "credit" })));
     return ofCsv(text, { ...read, statements: read.statements.map((statement, i) => ({ ...statement, account: { ...statement.account, kind: kinds[i]! } })) });
