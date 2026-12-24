@@ -6,9 +6,10 @@ import assert from "node:assert/strict";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 
 const usage = { input_tokens: 90, cache_read_input_tokens: 700, output_tokens: 40 };
-const said = (lines: unknown) => Response.json({ content: [{ type: "tool_use", name: "translate", input: { lines } }], usage });
+const numbered = (lines: unknown) => (Array.isArray(lines) ? lines.map((line, i) => ({ n: i + 1, means: "", line })) : lines);
+const said = (lines: unknown) => Response.json({ content: [{ type: "tool_use", name: "translate", input: { lines: numbered(lines) } }], usage });
 const requests: Request[] = [];
-let respond: () => Promise<Response> = async () => said(["So what. What are you going to do about it", "哈哈"]);
+let respond: () => Promise<Response> = async () => said(["The delivery guy is my ex", "法庭见"]);
 globalThis.fetch = async (input, init) => {
   requests.push(new Request(input, init));
   return respond();
@@ -36,7 +37,7 @@ const env = { DEV_SHOW_CODES: "1", MASTER_EMAIL: "owner@example.test", ANTHROPIC
 const hub = new Hub(ctx as never, env);
 await ready!;
 
-const wish = { lines: [{ ask: "工作群里最怕看到的一句话", text: " 如何呢，又能怎 " }, { ask: "A new name for your Wi-Fi", text: "h h" }] };
+const wish = { lines: [{ ask: "工作群里最怕看到的一句话", text: " 外卖小哥是我前任 " }, { ask: "A new name for your Wi-Fi", text: "See you in court" }] };
 const call = (body: unknown, device = "gloss-test-phone") => hub.call({ method: "POST", path: "/ai/gloss", body, token: "", device, ip: "192.0.2.1" });
 async function gloss(body: unknown = wish, device?: string) {
   const r = await call(body, device);
@@ -51,7 +52,7 @@ console.log("ok   No key, no request.");
 env.ANTHROPIC_API_KEY = "test-only-placeholder";
 const one = wish.lines[0];
 for (const no of [
-  {}, { lines: [] }, { lines: "如何呢" }, { lines: [null] }, { lines: ["如何呢"] }, { lines: [{ ...one, text: "" }] }, { lines: [{ ...one, text: 7 }] },
+  {}, { lines: [] }, { lines: "外卖" }, { lines: [null] }, { lines: ["外卖"] }, { lines: [{ ...one, text: "" }] }, { lines: [{ ...one, text: 7 }] },
   { lines: [{ ...one, text: "长".repeat(GLOSS.line + 1) }] }, { lines: [{ ...one, ask: "长".repeat(GLOSS.ask + 1) }] }, { lines: [{ text: "没有题目" }] },
   { lines: [{ ...one, text: "666" }] }, { lines: Array(GLOSS.many + 1).fill(one) },
 ]) assert.equal((await call(no)).status, 400, JSON.stringify(no));
@@ -59,19 +60,22 @@ assert.equal(requests.length, 0);
 console.log("ok   A request that isn't one is turned away before it costs anything.");
 
 const rows = (table: string) => db.prepare(`SELECT * FROM ${table}`).all().map((r) => ({ ...r })) as Record<string, string | number>[];
-assert.deepEqual(await gloss(), { lines: ["So what. What are you going to do about it", "哈哈"] });
+assert.deepEqual(await gloss(), { lines: ["The delivery guy is my ex", "法庭见"] });
 assert.equal(rows("uses").length, 0);
 console.log("ok   Anybody's phone may ask, signed in or not, and it is nobody's use of the members' AI.");
 
 const sent = JSON.parse(await requests[0].clone().text()) as { model: string; max_tokens: number; system: { text: string }[]; messages: { content: string }[]; tool_choice: { name: string } };
-assert.deepEqual(JSON.parse(sent.messages[0].content), { answers: [{ ask: "工作群里最怕看到的一句话", text: "如何呢，又能怎", to: "en" }, { ask: "A new name for your Wi-Fi", text: "h h", to: "zh" }] });
+assert.deepEqual(JSON.parse(sent.messages[0].content), {
+  answers: [{ n: 1, prompt: "工作群里最怕看到的一句话", answer: "外卖小哥是我前任", into: "English" }, { n: 2, prompt: "A new name for your Wi-Fi", answer: "See you in court", into: "Simplified Chinese" }],
+});
 assert.equal(sent.tool_choice.name, "translate");
-assert.ok(!sent.system[0].text.includes("如何呢"), "what people wrote stays out of the instructions");
-assert.ok(sent.max_tokens < 2000);
+assert.ok(!sent.system[0].text.includes("外卖小哥"), "what people wrote stays out of the instructions");
+assert.ok(sent.max_tokens < 2500);
 console.log("ok   Each line comes back in its place, in the other language; what people wrote goes only in the message.");
 
 const read = (lines: unknown, ...asked: [text: string, to: "zh" | "en"][]) => checkedGloss({ content: [{ type: "tool_use", name: "translate", input: { lines } }] } as never, asked.map(([text, to]) => ({ text, to })));
-const back = (line: unknown, text = "快报警", to: "zh" | "en" = "en") => read([line], [text, to])?.[0];
+const line = (n: number, l: unknown) => ({ n, means: "", line: l });
+const back = (line: unknown, text = "快报警", to: "zh" | "en" = "en") => read([{ n: 1, means: "", line }], [text, to])?.[0];
 assert.equal(back("Call the police"), "Call the police");
 assert.equal(back(' "Call the police" '), "Call the police", "not in quotes");
 assert.equal(back("“Call the police”"), "Call the police");
@@ -87,15 +91,21 @@ assert.equal(back("Call the police!", "Call the police", "zh"), "");
 assert.equal(back("Ring the cops", "Call the police", "zh"), "");
 assert.equal(back("666", "厉害"), "666", "nothing in letters is nobody's language");
 assert.equal(back(""), "", "it would rather not");
-assert.equal(back(null), "");
+assert.equal(back(null), undefined, "none came at all");
 assert.equal(back("x".repeat(GLOSS.out + 1)), "", "an essay is no line");
-assert.deepEqual(read(["Call the police", 3, "哈哈"], ["快报警", "en"], ["加钱", "en"], ["haha", "zh"]), ["Call the police", "", "哈哈"], "one that won't do leaves the others");
-assert.equal(read(["Call the police"], ["快报警", "en"], ["加钱", "en"]), null, "one too few: whose is whose?");
+// the prompt comes along now and then (seen on the first evening): the answer is what stands after the arrow
+assert.equal(back("Boss says we're one big family, you reply → So how do we split the inheritance", "那遗产怎么分"), "So how do we split the inheritance");
+assert.equal(back("今年最差的一天 → 明天", "tomorrow", "zh"), "明天");
+assert.equal(back("Home → bar → home", "家→酒吧→家"), "Home → bar → home", "an arrow of its own stays");
+assert.equal(back("The one line that you are the most afraid to see in the work group chat: are you there?", "在吗"), "", "and without one it is too long to be the answer");
+assert.equal(back("Asking for a friend: how long can a houseplant live on nothing but red wine", "帮朋友问一下，绿萝只喝红酒能活多久"), "Asking for a friend: how long can a houseplant live on nothing but red wine", "a long answer may take as long");
+assert.deepEqual(read([line(3, "哈哈"), line(1, "Call the police"), line(2, 7), null, "x"], ["快报警", "en"], ["加钱", "en"], ["haha", "zh"], ["在吗", "en"]), ["Call the police", null, "哈哈", null], "each by its number; one that didn't come is asked for again");
+assert.equal(read([], ["快报警", "en"]), null);
 assert.equal(read("Call the police", ["快报警", "en"]), null);
 assert.equal(checkedGloss({} as never, [{ text: "快报警", to: "en" }]), null);
-console.log("ok   A line that says nothing new to anybody is left out; a list that doesn't match is no answer.");
+console.log("ok   A line that says nothing new to anybody is left out, and so is one that brings the prompt along.");
 
-respond = async () => said(["only one"]);
+respond = async () => said([]);
 assert.deepEqual(await gloss(), { off: "error" });
 respond = async () => new Response("no", { status: 500 });
 assert.deepEqual(await gloss(), { off: "error" });
