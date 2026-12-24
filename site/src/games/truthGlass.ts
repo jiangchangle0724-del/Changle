@@ -18,9 +18,8 @@ import { prop, TABLE_LIP } from "../ui/props";
 
 /** half the canvas, in plate radii: the plate, its glow and the light that leaves the mouth */
 export const GLASS_REACH = 1.3;
-/** where the cork's tip is, in table radii from the middle, and the foot on the other side */
+/** where the cork's tip is, in table radii from the middle */
 export const GLASS_MOUTH = 0.868;
-export const GLASS_FOOT = -0.8;
 
 /** the sprite's box round the bottle: along the axis from MID - LONG to MID + LONG, across ±WIDE */
 const MID = 0.03;
@@ -494,23 +493,52 @@ export class TruthGlass {
   }
 }
 
-let top: Promise<HTMLCanvasElement> | null = null;
-/** The table from above, put together once: the lacquer in its gold lip, and the inlay on it (plain lacquer if the pictures don't arrive). */
-export function tableTop(): Promise<HTMLCanvasElement> {
-  const load = (src: string) =>
-    new Promise<HTMLImageElement>((ok, no) => {
-      const img = new Image();
-      img.onload = () => ok(img);
-      img.onerror = no;
-      img.src = src;
-    });
-  const side = 1024;
+/** A picture to paint with. An iPhone with its hands full says one has come, and paints nothing of it yet: it is unpacked first. */
+export const pictureOf = (src: string) =>
+  new Promise<HTMLImageElement>((ok, no) => {
+    const img = new Image();
+    const there = () => ok(img);
+    img.onload = () => (img.decode ? void img.decode().then(there, there) : there());
+    img.onerror = no;
+    img.src = src;
+  });
+
+const TOP_SIDE = 1024;
+/** Plain lacquer in its lip: what the bottle lies on while the table's pictures are still on their way (or never come). */
+export function plainTop(): HTMLCanvasElement {
   const c = document.createElement("canvas");
-  top ??= Promise.all([load(prop("table")), load(`${ART}/table/inlay.svg`)]).then(
-    ([base, inlay]) => {
+  c.width = c.height = TOP_SIDE;
+  const x = c.getContext("2d");
+  if (x) {
+    x.fillStyle = "#1c1046";
+    x.strokeStyle = "#c98a3a";
+    x.lineWidth = 26;
+    x.beginPath();
+    x.arc(TOP_SIDE / 2, TOP_SIDE / 2, (TOP_SIDE / 2) * TABLE_LIP - 13, 0, 7);
+    x.fill();
+    x.stroke();
+  }
+  return c;
+}
+
+let top: Promise<HTMLCanvasElement> | null = null;
+/** The table from above, put together once: the lacquer in its gold lip, and the inlay on it. */
+export function tableTop(): Promise<HTMLCanvasElement> {
+  if (top) return top;
+  const side = TOP_SIDE;
+  top = Promise.all([pictureOf(prop("table")), pictureOf(`${ART}/table/inlay.svg`)]).then(
+    async ([base, inlay]) => {
+      const c = document.createElement("canvas");
       c.width = c.height = side;
       const x = c.getContext("2d");
-      x?.drawImage(base, 0, 0, side, side);
+      // (painted, then looked at: with no lacquer in it the neon floods the whole table, as an iPhone had it on 2026-12-24)
+      const painted = () => !x || (x.drawImage(base, 0, 0, side, side), x.getImageData(side / 2, side / 2, 1, 1).data[3] > 200);
+      let there = painted();
+      for (let k = 0; !there && k < 15; k++) {
+        await new Promise((r) => setTimeout(r, 100));
+        there = painted();
+      }
+      if (!there) x?.drawImage(plainTop(), 0, 0);
       // (the inlay is drawn to the lacquer's edge, just inside the lip)
       const gold = side * TABLE_LIP * (1.42 / 1.475);
       x?.drawImage(inlay, (side - gold) / 2, (side - gold) / 2, gold, gold);
@@ -518,18 +546,7 @@ export function tableTop(): Promise<HTMLCanvasElement> {
     },
     () => {
       top = null;
-      c.width = c.height = side;
-      const x = c.getContext("2d");
-      if (x) {
-        x.fillStyle = "#1c1046";
-        x.strokeStyle = "#c98a3a";
-        x.lineWidth = 26;
-        x.beginPath();
-        x.arc(side / 2, side / 2, (side / 2) * TABLE_LIP - 13, 0, 7);
-        x.fill();
-        x.stroke();
-      }
-      return c;
+      return plainTop();
     },
   );
   return top;
@@ -628,15 +645,6 @@ function putOn(x: CanvasRenderingContext2D, feast: Season, ink: string) {
   x.lineJoin = "round";
   HATS[feast](x);
   x.restore();
-}
-/** The hat by itself, the upper third of a label, for the picture of the bottle (TruthBottle.tsx). */
-export function hatPicture(feast: Season): string {
-  const c = document.createElement("canvas");
-  c.width = 256;
-  c.height = 110;
-  const x = c.getContext("2d");
-  if (x) putOn(x, feast, getComputedStyle(document.documentElement).getPropertyValue("--night"));
-  return c.toDataURL();
 }
 
 /** The label, as on the home page's bottle: two bands and a star, which here has a face, and the proof. */

@@ -49,7 +49,9 @@
 - `site/scripts/tune_quiz_check.py`（开浏览器真玩：`solo` `people` `race` `iphone` `online` `buzz` `stress` `levels` `snap` `specials` `challenge` `daily` `own` `ours` `offline`，看报错和内存；`ENGINE=webkit` 换成 WebKit，也就是 iPhone 的内核）
 - `site/scripts/party_test.py`、`watch_test.py`、`watch_players_check.py` 里猜歌名的那几段
 - `site/scripts/live_tune_check.py`（上线后在 changle.ca 上走一遍）
-- 真手指：PR 正文写一行 `ios-touch: tune`，贴标签 `ios-touch`，苹果自己的 iPhone 模拟器里用苹果的驱动真点、真出声地玩两张唱片，听得到歌才算过（`site/scripts/ios_touch.mjs`，这个游戏的步骤在 `site/scripts/ios_touch/tune.mjs`）。先在 Linux 上用 WebKit 试一遍：`PLAYWRIGHT=<playwright 的位置> node scripts/ios_touch.mjs tune`。已经上线的也能跑，不用 PR：`gh workflow run ios-touch.yml -f only=tune`（GitHub 的 Mac 常常排不到，深夜最容易）
+- 真手指：PR 正文写一行 `ios-touch: tune mixtape`（两张普通唱片；一人一首），贴标签 `ios-touch`，苹果自己的 iPhone 模拟器里真点、真出声地玩一遍，听得到歌才算过。已经上线的也能跑，不用 PR：`gh workflow run ios-touch.yml -f only=mixtape`；`-f mac=xcode-27`（PR 里写一行 `ios-mac: xcode-27`）是另一种 Mac，iOS 27，自己排一队，慢得多。先在 Linux 上走一遍，同一套手指，用 WebKit 当手机：`HAND=finger PLAYWRIGHT=<playwright 的位置> node scripts/ios_touch.mjs mixtape`。
+  - 工具是 `site/scripts/ios_touch.mjs` 加 `ios_hand.mjs`，每个游戏的步骤在 `site/scripts/ios_touch/<游戏>.mjs`。2026-12-24 起按屏幕的是苹果自己的测试手指（`ios_touch/finger/`），网页自己告诉它按哪里；以前用 Safari 的驱动，在 GitHub 的 Mac 上十次有九次连不上（`HAND=driver` 能换回去）。
+  - 手指按下去以后，网页说它收到了什么：抬得太慢的一下会被 iPhone 当成长按，那不算点，再按一次，日志里写着 `no tap on …`；按偏了（键盘把页面顶上去以后，iPhone 自己报的位置是错的）会重新摸一遍位置再按；哪一条没过，日志里跟着写最后三下按到了什么。图是手指拍的（几秒一张，`simctl` 要三四分钟）。录像默认不拍，`FILM=1` 才拍，拍了整台 Mac 就慢下来。`PATIENCE` 是所有等待乘几倍。
 
 ## 定过的事
 

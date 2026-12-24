@@ -18,8 +18,8 @@ export const THREE: { name: Record<Lang, string>; c: number; hat: Hat }[] = [
 ];
 const MOODS = ["idle", "wave", "idle"] as const;
 
-/** `note`: whose words these are; a line of its own, there or not */
-export function SoloHello({ lang, note }: { lang: Lang; note: string }) {
+/** `note`: whose words these are; a line of its own, there or not. `dare`: it is a friend's score, to beat */
+export function SoloHello({ lang, note, dare }: { lang: Lang; note: string; dare?: boolean }) {
   return (
     <div className="solo-hello">
       <div className="solo-bench side-picture" aria-hidden="true">
@@ -35,7 +35,7 @@ export function SoloHello({ lang, note }: { lang: Lang; note: string }) {
       <div>
         <h2 className="sf-title">{S.soloTitle[lang]}</h2>
         <p className="sf-lead">{S.soloLead[lang]}</p>
-        <p className="sf-note">{note || "\u00a0"}</p>
+        <p className={dare ? "sf-note is-dare" : "sf-note"}>{note || "\u00a0"}</p>
       </div>
     </div>
   );

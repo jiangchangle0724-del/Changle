@@ -14,6 +14,7 @@ import { CROWN, drawMood, type Moods } from "../online/table/moods";
 import type { Season } from "../shared/season";
 import { bodyOf, capOf, FACE, hatArt, ROUND, toyRise, wornBy, type Wear } from "./TruthDumpling";
 import { paintGarland } from "./TruthFest";
+import { pictureOf } from "./truthGlass";
 import { breakLines, fitLines, marked, phrasesOf } from "./truthRules";
 
 export type Photo = CanvasImageSource & { width: number; height: number };
@@ -93,14 +94,7 @@ function sheer(color: string, a: number) {
   return `rgba(${[0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16) || 0).join(", ")}, ${a})`;
 }
 
-const load = (src: string | undefined) =>
-  new Promise<HTMLImageElement | null>((done) => {
-    if (!src) return done(null);
-    const im = new Image();
-    im.onload = () => done(im);
-    im.onerror = () => done(null);
-    im.src = src;
-  });
+const load = async (src: string | undefined) => (src ? pictureOf(src).catch(() => null) : null);
 
 const round = (c: Pen, { x, y, w, h, r }: Box) => {
   c.beginPath();

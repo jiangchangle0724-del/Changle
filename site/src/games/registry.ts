@@ -111,6 +111,7 @@ export const GAMES: GameMeta[] = [
     minutes: 10,
     drinking: true,
     ready: true,
+    upright: true,
   },
 
   {

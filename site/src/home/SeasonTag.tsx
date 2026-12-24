@@ -13,7 +13,8 @@ export function SeasonTag() {
   const zh = lang === "zh";
   const now = nyeNow();
   const season = homeSeason(now);
-  if (festive())
+  // (the site wears its Christmas skin to the 29th, but the greeting is for Christmas itself: after Boxing Day it's on to New Year's Eve)
+  if (festive() && daysTo("nye", now) > 5)
     return (
       <Suspense fallback={null}>
         <Carols />

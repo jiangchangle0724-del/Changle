@@ -34,14 +34,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0e0c22" />
     <!--
-      Christmas, December 17 to Boxing Day by the date in B.C. (the days of src/shared/season.ts): the site puts its
+      Christmas, December 17 to the 29th by the date in B.C. (skinOf in src/shared/season.ts): the site puts its
       skin on (src/styles/xmas.css) before anything is painted. ?skin=xmas shows it any day, ?skin=none none.
     -->
     <script>
       (function () {
         var asked = /[?&]skin=(\w+)/.exec(location.search), now = /^(127\.|localhost)/.test(location.hostname) && /[?&]now=([^&]+)/.exec(location.search);
         var here = new Date((now ? Date.parse(decodeURIComponent(now[1])) : Date.now()) - 252e5), day = (here.getUTCMonth() + 1) * 100 + here.getUTCDate();
-        if (asked ? asked[1] !== "xmas" : day < 1217 || day > 1226) return;
+        if (asked ? asked[1] !== "xmas" : day < 1217 || day > 1229) return;
         document.documentElement.dataset.skin = "xmas";
         var bar = document.querySelector("meta[name=theme-color]");
         if (bar.content === "#0e0c22") bar.content = "#071713";

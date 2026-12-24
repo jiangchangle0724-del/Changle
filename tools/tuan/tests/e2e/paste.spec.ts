@@ -202,7 +202,7 @@ test("先试试: on the 开店 page a pasted list is a shop to look at, before a
   const made = page.locator(".try-shop");
   await expect(made).toHaveAttribute("aria-label", "周末小厨房的样子，4 样商品");
   await expect(made.locator(".try-good")).toHaveCount(4);
-  await expect(made.locator(".try-good").nth(2)).toContainText("红烧狮子头$16 / 份$20");
+  await expect(made.locator(".try-good").nth(2)).toContainText("红烧狮子头$16 / 份 · 4 个$20");
   await expect(made.locator(".try-good").nth(3)).toContainText("$36 起");
   await fits(page, "the shop it would make");
   await page.locator(".try-made .btn-primary").click();

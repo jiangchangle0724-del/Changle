@@ -78,9 +78,6 @@
   line-height: var(--leading-tight);
   overflow-wrap: anywhere;
 }
-.sort-what:focus {
-  outline: none;
-}
 .sort-words {
   color: var(--color-text-2);
   font-size: var(--text-sm);
@@ -169,10 +166,6 @@
   display: grid;
   justify-items: start;
   gap: var(--space-3);
-}
-.sort-done .sub:focus,
-.sort-rule .sub:focus {
-  outline: none;
 }
 /* from one line to the next: this card leaves to the left, the next comes in from the right */
 html.moving-sort::view-transition-old(sort-card) {

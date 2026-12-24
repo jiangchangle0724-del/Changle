@@ -2,6 +2,7 @@ import { Check, Plus, Search, Shuffle, X } from "lucide-react";
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import type { OurTheme } from "../../data/ourThemes";
 import { REC, sleeveArt } from "../../data/records";
+import { reduced } from "../../lib/motion";
 import { shuffle } from "../../lib/random";
 import { haptic, sfx } from "../../lib/sfx";
 import { artUrl } from "../../shared/songs";
@@ -43,9 +44,13 @@ export function Picker({ ask, theme, taken = [], onPut, Act, other }: Props) {
   const [finder, setFinder] = useState<Finder | null>(null);
   const [lost, setLost] = useState(false);
   const [q, setQ] = useState("");
+  /** a Chinese keyboard is still spelling: these letters aren't what they'll ask for, and Apple isn't troubled with them */
+  const [spelling, setSpelling] = useState(false);
   const [seeds, setSeeds] = useState<Found[]>([]);
   const [page, setPage] = useState(0);
   const [chosen, setChosen] = useState<Found | null>(null);
+  /** they've been at the field, with a keyboard over half the screen: the page is held where that put it (.pk.is-up) */
+  const [up, setUp] = useState(false);
   const field = useRef<HTMLInputElement>(null);
   const top = useRef<HTMLDivElement>(null);
 
@@ -87,8 +92,8 @@ export function Picker({ ask, theme, taken = [], onPut, Act, other }: Props) {
   const askRef = useRef(askNow);
   askRef.current = askNow;
   // (found by its first letters, or by that very title: Apple isn't troubled for more unless they ask)
-  const letters = zh && hits.length > 0 && /^[a-z]{2,6}$/i.test(typed);
-  const few = typed.length > 1 && hits.length < FEW && !letters && !hits.some((h) => h.known && fold(h.t) === fold(typed)) && (!!finder || lost);
+  const letters = zh && hits.length > 0 && /^(?:[a-z]{2,6}|[a-z](?:\s+[a-z])+)$/i.test(typed);
+  const few = !spelling && typed.length > 1 && hits.length < FEW && !letters && !hits.some((h) => h.known && fold(h.t) === fold(typed)) && (!!finder || lost);
   useEffect(() => {
     if (!few) return;
     const id = window.setTimeout(() => askRef.current(typed), STILL_MS);
@@ -110,6 +115,7 @@ export function Picker({ ask, theme, taken = [], onPut, Act, other }: Props) {
     sfx.tick(0.9);
     haptic(10);
     setChosen(f);
+    setUp(false);
     top.current?.closest(".game-body, .net-body")?.scrollIntoView({ block: "start" });
   };
   const shown = seeds.slice(page * SEEDS, page * SEEDS + SEEDS);
@@ -142,7 +148,7 @@ export function Picker({ ask, theme, taken = [], onPut, Act, other }: Props) {
       </div>
     );
   return (
-    <div className="pk" ref={top}>
+    <div className={`pk ${up ? "is-up" : ""}`} ref={top}>
       <div className="pk-top">
         <p className="pk-ask">{ask}</p>
         <div className="field pk-field">
@@ -152,12 +158,17 @@ export function Picker({ ask, theme, taken = [], onPut, Act, other }: Props) {
             type="search"
             inputMode="search"
             value={q}
-            onChange={(e) => setQ(e.target.value.slice(0, 80))}
-            onFocus={(e) => {
-              // (the keyboard takes half the screen: the field goes to the top, and what it finds has the rest)
-              const el = e.currentTarget;
-              if (matchMedia("(orientation: landscape) and (max-height: 520px)").matches) return;
-              window.setTimeout(() => el.isConnected && el.closest(".pk-field")?.scrollIntoView({ block: "start", behavior: "smooth" }), 280);
+            onChange={(e) => {
+              setQ(e.target.value.slice(0, 80));
+              setSpelling((e.nativeEvent as InputEvent).isComposing === true);
+            }}
+            onCompositionEnd={() => setSpelling(false)}
+            onBlur={() => setSpelling(false)}
+            onFocus={() => {
+              // (a phone's keyboard takes half the screen: what it has to be and the field go to the top, what it finds has the rest)
+              if (!matchMedia("(pointer: coarse)").matches || matchMedia("(orientation: landscape) and (max-height: 520px)").matches) return;
+              setUp(true);
+              window.setTimeout(() => top.current?.querySelector(".pk-ask")?.scrollIntoView({ block: "start", behavior: reduced() ? "auto" : "smooth" }), 280);
             }}
             onKeyDown={(e) => {
               if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
@@ -205,7 +216,7 @@ export function Picker({ ask, theme, taken = [], onPut, Act, other }: Props) {
           </>
         ) : (
           <>
-            {hits.length > 0 && <ul className="pk-list">{hits.map(row)}</ul>}
+            {hits.length > 0 && <ul className="pk-list is-typed">{hits.map(row)}</ul>}
             {more.length > 0 && (
               <>
                 <div className="pk-head">
@@ -217,7 +228,8 @@ export function Picker({ ask, theme, taken = [], onPut, Act, other }: Props) {
             {waiting && <p className="pk-say" role="status">{zh ? "去 Apple Music 找…" : "Asking Apple Music…"}</p>}
             {refused && <p className="pk-say" role="status">{zh ? "Apple 这会儿忙不过来，等几秒再找一次" : "Apple is busy. Try again in a few seconds"}</p>}
             {askedIt && !more.length && !hits.length && <p className="pk-say" role="status">{zh ? "没找到。换个写法，或者只写歌名" : "Not found. Try the title alone"}</p>}
-            {!waiting && !askedIt && typed.length > 1 && (finder || lost) && !letters && (
+            {spelling && !hits.length && !more.length && <p className="pk-say">{zh ? "选好字，马上就找" : "Pick the word, and we'll look"}</p>}
+            {!waiting && !askedIt && !spelling && typed.length > 1 && (finder || lost) && !letters && (
               <button type="button" className="pk-apple" onClick={() => askNow(typed)}>
                 <Search size={17} aria-hidden="true" />
                 <span>{zh ? `去 Apple Music 找「${typed}」` : `Look on Apple Music for “${typed}”`}</span>

@@ -1,6 +1,6 @@
 /*
  * 圣诞夜: the Christmas skin (Steve, 2026-12-24: 「能不能做一套圣诞节的皮肤和配套的音乐」).
- * index.html puts data-skin="xmas" on the page from December 17 to Boxing Day, B.C. time (shared/season.ts has the
+ * index.html puts data-skin="xmas" on the page from December 17 to the 29th, B.C. time (shared/season.ts, skinOf, has the
  * same days), before anything is painted; the rest of the year none of this applies and none of its pictures load.
  * They are drawn by scripts/art/xmas.py (docs/ART.md). The music is lib/carols.ts.
  *

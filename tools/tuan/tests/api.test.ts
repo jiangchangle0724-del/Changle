@@ -3464,6 +3464,16 @@ describe("the pages", () => {
     }
   });
 
+  it("says in the page itself that one turns into the next (before its stylesheet has come), the one style its headers let in", async () => {
+    for (const path of ["/tuan/", "/tuan/my", "/tuan/sell"]) {
+      const { html, headers } = await open(path);
+      const styles = [...html.matchAll(/<style>([^<]*)<\/style>/g)].map((one) => one[1]);
+      expect(styles).toEqual(["@view-transition{navigation:auto}"]);
+      const hash = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(styles[0])))));
+      expect(/style-src ([^;]+)/.exec(headers.get("content-security-policy") ?? "")?.[1]).toBe(`'self' 'sha256-${hash}'`);
+    }
+  });
+
   it("holds the first frame of a page the phone says it has, and of no other (翻页不闪白, T107)", async () => {
     const at = await start();
     const held = (html: string) => [...html.matchAll(/<script type="module"[^>]*>/g)].map((one) => one[0].includes('blocking="render"'));
@@ -3548,6 +3558,23 @@ describe("the pages", () => {
     expect(hidden.html).not.toContain('rel="canonical"');
     expect(hidden.html).not.toContain("application/ld+json");
     expect(await map()).not.toContain(at.slug);
+  });
+
+  it("示例店 aren't for search engines, made up as they are, and a link to one says what it is", async () => {
+    const at = await start({}, true);
+    const { data: kept } = await post<{ id: string }>(`/my/shops/${at.slug}/store`, undefined, { session: SESSION.leader });
+    const saved = await post<MyOfferDoc>(`/my/offers/${kept.id}/doc`, { ...offerDoc(Date.now() + DAY), title: "米铺", open: true }, { session: SESSION.leader });
+    expect(said(saved)).toBe("ok");
+    const pages = [`/tuan/s/${at.slug}`, `/tuan/t/${kept.id}/${saved.data.items[0].id}`, `/tuan/t/${at.id}`];
+    for (const page of pages) {
+      const { headers, html } = await open(page);
+      expect([page, headers.get("x-robots-tag")]).toEqual([page, "noindex, nofollow"]);
+      expect(html).not.toContain("application/ld+json");
+      expect(titleOf(html)).toContain("（示例店 Example shop） · 温村好物 Van Finds");
+    }
+    const map = await (await worker.fetch(new Request("https://changle.ca/tuan/sitemap.xml"), env)).text();
+    expect(map).not.toContain(at.slug);
+    expect(map).not.toContain(kept.id);
   });
 
   it("开店: a page search engines may list, with its title, its line and a picture for a link sent on; on their list too", async () => {

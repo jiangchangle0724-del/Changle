@@ -1665,6 +1665,15 @@ button.arena-option:active {
   transform: translateX(100dvw) rotate(90deg);
   transform-origin: 0 0;
 }
+/* (behind a sheet, the veil lies the way the page does, turned back: Chrome blurs only the half of what's behind an
+   element that is turned, and an Android phone's menu had a sharp edge down the middle of the picture) */
+:root.is-turned .room-play .sheet-scrim {
+  inset: 0 auto auto 0;
+  width: 100dvw;
+  height: 100dvh;
+  transform: translateY(100dvw) rotate(-90deg);
+  transform-origin: 0 0;
+}
 .room-play {
   position: fixed;
   inset: 0;
