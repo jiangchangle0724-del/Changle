@@ -46,9 +46,8 @@ export class Teacher {
   private reach: Reach | null = null;
   private stuck: Stuck | null = null;
   private clock = 0;
-  /** 这一处看过几遍、放的哪一段。 */
+  /** 这一处看过几遍。 */
   private seen = 0;
-  private was: readonly [number, number] | null = null;
 
   constructor(private readonly load: (id: string) => Promise<LessonFile | null> = loadLesson) {}
 
@@ -58,7 +57,6 @@ export class Teacher {
     this.tape = this.reach = this.stuck = null;
     this.prints = [];
     this.seen = this.clock = 0;
-    this.was = null;
     this.called = false;
     this.level = level;
     if (!level) return;
@@ -97,7 +95,6 @@ export class Teacher {
     if (!this.stuck.step(gone)) return false;
     const watched = this.seen > 0;
     this.seen = 0;
-    this.was = null;
     return watched;
   }
   /** 摔了一次。 */
@@ -106,19 +103,27 @@ export class Teacher {
     this.stuck?.fell();
   }
 
-  /** 叫他出来：从你跟到的地方放一段；叫不出来是 null。 */
-  call(me: Pt, cp: number, world: World): Lesson | null {
+  /** 叫他出来：从你跟到的地方放一段；叫不出来是 null。me：你在哪，正摔着的时候不算数，给 null。 */
+  call(me: Pt | null, cp: number, world: World): Lesson | null {
     if (!this.can || !this.tape || !this.reach || !this.level) return null;
-    this.reach.step(me, cp, world, 0);
-    const clip = clipAt(this.tape, this.reach.settle(me, world));
+    if (me) {
+      this.reach.step(me, cp, world, 0);
+      this.reach.settle(me, world);
+    }
+    const clip = clipAt(this.tape, this.reach.at);
     if (!clip) return null;
-    this.seen = this.was && this.was[0] === clip[0] && this.was[1] === clip[1] ? this.seen + 1 : 1;
-    this.was = clip;
+    const slow = clip[1] - clip[0] > 160 ? SLOW_LONG : SLOW;
+    this.lesson = new Lesson(this.tape, this.level, clip, this.seen ? slow : 1);
+    this.seen++;
     this.called = true;
     this.prints = [];
     this.marks = printsOf(this.tape, this.level, clip);
-    this.lesson = new Lesson(this.tape, this.level, clip, this.seen > 1 ? (clip[1] - clip[0] > 160 ? SLOW_LONG : SLOW) : 1);
     return this.lesson;
+  }
+  /** 你过不去的是哪一处（最远跟到的那一张）；没有示范是 null。 */
+  get spot(): Pt | null {
+    const i = this.reach?.at ?? -1;
+    return this.tape && i >= 0 ? { x: this.tape.x[i] as number, y: this.tape.y[i] as number } : null;
   }
   /** 他正做着：抓到哪一处，哪一处印上（画的比录的晚一张）。 */
   stamp(): void {

@@ -225,8 +225,9 @@ export function clipAt(tape: Tape, at: number): [from: number, to: number] | nul
   return [from, to];
 }
 
-/** 一动不动站着等台子的那几秒：快进着放。 */
+/** 两秒以上手底下一点没变的（站着等台子、挂在缆车上、在太空里飘）：快进着放。站着不动的更快。 */
 const FAST = 5;
+const FAST_MOVING = 3;
 /** 开头：镜头飞过去要一会儿，他站着等；结尾：站稳了让人看清楚。 */
 const HOLD_IN = 0.75;
 const HOLD_OUT = 0.55;
@@ -237,7 +238,7 @@ export class Lesson {
   private shown: number;
   private lead = HOLD_IN;
   private tail = HOLD_OUT;
-  private readonly idle: [number, number][];
+  private readonly dull: { from: number; to: number; rate: number }[] = [];
 
   /** rate：放多快（再看一遍放慢一点）；level 就是正在玩的这一局摆好的那一份，画面不用重摆。 */
   constructor(
@@ -250,18 +251,26 @@ export class Lesson {
     this.view = new RemoteSim(() => level, level);
     this.view.layoutFor = 1;
     this.at = this.shown = from;
-    // 站着、挂着一动不动两秒以上的那几截；头尾各留半秒多照常放，看得出他停下来、动身
-    this.idle = tape.rest.flatMap(([a, b]): [number, number][] => {
-      const [p, q] = [Math.max(a, from), Math.min(b, to)];
-      const still = q - p > 2 * HZ && Math.hypot((tape.x[p] as number) - (tape.x[q] as number), (tape.y[p] as number) - (tape.y[q] as number)) < 50;
-      return still ? [[p + 10, q - 14]] : [];
-    });
+    const same = (a: number, b: number): boolean => {
+      const [p, q] = [tape.fingers(a), tape.fingers(b)];
+      return p.l === q.l && p.r === q.r && Math.hypot(p.ax - q.ax, p.ay - q.ay) < 0.25;
+    };
+    // 头尾各留半秒多照常放，看得出他停下来、动身
+    for (let a = from, b = from; b <= to; b++) {
+      if (b < to && same(a, b + 1)) continue;
+      const moved = Math.hypot((tape.x[a] as number) - (tape.x[b] as number), (tape.y[a] as number) - (tape.y[b] as number));
+      if (b - a > 2 * HZ) this.dull.push({ from: a + 12, to: b - 14, rate: moved < 50 ? FAST : FAST_MOVING });
+      a = b + 1;
+    }
     this.view.apply(tape.snap(from), this.clock(from));
   }
 
   /** 正在快进。 */
   get fast(): boolean {
-    return this.lead <= 0 && this.idle.some(([a, b]) => this.at >= a && this.at < b);
+    return this.lead <= 0 && !!this.skim;
+  }
+  private get skim(): number | undefined {
+    return this.dull.find((d) => this.at >= d.from && this.at < d.to)?.rate;
   }
   get done(): boolean {
     return this.at >= this.clip[1] && this.tail <= 0;
@@ -290,7 +299,7 @@ export class Lesson {
       this.tail -= dt;
       return [];
     }
-    this.at = Math.min(this.clip[1], this.at + dt * HZ * (this.fast ? FAST : this.rate));
+    this.at = Math.min(this.clip[1], this.at + dt * HZ * (this.skim ?? this.rate));
     const out = this.tape.events(this.shown, Math.floor(this.at));
     while (this.shown < Math.floor(this.at)) {
       this.shown++;

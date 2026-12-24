@@ -121,6 +121,11 @@ describe('叫陪练', () => {
     // 换个地方再叫：又从平常的快慢放
     walk(t, tape, l.clip[1], l.clip[1] + 20, 0);
     expect(t.call(at(tape, l.clip[1] + 20), 0, {})!.rate).toBe(1);
+    t.end();
+    // 正摔着：身子在底下，照最远到过的地方放
+    const again = t.call(null, 0, {})!;
+    t.end();
+    expect(again.clip[0]).toBeGreaterThan(100);
   });
   test('没走过去也不会一直贴着：手印过四十几秒自己收', async () => {
     const tape = new Tape((await loadLesson('table-04')) as LessonFile);

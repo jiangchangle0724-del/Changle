@@ -408,7 +408,7 @@ function openMenu(): void {
     },
     ...(phase === 'playing' && alone() ? { restart: () => void resetSim() } : {}),
     ...(phase === 'playing' && localOn() && sim.canBack ? { back: { start: sim.checkpoint < 0, go: () => void sim.back(localIndex()) } } : {}),
-    ...(phase === 'playing' && alone() && !sim.won && teacher.can ? { watch: callTeacher } : {}),
+    ...(phase === 'playing' && alone() && !sim.won && !coach?.open && teacher.can ? { watch: callTeacher } : {}),
     lobby: () => link?.act({ type: 'LOBBY' }),
     ...(localOn()
       ? {
@@ -2585,7 +2585,7 @@ function goChase(): void {
 function callTeacher(): void {
   const p = sim.players[0];
   if (!p || phase !== 'playing' || !alone() || sim.won) return;
-  const l = teacher.call(p.body, sim.checkpoint, sim);
+  const l = teacher.call(p.dead ? null : p.body, sim.checkpoint, sim);
   if (!l) return;
   l.view.rules = sim.rules;
   emotes.close();
@@ -2595,6 +2595,7 @@ function callTeacher(): void {
   stage.setPlayerStyle(0, { name: coachName(), color: COACH_COLOR, look: COACH_LOOK });
   $('banner').className = 'banner';
   lessonUi.open(l.rate < 1);
+  if (teacher.spot) reportStuck(teacher.spot, [], sim.time);
   track('open', whereNow(), 'hangon-coach');
 }
 /** 放完了、点了「我来」、有朋友进来了：回到自己这一局。镜头飞回来的这一下先停着，抓着的手再替他抓一会儿。 */
@@ -3114,7 +3115,8 @@ function frameBody(now: number): void {
       }
       const climber = sim.players[0];
       if (guide && climber && !sim.won) guide.step(DT, sim.time, climber.body, alongOf(sim.level, climber.body, sim.checkpoint));
-      if (climber && !sim.won && teacher.step(DT, climber.body, sim.checkpoint, sim)) {
+      // 正有人手把手教着的时候不算他卡住
+      if (climber && !sim.won && !coach?.open && !warming && teacher.step(DT, climber.body, sim.checkpoint, sim)) {
         banner(tr('过去了！', 'You made it!'));
         sfx.star(1);
         track('fill', whereNow(), 'hangon-coach');

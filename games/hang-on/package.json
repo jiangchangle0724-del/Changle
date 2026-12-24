@@ -24,6 +24,7 @@
     "party-check": "node scripts/party-check.mjs",
     "chase-check": "node scripts/chase-check.mjs",
     "daily-check": "node scripts/daily-check.mjs",
+    "lesson-check": "node scripts/lesson-check.mjs",
     "safari-check": "node scripts/safari-check.mjs",
     "perf": "node scripts/perf.mjs",
     "reports": "node scripts/reports.mjs",
