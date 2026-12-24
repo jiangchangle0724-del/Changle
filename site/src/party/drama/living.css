@@ -86,9 +86,9 @@
   --edge: radial-gradient(120% 96% at 50% 38%, transparent 52%, rgb(28 7 4 / 0.7));
 }
 .dm-look[data-light="dim"] {
-  --wash: linear-gradient(rgb(12 8 26 / 0.42), rgb(8 5 18 / 0.5));
-  --lamp: radial-gradient(30% 52% at 50% -2%, rgb(255 206 142 / 0.34), transparent 74%);
-  --edge: radial-gradient(100% 88% at 50% 42%, transparent 38%, rgb(5 3 12 / 0.76));
+  --wash: linear-gradient(rgb(20 14 40 / 0.24), rgb(12 7 26 / 0.32));
+  --lamp: radial-gradient(38% 62% at 50% -2%, rgb(255 206 142 / 0.36), transparent 74%);
+  --edge: radial-gradient(104% 92% at 50% 42%, transparent 40%, rgb(5 3 12 / 0.72));
 }
 .dm-look[data-light="candle"] {
   --wash: linear-gradient(rgb(24 8 8 / 0.5), rgb(34 10 2 / 0.46));
@@ -96,7 +96,7 @@
   --edge: radial-gradient(92% 90% at 50% 52%, transparent 34%, rgb(12 3 4 / 0.8));
 }
 .dm-look[data-light="fire"] {
-  --wash: linear-gradient(rgb(22 6 12 / 0.56), rgb(120 30 0 / 0.24));
+  --wash: linear-gradient(rgb(26 8 14 / 0.44), rgb(120 30 0 / 0.24));
   --lamp: radial-gradient(56% 58% at 50% 106%, rgb(255 122 30 / 0.5), transparent 76%), radial-gradient(22% 24% at 50% 98%, rgb(255 214 120 / 0.36), transparent 76%);
   --edge: radial-gradient(110% 94% at 50% 66%, transparent 40%, rgb(12 3 8 / 0.78));
 }
@@ -109,21 +109,21 @@
   --edge: radial-gradient(122% 98% at 50% 38%, transparent 54%, rgb(36 13 0 / 0.68));
 }
 .dm-look[data-light="tense"] {
-  --wash: linear-gradient(rgb(12 6 40 / 0.5), rgb(84 0 20 / 0.42));
-  --lamp: radial-gradient(24% 72% at 50% -8%, rgb(255 226 214 / 0.4), transparent 76%);
-  --edge: radial-gradient(90% 84% at 50% 44%, transparent 34%, rgb(16 0 10 / 0.84));
+  --wash: linear-gradient(rgb(12 6 40 / 0.4), rgb(96 0 24 / 0.36));
+  --lamp: radial-gradient(30% 78% at 50% -8%, rgb(255 226 214 / 0.4), transparent 76%);
+  --edge: radial-gradient(94% 88% at 50% 44%, transparent 38%, rgb(16 0 10 / 0.8));
 }
 .dm-look[data-light="tense"]::after {
   animation: dm-close-in 4.6s ease-in-out infinite alternate;
 }
 .dm-look[data-light="night"] {
-  --wash: linear-gradient(rgb(8 16 72 / 0.56), rgb(6 8 40 / 0.5));
+  --wash: linear-gradient(rgb(12 24 92 / 0.42), rgb(8 12 52 / 0.38));
   --lamp: radial-gradient(38% 54% at 82% -4%, rgb(170 202 255 / 0.4), transparent 74%);
   --edge: radial-gradient(116% 94% at 58% 34%, transparent 44%, rgb(3 5 22 / 0.76));
 }
 .dm-look[data-light="dark"] {
-  --wash: rgb(4 4 16 / 0.6);
-  --lamp: radial-gradient(18% 34% at 50% 40%, rgb(190 206 255 / 0.2), transparent 76%);
+  --wash: rgb(6 8 26 / 0.5);
+  --lamp: radial-gradient(26% 44% at 50% 40%, rgb(190 206 255 / 0.2), transparent 76%);
   --edge: radial-gradient(90% 80% at 50% 50%, transparent 24%, rgb(0 0 6 / 0.78));
 }
 .dm-look[data-light="dusk"] {
@@ -532,9 +532,12 @@
 .dm-backdrop.has-look .dm-backdrop-shade {
   background: linear-gradient(to bottom, transparent 58%, rgb(8 4 18 / 0.62) 100%);
 }
-/* whoever has the line still has the light, and the set is still there to be seen */
+/* whoever has the line still has the light, and the set is still there to be seen (one that's dark already, more so) */
 .dm-backdrop.has-look .dm-cast.has-speaker::before {
-  opacity: 0.44;
+  opacity: 0.42;
+}
+.dm-backdrop:is([data-lit="dim"], [data-lit="dark"], [data-lit="night"], [data-lit="spot"], [data-lit="fire"], [data-lit="candle"], [data-lit="tense"], [data-lit="red"], [data-lit="green"]) .dm-cast.has-speaker::before {
+  opacity: 0.24;
 }
 
 @media (prefers-reduced-motion: reduce) {
