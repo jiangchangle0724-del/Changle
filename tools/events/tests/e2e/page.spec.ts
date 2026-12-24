@@ -19,13 +19,16 @@ test("opens on now: the clock's hour, what's under way first, and the list from 
 });
 
 test("everything fits, on a small phone and a short one, in either language", async ({ browser }) => {
-  for (const [width, height, path] of [[320, 568, "/go/?lang=en"], [360, 560, "/go/?lang=en&day=2026-12-31"], [375, 553, "/go/?lang=zh"], [430, 780, "/go/?lang=zh&day=weekend"]] as const) {
+  for (const [width, height, path] of [[320, 568, "/go/?lang=en"], [360, 560, "/go/?lang=en&day=2026-12-31"], [375, 553, "/go/?lang=zh"], [390, 664, "/go/?lang=zh&day=2026-12-31"], [430, 780, "/go/?lang=zh&day=weekend"]] as const) {
     const page = await phone(browser, path, { viewport: { width, height } });
     const where = `${width}×${height} ${path}`;
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), where).toBeLessThanOrEqual(0);
     const box = async (sel: string) => (await page.locator(sel).first().boundingBox())!;
     const last = await box(".top .lang");
     expect(last.x + last.width, where).toBeLessThanOrEqual(width);
+    // the chosen day inside its bar, a date from the calendar too ("12/31 周四")
+    const [bar, day] = [await box(".when"), await box(".when a[aria-current]")];
+    expect(day.x + day.width, where).toBeLessThanOrEqual(bar.x + bar.width);
     // the whole ticket stands clear of the dock
     const dock = await box(".dock");
     const ticket = await page.locator(".left .tk").nth((await middle(page)).i).boundingBox();

@@ -6,6 +6,7 @@
 // through the same loopback binding, a request of its own), and once the library's last page is in,
 // the list is published again. A page that comes before the run gets to its library is left for the
 // run, which reads it as before (src/run.ts).
+import { EVENTBRITE_ORGANIZERS, EVENTBRITE_SEEDS } from "./follows";
 import type { PublishResult } from "./publish";
 import type { StepRunner } from "./run";
 import { ensureSchema } from "./schema";
@@ -59,4 +60,60 @@ export async function useArrival(steps: StepRunner, db: D1Database, page: Arrive
     published = { count: r.count, kept: r.kept };
   }
   return { read: true, found, inWindow, added, updated, error, published };
+}
+
+/** Parts of Eventbrite's organizers read in one hour, at most (the rest: tomorrow's run). */
+const NEW_PARTS = 6;
+/** Rounds of asking whose events are in one hour, at most (src/follows.ts, LEARN_AT_ONCE events each). */
+const ROUNDS = 3;
+
+/** What the hour's look at the organizers to follow did. */
+export interface Followed {
+  /** Calls to the Worker's own steps it took: the hour has 32. */
+  calls: number;
+  /** Organizers learned in it. */
+  organizers: number;
+  /** Events of theirs in the two weeks. */
+  inWindow: number;
+}
+
+/**
+ * Every hour: whose the events to follow are, if any is still to ask about (src/follows.ts: seeds
+ * added in the code, an event sent in and let in), and, once the morning's run has published, those
+ * organizers' own events, read now rather than tomorrow.
+ */
+export async function useFollows(steps: StepRunner & { learn(): Promise<unknown> }, db: D1Database, runId: string | null): Promise<Followed> {
+  const look = () =>
+    db
+      .prepare(
+        `SELECT coalesce(sum(added_by = 'seed'), 0) AS seeds, coalesce(sum(organizer_id IS NULL AND error IS NULL), 0) AS waiting,
+                count(DISTINCT CASE WHEN organizer_id <> '' AND error IS NULL THEN organizer_id END) AS organizers FROM eventbrite_follows`,
+      )
+      .first<{ seeds: number; waiting: number; organizers: number }>();
+  const before = await look();
+  const none = { calls: 0, organizers: 0, inWindow: 0 };
+  if (!before || (before.seeds >= EVENTBRITE_SEEDS.length + EVENTBRITE_ORGANIZERS.length && !before.waiting)) return none;
+  let [calls, inWindow, after] = [0, 0, before.organizers];
+  while (calls < ROUNDS) {
+    calls++;
+    try {
+      await steps.learn();
+    } catch {
+      // (the token turned down, say: the morning's own step says so in the log)
+      return { ...none, calls };
+    }
+    const now = await look();
+    after = now?.organizers ?? after;
+    if (!now?.waiting) break;
+  }
+  const learned = after - before.organizers;
+  const run = runId ? await db.prepare("SELECT published_at FROM runs WHERE run_id = ?1").bind(runId).first<{ published_at: string | null }>() : null;
+  if (learned <= 0 || !runId || !run?.published_at) return { calls, organizers: Math.max(0, learned), inWindow: 0 };
+  const per = SOURCE_BY_ID.eventbrite.perStep ?? 1;
+  const [first, last] = [Math.floor(before.organizers / per), Math.floor((after - 1) / per)];
+  for (let part = first; part <= last && part < first + NEW_PARTS; part++) {
+    inWindow += (await steps.fetchSource({ runId, source: "eventbrite", part, arrived: true })).log.inWindow;
+    calls++;
+  }
+  return { calls, organizers: learned, inWindow };
 }
