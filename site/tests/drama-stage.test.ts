@@ -25,7 +25,7 @@ import { beatOf, frontPage, type Story } from "../src/party/drama/frontPage";
 import { BLOWS } from "../src/party/drama/blows";
 import { FLIES, FLY } from "../src/party/drama/flyIns";
 import { DIRECTED, heardIn } from "../src/party/drama/directions";
-import { heardAt, stagingOf, stepOf, wordEnd } from "../src/party/drama/scape";
+import { heardAt, paceOf, READ_PACE, readOne, stagingOf, stepOf, wordEnd } from "../src/party/drama/scape";
 import { KINDS } from "../src/data/dramaKit";
 import { READ_KINDS } from "../src/data/dramaReadingKinds";
 
@@ -332,6 +332,11 @@ test("every reading has its own set, clothes, place and music, and each of its s
   const [zh, en, whole] = [heardAt(x, say, true), heardAt(x, say, false), heardAt({ ...x, at: "end" }, say, false)];
   ok(zh > 1500 && zh < 2600 && en > whole * 0.45 && en < whole * 0.75, `after the word, or about there (${zh}, ${en} of ${whole})`);
   ok(heardAt({ ...x, at: { en: "me" } }, { zh: "", en: "Some came to me." }, false) === bitsOf("Some came to me", false).reduce((n, b) => n + b.ms, 0), "a whole word, not a piece of another");
+  // ...at the pace of whoever is reading: somebody twice as fast, somebody who takes their time, and one long laugh
+  const goes = (took: number[]) => paceOf(took.reduce((r, ms) => readOne(r, 4000, ms), { easy: 0, took: 0 }));
+  ok(paceOf({ easy: 0, took: 0 }) === READ_PACE, "nobody has read a line yet: at anybody's");
+  ok(goes([2000, 2000, 2000, 2000]) > 1.5 && goes([2000]) < 1.4 && goes([6400, 6400, 6400, 6400]) < 0.7, `they set it (${goes([2000, 2000, 2000, 2000]).toFixed(2)}, ${goes([6400, 6400, 6400, 6400]).toFixed(2)})`);
+  ok(goes([4000, 4000, 30_000, 4000]) > 0.7 && goes([4000, 4000, 90, 4000]) < 1.35, "a laugh or a flick doesn't");
   ok(stagingOf({ mode: "read", read: { id: "zh-cry-ex-message", kind: "cry" } } as never, STAGING, all) === all.get("zh-cry-ex-message") && stagingOf({ mode: "read", read: { id: "gone", kind: "cry" } } as never, STAGING, all) === STAGING.get("read-cry"), "its own line, or its kind's");
 });
 

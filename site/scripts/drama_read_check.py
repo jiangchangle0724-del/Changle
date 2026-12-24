@@ -296,7 +296,8 @@ with sync_playwright() as p:
                 shoot(other, "9other")
                 shoot(reader, "9reader")
             reader.wait_for_timeout(300)
-        ok(tv.evaluate("(window.__dmFx || []).length") >= 6 and all(not x.evaluate("(window.__dmFx || []).length") for x in ph), "the piece's sounds come out of the TV, and out of no phone")
+        rang = lambda pg: pg.evaluate("(window.__dmFx || []).map((x) => x[0])")
+        ok(len(rang(tv)) >= 6 and not any(rang(x) for x in ph), f"the piece's sounds come out of the TV, and out of no phone ({rang(tv)}; {[rang(x) for x in ph]})")
         n = len(((view(other) or {}).get("read") or {}).get("lines") or []) or 1
         ok(len(seen) >= n - 2 and off <= 1, f"every line reached the table ({len(seen)} of {n}, never more than {off} behind)")
         ok(until(lambda: phase(other) in ("vote", "reveal"), 9000), "and after the last word, everyone gives stars")

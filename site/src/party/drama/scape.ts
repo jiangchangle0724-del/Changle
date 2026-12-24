@@ -289,12 +289,19 @@ const STING_MS = 1900;
 export const READ_PACE = 0.86;
 /** A reader who has gone on to the next line this far through one has said the rest of it. */
 const MOST = 0.5;
+/** The lines they've read so far, the last ones most: how long they are at an easy pace, and how long they took, ms. */
+export type SoFar = { easy: number; took: number };
+/** One more line of it. (A long laugh in the middle of one, or a flick past it, isn't how fast they read.) */
+export const readOne = (r: SoFar, easy: number, took: number): SoFar => ({ easy: r.easy * 0.7 + easy, took: r.took * 0.7 + Math.min(easy / 0.5, Math.max(easy / 2.6, took)) });
+/** How fast this reader goes (1: an easy pace): as anybody would at first, then as they do. */
+export const paceOf = (r: SoFar) => (r.easy + 2500 * READ_PACE) / (r.took + 2500);
 
 /**
  * The story's sounds through the act, on the screen that plays the show (`plays`), unless the table has 现场声 off; any
- * other screen that shows the set only hears of them (`onHit`). `pace`: how fast a reading goes on this very phone.
+ * other screen that shows the set only hears of them (`onHit`). `pace`: how fast a reading goes when this very phone
+ * moves it; anyone else's is worked out from the lines they've read.
  */
-export function useFoley(v: DramaView, st: Staging | null, c: LiveCue | null, plays: boolean, now: () => number, pace = READ_PACE) {
+export function useFoley(v: DramaView, st: Staging | null, c: LiveCue | null, plays: boolean, now: () => number, pace?: number) {
   const on = plays && v.scape !== false;
   const [life, setLife] = useState(0);
   useEffect(() => onAudioReset(() => setLife((n) => n + 1)), []);
@@ -335,7 +342,8 @@ export function useFoley(v: DramaView, st: Staging | null, c: LiveCue | null, pl
   // 朗读: what a line talks about, as they get to the word; each once, however they scroll back and forth
   const cues = cuesOf(st);
   const reading = v.phase === "act" && c?.kind === "read" && !c.free && c.say && cues.length ? `${story}|${c.i}` : "";
-  const onLine = useRef<{ story: string; i: number; starts: number; long: number; rest: ReadCue[] } | null>(null);
+  const onLine = useRef<{ story: string; i: number; starts: number; easy: number; long: number; rest: ReadCue[] } | null>(null);
+  const sofar = useRef<SoFar & { story: string }>({ story: "", easy: 0, took: 0 });
   const over = v.phase === "vote";
   useEffect(() => {
     const play = (x: ReadCue) => {
@@ -350,10 +358,15 @@ export function useFoley(v: DramaView, st: Staging | null, c: LiveCue | null, pl
     if (was?.story === story && was.rest.length && (over || c?.i === was.i + 1) && now() - was.starts > was.long * MOST) play(was.rest[0]);
     if (!reading || !c?.say) return;
     const say = c.say;
-    const here = { story, i: c.i, starts: c.starts, long: bitsMs(bitsOf(zh ? say.zh : say.en, zh)) / pace, rest: cues.filter((x) => x.line === c.i) };
+    if (sofar.current.story !== story) sofar.current = { story, easy: 0, took: 0 };
+    // (not from the first: some start with the clapperboard, some after it)
+    if (was?.story === story && was.i > 0 && c.i === was.i + 1) sofar.current = { story, ...readOne(sofar.current, was.easy, c.starts - was.starts) };
+    const speed = pace ?? paceOf(sofar.current);
+    const easy = bitsMs(bitsOf(zh ? say.zh : say.en, zh));
+    const here = { story, i: c.i, starts: c.starts, easy, long: easy / speed, rest: cues.filter((x) => x.line === c.i) };
     onLine.current = here;
     const timers = here.rest.flatMap((x) => {
-      const wait = c.starts + heardAt(x, say, zh) / pace - now();
+      const wait = c.starts + heardAt(x, say, zh) / speed - now();
       // (a screen that comes in the middle of a line missed it)
       return wait > -1200 ? [window.setTimeout(() => ((here.rest = here.rest.filter((y) => y !== x)), play(x)), Math.max(0, wait))] : [];
     });
