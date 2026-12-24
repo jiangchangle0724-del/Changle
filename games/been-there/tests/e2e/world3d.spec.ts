@@ -747,9 +747,9 @@ test("每个旅行者做动作（挥手、欢呼、难过……）时脚都在�
   expect(ts.length).toBeGreaterThanOrEqual(4);
   for (const t of ts) {
     expect(t.made, `seat ${t.seat} made gestures`).toBeGreaterThanOrEqual(1);
-    // (standing, its feet some 50 units under its hips, a jump's tuck or a crouch nearer; folded over,
-    // above them)
-    expect(t.fold, `seat ${t.seat}'s feet stayed under its hips`).toBeLessThan(0);
+    // (standing, its feet are well under its hips, a jump's tuck or a crouch nearer; sent flying over the
+    // middle, as a card may do, it lies nearly flat and they're level; folded over, they'd be well above)
+    expect(t.fold, `seat ${t.seat}'s feet stayed under its hips`).toBeLessThan(3);
   }
   // And after all those moves, quick on one another, every token is where the board says it is: a walk
   // cut short by the next move doesn't leave it (or its traveler) part of the way.

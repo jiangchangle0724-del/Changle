@@ -103,12 +103,39 @@ export function teamLabel(team: TeamView | undefined): string {
 
 export const seatName = (v: RoomView, seat: number) => teamLabel(teamOf(v, seat));
 
+/** The big happy portraits that have arrived (kept, so the browser keeps them). */
+const heroes = new Map<string, HTMLImageElement>();
+
+/** Whether this traveler's big happy portrait can be shown. The first time it's wanted it's asked for, and
+ * till it's here the small one from the strip stands in: a picture asked for by the style sheet alone left
+ * an empty ring for as long as it took. */
+function useHero(key: string, wanted: boolean): boolean {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (!wanted || heroes.has(key)) return;
+    let gone = false;
+    const img = new Image();
+    img.src = file(`3d/portrait-${key}-hero.webp`);
+    img.decode().then(
+      () => {
+        heroes.set(key, img);
+        if (!gone) tick((n) => n + 1);
+      },
+      () => {}, // no network just now: the small one stays
+    );
+    return () => {
+      gone = true;
+    };
+  }, [key, wanted]);
+  return wanted && heroes.has(key);
+}
+
 /** A team's token character, small, for chips and lists: its traveler's portrait in that mood (a big happy
  * one has a picture of its own); drawn, on a page without the game's files. */
 export function TeamFace({ color, size = 26, mood }: { color: number; size?: number; mood?: Mood }) {
+  const key = CHARACTERS[((color % CHARACTERS.length) + CHARACTERS.length) % CHARACTERS.length].key;
+  const hero = useHero(key, served && size > 56 && mood === "happy");
   if (served) {
-    const key = CHARACTERS[((color % CHARACTERS.length) + CHARACTERS.length) % CHARACTERS.length].key;
-    const hero = size > 56 && mood === "happy";
     return (
       <span
         class={`face portrait${hero ? " hero" : ""}`}
