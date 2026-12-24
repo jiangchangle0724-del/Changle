@@ -59,16 +59,22 @@ const fits = (page) =>
     if (!h2 || h2.top < 0 || h2.right > innerWidth + 1) bad.push('标题出了屏幕');
     return bad;
   });
+/** 手机局一开局就进全屏：先退出来，才改得了窗口大小。 */
+async function resize(page, size) {
+  await page.evaluate(() => (document.fullscreenElement ? document.exitFullscreen().catch(() => {}) : null));
+  await sleep(150);
+  await page.setViewportSize(size);
+}
 const SIZES = [[844, 390], [812, 340], [750, 342], [667, 375], [568, 320]];
 async function everySize(page, what) {
   const was = page.viewportSize();
   const bad = [];
   for (const [width, height] of SIZES) {
-    await page.setViewportSize({ width, height });
+    await resize(page, { width, height });
     await sleep(250);
     for (const b of await fits(page)) bad.push(`${width}×${height} ${b}`);
   }
-  await page.setViewportSize(was);
+  await resize(page, was);
   check(`${what}：${SIZES.length} 种大小的手机上，键都在、都点得到`, bad.length === 0, bad.slice(0, 4).join('；'));
 }
 /** 这一局快到点了；最好的是第 best 个人。 */
@@ -188,7 +194,7 @@ try {
   await tv.waitForFunction(() => document.querySelector('#nextBtn') && !document.querySelector('#nextBtn').disabled, null, { timeout: 9000 });
   const tvBad = [];
   for (const [width, height] of [[1280, 720], [1920, 1080], [1180, 820], [1024, 600]]) {
-    await tv.setViewportSize({ width, height });
+    await resize(tv, { width, height });
     await sleep(250);
     for (const b of await fits(tv)) tvBad.push(`${width}×${height} ${b}`);
   }

@@ -157,7 +157,29 @@ describe('有人走了', () => {
     rain.destroy();
   });
 
-  test('每个人一份的数都记得跟着挪：多了一样新的，renumber 里也要加', async () => {
+  test('他走了以后才来的人从头开始：不接着用他的检查点、比分、停好的地方', async () => {
+    const race = await five({ mode: 'race' });
+    race.teleport(4, 700, 516);
+    run(race, 0.1);
+    race.dropPlayer(4);
+    race.setPlayers(5);
+    expect(race.passedBy(4)).toBe(-1);
+    race.destroy();
+    const last = await five({ mode: 'last' });
+    last.teleport(4, 1080, 1100);
+    run(last, 3);
+    last.dropPlayer(4);
+    expect(last.outOrder).toEqual([]);
+    last.setPlayers(5);
+    last.teleport(4, 1080, 1100);
+    run(last, 3);
+    // 掉下去的停在画面外面，不会一直往下掉
+    expect(last.players[4]!.out).toBe(true);
+    expect(last.players[4]!.body.y).toBeLessThan(1500);
+    last.destroy();
+  });
+
+  test('每个人一份的数都记得跟着挪：多了一样新的，lists 里也要加', async () => {
     const sim = await five({ mode: 'race' });
     // 和真人玩的局面一样（顺手、手不许卡住），用得着的单子都建出来
     sim.live = true;

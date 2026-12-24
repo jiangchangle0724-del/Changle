@@ -2322,24 +2322,43 @@ export class Sim {
     // 先把他挪到最后，再收掉
     this.renumber((i) => (i === k ? last : i > k ? i - 1 : i));
     this.removePlayer();
-    // 名次、比分里也没有他了
-    const gone = (i: number): boolean => i === last;
-    for (const list of [this.finishOrder, this.outOrder, this.winners]) for (let i = list.length - 1; i >= 0; i--) if (gone(list[i] as number)) list.splice(i, 1);
-    for (let i = this.betrayals.length - 1; i >= 0; i--) if (gone((this.betrayals[i] as Betrayal).by) || gone((this.betrayals[i] as Betrayal).victim)) this.betrayals.splice(i, 1);
-    for (const p of this.players) if (p.heldBy && gone(p.heldBy.by)) p.heldBy = null;
-    if (this.gold) {
-      this.gold.holdT.length = Math.min(this.gold.holdT.length, last);
-      if (gone(this.gold.holder)) this.gold.holder = -1;
-    }
-    if (this.rain) this.rain.caught.length = Math.min(this.rain.caught.length, last);
-    if (this.claw) {
-      if (gone(this.claw.operator)) this.claw.operator = -1;
-      if (gone(this.claw.held)) this.claw.held = -1;
-    }
     this.syncTethers();
   }
 
-  /** 每个人换个号，to(旧的) 是新的：写着第几个人的地方都得跟着换（加了新的「每个人一个」的数，这里也要加）。 */
+  /** 每个人一份的单子（分了队，检查点是按队记的，不在里面）。加了新的写在这里，换号、收人都照它。 */
+  private lists(): unknown[][] {
+    return [
+      this.leads,
+      this.sneezes,
+      this.gravSign,
+      this.offSolid,
+      this.airCut,
+      this.squashed,
+      ...this.pendulums.map((x) => x.kickAt),
+      ...this.bouncers.map((x) => x.hitAt),
+      ...(this.rules.teams ? [] : [this.cpOf]),
+      ...(this.gold ? [this.gold.holdT] : []),
+      ...(this.rain ? [this.rain.caught] : []),
+    ];
+  }
+
+  /** 最后那个人（id 号）收掉以后：名次、比分、每个人一份的单子里都没有他了，下一个进来的人不会接着用他的。 */
+  private forget(id: number): void {
+    for (const list of this.lists()) if (list.length > id) list.length = id;
+    for (const list of [this.finishOrder, this.outOrder, this.winners]) for (let i = list.length - 1; i >= 0; i--) if (list[i] === id) list.splice(i, 1);
+    for (let i = this.betrayals.length - 1; i >= 0; i--) {
+      const b = this.betrayals[i] as Betrayal;
+      if (b.by === id || b.victim === id) this.betrayals.splice(i, 1);
+    }
+    for (const p of this.players) if (p.heldBy?.by === id) p.heldBy = null;
+    if (this.gold?.holder === id) this.gold.holder = -1;
+    if (this.claw?.operator === id) this.claw.operator = -1;
+    if (this.claw?.held === id) this.claw.held = -1;
+    if (this.clawForced === id) this.clawForced = -1;
+    this.parked.delete(id);
+  }
+
+  /** 每个人换个号，to(旧的) 是新的：写着第几个人的地方都得跟着换。 */
   private renumber(to: (i: number) => number): void {
     const n = this.players.length;
     const at = (i: number): number => (i >= 0 && i < n ? to(i) : i);
@@ -2348,6 +2367,9 @@ export class Sim {
       for (let i = 0; i < n; i++) delete list[i];
       for (let i = 0; i < Math.min(n, old.length); i++) if (i in old) list[to(i)] = old[i];
     };
+    for (const list of this.lists()) move(list);
+    // 人在哪一队跟着人走
+    if (this.rules.teams) move(this.rules.teams);
     move(this.players);
     this.players.forEach((p, i) => {
       p.id = i;
@@ -2365,17 +2387,7 @@ export class Sim {
     }
     for (const x of this.noodles) x.owner = at(x.owner);
     for (const list of [this.finishOrder, this.outOrder, this.winners]) list.forEach((v, i) => (list[i] = at(v)));
-    for (const list of [this.leads, this.sneezes, this.gravSign, this.offSolid, this.airCut, this.squashed]) move(list);
-    for (const x of this.pendulums) move(x.kickAt);
-    for (const x of this.bouncers) move(x.hitAt);
-    // 分了队，检查点是按队记的，不跟着人走；人在哪一队跟着人走
-    if (this.rules.teams) move(this.rules.teams);
-    else move(this.cpOf);
-    if (this.gold) {
-      move(this.gold.holdT);
-      this.gold.holder = at(this.gold.holder);
-    }
-    if (this.rain) move(this.rain.caught);
+    if (this.gold) this.gold.holder = at(this.gold.holder);
     if (this.claw) {
       this.claw.operator = at(this.claw.operator);
       this.claw.held = at(this.claw.held);
@@ -2539,6 +2551,7 @@ export class Sim {
     for (const arm of p.arms) for (const rb of arm.segs) this.world.removeRigidBody(rb);
     this.world.removeRigidBody(p.rb);
     for (const [h, i] of [...this.info]) if (i.kind === 'player' && i.player === p.id) this.info.delete(h);
+    this.forget(p.id);
   }
 
   /** 第 i 个玩家的复活点：最近激活的检查点，没有就是起点；几个人并排错开。 */

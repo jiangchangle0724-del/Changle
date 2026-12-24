@@ -1288,6 +1288,8 @@ $('fatalTableBtn').addEventListener('click', () => backToTable(false));
 function onPhase(next: Phase): void {
   const prev = phase;
   phase = next;
+  // 新的一局、回大厅：照座位重新排（下面要按人数摆关卡）
+  if (next === 'lobby' || next === 'countdown') order = seated();
   // 精彩回放（11-26）：换阶段就不放了；新的一局重新录，一局完了收下还在录的
   endReplay();
   // 观众（11-26）：开玩就锁上押的、过一会儿开始投票；不玩了又能押，投出来的那一样不算了
@@ -1607,12 +1609,12 @@ function playerCount(): number {
   return order.length;
 }
 function playerNames(): string[] {
-  return order.map((id) => (id === LOCAL ? localName() : (link?.peers.get(id)?.name ?? '')));
+  return order.map((id) => (id === LOCAL ? localName() : (link?.peers.get(id)?.name ?? lastSeen.get(id)?.name ?? '')));
 }
 function playerLook(i: number): Look {
   if (i === localIndex()) return dress(i, localLook());
   const id = seatAt(i);
-  return dress(i, lockLook((id && link?.peers.get(id)?.look) || DEFAULT_LOOK, gachaSet));
+  return dress(i, lockLook((id && (link?.peers.get(id)?.look ?? lastSeen.get(id)?.look)) || DEFAULT_LOOK, gachaSet));
 }
 /** 派对夜：皇冠只给领先的人戴，大家都看得见该盯着谁；自己选了皇冠的，没领先（第一局谁都没领先）就先摘下来。 */
 function dress(i: number, look: Look): Look {
@@ -1620,6 +1622,8 @@ function dress(i: number, look: Look): Look {
   if (partyLead.includes(playerKey(i))) return { ...look, hat: 'crown' };
   return look.hat === 'crown' ? { ...look, hat: 'none' } : look;
 }
+/** 每个手柄的名字、样子：结算的时候走了的人，名单上还有他。 */
+const lastSeen = new Map<string, { name: string; look: Look }>();
 /** 照座位排：座位在前，这台设备上玩的人在最后。 */
 const seated = (): string[] => [...(room?.seats.map((s) => s.id) ?? []), ...(localOn() ? [LOCAL] : [])];
 /** 坐不住开局几秒以后进来的算半路来的。 */
@@ -1660,7 +1664,8 @@ function syncPlayers(): void {
   const now = seated();
   if (phase === 'lobby') order = now;
   else {
-    for (let i = order.length - 1; i >= 0; i--) if (!now.includes(order[i] as string)) dropBody(i);
+    // 结算的时候走的先留着：标题、名次说的是刚打完的那一局
+    if (phase !== 'results') for (let i = order.length - 1; i >= 0; i--) if (!now.includes(order[i] as string)) dropBody(i);
     for (const k of now) if (!order.includes(k)) order.push(k);
   }
   const n = playerCount();
@@ -1692,6 +1697,7 @@ function syncPlayers(): void {
     const p = sim.players[i];
     const peer = link?.peers.get(id);
     if (!p || !peer) return;
+    lastSeen.set(id, { name: peer.name, look: peer.look ?? DEFAULT_LOOK });
     p.color = PLAYER_COLORS[peer.color] ?? p.color;
     sim.setItem(i, peer.item);
     sim.setAssist(i, peer.assist);

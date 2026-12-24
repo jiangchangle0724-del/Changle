@@ -611,11 +611,17 @@ it('玩到一半有人进来：谁都还是自己那个身体，新来的从起�
   expect(host.localIndex).toBe(1);
   expect([xOf('pad-00000002'), xOf('local')]).toEqual([700, 900]);
   expect(bodies().map((p) => p.deaths)).toEqual([2, 3, 0]);
-  // 下一局照座位重新排
+  // 结算的时候走的先留着：名次说的是刚打完的那一局；下一局照座位重新排，关卡也按剩下的人数摆
   harness.send({ type: 'FINISH' });
+  harness.send({ type: 'KICK', seat: 'pad-00000002' });
+  await frames(1);
+  expect(result().r.deaths).toEqual([2, 3, 0]);
+  expect(order()).toHaveLength(3);
   keys().again();
   await settle();
-  expect(order()).toEqual(['pad-00000002', 'pad-00000003', 'local']);
+  expect(order()).toEqual(['pad-00000003', 'local']);
+  expect(host.sim).toMatchObject({ layoutFor: 2 });
+  expect(bodies()).toHaveLength(2);
 });
 
 it('抢元宝打到一半有人来、有人走：赢了几局还是自己的', async () => {
