@@ -1,14 +1,11 @@
 // A round's 3D picture goes when the round does. What's shared with the next one (the people, and what three.js shares by
 // itself) would keep every canvas there has been, and the page around it, if one thing were forgotten
-// (src/client/ui/letGo.ts): on an iPhone, until there's no memory left. Chromium only, which can be asked what's alive.
+// (src/client/ui/letGo.ts): on an iPhone, until there's no memory left. In Chromium, which can be asked what's alive, and
+// in 3D (playwright.config.ts, the project "3d").
 import { expect } from "@playwright/test";
 import { noErrors, phone, test } from "./helpers";
 
-// (3D without a graphics chip)
-test.use({ launchOptions: { ...(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}), args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] } });
-
-test("round after round by yourself, no picture of one that's over stays behind", async ({ browser, browserName }) => {
-  test.skip(browserName !== "chromium", "only Chromium says what's still alive");
+test("round after round by yourself, no picture of one that's over stays behind", async ({ browser }) => {
   const me = await phone(browser, "Mia");
   const asked = await me.context().newCDPSession(me);
   /** how many of a kind the page still holds on to, once its garbage is out */
