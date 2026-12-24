@@ -1905,6 +1905,19 @@ def t_postit_film(browser):
         b.close()
 
 
+def t_postit_nye(browser):
+    """New Year's Eve has a deck of its own: the first on the shelf that night and past midnight, and not before Christmas is over."""
+    for now, first in (("2026-12-31T21:00:00", "跨年"), ("2027-01-01T01:00:00", "跨年"), ("2026-12-24T21:00:00", "圣诞")):
+        pg = phone(browser, "nye", players=PLAYERS[:2])
+        pg.goto(f"{BASE}?now={now}#/g/postit", wait_until="networkidle")
+        pg.wait_for_selector(".pi-shelf")
+        on = until(lambda: pg.locator(".pi-shelf-slot[aria-checked=true]").get_attribute("aria-label")) or ""
+        toy = pg.locator(".pi-shelf-slot[aria-checked=true] .pi-shelf-figure").evaluate("(i) => i.decode().then(() => i.naturalWidth > 0, () => false)")
+        ok(on.startswith(first) and toy, f"{now[:10]}: {on} first, with its toy")
+        errors([pg])
+        pg.context.close()
+
+
 def t_postit_own(browser):
     """自己写一本: written, pasted, taken off, sent as a link, taken by a friend, played."""
     pg = phone(browser, "own", players=PLAYERS[:3])
@@ -4367,7 +4380,7 @@ TESTS = {
     "superlatives": [t_superlatives_single, t_superlatives_secret, t_superlatives_quiet, t_superlatives_voice, t_superlatives_switch, t_superlatives_wrap, t_superlatives_people, t_superlatives_small, t_superlatives_online, t_superlatives_whisper],
     "drama": [t_drama],
     "punchline": [t_punchline_single, t_punchline_online],
-    "postit": [t_postit_single, t_postit_phone, t_postit_own, t_postit_ai, t_postit_film, t_postit_online],
+    "postit": [t_postit_single, t_postit_phone, t_postit_nye, t_postit_own, t_postit_ai, t_postit_film, t_postit_online],
     "freeze": [t_freeze_single, t_freeze_sound, t_freeze_songs, t_freeze_film, t_freeze_online, t_freeze_ready_room, t_freeze_online_more, t_freeze_online_slow, t_freeze_online_fake, t_freeze_camera, t_freeze_camera_late, t_freeze_camera_stuck, t_freeze_camera_wechat, t_freeze_online_camera],
     "limbo": [t_limbo_single, t_limbo_upright, t_limbo_handsfree, t_limbo_alone, t_limbo_online, t_limbo_blind_single, t_limbo_blind_online, t_limbo_fall_single, t_limbo_fall_online, t_limbo_last_fall_online],
     "limbo-variants": [t_limbo_steady_single, t_limbo_moving_single, t_limbo_nosensor_single, t_limbo_tilt_single, t_limbo_party_single, t_limbo_steady_online, t_limbo_moving_online, t_limbo_tilt_online, t_limbo_party_online],

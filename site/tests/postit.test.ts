@@ -135,6 +135,7 @@ function play(head: Head, poses: [number, number, number, number][], shake = 0.6
   ok(HEADS_DECKS.some((d) => wordsOf(d, true).length < d.words.length), "and the grown-up words in the others");
   ok(HEADS_DECKS.filter((d) => !d.adult).every((d) => wordsOf(d, true).length >= 25), "with enough left in every deck");
   ok(decksFor(false, "12-24")[0].id === "xmas" && decksFor(false, "02-05")[0].id === "cny" && !inSeason(decksFor(false, "06-15")[0], "06-15"), "a holiday's deck is first while it lasts");
+  ok(["12-27", "12-31", "01-01", "01-02"].every((d) => decksFor(false, d)[0].id === "nye") && decksFor(false, "12-26")[0].id === "xmas" && !inSeason(decksFor(false, "01-03")[0], "01-03"), "New Year's Eve takes over from Christmas and goes on past midnight");
   ok(decksFor(false, "12-24").length === HEADS_DECKS.length, "and no deck is lost or doubled");
   ok(HEADS_DECKS.every((d) => padOf(d.id)), "every deck has its paper");
   ok([...MARKED].every(([plain, marked]) => marked.replaceAll("｜", "") === plain), "a word's break marks are only marks");
