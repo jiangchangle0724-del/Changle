@@ -1,10 +1,11 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { iconsTogether } from "./scripts/icons-together";
+import { skins } from "./scripts/skins";
 import { stylesAhead } from "./scripts/styles-ahead";
 
 export default defineConfig({
-  plugins: [react(), stylesAhead()],
+  plugins: [react(), stylesAhead(), skins()],
   build: {
     target: "es2020",
     assetsInlineLimit: 0,
