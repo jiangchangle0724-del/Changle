@@ -5,24 +5,28 @@
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import { BASE } from "../../base";
-import { googleCalendarUrl, isNamed } from "../../engine";
-import type { EventState } from "../../engine";
+import { googleCalendarUrl, homeZone, isNamed } from "../../engine";
 import { t } from "../i18n";
 import { IconCalendar, inWeChat, useLang } from "./common";
+import type { View } from "./view";
 
 /** iPadOS calls itself a Mac; a Mac opens the file in Calendar too. */
 const onApple = (): boolean => /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
 
-/** `where`: where it is, as the page says it. `second`: something else is the main thing to do here (someone who isn't coming yet), so this is one plain button. `beside`: the other button of its row. */
-export function AddToCalendar({ state, where, second = false, beside }: { state: EventState; where?: string; second?: boolean; beside?: ComponentChildren }) {
+/** `second`: something else is the main thing to do here (someone who isn't coming yet), so this is one plain button. `beside`: the other button of its row; `under`: what changes what both of them do. */
+export function AddToCalendar({ view: { state, set, say, where: spot }, second = false, beside, under }: { view: View; second?: boolean; beside?: ComponentChildren; under?: ComponentChildren }) {
   useLang();
   const look = `btn ${second ? "btn-white" : "btn-ink"} btn-lg`;
   const [stuck, setStuck] = useState(false);
-  if (!state.settled) return null;
-  const { day, part, at, from, to } = state.settled;
+  if (!set) return null;
+  const { day, part, at, from, to } = set;
+  // where it is, as the page says it
+  const where = spot?.kind === "known" ? spot.name : undefined;
   // (what was chosen in 随便 only the page knows: it says so to the server for this one file)
   const file = `${BASE}/api/e/${state.code}/calendar.ics${where && state.spot && !isNamed(state.spot) ? `?${new URLSearchParams({ where })}` : ""}`;
-  const google = googleCalendarUrl({ code: state.code, title: state.title, day, part, setAt: at, from, to, hours: state.hours?.[part], where });
+  const google = googleCalendarUrl({ code: state.code, title: state.title, day, part, setAt: at, from, to, hours: state.hours?.[part], where, weekly: state.weekly ? homeZone(state.places) : undefined }, say.tz);
+  // (a call that is every week is in the calendar every week; the host's switch says so itself)
+  const once = under || (state.weekly && !second && <p class="set-hint">{t("calWeekly")}</p>);
 
   if (inWeChat())
     return (
@@ -39,6 +43,7 @@ export function AddToCalendar({ state, where, second = false, beside }: { state:
             {t("calWeChat")}
           </p>
         )}
+        {once}
       </>
     );
 
@@ -53,6 +58,7 @@ export function AddToCalendar({ state, where, second = false, beside }: { state:
         </a>
         {beside}
       </div>
+      {once}
       {!second && (
         <a class="link-btn" href={apple ? google : file} {...(apple ? elsewhere : {})}>
           {t(apple ? "calGoogle" : "calFile")}
