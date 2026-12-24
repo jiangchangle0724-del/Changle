@@ -1,6 +1,7 @@
 // Where the events come from, and how each is fetched and read, part by part (a page of a listing).
 // Adding a source: an entry here, a parser in src/parsers/, a saved response in tests/fixtures/.
 import { feedParts, feedReaches, isLibraryFeed, moreAfter, parseLibraryFeed } from "./parsers/bibliocommons";
+import { NOT_FOR_EVERYONE } from "./quality";
 import { parseBpl, type BplFeed } from "./parsers/bpl";
 import { parseIcal } from "./parsers/ical";
 import { isLwPage, parseLiveWhale } from "./parsers/livewhale";
@@ -905,8 +906,6 @@ const EB_NOT_VISITORS = /\b(exhibitors?|sponsors?|vendors?|employers?)( and (exh
 
 /** A ticket with drinks for a night that has its own listing: "Saturday Party Pass @ cabana nightclub-No Line, No Cover + 3 Drinks!". */
 const EB_PASS = /\bparty pass\b/i;
-/** A sex, fetish or strip night. The list is for everyone, children and the weekly pictures included. ("Kinky Boots" is a musical.) */
-const NOT_FOR_EVERYONE = /\b(fetish|bdsm|swingers?|play part(y|ies)|kinky?(?! boots)|(?<!comic )strip (night|show|club)s?|strippers?)\b/i;
 
 /** Events on Eventbrite, as What's On keeps them: at a real place in Greater Vancouver (not online), for those who come, whoever they are. */
 export function eventbriteOpen(events: NormalizedEvent[]): NormalizedEvent[] {

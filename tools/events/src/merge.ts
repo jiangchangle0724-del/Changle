@@ -50,12 +50,15 @@ const inWord = (c: number) => (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || (
  * A name's words (lower case, abbreviations spelled out), each once, without `stop`'s and years. Read
  * a letter at a time: a pattern took three times as long, and a publish does it for every name.
  */
-function wordsOf(text: string, stop: Set<string>): string[] {
+function wordsOf(text: string, stop: Set<string>, folded = false): string[] {
   const t = text.toLowerCase();
   const out: string[] = [];
   let from = -1;
   for (let i = 0; i <= t.length; i++) {
-    if (i < t.length && inWord(t.charCodeAt(i))) {
+    const c = i < t.length ? t.charCodeAt(i) : 0;
+    // (Showpass's "Noël" and the tourism board's "Noel": the few names with an accent, read again without)
+    if (c >= 0xc0 && c <= 0x24f && !folded) return wordsOf(t.normalize("NFD").replace(/[\u0300-\u036f]/g, ""), stop, true);
+    if (i < t.length && inWord(c)) {
       if (from < 0) from = i;
       continue;
     }
@@ -67,8 +70,8 @@ function wordsOf(text: string, stop: Set<string>): string[] {
   return out;
 }
 
-/** A place's words: those few places have, and all of them. */
-type Place = { few: string[]; all: string[] };
+/** A place's words: those few places have, and all of them; and whether it only says a town (src/towns.ts). */
+type Place = { few: string[]; all: string[]; town: boolean };
 
 interface Card {
   e: PublicEvent;
@@ -117,7 +120,7 @@ function sameEvent(a: Card, b: Card, words: Words): string | null {
   if (a.e.area && b.e.area && a.e.area !== b.e.area) return null;
   // the place first: it's what rules most pairs out, and the names' words are only worked out after
   // (between two sources, a town or a part of one is no place to go by: the West End's Polar Bear Swim is English Bay's)
-  const somewhere = one ? !!a.e.venue && !!b.e.venue : placed(a.e) && placed(b.e);
+  const somewhere = !!a.e.venue && !!b.e.venue && (one || !(words.place(a).town || words.place(b).town));
   const place = somewhere ? samePlace(words.place(a), words.place(b)) : null;
   if (!place && somewhere) return null;
   const [ta, tb] = [words.title(a), words.title(b)];
@@ -208,7 +211,7 @@ export function mergeDuplicates(events: PublicEvent[]): { events: PublicEvent[];
       let p = places.get(venue);
       if (!p) {
         const all = wordsOf(venue, JOINING);
-        places.set(venue, (p = { few: all.filter((w) => !PLACE_STOP.has(w)), all }));
+        places.set(venue, (p = { few: all.filter((w) => !PLACE_STOP.has(w)), all, town: onlyTown(venue) }));
       }
       return p;
     },
@@ -375,7 +378,12 @@ function boardsRuns(cards: Card[], words: Words, dropped: Set<number>, kept: Map
   const by = new Map<string, number[]>();
   cards.forEach((c, i) => {
     if (TOURISM_BOARDS.has(c.source) || dropped.has(i)) return;
-    for (const w of words.title(c)) if (asked.has(w)) by.set(w, [...(by.get(w) ?? []), i]);
+    for (const w of words.title(c)) {
+      if (!asked.has(w)) continue;
+      const list = by.get(w);
+      if (list) list.push(i);
+      else by.set(w, [i]);
+    }
   });
   for (const x of runs) {
     const board = cards[x];
@@ -384,7 +392,12 @@ function boardsRuns(cards: Card[], words: Words, dropped: Set<number>, kept: Map
       const o = cards[y];
       const theirs = words.title(o);
       const shared = mine.filter((w) => theirs.includes(w)).length;
-      if (shared < 2 || [...mine, ...theirs].some((w) => !(mine.includes(w) && theirs.includes(w)) && !BOARD_ADDS.has(w))) return false;
+      if (shared < 2) return false;
+      const same = ![...mine, ...theirs].some((w) => !(mine.includes(w) && theirs.includes(w)) && !BOARD_ADDS.has(w));
+      // or one run named by its place: the board's "Noel Holiday Light Festival & Bright Nights" is Showpass's "Noel Surrey
+      // with the Magic of Bright Nights", at "Noël Holiday Light Festival"
+      const byPlace = !same && shared < mine.length && lastDay(o.e) > o.day && placed(o.e) && mine.every((w) => theirs.includes(w) || words.place(o).all.includes(w));
+      if (!same && !byPlace) return false;
       if (o.day > lastDay(board.e) || lastDay(o.e) < board.day) return false;
       if (o.e.area && board.e.area && o.e.area !== board.e.area) return false;
       return !placed(o.e) || !placed(board.e) || !!samePlace(words.place(o), words.place(board));
