@@ -1,7 +1,7 @@
 # The site's Christmas songs
 
 Nine carols arranged and recorded for changle.ca (Dec 24, 2026; Steve: 「圣诞节的皮肤和配套的音乐」). From
-December 17 to Boxing Day the background music is these and the two that 木头人蹦迪 has (`jingle`, `bells`):
+December 17 to the 29th the background music is these and the two that 木头人蹦迪 has (`jingle`, `bells`):
 the same song at the same moment on every phone and TV (`src/lib/carols.ts`). Instrumental, no words. The
 youngest of the nine tunes is from 1857, so they are anybody's.
 

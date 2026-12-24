@@ -6,7 +6,7 @@ import { priceOf, readList, type Recipe } from "../src/parsers/list";
 import { SITE_LISTS } from "../src/lists";
 import { requestOf, type Window } from "../src/sources";
 import { windowOf } from "../src/time";
-import { calm } from "../src/title";
+import { calm, shown } from "../src/title";
 import type { NormalizedEvent } from "../src/types";
 
 const pages = import.meta.glob<string>("./fixtures/lists/*", { query: "?raw", import: "default", eager: true });
@@ -55,8 +55,8 @@ const READ: Record<string, string[]> = {
   surrey: [
     "2026-12-23 | Celebrate A Life | South Surrey, Surrey",
     "2026-12-23 | Jack and the Beanstalk | Whalley and City Centre, Surrey",
-    "2026-12-25 | Game Night at Skating at Civic Plaza | Whalley and City Centre, Surrey",
-    "2026-12-26 | Game Night at Skating at Civic Plaza | Whalley and City Centre, Surrey",
+    "2026-12-25 | Game Night at Skating at Civic Plaza | Surrey Civic Plaza, 13450 104 Avenue, Surrey",
+    "2026-12-26 | Game Night at Skating at Civic Plaza | Surrey Civic Plaza, 13450 104 Avenue, Surrey",
   ],
   "new-westminster": [
     "2026-11-27 → 2027-02-08 | Bright in the Park | New Westminster",
@@ -104,7 +104,7 @@ const READ: Record<string, string[]> = {
   ],
   "fox-cabaret": [
     "2026-12-26T22:30 | Millennium - Foxing Day Edition! | Fox Cabaret, 2321 Main Street, Vancouver | nightlife",
-    "2026-12-27T19:00 → 2026-12-27T22:00 | The Sunday Service | Fox Cabaret, 2321 Main Street, Vancouver | concerts",
+    "2026-12-27T19:00 → 2026-12-27T22:00 | The Sunday Service | Fox Cabaret, 2321 Main Street, Vancouver | shows",
     "2026-12-31T19:00 | Stardust Soirée - New Year's Eve at the Fox Cabaret | Fox Cabaret, 2321 Main Street, Vancouver | shows",
     "2027-01-02T22:30 | Guilty Pleasures: 90s-Now Dance Party | Fox Cabaret, 2321 Main Street, Vancouver | nightlife",
   ],
@@ -274,5 +274,13 @@ describe("a shouted title", () => {
     for (const [loud, set] of Object.entries(quiet)) expect(calm(loud)).toBe(set);
     // one word may be a name written so, and a title with small letters in it is as its organizer meant it
     for (const same of ["BLOCKING", "KOOZA 2027", "THE SHiNiNG", "Rio Theatre NYE", "ABBA tribute"]) expect(calm(same)).toBe(same);
+  });
+
+  it("loses what's hung round it, and keeps what's part of it", () => {
+    expect(shown("‼️ MAN UP’S BOXING DAY BLOWOUT ‼️️")).toBe("Man Up’s Boxing Day Blowout");
+    expect(shown("Canada’s Drag Race Season 7    //EPISODE 6\\\\")).toBe("Canada’s Drag Race Season 7 · EPISODE 6");
+    expect(shown("Sip & Strip // NYE Burlesque & Wine Tasting")).toBe("Sip & Strip · NYE Burlesque & Wine Tasting");
+    expect(shown("🎨Parallel play - Quiet Art & Journalling🖋️")).toBe("Parallel play - Quiet Art & Journalling");
+    for (const same of ["Xperience™ 3D Lab", "PixelJoy Media ©", "THE SHiNiNG", "Behemoth!", "2027", "《不言而喻》", "🎄"]) expect(shown(same)).toBe(same);
   });
 });

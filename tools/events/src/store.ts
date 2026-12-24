@@ -1,7 +1,7 @@
 // Storing what a step read: its places as venues, its events as rows (new, changed, or just seen
 // again today). One statement each, whatever the count: the free plan allows 50 queries a step.
 import { areaOf } from "./area";
-import { fromVan } from "./time";
+import { fromVan, nightsEnd } from "./time";
 import type { NormalizedEvent, Place } from "./types";
 
 /** A short, stable hash (FNV-1a, 52 bits) for ids and change detection. */
@@ -43,20 +43,23 @@ export async function storeEvents(db: D1Database, runId: string, events: Normali
   const now = new Date().toISOString();
   const venues = new Map<string, Record<string, unknown>>();
   const rows = new Map<string, Record<string, unknown>>();
-  for (const ev of events) {
+  for (const given of events) {
+    const ev = { ...given, end: nightsEnd(given) };
     let venue: string | null = null;
-    if (ev.place?.name) {
-      venue = venueId(ev.place);
+    // (a city's calendar that doesn't say where: in its town, by the town's name, so it's found under its area)
+    const place = ev.place?.name ? ev.place : ev.place?.city ? { ...ev.place, name: ev.place.city } : null;
+    if (place) {
+      venue = venueId(place);
       if (!venues.has(venue)) {
-        const { area, check } = areaOf(ev.place);
+        const { area, check } = areaOf(place);
         venues.set(venue, {
           id: venue,
-          name: ev.place.name,
-          address: ev.place.address ?? null,
-          city: ev.place.city ?? null,
-          postal_code: ev.place.postalCode ?? null,
-          lat: ev.place.lat ?? null,
-          lon: ev.place.lon ?? null,
+          name: place.name,
+          address: place.address ?? null,
+          city: place.city ?? null,
+          postal_code: place.postalCode ?? null,
+          lat: place.lat ?? null,
+          lon: place.lon ?? null,
           area,
           area_check: check ? 1 : 0,
           created_at: now,

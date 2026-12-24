@@ -192,6 +192,9 @@ for (const width of [390, 320]) for (const lang of ["zh", "en"]) {
       const thanks = page.getByRole("heading", { name: zh ? "谢谢你的评价" : "Thanks for your review" });
       await expect(thanks).toBeVisible();
       await page.reload();
+      // (a reload stays where the page was; from its top, the thanks are on the first screen)
+      await expect(thanks).toBeVisible();
+      await page.evaluate(() => scrollTo(0, 0));
       await expect(thanks).toBeInViewport();
       await above(thanks, page.getByRole("button", { name: zh ? "再来一单" : "Order again" }));
       await above(thanks, page.locator(".invite"));

@@ -18,9 +18,8 @@ import { prop, TABLE_LIP } from "../ui/props";
 
 /** half the canvas, in plate radii: the plate, its glow and the light that leaves the mouth */
 export const GLASS_REACH = 1.3;
-/** where the cork's tip is, in table radii from the middle, and the foot on the other side */
+/** where the cork's tip is, in table radii from the middle */
 export const GLASS_MOUTH = 0.868;
-export const GLASS_FOOT = -0.8;
 
 /** the sprite's box round the bottle: along the axis from MID - LONG to MID + LONG, across ±WIDE */
 const MID = 0.03;
@@ -646,15 +645,6 @@ function putOn(x: CanvasRenderingContext2D, feast: Season, ink: string) {
   x.lineJoin = "round";
   HATS[feast](x);
   x.restore();
-}
-/** The hat by itself, the upper third of a label, for the picture of the bottle (TruthBottle.tsx). */
-export function hatPicture(feast: Season): string {
-  const c = document.createElement("canvas");
-  c.width = 256;
-  c.height = 110;
-  const x = c.getContext("2d");
-  if (x) putOn(x, feast, getComputedStyle(document.documentElement).getPropertyValue("--night"));
-  return c.toDataURL();
 }
 
 /** The label, as on the home page's bottle: two bands and a star, which here has a face, and the proof. */

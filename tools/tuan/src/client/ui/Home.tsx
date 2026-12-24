@@ -47,6 +47,11 @@ const NEW_SHOP_DAYS = 30;
 
 /** Between a name and its tag: a space goes when the line breaks there, where a margin would push the tag in. */
 const GAP = "\u2002";
+/** A name's last word (or two characters), which its medals stand beside: they never go to a line by themselves. */
+function lastWord(name: string): [before: string, word: string] {
+  const word = /(?:\p{Script=Han}{1,2}|[^\s\p{Script=Han}]{1,12})$/u.exec(name)?.[0] ?? "";
+  return [name.slice(0, name.length - word.length), word];
+}
 
 /** How long typing rests before the server is asked for goods. */
 const SEARCH_WAIT = 250;
@@ -770,6 +775,10 @@ function Store({ shop, at, isNew, goods, bare, places, now, kept, onKeep }: { sh
   const facts = day.length || line ? day : pickups ? [t("storePlaces", { n: pickups })] : [];
   const when = facts.length ? [...facts, areas.length ? t("slipDoorToo") : post ? t("postCount") : ""].filter(Boolean).join(" · ") : line || (areas.length ? t("storeDoor") : "");
   const wide = bare ? [] : shop.cover ? [shop.cover] : shop.shots;
+  const tag = isNew ? <span class="store-new">{t("homeNewTag")}</span> : shop.demo ? <span class="demo-chip">{t("demoChip")}</span> : null;
+  // 勋章: how many it has earned, in a seal beside its tag, or its name's last word
+  const medals = (shop.badges ?? 0) > (shop.health ? 1 : 0);
+  const [name, word] = medals && !tag ? lastWord(shop.name) : [shop.name, ""];
   return (
     <li class="store-cell" style={{ "--at": Math.min(at, 6), ...brandStyle(shop.color) }}>
       <a class="store" href={`${BASE}/s/${shop.slug}`}>
@@ -778,11 +787,9 @@ function Store({ shop, at, isNew, goods, bare, places, now, kept, onKeep }: { sh
         </span>
         <span class="store-body">
           <strong class="store-name">
-            {shop.name}
-            {isNew && <>{GAP}<span class="store-new">{t("homeNewTag")}</span></>}
-            {shop.demo && <>{GAP}<span class="demo-chip">{t("demoChip")}</span></>}
-            {/* 勋章: how many it has earned, in a seal */}
-            {(shop.badges ?? 0) > (shop.health ? 1 : 0) && <> <CountSeal n={shop.badges ?? 0} /></>}
+            {name}
+            {tag && GAP}
+            {medals ? <span class="store-name-end">{word}{tag} <CountSeal n={shop.badges ?? 0} /></span> : tag}
           </strong>
           <span class="store-meta">
             {shop.reviews > 0 && <Rating stars={shop.stars} count={shop.reviews} />}

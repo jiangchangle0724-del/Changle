@@ -85,8 +85,9 @@ for (const at of [ALONE, `${ALONE}_vancouver`, DARED])
       if (!app) await page.route(/\/assets\/index-[^/]+\.js$/, () => {});
       await page.goto(at, { waitUntil: 'commit' });
       await expect(page.locator('#shell')).toHaveCount(app ? 0 : 1);
-      await expect(page.locator('.solo-hello .sf-title')).toHaveText(lang === 'zh' ? '一个人当裁判' : 'Be the judge');
-      await expect(page.locator('.game-actions .btn')).toHaveText(lang === 'zh' ? '开庭' : 'Begin');
+      // (as lists: for a moment the page has the words in both languages, and a single one is no single one then)
+      await expect(page.locator('.solo-hello .sf-title')).toHaveText([lang === 'zh' ? '一个人当裁判' : 'Be the judge']);
+      await expect(page.locator('.game-actions .btn')).toHaveText([lang === 'zh' ? '开庭' : 'Begin']);
       await expect(page.locator('.solo-bench .guest[data-whole]')).toHaveCount(3);
       await page.evaluate(() => document.fonts.ready);
       const said = await page.locator('.solo-hello').innerText();

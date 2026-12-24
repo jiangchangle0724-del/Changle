@@ -270,12 +270,16 @@ export function splitTitle(title: string): { name: string; place: string | null 
   return m ? { name: m[1].trim(), place: m[2].trim() } : { name: title.trim(), place: null };
 }
 
+/** A room of the building the posts are of, not a place of its own: Gateway Theatre's "Mainstage" and "Studio B". */
+const ROOM = /^(the )?((main|upper|lower|east|west|north|south) ?)?(stage|studios?|theatre|lobby|hall|ballroom|building|level|floor|gallery|auditorium|room|lounge|foyer)( [a-z\d]{1,3})?$/i;
+
 /**
  * The event a post makes: its page, its name, its picture, and when and where its words say. `home`:
  * a single place's posts (an attraction's), where an event is that names no place of its own.
  */
 export function eventOf(source: string, p: Post, r: Reading, city: string, home?: Place): NormalizedEvent {
   const { name, place } = splitTitle(p.title);
+  const said = place ?? r.place;
   const allDay = r.start.length === 10;
   const startMs = fromVan(r.start);
   const endMs = r.end ? fromVan(r.end) : NaN;
@@ -291,9 +295,9 @@ export function eventOf(source: string, p: Post, r: Reading, city: string, home?
     timeTBD: false,
     status: "scheduled",
     place:
-      !place && !r.place && home
-        ? { ...home, address: r.address ?? home.address }
-        : { name: place ?? r.place ?? r.address ?? city, address: r.address, city: r.city ?? city },
+      home && (!said || (ROOM.test(said) && !r.address))
+        ? { ...home, name: said ? `${home.name} · ${said}` : home.name, address: r.address ?? home.address }
+        : { name: said ?? r.address ?? city, address: r.address, city: r.city ?? city },
     online: false,
     priceMin: r.free ? 0 : r.priceMin,
     priceMax: r.free ? 0 : null,

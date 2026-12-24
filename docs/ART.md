@@ -44,7 +44,7 @@
   `deck-animals`…（480），六种颜色的便利贴本 `pad-lemon`…（480）和单张 `note-lemon`…（320）；玩家的团子举着手看额头
   `who-0`…`who-14`（十五种座位颜色，480），和贴在它额头上的便利贴 `stuck-lemon`…（同样大小，叠上去就位）。
 - `table/`：转桌的底盘 `base`、会转的金线 `inlay.svg`、一圈灯泡 `bulbs.svg`（真心话大冒险过节时用 `bulbs-xmas` `bulbs-nye` `bulbs-cny`）、菜还没端上来时的盖子 `cloche`、联机桌的桌号牌 `sign`。
-- `art/xmas/v1/`（和 `art/v1/` 并排）：圣诞皮肤（`site/scripts/art/xmas.py`）。12 月 17 到 26 日由 `site/src/styles/xmas.css` 换上，平时一张都不下载。
+- `art/xmas/v1/`（和 `art/v1/` 并排）：圣诞皮肤（`site/scripts/art/xmas.py`）。12 月 17 到 29 日由 `site/src/styles/xmas.css` 换上，平时一张都不下载。
   `table`（墨绿漆、金边、底下一圈冷杉枝的转桌）、`inlay.svg`（金雪花）、`garland`（每页最上面那条冷杉，横着能一直接下去）和轮流亮的两层灯泡
   `lights-a` `lights-b`、`snow`（压在按钮上沿的雪：两头照原样，中间重复）、`hat`（站名戴的圣诞帽）、`ball-red` `ball-gold` `ball-green`（玻璃球），
   大屏的包厢 `room` `room-dusk` `room-day`（还是 `tv_room.py` 那间，红丝绒卡座、窗边一棵树、沿着卡座挂的枝条；桌子的位置没动，网页那边不用改）。
@@ -64,6 +64,8 @@
 - `truth/`：没有脸的骰子团子（`site/scripts/art/truth.py`，真心话大冒险用）：每个人的颜色（0 到 14，和 `personColor` 一样的顺序）加白色 `m`，
   三个姿势 `rest` `wow` `up`，还有一张有脸的 `sip`（端着啤酒喝，题卡图片上认罚的人）。脸由网页画在上面（`site/src/games/TruthDumpling.tsx`），所以能一眨眼换表情，眼睛能跟着东西转。
   `shot-truth` `shot-dare` 是题卡存成图片时的舞台（1080 × 1440，`site/scripts/art/truth_shot.py`）：转桌、灯泡、躺在卡片上的玻璃瓶，卡片空着，手机把题画上去。
+  `bottle-1` `bottle-2` `bottle-3` 是游戏自己的玻璃瓶躺着不动拍的照片（`site/scripts/art/truth_bottle.py`，三档尺度各一张，瓶口朝上，带影子，商标空着）：
+  手机画不动玻璃时用它，网页把当晚的商标贴上去。它在桌子上的位置写在 `TruthDare.css` 的 `.td-drawn-bottle`，和脚本里是同一组数。
   这个游戏「看图就会」的图和分享链接时的大图（`public/og/truth-or-dare.png`）是用游戏自己的瓶子、人和牌拍的：`site/scripts/art/truth_how.py`。
 - `tv/set`：一台电视，屏幕那块留空，网页往里放东西（`site/scripts/art/telly.py`，屏幕在图里的位置它会打印出来，网页的在 `online/table/tv-set.css`）；
   `tv/lobby-zh` `tv/lobby-en` 是空着的大屏真的样子（`site/scripts/tv_set_shots.py`）。组件是 `online/table/TvSet.tsx`。

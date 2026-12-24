@@ -122,6 +122,48 @@ describe("more listings of one event (2 December 2026)", () => {
   });
 });
 
+describe("what's listed without a place, and a tourism board's runs (24 December 2026)", () => {
+  const base = events[0];
+  const of = (id: string, title: string, start: string, end: string | null, venue: string | null, more: Partial<PublicEvent> = {}): PublicEvent => ({ ...base, id, title, start, end, allDay: start.length === 10, venue, address: null, area: "tri-cities", category: "shows", sourceName: sourceOf(id), url: `https://example.com/${id}`, imageUrl: null, lat: undefined, lon: undefined, ...more });
+  const massey = of("massey-theatre:1", "Jack and the Beanstalk", "2026-12-31", "2027-01-03", "Anvil Centre Theatre");
+  const board = of("new-west-tourism:1", "Jack and the Beanstalk", "2026-12-18", "2027-01-03", "New Westminster", { imageUrl: "https://example.com/jack.jpg" });
+  const panto = of("new-west-tourism:2", "Jack and the Beanstalk (Panto)", "2027-01-02T14:00:00-07:00", "2027-01-03T14:00:00-07:00", "New Westminster");
+
+  it("leaves out the board's run of what the theatre lists itself, its link and picture kept", () => {
+    const r = mergeDuplicates([board, massey, panto]);
+    expect(r.events).toEqual([{ ...massey, imageUrl: board.imageUrl, alsoOn: [{ source: "new-west-tourism", url: board.url }, { source: "new-west-tourism", url: panto.url }] }]);
+    expect(r.merges.map((m) => m.drop)).toEqual([board.id, panto.id]);
+  });
+
+  it("keeps it when the names, the towns or the days aren't the same, and when nobody else lists it", () => {
+    const alone = (e: PublicEvent) => expect(mergeDuplicates([board, e]).merges).toEqual([]);
+    alone({ ...massey, title: "Jack and the Giant" });
+    alone({ ...massey, title: "Jack and the Beanstalk Storytime" });
+    alone({ ...massey, area: "surrey" });
+    alone({ ...massey, start: "2027-01-05", end: "2027-01-06" });
+    alone({ ...massey, id: "langley-tourism:1" });
+    expect(mergeDuplicates([board, panto]).events).toHaveLength(2);
+  });
+
+  it("the swim the West End lists with no place and Showpass at English Bay: one, where it is", () => {
+    const at = { start: "2027-01-01T11:30:00-07:00", end: "2027-01-01T16:00:00-07:00", area: "vancouver" as const, allDay: false };
+    const west = of("west-end:1", "Polar Bear Swim", at.start, at.end, "West End", at);
+    const swim = of("showpass:1", "Vancouver Polar Bear Swim 2027", at.start, at.end, "English Bay Beach", { ...at, address: "Beach Avenue", lat: 49.2869, lon: -123.1432 });
+    const r = mergeDuplicates([west, swim]);
+    expect(r.events).toHaveLength(1);
+    expect(r.events[0]).toMatchObject({ id: west.id, venue: "English Bay Beach", address: "Beach Avenue", lat: 49.2869, alsoOn: [{ source: "showpass", url: swim.url }] });
+    // two groups' evenings in the same town at the same hour stay two
+    const group = (id: string, title: string) => of(`meetup:${id}`, title, at.start, at.end, "Vancouver", at);
+    expect(mergeDuplicates([group("1", "Friday Board Games"), { ...group("2", "Friday Board Games Downtown"), id: "luma-vancouver:2" }]).events).toHaveLength(1);
+    expect(mergeDuplicates([group("1", "Friday Social"), { ...group("2", "Friday Hike"), id: "luma-vancouver:2" }]).events).toHaveLength(2);
+  });
+
+  it("a brewery's night typed twice, once in the plural, is one", () => {
+    const night = (id: string, title: string) => of(id, title, "2026-12-28T18:30:00-07:00", null, "Sidekick Brewing", { allDay: false });
+    expect(mergeDuplicates([night("ale-trail:1", "Trivia Night at Sidekick Brewing"), night("ale-trail:2", "Trivia Nights at Sidekick Brewing")]).events).toHaveLength(1);
+  });
+});
+
 describe("a concert or a club night the venue names one way and a ticket seller another", () => {
   const night = (id: string, title: string, start: string, venue = "Fortune Sound Club", category: PublicEvent["category"] = "nightlife"): PublicEvent => ({
     id, title, titleZh: null, summaryZh: null, summaryEn: null, start, end: null, allDay: false, timeTBD: false, status: "scheduled",

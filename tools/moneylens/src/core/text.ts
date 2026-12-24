@@ -69,6 +69,12 @@ export function maskNumbers(text: string): string {
   return kept;
 }
 
+/** The words of lines that could not be read, as they are shown: the first few, cut short, their numbers masked. */
+export function wordsOf(lines: readonly string[]): { unreadWords?: string[] } {
+  const words = lines.slice(0, 5).map((line) => tidy(maskNumbers(line), 120)).filter((line) => line !== "");
+  return words.length ? { unreadWords: words } : {};
+}
+
 /** The digits a masked number still shows at its end (none when it ends in a mask character). */
 function lastDigits(run: string): string {
   const m = /(\d[ -]?){1,4}$/.exec(run.trimEnd());

@@ -1,7 +1,7 @@
 // The published events as the pages have them (src/view/ev.ts): one language, light pictures, short names.
 import { SOURCE_ZH, webUrl, type Lang } from "./labels";
 import { lighter, picKey, throughUs } from "./pictures";
-import { calm } from "./title";
+import { shown } from "./title";
 import type { PublicEvent, Tag } from "./types";
 import { dayOf, type Ev } from "./view/ev";
 import { slugOf } from "./view/slug";
@@ -43,7 +43,7 @@ const short = (iso: string) => iso.slice(0, 16);
 
 export function evOf(e: PublicEvent, lang: Lang, shared: Set<string>): Ev {
   const zh = lang === "zh";
-  const name = calm(e.title);
+  const name = shown(e.title);
   const t = zh && e.titleZh ? e.titleZh : name;
   const ev: Ev = { s: slugOf(e.id), id: e.id, t, a: e.allDay || e.timeTBD ? dayOf(e.start) : short(e.start), n: sourceName(e.sourceName, lang) };
   if (t !== name) ev.o = name;
