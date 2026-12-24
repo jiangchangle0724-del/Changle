@@ -61,7 +61,9 @@ export type GameShellProps = {
   /** the screen's one or two buttons, at the bottom by the thumb; the main one goes last (on the right) */
   actions?: ReactNode;
   /** what can be chosen now: said in a few words above the buttons (淘汰赛 · 随机换歌), changed in a sheet */
-  setup?: { says: (string | false | undefined)[]; children: ReactNode };
+  setup?: { says: (string | false | undefined)[]; children: ReactNode | ((close: () => void) => ReactNode) };
+  /** the same game going on another way (我从来没有's 谁干的 after its cards): it has been counted as started */
+  counted?: boolean;
   /** the game counts the penalties itself, by name (我从来没有 stamps them on its own card): these stand in the tally, not this shell's count of its stamps */
   counts?: Record<string, number>;
   /** some of its penalties were things to do, not drinks (命运转盘's own slices): the tally says 罚得最多, not 喝得最多 */
@@ -110,6 +112,7 @@ export function GameShell({
   scene = false,
   drink,
   gel,
+  counted: already = false,
 }: GameShellProps) {
   const { ui, lang, setLang, sound, setSound, players } = useStore();
   const [rulesOpen, setRulesOpen] = useState(false);
@@ -131,7 +134,7 @@ export function GameShell({
     const id = window.setTimeout(() => void import("../components/PictureOut").catch(() => {}), 4000);
     return () => window.clearTimeout(id);
   }, []);
-  const counted = useRef(false);
+  const counted = useRef(already);
   useEffect(() => {
     if (game && !counted.current) {
       track("start", game, "one");
@@ -260,7 +263,7 @@ export function GameShell({
         </div>
       )}
       <Sheet open={setupOpen && canSet} onClose={() => setSetupOpen(false)} title={zh ? "这局怎么玩" : "This game"} gel={gel ?? run?.gel}>
-        <div className="game-setup-body">{setup?.children}</div>
+        <div className="game-setup-body">{typeof setup?.children === "function" ? setup.children(() => setSetupOpen(false)) : setup?.children}</div>
         <div className="game-setup-done">
           <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => setSetupOpen(false)}>
             {zh ? "好了" : "Done"}

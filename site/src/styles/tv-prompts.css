@@ -285,6 +285,74 @@
   gap: 2px;
 }
 
+/* ---------- 谁干的 (TvWho.tsx): the same room, somebody on the card in a paper bag ---------- */
+/* a bag over whoever has handed something in, drawn in the same place as they are (docs/ART.md) */
+.tvpr.is-bags .tvx-badge {
+  top: calc(var(--fig-h) * -0.3);
+  right: auto;
+  left: 50%;
+  width: calc(var(--fig-h) * 1.5);
+  height: calc(var(--fig-h) * 1.5);
+  border-radius: 0;
+  transform: translateX(-50%);
+}
+.tvpr-bag {
+  position: absolute;
+  inset: 0;
+  --own: calc(var(--i) * -0.77s);
+  animation: tvpr-bagged 0.52s var(--ease-pop) both;
+}
+.tvx-person:has(.tvpr-bag) > .tvx-fig {
+  visibility: hidden;
+}
+/* (their name stands in front of it) */
+.tvpr.is-bags .tvx-plate {
+  position: relative;
+  z-index: 4;
+}
+@keyframes tvpr-bagged {
+  from {
+    opacity: 0;
+    transform: translateY(-60%) rotate(-14deg);
+  }
+}
+.tvpr.is-who .tvpr-says {
+  gap: 12px;
+}
+.tvpr.is-who.is-draw .tvpr-deck {
+  width: 860px;
+  height: 370px;
+}
+/* whoever comes out from under the bag, where the bag was */
+.tvpr .wd-them,
+.tvpr .wd-titled {
+  --fig-h: 100%;
+}
+.tvpr :is(.wd-them, .wd-titled) > .fig {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.tvpr :is(.wd-them, .wd-titled) .fig-guest > .guest {
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  transform: none;
+}
+/* 结案: the gold card has the stage to itself, clear of the table's code in the corner */
+.tvpr.is-who.is-over .tvpr-main {
+  top: 130px;
+  right: 290px;
+  bottom: 70px;
+  left: 70px;
+  height: auto;
+}
+.tvpr.is-who.is-over .tvpr-deck {
+  width: 1120px;
+  height: 640px;
+}
+
 /* the one whose turn it is, or on stage, stands large: their name clear of their feet */
 .tvpr-who .tvx-person {
   gap: 30px;
@@ -296,7 +364,8 @@
   .tvpr-says .tvpr-line,
   .tvpr-yes,
   .tvpr-named,
-  .tvpr-hand {
+  .tvpr-hand,
+  .tvpr-bag {
     animation: none;
   }
 }

@@ -1,5 +1,6 @@
 import { Check, ChevronRight, Minus, Plus } from "lucide-react";
 import type { ReactNode } from "react";
+import { art } from "../lib/art";
 import { useStore } from "../store";
 import { Switch } from "../ui/Switch";
 import "./Setup.css";
@@ -99,14 +100,15 @@ export function Stepper({ label, note, value, min, max, onChange }: { label: str
   );
 }
 
-/** Ways to play that need a line each to tell apart: one per row. */
-export function Ways<V extends string>({ label, value, options, onPick }: { label: string; value: V; options: { value: V; label: string; note?: ReactNode; off?: boolean }[]; onPick: (v: V) => void }) {
+/** Ways to play that need a line each to tell apart: one per row (`toy`: with a picture of its own in front). */
+export function Ways<V extends string>({ label, value, options, onPick }: { label: string; value: V; options: { value: V; label: string; note?: ReactNode; toy?: string; off?: boolean }[]; onPick: (v: V) => void }) {
   return (
     <section className="set-item">
       <h3 className="set-label">{label}</h3>
       <div className="set-ways" role="group" aria-label={label}>
         {options.map((o) => (
           <button key={o.value} type="button" className="set-way" aria-pressed={value === o.value} disabled={o.off} onClick={() => onPick(o.value)}>
+            {o.toy && <img src={art("thumb", o.toy)} alt="" width={288} height={288} decoding="async" draggable={false} />}
             <span>
               <strong>{o.label}</strong>
               {o.note && <small>{o.note}</small>}
