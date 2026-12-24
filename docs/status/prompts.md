@@ -5,4 +5,4 @@
 - 全家版：手机开着全家模式就是它，不喝酒，做过的弯一根手指，先弯完的上台演小节目。
 - 决定：盖章以后卡片留着，滑走才是下一张；辣点上才出；新卡只接在列表最后，旧卡只收起不删；朋友写的题不发给家里人；谁干的里服务器从不告诉别的手机是谁。
 - 待办：找一桌真人玩谁干的，找一家人玩全家版；看后台「数据」里 `prompts-who` 开了几轮。
-- 详细档案：`docs/briefs/prompts.md`。检查：`site/tests/whodid.test.ts`、`engine.test.ts`（prompts 开头的）、`net_test.py prompts`、`watch_test.py prompts`、`prompts_check.py`（量卡片、乱点、快甩、横着拿 `side`、`who`、`hunt`，加 `family` 是全家版）；真手指：PR 里写 `ios-touch: prompts`，贴标签 `ios-touch`。
+- 详细档案：`docs/briefs/prompts.md`。检查：`site/tests/whodid.test.ts`、`engine.test.ts`（prompts 开头的）、`net_test.py prompts`、`watch_test.py prompts`、`prompts_check.py`（量卡片、乱点、快甩、横着拿 `side`、照 iPhone 的规矩 `iphone`、`who`、`hunt`，加 `family` 是全家版）；真手指：PR 里写 `ios-touch: prompts prompts-who`，贴标签 `ios-touch`（2026-12-24 五次都没排上能用的 Mac，还欠一遍）。
