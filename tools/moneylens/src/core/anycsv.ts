@@ -579,9 +579,11 @@ function guess(table: Table, hints: CsvHints): Guess | "none" | "unclear" {
       const minus = payments.filter((v) => v < 0).length;
       if (payments.length > 0 && minus * 2 !== payments.length) amount.out = minus * 2 > payments.length ? "plus" : "minus";
       else {
-        // nothing to go by but the count: most lines on a card are purchases
-        amount.out = values.filter((v) => v !== null && v > 0).length >= values.filter((v) => v !== null && v < 0).length ? "plus" : "minus";
-        doubts.push("sign-guessed");
+        // nothing to go by but the count: most lines on a card are purchases. Where nearly all go one way there is no doubt
+        // of it (the odd one is a refund), and nothing to ask.
+        const [up, down] = [values.filter((v) => v !== null && v > 0).length, values.filter((v) => v !== null && v < 0).length];
+        amount.out = up >= down ? "plus" : "minus";
+        if (Math.max(up, down) < 3 || Math.min(up, down) * 4 > Math.max(up, down)) doubts.push("sign-guessed");
       }
     }
   }

@@ -39,7 +39,7 @@ test("picks and plain values work together without interpreting supplied text ag
   assert.equal(t("saved", { added: 2, skipped: 2 }), "2 added; 2 already in were skipped.");
 });
 
-const source = ["first-words", "i18n"].map((name) => readFileSync(new URL(`../web/app/${name}.ts`, import.meta.url), "utf8")).join("\n");
+const source = ["first-words", "consent-words", "i18n"].map((name) => readFileSync(new URL(`../web/app/${name}.ts`, import.meta.url), "utf8")).join("\n");
 const strings = [...source.matchAll(/^  (\w+): \{ zh: ("(?:[^"\\]|\\.)*"), en: ("(?:[^"\\]|\\.)*") \},/gm)]
   .map((m) => ({ key: m[1]! as Key, zh: JSON.parse(m[2]!) as string, en: JSON.parse(m[3]!) as string }));
 const counted = strings.filter(({ en }) => /\{\w+:/.test(en));
