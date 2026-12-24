@@ -517,6 +517,10 @@ async function main() {
       ok(wrong === 0, `${look} at ${bpm}: only its look's dances`);
       ok(seen.size > 1 && repeats === 0, `${look} at ${bpm}: never the same dance all song, nor twice running (${seen.size} of them)`);
     }
+  // (Dec 24: she dances rather than stands wherever two of her dances fit; the gown to the floor isn't worn in a low wide stance)
+  const kinds = (look: Look, bpm: number, outfit?: string) => new Set(Array.from({ length: 24 }, (_, k) => danceAt(k * DANCE_BEATS, look, bpm, outfit)));
+  for (const bpm of [108, 125]) ok(![...kinds("sweet", bpm)].some((i) => i.startsWith("idle")) && kinds("sweet", bpm, "cloud").size >= 3, `the DJ warming up at ${bpm}: she dances, not stands (${[...kinds("sweet", bpm, "cloud")].join(", ")})`);
+  ok(kinds("sweet", 108).has("salsa_side") && !kinds("sweet", 108, "cloud/jade").has("salsa_side") && !kinds("party", 108, "cloud/rose").has("salsa_side"), "the gown to the floor: not in the salsa's wide steps");
   const near = (bpm: number) => Math.abs(Math.log(bpm / (DANCES.find((d) => d.id === danceAt(0, "club", bpm)) as { bpm: number }).bpm));
   ok(near(118) < Math.log(1.25), "a song at 118: a dance near its tempo");
   // (Nov 25: never hurried: in every look and at every tempo with dances enough, each dance chosen goes at

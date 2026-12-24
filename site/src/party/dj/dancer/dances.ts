@@ -80,17 +80,22 @@ export function lookOf(songBpm: number | null | undefined, mood: Mood): Look {
  * Her dances: the file's id, its own tempo (beats a minute, as the motion's own beat was found), the
  * looks it goes with. Mixamo's names in site/scripts/dj-dancer/README.md.
  */
-export const DANCES: readonly { id: string; bpm: number; looks: readonly Look[]; rare?: boolean }[] = [
-  { id: "rumba", bpm: 101.4, looks: ["sweet", "party"] },
+export const DANCES: readonly { id: string; bpm: number; looks: readonly Look[]; rare?: boolean; still?: boolean; slow?: number }[] = [
+  // Chinese classical dance (古典舞身韵, the arm-swing set 摇臂组合), learnt from a front-on demonstration
+  // in practice clothes found on YouTube (Nov 21; Steve: "你自己去youtube 找视频学习"): the two phrases of
+  // eight that passed the motion checks. First of all since Dec 24: what she opens the night with, in the gown
+  // (`slow`: a flowing one may go slower still, half-time to the DJ's 125)
+  { id: "shenyun5", bpm: 107.7, looks: ["sweet"], slow: 0.57 },
+  { id: "rumba", bpm: 101.4, looks: ["sweet", "party"], slow: 0.6 },
   { id: "bodywave", bpm: 128.6, looks: ["club"] },
   // (Nov 21, Steve: "这个舞蹈动作我不喜欢少出现一点": half as often as the others)
   { id: "belly", bpm: 124.1, looks: ["party", "club"] },
   { id: "booty", bpm: 100.2, looks: ["club"] },
   { id: "hiphop", bpm: 117.2, looks: ["club"] },
   { id: "samba", bpm: 87.3, looks: ["party"] },
-  // (standing, swaying: gentle enough for a ballad, at its tempo)
-  { id: "idle", bpm: 120.1, looks: ["sweet"] },
-  { id: "idle2", bpm: 111, looks: ["sweet"] },
+  // (standing, swaying: gentle enough for a ballad, at its tempo; only when fewer than two of her dances are near it)
+  { id: "idle", bpm: 120.1, looks: ["sweet"], still: true },
+  { id: "idle2", bpm: 111, looks: ["sweet"], still: true },
   // Nov 20 (Steve: "要根据不同风格的歌跳不同的舞"): a shy one and a salsa step for a ballad, salsa for the
   // party, sexier street ones for the club
   { id: "timid", bpm: 98.1, looks: ["sweet"] },
@@ -108,13 +113,9 @@ export const DANCES: readonly { id: string; bpm: number; looks: readonly Look[];
   { id: "gnarly4", bpm: 136, looks: ["club"] },
   { id: "gnarly5", bpm: 136, looks: ["club"] },
   { id: "gnarly7", bpm: 136, looks: ["club"] },
-  // Chinese classical dance (古典舞身韵, the arm-swing set 摇臂组合), learnt from a front-on demonstration
-  // in practice clothes found on YouTube (Nov 21; Steve: "你自己去youtube 找视频学习"): the two phrases of
-  // eight that passed the motion checks
-  { id: "shenyun5", bpm: 107.7, looks: ["sweet"] },
   // ballet (a centre adagio and port de bras), learnt from a teacher's class demonstration found on YouTube
   // (Nov 21; Steve: "一个接一个继续做"): the two phrases of seven that passed every check, turned to face the room
-  { id: "ballet3", bpm: 92.3, looks: ["sweet"] },
+  { id: "ballet3", bpm: 92.3, looks: ["sweet"], slow: 0.6 },
   // (Nov 21: "kickstep" left out. Her feet slid more in it than the dancer's did: tests/dancer.test.ts)
 ];
 
@@ -158,24 +159,28 @@ export function danceRate(id: string, bpm: number): 1 | 0.5 | null {
   const f = t / d.bpm;
   if (f <= FASTEST && f >= SLOWEST) return 1;
   // (half-time may go slower still: a ballad's beat is often heard twice as fast as it's felt)
-  if (f / 2 <= FASTEST && f / 2 >= 0.65) return 0.5;
+  if (f / 2 <= FASTEST && f / 2 >= (d.slow ?? 0.65)) return 0.5;
   return null;
 }
 
+/** Dances a cut isn't worn in: a gown to the floor in a low wide stance is all hem. */
+const NOT_IN: Record<string, readonly string[]> = { cloud: ["salsa_side"] };
+
 /**
- * The dance on beat `b` of a song at `bpm`, in `look`: every 32 beats the next of the look's that are
+ * The dance on beat `b` of a song at `bpm`, in `look` and `outfit`: every 32 beats the next of the look's that are
  * near its tempo (the nearest two if fewer are: never one dance all song), the same on every screen.
  */
-export function danceAt(b: number, look: Look, bpm: number): string {
+export function danceAt(b: number, look: Look, bpm: number, outfit = ""): string {
   const t = Number.isFinite(bpm) && bpm > 40 ? bpm : 120;
   // (how far from natural: faster counts double)
   const off = (d: { bpm: number }) => {
     const f = [t / d.bpm, t / d.bpm / 2].reduce((a, b) => (Math.abs(Math.log(b)) < Math.abs(Math.log(a)) ? b : a));
     return f > 1 ? 2 * Math.log(f) : -Math.log(f);
   };
-  const pool = DANCES.filter((d) => d.looks.includes(look));
+  const pool = DANCES.filter((d) => d.looks.includes(look) && !NOT_IN[cutOf(outfit)]?.includes(d.id));
   const near = pool.filter((d) => danceRate(d.id, t) !== null);
-  const some = near.length >= 2 ? near : [...pool].sort((x, y) => off(x) - off(y)).slice(0, 2);
+  const moving = near.filter((d) => !d.still);
+  const some = moving.length >= 2 ? moving : near.length >= 2 ? near : [...pool].sort((x, y) => off(x) - off(y)).slice(0, 2);
   // (round them twice, a rare one only the second time)
   const list = [...some.filter((d) => !d.rare), ...some];
   const k = Math.floor(b / DANCE_BEATS);
@@ -183,7 +188,7 @@ export function danceAt(b: number, look: Look, bpm: number): string {
 }
 
 /** The dance after the one on beat `b` (fetched before it's needed). */
-export const danceNext = (b: number, look: Look, bpm: number) => danceAt(b + DANCE_BEATS, look, bpm);
+export const danceNext = (b: number, look: Look, bpm: number, outfit = "") => danceAt(b + DANCE_BEATS, look, bpm, outfit);
 
 /** Her idle, when nothing plays: one, then the other, a minute each. */
 export function idleAt(seconds: number): { id: string; bpm: number } {

@@ -312,6 +312,7 @@ export function Dancer3D({ clock, mood, look, outfit, roam, light = false, onRea
           const bpm = clock.bpm() || 120;
           const sec = (t - start) / 1000;
           const lk = lookNow.current();
+          const outfit = outfitNow.current();
           // the dance for this beat (and the next one fetched ahead); with no song, standing easy at her
           // own tempo
           const idle = idleAt(sec);
@@ -365,16 +366,15 @@ export function Dancer3D({ clock, mood, look, outfit, roam, light = false, onRea
           her!.root.rotation.y = rot;
           // (checking her, on a page of the developer's own: one dance all the time)
           const only = import.meta.env.DEV ? (window as unknown as { __djDance?: string }).__djDance : undefined;
-          const aim = walking ? walk.id : on ? (only ?? danceAt(Math.floor(b), lk, bpm)) : idle.id;
+          const aim = walking ? walk.id : on ? (only ?? danceAt(Math.floor(b), lk, bpm, outfit)) : idle.id;
           let want = aim;
-          if (on) void her!.learn(danceNext(Math.floor(b), lk, bpm)).catch(() => {});
+          if (on) void her!.learn(danceNext(Math.floor(b), lk, bpm, outfit)).catch(() => {});
           if (!her!.knows(want)) {
             void her!.learn(want).catch(() => {});
             // (not here yet: what she's dancing goes on)
             want = cur;
           }
           // the song's outfit: fetched the first time, then changed into in a flash
-          const outfit = outfitNow.current();
           if (!change && outfit !== her!.outfit) {
             const next = outfits.get(outfit);
             // (in it once it has the dance she's on: the change mid-step, not back to standing)
