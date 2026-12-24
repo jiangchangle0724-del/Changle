@@ -63,10 +63,17 @@ export type Here = { at: number; ids: string[]; others: number; host: boolean };
 
 /**
  * The ledger somebody who was there started for it in 两清 (算账, changle.ca/split), as everyone sees it:
- * which one it is, who put it on the ticket, who is in it, and when. What opens it is told only to the
- * people in it (LedgerWay, src/room/protocol.ts).
+ * which one it is, who put it on the ticket, who is in it, and when; `n`: in a gathering that is every week,
+ * which of them it was for (so many weeks after the first; not there, the first). What opens it is told only
+ * to the people in it (LedgerWay, src/room/protocol.ts).
  */
-export type OnTicket = { id: string; by: string | null; people: string[]; at: number };
+export type OnTicket = { id: string; by: string | null; people: string[]; at: number; n?: number };
+
+/**
+ * What is one time's own, in a gathering that is every week (weekly.ts): that it isn't on (这次不聚); who has said
+ * that they come to that one, or don't, whatever they do otherwise; a place for that one alone.
+ */
+export type Once = { off?: boolean; who?: Record<string, boolean>; spot?: Spot };
 
 /** Everything a phone is shown. Nothing here is secret: everyone sees everyone's answers. */
 export type EventState = {
@@ -90,7 +97,7 @@ export type EventState = {
   settled: Settled | null;
   /** the start times the host is asking about (几点开始), in order; empty when not asking */
   starts: number[];
-  /** where it is (去哪儿), or the table in 随便 where that's being chosen; null until the host has said */
+  /** where it is (去哪儿), or the table in 随便 where that's being chosen; null until the host has said. In one that is every week, where it is as a rule (spotOnce) */
   spot: Spot | null;
   /** what was spent (算账), once someone has said; null until then */
   ledger: OnTicket | null;
@@ -99,10 +106,12 @@ export type EventState = {
   places?: string[];
   /** a call's hours, when everyone in those places is awake */
   hours?: Hours;
-  /** a call that is every week at the time that was set, from that one on (每周都这个时间, weekly.ts) */
+  /** it is every week at the time that was set, from that one on (每周都这个时间, weekly.ts) */
   weekly?: boolean;
   /** one that was every week and no longer is: it stopped at the one so many weeks after the first */
   weeks?: number;
+  /** what some of them have of their own, by how many weeks after the first they are */
+  once?: Record<number, Once>;
   /** goes up by one with every change */
   v: number;
 };

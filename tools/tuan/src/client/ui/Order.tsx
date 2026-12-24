@@ -24,6 +24,7 @@ import { confetti } from "./confetti";
 import { DealLines } from "./Deals";
 import { IconPresent } from "./Stamps";
 import { IssuePanel } from "./Issue";
+import { JustBefore, NextCart, useLeft } from "./NextCart";
 import { HerePanel, mayHere } from "./Here";
 import { ReviewForm } from "./ReviewForm";
 import { ReviewItem } from "./Reviews";
@@ -226,6 +227,8 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
   // no network: the copy this phone kept of it (src/client/sw.js), said to be as it was
   const [kept, setKept] = useState(last?.kept ?? false);
   useTitle(t("orderTitle", { code }));
+  // (T131: other shops' goods still in the cart, right after this one is placed)
+  const left = useLeft(fresh);
   // just placed: once its tick is drawn, a burst of paper from it
   const tick = useRef<SVGSVGElement>(null);
   const cheered = useRef(false);
@@ -393,6 +396,7 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
   const totalLabel = t(waits ? "totalEstimate" : order.lines.some(line => weighed(line.unit)) ? "finalAmount" : "total");
   // (税, T73: the shop's GST and PST numbers, where it charged either and gave its number)
   const tax = shop.pays?.tax;
+  const asksNext = !gone && left.length > 0;
   const taxNumbers = [order.gst && tax?.gstNo ? `GST ${tax.gstNo}` : "", order.pst && tax?.pstNo ? `PST ${tax.pstNo}` : ""].filter(Boolean).join(" · ");
   return (
     <>
@@ -405,7 +409,7 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
         </a>
       </div>
     )}
-    <div class="page page-grouped page-room page-order">
+    <div class={asksNext ? "page page-grouped page-room page-order page-with-dock" : "page page-grouped page-room page-order"}>
       <TopBar />
 
       {/* (on a computer its ticket stays in sight at the left, the rest at the right: T99) */}
@@ -516,6 +520,8 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
           )}
         </ReceiptPanel>
       )}
+      {/* (T131: goods of several shops, an order each: the ones placed just before it are to be paid too) */}
+      {fresh && !gone && <JustBefore code={order.code} now={page.now} />}
 
       <ReceiptPanel title={t("itemsTitle")}>
         <ul class="sum-lines sum-lines-pics">
@@ -647,6 +653,8 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
         </Sheet>
       )}
       <Toast text={toast} />
+      {/* (T131: another shop's goods still in the cart: straight to its checkout) */}
+      {asksNext && <NextCart left={left} />}
     </div>
     </>
   );

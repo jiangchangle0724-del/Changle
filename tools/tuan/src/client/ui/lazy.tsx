@@ -1,4 +1,4 @@
-// A buyer's pages, each a script of its own (T93): home, a shop, a group buy with its goods and its checkout, an
+// A buyer's pages, each a script of its own (T93): home, 商家 (T129), a shop, a group buy with its goods and its checkout, an
 // order, 我的 with the carts; and those few people ever open, with their words: 在线预约's (T80, ui/Book.tsx), 排队等位's
 // (T85, ui/Line.tsx), 定制's (T83, ui/Custom.tsx) and a table's own (桌码, T91, ui/TableTop.tsx). The page opened first
 // comes with its script and its styles: the server puts them in before the app's own (src/server/worker.ts shell), so
@@ -98,6 +98,7 @@ function apart<K extends AppPage>(name: K, load: () => Promise<unknown>): { page
 }
 
 export const { pages: homePages, Lazy: LazyHome } = apart("home", () => import("./Home"));
+export const { pages: shopsPages, Lazy: LazyShops } = apart("shops", () => import("./Shops"));
 export const { pages: shopPages, Lazy: LazyShop } = apart("shop", () => import("./Shop"));
 export const { pages: offerPages, Lazy: LazyOffer } = apart("offer", () => import("./Offer"));
 export const { pages: orderPages, Lazy: LazyOrder } = apart("order", () => import("./Order"));
@@ -108,7 +109,7 @@ export const { pages: linePages, Lazy: LazyLine } = apart("line", () => import("
 export const { pages: customPages, Lazy: LazyCustom } = apart("custom", () => import("./Custom"));
 export const { pages: tablePages, Lazy: LazyTable } = apart("table", () => import("./TableTop"));
 
-const PAGES: { [K in AppPage]: Pages<PageScripts[K]> } = { home: homePages, shop: shopPages, offer: offerPages, order: orderPages, me: mePages, privacy: privacyPages, book: bookPages, line: linePages, custom: customPages, table: tablePages };
+const PAGES: { [K in AppPage]: Pages<PageScripts[K]> } = { home: homePages, shops: shopsPages, shop: shopPages, offer: offerPages, order: orderPages, me: mePages, privacy: privacyPages, book: bookPages, line: linePages, custom: customPages, table: tablePages };
 export const pagesOf = (name: AppPage): Pages<unknown> => PAGES[name];
 
 /** Which pages' scripts and styles are here, said to the server (src/engine/has.ts): it has those hold their first frame. The usual ones need the styles they share. */
@@ -121,7 +122,7 @@ function tell(): void {
 export function restOfPages(then: () => void = () => {}): void {
   const { connection } = navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } };
   if (connection?.saveData || connection?.effectiveType?.includes("2g")) return;
-  const rest: (() => Promise<unknown>)[] = [...(own ? [() => wear("usual")] : []), offerPages, shopPages, homePages, orderPages, mePages];
+  const rest: (() => Promise<unknown>)[] = [...(own ? [() => wear("usual")] : []), offerPages, shopPages, homePages, shopsPages, orderPages, mePages];
   const next = () => {
     const one = rest.shift();
     tell();

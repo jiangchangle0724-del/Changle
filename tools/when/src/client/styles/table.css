@@ -425,7 +425,7 @@ html[data-set] body {
   width: min(100%, 420px);
   margin: 52px auto 0;
 }
-/* a call that is every week: the ticket is the top one of a pad, whose next two show under it */
+/* every week: the ticket is the top one of a pad, whose next two show under it */
 .ticket[data-weekly]::before,
 .ticket[data-weekly]::after {
   content: "";
@@ -857,6 +857,10 @@ button.spot:active {
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
+/* (every week: which of them it is for) */
+.slip-of {
+  font-size: var(--text-sm);
+}
 .slip-line {
   display: flex;
   flex-wrap: wrap;
@@ -955,8 +959,16 @@ button.spot:active {
   display: flex;
   flex-direction: column;
 }
-.set-cal .set-hint {
-  margin-top: var(--space-3);
+/* adding it once is enough, and the other way to: on one line where they fit */
+.set-cal-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 var(--space-3);
+}
+.set-cal-line .set-hint {
+  padding-block: var(--space-2);
 }
 /* 每周都这个时间: the host's switch (`.auto` in event.css), under the two buttons whose work it changes */
 .auto.weekly {
@@ -973,8 +985,146 @@ button.spot:active {
 .weekly[aria-checked="true"] svg {
   transform: rotate(180deg);
 }
-.set-cal .weekly {
+.set-cal .weekly,
+.set-cal .weeks {
   margin-top: 10px;
+}
+/* those to come (ui/Weeks.tsx): a month of small tickets off the same pad, each with its two bites. White is a place taken; whoever can't make one tears it off, and its dashed place is left, as at the table */
+.weeks {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.weeks-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.week {
+  --bite: 5px;
+  position: relative;
+  display: flex;
+  /* all four beside each other, or two and two where the text is larger */
+  flex: 0 0 clamp(25% - 0.75 * var(--space-2), (17.5rem - 100%) * 999, 50% - 0.5 * var(--space-2));
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 5px 0;
+  border: 2px solid transparent;
+  border-radius: var(--r-small);
+  background: var(--color-surface);
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.week::before,
+.week::after {
+  content: "";
+  position: absolute;
+  top: calc(50% - var(--bite));
+  width: calc(var(--bite) * 2);
+  height: calc(var(--bite) * 2);
+  border-radius: 50%;
+  background: var(--table);
+}
+.week::before {
+  left: calc(var(--bite) * -1 - 2px);
+}
+.week::after {
+  right: calc(var(--bite) * -1 - 2px);
+}
+button.week {
+  transition: transform var(--dur-exit) var(--ease-out);
+}
+button.week:active {
+  transform: scale(0.95);
+}
+.week b {
+  font-size: var(--text-sm);
+  font-weight: 800;
+}
+.week small {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+.week i {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--night);
+  color: var(--gel);
+}
+.week[data-me="maybe"] i {
+  background: var(--cream-2);
+  color: var(--night);
+}
+.week:is([data-me="none"], [data-off], [data-me="no"]) {
+  background: none;
+}
+.week:is([data-me="none"], [data-off], [data-me="no"]) small {
+  color: inherit;
+}
+.week:is([data-me="none"], [data-off], [data-me="no"])::before,
+.week:is([data-me="none"], [data-off], [data-me="no"])::after {
+  display: none;
+}
+.week[data-me="none"] {
+  background: color-mix(in oklab, var(--cream) 50%, transparent);
+}
+.week[data-me="no"] {
+  border: 2px dashed color-mix(in oklab, var(--night) 52%, var(--table));
+}
+.week[data-me="no"] i {
+  background: none;
+  color: inherit;
+}
+.week[data-off] b {
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
+/* the last one, while nobody has said what it came to: a little receipt */
+.week[data-last] {
+  border-radius: 0;
+  background: var(--color-surface);
+}
+.week[data-last]::before {
+  display: none;
+}
+.week[data-last]::after {
+  top: calc(100% + 1px);
+  right: -2px;
+  left: -2px;
+  width: auto;
+  height: 6px;
+  border-radius: 0;
+  background: conic-gradient(from -45deg at bottom, transparent, var(--color-surface) 1deg 89deg, transparent 90deg) 50% 0 / 10px 5px repeat-x;
+}
+/* (what is torn off falls out of the row here) */
+.weeks-torn {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  pointer-events: none;
+}
+.weeks-torn .week {
+  position: absolute;
+}
+.weeks-hint {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-align: center;
+  text-wrap: balance;
 }
 html[data-set] .set-page .link-btn {
   text-decoration-color: currentColor;
@@ -1056,6 +1206,17 @@ html[data-set] .set-page .link-btn {
 }
 .set-foot .btn {
   outline: 3px solid var(--table);
+}
+/* (every week, or this one: side by side) */
+.set-foot .pair {
+  flex: 1;
+}
+.set-foot .pair .btn {
+  min-height: 60px;
+  padding-inline: var(--space-2);
+}
+:root[data-room="tight"] .set-foot .pair .btn {
+  min-height: 52px;
 }
 .set-page[data-asks] .set-more {
   padding-bottom: calc(var(--safe-bottom) + 120px);

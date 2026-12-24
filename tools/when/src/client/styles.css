@@ -1453,16 +1453,21 @@ html.has-sheet body {
 .set-time-day {
   font-weight: 800;
 }
-/* the best stretch of a time, at the top of its sheet */
-/* my own answer, on a time's sheet: beside its question */
+/* my own answer, on a time's sheet: beside its question, or under it where the three don't fit */
 .slot-mine {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2) var(--space-3);
 }
 .slot-mine .seg {
-  flex: 1;
+  flex: 1 1 auto;
 }
+.slot-mine .seg button {
+  padding-inline: 6px;
+  text-wrap: balance;
+}
+/* the best stretch of a time, at the top of its sheet */
 .slot-meet {
   display: flex;
   flex-direction: column;
@@ -1495,6 +1500,19 @@ html.has-sheet body {
   font-size: var(--text-sm);
   font-weight: 700;
   overflow-wrap: anywhere;
+}
+/* the host's: a tap on one is about them */
+.names li.name-btn {
+  padding: 0;
+}
+.name-btn button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--tap);
+  padding: 4px var(--space-3) 4px 8px;
+  border-radius: var(--r-pill);
+  text-align: start;
 }
 /* whoever hasn't said: a dashed ring, as at the table */
 .names li[data-waiting] {

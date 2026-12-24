@@ -18,7 +18,8 @@
 //   /tuan/assets/…                            the script, the styles and the fonts: plain files
 //   /tuan/assets/media/…                      the 开店 page's films, a piece at a time as a phone asks (src/server/media.ts)
 // The API (the shapes are in src/api.ts). Anyone, no sign-in:
-//   GET  /tuan/api/home                       home: the group buys open now at the shops shown there, and those shops
+//   GET  /tuan/api/home                       home and 商家: the group buys open now at the shops shown there, those shops, and the first of all their goods
+//   GET  /tuan/api/goods                      全部商品: every good that can be had now at the shops shown, a page at a time (?kind=, ?from=<how many before it>; and home's ?day=, ?area=, ?method=)
 //   GET  /tuan/api/offers/<id>                a group buy: the goods, what's left, who's in
 //   GET  /tuan/api/shops/<slug>               a shop and its group buys
 //   GET  /tuan/api/shops/<slug>/screen        店里的大屏: how its tables stand, the numbers called and those that wait (src/engine/screen.ts)
@@ -99,7 +100,7 @@ import { HERE_NOTE_MAX, hereRings, hereShut } from "../engine/here";
 import { timelineOf, type StepKind } from "../engine/timeline";
 import { ASKER_RE, ASKS_PER_NETWORK, ORDER_QUESTIONS, QUESTION_ID_RE, QUESTIONS_KEPT, readAnswer, readQuestion } from "../engine/questions";
 import { GIFT_CODE, GIFT_SENDS_A_DAY, giftUntil, readGift } from "../engine/gifts";
-import { SINCE_HEADER, TAIL_HEADER, type ApiError, type AwayPage, type Same, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type SeatsPage, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type RunOrder, type RunPage, type PaymentsPage, type PublicQuestion, type PublicReview, type VisitSaid, type QuestionsPage, type AmountChange, type CheckedPayment, type BulkMoved, type StepsPage, type AlsoPage, type BadgeMark, type PermitCheck, type BoardMoved, type BoardPage, type BookingCard, type BookingPage, type BookingNow, type LinePage, type LineMoved, type CustomCard, type CustomOffer, type CustomPage, type CustomSetup, type CustomsPage, type MyCustomsPage, type ShopCustom, type ShopCustomPage, type BookingSetup, type BookPage, type ScreenPage, type FloorSales, type MyShop, type ShopFloor, type MyBookingsPage, type Worded, type WordsPage, type CodesSetup, type TablePage, type WantMoved, type AccountOrders, type TopPage, type TopPut, type TakePage, type StockPage, type WaitState } from "../api";
+import { SINCE_HEADER, TAIL_HEADER, type ApiError, type AwayPage, type Same, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodsPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type SeatsPage, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type RunOrder, type RunPage, type PaymentsPage, type PublicQuestion, type PublicReview, type VisitSaid, type QuestionsPage, type AmountChange, type CheckedPayment, type BulkMoved, type StepsPage, type AlsoPage, type BadgeMark, type PermitCheck, type BoardMoved, type BoardPage, type BookingCard, type BookingPage, type BookingNow, type LinePage, type LineMoved, type CustomCard, type CustomOffer, type CustomPage, type CustomSetup, type CustomsPage, type MyCustomsPage, type ShopCustom, type ShopCustomPage, type BookingSetup, type BookPage, type ScreenPage, type FloorSales, type MyShop, type ShopFloor, type MyBookingsPage, type Worded, type WordsPage, type CodesSetup, type TablePage, type WantMoved, type AccountOrders, type TopPage, type TopPut, type TakePage, type StockPage, type WaitState } from "../api";
 import { BASE } from "../base";
 import { appliedNotice, decidedNotice, readApplication, readDecision, type NewApplication } from "../engine/apply";
 import { changedFields, planEdit, type Used } from "../engine/edit";
@@ -180,7 +181,7 @@ import {
   cancelOrder,
   decideApplication,
   hasPhoto, noteMedium, photoMedium, photosWithoutMedium, ownsPhoto, takeAiUse, monthlyAiUses, itemSections, recordAiBulk, aiBulkCounts,
-  homeBook, pickupAvailability,
+  homeBook, goodsInTurn, kindsSelling, shopTurns, GOODS_PAGE, pickupAvailability,
   insertApplication,
   insertOffer, readDailies, readMeals, readPacks, readTaxed,
   offerByKey,
@@ -774,22 +775,29 @@ async function homeData(db: D1Database, now: number, filter?: PickupFilter, week
   const when = pickupAvailability(db, now, filter);
   const narrow = filter ? await when : undefined;
   const shelves = async () => {
-    const { stores, ...book } = await homeBook(db, now, when, narrow, weekly);
+    const { stores, turns, ...book } = await homeBook(db, now, when, narrow, weekly);
     // (each shop's card shows a few of its own goods: the ones with a picture that can be had, for the first shops on the page)
     const shown = stores.slice(0, HOME_STORES_MAX);
-    const [goods, pasts] = await Promise.all([goodsOf(db, shown.map((store) => store.id), HOME_STORES_MAX * STORE_GOODS_MAX, now), shopPasts(db, shown.map((store) => store.shopId))]);
+    const [goods, pasts, first, kinds] = await Promise.all([
+      goodsOf(db, shown.map((store) => store.id), HOME_STORES_MAX * STORE_GOODS_MAX, now),
+      shopPasts(db, turns.map((turn) => turn.id)),
+      // 全部商品, its first page (T129): the rest is asked for as it's scrolled to (seeGoods)
+      weekly ? null : goodsInTurn(db, turns, now, 0, narrow),
+      weekly ? [] : kindsSelling(db, turns, now, narrow),
+    ]);
     const shopOfStore = new Map(shown.map((store) => [store.id, { slug: store.slug, name: store.name }]));
     const few = fewEach(goods.filter((good) => good.photo && good.left), HOME_GOODS_EACH);
     // (已售: how many orders have had each)
     const sold = await withSold(db, few, new Map(shown.map((store) => [store.id, store.shopId])), pasts);
-    return { book, goods: sold.map(({ detail, ...good }) => ({ ...good, shop: shopOfStore.get(good.offerId) ?? { slug: "", name: "" } })) };
+    const all = first && { goods: await withSold(db, first.goods, first.whose, pasts), ...pageOf(first.total, 0), kinds };
+    return { book, all, goods: sold.map(({ detail, ...good }) => ({ ...good, shop: shopOfStore.get(good.offerId) ?? { slug: "", name: "" } })) };
   };
   // (限时特价: what's on sale now, a few a group buy, the soonest to end first)
   const bargains = async () => {
     const few = fewEach(await saleGoods(db, now, HOME_SALES_LOOKED, narrow), HOME_SALES_EACH).slice(0, HOME_SALES_MAX);
     return withSold(db, few);
   };
-  const [available, { book, goods: sold }, onSale, booked, makers, top] = await Promise.all([
+  const [available, { book, all, goods: sold }, onSale, booked, makers, top] = await Promise.all([
     when, shelves(), bargains(), takenAtShops(db, now, 30 * 60_000), customShops(db),
     // what stands at the front of 为你推荐 (热门 15, src/server/top.ts): with the whole of home, not a part of it; home stands without it
     filter || weekly ? null : homeTop(db, now).catch((e) => (console.error("tuan top", e), null)),
@@ -802,7 +810,26 @@ async function homeData(db: D1Database, now: number, filter?: PickupFilter, week
     const held = [...taken, ...made].map((one) => heldBy(one, now)).filter((one): one is Held => one !== null);
     return [slug, { unit: plan.unit, free: plan.live && openAt(plan, now).open ? spareNow(plan, held, now).free : null }];
   }));
-  return { ...(top ? { top } : {}), windows: available.windows, ...book, shops: book.shops.map((shop) => (books.has(shop.slug) || makers.has(shop.slug) ? { ...shop, ...(books.has(shop.slug) ? { books: books.get(shop.slug) } : {}), ...(makers.has(shop.slug) ? { makes: makers.get(shop.slug)!.kinds.map((kind) => kind.name) } : {}) } : shop)), goods, sales, now } satisfies HomePage;
+  return { ...(top ? { top } : {}), windows: available.windows, ...book, shops: book.shops.map((shop) => (books.has(shop.slug) || makers.has(shop.slug) ? { ...shop, ...(books.has(shop.slug) ? { books: books.get(shop.slug) } : {}), ...(makers.has(shop.slug) ? { makes: makers.get(shop.slug)!.kinds.map((kind) => kind.name) } : {}) } : shop)), goods, sales, ...(all ? { all: { ...all, goods: all.goods.map((good) => ({ ...good, pickup: available.offers.get(good.offerId) })) } } : {}), now } satisfies HomePage;
+}
+
+/** Where a page of 全部商品 that starts at `from` leaves off. */
+const pageOf = (total: number, from: number): Pick<GoodsPage, "total" | "next"> => ({ total, ...(from + GOODS_PAGE < total ? { next: from + GOODS_PAGE } : {}) });
+/** The most a page may start after: nobody scrolls past so many, and what comes before it is read each time. */
+const GOODS_FROM_MAX = 5000;
+/** 全部商品 on home (T129), a later page of it, or the first of one kind of shop's: goods in the shops' turn (goodsInTurn). */
+async function seeGoods(db: D1Database, url: URL, now: number): Promise<Response> {
+  const filter = pickupFilter(url);
+  const kind = url.searchParams.get("kind");
+  const start = url.searchParams.get("from") ?? "0";
+  if (filter === "bad" || (kind !== null && !(SHOP_KINDS as readonly string[]).includes(kind)) || !/^\d{1,4}$/.test(start) || Number(start) > GOODS_FROM_MAX) return refuse("bad");
+  const from = Number(start);
+  const when = pickupAvailability(db, now, filter);
+  const narrow = filter ? await when : undefined;
+  const turns = (await shopTurns(db, now, narrow)).filter((turn) => !kind || turn.kind === kind);
+  const [available, page] = await Promise.all([when, goodsInTurn(db, turns, now, from, narrow)]);
+  const goods = (await withSold(db, page.goods, page.whose)).map((good) => ({ ...good, pickup: available.offers.get(good.offerId) }));
+  return json({ goods, ...pageOf(page.total, from) } satisfies GoodsPage);
 }
 
 /** A few goods of each group buy, in their order (a good's options count as one good: home shows them as one tile). */
@@ -4392,6 +4419,14 @@ function homeFirst(data: HomePage, now: number): string | null {
   return good?.photo && PHOTO_RE.test(good.photo) ? `${BASE}/img/${good.photo}/s` : null;
 }
 
+/** …and 商家: the first shop's first good on its card, or its cover. */
+function shopsFirst(data: HomePage): string | null {
+  const shop = data.shops[0];
+  const good = shop && data.goods.find((one) => one.shop.slug === shop.slug && one.photo)?.photo;
+  if (good && PHOTO_RE.test(good)) return `${BASE}/img/${good}/s`;
+  return shop?.cover && PHOTO_RE.test(shop.cover) ? `${BASE}/img/${shop.cover}/m` : null;
+}
+
 /** A shop as search engines read it (schema.org): what kind of place, its name, line, address, picture, and how to reach it where it says. */
 function storeData(shop: Shop, url: string, line: string, image: string | null, also?: string): Record<string, unknown> {
   const type = shop.kind === "bakery" ? "Bakery" : shop.kind === "kitchen" ? "FoodEstablishment" : "Store";
@@ -4442,6 +4477,9 @@ function productData(shop: Shop, item: Item, url: string, images: string[], avai
 // (the halls' page, T94, for whoever runs a place with tables, rooms or chairs)
 const HALL_TITLE = "台球厅、KTV、美甲的预约和开台 Bookings for halls, karaoke and salons";
 const HALL_LINE = "客人在手机上看空位、约时间、排号、点喝的，你点一下就开台、结账。现在免费，不抽成。People see what's free, book, wait in line and order from their table; you open it and close its bill with one tap. Free now, and no cut.";
+// (商家, T129: the shops, a place of the app's own)
+const SHOPS_TITLE = "大温的小店 Small shops in Greater Vancouver";
+const SHOPS_LINE = "私厨、烘焙、农场、手作，还有能约位的店，都在这里。Home kitchens, bakeries, farms, makers and places to book, all in one list.";
 const SELL_TITLE = "开一家自己的小店 Open a shop of your own";
 const SELL_LINE = "私厨、烘焙、手作、团购：手机上三步开店，顾客在微信里点开就能下单。不抽成，现在开店免费。Home kitchens, bakes, handmade and group buys: open a shop in three steps on your phone. No cut, and free to open now.";
 
@@ -4452,7 +4490,7 @@ const GIVEN_LINE = "给你开好的店，点开看看，喜欢就收下。A shop
 async function sitemap(env: Env, url: URL): Promise<Response> {
   await ensureSchema(env.DB);
   const [slugs, goods] = await Promise.all([listedShops(env.DB, 1000), listedGoods(env.DB, 4000)]);
-  const pages = [`${BASE}/sell`, `${BASE}/hall`, ...slugs.map((slug) => `${BASE}/s/${slug}`), ...goods.map((good) => `${BASE}/t/${good.offerId}/${good.itemId}`)];
+  const pages = [`${BASE}/shops`, `${BASE}/sell`, `${BASE}/hall`, ...slugs.map((slug) => `${BASE}/s/${slug}`), ...goods.map((good) => `${BASE}/t/${good.offerId}/${good.itemId}`)];
   const body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((page) => `  <url><loc>${url.origin}${page}</loc></url>`).join("\n")}\n</urlset>\n`;
   return new Response(body, { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=3600", "x-content-type-options": "nosniff" } });
 }
@@ -4468,14 +4506,17 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
   const n = parts.length;
   // home is at /tuan/; /tuan, and the preview it was until it went on the site's Tools tab, lead there
   if ((n === 0 && url.pathname === BASE) || (n === 1 && a === "preview")) return Response.redirect(new URL(`${BASE}/`, url).toString(), 301);
-  if (n === 0) {
+  // (home, and 商家 (T129): two pages of one answer, so going from one to the other asks for nothing)
+  if (n === 0 || (n === 1 && a === "shops")) {
     let home: HomePage | null = null;
     const boot = await bootOf(env.DB, async () => {
       await ensureSchema(env.DB);
       home = await homeData(env.DB, Date.now());
       return { path: "/home", data: home };
-    }, "/");
-    return shell(env, url, null, 200, true, undefined, undefined, boot, home ? homeFirst(home, Date.now()) : null);
+    }, n ? "/shops" : "/");
+    if (n === 0) return shell(env, url, null, 200, true, undefined, undefined, boot, home ? homeFirst(home, Date.now()) : null);
+    const address = `${url.origin}${BASE}/shops`;
+    return shell(env, url, SHOPS_TITLE, 200, true, { goods: [], photo: null, line: SHOPS_LINE }, { canonical: address, data: { "@context": "https://schema.org", "@type": "CollectionPage", name: SHOPS_TITLE, description: SHOPS_LINE, url: address, inLanguage: ["zh-CN", "en"] } }, boot, home ? shopsFirst(home) : null);
   }
   if (n === 1 && a === "sitemap.xml") return sitemap(env, url);
   // 开店: for whoever might open a shop, so search engines may list it, and a link to it shows its picture
@@ -4672,6 +4713,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
   // the public half of this Worker's push key, which phones subscribe with (src/server/push.ts)
   if (n === 1 && a === "push" && get) return json({ key: (await pushKeys(db, now)).publicKey } satisfies PushKey);
   if (n === 1 && a === "search" && get) return seeSearch(db, url, now);
+  if (n === 1 && a === "goods" && get) return seeGoods(db, url, now);
   if (n === 2 && a === "goods" && b === "look" && post) return seeKept(req, db, now);
   if (n === 2 && a === "coupons" && b === "look" && post) return seeCoupons(req, db, now);
   if (n === 2 && a === "goods" && b === "push" && post) return goodsPush(req, env, now);

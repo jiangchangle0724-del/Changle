@@ -6,7 +6,7 @@
 //                          Vancouver's weather
 // Each gathering is one Durable Object (EventDO) with its own small SQLite database. It keeps the
 // rows, tells every open phone when something changes and who else has the page open, and deletes
-// itself 60 days after it was made (a call that is every week: after it was last opened).
+// itself 60 days after it was made (one that is every week: after it was last opened).
 import { DurableObject } from "cloudflare:workers";
 import { fileOf } from "../../../../site/worker/files";
 import { cutOff, doorOf, mayPass, networkOf, Pace, sealed, tooFast, type Limiter } from "../../../../site/worker/guard";
@@ -17,11 +17,11 @@ import { isNamed, SPOT_MAX } from "../engine/spot";
 import { cleanText } from "../engine/text";
 import { ADMIN_RE, CODE_RE, KEY_RE, makeAdminCode, makeCode } from "../engine/ids";
 import { vancouverDay } from "../engine/time";
-import { homeZone, turnOf } from "../engine/weekly";
+import { homeZone, offAfter, spotOnce, turnOf } from "../engine/weekly";
 import type { EventState, Here } from "../engine/types";
 import { NO_FORECAST, readForecast, WEATHER_SOURCE, type Forecast } from "../engine/weather";
 import { EventRoom, KEEP_MS, QUIET_MS, type ErrorCode, type Fail, type HostAction, type Meta, type Row, type Store } from "../room/event";
-import { GIVEN, KEY_HEADER, type ApiError, type Claimed, type Created, type Given, type Hello, type Hosted, type LedgerPut, type LedgerWay, type Push, type Saved, type Snapshot, type Voted } from "../room/protocol";
+import { GIVEN, KEY_HEADER, type ApiError, type Came, type Claimed, type Created, type Given, type Hello, type Hosted, type LedgerPut, type LedgerWay, type Push, type Saved, type Snapshot, type Voted } from "../room/protocol";
 import { keptKey, withKey } from "./phone";
 
 export interface Env {
@@ -248,7 +248,7 @@ async function answer(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
   const code = parts[2];
   const stub = env.EVENTS.get(env.EVENTS.idFromName(code));
   const what = parts[3];
-  /** The answer to a phone the gathering knows by this key: it keeps the key for good (./phone.ts), unless it has already. A call that is every week lasts longer each time it is opened, and so does its key. */
+  /** The answer to a phone the gathering knows by this key: it keeps the key for good (./phone.ts), unless it has already. One that is every week lasts longer each time it is opened, and so does its key. */
   const known = (res: Response, until: number, longer = false) => (key && (longer || keptKey(req) !== key) ? withKey(res, key, code, until, req) : res);
 
   if (parts.length === 3 && req.method === "GET") {
@@ -273,9 +273,14 @@ async function answer(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
     const next = state && turnOf(state, Date.now());
     if (!next) return new Response("not found", { status: 404, headers: { "cache-control": "no-store" } });
     const { day, part, at, from, to } = next.set;
-    // what was chosen in 随便 isn't known here (engine/spot.ts): the phone says its name, for this one file
-    const where = state.spot && (isNamed(state.spot) ? state.spot.name : cleanText(url.searchParams.get("where"), SPOT_MAX));
-    return new Response(toIcs({ code: state.code, title: state.title, day, part, setAt: at, from, to, hours: state.hours?.[part], where: where ?? undefined, weekly: state.weekly ? homeZone(state.places) : undefined, changes: state.v }), {
+    // every week; or this one alone, for somebody who comes just this once
+    const alone = !!state.weekly && url.searchParams.has("alone");
+    const every = state.weekly && !alone ? { weekly: homeZone(state.places), off: offAfter(state, next.n) } : { alone };
+    // (every week's place is where they are as a rule, not where this one is.) What was chosen in 随便 isn't
+    // known here (engine/spot.ts): the phone says its name, for this one file
+    const spot = state.weekly && !alone ? state.spot : spotOnce(state, next.n);
+    const where = spot && (isNamed(spot) ? spot.name : cleanText(url.searchParams.get("where"), SPOT_MAX));
+    return new Response(toIcs({ code: state.code, title: state.title, day, part, setAt: at, from, to, hours: state.hours?.[part], where: where ?? undefined, ...every, changes: state.v }), {
       headers: {
         "content-type": "text/calendar; charset=utf-8",
         "content-disposition": `inline; filename="when-${state.code}.ics"`,
@@ -301,6 +306,10 @@ async function answer(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
   if (what === "start") {
     const voted = await stub.vote(keyHash, input.starts);
     return voted.ok ? json({ state: voted.state } satisfies Voted) : failed(voted);
+  }
+  if (what === "come") {
+    const said = await stub.come(keyHash, input);
+    return said.ok ? json({ state: said.state } satisfies Came) : failed(said);
   }
   if (what === "ledger") {
     const put = await stub.putLedger(keyHash, input, await keptHash(req));
@@ -528,6 +537,12 @@ export class EventDO extends DurableObject<Env> {
     if (!(await this.live())) return { ok: false, error: "gone" };
     const voted = this.room.vote(keyHash, starts);
     return voted.ok ? { ok: true, state: this.changed() } : voted;
+  }
+
+  async come(keyHash: string, input: Record<string, unknown>): Promise<WithState | Fail> {
+    if (!(await this.live())) return { ok: false, error: "gone" };
+    const said = this.room.come(keyHash, input, Date.now());
+    return said.ok ? { ok: true, state: this.changed() } : said;
   }
 
   async hostAct(keyHash: string, action: HostAction): Promise<WithState<{ id?: string }> | Fail> {

@@ -177,14 +177,6 @@ function DrawGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
     Object.assign(neon.look, { fuse: 0, tip: 0 });
     neon.wake();
   }, [neon, timeUp, phase]);
-  // the board is as big held upright as it is sideways: no card that says to turn the phone
-  useEffect(() => {
-    const html = document.documentElement;
-    html.dataset.portrait = "";
-    return () => {
-      delete html.dataset.portrait;
-    };
-  }, []);
 
   /* ------------------------------------------------------------ a round, step by step */
 
