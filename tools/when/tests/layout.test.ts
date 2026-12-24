@@ -11,8 +11,8 @@ import { addDays, instant, weekday } from "../src/engine/time";
 const run = (from: string, n: number) => Array.from({ length: n }, (_, i) => addDays(from, i));
 
 test("every dish on the turntable is what its own title is about, in both languages", () => {
-  assert.equal(ACTIVITIES.length, 12);
-  assert.equal(new Set(ACTIVITIES).size, 12);
+  assert.equal(ACTIVITIES.length, 13);
+  assert.equal(new Set(ACTIVITIES).size, 13);
   for (const activity of ACTIVITIES) {
     if (activity === "own") continue;
     assert.equal(activityOf(activityTitle(activity, "zh")), activity);

@@ -6,10 +6,8 @@ import type { Lang } from "./types";
 
 export type Activity = "hotpot" | "games" | "karaoke" | "hike" | "movie" | "ball" | "own" | "birthday" | "drinks" | "bbq" | "meal" | "coffee" | "call";
 
-/** The dishes as they stand round the home page's turntable, clockwise from the one in front. "own" is the covered one: write your own. */
-export const ACTIVITIES: readonly Activity[] = ["hotpot", "games", "karaoke", "hike", "movie", "ball", "own", "birthday", "drinks", "bbq", "meal", "coffee"];
-/** The same for a call between places (call.ts), which starts with the phone in front: nobody passes a hot pot through a screen. */
-export const CALL_ACTIVITIES: readonly Activity[] = ACTIVITIES.map((activity) => (activity === "hotpot" ? "call" : activity));
+/** The dishes as they stand round the home page's turntable, clockwise from the one in front. "own" is the covered one: write your own. The last stands beside the first, in sight at once: "call" is for people who aren't here (call.ts). */
+export const ACTIVITIES: readonly Activity[] = ["hotpot", "games", "karaoke", "hike", "movie", "ball", "own", "birthday", "drinks", "bbq", "meal", "coffee", "call"];
 
 const TITLES: Record<Exclude<Activity, "own">, Record<Lang, string>> = {
   hotpot: { zh: "吃火锅", en: "Hot pot" },
