@@ -240,7 +240,7 @@ export function Friend({ code, onBack }: { code?: string; onBack: () => void }) 
   const [answer, setAnswer] = useState<Answer | undefined>(draft?.answer);
   const [three, setThree] = useState(() => threeWords(Math.random));
   const [tool, setTool] = useState<Tool>({ color: INK_COLORS[0], width: BRUSHES[1], erasing: false });
-  const [inkNow, setInkNow] = useState({ empty: !draft, canUndo: false });
+  const [inkNow, setInkNow] = useState({ empty: !draft?.lines.length, canUndo: false });
   const [made, setMade] = useState<{ code: string; lines: readonly Ink[] } | null>(own && got ? { code: code!, lines: got.lines } : null);
   const [sending, setSending] = useState<Sending | null>(null);
   const [sure, setSure] = useState(false);
@@ -325,6 +325,8 @@ export function Friend({ code, onBack }: { code?: string; onBack: () => void }) 
     pad.current?.reset();
     setUsed(0);
     setMine({ word: three[k], answer });
+    // (a phone that lets go of the page in the meantime comes back to this word, and to what it answers)
+    keepDraft({ word: three[k], answer, lines: [] });
     drawSound.ready();
     setPhase("draw");
   };
@@ -332,7 +334,7 @@ export function Friend({ code, onBack }: { code?: string; onBack: () => void }) 
     pad.current?.lift();
     const lines = pad.current?.ink() ?? [];
     const letters = mine && write({ ...mine, lines });
-    if (!mine || !letters) return;
+    if (!mine || !letters) return setUsed(1);
     rememberSent(letters, mine.word);
     dropDraft();
     track("set", COUNTED, "one");
@@ -468,7 +470,7 @@ export function Friend({ code, onBack }: { code?: string; onBack: () => void }) 
                 </span>
               )}
               {phase === "show" && <button type="button" className="dg-skip" onClick={lights.skip} aria-label={zh ? "跳过" : "Skip"} />}
-              {((phase === "answer" && got) || (phase === "ready" && made)) && (
+              {neon && ((phase === "answer" && got) || (phase === "ready" && made)) && (
                 <button type="button" className="dg-skip fr-again" onClick={() => lightUp(phase === "answer" ? got!.lines : made!.lines)} aria-label={zh ? "再亮一遍" : "Light it up again"}>
                   <RotateCcw size={18} aria-hidden="true" />
                 </button>

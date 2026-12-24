@@ -709,6 +709,22 @@
   white-space: nowrap;
 }
 
+/* (in English it can be four words long: on a phone it takes two lines, and the blanks keep their room) */
+@media (max-width: 430px) {
+  html:lang(en) .dg-kind > span {
+    max-width: 112px;
+    padding: 4px 10px 4px 7px;
+    border-radius: var(--r-field);
+    font-size: var(--text-xs);
+    line-height: 1.12;
+    text-wrap: balance;
+    white-space: normal;
+  }
+  .dg-kind svg {
+    flex: none;
+  }
+}
+
 /* the word as blanks: a place for each character or letter, as wide as there is room for */
 .dg-slots {
   container-type: inline-size;

@@ -10,8 +10,9 @@ import { nameOf, wordOf, type Answer, type WordAt } from "./link";
 
 const KEY = "changle.draw.friend";
 const DRAFT = "changle.draw.draft";
-/** a drawing somebody left lying longer than this (ms) isn't asked about any more */
+/** a drawing somebody left lying longer than this (ms) isn't there any more; a word with nothing drawn yet, not for long */
 const OLD = 24 * 3600_000;
+const EMPTY = 30 * 60_000;
 const MANY = 40;
 
 type Kept = { sent: { n: number; w: WordAt }[]; /** the ones it has open once, and the ones it has guessed (or given up) */ seen: number[]; done: number[] };
@@ -68,8 +69,8 @@ export function keepDraft(d: Draft) {
 export function readDraft(): Draft | null {
   try {
     const d = JSON.parse(localStorage.getItem(DRAFT) ?? "null") as { t: number; word: WordAt; answer?: Answer; art: string } | null;
-    const lines = d && Date.now() - d.t < OLD ? unpack(d.art) : null;
-    return d && lines?.length && wordOf(d.word) ? { word: d.word, answer: d.answer, lines } : null;
+    const lines = d && Date.now() - d.t < (d.art ? OLD : EMPTY) ? unpack(d.art) : null;
+    return d && lines && wordOf(d.word) ? { word: d.word, answer: d.answer, lines } : null;
   } catch {
     return null;
   }
