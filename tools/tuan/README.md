@@ -479,6 +479,25 @@ changes nothing, and the server reads again and retries once. So a buyer changin
 the merchant marks it paid can't leave the shelf and the orders disagreeing. The tests check that
 they agree after a crowd of orders, changes and cancellations at once.
 
+What a merchant reads and writes is **what's there now** (T126, `src/engine/stock.ts`), never the running total
+the table keeps: 10 in the field is ten on the counter, whatever's been ordered. The page sends the total made
+from it and the `sold` it saw, so an order that comes in while they type comes off it.
+
+* **库存** (`ui/StockSheet.tsx`, `StockBar.tsx`; `GET`/`POST /tuan/api/my/offers/<id>/stock`): all of a list's
+  goods on one sheet, a number each, without the editor: from 今天 (有人等到货, and what's running low) and
+  商品. What's sold out and waited for comes first. A save moves the list's revision on (`items.stock`), so an
+  editor open elsewhere hears before it saves over it.
+* **每天早上自动补货** (`items.daily`, `0088_waits.sql`): a shop's own good that's made every morning is there
+  again every morning, as much of it as ticked, whatever was left: the timer's first run of the day on
+  Vancouver's clock (`fillDaily`). Sold out before then, its page says 今天的卖完了 and how much there is
+  tomorrow. 先不卖 stops it.
+* **到货告诉我** (`ui/Wait.tsx`, `src/server/stock.ts`, the table `waits`): where the + was, on what's sold out. A row
+  a phone, with where it can be told if it said yes, and nobody's name. When it can be had again (the stock
+  sheet says so at once, by day; else the timer's next run), the phones that asked first are told, as many as
+  there are orders to be had, once; the rest at the next look if there's still some. A phone that can't be told
+  counts too: the good is kept there (收藏), and 我的 says 到货了. The shop sees how many wait: on 今天, on the
+  sheet, in the morning's word and in 每日小结. A row goes once it's told, taken back, or after ninety days.
+
 ### Who may see and do what
 
 - **Anyone with the link** sees a group buy: the goods, what's left, and the list of who's in

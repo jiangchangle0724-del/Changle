@@ -4760,8 +4760,10 @@ describe("手机推送", () => {
     expect(said(await post("/goods/push", { do: "on", sub: phones[1].sub, lang: "zh", goods: [{ offerId: at.id, itemId: rice }] }))).toBe("ok");
     const tokens = [];
     for (const [n, one] of phones.entries()) {
-      const got = (await ask(one.sub)).data;
+      // (the first is noted before its phone has said that it may be told, as the page does; then it's told where)
+      const got = (await ask(n ? one.sub : undefined)).data;
       expect(got).toEqual({ on: true, token: expect.stringMatching(/^[0-9a-z]{24}$/) });
+      if (!n) expect((await post<WaitState>(`/offers/${at.id}/goods/${rice}/wait`, { do: "on", token: got.token, sub: one.sub, lang: "zh" })).data).toEqual({ on: true, token: got.token });
       tokens.push(got.token!);
       await set("UPDATE waits SET created_at = ? WHERE token = ?", Date.now() - (10 - n) * 60_000, got.token);
     }
@@ -4805,6 +4807,8 @@ describe("手机推送", () => {
     expect(said(await ask(phones[0].sub))).toBe("409 closed");
     expect(said(await post(`/offers/${at.id}/goods/nosuchgood/wait`, { do: "on" }))).toBe("404 notfound");
     expect(said(await post(`/offers/${at.id}/goods/${rice}/wait`, { do: "check", token: "x" }))).toBe("400 bad");
+    // (where to be told, for one that waits no more)
+    expect((await post<WaitState>(`/offers/${at.id}/goods/${rice}/wait`, { do: "on", token: tokens[0], sub: phones[0].sub })).data.on).toBe(false);
   });
 
   it("预约提醒: within the hour before the time booked, the phones that asked of an order are told once; not one booked late, cancelled or handed over", async () => {
