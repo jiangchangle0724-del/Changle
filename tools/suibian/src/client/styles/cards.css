@@ -37,6 +37,8 @@
 .cover .dish { width: auto; height: 86%; }
 /* On a small phone, a lower picture: the first place's two answers show without scrolling. */
 @media (max-height: 640px) { .places .cover { height: calc(var(--tap) * 2.4); } }
+/* (a holiday has a line about its hours over the list: the first picture gives way to it) */
+@media (min-height: 641px) and (max-height: 760px) { .hours-note ~ .places > .place:first-child:not(.compact) .cover { height: calc(var(--tap) * 2.75); } }
 @media (max-height: 580px) {
   .places .cover { height: calc(var(--tap) * 1.8); }
   /* (what speaks for it: once it's opened) */
