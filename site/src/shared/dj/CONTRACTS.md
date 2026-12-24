@@ -43,7 +43,7 @@ It is built inside the site, not as its own project: the rules run on the site's
 | The speaker on its own (no table) | `site/src/party/dj/TestPage.tsx`, at changle.ca/dj/test |
 | Lyria: the relay on the rooms server | `site/worker/lyria.ts` (in the table's Durable Object, `index.ts`) |
 | Lyria: the speaker's side | `site/src/party/dj/lyria/` (`LyriaDj.ts`, `prompts.ts`, `beat.ts`), switched in `useBooth.ts` |
-| A fake Lyria for local runs | `site/scripts/fake_lyria.mjs`; the chain's check `site/scripts/dj_lyria_check.py` |
+| A fake Lyria for local runs | `site/scripts/fake_lyria.mjs` |
 | A whole song from YouTube on the speaker | `site/src/party/dj/TubePlayer.tsx` (the screen), `tube.ts` (the one player: ready, on the bar) |
 | Finding a song's video (phone, rooms server) | `site/src/party/dj/phone/youtube.ts`, `site/worker/youtube.ts`; the link box in `phone/DeckPad.tsx` |
 
@@ -950,7 +950,7 @@ TV (speaker) ──/room/CODE/lyria?sid=<its screen id>──▶ the table's Dur
 - **Local runs** never reach Google: `node scripts/fake_lyria.mjs` speaks the same protocol (music
   twice as fast as real time, a kick on every beat 137 ms in), and `DEV_LYRIA_URL=ws://127.0.0.1:8790`
   with `DEV_LYRIA_ANYONE=1` in `site/worker/.dev.vars` points the rooms server at it and lets any
-  table try. `scripts/dj_lyria_check.py` runs the whole chain.
+  table try.
 - **Not yet:** a change of tempo or key (needs `RESET_CONTEXT`, a hard cut: A4 does it on a drop);
   a smooth hand-over from the stand-in; Lyria's own price (Steve's tests and Google's bill will
   tell). A Workers WebSocket message is at most 1 MiB; Lyria's chunks are far below.
@@ -1017,47 +1017,7 @@ and is back if they can't be. While a song's video covers the whole TV, none of 
   for each stretch (every word from the guide), the Lyria DJ (hand-over, seconds ahead, pausing
   Lyria, the stretch heard, reconnecting, stopping with a reason); the sound board's files (every
   sound's there and none left over, named in both languages, 20 s at most, 8 MB at most in all).
-- `python3 scripts/dj_check.py`: with the local servers running, the speaker test page in WebKit
-  and Chromium (phone and desktop sizes) and a whole table (a TV, two phones). Results:
-  `docs/dj-booth-sound-check.md`.
-- `python3 scripts/dj_lyria_check.py [chromium|webkit]`: with the fake Lyria too, the whole chain
-  (relay, hand-over, the beat, the peak, a dropped stream, the stand-in back).
 - `npx tsx tests/dj-presets.test.ts`: the 12 Lyria presets (C1).
-- `python3 scripts/dj_local_check.py [chromium|webkit]`: a night of the host's songs in browsers:
-  three made-up song files added on the TV (their tempos heard), the switch to them, the phones'
-  decks and the next song by name, a sound from the board over them, a song asked for from them up next and
-  dropped into (its loud part on the drop's bar, the player's crossfader there), the DJ dropping
-  into the next as one ends, and back to the stand-in. `tests/dj.test.ts` has the beat finder on
-  made-up songs, the tags, and the local DJ on a pretend speaker; `tests/engine.test.ts` the room's
-  rules for them.
-- `python3 scripts/dj_youtube_check.py [chromium|webkit]`: whole songs from YouTube in browsers,
-  a TV and three phones (YouTube's player stood in for by one that behaves like it: it loads,
-  buffers a video's start, plays an ad first, refuses a video kept on YouTube, and can want a tap
-  like Safari; the rooms server's lookups stood in for, the key on or off): a pasted link waiting
-  ready in the TV's corner (held at 0:00, never heard) and heard on its drop's bar, the DJ playing
-  up to the bar and letting go on it; the speaker's own sounds on their own way out over it, the air
-  horn from the board on the TV at once; anyone can skip it; it ends, and the DJ comes back; the 歌单 on every phone, who can take one out, the TV's count, the host's 随机;
-  a song picked from the list with the key on (one search, none while typing it, an ad played out
-  muted first, on its bar); no key: a list song asks for its link (YouTube's search a tap away, a
-  pasted link plays it whole, or the remix alone); a video that won't play here comes off its song
-  (the phone says why) and its drop plays the remix; a TV that wants a tap (opened again): one tap
-  in the corner and the song starts by itself on its bar, untapped the DJ plays on until someone
-  taps; nothing goes to Apple. The song's start against the bar is printed: this two-core machine
-  without a graphics chip runs the page's timers up to 0.3 s late, so that's its line here.
-  `tests/dj.test.ts` has the links, the search answer and the TV's player against the same stand-in
-  (ready, on its moment within 40 ms, the roll for a press that comes late, an ad, a video that
-  won't play, a browser that wants a tap); `tests/engine.test.ts` the room's side.
-- `python3 scripts/dj_mine_check.py [chromium|webkit]`: songs from the phones in browsers: no
-  我的歌 card on the host's phone, 从手机传歌 on every one; two made-up songs and a broken file sent
-  from Ben's (not the host's), each one's word back (on the playlist, can't be played), both his on
-  the 歌单 at once, the first whole on the TV in its own sound (the DJ quiet under it, a card saying
-  whose, no video), 暂停 stopping it and 播放 carrying it on from there, 快进 and 快退 jumping it 30
-  seconds, 切歌 bringing his second;
-  the same file from Amy's phone (the TV had it: on her 歌单 too); someone sitting down and sending
-  one as someone else getting it as their own; the TV opened again losing the files, and the songs
-  from them leaving the 歌单. `tests/dj.test.ts` has the pieces (read back byte for byte, every bad
-  one turned away); `tests/engine.test.ts` the room's side (on the 歌单 by itself, whole, 切歌 and
-  上一曲, already there, someone not at the table, the TV without them).
 - `python3 scripts/dj_dancer_check.py [chromium|webkit]`: the TV after Steve's Nov 14 trim, in
   browsers, a TV and two phones: up top only the song up next; no night's curve; the dancer on the
   left, only her (no card, no words), drawn and dancing where there's no graphics chip; the phones
@@ -1068,63 +1028,9 @@ and is back if they can't be. While a song's video covers the whole TV, none of 
   down and her hips over her spot) and which dance when; `tests/dj.test.ts` has the routine;
   `tests/engine.test.ts` that an older phone's `dance` and an older speaker's `songbeat` change
   nothing.
-- `python3 scripts/dj_danmu_check.py`: 弹幕 in browsers, a TV and three phones: the card on every
-  phone (twelve ready ones in its language, 48 px each), a tap flying right to left across the TV
-  with the sender's face and name, a second straight after not taken (the phone says slow down), a
-  line of one's own with the worst words starred, three at once in different rows and never on top
-  of each other, all gone once they've flown, the host's switch off (the phones say so) and on, a
-  TV with reduced motion having them stand at the left. `tests/engine.test.ts` has the room's side.
-- `python3 scripts/dj_sfx_check.py`: the sound board in browsers, a TV and two phones (one in
-  English): the nine kinds first in each phone's language (no old pads, no sounds till one's opened,
-  each big enough to hit); a kind opening its sounds, ‹ and the phone's back button back to the kinds
-  (still on the booth); a sound from Amy on the TV at once (its file), a chip there and her phone
-  saying who played what; Ben's same one straight after not played twice; six different ones in a
-  row all playing, four at most together; every file fetched ahead; with the TV gone, the board
-  saying so and a sound playing on the phone that pressed it (its sound on), the others told, not
-  played. `tests/engine.test.ts` has the room's side (the shared phone's own too), `tests/dj.test.ts`
-  the files.
-- `python3 scripts/dj_floor3d_check.py`: the floor in 3D in browsers, TVs and up to nine phones
-  (the TV told to take any WebGL, as one with a graphics chip would): the drawn floor giving way to
-  the robots, one a player in their own colour under their face and name, every animation where
-  the speaker's beat is frame after frame, the moves changing every two bars, a 🔥's jump, someone
-  away sitting down greyed; a whole song from YouTube (the stand-in, its tempo 89 BPM from the
-  rooms server, standing in too): the robots at their microphones dancing to it, 89 BPM counted
-  from its start and every animation where that beat is, singing (brows moving, notes going up),
-  back to the DJ's beat after it; nine at the table
-  in two rows on the beat; a TV drawing WebGL in software keeping the drawn floor (three.js never
-  downloaded), one slowed down on purpose going back to it, and with reduced motion the robots
-  standing easy. `tests/dj.test.ts` has the song's tempo: the ways to look a video up, the tracks
-  that could be it, and the rooms server's `/api/yt/bpm` against a stand-in YouTube and Deezer (the
-  next track when one has no tempo, the next way when one finds nothing, the singer's own before a
-  cover, five at most, why there's none).
-- `python3 scripts/dj_shared_check.py`: the shared phone in browsers, a phone held sideways, two
-  phones scanned in, a computer: the card's first button on a phone (公用手机（投屏电视）), its one tap
-  opening the booth full screen with the music on and 点歌模式, no other tap; the 点歌 sheet (the
-  player at its top, a pasted link in as the shared phone's, the badge, the TV and the phones naming
-  it 公用手机, only the host taking it out; the song paused, carried on and skipped, its own taken
-  back, 随机); the 音效 button under 点歌 (beside the video, not over it; the board, a sound played
-  here at once, the phones saying it's the shared phone's; the back button back to the kinds, then
-  out); its sound stopped (a tap wakes it, one tap one wake) and stuck the way an iPhone's can be
-  ("interrupted": the tap makes a fresh sound, the music goes on in it, the board plays on it); the
-  stage filling the screen as it turns and when the page's box changes with no turn (a browser
-  bar); held upright, the ask to turn sideways; a computer's 这台电脑当音箱 and its 音效, in English;
-  the booth's own address still asking for 开始派对.
-- `python3 scripts/dj_player_check.py`: the phones' player in browsers, a TV and three phones (one
-  in English): the page in its order (the player the very first thing, the song box, the 歌单, the
-  sound board; no 跟着跳 since Nov 14) with none of the deck that's gone; a song coming on by itself;
-  暂停 (the TV's video held where it is, the DJ quiet, the TV and the phones saying so, a sound from the
-  board still playing) and 播放 (on from there); 快退 and 快进 (the TV's video 30 seconds on and back, never
-  to before its start; paused, still paused there, and 播放 on from there); 切歌, its keys not grey while the next comes on; 上一曲 (the one before again, the
-  skipped one after it); the DJ held and back between songs; one phone asking for six songs in a
-  row; a TV that wants a tap on its video saying so on the phones, its own sheet getting out of the
-  way.
-- `python3 scripts/dj_floor_check.py [chromium|webkit]`: what the plan asked of the floor, in
-  browsers, a TV and three phones: ❄️ beside 🔥 (the phones and the TV counting it, the room's
-  energy leaning down, then up with 🔥, the TV's line when it's cold); 报幕 as the switch into Ben's
-  song starts (what the TV meant to say: headless browsers have no voices; and shown across the
-  floor), and nothing once the host turns it off; Ben's second song waiting behind Amy's (held with 暂停; his phone says why); the night's
-  recap on the TV and the phones (a typed name only for its player). `tests/engine.test.ts` has the
-  room's side.
+- (Retired on Dec 24, in git's history: the eleven browser checks written for the pages from before Dec 21, `dj_check.py`
+  and `dj_{danmu,floor,floor3d,local,lyria,mine,player,sfx,shared,youtube}_check.py`; `dj_party_check.py`, `dj_rough_check.py`,
+  `dj_film_check.py` and `dj_midnight_check.py` go through the pages of now.)
 - (Retired on Nov 12 with the deck they drove, in git's history: `dj_turntable_check.py`, the phone
   as a DJ controller and the four club sounds measured; `dj_mixer_check.py`, the mixer measured;
   `dj_deck_check.py`, the build-up, the countdown and DROP from three phones. `tests/dj.test.ts` and
