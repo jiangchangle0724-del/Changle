@@ -8,7 +8,7 @@ import { SESSION } from "../accounts.ts";
 import { TAIL_HEADER, type Made, type MyOfferDoc } from "../../src/api.ts";
 import { JPEG_BASE64 } from "../photo.ts";
 import { offerDoc, sampleBook } from "../sample.ts";
-import { as, catchCopies, copied, DAY, fits, offerOf, order, ORDER_URL, phone, putAway, sheets, shopOnly, start, storeOf, unfold, WECHAT, whole } from "./help.ts";
+import { as, catchCopies, copied, DAY, fits, offerOf, order, ORDER_URL, phone, putAway, sheets, shopOnly, start, storeOf, unfold, WECHAT, whole, taught } from "./help.ts";
 
 const field = (page: Page, name: string) => page.locator(`[name="${name}"]`);
 const done = (page: Page) => page.locator(".sheet").getByRole("button", { name: "确定" });
@@ -1180,7 +1180,7 @@ test("goods kept on a phone: a heart on a good's page, 我的 lists them as they
   // 收藏提醒: told when one costs less, goes on sale or is back (an iPhone, once the app is on its home screen)
   await expect(kept.locator(".me-notify-line")).toHaveText("降价、特价或补货时通知你");
   await kept.getByRole("button", { name: "收藏提醒" }).click();
-  await expect(buyer.locator(".toast")).toHaveText("先把温村好物放到手机桌面（「我的」里有怎么放），才能收到通知。");
+  await taught(buyer);
   // the merchant: the rice cheaper, the eggs taken off
   const doc = (await (await request.get(`/tuan/api/my/offers/${id}/doc`, { headers: as(SESSION.leader) })).json()) as MyOfferDoc;
   const goods = doc.items.filter((item) => item.id !== eggs.id).map(({ used: _used, sold: _sold, ...item }) => (item.id === rice.id ? { ...item, price: 3200 } : item));
@@ -1242,7 +1242,7 @@ test("补货和上新: 我的 says what's new at a shop kept (its goods put up t
   const shops = buyer.locator("section[aria-labelledby='me-kept']");
   await expect(shops.locator(".me-notify-line")).toHaveText("开新团或上新时通知你");
   await shops.getByRole("button", { name: "上新提醒" }).click();
-  await expect(buyer.locator(".toast")).toHaveText("先把温村好物放到手机桌面（「我的」里有怎么放），才能收到通知。");
+  await taught(buyer);
   await card.locator(".news-head").click();
   await expect(buyer).toHaveURL(new RegExp(`/tuan/s/${slug}$`));
 });
@@ -1526,7 +1526,7 @@ test("the app's three places along the bottom: home, the carts on this phone, an
   const orders = buyer.locator("section[aria-labelledby='me-orders']");
   await expect(orders.locator(".me-notify-line")).toHaveText("订单有变化时，手机锁着也通知你");
   await orders.locator(".me-notify").getByRole("button", { name: "订单通知" }).click();
-  await expect(buyer.locator(".toast")).toHaveText("先把温村好物放到手机桌面（「我的」里有怎么放），才能收到通知。");
+  await taught(buyer);
   expect((await request.post(`/tuan/api/my/orders/${code}`, { headers: as(SESSION.leader), data: { do: "picked", on: true } })).ok()).toBe(true);
   await buyer.reload();
   // (none under way: no bell for the orders)
@@ -1720,7 +1720,7 @@ test("定时开团: the merchant sets a time for a group buy to open; buyers see
   const remind = buyer.getByRole("button", { name: "开团提醒我" });
   await expect(remind).toHaveAttribute("aria-pressed", "false");
   await remind.click();
-  await expect(buyer.locator(".toast")).toHaveText("先把温村好物放到手机桌面（「我的」里有怎么放），才能收到通知。");
+  await taught(buyer);
   await fits(buyer, "a group buy about to open");
   // a good's own sheet has nothing to add either
   await buyer.locator(".item", { hasText: "五常大米 10kg" }).locator(".item-open").click();
