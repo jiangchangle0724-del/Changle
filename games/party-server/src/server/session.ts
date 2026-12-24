@@ -6,6 +6,7 @@
 // src/server/worker.ts is the Durable Object around it.
 import { createRoom, reduce, RoomError, type Difficulty, type RoomEvent, type RoomState } from "../../../party-base/src/index";
 import { METRONOME_ID, TEST_ROUTINE } from "../shared/catalog";
+import { againAt, onAt } from "../shared/lesson";
 import { LOOKS, freeLook, lookName } from "../shared/looks";
 import { MAX_BEATS_PER_MSG, REST_AFTER_MS, SONG_SYNC_MS, WATER_EVERY, type ClientMsg, type HostAction, type Lang, type Person, type Results, type RoutineInfo, type ServerMsg } from "../shared/protocol";
 import { buildShow, introOf, phraseStart, type Anchors, type Show } from "../shared/show";
@@ -44,6 +45,8 @@ export { SONG_SYNC_MS };
  * hears of it in time to play it (else the TV counts "3, 2, 1").
  */
 export const COUNT_LEAD_MS = 600;
+/** In a lesson, a part taken again (or the next one) starts counting in this long after it's asked for. */
+export const LESSON_LEAD_MS = 500;
 /** After a routine's last beat is heard, this long before the room finishes it. */
 const FINISH_MARGIN_MS = 500;
 /** 看结果 waits this long after the dance's last beat is heard: the phones' last bar is on its way. */
@@ -103,6 +106,8 @@ export interface SessionData {
    * team). Cleared between dances.
    */
   danceArrive?: Arrivals;
+  /** The host would rather the teacher said nothing out loud. */
+  quiet?: boolean;
 }
 
 export type Role = "speaker" | "player";
@@ -121,7 +126,7 @@ export function validPlayerId(id: string): boolean {
   return /^[A-Za-z0-9_-]{8,64}$/.test(id) && !(id in Object.prototype);
 }
 
-const HOST_ACTIONS = new Set(["START_CALIBRATION", "SKIP_CALIBRATION", "START_LEARNING", "START_DANCING", "RESTART_SECTION", "FINISH_NOW", "PAUSE", "RESUME", "BACK_TO_LOBBY", "END_ROOM", "KICK", "TEAMS", "TEAMS_SHUFFLE", "TEAM_SWAP"]);
+const HOST_ACTIONS = new Set(["START_CALIBRATION", "SKIP_CALIBRATION", "START_LEARNING", "START_DANCING", "RESTART_SECTION", "LESSON", "VOICE", "FINISH_NOW", "PAUSE", "RESUME", "BACK_TO_LOBBY", "END_ROOM", "KICK", "TEAMS", "TEAMS_SHUFFLE", "TEAM_SWAP"]);
 const fin = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
 
 export class Session {
@@ -598,6 +603,35 @@ export class Session {
         }
         return;
       }
+      case "LESSON": {
+        const show = this.show();
+        const st = this.d.state;
+        if (!this.isHost(by)) return this.send(from, { t: "error", code: "not_host", message: `player ${by} is not the host` });
+        if (!show || !r || st.phase !== "learning" || r.leadStartAt === null || r.pausedAt !== undefined || !show.lead.some((b) => b.part)) return this.send(from, { t: "error", code: "bad_phase", message: `no lesson going on in phase ${st.phase}` });
+        // the beat everyone hears as it's asked for
+        const heard = at - st.audioOffsetMs - r.leadStartAt;
+        let i = 0;
+        while (i + 1 < show.lead.length && show.lead[i + 1]!.at <= heard) i++;
+        const to = a.to === "next" ? onAt(show.lead, i) : againAt(show.lead, i);
+        // (the last move learned: on with the dance)
+        if (to === null) return this.act(from, { type: "START_DANCING" });
+        const leadStartAt = Math.round(at + LESSON_LEAD_MS - show.lead[to]!.at);
+        this.d.routine = { ...r, leadStartAt };
+        this.d.danceAt = leadStartAt + show.leadMs;
+        this.changed = true;
+        this.out.push({ to: "all", msg: this.stateMsg() });
+        return;
+      }
+      case "VOICE": {
+        if (!this.isHost(by)) return this.send(from, { t: "error", code: "not_host", message: `player ${by} is not the host` });
+        const quiet = a.on === false;
+        if (quiet === !!this.d.quiet) return;
+        if (quiet) this.d.quiet = true;
+        else delete this.d.quiet;
+        this.changed = true;
+        this.out.push({ to: "all", msg: this.stateMsg() });
+        return;
+      }
       case "FINISH_NOW": {
         const show = this.show();
         const st = this.d.state;
@@ -757,6 +791,7 @@ export class Session {
       ...(lang ? { lang } : {}),
       ...(this.d.people ? { people: this.d.people } : {}),
       ...(this.d.teams ? { teams: this.d.teams, teamWins: this.d.teamWins ?? [0, 0] } : {}),
+      ...(this.d.quiet ? { quiet: true } : {}),
     };
   }
 
