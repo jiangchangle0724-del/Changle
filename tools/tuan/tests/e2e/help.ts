@@ -43,8 +43,8 @@ export async function shopOnly(request: APIRequestContext): Promise<{ slug: stri
   return { slug, name };
 }
 
-/** A shop of this kind whose own goods, each with a picture, are called these (`more`: on top of each, by its place). Run by the leader's account. */
-export async function shopOf(request: APIRequestContext, kind: string, names: string[], more: Record<number, Record<string, unknown>> = {}): Promise<{ slug: string; name: string; id: string }> {
+/** A shop of this kind whose own goods, each with a picture, are called these (`more`: on top of each, by its place; `of`: on top of the list's own). Run by the leader's account. */
+export async function shopOf(request: APIRequestContext, kind: string, names: string[], more: Record<number, Record<string, unknown>> = {}, of: Record<string, unknown> = {}): Promise<{ slug: string; name: string; id: string }> {
   const slug = `shops-${word()}`;
   const name = `好好小店 ${slug.slice(6)}`;
   const made = await request.post("/tuan/api/admin/shops", { headers: as(SESSION.owner), data: { slug, name, kind, contact: "微信 shops-test", pay: "现金", members: ["leader@example.com"] } });
@@ -54,7 +54,7 @@ export async function shopOf(request: APIRequestContext, kind: string, names: st
   const photo = ((await (await request.post(`/tuan/api/my/shops/${slug}/photos`, { headers, multipart: { large: jpeg, small: jpeg } })).json()) as { id: string }).id;
   const { id } = (await (await request.post(`/tuan/api/my/shops/${slug}/store`, { headers, data: {} })).json()) as Made;
   const { offer } = (await (await request.get(`/tuan/api/my/offers/${id}/doc`, { headers })).json()) as MyOfferDoc;
-  const saved = await request.post(`/tuan/api/my/offers/${id}/doc`, { headers, data: { ...offerDoc(Date.now() + DAY), title: offer.title, items: names.map((one, at) => ({ name: one, price: 1200, unit: "each", photo, ...more[at] })), open: true } });
+  const saved = await request.post(`/tuan/api/my/offers/${id}/doc`, { headers, data: { ...offerDoc(Date.now() + DAY), title: offer.title, items: names.map((one, at) => ({ name: one, price: 1200, unit: "each", photo, ...more[at] })), ...of, open: true } });
   expect(saved.ok(), await saved.text()).toBe(true);
   return { slug, name, id };
 }

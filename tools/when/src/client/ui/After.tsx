@@ -1,7 +1,8 @@
 // Once the time is set, what's left to decide: what time it starts (the host asks everyone), where to
 // eat (随便, changle.ca/eat; once that's known, the way there) and what to play (开席, the site's home
-// page); the host's ways back, the hours, the place and the whole choice; and a gathering of their own, for a guest. After a call
-// between places nobody goes out to eat: the world clock shows what time and what sky everyone has.
+// page); the host's ways back, the hours, the place, this one of those that are every week and the whole
+// choice; and a gathering of their own, for a guest. After a call between places nobody goes out to eat: the
+// world clock shows what time and what sky everyone has.
 import { CalendarClock, CalendarPlus, Gamepad2, Globe, Navigation, Utensils } from "lucide-preact";
 import { useState } from "preact/hooks";
 import { BASE } from "../../base";
@@ -13,8 +14,8 @@ import type { View } from "./view";
 
 const icon = { size: 26, strokeWidth: 2, "aria-hidden": true, focusable: "false" } as const;
 
-/** `onStarts` and `onTime`: not there where a time has no hours (a half day, a whole day); `onSpot`: where there's a place to change; `onReopen`: while there are days left to choose from (a call that is every week outlives them: another time for it is a new one). */
-export function After({ view, host, onStarts, onTime, onSpot, onReopen }: { view: View; host: boolean; onStarts?: () => void; onTime?: () => void; onSpot?: () => void; onReopen?: () => void }) {
+/** `onStarts` and `onTime`: not there where a time has no hours (a half day, a whole day); `onSpot`: where there's a place to change; `onOff`: where it is every week, and this one can be left out; `onReopen`: while there are days left to choose from (what is every week outlives them: another time for it is a new one). */
+export function After({ view, host, onStarts, onTime, onSpot, onOff, onReopen }: { view: View; host: boolean; onStarts?: () => void; onTime?: () => void; onSpot?: () => void; onOff?: () => void; onReopen?: () => void }) {
   useLang();
   const [eating, setEating] = useState(false);
   const { day, part, from } = view.set!;
@@ -79,6 +80,11 @@ export function After({ view, host, onStarts, onTime, onSpot, onReopen }: { view
               {t("spotChange")}
             </button>
           )}
+          {onOff && (
+            <button type="button" class="link-btn" onClick={onOff}>
+              {t(places ? "offCall" : "offMeet")}
+            </button>
+          )}
           {onReopen ? (
             <button type="button" class="link-btn" onClick={onReopen}>
               {t("reopen")}
@@ -103,7 +109,7 @@ function EatSheet({ view, host, onClose }: { view: View; host: boolean; onClose:
   const lang = useLang();
   return (
     <Sheet title={t("afterEat")} onClose={onClose}>
-      <p class="lead">{host ? t("eatLaterNote", { day: dayLabel(addDays(view.state.settled!.day, -EAT_DAYS_AHEAD), lang) }) : t("eatWait")}</p>
+      <p class="lead">{host ? t("eatLaterNote", { day: dayLabel(addDays(view.set!.day, -EAT_DAYS_AHEAD), lang) }) : t("eatWait")}</p>
     </Sheet>
   );
 }

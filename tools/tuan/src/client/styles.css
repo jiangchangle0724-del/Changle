@@ -4767,6 +4767,39 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   transform-origin: left center;
   transition: transform var(--dur-emphasis) var(--ease-out);
 }
+/* another shop's goods still in the cart, right after an order (NextCart.tsx): whose, and what they come to */
+.next-shop {
+  display: flex;
+  gap: var(--space-2);
+  min-width: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.next-shop strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* …and the orders placed just before it, a tap each */
+.just-one {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--space-12);
+  font-variant-numeric: tabular-nums;
+}
+.just-one .store-logo {
+  width: var(--space-8);
+  height: var(--space-8);
+  border-width: 2px;
+  font-size: var(--text-sm);
+}
+.just-one strong {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 /* what's added flies to the cart (fly.ts): a round copy of its picture, or a dot of ink */
 .fly {
   position: fixed;
@@ -6016,6 +6049,8 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   display: flex;
   align-items: center;
   gap: var(--space-3);
+  /* (at the right, on a line of its own too: a small phone, in English) */
+  margin-left: auto;
 }
 .me-cart-pay strong {
   font-family: var(--font-display);

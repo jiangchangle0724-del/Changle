@@ -144,6 +144,14 @@
 .board .who { font: 800 15.5px/1.25 var(--fd); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .board .time { font: 800 16px/1.25 var(--fd); font-variant-numeric: tabular-nums; }
 .board .n { grid-column: 2 / 4; font: 500 12px/1.35 var(--fb); color: var(--soft); }
+/* 单人榜有头像（12-24） */
+.board ol.faces li { grid-template-columns: 30px 38px minmax(0, 1fr) auto; }
+.board .faces .face { grid-row: 1 / 3; width: 38px; height: 38px; }
+.board .faces .face canvas { display: block; margin: -3px; }
+.board .faces .n { grid-column: 3 / 5; }
+.board .faces li:first-child .rank { background: var(--sun); box-shadow: inset 0 0 0 2.5px var(--line); }
+.board li.me:first-child .rank { background: var(--paper); }
+.board .bnote.wide { grid-column: 1 / -1; margin: 0; }
 .bnote { margin: 4px 0; font-size: 13.5px; color: var(--soft); }
 @container frame (min-width: 600px) { .boards { grid-template-columns: 1fr 1fr; } }
 
