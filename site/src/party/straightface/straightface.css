@@ -555,6 +555,7 @@
 .sf-share-actions .btn {
   flex: 1 1 0;
   gap: var(--space-2);
+  padding-inline: var(--space-3);
 }
 
 /* ---------- 自己出题: a player's own word (own.tsx) ---------- */

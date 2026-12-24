@@ -70,6 +70,13 @@ export function todays(cards: SoloCard[], lang: Lang, day: number, pack?: string
   });
 }
 
+/** Which five they are, in three letters. A link says it beside its day, as the cards may have changed since it was sent. */
+export function printOf(five: readonly Hearing[]): string {
+  let h = 2166136261;
+  for (const x of five.map((f) => f.card.id).join()) h = Math.imul(h ^ x.charCodeAt(0), 16777619) >>> 0;
+  return (h % 36 ** 3).toString(36).padStart(3, "0");
+}
+
 /** Five others: ones this phone hasn't had, from five packs if it can be. `first`: cards to begin with. */
 export function fiveMore(cards: SoloCard[], had: readonly string[], rng: Rng, first: readonly string[] = []): Hearing[] {
   const seen = new Set(had);
