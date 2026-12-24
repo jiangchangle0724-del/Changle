@@ -34,14 +34,6 @@
   transform-origin: 50% 0;
 }
 
-/* ---------- the drawn bottle's hat, on the star of its label ---------- */
-.td-drawn-hat {
-  position: absolute;
-  left: 38.8%;
-  top: 50.2%;
-  width: 22.5%;
-}
-
 /* ---------- in the air, behind the table (TruthRoom) ---------- */
 /* each is a column as tall as the room with the thing itself at its top: moved by its own height, it goes
    from one end of the room to the other whatever the room's size */

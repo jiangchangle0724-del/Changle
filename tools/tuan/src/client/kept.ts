@@ -61,6 +61,9 @@ export function kept<T>(key: string): T | null {
   return null;
 }
 
+/** What this document has in hand is let go: the next asking takes it from the tab's storage, where other documents of this tab write too (back.ts). */
+export const forgetMemory = () => memory.clear();
+
 export function forget(start: string) {
   // prepareMerchant clears all cached answers on sign-out and on writes. Only
   // a sign-out should cost a packer their ticks.

@@ -32,8 +32,8 @@ export type ClientMsg =
   | { t: "match"; on: boolean }
   /** the host: what to play */
   | { t: "play"; play: Play }
-  /** practice only (client practice.ts; a room on the server takes no notice): play this level, its card first or straight on */
-  | { t: "level"; id: number; card: boolean }
+  /** practice only (client practice.ts; a room on the server takes no notice): play this level, its card first or straight on; the level of a day: which go at it this is (0 the first) */
+  | { t: "level"; id: number; card: boolean; go?: number }
   /** the host: everyone goes back to the changle.ca table */
   | { t: "end" }
   | { t: "leave" }
@@ -119,6 +119,8 @@ export interface AvatarView {
   vx: number;
   vy: number;
   p: Pose;
+  /** stunned by a wrong punch of its own (a passer-by's as well as a player's): dizzy, but on its feet, and anyone can hit it (engine isDown) */
+  z?: 1;
   me?: 1;
   /** once the round is over: the player in this body (no body has one while the round is on) */
   n?: string;
@@ -442,7 +444,7 @@ export interface LevelView {
   hearts?: number;
   fists?: number;
   look?: number;
-  end?: { passed: boolean; stars: [boolean, boolean, boolean] };
+  end?: { passed: boolean; stars: [boolean, boolean, boolean]; /** how long it took (ms) */ ms: number };
 }
 
 export interface RoomInfo {

@@ -39,15 +39,16 @@ export function openingWish(html: string, built: Built): Opening {
           var zh = /^zh/i.test(lang || (navigator.languages || [])[0] || navigator.language || "zh");
           document.documentElement.lang = zh ? "zh-CN" : "en";
           var say = function (where, words) { shell.querySelector(where).textContent = words[zh ? "zh" : "en"]; };
+          var xmas = document.documentElement.dataset.skin === "xmas";
           var today = ${JSON.stringify(headings)}.filter(function (h, i) { return !i || h[0] <= Date.now(); }).pop();
-          say(".wish-title", today[1]);
+          say(".wish-title", xmas ? ${JSON.stringify(W.xmas)} : today[1]);
           ${JSON.stringify(words)}.forEach(function (w) { say(w[0], w[1]); });
           // (not seen before its words: a phone may draw before it runs this, and the jar stood a line higher then)
           shell.style.visibility = "";
           var scene = shell.querySelector(".jar-scene");
           scene.onload = function () { shell.querySelector(".jar").setAttribute("data-laid", ""); };
           // (the app's own file first: a slow line isn't shared with a picture until that is here)
-          var draw = function () { if (!scene.getAttribute("src")) scene.src = "/art/v1/jar/scene.webp"; };
+          var draw = function () { if (!scene.getAttribute("src")) scene.src = xmas ? "/art/xmas/v1/jar/scene.webp" : "/art/v1/jar/scene.webp"; };
           try {
             new PerformanceObserver(function (list) {
               if (list.getEntries().some(function (e) { return /\\/assets\\/index-[^/]+\\.js/.test(e.name); })) draw();
@@ -92,7 +93,7 @@ export function openingWish(html: string, built: Built): Opening {
             <div class="jar-glow"></div>
             <img class="jar-scene" alt="" width="1296" height="956" decoding="sync" />
             <span class="jar-shade"></span>
-            <img class="jar-mascot" src="/art/v1/mascot/idle.webp" alt="" width="300" height="300" decoding="sync" />
+            <span class="jar-mascot"><img src="/art/v1/mascot/idle.webp" alt="" width="300" height="300" decoding="sync" /></span>
           </div>
           <div class="wish-go">
             <button type="button" class="pick-side" tabindex="-1">${icon(Dices)}<span class="is-shake"></span></button>

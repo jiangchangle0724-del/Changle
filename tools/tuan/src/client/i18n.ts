@@ -20,9 +20,13 @@ import type { BOOK_STRINGS } from "./i18n-book";
 import type { CUSTOM_STRINGS } from "./i18n-custom";
 import type { LINE_STRINGS } from "./i18n-line";
 import type { MAKE_STRINGS } from "./i18n-make";
+import type { RUN_STRINGS } from "./i18n-run";
 import type { SCREEN_STRINGS } from "./i18n-screen";
 import type { TABLE_STRINGS } from "./i18n-table";
 import type { HALL_STRINGS } from "./i18n-hall";
+import type { INSTALL_STRINGS } from "./i18n-install";
+import type { PASTE_STRINGS } from "./i18n-paste";
+import type { GIVE_STRINGS } from "./i18n-give";
 import { lookingAt } from "./look";
 import { inLang, langOf, LISTED } from "../engine/words";
 
@@ -48,12 +52,15 @@ const STRINGS = {
   privacyPhotos: { zh: "新上传的售后照片仅供凭订单号和手机尾号验证的买家及有处理权限的本店成员查看。旧照片的原链接仍可访问。", en: "Only buyers verified by order code and the last four phone digits and shop members with handling rights can view new problem photos. Old photo links still work." },
   privacyCustom: { zh: "定制时你发的图和留言，只有你和那家店看得到，也不会交给 AI。图片 13 个月后自动删除。", en: "The pictures and messages you send for something made to order are seen by you and that shop alone, and never go to an AI. Pictures are deleted after 13 months." },
   privacyDoor: { zh: "有的店只写大概位置。它的具体门牌只给确认过的客人看，写在他自己的票上，取完货或结束后就不再显示。门牌不翻译，不进搜索，也不会交给 AI。", en: "Some shops show only a rough area. Their exact address appears on the ticket of someone they've said yes to, until it's picked up or over. It's never translated, searched or sent to an AI." },
+  privacyRun: { zh: "商家送货时，路线的顺序只按邮编前三位排，地址不会为此交给地图公司；司机自己点「导航」才会打开他手机上的地图。你能看到前面还有几家，看不到是谁家。每趟的记录 60 天后删掉。", en: "When a shop delivers, stops are put in order by the first three characters of each postal code; no address goes to a map company for that. Only when the driver taps Directions does their own phone's map open it. You see how many stops are before yours, never whose. A run's record is deleted after 60 days." },
+  privacyWait: { zh: "点了「到货告诉我」，我们只记这部手机的通知地址和是哪样商品，不记你是谁。商家只看到有几个人在等。通知过、你取消了，或者满 90 天，就删掉。预约时点「有位告诉我」也一样，只记你等的是哪家店、哪个时间，过后一天之内删掉。", en: "When you ask to hear that an item is back, we keep only where this phone can be told and which item, not who you are. The shop sees how many are waiting. It's deleted once you're told, if you change your mind, or after 90 days. The same goes for asking to hear when a booking time opens up: only which shop and what time, deleted within a day after it." },
   privacyPromo: { zh: "订单通知不含优惠推送。每家店的优惠默认关闭，在「我的」单独开启或关闭「这家店的优惠」。我们记录同意和撤回时间。关闭后仍可看券，也不影响订单通知和提醒。", en: "Order alerts exclude offers. Offers start off for each shop. Switch This shop’s offers on or off in Me. We record when you opt in and withdraw. You can still see coupons and receive order updates and reminders." },
   privacyWords: { zh: "店铺资料、商品，还有公开的评价和问答，会交给 Claude 翻译，让用另一种语言的人也看得懂。交出去的只有这些文字，不含你的姓名、电话、地址和订单。", en: "We send what shops write, and public reviews and questions, to Claude to translate, so people can read them in the other language. Only those words go. Your name, number, address and order never do." },
   privacyKeep: { zh: "其他统计数据只存在我们自己的服务器上，保留 180 天。我们不向其他人提供这些数据，也不出售任何信息。", en: "We keep other analytics on our own server for 180 days. We never share these records with others or sell any information." },
-  privacyCookie: { zh: "为了翻页时不闪白，我们在这台手机上存一个小标记（cookie），只写它已经有了哪几页的程序文件。里面没有你的信息，也不用来统计，7 天后失效。", en: "So that pages don't flash white as they turn, a small cookie on this phone says which pages' program files it already has. It holds nothing about you, isn't used for counting, and expires after 7 days." },
+  privacyCookie: { zh: "为了翻页时不闪白，我们在这台手机上存一个小标记（cookie），只写它已经有了哪几页的程序文件、往回翻时能不能把原来那页留着。里面没有你的信息，也不用来统计，7 天后失效。", en: "So that pages don't flash white as they turn, a small cookie on this phone says which pages' program files it already has, and that it can keep a page to go back to. It holds nothing about you, isn't used for counting, and expires after 7 days." },
   privacyStop: { zh: "要停止统计，请在浏览器的隐私设置里开启 Global Privacy Control（全球隐私控制）或「请勿跟踪」。如有疑问，请联系：", en: "To stop counting, turn on Global Privacy Control or Do Not Track in your browser's privacy settings. Contact us at" },
   brand: { zh: "温村好物", en: "Van Finds" },
+  brandShop: { zh: "温村好物商家", en: "Van Finds Shop" },
   /** changle.ca's front page */
   hall: { zh: "大厅", en: "Home" },
   toHall: { zh: "回大厅", en: "Back to changle.ca's home page" },
@@ -530,6 +537,19 @@ const STRINGS = {
   whyKeptShop: { zh: "收藏的店", en: "Saved shop" },
   whyBoughtShop: { zh: "买过的店", en: "Ordered here" },
   goodSoldOut: { zh: "卖完了", en: "Sold out" },
+  // 到货告诉我, and a good there's as much of again every morning (T126)
+  soldOutToday: { zh: "今天的卖完了", en: "Sold out today" },
+  dailyAgain: { zh: "明天早上又有 {n}。", en: "There's {n} more tomorrow morning." },
+  dailyEach: { zh: "每天 {n}", en: "{n} a day" },
+  waitAsk: { zh: "到货告诉我", en: "Tell me when it's back" },
+  waitOf: { zh: "{name} 到货告诉我", en: "Tell me when {name} is back" },
+  waitOn: { zh: "记下了，到货告诉你", en: "Noted: we'll tell you" },
+  waitSaidPhone: { zh: "记下了，到货了手机会响一声。", en: "Noted. Your phone will tell you when it's back." },
+  waitSaidHere: { zh: "记下了，也收藏好了。到货时「我的」里会写着。", en: "Noted, and saved. The Me page says when it's back." },
+  waitRing: { zh: "想让手机响一声？看看怎么弄", en: "Want your phone to tell you? See how" },
+  waitOffSaid: { zh: "好，不等了。", en: "OK, you're not waiting any more." },
+  waitHere: { zh: "刚好又有了，现在就能买。", en: "It's just come back: you can order it now." },
+  waitDemo: { zh: "示例店只是演示，不会真的到货。", en: "This is an example shop, so it won't really come back." },
   shopBuys: { zh: "正在团购", en: "Group buys open now" },
   shopAbout: { zh: "关于我们", en: "About us" },
   shopGallery: { zh: "相册", en: "Photos" },
@@ -602,6 +622,7 @@ const STRINGS = {
   askTitle: { zh: "问大家", en: "Questions" },
   askTitleN: { zh: "问大家（{n}）", en: "Questions ({n})" },
   askButton: { zh: "我要提问", en: "Ask" },
+  askNoneEither: { zh: "还没有评价，也还没有人问过。想知道什么，问问商家。", en: "No reviews or questions yet. Ask the shop anything you'd like to know." },
   askNone: { zh: "还没有人问过。想知道什么，问问商家和买过的人。", en: "No questions yet. Ask the shop and the people who bought it." },
   askAll: { zh: "看全部 {n} 个问题", en: "All {n} questions" },
   askAllTitle: { zh: "{name} · 问大家", en: "{name} · Questions" },
@@ -760,6 +781,13 @@ const STRINGS = {
   stageArrivedPickup: { zh: "可以取货了", en: "Ready for pickup" },
   stageArrivedDelivery: { zh: "到货了，按约好的时间送", en: "In: coming as arranged" },
   stageArrivedPost: { zh: "到货了，就要寄出", en: "In: about to be posted" },
+  // 送货路线 (T115): it's on its way, and how many doors before theirs
+  stageOut: { zh: "正在给你送来", en: "On its way" },
+  stageNext: { zh: "下一家就是你", en: "You're next" },
+  stageNextLine: { zh: "准备收货吧", en: "Get ready for your delivery" },
+  wayAhead: { zh: "前面还有 {n} 家", en: "{n} stop(s) before you" },
+  cardOut: { zh: "正在送 · 前面 {n} 家", en: "On its way · {n} before you" },
+  liveOut: { zh: "出发送货了", en: "Out for delivery" },
   stagePicked: { zh: "已交付", en: "Picked up" },
   stageDelivered: { zh: "送到了", en: "Delivered" },
   stageSent: { zh: "已寄出", en: "Sent" },
@@ -774,7 +802,7 @@ const STRINGS = {
   pushOnMine: { zh: "开好了：每一单有变化，手机锁着也会通知你，以后下的单也是。", en: "Done: you'll hear as each order moves, even with the phone locked, and of orders you place later too." },
   meNotify: { zh: "订单通知", en: "Order alerts" },
   meNotifyLine: { zh: "订单有变化时，手机锁着也通知你", en: "Hear when an order moves, phone locked or not" },
-  pushOnMerchant: { zh: "开好了：来了新订单，手机锁着也会通知你。", en: "Done: you'll hear of new orders, even with the phone locked." },
+  pushOnMerchant: { zh: "开好了：来了新订单，手机锁着也会通知你。每天早上 8 点，再说一声今天要做什么。", en: "Done: you'll hear of new orders, even with the phone locked, and at 8 each morning what's due that day." },
   pushOnOpens: { zh: "好了：一开团就通知你，手机锁着也会。", en: "Done: you'll hear the moment it opens, even with the phone locked." },
   promoTitle: { zh: "店券和邀请奖励通知", en: "Coupon and referral alerts" },
   promoLabel: { zh: "这家店的优惠", en: "This shop's offers" },
@@ -783,12 +811,11 @@ const STRINGS = {
   pushOffFailed: { zh: "还没取消成功，再试一次", en: "Not turned off yet. Try again" },
   pushOffSaid: { zh: "不再通知了。", en: "Notifications off." },
   pushDenied: { zh: "通知被关掉了：在手机的设置里给这个网站（或温村好物）打开通知。", en: "Notifications are blocked: allow them for this site (or Van Finds) in your phone's settings." },
-  pushInstall: { zh: "先把温村好物放到手机桌面（「我的」里有怎么放），才能收到通知。", en: "Put Van Finds on your home screen first (Me shows how), then you can get notifications." },
   pushFailed: { zh: "没开成，稍后再试。", en: "That didn't work. Try again in a bit." },
   liveKept: { zh: "没有网络：这是上次打开时的样子", en: "No connection: this is how it was when you last opened it" },
   installTitle: { zh: "把温村好物放到手机桌面", en: "Put Van Finds on your home screen" },
   installLine: { zh: "像 App 一样一点就开；没信号时，打开过的订单和取货码也能看。", en: "It opens like an app, and orders you've opened, pickup codes too, still open with no signal." },
-  installIphone: { zh: "在 Safari 里点分享按钮，再点「添加到主屏幕」。没信号时，打开过的订单和取货码也能看。", en: "In Safari, tap Share, then “Add to Home Screen”. Orders you've opened, pickup codes too, still open with no signal." },
+  installShow: { zh: "看怎么放", en: "Show me how" },
   installGo: { zh: "安装", en: "Install" },
   installNo: { zh: "不用了", en: "No thanks" },
   stageThanks: { zh: "谢谢光顾。", en: "Thank you!" },
@@ -909,6 +936,11 @@ const STRINGS = {
   bkChipOk: { zh: "已约好", en: "Booked" },
   bkChipHere: { zh: "进行中", en: "On now" },
   meBookings: { zh: "预约", en: "Bookings" },
+  meSeats: { zh: "在等空位", en: "Waiting for a spot" },
+  seatStillFull: { zh: "还满着", en: "Still full" },
+  seatFreeNow: { zh: "有位了，去约", en: "Open now: book it" },
+  seatAnyTime: { zh: "几点都行", en: "Any time" },
+  seatStop: { zh: "不等了", en: "Stop waiting" },
   pushOnBooking: { zh: "开始前一小时提醒你", en: "We'll remind you an hour before" },
 
   // ---------- 排队等位 (T85): on a shop's page, home and 我的 (its own pages' words: i18n-line.ts) ----------
@@ -951,17 +983,18 @@ const STRINGS = {
   myLink: { zh: "商家入口", en: "For merchants" },
 } as const;
 
-export type Key = keyof typeof STRINGS | keyof typeof MY_STRINGS | keyof typeof SELL_STRINGS | keyof typeof BOOK_STRINGS | keyof typeof LINE_STRINGS | keyof typeof CUSTOM_STRINGS | keyof typeof MAKE_STRINGS | keyof typeof SCREEN_STRINGS | keyof typeof TABLE_STRINGS | keyof typeof HALL_STRINGS;
+export type Key = keyof typeof STRINGS | keyof typeof MY_STRINGS | keyof typeof SELL_STRINGS | keyof typeof BOOK_STRINGS | keyof typeof LINE_STRINGS | keyof typeof CUSTOM_STRINGS | keyof typeof MAKE_STRINGS | keyof typeof SCREEN_STRINGS | keyof typeof TABLE_STRINGS | keyof typeof HALL_STRINGS | keyof typeof RUN_STRINGS | keyof typeof INSTALL_STRINGS | keyof typeof PASTE_STRINGS | keyof typeof GIVE_STRINGS;
 type Line = { readonly zh: string; readonly en: string };
 const lines: Record<string, Line> = { ...STRINGS };
-/** The merchant's pages bring their own words (src/client/i18n-my.ts), and so do the 开店 page (src/client/i18n-sell.ts) and 在线预约's (src/client/i18n-book.ts), 排队等位's (src/client/i18n-line.ts) and 定制's (src/client/i18n-custom.ts, and i18n-make.ts for the shop's side). */
+/** The merchant's pages bring their own words (src/client/i18n-my.ts), and so do the 开店 page (src/client/i18n-sell.ts) and 在线预约's (src/client/i18n-book.ts), 排队等位's (src/client/i18n-line.ts) and 定制's (src/client/i18n-custom.ts, and i18n-make.ts for the shop's side), and 送货路线's (src/client/i18n-run.ts). */
 /** Whether a page's words have come (a merchant's are a script of their own). */
 export const knows = (key: Key): boolean => key in lines;
 export function addStrings(more: Record<string, Line>): void {
   Object.assign(lines, more);
 }
 
-const stored = (): Lang | null => {
+/** The language chosen on this phone, as another page may have changed it since. */
+export const storedLang = (): Lang | null => {
   try {
     const value = localStorage.getItem("tuan.lang");
     return value === "zh" || value === "en" ? value : null;
@@ -973,7 +1006,7 @@ const stored = (): Lang | null => {
 /** WeChat's own browser, WeCom's, and a mini program's pages all say so in the user agent. */
 export const inWeChat = (): boolean => /MicroMessenger/i.test(navigator.userAgent);
 
-let lang: Lang = stored() ?? (inWeChat() || /^zh\b/i.test(navigator.language || "zh") ? "zh" : "en");
+let lang: Lang = storedLang() ?? (inWeChat() || /^zh\b/i.test(navigator.language || "zh") ? "zh" : "en");
 const listeners = new Set<() => void>();
 
 export const getLang = (): Lang => lang;
@@ -1073,7 +1106,9 @@ export const inviteValidity = (days?: number) => days && days > 0 ? t("inviteVal
 export const unitName = (unit: Unit): string => unitNames[unit][lang];
 /** "2 袋", "2 bags", "1.5 lb" */
 export const amountOf = (unit: Unit, qty: number): string => amountIn(unit, qty, lang);
-export function packPrice(unit: Unit, pack: string, from = false): string {
+export function packPrice(unit: Unit, written: string, from = false): string {
+  // ("1 L" stays on one line)
+  const pack = written.replace(/(\d) (?=\p{L}{1,3}(?!\p{L}))/gu, "$1\u00a0");
   const per = unit === "g" ? (lang === "zh" ? "100 克" : "100 g") : unitName(unit);
   return t(unit === "each" ? (from ? "packFromEach" : "packEach") : (from ? "packFrom" : "packUnit"), { m: "\u0000", unit: per, pack });
 }

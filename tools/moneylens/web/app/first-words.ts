@@ -1,4 +1,4 @@
-// Opening, consent, home and shared controls. Other screens add their own words in i18n.ts.
+// Opening, home and shared controls. Other screens have their own words in i18n.ts, and the one with the terms in consent-words.ts.
 // Use the browser language until the person chooses one. Both sets of words follow VAULT-6.
 export type Lang = "zh" | "en";
 
@@ -31,7 +31,9 @@ export const FIRST = {
   goalsNoBalance: { zh: "这个账户还没有带余额的账单", en: "This account has no statement with a balance yet" },
   dashInsights: { zh: "心里有数发现了", en: "MoneyLens noticed" },
   worthTitle: { zh: "你有多少", en: "What you have" },
-  worthExplain: { zh: "把账户余额加起来，扣掉欠款。不同币种分开算。", en: "Balances minus what you owe, shown separately by currency." },
+  worthExplain: { zh: "把账户余额加起来，扣掉欠款。", en: "Balances minus what you owe." },
+  worthApart: { zh: "不同币种分开算。", en: "Each currency is shown by itself." },
+  worthTold: { zh: "别的货币按最近的汇率换算。", en: "Other currencies are converted at the latest rate." },
   worthInvite: { zh: "导入有余额的账单，或填入今天的余额，就能看到净值。", en: "Import a statement with a balance or enter today’s balance to see your net worth." },
   worthNone: { zh: "所有账户都已排除。点开账户，把想计入净值的账户勾上。", en: "All accounts are excluded. Choose which accounts to include in your net worth." },
   worthIncomplete: { zh: "还有账户缺少今天的余额", en: "Some balances are missing today" },
@@ -166,6 +168,9 @@ export const FIRST = {
   navImport: { zh: "导入账单", en: "Import" },
   importTitle: { zh: "导入账单", en: "Import a statement" },
   kindChequing: { zh: "支票账户", en: "Chequing" },
+  cash: { zh: "现金", en: "Cash" },
+  alipay: { zh: "支付宝", en: "Alipay" },
+  wechat: { zh: "微信支付", en: "WeChat Pay" },
   kindSavings: { zh: "储蓄账户", en: "Savings" },
   kindCredit: { zh: "信用卡", en: "Credit card" },
   homeAccountLines: { zh: "{n} 笔交易", en: "{n} {n:transaction|transactions}" },
@@ -190,26 +195,6 @@ export const FIRST = {
   start3Why: { zh: "认得的商家会自动分类。分错了改一次，以后就照着分。", en: "Shops it knows are sorted for you. Put one right, and it stays right." },
   consentTitle: { zh: "开始之前", en: "Before you start" },
   consentTitleAgain: { zh: "条款有更新", en: "The terms have changed" },
-  consentLead: { zh: "心里有数是这样用的。下面每一项都要同意：一项一项勾，或者点「全部同意」。", en: "Here is how MoneyLens works. Each item below needs your yes: tick them one by one, or tick \"Agree to all\"." },
-  consentLeadAgain: { zh: "下面这几项改了。请再看一下，同意了再接着用。", en: "These have changed. Please read them again, and agree before you go on." },
-  consentPointPrivate: { zh: "账单在你的手机或电脑上读。存下来的账是加密的。钥匙由服务器另外保管，只在你登录以后用来打开你的账。我们不看你的账。", en: "Statements are read on your phone or computer. What is stored is encrypted. The key is kept by the server, apart from the records, and is used only to open them once you have signed in. We don't look at your records." },
-  consentPointLost: { zh: "登录 changle.ca 就能打开保险库。请看好收登录验证码的邮箱。", en: "Your changle.ca sign-in opens the vault. Keep the mailbox that receives your sign-in codes safe." },
-  consentPointAdvice: { zh: "它不是理财建议。读出来的数可能有错，要紧的数请对照账单。", en: "It isn't financial advice. What it reads can be wrong, so check the numbers that matter against your statements." },
-  consentPointOwn: { zh: "只导入你自己的、或者你有权管理的账户。", en: "Import only accounts that are yours, or that you're authorized to manage." },
-  consentTerms: { zh: "我同意《心里有数使用条款》", en: "I agree to the MoneyLens Terms" },
-  consentPrivacy: { zh: "我同意《心里有数隐私说明》，以及它说的数据处理", en: "I agree to the MoneyLens Privacy Notice, and to the processing it describes" },
-  consentDisclaimers: { zh: "我看过并接受《心里有数理财和 AI 免责说明》", en: "I have read and accept the MoneyLens Financial and AI Disclaimer" },
-  consentRead: { zh: "看全文：{title}", en: "Read: {title}" },
-  consentEnglish: { zh: "条款和说明以英文版为准，中文译文仅供参考。", en: "The English text of the terms and notices is the authoritative one." },
-  consentDo: { zh: "同意，继续", en: "Agree and continue" },
-  consentAll: { zh: "全部同意", en: "Agree to all" },
-  consentWorking: { zh: "正在记下", en: "Saving" },
-  consentNewer: { zh: "条款刚更新过，这个页面是旧的。请刷新页面，再同意一次。", en: "The terms were just updated, and this page is out of date. Please reload it and agree again." },
-  consentNotForLink: { zh: "我不住在 BC，或者还不到 19 岁", en: "I don't live in BC, or I'm under 19" },
-  consentNotForTitle: { zh: "暂时还不能用", en: "Not available to you yet" },
-  consentNotFor: { zh: "心里有数现在只对住在不列颠哥伦比亚省（BC）、满 19 岁、并且受到邀请的人开放。以后开放到更多地方时，会在 changle.ca 上说。", en: "For now, MoneyLens is open only to invited people who live in British Columbia and are 19 or older. When it opens more widely, changle.ca will say so." },
-  consentBack: { zh: "回到上一步", en: "Go back" },
-  consentLater: { zh: "以后再说，先打开保险库", en: "Later: open the vault now" },
   legalTitle: { zh: "条款和说明", en: "Terms and notices" },
   chartMonths: { zh: "每个月的数", en: "Month by month" },
   // the home's month, and the sentence under its figure (MonthCard.tsx)
@@ -286,6 +271,8 @@ export const FIRST = {
   // the transactions screen (Ledger.tsx)
   ledgerLink: { zh: "流水", en: "Transactions" },
   askTitle: { zh: "问一问", en: "Ask" },
+  ledgerEnter: { zh: "记一笔", en: "Add a line" },
+  enterShort: { zh: "记一笔", en: "Add" },
   askPrompt: { zh: "上个月花了多少？", en: "How much did I spend last month?" },
   ledgerTitle: { zh: "流水", en: "Transactions" },
   recurringOpenHint: { zh: "看这家商家每个月的扣款，也能重新分类。", en: "See this merchant's charges across all months, and change their categories." },

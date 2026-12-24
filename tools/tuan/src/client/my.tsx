@@ -17,7 +17,9 @@
 //   /tuan/my/s/<shop>/custom     定制的设置: what it makes to order, and what it asks about it
 //   /tuan/my/s/<shop>/words      中英对照: what the shop wrote and how it reads in the other language
 //   /tuan/my/s/<shop>/top        推上热门: its goods at the top of home (热门 15), for some days, and what came of it
+//   /tuan/my/s/<shop>/run        送货路线: a round of deliveries, planned and then driven, a door at a time
 //   /tuan/my/apply               asking to open a shop, a step at a time
+//   /tuan/my/take/<key>          帮人开店 (T122): taking a shop somebody got ready, by its link
 import { render, type VNode } from "preact";
 import { useLayoutEffect, useState } from "preact/hooks";
 import { BASE } from "../base";
@@ -28,13 +30,14 @@ import { merchantDrawable, warmMerchant } from "./nav-my";
 import { getDesk, getMy, getMyOffer, getMyDoc, prepareMerchant, restoreSession, session, shopShown, signedAsBefore } from "./api";
 import { getBoard } from "./api-book";
 import { scriptMy } from "./came-my";
+import { whenKept } from "./back";
 import { hasPages } from "./has";
 import { clearPacking, forget } from "./kept";
 import { knows, ownWords, t, type Key } from "./i18n";
 import "./saying";
 import { TopBar, useLang } from "./ui/common";
 import { startApp } from "./ui/install";
-import { enterLook, lookingAt } from "./look";
+import { enterLook, lookAgainAt, lookingAt, stopLooking } from "./look";
 import { LookBar } from "./ui/LookBar";
 import { Frame, useWide } from "./ui/Frame";
 
@@ -76,6 +79,7 @@ const VIEWS: Record<MerchantRoute, ReturnType<typeof view>> = {
   mine: view("MyShopTab", () => import("./ui/MyShopTab"), ({ MyShopTab }) => <MyShopTab />),
   site: view("SiteTab", () => import("./ui/SiteTab"), ({ SiteTab }) => <SiteTab />),
   apply: view("Apply", () => import("./ui/Apply"), ({ ApplyPage }) => <ApplyPage />),
+  take: view("TakeShop", () => import("./ui/TakeShop"), ({ TakeShop }, { id }) => <TakeShop code={id} />),
   growth: view("Growth", () => import("./ui/Growth"), ({ Growth }) => <Growth />),
   weekly: view("Weekly", () => import("./ui/Weekly"), ({ Weekly }) => <Weekly />),
   orders: view("MyOffer", () => import("./ui/MyOffer"), ({ MyOfferView }, { id }) => {
@@ -97,6 +101,7 @@ const VIEWS: Record<MerchantRoute, ReturnType<typeof view>> = {
   custom: view("CustomDesk", () => import("./ui/CustomDesk"), ({ CustomOne }, { id, query, last }) => <CustomOne key={last} slug={id} code={last} query={query} />),
   makes: view("CustomSetup", () => import("./ui/CustomSetup"), ({ CustomSetup }, { id }) => <CustomSetup slug={id} />),
   words: view("Words", () => import("./ui/Words"), ({ Words }, { id }) => <Words slug={id} />),
+  run: view("Run", () => import("./ui/Run"), ({ Run }, { id }) => <Run slug={id} />),
   top: view("MyTop", () => import("./ui/MyTop"), ({ MyTop }, { id }) => <MyTop slug={id} />),
 };
 /** (two pages in one script are both here once one is) */
@@ -204,7 +209,7 @@ function MyPage({ path }: { path: string }) {
   const items = route === "edit" || route === "create";
   const tab = route !== null && TABS.has(route);
   const title = items ? (route === "edit" ? "editChange" : "editNew") : route && TITLES[route];
-  const label = items ? t("loadingItems") : tab || route === "orders" ? t("loadingOrders") : t("loading");
+  const label = t(items || route === "goods" ? "loadingItems" : route === "home" || route === "list" || route === "orders" ? "loadingOrders" : "loading");
   if (!page) return <div class={tab ? "page page-grouped page-desk" : "page"} data-waiting>
     <TopBar />
     {title && <section class={tab ? "wb-title" : "hero"}><h1>{t(title)}</h1></section>}
@@ -243,7 +248,7 @@ function MyApp() {
   const at = (wide && route && rail?.PART_OF[route]) || null;
   // (店里的大屏 is for the wall: nothing of the back office is over it)
   return <>
-    {looking && words && route !== "screen" && <LookBar slug={looking} play={["bookings", "list", "customs", "custom"].includes(route ?? "")} />}
+    {looking && words && route !== "screen" && <LookBar slug={looking} play={["bookings", "list", "customs", "custom", "run"].includes(route ?? "")} />}
     <Frame rail={at && rail && <rail.Rail key="rail" at={at} id={parts[2]} />}>
       <MyPage key={path} path={path} />
     </Frame>
@@ -258,20 +263,20 @@ function packingChanged(event: StorageEvent) {
 }
 addEventListener("storage", packingChanged);
 
-// A restored history entry can have missed the storage event while frozen.
+// Put away whole and come back to (back.ts): nothing of it is seen before it's known to be the same person's still
+// (its room is kept, so the page is where it was). An example shop's back office is looked at again; their own, not.
 const root = document.getElementById("app")!;
-addEventListener("pagehide", event => { if (event.persisted) root.hidden = true; });
-addEventListener("pageshow", event => {
-  if (event.persisted) void ready.then(token => {
-    if (token !== session()) location.reload();
-    else root.hidden = false;
-  });
+const looked = lookingAt();
+whenKept({
+  last: () => { root.style.visibility = "hidden"; },
+  first: () => (looked ? lookAgainAt(looked) : stopLooking()),
+  again: () => { root.style.visibility = ""; },
 });
 addEventListener("storage", event => {
   if (event.key === "changle.session" || event.key === null) root.hidden = true;
 });
 
-startApp();
+startApp(true);
 if (matchMedia("(hover: hover) and (pointer: fine)").matches) void import("./ui/arrows").then(({ rowArrows }) => rowArrows(), () => {});
 document.documentElement.addEventListener("click", () => {});
 document.addEventListener("click", event => {

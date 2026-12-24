@@ -8,6 +8,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { CodeCheck, GiftView, GoodTalk, InviteCard, OfferPage, OrderInput, OrderPage, PublicItem, ShopGood, StampView } from "../../api";
 import { BASE } from "../../base";
+import { useLookAgain } from "../back";
 import { bestCoupon, fillGoal, fillOrder, type Applied, type Coupon } from "../../engine/deals";
 import { lineAmount, MILLI } from "../../engine/money";
 import { centsOf, multiKey } from "../../engine/multi";
@@ -41,6 +42,7 @@ import { Opening } from "./Opens";
 import { heardNow, SaleBand, SaleTag } from "./Sale";
 import { SectionTabs } from "./Tabs";
 import { HowSheet, ruleText } from "./Ways";
+import { WaitBell, WaitButton, type Waiting } from "./Wait";
 import { Allergens, Announce, ArrivedNote, awayWords, brandStyle, EmptyArt, Ghosts, IconBack, IconCheck, IconClock, IconNext, IconPlus, initial, kindWord, LangSwitch, Lines, MealNote, money, Note, PayHow, PermitsLine, Price, priceSuffix, priceText, qtyText, Reach, Rests, Roll, Sheet, Stepper, TaxLines, Toast, TopBar, Translated, useDrawn, useLang, useTitle, useWide, Was } from "./common";
 
 // One round trip to Privacy in this document. Only the random marker enters browser history.
@@ -223,6 +225,8 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
     return () => { active = false; clearInterval(timer); };
   }, []);
 
+  // (looked at again after a while: what's left, and for how much)
+  useLookAgain(() => void load());
   // a sale starting or over while the page is open: its prices are read again just after (src/engine/sale.ts)
   useEffect(() => {
     if (!page) return;
@@ -602,6 +606,9 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
     );
   }
 
+  // 到货告诉我 (T126): not while an order is being changed, which has its own business here
+  const wait: Wait | null = changing ? null : { offerId, say: (text) => setToast({ text }), onBack: () => void load() };
+
   // the sheets and the toast: the list's, and a good's own page's
   const sheets = (
     <>
@@ -627,6 +634,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
           setLooking(one.id);
         }}
         onClose={() => setLooking(null)}
+        wait={wait}
       />
     )}
     {pickingItem && <Picker item={pickingItem} qty={cart[pickingItem.id] ?? 0} max={most(pickingItem, heldOf(pickingItem))} onSet={(qty) => setQty(pickingItem, qty)} onClose={() => setPicking(null)} />}
@@ -742,6 +750,8 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
           setCheckout(true);
         }}
         onHow={() => setHowOpen(true)}
+        say={(text) => setToast({ text })}
+        onBack={() => void load()}
       >
         {sheets}
       </GoodPage>
@@ -828,7 +838,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
               const options = row[0].variant ? row : null;
               const item = options?.find((one) => one.id === chosen[goodOf(one)]) ?? row.find((one) => most(one, heldOf(one)) >= one.least) ?? row[0];
               return (
-                <ItemRow key={row[0].id} item={item} store={store} options={options} qtyOf={(one) => cart[one.id] ?? 0} onChoose={choose} qty={cart[item.id] ?? 0} before={heldOf(item)} room={most(item, heldOf(item))} open={open} canMore={canMore(item)} onLess={() => less(item)} onMore={() => more(item)} onPick={() => setPicking(item.id)} onLook={(from) => look(item, from)} />
+                <ItemRow key={row[0].id} item={item} store={store} options={options} qtyOf={(one) => cart[one.id] ?? 0} onChoose={choose} qty={cart[item.id] ?? 0} before={heldOf(item)} room={most(item, heldOf(item))} open={open} canMore={canMore(item)} onLess={() => less(item)} onMore={() => more(item)} onPick={() => setPicking(item.id)} onLook={(from) => look(item, from)} wait={wait} />
               );
             })}
           </ul>
@@ -970,7 +980,7 @@ function Options({ item, options, qtyOf, onChoose }: { item: PublicItem; options
   );
 }
 
-function ItemRow({ item, store, options, qtyOf, onChoose, qty, before, room, open, canMore, onLess, onMore, onPick, onLook }: { item: PublicItem; store: boolean; options: PublicItem[] | null; qtyOf: (item: PublicItem) => number; onChoose: (item: PublicItem) => void; qty: number; before: number; room: number; open: boolean; canMore: boolean; onLess: () => void; onMore: () => boolean; onPick: () => void; onLook: (from: HTMLElement | null) => void }) {
+function ItemRow({ item, store, options, qtyOf, onChoose, qty, before, room, open, canMore, onLess, onMore, onPick, onLook, wait }: { item: PublicItem; store: boolean; options: PublicItem[] | null; qtyOf: (item: PublicItem) => number; onChoose: (item: PublicItem) => void; qty: number; before: number; room: number; open: boolean; canMore: boolean; onLess: () => void; onMore: () => boolean; onPick: () => void; onLook: (from: HTMLElement | null) => void; wait: Wait | null }) {
   const drawn = useDrawn();
   const byWeight = weighed(item.unit);
   const gone = room < item.least;
@@ -996,16 +1006,19 @@ function ItemRow({ item, store, options, qtyOf, onChoose, qty, before, room, ope
           {!gone && item.multi && <span class="item-tag item-tag-deal">{multiText(item.multi)}</span>}
           {item.least > item.step && <span class="item-tag">{t("leastLine", { n: qtyText(item.unit, item.least) })}</span>}
           {item.perBuyer !== null && <span class="item-tag">{t(store ? "perBuyerDay" : "perBuyer", { n: qtyText(item.unit, item.perBuyer) })}</span>}
-          {gone ? <span class="item-tag item-tag-warn">{t("soldOut")}</span> : item.left !== null && item.left <= 5 * MILLI && <span class="item-tag item-tag-warn">{t("left", { n: qtyText(item.unit, item.left) })}</span>}
+          {gone ? <span class="item-tag item-tag-warn">{t(item.daily ? "soldOutToday" : "soldOut")}</span> : item.left !== null && item.left <= 5 * MILLI && <span class="item-tag item-tag-warn">{t("left", { n: qtyText(item.unit, item.left) })}</span>}
           {(item.ordered ?? 0) >= SOLD_SHOWN && <span class="item-sold">{t("soldTile", { n: soldWords(item.ordered ?? 0) })}</span>}
         </p>
         {options && <Options item={item} options={options} qtyOf={qtyOf} onChoose={onChoose} />}
+        {gone && open && item.daily && <p class="hint">{t("dailyAgain", { n: amountOf(item.unit, item.daily) })}</p>}
         {item.detail && <p class="item-detail">{item.detail}</p>}
         {item.allergens && <Allergens text={item.allergens} />}
         {!gone && <CaseBar item={item} qty={qty} before={before} />}
       </div>
       <div class="item-side">
         <Thumb item={item} onLook={onLook} onGone={() => setPictured(false)} />
+        {/* (到货告诉我, where the + was) */}
+        {open && gone && !qty && wait && <WaitBell key={item.id} item={item} {...wait} />}
         {open &&
           !gone &&
           (byWeight ? (
@@ -1024,8 +1037,11 @@ function ItemRow({ item, store, options, qtyOf, onChoose, qty, before, room, ope
   );
 }
 
+/** What 到货告诉我 needs of the page, whichever good it's for (Wait.tsx). */
+type Wait = Omit<Waiting, "item">;
+
 /** An item's picture, large, with what it is and the same way into the cart as its row. */
-function Look({ from, item, options, qtyOf, onChoose, qty, before, open, gone, canMore, onLess, onMore, onPick, onClose }: { from: DOMRect | null; item: PublicItem; options: PublicItem[] | null; qtyOf: (item: PublicItem) => number; onChoose: (item: PublicItem) => void; qty: number; before: number; open: boolean; gone: boolean; canMore: boolean; onLess: () => void; onMore: () => void; onPick: () => void; onClose: () => void }) {
+function Look({ from, item, options, qtyOf, onChoose, qty, before, open, gone, canMore, onLess, onMore, onPick, onClose, wait }: { from: DOMRect | null; item: PublicItem; options: PublicItem[] | null; qtyOf: (item: PublicItem) => number; onChoose: (item: PublicItem) => void; qty: number; before: number; open: boolean; gone: boolean; canMore: boolean; onLess: () => void; onMore: () => void; onPick: () => void; onClose: () => void; wait: Wait | null }) {
   const drawn = useDrawn();
   const byWeight = weighed(item.unit);
   // (opened from its picture: the picture grows into its place, once the sheet is on the page)
@@ -1058,6 +1074,8 @@ function Look({ from, item, options, qtyOf, onChoose, qty, before, open, gone, c
               {t("addToCart", { m: money(lineAmount(item.price, item.least)) })}
             </button>
           )
+        ) : open && gone && !qty && wait ? (
+          <WaitButton key={item.id} item={item} {...wait} />
         ) : undefined
       }
     >
@@ -1093,8 +1111,10 @@ function Look({ from, item, options, qtyOf, onChoose, qty, before, open, gone, c
           </strong>
         <span>{priceSuffix(item.unit)}</span>
         <Was price={item.price} compareAt={item.compareAt} tag={!gone} />
-        {gone && <span class="item-tag item-tag-warn">{t("soldOut")}</span>}
+        {gone && <span class="item-tag item-tag-warn">{t(item.daily ? "soldOutToday" : "soldOut")}</span>}
+        {!gone && item.daily && <span class="item-tag">{t("dailyEach", { n: amountOf(item.unit, item.daily) })}</span>}
       </p>
+      {gone && open && item.daily && <p class="hint">{t("dailyAgain", { n: amountOf(item.unit, item.daily) })}</p>}
       {options && <Options item={item} options={options} qtyOf={qtyOf} onChoose={onChoose} />}
       {item.case !== null && !gone && (
         <>

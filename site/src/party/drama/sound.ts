@@ -24,6 +24,24 @@ export const dramaSfx = {
     tone(b, { f: 1300, f2: 300, glide: 0.04, peak: 0.12 * vol, attack: 0.001, decay: 0.05, wet: 0.15 });
   },
 
+  /** NG！ A game show's buzzer: two of them, flat and rude. */
+  ng(vol = 1) {
+    const b = bus();
+    if (!b) return;
+    duck(b, 0.9, 0.3);
+    for (const [at, long] of [
+      [0, 0.16],
+      [0.22, 0.46],
+    ])
+      for (const [f, peak] of [
+        [116, 0.13],
+        [123.5, 0.13],
+        [233, 0.06],
+      ])
+        tone(b, { f, at, peak: peak * vol, attack: 0.004, decay: long, type: "sawtooth", wet: 0.12 });
+    kick(b, { peak: 0.5 * vol, tone: 0.4 });
+  },
+
   /** The plot twist: three low brass hits, the last one held, under a timpani. */
   sting(vol = 1) {
     const b = bus();

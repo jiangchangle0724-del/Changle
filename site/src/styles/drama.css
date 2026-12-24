@@ -240,7 +240,8 @@
   background: none;
   color: inherit;
   font: inherit;
-  transition: opacity 0.4s var(--ease-out), transform 0.5s var(--ease-out), filter 0.4s;
+  /* (the grey of the ones it isn't, at the reveal, comes at once: Safari's engine can't move a filter and a size together) */
+  transition: opacity 0.4s var(--ease-out), transform 0.5s var(--ease-out);
   animation: dm-enter 0.6s var(--ease-out) both;
   animation-delay: calc(var(--i) * 90ms);
 }
@@ -1228,6 +1229,14 @@ li.is-ready .dm-roster-state {
   animation: dm-flipin 0.55s var(--ease-out) both;
   animation-delay: calc(var(--i) * 120ms);
   transform-origin: 50% 0;
+}
+/* (nothing under the name in a duel or a reading: it stands in the middle) */
+.dm-truths li:not(:has(.dm-truth-secret, .dm-truth-task)) {
+  align-items: center;
+  .dm-truth-stars {
+    top: 50%;
+    translate: 0 -50%;
+  }
 }
 @keyframes dm-flipin {
   from {

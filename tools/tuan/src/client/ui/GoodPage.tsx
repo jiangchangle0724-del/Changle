@@ -14,7 +14,7 @@ import { fullName, weighed } from "../../engine/types";
 import { QUESTION_MAX } from "../../engine/questions";
 import { ApiFail, askQuestion, getHome, getShop, keepGood, keptGoods, photoUrl } from "../api";
 import { keptToo } from "./push";
-import { leftText, packPrice, soldWords, t, whenText } from "../i18n";
+import { amountOf, leftText, packPrice, soldWords, t, whenText } from "../i18n";
 import { multiText, Perks } from "./Deals";
 import { SaleBand } from "./Sale";
 import { DemoBanner, SmallPicture } from "./ShopParts";
@@ -23,6 +23,7 @@ import { BuyerShots, Rating, ReviewItem } from "./Reviews";
 import { pickupMatch } from "../../engine/areas";
 import { firstFree, Slip } from "./Slip";
 import { usePickup } from "./Ways";
+import { WaitButton } from "./Wait";
 import { Allergens, brandStyle, CopyButton, IconCheck, IconClock, IconNext, IconShare, Keep, KindIcon, money, Note, Price, priceSuffix, qtyText, Roll, Sheet, Stepper, TopBar, Translated, Was } from "./common";
 
 /** Orders a good needs before its page says how many it has had. */
@@ -60,6 +61,9 @@ export interface GoodPageProps {
   onCart: () => void;
   onCheckout: () => void;
   onHow: () => void;
+  /** 到货告诉我: the page's toast, and it's there after all */
+  say: (text: string) => void;
+  onBack: () => void;
   /** the sheets and the toast, which are the group buy's */
   children: ComponentChildren;
 }
@@ -107,10 +111,12 @@ export function GoodPage(props: GoodPageProps) {
     talk.count ? t("reviewsCount", { n: talk.count }) : t("goodNoReviews"),
     talk.sold >= SOLD_FROM && t("soldTile", { n: soldWords(talk.sold) }),
   ].filter(Boolean).join(" · ");
+  // (nobody has said or asked anything of it yet: one line says both, not two empty panels)
+  const quiet = talk !== null && !talk.count && !talk.questionCount;
   const canShare = typeof navigator.share === "function";
   // (a good with options is one tile; this one's own aren't among the rest)
   const tiles = tilesOf(props.more, (good) => `${good.section}\n${good.name}`).slice(0, MORE_MAX);
-  const dock = open && (props.pieces > 0 || !gone);
+  const dock = open;
   const canBuy = open && !gone && qty === 0;
   const buyNow = () => {
     props.onAdd();
@@ -163,8 +169,10 @@ export function GoodPage(props: GoodPageProps) {
           <span key={item.id} class={item.pack ? "pack-line" : undefined}>{item.pack ? packPrice(item.unit, item.pack) : priceSuffix(item.unit)}</span>
           <Was price={item.price} compareAt={item.compareAt} tag={!gone} />
           {!gone && item.multi && <span class="item-tag item-tag-deal">{multiText(item.multi)}</span>}
-          {gone && <span class="item-tag item-tag-warn">{t("soldOut")}</span>}
+          {gone && <span class="item-tag item-tag-warn">{t(item.daily ? "soldOutToday" : "soldOut")}</span>}
+          {!gone && item.daily && <span class="item-tag">{t("dailyEach", { n: amountOf(item.unit, item.daily) })}</span>}
         </p>
+        {gone && open && item.daily && <p class="hint">{t("dailyAgain", { n: amountOf(item.unit, item.daily) })}</p>}
         {/* what it is, in its shop's words, before anything else to do with it */}
         {item.detail && <Note text={item.detail} />}
         {item.allergens && <Allergens text={item.allergens} />}
@@ -250,7 +258,9 @@ export function GoodPage(props: GoodPageProps) {
               </span>
             </button>
           )}
-          {qty === 0 && !gone ? (
+          {qty === 0 && gone ? (
+            <WaitButton key={item.id} offerId={page.offer.id} item={item} say={props.say} onKept={() => setSaved(keptGoods())} onBack={props.onBack} />
+          ) : qty === 0 ? (
             <button type="button" class={props.pieces > 0 ? "btn btn-primary" : canBuy ? "btn btn-quiet detail-add" : "btn btn-primary detail-add"} onClick={byWeight ? props.onPick : props.onAdd}>
               {byWeight ? t("pickWeight") : t("addToCart", { m: money(lineAmount(item.price, item.least)) })}
             </button>
@@ -286,7 +296,7 @@ export function GoodPage(props: GoodPageProps) {
       {/* 大家晒的图: the pictures in its reviews, before the reviews */}
       {talk && (talk.shots?.length ?? 0) > 0 && <BuyerShots reviews={talk.shots} count={talk.shotCount} />}
 
-      <section class="panel" id="good-reviews">
+      {!quiet && <section class="panel" id="good-reviews">
         <div class="row-between">
           <h2 class="panel-title">{t("goodReviews")}</h2>
           {talk && <Rating stars={talk.stars} count={talk.count} />}
@@ -305,10 +315,10 @@ export function GoodPage(props: GoodPageProps) {
             {t("goodShopReviews", { n: talk.count })}
           </a>
         )}
-      </section>
+      </section>}
 
       {/* 问大家: what's been asked about it and answered, and a question of one's own */}
-      <AskPanel offerId={page.offer.id} itemId={item.id} name={name} talk={talk} />
+      <AskPanel offerId={page.offer.id} itemId={item.id} name={name} talk={talk} quiet={quiet} />
 
       </div>
 
@@ -355,7 +365,7 @@ const ASKED_SHOWN = 3;
  * 商品问答 (问大家): the questions about this good that have an answer, and this phone's own waiting,
  * the latest first: a few here, all of them in a sheet; and the way to ask one.
  */
-function AskPanel({ offerId, itemId, name, talk }: { offerId: string; itemId: string; name: string; talk: GoodTalk | null }) {
+function AskPanel({ offerId, itemId, name, talk, quiet }: { offerId: string; itemId: string; name: string; talk: GoodTalk | null; /** no reviews of it either */ quiet: boolean }) {
   const [mine, setMine] = useState<PublicQuestion[]>([]);
   const [asking, setAsking] = useState(false);
   const [all, setAll] = useState(false);
@@ -384,7 +394,7 @@ function AskPanel({ offerId, itemId, name, talk }: { offerId: string; itemId: st
           ))}
         </ul>
       ) : (
-        talk && !sent && <p class="hint">{t("askNone")}</p>
+        talk && !sent && <p class="hint">{t(quiet ? "askNoneEither" : "askNone")}</p>
       )}
       {list.length > ASKED_SHOWN && (
         <button type="button" class="btn btn-quiet btn-block" onClick={() => setAll(true)}>

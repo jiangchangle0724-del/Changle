@@ -16,6 +16,12 @@
 .game-screen > .game-body.game-body:has(> .pd-table)::after {
   content: none;
 }
+/* "No sound yet: tap the screen" (components/SoundNudge.tsx) isn't said here. To an iPhone a swipe is no tap, and a swipe is
+   what the cover asks for first: the line dropped in, squeezed the card by 70, and let it spring back just after the first
+   face was tapped. That tap brings the sound */
+:is(.game-screen, .net-screen):has(.pd-table) > .sound-nudge {
+  display: none;
+}
 .pd-table > .pd-deck {
   flex: 1 1 0;
   min-height: 130px;
@@ -81,10 +87,18 @@
 
 /* ---------- what to do now, and the way back ---------- */
 .pd-ask {
+  /* (over the figures: a figure's box is taller than the figure, and whoever stood on tiptoe under it took half the way
+     back for themselves without showing it) */
+  position: relative;
+  z-index: 1;
   display: grid;
   grid-template-columns: var(--tap) minmax(0, 1fr) var(--tap);
   align-items: center;
   min-height: var(--tap);
+  pointer-events: none;
+}
+.pd-ask > button {
+  pointer-events: auto;
 }
 .pd-ask > p {
   margin: 0;
@@ -97,6 +111,39 @@
 }
 .pd-ask > p.is-said {
   color: var(--color-text);
+}
+/* (a line of Chinese on two breaks where it pauses, not in the middle of 猜中) */
+.pd-ask > p:lang(zh) {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+/* (谁干的: nothing to go back to, so what it says has the whole line) */
+.pd-ask.is-alone {
+  grid-template-columns: minmax(0, 1fr);
+}
+/* what to look for and the way to write it instead; what's handed in and the way to take it back */
+.pd-ask.wd-ask {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+}
+.pd-ask.wd-ask.is-more {
+  grid-template-columns: var(--tap) minmax(0, 1fr) auto;
+}
+.pd-ask.wd-ask > p {
+  text-align: start;
+}
+.wd-write {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--tap);
+  padding: 0 var(--space-4);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-surface) 82%, transparent);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: 800;
+  white-space: nowrap;
 }
 .pd-undo {
   display: grid;
@@ -125,7 +172,130 @@
   object-fit: contain;
 }
 
+/* ---------- over the cover: which of the three ways it is (WayTabs.tsx) ---------- */
+.pd-ways {
+  /* (half a phone on its side is as narrow as the smallest one upright: the row's own width counts, not the screen's) */
+  container-type: inline-size;
+  /* (in front of the hats under it, on a low screen) */
+  position: relative;
+  z-index: 1;
+  flex: none;
+  display: grid;
+  /* (谁干的 is the short one) */
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+.pd-ways button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: 0;
+  min-height: var(--tap-crowded);
+  padding: 2px 6px 2px var(--space-1);
+  border-radius: var(--r-panel);
+  background: color-mix(in oklab, var(--color-surface) 70%, transparent);
+  box-shadow: var(--shadow-flat);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: start;
+  transition:
+    background-color var(--dur-enter) var(--ease-out),
+    color var(--dur-enter) var(--ease-out),
+    scale var(--dur-exit) var(--ease-out);
+}
+.pd-ways button:lang(en) {
+  font-size: var(--text-xs);
+}
+/* 新 */
+.pd-ways em {
+  position: absolute;
+  top: -8px;
+  right: var(--space-2);
+  padding: 0 7px;
+  border-radius: var(--r-pill);
+  background: var(--gel-honey);
+  color: var(--night);
+  font-size: var(--text-xs);
+  font-style: normal;
+  font-weight: 800;
+  line-height: 18px;
+}
+.pd-ways img {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+}
+.pd-ways span:lang(zh) {
+  word-break: keep-all;
+}
+@container (max-width: 340px) {
+  .pd-ways img {
+    width: 24px;
+    height: 24px;
+  }
+}
+@container (max-width: 312px) {
+  .pd-ways img {
+    display: none;
+  }
+  .pd-ways button {
+    justify-content: center;
+    padding-inline: var(--space-1);
+    text-align: center;
+  }
+}
+.pd-ways small {
+  display: block;
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+.pd-ways button[aria-pressed="true"] {
+  background: color-mix(in oklab, var(--gel) 20%, var(--color-surface));
+  outline: 2px solid var(--gel);
+  outline-offset: -2px;
+  color: var(--color-text);
+}
+.pd-ways button:active:not(:disabled) {
+  scale: 0.96;
+}
+.pd-ways button:disabled {
+  opacity: 0.55;
+}
+
+/* (they take a row on a phone, before the first card: everyone stands closer together, and the card keeps its room) */
+@media (max-height: 760px) {
+  .pd-table:has(> .pd-ways) .pd-people {
+    --n: var(--across-short);
+    row-gap: 0;
+  }
+  .pd-table:has(> .pd-ways) .pd-one {
+    padding-top: 4px;
+  }
+  .pd-table:has(> .pd-ways) .pd-one-face {
+    zoom: var(--short);
+  }
+  /* (nobody has picked anybody yet, and there's nothing to go back to) */
+  .pd-table:has(> .pd-ways) .pd-one-from {
+    display: none;
+  }
+  .pd-table:has(> .pd-ways) .pd-ask {
+    min-height: 26px;
+  }
+  .pd-table:has(> .pd-ways) .pd-undo:disabled {
+    height: 0;
+  }
+}
+
 /* ---------- the two buttons: the one on the left goes when there's nothing to count ---------- */
+.game-body:has(> .pd-table) + .game-foot > .game-actions {
+  container-type: inline-size;
+}
 .game-actions > .pd-aside {
   flex: 1 1 0;
   display: flex;
@@ -155,6 +325,10 @@
   margin-inline-start: -4px;
   object-fit: contain;
 }
+.pd-aside > .btn:lang(en) img {
+  width: 26px;
+  height: 26px;
+}
 .game-actions > .pd-main {
   flex: 1.2 1 0;
   gap: var(--space-2);
@@ -170,6 +344,22 @@
   opacity: 0.82;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* (谁干的) */
+.game-actions > .wd-give {
+  background: var(--gel-blue);
+}
+.game-actions > .wd-count {
+  gap: var(--space-1);
+  padding-inline: var(--space-2);
+  white-space: nowrap;
+}
+.wd-count > img {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
 }
 
 /* ---------- 3·2·1: the whole screen counts down, then everyone answers at once ---------- */
@@ -219,16 +409,94 @@
   .pd-table {
     gap: var(--space-1);
   }
+  .pd-ways {
+    margin-bottom: var(--space-1);
+  }
+  .pd-ways button {
+    min-height: var(--tap);
+  }
   .pd-ask {
     min-height: 38px;
+  }
+  .pd-table:has(> .pd-ways) .pd-ask {
+    min-height: 0;
   }
   .pd-ask > p {
     font-size: var(--text-sm);
   }
 }
 
+/* (a phone on its side: as tall as the button beside it, GameShell.css) */
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .pd-aside > .btn-lg {
+    min-height: var(--tap-crowded);
+  }
+  /* (nothing over the row here but the header, which would take 新's head off) */
+  .pd-table:not(.pdn) > .pd-ways:has(em) {
+    margin-top: var(--space-2);
+  }
+}
+/* (lower still, with the browser's own bars there: the row that says what's being played stands beside the buttons as a
+   round one, and the faces have its room) */
+@media (orientation: landscape) and (max-height: 360px) and (pointer: coarse) {
+  .game-screen:has(.pd-table) > .game-foot {
+    display: flex;
+    gap: var(--space-3);
+  }
+  .game-screen:has(.pd-table) > .game-foot > .game-setup {
+    flex: none;
+    justify-content: center;
+    width: var(--tap-crowded);
+    padding: 0;
+  }
+  /* (still said to whoever can't see it) */
+  .game-screen:has(.pd-table) > .game-foot > .game-setup > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .game-screen:has(.pd-table) > .game-foot > .game-actions {
+    flex: 1;
+    min-width: 0;
+    padding-top: 0;
+  }
+}
+/* (two rows of people under the three ways: the button says what to do) */
+@media (orientation: landscape) and (max-height: 400px) and (pointer: coarse) {
+  .pd-table:not(.pdn):has(> .pd-ways):has(.pd-one:nth-child(9)) :is(.pd-ask, .pd-ways em) {
+    display: none;
+  }
+  .pd-table:not(.pdn):has(.pd-one:nth-child(9)) > .pd-ways {
+    margin-block: 0;
+  }
+}
+/* (where the buttons have little room they are words only: "Count to 3" is long, 数到三 isn't) */
+@container (max-width: 350px) {
+  .pd-aside > .btn:lang(en) img,
+  .wd-count:lang(en) > img,
+  .pd-main:lang(en) > svg {
+    display: none;
+  }
+}
+@container (max-width: 290px) {
+  .pd-aside > .btn img,
+  .game-actions > .wd-count > img,
+  .game-actions > .pd-main > svg {
+    display: none;
+  }
+  .game-actions > .btn {
+    padding-inline: var(--space-2);
+  }
+  .game-actions > .btn:lang(zh) {
+    word-break: keep-all;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .pd-undo:active {
+  .pd-undo:active,
+  .pd-ways button:active:not(:disabled) {
     scale: none;
   }
 }

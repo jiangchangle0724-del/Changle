@@ -50,7 +50,15 @@ test("what was typed or pasted: its words, and the map's link out of them", () =
   assert.deepEqual(said("小美家"), { name: "小美家", link: null, other: false });
   assert.deepEqual(said("  Main Street   Station "), { name: "Main Street Station", link: null, other: false });
   // as a phone's map shares it: the name, the address, the link
-  assert.deepEqual(said("Science World\n1455 Quebec St\nhttps://maps.app.goo.gl/AbC123?g_st=ic"), { name: "Science World 1455 Quebec St", link: "https://maps.app.goo.gl/AbC123?g_st=ic", other: false });
+  assert.deepEqual(said("Science World\n1455 Quebec St\nhttps://maps.app.goo.gl/AbC123?g_st=ic"), { name: "Science World, 1455 Quebec St", link: "https://maps.app.goo.gl/AbC123?g_st=ic", other: false });
+  assert.equal(said("科学馆\r\n1455 Quebec St\r\n\r\nhttps://maps.app.goo.gl/AbC123").name, "科学馆，1455 Quebec St");
+  assert.equal(said("Science World,\n1455 Quebec St").name, "Science World, 1455 Quebec St", "one comma is enough");
+  // its telephone number is no part of where it is, unless that's all there is
+  for (const phone of ["(604) 555-0101", "+1 604-555-0101", "604.555.0101"]) assert.equal(said(`Science World\n${phone}\n\nhttps://maps.app.goo.gl/AbC123`).name, "Science World", phone);
+  assert.equal(said("604 555 0101").name, "604 555 0101");
+  // more than there's room for: the end of the address goes, a part at a time
+  assert.equal(said("Stanley Park Pavilion\n610 Pipeline Rd, Vancouver, BC V6G 1Z4, Canada\nhttps://maps.app.goo.gl/AbC123").name, "Stanley Park Pavilion, 610 Pipeline Rd, Vancouver");
+  assert.equal(said("https://maps.apple.com/?address=Stanley%20Park%20Pavilion%2C%20610%20Pipeline%20Rd%2C%20Vancouver%2C%20BC%20V6G%201Z4%2C%20Canada").name, "Stanley Park Pavilion, 610 Pipeline Rd, Vancouver");
   assert.deepEqual(said("科学馆：https://maps.app.goo.gl/AbC123，周五见"), { name: "科学馆，周五见", link: "https://maps.app.goo.gl/AbC123", other: false });
   assert.deepEqual(said("科学馆 - https://maps.apple/p/AbC"), { name: "科学馆", link: "https://maps.apple/p/AbC", other: false });
   // the link alone: a long one has the place's name in it, a short one has none

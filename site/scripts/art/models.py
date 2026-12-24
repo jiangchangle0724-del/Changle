@@ -688,7 +688,44 @@ def peaks():
     return group([moon, hills, fog], scale=0.8)
 
 
-GAMES = dict(truth=(truth, "pink"), rogue=(rogue, "coral"), trip=(trip, "vermilion"), superlatives=(superlatives, "tangerine"), king=(king, "amber"), drama=(drama, "honey"), postit=(postit, "lemon"), limbo=(limbo, "lime"), prompts=(prompts, "mint"), euchre=(euchre, "jade"), dice=(dice, "aqua"), freeze=(freeze, "cyan"), wheel=(wheel, "blue"), undercover=(undercover, "periwinkle"), straightface=(straightface, "#9d7bff"), tune=(tune, "violet"), punchline=(punchline, "orchid"), draw=(draw, "rose"), dj=(dj, "#ff5ad8"), hide=(hide, "green"), dance=(dance, "#8f7bff"), hangon=(hangon, "#ff9f43"), lastcard=(lastcard, "#d36cff"))
+def passphrase():
+    # 接头暗号: two agents back to back, a word between them
+    import passphrase as own
+    with Collect() as a: own.agent("red", 0)
+    group([o for o in a.objs if o.parent is None], (-0.53, -0.10, 0), (0, -3, -16), 0.69)
+    with Collect() as b: own.agent("blue", 1)
+    group([o for o in b.objs if o.parent is None], (0.47, -0.02, 0), (0, 3, 16), 0.69)
+    with Collect() as c:
+        box((1.02, 0.07, 0.70), (0, 0, 0), r=0.05, m=mat("idc", "#fff6df", rough=0.5, coat=0.3)); box((0.24, 0.02, 0.30), (-0.32, -0.04, 0.06), r=0.02, m=mat("idp", "#8f7bff", rough=0.4))
+        for z, w in ((0.17, 0.46), (0.05, 0.46), (-0.07, 0.30)): box((w, 0.02, 0.05), (0.18 - (0.46 - w) / 2, -0.04, z), r=0.01, m=mat("idl", "#5f5878", rough=0.6))
+        box((0.86, 0.02, 0.09), (0, -0.04, -0.24), r=0.01, m=mat("ids", "#ffb82e", rough=0.4))
+    group(c.objs, (-0.02, 0.36, 1.24), (-8, -7, 0), 1.0)
+
+def spill():
+    # 端稳了: a bowl far too full, over a very worried head
+    import spill as own
+    with Collect() as c: own.toy()
+    group([o for o in c.objs if o.parent is None], (0, 0, -0.04), (0, 0, 0), 0.74)
+
+def crack():
+    # 憋住别笑: one who is holding it in with everything it has, and one who couldn't
+    import crack as own
+    with Collect() as c: own.toy()
+    group([o for o in c.objs if o.parent is None], (-0.23, 0, 0), (0, 0, 0), 0.80)
+
+def topoff():
+    # 顶住了: a glass to the brim on a head, and no hands
+    import topoff as own
+    with Collect() as c: own.toy()
+    group([o for o in c.objs if o.parent is None], (0, 0, -0.02), (0, 0, 0), 0.74)
+
+def saynext():
+    # 接得上: a microphone with a fuse
+    import saynext as own
+    with Collect() as c: own.toy()
+    group([o for o in c.objs if o.parent is None], (0, 0, 0.05), (0, 0, 0), 0.92)
+
+GAMES = dict(saynext=(saynext, "#dbe24a"), topoff=(topoff, "#3df0c4"), crack=(crack, "#ffb3a1"), spill=(spill, "#5ad1ff"), passphrase=(passphrase, "#ff7352"), truth=(truth, "pink"), rogue=(rogue, "coral"), trip=(trip, "vermilion"), superlatives=(superlatives, "tangerine"), king=(king, "amber"), drama=(drama, "honey"), postit=(postit, "lemon"), limbo=(limbo, "lime"), prompts=(prompts, "mint"), euchre=(euchre, "jade"), dice=(dice, "aqua"), freeze=(freeze, "cyan"), wheel=(wheel, "blue"), undercover=(undercover, "periwinkle"), straightface=(straightface, "#9d7bff"), tune=(tune, "violet"), punchline=(punchline, "orchid"), draw=(draw, "rose"), dj=(dj, "#ff5ad8"), hide=(hide, "green"), dance=(dance, "#8f7bff"), hangon=(hangon, "#ff9f43"), lastcard=(lastcard, "#d36cff"))
 TOOLS = dict(when=(calendar, "#ff5a6e"), go=(go, "amber"), eat=(bowl, "coral"), tuan=(shop, "#ff4d6d"), split=(split, "pink"), currency=(currency, "gold"), clock=(clock, "cyan"), price=(scale, "jade"), wish=(jar, "lemon"), tip=(beer, "amber"), join=(stool, "#ff4d6d"), finance=(abacus, "violet"), jian=(peaks, "jade"), nye=(nye, "gold"), cny=(lantern, "#ff2f3f"), vip=(vip, "gold"))
 ALL = {**GAMES, **TOOLS}
 

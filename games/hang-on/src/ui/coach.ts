@@ -19,6 +19,13 @@ export function taught(): boolean {
 }
 export const teachAgain = (): void => void remember(TAUGHT, '0');
 
+/** 教人往哪边推：终点在哪边；场地没有终点，往中间。x 是这个人现在站的地方。 */
+export function wayIn(level: { w: number; arena?: boolean | undefined; spawn: { x: number }; goal: { x: number; w: number } } | undefined, x?: number): 1 | -1 {
+  if (!level) return 1;
+  if (level.arena) return (x ?? level.spawn.x) <= level.w / 2 ? 1 : -1;
+  return level.goal.x + level.goal.w / 2 >= level.spawn.x ? 1 : -1;
+}
+
 export interface Coach {
   /** 每帧：手上是什么样（只在玩的时候叫）。 */
   frame(i: CoachInput, dt: number): void;
@@ -29,8 +36,8 @@ export interface Coach {
   readonly open: boolean;
 }
 
-/** root：摇杆和手套那一块（.zones 在里面）；keys：没有触屏，教键盘；dir：往哪边走是对的。 */
-export function openCoach(parent: HTMLElement, o: { root: HTMLElement; keys: boolean; dir: 1 | -1 }): Coach {
+/** root：摇杆和手套那一块（.zones 在里面）；keys：没有触屏，教键盘；dir：往哪边走是对的；arena：场地里没有旗子；after：学会以后那一句换成别的（来追我：从头开追）。 */
+export function openCoach(parent: HTMLElement, o: { root: HTMLElement; keys: boolean; dir: 1 | -1; arena?: boolean; after?: () => [string, string] }): Coach {
   const steps = new CoachSteps(o.dir);
   const line = h('b');
   const more = h('span');
@@ -61,6 +68,8 @@ export function openCoach(parent: HTMLElement, o: { root: HTMLElement; keys: boo
       case 'swap':
         return o.keys ? [tr('Q、E、Q、E，轮流按', 'Q, E, Q, E, take turns'), tr('一只抓紧了，另一只再往前', 'One hand holds while the other reaches')] : [tr('左、右、左、右，轮流按', 'Left, right, left, right'), tr('方向一直推着，一只抓紧了，另一只再往前', 'Keep pushing. One hand holds while the other reaches')];
       default:
+        if (o.after) return o.after();
+        if (o.arena) return [tr('会了！接着玩', "That's it! Keep going"), tr('抓紧，别松手', 'Hold on tight')];
         return [tr('会了！爬到旗子那儿', "That's it! Climb to the flag"), tr('掉下去也没事，从检查点接着来', 'If you fall, you come back at the last checkpoint')];
     }
   };

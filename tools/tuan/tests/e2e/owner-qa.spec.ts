@@ -18,6 +18,7 @@ test("A01 the owner form sends the full address to the API, leaving its prefix a
   }
   const page = await phone(browser, owner);
   await page.goto("/tuan/my/owner");
+  await page.getByText("自己填：建店、改店、开团").click();
   await page.check('[name="editShop"]');
   const address = page.locator('[name="slug"]');
   await address.fill(slug);
@@ -69,6 +70,7 @@ test("A03 the import form creates a paused example via the API", async ({ browse
   const shop = { slug: "muffins-" + word(), name: "Example Muffins", members: ["test@example.test"], demo: true, status: "paused" };
   const page = await phone(browser, owner);
   await page.goto("/tuan/my/owner");
+  await page.getByText("自己填：建店、改店、开团").click();
   await page.setInputFiles('input[name="file"]', {
     name: "muffins.json", mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify({ shop, offer: offerDoc(Date.now() + DAY) })),

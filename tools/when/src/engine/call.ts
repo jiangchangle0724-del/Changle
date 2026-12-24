@@ -10,7 +10,7 @@
 import { CITIES, CITY_BY_ID } from "./cities";
 import { deadlineLabel } from "./deadline";
 import { MIN_SPAN, spanLabel, type Span } from "./minutes";
-import { clock, dateLabel, dayLabel, partRange, PERIOD_MINUTES, PERIOD_PARTS, weekdayLabel } from "./slots";
+import { clock, dateLabel, dayLabel, everyLabel, partRange, PERIOD_MINUTES, PERIOD_PARTS, weekdayLabel } from "./slots";
 import { addDays, instant } from "./time";
 import type { Day, EventState, Hours, Lang, Part } from "./types";
 import { aheadAt, phoneZone, sameClock, VANCOUVER, wallAt } from "./zone";
@@ -29,7 +29,7 @@ const [UP, DOWN] = [7 * 60, 23 * 60];
 const STEP = 30;
 const DAY = 1440;
 /** The evening runs to 23:59 (slots.ts): that is midnight. */
-const midnight = (minutes: number): number => (minutes >= DAY - 1 ? DAY : minutes);
+export const midnight = (minutes: number): number => (minutes === DAY - 1 ? DAY : minutes);
 
 /** How far ahead of Vancouver a zone is over these days, in minutes: one number, or two where the clocks change among them. */
 function leads(tz: string, days: readonly Day[]): number[] {
@@ -37,20 +37,27 @@ function leads(tz: string, days: readonly Day[]): number[] {
   return [...new Set(at.map((ms) => aheadAt(tz, ms) - aheadAt(VANCOUVER, ms)))];
 }
 
-/**
- * The part of each period when everyone is awake, on every one of these days; when there is no such
- * time (Vancouver, Paris and Tokyo), when the most of them are. In a period with two such stretches
- * it is the longer one. Vancouver's minutes, like everything that is kept.
- */
-export function awakeHours(places: readonly string[], days: readonly Day[]): Hours {
+/** How many of the places are awake in each half hour of a day in Vancouver, on every one of these days. */
+function upAt(places: readonly string[], days: readonly Day[]): number[] {
   const ahead = places.map((id) => leads(CITY_BY_ID[id].tz, days));
-  const up = Array.from({ length: DAY / STEP }, (_, i) => {
+  return Array.from({ length: DAY / STEP }, (_, i) => {
     const awake = (lead: number) => {
       const there = (((i * STEP + lead) % DAY) + DAY) % DAY;
       return there >= UP && there + STEP <= DOWN;
     };
     return ahead.filter((all) => all.every(awake)).length;
   });
+}
+/** There is a time of the day when all of them are awake. */
+export const everMeet = (places: readonly string[], days: readonly Day[]): boolean => Math.max(...upAt(places, days)) === places.length;
+
+/**
+ * The part of each period when everyone is awake, on every one of these days; when there is no such
+ * time (Vancouver, Paris and Tokyo), when the most of them are. In a period with two such stretches
+ * it is the longer one. Vancouver's minutes, like everything that is kept.
+ */
+export function awakeHours(places: readonly string[], days: readonly Day[]): Hours {
+  const up = upAt(places, days);
   const most = Math.max(...up);
   const hours: Hours = {};
   for (const part of PERIOD_PARTS) {
@@ -112,12 +119,6 @@ export function slotThere(tz: string, { grain, hours }: Pick<EventState, "grain"
   return from !== undefined && to === undefined ? thereAt(tz, day, from) : thereAt(tz, day, from ?? range[0], to ?? range[1]);
 }
 
-/** The day it is set for, as it is here: what this phone's list of gatherings says. */
-export const setDay = (state: Pick<EventState, "days" | "grain" | "hours" | "places" | "settled">, own: string = phoneZone()): Day | undefined => {
-  const { settled: set, places } = state;
-  return set && places ? slotThere(readerZone(places, state.days, own), state, set.day, set.part, set.from).day : set?.day;
-};
-
 /** "9–14 点", "9:30–14:00"; "9 am–2 pm". A time that only starts: "10:00", "10 am". */
 export function hoursSaid({ from, to }: Pick<There, "from" | "to">, lang: Lang): string {
   if (to === undefined) return clock(from, lang);
@@ -134,6 +135,8 @@ export function periodOf({ from, to = from + 1 }: Pick<There, "from" | "to">): P
 export const thereShort = (at: There, lang: Lang): string => `${weekdayLabel(at.day, lang)} ${hoursSaid(at, lang)}`;
 /** "12月27日 周日 9–14 点", "Sun, Dec 27, 9 am–2 pm". */
 export const thereFull = (at: There, lang: Lang): string => `${dayLabel(at.day, lang)}${lang === "zh" ? " " : ", "}${hoursSaid(at, lang)}`;
+/** The same time every week: "每周日 9–14 点", "every Sunday, 9 am–2 pm". */
+export const thereEvery = (at: There, lang: Lang): string => `${everyLabel(at.day, lang)}${lang === "zh" ? " " : ", "}${hoursSaid(at, lang)}`;
 /** "12月27日", "Dec 27". */
 export const thereDate = (at: There, lang: Lang): string => dateLabel(at.day, lang);
 
@@ -154,12 +157,14 @@ export function placesAt(call: Pick<EventState, "grain" | "hours" | "places">, l
 /**
  * The same as the group reads it: the first place's time and whose it is, to stand in a sentence
  * ("12月26日 周六 19:00（温哥华时间）"), and a line for each of the others ("中国：12月27日 周日 10:00").
- * Null for a gathering that isn't a call.
+ * `weekly`: it is every week ("每周六 19:00（温哥华时间）", "中国：每周日 10:00"); `day`, in the first place, is
+ * then the date of this one. Null for a gathering that isn't a call.
  */
-export function callSaid(call: Pick<EventState, "grain" | "hours" | "places">, lang: Lang, day: Day, part: Part, from?: number, to?: number): { when: string; others: string[] } | null {
+export function callSaid(call: Pick<EventState, "grain" | "hours" | "places">, lang: Lang, day: Day, part: Part, from?: number, to?: number, weekly = false): { when: string; others: string[]; day: string } | null {
   const [first, ...rest] = placesAt(call, lang, day, part, from, to);
   if (!first) return null;
-  return { when: whoseTime(thereFull(first, lang), first.ids[0], lang), others: rest.map((at) => `${at.name}${lang === "zh" ? "：" : ": "}${thereFull(at, lang)}`) };
+  const said = weekly ? thereEvery : thereFull;
+  return { when: whoseTime(said(first, lang), first.ids[0], lang), others: rest.map((at) => `${at.name}${lang === "zh" ? "：" : ": "}${said(at, lang)}`), day: dayLabel(first.day, lang) };
 }
 const whoseTime = (when: string, id: string, lang: Lang): string => (lang === "zh" ? `${when}（${CITY_BY_ID[id].zh}时间）` : `${when} (${CITY_BY_ID[id].en} time)`);
 /** A call's deadline as the group reads it: by the first place's clock, and whose that is. */

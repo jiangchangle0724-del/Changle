@@ -19,18 +19,21 @@ import { emotePicker } from '../emote-picker';
 import { AchvRound, type AchvId, type Award } from '../achievements';
 import { loadAchvs, saveAchvs, trophyToast, unlockLines } from '../achv-ui';
 import { installReports, reportError, reportStuck, watchCanvas, type ReportContext } from '../report';
-import { dailyLevel, FEST_LEVELS, festLevel, levelById, levelLabel, LEVELS, levelsFor, ruleTierOfLevel, TEAM_LEVELS, teachText, tierOfLevel, withTiredNote } from '../levels';
+import { dailyLevel, FEST_LEVELS, festLevel, levelById, levelLabel, LEVELS, levelsFor, partyPools, ruleTierOfLevel, TEAM_LEVELS, teachText, tierOfLevel, withTiredNote } from '../levels';
 import { vancouverDay, type DailyAnswer, type DailyRun } from '../daily';
+import { CHASE_MAX_S, outcomeOf, type ChaseView } from '../chase';
 import { decodeLevel, isCustom } from '../custom';
 import { festNow, type FestId } from '../fest';
 import { keyBanner, modeHintText, modeName, tideBanner, tierName } from '../mode-text';
+import { addRecent, bestOf, leaders, NIGHT_GIFT, Party, PARTY_HOLD, PARTY_LIMIT, PARTY_MIN, planParty, pointsOf, reached, RECENT_KEY, remembered, went, type PartyKind, type PartyView, type RoundFacts } from '../party';
+import { kindHow, roundTitle } from '../party-text';
 import { cleanSide, cleanTier, maxPlayers, minPlayers, SIDE_MODES, sideFor, tiered, type Side, type Tier } from '../sides';
 import { cleanLook, DEFAULT_LOOK, lockLook, randomLook, type GachaId, type Look } from '../look';
 import { coins, GACHA_PRICE, leftToWin, loadGacha, pull, saveGacha } from './gacha';
 import { cleanItem, itemsIn, type ItemId } from '../items';
 import { CFG, PLAYER_COLORS } from '../physics/config';
 import { localPoint } from '../ui/frame';
-import type { Level } from '../physics/level';
+import { forPlayers, type Level } from '../physics/level';
 import { createSim, type GameMode, type PadInput, type Rules, type Sim, type SimEvent } from '../physics/world';
 import { rttLevel } from '../net/latency';
 import { HostLink, openRoom, type PadPeer } from '../net/host-link';
@@ -47,14 +50,18 @@ import { setRich } from '../ui/pics';
 import { alongOf, fallen, hitCount, hudOf, mountHud } from '../ui/hud';
 import { handStates, mountThumb } from '../ui/thumb';
 import { openPause } from '../ui/pause';
-import { openCoach, taught, teachAgain, type Coach } from '../ui/coach';
+import { openCoach, taught, teachAgain, wayIn, type Coach } from '../ui/coach';
+import { chaseChip, chaseClock } from '../ui/chase';
+import { openChaseBoard, openNamer } from '../ui/chase-sheets';
 import { boardTitle, fetchBoard } from '../ui/daily-board';
 import { mountFront } from '../ui/front';
 import type { HomeModel } from '../ui/home';
 import { needsFullHelp, openFullHelp } from '../ui/full-help';
 import { qrSvg } from '../ui/invite';
+import { countChips } from '../ui/party';
 import { mountResults, type ResultsModel } from '../ui/results';
-import { withShareCard } from '../ui/parts';
+import { randomName } from '../ui/names';
+import { toast, withChaseCard, withShareCard } from '../ui/parts';
 import { mountRotation } from '../ui/rotate';
 import { secondFinger } from '../ui/second-finger';
 import { enterFullscreen } from '../ui/settings';
@@ -62,13 +69,15 @@ import { closeSheets, guardBack, onBack, sheetHost, sheetOpen, type Sheet } from
 import { PLATES } from '../render/plates';
 import { Stage } from '../render/stage';
 import type { PlayerView } from '../render/view';
-import { resultsOf, resultsTitle } from '../results';
+import { awayTag, awayText, resultsOf, resultsTitle, sitText } from '../results';
 import { goalsOf, goalTargets, starLine, type Goal } from '../goals';
 import { goalText } from '../goal-text';
 import { track, type Where } from '../track';
 import { envelopeTotal, record, starsOf } from './progress';
-import { clearAbove, DROP, idleInput, standSpots } from './idle';
-import { bestRun, keepRun, Recorder, Shadow, stamp } from './shadow';
+import { besideSpots, clearAbove, DROP, idleInput, standSpots, waitSpot } from './idle';
+import { arrived } from './chase-net';
+import { Chaser, linksOf } from './chaser';
+import { beckon, bestRun, keepRun, Recorder, Shadow, stamp, type Run } from './shadow';
 import type { Results } from '../net/protocol';
 
 // 在哪儿连按两下都不放大（两根手指照样能放大）。iPhone 的 Safari 只在点到"有人听点击"的东西附近时
@@ -86,9 +95,19 @@ const $ = <T extends HTMLElement>(id: string): T => {
 
 applyStatic();
 const params = new URLSearchParams(location.search);
-/** 手机局：手机上打开（触屏、短边不到 600）就是；`?phone=1` / `?phone=0` 强开强关。 */
+/**
+ * 来追我（12-24，src/chase.ts）：从朋友发的链接（/hang-on/c/编号）进来的，他的影子写在页面里。当成 `?level=` 开到那一关；
+ * 那一关已经没有了的，和链接过期一样，说一声、照常玩。
+ */
+const came = arrived();
+const chased = came && came !== 'gone' && [...LEVELS, ...FEST_LEVELS].some((l) => l.id === came.level) ? came : null;
+if (chased) {
+  params.set('level', chased.level);
+  for (const k of ['mode', 'side', 'tier', 'daily', 'custom']) params.delete(k);
+}
+/** 手机局：手机上打开（触屏、短边不到 600）就是，平板从来追我的链接进来也是（就在这台上追）；`?phone=1` / `?phone=0` 强开强关。 */
 const phoneMode =
-  params.get('phone') === '1' || (params.get('phone') !== '0' && matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600);
+  params.get('phone') === '1' || (params.get('phone') !== '0' && matchMedia('(pointer: coarse)').matches && (!!chased || Math.min(screen.width, screen.height) < 600));
 document.body.classList.toggle('phone', phoneMode);
 document.body.classList.toggle('big-screen', !phoneMode);
 /**
@@ -178,8 +197,22 @@ let tier: Tier = dailyOn ? tierOfLevel(daily) : (cleanTier(Number(params.get('ti
 let holidayOn = false;
 /** 大厅人数；开局后保留这次选关的范围，中途掉线不换关。 */
 let lobbyPlayers = phoneMode ? 1 : 0;
-/** 现在这个玩法、这档难度的那一串关（每日一关只有那一关）。 */
-const listNow = (): Level[] => (dailyOn ? [daily] : customOn && custom ? [custom] : levelsFor(mode, holidayOn ? 'holiday' : tiered(mode) ? tier : undefined, side, fest, FEST_LEVELS, lobbyPlayers));
+/**
+ * 派对夜（12-23，src/party.ts）：一晚五局混着玩，每局记分，最后颁冠军。它是盖在平常玩法上面的一层：
+ * 打到哪一局，就把 mode、level 换成那一局的；partyFrom 记着选它以前在玩什么，不玩了换回去。
+ * partyOn：大厅里选着它，或者正在打；party：今晚的账（打到一半回大厅还留着，接着打）。
+ */
+let partyOn = false;
+let party: Party | null = null;
+let partyFrom: { mode: GameMode; side: Side; tier: Tier; levelIndex: number; dailyOn: boolean; customOn: boolean; holidayOn: boolean } | null = null;
+/** 这一局开打的时候谁领先：画面里戴皇冠。 */
+let partyLead: string[] = [];
+/** 这一局里记着的：谁捡了几个红包，比谁先各从几成的地方出发、爬到过几成（最远的那一下）。 */
+const partyNow = { env: new Map<string, number>(), from: new Map<string, number>(), far: new Map<string, number>() };
+/** 一个玩法、一档难度的那一串关。 */
+const levelsOf = (m: GameMode, s: Side, t: Tier, holiday: boolean): Level[] => levelsFor(m, holiday ? 'holiday' : tiered(m) ? t : undefined, s, fest, FEST_LEVELS, lobbyPlayers);
+/** 现在这个玩法、这档难度的那一串关（每日一关只有那一关；派对夜就是正要打的那一关）。 */
+const listNow = (): Level[] => (partyOn ? [level] : dailyOn ? [daily] : customOn && custom ? [custom] : levelsOf(mode, side, tier, holidayOn));
 const noLevel = (): { zh: string; en: string } => ({ zh: '这个人数暂无可玩的关卡', en: 'No levels for this player count' });
 /** 每种玩法、每档难度记着自己选到第几关，换回来还在那。 */
 const levelIndexOf = new Map<string, number>();
@@ -202,8 +235,14 @@ syncStageLevel();
 let link: HostLink | null = null;
 let phase: Phase = 'lobby';
 let room: RoomView | null = null;
-/** 座位顺序 → 玩家下标；这台设备上自己玩的那个人（键盘的，或手机局的房主）永远排最后。 */
-let seatOrder: string[] = [];
+/** 这台设备上自己玩的那个人（键盘的，或手机局的房主）在名单里的 key；别的人是座位 id。 */
+const LOCAL = 'local';
+/**
+ * 第几个身体是谁的。大厅里、每一局开头照座位排，这台设备上玩的人在最后；玩到一半有人进来，新来的排到最后，
+ * 有人走了就收掉他的身体，别的人还是自己那个身体。（12-24 以前一直照座位重排：手机局半路进来一个人，
+ * 房主就和他换了身体，一下子回到检查点；有人走了，后面的人都换到前一个人的身体里。）
+ */
+let order: string[] = phoneMode ? [LOCAL] : [];
 let keyboard = false;
 let forceRelay = params.get('relay') === '1';
 /** `?render=0`：不画画面只跑物理（联机检查用，CI 的机器没有显卡，画画面会把主机页拖慢）。 */
@@ -214,8 +253,19 @@ const HOST_COLOR = 0;
 /** 红包扭蛋机（11-25）：花了几个红包、扭到了哪些（记在这台设备上）；扭到的（锁样子用）。放在前面，画大厅的时候就要用。 */
 let gacha = loadGacha();
 let gachaSet: ReadonlySet<string> = new Set(gacha.got);
-let hostLook: Look = stored('hang-on:look', (v) => lockLook(cleanLook(JSON.parse(v)), gachaSet)) ?? randomLook(Math.random, gachaSet);
-const hostName = (): string => stored('hang-on:name', (v) => v.trim().slice(0, 12)) || tr('房主', 'Host');
+/** 头一回来的人随便给一身，记住它：下回打开还是这个样子，和自己发出去的影子对得上（12-24；以前没换过装的人每次打开都换一身）。 */
+let hostLook: Look = stored('hang-on:look', (v) => lockLook(cleanLook(JSON.parse(v)), gachaSet)) ?? keepLook(randomLook(Math.random, gachaSet));
+function keepLook(l: Look): Look {
+  try {
+    if (phoneMode) localStorage.setItem('hang-on:look', JSON.stringify(l));
+  } catch {
+    // 记不住就记不住
+  }
+  return l;
+}
+/** 没起过名字、又要给外人看（来追我）：不能叫「房主」，先随便叫一样吃的，在榜上点一下就能改。 */
+const guest = randomName(chased?.name);
+const hostName = (): string => stored('hang-on:name', (v) => v.trim().slice(0, 12)) || (chased ? guest : tr('房主', 'Host'));
 /** 道具（A9）：手机局的房主记在这部手机上（和它当手柄时同一个），键盘玩家只记这一回。 */
 let hostItem: ItemId = stored('hang-on:item', cleanItem) ?? 'freeze';
 let kbItem: ItemId = 'freeze';
@@ -231,6 +281,16 @@ let shadowOn = stored('hang-on:shadow', (v) => v !== '0') ?? true;
 let recorder: Recorder | null = null;
 let shadow: Shadow | null = null;
 let bestWas: number | null = null;
+/** 画面里那个影子是谁：自己最快的那次（null），还是链接带来的人。 */
+let ghostOf: { name: string; look: Look } | null = null;
+/** 刚到顶的这一次：存不进这台设备的时候，发给朋友就用它。 */
+let lastRun: { sim: Sim; run: Run } | null = null;
+/** 他的影子先到顶了：这一局说过了没有。 */
+let ghostHome = false;
+/** 来追我，第一次玩的人：先学会再追。学的时候他的影子在起点旁边等着，学会了从头来（goChase）。 */
+let warming = false;
+/** 开追以前停一下：站好、看清楚，再一起走。 */
+let holdUntil = 0;
 /** 每个人道具没用成（拉面没抓着墙）几次了：小包里带上，手柄看到变了就提示。 */
 let itemFails: number[] = [];
 /** 手机局：样子名单要不要马上补发（有人进出、换样子、换阶段）。 */
@@ -266,7 +326,9 @@ function setLocalItem(id: ItemId): void {
   renderLobby();
 }
 /** 自己那个人是第几个（没有是 -1）。 */
-const localIndex = (): number => (localOn() ? seatOrder.length : -1);
+const localIndex = (): number => (localOn() ? order.indexOf(LOCAL) : -1);
+/** 第 i 个人的座位；这台设备上玩的人没有座位。 */
+const seatAt = (i: number): string | undefined => (order[i] === LOCAL ? undefined : order[i]);
 const localAssist = (): boolean => (phoneMode ? hostAssist : kbAssist);
 function setLocalAssist(on: boolean): void {
   if (phoneMode) {
@@ -283,7 +345,7 @@ function setLocalAssist(on: boolean): void {
 /** 第 i 个人开没开长辈小孩模式（11-26）。 */
 function assistOf(i: number): boolean {
   if (i === localIndex()) return localAssist();
-  const id = seatOrder[i];
+  const id = seatAt(i);
   return !!(id && link?.peers.get(id)?.assist);
 }
 
@@ -368,9 +430,12 @@ const teamsFor = (n: number): number[] => Array.from({ length: n }, (_, i) => i 
  */
 function staminaNow(): Rules['stamina'] {
   const ruleTier = ruleTierOfLevel(level);
-  return tiered(mode) && ruleTier > 0 && level.stamina === true ? (ruleTier === 2 ? 'hard' : 'medium') : undefined;
+  // 派对夜谁都能上场，手不酸
+  return !partyOn && tiered(mode) && ruleTier > 0 && level.stamina === true ? (ruleTier === 2 ? 'hard' : 'medium') : undefined;
 }
 function rules(): Rules {
+  // 派对夜：不分队、不护送、手不酸；抢元宝一局定胜负，抱得久一点
+  if (partyOn) return { mode, ...(mode === 'climb' ? { helper: true } : {}), ...(mode === 'gold' ? { hold: PARTY_HOLD } : {}) };
   const stamina = staminaNow();
   const st = stamina ? { stamina } : {};
   if (mode === 'race' && teamsOn) return { mode, teams: teamsFor(playerCount()), ...st };
@@ -384,7 +449,8 @@ function tagName(i: number, nm: string): string {
   const t = teamOf(i);
   // 长辈小孩模式（11-26）：名字前面一棵小苗
   const a = assistOf(i) ? '🌱 ' : '';
-  return t === undefined ? `${a}${nm}` : `${a}${nm} · ${t === 0 ? tr('甜', 'Sweet') : tr('咸', 'Savory')}`;
+  const off = sim.players[i]?.away ? awayTag() : '';
+  return t === undefined ? `${a}${nm}${off}` : `${a}${nm} · ${t === 0 ? tr('甜', 'Sweet') : tr('咸', 'Savory')}${off}`;
 }
 function setMode(m: GameMode): void {
   if (m === mode && !dailyOn) return;
@@ -437,7 +503,7 @@ function relist(reset: boolean): void {
 }
 /** 没人点过单人多人：跟着人数走（一个人单人，两个人以上多人）。人数变了时大厅调它。 */
 function followCount(): void {
-  if (!sideAuto || phase !== 'lobby') return;
+  if (!sideAuto || phase !== 'lobby' || partyOn) return;
   const want = sideFor(playerCount());
   if (want !== side) setSide(want, false);
 }
@@ -451,7 +517,7 @@ function nextTier(): Tier | undefined {
   return undefined;
 }
 /** 结算页有没有「下一关」：这一档还有，或者这一档打完了接着下一档。 */
-const hasNext = (): boolean => !dailyOn && !customOn && (mode === 'rain' || levelIndex < listNow().length - 1 || nextTier() !== undefined);
+const hasNext = (): boolean => (partyOn ? !party?.done : !dailyOn && !customOn && (mode === 'rain' || levelIndex < listNow().length - 1 || nextTier() !== undefined));
 /** 下一关：这一档的下一关；这一档打完了是下一档的第一关。 */
 function goNext(): void {
   if (levelIndex < listNow().length - 1) {
@@ -486,7 +552,7 @@ const audienceNow = (): { id: string; name: string }[] => room?.audience ?? [];
 const watcherName = (id: string): string => watcherNames.get(id) ?? tr('观众', 'A fan');
 /** 第 i 个人押的时候用的 key：座位 id，主机自己（手机局的房主、键盘加入的）是 'local'。 */
 function playerKey(i: number): string {
-  return seatOrder[i] ?? 'local';
+  return order[i] ?? LOCAL;
 }
 function playerKeys(): string[] {
   return Array.from({ length: playerCount() }, (_, i) => playerKey(i));
@@ -790,7 +856,7 @@ let rainFrom: { mode: GameMode; levelIndex: number } | null = null;
 /** 这一关（闯关、大团队）的红包这一局全拿到了：结算页出「彩蛋：红包雨」。 */
 function rainReady(): boolean {
   const e = lastGoals?.envelopes;
-  return phase === 'results' && (mode === 'climb' || mode === 'team') && !!e && e.of > 0 && e.got >= e.of;
+  return phase === 'results' && !partyOn && (mode === 'climb' || mode === 'team') && !!e && e.of > 0 && e.got >= e.of;
 }
 
 /** 进彩蛋：记下在玩什么，换成红包雨（抢元宝的场地，跟着这一关的世界挑），直接倒数开局。 */
@@ -819,6 +885,162 @@ function endRain(): void {
   castDirty = true;
 }
 
+// ---------------------------------------------------------------- 派对夜（12-23）
+
+/** 正在打（正要打）哪一种；没在派对夜、已经打完的是 null。 */
+const partyKind = (): PartyKind | null => (partyOn ? (party?.round?.kind ?? null) : null);
+/** 这一局最多几秒；没有时限是 undefined。 */
+const limitNow = (): number | undefined => {
+  const kind = partyKind();
+  return kind ? PARTY_LIMIT[kind] : undefined;
+};
+/** 至少几个人才能开。 */
+const leastNow = (): number => (partyOn ? PARTY_MIN : minPlayers(side, mode));
+/** 这一晚打完送了几个红包。 */
+let nightGift = 0;
+/** 冠军的成就，还没说。 */
+let nightAward: (() => void) | null = null;
+/** 记分板刚出来、大家还在往上爬：这时候按「下一局」先不算。 */
+let partyReady = 0;
+/** 大厅里这几样一按，就是换回平常的玩法。 */
+const LEAVES_PARTY: PadCmd['do'][] = ['mode', 'teams', 'side', 'tier', 'holiday', 'level', 'pick', 'daily', 'fest', 'custom', 'escort'];
+/** 派对夜的人：现在连着的。 */
+const partyPeople = (): { key: string; name: string; color: string; look: Look }[] =>
+  peopleNow()
+    .filter((p) => !p.off)
+    .map((p) => ({ key: p.seat ?? 'local', name: p.name, color: p.color, look: p.look }));
+
+/** 新的一晚：排五局，先挑最近没打过的关。 */
+function newParty(): void {
+  const recent = stored(RECENT_KEY, remembered) ?? [];
+  party = new Party(planParty(partyPools(fest, recent)));
+  party.seat(partyPeople());
+  try {
+    localStorage.setItem(RECENT_KEY, JSON.stringify(addRecent(recent, party.rounds)));
+  } catch {
+    // 记不住就记不住
+  }
+}
+/** 换到该打的那一局的玩法和关。 */
+function setRound(): void {
+  const r = party?.round;
+  if (!party || !r) return;
+  mode = r.kind;
+  level = levelById(r.id) ?? level;
+  levelIndex = 0;
+  partyLead = leaders(party);
+  menuDirty = true;
+  castDirty = true;
+}
+/** 大厅里选上派对夜（打到一半的接着打），或者不玩了；keep：去玩别的，打到一半的这一晚留着。 */
+function setParty(on: boolean, keep = false): void {
+  if (phase !== 'lobby' || on === partyOn) return;
+  if (on) {
+    levelIndexOf.set(slot(), levelIndex);
+    partyFrom = { mode, side, tier, levelIndex, dailyOn, customOn, holidayOn };
+    dailyOn = customOn = holidayOn = false;
+    side = 'multi';
+    partyOn = true;
+    if (!party?.at || party.done) newParty();
+    else party.seat(partyPeople());
+    setRound();
+  } else leaveParty(keep);
+  renderLobby();
+  syncMusic();
+  void resetSim();
+}
+/** 换回选派对夜以前的玩法和那一关。 */
+function leaveParty(keep = false): void {
+  if (!keep || !party?.at || party.done) party = null;
+  partyOn = false;
+  partyLead = [];
+  if (partyFrom) ({ mode, side, tier, levelIndex, dailyOn, customOn, holidayOn } = partyFrom);
+  partyFrom = null;
+  const list = listNow();
+  levelIndex = Math.max(0, Math.min(levelIndex, list.length - 1));
+  level = list[levelIndex] ?? level;
+  freshLevel = true;
+  renderLobby();
+}
+/** 记分板上按了「下一局」；打完了按的是「再来一晚」。 */
+function nextParty(): void {
+  if (!party) return;
+  if (party.done) newParty();
+  setRound();
+  link?.act({ type: 'START' });
+}
+/** 这一局现在的事实，记分用。 */
+function partyFacts(): RoundFacts {
+  const keys = playerKeys();
+  return {
+    ...(sim.rain ? { caught: sim.rain.caught } : {}),
+    outAt: sim.players.map((p) => (p.out ? (p.endT ?? 0) : null)),
+    ...(sim.gold ? { held: sim.gold.holdT } : {}),
+    winner: sim.won && !sim.late ? sim.winners[0] : undefined,
+    finish: sim.finishOrder,
+    along: keys.map((k) => went(partyNow.from.get(k) ?? 0, partyNow.far.get(k) ?? 0)),
+    made: sim.won && !sim.late,
+    envelopes: keys.map((k) => partyNow.env.get(k) ?? 0),
+  };
+}
+/** 玩的时候每一步：记着比谁先各爬到过哪儿，到点了就停。 */
+function partyStep(): void {
+  const kind = partyKind();
+  const limit = limitNow();
+  if (!kind) return;
+  if (kind === 'race')
+    sim.players.forEach((p, i) => {
+      if (p.dead) return;
+      const k = playerKey(i);
+      const at = p.done ? 1 : reached(sim.level, p.body, sim.passedBy(i));
+      if (!partyNow.from.has(k)) partyNow.from.set(k, at);
+      partyNow.far.set(k, Math.max(partyNow.far.get(k) ?? 0, at));
+    });
+  if (limit && sim.time >= limit) sim.callTime(bestOf(kind, sim.players.length, partyFacts()));
+}
+/** 玩的时候的一件事：谁捡了红包、谁救了人、这一局完了。 */
+function partyEvent(ev: SimEvent): void {
+  if (!party) return;
+  if (ev.type === 'envelope') partyNow.env.set(playerKey(ev.player), (partyNow.env.get(playerKey(ev.player)) ?? 0) + 1);
+  if (ev.type === 'summon' && ev.who.length) party.tally(playerKey(ev.player), 'saves', ev.who.length);
+  if (ev.type === 'win') scoreParty();
+}
+/** 这一局完了：记分，攒下颁奖要的数，翻到下一局。 */
+function scoreParty(): void {
+  const r = party?.round;
+  if (!party || !r) return;
+  const keys = playerKeys();
+  const facts = partyFacts();
+  party.seat(partyPeople());
+  sim.players.forEach((p, i) => {
+    const k = keys[i];
+    if (!k || !party) return;
+    party.tally(k, 'falls', p.deaths);
+    party.tally(k, 'grabs', p.grabs);
+    party.tally(k, 'envelopes', (facts.caught?.[i] ?? 0) + (facts.envelopes?.[i] ?? 0));
+    party.tally(k, 'hold', facts.held?.[i] ?? 0);
+  });
+  for (const b of sim.betrayals) {
+    const k = keys[b.by];
+    if (k) party.tally(k, 'drops', 1);
+  }
+  party.score(keys, pointsOf(r.kind, sim.players.length, facts, party.finale));
+  nightGift = 0;
+  if (party.done) {
+    // 五局都打完：冠军记一个成就（等皇冠戴上了再冒出来，不然还没颁奖就说破了），扭蛋机多一次
+    const champs = leaders(party);
+    nightAward = () => {
+      nightAward = null;
+      award(playerKeys().flatMap((k, player) => (champs.includes(k) ? [{ player, id: 'night' as const }] : [])));
+    };
+    if (leftToWin(gacha) > 0) {
+      nightGift = NIGHT_GIFT;
+      gacha = { ...gacha, bonus: (gacha.bonus ?? 0) + NIGHT_GIFT };
+      saveGacha(gacha);
+    }
+  }
+  menuDirty = true;
+}
 /** 护送大元宝（11-26）：大厅里开关，开了重摆这一关（起点放一个大元宝）。 */
 let escortOn = false;
 function setEscort(on: boolean): void {
@@ -841,12 +1063,14 @@ function playFest(): void {
 // ---------------------------------------------------------------- 每日一关和排行榜（11-26，14 样的第 13 样）
 /** 大厅、倒数、手柄菜单写的关名：每日一关「📅 筷子桥」不编号，别的照 `levelLabel`。 */
 function titleNow(): { zh: string; en: string } {
+  // 派对夜：「第 2 局 · 坐不住」；结算的时候账已经翻到下一局了，写的还是刚打完的
+  if (partyOn && party) return roundTitle(party.rounds, Math.max(0, party.at - (phase === 'results' ? 1 : 0)));
   if (!dailyOn) return levelLabel(level, levelIndex, listNow());
   const n = level.name ?? { zh: level.id, en: level.id };
   return { zh: `📅 ${n.zh}`, en: `📅 ${n.en}` };
 }
 /** 正在闯今天的每日一关（怎么进的这关都算）。 */
-const dailyNow = (): boolean => mode === 'climb' && level.id === daily.id;
+const dailyNow = (): boolean => !partyOn && mode === 'climb' && level.id === daily.id;
 /** 回到带来的自制关（闯关；正在比谁先就留着）。 */
 function startCustom(): void {
   if (phase !== 'lobby' || !custom || customOn) return;
@@ -999,11 +1223,11 @@ async function start(): Promise<void> {
         renderLobby();
       },
       onEmote: (peer, e) => {
-        const i = seatOrder.indexOf(peer.seat);
+        const i = order.indexOf(peer.seat);
         if (i >= 0) emoteFrom(i, e);
       },
       onFart: (peer) => {
-        const i = seatOrder.indexOf(peer.seat);
+        const i = order.indexOf(peer.seat);
         if (i >= 0) fartFrom(i);
       },
       onAchvHave: (peer, ids) => {
@@ -1104,6 +1328,8 @@ $('fatalTableBtn').addEventListener('click', () => backToTable(false));
 function onPhase(next: Phase): void {
   const prev = phase;
   phase = next;
+  // 新的一局、回大厅：照座位重新排（下面要按人数摆关卡）
+  if (next === 'lobby' || next === 'countdown') order = seated();
   // 精彩回放（11-26）：换阶段就不放了；新的一局重新录，一局完了收下还在录的
   endReplay();
   // 观众（11-26）：开玩就锁上押的、过一会儿开始投票；不玩了又能押，投出来的那一样不算了
@@ -1122,11 +1348,30 @@ function onPhase(next: Phase): void {
   menuDirty = true;
   // 红包雨（11-26）完了回大厅：先换回闯关
   if (next === 'lobby' && mode === 'rain') endRain();
+  // 派对夜回大厅：打完了就换回平常的；没打完的留着，换到该打的那一局
+  if (next === 'lobby' && partyOn) {
+    if (party?.done) leaveParty();
+    else setRound();
+  }
+  if (next === 'results') {
+    partyReady = performance.now() + 1200;
+    // 爬完、换领奖台、皇冠落下来，一共九秒多
+    if (nightAward) setTimeout(() => nightAward?.(), 9500);
+  } else nightAward?.();
+  holdUntil = 0;
+  if (next === 'countdown') {
+    partyNow.env.clear();
+    partyNow.from.clear();
+    partyNow.far.clear();
+  }
   // 大厅里大家站在这一关的场景里动来动去（lobbyStep），开局、再来、下一关都从头摆一局新的
   if (next === 'lobby' || next === 'countdown') void resetSim();
   if (next === 'countdown') countdown();
   if (next === 'countdown' && (phoneMode || touchHost)) rotation.play();
-  if (next === 'countdown') track(prev === 'results' && !freshLevel ? 'again' : 'start', whereNow());
+  // 派对夜一晚只数一次（第一局）
+  if (next === 'countdown' && !(partyOn && party?.at)) track(prev === 'results' && !freshLevel ? 'again' : 'start', whereNow(), partyOn ? 'hangon-party' : chaser.active ? 'hangon-chase' : 'hangon');
+  // 来追我：回到大厅，问问自己发出去的影子有没有人来追过
+  if (next === 'lobby' && !tableNo) void chaser.check();
   if (next === 'countdown') freshLevel = false;
   showResults();
   showHome();
@@ -1140,7 +1385,7 @@ function onPhase(next: Phase): void {
   if (next === 'countdown') {
     syncMusic();
     tension.reset(0.3);
-    timeTarget = goalTargets(level, Math.max(1, playerCount())).find((g) => g.key === 'time')?.target;
+    timeTarget = partyOn ? limitNow() : goalTargets(level, Math.max(1, playerCount())).find((g) => g.key === 'time')?.target;
   }
   if (next === 'lobby' || next === 'countdown' || next === 'playing' || next === 'results') music.setPhase(next);
 }
@@ -1156,10 +1401,13 @@ function countdown(): void {
   lastGoals = null;
   hitCount($('countNum'), n);
   setRich($('countLevel'), countLabel());
-  $('countTeach').textContent = mode === 'climb' || mode === 'team' ? pickLang(teachText(level)) : pickLang(modeHintText(mode, teamsOn));
-  const goals = goalTexts();
-  $('countGoals').hidden = !goals.length;
-  $('countGoals').replaceChildren(...goals.map((t) => h('span', {}, star(true), t)));
+  const kind = partyKind();
+  $('countTeach').textContent = kind ? pickLang(kindHow(kind)) : mode === 'climb' || mode === 'team' ? pickLang(teachText(level)) : pickLang(modeHintText(mode, teamsOn));
+  // 派对夜写的是怎么记分、谁领先，不是三颗星
+  const rival = chaser.active;
+  const chips = partyOn && party ? countChips(party.view()) : rival ? [chaseChip(rival)] : goalTexts().map((t) => h('span', {}, star(true), t));
+  $('countGoals').hidden = !chips.length;
+  $('countGoals').replaceChildren(...chips);
   sfx.countdown(n);
   if (countTimer) clearInterval(countTimer);
   countTimer = setInterval(() => {
@@ -1180,6 +1428,7 @@ function name(i: number): string {
 }
 /** 倒数时写的：不是闯关就带上玩法，分难度的带上难度；每日一关就写每日一关。 */
 function countLabel(): string {
+  if (partyOn) return pickLang(titleNow());
   const pre = dailyOn ? [tr('每日一关', 'Daily level')] : [mode === 'climb' ? '' : modeName(mode), holidayOn ? tr('节日', 'Holiday') : tiered(mode) ? tierName(tier) : ''].filter(Boolean);
   return [...pre, pickLang(titleNow())].join(' · ');
 }
@@ -1191,7 +1440,7 @@ function fullResults(): Results {
   return {
     ...resultsOf(sim),
     ...(lastGoals ? { goals: lastGoals.goals, envelopes: lastGoals.envelopes } : {}),
-    ...(sim.rules.mode === 'gold' ? goldTotals() : {}),
+    ...(sim.rules.mode === 'gold' ? (partyOn ? { rounds: sim.players.map((_, i) => (sim.winners.includes(i) ? 1 : 0)) } : goldTotals()) : {}),
     ...(sim.escort ? { escort: sim.escort.done } : {}),
   };
 }
@@ -1280,12 +1529,21 @@ function armShadow(): void {
   recorder = null;
   shadow = null;
   bestWas = null;
+  ghostOf = null;
+  ghostHome = false;
+  warming = false;
   if (sim.rules.mode !== 'climb' || sim.players.length !== 1 || sim.escort || isCustom(sim.level)) return;
   recorder = new Recorder();
   const best = bestRun(sim.level);
-  if (!best) return;
-  bestWas = best.t;
-  if (shadowOn) shadow = new Shadow(best);
+  bestWas = best?.t ?? null;
+  // 来追我：跑在旁边的是他的影子（关着「影子」也放，这一局就是来追他的）；关卡改过了就只比时间
+  const c = chaser.active;
+  if (c) {
+    ghostOf = { name: c.name, look: c.look };
+    warming = phase === 'countdown' && localOn() && !taught();
+    if (warming) ghostSpot = waitSpot(sim.level, wayIn(sim.level));
+    if (!warming && c.v === stamp(sim.level)) shadow = new Shadow(c);
+  } else if (best && shadowOn) shadow = new Shadow(best);
 }
 /** 到检查点：横幅后面跟一句比那一次快几秒（绿的）、慢几秒（红的）。 */
 function checkpointBanner(index: number): void {
@@ -1299,12 +1557,20 @@ function checkpointBanner(index: number): void {
 /** 闯关、大团队：到顶了，算这一局的小目标、记下拿到的星和红包。 */
 function scoreGoals(): void {
   if (sim.rules.mode !== 'climb' && sim.rules.mode !== 'team') return;
+  // 派对夜时间到了、没到顶
+  if (sim.late) return;
   // 自制关（11-26）：没有星、没有红包
   if (isCustom(sim.level)) return;
   const got = sim.envelopes.flatMap((e, k) => (e.got ? [k] : []));
   const goals = goalsOf(sim.level, sim.players.length, { time: sim.time, deaths: sim.players.map((p) => p.deaths), envelopes: got.length });
   const rec = record(sim.level.id, goals, got);
-  if (recorder) keepRun(sim.level.id, recorder.done(sim.time, stamp(sim.level)), Date.now());
+  if (recorder) {
+    const run: Run = { ...recorder.done(sim.time, stamp(sim.level)), ...(assistOf(0) ? { easy: true as const } : {}) };
+    lastRun = { sim, run };
+    keepRun(sim.level.id, run, Date.now());
+    if (chaser.rival) track('fill', whereNow(), 'hangon-chase');
+    void chaser.finish(sim, run.t);
+  }
   recorder = null;
   lastGoals = { goals: rec.goals, envelopes: { got: got.length, of: sim.envelopes.length, fresh: rec.newEnvelopes, total: envelopeTotal() } };
   menuDirty = true;
@@ -1322,9 +1588,10 @@ function showResults(): void {
     return;
   }
   const hl = highlights.best;
+  const cv = chaser.view(sim);
   results.set({
     r: fullResults(),
-    people: sim.players.map((p, i) => ({ name: name(i), color: p.color, look: playerLook(i), ...(i === localIndex() ? { me: true } : {}) })),
+    people: sim.players.map((p, i) => ({ name: cv && i === localIndex() ? openName() : name(i), color: p.color, look: playerLook(i), ...(i === localIndex() ? { me: true } : {}) })),
     ...(level.par ? { par: level.par.seconds } : {}),
     ...(bestWas !== null && sim.rules.mode === 'climb' && sim.players.length === 1 ? { best: bestWas } : {}),
     level: countLabel(),
@@ -1334,14 +1601,165 @@ function showResults(): void {
     ...(hl ? { replay: { zh: hl.moment.zh, en: hl.moment.en } } : {}),
     ...(dailyLine() ? { daily: dailyLine(), board: dailyRes?.state !== 'failed' } : {}),
     ...(crowdLine() ? { crowd: crowdLine() } : {}),
+    ...(cv ? { chase: cv } : {}),
+    ...(toSend() ? { canChase: true } : {}),
+    ...(partyOn && party ? { party: partyMenu() as PartyView, ...(localOn() ? { me: 'local' } : {}), ...(phoneMode ? {} : { code: link.code }) } : {}),
   });
 }
 /** 晒一下：这一局的图（图和画图的东西用到才下）。 */
 function openMyCard(m: ResultsModel): void {
+  const night = m.party;
+  if (night) return withShareCard((c) => c.openNight(c.nightOf(night, level.world ?? 'table'), whereNow(), () => undefined));
   withShareCard((c) => c.openCard(c.cardOf(m, { photo: stage.photo, menu: menuFor(), world: level.fest === 'xmas' ? 'xmas' : (level.world ?? 'table') }), whereNow(), () => undefined));
+}
+// ---------------------------------------------------------------- 来追我（12-24，src/chase.ts、src/host/chaser.ts）
+/** 起过的名字；没起过是空的。 */
+const named = (): string => stored('hang-on:name', (v) => v.trim().slice(0, 12)) || '';
+/** 给外人看的名字。 */
+const openName = (): string => named() || guest;
+function setMyName(n: string): void {
+  try {
+    localStorage.setItem('hang-on:name', n);
+  } catch {
+    // 记不住就记不住
+  }
+  syncPlayers();
+  renderLobby();
+}
+const chaser = new Chaser(chased, {
+  version: (id) => {
+    const l = [...LEVELS, ...FEST_LEVELS].find((x) => x.id === id);
+    return l ? stamp(forPlayers(l, 1)) : '';
+  },
+  solo: (id) => !partyOn && !customOn && !escortOn && mode === 'climb' && level.id === id && playerCount() <= 1 && !tableNo,
+  me: () => ({ name: localOn() ? openName() : name(0), look: playerCount() ? playerLook(0) : localLook(), assist: assistOf(0) }),
+  who: boardId,
+  lang: getLang,
+  changed: () => {
+    renderLobby();
+    showResults();
+  },
+});
+/** 刚到顶的这一局能不能发给朋友追：一个人闯的、记下来了、没长到放不下。发的是自己最快的那一次。 */
+function toSend(): Run | null {
+  if (phase !== 'results' || lastRun?.sim !== sim || sim.players.length !== 1 || localIndex() !== 0) return null;
+  const run = bestRun(sim.level) ?? lastRun.run;
+  return run.t <= CHASE_MAX_S ? run : null;
+}
+/** 「让朋友来追」「回敬他」：没起过名字的先问一句，然后放影子、画图、发链接。 */
+function sendChase(): void {
+  const run = toSend();
+  if (!run) return;
+  const c = chaser.active;
+  const now = lastRun?.run.t ?? run.t;
+  const beat = c && outcomeOf(run.t, c.t) === 'won' && chaser.view()?.own !== true ? c.name : undefined;
+  const l = sim.level;
+  const title = pickLang(titleNow()).replace(/^📅 /, '');
+  const go = (): void =>
+    withChaseCard((m) =>
+      m.openChaseCard(
+        { name: openName(), look: localLook(), color: PLAYER_COLORS[localColor()] ?? '#F28CA6', t: run.t, level: title, world: l.fest === 'xmas' ? 'xmas' : (l.world ?? 'table'), ...(beat ? { beat } : {}) },
+        {
+          link: () => chaser.link(l.id, run, beat),
+          sent: () => {
+            track('share', whereNow(), 'hangon-chase');
+            if (c) track('set', whereNow(), 'hangon-chase');
+          },
+          ...(run.t < now ? { extra: tr(`发的是你最快的那次：${chaseClock(run.t)}`, `This is your best run: ${chaseClock(run.t)}`) } : {}),
+          onClose: () => undefined,
+        },
+      ),
+    );
+  if (named()) return go();
+  openNamer({
+    name: '',
+    given: guest,
+    look: localLook(),
+    color: PLAYER_COLORS[localColor()] ?? '#F28CA6',
+    line: tr('朋友一眼看出是你：写个他认得的名字', 'Pick a name your friends will recognize'),
+    ok: tr('好了，去发', 'Next'),
+    done: (n) => {
+      setMyName(n);
+      go();
+    },
+  });
+}
+/** 追完在榜上改名字：同一份成绩用新名字再交一次。 */
+function renameMe(): void {
+  openNamer({
+    name: named(),
+    given: guest,
+    look: localLook(),
+    color: PLAYER_COLORS[localColor()] ?? '#F28CA6',
+    line: tr('榜上写的就是这个名字', 'This is the name on the list'),
+    ok: tr('就叫这个', 'Use this name'),
+    done: (n) => {
+      setMyName(n);
+      showResults();
+      void chaser.again();
+    },
+  });
+}
+/** 「谁追过」：大厅的卡片点开的。 */
+function chaseBoard(): void {
+  const c = chaser.active;
+  const v = chaser.view();
+  openChaseBoard({
+    view: () => chaser.view(),
+    level: () => pickLang(titleNow()),
+    ...(c && v?.own ? { again: () => resend(c.id, v, c.level) } : {}),
+    leave: leaveChase,
+    onClose: () => undefined,
+  });
+}
+/** 自己发出去过的那条再发给别人：图重画一张，链接还是那一条。 */
+function resend(id: string, v: ChaseView, levelId: string): void {
+  const l = levelById(levelId);
+  if (!l) return;
+  withChaseCard((m) =>
+    m.openChaseCard(
+      { name: v.name, look: v.look, color: PLAYER_COLORS[localColor()] ?? '#F28CA6', t: v.t, level: pickLang(l.name ?? { zh: l.id, en: l.id }), world: l.fest === 'xmas' ? 'xmas' : (l.world ?? 'table') },
+      { link: () => Promise.resolve(linksOf(id)), sent: () => track('share', whereNow(), 'hangon-chase'), onClose: () => undefined },
+    ),
+  );
+}
+/** 去那一关，一个人闯（被人追上了，去追回来）。 */
+function goLevel(id: string): void {
+  const l = LEVELS.find((x) => x.id === id);
+  if (!l || phase !== 'lobby') return;
+  if (partyOn) setParty(false, true);
+  levelIndexOf.set(slot(), levelIndex);
+  dailyOn = customOn = holidayOn = escortOn = false;
+  mode = 'climb';
+  side = 'solo';
+  tier = tierOfLevel(l);
+  levelIndexOf.set(slot(), Math.max(0, listNow().findIndex((x) => x.id === id)));
+  relist(true);
+}
+/** 不追了：换回平常的大厅，还停在这一关；地址也换回来，重开这一页不会又回到追他。 */
+function leaveChase(): void {
+  chaser.leave();
+  history.replaceState(history.state, '', '/hang-on/');
+  document.title = '抓紧了 · Hang On';
+  if (phase === 'lobby') void resetSim();
+}
+/** 「有人来追过你」：看看是谁，看完就收起来。 */
+function chaseNews(): void {
+  const n = chaser.news;
+  if (!n) return;
+  chaser.read();
+  const l = levelById(n.level);
+  openChaseBoard({
+    view: () => n.view,
+    level: () => (l ? pickLang(l.name ?? { zh: l.id, en: l.id }) : ''),
+    ...(localOn() && playerCount() <= 1 && LEVELS.some((x) => x.id === n.level) ? { run: () => goLevel(n.level) } : {}),
+    again: () => resend(n.id, n.view, n.level),
+    onClose: () => undefined,
+  });
 }
 /** 下一关：红包雨下完了先换回闯关。 */
 function playNext(): void {
+  if (partyOn) return nextParty();
   if (mode === 'rain') endRain();
   goNext();
   freshLevel = true;
@@ -1396,23 +1814,68 @@ function syncStageLevel(): void {
 
 // ---------- 玩家 ----------
 function playerCount(): number {
-  return seatOrder.length + (localOn() ? 1 : 0);
+  return order.length;
 }
 function playerNames(): string[] {
-  const names = seatOrder.map((id) => link?.peers.get(id)?.name ?? '');
-  if (localOn()) names.push(localName());
-  return names;
+  return order.map((id) => (id === LOCAL ? localName() : (link?.peers.get(id)?.name ?? lastSeen.get(id)?.name ?? '')));
 }
 function playerLook(i: number): Look {
-  if (i === localIndex()) return localLook();
-  const id = seatOrder[i];
-  return lockLook((id && link?.peers.get(id)?.look) || DEFAULT_LOOK, gachaSet);
+  if (i === localIndex()) return dress(i, localLook());
+  const id = seatAt(i);
+  return dress(i, lockLook((id && (link?.peers.get(id)?.look ?? lastSeen.get(id)?.look)) || DEFAULT_LOOK, gachaSet));
 }
-/** 大厅里座位变了就重排玩家；玩的时候只跟着座位的来去增减，颜色跟座位走。 */
+/** 派对夜：皇冠只给领先的人戴，大家都看得见该盯着谁；自己选了皇冠的，没领先（第一局谁都没领先）就先摘下来。 */
+function dress(i: number, look: Look): Look {
+  if (!partyOn || phase === 'lobby') return look;
+  if (partyLead.includes(playerKey(i))) return { ...look, hat: 'crown' };
+  return look.hat === 'crown' ? { ...look, hat: 'none' } : look;
+}
+/** 每个手柄的名字、样子：结算的时候走了的人，名单上还有他。 */
+const lastSeen = new Map<string, { name: string; look: Look }>();
+/** 照座位排：座位在前，这台设备上玩的人在最后。 */
+const seated = (): string[] => [...(room?.seats.map((s) => s.id) ?? []), ...(localOn() ? [LOCAL] : [])];
+/** 坐不住开局几秒以后进来的算半路来的。 */
+const LATE_S = 3;
+/** 几秒没消息就不等他了：断一下网、切出去看一眼，很快就回来的不算（手机上这一页开着就一直在说话）。 */
+const AWAY_S = 6;
+/** 每部手机几秒没说话了。照这台设备画过的帧攒：房主自己切出去一会儿再回来，不会把大家都当成走开了。 */
+const quiet = new Map<string, { at: number; s: number }>();
+function quietFor(peer: { seat: string; lastInputAt: number }, dt: number): number {
+  const q = quiet.get(peer.seat);
+  if (q && q.at === peer.lastInputAt) return (q.s += dt);
+  quiet.set(peer.seat, { at: peer.lastInputAt, s: 0 });
+  return 0;
+}
+/** 谁走开了、谁回来了：过关不等他，头顶的名字后面写着；一起闯关的时候出一条横幅。 */
+function noteAway(i: number, away: boolean): void {
+  sim.setAway(i, away);
+  const p = sim.players[i];
+  if (p) stage.setPlayerStyle(i, { name: tagName(i, name(i)), color: p.color, look: playerLook(i) });
+  castDirty = true;
+  if (phase !== 'playing' || sim.won || (sim.rules.mode !== 'climb' && sim.rules.mode !== 'team')) return;
+  showNow({ type: 'away', player: i, on: away });
+  if (away) banner(awayText(name(i) || `P${i + 1}`));
+}
+/** 玩到一半，名单上少了第 i 个人：他的身体、比分收掉，后面的人往前挪一个号。 */
+function dropBody(i: number): void {
+  order.splice(i, 1);
+  sim.dropPlayer(i);
+  stage.dropPlayer(i);
+  roundWins.splice(i, 1);
+  goldPast.deaths.splice(i, 1);
+  // 号变了：这一局的成就账、录下来的精彩回放都是照老的号记的
+  achvRound = null;
+  highlights.reset();
+}
+/** 大厅里座位变了就重排玩家；玩的时候只跟着座位的来去增减（谁都不换身体），颜色跟座位走。 */
 function syncPlayers(): void {
-  const seats = room?.seats.map((s) => s.id) ?? [];
-  const changed = seats.length !== seatOrder.length || seats.some((id, i) => seatOrder[i] !== id);
-  if (changed) seatOrder = seats;
+  const now = seated();
+  if (phase === 'lobby') order = now;
+  else {
+    // 结算的时候走的先留着：标题、名次说的是刚打完的那一局
+    if (phase !== 'results') for (let i = order.length - 1; i >= 0; i--) if (!now.includes(order[i] as string)) dropBody(i);
+    for (const k of now) if (!order.includes(k)) order.push(k);
+  }
   const n = playerCount();
   if (phase === 'lobby' && lobbyPlayers !== n) {
     lobbyPlayers = n;
@@ -1427,30 +1890,45 @@ function syncPlayers(): void {
     void resetSim();
     return;
   }
-  if (sim.players.length !== n) sim.setPlayers(n);
+  const had = sim.players.length;
+  if (had !== n) sim.setPlayers(n);
+  // 坐不住打到一半才进来的：这一局先看着，下一局上（刚开局那几秒还来得及）
+  if (phase === 'playing' && sim.rules.mode === 'last' && sim.time > LATE_S)
+    for (let i = had; i < n; i++) {
+      sim.sitOut(i);
+      showNow({ type: 'sit', player: i });
+      banner(sitText(name(i) || `P${i + 1}`));
+    }
   stage.syncPlayers(sim);
-  seatOrder.forEach((id, i) => {
+  stage.hostAt = localOn() ? localIndex() : null;
+  order.forEach((id, i) => {
     const p = sim.players[i];
     const peer = link?.peers.get(id);
     if (!p || !peer) return;
+    lastSeen.set(id, { name: peer.name, look: peer.look ?? DEFAULT_LOOK });
     p.color = PLAYER_COLORS[peer.color] ?? p.color;
     sim.setItem(i, peer.item);
     sim.setAssist(i, peer.assist);
     // 扭蛋机里的没在这台设备上扭到的，画默认的（11-25）
-    const look = lockLook(peer.look ?? DEFAULT_LOOK, gachaSet);
+    const look = dress(i, lockLook(peer.look ?? DEFAULT_LOOK, gachaSet));
     stage.setPlayerStyle(i, { name: tagName(i, peer.name), color: p.color, look });
     sfx.setVoice(i, look.voice);
   });
   if (localOn()) {
-    const i = sim.players.length - 1;
+    const i = localIndex();
     const p = sim.players[i];
     if (p) {
       p.color = PLAYER_COLORS[localColor()] ?? p.color;
       sim.setItem(i, localItem());
       sim.setAssist(i, localAssist());
-      stage.setPlayerStyle(i, { name: tagName(i, localName()), color: p.color, look: localLook() });
+      stage.setPlayerStyle(i, { name: tagName(i, localName()), color: p.color, look: dress(i, localLook()) });
       sfx.setVoice(i, localLook().voice);
     }
+  }
+  // 派对夜的账对一遍人：新来的、走了的、换了名字样子的；记分板开着就跟着改
+  if (partyOn && party) {
+    party.seat(partyPeople());
+    if (phase === 'results') showResults();
   }
   castDirty = true;
   menuDirty = true;
@@ -1475,6 +1953,8 @@ async function resetSim(): Promise<void> {
   const old = sim;
   sim = next;
   old.destroy();
+  // 新的一局照座位重新排（抢元宝换场地的时候还在玩，不重排：赢了几局是照这个号记的）
+  if (phase === 'countdown') order = seated();
   syncStageLevel();
   stage.reset();
   syncPlayers();
@@ -1487,9 +1967,13 @@ async function resetSim(): Promise<void> {
 /** 大厅里已经站着的人；不在里面的是刚进来的，从上面掉下来。 */
 let stood = new Set<string>();
 let spots: { x: number; y: number }[] = [];
+/** 来追我：他的影子站着等的时候站哪儿：大厅里、教新来的人的时候（没在追、站不开是 null）。 */
+let ghostSpot: { x: number; y: number } | null = null;
 function standUp(): void {
-  const who = sim.players.map((_, i) => seatOrder[i] ?? 'me');
-  spots = standSpots(level, who.length);
+  const who = sim.players.map((_, i) => playerKey(i));
+  const two = chaser.active && who.length === 1 ? besideSpots(level) : null;
+  ghostSpot = two?.ghost ?? null;
+  spots = two ? [two.me] : standSpots(level, who.length);
   who.forEach((id, i) => {
     const p = spots[i];
     if (p) sim.teleport(i, p.x, !stage.reduced && !stood.has(id) && clearAbove(level, p) ? p.y - DROP : p.y);
@@ -1580,8 +2064,7 @@ function roundEnd(): Parameters<AchvRound['onWin']>[1] {
 
 /** 第 i 个人是谁：手柄的座位，或者这台设备上玩的人（local）。 */
 function achvKey(i: number): string | null {
-  if (i === localIndex()) return 'local';
-  return seatOrder[i] ?? null;
+  return order[i] ?? null;
 }
 
 function haveOf(key: string): Set<AchvId> {
@@ -1637,12 +2120,7 @@ function gachaPull(): GachaId | null {
 
 function setLocalLook(l: Look): void {
   if (!phoneMode) return;
-  hostLook = l;
-  try {
-    localStorage.setItem('hang-on:look', JSON.stringify(hostLook));
-  } catch {
-    // 记不住就记不住
-  }
+  hostLook = keepLook(l);
   syncPlayers();
   renderLobby();
 }
@@ -1657,6 +2135,7 @@ const front = mountFront($('frame'), {
     rotation.toggle();
     homeDirty = true;
   },
+  chase: { board: chaseBoard, leave: leaveChase, news: chaseNews },
   ...(touchHost || phoneMode ? {} : { keyboard: toggleKeyboard }),
   ...(touchHost && !tableNo ? { here: swapKind } : {}),
   ...(tableNo ? { table: { go: () => backToTable(true), ends: true } } : {}),
@@ -1704,7 +2183,7 @@ const front = mountFront($('frame'), {
 });
 const results = mountResults(
   $('frame'),
-  { next: playNext, again: () => link?.act({ type: 'START' }), lobby: () => link?.act({ type: 'LOBBY' }), rain: startRain, replay: playReplay, board: () => front.openBoard(), ...(phoneMode || mouse.matches ? { card: openMyCard } : {}) },
+  { next: playNext, again: () => (partyOn ? nextParty() : link?.act({ type: 'START' })), lobby: () => link?.act({ type: 'LOBBY' }), rain: startRain, replay: playReplay, board: () => front.openBoard(), ...(phoneMode || mouse.matches ? { card: openMyCard, chase: sendChase, rename: renameMe } : {}), retry: () => void chaser.again() },
   { tv: !phoneMode, live: () => renderOn },
 );
 const rotation = mountRotation($('frame'), () => touch.reset());
@@ -1719,8 +2198,9 @@ function renderLobby(): void {
 }
 /** 大厅里有谁：座位在前，这台设备上玩的人在后。 */
 function peopleNow(): MenuPerson[] {
-  const items = itemsIn(mode);
-  const team = (i: number): Pick<MenuPerson, 'team'> => (mode === 'race' && teamsOn ? { team: i % 2 } : {});
+  // 派对夜里有几局用得上道具
+  const items = partyOn || itemsIn(mode);
+  const team = (i: number): Pick<MenuPerson, 'team'> => (mode === 'race' && teamsOn && !partyOn ? { team: i % 2 } : {});
   const seats = (room?.seats ?? []).map((s, i): MenuPerson => {
     const peer = link?.peers.get(s.id);
     return {
@@ -1751,7 +2231,7 @@ function homeModel(): HomeModel | null {
   return {
     menu: menuFor(),
     people: mine > 0 ? [list[mine] as (typeof list)[number], ...list.slice(0, mine)] : list,
-    ...(localOn() && itemsIn(mode) ? { item: localItem() } : {}),
+    ...(localOn() && (partyOn || itemsIn(mode)) ? { item: localItem() } : {}),
     code: roomCode,
     qr: joinQr,
     url: `${location.host}/hang-on/pad`,
@@ -1761,6 +2241,7 @@ function homeModel(): HomeModel | null {
     ...(rotation.on ? { turned: true } : {}),
     ...(touchHost || phoneMode ? {} : { keyboard, keys: mouse.matches }),
     ...(touchHost && !tableNo ? { here: true } : {}),
+    ...(chaser.news ? { news: { text: chaser.news.text, look: chaser.news.look } } : {}),
   };
 }
 
@@ -1785,7 +2266,7 @@ function lobbyStep(dt: number, now: number): void {
   const me = localIndex();
   const t = now / 1000;
   sim.players.forEach((_, i) => {
-    const peer = i === me ? undefined : link?.peers.get(seatOrder[i] ?? '');
+    const peer = i === me ? undefined : link?.peers.get(order[i] ?? '');
     const theirs = peer?.connected && peer.input && Math.hypot(peer.input.ax, peer.input.ay) > 0.1 ? { ax: peer.input.ax, ay: peer.input.ay, gl: false, gr: false } : null;
     sim.setInput(i, (i === me ? reachInput(i) : theirs) ?? (stage.reduced ? { ax: 0, ay: 0, gl: false, gr: false } : idleInput(i, t)));
   });
@@ -1903,16 +2384,19 @@ let last = performance.now();
 let acc = 0;
 let statusAt = 0;
 
-function feedInputs(): void {
-  seatOrder.forEach((id, i) => {
+function feedInputs(dt: number): void {
+  order.forEach((id, i) => {
     const peer = link?.peers.get(id);
-    const input = peer?.input;
-    if (!peer || !input) return;
+    if (!peer) return;
+    const away = quietFor(peer, dt) > AWAY_S;
+    if (sim.players[i] && sim.players[i]?.away !== away) noteAway(i, away);
+    const input = peer.input;
+    if (!input) return;
     // 手柄掉线或半秒没消息：方向归零但手不松，角色原地挂着不死
     const stale = !peer.connected || performance.now() - peer.lastInputAt > 500;
     sim.setInput(i, stale ? { ax: 0, ay: 0, gl: input.gl, gr: input.gr } : input);
   });
-  if (localOn()) sim.setInput(sim.players.length - 1, localInput());
+  if (localOn()) sim.setInput(localIndex(), localInput());
 }
 
 /** 第 i 个人的队友里摔下去还没回来的有几个：闯关、大团队是全队，比谁先分队是自己队，各跑各的和坐不住没有队友可拉。 */
@@ -1932,13 +2416,34 @@ const r2 = (v: number): number => Math.round(v * 100) / 100;
 /** 第一次玩的人：开局手把手教（src/ui/coach.ts），这台设备上玩的人才教；加入的手机各教各的。 */
 let coach: Coach | null = null;
 function startCoach(): void {
-  if (coach?.open || !localOn() || mode === 'rain') return;
-  const { spawn, goal } = sim.level;
-  coach = openCoach($('frame'), { root: $('touch'), keys: !phoneMode, dir: goal.x + goal.w / 2 >= spawn.x ? 1 : -1 });
+  // 红包雨是玩熟了才找得到的彩蛋，不教；派对夜拿它热身，正好在这一局里学
+  if (coach?.open || !localOn() || (mode === 'rain' && !partyOn)) return;
+  const rival = warming ? chaser.active?.name : undefined;
+  coach = openCoach($('frame'), {
+    root: $('touch'),
+    keys: !phoneMode,
+    dir: wayIn(sim.level, sim.players[localIndex()]?.body.x),
+    arena: !!sim.level.arena,
+    ...(rival ? { after: () => [tr('会了！从头开追', "That's it! Now for the chase"), tr(`${rival} 在起点等你`, `${rival} is waiting at the start`)] } : {}),
+  });
+}
+/** 来追我：第一次玩的人学会了，回到起点，停一下，和他的影子一起出发。 */
+function goChase(): void {
+  warming = false;
+  holdUntil = Infinity;
+  void resetSim().finally(() => {
+    holdUntil = performance.now() + 1300;
+    if (phase !== 'playing') return;
+    banner(tr('开追！', 'Go!'));
+    sfx.countdown(1);
+    setTimeout(() => phase === 'playing' && sfx.countdown(0), 1300);
+  });
 }
 function coachFrame(dt: number): void {
   const p = sim.players[localIndex()];
   if (coach?.open && sim.won) return coach.pass();
+  // 学着学着就到顶了：早会了，这一次就算；不然从头开追
+  if (warming && !coach?.open && !sim.won) return goChase();
   if (coach?.open && p && !paused()) coach.frame({ ax: p.aim.x, ay: p.aim.y, hold: [!!p.arms[0].grip, !!p.arms[1].grip] }, dt);
 }
 /** 房主自己手指底下的键：每帧跟着局面换样子。 */
@@ -1963,7 +2468,7 @@ function showHud(): void {
     hud.set({ show: false });
     return;
   }
-  const bar = hudOf(sim, { playing: phase === 'playing', mode, me: localIndex(), gold: { round: goldRound, wins: goldWins() }, name });
+  const bar = hudOf(sim, { playing: phase === 'playing', mode, me: localIndex(), gold: { round: goldRound, wins: goldWins() }, limit: limitNow(), name });
   // 影子走到哪儿了
   if (bar.trail && stage.ghost && shadow) bar.trail = { ...bar.trail, ghost: sim.time >= shadow.t ? 1 : alongOf(sim.level, stage.ghost.p.body, passed(shadow.cp, sim.time)) };
   const mine = localOn() && sim.canBack ? sim.players[localIndex()] : undefined;
@@ -1975,7 +2480,7 @@ function showHud(): void {
 }
 function sendStatus(): void {
   if (!link) return;
-  seatOrder.forEach((id, i) => {
+  order.forEach((id, i) => {
     const p = sim.players[i];
     const peer = link!.peers.get(id);
     if (!p || !peer || !peer.connected) return;
@@ -2007,22 +2512,25 @@ function onEvents(): void {
     // 精彩回放（11-26）：值得回放的事记一下，从事前 3 秒录到事后 1.5 秒
     const hm = momentOf(ev, sim.time, name);
     if (hm) highlights.mark(hm);
-    if (ev.type === 'win' && sim.rules.mode === 'gold') {
+    if (partyOn) partyEvent(ev);
+    if (ev.type === 'win' && sim.rules.mode === 'gold' && !partyOn) {
       goldWin(ev.who?.[0]);
       continue;
     }
-    if (ev.type === 'win' && sim.rain) {
-      // 红包雨（11-26）：接到的都放进扭蛋机
+    if (ev.type === 'win' && sim.rain && !partyOn) {
+      // 红包雨（11-26）：接到的都放进扭蛋机（派对夜里接到的是分，不然一晚上就把扭蛋机扭空了）
       gacha = { ...gacha, bonus: (gacha.bonus ?? 0) + sim.rain.caught.reduce((s, n) => s + n, 0) };
       saveGacha(gacha);
     }
     if (ev.type === 'win') {
-      music.win();
+      // 时间到了、没有人赢：不奏乐，也不算到顶
+      const nobody = !!ev.late && !ev.who?.length;
+      if (!nobody) music.win();
       scoreGoals();
       // 每日一关（11-26）：今天这一关在闯关里到顶就交成绩
       if (sim.rules.mode === 'climb' && dailyNow() && !sim.rain) void submitDaily();
       // 成就：到顶（大家）、比谁先和坐不住赢的人
-      award(roundNow().onWin(ev.who, roundEnd()));
+      if (!nobody) award(roundNow().onWin(ev.who, roundEnd()));
       // 先让电视上撒一会儿纸屑、大家一起跳，再出结算页；比谁先、坐不住的横幅写谁赢了
       banner(resultsTitle(resultsOf(sim), name));
       const won = sim;
@@ -2089,12 +2597,13 @@ let castAt = 0;
 function castFor(seat: string): Cast {
   const names = playerNames();
   return {
-    me: seatOrder.indexOf(seat),
-    players: sim.players.map((p, i) => ({ name: names[i] || `P${i + 1}`, color: p.color, look: playerLook(i) })),
+    me: order.indexOf(seat),
+    players: sim.players.map((p, i) => ({ name: names[i] || `P${i + 1}`, color: p.color, look: playerLook(i), ...(p.away ? { off: true as const } : {}) })),
     ...(phase === 'results' ? { results: fullResults() } : {}),
     mode: sim.rules.mode,
     ...(sim.rules.teams ? { teams: sim.rules.teams } : {}),
-    ...(sim.rules.mode === 'gold' ? { gold: { round: goldRound, wins: goldWins() } } : {}),
+    ...(sim.rules.mode === 'gold' && !partyOn ? { gold: { round: goldRound, wins: goldWins() } } : {}),
+    ...(limitNow() ? { limit: limitNow() } : {}),
     ...(isCustom(sim.level) && customCode ? { custom: customCode } : {}),
   };
 }
@@ -2107,17 +2616,19 @@ let cmdLockUntil = 0;
 
 function canStart(): boolean {
   const n = playerCount();
-  return n >= minPlayers(side, mode) && n <= maxPlayers(side) && !resetting && sim.layoutFor === n && sim.level.id === level.id && listNow().includes(level) && !!link?.socketOpen;
+  return n >= leastNow() && n <= maxPlayers(side) && !resetting && sim.layoutFor === n && sim.level.id === level.id && listNow().includes(level) && !!link?.socketOpen;
 }
 
 /** 3.0 的大厅多发的：这一串里的每一关、大厅里有谁、每日一关、节日关、自制关。 */
 const dailyMenu = (): NonNullable<Menu['daily']> => ({ on: dailyOn, day: today, id: daily.id, world: daily.world ?? 'table', name: daily.name ?? { zh: daily.id, en: daily.id } });
 function lobbyMenu(): Pick<Menu, 'list' | 'people' | 'daily' | 'fest' | 'custom'> {
   const named = (l: Level): { zh: string; en: string } => l.name ?? { zh: l.id, en: l.id };
-  const starred = mode === 'climb' || mode === 'team';
+  const from = partyOn ? partyFrom : null;
+  const starred = from ? from.mode === 'climb' || from.mode === 'team' : mode === 'climb' || mode === 'team';
   const fl = festLevel(fest);
   return {
-    list: listNow().map((l) => ({
+    // 选着派对夜的时候，地图里还是选它以前的那一串：点一关就回到平常的玩法
+    list: (from ? levelsOf(from.mode, from.side, from.tier, from.holidayOn) : listNow()).map((l) => ({
       id: l.id,
       name: named(l),
       world: l.world ?? 'table',
@@ -2127,42 +2638,56 @@ function lobbyMenu(): Pick<Menu, 'list' | 'people' | 'daily' | 'fest' | 'custom'
     })),
     people: peopleNow(),
     daily: dailyMenu(),
-    ...(fl && fest ? { fest: { on: level.id === fl.id && !dailyOn && !customOn, id: fest, name: named(fl) } } : {}),
+    ...(fl && fest ? { fest: { on: level.id === fl.id && !dailyOn && !customOn && !partyOn, id: fest, name: named(fl) } } : {}),
     ...(custom ? { custom: { on: customOn, name: named(custom) } } : {}),
   };
 }
 
+/** 派对夜发给手机的样子：选着、正在打的时候是今晚的账；大厅里没选着也带一个空的（手机看到它才出那个键）。 */
+function partyMenu(): PartyView | null {
+  if (partyOn && party) return { ...party.view(), ...(party.done && nightGift ? { gift: nightGift } : {}) };
+  return phase === 'lobby' ? (party?.view(false) ?? { on: false, at: 0, rounds: [], rows: [] }) : null;
+}
+
 function menuFor(): Menu {
   const list = listNow();
+  const kind = partyKind();
+  const pv = partyMenu();
+  // 选着派对夜的大厅：玩法、难度写选它以前的（地图里看的是那一串），卡片上写派对夜
+  const from = partyOn && phase === 'lobby' ? partyFrom : null;
+  const m = from?.mode ?? mode;
+  const cv = chaser.view(phase === 'results' ? sim : null);
   return {
     phase,
     side,
-    mode,
+    mode: m,
     modes: modesNow(),
     teams: teamsOn,
-    tier,
-    tiered: tiered(mode),
-    holiday: holidayOn,
+    tier: from?.tier ?? tier,
+    tiered: partyOn && !from ? false : tiered(m),
+    holiday: from?.holidayOn ?? holidayOn,
     level: {
       id: level.id,
       n: levelIndex + 1,
       of: list.length,
       name: list.length ? level.name ?? { zh: level.id, en: level.id } : noLevel(),
       title: list.length ? titleNow() : noLevel(),
-      teach: list.length ? withTiredNote(mode === 'climb' || mode === 'team' ? teachText(level) : modeHintText(mode, teamsOn), !!staminaNow()) : { zh: '', en: '' },
+      teach: kind ? kindHow(kind) : list.length ? withTiredNote(mode === 'climb' || mode === 'team' ? teachText(level) : modeHintText(mode, teamsOn), !!staminaNow()) : { zh: '', en: '' },
       // 小目标的星（A9b）：这台主机上这一关拿到过的（闯关、大团队）
-      ...(mode === 'climb' || mode === 'team' ? { stars: starLine(starsOf(level.id), goalTargets(level, Math.max(1, playerCount())).map((g) => g.key)) } : {}),
+      ...(!partyOn && (mode === 'climb' || mode === 'team') ? { stars: starLine(starsOf(level.id), goalTargets(level, Math.max(1, playerCount())).map((g) => g.key)) } : {}),
     },
     players: playerCount(),
-    min: minPlayers(side, mode),
+    min: leastNow(),
     canStart: canStart(),
     hasNext: hasNext(),
     ...(phase === 'results'
-      ? { results: fullResults(), names: sim.players.map((p, i) => ({ name: name(i), color: p.color, look: playerLook(i), ...(seatOrder[i] ? { seat: seatOrder[i] } : {}) })), ...(dailyOn ? { daily: dailyMenu() } : {}), ...(level.par ? { par: level.par.seconds } : {}) }
+      ? { results: fullResults(), names: sim.players.map((p, i) => ({ name: name(i), color: p.color, look: playerLook(i), ...(seatAt(i) ? { seat: seatAt(i) } : {}) })), ...(dailyOn ? { daily: dailyMenu() } : {}), ...(level.par ? { par: level.par.seconds } : {}) }
       : {}),
     gacha: { coins: coins(gacha, envelopeTotal()), price: GACHA_PRICE, got: gacha.got, left: leftToWin(gacha) },
-    ...(mode === 'climb' || mode === 'team' ? { escort: escortOn } : {}),
+    ...(!partyOn && (mode === 'climb' || mode === 'team') ? { escort: escortOn } : {}),
     slow: slowMode,
+    ...(pv ? { party: pv } : {}),
+    ...(cv ? { chase: cv } : {}),
     ...(phase === 'lobby' ? lobbyMenu() : {}),
     ...(rainReady() ? { rain: true } : {}),
     // 精彩回放在电视上放（手机局里只有房主的手机放，别的手机不出这个键）
@@ -2174,7 +2699,22 @@ function runCmd(c: PadCmd): void {
   const now = performance.now();
   const phaseChange = c.do === 'start' || c.do === 'again' || c.do === 'next' || c.do === 'lobby';
   if (phaseChange && now < cmdLockUntil) return;
+  // 派对夜的记分板：下一局、（老页面的）再来一局都是接着打；分还在往上爬的时候先不走
+  if (partyOn && phase === 'results' && (c.do === 'next' || c.do === 'again')) {
+    if (now < partyReady) return;
+    nextParty();
+    cmdLockUntil = now + 1000;
+    menuDirty = true;
+    return;
+  }
+  // 大厅里选着派对夜，又去地图里点了别的：先换回平常的玩法；打到一半的留着，想打再接着打
+  if (partyOn && phase === 'lobby' && LEAVES_PARTY.includes(c.do)) setParty(false, true);
   switch (c.do) {
+    case 'party':
+      if (phase !== 'lobby') return;
+      sfx.tick();
+      setParty(!!c.on);
+      break;
     case 'start':
       if (phase !== 'lobby' || !canStart()) return;
       link?.act({ type: 'START' });
@@ -2303,7 +2843,7 @@ function broadcast(now: number): void {
     // 直连每 50 ms 一张；绕路走房间，100 ms 一张
     if (now - (snapAt.get(p.seat) ?? 0) < (p.direct ? SNAP_MS : SNAP_RELAY_MS)) continue;
     snapAt.set(p.seat, now);
-    link.snap(p.seat, encodeSnap(sim, snapSeq++, ev, seatOrder.indexOf(p.seat)));
+    link.snap(p.seat, encodeSnap(sim, snapSeq++, ev, order.indexOf(p.seat)));
     sent = true;
   }
   if (sent) recent.sent();
@@ -2320,6 +2860,7 @@ function heard(events: readonly SimEvent[]): readonly SimEvent[] {
  * 一帧出了错也接着画下一帧：不接的话画面就停在那儿（手机局里看着像闪退）。错误只往控制台记前几次。
  */
 let frameErrors = 0;
+let under = 0;
 function frame(now: number): void {
   try {
     frameBody(now);
@@ -2344,12 +2885,13 @@ async function bootDone(): Promise<void> {
 function frameBody(now: number): void {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-  feedInputs();
-  if (phase === 'playing' && !paused() && !resetting) {
+  feedInputs(dt);
+  if (phase === 'playing' && !paused() && !resetting && now >= holdUntil) {
     // 观众投的慢动作（11-26）、大厅里开的「慢一点」（长辈小孩模式）：大屏自己放慢
     acc += dt * stage.timeScale * (now < slowUntil ? SLOW_SCALE : 1) * (slowMode ? SLOW_MODE : 1);
     while (acc >= DT) {
       sim.step(DT);
+      if (partyOn && !sim.won) partyStep();
       if (recorder && !sim.won) {
         // 半路有人进来就不是一个人了：不记、不放
         if (sim.players.length === 1) recorder.push(sim.time, sim.players[0] as PlayerView);
@@ -2373,14 +2915,27 @@ function frameBody(now: number): void {
   // 好一会儿没往前走就指路；手把手教的时候先不插嘴
   stage.guide = phase === 'playing' && !replay && !coach?.open;
   const ghost = shadow && !replay && phase !== 'lobby' ? shadow.at(sim.time) : null;
-  stage.ghost = ghost ? { p: ghost, name: tr('最快的你', 'Your best'), look: playerLook(0) } : null;
+  // 来追我：大厅里、教新来的人的时候，他站在旁边等着
+  const host = (phase === 'lobby' || (warming && !sim.won)) && ghostSpot ? chaser.active : null;
+  stage.ghost = host && ghostSpot ? { p: beckon(ghostSpot, now / 1000, stage.reduced), name: host.name, look: host.look, rival: true, stand: true } : ghost ? { p: ghost, name: ghostOf?.name ?? tr('最快的你', 'Your best'), look: ghostOf?.look ?? playerLook(0), ...(ghostOf ? { rival: true } : {}) } : null;
+  // 来追我：他先到顶了，说一声（接着爬，看差几秒）
+  if (ghostOf && !ghostHome && !warming && phase === 'playing' && !sim.won && sim.time >= (chaser.active?.t ?? Infinity)) {
+    ghostHome = true;
+    banner(tr(`${ghostOf.name} 到顶了！看你差几秒`, `${ghostOf.name} is at the top! How close can you get?`), 'bad');
+    sfx.tick();
+  }
   broadcast(now);
   crowdTick(now);
   crowdSend(now);
   if (renderOn && replay) drawReplay(now, dt);
   else if (renderOn) {
-    stage.updateCamera(sim, dt);
-    stage.draw(sim, dt);
+    // 派对夜的记分板盖住了大半个画面：底下四帧画一帧，省出来的给它爬面条
+    const k = phase === 'results' && partyOn ? 4 : 1;
+    under = (under + 1) % k;
+    if (!under) {
+      stage.updateCamera(sim, dt * k);
+      stage.draw(sim, dt * k);
+    }
   }
   trayHint(now);
   showHud();
@@ -2405,7 +2960,7 @@ requestAnimationFrame(frame);
     return phase;
   },
   get seatOrder() {
-    return seatOrder;
+    return order;
   },
   /** 观众（11-26）：账、正在起作用的那一样；马上开一轮投票。 */
   get crowd() {
@@ -2413,6 +2968,14 @@ requestAnimationFrame(frame);
   },
   get crowdFx() {
     return crowdFx;
+  },
+  /** 抢元宝这一场每个人赢了几局，和 sim.players 一个顺序。 */
+  get goldWins() {
+    return goldWins();
+  },
+  /** 派对夜（12-23）：今晚的账（没在打是 null）。 */
+  get party() {
+    return party?.view(partyOn) ?? null;
   },
   crowdVoteNow: () => crowd.voteNow(performance.now()),
   crowdFxNow: (fx: FxId) => phase === 'playing' && startCrowdFx(fx, performance.now()),
@@ -2455,5 +3018,14 @@ requestAnimationFrame(frame);
     return localIndex();
   },
 };
+
+// 来追我（12-24）：电脑上从链接进来，键盘直接就能追；链接过期了说一声；过一会儿问问自己发出去的有没有人来追过
+if (chaser.rival) track('open', whereNow(), 'hangon-chase');
+if (chased && !phoneMode && !touchHost && mouse.matches) toggleKeyboard();
+if (came && !chased) {
+  history.replaceState(history.state, '', '/hang-on/');
+  setTimeout(() => toast(tr('这条链接过期了，影子不在了。照样能玩！', 'That link has expired and the shadow is gone. You can still play!'), 5200), 900);
+}
+if (!tableNo) setTimeout(() => void chaser.check(), 2500);
 
 void start();

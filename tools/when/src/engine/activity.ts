@@ -6,10 +6,8 @@ import type { Lang } from "./types";
 
 export type Activity = "hotpot" | "games" | "karaoke" | "hike" | "movie" | "ball" | "own" | "birthday" | "drinks" | "bbq" | "meal" | "coffee" | "call";
 
-/** The dishes as they stand round the home page's turntable, clockwise from the one in front. "own" is the covered one: write your own. */
-export const ACTIVITIES: readonly Activity[] = ["hotpot", "games", "karaoke", "hike", "movie", "ball", "own", "birthday", "drinks", "bbq", "meal", "coffee"];
-/** The same for a call between places (call.ts), which starts with the phone in front: nobody passes a hot pot through a screen. */
-export const CALL_ACTIVITIES: readonly Activity[] = ACTIVITIES.map((activity) => (activity === "hotpot" ? "call" : activity));
+/** The dishes as they stand round the home page's turntable, clockwise from the one in front. "own" is the covered one: write your own. The last stands beside the first, in sight at once: "call" is for people who aren't here (call.ts). */
+export const ACTIVITIES: readonly Activity[] = ["hotpot", "games", "karaoke", "hike", "movie", "ball", "own", "birthday", "drinks", "bbq", "meal", "coffee", "call"];
 
 const TITLES: Record<Exclude<Activity, "own">, Record<Lang, string>> = {
   hotpot: { zh: "吃火锅", en: "Hot pot" },
@@ -49,8 +47,16 @@ const WORDS: readonly (readonly [Exclude<Activity, "own">, RegExp])[] = [
   ["call", /视频|通话|语音|打电话|电话会|网聊|连线|连麦|\b(?:(?:video|phone|group|family|catch[\s-]?up)\s?(?:call|chat)|call\s(?:mom|mum|dad|home|grandma|grandpa)|face\s?time|zoom|skype|google\s?meet)\b/i],
 ];
 
+/** A video that is made or watched is no call: whoever goes out filming isn't asked where everybody is (no lookbehind: an older iPhone can't read one). */
+const FILMED = /(?:拍|录|剪|看|刷|做|发|短)(?:个|点|条|些|几条)?视频|视频(?:拍摄|剪辑|制作|素材|号|会员)/;
+
 /** What a title is about; "own" when it says nothing this knows. */
 export function activityOf(title: string): Activity {
-  for (const [activity, words] of WORDS) if (words.test(title)) return activity;
+  for (const [activity, words] of WORDS) if (words.test(title)) return activity === "call" && FILMED.test(title) ? "own" : activity;
   return "own";
+}
+/** The dish on a gathering's table: its title's; a call between places whose title says nothing (跟爸妈聊天) has the phone, not a covered plate. */
+export function dishOf({ title, places }: { title: string; places?: readonly string[] }): Activity {
+  const activity = activityOf(title);
+  return activity === "own" && places?.length ? "call" : activity;
 }

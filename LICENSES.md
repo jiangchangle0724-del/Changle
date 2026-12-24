@@ -87,6 +87,23 @@ with `@mediapipe/tasks-vision` (Apache License 2.0). The picture is never sent a
 the wood drawn over it are the site's own code. The people in the tests' pictures
 (`site/scripts/fixtures/freeze/`) are made up: MakeHuman's figures (CC0), as in `/me/figure`.
 
+## The face model (憋住别笑)
+
+`site/public/models/crack/face_landmarker.task` is Google's
+[MediaPipe face landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker) (float 16, 3.6 MB,
+from Google's own `mediapipe-models` store), Apache License 2.0, run on the phone itself with the same
+`@mediapipe/tasks-vision` (Apache License 2.0). The picture is never sent anywhere. The dumplings, the tune and the
+words are ours.
+
+# 一起跳 · Dance Along: the teachers' voices
+
+What the two teachers say (`games/party-server/assets/voice/`, since 2026-12-24: the counts, the words called on
+them, how each move goes) was made by `games/party-server/scripts/voice.py` on our own computer the same way
+as 木头人蹦迪's above: the same two Kokoro models (Apache License 2.0), their own stock voices, no real
+person's voice cloned, the site's own words. To check them, each line was read back by
+[SenseVoice](https://github.com/FunAudioLLM/SenseVoice) through [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)
+(Apache License 2.0) on that computer; neither is on the site.
+
 # 流氓十三张 · Rogue Thirteen: the host's voice and the pictures
 
 The host's lines (`site/public/sounds/rogue/host-*.mp3`, since 2026-12-22) were made by
@@ -100,10 +117,41 @@ rendered in Blender by `site/scripts/art/rogue.py` and `rogue_table.py`: nothing
 The narrator's lines, every scene's story and twist, a famous scene's steps and the newsboy's shout
 (`site/public/sounds/drama/`, since 2026-12-22) are **AI voices**: recorded with MiniMax's speech model on
 Steve's own account (voices from its library: `Chinese (Mandarin)_Humorous_Elder`, `English_Jovialman`, and
-`English_Comedian` for the newsboy), the site's own words. The Chinese newsboy and the English of 43 famous
-scenes (`OLD_VOICE` in `site/scripts/drama_voice_words.ts`) are still the first set, made the same way as
-木头人蹦迪's above: Kokoro models (Apache License 2.0), their own stock voices. The music and every other
-sound in the game are the site's own code.
+`English_Comedian` for the newsboy), the site's own words. Three things are made the same way as 木头人蹦迪's
+above, with Kokoro models (Apache License 2.0) and their own stock voices: the woman who calls out the paper in
+Chinese (`zf_042`), the director of 不 NG 挑战 (`ng.mp3`: `zm_065`, and `am_eric` in English), and the English of
+43 famous scenes, still the first set (`OLD_VOICE` in `site/scripts/drama_voice_words.ts`). The theme and the curtain's,
+the twist's and the awards' own sounds are the site's own code.
+
+# 戏精大赏 · Drama Queens: the stories' music and sounds
+
+Since 2026-12-24, made by `site/scripts/drama_foley.py`, which has where each one starts and how it was changed.
+
+**The music on stage** (`site/public/sounds/drama/tune/`, and `newsjingle.mp3` and `musicbox.mp3` in `fx/`) is by
+**Kevin MacLeod** (incompetech.com), licensed under [Creative Commons: By Attribution
+4.0](https://creativecommons.org/licenses/by/4.0/). Changed by us: cut to about a minute that goes round, brought to
+one volume, and encoded again. The game's rules name him too. The pieces:
+Airport Lounge, Bossa Antigua, Bushwick Tarantella, Canon in D for Two Renaissance Harps, Canon in D Major,
+Carefree, Chee Zee Beach, Cheery Monday, Cloud Dancer, Covert Affair, Crypto, Daily Beetle, Dances and Dames,
+Danse Morialta, Dark Times, Dark Walk, Deadly Roulette, Deck the Halls B, Disco con Tutti, Dream Culture, Dreamy
+Flashback, Eastminster, Enchanted Valley, Finding Movement, Five Armies, Fluffing a Duck, Frost Waltz, Funeral
+March for Brass, Funkorama, George Street Shuffle, Gloom Horizon, Goblin Tinker Soldier Spy, Guzheng City,
+Gymnopedie No. 1, Happy Happy Game Show, Heartbreaking, Heroic Age, Hidden Agenda, Hidden Wonders, I Knew a Guy,
+Interloper, Investigations, Ishikari Lore, Island Meet and Greet, Jalandhar, Jingle Bells, Local Forecast -
+Elevator, Long Stroll, Look Busy, Lost Frontier, Marty Gots a Plan, Melodie Victoria, Mistake the Getaway,
+Monkeys Spinning Monkeys, News Theme, Night on the Docks - Sax, Not As It Seems, Oppressive Gloom, Porch Swing
+Days - slower, Professor Umlaut, Promising Relationship, Protofunk, Quirky Dog, Rains Will Fall, Raving Energy,
+Ripples, Rock Hybrid, Run Amok, Sad Trio, Samba Isobel, Scheming Weasel (slower version), Senbazuru, Shades of
+Spring, Shenyang, Simple Duet, Skye Cuillin, Sneaky Adventure, Sneaky Snitch, Stringed Disco, Tabuk, Take a
+Chance, The Builder, The Show Must Be Go, There is Romance, Thinking Music, Touching Moments Two - Higher,
+Umbrella Pants, Undaunted, Vadodora, Vivacity, We Wish you a Merry Christmas, Zanzibar, NewsSting.
+
+**The places and most of the effects** (`place/` and `fx/`) are cut from 302 recordings on Freesound that their makers
+gave to the public domain (CC0 1.0), as collected in FSD50K; which clip is which sound, and who recorded it, is in
+[docs/drama-foley-sources.md](docs/drama-foley-sources.md). The rest (the telephone's ding, the heartbeat, the loon, the
+mahjong tiles…: `MADE` in the script) are the site's own, added up from waves.
+
+**The paper props** that come down as they sound (`site/src/party/drama/flyIns.ts`) are the site's own drawings.
 
 # 戏精大赏 · Drama Queens: the famous scenes' sets, and their originals
 

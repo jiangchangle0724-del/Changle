@@ -6,13 +6,15 @@ import type { Lang } from "../i18n";
 import { haptic, sfx } from "../lib/sfx";
 import { Button, Sheet, Tabs } from "../ui";
 import { leadOf, sizeOf, Stock } from "./PromptCard";
-import { OWN_MAX, OWN_TEXT, tidyOwn, type OwnPrompt } from "./promptsRules";
+import { CARD_ROOM, roomTaken } from "../shared/prompts";
+import { OWN_MAX, tidyOwn, type OwnPrompt } from "./promptsRules";
 import "./PromptOwn.css";
 
 /**
  * 自己出题: the table writes its own cards, straight onto one. It drops into the deck and comes up
  * before long. On one phone they're listed, and stay on it for the next night; online each phone drops
- * its own in, unseen and unsigned.
+ * its own in, unseen and unsigned. In 谁干的 (`deed`) it's something they've done, in their own words: one,
+ * and the sheet closes.
  */
 export function PromptOwn({
   open,
@@ -20,6 +22,7 @@ export function PromptOwn({
   lang,
   sound,
   mode,
+  deed = false,
   list = [],
   pile,
   onAdd,
@@ -32,6 +35,7 @@ export function PromptOwn({
   sound: boolean;
   /** the game that's on */
   mode: Mode;
+  deed?: boolean;
   onAdd: (mode: Mode, text: string) => void;
   /** one phone: the cards so far */
   list?: OwnPrompt[];
@@ -56,7 +60,7 @@ export function PromptOwn({
     setKind(mode);
   }, [open, mode]);
 
-  const said = tidyOwn(text);
+  const said = tidyOwn(text, deed);
   const full = (pile ? pile.waiting : list.length) >= OWN_MAX;
   const add = () => {
     if (!said || full) return;
@@ -65,6 +69,7 @@ export function PromptOwn({
     haptic(12);
     setText("");
     setN((k) => k + 1);
+    if (deed) return onClose();
     // the next one can be typed straight away: the keyboard stays up
     window.setTimeout(() => pen.current?.focus({ preventScroll: true }), 0);
   };
@@ -72,11 +77,24 @@ export function PromptOwn({
     never: zh ? "把手机掉进马桶" : "dropped my phone in the toilet",
     likely: zh ? "忘记自己的生日" : "forget their own birthday",
   };
+  const lead = leadOf(deed ? "who" : kind, lang);
 
   return (
-    <Sheet open={open} onClose={onClose} lang={lang} gel="var(--gel-aqua)" title={zh ? "自己出题" : "Write your own"}>
+    <Sheet
+      open={open}
+      onClose={onClose}
+      lang={lang}
+      gel={deed ? "var(--gel-blue)" : "var(--gel-aqua)"}
+      title={deed ? (zh ? "自己写一件" : "In your own words") : zh ? "自己出题" : "Write your own"}
+      // (at the sheet's foot, over the keyboard: under the card it was behind it, on an iPhone 18 Pro)
+      footer={
+        <Button tone="primary" size="lg" block disabled={!said || full} onClick={add}>
+          {deed ? (zh ? "就交这件" : "Hand it in") : zh ? "放进牌堆" : "Into the deck"}
+        </Button>
+      }
+    >
       {(used || open) && <div className="po">
-        <Tabs
+        {!deed && <Tabs
           variant="segmented"
           label={zh ? "写给哪种玩法" : "For which game"}
           value={kind}
@@ -85,7 +103,7 @@ export function PromptOwn({
             { key: "never", label: zh ? "我从来没有" : "Never have I ever" },
             { key: "likely", label: zh ? "谁最有可能" : "Most likely to" },
           ]}
-        />
+        />}
         <div className="pd-deck po-deck">
           <AnimatePresence initial={false}>
             <motion.div
@@ -98,17 +116,17 @@ export function PromptOwn({
             >
               <Stock look="own">
                 <div className="pd-face" onClick={() => pen.current?.focus()}>
-                  <p className="pd-lead">{leadOf(kind, lang)}</p>
+                  <p className="pd-lead">{lead}</p>
                   <textarea
                     ref={pen}
                     className="pd-text po-pen"
                     data-size={Math.max(3, sizeOf(text || like[kind]))}
                     value={text}
                     rows={2}
-                    maxLength={OWN_TEXT}
+                    maxLength={2 * CARD_ROOM}
                     enterKeyHint="done"
                     autoComplete="off"
-                    aria-label={leadOf(kind, lang)}
+                    aria-label={lead}
                     placeholder={like[kind]}
                     onChange={(e) => setText(e.target.value.replace(/\n/g, ""))}
                     onKeyDown={(e) => {
@@ -118,19 +136,20 @@ export function PromptOwn({
                       add();
                     }}
                   />
-                  <span className="po-room tabular" aria-hidden="true">
-                    {[...text].length} / {OWN_TEXT}
+                  <span className={`po-room tabular${roomTaken(text) > CARD_ROOM ? " is-over" : ""}`} aria-hidden="true">
+                    {roomTaken(text)} / {CARD_ROOM}
                   </span>
                 </div>
               </Stock>
             </motion.div>
           </AnimatePresence>
         </div>
-        <Button tone="primary" size="lg" block disabled={!said || full} onClick={add}>
-          {zh ? "放进牌堆" : "Into the deck"}
-        </Button>
         <p className="po-note" role="status">
-          {full
+          {deed
+            ? zh
+              ? "你真干过的事。谁也看不到是你写的"
+              : "Something you've really done. Nobody sees who wrote it"
+            : full
             ? zh
               ? `最多 ${OWN_MAX} 张，删掉几张再写`
               : `${OWN_MAX} is the most. Take a few out first.`

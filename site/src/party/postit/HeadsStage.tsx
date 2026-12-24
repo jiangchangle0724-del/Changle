@@ -1,16 +1,17 @@
-import { ArrowDown, ArrowUp, Check, Pause, X } from "lucide-react";
-import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
-import { reduced } from "../../lib/anim";
+import { ArrowDown, ArrowUp, Check, Pause, Volume2, X } from "lucide-react";
+import { useEffect, useImperativeHandle, useRef, type Ref } from "react";
 import { afterTap, feelOn, Tick, type Feel } from "../../lib/tick";
 import { useBackCloses } from "../../router";
 import { Button } from "../../ui/Button";
-import { paperRgb, type PaperColor } from "./art";
+import type { PaperColor } from "./art";
 import { BUZZ, buzz, paper as sound, tick } from "./feel";
 import { Head, type Turn } from "./head";
 import type { Face } from "./paper/faces";
-import { markerReady } from "./paper/marker";
-import { GIVES, Pad } from "./paper/pad";
+import { GIVES } from "./paper/pad";
 import type { Way } from "./paper/peel";
+import { usePadStage } from "./paper/stage";
+import { PASSES } from "./way";
+import { Worn } from "./worn";
 import "./heads.css";
 
 export type StageHandle = {
@@ -24,12 +25,12 @@ export type StageHandle = {
 
 export type StageStep = "raise" | "count" | "play" | "time";
 
-/** Paper drawn by the graphics chip where there is one (and `?paper=flat` for the tests, and to compare). */
-const plainPaper = () => typeof location !== "undefined" && /[?&]paper=flat\b/.test(location.href);
-
 /** How far a sheet is pulled before it comes off when let go, and from one bit of its glue to the next, of the screen's height. */
 const OFF = 0.2;
 const GLUE = 0.05;
+/** Whoever taps is reaching for somebody's forehead: how far a finger may slip and still have tapped, in points, and how fast it is a flick, in points a millisecond. */
+const SLIP = 30;
+const FLICK = 0.35;
 
 /** Where the finger went, along the stage's own up and down, however the stage is turned on the page. */
 const along = (dx: number, dy: number, turn: Turn) => (turn === 0 ? dy : turn === 180 ? -dy : turn === 90 ? -dx : dx);
@@ -59,8 +60,11 @@ export function HeadsStage({
   feels,
   paused,
   filming = false,
+  passes,
+  nope = 0,
   onRaised,
   onAnswer,
+  onFoul,
   onPause,
   onResume,
   onEnd,
@@ -87,66 +91,27 @@ export function HeadsStage({
   paused: boolean;
   /** the front camera is on: whoever is in its picture is told so */
   filming?: boolean;
+  /** how many more they may pass, where that is counted */
+  passes?: number;
+  /** how often they have tried to pass with none left */
+  nope?: number;
   onRaised: () => void;
   onAnswer: (ok: boolean) => void;
+  /** their side may only act it out: somebody talked */
+  onFoul?: () => void;
   onPause: () => void;
   onResume: () => void;
   onEnd: () => void;
   /** (before the turn has started) */
   onLeave: () => void;
 }) {
-  const root = useRef<HTMLDivElement>(null);
-  const holder = useRef<HTMLDivElement>(null);
-  const band = useRef<HTMLDivElement>(null);
+  const { root, holder, band, pad, turn, setHeld, w, h } = usePadStage({ paper, zh, faces, step });
   const tape = useRef<HTMLSpanElement>(null);
-  const pad = useRef<Pad | null>(null);
   const head = useRef<Head | null>(null);
-  const [box, setBox] = useState({ w: 0, h: 0 });
-  const [turned, setTurned] = useState<Turn>(0);
-  // the page is wide: the browser has turned it with the phone already
-  const turn: Turn = box.w > box.h ? 0 : turned;
-  const side = turn === 90 || turn === -90;
-  const [w, h] = side ? [box.h, box.w] : [box.w, box.h];
   const now = useRef({ step, paused, onRaised, onAnswer, turn, h });
   now.current = { step, paused, onRaised, onAnswer, turn, h };
 
-  useLayoutEffect(() => {
-    const el = root.current;
-    if (!el) return;
-    const measure = () => setBox({ w: el.clientWidth, h: el.clientHeight });
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
-  // the pad lives as long as the stage, on a canvas of its own (a canvas can't be used again once let go)
-  useLayoutEffect(() => {
-    const at = holder.current;
-    if (!at) return;
-    const canvas = document.createElement("canvas");
-    at.append(canvas);
-    const p = new Pad(canvas, paperRgb(paper), reduced(), plainPaper());
-    pad.current = p;
-    let live = true;
-    void markerReady().then(() => live && p.rewrite());
-    return () => {
-      live = false;
-      pad.current = null;
-      p.end();
-      canvas.remove();
-    };
-  }, [paper]);
-
   useImperativeHandle(ref, () => ({ tear: (way, mark) => pad.current?.tear(way, mark), stamp: (text) => pad.current?.stamp(text), turn: () => now.current.turn }), []);
-
-  useLayoutEffect(() => {
-    if (w && band.current) pad.current?.size(w, h, band.current.offsetHeight, zh);
-  }, [w, h, zh, paper, step]);
-  const says = JSON.stringify(faces);
-  useLayoutEffect(() => {
-    pad.current?.deal(JSON.parse(says) as Face[]);
-  }, [says, paper]);
 
   const answer = (ok: boolean) => {
     if (now.current.step !== "play" || now.current.paused) return;
@@ -160,13 +125,16 @@ export function HeadsStage({
   useEffect(() => {
     if (!feels) return;
     const hd = (head.current = new Head());
+    // (whoever holds it upright and still may only be reading what to do: it has to have been turned away from them)
+    const up = new Worn();
+    up.again();
     let raised = false;
     const listen = (e: DeviceOrientationEvent) => {
       if (e.beta === null) return;
       const go = hd.read(e.beta, e.gamma ?? 0, performance.now());
-      setTurned(hd.turn);
+      setHeld(hd.turn);
       const { step: s, paused: p } = now.current;
-      if (s === "raise" && hd.raised && !raised) {
+      if (s === "raise" && !raised && up.read(e.alpha, e.beta, e.gamma ?? 0, performance.now()) === "up") {
         raised = true;
         now.current.onRaised();
       }
@@ -266,15 +234,15 @@ export function HeadsStage({
     if (!f || f.id !== e.pointerId) return;
     finger.current = null;
     if (!f.moved) {
-      // (a tap: the button under it answers)
+      // (a tap: the button under it answers. One that went off sideways was none, as on any other phone)
       pad.current?.hold("down", 0);
-      if (feel.current.length && !dropped) answer(f.way === "down");
+      if (feel.current.length && !dropped && Math.hypot(e.clientX - f.x, e.clientY - f.y) < SLIP) answer(f.way === "down");
       return;
     }
     swiped.current = true;
     const d = along(e.clientX - f.x, e.clientY - f.y, turn);
     const v = e.timeStamp - f.lastAt > 90 ? 0 : f.v;
-    const goes = !dropped && (Math.abs(d) > h * OFF || (Math.abs(v) > 0.45 && Math.sign(v) === Math.sign(d)));
+    const goes = !dropped && (Math.abs(d) > h * OFF || (Math.abs(v) > FLICK && Math.sign(v) === Math.sign(d)));
     if (goes) answer(d > 0);
     else pad.current?.hold(d > 0 ? "down" : "up", 0);
   };
@@ -310,6 +278,12 @@ export function HeadsStage({
   useBackCloses(step === "play" && !paused, onPause);
   useBackCloses(paused, onResume);
 
+  const foul = () => {
+    if (now.current.step !== "play" || now.current.paused) return;
+    head.current?.settle();
+    onFoul?.();
+  };
+
   const last = step === "play" && left <= 10;
   const shown = faces[0];
   const reads = !shown ? "" : shown.k === "word" ? `${zh ? shown.t.zh : shown.t.en} ${zh ? shown.t.en : shown.t.zh}` : shown.k === "digit" ? String(shown.n) : shown.k === "raise" ? `${shown.big} ${shown.small}`.replaceAll("｜", "") : "";
@@ -322,7 +296,7 @@ export function HeadsStage({
   });
 
   return (
-    <div className={`heads-stage is-${step}${last ? " is-last" : ""}${paused ? " is-paused" : ""}${h && h < 480 ? " is-low" : ""}`} ref={root}>
+    <div className={`heads-stage is-${step}${last ? " is-last" : ""}${paused ? " is-paused" : ""}${h && h < 480 ? " is-low" : ""}${onFoul ? " has-foul" : ""}`} ref={root}>
       <div className={`heads-turn is-turn-${turn < 0 ? "left" : turn}`} style={{ width: w || undefined, height: h || undefined, rotate: `${turn}deg` }} data-turn={turn}>
         <div className="heads-band" ref={band}>
           {step === "play" || step === "time" ? (
@@ -345,7 +319,14 @@ export function HeadsStage({
                 </button>
               )}
               <span className="heads-right">
-                {run >= 3 && (
+                {passes !== undefined && (
+                  <span className="heads-passes" role="img" aria-label={zh ? `还能跳过 ${passes} 次` : `${passes} passes left`}>
+                    {Array.from({ length: PASSES }, (_, n) => (
+                      <ArrowUp key={n} size={18} strokeWidth={3} aria-hidden="true" className={n < passes ? "" : "is-used"} />
+                    ))}
+                  </span>
+                )}
+                {run >= 3 && passes === undefined && (
                   <span className="heads-run" key={run}>
                     {zh ? `连对 ${run}` : `${run} in a row`}
                   </span>
@@ -381,6 +362,21 @@ export function HeadsStage({
           <>
             <button type="button" className="heads-zone heads-pass" ref={(el) => void (zones.current[0] = el)} aria-label={zh ? "跳过" : "Pass"} {...zone(false)} />
             <button type="button" className="heads-zone heads-ok" ref={(el) => void (zones.current[1] = el)} aria-label={zh ? "猜对" : "Got it"} {...zone(true)} />
+            {onFoul && (
+              <button type="button" className="heads-foul" onClick={foul}>
+                <Volume2 size={18} strokeWidth={2.6} aria-hidden="true" />
+                <span className="heads-foul-long">{zh ? "有人说话，作废" : "Someone talked: void"}</span>
+                <span className="heads-foul-short" aria-hidden="true">
+                  {zh ? "作废" : "Void"}
+                </span>
+                <Tick />
+              </button>
+            )}
+            {nope > 0 && (
+              <p className="heads-nope" role="status" key={nope}>
+                {zh ? "跳过用完了，得猜出来" : "No passes left. Guess it"}
+              </p>
+            )}
             {!feels && (
               <>
                 <span className="heads-hint is-pass" aria-hidden="true">

@@ -1,7 +1,7 @@
 // Where the 22 cities are, and how to draw the globe seen from above the North Pole (the map in the
 // middle of the round board, src/client/art/world.ts uses the same projection).
-import { subsolar } from "../globe/sun";
 import { COORDS } from "./coords";
+import { subsolar } from "./sun";
 import { WORLD_LAT_MIN } from "./world";
 
 export { COORDS };

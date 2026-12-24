@@ -1,5 +1,6 @@
-import { Bot, Play, RadioTower, Smartphone, Sparkles, Tv, UserPlus } from "lucide-react";
+import { Bot, Gavel, Play, RadioTower, Send, Smartphone, Sparkles, Tv, UserPlus } from "lucide-react";
 import { MemberMark } from "../account/MemberMark";
+import { HINTS } from "../games/hints";
 import { HOW } from "../games/how";
 import type { GameMeta } from "../games/registry";
 import { useReady } from "../games/ahead";
@@ -191,7 +192,7 @@ export function Modes({
           <Smartphone size={22} />
           <span>
             <strong>{tr(words.onePhone)}</strong>
-            <small>{g.solo ? tr(g.solo.hint) : tr(words.onePhoneHint)}</small>
+            <small>{tr(HINTS[g.id] ?? words.onePhoneHint)}</small>
           </span>
         </button>
       )}
@@ -205,15 +206,34 @@ export function Modes({
           </span>
         </button>
       )}
-      {/* 你画我猜 for one: 团子 does the guessing (party/draw/Solo.tsx) */}
+      {/* 你画我猜 for one: 团子 does the guessing (party/draw/Solo.tsx), or a friend who gets the drawing as a link (party/draw/friend) */}
       {g.id === "draw" && (
-        <button type="button" className="mode-btn" onClick={() => (primeAudio(), go({ kind: "game", id: "draw", c: "solo" }))}>
-          <Bot size={22} />
+        <div className="mode-pair">
+          <button type="button" className="mode-btn" onClick={() => (primeAudio(), go({ kind: "game", id: "draw", c: "solo" }))}>
+            <Bot size={22} />
+            <span>
+              <strong>
+                {zh ? "画给团子猜" : "For Dumpling"} {SOLO_FOR_MEMBERS && <MemberMark lang={lang} />}
+              </strong>
+              <small>{zh ? "一个人玩，它边看边猜" : "Play solo: it guesses as you draw"}</small>
+            </span>
+          </button>
+          <button type="button" className="mode-btn" onClick={() => (primeAudio(), go({ kind: "game", id: "draw", guess: true }))}>
+            <Send size={22} />
+            <span>
+              <strong>{zh ? "画给朋友猜" : "For a friend"}</strong>
+              <small>{zh ? "画一幅，发个链接过去" : "Draw one and send it as a link"}</small>
+            </span>
+          </button>
+        </div>
+      )}
+      {/* 一本正经 for one: three of them explain, you are the judge (party/straightface/SoloStraightFace.tsx) */}
+      {g.id === "straightface" && (
+        <button type="button" className="mode-btn" onClick={() => (primeAudio(), go({ kind: "game", id: "straightface", c: "solo" }))}>
+          <Gavel size={22} />
           <span>
-            <strong>
-              {zh ? "一个人：画给团子猜" : "Solo: draw for Dumpling"} {SOLO_FOR_MEMBERS && <MemberMark lang={lang} />}
-            </strong>
-            <small>{zh ? "六个词，每个 20 秒，它一边看一边猜" : "Six words, 20 seconds each. It guesses as you draw"}</small>
+            <strong>{zh ? "一个人：你当裁判" : "Solo: be the judge"}</strong>
+            <small>{zh ? "三个人都说知道，只有一个没瞎编。五个词，两分钟" : "Three swear they know. One really does. Five words, two minutes"}</small>
           </span>
         </button>
       )}

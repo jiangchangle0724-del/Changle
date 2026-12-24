@@ -22,9 +22,8 @@ import type { Day } from "../core/dates";
 import type { AccountKind, CsvLayout, ImportError, ParsedStatement, ReadResult } from "../core/model";
 import { readPdfStatement } from "../core/pdfstatement";
 import type { PdfPage } from "../core/pdftext";
-import { readStatementFile } from "../core/read";
+import { readStatementFile, textOf } from "../core/read";
 import { sniff } from "../core/sniff";
-import { decodeText } from "../core/text";
 import type { PdfError } from "../web/pdf";
 import { kindOfCsv } from "./whose";
 
@@ -35,7 +34,9 @@ export type Hints = { kind?: AccountKind; currency: string; today: Day; layout?:
 export type Table = { delimiter: CsvLayout["delimiter"]; width: number; names: string[] | null; rows: string[][] };
 
 /** Why a file was not read: the reader's reason, a PDF's, no PDF reader in this browser, or no readers' worker (src/web/readerload.ts). */
-export type Refusal = ImportError | PdfError | "no-pdf-reader" | "no-reader";
+export type Refusal = ImportError | PdfError | "no-pdf-reader" | "no-reader"
+  /** Of pictures (web/app/ui/pictures.ts): none of a payment app's bill, none with a payment whole on it, one that is no picture, nothing on this device that can read them. */
+  | "not-a-bill" | "no-payments" | "no-picture" | "no-picture-reader";
 
 export type Reading =
   /** Not read, for this reason. */
@@ -45,7 +46,7 @@ export type Reading =
   /** A table whose layout two readings fit: the person says which column is which (`layoutOf`). `text` is the file's, for reading it again. */
   | { is: "unclear"; text: string; table: Table }
   /** Read: one statement for each account in the file. A CSV file's comes with the layout it was read with, and its text, to be read again with an answer. */
-  | { is: "read"; from: "csv" | "ofx" | "pdf"; statements: ParsedStatement[]; layout?: CsvLayout; text?: string };
+  | { is: "read"; from: "csv" | "ofx" | "pdf" | "shots"; statements: ParsedStatement[]; layout?: CsvLayout; text?: string };
 
 const hinted = (hints: Hints) => ({ kind: hints.kind, currency: hints.currency, today: hints.today, ...(hints.layout ? { layout: hints.layout } : {}) });
 
@@ -62,14 +63,11 @@ export function readFile(bytes: Uint8Array, hints: Hints): Reading {
   const what = sniff(bytes);
   if (what.kind === "pdf") return { is: "pdf" };
   const read = readStatementFile(bytes, hinted(hints));
-  if (what.kind !== "text") return read.ok ? { is: "read", from: "ofx", statements: read.statements } : { is: "refused", why: read.error };
+  if (what.kind === "ofx") return read.ok ? { is: "read", from: "ofx", statements: read.statements } : { is: "refused", why: read.error };
   // (decoded again here, as the reader decoded it: the text is kept only in memory, to read the file again with an answer)
-  let text: string;
-  try {
-    text = decodeText(bytes);
-  } catch {
-    return { is: "refused", why: read.ok ? "malformed" : read.error };
-  }
+  const whole = textOf(bytes);
+  if (!whole.ok) return { is: "refused", why: read.ok ? "malformed" : read.error };
+  const { text } = whole;
   if (!hints.kind && read.ok) {
     const table = csvPreview(text) ?? undefined;
     const kinds = read.statements.map((statement) => kindOfCsv(statement, table, read.layout));

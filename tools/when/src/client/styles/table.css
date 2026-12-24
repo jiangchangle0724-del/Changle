@@ -425,6 +425,31 @@ html[data-set] body {
   width: min(100%, 420px);
   margin: 52px auto 0;
 }
+/* a call that is every week: the ticket is the top one of a pad, whose next two show under it */
+.ticket[data-weekly]::before,
+.ticket[data-weekly]::after {
+  content: "";
+  position: absolute;
+  inset: auto var(--space-3) -7px;
+  z-index: -1;
+  height: 64px;
+  border-radius: var(--r-sheet);
+  background: var(--cream);
+  box-shadow: var(--shadow-flat);
+  opacity: 0;
+  transform: translateY(-18px);
+  transition: transform var(--dur-emphasis) var(--ease-pop), opacity var(--dur-enter) var(--ease-out);
+}
+.ticket[data-weekly]::after {
+  inset: auto var(--space-6) -14px;
+  z-index: -2;
+  background: var(--cream-2);
+}
+.ticket[data-weekly="true"]::before,
+.ticket[data-weekly="true"]::after {
+  opacity: 1;
+  transform: none;
+}
 /* confetti flies out from here */
 .ticket-paper {
   position: absolute;
@@ -471,6 +496,18 @@ html[data-set] body {
   color: var(--gel);
   font-size: var(--text-sm);
   font-weight: 800;
+}
+.ticket-tag[data-changed] {
+  animation: pop var(--dur-emphasis) var(--ease-pop) backwards;
+}
+.ticket-tag svg {
+  margin: -2px 6px 0 -2px;
+  vertical-align: middle;
+}
+.ticket-tag i {
+  margin-inline: 0.35em;
+  font-style: normal;
+  opacity: 0.7;
 }
 .ticket-card h1 {
   margin-top: var(--space-2);
@@ -726,7 +763,6 @@ button.spot:active {
   font-size: var(--text-sm);
   font-weight: 700;
 }
-
 /* 几点开始, on the ticket: a time to tap when it suits you, with how many it suits */
 .starts {
   display: flex;
@@ -918,6 +954,27 @@ button.spot:active {
 .set-cal {
   display: flex;
   flex-direction: column;
+}
+.set-cal .set-hint {
+  margin-top: var(--space-3);
+}
+/* 每周都这个时间: the host's switch (`.auto` in event.css), under the two buttons whose work it changes */
+.auto.weekly {
+  background: color-mix(in oklab, var(--cream) 50%, transparent);
+  box-shadow: none;
+}
+.auto.weekly small {
+  color: var(--color-text);
+}
+.weekly svg {
+  flex: none;
+  transition: transform var(--dur-emphasis) var(--ease-pop);
+}
+.weekly[aria-checked="true"] svg {
+  transform: rotate(180deg);
+}
+.set-cal .weekly {
+  margin-top: 10px;
 }
 html[data-set] .set-page .link-btn {
   text-decoration-color: currentColor;

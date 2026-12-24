@@ -23,6 +23,7 @@ MoneyLens (心里有数) is a personal finance organizer at `money.changle.ca`, 
 | Beta allowlist and invitations (allowed account IDs, invite codes, who used them) | MoneyLens gate configuration / gate object | Platform AES-256 (unencrypted) | Operator | Until open registration, then deleted |
 | Raw statement files (CSV, OFX/QFX, PDF) | Browser memory during import only | In-memory only; never uploaded (`IMP-7`) | User only | Discarded when import ends |
 | App language choice (`moneylens.lang`) | Browser `localStorage` | Unencrypted on device; never sent to server | Anyone using that browser | Until browser site data is cleared |
+| Public exchange rates (`moneylens.rates`), for accounts in more than one currency; no figure of the person's | Browser `localStorage` | Unencrypted on device; asked of our server with a year and nothing else | Anyone using that browser | Until browser site data is cleared |
 | AI requests (opt-in only; cleaned description, debit/credit, category names) | Not active in first release (`D5` off) | TLS in transit; not stored by MoneyLens | Proxy (no body logs) and chosen provider if enabled | Provider's stated retention (re-checked at build time) |
 | Usage counters (users, imports, record counts, errors, AI calls/cost) | MoneyLens metrics | Platform AES-256 (aggregate only) | Operator | 13 months |
 | Network logs (IP address, URL, timestamp) | Cloudflare | Platform storage (`invocation_logs` off in `wrangler.jsonc`) | Cloudflare; operator (limited) | Cloudflare Free plan log retention **to confirm** |

@@ -14,7 +14,7 @@ import type { CustomerNote } from "../src/engine/customers";
 import type { Issue } from "../src/engine/issue";
 import { env } from "cloudflare:workers";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type MinePage, type GiftsPage, type Moved, type MyHome, type MyOfferDoc, type DeskPage, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type ShopGoods, type ShopPage, type HelpfulState, type InviteCard, type CustomersPage, type PublicQuestion, type QuestionsPage, type BulkMoved, type StepsPage, type HelpersPage, type PaymentsPage, type ReportPage } from "../src/api";
+import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type MinePage, type GiftsPage, type Moved, type MyHome, type MyOfferDoc, type DeskPage, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type WaitState, type ReviewsPage, type ShopGoods, type ShopPage, type HelpfulState, type InviteCard, type CustomersPage, type PublicQuestion, type QuestionsPage, type BulkMoved, type StepsPage, type HelpersPage, type PaymentsPage, type ReportPage } from "../src/api";
 import testShopAddress from "../migrations/0003_test_shop_address.sql";
 import agreementFile from "../migrations/0060_order_agreement.sql";
 import listedFile from "../migrations/0006_listed.sql";
@@ -27,6 +27,7 @@ import { vancouverDay, vancouverTime } from "../src/engine/time";
 import { networkOf, sha256 } from "../src/server/gate";
 import { sendSummaries } from "../src/server/notify";
 import { actPass, announceArrival, askReviews, askVisits, tellArrived, pushKeys, remindOpens, remindSlots, tellGifts, tellKeepers, tellShopKeepers } from "../src/server/push";
+import { tellBack } from "../src/server/stock";
 import { slotText, clockOf, momentText } from "../src/engine/slots";
 import { statements } from "../src/server/schema";
 import type { Notice } from "../src/server/mail";
@@ -3464,6 +3465,16 @@ describe("the pages", () => {
     }
   });
 
+  it("says in the page itself that one turns into the next (before its stylesheet has come), the one style its headers let in", async () => {
+    for (const path of ["/tuan/", "/tuan/my", "/tuan/sell"]) {
+      const { html, headers } = await open(path);
+      const styles = [...html.matchAll(/<style>([^<]*)<\/style>/g)].map((one) => one[1]);
+      expect(styles).toEqual(["@view-transition{navigation:auto}"]);
+      const hash = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(styles[0])))));
+      expect(/style-src ([^;]+)/.exec(headers.get("content-security-policy") ?? "")?.[1]).toBe(`'self' 'sha256-${hash}'`);
+    }
+  });
+
   it("holds the first frame of a page the phone says it has, and of no other (翻页不闪白, T107)", async () => {
     const at = await start();
     const held = (html: string) => [...html.matchAll(/<script type="module"[^>]*>/g)].map((one) => one[0].includes('blocking="render"'));
@@ -3488,6 +3499,23 @@ describe("the pages", () => {
     expect(held((await open("/tuan/my/orders", "GET", said)).html)).toEqual([false, false, false]);
     // an answer that isn't a page is left alone
     expect((await open("/tuan/api/home", "GET", said)).html).not.toContain("blocking");
+  });
+
+  it("lets a browser keep a page whole to go back to, on a phone that says it can take one, and never read it from its disk (T124)", async () => {
+    const at = await start();
+    for (const path of ["/tuan/", `/tuan/s/${at.slug}`, "/tuan/sell", "/tuan/my"]) {
+      for (const cookie of ["tuan-has=k", "seen=1; tuan-has=bAAAAAAAA.home~k~mAAAAAAAA.home"]) {
+        const { headers } = await open(path, "GET", cookie);
+        expect([path, headers.get("cache-control"), headers.get("vary")]).toEqual([path, "private, no-cache", "*"]);
+      }
+      for (const cookie of ["", "k", "tuan-has=bAAAAAAAA.home.k", "tuan-has=kk"]) {
+        const { headers } = await open(path, "GET", cookie);
+        expect([path, headers.get("cache-control"), headers.get("vary")]).toEqual([path, "no-store", null]);
+      }
+    }
+    // (what's asked for by a page is as it was, and so is a page that isn't there)
+    expect((await open("/tuan/api/home", "GET", "tuan-has=k")).headers.get("vary")).toBeNull();
+    expect((await open("/tuan/nothing/here", "GET", "tuan-has=k")).headers.get("cache-control")).toBe("no-store");
   });
 
   it("is one file for home, a group buy, an order and a shop: never kept, nothing foreign runs on it, no search engine lists any but home and a shop that's shown", async () => {
@@ -3548,6 +3576,23 @@ describe("the pages", () => {
     expect(hidden.html).not.toContain('rel="canonical"');
     expect(hidden.html).not.toContain("application/ld+json");
     expect(await map()).not.toContain(at.slug);
+  });
+
+  it("示例店 aren't for search engines, made up as they are, and a link to one says what it is", async () => {
+    const at = await start({}, true);
+    const { data: kept } = await post<{ id: string }>(`/my/shops/${at.slug}/store`, undefined, { session: SESSION.leader });
+    const saved = await post<MyOfferDoc>(`/my/offers/${kept.id}/doc`, { ...offerDoc(Date.now() + DAY), title: "米铺", open: true }, { session: SESSION.leader });
+    expect(said(saved)).toBe("ok");
+    const pages = [`/tuan/s/${at.slug}`, `/tuan/t/${kept.id}/${saved.data.items[0].id}`, `/tuan/t/${at.id}`];
+    for (const page of pages) {
+      const { headers, html } = await open(page);
+      expect([page, headers.get("x-robots-tag")]).toEqual([page, "noindex, nofollow"]);
+      expect(html).not.toContain("application/ld+json");
+      expect(titleOf(html)).toContain("（示例店 Example shop） · 温村好物 Van Finds");
+    }
+    const map = await (await worker.fetch(new Request("https://changle.ca/tuan/sitemap.xml"), env)).text();
+    expect(map).not.toContain(at.slug);
+    expect(map).not.toContain(kept.id);
   });
 
   it("开店: a page search engines may list, with its title, its line and a picture for a link sent on; on their list too", async () => {
@@ -4547,10 +4592,10 @@ describe("手机推送", () => {
     const { key } = (await get<PushKey>("/push")).data;
     expect(push.headers.authorization).toMatch(new RegExp(`^vapid t=[\\w-]+\\.[\\w-]+\\.[\\w-]+, k=${key}$`));
     // (卖出第一单: the shop's very first says so, and opens the merchant's home, where it's cheered)
-    expect(await mine.read(push)).toEqual({ t: "卖出第一单啦", b: `#${placed.data.order.seq}`, u: "/tuan/my", g: `order-${placed.data.order.code}`, a: [{ action: "confirm", title: "确认订单" }], k: expect.stringMatching(/^[\w-]+\.[\w-]+$/) });
+    expect(await mine.read(push)).toEqual({ t: "卖出第一单啦", b: `#${placed.data.order.seq}`, u: "/tuan/my", g: `order-${placed.data.order.code}`, w: 1, a: [{ action: "confirm", title: "确认订单" }], k: expect.stringMatching(/^[\w-]+\.[\w-]+$/) });
     const next = await place(at, [["五常大米", 1000]]);
     const [again] = to(await pushed(), mine.endpoint);
-    expect(await mine.read(again)).toEqual({ t: "新订单", b: `#${next.data.order.seq}`, u: `/tuan/my/t/${at.id}?order=${next.data.order.code}`, g: `order-${next.data.order.code}`, a: [{ action: "confirm", title: "确认订单" }], k: expect.stringMatching(/^[\w-]+\.[\w-]+$/) });
+    expect(await mine.read(again)).toEqual({ t: "新订单", b: `#${next.data.order.seq}`, u: `/tuan/my/t/${at.id}?order=${next.data.order.code}`, g: `order-${next.data.order.code}`, w: 1, a: [{ action: "confirm", title: "确认订单" }], k: expect.stringMatching(/^[\w-]+\.[\w-]+$/) });
     // off: nothing more
     expect((await post<PushState>("/my/push", { do: "off", sub: mine.sub }, { session: SESSION.leader })).data).toEqual({ on: false });
     await place(at, [["五常大米", 1000]]);
@@ -4699,6 +4744,71 @@ describe("手机推送", () => {
     await set("UPDATE offers SET status = 'draft' WHERE id = ?", at.id);
     await tellKeepers(env, Date.now());
     expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM push_subs WHERE kind = 'good' AND endpoint = ?").bind(keeper.endpoint).first<{ n: number }>())?.n).toBe(0);
+  });
+
+  it("到货告诉我 (T126): phones that asked of a sold-out good hear it's back, the first to ask first, as many as there are to have; once, and not twice where the phone keeps it too", async () => {
+    const at = await start();
+    const rice = at.item("五常大米");
+    const phones = await Promise.all(["wait-1", "wait-2", "wait-3"].map(phone));
+    const ask = (sub?: unknown) => post<WaitState>(`/offers/${at.id}/goods/${rice}/wait`, { do: "on", lang: "zh", ...(sub ? { sub } : {}) });
+    const set = (sql: string, ...values: unknown[]) => env.DB.prepare(sql).bind(...values).run();
+    const waiting = async () => (await env.DB.prepare("SELECT COUNT(*) AS n FROM waits WHERE item_id = ?").bind(rice).first<{ n: number }>())?.n;
+    // it can be had: nothing to wait for
+    expect((await ask(phones[0].sub)).data).toEqual({ on: false, here: true });
+    await set("UPDATE items SET stock = sold WHERE id = ?", rice);
+    // the second keeps it too (收藏提醒), and saw it sold out
+    expect(said(await post("/goods/push", { do: "on", sub: phones[1].sub, lang: "zh", goods: [{ offerId: at.id, itemId: rice }] }))).toBe("ok");
+    const tokens = [];
+    for (const [n, one] of phones.entries()) {
+      // (the first is noted before its phone has said that it may be told, as the page does; then it's told where)
+      const got = (await ask(n ? one.sub : undefined)).data;
+      expect(got).toEqual({ on: true, token: expect.stringMatching(/^[0-9a-z]{24}$/) });
+      if (!n) expect((await post<WaitState>(`/offers/${at.id}/goods/${rice}/wait`, { do: "on", token: got.token, sub: one.sub, lang: "zh" })).data).toEqual({ on: true, token: got.token });
+      tokens.push(got.token!);
+      await set("UPDATE waits SET created_at = ? WHERE token = ?", Date.now() - (10 - n) * 60_000, got.token);
+    }
+    // (asked again: the same phone, once; and one that can't be told counts)
+    tokens[2] = (await ask(phones[2].sub)).data.token!;
+    expect((await ask()).data.on).toBe(true);
+    expect(await waiting()).toBe(4);
+    expect(said(await ask({ endpoint: "https://elsewhere.example/x", keys: { p256dh: "a", auth: "b" } }))).toBe("400 bad");
+    await pushed();
+    const look = async (most = 10) => {
+      const told = await tellBack(env, Date.now(), most, undefined);
+      const all = await pushed();
+      const read = await Promise.all(phones.map((one) => Promise.all(to(all, one.endpoint).map(one.read))));
+      expect(read.flat()).toHaveLength(told);
+      return read.map((messages) => messages.map((one) => `${one.t} | ${one.b} | ${one.u}`));
+    };
+    expect(await look()).toEqual([[], [], []]);
+    // two of it are back: the first two hear, and the one that can't be told waits no more
+    const word = `你等的商品到货了 | 五常大米 10kg · $38.00 · 大米团（测试） | /tuan/t/${at.id}/${rice}`;
+    await set("UPDATE items SET stock = sold + 2000 WHERE id = ?", rice);
+    expect(await look()).toEqual([[word], [word], []]);
+    expect(await waiting()).toBe(1);
+    const check = async (token: string) => (await post<WaitState>(`/offers/${at.id}/goods/${rice}/wait`, { do: "check", token })).data;
+    expect([await check(tokens[0]), await check(tokens[2])]).toEqual([{ on: false }, { on: true }]);
+    // (the second isn't told again by 收藏提醒 that it's back)
+    await tellKeepers(env, Date.now());
+    expect(to(await pushed(), phones[1].endpoint)).toHaveLength(0);
+    // still some: the third hears at the next look, and nobody after
+    expect(await look()).toEqual([[], [], [word]]);
+    expect(await look()).toEqual([[], [], []]);
+    expect(await waiting()).toBe(0);
+    // taken back: not told
+    await set("UPDATE items SET stock = sold WHERE id = ?", rice);
+    const { token } = (await ask(phones[0].sub)).data;
+    expect((await post<WaitState>(`/offers/${at.id}/goods/${rice}/wait`, { do: "off", token })).data).toEqual({ on: false });
+    await set("UPDATE items SET stock = NULL WHERE id = ?", rice);
+    expect(await look()).toEqual([[], [], []]);
+    // a list that takes no orders has nothing to wait for, nor a good there isn't
+    await set("UPDATE items SET stock = sold WHERE id = ?", rice);
+    await set("UPDATE offers SET status = 'closed' WHERE id = ?", at.id);
+    expect(said(await ask(phones[0].sub))).toBe("409 closed");
+    expect(said(await post(`/offers/${at.id}/goods/nosuchgood/wait`, { do: "on" }))).toBe("404 notfound");
+    expect(said(await post(`/offers/${at.id}/goods/${rice}/wait`, { do: "check", token: "x" }))).toBe("400 bad");
+    // (where to be told, for one that waits no more)
+    expect((await post<WaitState>(`/offers/${at.id}/goods/${rice}/wait`, { do: "on", token: tokens[0], sub: phones[0].sub })).data.on).toBe(false);
   });
 
   it("预约提醒: within the hour before the time booked, the phones that asked of an order are told once; not one booked late, cancelled or handed over", async () => {

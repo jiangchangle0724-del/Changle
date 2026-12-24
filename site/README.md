@@ -24,6 +24,11 @@
 | 猜歌名 Name That Tune | 手机放旋律，或者当抢答器 | 2+ |
 | 神回复 Punchline | 两人对决，大家投票，手机上整场演出 | 3+（超过 8 人的当观众） |
 | 你画我猜 Draw & Guess | 在手机上画 | 2+ |
+| 接头暗号 Passphrase | 25 张词卡后面藏着红蓝两队的特工，队长只说一个词加一个数字，先找齐的赢，别撞上刺客；2 到 3 人合作 | 2–12 |
+| 端稳了 Don't Spill | 每人的手机是一碗汤，端平别洒，音乐快了去碰别人的手，最后一碗赢；一部手机就传碗 | 2–10 |
+| 接得上 Say Next | 两队中间一根引线：接上一个，拍给对面，越接越快；成语接龙、叠词、首字母造句，英文另有三种；一部手机或每人一部 | 2–12 |
+| 顶住了 Top It Off | 手机是一杯水，平放额头不许扶，站起来走到终点倒进自己队的桶，桶更满的队赢；一部手机接力，或者两队同时走；一个人破纪录 | 1–10 |
+| 憋住别笑 Don't Crack | 两个人对着手机坐好，其他人照提示逗，谁先笑谁输，前置摄像头当裁判，画面不出手机；一对全场；或者每人的手机看自己的脸 | 2–10 |
 | 一本正经 In All Seriousness | 一个冷门词，每人一本词典，只有老实人那本印了释义，其他人现编，裁判找老实人。400 张卡、21 个词包，中文局 11 个、英文局 6 个、都能玩 4 个，开局按桌上的语言选好；词典、讲台和团子是自己画的 3D。一部手机传着玩，或者联机每人一部、电视当大屏 | 3 到 9 |
 | 最后一张 Last Card | 没有单机，只能每人用自己的手机：每人 7 张，跟颜色、数字或符号出牌，有跳过、反转、+2、变色、+4，剩一张要喊「最后一张！」，先出完的赢。还没上首页：手机打开 `changle.ca/g/last-card/play` 开一桌 | 2 到 10 |
 
@@ -50,6 +55,7 @@
 - `src/data/truthDare.ts` 真心话 / 大冒险题目
 - `src/data/undercover.ts` 卧底词组
 - `src/data/drawGuess.ts` 你画我猜词库
+- `src/data/passphrase.ts` 接头暗号的词（日常和温哥华两包，中英文各写各的，另有一张同义对照给混合局用；`tests/passphrase.test.ts` 查数量、重复和长短）
 - `src/data/king.ts` 国王的圣旨（150 道，三档尺度；画面、3D 大殿和声音在 `src/party/king/`）
 - `src/data/drama.ts` 戏精大赏的剧本、秘密任务、对决台词和惩罚，以及玩家剧本留空时随机发的小秘密和反转（图片在 `public/drama/`；玩家投稿的剧本在服务器上，不在这里）。联机的手机和大屏不带剧本库（服务器发牌）：画面只从 `dramaKit.ts`、`dramaReadingKinds.ts`、`dramaClassicSets.ts` 拿种类、演法、情绪这些小东西。演技 PK 的每个演法（`dramaKit.ts` 的 `PK_STYLES`）带三样：`how` 怎么演（小学生能看懂的话）、`demo` 把「外面下雨了」用这个演法说一遍、`see` 视频搜索词（中文搜 B 站，英文搜 YouTube，换平台改 `pkSeeUrl`）。中文和英文是分开写的，不是互相翻译：中文用中文观众熟的东西（琼瑶剧、宫斗剧、电视购物），英文用英语观众熟的（肥皂剧、白雪公主的皇后、电视广告）；同一个演法两边的名字意思要对得上，因为一桌人可能有人看中文、有人看英文
 - `src/data/prompts.ts` 我从来没有 / 谁最有可能
@@ -84,22 +90,14 @@ Resend，收下每封信），再在 `worker/.dev.vars` 里写 `DEV_MAIL_URL=htt
 戏精大赏的现编一出本地不连 Anthropic：在 `worker/.dev.vars` 里写 `DEV_FAKE_SCENE=1` 和随便一个 `ANTHROPIC_API_KEY=local`，
 它就照真的速度交一个内置剧本。
 打碟的 Lyria 本地不连 Google：先跑 `node scripts/fake_lyria.mjs`（一个假的 Lyria），再在 `worker/.dev.vars` 里写
-`DEV_LYRIA_URL=ws://127.0.0.1:8790` 和 `DEV_LYRIA_ANYONE=1`（任何桌子都能试），整条链路用
-`python3 scripts/dj_lyria_check.py` 检查。
-打碟手机上的播放键（上一曲、暂停、播放、切歌、快退快进 30 秒）和手机页面的顺序用 `python3 scripts/dj_player_check.py` 检查：
-它要试音版 DJ 放两个碟，所以 `worker/.dev.vars` 里 `DEV_LYRIA_ANYONE` 要关掉（不写，或写 0）。
-点歌放 YouTube 整首用 `python3 scripts/dj_youtube_check.py` 检查，主人从手机传歌到电视用
-`python3 scripts/dj_mine_check.py` 检查，主人自己的歌放一晚用 `python3 scripts/dj_local_check.py` 检查，
-❄️、读场、语音报幕、10 分钟一首和今晚回顾用 `python3 scripts/dj_floor_check.py` 检查，
-电视的布局和左边跳舞的女生用 `python3 scripts/dj_dancer_check.py` 检查，舞池的 3D 小机器人用
-`python3 scripts/dj_floor3d_check.py` 检查，公用手机当音箱用 `python3 scripts/dj_shared_check.py` 检查，同样都要关掉它。
+`DEV_LYRIA_URL=ws://127.0.0.1:8790` 和 `DEV_LYRIA_ANYONE=1`（任何桌子都能试）；跑别的打碟检查时把它关掉（不写，或写 0）。
+打碟的检查：电视的布局和左边跳舞的女生用 `python3 scripts/dj_dancer_check.py`，手机传歌和视频用 `python3 scripts/dj_film_check.py`，
+电视断网、刷新、开第二块屏用 `python3 scripts/dj_rough_check.py`，一整晚内存涨不涨用 `python3 scripts/dj_long_check.py`。
 新页面走完一整晚用 `python3 scripts/dj_party_check.py` 检查；跨年和春节的零点倒数用 `python3 scripts/dj_midnight_check.py`
 检查，服务器要加 `--var DEV_ANY_DAY:1` 启动（哪天都能过零点，只有本地认）。
 点歌页的歌（`src/data/djSongs.ts`）用 `npx tsx scripts/dj_songs/make.ts` 从 `scripts/dj_songs/wanted.txt` 做出来：加一行歌名再跑一遍，它去 YouTube 找视频，也会说哪首的视频没了（一个月跑一次）。在加拿大放不了的、不像一首歌那么长的（混进过十小时的合集）也会说。
-弹幕用 `python3 scripts/dj_danmu_check.py` 检查，音效板（先选分类再点音效）用 `python3 scripts/dj_sfx_check.py` 检查。
 音效的文件（`public/media/sfx/`）和清单（`src/shared/dj/sfx.ts`）从 Steve 的音效文件夹做出来：
 `python3 scripts/sfx_make.py <音效文件夹>`（要 ffmpeg 和 numpy；哪个文件是哪个音效、叫什么、在哪一类写在 `scripts/sfx_catalog.py`）。
-（11 月 12 日起手机上没有唱盘、混音台、推子、蓄力和 Drop 了，原来检查它们的三个脚本也一起拿掉了。）
 
 到此一游和 随便 各自是独立的 Worker（本仓库的 `games/been-there` 和 `tools/suibian`）。本地要连着试，在它们的文件夹里分别跑 `npx wrangler dev --port 8799` 和 `npx wrangler dev --port 8798`，网站的 `/trip` 和 `/eat` 会代理过去（`vite.config.ts`）。
 
@@ -126,6 +124,8 @@ npx tsx tests/split-sync.test.ts    # 两清在手机上怎么同步：没信号
 npx tsx tests/toy.test.ts           # 公仔：零件齐、每个动作手不穿头和身体、存的样子查得住
 npx tsx tests/nights.test.ts        # 最近的局：按晚分组
 npx tsx tests/split-phone.test.ts   # 两清在手机上碰浏览器的那几处（存储、网络、实时连接都是假的）：存得住、两个标签页不互相覆盖、只认服务器自己的回答、断了的连接查得出来、点开邀请就进账本、主人钥匙只在该在的请求里
+npx tsx tests/split-late.test.ts    # 两清过几天没转加利息：哪天开始、每天多少（按温哥华的日子，全部手机和服务器一样）、永远不超过一年 35%、付了以后记下多少、怎么说，一千个随机账本开了它谁欠谁一分不变
+npx tsx tests/split-carry.test.ts   # 两清上一本没转的带到下一本：两千对随机的账本，两本加起来每个人该收该给的一分不差，退回去和原来一样，两部手机同时带只算一次
 npx tsx tests/mail.test.ts          # 房间服务器代别的 Worker 发信的入口（worker/notice.ts）：放行什么、拒绝什么、信长什么样
 npx tsx --import ./tests/support/cloudflare.mjs tests/tool-door.test.ts  # 有自己网址的工具问 Claude、计数的入口（worker/tool.ts）：谁能问、别的域名上的工具用的通行条、每月上限、写坏了只算钱不算次数、什么能计数
 npx tsx tests/jian.test.ts          # 见山在主站的那一页（/tools/jian）：带着交接码只回见山自己的网址
@@ -134,7 +134,8 @@ npx tsx scripts/euchre_lab.ts       # 尤克牌电脑玩家的试验台：stats 
 npx tsx scripts/budget.ts           # 构建以后：首页第一次要下载多少（gzip），超过预算 CI 不让合并
 npx tsx scripts/split_check.ts      # 两清（npm run dev 在跑，旁边 tools/split 里再开 npm run dev -- --var ALLOW_TEST_SETTINGS:1）：每一屏拍图、axe、不超宽、按得到；记一笔在真手机的高度上放得下；后退键、两个标签页、动效；断网再连上、两部手机、没存上的那一笔；发邀请、点开、选自己是哪一位；锁账本、换邀请链接；从约时间的票上过来算账（table）；用别的货币记一笔、改汇率、没有汇率可查（walk、fits、behave 一次跑一种；ONLY=zh-320x568 只走一种大小）
 python3 scripts/webkit.py <地址> <图.png> [390x844] [zh|en] # 用 Safari 的引擎（WebKit）开一页拍下来，在脚本里还能点、打字、一帧一帧拍：只有 Safari 会画错的地方在这里就看得到，不用等苹果的机器。先用 apt-get 装两个包，命令在文件开头
-python3 scripts/film.py wish.mp4 http://127.0.0.1:5173 # 把一页拍成顺滑的竖屏视频（1080×1920，一秒 30 张，没有声音），发小红书、抖音用：页面的时间一张一张往前走，这台电脑画得再慢也不卡，3D 也一样。例子是许愿罐的 15 秒；拍别的页写一段「第几秒点哪里」就行，画面里不放编的票数、名字和消息
+python3 scripts/film.py wish.mp4 http://127.0.0.1:5173 # 把一页拍成顺滑的竖屏视频（1080×1920，一秒 30 张），发小红书、抖音用：页面的时间一张一张往前走，这台电脑画得再慢也不卡，3D 也一样。例子是许愿罐的 15 秒；拍别的页写一段「第几秒点哪里、手指怎么划、上面写什么字」就行，画面里不放编的票数和消息。`sound=True` 带上页面自己的声音（灯光要跟着音乐动的页用下面的 tape.py）；FILM_DRAFT=6 先出一条快的看看
+python3 scripts/film_truth.py xmas truth.mp4 # 真心话大冒险过节的 28 秒，带声音；cover.png 是封面（1242×1656）。xmas 圣诞、nye 跨年、cny 过年
 python3 scripts/tune_film/takes.py       # 要带上页面自己的声音，用 tune_film/tape.py（猜歌名那 18 秒就是它拍的，README 在同一个文件夹）
 python3 scripts/routes_check.py     # 浏览器里点一遍：游戏卡、后退键、旧链接、/settings、/login
 python3 scripts/dare_timer_check.py # 大冒险和国王命令的倒计时：开始、暂停、继续、时间到、重来
@@ -158,7 +159,7 @@ python3 scripts/drama_check.py      # 戏精大赏：每种玩法、整桌带电
 python3 scripts/drama_finale_check.py # 戏精大赏的谢幕：颁奖、合影、片尾字幕、战报（可加 en）；单机的是 drama_solo_finale_check.py
 python3 scripts/drama_toss_check.py # 戏精大赏台下扔玫瑰番茄；旁白和灯光是 drama_lights_check.py，录像回放是 drama_replay_check.py
 python3 scripts/tune_quiz_check.py  # 猜歌名选择题连玩 20 首（单机和联机），看报错和内存
-python3 scripts/dj_check.py         # 打碟：音箱在 WebKit（Safari 的内核）和 Chromium 里出声，一桌手机按 🔥
+python3 scripts/dj_party_check.py   # 打碟：一台电视三部手机走完一整晚（可加 en、webkit、--axe）
 ```
 
 ## 视觉回归与无障碍（ui-C6）

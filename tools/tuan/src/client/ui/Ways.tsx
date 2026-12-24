@@ -99,7 +99,11 @@ export function usePickup() {
     setFilter(next);
   }
   useEffect(() => {
-    const refresh = () => setFilter(pickupHere());
+    // (chosen on another page meanwhile; the same choice is the same one, and nothing is asked for again)
+    const refresh = () => setFilter((was) => {
+      const now = pickupHere();
+      return was.day === now.day && was.area === now.area && was.method === now.method ? was : now;
+    });
     window.addEventListener("pageshow", refresh);
     window.addEventListener("storage", refresh);
     return () => {

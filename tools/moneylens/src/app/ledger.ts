@@ -24,12 +24,12 @@ import { tidy } from "../core/text";
 import { findDuplicates } from "../core/dedupe";
 import { isDay as isCalendarDay, type Day } from "../core/dates";
 import { isId, newId } from "../core/ids";
-import type { Account, AccountKind, CsvLayout, ImportRecord, ParsedLine, ParsedStatement, Txn } from "../core/model";
+import { WALLETS, type Wallet, type Account, type AccountKind, type CsvLayout, type ImportRecord, type ParsedLine, type ParsedStatement, type Txn } from "../core/model";
 import { isMinor } from "../core/money";
 import { reconcile, type Reconciliation } from "../core/reconcile";
 import { entryOf, type Json, type Value } from "../vault/records";
 import type { Store } from "../vault/sync";
-import { onceFor } from "./once";
+import { onceFor, turnAll } from "./once";
 import { reciprocal } from "./relationships";
 import { DICTIONARY } from "./dictionary";
 import type { Changed } from "./transactions";
@@ -56,13 +56,15 @@ const listed = <T>(store: Store, what: string, make: () => T[]): T[] => [...once
 
 // A malformed optional field must not hide the account and all its lines, or enter a settings export.
 export const accounts = (store: Store): Account[] => listed(store, "accounts", () => read<Account>(store, "account", isAccount).map((account) => {
-  const { balance, excluded } = account;
+  const { balance, excluded, wallet } = account;
   const validBalance = balance === undefined || (isMinor(balance?.amount) && isCalendarDay(balance?.on));
   const validExclusion = excluded === undefined || typeof excluded === "boolean";
-  if (validBalance && validExclusion) return account;
+  const validWallet = wallet === undefined || WALLETS.includes(wallet);
+  if (validBalance && validExclusion && validWallet) return account;
   const checked = { ...account };
   if (!validBalance) delete checked.balance;
   if (!validExclusion) delete checked.excluded;
+  if (!validWallet) delete checked.wallet;
   return checked;
 }));
 
@@ -131,6 +133,16 @@ export function sameAccounts(store: Store): Account[][] {
   return out.sort((a, b) => order(a[0]!, b[0]!));
 }
 
+type Funds = (store: Store) => ReadonlyMap<string, Wallet>;
+let funds: Funds | null = null;
+/** How to know the lines that only put money into a payment app: funds.ts, brought in for a book with an app's bill in it (web/app/ui/room.ts). True when it was not known before. */
+export function goByFunds(find: Funds): boolean {
+  if (find === funds) return false;
+  funds = find;
+  turnAll();
+  return true;
+}
+
 /** What classification goes by: the built-in categories and the person's own, their rules and their aliases. */
 export function bookOf(store: Store): Book {
   return onceFor(store, "book", () => ({
@@ -146,6 +158,8 @@ export function bookOf(store: Store): Book {
       return typeof account === "string" ? account : undefined;
     },
     cards: new Set(accounts(store).filter((a) => a.kind === "credit").map((a) => a.id)),
+    cash: accounts(store).some((a) => a.wallet === "cash" && !a.closed),
+    funds: (id) => funds?.(store).get(id),
   }));
 }
 
@@ -168,6 +182,11 @@ export type Preview = {
   reconciliation: Reconciliation;
   rows: Row[];
   counts: { fresh: number; exact: number; likely: number };
+  /**
+   * Lines the account holds and nothing files, that this file says the kind of merchant of (trade.ts) and an earlier
+   * reading of it did not: saving it fills that in, and files them under `category`.
+   */
+  fills: { id: string; trade: string; category: string }[];
 };
 
 /**
@@ -176,7 +195,8 @@ export type Preview = {
  */
 export function preview(store: Store, statement: ParsedStatement, into?: string): Preview {
   const all = accounts(store);
-  const candidates = all.filter((a) => !a.closed && a.currency === statement.account.currency && (!statement.account.kind || a.kind === statement.account.kind));
+  // (a bank's statement is never cash's or a payment app's, nor one app's the other's)
+  const candidates = all.filter((a) => !a.closed && a.wallet === statement.account.wallet && a.currency === statement.account.currency && (!statement.account.kind || a.kind === statement.account.kind));
   const named = statement.account.last4 ? candidates.filter((a) => a.last4 === statement.account.last4) : [];
   const account = into !== undefined ? (all.find((a) => a.id === into) ?? null) : named.length === 1 ? named[0]! : null;
   const held = account ? txns(store, account.id) : [];
@@ -190,8 +210,15 @@ export function preview(store: Store, statement: ParsedStatement, into?: string)
   const book = bookOf(store);
   const rows = statement.lines.map((line, index): Row => {
     // (for an account not kept yet, the file's own kind says whether it is a card: a payment it thanks for is told in the preview already)
-    const classified = classify({ account: account?.id ?? "", amount: line.amount, description: line.description, ...(line.memo ? { memo: line.memo } : {}), ...(account ? {} : { card: statement.account.kind === "credit" }) }, book);
+    const classified = classify({ account: account?.id ?? "", amount: line.amount, description: line.description, ...(line.memo ? { memo: line.memo } : {}), ...(line.trade ? { trade: line.trade } : {}), ...(account ? {} : { card: statement.account.kind === "credit" }) }, book);
     return { line, status: "fresh", classified, ...status.get(index) };
+  });
+  const byId = new Map(held.map((t) => [t.id, t]));
+  const fills = rows.flatMap(({ status: is, held: id, line: { trade } }) => {
+    const t = is === "exact" && trade ? byId.get(id!) : undefined;
+    if (!t || t.trade || t.splits?.length || classify(t, book).category !== null) return [];
+    const { category } = classify({ ...t, trade: trade! }, book);
+    return category ? [{ id: t.id, trade: trade!, category }] : [];
   });
   // The balances to check the lines against (ACC-2) are the file's own. Many files state only the balance at the end.
   // Then, if this file carries on from the account's last import (every line up to that import's last day is one the
@@ -213,6 +240,7 @@ export function preview(store: Store, statement: ParsedStatement, into?: string)
     reconciliation,
     rows,
     counts: { fresh: found.fresh.length, exact: found.exact.length, likely: found.likely.length },
+    fills,
   };
 }
 
@@ -221,18 +249,25 @@ export type Choice = {
   account: string | { name: string; kind: AccountKind };
   /** Lines the check was unsure about (`likely`) that the person says are new, by their place in `rows`. */
   alsoNew?: readonly number[];
+  /** Lines the person leaves out, by their place in `rows`: read off a picture (shots.ts), and no payment of theirs. */
+  without?: readonly number[];
   /** The layout a CSV file was read with, to keep with the account for the next file (anycsv.ts). */
   layout?: CsvLayout;
 };
 
 export type Saved =
-  | { ok: true; account: string; importId: string; added: number; skipped: number }
+  /** `filled`: how many lines held already were filed by what this file says of their merchants. An import that only did that is none. */
+  | { ok: true; account: string; importId?: string; added: number; skipped: number; filled: number }
   /**
    * `another-account`: the preview was made for another account than the one chosen; make it again.
    * `nothing-new`: the account holds every line of the file already. `too-big`: something in the
    * file is larger than a record may be. Nothing was saved.
    */
   | { ok: false; why: "another-account" | "changed-account" | "wrong-account" | "nothing-new" | "too-big" };
+
+/** Whether saving a preview saves its line at `index`. */
+export const takes = (shown: Preview, index: number, { alsoNew = [], without: left = [] }: Pick<Choice, "alsoNew" | "without">): boolean =>
+  !left.includes(index) && (shown.rows[index]!.status === "fresh" || (shown.rows[index]!.status === "likely" && alsoNew.includes(index)));
 
 const without = <T extends object>(x: T): Value => Object.fromEntries(Object.entries(x).filter(([, v]) => v !== undefined)) as Value;
 
@@ -250,12 +285,15 @@ export function save(store: Store, shown: Preview, choice: Choice, now: Date = n
   } else {
     // a new account has nothing in it: a preview made for an existing one would have marked lines as held
     if (shown.account) return { ok: false, why: "another-account" };
-    account = { id: newId(), kind: choice.account.kind, currency: statement.account.currency, name: choice.account.name, ...(statement.institution ? { institution: statement.institution } : {}), ...(statement.account.last4 ? { last4: statement.account.last4 } : {}) };
+    account = { id: newId(), kind: choice.account.kind, currency: statement.account.currency, name: choice.account.name, ...(statement.institution ? { institution: statement.institution } : {}), ...(statement.account.last4 ? { last4: statement.account.last4 } : {}), ...(statement.account.wallet ? { wallet: statement.account.wallet } : {}) };
     records.push({ kind: "account", group: BOOK, value: without({ ...account, layout: choice.layout as Json | undefined }) });
   }
-  const also = new Set(choice.alsoNew ?? []);
-  const taken = shown.rows.filter((row, index) => row.status === "fresh" || (row.status === "likely" && also.has(index)));
-  if (!taken.length) return { ok: false, why: "nothing-new" };
+  const taken = shown.rows.filter((_, index) => takes(shown, index, choice));
+  const fill = (): number => shown.fills.filter(({ id, trade }) => store.change(id, { trade }).ok).length;
+  if (!taken.length) {
+    const filled = fill();
+    return filled ? { ok: true, account: account.id, added: 0, skipped: shown.rows.length, filled } : { ok: false, why: "nothing-new" };
+  }
   const importId = newId();
   for (const { line } of taken) {
     const { balance: _balance, ...kept } = line;
@@ -297,8 +335,9 @@ export function save(store: Store, shown: Preview, choice: Choice, now: Date = n
     added.push(r.value.id);
   }
   if (typeof choice.account === "string" && choice.layout) store.change(account.id, { layout: choice.layout as Json });
+  const filled = fill();
   pairSavedMoves(store);
-  return { ok: true, account: account.id, importId, added: taken.length, skipped: shown.rows.length - taken.length };
+  return { ok: true, account: account.id, importId, added: taken.length, skipped: shown.rows.length - taken.length, filled };
 }
 
 /** Only after the whole import succeeded. A record at the size limit can refuse a link:

@@ -124,7 +124,8 @@ test("someone books a table for tomorrow, the hall moves it when they call, and 
   await other.goto(`/tuan/s/${slug}/book`);
   await other.locator(".book-kind", { hasText: "斯诺克" }).click();
   await other.locator(".slot-day", { hasText: "明天" }).click();
-  await expect(other.getByRole("button", { name: "20:00 满", exact: true })).toBeDisabled();
+  // (tapped, a full one is only to be waited for: tests/e2e/seats.spec.ts)
+  await expect(other.getByRole("button", { name: "20:00 满", exact: true })).toHaveAttribute("data-full", "");
   await expect(other.getByRole("button", { name: "21:00 剩 1", exact: true })).toBeEnabled();
 
   // the hall: their code scanned opens the booking, whatever its day
@@ -323,7 +324,7 @@ test("every page of it fits the narrowest phone, in both languages", async ({ br
     await fits(buyer, where("the shop's page"));
     await buyer.goto(`/tuan/s/${slug}/book`);
     await buyer.locator(".slot-day").nth(1).click();
-    await buyer.locator(".book-slot:not([disabled])").nth(5).click();
+    await buyer.locator(".book-slot:not([data-full])").nth(5).click();
     await buyer.fill('input[name="name"]', "Alexandria Papadopoulos");
     await buyer.fill('input[name="phone"]', lang === "zh-CN" ? "604 555 0161" : "604 555 0162");
     await fits(buyer, where("booking"));

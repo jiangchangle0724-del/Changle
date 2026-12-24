@@ -1,14 +1,16 @@
 /**
  * 最佳称号's host (src/party/superlatives/lines.ts): each line's recording is found by its words, so a word
  * changed here or in the script that records them (scripts/superlatives_voices.ts) is a line nobody hears.
- * A title without a recording is fine (it just isn't read out); the lines between the titles all have one.
+ * A title without a recording is fine when unread.ts says so (an 18+ one is bleeped, another left to the table);
+ * the lines between the titles all have one.
  * Run from site/: npx tsx tests/superlatives-host.test.ts
  */
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { TITLES } from "../src/data/superlatives";
-import { HOST, leadIn, nameOf, type Tongue } from "../src/party/superlatives/lines";
+import { HOST, leadIn, nameOf, saidHow, type Tongue } from "../src/party/superlatives/lines";
+import { UNREAD } from "../src/party/superlatives/unread";
 
 const at = (lang: Tongue, file = "") => join("public/sounds/superlatives", lang, file);
 
@@ -31,8 +33,17 @@ for (const lang of ["zh", "en"] as const) {
   const heavy = files.filter((f) => statSync(at(lang, f)).size > 45_000);
   assert.deepEqual(heavy, [], `${lang}: every line is quick to fetch`);
 
-  const silent = lines.filter((line) => !files.includes(`${nameOf(line)}.mp3`));
-  console.log(`ok   ${lang}: ${files.length} lines recorded${silent.length ? `, ${silent.length} titles aren't read out: ${silent.join(" / ")}` : ", every title among them"}`);
+  const silent = TITLES.filter((t) => !files.includes(`${nameOf(t[lang])}.mp3`));
+  assert.deepEqual([...UNREAD[lang]].sort(), silent.map((t) => nameOf(t[lang])).sort(), `${lang}: unread.ts names the titles without a recording, and no other (npx tsx scripts/superlatives_voices.ts --unread writes it)`);
+  const bleeped = silent.filter((t) => saidHow(t, lang) === "bleep");
+  const lostToo = silent.filter((t) => !bleeped.includes(t)).map((t) => t[lang]);
+  console.log(`ok   ${lang}: ${files.length} lines recorded, ${bleeped.length} of the 18+ titles bleeped${lostToo.length ? `; not read out: ${lostToo.join(" / ")}` : ""}`);
+}
+
+// what the host does with each title: reads it out, or is bleeped (18+, no recording); the table's own are left to the table
+for (const lang of ["zh", "en"] as const) {
+  for (const t of TITLES) assert.equal(saidHow(t, lang) === "read", existsSync(at(lang, `${nameOf(t[lang])}.mp3`)), `${t.zh} (${lang}): read out if it is recorded`);
+  assert.equal(saidHow({ zh: "今晚最会点歌", en: "今晚最会点歌" }, lang), null, "the table's own title is theirs to read");
 }
 
 const at5 = (round: number, o: { year?: boolean; again?: boolean } = {}) => leadIn({ round, total: 5, year: !!o.year, again: !!o.again });

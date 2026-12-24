@@ -407,8 +407,11 @@ export class Stage {
     }
   }
 
-  /** 影子（src/host/shadow.ts）：自己最快的那一次这会儿的样子，每帧给；没有是 null。 */
-  ghost: { p: PlayerView; name: string; look: Look } | null = null;
+  /**
+   * 影子（src/host/shadow.ts）：自己最快的那一次这会儿的样子，每帧给；没有是 null。
+   * rival（来追我，12-24）：是朋友发来的，看得清楚一点；stand：在大厅里、教新来的人的时候，站在旁边挥手。
+   */
+  ghost: { p: PlayerView; name: string; look: Look; rival?: boolean; stand?: boolean } | null = null;
   private ghostD: Dumpling | null = null;
   private ghostKey = '';
   /** 整个人一起淡：胳膊、身子、描边叠着的地方才不会一块深一块浅。 */
@@ -416,7 +419,7 @@ export class Stage {
   private drawGhost(sim: SimView, dt: number): void {
     const g = this.ghost;
     const me = sim.players[0];
-    if (!g || !me || this.home) {
+    if (!g || !me || (this.home && !g.stand)) {
       this.ghostA.alpha = 0;
       if (this.ghostD) this.ghostD.view.visible = false;
       return;
@@ -435,9 +438,19 @@ export class Stage {
     d.update(g.p, dt, null, this.t);
     // 贴着自己的时候几乎看不见，离开了才看得清；摔死的那一会儿、到顶以后收掉
     const far = Math.hypot(g.p.body.x - me.body.x, g.p.body.y - me.body.y);
-    const want = sim.won || g.p.dead ? 0 : Math.max(0.05, Math.min(0.5, (far - 34) / 190));
+    // 来追我（12-24）：这一局就是来追他的，看得清楚一点
+    const [least, most, reach] = g.rival ? [0.16, 0.78, 150] : [0.05, 0.5, 190];
+    const want = g.stand ? 0.86 : sim.won || g.p.dead ? 0 : Math.max(least, Math.min(most, (far - 34) / reach));
     this.ghostA.alpha += (want - this.ghostA.alpha) * Math.min(1, dt * 7);
     d.view.visible = this.ghostA.alpha > 0.02;
+  }
+
+  /** 玩到一半第 k 个人走了（和 Sim.dropPlayer 一起叫）：收掉他那个，别的人还是自己那个，往前挪一个号。 */
+  dropPlayer(k: number): void {
+    const [d] = this.dumplings.splice(k, 1);
+    d?.view.destroy({ children: true });
+    this.trails.splice(k, 1);
+    this.styles.splice(k, 1);
   }
 
   setPlayerStyle(i: number, st: PlayerStyle): void {
@@ -666,6 +679,8 @@ export class Stage {
           break;
         }
         case 'win': {
+          // 时间到了、没有人赢：不撒纸屑
+          if (ev.late && !ev.who?.length) break;
           // 场地没有旗子：纸屑撒在赢的人头上
           const w = ev.who?.[0];
           const winner = w !== undefined ? sim.players[w] : undefined;
@@ -771,6 +786,9 @@ export class Stage {
 
   // ---------------------------------------------------------------- 镜头
 
+  /** 手机局的房主自己是第几个（主机说）；没说就是最后一个。半路有人进来，新来的排在他后面。 */
+  hostAt: number | null = null;
+
   updateCamera(sim: SimView, dt: number, phonePlayer?: number): void {
     if (this.stale) this.resize();
     const cam = this.cam;
@@ -784,16 +802,18 @@ export class Stage {
       this.podiumCamera(sim, dt, phonePlayer);
       return;
     }
-    // 手机房主排在手柄后面；收到快照的手机由 PhoneView 明确传自己的座位。
+    // 手机房主是第几个听主机的（hostAt）；收到快照的手机由 PhoneView 明确传自己的座位。
     // compact 单独不启用避让（电视局和回放的镜头照旧）。
     const hostPhone = this.compact && document.body.classList.contains('phone');
-    const me = phonePlayer ?? (hostPhone ? sim.players.length - 1 : -1);
+    const me = phonePlayer ?? (hostPhone ? (this.hostAt ?? sim.players.length - 1) : -1);
     const root = this.compact && me >= 0 ? document.getElementById(hostPhone ? 'touch' : 'pad') : null;
     const phone = root ? readPhoneLayout(root) : null;
     const local = phone ? sim.players[me] : undefined;
     this.meNow = this.compact ? me : -1;
-    // 镜头跟着还在路上的人（比谁先到了终点的不算）
-    const alive = sim.players.filter((p) => !p.dead && !p.done);
+    // 镜头跟着还在路上的人（比谁先到了终点的、走开了的不算：等着一个没人管的身体，画面越拉越远）
+    const going = sim.players.filter((p) => !p.dead && !p.done);
+    const here = going.filter((p) => !p.away);
+    const alive = here.length ? here : going;
     const ps = local && !local.dead ? [local] : alive.length ? alive : sim.players;
     let tx = level.spawn.x;
     let ty = level.spawn.y - 60;
@@ -922,7 +942,7 @@ export class Stage {
     const box = this.home!;
     this.introT = 0;
     this.meNow = -1;
-    const xs = sim.players.map((p) => p.body.x);
+    const xs = [...sim.players.map((p) => p.body.x), ...(this.ghost?.stand ? [this.ghost.p.body.x] : [])];
     const x0 = xs.length ? Math.min(...xs) : sim.level.spawn.x;
     const x1 = xs.length ? Math.max(...xs) : sim.level.spawn.x;
     // 站在一起的时候以起点为准（有人半路重生、从上面掉下来，镜头不跟着跳）

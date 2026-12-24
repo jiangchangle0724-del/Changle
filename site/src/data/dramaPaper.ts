@@ -3,7 +3,8 @@
  * party/drama/frontPage.ts; this is only its words, loaded when the first paper comes out.
  *
  * {n} the name in the headline, {c} what the culprit is called, {r} the part, {v} votes, {l} who really did
- * it, {f} roses, {t} tomatoes. Every list is gone through in turn, so a night doesn't read the same joke twice.
+ * it, {f} roses, {t} tomatoes. In 不 NG 挑战: {g} the team that won, {s} its time, {b} the one that came last, {k} how many
+ * takes that took and {m} how many NGs. Every list is gone through in turn, so a night doesn't read the same joke twice.
  * Nobody's looks, age or accent, nothing a grandparent or a boss at the table would mind: it's their acting
  * that gets it, and only as badly as friends would.
  */
@@ -12,10 +13,10 @@ import type { T } from "../i18n";
 const t = (zh: string, en: string): T => ({ zh, en });
 
 export const PAPER = t("客厅日报", "The Living Room Times");
-export const EXTRA = t("号外！号外！", "Extra! Extra!");
+export const EXTRA = t("今晚头条，新鲜出炉！", "Extra! Extra!");
 
 /** What happened, by what the front page is about. */
-export type Beat = "caught" | "escaped" | "framed" | "quiet" | "guessed" | "kept" | "pk" | "tie" | "classic" | "read" | "polite";
+export type Beat = "caught" | "escaped" | "framed" | "quiet" | "guessed" | "kept" | "pk" | "tie" | "classic" | "read" | "polite" | "ng" | "ngOne" | "ngNone";
 
 export const HEADS: Record<Beat, T[]> = {
   // the culprit, found out
@@ -59,10 +60,19 @@ export const HEADS: Record<Beat, T[]> = {
   ],
   read: [t("{n} 开口，全场安静", "{n} Reads. The Room Goes Quiet"), t("{n} 读完，隔壁来敲门问还有没有", "{n} Finishes. The Neighbours Ask for More")],
   polite: [t("{n} 读完了。大家都很礼貌", "{n} Finishes Reading. Everyone Is Very Polite"), t("{n}：是灯光的问题", "“It Was the Lighting,” Says {n}")],
+  // 不 NG 挑战: the quickest; without a single NG; and when nobody got to the end
+  ng: [
+    t("{g} {s} 收工，{b} 还在第 {k} 条", "{g} Wrap in {s}. {b} Are on Take {k}"),
+    t("{b} NG {m} 次，{g} 坐着就赢了", "{m} Cuts for {b}, and {g} Win Sitting Down"),
+    t("{g} {s} 拍完，盒饭还没到", "{g} Done in {s}. Lunch Isn't Even Here"),
+    t("全城最快剧组：{g}，{s}", "Fastest Crew in Town: {g}, {s}"),
+  ],
+  ngOne: [t("一条过！{g} {s} 收工，导演愣在原地", "One Take! {g} Wrap in {s}, Director Stunned"), t("没有花絮可剪：{g} 一次拍完", "No Bloopers: {g} Get It in One")],
+  ngNone: [t("谁都没拍完，导演先回家了", "Nobody Finishes. Director Goes Home"), t("拍了一晚上，正片零分钟", "All Night on Set, Zero Minutes of Film")],
 };
 
 /** What the critic says. The culprit and the wrongly accused have their own; for the rest it goes by the stars. */
-export type Verdict = "caught" | "escaped" | "framed" | "five" | "four" | "less" | "roses" | "tomatoes";
+export type Verdict = "caught" | "escaped" | "framed" | "five" | "four" | "less" | "roses" | "tomatoes" | "ng" | "ngNone";
 
 export const QUOTES: Record<Verdict, T[]> = {
   caught: [
@@ -108,6 +118,14 @@ export const QUOTES: Record<Verdict, T[]> = {
     t("有进步空间。空间很大，能停一辆车。", "Room to grow. You could park a car in it."),
   ],
   roses: [t("收到 {f} 朵玫瑰，花店老板正在打听这是谁。", "{f} roses. The florist would like a name."), t("{f} 朵玫瑰，本报记者一朵都没捞着。", "{f} roses, and not one of them for our reporter.")],
+  // (不 NG 挑战 goes by the clock, not the stars)
+  ng: [
+    t("连停顿都对上了。原片导演要求核对身份证。", "Even the pauses matched. The original director has asked to see some ID."),
+    t("演得比台词还快，嘴差点没跟上。", "So fast that the mouths were still catching up."),
+    t("对词用了两分钟，本报写稿用了两天。", "They learned it in two minutes. This review took two days."),
+    t("跟原片放在一起，本报一时分不清哪个是客厅。", "Side by side with the original, we couldn't tell which one was the living room."),
+  ],
+  ngNone: [t("片尾花絮比正片长。", "The blooper reel is longer than the film."), t("导演喊停喊哑了嗓子，正在喝热水。", "The director lost their voice shouting “cut,” and is having some tea.")],
   tomatoes: [t("收获番茄 {t} 个，够炒一盘鸡蛋了。", "{t} tomatoes. That's a salad."), t("观众用番茄投了票：{t} 票。", "The house voted with tomatoes. {t} of them.")],
 };
 
@@ -150,6 +168,7 @@ export const PHOTO_BY = t("（本报记者 冰箱贴 摄）", "(Photo: F. Magnet
 export const TWIST = t("后来：{x}", "Then: {x}");
 export const VOTES = t("投票：{x}", "Votes: {x}");
 export const STARS = t("演技：{x}", "Acting: {x}");
+export const TIMES = t("成绩：{x}", "Times: {x}");
 export const DUEL = t("同一句台词，谁演得更像", "One line, two takes");
 export const DUEL_LINE = t("台词是「{x}」。", "The line: “{x}”.");
 export const DUEL_STYLE = t("{n} 演「{x}」", "{n}: “{x}”");

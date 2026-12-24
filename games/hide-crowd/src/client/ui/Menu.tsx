@@ -30,6 +30,8 @@ export interface MenuProps {
   custom: string;
   /** in a room online: how late this phone sees it, ms; in a round: how many pictures a second it draws (line.ts; 0: not known) */
   line?: number;
+  /** (the line's quick, but only now and then) */
+  uneven?: boolean;
   pictures?: number;
   /** once there's one to put on: 闯关's hats (ui/Hats.tsx), inside this sheet */
   hats?: ComponentChildren;
@@ -38,6 +40,7 @@ export interface MenuProps {
 }
 
 const LINE: Record<Grade, Key> = { good: "lineGood", fair: "lineFair", bad: "lineBad" };
+const SHAKY: Record<Grade, Key> = { ...LINE, bad: "lineShaky" };
 const PICTURE: Record<Grade, Key> = { good: "pictureGood", fair: "pictureFair", bad: "pictureBad" };
 
 /** What this phone makes of its line, or of its picture: a number, a word, and, when it's bad, what to try. */
@@ -161,7 +164,7 @@ export function Menu(props: MenuProps) {
               }}
             />
             <Switch label={t("reduceMotion")} on={props.reduced} onChange={props.onReduced} />
-            {!!props.line && <Measure icon="signal" label="line" is={t("lineMs", { ms: props.line })} grade={gradeLine(props.line)} words={LINE} hint="lineHint" />}
+            {!!props.line && <Measure icon="signal" label="line" is={t("lineMs", { ms: props.line })} grade={props.uneven ? "bad" : gradeLine(props.line)} words={props.uneven ? SHAKY : LINE} hint="lineHint" />}
             {!!props.pictures && <Measure icon="phone" label="picture" is={t("pictureFps", { n: props.pictures })} grade={gradePictures(props.pictures)} words={PICTURE} hint="pictureHint" />}
             {props.homeScreen ? (
               <button type="button" class="btn btn-quiet btn-block" onClick={() => setHome(true)}>

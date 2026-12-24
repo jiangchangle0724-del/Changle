@@ -33,7 +33,7 @@ import { add, isCurrency, isMinor, parseAmount } from "./money";
 import { MAX_LINES } from "./ofx";
 import { runningBalances } from "./reconcile";
 import { headerMark, plain, shown } from "./marks";
-import { lastFour, tidy } from "./text";
+import { lastFour, tidy, wordsOf } from "./text";
 
 /**
  * What the caller knows before the file is read: the kind and currency of the account it is for,
@@ -121,8 +121,8 @@ function kindOf(cell: string): AccountKind | undefined {
 // The table
 // ---------------------------------------------------------------------------------------------
 
-/** The table in a file: its rows of lines, and its row of column names when it has one. `stray` counts rows of another width inside it. */
-type Table = { delimiter: Delimiter; width: number; names: string[] | null; rows: string[][]; stray: number };
+/** The table in a file: its rows of lines, and its row of column names when it has one. `stray`: the rows of another width inside it. */
+type Table = { delimiter: Delimiter; width: number; names: string[] | null; rows: string[][]; stray: string[][] };
 
 /** The text split with one delimiter: rows with something in them, cells trimmed. Null when the text breaks CSV's own rules that way. */
 function split(text: string, delimiter: Delimiter): string[][] | null {
@@ -189,7 +189,7 @@ function tableIn(all: readonly string[][], delimiter: Delimiter, fixed?: number)
   const inside = rows.slice(first, last + 1);
   const table = inside.filter((row) => row.length === width);
   const at = headerAt(table);
-  return { delimiter, width, names: at < 0 ? null : table[at]!, rows: (at < 0 ? table : table.slice(at + 1)).filter((row) => !isSum(row)), stray: inside.length - table.length };
+  return { delimiter, width, names: at < 0 ? null : table[at]!, rows: (at < 0 ? table : table.slice(at + 1)).filter((row) => !isSum(row)), stray: inside.filter((row) => row.length !== width) };
 }
 
 /** Does the table have a column of days? A statement does. */
@@ -241,7 +241,7 @@ export function csvPreview(text: string, delimiter?: Delimiter, most = 20): { de
 // Working the layout out
 // ---------------------------------------------------------------------------------------------
 
-type Role = "skip" | "kind" | "status" | "currency" | "balance" | "cheque" | "ref" | "account" | "posted" | "date" | "out" | "in" | "amount" | "type" | "description";
+type Role = "skip" | "kind" | "trade" | "status" | "currency" | "balance" | "cheque" | "ref" | "account" | "posted" | "date" | "out" | "in" | "amount" | "type" | "description";
 
 const UNIT = "( (cad|usd)| \\$)?";
 /**
@@ -252,6 +252,7 @@ const UNIT = "( (cad|usd)| \\$)?";
 const NAMES: readonly (readonly [Role, RegExp])[] = [
   ["skip", /(^| )(name on card|card ?holder|account holder|holder name|customer name|client name|titulaire|address|adresse)( |$)|^(姓名|户名|持卡人|地址)$/],
   ["kind", /^(account type|type of account|type de compte|账户类型)$/],
+  ["trade", /^((merchant|transaction|spend|spending|expense|purchase) )?categor(y|ies)( description| name)?$|^(mcc|merchant type|merchant category code) (description|name)$|^merchant type$|^categories?$|^(类别|分类|交易分类|消费类型)$/],
   ["status", /^(status|statut|etat|状态|交易状态)$/],
   ["currency", /^(currency|devise|ccy|币种|货币)$/],
   ["balance", /(^| )(balance|solde)( |$)|余额/],
@@ -578,9 +579,11 @@ function guess(table: Table, hints: CsvHints): Guess | "none" | "unclear" {
       const minus = payments.filter((v) => v < 0).length;
       if (payments.length > 0 && minus * 2 !== payments.length) amount.out = minus * 2 > payments.length ? "plus" : "minus";
       else {
-        // nothing to go by but the count: most lines on a card are purchases
-        amount.out = values.filter((v) => v !== null && v > 0).length >= values.filter((v) => v !== null && v < 0).length ? "plus" : "minus";
-        doubts.push("sign-guessed");
+        // nothing to go by but the count: most lines on a card are purchases. Where nearly all go one way there is no doubt
+        // of it (the odd one is a refund), and nothing to ask.
+        const [up, down] = [values.filter((v) => v !== null && v > 0).length, values.filter((v) => v !== null && v < 0).length];
+        amount.out = up >= down ? "plus" : "minus";
+        if (Math.max(up, down) < 3 || Math.min(up, down) * 4 > Math.max(up, down)) doubts.push("sign-guessed");
       }
     }
   }
@@ -644,6 +647,7 @@ function guess(table: Table, hints: CsvHints): Guess | "none" | "unclear" {
     ...(account === undefined ? {} : { account }),
     ...(named.kind?.length ? { kind: named.kind[0]! } : {}),
     ...(type === undefined ? {} : { type }),
+    ...(named.trade?.length ? { trade: named.trade[0]! } : {}),
     ...(named.status?.length ? { status: named.status[0]! } : {}),
     ...(named.currency?.length ? { currency: named.currency[0]! } : {}),
     ...(named.ref?.length ? { ref: named.ref[0]! } : {}),
@@ -699,7 +703,7 @@ export function isCsvLayout(x: unknown): x is CsvLayout {
   if (l.decimal !== "." && l.decimal !== ",") return false;
   if (l.names !== undefined && !(l.header && Array.isArray(l.names) && l.names.length === width && l.names.every((name) => typeof name === "string" && name.length <= 60))) return false;
   if (!Array.isArray(l.description) || l.description.length > 6 || !l.description.every(col)) return false;
-  if (![l.bought, l.balance, l.account, l.kind, l.type, l.status, l.currency, l.ref, l.cheque].every(maybe)) return false;
+  if (![l.bought, l.balance, l.account, l.kind, l.type, l.trade, l.status, l.currency, l.ref, l.cheque].every(maybe)) return false;
   const a = l.amount as Record<string, unknown> | null;
   if (typeof a !== "object" || a === null) return false;
   const free = (c: unknown): boolean => c !== l.date && c !== l.balance;
@@ -721,7 +725,7 @@ function readRows(table: Table, layout: CsvLayout, hints: CsvHints, doubts: read
   const data = table.rows;
   if (data.length > MAX_LINES) return { ok: false, error: "too-long" };
   const groups = new Map<string, Row[]>();
-  let unread = table.stray;
+  const unread = [...table.stray];
   let pending = 0;
   let empty = 0;
   let read = 0;
@@ -735,7 +739,7 @@ function readRows(table: Table, layout: CsvLayout, hints: CsvHints, doubts: read
     }
     const posted = dayOf(cell(row, layout.date), layout.dateStyle);
     if (!posted) {
-      unread++;
+      unread.push(row);
       continue;
     }
     const says = cell(row, layout.currency).toUpperCase();
@@ -783,12 +787,14 @@ function readRows(table: Table, layout: CsvLayout, hints: CsvHints, doubts: read
       continue;
     }
     if (!blank && (value === null || !isMinor(value))) {
-      unread++;
+      unread.push(row);
       continue;
     }
     const words = layout.description.map((c) => shown(cell(row, c), 200)).filter((word, i, list) => word !== "" && list.indexOf(word) === i);
     const bought = layout.bought === undefined ? null : dayOf(cell(row, layout.bought), layout.dateStyle);
     const type = shown(cell(row, layout.type), 40).toUpperCase();
+    // (one bank puts it among the words of its rewards: "Rewards earned: 0.25 ~ Category: Grocery")
+    const trade = shown(cell(row, layout.trade), 60) || (/~ *category: *([^~]{2,60})$/i.exec(words[1] ?? "")?.[1]?.trim() ?? "");
     const ref = tidy(cell(row, layout.ref), 80);
     const cheque = cell(row, layout.cheque).replace(/\D/g, "").slice(0, 20);
     const line: ParsedLine = {
@@ -798,6 +804,7 @@ function readRows(table: Table, layout: CsvLayout, hints: CsvHints, doubts: read
       description: words[0] ?? "",
       ...(words.length > 1 ? { memo: tidy(words.slice(1).join(" ")) } : {}),
       ...(type ? { type } : {}),
+      ...(trade ? { trade } : {}),
       ...(ref ? { ref } : {}),
       ...(/[1-9]/.test(cheque) ? { cheque } : {}),
     };
@@ -808,8 +815,8 @@ function readRows(table: Table, layout: CsvLayout, hints: CsvHints, doubts: read
     if (!blank) read++;
   }
   // a layout that reads nothing, or leaves more than a few rows unread, does not fit this file
-  if (read === 0) return { ok: false, error: unread > 0 || empty > 0 ? "layout-unclear" : "no-lines" };
-  if (unread > Math.max(2, (read + unread) / 20)) return { ok: false, error: "layout-unclear" };
+  if (read === 0) return { ok: false, error: unread.length > 0 || empty > 0 ? "layout-unclear" : "no-lines" };
+  if (unread.length > Math.max(2, (read + unread.length) / 20)) return { ok: false, error: "layout-unclear" };
 
   const statements: ParsedStatement[] = [];
   for (const rows of groups.values()) {
@@ -836,7 +843,7 @@ function readRows(table: Table, layout: CsvLayout, hints: CsvHints, doubts: read
     const kept = lines.filter((_, i) => !rows[i]!.blank);
     const warnings: Warning[] = [...doubts];
     if (pending) warnings.push("pending-left-out");
-    if (unread) warnings.push("lines-left-out");
+    if (unread.length) warnings.push("lines-left-out");
     if (!ends) warnings.push("no-closing-balance");
     const last4 = lastFour(rows[0]!.account);
     statements.push({
@@ -844,7 +851,8 @@ function readRows(table: Table, layout: CsvLayout, hints: CsvHints, doubts: read
       account: { ...(kind ? { kind } : {}), currency: rows[0]!.currency, ...(last4 ? { last4 } : {}) },
       ...(ends ? { opening: ends.opening, closing: ends.closing, closingAsOf: kept.reduce((latest, l) => (l.posted > latest ? l.posted : latest), kept[0]!.posted) } : {}),
       lines: kept,
-      unread,
+      unread: unread.length,
+      ...wordsOf(unread.map((row) => row.filter((cell) => cell !== "").join(" "))),
       warnings,
     });
   }
@@ -909,7 +917,10 @@ export function readCsvAs(text: string, layout: CsvLayout, hints: CsvHints = {})
     if (layout.names && table.names && layout.names.some((name, c) => !sameName(name, table.names![c]!))) return { ok: false, error: "layout-unclear" };
     if (table.rows.length === 0) return { ok: false, error: "no-lines" };
     // (a layout kept before marks, matched by its words, goes on with marks: what is saved again keeps no header's words)
-    const marked = layout.names ? { ...layout, names: layout.names.map((name) => (name.startsWith("~") ? name : headerMark(name))) } : layout;
+    const marked = layout.names ? { ...layout, names: layout.names.map((name) => (name.startsWith("~") ? name : headerMark(name))) } : { ...layout };
+    // (one kept before the kind of merchant was read: its column is found by its name)
+    const trade = table.names?.findIndex((name) => roleOf(name) === "trade") ?? -1;
+    if (marked.trade === undefined && trade >= 0 && ![marked.type, ...marked.description].includes(trade)) marked.trade = trade;
     return finish(readRows(table, marked, hints, []));
   } catch (e) {
     return refused(e);

@@ -1,15 +1,15 @@
 // The people in the crowd, read the way the game reads them (three.js, the real files): every clip and
 // piece is there, a person is one draw with every point on bones that belong to it, planted feet keep
 // still at the crowd's walking speed, a punch's fist is out when the rules land it, a tagged body goes
-// down and is up again when the stun ends, and a foul doesn't floor anyone.
+// down and is up again when the stun ends, and a wrong punch leaves its puncher swaying on their feet.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import * as THREE from "three";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { GLTFLoader, type GLTF } from "three/addons/loaders/GLTFLoader.js";
-import { NPC_FOUL_STUN_MS, NPC_SPEED, PUNCH_WINDUP_MS, STUN_MS, type Pose } from "../src/engine";
-import { CELLS, clipsFrom, FACE, kitFrom, LOOKS, PRINTS, riderLook, SCENE_PER_WORLD, type Person } from "../src/client/people";
+import { DIZZY_MS, NPC_SPEED, PUNCH_WINDUP_MS, STUN_MS, type Pose } from "../src/engine";
+import { CELLS, clipsFrom, FACE, kitFrom, LOOKS, PRINTS, riderLook, SCENE_PER_WORLD, type Person, type Stance } from "../src/client/people";
 
 const read = (name: string) => {
   const data = readFileSync(new URL(`../src/client/art/${name}`, import.meta.url));
@@ -111,7 +111,7 @@ test("standing, a body is about two scene units tall and its shoes are on the fl
   const kit = kitFrom(...(await files));
   LOOKS.forEach((_, index) => {
     const person = kit.spawn(index);
-    for (let frame = 0; frame < 60; frame++) person.update(1 / 60, (frame * 1000) / 60, 0, "idle", "over");
+    for (let frame = 0; frame < 60; frame++) person.update(1 / 60, (frame * 1000) / 60, 0, "idle");
     person.root.updateMatrixWorld(true);
     const body = bodyOf(person);
     const positions = body.geometry.getAttribute("position");
@@ -136,7 +136,7 @@ test("a face follows the body: a blink now and then, a shout as it punches, a ga
     const person = kit.spawn(index);
     let blinked = 0;
     for (let frame = 0; frame * (1000 / 60) < ms; frame++) {
-      person.update(1 / 60, (frame * 1000) / 60, 0, pose, kind, mood);
+      person.update(1 / 60, (frame * 1000) / 60, 0, pose, mood);
       blinked = Math.max(blinked, faceOf(person)[FACE.blink]);
     }
     const face = Array.from(faceOf(person));
@@ -153,7 +153,7 @@ test("a face follows the body: a blink now and then, a shout as it punches, a ga
   // (and it shows: the open mouth is there while it gasps, and gone while it's calm)
   for (const [pose, wide] of [["stunned", true], ["idle", false]] as const) {
     const person = kit.spawn(2);
-    for (let frame = 0; frame < 15; frame++) person.update(1 / 60, (frame * 1000) / 60, 0, pose, "tag");
+    for (let frame = 0; frame < 15; frame++) person.update(1 / 60, (frame * 1000) / 60, 0, pose);
     assert.equal(person.root.getObjectByName("gape")!.scale.x > 0.8, wide, `${pose}: the mouth`);
     person.dispose();
   }
@@ -180,7 +180,7 @@ async function walk(index: number, speed: number) {
   const toes: THREE.Vector3[][] = [];
   for (let frame = 0; frame < 5 * fps; frame++) {
     person.root.position.x += (speed * SCENE_PER_WORLD) / fps;
-    person.update(1 / fps, (frame * 1000) / fps, speed, "walk", "over");
+    person.update(1 / fps, (frame * 1000) / fps, speed, "walk");
     if (frame >= fps) toes.push([at(person, "ball_l"), at(person, "ball_r")]);
   }
   person.dispose();
@@ -208,17 +208,17 @@ test("at the crowd's walking speed, a planted foot keeps still", async () => {
 });
 
 /** One body standing still, driven through a script of poses (ms from the start). */
-async function act(index: number, script: [number, Pose][], kind: "tag" | "foul", until: number) {
+async function act(index: number, script: [number, Stance][], until: number, reduced = false) {
   const kit = kitFrom(...(await files));
   const person = kit.spawn(index);
   const fps = 60;
-  const frames: { t: number; head: number; hand: THREE.Vector3 }[] = [];
+  const frames: { t: number; head: number; hand: THREE.Vector3; hip: THREE.Vector3 }[] = [];
   for (let frame = 0; frame <= (until / 1000) * fps; frame++) {
     const t = (frame * 1000) / fps;
-    let pose: Pose = "idle";
+    let pose: Stance = "idle";
     for (const [from, next] of script) if (t >= from) pose = next;
-    person.update(1 / fps, t, 0, pose, kind);
-    frames.push({ t, head: at(person, "Head").y, hand: at(person, "hand_r") });
+    person.update(1 / fps, t, 0, pose, "calm", reduced);
+    frames.push({ t, head: at(person, "Head").y, hand: at(person, "hand_r"), hip: at(person, "pelvis") });
   }
   person.dispose();
   return frames;
@@ -226,7 +226,7 @@ async function act(index: number, script: [number, Pose][], kind: "tag" | "foul"
 
 test("a punch's fist is out when the rules land it", async () => {
   const start = 500;
-  const frames = await act(2, [[start, "windup"], [start + PUNCH_WINDUP_MS, "punch"], [start + PUNCH_WINDUP_MS + 220, "idle"]], "tag", 1400);
+  const frames = await act(2, [[start, "windup"], [start + PUNCH_WINDUP_MS, "punch"], [start + PUNCH_WINDUP_MS + 220, "idle"]], 1400);
   const before = frames.find((frame) => frame.t >= start - 20)!.hand.z;
   const lands = frames.filter((frame) => Math.abs(frame.t - (start + PUNCH_WINDUP_MS)) <= 34);
   const reach = Math.max(...lands.map((frame) => frame.hand.z)) - before;
@@ -235,7 +235,7 @@ test("a punch's fist is out when the rules land it", async () => {
 
 test("tagged, a body goes down and is up again when the stun ends", async () => {
   const start = 500;
-  const frames = await act(4, [[start, "stunned"], [start + STUN_MS, "walk"]], "tag", start + STUN_MS + 600);
+  const frames = await act(4, [[start, "stunned"], [start + STUN_MS, "walk"]], start + STUN_MS + 600);
   const standing = frames.find((frame) => frame.t >= start - 20)!.head;
   const lowest = Math.min(...frames.filter((frame) => frame.t > start && frame.t < start + 700).map((frame) => frame.head));
   const after = frames.find((frame) => frame.t >= start + STUN_MS + 300)!.head;
@@ -245,7 +245,7 @@ test("tagged, a body goes down and is up again when the stun ends", async () => 
 
 test("while the busker plays a body dances, and stops when the music does", async () => {
   const start = 500;
-  const frames = await act(1, [[start, "dance"], [start + 2_700, "idle"]], "tag", start + 4_200);
+  const frames = await act(1, [[start, "dance"], [start + 2_700, "idle"]], start + 4_200);
   const still = frames.filter((frame) => frame.t < start);
   const dancing = frames.filter((frame) => frame.t > start + 500 && frame.t < start + 2_600);
   const after = frames.filter((frame) => frame.t > start + 3_700);
@@ -254,12 +254,33 @@ test("while the busker plays a body dances, and stops when the music does", asyn
   assert.ok(spread(after) < spread(dancing) / 2, `and settle again (${spread(after).toFixed(2)})`);
 });
 
-test("a foul knocks the puncher back but not down", async () => {
+test("a wrong punch knocks its puncher back but not down: they sway where they stand till it's over (not with reduced motion)", async () => {
   const start = 500;
-  const frames = await act(5, [[start, "windup"], [start + PUNCH_WINDUP_MS, "stunned"], [start + PUNCH_WINDUP_MS + NPC_FOUL_STUN_MS, "idle"]], "foul", 2000);
+  const over = start + PUNCH_WINDUP_MS + DIZZY_MS;
+  const script: [number, Stance][] = [[start, "windup"], [start + PUNCH_WINDUP_MS, "dizzy"], [over, "idle"]];
+  const reach = (frames: Awaited<ReturnType<typeof act>>, from: number, to: number) => {
+    const across = frames.filter((frame) => frame.t >= from && frame.t < to).map((frame) => frame.hip.x);
+    return Math.max(...across) - Math.min(...across);
+  };
+  const frames = await act(5, script, over + 1_500);
   const standing = frames.find((frame) => frame.t >= start - 20)!.head;
   const lowest = Math.min(...frames.map((frame) => frame.head));
   assert.ok(lowest > standing * 0.85, `the head stays up: ${lowest.toFixed(2)} (standing ${standing.toFixed(2)})`);
+  const [before, during, after] = [reach(frames, 0, start), reach(frames, over - 1_000, over), reach(frames, over + 700, over + 1_500)];
+  assert.ok(during > before + 0.06, `the hips go ${during.toFixed(3)} from side to side (${before.toFixed(3)} standing)`);
+  assert.ok(after < during / 3, `and settle (${after.toFixed(3)})`);
+  const quiet = await act(5, script, over, true);
+  assert.ok(reach(quiet, over - 1_000, over) < during / 3);
+});
+
+test("someone dizzy who's hit goes down like anyone", async () => {
+  const start = 500;
+  const hit = start + PUNCH_WINDUP_MS + 900;
+  const frames = await act(5, [[start, "windup"], [start + PUNCH_WINDUP_MS, "dizzy"], [hit, "stunned"], [hit + STUN_MS, "walk"]], hit + STUN_MS + 600);
+  const standing = frames.find((frame) => frame.t >= start - 20)!.head;
+  const lowest = Math.min(...frames.filter((frame) => frame.t > hit && frame.t < hit + 700).map((frame) => frame.head));
+  assert.ok(lowest < standing * 0.4, `down: the head at ${lowest.toFixed(2)} (standing ${standing.toFixed(2)})`);
+  assert.ok(frames.at(-1)!.head > standing * 0.9, "and up again");
 });
 
 test("a look is put together in a blink (the lobby makes them one by one while it's up: a slow build froze it)", async () => {
@@ -276,9 +297,9 @@ test("a blow lands: the body flashes white for a moment and squashes, then sprin
   for (const reduced of [false, true]) {
     const person = kit.spawn(3);
     const normal = bodyOf(person).material as THREE.MeshStandardMaterial;
-    person.update(1 / 60, 0, 0, "idle", "tag", "calm", reduced);
+    person.update(1 / 60, 0, 0, "idle", "calm", reduced);
     // knocked down at 1000 ms
-    person.update(1 / 60, 1_000, 0, "stunned", "tag", "calm", reduced);
+    person.update(1 / 60, 1_000, 0, "stunned", "calm", reduced);
     const lit = bodyOf(person).material as THREE.MeshStandardMaterial;
     const squashed = person.root.scale.y;
     if (reduced) {
@@ -291,9 +312,9 @@ test("a blow lands: the body flashes white for a moment and squashes, then sprin
       assert.ok(squashed < 0.9 && person.root.scale.x > 1.05, `squashed (${squashed.toFixed(2)})`);
     }
     // a moment later: its own material again; once the landing's squash is over too, its own size
-    person.update(1 / 60, 1_120, 0, "stunned", "tag", "calm", reduced);
+    person.update(1 / 60, 1_120, 0, "stunned", "calm", reduced);
     assert.equal(bodyOf(person).material, normal, "the flash is over in a tenth of a second");
-    for (let ms = 1_120; ms <= 1_800; ms += 1000 / 60) person.update(1 / 60, ms, 0, "stunned", "tag", "calm", reduced);
+    for (let ms = 1_120; ms <= 1_800; ms += 1000 / 60) person.update(1 / 60, ms, 0, "stunned", "calm", reduced);
     assert.equal(person.root.scale.y, 1);
     assert.equal(person.root.scale.x, 1);
     person.dispose();
@@ -303,10 +324,10 @@ test("a blow lands: the body flashes white for a moment and squashes, then sprin
 test("a fist going out stretches the body a little, and it springs back", async () => {
   const kit = kitFrom(...(await files));
   const person = kit.spawn(5);
-  person.update(1 / 60, 0, 0, "windup", "over");
-  person.update(1 / 60, PUNCH_WINDUP_MS, 0, "punch", "over");
+  person.update(1 / 60, 0, 0, "windup");
+  person.update(1 / 60, PUNCH_WINDUP_MS, 0, "punch");
   assert.ok(person.root.scale.y > 1.03 && person.root.scale.x < 1, `stretched (${person.root.scale.y.toFixed(3)})`);
-  for (let ms = PUNCH_WINDUP_MS; ms <= PUNCH_WINDUP_MS + 400; ms += 1000 / 60) person.update(1 / 60, ms, 0, "punch", "over");
+  for (let ms = PUNCH_WINDUP_MS; ms <= PUNCH_WINDUP_MS + 400; ms += 1000 / 60) person.update(1 / 60, ms, 0, "punch");
   assert.equal(person.root.scale.y, 1);
   person.dispose();
 });
@@ -315,12 +336,12 @@ test("a fist grows and the body leans into it as a punch lands, and both are bac
   const kit = kitFrom(...(await files));
   const person = kit.spawn(5);
   const hand = person.root.getObjectByName("hand_r")!;
-  person.update(1 / 60, 1_000, 0, "idle", "over");
+  person.update(1 / 60, 1_000, 0, "idle");
   assert.ok(Math.abs(hand.scale.x - 1) < 0.001);
-  for (let ms = 1_000; ms <= 1_000 + PUNCH_WINDUP_MS; ms += 1000 / 60) person.update(1 / 60, ms, 0, "windup", "over");
-  person.update(1 / 60, 1_000 + PUNCH_WINDUP_MS + 5, 0, "punch", "over");
+  for (let ms = 1_000; ms <= 1_000 + PUNCH_WINDUP_MS; ms += 1000 / 60) person.update(1 / 60, ms, 0, "windup");
+  person.update(1 / 60, 1_000 + PUNCH_WINDUP_MS + 5, 0, "punch");
   assert.ok(hand.scale.x > 1.6, `the fist at ${hand.scale.x.toFixed(2)}`);
-  for (let ms = 1_200; ms <= 2_200; ms += 1000 / 60) person.update(1 / 60, ms, 0, ms < 1_380 ? "punch" : "idle", "over");
+  for (let ms = 1_200; ms <= 2_200; ms += 1000 / 60) person.update(1 / 60, ms, 0, ms < 1_380 ? "punch" : "idle");
   assert.ok(hand.scale.x < 1.02, `and back (${hand.scale.x.toFixed(2)})`);
   person.dispose();
 });
@@ -339,7 +360,7 @@ test("standing at a night market stall, anyone eats (the hand comes up to the mo
     const person = kit.spawn(plainIdle);
     let highest = -Infinity;
     for (let frame = 0; frame < 120; frame++) {
-      person.update(1 / 60, (frame * 1000) / 60, speed, speed > 0 ? "walk" : "idle", "over", "calm", false, atStall);
+      person.update(1 / 60, (frame * 1000) / 60, speed, speed > 0 ? "walk" : "idle", "calm", false, atStall);
       if (frame > 60) highest = Math.max(highest, at(person, "hand_l").y, at(person, "hand_r").y);
     }
     person.dispose();
@@ -359,8 +380,8 @@ test("standing about, a body nods or shakes its head now and then; walking, neve
     let most = 0;
     for (let frame = 0; frame < 60 * 25; frame++) {
       const now = (frame * 1000) / 60;
-      a.update(1 / 60, now, speed, pose, "over");
-      b.update(1 / 60, now, speed, pose, "over");
+      a.update(1 / 60, now, speed, pose);
+      b.update(1 / 60, now, speed, pose);
       most = Math.max(most, at(a, "Head").distanceTo(at(b, "Head")), at(a, "hand_r").distanceTo(at(b, "hand_r")));
     }
     a.dispose();
@@ -379,7 +400,7 @@ test("in the transit hall's dark, anyone standing looks at their phone (its hand
       const person = kit.spawn(look);
       let highest = -Infinity;
       for (let frame = 0; frame < 90; frame++) {
-        person.update(1 / 60, (frame * 1000) / 60, speed, speed > 0 ? "walk" : "idle", "over", mood);
+        person.update(1 / 60, (frame * 1000) / 60, speed, speed > 0 ? "walk" : "idle", mood);
         if (frame > 60) highest = Math.max(highest, at(person, "hand_r").y);
       }
       const lit = person.phoneLit;
@@ -391,4 +412,25 @@ test("in the transit hall's dark, anyone standing looks at their phone (its hand
     assert.ok(phone("dark", NPC_SPEED).lit < 0.01, `look ${look}: walking in the dark, no phone`);
     if (LOOKS[look].idle === "idle") assert.ok(phone("dark", 0).hand > phone("calm", 0).hand + 0.1, "the hand comes up with it");
   }
+});
+
+test("a round that's over is let go of: everything kept for the next one is told, and none of it is made again", async () => {
+  const [toys, clips] = await files;
+  const kit = kitFrom(toys, clips, new THREE.Texture());
+  const rider = () => riderLook("#2f9fb0", "#ffffff");
+  const bodies = [kit.spawn(0), kit.spawn(1), kit.spawn(0, rider())];
+  const [cloth] = bodies.map((person) => bodyOf(person).material as THREE.MeshStandardMaterial);
+  // (a blow's flash is a cloth of its own)
+  bodies[0].update(0.016, 1_000, 0, "stunned");
+  const flash = bodyOf(bodies[0]).material as THREE.Material;
+  assert.notEqual(flash, cloth);
+  // three.js has every renderer listen to what it has drawn, until that's disposed of: it would live as long as they do
+  const drawn = [...bodies.map((person) => bodyOf(person).geometry), cloth, flash, cloth.map!];
+  const told = new Set<unknown>();
+  for (const thing of drawn) (thing as THREE.EventDispatcher<{ dispose: object }>).addEventListener("dispose", () => told.add(thing));
+  kit.letGo();
+  assert.deepEqual(drawn.filter((thing) => !told.has(thing)), []);
+  assert.equal(bodyOf(kit.spawn(1)).geometry, drawn[1]);
+  // (the rider's clothes too: they used to be put together anew, and kept, every round at the seawall)
+  assert.equal(bodyOf(kit.spawn(0, rider())).geometry, drawn[2]);
 });

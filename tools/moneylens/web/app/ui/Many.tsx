@@ -15,7 +15,7 @@ import { IconCheck, Note, todayHere } from "./common";
 import { Chevron } from "./glyphs";
 import { dayText } from "./meters";
 
-const LOOKS: Record<Look, Key> = { failed: "manyFailed", asks: "manyAsks", whose: "manyWhose", guessed: "manyGuessed", mismatch: "manyMismatch", likely: "manyLikely" };
+const LOOKS: Record<Look, Key> = { failed: "manyFailed", asks: "manyAsks", whose: "manyWhose", guessed: "manyGuessed", mismatch: "manyMismatch", unread: "manyUnreadLines", doubt: "manyDoubt", likely: "manyLikely" };
 
 type Of = FoundItem | (Item & { at: "saved" });
 /** An account and its statements: one the vault holds, or a new one, with the colour its card has or will have. */
@@ -63,7 +63,7 @@ export function Many({ items, reading, done, store, refused, look, keep, finish,
   other: () => void;
 }) {
   const plain = items.filter(isPlain), open = items.filter(isOpen);
-  const lines = plain.reduce((n, item) => n + item.shown.counts.fresh, 0);
+  const lines = plain.reduce((n, item) => n + item.shown.counts.fresh, 0), fills = plain.reduce((n, item) => n + item.shown.fills.length, 0);
   /** a row: its words, what it waits for at its end, and pressed where there is something to look at */
   const row = (item: Item, main: ComponentChildren, sub: ComponentChildren, end: ComponentChildren) => {
     const words = <><span class="many-words"><span>{main}</span>{sub && <span class="hint facts">{sub}</span>}</span>{end}</>;
@@ -73,13 +73,13 @@ export function Many({ items, reading, done, store, refused, look, keep, finish,
   };
   const check = <span class="many-check">{t("manyCheck")}</span>;
   const statement = (item: Of) => {
-    if (item.at === "saved") return row(item, spanText(item), null, <span class="many-in"><IconCheck />{t("manySaved", { n: item.added })}</span>);
+    if (item.at === "saved") return row(item, spanText(item), null, <span class="many-in"><IconCheck />{item.added === 0 && item.filled > 0 ? t("manyFilled", { n: item.filled }) : t("manySaved", { n: item.added })}</span>);
     const { counts } = item.shown;
     if (nothingNew(item)) return row(item, spanText(daysOf(item)), null, <span class="many-none">{t("manyAllHeld")}</span>);
     const why = lookOf(item), held = counts.exact > 0 && <span>{t("manyHeld", { n: counts.exact })}</span>;
     return why
-      ? row(item, spanText(daysOf(item)), <><span class="many-why">{t(LOOKS[why], { n: counts.likely })}</span>{held}</>, check)
-      : row(item, spanText(daysOf(item)), held, <strong class="many-count">{t("manyFresh", { n: counts.fresh })}</strong>);
+      ? row(item, spanText(daysOf(item)), <><span class="many-why">{t(why === "unread" && item.read.from === "shots" ? "manyCut" : why === "mismatch" && item.statement.off ? "manySumsOff" : LOOKS[why], { n: why === "unread" ? item.statement.unread : counts.likely })}</span>{held}</>, check)
+      : row(item, spanText(daysOf(item)), held, <strong class="many-count">{counts.fresh === 0 ? t("manyFills", { n: item.shown.fills.length }) : t("manyFresh", { n: counts.fresh })}</strong>);
   };
   const files = items.filter((item) => item.at === "unclear" || item.at === "refused");
   const waiting = items.filter((item) => item.at === "reading").length;
@@ -103,7 +103,7 @@ export function Many({ items, reading, done, store, refused, look, keep, finish,
       </section>
       {/* (over a phone's bar while the list is longer than the screen) */}
       {!reading && (plain.length > 0
-        ? <div class="import-go"><button type="button" class="btn btn-primary btn-block" onClick={keep}>{t("manySave", { n: lines })}</button></div>
+        ? <div class="import-go"><button type="button" class="btn btn-primary btn-block" onClick={keep}>{lines === 0 ? t("previewFill", { n: fills }) : t("manySave", { n: lines })}</button></div>
         : open.length === 0 && <button type="button" class="btn btn-primary btn-block" onClick={finish}>{t("importDone")}</button>)}
       {!reading && done.statements === 0 && <button type="button" class="btn btn-quiet btn-block" onClick={other}>{t("manyOther")}</button>}
       {!reading && done.statements > 0 && open.length + plain.length > 0 && <button type="button" class="btn btn-quiet btn-block" onClick={finish}>{t("manyLater")}</button>}

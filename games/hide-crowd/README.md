@@ -2,8 +2,9 @@
 
 A party game on [changle.ca](https://changle.ca), played with everyone's own phone. Each player
 steers one person in a crowd of 18 passers-by the computer walks around. Walk like them and
-nobody can tell it's you; spot a rival and punch: a hit scores, hitting a passer-by knocks them
-down and stuns you, and a tagged player gets up in another body somewhere else in the crowd. First
+nobody can tell it's you; spot a rival and punch: a hit scores, and a tagged player gets up in another
+body somewhere else in the crowd. Hit a passer-by and they go down, you stand there dizzy where anyone
+can hit you, and your fist is sore for a while (longer each time in a row). First
 to 5 tags, or the most tags after 3 minutes. Twice a round a player can distract everyone: a
 passer-by across the crowd throws a punch at nothing. The round ends in a penalty: whoever got spotted most
 takes a sip. A big screen (a TV or a computer) shows the whole crowd and never marks who is human.
@@ -32,8 +33,11 @@ How it looks, where the art comes from and what a design change has to keep: [DE
   then: a seat that stayed at the table takes the role over when the host has been away a while.)
 * **One phone:** the game card's one-phone button opens `changle.ca/hide/practice`, one player
   against computers: 闯关, thirty-two levels on a map (`?level=5` on the address starts one at once;
-  the stars are kept on the phone), or free play, what to play and the four places (`?arena=market`
-  starts 混战 there at once, `&play=gauntlet|hot|crown|statues` something else).
+  the stars are kept on the phone), 今日一关, a level a day that's the same for everyone, or free play,
+  what to play and the four places (`?arena=market` starts 混战 there at once,
+  `&play=gauntlet|hot|crown|statues` something else).
+* **`changle.ca/hide/today`** opens on 今日一关. It's a link to send to anyone: a time sent to a friend is in
+  it (`?c=`), and a chat shows whose it is to beat.
 * **Addresses.** The Worker answers `changle.ca/hide` and `changle.ca/hide/*` (the routes in
   `wrangler.jsonc`); the rest of changle.ca is the site. A bare `/hide` leads to the game's card on
   the site, `/hide/tv` to the site's big screen.
@@ -76,10 +80,10 @@ the flat arena instead of 3D; `?hour=0` to `1` holds the light at one hour of th
 
 ```sh
 npm run typecheck
-npm test             # rules, room, privacy, penalty, the crowd, practice's rivals, the levels, the people,
+npm test             # rules, room, privacy, penalty, the crowd, practice's rivals, the levels, the day's, the people,
                      # design tokens, strings, art budgets
 npm run test:e2e     # phones and a big screen in Chromium: joining, a round, a tag, the penalty,
-                     # the big screen hiding the players, the hand-off from a table, practice, the levels
+                     # the big screen hiding the players, the hand-off from a table, practice, the levels, the day's
 ```
 
 GitHub runs all three on every push, in Chromium and WebKit (`.github/workflows/hide-crowd.yml`).
@@ -127,7 +131,8 @@ the room. Playing alone costs nothing: practice runs in the page.
 ## Numbers you might want to change
 
 * The round: `MATCH_MS` (3 minutes), `SCORE_TO_WIN` (5), `NPC_COUNT` (18), speeds, punch range and
-  timings in `src/engine/index.ts`; `HIDE_AWAY_DISTANCE` for how far a tagged player slips away.
+  timings in `src/engine/index.ts`; `HIDE_AWAY_DISTANCE` for how far a tagged player slips away;
+  what a wrong punch costs (`DIZZY_MS`, `SORE_MS` and the rest beside them).
 * The other ways to play: fuses, lives, the crown's 45 s and its glint, 木头人's laps, speeds and calls in
   `src/engine/modes.ts`; 淘汰挑战赛's road, each stage's length and the 16 s between two in
   `src/room/gauntlet.ts`; how sharp the computers are (`SKILLS`) in `src/room/computers.ts`.

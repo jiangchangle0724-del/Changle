@@ -5,7 +5,7 @@ import { expect, test, type APIRequestContext, type Browser, type Page } from "@
 import type { CustomPlan } from "../../src/engine/custom.ts";
 import { SESSION } from "../accounts.ts";
 import { JPEG_BASE64 } from "../photo.ts";
-import { as, catchCopies, copied, fits, phone, putAway, start, word } from "./help.ts";
+import { as, catchCopies, copied, fits, openDay, phone, putAway, start, word } from "./help.ts";
 
 test.afterEach(putAway);
 
@@ -221,7 +221,7 @@ test("a shop can't make one, or offers another day with its price", async ({ bro
   await expect(sheet).toBeVisible();
   await expect(shop).toHaveURL(new RegExp(`/customs/${later}$`));
   await sheet.getByRole("button", { name: "换一天" }).click();
-  await sheet.locator('.cal-day[data-state="open"]').nth(8).click();
+  await (await openDay(sheet, 8)).click();
   await sheet.getByRole("button", { name: /^发出报价/ }).click();
   await expect(stage(shop)).toHaveText("等客人点头");
   await second.reload();
@@ -287,9 +287,9 @@ test("a cake maker's first day (T108): every way to sell to get ready while they
   await page.locator(".kind-tile").first().click();
   await page.getByRole("button", { name: "开始接定制" }).click();
   const ready = page.getByRole("dialog", { name: "定制设好了" });
-  await expect(ready).toContainText("店铺审核通过以后，客人马上就能来问。");
+  await expect(ready).toContainText("一开门，客人马上就能来问。");
   await ready.getByRole("link", { name: "回到今天" }).click();
-  await expect(page.locator('.wb-way[data-way="custom"]')).toContainText("设好了，店铺通过后就能接");
+  await expect(page.locator('.wb-way[data-way="custom"]')).toContainText("设好了，开门后就能接");
   expect((await request.get(`/tuan/api/shops/${slug}/custom`)).status(), "nobody can ask yet").toBe(404);
 
   // let in: the first step is done, and the next one is to send its link

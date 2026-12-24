@@ -13,6 +13,7 @@ import { SOLD_SHOWN } from "../../engine/hot";
 import { MILLI } from "../../engine/money";
 import { multiKey } from "../../engine/multi";
 import { priceUnit, weighed } from "../../engine/types";
+import { inPlace } from "../alike";
 import { photoUrl } from "../api";
 import { getLang, packPrice, said, soldWords, t, unitName } from "../i18n";
 import { IconPlus, initial, lineIn, mealSaid, Price, priceSuffix, qtyText, Stepper, useDrawn, Was } from "./common";
@@ -37,9 +38,9 @@ export function tilesOf<T extends ShopGood>(goods: T[], key: (good: T) => string
   return tiles.map((tile) => (tile.options ? { good: tile.options.find((one) => one.left) ?? tile.good, options: tile.options } : tile));
 }
 
-/** A name with what was searched for marked, where it is in it (the longest of its words that is; `words` as typed, set in lower case). */
+/** A name with what was searched for marked, where it is in it (the longest of these words that is, as plainOf gives them: src/client/alike.ts). */
 function marked(name: string, words: string[]) {
-  const lower = name.toLowerCase();
+  const lower = inPlace(name);
   const word = [...words].sort((a, b) => b.length - a.length).find((one) => one && lower.includes(one));
   if (!word) return name;
   const at = lower.indexOf(word);
@@ -126,7 +127,8 @@ export function Good({ good, options = null, offerId, as = "tile", shop, qty = 0
           <strong class="good-amount">
             <Price cents={lowest.price} />
           </strong>
-          <span class="good-unit">{after}</span>
+          {/* (the slash stays with its word) */}
+          <span class="good-unit">{after.replace("/ ", "/\u00a0")}</span>
           {/* (its price before, where its options cost the same) */}
           {!varies && <Was price={lowest.price} compareAt={lowest.compareAt} />}
         </span>

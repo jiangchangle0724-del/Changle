@@ -9,6 +9,7 @@ import { isCustom } from './custom';
 import { dailyIndex } from './daily';
 import { FEST_IDS, FESTS, type FestId } from './fest';
 import { pickLang } from './i18n';
+import type { PartyPools } from './party';
 import { arenaLevels, goldArenas } from './physics/arenas';
 import { ARM_LEN, CFG } from './physics/config';
 import { boulderLevel, gadgetsLevel, gatesLevel, houseLevel, kitchenLevel, machinesLevel, sampleLevel, scrollLevel, showcaseLevel, snowLevel, spaceLevel, type Level } from './physics/level';
@@ -114,6 +115,25 @@ export function levelsFor(mode: GameMode, tier?: Tier | 'holiday', side: Side = 
   const source = mode === 'climb' && side === 'multi' && multi.length ? multi : singles;
   const list = source.filter((l) => tier === undefined || tierOfLevel(l) === tier);
   return playable(festive && ((side !== 'solo' && mode !== 'race') || soloLevel(festive)) ? [festive, ...list] : list);
+}
+
+/**
+ * 派对夜（12-23）用的关：短、没有长关、第一次来的人也爬得动。一局有时限，难的关大家全卡在第一道缝上就没意思了。
+ * 一起闯关每关三个红包（谁捡到归谁）；比谁先每一关一个人都过得去。
+ */
+export const PARTY_CLIMB = ['table-01', 'table-02', 'table-03', 'table-04', 'table-05', 'kitchen-25', 'kitchen-27', 'house-38', 'house-39', 'van-07', 'van-08', 'van-09', 'van-12'];
+export const PARTY_RACE = ['table-02', 'table-03', 'table-04', 'table-05', 'kitchen-25', 'kitchen-27', 'house-38', 'house-39', 'van-07', 'van-08', 'van-09', 'van-11', 'van-12'];
+/** 节日那几天，压轴先用节日关（中秋那关要两分多钟，太长，不用）。 */
+export const PARTY_FEST: readonly FestId[] = ['xmas', 'cny', 'halloween'];
+
+export function partyPools(fest: FestId | null, recent: readonly string[] = []): PartyPools {
+  const pick = (ids: readonly string[]): Level[] => ids.flatMap((id) => LEVELS.find((l) => l.id === id) ?? []);
+  const special = fest && PARTY_FEST.includes(fest) ? festLevel(fest) : undefined;
+  return {
+    levels: { rain: GOLD_ARENAS, gold: GOLD_ARENAS, last: ARENAS, climb: pick(PARTY_CLIMB), race: [...(special ? [special] : []), ...pick(PARTY_RACE)] },
+    recent,
+    ...(special ? { finale: special.id } : {}),
+  };
 }
 
 /** 自制关（11-26，关卡编辑器）：手机局里收到房主发来的码、解开以后放在这里，快照按 id 找得到。 */

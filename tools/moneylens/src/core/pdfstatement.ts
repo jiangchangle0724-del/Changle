@@ -38,303 +38,29 @@
  */
 import { dayNumber, parseDay, type DateStyle, type Day } from "./dates";
 import type { AccountKind, ParsedLine, ParsedStatement, ReadResult, Warning } from "./model";
-import { parseAmount } from "./money";
 import { MAX_LINES } from "./ofx";
 import { said as takenApart } from "./how";
-import { linesOf, type PdfLine, type PdfPage, type PdfRun } from "./pdftext";
-import { runningBalances } from "./reconcile";
-import { lastFour, maskNumbers, tidy } from "./text";
+import {
+  amountOf, balanceOf, type Cell, cellsOf, type Columns, columnsOf, columnsOver, dayOf, endAmount, fullDates, leadingDates, lettered,
+  type Money, type NumberRole, partedAt, plain, signed, WORD, type Written,
+} from "./pdfcells";
+import { inRows, type Line } from "./pdfrows";
+import { linesOf, type PdfPage } from "./pdftext";
+import { reconcile, runningBalances } from "./reconcile";
+import { lastFour, maskNumbers, tidy, wordsOf } from "./text";
 
 /** What the caller knows before the file is read: the kind and currency of the account it is for. */
 export type PdfHints = { kind?: AccountKind; currency?: string };
-
-/**
- * Runs that stand together on a line: a word, a sentence, an amount. A gap of seven tenths of the type's height starts
- * the next one: the space between two words is under a third of it, and columns stand further apart than that.
- */
-type Cell = { text: string; x: number; right: number; h: number; /** what it was made of, while its text is all of it */ runs?: PdfRun[] | undefined };
-const CELL_GAP = 0.7;
-
-/** Print has many dashes ("–$200.00", "Dec 1 — Dec 31") and letters set as one ("ﬁ"): read as the plain ones. */
-const typed = (text: string): string => text.replace(/[\u2010-\u2015\u2212\ufe58\ufe63\uff0d]/g, "-").replace(/[\ufb00-\ufb06]/g, (joined) => joined.normalize("NFKC"));
-
-function cellsOf(line: Pick<PdfLine, "runs">): Cell[] {
-  const cells: (Cell & { runs: PdfRun[] })[] = [];
-  for (const run of line.runs) {
-    const last = cells[cells.length - 1];
-    const tall = Math.max(run.h, last?.h ?? 0, 1);
-    if (last && run.x - last.right < tall * CELL_GAP) {
-      const apart = run.x - last.right >= tall * 0.25 && !/\s$/.test(last.text) && !/^\s/.test(run.text);
-      last.text += (apart ? " " : "") + run.text;
-      last.right = Math.max(last.right, run.x + run.w);
-      last.h = Math.max(last.h, run.h);
-      last.runs.push(run);
-    } else cells.push({ text: run.text, x: run.x, right: run.x + run.w, h: run.h, runs: [run] });
-  }
-  return cells.map((cell) => ({ ...cell, text: tidy(typed(cell.text), 400) })).filter((cell) => cell.text !== "");
-}
-
-/**
- * The part of a cell that stands left of a column starting at `start`, give or take `slack`: a long name can run up to
- * the next column and be one cell with it. Of the runs around that place, the one nearest to it is where the column
- * starts (a PDF can set its words letter by letter).
- */
-function leftOf(cell: Cell, start: number, slack: number): string {
-  if (cell.right <= start - slack || !cell.runs?.some((run) => run.x >= start - slack)) return cell.text;
-  const nearest = cell.runs.reduce((a, b) => (Math.abs(b.x - start) < Math.abs(a.x - start) ? b : a)).x;
-  const edge = Math.abs(nearest - start) <= slack ? nearest : start;
-  return cellsOf({ runs: cell.runs.filter((run) => run.x < edge) }).map((part) => part.text).join(" ");
-}
-
-/** Text as its words are compared: no accents, no capitals. */
-const plain = (text: string): string => text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
-
-// ---------------------------------------------------------------------------------------------
-// Amounts
-// ---------------------------------------------------------------------------------------------
-
-/** An amount as printed: how much, whether a minus (or brackets) stood on it, and whether "CR" or "DR" did. */
-type Money = { value: number; minus: boolean; way: "CR" | "DR" | null };
-
-/**
- * The amount these words end with, and how many of them it takes; null when they do not end with one. An amount
- * here has its cents ("83.58", not "83"): a store's number or a day at the end of a description is not money.
- */
-function endAmount(words: readonly string[], currency: string, decimal: "." | ","): { money: Money; used: number } | null {
-  let at = words.length - 1;
-  let way: Money["way"] = null;
-  const marked = /^(cr|dr|od)\.?$/i.exec(words[at] ?? "");
-  if (marked && at > 0) {
-    way = marked[1]!.toLowerCase() === "cr" ? "CR" : "DR";
-    at--;
-  }
-  let text = words[at];
-  if (text === undefined) return null;
-  // a currency sign set apart, after the number ("83,58 $")
-  if (text === "$" && at > 0) text = `${words[--at]} $`;
-  // "CR" written against the number: "73.45CR"
-  const glued = /^(.*\d)(cr|dr|od)$/i.exec(text);
-  if (glued && !way) {
-    way = glued[2]!.toLowerCase() === "cr" ? "CR" : "DR";
-    text = glued[1]!;
-  }
-  if (!/(?:\d|^[-+−(]?[A-Z]{0,3}\$?[-+−]?)[.,]\d{2}\)?[-−]?(?: ?\$)?$/.test(text)) return null;
-  // thousands set apart by spaces, where a comma is the decimal sign: "1 234,56"
-  if (decimal === ",") while (at > 0 && /^[-+($]*\d{1,3}$/.test(words[at - 1]!) && /^\d{3}(?!\d)/.test(text)) text = `${words[--at]} ${text}`;
-  // a sign or a currency sign set apart, before the number: "$ 83.58", "- 83.58"
-  if (at > 0 && /^(?:[-+−(]?[A-Z]{0,3}\$|[-+−])$/.test(words[at - 1]!)) text = `${words[--at]}${text}`;
-  const value = parseAmount(text, currency, { decimal });
-  if (value === null) return null;
-  return { money: { value: Math.abs(value), minus: value < 0, way }, used: words.length - at };
-}
-
-/** A cell that is one amount and nothing else. */
-function amountOf(cell: Cell, currency: string, decimal: "." | ","): Money | null {
-  // ("= $3,664.79", under a sum)
-  const words = cell.text.replace(/^=\s*/, "").split(" ");
-  const got = endAmount(words, currency, decimal);
-  return got && got.used === words.length ? got.money : null;
-}
-
-type NumberRole = "amount" | "out" | "in" | "balance";
-
-/** An amount of a line with our sign: plus is into the account. `credit`: the statement is a credit card's. */
-function signed(money: Money, role: "amount" | "out" | "in", credit: boolean): number {
-  const turned = (value: number): number => (money.minus ? -value : value);
-  if (role === "out") return turned(-money.value);
-  if (role === "in") return turned(money.value);
-  if (money.way) return turned(money.way === "CR" ? money.value : -money.value);
-  return turned(credit ? -money.value : money.value);
-}
-
-/** A balance with our sign. A card's is what is owed, unless it says "CR"; a bank account's is what is there, unless it says "DR" or "OD". */
-function balanceOf(money: Money, credit: boolean): number {
-  const turned = (value: number): number => (money.minus ? -value : value);
-  if (money.way) return turned(money.way === "CR" ? money.value : -money.value);
-  return turned(credit ? -money.value : money.value);
-}
-
-// ---------------------------------------------------------------------------------------------
-// Dates
-// ---------------------------------------------------------------------------------------------
-
-/** A date as written: `full` has its year; `short` waits for the statement's. `numbers`: written in numbers only, month and day in an order to be settled. */
-type Written = { raw: string; full: boolean; numbers: boolean };
-
-const WORD = "[A-Za-z\\u00C0-\\u017F]{3,9}";
-const DATE_FORMS: readonly { form: RegExp; full: boolean; numbers: boolean }[] = [
-  { form: /^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}(?!\d)/, full: true, numbers: true },
-  { form: /^\d{1,2}[-/.]\d{1,2}[-/.](?:\d{4}|\d{2})(?!\d)/, full: true, numbers: true },
-  { form: new RegExp(`^${WORD}\\.? ?\\d{1,2},? \\d{4}(?!\\d)`), full: true, numbers: false },
-  { form: new RegExp(`^\\d{1,2}[ -]${WORD}\\.?,?[ -]\\d{4}(?!\\d)`), full: true, numbers: false },
-  { form: new RegExp(`^${WORD}\\.? ?\\d{1,2}(?![\\d/]|[.,]\\d)`), full: false, numbers: false },
-  { form: new RegExp(`^\\d{1,2}[ -]${WORD}\\.?(?![A-Za-z\\u00C0-\\u017F])`), full: false, numbers: false },
-  { form: /^\d{1,2}\/\d{1,2}(?![\d/]|[.,]\d)/, full: false, numbers: true },
-];
-
-/** Is this one real day, in some year and some order? (2000 has a 29th of February.) */
-const isDate = (written: Written): boolean => {
-  if (!written.numbers) return parseDay(written.full ? written.raw : `${written.raw} 2000`, "MDY") !== null;
-  if (/^\d{4}/.test(written.raw)) return parseDay(written.raw.replace(/[/.]/g, "-"), "YMD") !== null;
-  const whole = written.full ? written.raw : `${written.raw}/2000`;
-  return parseDay(whole, "MDY") !== null || parseDay(whole, "DMY") !== null;
-};
-
-/** The dates a text starts with, at most `most` of them, and what follows them. */
-function leadingDates(text: string, most: number): { dates: Written[]; rest: string } {
-  const dates: Written[] = [];
-  let rest = text;
-  while (dates.length < most) {
-    let found: Written | null = null;
-    for (const { form, full, numbers } of DATE_FORMS) {
-      const m = form.exec(rest);
-      if (!m) continue;
-      const written = { raw: m[0], full, numbers };
-      if (!isDate(written)) continue;
-      found = written;
-      break;
-    }
-    if (!found) break;
-    dates.push(found);
-    rest = rest.slice(found.raw.length).trimStart();
-  }
-  return { dates, rest };
-}
-
-/** Every date with its year in a text, in the order they stand. */
-function fullDates(text: string, style: DateStyle): Day[] {
-  const days: Day[] = [];
-  for (let i = 0; i < text.length; i++) {
-    if (i > 0 && /[\p{L}\p{N}]/u.test(text[i - 1]!)) continue;
-    const { dates } = leadingDates(text.slice(i), 1);
-    const written = dates[0];
-    if (!written?.full) continue;
-    const day = dayOf(written, style, undefined);
-    if (day) days.push(day);
-    i += written.raw.length - 1;
-  }
-  return days;
-}
-
-/** A line can be posted a little after the day its statement is dated; never much. */
-const AFTER_END = 7;
-
-/** The day a written date is. One without a year is the latest such day that is not past the statement's end. */
-function dayOf(written: Written, style: DateStyle, end: Day | undefined): Day | null {
-  if (written.full) {
-    if (!written.numbers) return parseDay(written.raw, "MDY");
-    return /^\d{4}/.test(written.raw) ? parseDay(written.raw.replace(/[/.]/g, "-"), "YMD") : parseDay(written.raw, style);
-  }
-  if (!end) return null;
-  const year = Number(end.slice(0, 4));
-  for (const y of [year, year - 1]) {
-    const day = written.numbers ? parseDay(`${written.raw}/${y}`, style) : parseDay(`${written.raw} ${y}`, "MDY");
-    if (day && dayNumber(day) <= dayNumber(end) + AFTER_END) return day;
-  }
-  return null;
-}
-
-// ---------------------------------------------------------------------------------------------
-// The row of column names
-// ---------------------------------------------------------------------------------------------
-
-type Columns = {
-  /** Where each date column starts, and whether it is the day the line was posted. */
-  dates: { x: number; posted: boolean }[];
-  /** Where descriptions start, when the row names that column. */
-  description: number | null;
-  numbers: { role: NumberRole; x: number; right: number }[];
-  /** Where a column before the dates numbers the lines ("REF.#"). */
-  numbered?: number;
-  /** Does the date stand after the amounts? */
-  after: boolean;
-  /** Columns that say something else of a line, its category or a rate: what stands in them is no part of its wording. */
-  aside: { x: number; right: number }[];
-};
-
-const numberRole = (text: string): NumberRole | null =>
-  /withdraw|debit|deduct|retrait|sortie|(?:paid|funds|money) out|支出|借方/.test(text)
-    ? "out"
-    : /deposit|credit|\badded\b|depot|entree|(?:paid|funds|money) in\b|存入|收入|贷方/.test(text)
-      ? "in"
-      : /balance|solde|余额/.test(text)
-        ? "balance"
-        : /amount|montant|金额/.test(text)
-          ? "amount"
-          : null;
-
-/** Does a cell have a letter in it, or the sign for a number? What has none stands under no name and is no name: a page's number, a mark in the margin. */
-const lettered = (cell: Cell): boolean => /[\p{L}#]/u.test(cell.text);
-
-/** Two names of dates set so close that they came as one cell ("Trans. Date Eff. Date"), each with its own place. */
-function datesApart(cell: Cell): Cell[] {
-  const m = /^(.{0,14}\bdate)\s*(\S.{0,14}\bdate|date)$/i.exec(cell.text);
-  if (!m) return [cell];
-  // (where the file sets it, or as far along as its letters are)
-  const about = cell.x + ((cell.right - cell.x) * (cell.text.length - m[2]!.length)) / cell.text.length;
-  const x = cell.runs?.find((run) => Math.abs(run.x - about) <= 12 && m[2]!.startsWith(tidy(run.text)))?.x ?? about;
-  return [{ ...cell, text: m[1]!, right: x }, { ...cell, text: m[2]!, x }];
-}
-
-/** A row of column names: short cells, a date first, and a column of money to its right. `above` is the line over it, which may finish the names ("POSTING" over "DATE"). */
-function columnsOf(row: readonly Cell[], above: readonly Cell[]): Columns | null {
-  const cells = row.flatMap(datesApart);
-  if (cells.length < 3) return null;
-  const columns: Columns = { dates: [], description: null, numbers: [], after: false, aside: [] };
-  for (const cell of cells) {
-    const text = plain(cell.text);
-    if (text.length > 32) continue;
-    const over = above
-      .filter((a) => a.x <= cell.right + 6 && a.right >= cell.x - 6 && a.text.length <= 32)
-      .map((a) => plain(a.text))
-      .join(" ");
-    // (a column's name can be set over two lines, "Amounts deducted" over "from your account ($)": what its own line
-    // doesn't say, the two together may; never for the date or the descriptions, whose line above can say anything)
-    const named = /\bdate\b|日期|description|detail|particular|transaction|activity|libelle|operation|说明|摘要|交易/.test(text);
-    const role = numberRole(text) ?? (named || !over ? null : numberRole(`${over} ${text}`));
-    if (/\bdate\b|日期/.test(text) && !role) columns.dates.push({ x: cell.x, posted: /post|inscri|report|入账|记账/.test(`${over} ${text}`) });
-    else if (role) columns.numbers.push({ role, x: cell.x, right: cell.right });
-    else if (columns.description === null && /description|detail|particular|transaction|activity|libelle|operation|说明|摘要|交易/.test(text)) columns.description = cell.x;
-    else if (cell === cells[0] && /^(?:ref|reference|item|line|no|n°|#)\b[ .#]*(?:no|number|#)?\.?$|^#$/.test(text)) columns.numbered = cell.x;
-    else if (columns.description !== null) columns.aside.push({ x: cell.x, right: cell.right });
-  }
-  const { dates, numbers } = columns;
-  if (dates.length < 1 || dates.length > 2 || !numbers.length) return null;
-  // the dates come first, or after the lines' numbers; or there is one, after the amounts of a table that begins with the wording
-  if (dates[0]!.x !== cells[columns.numbered === undefined ? 0 : 1]!.x) {
-    if (dates.length !== 1 || columns.description !== cells[0]!.x || !numbers.some((n) => n.right < dates[0]!.x)) return null;
-    columns.after = true;
-  }
-  // one column of each kind, and one column for both ways or one for each, never both
-  const roles = numbers.map((n) => n.role);
-  if (new Set(roles).size !== roles.length || (roles.includes("amount") && (roles.includes("out") || roles.includes("in")))) return null;
-  // which date is the day a line was posted: the one that says so, or else the second of two
-  if (dates.length === 1) dates[0]!.posted = true;
-  else if (dates[0]!.posted === dates[1]!.posted) [dates[0]!.posted, dates[1]!.posted] = [false, true];
-  numbers.sort((a, b) => a.right - b.right);
-  return columns;
-}
-
-/**
- * The names of the columns can stand on two lines with the second word of the dates alone on the lower one:
- * "TRANSACTION  POSTING  ACTIVITY DESCRIPTION  AMOUNT ($)" over "DATE  DATE". Read as one row of names, the dates
- * where the lower line has them: over them two names can stand so close that they came as one.
- */
-function columnsOver(row: readonly Cell[], above: readonly Cell[]): Columns | null {
-  const cells = row.flatMap(datesApart), over = (cell: Cell) => (a: Cell): boolean => a.x <= cell.right && a.right >= cell.x;
-  // (what else is on the lower line stands under none of the names: a panel beside the table)
-  const dates = cells.filter((cell, i) => i < 2 && plain(cell.text) === "date");
-  if (!dates.length || cells.some((cell, i) => i >= dates.length && (plain(cell.text) === "date" || above.some(over(cell))))) return null;
-  const others = above.filter((a) => lettered(a) && !dates.some((cell) => over(cell)(a)));
-  return columnsOf([...dates.map((cell) => ({ ...cell, text: `${above.filter(over(cell)).map((a) => a.text).join(" ")} date` })), ...others].sort((a, b) => a.x - b.x), []);
-}
 
 // ---------------------------------------------------------------------------------------------
 // Lines of the table
 // ---------------------------------------------------------------------------------------------
 
 /** A line of the table. `money` is empty when no amount stands on it; `dates` when it gives none. */
-type Row = { dates: Written[]; words: string; money: Partial<Record<NumberRole, Money>> };
+type Row = { dates: Written[]; words: string; trade: string; money: Partial<Record<NumberRole, Money>> };
+
+/** A line as it is shown to the person when it could not be read. */
+const wordsIn = ({ dates, words }: Pick<Row, "dates" | "words">): string => [...dates.map((date) => date.raw), words].join(" ");
 
 /** How far a date may start from where its column does. */
 const DATE_SLACK = 8;
@@ -397,9 +123,10 @@ function moneyOf(cells: readonly Cell[], columns: Columns, currency: string, dec
     rest.pop();
   }
   // (the first of the columns beside the wording is where the wording ends)
-  const beyond = Math.min(...columns.aside.map((other) => other.x));
-  const words = rest.map((cell, i) => (i > 0 && cell.x >= beyond - DATE_SLACK ? "" : leftOf(cell, beyond, DATE_SLACK))).filter((text) => text !== "");
-  return { words: words.join(" "), money };
+  const [next, after] = [...columns.aside].sort((a, b) => a.x - b.x), beyond = next?.x ?? Infinity, end = (after?.x ?? Infinity) - DATE_SLACK;
+  const parts = rest.map((cell, i): [string, string] => (i > 0 && cell.x >= beyond - DATE_SLACK ? ["", cell.x < end ? cell.text : ""] : partedAt(cell, beyond, DATE_SLACK)));
+  const [words, beside] = [0, 1].map((side) => parts.map((part) => part[side]!).filter((text) => text !== "").join(" "));
+  return { words: words!, trade: next?.trade ? beside! : "", money };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -415,7 +142,7 @@ const NUMBER = /^(?:(?:your )?(?:card|account) (?:number|no\.?|#)|numero de (?:c
 const MASKED = /(?:^|\D)(?=[\d ]*[x*])[\dx*]{4}[ -]?[\dx*]{4}[ -]?[\dx*]{4}[ -]?(\d{4})(?!\d)/;
 /** Two days with something between them, the last with its year: "NOV 24 TO DEC 23, 2026", "Nov. 30/26 - Dec. 31/26". */
 const ONE_DAY = `(?:${WORD}\\.? ?\\d{1,2}(?:,? \\d{4}|/\\d{2})?|\\d{1,2}[ -]${WORD}\\.?(?:,?[ -]\\d{4})?|\\d{4}[-/.]\\d{1,2}[-/.]\\d{1,2})(?!\\d)`;
-const RANGE = new RegExp(`(?<![\\p{L}\\p{N}])(${ONE_DAY})\\s*(?:to|-|–|—|au|through|至)\\s*(${ONE_DAY})`, "giu");
+const RANGE = new RegExp(`(?:^|[^\\p{L}\\p{N}])(${ONE_DAY})\\s*(?:to|-|–|—|au|through|至)\\s*(${ONE_DAY})`, "giu");
 /** Headings over a card's lines that say what kind they are. */
 const PAYMENTS = /^(?:your |new )*payments?(?: received)?(?: (?:and|&) credits?)?$|^(?:vos )?paiements?$/;
 const INTEREST = /^(?:your )?interest(?: charges?)?$|^(?:vos )?interets?$/;
@@ -507,23 +234,61 @@ function signedBy(lines: ParsedLine[], opening: number | undefined): boolean {
   return true;
 }
 
-/** How far below a line of the table a second line of its wording may stand, in heights of its type. */
+/** How far below a line of the table a second line of its wording may stand, in heights of its type; and how many are kept. */
 const NEXT_LINE = 1.7;
+const MEMO_LINES = 3;
+
+/**
+ * How good a reading is, by what can be told of it without the statement: whether every account's sums agree; how many
+ * of its lines were not read, or were read as something no line is (no words, a balance's own label, a day or an amount
+ * left in the words); how many lines there are, and how many with both their days; and how much of the wording it has.
+ */
+function worth(read: ReadResult): number[] {
+  if (!read.ok) return [0];
+  let agree = 1, faults = 0, lines = 0, days = 0, letters = 0;
+  for (const one of read.statements) {
+    if (reconcile(one.lines, one.opening, one.closing).status !== "reconciled") agree = 0;
+    faults += one.unread;
+    lines += one.lines.length;
+    for (const { description, memo = "", trade = "", date } of one.lines) {
+      const said = plain(description);
+      if (said === "" || isLabel(said, OPENING) || isLabel(said, CLOSING) || /[.,]\d{2}$/.test(said) || leadingDates(description, 1).dates.length) faults++;
+      if (date) days++;
+      // (letters only: half a day, "2026-11-", is no more of the wording)
+      letters += `${description}${memo}${trade}`.replace(/\P{L}+/gu, "").length;
+    }
+  }
+  return [1, agree, -faults, lines, days, letters];
+}
 
 export function readPdfStatement(pages: readonly PdfPage[], hints: PdfHints = {}): ReadResult {
   const currency = hints.currency ?? "CAD";
-  const laid = pages.map((page) => linesOf(page).map((line) => ({ y: line.y, h: line.h, cells: cellsOf(line) })).filter((line) => line.cells.length));
-  const everything = laid.flat();
+  const laid = pages.map((page): Line[] => linesOf(page).map((line) => ({ y: line.y, h: line.h, cells: cellsOf(line) })).filter((line) => line.cells.length));
   // how this statement writes its cents: with a point, or with a comma
   let [points, commas] = [0, 0];
-  for (const line of everything) {
+  for (const line of laid.flat()) {
     for (const cell of line.cells) {
       if (/\d\.\d{2}(?:\D{0,4})$/.test(cell.text)) points++;
       else if (/\d,\d{2}(?:\D{0,4})$/.test(cell.text)) commas++;
     }
   }
   const decimal = commas > points ? "," : ".";
+  // As its lines stand; and, for a table set as a web page sets one, with its rows put together first (pdfrows.ts).
+  // Which of the readings is right is seen in what comes of them, the first in case of doubt.
+  let best = readLines(laid, laid, currency, decimal, hints), good = worth(best);
+  for (const lean of ["left", "right"] as const) {
+    const rows = inRows(laid, currency, decimal, lean);
+    if (!rows) break;
+    const read = readLines(rows.pages, laid, currency, decimal, hints), value = worth(read);
+    // (a table that had rows to put together is read better so, all else being the same, as long as no word is lost)
+    const at = value.findIndex((n, i) => i < 5 && n !== (good[i] ?? 0));
+    if (at >= 0 ? value[at]! > (good[at] ?? 0) : rows.folded > 0 && value[5]! >= good[5]! && good[0]) [best, good] = [read, value];
+  }
+  return best;
+}
 
+/** `tabled`: the pages with the table's rows on a line each; `laid`: the pages as they are, for what the statement says of itself. */
+function readLines(tabled: readonly (readonly Line[])[], laid: readonly (readonly Line[])[], currency: string, decimal: "." | ",", hints: PdfHints): ReadResult {
   // --- the table: its rows of names, and the lines under each
   /**
    * A line of the table, the lines of wording under it, whether the first of its two dates is the day it was posted,
@@ -534,9 +299,13 @@ export function readPdfStatement(pages: readonly PdfPage[], hints: PdfHints = {}
   /** The accounts the table goes through, by the headings that name them; the first stands for none named. */
   const sections: Heading[] = [{}];
   let section = 0;
-  /** Lines that start like one and could not be read, under each account. */
-  const unreadIn = new Map<number, number>();
-  const unreadOne = () => unreadIn.set(section, (unreadIn.get(section) ?? 0) + 1);
+  /** What the lines say that start like one and could not be read, under each account. */
+  const unreadIn = new Map<number, string[]>();
+  const unreadOne = (words: string): void => {
+    const before = unreadIn.get(section);
+    if (before) before.push(words);
+    else unreadIn.set(section, [words]);
+  };
   let columns: Columns | null = null;
   let tables = 0;
   let everyTableBanked = true;
@@ -548,11 +317,11 @@ export function readPdfStatement(pages: readonly PdfPage[], hints: PdfHints = {}
   let names: "under" | "before" | null = null;
   /** Has the table said its closing balance? What stands under that with an amount and no day is no line of it. */
   let closed = false;
-  for (const page of laid) {
+  for (const page of tabled) {
     /** `last`: the line of the table just read. `head`: wording whose amounts are still to come, with its day. `end`: how far down the table has come. */
     const at: { last: { found: Found; y: number; h: number } | null; head: { dates: Written[]; words: string; dated: boolean } | null; end: { y: number; h: number } | null } = { last: null, head: null, end: null };
     const drop = () => {
-      if (at.head?.dated) unreadOne();
+      if (at.head?.dated) unreadOne(wordsIn(at.head));
       at.head = null;
     };
     const take = (row: Row, line: { y: number; h: number }): void => {
@@ -565,6 +334,12 @@ export function readPdfStatement(pages: readonly PdfPage[], hints: PdfHints = {}
     };
     for (let n = 0; n < page.length; n++) {
       const line = page[n]!;
+      if (line.more) {
+        const words = line.cells.map((cell) => cell.text).join(" ");
+        // (a store's number on a line of its own is part of its name; a long one that some statements set there is not)
+        if (at.last && at.last.found.memo.length < MEMO_LINES && /\p{L}|^#?\d{1,6}$/u.test(words)) at.last.found.memo.push(words);
+        continue;
+      }
       // the line above this one, past what only stands beside it (a mark in the margin, a panel)
       const [left, right] = [line.cells[0]!.x, line.cells.at(-1)!.right];
       const before = page.slice(Math.max(0, n - 3), n).reverse().find((one) => one.cells.some((cell) => lettered(cell) && cell.x <= right && cell.right >= left));
@@ -620,7 +395,7 @@ export function readPdfStatement(pages: readonly PdfPage[], hints: PdfHints = {}
           at.last = null;
           at.end = line;
         } else {
-          unreadOne();
+          unreadOne(wordsIn(row));
           at.last = null;
         }
         continue;
@@ -645,7 +420,7 @@ export function readPdfStatement(pages: readonly PdfPage[], hints: PdfHints = {}
           at.head = { dates: day, words, dated: false };
           at.last = null;
           at.end = line;
-        } else if (at.last && at.last.found.memo.length < 3 && near(at.last, NEXT_LINE)) {
+        } else if (at.last && at.last.found.memo.length < MEMO_LINES && near(at.last, NEXT_LINE)) {
           // more of the line above (not the long number some statements set there by itself)
           if (banked && !at.last.found.memo.length && takenApart(at.last.found.row.words).who === "") names ??= "under";
           if (/\p{L}/u.test(words)) at.last.found.memo.push(words);
@@ -675,7 +450,7 @@ export function readPdfStatement(pages: readonly PdfPage[], hints: PdfHints = {}
         if (at.head.dated) names = "before";
         take({ dates: at.head.dates, ...rest, words: `${at.head.words} ${rest.words}` }, line);
       } else if (day.length) take({ dates: day, ...rest }, line);
-      else unreadOne();
+      else unreadOne(rest.words);
     }
     drop();
   }
@@ -709,8 +484,14 @@ export function readPdfStatement(pages: readonly PdfPage[], hints: PdfHints = {}
         /** What stands under a label, on the next line, where nothing stands beside it (something else can stand between, further along). */
         const under = (): string => page.slice(row + 1, row + 4).filter((next, i) => i === 0 || next.y - line.y <= Math.max(line.h, 1) * 2.5)
           .flatMap((next) => next.cells).find((c) => c.x <= cell.right + 12 && c.right >= cell.x - 12)?.text ?? "";
-        if (!said.opening && isLabel(text, OPENING)) said.opening = beside(line.cells, at, currency, decimal);
-        else if (!said.closing && isLabel(text, CLOSING)) said.closing = beside(line.cells, at, currency, decimal);
+        /** The amount this label names: beside it, or set against it in the same cell ("Closing balance $1,623.31"). */
+        const named = (name: RegExp): Money | undefined => {
+          if (isLabel(text, name)) return beside(line.cells, at, currency, decimal);
+          const words = cell.text.split(" "), got = endAmount(words, currency, decimal);
+          return got && got.used < words.length && isLabel(plain(words.slice(0, -got.used).join(" ")), name) ? got.money : undefined;
+        };
+        said.opening ??= named(OPENING);
+        said.closing ??= named(CLOSING);
         if (!said.period && PERIOD.test(text)) {
           // (the two days of a period can be set as one run or as three; what else stands on the line comes after them)
           const days = fullDates(line.cells.slice(at).map((c) => c.text).join(" "), style);
@@ -736,11 +517,11 @@ export function readPdfStatement(pages: readonly PdfPage[], hints: PdfHints = {}
   for (const one of found) groups.set(one.section, [...(groups.get(one.section) ?? []), one]);
   const several = groups.size > 1;
   const statements: ParsedStatement[] = [];
-  let unread = [...unreadIn.values()].reduce((a, b) => a + b, 0);
+  let unread = [...unreadIn.values()].reduce((n, lines) => n + lines.length, 0);
   for (const [key, rows] of groups) {
     // (with one account, what the statement says of itself is that account's; with several, each says its own
     // balances in its table, on the lines that name them)
-    const built = statementOf(rows, sections[key]!, unreadIn.get(key) ?? 0, several ? { card: said.card } : said);
+    const built = statementOf(rows, sections[key]!, unreadIn.get(key) ?? [], several ? { card: said.card } : said);
     unread += built.unread;
     if (built.statement) statements.push(built.statement);
   }
@@ -748,7 +529,7 @@ export function readPdfStatement(pages: readonly PdfPage[], hints: PdfHints = {}
   return { ok: true, statements };
 
   /** One account's lines, read with the statement's dates, made into its statement; null with none read. */
-  function statementOf(rows: Found[], heading: Heading, unreadBefore: number, says: Said): { statement: ParsedStatement | null; unread: number } {
+  function statementOf(rows: Found[], heading: Heading, before: readonly string[], says: Said): { statement: ParsedStatement | null; unread: number } {
     const kind: AccountKind | undefined = heading.kind ?? hints.kind ?? (says.card ? "credit" : undefined);
     const credit = kind === "credit";
     const [from, to] = [said.period?.[0], said.period?.[1] ?? said.dated];
@@ -756,7 +537,7 @@ export function readPdfStatement(pages: readonly PdfPage[], hints: PdfHints = {}
     /** The day of the line that states the opening balance: where the account's period starts, when none is said. */
     let openedOn: Day | undefined;
     const warnings = new Set<Warning>(dateWarnings);
-    let unread = 0;
+    const unread = [...before];
     const lines: ParsedLine[] = [];
     let unsigned = 0;
     let ways = 0;
@@ -773,7 +554,7 @@ export function readPdfStatement(pages: readonly PdfPage[], hints: PdfHints = {}
           openingSaid ??= balance;
           openedOn ??= posted ?? undefined;
         } else if (balance && isLabel(label, CLOSING)) closingSaid ??= balance;
-        else unread++;
+        else unread.push(wordsIn(row));
         continue;
       }
       let value = 0;
@@ -790,11 +571,12 @@ export function readPdfStatement(pages: readonly PdfPage[], hints: PdfHints = {}
       const interest = credit && under === "interest" && !/interest|interet/.test(plain(row.words)) ? "INTEREST " : "";
       const line: ParsedLine = { posted, amount: value, description: tidy(maskNumbers(interest + row.words)) };
       if (other && other !== posted) line.date = other;
+      if (row.trade) line.trade = tidy(row.trade, 60);
       if (memo.length) line.memo = tidy(maskNumbers(memo.join(" ")));
       if (balance) line.balance = balanceOf(balance, credit);
       lines.push(line);
     }
-    if (!lines.length) return { statement: null, unread };
+    if (!lines.length) return { statement: null, unread: unread.length - before.length };
     // Oldest first. A statement that lists the newest first is turned round. One with no balances is then put in the
     // order of its days, lines of one day staying as they stood: a card's statement lists each card by itself. One with
     // a balance after every line is left in the order the balances follow.
@@ -819,7 +601,7 @@ export function readPdfStatement(pages: readonly PdfPage[], hints: PdfHints = {}
       else if (run && opening !== undefined && lines.at(-1)!.balance !== undefined) closing ??= run.closing;
     }
     if (opening === undefined || closing === undefined) warnings.add("no-closing-balance");
-    if (unreadBefore + unread) warnings.add("lines-left-out");
+    if (unread.length) warnings.add("lines-left-out");
     const last4 = heading.last4 ?? said.last4;
     const begins = from ?? openedOn;
     const statement: ParsedStatement = {
@@ -830,9 +612,10 @@ export function readPdfStatement(pages: readonly PdfPage[], hints: PdfHints = {}
       ...(opening === undefined ? {} : { opening }),
       ...(closing === undefined ? {} : { closing }),
       lines,
-      unread: unreadBefore + unread,
+      unread: unread.length,
+      ...wordsOf(unread),
       warnings: [...warnings],
     };
-    return { statement, unread };
+    return { statement, unread: unread.length - before.length };
   }
 }

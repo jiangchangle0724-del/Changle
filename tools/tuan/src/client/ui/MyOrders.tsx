@@ -14,13 +14,15 @@ import { waitingHere } from "../../engine/here";
 import { clockOf } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import { weighed } from "../../engine/types";
+import { plainOf, useAlike } from "../alike";
 import { ApiFail, deskPath, getDesk, moveOrder, moveOrders } from "../api";
 import { said, slotDayWords, t, type Key } from "../i18n";
 import { replaceAddress } from "../nav";
 import { IconCheck, IconClock, IconClose, IconNext, IconPin, IconSearch, money, qtyText, Skeleton } from "./common";
 import { confetti } from "./confetti";
 import { Desk, makesNow, sellsGoods, type DeskAt } from "./Desk";
-import { TroublePanel, useMerchant } from "./My";
+import { goodsSaid, TroublePanel, useMerchant } from "./My";
+import { ToBring } from "./ToBring";
 
 export function MyOrders() {
   return (
@@ -123,6 +125,7 @@ function GoodsOrders({ desk }: { desk: DeskAt }) {
     return isView(asked) ? asked : "do";
   });
   const [typed, setTyped] = useState("");
+  const alike = useAlike(typed);
   const [busy, setBusy] = useState<string | null>(null);
   // cards done with, as they were: they keep their place, ticked, until they've folded away
   const [settling, setSettling] = useState<ReadonlyMap<string, DeskOrder>>(() => new Map());
@@ -156,7 +159,7 @@ function GoodsOrders({ desk }: { desk: DeskAt }) {
   // (a card settling stands where it was)
   const standing = useMemo(() => orders.map((order) => settling.get(order.code) ?? order), [orders, settling]);
   const looked = typed.trim() ? "all" : view;
-  const groups = useMemo(() => deskGroups(typed.trim() ? standing.filter((order) => deskFinds(order, typed)) : standing, looked, now), [standing, looked, typed, now]);
+  const groups = useMemo(() => deskGroups(typed.trim() ? standing.filter((order) => deskFinds(order, typed, plainOf)) : standing, looked, now), [standing, looked, typed, now, alike]);
   const counts = deskCounts(orders, now);
 
   // the last of the list done with, by hand: a little paper for it
@@ -290,6 +293,7 @@ function GoodsOrders({ desk }: { desk: DeskAt }) {
       </label>
       {!typed.trim() && <Views view={view} counts={counts} onPick={show} />}
 
+      {!typed.trim() && (view === "do" || view === "hand") && <ToBring slug={shop.slug} n={page.orders.filter((order) => order.status === "confirmed" && order.how === "delivery" && !order.post && order.pickedAt === null).length + (page.made ?? 0)} runs={page.runs} looking={looking && sellsGoods(shop)} />}
       {looked === "pay" && counts.pay > 0 && (
         <a class="wb-owed" href={`${BASE}/my/s/${shop.slug}/pay`}>
           <span>
@@ -404,9 +408,6 @@ function Views({ view, counts, onPick }: { view: DeskView; counts: Record<DeskVi
   );
 }
 
-/** What's in it, in a line. */
-const goodsOf = (order: DeskOrder): string => order.lines.map((line) => (!weighed(line.unit) && line.qty === 1000 ? said(line.name) : `${said(line.name)} ×${qtyText(line.unit, line.qty)}`)).join(t("homeAnd"));
-
 /** An order in the list: whose it is, what's in it, where and when it goes, what it comes to; and its one button. */
 function Card({ order, list, several, act, view, now, busy, done, fresh, came, onAct, onGone }: { order: DeskOrder; list: string; several: boolean; act: ReturnType<typeof actOf>; view: DeskView; now: number; busy: boolean; done: boolean; fresh: boolean; came: boolean; onAct: (act: Act) => void; onGone: () => void }) {
   const here = waitingHere(order, now);
@@ -429,7 +430,7 @@ function Card({ order, list, several, act, view, now, busy, done, fresh, came, o
                 {money(order.due)}
               </span>
             </span>
-            <span class="wb-order-goods">{goodsOf(order)}</span>
+            <span class="wb-order-goods">{goodsSaid(order.lines)}</span>
             <span class="wb-order-where">
               {here ? (
                 <span class="wb-order-here">

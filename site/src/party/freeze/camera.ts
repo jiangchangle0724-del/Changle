@@ -6,68 +6,38 @@
  * (woodcam.ts): its lights on the real room while the music plays, and all of it turned to wood when
  * it stops, live, with the people as painted figures; whoever moves comes back out of the wood.
  * While everyone dances the model does no more than glance, so the phone stays cool.
+ * The few seconds round each cut are kept in this page's memory for the film at the end (film/shoot.ts).
  * The picture never leaves the phone. The WebAssembly is the one 一起跳 serves from changle.ca itself
  * (/party/camera/wasm, built by games/party-server); the model is this game's own (/models/freeze/).
  * Both load the first time a camera is turned on, so neither is in the site's first download.
  */
 import type { ImageSegmenter } from "@mediapipe/tasks-vision";
+import { bring, ENGINE_BYTES, Lost, WASM, WECHAT, type CamStatus } from "../camera/engine";
+import { canFilm } from "../../film/can";
 import { reduced } from "../../lib/anim";
 import { bodiesOf, outlineJudge, torsoIn, type Box, type Look } from "./camjudge";
 import { beatAt, partAt, type Tempo } from "./club/time";
+import type { Clip, Shoot } from "./film/shoot";
 import { makeSteady, type Shift } from "./steady";
 import { makeWoodCam, type Lights, type WoodCam } from "./woodcam";
 
-const WASM = "/party/camera/wasm";
 const OUTLINES = "/models/freeze/selfie_segmenter.tflite";
-/** what the model runs on, unpacked (about 3 MB on the way here) */
-const ENGINE_BYTES = 11_153_617;
-/** nothing more of it for this long: the connection is gone */
-const STALL_MS = 15_000;
 
-/** in WeChat's own browser: a camera there is up to WeChat */
-export const WECHAT = typeof navigator !== "undefined" && /MicroMessenger/i.test(navigator.userAgent);
-
-/** "loading": the camera, and what sees people in its picture, are on their way; "lost": the second never came (the network) */
-export type CamStatus = "off" | "loading" | "denied" | "noCamera" | "failed" | "lost" | "on";
-
-class Lost extends Error {}
+export { WECHAT, type CamStatus };
 
 /** how much of the engine is here, 0 to 1, and who wants to know */
 let come = 0;
 let onCome: (() => void) | null = null;
 
-/** The engine, fetched here so the phone can say how far it's come: 3 MB is a second at home and half a minute in a basement bar. Its address in memory. */
+/** The engine, and how far it has come. Its address in memory. */
 async function fetchEngine(url: string): Promise<string> {
-  const stop = new AbortController();
-  let stall = 0;
-  const alive = () => {
-    window.clearTimeout(stall);
-    stall = window.setTimeout(() => stop.abort(), STALL_MS);
-  };
-  alive();
-  try {
-    const r = await fetch(url, { signal: stop.signal });
-    if (!r.ok || !r.body) throw new Error(String(r.status));
-    const reader = r.body.getReader();
-    const parts: Uint8Array<ArrayBuffer>[] = [];
-    let got = 0;
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      alive();
-      parts.push(value);
-      got += value.byteLength;
-      const now = Math.min(0.99, got / ENGINE_BYTES);
-      if (Math.floor(now * 100) === Math.floor(come * 100)) continue;
-      come = now;
-      onCome?.();
-    }
-    return URL.createObjectURL(new Blob(parts, { type: "application/wasm" }));
-  } catch (e) {
-    throw new Lost(String(e));
-  } finally {
-    window.clearTimeout(stall);
-  }
+  const parts = await bring(url, (got) => {
+    const now = Math.min(0.99, got / ENGINE_BYTES);
+    if (Math.floor(now * 100) === Math.floor(come * 100)) return;
+    come = now;
+    onCome?.();
+  });
+  return URL.createObjectURL(new Blob(parts, { type: "application/wasm" }));
 }
 
 let model: Promise<ImageSegmenter> | null = null;
@@ -106,6 +76,8 @@ const GLOW_MS = 500;
 const WOOD_MS = 950;
 const THAW_MS = 520;
 const FREE_MS = 420;
+/** how long before the cut its film starts */
+const BEFORE_MS = 3200;
 const DARK: Lights = { show: 0, beat: 0, pulse: 0, cold: 0, power: 1, gain: 1 };
 /** how bright an ordinary room is in a picture, in light and not in numbers (0 to 1) */
 const ROOM_LIGHT = 0.24;
@@ -191,6 +163,12 @@ export class FreezeCamera {
   /** a phone that can't keep up draws it smaller */
   private fine = 1;
   private slow = 0;
+
+  /** the last round as this camera had it, for the film (null: it wasn't kept) */
+  footage: Promise<Clip | null> | null = null;
+  private film: Shoot | null = null;
+  /** when to begin keeping it (0: this isn't a round), a little before the music is to cut */
+  private rollAt = 0;
 
   constructor() {
     this.view = document.createElement("div");
@@ -296,6 +274,15 @@ export class FreezeCamera {
     if (this.stream !== mine) return false;
     this.status = "on";
     this.tell();
+    // (last, and only where a film could be made and handed over)
+    if (!this.film && canFilm())
+      void import("./film/shoot").then(
+        (m) => {
+          this.film = m.makeShoot();
+          void this.film.prepare(this.video.videoWidth, this.video.videoHeight);
+        },
+        () => undefined,
+      );
     return true;
   }
 
@@ -345,6 +332,8 @@ export class FreezeCamera {
     cancelAnimationFrame(this.loop);
     cancelAnimationFrame(this.paint);
     this.judge.clear();
+    this.film?.drop();
+    this.rollAt = 0;
     this.who = this.drawn = null;
     this.woodAt = this.thawAt = 0;
     this.tempo = null;
@@ -364,12 +353,16 @@ export class FreezeCamera {
 
   /* ---------------------------------------------------------------- a round */
 
-  /** Back to the live picture, with nobody caught: the colour comes back. `tempo`: the round's music, for the lights. */
-  live(tempo: Tempo | null = null) {
+  /** Back to the live picture, with nobody caught: the colour comes back. `tempo`: the round's music, for the lights; `stop`: when it's going to cut (performance.now ms). */
+  live(tempo: Tempo | null = null, stop = 0) {
     this.judge.clear();
     this.steady = null;
     this.held = false;
     this.tempo = tempo;
+    this.footage = null;
+    this.film?.drop();
+    this.rollAt = tempo && stop ? stop - BEFORE_MS : 0;
+    if (this.rollAt && this.video.videoWidth) void this.film?.prepare(this.video.videoWidth, this.video.videoHeight);
     this.aimUntil = tempo ? tempo.start + GLOW_MS : Infinity;
     this.view.classList.remove("is-held");
     this.draw();
@@ -388,6 +381,11 @@ export class FreezeCamera {
     this.who = this.drawn = null;
     this.wood?.mask(null, 0, 0);
     this.view.classList.add("is-wood");
+    // (cut before its time: what comes after is still worth keeping)
+    if (this.rollAt && this.film) {
+      if (!this.film.rolling && this.fine === 1) this.film.begin();
+      this.film.cut(this.cutAt);
+    }
   }
 
   /** the hold has settled: from now on, whoever moves is caught */
@@ -432,6 +430,11 @@ export class FreezeCamera {
       g.drawImage(wood ? this.wood!.canvas : v, 0, 0, w, h);
       g.restore();
       this.boxes(g, w, h);
+      if (this.film?.rolling) {
+        const now = performance.now();
+        this.film.picture(wood ? this.wood!.canvas : v, this.facing === "user", now, true);
+        this.footage = this.film.end(now, { music: this.tempo, movers: this.judge.caught, around: this.around(), mirror: this.facing === "user" });
+      }
     }
     this.held = true;
     this.view.classList.add("is-held");
@@ -533,6 +536,16 @@ export class FreezeCamera {
     });
     this.fresh = false;
     this.view.classList.add("is-lit");
+    this.keepPicture();
+  }
+
+  /** What's on the screen now, into the round's clip, from a little before the cut on. (Not on a phone that has its hands full with the picture itself.) */
+  private keepPicture() {
+    const f = this.film;
+    if (!f || !this.rollAt || this.held) return;
+    const now = performance.now();
+    if (!f.rolling && !this.woodAt && this.fine === 1 && now >= this.rollAt && now < this.rollAt + BEFORE_MS) f.begin();
+    f.picture(this.wood ? this.wood.canvas : this.video, this.facing === "user", now);
   }
 
   /** Whoever moved, in red corners with the word (everyone else is a wooden figure, and says so by itself). */
@@ -613,6 +626,7 @@ export class FreezeCamera {
     if (v.readyState >= 2 && v.currentTime !== this.lastVideoTime) {
       this.lastVideoTime = v.currentTime;
       this.fresh = true;
+      if (!this.wood) this.keepPicture();
       const t = performance.now();
       this.frameAt = t;
       this.tries = 0;

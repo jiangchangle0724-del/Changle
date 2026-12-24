@@ -8,7 +8,7 @@
  */
 export type RecordId =
   | "daily" | "hits" | "xmas" | "nye" | "cny" | "ktv" | "en" | "viral" | "y2k" | "love" | "throwback" | "canto" | "gold" | "kpop" | "jpop" | "screen" | "kids" | "vpop"
-  | "singer" | "world" | "classic" | "mix" | "box" | "own";
+  | "ours" | "singer" | "world" | "classic" | "mix" | "box" | "own";
 
 export type Rec = {
   id: RecordId;
@@ -21,15 +21,18 @@ export type Rec = {
   deep: string;
   /** its toy (public/art/v1/record, label) when it isn't named after the record */
   art?: string;
-  /** what it plays: a hand-picked list ("#id"), another pool, the built-in tunes, or the players' own music app */
+  /** what it plays: a hand-picked list ("#id"), another pool, the built-in tunes, the players' own music app, or a song from each of them */
   pool?: string;
-  kind?: "melody" | "own" | "singer" | "mix" | "daily";
+  kind?: "melody" | "own" | "singer" | "mix" | "daily" | "ours";
   /** in the year's days it goes up front: [month, day] to [month, day] */
   season?: [[number, number], [number, number]];
+  /** a new way to play: a sticker on its sleeve till this day */
+  newUntil?: string;
 };
 
 export const CRATE: Rec[] = [
   { id: "hits", zh: "人人会唱", en: "Everybody Knows", sub: { zh: "周杰伦、五月天、Taylor Swift，前奏一响就想喊", en: "Jay Chou to Taylor Swift: the ones the whole table shouts" }, gel: "#b072ff", deep: "#5a2bd1" },
+  { id: "ours", zh: "一人一首", en: "Our Mixtape", sub: { zh: "每人偷偷放一首，先猜歌名，再猜是谁放的", en: "Everyone sneaks one in. Name it, then guess whose it is" }, gel: "#ffe3b3", deep: "#a2338f", kind: "ours", newUntil: "2027-01-22" },
   { id: "daily", zh: "今日唱片", en: "Today's Record", sub: { zh: "每天五首，全世界都一样，比比谁分高", en: "Five songs a day, the same for everyone" }, gel: "#ff8a6b", deep: "#c2334d", kind: "daily" },
   { id: "xmas", zh: "圣诞", en: "Christmas", sub: { zh: "All I Want for Christmas、Last Christmas、圣诞结", en: "All I Want for Christmas, Last Christmas and friends" }, gel: "#4be38f", deep: "#0b7a55", season: [[12, 1], [12, 27]] },
   { id: "nye", zh: "跨年", en: "New Year's Eve", sub: { zh: "派对动物、Dancing Queen、倒数，唱到零点", en: "Dancing Queen, Firework, 派对动物: till midnight" }, gel: "#8fb0ff", deep: "#231a78", season: [[12, 20], [1, 3]] },
@@ -56,6 +59,8 @@ export const CRATE: Rec[] = [
 ];
 
 /** A record's line as it's shown: a name or a title in Latin letters isn't cut in two at the end of a line (Taylor Swift). */
+export const isNewRec = (r: Rec, d = new Date()) => !!r.newUntil && d.toISOString().slice(0, 10) < r.newUntil;
+
 export const subOf = (r: Rec, zh: boolean) => (zh ? r.sub.zh.replace(/([A-Za-z]) (?=[A-Za-z])/g, "$1\u00a0") : r.sub.en);
 
 export const REC = Object.fromEntries(CRATE.map((r) => [r.id, r])) as Record<RecordId, Rec>;
@@ -93,16 +98,16 @@ const EN_FIRST: RecordId[] = ["en", "daily", "throwback", "kpop", "screen", "lov
 
 /**
  * The shelf as this phone sees it: it opens at the one everybody knows, with a record on either side of
- * it (today's on its left, or the next favourite at a table of phones, where today's isn't played), then
- * the season's; a season gone by is left out.
+ * it, then the season's; a season gone by is left out. On its left: a song from each of them, where there
+ * are enough of them to guess whose (`group`), else today's, which is for one.
  */
-export function shelf(zh: boolean, d: Date, daily = true): Rec[] {
+export function shelf(zh: boolean, d: Date, daily = true, group = false): Rec[] {
   const first = REC[firstRec(zh)];
   const list = zh ? CRATE : [...EN_FIRST.map((id) => REC[id]), ...CRATE.filter((r) => !EN_FIRST.includes(r.id))];
-  const open = list.filter((r) => r !== first && (!r.season || inSeason(r, d)) && (daily || r.kind !== "daily"));
+  const open = list.filter((r) => r !== first && (!r.season || inSeason(r, d)) && (daily || r.kind !== "daily") && (group || r.kind !== "ours"));
   const now = open.filter((r) => r.season);
   const rest = open.filter((r) => !r.season);
-  const left = rest.find((r) => r.kind === "daily") ?? rest[0];
+  const left = rest.find((r) => r.kind === (group ? "ours" : "daily")) ?? rest[0];
   return [left, first, ...now, ...rest.filter((r) => r !== left)];
 }
 

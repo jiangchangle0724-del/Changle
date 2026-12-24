@@ -1,5 +1,5 @@
 # 藏在人群里 · Hide in the Crowd in a real iPhone's Safari (Apple's simulator), before it ships: put the label
-# `ios-hide` on a pull request and this opens a round with friends, 闯关's map and the four places, photographs them,
+# `ios-hide` on a pull request and this opens a round with friends, 闯关's map, 今日一关 and the four places, photographs them,
 # and says how many pictures a second it draws and how long a punch takes (games/hide-crowd/scripts/ios-look.mjs).
 # The pictures are the run's artifact (`gh run download`), what it measured is in its log. Chromium and WebKit on
 # Linux can't show what only the phone does. Free on a public repository. Nothing here blocks a merge.
@@ -21,9 +21,10 @@ concurrency:
 jobs:
   look:
     if: github.event.label.name == 'ios-hide' && github.event.pull_request.head.repo.full_name == github.repository
-    # (the newest iPhone, with a queue of its own that is mostly minutes; the other arm Macs take an hour or two, and
-    # the Intel ones have no graphics chip: hang-on-ios.yml)
-    runs-on: xcode-27
+    # (whichever queue is shorter: on 2026-12-24 the ordinary arm Macs took minutes, and the ones with the newest
+    # iPhone half an hour, once never. Those: "ios-mac: xcode-27" in the pull request. The Intel ones have no graphics
+    # chip: hang-on-ios.yml)
+    runs-on: "${{ contains(github.event.pull_request.body, 'ios-mac: xcode-27') && 'xcode-27' || 'macos-latest' }}"
     timeout-minutes: 75
     defaults:
       run:

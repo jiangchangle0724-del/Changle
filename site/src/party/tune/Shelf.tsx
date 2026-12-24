@@ -1,5 +1,6 @@
-import { ListMusic, Mic, Plus } from "lucide-react";
+import { ListMusic, Mic, Plus, Shuffle } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { themeOf, unbroken, type OurTheme } from "../../data/ourThemes";
 import { subOf, type Rec, type RecordId } from "../../data/records";
 import { MOST } from "../../lib/crowd";
 import { setLight } from "../../lib/motion";
@@ -41,6 +42,9 @@ type Props = {
   onAlone?: (alone: boolean) => void;
   /** how each looks (a table's seats have their own colours) */
   looksBy?: ReturnType<typeof useLooks>;
+  /** 一人一首: the question it asks tonight, and another one */
+  theme?: OurTheme;
+  onTheme?: () => void;
   /** only watching (online: the host is choosing) */
   disabled?: boolean;
   children?: ReactNode;
@@ -51,7 +55,7 @@ type Props = {
  * it. How it's played is one line above the button, as in every game (How.tsx). Two taps to play: the
  * site's card, and 放这张.
  */
-export function Shelf({ recs, at, onAt, onOpen, singer, onSinger, singerOpen, onSingerOpen, mix, onMix, say, refs, people, alone = false, onAlone, looksBy, disabled = false, children }: Props) {
+export function Shelf({ recs, at, onAt, onOpen, singer, onSinger, singerOpen, onSingerOpen, mix, onMix, say, refs, people, alone = false, onAlone, looksBy, theme, onTheme, disabled = false, children }: Props) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const rec = recs.find((r) => r.id === at) ?? recs[0];
@@ -84,6 +88,16 @@ export function Shelf({ recs, at, onAt, onOpen, singer, onSinger, singerOpen, on
             <span>{poolWords(mix, zh)}</span>
             <em>{zh ? "调" : "Mix"}</em>
           </button>
+        ) : rec.kind === "ours" && theme && !disabled ? (
+          <button type="button" className="hw-pill shf-theme" onClick={onTheme}>
+            <span key={theme.id}>{zh ? theme.zh : unbroken(themeOf(theme, null, false))}</span>
+            <em>
+              <Shuffle size={15} aria-hidden="true" />
+              {zh ? "换一题" : "Another"}
+            </em>
+          </button>
+        ) : rec.kind === "ours" && theme ? (
+          <p>{zh ? `每人放一首：${theme.zh}` : unbroken(themeOf(theme, null, false))}</p>
         ) : (
           <p>{say?.[rec.id] ?? subOf(rec, zh)}</p>
         )}

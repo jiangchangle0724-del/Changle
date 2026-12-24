@@ -5,6 +5,7 @@ import { OFFER_RE, SLUG_RE } from "../engine/ids";
 import { deskPath, getDesk, getGrowth, getHelpers, getMy, getMyCustomers, getMyDoc, getMyOffer, getMyPayments, getMyReport, getMyShop, getMyTop, session, shopShown } from "./api";
 import { boardPath, getBoard, getBookSetup } from "./api-book";
 import { getCustoms, getCustomSetup, getShopCustom } from "./api-custom";
+import { getRun, runPath } from "./api-run";
 import { kept } from "./kept";
 import { partsOf } from "./nav";
 
@@ -33,6 +34,7 @@ export async function warmMerchant(url: URL) {
   if (sub === "customs") return one && !one.startsWith("S-") ? getShopCustom(one) : getCustoms(id);
   if (sub === "custom") return getCustomSetup(id);
   if (sub === "top") return getMyTop(id);
+  if (sub === "run") return getRun(id);
   return url.searchParams.get("helpers") === "1" ? getHelpers(id) : getMyShop(id);
 }
 
@@ -59,6 +61,7 @@ function merchantReads(url: URL): string[] {
   if (sub === "customs") return [one && !one.startsWith("S-") ? `/my/customs/${one}` : `/my/shops/${id}/customs`];
   if (sub === "custom") return [`/my/shops/${id}/custom`];
   if (sub === "top") return [`/my/shops/${id}/top`];
+  if (sub === "run") return [runPath(id)];
   return [url.searchParams.get("helpers") === "1" ? `/my/shops/${id}/helpers` : `/my/shops/${id}`];
 }
 /** A merchant page draws whole at once from what this phone kept of it. */

@@ -191,6 +191,8 @@ test("大屏上的「变回玩家」和「退出」：没人时直接走，有�
   await wake();
   await way("退出").click();
   await expect(asked).toContainText("大家在手机上接着玩");
+  // (it takes the keys once it's open: pressed before that, Enter only asks again)
+  await expect(asked.getByRole("button", { name: "接着当大屏" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(asked).toHaveCount(0);
 

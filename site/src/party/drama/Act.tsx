@@ -7,6 +7,7 @@ import { cuePlan } from "../../shared/dramaCue";
 import type { DramaView } from "../../shared/protocol";
 import { useStore } from "../../store";
 import { Sheet } from "../../ui/Sheet";
+import { Switch } from "../../ui/Switch";
 import { liveCue, spokenMs, type LiveCue } from "./cues";
 import { Playbill, Roster, useStampDue, type Face } from "./parts";
 import "./cards.css";
@@ -21,7 +22,8 @@ import "./cards.css";
  * actors play by the clock, as before.)
  */
 export function useActCue(v: DramaView): LiveCue | null {
-  if (v.phase !== "act") return null;
+  // (不 NG 挑战 has no steps: the original is what they go by)
+  if (v.phase !== "act" || v.ng?.act) return null;
   if (v.cue) return liveCue(v);
   const plan = cuePlan({ mode: v.mode, cast: v.cast.length, script: false, lines: v.read?.lines.length });
   return liveCue({ ...v, cue: { ...plan, i: plan.n, at: 0 } });
@@ -74,7 +76,7 @@ function huntOf(v: DramaView): T {
  * The pill in the corner of the stage: what to watch for, and a tap for the whole story (the set-up,
  * who plays whom, the steps, the twist once it has landed), for anyone who has lost the thread.
  */
-export function StageBill({ v, credit, nameOf, face }: { v: DramaView; credit?: string | null; nameOf: (pid: string) => string; face: Face }) {
+export function StageBill({ v, credit, nameOf, face, onScape }: { v: DramaView; credit?: string | null; nameOf: (pid: string) => string; face: Face; /** 现场声 on or off, if this phone may say */ onScape?: (on: boolean) => void }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const [open, setOpen] = useState(false);
@@ -97,6 +99,11 @@ export function StageBill({ v, credit, nameOf, face }: { v: DramaView; credit?: 
             </p>
           )}
           <Roster v={v} nameOf={nameOf} face={face} />
+          {onScape && (
+            <Switch block on={v.scape !== false} onChange={onScape}>
+              {zh ? "现场声：环境音、音效和配乐" : "Live sound: the place, effects and music"}
+            </Switch>
+          )}
         </div>
       </Sheet>
     </>

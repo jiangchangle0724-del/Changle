@@ -1,4 +1,4 @@
-/** Descriptions and estimates from the person's own lines. No advice or currency conversion. */
+/** Descriptions and estimates from the person's own lines, in one currency (onemoney.ts). No advice. */
 import { summarize, type Entry, type Totals } from "../core/analytics";
 import { addDays, addMonths, daysBetween, monthOf, type Day } from "../core/dates";
 import { newId } from "../core/ids";
@@ -12,6 +12,7 @@ import { MIN_LINES, USUAL_MONTHS, usualAmount, wholeMove } from "./insightBasics
 import { aheadOf } from "./left";
 import { accounts, BOOK, txns } from "./ledger";
 import { onceFor } from "./once";
+import { inOne, rawOf } from "./onemoney";
 import { overviewData, paceOf } from "./overview";
 import { allKnown, FRESH_DAYS, reachOf, wholeBy } from "./reach";
 import { comingRound, costNext, following, type Known } from "./series";
@@ -169,14 +170,14 @@ function schedules(store: Store, today: Day, byAccount: Map<string, Charge[]>, s
       if (daysBetween(today, due) > BILL_DAYS) continue;
       holdings ??= netWorth(store, today).holdings;
       const holding = holdings.find((h) => h.account.id === id);
-      const balance = holding?.today, asOf = balance?.asOf ?? today;
-      if (!holding || holding.account.kind === "credit" || !balance || asOf > today || daysBetween(asOf, today) > BILL_DAYS) continue;
+      const balance = holding?.worth ?? null, asOf = holding?.today?.asOf ?? today;
+      if (!holding || holding.account.kind === "credit" || balance === null || asOf > today || daysBetween(asOf, today) > BILL_DAYS) continue;
       // (pay that comes in before it is there to pay it with)
       pays ??= aheadOf(store, today, addDays(today, BILL_DAYS));
       const pay = total(pays.flatMap((a) => a.items).filter((d) => d.kind === "pay" && d.account === id && d.day <= due).map((d) => d.amount));
-      const available = total([balance.amount, pay, -earlier]);
+      const available = total([balance, pay, -earlier]);
       if (expected > available) put({ kind: "bill", merchant, amount: expected, due, account: holding.account.name,
-        asOf, balance: balance.amount, available }, "warn", expected, pick, subject);
+        asOf, balance, available }, "warn", expected, pick, subject);
       earlier = add(earlier, expected);
     }
   }
@@ -257,14 +258,17 @@ function ledgers(store: Store, today: Day) {
 
 /** All amounts stay in their own currency. Rank is expressed in nominal whole currency
  * units for ordering alone, so a three-decimal currency gets no artificial advantage. */
-export const insightsOf = (store: Store, today: Day): Insight[] => onceFor(store, `insights ${today}`, () => findAll(store, today));
+export const insightsOf = (book: Store, today: Day): Insight[] => {
+  const store = inOne(book);
+  return onceFor(store, `insights ${today}`, () => findAll(store, today));
+};
 
 function findAll(store: Store, today: Day): Insight[] {
   const month = monthOf(today), first = month + "-01";
   const { groups, kindOf } = ledgers(store, today);
   const eligible = [...groups].filter(([, g]) => g.current.size >= MIN_LINES);
   if (!eligible.length) return [];
-  const exact = twice(store), near = nearTwice(store);
+  const own = rawOf(store), exact = twice(own), near = nearTwice(own);
   const day = daysBetween(first, today) + 1, daysLeft = daysBetween(today, addMonths(first, 1)) - 1;
   const budgets = day >= FORECAST_DAY ? budgetsOf(store) : [];
   const found: Insight[] = [];

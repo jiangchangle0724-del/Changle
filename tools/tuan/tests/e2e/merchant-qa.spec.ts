@@ -87,7 +87,7 @@ test("M07 · grams in the item sheet and on the list match even with pricing per
   await expect(page.locator('[name="item-stock"]')).toHaveValue("500");
   await expect(page.locator('[name="item-case"]')).toHaveValue("250");
   await page.getByRole("button", { name: "确定" }).click();
-  await expect(row).toContainText("共 500 g · 一箱 250 g");
+  await expect(row).toContainText("还有 500 g · 一箱 250 g");
 });
 
 test("M08 · a bulk price cut ends the invalid sale and leaves a valid one intact", async ({ browser, request }) => {
@@ -182,6 +182,7 @@ test("M05 · the owner retries just the group after a lost import reply", async 
   const check = await loseReply(page, `${slug}/offers`);
   await page.goto("/tuan/my/owner");
   const panel = page.locator(".panel", { hasText: "建店或改店" });
+  await panel.getByText("自己填：建店、改店、开团").click();
   const shop = { name: "松塔铺", slug };
   await panel.locator('input[type="file"]').setInputFiles({
     name: "pine.json", mimeType: "application/json",

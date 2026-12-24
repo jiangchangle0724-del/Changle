@@ -35,7 +35,7 @@ export function announceText(name: string, zh: boolean, gift: { to?: string; bda
 const SHOWN_MS = 3200;
 
 /** The browser's voice for the language: Mandarin first (a Cantonese voice reads it differently), any English. */
-function voiceFor(zh: boolean): SpeechSynthesisVoice | null {
+export function voiceFor(zh: boolean): SpeechSynthesisVoice | null {
   const all = typeof speechSynthesis === "undefined" ? [] : speechSynthesis.getVoices();
   const tag = (x: SpeechSynthesisVoice) => x.lang.replace("_", "-").toLowerCase();
   if (!zh) return all.find((x) => tag(x).startsWith("en")) ?? null;
@@ -78,6 +78,13 @@ function speakOver(text: string, voice: SpeechSynthesisVoice, speaker: Speaker |
   back = window.setTimeout(done, 8000);
   speechSynthesis.cancel();
   speechSynthesis.speak(u);
+}
+
+/** A line of a game's (禁词接歌), said out loud where this screen's voice can and has the language. */
+export function sayLine(text: string, zh: boolean, speaker: Speaker | null) {
+  const voice = voiceSafe() ? voiceFor(zh) : null;
+  if (import.meta.env.DEV) ((window as unknown as { __said?: unknown[] }).__said ??= []).push({ text, voice: voice?.name ?? null, at: Date.now() });
+  if (voice) speakOver(text, voice, speaker);
 }
 
 /** How long after the DJ's line for a list (below) its first song comes in with no words of its own. */

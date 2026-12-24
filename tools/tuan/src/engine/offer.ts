@@ -92,7 +92,8 @@ function readItem(input: unknown): NewItem | null {
   const step = raw.step ?? steps[0];
   if (typeof step !== "number" || !steps.includes(step)) return null;
   const stock = raw.stock ?? null;
-  if (stock !== null && (!whole(stock, 0, STOCK_MAX) || stock % step !== 0)) return null;
+  // (one that's kept, with an id: what's there now is in steps, and what's ordered may not be, where the step changed since: planEdit)
+  if (stock !== null && (!whole(stock, 0, STOCK_MAX) || (stock % step !== 0 && typeof raw.id !== "string"))) return null;
   // one step is the least anyone can order, unless the merchant sets the bar higher (no less than a pound, say)
   const least = raw.least ?? step;
   if (!whole(least, step, QTY_MAX) || least % step !== 0) return null;

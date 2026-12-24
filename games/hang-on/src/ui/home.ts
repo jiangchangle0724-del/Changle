@@ -7,6 +7,7 @@ import './home.css';
 import { getLang, onLang, pickLang, tr } from '../i18n';
 import type { ItemId } from '../items';
 import { itemName } from '../item-text';
+import type { Look } from '../look';
 import { modeLabel, tierName } from '../mode-text';
 import type { Menu, MenuPerson, PadCmd } from '../net/protocol';
 import { MAX_SEATS } from '../net/protocol';
@@ -16,6 +17,10 @@ import { localBox } from './frame';
 import { itemArt, star } from './glyphs';
 import { icon, type IconName } from './icons';
 import { mountLogo } from './logo';
+import { leaders } from '../party';
+import { chaseCard } from './chase';
+import { plates } from './party';
+import { nightArt } from './party-art';
 import { shot, shotUrl } from './shots';
 
 export type HomeKind = 'host' | 'join' | 'pad' | 'tv';
@@ -42,6 +47,8 @@ export interface HomeModel {
   here?: boolean;
   /** 手机锁着竖屏、画面自己转过来了（rotate.ts）：给一个转回去的键。 */
   turned?: boolean;
+  /** 来追我（12-24）：自己发出去的影子有人追过了，一句话说是谁、追上没有。 */
+  news?: { text: string; look: Look };
 }
 export interface HomeActions {
   start(): void;
@@ -58,6 +65,8 @@ export interface HomeActions {
   keyboard?(): void;
   here?(): void;
   turn?(): void;
+  /** 来追我（12-24）：看谁追过；不追了，自己玩；看有人来追过的那一条。 */
+  chase?: { board(): void; leave(): void; news(): void };
   /** 联机桌：回到桌上。ends：这一按会结束大家的这局（主机），要按两下。 */
   table?: { go(): void; ends: boolean };
 }
@@ -81,12 +90,17 @@ export function startOf(m: Menu, o: { offline?: boolean | 'host'; busy?: boolean
     const k = m.min - m.players;
     return { text: tr(`还差 ${k} 个人`, `${k} more to start`), act: 'invite', ic: 'invite' };
   }
+  // 派对夜：第一局「开始派对」，打到一半回来的「接着打」
+  if (m.party?.on) return { text: m.party.at ? tr('接着打', 'Carry on') : tr('开始派对', "Let's go"), act: m.canStart && !o.busy ? 'start' : null, ic: 'play' };
   if (m.list && !m.list.length) return { text: tr('这个人数没有关', 'No levels for this many'), act: null, ic: null };
+  // 来追我：链接带来的影子在等
+  if (m.chase && !m.chase.own) return { text: tr('开始追', 'Chase'), act: m.canStart && !o.busy ? 'start' : null, ic: 'run' };
   return { text: tr('开始', 'Start'), act: m.canStart && !o.busy ? 'start' : null, ic: 'play' };
 }
 
 /** 「单人闯关 · 简单」。 */
 export function whatText(m: Menu): string {
+  if (m.party?.on) return tr('派对夜', 'Party Night');
   if (m.daily?.on) return tr('每日一关 · 今天大家同一关', 'Daily level · same one for everyone');
   if (m.custom?.on) return tr('自制关', 'Custom level');
   const mode = m.mode === 'climb' && m.side === 'solo' ? tr('单人闯关', 'Solo climb') : modeLabel(m.mode, m.side);
@@ -184,7 +198,7 @@ export function mountHome(parent: HTMLElement, kind: HomeKind, act: HomeActions)
   // 关卡卡片、开始
   const prev = h('button', { class: 'disc', id: 'levelPrev', click: tick(() => act.cmd({ do: 'level', d: -1 })) }, icon('left'));
   const next = h('button', { class: 'disc', id: 'levelNext', click: tick(() => act.cmd({ do: 'level', d: 1 })) }, icon('right'));
-  const card = h('button', { class: 'level-card', id: 'levelCard', click: tick(act.map) });
+  const card = h('button', { class: 'level-card', id: 'levelCard', click: tick(() => (last?.menu.chase && act.chase ? act.chase.board() : act.map())) });
   const start = h('button', { class: 'key sun big', id: 'startBtn' });
   let startAct: ReturnType<typeof startOf>['act'] = null;
   start.addEventListener('click', () => {
@@ -195,8 +209,38 @@ export function mountHome(parent: HTMLElement, kind: HomeKind, act: HomeActions)
     else if (startAct === 'keys') act.keyboard?.();
     else if (startAct === 'here') act.here?.();
   });
+  // 派对夜（12-23）：两个人以上，「开始」旁边多一个键；选上了它变成「单关玩」，打到一半的要按两下（这一晚的分就不要了）
+  const night = h('button', { class: 'key night', id: 'partyBtn', hidden: true });
+  let dropArmed: ReturnType<typeof setTimeout> | null = null;
+  const drawNight = (): void => {
+    const v = last?.menu.party;
+    night.classList.toggle('armed', !!dropArmed);
+    night.classList.toggle('off', !!v?.on);
+    // 打到一半去玩了别的：这个键是回来接着打
+    night.replaceChildren(icon(dropArmed ? 'x' : v?.on ? 'undo' : 'crown'), h('span', { text: dropArmed ? tr('再按一下', 'Tap again') : v?.on ? (v.at ? tr('不打了', 'Give up') : tr('单关玩', 'One level')) : v?.at ? tr('接着派对', 'Resume') : tr('派对夜', 'Party') }));
+    night.setAttribute('aria-label', dropArmed ? tr('再按一下，这一晚的分就不要了', 'Tap again to drop tonight’s scores') : v?.on ? (v.at ? tr('不打了，这一晚的分不要了', 'Give up tonight’s party') : tr('单关玩：不玩派对夜', 'One level: leave Party Night')) : v?.at ? tr(`接着派对，打到第 ${v.at + 1} 局了`, `Resume the party at round ${v.at + 1}`) : tr('派对夜：一晚五局，最后颁冠军', 'Party Night: five rounds, one champion'));
+  };
+  night.addEventListener('click', () => {
+    sfx.tick();
+    const v = last?.menu.party;
+    if (!v) return;
+    if (v.on && v.at && !dropArmed) {
+      dropArmed = setTimeout(() => {
+        dropArmed = null;
+        drawNight();
+      }, 3000);
+      return drawNight();
+    }
+    if (dropArmed) clearTimeout(dropArmed);
+    dropArmed = null;
+    act.cmd({ do: 'party', on: !v.on });
+  });
+  // 来追我（12-24）：不想追的人有一个看得见的出口
+  const leaveChase = h('button', { class: 'key night off', id: 'chaseLeave', hidden: true, click: tick(() => act.chase?.leave()) });
+  const news = h('button', { class: 'chase-news', id: 'chaseNews', hidden: true, click: tick(() => act.chase?.news()) });
+  const go = h('div', { class: 'go' }, night, leaveChase, start);
   const why = h('p', { class: 'why', id: 'lobbyLine' });
-  const deck = h('div', { class: 'deck' }, h('div', { class: 'level-row' }, prev, card, next), h('div', { class: 'go' }, start), why, ...(kind === 'tv' ? [kb] : []));
+  const deck = h('div', { class: 'deck' }, news, h('div', { class: 'level-row' }, prev, card, next), go, why, ...(kind === 'tv' ? [kb] : []));
 
   // 电视：一直挂着的扫码那一块
   const qr = h('div', { class: 'qr', id: 'qr', role: 'img' });
@@ -278,12 +322,52 @@ export function mountHome(parent: HTMLElement, kind: HomeKind, act: HomeActions)
     kb.hidden = kind !== 'tv' || m.keyboard === undefined || (!!m.keys && !menu.players);
     when('kb', m.keyboard, () => kb.replaceChildren(icon('keyboard'), m.keyboard ? tr('键盘退出', 'Keyboard: leave') : tr('键盘也能玩', 'Play with keyboard')));
 
-    when('card', [menu.level, menu.side, menu.mode, menu.tier, menu.holiday, menu.teams, menu.daily?.on, menu.custom?.on], () => {
+    const pv = menu.party;
+    night.hidden = !pv || (!pv.on && (menu.side !== 'multi' || menu.players < 2));
+    const cv = pv?.on ? undefined : menu.chase;
+    leaveChase.hidden = !cv || !act.chase;
+    when('leave', 0, () => {
+      leaveChase.replaceChildren(icon('climb'), h('span', { text: tr('自己玩', 'Just play') }));
+      leaveChase.setAttribute('aria-label', tr('不追了，自己玩', 'Skip the chase and just play'));
+    });
+    news.hidden = !m.news || !!pv?.on;
+    when('news', m.news, () => m.news && news.replaceChildren(avatar(m.news.look, '#ffa53c', 46, 'ava', 'cheer'), h('span', { class: 'tx', text: m.news.text }), icon('right')));
+    go.classList.toggle('duo', !night.hidden || !leaveChase.hidden);
+    when('night', [pv?.on, !!pv?.at], drawNight);
+    card.classList.toggle('night', !!pv?.on);
+    card.classList.toggle('chase', !!cv);
+    when('card', [menu.level, menu.side, menu.mode, menu.tier, menu.holiday, menu.teams, menu.daily?.on, menu.custom?.on, pv?.on ? pv : 0, cv ?? 0], () => {
+      if (pv?.on) {
+        // 派对夜：今晚的五局排在卡片上；打到一半的写打到哪儿、谁领先
+        const lead = pv.rows.filter((r) => leaders(pv).includes(r.key)).map((r) => r.name);
+        if (kind === 'pad') el.style.setProperty('--bg', `url("${shotUrl('', 'table')}")`);
+        card.replaceChildren(
+          nightArt(),
+          h(
+            'span',
+            { class: 'tx' },
+            h('span', { class: 'what', text: pv.at ? (lead.length ? tr(`打到第 ${pv.at + 1} 局 · ${lead.join('、')} 领先`, `Round ${pv.at + 1} next · ${lead.join(' & ')} ahead`) : tr(`打到第 ${pv.at + 1} 局`, `Round ${pv.at + 1} next`)) : tr('一晚五局，十分钟左右', 'About 10 minutes') }),
+            h('span', { class: 'nm', id: 'levelName', text: tr('派对夜', 'Party Night') }),
+            plates(pv, 'mini'),
+            h('span', { class: 'teach', text: tr('五种玩法混着来，每局记分，最后颁冠军', 'Five different games. Every round scores, and one of you gets the crown') }),
+          ),
+          icon('right'),
+        );
+        card.setAttribute('aria-description', tr('点一下，去选单关', 'Tap to pick a single level instead'));
+        return;
+      }
       const l = menu.level;
       const info = menu.list?.find((x) => x.id === l.id);
       const num = /^(\d+)\. /.exec(l.title?.zh ?? '')?.[1];
       if (kind === 'pad') el.style.setProperty('--bg', `url("${shotUrl(l.id ?? '', info?.world ?? 'table')}")`);
       const pic = shot(l.id ?? '', info?.world ?? 'table', false);
+      if (cv) {
+        // 来追我：谁在等、他几秒、几个人追过；点一下看榜
+        card.replaceChildren(...chaseCard(cv, pic, pickLang(l.name)));
+        card.setAttribute('aria-description', tr('点一下，看谁追过', 'Tap to see who has tried'));
+        prev.disabled = next.disabled = true;
+        return;
+      }
       if (num) pic.append(h('span', { class: 'num', text: num }));
       card.replaceChildren(
         pic,
@@ -295,7 +379,7 @@ export function mountHome(parent: HTMLElement, kind: HomeKind, act: HomeActions)
       prev.disabled = l.n <= 1;
       next.disabled = l.n >= l.of;
     });
-    const alone = !menu.list || menu.list.length <= 1;
+    const alone = !menu.list || menu.list.length <= 1 || !!pv?.on || !!cv;
     // 手机上点卡片进地图就行，左右两个键只会把关名挤断
     prev.hidden = next.hidden = alone || kind !== 'tv';
 

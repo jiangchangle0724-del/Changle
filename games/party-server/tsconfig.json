@@ -13,5 +13,7 @@
     "isolatedModules": true,
     "types": ["./worker-configuration.d.ts", "node"]
   },
-  "include": ["src/server", "src/shared", "tests", "scripts", "worker-configuration.d.ts"]
+  "include": ["src/server", "src/shared", "tests", "scripts", "worker-configuration.d.ts"],
+  // (these load the pages' own modules)
+  "exclude": ["scripts/voice-lines.ts", "scripts/page-stub.ts"]
 }

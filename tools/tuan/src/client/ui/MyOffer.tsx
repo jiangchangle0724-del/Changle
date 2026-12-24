@@ -5,6 +5,7 @@
 import type { JSX } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { AmountChange, BulkMove, BulkMoved, CheckedPayment, OfferMove, OrderMove } from "../../api";
+import { plainOf, useAlike } from "../alike";
 import { cents, centsText } from "../cents";
 import { clearPacking, packingFor } from "../kept";
 import { replaceAddress } from "../nav";
@@ -77,6 +78,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
     place: "", slot: "", find: "", byTime: true, limit: PAGE_SIZE,
   });
   const { tools, place, slot, find, byTime, limit } = view;
+  useAlike(find);
   // Derive the default from the first answer. A store needn't draw "all" before "unpicked".
   const filter = view.filter ?? (page?.offer.kind === "store" ? "unpicked" : "all");
   const change = (patch: Partial<OrderView>) => setView(was => ({ ...was, limit: PAGE_SIZE, ...patch }));
@@ -475,7 +477,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   const short = summary.items.filter((item) => item.case !== null && item.case.part > 0).length;
   const query = find.normalize("NFKC").trim();
   const passes = (order: Order): boolean =>
-    (!query || (query.startsWith("#") ? query === `#${order.seq}` : query === String(order.seq) || orderFound(query, order))) &&
+    (!query || (query.startsWith("#") ? query === `#${order.seq}` : query === String(order.seq) || orderFound(query, order, plainOf))) &&
     (filter === "issue"
       ? page.issues[order.code]?.closed === false
       : filter === "cancelled"
@@ -1782,6 +1784,8 @@ function stepWords(step: Step, post: boolean): string {
       return t("stepUnpaid", { name });
     case "picked":
       return t(post ? "stepSent" : "stepPicked", { name });
+    case "out":
+      return t("stepOut", { name });
     case "unpicked":
       return t(post ? "stepUnsent" : "stepUnpicked", { name });
     case "track":

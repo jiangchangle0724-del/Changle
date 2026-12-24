@@ -11,7 +11,7 @@
 //                               (scripts/styles.mjs): home-<hash>.css… for the page opened first, usual-<hash>.css for
 //                               the usual ones, which comes after it, other-<hash>.css with those few people open
 //   assets/fonts/               the site's two fonts
-//   licences.txt                the fonts' licences
+//   licences.txt                the licences of what others made: the fonts, and the search's table of characters
 //   assets/media/               the 开店 page's films and their first pictures (src/client/media/)
 //   share/sell.jpg              the 开店 page's picture, for a link to it sent on
 //   demo/                       photos for the example shops
@@ -39,8 +39,19 @@ await mkdir(`${out}/assets/fonts`, { recursive: true });
 for (const font of ["unbounded.woff2", "figtree.woff2"]) await copyFile(`src/client/fonts/${font}`, `${out}/assets/fonts/${font}`);
 // on a phone's home screen: the app's name, colors and icons (drawn by scripts/icons.mjs)
 await mkdir(`${out}/icons`, { recursive: true });
-await copyFile("src/client/manifest.webmanifest", `${out}/manifest.webmanifest`);
-for (const icon of ["icon-192.png", "icon-512.png", "icon-maskable.png", "apple-touch-icon.png", "badge.png"]) await copyFile(`src/client/icons/${icon}`, `${out}/icons/${icon}`);
+for (const icon of ["icon-192.png", "icon-512.png", "icon-maskable.png", "apple-touch-icon.png", "badge.png", "my-192.png", "my-512.png", "my-maskable.png", "my-touch-icon.png"]) await copyFile(`src/client/icons/${icon}`, `${out}/icons/${icon}`);
+// (the back office is an app of its own, opening on 今天: src/client/my.webmanifest says only what it has different. An
+// iPhone writes the manifest's short name under the icon, so there's one for each language; and it shows what's outside
+// an app's scope in a browser of its own, while the site's sign-in page is outside /tuan/, so there the scope is all of
+// changle.ca: src/client/ui/install.tsx asks for these)
+const app = JSON.parse(await readFile("src/client/manifest.webmanifest", "utf8"));
+const office = { ...app, ...JSON.parse(await readFile("src/client/my.webmanifest", "utf8")) };
+for (const [name, one, english] of [["manifest", app, "Van Finds"], ["my", office, "Van Finds Shop"]]) {
+  const iphone = { ...one, scope: "/" };
+  await writeFile(`${out}/${name}.webmanifest`, JSON.stringify(one));
+  await writeFile(`${out}/${name}-ios.webmanifest`, JSON.stringify(iphone));
+  await writeFile(`${out}/${name}-ios-en.webmanifest`, JSON.stringify({ ...iphone, lang: "en-CA", short_name: english }));
+}
 
 // the 开店 page's picture for a link sent on, and the halls' (src/server/worker.ts): plain names, as a card's picture wants
 await mkdir(`${out}/share`, { recursive: true });
@@ -51,8 +62,12 @@ for (const file of await readdir("src/client/demo")) {
   if (file.endsWith(".jpg")) await copyFile(`src/client/demo/${file}`, `${out}/demo/${file}`);
 }
 
-const licences = ["Unbounded", "Figtree"].map(async (name) => `${name} (font), SIL Open Font License 1.1\n\n${await readFile(`src/client/fonts/licences/${name}-OFL.txt`, "utf8")}`);
-await writeFile(`${out}/licences.txt`, `跟一单 · Count Me In: third-party fonts and their licences.\n\n${(await Promise.all(licences)).join("\n\n")}`);
+const licences = [
+  ...["Unbounded", "Figtree"].map(async (name) => `${name} (font), SIL Open Font License 1.1\n\n${await readFile(`src/client/fonts/licences/${name}-OFL.txt`, "utf8")}`),
+  // (the search's table of characters: src/engine/alike.ts)
+  readFile("src/engine/alike-licence.txt", "utf8").then((text) => `Open Chinese Convert (OpenCC), its dictionaries of characters, changed: https://github.com/BYVoid/OpenCC, Apache License 2.0\n\n${text}`),
+];
+await writeFile(`${out}/licences.txt`, `温村好物 · Van Finds: what others made in it, and its licences.\n\n${(await Promise.all(licences)).join("\n\n")}`);
 
 // Scripts, styles and fonts never change under one name: a year, no questions asked.
 await writeFile("dist/client/_headers", "/tuan/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n  X-Content-Type-Options: nosniff\n");
@@ -68,9 +83,15 @@ const css = async () => (await Promise.all(["src/client/fonts/fonts.css", "src/c
  * doesn't come leaves the app to run all the same, and to say so when it asks for it. (A script, not a modulepreload:
  * WebKit can reuse one of those across reloads, even a failure.)
  */
+/** What the back office's page says otherwise of the app it is on a phone. */
+const ASIDE = [["/tuan/manifest.webmanifest", "/tuan/my.webmanifest"], ["/tuan/icons/apple-touch-icon.png", "/tuan/icons/my-touch-icon.png"], ['title" content="温村好物"', 'title" content="温村好物商家"']];
 const buildOf = (js, side) => side + (/-([A-Z0-9]{8})\.js$/.exec(js)?.[1] ?? "");
 async function page(js, cssName, { preload = [], file = "index.html", parts = [], always = [], side = "b", other = "" } = {}) {
-  const html = await readFile("src/client/index.html", "utf8");
+  const buyers = await readFile("src/client/index.html", "utf8");
+  const html = side === "b" ? buyers : ASIDE.reduce((text, [was, is]) => {
+    if (!text.includes(was)) throw new Error(`index.html: no ${was}`);
+    return text.replace(was, is);
+  }, buyers);
   const links = preload.map((name) => `    <link rel="modulepreload" href="/tuan/assets/${name}" />\n`).join("");
   // (marked with the page each is for: the Worker takes the others out, src/server/worker.ts shell)
   const heads = parts.flatMap((part) => part.imports.map((name) => `    <link rel="modulepreload" data-for="${part.name}" href="/tuan/assets/${name}" />\n`)).join("");
@@ -83,10 +104,10 @@ async function page(js, cssName, { preload = [], file = "index.html", parts = []
 }
 
 /** The merchant's pages: none may be in what a buyer downloads. */
-const SIDE = ["Growth", "Weekly", "Report", "Payments", "Customers", "CustomerNote", "ShopEdit", "MyOffer", "Board", "BoardLine", "BoardParts", "BoardWants", "BookSetup", "Opened", "TellSheet", "AwaySheet", "TableSetup", "Screen", "CustomDesk", "CustomSetup", "Words", "MyTop", "MyOrders", "MyGoods", "MyShopTab", "SiteTab", "Owner", "Review", "Talk", "Rail", "Mirror", "Unsaved"].map(name => `src/client/ui/${name}.tsx`);
+const SIDE = ["Growth", "Weekly", "Report", "Payments", "Customers", "CustomerNote", "ShopEdit", "MyOffer", "Board", "BoardLine", "BoardParts", "BoardWants", "BookSetup", "Opened", "TellSheet", "AwaySheet", "StockSheet", "TableSetup", "Screen", "CustomDesk", "CustomSetup", "Words", "MyTop", "Run", "PasteSheet", "MyOrders", "MyGoods", "MyShopTab", "SiteTab", "Owner", "Review", "Talk", "Rail", "Mirror", "Unsaved", "Give", "TakeShop"].map(name => `src/client/ui/${name}.tsx`);
 const MERCHANT = [
-  ...SIDE, "src/client/my.tsx", "src/client/i18n-my.ts", "src/client/ui/My.tsx", "src/client/ui/Desk.tsx", "src/client/ui/Today.tsx", "src/client/ui/Lists.tsx", "src/client/ui/Step.tsx", "src/client/ui/Editor.tsx", "src/client/ui/DoorField.tsx", "src/client/ui/AwayBar.tsx", "src/client/ui/Frame.tsx",
-  "src/client/nav-my.ts", "src/client/ui/Apply.tsx", "src/client/ui/sheets.ts",
+  ...SIDE, "src/client/my.tsx", "src/client/i18n-my.ts", "src/client/ui/My.tsx", "src/client/ui/Desk.tsx", "src/client/ui/Today.tsx", "src/client/ui/Lists.tsx", "src/client/ui/Step.tsx", "src/client/ui/Editor.tsx", "src/client/ui/DoorField.tsx", "src/client/ui/AwayBar.tsx", "src/client/ui/StockBar.tsx", "src/client/ui/Daily.tsx", "src/client/ui/Frame.tsx",
+  "src/client/nav-my.ts", "src/client/waiting.ts", "src/client/api-run.ts", "src/client/i18n-run.ts", "src/client/i18n-paste.ts", "src/client/api-give.ts", "src/engine/paste.ts", "src/engine/terms.ts", "src/client/ui/arrange.ts", "src/client/ui/Apply.tsx", "src/client/ui/sheets.ts",
   "src/client/ui/poster.ts", "src/client/ui/icons-my.tsx", "src/client/ui/PosterView.tsx", "src/client/ui/ShopPoster.tsx",
   "node_modules/uqr/dist/index.mjs", "src/engine/chain.ts", "src/client/ui/SignIn.tsx", "src/client/ui/ding.tsx", "src/client/ui/Gifts.tsx", "src/client/ui/MyBadges.tsx",
 ];
@@ -109,8 +130,8 @@ const PAGES = [
 
 /** A merchant's pages (src/engine/routes.ts) and the script each is in (src/client/my.tsx openPage). */
 const MERCHANT_PAGES = {
-  home: "Today", list: "MyOrders", goods: "MyGoods", mine: "MyShopTab", site: "SiteTab", apply: "Apply", growth: "Growth", weekly: "Weekly", orders: "MyOffer", edit: "Editor", create: "Editor",
-  shop: "ShopEdit", customers: "Customers", report: "Report", payments: "Payments", bookings: "Board", booking: "BookSetup", screen: "Screen", codes: "TableSetup", customs: "CustomDesk", custom: "CustomDesk", makes: "CustomSetup", words: "Words", top: "MyTop",
+  home: "Today", list: "MyOrders", goods: "MyGoods", mine: "MyShopTab", site: "SiteTab", apply: "Apply", take: "TakeShop", growth: "Growth", weekly: "Weekly", orders: "MyOffer", edit: "Editor", create: "Editor",
+  shop: "ShopEdit", customers: "Customers", report: "Report", payments: "Payments", bookings: "Board", booking: "BookSetup", screen: "Screen", codes: "TableSetup", customs: "CustomDesk", custom: "CustomDesk", makes: "CustomSetup", words: "Words", top: "MyTop", run: "Run",
 };
 
 // Left to itself the split would make a dozen crumbs of what the pages share, one for every set of pages that shares a

@@ -217,7 +217,7 @@
 /* (shorter still, the line over the tabs is gone: postit.css) */
 @media (min-height: 521px) and (max-height: 640px) {
   .pi-shelf {
-    --pad-w: max(130px, min(68vw, var(--room) - 428px));
+    --pad-w: max(120px, min(68vw, var(--room) - 430px));
   }
 }
 @media (orientation: portrait) and (max-height: 520px) {

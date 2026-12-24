@@ -284,11 +284,15 @@ test("a card with one column of amounts: which sign is a purchase", () => {
   );
   // the same card written with a purchase as a minus
   same(one(readAnyCsv(csv(CARD, CARD_OPENING, { ...shape, owing: false }), { kind: "credit" })), CARD);
-  // no payment in the file: most lines on a card are purchases, and the statement says this was assumed
-  const purchases = CARD.filter(([, amount]) => amount < 0);
-  const guessed = one(readAnyCsv(csv(purchases, CARD_OPENING, shape), { kind: "credit" }));
-  same(guessed, purchases);
-  assert.deepEqual(guessed.warnings, ["sign-guessed", "no-closing-balance"]);
+  // no payment in the file: most lines on a card are purchases. Where they all go one way, or all but a refund, that is
+  // plain; where there are hardly any, or they go both ways, the statement says it was assumed, and the screen asks.
+  const purchases = CARD.filter(([, amount]) => amount < 0), refund = (day: string): Line => [day, 1250, "PEARBELL CORNER"];
+  assert.equal(purchases.length, 8);
+  for (const [lines, sure] of [[purchases, true], [[...purchases, refund("2026-10-30")], true], [purchases.slice(0, 2), false], [[...purchases, refund("2026-10-29"), refund("2026-10-30"), refund("2026-10-31")], false]] as const) {
+    const read = one(readAnyCsv(csv(lines, CARD_OPENING, shape), { kind: "credit" }));
+    same(read, lines);
+    assert.deepEqual(read.warnings, sure ? ["no-closing-balance"] : ["sign-guessed", "no-closing-balance"], `${lines.length} lines`);
+  }
 });
 
 test("a card with one column of amounts and what is owed after each line", () => {
@@ -676,11 +680,13 @@ test("files that are not statements, or not readable ones, save nothing", () => 
     const s = one(readAnyCsv(whole.replace("2026-10-05", `${note}\r\n2026-10-05`)));
     same(s, MONTH, OPENING);
     assert.equal(s.unread, 1);
+    assert.deepEqual(s.unreadWords, [note.replaceAll(",", "")]);
     assert.deepEqual(s.warnings, ["lines-left-out"]);
   }
   // a line the reader can't read breaks the sums, and the import shows it: nothing is smoothed over
   const broken = one(readAnyCsv(whole.replace("-1650.00", "see note")));
   assert.equal(broken.unread, 1);
+  assert.match(broken.unreadWords![0]!, /^2026-10-\d\d .* see note /, "the person is told which");
   assert.equal(broken.lines.length, MONTH.length - 1);
   // (the balances on the lines still give the two ends, so the two ends agree; the gap shows as a break in the balances)
   assert.equal(broken.opening, OPENING);

@@ -1,7 +1,7 @@
 // Ask: a question in the person's own words, answered from their own records on this device (src/app/ask.ts). The sheet
 // holds the question, its answer (Answer.tsx) and what is worth asking next. A question never becomes a search string on
 // the Transactions history step. Like recent searches, it lives only as long as this device holds the open vault.
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useContext, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { ask, closest, ideasOf, inTurn, type AskResult } from "../../../src/app/ask";
 import { accounts, bookOf } from "../../../src/app/ledger";
 import { ownNames } from "../../../src/app/names";
@@ -14,7 +14,7 @@ import { ideaText, nextOf } from "./asked";
 import { todayHere, useLang, WaysTo } from "./common";
 import { MARK, SIGN, Sign, signOf } from "./glyphs";
 import { answerLines, askedLast, type LedgerPick } from "./ledger-shared";
-import { attachSheet } from "./sheet";
+import { useSheet } from "./sheet";
 import { countUsage } from "./usage";
 
 const recents = new WeakMap<OpenVault, string[]>();
@@ -60,36 +60,13 @@ export function Ask({ vault, store, first = "", back, spent }: {
   const said = useRef<HTMLParagraphElement>(null);
   /** The question answered last, for one that follows on from it ("那上个月呢"). */
   const last = useRef<string | undefined>(first || undefined);
-  const leave = useRef<(() => void) | null>(null);
-  const pushed = useRef(false);
-
-  // Close this one history step before opening the evidence on its own step.
-  function close(then?: () => void) {
-    leave.current = then ?? null;
-    if (pushed.current && history.state?.asking) history.back();
-    else finish();
-  }
-  function finish() {
-    pushed.current = false;
-    dialog.current?.close();
-    back();
-    leave.current?.();
-  }
-  useLayoutEffect(() => {
-    const sheet = dialog.current!;
-    sheet.showModal();
+  // (the evidence opens on its own step of the history, once this sheet's is gone)
+  const close = useSheet(dialog, back, () => {
     // (a phone's keyboard would cover what can be asked with a tap: it comes when the field is pressed)
     if (first || matchMedia("(pointer: coarse)").matches) title.current?.focus({ preventScroll: true });
     else input.current?.focus({ preventScroll: true });
     if (!first) countUsage("ask");
-    const dismiss = () => close(), detach = attachSheet(sheet, dismiss);
-    try {
-      history.pushState({ ...history.state, asking: true }, "");
-      pushed.current = true;
-      window.addEventListener("popstate", finish);
-    } catch { /* Safari can rate-limit history. Dismissal still works. */ }
-    return () => { detach(); window.removeEventListener("popstate", finish); sheet.close(); };
-  }, []);
+  });
   // What a screen reader hears of an answer: its words and its figure, once, and none of the picture.
   useEffect(() => {
     const cards = [...dialog.current!.querySelectorAll(".ask-card")].map((card) =>
@@ -149,7 +126,7 @@ export function Ask({ vault, store, first = "", back, spent }: {
           <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
         </button>
       </div>
-      <form class="field" autoComplete="off" onSubmit={e => { e.preventDefault(); run(text); }}>
+      <form class="field ask-form" autoComplete="off" onSubmit={e => { e.preventDefault(); run(text); }}>
         <input ref={input} type="text" aria-label={t("askField")} placeholder={t("askExample")} maxLength={100}
           enterKeyHint="go" autoComplete="off" autoCorrect="off" spellcheck={false} value={text}
           onInput={e => { setText(e.currentTarget.value); setResult(null); }} />

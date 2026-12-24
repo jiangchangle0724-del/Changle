@@ -10,7 +10,7 @@
  * seconds); the pieces around them are kept, and the rest let go.
  */
 
-export type MomentKind = "twist" | "call" | "roses" | "tomatoes" | "end";
+export type MomentKind = "twist" | "call" | "roses" | "tomatoes" | "ng" | "end";
 /** A moment worth seeing again: when (performance.now()), how much, and what (for the caption). */
 export type Moment = { at: number; weight: number; kind: MomentKind; label?: { zh: string; en: string } };
 /** A moment to play: its pieces in order, and what it was. */
@@ -19,7 +19,7 @@ export type Clip = { moment: Moment; pieces: Blob[] };
 /** How long each recorder runs before the next takes over (ms). */
 const PIECE_MS = 4_000;
 /** How long before and after a moment its clip runs (ms): a call is answered after, a storm earned before. */
-const AROUND: Record<MomentKind, [number, number]> = { twist: [2_000, 7_000], call: [1_000, 8_000], roses: [6_000, 2_000], tomatoes: [6_000, 2_000], end: [9_000, 0] };
+const AROUND: Record<MomentKind, [number, number]> = { twist: [2_000, 7_000], call: [1_000, 8_000], roses: [6_000, 2_000], tomatoes: [6_000, 2_000], ng: [5_500, 2_500], end: [9_000, 0] };
 /** Pieces near nothing marked go after this long (a moment marked a little late still finds them). */
 const LOOSE_MS = 20_000;
 /** The moments an act keeps once it's over. */
@@ -94,11 +94,13 @@ export class Reel {
     this.prune();
   }
 
-  /** Something worth seeing again, now. */
-  mark(m: Moment, act = this.act) {
-    if (!act) return;
-    this.moments.push({ ...m, act });
+  /** Something worth seeing again, now. Gives back what it keeps: what it was can be said a little later (`label`). */
+  mark(m: Moment, act = this.act): Moment | null {
+    if (!act) return null;
+    const kept = { ...m, act };
+    this.moments.push(kept);
     this.prune();
+    return kept;
   }
 
   /** The best moments of an act (at most `n`, best first), each with its pieces (those already recorded). */

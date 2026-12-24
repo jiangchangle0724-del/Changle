@@ -139,6 +139,8 @@ export function SoloBar({ v, d }: P) {
     return (
       <main class="solo-bar is-paused">
         <button type="button" class="btn big" onClick={() => d.act({ type: "RESUME" })}>{tr("继续", "Carry on")}</button>
+        {r.teach && <button type="button" class="btn quiet" onClick={() => d.act({ type: "START_DANCING" })}>{tr("不学了，直接跳", "Skip to the dance")}</button>}
+        {r.teach && <button type="button" class="btn quiet" onClick={() => d.act({ type: "VOICE", on: v.quiet })}>{v.quiet ? tr("让老师出声", "Teacher's voice on") : tr("让老师别出声", "Teacher's voice off")}</button>}
         <button type="button" class="btn quiet" onClick={() => d.act({ type: "BACK_TO_LOBBY" })}>{tr("停下，回去选歌", "Stop and pick a song")}</button>
       </main>
     );
@@ -147,10 +149,11 @@ export function SoloBar({ v, d }: P) {
       <h1 class="sr">{r.title}</h1>
       {cam && <Slot el={v.camera.view} cls="solo-cam" />}
       <div class="solo-side">
-        <p class="solo-says">{cam ? <span ref={set("camAlike")} /> : <span>{tr("跟着老师发光的手跳", "Follow the coach's glowing hand")}</span>}</p>
-        <div class="solo-tools">
+        <p class="solo-says">{cam ? <span ref={set("camAlike")} /> : <span>{r.teach && !r.warm ? tr("跟着老师的口令", "Follow the teacher's call") : tr("跟着老师发光的手跳", "Follow the coach's glowing hand")}</span>}</p>
+        <div class={`solo-tools${r.running && r.teach ? " is-lesson" : ""}`}>
+          {r.running && r.teach && !r.warm && <button type="button" class="btn quiet" onClick={() => d.act({ type: "LESSON", to: "again" })}>{tr("再来一遍", "Once more")}</button>}
+          {r.running && r.teach && <button type="button" class="btn" onClick={() => d.act({ type: "LESSON", to: "next" })}>{r.warm ? tr("热身够了，开始学", "Teach me") : tr("会了，下一个", "Got it, next")}</button>}
           {r.running && <button type="button" class="btn quiet" onClick={() => d.act({ type: "PAUSE" })}>{tr("暂停", "Pause")}</button>}
-          {r.running && r.teach && <button type="button" class="btn quiet" onClick={() => d.act({ type: "START_DANCING" })}>{tr("开始跳", "Dance")}</button>}
           <span ref={set("finish")} hidden><button type="button" class="btn" onClick={() => d.act({ type: "FINISH_NOW" })}>{tr("看结果", "Results")}</button></span>
           <button type="button" class="btn quiet" onClick={() => d.act({ type: "BACK_TO_LOBBY" })}>{tr("停下", "Stop")}</button>
         </div>

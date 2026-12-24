@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { Menu } from '../net/protocol';
+import { DEFAULT_LOOK } from '../look';
 import { startOf, whatText } from './home';
 
 let lang = 'zh';
@@ -23,6 +24,11 @@ const menu = (m: Partial<Menu> = {}): Menu => ({
 });
 
 describe('大厅的大键：不会只是灰着，写清楚差什么、一按就去办', () => {
+  test('来追我：链接带来的影子在等，大键是「开始追」；自己发出去的还是「开始」', () => {
+    const chase = { name: '小明', look: DEFAULT_LOOK, t: 30, rows: [], of: 0, won: 0 };
+    expect(startOf(menu({ chase }))).toMatchObject({ text: '开始追', act: 'start', ic: 'run' });
+    expect(startOf(menu({ chase: { ...chase, own: true } }))).toMatchObject({ text: '开始', ic: 'play' });
+  });
   test('能开就是开始；还在摆场地是灰的「开始」', () => {
     expect(startOf(menu())).toMatchObject({ text: '开始', act: 'start' });
     expect(startOf(menu(), { busy: true })).toMatchObject({ text: '开始', act: null });
@@ -48,6 +54,21 @@ describe('大厅的大键：不会只是灰着，写清楚差什么、一按就�
   });
   test('这个人数一关都没有：说清楚', () => {
     expect(startOf(menu({ side: 'multi', players: 5, min: 2, list: [], canStart: false }))).toMatchObject({ text: '这个人数没有关', act: null });
+  });
+});
+
+describe('派对夜（12-23）', () => {
+  const party = (at: number, on = true) => ({ on, at, rounds: [], rows: [] });
+  test('选着它：开始派对；打到一半回来：接着打；人不够照样写差几个', () => {
+    expect(startOf(menu({ side: 'multi', players: 3, min: 2, party: party(0) }))).toMatchObject({ text: '开始派对', act: 'start' });
+    expect(startOf(menu({ side: 'multi', players: 3, min: 2, party: party(2) }))).toMatchObject({ text: '接着打', act: 'start' });
+    expect(startOf(menu({ side: 'multi', players: 3, min: 2, canStart: false, party: party(2) }))).toMatchObject({ act: null });
+    expect(startOf(menu({ side: 'multi', players: 1, min: 2, canStart: false, party: party(0) }))).toMatchObject({ text: '还差 1 个人', act: 'invite' });
+    expect(whatText(menu({ party: party(0) }))).toBe('派对夜');
+  });
+  test('没选着的时候和以前一样', () => {
+    expect(startOf(menu({ side: 'multi', players: 2, min: 2, party: party(0, false) }))).toMatchObject({ text: '开始', act: 'start' });
+    expect(whatText(menu({ party: party(3, false) }))).toBe('单人闯关 · 简单');
   });
 });
 

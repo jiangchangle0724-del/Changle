@@ -13,7 +13,7 @@ shows a 公仔 of their own there as it, on every screen and in the picture thei
 on their side.
 Screenshots go to $SHOTS (default /tmp/truth-shots). Exits 1 on any failed check or page error.
 """
-import base64, json, math, os, re, sys, time
+import base64, io, json, math, os, re, sys, time
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(__file__))
@@ -368,6 +368,103 @@ def hold_anywhere(browser):
             order[0], order[-1] = order[-1], order[0]
             ok(not missed and TD.seats(pg) == order, f"{n} people at {w}x{h}: every face can be held, and one dragged to another's seat {missed} {TD.seats(pg) if TD.seats(pg) != order else ''}")
             ctx.close()
+
+
+# a flick as a finger makes it, by the finger's own clock; the page is busy, and hears of the lift 160 ms late
+FLICK = """async (rested) => {
+  const r = document.querySelector('.td-table').getBoundingClientRect(), t0 = performance.now();
+  const [x, y] = [r.left + r.width / 2, r.top + r.height * 0.2];
+  const wait = (ms) => new Promise((f) => setTimeout(f, ms));
+  const send = (type, k, at) => {
+    const e = new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: x + 18 * k, clientY: y + 6 * k, buttons: type === 'pointerup' ? 0 : 1 });
+    Object.defineProperty(e, 'timeStamp', { value: at });
+    document.querySelector('.td-table').dispatchEvent(e);
+  };
+  send('pointerdown', 0, t0);
+  for (let k = 1; k <= 7; k++) { await wait(Math.max(0, t0 + k * 14 - performance.now())); send('pointermove', k, t0 + k * 14); }
+  await wait(160);
+  send('pointerup', 7, rested ? performance.now() : t0 + 106);
+}"""
+
+
+def heard_late(browser):
+    """A throw is a throw on a phone that's busy just then (it used to be none, and asked for more); a finger that rested before it let go didn't throw."""
+    for rested in (True, False):
+        ctx, pg = phone(browser, h=664)
+        open_single(pg)
+        pg.evaluate(FLICK, rested)
+        who = T.until(lambda: pg.locator(".td-picks").count() and pg.locator(".td-who-name").inner_text(), 3000 if rested else 12000)
+        ok(not who if rested else bool(who), f"a finger that rested, then let go: no throw {who or ''}" if rested else f"a flick the page hears of late is a throw all the same ({who})")
+        ok(not pg._errs, f"no page errors {pg._errs[:3]}")
+        ctx.close()
+
+
+# an iPhone with its hands full: the table's picture "has come", and painting it paints nothing (4 times here)
+NOT_YET = """(() => {
+  const paint = CanvasRenderingContext2D.prototype.drawImage;
+  window.unpainted = 0;
+  CanvasRenderingContext2D.prototype.drawImage = function (im, ...rest) {
+    if (window.unpainted < 4 && im instanceof HTMLImageElement && im.src.includes('/prop/table')) return void window.unpainted++;
+    return paint.call(this, im, ...rest);
+  };
+})()"""
+
+
+def late_table(browser):
+    """The table's picture late, or not to be painted yet: never a table flooded with neon (an iPhone had one), and a bottle all the same."""
+    from PIL import Image
+    seen, held = {}, []
+    for how in ("always", "unpainted", "late"):
+        ctx, pg = phone(browser, h=664)
+        if how == "unpainted":
+            ctx.add_init_script(NOT_YET)
+        if how == "late":
+            ctx.route("**/prop/table.webp", lambda r: held.append(r))
+            pg.goto(f"{BASE}/?now={NIGHTS['']}", wait_until="domcontentloaded")
+            pg.evaluate("() => { history.pushState({ inSite: true }, '', '/g/truth-or-dare/play'); dispatchEvent(new Event('changle:navigate')); }")
+            by = T.until(lambda: pg.locator(".td-glass").count() and pg.locator(".td-glass").get_attribute("data-by") != "wait", 15000)
+            ok(by, f"the table's picture still on its way: the bottle is there ({pg.locator('.td-glass').get_attribute('data-by')})")
+        else:
+            open_single(pg)
+        pg.wait_for_timeout(1500)
+        im = Image.open(io.BytesIO(pg.locator(".td-table").screenshot())).convert("RGB")
+        # (lacquer, between the inlay's ring and its clouds)
+        seen[how] = [im.getpixel((round(im.width * x), round(im.height * y))) for x, y in ((0.36, 0.40), (0.64, 0.41), (0.36, 0.60))]
+        if how != "always":
+            ok(all(max(dot) < 175 for dot in seen[how]), f"{how}: lacquer, not neon {seen[how]} (as always: {seen['always']})")
+        if how == "unpainted":
+            ok(pg.evaluate("window.unpainted") == 4, "it was painted again until it was there")
+        for asked in held:
+            asked.abort()
+        ctx.close()
+
+
+NO_GLASS = """(() => {
+  const get = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (kind, ...rest) { return /webgl/.test(kind) ? null : get.call(this, kind, ...rest); };
+})()"""
+
+
+def no_glass(browser):
+    """A phone that can't draw glass: the same bottle photographed, tonight's label on it, thrown and pointing as the other one does."""
+    ctx, pg = phone(browser, h=664)
+    ctx.add_init_script(NO_GLASS)
+    open_single(pg, "xmas")
+    pg.wait_for_timeout(900)
+    got = pg.evaluate("""() => {
+      const glass = document.querySelector('.td-glass'), g = glass.getBoundingClientRect(), b = document.querySelector('.td-drawn-bottle').getBoundingClientRect();
+      const all = [...document.querySelectorAll('.td-drawn img')];
+      return { by: glass.dataset.by, there: all.map((i) => i.naturalWidth), src: all[0].src, middle: (b.left + b.right - g.left - g.right) / 2 / g.width, top: (b.top - g.top) / g.height, long: b.height / g.height };
+    }""")
+    # (in the glass's box, 2.6 table radii wide: the picture reaches from 0.826 below the middle to 0.886 over it)
+    ok(got["by"] == "svg" and all(got["there"]) and got["src"].endswith("/truth/bottle-1.webp"), f"no WebGL: the bottle's picture, and its label {got['there']}")
+    ok(abs(got["middle"]) < 0.004 and abs(got["top"] - (1.3 - 0.886) / 2.6) < 0.004 and abs(got["long"] - 1.712 / 2.6) < 0.004, f"it lies where the glass one would {got}")
+    shot(pg, "single-no-glass")
+    who = spin(pg)
+    i = seat_at(pg, len(NAMES))
+    ok(bool(who) and i is not None and NAMES[i] == who, f"thrown, it points at {who} ({NAMES[i] if i is not None else i})")
+    ok(not pg._errs, f"no page errors {pg._errs[:3]}")
+    ctx.close()
 
 
 def mid_spin(browser):
@@ -1445,6 +1542,9 @@ if __name__ == "__main__":
         browser = p.chromium.launch()
         if "single" in ONLY:
             single(browser)
+            heard_late(browser)
+            late_table(browser)
+            no_glass(browser)
         if "seats" in ONLY:
             seats(browser)
         if "screens" in ONLY:

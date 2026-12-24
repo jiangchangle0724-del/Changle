@@ -264,6 +264,7 @@ def main():
         _, d = call("GET", "/wishes")
         check(not any(w["id"] == held for w in d["wishes"]), "a rude one isn't on anybody else's list")
         open_jar(o, f"/wish/{held}")
+        o.locator(".wish-owner").wait_for(timeout=8000)  # (its two files come when they are first needed)
         check(o.locator(".wish-owner").count() == 1, "the mail's link opens it for the owner")
         o.keyboard.press("Escape")
         o.wait_for_timeout(600)

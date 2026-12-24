@@ -6,17 +6,19 @@ import { gsap, reduced } from "../../lib/anim";
 import { sfx } from "../../lib/sfx";
 import { SeatFace } from "../../online/People";
 import { useCue, useReached, useRoom } from "../../online/RoomContext";
-import { BRIEF_MS } from "../../shared/dramaTimes";
+import { BRIEF_MS, NG_REHEARSE } from "../../shared/dramaTimes";
 import type { DramaView } from "../../shared/protocol";
 import { usePenaltyText } from "../../store";
 import { Bi, FacesIn, RoundTag, TvClock, TvShow, useArrivals, useConfetti, useLang, useSeats } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
-import { Backdrop, Cast, clockText, Curtain, eagleLine, headlineOf, MiniMask, quietNote, readBar, stageOf, creditOf, dressIn, dressOf, TwistBanner, useStartle, useSweep, type Actor } from "./parts";
+import { Backdrop, billed, Cast, clockText, Curtain, eagleLine, headlineOf, MiniMask, ngPoints, quietNote, readBar, stageOf, creditOf, dressIn, dressOf, TwistBanner, useStartle, useSweep, type Actor } from "./parts";
 import { Press } from "./press";
 import { useBook } from "./book";
+import { Spill } from "./living";
+import { lookOf, stepOf, useFoley, useStaging, type Look } from "./scape";
 import { useDramaMusic } from "./score";
 import { CallBanner, lockedText, moodTags, useLiveCalls } from "./calls";
-import { moodFaces, revealMoods } from "./moods";
+import { moodFaces, revealMoods, twistFaces, useReaderFace } from "./moods";
 import { useActCue, useTalking, useTwistHold } from "./Act";
 import { Casting, castingWait, useCasting } from "./Casting";
 import { Slips, Writing } from "./Own";
@@ -26,6 +28,9 @@ import { Ktv, ktvMs } from "./Ktv";
 import { colorOfSeat } from "./Puppet";
 import { narrate, useNarration, useStepsAloud } from "./narrator";
 import { TvFilm } from "./film";
+import { NgBoard } from "./NgBoard";
+import { useNgShow } from "./ngSound";
+import { TvNgAct, TvNgBrief, TvTeams } from "./TvNg";
 import { TossLayer } from "./toss";
 import { CHAMPAGNE } from "./Gala";
 import { TvCeremony } from "./TvCeremony";
@@ -70,19 +75,28 @@ export default function TvDrama({ v, sound }: TvViewProps<DramaView>) {
   const clips = useMemo(() => {
     const reel = cam.reel.current;
     if (v.phase !== "end" || !reel) return [];
-    return cam.acts.current
-      .slice(-5)
-      .map((a) => {
-        const clip = reel.best(a.key, 1)[0];
-        return clip ? { clip, title: zh ? `《${a.title.zh}》` : `“${a.title.en}”` } : null;
-      })
-      .filter((c): c is { clip: Clip; title: string } => !!c);
+    // (不 NG 挑战: an act is several teams' goes, so two from each, in the order they happened)
+    return cam.acts.current.slice(-5).flatMap((a) =>
+      reel
+        .best(a.key, v.way === "ng" ? 2 : 1)
+        .sort((x, y) => x.moment.at - y.moment.at)
+        .map((clip): { clip: Clip; title: string } => ({ clip, title: billed(a.title, zh) })),
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [v.phase === "end", v.round, cam.state]);
-  useDramaMusic(v, sound && !replaying && !v.film, now);
+  // 跟读: the line the act is on, and the twist's own moment before the next one
+  const cue = useActCue(v);
+  const hold = useTwistHold(v, cue, now);
+  // 现场声 and 活的布景: the place, the effects, the music, and how the set is lit
+  const staging = useStaging(v);
+  useDramaMusic(v, sound && !replaying && !v.film, now, { st: staging, cue, alone: true });
+  useFoley(v, staging, cue, sound && !v.film, now);
   // 旁白: the premise, the twist, the calls, the culprit (the awards: TvCeremony)
   useNarration(v, sound && v.voice !== false && v.phase !== "end" && !v.film, zh, name, castingWait(v, players.length));
   useStepsAloud(v, sound, zh);
+  // 不 NG 挑战: the buzzer, the slate, the director
+  const ng = v.ng?.act ?? null;
+  useNgShow(v, ng, sound && !v.film, v.voice !== false, zh, now);
   // 看原片: 「先看一眼原片！」, and it has the screen (and the sound) to itself
   useEffect(() => {
     if (!v.film || !sound || v.voice === false || v.phase !== "brief") return;
@@ -98,8 +112,8 @@ export default function TvDrama({ v, sound }: TvViewProps<DramaView>) {
   // just the seconds in the last minute
   const clock =
     v.film ? null : v.phase === "brief" ? (
-      <TvClock key={`b${v.round}`} endsAt={v.endsAt} total={BRIEF_MS} sound={sound} />
-    ) : v.phase === "act" && v.cue && (v.cue.kind === "line" || v.cue.kind === "read" || v.cue.kind === "turn") && v.cue.i < v.cue.n ? null : v.phase === "act" ? (
+      <TvClock key={`b${v.round}`} endsAt={v.endsAt} total={ng ? NG_REHEARSE : BRIEF_MS} sound={sound} />
+    ) : v.phase === "act" && v.cue && (v.cue.kind === "line" || v.cue.kind === "read" || v.cue.kind === "turn") && v.cue.i < v.cue.n ? null : v.phase === "act" && !ng ? (
       // (an act with lines goes at the actors' pace: a clock only for its free minute)
       <TvClock key={`a${v.round}`} endsAt={v.endsAt} total={v.actMs} sound={sound} label={(secs) => (secs >= 60 ? <span className="tvd-clock-long">{clockText(secs)}</span> : secs)} />
     ) : v.phase === "vote" ? (
@@ -115,20 +129,19 @@ export default function TvDrama({ v, sound }: TvViewProps<DramaView>) {
       </RoundTag>
     );
 
-  // 跟读: the line the act is on, and the twist's own moment before the next one
-  const cue = useActCue(v);
-  const hold = useTwistHold(v, cue, now);
-
   // 抽签: when nobody volunteered, the light goes round the names before the story
   const briefAt = v.dealtAt ?? v.endsAt - BRIEF_MS;
   const casting = useCasting(v, players.length, briefAt, now);
-  const staged = v.phase === "brief" || v.phase === "act" || v.phase === "vote" || v.phase === "reveal";
+  // (不 NG 挑战 has a stage of its own, till the bows)
+  const staged = !ng && (v.phase === "brief" || v.phase === "act" || v.phase === "vote" || v.phase === "reveal");
   return (
     <TvShow game="drama" className={`tvd is-${v.phase}`} phase={v.phase} round={tag} clock={clock}>
       {v.own?.writing && <Writing v={v} sound={sound} big />}
       {v.phase === "setup" && !v.own?.writing && <Setup v={v} cam={cam} />}
-      {staged && !v.own?.writing && <Theatre v={v} cue={cue} holding={hold.holding} actors={casting.on ? [] : actors} sound={sound} filming={cam.state === "on"} />}
-      {v.phase === "brief" &&
+      {staged && !v.own?.writing && <Theatre v={v} cue={cue} holding={hold.holding} actors={casting.on ? [] : actors} sound={sound} filming={cam.state === "on"} look={lookOf(staging, stepOf(v, cue), v.cast.length)} />}
+      {v.phase === "brief" && ng && <TvNgBrief v={v} a={ng} sound={sound} />}
+      {v.phase === "act" && ng && <TvNgAct v={v} a={ng} actors={actors} sound={sound} look={lookOf(staging, 0, v.cast.length)} filming={cam.state === "on"} />}
+      {v.phase === "brief" && !ng &&
         (casting.on ? (
           <div className="tvd-casting">
             <Casting v={v} ids={players.map((s) => s.id)} actors={actors} nameOf={name} face={(pid, size) => <SeatFace seat={seat(pid)} size={size} />} startedAt={briefAt} now={now} sound={sound} size={104} />
@@ -160,7 +173,7 @@ function useCredit(v: DramaView) {
  * One theatre for the whole act, so the curtain is seen to open and close: narrow beside the
  * playbill, the full width while the scene plays. At the reveal the light picks out the culprit.
  */
-function Theatre({ v, cue, holding, actors, sound, filming }: { v: DramaView; cue: LiveCue | null; holding: boolean; actors: Actor[]; sound: boolean; filming: boolean }) {
+function Theatre({ v, cue, holding, actors, sound, filming, look }: { v: DramaView; cue: LiveCue | null; holding: boolean; actors: Actor[]; sound: boolean; filming: boolean; look: Look | null }) {
   const r = v.result;
   const reveal = v.phase === "reveal" && !!r;
   const step = useSteps(reveal ? [1.6, 2.9, 3.9] : [], reveal ? `${v.round}-${v.scene?.id ?? v.classic?.id ?? v.read?.id ?? v.pk?.line.zh}` : "");
@@ -191,6 +204,8 @@ function Theatre({ v, cue, holding, actors, sound, filming }: { v: DramaView; cu
   const { name } = useSeats();
   const { now } = useRoom();
   const { live, fresh } = useLiveCalls(v.calls, now);
+  // 朗读: the reader's face goes with the words
+  const reader = useReaderFace(v);
   const acting = v.phase === "act";
   const startled = useStartle(acting ? v.twist : null);
   const talking = useTalking(v, cue, now);
@@ -200,9 +215,10 @@ function Theatre({ v, cue, holding, actors, sound, filming }: { v: DramaView; cu
   const late = useReached(acting && (!cue || cue.free || cue.kind === "beat") ? v.endsAt - 30_000 : null);
   return (
     <div className={`tvd-theatre is-${v.phase} ${!actors.length ? "is-lots" : ""}`}>
-      <Backdrop {...stageOf(v)} live={acting || reveal} twist={acting && !!v.twist} late={acting && late}>
+      <Spill look={open ? look : null} />
+      <Backdrop {...stageOf(v)} live={acting || reveal} twist={acting && !!v.twist} late={acting && late} look={look}>
         {reveal && <div className={`dm-spot-culprit ${step >= 1 && show ? "is-on" : ""}`} aria-hidden="true" />}
-        <Cast actors={actors} culprit={reveal && step >= 1 && show ? r!.culprit : null} best={reveal && step >= 3 ? r!.best : []} tags={acting ? moodTags(live, zh) : undefined} moods={acting ? moodFaces(live) : reveal ? revealMoods(v, step) : undefined} speaking={reveal ? swept : acting && !holding ? cue?.who : undefined} talking={acting && talking} dress={dressOf(v)} palace={stageOf(v).kind === "palace"} startled={startled} />
+        <Cast actors={actors} culprit={reveal && step >= 1 && show ? r!.culprit : null} best={reveal && step >= 3 ? r!.best : []} tags={acting ? moodTags(live, zh) : undefined} moods={acting ? { ...reader, ...(holding && v.twist ? twistFaces(v.cast) : {}), ...moodFaces(live) } : reveal ? revealMoods(v, step) : undefined} speaking={reveal ? swept : acting && !holding ? cue?.who : undefined} talking={acting && talking} dress={dressOf(v)} palace={stageOf(v).kind === "palace"} startled={startled} />
         {/* 台下送花、扔番茄、飘弹幕: the scene's, then the bows' (a fresh stage for them) */}
         {(acting || reveal) && <TossLayer key={v.phase} v={v} sound={sound} zh={zh} big />}
         <Curtain open={open} sound={sound} />
@@ -288,7 +304,7 @@ function Setup({ v, cam }: { v: DramaView; cam: Camera }) {
   return (
     <>
       <div className="tvd-theatre is-setup">
-        <Posters mode={showOf(v)} big />
+        <Posters mode={showOf(v)} big line={v.ng ? { zh: "不 NG 挑战：和原片一模一样，最快的队赢", en: "One take: just like the original, and fast" } : undefined} />
       </div>
       <aside className="tvd-side tvd-bill">
         <p className="tvd-act">{zh ? "今晚上演" : "Tonight"}</p>
@@ -298,7 +314,8 @@ function Setup({ v, cam }: { v: DramaView; cam: Camera }) {
           ))}
         </ul>
         {v.own && <Slips v={v} />}
-        {keen.length > 0 && (
+        <TvTeams v={v} />
+        {keen.length > 0 && !v.ng && (
           <div className="tvd-keen">
             <p>
               <Hand size={26} strokeWidth={2.4} aria-hidden="true" />
@@ -308,7 +325,7 @@ function Setup({ v, cam }: { v: DramaView; cam: Camera }) {
           </div>
         )}
         {/* (ideas are coming in: nobody needs telling, and the slips want the room) */}
-        {!v.own?.ideas.length && (
+        {!v.own?.ideas.length && !v.ng && (
           <p className="tvd-note">
             {v.own
               ? zh
@@ -693,7 +710,7 @@ function Verdict({ v, actors, step }: { v: DramaView; actors: Actor[]; step: num
   return (
     <div className="tvd-verdict" data-step={step}>
       {step === 0 && !(r.quiet && v.mode === "read") ? (
-        <p className="tvd-drum">{v.mode === "read" ? (zh ? "评委打分中……" : "The judges are scoring…") : zh ? "真相是……" : "And the truth is…"}</p>
+        <p className="tvd-drum">{r.ng ? (zh ? "最快的一队是……" : "And the fastest team is…") : v.mode === "read" ? (zh ? "评委打分中……" : "The judges are scoring…") : zh ? "真相是……" : "And the truth is…"}</p>
       ) : (
         <h2 className={`tvd-headline ${r.caught || (v.mode === "read" && readStars >= READ_PASS) ? "is-caught" : ""}`}>{headline}</h2>
       )}
@@ -703,6 +720,7 @@ function Verdict({ v, actors, step }: { v: DramaView; actors: Actor[]; step: num
 
 function Truths({ v, actors }: { v: DramaView; actors: Actor[] }) {
   const { zh, tr } = useLang();
+  const { name } = useSeats();
   const r = v.result!;
   const step = useSteps([1.6, 2.9, 3.9], `${v.round}-${v.scene?.id ?? v.classic?.id ?? v.read?.id ?? v.pk?.line.zh}`);
   return (
@@ -719,7 +737,9 @@ function Truths({ v, actors }: { v: DramaView; actors: Actor[] }) {
           <small>{zh ? "票" : "votes"}</small>
         </p>
       )}
-      {step >= 2 ? (
+      {step >= 2 && r.ng ? (
+        <NgBoard end={r.ng} losers={step >= 3 ? r.losers : []} nameOf={name} />
+      ) : step >= 2 ? (
         <ul className={`tvd-cards n${actors.length}`}>
           {actors.map((a, i) => {
             const c = r.cards[a.pid];
@@ -756,7 +776,7 @@ function Truths({ v, actors }: { v: DramaView; actors: Actor[] }) {
           })}
         </ul>
       ) : (
-        <p className="tvd-wait">{v.mode === "show" ? (zh ? "每个人的牌马上翻开" : "Every card turns over in a moment") : r.quiet ? (zh ? "这一幕不打星" : "No stars this act") : zh ? "星星马上揭晓" : "The stars are coming up"}</p>
+        <p className="tvd-wait">{r.ng ? (zh ? "成绩马上公布" : "The times are coming up") : v.mode === "show" ? (zh ? "每个人的牌马上翻开" : "Every card turns over in a moment") : r.quiet ? (zh ? "这一幕不打星" : "No stars this act") : zh ? "星星马上揭晓" : "The stars are coming up"}</p>
       )}
       {step >= 3 && <Outcome v={v} actors={actors} />}
     </aside>
@@ -769,7 +789,13 @@ function Outcome({ v, actors }: { v: DramaView; actors: Actor[] }) {
   const r = v.result!;
   const best = actors.filter((a) => r.best.includes(a.pid));
   const lines: ReactNode[] = [];
-  if (best.length)
+  if (r.ng)
+    lines.push(
+      <p key="ng" className="tvd-note">
+        {ngPoints(r, zh)}
+      </p>,
+    );
+  else if (best.length)
     lines.push(
       <p key="best" className="tvd-best">
         <Sparkles size={26} strokeWidth={2.4} />

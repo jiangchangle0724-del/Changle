@@ -30,6 +30,8 @@ import { drawCards } from "./cards";
 import { FOUND, PAGES } from "./found";
 import { collectionGuide, gameGuide, GUIDE_CSS, homeGuide, toolGuide } from "./guide";
 import { type Built, filesOf, openings, withOpening } from "./openings";
+import { openingGuess } from "./openingGuess";
+import { openingSerious, SERIOUS } from "./openingSerious";
 import { openingWish, WISH_LIGHT } from "./openingWish";
 
 const SITE = "https://changle.ca";
@@ -198,7 +200,26 @@ for (const world of WORLDS.filter((w) => w !== "table"))
 // An online table (/t/ABCD is this page) and the big screen (/tv, /tv/ABCD): public/_redirects. Each has a first
 // picture of its own (openings.ts), and a link to one says what it is in a chat.
 const opening = openings(html, built);
+const serious = await openingSerious(html, built);
 rmSync(dirname(MANIFEST), { recursive: true });
+// 画给朋友猜: a drawing somebody sent is the address itself (/g/draw-and-guess/guess?c=…). What a chat shows of it is
+// the question, and it opens on a first picture of its own (openingGuess.ts)
+const DRAW = GAMES.find((g) => g.id === "draw")!;
+const guessOpening = openingGuess(html, built);
+write(
+  `g/${DRAW.slug}/guess.html`,
+  withOpening(
+    page({
+      title: "猜猜我画的是什么？ Guess what I drew",
+      description: "点开，看它一笔一笔亮起来，猜中了画一幅发回去。不用下载，不用注册。Open it, watch it light up line by line and guess, then draw one back. No app, no sign-up.",
+      path: null,
+      image: picture("guess-my-drawing"),
+      head: guessOpening.head,
+    }),
+    guessOpening,
+    DRAW.gel,
+  ),
+);
 // 猜歌名's challenge links open straight into the game (/g/name-that-tune/play?c=…): a page of its own for that
 // address, so a chat app's preview says what it is, and the game's own files come beside the first download
 const TUNE = GAMES.find((g) => g.id === "tune")!;
@@ -211,6 +232,23 @@ write(
     image: picture(TUNE.slug) ?? picture("default"),
     head: [...filesOf(html, built, "Tune"), ...["base", "arm"].map((part) => `<link rel="preload" as="image" href="/art/v1/deck/${part}.webp" />`)],
   }),
+);
+// 一本正经's: 一个人当裁判 (?c=solo, where a post leads: /cidian) with its first page in it (openingSerious.ts). Whoever has
+// played it passes this address on, so what a chat shows of it is the question, with a picture of its own
+// (scripts/serious_og.mjs); a search engine finds the game's own page instead
+write(
+  `g/${SERIOUS.slug}/play.html`,
+  withOpening(
+    page({
+      title: "谁没瞎编？你来当裁判 · Who isn’t making it up?",
+      description: "一个没听过的词，三个人都说自己知道，只有一个没瞎编。你来当裁判，每天五个词，一个人就能玩。不用下载，不用注册。A word you’ve never heard, and three people who all swear they know it. You’re the judge: five words a day, on your own. No app, no sign-up.",
+      path: null,
+      image: `${picture(`${SERIOUS.slug}-solo`)}?v=1`,
+      head: [`<meta name="robots" content="noindex" />`, ...serious.head],
+    }),
+    serious,
+    SERIOUS.gel,
+  ),
 );
 write(
   "t.html",
@@ -287,9 +325,9 @@ console.log(`postbuild: ${listed.length / 3} pages for search engines (${shown.l
 const paths = [...listed, "/wish", "/tools/finance", "/eat", "/trip", "/go", "/tuan/"];
 write("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths.map((path) => `  <url><loc>${SITE}${esc(path)}</loc></url>`).join("\n")}\n</urlset>\n`);
 
-// The pages' policy (csp.ts), with the fingerprints of the scripts written in index.html, t.html, tv.html, wish.html and the cards themselves and
+// The pages' policy (csp.ts), with the fingerprints of the scripts written in index.html, t.html, tv.html, wish.html, guess.html, 一本正经's play.html and the cards themselves and
 // of the Tools tab's list of pages to get ready (lib/ahead.ts): any other script written into a page doesn't run.
-const inline = [...[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]), opening.table.script, opening.tv.script, ...cards.scripts, wishOpening.script, RULES_TEXT].map((text) => `'sha256-${createHash("sha256").update(text).digest("base64")}'`);
+const inline = [...[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]), opening.table.script, opening.tv.script, ...cards.scripts, wishOpening.script, guessOpening.script, serious.script, RULES_TEXT].map((text) => `'sha256-${createHash("sha256").update(text).digest("base64")}'`);
 const headers = readFileSync(join(dist, "_headers"), "utf8");
 if (!headers.includes("{{csp}}")) throw new Error("dist/_headers has no {{csp}} to fill in: did public/_headers change?");
 // (local runs against a rooms server of their own: the pages may ask that one)

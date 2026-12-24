@@ -36,6 +36,8 @@
   /* depth: a hairline at rest; a sheet lies on the ground; a card stands off it; a card held is lifted */
   --shadow-flat: inset 0 0 0 1px var(--color-line);
   --shadow-sheet: 0 1px 2px color-mix(in oklab, var(--night) 6%, transparent), 0 10px 28px -18px color-mix(in oklab, var(--night) 28%, transparent);
+  /* (a sheet that stands on the bottom edge has its own colour below it too: it settles from a little above, and gives a little when pulled up) */
+  --shadow-standing: 0 var(--space-12) 0 var(--color-bg), var(--shadow-sheet);
   --shadow-card: 0 2px 5px color-mix(in oklab, var(--night) 9%, transparent), 0 26px 44px -26px color-mix(in oklab, var(--night) 58%, transparent);
   --shadow-lift: 0 6px 14px color-mix(in oklab, var(--night) 12%, transparent), 0 34px 56px -26px color-mix(in oklab, var(--night) 62%, transparent);
   /* the shell: a bar along a phone's bottom, a rail down a computer's side */
@@ -99,12 +101,27 @@ body {
 /* the browser's own surfaces carry the palette too: what is selected in a field, the caret, scrollbars */
 ::selection { background: color-mix(in srgb, var(--color-accent) 24%, transparent); color: var(--color-text); }
 input, textarea { caret-color: var(--color-accent); }
+/* (what a field says while it is empty: Safari's own grey is too light to read) */
+::placeholder { color: color-mix(in oklab, var(--night) 58%, var(--color-paper)); opacity: 1; }
 html { scrollbar-color: color-mix(in srgb, var(--color-text-2) 45%, transparent) transparent; }
 h1,
 p {
   margin: 0;
   padding: 0;
 }
+/* what stands where the app will be, for a browser that cannot start it (index.html): there after a while, and nothing moves */
+.unopened {
+  display: grid;
+  gap: var(--space-4);
+  max-width: var(--page-max);
+  margin-inline: auto;
+  padding: calc(var(--space-8) * 2) var(--space-6);
+  animation-name: unopened;
+  animation-duration: var(--dur-exit);
+  animation-delay: calc(var(--dur-enter) * 60);
+  animation-fill-mode: both;
+}
+@keyframes unopened { from { visibility: hidden; } to { visibility: visible; } }
 a {
   color: inherit;
   text-decoration: none;
@@ -141,8 +158,9 @@ textarea {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
-/* a title takes the focus when its screen appears, for the keyboard and the screen reader: no ring for that */
-.title:focus {
+/* a heading takes the focus when what it is over appears, for the keyboard and the screen reader, and nothing can be
+   done with one: no ring (Safari drew it round the import's, after a tap too) */
+:is(h1, h2, h3):focus {
   outline: none;
 }
 noscript {
@@ -439,7 +457,7 @@ html[data-standalone] .foot,
 /* A line runs as wide as its column, and the last one is never a lone character or a full stop (where the browser
    knows how: elsewhere it wraps as ever). Balancing the lines instead broke every Chinese paragraph halfway across. */
 :is(p, li, .check span, .note span) { text-wrap: pretty; }
-/* (a sentence of a line or two breaks between its parts, not inside a Chinese word) */
+/* (a sentence of a line or two breaks between its parts, not inside a Chinese word; ui/sentence.tsx says where to Safari) */
 :is(.month-story, .insight-words, .sort-prompt-text > :last-child) { word-break: keep-all; overflow-wrap: anywhere; }
 .insight-words:lang(zh) { text-wrap: wrap; } /* (its lines are too short to be evened out: a name would be cut in two) */
 /* what to know, or what went wrong: a sign and a line, never a color alone */
@@ -1479,6 +1497,11 @@ ul {
    Only the tapped title travels separately. Keep the tabs above both pages. */
 ::view-transition { pointer-events: none; }
 ::view-transition-group(nav) { z-index: 10; }
+/* (and still: one state gives way to the other at once. Faded, Safari showed an empty bar until the page was in) */
+::view-transition-old(nav) { display: none; animation-name: none; }
+::view-transition-new(nav), ::view-transition-old(synced), ::view-transition-new(synced) { animation-name: none; }
+/* (as does the word at the top right that all is in step, over the bar it stands on: the last screen's own, until the next has one) */
+::view-transition-group(synced) { z-index: 10; }
 .moving main :is(.wallet-front, .wallet-card, .sort-card) { view-transition-name: none !important; }
 .moving-tab { --duration: var(--dur-tab); }
 @keyframes push { from { transform: translateX(100vw); } }
@@ -1489,7 +1512,16 @@ ul {
 @keyframes lower { to { transform: translateY(100vh); } }
 html:is(.moving-pop,.moving-sheet)::view-transition-old(root) { z-index: 1; }
 .moving-css .page, .page:has(.swiping) { overflow-x: clip; }
-.moving-css.moving-push .main { position: relative; z-index: 3; background: var(--color-bg); }
+.moving-css.moving-push .main { position: relative; z-index: 3; }
+/* (the page that comes in covers the one it comes over, from edge to edge and all the way down, however short it is) */
+.moving-css.moving-push .main::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: calc(-1 * var(--space-4)) calc(-1 * var(--gutter)) auto;
+  height: max(100%, 100vh);
+  background: var(--color-bg);
+}
 .moving-css .previous-screen { animation: var(--old); }
 .moving-css .main { animation: var(--new); }
 .moving::view-transition-old(root) { animation: var(--old); }
@@ -1521,7 +1553,13 @@ html:is(.moving-pop,.moving-sheet)::view-transition-old(root) { z-index: 1; }
 .home-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-3); }
 .home-head > .title-quiet { font-size: var(--text-xl); font-weight: 800; letter-spacing: -0.02em; }
 .home-head > .hint { grid-column: 1; }
-.home-head > .ask-entry { grid-area: 1 / 2 / span 2; }
+.home-ways { display: flex; grid-area: 1 / 2 / span 2; gap: var(--space-2); }
+.hero-head > .ask-entry { margin-inline-start: auto; }
+/* (on the narrowest phones the two are signs alone: their names are still said) */
+@media (max-width: 374px) {
+  .home-ways > .ask-entry { width: var(--tap-crowded); padding: 0; justify-content: center; }
+  .home-ways .ask-name { position: absolute; clip-path: inset(50%); }
+}
 .dashboard { position: relative; display: grid; gap: var(--space-4); min-width: 0; }
 .dash-main, .dash-side { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-4); min-width: 0; }
 .dashboard > .start { grid-column: 1 / -1; }
@@ -1542,11 +1580,12 @@ html:is(.moving-pop,.moving-sheet)::view-transition-old(root) { z-index: 1; }
   color: var(--color-accent);
   font-weight: 700;
 }
+.ask-entry[aria-busy="true"] { opacity: 0.5; }
 .ask-entry.is-small { border-radius: var(--r-pill); font-size: var(--text-sm); white-space: nowrap; }
 .ask-entry .glyph { width: var(--icon-sm); height: var(--icon-sm); flex: none; }
-.ask-entry span { flex: 1; color: var(--color-text-2); font-size: var(--text-sm); font-weight: 500; text-align: start; }
+.ask-entry > [aria-hidden]:not(.glyph) { flex: 1; color: var(--color-text-2); font-size: var(--text-sm); font-weight: 500; text-align: start; }
 /* in step with the server: beside the name at the top, on every screen, out of the way of its own first line */
-.page .hero > .sync-state { inset-block-start: calc((var(--bar-h) - 32px) / 2 - var(--bar-h) - var(--space-4)); z-index: 7; }
+.page .hero > .sync-state { inset-block-start: calc((var(--bar-h) - 32px) / 2 - var(--bar-h) - var(--space-4)); z-index: 7; view-transition-name: synced; }
 .pull-sync {
   position: absolute;
   bottom: calc(100% + var(--space-2));

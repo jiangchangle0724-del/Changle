@@ -8,9 +8,24 @@
   const as = asked.get("as") ?? "x";
   const wait = (ms) => new Promise((done) => setTimeout(done, ms));
   const mark = (name) => fetch(`/hide/mark/${encodeURIComponent(name)}`).catch(() => {});
+  // While a picture is being taken nothing new is drawn (the last frame stays up): drawing the arena takes all a busy
+  // Mac has, and the picture took minutes to come. (This runs before the game's own script, which draws by these.)
+  const [draw, undraw] = [window.requestAnimationFrame.bind(window), window.cancelAnimationFrame.bind(window)];
+  let held = null;
+  let ids = -1;
+  window.requestAnimationFrame = (run) => {
+    if (!held) return draw(run);
+    held.push({ id: --ids, run });
+    return ids;
+  };
+  window.cancelAnimationFrame = (id) => (id < 0 ? (held = held && held.filter((one) => one.id !== id)) : undraw(id));
   const shoot = async (name, after = 700) => {
     await wait(after);
+    held = [];
     await mark(`${as}-${name}`);
+    const waiting = held;
+    held = null;
+    for (const { run } of waiting) draw(run);
     await wait(200);
   };
   const say = (what) => mark(`say-${as}-${what}`);
@@ -102,6 +117,22 @@
     const style = getComputedStyle(document.documentElement);
     return say(`size ${innerWidth}x${innerHeight} of ${screen.width}x${screen.height}, dots ${devicePixelRatio}, turned ${document.documentElement.classList.contains("is-turned")}, safe ${["--safe-top", "--safe-right", "--safe-bottom", "--safe-left"].map((name) => style.getPropertyValue(name).trim() || "0").join(" ")}`);
   };
+  /** Do the thumbs do what they should? The stick to the right for a while: how far that took you; then a few punches. */
+  const thumbs = async () => {
+    const from = mine()?.x ?? 0;
+    const way = from > 60 ? -1 : 1;
+    await walk(way * 44, 0, 1500);
+    const went = ((mine()?.x ?? 0) - from) * way;
+    await say(`stick ${went.toFixed(1)} the way it was pushed`);
+    if (went < 2) await mark(`never-${as}-walked`);
+    const threw = [];
+    for (let turn = 0; turn < 4; turn++) {
+      threw.push(await punch());
+      await wait(1700);
+    }
+    await say(`press to blow, by yourself: ${threw.map((ms) => (ms === null ? "-" : Math.round(ms))).join(" ")} ms`);
+    if (threw.every((ms) => ms === null)) await mark(`never-${as}-punched`);
+  };
   /** Three dimensions, or the flat arena? */
   const in3d = () => !!$(".arena__canvas") && !$(".flat-floor, .arena-flat");
 
@@ -117,7 +148,6 @@
       await shoot("02-lobby-full", 1500);
       await tap("button", "开始");
       await until("round", () => view()?.phase === "playing" && view().game?.me);
-      await shoot("03-starts", 900);
       await until("go", () => view().game.readyMs <= 0);
       await size();
       await say(`3d ${in3d()}`);
@@ -134,7 +164,7 @@
       await tap(".hud-btn");
       await shoot("05-menu", 900);
       await tap(".sheet .icon-btn");
-      await until("over", () => view()?.phase === "over", 90_000);
+      await until("over", () => view()?.phase === "over", 150_000);
       await shoot("06-won", 1800);
       if (await until("stamp", () => $("dialog.stamp"), 12_000)) {
         await shoot("07-stamp", 900);
@@ -155,10 +185,37 @@
       await shoot("11-level", 900);
       await tap(".sheet .btn-primary");
       await until("round", () => view()?.phase === "playing" && view().game?.readyMs <= 0);
-      await walk(44, 0, 1500);
+      await size();
+      await thumbs();
       await shoot("12-level-round", 300);
       await tap(".hud-btn");
       await shoot("13-paused", 900);
+    },
+    /** 今日一关: its page, and a go at it under way. */
+    async today() {
+      await until("today", () => $(".today"));
+      await shoot("14-today", 2500);
+      await tap(".today-buttons .btn-primary");
+      await until("round", () => view()?.phase === "playing" && view().game?.readyMs <= 0);
+      await walk(44, 0, 1500);
+      await shoot("15-today-round", 300);
+    },
+    /** Round after round, a different place each time, out and in again: what does the phone still hold on to? */
+    async rounds() {
+      await tap('[role="tab"]', "自由玩");
+      await until("places", () => $(".practice-pick"));
+      await mark("memory-before");
+      for (let round = 1; round <= 10; round++) {
+        document.querySelectorAll(".pick-options .arena-option")[round % 4].click();
+        await until("round", () => view()?.phase === "playing" && view().game?.readyMs <= 0);
+        await until("picture", () => in3d() && $(".arena__cover.is-gone"), 30_000);
+        await wait(2000);
+        if (round === 1) await mark("memory-during");
+        history.back();
+        await until("back", () => $(".practice-pick"));
+        await wait(1500);
+        if (round < 3 || round % 2 === 0) await mark(`memory-after ${round}`);
+      }
     },
     /** One of the places, at an hour of the round (?arena=, ?hour=): how it's drawn, and how fast. */
     async place() {

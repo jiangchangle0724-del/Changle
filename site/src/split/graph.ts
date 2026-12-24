@@ -11,7 +11,7 @@
  * plan: somebody paid by some who pays others stands in the middle, and a payment that never went through them
  * goes round.
  */
-import { alongside, type Ledger, type Settlement, type Step } from "./core";
+import { alongside, settlement, sinceSquare, type Ledger, type Settlement, type Step } from "./core";
 
 /**
  * The box the picture is laid out in (SVG units: on a phone about one each to a pixel), its parts'
@@ -39,17 +39,23 @@ export function mineFirst(plan: Settlement, me: string | undefined): Settlement 
  */
 export function pictured(plan: Settlement, me: string | undefined, ledger?: Ledger): Settlement {
   const mine = (s: { from: string; to: string }) => s.from === me || s.to === me;
-  const cut = plan.steps.length > GRAPH.most;
+  // (what was ticked on this visit keeps its place in the list, SettleView. Once the plan is worked out afresh it is no step of the
+  // plan's own any more: in the picture it is one more that has been paid. Steve's of 12-24 had amounts over faces for want of this)
+  const ticked = ledger && plan.steps.some((s) => s.paid) && settlement(ledger).others.length ? new Set(plan.steps.map((s) => s.paid)) : new Set();
+  const own = ticked.size ? plan.steps.filter((s) => !s.paid) : plan.steps;
+  const cut = own.length > GRAPH.most;
   if (cut && !me) return { ...plan, steps: [], others: [] };
-  const steps = cut ? plan.steps.filter(mine) : plan.steps;
-  const made = ledger ? alongside(ledger, plan).filter((t) => !cut || mine(t)) : [];
+  const steps = cut ? own.filter(mine) : own;
+  const made = ledger ? alongside(ledger, ticked.size ? { ...plan, others: sinceSquare(ledger).filter((t) => ticked.has(t.id) || plan.others.some((o) => o.id === t.id)) } : plan).filter((t) => !cut || mine(t)) : [];
   const paid: Step[] = [];
   for (const t of made.reverse()) {
     const same = paid.find((s) => s.from === t.from && s.to === t.to);
-    if (same) same.amount += t.amount;
-    else if (steps.length + paid.length < GRAPH.full && level([...steps, ...paid, t])) paid.push({ from: t.from, to: t.to, amount: t.amount, paid: t.id });
+    if (same) {
+      same.amount += t.amount;
+      same.late = (same.late ?? 0) + (t.late ?? 0);
+    } else if (steps.length + paid.length < GRAPH.full && level([...steps, ...paid, t])) paid.push({ from: t.from, to: t.to, amount: t.amount, paid: t.id, ...(t.late ? { late: t.late } : {}) });
   }
-  return cut || paid.length || plan.others.length ? { ...plan, steps: [...steps, ...paid.reverse()], others: [] } : plan;
+  return cut || paid.length || ticked.size || plan.others.length ? { ...plan, steps: [...steps, ...paid.reverse()], others: [] } : plan;
 }
 
 /** Can these be drawn in three columns, those who pay, those who do both, those who are paid: nobody who does both pays another who does. */

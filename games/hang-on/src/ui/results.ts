@@ -8,12 +8,16 @@ import { goalShort } from '../goal-text';
 import { onLang, tr } from '../i18n';
 import type { Look } from '../look';
 import type { Results } from '../net/protocol';
+import type { PartyView } from '../party';
 import type { GameMode } from '../physics/world';
+import { outcomeOf, type ChaseView } from '../chase';
 import { resultsTitle, teamName, versus } from '../results';
+import { chaseRows, chaseTitle, chaseVersus } from './chase';
 import { avatar, h, reducedMotion } from './dom';
 import { localBox } from './frame';
 import { envelope, ingot, star } from './glyphs';
 import { icon, type IconName } from './icons';
+import { partyBoard } from './party';
 
 export interface ResultPerson {
   name: string;
@@ -39,6 +43,14 @@ export interface ResultsModel {
   board?: boolean;
   /** 观众那一行（谁先掉、谁押得准）。 */
   crowd?: string;
+  /** 派对夜（12-23）：出的是记分板、领奖台（party.ts）；me：我是哪一行，code：电视上写着房间码。 */
+  party?: PartyView;
+  me?: string;
+  code?: string;
+  /** 来追我（12-24）：刚追完的是谁的影子、快慢、谁追过。 */
+  chase?: ChaseView;
+  /** 这一次能不能做成影子发给朋友（一个人闯关到了顶，这台设备记下来了）。 */
+  canChase?: boolean;
 }
 export interface ResultsActions {
   next(): void;
@@ -49,6 +61,11 @@ export interface ResultsActions {
   board(): void;
   /** 晒一下：出一张这一局的图（电视上没有这一项）。 */
   card?(m: ResultsModel): void;
+  /** 来追我：把影子发给朋友（追上了就是回敬）；改朋友看到的名字。 */
+  chase?(): void;
+  rename?(): void;
+  /** 没交上去的成绩再交一次。 */
+  retry?(): void;
 }
 export interface ResultsView {
   readonly el: HTMLElement;
@@ -64,6 +81,9 @@ export function mountResults(parent: HTMLElement, act: ResultsActions, opts: { t
   const el = h('section', { class: opts.tv ? 'results tv' : 'results', id: 'results', hidden: true, aria: { live: 'polite' } });
   parent.append(el);
   let last: ResultsModel | null = null;
+  /** 记分板爬过的是哪一晚、哪一局：看完精彩回放回来，不再爬一遍。 */
+  let climbed = '';
+  const board = partyBoard(el, { next: act.next, again: act.again, lobby: act.lobby, replay: act.replay, ...(act.card ? { card: () => last && act.card?.(last) } : {}) });
   let shown = '';
   const key = (id: string, cls: string, kids: (Node | string)[], fn: () => void): HTMLButtonElement =>
     h('button', { class: cls, id, click: () => (sfx.tick(), fn()) }, ...kids);
@@ -80,7 +100,16 @@ export function mountResults(parent: HTMLElement, act: ResultsActions, opts: { t
 
   const render = (m: ResultsModel, fresh: boolean): void => {
     const { r } = m;
+    if (m.party) {
+      el.classList.remove('live', 'fresh');
+      const night = `${m.party.rounds.map((x) => x.id).join()}|${m.party.at}`;
+      const first = fresh && night !== climbed;
+      climbed = night;
+      board.set({ v: m.party, title: resultsTitle(r, (i) => m.people[i]?.name ?? `P${i + 1}`), ...(m.me ? { me: m.me } : {}), ...(m.code ? { code: m.code } : {}), ...(m.replay ? { replay: m.replay } : {}) }, first);
+      return;
+    }
     const live = opts.live?.() ?? false;
+    const cv = m.chase?.run ? m.chase : null;
     el.classList.toggle('live', live);
     const mode: GameMode = r.mode ?? 'climb';
     const climb = mode === 'climb' || mode === 'team';
@@ -112,20 +141,22 @@ export function mountResults(parent: HTMLElement, act: ResultsActions, opts: { t
       'div',
       { class: 'res-head' },
       stars,
-      h('h2', { id: 'winTitle', text: resultsTitle(r, name) }),
+      h('h2', { id: 'winTitle', text: cv ? chaseTitle(cv) : resultsTitle(r, name) }),
       h(
         'p',
         { class: 'res-time' },
         icon('timer'),
         h('b', { id: 'winTime', text: time(r.time) }),
-        climb && m.best !== undefined
+        cv
+          ? h('span', { class: outcomeOf(cv.run?.t ?? cv.t, cv.t) === 'won' ? 'fast' : '', id: 'versus', text: chaseVersus(cv) })
+          : climb && m.best !== undefined
           ? h('span', { class: r.time < m.best ? 'fast' : '', id: 'versus', text: versus(r.time, m.best) })
           : climb && m.par
             ? h('span', { class: fast ? 'fast' : '', text: fast ? tr(`比高手的 ${m.par} 秒还快！`, `Faster than the pros (${m.par} s)!`) : tr(`高手 ${m.par} 秒`, `Pros: ${m.par} s`) })
             : null,
       ),
       r.envelopes && r.envelopes.got
-        ? h('p', { class: 'res-env' }, envelope(true), tr(`这一局捡到 ${r.envelopes.got} / ${r.envelopes.of}`, `${r.envelopes.got} of ${r.envelopes.of} this run`), r.envelopes.fresh ? h('b', { text: tr(`，扭蛋机多了 ${r.envelopes.fresh} 个`, `, ${r.envelopes.fresh} new for the prize machine`) }) : null)
+        ? h('p', { class: 'res-env' }, envelope(true), h('span', {}, tr(`这一局捡到 ${r.envelopes.got} / ${r.envelopes.of}`, `${r.envelopes.got} of ${r.envelopes.of} this run`), r.envelopes.fresh ? h('b', { text: tr(`，扭蛋机多了 ${r.envelopes.fresh} 个`, `, ${r.envelopes.fresh} new for the prize machine`) }) : null))
         : null,
       r.escort ? h('p', { class: 'res-env' }, ingot(), tr('大元宝也送到了', 'The big ingot made it too')) : null,
       m.daily ? h('p', { class: 'res-line' }, icon('calendar'), h('span', { id: 'dailyLine', text: m.daily })) : null,
@@ -138,7 +169,11 @@ export function mountResults(parent: HTMLElement, act: ResultsActions, opts: { t
     const row = (i: number, rank: string | null, note: string, tag = ''): HTMLElement =>
       h('li', { class: m.people[i]?.me ? 'me' : '' }, rank === null ? null : h('span', { class: 'rk', text: rank }), face(i, 46), h('span', { class: 'who', text: name(i) }), h('span', { class: 'n', text: note }), tag ? h('span', { class: 'tag', text: tag }) : null);
     const falls = (n: number): string => (n ? tr(`摔了 ${n} 次`, `${n} ${n === 1 ? 'fall' : 'falls'}`) : tr('一次没摔', 'no falls'));
-    if (climb && !solo) {
+    if (cv) {
+      // 来追我：追过的人和那个影子照快慢排
+      const p0 = m.people[0];
+      rows.push(...chaseRows(cv, p0 ? { name: p0.name, look: p0.look, color: p0.color } : null, act.rename));
+    } else if (climb && !solo) {
       // 摔得最多的是「今晚的汤圆」；抓得最多的是「抓王」
       const most = Math.max(...r.deaths);
       const grab = Math.max(...r.grabs);
@@ -149,7 +184,7 @@ export function mountResults(parent: HTMLElement, act: ResultsActions, opts: { t
     } else if (r.order) {
       r.order.forEach(([i, t], k) => {
         const team = r.teams?.[i];
-        rows.push(row(i, String(k + 1), t === null ? tr('没到终点', 'did not finish') : mode === 'last' ? tr(`撑了 ${t.toFixed(1)} 秒`, `${t.toFixed(1)} s`) : `${t.toFixed(1)} s`, team === undefined ? '' : teamName(team)));
+        rows.push(row(i, String(k + 1), t === null ? (mode === 'last' ? tr('下一局上', 'plays next round') : tr('没到终点', 'did not finish')) : mode === 'last' ? tr(`撑了 ${t.toFixed(1)} 秒`, `${t.toFixed(1)} s`) : `${t.toFixed(1)} s`, team === undefined ? '' : teamName(team)));
       });
     } else {
       const score = r.rounds ?? r.caught ?? [];
@@ -164,23 +199,42 @@ export function mountResults(parent: HTMLElement, act: ResultsActions, opts: { t
       betrayals.length
         ? h('div', { class: 'betray' }, h('h3', { text: tr('谁松的手', 'Who let go') }), h('ul', { id: 'betrayList' }, ...betrayals.map(([by, victim, n]) => h('li', { text: tr(`${name(by)} 放掉了 ${name(victim)}${n > 1 ? ` ×${n}` : ''}`, `${name(by)} dropped ${name(victim)}${n > 1 ? ` ×${n}` : ''}`) }))))
         : null,
+      cv?.run && !cv.own && cv.run.state === 'sending' ? h('p', { class: 'res-chase-note', id: 'chaseLine', text: tr(`正在告诉 ${cv.name}…`, `Letting ${cv.name} know…`) }) : null,
+      cv?.run && !cv.own && cv.run.state === 'failed' ? (act.retry ? key('chaseLine', 'res-chase-note', [tr('网不好，成绩没交上去。点一下再交', 'Your time was not sent. Tap to try again')], act.retry) : h('p', { class: 'res-chase-note', id: 'chaseLine', text: tr('网不好，这次的成绩没交上去', 'Bad connection: this time was not sent') })) : null,
     );
     const nextText = mode === 'rain' ? tr('接着闯关', 'Keep climbing') : mode === 'last' || mode === 'gold' ? tr('换个场地', 'Next arena') : tr('下一关', 'Next level');
     // 568 宽的小手机上英文放不下，换短的（results.css）
-    const again = h('span', { class: 'say', data: { short: tr('再来', 'Again') }, text: climb ? tr('再来一次', 'Play again') : tr('再来一局', 'Rematch') });
+    const again = h('span', { class: 'say', data: { short: cv ? tr('再追', 'Again') : tr('再来', 'Again') }, text: cv ? tr('再追一次', 'Chase again') : climb ? tr('再来一次', 'Play again') : tr('再来一局', 'Rematch') });
+    // 来追我：追上了，最大的键是回敬；没追上，最大的键是再追一次，「发给朋友」缩成一个图标
+    const beat = !!cv && !cv.own && outcomeOf(cv.run?.t ?? cv.t, cv.t) === 'won';
+    const send = m.canChase && act.chase ? act.chase : null;
     const keys = h(
       'div',
       { class: 'res-keys' },
-      m.hasNext ? key('nextBtn', 'key sun big', [nextText, icon('right')], act.next) : null,
+      cv
+        ? beat && send
+          ? key('chaseBtn', 'key sun big', [icon('share'), h('span', { class: 'tx', text: tr(`回敬 ${cv.name}`, 'Send it back') })], send)
+          : key('againBtn', 'key sun big', [icon('redo'), again], act.again)
+        : m.hasNext
+          ? key('nextBtn', 'key sun big', [nextText, icon('right')], act.next)
+          : mode === 'rain'
+            ? null
+            : // 没有下一关（每日一关、自制关、最后一关）：最大的键是再来一次，自己占一行（以前和四个小键挤一排，字被切掉）
+              key('againBtn', 'key sun big', [icon('redo'), again], act.again),
+      !cv && send ? key('chaseBtn', 'key sky', [icon('share'), tr('让朋友来追', 'Challenge a friend')], send) : null,
       m.rain ? key('rainBtn', 'key coral', [envelope(true), tr('彩蛋：红包雨！', 'Secret: envelope rain!')], act.rain) : null,
       h(
         'div',
         { class: 'res-two' },
-        mode === 'rain' ? null : key('againBtn', m.hasNext ? 'key' : 'key sun big', [icon('redo'), again], act.again),
+        cv && m.hasNext ? key('nextBtn', 'key', [nextText, icon('right')], act.next) : null,
+        mode === 'rain' || cv || !m.hasNext ? null : key('againBtn', 'key', [icon('redo'), again], act.again),
         key('lobbyBtn2', 'key', [icon('users'), tr('回房间', 'Room')], act.lobby),
+        cv && beat && send ? extra('againBtn', 'redo', tr('再追一次', 'Chase again'), act.again) : null,
+        cv && !beat && send ? extra('chaseBtn', 'share', tr('让朋友来追', 'Challenge a friend'), send) : null,
         m.replay ? extra('replayBtn', 'film', tr(`回放：${m.replay.zh}`, `Replay: ${m.replay.en}`), act.replay) : null,
         m.board ? extra('dailyBoardBtn', 'trophy', tr('今日排行', "Today's board"), act.board) : null,
-        act.card ? extra('cardBtn', 'camera', tr('晒一下', 'Show it off'), () => act.card?.(m)) : null,
+        // （来追我不出这个：发给朋友的那张图就是它，小手机上几个键也才放得下）
+        act.card && !cv ? extra('cardBtn', 'camera', tr('晒一下', 'Show it off'), () => act.card?.(m)) : null,
       ),
     );
     el.classList.toggle('fresh', fresh && !reducedMotion());
@@ -202,6 +256,7 @@ export function mountResults(parent: HTMLElement, act: ResultsActions, opts: { t
       el.hidden = !m;
       if (!m) {
         shown = '';
+        board.clear();
         return;
       }
       const sig = JSON.stringify(m);

@@ -31,6 +31,10 @@ const ASK_MS = 4_000;
 const LOST_MS = 9_500;
 // with those answers coming, the clock needs setting only now and then
 const CLOCK_MS = 60_000;
+// Nobody says when an attempt to connect has come to nothing (a phone at the edge of its Wi-Fi, or
+// between that and mobile data): not through in this long, it's given up and begun again. The next
+// ones in a row have longer: a network that slow still gets in.
+const KNOCK_MS = [6_000, 9_000, 14_000];
 
 /** How this phone's 团子 looks (`h: null`, nothing on its head, goes without saying). */
 function lookOf() {
@@ -49,6 +53,9 @@ export class RoomSocket {
   private pingTimer: number | null = null;
   private watchdog: number | null = null;
   private askTimer: number | null = null;
+  private knockTimer: number | null = null;
+  /** attempts in a row that came to nothing without a word */
+  private hung = 0;
   /** this line has answered a LINE_ASK (a rooms server from before it never does) */
   private quick = false;
   private pinged = 0;
@@ -149,6 +156,7 @@ export class RoomSocket {
       return;
     }
     this.clearRetry();
+    this.hung = 0;
     this.open();
   }
 
@@ -168,6 +176,14 @@ export class RoomSocket {
   private open() {
     if (this.stopped) return;
     this.clearTimers();
+    // (an attempt still out when a new one is asked for: it's let go, or it would open a line nobody uses)
+    const old = this.ws;
+    this.ws = null;
+    try {
+      old?.close();
+    } catch {
+      /* gone */
+    }
     this.setStatus(this.attempts === 0 ? "connecting" : "reconnecting");
     let ws: WebSocket;
     try {
@@ -178,8 +194,16 @@ export class RoomSocket {
     }
     this.ws = ws;
     ws.binaryType = "arraybuffer";
+    this.knockTimer = window.setTimeout(() => {
+      if (this.ws !== ws) return;
+      this.hung += 1;
+      this.drop();
+    }, KNOCK_MS[Math.min(this.hung, KNOCK_MS.length - 1)]);
     ws.onopen = () => {
       if (this.ws !== ws) return;
+      if (this.knockTimer !== null) window.clearTimeout(this.knockTimer);
+      this.knockTimer = null;
+      this.hung = 0;
       this.lastHeard = Date.now();
       this.quick = false;
       this.sayHello(ws);
@@ -307,6 +331,7 @@ export class RoomSocket {
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
       this.setFresh(false);
       this.attempts = 0;
+      this.hung = 0;
       this.clearRetry();
       this.open();
       return;
@@ -322,8 +347,9 @@ export class RoomSocket {
     }, 3500);
   };
 
+  /** The network's back: an attempt from before it is lost with the old one. */
   private onOnline = () => {
-    if (!this.ws) this.kick();
+    if (this.ws?.readyState !== WebSocket.OPEN) this.kick();
   };
 
   /** The phone itself says it has no network: no need to wait and see. */
@@ -341,6 +367,8 @@ export class RoomSocket {
     if (this.pingTimer !== null) window.clearInterval(this.pingTimer);
     if (this.watchdog !== null) window.clearInterval(this.watchdog);
     if (this.askTimer !== null) window.clearInterval(this.askTimer);
+    if (this.knockTimer !== null) window.clearTimeout(this.knockTimer);
+    this.knockTimer = null;
     this.pingTimer = null;
     this.watchdog = null;
     this.askTimer = null;

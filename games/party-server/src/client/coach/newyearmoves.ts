@@ -7,6 +7,7 @@
 // Sides are the players': R is their right, the screen's right (+x); the coach is their mirror.
 import { AKIMBO, P, TAU, both, countAt as at, elbows, feet, hand, palms, type MoveAnim, fingers } from "./kit";
 import { BASE, keys, type Part, type V3 } from "./pose";
+import { onFeet } from "./songfeet";
 
 const S: Record<string, MoveAnim> = {};
 const other = (side: 1 | -1) => (side > 0 ? -1 : 1) as 1 | -1;
@@ -365,4 +366,4 @@ S["ny-drum"] = {
   ]),
 };
 
-export const NY_ANIMS: Record<string, MoveAnim> = S;
+export const NY_ANIMS: Record<string, MoveAnim> = onFeet(S);

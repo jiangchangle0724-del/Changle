@@ -14,6 +14,8 @@
 #tuan-boot div{position:relative;text-wrap:balance}
 #tuan-boot span{display:inline-block}
 #tuan-boot small{position:absolute;top:calc(100% + 30px);width:90vw;left:50%;transform:translateX(-50%);visibility:hidden;animation:boot-wait step-end calc(15 * var(--dur-enter)) forwards}
+/* (scripts that never come: after a while, a way to ask for them again that needs none) */
+#tuan-boot a{position:absolute;top:calc(100% + 96px);left:50%;display:grid;grid-auto-flow:column;gap:.35em;place-content:center;min-height:var(--tap);padding:0 var(--space-4);transform:translateX(-50%);border-radius:var(--r-pill);background:var(--color-surface);color:var(--color-text);font-size:var(--text-sm);white-space:nowrap;text-decoration:none;visibility:hidden;animation:boot-wait step-end calc(60 * var(--dur-enter)) forwards}
 #tuan-boot i{width:144px;height:3px;background:currentColor;border-radius:var(--r-pill);}
 @keyframes boot-wait{to{visibility:visible}}
 @media(scripting:none){#tuan-boot{display:none}}
@@ -265,6 +267,7 @@ h1[tabindex="-1"]:focus {
 }
 .bar-lang {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: var(--space-1);
   min-height: var(--tap);
@@ -274,6 +277,7 @@ h1[tabindex="-1"]:focus {
   color: var(--color-text-2);
   font-size: var(--text-sm);
   font-weight: 700;
+  white-space: nowrap;
 }
 
 /* ---------- words ---------- */
@@ -1594,6 +1598,7 @@ a.shop-name {
   letter-spacing: -0.02em;
   line-height: 1.25;
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 .deal-shop {
   font-size: var(--text-sm);
@@ -1996,6 +2001,25 @@ a.shop-name {
   background: var(--color-surface);
   box-shadow: inset 0 0 0 2px var(--press);
   color: var(--color-text);
+}
+/* 到货告诉我 (T126): where the + was on what's sold out, a quiet bell; asked for, a tick in ink */
+.add.add-wait {
+  min-width: var(--tap);
+  height: var(--tap);
+  padding: 0;
+}
+.item .add.add-waits {
+  background: var(--press);
+  color: var(--on-press);
+}
+.wait {
+  display: grid;
+  flex: 1;
+  gap: var(--space-1);
+  justify-items: center;
+}
+.wait .btn {
+  width: 100%;
 }
 .stepper {
   display: inline-flex;
@@ -2837,6 +2861,30 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   background: var(--color-text-3);
   animation: none;
 }
+@keyframes put-press {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.25);
+    opacity: 0;
+  }
+}
+@keyframes put-news {
+  from {
+    transform: translateY(-46px);
+    opacity: 0;
+  }
+}
+@keyframes put-nod {
+  to {
+    translate: 0 4px;
+  }
+}
 /* on 我的: the app on the home screen (install.tsx), its icon, a line, and a way to say no */
 .install {
   position: relative;
@@ -2878,7 +2926,329 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   height: var(--tap);
   color: var(--color-text-3);
 }
+/* 今天: a new order rings this phone, asked for once (BellCard.tsx) */
+.bell-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--tap) var(--space-3) var(--space-4);
+  border-radius: var(--r-tile);
+  background: color-mix(in oklab, var(--type-tool) 22%, var(--color-paper));
+}
+.bell-card > svg {
+  flex-shrink: 0;
+}
+.bell-words {
+  flex: 1;
+  min-width: 0;
+}
+.bell-words .hint {
+  margin: 0;
+  color: var(--color-text-2);
+}
+.bell-card .btn {
+  flex-shrink: 0;
+}
+/* how to put it on the home screen (InstallSheet.tsx): a small phone that does it, the taps beside it, and at the sheet's foot an arrow to the button to begin with */
+.put-why {
+  margin: 0;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+/* (on a short screen the taps come first) */
+@media (max-height: 600px) {
+  .put-why {
+    display: none;
+  }
+}
+.put {
+  display: grid;
+  align-items: center;
+  gap: var(--space-3);
+}
+.put[data-drawn] {
+  grid-template-columns: clamp(104px, 34%, 148px) minmax(0, 1fr);
+}
+.put-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.put-step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--tap-crowded);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-1);
+  border-radius: var(--r-field);
+  text-align: left;
+  transition: background var(--dur-enter) var(--ease-out);
+}
+.put-step[aria-current] {
+  background: color-mix(in oklab, var(--type-tool) 26%, var(--color-paper));
+}
+/* the button as the phone draws it, its number at the corner */
+.put-glyph {
+  position: relative;
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 44px;
+  height: 40px;
+  border-radius: var(--r-small);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
+  color: var(--color-text);
+  font-weight: 700;
+}
+.put-glyph[data-name] {
+  border-radius: var(--r-pill);
+  font-size: var(--text-sm);
+}
+.put-n {
+  position: absolute;
+  top: -7px;
+  left: -7px;
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  border-radius: var(--r-pill);
+  background: var(--press);
+  color: var(--on-press);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  line-height: 1;
+}
+.put-glyph img {
+  display: block;
+  border-radius: var(--r-small);
+}
+.put-say {
+  min-width: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.put-step .copy {
+  flex-shrink: 0;
+  margin: 0 0 0 auto;
+}
+.put-inline {
+  display: inline-block;
+  vertical-align: -0.2em;
+}
+.put-inline svg {
+  display: block;
+}
+/* the odd cases, folded away */
+.put-else summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  list-style: none;
+}
+.put-else summary::-webkit-details-marker {
+  display: none;
+}
+.put-else .hint {
+  margin: 0 0 var(--space-2);
+}
+.put-ruler {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 100svh;
+  visibility: hidden;
+  pointer-events: none;
+}
+/* the button to begin with is under the sheet: `--aim`, how far along the screen it is */
+.put-aim {
+  --aim: 50%;
+  --aim-left: 114px;
+  --aim-right: calc(100% - 58px);
+  position: relative;
+  height: var(--tap);
+  margin: 0 calc(-1 * var(--space-4)) calc(-1 * var(--space-2));
+}
+.put-aim span {
+  position: absolute;
+  bottom: var(--space-2);
+  left: clamp(68px, var(--aim), calc(100% - 68px));
+  padding: var(--space-1) var(--space-3);
+  transform: translateX(-50%);
+  border-radius: var(--r-pill);
+  background: var(--press);
+  color: var(--on-press);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.put-aim::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: var(--aim);
+  width: 14px;
+  height: 8px;
+  transform: translateX(-50%);
+  background: var(--press);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+/* (a phone on its side has its bar at the top, and one opened out lays it out its own way) */
+@media (orientation: landscape), (min-width: 720px) {
+  .put-aim {
+    display: none;
+  }
+}
+.put-phone {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+/* (the back office's icon is the same mark by day: scripts/icons.mjs) */
+.put-phone[data-office] .mark-ground {
+  fill: var(--type-tool);
+}
+.put-phone[data-office] .mark-sun {
+  fill: var(--night);
+}
+.put-case {
+  fill: var(--color-text);
+}
+.put-island {
+  fill: var(--color-text);
+}
+.put-glass,
+.put-menu {
+  fill: var(--color-paper);
+}
+.put-menu {
+  stroke: var(--color-line);
+  stroke-width: 1px;
+}
+.put-line {
+  fill: var(--color-line);
+}
+.put-good {
+  fill: color-mix(in oklab, var(--type-tool) 34%, var(--color-paper));
+}
+.put-good[data-tint="1"] {
+  fill: color-mix(in oklab, var(--gel-coral) 30%, var(--color-paper));
+}
+.put-good[data-tint="2"] {
+  fill: color-mix(in oklab, var(--gel-jade) 32%, var(--color-paper));
+}
+.put-good[data-tint="3"] {
+  fill: color-mix(in oklab, var(--gel-cyan) 28%, var(--color-paper));
+}
+.put-bar {
+  fill: var(--color-paper);
+  stroke: var(--color-line);
+  stroke-width: 1px;
+}
+.put-field,
+.put-list {
+  fill: var(--color-surface);
+}
+.put-round,
+.put-app {
+  fill: var(--color-raised);
+}
+.put-drawn {
+  fill: none;
+  stroke: var(--color-text);
+  stroke-width: 2.6px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.put-shade {
+  fill: color-mix(in oklab, var(--night) 26%, transparent);
+}
+.put-blue {
+  fill: var(--gel-blue);
+}
+.put-tick {
+  fill: none;
+  stroke: var(--color-paper);
+  stroke-width: 2px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.put-on {
+  fill: var(--color-success);
+}
+.put-knob {
+  fill: var(--color-paper);
+}
+.put-desk {
+  fill: color-mix(in oklab, var(--gel-periwinkle) 32%, var(--color-paper));
+}
+.put-dock {
+  fill: color-mix(in oklab, var(--color-paper) 52%, transparent);
+}
+.put-icon {
+  fill: color-mix(in oklab, var(--color-paper) 74%, transparent);
+}
+.put-scene {
+  opacity: 0;
+  transition: opacity var(--dur-enter) var(--ease-out);
+}
+.put-scene[data-on] {
+  opacity: 1;
+}
+.put-finger {
+  transition: transform var(--dur-emphasis) var(--ease-out);
+}
+.put-tip,
+.put-ring {
+  fill: color-mix(in oklab, var(--type-tool) 18%, transparent);
+  stroke: var(--type-tool);
+  stroke-width: 2.5px;
+}
+.put-ring {
+  fill: none;
+}
+/* (on the app's own icon, which may be amber itself) */
+.put-finger[data-dark] :is(.put-tip, .put-ring) {
+  stroke: var(--color-text-2);
+}
 @media (prefers-reduced-motion: no-preference) {
+  .put-ring {
+    animation: put-press calc(var(--dur-emphasis) * 3) var(--ease-out) infinite;
+  }
+  .put-up {
+    transform: translateY(var(--space-6));
+    transition: transform var(--dur-emphasis) var(--ease-out);
+  }
+  .put-scene[data-on] .put-up {
+    transform: none;
+  }
+  .put-scene[data-on] .put-drop {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: done-pop var(--dur-emphasis) var(--ease-pop) both;
+  }
+  .put-scene[data-on] .put-news {
+    animation: put-news var(--dur-emphasis) var(--ease-out) var(--dur-emphasis) both;
+  }
+  .put-aim span,
+  .put-aim::after {
+    animation: put-nod calc(var(--dur-emphasis) * 2) ease-in-out infinite alternate;
+  }
   .live-dot {
     animation: asked-beat calc(var(--dur-emphasis) * 4) var(--ease-out) infinite;
   }
@@ -3153,6 +3523,9 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
 .ticket-day strong {
   font-size: var(--text-xl);
   font-weight: 800;
+}
+.ticket-day strong[data-long] {
+  font-size: var(--text-md);
 }
 .ticket-facts {
   gap: 2px;
@@ -3748,6 +4121,7 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   color: var(--color-text-3);
 }
 .field select,
+.run-from select,
 .plan-hours select {
   width: 100%;
   min-height: 50px;
@@ -4863,6 +5237,10 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   background: var(--color-surface);
   scroll-snap-align: start;
 }
+/* (cards as tall as the tallest: what's at the foot of each lines up) */
+.reviews-row > .review > :last-child {
+  margin-top: auto;
+}
 .reviews-row .review-words {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -4996,6 +5374,247 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-3);
+}
+/* 把接龙搬过来 (T120, PasteSheet.tsx): the list as it was pasted; then every good in it a row: its photo, its name, its
+   price and how it's sold, each to change where it stands */
+.field textarea.paste-text {
+  min-height: 208px;
+}
+.paste-found {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-success) 26%, var(--color-paper));
+  color: var(--success-ink);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  animation: pop-in var(--dur-enter) var(--ease-out);
+}
+.paste-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.paste-head .link-btn {
+  flex-shrink: 0;
+  margin-inline-end: calc(var(--space-2) * -1);
+}
+.paste-pics {
+  flex-shrink: 0;
+  background: var(--color-surface);
+  cursor: pointer;
+}
+.paste-pics[aria-busy] {
+  cursor: default;
+}
+.paste-rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.paste-row {
+  --at: 0; /* its place in the list: PasteSheet.tsx sets it */
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--color-line-soft);
+  animation: rise var(--dur-enter) var(--ease-out) backwards;
+  animation-delay: calc(var(--at) * var(--dur-exit) / 3);
+}
+.paste-row:last-child {
+  border-bottom: 0;
+}
+.paste-row[data-off] {
+  align-items: center;
+  justify-content: space-between;
+  animation: none;
+}
+.paste-gone {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  color: var(--color-text-2);
+}
+.paste-gone s {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.paste-pic {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  overflow: hidden;
+  border-radius: var(--r-field);
+  background: var(--color-surface);
+  color: var(--color-text-2);
+  cursor: pointer;
+  transition: transform var(--dur-exit) var(--ease-out);
+}
+.paste-pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.paste-pic-none {
+  border: 2px dashed var(--color-line);
+}
+.paste-pic[aria-busy] {
+  border-style: solid;
+  cursor: default;
+}
+.paste-pic[aria-busy] img {
+  animation: breathe-photo calc(var(--dur-emphasis) * 3) ease-in-out infinite alternate;
+}
+@keyframes breathe-photo {
+  from {
+    opacity: 0.4;
+  }
+  to {
+    opacity: 0.8;
+  }
+}
+/* its photo was tapped: it lifts, waiting for the one it changes places with */
+.paste-pic[aria-pressed="true"] {
+  transform: scale(1.06);
+  outline: 3px solid var(--night);
+  outline-offset: 2px;
+}
+.paste-what {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.paste-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.paste-sell {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+/* (how a good with sizes is sold, on a line of its own under them) */
+.paste-sell > select:only-child {
+  grid-column: 1 / -1;
+}
+.paste-what :is(input, select) {
+  min-width: 0;
+  min-height: var(--tap);
+  border: 0;
+  border-radius: var(--r-small);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-flat);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-md);
+}
+.paste-what .paste-name,
+.paste-what .paste-option {
+  width: 100%;
+  padding: 0 var(--space-3);
+  font-weight: 700;
+}
+.paste-what .paste-option {
+  font-weight: 400;
+}
+.paste-what .paste-option:read-only {
+  background: none;
+  box-shadow: none;
+}
+.paste-known {
+  min-height: var(--tap);
+  padding-top: var(--space-2);
+}
+.paste-price {
+  position: relative;
+  min-width: 0;
+}
+.paste-price > span {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: var(--space-3);
+  display: grid;
+  place-items: center;
+  color: var(--color-text-2);
+  pointer-events: none;
+}
+.paste-what .paste-price input {
+  width: 100%;
+  padding: 0 var(--space-2) 0 calc(var(--space-3) + var(--space-3));
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.paste-what input[aria-invalid="true"] {
+  box-shadow: inset 0 0 0 2px var(--color-danger);
+}
+.paste-what select {
+  width: 100%;
+  padding: 0 calc(var(--space-4) + var(--space-3)) 0 var(--space-3);
+  -webkit-appearance: none;
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--color-text-2) 50%), linear-gradient(135deg, var(--color-text-2) 50%, transparent 50%);
+  background-position: right 17px center, right 11px center;
+  background-size: 6px 6px;
+  background-repeat: no-repeat;
+  text-overflow: ellipsis;
+}
+.paste-had {
+  color: var(--gel-ink);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.paste-out {
+  flex-shrink: 0;
+  margin-inline-end: calc(var(--space-3) * -1);
+  background: none;
+  box-shadow: none;
+  color: var(--color-text-2);
+}
+.paste-move {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  animation: rise var(--dur-enter) var(--ease-out);
+}
+/* what else the list said, a tick each */
+.paste-also {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.paste-also h3 {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.paste-left summary {
+  min-height: var(--tap);
+  align-content: center;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  cursor: pointer;
+}
+.paste-left ul {
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
 }
 /* on the merchant's home, under a shop's tiles: the way to its reviews, its stars on the right; and to 商家发券 */
 .how-chip .rating {
@@ -5627,6 +6246,9 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   font-weight: 800;
   line-height: 1.3;
   overflow-wrap: anywhere;
+}
+.store-name-end {
+  white-space: nowrap;
 }
 .store-new {
   display: inline-block;
@@ -7394,9 +8016,7 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   --ease-page: cubic-bezier(0.32, 0.72, 0, 1);
   --dur-page: calc(var(--dur-emphasis) * 1.25);
 }
-@view-transition {
-  navigation: auto;
-}
+/* (that a page turns into the next is said in index.html, before any of this has come) */
 /* Lists returning from memory are already in place in the incoming snapshot. */
 html[data-buyer-moved] :is(.stores, .deck, .goods-also) > li,
 html[data-arriving]::view-transition-group(*) {
@@ -7876,13 +8496,14 @@ html:has(.page-grouped) {
   font-weight: 700;
 }
 .apply-tag {
-  margin-left: var(--space-1);
+  display: inline-block;
   padding: 1px var(--space-2);
   border-radius: var(--r-pill);
   background: var(--color-raised);
   color: var(--color-text-2);
   font-size: var(--text-xs);
   font-weight: 700;
+  white-space: nowrap;
 }
 .apply-foot {
   position: sticky;
@@ -7965,6 +8586,7 @@ html:has(.page-grouped) {
 /* the card buyers will see, drawn as it's typed */
 .apply-card {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-3);
@@ -7982,8 +8604,12 @@ html:has(.page-grouped) {
   background: color-mix(in oklab, var(--kind) 22%, var(--color-paper));
   color: color-mix(in oklab, var(--kind) 58%, var(--night));
 }
+/* (beside a longer button on a narrow phone, the name keeps its room and the button goes under it) */
+.apply-card > .btn {
+  margin-left: auto;
+}
 .apply-card-words {
-  flex: 1;
+  flex: 1 1 7.5rem;
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
@@ -9692,6 +10318,155 @@ html[data-step="back"]::view-transition-new(apply-step) {
   letter-spacing: -0.01em;
   text-wrap: balance;
 }
+/* 先试试 (T121): a list pasted here is a shop at once (TryList.tsx), in a phone as buyers would hold it */
+.sell-try {
+  gap: var(--space-3);
+}
+.sell-try-line {
+  margin: 0;
+  color: var(--color-text-2);
+}
+.field textarea.try-text {
+  min-height: 124px;
+}
+.try-made {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  margin-top: var(--space-2);
+  scroll-margin-block: var(--space-6);
+}
+.try-made .hint {
+  text-align: center;
+}
+.try-shop {
+  width: min(100%, 340px);
+  overflow: hidden;
+  border: 8px solid var(--night);
+  border-radius: var(--r-sheet);
+  background: var(--color-paper);
+  box-shadow: var(--shadow-float);
+  animation: rise var(--dur-emphasis) var(--ease-out);
+}
+.try-top {
+  position: relative;
+  height: 92px;
+  background: linear-gradient(120deg, var(--gel-honey), var(--gel-tangerine) 55%, var(--gel-coral));
+}
+.try-logo {
+  position: absolute;
+  inset-inline-start: var(--space-4);
+  bottom: calc(var(--space-4) * -1);
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border: 3px solid var(--color-paper);
+  border-radius: var(--r-pill);
+  background: var(--night);
+  color: var(--color-paper);
+  font-size: var(--text-xl);
+  font-weight: 800;
+}
+.try-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: calc(var(--space-6) - var(--space-1)) var(--space-4) var(--space-4);
+}
+.try-name {
+  font-size: var(--text-xl);
+  font-weight: 800;
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+}
+.try-notes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.try-notes span {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--type-tool) 18%, var(--color-paper));
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+.try-goods {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.try-good {
+  --at: 0; /* its place: TryList.tsx sets it */
+  --tint: var(--gel-honey);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  font-size: var(--text-sm);
+  animation: rise var(--dur-enter) var(--ease-out) backwards;
+  animation-delay: calc(var(--dur-exit) + var(--at) * var(--dur-exit) / 2);
+}
+.try-good[data-tint="1"] {
+  --tint: var(--gel-coral);
+}
+.try-good[data-tint="2"] {
+  --tint: var(--gel-mint);
+}
+.try-good[data-tint="3"] {
+  --tint: var(--gel-aqua);
+}
+.try-good[data-tint="4"] {
+  --tint: var(--gel-violet);
+}
+.try-good[data-tint="5"] {
+  --tint: var(--gel-rose);
+}
+.try-good strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.try-pic {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 5 / 4;
+  border-radius: var(--r-field);
+  background: linear-gradient(160deg, color-mix(in oklab, var(--tint) 26%, var(--color-paper)), color-mix(in oklab, var(--tint) 52%, var(--color-paper)));
+  color: color-mix(in oklab, var(--tint) 34%, var(--night));
+  font-size: var(--text-4xl);
+  font-weight: 800;
+  line-height: 1;
+}
+.try-plus {
+  position: absolute;
+  inset-inline-end: var(--space-2);
+  bottom: var(--space-2);
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-pill);
+  background: var(--color-paper);
+  color: var(--night);
+}
+.try-price {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.try-price s {
+  margin-inline-start: var(--space-1);
+  color: var(--color-text-2);
+  font-weight: 400;
+}
+.try-more {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  text-align: center;
+}
 /* the films: one at a time, its first picture until it plays; a film picked comes up into place */
 .sell-film {
   position: relative;
@@ -9955,8 +10730,8 @@ html[data-step="back"]::view-transition-new(apply-step) {
   position: sticky;
   top: 0;
   z-index: 1;
-  margin: 0 calc(var(--gutter) * -1);
-  padding: calc(var(--safe-top) + var(--space-2)) var(--gutter) var(--space-4);
+  margin: 0 calc(var(--side) * -1);
+  padding: calc(var(--safe-top) + var(--space-2)) var(--side) var(--space-4);
   background: linear-gradient(var(--color-bg) 92%, transparent);
 }
 .hall-floor {
@@ -11764,7 +12539,57 @@ article[data-decided] {
   font-size: var(--text-sm);
   font-weight: 700;
 }
-.slot-day[data-shut] {
+/* 有位告诉我 (T128): a full time that can be tapped, to hear if it frees up; what else is free is under the times */
+.book-slot[data-full] {
+  background: var(--color-surface);
+  box-shadow: none;
+  color: var(--color-text-2);
+}
+.book-slot[data-full] .slot-time {
+  text-decoration: line-through;
+}
+.book-slot[data-full] svg {
+  width: 14px;
+  height: 14px;
+}
+.book-slot[data-full][aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--press);
+  color: var(--color-text);
+}
+/* (under the row of the time it's about: what follows that time in the list fills its row first) */
+.book-times:has(.book-full) {
+  grid-auto-flow: dense;
+}
+.book-full {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--r-field);
+  background: color-mix(in oklab, var(--type-tool) 14%, var(--color-paper));
+  animation: rise var(--dur-enter) var(--ease-out);
+}
+.book-full p,
+.book-none .wait p {
+  margin: 0;
+}
+.book-near {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.book-near .hint {
+  flex-basis: 100%;
+}
+.book-near .slot {
+  flex: 0 1 auto;
+}
+.book-none .wait {
+  width: 100%;
+  margin-top: var(--space-2);
+}
+.slot-day[data-shut]:not([aria-pressed="true"]) {
   color: var(--color-text-2);
 }
 .slot-day:disabled {
@@ -13401,6 +14226,18 @@ html[data-merchant] .made-week button.tab[aria-pressed]::before {
 .board-meter[data-over] strong {
   color: var(--danger-ink);
 }
+/* 有位告诉我 (T128): how many wait for a place that day, and when */
+.board-seats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+  font-size: var(--text-sm);
+}
+.board-seats svg {
+  color: var(--color-text-2);
+}
 .board-next {
   display: flex;
   align-items: center;
@@ -14840,6 +15677,103 @@ html[data-merchant] .made-week button.tab[aria-pressed]::before {
   color: var(--gel-ink);
   font-size: var(--text-sm);
 }
+/* 库存 (T126): how many wait for what's sold out, under its name; and the way to all of a list's, a card of its own */
+.wb-row-wait {
+  display: block;
+  color: var(--gel-ink);
+  font-size: var(--text-sm);
+}
+.wb-stock {
+  margin-top: var(--space-2);
+  border-radius: var(--r-tile);
+  background: var(--color-sheet);
+  box-shadow: var(--shadow-flat);
+}
+.wb-stock .hint {
+  display: block;
+  font-weight: 400;
+}
+/* the sheet: a good a row, its number in the middle of − and + */
+.stock-row {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
+}
+.stock-row + .stock-row {
+  border-top: 1px solid var(--line-soft);
+}
+.stock-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.stock-pic {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  overflow: hidden;
+  width: var(--tap);
+  height: var(--tap);
+  border-radius: var(--r-small);
+  background: var(--color-raised);
+  color: var(--color-text-3);
+}
+.stock-pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.stock-what {
+  display: grid;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.stock-wait {
+  color: var(--gel-ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.stock-count {
+  flex-shrink: 0;
+}
+.stock-count .step {
+  width: var(--tap);
+  height: var(--tap);
+}
+.stock-count .step:disabled {
+  color: var(--color-text-3);
+}
+.stock-count input {
+  width: 3.5rem;
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: var(--r-small);
+  font-size: var(--text-lg);
+  font-weight: 700;
+  text-align: center;
+}
+.stock-count input::placeholder {
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+.daily {
+  display: grid;
+  gap: var(--space-2);
+}
+.daily-to {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  font-weight: 600;
+}
+.daily-to input {
+  width: 6rem;
+  padding: 0 var(--space-3);
+  text-align: center;
+}
 .wb-row-out {
   color: var(--danger-ink);
   font-size: var(--text-sm);
@@ -15017,6 +15951,21 @@ html[data-merchant] .made-week button.tab[aria-pressed]::before {
 }
 .ways-title {
   font-weight: 700;
+}
+/* (the list pasted before there was a shop, waiting to be put in: list.ts) */
+.ways-list {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-field);
+  background: color-mix(in oklab, var(--type-tool) 16%, var(--color-paper));
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.ways-list svg {
+  flex-shrink: 0;
+  color: var(--gel-ink);
 }
 /* (the ways it hasn't tried: a line under the ones it has) */
 .wb-ways-more {
@@ -16480,4 +17429,514 @@ html[data-merchant] .made-week button.tab[aria-pressed]::before {
   .page-room .shelf:not(:has(> .goods > :nth-child(2))) > .goods-menu {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* ---------- 送货路线 (T115) ---------- */
+/* whoever waits sees the road to their door (Ticket.tsx Road): a dot for every door before it, the van on its way from the
+   last one to the next, and home at its end */
+.road {
+  --at: 0; /* how far along, 0 to 1: Ticket.tsx sets it for each part */
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-3);
+  margin-block: var(--space-1) var(--space-2);
+}
+.road-way {
+  position: relative;
+  flex: 1 1 0;
+  height: var(--tap);
+  overflow: hidden;
+}
+.road-line,
+.road-gone {
+  position: absolute;
+  right: 0;
+  bottom: 10px;
+  left: 0;
+  height: 4px;
+  border-radius: var(--r-pill);
+  background: var(--color-line);
+}
+.road-gone {
+  background: var(--color-success);
+  transform: scaleX(var(--at));
+  transform-origin: left center;
+}
+.road-door {
+  position: absolute;
+  bottom: 5px;
+  left: calc(var(--at) * 100%);
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  border-radius: var(--r-pill);
+  background: var(--color-bg);
+  box-shadow: inset 0 0 0 2px var(--color-line);
+}
+.road-door-done {
+  background: var(--color-success);
+  box-shadow: none;
+}
+/* (as wide as the road, so that moving it by a share of itself moves the van along the road) */
+.road-lane {
+  position: absolute;
+  inset: 0;
+  transform: translateX(calc(var(--at) * 100%));
+}
+.road-van {
+  position: absolute;
+  bottom: 14px;
+  left: 0;
+  margin-left: -14px;
+  color: var(--color-text);
+}
+.road-home {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  border-radius: var(--r-pill);
+  background: var(--press);
+  color: var(--on-press);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .road-gone,
+  .road-lane {
+    transition: transform calc(var(--dur-emphasis) * 2) var(--ease-out);
+  }
+  .road-van {
+    animation: road-bump calc(var(--dur-emphasis) * 2) steps(2, end) infinite;
+  }
+}
+@keyframes road-bump {
+  50% {
+    transform: translateY(-1px);
+  }
+}
+
+/* the way to it from 订单 (MyOrders.tsx) */
+.wb-run {
+  background: color-mix(in oklab, var(--color-success) 26%, var(--color-paper));
+}
+.wb-run > span {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* the round itself (Run.tsx): which doors, in what order */
+.run-plan,
+.run-drive {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-section);
+}
+.run-list,
+.run-now {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.run-fresh {
+  background: color-mix(in oklab, var(--type-tool) 30%, var(--color-paper));
+}
+.run-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.run-owed {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.run-how {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+}
+.run-how:empty {
+  display: none;
+}
+.run-from {
+  display: flex;
+  flex: 1 1 12rem;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.run-from > span {
+  flex-shrink: 0;
+}
+.run-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.run-row {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  border-radius: var(--r-panel);
+  background: var(--color-sheet);
+  box-shadow: var(--shadow-flat);
+}
+/* (taken by its handle, a row is over the others, and they make room) */
+.run-row[data-held] {
+  z-index: 2;
+  box-shadow: var(--shadow-float);
+}
+.run-rows[data-arranging] > .run-row:not([data-held]) {
+  transition: transform var(--dur-enter) var(--ease-out);
+}
+.run-tick {
+  display: grid;
+  flex: 1 1 0;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 0 var(--space-3);
+  align-items: start;
+  min-width: 0;
+  padding: var(--space-3) var(--space-4) var(--space-3) var(--space-3);
+  border-radius: inherit;
+  text-align: left;
+}
+.run-tick:has(+ .run-grip) {
+  padding-right: 0;
+}
+.run-n {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-pill);
+  box-shadow: inset 0 0 0 2px var(--color-line);
+  font-size: var(--text-sm);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.run-tick[aria-pressed="true"] .run-n {
+  background: var(--color-success);
+  box-shadow: none;
+  color: var(--night);
+}
+.run-n-to {
+  box-shadow: inset 0 0 0 2px var(--color-text);
+}
+.run-said {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.run-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.run-due {
+  flex-shrink: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.run-where {
+  line-height: 1.35;
+}
+.run-more {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.run-tick:disabled {
+  opacity: 0.6;
+}
+.run-lost {
+  grid-column: 2;
+  justify-self: start;
+  margin-top: var(--space-1);
+  padding: 0 var(--space-2);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--type-tool) 34%, var(--color-paper));
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+/* (the finger on it is the row's: the page doesn't scroll from here) */
+.run-grip {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: var(--tap-crowded);
+  border-radius: inherit;
+  color: var(--color-text-2);
+  cursor: grab;
+  touch-action: none;
+}
+.run-row[data-held] .run-grip {
+  color: var(--color-text);
+  cursor: grabbing;
+}
+/* about where they are and the way round them: a sketch, drawn as if by hand */
+.run-sketch {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--r-panel);
+  background: color-mix(in oklab, var(--color-success) 16%, var(--color-paper));
+}
+.run-way {
+  fill: none;
+  stroke: var(--night);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.run-start {
+  fill: var(--color-paper);
+  stroke: var(--night);
+  stroke-width: 3;
+}
+.run-dot circle {
+  fill: var(--color-success);
+  stroke: var(--night);
+  stroke-width: 2;
+}
+.run-dot text {
+  fill: var(--night);
+  font-size: var(--text-xs);
+  font-weight: 800;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .run-way {
+    stroke-dasharray: 1;
+    animation: run-draw calc(var(--dur-emphasis) * 3) var(--ease-out);
+  }
+}
+@keyframes run-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+.run-credit {
+  font-size: var(--text-xs);
+}
+
+/* …and a door at a time */
+.run-nth {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: 800;
+  line-height: var(--leading-tight);
+}
+.run-bar {
+  display: flex;
+  gap: 3px;
+}
+.run-bar > span {
+  flex: 1 1 0;
+  height: 8px;
+  border-radius: var(--r-pill);
+  background: var(--color-line);
+  transition: background-color var(--dur-emphasis) var(--ease-out);
+}
+.run-bar > [data-state="done"] {
+  background: var(--color-success);
+}
+.run-bar > [data-state="missed"] {
+  background: var(--type-tool);
+}
+.run-bar > [data-state="now"] {
+  background: var(--color-text);
+}
+.run-cut {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--r-field);
+  background: color-mix(in oklab, var(--type-tool) 34%, var(--color-paper));
+  font-size: var(--text-sm);
+}
+/* (the next one comes in from the road's side) */
+.run-door {
+  animation: run-door-in var(--dur-emphasis) var(--ease-out);
+}
+@keyframes run-door-in {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--motion-shift) * 3));
+  }
+}
+.run-who {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--text-2xl);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: var(--leading-tight);
+}
+.run-address {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.run-address > .copy {
+  flex-shrink: 0;
+}
+/* (its words begin where the others do) */
+.run-owing,
+.run-made {
+  align-self: flex-start;
+  margin-left: calc(var(--space-2) * -1);
+}
+.run-address > .lines {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.run-note {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--r-field);
+  background: color-mix(in oklab, var(--type-tool) 24%, var(--color-paper));
+}
+.run-acts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr));
+  gap: var(--space-2);
+}
+.run-acts .btn {
+  padding-inline: var(--space-2);
+}
+.run-goods {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-3) 0 0;
+  border-top: 1px solid var(--color-line-soft);
+  list-style: none;
+}
+.run-goods li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.run-goods strong {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+.run-pay {
+  margin: 0;
+  color: var(--success-ink);
+  font-weight: 700;
+}
+.run-pay[data-owed] {
+  color: var(--color-text);
+  font-size: var(--text-xl);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.run-dock .btn {
+  flex-shrink: 0;
+}
+.run-dock .btn-primary {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.run-ways {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.run-way-pick {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border-radius: var(--r-panel);
+  background: var(--color-surface);
+  text-align: left;
+  transition: transform var(--dur-press) var(--ease-out);
+}
+.run-way-pick:active {
+  transform: scale(0.98);
+}
+.run-went ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.run-went li > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.run-over h1 {
+  font-size: var(--text-2xl);
+  font-weight: 800;
+}
+/* 帮人开店 (T122). In the sheet that starts one: what it sells, three to a row */
+.sheet .kind-tiles {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.sheet .kind-tile,
+.sheet .kind-tile:last-child:nth-child(odd) {
+  grid-column: auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-2);
+  min-height: 96px;
+  padding: var(--space-3) var(--space-1);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+.sheet .kind-tile-tick {
+  top: var(--space-1);
+  right: var(--space-1);
+}
+/* what's sent with its link, as it will stand in the chat */
+.give-text {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-panel);
+  background: var(--color-surface);
+  overflow-wrap: anywhere;
+}
+.give-scan {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+.give-scan .qr {
+  flex-shrink: 0;
+  align-self: auto;
+  width: calc(var(--space-12) * 2.5);
+}
+.give-new {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+/* the shop's page, to whoever it's for: the way to take it, along the bottom */
+.take-dock {
+  /* (it stands outside .page, which has it) */
+  --side: var(--gutter);
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+}
+.take-dock + .toast-wrap {
+  bottom: calc(var(--safe-bottom) + 2 * var(--dock-h));
 }

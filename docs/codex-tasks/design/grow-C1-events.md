@@ -28,13 +28,14 @@ budget stays as it is). Paste the output into the PR.
 | `e` | When | `i` (item) |
 | --- | --- | --- |
 | `visit` | the first page of a visit (once per browser tab session) | the first path's top segment: `home`, `g`, `tools`, `eat`, `when`, `split`, `tuan`, `go`, `member`, `t` (a table link), else `other` |
-| `start` | a game begins: a one-phone game's screen opens, or the host starts a game at an online table, or a big screen (`/tv`) starts one | the game id from `site/src/games/registry.ts` |
+| `start` | a game begins: a one-phone game's screen opens, or the host starts a game at an online table, or a big screen (`/tv`) starts one | the game id from `site/src/games/registry.ts`; a way to play that is counted by itself: `prompts-who` (谁干的, each round's first card read out, 2026-12-24, beside `prompts` for the game it's in), `dj-relay` (禁词接歌 in the DJ booth, 2026-12-24) |
 | `again` | someone taps 再来一局 / play again in a game's summary, or goes on to another game from 下一道 (2026-12-22) | the game id; `next` for 下一道 |
 | `join` | someone sits down at an online table | `scan` (from the scan sheet), `code` (typed), `link` (opened a /t/ link) |
 | `share` | a share button is used (`navigator.share`, a poster saved, an invite copied) | where: the game id, or `invite` |
 | `open` | (tools, 2026-12-22) a friend's phone has the shared link open for the first time | the tool's id: `when`, `eat`, `split`, `tuan`, `wish` |
 | `fill` | (tools) that friend does their part for the first time: fills in, votes, orders. Counted as well as `join`, which doesn't say where | the tool's id |
 | `set` | (tools) it's decided: the time is set, the place chosen | the tool's id |
+| `open`, `fill`, `set`, `share` with `draw-friend` | 你画我猜's 画给朋友猜 (2026-12-23): a friend opened a drawing for the first time, guessed it or gave up, drew one (to begin with, or to send back), sent it on | `draw-friend` |
 | `step` | how far people get inside a tool on its own address. Only through the rooms server's door for tools (`site/worker/tool.ts`); a page that sends it is not counted | `<tool>-<step>`, which the tool's own server checks |
 | `pay` | back from Stripe's Checkout with a confirmed payment (the member page's `paid` state turns into "in") | the plan: `month`, `year`, `life` |
 

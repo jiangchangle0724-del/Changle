@@ -8,12 +8,14 @@
  *   4. the user's merchant aliases, the longest matching phrase;
  *   5. a payment to a credit card, told by the line's own words: on the card, money in that the
  *      card thanks for ("PAYMENT - THANK YOU"); on another account, where the vault holds a card,
- *      money out that names a card and paying it. Not income and not spending (ACC-4);
+ *      money out that names a card and paying it. Not income and not spending (ACC-4); and one that
+ *      only puts money into a payment app whose own bill has what it paid for (app/funds.ts);
  *   6. what the statement itself says the payment is for: the code of an automatic payment, or its
  *      description ("PAY/PAY", "Insurance": aft.ts), and money in that says it is pay;
  *   7. the site's own merchant dictionary (curated by the operator from public information),
  *      the longest matching phrase;
- *   8. a category an AI suggested for it, if the user turned that on.
+ *   8. what kind of merchant the bank says it is, on the cards that say ("Fast Food Restaurants": trade.ts);
+ *   9. a category an AI suggested for it, if the user turned that on.
  *
  * A line nothing files can still be guessed at from a word in it that says what kind of place it
  * is ("RESTAURANT", "PHARMACY": `guessFor`). A guess files nothing: it is offered to the person,
@@ -26,8 +28,10 @@
  */
 import { purposeOf } from "./aft";
 import { howName, isKind, said } from "./how";
-import type { Source } from "./model";
-import { fold } from "./text";
+import type { Source, Wallet } from "./model";
+import { hanOf } from "./han";
+import { fold, swap } from "./text";
+import { tradeOf } from "./trade";
 
 export type CategoryKind = "expense" | "income" | "transfer";
 
@@ -103,6 +107,10 @@ export type Book = {
   hints?: readonly Hint[];
   /** The ids of the user's credit card accounts: what tells a payment to a card (step 5). Left out, none is told. */
   cards?: ReadonlySet<string>;
+  /** Is there an account for cash? Then money taken out of a machine goes there, and is spent when it is paid with. */
+  cash?: boolean;
+  /** Which payment app a line only puts money into, if its bill has the payment: by the line's id (app/funds.ts). */
+  funds?: (id: string) => Wallet | undefined;
   /** Resolve the other leg by transaction id for a kept move. */
   reciprocal?: (id: string, partner: string) => boolean;
   pairedAccount?: (id: string) => string | undefined;
@@ -117,6 +125,8 @@ export type Classifiable = {
   description: string;
   memo?: string;
   category?: string;
+  /** What kind of merchant the bank says it is (trade.ts). */
+  trade?: string;
   /** Is its account a credit card? Said for a line of an account not kept yet (a preview); otherwise `book.cards` says. */
   card?: boolean;
   suggested?: { category: string; confidence: number };
@@ -286,6 +296,11 @@ const CARD_NAMED = / (?:VISA|MASTERCARD|MASTER CARD|MC|AMEX|AMERICAN EXPRESS|CRE
 const CARD_PAYING = / (?:PAYMENT|PAYMENTS|PAIEMENT|PAIEMENTS|PYMT|PMT|PAYT|PAY) |还款|還款|还卡|還卡/;
 const DEBIT_CARD = / (?:VISA DEBIT|DEBIT VISA|MASTERCARD DEBIT|DEBIT MASTERCARD|DEBIT CARD|PURCHASE|ACHAT) /;
 
+/** Cash taken out of a machine or over a counter, as the bank says it. */
+const CASH_OUT = / (?:ATM|ABM|CASH|GUICHET|BANKING MACHINE) (?:[A-Z0-9]+ ){0,3}(?:WITHDRAWAL|WITHDRAWALS|WDL|WD|W D|RETRAIT) | (?:WITHDRAWAL|RETRAIT) (?:[A-Z0-9]+ ){0,2}(?:ATM|ABM|CASH|GUICHET) |取现|取款/;
+/** The words that say this is money taken out in cash. Only where cash is kept track of: elsewhere it is all there is to see of what was paid with it. */
+const takesCash = (t: Classifiable, hay: string, book: Book): string | undefined => (book.cash && t.amount < 0 ? CASH_OUT.exec(hay)?.[0].trim() : undefined);
+
 /**
  * Is this line a payment to a credit card, by its own words (step 5)? `onCard`: its account is a card, and the line is
  * the card's own for money it received. Otherwise the account it left: said only where the vault holds a card, since
@@ -298,7 +313,7 @@ function paysCard(t: Classifiable, hay: string, book: Book): boolean {
 }
 
 /** "PAY" is the bank's own word where it ends a line of money in, or what says how that came; not where it is a wallet's name. */
-const PAYS = /(?:^|(?<!(?:^| )(?:APPLE|GOOGLE|SAMSUNG|SHOP|AMAZON|WECHAT|LINE|META|BILL)) )PAY$/;
+const PAYS = { test: (words: string): boolean => /(?:^| )PAY$/.test(words) && !/(?:^| )(?:APPLE|GOOGLE|SAMSUNG|SHOP|AMAZON|WECHAT|LINE|META|BILL) PAY$/.test(words) };
 /** Is this money in that says it is pay? Whoever it names: a shop pays its own staff, and that is no refund of the shop's. */
 function paid(t: Classifiable, hay: string, book: Book): { category: string; by: string } | null {
   if (t.amount <= 0) return null;
@@ -326,9 +341,18 @@ export function classify(t: Classifiable, book: Book): Classified {
   }
   if (alias?.category !== undefined && known.has(alias.category)) return { category: alias.category, source: "alias", by: alias.id, ...named };
   if (known.has(CARD_PAYMENT) && paysCard(t, hay, book)) return { category: CARD_PAYMENT, source: "card", ...named };
+  const app = known.has(TRANSFER) && t.id !== undefined ? book.funds?.(t.id) : undefined;
+  if (app) return { category: TRANSFER, source: "funds", by: app, ...named };
+  const cash = known.has(TRANSFER) ? takesCash(t, hay, book) : undefined;
+  if (cash) return { category: TRANSFER, source: "kind", by: cash, ...named };
   const purpose = purposeOf(t, fold(t.description)) ?? paid(t, hay, book);
   if (purpose && known.has(purpose.category)) return { ...purpose, source: "kind", ...named };
   if (entry && known.has(entry.category)) return { category: entry.category, source: merchant ? "dictionary" : "kind", by: phraseOf(entry.phrase), ...named };
+
+  const trade = t.trade ? tradeOf(t.trade) ?? hanOf(fold(t.trade), t.amount)?.category : null;
+  if (trade && known.has(trade)) return { category: trade, source: "kind", by: t.trade!, ...named };
+  const han = hanOf(hay, t.amount);
+  if (han && known.has(han.category)) return { category: han.category, source: "kind", by: han.by, ...named };
 
   if (book.ai && t.suggested && known.has(t.suggested.category)) {
     const confidence = Math.min(1, Math.max(0, Number(t.suggested.confidence) || 0));
@@ -405,24 +429,26 @@ const onlyPlace = (words: readonly string[]): boolean => {
 const OF = new Set(["OF", "DE", "DU", "D"]);
 const MONTH = "JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEPT|SEP|OCT|NOV|DEC";
 // Pieces of wording that are never the merchant, found anywhere before folding (it would split them into
-// innocent-looking words). Each becomes a space, in this order.
-const NOT_NAME: readonly RegExp[] = [
+// innocent-looking words). Each becomes a space, in this order, where what stands before it is as said.
+const apart = (before: string): boolean => !/[\p{L}\p{N}]$/u.test(before);
+const NOT_NAME: readonly (readonly [RegExp, (before: string) => boolean])[] = [
   // dates: 2026-11-28, 11/28, 28/11, 11/28/26 (two digits each side, so "24/7" stays), NOV28, 28NOV
-  /(?<![\p{L}\p{N}])\d{4}[-/]\d{1,2}[-/]\d{1,2}(?![\p{L}\p{N}])/gu,
-  /(?<![\p{L}\p{N}/])\d{2}\/\d{2}(?:\/(?:\d{4}|\d{2}))?(?![\p{L}\p{N}/])/gu,
-  new RegExp(`(?<![\\p{L}\\p{N}])(?:(?:${MONTH})\\d{1,2}|\\d{1,2}(?:${MONTH}))(?![\\p{L}\\p{N}])`, "gu"),
+  [/\d{4}[-/]\d{1,2}[-/]\d{1,2}(?![\p{L}\p{N}])/gu, apart],
+  [/\d{2}\/\d{2}(?:\/(?:\d{4}|\d{2}))?(?![\p{L}\p{N}/])/gu, (before) => !/[\p{L}\p{N}/]$/u.test(before)],
+  [new RegExp(`(?:(?:${MONTH})\\d{1,2}|\\d{1,2}(?:${MONTH}))(?![\\p{L}\\p{N}])`, "gu"), apart],
   // times: 14:05, 9:30:12, 2:05 PM
-  /(?<![\p{L}\p{N}])\d{1,2}:\d{2}(?::\d{2})?(?:\s?[AP]M)?(?![\p{L}\p{N}])/gu,
+  [/\d{1,2}:\d{2}(?::\d{2})?(?:\s?[AP]M)?(?![\p{L}\p{N}])/gu, apart],
   // card digits: XXXX1234, X1234, ****1234
-  /(?<![\p{L}\p{N}])X+\d{4}(?![\p{L}\p{N}])/gu,
-  /(?<![\p{L}\p{N}*])\*+\d{4}(?![\p{L}\p{N}])/gu,
+  [/X+\d{4}(?![\p{L}\p{N}])/gu, apart],
+  [/\*+\d{4}(?![\p{L}\p{N}])/gu, (before) => !/[\p{L}\p{N}*]$/u.test(before)],
   // store numbers after a name: STORE 123, STR 45, NO. 5, then #1234 and # 12 anywhere
-  /(?<=[\p{L}\p{N}][^\p{L}\p{N}]*)(?<![\p{L}\p{N}])(?:(?:STORE|STR)\.?|NO\.)\s*#?\s*\d+(?![\p{L}\p{N}])/gu,
-  /#\s*[\p{L}\p{N}]*\d[\p{L}\p{N}]*/gu,
+  [/(?:(?:STORE|STR)\.?|NO\.)\s*#?\s*\d+(?![\p{L}\p{N}])/gu, (before) => /[\p{L}\p{N}][^\p{L}\p{N}]+$/u.test(before)],
+  [/#\s*[\p{L}\p{N}]*\d[\p{L}\p{N}]*/gu, () => true],
   // a web address's ends, when a name stands before them: WWW., .COM, .CA, .NET, .ORG and a path after them
-  /(?<![\p{L}\p{N}])WWW\./gu,
-  /(?<=[\p{L}\p{N}])\.(?:COM|CA|NET|ORG)(?![\p{L}\p{N}])(?:\/[^\s*]*)?/gu,
+  [/WWW\./gu, apart],
+  [/\.(?:COM|CA|NET|ORG)(?![\p{L}\p{N}])(?:\/[^\s*]*)?/gu, (before) => !apart(before)],
 ];
+const withoutThem = (text: string): string => NOT_NAME.reduce((left, [pattern, after]) => swap(left, pattern, after, () => " "), text);
 // The first word of what is left and what separates it from the rest.
 const LEADING = /^[^\p{L}\p{N}]*([\p{L}\p{N}]+)([^\p{L}\p{N}]*)/u;
 
@@ -470,7 +496,7 @@ export function guessMerchant(wording: string): string {
   if (who === "" && how !== "") return fold(howName(how));
   const before = fold(who).split(" ").filter(Boolean);
   let text = who.normalize("NFKC").toUpperCase();
-  for (const pattern of NOT_NAME) text = text.replace(pattern, " ");
+  text = withoutThem(text);
   for (let m = LEADING.exec(text); m; m = LEADING.exec(text)) {
     const rest = text.slice(m[0].length);
     const paidBy = LEAD.has(m[1]!) || (m[2]!.includes("*") && MARK.has(m[1]!));
@@ -500,7 +526,7 @@ export function writtenMerchant(wording: string): string {
   // (nothing but capitals, digits, spaces and what is never part of a name: the guess has lost nothing)
   if (/^[\p{L}\p{N}\s#*]*$/u.test(who) && !/\p{Ll}/u.test(who)) return guess;
   const text = who.normalize("NFKC").replace(/\*/g, " ");
-  return runOf(text, guess) ?? runOf(NOT_NAME.reduce((left, pattern) => left.replace(pattern, " "), text.toUpperCase()), guess) ?? guess;
+  return runOf(text, guess) ?? runOf(withoutThem(text.toUpperCase()), guess) ?? guess;
 }
 
 /** The words of `text` that fold to `guess`, one after the other, without the marks at their ends. */

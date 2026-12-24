@@ -42,7 +42,7 @@ import { ding, DingRow } from "./ding";
 import { tick as felt } from "./haptic";
 import { BackLink, onReturn, TroublePanel, useMerchant } from "./My";
 import { useSoundReady } from "./sound";
-import { TicketHead } from "./Ticket";
+import { StubDay, TicketHead } from "./Ticket";
 import { dayState, DayStrip, LongStepper, PeopleStepper, Times } from "./Times";
 
 const MINUTE = 60_000;
@@ -721,6 +721,7 @@ function Floor({ slug, page, plan, stale, opened, onOpen, onDay, onPage, onLoad,
       )}
     </div>
   );
+  const seatsPart = page.seats.length > 0 && <SeatsWaiting plan={plan} seats={page.seats} />;
   const bell = !page.demo && <DingRow books say={(text) => say({ text })} />;
   const adds = (
     <button type="button" class="btn btn-primary btn-block" onClick={() => onOpen({ what: "add" })}>
@@ -759,6 +760,7 @@ function Floor({ slug, page, plan, stale, opened, onOpen, onDay, onPage, onLoad,
             <>
               {views}
               {days}
+              {seatsPart}
               {nextPart}
               {shown}
             </>
@@ -779,6 +781,7 @@ function Floor({ slug, page, plan, stale, opened, onOpen, onDay, onPage, onLoad,
           {wantsPart}
           {needs}
           {days}
+          {seatsPart}
           {nextPart}
           {view === "now" && here && linePart}
           {shown}
@@ -796,6 +799,19 @@ function Floor({ slug, page, plan, stale, opened, onOpen, onDay, onPage, onLoad,
     </>
   );
 }
+
+/** 有位告诉我 (T128): how many phones wait for a place that day, and when. Nobody's name, and nothing to do: they're told by themselves when one frees up. */
+function SeatsWaiting({ plan, seats }: { plan: BookingPlan; seats: BoardPage["seats"] }) {
+  const nameOf = (id: string) => (plan.kinds.length > 1 ? (plan.kinds.find((one) => one.id === id)?.name ?? "") : "");
+  return (
+    <p class="board-seats">
+      <IconBell />
+      <strong>{t("bdSeats", { n: seats.reduce((sum, one) => sum + one.n, 0) })}</strong>
+      <Facts parts={seats.slice(0, SEATS_SAID).map((one) => [one.at === null ? t("bdSeatsAny") : clockOf(one.at), nameOf(one.kind), one.n > 1 && `×${one.n}`].filter(Boolean).join(" "))} />
+    </p>
+  );
+}
+const SEATS_SAID = 5;
 
 /** Every place of a kind, the free ones to be picked. `on`: the one it's at already. */
 function Places({ plan, kind, count, free, on, busy, onPick }: { plan: BookingPlan; kind: string; count: number; free: readonly number[]; on?: number; busy: boolean; onPick: (place: number) => void }) {
@@ -1178,17 +1194,13 @@ function Bill({ one, plan, now, busy, menu, onExtras, onCharge }: { one: Booking
 /** One still to come (or that didn't, or was called off): when, who, and what can be done about it. */
 function Coming({ one, past, about, onNote, plan, color, now, busy, onSwap, onRetime, onDrop, onBack }: { one: Booking; past: Past | undefined; about: CustomerNote | undefined; onNote: (() => void) | undefined; plan: BookingPlan; color: Color; now: number; busy: boolean; onSwap: () => void; onRetime: () => void; onDrop: (how: "noshow" | "cancel") => void; onBack: () => void }) {
   const [sure, setSure] = useState(false);
-  const { top, date } = slotDayWords(vancouverDay(one.at), vancouverDay(now));
   const mark = markOf(one, plan, now);
   const waits = one.status === "new" || one.status === "confirmed";
   const price = bookingPrice(one, one.at, Math.round((one.end - one.at) / MINUTE), plan);
   return (
     <div class="stack">
       <div class="board-when" style={brandStyle(color)}>
-        <span class="ticket-day">
-          <strong>{top}</strong>
-          <span>{date}</span>
-        </span>
+        <StubDay day={vancouverDay(one.at)} now={now} />
         <div class="fact">
           <strong class="ticket-time">{bookingClock(one.at, one.end)}</strong>
           <p>{whereOf(one, plan)}</p>

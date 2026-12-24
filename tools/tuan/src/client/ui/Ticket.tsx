@@ -13,7 +13,7 @@ import { vancouverDay } from "../../engine/time";
 import { photoUrl } from "../api";
 import { orderGoing } from "../going";
 import { dayText, inWeChat, pickupStage, slotDayWords, t, type Key } from "../i18n";
-import { brandStyle, Copyable, CopyButton, IconCalendar, IconNext, IconPin, initial, Lines, money } from "./common";
+import { brandStyle, Copyable, CopyButton, IconCalendar, IconNext, IconPin, initial, Lines, money, svg } from "./common";
 import { QR_OPTIONS, qrPath } from "./qr";
 import { IconParcel, IconVan } from "./Slip";
 
@@ -23,10 +23,14 @@ type Booked = { at: number; end: number } | null | undefined;
 /** On the stub: the day booked, else how it comes (a pin, a van, a parcel). */
 function Stub({ slot, how, now }: { slot: Booked; how: How; now: number }) {
   if (!slot) return <span class="ticket-day">{how === "pickup" ? <IconPin size={26} /> : how === "post" ? <IconParcel size={26} /> : <IconVan size={26} />}</span>;
-  const { top, date } = slotDayWords(vancouverDay(slot.at), vancouverDay(now));
+  return <StubDay day={vancouverDay(slot.at)} now={now} />;
+}
+/** A day on a ticket's stub: 今天, 明天 or its weekday (a long word, Tomorrow, smaller), over its date. */
+export function StubDay({ day, now }: { day: string; now: number }) {
+  const { top, date } = slotDayWords(day, vancouverDay(now));
   return (
     <span class="ticket-day">
-      <strong>{top}</strong>
+      <strong data-long={top.length > 5 ? "" : undefined}>{top}</strong>
       <span>{date}</span>
     </span>
   );
@@ -173,11 +177,43 @@ export function ThereAndThen({ place, ics }: { /** what a map can be asked for; 
   );
 }
 
+/** Doors on the road before a home, drawn one by one up to so many: more are only the road. */
+const DOORS_SHOWN = 8;
+/**
+ * 送货路线 (T115), as whoever waits sees it: the road from the shop to their door, a dot for every door before it, and the van
+ * between the last one it's been to and the next. It moves on as they're done.
+ */
+export function Road({ gone, ahead }: { gone: number; ahead: number }) {
+  const doors = gone + ahead;
+  // (the shop is 0, theirs is 1; the van is half way to the door it's going to)
+  const spot = (at: number) => at / (doors + 1);
+  return (
+    <div class="road" aria-hidden="true">
+      <div class="road-way">
+        <span class="road-line" />
+        <span class="road-gone" style={{ "--at": spot(gone + 0.5) }} />
+        {doors <= DOORS_SHOWN && Array.from({ length: doors }, (_, at) => <span key={at} class={at < gone ? "road-door road-door-done" : "road-door"} style={{ "--at": spot(at + 1) }} />)}
+        <span class="road-lane" style={{ "--at": spot(gone + 0.5) }}>
+          <span class="road-van">
+            <IconVan size={22} />
+          </span>
+        </span>
+      </div>
+      <span class="road-home">
+        <IconDoor />
+      </span>
+    </div>
+  );
+}
+/** A front door. */
+const IconDoor = () => svg(20, <path d="M4.500 11L12 4.500l7.500 6.500M6.500 9.500V19.500h11V9.500M10.500 19.500v-5h3v5" />, 2.2);
+
 export type Stage = "cancelled" | "going" | "review" | "done";
 export const stageOf = (card: MineCard): Stage => (card.status === "cancelled" ? "cancelled" : orderGoing(card) ? "going" : card.mayReview ? "review" : "done");
 
 /** Where an order stands, in a word, as its buyer would put it. */
 export function standing(card: MineCard): string {
+  if (card.run && !card.picked) return card.run.ahead ? t("cardOut", { n: card.run.ahead }) : t("stageNext");
   const stage = stageOf(card);
   if (stage === "cancelled") return t("statusCancelled");
   if (stage === "review") return t("stateReview");
@@ -191,7 +227,7 @@ export function standing(card: MineCard): string {
 export const toCome = (cards: readonly MineCard[]): MineCard[] =>
   cards
     .filter((card) => stageOf(card) === "going")
-    .sort((a, b) => Number(b.arrived) - Number(a.arrived) || (a.slot?.at ?? Infinity) - (b.slot?.at ?? Infinity) || b.createdAt - a.createdAt);
+    .sort((a, b) => Number(!!b.run) - Number(!!a.run) || Number(b.arrived) - Number(a.arrived) || (a.slot?.at ?? Infinity) - (b.slot?.at ?? Infinity) || b.createdAt - a.createdAt);
 
 /** An order still to come, on 我的 and in the cart: the same ticket, one line high, the way to its own page. */
 export function MineTicket({ card, now = Date.now() }: { card: MineCard; now?: number }) {
@@ -206,8 +242,9 @@ export function MineTicket({ card, now = Date.now() }: { card: MineCard; now?: n
         </span>
         <span class="mine-ticket-what">{what || (card.store ? t("shopGoods") : card.title)}</span>
         <span class="mine-ticket-end">
-          <span class={card.arrived ? "chip chip-good" : card.status === "new" ? "chip chip-new" : "chip"}>{standing(card)}</span>
-          <span class="code">{card.code}</span>
+          <span class={card.arrived || card.run ? "chip chip-good" : card.status === "new" ? "chip chip-new" : "chip"}>{standing(card)}</span>
+          {/* (on its way: how many doors are before theirs takes the room, and nobody asks for the code) */}
+          {!card.run && <span class="code">{card.code}</span>}
         </span>
       </span>
       <IconNext size={16} />

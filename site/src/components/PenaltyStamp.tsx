@@ -24,6 +24,13 @@ export type PenaltyCall = {
   glass?: [number, number];
 };
 
+/** "Everyone but Mia": how a long list of names is said when only one or two of the table are spared (null: say the names). */
+export function allBut(who: string[], table: string[], zh: boolean): string | null {
+  const spared = table.filter((n) => !who.includes(n));
+  if (who.length < 4 || !spared.length || spared.length > 2) return null;
+  return zh ? `除了 ${spared.join(" 和 ")}，所有人` : `Everyone but ${spared.join(" and ")}`;
+}
+
 /**
  * The moment every turn ends on: the room flashes, one huge word slams down, the glass slides
  * in and its level drops. Poster scale on purpose.
@@ -43,7 +50,7 @@ export function PenaltyStamp({
   onDone: () => void;
   /** Online: the table's own penalty (set by the host) instead of this phone's setting. */
   customText?: string;
-  /** Online: names with a mark for each one who has already drunk. */
+  /** The names in other words: online, with a mark for each one who has already drunk; or everyone but one (`allBut`). */
   names?: ReactNode;
   /** Online: what this phone can do about it (I drank / call the buddy) instead of Continue. */
   actions?: ReactNode;

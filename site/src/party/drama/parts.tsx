@@ -20,11 +20,15 @@ import { openEar } from "./along";
 import { roleGuide } from "./book";
 import { beatsOf } from "./cues";
 import { FamousRow } from "./film";
+import { ngTime } from "../../data/dramaNg";
+import { NgBoard, ngHeadline } from "./NgBoard";
+import { Living } from "./living";
 import { useWhole } from "./oneLook";
-import { EarSwitch } from "./Reader";
+import { ReadSetup } from "./Reader";
 import { Words } from "./Words";
 import { ActorFigure } from "./Puppet";
 import { revealMoods } from "./moods";
+import type { Look } from "./scape";
 import type { Mood } from "./puppetArt";
 import { dramaSfx } from "./sound";
 import "../../styles/party.css";
@@ -63,7 +67,14 @@ export type Set = { scene?: string; kind?: string; pk?: boolean; classic?: boole
 export function stageOf(v: Pick<DramaView, "mode" | "scene" | "read" | "classic">): Set {
   if (v.mode === "read" && v.read) {
     const at = READ_STAGE[v.read.kind];
-    return at === "classic" ? { classic: true } : at ? { kind: at } : {};
+    const kind = at === "classic" ? undefined : (at ?? undefined);
+    // its own set (data/dramaReadSets.ts), or its kind's; the kind still says what the reader wears
+    const [, of, id] = /^(scene|classic|kind)-(.+)$/.exec(v.read.art ?? "") ?? [];
+    if (of === "classic") return { classic: true, famous: id, kind };
+    if (of === "scene") return { scene: id, kind };
+    if (of === "kind") return { kind: id };
+    if (v.read.art === "stage") return {};
+    return at === "classic" ? { classic: true } : { kind };
   }
   // (one written at the table borrows a built-in scene's picture)
   return { scene: v.mode === "show" ? (v.scene?.art ?? v.scene?.id) : undefined, kind: v.scene?.kind, pk: v.mode === "pk", classic: v.mode === "classic", famous: v.classic?.id, group: v.scene?.group };
@@ -86,22 +97,32 @@ export const setsOf = ({ scene, kind, pk, classic, famous, group }: Set): string
  * set (`classic`), each once drawn (`DRAWN_ART`); until then, or if one won't load, the next: the
  * community's, the scene's kind, the empty stage.
  */
-export function Backdrop({ scene, kind, pk, classic, famous, group, live, children, tall, twist, late }: Set & { live?: boolean; children?: ReactNode; tall?: boolean; twist?: boolean; late?: boolean }) {
+export function Backdrop({ scene, kind, pk, classic, famous, group, live, children, tall, twist, late, look }: Set & { live?: boolean; children?: ReactNode; tall?: boolean; twist?: boolean; late?: boolean; /** 活的布景: how the step on now is lit, while it plays (living.tsx) */ look?: Look | null }) {
   const names = setsOf({ scene, kind, pk, classic, famous, group });
   const key = names.join("|");
   const [tries, setTries] = useState(0);
   useEffect(() => setTries(0), [key]);
   const src = tries < names.length ? art(names[tries]) : null;
+  const near = useRef<HTMLCanvasElement>(null);
+  const lit = live && look ? look : null;
   return (
-    <div className={`dm-backdrop ${live ? "is-live" : ""} ${tall ? "is-tall" : ""}`} data-kind={pk ? "pk" : classic ? "classic" : kind ?? "stage"}>
-      {src && <img className="dm-backdrop-img" src={src} alt="" draggable={false} onError={() => setTries((n) => n + 1)} />}
+    <div className={`dm-backdrop ${live ? "is-live" : ""} ${tall ? "is-tall" : ""} ${lit ? "has-look" : ""}`} data-kind={pk ? "pk" : classic ? "classic" : kind ?? "stage"} data-lit={lit?.light} data-set={lit ? names[0] : undefined}>
+      {src && (
+        <div className="dm-shake">
+          <div className="dm-cam" data-step={lit ? lit.step : undefined}>
+            <img className="dm-backdrop-img" src={src} alt="" draggable={false} onError={() => setTries((n) => n + 1)} />
+          </div>
+        </div>
+      )}
       <div className="dm-backdrop-light" aria-hidden="true" />
       <div className="dm-backdrop-shade" aria-hidden="true" />
+      {lit && <Living look={lit} near={near} />}
       {/* 舞台灯光: the twist turns the set's light cold (with a flash as it lands); the last half minute pulses red */}
-      {twist && <div className="dm-cue-tint" aria-hidden="true" />}
+      {twist && !lit && <div className="dm-cue-tint" aria-hidden="true" />}
       {twist && <div className="dm-cue-flash" aria-hidden="true" />}
       {late && <div className="dm-cue-late" aria-hidden="true" />}
       {children}
+      {lit && <canvas ref={near} className="dm-sky is-near" aria-hidden="true" />}
     </div>
   );
 }
@@ -179,12 +200,14 @@ export function creditOf(v: Pick<DramaView, "credit">, nameOf: (pid: string) => 
   return from.length > 3 ? (zh ? "AI 和大家" : "AI and all of you") : zh ? `AI 和${from.join("、")}` : `AI with ${from.join(", ")}`;
 }
 
-/** A role's costume, when its scene says (现编一出: the AI picks one for each). */
+/** A role's costume, when its scene says (现编一出: the AI picks one for each; a reading has its own). */
 export const dressIn = (c: DramaView["cast"][number]): { dress?: T } => (isDress(c.dress) ? { dress: dressRole(c.dress) } : {});
 
-/** Who the puppets dress as, where the plaque isn't a role: a reading goes by its kind. */
-export function dressOf(v: Pick<DramaView, "mode" | "read">): T | undefined {
-  return v.mode === "read" && v.read ? READ_DRESS[v.read.kind] : undefined;
+/** Who the puppets dress as, where the plaque isn't a role: a reading says itself, or goes by its kind. */
+export function dressOf(v: Pick<DramaView, "mode" | "read"> & { cast?: { dress?: string }[] }): T | undefined {
+  if (v.mode !== "read" || !v.read) return undefined;
+  const own = v.cast?.[0]?.dress;
+  return isDress(own) ? dressRole(own) : READ_DRESS[v.read.kind];
 }
 
 /** True for a moment after the twist lands: everyone on stage jumps. */
@@ -476,7 +499,7 @@ function ReadingText({ r }: { r: NonNullable<DramaView["read"]> }) {
  * The reader's own card while they read it over: the title, how to read it and the words, then
  * the button that says they're ready.
  */
-export function ReadingCard({ r, onDone, doneLabel, inShell }: { r: NonNullable<DramaView["read"]>; onDone?: () => void; doneLabel?: string; inShell?: boolean }) {
+export function ReadingCard({ r, onDone, doneLabel, inShell, scape = true, onScape }: { r: NonNullable<DramaView["read"]>; onDone?: () => void; doneLabel?: string; inShell?: boolean; /** the music and effects, and how to switch them */ scape?: boolean; onScape?: (on: boolean) => void }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   return (
@@ -486,7 +509,7 @@ export function ReadingCard({ r, onDone, doneLabel, inShell }: { r: NonNullable<
       <h3 className="dm-title">{zh ? r.title.zh : r.title.en}</h3>
       <ReadHow r={r} />
       {/* (above the words: they should have seen it before the phone asks about its microphone) */}
-      {onDone && <EarSwitch />}
+      {onDone && <ReadSetup scape={scape} onScape={onScape} />}
       <ReadingText r={r} />
       {onDone && (
         <DramaAction inShell={inShell}>
@@ -991,11 +1014,15 @@ export function readBar(stars: number, zh: boolean): string {
   return zh ? `平均 ${stars.toFixed(1)} 星，${READ_PASS} 星过关` : `${stars.toFixed(1)} stars on average; ${READ_PASS} to pass`;
 }
 
+/** A scene's name in the marks a name wears; one that's a famous line comes in its own. */
+export const billed = (t: T, zh: boolean) => (zh ? (t.zh.startsWith("「") ? t.zh : `《${t.zh}》`) : t.en.startsWith("“") ? t.en : `“${t.en}”`);
+
 /** The verdict, in one line, on a phone and on the big screen: a duel's or a famous scene's winner once the stars are counted. */
 export function headlineOf(v: DramaView, actors: Actor[], step: number, zh: boolean): string {
   const r = v.result!;
   const best = step >= 3 && r.best.length === 1 ? actors.find((a) => a.pid === r.best[0])?.name : undefined;
   if (v.mode === "pk") return best ? (zh ? `${best} 演得更像！` : `${best} sold it!`) : zh ? "谁演得更像？" : "Who sold it?";
+  if (r.ng) return ngHeadline(r.ng, zh);
   if (v.mode === "classic") return best ? (zh ? `${best} 最像原版！` : `${best} nailed it!`) : zh ? "谁最像原版？" : "Who nailed it?";
   if (v.mode === "read") {
     if (r.quiet) return r.left ? (zh ? "读到一半，人走了" : "The reader left mid-piece") : quietRead(zh);
@@ -1005,6 +1032,14 @@ export function headlineOf(v: DramaView, actors: Actor[], step: number, zh: bool
   if (r.quiet && v.options) return zh ? "猜对了吗？" : "Did you get it right?";
   if (r.caught || r.quiet) return v.options ? (zh ? "秘密被猜中了！" : "Busted! The secret's out.") : zh ? `「${v.scene?.culprit.zh}」就是 ${name ?? "TA"}！` : `${name ?? "They"} did it!`;
   return r.right.length ? (zh ? `${name ?? "TA"} 骗过了大多数人！` : `${name ?? "They"} fooled most of you!`) : zh ? `${name ?? "TA"} 骗过了所有人！` : `${name ?? "They"} fooled everyone!`;
+}
+
+/** 不 NG 挑战: what the time was worth. */
+export function ngPoints(r: NonNullable<DramaView["result"]>, zh: boolean): string {
+  const win = r.ng?.rows.find((x) => x.team === r.ng!.win);
+  if (!win) return zh ? "谁都没演到最后，一起受罚，没有分" : "Nobody got to the end: everybody pays, and no points";
+  const others = r.ng!.rows.some((x) => !x.out && x.team !== win.team);
+  return zh ? `${ngTime(win.ms, true)}，每人 +3${others ? "；拍完的，每人 +1" : ""}` : `${ngTime(win.ms, false)}: +3 each${others ? "; +1 each for finishing" : ""}`;
 }
 
 /** The spotlight running along the cast while the drum rolls, slower and slower: whoever it's on. */
@@ -1095,7 +1130,7 @@ export function Reveal({ v, actors, me, face, nameOf, quick, paper, children }: 
       </div>
       <div className="dm-verdict" data-step={step}>
         {step === 0 && !(r.quiet && v.mode === "read") ? (
-          <p className="dm-drum">{v.mode === "read" ? (zh ? "评委打分中……" : "The judges are scoring…") : zh ? "真相是……" : "And the truth is…"}</p>
+          <p className="dm-drum">{r.ng ? (zh ? "最快的一队是……" : "And the fastest team is…") : v.mode === "read" ? (zh ? "评委打分中……" : "The judges are scoring…") : zh ? "真相是……" : "And the truth is…"}</p>
         ) : (
           <h2 className={`dm-headline ${r.caught || (v.mode === "read" && readStars >= READ_PASS) ? "is-caught" : ""}`}>{headline}</h2>
         )}
@@ -1122,7 +1157,8 @@ export function Reveal({ v, actors, me, face, nameOf, quick, paper, children }: 
           </p>
         )}
       </div>
-      {step >= 2 && (
+      {step >= 2 && r.ng && <NgBoard end={r.ng} losers={step >= 3 ? r.losers : []} nameOf={nameOf ?? ((pid) => actors.find((a) => a.pid === pid)?.name ?? "")} me={me} />}
+      {step >= 2 && !r.ng && (
         <ul className="dm-truths">
           {actors.map((a, i) => {
             const c = r.cards[a.pid];
@@ -1161,7 +1197,8 @@ export function Reveal({ v, actors, me, face, nameOf, quick, paper, children }: 
       )}
       {step >= 3 && (
         <div className="dm-outcome">
-          {r.best.length > 0 && (
+          {r.ng && <p className="hint">{ngPoints(r, zh)}</p>}
+          {r.best.length > 0 && !r.ng && (
             <p className="dm-best">
               <Sparkles size={16} strokeWidth={2.4} />
               {zh ? `本幕${r.best.length > 1 ? "影帝影后" : "最佳演员"}：` : "Best actor: "}
@@ -1198,7 +1235,7 @@ export function Reveal({ v, actors, me, face, nameOf, quick, paper, children }: 
 
 /* ------------------------------------------------------------------ setup */
 
-export type Config = Pick<DramaView, "mode" | "level" | "diff" | "pen" | "total" | "cset" | "groups" | "rset" | "rkinds" | "voice" | "steps" | "own">;
+export type Config = Pick<DramaView, "mode" | "level" | "diff" | "pen" | "total" | "cset" | "groups" | "rset" | "rkinds" | "voice" | "steps" | "scape" | "own" | "way">;
 
 /** What each level means, under the picker. */
 export function diffNote(diff: DramaView["diff"], zh: boolean): string {
@@ -1284,7 +1321,12 @@ export function SetupPanel({ cfg, onChange }: { cfg: Config; onChange: (c: Parti
         { value: true, label: zh ? "要" : "On" },
         { value: false, label: zh ? "不要" : "Off" },
       ])}
+      {seg("scape", zh ? "现场声：环境音、音效和配乐" : "Live sound: the place, effects and music", [
+        { value: true, label: zh ? "要" : "On" },
+        { value: false, label: zh ? "不要" : "Off" },
+      ])}
       {cfg.mode === "classic" &&
+        cfg.way !== "ng" &&
         seg("steps", zh ? "每一步的提示念出来" : "Read each step out loud", [
           { value: true, label: zh ? "要" : "On" },
           { value: false, label: zh ? "不要" : "Off" },
