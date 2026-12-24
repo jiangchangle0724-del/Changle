@@ -1,4 +1,5 @@
 /** A finished game at a table of phones, for the last screen, the poster and the TV's podium. */
+import { themeBy } from "../../data/ourThemes";
 import type { Rec } from "../../data/records";
 import type { SeatView, TuneView } from "../../shared/protocol";
 import type { Look } from "./looks";
@@ -22,10 +23,11 @@ export function netResult(v: TuneView, rec: Rec, playing: SeatView[], looks: Map
     solo: false,
     songs: log.flatMap((r, i) => {
       const c = v.cards?.[i];
-      return c ? [{ key: `${r.id}-${i}`, t: c.t, by: zh ? c.a : c.ae, art: c.art, link: c.url, got: got(r.pts) }] : [];
+      return c ? [{ key: `${r.id}-${i}`, t: c.t, by: zh ? c.a : c.ae, art: c.art, link: c.url, got: got(r.pts), from: r.by, saw: r.saw }] : [];
     }),
     worth: log.map((r) => ({ got: got(r.pts) })),
     day: "",
-    challenge: people.length && log.length ? challengeFrom({ pool: v.pool, hard: v.hard, snap: v.snap, seed: v.seed }, people[0], log) : null,
+    ours: v.ours ? { theme: themeBy(v.ours.theme) } : undefined,
+    challenge: people.length && log.length && !v.ours ? challengeFrom({ pool: v.pool, hard: v.hard, snap: v.snap, seed: v.seed }, people[0], log) : null,
   };
 }

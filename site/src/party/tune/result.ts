@@ -1,4 +1,5 @@
 /** A finished game of 猜歌名, from one phone or a whole table of them: what the last screen and the poster are made of. */
+import type { OurTheme } from "../../data/ourThemes";
 import type { Rec } from "../../data/records";
 import type { Look } from "./looks";
 import type { Challenge } from "./challenge";
@@ -12,7 +13,7 @@ export function takes(ranked: Finisher[], p: Finisher): "win" | "lose" | "easy" 
   return p.score === top && top > 0 ? "win" : p.score === last && last < top ? "lose" : "easy";
 }
 /** a song that played, and who got it, the soonest first */
-export type PlayedSong = { key: string; t: string; by: string; art: string; link: string; got: { id: string; pts: number }[] };
+export type PlayedSong = { key: string; t: string; by: string; art: string; link: string; got: { id: string; pts: number }[]; /** 一人一首: who brought it, and who saw that */ from?: string[]; saw?: string[] };
 
 export type Result = {
   rec: Rec;
@@ -28,6 +29,8 @@ export type Result = {
   worth: { got: { id: string; pts: number }[] }[];
   /** today's record: the day it was ("" for any other) */
   day: string;
+  /** 一人一首: the question everyone's song answered */
+  ours?: { theme: OurTheme };
   /** the same songs and titles for a friend, if they can be sent on */
   challenge: Challenge | null;
 };

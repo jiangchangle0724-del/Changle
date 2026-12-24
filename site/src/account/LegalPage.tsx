@@ -8,7 +8,7 @@ import { useStore } from "../store";
  * reads in two minutes. True to the code (docs/legal/site-data-inventory.md): change them together, and
  * the date with them. The long versions for a lawyer are drafts in docs/legal/.
  */
-const DAY = { zh: "2026 年 12 月 23 日", en: "December 23, 2026" };
+const DAY = { zh: "2026 年 12 月 24 日", en: "December 24, 2026" };
 const MAIL = "jiangchangle0724@gmail.com";
 type Part = [title: string, lines: string[]];
 
@@ -46,6 +46,10 @@ const PRIVACY: { zh: Part[]; en: Part[] } = {
         "从手机传给电视的歌、视频和照片不存在我们这里，只经过一下就到那台电视。歌和视频在那台电视的浏览器里最多留 7 天，照片关掉页面就没了。",
       ],
     ],
+    [
+      "猜歌名的歌来自 Apple",
+      ["试听和封面，你的手机直接从 Apple 拿。玩「一人一首」找歌，先在我们自己的歌单里找，不出你的手机；歌单里没有，才把你打的字送到 Apple 的搜索，不带你是谁。Apple 的隐私政策：https://www.apple.com/legal/privacy/"],
+    ],
     ["留多久，怎么删", ["账号在，资料就在。在「我的」点「删除账号」，马上删掉；用过 MoneyLens 的等 7 天，怕是别人替你点的。", "温村好物下过的单，店家还要留着对账，只是不再连着你的账号。", "领过生日会员的，那个邮箱留一个记号到年底，免得一年领两次。从记号看不出邮箱是什么。", "备份最多再留 30 天。"]],
     ["小工具自己的说明", ["随便：changle.ca/eat/privacy。温村好物：changle.ca/tuan/privacy。MoneyLens 在它自己的页面上。", "约时间（changle.ca/when）：不用登录。聚会的名字、日子、去哪儿，还有大家填的名字和时间，存在我们这里，拿到聚会链接的人都看得到。60 天后全部删掉。", "见山（jian.changle.ca）：题目和八字都在你手机上算，答案和生日不上传。会员点了「让 Claude 写」，才把四道题选的那几项送去写一次，不带生日。"]],
     ["对我们不满意", ["先写信给我们。还是不满意，可以找 BC 省信息和隐私专员（oipc.bc.ca）。"]],
@@ -82,6 +86,10 @@ const PRIVACY: { zh: Part[]; en: Part[] } = {
         "What a search finds is kept 28 days at most, without who asked.",
         "Songs, videos and photos you send from your phone to the TV aren't kept by us; they only pass through to that TV. It keeps the songs and videos in its own browser for up to 7 days, and the photos until its page closes.",
       ],
+    ],
+    [
+      "Name That Tune's songs come from Apple",
+      ["Your phone gets the previews and the covers straight from Apple. In Our Mixtape, a search looks through our own list first, on your phone; only when the song isn't there do the words you typed go to Apple's search, without who you are. Apple's Privacy Policy: https://www.apple.com/legal/privacy/"],
     ],
     ["How long, and deleting it", ["As long as you have an account. Delete it on your page and it's gone at once; if you've used MoneyLens, after 7 days, in case someone else pressed it.", "Orders on Van Finds stay with the shop, for its books, no longer tied to your account.", "If you took the birthday month, a mark of your mailbox stays till the year is out, so it's once a year. Nobody can read the address from it.", "Backups last up to 30 days more."]],
     ["The tools' own notes", ["Whatever's Fine: changle.ca/eat/privacy. Van Finds: changle.ca/tuan/privacy. MoneyLens has its own on its pages.", "When Works (changle.ca/when): no sign-in. A gathering's name, days and place, and the names and times people fill in, are kept by us, and anyone with its link can see them. All of it is deleted after 60 days.", "Worth the Climb (jian.changle.ca): the questions and the birth chart are worked out on your phone, and neither your answers nor your birthday is sent. When a member presses “Let Claude write”, what they picked in four of the questions goes once to be written up, without the birthday."]],

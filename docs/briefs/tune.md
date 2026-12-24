@@ -12,6 +12,8 @@
 - 一桌每人用自己的手机：所有手机同一秒放同一首。「一起选」每人都答，「抢答」谁先拍谁答。
 - 电视大屏：左边唱片机，右边四个歌名和倒计时，大家的 3D 团子站在台前。
 
+3 个人起，人人会唱的左边多一张「一人一首」（2026-12-24 上线）：每人偷偷放一首自己的歌进去，题目一样，比如「今年单曲循环最多的一首」。照样先猜歌名；歌名出来以后，封面后面探出一个影子，再猜这首是谁放的。一部手机传一圈，或者每人用自己的手机。
+
 歌是 Apple Music 的 30 秒试听。八音盒放机器自带的旋律，不用联网；「放你自己的歌」用你们的音乐 App 放，这里只管抢答和计分。
 
 ## 文件
@@ -22,8 +24,9 @@
   - 联机的手机：`NetTune.tsx`、`useNetSong.ts`；电视：`TvTune.tsx`，样式在 `site/src/styles/tv-tune.css`
   - 三边共用：`Deck.tsx`（唱片机）、`Buzzers.tsx`（团子和抢答器）、`looks.ts`（谁什么颜色、戴什么）、`Four.tsx`（四个歌名）、`Bloom.tsx`（揭晓）、`Finale.tsx`（颁奖台和歌单）、`How.tsx`（怎么玩：按钮上面那一行，和别的游戏同一个样子）、`Share.tsx` 和 `poster.ts`（海报）
   - 选歌和朋友的挑战：`parts.tsx`（自己调一张）、`SingerSheet.tsx`、`ChallengeParts.tsx`，样式在 `parts.css`；分享是 `Share.tsx`（微信里不能存图也不能分享，只留「发挑战」，图长按就能存）
+  - 一人一首：`Gather.tsx`（一部手机传一圈）、`NetGather.tsx`（联机收歌）、`Pick.tsx`（找歌的画面）、`find.ts`（怎么找：歌名、歌手、首字母 qt = 晴天；没有再问 Apple）、`whole.ts`（找到的歌去拿试听和封面）、`OurDisc.tsx`、`Question.tsx`、`whose.ts`、`asked.ts`（问过的题轮到最后）、`ourWords.ts` 和 `ourPoster.ts`（奖和海报），样式 `gather.css`。规则在 `site/src/shared/ours.ts` 和 `engine/games/tune.ts`；题目在 `site/src/data/ourThemes.ts`；找歌的清单 `site/src/data/find.ts` 是脚本生成的
   - 不带画面的：`tracks.ts`（发歌）、`daily.ts`（今日唱片）、`challenge.ts`（挑战链接）、`result.ts`、`tint.ts`（封面的颜色）、`deckSound.ts`
-- 唱片：`site/src/data/records.ts`（24 张，名字、颜色、放什么；圣诞、跨年、新年到日子才上架）。17 张是挑出来的歌单，歌名写在 `site/scripts/records/*.txt`
+- 唱片：`site/src/data/records.ts`（25 张，名字、颜色、放什么；圣诞、跨年、新年到日子才上架）。17 张是挑出来的歌单，歌名写在 `site/scripts/records/*.txt`
 - 歌：`site/src/data/songs.ts`（全部）；`site/src/data/records/`、`mates/`、`recordIds.ts`、`songPools.ts` 都是脚本生成的，不手改
 - 3D 图：`site/scripts/art/deck.py`（唱片机、唱片、唱臂）、`records.py`（每张唱片封套上的玩具），图在 `site/public/art/v1/deck`、`record`、`label`；桌边的人用全站的 `guest`（`site/src/online/table/Guest.tsx`）。
   卡片上「看图就会」的三张和分享链接时的大图：开着 `npm run dev` 跑 `tune_shots.py` 拍游戏，再用 `how_tune.py` 画（Blender，一张两分钟）
@@ -35,13 +38,15 @@
 
 1. 在 `site/scripts/records/<唱片>.txt` 写「歌手: 歌名 | 歌名」。
 2. `python3 scripts/song_records.py <唱片>` 去 Apple 找（一分钟约 20 首，找不到的会列出来；别的唱片不动），再加 `--write` 写进歌单。新加的老歌看一眼年份：Apple 写的是专辑的年份，揭晓时会显示出来，拿不准就不放。
-3. `npx tsx scripts/records.ts`、`npx tsx scripts/song-pools.ts`，然后 `npx tsx tests/tune.test.ts`。
+3. `npx tsx scripts/records.ts`、`npx tsx scripts/song-pools.ts`、`python3 scripts/find_index.py`（一人一首找歌用的清单，忘了跑 CI 会红），然后 `npx tsx tests/tune.test.ts`、`npx tsx tests/find.test.ts`。
+4. 一人一首加一个题目：在 `site/src/data/ourThemes.ts` 加一行。中文前面能接上名字（「小美今年……」），`cut` 是标题分两行时在哪里断开。
 
 ## 测试
 
 - `site/tests/tune.test.ts`（每张唱片的歌、手机和服务器给出同样的四个歌名、今日唱片、挑战链接、每人的样子）
+- `site/tests/find.test.ts`（找歌）、`site/tests/ours.test.ts`（一人一首：发歌的顺序、四个歌名、题目、两个奖）
 - `site/tests/engine.test.ts` 里名字以 `tune` 开头的测试（联机规则）
-- `site/scripts/tune_quiz_check.py`（开浏览器真玩：`solo` `people` `race` `iphone` `online` `buzz` `stress` `levels` `snap` `specials` `challenge` `daily` `own` `offline`，看报错和内存；`ENGINE=webkit` 换成 WebKit，也就是 iPhone 的内核）
+- `site/scripts/tune_quiz_check.py`（开浏览器真玩：`solo` `people` `race` `iphone` `online` `buzz` `stress` `levels` `snap` `specials` `challenge` `daily` `own` `ours` `offline`，看报错和内存；`ENGINE=webkit` 换成 WebKit，也就是 iPhone 的内核）
 - `site/scripts/party_test.py`、`watch_test.py`、`watch_players_check.py` 里猜歌名的那几段
 - `site/scripts/live_tune_check.py`（上线后在 changle.ca 上走一遍）
 - 真手指：PR 正文写一行 `ios-touch: tune`，贴标签 `ios-touch`，苹果自己的 iPhone 模拟器里用苹果的驱动真点、真出声地玩两张唱片，听得到歌才算过（`site/scripts/ios_touch.mjs`，这个游戏的步骤在 `site/scripts/ios_touch/tune.mjs`）。先在 Linux 上用 WebKit 试一遍：`PLAYWRIGHT=<playwright 的位置> node scripts/ios_touch.mjs tune`。已经上线的也能跑，不用 PR：`gh workflow run ios-touch.yml -f only=tune`（GitHub 的 Mac 常常排不到，深夜最容易）
@@ -65,6 +70,17 @@
   - 一张放完，最下面是全站的「下一道」（`NextUp`，同一桌人接着玩别的）；联机只有主人有，用的是「换个游戏」（`NextDish`），它会带大家回桌上，转到那一道。
   - 联机时罚酒不盖住揭晓：谁喝一口写在各自团子头上，次数照样记；整局的最后一名才盖章。新开的桌子默认「人人会唱 + 一起选」。
   - 老的舞台没有地方用了：`stage.tsx` `old-stage.css` `crew.tsx`、`scripts/stage_check.py`、`proto/stage-lab.*`。不进网页，留着不碍事，要删先问 Steve。会跳舞的小人（`performer.ts` `moves.ts`、`tests/performer.test.ts`）不能删：打碟的电视上还在用（`party/dj/Coach.tsx`）。
+- 2026-12-23 Steve 说「继续」，做了「一人一首」，12-24 上线。那次定的：
+  - 3 个人才有（两个人没有谁好猜的）。3 个人默认每人 2 首，再多每人 1 首，可以自己改（1 到 3）；一张最多 20 首。
+  - 自己放的那首自己赢不了：一部手机上拍了算露馅，喝一口；联机时手机会告诉他「你放的，随便点一个」，点了不算分。
+  - 猜中是谁放的 +1；没人猜中，放歌的人 +1；整桌没人听出歌名，放歌的人喝一口。
+  - 联机时，说出是谁之前，谁得分、谁喝都不显示（电视上也不显示）：别人都答对了，剩下的那个就是他。喝酒的次数也等说出来才记。
+  - 放好的歌不写在屏幕上（手机躺在桌上谁都看得到），只写「你的放好了」，可以换一首。
+  - 找歌先在手机里的清单找（一万多首，进找歌才下载，180 KB），打首字母就行；不到 3 首、停手 0.9 秒，才自己去问 Apple，歌名对上了就不问。Apple 一个家一分钟只让问二十次左右，一屋子人用的是同一个网。搜索的地址里不能写 `media=music`：iPhone 上会被它转去音乐 App，网页什么也拿不到。
+  - 打的字会送到 Apple，隐私页和 `docs/legal/` 三个文件都写了。
+  - 三个错的歌名从唱片上的歌里挑，不出现这张里别人放的歌；圣诞、过年、儿歌各归各的。
+  - 一样的歌两个人都放了：只放一次，算两个人的，猜哪个都对。大家放的全是同一首：放不了，换一首。
+  - 题目 23 个，应季的先问，问过的轮到最后；开着「全家模式」不问失恋。
 - 一局里同一个歌名只放一次。池子里的歌比这局少，就每首放一次然后结束。联机同一桌连玩，池子不够时可以再放前几局放过的。
 - 歌手专场：至少 15 首不同的歌、其中 10 首是自己唱的才有专场，现在 201 位，`scripts/song-pools.ts` 生成。
 - 年份按歌第一次发行算（苹果按专辑算，老歌会写成新年份）：`scripts/fix-songs.mjs` 用 MusicBrainz 核过，只往早改。以后加的老歌要再跑一次。
@@ -74,15 +90,17 @@
 
 ## 还剩什么
 
-- 真 iPhone 上还没有试过这一版（只在 Chrome 和 WebKit 里跑过）：声音、震动、横过来、连玩两张唱片。以前报的「选择题偶尔闪退」也要靠真机确认，浏览器里内存一直是平的。
+- 真 iPhone 上还没有试过这一版（只在 Chrome 和 WebKit 里跑过）：声音、震动、横过来、连玩两张唱片，还有一人一首打字找歌时键盘盖住多少。以前报的「选择题偶尔闪退」也要靠真机确认，浏览器里内存一直是平的。
+- 苹果的 iPhone 模拟器 12-23 夜里排到过一次机器，脚本没走完就到了 45 分钟，被整个停掉，没有留下记录。
 - 歌单还可以继续挑：`scripts/records/*.txt` 里有些歌 Apple 上没有能用的版本，会列在脚本的输出里。
-- 下一步可以做的（等 Steve 选）：Apple Music 的推广链接（要他自己开户）、节日唱片（情人节、中秋）、一桌人各自往唱片里加一首歌。
+- 下一步可以做的（等 Steve 选）：Apple Music 的推广链接（要他自己开户）、节日唱片（情人节、中秋）、一人一首的歌单一键存进 Apple Music（要苹果开发者账号，一年 99 美元）。
 
 ## 交给别的对话
 
 - 平台 · 房间与联机说的 `.stage` 撞名（12-22）：修了。大升级后没人用的旧零件（一步几分的小牌子、旧的抢答键、旧唱片、旧选择题）连样式一起拿掉了，`styles/party.css` 里不再有猜歌名的东西，少了一半；猜歌名自己的在 `party/tune/*.css`。
 - 挑战链接让 `site/src/router.ts` 给游戏地址留下 `?c=`，`site/src/App.tsx` 打开带 `?c=` 的游戏不再先跳到卡片加人。测试在 `site/tests/routes.test.ts`。
 - 平台（首页）：`site/src/games/ahead.ts` 让一个游戏在卡片打开时就先下载，别的游戏想要，加一行就行。
+- 打碟（dj）：想让人打首字母找歌的话，`site/src/data/find.ts` 是一万多首的清单（歌名、歌手、年份），180 KB，比整个歌库（990 KB）小得多，`party/tune/find.ts` 的 `loadFinder` 拿来就能用。
 - 打碟（dj）：`Floor3D.tsx` 多了两个可以不写的参数，`wear`（每人头上戴什么）和 `stagger`（两排错开站）；大屏的 `TvShow` 多了一个可以不写的 `gel`。
 - 共用的：`games/GameShell.tsx` 多了一个可以不写的 `gel`（游戏临时换一种颜色，按钮的光也跟着换）。
 - 联机桌（rooms）：从某个游戏的卡片开的桌，那个游戏在服务器上已经是选中的，可主人自己的桌子可能还在转。这时打开它的卡，按钮写着「开始」，按下去开的却是桌上转到的那个。改了一行：两边都是它才写「开始」（`Lobby.tsx` 的 `choice`）。

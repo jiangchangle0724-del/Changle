@@ -6,9 +6,12 @@
 import { TUNES } from "../../data/tunes";
 import { heardSongs } from "../../lib/preview";
 import { shuffle } from "../../lib/random";
+import { deckOf, ourFour, OURS_MOST } from "../../shared/ours";
 import { cardOf, fourTitles, pickSong, poolSize, previewUrl, seeded, shownChoices, specialOf, type Song } from "../../shared/songs";
+import { loadFinder, type Found } from "./find";
 import type { QuizChoice } from "./parts";
 import { loadFor } from "./songbook";
+import { wholeOf } from "./whole";
 
 export type Track = {
   /** an Apple id, or a built-in tune's place in TUNES */
@@ -25,6 +28,8 @@ export type Track = {
   four: QuizChoice[];
   /** every phone has it, so a challenge can send it on (today's charts are this phone's own) */
   base: boolean;
+  /** 一人一首: who put it in, by id */
+  from?: string[];
 };
 
 export type Deal = { pool: string; total: number; hard: boolean; seed: number; /** a challenge's songs, or today's record's */ fixed?: number[] };
@@ -83,6 +88,38 @@ export async function dealSongs(d: Deal, onFirst: (t: Track) => void): Promise<T
     await breath();
   }
   return out;
+}
+
+/** 一人一首: the record everyone's songs make, each with its four titles. */
+export async function dealOurs(put: { pid: string; found: Found }[], hard: boolean, seed: number): Promise<Track[]> {
+  const [finder, songs, { RECORD_IDS }] = await Promise.all([loadFinder(), wholeOf(put.map((p) => p.found)), import("../../data/recordIds")]);
+  const by = new Map(songs.map((s) => [s.id, s]));
+  const deck = deckOf(
+    put.flatMap(({ pid, found }) => {
+      const song = by.get(found.id);
+      return song ? [{ pid, song }] : [];
+    }),
+    Math.random,
+  ).slice(0, OURS_MOST);
+  const all = deck.map((d) => d.song);
+  return deck.map(({ song, by: from }) => {
+    const card = cardOf(song);
+    const ours = !!finder.byId(song.id);
+    return {
+      id: song.id,
+      url: previewUrl(song.p),
+      t: song.t,
+      by: song.a,
+      byEn: song.ae || song.a,
+      // (the year of a song straight from Apple is its album's, often a collection's: not said)
+      y: ours ? song.y : 0,
+      art: card.art,
+      link: card.url,
+      four: shownChoices(ourFour(song, finder.songs, RECORD_IDS, seed, hard, all), hard),
+      base: false,
+      from,
+    };
+  });
 }
 
 /** A game of the built-in tunes: nothing to load. */
