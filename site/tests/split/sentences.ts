@@ -243,7 +243,7 @@ export const english: Example[] = [
 
   // Dates and currencies
   ["Last night, US$20 for drinks", { amount: "20", currency: "USD", daysAgo: 1, note: "drinks" }],
-  ["On Friday €15 for the gallery", { amount: "15", currency: "EUR", daysAgo: 5, note: "the gallery" }],
+  ["On Friday €15 for the gallery", { amount: "15", currency: "EUR", daysAgo: 5, note: "gallery" }],
   ["Taxi HK$88 yesterday", { amount: "88", currency: "HKD", daysAgo: 1, note: "Taxi" }],
   ["Saturday night karaoke 3000 yen", { amount: "3000", currency: "JPY", daysAgo: 4, note: "karaoke" }],
   ["Last Wednesday, parking C$14.25", { amount: "14.25", currency: "CAD", daysAgo: 7, note: "parking" }],

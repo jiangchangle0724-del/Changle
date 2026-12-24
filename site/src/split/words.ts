@@ -1350,8 +1350,9 @@ export const SENTENCE_SAYS = {
   oneOf: ["个", "些", "点儿", "点", "瓶", "只", "份", "盒", "箱", "袋", "张", "条", "件", "双", "束", "杯", "顿", "把", "块", "串", "桶", "趟", "辆"],
   notOneOf: ["个人", "个体", "点心", "点卡", "点歌", "点菜", "瓶装", "瓶子", "份子", "盒子", "盒饭", "盒装", "箱子", "箱包", "箱装", "袋子", "袋装", "条子", "条幅", "件套", "双人", "双层", "双皮", "双肩", "双拼", "杯子", "杯面", "杯装", "杯垫", "把手", "块茎", "串串", "串烧", "串灯", "桶装"],
   theOne: ["the", "a", "an", "some"],
-  /** what a Chinese verb ends in once it is done */
+  /** what a Chinese verb ends in once it is done; and what makes one tell which thing it was (小王买的火鸡) */
   done: "了",
+  whose: "的",
   /** the same only with nothing after it (外卖 45 老王叫的, 油 70 老王加的; 老王加的菜 may be anyone's) */
   gotAtEnd: ["叫的", "加的", "充的", "打的"],
   /** what they got, said again in a word: Kevin bought it */
@@ -1363,6 +1364,19 @@ export const SENTENCE_SAYS = {
   gotAt: ["在", "去", "到", "从", "at", "from"],
   /** 都是老王付的, after several of them: every one */
   allOfThem: ["以上都是", "这些都是", "全都是", "全部是", "都是", "全是", "全都", "都", "all", "both"],
+  /** Between one thing and the next, a sum each: 老王买了火鸡 180 和红酒 60, 又买了…, 180 for the turkey and 60 for wine */
+  andAnother: ["还有", "以及", "加上", "另外", "然后", "又", "再", "和", "跟", "与", "及", "and then", "and", "plus", "then", "also", "&", "+"],
+  notAnother: ["和牛", "和果子", "和服", "和食", "和风", "和府", "和平", "跟团", "跟拍", "再见", "又见"],
+  /** the same at the start of the next one, after a comma: 老王买了火鸡 180，然后小美付了打车 24 */
+  thenAnother: ["还有", "以及", "加上", "另外", "然后", "and then", "and", "plus", "then", "also"],
+  /** after a sum that comes before what it was for (老王花了 180 买火鸡, 180 for the turkey) */
+  sumFor: ["买", "的", "for", "on"],
+  /** before a small number, how many it was for: dinner for 2 */
+  forHowMany: ["for"],
+  /** before a small number, the time it was: dinner at 7 */
+  atHour: ["at", "@", "around", "until", "till", "before", "after"],
+  /** (what is put behind a name for it to have paid) */
+  paidSaid: "付的",
   /** two sums in one line that aren't two expenses: 超市 138，其中酒 40; 原价 200，打完折 150 */
   oneSum: ["每晚", "一晚", "每天", "一天", "每次", "每人", "人均", "per night", "a night", "each night", "per person", "其中", "包括", "包含", "含", "里面", "原价", "本来", "折后", "打折", "打完折", "找零", "找了", "优惠", "减了", "including", "included", "of which", "originally", "instead of", "change"],
   /** who came along isn't what was got: 小王带了两个朋友, Jason brought friends */
@@ -1453,9 +1467,13 @@ export const SENTENCE_SAYS = {
   plainUnits: ["刀", "dollars", "dollar", "bucks"],
   /** after a number: a count, not money (4个人, 4 个人, 3 ways); these only right after it (3晚 is three nights, 186 晚饭 is dinner) */
   counts: ["个人", "个", "人", "位", "people", "persons", "guys", "ways", "nights", "days", "times", "pm", "am"],
-  countsRightAfter: ["份", "次", "天", "晚", "夜", "点", "号", "月", "年", "岁", "杯", "张", "碗", "%"],
+  countsRightAfter: ["份", "次", "天", "晚", "夜", "点", "号", "月", "年", "岁", "杯", "张", "碗", "瓶", "盒", "箱", "袋", "包", "条", "件", "双", "只", "%"],
+  /** The same with a space before it, when the line has a sum besides (买了 3 瓶酒 60) */
+  countsApart: ["瓶", "盒", "箱", "袋", "包", "条", "件", "双", "只", "份", "杯", "张", "碗", "把", "块"],
+  /** (186只有小王, 60包含小费, 186盒马: no count, for all that the word begins the same) */
+  notCounts: ["只有", "包含", "包括", "包车", "包厢", "盒马", "双方", "点心", "条件"],
   /** between numbers: they add up */
-  plus: ["+", "加"],
+  plus: ["+", "加", "和", "and"],
   /** a currency, by its name, code or sign (codes in any case) */
   currencies: {
     USD: ["美元", "美金", "美刀", "US dollars", "USD", "US$"],

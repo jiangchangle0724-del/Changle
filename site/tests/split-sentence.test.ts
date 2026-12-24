@@ -570,5 +570,92 @@ for (const [t, note, amount, payer] of [
 reads("阿美点了个披萨 40", { amount: "40", note: "阿美点了个披萨" });
 reads("Jason bought me a coffee 5", { amount: "5", payer: "j", among: ["s"], note: "coffee" });
 
+// ---------- 19. one person's several, said in a row; and a few with nothing between them ----------
+{
+  const today = "2026-12-24";
+  const several = (text: string, want: Said[]) => {
+    const got = readLines(text, people, "s", 4, today).each.map((e) => e.said);
+    const same = got.length === want.length && got.every((g, i) => sorted(g) === sorted(want[i]));
+    ok(same, `${JSON.stringify(text)} → ${got.map((g) => JSON.stringify(g)).join(" ")}${same ? "" : `, wanted ${JSON.stringify(want)}`}`);
+  };
+  const turkey = { amount: "180", payer: "w", note: "火鸡" }, wine = { amount: "60", payer: "w", note: "红酒" }, cake = { amount: "50", payer: "m", note: "蛋糕" };
+  several("小王买了火鸡 180 和红酒 60", [turkey, wine]);
+  several("小王买的火鸡 180 和红酒 60", [turkey, wine]);
+  several("小王买了火鸡 180 还有红酒 60，阿美买了蛋糕 50", [turkey, wine, cake]);
+  several("小王买了火鸡 180 和红酒 60 阿美买了蛋糕 50", [turkey, wine, cake]);
+  several("小王买了火鸡 180 又买了红酒 60", [turkey, wine]);
+  several("小王买了火鸡 180，红酒 60，打车 24", [turkey, wine, { amount: "24", payer: "w", note: "打车" }]);
+  several("小王买了火鸡 180 和 阿美 买了蛋糕 50", [turkey, cake]);
+  several("火鸡 180 和红酒 60 小王买的，蛋糕 50 阿美买的", [turkey, wine, cake]);
+  several("火鸡 180 和红酒 60 小王买的 我和小王平分", [{ ...turkey, among: ["s", "w"] }, { ...wine, among: ["s", "w"] }]);
+  several("小王花了 180 买火鸡，60 买红酒", [{ ...turkey, note: "买火鸡" }, { ...wine, note: "买红酒" }]);
+  several("昨天小王买了火鸡 180 和红酒 60", [{ ...turkey, daysAgo: 1 }, { ...wine, daysAgo: 1 }]);
+  several("我付了停车费12和打车费24", [{ amount: "12", payer: "s", note: "停车费" }, { amount: "24", payer: "s", note: "打车费" }]);
+  several("Jason got the turkey for 180 and the wine for 60", [{ amount: "180", payer: "j", note: "turkey" }, { amount: "60", payer: "j", note: "wine" }]);
+  several("Jason paid 180 for the turkey and 60 for wine, split with me", [{ amount: "180", payer: "j", among: ["s"], note: "turkey" }, { amount: "60", payer: "j", among: ["s"], note: "wine" }]);
+  several("wine for 15 and cake for 12", [{ amount: "15", note: "wine" }, { amount: "12", note: "cake" }]);
+  // with nothing between them, when the words say what each was
+  several("停车 12 打车 24 奶茶 32", [{ amount: "12", note: "停车" }, { amount: "24", note: "打车" }, { amount: "32", note: "奶茶" }]);
+  several("停车12打车24奶茶32我付的大家平分", [["12", "停车"], ["24", "打车"], ["32", "奶茶"]].map(([amount, note]) => ({ amount, payer: "s", among: all, note })));
+  several("机票 900 酒店 600 一共 1500", [{ amount: "900", note: "机票" }, { amount: "600", note: "酒店" }]);
+  ok(readLines("机票 900，酒店 600，一共 1500", people, "s", 4, today).total === "1500", "and what they come to is kept to check them by");
+  // the payer doesn't go on past somebody we don't know, nor from 小王买的火鸡 to the next
+  several("小王买了火鸡 180，小李买了蛋糕 50", [turkey, { amount: "50", note: "小李买了蛋糕" }]);
+  several("小王买的火鸡 180，蛋糕 50", [turkey, { amount: "50", note: "蛋糕" }]);
+  // one is one
+  for (const [t, amount] of [
+    ["小王买了火鸡和红酒 240", "240"], ["房间 302 押金 500", "500"], ["dinner for 2 and a cab 45", "45"], ["lunch for 2 and dinner for 3 120", "120"], ["Dinner at 7 and drinks 45", "45"],
+    ["酒店 420 3 晚", "420"], ["晚饭 186 和 4 个人平分", "186"], ["小王买了 3 瓶酒 60", "60"], ["两箱啤酒 60 小王买的", "60"], ["停车 12 和 24", "12+24"], ["火锅186四个人", "186"], ["7-11 咖啡 5", "5"], ["买菜 60 包子", "60"],
+  ] as const) {
+    const got = readLines(t, people, "s", 4, today).each;
+    ok(got.length === 1 && got[0].said.amount === amount, `${t}: one, of ${amount} (${JSON.stringify(got.map((g) => g.said))})`);
+  }
+  ok(!readLines("3 瓶酒", people, "s", 4, today).each[0].said.amount, "3 瓶酒: how many, not yet how much");
+}
+
+// ---------- 20. a name is never a unit, nor a word glued to the number (晚饭186张伟付的, 186毛毛付的) ----------
+{
+  let wrong = "", n = 0;
+  for (const who of ["张伟", "毛毛", "点点", "月月", "天天", "元元", "圆圆", "包包", "双双", "角角", "分分", "晚晚", "条条", "万里", "十一", "三三", "K", "Al", "Kevin", "Mei Ling"]) {
+    const table = [{ id: "s", name: "Steve" }, { id: "x", name: who }, { id: "m", name: "阿美" }];
+    for (const t of [`晚饭186${who}付的`, `晚饭 186 ${who}付的`, `${who}付的晚饭186`, `${who}付了186`, `晚饭186${who}`, `晚饭186块${who}付的`, `晚饭一百八十六${who}带的`, `${who} 186`]) {
+      n++;
+      const [got] = readLines(t, table, "s", 4, "2026-12-24").each;
+      if (got?.said.amount !== "186" || got.said.payer !== "x") wrong ||= `${t} → ${JSON.stringify(got?.said)}`;
+    }
+  }
+  ok(!wrong, `${n} ways with names that begin like a unit: the sum and who paid, each time${wrong && `: ${wrong}`}`);
+}
+
+// ---------- 21. lists made up of things, sums, people and the words between them: each comes back whole ----------
+{
+  const rnd = rng(21);
+  const pick = <T,>(from: readonly T[]) => from[Math.floor(rnd() * from.length)];
+  const table = ["Steve", "小王", "阿美", "Jason", "张伟", "Mei Ling"].map((name, i) => ({ id: `p${i}`, name }));
+  const things = ["火鸡", "红酒", "蛋糕", "停车", "打车", "奶茶", "晚饭", "火锅", "wine", "the turkey", "coffee", "gas", "买菜", "酒店", "机票"];
+  const theirs = ["买的", "付的", "带的", "垫的"], did = ["买了", "付了", "垫了"], en = ["bought", "got", "paid for", "covered"];
+  const said = (x: string) => x.replace(/^the /, "").replace(/^买(?!菜)/, "");
+  let wrong = "";
+  const lists = 4000;
+  for (let k = 0; k < lists; k++) {
+    const items = Array.from({ length: 2 + Math.floor(rnd() * 3) }, () => ({ thing: pick(things), sum: String(13 + Math.floor(rnd() * 400)), who: pick(table) }));
+    const sp = pick(["", " "]);
+    const and = pick(["和", " 和 ", "还有", " and "]);
+    const [first] = items;
+    const each = (one: (x: (typeof items)[number]) => string, between: string[]) => ({ t: items.map(one).join(pick(between)), one: false });
+    const { t, one } = pick([
+      () => each((x) => `${x.thing}${sp}${x.sum}${sp}${x.who.name}${pick(theirs)}`, ["，", ",", "、", "， ", " "]),
+      () => each((x) => `${x.who.name}${pick(did)}${x.thing}${sp}${x.sum}`, ["，", " ", "，然后", "，还有"]),
+      () => each((x) => `${x.who.name} ${pick(en)} ${x.thing} ${pick(["", "for "])}${x.sum}`, [", ", " and ", ", and "]),
+      () => ({ t: `${first.who.name}${pick(did)}${items.map((x) => `${x.thing}${sp}${x.sum}`).join(pick([and, "，"]))}`, one: true }),
+      () => ({ t: `${items.map((x) => `${x.thing}${sp}${x.sum}`).join(and)} ${first.who.name}付的`, one: true }),
+    ])();
+    const got = readLines(t, table, "p0", 4, "2026-12-24").each.map((e) => e.said);
+    const same = got.length === items.length && got.every((g, i) => g.amount === items[i].sum && g.payer === (one ? first : items[i]).who.id && said(g.note ?? "") === said(items[i].thing));
+    if (!same) wrong ||= `${t} → ${JSON.stringify(got)}`;
+  }
+  ok(!wrong, `${lists.toLocaleString("en")} lists: every thing, its sum and who paid${wrong && `: ${wrong}`}`);
+}
+
 console.log(failed ? `\n${failed} failure(s)` : "\nall passed");
 if (failed) process.exit(1);
