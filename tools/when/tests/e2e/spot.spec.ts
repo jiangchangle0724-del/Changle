@@ -84,10 +84,10 @@ test("pasted from a map: its link is kept for the tap, and the rest is the name"
   const host = await open(browser, p, "host");
   await add(host).click();
   await paste(host, "Science World\n1455 Quebec St\nhttps://maps.app.goo.gl/AbC123?g_st=ic");
-  await expect(field(host)).toHaveValue("Science World 1455 Quebec St");
+  await expect(field(host)).toHaveValue("Science World, 1455 Quebec St");
   await expect(sheet(host)).toContainText("地图链接带上了");
   await save(host).click();
-  await expect(spot(host)).toHaveText("Science World 1455 Quebec St");
+  await expect(spot(host)).toHaveText("Science World, 1455 Quebec St");
   await expect(spot(host)).toHaveAttribute("href", "https://maps.app.goo.gl/AbC123?g_st=ic");
 
   // the link alone has no name: one is asked for, and it's the name that everyone sees

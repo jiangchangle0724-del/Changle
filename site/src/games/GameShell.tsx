@@ -71,6 +71,8 @@ export type GameShellProps = {
   /** the game's own lines for the tally, under everyone's penalties (truth or dare: who the bottle picked most…); given a way
       to close it, when they hold a button that goes on with the game (最佳称号: the group photo first) */
   recap?: ReactNode | ((keep: () => void) => ReactNode);
+  /** the tally's first line, for a game where nobody ever pays (一个人当裁判: how many you were right about) */
+  sofar?: string;
   /** the game draws the whole screen itself (林波舞, styles/limbo.css): the bar, the people and the buttons lie over its picture */
   bleed?: boolean;
   /** the game's own picture on the stamp, in place of the glass (whoever it landed on, drinking) */
@@ -109,6 +111,7 @@ export function GameShell({
   counts,
   acts,
   recap,
+  sofar,
   bleed,
   figure,
   names: stampNames,
@@ -281,7 +284,7 @@ export function GameShell({
         </div>
         <div className="rules-text">{rules}</div>
       </Sheet>
-      <GameTally open={tallyOpen} game={game ?? undefined} dots={dots} acts={acts} gel={gel ?? run?.gel} recap={typeof recap === "function" ? recap(() => setTallyOpen(false)) : recap} onKeep={() => setTallyOpen(false)} onAgain={again} onNext={next} onLeave={() => leave()} />
+      <GameTally open={tallyOpen} game={game ?? undefined} dots={dots} acts={acts} gel={gel ?? run?.gel} recap={typeof recap === "function" ? recap(() => setTallyOpen(false)) : recap} sofar={sofar} onKeep={() => setTallyOpen(false)} onAgain={again} onNext={next} onLeave={() => leave()} />
       <PenaltyStamp call={penalty} onDone={onPenaltyDone} figure={figure} names={stampNames} scene={scene} actions={drink} />
       <ScreenHints lang={lang} rotate={!game || !GAME_BY_ID[game]?.upright} />
     </div>

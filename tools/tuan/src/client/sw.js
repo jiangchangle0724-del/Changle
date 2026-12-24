@@ -16,12 +16,14 @@
 //     newest replacing its last; a tap opens its page, in a window of the app already open if
 //     there is one. A merchant's new order has a button, 确认订单, where the phone shows buttons:
 //     pressed, its pass confirms the order (POST /tuan/api/push/act) and the notification says
-//     what came of it; if that can't be done from here, the order's page opens.
+//     what came of it; if that can't be done from here, the order's page opens. One that waits for
+//     the merchant's word is one more on the app's icon, on what its pages counted last (waiting.ts).
 const VERSION = "__VERSION__";
 const SHELL = __SHELL__;
 const KEEP = `tuan-${VERSION}`;
 const ORDERS = "tuan-orders";
 const ORDERS_MAX = 20;
+const WAITING = "tuan-waiting";
 const PAGES_MAX = 30;
 const TAIL = "x-tail";
 
@@ -38,7 +40,7 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((names) => Promise.all(names.filter((name) => name.startsWith("tuan-") && name !== KEEP && name !== ORDERS).map((name) => caches.delete(name))))
+      .then((names) => Promise.all(names.filter((name) => name.startsWith("tuan-") && name !== KEEP && name !== ORDERS && name !== WAITING).map((name) => caches.delete(name))))
       .then(() => self.clients.claim()),
   );
 });
@@ -65,17 +67,30 @@ self.addEventListener("push", (event) => {
     said = {};
   }
   event.waitUntil(
-    self.registration.showNotification(said.t || "温村好物", {
-      body: said.b || "",
-      tag: said.g || undefined,
-      renotify: Boolean(said.g),
-      icon: "/tuan/icons/icon-192.png",
-      badge: "/tuan/icons/badge.png",
-      actions: Array.isArray(said.a) && said.k ? said.a.slice(0, 2) : [],
-      data: { url: said.u || "/tuan/", pass: said.k || "", tag: said.g || "" },
-    }),
+    Promise.all([
+      self.registration.showNotification(said.t || "温村好物", {
+        body: said.b || "",
+        tag: said.g || undefined,
+        renotify: Boolean(said.g),
+        icon: "/tuan/icons/icon-192.png",
+        badge: "/tuan/icons/badge.png",
+        actions: Array.isArray(said.a) && said.k ? said.a.slice(0, 2) : [],
+        data: { url: said.u || "/tuan/", pass: said.k || "", tag: said.g || "" },
+      }),
+      said.w ? oneMore().catch(() => undefined) : undefined,
+    ]),
   );
 });
+
+/** One more waits for the merchant: the number on the app's icon, where the phone has one there. */
+async function oneMore() {
+  if (!self.navigator.setAppBadge) return;
+  const cache = await caches.open(WAITING);
+  const counted = await cache.match("/tuan/waiting");
+  const n = (counted ? Number(await counted.text()) || 0 : 0) + 1;
+  await cache.put("/tuan/waiting", new Response(String(n)));
+  await self.navigator.setAppBadge(n);
+}
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();

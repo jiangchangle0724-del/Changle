@@ -3141,10 +3141,18 @@ try {
     await homeTitle(warm).waitFor();
     // C76: an idle Transactions preload must not bring the sheet (or its stylesheet) with it.
     assert.ok(!asked.some((line) => line.includes("/assets/Ask-")), "Ask loaded before its first tap");
-    await Promise.all([
-      warm.waitForResponse("**/assets/Ask-*.js"), warm.waitForResponse("**/assets/Ask-*.css"),
-      warm.getByRole("button", { name: "Ask", exact: true }).tap(),
-    ]);
+    // Until the sheet is there the home stays as it is, its button saying that it is on its way: no page's outline is
+    // drawn into the middle of it meanwhile.
+    let send = (): void => {};
+    const sent = new Promise<void>((done) => { send = done; });
+    await warm.route("**/assets/Ask-*.js", async (route) => { await sent; await route.continue(); });
+    const came = Promise.all([warm.waitForResponse("**/assets/Ask-*.js"), warm.waitForResponse("**/assets/Ask-*.css")]);
+    await warm.getByRole("button", { name: "Ask", exact: true }).tap();
+    await warm.locator('.ask-entry[aria-busy="true"]').waitFor();
+    assert.equal(await warm.locator(".screen-loading").count(), 0, "the home gave way to an outline while the sheet's code came");
+    assert.ok(await warm.locator(".dashboard-month").isVisible());
+    send();
+    await came;
     const warmSheet = warm.getByRole("dialog");
     const warmQuestion = warmSheet.locator('form input[type="text"]');
     await warmQuestion.fill("How much did I spend in October 2026?");

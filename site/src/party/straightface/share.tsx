@@ -13,6 +13,7 @@ import { Sheet } from "../../ui/Sheet";
 import { Skeleton } from "../../ui/Skeleton";
 import { headword } from "./Entry";
 import { pagesOf, type NightData, type NightRow } from "./Night";
+import type { NightPage } from "./picture";
 import { points, useSay } from "./say";
 import { useCalmSheet } from "./sheet";
 import { moreSong } from "./song";
@@ -43,6 +44,27 @@ const addressOf = (file: Blob) =>
 export function NightPicture({ night, who, board }: { night: NightData; who: (id: string) => Who; board: NightRow[] }) {
   const say = useSay();
   const { lang } = useStore();
+  return (
+    <DictionaryPicture
+      of={board.map((r) => `${who(r.id).name} ${r.score}`).join("|")}
+      label={say(S.nightShare)}
+      title={say(S.nightTitle)}
+      page={() => ({
+        people: pagesOf(night, board, (id) => who(id).name, lang, say).map((p) => ({ name: p.name, kind: p.kind, means: p.means, use: `${say(S.nightUse)} ${p.use}`, score: points(say, p.score), color: who(p.id).color || personColor(0), first: p.place === 1 })),
+        words: night.words.map((w) => ({ ...headword(w.term, lang), means: w.definition[lang] })),
+        wordsHeading: night.words.length === 1 ? say(S.learnedOne) : say(S.learned, { n: night.words.length }),
+        scan: say(S.picScan),
+        about: say(S.picAbout),
+        url: `https://changle.ca/g/${GAME_BY_ID.straightface.slug}?from=poster`,
+      })}
+    />
+  );
+}
+
+/** A button, and the sheet with the picture in it. `of`: what is on the picture; when that changes, it is another one. */
+export function DictionaryPicture({ of: on, label, title, page }: { of: string; label: string; title: string; page: () => Omit<NightPage, "lang" | "game" | "title" | "date" | "site" | "gel"> }) {
+  const say = useSay();
+  const { lang } = useStore();
   const [open, setOpen] = useState(false);
   const [made, setMade] = useState<{ of: string; file: File; src: string } | null>(null);
   const [failed, setFailed] = useState(false);
@@ -51,7 +73,7 @@ export function NightPicture({ night, who, board }: { night: NightData; who: (id
   useCalmSheet(open);
 
   // what is on it: in the other language, or with someone's new name, it is another picture
-  const of = [lang, ...board.map((r) => `${who(r.id).name} ${r.score}`)].join("|");
+  const of = `${lang}|${on}`;
   const ready = made?.of === of ? made : null;
   const draw = async () => {
     if (ready || drawing.current === of) return;
@@ -61,16 +83,11 @@ export function NightPicture({ night, who, board }: { night: NightData; who: (id
       const now = new Date();
       const { drawNight } = await import("./picture");
       const canvas = await drawNight({
+        ...page(),
+        title,
         lang,
         game: game.name[lang],
-        title: say(S.nightTitle),
         date: now.toLocaleDateString(lang === "zh" ? "zh-CN" : "en-CA", { year: "numeric", month: "long", day: "numeric" }),
-        people: pagesOf(night, board, (id) => who(id).name, lang, say).map((p) => ({ name: p.name, kind: p.kind, means: p.means, use: `${say(S.nightUse)} ${p.use}`, score: points(say, p.score), color: who(p.id).color || personColor(0), first: p.place === 1 })),
-        words: night.words.map((w) => ({ ...headword(w.term, lang), means: w.definition[lang] })),
-        wordsHeading: night.words.length === 1 ? say(S.learnedOne) : say(S.learned, { n: night.words.length }),
-        scan: say(S.picScan),
-        about: say(S.picAbout),
-        url: `https://changle.ca/g/${game.slug}?from=poster`,
         site: "changle.ca",
         gel: game.gel,
       });
@@ -109,14 +126,14 @@ export function NightPicture({ night, who, board }: { night: NightData; who: (id
   return (
     <>
       <button type="button" className="btn btn-quiet btn-lg" onClick={() => setOpen(true)}>
-        <ImageDown size={18} aria-hidden="true" /> {say(S.nightShare)}
+        <ImageDown size={18} aria-hidden="true" /> {label}
       </button>
       <Sheet
         open={open}
         onClose={() => setOpen(false)}
         lang={lang}
         gel={game.gel}
-        title={say(S.nightTitle)}
+        title={title}
         footer={
           ready && file && !inWeChat() ? (
             <div className="row sf-share-actions">

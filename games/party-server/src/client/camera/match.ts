@@ -23,16 +23,18 @@ export interface Frame {
   body: Body | null;
 }
 
-const doingOf = (b: Pick<RunBeat, "move">): Doing => (b.move ? { kind: "move", id: b.move.id } : { kind: "clap" });
+// (the beats before a part of a lesson: nobody has to do anything, so the coach counts as standing still)
+const doingOf = (b: Pick<RunBeat, "move" | "ready">): Doing => (b.ready ? { kind: "idle" } : b.move ? { kind: "move", id: b.move.id } : { kind: "clap" });
 const keyOf = (d: Doing) => (d.kind === "move" ? d.id : d.kind);
+const placeOf = (b: Pick<RunBeat, "move" | "count" | "ready" | "over">, frac = 0) => (b.ready ? 0 : b.move ? (b.over ?? 0) + b.count - 1 + frac : frac);
 
 const bodies = new Map<string, Body>();
 const weights = new Map<string, Float32Array>();
 
 /** The coach on a beat of the run: its body on the beat, and which parts its move is about. */
-export function targetOf(b: Pick<RunBeat, "move" | "count">): { body: Body; weight: Float32Array } {
+export function targetOf(b: Pick<RunBeat, "move" | "count" | "ready" | "over">): { body: Body; weight: Float32Array } {
   const doing = doingOf(b);
-  const p = b.move ? b.count - 1 : 0;
+  const p = placeOf(b);
   const k = `${keyOf(doing)}:${p}`;
   let body = bodies.get(k);
   if (!body) bodies.set(k, (body = coachBody(poseOf(doing, p, 0))));
@@ -52,7 +54,7 @@ function coachAt(run: readonly RunBeat[], t: number): Body | null {
   if (!spot) return null;
   const b = run[spot.i]!;
   const doing = doingOf(b);
-  const p = b.move ? b.count - 1 + spot.frac : spot.frac;
+  const p = placeOf(b, spot.frac);
   const k = `${keyOf(doing)}:${p.toFixed(2)}`;
   let body = bodies.get(k);
   if (!body) bodies.set(k, (body = coachBody(poseOf(doing, p, 0))));
