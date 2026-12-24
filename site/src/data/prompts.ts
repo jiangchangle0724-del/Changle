@@ -1,6 +1,8 @@
 import type { T } from "../i18n";
 
 export type Mode = "never" | "likely";
+/** ...and 谁干的, the third way to play, which reads out what the table hands in (shared/whodid.ts) and has no list of its own. */
+export type Way = Mode | "who";
 
 /**
  * 分类. A game deals from the categories the table picks; 辣 is the adult one (dating, flirting,

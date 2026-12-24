@@ -3458,6 +3458,79 @@ test("superlatives: secret votes, the envelope, the award, the photograph", ownD
   ok(v.ballot === 4, "a title the host wrote is a new ballot");
 }));
 
+test("superlatives: 来真的, whoever wins a 特辣 title proves it and the others drink, or doesn't and has two", ownDice(() => {
+  const nothing = (o: Output) => !o.changed && !o.light && !o.persist && o.events.length === 0;
+  const t = setup(4);
+  const see = (pid = "p1") => t.view<V<"superlatives">>(pid);
+  const last = () => t.pens()[t.pens().length - 1];
+  /** everyone votes for p2 (p2 for p3), and the host opens it */
+  const award = () => {
+    for (const pid of ["p0", "p1", "p2", "p3"]) t.g(pid, "vote", { target: pid === "p2" ? "p3" : "p2", ballot: see().ballot });
+    t.g("p0", "open");
+  };
+  t.act("p0", { a: "start", game: "superlatives" });
+  t.g("p0", "config", { packs: ["extreme"], total: 8 });
+  t.g("p0", "start");
+  ok(see().phase === "vote" && !see().real, "nothing is asked before there is a winner");
+  award();
+  ok(see().phase === "reveal" && see().winners.join() === "p2" && see().real === "asked", "the winner is asked");
+  ok(nothing(t.g("p1", "real", { yes: true })) && nothing(t.g("p2", "real", { yes: "sure" })), "it is theirs to say, yes or no");
+  t.advance(10_000);
+  ok(see().real === "asked" && !t.pens().length, "and there is time to think: no sip falls on them after nine seconds");
+  t.g("p0", "next");
+  ok(see().phase === "reveal", "the host can't go on over it");
+  // they are at it, and they do it
+  t.g("p2", "real", { yes: true });
+  ok(see().real === "on" && see("p3").real === "on" && !t.pens().length, "they are at it, on every phone");
+  t.g("p0", "real", { yes: true });
+  ok(see().real === "done" && t.pens().length === 1 && last().kind === "sip" && [...last().who].sort().join() === "p0,p1,p3", "done: everybody else drinks");
+  ok(nothing(t.g("p2", "real", { yes: false })), "and it is settled once");
+  t.g("p0", "next");
+  ok(see().phase === "vote" && see().round === 2 && !see().real, "on to the next");
+  // too shy
+  award();
+  t.g("p2", "real", { yes: false });
+  ok(see().real === "no" && t.pens().length === 2 && last().kind === "two" && last().who.join() === "p2", "too shy: two sips");
+  t.g("p0", "next");
+  // tried, and the table wasn't convinced
+  award();
+  t.g("p0", "real", { yes: true });
+  t.g("p0", "real", { yes: false });
+  ok(last().kind === "two" && last().who.join() === "p2" && t.pens().length === 3, "it didn't count: two sips as well (the host can say either for them)");
+  t.g("p0", "next");
+  // nobody says a word
+  award();
+  t.advance(45_100);
+  ok(see().real === "no" && last().kind === "two" && t.pens().length === 4, "45 seconds of silence are a no");
+  t.g("p0", "next");
+  award();
+  t.g("p2", "real", { yes: true });
+  t.advance(120_100);
+  ok(see().real === "done" && last().kind === "sip" && last().who.length === 3 && t.pens().length === 5, "two minutes at it with nobody saying otherwise are a yes");
+  t.g("p0", "next");
+  // a title the table wrote itself asks nothing, nor does one from any other pack
+  t.g("p0", "custom", { text: "今晚最会点歌" });
+  award();
+  ok(!see().real, "nobody has to prove what the table wrote");
+  t.advance(9100);
+  ok(last().kind === "sip" && last().who.join() === "p2", "a sip, as ever");
+  t.g("p0", "config", { packs: ["spicy"] });
+  t.g("p0", "next");
+  award();
+  ok(!see().real, "辣 is only a title");
+  t.g("p0", "toast");
+  t.g("p0", "config", { packs: ["extreme"] });
+  t.g("p0", "next");
+  // the one who was to do it goes home
+  award();
+  t.g("p2", "real", { yes: true });
+  const before = t.pens().length;
+  t.act("p2", { a: "leave" });
+  ok(!see().real && !t.pens().slice(before).some((p) => p.who.length && !p.who.includes("p2")), "gone home in the middle of it: nobody drinks for that");
+  t.g("p0", "next");
+  ok(see().phase === "ceremony" && see().proved?.p2 === 2 && !see().proved?.p1, "the photograph knows who proved it, and how often");
+}));
+
 test("superlatives: the presenter leaves, or their phone is off: someone else has the envelope", ownDice(() => {
   const t = setup(4);
   const see = (pid: string) => t.view<V<"superlatives">>(pid);

@@ -117,6 +117,8 @@ export function applyChange(l: Ledger, c: Change): Ledger | null {
       const lines = e.items ? keptLines(e.items) : undefined;
       if (l.entries.length >= MAX_ENTRIES || find(e.id) || !isTurn(e.rot) || !isTime(e.at) || problem({ ...e, items: lines }, roster) || !soundExtras(e) || (e.date !== undefined && !isDay(e.date))) return null;
       if (lines && linesIn(l) + lines.length > MAX_LINES) return null;
+      // (a ledger brings nothing over from itself)
+      if (e.carried?.from === l.id) return null;
       const kept: Expense = { kind: "expense", id: e.id, at: e.at, payer: e.payer, amount: e.amount, note: tidy(e.note, NOTE_MAX), split: e.split, rot: e.rot };
       if (e.paidIn) kept.paidIn = { currency: e.paidIn.currency, amount: e.paidIn.amount, rate: e.paidIn.rate };
       if (e.files?.length) kept.files = [...e.files];
@@ -133,6 +135,8 @@ export function applyChange(l: Ledger, c: Change): Ledger | null {
       // (several who paid: problem() has seen that they come to it)
       if (e.payers) kept.payers = { ...e.payers };
       if (lines) kept.items = lines;
+      // (brought from another ledger)
+      if (e.carried) kept.carried = { from: e.carried.from, name: tidy(e.carried.name, LEDGER_NAME_MAX) };
       return { ...l, entries: [...l.entries, kept] };
     }
     case "edit": {
@@ -152,8 +156,8 @@ export function applyChange(l: Ledger, c: Change): Ledger | null {
     }
     case "transfer": {
       const t = c.transfer;
-      if (l.entries.length >= MAX_ENTRIES || !isTime(t.at)) return null;
-      return moved(addTransfer(l, { id: t.id, at: t.at, from: t.from, to: t.to, amount: t.amount }));
+      if (l.entries.length >= MAX_ENTRIES || !isTime(t.at) || t.moved?.to === l.id) return null;
+      return moved(addTransfer(l, { id: t.id, at: t.at, from: t.from, to: t.to, amount: t.amount, ...(t.moved ? { moved: { to: t.moved.to, name: tidy(t.moved.name, LEDGER_NAME_MAX), as: t.moved.as } } : {}) }));
     }
     case "member":
       return moved(addMember(l, { id: c.member.id, name: c.member.name }));
@@ -397,6 +401,12 @@ function asExpense(x: unknown): Omit<Expense, "gone"> | null {
     if (!items) return null;
     expense = { ...expense, items };
   }
+  // (from another ledger: which, and its name. Anything else isn't a change: it would count as spent here)
+  if (x.carried !== undefined) {
+    const c = x.carried;
+    if (!isRecord(c) || !isId(c.from) || !isText(c.name)) return null;
+    expense = { ...expense, carried: { from: c.from, name: c.name } };
+  }
   return expense;
 }
 
@@ -416,7 +426,12 @@ function asChange(x: Record<string, unknown>): Change | null {
       return isId(x.entry) ? { do: "back", entry: x.entry } : null;
     case "transfer": {
       const t = x.transfer;
-      return isRecord(t) && isId(t.id) && isTime(t.at) && isId(t.from) && isId(t.to) && isTime(t.amount) ? { do: "transfer", transfer: { id: t.id, at: t.at, from: t.from, to: t.to, amount: t.amount } } : null;
+      if (!isRecord(t) || !isId(t.id) || !isTime(t.at) || !isId(t.from) || !isId(t.to) || !isTime(t.amount)) return null;
+      const paid = { id: t.id, at: t.at, from: t.from, to: t.to, amount: t.amount };
+      if (t.moved === undefined) return { do: "transfer", transfer: paid };
+      // (to another ledger: which, its name, and the entry it is part of there. Anything else isn't a change: it would count as paid)
+      const m = t.moved;
+      return isRecord(m) && isId(m.to) && isText(m.name) && isId(m.as) ? { do: "transfer", transfer: { ...paid, moved: { to: m.to, name: m.name, as: m.as } } } : null;
     }
     case "member": {
       const m = x.member;

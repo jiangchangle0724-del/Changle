@@ -122,7 +122,7 @@ describe('给人看的话', () => {
       for (const w of [kindName(k), kindHow(k), ...kindRules(k, false), ...kindRules(k, true)]) for (const t of [w.zh, w.en]) expect(t.length, k).toBeGreaterThan(0);
       expect(kindRules(k, true)[0]!.zh).toContain('×2');
     }
-    for (const id of [...STATS, 'steady', 'near', 'soup', 'won', 'crew', 'late'] as const) for (const w of [awardName({ id, n: 1 }), awardNote({ id, n: 1 })]) for (const t of [w.zh, w.en]) expect(t.length, id).toBeGreaterThan(0);
+    for (const id of [...STATS, 'steady', 'near', 'soup', 'won', 'crew', 'late', 'left'] as const) for (const w of [awardName({ id, n: 1 }), awardNote({ id, n: 1 })]) for (const t of [w.zh, w.en]) expect(t.length, id).toBeGreaterThan(0);
     expect(roundTitle(five, 1)).toEqual({ zh: '第 2 局 · 坐不住', en: 'Round 2 · Last one hanging' });
     expect(roundTitle(five, 4).zh).toBe('压轴局 · 比谁先');
   });
@@ -209,6 +209,21 @@ describe('账', () => {
     expect(got.b).toEqual({ id: 'falls', n: 9 });
     expect(got.c).toEqual({ id: 'drops', n: 3 });
     expect(got.d, '抓得最多的是冠军，不能说成他').toEqual({ id: 'late', n: 0 });
+  });
+  it('打到一半走了的人：不写五局都在，摔得少也不算最稳；赢过的照样写赢过', () => {
+    const p = new Party(five);
+    const all = ['a', 'b', 'c', 'd'];
+    p.seat(all.map(person));
+    p.tally('a', 'falls', 3);
+    p.tally('b', 'falls', 2);
+    p.tally('d', 'falls', 2);
+    p.score(all, [3, 2, 1, 4]);
+    for (let i = 1; i < 4; i++) p.score(all, [4, 3, 1, 2]);
+    // 最后一局 c、d 关了页面
+    p.seat([person('a'), person('b')]);
+    p.score(all, [8, 6, 2, 2]);
+    const got = Object.fromEntries(p.rows.map((r) => [r.key, r.award]));
+    expect(got).toEqual({ a: undefined, b: { id: 'steady', n: 2 }, c: { id: 'left', n: 0 }, d: { id: 'won', n: 1 } });
   });
   it('爬多高：同一把尺子，分多了只会往上；最多也不超过顶', () => {
     for (const n of [2, 3, 6]) {

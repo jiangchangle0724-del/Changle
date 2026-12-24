@@ -1,5 +1,5 @@
 import { GripVertical, Plus, Search, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { Sheet } from "../components/Sheet";
 import type { Lang } from "../i18n";
@@ -15,7 +15,7 @@ type Hold = { id: number; from: number; to: number; y0: number; y: number; dy: n
 const BRINK = 64;
 
 /** One more they could add. */
-export type More = { id: string; name: string; other: string; find: string; /** what it's listed under, once there are many */ group?: string };
+export type More = { id: string; name: string; other: string; /** what it's listed under, once there are many */ group?: string };
 
 /**
  * The sheet behind 城市 and 货币: the list in its own order, dragged by the grip on its left, taken
@@ -33,6 +33,7 @@ export function Arrange({
   onRemove,
   onAdd,
   onRename,
+  onFind,
   longest,
   words,
   full,
@@ -49,9 +50,11 @@ export function Arrange({
   onAdd: (id: string) => void;
   /** a new name, or "" for the usual one */
   onRename?: (id: string, name: string) => void;
+  /** what those words find, the best first: of the ones to add and of the ones that are in the list already */
+  onFind?: (words: string) => readonly string[];
   /** the longest name a row can be given */
   longest?: number;
-  words: { hint: string; add: string; find: string; none: string; full: string };
+  words: { hint: string; add: string; full: string; /** with `onFind`: what can be looked for, nothing found, and only one that's in the list already */ find?: string; none?: string; here?: (name: string) => string };
   /** the list takes no more */
   full: boolean;
   /** under everything */
@@ -59,13 +62,14 @@ export function Arrange({
 }) {
   const zh = lang === "zh";
   const [find, setFind] = useState("");
+  /** the field has been tapped, or has words in it */
+  const [looking, setLooking] = useState(false);
   useEffect(() => {
-    if (!open) setFind("");
+    if (!open) (setFind(""), setLooking(false));
   }, [open]);
-  const shown = useMemo(() => {
-    const q = find.trim().toLowerCase();
-    return q ? more.filter((m) => m.find.toLowerCase().includes(q)) : more;
-  }, [find, more]);
+  const found = useMemo(() => (onFind && find.trim() ? onFind(find) : null), [find]);
+  const shown = useMemo(() => (found ? found.flatMap((id) => more.filter((m) => m.id === id)) : more), [found, more]);
+  const already = kept.find((k) => k.id === found?.[0])?.name;
   // under their headings, by name alone; what a search finds is one short list, in both languages
   const groups = useMemo(() => {
     const by = new Map<string, More[]>();
@@ -75,6 +79,33 @@ export function Arrange({
     }
     return [...by];
   }, [find, shown]);
+
+  // over a phone's keyboard the sheet has only a few rows left: the field goes to the top of it, and what's
+  // found stands under it (until 2026-12-24 it stood behind the keys)
+  const adding = useRef<HTMLHeadingElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+  /** This stands at the top of what can be seen of the sheet. */
+  const toTop = (el: Element | null | undefined, over = 0) => {
+    const body = el?.closest(".sheet-body");
+    if (el && body) body.scrollTop += el.getBoundingClientRect().top - body.getBoundingClientRect().top - over;
+  };
+  useLayoutEffect(() => {
+    if (!looking || !(find || matchMedia("(pointer: coarse)").matches)) return;
+    toTop(adding.current);
+    // (once the sheet has its new height)
+    const later = () => requestAnimationFrame(() => toTop(adding.current));
+    window.visualViewport?.addEventListener("resize", later);
+    return () => window.visualViewport?.removeEventListener("resize", later);
+  }, [looking, find]);
+  /** One that was looked for has been added: back to the list, where it stands last now. */
+  const added = useRef(false);
+  useLayoutEffect(() => {
+    if (!added.current) return;
+    added.current = false;
+    const row = list.current?.lastElementChild;
+    toTop(row, 8);
+    if (row) play(row as HTMLElement, [{ opacity: 0, transform: "scale(0.96)" }, { opacity: 1, transform: "none" }], { duration: 320, easing: EASE.settle });
+  }, [kept.length]);
 
   // dragging a row: it follows the finger, the others make room, and the new order is kept as it's let go
   const list = useRef<HTMLUListElement>(null);
@@ -216,44 +247,69 @@ export function Arrange({
       <p className="ui-visually-hidden" role="status">
         {said}
       </p>
-      <h3 className="arrange-more">{full ? words.full : words.add}</h3>
-      {!full && more.length > 14 && (
+      <h3 className="arrange-more" ref={adding}>{full ? words.full : words.add}</h3>
+      {!full && onFind && (
         <label className="arrange-find">
           <Search size={18} aria-hidden="true" />
-          <input type="search" value={find} placeholder={words.find} aria-label={words.find} enterKeyHint="search" onChange={(e) => setFind(e.target.value)} />
+          <input
+            ref={field}
+            type="search"
+            value={find}
+            placeholder={words.find}
+            aria-label={words.find}
+            enterKeyHint="search"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            onFocus={() => setLooking(true)}
+            // (after the tap that took the focus has landed: the list coming back moves what's under it)
+            onBlur={(e) => {
+              const { currentTarget } = e;
+              setTimeout(() => currentTarget.value || document.activeElement === currentTarget || setLooking(false), 200);
+            }}
+            onChange={(e) => setFind(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && e.currentTarget.blur()}
+          />
         </label>
       )}
-      {!full && !shown.length && <p className="arrange-none">{words.none}</p>}
-      {!full && groups.map(([group, some]) => (
-        <div className="arrange-adds" key={group} role={group ? "group" : undefined} aria-label={group || undefined}>
-          {group && (
-            <h4 className="arrange-area" aria-hidden="true">
-              {group}
-            </h4>
-          )}
-          {some.map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              className="day-chip"
-              // (the button goes as its city is added, and an iPhone ticks only while it's there)
-              onClick={() =>
-                afterTap(() => {
-                  onAdd(m.id);
-                  sfx.pop();
-                  haptic(8);
-                })
-              }
-            >
-              <Plus size={16} aria-hidden="true" />
-              {m.name}
-              {!group && <small lang={zh ? "en" : "zh-CN"}>{m.other}</small>}
-              <Tick />
-            </button>
-          ))}
-        </div>
-      ))}
-      {foot && <div className="arrange-foot">{foot}</div>}
+      <div className="arrange-found" data-looking={looking ? "" : undefined}>
+        {!full && !shown.length && <p className="arrange-none">{already ? words.here?.(already) : words.none}</p>}
+        {!full && groups.map(([group, some]) => (
+          <div className="arrange-adds" key={group} role={group ? "group" : undefined} aria-label={group || undefined}>
+            {group && (
+              <h4 className="arrange-area" aria-hidden="true">
+                {group}
+              </h4>
+            )}
+            {some.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                className="day-chip"
+                // (the button goes as its city is added, and an iPhone ticks only while it's there)
+                onClick={() =>
+                  afterTap(() => {
+                    onAdd(m.id);
+                    sfx.pop();
+                    haptic(8);
+                    if (!found) return;
+                    added.current = true;
+                    field.current?.blur();
+                    setFind("");
+                    setLooking(false);
+                  })
+                }
+              >
+                <Plus size={16} aria-hidden="true" />
+                {m.name}
+                {!group && <small lang={zh ? "en" : "zh-CN"}>{m.other}</small>}
+                <Tick />
+              </button>
+            ))}
+          </div>
+        ))}
+      </div>
+      {foot && !looking && <div className="arrange-foot">{foot}</div>}
     </Sheet>
   );
 }

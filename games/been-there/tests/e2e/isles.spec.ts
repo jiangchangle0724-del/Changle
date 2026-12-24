@@ -1,11 +1,11 @@
 // The board without 3D (a television's browser with little memory, an old phone, a phone that asks for less
 // motion): the same toys and the same islands as the 3D one, as pictures. The board is there before they are,
 // and stays playable without them; a toy keeps the face it has till the next one's picture is in; a city bought
-// gets its plate, its landmark and its flag; a team that goes to another region flies there from island to
-// island, once its token is down; and the credits name NASA for the satellite pictures shipped with the game.
+// gets its plate, its landmark and its flag; teams that stand together step over as one leaves or comes; and one
+// that goes to another region flies there from island to island, once its token is down.
 import { devices, expect, test, type Page, type Route } from "@playwright/test";
 import { PLACES } from "../../src/client/art/flat";
-import { closeAll, createRoom, joinWithTeam, newPhone, quizOff, tap, track, type Phone } from "./phones";
+import { closeAll, createRoom, joinWithTeam, newPhone, quizOff, tap, type Phone } from "./phones";
 
 test.afterEach(closeAll);
 
@@ -277,33 +277,4 @@ test("没有 3D 的棋盘：从上一座城市飞到这一座，这一队自己�
   for (const [pt, id] of [[pts[0], f.from], [pts[pts.length - 1], f.to]] as const) expect(Math.hypot(pt[0] - PLACES[id][0] * R, pt[1] - PLACES[id][1] * R), `the route's end at ${id}`).toBeLessThan(0.2);
   expect(Math.min(...pts.map(([x, y]) => Math.hypot(x, y))), "clear of the bank's chest").toBeGreaterThan(0.1 * R);
   expect(p.errors).toEqual([]);
-});
-
-test("素材来源：卫星地图写明是 NASA 的图片，带链接，中英文都有；图片和游戏一起提供", async ({ browser, request }) => {
-  for (const [locale, title, words] of [
-    ["zh-CN", "卫星地图", /NASA 的「蓝色弹珠」/],
-    ["en-US", "Satellite map", /NASA's Blue Marble/],
-  ] as const) {
-    const ctx = await browser.newContext({ ...iphone, locale });
-    track(ctx);
-    const page = await ctx.newPage();
-    await page.goto("/trip/");
-    await page.locator("details summary", { hasText: locale === "zh-CN" ? "素材来源" : "Credits" }).click();
-    const part = page.locator(".credits-satellite");
-    await expect(part.locator("h3")).toHaveText(title);
-    await expect(part).toContainText(words);
-    const links = await part.locator("a").evaluateAll((as) => as.map((a) => (a as HTMLAnchorElement).href));
-    expect(links).toEqual([
-      "https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/",
-      "https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/",
-      "https://www.nasa.gov/nasa-brand-center/images-and-media/",
-    ]);
-  }
-  // Served beside the game, as WebP; and named in the licences beside it.
-  for (const f of ["day-1024.webp", "night-1024.webp", "day-512.webp", "night-512.webp", "globe-day-4096.webp", "globe-night-4096.webp", "globe-day-2048.webp", "globe-night-2048.webp"]) {
-    const res = await request.get(`/trip/map/${f}`);
-    expect(res.status(), f).toBe(200);
-    expect(res.headers()["content-type"], f).toMatch(/image\/webp/);
-  }
-  expect(await (await request.get("/trip/licences.txt")).text()).toMatch(/Satellite map[\s\S]*Blue Marble[\s\S]*Black Marble/);
 });

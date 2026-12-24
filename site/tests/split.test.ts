@@ -27,6 +27,7 @@ import {
   problem,
   settle,
   settlement,
+  collectors,
   settleThrough,
   soundTransfer,
   spent,
@@ -376,6 +377,36 @@ eq(settle([1, 2, 3, -6, 5, 5, -10, 7, -3, -4]).length, 7, "ten people in three g
   pay(trip, { from: "p4", to: "p0", amount: 7750 });
   const after = settlement(trip);
   eq([said(trip), after.others.length], [["你 给 小王 31.00", "你 给 阿美 4.00"], 2], "小李 paid 小王 instead: what is still owed, still through 你, both payments listed");
+  // whom it makes sense to pay (Steve, 2026-12-24): those who are owed, the most first; and whoever has been collecting before them all
+  const fresh: Ledger = { ...trip, entries: trip.entries.slice(0, 3), hub: undefined };
+  eq(collectors(fresh), [{ id: "p0", has: 0 }, { id: "p1", has: 0 }, { id: "p2", has: 0 }], "小王 is owed the most, then 你, then 阿美; Jason and 小李 owe, and aren't asked to collect");
+  const begun: Ledger = { ...fresh, hub: "p1", entries: [...fresh.entries] };
+  pay(begun, settlement(begun).steps[2]);
+  eq([collectors(begun), balances(begun).p1], [[{ id: "p1", has: 1 }, { id: "p0", has: 0 }, { id: "p2", has: 0 }], -3500], "Jason has paid 你, who has more than is owed to them now: 你 still collects, and is first");
+  eq(collectors({ ...fresh, entries: [] }), [], "nobody owes anything: nobody to collect");
+  {
+    const r2 = rng(1224);
+    let sound = 0, no = "";
+    for (let seed = 1; seed <= 2000 && !no; seed++) {
+      let l: Ledger = { ...randomLedger(seed), hub: undefined };
+      const ids = l.members.map((m) => m.id);
+      const left = (id: string) => settlement({ ...l, hub: id }).steps.filter((x) => !x.paid).length;
+      for (let i = Math.floor(r2() * 3); i > 0; i--) {
+        const way = r2() < 0.5 ? collectors(l)[0]?.id : undefined;
+        const due = settlement({ ...l, hub: way }).steps.filter((x) => !x.paid);
+        if (due.length) l = { ...l, entries: [...l.entries, { kind: "transfer", id: `c${i}`, at: 1e9 - i, ...due[Math.floor(r2() * due.length)] }] };
+      }
+      const who = collectors(l);
+      const nets = balances(l);
+      const fewest = Math.min(...ids.filter((id) => left(id) > 0).map(left));
+      if (Object.values(nets).every((n) => n === 0) ? who.length : !who.length) no = `seed ${seed}: ${who.length} to collect`;
+      else if (who.some((c) => nets[c.id] <= 0 && !c.has)) no = `seed ${seed}: someone who isn't owed`;
+      else if (who.length && left(who[0].id) > fewest) no = `seed ${seed}: ${left(who[0].id)} transfers through the first, ${fewest} through somebody else`;
+      else if (!l.entries.some((e) => e.kind === "transfer") && who.length && nets[who[0].id] !== Math.max(...Object.values(nets))) no = `seed ${seed}: not the one owed the most`;
+      else sound++;
+    }
+    eq([no, sound], ["", 2000], "2,000 random ledgers, some of it paid: whoever comes first is owed (or has been collecting), and through nobody would it take fewer transfers");
+  }
   eq(said({ ...trip, entries: trip.entries.slice(0, 3), hub: "zz" }), ["Jason 给 小王 77.50", "小李 给 小王 31.00", "小李 给 你 42.50", "小李 给 阿美 4.00"], "someone not in the ledger: the fewest transfers, as before");
 }
 

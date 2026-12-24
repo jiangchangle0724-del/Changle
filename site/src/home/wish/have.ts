@@ -18,7 +18,7 @@ const ALSO: Partial<Record<GameId, string>> = {
   drama: "戏精|即兴表演|演短剧|improv",
   postit: "额头|便利贴|猜我是谁|我是谁|who am i|sticky note|post-it|post it",
   limbo: "林波|limbo",
-  prompts: "从来没有过",
+  prompts: "从来没有过|谁干的|who did it",
   euchre: "尤克牌|尤克里牌|euchre",
   freeze: "木头人",
   wheel: "大转盘|幸运转盘|spin the wheel",

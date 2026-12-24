@@ -39,9 +39,9 @@ export const STATS = ['falls', 'grabs', 'drops', 'envelopes', 'saves', 'hold'] a
 export type Stat = (typeof STATS)[number];
 /**
  * 名头：摔得最多、抓得最多、放手最多、红包最多、救人最多、抱元宝最久、摔得最少；都没轮上的，
- * 第二名离得近是就差一点、最后一名是离汤最近、赢过一局的写赢了几局，再不然是全勤、半路来的。
+ * 第二名离得近是就差一点、最后一名是离汤最近、赢过一局的写赢了几局，再不然是全勤、半路来的、先走的。
  */
-export type AwardId = Stat | 'steady' | 'near' | 'soup' | 'won' | 'crew' | 'late';
+export type AwardId = Stat | 'steady' | 'near' | 'soup' | 'won' | 'crew' | 'late' | 'left';
 export interface Award {
   id: AwardId;
   n: number;
@@ -311,7 +311,8 @@ export class Party {
     if (left.length) {
       // 少见的在前：摔得多、抓得多总有人是，留在后面兜底
       for (const [id, min] of [['drops', 2], ['saves', 2], ['hold', 4], ['envelopes', 5], ['falls', 3], ['grabs', 20]] as const) give(id, (r) => n(r, id), min, (r) => n(r, id));
-      give('steady', (r) => -n(r, 'falls'), 0, (r) => n(r, 'falls'));
+      // 没从头玩到尾的，摔得少不算稳
+      give('steady', (r) => (r.off || r.got.includes(null) ? -Infinity : -n(r, 'falls')), 0, (r) => n(r, 'falls'));
     }
     const list = standings(this);
     const top = list[0]?.total ?? 0;
@@ -319,7 +320,8 @@ export class Party {
       const r = s.row;
       if (r.award || champs.has(r.key)) continue;
       const wins = this.rounds.filter((k, i) => k.kind !== 'climb' && (r.got[i] ?? 0) > 1 && this.rows.every((o) => o === r || (o.got[i] ?? 0) < (r.got[i] ?? 0))).length;
-      if (r.got.some((g) => g === null)) r.award = { id: 'late', n: 0 };
+      if (r.off) r.award = wins ? { id: 'won', n: wins } : { id: 'left', n: 0 };
+      else if (r.got.includes(null)) r.award = { id: 'late', n: 0 };
       else if (s.place === 2 && top - s.total <= 3) r.award = { id: 'near', n: top - s.total };
       else if (s === list[list.length - 1]) r.award = { id: 'soup', n: 0 };
       else r.award = wins ? { id: 'won', n: wins } : { id: 'crew', n: 0 };

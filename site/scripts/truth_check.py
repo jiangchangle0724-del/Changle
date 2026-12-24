@@ -370,6 +370,35 @@ def hold_anywhere(browser):
             ctx.close()
 
 
+# a flick as a finger makes it, by the finger's own clock; the page is busy, and hears of the lift 160 ms late
+FLICK = """async (rested) => {
+  const r = document.querySelector('.td-table').getBoundingClientRect(), t0 = performance.now();
+  const [x, y] = [r.left + r.width / 2, r.top + r.height * 0.2];
+  const wait = (ms) => new Promise((f) => setTimeout(f, ms));
+  const send = (type, k, at) => {
+    const e = new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: x + 18 * k, clientY: y + 6 * k, buttons: type === 'pointerup' ? 0 : 1 });
+    Object.defineProperty(e, 'timeStamp', { value: at });
+    document.querySelector('.td-table').dispatchEvent(e);
+  };
+  send('pointerdown', 0, t0);
+  for (let k = 1; k <= 7; k++) { await wait(Math.max(0, t0 + k * 14 - performance.now())); send('pointermove', k, t0 + k * 14); }
+  await wait(160);
+  send('pointerup', 7, rested ? performance.now() : t0 + 106);
+}"""
+
+
+def heard_late(browser):
+    """A throw is a throw on a phone that's busy just then (it used to be none, and asked for more); a finger that rested before it let go didn't throw."""
+    for rested in (True, False):
+        ctx, pg = phone(browser, h=664)
+        open_single(pg)
+        pg.evaluate(FLICK, rested)
+        who = T.until(lambda: pg.locator(".td-picks").count() and pg.locator(".td-who-name").inner_text(), 3000 if rested else 12000)
+        ok(not who if rested else bool(who), f"a finger that rested, then let go: no throw {who or ''}" if rested else f"a flick the page hears of late is a throw all the same ({who})")
+        ok(not pg._errs, f"no page errors {pg._errs[:3]}")
+        ctx.close()
+
+
 def mid_spin(browser):
     """Somebody comes or goes while the bottle is turning: it is spun again, and picks nobody by mistake."""
     for how in ("leaves", "comes"):
@@ -1445,6 +1474,7 @@ if __name__ == "__main__":
         browser = p.chromium.launch()
         if "single" in ONLY:
             single(browser)
+            heard_late(browser)
         if "seats" in ONLY:
             seats(browser)
         if "screens" in ONLY:

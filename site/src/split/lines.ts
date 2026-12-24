@@ -6,7 +6,7 @@
  */
 import type { Lang } from "../i18n";
 import type { Sent } from "./changes";
-import { alongside, balances, claimed, expensesOf, sinceSquare, type Expense, type Ledger, type Settlement, type Member, type Transfer } from "./core";
+import { alongside, balances, claimed, expensesOf, paidBy as paidOf, portionsOf, sinceSquare, type Expense, type Ledger, type Settlement, type Member, type Transfer } from "./core";
 import type { Category } from "./categories";
 import type { Person } from "./people";
 import { summaryOf, type Most } from "./summary";
@@ -38,8 +38,21 @@ export function seated(l: Ledger, me: string | undefined): Member[] {
 export const CATEGORY_WORD: Record<Category, Word> = { food: "catFood", groceries: "catGroceries", transport: "catTransport", lodging: "catLodging", fun: "catFun", shopping: "catShopping", other: "catOther" };
 
 /** What an expense is called: its note; with none, the business its receipt named; with neither, the kind it was given. Null when nothing was said of it. */
-export const calledOf = (e: Pick<Expense, "note" | "merchant" | "category">, lang: Lang): string | null =>
-  e.note || e.merchant || (e.category && e.category !== "other" ? say(lang, CATEGORY_WORD[e.category]) : null);
+export const calledOf = (e: Pick<Expense, "note" | "merchant" | "category" | "carried">, lang: Lang): string | null =>
+  (e.carried ? say(lang, "carriedTitle", { name: e.carried.name }) : "") || e.note || e.merchant || (e.category && e.category !== "other" ? say(lang, CATEGORY_WORD[e.category]) : null);
+
+/** Where a transfer went, for one that wasn't paid but taken to another ledger (carry.ts), by its id. */
+export const movedOf = (l: Ledger, id: string | undefined): Transfer["moved"] => {
+  const e = id === undefined ? undefined : l.entries.find((x) => x.id === id);
+  return e?.kind === "transfer" ? e.moved : undefined;
+};
+
+/** What was brought from another ledger, as its row says it: who is owed, and who owes, or how many do. */
+export function carriedLine(e: Expense, l: Ledger, me: string | undefined, lang: Lang): string {
+  const owes = Object.entries(portionsOf(e, l)).filter(([, n]) => n > 0).map(([id]) => id);
+  const who = Object.keys(paidOf(e)).map((id) => (id === me ? say(lang, "youInList") : nameOf(l, id))).join(say(lang, "nameAnd"));
+  return owes.length === 1 ? say(lang, "carriedLineOne", { from: nameFor(l, owes[0], me, lang), who }) : say(lang, "carriedLine", { who, n: owes.length });
+}
 
 /** What each little world is called (worlds.ts). */
 export const WORLD_WORD: Record<World, Word> = { table: "worldTable", dinner: "worldDinner", snow: "worldSnow", home: "worldHome", road: "worldRoad", sea: "worldSea", city: "worldCity", party: "worldParty", camp: "worldCamp", fly: "worldFly", christmas: "worldChristmas", newyear: "worldNewyear", games: "worldGames", shop: "worldShop", sport: "worldSport", music: "worldMusic" };
@@ -98,10 +111,10 @@ export function summaryLines(l: Ledger, me: string | undefined, lang: Lang): { t
  * or received only when there is some). Someone with nothing at all has 还没有账.
  */
 export function personLine(p: Person, currency: string, lang: Lang): string {
-  if (!p.paid && !p.share && !p.sent && !p.received) return say(lang, "personNothing");
+  if (!p.paid && !p.share && !p.sent && !p.received && !p.carried) return say(lang, "personNothing");
   // (paid and shared count refunds the other way round, so either can be below nothing)
   const part = (w: Word, n: number) => `${say(lang, w)} ${signedMoney(n, currency, lang)}`;
-  return [part("personPaid", p.paid), part("personShare", p.share), ...(p.sent ? [part("personSent", p.sent)] : []), ...(p.received ? [part("personReceived", p.received)] : [])].join(" · ");
+  return [part("personPaid", p.paid), part("personShare", p.share), ...(p.sent ? [part("personSent", p.sent)] : []), ...(p.received ? [part("personReceived", p.received)] : []), ...(p.carried ? [part(p.carried > 0 ? "personBroughtGets" : "personBroughtOwes", Math.abs(p.carried))] : [])].join(" · ");
 }
 
 /** Where one member stands, in a word and a sum: 该收 $12.50, 该给 $12.50, or 两清 with none. */
@@ -201,9 +214,9 @@ export function aroundLine(l: Ledger, t: Transfer, me: string | undefined, lang:
  */
 export function planText(l: Ledger, plan: Settlement, lang: Lang): string {
   const lines = [say(lang, "planTitle", { name: l.name })];
-  const line = (s: { from: string; to: string; amount: number }, paid: boolean) => lines.push(say(lang, "planLine", { from: nameOf(l, s.from), to: nameOf(l, s.to), amount: money(s.amount, l.currency, lang) }) + (paid ? say(lang, "planPaid") : ""));
-  for (const s of plan.steps) line(s, !!s.paid);
-  for (const t of alongside(l, plan)) line(t, true);
+  const line = (s: { from: string; to: string; amount: number }, paid: string | undefined) => lines.push(say(lang, "planLine", { from: nameOf(l, s.from), to: nameOf(l, s.to), amount: money(s.amount, l.currency, lang) }) + (paid ? say(lang, movedOf(l, paid) ? "planMoved" : "planPaid") : ""));
+  for (const s of plan.steps) line(s, s.paid);
+  for (const t of alongside(l, plan)) line(t, t.id);
   if (plan.clear) lines.push(say(lang, "planSquare"));
   // (how the people still to be paid take money, a line each, when they have said: so the group has it where the transfers are)
   const owed = [...new Set(plan.steps.filter((s) => !s.paid).map((s) => s.to))];

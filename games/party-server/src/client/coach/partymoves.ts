@@ -7,6 +7,7 @@
 // Sides are the players': R is their right, the screen's right (+x); the coach is their mirror.
 import { CLAP, P, TAU, UP, both, countAt as at, ease, elbows, feet, fingers, footOf, hand, palms, type MoveAnim } from "./kit";
 import { BASE, keys, type Ease, type Part, type Pose, type V3 } from "./pose";
+import { onFeet } from "./songfeet";
 
 const S: Record<string, MoveAnim> = {};
 /** a hand on the hip */
@@ -908,6 +909,7 @@ S["gj-sing"] = {
     [2, P(HEAD_HANDS, knee(1)), "hit"],
     [3, P(WIDE, feet(0.15)), "hit"],
     [4, P(BESIDE(0.21, 0.06), feet(0.13)), "hit"],
+    [5.2, P(BESIDE(0.21, 0.06), feet(0.13))],
     [6, P(HEAD_HANDS, knee(-1)), "hit"],
     [7, P(WIDE, feet(0.15)), "hit"],
   ]),
@@ -960,4 +962,4 @@ S["gj-bloom"] = {
   ]),
 };
 
-export const PARTY_ANIMS: Record<string, MoveAnim> = S;
+export const PARTY_ANIMS: Record<string, MoveAnim> = onFeet(S);
