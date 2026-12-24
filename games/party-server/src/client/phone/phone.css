@@ -2371,6 +2371,7 @@ html.is-solo {
   margin-top: -26px;
   padding: 0 var(--gutter);
   text-align: center;
+  text-wrap: balance;
 }
 .start-ways h1 {
   font-family: var(--font-display);
