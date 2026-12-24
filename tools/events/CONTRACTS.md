@@ -200,19 +200,24 @@ Never edit a migration that has gone out; add the next number and list it in `sr
 Each `fetch_log` row says how its step got its answer: `via` is `fetch` or `handoff` (below), and
 `note` why, in a few words.
 Eventbrite (0006 and 0011, `eventbrite_follows`): an organizer is followed through one of its
-events (`src/follows.ts`: a seed there, or an event let in from a submission): part 0 of the
-morning's "eventbrite" step asks Eventbrite (`/v3/events/{id}/`) where up to 10 not yet asked about
-are (the oldest first; more wait for the next morning; the seeds include, from 3 December, the
-career organizers': Career Fair Canada, WorkBC centres, Options Community Services, Unify) (`venue_id`; '' for one online; 404: set aside; 401 or 403, the token refused: the step's error,
-so the daily check sees it), then each part reads one venue's public events
-(`/v3/venues/{id}/events/`), keeping what's at a place in Greater Vancouver and for those who come
-(not "Employer Registration", "Exhibitor and Sponsor Registration", an employer's ticket). (Not `/v3/organizations/{id}/events/`: Eventbrite gives that only to
-the organization's own members, HTTP 403, 29 November 2026.) A step's error for a page refused is
-`HTTP {status}: ` and the start of what the site said (160 characters, no key or token in it). A source with
-`keys` has exactly as many parts as keys; none: nothing asked, done for the day (the log's note is
-the source's `noKeys`). A part of such a source that fails (a venue's page refused, a
-Meetup group renamed or gone) is logged and the next one is still read (`nextKey`, `src/run.ts`);
-the source is then not done for the day, so publish keeps what it listed before.
+events (`src/follows.ts`: a seed there, or an event let in from a submission) or by its own number
+(`EVENTBRITE_ORGANIZERS`). Part 0 of the morning's "eventbrite" step, and every hour until none is
+left (`useFollows`, `src/arrival.ts`, up to 3 rounds), asks Eventbrite (`/v3/events/{id}/`) whose up to
+30 events not yet asked about are (the oldest first; `organizer_id`, 0018; '' when it doesn't say;
+404: set aside; 401 or 403, the token refused: the step's error, so the daily check sees it). Then
+each part reads four organizers' own lists of public events, the soonest first
+(`/v3/organizers/{id}/events/`, page after page while they're in the window), keeping what's at a place
+in Greater Vancouver and for those who come: not "Employer Registration" or an exhibitor's ticket, not a
+drinks pass for a night listed as itself, not a fetish night. (Until 23 December it read the events at
+the places those organizers used, `/v3/venues/{id}/events/`: an organizer's next event often makes a
+place of its own, and 12 of the 16 listed nothing. Not `/v3/organizations/{id}/events/`: Eventbrite
+gives that only to the organization's own members, HTTP 403, 29 November 2026.) A step's error for a
+page refused is `HTTP {status}: ` and the start of what the site said (160 characters, no key or token
+in it). A source with `keys` has exactly as many parts as they fill, `perStep` a part; none: nothing
+asked, done for the day (the log's note is the source's `noKeys`). A list that's gone or turned private
+while the others answer has no events any more, and the note names it; one that fails is the part's
+error, once the others are in, and the next part is still read (`nextKey`, `src/run.ts`); the source is
+then not done for the day, so publish keeps what it listed before.
 The venues on The Events Calendar (`tribeVenue` in `src/sources.ts`, `src/parsers/tribe.ts`): the REST
 API's fortnight by date, 50 a page; times from `start_date`, the site's wall time (its `utc_*` use the
 rules of before March 2026); a venue that is one building (Roundhouse, Evergreen) gives an event that
@@ -311,18 +316,23 @@ the list as stored; the page, an event's page and the phone's file read these, n
 events reading the list and wording it was half of a page's CPU), `events:pics` (the pictures `/go/pic`
 may make smaller, by name), `raw:<runId>:<source>:<part>` (the raw answer of every step, kept 7 days:
 rerun a parser without fetching again; a month of them would fill the free plan's 1 GB), `handoff:<date>:<source>:<part>`
-(a library's page handed over for that day's run, kept 2 days).
+(a part of a library's feed handed over for that day's run, kept 2 days).
 
 ## The libraries' hand-over
 
 Vancouver's and Richmond's libraries (BiblioCommons) answer the Worker 403 since 2 November, and
-200 to the same request from anywhere else; such a source has `handoff: true` (`src/sources.ts`).
-At 05:50 Vancouver time a GitHub job (`.github/workflows/events-libraries.yml`, `scripts/libraries.ts`)
-reads their pages with the run's own requests (`requestOf`, `nextPart`: the same URLs, headers and
-paging; it asks again after a 5xx) and posts each page to `POST /go/api/handoff`. A step of such a
-source reads today's page from KV and parses it like a fetched one; only for a page nothing came for
-does it fetch, and its `note` says so. One page a request, as one page is one step: the free plan's
-10 ms. The code for both ends is `src/handoff.ts`.
+200 to the same request from anywhere else; such a source has a `handoff` (`src/sources.ts`). Since
+23 December 2026 what's read is each library's own events feed (`/events/rss/all`, RSS with
+BiblioCommons' event fields, `src/parsers/bibliocommons.ts`): its terms let a program read its feeds
+and nothing else. At 05:50 Vancouver time a GitHub job (`.github/workflows/events-libraries.yml`,
+`scripts/libraries.ts`) asks for the feed with the run's own request (`requestOf`; again after a 5xx),
+once, and stops reading where the runs' two weeks end (the source's `enough`: the feed is half a year,
+3 to 4 MB, the soonest first). `handoff` cuts it into parts of 50 events, each a feed of its own that
+says at its end whether there's another after it, and each is posted to `POST /go/api/handoff`. A step
+of such a source reads today's part from KV and parses it like a fetched one; only for a part nothing
+came for does it fetch, and its `note` says so. One part a request, as one part is one step: the free
+plan's 10 ms. The code for both ends is `src/handoff.ts`. (The feed has no event that began before the
+day it's read: an exhibition already on isn't in it.)
 
 Since 3 December the job is also set for 18:00 the evening before (GitHub started its scheduled jobs
 8 to 10 hours late every day from 25 November to 2 December: the 05:50 one came in the afternoon, and
@@ -504,7 +514,7 @@ address that names no place ("-", "???", "TBA", "N/A") is published as none (`pl
   English). Not linked from anywhere, `noindex`: for checking the run, with what the page leaves out
   (areas to check, uncategorised events, every source's count).
 - `POST /go/api/handoff?source=vpl&date=YYYY-MM-DD&part=N`, `Authorization: Bearer <GitHub's OIDC token>`
-  (or `<EVENTS_HANDOFF_KEY>`, when the Worker has one), the page as the body: the GitHub job only.
+  (or `<EVENTS_HANDOFF_KEY>`, when the Worker has one), the part as the body: the GitHub job only.
   The job uses the Worker's own address (`https://changle-events.jiangchangle0724.workers.dev`):
   changle.ca's bot protection challenges GitHub's machines. On that address every other path but
   `GET /go/api/status` is 404.
@@ -644,5 +654,5 @@ respected, at most one request a second to a site, never Facebook, Instagram, We
 - `npm run dev`: the Worker locally; then `curl "http://127.0.0.1:8787/__scheduled?cron=*/5+13,14+*+*+*"`
   runs a morning run at once, and `/go/api/status` shows its fetch log.
 - `npm run types` after changing `wrangler.jsonc`.
-- `npm run libraries -- --dry-run`: read the libraries' pages as the GitHub job does, and print the
+- `npm run libraries -- --dry-run`: read the libraries' feeds as the GitHub job does, and print the
   counts; nothing is sent. (Behind a proxy, Node's fetch needs `NODE_USE_ENV_PROXY=1`.)

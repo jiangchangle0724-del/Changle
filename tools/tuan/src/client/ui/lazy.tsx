@@ -7,7 +7,9 @@
 // with the page's answer). Else its shape shows while it comes.
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { script, type PageScript, type PageScripts } from "../came";
+import { USUAL_PAGES } from "../../engine/routes";
+import { script, type AppPage, type PageScripts } from "../came";
+import { hasPages } from "../has";
 import { t } from "../i18n";
 import { Ghosts, TopBar } from "./common";
 
@@ -26,8 +28,8 @@ const RARE: readonly string[] = ["book", "line", "custom", "table"];
 const own = document.querySelector<HTMLElement>('link[rel="stylesheet"][data-for]')?.dataset.for;
 const asked: Partial<Record<Sheet, Promise<void>>> = {};
 const worn = new Set<Sheet>();
-const dressed = (name: PageScript): boolean => own === undefined || own === name || worn.has("other") || (!RARE.includes(name) && (own === "" || worn.has("usual")));
-function wear(name: PageScript | "usual"): Promise<void> {
+const dressed = (name: AppPage): boolean => own === undefined || own === name || worn.has("other") || (!RARE.includes(name) && (own === "" || worn.has("usual")));
+function wear(name: AppPage | "usual"): Promise<void> {
   const sheet: Sheet = RARE.includes(name) || asked.other || RARE.includes(own ?? "") ? "other" : "usual";
   return (asked[sheet] ??= new Promise<void>((done, fail) => {
     const link = document.createElement("link");
@@ -47,7 +49,7 @@ function wear(name: PageScript | "usual"): Promise<void> {
   }));
 }
 
-function apart<K extends PageScript>(name: K, load: () => Promise<unknown>): { pages: Pages<PageScripts[K]>; Lazy: (props: { render: (pages: PageScripts[K]) => ComponentChildren }) => ComponentChildren } {
+function apart<K extends AppPage>(name: K, load: () => Promise<unknown>): { pages: Pages<PageScripts[K]>; Lazy: (props: { render: (pages: PageScripts[K]) => ComponentChildren }) => ComponentChildren } {
   type T = PageScripts[K];
   let coming: Promise<T> | null = null;
   const ready = (): T | null => (dressed(name) ? script(name) : null);
@@ -106,17 +108,24 @@ export const { pages: linePages, Lazy: LazyLine } = apart("line", () => import("
 export const { pages: customPages, Lazy: LazyCustom } = apart("custom", () => import("./Custom"));
 export const { pages: tablePages, Lazy: LazyTable } = apart("table", () => import("./TableTop"));
 
-const PAGES: { [K in PageScript]: Pages<PageScripts[K]> } = { home: homePages, shop: shopPages, offer: offerPages, order: orderPages, me: mePages, privacy: privacyPages, book: bookPages, line: linePages, custom: customPages, table: tablePages };
-export const pagesOf = (name: PageScript): Pages<unknown> => PAGES[name];
+const PAGES: { [K in AppPage]: Pages<PageScripts[K]> } = { home: homePages, shop: shopPages, offer: offerPages, order: orderPages, me: mePages, privacy: privacyPages, book: bookPages, line: linePages, custom: customPages, table: tablePages };
+export const pagesOf = (name: AppPage): Pages<unknown> => PAGES[name];
 
-/** The usual pages' scripts, one after another once the phone has nothing else to do; not where it's asked to save data. */
-export function restOfPages(): void {
+/** Which pages' scripts and styles are here, said to the server (src/engine/has.ts): it has those hold their first frame. The usual ones need the styles they share. */
+function tell(): void {
+  const usual = own === "" || worn.has("usual") || worn.has("other");
+  hasPages((Object.keys(PAGES) as AppPage[]).filter((name) => PAGES[name].ready() && (usual || !USUAL_PAGES.includes(name))));
+}
+
+/** The usual pages' scripts, one after another once the phone has nothing else to do; not where it's asked to save data. `then`: once they're all here. */
+export function restOfPages(then: () => void = () => {}): void {
   const { connection } = navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } };
   if (connection?.saveData || connection?.effectiveType?.includes("2g")) return;
   const rest: (() => Promise<unknown>)[] = [...(own ? [() => wear("usual")] : []), offerPages, shopPages, homePages, orderPages, mePages];
   const next = () => {
     const one = rest.shift();
-    if (one) idle(() => void one().then(next, () => undefined));
+    tell();
+    idle(one ? () => void one().then(next, () => undefined) : then);
   };
   // (iPhone Safari has no requestIdleCallback)
   const idle = (run: () => void) => void (typeof requestIdleCallback === "function" ? requestIdleCallback(run, { timeout: 3_000 }) : setTimeout(run, 400));

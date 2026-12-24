@@ -4,7 +4,7 @@
 //   assets/app-<hash>.js        each shell's own startup (main.tsx or my.tsx)
 //   assets/Home-<hash>.js…      a buyer's pages, each a script of its own (src/client/ui/lazy.tsx): index.html names them
 //                               all, marked with the page they're for, and the Worker leaves in the one that's opened
-//   assets/my-<hash>.js         merchant home (ui/Today.tsx), loaded only at /tuan/my…
+//   assets/my-<hash>.js         merchant home (ui/Today.tsx); every page of the merchant's comes with its own script too
 //   assets/chunk-<hash>.js      what the two share (Preact, the words and parts both use)
 //   assets/app-<hash>.css       the styles (fonts, changle.ca's tokens, this tool's own), all of them, for the merchant's
 //                               pages; for a buyer's, the same rules in the same order without what a page can't use
@@ -59,27 +59,33 @@ await writeFile("dist/client/_headers", "/tuan/assets/*\n  Cache-Control: public
 
 const css = async () => (await Promise.all(["src/client/fonts/fonts.css", "src/client/tokens.css", "src/client/styles.css"].map((file) => readFile(file, "utf8")))).join("\n");
 
-/** `preload`: the scripts the page's own script imports, fetched alongside it rather than after it. `parts`: a buyer's pages, each with its script, what that imports and its styles. */
-async function page(js, cssName, preload = [], file = "index.html", asyncModule, parts = []) {
+/**
+ * `preload`: the scripts the app's own script imports, fetched alongside it rather than after it. `parts`: the pages,
+ * each with its script, what that imports and, a buyer's, its styles. `side`: whose app it is (its build's name starts
+ * with it: src/engine/has.ts). `always`: scripts every page of it runs first.
+ *
+ * They run in this order, the app's own last: by then the page's is here, and it's drawn with the first frame. One that
+ * doesn't come leaves the app to run all the same, and to say so when it asks for it. (A script, not a modulepreload:
+ * WebKit can reuse one of those across reloads, even a failure.)
+ */
+const buildOf = (js, side) => side + (/-([A-Z0-9]{8})\.js$/.exec(js)?.[1] ?? "");
+async function page(js, cssName, { preload = [], file = "index.html", parts = [], always = [], side = "b", other = "" } = {}) {
   const html = await readFile("src/client/index.html", "utf8");
-  // WebKit can reuse a modulepreload result across reloads, even a failure.
-  // Start the home in parallel as a module instead. The bootstrap's import()
-  // shares it in this document and can still show the retry UI if it fails.
-  const links = preload.map((name) => name === asyncModule
-    ? `    <script type="module" async src="/tuan/assets/${name}"></script>\n`
-    : `    <link rel="modulepreload" href="/tuan/assets/${name}" />\n`).join("");
+  const links = preload.map((name) => `    <link rel="modulepreload" href="/tuan/assets/${name}" />\n`).join("");
   // (marked with the page each is for: the Worker takes the others out, src/server/worker.ts shell)
   const heads = parts.flatMap((part) => part.imports.map((name) => `    <link rel="modulepreload" data-for="${part.name}" href="/tuan/assets/${name}" />\n`)).join("");
-  const scripts = parts.map((part) => `    <script type="module" data-for="${part.name}" src="/tuan/assets/${part.script}"></script>\n`).join("");
-  const styles = [...parts.map((part) => `    <link rel="stylesheet" data-for="${part.name}" href="/tuan/assets/${part.styles}" />\n`), `    <link rel="stylesheet"${parts.length ? ' data-for=""' : ""} href="/tuan/assets/${cssName}" />\n`].join("");
-  const names = parts.length ? `    <meta name="usual-styles" content="/tuan/assets/${cssName}" />\n    <meta name="other-styles" content="/tuan/assets/${parts.other}" />\n` : "";
-  await writeFile(`${out}/${file}`, html.replace("__JS__", js).replace("__STYLES__", names + styles).replace("__PRELOAD__", links + heads).replace("__PAGES__", scripts));
+  const scripts = [...always.map((name) => `    <script type="module" src="/tuan/assets/${name}"></script>\n`), ...parts.map((part) => `    <script type="module" data-for="${part.name}" src="/tuan/assets/${part.script}"></script>\n`)].join("");
+  const own = parts.filter((part) => part.styles);
+  const styles = [...own.map((part) => `    <link rel="stylesheet" data-for="${part.name}" href="/tuan/assets/${part.styles}" />\n`), `    <link rel="stylesheet"${own.length ? ' data-for=""' : ""} href="/tuan/assets/${cssName}" />\n`].join("");
+  const names = own.length ? `    <meta name="usual-styles" content="/tuan/assets/${cssName}" />\n    <meta name="other-styles" content="/tuan/assets/${parts.other}" />\n` : "";
+  const build = buildOf(js, side);
+  await writeFile(`${out}/${file}`, html.replace("__BUILD__", build.length > 1 ? build : "").replace("__OTHER__", other).replace("__JS__", js).replace("__STYLES__", names + styles).replace("__PRELOAD__", links + heads).replace("__PAGES__", scripts));
 }
 
 /** The merchant's pages: none may be in what a buyer downloads. */
-const SIDE = ["Growth", "Weekly", "Report", "Payments", "Customers", "CustomerNote", "ShopEdit", "MyOffer", "Board", "BoardLine", "BoardParts", "BoardWants", "BookSetup", "TableSetup", "Screen", "CustomDesk", "CustomSetup", "Words", "MyOrders", "MyGoods", "MyShopTab", "SiteTab", "Owner", "Review", "Talk", "Rail", "Mirror", "Unsaved"].map(name => `src/client/ui/${name}.tsx`);
+const SIDE = ["Growth", "Weekly", "Report", "Payments", "Customers", "CustomerNote", "ShopEdit", "MyOffer", "Board", "BoardLine", "BoardParts", "BoardWants", "BookSetup", "Opened", "TellSheet", "AwaySheet", "TableSetup", "Screen", "CustomDesk", "CustomSetup", "Words", "MyOrders", "MyGoods", "MyShopTab", "SiteTab", "Owner", "Review", "Talk", "Rail", "Mirror", "Unsaved"].map(name => `src/client/ui/${name}.tsx`);
 const MERCHANT = [
-  ...SIDE, "src/client/my.tsx", "src/client/i18n-my.ts", "src/client/ui/My.tsx", "src/client/ui/Desk.tsx", "src/client/ui/Today.tsx", "src/client/ui/Lists.tsx", "src/client/ui/Editor.tsx", "src/client/ui/Frame.tsx",
+  ...SIDE, "src/client/my.tsx", "src/client/i18n-my.ts", "src/client/ui/My.tsx", "src/client/ui/Desk.tsx", "src/client/ui/Today.tsx", "src/client/ui/Lists.tsx", "src/client/ui/Step.tsx", "src/client/ui/Editor.tsx", "src/client/ui/DoorField.tsx", "src/client/ui/AwayBar.tsx", "src/client/ui/Frame.tsx",
   "src/client/nav-my.ts", "src/client/ui/Apply.tsx", "src/client/ui/sheets.ts",
   "src/client/ui/poster.ts", "src/client/ui/icons-my.tsx", "src/client/ui/PosterView.tsx", "src/client/ui/ShopPoster.tsx",
   "node_modules/uqr/dist/index.mjs", "src/engine/chain.ts", "src/client/ui/SignIn.tsx", "src/client/ui/ding.tsx", "src/client/ui/Gifts.tsx", "src/client/ui/MyBadges.tsx",
@@ -101,6 +107,12 @@ const PAGES = [
   { name: "hall", from: "Hall", rare: true },
 ];
 
+/** A merchant's pages (src/engine/routes.ts) and the script each is in (src/client/my.tsx openPage). */
+const MERCHANT_PAGES = {
+  home: "Today", list: "MyOrders", goods: "MyGoods", mine: "MyShopTab", site: "SiteTab", apply: "Apply", growth: "Growth", weekly: "Weekly", orders: "MyOffer", edit: "Editor", create: "Editor",
+  shop: "ShopEdit", customers: "Customers", report: "Report", payments: "Payments", bookings: "Board", booking: "BookSetup", screen: "Screen", codes: "TableSetup", customs: "CustomDesk", custom: "CustomDesk", makes: "CustomSetup", words: "Words",
+};
+
 // Left to itself the split would make a dozen crumbs of what the pages share, one for every set of pages that shares a
 // thing, each asked for and compressed on its own. So what goes together goes in one file: a page that needs one of a
 // group brings in all of it.
@@ -112,6 +124,19 @@ const GROUPS = [
   // a shop's other sides: its tables, what it makes, its badges
   { of: ["ui/BookCard.tsx", "ui/CustomCard.tsx", "ui/Badges.tsx"], into: ["ui/Home.tsx", "ui/Shop.tsx", "ui/Me.tsx", "ui/Book.tsx", "ui/Custom.tsx"] },
 ];
+/** A merchant's pages each say that their script is here (src/client/came-my.ts), so the one that's opened is drawn with the first frame. */
+const theirPages = {
+  name: "their-pages",
+  setup(build) {
+    const files = new Set(Object.values(MERCHANT_PAGES).map((from) => `ui/${from}.tsx`));
+    build.onLoad({ filter: /[\\/]src[\\/]client[\\/]ui[\\/]\w+\.tsx$/ }, async ({ path }) => {
+      const file = path.replaceAll("\\", "/").split("/src/client/")[1];
+      if (!files.has(file)) return undefined;
+      const name = file.slice(3, -4);
+      return { contents: `${await readFile(path, "utf8")}\nimport * as thisPage from "./${name}";\nimport { cameMy } from "../came-my";\ncameMy("${name}", thisPage);\n`, loader: "tsx", resolveDir: dirname(path) };
+    });
+  },
+};
 /** A buyer's scripts as they're built: the groups above, and the words each needs (`moved`: by file, lines of i18n.ts's list). */
 const together = (moved = new Map()) => ({
   name: "together",
@@ -202,7 +227,7 @@ if (watch) {
   const styles = async () => writeFile(`${out}/assets/app.css`, await css());
   await styles();
   await page("app.js", "app.css");
-  await page("merchant/app.js", "app.css", [], "merchant.html");
+  await page("merchant/app.js", "app.css", { file: "merchant.html", side: "m" });
   const ctx = await esbuild.context({ ...options, sourcemap: "inline", plugins: [{ name: "styles", setup: (build) => build.onEnd(styles) }] });
   await ctx.watch();
   console.log("watching…");
@@ -215,7 +240,7 @@ if (watch) {
   const { app, ...merchantEntries } = options.entryPoints;
   const { inputs: graph } = (await esbuild.build({ ...options, entryPoints: { app }, plugins: [together()], write: false, metafile: true, logLevel: "error" })).metafile;
   const buyerFiles = await build({ app }, [together(await wordsByFile(graph))]);
-  const merchantFiles = await build(merchantEntries);
+  const merchantFiles = await build(merchantEntries, [theirPages]);
   const outputs = { ...buyerFiles, ...merchantFiles };
   const entry = (name, files = outputs) => Object.keys(files).find(file => files[file].entryPoint === name);
   const buyer = closure(outputs, entry("src/client/main.tsx"));
@@ -280,9 +305,28 @@ if (watch) {
     return { name: one.name, script: name(one.script), imports: one.files.filter((file) => file !== one.script).map(name), styles: await styles(own, one.name) };
   }));
   console.log(`  styles, gzipped: ${said.join(", ")}; the usual pages ${kb(usual)}, all of a buyer's ${kb(other)}, a merchant's ${kb(code)}`);
-  await page(name(entry("src/client/main.tsx")), cssName, [...buyer].filter((file) => file !== entry("src/client/main.tsx")).map(name), "index.html", undefined, Object.assign(parts, { other: otherName }));
+  const sides = { b: buildOf(name(entry("src/client/main.tsx")), "b"), m: buildOf(name(boot), "m") };
+  await page(name(entry("src/client/main.tsx")), cssName, { other: sides.m, preload: [...buyer].filter((file) => file !== entry("src/client/main.tsx")).map(name), parts: Object.assign(parts, { other: otherName }) });
 
-  await page(name(boot), await styles(code), [...home].map(name), "merchant.html", name(homeEntry));
+  // A merchant's page comes with its own script too (T107), and what every one of them says (src/client/i18n-my.ts).
+  const startup = closure(outputs, boot);
+  const words = entry("src/client/i18n-my.ts", merchantFiles);
+  const first = new Set([...startup, ...closure(outputs, words)]);
+  const theirs = Object.entries(MERCHANT_PAGES).map(([route, from]) => {
+    const script = entry(`src/client/ui/${from}.tsx`, merchantFiles);
+    if (!script) throw new Error(`no script for the merchant's page ${route}`);
+    return { name: route, script: name(script), imports: [...closure(outputs, script)].filter((file) => file !== script && !first.has(file)).map(name) };
+  });
+  const merchantCss = await styles(code);
+  await page(name(boot), merchantCss, { preload: [...first].filter((file) => file !== boot && file !== words).map(name), file: "merchant.html", parts: theirs, always: [name(words)], side: "m", other: sides.b });
+
+  // What each side brings in of the other's, for a merchant going to and fro (src/client/ahead.ts): its usual pages, whole.
+  const side = async (build, pages, files) => writeFile(`${out}/assets/side-${build}.json`, JSON.stringify({ pages, files: [...new Set(files)] }));
+  const often = buyerPages.filter((one) => !one.rare && one.name !== "privacy");
+  await side(sides.b, often.map((one) => one.name), [cssName, ...[...buyer, ...often.flatMap(({ files }) => files)].map(name)]);
+  // (…and 今天 and 订单, where they come back to; the rest follows once they're there: src/client/my.tsx fetchPlaces)
+  const tabs = ["home", "list"];
+  await side(sides.m, tabs, [merchantCss, ...[...first, ...tabs.flatMap((route) => [...closure(outputs, entry(`src/client/ui/${MERCHANT_PAGES[route]}.tsx`, merchantFiles))])].map(name)]);
 
   // the service worker, with what it keeps first: the page (home), the usual pages' scripts, their styles and the
   // fonts; its version from all of that, so each new build is a new worker (and drops the old files)

@@ -5,14 +5,16 @@ import type { PickupFilter } from "../engine/areas";
 import type { Color, ShopLook } from "../engine/look";
 import type { CustomerNote } from "../engine/customers";
 import type { Announcement } from "../engine/announce";
+import type { Away } from "../engine/away";
 import type { InviteTerms } from "../engine/invite";
 import type { Issue, IssueAnswer, NewIssue } from "../engine/issue";
 import type { StampTerms } from "../engine/stamps";
 import type { Right } from "../engine/helpers";
 import type { GiftTerms } from "../engine/gifts";
+import type { PayWays } from "../engine/pay";
 import type { XhsInput } from "../engine/xhs";
 import { lookingAt, lookToken } from "./look";
-import { SINCE_HEADER, TAIL_HEADER, type AiItem, type Same, type LinePage, type ApiError, type CodeCheck, type CouponsPage, type HelpersPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type AlsoPage, type Made, type MineCard, type MinePage, type BulkMove, type BulkMoved, type CheckedPayment, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopGoods, type ShopPage, type AiXhs, type OwnerTasks, type PermitCheck, type BookingCard, type BookingPage, type BookPage, type MyBookingsPage, type CustomCard, type CustomOffer, type CustomPage, type MyCustomsPage, type Worded, type WordsPage } from "../api";
+import { SINCE_HEADER, TAIL_HEADER, type AiItem, type AwayPage, type Same, type LinePage, type ApiError, type CodeCheck, type CouponsPage, type HelpersPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type AlsoPage, type Made, type MineCard, type MinePage, type BulkMove, type BulkMoved, type CheckedPayment, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopGoods, type ShopPage, type AiXhs, type OwnerTasks, type PermitCheck, type BookingCard, type BookingPage, type BookPage, type MyBookingsPage, type CustomCard, type CustomOffer, type CustomPage, type MyCustomsPage, type Worded, type WordsPage } from "../api";
 import { keep, forget as forgetAnswers } from "./kept";
 import { BASE } from "../base";
 import { CODE_RE } from "../engine/deals";
@@ -487,15 +489,46 @@ function clearAnswers(prefix = "") {
   forgetAnswers(prefix);
 }
 
+/** A short number worked out from a session at once: which one it is of, and not a way back to it. */
+function markOf(token: string): string {
+  let [a, b] = [0xdeadbeef, 0x41c6ce57];
+  for (const letter of token) {
+    const code = letter.charCodeAt(0);
+    a = Math.imul(a ^ code, 2654435761);
+    b = Math.imul(b ^ code, 1597334677);
+  }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return (4_294_967_296 * (2_097_151 & b) + (a >>> 0)).toString(36);
+}
+/**
+ * Whether a merchant's page may be drawn before `prepareMerchant` is through (T107: with the first frame): "same", what
+ * this tab keeps is this sign-in's; "new", it keeps nothing yet. Null: somebody else's, or nobody's; that waits.
+ */
+export function signedAsBefore(): "same" | "new" | null {
+  const token = session();
+  if (!token) return null;
+  try {
+    // (nothing at all: an older version may have left an answer that it didn't write down)
+    if (sessionStorage.getItem("tuan.sign-in") === null) return Object.keys(sessionStorage).some((key) => key.startsWith("tuan.kept")) ? null : "new";
+    return sessionStorage.getItem("tuan.signed") === markOf(token) ? "same" : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function prepareMerchant() {
   const token = session();
+  const before = signedAsBefore();
   forget("tuan.apply"); // Never adopt an unowned draft from an older version.
   if (!token) clearApplyDrafts();
   try {
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
     const tag = Array.from(new Uint8Array(digest)).join(".");
-    if (!token || sessionStorage.getItem("tuan.sign-in") !== tag) clearAnswers();
+    // (a tab that kept nothing has nothing to throw away, and what its page is asking for by now is this sign-in's)
+    if (!token || (before !== "new" && sessionStorage.getItem("tuan.sign-in") !== tag)) clearAnswers();
     sessionStorage.setItem("tuan.sign-in", tag);
+    sessionStorage.setItem("tuan.signed", markOf(token));
   } catch {
     clearAnswers();
   }
@@ -683,6 +716,9 @@ export const setGoodsPush = (input: PushInput & { goods: { offerId: string; item
 export const setShopsPush = (input: PushInput & { shops: string[] }): Promise<PushState> => ask("/shops/push", { method: "POST", body: input });
 /** 加到日历: a group buy's opening as a calendar file, in this language (the phone's calendar takes it from the link). */
 export const opensIcsUrl = (offerId: string, lang: string): string => `${BASE}/api/offers/${offerId}/opens.ics?lang=${lang}`;
+/** 加到日历 (T110): when something's to be picked up at a shop (or brought), or the day it's made for; `point`: which of its places. */
+export const pickupIcsUrl = (slug: string, when: { at: number; end: number } | { day: string }, how: "pickup" | "delivery", point: string, lang: string): string =>
+  `${BASE}/api/shops/${slug}/pickup.ics?${"day" in when ? `day=${when.day}` : `at=${when.at}&end=${when.end}`}&how=${how}${point ? `&point=${encodeURIComponent(point)}` : ""}&lang=${lang}`;
 /** 开团提醒我: this phone is told when a group buy put up ahead opens, or not any more (off: it wasn't kept, having opened meanwhile). */
 export const setOpensPush = (offerId: string, input: PushInput): Promise<PushState> => ask(`/offers/${offerId}/push`, { method: "POST", body: input });
 /** An order, and whether it's the copy this phone kept (no network: src/client/sw.js), as it was when last opened. */
@@ -892,6 +928,9 @@ export const moveQuestion = (id: string, move: { answer?: string; hidden?: boole
 export const hideAnswer = (id: string, hidden: boolean): Promise<QuestionsPage> => ask(`/my/answers/${id}`, { method: "POST", body: { hidden }, signedIn: true });
 export const answerReview = (code: string, move: { reply?: string; hidden?: boolean }): Promise<MyReview> => ask(`/my/reviews/${code}`, { method: "POST", body: move, signedIn: true });
 export const getMyShop = (slug: string): Promise<MyShopPage> => merchant(`/my/shops/${slug}`);
+/** 休息几天 (T112): the days a shop is away, and what stands for the days asked about; and set, or put off. */
+export const getAway = (slug: string, from = "", until = ""): Promise<AwayPage> => ask(`/my/shops/${slug}/away${from ? `?from=${from}&until=${until}` : ""}`, { signedIn: true });
+export const saveAway = (slug: string, days: Away | { off: true }): Promise<AwayPage> => ask(`/my/shops/${slug}/away`, { method: "POST", body: days, signedIn: true });
 /** 商家发券: the shop's buyers by choice, its sendings; and a sending. */
 export const getMyGifts = (slug: string): Promise<GiftsPage> => ask(`/my/shops/${slug}/gifts`, { signedIn: true });
 /** 顾客名单: a shop's customers, for its people. */
@@ -930,6 +969,9 @@ export const moveHelper = (slug: string, what: "add" | "remove" | "rights", emai
 /** 顾客备注和标签: a customer's note and tags, kept (by their number's last ten digits). */
 export const noteCustomer = (slug: string, key: string, note: CustomerNote): Promise<CustomerNote> => ask(`/my/shops/${slug}/customers`, { method: "POST", body: { ...note, phone: key }, signedIn: true });
 export const sendMyGifts = (slug: string, terms: GiftTerms): Promise<GiftsPage> => ask(`/my/shops/${slug}/gifts`, { method: "POST", body: terms, signedIn: true });
+/** 怎么收款、怎么找你 (T109): only these of what a shop says about itself, the rest as it is. */
+export const saveTells = (slug: string, { pays, wechat, phone }: { pays: PayWays; wechat: string; phone: string }): Promise<MyShopPage> =>
+  ask(`/my/shops/${slug}`, { method: "POST", body: { changed: ["pays", "look.wechat", "look.phone"], pays, look: { wechat, phone } }, signedIn: true });
 export const saveMyShop = (slug: string, words: Omit<ShopCard, "slug" | "look" | "stamps" | "invite" | "notice">, look: ShopLook, listed: boolean, summary: boolean, stamps: StampTerms | null, invite: InviteTerms | null, notice: Announcement | null): Promise<MyShopPage> =>
   ask(`/my/shops/${slug}`, { method: "POST", body: { ...words, look, listed, summary, stamps, invite, notice }, signedIn: true });
 export const getMyOffer = (offerId: string): Promise<MyOfferPage> => merchant(`/my/offers/${offerId}`);

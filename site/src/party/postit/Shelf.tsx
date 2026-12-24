@@ -49,6 +49,9 @@ export function Shelf({ decks, value, onPick, zh, family, day, fresh = true, min
   const pick = useRef(onPick);
   pick.current = onPick;
 
+  /** The figures of these pads, on their way here before anybody sees them. */
+  const bring = useCallback((...ns: number[]) => warm(...ns.filter((n) => decks[n]).map((n) => deckArt(decks[n].id))), [decks]);
+
   const lean = useCallback(() => {
     const el = track.current;
     if (!el || !mids.current.length) return;
@@ -75,20 +78,30 @@ export function Shelf({ decks, value, onPick, zh, family, day, fresh = true, min
       buzz(BUZZ.notch);
       at.current = near;
       if (aim.current === null) pick.current(decks[near].id);
-      warm(...[near - 2, near - 1, near + 1, near + 2].filter((i) => decks[i]).map((i) => deckArt(decks[i].id)));
+      bring(near - 2, near - 1, near + 1, near + 2);
     }
     if (aim.current !== null && Math.abs(mids.current[aim.current] - mid) < 2) aim.current = null;
-  }, [decks]);
+  }, [decks, bring]);
 
   const goTo = useCallback((i: number, smooth = true) => {
     const el = track.current;
     if (!el || mids.current[i] === undefined) return;
-    if (smooth) {
-      aim.current = i;
-      pick.current(decks[i].id);
-    } else at.current = i;
-    el.scrollTo({ left: mids.current[i] - el.clientWidth / 2, behavior: smooth && !reduced() ? "smooth" : "instant" });
-  }, [decks]);
+    const to = (n: number, behavior: ScrollBehavior) => el.scrollTo({ left: mids.current[n] - el.clientWidth / 2, behavior });
+    if (!smooth) {
+      at.current = i;
+      return to(i, "instant");
+    }
+    aim.current = i;
+    pick.current(decks[i].id);
+    if (reduced()) return to(i, "instant");
+    const off = i - at.current;
+    if (Math.abs(off) <= 4) return to(i, "smooth");
+    // (a long way along, an iPhone has nothing painted, neither on the way nor there: from two pads off it has)
+    bring(i - 2, i - 1, i, i + 1, i + 2);
+    to(i - Math.sign(off) * 2, "instant");
+    lean();
+    requestAnimationFrame(() => aim.current === i && to(i, "smooth"));
+  }, [decks, lean, bring]);
 
   // where each pad stands, and the chosen one in the middle: at first, and whenever the screen changes size
   useLayoutEffect(() => {
@@ -96,9 +109,11 @@ export function Shelf({ decks, value, onPick, zh, family, day, fresh = true, min
     if (!el) return;
     const measure = () => {
       mids.current = slots.current.slice(0, decks.length).map((s) => (s ? s.offsetLeft + s.offsetWidth / 2 : 0));
-      goTo(at.current, false);
+      // (on its way to a pad: that one, and not the one it was passing)
+      goTo(aim.current ?? at.current, false);
       lean();
     };
+    aim.current = null;
     at.current = Math.max(0, decks.findIndex((d) => d.id === value));
     measure();
     const ro = new ResizeObserver(measure);
@@ -108,6 +123,11 @@ export function Shelf({ decks, value, onPick, zh, family, day, fresh = true, min
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [decks, goTo, lean]);
   useEffect(() => () => cancelAnimationFrame(raf.current), []);
+  // every kind of deck is one tap away: its first pad, and the two before it that go by, are here by then
+  useEffect(() => {
+    const id = window.setTimeout(() => bring(...places.map((g) => decks.findIndex((d) => placeOf(d) === g.id)).flatMap((n) => [n, n - 1, n - 2])), 1500);
+    return () => window.clearTimeout(id);
+  }, [decks, places, placeOf, bring]);
 
   // it comes over from the home page's table, like every game's toy (games/GameToy.tsx)
   useLayoutEffect(() => {
@@ -148,7 +168,15 @@ export function Shelf({ decks, value, onPick, zh, family, day, fresh = true, min
             const to = decks.findIndex((d) => placeOf(d) === g);
             if (to >= 0) goTo(to);
           }}
-          items={places.map((g) => ({ key: g.id, label: g.name[lang] }))}
+          items={places.map((g) => ({
+            key: g.id,
+            label: (
+              <>
+                {g.name[lang]}
+                <Tick />
+              </>
+            ),
+          }))}
         />
       </div>
       <div className="pi-shelf-row side-picture">
@@ -162,7 +190,11 @@ export function Shelf({ decks, value, onPick, zh, family, day, fresh = true, min
           role="radiogroup"
           aria-label={zh ? "猜什么" : "Guess what"}
           onKeyDown={key}
-          onPointerDown={() => (aim.current = null)}
+          onPointerDown={() => {
+            // (caught on its way: the pad under the finger, or whichever it's pushed on to, and not the one it was going to)
+            if (aim.current !== null) pick.current(decks[at.current].id);
+            aim.current = null;
+          }}
           onScroll={() => {
             cancelAnimationFrame(raf.current);
             raf.current = requestAnimationFrame(lean);
@@ -187,13 +219,13 @@ export function Shelf({ decks, value, onPick, zh, family, day, fresh = true, min
                 onClick={(e) => (n !== at.current ? goTo(n) : d.group === "own" && mine ? mine.open(d.id) : hop(e.currentTarget))}
               >
                 <span className="pi-shelf-pad">
-                  <img src={padArt(color)} alt="" width={480} height={480} decoding="async" draggable={false} />
+                  <img src={padArt(color)} alt="" width={480} height={480} decoding={Math.abs(n - i) < 2 ? "sync" : "async"} draggable={false} />
                   <span className="pi-shelf-name" style={{ "--n": nameSize(d.name[lang]) } as CSSProperties}>
                     <span lang={zh ? "zh-CN" : "en"}>{d.name[lang]}</span>
                     {d.name.zh !== d.name.en && <small lang={zh ? "en" : "zh-CN"}>{d.name[zh ? "en" : "zh"]}</small>}
                   </span>
                   {placeOf(d) === "season" && <span className="pi-shelf-tag">{zh ? "当季限定" : "This season"}</span>}
-                  <img className="pi-shelf-figure" src={deckArt(d.id)} alt="" width={480} height={480} decoding="async" loading={Math.abs(n - i) > 3 ? "lazy" : undefined} draggable={false} />
+                  <img className="pi-shelf-figure" src={deckArt(d.id)} alt="" width={480} height={480} decoding={Math.abs(n - i) < 2 ? "sync" : "async"} loading={Math.abs(n - i) > 3 ? "lazy" : undefined} draggable={false} />
                 </span>
                 <Tick />
               </button>

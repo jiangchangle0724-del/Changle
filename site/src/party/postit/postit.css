@@ -6,6 +6,12 @@
   text-align: center;
   text-wrap: balance;
 }
+/* The site's card about hiding the browser's toolbar (ui/ScreenHints.tsx) keeps to the shelf. Only a real iPhone
+   gets it, and no browser that a script drives: turned sideways on a forehead, it stood over the word for
+   everybody, and whoever wore it couldn't know. */
+:root:has(.pi-hand, .heads-stage, .pi-haul, .pi-podium, .pi-replay, .pi-reveal) .ui-hint {
+  display: none;
+}
 .pi-hand {
   gap: var(--space-1);
 }
