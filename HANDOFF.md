@@ -350,6 +350,12 @@ OIDC token, which the Worker checks against GitHub's public keys (`tools/events/
   the server at the start of a round and kept by every phone on the room's clock. With one phone: 传碗.
   `scripts/spill_check.cjs` plays a whole game with four phones, made-up sensors and a big screen.
 
+* 顶住了 · Top It Off (brief `docs/briefs/topoff.md`): the phone is a glass of water on a forehead. It judges itself
+  (`site/src/party/topoff/judge.ts`: leaning, splashing, falling, fingers; driven by made-up readings in
+  `tests/topoff.test.ts`); at an online table it only says how much is left and how the trip ended
+  (`site/src/shared/engine/games/topoff.ts`). A phone without the sensor still plays: everybody says how much is left.
+  `scripts/topoff_check.cjs` plays a whole relay with four phones, made-up sensors and a big screen.
+
 * 憋住别笑 · Don't Crack (brief `docs/briefs/crack.md`): the front camera is the judge of a try-not-to-laugh game. A
   face model runs on the phone (`site/src/party/crack/cam.ts`; its engine is shared with 木头人蹦迪,
   `site/src/party/camera/engine.ts`), and every look is held against that person's own straight face

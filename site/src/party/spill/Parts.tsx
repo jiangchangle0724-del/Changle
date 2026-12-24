@@ -69,6 +69,23 @@ function WhereToPress({ what, zh }: { what: "menu" | "allow" | "site"; zh: boole
   );
 }
 
+/** Why the sensor doesn't answer, and what to press. */
+export function Trouble({ trouble, zh }: { trouble: NonNullable<ReturnType<typeof sensorTrouble>>; zh: boolean }) {
+  return (
+    <section className="sp-trouble" role="alert">
+      <h3>
+        <Smartphone size={18} aria-hidden="true" /> {trouble.title}
+      </h3>
+      {trouble.shows && <WhereToPress what={trouble.shows} zh={zh} />}
+      <ol>
+        {trouble.steps.map((s) => (
+          <li key={s}>{s}</li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
 /** 端起来: one tap opens the sound and asks for the motion sensor (an iPhone only asks from a tap). What went wrong, when something did. */
 export function PickUp({ zh, onUp, block = true }: { zh: boolean; onUp?: () => void; block?: boolean }) {
   const status = useSensorStatus();
@@ -95,19 +112,7 @@ export function PickUp({ zh, onUp, block = true }: { zh: boolean; onUp?: () => v
           {status === "asking" ? (zh ? "等手机点头…" : "Asking the phone…") : trouble ? (zh ? "再试一次" : "Try again") : zh ? "端起来" : "Pick it up"}
         </button>
       )}
-      {trouble && (
-        <section className="sp-trouble" role="alert">
-          <h3>
-            <Smartphone size={18} aria-hidden="true" /> {trouble.title}
-          </h3>
-          {trouble.shows && <WhereToPress what={trouble.shows} zh={zh} />}
-          <ol>
-            {trouble.steps.map((s) => (
-              <li key={s}>{s}</li>
-            ))}
-          </ol>
-        </section>
-      )}
+      {trouble && <Trouble trouble={trouble} zh={zh} />}
     </>
   );
 }
