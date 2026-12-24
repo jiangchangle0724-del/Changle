@@ -6,7 +6,7 @@ import { useEffect, useState } from "preact/hooks";
 import { nameOnTickets, tableOnTicket, ticketPath, ticketTitle } from "../../../when/src/ticket";
 import { vancouverDay } from "../engine";
 import type { RoomView } from "../room/protocol";
-import { meal } from "./draft";
+import { meal, type Meal } from "./draft";
 import { api } from "./net";
 import { prefs } from "./prefs";
 
@@ -30,18 +30,18 @@ const sameDay = (a: number, b: number) => {
   return x.y === y.y && x.m === y.m && x.d === y.d;
 };
 
-/** The home page's: the one it was opened from, and still that one back from a look at the places. `at`: the meal's time in the link. */
-export function ticketFor(at: number | null): { ticket: Ticket; at: number } | null {
+/** The home page's: the one it was opened from, and still that one back from its table. `link`: the meal as the link says it. */
+export function ticketFor(link: { at: number | null; occasion: Meal["occasion"] }): Meal | null {
   const ticket = ticketHere();
   if (ticket) {
-    const mine = { ticket, at: at ?? Date.now() };
+    const mine = { ticket, at: link.at ?? Date.now(), occasion: link.occasion };
     meal.set(mine);
     return mine;
   }
   return meal.get();
 }
 /** What goes in the address of a table opened for it: a meal on another day is another meal. */
-export const along = (mine: ReturnType<typeof ticketFor>, at: number | null) => (mine && sameDay(at ?? Date.now(), mine.at) ? `?ticket=${mine.ticket.code}` : "");
+export const along = (mine: Meal | null, at: number | null) => (mine && sameDay(at ?? Date.now(), mine.at) ? `?ticket=${mine.ticket.code}` : "");
 
 /** Someone comes to a table from their ticket: the table knows them by the name they have there. */
 export function knownFromTicket() {

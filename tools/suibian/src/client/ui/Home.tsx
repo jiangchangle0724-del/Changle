@@ -58,7 +58,7 @@ function fromLink(): { at: number | null; occasion: OccasionId } {
 export function Home({ go }: { go: (path: string, still?: boolean) => void }) {
   const { me } = useApp();
   const link = useMemo(fromLink, []);
-  const mine = useMemo(() => ticketFor(link.at), []);
+  const mine = useMemo(() => ticketFor(link), []);
   /** Back from the places: what was chosen is still chosen. */
   const was = useMemo(() => {
     const d = draft.get();
@@ -71,8 +71,8 @@ export function Home({ go }: { go: (path: string, still?: boolean) => void }) {
   const [busy, setBusy] = useState<"table" | "places" | null>(null);
   /** Looking for places: the search is on screen from the tap on, before the table has even opened. */
   const [looking, setLooking] = useState<{ likes: CuisineId[]; ask: Ask } | null>(null);
-  const [at, setAt] = useState<number | null>(link.at ?? was?.at ?? null);
-  const [occasion, setOccasion] = useState<OccasionId>(link.occasion !== "casual" ? link.occasion : (was?.occasion ?? "casual"));
+  const [at, setAt] = useState<number | null>(link.at ?? (was ? was.at : mine && cleanAt(mine.at, Date.now())));
+  const [occasion, setOccasion] = useState<OccasionId>(link.occasion !== "casual" ? link.occasion : (was?.occasion ?? mine?.occasion ?? "casual"));
   const [signing, setSigning] = useState<Key | null>(null);
   /** The time and the occasion a line set go with that line; the ones tapped stay. */
   const said = useRef(was?.said ?? { at: false, occasion: false });
@@ -229,7 +229,7 @@ export function Home({ go }: { go: (path: string, still?: boolean) => void }) {
     <main class="home">
       <TopBar title="title" tools />
       {me && <DemoBanner demo={me.demo} />}
-      {mine?.ticket.title
+      {along(mine, at) && mine?.ticket.title
         ? <p class="tagline"><b>{t("forTicket", { title: mine.ticket.title })}</b> <span>{t("forTicket2")}</span></p>
         : <p class="tagline"><b>{t("tagline")}</b> <span>{t("tagline2")}</span></p>}
 

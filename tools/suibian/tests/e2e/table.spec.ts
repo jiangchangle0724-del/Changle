@@ -1420,8 +1420,24 @@ test("a meal for a ticket in 约时间: the table goes on it, friends come in fr
     return heard ? route.fulfill({ json: {} }) : route.abort();
   });
   const day = new Date(Date.now() + 41 * 3600_000 - 7 * 3600_000).toISOString().slice(0, 10);
-  await host.goto(`/eat/?from=when&date=${day}&time=18%3A30&occasion=friends&ticket=${ticket}`);
-  await expect(host.locator(".tagline")).toContainText("给「周五火锅」选餐厅。");
+  const link = `/eat/?from=when&date=${day}&time=18%3A30&occasion=friends&ticket=${ticket}`;
+  const forTheMeal = async () => {
+    await expect(host.locator(".tagline")).toContainText("给「周五火锅」选餐厅。");
+    await expect(host.locator(".wish[data-say=when]")).toContainText("18:30");
+    await expect(host.locator(".wish[data-say=occasion]")).toContainText("朋友聚会");
+  };
+  await host.goto(link);
+  await forTheMeal();
+  // Opening a table may ask to sign in first (few a day are free): whoever comes back from there comes back to this meal.
+  await host.route("**/eat/auth/google?*", (route) => route.fulfill({ contentType: "text/html", body: ELSEWHERE }));
+  await host.getByRole("button", { name: "登录，记住我的忌口" }).click();
+  await host.getByRole("button", { name: "用 Google 登录" }).click();
+  await expect(host.getByRole("heading", { name: "elsewhere" })).toBeVisible();
+  const { next } = await host.evaluate(() => JSON.parse(localStorage.getItem("changle.google")!) as { next: string });
+  expect(next).toBe(link);
+  expect((await host.request.post("/eat/api/test/login", { data: { sub: `ticket-${Date.now()}`, name: "小美" } })).ok()).toBeTruthy();
+  await host.goto(next);
+  await forTheMeal();
   await host.locator(".start").click();
   await expect(host).toHaveURL(new RegExp(`/eat/r/\\d{4}\\?ticket=${ticket}$`));
   const table = new URL(host.url()).pathname.slice(-4);
@@ -1462,5 +1478,11 @@ test("a meal for a ticket in 约时间: the table goes on it, friends come in fr
   await host.reload();
   await expect(host.locator(".nudge")).toBeVisible();
   expect(told).toHaveLength(2);
+  // The home page has the same meal still, whichever way back to it; for another day it's the ordinary one again.
+  await host.goto("/eat/");
+  await forTheMeal();
+  await host.locator(".wish[data-say=when]").click();
+  await host.locator(".sheet").getByRole("button", { name: /^现在/ }).click();
+  await expect(host.locator(".tagline")).not.toContainText("周五火锅");
   expect(asked, "only its host's phone writes on a ticket").toBe(false);
 });

@@ -25,19 +25,20 @@ test("a page knows its ticket by its address, and by nothing that isn't a ticket
 });
 
 test("a table goes on it when the meal is that day, also back from a look at the places; never without one", () => {
+  const link = (at: number | null) => ({ at, occasion: "friends" as const });
   at("");
-  assert.equal(ticketFor(null), null);
+  assert.equal(ticketFor(link(null)), null);
   assert.equal(along(null, evening(8)), "");
   at("?from=when&ticket=abcdefgh");
-  const mine = ticketFor(evening(8));
+  const mine = ticketFor(link(evening(8)));
   assert.equal(along(mine, evening(8)), "?ticket=abcdefgh");
   assert.equal(along(mine, evening(8) + 4 * 3600_000), "?ticket=abcdefgh", "later the same evening");
   assert.equal(along(mine, evening(8) + 6 * 3600_000), "", "past midnight is another day");
   assert.equal(along(mine, evening(9)), "");
   assert.equal(along(mine, null), "", "a meal now isn't that one");
   at("");
-  assert.deepEqual(ticketFor(null), mine);
+  assert.deepEqual(ticketFor({ at: null, occasion: "casual" }), mine, "still that meal, at its time and for what it's for");
   // the time in the link has gone by: it's about today
   at("?from=when&ticket=abcdefgh");
-  assert.equal(along(ticketFor(null), null), "?ticket=abcdefgh");
+  assert.equal(along(ticketFor(link(null)), null), "?ticket=abcdefgh");
 });
