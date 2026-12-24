@@ -63,7 +63,7 @@ def solo(k):
 
 
 def talk(k):
-    g = screen(k, {"phase": "explain", "speaker": 2, "seen": True}, f"轮流{GOLD % '上台'}瞎编", "脸不红，心不跳，裁判随便问", ".sf-talk{transform:translateY(24px)}.sf-talk .wordline,.speakers-hint{visibility:hidden}")
+    g = screen(k, {"phase": "explain", "speaker": 2, "seen": True}, f"轮流{GOLD % '上台'}瞎编", "脸不红，心不跳，裁判随便问", ".sf-talk{transform:translateY(8px)}.sf-talk .wordline,.speakers-hint{visibility:hidden}")
     g.evaluate("() => { const r = document.querySelector('.lect-up').getBoundingClientRect(); window.__bub('一款本地精酿，喝着有点酸', r.top - 12, r.left + r.width / 2); }")
     g.wait_for_timeout(700)
     return g

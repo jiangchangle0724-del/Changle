@@ -125,13 +125,14 @@ def page(k, state=None, clock=True, css="", w=W, h=H, scale=1080 / W, head=HEAD,
         g.route("**/straightface/SoloStraightFace.tsx*", dealt)
     g.goto(BASE + "/g/in-all-seriousness/play" + (f"?c=solo_{solo[0]}" if solo else ""), wait_until="domcontentloaded")
     if state or solo:
-        way_in = g.get_by_role("button", name="开庭" if solo else "继续这局")
+        way_in = g.locator(".game-actions .btn-primary") if solo else g.get_by_role("button", name="继续这局")
         way_in.wait_for(timeout=30000)
         g.evaluate("([css]) => { const s = document.createElement('style'); s.textContent = css; document.head.append(s); }", [FILM % {"head": head} + css])
         g.evaluate(TOOLS)
         # (our own words are set in the game's 宋体 too: all of it is here before the first of them is)
         g.evaluate("async (text) => { const m = await import('/src/party/straightface/song.ts'); await m.moreSong(text); }", WORDS)
         assert g.evaluate(LISTEN), "the page has no sound: start Chromium with --autoplay-policy=no-user-gesture-required"
-        way_in.click()
+        # (a picture may have no use for the buttons, and hide them)
+        way_in.dispatch_event("click")
         g.wait_for_selector(".solo-stand" if solo else ".sf")
     return g

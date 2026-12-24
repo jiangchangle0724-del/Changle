@@ -1,7 +1,7 @@
 """一个人当裁判 (/g/in-all-seriousness/play?c=solo), against the local site (HANDOFF.md, "Run the site locally").
 
     python3 scripts/straightface_solo_check.py            a day's five in both languages, on three phones, on Apple's engine
-    python3 scripts/straightface_solo_check.py fit [zh|en]   every word there is, on four phones: does it fit? (ten minutes each)
+    python3 scripts/straightface_solo_check.py fit [zh|en]   every word there is, on five phones: does it fit? (ten minutes each)
     python3 scripts/straightface_solo_check.py styles     with every other stylesheet of the site loaded as well
 
 At every step: nothing scrolls sideways, and on a phone of 360 by 600 or more nothing scrolls at all until the last
@@ -121,27 +121,28 @@ def walk(b):
 
 
 def fit(b, langs):
-    """every word, on every phone"""
-    sizes = [(390, 664), (375, 553), (360, 600), (430, 739)]
+    """every word, on a small Android phone, where the three, the meaning and the button have to be one screen; and as wide as other phones"""
+    base = {"width": 360, "height": 600}
+    sizes = [(360, 600), (320, 454), (375, 553), (390, 664), (430, 739)]
     for lang in langs:
         ids = list(WORDS[lang])
         ids += ids[: -len(ids) % 5]
-        c = b.new_context(viewport={"width": 390, "height": 664}, has_touch=True, is_mobile=True, reduced_motion="reduce")
+        c = b.new_context(viewport=base, has_touch=True, is_mobile=True, reduced_motion="reduce")
         c.route("**/api/**", lambda r: r.abort())
         c.add_init_script("sessionStorage.setItem('lazysusan.entered','1'); localStorage.setItem('lazysusan.settings.v1', %s);" % json.dumps(json.dumps({"lang": lang, "sound": False, "music": False, "customPenalty": "", "players": []})))
         g = c.new_page()
 
         def look(card, where):
-            # (somebody has the phone they have: each is measured as if the word had come up on it)
+            # (how close together things stand was measured as the word came up, on the first)
             bad = []
             for w, h in sizes:
                 g.set_viewport_size({"width": w, "height": h})
                 g.wait_for_timeout(70)
                 down, side = over(g)
                 lines = g.evaluate("() => Math.max(0, ...[...document.querySelectorAll('.solo-says > span')].map((x) => x.offsetHeight / parseFloat(getComputedStyle(x).lineHeight)))")
-                if side > 0 or lines > 1.2 or (down > 0 and h >= 600 and w == 390):
+                if side > 0 or lines > 1.2 or (down > 0 and w == base["width"]):
                     bad.append((w, h, down, side, round(lines, 1)))
-            g.set_viewport_size({"width": 390, "height": 664})
+            g.set_viewport_size(base)
             if bad:
                 ok(False, f"[{lang}] {card} ({where}): {bad}")
 
