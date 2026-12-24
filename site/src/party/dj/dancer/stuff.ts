@@ -384,8 +384,8 @@ const CLOTHES: Record<string, (color?: number, to?: number, len?: number) => THR
   white: (c = 0xe6eaf2) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.28, metalness: 0.45, specularIntensity: 1, clearcoat: 0.6, clearcoatRoughness: 0.12, envMapIntensity: 1.7, side: THREE.DoubleSide }),
   gold: (c = 0xe9b574) => metal(c),
   silver: (c = 0xd8dce2) => metal(c),
-  // (her nails: a rose polish, wet to look at)
-  nail: (c = 0xc4545f) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.32, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1.5 }),
+  // (her nails: a rose polish. Not mirrors: the coloured lights behind her made one purple and the next red. Both sides: their ends show past her fingertips from the palm)
+  nail: (c = 0xc4545f) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.42, metalness: 0, specularIntensity: 0.5, clearcoat: 0.5, clearcoatRoughness: 0.3, envMapIntensity: 0.9, side: THREE.DoubleSide }),
   under: (c = 0x5a3a34) => plain(c),
   cotton: (c = 0xf4efe9) => plain(c, 0.85),
 };

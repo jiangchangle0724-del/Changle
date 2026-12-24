@@ -55,7 +55,7 @@ def build(seed=1,counts=(140,206,134,40,0)):
     def put(g,full,*how): raw.append((g,full,how))
     def layer(n,w,lift,W,cells,lay,seg,roll,L,sd,prof='main',full=1.,**k):
         P,N,_,_=sample(T,n,w,r); ln=r.uniform(*L,n)*np.where(P[:,1]<1,.86,1.); g=grow(P,N,L=ln,seed=sd,lift=lift,**k); wd=r.uniform(*W,n); ce=r.choice(cells,n); o=np.argsort(g[1]); put(tuple(x[o] for x in g),full,wd[o],ce[o].astype(float),lay,seg,roll,sd,prof)
-    layer(counts[0],base,.40,(1.8,2.4),[0,1,2],0,18,.05,(36,46),11); layer(counts[1],base,.78,(1.4,2.0),[0,1,2,3],1,24,.07,(45,54),12); layer(counts[2],m0*(1+2.*near+2.*part+1.2*side_)+1e-9,1.04,(1.15,1.75),[2,3,4],2,27,.08,(45,56),13); layer(counts[3],m0*(1+2*near+2*part)+1e-9,1.16,(1.2,2.0),[6,7],3,14,.30,(24,46),14,full=.8)     # (single hairs that stray, for a soft outline)
+    layer(counts[0],base,.40,(1.8,2.4),[0,1,2],0,14,.05,(36,46),11); layer(counts[1],base,.78,(1.4,2.0),[0,1,2,3],1,18,.07,(45,54),12); layer(counts[2],m0*(1+2.*near+2.*part+1.2*side_)+1e-9,1.04,(1.15,1.75),[2,3,4],2,27,.08,(45,56),13); layer(counts[3],m0*(1+2*near+2*part)+1e-9,1.16,(1.2,2.0),[6,7],3,14,.30,(24,46),14,full=.8)     # (single hairs that stray, for a soft outline)
     # along the parting and round the crown: rows of locks, close together, so only a thin line of scalp shows
     zz=np.linspace(10.9,-3.4,35); q0=np.array([[PART+sd_*(.07+.24*(k%2)+rg.uniform(0,.05)),20.,z+.18*(k%2)] for z in zz for sd_ in (-1,1) for k in (0,1)]); a_=np.linspace(0,2*np.pi,30,endpoint=False); q0=np.concatenate([q0,[[PART+(.30+.7*(i%2))*np.sin(x),20.,CROWN[2]-.3+(.30+.7*(i%2))*np.cos(x)] for i,x in enumerate(a_) if np.cos(x)<.55]])
     for _ in range(90): D,nn=sdf(q0); q0=q0-np.array([0,1.,0])*np.clip(D,-.5,.5)[:,None]*.8

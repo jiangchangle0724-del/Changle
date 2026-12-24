@@ -47,7 +47,7 @@ def party():
     w.skirt(T,.985,.948,.232,1.16,nu=80,nv=13,weight=.34,bend=.30,air=.7); w.shapes(); w.meta['layers']=[dict(mat='sequin',off=0,to=1)]; straps(w,P,'gold'); pants(w,'sequin'); sandals(w,'gold'); w.skin(); w.save()
 def sweet():
     """甜美：心形领的真丝上身，绣粉色小花，细细的粉缎腰带，两层薄纱大摆短裙；银色高跟凉鞋"""
-    h,w,T,yc,U=start('sweet'); P,_=bodice(w,T,U,{0:1.286,7:1.300,13:1.328,19:1.350,25:1.361,34:1.366,44:1.365,58:1.346,78:1.306,100:1.276,130:1.240,160:1.212,180:1.206},1.094,'silkbloom:f8efe9-f3bcc8',bridge=.35)
+    h,w,T,yc,U=start('sweet'); w.nail='nail:dd9096'; P,_=bodice(w,T,U,{0:1.286,7:1.300,13:1.328,19:1.350,25:1.361,34:1.366,44:1.365,58:1.346,78:1.306,100:1.276,130:1.240,160:1.212,180:1.206},1.094,'silkbloom:f8efe9-f3bcc8',bridge=.35)
     belt(w,T,U,1.112,1.086,'satin:f3b4c4',(.0088,.0100)); w.skirt(T,1.092,1.064,.450,4.0,nu=96,nv=17,weight=.070,bend=.10,air=1.8,keep=95,out=1.05,clear=.012); w.shapes(); w.meta['layers']=[dict(mat='silk:f8eee8-f4c3cd-44',off=0,to=1,k=[1,2]),dict(mat='tulle:fbf1ed-f3b3c1-46',off=.008,to=1)]
     straps(w,P,'silk:f8efe9-f8efe9-900',44,132,.0075); pants(w,'cotton:f3dcdc',1.06,.80); sandals(w,'silver'); w.skin(); w.save()
 def gown():
@@ -115,7 +115,7 @@ def qipao():
     w.skirt(T,.962,.926,.40,1.10,nu=86,nv=16,weight=.30,bend=.42,air=.7,keep=16,slits=[(92,.80),(268,.80)]); w.shapes(); w.meta['layers']=[dict(mat='brocade:b01020',off=0,to=1)]; pants(w,'brocade:b01020'); sandals(w,'gold'); w.skin(); w.save()
 def cloud():
     """云裳：雪白到冰蓝的薄纱长裙。真丝上身，肩和胸口一层绣银花的透明网纱，细细一圈水钻腰带，两层纱的大摆，肩头起两只飘逸的宽袖；银色凉鞋"""
-    h,w,T,yc,U=start('cloud'); v=h.v; plan=lambda P: P[...,:2]
+    h,w,T,yc,U=start('cloud'); w.nail='nail:e2a0a4'; v=h.v; plan=lambda P: P[...,:2]
     P,f=bodice(w,T,U,{0:1.318,8:1.326,16:1.346,26:1.363,38:1.367,50:1.360,64:1.338,80:1.310,100:1.290,130:1.276,160:1.268,180:1.266},1.094,'silkbloom:e3eaf7-bfd4f4',bridge=.45)
     # a veil of net over her collarbones, shoulders and back, silver blossoms sewn on it, thick at the bodice, few at its edge
     y=v[:,1]; x=np.abs(v[:,0]); z=v[:,2]; arm=h.fam('LeftArm')+h.fam('RightArm'); fore=h.fam('LeftForeArm')+h.fam('RightForeArm')+h.fam('LeftHand')+h.fam('RightHand'); low=y-1.255

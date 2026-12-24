@@ -16,7 +16,7 @@ def even_line(L,k):
     """a line evened out, its two ends where they were (its own ends mirrored through themselves; without that a strap came out two centimetres short of the dress at each end)"""
     m=int(4*k)+1; q=np.concatenate([2*L[0]-L[m:0:-1],L,2*L[-1]-L[-2:-m-2:-1]]); return gaussian_filter1d(q,k,axis=0)[m:-m]
 class Wear:
-    def __init__(s,h,name): s.h=h; s.name=name; s.P=Pack(); s.hide=np.zeros(len(h.v),bool); s.cloth=[]; s.meta={}; s.B=np.array([h.nm.index(b) for b in BASE]); s.solid={}
+    def __init__(s,h,name): s.h=h; s.name=name; s.P=Pack(); s.hide=np.zeros(len(h.v),bool); s.cloth=[]; s.nail='nail'; s.meta={}; s.B=np.array([h.nm.index(b) for b in BASE]); s.solid={}
     def skinw(s,p,faces=None,blur=None,only=None):
         """how each bone moves a place on her clothes: as it moves her skin just under it"""
         t=s.h.t if faces is None else faces; _,_,ti,b=closest(p.reshape(-1,3),s.h.v,t,k=16); w=(s.h.A[t[ti]]*b[...,None]).sum(1)[:,s.B]
@@ -86,7 +86,7 @@ class Wear:
         low=np.zeros(len(u))
         for name,(p,t,cw) in s.solid.items():
             if name in ('dress','top','jacket','collar','shorts','bootL','bootR'): c,_,ti,b=closest(h.v[u],p,t,k=10); d=np.linalg.norm(h.v[u]-c,axis=1); k=(1-ss(d,.006,.040))[:,None]; w=w*(1-k)+(cw[t[ti]]*b[...,None]).sum(1)*k; low=np.maximum(low,1-ss(d,.010,.030))
-        ao=(np.load(W/'web/body_ao.npy') if (W/'web/body_ao.npy').exists() else np.ones(len(h.v)))*shade(h.sunk); si,sw=s.top4(w); import flesh; flesh.nails(s); op=flesh.light(s,u,i.reshape(-1,3)); s.P.part('body',h.v[u],h.n[u],i.reshape(-1,3),'skin',col=s.tint(u),si=si,sw=sw,ho=ao[u]*(.22+.78*op),low=low); s.body=(u,i.reshape(-1,3)); return u
+        ao=(np.load(W/'web/body_ao.npy') if (W/'web/body_ao.npy').exists() else np.ones(len(h.v)))*shade(h.sunk); si,sw=s.top4(w); import flesh; flesh.nails(s,s.nail); op=flesh.light(s,u,i.reshape(-1,3)); s.P.part('body',h.v[u],h.n[u],i.reshape(-1,3),'skin',col=s.tint(u),si=si,sw=sw,ho=ao[u]*(.22+.78*op),low=low); s.body=(u,i.reshape(-1,3)); return u
     def necked(s,lv):
         """the part of her own neck that her head's neck stands in for: whatever is nearest to a place on that not yet lying on her"""
         from head import head
