@@ -1,6 +1,6 @@
 # MoneyLens security assessment
 
-Version 0.51, 24 December 2026 / 版本 0.51，2026 年 12 月 24 日。It records the choices the requirements leave to this document
+Version 0.52, 24 December 2026 / 版本 0.52，2026 年 12 月 24 日。It records the choices the requirements leave to this document
 ([`docs/moneylens.md`](../moneylens.md): VAULT-2, VAULT-6, VAULT-7) and grows with the code. So far
 it covers the vault's cryptography, which is the only security-sensitive code that exists
 (`tools/moneylens/src/vault/`). Sessions, the handoff, sync, the allowlist and the content security
@@ -121,6 +121,10 @@ browser, neither with anything of a person's records in it. No sign-in, session,
 Version 0.51 adds bills read off pictures (1.35): a worker that runs WebAssembly under a policy of its own and can fetch
 nothing but the app's files. The page's policy is as it was, and no sign-in, session, encryption or sync code changes.
 版本 0.51 加入从截图读账单（1.35）：多一个在后台认字的 worker，只有它能运行 WebAssembly，除了应用自己的文件什么都取不了。页面的安全策略没有变，登录、会话、加密、同步的代码没有动。
+
+Version 0.52 adds Excel workbooks and zips, opened with their password where they have one (1.36), in the readers' worker
+as it is: no policy, no request and nothing kept that was not before.
+版本 0.52 加入 Excel 表格和压缩包（1.36），要密码的用密码打开，都在原来读文件的 worker 里：安全策略、请求、留下的东西都没有变。
 
 ## 1. The vault
 
@@ -3152,3 +3156,38 @@ nothing new in IndexedDB.
 overlapping pictures, the month's total, a line put right), `tests/ocr.test.ts` (the reader around stand-ins for the
 networks, and the worker's loader), `tests/ledger.test.ts` (a bill, then the next picture of it), `tests/third-import.test.ts`
 (the policy, and what the code may touch), `scripts/check-app.ts` (two invented pictures through the real networks).
+
+### 1.36 Excel workbooks and zips (IN-1 and IN-5 as amended, 24 December 2026)
+
+A workbook is a zip of XML files, and Alipay and WeChat Pay email a person their own bill in a zip with a password.
+Written by Claude. It touches no sign-in, session, vault encryption, sync or authorization code, so SEC-9 asks for no
+second reviewer.
+
+**Where it runs.** In the readers' worker (`web/app/reader.ts`), whose policy is `default-src 'none'`, with the clock
+every reading has (30 seconds). `src/core/zip.ts` lists a zip and unpacks from it, `src/core/xlsx.ts` turns the first
+sheet into the CSV text any other file is, `src/core/walletfile.ts` reads the two apps' tables. No library was added.
+
+**The password.** Typed into a plain field of the import screen, handed to the worker with the file, used once, and let
+go with the message that carried it. It is in no record, no storage and no request. A browser is told not to keep it
+(`autocomplete="off"`), and it opens nothing of MoneyLens's: it is the one the app made for that one file.
+
+**Cryptography that is not the vault's.** `src/core/zippass.ts` has the old zip cipher, SHA-1, PBKDF2 and AES written
+out, because the browser's own cannot open these files (no ZipCrypto; AES counted from the other end) and answers later,
+where the readers answer at once. It only ever opens a file the person already has. The vault's own is
+`src/vault/crypto.ts`, on WebCrypto and nothing else, and shares no line with it. The tests hold each of the four against
+Node's (OpenSSL's) on random input.
+
+| Threat | How | What stands against it |
+|---|---|---|
+| A zip that unpacks to gigabytes | Its size said small, or many files | What is unpacked is exactly as long as the zip says or it is refused; one that says more than 40 MB in all, 10 MB for a statement, or 2,000 files is refused before anything is unpacked; the clock ends the worker |
+| A damaged or hostile workbook | Sizes and places that point outside, broken codes, endless tags | Every number is checked against the bytes there are; rows stop at 60,000 and columns at 100; `tests/xlsx.test.ts` and `tests/zip.test.ts` read hundreds of damaged ones |
+| Formulas, links and macros in a sheet | A cell that calculates or fetches | None is worked out or followed: only the value last saved is read, as text (IMP-5) |
+| A wrong password that seems right | The old cipher lets one in 256 past its first byte | The file's own checksum is looked at after, and AES's ten bytes: another password is told it is wrong |
+| Someone else's bill | A file that was forwarded | As for any statement (ALLOW-4) |
+
+**What is kept.** The lines, like any other file's: the day, the amount, whom it was to, what for and the app's own kind.
+Not the person's name, the app's account, the order numbers or how a payment was made, all of which the files have.
+
+**Tests.** `tests/zip.test.ts`, `tests/xlsx.test.ts`, `tests/walletfile.test.ts`, `tests/batch.test.ts`,
+`tests/third-import.test.ts` (what the code may touch), `scripts/check-app.ts` (an invented bill in a locked zip, a wrong
+password first, then what the pictures of the same month did not have; nothing is asked for but the app's own files).

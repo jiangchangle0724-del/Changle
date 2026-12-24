@@ -3,8 +3,8 @@
 // does the job on the next turn, or holds it, or fails. The browser check runs the real worker (scripts/check-app.ts).
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
-import { readFile, readPages, reread, type Hints, type Reading } from "../src/app/importing";
-import { answer, type Job } from "../src/app/readerjob";
+import { readFile, readPages, reread, type Hints } from "../src/app/importing";
+import { answer, type Answer, type Job } from "../src/app/readerjob";
 import { makePdf } from "./pdfmake";
 import { CARD_SUMMARY, CARD_TABLE } from "./pdfsamples";
 import { bankV1, bytesOf } from "./samples";
@@ -17,7 +17,7 @@ const OPEN = "Date,Description,Amount\n10/01/2026,CAFE MAPLE,4.50\n10/02/2026,NO
 
 test("the worker's job is the readers' own: a file, a PDF's pages, a file read again; and what the readers throw is a damaged file", async () => {
   // (through structured cloning, as the worker gets it and gives it back)
-  const job = (j: Job): Reading => structuredClone(answer(structuredClone(j)));
+  const job = (j: Job): Answer => structuredClone(answer(structuredClone(j)));
   for (const bytes of [bytesOf(OPEN), bytesOf(bankV1()), makePdf([{ runs: CARD_SUMMARY }, { runs: CARD_TABLE }]), bytesOf("\x89PNG\r\n\x1a\n")]) assert.deepEqual(job({ op: "file", bytes, hints: BANK }), readFile(bytes, BANK));
   const first = readFile(bytesOf(OPEN), BANK);
   if (first.is !== "read" || !first.layout || first.text === undefined) return assert.fail("not read");

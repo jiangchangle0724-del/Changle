@@ -43,18 +43,19 @@ function tableOf(rows: Rows, head: number, columns: { type: string; who: string;
   return { paid, unread };
 }
 
-/** Paid and paid back whole: neither is there. `ofPayment`: whether a refund is that payment's. */
-function withoutReturned(paid: readonly Paid[], isRefund: (p: Paid) => boolean, ofPayment: (refund: Paid, payment: Paid) => boolean): { left: Paid[]; from: Map<Paid, Paid> } {
-  const gone = new Set<Paid>(), from = new Map<Paid, Paid>();
-  for (const refund of paid) {
-    if (!isRefund(refund)) continue;
-    const payment = paid.find((p) => p !== refund && !gone.has(p) && !isRefund(p) && p.fen >= refund.fen && ofPayment(refund, p));
+/** Paid and paid back whole: neither is there. `ways`: how a refund is known to be a payment's, the surest first. */
+function withoutReturned(paid: readonly Paid[], isRefund: (p: Paid) => boolean, ...ways: ((refund: Paid, payment: Paid) => boolean)[]): { left: Paid[]; from: Map<Paid, Paid> } {
+  const gone = new Set<Paid>(), from = new Map<Paid, Paid>(), refunds = paid.filter(isRefund);
+  for (const ofPayment of ways) for (const refund of refunds) {
+    if (gone.has(refund) || from.has(refund)) continue;
+    const payment = paid.find((p) => !gone.has(p) && !isRefund(p) && p.fen >= refund.fen && ofPayment(refund, p));
     if (!payment) continue;
     if (payment.fen === refund.fen) gone.add(payment).add(refund);
     else from.set(refund, payment);
   }
   return { left: paid.filter((p) => !gone.has(p)), from };
 }
+const before = (one: Paid, other: Paid): boolean => one.posted + one.time <= other.posted + other.time;
 
 /** What the page of words says: the days it covers, and what went out and came in. */
 function said(rows: Rows, head: number): { from?: Day; to?: Day; out?: number; in?: number } {
@@ -91,8 +92,9 @@ const ALIPAY: CsvParser = {
   read(rows) {
     const head = headAt(rows, "交易分类", "交易对方"), table = tableOf(rows, head, { type: "交易分类", who: "交易对方", what: "商品说明", state: "交易状态", order: "交易订单号" });
     const isRefund = (p: Paid): boolean => p.type === "退款" || /^退款/.test(p.what) || p.state === "退款成功";
-    // (a refund's number begins with the number of what it is for)
-    const { left, from } = withoutReturned(table.paid, isRefund, (refund, p) => p.order.length > 10 && refund.order.startsWith(p.order));
+    // (a refund's number begins with the number of what it is for; where it does not, a payment since closed, to the same shop for as much, is it)
+    const { left, from } = withoutReturned(table.paid, isRefund, (refund, p) => p.order.length > 10 && refund.order.startsWith(p.order),
+      (refund, p) => p.state === "交易关闭" && p.fen === refund.fen && p.who === refund.who && before(p, refund));
     return statementOf("alipay", rows, head, table, left, (p) => {
       const who = blank(p.who) ? p.what || p.type : p.who, memo = blank(p.what) ? undefined : p.what, words = `${who} ${p.what}`;
       if (isRefund(p)) { const of = from.get(p); return { amount: p.fen, description: who, memo: memo ?? "退款", trade: of && !blank(of.type) ? of.type : "退款" }; }
@@ -114,7 +116,7 @@ const WECHAT: CsvParser = {
   read(rows) {
     const head = headAt(rows, "交易类型", "当前状态"), table = tableOf(rows, head, { type: "交易类型", who: "交易对方", what: "商品", state: "当前状态", order: "交易单号" });
     const isRefund = (p: Paid): boolean => /退款$/.test(p.type), whole = (p: Paid): boolean => /全额退款|已退还/.test(p.state);
-    const { left } = withoutReturned(table.paid, isRefund, (refund, p) => p.way === -1 && whole(p) && p.fen === refund.fen && p.posted + p.time <= refund.posted + refund.time);
+    const { left } = withoutReturned(table.paid, isRefund, ...[true, false].map((named) => (refund: Paid, p: Paid): boolean => p.way === -1 && whole(p) && p.fen === refund.fen && before(p, refund) && (!named || p.who === refund.who || refund.type.startsWith(p.who))));
     return statementOf("wechat", rows, head, table, left.filter((p) => !(p.way === -1 && whole(p))), (p) => {
       const plain = p.type === "商户消费", who = !blank(p.who) ? p.who : !blank(p.what) ? p.what : p.type;
       const memo = plain ? (blank(p.what) ? undefined : p.what) : p.type, trade = /红包/.test(p.type) ? "红包" : undefined;

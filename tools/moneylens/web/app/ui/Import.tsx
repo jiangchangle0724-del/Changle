@@ -42,6 +42,7 @@ import { isPicture, notesOf, readPictures, type Went } from "./pictures";
 import { readWhole, type Whole } from "./reading";
 import { ShotLine, ShotsEntry, ShotsFacts, ShotsReading, ShotsSum } from "./Shots";
 import { Statements } from "./Statements";
+import { isZip, Locked, unzipped } from "./Unzip";
 import { deleteDrops } from "../../../src/app/inbox";
 
 const KINDS: readonly AccountKind[] = ["chequing", "savings", "credit"];
@@ -53,6 +54,8 @@ type Step =
   | { at: "reading"; pdf: boolean }
   /** Pictures of a payment app's bill being read: how far along that is, once there is something to show. */
   | { at: "shots"; now: Went | null }
+  /** A zip that asks for its password (Unzip.tsx). */
+  | { at: "locked"; name: string; wrong: boolean; tries: number; give: (password: string | null) => void }
   | { at: "unclear"; text: string; table: Table }
   | { at: "which"; target?: Target; read: Reading & { is: "read" } }
   /** Several at once. `reading`: which of them is being read, while they are. `done`: what of them is in so far. */
@@ -313,10 +316,21 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
     return (await job.done) ?? { is: "refused", why: "no-picture-reader" };
   };
 
-  /** What was chosen, or dropped: one file, several, pictures, or some of each. */
-  const start = (files: File[]): void => {
+  /** The zips among them opened first, each with the password the person gives for it. */
+  const startZips = async (files: File[]): Promise<void> => {
+    const now = ++turn.current, here = (): boolean => alive.current && now === turn.current;
+    let tries = 0;
+    setStep({ at: "reading", pdf: false });
+    const all = await unzipped(files, here, (name, wrong) => new Promise((give) => setStep({ at: "locked", name, wrong, tries: ++tries, give })));
+    if (all?.length) start(all, true);
+    else if (all) setStep({ at: "file" });
+  };
+
+  /** What was chosen, or dropped: one file, several, pictures, zips, or some of each. */
+  const start = (files: File[], opened = false): void => {
     many.current = null;
     fromDrop.current = null;
+    if (!opened && files.some(isZip)) return void startZips(files);
     const pictures = files.filter(isPicture), rest = files.filter((file) => !isPicture(file));
     if (pictures.length && !rest.length) {
       const now = ++turn.current, here = (): boolean => alive.current && now === turn.current;
@@ -579,6 +593,12 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
             setStep({ at: "reading", pdf: false });
             void choose(sampleStatement()).catch(() => went(undefined, { is: "refused", why: "malformed" }));
           }}>{t("demoSample")}</button>}
+        </Shell>
+      );
+    case "locked":
+      return (
+        <Shell back={back} at={0}>
+          <Locked name={step.name} wrong={step.wrong} tries={step.tries} give={step.give} />
         </Shell>
       );
     case "shots":
@@ -895,7 +915,7 @@ function FilePicker({ chosen, again, terms }: { chosen: (files: File[]) => void;
         class="file"
         type="file"
         multiple
-        accept=".csv,.xlsx,.ofx,.qfx,.pdf,.txt,text/csv,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        accept=".csv,.xlsx,.ofx,.qfx,.pdf,.txt,.zip,text/csv,application/pdf,application/zip,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         onChange={(e) => {
           const files = [...(e.currentTarget.files ?? [])];
           // (the same file can be chosen again after a refusal)
@@ -1153,9 +1173,9 @@ function PreviewView({ store, step, book, toggle, amend, held, keep, cancel, cha
       {taking === 0 && shown.fills.length > 0 && <Note tone="done">{t("previewFills", { n: shown.fills.length })}</Note>}
       {shots && <p class="hint">{t("shotsTap")}</p>}
       <ul class="list lines">
-        {/* (under the name it will have among the transactions; the statement's own words after it, where they say more) */}
+        {/* (under the name it will have among the transactions; the statement's own words after it, where they say more: what stands beside the name alone, where the name is theirs) */}
         {shown.rows.map((row, i) => {
-          const said = row.classified.merchant ?? lineTitle(row.line), words = wording(row.line), fill = row.held === undefined ? undefined : fills.get(row.held), left = step.without.includes(i);
+          const said = row.classified.merchant ?? lineTitle(row.line), words = said === row.line.description && row.line.memo ? row.line.memo : wording(row.line), fill = row.held === undefined ? undefined : fills.get(row.held), left = step.without.includes(i);
           return <li class={`list-item line preview-line line-${row.status}${left ? " is-left" : ""}`} key={i}>
             {row.status === "fresh" || fill ? <Swatch category={fill ?? row.classified.category} class="line-key" /> : <Sign d={row.status === "exact" ? SIGN.held : SIGN.maybe} class="line-key" />}
             <span class="list-main">

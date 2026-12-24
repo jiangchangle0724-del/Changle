@@ -9,6 +9,8 @@ import { makePdf } from "../tests/pdfmake";
 import { dayOnce } from "../tests/pdflayouts";
 import { CARD_SUMMARY, CARD_TABLE } from "../tests/pdfsamples";
 import { bankV1, cardV2, CHEQUING_NUMBER, SAVINGS_NUMBER } from "../tests/samples";
+import { wechatFile, type Row } from "../tests/walletsamples";
+import { zipOf } from "../tests/workbook";
 import { MAIN, ORIGIN, peek, start } from "../tests/platform/run";
 import { MemoryRemote } from "../src/vault/memory";
 import { packPulled, packPushed, unpackPush } from "../src/server/wire";
@@ -743,7 +745,7 @@ try {
   const readers = await readerStarts;
   assert.match(new URL(readers.url()).pathname, /^\/assets\/reader-[A-Za-z0-9]+\.js$/);
   const readerEnds = new Promise<"ended">((resolve) => readers.once("close", () => resolve("ended")));
-  await page.getByText("这不像银行导出的账单。表格文件和网页都读不了。", { exact: true }).waitFor();
+  await page.getByText("这不像导出的账单。网页和老式的 .xls 表格读不了。", { exact: true }).waitFor();
   await page.getByRole("button", { name: "换一个文件" }).waitFor();
   // and a file past the readers' limit, before a byte of it is read
   await page.setInputFiles("#statement-file", { name: "video.mp4", mimeType: "video/mp4", buffer: Buffer.alloc(10 * 1024 * 1024 + 1) });
@@ -4465,6 +4467,34 @@ try {
       window.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
     }, [...await on.screenshot()]);
     await on.getByText("没看出支付宝或微信的账单。打开它们的「账单」页截图，再选进来。", { exact: true }).waitFor({ timeout: 90_000 });
+    // The same app's own file of the month as it emails it, a workbook in a zip with a password: opened here, checked
+    // against its own totals, and only what the pictures did not have is new. What was paid back is neither.
+    const paid = (at: string, who: string, what: string, yuan: number, more: Partial<Row> = {}): Row => ({ at: `2026-11-${at}:09`, kind: "商户消费", who, what, way: "支出", yuan, ...more });
+    const emailed = { name: "微信支付账单(20261101-20261128).zip", mimeType: "application/zip", buffer: Buffer.from(zipOf([{ name: "微信支付账单流水文件.xlsx", lock: { password: "482913", bits: 256 }, from: wechatFile([
+      paid("27 16:48", "云朵咖啡", "拿铁", 25.5), paid("27 08:12", "地铁出行-风铃线", "乘车", 2.4), paid("26 20:01", "小满", "/", 50, { kind: "转账", way: "收入", state: "已存入零钱" }), paid("25 18:20", "青禾生鲜", "买菜", 64),
+      paid("25 10:00", "暖冬服饰旗舰店", "毛衣", 99, { kind: "暖冬服饰旗舰店-退款", way: "收入", state: "已全额退款" }), paid("24 21:15", "暖冬服饰旗舰店", "毛衣", 99, { state: "已全额退款" }), paid("23 19:02", "松果超市(滨河路店)", "日用", 80), paid("10 12:05", "一碗半米粉", "午饭", 18),
+    ], { from: "2026-11-01", to: "2026-11-28" }) }])) };
+    await on.setInputFiles("#statement-file", emailed);
+    await on.getByRole("heading", { name: "这个压缩包要密码", exact: true }).waitFor();
+    await on.locator("#unzip-password:focus").waitFor();
+    await on.getByRole("button", { name: "打开", exact: true }).click();
+    await on.getByText("先输入密码。", { exact: true }).waitFor();
+    await on.locator("#unzip-password").fill("000000");
+    await on.keyboard.press("Enter");
+    await on.getByText("密码不对。对着那条消息再输一次。", { exact: true }).waitFor();
+    await screen(on, "import-zip-password-zh", true);
+    // (as copied from the message, a space and all)
+    await on.locator("#unzip-password").fill(" 482913 ");
+    await on.keyboard.press("Enter");
+    await on.getByText("存进：微信支付", { exact: true }).waitFor();
+    await on.getByText("和文件里写的收支合计对上了。", { exact: true }).waitFor();
+    assert.deepEqual(await lines(), ["一碗半米粉 -¥18.00", "松果超市(滨河路店) -¥80.00", "青禾生鲜 -¥64.00", "小满 +¥50.00", "地铁出行-风铃线 -¥2.40", "云朵咖啡 -¥25.50"]);
+    await screen(on, "wallet-file-preview-zh", true);
+    await on.getByRole("button", { name: "存进保险库（1 笔）", exact: true }).click();
+    await on.getByRole("heading", { name: "存好了", exact: true }).waitFor();
+    await on.getByRole("button", { name: "好了", exact: true }).click();
+    await homeTitle(on).waitFor();
+    assert.equal(await came() - before, 3560 + 3438 + 4436 + 1200 + 777 + 360);
     // (nothing but the app's own files was asked for, by nothing that could carry a picture; and nothing of one was kept in the browser)
     assert.deepEqual([...new Set(sent)].filter((one) => !/^GET \/assets\/(?:ocr\.js|ort\.wasm|(?:find|read)\.onnx|[\w-]+\.(?:js|css|woff2|svg))$/.test(one)), []);
     assert.ok(["ocr.js", "ort.wasm", "find.onnx", "read.onnx"].every((name) => sent.includes(`GET /assets/${name}`)), [...new Set(sent)].join());
@@ -4472,6 +4502,14 @@ try {
     await place(on, "首页");
     await railLanguage(on, "English");
     await on.setViewportSize({ width: 320, height: 640 });
+    // (and one left closed: back to choosing)
+    await on.getByRole("button", { name: "Import", exact: true }).click();
+    await on.setInputFiles("#statement-file", emailed);
+    await on.getByRole("heading", { name: "This zip file asks for a password", exact: true }).waitFor();
+    await screen(on, "import-zip-password-320-en", true);
+    await on.getByRole("button", { name: "Leave this one out", exact: true }).click();
+    await on.getByText("Choose statement files", { exact: true }).waitFor();
+    await place(on, "Home");
     await on.getByRole("button", { name: "Add a line", exact: true }).click();
     await sheet.waitFor();
     await screen(on, "enter-line-320-en", true);
@@ -4481,6 +4519,7 @@ try {
     assert.ok(asked.every((year) => /^20\d\d$/.test(year)), asked.join());
     assert.deepEqual(purseErrors, []);
     console.log("bills of two payment apps are read from pictures of them on the device, checked against their own sums, put right beside the picture and saved once; nothing of a picture is sent");
+    console.log("the file such an app emails is opened with its password on the device, agrees with its own totals, and brings in only what is new");
     console.log("cash is written down by hand in any currency, told in one by its day's rate, taken back whole, and kept apart when asked");
   } finally {
     await purse.close();
