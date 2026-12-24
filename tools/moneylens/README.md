@@ -227,6 +227,15 @@ leave one with an empty page or white words on white, and are easily written wit
 
 Where the app cannot start at all, `index.html` says so by itself after twelve seconds: no script is needed for it.
 
+**Safari does some things its own way** (where a line ends, most of all), and the browser check runs in Chrome. Two ways
+to see the demo as an iPhone shows it, both by the same tour of every screen (`scripts/ios/tour.js`), which notes an
+amount cut in two, a mark at the start of a line, words past their box, a field the phone would zoom into:
+
+- `node scripts/ios/webkit.mjs OUT` (its head says what it needs once): Safari's engine on this machine, a minute for
+  each language and width, without the iPhone's fonts and bars.
+- The label `ios-moneylens` on a pull request: Apple's iPhone simulator on GitHub's Mac, with a picture of every screen.
+  Half an hour or so. Do it after a change to how screens look.
+
 | File | What it does |
 | --- | --- |
 | `web/app/index.html`, `main.tsx` | The one page, and its start |
