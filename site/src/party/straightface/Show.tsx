@@ -101,14 +101,14 @@ function ShowBook({ who, look, stand, picked, i }: { who: Who; look: Look; stand
  * The row and its show. `onEnd` once, when the last book is open and has been seen (a tap goes straight
  * there); `settled`: it has been on already (a phone that came back), so every book is open.
  */
-export function BookShow({ verdict, onEnd, onTruth, settled = false, quiet = false }: { verdict: Verdict; onEnd: () => void; onTruth?: (at: { x: number; y: number }) => void; settled?: boolean; quiet?: boolean }) {
+export function BookShow({ verdict, onEnd, onTruth, settled = false, quiet = false, solo = false }: { verdict: Verdict; onEnd: () => void; onTruth?: (at: { x: number; y: number }) => void; settled?: boolean; quiet?: boolean; /** the judge is the one with the phone, and nobody else is there (SoloStraightFace.tsx) */ solo?: boolean }) {
   const say = useSay();
   const { judge, accused, honest, speakers } = verdict;
   const right = accused.id === honest.id;
   // (by who they are, not by the objects: a table's phones get new ones whenever anything happens in the
   // room, a cheer or somebody coming in, and the show must not start over for that)
   const cast = [...speakers.map((x) => x.id), accused.id, honest.id].join("|");
-  const beats = useMemo(() => running(speakers.map((x) => x.id), accused.id, honest.id), [cast]); // eslint-disable-line react-hooks/exhaustive-deps
+  const beats = useMemo(() => running(speakers.map((x) => x.id), accused.id, honest.id, solo), [cast]); // eslint-disable-line react-hooks/exhaustive-deps
   const all = (): Record<string, Look> => Object.fromEntries(speakers.map((x) => [x.id, x.id === honest.id ? "true" : "blank"]));
   const [looks, setLooks] = useState<Record<string, Look>>(() => (settled ? all() : {}));
   const [line, setLine] = useState<"said" | "is-it" | "right" | "wrong" | "then-who" | "honest">(settled ? (right ? "right" : "honest") : "said");
@@ -193,7 +193,8 @@ export function BookShow({ verdict, onEnd, onTruth, settled = false, quiet = fal
         setLine(b.id === accused.id ? "is-it" : "then-who");
         if (!quiet) {
           sfx.whoosh(0.5);
-          sfx.drumroll(b.id === accused.id ? 1.55 : 0.95, 0.75);
+          // (as long as it takes until that one opens)
+          sfx.drumroll((b.id === accused.id ? 1.55 : 0.95) - (solo ? (b.id === accused.id ? 0.45 : 0.15) : 0), 0.75);
           if (b.id === accused.id) timers.current.push(window.setTimeout(() => cue.openBook(), 740));
         }
       } else if (b.k === "open") {
@@ -225,9 +226,9 @@ export function BookShow({ verdict, onEnd, onTruth, settled = false, quiet = fal
   }, [beats]);
 
   const words: Record<typeof line, ReactNode> = {
-    said: say(S.showSaid, { judge: judge.name, name: accused.name }),
+    said: solo ? say(S.soloSaid, { name: accused.name }) : say(S.showSaid, { judge: judge.name, name: accused.name }),
     "is-it": say(S.showIsIt, { name: accused.name }),
-    right: say(S.showRight, { judge: judge.name }),
+    right: solo ? say(S.soloRight) : say(S.showRight, { judge: judge.name }),
     wrong: say(S.showWrong, { name: accused.name }),
     "then-who": say(S.showThenWho),
     honest: say(S.showHonest, { name: honest.name }),

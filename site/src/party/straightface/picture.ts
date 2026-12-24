@@ -17,7 +17,8 @@ export type NightPage = {
   title: string;
   date: string;
   people: { name: string; kind: string; means: string; use: string; score: string; color: string; first: boolean }[];
-  words: { main: string; sub: string; means: string }[];
+  /** `quiz`: its meaning is blacked out, for whoever is sent this and has yet to guess; `right`: red pencil beside it, as in a school book */
+  words: { main: string; sub: string; means: string; quiz?: boolean; right?: boolean }[];
   wordsHeading: string;
   scan: string;
   /** the game in one line, for whoever sees the picture and wasn't there */
@@ -206,6 +207,26 @@ export async function drawNight(p: NightPage): Promise<HTMLCanvasElement> {
       if (i < p.people.length - 1) line(y);
     }
 
+    /** a teacher's red pencil: right, or not */
+    const mark = (right: boolean, x: number, my: number) => {
+      if (!ink) return;
+      ctx.strokeStyle = RED;
+      ctx.lineWidth = 7;
+      ctx.lineCap = ctx.lineJoin = "round";
+      ctx.beginPath();
+      if (right) {
+        ctx.moveTo(x - 21, my - 1);
+        ctx.lineTo(x - 7, my + 15);
+        ctx.quadraticCurveTo(x + 5, my - 12, x + 27, my - 25);
+      } else {
+        ctx.moveTo(x - 15, my - 17);
+        ctx.lineTo(x + 16, my + 13);
+        ctx.moveTo(x + 14, my - 19);
+        ctx.lineTo(x - 16, my + 14);
+      }
+      ctx.stroke();
+    };
+
     // the words
     y += 40;
     if (ink) {
@@ -218,16 +239,30 @@ export async function drawNight(p: NightPage): Promise<HTMLCanvasElement> {
     for (const w of p.words) {
       await breathe();
       // (one or two characters: larger, as on the slips)
-      const top = { "is-char": 76, "is-pair": 52, "": 40 }[few(w.main)];
-      y += 50 + (top - 40) * 0.8;
+      const top = { "is-char": 76, "is-pair": 52, "": w.quiz ? 46 : 40 }[few(w.main)];
+      // (five of them, and the picture is still 3:4)
+      y += (w.quiz ? 54 : 50) + (top - 40) * 0.8;
+      if (w.right !== undefined) mark(w.right, X + inner - 34, y - 14);
+      const room = inner - (w.right === undefined ? 0 : 84);
       ctx.fillStyle = INK;
-      const px = type.fit("serif", w.main, inner, top, 24);
+      const px = type.fit("serif", w.main, room - (w.quiz ? 150 : 0), top, 24);
       put("serif", px, w.main, X, y);
-      const mw = type.width("serif", px, w.main);
+      let end = type.width("serif", px, w.main);
       const small = Math.min(28, px);
       ctx.fillStyle = INK2;
       const side = beside(w.sub, "text");
-      if (w.sub && mw + 18 + type.width(side, small, w.sub) <= inner) put(side, small, w.sub, X + mw + 18, y);
+      const sw = w.sub ? 18 + type.width(side, small, w.sub) : 0;
+      if (sw && end + sw <= room - (w.quiz ? 150 : 0)) {
+        put(side, small, w.sub, X + end + 18, y);
+        end += sw;
+      }
+      if (w.quiz) {
+        // from the word to the mark, like the dots in a book's contents
+        ctx.fillStyle = INK;
+        if (ink) ctx.fillRect(X + end + 24, y - 31, room - end - 24, 36);
+        y += 37;
+        continue;
+      }
       y += 44;
       for (const l of lines("text", 28, w.means, inner)) {
         put("text", 28, l, X, y);

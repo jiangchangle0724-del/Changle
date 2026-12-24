@@ -1,4 +1,4 @@
-import { Bot, Play, RadioTower, Smartphone, Sparkles, Tv, UserPlus } from "lucide-react";
+import { Bot, Gavel, Play, RadioTower, Smartphone, Sparkles, Tv, UserPlus } from "lucide-react";
 import { MemberMark } from "../account/MemberMark";
 import { HOW } from "../games/how";
 import type { GameMeta } from "../games/registry";
@@ -212,6 +212,16 @@ export function Modes({
               {zh ? "一个人：画给团子猜" : "Solo: draw for Dumpling"} {SOLO_FOR_MEMBERS && <MemberMark lang={lang} />}
             </strong>
             <small>{zh ? "六个词，每个 20 秒，它一边看一边猜" : "Six words, 20 seconds each. It guesses as you draw"}</small>
+          </span>
+        </button>
+      )}
+      {/* 一本正经 for one: three of them explain, you are the judge (party/straightface/SoloStraightFace.tsx) */}
+      {g.id === "straightface" && (
+        <button type="button" className="mode-btn" onClick={() => (primeAudio(), go({ kind: "game", id: "straightface", c: "solo" }))}>
+          <Gavel size={22} />
+          <span>
+            <strong>{zh ? "一个人：你当裁判" : "Solo: be the judge"}</strong>
+            <small>{zh ? "三个人都说知道，只有一个没瞎编。五个词，两分钟" : "Three swear they know. One really does. Five words, two minutes"}</small>
           </span>
         </button>
       )}

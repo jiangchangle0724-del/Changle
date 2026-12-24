@@ -26,6 +26,7 @@ import { TOOLS, type ToolId } from "../src/tools/ids";
 import { csp } from "./csp";
 import { drawCards } from "./cards";
 import { type Built, filesOf, openings, withOpening } from "./openings";
+import { openingSerious, SERIOUS } from "./openingSerious";
 import { openingWish, WISH_LIGHT } from "./openingWish";
 
 const SITE = "https://changle.ca";
@@ -141,6 +142,7 @@ for (const world of WORLDS.filter((w) => w !== "table"))
 // An online table (/t/ABCD is this page) and the big screen (/tv, /tv/ABCD): public/_redirects. Each has a first
 // picture of its own (openings.ts), and a link to one says what it is in a chat.
 const opening = openings(html, built);
+const serious = await openingSerious(html, built);
 rmSync(dirname(MANIFEST), { recursive: true });
 // 猜歌名's challenge links open straight into the game (/g/name-that-tune/play?c=…): a page of its own for that
 // address, so a chat app's preview says what it is, and the game's own files come beside the first download
@@ -154,6 +156,21 @@ write(
     image: picture(TUNE.slug) ?? picture("default"),
     head: [...filesOf(html, built, "Tune"), ...["base", "arm"].map((part) => `<link rel="preload" as="image" href="/art/v1/deck/${part}.webp" />`)],
   }),
+);
+// 一本正经's: the same, and 一个人当裁判 (?c=solo, where a post leads: /cidian) with its first page in it: openingSerious.ts
+write(
+  `g/${SERIOUS.slug}/play.html`,
+  withOpening(
+    page({
+      title: gameTitle("straightface"),
+      description: `${HOW.straightface.how.zh}${HOW.straightface.how.en}`,
+      path: `/g/${SERIOUS.slug}`,
+      image: picture(SERIOUS.slug) ?? picture("default"),
+      head: serious.head,
+    }),
+    serious,
+    SERIOUS.gel,
+  ),
 );
 write(
   "t.html",
@@ -231,9 +248,9 @@ console.log(`postbuild: ${n} game pages, ${collectionPaths.length} collections, 
 const paths = ["/", "/tools", "/wish", ...toolIds.map((id) => `/tools/${id}`), "/tools/finance", ...collectionPaths, ...GAMES.filter((g) => g.ready && !g.hidden).map((g) => `/g/${g.slug}`), "/eat", "/trip", "/go", "/tuan/", "/nye", "/cny", "/split"];
 write("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths.map((path) => `  <url><loc>${SITE}${esc(path)}</loc></url>`).join("\n")}\n</urlset>\n`);
 
-// The pages' policy (csp.ts), with the fingerprints of the scripts written in index.html, t.html, tv.html, wish.html and the cards themselves and
+// The pages' policy (csp.ts), with the fingerprints of the scripts written in index.html, t.html, tv.html, wish.html, 一本正经's play.html and the cards themselves and
 // of the Tools tab's list of pages to get ready (lib/ahead.ts): any other script written into a page doesn't run.
-const inline = [...[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]), opening.table.script, opening.tv.script, ...cards.scripts, wishOpening.script, RULES_TEXT].map((text) => `'sha256-${createHash("sha256").update(text).digest("base64")}'`);
+const inline = [...[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]), opening.table.script, opening.tv.script, ...cards.scripts, wishOpening.script, serious.script, RULES_TEXT].map((text) => `'sha256-${createHash("sha256").update(text).digest("base64")}'`);
 const headers = readFileSync(join(dist, "_headers"), "utf8");
 if (!headers.includes("{{csp}}")) throw new Error("dist/_headers has no {{csp}} to fill in: did public/_headers change?");
 // (local runs against a rooms server of their own: the pages may ask that one)

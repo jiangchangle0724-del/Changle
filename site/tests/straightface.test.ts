@@ -13,7 +13,12 @@ import { ASKS, BLUFF_TIPS, HONEST_TIPS, oneOf } from "../src/data/straightfaceAs
 import { SENSES } from "../src/data/straightfaceNight";
 import { careers, traits } from "../src/shared/straightface/night";
 import { GAVEL_MS, running, runningTime } from "../src/shared/straightface/show";
+import { inTwo, textEms } from "../src/party/straightface/fit";
 import { wrap } from "../src/party/straightface/lines";
+import { fiveMore, hearing, soloCards, todays } from "../src/party/straightface/soloDeal";
+import { dayOf, SELVES, WORDS as FIVE } from "../src/party/straightface/soloRules";
+import { BRIEF_EN, BRIEF_ZH, NOT_HERE } from "../src/data/straightfaceBrief";
+import { soloFile, soloPath } from "../scripts/serious_words";
 import { S as WORDS } from "../src/party/straightface/text";
 import { isOver } from "../src/online/table/menu";
 import { freshRoom, RoomEngine } from "../src/shared/engine/room";
@@ -36,10 +41,10 @@ function throws(fn: () => void, pattern: RegExp | string, msg: string) {
     ok(e instanceof GameError && (pattern instanceof RegExp ? pattern.test(text) : text.includes(pattern)), `${msg} (threw: ${text})`);
   }
 }
-function test(name: string, fn: () => void) {
+async function test(name: string, fn: () => void | Promise<void>) {
   const before = failures;
   try {
-    fn();
+    await fn();
   } catch (e) {
     failures++;
     console.log("  THREW:", e);
@@ -91,7 +96,7 @@ const fakeRound = (i: number, judgeId: string, honestId: string, accusedId: stri
 
 /* ---------- the picture's lines ---------- */
 
-test("straightface: a line of the picture never starts with a comma, and never ends with an opening bracket", () => {
+await test("straightface: a line of the picture never starts with a comma, and never ends with an opening bracket", () => {
   const w = (s: string) => [...s].length;
   const cases: [string, number, string[]][] = [
     ["一二三，四五「六七」", 3, ["一二三，", "四五", "「六七」"]],
@@ -112,7 +117,7 @@ test("straightface: a line of the picture never starts with a comma, and never e
 
 /* ---------- the type the dictionaries are printed in ---------- */
 
-test("straightface: every Chinese character of the cards' words is in the type's first file", () => {
+await test("straightface: every Chinese character of the cards' words is in the type's first file", () => {
   const type = join(here, "src/party/straightface/type");
   /** what each file of a stylesheet has */
   const faces = (css: string) =>
@@ -134,7 +139,7 @@ test("straightface: every Chinese character of the cards' words is in the type's
 
 /* ---------- the card bank ---------- */
 
-test("straightface: the card bank is valid, bilingual, sourced, has a fun fact everywhere and leaks nothing", () => {
+await test("straightface: the card bank is valid, bilingual, sourced, has a fun fact everywhere and leaks nothing", () => {
   const errs = validateDeck(cards);
   ok(errs.length === 0, `validateDeck: ${errs.join("; ")}`);
   ok(cards.length >= 40, `${cards.length} cards`);
@@ -153,7 +158,7 @@ test("straightface: the card bank is valid, bilingual, sourced, has a fun fact e
   ok(warns.length <= 12, `lint warnings: ${warns.length}`);
 });
 
-test("straightface: validateCard requires funFact and source, refuses a bracketed gloss and a duplicate term", () => {
+await test("straightface: validateCard requires funFact and source, refuses a bracketed gloss and a duplicate term", () => {
   const base = cards[0];
   ok(validateCard({ ...base, funFact: { zh: "", en: "" } }).some((e) => e.includes("funFact")), "missing funFact");
   ok(validateCard({ ...base, source: "" }).some((e) => e.includes("source")), "missing source");
@@ -165,7 +170,7 @@ test("straightface: validateCard requires funFact and source, refuses a brackete
   ok(lintDeck([base]).length === 0, "lint passes the plain term");
 });
 
-test("straightface: the bank holds 400 cards, the four newest packs 25 each", () => {
+await test("straightface: the bank holds 400 cards, the four newest packs 25 each", () => {
   ok(cards.length >= 400, `${cards.length} cards`);
   for (const p of ["yueyu", "hangdang", "animals", "oldjobs"]) {
     const deck = cards.filter((c) => c.pack === p);
@@ -175,7 +180,7 @@ test("straightface: the bank holds 400 cards, the four newest packs 25 each", ()
   }
 });
 
-test("straightface: every pack has its table, its picture and enough cards; Chinese packs show the word with its reading, English packs the word itself", () => {
+await test("straightface: every pack has its table, its picture and enough cards; Chinese packs show the word with its reading, English packs the word itself", () => {
   for (const p of PACKS) {
     const deck = cards.filter((c) => c.pack === p);
     // fifteen: a game of nine from one pack never repeats a card, and every level has a few
@@ -203,7 +208,7 @@ test("straightface: every pack has its table, its picture and enough cards; Chin
   ok(lintDeck([idiom]).length === 0, "a Chinese original may quote itself in its definition");
 });
 
-test("straightface: a Chinese table starts with the Chinese packs, an English table with the English ones, both with the packs any table can play", () => {
+await test("straightface: a Chinese table starts with the Chinese packs, an English table with the English ones, both with the packs any table can play", () => {
   const zh = defaultPacks("zh");
   const en = defaultPacks("en");
   ok(zh.every((p) => PACK_AUDIENCE[p] !== "en") && zh.some((p) => PACK_AUDIENCE[p] === "zh"), `zh: ${zh.join(",")}`);
@@ -215,7 +220,7 @@ test("straightface: a Chinese table starts with the Chinese packs, an English ta
   ok(pub.pack === "chengyu", `the public view carries the pack (${pub.pack})`);
 });
 
-test("straightface: pickCard prefers the asked level, avoids used cards, falls back sanely, keeps adult cards out", () => {
+await test("straightface: pickCard prefers the asked level, avoids used cards, falls back sanely, keeps adult cards out", () => {
   const rng = mulberry32(7);
   const used: string[] = [];
   for (let i = 0; i < cards.length; i++) {
@@ -245,7 +250,7 @@ test("straightface: pickCard prefers the asked level, avoids used cards, falls b
 
 /* ---------- setup ---------- */
 
-test("straightface: 3 to 9 players, deterministic for a seed, every player judges once per roundsPerPlayer", () => {
+await test("straightface: 3 to 9 players, deterministic for a seed, every player judges once per roundsPerPlayer", () => {
   throws(() => createGame(mk(2)), "player", "2 players refused");
   throws(() => createGame(mk(10)), "player", "10 players refused");
   ok(createGame(mk(3)).roundsPlanned === 3, "3 players: 3 rounds");
@@ -258,7 +263,7 @@ test("straightface: 3 to 9 players, deterministic for a seed, every player judge
 
 /* ---------- a round ---------- */
 
-test("straightface: one judge, one honest, the rest bluffers; honest is never the judge", () => {
+await test("straightface: one judge, one honest, the rest bluffers; honest is never the judge", () => {
   const s = reduce(createGame(mk(5), {}, 9), { type: "START_ROUND", level: 1 }, deps);
   const r = s.current!;
   ok(r.honestId !== r.judgeId, "honest is not the judge");
@@ -268,7 +273,7 @@ test("straightface: one judge, one honest, the rest bluffers; honest is never th
   ok(roles.filter((x) => x === "bluffer").length === 3, "three bluffers");
 });
 
-test("straightface: honest is dealt with a soft catch-up (the one who never was gets it about half the time)", () => {
+await test("straightface: honest is dealt with a soft catch-up (the one who never was gets it about half the time)", () => {
   let hits = 0;
   const trials = 400;
   for (let seedN = 1; seedN <= trials; seedN++) {
@@ -285,7 +290,7 @@ test("straightface: honest is dealt with a soft catch-up (the one who never was 
   ok(rate > expected - 0.1 && rate < expected + 0.1, `fresh player dealt honest ${Math.round(rate * 100)}% (expected about ${Math.round(expected * 100)}%)`);
 });
 
-test("straightface: pass mode goes round the table left of the judge; online peeks in any order", () => {
+await test("straightface: pass mode goes round the table left of the judge; online peeks in any order", () => {
   const s = reduce(createGame(mk(5), {}, 9), { type: "START_ROUND" }, deps);
   const r = s.current!;
   const ids = s.players.map((p) => p.id);
@@ -304,7 +309,7 @@ test("straightface: pass mode goes round the table left of the judge; online pee
   ok(t.phase === "explain", "online: explain once all peeked");
 });
 
-test("straightface: speaking order is random, not seat order", () => {
+await test("straightface: speaking order is random, not seat order", () => {
   let differs = 0;
   for (let seedN = 1; seedN <= 30; seedN++) {
     const s = reduce(createGame(mk(6), {}, seedN), { type: "START_ROUND" }, deps);
@@ -313,7 +318,7 @@ test("straightface: speaking order is random, not seat order", () => {
   ok(differs > 25, `${differs}/30 seeds speak in an order other than seat order`);
 });
 
-test("straightface: explain → bets → accuse → reveal with scoring", () => {
+await test("straightface: explain → bets → accuse → reveal with scoring", () => {
   let s = toExplain(createGame(mk(5), {}, 11));
   ok(currentSpeaker(s) === null, "nobody speaks before the first NEXT_SPEAKER");
   ok(publicView(s, deps).phoneHolderId === s.current!.judgeId, "the judge holds the phone while people explain");
@@ -338,7 +343,7 @@ test("straightface: explain → bets → accuse → reveal with scoring", () => 
   ok(s.scores[r.judgeId] === r.level + 1, "scores carry the deltas");
 });
 
-test("straightface: pass-mode bets go round the table and mayBetNow follows the phone; online bets in any order", () => {
+await test("straightface: pass-mode bets go round the table and mayBetNow follows the phone; online bets in any order", () => {
   let s = speakAll(toExplain(createGame(mk(5), {}, 17)));
   const r = s.current!;
   const ids = s.players.map((p) => p.id);
@@ -362,7 +367,7 @@ test("straightface: pass-mode bets go round the table and mayBetNow follows the 
   ok(o.phase === "accuse", "online: accuse once all bet");
 });
 
-test("straightface: a wrong accusation pays the bluffer, the judge nothing, and penalties go out", () => {
+await test("straightface: a wrong accusation pays the bluffer, the judge nothing, and penalties go out", () => {
   let s = toExplain(createGame(mk(4), {}, 12));
   const r = s.current!;
   const bluffer = r.speakOrder.find((id) => id !== r.honestId)!;
@@ -376,7 +381,7 @@ test("straightface: a wrong accusation pays the bluffer, the judge nothing, and 
   ok(res.penalties.some((p) => p.playerId === bluffer && p.why === "master"), "the master bluffer hands out a drink");
 });
 
-test("straightface: tagging the honest player costs the judge 2, and the tagged player cannot be accused", () => {
+await test("straightface: tagging the honest player costs the judge 2, and the tagged player cannot be accused", () => {
   let s = toExplain(createGame(mk(4), {}, 13));
   const r = s.current!;
   const bluffer = r.speakOrder.find((id) => id !== r.honestId)!;
@@ -390,7 +395,7 @@ test("straightface: tagging the honest player costs the judge 2, and the tagged 
   ok(s.current!.result!.deltas[bluffer] === r.level, "accused bluffer +L");
 });
 
-test("straightface: side bets pay 1 to each correct bettor and ignore the honest player's own bet", () => {
+await test("straightface: side bets pay 1 to each correct bettor and ignore the honest player's own bet", () => {
   let s = toExplain(createGame(mk(5), {}, 14));
   const r = s.current!;
   s = speakAll(s);
@@ -401,7 +406,7 @@ test("straightface: side bets pay 1 to each correct bettor and ignore the honest
   ok(d[r.honestId] === r.level, "the honest player's own bet earns nothing extra");
 });
 
-test("straightface: the reveal's preLines never say who was honest; lines carry the points", () => {
+await test("straightface: the reveal's preLines never say who was honest; lines carry the points", () => {
   let s = toExplain(createGame(mk(5), {}, 24));
   const r = s.current!;
   const bluffer = r.speakOrder.find((id) => id !== r.honestId)!;
@@ -420,7 +425,7 @@ test("straightface: the reveal's preLines never say who was honest; lines carry 
   ok(res.lines[0].zh.includes(`+${r.level}`), "the verdict line carries the points");
 });
 
-test("straightface: each bluffer is shown the ideas in an order of their own, so two don't stand up with the same story", () => {
+await test("straightface: each bluffer is shown the ideas in an order of their own, so two don't stand up with the same story", () => {
   for (let k = 1; k <= 8; k++) {
     const s = toExplain(createGame(mk(5), {}, 400 + k));
     const r = s.current!;
@@ -434,7 +439,7 @@ test("straightface: each bluffer is shown the ideas in an order of their own, so
   ok(pairs(full).length === 7 && new Set(pairs(full).slice(0, 6)).size === 6, "six bluffers, six pairs");
 });
 
-test("straightface: one phone, everyone points at once: whoever was right taps their face, +1, and can take it back", () => {
+await test("straightface: one phone, everyone points at once: whoever was right taps their face, +1, and can take it back", () => {
   let s = toExplain(createGame(mk(5), { sideBets: false }, 77));
   const r = s.current!;
   const bluffers = r.speakOrder.filter((id) => id !== r.honestId);
@@ -457,7 +462,7 @@ test("straightface: one phone, everyone points at once: whoever was right taps t
   throws(() => reduce(o, { type: "POINTED", playerIds: [o.current!.speakOrder[1]] }, deps), "", "online everyone bets on their own phone instead");
 });
 
-test("straightface: a big table's game can be shorter, and any game can stop after the round on show", () => {
+await test("straightface: a big table's game can be shorter, and any game can stop after the round on show", () => {
   ok(createGame(mk(9), { maxRounds: 5 }, 1).roundsPlanned === 5 && createGame(mk(4), { maxRounds: 5 }, 1).roundsPlanned === 4 && createGame(mk(9), {}, 1).roundsPlanned === 9, "no more rounds than asked for, never more than there are judges");
   let s = createGame(mk(8), { maxRounds: 3, sideBets: false }, 12);
   const judges = new Set<string>();
@@ -476,7 +481,7 @@ test("straightface: a big table's game can be shorter, and any game can stop aft
   ok(end.phase === "finished" && end.rounds.length === 1 && end.roundsPlanned === 1 && JSON.stringify(end.scores) === JSON.stringify(e.scores), "the round on show counts, and that was the game");
 });
 
-test("straightface: the show: every blank book first, the judge's pick last, and if that is blank too, the honest one's", () => {
+await test("straightface: the show: every blank book first, the judge's pick last, and if that is blank too, the honest one's", () => {
   const ids = ["a", "b", "c", "d", "e", "f", "g", "h"];
   for (let n = 2; n <= 8; n++) {
     const all = ids.slice(0, n);
@@ -492,7 +497,7 @@ test("straightface: the show: every blank book first, the judge's pick last, and
   }
 });
 
-test("straightface: tonight's dictionary: what everyone did is counted, and each gets a page of their own", () => {
+await test("straightface: tonight's dictionary: what everyone did is counted, and each gets a page of their own", () => {
   let s = createGame(mk(5), { sideBets: false }, 90);
   for (let i = 0; i < 5; i++) {
     s = toExplain(s);
@@ -515,7 +520,7 @@ test("straightface: tonight's dictionary: what everyone did is counted, and each
   ok(Object.values(traits(careers(createGame(mk(3), {}, 1)))).every((k) => k === "came"), "nobody played: they were at the table");
 });
 
-test("straightface: the questions, the tips and tonight's pages: both languages, short enough for their place, nothing about drinking", () => {
+await test("straightface: the questions, the tips and tonight's pages: both languages, short enough for their place, nothing about drinking", () => {
   const wide = (x: string) => [...x].reduce((n, c) => n + (c > "⺀" ? 2 : 1), 0);
   const both = (what: string, list: { zh: string; en: string }[], max: number) => {
     ok(list.every((x) => !!x.zh.trim() && !!x.en.trim()), `${what}: in both languages`);
@@ -539,7 +544,7 @@ test("straightface: the questions, the tips and tonight's pages: both languages,
   }
 });
 
-test("straightface: every word on the screens exists in Chinese and English, with the same blanks to fill", () => {
+await test("straightface: every word on the screens exists in Chinese and English, with the same blanks to fill", () => {
   for (const [key, x] of Object.entries(WORDS)) {
     ok(!!x.zh.trim() && !!x.en.trim(), `${key}: in both languages`);
     const blanks = (t: string) => [...new Set(t.match(/\{\w+\}/g) ?? [])].sort().join();
@@ -547,7 +552,7 @@ test("straightface: every word on the screens exists in Chinese and English, wit
   }
 });
 
-test("straightface: 3 players skip the bets; guards hold", () => {
+await test("straightface: 3 players skip the bets; guards hold", () => {
   let s = speakAll(toExplain(createGame(mk(3), {}, 15)));
   ok(s.phase === "accuse", "3 players: straight to accuse");
   s = toExplain(createGame(mk(5), {}, 16));
@@ -561,7 +566,7 @@ test("straightface: 3 players skip the bets; guards hold", () => {
   throws(() => reduce(s, { type: "ACCUSE", byPlayerId: r.judgeId, targetId: r.judgeId }, deps), "accuse a speaker", "the judge cannot accuse themselves");
 });
 
-test("straightface: NEXT_ROUND twice is refused, START_ROUND from reveal is refused, between → the next round", () => {
+await test("straightface: NEXT_ROUND twice is refused, START_ROUND from reveal is refused, between → the next round", () => {
   let s = speakAll(toExplain(createGame(mk(4), {}, 25)));
   const r = s.current!;
   s = reduce(s, { type: "CLOSE_BETS", byPlayerId: r.judgeId }, deps);
@@ -577,7 +582,7 @@ test("straightface: NEXT_ROUND twice is refused, START_ROUND from reveal is refu
 
 /* ---------- the views never leak ---------- */
 
-test("straightface: the public view has no roles, no definition, no honest id before the reveal", () => {
+await test("straightface: the public view has no roles, no definition, no honest id before the reveal", () => {
   let s = toExplain(createGame(mk(5), {}, 21));
   const json = JSON.stringify(publicView(s, deps));
   ok(!json.includes('"honestId"') && !json.includes('"suspectId"'), "no honest id, no tag in the public view");
@@ -591,7 +596,7 @@ test("straightface: the public view has no roles, no definition, no honest id be
   ok(reveal.honestId === r.honestId && reveal.funFact.zh.length > 0, "the reveal carries the honest player and the fun fact");
 });
 
-test("straightface: a bluffer never sees the definition, the honest never sees seeds, nobody sees a part before their turn", () => {
+await test("straightface: a bluffer never sees the definition, the honest never sees seeds, nobody sees a part before their turn", () => {
   let s = reduce(createGame(mk(5), {}, 22), { type: "START_ROUND" }, deps);
   const r = s.current!;
   const first = r.peekQueue[0];
@@ -614,7 +619,7 @@ test("straightface: a bluffer never sees the definition, the honest never sees s
   ok(privateView(e, bluffer, deps).bluffSeeds === null, "expert mode: no seeds");
 });
 
-test("straightface: every phase × every role × both modes leaks nothing to the wrong phone", () => {
+await test("straightface: every phase × every role × both modes leaks nothing to the wrong phone", () => {
   for (const mode of ["pass", "online"] as const) {
     for (let seedN = 1; seedN <= 6; seedN++) {
       let s = reduce(createGame(mk(5), { mode }, 100 + seedN), { type: "START_ROUND", level: ((seedN % 3) + 1) as 1 | 2 | 3 }, deps);
@@ -650,7 +655,7 @@ test("straightface: every phase × every role × both modes leaks nothing to the
 
 /* ---------- a whole game ---------- */
 
-test("straightface: a whole game rotates the judge, never repeats a card, ends finished", () => {
+await test("straightface: a whole game rotates the judge, never repeats a card, ends finished", () => {
   let s = createGame(mk(6), {}, 31);
   const judges: string[] = [];
   const used = new Set<string>();
@@ -674,7 +679,7 @@ test("straightface: a whole game rotates the judge, never repeats a card, ends f
   throws(() => reduce(s, { type: "START_ROUND" }, deps), "", "no round after the last");
 });
 
-test("straightface: the leaderboard breaks ties by who fooled the judge more, then shares the place", () => {
+await test("straightface: the leaderboard breaks ties by who fooled the judge more, then shares the place", () => {
   const g = createGame(mk(4), {}, 32);
   const [a, b, c, d] = g.players.map((p) => p.id);
   // a and b both on 2 points; a fooled a judge once, b never did; c and d tied on 0 with nothing to split them
@@ -704,7 +709,7 @@ function playAll(state: GameState, accuse: (r: RoundState) => string): RoundStat
   return seen;
 }
 
-test("straightface: own words come first, never in the round their writer judges, and every one gets played", () => {
+await test("straightface: own words come first, never in the round their writer judges, and every one gets played", () => {
   for (let seed = 1; seed <= 60; seed++) {
     const n = 3 + (seed % 7);
     const players = mk(n);
@@ -726,7 +731,7 @@ test("straightface: own words come first, never in the round their writer judges
   ok(!isOwn(r3[0].cardId) && isOwn(r3[1].cardId) && r3[1].authorId === first, `the first judge's word comes in round 2 (${r3.map((r) => r.cardId).join()})`);
 });
 
-test("straightface: an own word's writer knows it: sits out the bets; the honest one is still dealt at random", () => {
+await test("straightface: an own word's writer knows it: sits out the bets; the honest one is still dealt at random", () => {
   let honestWrote = 0;
   for (let seed = 1; seed <= 40; seed++) {
     const players = mk(5);
@@ -756,7 +761,7 @@ test("straightface: an own word's writer knows it: sits out the bets; the honest
   ok(cleanOwn("  a\u0000b \n c  ", 4) === "a b" && cleanOwn("一二三四五六", 3) === "一二三" && cleanOwn(null, 5) === "", `typed text is cleaned and cut by characters (${JSON.stringify(cleanOwn("  a\u0000b \n c  ", 4))})`);
 });
 
-test("straightface: tonight's titles: top score, best bluffer, best bets; shared when tied, empty when unearned", () => {
+await test("straightface: tonight's titles: top score, best bluffer, best bets; shared when tied, empty when unearned", () => {
   const g = createGame(mk(4), {}, 32);
   const [a, b, c, d] = g.players.map((p) => p.id);
   const bet = (r: RoundState, bets: Record<string, string>): RoundState => ({ ...r, bets });
@@ -836,7 +841,7 @@ function speakOnline(t: Table) {
 }
 
 
-test("straightface online: on the board, the host deals, everyone reads their own part at once", () => {
+await test("straightface online: on the board, the host deals, everyone reads their own part at once", () => {
   ok(ONLINE_GAMES.includes("straightface") && ONLINE_MIN.straightface === 3, "an online game for three or more");
   const t = table(5);
   dealOnline(t);
@@ -867,7 +872,7 @@ test("straightface online: on the board, the host deals, everyone reads their ow
   ok(t.view(honest).me?.definition?.en === card.definition.en, "the honest one can still look at it while explaining");
 });
 
-test("straightface online: the host can start without the slow ones; who may press what", () => {
+await test("straightface online: the host can start without the slow ones; who may press what", () => {
   const t = table(4);
   dealOnline(t);
   const { judge, honest, bluffers } = t.parts();
@@ -903,7 +908,7 @@ test("straightface online: the host can start without the slow ones; who may pre
   ok(bluffers.length === 2, "four players: two bluffers");
 });
 
-test("straightface online: bets at once, the judge's verdict, penalties after the reveal, the master bluffer's pick", () => {
+await test("straightface online: bets at once, the judge's verdict, penalties after the reveal, the master bluffer's pick", () => {
   const t = table(5);
   dealOnline(t);
   peekAll(t);
@@ -967,7 +972,7 @@ test("straightface online: bets at once, the judge's verdict, penalties after th
   ok(r2.table?.level === 3 || CARDS.filter((c) => c.level === 3 && ["trivia", "food", "vancouver"].includes(c.pack)).length < 2, "dealt at the difficulty the host set");
 });
 
-test("straightface online: with the table's own penalty, nothing says drink; a right judge, a tag on a bluffer", () => {
+await test("straightface online: with the table's own penalty, nothing says drink; a right judge, a tag on a bluffer", () => {
   const t = table(4);
   t.act("p0", { a: "penalty", text: "做十个深蹲" });
   dealOnline(t);
@@ -989,7 +994,7 @@ test("straightface online: with the table's own penalty, nothing says drink; a r
   ok(!JSON.stringify(t.view(judge)).match(/喝一口|Drink\./), "no drinking line anywhere in the view");
 });
 
-test("straightface online: someone leaves: a bluffer drops out, a round that needs them is dealt again, too few ends it", () => {
+await test("straightface online: someone leaves: a bluffer drops out, a round that needs them is dealt again, too few ends it", () => {
   // a bluffer who is speaking leaves: the next one is up, and the bets don't wait for them
   let t = table(5);
   dealOnline(t);
@@ -1034,7 +1039,7 @@ test("straightface online: someone leaves: a bluffer drops out, a round that nee
   ok(t.view("p0").phase === "setup", "the host goes again from the setup");
 });
 
-test("straightface online: a seat that only watches is no part of it; a whole game, everyone judges once", () => {
+await test("straightface online: a seat that only watches is no part of it; a whole game, everyone judges once", () => {
   const t = table(5);
   t.act("p3", { a: "watch", on: true });
   dealOnline(t);
@@ -1061,7 +1066,7 @@ test("straightface online: a seat that only watches is no part of it; a whole ga
   ok(Object.keys(end.table!.scores).length === 4, "a score for each of the four");
 });
 
-test("straightface online: the host picks how long, and can stop after any round; a big table starts on five", () => {
+await test("straightface online: the host picks how long, and can stop after any round; a big table starts on five", () => {
   const t = table(4);
   t.act("p0", { a: "start", game: "straightface" });
   t.g("p1", "config", { rounds: 3 });
@@ -1094,7 +1099,7 @@ function playRound(t: Table) {
   return p;
 }
 
-test("straightface online: cards the table has played come last; which card it was shows from the verdict on", () => {
+await test("straightface online: cards the table has played come last; which card it was shows from the verdict on", () => {
   const packs = ["trivia", "food", "vancouver"];
   const pool = CARDS.filter((c) => packs.includes(c.pack) && !c.adult);
   const fresh = pool[7];
@@ -1134,7 +1139,7 @@ test("straightface online: cards the table has played come last; which card it w
   ok(s().g === null && s().seen.slice(-tonight.size).every((id) => tonight.has(id)), "again: tonight's cards are remembered for the next game, newest last");
 });
 
-test("straightface online: 自己出题: each phone writes its word before the deal, sees only its own; the deal plays them", () => {
+await test("straightface online: 自己出题: each phone writes its word before the deal, sees only its own; the deal plays them", () => {
   const t = table(5);
   const S = () => t.eng.d.game!.s as { own: Record<string, unknown>; g: GameState | null };
   t.act("p0", { a: "start", game: "straightface" });
@@ -1183,7 +1188,7 @@ test("straightface online: 自己出题: each phone writes its word before the d
   ok(!S().g && (t.eng.d.game!.s as { seen: string[] }).seen.every((id) => !isOwn(id)), "the players' words are not remembered as played cards");
 });
 
-test("straightface online: the audience: the first nine play, the rest back someone from their phones; nobody sees whom until the verdict", () => {
+await test("straightface online: the audience: the first nine play, the rest back someone from their phones; nobody sees whom until the verdict", () => {
   const t = table(11);
   const S = () => t.eng.d.game!.s as { g: GameState | null; crowd?: { right: Record<string, number> } };
   t.act("p0", { a: "start", game: "straightface" });
@@ -1257,12 +1262,105 @@ function memorySql(): Sql {
   } as unknown as Sql;
 }
 
-test("straightface online: tonight's dictionary is the game's last screen, so the host has the way to the next game there", () => {
+await test("straightface online: tonight's dictionary is the game's last screen, so the host has the way to the next game there", () => {
   ok(isOver({ id: "straightface", phase: "finished" } as GameView), "the end is known for one");
   ok(!isOver({ id: "straightface", phase: "reveal" } as GameView), "a round's result isn't");
 });
 
-test("straightface server: a round counts for its card and its table size; the numbers come back per card", () => {
+await test("for one: what each word means, in no more words than the ideas made up about it", async () => {
+  for (const lang of ["zh", "en"] as const) {
+    const brief = lang === "zh" ? BRIEF_ZH : BRIEF_EN;
+    const dealt = CARDS.filter((c) => defaultPacks(lang).includes(c.pack));
+    const without = dealt.filter((c) => !brief[c.id]).map((c) => c.id);
+    ok(!without.length, `${lang}: every word of this language's packs has one (not ${without.join(", ")})`);
+    ok(Object.keys(brief).every((id) => dealt.some((c) => c.id === id)), `${lang}: and no others do`);
+    const long = (x: string) => [...x].length;
+    ok(readFileSync(soloPath(lang), "utf8") === soloFile(lang), `${lang}: the words for one are the cards' own (npx tsx scripts/serious_words.ts)`);
+    const cards = await soloCards(lang);
+    for (const c of cards) {
+      const { lies } = c;
+      ok(lies.length >= 2, `${c.id}: two to make it up (${lies.length})`);
+      ok(!lies.includes(brief[c.id]) && !/[。.]$/.test(brief[c.id]), `${c.id}: said like the others: ${brief[c.id]}`);
+      ok(long(brief[c.id]) <= Math.max(...lies.map(long)), `${c.id}: longer than every idea, that gives it away: ${brief[c.id]}`);
+    }
+    // over many deals the honest one's answer is the longest of the three about as often as the shortest
+    const rng = mulberry32(7);
+    const at = [0, 0, 0];
+    for (let k = 0; k < 30; k++)
+      for (const c of cards) {
+        const h = hearing(c, rng);
+        const mine = long(h.claims.find((x) => x.honest)!.says);
+        at[h.claims.filter((x) => !x.honest && long(x.says) > mine).length]++;
+      }
+    const all = at[0] + at[1] + at[2];
+    ok(at.every((x) => x / all > 0.17 && x / all < 0.47), `${lang}: how long an answer is says nothing (${at.map((x) => Math.round((100 * x) / all)).join(" / ")} %)`);
+  }
+  for (const [id, places] of Object.entries(NOT_HERE)) ok(places.every((i) => CARDS.find((c) => c.id === id)!.bluffSeeds.zh[i]), `${id}: an idea that is there to leave out`);
+});
+
+await test("for one: a day's five are the same for everyone, and the next day's are others", async () => {
+  for (const lang of ["zh", "en"] as const) {
+    const cards = await soloCards(lang);
+    const day = dayOf(new Date(2026, 11, 24, 23, 59));
+    ok(day + 1 === dayOf(new Date(2026, 11, 25, 0, 1)), "a new day at midnight");
+    ok(JSON.stringify(todays(cards, lang, day)) === JSON.stringify(todays(cards, lang, day)), `${lang}: the same words, said by the same people`);
+    const had = new Map<string, number>();
+    const seat = [0, 0, 0];
+    let soonest = Infinity;
+    for (let d = day; d < day + 80; d++) {
+      const five = todays(cards, lang, d);
+      ok(five.length === FIVE && new Set(five.map((h) => h.card.id)).size === FIVE, `${lang} ${d}: five words`);
+      ok(five.map((h) => h.card.level).join() === "1,2,1,2,3", `${lang} ${d}: from half-known to unheard of`);
+      for (const h of five) {
+        ok(h.claims.length === 3 && h.claims.filter((c) => c.honest).length === 1 && new Set(h.claims.map((c) => c.says)).size === 3, `${lang} ${h.card.id}: three people, one of them honest`);
+        seat[h.claims.findIndex((c) => c.honest)]++;
+        if (had.has(h.card.id)) soonest = Math.min(soonest, d - had.get(h.card.id)!);
+        had.set(h.card.id, d);
+      }
+    }
+    ok(soonest >= 20, `${lang}: a word stays away for weeks (${soonest} days)`);
+    ok(seat.every((n) => n > 95 && n < 175), `${lang}: any of the three may be the honest one (${seat.join(" / ")})`);
+  }
+});
+
+await test("for one: five more are new ones; a link's word comes first", async () => {
+  const rng = mulberry32(3);
+  const cards = await soloCards("zh");
+  const had = todays(cards, "zh", 20000).map((h) => h.card.id);
+  for (let k = 0; k < 40; k++) {
+    const five = fiveMore(cards, had, rng);
+    ok(five.length === FIVE && five.every((h) => !had.includes(h.card.id)), "none this phone has had");
+    ok(new Set(five.map((h) => h.card.pack)).size === FIVE, "from five packs");
+  }
+  ok(fiveMore(cards, CARDS.map((c) => c.id), rng).length === FIVE, "once they have all been had, some come again");
+  const asked = fiveMore(cards, [], rng, ["pineapple-express", "no-such-word"]);
+  ok(asked.length === FIVE && asked[0].card.id === "pineapple-express", "the word a link names is the first");
+  ok(SELVES.length === FIVE + 1 && SELVES.every((x) => [x.kind, x.means, x.use].every((y) => y.zh && y.en)), "an entry for every score, none right to all five");
+});
+
+await test("for one: a line that doesn't fit goes in two where it breaks best", async () => {
+  ok(inTwo("粤语的「没有」", 11).length === 1, "short: one line");
+  ok(inTwo("下半句「住下不走了」，赖着不动", 11).join("|") === "下半句「住下不走了」，|赖着不动", "after the comma");
+  ok(inTwo("one who washed wool in stale urine", 12).join("|") === "one who washed |wool in stale urine", "between words, near the middle");
+  for (const lang of ["zh", "en"] as const)
+    for (const c of await soloCards(lang))
+      for (const says of [...c.lies, c.honest]) {
+        // (a phone 320 wide has room for ten or so)
+        const two = inTwo(says, 10);
+        ok(two.join("") === says && two.every((l) => textEms(l.trim()) <= 13.1) && !/^[，。、；：？！」）,.;:?!)]/.test(two[1] ?? ""), `${c.id}: ${two.join(" | ")}`);
+      }
+});
+
+await test("for one: the same show, sooner", () => {
+  for (const accused of ["a", "b", "c"]) {
+    const [slow, quick] = [running(["a", "b", "c"], accused, "b"), running(["a", "b", "c"], accused, "b", true)];
+    const say = (l: typeof slow) => l.map((b) => `${b.k}${"id" in b ? b.id : ""}`).join();
+    ok(say(slow) === say(quick), `the same books in the same order (${say(quick)})`);
+    ok(quick.at(-1)!.at < slow.at(-1)!.at * 0.8 && quick.every((b, i) => !i || b.at - quick[i - 1].at >= 400), `in less time, never two at once (${quick.map((b) => b.at).join()})`);
+  }
+});
+
+await test("straightface server: a round counts for its card and its table size; the numbers come back per card", () => {
   const sql = memorySql();
   sfSchema((q) => sql.exec(q));
   sfSchema((q) => sql.exec(q));
@@ -1286,7 +1384,7 @@ test("straightface server: a round counts for its card and its table size; the n
   ok(sfPublic("/sf/elsewhere", "POST", {}, ctx("d1")) === null && sfAdmin("/admin/other", "GET", {}, sql) === null, "other paths aren't these");
 });
 
-test("straightface server: a flagged card waits for the owner; one decision covers everyone who flagged it", () => {
+await test("straightface server: a flagged card waits for the owner; one decision covers everyone who flagged it", () => {
   const sql = memorySql();
   sfSchema((q) => sql.exec(q));
   const ctx = (device: string) => ({ sql, allow: () => true, device, ip: "5.6.7.8", uid: null });
