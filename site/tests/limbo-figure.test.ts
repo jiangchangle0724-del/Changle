@@ -6,6 +6,7 @@
  *  1. The bar's heights: over the head standing straight, knee-high flat out, lower every degree.
  *  2. Leaning at any bar's angle, the top of the body is a finger under that bar: never over its
  *     underside, never far below it (the figure is the gauge: at the bar's angle it just fits).
+ *     (Every bar there is: the two shallower ones of whoever has theirs two notches higher as well.)
  *  3. Going under, frame by frame as the stage plays it (the pose eased in from wherever the lean
  *     was, at 60 and at 30 frames a second, anywhere along the bar, front row and back): no point of
  *     the body is ever inside the bar, at every bar of the ladder; nor under a slanted bar (歪着过),
@@ -34,7 +35,7 @@ import { FALL_DEG, fallLine } from "../src/party/limbo/measure";
 import { DUCK, hatOn, press } from "../src/party/limbo/scene3d/hats";
 import { photo, type Place } from "../src/party/limbo/scene3d/places";
 import { cone, santa } from "../src/party/limbo/scene3d/shapes";
-import { LIMBO_ANGLES, TILT_SIDES } from "../src/shared/engine/games/limbo";
+import { EASE_FIRST, LIMBO_ANGLES, TILT_SIDES } from "../src/shared/engine/games/limbo";
 
 let failed = 0;
 function ok(cond: unknown, msg: string) {
@@ -50,6 +51,8 @@ const cm = (m: number) => (m * 100).toFixed(1);
 const POLE_R = 0.04;
 const BAR_LEN = 2.5;
 const MAT = 1.95;
+/** Every angle a bar can lie at: everybody's, and the two that somebody whose own is two notches higher starts from (ease.ts). */
+const BARS = [...EASE_FIRST, ...LIMBO_ANGLES];
 /** Every place and every way under, or (as CI runs it) the ends of the rows and a spread of the rest. */
 const FULL = !!process.env.FULL;
 const uniq = (ps: { slot: number; depth: number }[]) => [...new Map(ps.map((p) => [`${p.slot.toFixed(3)}|${p.depth}`, p])).values()];
@@ -245,8 +248,8 @@ function goUnder(o: { bar: number; from: number; side?: number; barSide?: number
   let post = { d: -Infinity, part: "", t: 0, at: "" };
   let tucks = 0;
   let runs = 0;
-  const DEEP = [20, 38, 56, 70, 82, 90];
-  for (const bar of LIMBO_ANGLES) {
+  const DEEP = [14, 20, 38, 56, 70, 82, 90];
+  for (const bar of BARS) {
     // through at the bar's angle; and (a spread of bars) two degrees short of it, the give once you're there, or lying flat
     for (const from of FULL || DEEP.includes(bar) ? [bar, Math.max(0, bar - 2), 90] : [bar]) {
       // (at a spread of bars: every place at 60 frames a second at the bar's angle, a few of them the other ways, those at 30 too; at the bars between, a few)
@@ -282,7 +285,7 @@ function goUnder(o: { bar: number; from: number; side?: number; barSide?: number
   let back = 0;
   let tucked = 0;
   runs = 0;
-  for (const bar of LIMBO_ANGLES.filter((a) => a <= 82 && (FULL || [20, 45, 64, 76, 82].includes(a)))) {
+  for (const bar of BARS.filter((a) => a <= 82 && (FULL || [14, 20, 45, 64, 76, 82].includes(a)))) {
     for (const tilt of [TILT_SIDES[0], TILT_SIDES[TILT_SIDES.length - 1]]) {
       for (const sgn of [-1, 1]) {
         for (const row of [1, 3, 6].map((k) => placesFor(k).map((p) => p.slot))) {
@@ -404,7 +407,7 @@ function goUnder(o: { bar: number; from: number; side?: number; barSide?: number
   let top = 0;
   let runs = 0;
   let feet = 0;
-  for (const angle of LIMBO_ANGLES) {
+  for (const angle of BARS) {
     const line = fallLine(angle);
     if (line === null) continue;
     for (const lean of [line + 1, Math.min(90, line + 15)]) {
@@ -626,7 +629,7 @@ function rowGap(poses: Pt[][], places: { slot: number; depth: number }[]) {
     let flattest = 1;
     let after = 1;
     let free = -Infinity;
-    for (const bar of [20, 30, 38, 51, 60, 73, 90])
+    for (const bar of [14, 20, 30, 38, 51, 60, 73, 90])
       for (const fps of [60, 30]) {
         const y = barHeight(bar);
         const { slot, depth } = placesFor(1)[0];
@@ -660,7 +663,7 @@ function rowGap(poses: Pt[][], places: { slot: number; depth: number }[]) {
     // waiting behind the bar and going down to it, however low it is: nothing to duck under yet, and the hat isn't in it on the way
     let standing = { k: 1, bar: 0 };
     let going = { d: -Infinity, at: "" };
-    for (const bar of [20, 25, 30, 38, 45, 51, 60, 67, 73, 78, 82, 86, 90]) {
+    for (const bar of [14, 17, 20, 25, 30, 38, 45, 51, 60, 67, 73, 78, 82, 86, 90]) {
       const y = barHeight(bar);
       const { slot, depth } = placesFor(1)[0];
       for (let deg = 0; deg <= bar; deg++) {

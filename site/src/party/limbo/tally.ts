@@ -61,12 +61,22 @@ export function standings(ids: string[], scores: Scores, winner: string | null, 
   });
 }
 
+/** Out this early (at the first, second or third bar), with at least this many more bars played without them: a long sit. */
+const EARLY = 2;
+const SAT = 2;
+/** Whoever a bar two notches higher would have kept in: out at one of the first bars, and then the game went on (`last`: the bar it ended at). */
+export const outEarly = (ids: string[], scores: Scores, last: number) =>
+  ids.filter((id) => {
+    const out = scores[id]?.out;
+    return !!out && out.level <= EARLY && last - out.level >= SAT;
+  });
+
 /**
  * Online each phone keeps the same tally for itself, from what it sees of the room (a phone that
  * joined halfway has seen half of it: the order still comes from who went out when). `angle` is the
- * bar being played: once it's settled the view is already at the next one.
+ * bar being played: once it's settled the view is already at the next one; and `own` each one's angle at it.
  */
-export function useNetTally(v: LimboView, angle: number, blind: boolean): Scores {
+export function useNetTally(v: LimboView, angle: number, blind: boolean, own: (id: string) => number): Scores {
   const kept = useRef<{ scores: Scores; seen: Set<string> }>({ scores: {}, seen: new Set() });
   const k = kept.current;
   if (v.phase === "ready") {
@@ -80,7 +90,7 @@ export function useNetTally(v: LimboView, angle: number, blind: boolean): Scores
   };
   if (blind) for (const [id, lock] of Object.entries(v.locks)) once(`lock${v.musicAt}-${v.angle}-${id}`, () => missedBy(k.scores, id, blindError(lock, v.angle)));
   else {
-    for (const id of v.passed) once(`under${angle}-${id}`, () => under(k.scores, id, angle, v.best[id] ?? angle));
+    for (const id of v.passed) once(`under${angle}-${id}`, () => under(k.scores, id, own(id), v.best[id] ?? own(id)));
     for (const id of v.failed) once(`miss${angle}-${id}`, () => leaned(k.scores, id, v.best[id] ?? 0));
   }
   // (the ones out so far, in the order they went: whoever is there already the first time this phone looks went before)

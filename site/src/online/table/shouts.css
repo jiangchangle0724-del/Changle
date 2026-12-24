@@ -51,6 +51,8 @@
   position: absolute;
   left: 0;
   bottom: calc(var(--s) * 0.7);
+  /* (as wide as the name too: a long one stuck out of a short word) */
+  width: max-content;
   display: grid;
   justify-items: center;
   padding: 0.35em 0.8em 0.3em;
@@ -85,7 +87,8 @@
   position: relative;
   z-index: 1;
   overflow: hidden;
-  max-width: 9em;
+  /* (neighbours who shout together: the word is what counts, and a long name would cover the next one's) */
+  max-width: 6.5em;
   font-size: max(0.55em, var(--text-xs));
   font-weight: 700;
   text-overflow: ellipsis;
