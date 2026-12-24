@@ -183,6 +183,10 @@
   padding: var(--space-3) var(--gutter) calc(var(--safe-bottom) + var(--space-2));
   background: linear-gradient(to top, var(--color-bg) 0, var(--color-bg) calc(100% - 20px), transparent);
 }
+/* (it says a colour only where the thumb's place is: on a tall phone that is above the foot, and the games go on under Safari's bar) */
+.lobby-dock > .foot-edge {
+  position: absolute;
+}
 .lobby-actions {
   display: flex;
   gap: var(--space-2);

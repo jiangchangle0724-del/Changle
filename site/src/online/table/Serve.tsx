@@ -4,6 +4,7 @@ import { art } from "../../lib/art";
 import { EASE, play, reduced } from "../../lib/motion";
 import type { RoomView } from "../../shared/protocol";
 import { useStore } from "../../store";
+import { pageAgain } from "../../ui/footEdge";
 import { Sitter } from "./Sitter";
 import "./serve.css";
 
@@ -75,6 +76,8 @@ export function Serve({ room, ready }: { room: RoomView; ready?: (id: GameId) =>
     setLate(false);
     setUp(game);
   }, [game]);
+  // (the cover has gone: an iPhone's strip behind Safari's bar still has the lobby's dark, which the cover had kept)
+  useEffect(() => (up ? pageAgain : undefined), [up]);
 
   useLayoutEffect(() => {
     const el = root.current;

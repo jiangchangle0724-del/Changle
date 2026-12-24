@@ -116,7 +116,7 @@ function buzz(b: Bus) {
 }
 
 /** What each line feels like through the chest (ms on, off, on…): long for back, short and double for up, triple for a tilt, a tap for there. */
-const FELT: Record<Line, number[]> = { down: [70], up: [25, 45, 25], left: [20, 35, 20, 35, 20], right: [20, 35, 20, 35, 20], on: [15], kept: [15] };
+const FELT: Record<Line, number[]> = { down: [70], up: [25, 45, 25], left: [20, 35, 20, 35, 20], right: [20, 35, 20, 35, 20], on: [15], kept: [15], walk: [15, 60, 15], low: [70], last: [15] };
 
 type Hum = { osc: OscillatorNode; low: OscillatorNode; amp: GainNode };
 function makeHum(b: Bus): Hum {

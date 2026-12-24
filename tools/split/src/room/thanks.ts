@@ -1,0 +1,182 @@
+// 收到钱，发邮件谢谢 (Steve, 2026-12-24: 我希望我可以填写每个人的email，并且系统会记录。这样以后我点了结清之后，
+// 他们也会收到email，说谢谢已收到之类的). What one changle.ca account keeps for it:
+//
+//  - Its people's emails, each for a person of a ledger; and by their name for the same person in the account's
+//    next one (addressOf, which the phones ask too). They are the account's alone. No ledger has them, and
+//    nobody else in one can read them. And whether thank-yous go out by themselves, on until it is switched off.
+//  - The thank-yous on their way. The account says it got a payment; two minutes later whoever made it gets a
+//    mail. The two minutes are for a payment marked by mistake: one taken back by then is not thanked for. One
+//    asked for by hand, from the payment itself, goes at once. A day whose mails are used up sends the rest the
+//    next day. No address is kept with a thank-you: it is looked up as the mail goes, so one taken off, or
+//    switched off, in between isn't written to.
+//
+// Plain logic over a small store, tested without Cloudflare (tests/room.test.ts). The Durable Object in
+// src/server/worker.ts (ThanksDO) keeps the store in SQLite, one per account, wakes when one is due, looks at the
+// ledger again, and sends it through the rooms server's mail door.
+import { addressOf, nameKey, type Address } from "../../../../site/src/split/remind";
+
+/** On its way ("waiting"); today's mails are used up, so tomorrow ("later"); it went out; or it won't ("failed"). */
+export type ThankState = "waiting" | "later" | "sent" | "failed";
+/**
+ * One thank-you: for which payment, in which language, how it stands, when to send it next, how often that was
+ * tried, when it was asked for, and whether by hand. Once it went: whom it thanked (the person in the ledger), and for how much.
+ */
+export type Thank = { ledger: string; transfer: string; lang: "zh" | "en"; state: ThankState; due: number; tries: number; at: number; hand?: true; who?: string; amount?: number };
+/** What came of sending one: it went; there is nothing to thank for any more (taken back, nobody to write to); the day's mails are used up; it can't go; or nothing answered. */
+export type Outcome = { is: "sent"; who: string; amount: number } | { is: "gone" | "full" | "no" | "down" };
+
+export interface ThanksStore {
+  /** Every email kept, the last one written down first. */
+  people(): Address[];
+  putPerson(person: Address, at: number): void;
+  dropPerson(ledger: string, member: string): void;
+  /** Do they go out by themselves? */
+  on(): boolean;
+  setOn(on: boolean): void;
+  get(ledger: string, transfer: string): Thank | null;
+  put(thank: Thank): void;
+  drop(ledger: string, transfer: string): void;
+  /** Every thank-you kept, the first due first. */
+  all(): Thank[];
+  wipe(): void;
+}
+
+const MINUTE = 60_000;
+const DAY = 24 * 60 * MINUTE;
+/** How long a payment marked by mistake can be taken back with nobody thanked for it. */
+export const THANK_AFTER = 2 * MINUTE;
+/** The most emails one account keeps, a person in two ledgers counted twice: far more than anyone splits bills with. */
+export const MAX_PEOPLE = 500;
+/** Nothing answered: tried again after this, and given up after so many times. */
+const AGAIN = 10 * MINUTE;
+const TRIES = 4;
+/** The days' mails used up day after day: given up this long after it was asked for. */
+const PATIENCE = 3 * DAY;
+/** The same person thanked for the same sum in the same ledger within this is thanked once: a payment taken back and marked again. */
+const ONCE = DAY;
+/** How long one that went (or won't) is remembered: what the page says of it, and that it isn't sent twice. */
+const KEEP = 30 * DAY;
+
+/** The next day's mails, by the UTC day the counts go by, and a little into it. */
+const tomorrow = (now: number) => (Math.floor(now / DAY) + 1) * DAY + 5 * MINUTE;
+
+/** How one stands, and in how long it goes (none, once it has gone or won't). */
+export const standing = (t: Thank, now: number) => ({ state: t.state, in: t.state === "waiting" || t.state === "later" ? Math.max(0, t.due - now) : 0 });
+
+export class ThanksRoom {
+  constructor(private store: ThanksStore) {}
+
+  people(): { people: Address[]; on: boolean } {
+    return { people: this.store.people(), on: this.store.on() };
+  }
+
+  /**
+   * Emails written down, one by one; past MAX_PEOPLE the first ones written down go. An empty one takes that person's
+   * away: everywhere it was written down under that name; and if another of the same name would still lend theirs, it is
+   * kept that this one has none. And whether thank-yous go by themselves, when that is said.
+   */
+  keep(people: Address[], on: boolean | undefined, now: number): void {
+    people.forEach((p, i) => {
+      if (p.email) return this.store.putPerson(p, now + i);
+      const was = addressOf(this.store.people(), p.ledger, p.member, p.name)?.email;
+      for (const a of this.store.people()) if ((a.ledger === p.ledger && a.member === p.member) || (a.email === was && nameKey(a.name) === nameKey(p.name))) this.store.dropPerson(a.ledger, a.member);
+      if (addressOf(this.store.people(), p.ledger, p.member, p.name)) this.store.putPerson(p, now + i);
+    });
+    for (const old of this.store.people().slice(MAX_PEOPLE)) this.store.dropPerson(old.ledger, old.member);
+    if (on !== undefined) this.store.setOn(on);
+  }
+
+  /** Where to thank someone of a ledger: null when no email is kept for them, or when thank-yous are switched off and this one isn't asked for by hand. */
+  emailOf(ledger: string, member: string, name: string, hand = false): string | null {
+    return hand || this.store.on() ? (addressOf(this.store.people(), ledger, member, name)?.email ?? null) : null;
+  }
+
+  /**
+   * The account got this payment: whoever made it is thanked in THANK_AFTER, or, asked for by hand, now. Asked
+   * again, it is as it was (by hand, one still waiting goes now); one that couldn't go is tried afresh.
+   */
+  ask(ledger: string, transfer: string, lang: "zh" | "en", now: number, hand = false): Thank {
+    const was = this.store.get(ledger, transfer);
+    if (was && was.state !== "failed" && !(hand && was.state === "waiting")) return was;
+    const thank: Thank = { ledger, transfer, lang, state: "waiting", due: hand ? now : now + THANK_AFTER, tries: 0, at: now, ...(hand ? { hand: true } : {}) };
+    this.store.put(thank);
+    return thank;
+  }
+
+  /** How one stands; null when there is none. */
+  get(ledger: string, transfer: string): Thank | null {
+    return this.store.get(ledger, transfer);
+  }
+
+  /** Those to send now, the first due first. */
+  due(now: number): Thank[] {
+    return this.store.all().filter((t) => (t.state === "waiting" || t.state === "later") && t.due <= now);
+  }
+
+  /** Has this person been thanked for this sum here a moment ago (the payment taken back, and marked again)? */
+  thanked(ledger: string, who: string, amount: number, now: number): boolean {
+    return this.store.all().some((t) => t.state === "sent" && t.ledger === ledger && t.who === who && t.amount === amount && now - t.at < ONCE);
+  }
+
+  /** What came of sending one. (Nothing is written down for one that went meanwhile: the account deleted.) */
+  settle(thank: Thank, came: Outcome, now: number): void {
+    if (!this.store.get(thank.ledger, thank.transfer)) return;
+    const tries = thank.tries + 1;
+    if (came.is === "gone") return this.store.drop(thank.ledger, thank.transfer);
+    if (came.is === "sent") return this.store.put({ ...thank, state: "sent", tries, who: came.who, amount: came.amount });
+    if (came.is === "full" && now - thank.at < PATIENCE) return this.store.put({ ...thank, state: "later", due: tomorrow(now) });
+    if (came.is === "down" && tries < TRIES) return this.store.put({ ...thank, state: "waiting", tries, due: now + AGAIN });
+    this.store.put({ ...thank, state: "failed", tries });
+  }
+
+  /** How the thank-yous for a ledger's payments stand, by payment. */
+  of(ledger: string, now: number): Record<string, { state: ThankState; in: number }> {
+    return Object.fromEntries(this.store.all().flatMap((t) => (t.ledger === ledger ? [[t.transfer, standing(t, now)]] : [])));
+  }
+
+  /** Those that went (or won't) long ago are forgotten. When to wake next: for the next one due, or to forget; null when there is nothing. */
+  next(now: number): number | null {
+    let at: number | null = null;
+    for (const t of this.store.all()) {
+      const open = t.state === "waiting" || t.state === "later";
+      if (!open && now - t.at >= KEEP) {
+        this.store.drop(t.ledger, t.transfer);
+        continue;
+      }
+      const then = open ? t.due : t.at + KEEP;
+      at = at === null ? then : Math.min(at, then);
+    }
+    return at;
+  }
+
+  /** The account is deleted: its people, and every thank-you, go. */
+  wipe(): void {
+    this.store.wipe();
+  }
+}
+
+/** A store that lives only as long as the test does. */
+export function memoryThanksStore(): ThanksStore {
+  const people = new Map<string, { person: Address; at: number }>();
+  const thanks = new Map<string, Thank>();
+  let on = true;
+  const at = (ledger: string, transfer: string) => `${ledger}/${transfer}`;
+  return {
+    people: () => [...people.values()].sort((a, b) => b.at - a.at).map((x) => ({ ...x.person })),
+    putPerson: (p, when) => void people.set(at(p.ledger, p.member), { person: { ...p }, at: when }),
+    dropPerson: (ledger, member) => void people.delete(at(ledger, member)),
+    on: () => on,
+    setOn(next) {
+      on = next;
+    },
+    get: (ledger, transfer) => structuredClone(thanks.get(at(ledger, transfer))) ?? null,
+    put: (t) => void thanks.set(at(t.ledger, t.transfer), structuredClone(t)),
+    drop: (ledger, transfer) => void thanks.delete(at(ledger, transfer)),
+    all: () => [...thanks.values()].sort((a, b) => a.due - b.due).map((t) => structuredClone(t)),
+    wipe() {
+      people.clear();
+      thanks.clear();
+      on = true;
+    },
+  };
+}

@@ -10,6 +10,7 @@ import type { Entry, Ledger, Member, Split } from "./core";
 import { isCategory, type Category } from "./categories";
 import { DETAILS, isDay } from "./ops";
 import { codeKind } from "./paycode";
+import { isEmail, type Address } from "./remind";
 import { isWorld } from "./worlds";
 import type { Logged } from "./history";
 import type { Held, Pushed, Snapshot } from "./sync";
@@ -168,6 +169,29 @@ export function asMine(x: unknown): Mine[] | null {
 export const asDone = (x: unknown): true | null => (isRecord(x) && x.ok === true ? true : null);
 /** 催一下 by mail: the server's "it went out" (tools/split/src/room/protocol.ts, Reminded). */
 export const asReminded = (x: unknown): true | null => (isRecord(x) && x.sent === true ? true : null);
+
+const isAddress = (x: unknown): x is Address => isRecord(x) && isText(x.ledger) && isText(x.member) && isText(x.name) && isText(x.email) && (!x.email || isEmail(x.email));
+/** 大家的邮箱: the emails the signed-in account wrote down, and whether it thanks for a payment by itself (tools/split/src/room/protocol.ts, MyPeople); null when what came isn't that. Any in it that isn't an email of someone's is left out. */
+export function asBook(x: unknown): { people: Address[]; on: boolean } | null {
+  if (!isRecord(x) || !Array.isArray(x.people) || typeof x.on !== "boolean") return null;
+  return { people: x.people.filter(isAddress).map(({ ledger, member, name, email }) => ({ ledger, member, name, email })), on: x.on };
+}
+
+/** A thank-you, as the server says it stands (tools/split/src/room/thanks.ts, ThankState): on its way, for another day, gone, or not going; and when it goes, by this phone's own clock. */
+export type Thanking = { state: "waiting" | "later" | "sent" | "failed"; due: number };
+/** One, as it came (the server says in how long it goes); null when that isn't one. */
+export const asThanking = (x: unknown, now = Date.now()): Thanking | null =>
+  isRecord(x) && isSeq(x.in) && (x.state === "waiting" || x.state === "later" || x.state === "sent" || x.state === "failed") ? { state: x.state, due: now + x.in } : null;
+/** All of an account's in a ledger, by payment. */
+export function asThanks(x: unknown, now = Date.now()): Record<string, Thanking> | null {
+  if (!isRecord(x) || !isRecord(x.thanks)) return null;
+  return Object.fromEntries(
+    Object.entries(x.thanks).flatMap(([id, t]) => {
+      const one = asThanking(t, now);
+      return one ? [[id, one]] : [];
+    }),
+  );
+}
 
 /** Someone on changle.ca as the screens show them: their account, name, and photo (`av`: its version, 0 for none; `ac`: the colour of their letter). */
 export type Person = { id: string; name: string; av: number; ac?: number };

@@ -24,11 +24,13 @@ import { cutOff, doorOf as whereFrom, mayPass, networkOf, Pace, sealed, tooFast,
 import { settlement, type Ledger } from "../../../../site/src/split/core";
 import { money } from "../../../../site/src/split/format";
 import { dueNow, lateAsk } from "../../../../site/src/split/interest";
-import { isEmail, mailOf } from "../../../../site/src/split/remind";
+import { NAME_MAX, tidy } from "../../../../site/src/split/ops";
+import { isEmail, mailOf, signedBy, thanksOf, type Address } from "../../../../site/src/split/remind";
 import { viewKeyOf, viewLink } from "../../../../site/src/split/viewKey";
 import { AccountRoom, INVITES_PER_DAY, STARTS_PER_DAY, type AccountFile, type AccountStore, type Invite, type Invited, type Kept, type Mine, type Reserved, type Storage } from "../room/account";
 import { ID_RE, LedgerRoom, SETTLING_MS, type Count, type ErrorCode, type Fail, type FileInfo, type Logged, type Meta, type Store, type StoredFile, type Usage } from "../room/ledger";
 import { nextNight } from "../room/nightly";
+import { standing, ThanksRoom, type Outcome, type Thank, type ThanksStore } from "../room/thanks";
 import { doorOf, type Sent as Mailed } from "./mail";
 import { mayUseAi } from "./member";
 import { newPhone, PHONE_DAYS, phoneOf, saysWaiting, withPhone } from "./phone";
@@ -52,12 +54,15 @@ import {
   type MyFiles,
   type MyInvites,
   type MyLedgers,
+  type MyPeople,
   type Push,
   type Pushed,
   type Reminded,
   type Since,
   type Snapshot,
   type Stored,
+  type Thanking,
+  type Thanks,
 } from "../room/protocol";
 import { friendOf, sessionOf, sha256, whoIs, type Who } from "./who";
 
@@ -65,6 +70,7 @@ export interface Env {
   LEDGERS: DurableObjectNamespace<LedgerDO>;
   GATES: DurableObjectNamespace<GateDO>;
   ACCOUNTS: DurableObjectNamespace<AccountDO>;
+  THANKS: DurableObjectNamespace<ThanksDO>;
   /** the guard at the door (site/worker/guard.ts): how often one network may ask */
   ASKS?: Limiter;
   /** the rooms server (site/worker), which says whose a sign-in is */
@@ -101,6 +107,11 @@ const PHONES_PER_DAY = 60;
  */
 const REMINDS_PER_DAY = 10;
 const REMINDS_TO_ONE = 3;
+/** The same for 收到钱，发邮件谢谢, counted apart from them; those past a day's number go the next day. */
+const THANKS_PER_DAY = 15;
+const THANKS_TO_ONE = 5;
+/** The most emails one request writes down: more than a ledger has people. */
+const PEOPLE_AT_ONCE = 100;
 /** Where the 查看链接 in a reminder leads. */
 const SITE = "https://changle.ca";
 /** The longest request read: 500 changes fit several times over. */
@@ -138,6 +149,8 @@ async function allowed(req: Request, env: Env, what: "make" | "phone", limit: nu
 }
 
 const accountOf = (env: Env, id: string) => env.ACCOUNTS.get(env.ACCOUNTS.idFromName(`u:${id}`));
+/** An account's people and the thank-yous it has on their way (src/room/thanks.ts). */
+const thanksRoomOf = (env: Env, id: string) => env.THANKS.get(env.THANKS.idFromName(`u:${id}`));
 /** The list of a phone nobody is signed in on (src/server/phone.ts), found by its name's fingerprint. */
 const phoneListOf = async (env: Env, phone: string) => env.ACCOUNTS.get(env.ACCOUNTS.idFromName(`p:${await sha256(phone)}`));
 /** A ledger is an account's now, or gone: the phone that asks keeps no spare of it. */
@@ -324,7 +337,7 @@ export class Internal extends WorkerEntrypoint<Env> {
 
 /**
  * Local runs and tests only (ALLOW_TEST_SETTINGS): a ledger's nightly check, as of a time to come;
- * an account's; a phone's own list left unused; an account deleted, the way the rooms server does
+ * an account's; its thank-yous due by then; a phone's own list left unused; an account deleted, the way the rooms server does
  * it (the stand-in, through its binding to `Internal`: tests/rooms); and two things that go wrong
  * only rarely, for the nightly checks to put right: a file in the bucket no ledger lists, and an
  * account charged for a file no ledger keeps. And the stand-in's mail door: what it sent, and how
@@ -340,6 +353,8 @@ async function testOnly(req: Request, env: Env, what: string | undefined): Promi
     return json(await ledgerOf(env, ledger).nightlyAt(at));
   }
   if (what === "night" && typeof input.account === "string") return json({ used: await accountOf(env, input.account).check() });
+  // (an account's thank-yous due by a time to come go now; how many were due)
+  if (what === "thanks" && typeof input.account === "string") return json({ due: await thanksRoomOf(env, input.account).send(typeof input.at === "number" && Number.isFinite(input.at) ? input.at : Date.now()) });
   // (a phone's own list, as if PHONE_DAYS had gone by without it; or an account's, which that is nothing to)
   if (what === "unused") {
     const phone = phoneOf(req);
@@ -450,7 +465,7 @@ async function remind(req: Request, env: Env, ctx: ExecutionContext, stub: Durab
   const view = await viewKeyOf(key);
   const shown = await stub.view(keyHash, await sha256(view));
   const now = Date.now();
-  const { subject, text } = mailOf({ who: owing.name, from: from.name, ledger: l.name, amount: money(dueNow(l, step, now), l.currency, lang), late: lateAsk(l, step, now, lang), pay: from.pay }, lang);
+  const { subject, text } = mailOf({ who: owing.name, from: signedBy(from.name, who.name), ledger: l.name, amount: money(dueNow(l, step, now), l.currency, lang), late: lateAsk(l, step, now, lang), pay: from.pay }, lang);
   let sent: Mailed;
   try {
     sent = env.MAIL
@@ -465,6 +480,71 @@ async function remind(req: Request, env: Env, ctx: ExecutionContext, stub: Durab
   if (sent.status === "full") return refuse("today", 429);
   console.error("split: a reminder didn't go out", sent.why);
   return sent.why === "to" ? refuse("to", 400) : refuse("mail", 503);
+}
+
+/** People and their emails as a phone sends them, tidied; null when something in it isn't that. An empty email takes that person's away. */
+function asPeople(x: unknown): Address[] | null {
+  if (!Array.isArray(x) || x.length > PEOPLE_AT_ONCE) return null;
+  const people: Address[] = [];
+  for (const p of x as unknown[]) {
+    if (!p || typeof p !== "object") return null;
+    const { ledger, member, name, email } = p as Record<string, unknown>;
+    if (typeof ledger !== "string" || !ID_RE.test(ledger) || typeof member !== "string" || !MEMBER_RE.test(member)) return null;
+    if (typeof name !== "string" || typeof email !== "string" || !tidy(name, NAME_MAX) || (email.trim() && !isEmail(email))) return null;
+    people.push({ ledger, member, name: tidy(name, NAME_MAX), email: email.trim().toLowerCase() });
+  }
+  return people;
+}
+
+/** 大家的邮箱: the emails the signed-in account wrote down, and whether it thanks for a payment by itself; and what it writes down now. */
+async function myPeople(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const who = await signedIn(req, env, ctx);
+  if (who instanceof Response) return who;
+  if (!who) return refuse("signin", 401);
+  const room = thanksRoomOf(env, who.id);
+  if (req.method === "GET") return json((await room.people()) satisfies MyPeople);
+  if (req.method !== "PUT") return refuse("notfound", 404);
+  const input = await body(req);
+  const people = input?.people === undefined ? [] : asPeople(input.people);
+  if (!input || !people || (input.on !== undefined && typeof input.on !== "boolean")) return refuse("bad", 400);
+  return json((await room.keep(people, input.on)) satisfies MyPeople);
+}
+
+/** A payment that came to this person in a ledger: who made it (`payer`, called `who`), how much it was, interest and all, and whether nothing is left between them and anyone there. Null for one taken back, taken to another ledger, or not to them. */
+function paidTo(l: Ledger, transfer: string, me: string | undefined): { payer: string; who: string; from: string; amount: number; square: boolean } | null {
+  const t = l.entries.find((e) => e.id === transfer);
+  const mine = l.members.find((m) => m.id === me);
+  if (!mine || t?.kind !== "transfer" || t.gone || t.moved || t.to !== mine.id) return null;
+  const payer = l.members.find((m) => m.id === t.from);
+  if (!payer) return null;
+  return { payer: payer.id, who: payer.name, from: mine.name, amount: t.amount + (t.late ?? 0), square: !settlement(l).steps.some((s) => !s.paid && (s.from === payer.id || s.to === payer.id)) };
+}
+
+/**
+ * 收到钱，发邮件谢谢 (Steve, 2026-12-24): the signed-in account's phone says it got a payment. It has to be
+ * one that came to the person the account is in that ledger, from someone the account wrote an email down
+ * for. The mail goes two minutes later (ThanksDO), or, asked for from the payment itself (`hand`), now.
+ * And how the account's thank-yous in a ledger stand, for the payments' own sheets.
+ */
+async function thank(req: Request, env: Env, ctx: ExecutionContext, stub: DurableObjectStub<LedgerDO>, ledger: string, keyHash: string | null): Promise<Response> {
+  const who = await signedIn(req, env, ctx);
+  if (who instanceof Response) return who;
+  if (!who) return refuse("signin", 401);
+  const room = thanksRoomOf(env, who.id);
+  if (req.method === "GET") return json({ thanks: await room.of(ledger) } satisfies Thanks);
+  if (req.method !== "POST") return refuse("notfound", 404);
+  const input = await body(req);
+  const transfer = typeof input?.transfer === "string" && MEMBER_RE.test(input.transfer) ? input.transfer : null;
+  const lang = input?.lang === "zh" || input?.lang === "en" ? input.lang : null;
+  if (!input || !transfer || !lang || (input.hand !== undefined && typeof input.hand !== "boolean")) return refuse("bad", 400);
+  const got = await stub.read(keyHash);
+  if (!got.ok) return failed(got);
+  const me = (await accountOf(env, who.id).list()).find((m) => m.id === ledger)?.me;
+  if (!me || !got.ledger.members.some((m) => m.id === me)) return refuse("me", 409);
+  const paid = paidTo(got.ledger, transfer, me);
+  if (!paid) return refuse("settled", 409);
+  const asked = await room.ask({ account: who.id, name: who.name, ledger, transfer, payer: paid.payer, who: paid.who, lang, hand: input.hand === true });
+  return asked ? json(asked satisfies Thanking) : refuse("to", 400);
 }
 
 /** The invitations waiting for the signed-in account; and one it says no to (or has used), which goes. */
@@ -609,6 +689,7 @@ async function answer(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
   if (parts[0] === "phone" && parts[1] === "ledgers" && parts.length <= 3) return phoneList(req, env, parts[2]);
   if (parts[0] === "me" && parts[1] === "files" && parts.length <= 3) return myFiles(req, env, ctx, parts[2]);
   if (parts[0] === "me" && parts[1] === "invites" && parts.length <= 3) return myInvites(req, env, ctx, parts[2]);
+  if (parts[0] === "me" && parts[1] === "people" && parts.length === 2) return myPeople(req, env, ctx);
   if (parts[0] === "test" && parts.length === 2) return testOnly(req, env, parts[1]);
   // (a ledger's address has at most four parts; a file read as a receipt, five)
   if (parts[0] !== "ledgers" || parts.length > 5 || (parts.length === 5 && !(parts[2] === "files" && (parts[4] === "read" || parts[4] === "items")))) return refuse("notfound", 404);
@@ -705,6 +786,7 @@ async function answer(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
   }
   if (parts.length === 3 && parts[2] === "invites" && req.method === "POST") return invite(req, env, ctx, stub, parts[1], key, keyHash);
   if (parts.length === 3 && parts[2] === "remind" && req.method === "POST") return remind(req, env, ctx, stub, parts[1], key, keyHash);
+  if (parts.length === 3 && parts[2] === "thank") return thank(req, env, ctx, stub, parts[1], keyHash);
   if (parts.length === 3 && parts[2] === "view" && req.method === "PUT") {
     const view = req.headers.get(VIEW_HEADER) ?? "";
     if (!KEY_RE.test(view)) return refuse("bad", 400);
@@ -1300,8 +1382,8 @@ export class AccountDO extends DurableObject<Env> {
 
   /**
    * The account is deleted: every file it sent goes from each ledger and the bucket, and then all
-   * that is kept for it here. A ledger that can't be reached now is tried again in an hour (and
-   * until then the account is remembered as being forgotten).
+   * that is kept for it here, its people's emails too (ThanksDO). A ledger that can't be reached now is
+   * tried again in an hour (and until then the account is remembered as being forgotten).
    */
   async forget(account: string): Promise<{ files: number; left: number }> {
     this.ctx.storage.sql.exec("INSERT INTO self (id, account, forgetting) VALUES (1, ?, 1) ON CONFLICT (id) DO UPDATE SET account = excluded.account, forgetting = 1", account);
@@ -1315,6 +1397,12 @@ export class AccountDO extends DurableObject<Env> {
         left += 1;
         console.error("split: a deleted account's files in a ledger didn't go yet", e);
       }
+    }
+    try {
+      await thanksRoomOf(this.env, account).wipe();
+    } catch (e) {
+      left += 1;
+      console.error("split: a deleted account's people didn't go yet", e);
     }
     if (left) {
       await this.ctx.storage.setAlarm(Date.now() + 60 * 60 * 1000);
@@ -1352,5 +1440,166 @@ export class AccountDO extends DurableObject<Env> {
 
   async mayRead(day: string, limit: number): Promise<boolean> {
     return this.room.mayRead(day, limit);
+  }
+}
+
+/** An account's people and its thank-yous, in the Durable Object's own SQLite. */
+function thanksStore(sql: SqlStorage): ThanksStore {
+  sql.exec("CREATE TABLE IF NOT EXISTS people (ledger TEXT NOT NULL, member TEXT NOT NULL, name TEXT NOT NULL, email TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (ledger, member))");
+  sql.exec("CREATE TABLE IF NOT EXISTS thanks (ledger TEXT NOT NULL, transfer TEXT NOT NULL, due INTEGER NOT NULL, json TEXT NOT NULL, PRIMARY KEY (ledger, transfer))");
+  // whose they are, and what they are called on changle.ca (told with each thank-you); and whether they are switched off
+  sql.exec("CREATE TABLE IF NOT EXISTS self (id INTEGER PRIMARY KEY CHECK (id = 1), account TEXT, name TEXT, off INTEGER NOT NULL DEFAULT 0)");
+  const asPerson = (r: Record<string, SqlStorageValue>): Address => ({ ledger: String(r.ledger), member: String(r.member), name: String(r.name), email: String(r.email) });
+  const asThank = (r: Record<string, SqlStorageValue>) => JSON.parse(String(r.json)) as Thank;
+  return {
+    people: () => sql.exec("SELECT ledger, member, name, email FROM people ORDER BY at DESC, rowid DESC").toArray().map(asPerson),
+    putPerson(p, at) {
+      sql.exec("INSERT INTO people (ledger, member, name, email, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (ledger, member) DO UPDATE SET name = excluded.name, email = excluded.email, at = excluded.at", p.ledger, p.member, p.name, p.email, at);
+    },
+    dropPerson(ledger, member) {
+      sql.exec("DELETE FROM people WHERE ledger = ? AND member = ?", ledger, member);
+    },
+    on: () => sql.exec("SELECT off FROM self WHERE id = 1").toArray()[0]?.off !== 1,
+    setOn(on) {
+      sql.exec("INSERT INTO self (id, off) VALUES (1, ?) ON CONFLICT (id) DO UPDATE SET off = excluded.off", on ? 0 : 1);
+    },
+    get(ledger, transfer) {
+      const row = sql.exec("SELECT json FROM thanks WHERE ledger = ? AND transfer = ?", ledger, transfer).toArray()[0];
+      return row ? asThank(row) : null;
+    },
+    put(t) {
+      sql.exec("INSERT INTO thanks (ledger, transfer, due, json) VALUES (?, ?, ?, ?) ON CONFLICT (ledger, transfer) DO UPDATE SET due = excluded.due, json = excluded.json", t.ledger, t.transfer, t.due, JSON.stringify(t));
+    },
+    drop(ledger, transfer) {
+      sql.exec("DELETE FROM thanks WHERE ledger = ? AND transfer = ?", ledger, transfer);
+    },
+    all: () => sql.exec("SELECT json FROM thanks ORDER BY due, rowid").toArray().map(asThank),
+    // (the tables stay, empty)
+    wipe() {
+      for (const t of ["people", "thanks", "self"]) sql.exec(`DELETE FROM ${t}`);
+    },
+  };
+}
+
+/**
+ * One changle.ca account's people, and the thank-yous it has on their way (src/room/thanks.ts). Its alarm
+ * is the next one's: it looks at the ledger as it then stands, and sends it through the rooms server's
+ * mail door, as a reminder goes (remind, above). An object of its own, because an account's list
+ * (AccountDO) has its one alarm for the nightly check.
+ */
+export class ThanksDO extends DurableObject<Env> {
+  private room: ThanksRoom;
+  /** Those with the mail door this moment: one asked for by hand just as its alarm goes off isn't sent twice. */
+  private readonly going = new Set<string>();
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    this.room = new ThanksRoom(thanksStore(ctx.storage.sql));
+  }
+
+  async people(): Promise<MyPeople> {
+    return this.room.people();
+  }
+
+  async keep(people: Address[], on: boolean | undefined): Promise<MyPeople> {
+    this.room.keep(people, on, Date.now());
+    return this.room.people();
+  }
+
+  async of(ledger: string): Promise<Thanks["thanks"]> {
+    return this.room.of(ledger, Date.now());
+  }
+
+  /** The account got this payment from this person of the ledger (called `who` there). Null when there is no email to thank them at (or thank-yous are switched off, and this isn't by hand). */
+  async ask(a: { account: string; name: string; ledger: string; transfer: string; payer: string; who: string; lang: "zh" | "en"; hand: boolean }): Promise<Thanking | null> {
+    if (!this.room.emailOf(a.ledger, a.payer, a.who, a.hand)) return null;
+    this.ctx.storage.sql.exec("INSERT INTO self (id, account, name) VALUES (1, ?, ?) ON CONFLICT (id) DO UPDATE SET account = excluded.account, name = excluded.name", a.account, a.name);
+    let thank = this.room.ask(a.ledger, a.transfer, a.lang, Date.now(), a.hand);
+    if (a.hand && thank.state === "waiting") thank = (await this.one(thank)) ?? thank;
+    await this.wake();
+    return standing(thank, Date.now());
+  }
+
+  /** Those due by then go, one after the other. How many were due. */
+  async send(now: number): Promise<number> {
+    const due = this.room.due(now);
+    for (const thank of due) await this.one(thank, now);
+    await this.wake(now);
+    return due.length;
+  }
+
+  async alarm(): Promise<void> {
+    await this.send(Date.now());
+  }
+
+  /** The account is deleted. */
+  async wipe(): Promise<void> {
+    this.room.wipe();
+    await this.ctx.storage.deleteAlarm();
+  }
+
+  private async wake(now = Date.now()): Promise<void> {
+    const next = this.room.next(now);
+    if (next === null) await this.ctx.storage.deleteAlarm();
+    else await this.ctx.storage.setAlarm(next);
+  }
+
+  /** One thank-you sent, and what came of it written down. How it then stands; null when there is nothing left of it. */
+  private async one(thank: Thank, now = Date.now()): Promise<Thank | null> {
+    const which = `${thank.ledger}/${thank.transfer}`;
+    if (this.going.has(which)) return thank;
+    this.going.add(which);
+    let came: Outcome;
+    try {
+      came = await this.mail(thank, now);
+    } catch (e) {
+      console.error("split: a thank-you couldn't be sent now", e);
+      came = { is: "down" };
+    } finally {
+      this.going.delete(which);
+    }
+    this.room.settle(thank, came, now);
+    return this.room.get(thank.ledger, thank.transfer);
+  }
+
+  private async mail(thank: Thank, now: number): Promise<Outcome> {
+    const self = this.ctx.storage.sql.exec("SELECT account, name FROM self WHERE id = 1").toArray()[0];
+    const account = self?.account;
+    if (typeof account !== "string") return { is: "gone" };
+    const mine = (await accountOf(this.env, account).list()).find((m) => m.id === thank.ledger);
+    if (!mine) return { is: "gone" };
+    const got = await ledgerOf(this.env, thank.ledger).read(await sha256(mine.key));
+    // (its key was just changed: this account's phone brings the new one)
+    if (!got.ok) return { is: got.error === "key" ? "down" : "gone" };
+    const l = got.ledger;
+    const paid = paidTo(l, thank.transfer, mine.me);
+    const to = paid && this.room.emailOf(thank.ledger, paid.payer, paid.who, thank.hand);
+    if (!paid || !to || (!thank.hand && this.room.thanked(thank.ledger, paid.payer, paid.amount, now))) return { is: "gone" };
+    const day = today();
+    const taken: string[] = [];
+    const giveBack = () => Promise.all(taken.map((name) => gateOf(this.env, name).give("thank", day)));
+    for (const [name, most] of [
+      [`thank:u:${account}`, THANKS_PER_DAY],
+      [`thank:to:${await sha256(`split:${to}`)}`, THANKS_TO_ONE],
+    ] as const) {
+      if (!(await gateOf(this.env, name).take("thank", most, day))) {
+        await giveBack();
+        return { is: "full" };
+      }
+      taken.push(name);
+    }
+    const { subject, text } = thanksOf({ who: paid.who, from: signedBy(paid.from, String(self.name ?? "")), ledger: l.name, amount: money(paid.amount, l.currency, thank.lang), square: paid.square }, thank.lang);
+    let sent: Mailed;
+    try {
+      sent = this.env.MAIL ? await doorOf(this.env.MAIL).send({ app: "split", to, by: account, subject, text, lang: thank.lang }) : { status: "failed", why: "no-mail" };
+    } catch (e) {
+      console.error("split: a thank-you didn't reach the mail door", e);
+      sent = { status: "failed", why: "down" };
+    }
+    if (sent.status === "sent") return { is: "sent", who: paid.payer, amount: paid.amount };
+    await giveBack();
+    if (sent.status === "full") return { is: "full" };
+    console.error("split: a thank-you didn't go out", sent.why);
+    return { is: sent.why === "mail" || sent.why === "down" ? "down" : "no" };
   }
 }

@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { EASE, play } from "../lib/motion";
 import { useBackCloses } from "../router";
 import { useStore } from "../store";
+import { pageAgain } from "../ui/footEdge";
 import { useScreenAnchor } from "../ui/screenAnchor";
 import { useSheetDrag } from "../ui/useSheetDrag";
 
@@ -59,6 +60,8 @@ export function Sheet({
   // on an iPhone the backdrop covers the screen by its own numbers, not position: fixed, and a finger
   // on it doesn't scroll the page away underneath; on Android it does over the keyboard (ui/screenAnchor)
   useScreenAnchor(back, mounted, false, ".sheet-body");
+  // (and once it has gone, the strip behind Safari's bar is the page's again)
+  useEffect(() => (mounted ? pageAgain : undefined), [mounted]);
 
   // a finger drags it down from its top, or from anywhere on it that isn't scrolled down
   const shown = useRef(open);
