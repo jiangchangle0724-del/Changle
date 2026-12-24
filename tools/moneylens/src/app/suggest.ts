@@ -3,6 +3,7 @@
 import { guessFor, whoOf, type Book } from "../core/classify";
 import { daysBetween } from "../core/dates";
 import type { Txn } from "../core/model";
+import { howName, said } from "../core/how";
 import { findRecurring, type Charge, type Recurring, type Rhythm } from "../core/recurring";
 import { fold } from "../core/text";
 import type { Store } from "../vault/sync";
@@ -51,6 +52,20 @@ function terms(line: Pick<Txn, "description" | "memo">) {
   const tokens = new Set(name);
   if (line.memo) for (const text of [line.description, line.memo]) for (const word of words(bare(text))) tokens.add(word);
   return { place: name.join(" "), tokens };
+}
+
+// ("PAY" is the bank's own word for it where a line of money in begins or ends with it, and is no wallet's name)
+const PAY = /^(?:PAY|PAIE)(?: |$)|(?:^|(?<!APPLE|GOOGLE|SAMSUNG|SHOP|AMAZON|BILL) )PAY$/, WITHDRAWN = /(?:^| )(?:WITHDRAWAL|RETRAIT|W D)(?: |$)/;
+/**
+ * A guess from a word in the wording (`guessFor`), and where none says anything, from the bank's own words for the
+ * line: money in that it calls "PAY" is pay, and cash from a machine goes on what no statement can say.
+ */
+function hintOf(line: Txn, book: Book): { category: string; by: string } | null {
+  const hint = guessFor(line, book), has = (id: string): boolean => book.categories.some((c) => c.id === id);
+  if (hint) return hint;
+  if (line.amount > 0) return PAY.test(fold(line.description)) && has("pay") ? { category: "pay", by: "PAY" } : null;
+  const { how, itself } = said(line.description);
+  return itself && WITHDRAWN.test(fold(how)) && has("other") ? { category: "other", by: howName(how) } : null;
 }
 
 /** The latest filed month, not the device clock, anchors the weights. Quarters are exact in any input order. */
@@ -136,7 +151,7 @@ export function train(lines: readonly Txn[], book: Book, currencies: ReadonlyMap
     for (const [id, c] of candidates) {
       c.score -= (matches - 1) * Math.log1p(mass.get(id)! / vocabulary.size);
     }
-    const hint = guessFor(line, direction);
+    const hint = hintOf(line, direction);
     if (hint) {
       const c = forCategory(hint.category);
       c.hint = hint.by;

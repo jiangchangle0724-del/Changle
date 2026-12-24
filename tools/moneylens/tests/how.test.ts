@@ -49,7 +49,7 @@ test("a name that only begins like one of the banks' words is a name", () => {
 test("a line that names nobody is called by how its money moved, without the bank's number", () => {
   for (const [wording, name] of [
     ["INTERAC PURCHASE - 4821", "INTERAC PURCHASE"], ["RETAIL PURCHASE 000001234567", "RETAIL PURCHASE"], ["Point of sale purchase", "Point of sale"], ["Pre-authorized debit", "Pre-authorized debit"], ["Online Banking transfer - 4821", "Online Banking transfer"],
-    ["INTERNET BANKING E-TRANSFER 0123", "E-TRANSFER"], ["E-TRANSFER ***abc", "E-TRANSFER"], ["E-TRANSFER STOP 105582000000", "E-TRANSFER STOP"], ["CN123 TFR-TO C/C", "TFR-TO C/C"], ["ATM withdrawal - 4821", "ATM withdrawal"], ["AUTOMATED BANKING MACHINE ATM WITHDRAWAL MAIN ST 1A23", "ATM WITHDRAWAL"],
+    ["INTERNET BANKING E-TRANSFER 0123", "E-TRANSFER"], ["E-TRANSFER ***abc", "E-TRANSFER"], ["E-TRANSFER STOP 105582000000", "E-TRANSFER STOP"], ["CN123 TFR-TO C/C", "TFR-TO C/C"], ["ATM withdrawal - 4821", "ATM withdrawal"], ["ATM W/D 004821", "ATM W/D"], ["AUTOMATED BANKING MACHINE ATM WITHDRAWAL MAIN ST 1A23", "ATM WITHDRAWAL"],
     ["Retrait au guichet", "Retrait au guichet"], ["PRE-AUTH PAYMENT - THANK YOU", "PRE-AUTH PAYMENT"], ["[CK]NO.17", "Cheque 17"],
     // (a fee is a fee, whatever it was charged for)
     ["Interac e-Transfer fee", "Interac e-Transfer fee"], ["Monthly fee", "Monthly fee"], ["SERVICE CHARGE", "SERVICE CHARGE"],

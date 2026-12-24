@@ -110,6 +110,7 @@ function takeApart(wording: string): Said {
     const word = at(i);
     if (word === "POINT" && at(i + 1) === "OF" && at(i + 2) === "SALE") { i += 2; units += 2; done = "POS"; end = i + 1; }
     // ("CREDIT CARD": the means, not what was done)
+    else if (word === "W" && at(i + 1) === "D") { i++; units++; done = "WITHDRAWAL"; end = i + 1; } // ("ATM W/D")
     else if (DONE.has(word) && !((word === "CREDIT" || word === "DEBIT") && at(i + 1) === "CARD")) { units++; done = word; end = i + 1; }
     else if (MEANS.has(word) || word === "CREDIT" || word === "DEBIT" || (word === "C" && at(i + 1) === "IDP") || (word === "PAIE" && i === 0)) units++;
     else break;
