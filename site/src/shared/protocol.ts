@@ -10,6 +10,7 @@ import type { Words } from "../data/undercover";
 import type { DanmuLine } from "./dj/danmu";
 import type { FirstSong } from "./dj/midnight";
 import type { Plan } from "./dj/plan";
+import type { RelayView } from "./dj/relay";
 import type { CrateSong, DeckState, DjPhase, Mix, Source, SongReq, StyleId, Track } from "./dj/types";
 import type { LcColor, LcPending } from "./lastcard/cards";
 import type { BestLine, How, TitleId } from "./punchline";
@@ -1414,6 +1415,8 @@ export type DjView = {
   first?: { list: FirstSong[]; done: string | null; on: boolean; /** what the table's clock is ahead of UTC, in minutes, once a phone has said */ off?: number };
   /** DJ 配歌 (shared/dj/plan.ts, Dec 21): what's left of the DJ's list for tonight, its name and who had it picked */
   plan?: Plan | null;
+  /** 禁词接歌 (shared/dj/relay.ts, Dec 24): the game going on, each team's own forbidden word left out for it (none from a server a moment behind) */
+  relay?: RelayView | null;
 };
 
 /** The beginner deck as every phone and screen sees it (CONTRACTS.md, "The beginner deck"). */

@@ -7,6 +7,7 @@ import type { T } from "../../i18n";
 import type { DanmuLine } from "./danmu";
 import type { FirstSong } from "./midnight";
 import type { Plan } from "./plan";
+import type { RelayPast, RelayState } from "./relay";
 
 /* ------------------------------------------------------------------ the night */
 
@@ -806,6 +807,9 @@ export type RoomState = {
   /** DJ 配歌 (plan.ts, Dec 21): the DJ's list for tonight, what's left of it, played whenever no song
    *  asked for waits (empty once it's all played: its name stays for the ones still on) */
   plan: Plan | null;
+  /** 禁词接歌 (relay.ts, Dec 24): two teams singing in turn, the music held meanwhile */
+  relay: RelayState | null;
+  relayPast: RelayPast;
 };
 
 /**

@@ -19,7 +19,7 @@ pages a buyer sees (a group buy, the cart, checkout, the order); and the pages a
 has begun**: a merchant starts a group buy and changes one on their phone, from nothing or from
 their last one, and says who the shop is (its own page, with its group buys). Since 2026-11-18 a
 merchant asks for a shop themselves, on their home, and the site's owner answers there (the owner
-can still set one up by hand, from a panel on the same page). Since 2026-11-14 the tool has
+can still set one up by hand, from a form folded away at the end of 站长; 帮人开店, below, is the usual way). Since 2026-11-14 the tool has
 a card on the site's Tools tab (`site/src/tools/Tuan.tsx`), which opens home, `/tuan/`, which search
 engines may list (it's in the site's sitemap). Since 2026-11-29 (Steve's call) so may the page of a
 shop that's taking orders and shown on home: it carries its line as its description, its one
@@ -1097,7 +1097,10 @@ first knowing which group buy it came in.
   it that shows (`SHOWS` in `ui/ShopEdit.tsx`), and goes there. It can be scrolled, not tapped, and isn't counted.
 * **An example shop's** (示例店, `src/client/look.ts`) can be tried by anyone: a card is confirmed, paid and handed
   over on that phone alone, and nothing is sent. Read in the other language, its words are translated as they are
-  on its page (商家的话, below); a shop's own people see what they wrote.
+  on its page (商家的话, below); a shop's own people see what they wrote. It never goes stale: once a day
+  (`src/server/demo.ts`) its weekly group buy closes within the coming week again, what's 即将开团 stays a week off, a
+  sale runs on and what's running out is filled up; visitors' orders there go after a week. What it says of itself is in
+  the migrations (`0087_examples.sql`), and should agree with what it does: its hours are the times one can book.
 
 ## 商家的话，两种语言
 

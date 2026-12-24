@@ -1121,3 +1121,25 @@ why, for whoever works here next:
 - **The page opened at /dj is the page at /tv/CODE** (`router.ts` `readdress`). Till Dec 21 the first
   sheet closed on it (the shared phone's 点歌) took the page for another one and started it over, the
   music with it.
+
+## 禁词接歌 · Don't Sing It (Dec 24)
+
+Steve sent a page of party games ("是不是可以把这个游戏加进去"): two teams take turns singing a line with the round's
+word in it; there's a word they mustn't sing, which may be told to the audience, never to whoever sings; sing it, or run
+out of songs, and the whole team pays. In the booth's own state (`RoomState.relay`, rules in `relay.ts`, cards in
+`src/data/djRelay.ts`), the music held while it's on and carried on after.
+
+* **Two forbidden words, one a team**, and only the other team is told each: nobody sits out to judge, and two people are
+  enough. Someone in neither team knows both, may call them, and may set the round's words (`set`).
+* **Never sent where it mustn't be**: `relayView` leaves a team's own word out for its phones while it can still be sung,
+  and both out for a big screen or anyone without a seat. `tests/dj-relay.test.ts` looks through the whole view for it.
+* `{ x: "relay", do }` from a phone, with `do`: `start` (`a`, `b`: ids; `pace`, `win`, `deck`), `swap`, `set`, `go`, `sung`
+  (`to`: who's next), `caught`, `nope`, `help`, `undo`, `next`, `join`, `stop`. A press about a line carries `who`: whoever sang
+  it, so one that comes late can't land on the next. The line before can still be called for `RELAY.lateMs`.
+* Timers: `relay` (reading over, a line's time, the match's end) and `relaysip` (the team drinks once everyone has seen
+  why: the table's own penalty; taken back in time, nobody does).
+* A line's time is `lineMs`: less each time round. 救命 gives songs whose name has the word and not the forbidden one, the
+  best known first.
+* Adding a word: a line in `djRelay.ts` (its bans from rare to common; `like` when it's a kind of thing). The test counts.
+* Phones: `party/dj/relay/`. TV: `party/dj/tv/Relay.tsx` (the floor, the video and what's next step aside; the dancer
+  stays). The check: `scripts/dj_relay_check.py [zh|en] [--axe]`.
