@@ -138,3 +138,17 @@ export function homeRow<F extends Shown, P extends Shown, G extends Shown>(front
   for (const group of [real, shown]) for (let at = 0; group.some(([, list]) => at < list.length); at++) for (const [, list] of group) if (list[at]) put(list[at]);
   return out;
 }
+
+/**
+ * Searching (T129): a good that's in its shop's own list and in a group buy of its too is found once, as the shop's own,
+ * which can be had any day. The group buy's is told as well where it costs less, comes in another size, or the shop's own
+ * is gone.
+ */
+export function onceAShop<G extends Shown & { store: boolean; left: boolean; price: number; unit: string; pack?: string }>(goods: readonly G[]): G[] {
+  const sold = (good: G): string => `${goodOf(good)}\n${good.unit}\n${good.pack ?? ""}`;
+  const own = new Map<string, number>();
+  for (const good of goods) if (good.store && good.left) own.set(sold(good), Math.min(own.get(sold(good)) ?? Infinity, good.price));
+  // (a group buy's options stay together, as one tile)
+  const told = new Set(goods.filter((good) => !good.store).filter((good) => !own.has(sold(good)) || (good.left && good.price < own.get(sold(good))!)).map(tileOf));
+  return goods.filter((good) => good.store || told.has(tileOf(good)));
+}

@@ -1455,7 +1455,8 @@ a.shop-name {
   display: inline-block;
   margin-right: var(--space-2);
 }
-.shops-none {
+/* nothing like what's asked for, on home or among the shops: what to do about it, one tap away */
+.found-none {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1504,9 +1505,6 @@ a.shop-name {
   font-size: var(--text-sm);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-}
-.home-none {
-  padding: var(--space-1) 0;
 }
 /* a group buy open now, as a ticket (Home.tsx Deal): its picture with its title on it, a torn line with a
    round bite out of each side, and the stub: when it closes, when it's picked up, how many are in */

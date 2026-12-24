@@ -649,7 +649,11 @@ test("home: the group buys open now, found by a word or a kind of shop, each car
   await expect(search).toHaveValue(farmName);
   await search.fill(`没有这个 ${w}`);
   await expect(titles).toHaveCount(0);
-  await expect(page.locator(".home-none")).toHaveText("没有找到。换个词，或者看看全部。");
+  await expect(page.locator(".found-none")).toContainText("没有找到。换个词试试。");
+  // (one tap back to everything)
+  await page.locator(".found-none").getByRole("button", { name: "看全部商品" }).click();
+  await expect(search).toHaveValue("");
+  await expect(page.locator(".home-all")).toBeVisible();
   // a card opens its group buy
   await search.fill(w);
   await cards.nth(1).getByRole("link").click();
@@ -2009,13 +2013,13 @@ test("聪明搜索 waits for typing to stop, adds a matching good and never repe
   const first = page.waitForResponse(r => r.url().endsWith("/search?q=dumpl"));
   await search.fill("dumpl");
   await first;
-  await expect(page.locator(".home-none")).toBeVisible();
+  await expect(page.locator(".found-none")).toBeVisible();
   await search.fill("dumplings");
-  await expect(page.locator(".home-none")).toBeVisible();
+  await expect(page.locator(".found-none")).toBeVisible();
   await expect(page.getByText("也帮你找了：水饺 · 韭菜")).toBeVisible();
   expect(asked).toEqual(["dumplings"]);
   await expect(page.locator(".good-cell")).toHaveText([/韭菜水饺/]);
-  await expect(page.locator(".home-none")).toHaveCount(0);
+  await expect(page.locator(".found-none")).toHaveCount(0);
   await fits(page, "smart search");
   await test.info().attach("smart-search", { body: await page.screenshot({ scale: "css", animations: "disabled" }), contentType: "image/png" });
 

@@ -833,7 +833,10 @@ Steve, 2026-12-24 (T129): 「商家也许在下面开第四个分类。这样首
   network: a button to try again. At the end, the way to 商家.
 * **The kinds** are those with a good to be had (`all.kinds`). Once their pictures are scrolled out of sight they stand under
   the search by name; one picked there starts the list under them.
-* **Searching on home** finds goods, group buys, and shops as small cards, which come first where a shop is called that.
+* **Searching on home** finds goods, group buys, and shops as small cards, which come first where a shop is called that. A
+  good in its shop's own list and in a group buy of its is found once, as the shop's own; the group buy's too where it
+  costs less, comes in another size, or the shop's own is gone (`onceAShop` in `src/engine/foryou.ts`). Nothing found: a
+  button back to everything.
 * **商家** (`ui/Shops.tsx`) finds a shop by its name, its words, or what it sells, and by what it offers (`?has=`: `free`,
   `book`, `make`, `group`, `door`, `health`; only what some shop has is there to pick). Both pages draw from one answer, so
   going from one to the other asks nothing.

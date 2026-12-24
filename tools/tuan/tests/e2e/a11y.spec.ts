@@ -43,7 +43,7 @@ test("a buyer's screens: home, a shop, a group buy, a good's details, kinds and 
   await expect(buyer.locator(".store-cell").first()).toBeVisible();
   await scan("商家");
   await buyer.getByRole("searchbox").fill("没有这家店");
-  await expect(buyer.locator(".shops-none .btn")).toBeVisible();
+  await expect(buyer.locator(".found-none .btn")).toBeVisible();
   await scan("商家, nothing found");
   await buyer.goto(`/tuan/s/${at.slug}`);
   await expect(buyer.locator(".shop-head")).toBeVisible();

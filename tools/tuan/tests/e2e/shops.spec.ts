@@ -175,7 +175,7 @@ test("商家 finds a shop by what it sells, with that on its card, and by what i
   await expect(cards).toHaveCount(1);
   // nothing by that name: said, and one tap back to all of them
   await search.fill(`没有这个 ${w}`);
-  await expect(page.locator(".shops-none")).toContainText("没有这样的店。");
+  await expect(page.locator(".found-none")).toContainText("没有这样的店。");
   await page.getByRole("button", { name: "看全部的店" }).click();
   await expect(search).toHaveValue("");
   await expect(page).toHaveURL("/tuan/shops");

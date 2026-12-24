@@ -140,7 +140,8 @@ const STRINGS = {
   homeOpen: { zh: "正在团购", en: "Group buys open now" },
   homeDeck: { zh: "团购", en: "Group buys" },
   homeNone: { zh: "还没有开张的小店。小店开张以后会出现在这里。", en: "No shops are open yet. They'll show up here once they are." },
-  homeNothing: { zh: "没有找到。换个词，或者看看全部。", en: "Nothing found. Try another word, or look at them all." },
+  homeNothing: { zh: "没有找到。换个词试试。", en: "Nothing found. Try another word." },
+  homeSeeAll: { zh: "看全部商品", en: "See all goods" },
   // 全部商品, home's list that goes on (ui/AllGoods.tsx, T129)
   homeAllGoods: { zh: "全部商品", en: "All goods" },
   homeNoGoods: { zh: "还没有商品。到「商家」看看有哪些店。", en: "Nothing here yet. See who's in Shops." },

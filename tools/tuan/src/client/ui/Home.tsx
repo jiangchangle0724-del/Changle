@@ -18,7 +18,7 @@ import type { ForYouPage, ForYouWhy, GoodsPage, HomeOffer, HomePage, HomeShop, S
 import { BASE } from "../../base";
 import { otherNames, plainOf, useAlike } from "../alike";
 import { useLookAgain } from "../back";
-import { homeRow } from "../../engine/foryou";
+import { homeRow, onceAShop } from "../../engine/foryou";
 import { plainDollars } from "../../engine/money";
 import { SHOP_KINDS, type ShopKind } from "../../engine/types";
 import { booted, forgetSearches, getForYou, getGoods, getHome, goodsQuery, keptGoods, keptShops, myOrders, pickupArgs, recentSearches, rememberSearch, searchGoods, searchAlso } from "../api";
@@ -235,7 +235,7 @@ export function Home({ search }: { search: URLSearchParams }) {
   // searching: the goods the server finds (until it answers, those here already, found the same way)
   const goods = useMemo(() => {
     if (!q) return [];
-    if (searchResults) return searchResults.filter(good => !kind || good.shop.kind === kind);
+    if (searchResults) return onceAShop(searchResults.filter(good => !kind || good.shop.kind === kind));
     return matchingQuery((page?.all?.goods ?? []).filter(good => !kind || good.shop.kind === kind), q, good => [good.name, good.shop.name].flatMap(both));
   }, [page, kind, q, searchResults, alike]);
   // 限时特价: what's on sale now at the shops here (by their kind), the soonest to end first; each gone
@@ -261,9 +261,9 @@ export function Home({ search }: { search: URLSearchParams }) {
   const extra = useMemo(() => {
     if (key || !also?.terms.length || found?.q !== q) return [];
     const shown = new Set(goods.map(good => `${good.offerId}:${good.id}`));
-    return tilesOf(also.goods.filter(good =>
+    return tilesOf(onceAShop(also.goods.filter(good =>
       !shown.has(`${good.offerId}:${good.id}`) && (!kind || good.shop.kind === kind),
-    ), good => `${good.offerId}\n${good.name}`);
+    )), good => `${good.offerId}\n${good.name}`);
   }, [also, found, q, goods, kind, page, key]);
   // Wait for the extra tiles, but never count a late answer a second time.
   const counted = useRef<typeof found>(null);
@@ -479,9 +479,23 @@ export function Home({ search }: { search: URLSearchParams }) {
         </section>
       )}
       {nothing && !searchFailed && (
-        <p class="hint home-none" role="status">
-          {t(searching ? "searching" : pickup.active ? "noPickupMatch" : q || kind ? "homeNothing" : "homeNoGoods")}
-        </p>
+        <div class="found-none" role="status">
+          <p class="hint">{t(searching ? "searching" : pickup.active ? "noPickupMatch" : q || kind ? "homeNothing" : "homeNoGoods")}</p>
+          {!searching && (pickup.active || q || kind ? (
+            <button
+              type="button"
+              class="btn btn-quiet btn-sm"
+              onClick={() => {
+                setQuery("");
+                changePickup({});
+              }}
+            >
+              {t("homeSeeAll")}
+            </button>
+          ) : (
+            <a class="btn btn-quiet btn-sm" href={`${BASE}/shops`}>{t("allToShops")}</a>
+          ))}
+        </div>
       )}
 
       {!q && (

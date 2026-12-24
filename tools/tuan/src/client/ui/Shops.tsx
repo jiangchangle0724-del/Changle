@@ -213,7 +213,7 @@ export function Shops({ search }: { search: URLSearchParams }) {
         </section>
       )}
       {page && !shops.length && (
-        <div class="shops-none" role="status">
+        <div class="found-none" role="status">
           <p class="hint">{t(asking ? "searching" : whole ? "homeNone" : "shopsNothing")}</p>
           {!whole && !asking && (
             <button
