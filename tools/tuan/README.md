@@ -321,7 +321,9 @@ site's own files (and Cloudflare's visitor statistics).
   checkout is lost.
 - **Sheets and checkout close on the phone's back button.** Each adds its step to the history the
   moment it's on the page (a layout effect), so a quick tap or a quick back never finds one
-  without the other.
+  without the other. A link in a sheet takes the sheet's step (`markPlace` and `open` in
+  `src/client/nav.ts`): back from there is the page the sheet was over, where it was, and once
+  more is the page before that.
 - **A merchant's pages** show nothing by themselves: the page is the same file for everyone, and
   what it shows comes from the API once signed in. Signed in means the session the site keeps in
   the phone's storage (`changle.session`): these pages are at the same address, so they read it
