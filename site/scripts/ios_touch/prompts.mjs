@@ -18,12 +18,29 @@ export const hands = (h) => {
   };
   const quiet = async () => h.check((await h.errors()).length === 0, `no errors (${JSON.stringify(await h.errors())})`);
   // (a finger takes a second or two to come back from a tap, and what a tap set off may be over by then: the page itself
-  // keeps the loudest it has been since it was last asked, and whether the count was there)
-  const listen = () => h.js(`(() => { window.touchPeak = 0; window.touchCount = 0; const see = () => { touchPeak = Math.max(touchPeak, window.touchHeard?.now() ?? 0); if (document.querySelector(".pd-count")) touchCount += 1; requestAnimationFrame(see); }; see(); return 1; })()`);
+  // keeps when it was first heard since it was last asked, how loud it got, what its sound was doing, and whether the
+  // count was there)
+  const listen = () => h.js(`(() => {
+    window.touchPeak = window.touchFirst = window.touchCount = 0;
+    window.touchSound = [];
+    let was = "";
+    const see = () => {
+      const loud = window.touchHeard?.now() ?? 0, states = window.touchHeard?.states().join() ?? "";
+      if (loud > 0.001 && !touchFirst) touchFirst = performance.now();
+      touchPeak = Math.max(touchPeak, loud);
+      if (states !== was) touchSound.push(Math.round(performance.now()) + " " + (was = states));
+      if (document.querySelector(".pd-count")) touchCount += 1;
+      requestAnimationFrame(see);
+    };
+    addEventListener("click", () => (window.touchClick = performance.now()), true);
+    see();
+    return 1;
+  })()`);
+  /** since the last time it was asked for; a slow Mac starts its loudspeaker late, so how late is said */
   const heard = async (what, ms) => {
-    await h.wait(ms);
-    const most = Math.round((await h.js("(() => { const p = touchPeak; touchPeak = 0; return p; })()")) * 1000) / 1000;
-    h.check(most > 0.001, `${what} (${most})`);
+    const it = await h.until("touchPeak > 0.001", ms);
+    const [most, late, sound] = await h.js("(() => { const p = [touchPeak, touchFirst && Math.round(touchFirst - touchClick), touchSound.join(', ')]; touchPeak = touchFirst = 0; return p; })()");
+    h.check(it, `${what} (${Math.round(most * 1000) / 1000}, ${late} ms after the tap; the sound: ${sound})`);
   };
   // the site's own hints come here as they do on anybody's phone (a browser that says a script drives it gets none:
   // that's how a card lay over 开始 for a month and nobody here had seen it)
@@ -49,7 +66,7 @@ export default async (h) => {
   await h.shot("1-family");
   h.say("the cover at rest:", await h.fps(), "fps");
   await h.tap(".pd-main");
-  await heard("the first card can be heard", 700);
+  await heard("the first card can be heard", 5000);
   h.check(await h.until(`${KEPT}?.t.n === 1`), "a card");
   await h.wait(700);
 
@@ -82,16 +99,18 @@ export default async (h) => {
   h.check(await h.until(`${KEPT}?.t.lost.p0 === 1`), "and folded again");
   await h.wait(900);
 
-  // thrown both ways, till 外婆 has no finger left
-  for (let k = 2; k <= 5; k++) {
+  // thrown both ways, till 外婆 has no finger left (a card about 外婆 is passed over: they can't be tapped on it)
+  for (let k = 2; k < 16 && !(await h.js(`${KEPT}?.t.out.includes("p0")`)); k++) {
     was = await h.js(card);
     await flick(k % 2 ? 160 : -160);
-    h.check(await h.until(`${KEPT}?.t.n === ${k} && ${card} !== ${JSON.stringify(was)}`, 4000), `flicked ${k % 2 ? "right" : "left"}: card ${k}`);
+    if (!h.check(await h.until(`${KEPT}?.t.n === ${k} && ${card} !== ${JSON.stringify(was)}`, 4000), `flicked ${k % 2 ? "right" : "left"}: card ${k}`)) return;
     await h.wait(700);
+    if (await h.js(`document.querySelector(".pd-one").ariaDisabled === "true"`)) continue;
+    const lost = (await kept("t.lost.p0")) ?? 0;
     await h.tap(".pd-one", 0);
     await h.wait(250);
     await h.tap(".pd-main");
-    h.check(await h.until(`${KEPT}?.t.lost.p0 === ${k} || ${KEPT}?.t.out.includes("p0")`), `外婆 has ${5 - k} left`);
+    h.check(await h.until(`${KEPT}?.t.lost.p0 > ${lost} || ${KEPT}?.t.out.includes("p0")`), `外婆 has ${Math.max(0, 5 - ((await kept("t.lost.p0")) ?? 5))} left`);
     await h.wait(1100);
   }
   await h.shot("3-no-fingers");

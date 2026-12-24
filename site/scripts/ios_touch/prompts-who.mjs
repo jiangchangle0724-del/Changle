@@ -78,9 +78,9 @@ export default async (h) => {
     for (const x of at) await h.tap(".pd-one", x);
     await h.wait(250);
     h.check((await h.js(`document.querySelectorAll(".pd-one.is-on").length`)) === at.length, `${at.length} pointed at`);
-    await h.js("touchPeak = 0");
+    await h.js("touchPeak = touchFirst = 0");
     await h.tap(".pd-main");
-    if (k === 0) await heard("a drumroll", 1300);
+    if (k === 0) await heard("a drumroll", 5000);
     h.check(await h.seen(k === 1 ? ".wd-suspect.is-kept" : ".wd-suspect.is-off", 5000), k === 1 ? "nobody right: the bag stays on" : "off comes the bag");
     h.check(await h.seen(".pd-card > .pd-stamp", 3000), "and the stamp comes down");
     h.check((await kept("who.told.by")) === (k === 1 ? null : `p${by}`), k === 1 ? "and the phone won't say who it was" : "it was who did it");
