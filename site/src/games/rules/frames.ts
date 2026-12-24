@@ -226,8 +226,8 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
     },
     {
       ...real(
-        "prompts-point",
-        f("换成谁最有可能，一起指人", "Or Most Likely To: everyone points.", {
+        "prompts-more",
+        f("也能玩谁最有可能、谁干的", "Or play Most Likely To, or Who Did It?", {
           left: { mascot: "point", tint: 0 },
           center: { mascot: "shy", tint: 1, mark: "?" },
           right: { mascot: "point", tint: 2, flip: true },

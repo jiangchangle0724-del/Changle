@@ -726,7 +726,6 @@ button.spot:active {
   font-size: var(--text-sm);
   font-weight: 700;
 }
-
 /* 几点开始, on the ticket: a time to tap when it suits you, with how many it suits */
 .starts {
   display: flex;

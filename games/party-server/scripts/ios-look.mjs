@@ -153,8 +153,10 @@ try {
   await tv.click();
   await wait(3000);
   await tv.shot("tv-2-lobby");
-  await play("host", `/party/join?code=${code}`, 240, {
+  await play("host", `/party/join?code=${code}`, 320, {
     "phone-2-lobby": () => tv.shot("tv-3-somebody"),
+    "phone-4b-feet": () => tv.shot("tv-3b-feet"),
+    "phone-4c-hands": () => tv.shot("tv-3c-hands"),
     "phone-5-warmup": () => tv.shot("tv-4-warmup"),
     "phone-6-dance": () => tv.shot("tv-5-dance"),
     "phone-7-results": () => tv.shot("tv-6-results"),
@@ -163,7 +165,7 @@ try {
 
   const cut = phone.film("solo");
   await wait(1500);
-  await play("solo", "/party/solo?gl=any", 300);
+  await play("solo", "/party/solo?gl=any", 360);
   await cut();
   await play("moves", "/party/moves", 60);
 } finally {

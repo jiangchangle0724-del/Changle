@@ -199,7 +199,8 @@ describe("a song as a show", () => {
     const song = songById("song-cha-cha-slide")!;
     const show = buildShow(song.id, "learn")!;
     assert.deepEqual([...new Set(show.lead.map((b) => b.move!.id))], song.teach);
-    assert.equal(show.lead.length, song.teach!.length * 16);
+    // (nothing apart: most are over in a count or two, watched once and then danced)
+    assert.ok(show.lead.every((b) => b.part !== "feet" && b.part !== "hands"));
   });
 
   it("江南Style: the build's half phrase counted 5 to 8, then the chorus from 1 on the song's beat 156", () => {
@@ -241,13 +242,14 @@ describe("a song as a show", () => {
     assert.equal(run.find((b) => b.stage === "dance")!.t, start);
   });
 
-  it("learn first: each move taught once, 8 to watch and 8 to follow, at 70% of the song's tempo", () => {
-    const show = buildShow(SONG.id, "learn")!;
-    const moves = songMoves(SONG);
-    assert.equal(show.lead.length, moves.length * 16);
-    assert.ok(Math.abs(show.lead[0]!.ms - 60000 / (SONG.bpm * 0.7)) < 1e-6);
-    assert.deepEqual(show.lead.filter((_, i) => i % 16 === 0).map((b) => b.move!.id), moves);
-    assert.ok(show.lead.every((b, i) => b.stage === (i % 16 < 8 ? "watch" : "follow") && b.score === (b.stage === "follow") && b.danceBeat === null));
+  it("learn first: the moves danced most, a part at a time, in the order they come; watching unscored", () => {
+    for (const song of SONGS) {
+      const show = buildShow(song.id, "learn")!;
+      const taught = [...new Set(show.lead.map((b) => b.move!.id))];
+      const order = song.teach ?? songMoves(song);
+      assert.deepEqual(taught, order.filter((id) => taught.includes(id)), song.id);
+      assert.ok(show.lead.every((b) => b.danceBeat === null && b.stage === (b.part === "look" ? "watch" : "follow") && b.score === (!b.ready && ["slow", "full", "link"].includes(b.part!))), song.id);
+    }
   });
 
   it("a room's own intro moves the dance", () => {

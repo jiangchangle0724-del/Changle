@@ -6,8 +6,10 @@
 // "snap" ones get there early and hold.
 //
 // The moves are mirrored for the room (pose.ts): "step to the screen's left" is the players' left.
+import type { Part as Lesson } from "../../shared/lesson";
+import type { Feet } from "./footwork";
 import { BASIC_ANIMS } from "./basics";
-import { APART, CLAP, DOWN, P, UP, add, both, elbows, palms, type MoveAnim } from "./kit";
+import { AKIMBO, APART, CLAP, DOWN, P, UP, add, both, elbows, feet, fingers, hand, palms, type MoveAnim } from "./kit";
 import { BASE, groove, keys, over, type Pose } from "./pose";
 import { PARTY_ANIMS } from "./partymoves";
 import { NY_ANIMS } from "./newyearmoves";
@@ -92,6 +94,20 @@ export const moveAnim = (id: string): MoveAnim | null => BASIC_ANIMS[id] ?? A[id
 /** The library's moves the coach dances (the songs' are in songmoves.ts). */
 export const animatedMoves = () => [...new Set([...Object.keys(BASIC_ANIMS), ...Object.keys(A), ...Object.keys(HIT_ANIMS)])];
 export type { MoveAnim } from "./kit";
+/** A move's steps, when it has any to show: written as steps, or key frames with steps to show (kit.ts prints). */
+export const sheetOf = (id: string): Feet | undefined => {
+  const a = moveAnim(id);
+  return a?.feet ?? a?.prints;
+};
+/** Which foot comes down on each of the eight counts: 1 the right one, -1 the left, 0 neither (or both at once). */
+export function footOn(id: string): (1 | -1 | 0)[] {
+  const F = sheetOf(id);
+  return Array.from({ length: 8 }, (_, k) => {
+    const on = (F?.list ?? []).filter((f) => f.at >= (k % F!.len) - 0.01 && f.at < (k % F!.len) + 0.3);
+    const feet = new Set(on.map((f) => f.foot));
+    return feet.size === 1 ? on[0]!.foot : 0;
+  });
+}
 
 /** In the lobby: one hand on the hip, the other pointing people to the code beside the coach. */
 const INVITE: MoveAnim = {
@@ -103,7 +119,72 @@ const INVITE: MoveAnim = {
   ]),
 };
 
-export type Doing = { kind: "move"; id: string } | { kind: "clap" } | { kind: "cheer" } | { kind: "invite" } | { kind: "idle" };
+// ---------- the lesson: the four beats before each part, and a move's feet or hands alone
+
+/** "watch me": two fingers at your own eyes, then out at everyone */
+const EYES_ON_ME: MoveAnim = {
+  len: 4,
+  groove: 0.7,
+  pose: keys(BASE, 4, [
+    [0, P(AKIMBO, hand(1, [0.075, -0.015, 0.275], [-0.15, 0, -1], [0.8, -0.8, 0], [-0.16, 0.95, -0.2]), feet(0.12), { hPitch: 0.04 }), "snap"],
+    [1.5, P(AKIMBO, hand(1, [0.075, -0.015, 0.275], [-0.15, 0, -1], [0.8, -0.8, 0], [-0.16, 0.95, -0.2]), feet(0.12), { hPitch: 0.04 })],
+    [2, P(AKIMBO, hand(1, [0.24, 0.02, 0.5], [-0.35, -1, 0], [0.6, -1, -0.2], [0.02, 0.1, 1]), feet(0.12), { hYaw: 0.05 }), "snap"],
+    [3.4, P(AKIMBO, hand(1, [0.24, 0.02, 0.5], [-0.35, -1, 0], [0.6, -1, -0.2], [0.02, 0.1, 1]), feet(0.12), { hYaw: 0.05 })],
+  ]),
+};
+/** "only the feet": hands on the hips, looking down at a tapping toe */
+const FEET_READY: MoveAnim = {
+  len: 4,
+  groove: 0.5,
+  pose: keys(BASE, 4, [[0, P(AKIMBO, feet(0.12), { hPitch: 0.2, cPitch: 0.05, px: -0.03 })]]),
+  extra: (p, o) => {
+    const f = p - Math.floor(p);
+    const up = Math.sin(Math.PI * Math.min(1, Math.max(0, (f - 0.3) / 0.7)));
+    o.fR = { ...o.fR, z: 0.05, lift: 0.03 * up, pitch: 0.42 * up };
+  },
+};
+/** "only the hands": both up and shaken loose */
+const HANDS_READY: MoveAnim = {
+  len: 4,
+  groove: 0.7,
+  pose: keys(BASE, 4, [[0, P(both(0.27, 0.02, 0.26), palms(0, 0.05, 1), fingers(0.1, 1, 0.1), elbows(0.7, -1, -0.2), feet(0.13))]]),
+  extra: (p, o) => {
+    const w = Math.sin(4 * Math.PI * p);
+    o.pR = [0.55 * w, 0.05, 1];
+    o.pL = [0.55 * w, 0.05, 1];
+    o.hR = add(o.hR, 0.012 * w, 0.02 * Math.cos(2 * Math.PI * p), 0);
+    o.hL = add(o.hL, 0.012 * w, 0.02 * Math.cos(2 * Math.PI * p), 0);
+  },
+};
+const READY: Record<Lesson, MoveAnim> = { look: EYES_ON_ME, feet: FEET_READY, hands: HANDS_READY, slow: CLAPPING, full: CLAPPING, link: CLAPPING };
+
+const HIPS = over(BASE, AKIMBO);
+/** A move's feet alone: the hands stay on the hips, the head looks where the feet go. */
+function feetOnly(o: Pose): Pose {
+  for (const k of ["hR", "hL", "pR", "pL", "eR", "eL", "qR", "qL", "sR", "sL"] as const) o[k] = [...HIPS[k]] as never;
+  o.cYaw *= 0.5;
+  o.cRoll *= 0.6;
+  o.cPitch *= 0.4;
+  o.hYaw *= 0.3;
+  o.hRoll *= 0.4;
+  o.hPitch = o.hPitch * 0.4 + 0.12;
+  o.hankyOn = 0;
+  return o;
+}
+/** A move's hands alone: the feet stand, the knees keep the beat. */
+function handsOnly(o: Pose, p: number): Pose {
+  o.fR = { ...BASE.fR, x: 0.13 };
+  o.fL = { ...BASE.fL, x: -0.13 };
+  o.px = o.pz = o.rx = o.rz = o.turn = o.yaw = o.roll = 0;
+  o.pitch *= 0.5;
+  o.py = 0;
+  return groove(o, p - Math.floor(p), 0.7);
+}
+
+/** `only`: the move's feet or its hands alone (the lesson); ready: the beats before a part of it */
+export type Doing = { kind: "move"; id: string; only?: "feet" | "hands" } | { kind: "ready"; part: Lesson } | { kind: "clap" } | { kind: "cheer" } | { kind: "invite" } | { kind: "idle" };
+/** The steps a doing is danced on, when its move is written as steps and its feet are danced. */
+export const feetOf = (d: Doing) => (d.kind === "move" && d.only !== "hands" ? moveAnim(d.id)?.feet : undefined);
 
 /**
  * The coach's pose: dancing `doing` at beat position `p` (in its 8-count; `frac` how far through the
@@ -111,10 +192,12 @@ export type Doing = { kind: "move"; id: string } | { kind: "clap" } | { kind: "c
  */
 export function poseOf(doing: Doing, p: number, secs: number): Pose {
   if (doing.kind === "idle") return idle(secs);
-  const anim = doing.kind === "move" ? (moveAnim(doing.id) ?? CLAPPING) : doing.kind === "cheer" ? CHEER : doing.kind === "invite" ? INVITE : CLAPPING;
+  const anim = doing.kind === "move" ? (moveAnim(doing.id) ?? CLAPPING) : doing.kind === "ready" ? READY[doing.part] : doing.kind === "cheer" ? CHEER : doing.kind === "invite" ? INVITE : CLAPPING;
   const o = anim.pose(p);
   anim.extra?.(p, o);
-  return groove(o, p - Math.floor(p), anim.groove);
+  if (doing.kind === "move" && doing.only === "hands") return handsOnly(o, p);
+  groove(o, p - Math.floor(p), anim.groove);
+  return doing.kind === "move" && doing.only === "feet" ? feetOnly(o) : o;
 }
 
 /** Standing by: breathing, a little sway, a wave now and then. */

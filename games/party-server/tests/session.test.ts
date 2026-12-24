@@ -7,7 +7,7 @@ import { describe, it } from "node:test";
 import { METRONOME_ID } from "../src/shared/catalog";
 import type { ServerMsg } from "../src/shared/protocol";
 import { anchorsOf, buildShow, cachedShows, danceStart } from "../src/shared/show";
-import { COUNT_LEAD_MS, HOST_BYE_MS, IDLE_MS, LEAD_IN_MS, PLAYER_GRACE_MS, POSE_GAP_MS, POSE_LEN, PULSE_GAP_MS, RESUME_LEAD_MS, SPEAKER_GRACE_MS, Session, cleanName, makeCode, validPlayerId, type From, type Out } from "../src/server/session";
+import { COUNT_LEAD_MS, HOST_BYE_MS, IDLE_MS, LEAD_IN_MS, LESSON_LEAD_MS, PLAYER_GRACE_MS, POSE_GAP_MS, POSE_LEN, PULSE_GAP_MS, RESUME_LEAD_MS, SPEAKER_GRACE_MS, Session, cleanName, makeCode, validPlayerId, type From, type Out } from "../src/server/session";
 
 const SPEAKER: From = { role: "speaker", playerId: null };
 const ANN: From = { role: "player", playerId: "ann-000001" };
@@ -696,6 +696,76 @@ describe("the TV's delay, the TV's language, and 暂停", () => {
     s.tick();
     assert.equal(s.d.state.phase, "dancing");
     assert.equal(s.d.state.routineStartAt, danceStart(buildShow("square-easy", "learn")!, { leadStartAt: lead + shift, danceStartAt: null, fromBeat: 0 }));
+  });
+
+  it("再来一遍 and 会了，下一个: the part the room hears again from its count-in, or the next move; after the last one, the dance", () => {
+    const { s, clock } = ready();
+    s.handle(ANN, { t: "act", action: { type: "LESSON", to: "next" } });
+    assert.equal(last(s.flush().out, "error")?.code, "bad_phase", "no lesson in the lobby");
+    s.handle(ANN, { t: "act", action: { type: "START_LEARNING", routineId: "square-easy" } });
+    const show = buildShow("square-easy", "learn")!;
+    const now = () => clock.now - 995_000;
+    const beat = () => show.lead.filter((b) => s.d.routine!.leadStartAt! + b.at <= now()).length - 1;
+    const first = (n: number, part: string) => show.lead.findIndex((b) => b.n === n && b.part === part);
+    s.handle(BOB, { t: "act", action: { type: "LESSON", to: "next" } });
+    assert.equal(last(s.flush().out, "error")?.code, "not_host");
+    // in the warm-up, on: to the lesson's first count-in, a moment from now
+    clock.advance(5_000);
+    s.handle(ANN, { t: "act", action: { type: "LESSON", to: "next" } });
+    assert.equal(s.d.routine!.leadStartAt! + show.lead[first(1, "look")]!.at, now() + LESSON_LEAD_MS);
+    assert.equal(s.d.danceAt, s.d.routine!.leadStartAt! + show.leadMs, "the dance after it moves with it");
+    assert.ok(last(s.flush().out, "state"), "every page hears of it");
+    // well into the first move's look: once more
+    clock.advance(LESSON_LEAD_MS + Math.ceil(show.lead[first(1, "look")]!.ms * 9.5));
+    assert.equal(beat(), first(1, "look") + 9);
+    s.handle(ANN, { t: "act", action: { type: "LESSON", to: "again" } });
+    clock.advance(LESSON_LEAD_MS + 5);
+    assert.equal(beat(), first(1, "look"));
+    // got it: the second move
+    s.handle(ANN, { t: "act", action: { type: "LESSON", to: "next" } });
+    clock.advance(LESSON_LEAD_MS + 5);
+    assert.equal(beat(), first(2, "look"));
+    // not while it's paused
+    s.handle(ANN, { t: "act", action: { type: "PAUSE" } });
+    s.flush();
+    s.handle(ANN, { t: "act", action: { type: "LESSON", to: "again" } });
+    assert.equal(last(s.flush().out, "error")?.code, "bad_phase");
+    s.handle(ANN, { t: "act", action: { type: "RESUME" } });
+    // on past the last one: the dance, after its count-in
+    for (let k = 0; k < 40 && s.d.state.phase === "learning"; k++) {
+      s.handle(ANN, { t: "act", action: { type: "LESSON", to: "next" } });
+      clock.advance(LESSON_LEAD_MS + 5);
+    }
+    assert.equal(s.d.state.phase, "dancing");
+    assert.equal(s.d.danceAt, null);
+  });
+
+  it("the TV a moment behind: the part that's heard is the one that comes again, not the one about to be", () => {
+    const { s, clock } = ready();
+    s.d.state = { ...s.d.state, audioOffsetMs: 400 };
+    s.handle(ANN, { t: "act", action: { type: "START_LEARNING", routineId: "square-easy" } });
+    const show = buildShow("square-easy", "learn")!;
+    const feet = show.lead.findIndex((b) => b.part === "feet");
+    const at = s.d.routine!.leadStartAt! + show.lead[feet]!.at;
+    // the feet's count-in has started on the TV's clock, but the room still hears the look's last beat
+    clock.advance(Math.ceil(at + 100 - (clock.now - 995_000)));
+    s.handle(ANN, { t: "act", action: { type: "LESSON", to: "again" } });
+    const back = show.lead.findIndex((b) => b.n === show.lead[feet]!.n && b.part === "look");
+    assert.equal(s.d.routine!.leadStartAt! + show.lead[back]!.at, clock.now - 995_000 + LESSON_LEAD_MS);
+  });
+
+  it("the teacher's voice: the host turns it off and on, any time, and every page hears of it", () => {
+    const { s } = ready();
+    s.flush();
+    s.handle(BOB, { t: "act", action: { type: "VOICE", on: false } });
+    assert.equal(last(s.flush().out, "error")?.code, "not_host");
+    assert.equal((s.stateMsg() as { quiet?: boolean }).quiet, undefined);
+    s.handle(ANN, { t: "act", action: { type: "VOICE", on: false } });
+    assert.equal(last(s.flush().out, "state")?.quiet, true);
+    s.handle(ANN, { t: "act", action: { type: "VOICE", on: false } });
+    assert.deepEqual(s.flush().out, [], "off already");
+    s.handle(ANN, { t: "act", action: { type: "VOICE", on: true } });
+    assert.equal(last(s.flush().out, "state")?.quiet, undefined);
   });
 
   it("stopped while paused: back in the lobby nothing is paused", () => {

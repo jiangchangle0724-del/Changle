@@ -320,6 +320,10 @@
   flex: 1;
   min-width: 0;
 }
+/* (the way on is on the right, whichever of the two was there first) */
+.tb-acts > .btn-primary {
+  order: 1;
+}
 .tb-acts .btn {
   min-width: 0;
   padding-inline: var(--space-3);

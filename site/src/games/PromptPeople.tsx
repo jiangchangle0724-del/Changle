@@ -1,10 +1,12 @@
 import { useEffect, type CSSProperties, type ReactNode } from "react";
 import { Check } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { Lang } from "../i18n";
 import { art } from "../lib/art";
 import { fetchFaces, type Mood } from "../online/table/Guest";
 import { fingersLeft, PROMPTS_FLIP, type Fingers } from "../shared/prompts";
 import { prop } from "../ui/props";
+import { Bag } from "./WhoCard";
 import "./PromptPeople.css";
 
 /** `hue`: the number of their color tonight (shared/looks.ts) */
@@ -49,6 +51,7 @@ export function PromptPeople({
   turned = people.length,
   glad = [],
   stage = [],
+  bagged,
   voters,
   photo,
   stand,
@@ -82,6 +85,8 @@ export function PromptPeople({
   glad?: readonly string[];
   /** 全家版's little act: whoever is on stage */
   stage?: readonly string[];
+  /** 谁干的: whoever has handed something in has a paper bag over their head till the reading begins */
+  bagged?: readonly string[];
   /** online: a small round face, for whoever pointed at someone */
   face?: (id: string, size: number) => ReactNode;
   /** online: their own photo, when they have one */
@@ -100,6 +105,7 @@ export function PromptPeople({
   voters?: Record<string, One[]>;
 }) {
   const zh = lang === "zh";
+  const still = useReducedMotion() ?? false;
   const n = people.length;
   // (a face or an arm that's asked for only when it's needed comes late)
   const hues = people.map((p) => p.hue).join();
@@ -141,12 +147,13 @@ export function PromptPeople({
         const back = !sits && (star ? p.id !== star : lit ? !lit.includes(p.id) : false);
         const from = voters?.[p.id] ?? [];
         const own = photo?.(p.id, size);
+        const bag = !!bagged?.includes(p.id);
         const so = fingers ? (zh ? `还剩 ${left} 根手指` : `${left} fingers left`) : sips ? (custom ? (zh ? `罚了 ${sips} 次` : `${sips} so far`) : zh ? `喝了 ${sips} 口` : `${sips} sips so far`) : "";
         return (
           <button
             key={p.id}
             type="button"
-            className={`pd-one${on ? " is-on" : ""}${sits ? " is-sat" : back ? " is-back" : ""}${p.id === star ? " is-star" : ""}${stage.includes(p.id) ? " is-star is-stage" : ""}${fingers && left === 0 ? " is-out" : ""}${p.id === me ? " is-me" : ""}`}
+            className={`pd-one${on ? " is-on" : ""}${sits ? " is-sat" : back ? " is-back" : ""}${p.id === star ? " is-star" : ""}${stage.includes(p.id) ? " is-star is-stage" : ""}${fingers && left === 0 ? " is-out" : ""}${p.id === me ? " is-me" : ""}${bag ? " is-bagged" : ""}`}
             style={{ "--i": i } as CSSProperties}
             aria-pressed={onTap && !sits ? on : undefined}
             aria-disabled={!onTap || sits || undefined}
@@ -156,6 +163,22 @@ export function PromptPeople({
           >
             <span className={`pd-one-face${own ? "" : " is-guest"}`} aria-hidden="true">
               {own ?? stand(p.id, moodOf(p.id, i))}
+              {bagged && (
+                <AnimatePresence initial={false}>
+                  {bag && (
+                    <motion.span
+                      key="bag"
+                      className="pd-one-bag"
+                      initial={still ? { opacity: 0 } : { y: "-70%", rotate: -14, opacity: 0 }}
+                      animate={{ y: 0, rotate: 0, opacity: 1 }}
+                      exit={still ? { opacity: 0 } : { y: "-80%", rotate: 34, opacity: 0, transition: { duration: 0.34, delay: Math.min(i, 8) * 0.05, ease: [0.4, 0, 1, 1] } }}
+                      transition={{ type: "spring", stiffness: 520, damping: 21, opacity: { duration: 0.08 } }}
+                    >
+                      <Bag small />
+                    </motion.span>
+                  )}
+                </AnimatePresence>
+              )}
               {cup && !family && <img className="pd-one-cup" src={art("thumb", custom ? "shock" : "cheers")} alt="" width={288} height={288} draggable={false} />}
               {answered?.includes(p.id) && (
                 <span className="pd-one-in">

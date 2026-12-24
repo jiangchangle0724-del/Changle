@@ -442,7 +442,7 @@ function flow(ctx: Ctx, look: Look, row: PictureRow, y: number, quiet: boolean) 
   write(ctx, fit(ctx, row.to.name, room), WIDTH - PAD - ROW.inset, names, look.text, "right");
   ctx.globalAlpha = 1;
   ctx.font = font(600, 13, look.body);
-  if (row.paid) {
+  if (row.paid && !row.moved) {
     const said = ctx.measureText(row.status).width;
     check(ctx, mid - said / 2 - 5 * U, names, 11 * U, look.success);
     write(ctx, row.status, mid + 6 * U, names, look.success, "center");

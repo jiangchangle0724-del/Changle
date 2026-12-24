@@ -24,7 +24,7 @@ import { deleteLedger, fileNet, itemsNet, mineNet, net, phoneNet, readNet, recor
 import { shrink, troubleOf, type PhotoTrouble } from "./photos";
 import { isRecord, isText, type Items, type Mine, type Reading } from "./shape";
 import { begin, blank, dropHeld, everyHeld, heldOf, keepHeld, meOf, newId, newKey, setMe, write } from "./store";
-import { hold, holds, join, notOwner, opened, shown, type Held } from "./sync";
+import { heard as caughtUp, hold, holds, join, notOwner, opened, shown, type Held } from "./sync";
 import { syncer, type Syncer, type SyncState } from "./syncer";
 
 type Running = { syncer: Syncer; state: SyncState; watchers: number };
@@ -246,6 +246,20 @@ async function once(id: string, there: (h: Held) => boolean, ms: number): Promis
 }
 /** Once the server has the ledger and everything recorded in it here. */
 export const sentAll = (id: string, ms: number): Promise<boolean> => once(id, (h) => h.made && !h.waiting.length, ms);
+
+/**
+ * What was recorded here sent, and the ledger as the server has it now heard: before anything is done that hangs on how it
+ * stands this moment (carrying.ts). False when nothing answers within `ms` (no signal, most likely).
+ */
+export async function hearNow(id: string, ms = 8000): Promise<boolean> {
+  if (!(await sentAll(id, ms))) return false;
+  const h = heldOf(id);
+  const got = h && (await net.read(id, h.key));
+  const now = got?.status === 200 ? got.data : undefined;
+  if (!now) return false;
+  write(id, (x) => caughtUp(x, now));
+  return true;
+}
 
 /** The owner locks a ledger, or opens it again. False when it couldn't be done just now (no signal). */
 export const lockLedger = (id: string, locked: boolean): Promise<boolean> => run(id)?.syncer.lock(locked) ?? Promise.resolve(false);

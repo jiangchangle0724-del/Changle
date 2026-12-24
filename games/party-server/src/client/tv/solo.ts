@@ -116,7 +116,8 @@ export function heightTaken(scene: "lobby" | "results" | "run", words: boolean):
   if (scene !== "run") return { top: 0.085, bottom: scene === "lobby" ? 0.54 : 0.56 };
   const strip = words ? (document.querySelector(".card")?.getBoundingClientRect().height ?? 76) + 14 : 0;
   // (in a lesson, what to do on this count lies over the bar)
-  const line = words ? (document.querySelector(".coach-steps .is-now")?.getBoundingClientRect().height ?? 0) : 0;
+  // (in a lesson, the called words too: room for both all the way through it, or the coach would move at every count-in)
+  const line = !words ? 0 : document.querySelector(".calls") ? 62 + 58 : (document.querySelector(".coach-steps .is-now")?.getBoundingClientRect().height ?? 0);
   return { top: (Math.max(video, 14) + strip) / h, bottom: (over.bar + (line ? line + 14 : 0)) / h };
 }
 

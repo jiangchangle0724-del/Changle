@@ -4,11 +4,12 @@
 // Sizes are in --u, a pixel of a full-HD screen (tv.css), so every TV shows the same picture.
 import { type ComponentChildren, type RefObject } from "preact";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
+import type { Part } from "../../shared/lesson";
 import type { Results, Team } from "../../shared/protocol";
 import { starsOf } from "../../shared/stars";
 import { tr } from "../common";
 import { Hall } from "../hall";
-import { awardName, teamName, teamOutcome, teamPoints, teamWinsLine } from "../words";
+import { awardName, partName, teamName, teamOutcome, teamPoints, teamWinsLine } from "../words";
 
 export interface HudPlayer {
   id: string;
@@ -40,6 +41,24 @@ export interface NextCard {
   beats: number;
 }
 
+/** A lesson, a part of a move at a time (shared/lesson.ts). */
+export interface LessonView {
+  /** changes with every part */
+  key: string;
+  part: Part;
+  title: string;
+  hint: string;
+  /** which of the lesson's moves, of how many; the parts this one goes through */
+  n: number;
+  of: number;
+  parts: Part[];
+  /** what's called on each of the eight counts, and which foot comes down on it (1 right, -1 left, 0 neither) */
+  calls: { word: string; foot: 1 | -1 | 0 }[];
+  /** the count that's on; while everybody's counted in: 5 to 8 */
+  count: number;
+  ready: boolean;
+}
+
 export type Mood = "lobby" | "calibrating" | "title" | "learn" | "dance" | "paused" | "held" | "results" | "ended" | "fatal" | "connecting";
 
 export interface HudView {
@@ -62,6 +81,7 @@ export interface HudView {
   card: Card | null;
   next: NextCard | null;
   steps: HTMLElement | null;
+  lesson: LessonView | null;
   countdown: number | null;
   /** beats to the next gold move (0: now), when it's near */
   goldIn: number | null;
@@ -113,12 +133,13 @@ function Pic({ from, move, at, on }: { from: Stickers | null; move: string; at: 
 const BEATS = [0, 2, 4, 6];
 
 /** The move that's on, as four pictures and its count; in its foot, what comes next and in how many beats. */
-function MoveCard({ card, next, from }: { card: Card | null; next: NextCard | null; from: Stickers | null }) {
+function MoveCard({ card, next, from, lesson }: { card: Card | null; next: NextCard | null; from: Stickers | null; lesson: LessonView | null }) {
   const near = !!next && next.beats <= 4;
   return (
-    <section class={`card${card?.gold ? " is-gold" : ""}`}>
+    <section class={`card${card?.gold ? " is-gold" : ""}${lesson && card ? " is-lesson" : ""}`}>
       {card && (
-        <div class="card-now" key={card.key}>
+        <div class="card-now" key={lesson ? `${lesson.n}${card.move}` : card.key}>
+          {lesson && <p class="card-n">{tr(`动作 ${lesson.n}/${lesson.of}`, `Move ${lesson.n} of ${lesson.of}`)}</p>}
           <h2 class="card-name">{card.name}</h2>
           {card.move && (
             <div class="strip">
@@ -127,11 +148,19 @@ function MoveCard({ card, next, from }: { card: Card | null; next: NextCard | nu
               ))}
             </div>
           )}
-          <div class="dots" aria-hidden="true">
-            {Array.from({ length: 8 }, (_, i) => (
-              <i key={i} class={i < card.count ? (i === card.count - 1 ? "is-now" : "is-on") : ""} />
-            ))}
-          </div>
+          {lesson ? (
+            <ol class="parts">
+              {lesson.parts.map((p, i) => (
+                <li key={p} class={p === lesson.part ? "is-now" : i < lesson.parts.indexOf(lesson.part) ? "is-done" : ""}>{partName(p)}</li>
+              ))}
+            </ol>
+          ) : (
+            <div class="dots" aria-hidden="true">
+              {Array.from({ length: 8 }, (_, i) => (
+                <i key={i} class={i < card.count ? (i === card.count - 1 ? "is-now" : "is-on") : ""} />
+              ))}
+            </div>
+          )}
         </div>
       )}
       {next && (
@@ -247,29 +276,50 @@ function Pull({ v }: { v: HudView }) {
   );
 }
 
-function Steps({ el }: { el: HTMLElement | null }) {
+function Steps({ el, called }: { el: HTMLElement | null; called: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const b = ref.current;
-    if (b && b.firstElementChild !== el) b.replaceChildren(...(el ? [el] : []));
+    if (!b || b.firstElementChild === el) return;
+    b.replaceChildren(...(el ? [el] : []));
+    // (as long as it can be without reaching the words along the bottom)
+    b.classList.remove("is-tight");
+    const calls = document.querySelector(".calls");
+    if (el && calls && b.getBoundingClientRect().bottom > calls.getBoundingClientRect().top - 8) b.classList.add("is-tight");
   });
-  return <div class={`lesson${el ? "" : " is-none"}`} ref={ref} />;
+  return <div class={`lesson${el ? "" : " is-none"}${called ? " is-called" : ""}`} ref={ref} />;
+}
+
+/** What the teacher calls, a word a count, along the bottom: the light runs through them, 5 to 8 to count everybody in and then 1. */
+function Calls({ l }: { l: LessonView }) {
+  return (
+    <ol class={`calls is-${l.part}${l.ready ? " is-ready" : ""}`} aria-hidden="true">
+      {l.calls.map((c, i) => (
+        <li key={i} class={`${i === l.count - 1 ? "is-now" : ""}${c.foot > 0 ? " is-r" : c.foot < 0 ? " is-l" : ""}${c.word ? "" : " is-rest"}`}>
+          <i>{i + 1}</i>
+          <b class={c.word.length > 6 ? "is-long" : ""}>{c.word}</b>
+        </li>
+      ))}
+    </ol>
+  );
 }
 
 function Dance({ v, from }: { v: HudView; from: Stickers | null }) {
   const learn = v.mood === "learn";
+  const l = learn ? v.lesson : null;
   return (
     <div class={`dance${learn ? " is-learn" : ""}`}>
       {!learn && <SongLine v={v} />}
       {v.stage && learn && (
-        <div class={`now is-${v.stage.kind}`} key={v.stage.kind + v.stage.name}>
-          <p class="phase">{v.stage.name}</p>
-          <p class="now-hint">{v.stage.hint}</p>
+        <div class={`now is-${v.stage.kind}${l ? ` is-part${l.ready ? " is-ready" : ""}` : ""}`} key={l ? l.key + l.title : v.stage.kind + v.stage.name}>
+          <p class="phase">{l ? l.title : v.stage.name}</p>
+          <p class="now-hint">{l ? l.hint : v.stage.hint}</p>
         </div>
       )}
       {!learn && <Pull v={v} />}
-      {learn && <Steps el={v.steps} />}
-      {(v.card || v.next) && <MoveCard card={v.card} next={v.next} from={from} />}
+      {learn && <Steps el={v.steps} called={!!l && l.calls.length > 0} />}
+      {(v.card || v.next) && <MoveCard card={v.card} next={v.next} from={from} lesson={l} />}
+      {l && l.calls.length > 0 && <Calls l={l} />}
       {v.countdown !== null && <p class="countdown" key={v.countdown}>{v.countdown === 0 ? tr("跳！", "Go!") : v.countdown}</p>}
       {v.goldIn !== null && v.goldIn > 0 && <p class="gold-soon" key={v.goldIn}>{tr("金色动作", "Gold move")}<b>{v.goldIn}</b></p>}
       {v.goldIn === 0 && <p class="gold-now">{tr("用力！", "Big!")}</p>}
