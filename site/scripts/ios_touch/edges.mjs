@@ -7,14 +7,19 @@ const STYLE = (css) => `(() => { let s = document.getElementById("probe"); if (!
 const OLD_DOCK = `.app:has(+ .dock)::after { inset: auto 0 0 !important; height: calc(var(--safe-bottom) + 104px) !important; background: linear-gradient(to top, var(--color-bg) 36%, transparent) !important; }`;
 const DOCK = {
   new: "",
+  moved: `.app:has(+ .dock)::after { transform: translateZ(0); }`,
   old: OLD_DOCK,
   strip: `${OLD_DOCK} body::after { content: ""; position: fixed; inset: auto 0 0; height: 10px; background-color: var(--color-bg); z-index: 28; pointer-events: none; }`,
+  real: `${OLD_DOCK} #probe-strip { display: block !important; }`,
 };
 const SHEET = {
   new: "",
+  moved: `.ui-sheet::backdrop { transform: translateZ(0); } .sheet-backdrop { transform: translateZ(0); }`,
   old: `.sheet-backdrop { box-sizing: border-box !important; margin-top: 0 !important; border-top: 0 !important; } .ui-sheet::backdrop { inset: 0 !important; }`,
 };
 const ABSOLUTE = `.ui-sheet::backdrop { position: absolute !important; inset: auto 0 auto 0 !important; top: calc(var(--probe-y) - 160px) !important; height: calc(100lvh + 320px) !important; }`;
+/** an element, not a ::pseudo one: Safari asks what stands at the edge of the screen for its colour */
+const STRIP = `(() => { const d = document.createElement("div"); d.id = "probe-strip"; d.style.cssText = "display:none;position:fixed;inset:auto 0 0;height:10px;background-color:var(--color-bg);z-index:28;pointer-events:none"; document.body.append(d); return 1; })()`;
 /** the sizes this phone says it has */
 const SIZES = `(() => {
   const d = document.createElement("div");
@@ -41,6 +46,7 @@ export default async (h) => {
   h.check(await h.seen(".dock", 20000), "the dock");
   await h.calm();
   await h.wait(3000);
+  await h.js(STRIP);
   await each("1-top", DOCK);
   await h.drag(".app", [[0, -260]], 700, [0, 0]);
   await h.wait(1500);
@@ -83,6 +89,7 @@ export default async (h) => {
   await h.open("/wish");
   h.check(await h.seen(".wish-hero", 20000), "the jar");
   await h.wait(6000);
-  await each("6-jar", { new: DOCK.new, old: DOCK.old });
+  await h.js(STRIP);
+  await each("6-jar", DOCK);
   h.check(!(await h.errors()).length, "no errors");
 };
