@@ -52,11 +52,11 @@ void main() {
   vec2 e = ( px - vec2( mid, foot ) ) / ( vec2( .66, .125 ) * m ); float d = length( e ); glow += spot * ( exp( - d * d * 2.6 ) * .30 * beam * ( 1. + .6 * lift ) );
   float under = exp( - dot( e, e ) * 7. ) * .5 * shows;
   vec4 c = vec4( glow * side, under * side );
-  // the floor: she's mirrored in it, blurrier and fainter the further down
+  // the floor: she's mirrored in it, blurrier and fainter the further down (no beam: a video fills the TV, and there's no floor)
   float f = ( px.y - foot ) / span;
   if ( f > 0. && f < 1. ) {
     vec2 q = vec2( p.x, ( foot - ( px.y - foot ) * 1.02 - frame.y ) / frame.w ); vec2 s = mix( .8, 7., f ) / frame.zw; vec4 g = her( a, q ) * .28;
-    g += ( her( a, q + vec2( s.x, 0. ) ) + her( a, q - vec2( s.x, 0. ) ) + her( a, q + vec2( 0., s.y ) ) + her( a, q - vec2( 0., s.y ) ) ) * .18; g *= ( 1. - f ) * ( 1. - f ) * .42 * shows; c = vec4( g.rgb + c.rgb * ( 1. - g.a * .6 ), g.a + c.a * ( 1. - g.a ) );
+    g += ( her( a, q + vec2( s.x, 0. ) ) + her( a, q - vec2( s.x, 0. ) ) + her( a, q + vec2( 0., s.y ) ) + her( a, q - vec2( 0., s.y ) ) ) * .18; g *= ( 1. - f ) * ( 1. - f ) * .42 * shows * min( 1., beam * 4. ); c = vec4( g.rgb + c.rgb * ( 1. - g.a * .6 ), g.a + c.a * ( 1. - g.a ) );
   }
   vec4 h = now( p ) * shows; c = vec4( h.rgb + c.rgb * ( 1. - h.a ), h.a + c.a * ( 1. - h.a ) );
   // the flash of light she changes in
