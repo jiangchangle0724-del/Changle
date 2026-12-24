@@ -32,7 +32,7 @@ xcrun simctl bootstatus "$ID" -b > /dev/null; stamp "the phone is up"
 xcrun simctl spawn "$ID" defaults write "Apple Global Domain" AppleLanguages -array zh-Hans-CA en-CA
 xcrun simctl spawn "$ID" defaults write "Apple Global Domain" AppleLocale -string zh_CA
 for i in $(seq 1 300); do curl -s -o /dev/null http://127.0.0.1:8787/ && curl -s -o /dev/null http://127.0.0.1:4173/ && break; sleep 1; done; stamp "the servers are up"
-(cd "$SITE" && exec node "$HERE/tv.mjs" http://127.0.0.1:4173 "$WORK/code") > "$OUT/tv.log" 2>&1 &
+(cd "$SITE" && exec nice -n 10 node "$HERE/tv.mjs" http://127.0.0.1:4173 "$WORK/code") > "$OUT/tv.log" 2>&1 &
 for i in $(seq 1 120); do [ -s "$WORK/code" ] && break; sleep 1; done
 CODE=$(cat "$WORK/code" 2>/dev/null); [ -n "$CODE" ] || { cat "$OUT/tv.log"; tail -20 "$OUT/rooms.log"; exit 1; }; stamp "the TV is up: $CODE"
 # on the home screen as an app, as Safari's 添加到主屏幕 would leave it (through Safari's own sheet it never got there on a
