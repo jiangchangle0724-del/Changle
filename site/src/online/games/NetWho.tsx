@@ -11,6 +11,7 @@ import { useWhoHand } from "../../games/WhoHand";
 import type { T } from "../../i18n";
 import { confetti } from "../../lib/confetti";
 import { haptic, sfx } from "../../lib/sfx";
+import { track } from "../../lib/track";
 import type { HuntView, PromptsView } from "../../shared/protocol";
 import { PROMPTS_FLIP, promptsFlips } from "../../shared/prompts";
 import { DEEDS_EACH, payers, WHO_SHAKE } from "../../shared/whodid";
@@ -153,6 +154,11 @@ export function NetWho({ v, h }: { v: PromptsView; h: HuntView }) {
     sfx.cardSlide();
     window.setTimeout(() => sfx.flip(), 120);
     haptic(10);
+  });
+  // (the table's game is counted where it starts; how many rounds of this one, from the host's phone)
+  const rounds = useRef(0);
+  useCue(h.phase === "guess" && h.n === 1, () => {
+    if (isHost) track(rounds.current++ ? "again" : "start", "prompts-who", "net");
   });
   useCue(h.phase === "over", () => {
     if (sound) sfx.crown();

@@ -39,6 +39,10 @@ const tools: Record<string, T> = {
   jian: { zh: "见山", en: "Worth the Climb" },
   wish: { zh: "许愿罐", en: "The Wish Jar" },
 };
+/** Ways to play that are counted by themselves, beside the game they're in; `art`: the toy each is shown by. */
+const ways: Record<string, T & { art: string }> = {
+  "prompts-who": { zh: "谁干的（我从来没有里）", en: "Who Did It? (in Never Have I Ever)", art: "bag-left" },
+};
 /** What people do in a tool, in order. One that counts any of the three in the middle gets its steps shown (grow-C1-events.md). */
 const steps = {
   start: { zh: "建了", en: "Made" },
@@ -225,7 +229,7 @@ function Breakdown({ report, lang }: { report: Report; lang: Lang }) {
   const zh = lang === "zh";
   const { days, daily, periods, games, traffic, walks, inside } = useMemo(() => summarize(report), [report]);
   const [allGames, setAllGames] = useState(false);
-  const nameOf = (id: string) => GAMES.find((game) => game.id === id)?.name[lang] ?? tools[id]?.[lang] ?? (id === "other" ? sources.other[lang] : id);
+  const nameOf = (id: string) => GAMES.find((game) => game.id === id)?.name[lang] ?? (tools[id] ?? ways[id])?.[lang] ?? (id === "other" ? sources.other[lang] : id);
   const percent = new Intl.NumberFormat(zh ? "zh-CN" : "en-CA", { style: "percent", maximumFractionDigits: 1 });
   const heading = { fontSize: "var(--text-md)", marginTop: "var(--space-4)", marginBottom: "var(--space-2)" };
   const shown = allGames ? games : games.slice(0, 5);
@@ -271,7 +275,7 @@ function Breakdown({ report, lang }: { report: Report; lang: Lang }) {
           <ol className="num-games">
             {shown.map(([id, g]) => (
               <li key={id}>
-                {GAMES.some((game) => game.id === id) || id in tools ? <Art name={id} /> : <span />}
+                {GAMES.some((game) => game.id === id) || id in tools ? <Art name={id} /> : id in ways ? <Art name={ways[id].art} /> : <span />}
                 <span className="num-game">{nameOf(id)}</span>
                 <span className="num-bar" aria-hidden="true">
                   <i style={{ width: `${(g.total / games[0][1].total) * 100}%` }} />

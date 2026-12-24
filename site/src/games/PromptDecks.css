@@ -168,6 +168,7 @@
   margin-bottom: var(--space-3);
 }
 .pd-ways button {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -190,6 +191,20 @@
 }
 .pd-ways button:lang(en) {
   font-size: var(--text-xs);
+}
+/* 新 */
+.pd-ways em {
+  position: absolute;
+  top: -8px;
+  right: var(--space-2);
+  padding: 0 7px;
+  border-radius: var(--r-pill);
+  background: var(--gel-honey);
+  color: var(--night);
+  font-size: var(--text-xs);
+  font-style: normal;
+  font-weight: 800;
+  line-height: 18px;
 }
 .pd-ways img {
   flex: none;
