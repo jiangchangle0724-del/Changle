@@ -97,7 +97,7 @@ Its own Cloudflare Worker (`tuan`) with its own D1 database (`changle-tuan`), li
 | `src/server/photos.ts` | Pictures of the goods: reading the two copies a phone sends, and handing them out (below). |
 | `src/server/gate.ts` | The daily allowances. |
 | `src/server/schema.ts` | Applies `migrations/` (numbered files, each once, in order) when the Worker starts. Nothing to run by hand. |
-| `src/client/` | The pages, in Preact: `main.tsx` (which page an address is; a buyer's pages), `my.tsx` (the merchant's pages, a script of their own), `ui/Offer.tsx` (a group buy and checkout), `ui/Order.tsx`, `ui/Home.tsx` (the goods), `ui/AllGoods.tsx` (全部商品), `ui/Quick.tsx` (a tile with its +), `ui/NextCart.tsx` (the next shop's order, after one), `ui/Shops.tsx` (商家), `ui/Cards.tsx` (what those two share: the search, the kinds, a shop's small card), `ui/Shop.tsx` (a shop's own page), `ui/My.tsx` (a merchant's home, and what a merchant's page says when it can't show its content), `ui/MyOffer.tsx` (a group buy's orders and sheets), `ui/sheets.ts` (the sheets as text to copy), `ui/Editor.tsx` (starting a group buy and changing one), `ui/photos.ts` (a picture made ready on the phone), `ui/ShopEdit.tsx` (what a shop says, for its merchant), `ui/Apply.tsx` (the way in, asking for a shop a step at a time, and where the asking stands), `ui/Review.tsx` (the owner answering), `ui/Owner.tsx` (the owner's panel), `ui/common.tsx` (the bar, sheets, the stepper, the copy button), `api.ts` (talking to the server, and what this phone remembers), `i18n.ts` and `i18n-my.ts` (every line, in Chinese and English), `styles.css`, and the site's `tokens.css` and fonts. |
+| `src/client/` | The pages, in Preact: `main.tsx` (which page an address is; a buyer's pages), `my.tsx` (the merchant's pages, a script of their own), `ui/Offer.tsx` (a group buy and checkout), `ui/Order.tsx`, `ui/Home.tsx` (the goods), `ui/AllGoods.tsx` (全部商品), `ui/Quick.tsx` (a tile with its +), `ui/choose.tsx` and `ui/ChooseSheet.tsx` (在原地选: its option or how much, asked over the list), `ui/NextCart.tsx` (the next shop's order, after one), `ui/Shops.tsx` (商家), `ui/Cards.tsx` (what those two share: the search, the kinds, a shop's small card), `ui/Shop.tsx` (a shop's own page), `ui/My.tsx` (a merchant's home, and what a merchant's page says when it can't show its content), `ui/MyOffer.tsx` (a group buy's orders and sheets), `ui/sheets.ts` (the sheets as text to copy), `ui/Editor.tsx` (starting a group buy and changing one), `ui/photos.ts` (a picture made ready on the phone), `ui/ShopEdit.tsx` (what a shop says, for its merchant), `ui/Apply.tsx` (the way in, asking for a shop a step at a time, and where the asking stands), `ui/Review.tsx` (the owner answering), `ui/Owner.tsx` (the owner's panel), `ui/common.tsx` (the bar, sheets, the stepper, the copy button), `api.ts` (talking to the server, and what this phone remembers), `i18n.ts` and `i18n-my.ts` (every line, in Chinese and English), `styles.css`, and the site's `tokens.css` and fonts. |
 | `scripts/build.mjs` | Builds the pages into `dist/client/tuan` (esbuild). wrangler runs it before `wrangler dev` and `wrangler deploy`. |
 | `tests/` | The rules (`engine.test.ts`), the Worker with a local database, pages included (`api.test.ts`), the design rules (`design.test.mjs`), and phones in browsers (`e2e/flow.spec.ts` for a buyer, `e2e/merchant.spec.ts` for a merchant and the owner, `e2e/editor.spec.ts` for starting and changing a group buy, `e2e/a11y.spec.ts` for every main screen read by axe as the site's are, nothing serious or critical allowed, `e2e/help.ts` for what they share). `rooms/` is a stand-in for the rooms server, with the made-up accounts in `accounts.ts`. |
 
@@ -321,7 +321,9 @@ site's own files (and Cloudflare's visitor statistics).
   checkout is lost.
 - **Sheets and checkout close on the phone's back button.** Each adds its step to the history the
   moment it's on the page (a layout effect), so a quick tap or a quick back never finds one
-  without the other.
+  without the other. A link in a sheet takes the sheet's step (`markPlace` and `open` in
+  `src/client/nav.ts`): back from there is the page the sheet was over, where it was, and once
+  more is the page before that.
 - **A merchant's pages** show nothing by themselves: the page is the same file for everyone, and
   what it shows comes from the API once signed in. Signed in means the session the site keeps in
   the phone's storage (`changle.session`): these pages are at the same address, so they read it
@@ -834,8 +836,14 @@ Steve, 2026-12-24 (T129): 「商家也许在下面开第四个分类。这样首
 * **A + on each tile** (T130, `ui/Quick.tsx`; in 为你推荐, 限时特价 and a search's goods too): into the cart from where it
   stands. Its picture flies to 购物车 along the bottom (`flyToCart` in `ui/fly.ts`; in the header on a computer), and − 1 +
   stands where the + was. It's the same cart as on its shop's or its group buy's page, one each, so 购物车 has a card a shop.
-  One with options, or by the pound, opens its page to choose; a sold-out one has none. 购物车 along the bottom counts the
-  different goods in all of them, and follows as they change, here or in another tab (`hearCarts` in `src/client/api.ts`).
+  A sold-out one has none. 购物车 along the bottom counts the different goods in all of them, and follows as they change,
+  here or in another tab (`hearCarts` in `src/client/api.ts`).
+* **在原地选** (T133, `ui/ChooseSheet.tsx`, on a shop's page too): the + of one with options, or by the pound, asks in a
+  sheet over the list: which one (what each costs, where they differ; a sold-out one struck through), how much, and what it
+  comes to after its 多件优惠. Added, the sheet sinks away, it flies to the cart, and the list is where it was; asked again,
+  the one in the cart is on show, to change or take out. The sheet is a script of its own, fetched while the phone is idle
+  where a tile will want it (`ui/choose.tsx`); where it can't be, the good's own page asks. The only option a good has is
+  said in its name on the tile, and goes in at once (`tilesOf` in `ui/Good.tsx`).
 * **The kinds** are those with a good to be had (`all.kinds`). Once their pictures are scrolled out of sight they stand under
   the search by name; one picked there starts the list under them.
 * **Searching on home** finds goods, group buys, and shops as small cards, which come first where a shop is called that. A
@@ -1545,6 +1553,23 @@ first thing an empty editor offers, a new group buy's and a shop's own goods', i
   so next week's list can be pasted over this week's. It all goes into what's being written, to be saved there.
 - **A sheet closed by a slip** is as it was when it's opened again. The rules' tests are lists in the ways people write
   them (`tests/paste.test.ts`, `tests/terms.test.ts`): one read wrong goes there first, then into the rules.
+
+## 一次加好照片
+
+Home shows the goods that have a photo first (全部商品), and a list pasted in has none (T132). 商品 says how many are
+without (`MyShop.bare`), and one sheet gives them theirs without the editor (`ui/PictureSheet.tsx`, `src/engine/pictures.ts`,
+`src/server/pictures.ts`; `GET`/`POST /tuan/api/my/shops/<slug>/pictures`):
+
+- **A square each**, the shop's own list's first, a good once whatever its options and wherever it's sold: a good is known
+  by its name. Photos picked together go to them in order; one tapped may take another's place, change places with
+  another's, or go. The squares are the pasted list's own (`ui/PhotoCells.tsx`). Closed by a slip, what was picked is there
+  as it's opened again.
+- **Saved**, each photo is on its good in every list that has none for it: taking orders, about to, or being written. A
+  good's first option has it, as from a pasted list. One that got a photo meanwhile keeps it, and an editor open elsewhere
+  hears (`items.photo` in the list's revision).
+- 推上首页 with nothing it can put there leads straight to it (`/tuan/my/goods?open=pictures`).
+
+`tests/pictures.test.ts`, `tests/e2e/bare.spec.ts`.
 
 ## 改了还没保存
 

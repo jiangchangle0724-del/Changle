@@ -53,6 +53,7 @@
 //   POST /tuan/api/my/shops/<slug>/ai-bulk    count draft use and record interest once per shop
 //   POST /tuan/api/my/shops/<slug>/ai/item    suggest listing text from a photo of the goods
 //   POST /tuan/api/my/shops/<slug>/photos     a picture of the goods, its two copies as a form (src/server/photos.ts)
+//   GET  /tuan/api/my/shops/<slug>/pictures   加照片: its goods without a picture, wherever it sells them; POST { pictures: [{ name, photo }] } gives them theirs (src/server/pictures.ts)
 //   POST /tuan/api/my/shops/<slug>/store      its own goods, to order any day: the id of the ones there are, or of new empty ones
 //   GET  /tuan/api/my/shops/<slug>/reviews    all of a shop's reviews, to answer them (taken down ones too)
 //   GET  /tuan/api/my/shops/<slug>/customers  顾客名单: its customers, each number once (src/server/store.ts customersOf)
@@ -100,7 +101,7 @@ import { HERE_NOTE_MAX, hereRings, hereShut } from "../engine/here";
 import { timelineOf, type StepKind } from "../engine/timeline";
 import { ASKER_RE, ASKS_PER_NETWORK, ORDER_QUESTIONS, QUESTION_ID_RE, QUESTIONS_KEPT, readAnswer, readQuestion } from "../engine/questions";
 import { GIFT_CODE, GIFT_SENDS_A_DAY, giftUntil, readGift } from "../engine/gifts";
-import { SINCE_HEADER, TAIL_HEADER, type ApiError, type AwayPage, type Same, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodsPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type SeatsPage, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type RunOrder, type RunPage, type PaymentsPage, type PublicQuestion, type PublicReview, type VisitSaid, type QuestionsPage, type AmountChange, type CheckedPayment, type BulkMoved, type StepsPage, type AlsoPage, type BadgeMark, type PermitCheck, type BoardMoved, type BoardPage, type BookingCard, type BookingPage, type BookingNow, type LinePage, type LineMoved, type CustomCard, type CustomOffer, type CustomPage, type CustomSetup, type CustomsPage, type MyCustomsPage, type ShopCustom, type ShopCustomPage, type BookingSetup, type BookPage, type ScreenPage, type FloorSales, type MyShop, type ShopFloor, type MyBookingsPage, type Worded, type WordsPage, type CodesSetup, type TablePage, type WantMoved, type AccountOrders, type TopPage, type TopPut, type TakePage, type StockPage, type WaitState } from "../api";
+import { SINCE_HEADER, TAIL_HEADER, type ApiError, type AwayPage, type Same, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodsPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type SeatsPage, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type RunOrder, type RunPage, type PaymentsPage, type PublicQuestion, type PublicReview, type VisitSaid, type QuestionsPage, type AmountChange, type CheckedPayment, type BulkMoved, type StepsPage, type AlsoPage, type BadgeMark, type PermitCheck, type BoardMoved, type BoardPage, type BookingCard, type BookingPage, type BookingNow, type LinePage, type LineMoved, type CustomCard, type CustomOffer, type CustomPage, type CustomSetup, type CustomsPage, type MyCustomsPage, type ShopCustom, type ShopCustomPage, type BookingSetup, type BookPage, type ScreenPage, type FloorSales, type MyShop, type ShopFloor, type MyBookingsPage, type Worded, type WordsPage, type CodesSetup, type TablePage, type WantMoved, type AccountOrders, type TopPage, type TopPut, type TakePage, type StockPage, type PicturesPage, type WaitState } from "../api";
 import { BASE } from "../base";
 import { appliedNotice, decidedNotice, readApplication, readDecision, type NewApplication } from "../engine/apply";
 import { changedFields, planEdit, type Used } from "../engine/edit";
@@ -161,7 +162,9 @@ import { clearDemoVisits, freshenDemos } from "./demo";
 import { clearDemoBookings, newestOf, takenAtShops, bookingByCode, bookingByKey, bookingsBetween, bookingsByCodes, bookingsSoon, boardsToday, broughtOf, changeBooking, countsOf, floorHoursOf, floorRowsOf, heldOf, insertBooking, lastStay, markBookingsTold, pastOf, ownPlanOf, planAt, planOf, savePlan, stayOf, toComeOf, type BoardToday } from "./bookings";
 import { giveAt, givesOf, givesWaiting, insertGive, renewGive, sawGive, takeGive } from "./give";
 import { isOut, readChanges, stockOrder } from "../engine/stock";
+import { readPictured } from "../engine/pictures";
 import { addSeat, dropSeats, expireSeats, markSeats, seatsAt, seatsByToken, shopsWaitedAt, wireSeat, type SeatRow } from "./seats";
+import { bareGoods, putPictures } from "./pictures";
 import { addWait, dropWait, expireWaits, fillDaily, goodStands, letGo, phonesWaiting, setStock, stillWaits, stockOf, tellBack, wireWait } from "./stock";
 import { addNote, changeCustom, clearDemoCustoms, customByCode, customByKey, customPlanAt, customPlanOf, customsBring, customsByCodes, customShops, customsOf, customsToBring, customDaysOf, customGoodsOf, customSums, insertCustom, insertWritten, keepCustomPhoto, notesOf, openAtShop, openOf, customPhotosOf, ownCustomPlanOf, saveCustomPlan, sawCustom, shopPhotos, takenDays, theirPhotos, THE_THING, type KeptCustom } from "./customs";
 import { bookingNotice, customNotice } from "../engine/notice";
@@ -2530,6 +2533,19 @@ async function countStock(req: Request, env: Env, ctx: ExecutionContext | undefi
   const day = byDay(now);
   if (phones && day) await afterwards(ctx, tellBack(env, now, PUSH_SENDS_MAX, offerId).then(() => undefined));
   return json({ offer: here.offer, goods: stockOrder(goods), ...(phones ? { told: { phones, now: day } } : {}) } satisfies StockPage);
+}
+
+/** 一次加好照片 (T132): a shop's goods without a picture, and theirs put in ({ pictures }: src/server/pictures.ts). */
+async function myPictures(req: Request, db: D1Database, who: Who, slug: string, put: boolean, now: number): Promise<Response> {
+  const at = await atShop(db, who, slug, "goods");
+  if (at instanceof Response) return at;
+  if (put) {
+    const pictures = readPictured((await body(req, OFFER_BODY_MAX))?.pictures);
+    if (!pictures) return refuse("bad");
+    if (!(await knownPhotos(db, [...new Set(pictures.map((one) => one.photo))]))) return refuse("photo");
+    await putPictures(db, at.shop.id, pictures, now);
+  }
+  return json({ goods: await bareGoods(db, at.shop.id, now) } satisfies PicturesPage);
 }
 
 /** What a shop says about itself, for its own people to read and change. */
@@ -4964,6 +4980,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "words" && (get || post)) return myWords(req, env, ctx, who, c, now);
     // 推上首页 (src/server/top.ts)
     if (b === "shops" && SLUG_RE.test(c ?? "") && d === "top" && ((n === 4 && (get || post)) || (n === 5 && parts[4] === "off" && post))) return myTop(req, db, who, c, n === 5, now);
+    if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "pictures" && (get || post)) return myPictures(req, db, who, c, post, now);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "customers" && get) return myCustomers(db, who, c, now);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "report" && get) return myReport(db, who, c, url, now);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "orders" && get) return myDesk(req, db, who, c, now);

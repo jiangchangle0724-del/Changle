@@ -914,6 +914,10 @@ export const MY_STRINGS = {
   growthAi: { zh: "AI 帮我写：这个月 {n} 次", en: "Write it for me: {n} this month" },
   growthShopsTitle: { zh: "店", en: "Shops" },
   growthLive: { zh: "开着的店", en: "Open" },
+  // 一次加好照片 (T132): the way there from 商品, and once they're in
+  picWay: { zh: "{n} 样还没有照片", en: "{n} good(s) without a photo" },
+  picWayLine: { zh: "一次选好几张，自动一样放一张", en: "Pick several at once, one goes to each" },
+  picSaved: { zh: "{n} 样有照片了", en: "{n} good(s) now have a photo" },
   growthListed: { zh: "公开展示的", en: "Listed" },
   growthHaveSold: { zh: "卖出过的", en: "Have sold" },
   growthFunnelTitle: { zh: "开店", en: "Opening shops" },

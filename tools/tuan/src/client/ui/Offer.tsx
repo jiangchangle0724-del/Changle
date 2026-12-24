@@ -39,6 +39,7 @@ import { DemoBanner, SmallPicture } from "./ShopParts";
 import { TicketHead } from "./Ticket";
 import { GoodGone, GoodPage } from "./GoodPage";
 import { Opening } from "./Opens";
+import { Options } from "./Options";
 import { heardNow, SaleBand, SaleTag } from "./Sale";
 import { SectionTabs } from "./Tabs";
 import { HowSheet, ruleText } from "./Ways";
@@ -718,6 +719,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
             <Options
               item={item}
               options={options}
+              gone={isGone}
               qtyOf={(one) => cart[one.id] ?? 0}
               onChoose={(one) => {
                 // (the address follows the option chosen, so a link sent on shows it)
@@ -963,22 +965,8 @@ function CaseBar({ item, qty, before }: { item: PublicItem; qty: number; before:
   );
 }
 
-/** A good's options as chips, the one on show in ink, each with what's in the cart of it. */
-function Options({ item, options, qtyOf, onChoose }: { item: PublicItem; options: PublicItem[]; qtyOf: (item: PublicItem) => number; onChoose: (item: PublicItem) => void }) {
-  return (
-    <div class="opts" role="radiogroup" aria-label={t("optsLabel", { name: item.name })}>
-      {options.map((one) => {
-        const n = qtyOf(one);
-        return (
-          <button type="button" key={one.id} role="radio" aria-checked={one.id === item.id ? "true" : "false"} class={one.left !== null && one.left < one.least ? "opt opt-gone" : "opt"} onClick={() => onChoose(one)}>
-            {one.variant}
-            {n > 0 && <span class="opt-n">{qtyText(one.unit, n)}</span>}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
+/** Less of it left than an order takes. */
+const isGone = (item: PublicItem): boolean => item.left !== null && item.left < item.least;
 
 function ItemRow({ item, store, options, qtyOf, onChoose, qty, before, room, open, canMore, onLess, onMore, onPick, onLook, wait }: { item: PublicItem; store: boolean; options: PublicItem[] | null; qtyOf: (item: PublicItem) => number; onChoose: (item: PublicItem) => void; qty: number; before: number; room: number; open: boolean; canMore: boolean; onLess: () => void; onMore: () => boolean; onPick: () => void; onLook: (from: HTMLElement | null) => void; wait: Wait | null }) {
   const drawn = useDrawn();
@@ -1009,7 +997,7 @@ function ItemRow({ item, store, options, qtyOf, onChoose, qty, before, room, ope
           {gone ? <span class="item-tag item-tag-warn">{t(item.daily ? "soldOutToday" : "soldOut")}</span> : item.left !== null && item.left <= 5 * MILLI && <span class="item-tag item-tag-warn">{t("left", { n: qtyText(item.unit, item.left) })}</span>}
           {(item.ordered ?? 0) >= SOLD_SHOWN && <span class="item-sold">{t("soldTile", { n: soldWords(item.ordered ?? 0) })}</span>}
         </p>
-        {options && <Options item={item} options={options} qtyOf={qtyOf} onChoose={onChoose} />}
+        {options && <Options item={item} options={options} gone={isGone} qtyOf={qtyOf} onChoose={onChoose} />}
         {gone && open && item.daily && <p class="hint">{t("dailyAgain", { n: amountOf(item.unit, item.daily) })}</p>}
         {item.detail && <p class="item-detail">{item.detail}</p>}
         {item.allergens && <Allergens text={item.allergens} />}
@@ -1115,7 +1103,7 @@ function Look({ from, item, options, qtyOf, onChoose, qty, before, open, gone, c
         {!gone && item.daily && <span class="item-tag">{t("dailyEach", { n: amountOf(item.unit, item.daily) })}</span>}
       </p>
       {gone && open && item.daily && <p class="hint">{t("dailyAgain", { n: amountOf(item.unit, item.daily) })}</p>}
-      {options && <Options item={item} options={options} qtyOf={qtyOf} onChoose={onChoose} />}
+      {options && <Options item={item} options={options} gone={isGone} qtyOf={qtyOf} onChoose={onChoose} />}
       {item.case !== null && !gone && (
         <>
           <CaseBar item={item} qty={qty} before={before} />

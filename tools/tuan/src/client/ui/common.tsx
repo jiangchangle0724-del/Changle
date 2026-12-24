@@ -2,6 +2,7 @@
 // stepper, a button that copies, a line that comes and goes, and a few small drawings.
 import { Fragment, type ComponentChildren } from "preact";
 import { kept } from "../kept";
+import { markPlace } from "../nav";
 import { pushStep } from "../step";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ShopCard, OrderPage } from "../../api";
@@ -523,7 +524,8 @@ export function LangSwitch() {
 }
 
 // The sheets on the page, the last on top, and their steps in the page's history. Each open sheet
-// has one step, so the phone's back button closes the top sheet only. A sheet closed any other way
+// has one step, so the phone's back button closes the top sheet only. A link in one leads on from that
+// step (nav.ts): back from there is the page the sheet was over. A sheet closed any other way
 // leaves its step behind (`spare`): a sheet that opens in the same drawing of the page takes it over
 // (the large picture handing over to the weight picker), else it is taken out of the history then.
 // The step back that causes is not a press of the back button (`stepsBack`), and a sheet that opens
@@ -535,7 +537,10 @@ const sheets: Open[] = [];
 let spare = 0;
 let stepsBack = 0;
 let listening = false;
-const step = () => pushStep({ ...history.state, sheet: true });
+function step() {
+  markPlace();
+  pushStep({ ...history.state, sheet: true });
+}
 function stopListening() {
   if (sheets.length || stepsBack || spare) return;
   window.removeEventListener("popstate", onBack);
@@ -600,7 +605,7 @@ const isTop = (open: Open) => sheets[sheets.length - 1] === open;
  * A sheet over the page. One that's `grown` out of the page (an item's picture growing into its
  * details, Offer.tsx) only fades in: it holds still, so the picture can land in its place.
  */
-export function Sheet({ title, onClose, children, footer, grown = false }: { title: string; onClose: () => void; children: ComponentChildren; footer?: ComponentChildren; grown?: boolean }) {
+export function Sheet({ title, onClose, children, footer, grown = false }: { title: string; onClose: () => void; children: ComponentChildren; /** a button of it that ends the sheet closes it with `shut`: it sinks away, as by its own close button */ footer?: ComponentChildren | ((shut: () => void) => ComponentChildren); grown?: boolean }) {
   useLang();
   const panel = useRef<HTMLDivElement>(null);
   const scrim = useRef<HTMLDivElement>(null);
@@ -710,7 +715,7 @@ export function Sheet({ title, onClose, children, footer, grown = false }: { tit
           </div>
         </div>
         <div class="sheet-body">{children}</div>
-        {footer && <div class="sheet-foot">{footer}</div>}
+        {footer && <div class="sheet-foot">{typeof footer === "function" ? footer(() => shut.current()) : footer}</div>}
       </div>
     </div>
   );

@@ -1,5 +1,5 @@
 // A good's tile on home has a + (T130): into the cart from where it stands. What's added flies to 购物车 along the bottom,
-// which counts it; the shop's page and the cart have it; one that needs choosing first opens its page. Made-up shops only.
+// which counts it; the shop's page and the cart have it (one that needs choosing first: choose.spec.ts). Made-up shops only.
 import { expect, test, type Page } from "@playwright/test";
 import { fits, phone, putAway, shopOf, start, still, storeOf, word } from "./help.ts";
 
@@ -54,9 +54,9 @@ for (const width of [320, 390])
     await expect(badge(page)).toHaveCount(0);
   });
 
-test("only so many as there are; one with options, or sold by the pound, opens its page to choose; a sold-out one has no +", async ({ browser, request }) => {
+test("only so many as there are; the only option there is needs no choosing; a sold-out one has no +", async ({ browser, request }) => {
   const w = word();
-  const { id } = await shopOf(request, "salon", [`限量 ${w}`, `香皂 ${w}`, `香皂 ${w}`, `散装 ${w}`, `没了 ${w}`], { 0: { stock: 2000 }, 1: { variant: "玫瑰" }, 2: { variant: "薄荷" }, 3: { unit: "lb" }, 4: { stock: 0 } });
+  await shopOf(request, "salon", [`限量 ${w}`, `香包 ${w}`, `没了 ${w}`], { 0: { stock: 2000 }, 1: { variant: "小号" }, 2: { stock: 0 } });
   const page = await phone(browser, { viewport: { width: 390, height: 844 } });
   await page.goto("/tuan/?kind=salon");
   const few = tile(page, `限量 ${w}`);
@@ -64,10 +64,11 @@ test("only so many as there are; one with options, or sold by the pound, opens i
   await few.getByRole("button", { name: `增加 限量 ${w}` }).click();
   await expect(few.locator(".step-n")).toHaveText("2");
   await expect(few.getByRole("button", { name: `增加 限量 ${w}` })).toBeDisabled();
-  for (const name of [`香皂 ${w}`, `散装 ${w}`]) await expect(tile(page, name).locator("a.add")).toHaveAttribute("href", new RegExp(`^/tuan/t/${id}/`));
-  await tile(page, `香皂 ${w}`).locator("a.add").click();
-  await expect(page).toHaveURL(new RegExp(`/tuan/t/${id}/`));
-  await expect(page.getByRole("heading", { level: 1 })).toContainText(`香皂 ${w}`);
+  const lone = tile(page, `香包 ${w}`);
+  await expect(lone.locator(".good-name")).toHaveText(`香包 ${w} · 小号`);
+  await lone.getByRole("button", { name: `加一份 香包 ${w} · 小号` }).click();
+  await expect(lone.locator(".step-n")).toHaveText("1");
+  await expect(badge(page)).toHaveText("2");
   // (sold out: found by a search, with nothing to tap)
   await page.goto("/tuan/");
   await page.getByRole("searchbox").fill(`没了 ${w}`);

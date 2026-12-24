@@ -138,6 +138,11 @@ function hold(page: string, srcs: string[]) {
   }));
   while (held.size > 3) held.delete(held.keys().next().value!);
 }
+/**
+ * A sheet comes over the page (common.tsx), with a step of its own: where the page is, written in the page's step now. A
+ * link in the sheet takes the sheet's step (`open`), so back from there is this one.
+ */
+export const markPlace = () => history.replaceState({ ...history.state, y: scrollY, rows: rowsAt(), pics: picturesInSight() }, "");
 /** Back to a page: the pictures it showed decoded before it slides in (a moment at most, while the page on
  * screen holds still), so none slides in blank. */
 function pictures(page: string, srcs: unknown): Promise<unknown> | null {
@@ -322,6 +327,10 @@ export function navigate(
     // (a tap while the last move still waits for its page takes that move's place in history)
     if (replace || shown !== drawn) {
       history.replaceState({ previous: history.state?.previous }, "", url);
+    } else if (history.state?.sheet) {
+      // From a sheet: its step is the next page's, or back from there would stop at it first, where nothing seems to happen.
+      hold(address(), history.state.pics ?? []);
+      history.replaceState({ previous: address() }, "", url);
     } else {
       const state = { ...history.state, y: scrollY, pics: picturesInSight() };
       hold(address(), state.pics);

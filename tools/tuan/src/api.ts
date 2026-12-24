@@ -39,6 +39,7 @@ import type { DeskOrder } from "./engine/desk";
 import type { Pulse } from "./engine/pulse";
 import type { SeatWanted } from "./engine/seats";
 import type { StockGood } from "./engine/stock";
+import type { BareGood } from "./engine/pictures";
 import type { Applied, Coupon, Deal, SpendDeal } from "./engine/deals";
 import type { WordKind } from "./engine/words";
 import type { Multi } from "./engine/multi";
@@ -1456,6 +1457,8 @@ export interface MyShop {
   badges?: Badge<ShopBadgeId>[];
   /** 在线预约 (T80): how its floor stands, for whoever works it; absent: it never set bookings up */
   booking?: ShopFloor;
+  /** 一次加好照片 (T132): how many of its goods have no picture, for whoever may change what it sells; absent: none */
+  bare?: number;
   /** 定制 (T83): whether it makes things to order, how many wait for its word, how many are to be made or handed over by tomorrow, and how many aren't over; absent: it never set it up */
   /** 送货路线 (T115): what's agreed to and to be brought to people's doors, for whoever may handle orders, and the rounds of it on now; absent: nothing */
   bring?: { n: number; runs?: RoundSaid[] };
@@ -1567,6 +1570,10 @@ export type SeatAsk = ({ do: "on"; sub?: PushInput["sub"]; lang?: "zh" | "en" } 
 /** How the times a phone waits for stand, in the order it asked ({ tokens }, POST /tuan/api/seats): null where there's nothing to wait for any more. */
 export interface SeatsPage {
   seats: ("full" | "free" | null)[];
+}
+/** 一次加好照片 (T132): the goods of a shop that have no picture (GET /tuan/api/my/shops/<slug>/pictures), and what's left of them once some are put in ({ pictures: Pictured[] }). */
+export interface PicturesPage {
+  goods: BareGood[];
 }
 /** 现在有多少 (T126): a list's goods and what there is of each now (GET /tuan/api/my/offers/<id>/stock), the same answer once it's changed ({ changes: StockChange[] }). */
 export interface StockPage {
