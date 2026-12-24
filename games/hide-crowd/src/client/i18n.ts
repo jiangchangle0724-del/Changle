@@ -609,7 +609,6 @@ const S = {
   todayNew: ["{h} 小时 {m} 分后换新的一关", "A new one in {h} h {m} min"],
   todayNewHours: ["{h} 小时后换新的一关", "A new one in {h} h"],
   todayNewSoon: ["{m} 分钟后换新的一关", "A new one in {m} min"],
-  todaySwitch: ["去玩今天的", "Play today's"],
   todayWeek: ["一天一关", "A level a day"],
   todayShort: ["今天", "Today"],
   todayDone: ["过了，{s} 秒", "Done in {s} s"],
