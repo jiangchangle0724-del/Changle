@@ -680,7 +680,8 @@ p {
    screen's edge, and it looks for it in an element fixed there, as wide as the screen and more than 10px high; where
    that has no colour it takes a picture, and the light under a game's button made a slab of brown of it. So whatever
    stands at the foot has one of these in it, saying a colour: the dock, a game's buttons, a sheet. The one on top
-   counts. It paints nothing itself: its colour is kept to a content box with no height. */
+   counts. It paints nothing itself: its colour is kept to a content box with no height.
+   (Once a sheet has gone, Safari has to be told: ui/footEdge.ts.) */
 .foot-edge {
   position: fixed;
   z-index: 45;
@@ -696,21 +697,6 @@ p {
 /* A whole screen of nothing over it hides it: confetti's canvas is there only while something flies (lib/confetti.ts). */
 canvas:is([class$="-confetti"], [class$="-paper"], [class$="-bits"]):not([width]) {
   visibility: hidden;
-}
-/* And Safari looks again when something fixed has moved, not when a sheet has only gone: the sheet's colour stayed on the
-   page. So a dot of nothing in the corner of every page is a pixel taller for as long as a sheet is there. */
-body::after {
-  content: "";
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 1px;
-  height: 1px;
-  background: linear-gradient(transparent, transparent);
-  pointer-events: none;
-}
-body:has(> :is(.sheet-backdrop, dialog[open]))::after {
-  height: 2px;
 }
 
 /* ---------- sheet ---------- */
