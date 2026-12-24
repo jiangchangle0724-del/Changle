@@ -54,7 +54,7 @@ export async function openingSerious(html: string, built: Built): Promise<Openin
           shell.querySelector('.solo-hello-' + (zh ? "en" : "zh")).remove();
           var button = shell.querySelector(".btn"), note = shell.querySelector(".sf-note");
           button.textContent = pick(${both(S.soloStart)});
-          // (whoever has had the day's five reads something else there, which the app knows)
+          // (whoever has had the day's five, or comes by a friend's link, reads something else there, which the app knows)
           var local = /[?&]c=solo_vancouver(&|$)/.test(location.search);
           if (local) note.textContent = pick(${both(S.soloLocal)});
           try { if (localStorage.getItem("changle.sf.day" + (local ? ".vancouver" : "")) || !/[?&]c=solo(_vancouver)?(&|$)/.test(location.search)) note.textContent = "\\u00a0"; } catch (e) {}

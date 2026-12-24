@@ -264,11 +264,17 @@ async function askAbout(ai: NonNullable<ReadEnv["AI"]>, posts: Post[], today: st
   return readingsOf(answer);
 }
 
+/** Words after a colon that say something, not where: "Zoo Lights 2026: The Magic Returns to Greater Vancouver Zoo!" (24 December 2026). */
+const A_SENTENCE = /[!?]$|\b(returns?|comes?|coming|is|are|your|our|with)\b/i;
+
 /** "Shipyards Christmas Market: The Shipyards": the event's name, and the place named after the last colon. */
 export function splitTitle(title: string): { name: string; place: string | null } {
   const m = /^(.{3,}?)\s*:\s+([^:]{3,60})$/.exec(title.trim());
-  return m ? { name: m[1].trim(), place: m[2].trim() } : { name: title.trim(), place: null };
+  return m && !A_SENTENCE.test(m[2]) ? { name: m[1].trim(), place: m[2].trim() } : { name: title.trim(), place: null };
 }
+
+/** A room of the building the posts are of, not a place of its own: Gateway Theatre's "Mainstage" and "Studio B". */
+const ROOM = /^(the )?((main|upper|lower|east|west|north|south) ?)?(stage|studios?|theatre|lobby|hall|ballroom|building|level|floor|gallery|auditorium|room|lounge|foyer)( [a-z\d]{1,3})?$/i;
 
 /**
  * The event a post makes: its page, its name, its picture, and when and where its words say. `home`:
@@ -276,6 +282,7 @@ export function splitTitle(title: string): { name: string; place: string | null 
  */
 export function eventOf(source: string, p: Post, r: Reading, city: string, home?: Place): NormalizedEvent {
   const { name, place } = splitTitle(p.title);
+  const said = place ?? r.place;
   const allDay = r.start.length === 10;
   const startMs = fromVan(r.start);
   const endMs = r.end ? fromVan(r.end) : NaN;
@@ -291,9 +298,9 @@ export function eventOf(source: string, p: Post, r: Reading, city: string, home?
     timeTBD: false,
     status: "scheduled",
     place:
-      !place && !r.place && home
-        ? { ...home, address: r.address ?? home.address }
-        : { name: place ?? r.place ?? r.address ?? city, address: r.address, city: r.city ?? city },
+      home && (!said || (ROOM.test(said) && !r.address))
+        ? { ...home, name: said ? `${home.name} · ${said}` : home.name, address: r.address ?? home.address }
+        : { name: said ?? r.address ?? city, address: r.address, city: r.city ?? city },
     online: false,
     priceMin: r.free ? 0 : r.priceMin,
     priceMax: r.free ? 0 : null,

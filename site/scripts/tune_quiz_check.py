@@ -606,7 +606,14 @@ def iphone(browser):
     pg = phone(browser, "iphone", players=CREW, user_agent=IPHONE)
     pg.add_init_script("""localStorage.setItem('changle.tune.how', JSON.stringify({ level: 'easy', total: 5 }));
       if (!('switch' in HTMLInputElement.prototype)) Object.defineProperty(HTMLInputElement.prototype, 'switch', { value: false, configurable: true });
-      window.__ticks = []; document.addEventListener('click', (e) => { if (e.target.matches?.('input[switch]')) __ticks.push(e.target.closest('button')?.classList[0] || '?') }, true);""")
+      window.__ticks = []; document.addEventListener('click', (e) => { if (e.target.matches?.('input[switch]')) __ticks.push(e.target.closest('button')?.classList[0] || '?') }, true);
+      // (Safari's own rule, which nothing but an iPhone has: whatever can be pressed and wasn't there when the finger came
+      // down makes it a look around, and no click comes)
+      window.__new = [];
+      { const press = () => [...document.querySelectorAll('button:not(:disabled), a[href], label')].filter((e) => (e.tagName !== 'LABEL' || (e.control && !e.control.disabled)) && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden');
+        let was = new Set();
+        addEventListener('pointerdown', () => (was = new Set(press())), true);
+        addEventListener('pointerup', () => __new.push(...press().filter((e) => !was.has(e)).map((e) => e.className || e.parentElement?.className || e.tagName))); }""")
     pg.goto(BASE + "g/name-that-tune/play", wait_until="networkidle")
     until(lambda: pg.locator(".shf").count() > 0, 10000)
     pg.wait_for_timeout(700)
@@ -626,6 +633,7 @@ def iphone(browser):
         ticks()
         pg.locator(".bz-pad").nth(n).tap()
         ok(at_step(pg) == "answer" and pg.locator(".fo-one").count() == 4, "[iphone] slapped: the song stops, the four titles are there")
+        ok(pg.evaluate("__new.splice(0)") == [], "[iphone] nothing new to press under the finger: Safari sends the click, and the pad ticks")
         pg.wait_for_timeout(700)
         ok(ticks() == ["bz-pad"] and pg.locator(".bz-pad").count() == 0, "[iphone] the pad ticked as the finger lifted, then made room for the titles")
         pg.locator(".fo-one").nth(right_at(pg)).tap()
@@ -1449,6 +1457,40 @@ def ours_one(browser):
     }""")
     ok(not wide, f"[ours] every question fits a narrow phone in English {wide[:3]}")
     en.context.close()
+    # (the first touch of a page just opened: "no sound yet" used to come up under that very finger, and take the tap)
+    pg = phone(browser, "ours", players=CREW)
+    # (as tall as Safari's bars leave it; and a sound that takes a moment to start, as an iPhone's does)
+    pg.set_viewport_size({"width": 390, "height": 664})
+    pg.add_init_script("""{ const real = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, "state"), born = new WeakMap();
+      Object.defineProperty(BaseAudioContext.prototype, "state", { configurable: true, get() { if (!born.has(this)) born.set(this, performance.now()); const s = real.get.call(this); return s === "running" && performance.now() - born.get(this) < 250 ? "suspended" : s; } }); }""")
+    pg.goto(BASE + "g/name-that-tune/play", wait_until="networkidle")
+    until(lambda: pg.locator(".crate-pick").count() > 0, 15000)
+    pg.wait_for_timeout(700)
+    still = """(css) => new Promise((done) => { const at = new Set(), t0 = performance.now(), look = () => { at.add(Math.round(document.querySelector(css)?.getBoundingClientRect().top ?? -1)); performance.now() - t0 < 1100 ? requestAnimationFrame(look) : done([...at]); }; look(); })"""
+    pg.evaluate(f"void (window.__still = ({still})('.crate-row'))")
+    box = pg.locator(".crate-pick").first.bounding_box()
+    # (the middle of what looks out at the edge)
+    pg.touchscreen.tap(max(0, box["x"]) / 2 + (box["x"] + box["width"]) / 2, box["y"] + box["height"] / 2)
+    ok(len(pg.evaluate("window.__still")) == 1 and "一人一首" in pg.locator(".sl.is-now").inner_text(), "[ours] the very first touch turns the crate, and nothing moves under it")
+    # (typing: the question and the field go to the top, and stay there however few songs a letter leaves)
+    main_button(pg).click()
+    until(lambda: pg.locator(".ga-hand").count() == 1, 5000)
+    main_button(pg).click()
+    until(lambda: pg.locator(".pk-row").count() > 5, 9000)
+    pg.wait_for_timeout(500)
+    box = pg.locator(".pk-field input").bounding_box()
+    pg.touchscreen.tap(box["x"] + 80, box["y"] + box["height"] / 2)
+    pg.wait_for_timeout(1500)
+    tops = [round(pg.locator(".pk-field").bounding_box()["y"])]
+    for c in "qtxz":
+        pg.keyboard.type(c)
+        pg.wait_for_timeout(450)
+        tops.append(round(pg.locator(".pk-field").bounding_box()["y"]))
+    ok(tops[0] < box["y"] and max(tops) - min(tops) <= 1 and pg.locator(".pk-ask").bounding_box()["y"] >= 0, f"[ours] the field goes up once and stays there, letter after letter {tops}")
+    # (an iPhone's own Chinese keyboard spells "qt" with a narrow space in it until a word is chosen)
+    pg.locator(".pk-field input").fill("q\u2006t")
+    ok(until(lambda: pg.locator(".pk-row strong").first.inner_text() == "晴天" and pg.locator(".pk-apple").count() == 0, 4000) is not None, "[ours] q t, as an iPhone's Chinese keyboard writes it, is 晴天 too")
+    pg.context.close()
     # (whose song it was is no question about 1号 and 2号)
     pg = open_shelf(browser, "ours", players=[{"id": f"s{i}", "name": f"{i + 1}号"} for i in range(3)])
     pg.locator(".crate-pick").first.dispatch_event("click")

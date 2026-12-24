@@ -1,13 +1,15 @@
 /**
  * Tonight's dictionary as a picture: drawn in the phone (picture.ts) once the evening's page has come in, so
  * that it is there the moment someone asks for it; shared or saved from a sheet. On WeChat, where neither
- * works, pressing and holding it saves it.
+ * works, pressing and holding it saves it. A picture that is a question (SoloStraightFace.tsx) has a link beside it.
  */
-import { ImageDown, Share2 } from "lucide-react";
+import { Check, ImageDown, Link2, Share2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { GAME_BY_ID } from "../../games/registry";
+import { haptic } from "../../lib/sfx";
 import { personColor } from "../../lib/people";
 import { trackShare } from "../../lib/track";
+import { canShare as sharesLinks, copyText } from "../../online/share";
 import { useStore } from "../../store";
 import { Sheet } from "../../ui/Sheet";
 import { Skeleton } from "../../ui/Skeleton";
@@ -19,7 +21,7 @@ import { useCalmSheet } from "./sheet";
 import { moreSong } from "./song";
 import { S } from "./text";
 import type { Who } from "./who";
-import { inWeChat } from "../../split/share";
+import { byFinger, inWeChat } from "../../split/share";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -61,8 +63,13 @@ export function NightPicture({ night, who, board }: { night: NightData; who: (id
   );
 }
 
+const iphone = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+/** What can be sent in place of the picture: an address, the line that says what it is, and the message it goes in where a chat takes words. */
+type Link = { url: string; called: string; words: string };
+
 /** A button, and the sheet with the picture in it. `of`: what is on the picture; when that changes, it is another one. */
-export function DictionaryPicture({ of: on, label, title, page }: { of: string; label: string; title: string; page: () => Omit<NightPage, "lang" | "game" | "title" | "date" | "site" | "gel"> }) {
+export function DictionaryPicture({ of: on, label, title, page, link }: { of: string; label: string; title: string; page: () => Omit<NightPage, "lang" | "game" | "title" | "date" | "site" | "gel">; link?: Link }) {
   const say = useSay();
   const { lang } = useStore();
   const [open, setOpen] = useState(false);
@@ -123,9 +130,29 @@ export function DictionaryPicture({ of: on, label, title, page }: { of: string; 
     }
   };
 
+  const weChat = inWeChat();
+  const [copied, setCopied] = useState<"" | "yes" | "no">("");
+  const sendLink = async ({ url, called, words }: Link) => {
+    haptic(12);
+    if (byFinger() && sharesLinks() && !weChat) {
+      try {
+        // (an iPhone gets the address alone, the line as what it is called: WeChat's place in its share sheet takes nothing else)
+        await navigator.share(iphone() ? { title: called, url } : { title: called, text: words, url });
+        trackShare("straightface");
+        return;
+      } catch (e) {
+        if (e instanceof DOMException && e.name === "AbortError") return;
+      }
+    }
+    const there = await copyText(`${words}\n${url}`);
+    if (there) trackShare("straightface");
+    setCopied(there ? "yes" : "no");
+  };
+
+  const hint = copied ? S[copied === "yes" ? "soloPaste" : "soloNoCopy"] : weChat ? (link ? S.soloHold : S.shareHold) : link ? S.soloLinkHint : S.shareHint;
   return (
     <>
-      <button type="button" className="btn btn-quiet btn-lg" onClick={() => setOpen(true)}>
+      <button type="button" className="btn btn-quiet btn-lg" onClick={() => (setCopied(""), setOpen(true))}>
         <ImageDown size={18} aria-hidden="true" /> {label}
       </button>
       <Sheet
@@ -135,16 +162,24 @@ export function DictionaryPicture({ of: on, label, title, page }: { of: string; 
         gel={game.gel}
         title={title}
         footer={
-          ready && file && !inWeChat() ? (
+          link || (ready && !weChat) ? (
             <div className="row sf-share-actions">
-              {canShare && (
-                <button type="button" className="btn btn-primary btn-lg" onClick={() => void share()}>
-                  <Share2 size={18} aria-hidden="true" /> {say(S.shareSend)}
+              {link && (
+                <button type="button" className={`btn btn-lg ${weChat ? "btn-primary" : "btn-quiet"}`} onClick={() => void sendLink(link)}>
+                  {copied === "yes" ? <Check size={18} aria-hidden="true" /> : <Link2 size={18} aria-hidden="true" />} {say(copied === "yes" ? S.soloCopied : S.soloLink)}
                 </button>
               )}
-              <a className={`btn btn-lg ${canShare ? "btn-quiet" : "btn-primary"}`} href={ready.src} download={file.name} onClick={() => trackShare("straightface")}>
-                <ImageDown size={18} aria-hidden="true" /> {say(S.shareSave)}
-              </a>
+              {ready && !weChat && canShare && (
+                <button type="button" className="btn btn-primary btn-lg" onClick={() => void share()}>
+                  <Share2 size={18} aria-hidden="true" /> {say(link ? S.sharePicture : S.shareSend)}
+                </button>
+              )}
+              {/* (with a link beside them there is room for two: a phone's share sheet saves a picture too) */}
+              {ready && !weChat && !(link && canShare) && (
+                <a className={`btn btn-lg ${canShare ? "btn-quiet" : "btn-primary"}`} href={ready.src} download={ready.file.name} onClick={() => trackShare("straightface")}>
+                  <ImageDown size={18} aria-hidden="true" /> {say(S.shareSave)}
+                </a>
+              )}
             </div>
           ) : undefined
         }
@@ -163,7 +198,9 @@ export function DictionaryPicture({ of: on, label, title, page }: { of: string; 
           )}
           {ready && (
             <>
-              <p className="hint">{say(inWeChat() ? S.shareHold : S.shareHint)}</p>
+              <p className="hint" role="status">
+                {say(hint)}
+              </p>
               <img className="sf-share-img" src={ready.src} alt={say(S.shareAlt)} decoding="sync" />
             </>
           )}

@@ -44,6 +44,13 @@ test("a round on a phone locked upright lies on its side: the same picture as si
   // (as far as the line about how many pictures a second each draws: what it says is as high as its words)
   expect(await boxes(kev, ".sheet, .sheet-title, .menu-pause .btn")).toEqual(await boxes(mia, ".sheet, .sheet-title, .menu-pause .btn"));
   await shot(kev, "phone-turned-menu");
+  // (the veil behind it lies the way the page does, all over it: Chrome blurs only half of what's behind an element that's turned)
+  const veil = kev.locator(".sheet-scrim");
+  expect(await veil.evaluate((el) => {
+    const turn = new DOMMatrix(getComputedStyle(el.closest(".room-play")!).transform).multiply(new DOMMatrix(getComputedStyle(el).transform));
+    return [turn.a, turn.b, turn.c, turn.d].map((n) => Math.round(n * 1000) / 1000 + 0);
+  })).toEqual([1, 0, 0, 1]);
+  expect(await veil.boundingBox()).toEqual({ x: 0, y: 0, ...UPRIGHT });
   await kev.getByRole("button", { name: "继续" }).click();
   await until(kev, (v) => v.game!.readyMs <= 0, 20_000);
   if (browserName === "chromium") {

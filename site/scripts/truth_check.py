@@ -413,13 +413,13 @@ NOT_YET = """(() => {
 def late_table(browser):
     """The table's picture late, or not to be painted yet: never a table flooded with neon (an iPhone had one), and a bottle all the same."""
     from PIL import Image
-    seen = {}
+    seen, held = {}, []
     for how in ("always", "unpainted", "late"):
         ctx, pg = phone(browser, h=664)
         if how == "unpainted":
             ctx.add_init_script(NOT_YET)
         if how == "late":
-            ctx.route("**/prop/table.webp", lambda r: None)
+            ctx.route("**/prop/table.webp", lambda r: held.append(r))
             pg.goto(f"{BASE}/?now={NIGHTS['']}", wait_until="domcontentloaded")
             pg.evaluate("() => { history.pushState({ inSite: true }, '', '/g/truth-or-dare/play'); dispatchEvent(new Event('changle:navigate')); }")
             by = T.until(lambda: pg.locator(".td-glass").count() and pg.locator(".td-glass").get_attribute("data-by") != "wait", 15000)
@@ -434,8 +434,37 @@ def late_table(browser):
             ok(all(max(dot) < 175 for dot in seen[how]), f"{how}: lacquer, not neon {seen[how]} (as always: {seen['always']})")
         if how == "unpainted":
             ok(pg.evaluate("window.unpainted") == 4, "it was painted again until it was there")
-        ctx.unroute_all(behavior="ignoreErrors")
+        for asked in held:
+            asked.abort()
         ctx.close()
+
+
+NO_GLASS = """(() => {
+  const get = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (kind, ...rest) { return /webgl/.test(kind) ? null : get.call(this, kind, ...rest); };
+})()"""
+
+
+def no_glass(browser):
+    """A phone that can't draw glass: the same bottle photographed, tonight's label on it, thrown and pointing as the other one does."""
+    ctx, pg = phone(browser, h=664)
+    ctx.add_init_script(NO_GLASS)
+    open_single(pg, "xmas")
+    pg.wait_for_timeout(900)
+    got = pg.evaluate("""() => {
+      const glass = document.querySelector('.td-glass'), g = glass.getBoundingClientRect(), b = document.querySelector('.td-drawn-bottle').getBoundingClientRect();
+      const all = [...document.querySelectorAll('.td-drawn img')];
+      return { by: glass.dataset.by, there: all.map((i) => i.naturalWidth), src: all[0].src, middle: (b.left + b.right - g.left - g.right) / 2 / g.width, top: (b.top - g.top) / g.height, long: b.height / g.height };
+    }""")
+    # (in the glass's box, 2.6 table radii wide: the picture reaches from 0.826 below the middle to 0.886 over it)
+    ok(got["by"] == "svg" and all(got["there"]) and got["src"].endswith("/truth/bottle-1.webp"), f"no WebGL: the bottle's picture, and its label {got['there']}")
+    ok(abs(got["middle"]) < 0.004 and abs(got["top"] - (1.3 - 0.886) / 2.6) < 0.004 and abs(got["long"] - 1.712 / 2.6) < 0.004, f"it lies where the glass one would {got}")
+    shot(pg, "single-no-glass")
+    who = spin(pg)
+    i = seat_at(pg, len(NAMES))
+    ok(bool(who) and i is not None and NAMES[i] == who, f"thrown, it points at {who} ({NAMES[i] if i is not None else i})")
+    ok(not pg._errs, f"no page errors {pg._errs[:3]}")
+    ctx.close()
 
 
 def mid_spin(browser):
@@ -1515,6 +1544,7 @@ if __name__ == "__main__":
             single(browser)
             heard_late(browser)
             late_table(browser)
+            no_glass(browser)
         if "seats" in ONLY:
             seats(browser)
         if "screens" in ONLY:

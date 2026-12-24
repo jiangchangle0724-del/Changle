@@ -113,6 +113,8 @@ describe("reading a tourism board's posts with the AI (src/aiRead.ts)", () => {
     expect(splitTitle("Shipyards Christmas Market: The Shipyards")).toEqual({ name: "Shipyards Christmas Market", place: "The Shipyards" });
     expect(splitTitle("Seymour Dance Presents: The Nutcracker : Centennial Theatre")).toEqual({ name: "Seymour Dance Presents: The Nutcracker", place: "Centennial Theatre" });
     expect(splitTitle("Holiday Lights")).toEqual({ name: "Holiday Lights", place: null });
+    const zoo = "Zoo Lights 2026: The Magic Returns to Greater Vancouver Zoo!";
+    expect(splitTitle(zoo)).toEqual({ name: zoo, place: null });
   });
 
   it("reads the AI's answer: a list, each post by its id; anything else is an error", () => {
@@ -234,6 +236,12 @@ describe("more sites read by the AI (2 December 2026)", () => {
     expect(e).toMatchObject({ title: "Canyon Lights", start: "2026-12-03", end: "2027-01-10", allDay: true, place: HOME });
     // one that names its place keeps it
     expect(eventOf("capilano-bridge", lights, { start: "2026-12-03", end: null, ...none, place: "Cliffwalk" }, "North Vancouver", HOME).place).toMatchObject({ name: "Cliffwalk", city: "North Vancouver" });
+    // a room of the building is in it (Gateway Theatre's "Mainstage", 24 December 2026)
+    const gateway = { name: "Gateway Theatre", address: "6500 Gilbert Road", city: "Richmond", postalCode: "V7C 3V4" };
+    const at = (place: string) => eventOf("gateway-theatre", lights, { start: "2026-12-10", end: null, ...none, place }, "Richmond", gateway).place;
+    expect(at("Mainstage")).toEqual({ ...gateway, name: "Gateway Theatre · Mainstage" });
+    expect(at("Studio B")).toEqual({ ...gateway, name: "Gateway Theatre · Studio B" });
+    expect(at("Minoru Chapel")).toEqual({ name: "Minoru Chapel", address: null, city: "Richmond" });
   });
 
   it("lists an event posted twice once (New Westminster's \"NWFM's Holiday Market\" and its copy)", async () => {
