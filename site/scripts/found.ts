@@ -1,11 +1,12 @@
 /**
  * What the pages for search engines say, one language each (changle.ca/en/…, changle.ca/zh/…): the words people look
- * for, how a round goes, a few of the cards, what people ask. scripts/postbuild.ts writes the pages, scripts/guide.tsx
+ * for, how a round goes, a few of the cards, what people ask. scripts/postbuild.ts writes the pages, scripts/guide.ts
  * what stands under a card. Each language is written as its own, not translated.
  *
  * Only what is true of the game as it is now: its own rules sheet, `HOW` (src/games/how.ts) and the registry are the
- * sources, and whatever can be counted is counted here from the game's own cards. A game that changes its rules changes
- * its lines here too (tests/found.test.ts sees that every game has them, and that none is too long for a search result).
+ * sources. Whatever can be counted is counted here from the game's own cards, and how many can play comes from the
+ * registry. A game that changes its rules changes its lines here too (tests/found.test.ts sees that every game has them,
+ * and that none is too long for a search result).
  */
 import { SCENES } from "../src/data/drama";
 import { DRAW_WORDS } from "../src/data/drawGuess";
@@ -19,7 +20,7 @@ import { TITLE_PACK, TITLES } from "../src/data/superlatives";
 import { DARES, SECRETS, TRUTHS } from "../src/data/truthDare";
 import { BANKS } from "../src/data/undercover";
 import { DEFAULT_SLICES } from "../src/data/wheel";
-import type { GameId } from "../src/games/registry";
+import { GAME_BY_ID, type GameId } from "../src/games/registry";
 import type { Lang, T } from "../src/i18n";
 
 type Said = {
@@ -53,11 +54,11 @@ const few = <X>(list: readonly X[], n: number, from = 0) => Array.from({ length:
 /** The king calls other numbers each time. */
 const called = (text: string, i: number) => ["{a}", "{b}", "{c}"].reduce((s, who, k) => s.replaceAll(who, String(((i * 3 + k * 2) % 6) + 1)), text);
 
-export const FOUND: Partial<Record<GameId, Found>> = {
+const WORDS: Partial<Record<GameId, Found>> = {
   truth: {
     zh: {
       title: `真心话大冒险在线玩：转瓶子抽题，${questions} 多道`,
-      about: `手机放桌子中间转瓶子，指到谁谁选真心话或大冒险。${questions} 多道题分温和、辣、特辣三档，每个人都能关掉不想碰的。2 到 15 人，免费，不用下载。`,
+      about: `手机放桌子中间转瓶子，指到谁谁选真心话或大冒险。${questions} 多道题分温和、辣、特辣三档，每个人都能关掉不想碰的。{min} 到 {max} 人，免费，不用下载。`,
       steps: ["手机放桌子中间，用手拨一下瓶子。", "停在谁面前，谁就选真心话或者大冒险。选不出来，点「听天由命」。", "做到了，把卡往右滑；不想做，往左滑，认罚。每人每局能换一次题。", "刚才被指到的人转下一轮。"],
       asks: [
         ["有人不想玩太过的题怎么办？", "先选尺度：温和、辣、特辣，每档只抽自己这档的题。再点开「这桌的人」，替他关掉不想碰的那一类，轮到他就跳过。"],
@@ -66,7 +67,7 @@ export const FOUND: Partial<Record<GameId, Found>> = {
     },
     en: {
       title: `Truth or Dare online: spin the bottle, ${questions}+ cards`,
-      about: `Put the phone in the middle and spin the bottle: whoever it points at picks truth or dare. ${questions}+ cards in three heats. Free, no app, 2 to 15 players.`,
+      about: `Put the phone in the middle and spin the bottle: whoever it points at picks truth or dare. ${questions}+ cards in three heats. Free, no app, {min} to {max} players.`,
       steps: ["Put the phone in the middle of the table and flick the bottle.", "Whoever it stops at picks truth or dare. Can't decide? Tap Surprise me.", "Done it? Swipe the card right. Won't? Swipe left and take the penalty. Everyone can swap one card a game.", "Whoever was up spins next."],
       asks: [
         ["What if somebody doesn't want the risky ones?", "Pick the heat first: mild, spicy or extreme, and each deals only its own cards. Then, under People, switch off the kind of card they'd rather skip."],
@@ -80,7 +81,7 @@ export const FOUND: Partial<Record<GameId, Found>> = {
   rogue: {
     zh: {
       title: "流氓十三张：酒桌抽牌，A 到 K 每张的规矩",
-      about: "轮流抽牌，抽到什么照着做：指定喝、陪酒、逛三园、逢七过、照相机、厕所票、神经病。一部手机就是一副牌，每张的玩法都能换成你们自己的。2 到 15 人，免费。",
+      about: "轮流抽牌，抽到什么照着做：指定喝、陪酒、逛三园、逢七过、照相机、厕所票、神经病。一部手机就是一副牌，每张的玩法都能换成你们自己的。{min} 到 {max} 人，免费。",
       steps: ["轮到谁，谁从牌堆往下拉一张牌。", "A 到 K，每张一条规矩，抽到什么照着做。", "有几张能留着用：照相机和摸鼻子随时能喊一次，厕所票和神经病一直在你手里。", "一副牌抽完，这局结束。赶时间就开快局，只用 26 张。"],
       asks: [
         ["我们平时的玩法不一样怎么办？", "每张牌都能换：A 换成瀑布，K 换成国王杯，或者自己写一条。换好以后，这部手机下次还记得。"],
@@ -89,7 +90,7 @@ export const FOUND: Partial<Record<GameId, Found>> = {
     },
     en: {
       title: "Rogue Thirteen: a Kings Cup style card game",
-      about: "Draw a card and do what it says: Drinking Buddy, Sevens, Camera, Bathroom Pass. The phone is the deck, and house rules are welcome. 2 to 15 players, free.",
+      about: "Draw a card and do what it says: Drinking Buddy, Sevens, Camera, Bathroom Pass. The phone is the deck, and house rules are welcome. {min} to {max} players, free.",
       steps: ["On your turn, pull a card down from the deck.", "Ace to King, every card has a rule. Do what yours says.", "Some cards you keep. Camera and Nose are yours to call once, any time; the bathroom pass and the troublemaker stay in your hand.", "The game ends with the deck: 52 cards, or 26 in a hurry."],
       asks: [
         ["Is it the same as Kings Cup?", "It's the same family: one deck, and a rule for every rank. The house rules here come from the Chinese version of the game. Switch the king to King's Cup and the shared cup is back on the table."],
@@ -106,7 +107,7 @@ export const FOUND: Partial<Record<GameId, Found>> = {
   trip: {
     zh: {
       title: "到此一游：掷骰子买城市，手机联机的环球桌游",
-      about: "掷骰子绕地球一圈，买下 22 座真城市，盖民宿收租金，每座城都有自己的规矩。1 到 15 人，人不够就加电脑队，能投到电视上看棋盘。免费。",
+      about: "掷骰子绕地球一圈，买下 22 座真城市，盖民宿收租金，每座城都有自己的规矩。{min} 到 {max} 人，人不够就加电脑队，能投到电视上看棋盘。免费。",
       steps: ["分队：2 到 6 队，每队 1 到 3 人，不够就加电脑队。", "掷骰子往前走，停在没人买的城市，就能把它买下来。", "盖民宿。别人停在你的城市里，要付你租金。", "现金加城市先到 $3,500 的队赢。"],
       asks: [
         ["一个人能玩吗？", "能，电脑队陪你玩。"],
@@ -116,7 +117,7 @@ export const FOUND: Partial<Record<GameId, Found>> = {
     },
     en: {
       title: "Been There, Bought That: buy cities round the world",
-      about: "Roll round the world, buy 22 real cities, build and collect rent. Every city has a rule from a real fact. 1 to 15 players, or against the computer. Free.",
+      about: "Roll round the world, buy 22 real cities, build and collect rent. Every city has a rule from a real fact. {min} to {max} players, or against the computer. Free.",
       steps: ["Split into teams: 2 to 6 of them, 1 to 3 people each. Computer teams fill in.", "Roll, travel, and buy the city you land on if nobody has.", "Build there, and visitors pay you rent.", "The first team to $3,500 in cash and cities wins."],
       asks: [
         ["Can I play alone?", "Yes, against computer teams."],
@@ -130,7 +131,7 @@ export const FOUND: Partial<Record<GameId, Found>> = {
   superlatives: {
     zh: {
       title: "最佳称号：谁最可能……全桌投票颁奖",
-      about: `「谁最可能」投票颁奖：${over(TITLES.length)} 多个称号，数到三一起指，或者悄悄投票再拆信封，拿奖的人上台。有职场、过年全家、温哥华的题库。3 到 15 人，免费，不用下载。`,
+      about: `「谁最可能」投票颁奖：${over(TITLES.length)} 多个称号，数到三一起指，或者悄悄投票再拆信封，拿奖的人上台。有职场、过年全家、温哥华的题库。{min} 到 {max} 人，免费，不用下载。`,
       steps: ["每轮一个称号，想好全桌谁最像。", "数到三，大家一起指。也可以手机传一圈悄悄投票，再一起拆信封。", "票最多的人上台领奖，喝一口，台下的人往台上扔花。", "最后拍一张大合照，每个人都带着一个称号回家。"],
       asks: [
         ["投了谁会公布吗？", "悄悄投票不会。不能投自己，谁投了谁也不公布。"],
@@ -140,7 +141,7 @@ export const FOUND: Partial<Record<GameId, Found>> = {
     },
     en: {
       title: "Superlatives: Most Likely To, with awards",
-      about: `Who's most likely to? ${over(TITLES.length)}+ titles: point together on three, or vote in secret, and the winner takes the stage. Work and family packs. 3 to 15 players, free.`,
+      about: `Who's most likely to? ${over(TITLES.length)}+ titles: point together on three, or vote in secret, and the winner takes the stage. Work and family packs. {min} to {max} players, free.`,
       steps: ["Each round has one title. Who at the table fits it best?", "On three, everyone points. Or pass the phone round, vote in secret and open the envelopes together.", "Most votes takes the stage, the trophy and a sip, while the rest throw flowers.", "It ends with a group photo, and everyone goes home with a title."],
       asks: [
         ["Will people see who I voted for?", "Not in a secret vote. You can't vote for yourself, and nobody ever learns who voted for whom."],
@@ -155,7 +156,7 @@ export const FOUND: Partial<Record<GameId, Found>> = {
   king: {
     zh: {
       title: `国王游戏在线抽签：一部手机，${over(COMMANDS.length)} 多道指令`,
-      about: `每人拔一支签，拔到皇冠的是国王，点号码下旨意，点到谁谁照做，不服可以造反。${over(COMMANDS.length)} 多道现成的指令分三档，也能自己说一道。3 到 15 人，免费，不用下载。`,
+      about: `每人拔一支签，拔到皇冠的是国王，点号码下旨意，点到谁谁照做，不服可以造反。${over(COMMANDS.length)} 多道现成的指令分三档，也能自己说一道。{min} 到 {max} 人，免费，不用下载。`,
       steps: ["手机传一圈，每人拔一支签，按住才看得到，只给自己看。", "拔到皇冠的是国王，其他人是号码。", "国王从三道旨意里挑一道，或者自己说一道，然后点号。只点号码，不点名字。", "被点到的人照做。不做就喝一口，或者造反：抛一次皇冠，输的人喝两口。"],
       asks: [
         ["国王会点到自己吗？", "会。签比人多一支，多出来的那支是国王自己的号码，谁都不许看，国王也不行。"],
@@ -164,7 +165,7 @@ export const FOUND: Partial<Record<GameId, Found>> = {
     },
     en: {
       title: "King's Game online: draw a stick, obey the king",
-      about: `The crown is king and calls numbers; whoever is called obeys, drinks or revolts. ${over(COMMANDS.length)}+ orders in three heats, or your own. 3 to 15 players, one phone, free.`,
+      about: `The crown is king and calls numbers; whoever is called obeys, drinks or revolts. ${over(COMMANDS.length)}+ orders in three heats, or your own. {min} to {max} players, one phone, free.`,
       steps: ["Pass the phone round. Everyone pulls a stick and holds it to look, alone.", "The crown is king. Everyone else has a number.", "The king picks one of three orders, or makes one up, then calls numbers. Numbers, never names.", "Whoever is called does it. Or takes a sip. Or revolts: the crown is tossed, and the loser drinks two."],
       asks: [
         ["Can the king call himself?", "Yes. There's one more stick than there are people, and the spare is the king's own number. Nobody may look at it, not even the king."],
@@ -210,7 +211,7 @@ export const FOUND: Partial<Record<GameId, Found>> = {
     },
     en: {
       title: "Sticky Note: the forehead guessing game, free",
-      about: `Hold the phone to your forehead while the room gives clues. Nod when you get it, tip back to pass. ${decks.length} decks, ${heads}+ words. Free, no app, 2 to 15 players.`,
+      about: `Hold the phone to your forehead while the room gives clues. Nod when you get it, tip back to pass. ${decks.length} decks, ${heads}+ words. Free, no app, {min} to {max} players.`,
       steps: ["Pick a deck, and give the phone to the first player.", "Hold it to your forehead, screen out. The word turns the right way up by itself.", "Everyone else gives clues. Talk or act it out, just don't say the word.", "Nod if you've got it, tip back to pass. One turn each, and the fewest right drinks."],
       asks: [
         ["What if the phone doesn't feel me nod?", "Let someone next to you tap the screen: the lower half for got it, the upper half to pass."],
@@ -224,7 +225,7 @@ export const FOUND: Partial<Record<GameId, Found>> = {
   limbo: {
     zh: {
       title: "手机林波舞：测你往后仰了多少度",
-      about: "手机贴在胸口往后仰，它测你仰了多少度，听声音就知道该再仰还是回来。横杆一轮比一轮低，不用真的杆子。2 到 15 人，免费，不用下载。",
+      about: "手机贴在胸口往后仰，它测你仰了多少度，听声音就知道该再仰还是回来。横杆一轮比一轮低，不用真的杆子。{min} 到 {max} 人，免费，不用下载。",
       steps: ["先清出一块空地。手机竖着贴在胸口，屏幕朝外。", "往后仰，听声音：音往下掉是再仰一点，往上走是回来一点。", "到了横杆的角度，撑住一秒多就算过，手机传给下一个人。", "横杆每轮更低。没过的出局，最后剩下的人赢。"],
       asks: [
         ["安全吗？", "横杆低到 56° 以后，后面要站个人护着；一个人练，就在床或者沙发前面。腰背不舒服的别硬仰。"],
@@ -233,7 +234,7 @@ export const FOUND: Partial<Record<GameId, Found>> = {
     },
     en: {
       title: "Limbo with a phone: it measures how far you lean",
-      about: "Hold the phone to your chest and lean back: it measures the angle, and the bar drops every round. No pole needed. 2 to 15 players, free, no app.",
+      about: "Hold the phone to your chest and lean back: it measures the angle, and the bar drops every round. No pole needed. {min} to {max} players, free, no app.",
       steps: ["Clear some floor. Hold the phone upright on your chest, screen out.", "Lean back and listen: falling notes mean lower, rising notes mean come up a bit.", "Hold it at the bar's angle for a second and you're under. Pass the phone on.", "The bar drops every round. Miss it and you're out; the last one standing wins."],
       asks: [
         ["Is it safe?", "From the 56° bar on, have someone stand behind whoever leans. On your own, practise in front of a bed or a sofa. If your back complains, don't push it."],
@@ -246,7 +247,7 @@ export const FOUND: Partial<Record<GameId, Found>> = {
   prompts: {
     zh: {
       title: `我从来没有：${over(NEVER.length)} 多道题，还有谁最有可能`,
-      about: `念一句「我曾经……」，做过的人喝。${over(NEVER.length)} 多句，还能切到「谁最有可能」，又有 ${over(LIKELY.length)} 多句。带爸妈小孩就开全家模式。2 到 15 人，免费。`,
+      about: `念一句「我曾经……」，做过的人喝。${over(NEVER.length)} 多句，还能切到「谁最有可能」，又有 ${over(LIKELY.length)} 多句。带爸妈小孩就开全家模式。{min} 到 {max} 人，免费。`,
       steps: ["念出卡片：我曾经……", "做过的人点一下自己的脸，喝一口。只有一个人做过，就请他讲讲。", "想换口味，切到「谁最有可能」，数到三一起指人。", "也能数手指：每人五根或者十根，喝一次弯一根，谁先弯完谁输。"],
       asks: [
         ["有适合全家的题吗？", "有。打开全家模式，题就是家里、小时候、过节、出门和上学上班这几类，也不用喝酒。"],
@@ -255,7 +256,7 @@ export const FOUND: Partial<Record<GameId, Found>> = {
     },
     en: {
       title: `Never Have I Ever: ${over(NEVER.length)}+ cards, plus Most Likely To`,
-      about: `Read “Never have I ever…”, and anyone who has, drinks. ${over(NEVER.length)}+ cards, ${over(LIKELY.length)}+ more for Most Likely To, and a family edition. One phone, 2 to 15 players, free.`,
+      about: `Read “Never have I ever…”, and anyone who has, drinks. ${over(NEVER.length)}+ cards, ${over(LIKELY.length)}+ more for Most Likely To, and a family edition. One phone, {min} to {max} players, free.`,
       steps: ["Read the card out: Never have I ever…", "Anyone who has taps their face and drinks. If only one person has, they tell the story.", "For a change, switch to Most Likely To: on three, everyone points.", "Or count fingers: five or ten each, one down for every drink, and the first to run out loses."],
       asks: [
         ["Is there a version for the family?", "Yes. In Family mode the cards are about home, growing up, holidays, days out and school or work, and nobody has to drink."],
@@ -299,7 +300,7 @@ export const FOUND: Partial<Record<GameId, Found>> = {
   dice: {
     zh: {
       title: "七八九：骰子喝酒游戏，骰子和公杯都在手机上",
-      about: "七八九骰子玩法：掷到七往公杯里倒酒，八喝一半，九全喝，两个一点别人喝。手机就是骰子和酒杯，没有道具也能玩。2 到 15 人，免费，不用下载。",
+      about: "七八九骰子玩法：掷到七往公杯里倒酒，八喝一半，九全喝，两个一点别人喝。手机就是骰子和酒杯，没有道具也能玩。{min} 到 {max} 人，免费，不用下载。",
       steps: ["中间是大家共用的一杯，轮流掷两颗骰子。", "掷到 7，往杯里倒酒，倒多少自己定；溢出来，自己喝光。", "掷到 8 喝一半，掷到 9 全喝。", "两个 1，点一个人喝光；别的对子，换个方向转。谁喝了谁接着掷。"],
       asks: [
         ["没有骰子和公杯能玩吗？", "能，都在手机上。轮到你喝，手机就是酒杯，像拿杯子一样往嘴边倒。满杯算 6 口，照着喝自己杯里的就行。"],
@@ -308,7 +309,7 @@ export const FOUND: Partial<Record<GameId, Found>> = {
     },
     en: {
       title: "Seven Eight Nine: the dice drinking game",
-      about: "How to play 7-8-9: a seven pours into the shared glass, eight drinks half, nine drinks it all. Dice and glass are on the phone. 2 to 15 players, free.",
+      about: "How to play 7-8-9: a seven pours into the shared glass, eight drinks half, nine drinks it all. Dice and glass are on the phone. {min} to {max} players, free.",
       steps: ["One glass in the middle for everyone. Take turns throwing two dice.", "On a 7, pour into the glass, as much as you dare. Spill it and you drink it all.", "On an 8, drink half. On a 9, drink it all.", "Double ones: pick somebody to drink it all. Any other pair turns the order round. Whoever drank throws next."],
       asks: [
         ["Do we need dice, or a shared glass?", "No, both are on the phone. When it's your turn to drink, tip the phone like a glass. A full one counts as six sips, taken from your own."],
@@ -321,7 +322,7 @@ export const FOUND: Partial<Record<GameId, Found>> = {
   freeze: {
     zh: {
       title: "木头人蹦迪：音乐一停不许动，手机能当裁判",
-      about: "手机放音乐，大家跳，音乐突然一停，全变木头人。音乐自己会停，不用人按；没人想当裁判，就把手机立起来，让它看谁动了。2 到 15 人，小孩大人都能玩，免费。",
+      about: "手机放音乐，大家跳，音乐突然一停，全变木头人。音乐自己会停，不用人按；没人想当裁判，就把手机立起来，让它看谁动了。{min} 到 {max} 人，小孩大人都能玩，免费。",
       steps: ["手机放音乐，大家跳。", "音乐会突然停。马上定住，你现在是木头。", "谁动了，拿手机的人就在屏幕上把谁推倒。", "从第二轮起，每轮多一个花样：定格造型、慢动作、假停。"],
       asks: [
         ["谁来按暂停？", "没有人，音乐自己停，谁也猜不到什么时候。"],
@@ -330,7 +331,7 @@ export const FOUND: Partial<Record<GameId, Found>> = {
     },
     en: {
       title: "Freeze Dance: the music stops, the phone judges",
-      about: "The phone plays the music and stops it without warning. Freeze, or you're out. It can even be the judge. Kids and grown-ups, 2 to 15 players, free, no app.",
+      about: "The phone plays the music and stops it without warning. Freeze, or you're out. It can even be the judge. Kids and grown-ups, {min} to {max} players, free, no app.",
       steps: ["The phone plays the music. Everyone dances.", "It cuts out without warning. Freeze: you're wood now.", "Whoever holds the phone pushes over anyone who moved.", "From round two there's a new trick each time: strike a pose, slow motion, a fake stop."],
       asks: [
         ["Who stops the music?", "Nobody. It stops by itself, and nobody can tell when."],
@@ -343,7 +344,7 @@ export const FOUND: Partial<Record<GameId, Found>> = {
   wheel: {
     zh: {
       title: "命运转盘：聚会惩罚转盘，也能自己写",
-      about: "轮到谁谁甩转盘，停在哪格就做哪格。经典、清醒局、破冰、才艺秀、猛局，五套现成的；也能自己写每一格，或者手机传一圈，每人偷偷塞一格。1 到 15 人，免费。",
+      about: "轮到谁谁甩转盘，停在哪格就做哪格。经典、清醒局、破冰、才艺秀、猛局，五套现成的；也能自己写每一格，或者手机传一圈，每人偷偷塞一格。{min} 到 {max} 人，免费。",
       steps: ["挑一套现成的转盘，或者自己写。", "轮到谁，谁用手指把转盘甩起来。", "指针停在哪一格，就照那一格做。"],
       asks: [
         ["能自己做转盘吗？", "能，每一格自己写，做好了还能发给朋友。也可以选「大家来写」：手机传一圈，每人偷偷塞一格，转到了才知道是谁写的。"],
@@ -353,7 +354,7 @@ export const FOUND: Partial<Record<GameId, Found>> = {
     },
     en: {
       title: "Spin the wheel for parties: ready made, or your own",
-      about: "Fling the wheel and do what it lands on. Five ready-made party wheels, one without a drop of drink, or write your own slices. 1 to 15 players, free, no app.",
+      about: "Fling the wheel and do what it lands on. Five ready-made party wheels, one without a drop of drink, or write your own slices. {min} to {max} players, free, no app.",
       steps: ["Pick a ready-made wheel, or write your own.", "On your turn, fling it with a finger.", "Do what the slice under the pointer says."],
       asks: [
         ["Can I make my own wheel?", "Yes. Write every slice, then send the wheel to friends. Or pass the phone round and let everyone sneak one in: whose it was comes out when the wheel stops on it."],
@@ -368,7 +369,7 @@ export const FOUND: Partial<Record<GameId, Found>> = {
   undercover: {
     zh: {
       title: "谁是卧底在线玩：一部手机发词，不用下载",
-      about: `手机传一圈看词，卧底的词差一点点；轮流描述，一起投票把他找出来。${words} 多组词，也能自己出题。4 到 15 人，免费，不用下载不用注册。`,
+      about: `手机传一圈看词，卧底的词差一点点；轮流描述，一起投票把他找出来。${words} 多组词，也能自己出题。{min} 到 {max} 人，免费，不用下载不用注册。`,
       steps: ["手机传一圈，每人按住卡片看自己的词。大多数人的词一样，卧底的差一点点。", "轮流用一句话描述自己的词，不能说出词里的字。", "数三二一，一起指最可疑的人，被指最多的出局。平票就加赛一轮。", "卧底全部出局，平民赢；卧底人数追平平民，卧底赢。"],
       asks: [
         ["放几个卧底合适？", "6 个人以内放 1 个，7 到 9 人放 2 个，10 人以上放 3 个。发词前能改。"],
@@ -378,7 +379,7 @@ export const FOUND: Partial<Record<GameId, Found>> = {
     },
     en: {
       title: "Undercover: the imposter word game on one phone",
-      about: `Everyone gets a secret word, and one person's is slightly different. Find them. ${words}+ word pairs, or write your own. One phone, 4 to 15 players, free, no app.`,
+      about: `Everyone gets a secret word, and one person's is slightly different. Find them. ${words}+ word pairs, or write your own. One phone, {min} to {max} players, free, no app.`,
       steps: ["Pass the phone round. Everyone holds the card to see a word: most share the same one, the undercover's is a little off.", "Take turns describing your word in one sentence, without saying it.", "Three, two, one: everyone points at a suspect. Most fingers is out, and a tie means a run-off.", "All undercovers out and the civilians win. As many undercovers as civilians, and the undercovers win."],
       asks: [
         ["Is this the same as the imposter game?", "Nearly. There, the imposter gets no word at all. Here, the undercover gets one that's close to everyone else's and isn't told it's different. Add a blank and you have both: somebody with no word, who wins alone by guessing yours."],
@@ -397,7 +398,7 @@ export const FOUND: Partial<Record<GameId, Found>> = {
   straightface: {
     zh: {
       title: "一本正经：冷门词是什么意思，谁在瞎编",
-      about: `一个没人听过的词，只有一个人的词典印了释义，别人都得现编，裁判来认谁是老实人。${CARDS.length} 个词：生僻字、方言、歇后语、中药名。3 到 9 人，免费。`,
+      about: `一个没人听过的词，只有一个人的词典印了释义，别人都得现编，裁判来认谁是老实人。${CARDS.length} 个词：生僻字、方言、歇后语、中药名。{min} 到 {max} 人，免费。`,
       steps: ["每轮一个裁判，一个没人听过的词。", "其他人每人一本词典，只有一本印了释义，拿到它的是老实人。拿到空白的，现编一个。", "轮流上台，一本正经地解释。裁判可以追问，也可以给一个人贴问号。", "裁判落槌，说谁是老实人。被指到的人得分，不管他老不老实；指对了，裁判也得分。"],
       asks: [
         ["都是些什么词？", "中文的有生僻字、方言、成语典故、菜名来历、歇后语、中药名、老物件、粤语俚语，还有冷知识、动物和温哥华的。"],
@@ -406,7 +407,7 @@ export const FOUND: Partial<Record<GameId, Found>> = {
     },
     en: {
       title: "In All Seriousness: the dictionary bluffing game",
-      about: `One obscure word. One player has the real meaning, everyone else makes one up. Can the judge tell who's honest? ${CARDS.length} cards, 3 to 9 players, free, no app.`,
+      about: `One obscure word. One player has the real meaning, everyone else makes one up. Can the judge tell who's honest? ${CARDS.length} cards, {min} to {max} players, free, no app.`,
       steps: ["Each round has a judge, and a word nobody knows.", "Everyone else gets a dictionary. Only one has the meaning printed in it; the rest open a blank page and make one up.", "Take the stand in turn and explain it with a straight face. The judge may ask questions, and stick one question mark on a suspect.", "The judge names the honest one. Whoever is named scores, honest or not, and a judge who's right scores too."],
       asks: [
         ["What kind of words are they?", "Odd words, idioms, phobias, place names, slang and old jobs, with trivia, food, animals and a Vancouver set."],
@@ -443,7 +444,7 @@ export const FOUND: Partial<Record<GameId, Found>> = {
   punchline: {
     zh: {
       title: "神回复：写最好笑的答案，全场投票",
-      about: `每道题两个人偷偷写答案，亮出来不说是谁写的，其他人投票，票少的喝。${prompts} 多道题。一部手机传着写，或者投到电视上演。3 到 15 人，免费。`,
+      about: `每道题两个人偷偷写答案，亮出来不说是谁写的，其他人投票，票少的喝。${prompts} 多道题。一部手机传着写，或者投到电视上演。{min} 到 {max} 人，免费。`,
       steps: ["手机传一圈，每人偷偷写两道题。每道题有两个人写。", "答案一题一题亮出来，不说是谁写的。", "没写这题的人投票。票少的喝，拿走所有票就是神回复，再加分。", "最后一轮，所有人写同一道题，每人选三个最喜欢的。"],
       asks: [
         ["想不出来怎么办？", "掷骰子，有三句现成的可以挑，不过分数减半。"],
@@ -452,7 +453,7 @@ export const FOUND: Partial<Record<GameId, Found>> = {
     },
     en: {
       title: "Punchline: write the funniest answer, then vote",
-      about: `Two players answer the same prompt in secret, and everyone else votes for the funnier one. ${prompts}+ prompts. One phone or a big screen, 3 to 15 players, free.`,
+      about: `Two players answer the same prompt in secret, and everyone else votes for the funnier one. ${prompts}+ prompts. One phone or a big screen, {min} to {max} players, free.`,
       steps: ["The phone goes round, and everyone privately answers two prompts. Each prompt has two writers.", "The answers go up one prompt at a time, without names.", "Everyone who didn't write that one votes. Fewer votes drinks, and a clean sweep scores a bonus.", "In the last round everyone answers the same prompt and picks three favourites."],
       asks: [
         ["What if I can't think of anything?", "Throw the die for three stock answers. They score half."],
@@ -466,20 +467,20 @@ export const FOUND: Partial<Record<GameId, Found>> = {
   draw: {
     zh: {
       title: "你画我猜网页版：一部手机就能玩",
-      about: `三个词挑一个，一分钟画出来，谁猜中谁得分。${over(DRAW_WORDS.length)} 多个词分简单、中等、困难。一部手机传着玩，或者各用各的。2 到 15 人，免费，不用下载。`,
+      about: `三个词挑一个，一分钟画出来，谁猜中谁得分。${over(DRAW_WORDS.length)} 多个词分简单、中等、困难。一部手机传着玩，或者各用各的。{min} 到 {max} 人，免费，不用下载。`,
       steps: ["轮到的人掀开盖子，从三个词里点一个：简单 1 分，中等 2 分，困难 3 分。", "3、2、1，开始画。一分钟，不能说话，不能写字。", "谁猜中就点谁，画的人和猜中的人都得分。没人猜中，画的人喝。", "每人画一次算一圈，画完看领奖台，所有的画都能存成图片。"],
       asks: [
         ["画得很丑怎么办？", "画完一笔，手指停住不动，它会自己变直、变圆。两根手指一起点一下是撤销。"],
-        ["画能留下来吗？", "能，一圈画完，所有的画都能存成图片。"],
+        ["一个人能玩吗？", "能，画给团子猜：六个词，每个 20 秒，它一边看一边猜。"],
       ],
     },
     en: {
       title: "Draw & Guess: a free drawing game in the browser",
-      about: `Pick one of three words, draw it in a minute, and score if anyone gets it. ${over(DRAW_WORDS.length)}+ words, easy to hard. One phone or many, 2 to 15 players, free, no app.`,
+      about: `Pick one of three words, draw it in a minute, and score if anyone gets it. ${over(DRAW_WORDS.length)}+ words, easy to hard. One phone or many, {min} to {max} players, free, no app.`,
       steps: ["The drawer lifts the lid and picks one of three words: easy is 1 point, medium 2, hard 3.", "Three, two, one, draw. One minute, no talking, no letters.", "Tap whoever guesses it, and you both score. Nobody? The drawer drinks.", "Once everyone has drawn there's a podium, and every drawing can be saved as a picture."],
       asks: [
         ["What if I can't draw?", "Hold still at the end of a line, and it turns into a true line, circle or shape. Two fingers tapped together undo."],
-        ["Can we keep the drawings?", "Yes. At the end of a lap you can save all of them as pictures."],
+        ["Can I play alone?", "Yes, draw for Dumpling: six words, 20 seconds each, and it guesses as you draw."],
       ],
     },
     like: ["punchline", "postit", "tune"],
@@ -555,7 +556,7 @@ export const FOUND: Partial<Record<GameId, Found>> = {
   hangon: {
     zh: {
       title: "抓紧了：1 到 6 人一起往上爬的合作游戏",
-      about: "每人是一个糯米团，只有两只手：按住就抓，松开就放，全队都爬到顶才算过关。48 关，电视放画面，手机当手柄；没有电视也能玩。1 到 6 人，免费。",
+      about: "每人是一个糯米团，只有两只手：按住就抓，松开就放，全队都爬到顶才算过关。48 关，电视放画面，手机当手柄；没有电视也能玩。{min} 到 {max} 人，免费。",
       steps: ["电视或电脑放画面，大家扫码，手机就是手柄。没有电视，各用各的手机看。", "按住就抓，松开就放，摇杆管身体往哪边荡。", "拉着队友荡过去，或者把他丢过去。", "全队都到顶才过关。摔下去，会在存档点回来。"],
       asks: [
         ["一个人能玩吗？", "能，1 到 6 个人都行。"],
@@ -564,7 +565,7 @@ export const FOUND: Partial<Record<GameId, Found>> = {
     },
     en: {
       title: "Hang On: a co-op climbing game for 1 to 6",
-      about: "Two arms and no jump: hold to grab, let go to drop, and get the whole team to the top. 48 levels, 1 to 6 players, phones as controllers. Free, no app.",
+      about: "Two arms and no jump: hold to grab, let go to drop, and get the whole team to the top. 48 levels, {min} to {max} players, phones as controllers. Free, no app.",
       steps: ["The game shows on a TV or computer, and phones are the controllers. No TV? Everyone plays on their own screen.", "Hold a button to grab, let go to drop. The stick swings your body.", "Swing a teammate across, or throw one.", "The whole team has to reach the top. Fall, and you come back at the last checkpoint."],
       asks: [
         ["Can I play alone?", "Yes, it works for 1 to 6 players."],
@@ -574,6 +575,15 @@ export const FOUND: Partial<Record<GameId, Found>> = {
     like: ["hide", "trip", "dance"],
   },
 };
+
+/** How many can play is the registry's to say ({min}, {max}). */
+export const FOUND = Object.fromEntries(
+  Object.entries(WORDS).map(([id, f]) => {
+    const g = GAME_BY_ID[id as GameId];
+    const said = (lang: Lang) => ({ ...f[lang], about: f[lang].about.replace("{min}", `${g.minPlayers}`).replace("{max}", `${g.maxPlayers}`) });
+    return [id, { ...f, zh: said("zh"), en: said("en") }];
+  }),
+) as typeof WORDS;
 
 /** The pages that aren't a game's: a title and what a result says under it. */
 export const PAGES: Record<string, Record<Lang, { title: string; about: string }>> = {
