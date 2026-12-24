@@ -23,6 +23,7 @@ import { Dumpling, STINK } from './dumpling';
 import { Festive } from './festive';
 import type { FestId } from '../fest';
 import type { PlateId } from './plates';
+import { Prints, type PrintView } from './prints';
 import { drawStop, nextStop, Wayfind } from './wayfind';
 import { moodOf } from './mood';
 import { Foreground } from './fore';
@@ -138,6 +139,12 @@ export class Stage {
   /** 手按下去会抓到哪（3.0）：左手蓝的半圈、右手橙的半圈。 */
   private readonly leadsG = new Graphics();
   private leadDots: { x: number; y: number; a: number }[] = [];
+  /** 看完陪练做的那一遍，他抓过的地方留着手印（12-24，src/host/teacher.ts），每帧给；没有就是空的。 */
+  prints: readonly PrintView[] = [];
+  /** 自己在爬：第一个手印是下一个该抓的。陪练正做着的时候不是。 */
+  printsLead = true;
+  private readonly printsG = new Graphics();
+  private readonly printed = new Prints();
   /** 手机局：画面外面的队友在边上点一个头。 */
   private readonly edgeG = new Graphics();
   private readonly wayfind = new Wayfind();
@@ -217,7 +224,7 @@ export class Stage {
       this.fx.cap = 150;
       this.screenFx.cap = 60;
     }
-    this.world.addChild(this.abyssBody, this.propsG, this.envG, this.droneG, this.shadowsG, this.ropesG, this.mechanicsG, this.trailsG, this.playersC, this.leadsG, this.holdG, this.fx.view, this.abyssTop, this.scrollG);
+    this.world.addChild(this.abyssBody, this.propsG, this.envG, this.droneG, this.shadowsG, this.ropesG, this.mechanicsG, this.printsG, this.trailsG, this.playersC, this.leadsG, this.holdG, this.fx.view, this.abyssTop, this.scrollG);
     this.root.addChild(this.screenFx.view, this.world, this.vignette, this.flash, this.fogG, this.edgeG);
     app.stage.addChild(this.root);
   }
@@ -351,6 +358,7 @@ export class Stage {
     a.rect(-3000, level.deathY - 8, level.w + 6000, 1400 + rise).fill(this.abyssGrad);
     this.abyssBody.y = 0;
     if (edit) return;
+    this.printed.clear(this.printsG);
     // 场地（坐不住、抢金元宝）只有一屏：镜头一开始就看全场，抢元宝每局换场地时不从边上摇过来
     if (level.arena) {
       this.cam.x = level.w / 2;
@@ -1040,6 +1048,7 @@ export class Stage {
     if (sim.level.peppers?.length) drawPeppers(this.mechanicsG, sim, this.reduced);
     if (sim.level.crafts?.length) drawCrafts(this.mechanicsG, sim, this.reduced);
     if (sim.level.claw) drawClaw(this.mechanicsG, sim);
+    this.printed.draw(this.printsG, this.prints, this.printsLead, dt, this.t, this.reduced);
     this.drawTrails(sim);
     this.syncPlayers(sim);
     this.drawLeads(sim, dt);

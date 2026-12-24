@@ -42,8 +42,10 @@ describe('跟到哪儿了', () => {
     for (let i = 0; i < 120; i++) reach.step(at(t, i), -1);
     const far = reach.at;
     expect(far).toBeGreaterThanOrEqual(119);
+    reach.fell();
     for (let i = 0; i < 40; i++) reach.step(at(t, leg.from), -1);
     expect(reach.at).toBe(far);
+    expect(reach.now).toBeLessThan(40);
     const none = new Reach(await tapeOf('house-41'));
     none.step({ x: 0, y: 0 }, 2);
     expect(none.at).toBe(-1);
@@ -70,37 +72,61 @@ describe('跟到哪儿了', () => {
 });
 
 describe('什么时候问', () => {
-  const idle = async (): Promise<{ t: Tape; reach: Reach; stuck: Stuck }> => {
+  const idle = async (): Promise<{ t: Tape; reach: Reach; stuck: Stuck; tick: (dt: number, i?: number) => boolean }> => {
     const t = await tapeOf('table-01');
     const reach = new Reach(t);
-    reach.step(at(t, 0), -1);
-    return { t, reach, stuck: new Stuck(t, reach) };
+    const stuck = new Stuck(t, reach);
+    const tick = (dt: number, i = 0): boolean => {
+      reach.step(at(t, i), -1);
+      return stuck.step(dt);
+    };
+    return { t, reach, stuck, tick };
   };
   test('在一个地方摔了三次就问；往前走了一截就收回去，重新数', async () => {
-    const { t, reach, stuck } = await idle();
-    stuck.step(0.1);
+    const { t, reach, stuck, tick } = await idle();
+    tick(0.1);
     for (let k = 0; k < FALLS - 1; k++) stuck.fell();
-    stuck.step(0.1);
+    tick(0.1);
     expect(stuck.on).toBe(false);
     stuck.fell();
-    stuck.step(0.1);
+    tick(0.1);
     expect(stuck.on).toBe(true);
     let j = 0;
     while (t.road(reach.at, j) < 200) j++;
     for (let i = 0; i <= j; i++) reach.step(at(t, i), -1);
-    expect(stuck.step(0.1)).toBe(true);
+    expect(tick(0.1, j)).toBe(true);
     expect(stuck.on).toBe(false);
     expect(stuck.falls).toBe(0);
   });
   test('十八秒没往前走就问；看完一遍再给他一会儿，键还在', async () => {
-    const { stuck } = await idle();
-    for (let s = 0; s < IDLE_S - 1; s += 0.1) stuck.step(0.1);
+    const { stuck, tick } = await idle();
+    for (let s = 0; s < IDLE_S - 1; s += 0.1) tick(0.1);
     expect(stuck.on).toBe(false);
-    for (let s = 0; s < 20; s += 0.1) stuck.step(0.1);
+    for (let s = 0; s < 20; s += 0.1) tick(0.1);
     expect(stuck.on).toBe(true);
     stuck.watched();
-    stuck.step(0.1);
+    tick(0.1);
     expect(stuck.on).toBe(true);
+  });
+  test('摔回检查点，再走一遍走了二十几秒：在往前走，不算停着没动', async () => {
+    const t = await tapeOf('kitchen-26');
+    const reach = new Reach(t);
+    const stuck = new Stuck(t, reach);
+    const leg = t.legs[4]!;
+    const go = (to: number): void => {
+      for (let i = leg.from; i < to; i++) {
+        reach.step(at(t, i), leg.cp, world(t, i));
+        stuck.step(0.05);
+        expect(stuck.on, `第 ${i} 张`).toBe(false);
+      }
+    };
+    expect(leg.to - leg.from).toBeGreaterThan(30 * 20);
+    go(leg.to - 60);
+    const far = reach.at;
+    reach.fell();
+    stuck.fell();
+    go(leg.to - 60);
+    expect(reach.at).toBe(far);
   });
   test('这一段没有好示范：不问', async () => {
     const t = await tapeOf('house-41');

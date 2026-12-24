@@ -170,6 +170,19 @@ export class Tape {
     return { ax: this.col(4, i) / STICK, ay: this.col(5, i) / STICK, l: (bits & 4) !== 0, r: (bits & 8) !== 0 };
   }
 
+  /** 从第 from 张到第 to 张，他的手一次次抓在哪儿：第几张抓上的，哪只手（0 左 1 右），手心的位置。 */
+  grabs(from: number, to: number): { at: number; hand: 0 | 1; x: number; y: number }[] {
+    const out: { at: number; hand: 0 | 1; x: number; y: number }[] = [];
+    for (let i = from; i <= to; i++) {
+      for (const hand of [0, 1] as const) {
+        const bit = 1 << hand;
+        if (!(this.col(3, i) & bit) || (i > from && this.col(3, i - 1) & bit)) continue;
+        out.push({ at: i, hand, x: (this.x[i] as number) + this.col(11 + hand * 6, i) / FINE, y: (this.y[i] as number) + this.col(12 + hand * 6, i) / FINE });
+      }
+    }
+    return out;
+  }
+
   /** 第 i 张的局面，和手机局里主机发来的快照一个样，交给 RemoteSim（src/net/snap.ts）就能画。 */
   snap(i: number): Snap {
     const s = JSON.parse(JSON.stringify(this.file.snap)) as Snap;
