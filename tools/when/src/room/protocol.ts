@@ -48,6 +48,10 @@ export type Hosted = { state: EventState; id?: string };
 export type VoteBody = { starts: number[] };
 export type Voted = { state: EventState };
 
+/** POST /when/api/e/<code>/come: whether this phone's person comes to one of those that are every week, by how many weeks after the first it is */
+export type ComeBody = { n: number; comes: boolean };
+export type Came = { state: EventState };
+
 /**
  * 算账. GET /when/api/e/<code>/ledger: where the ledger on the ticket is, and what opens it, for the people
  * in it. POST puts one there (site/src/split/tables.ts does, from 两清's page, once something is recorded

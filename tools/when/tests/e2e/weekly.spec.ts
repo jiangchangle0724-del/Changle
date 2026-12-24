@@ -1,6 +1,7 @@
 // 每周都这个时间: a call between places that is every week, by its host's switch. Everyone's ticket says
 // which day of the week, by their own clock, and is for the next one; the calendars repeat it. The
 // phones' clocks are moved on to see the weeks go by; the server's stays where it is, as it can.
+// (People who meet every week are weekly-meet.spec.ts.)
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { addDays, dateLabel, instant, weekday, type Day } from "../../src/engine";
 import { act, become, catchCopies, closePhones, copied, day, fits, on, open, phone, plan, sheet, stateOf, thumbs, WECHAT, type Plan } from "./helpers";
@@ -19,8 +20,8 @@ const days: Day[] = (() => {
 })();
 const SAT = days[3];
 /** Seven to eight in the evening on that Saturday, which is ten to eleven on Sunday morning in China. */
-async function called(request: Parameters<typeof act>[0], places: string[] | null = ["vancouver", "china"]): Promise<Plan> {
-  const p = await plan(request, "跟爸妈聊天", { days, places: places ?? undefined, people: { Steve: on(days, "eve:3"), 妈妈: on(days, "eve:3") }, host: "Steve" });
+async function called(request: Parameters<typeof act>[0], places: string[] = ["vancouver", "china"]): Promise<Plan> {
+  const p = await plan(request, "跟爸妈聊天", { days, places, people: { Steve: on(days, "eve:3"), 妈妈: on(days, "eve:3") }, host: "Steve" });
   await act(request, p, { do: "settle", slot: `${SAT}:eve`, from: 1140, to: 1200 });
   return p;
 }
@@ -137,9 +138,9 @@ test("weeks later: the next date, and nothing of the days it was once chosen fro
   await sheet(steve).getByRole("button", { name: "就定这个时间" }).click();
   await expect(steve.locator(".ticket-side")).toContainText("19–21 点");
   await expect(tag(steve)).toHaveText("每周六·就是今天");
-  // who can: every week has no date
+  // who can: that one's day, as the ticket has it
   await steve.locator(".ticket-who").click();
-  await expect(sheet(steve).locator(".sheet-head")).toContainText("每周六 · 温哥华时间");
+  await expect(sheet(steve).locator(".sheet-head")).toContainText(`周六 19–21 点${dateLabel(addDays(SAT, 21), "zh")} · 温哥华时间`);
   await sheet(steve).locator(".sheet-head .icon-btn").click();
   // another day of the week is a call of its own, with the same people in the same places
   await steve.getByRole("link", { name: "重新约个时间" }).click();
@@ -186,9 +187,26 @@ test("someone who couldn't at first can join in, or leave, weeks on", async ({ b
   await dad.getByRole("button", { name: "我又能来了" }).click();
   await expect(dad.locator(".ticket-who")).toContainText("3 个人都能来");
   await dad.locator(".ticket-who").click();
-  await sheet(dad).locator(".slot-mine").getByRole("button", { name: "没空" }).click();
+  await sheet(dad).locator(".slot-mine").getByRole("button", { name: "不来了" }).click();
   await sheet(dad).locator(".sheet-head .icon-btn").click();
-  await expect(dad.locator(".ticket-who")).toContainText("3 个人里 2 个有空");
+  await expect(dad.locator(".ticket-who")).toContainText("2 个人来");
+});
+
+test("whoever can't make one of the calls taps it, on the day it is there", async ({ browser, request }) => {
+  const p = await called(request);
+  await act(request, p, { do: "weekly", on: true });
+  const mum = await open(browser, p, "妈妈", CHINA);
+  const steve = await open(browser, p, "Steve", HERE);
+  const dates = (from: Day, weekday: string) => [0, 1, 2, 3].map((n) => `${dateLabel(addDays(from, 7 * n), "zh")} ${weekday} 2 人`);
+  await expect(mum.locator(".week")).toHaveText(dates(addDays(SAT, 1), "周日"));
+  await expect(steve.locator(".week")).toHaveText(dates(SAT, "周六"));
+  await mum.locator(".week").first().click();
+  await expect(steve.locator(".ticket-who")).toContainText("妈妈来不了");
+  // and the host leaves one out: it says so by either clock
+  await steve.getByRole("button", { name: "这次不聊" }).click();
+  await expect(num(mum)).toHaveText(date(addDays(SAT, 8)));
+  await expect(mum.locator(".week").first()).toHaveText(`${dateLabel(addDays(SAT, 1), "zh")} 周日 停一次`);
+  await expect(steve.locator(".toast")).toContainText(`${dateLabel(SAT, "zh")}停一次`);
 });
 
 test("a phone that hasn't looked since the first call: its list hears that it is every week", async ({ browser, request }) => {
@@ -223,13 +241,6 @@ test("an iPhone opens the file, and inside WeChat the way out is said beside the
   await expect(wechat.locator(".set-stuck")).toBeVisible();
   await expect(weekly(wechat)).toBeVisible();
   await fits(wechat);
-});
-
-test("people who meet have no such switch: their place and their bill are each time's own", async ({ browser, request }) => {
-  const p = await called(request, null);
-  const steve = await open(browser, p, "Steve", HERE);
-  await expect(tag(steve)).toHaveText("定了");
-  await expect(steve.getByRole("switch")).toHaveCount(0);
 });
 
 for (const [lang, viewport] of [["zh", { width: 320, height: 568 }], ["en", { width: 320, height: 568 }], ["en", { width: 375, height: 553 }], ["zh", { width: 390, height: 664 }]] as const)
