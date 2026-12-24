@@ -39,7 +39,7 @@ for i in $(seq 1 300); do curl -s -o /dev/null http://127.0.0.1:8793/tuan/ && br
 node "$WORK/seed.mjs" http://127.0.0.1:8793 || { tail -20 "$OUT/server.log"; exit 1; }
 node "$WORK/proxy.mjs" 8790 8793 "$OUT/asked.log" &
 wait $BUILD || { grep -E "error:" "$OUT/build.log" | sort -u | head -40; tail -20 "$OUT/build.log"; exit 1; }; stamp "the finger is built"
-TEST_RUNNER_PAGE="http://127.0.0.1:8790/tuan/my" xcodebuild test-without-building "${FINGER[@]}" -destination "platform=iOS Simulator,id=$ID" -parallel-testing-enabled NO -resultBundlePath "$WORK/result.xcresult" > "$OUT/finger.log" 2>&1
+TEST_RUNNER_PAGE="http://127.0.0.1:8790/in" xcodebuild test-without-building "${FINGER[@]}" -destination "platform=iOS Simulator,id=$ID" -parallel-testing-enabled NO -resultBundlePath "$WORK/result.xcresult" > "$OUT/finger.log" 2>&1
 RIGHT=$?; stamp "the finger is done"
 xcrun xcresulttool export attachments --path "$WORK/result.xcresult" --output-path "$OUT/pictures" > /dev/null
 python3 - "$OUT/pictures" <<'PY'

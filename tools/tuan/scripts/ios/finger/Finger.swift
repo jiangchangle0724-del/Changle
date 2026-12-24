@@ -1,15 +1,15 @@
 import XCTest
 
-/// 放到手机桌面 (T116), learned and done by a finger on the simulated iPhone: a merchant signs in, taps 教我 on 今天, and
+/// 放到手机桌面 (T116), learned and done by a finger on the simulated iPhone: a merchant taps 教我 on 今天, and
 /// then does what the sheet says, in the sheet's own words: whatever stands between 「」 is what it looks for and taps
 /// (src/client/ui/InstallSheet.tsx, src/engine/install.ts). So the day Safari moves a button or calls it something else,
-/// this stops where a merchant would. Then the app is opened from its icon, and the bell turned on. Every step gets a
-/// picture; every line with FINGER in it goes into the run's summary. `PAGE` is the back office's address (run.sh).
+/// this stops where a merchant would. Then the app is opened from its icon, signed in to, and the bell turned on. Every
+/// step gets a picture; every line with FINGER in it goes into the run's summary. `PAGE` is where it starts (run.sh).
 final class Finger: XCTestCase {
   let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
   let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
   let webapp = XCUIApplication(bundleIdentifier: "com.apple.webapp")
-  let address = URL(string: ProcessInfo.processInfo.environment["PAGE"] ?? "http://127.0.0.1:8790/tuan/my")!
+  let address = URL(string: ProcessInfo.processInfo.environment["PAGE"] ?? "http://127.0.0.1:8790/in")!
   lazy var app: XCUIApplication = safari
   var page: XCUIElement { app.webViews.firstMatch }
   var n = 0
@@ -69,12 +69,16 @@ final class Finger: XCTestCase {
   func signIn() -> Bool {
     let email = page.textFields.firstMatch
     guard email.waitForExistence(timeout: 90) else { picture("nowhere to sign in"); say("signing in", "nowhere to", false); return false }
-    sleep(2)
-    email.tap(); sleep(3)
-    app.typeText("leader@example.com\n"); sleep(4)
-    if button("登录").waitForExistence(timeout: 10) { button("登录").tap() }
     sleep(4)
-    return true
+    picture("signed out")
+    // (the first keyboard after the phone was started takes a slow Mac more than a minute)
+    for _ in 1...4 { email.tap(); if app.keyboards.firstMatch.waitForExistence(timeout: 60) { break } }
+    guard app.keyboards.firstMatch.exists else { picture("no keyboard"); say("signing in", "no keyboard came", false); return false }
+    sleep(1)
+    email.typeText("leader@example.com"); sleep(1)
+    guard tap("发验证码", "the code asked for") else { return false }
+    sleep(3)
+    return tap("登录", "signed in")
   }
   /// Safari's button for a tap the sheet tells by its place and its look. (iOS 27's page menu is what 26 called its three dots, to Apple.)
   func real(_ words: String) -> [String] {
@@ -91,7 +95,8 @@ final class Finger: XCTestCase {
     safari.open(address); sleep(20)
     // (Safari says something about its own buttons the first time: put away)
     if let shut = find(["xmark.circle.fill"], in: safari) { shut.tap(); sleep(2) }
-    guard signIn(), button("教我").waitForExistence(timeout: 60) else { picture("今天 didn't ask"); return say("今天 asks for the bell", "it doesn't", false) }
+    guard button("教我").waitForExistence(timeout: 90) else { picture("今天 didn't ask"); return say("今天 asks for the bell", "it doesn't", false) }
+    sleep(3)
     picture("今天 asks for the bell")
 
     // from 今天, with Safari's bar as it is; the arrow over the button to begin with
@@ -129,7 +134,7 @@ final class Finger: XCTestCase {
     picture("on the home screen")
     say("its icon", "\(icon.label) \(icon.frame)", true)
 
-    // opened from there: the back office, signed in once more, and the one step left
+    // opened from there: the back office, signed in to once more, and the one step left
     icon.tap(); sleep(12)
     app = webapp
     picture("opened from its icon")
