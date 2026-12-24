@@ -14,7 +14,7 @@
 - 盲仰：看不到自己的角度，凭感觉仰到目标，离得最远的喝。
 - 真杆子（只有单机）：拉一根真杆子，手机放音乐记分。
 
-横杆从 20° 一路降到 90°（手机平躺，再低测不到了；稳住和歪着过到 82° 为止）：到了底谁都过的话，最慢到位的出局；跟着动的杆比跟得松不松，平均离杆最远的出局（全员同差或有手机没报差值就继续下一杆）。过杆有解说喊话（英文，越深越夸张），没过有叹气。
+横杆从 20° 一路降到 90°（手机平躺，再低测不到了；稳住和歪着过到 82° 为止）：到了底谁都过的话，最慢到位的出局；跟着动的杆比跟得松不松，平均离杆最远的出局（全员同差或有手机没报差值就继续下一杆）。过杆有解说喊话（跟页面的语言，越深越夸张），没过有叹气。
 
 腰硬的、老人小孩可以让自己的横杆高两格：开局前点一下小人打开，每一杆都是大家两杆以前的角度（盲仰和真杆子没有）。
 
@@ -30,7 +30,7 @@
 - 电视：`site/src/party/limbo/TvLimbo.tsx`（大屏对话写的；12-21 起整屏就是手机的舞台：所有人并排站在杆后、头上有名字、跟着各自的手机仰，天上一个大字，底下一句这一杆要什么）。
 - 舞台：`Stage.tsx`（`LimboStage`：后面是网页画的天空、太阳、水面和一个巨字 `Backdrop.tsx`，颜色按杆的角度从日落走到极光 `hours.ts`；前面是一张透明画布。手指在空着的那块拖就转镜头，点人就点到人）和 `scene3d/`：`world.ts` 管舞台上发生的一切（谁在哪、横杆、过杆慢动作、撞杆、水花、皇冠、灯光、镜头用哪个），`shots.ts` + `director.ts` 是镜头（永远放平，地平线在屏幕的哪里由 `SKY` 定，比人头略高，所以巨字永远不被挡），`places.ts` 是站位（合影、围观、冠军台），`figure.ts` 是人的骨架和姿势（`leaning(deg, side)`、`barHeight(deg)`、过杆 `planPass`、摔倒），`shapes.ts` 身体、衣服、十种发型，`faces.ts` 八种表情，`looks.ts` 每个人的颜色和发型，`crew.ts` 一次画完所有人，`water.ts` 会倒映的水面，`stands.ts` 立柱和发光横杆，`bits.ts` 彩纸、水珠、天灯，`tags.ts` 名字，`float.ts` 吉祥物，`painter.ts` 没有显卡或者太慢时用普通画布画同一个舞台（同样的人、动作、镜头、倒影），`gl.ts` 决定用哪种、多清楚。
 - 提示音（教练）：`site/src/party/limbo/coach.ts`（`coaching()` 从测到的角度算该说什么，`useCoach()` 在音乐的十六分音符格子上说出来，提示一变就说一句话）
-- 语音：`site/src/party/limbo/voice.ts`（台词表 `LINES`，中英各六句；播放 `public/sounds/limbo/<lang>/<line>.mp3` 的录音，没有文件就不说话；一种语言没录音就放英语的）；解说：`site/src/party/limbo/hype.ts`（台词表 `HYPE_LINES`，五档加一个没过的，`cheerFor(angle)` 按角度挑一档随机喊一句不重复上一句，`groanFor()` 叹气，`preloadHype()` 开局时预加载；文件在 `public/sounds/limbo/hype/<id>.mp3`）。录音都由 `site/scripts/limbo_voices.py` 用 MiniMax 生成（`--hype` 录解说，每档情绪、音量、语速不同），GitHub 上有个手动的 workflow `.github/workflows/limbo-voices.yml` 跑它（输入 `what`：cues / hype / voices（只列出可用的人声），要仓库 secrets `MINIMAX_API_KEY`、`MINIMAX_GROUP_ID`），生成的文件推到 `claude/limbo-voices-<run_id>` 分支，PR 手动开
+- 语音：`site/src/party/limbo/voice.ts`（台词表 `LINES`，中英各九句，「往前走」「别起来」「最后一步」三句是给走过去的；播放 `public/sounds/limbo/<lang>/<line>.mp3` 的录音，没有文件就不说话；一种语言没录音就放英语的）；解说：`site/src/party/limbo/hype.ts`（台词表 `HYPE_LINES`，五档加一个没过的，中英文各写各的，不是翻译；`cheerFor(angle, lang)` 按角度挑一档随机喊一句不重复上一句，`groanFor(lang)` 叹气，`preloadHype(lang)` 开局时预加载；英文在 `public/sounds/limbo/hype/<id>.mp3`，中文在 `hype/zh/`）。录音都由 `site/scripts/limbo_voices.py` 用 MiniMax 生成（只录还没有的；`--hype` 录解说，每档情绪、音量、语速不同；`--names` 重录几句，`--try` 让几个人声各念几句），GitHub 上有个手动的 workflow `.github/workflows/limbo-voices.yml` 跑它（输入 `what`：both / cues / hype / try（试音，在这次运行的 artifact 里）/ voices（只列出可用的人声），要仓库 secrets `MINIMAX_API_KEY`、`MINIMAX_GROUP_ID`；花 Steve 的余额，先问），生成的文件推到 `claude/limbo-voices-<run_id>` 分支（从它跑的那个分支长出来的），合进自己的分支或者手动开 PR
 - 乐队：`site/src/party/limbo/music.ts`（`limboStyle(level)` 把 lib/music 的 calypso 改成这一杆的样子，自己的音序器 `startLimboMusic`、`useLimboMusic`，还有倒数的 riser、降杆的棘轮声、过深杆的欢呼；三个画面都用它，大屏 `TvLimbo.tsx` 只改了那一行）
 - 传感器：`site/src/party/sensors.ts`（共用；歪着过用的 `leanAndSide` 在这里；`smoother()` 是 1€ 滤波，`useTilt(on, true)` 用它，林波舞的四个测量钩子都开着；`eulerOf` 是 `upOf` 的反函数）
 - 联机的画面数据：`site/src/shared/protocol.ts` 里的 `LimboView` 和 `LimboBar`（共用文件，只改这几项）
@@ -50,6 +50,13 @@
 - `site/scripts/party_test.py`（单机和联机）：`limbo` 跑经典、`t_limbo_ease` 和 `t_limbo_ease_online`（横杆高两格：开关、轮到谁横杆在哪、都没过时谁赢、刷新还在、电视上的样子）、`t_limbo_handsfree`（假传感器带朝向：读完翻过来贴胸口自己倒数，翻回去取消，过完自己换人，还贴着上一个人的胸口不算）、`t_limbo_upright`（手机横过来页面自己转回去）、联机三部手机（一部当观众）、盲仰、仰过头和站直校准、最后一个人摔倒；`limbo-variants` 跑稳住、跟着动的杆、歪着过、派对和真杆子，单机联机都有；`limbo-coach` 听提示音；`limbo-band` 听乐队每杆换挡。
 
 ## 定过的事
+
+- **教练和解说都有中文了（2026-12-24，Steve：「能不能给提示音也做中文」）**
+  - 中文页面说中文，英文页面说英文，联机时每部手机按自己的语言，回放视频也是。解说原来是全站都用英文，那条不作数了。
+  - 解说的中文是现场会喊的话，不是把英文翻过来：漂亮、可以啊、干净利落 / 太轻松了、稳得很、太丝滑了 / 厉害了、势不可挡、这都行 / 难以置信、太疯狂了、这也太离谱了 / 封神了、神了神了、这还是人吗；没过是就差一点点，摔了是哎呀完蛋。
+  - 人声是量出来的，这边听不见：教练 `Chinese (Mandarin)_Crisp_Girl`（四个里最亮，盖得过音乐）；解说还是英文那位 `English_PassionateWarrior` 说中文（六个里音最高、最亮，像在喊不像在念；声调和五个中文人声互相之间一样近），模型 `speech-2.8-hd`。26 句都用语音识别（SenseVoice）听写过，一字不差；响度和英文的一样。
+  - 「低一点」识别成「第一点」，在吵的地方人也会听错，所以走过去那句用「别起来」。
+  - 花了 MiniMax 六百来个字符，几分钱美元。
 
 - **横杆高两格，给腰硬的、老人和小孩（2026-12-24，大改版以后第 3 条，Steve 12-23 点头：「继续」）**
   - 不是固定放宽几度，是「他的横杆永远是大家两杆以前的那根」：20° 起步的那杆他是 14°，后面 17、20、30、38……开头差得多（第三杆少 18°），越往后差得越少（60° 那杆是 51°）。每个人都多撑两杆，说得清楚，舞台上也看得见：立柱上真的多两格，轮到他横杆升上去，下一个人再降下来，所以没有人会穿过横杆。头两根 14°、17° 比站直最多算的 10° 深，站着不动过不了。到底以后他的停在离底两格的地方（85°，稳住和歪着过 76°）。
@@ -171,19 +178,19 @@
 
 ## 还剩什么
 
-- 解说的声音要 Steve 听（这边听不了，只量了时长和响度）：线上直接点 `changle.ca/sounds/limbo/hype/godlike.mp3`（还有 nice、good-job、unstoppable、unbelievable、so-crazy、legendary、not-human、oh-no 等 17 个）。嫌不够激情就换人声重录：`gh api -X POST repos/jiangchangle0724-del/Changle/actions/workflows/limbo-voices.yml/dispatches -f ref=main -f 'inputs[what]=hype' -f 'inputs[hype_voice]=<id>'`，等分支 `claude/limbo-voices-<run_id>` 推上来，手动开 PR 合并（脚本会自己调平）。人声列表 2026-12-04 跑过（`what=voices`）：现在用 `English_PassionateWarrior`（「energetic and passionate young adult male warrior voice」）；备选 `English_ManWithDeepVoice`（低沉有威严，像英雄联盟的播报）、`English_magnetic_voiced_man`（广告腔）、`English_Debator`（硬朗）。也可以改 `HYPE_STYLE`（脚本里每档的 emotion / speed）或台词（`hype.ts` 的 `HYPE_LINES`）。
+- 解说和教练的声音要 Steve 听（这边听不了，只量了音高、亮度、响度，再让语音识别听写）：线上直接点 `changle.ca/sounds/limbo/hype/zh/godlike.mp3`（中文）、`hype/godlike.mp3`（英文）。中文解说的六个候选（12-24 试音，发给 Steve 了）：不羁青年、播报男声、电台主持、霸道青年、嘴硬朋友、现在用的这位。要换：改脚本里的 `VOICES`，再 `gh api -X POST repos/jiangchangle0724-del/Changle/actions/workflows/limbo-voices.yml/dispatches -f ref=<自己的分支> -f 'inputs[what]=hype' -f 'inputs[only]=zh' -F 'inputs[again]=true'`，把推上来的 `claude/limbo-voices-<run_id>` 合进来（脚本会自己调平）。人声列表 2026-12-04 跑过（`what=voices`）：现在用 `English_PassionateWarrior`（「energetic and passionate young adult male warrior voice」）；备选 `English_ManWithDeepVoice`（低沉有威严，像英雄联盟的播报）、`English_magnetic_voiced_man`（广告腔）、`English_Debator`（硬朗）。也可以改 `HYPE_STYLE`（脚本里每档的 emotion / speed）或台词（`hype.ts` 的 `HYPE_LINES`）。
 - 林波舞的旧分支删完了（2026-12-19）：Steve 先同意删，又点头让 Codex 删，Codex 用一条 `git push origin --delete` 删了 27 个（12-12 那 26 个加记分支状态的 `claude/limbo-branches-note`），`git ls-remote` 核对过，别的对话的 `claude/tv-limbo-modes`、`codex/ui-c2-limbo`、`codex/ui-c10-limbo` 没动。云端会话自己删不了分支（`git push --delete` 被代理 403，GitHub 接口回 not permitted through this proxy），先问 Steve 再交给 Codex 删，没问之前转给 Codex 会被自动审核拦。这个记录本身的分支 `claude/limbo-branches-gone` 合并后还会留着，下次清理时一起删。以后不想攒分支：仓库 Settings → General 勾 Automatically delete head branches（改 GitHub 设置，要 Steve 自己点）。
 - 过杆和跑回去的动作要 Steve 真机看（这边只在无头浏览器里一帧一帧拍过）：过杆时身体贴着杆的下沿过（留 1.5 厘米），挨着立柱的人收一只手臂，过完绕左边立柱小跑回去；看着怪就调 `figure.ts` 的 `CLEAR`（离杆多远）、`PASS_S`（过杆多快）、`BACK_SPEED`（跑多快）。改完跑 `FULL=1 npx tsx tests/limbo-figure.test.ts`。
 - 两条新规则要 Steve 真机试：仰过头 20° 太严还是太松（`measure.ts` 的 `FALL_DEG`，过线多久算摔 `FALL_MS`），站直校准扣得对不对（站直读数在量角器下面那行）。量角器的红段在小屏上看不看得清。
 - 一排人收着手臂（卡 C2）要 Steve 真机看：中间的人两只手臂贴着身体仰、过杆、坐地、摔倒，两头的人外侧那只张开，看着自不自然。
-- Steve 真机再试：横杆降到 90° 以后的最慢出局（躺平时量角器到不到得了 90：到不了就把手机上沿往下压一点；老是到不了就把 `FLAT_REACH` 调低）；过了的人站在杆前面现在看不看得出前后；解说的声音够不够激情、音量；还有上次的三件（跟着动的杆看得见在动、歪着过时页面不转、教练的英文人声）。要中文教练就再跑一次 workflow，`what=cues`、`only=zh`。
+- Steve 真机再试：横杆降到 90° 以后的最慢出局（躺平时量角器到不到得了 90：到不了就把手机上沿往下压一点；老是到不了就把 `FLAT_REACH` 调低）；过了的人站在杆前面现在看不看得出前后；解说的声音够不够激情、音量；还有上次的三件（跟着动的杆看得见在动、歪着过时页面不转、教练的英文人声）。
 - workflow 自己开不了 PR：仓库设置里 GitHub Actions 不许开 PR（「GitHub Actions is not permitted to create or approve pull requests」）。它把分支推上去就停了，PR 手动开（`gh api repos/…/pulls -f head=claude/limbo-voices-<run_id>`）。要让它自己开，得 Steve 在 GitHub 仓库 Settings → Actions → General 里勾 Allow GitHub Actions to create and approve pull requests（改 GitHub 设置，要他点头）；不改也行。
 - （做了，2026-12-12，见「定过的事」）两条借来的玩法上的主意：A. 站直校准：胸口本来就斜，每个人站直时手机读数可能 5° 到 20° 不等，等于有人起步让了十几度；可以在倒数时记下站直的读数，只扣掉超过 10° 的部分（倒数时弯腰也占不到便宜：弯腰读 0°，扣不了；仰着读得高，只会扣自己）。要动 `useLean`/`usePose`/`useFollow` 的 lean 输入和盲仰，联机时每部手机各自校准就行，不用改协议。B. 仰过头会摔（马里奥派对的林波舞小游戏就这样）：超过横杆 20° 以上算摔倒出局，逼人贴着杆过；要加一个往后摔的姿势（`figure.ts` 现在只有往前撞杆坐地的）和规则里的 fail 原因。
 - 滤波的两个参数（`smoother(1, 0.007)`）和迟滞的 2° 是在电脑上按数定的，要 Steve 真机试：仰到位的那一下有没有拖（有就把 0.007 调大到 0.01）、深仰时量角器还抖不抖（抖就把 1 调小到 0.8）。
 - 大改版要 Steve 真机看（2026-12-21）：①免点开局：读完翻过来贴胸口，3 秒内开始倒数吗？会不会还在看就开始（会就把 `measure.ts` 的 `CHEST_MS` 调大）；②iPhone 上流不流畅、烫不烫（跟不上会自己降清晰度、去倒影、换平面画的那版）；③朋友隔两三米看不看得清巨字和颜色；④第一杆倒数 6.5 秒（联机）够不够把手机放好。
 - 横杆高两格要 Steve 真机看：高两格够不够（不够就把 `limbo.ts` 的 `EASE_NOTCHES` 改成 3：`EASE_FIRST` 要多一个数，`ease.ts` 和各处的「两格」「↑2」跟着改）；头两杆 14°、17° 会不会太容易；结束那句会不会让人不好意思。
 - 回放视频要 Steve 真机看：iPhone 上做一段要多久、烫不烫；「发给朋友」能不能进微信、存进相册；相册和微信里有没有声音。
-- 大改版以后想接着做的（2026-12-22 报给 Steve 了，①已经做了，见「定过的事」）：②中文解说（要花 MiniMax 的余额，先问；教练那六句录好以后把 zh 加进 `voice.ts` 的 `RECORDED`）；③（做了，见「定过的事」）给身体硬的人放宽；④跟着动的杆严一点（现在站在中间不动也能过：杆上下 20°，允许差 12°）；⑤每天一根同样的杆，跟别人比（要服务器，改产品方向，先问）。
+- 大改版以后想接着做的（2026-12-22 报给 Steve 了，①已经做了，见「定过的事」）：②（做了，见「定过的事」）中文的教练和解说；③（做了，见「定过的事」）给身体硬的人放宽；④跟着动的杆严一点（现在站在中间不动也能过：杆上下 20°，允许差 12°）；⑤每天一根同样的杆，跟别人比（要服务器，改产品方向，先问）。
 - 海报要 Steve 真机看：iPhone 上「发给朋友」能不能直接进微信，微信里长按能不能存。
 - `watch_test.py limbo` 盲仰最后一条「正好」偶尔红（2026-12-10 两遍里红了一遍）：假手机摆到目标 30°，电视却写「仰了 29°（少 1°）」，看着像滤波的读数还没走到 30° 就锁了（没往下查）。这次没碰盲仰，重跑就过；要治本就让脚本等读数稳了再不动，或者断言放宽到差 1° 以内。
 - 3D 的测试只在无头浏览器里用软件画过（`limbo3d_check.py`），帧率看不出来；draw call 和三角形数在上面「定过的事」里。
