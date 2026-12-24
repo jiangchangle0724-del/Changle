@@ -1432,6 +1432,30 @@ def t_superlatives_real(browser):
     for g in everyone:
         g.context.close()
 
+    # eight people and a small phone: seven names would push the stamp's buttons off it, so it says who doesn't drink
+    eight = PLAYERS[:4] + [{"id": f"p{i}", "name": n} for i, n in enumerate(["Lily", "Christopher", "Ann", "欧阳小明"], start=4)]
+    pg = phone(browser, "small-real", players=eight, w=320, h=568)
+    pg.goto(BASE + "#/g/superlatives", wait_until="networkidle")
+    pg.wait_for_selector(".aw-front")
+    pg.wait_for_timeout(600)
+    sup_real(pg, ".sheet")
+    sup_btn(pg, "开始颁奖").click()
+    pg.wait_for_selector(".aw-tags")
+    pg.wait_for_timeout(900)
+    point("Mia")
+    sup_btn(pg, "来真的").click()
+    pg.wait_for_selector(".aw-prove")
+    pg.wait_for_timeout(700)
+    sup_btn(pg, "做到了").click()
+    pg.wait_for_selector(".stamp-layer")
+    pg.wait_for_timeout(1300)
+    ok(pg.locator(".stamp-names").inner_text() == "除了 Mia，所有人" and pg.evaluate("() => [...document.querySelectorAll('.stamp-layer .btn')].every((b) => { const r = b.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })"), "real, eight people: everyone but Mia, and the buttons are there to tap")
+    shot(pg, "sup-real-eight")
+    dots = pg.evaluate("() => JSON.parse(localStorage.getItem('changle.game.superlatives')).dots")
+    ok(dots == {p["name"]: 1 for p in eight if p["name"] != "Mia"}, f"real, eight people: and the tally has the seven by name {dots}")
+    errors([pg])
+    pg.context.close()
+
 
 def t_superlatives_small(browser):
     """A small phone and eight people, and one held sideways: everyone is on the stage, whole, nothing to scroll."""

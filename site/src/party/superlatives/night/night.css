@@ -512,6 +512,18 @@
     display: none;
   }
 }
+/* (a phone held sideways: the stamp's buttons share the right third of it) */
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .aw-after {
+    gap: var(--space-2);
+  }
+  .aw-after > .aw-wrap {
+    padding-inline: var(--space-3);
+  }
+  .aw-after > .aw-wrap > svg {
+    display: none;
+  }
+}
 /* in the sheet with the packs: the way to the photograph, under everything that only changes the next award */
 .aw-wrap-row {
   display: grid;
@@ -1675,6 +1687,15 @@ button.aw-star:disabled {
 }
 .aw-prove-offer > b {
   color: var(--aw-lamp);
+}
+/* (the smallest phones: the longest of them in English is four lines) */
+@media (max-width: 340px) {
+  .aw-said > .aw-prove-offer {
+    margin-top: 0;
+    padding: 6px var(--space-3);
+    font-size: var(--text-sm);
+    line-height: 1.35;
+  }
 }
 /* at it: whoever it is, small, and the dare as large as there is room for */
 .aw-prove {

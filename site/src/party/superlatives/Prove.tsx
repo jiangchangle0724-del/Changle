@@ -9,7 +9,7 @@ import { Doll } from "./night/Cast";
 import { boxIn } from "./night/place";
 import { useRoom } from "./night/room";
 import type { WinnerHandle, WinnerStar } from "./night/Winner";
-import { Called } from "./night/Words";
+import { Called, Words } from "./night/Words";
 import "./night/night.css";
 
 /*
@@ -27,14 +27,16 @@ export function proveWords(zh: boolean, custom: boolean, you = true) {
   };
 }
 
-/** The dare in this language; "10 秒" is never cut in two by the end of a line. */
-const told = (dare: Prove, zh: boolean) => (zh ? dare.zh : dare.en).replace(/(\d+) (?=秒|seconds?)/g, "$1\u00a0");
+/** The dare in this language, breaking between words; "10 seconds" stays on one line. */
+function Told({ dare, zh }: { dare: Prove; zh: boolean }) {
+  return <Words>{zh ? dare.zh : dare.en.replace(/(\d+) (?=seconds?)/g, "$1\u00a0")}</Words>;
+}
 
 /** Under the ribbon, before they have said: what it would take. */
 export function Offer({ dare, zh }: { dare: Prove; zh: boolean }) {
   return (
     <p className="aw-prove-offer">
-      <b>{zh ? "来真的？" : "For real?"}</b> {told(dare, zh)}
+      <b>{zh ? "来真的？" : "For real?"}</b> <Told dare={dare} zh={zh} />
     </p>
   );
 }
@@ -111,7 +113,9 @@ export function ProveScene({ stars, names, dare, zh, handle, still, children }: 
         </p>
         <div className="aw-prove-card">
           <span className="aw-prove-tag">{zh ? "来真的" : "For real"}</span>
-          <p className="aw-prove-do">{told(dare, zh)}</p>
+          <p className="aw-prove-do">
+            <Told dare={dare} zh={zh} />
+          </p>
           {dare.other && <p className="aw-prove-no">{zh ? "TA 不想，就往左换一个人；都不想，也算你做到了。" : "If they'd rather not, ask the next person on the left. If nobody wants to, it still counts."}</p>}
           {seconds !== null && <Clock key={dare.zh} seconds={seconds} zh={zh} />}
         </div>
