@@ -66,10 +66,10 @@ export default async (h) => {
   await h.shot("1-table");
   h.say("at rest:", await h.fps(), "fps");
 
-  // a finger throws it: takes hold of it above the middle, and pulls to the right
+  // a finger throws it: takes hold of it at the upper left, and is across to the right in a tenth of a second
   const cut = h.film("film");
   await h.wait(1200);
-  await h.drag(".td-table", [[32, 8], [66, 18], [99, 30], [130, 42]], 90, [0, -0.3]);
+  await h.drag(".td-table", [[58, 7], [115, 15], [172, 22], [230, 30]], 100, [-0.28, -0.3]);
   h.say("spinning:", await h.fps(1200), "fps, drawn", await h.js(`(() => { const c = document.querySelector(".td-glass canvas"); return c ? c.width + " dots wide" : "as a picture"; })()`));
   const loud = await h.loud(3500);
   h.check(loud > 0.002, `thrown by a finger, and it can be heard (${loud})`);
