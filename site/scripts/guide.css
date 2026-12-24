@@ -7,6 +7,10 @@
   color: var(--color-text);
   font: 400 var(--text-md) / var(--leading) var(--font-text);
 }
+/* (a page that goes to the very edge of the screen: 哪个更划算) */
+.guide[data-of="price"] {
+  padding-inline: var(--gutter);
+}
 .guide[hidden],
 /* (the reader has switched to the other language) */
 :root:lang(zh) .guide:lang(en),

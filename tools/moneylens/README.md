@@ -443,7 +443,8 @@ Limits, known and left for now:
 
 Each of these shows in the preview or refuses the file. `tests/statement-layouts.test.ts` sets one
 invented month out in 14 ways chequing exports and 11 ways card exports are publicly known to be laid
-out, and reads each: a new way of laying a file out belongs there. Checking against real exports is
+out, and reads each, also as another program would save it (other line ends, letters, quotes, signs, a
+sum under the lines): a new way of laying a file out belongs there. Checking against real exports is
 Phase 2, with the operator's own statements, through the fixture tool (IMP-9). The first one came on
 25 November 2026, a card's, and was read the wrong way round: with no balances in the file, the
 reader takes a card's signs from its payments (a payment is money in), and it looked for the word
@@ -556,6 +557,13 @@ Most people's "bank statement" is a PDF. A PDF has no columns, only text at plac
   has those lines counted as not read.
 - A line that starts like a transaction and could not be read is counted (`unread`,
   `lines-left-out`), never dropped silently.
+- What only stands beside the table is none of it: a mark or a code in the margin, a panel to its
+  right, the foot of the page. Text that does not read the way most of its page does (a code up the
+  margin, a stamp across) is left out as the text is taken from the file (`src/web/pdf.ts`), and a page
+  set on its side is turned upright. Before that, a code in the margin beside a line, or a stamp over
+  two, lost them.
+- How the file sets the words makes no difference: letter by letter, in pieces, in any order, or
+  twice a hair apart for what is bold; nor which dash, space or joined letter it prints.
 
 What comes back is a `ReadResult` like any other reader's, and goes through the same check:
 opening balance plus lines against closing balance (ACC-2). That check matters more here than for
@@ -568,8 +576,8 @@ with two dates, a description, and one column of amounts. `tests/pdfsamples.ts` 
 statement in that layout, through PDF.js in the tests and through the built page in
 `scripts/check-page.ts`. `tests/pdflayouts.ts` (23 December 2026) sets one invented month out in six
 more ways bank statements and three more ways card statements are publicly known to be laid out;
-`tests/pdf-layouts.test.ts` reads each, and 300 random months broken over pages anywhere. A new
-layout belongs there. Known limits, left for when a real statement shows them:
+`tests/pdf-layouts.test.ts` reads each, the same page set and surrounded in every way above, and 300
+random months broken over pages anywhere. A new layout belongs there. Known limits, left for when a real statement shows them:
 
 - A statement in French, or one with dates in numbers only, is read by the same rules and has not
   met a real one yet.

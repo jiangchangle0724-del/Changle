@@ -54,7 +54,8 @@ function terms(line: Pick<Txn, "description" | "memo">) {
   return { place: name.join(" "), tokens };
 }
 
-// ("PAY" is the bank's own word for it where a line of money in begins or ends with it, and is no wallet's name)
+// ("PAY" is the bank's own word for it where a line of money in begins or ends with it, or the part that says how it
+// came does; and is no wallet's name)
 const PAY = /^(?:PAY|PAIE)(?: |$)|(?:^|(?<!APPLE|GOOGLE|SAMSUNG|SHOP|AMAZON|BILL) )PAY$/, WITHDRAWN = /(?:^| )(?:WITHDRAWAL|RETRAIT|W D)(?: |$)/;
 /**
  * A guess from a word in the wording (`guessFor`), and where none says anything, from the bank's own words for the
@@ -63,8 +64,8 @@ const PAY = /^(?:PAY|PAIE)(?: |$)|(?:^|(?<!APPLE|GOOGLE|SAMSUNG|SHOP|AMAZON|BILL
 function hintOf(line: Txn, book: Book): { category: string; by: string } | null {
   const hint = guessFor(line, book), has = (id: string): boolean => book.categories.some((c) => c.id === id);
   if (hint) return hint;
-  if (line.amount > 0) return PAY.test(fold(line.description)) && has("pay") ? { category: "pay", by: "PAY" } : null;
   const { how, itself } = said(line.description);
+  if (line.amount > 0) return [line.description, how].some((words) => PAY.test(fold(words))) && has("pay") ? { category: "pay", by: "PAY" } : null;
   return itself && WITHDRAWN.test(fold(how)) && has("other") ? { category: "other", by: howName(how) } : null;
 }
 

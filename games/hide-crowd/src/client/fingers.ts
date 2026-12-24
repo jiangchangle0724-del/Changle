@@ -10,11 +10,11 @@
 //
 // A finger belongs to what it landed on, but it's followed from here: a thumb that never left the glass
 // while the controls went away and came back (a hiccup of the line, the next stage) goes on walking.
+//
+// Where a finger is, is said in the round's picture, which may lie on its side in the page (turned.ts).
+import { boxOf, inPicture, type At } from "./turned";
 
-export interface At {
-  x: number;
-  y: number;
-}
+export type { At };
 
 /** What follows one finger at a time: a stick. */
 export interface Hold {
@@ -65,7 +65,7 @@ function heard(event: Event): void {
   if (type !== "touchstart" && type !== "touchmove") return;
   for (const touch of Array.from(changedTouches)) {
     const id = touch.identifier;
-    const at = { x: touch.clientX, y: touch.clientY };
+    const at = inPicture(touch.clientX, touch.clientY);
     if (type === "touchstart") {
       glass.set(id, { ...at, from: at, target: touch.target, held: false });
       // (its events go to what it landed on even once that's off the page, where nothing else hears them)
@@ -110,17 +110,17 @@ export function holdOn(el: HTMLElement, hold: Hold): { drop: () => void; stop: (
     } catch {
       // (a pointer the browser has already let go of: it still answers while it's over the stick)
     }
-    const at = { x: event.clientX, y: event.clientY };
+    const at = inPicture(event.clientX, event.clientY);
     hold.down(at, at, false);
   };
-  const move = (event: PointerEvent) => follower.id === `p${event.pointerId}` && hold.move({ x: event.clientX, y: event.clientY });
+  const move = (event: PointerEvent) => follower.id === `p${event.pointerId}` && hold.move(inPicture(event.clientX, event.clientY));
   const up = (event: PointerEvent) => follower.id === `p${event.pointerId}` && lift(follower.id);
   el.addEventListener("pointerdown", down);
   el.addEventListener("pointermove", move);
   el.addEventListener("lostpointercapture", up);
   for (const name of ["pointerup", "pointercancel"] as const) window.addEventListener(name, up, true);
   followers.add(follower);
-  const box = el.getBoundingClientRect();
+  const box = boxOf(el);
   for (const [id, finger] of glass) {
     const { x, y } = finger.from;
     const there = x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;

@@ -3,9 +3,11 @@ import { COLLECTIONS } from "../src/games/collections";
 import { GAMES } from "../src/games/registry";
 import type { Lang } from "../src/i18n";
 import { inTongues, parse, pathOf } from "../src/router";
-import { TOOLS } from "../src/tools/ids";
+import { TOOLS, type ToolId } from "../src/tools/ids";
+import { CITY_BY_ID, offsetMin } from "../src/tools/tz";
+import { MASS } from "../src/tools/units";
 import { FOUND, PAGES } from "../scripts/found";
-import { collectionGuide, gameGuide, homeGuide } from "../scripts/guide";
+import { collectionGuide, gameGuide, homeGuide, toolGuide } from "../scripts/guide";
 
 let failed = 0;
 function ok(cond: unknown, msg: string) {
@@ -63,6 +65,19 @@ for (const lang of LANGS) {
   const home = homeGuide(lang);
   for (const g of games) ok(home.includes(`href="/${lang}/g/${g.slug}"`), `the home page (${lang}) leads to ${g.id}`);
 }
+
+// the sums on the tools' pages, against the tools' own
+const near = (a: number, b: number, by = 0.0006) => Math.abs(a - b) < by;
+const size = (id: string) => MASS.find((u) => u.id === id)!.size;
+const [lb, jin, hundred] = [size("lb"), size("jin"), size("100g")];
+const kg = size("kg");
+ok(near(lb / kg, 0.4536) && near(lb / jin, 0.907) && near(kg / lb, 2.205) && near(jin / lb, 1.102) && near(lb / hundred, 4.536), "a pound, a kilogram, a jin and 100 grams");
+ok(near((4.99 * kg) / lb, 11.0, 0.005) && near((1.29 * lb) / hundred, 5.85, 0.005), "$4.99 a pound is $11.00 a kilogram, $1.29 per 100 g is $5.85 a pound");
+const apart = (a: string, b: string, at: number) => (offsetMin(CITY_BY_ID[b].tz, at) - offsetMin(CITY_BY_ID[a].tz, at)) / 60;
+const [january, july] = [Date.UTC(2027, 0, 15, 20), Date.UTC(2027, 6, 15, 20)];
+ok(apart("vancouver", "china", january) === 15 && apart("vancouver", "china", july) === 15, "Vancouver and Beijing are 15 hours apart all year");
+ok(apart("vancouver", "toronto", january) === 2 && apart("vancouver", "toronto", july) === 3, "Vancouver and Toronto: 2 hours in winter, 3 in summer");
+for (const id of Object.keys(TOOLS) as ToolId[]) for (const lang of LANGS) ok(toolGuide(id, lang).includes(`data-of="${id}"`), `${id} (${lang}): what people ask of it`);
 
 if (failed) {
   console.log(`\n${failed} failure(s)`);

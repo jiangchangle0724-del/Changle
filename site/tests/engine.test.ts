@@ -67,6 +67,7 @@ import { deckFor, TITLES as SUPER_TITLES, yearTurns } from "../src/data/superlat
 import { lastTitles } from "../src/party/superlatives/last";
 import { cupNow, RANKS as ROGUE_RANKS, ROGUE_MS, RULES as ROGUE_RULES, ruleWords, VARIANTS as ROGUE_VARIANTS, type Rank } from "../src/data/rogue13";
 import { DARES, limitsOf, promptText, saysNo, SECRETS, TRUTHS } from "../src/data/truthDare";
+import { cardAt, FESTIVE } from "../src/data/truthFestive";
 import { FLIP_MS, SLIP_MAX } from "../src/shared/engine/games/truth";
 import { fairSeats } from "../src/shared/truthFair";
 import { KING_TOSS_MS } from "../src/shared/engine/games/king";
@@ -749,7 +750,7 @@ test("truth: each heat deals only its own cards", () => {
     ok(count(list, 1) >= least && count(list, 2) >= least && count(list, 3) >= hottest, `${name}: ${count(list, 1)} mild, ${count(list, 2)} spicy, ${count(list, 3)} extreme`);
   }
   // 特辣: whoever gets touched is named (by seat, or the table picks), can say no, and nobody outside the table is pulled in
-  for (const p of DARES.filter((d) => d.heat === 3)) {
+  for (const p of [...DARES, ...FESTIVE.dare].filter((d) => d.heat === 3)) {
     if (/亲|抱|摸|喂|吻|膝盖|脖子|耳朵|心口|背起|签/.test(p.zh.replace(/亲爱的|飞吻|最想亲的人/g, ""))) {
       ok(limitsOf(p.zh, "dare").includes("touch"), `an extreme dare that touches is kept from a no-touching player (${p.zh})`);
       ok(/左边|对面|旁边|在座|大家悄悄/.test(p.zh), `an extreme dare that touches says who (${p.zh})`);
@@ -757,13 +758,59 @@ test("truth: each heat deals only its own cards", () => {
     }
     ok(!/前任|通讯录|朋友圈|发给|打电话|视频/.test(p.zh), `no extreme dare reaches anyone outside the table (${p.zh})`);
   }
-  ok(![...TRUTHS, ...DARES, ...SECRETS].some((p) => /几岁|多大|how old/i.test(p.zh + p.en)), "no card asks anyone's age");
+  ok(![...TRUTHS, ...DARES, ...SECRETS, ...Object.values(FESTIVE).flat()].some((p) => /几岁|多大|how old/i.test(p.zh + p.en)), "no card asks anyone's age");
   // a willing partner can always back out without paying for it: only the one who drew the card is penalized
-  ok(!DARES.some((p) => p.heat === 3 && /谁先.{0,6}谁认罚|输的人认罚/.test(p.zh)), "no extreme dare penalizes the partner");
+  ok(![...DARES, ...FESTIVE.dare].some((p) => p.heat === 3 && /谁先.{0,6}谁认罚|输的人认罚/.test(p.zh)), "no extreme dare penalizes the partner");
   // a whisper is answered with someone at the table, and no truth asks the same thing
-  ok(SECRETS.every((p) => /谁/.test(p.zh) && /\b(who|whose)\b/i.test(p.en)), "every whisper asks who");
-  ok(!SECRETS.some((p) => /喝|酒|干杯/.test(p.zh)), "no whisper mentions drinking");
-  ok(!SECRETS.some((p) => TRUTHS.some((q) => q.zh === p.zh)), "no whisper is also a truth");
+  const whispers = [...SECRETS, ...FESTIVE.secret];
+  ok(whispers.every((p) => /谁/.test(p.zh) && /\b(who|whose)\b/i.test(p.en)), `every whisper asks who (${whispers.filter((p) => !/谁/.test(p.zh) || !/\b(who|whose)\b/i.test(p.en)).map((p) => p.en)})`);
+  ok(!whispers.some((p) => /喝|酒|干杯/.test(p.zh)), "no whisper mentions drinking");
+  ok(!whispers.some((p) => [...TRUTHS, ...FESTIVE.truth].some((q) => q.zh === p.zh)), "no whisper is also a truth");
+  ({ seed, clock } = was);
+});
+
+test("truth: on Christmas its own cards are dealt too, and not a day longer", () => {
+  type TV = Extract<GameView, { id: "truth" }>;
+  const was = { seed, clock };
+  clock = Date.parse("2026-12-24T20:00:00-07:00");
+  const t = setup(3);
+  t.act("p0", { a: "start", game: "truth" });
+  t.g("p0", "seats", { order: ["p0", "p1", "p2"] });
+  let up = 0;
+  /** the next round's card, on the phone of whoever it's for (and what the others' phones know of it) */
+  const round = (kind: "truth" | "dare" | "secret") => {
+    const to = (up + 1) % 3;
+    t.act(`p${up}`, { a: "spin", scope: "truth", index: to, delta: 720 + ((to - up + 3) % 3) * 120, duration: 1 });
+    clock += 1200;
+    t.g(`p${to}`, "pick", { kind });
+    const seen = t.view<TV>(`p${to}`);
+    const others = t.view<TV>(`p${(to + 1) % 3}`);
+    if (kind === "secret") {
+      t.g(`p${to}`, "name", { who: `p${(to + 1) % 3}` });
+      clock += FLIP_MS + 50;
+      t.eng.tick?.();
+    }
+    t.g(`p${to}`, "done");
+    up = to;
+    return { seen, others };
+  };
+  const got = Array.from({ length: 9 }, () => round("truth").seen);
+  ok(got.map((v) => (v.season === "xmas" ? "x" : v.season ? "?" : ".")).join("") === "x..x..x..", `one truth in three is a Christmas one (${got.map((v) => v.season ?? "-").join()})`);
+  ok(got.every((v) => !!v.prompt && FESTIVE.truth.some((c) => c.zh === v.prompt!.zh) === (v.season === "xmas")), "and says so exactly when it is");
+  ok(round("dare").seen.season === "xmas", "the first dare too");
+  const { seen, others } = round("secret");
+  ok(seen.season === "xmas" && !!seen.prompt && others.season === undefined && others.prompt === null, "a whisper of tonight's is nobody else's business");
+  // the night goes on past the feast with the decks it has
+  clock = Date.parse("2026-12-27T00:30:00-07:00");
+  const left = (t.eng.d.game!.s as { decks: Record<string, number[]> }).decks.truth1.filter((i) => cardAt("truth", i)!.season).length;
+  const after = Array.from({ length: 6 }, () => round("truth").seen);
+  ok(left > 0 && after.every((v) => v.season === undefined && !!v.prompt), `${left} Christmas cards still in the deck, none of them dealt on the 27th`);
+  // ...and whatever is shuffled now is the new night's
+  t.g("p0", "heat", { heat: 2 });
+  ok(round("truth").seen.season === "nye", "a deck shuffled now has New Year's in it");
+  clock = Date.parse("2026-11-15T20:00:00-07:00");
+  t.g("p0", "heat", { heat: 3 });
+  ok(Array.from({ length: 4 }, () => round("truth").seen).every((v) => v.season === undefined), "an ordinary night has none");
   ({ seed, clock } = was);
 });
 
@@ -10327,10 +10374,10 @@ test("custom penalty: no card, command or note tells anyone to drink", () => {
   }
   for (const c of KING_COMMANDS) ok(!drinks(commandText(c, true)), `king command without drinking (${commandText(c, true).zh})`);
   for (const sl of DEFAULT_SLICES) ok(!drinks(sliceLabel(sl, true)), `wheel slice ${sl.id} without drinking (${sliceLabel(sl, true).zh})`);
-  for (const d of DARES) if (d.custom) ok(!drinks(promptText(d, true)), `dare without drinking (${promptText(d, true).zh})`);
+  for (const d of [...DARES, ...FESTIVE.dare]) if (d.custom) ok(!drinks(promptText(d, true)), `dare without drinking (${promptText(d, true).zh})`);
   // the wheel of fate deals the mild cards as they are, so a drinking card is spicy and has a dry version
   // (told by its Chinese: "turned down" or "get down on one knee" isn't a drink)
-  for (const p of [...TRUTHS, ...DARES]) {
+  for (const p of [...TRUTHS, ...DARES, ...FESTIVE.truth, ...FESTIVE.dare]) {
     if (/喝(?!醉)|酒|干杯/.test(p.zh)) ok(p.heat >= 2 && !!p.custom && !drinks(promptText(p, true)), `a drinking card is spicy and has a dry version (${p.zh})`);
   }
 

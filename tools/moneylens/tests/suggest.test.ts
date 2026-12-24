@@ -55,11 +55,11 @@ test("a hint alone, then personal evidence, a correction and undo all affect the
 test("the bank's own words say what money in is, and what cash from a machine goes on, where no other word does", async () => {
   const { store } = await example();
   const guess = (description: string, amount: number, memo?: string) => suggest(line(description, { amount, ...(memo ? { memo } : {}) }), store).map((g) => [g.category, g.by, g.confidence]);
-  for (const description of ["PAY CLOUDPEBBLE LTD", "CLOUDPEBBLE LTD PAY", "PAY", "PAIE CLOUDPEBBLE LTEE"]) assert.deepEqual(guess(description, 245000), [["pay", "PAY", "maybe"]], description);
+  for (const description of ["PAY CLOUDPEBBLE LTD", "CLOUDPEBBLE LTD PAY", "PAY", "PAIE CLOUDPEBBLE LTEE", "ELECTRONIC FUNDS TRANSFER PAY CLOUDPEBBLE LTD", "Direct Deposit, CLOUDPEBBLE LTD PAY/PAY"]) assert.deepEqual(guess(description, 245000), [["pay", "PAY", "maybe"]], description);
   assert.deepEqual(guess("PAY", 245000, "CLOUDPEBBLE LTD"), [["pay", "PAY", "maybe"]]);
   // money out that way is a bill or a parking lot, and a wallet of that name is how something was paid back
   for (const description of ["PAY CLOUDPEBBLE LTD", "CLOUDPEBBLE LTD PAY"]) assert.deepEqual(guess(description, -245000), [], description);
-  for (const description of ["CLOUDPEBBLE APPLE PAY", "CLOUDPEBBLE LTD", "PAYLESS CLOUDPEBBLE"]) assert.deepEqual(guess(description, 2450), [], description);
+  for (const description of ["INTERNET BILL PAY 000000123457 CLOUDPEBBLE LTD", "CLOUDPEBBLE APPLE PAY", "CLOUDPEBBLE LTD", "PAYLESS CLOUDPEBBLE"]) assert.deepEqual(guess(description, 2450), [], description);
   for (const [description, by] of [["ATM WITHDRAWAL", "ATM WITHDRAWAL"], ["ATM withdrawal - 4821", "ATM withdrawal"], ["ATM W/D 004821", "ATM W/D"], ["RETRAIT AU GUICHET 004821", "RETRAIT AU GUICHET"]] as const) assert.deepEqual(guess(description, -6000), [["other", by, "maybe"]], description);
   for (const description of ["ATM DEPOSIT", "WITHDRAWAL SLIP CLOUDPEBBLE"]) assert.deepEqual(guess(description, -6000), [], description);
   // a category the person has hidden is not offered
