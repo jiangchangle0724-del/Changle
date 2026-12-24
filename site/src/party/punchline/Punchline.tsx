@@ -1,7 +1,7 @@
 import { Check } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { PUNCH_FINAL, PUNCH_NAMED, PUNCH_PROMPTS, PUNCH_SAFETY, seasonPack, withName } from "../../data/punchline";
+import { PUNCH_FINAL, PUNCH_NAMED, PUNCH_PROMPTS, PUNCH_SAFETY, glossesOf, seasonPack, stockGloss, withName } from "../../data/punchline";
 import { GameShell, usePenalty } from "../../games/GameShell";
 import { GameToy } from "../../games/GameToy";
 import { Resume, useKeepProgress } from "../../games/Resume";
@@ -21,6 +21,7 @@ import { usePenaltyText, useStore, type Player } from "../../store";
 import { NameFace } from "../common";
 import { useWakeLock } from "../sensors";
 import { prop } from "../../ui/props";
+import { mayGloss, useGloss } from "./gloss";
 import { HowForm, saysHow } from "./HowForm";
 import { Keepsake } from "./Keepsake";
 import { Chat, Curtain, useIdeas, type Draft } from "./parts";
@@ -73,6 +74,8 @@ type Kept = {
   writers: string[];
   written: Record<string, number>;
   say?: boolean;
+  /** what the answers say in the other language, by their words */
+  glosses?: Record<string, string>;
 };
 
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);
@@ -95,7 +98,7 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const { players, lang, sound } = useStore();
   const zh = lang === "zh";
   const phone = useRef(readKept());
-  const [choices, setChoices] = useState<Choices>(() => ({ say: phone.current.say, packs: phone.current.packs, named: phone.current.named, voice: phone.current.voice, rounds: phone.current.rounds }));
+  const [choices, setChoices] = useState<Choices>(() => ({ say: phone.current.say, packs: phone.current.packs, named: phone.current.named, voice: phone.current.voice, rounds: phone.current.rounds, gloss: phone.current.gloss }));
   const choose = (c: Partial<Choices>) => {
     const next = { ...choices, ...c };
     setChoices(next);
@@ -130,6 +133,7 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const about = useRef<string[]>(saved?.about ?? []);
   const [pending, setPending] = useState<Pending | null>(saved?.pending ?? null);
   const [advancing, setAdvancing] = useState(saved?.advancing ?? false);
+  const [glosses, setGlosses] = useState<Record<string, string>>(saved?.glosses ?? {});
   const penalty = usePenalty();
   const custom = usePenaltyText().isCustom;
   const final = round >= rounds;
@@ -270,6 +274,16 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     );
   };
 
+  // (a round's from the moment it is all written, while the phone is put in the middle: what is up next goes first)
+  const glossing = mayGloss() && choices.gloss && !say;
+  const typed = phase.k === "ready" ? matches : phase.k === "show" ? matches.slice(phase.m) : [];
+  useGloss(
+    glossing,
+    typed.flatMap((m) => m.answers.flatMap((text) => (glosses[text] ? [] : [{ text, ask: m.prompt }]))),
+    players.map((p) => p.name),
+    useCallback((got: Record<string, string>) => setGlosses((g) => ({ ...g, ...got })), []),
+  );
+
   // the answers go up one by one; then the vote opens by itself
   const showKey = phase.k === "show" && phase.step === "present" ? phase.at : 0;
   useEffect(() => {
@@ -406,9 +420,10 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       last: null as string[] | null,
     };
     if (phase.k === "scores") return { ...base, phase: "scores", phaseAt: phase.at };
-    if (phase.k === "end") return { ...base, phase: "end", phaseAt: phase.at, winners: phase.winners, last: phase.last, best: bestLines(log), titles: titlesOf(log, ids, base.scores) };
+    if (phase.k === "end") return { ...base, phase: "end", phaseAt: phase.at, winners: phase.winners, last: phase.last, best: bestLines(log).map((l) => ({ ...l, gloss: glossing ? (glosses[l.text] ?? stockGloss(l.text)) : undefined })), titles: titlesOf(log, ids, base.scores) };
     const m = matches[phase.m];
     const shown = phase.step === "result";
+    const lines = glossing ? glossesOf(m.answers, glosses) : [];
     // (开口说: it's their name that is up there, or the line the die gave them)
     const out = phase.turn !== undefined;
     return {
@@ -424,6 +439,7 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
         prompt: m.prompt,
         answers: m.order.map((ai) => ({
           text: m.answers[ai] || (out ? (name[m.authors[ai]] ?? "") : ""),
+          gloss: lines[ai],
           by: shown || out ? m.authors[ai] : null,
           votes: shown ? m.counts[ai] : null,
           voters: null,
@@ -441,7 +457,7 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
         ...(out ? { turn: phase.step === "present" ? phase.turn : m.order.length } : {}),
       },
     };
-  }, [phase, matches, round, rounds, final, scores, before, writers, audience, log, name]);
+  }, [phase, matches, round, rounds, final, scores, before, writers, audience, log, name, glossing, glosses]);
 
   const writer = phase.k === "pass" || phase.k === "write" ? order[phase.i] : null;
   const counted = tally.reduce((a, b) => a + b, 0);
@@ -499,12 +515,12 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   // show clocks restart from the beginning of their step, with the answers and votes intact.
   const keptPhase: Phase = phase.k === "write" ? { k: "pass", i: phase.i } : "at" in phase ? { ...phase, at: 0 } : phase;
   useKeepProgress<Kept>(
-    { round, rounds, order, matches, phase: keptPhase, scores, before, tally, drafts, ideas: ideas.keep(), about: about.current, log, pending, advancing, writers: writers.map((p) => p.id), written, say },
+    { round, rounds, order, matches, phase: keptPhase, scores, before, tally, drafts, ideas: ideas.keep(), about: about.current, log, pending, advancing, writers: writers.map((p) => p.id), written, say, glosses },
     phase.k !== "setup" && phase.k !== "end",
   );
 
   const off = phase.k === "pass" || phase.k === "write" || phase.k === "ready";
-  const how = { say: choices.say, packs: choices.packs, named: choices.named, rounds: wanted };
+  const how = { say: choices.say, packs: choices.packs, named: choices.named, rounds: wanted, gloss: choices.gloss };
   return (
     <GameShell
       title={GAME_BY_ID.punchline.name}

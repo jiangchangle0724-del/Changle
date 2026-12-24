@@ -27,7 +27,8 @@ function whose(v: DjView, zh: boolean, me: string, nameOf: (pid: string) => stri
 /** 上一曲, 暂停 or 播放, 切歌 (Steve on Nov 12: "手机上点完歌后可以直接在玩家手机上一键播放，切歌，暂停，上一曲"): what each can do now. */
 function useKeys(v: DjView, g: G) {
   const d = v.deck;
-  const live = v.phase !== "wait" && v.phase !== "end";
+  // (no screen to play it, its page opened again: nothing to press till 接着放 is, there)
+  const live = v.phase !== "wait" && v.phase !== "end" && !d.still;
   const cur = d.song && d.heard.at(-1)?.id === d.song.id;
   const moving = !!d.drop && !d.drop.quiet;
   const press = (x: "play" | "pause" | "next" | "prev") => {
@@ -80,7 +81,7 @@ export function Dock({ v, me, g, zh, nameOf, tab, go, count, open }: { v: DjView
             <span key={n.title} className="djr-now-t">
               {n.title}
             </span>
-            <span className="djr-now-a">{v.deck.paused ? (zh ? "暂停了" : "Paused") : n.kind === "coming" ? (zh ? "马上开始" : "Coming on") : whose(v, zh, me, nameOf)}</span>
+            <span className="djr-now-a">{v.deck.still ? (zh ? "等电视接着放" : "Waiting for the TV") : v.deck.paused ? (zh ? "暂停了" : "Paused") : n.kind === "coming" ? (zh ? "马上开始" : "Coming on") : whose(v, zh, me, nameOf)}</span>
           </span>
         </button>
         <span className="djr-keys">

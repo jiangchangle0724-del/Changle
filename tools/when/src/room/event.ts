@@ -11,6 +11,7 @@ import { cleanInvited, everyoneIn, INVITED_MAX } from "../engine/invited";
 import { cleanTimes, isWhole, MIN_SPAN } from "../engine/minutes";
 import { everyonesTime, leadingTime, type Tally } from "../engine/rank";
 import { cleanAnswers, cleanDays, parseSlot, partRange, slotsOf } from "../engine/slots";
+import { cleanSpot, type Spot } from "../engine/spot";
 import { cleanText } from "../engine/text";
 import { cleanStarts, startFits, startWindow } from "../engine/start";
 import type { Day, EventState, Grain, Here, OnTicket, Person, SlotKey } from "../engine/types";
@@ -35,7 +36,7 @@ export const MAX_HOSTS = 8;
 const LEDGER_ID = /^[A-Za-z0-9_-]{6,64}$/;
 const LEDGER_KEY = /^[A-Za-z0-9_-]{22,128}$/;
 
-export type Meta = Omit<EventState, "people" | "starts" | "seats" | "auto" | "ledger"> & {
+export type Meta = Omit<EventState, "people" | "starts" | "seats" | "auto" | "spot" | "ledger"> & {
   /** the start times asked about (几点开始); a gathering that never asked has none */
   starts?: number[];
   /** how many there will be; a gathering whose host never said has none */
@@ -44,6 +45,8 @@ export type Meta = Omit<EventState, "people" | "starts" | "seats" | "auto" | "le
   auto?: boolean;
   /** the deadline that has had its say already: it has it once (settleIfDue) */
   passed?: number;
+  /** where it is (去哪儿); a gathering whose host never said has none */
+  spot?: Spot;
   /** what was spent (算账): the ledger, with the key that opens it, which only the people in it are told */
   ledger?: OnTicket & { key: string };
   /** fingerprints of the keys of the phones that manage this gathering */
@@ -73,7 +76,7 @@ export type HostAction =
   | { do: "starts"; times: unknown }
   /** set the start: one of those, or any time the set time allows */
   | { do: "start"; at: unknown }
-  | { do: "edit"; title?: unknown; minPeople?: unknown; deadline?: unknown; invited?: unknown; /** how many there will be, the host too; 0 to say nothing of it again */ seats?: unknown; auto?: unknown }
+  | { do: "edit"; title?: unknown; minPeople?: unknown; deadline?: unknown; invited?: unknown; /** how many there will be, the host too; 0 to say nothing of it again */ seats?: unknown; auto?: unknown; /** where it is, or the table in 随便 where that's being chosen (engine/spot.ts); null to say nothing of it again */ spot?: unknown }
   | { do: "must"; id: string; must: boolean }
   /** fill in for someone (代填): a new row of that name without `id`; with it, one made this way before */
   | { do: "proxy"; id?: unknown; name: unknown; answers: unknown; times?: unknown }
@@ -134,7 +137,7 @@ export class EventRoom {
     if (!this.meta) return null;
     const { hosts: _hosts, admin: _admin, passed: _passed, ledger, ...shown } = this.meta;
     // a gathering made before the list came in (2026-11-14) has none
-    return { ...shown, invited: shown.invited ?? [], seats: shown.seats ?? 0, auto: shown.auto ?? false, starts: shown.starts ?? [], ledger: ledger ? { id: ledger.id, by: ledger.by, people: ledger.people, at: ledger.at } : null, people: [...this.rows.values()].map(({ keyHash: _key, joinedAt: _joined, ...person }) => person) };
+    return { ...shown, invited: shown.invited ?? [], seats: shown.seats ?? 0, auto: shown.auto ?? false, starts: shown.starts ?? [], spot: shown.spot ?? null, ledger: ledger ? { id: ledger.id, by: ledger.by, people: ledger.people, at: ledger.at } : null, people: [...this.rows.values()].map(({ keyHash: _key, joinedAt: _joined, ...person }) => person) };
   }
 
   isHost(keyHash: string | null): boolean {
@@ -286,6 +289,12 @@ export class EventRoom {
           meta.auto = action.auto === true;
           // turned on when the deadline has gone by: that one is over, and it waits for everyone only
           if (meta.auto && meta.deadline !== null && meta.deadline <= now) meta.passed = meta.deadline;
+        }
+        if (action.spot === null) delete meta.spot;
+        else if (action.spot !== undefined) {
+          const spot = cleanSpot(action.spot);
+          if (!spot) return fail("bad");
+          meta.spot = spot;
         }
         break;
       }

@@ -1,4 +1,5 @@
 // What a gathering is made of. Shared by the rules, the room, the server and the phone pages.
+import type { Spot } from "./spot";
 
 export type Lang = "zh" | "en";
 
@@ -89,6 +90,8 @@ export type EventState = {
   settled: Settled | null;
   /** the start times the host is asking about (几点开始), in order; empty when not asking */
   starts: number[];
+  /** where it is (去哪儿), or the table in 随便 where that's being chosen; null until the host has said */
+  spot: Spot | null;
   /** what was spent (算账), once someone has said; null until then */
   ledger: OnTicket | null;
   people: Person[];

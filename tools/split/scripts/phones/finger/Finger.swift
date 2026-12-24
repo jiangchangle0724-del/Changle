@@ -91,6 +91,22 @@ final class Finger: XCTestCase {
     sleep(2)
   }
 
+  // ---------- a finger that stays down, where there is nothing of 两清's (serve.mjs, HOLD) ----------
+
+  func test3Held() throws {
+    let root = site.replacingOccurrences(of: "/split", with: "")
+    let heard = page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'heard'")).firstMatch
+    try open(URL(string: "\(root)/plain-hold")!, until: page.buttons["a button"].firstMatch)
+    for (name, thing) in [("a link", called("a link")), ("a link that stays put", called("a link that stays put")), ("a button", page.buttons["a button"].firstMatch)] {
+      for long in [0.1, 0.6, 1.2, 2.5] {
+        thing.press(forDuration: long)
+        sleep(2)
+        // (what it is, not whether it is right)
+        say("30 \(name), held \(long) s", "it", heard.exists ? heard.label : "nothing", true)
+      }
+    }
+  }
+
   // ---------- the one who starts it ----------
 
   func test2Start() throws {
@@ -202,12 +218,8 @@ final class Finger: XCTestCase {
     sleep(4)
     look("18 upright again", [("record", record), ("its row", row)])
 
-    // a finger from the screen's edge goes back, as anywhere in Safari (thrown: carried across and let go of, the page slides back under it)
-    let side = safari.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 1, dy: 0))
-    side.press(forDuration: 0.01, thenDragTo: side.withOffset(CGVector(dx: 380, dy: 0)), withVelocity: .fast, thenHoldForDuration: 0)
-    sleep(4)
-    say("19 back from the edge", "my ledgers", saying("周末露营").exists ? "there" : "not there", saying("周末露营").exists && !record.exists)
-    picture("19 back from the edge")
+    // (a finger in from the screen's edge isn't tried: a script's, carried, thrown, short or slow, takes Safari back from
+    // no page here, two plain ones of nothing but a link included. 2026-12-24)
 
     // everything the page keeps gone, as after a week away: the ledger is still this phone's
     safari.open(URL(string: "\(site)?wiped")!)
@@ -217,10 +229,18 @@ final class Finger: XCTestCase {
     say("20 what it kept wiped", "the ledger", back ? "back" : "lost", back)
     picture("20 what it kept wiped")
     guard back else { return }
-    mine.tap()
+    // a slow finger, well past a long press: lifted where it came down, it is a tap (src/split/held.ts)
+    mine.press(forDuration: 1.5)
     sleep(4)
-    say("21 opened again", "its expense", row.exists ? row.label : "not there", row.exists)
-    picture("21 opened again")
+    say("21 its card held, then let go", "its expense", row.exists ? row.label : "not there", row.exists)
+    picture("21 its card held, then let go")
+    if !row.exists { tap(mine, for: row, "21 its card, tapped") }
+    row.press(forDuration: 1.5)
+    sleep(4)
+    let kept = button("删掉这一笔")
+    say("21 its row held, then let go", "the expense", kept.exists ? "open" : "not open", kept.exists)
+    picture("21 its row held, then let go")
+    if kept.exists { button("关闭").tap(); sleep(3) }
 
     // the phone's own share sheet takes the invitation (last: what it looks like is Apple's)
     let invite = button("邀请")
@@ -332,5 +352,14 @@ final class Finger: XCTestCase {
     } else {
       say("12 a payment opened", "its row", "not there", false)
     }
+
+    // a week away: Safari has cleared everything the page kept, and they come back by the link in the chat
+    let again = URL(string: invitation.absoluteString.replacingOccurrences(of: "#", with: "?wiped#"))!
+    safari.open(again)
+    let home = page.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '结清'")).firstMatch
+    _ = home.waitForExistence(timeout: 60)
+    sleep(3)
+    say("14 a week later, by the link", "who they are", who.exists ? "asked again" : "still known", !who.exists && home.exists)
+    picture("14 a week later, by the link")
   }
 }

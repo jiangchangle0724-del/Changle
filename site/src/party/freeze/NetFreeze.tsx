@@ -19,10 +19,13 @@ import { enableSensors, useSensorStatus, useWakeLock } from "../sensors";
 import { FreezeCamera } from "./camera";
 import { CamView, camTrouble, useFreezeCam, useMirrorDemo } from "./camview";
 import { ClubStage, type ClubGuest, type ClubHandle, type Show } from "./club/ClubStage";
+import { wear } from "./club/wear";
 import { useDancing, useEnergy, useFreezeWatch, useSlowWatch } from "./motion";
 import { cutSign, HoldBar, HowTo, litSign, MirrorHint, mirrorSign, Options, RoundNote, setupSays, Splash, titleSign, TRICKS, type Setup } from "./parts";
+import { useFreezeFilm } from "./film/Keep";
+import type { Take } from "./film/script";
 import { SoundLine } from "./sound";
-import type { Shot } from "./shots";
+import { holdAwards, type Shot } from "./shots";
 import { FreezeEnd } from "./Strip";
 import { useRound } from "./useRound";
 import "../../games/GameShell.css";
@@ -157,6 +160,14 @@ export function NetFreeze({ v, onLeave }: { v: FreezeView; onLeave: () => void }
 
   // each hold as it ended, for the four photos: a moment after the judging, when whoever fell is down
   const shots = useRef<Shot[]>([]);
+  /** and what happened in each, for the film */
+  const takes = useRef<Take[]>([]);
+  useEffect(() => {
+    if (v.phase === "ready") takes.current = [];
+    if ((v.phase !== "result" && v.phase !== "end") || !v.round || takes.current.some((t) => t.round === v.round)) return;
+    takes.current.push({ round: v.round, song: v.tune ?? v.song ?? v.groove, pose: v.pose, moved: [...v.moved], out: players.filter((s) => !v.alive.includes(s.id) && !v.moved.includes(s.id)).map((s) => s.id) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [v.phase, v.round]);
   useEffect(() => {
     if (v.phase === "ready") shots.current = [];
     if ((v.phase !== "result" && v.phase !== "end") || shots.current.some((s) => s.round === v.round) || !v.round) return;
@@ -190,11 +201,24 @@ export function NetFreeze({ v, onLeave }: { v: FreezeView; onLeave: () => void }
     asleep: v.phase === "ready" && !v.sensors.includes(s.id) && !(s.id === me && (sensors === "on" || sensors === "none" || sensors === "denied")),
   }));
   const winner = v.winner ? nameOf(v.winner) : null;
-  const lit = v.phase === "ready" ? titleSign(zh) : v.phase === "end" ? { word: winner ?? (zh ? "都是\n木头人" : "Well\nfrozen") } : litSign({ zh, round: v.round, pose: v.pose, part, fresh: v.fresh ?? null, fooled });
+  const people = players.map((s) => ({ name: s.name, falls: v.falls?.[s.id] ?? 0, outAt: v.outAt?.[s.id] }));
+  const film = useFreezeFilm({
+    net: true,
+    ended: v.phase === "end",
+    reel: () => {
+      if (!takes.current.length || !players.length) return null;
+      const props = wear(
+        players.map((s) => ({ id: s.id, hat: s.h })),
+        room?.host,
+      );
+      return { cast: players.map((s, i) => ({ id: s.id, name: s.name, color: colorOf(s), prop: props[i] })), takes: takes.current, winner: v.winner, stillest: holdAwards(people, v.mode, null).stillest, rounds: v.round };
+    },
+  });
+  const lit = v.phase === "ready" ? titleSign(zh) : v.phase === "end" ? { word: winner ?? (zh ? "都是\n木头人" : "Well\nfrozen") } : litSign({ zh, round: v.round, pose: v.pose, part, fresh: v.fresh ?? null, fooled, song: v.tune ?? v.song });
   const pushing = (v.phase === "freeze" || v.phase === "check") && isHost && !camLive;
   const mySeat = players.find((s) => s.id === me);
   const mine = mySeat && colorOf(mySeat);
-  const setup: Setup = { mode: v.mode, poses: v.poses, slowmo: v.slowmo, fakes: v.fakes ?? true };
+  const setup: Setup = { mode: v.mode, music: v.music ?? "mix", poses: v.poses, slowmo: v.slowmo, fakes: v.fakes ?? true };
   const awake = players.filter((s) => v.sensors.includes(s.id)).length;
   // one left: the last to fall drinks first, then the winner is crowned
   const final = knockout && v.phase === "result" && v.alive.length <= 1;
@@ -407,7 +431,7 @@ export function NetFreeze({ v, onLeave }: { v: FreezeView; onLeave: () => void }
               {lateSensor}
               {camOffer}
               {camControls}
-              <SoundLine playing onRestart={() => restart.current()} />
+              <SoundLine playing song={v.tune ?? v.song} onRestart={() => restart.current()} />
             </>
           )}
 
@@ -507,7 +531,7 @@ export function NetFreeze({ v, onLeave }: { v: FreezeView; onLeave: () => void }
             </>
           )}
 
-          {v.phase === "end" && <FreezeEnd net winner={winner} people={players.map((s) => ({ name: s.name, falls: v.falls?.[s.id] ?? 0, outAt: v.outAt?.[s.id] }))} rounds={v.round} shots={shots.current} mode={v.mode} />}
+          {v.phase === "end" && <FreezeEnd net winner={winner} people={people} rounds={v.round} shots={shots.current} mode={v.mode} film={film.button} />}
 
           <HostRow>
             {final && <HostButton onClick={() => g("go")}>{zh ? "马上揭晓" : "Show them now"}</HostButton>}
@@ -528,12 +552,14 @@ export function NetFreeze({ v, onLeave }: { v: FreezeView; onLeave: () => void }
           </HostRow>
         </div>
       </div>
+      {film.sheet}
       <Sheet open={sheet && isHost && v.phase === "ready"} onClose={() => setSheet(false)} lang={lang} gel={GAME_BY_ID.freeze.gel} title={zh ? "这局怎么玩" : "This game"}>
         <div className="game-setup-body">
           <Options
             setup={setup}
             onChange={(next) => {
               if (next.mode) g("mode", { mode: next.mode });
+              if (next.music) g("music", { id: next.music });
               if (next.poses !== undefined) g("poses", { on: next.poses });
               if (next.slowmo !== undefined) g("slowmo", { on: next.slowmo });
               if (next.fakes !== undefined) g("fakes", { on: next.fakes });

@@ -14,7 +14,8 @@ import { usePenaltyText, useStore } from "../../store";
 import type { Show, Sign } from "./club/ClubStage";
 import { FreezeCamera } from "./camera";
 import { poseName, PosePic } from "./poses";
-import { TRACKS } from "./songs";
+import { MusicChoice } from "./Music";
+import { musicSays, songName } from "./songs";
 
 /* ------------------------------------------------------------------ the words */
 
@@ -26,13 +27,15 @@ export const TRICKS: Record<Trick, { name: T; line: T }> = {
 };
 
 /** What the screen on the wall says while they dance. */
-export function litSign(o: { zh: boolean; round: number; pose: number; part: "wait" | "play" | "slow" | "fake"; fresh: Trick | null; fooled: boolean }): Sign {
+export function litSign(o: { zh: boolean; round: number; pose: number; part: "wait" | "play" | "slow" | "fake"; fresh: Trick | null; fooled: boolean; song?: string }): Sign {
   const { zh } = o;
-  if (o.part === "wait") return { word: zh ? `第 ${o.round} 轮` : `Round ${o.round}`, sub: o.fresh ? (zh ? `新花样：${TRICKS[o.fresh].name.zh}` : `New: ${TRICKS[o.fresh].name.en}`) : undefined };
+  const name = songName(o.song);
+  const song = name ? `♪ ${zh ? name.zh : name.en}` : undefined;
+  if (o.part === "wait") return { word: zh ? `第 ${o.round} 轮` : `Round ${o.round}`, sub: o.fresh ? (zh ? `新花样：${TRICKS[o.fresh].name.zh}` : `New: ${TRICKS[o.fresh].name.en}`) : song };
   if (o.part === "slow") return { word: zh ? "慢动作" : "Slow\nmotion", sub: zh ? "慢慢跳" : "Easy does it" };
   if (o.fooled) return { word: zh ? "骗你的！" : "Gotcha!" };
   if (o.pose >= 0) return { pose: o.pose, word: poseName(o.pose, zh) };
-  return { word: zh ? "跳！" : "Dance!" };
+  return { word: zh ? "跳！" : "Dance!", sub: song };
 }
 /** And what is cut into the boards once it's all wood. */
 export const cutSign = (zh: boolean, pose: number): Sign => (pose >= 0 ? { pose, word: poseName(pose, zh) } : { word: zh ? "木头人" : "Freeze" });
@@ -149,21 +152,21 @@ export function HoldBar({ endsPerf, ms }: { endsPerf?: number; ms: number }) {
 
 /* ------------------------------------------------------------------ the settings */
 
-export type Setup = { mode: "out" | "drink"; track?: string; poses: boolean; slowmo: boolean; fakes: boolean; cam?: boolean };
+export type Setup = { mode: "out" | "drink"; /** "mix", a kind of music, or one song (songs.ts) */ music: string; poses: boolean; slowmo: boolean; fakes: boolean; cam?: boolean };
 
 /** What's chosen now, in a few words for the line above the button (淘汰赛 · 随机换歌 · 花样全开). */
 export function setupSays(s: Setup, zh: boolean, custom: boolean): string[] {
   const on = [s.poses && TRICKS.pose.name, s.slowmo && TRICKS.slow.name, s.fakes && TRICKS.fake.name].filter((x): x is T => !!x).map((x) => (zh ? x.zh : x.en));
   return [
     modeName(s.mode, zh, custom),
-    ...(s.track === undefined ? [] : [s.track === "mix" ? (zh ? "随机换歌" : "Mixed music") : (TRACKS.find((t) => t.id === s.track)?.name[zh ? "zh" : "en"] ?? "")]),
+    musicSays(s.music, zh),
     ...(on.length === 3 ? [zh ? "花样全开" : "All the tricks"] : on.length ? on : [zh ? "没有花样" : "No tricks"]),
     ...(s.cam ? [zh ? "手机当裁判" : "Phone judges"] : []),
   ].filter(Boolean);
 }
 const modeName = (mode: Setup["mode"], zh: boolean, custom: boolean) => (mode === "out" ? (zh ? "淘汰赛" : "Knockout") : custom ? (zh ? "惩罚版" : "Penalty") : zh ? "喝酒版" : "Drinking");
 
-/** What can be chosen, in the settings sheet. At a table there's no music or camera to choose here (`track`, `cam` left out). */
+/** What can be chosen, in the settings sheet. At a table there's no camera to choose here (`cam` left out). */
 export function Options({ setup, onChange, camNote }: { setup: Setup; onChange: (next: Partial<Setup>) => void; camNote?: string | null }) {
   const { lang } = useStore();
   const zh = lang === "zh";
@@ -191,7 +194,7 @@ export function Options({ setup, onChange, camNote }: { setup: Setup; onChange: 
         }
         options={(["out", "drink"] as const).map((value) => ({ value, label: modeName(value, zh, custom) }))}
       />
-      {setup.track !== undefined && <Choice label={zh ? "音乐" : "Music"} value={setup.track} onPick={(track) => onChange({ track })} options={[{ value: "mix", label: zh ? "随机换" : "Mix it up" }, ...TRACKS.map((t) => ({ value: t.id, label: tr(t.name) }))]} />}
+      <MusicChoice music={setup.music} onPick={(music) => onChange({ music })} />
       <section className="set-item">
         <h3 className="set-label">{zh ? "花样" : "Tricks"}</h3>
         <p className="set-note">{zh ? "第一轮只有跳和停，之后每轮加一个" : "Round 1 is just dance and freeze. Each round after adds one"}</p>

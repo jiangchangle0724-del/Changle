@@ -22,7 +22,7 @@
           var say = function () {
             if (document.getElementById("shell")) return;
             var p = document.body.appendChild(document.createElement("p"));
-            p.textContent = /^zh/i.test(navigator.language) ? "网站刚更新，马上就好……" : "Just updated. One moment…";
+            p.textContent = /^zh/i.test((/^\/(zh|en)(?=\/|$)/.exec(location.pathname) || [])[1] || navigator.language) ? "网站刚更新，马上就好……" : "Just updated. One moment…";
             p.style.cssText = "position:fixed;inset:44% 0 auto;margin:0;text-align:center;font:600 17px system-ui;color:#fff;mix-blend-mode:difference";
           };
           if (times.length) document.body ? say() : addEventListener("DOMContentLoaded", say);
@@ -74,7 +74,7 @@
         <div class="dock"></div>
       </div>
       <script>
-        if (location.pathname !== "/" || location.hash.startsWith("#/")) document.getElementById("shell").remove();
+        if (!/^\/((zh|en)\/?)?$/.test(location.pathname) || location.hash.startsWith("#/")) document.getElementById("shell").remove();
       </script>
     </div>
     <script type="module" src="/src/main.tsx"></script>

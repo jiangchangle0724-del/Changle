@@ -1,6 +1,7 @@
 // A stand-in for the rooms server (site/worker), which isn't part of this tool. It knows the
 // sessions in tests/accounts.ts and nothing else:
 //   GET /api/me     answered the way site/worker does: 200 { user }, or 401, or 503
+//   GET /api/doors  whether an order asks for a sign-in (/test/doors?order=1 from then on; or `down`: no answer)
 //   Mail.send()     the rooms server's mail door (site/worker/mail.ts): it "mails" only these
 //                   accounts, and keeps what it sent for the tests to read
 //   https://push.test/…   a stand-in push service, for the unit tests only (the Worker's PUSH_SINK
@@ -20,6 +21,7 @@ const emails = new Set(Object.values(ACCOUNTS).flatMap((account) => (account ===
 let mails: Notice[] = [];
 let pushes: { endpoint: string; headers: Record<string, string>; body: string }[] = [];
 let door = "open";
+let asks = { order: false, down: false };
 
 export class Mail extends WorkerEntrypoint {
   async send(notice: Notice | null): Promise<{ status: "sent" } | { status: "full" } | { status: "failed"; why: string }> {
@@ -57,6 +59,11 @@ export default {
       door = url.searchParams.get("is") || "open";
       return Response.json({ door });
     }
+    if (url.pathname === "/test/doors") {
+      asks = { order: url.searchParams.get("order") === "1", down: url.searchParams.has("down") };
+      return Response.json(asks);
+    }
+    if (url.pathname === "/api/doors") return asks.down ? new Response("down", { status: 503 }) : Response.json({ eat: false, go: false, tuan: false, order: asks.order, keep: false });
     if (url.pathname !== "/api/me" || req.method !== "GET") return Response.json({ error: "notfound" }, { status: 404 });
     const auth = req.headers.get("authorization") ?? "";
     const account = ACCOUNTS[auth.startsWith("Bearer ") ? auth.slice(7) : ""];

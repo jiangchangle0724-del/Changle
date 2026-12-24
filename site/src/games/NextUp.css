@@ -11,8 +11,8 @@
   color: var(--color-text-2);
   font: 700 var(--text-sm) / var(--leading-tight) var(--font-text);
 }
-/* a wish for one that isn't here: a quiet line beside the section's name, with a finger's room mostly above it (the dishes
-   are right below); under the dishes where the name isn't said */
+/* a wish for one that isn't here: a quiet line beside the section's name, with a finger's room above it and below (no
+   further: a game's last screen has its own things over it); under the dishes where the name isn't said */
 .next-up-wish {
   position: relative;
   display: inline-flex;
@@ -25,7 +25,7 @@
 .next-up-wish::after {
   content: "";
   position: absolute;
-  inset: calc(var(--space-6) * -1) calc(var(--space-2) * -1) calc(var(--space-1) * -1);
+  inset: calc((var(--space-4) + var(--space-1)) * -1) calc(var(--space-2) * -1) calc(var(--space-3) * -1);
 }
 .next-up-row + .next-up-wish {
   display: flex;

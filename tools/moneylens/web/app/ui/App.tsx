@@ -681,7 +681,7 @@ function UnsureMoves({ store, changed }: { store: Store; changed: () => void }) 
           return (
             <li class="list-item" key={id}>
               <span class="list-main">{amountText(line.amount, account.currency)} · {account.name}</span>
-              <span class="list-sub">{dayText(line.posted, today)} · {line.description}</span>
+              <span class="list-sub">{dayText(line.posted, today)} · {line.memo ? `${line.description} · ${line.memo}` : line.description}</span>
             </li>
           );
         })}

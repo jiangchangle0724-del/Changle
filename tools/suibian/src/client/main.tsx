@@ -9,6 +9,7 @@ import { drawNow, slide } from "./motion";
 import { connectWs } from "./net";
 import { identity, prefs } from "./prefs";
 import { loadMe, onServer, setConn, update, useApp } from "./store";
+import { knownFromTicket } from "./ticket";
 import { arrived } from "./track";
 import { Toasts } from "./ui/common";
 import { Home } from "./ui/Home";
@@ -58,6 +59,7 @@ function route() {
   if (table?.[1] !== opening.code) Object.assign(opening, { code: "", openOnly: false, cant: "" });
   if (table) {
     const { cid, key } = identity();
+    knownFromTicket();
     update({ view: null, fatal: null, status: "connecting" });
     setConn(connectWs(table[1], { cid, key, name: prefs.name, lang: prefs.lang }, { onMsg: onServer, onStatus: (status, why) => update(why ? { status, fatal: why } : { status }) }));
     document.title = t("docTable", { code: table[1] });

@@ -15,6 +15,7 @@ import { audioRunning, bus, unlockAudio } from "../../lib/audio/engine";
 import { setSoundEnabled } from "../../lib/sound";
 import { sfx } from "../../lib/sfx";
 import { useStore } from "../../store";
+import { NowPlaying } from "./Music";
 
 /**
  * Stop and start the context, if it runs. Settles when it runs again, or after `ms`: an iPhone may
@@ -55,12 +56,12 @@ export function useAudioAlive(on: boolean) {
 
 /**
  * One line about this phone's sound. With the phone's sound off in the settings: say so, with the
- * switch (the music is the game). While the music should play (`playing`): a quiet 「没声音？」, or
+ * switch (the music is the game). While the music should play (`playing`): its name, and a quiet 「没声音？」, or
  * 「点一下，打开声音」 when the sound isn't running. The tap wakes the sound inside the gesture, stops
  * and starts it (`onRestart` brings the music back on the beat) and lists what the page can't see:
  * the silent switch, the volume keys, Bluetooth or mirroring taking the sound elsewhere.
  */
-export function SoundLine({ playing, onRestart }: { playing: boolean; onRestart?: () => void }) {
+export function SoundLine({ playing, song, onRestart }: { playing: boolean; song?: string; onRestart?: () => void }) {
   const { lang, sound, setSound } = useStore();
   const zh = lang === "zh";
   const alive = useAudioAlive(sound && playing);
@@ -95,6 +96,8 @@ export function SoundLine({ playing, onRestart }: { playing: boolean; onRestart?
   if (!playing) return null;
   return (
     <div className="fz-sound">
+      <div className="fz-sound-row">
+      {song && alive && <NowPlaying song={song} />}
       <button
         type="button"
         className={`link-btn ${alive ? "" : "is-loud"}`}
@@ -107,6 +110,7 @@ export function SoundLine({ playing, onRestart }: { playing: boolean; onRestart?
         <Volume2 size={15} />
         {alive ? (zh ? "没声音？" : "No sound?") : zh ? "点一下，打开声音" : "Tap for sound"}
       </button>
+      </div>
       {tips && (
         <p className="hint">
           {zh

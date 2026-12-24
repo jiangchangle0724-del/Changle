@@ -1,0 +1,192 @@
+/* What stands under a card, the home page and a collection on their pages in one language (scripts/guide.ts): written into those pages, not into the app's own styles. */
+.guide {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-8);
+  padding-bottom: var(--space-4);
+  color: var(--color-text);
+  font: 400 var(--text-md) / var(--leading) var(--font-text);
+}
+/* (a page that goes to the very edge of the screen: 哪个更划算) */
+.guide[data-of="price"] {
+  padding-inline: var(--gutter);
+}
+.guide[hidden],
+/* (the reader has switched to the other language) */
+:root:lang(zh) .guide:lang(en),
+:root:lang(en) .guide:lang(zh) {
+  display: none;
+}
+.guide :is(h2, h3, p, ol, ul, dl, dd) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.guide > :is(h2, h3) {
+  font: 800 var(--text-lg) / 1.3 var(--font-text);
+}
+.guide > :is(h2, h3):not(:first-child) {
+  margin-top: var(--space-6);
+}
+.guide-steps {
+  display: grid;
+  gap: var(--space-3);
+  counter-reset: step;
+}
+.guide-steps li {
+  display: grid;
+  grid-template-columns: 28px 1fr;
+  gap: var(--space-3);
+  counter-increment: step;
+}
+.guide-steps li::before {
+  content: counter(step);
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--gel) 22%, var(--color-surface));
+  color: var(--gel);
+  font: 800 var(--text-sm) / 28px var(--font-display);
+  text-align: center;
+}
+.guide-some {
+  display: grid;
+  gap: var(--space-2);
+}
+.guide-some.is-short {
+  display: flex;
+  flex-wrap: wrap;
+}
+.guide-some li {
+  display: grid;
+  align-content: center;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--r-field);
+  background: var(--color-surface);
+  font-size: var(--text-sm);
+}
+.guide-tail,
+.guide-each small {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.guide-asks {
+  border-radius: var(--r-panel);
+  background: var(--color-surface);
+}
+.guide-asks details + details {
+  border-top: 1px solid var(--color-line-soft);
+}
+.guide-asks summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 52px;
+  padding: var(--space-2) var(--space-4);
+  cursor: pointer;
+  font-weight: 700;
+  line-height: 1.4;
+  list-style: none;
+}
+.guide-asks summary::-webkit-details-marker {
+  display: none;
+}
+.guide-asks summary::after {
+  content: "";
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin: 0 3px 4px auto;
+  border: solid var(--color-text-2);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  transition: transform var(--dur-enter) var(--ease-out);
+}
+.guide-asks [open] summary::after {
+  transform: translateY(4px) rotate(225deg);
+}
+.guide-asks p {
+  padding: 0 var(--space-4) var(--space-4);
+  color: var(--color-text-2);
+}
+.guide-like {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+  gap: var(--space-2);
+}
+.guide-like a {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 72px;
+  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-2);
+  border-radius: var(--r-panel);
+  background: var(--color-surface);
+  color: inherit;
+  text-decoration: none;
+}
+.guide-like img {
+  width: 56px;
+  height: 56px;
+}
+.guide-like span,
+.guide-like strong {
+  display: grid;
+  line-height: 1.35;
+}
+.guide-like small {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.guide-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--space-6);
+  margin-top: var(--space-4) !important;
+}
+.guide-foot a,
+.guide-index a,
+.guide-each a {
+  color: var(--color-text);
+  text-decoration: underline;
+  text-decoration-color: var(--color-line);
+  text-underline-offset: 0.25em;
+}
+.guide-foot a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.guide-each {
+  display: grid;
+  gap: var(--space-6);
+}
+.guide-each h3 {
+  font: 800 var(--text-lg) / 44px var(--font-text);
+}
+.guide-each a {
+  display: inline-block;
+}
+.guide-index {
+  display: grid;
+  gap: var(--space-4);
+}
+.guide-index dt {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.guide-index dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+}
+.guide-index a {
+  line-height: 44px;
+}
+@media (hover: hover) {
+  .guide a:hover {
+    text-decoration-color: currentColor;
+  }
+}

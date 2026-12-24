@@ -554,6 +554,11 @@ zones are from before March 2026 would have Vancouver an hour behind all winter.
   day, and a weekend to come, on its best (`opensOn`). After 20:00, with fewer than three things left that aren't a library's,
   the page opens on tomorrow and says so (`openDay`). Turned past the last hour: the next morning; before the first: the
   night before.
+- 去哪吃 on an event's sheet (`eat.ts`, 24 December 2026): a dinner before what starts from 18:30, a bite after what's
+  over by 23:00, each a link to 随便 with the day, the hour and who's coming (`/eat/?from=go&date=…&time=…&occasion=…`,
+  read by `tools/suibian/src/client/ui/Home.tsx`). Two hours long when the source gives no end; what goes on for days, or
+  for five hours and more, gets dinner at 18:30 (sooner if it shuts sooner), before it when it opens from 16:30 and goes on
+  past nine. None for food events, a dinner by its own name, what's cancelled or over, or a meal whose hour has gone by.
 - What an iPhone pays for it was measured in WebKit (Playwright's, drawing in software, 22 December 2026): no `filter:drop-shadow`
   on anything there are many of (thirteen tickets with two each: 250 MB and 4.7 of the first 8 s of CPU), but `box-shadow`, and a
   gradient under a standing toy (`GROUND` in `view/style.ts`); the clouds go a pixel at a time (`steps()`: at rest 0.2 of a core
@@ -573,6 +578,10 @@ zones are from before March 2026 would have Vancouver an hour behind all winter.
   Steve's own; never the same twice until all have been.
 - 票夹 (`client/saved.ts`): localStorage `changle.go.saved.v1`, as it has been kept since November (id, day, last day, time, name,
   place, link); a past one drops off. Sent on as `/go/s/…`.
+  Signed in to changle.ca (收藏时登录, Steve 2026-12-22), the list is the account's: what changed goes to `POST /go/api/saved`
+  (`src/wallet.ts`, D1 `saved`) a moment later, several at once, and the answer is the whole list; with no signal it's said the
+  next time (`changle.go.saved.due.v1`). While the owner's switch says so (`keep`, `site/src/shared/doors.ts`) the first heart on a phone
+  nobody is signed in on asks for a sign-in, and what was tapped is kept on the way back (`changle.go.wanted.v1`).
 - 叫上朋友 (`client/share.ts`, `client/poster.ts`): a 1080 × 1440 picture of the ticket over the city at its hour, with a code
   (`?from=poster`); the phone's share sheet, or in WeChat the picture to long-press and the link copied (`?from=friend`).
 - 地图 (`client/map.ts`): Leaflet 1.9.4 (BSD-2-Clause, copied into the Worker by `npm run vendor`, `tests/map.test.ts` checks the copy;

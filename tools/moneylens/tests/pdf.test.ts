@@ -30,6 +30,28 @@ test("a PDF's text comes out as runs, each where it sits on its page", async () 
   assert.deepEqual(read.pages[1]!.runs.map((run) => [run.text, run.x, run.y]), [["Page 2", 40, 30]]);
 });
 
+test("a page's text is what reads the way most of it does: no code up the margin, no stamp across, and a page on its side turned upright", async () => {
+  const lines = [{ text: "Oct 02", x: 72, y: 114 }, { text: "CAFE MAPLE", x: 130, y: 114 }, { text: "4.50", x: 420, y: 114 }, { text: "Oct 03", x: 72, y: 126 }, { text: "NORTH SHORE GROCER", x: 130, y: 126 }, { text: "82.17", x: 416, y: 126 }];
+  const pagesOf = async (page: Parameters<typeof makePdf>[0][number]) => {
+    const read = await pdfPages(lib, makePdf([page]));
+    assert.ok(read.ok);
+    return read.pages;
+  };
+  const [plain] = await pagesOf({ runs: lines });
+  assert.deepEqual(plain!.runs.map((run) => [run.text, run.x, run.y]), lines.map((run) => [run.text, run.x, run.y]));
+  assert.deepEqual(await pagesOf({ runs: [...lines, { text: "INV10001_1234567", x: 20, y: 114, size: 6, turn: 90 }, { text: "INV10001_1234567", x: 600, y: 114, size: 6, turn: -90 }, { text: "COPY", x: 200, y: 160, size: 90, turn: 45 }] }), [plain]);
+  // the same page printed on its side, either way, and upside down; and one the file says to show turned
+  const near = (got: typeof plain, how: string): void => {
+    assert.deepEqual([got!.width, got!.height], [612, 792], how);
+    assert.deepEqual(got!.runs.map((run) => run.text), lines.map((run) => run.text), how);
+    got!.runs.forEach((run, i) => assert.ok(Math.abs(run.x - lines[i]!.x) < 0.2 && Math.abs(run.y - lines[i]!.y) < 0.2 && Math.abs(run.w - plain!.runs[i]!.w) < 0.2, `${how}: ${JSON.stringify(run)}`));
+  };
+  near((await pagesOf({ width: 792, height: 612, runs: lines.map((run) => ({ ...run, x: run.y, y: 612 - run.x, turn: 90 })) }))[0], "reading up");
+  near((await pagesOf({ width: 792, height: 612, runs: lines.map((run) => ({ ...run, x: 792 - run.y, y: run.x, turn: -90 })) }))[0], "reading down");
+  near((await pagesOf({ runs: lines.map((run) => ({ ...run, x: 612 - run.x, y: 792 - run.y, turn: 180 })) }))[0], "upside down");
+  near((await pagesOf({ width: 792, height: 612, rotate: 90, runs: lines.map((run) => ({ ...run, x: run.y, y: 612 - run.x, turn: 90 })) }))[0], "shown turned");
+});
+
 test("a PDF past the limits, or not readable, is refused (IMP-4, T-11)", async () => {
   const error = async (bytes: Uint8Array, limits = {}): Promise<string> => {
     const read = await pdfPages(lib, bytes, limits);

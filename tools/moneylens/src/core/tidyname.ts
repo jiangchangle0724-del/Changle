@@ -10,7 +10,9 @@ const CITIES = [
   "Calgary", "Edmonton", "Montreal", "Ottawa",
 ].map(fold);
 const PLACES = [...PROVINCES, "CA", "CAN", "CANADA", ...CITIES].sort((a, b) => b.length - a.length);
-const PLACE = new RegExp(`^(.+?)\\s+(?:${PLACES.join("|")})$`, "i");
+// (some banks run the province into the city, or the country into the province: "VANCOUVERBC", "BCCA")
+const PLACE = new RegExp(`^(.+?)\\s+(?:(?:${CITIES.join("|")})(?:${PROVINCES.join("|")})?|(?:${PROVINCES.join("|")})(?:CAN?)?|CA|CAN|CANADA)$`, "i");
+const COUNTRY = new RegExp(` (${PROVINCES.join("|")})CAN?$`);
 const KEPT = new Set("BC CA US USA TD RBC BMO CIBC HSBC IGA KFC ATM PC TV UBC SFU BCAA ICBC CRA GST HST PST YVR IKEA".split(" "));
 const SMALL = new Set(["OF", "THE", "AND", "DE", "LA"]);
 const edges = (name: string): string => name.replace(/^[-*,/.\s]+|[-*,/.\s]+$/g, "");
@@ -34,7 +36,7 @@ export function repeatsName(wording: string, name: string): boolean {
   if (!title) return false;
   if (words === title) return true;
   if (!words.startsWith(title + " ")) return false;
-  const tail = words.slice(title.length + 1).replace(/ (?:CAN|CANADA)$/, "");
+  const tail = ` ${words.slice(title.length + 1)}`.replace(/ (?:CAN|CANADA)$/, "").replace(COUNTRY, " $1").trim();
   if (PROVINCES.includes(tail) || CITIES.includes(tail)) return true;
   // Some statements run the province straight into the city. Never guess that e.g. REFUND BC is a place.
   return PROVINCES.includes(tail.slice(-2)) && CITIES.includes(tail.slice(0, -2).trimEnd());

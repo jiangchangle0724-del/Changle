@@ -6,7 +6,7 @@
 // What the table asked for is the list, closed places too, each saying when it opens; a switch takes
 // those away (Steve, 2026-12-21). Whatever else is around waits under it, folded up: someone who said
 // 川菜 doesn't want a Tim Hortons in the middle of it.
-import { ArrowDownWideNarrow, CalendarClock, Check, ChevronDown, Clock, DoorOpen, Heart, Hourglass, PartyPopper, Salad, Search, Sparkles, Star, Swords, TrendingUp, UserPlus, Users } from "lucide-preact";
+import { ArrowDownWideNarrow, CalendarClock, Check, ChevronDown, Clock, DoorOpen, Heart, Hourglass, PartyPopper, Salad, Search, Sparkles, Star, Store, Swords, TrendingUp, UserPlus, Users } from "lucide-preact";
 import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CANT, HAS, RANGES, TOP_COUNT, reachOf, type HasId, type RangeId } from "../../engine";
@@ -258,7 +258,7 @@ export function Cards({ v }: { v: RoomView }) {
 }
 
 /** What puts one place before another (WEIGHTS in engine/pick.ts), most of all first. */
-const HOW = [[Heart, "howWant"], [Users, "howCrowd"], [Star, "howStars"], [Hourglass, "howNear"], [Salad, "howDown"]] as const;
+const HOW = [[Heart, "howWant"], [Users, "howCrowd"], [Store, "howOld"], [Star, "howStars"], [Hourglass, "howNear"], [Salad, "howDown"]] as const;
 
 /** 怎么排的？ Google's terms want whoever reads a list to know what sorts it, and so does whoever wonders why 4.3 is before 4.9. */
 function HowSheet({ close }: { close: () => void }) {
