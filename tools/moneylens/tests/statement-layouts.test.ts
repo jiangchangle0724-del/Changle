@@ -87,8 +87,8 @@ const CARDS: Record<string, string> = {
 
 /** What a line is called: nobody's name for cash and a fee, and for money sent under a code. */
 const names = (entries: readonly Entry[]): string[] => entries.filter((e) => e.kind === "shop" || e.kind === "bill" || e.kind === "rent" || e.kind === "refund").map((e) => e.who);
-const oneAccount = (text: string) => {
-  const read = readFile(bytesOf(text), { currency: "CAD", today: TODAY });
+const oneAccount = (text: string | Uint8Array) => {
+  const read = readFile(typeof text === "string" ? bytesOf(text) : text, { currency: "CAD", today: TODAY });
   assert.equal(read.is, "read", JSON.stringify(read).slice(0, 120));
   if (read.is !== "read") throw new Error("not read");
   assert.equal(read.statements.length, 1);
@@ -116,6 +116,38 @@ test("a card, eleven ways: a purchase is money out, a payment and a refund are n
     assert.deepEqual(s.lines.map((l) => [l.posted, l.amount]), CARD.map((e) => [e.day, e.amount]), how);
     if (s.closing !== undefined) assert.deepEqual([s.opening, s.closing], [-35912, CARD.at(-1)!.after], how);
     assert.deepEqual(s.lines.map((l) => guessMerchant(whoOf(l))).filter((_, i) => CARD[i]!.kind !== "thanks"), names(CARD), how);
+  }
+});
+
+/** A file's rows as cells, and back again as another program writes them. */
+const cellsOf = (text: string, sep: string): string[][] => text.replace(/\n$/, "").split("\n").map((line) => {
+  const out: string[] = [];
+  let [cell, quoted] = ["", false];
+  for (let i = 0; i < line.length; i++) {
+    if (line[i] === '"' && quoted && line[i + 1] === '"') { cell += '"'; i++; }
+    else if (line[i] === '"') quoted = !quoted;
+    else if (line[i] === sep && !quoted) { out.push(cell); cell = ""; }
+    else cell += line[i];
+  }
+  return [...out, cell];
+});
+const write = (rows: readonly (readonly string[])[], sep: string, all = false): string =>
+  `${rows.map((row) => (row.length === 1 && row[0] === "" ? "" : row.map((c) => (all || c.includes(sep) || c.includes('"') || /^\s|\s$/.test(c) ? `"${c.replace(/"/g, '""')}"` : c)).join(sep))).join("\n")}\n`;
+const amounts = (rows: string[][], as: (amount: string) => string): string[][] => rows.map((row) => row.map((c) => (/^-?\$?-?\d+\.\d{2}$/.test(c) ? as(c) : c)));
+
+test("the same file as another program would save it is the same statement", () => {
+  const utf16 = (text: string): Uint8Array => Uint8Array.from([0xff, 0xfe, ...[...text].flatMap((c) => [c.charCodeAt(0) & 255, c.charCodeAt(0) >> 8])]);
+  const saved: Record<string, (text: string, sep: string) => string | Uint8Array> = {
+    "lines ended as on Windows": (t) => t.replace(/\n/g, "\r\n"), "lines ended as on an old Mac": (t) => t.replace(/\n/g, "\r"), "a mark of its letters first": (t) => new Uint8Array([0xef, 0xbb, 0xbf, ...new TextEncoder().encode(t)]), "two bytes to a letter": utf16,
+    "blank lines after": (t) => `${t}\n\n\n`, "no end to the last line": (t) => t.replace(/\n$/, ""), "a note after": (t) => `${t}\nThis file was made on 2026-12-28.\n`,
+    "everything in quotes": (t, sep) => write(cellsOf(t, sep), sep, true), "tabs between": (t, sep) => write(cellsOf(t, sep), "\t"), "semicolons between": (t, sep) => write(cellsOf(t, sep), ";"), "one more comma to each line": (t, sep) => write(cellsOf(t, sep).map((r) => (r.length > 1 ? [...r, ""] : r)), sep),
+    "commas in the thousands": (t, sep) => write(amounts(cellsOf(t, sep), (c) => c.replace(/\B(?=(\d{3})+(?!\d))/g, ",")), sep), "dollar signs": (t, sep) => write(amounts(cellsOf(t, sep), (c) => (c.includes("$") ? c : c.replace(/^(-?)/, "$1$"))), sep), "brackets for a minus": (t, sep) => write(amounts(cellsOf(t, sep), (c) => (c.startsWith("-") ? `(${c.slice(1)})` : c)), sep),
+    "a time beside the day": (t, sep) => write(cellsOf(t, sep).map((r) => r.map((c) => (/^\d{4}-\d\d-\d\d$/.test(c) ? `${c} 00:00:00` : /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(c) ? `${c} 12:00:00 AM` : c))), sep),
+    "a sum under the lines": (t, sep) => { const rows = cellsOf(t, sep), n = rows.at(-1)!.length; return write([...rows, ["Total", ...Array.from({ length: n - 1 }, (_, i) => (i === n - 2 ? "1234.56" : ""))]], sep); },
+  };
+  for (const [layout, text] of Object.entries({ ...ACCOUNTS, ...CARDS })) {
+    const whole = oneAccount(text), sep = text.startsWith('"Date";') ? ";" : ",";
+    for (const [how, as] of Object.entries(saved)) assert.deepEqual(oneAccount(as(text, sep)), whole, `${layout}, ${how}`);
   }
 });
 

@@ -55,6 +55,9 @@ export type PdfHints = { kind?: AccountKind; currency?: string };
 type Cell = { text: string; x: number; right: number; h: number; /** what it was made of, while its text is all of it */ runs?: PdfRun[] | undefined };
 const CELL_GAP = 0.7;
 
+/** Print has many dashes ("–$200.00", "Dec 1 — Dec 31") and letters set as one ("ﬁ"): read as the plain ones. */
+const typed = (text: string): string => text.replace(/[\u2010-\u2015\u2212\ufe58\ufe63\uff0d]/g, "-").replace(/[\ufb00-\ufb06]/g, (joined) => joined.normalize("NFKC"));
+
 function cellsOf(line: Pick<PdfLine, "runs">): Cell[] {
   const cells: (Cell & { runs: PdfRun[] })[] = [];
   for (const run of line.runs) {
@@ -68,12 +71,18 @@ function cellsOf(line: Pick<PdfLine, "runs">): Cell[] {
       last.runs.push(run);
     } else cells.push({ text: run.text, x: run.x, right: run.x + run.w, h: run.h, runs: [run] });
   }
-  return cells.map((cell) => ({ ...cell, text: tidy(cell.text, 400) })).filter((cell) => cell.text !== "");
+  return cells.map((cell) => ({ ...cell, text: tidy(typed(cell.text), 400) })).filter((cell) => cell.text !== "");
 }
 
-/** The part of a cell that stands left of `edge`: a long name can run up to the next column and be one cell with it. */
-function leftOf(cell: Cell, edge: number): string {
-  if (cell.right <= edge || !cell.runs?.some((run) => run.x >= edge)) return cell.text;
+/**
+ * The part of a cell that stands left of a column starting at `start`, give or take `slack`: a long name can run up to
+ * the next column and be one cell with it. Of the runs around that place, the one nearest to it is where the column
+ * starts (a PDF can set its words letter by letter).
+ */
+function leftOf(cell: Cell, start: number, slack: number): string {
+  if (cell.right <= start - slack || !cell.runs?.some((run) => run.x >= start - slack)) return cell.text;
+  const nearest = cell.runs.reduce((a, b) => (Math.abs(b.x - start) < Math.abs(a.x - start) ? b : a)).x;
+  const edge = Math.abs(nearest - start) <= slack ? nearest : start;
   return cellsOf({ runs: cell.runs.filter((run) => run.x < edge) }).map((part) => part.text).join(" ");
 }
 
@@ -254,11 +263,16 @@ const numberRole = (text: string): NumberRole | null =>
           ? "amount"
           : null;
 
+/** Does a cell have a letter in it, or the sign for a number? What has none stands under no name and is no name: a page's number, a mark in the margin. */
+const lettered = (cell: Cell): boolean => /[\p{L}#]/u.test(cell.text);
+
 /** Two names of dates set so close that they came as one cell ("Trans. Date Eff. Date"), each with its own place. */
 function datesApart(cell: Cell): Cell[] {
   const m = /^(.{0,14}\bdate)\s*(\S.{0,14}\bdate|date)$/i.exec(cell.text);
   if (!m) return [cell];
-  const x = cell.x + ((cell.right - cell.x) * (cell.text.length - m[2]!.length)) / cell.text.length;
+  // (where the file sets it, or as far along as its letters are)
+  const about = cell.x + ((cell.right - cell.x) * (cell.text.length - m[2]!.length)) / cell.text.length;
+  const x = cell.runs?.find((run) => Math.abs(run.x - about) <= 12 && m[2]!.startsWith(tidy(run.text)))?.x ?? about;
   return [{ ...cell, text: m[1]!, right: x }, { ...cell, text: m[2]!, x }];
 }
 
@@ -307,10 +321,11 @@ function columnsOf(row: readonly Cell[], above: readonly Cell[]): Columns | null
  * where the lower line has them: over them two names can stand so close that they came as one.
  */
 function columnsOver(row: readonly Cell[], above: readonly Cell[]): Columns | null {
-  const dates = row.flatMap(datesApart);
-  if (!dates.length || dates.length > 2 || !dates.every((cell) => plain(cell.text) === "date")) return null;
-  const over = (cell: Cell) => (a: Cell): boolean => a.x <= cell.right && a.right >= cell.x;
-  const others = above.filter((a) => !dates.some((cell) => over(cell)(a)));
+  const cells = row.flatMap(datesApart), over = (cell: Cell) => (a: Cell): boolean => a.x <= cell.right && a.right >= cell.x;
+  // (what else is on the lower line stands under none of the names: a panel beside the table)
+  const dates = cells.filter((cell, i) => i < 2 && plain(cell.text) === "date");
+  if (!dates.length || cells.some((cell, i) => i >= dates.length && (plain(cell.text) === "date" || above.some(over(cell))))) return null;
+  const others = above.filter((a) => lettered(a) && !dates.some((cell) => over(cell)(a)));
   return columnsOf([...dates.map((cell) => ({ ...cell, text: `${above.filter(over(cell)).map((a) => a.text).join(" ")} date` })), ...others].sort((a, b) => a.x - b.x), []);
 }
 
@@ -346,8 +361,8 @@ function rowOf(cells: readonly Cell[], columns: Columns, currency: string, decim
   const lead = leadingDates(first.text, columns.dates.length);
   if (!lead.dates.length) return null;
   const rest: Cell[] = line.slice(1);
-  // the second date, set as a cell of its own
-  if (lead.dates.length < columns.dates.length && lead.rest === "" && rest[0] && Math.abs(rest[0].x - columns.dates[1]!.x) <= DATE_SLACK) {
+  // the second date, set as a cell of its own: where its column is, or anywhere before the descriptions start
+  if (lead.dates.length < columns.dates.length && lead.rest === "" && rest[0] && (Math.abs(rest[0].x - columns.dates[1]!.x) <= DATE_SLACK || rest[0].x < (columns.description ?? 0) - DATE_SLACK)) {
     const next = leadingDates(rest[0].text, 1);
     if (next.dates.length) {
       lead.dates.push(next.dates[0]!);
@@ -382,8 +397,8 @@ function moneyOf(cells: readonly Cell[], columns: Columns, currency: string, dec
     rest.pop();
   }
   // (the first of the columns beside the wording is where the wording ends)
-  const edge = Math.min(...columns.aside.map((other) => other.x - DATE_SLACK));
-  const words = rest.map((cell, i) => (i > 0 && cell.x >= edge ? "" : leftOf(cell, edge))).filter((text) => text !== "");
+  const beyond = Math.min(...columns.aside.map((other) => other.x));
+  const words = rest.map((cell, i) => (i > 0 && cell.x >= beyond - DATE_SLACK ? "" : leftOf(cell, beyond, DATE_SLACK))).filter((text) => text !== "");
   return { words: words.join(" "), money };
 }
 
@@ -550,9 +565,13 @@ export function readPdfStatement(pages: readonly PdfPage[], hints: PdfHints = {}
     };
     for (let n = 0; n < page.length; n++) {
       const line = page[n]!;
-      const before = page[n - 1];
+      // the line above this one, past what only stands beside it (a mark in the margin, a panel)
+      const [left, right] = [line.cells[0]!.x, line.cells.at(-1)!.right];
+      const before = page.slice(Math.max(0, n - 3), n).reverse().find((one) => one.cells.some((cell) => lettered(cell) && cell.x <= right && cell.right >= left));
       const above = before && line.y - before.y <= Math.max(line.h, before.h, 1) * 2.5 ? before.cells : [];
-      const named = columnsOf(line.cells, above) ?? columnsOver(line.cells, above);
+      /** The line from its first word on. */
+      const worded = line.cells.slice(line.cells.findIndex(lettered));
+      const named = columnsOf(worded, above) ?? columnsOver(worded, above);
       if (named) {
         columns = named;
         banked = named.numbers.some((number) => number.role === "out" || number.role === "in");
@@ -564,13 +583,20 @@ export function readPdfStatement(pages: readonly PdfPage[], hints: PdfHints = {}
         at.end = line;
         continue;
       }
-      const text = plain(line.cells.map((cell) => cell.text).join(" "));
+      // (a mark in the margin, or a panel on either side of the table, is none of it)
+      const [from, to] = columns
+        ? [Math.min(columns.numbered ?? Infinity, columns.description ?? Infinity, ...columns.dates.map((date) => date.x)) - 2, Math.max(...columns.numbers.map((number) => number.right), ...columns.dates.map((date) => date.x)) + DATE_SLACK]
+        : [-Infinity, Infinity];
+      const cells = line.cells.filter((cell) => cell.right >= from && cell.x <= to), first = cells[0];
+      if (!first) continue;
+      const text = plain(cells.slice(Math.max(0, cells.findIndex(lettered))).map((cell) => cell.text).join(" "));
       if (PAYMENTS.test(text)) under = "payments";
       else if (INTEREST.test(text)) under = "interest";
-      else if (under && line.cells.length === 1 && /charge|purchase|transaction|activit|credit|achat/.test(text)) under = "";
+      // (another heading of the kind, at the table's own edge: no line of it, and no words under one)
+      else if (under && /charge|purchase|transaction|activit|credit|achat/.test(text) && first.x < (columns?.description ?? Infinity) - 4 && !(columns && rowOf(cells, columns, currency, decimal))) under = "";
       // a heading that names an account and its number: the lines under it are that account's, also after a page
       // that names it again ("(continued)")
-      const heading = headingOf(line.cells, currency, decimal);
+      const heading = headingOf(cells, currency, decimal);
       if (heading) {
         const known = sections.findIndex((one) => one.last4 === heading.last4);
         section = known >= 0 ? known : sections.push(heading) - 1;
@@ -584,7 +610,7 @@ export function readPdfStatement(pages: readonly PdfPage[], hints: PdfHints = {}
       if (!columns) continue;
       const near = (from: { y: number; h: number } | null, times: number): boolean => from !== null && line.y - from.y <= Math.max(line.h, from.h, 1) * times;
       const starts: number = columns.description ?? columns.dates[columns.dates.length - 1]!.x + 20;
-      const row = rowOf(line.cells, columns, currency, decimal);
+      const row = rowOf(cells, columns, currency, decimal);
       if (row) {
         drop();
         if (Object.keys(row.money).length) take(row, line);
@@ -599,7 +625,6 @@ export function readPdfStatement(pages: readonly PdfPage[], hints: PdfHints = {}
         }
         continue;
       }
-      const cells = line.cells, first = cells[0]!;
       if (first.x < starts - 4) {
         drop();
         at.last = null;
@@ -681,8 +706,9 @@ export function readPdfStatement(pages: readonly PdfPage[], hints: PdfHints = {}
         // (the first page says what the statement is; the small print after it can name anything)
         if (n === 0 && CARD.test(text)) said.card = true;
         if (text.length > 80) return;
-        /** What stands under a label, on the next line, where nothing stands beside it. */
-        const under = (): string => page[row + 1]?.cells.find((c) => c.x <= cell.right + 12 && c.right >= cell.x - 12)?.text ?? "";
+        /** What stands under a label, on the next line, where nothing stands beside it (something else can stand between, further along). */
+        const under = (): string => page.slice(row + 1, row + 4).filter((next, i) => i === 0 || next.y - line.y <= Math.max(line.h, 1) * 2.5)
+          .flatMap((next) => next.cells).find((c) => c.x <= cell.right + 12 && c.right >= cell.x - 12)?.text ?? "";
         if (!said.opening && isLabel(text, OPENING)) said.opening = beside(line.cells, at, currency, decimal);
         else if (!said.closing && isLabel(text, CLOSING)) said.closing = beside(line.cells, at, currency, decimal);
         if (!said.period && PERIOD.test(text)) {
