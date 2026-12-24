@@ -1,14 +1,16 @@
-import { Check, Clapperboard, Film, RotateCcw, Shuffle, Sparkles, Star, Timer } from "lucide-react";
+import { Check, Clapperboard, Film, RotateCcw, Shuffle, Star, Timer } from "lucide-react";
 import { useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { NG_WHYS, ngClock, ngSide, ngTime } from "../../data/dramaNg";
 import type { T } from "../../i18n";
 import { haptic } from "../../lib/sfx";
-import { NG_CHECK, NG_COUNT, NG_MOST, NG_OUT, NG_WINDOW } from "../../shared/dramaTimes";
-import type { DramaNg, DramaNgEnd, DramaNgRow, DramaView } from "../../shared/protocol";
+import { NG_CHECK, NG_MOST, NG_OUT, NG_WINDOW } from "../../shared/dramaTimes";
+import type { DramaNg, DramaNgRow, DramaView } from "../../shared/protocol";
 import { useStore } from "../../store";
 import { PuppetFace } from "./CueCard";
 import { FamousHere, minutes, mmss } from "./film";
-import type { Actor, Face } from "./parts";
+import { inTeam } from "./NgBoard";
+import { Cast, type Actor, type Face } from "./parts";
+import type { Mood } from "./puppetArt";
 import { Words } from "./Words";
 import "./ng.css";
 
@@ -24,7 +26,6 @@ type Send = (x: string, data?: Record<string, unknown>) => void;
 /** Somebody in a part: how the parents make one of them out of a name (the one phone has no seats). */
 export type ActorOf = (pid: string, role: T) => Actor;
 
-export const inTeam = (k: number): CSSProperties => ({ ["--team" as string]: `var(${ngSide(k).gel})` }) as CSSProperties;
 /** Whose go it is. */
 export const teamUp = (a: NgNow) => a.order[a.turn] ?? a.order[a.order.length - 1];
 
@@ -366,7 +367,7 @@ function Fuse({ at, ms, now }: { at: number; ms: number; now: () => number }) {
  * A team's go, on a phone. `me`: whose phone it is; none, it's the only one, and it lies with somebody from another team,
  * who is all the judges there are.
  */
-export function NgPlay({ v, a, me, host, nameOf, face, actorOf, now, send, settle }: { v: DramaView; a: NgNow; me?: string; host: boolean; nameOf: (pid: string) => string; face: Face; actorOf: ActorOf; now: () => number; send: Send; settle: <A extends unknown[]>(fn: (...args: A) => void) => (...args: A) => void }) {
+export function NgPlay({ v, a, me, host, face, actorOf, now, send, settle }: { v: DramaView; a: NgNow; me?: string; host: boolean; face: Face; actorOf: ActorOf; now: () => number; send: Send; settle: <A extends unknown[]>(fn: (...args: A) => void) => (...args: A) => void }) {
   const zh = useStore().lang === "zh";
   const tx = (x: T) => (zh ? x.zh : x.en);
   const k = teamUp(a);
@@ -378,6 +379,12 @@ export function NgPlay({ v, a, me, host, nameOf, face, actorOf, now, send, settl
   const called = !!me && calling.includes(me);
   const spent = a.ngs >= NG_MOST;
   const cast = (a.casts[k] ?? []).flatMap((pid, j) => (pid ? [{ pid, role: a.parts[j].role }] : []));
+  // the team, in costume
+  const onStage = (mood: Mood) => (
+    <div className="dm-ng-stage" aria-hidden="true">
+      <Cast actors={cast.map((c) => actorOf(c.pid, c.role))} moods={Object.fromEntries(cast.map((c) => [c.pid, mood]))} />
+    </div>
+  );
   const row = a.rows[a.rows.length - 1];
   const why = a.why === null ? null : NG_WHYS[a.why];
   const reasons = judge && (
@@ -399,15 +406,7 @@ export function NgPlay({ v, a, me, host, nameOf, face, actorOf, now, send, settl
       {a.stage === "wait" ? (
         <div className="dm-ng-wait" key={`w${a.turn}`}>
           <h2>{ours ? (zh ? "轮到你们了！" : "You're on!") : zh ? `${side.name.zh}上场！` : `${side.name.en}, you're on!`}</h2>
-          <ul className={`dm-ng-cast n${cast.length}`}>
-            {cast.map((c) => (
-              <li key={c.pid}>
-                <PuppetFace actor={actorOf(c.pid, c.role)} size={76} mood="proud" />
-                <strong>{tx(c.role)}</strong>
-                <small>{c.pid === me ? (zh ? "你" : "You") : nameOf(c.pid)}</small>
-              </li>
-            ))}
-          </ul>
+          {onStage("proud")}
           <p>
             <Words
               text={
@@ -440,6 +439,7 @@ export function NgPlay({ v, a, me, host, nameOf, face, actorOf, now, send, settl
           ) : a.stage === "out" ? (
             <div className={`dm-ng-out ${row?.out ? "is-lost" : ""}`} key="o">
               <strong>{row?.out ? (zh ? "没拍完" : "Not finished") : zh ? "过！" : "Got it!"}</strong>
+              {onStage(row?.out ? "sad" : "laugh")}
               <p>{row && !row.out ? (row.takes === 1 ? (zh ? "一条过，一次都没 NG" : "In one take. Not a single cut") : zh ? `拍了 ${row.takes} 条，NG ${row.whys.length} 次` : `${row.takes} takes, ${row.whys.length} ${row.whys.length === 1 ? "cut" : "cuts"}`) : zh ? "这一幕，他们没演到最后" : "They never got to the end"}</p>
               <Fuse at={a.at} ms={NG_OUT} now={now} />
               <small>{a.turn + 1 < a.order.length ? (zh ? `下一队：${ngSide(a.order[a.turn + 1]).name.zh}` : `Next: ${ngSide(a.order[a.turn + 1]).name.en}`) : zh ? "马上公布成绩" : "The results are next"}</small>
@@ -519,7 +519,7 @@ export function Count({ a, now }: { a: NgNow; now: () => number }) {
 }
 
 /** The button at the bottom, for each stage of it. (None: the caller has something else to put there.) */
-export function NgDock({ v, a, me, host, now, send, settle }: { v: DramaView; a: NgNow; me?: string; host: boolean; now: () => number; send: Send; settle: <A extends unknown[]>(fn: (...args: A) => void) => (...args: A) => void }): ReactNode {
+export function NgDock({ v, a, me, host, send, settle }: { v: DramaView; a: NgNow; me?: string; host: boolean; send: Send; settle: <A extends unknown[]>(fn: (...args: A) => void) => (...args: A) => void }): ReactNode {
   const zh = useStore().lang === "zh";
   const table = !me;
   const ours = !!me && (v.ng!.teams[teamUp(a)] ?? []).includes(me);
@@ -545,51 +545,5 @@ export function NgDock({ v, a, me, host, now, send, settle }: { v: DramaView; a:
             : a.stage === "out"
               ? zh ? "先歇一会儿" : "Take a breath"
               : zh ? "他们在拍" : "They're rolling";
-  void now;
-  void NG_COUNT;
   return <p className="net-wait dm-ng-say">{words}</p>;
-}
-
-/* ------------------------------------------------------------------ the board */
-
-/** What a team was stopped for: 笑场 2 次，忘词了 1 次. */
-export function whysOf(whys: (number | null)[], zh: boolean): string {
-  const n = NG_WHYS.map((w, i) => ({ w, n: whys.filter((x) => x === i).length })).filter((x) => x.n);
-  if (!n.length) return "";
-  return n.map((x) => (zh ? `${x.w.zh}${x.n > 1 ? ` ${x.n} 次` : ""}` : `${x.w.en.toLowerCase()}${x.n > 1 ? ` ×${x.n}` : ""}`)).join(zh ? "，" : ", ");
-}
-
-/** How it ended, quickest first. */
-export function NgBoard({ end, losers, nameOf, me }: { end: DramaNgEnd; losers: string[]; nameOf: (pid: string) => string; me?: string }) {
-  const zh = useStore().lang === "zh";
-  return (
-    <ol className="dm-ng-board">
-      {end.rows.map((r, i) => {
-        const team = end.teams[r.team] ?? [];
-        const why = whysOf(r.whys, zh);
-        return (
-          <li key={r.team} style={{ ...inTeam(r.team), ["--i" as string]: i } as CSSProperties} className={`${r.team === end.win ? "is-win" : ""} ${team.some((p) => losers.includes(p)) ? "is-last" : ""}`}>
-            <b className="tabular">{r.out ? "–" : i + 1}</b>
-            <span>
-              <strong>
-                {zh ? ngSide(r.team).name.zh : ngSide(r.team).name.en}
-                {r.team === end.win && <Sparkles size={16} strokeWidth={2.4} aria-hidden="true" />}
-              </strong>
-              <small>{team.map((p) => (p === me ? (zh ? "你" : "you") : nameOf(p))).join(zh ? "、" : ", ")}</small>
-              <em>{r.out ? (zh ? "没演到最后" : "Never got to the end") : !r.whys.length ? (zh ? "一条过" : "One take") : `${zh ? `NG ${r.whys.length} 次` : `${r.whys.length} ${r.whys.length === 1 ? "cut" : "cuts"}`}${why ? (zh ? `：${why}` : `: ${why}`) : ""}`}</em>
-            </span>
-            <strong className="tabular">{r.out ? (zh ? "没拍完" : "–") : ngTime(r.ms, zh)}</strong>
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
-/** Who won, in one line. */
-export function ngHeadline(end: DramaNgEnd, zh: boolean): string {
-  if (end.win === null) return zh ? "谁都没拍完！" : "Nobody finished!";
-  const s = ngSide(end.win);
-  const one = !end.rows.find((r) => r.team === end.win)?.whys.length;
-  return zh ? `${s.name.zh}${one ? "一条过，" : ""}赢了！` : `${s.name.en} wins${one ? " in one take" : ""}!`;
 }

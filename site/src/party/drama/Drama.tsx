@@ -353,13 +353,13 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     );
     body = <NgBrief v={v} a={ng} nameOf={nameOf} actorOf={actorOf} send={ngSend} />;
   } else if (v.phase === "act" && ng) {
-    actions = <NgDock v={v} a={ng} host now={Date.now} send={ngSend} settle={settle} />;
+    actions = <NgDock v={v} a={ng} host send={ngSend} settle={settle} />;
     body = (
       <>
         <div className="dm-ra-set" aria-hidden="true">
           <Backdrop {...stageOf(v)} live look={lookOf(staging, 0, v.cast.length)} />
         </div>
-        <NgPlay v={v} a={ng} host nameOf={nameOf} face={face} actorOf={actorOf} now={Date.now} send={ngSend} settle={settle} />
+        <NgPlay v={v} a={ng} host face={face} actorOf={actorOf} now={Date.now} send={ngSend} settle={settle} />
       </>
     );
   } else if (v.phase === "brief") {

@@ -1,6 +1,7 @@
 import { ImageDown } from "lucide-react";
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { GAME_BY_ID } from "../../games/registry";
+import { ngSide, ngTime } from "../../data/dramaNg";
 import { GALA } from "../../data/dramaVoiceWords";
 import type { T } from "../../i18n";
 import { sfx } from "../../lib/sfx";
@@ -8,12 +9,12 @@ import { useRoomIfAny } from "../../online/RoomContext";
 import { GALA_AFTER_PAY, GALA_NOW } from "../../shared/dramaTimes";
 import type { DramaView } from "../../shared/protocol";
 import { useStore } from "../../store";
-import { ceremonyAt, ceremonySteps, nightAwards, nightNumbers, partIn, ranking, type Award, type AwardKey, type CerStep, type Part } from "./awards";
+import { bowing, ceremonyAt, ceremonySteps, nightAwards, nightNumbers, partIn, ranking, type Award, type AwardKey, type CerStep, type Part } from "./awards";
 import { AwardScene, Bows, named, Opening, useGuests } from "./Gala";
 import { art, MaskArt, TrophyArt, type Actor, type Face } from "./parts";
 import { madeOf, PictureSheet, type Made } from "./PictureSheet";
 import type { Poster } from "./poster";
-import { CLAPPER, EAGLE_EYE, LENS, QUILL, ROSE, standalone, TOMATO } from "./props";
+import { CLAPPER, EAGLE_EYE, LENS, QUILL, ROSE, standalone, STOPWATCH, TOMATO } from "./props";
 import { colorOfSeat } from "./Puppet";
 import { lookFor, puppetSvg, svgUrl } from "./puppetArt";
 import { narrate, speak } from "./narrator";
@@ -87,7 +88,7 @@ export function useCeremonySounds(step: CerStep, index: number, on: boolean, voi
       // (recorded, the narrator stops where the name goes: the drum rolls, the light finds them, and the room says it)
       const words = { pre: GALA.pre, intro: GALA.intro, credits: GALA.credits } as const;
       if (step.k === "pre" || step.k === "intro" || step.k === "credits") narrate(lang, [{ gala: step.k }], words[step.k][lang]);
-      else if (a && step.k === "award" && !step.open) narrate(lang, [{ gala: `award-${a.key}` }], zh ? `下一个奖：${a.title.zh}！` : `Next: ${a.title.en}!`);
+      else if (a && step.k === "award" && !step.open) narrate(lang, [a.key === "crew" ? { ng: "crew" } : { gala: `award-${a.key}` }], zh ? `下一个奖：${a.title.zh}！` : `Next: ${a.title.en}!`);
       else if (a && step.k === "award" && !recorded(lang)) window.setTimeout(() => speak(zh ? `获奖的是，${names(a.winners)}！` : `And the award goes to ${names(a.winners)}!`, lang), 350);
     }
     // the curtain call's own fanfare is the room's (useTableSounds); the opening's is the voice
@@ -100,7 +101,7 @@ export function useCeremonySounds(step: CerStep, index: number, on: boolean, voi
 }
 
 /** What each award hands out: the drawn ones (props.ts); the culprit's mask and the trophy are pictures. */
-const PRIZE: Record<Exclude<AwardKey, "liar" | "best">, string> = { fans: ROSE, tomato: TOMATO, busy: CLAPPER, writer: QUILL, detective: LENS, eagle: EAGLE_EYE };
+const PRIZE: Record<Exclude<AwardKey, "liar" | "best">, string> = { fans: ROSE, tomato: TOMATO, busy: CLAPPER, writer: QUILL, detective: LENS, eagle: EAGLE_EYE, crew: STOPWATCH };
 
 /** An award's picture. */
 export function AwardIcon({ k }: { k: AwardKey }) {
@@ -148,7 +149,10 @@ export function creditBlocks(v: DramaView, name: (pid: string) => string, host: 
   acts.forEach((a, i) => {
     const notes: string[] = [];
     if (a.culprit && !a.quiet) notes.push(zh ? `坏人 ${name(a.culprit)}，${a.caught ? "被识破了" : `骗过了 ${a.fooled} 个人`}` : `Culprit: ${name(a.culprit)}, ${a.caught ? "caught" : `fooled ${a.fooled}`}`);
-    if (a.best.length) notes.push(zh ? `最佳演员 ${list(a.best)}` : `Best actor: ${list(a.best)}`);
+    if (a.ng) {
+      const won = a.ng.rows.find((r) => r.team === a.ng!.win);
+      notes.push(won ? (zh ? `不 NG 挑战，${ngSide(won.team).name.zh}最快` : `One-take challenge: ${ngSide(won.team).name.en} was fastest`) : zh ? "不 NG 挑战，谁都没拍完" : "One-take challenge: nobody finished");
+    } else if (a.best.length) notes.push(zh ? `最佳演员 ${list(a.best)}` : `Best actor: ${list(a.best)}`);
     if (a.early.length) notes.push(zh ? `当场识破 ${list(a.early)}` : `Called it early: ${list(a.early)}`);
     if (a.by) notes.push(zh ? `编剧 ${name(a.by)}` : `Written by ${name(a.by)}`);
     else if (a.credit) notes.push(zh ? `编剧 ${a.credit}` : `Written by ${a.credit}`);
@@ -162,8 +166,10 @@ export function creditBlocks(v: DramaView, name: (pid: string) => string, host: 
       key: `act${i}`,
       head: zh ? `第 ${i + 1} 幕` : `Act ${i + 1}`,
       title: zh ? `《${a.title.zh}》` : `“${a.title.en}”`,
-      rows: a.cast.map((c) => ({ left: tr(c.role, zh) || (zh ? "演员" : "Actor"), right: name(c.pid) })),
-      cast: a.cast.map((c) => ({ pid: c.pid, ...partIn(a, c) })),
+      rows: a.ng
+        ? a.ng.rows.map((r) => ({ left: `${tr(ngSide(r.team).name, zh)} ${r.out ? (zh ? "没拍完" : "didn't finish") : ngTime(r.ms, zh)}`, right: list(a.ng!.teams[r.team] ?? []) }))
+        : a.cast.map((c) => ({ left: tr(c.role, zh) || (zh ? "演员" : "Actor"), right: name(c.pid) })),
+      cast: bowing(a.ng, a.cast).map((c) => ({ pid: c.pid, ...partIn(a, c) })),
       notes,
       ...(roses || tomatoes ? { cheer: [roses, tomatoes] as [number, number] } : {}),
     });

@@ -38,7 +38,7 @@ export function FamousRow({ c, again }: { c: Pick<Classic, "clips">; again?: boo
   const zh = lang === "zh";
   const here = useContext(FamousHere);
   if (!here) return null;
-  const long = minutes(c.clips?.[0]?.[1], zh);
+  const long = again ? "" : minutes(c.clips?.[0]?.[1], zh);
   const what = again ? (zh ? "看看原版怎么演的" : "See how they did it") : here.tv ? (zh ? "电视放原片" : "Original on TV") : zh ? "先看原片" : "The original";
   const steps = again ? null : here.steps;
   if (!(here.open && c.clips?.length) && !steps) return null;
@@ -71,7 +71,7 @@ export function useFamous(v: DramaView, tv: boolean, send: (rest: Record<string,
   const c = v.classic;
   const between = v.phase === "brief" || v.phase === "reveal";
   // 不 NG 挑战: how far into it the scene goes, once the table has said
-  const cut = v.ng?.act?.to ?? null;
+  const cut = v.ng?.act?.to ?? v.result?.ng?.to ?? null;
   const key = `${v.round}|${v.phase}|${c?.id ?? ""}`;
   // the act has begun, or the next one is dealt
   useEffect(() => setMine(false), [key, tv]);

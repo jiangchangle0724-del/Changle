@@ -21,7 +21,7 @@ import { roleGuide } from "./book";
 import { beatsOf } from "./cues";
 import { FamousRow } from "./film";
 import { ngTime } from "../../data/dramaNg";
-import { NgBoard, ngHeadline } from "./Ng";
+import { NgBoard, ngHeadline } from "./NgBoard";
 import { Living } from "./living";
 import { useWhole } from "./oneLook";
 import { ReadSetup } from "./Reader";

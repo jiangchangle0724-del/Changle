@@ -63,8 +63,11 @@ export const SHOW = {
   original: t("先看一眼原片！", "First, a look at the original!"),
 } satisfies Record<string, T>;
 
-/** Each award, up to where the name goes. What it's for is on the screen (awards.ts), and there are under three seconds. */
-export const AWARD_WORDS: Record<AwardKey, T> = {
+/**
+ * Each award, up to where the name goes. What it's for is on the screen (awards.ts), and there are under three seconds.
+ * (黄金剧组 is 不 NG 挑战's, and its director hands it out: `NG.crew`.)
+ */
+export const AWARD_WORDS: Record<Exclude<AwardKey, "crew">, T> = {
   busy: t("劳模奖，颁给……", "Hardest Working goes to..."),
   writer: t("金牌编剧，颁给……", "Star Writer goes to..."),
   tomato: t("番茄收割机，颁给……", "Tomato Magnet goes to..."),
@@ -103,7 +106,7 @@ export const NG = {
 export const GALA = {
   pre: t("今晚的演出，到此结束。", "And that's the show."),
   intro: t("欢迎来到，戏精大赏颁奖典礼！", "Welcome to the Drama Queens Awards!"),
-  ...(Object.fromEntries(Object.entries(AWARD_WORDS).map(([k, w]) => [`award-${k}`, w])) as Record<`award-${AwardKey}`, T>),
+  ...(Object.fromEntries(Object.entries(AWARD_WORDS).map(([k, w]) => [`award-${k}`, w])) as Record<`award-${Exclude<AwardKey, "crew">}`, T>),
   credits: t("谢谢今晚的每一位戏精！", "Thank you to every drama queen here tonight!"),
 } satisfies Record<string, T>;
 

@@ -6748,7 +6748,59 @@ test("drama: 不 NG 挑战 (Steve on Dec 24: \"这个可以套进去\"): teams, 
   t.advance(5_000);
   v = t.view<V>("p0");
   ok(v.phase === "reveal" && v.result!.ng!.win === null && v.result!.losers.length === 6 && !v.result!.best.length, "nobody finished: everybody pays");
-  ok(storyOf(v) !== null && frontPage(storyOf(v)!, (p) => p) !== null, "and that makes the front page too");
+  ok(/没拍完|正片/.test(frontPage(storyOf(v)!, (p) => p)!.head.zh), "and that makes the front page too");
+
+  // ---- the night: the credits, the papers, and an award for the whole team
+  t.advance(STAMP_AFTER + 100);
+  t.g("p0", "next");
+  t.g("p0", "go");
+  for (const _ of [0, 1]) {
+    t.g("p0", "roll");
+    t.advance(3_000 + (_ ? 9_000 : 20_000));
+    t.g("p0", "done");
+    t.advance(6_000);
+    t.advance(5_000);
+  }
+  v = t.view<V>("p0");
+  ok(v.phase === "reveal" && v.result!.ng!.rows.every((x) => !x.whys.length && x.takes === 1), "nobody was stopped once");
+  const best = v.result!.ng!.win!;
+  const page = frontPage(storyOf(v)!, (p) => p)!;
+  ok(!/[{}]/.test(page.head.zh + page.head.en + page.quote.zh + page.quote.en) && teams[best].includes(page.pid), "the front page is the winners', every word filled in");
+  t.advance(STAMP_AFTER + 100);
+  t.g("p0", "next");
+  v = t.view<V>("p0");
+  ok(v.phase === "end" && v.acts!.length === 3, "three acts, and the curtain call");
+  ok(JSON.stringify(frontPage(storyOfAct(v.acts![2], 2), (p) => p)) === JSON.stringify(page), "the same front page out of the night's file");
+  const prizes = nightAwards(v, t.ids.filter((p) => p !== "p6"));
+  const crew = prizes.find((x) => x.key === "crew");
+  const wins = teams.map((_, k) => v.acts!.filter((x) => x.ng!.win === k).length);
+  ok(wins[0] === wins[1] ? !crew : crew?.winners.slice().sort().join() === teams[wins[0] > wins[1] ? 0 : 1].slice().sort().join(), `黄金剧组 is the team with more wins (${wins}), if there is one`);
+  ok(!prizes.some((x) => x.key === "best"), "and nobody is best actor for a race");
+  ok(Object.keys(tonightsParts(v)).length === 6, "everybody comes to the curtain call as what they played");
+});
+
+test("drama: 不 NG 挑战's front pages: every headline fits what happened, in both languages", () => {
+  const row = (team: number, ms: number, ngs: number, out = false) => ({ team, ms, takes: ngs + 1, ...(out ? { out: true } : {}), whys: Array.from({ length: ngs }, () => null) });
+  const teams = [["a", "b"], ["c", "d"], ["e", "f"]];
+  const cast = [{ pid: "a", role: { zh: "白素贞", en: "Bai Suzhen" } }, { pid: "b", role: { zh: "许仙", en: "Xu Xian" } }];
+  const seen = new Set<string>();
+  for (let no = 0; no < 24; no++)
+    for (const ng of [
+      { rows: [row(0, 48_300, 1), row(1, 72_400, 3)], teams, win: 0 },
+      { rows: [row(0, 48_300, 1), row(1, 72_400, 0)], teams, win: 0 },
+      { rows: [row(0, 48_300, 2)], teams, win: 0 },
+      { rows: [row(0, 61_000, 2), row(1, 300_000, 1, true)], teams, win: 0 },
+      { rows: [row(0, 9_000, 0), row(1, 12_000, 1), row(2, 80_000, 2)], teams, win: 0 },
+      { rows: [row(0, 300_000, 0, true), row(1, 300_000, 3, true)], teams, win: null },
+    ]) {
+      const f = frontPage({ no, mode: "classic", cast, culprit: null, caught: false, best: ng.win === null ? [] : ["a", "b"], stars: {}, ng }, (p) => p.toUpperCase())!;
+      const all = [f.head, f.quote, f.caption, f.critic].flatMap((x) => [x.zh, x.en]).join("|");
+      ok(!/[{}]|undefined|NaN/.test(all), `nothing left to fill in: ${all}`);
+      ok(!/ 0 次|第 1 条|^0 Cuts|Take 1\b/.test(`${f.head.zh}|${f.head.en}`), `and it's true: ${f.head.zh} / ${f.head.en}`);
+      ok(/^[A-Z0-9“]/.test(f.head.en) && f.stars === 0, `an English headline starts like one: ${f.head.en}`);
+      seen.add(f.head.zh.replace(/[\d.]+/g, ""));
+    }
+  ok(seen.size >= 8, "all of them come round");
 });
 
 test("drama: 不 NG 挑战, when people come and go, and on one phone", () => {

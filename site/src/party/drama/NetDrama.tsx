@@ -396,8 +396,8 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
             <div className="dm-ra-set" aria-hidden="true">
               <Backdrop {...stageOf(v)} live look={lookOf(staging, 0, v.cast.length)} />
             </div>
-            <NgPlay v={v} a={ng} me={me} host={isHost} nameOf={nameOf} face={face} actorOf={actorOf} now={now} send={g} settle={settle} />
-            <Dock>{ng.stage === "run" && ng.judges.includes(me) && target ? <TossRow to={target} held={held} onToss={(kind, to) => { setHeld(kind); toss(kind, to); }} /> : <NgDock v={v} a={ng} me={me} host={isHost} now={now} send={g} settle={settle} />}</Dock>
+            <NgPlay v={v} a={ng} me={me} host={isHost} face={face} actorOf={actorOf} now={now} send={g} settle={settle} />
+            <Dock>{ng.stage === "run" && ng.judges.includes(me) && target ? <TossRow to={target} held={held} onToss={(kind, to) => { setHeld(kind); toss(kind, to); }} /> : <NgDock v={v} a={ng} me={me} host={isHost} send={g} settle={settle} />}</Dock>
           </>
         )}
 

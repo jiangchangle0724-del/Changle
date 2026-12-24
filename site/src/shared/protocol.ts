@@ -1113,8 +1113,8 @@ export type DramaNg = {
 };
 /** A team's go: how long it took, in how many takes, and what each NG was for. `out`: they never got to the end. */
 export type DramaNgRow = { team: number; ms: number; takes: number; out?: boolean; whys: (number | null)[] };
-/** The board, quickest first; who was in each team; which team won (null: nobody finished). */
-export type DramaNgEnd = { rows: DramaNgRow[]; teams: string[][]; win: number | null };
+/** The board, quickest first; who was in each team; which team won (null: nobody finished); how much of the original it was. */
+export type DramaNgEnd = { rows: DramaNgRow[]; teams: string[][]; win: number | null; to?: number | null };
 
 export type DramaView = {
   id: "drama";

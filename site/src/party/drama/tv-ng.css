@@ -1,0 +1,428 @@
+/*
+ * 不 NG 挑战 on the big screen (TvNg.tsx), on the stage's 1600 by 900 pixels (tv-show.css). `--team` is the colour of
+ * whichever team it's about.
+ */
+
+/* ---------- before the show: the teams, beside the poster ---------- */
+.tvd-ng-sides {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tvd-ng-sides li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 18px;
+  padding: 14px 20px;
+  border-radius: 24px;
+  background: color-mix(in oklab, var(--team) 15%, var(--dusk));
+  box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--team) 60%, transparent);
+}
+.tvd-ng-sides strong {
+  color: var(--team);
+  font-size: 32px;
+  font-weight: 800;
+}
+.tvd-ng-sides li > span {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tvd-ng-sides li > span.is-many {
+  zoom: 0.78;
+}
+.tvd-note svg {
+  vertical-align: -5px;
+}
+
+/* ---------- learning it ---------- */
+.tvd-ng-brief {
+  position: absolute;
+  top: 60px;
+  right: 50px;
+  bottom: 40px;
+  left: 50px;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 24px;
+}
+.tvd-ng-brief > header {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+}
+.tvd-ng-brief .tvd-title .tvx-bi {
+  justify-content: center;
+  font-size: 56px;
+}
+.tvd-ng-tip {
+  margin: 0;
+  color: var(--haze);
+  font-size: 28px;
+  font-weight: 700;
+}
+.tvd-ng-teams {
+  display: grid;
+  align-items: start;
+  gap: 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tvd-ng-teams.n2 {
+  grid-template-columns: 1fr 1fr;
+}
+.tvd-ng-teams.n3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+.tvd-ng-teams.n4 {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+}
+.tvd-ng-teams > li {
+  display: grid;
+  gap: 14px;
+  padding: 22px 26px 24px;
+  border-radius: 34px;
+  background: color-mix(in oklab, var(--team) 14%, var(--dusk));
+  box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--team) 50%, transparent);
+}
+.tvd-ng-teams > li.is-ready {
+  background: color-mix(in oklab, var(--team) 26%, var(--dusk));
+  box-shadow:
+    inset 0 0 0 4px var(--team),
+    0 24px 70px -30px var(--team);
+}
+.tvd-ng-teams h2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 46px;
+  margin: 0;
+  color: var(--team);
+  font-size: 38px;
+  font-weight: 900;
+}
+.tvd-ng-teams h2 i {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 18px;
+  border-radius: var(--r-pill);
+  background: var(--team);
+  color: var(--night);
+  font-size: 26px;
+  font-style: normal;
+}
+.tvd-ng-teams.n4 h2 {
+  font-size: 32px;
+}
+.tvd-ng-teams.n4 h2 i {
+  padding: 4px 12px;
+  font-size: 22px;
+}
+/* the team in costume, as big as the card has room for */
+.tvd-ng-cast {
+  position: relative;
+  height: 332px;
+}
+.tvd .tvd-ng-cast .dm-cast {
+  --fig-h: 242px;
+  right: 0;
+  bottom: 0;
+  left: 0;
+}
+.tvd-ng-teams.n3 .dm-cast {
+  --fig-h: 206px;
+}
+.tvd-ng-teams.n3 .dm-cast.n4 {
+  --fig-h: 168px;
+}
+.tvd-ng-teams.n4 .dm-cast {
+  --fig-h: 176px;
+}
+.tvd-ng-teams.n4 .dm-cast.n4,
+.tvd-ng-teams.n4 .dm-cast.n3 {
+  --fig-h: 142px;
+}
+.tvd-ng-teams.n3 .tvd-ng-cast {
+  height: 312px;
+}
+.tvd-ng-teams.n4 .tvd-ng-cast {
+  height: 290px;
+}
+.tvd-ng-teams.n3 .dm-plaque strong,
+.tvd-ng-teams.n4 .dm-plaque strong {
+  font-size: 23px;
+}
+.tvd-ng-teams li > p {
+  min-height: 34px;
+  margin: 0;
+  color: var(--haze);
+  font-size: 24px;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* ---------- a team's go ---------- */
+.tvd-ng .dm-ng-count {
+  position: absolute;
+  inset: 0;
+}
+.tvd-ng .dm-ng-count strong {
+  font-size: 340px;
+}
+/* (over their heads, on the curtain) */
+.tvd-ng.is-wait .tvd-theatre.is-act .dm-cast {
+  --fig-h: 262px;
+}
+.tvd-ng-up {
+  position: absolute;
+  inset: 34px 0 auto;
+  z-index: 8;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  text-align: center;
+  text-shadow: 0 6px 30px rgba(0, 0, 0, 0.85);
+}
+.tvd-ng-up strong {
+  color: var(--team);
+  font-family: var(--font-display);
+  font-size: 92px;
+  font-weight: 900;
+  line-height: 1.1;
+  animation: dm-ng-slam 0.5s var(--ease-pop) both;
+}
+:lang(en) .tvd-ng-up strong {
+  font-size: 72px;
+}
+.tvd-ng-up span {
+  font-size: 36px;
+  font-weight: 800;
+}
+.tvd-ng-stamp {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+  rotate: -4deg;
+}
+.tvd-ng-stamp strong {
+  color: var(--stop);
+  font-family: var(--font-display);
+  font-size: 290px;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  text-shadow:
+    0 0 6px var(--night),
+    0 12px 0 color-mix(in oklab, var(--stop) 42%, var(--night)),
+    0 0 90px color-mix(in oklab, var(--stop) 80%, transparent);
+  animation: dm-ng-slam 0.4s var(--ease-pop) both;
+}
+.tvd-ng-stamp span {
+  padding: 8px 40px 12px;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--night) 88%, transparent);
+  font-size: 52px;
+  font-weight: 900;
+}
+/* (a time: over the team's heads, so everyone sees their faces) */
+.tvd-ng-stamp.is-done {
+  align-content: start;
+  gap: 4px;
+  padding-top: 18px;
+}
+.tvd-ng-stamp.is-done span {
+  padding: 4px 32px 8px;
+  font-size: 40px;
+}
+.tvd-ng.is-out .tvd-theatre.is-act .dm-cast {
+  --fig-h: 262px;
+}
+.tvd-ng-stamp.is-done strong {
+  color: var(--go);
+  font-size: 112px;
+  text-shadow:
+    0 0 6px var(--night),
+    0 10px 0 color-mix(in oklab, var(--go) 40%, var(--night)),
+    0 0 90px color-mix(in oklab, var(--go) 60%, transparent);
+}
+.tvd-ng-stamp.is-lost strong {
+  color: var(--stop);
+  text-shadow:
+    0 0 6px var(--night),
+    0 10px 0 color-mix(in oklab, var(--stop) 42%, var(--night));
+}
+/* (the whole room goes red) */
+.tvd-ng-red {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  background: radial-gradient(circle at 50% 44%, color-mix(in oklab, var(--stop) 70%, transparent), color-mix(in oklab, var(--stop) 26%, transparent) 72%);
+  animation: dm-ng-red 0.9s var(--ease-out) both;
+  pointer-events: none;
+}
+/* under the stage, clear of the code to join (bottom right) */
+.tvd-ng-bar {
+  position: absolute;
+  top: 700px;
+  left: 50px;
+  z-index: 8;
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr) 430px;
+  align-items: center;
+  gap: 28px;
+  width: 1290px;
+  height: 172px;
+}
+.tvd-ng-who {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  font-size: 32px;
+  font-weight: 800;
+}
+.tvd-ng-who strong {
+  padding: 2px 26px 6px;
+  border-radius: var(--r-pill);
+  background: var(--team);
+  color: var(--night);
+  font-size: 40px;
+  font-weight: 900;
+}
+.tvd-ng-lamps {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 28px;
+}
+.tvd-ng-lamps i {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 3px var(--haze);
+}
+.tvd-ng-lamps i.is-on {
+  background: var(--stop);
+  box-shadow: 0 0 20px var(--stop);
+}
+.tvd-ng-clock {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+}
+.tvd-ng-clock b {
+  font-family: var(--font-display);
+  font-size: 122px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+.tvd-ng-clock span {
+  color: var(--haze);
+  font-size: 30px;
+  font-weight: 800;
+}
+.tvd-ng-clock.is-late b,
+.tvd-ng-clock.is-late span {
+  color: var(--stop);
+}
+.tvd-ng-judges {
+  display: grid;
+  gap: 12px;
+}
+.tvd-ng-judges p {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 800;
+}
+.tvd-ng-judges ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tvd-ng-judges li {
+  border-radius: 50%;
+  opacity: 0.72;
+}
+.tvd-ng-judges li.is-calling {
+  opacity: 1;
+  box-shadow:
+    0 0 0 6px var(--stop),
+    0 0 34px var(--stop);
+  animation: tvd-ng-buzz 0.3s linear 2;
+}
+.tvd-ng-judges li.is-ok {
+  opacity: 1;
+  box-shadow: 0 0 0 6px var(--go);
+}
+.tvd-ng-judges:has(li:nth-child(6)) ul {
+  zoom: 0.8;
+}
+@keyframes tvd-ng-buzz {
+  25% {
+    translate: -5px 0;
+  }
+  75% {
+    translate: 5px 0;
+  }
+}
+.tvd-ng-judges .dm-ng-fuse {
+  width: 100%;
+  height: 8px;
+  margin: 0;
+}
+
+/* ---------- the board, beside the bows ---------- */
+.tvd .dm-ng-board {
+  gap: 16px;
+}
+.tvd .dm-ng-board li {
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  gap: 16px;
+  padding: 18px 24px 20px 18px;
+  border-radius: 26px;
+}
+.tvd .dm-ng-board b {
+  font-size: 40px;
+}
+.tvd .dm-ng-board li > span strong {
+  font-size: 32px;
+}
+.tvd .dm-ng-board li > span strong svg {
+  width: 26px;
+  height: 26px;
+}
+.tvd .dm-ng-board small {
+  font-size: 24px;
+}
+.tvd .dm-ng-board em {
+  font-size: 22px;
+}
+.tvd .dm-ng-board li > strong {
+  font-size: 34px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tvd-ng-up strong,
+  .tvd-ng-stamp strong,
+  .tvd-ng-red,
+  .tvd-ng-judges li.is-calling {
+    animation: none;
+  }
+  .tvd-ng-red {
+    opacity: 0.42;
+  }
+}

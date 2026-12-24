@@ -52,10 +52,16 @@
   font-size: var(--text-lg);
 }
 
-/* (the teams want the room: a smaller poster) */
+/* (the teams want the room: a smaller poster, that leaves the explaining to the line under the switch) */
 .dm.is-setup.is-ng {
-  --bill-h: clamp(150px, 27svh, 320px);
-  --bill-fig: clamp(70px, 13svh, 150px);
+  --bill-h: clamp(140px, 24svh, 320px);
+  --bill-fig: clamp(66px, 12.5svh, 160px);
+}
+.is-ng .dm-bill-text {
+  top: var(--space-4);
+}
+.is-ng .dm-bill-text > span {
+  display: none;
 }
 
 /* ---------- the teams ---------- */
@@ -114,7 +120,7 @@
   grid-template-columns: 40px minmax(0, 1fr);
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
   border-radius: var(--r-panel);
   background: color-mix(in oklab, var(--team) 15%, var(--color-surface));
   box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--team) 60%, transparent);
@@ -315,6 +321,7 @@
 .dm-ng {
   display: grid;
   flex: 1;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 1fr;
   gap: var(--space-3);
   align-content: stretch;
@@ -387,30 +394,17 @@
   line-height: var(--leading);
   text-wrap: pretty;
 }
-.dm-ng-cast {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-2) var(--space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
+/* the team, in costume, as they'd stand on the stage */
+.dm-ng-stage {
+  position: relative;
+  width: 100%;
+  height: clamp(150px, 27svh, 230px);
 }
-.dm-ng-cast li {
-  display: grid;
-  justify-items: center;
-  width: 104px;
-  line-height: 1.3;
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
-}
-.dm-ng-cast strong {
-  margin-top: var(--space-1);
-  font-weight: 800;
-}
-.dm-ng-cast small {
-  color: var(--team);
-  font-size: var(--text-sm);
-  font-weight: 700;
+.dm-ng-stage .dm-cast {
+  --fig-h: clamp(104px, 19svh, 168px);
+  right: 0;
+  bottom: 0;
+  left: 0;
 }
 .dm-ng-count {
   display: grid;
@@ -557,14 +551,14 @@
 .dm-ng-stop > strong {
   color: var(--stop);
   font-family: var(--font-display);
-  font-size: var(--text-poster);
+  font-size: clamp(5rem, 28vw, 8.5rem);
   font-weight: 900;
   line-height: 1;
   text-shadow: 0 0 60px color-mix(in oklab, var(--stop) 70%, transparent);
   animation: dm-ng-slam 0.42s var(--ease-pop) both;
 }
 :lang(en) .dm-ng-stop > strong {
-  font-size: clamp(4.5rem, 26vw, 7.5rem);
+  font-size: clamp(4rem, 22vw, 7rem);
 }
 @keyframes dm-ng-slam {
   from {

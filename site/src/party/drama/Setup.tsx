@@ -114,7 +114,7 @@ function PosterCast({ b, on }: { b: Bill; on: boolean }) {
  * `lit`: its picture is wanted now (the others wait for the one on show to arrive: `onLit`). A phone gets
  * the middle of the set at its own size (`bill-…`, 40 KB); `big`, the whole of it, for the big screen.
  */
-function Poster({ b, on, lit = true, big, onLit, onPick }: { b: Bill; on: boolean; lit?: boolean; big?: boolean; onLit?: () => void; onPick?: () => void }) {
+function Poster({ b, on, lit = true, big, line, onLit, onPick }: { b: Bill; on: boolean; lit?: boolean; big?: boolean; line?: T; onLit?: () => void; onPick?: () => void }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const inside = (
@@ -124,7 +124,7 @@ function Poster({ b, on, lit = true, big, onLit, onPick }: { b: Bill; on: boolea
       <PosterCast b={b} on={on} />
       <span className="dm-bill-text">
         <strong>{zh ? b.title.zh : b.title.en}</strong>
-        <span>{zh ? b.line.zh : b.line.en}</span>
+        <span>{zh ? (line ?? b.line).zh : (line ?? b.line).en}</span>
       </span>
     </>
   );
@@ -139,7 +139,7 @@ function Poster({ b, on, lit = true, big, onLit, onPick }: { b: Bill; on: boolea
  * The posters. The host swipes (or taps a name under them) and the one in the middle is on
  * tonight; everyone else sees the one that is.
  */
-export function Posters({ mode, onMode, big }: { mode: Show; onMode?: (m: Show) => void; big?: boolean }) {
+export function Posters({ mode, onMode, big, line }: { mode: Show; onMode?: (m: Show) => void; big?: boolean; /** what the one that's on says tonight, when it isn't what it always says */ line?: T }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const row = useRef<HTMLDivElement>(null);
@@ -196,7 +196,7 @@ export function Posters({ mode, onMode, big }: { mode: Show; onMode?: (m: Show) 
   useEffect(() => {
     if (going.current !== mode) show(mode, true);
   }, [mode]);
-  if (!onMode) return <Poster b={BILLS.find((b) => b.mode === mode) ?? BILLS[0]} on big={big} />;
+  if (!onMode) return <Poster b={BILLS.find((b) => b.mode === mode) ?? BILLS[0]} on big={big} line={line} />;
   const to = (m: Show) => {
     going.current = m;
     if (m !== mode) {

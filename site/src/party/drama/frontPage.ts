@@ -1,7 +1,9 @@
 import type { T } from "../../i18n";
 import { CAPTIONS, CRITICS, FILLERS, HEADS, QUOTES, type Beat, type Verdict } from "../../data/dramaPaper";
+import { ngSide, ngTime } from "../../data/dramaNg";
 import { READ_PASS } from "../../data/dramaReadingKinds";
-import type { DramaView } from "../../shared/protocol";
+import type { DramaNgEnd, DramaView } from "../../shared/protocol";
+import { bowing } from "./awards";
 import { hash, type Mood } from "./puppetArt";
 
 /*
@@ -27,6 +29,8 @@ export type Story = {
   stars: Record<string, number>;
   /** roses and tomatoes by the end of the act */
   thrown?: Record<string, [number, number]>;
+  /** 不 NG 挑战: the board (`cast` is whoever takes the bow) */
+  ng?: DramaNgEnd;
 };
 
 export type FrontPage = {
@@ -52,6 +56,9 @@ const inside = (role: string) => {
 /** What the culprit is called, with its article: the cookie thief. */
 const known = (label: string) => (/^(the|a|an) /i.test(label) ? label.replace(/^The /, "the ") : `the ${label}`);
 
+/** A team, in a sentence: 红队 / the Reds. */
+const sideName = (k: number, g: "zh" | "en", cap: (x: string) => string) => (g === "zh" ? ngSide(k).who.zh : cap(ngSide(k).who.en));
+
 /** As a headline has it: Was the Masked Dancer All Along. */
 const titled = (x: string) => x.replace(/(^|[\s-])([a-z])(\S*)/g, (all, gap: string, a: string, rest: string) => (/^(the|a|an|and|or|of|in|on|at|to|for|by|with|who|as)$/.test(a + rest) ? all : gap + a.toUpperCase() + rest));
 
@@ -59,6 +66,10 @@ const titled = (x: string) => x.replace(/(^|[\s-])([a-z])(\S*)/g, (all, gap: str
 export function beatOf(s: Story): { beat: Beat; pid: string } | null {
   const first = s.cast[0]?.pid;
   if (!first) return null;
+  if (s.ng) {
+    const won = s.ng.rows.find((r) => r.team === s.ng!.win);
+    return { beat: !won ? "ngNone" : won.whys.length ? "ng" : "ngOne", pid: s.cast[s.no % s.cast.length].pid };
+  }
   const star = s.best.find((p) => s.cast.some((c) => c.pid === p));
   if (s.mode === "show") {
     const culprit = s.culprit && s.cast.some((c) => c.pid === s.culprit) ? s.culprit : null;
@@ -88,20 +99,25 @@ export function frontPage(s: Story, nameOf: (pid: string) => string): FrontPage 
   const role = s.cast.find((c) => c.pid === pid)!.role;
   const stars = s.stars[pid] ?? 0;
   const [roses, tomatoes] = s.thrown?.[pid] ?? [0, 0];
+  // (不 NG 挑战: who won, and who came last, if that wasn't them too)
+  const won = s.ng?.rows.find((r) => r.team === s.ng!.win);
+  const last = won && s.ng!.rows.length > 1 ? s.ng!.rows[s.ng!.rows.length - 1] : undefined;
+  const heads = HEADS[beat].filter((h) => (last && !last.out && last.whys.length ? true : !/\{[bkm]\}/.test(h.zh)));
   const verdict: Verdict =
-    beat === "caught" || beat === "escaped" || beat === "framed" ? beat : tomatoes >= 4 && tomatoes > roses ? "tomatoes" : roses >= 5 ? "roses" : stars >= 4.3 ? "five" : stars >= 3.3 || !stars ? "four" : "less";
+    beat === "ng" || beat === "ngOne" ? "ng" : beat === "ngNone" ? beat : beat === "caught" || beat === "escaped" || beat === "framed" ? beat : tomatoes >= 4 && tomatoes > roses ? "tomatoes" : roses >= 5 ? "roses" : stars >= 4.3 ? "five" : stars >= 3.3 || !stars ? "four" : "less";
   const label = s.label ?? { zh: "坏人", en: "The culprit" };
   const say = (t: T, headline = false): T => {
     const cap = headline ? titled : (x: string) => x;
     const fill = (x: string, g: "zh" | "en") => {
-      const words: Record<string, string> = { n: nameOf(pid), c: g === "zh" ? label.zh : cap(known(label.en)), r: g === "zh" ? role.zh : cap(inside(role.en)), v: String(s.framed?.votes ?? 0), l: s.culprit ? nameOf(s.culprit) : "", f: String(roses), t: String(tomatoes) };
+      const words: Record<string, string> = { n: nameOf(pid), c: g === "zh" ? label.zh : cap(known(label.en)), r: g === "zh" ? role.zh : cap(inside(role.en)), v: String(s.framed?.votes ?? 0), l: s.culprit ? nameOf(s.culprit) : "", f: String(roses), t: String(tomatoes), ...(won ? { g: sideName(won.team, g, cap), s: g === "zh" ? ngTime(won.ms, true) : ngTime(won.ms, false).replace(/ s$/, cap(" seconds")) } : {}), ...(last ? { b: sideName(last.team, g, cap), k: String(last.takes), m: String(last.whys.length) } : {}) };
       return x.replace(/\{(\w)\}/g, (_, k: string) => words[k] ?? "");
     };
     return { zh: fill(t.zh, "zh"), en: fill(t.en, "en").replace(/^the /, "The ") };
   };
+  if (beat === "ngNone") return { head: say(pick(heads), true), pid, role, mood: "sad", caption: say(pick(CAPTIONS.other)), barred: false, quote: say(pick(QUOTES.ngNone, 1)), critic: pick(CRITICS), stars: 0, filler: pick(FILLERS, 2) };
   const face = beat === "caught" || beat === "escaped" || beat === "framed" ? beat : s.best.includes(pid) || stars >= 4 ? "best" : "other";
   const mood: Mood = beat === "caught" ? "scared" : beat === "escaped" ? "sly" : beat === "framed" ? "sad" : face === "best" ? "proud" : "shy";
-  return { head: say(pick(HEADS[beat]), true), pid, role, mood, caption: say(pick(CAPTIONS[face])), barred: beat === "caught", quote: say(pick(quotes(QUOTES[verdict]), 1)), critic: pick(CRITICS), stars, filler: pick(FILLERS, 2) };
+  return { head: say(pick(heads), true), pid, role, mood, caption: say(pick(CAPTIONS[face])), barred: beat === "caught", quote: say(pick(quotes(QUOTES[verdict]), 1)), critic: pick(CRITICS), stars, filler: pick(FILLERS, 2) };
 }
 
 /** The act on now, at its reveal. */
@@ -109,10 +125,10 @@ export function storyOf(v: DramaView): Story | null {
   const r = v.result;
   if (!r) return null;
   // (a rooms server from before Dec 23 doesn't number them)
-  return { no: r.paper ?? hash(v.cast.map((c) => c.pid).join()) + v.round, mode: v.mode, cast: v.cast.map((c) => ({ pid: c.pid, role: c.role })), culprit: r.culprit, label: v.scene?.culprit, caught: r.caught, quiet: r.quiet, framed: r.framed, best: r.best, stars: r.stars, thrown: r.thrown };
+  return { no: r.paper ?? hash(v.cast.map((c) => c.pid).join()) + v.round, mode: v.mode, cast: v.cast.map((c) => ({ pid: c.pid, role: c.role })), culprit: r.culprit, label: v.scene?.culprit, caught: r.caught, quiet: r.quiet, framed: r.framed, best: r.best, stars: r.stars, thrown: r.thrown, ng: r.ng };
 }
 
 /** And one of the night's, from its log. */
 export function storyOfAct(a: NonNullable<DramaView["acts"]>[number], i: number): Story {
-  return { no: a.paper ?? i, mode: a.mode, cast: a.cast.map((c) => ({ pid: c.pid, role: c.role })), culprit: a.culprit, label: a.label, caught: a.caught, quiet: a.quiet, framed: a.framed, best: a.best, stars: a.stars, thrown: a.thrown };
+  return { no: a.paper ?? i, mode: a.mode, cast: bowing(a.ng, a.cast).map((c) => ({ pid: c.pid, role: c.role })), culprit: a.culprit, label: a.label, caught: a.caught, quiet: a.quiet, framed: a.framed, best: a.best, stars: a.stars, thrown: a.thrown, ng: a.ng };
 }

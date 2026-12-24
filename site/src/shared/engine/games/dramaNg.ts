@@ -184,7 +184,7 @@ export function ngEnd(ng: Ng, teams: string[][]): { end: DramaNgEnd; won: DramaN
   const won = made.filter((r) => r.ms === made[0].ms);
   const last = made[made.length - 1];
   const lost = made.length < rows.length ? rows.filter((r) => r.out) : last && last.ms > made[0].ms ? made.filter((r) => r.ms === last.ms) : [];
-  return { end: { rows, teams: teams.map((t) => [...t]), win: won[0]?.team ?? null }, won, lost, made };
+  return { end: { rows, teams: teams.map((t) => [...t]), win: won[0]?.team ?? null, to: ng.to }, won, lost, made };
 }
 
 /** What the screens get of it. */
