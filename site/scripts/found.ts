@@ -408,7 +408,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
       steps: ["每轮一个裁判，一个没人听过的词。", "其他人每人一本词典，只有一本印了释义，拿到它的是老实人。拿到空白的，现编一个。", "轮流上台，一本正经地解释。裁判可以追问，也可以给一个人贴问号。", "裁判落槌，说谁是老实人。被指到的人得分，不管他老不老实；指对了，裁判也得分。"],
       asks: [
         ["都是些什么词？", "中文的有生僻字、方言、成语典故、菜名来历、歇后语、中药名、老物件、粤语俚语，还有冷知识、动物和温哥华的。"],
-        ["几个人最好玩？", "4 到 9 个人。3 个人也能开。"],
+        ["几个人最好玩？", "4 到 9 个人，3 个人也能开。一个人也行：三个人都说自己知道，只有一个没瞎编，你来当裁判，每天五个词。"],
       ],
     },
     en: {
@@ -417,7 +417,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
       steps: ["Each round has a judge, and a word nobody knows.", "Everyone else gets a dictionary. Only one has the meaning printed in it; the rest open a blank page and make one up.", "Take the stand in turn and explain it with a straight face. The judge may ask questions, and stick one question mark on a suspect.", "The judge names the honest one. Whoever is named scores, honest or not, and a judge who's right scores too."],
       asks: [
         ["What kind of words are they?", "Odd words, idioms, phobias, place names, slang and old jobs, with trivia, food, animals and a Vancouver set."],
-        ["How many people is best?", "Four to nine. Three can play."],
+        ["How many people is best?", "Four to nine, and three can play. On your own, you're the judge: three people swear they know, one really does, five words a day."],
       ],
     },
     like: ["undercover", "punchline", "drama"],
