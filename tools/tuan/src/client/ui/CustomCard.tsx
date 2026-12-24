@@ -8,6 +8,7 @@ import type { CustomPlan, CustomStatus } from "../../engine/custom";
 import { plainDollars } from "../../engine/money";
 import { vancouverDay } from "../../engine/time";
 import { keepCustoms, lookCustoms, myCustoms, photoUrl } from "../api";
+import { customGoing } from "../going";
 import { slotDayWords, t, type Key } from "../i18n";
 import { brandStyle, IconNext, money, svg } from "./common";
 
@@ -78,11 +79,9 @@ export function CustomCard({ slug, plan, small }: { slug: string; plan: CustomPl
   );
 }
 
-// ---------- on 我的 and on home ----------
+// ---------- on 我的 and in the cart ----------
 
 export const STATUS_WORDS: Record<CustomStatus, Key> = { new: "cuNew", quoted: "cuQuoted", agreed: "cuAgreed", making: "cuMaking", ready: "cuReady", done: "cuDone", declined: "cuDeclined", cancelled: "cuCancelled" };
-const GOING: readonly CustomStatus[] = ["new", "quoted", "agreed", "making", "ready"];
-
 /** One still going, as the smaller tickets of orders are: the day it's for on its stub, the way to its own page. */
 function MadeTicket({ card, now }: { card: Card; now: number }) {
   const { top, date } = slotDayWords(card.day, vancouverDay(now));
@@ -115,7 +114,7 @@ export function MyCustoms() {
   const [cards, setCards] = useState(() => myCustoms().map((one) => one.card));
   useEffect(() => {
     const held = myCustoms();
-    if (!held.some((one) => GOING.includes(one.card.status))) return;
+    if (!held.some((one) => customGoing(one.card))) return;
     lookCustoms(held.map(({ code, tail }) => ({ code, tail }))).then(
       ({ customs }) => {
         keepCustoms(customs);
@@ -124,7 +123,7 @@ export function MyCustoms() {
       () => undefined,
     );
   }, []);
-  const going = cards.filter((card) => GOING.includes(card.status)).sort((a, b) => Number(b.status === "quoted") - Number(a.status === "quoted") || a.day.localeCompare(b.day));
+  const going = cards.filter(customGoing).sort((a, b) => Number(b.status === "quoted") - Number(a.status === "quoted") || a.day.localeCompare(b.day));
   if (!going.length) return null;
   const now = Date.now();
   return (

@@ -6,6 +6,7 @@
 // On the shop's page it also goes into the cart, the same way in every shape: a round + on the
 // picture's corner, which opens into − how many + along the picture's foot (goods sold by weight, and
 // goods with options: the + opens their page, where the weight or the option is chosen).
+import type { ComponentChildren } from "preact";
 import type { ShopGood } from "../../api";
 import { BASE } from "../../base";
 import { SOLD_SHOWN } from "../../engine/hot";
@@ -70,9 +71,13 @@ interface GoodProps {
   onLess?: () => void;
   /** among the first a page shows (T61): asked for at once and first, not when the browser gets near */
   first?: boolean;
+  /** 热门 15 (Top.tsx): what stands on its picture, what it's counted by, and what opening it does besides */
+  badge?: ComponentChildren;
+  mine?: string;
+  onOpen?: () => void;
 }
 
-export function Good({ good, options = null, offerId, as = "tile", shop, qty = 0, onMore, onLess, mark = [], note, noteBack = false, when = [], first = false }: GoodProps) {
+export function Good({ good, options = null, offerId, as = "tile", shop, qty = 0, onMore, onLess, mark = [], note, noteBack = false, when = [], first = false, badge, mine, onOpen }: GoodProps) {
   const drawn = useDrawn();
   // (its own page: src/client/ui/GoodPage.tsx)
   const details = `${BASE}/t/${offerId}/${good.id}`;
@@ -96,14 +101,15 @@ export function Good({ good, options = null, offerId, as = "tile", shop, qty = 0
   const rank = all.reduce((best, one) => (one.hot && (!best || one.hot < best) ? one.hot : best), 0);
   const about = as !== "tile" && good.detail ? lineIn(said(good.detail), getLang()) : "";
   return (
-    <li class={`good-cell${row ? " good-row" : as === "large" ? " good-large" : ""}${photo ? "" : " good-plain"}`}>
-      <a class={left ? "good" : "good good-out"} href={details}>
+    <li class={`good-cell${row ? " good-row" : as === "large" ? " good-large" : ""}${photo ? "" : " good-plain"}`} data-top={mine}>
+      <a class={left ? "good" : "good good-out"} href={details} onClick={onOpen}>
         {/* (a row without a picture is its words alone, as on a menu) */}
         {(photo || !row) && (
           <span class="good-pic">
             {photo ? <img src={photoUrl(photo, as === "large" ? "m" : true)} alt="" loading={first ? undefined : "lazy"} fetchpriority={first ? "high" : undefined} decoding="async" /> : <span class="good-initial">{initial(good.name)}</span>}
             {!left && <span class="good-tag">{t("goodSoldOut")}</span>}
             {left && <SaleTag sale={lowest.sale} price={lowest.price} compareAt={lowest.compareAt} tile />}
+            {badge}
           </span>
         )}
         <span class="good-name">{mark.length ? marked(said(good.name), mark) : good.name}</span>

@@ -54,8 +54,11 @@ for (const en of [false, true]) for (const width of [320, 390]) {
       await page.route("**/api/my", route => route.fulfill({ json: { now, me, shops: [live ? shop : { ...shop, status: "pending", application }] } }));
       await page.goto("/tuan/my");
       const panel = page.locator(".page-desk").filter({ hasText: shop.name });
-      await expect(panel).toContainText(en ? "Save a draft now. Sell after approval." : "可以先存草稿，审核通过后才能卖");
-      const startDraft = panel.getByRole("link", { name: en ? "Start a draft" : "先写草稿" });
+      await expect(panel).toContainText(en ? "Get ready while you wait, and sell as soon as you're approved." : "等的时候先准备好，通过后马上能卖");
+      // (T108: every way to sell, to get one ready meanwhile)
+      await expect(panel.locator(".wb-way")).toHaveCount(4);
+      await expect(panel.getByRole("button", { name: en ? "Sell every day" : "每天都卖" })).toBeVisible();
+      const startDraft = panel.getByRole("link", { name: en ? "Start a group buy" : "周末卖一批" });
       await expect(startDraft).toHaveAttribute("href", "/tuan/my/new/snow-pear");
       await startDraft.click();
       await page.locator("[name=title]").fill("Silver weekend");
@@ -109,16 +112,16 @@ for (const en of [false, true]) for (const width of [320, 390]) {
       await expect(page.getByText(en ? "Food permits and certificates" : "食品许可和证书", { exact: true })).toBeVisible();
       const more = page.getByRole("button", { name: /其他许可|Other permits/ });
       const bees = page.getByRole("button", { name: /养蜂|beekeeper/ });
-      await expect(more).toContainText(en ? "Other permits (7)" : "其他许可（7）");
+      await expect(more).toContainText(en ? "Other permits (9)" : "其他许可（9）");
       await expect(bees).toBeHidden();
       await page.getByRole("button", { name: en ? "Health operating permit" : "卫生局营业许可" }).click();
       await more.press("Enter");
       await bees.press("Space");
       await more.press("Enter");
-      await expect(more).toContainText("6");
+      await expect(more).toContainText("8");
       await expect(bees).toHaveAttribute("aria-pressed", "true");
       await expect(bees).toBeVisible();
-      await expect(page.locator("label").filter({ has: page.locator("[name=permit]") })).toContainText(en ? "Visible to customers" : "买家看得到");
+      await expect(page.locator("label").filter({ has: page.locator("[name=permit]") })).toContainText(en ? "Visible to customers" : "客人看得到");
       await expect(page.locator("label").filter({ has: page.locator("[name=note]") })).toContainText(en ? "Only the site owner sees this" : "只给站长看");
       await page.fill("[name=permit]", "FAKE-004");
       await page.fill("[name=note]", "Cloud market");

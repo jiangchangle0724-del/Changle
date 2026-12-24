@@ -372,10 +372,6 @@
     display: inline;
   }
 }
-/* (the sheet's title says it already) */
-.st-next .next-up > h3 {
-  display: none;
-}
 .st-actions > .st-done {
   flex: 0 1 auto;
   padding-inline: var(--space-4);

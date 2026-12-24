@@ -297,7 +297,7 @@ describe("asking for a cake", () => {
     const list = async () => (await call<CustomsPage>("GET", `/my/shops/${slug}/customs`, undefined, LEADER)).data.customs[0];
     const home = async () => (await call<MyHome>("GET", "/my", undefined, LEADER)).data.shops.find((one) => one.slug === slug)?.custom;
     expect(await list()).toMatchObject({ code, fresh: true, phone: "6045550101", words: "一只小兔子" });
-    expect(await home()).toEqual({ on: true, fresh: 1, due: 0, open: 1 });
+    expect(await home()).toEqual({ on: true, fresh: 1, due: 0, open: 1, asked: true });
     expect((await call<ShopCustomPage>("GET", `/my/customs/${code}`, undefined, LEADER)).data.custom.code).toBe(code);
     expect((await list()).fresh).toBe(false);
 

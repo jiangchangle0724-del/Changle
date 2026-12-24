@@ -405,13 +405,17 @@ function Keep({ film, zh, paper, you, onDrop, onStart }: { film: Film; zh: boole
           ? zh
             ? "微信里存不了视频，看完就没了。下次用手机浏览器打开 changle.ca，就能存"
             : "WeChat can't save a film. Next time open changle.ca in the phone's browser to keep it"
-          : made.at === "yes" && made.bare
+          : made.at === "work"
             ? zh
-              ? "这部手机没法把词写进视频，存的是原片"
-              : "This phone can't write the words in: this is the film as it was shot"
-            : zh
-              ? "想留就存下来，开下一轮就清掉了"
-              : "Save it to keep it: the next round clears it"}
+              ? "正在把词写进视频"
+              : "Writing the words into the video"
+            : made.at === "yes" && made.bare
+              ? zh
+                ? "这部手机没法把词写进视频，存的是原片"
+                : "This phone can't write the words in: this is the film as it was shot"
+              : zh
+                ? "想留就存下来，开下一轮就清掉了"
+                : "Save it to keep it: the next round clears it"}
       </p>
       {sure ? (
         // (the harmless one is under the finger that just tapped, so a double tap deletes nothing)
@@ -434,12 +438,23 @@ function Keep({ film, zh, paper, you, onDrop, onStart }: { film: Film; zh: boole
           {!weChat &&
             (made.at === "yes" ? (
               <Button tone="primary" size="lg" icon={sheet ? Share : Download} onClick={() => void send(made.file)}>
-                {sheet ? (zh ? "发给大家，或存到相册" : "Send it, or save it") : zh ? "保存到这台设备" : "Save it here"}
+                {sheet ? (zh ? "发送或存相册" : "Send or save") : zh ? "保存到这台设备" : "Save it here"}
                 <Tick />
               </Button>
             ) : (
               <Button tone="primary" size="lg" icon={made.at === "no" ? Download : undefined} disabled={made.at === "work"} onClick={() => void make()}>
-                {made.at === "work" ? (zh ? `正在把词写进视频 ${Math.round(made.p * 100)}%` : `Writing the words in ${Math.round(made.p * 100)}%`) : zh ? "存视频" : "Save video"}
+                {made.at === "work" ? (
+                  <>
+                    <span className="pi-replay-far tabular">{Math.round(made.p * 100)}%</span>
+                    <span className="pi-replay-made tabular" style={{ clipPath: `inset(0 ${(100 - made.p * 100).toFixed(1)}% 0 0)` }} aria-hidden="true">
+                      {Math.round(made.p * 100)}%
+                    </span>
+                  </>
+                ) : zh ? (
+                  "存视频"
+                ) : (
+                  "Save video"
+                )}
                 <Tick />
               </Button>
             ))}

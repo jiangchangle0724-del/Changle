@@ -140,16 +140,19 @@ test.describe("pictures: a medium copy for cards", () => {
       await page.goto("/tuan/");
       const title = page.locator(".home-hero h1");
       await expect(title).toBeVisible();
-      await expect(page.locator(".home-hero p")).toBeVisible();
+      // (its one line under the name, T113, stays through it all)
+      await expect(page.locator(".home-wish")).toHaveText(en ? "Free, and here to help you build your dream." : "希望这个免费的小平台，能帮你筑梦。");
+      await expect(page.locator(".home-hero p:not(.home-wish)")).toBeVisible();
       const box = page.locator('input[name="q"]');
       await box.fill(en ? "rice" : "大米");
-      await expect(page.locator(".home-hero p")).toHaveCount(0);
+      await expect(page.locator(".home-hero p:not(.home-wish)")).toHaveCount(0);
       // (the title is still there for a screen reader)
       await expect(title).toHaveClass(/hidden-words/);
+      await expect(page.locator(".home-wish")).toBeVisible();
       await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
       await expect(box).toBeFocused();
       await box.fill("");
-      await expect(page.locator(".home-hero p")).toBeVisible();
+      await expect(page.locator(".home-hero p:not(.home-wish)")).toBeVisible();
       await expect(title).not.toHaveClass(/hidden-words/);
       await page.close();
     }
