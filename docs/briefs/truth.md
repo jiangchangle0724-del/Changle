@@ -160,6 +160,7 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-12-24 Truth or Dare: a throw is timed by the finger's own clock, so a phone that's busy no longer misses it
 - 2026-12-24 Truth or Dare on Christmas, New Year's and Lunar New Year: 173 cards that only come up then, and the table dressed for it
 - 2026-12-22 Truth or Dare, rebuilt: a glass bottle on the site's own table that points at the real person, everyone a 3D dumpling, two big cards, one thumb
 - 2026-12-12 Truth or Dare: dares name a seat (across, left, next to you) instead of “someone willing”, and say they can say no
@@ -198,3 +199,4 @@
 - 2026-12-22 晚上 联机真实座位和帽子上线（PR #2059），线上用四部手机加大屏核过。大厅里公仔坐上桌以后（#2020），这个游戏也接上：瓶子旁边、题卡边上、存图、大屏都是自己的公仔。查过：`truth_check.py` 的 toys、chairs、online、pictures；Safari 的引擎；320×568、横屏。真 iPhone 没试过，真的公仔（不是编的那三个）也没试过。
 - 2026-12-22 首页对话改了 `TruthTable.tsx` 一处：酒瓶停下来的那一下多画一次。开着「减弱动态效果」时画布从头到尾只画一次，Safari 的引擎有时晚一拍才显示，桌上就是空的（用 `@playwright/test` 的 webkit 看出来的）。
 - 2026-12-24 应景题（见「定过的事」）。查过：engine（圣诞夜每三张一张、节过了牌堆里剩的不再发、悄悄话是应景的别人也不知道）、truth（日子到分钟、每种每档几张、两种语言说同一个座位、跨年的题没有今年明年）、倒计时、tokens；`truth_check.py` 十段全过（单机 424 项、联机 178 项，联机那天正好是圣诞）；Safari 的引擎；大屏。英文 320 宽特辣时「存图」超出题卡（以前就有），这次修了：有火苗时那两个按钮只留字。
+- 2026-12-24 甩瓶子（`site/src/lib/useTurntable.ts`，单机和联机都用它）：快慢改按手指自己的时间（`e.timeStamp`）算。以前按网页听到的时间算，手机正忙的时候（晚听到 0.1 秒）明明甩了，瓶子不转，还叫人「再用力一点」；整下都晚听到，就按最大的力气转。手指被系统收走，或者长按拎起小人，都不算甩。查过：`truth_check.py` 的 single（多了「晚听到也算甩」「停住再松手不算」两条）、seats、chairs、online、toys。
