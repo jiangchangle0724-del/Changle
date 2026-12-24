@@ -25,8 +25,10 @@ export const RELAY = {
   paces: { slow: 45, usual: 30, quick: 20 } as const,
   lessS: 3,
   leastS: 12,
-  /** the round's word is out, and the phones have the other team's: singing starts by itself after this */
+  /** the round's word is out, and the phones have the other team's: singing starts by itself after this (the first
+   *  round's later: whoever didn't start the game hasn't heard how it goes) */
   readyMs: 12_000,
+  firstMs: 20_000,
   /** a different word, this many times a round */
   swaps: 3,
   /** 救命: once a round for each team, this many songs */
@@ -198,7 +200,7 @@ function ready(r: RelayState, first: Side, api: Api) {
   r.turn = first;
   r.who = nextFor(r, first, api);
   r.from = api.now;
-  r.till = api.now + RELAY.readyMs;
+  r.till = api.now + (r.round === 1 ? RELAY.firstMs : RELAY.readyMs);
   r.chain = 0;
   r.helps = { a: RELAY.helps, b: RELAY.helps };
   r.help = null;

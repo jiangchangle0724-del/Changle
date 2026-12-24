@@ -516,9 +516,10 @@
   color: color-mix(in oklab, var(--side) 70%, var(--color-text));
   font: 700 var(--text-md) / 1.3 var(--font-text);
 }
+/* (no bigger than whoever holds the phone needs: whoever mustn't see it may sit beside them) */
 .rl-secret b {
   color: var(--color-text);
-  font: 900 var(--text-2xl) / 1.3 var(--font-display);
+  font: 900 var(--text-xl) / 1.35 var(--font-text);
 }
 .rl-secret em {
   grid-column: 1 / -1;
@@ -635,7 +636,7 @@
   align-content: center;
   justify-items: center;
   gap: 0;
-  min-height: 148px;
+  min-height: 132px;
   padding: var(--space-3) var(--space-3) var(--space-4);
   border-radius: 34px;
   background: linear-gradient(color-mix(in oklab, var(--color-danger) 84%, var(--color-text)), var(--color-danger) 58%);
@@ -647,19 +648,16 @@
     transform 90ms var(--ease-out),
     box-shadow 90ms var(--ease-out);
 }
-.rl-catch small {
-  font: 700 var(--text-md) / 1.4 var(--font-text);
-}
 .rl-catch b {
-  max-width: 100%;
-  font: 900 var(--text-3xl) / 1.2 var(--font-display);
-  overflow-wrap: anywhere;
-}
-.rl-catch span {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
-  font: 800 var(--text-lg) / 1.4 var(--font-text);
+  gap: var(--space-3);
+  font: 900 var(--text-2xl) / 1.3 var(--font-text);
+}
+.rl-catch span {
+  max-width: 100%;
+  font: 700 var(--text-md) / 1.4 var(--font-text);
+  overflow-wrap: anywhere;
 }
 .rl-catch:active {
   box-shadow:
@@ -766,9 +764,6 @@
   .rl-catch {
     min-height: 124px;
     padding-block: var(--space-2) var(--space-3);
-  }
-  .rl-catch b {
-    font-size: var(--text-2xl);
   }
   .rl-late {
     min-height: var(--tap);

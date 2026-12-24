@@ -142,7 +142,7 @@ export function RelayPad({ r, g, zh, nameOf, gel, aside, again }: Props) {
         <p key={x} className={`rl-secret is-${x}`}>
           <small>{L(zh, `${sideName(x, zh)}不能唱`, `${sideName(x, zh)} mustn't sing`)}</small>
           <b>{r.bans[x]}</b>
-          <em>{L(zh, "别说出来，听到就抓", "Keep it quiet. Hear it, call it")}</em>
+          <em>{L(zh, "挡着点，别让他们看见", "Don't let them see your screen")}</em>
         </p>
       ))}
       {mine && r.at === "ready" && (
@@ -220,12 +220,12 @@ export function RelayPad({ r, g, zh, nameOf, gel, aside, again }: Props) {
         {r.at === "sing" && !ours && (
           <>
             <button type="button" className="rl-catch" onClick={() => (haptic([30, 40, 60]), say("caught", { who: r.who }))}>
-              <small>{L(zh, `${sideName(r.turn, zh)}不能唱`, `${sideName(r.turn, zh)} mustn't sing`)}</small>
-              <b>{r.bans[r.turn] ?? ""}</b>
-              <span>
-                <Siren size={26} aria-hidden="true" />
-                {L(zh, "听到就按，抓！", "Heard it? Caught!")}
-              </span>
+              <b>
+                <Siren size={34} aria-hidden="true" />
+                {L(zh, "抓到了！", "Caught!")}
+              </b>
+              {/* (small on purpose: whoever sings may be on the same sofa) */}
+              <span>{L(zh, `听到${quoted(r.bans[r.turn] ?? "", true)}就按`, `Press when you hear ${quoted(r.bans[r.turn] ?? "", false)}`)}</span>
             </button>
             <div className="rl-two">
               <Button tone="quiet" icon={ThumbsDown} onClick={() => (haptic(10), say("nope"))}>

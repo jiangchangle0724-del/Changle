@@ -120,10 +120,10 @@ test("a game starts: two teams from who's at the table, the music held, everyone
   ok(t.do("p2", "start", start), "anyone at the table can start one");
   const r = t.r();
   ok(r.at === "ready" && r.round === 1 && r.score.a === 0 && r.score.b === 0 && r.say.length > 0, "the first round: its word is out");
-  ok(r.teams[r.turn].includes(r.who) && r.till - clock === RELAY.readyMs, "someone of the team that goes first gets ready, a moment to read");
+  ok(r.teams[r.turn].includes(r.who) && r.till - clock === RELAY.firstMs, "someone of the team that goes first gets ready, a moment to read");
   ok(!!t.dj("p1").deck.paused, "the booth's music is held");
   ok(!t.do("p3", "start", start), "one game at a time");
-  t.wait(RELAY.readyMs);
+  t.wait(RELAY.firstMs);
   ok(t.r().at === "sing" && t.r().till - clock === 30_000, "then the clock starts by itself");
   ok(t.do("p4", "stop") && t.dj("p1").relay === null && !t.dj("p1").deck.paused, "anyone can end it: the music carries on");
 });
@@ -196,7 +196,7 @@ test("caught: the other team calls it, the word's shown, the round's theirs, the
   const pen = t.pens().at(-1);
   ok(!!pen && pen.kind === "sip" && [...pen.who].sort().join() === [...r.teams[r.turn]].sort().join() && !!pen.note?.zh.includes(word!), "then the whole team drinks, and it says why");
   ok(t.r().at === "out", "the next round waits for someone to press");
-  ok(t.do("p2", "next") && t.r().round === 2 && t.r().turn === r.turn && t.r().at === "ready", "and whoever lost goes first");
+  ok(t.do("p2", "next") && t.r().round === 2 && t.r().turn === r.turn && t.r().at === "ready" && t.r().till - clock === RELAY.readyMs, "and whoever lost goes first, with less to read");
   ok(t.r().say !== r.say, "with another word");
 });
 
@@ -321,7 +321,7 @@ test("only watching: no part in a team, but a voice; the night ended takes the g
   ok(t.pens().length === 0, "nor a drink");
   const off = table(["p1", "p2"], { live: false });
   ok(off.do("p1", "start", { a: ["p1"], b: ["p2"], win: 1 }) && off.dj("p1").phase === "wait", "before the TV starts");
-  off.wait(RELAY.readyMs);
+  off.wait(RELAY.firstMs);
   ok(off.r().at === "sing", "the clock runs all the same");
 });
 
@@ -331,7 +331,7 @@ test("a table saved in the middle of a game comes back to it, and one saved befo
   const saved = JSON.parse(JSON.stringify(t.e.d));
   const e = new RoomEngine(saved, { now: () => clock, rand });
   ok((e.view("p1").game as DjView).relay?.say === t.r().say, "the same round");
-  clock += RELAY.readyMs;
+  clock += RELAY.firstMs;
   e.due();
   ok((e.view("p1").game as DjView).relay?.at === "sing", "and its clock");
   delete (saved.game.s as Record<string, unknown>).relay;

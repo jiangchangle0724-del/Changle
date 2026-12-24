@@ -114,7 +114,7 @@ with sync_playwright() as p:
     mine = "a" if i < 2 else "b"
     foes = [j for j in range(4) if ("a" if j < 2 else "b") != mine]
     ok(until(lambda: ph[i].locator(".rl-faces button").count() == 2, 3000), "whoever sings picks who's next, of two")
-    ok(ph[foes[0]].locator(".rl-catch b").inner_text() == r(ph[foes[0]])["bans"][mine], "the other team's button has the word on it")
+    ok(r(ph[foes[0]])["bans"][mine] in ph[foes[0]].locator(".rl-catch").inner_text(), "the other team's button has the word on it")
     for w, h in ((390, 664), (375, 553), (390, 844)):
         for x, n in ((ph[i], "the singer's phone"), (ph[foes[0]], "a listener's"), (ph[4], "a watcher's")):
             x.set_viewport_size({"width": w, "height": h})

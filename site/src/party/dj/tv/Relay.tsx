@@ -165,6 +165,7 @@ export function RelayScene({ r, zh, nameOf, speaker, sfx, voice }: { r: RelayVie
                     <RowName text={r.at === "sing" ? L(zh, `${who} 在唱`, `${who} is singing`) : L(zh, `${who} 准备`, `${who}, get ready`)} room={420} />
                   </strong>
                   <span>{askOf(r, zh)}</span>
+                  {r.at === "ready" && r.round === 1 && <em>{L(zh, "唱到自己队的禁词、或者接不上，整队受罚", "Sing your own forbidden word, or run out, and your whole team pays")}</em>}
                   {r.at === "sing" && r.chain > 0 && <em className="tabular">{L(zh, `已经接了 ${r.chain} 句`, `${r.chain} ${r.chain === 1 ? "line" : "lines"} so far`)}</em>}
                 </span>
               </div>
