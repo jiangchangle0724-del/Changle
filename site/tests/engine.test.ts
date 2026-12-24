@@ -3182,6 +3182,31 @@ test("superlatives: other packs, or another way to play, in the middle of the ni
   ok(family.size >= of("family").size - 4, `other packs don't bring back what tonight has had (${family.size} different ones in a row)`);
 }));
 
+test("superlatives: what the host's phone met on other nights comes after all the others", ownDice(() => {
+  const t = setup(3);
+  const see = () => t.view<V<"superlatives">>("p1");
+  const all = deckFor(["vancouver"]);
+  const fresh = all.slice(-5);
+  const met = all.slice(0, -5).reverse();
+  t.act("p0", { a: "start", game: "superlatives" });
+  t.g("p0", "config", { packs: ["vancouver"] });
+  t.g("p1", "start", { met: fresh });
+  ok(see().phase === "setup", "nobody but the host brings them");
+  // (a list from who knows where: what isn't a title is left out)
+  t.g("p0", "start", { met: [...met, met[0], -1, 2.5, "7", null, SUPER_TITLES.length] });
+  const order: number[] = [];
+  for (let k = 0; k < all.length; k++) {
+    order.push(SUPER_TITLES.findIndex((x) => x.zh === see().title.zh));
+    t.g("p0", "skip");
+  }
+  ok([...order.slice(0, 5)].sort().join() === [...fresh].sort().join(), "the five nobody has seen come first");
+  ok(order.slice(5).join() === met.join(), "then the others, the one met longest ago first");
+  const u = setup(3);
+  u.act("p0", { a: "start", game: "superlatives" });
+  u.g("p0", "start", { met: "everything" });
+  ok(u.view<V<"superlatives">>("p1").phase === "vote", "a list that isn't one starts the night all the same");
+}));
+
 test("superlatives: 收场, the photograph before the last award, wherever the night is", ownDice(() => {
   const nothing = (o: Output) => !o.changed && !o.light && !o.persist && o.events.length === 0;
   const table = (config: Record<string, unknown> = {}) => {
