@@ -110,7 +110,8 @@ test("every class a page uses has its styles, and no styles are left over", () =
 // use in src/client/i18n-my.ts (they come with the merchant's own script), the 开店 page's in
 // src/client/i18n-sell.ts, 在线预约's in src/client/i18n-book.ts, 排队等位's in src/client/i18n-line.ts and 定制's in src/client/i18n-custom.ts (they
 // come with those pages' own), the shop's side of 定制 in src/client/i18n-make.ts, 店里的大屏's in src/client/i18n-screen.ts, and
-// 桌码's in src/client/i18n-table.ts, the halls' page's in src/client/i18n-hall.ts, and 送货路线's in src/client/i18n-run.ts.
+// 桌码's in src/client/i18n-table.ts, the halls' page's in src/client/i18n-hall.ts, 放到手机桌面's in src/client/i18n-install.ts, and 送货路线's in
+// src/client/i18n-run.ts.
 const wordFiles = {
   buyer: ["../src/client/i18n.ts", "STRINGS"],
   merchant: ["../src/client/i18n-my.ts", "MY_STRINGS"],
@@ -123,6 +124,7 @@ const wordFiles = {
   table: ["../src/client/i18n-table.ts", "TABLE_STRINGS"],
   hall: ["../src/client/i18n-hall.ts", "HALL_STRINGS"],
   run: ["../src/client/i18n-run.ts", "RUN_STRINGS"],
+  install: ["../src/client/i18n-install.ts", "INSTALL_STRINGS"],
 };
 const words = Object.fromEntries(
   Object.entries(wordFiles).map(([who, [path, name]]) => {
@@ -152,7 +154,7 @@ const makeFiles = ["ui/CustomDesk.tsx", "ui/CustomWrite.tsx", "ui/CustomSetup.ts
 const tableFiles = ["ui/TableTop.tsx"];
 /** 店里的大屏 (T87): opened from the merchant's pages, or by its address on a TV; its words are its own. */
 const screenFiles = ["ui/Screen.tsx"];
-const buyerFiles = ["main.tsx", "came.ts", "api.ts", "going.ts", "ui/Privacy.tsx", "ui/ShopParts.tsx", "ui/NotFound.tsx", "ui/clock.ts", "ui/lazy.tsx", "ui/arrows.ts", "ui/Offer.tsx", "ui/Order.tsx", "ui/Home.tsx", "ui/Top.tsx", "ui/Shop.tsx", "ui/Good.tsx", "ui/Ways.tsx", "ui/Slip.tsx", "ui/Ticket.tsx", "ui/CartLines.tsx", "ui/Tabs.tsx", "ui/Reviews.tsx", "ui/ReviewForm.tsx", "ui/Visits.tsx", "ui/Issue.tsx", "ui/Me.tsx", "ui/GoodPage.tsx", "ui/Deals.tsx", "ui/Sale.tsx", "ui/Stamps.tsx", "ui/common.tsx", "ui/install.tsx", "ui/push.tsx", "ui/Opens.tsx", "ui/Here.tsx", "ui/Badges.tsx", "ui/BookCard.tsx", "ui/CustomCard.tsx", "ui/PrivatePicture.tsx", "ui/lazy.tsx", "ui/LineWatch.tsx", "ui/sound.ts", "ui/onbody.tsx"];
+const buyerFiles = ["ui/InstallSheet.tsx", "main.tsx", "came.ts", "api.ts", "going.ts", "ui/Privacy.tsx", "ui/ShopParts.tsx", "ui/NotFound.tsx", "ui/clock.ts", "ui/lazy.tsx", "ui/arrows.ts", "ui/Offer.tsx", "ui/Order.tsx", "ui/Home.tsx", "ui/Top.tsx", "ui/Shop.tsx", "ui/Good.tsx", "ui/Ways.tsx", "ui/Slip.tsx", "ui/Ticket.tsx", "ui/CartLines.tsx", "ui/Tabs.tsx", "ui/Reviews.tsx", "ui/ReviewForm.tsx", "ui/Visits.tsx", "ui/Issue.tsx", "ui/Me.tsx", "ui/GoodPage.tsx", "ui/Deals.tsx", "ui/Sale.tsx", "ui/Stamps.tsx", "ui/common.tsx", "ui/install.tsx", "ui/push.tsx", "ui/Opens.tsx", "ui/Here.tsx", "ui/Badges.tsx", "ui/BookCard.tsx", "ui/CustomCard.tsx", "ui/PrivatePicture.tsx", "ui/lazy.tsx", "ui/LineWatch.tsx", "ui/sound.ts", "ui/onbody.tsx"];
 
 test("every word a person reads is there in both languages", () => {
   for (const [who, { lines }] of Object.entries(words)) {
@@ -217,6 +219,7 @@ test("a buyer's page asks only for words it downloads, and a merchant's word is 
   assert.deepEqual(asked([...words.merchant.keys, ...words.sell.keys, ...words.book.keys, ...words.make.keys], making), [], "定制 asks for a word it never downloads");
   assert.deepEqual(asked(words.table.keys, but(...tableFiles)), [], "move these: a page that isn't a table's uses them");
   assert.deepEqual(asked(words.hall.keys, but(...hallFiles)), [], "move these: a page that isn't the halls' uses them");
+  assert.deepEqual(asked(words.install.keys, but("ui/InstallSheet.tsx")), [], "move these: they come with the sheet that says them");
   assert.deepEqual(asked(Object.entries(words).filter(([who]) => who !== "buyer" && who !== "table").flatMap(([, { keys }]) => keys), table), [], "a table's page asks for a word it never downloads");
 });
 

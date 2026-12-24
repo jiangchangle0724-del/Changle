@@ -18,6 +18,7 @@ import { AwayBar } from "./AwayBar";
 import { Facts, unitCount, whenIn } from "./BookCard";
 import { Cheer, cheerDue } from "./Cheer";
 import { IconCalendar, IconCheck, IconNext, IconStar, money, Phrases } from "./common";
+import { BellCard } from "./BellCard";
 import { booksOnly, Columns, CustomDoor, Desk, FloorBar, floorWord, isTaking, sellsGoods, shutWord, timesText, useWide, type DeskAt } from "./Desk";
 import { DingRow } from "./ding";
 import { IconBox, IconChat, IconCoins, IconPalette, IconPoster } from "./icons-my";
@@ -97,6 +98,7 @@ function TodayAt({ desk }: { desk: DeskAt }) {
   const work = (
     <>
       {live && !looking && <AwayBar shop={shop} now={now} say={say} load={load} />}
+      {live && way && !looking && can(shop.rights, "handle") && <BellCard books={only} say={say} />}
       {asked && (
         <section class="panel">
           <Asked application={asked} email={home.me.email} />

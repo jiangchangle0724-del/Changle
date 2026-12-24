@@ -13,7 +13,8 @@ import type { Store } from "../vault/sync";
 import { questionsOf, type Question } from "./answers";
 import type { Reading, Refusal, Table } from "./importing";
 import { preview, save, storedTxns, type Preview, type Saved } from "./ledger";
-import { sameLayout, type Whose } from "./whose";
+import { sameLayout } from "./layouts";
+import type { Whose } from "./whose";
 
 /** The account a statement goes into: one the vault holds, or a new one to make. */
 export type Target = ({ held: Account & { layout?: unknown } } | { fresh: Omit<Account, "id"> }) & { because?: Whose["because"] };

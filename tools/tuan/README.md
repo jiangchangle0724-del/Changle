@@ -1795,8 +1795,35 @@ marked so the page says "没有网络：这是上次打开时的样子" in place
 pickup code open at a pickup point with no signal. Nothing else is kept: the rest of the API and the
 merchant's pages always ask the network.
 我的 offers to put it on the home screen (`ui/install.tsx`): where the browser offers it (Chrome on
-Android, and on computers) a button, kept from the browser's own bar over the page; on an iPhone the
-two taps it takes in Safari. Not in WeChat, not once it's there, not once turned down (`tuan.install`).
+Android, and on computers) a button, kept from the browser's own bar over the page; on an iPhone, how
+it's done there (below). Not in WeChat, not once it's there, not once turned down (`tuan.install`).
+
+**How, taught where it's wanted** (T116, `ui/InstallSheet.tsx`, its words in `i18n-install.ts`; Steve,
+2026-12-23, on an iPhone where the bell had only told him to go and look under 我的). An iPhone can be
+told of things only by an app on its home screen, so there every bell opens this sheet:
+
+- **The taps, by the Safari it's open in** (`browserOf`, `TAPS` in `src/engine/install.ts`, tested in
+  `tests/install.test.ts`): iOS 27 keeps Share in the page menu at the left end of the address, iOS 26
+  behind the three dots, before that it was in the bar; an iPad and the other browsers there have their
+  own first tap. Safari says which it is by `Version/` (the phone's own number stops at 18). Inside
+  another app or 微信 nothing can be put anywhere: the sheet is the way out to the phone's own browser.
+- **What the phone calls them**: its buttons speak the phone's language (`phoneWords`), not the page's,
+  and each is drawn beside its name as it looks. As Apple's own simulator showed them: put the label
+  `ios-tuan` on a pull request, and in it a finger signs in, taps 教我 and does what the sheet says word
+  for word, then opens the app from its icon (`scripts/ios`, `.github/workflows/tuan-ios.yml`: pictures of
+  every step, on iOS 27 and 26). Do that whenever these words change, and when a new iOS comes out.
+- **Read at one glance**, as Safari's menus cover the page while it's done: a small phone plays the taps
+  over and over (one tapped shows its own and stays), and an arrow at the sheet's foot points at the
+  button to begin with, which is right under it. With Safari's bar drawn in its buttons aren't there:
+  that's the first tap then (the page is taller than `100svh`), and once they're back the arrow has moved.
+- **今天 asks for the bell** (`ui/BellCard.tsx`), once, at the top, for a shop that sells something: one
+  tap where the phone can be told, taught where it can't be yet, and 还差一步 when it's opened from the
+  home screen. Gone once it's on or turned down (`tuan.bell`); the bell over the orders stays.
+- **The back office is an app of its own** (`my.webmanifest`, 温村好物商家, the mark by day): put there
+  from a merchant's page, it opens on 今天. An iPhone shows what's outside an app's scope in a browser of
+  its own, and signing in is at `/signin`: an iPhone's manifests (`-ios`, made by the build) hold all of
+  changle.ca.
+
 The browser tests keep the service worker out (`serviceWorkers: "block"`) except in
 `tests/e2e/app.spec.ts`, which opens an order, turns the network off and opens it again (Chromium:
 Playwright's WebKit can't reload a page with no network).
@@ -1808,7 +1835,8 @@ order in their shops (锁屏通知, beside 提醒音 over the orders and on the 
 their order stands (通知我, beside 实时更新 on its page): confirmed, paid, the goods in (once, with
 where and when), posted (a tracking number given), cancelled by the merchant. Web Push, as every
 browser takes it: Chrome and Firefox anywhere, Safari on a Mac, and an iPhone once the app is on its
-home screen (iOS 16.4 and later; in Safari the bell says to put it there first). Not in WeChat.
+home screen (iOS 16.4 and later; in Safari the bell teaches how to put it there: On the home screen,
+above). Not in WeChat, where it says how to get out.
 
 - **The Worker's own key pair** (VAPID, RFC 8292; `src/server/push.ts`) is made the first time it's
   needed and kept in the database (`push_keys`, `0023_push.sql`): nothing to set on Cloudflare. Only

@@ -273,7 +273,7 @@ addEventListener("storage", event => {
   if (event.key === "changle.session" || event.key === null) root.hidden = true;
 });
 
-startApp();
+startApp(true);
 if (matchMedia("(hover: hover) and (pointer: fine)").matches) void import("./ui/arrows").then(({ rowArrows }) => rowArrows(), () => {});
 document.documentElement.addEventListener("click", () => {});
 document.addEventListener("click", event => {

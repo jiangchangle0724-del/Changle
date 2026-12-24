@@ -17,7 +17,7 @@
 - 图：给人带走的图都走 `site/src/lib/handOut.ts`（能分享的手机弹分享，电脑下载，微信和别的手机弹一张图出来长按，`components/PictureOut.tsx`）；页面自己的图没下载到就空着、过一会儿再要（`lib/pictures.ts`）
 - 出错自动报：`site/src/lib/oops.ts`（接住）、`oopsWords.ts`（说什么）、`oopsSend.ts`（发），服务器 `site/worker/oops.ts`，后台 `account/AdminOops.tsx`，对照源码 `scripts/where.mjs`
 - 共用文案：`site/src/i18n.ts`；标签页的标题：首页、游戏、桌子在 `router.ts`，别的页面在 `titles.ts`
-- 搜索和分享卡片：`site/scripts/postbuild.ts`
+- 搜索和分享卡片：`site/scripts/postbuild.ts`（每一页怎么写出来）、`found.ts`（搜索结果里说什么、一局怎么玩、大家常问，中英文各写各的）、`guide.ts` 和 `guide.css`（卡片底下那一段），应用里由 `site/src/ui/Guide.tsx` 摆到位
 - CI：`.github/workflows/`
 - 回归测试脚本：`site/scripts/`
 
@@ -29,7 +29,7 @@
 
 ## 测试
 
-- `site/tests/routes.test.ts`（每个页面的网址和旧链接）、`collections.test.ts`（场合页和「下一道」挑什么）、`store.test.ts`（惩罚）、`crowd.test.ts`（人数、名字、换座、颜色帽子、小圆桌的位置）
+- `site/tests/routes.test.ts`（每个页面的网址和旧链接）、`found.test.ts`（给搜索引擎的话：每个游戏都有、人数和题数对得上、不太长、链接都通；浏览器里的是 `tests/visual/found.spec.ts`）、`collections.test.ts`（场合页和「下一道」挑什么）、`store.test.ts`（惩罚）、`crowd.test.ts`（人数、名字、换座、颜色帽子、小圆桌的位置）
 - `site/tests/visual/phones.spec.ts`（首页在 6 种真手机的可视高度上不遮挡、每个地方记住位置、谁来了、弹层跟手）、`night.spec.ts`（一局接一局）、`signal.spec.ts`（网站刚更新、文件晚到、没信号）、`offline.spec.ts`（离线缓存）、`pictures.spec.ts`（微信里的图、没下载到的图）。CI 每次都跑；`keep.test.ts` 管带哪几版的文件
 - CI 的 `check`：慢的十个测试和 tsc 由 `scripts/together.mjs` 同时跑（2026-12-22，约快 1 分钟）。新加的测试超过 5 秒就放进那一步
 - 回归一套：`site/scripts/routes_check.py`、`local_check.py`、`net_test.py`、`party_test.py`、`tv_test.py`（要先在本地跑起房间服务器和网站，见 `HANDOFF.md`）
@@ -55,7 +55,7 @@
 - 微信自带的浏览器不能分享文件也不能下载，点「存图」什么都不会发生：8 个按钮（今晚战报、战绩图、跨年和春节海报、结案报告、尤克牌、木头人、流氓十三张的战报和照片、打碟海报）以前在微信里点了没反应。现在弹出图来长按，存不了就截屏（新的安卓微信只认 https 的图，长按也可能存不了）。规矩由 `tests/handout.test.ts` 守着（2026-12-22）。
 - 玩过的游戏一直在手机上（2026-12-22）：离线缓存（`scripts/sw.template.js`）以前跟着版本走，一更新就清空，去小木屋之前更新过一次就什么都打不开。现在用过的文件单独放一处（`changle-used`），更新时只把换了名字的重新下载，没信号也能开玩过的游戏；「没连上」那一屏列出玩过的几个。微信自带的浏览器（iPhone）没有这个能力。`tests/visual/offline.spec.ts` 守着。
 - 没信号：缺文件的地方睡着一个今晚的团子，写「没连上，有信号以后，这里会自己打开」，别的地方照常用。弹层缺文件就在弹层里说，不把整页换掉（2026-12-22）。
-- 第一次打开网站跟手机的第一语言走：第一语言是中文就开中文，否则开英文；之后记住读者自己选的（Steve 11-02 定的，`site/src/store.tsx`）。
+- 第一次打开网站跟手机的第一语言走：第一语言是中文就开中文，否则开英文；之后记住读者自己选的（Steve 11-02 定的，`site/src/store.tsx`）。例外是网址里写着语言的页（`/zh/…`、`/en/…`，2026-12-23，给搜索引擎的）：这一次按网址，读者以前选过的下次照旧；第一次来的人就记住他搜的那种语言。
 - 「即将上线」（`SOON`）2026-12-21 拿掉了，一直是空的。还没好的游戏在 `registry.ts` 里写 `hidden: true`。
 - 跑在自己的 Worker 上、没有桌上玩法的游戏（一起跳）在 `GAMES` 里带 `stage`（大屏网址和手机网址）：卡片上「电视或电脑当舞台」整页跳过去，手机上说去哪个网址，另有「用手机加入」；`/g/<slug>/play` 也跳过去。它只在主站的 `GameId` 里，不进 `protocol.ts` 的 `GameId`、`ONLINE_GAMES`、`ONLINE_MIN` 和规则引擎的 `GAMES`：房间服务器不认识它，联机桌的转盘和「现在玩这个」都不会落在它上面（2026-11-05，一起跳上线时定的）。
 - 主站路由和离线缓存认得的别的 Worker：`/eat`、`/go`、`/trip`、`/hide`、`/party`、`/hang-on`。新的 Worker 要加进 `router.ts` 的 `elsewhere` 和 `scripts/sw.template.js` 的那行。
@@ -77,6 +77,8 @@
 
 ## 交给别的对话
 
+- 每个游戏的对话（12-23）：改了规则、人数、题库，`site/scripts/found.ts` 里自己那一段（中文、英文）跟着改，那是搜索引擎里看到的、也是 `/zh/g/…`、`/en/g/…` 卡片底下写的。有几道题是出包时自己数的，不用管；人数写错了测试会拦。
+- 有自己网址的工具和游戏（随便、约时间、温村好物、到此一游、藏在人群里、一起跳、抓紧了，12-23）：Google 用「美国的英文手机」打开网页，跟着手机走的页面它只看得到英文。想让中文的人搜得到，就要有一个写死中文的网址，几个网址用 `hreflang` 互相指（玩什么的 `/go/sitemap.xml` 已经是这样）。
 - 游戏 · 一起跳：首页上线做完了（卡片、路由、`/g/dance-along/play` 跳到 `/party/screen`、手机的「用手机加入」到 `/party/join`）。合并上线后拿掉你档案「还剩什么」里「首页卡片还在即将上线」那条和「交给别的对话」里给这边的那条。
 - 随便、约时间、温村好物（12-22）：从手机桌面的图标打开时没有浏览器边框，iPhone 自己的时间和电量是白字，浅色页面上看不见。给顶上 `env(safe-area-inset-top)` 那么高垫一条深色就好，哪个更划算是现成的例子（`src/tools/price/price.css` 的 `.shop-bar::before`）。在浏览器里这条高度是 0，不影响。
 - 有自己结束画面的游戏（12-22）：结束画面放上「下一道」，一行：`<NextUp after="游戏 id" onStart={run.next} onAll={…} />`，`run` 是 `useGameRun()`（`games/NextUp.tsx`，GameShell 的小结和结束页已经有了）。
@@ -147,3 +149,9 @@
   - 量过不用管的：Linux 上的 webkit 不画 CSS 的透视（首页桌沿的灯看着是错的），画布总晚一拍。这两样是那台机器的毛病，真 iPhone 上没有，别照着它改。
   - 每天的自动巡查现在走两遍，安卓的浏览器一遍、iPhone 的引擎一遍（`scripts/patrol.mjs`，工作流多装一个 webkit）。
   - 比对截图用满四个核（`playwright.config.ts`，本来两个），春节检查两种语言一起跑：每次少等一分多钟。
+- 2026-12-23 让人搜得到（近 7 天从搜索来的 12 次，是朋友和直接打开之后最大的来源）：
+  - 毛病：每一页都跟着读者的手机换语言，Google 是「美国的英文手机」，所以中文它从来没看见过，英文页又顶着中文标题。Google 自己的建议是一种语言一个网址。
+  - 现在 34 页（首页、22 个游戏、4 个场合、3 个工具、工具页、两清、跨年、春节）各多两个网址：`/zh/…` 和 `/en/…`，标题和介绍用大家会搜的词，三个网址用 `hreflang` 互相指，都进了 sitemap（40 → 108 个）。原来的网址和样子一点没动，发出去的链接照旧。
+  - 这些页的卡片底下多一段：一局怎么玩、几道真的题、大家常问、接着玩什么；首页底下是全部游戏的名字，场合页是每个游戏怎么玩。字在出包时写进网页，应用不背；应用没起来就能读，读到哪儿、点开了哪一条，应用接手后都还在。
+  - 以后加游戏，`scripts/found.ts` 里没写，出包会停下来说。
+  - 没做：工具页底下还没有问答（磅和公斤、时差这些）；没有接 Search Console（要 Steve 的 Google 账号），所以还看不到别人搜了什么词进来。

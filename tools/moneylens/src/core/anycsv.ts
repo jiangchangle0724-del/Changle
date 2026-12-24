@@ -607,6 +607,12 @@ function guess(table: Table, hints: CsvHints): Guess | "none" | "unclear" {
   if (description.length > 1) {
     // the same words on every line are the holder's name or the account's, never a line's own (IMP-6)
     if (description.some(telling)) description = description.filter(telling);
+    // ("Transaction" beside a column named for the wording is the kind of line, however many kinds there are: "SPEND", "E_TRFOUT")
+    const kinds = description.filter((c) => plain(names[c] ?? "") === "transaction");
+    if (type === undefined && kinds.length === 1 && description.some((c) => /^(descriptions?|(transaction )?details|payee|name|merchant( name)?)$/.test(plain(names[c] ?? "")))) {
+      type = kinds[0]!;
+      description = description.filter((c) => c !== type);
+    }
     const sorts = description.filter(few);
     if (type === undefined && sorts.length === 1 && description.length > 1) {
       type = sorts[0]!;

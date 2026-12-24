@@ -39,8 +39,19 @@ await mkdir(`${out}/assets/fonts`, { recursive: true });
 for (const font of ["unbounded.woff2", "figtree.woff2"]) await copyFile(`src/client/fonts/${font}`, `${out}/assets/fonts/${font}`);
 // on a phone's home screen: the app's name, colors and icons (drawn by scripts/icons.mjs)
 await mkdir(`${out}/icons`, { recursive: true });
-await copyFile("src/client/manifest.webmanifest", `${out}/manifest.webmanifest`);
-for (const icon of ["icon-192.png", "icon-512.png", "icon-maskable.png", "apple-touch-icon.png", "badge.png"]) await copyFile(`src/client/icons/${icon}`, `${out}/icons/${icon}`);
+for (const icon of ["icon-192.png", "icon-512.png", "icon-maskable.png", "apple-touch-icon.png", "badge.png", "my-192.png", "my-512.png", "my-maskable.png", "my-touch-icon.png"]) await copyFile(`src/client/icons/${icon}`, `${out}/icons/${icon}`);
+// (the back office is an app of its own, opening on 今天: src/client/my.webmanifest says only what it has different. An
+// iPhone writes the manifest's short name under the icon, so there's one for each language; and it shows what's outside
+// an app's scope in a browser of its own, while the site's sign-in page is outside /tuan/, so there the scope is all of
+// changle.ca: src/client/ui/install.tsx asks for these)
+const app = JSON.parse(await readFile("src/client/manifest.webmanifest", "utf8"));
+const office = { ...app, ...JSON.parse(await readFile("src/client/my.webmanifest", "utf8")) };
+for (const [name, one, english] of [["manifest", app, "Van Finds"], ["my", office, "Van Finds Shop"]]) {
+  const iphone = { ...one, scope: "/" };
+  await writeFile(`${out}/${name}.webmanifest`, JSON.stringify(one));
+  await writeFile(`${out}/${name}-ios.webmanifest`, JSON.stringify(iphone));
+  await writeFile(`${out}/${name}-ios-en.webmanifest`, JSON.stringify({ ...iphone, lang: "en-CA", short_name: english }));
+}
 
 // the 开店 page's picture for a link sent on, and the halls' (src/server/worker.ts): plain names, as a card's picture wants
 await mkdir(`${out}/share`, { recursive: true });
@@ -68,9 +79,15 @@ const css = async () => (await Promise.all(["src/client/fonts/fonts.css", "src/c
  * doesn't come leaves the app to run all the same, and to say so when it asks for it. (A script, not a modulepreload:
  * WebKit can reuse one of those across reloads, even a failure.)
  */
+/** What the back office's page says otherwise of the app it is on a phone. */
+const ASIDE = [["/tuan/manifest.webmanifest", "/tuan/my.webmanifest"], ["/tuan/icons/apple-touch-icon.png", "/tuan/icons/my-touch-icon.png"], ['title" content="温村好物"', 'title" content="温村好物商家"']];
 const buildOf = (js, side) => side + (/-([A-Z0-9]{8})\.js$/.exec(js)?.[1] ?? "");
 async function page(js, cssName, { preload = [], file = "index.html", parts = [], always = [], side = "b", other = "" } = {}) {
-  const html = await readFile("src/client/index.html", "utf8");
+  const buyers = await readFile("src/client/index.html", "utf8");
+  const html = side === "b" ? buyers : ASIDE.reduce((text, [was, is]) => {
+    if (!text.includes(was)) throw new Error(`index.html: no ${was}`);
+    return text.replace(was, is);
+  }, buyers);
   const links = preload.map((name) => `    <link rel="modulepreload" href="/tuan/assets/${name}" />\n`).join("");
   // (marked with the page each is for: the Worker takes the others out, src/server/worker.ts shell)
   const heads = parts.flatMap((part) => part.imports.map((name) => `    <link rel="modulepreload" data-for="${part.name}" href="/tuan/assets/${name}" />\n`)).join("");

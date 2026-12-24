@@ -16,6 +16,7 @@
 // changes (someone joins, a vote, a tag, the end of a round), so a round costs a few dozen writes, not
 // a write per frame. An alarm every few seconds keeps the round going if the object was restarted.
 import { DurableObject } from "cloudflare:workers";
+import { fileOf } from "../../../../site/worker/files";
 import { cutOff, doorOf, mayPass, Pace, pageFor, sealed, SeatKeys, smallBody, tooFast, type Limiter } from "../../../../site/worker/guard";
 import { SIMULATION_STEP_MS } from "../engine";
 import type { ClientMsg, Lang, Role } from "../room/protocol";
@@ -59,14 +60,6 @@ async function freeRooms(env: Env): Promise<Found<ReturnType<typeof roomOf>>[]> 
   }
   return [];
 }
-/** The room someone comes to: that one, or one opened before the names changed, where it is (they're all gone three hours after 2026-12-23: then this can go). */
-async function roomWith(env: Env, code: string) {
-  const near = roomOf(env, code);
-  if (await near.here()) return near;
-  const before = env.ROOMS.get(env.ROOMS.idFromName(code));
-  return (await before.here()) ? before : near;
-}
-
 const BASE = "/hide";
 /** the game's card on changle.ca */
 const CARD = "/g/hide-in-the-crowd";
@@ -105,7 +98,8 @@ export default {
       return pageFor(req, new Response(page.body, { status: page.status, headers }));
     }
     const parts = path.split("/").filter(Boolean);
-    if (parts[0] !== "api") return env.ASSETS.fetch(req);
+    // (one of the game's files; one that isn't there is never remembered as missing: site/worker/files.ts)
+    if (parts[0] !== "api") return fileOf(env.ASSETS, req);
     // The guard at the door: before a room is woken, or a code tried.
     const net = doorOf(req);
     if (!(await mayPass(env.ASKS, net))) return tooFast();
@@ -146,7 +140,7 @@ async function answer(req: Request, env: Env, parts: string[]): Promise<Response
   }
 
   if (parts[1] === "rooms" && parts[2] && /^\d{4}$/.test(parts[2])) {
-    const stub = await roomWith(env, parts[2]);
+    const stub = roomOf(env, parts[2]);
     if (parts.length === 3 && req.method === "GET") return json(await stub.info());
     if (parts[3] === "ws") {
       if (req.headers.get("Upgrade")?.toLowerCase() !== "websocket") return new Response("expected websocket", { status: 426 });
