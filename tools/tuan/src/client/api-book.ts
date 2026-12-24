@@ -1,6 +1,6 @@
 // 在线预约 (T80): what only its own pages ask for (ui/Book.tsx, and the shop's ui/Board.tsx and ui/BookSetup.tsx), so
 // that nobody downloads it with their first page. What the shop's page, home and 我的 need of it is in api.ts.
-import { TAIL_HEADER, type BoardMoved, type BoardPage, type BookingPage, type BookingSetup, type CodesSetup, type LineMoved, type Made, type WantMoved } from "../api";
+import { TAIL_HEADER, type BoardMoved, type BoardPage, type BookingPage, type BookingSetup, type CodesSetup, type Door, type LineMoved, type Made, type WantMoved } from "../api";
 import { BASE } from "../base";
 import type { BookingMove, BookingPlan } from "../engine/booking";
 import type { LineMove } from "../engine/line";
@@ -31,7 +31,7 @@ export function rememberBooking({ booking, shop, mayReview }: BookingPage): void
 
 /** The shop's side: what it takes bookings for, and its board for a day. */
 export const getBookSetup = (slug: string): Promise<BookingSetup> => merchant(`/my/shops/${slug}/booking`);
-export const saveBookSetup = (slug: string, plan: BookingPlan): Promise<BookingSetup> => ask(`/my/shops/${slug}/booking`, { method: "POST", body: plan, signedIn: true });
+export const saveBookSetup = (slug: string, plan: BookingPlan & Door): Promise<BookingSetup> => ask(`/my/shops/${slug}/booking`, { method: "POST", body: plan, signedIn: true });
 /** A shop's board: a day's (today's: ""), or the day of a booking looked for by its code. */
 export const boardPath = (slug: string, day = ""): string => `/my/shops/${slug}/bookings${day ? `?day=${day}` : ""}`;
 export const getBoard = (slug: string, day = ""): Promise<BoardPage> => merchant(boardPath(slug, day));

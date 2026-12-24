@@ -58,7 +58,7 @@ test("a hall's home: how its tables stand, what's left to set up, and whoever bo
   const floor = page.locator(".floor");
   await expect(floor).toContainText("现在空 3 张台");
   // the first steps: its bookings are open; a sign for the door brings the first one
-  await expect(page.locator(".setup")).toContainText("做好 1/3");
+  await expect(page.locator(".setup")).toContainText("做好 1/4");
   await fits(page, "a new hall's home");
   await page.getByRole("link", { name: /门口贴一张码/ }).click();
   await expect(page.getByRole("dialog", { name: "门口的预约码" })).toBeVisible();
@@ -71,7 +71,7 @@ test("a hall's home: how its tables stand, what's left to set up, and whoever bo
   await page.goto(`/tuan/my?shop=${slug}`);
   await expect(floor).toContainText("现在空 2 张台");
   await expect(floor.locator(".board-key")).toContainText("用着 1");
-  await expect(page.locator(".setup")).toContainText("做好 2/3");
+  await expect(page.locator(".setup")).toContainText("做好 2/4");
   await fits(page, "a hall's home with someone to come");
   // whoever comes next: their booking, open on the board. (Past midnight it's tomorrow's: not on today's list)
   const next = floor.locator(".floor-one");

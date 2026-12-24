@@ -3,21 +3,17 @@
 // a day they pick (Vancouver's), or until they take it down. Pure rules; the server keeps it with
 // the shop (src/server/store.ts).
 import { cleanLines } from "./text";
-import { vancouverDay } from "./time";
+import { realDay, vancouverDay } from "./time";
 
 export const ANNOUNCE_MAX = 120;
 /** The furthest day a notice may be hung until, counted from today. */
 export const ANNOUNCE_DAYS_MAX = 366;
-const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export interface Announcement {
   text: string;
   /** its last day, Vancouver's ("2026-12-13"); null: until it's taken down */
   until: string | null;
 }
-
-/** A day that is one ("2026-02-30" isn't). */
-const realDay = (day: string): boolean => DAY_RE.test(day) && !Number.isNaN(Date.parse(`${day}T00:00:00Z`)) && new Date(`${day}T00:00:00Z`).toISOString().slice(0, 10) === day;
 
 /**
  * A notice as the merchant's page sends it: null for none (taken down), "bad" for one that doesn't
