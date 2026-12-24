@@ -76,6 +76,7 @@ export const FX: Readonly<Record<string, readonly [secs: number, mark: string]>>
   bowl: [0.7, "868009"],
   boxopen: [1.9, "6f4a07"],
   brush: [1.5, "ff8ea8"],
+  burp: [0.7, "2b58b1"],
   buzz: [1.7, "77345f"],
   buzzer: [0.9, "e4694a"],
   callin: [1.4, "f54bed"],

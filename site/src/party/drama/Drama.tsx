@@ -24,6 +24,7 @@ import { Posters, showConfig, showOf, Tonight } from "./Setup";
 import { useSceneWriter } from "./writerAi";
 import { WhosOn } from "./StageCall";
 import { useLocalGame, type LocalEvent, type LocalKept } from "./local";
+import { Spill } from "./living";
 import { lookOf, stepOf, useFoley, useStaging } from "./scape";
 import { useDramaMusic } from "./score";
 import { loadLibrary, onNext, SceneWriter, TableScenes, writeFull, type Draft } from "./writer";
@@ -277,10 +278,11 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const late = useLate(onStage && clocked ? v.endsAt - 30_000 : null);
   const stage = (open: boolean, live: boolean, extra?: ReactNode) => (
     <div className={`dm-stagebox ${v.phase === "brief" ? "is-brief" : ""}`}>
-      <Backdrop {...stageOf(v)} live={live} twist={onStage && !!v.twist} late={onStage && late} look={lookOf(staging, stepOf(v, cue))}>
+      <Spill look={live ? lookOf(staging, stepOf(v, cue), v.cast.length) : null} />
+      <Backdrop {...stageOf(v)} live={live} twist={onStage && !!v.twist} late={onStage && late} look={lookOf(staging, stepOf(v, cue), v.cast.length)}>
         <Cast actors={actors} speaking={onStage && !hold.holding ? cue?.who : undefined} talking={talking} dress={dressOf(v)} palace={stageOf(v).kind === "palace"} startled={startled} waiting={v.phase === "brief" && casting.on ? v.cast.map((c) => c.pid).filter((pid) => !landed.includes(pid)) : undefined} />
         <Curtain open={open} rise={onStage && Date.now() - (v.endsAt - v.actMs) < 4000} />
-        {onStage && <StageBill v={v} credit={credit} nameOf={nameOf} face={face} />}
+        {onStage && <StageBill v={v} credit={credit} nameOf={nameOf} face={face} onScape={(on) => act(host, "scape", { on })} />}
         {extra}
         {/* (its own moment on the card, unless it came on the clock) */}
         {onStage && cue && v.cue?.twist != null && cue.i < v.cue.twist && <TwistBanner twist={v.twist} />}

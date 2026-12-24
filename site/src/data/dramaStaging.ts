@@ -10,10 +10,10 @@
  * - now and then: one of these every ten or twenty seconds
  * - a step's sounds come one after another as the act gets to it; the twist's (a famous scene has none), right
  *   after its sting
- * - light: one word a step (dramaLooks.css has what each does); the sky's own weather goes on all the way, and
- *   `gold+confetti` brings some in with that step
- * The sounds are in dramaFoley.ts (made by scripts/drama_foley.py), the music in dramaTunes.ts. The screen that
- * plays the show loads this as an act is dealt, and so does whoever shows the set.
+ * - light: one word a step (party/drama/living.css has what each does); the sky's own weather goes on all the way,
+ *   and `gold+confetti` brings some in with that step
+ * The sounds and the music are listed in dramaFoley.ts (made by scripts/drama_foley.py). The screen that plays the
+ * show loads this as an act is dealt, and so does whoever shows the set.
  */
 const STORIES = `
 family-new-year-dumplings | dining fireworks.3 | festive>mischief | crackersfar dishes laughter | potlid gasp | sniff | coins | giggle | coinspill cheer | warm warm tense gold

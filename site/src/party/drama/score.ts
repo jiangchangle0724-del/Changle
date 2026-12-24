@@ -185,19 +185,19 @@ const ACT_VOLUME = 0.75;
 
 /** A recorded piece at its fullest, and once somebody is speaking. */
 const TUNE_VOLUME = 0.5;
-const UNDER = 0.56;
+const UNDER = 0.68;
 
 type Tune = { buf: AudioBuffer; from: number; to: number; b: Bus };
 
 /** Which of a mood's pieces tonight: another one each act, the same on every phone. */
-async function tuneFor(mood: string, turn: number): Promise<Tune | null> {
+async function tuneFor(mood: string, turn: number): Promise<(Tune & { file: string }) | null> {
   const f = await fetchFoley();
   const b = bus();
   const list = f?.TUNES[mood];
   if (!b || !list?.length) return null;
   const [file, from, to, mark] = list[turn % list.length];
   const buf = await fetchSound(b, "tune", file, mark);
-  return buf ? { buf, from, to, b } : null;
+  return buf ? { buf, from, to, b, file } : null;
 }
 const turnNo = (v: Pick<DramaView, "round" | "endsAt">) => v.round + Math.floor(v.endsAt / 86_400_000);
 
@@ -319,6 +319,8 @@ export function useDramaMusic(v: DramaView, on: boolean, tableNow?: () => number
         p?.stop(0.8);
         const mine = playTune(t, { startPerf: clock(turned || from), fadeIn: turned ? 0.12 : 1.6, lead: turned ? 3.4 : 4.4 });
         p = playing.current = mine;
+        // (the checks read what was played)
+        if (import.meta.env.DEV) ((window as unknown as { __dmTune?: unknown[] }).__dmTune ??= []).push([t.file, Math.round(performance.now())]);
       });
     return () => {
       over = true;

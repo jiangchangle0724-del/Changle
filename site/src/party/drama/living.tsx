@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { reduced } from "../../lib/anim";
+import { BLOWS } from "./blows";
 import { onHit, type Look } from "./scape";
 import type { SetWeather } from "./sky";
 import "./living.css";
@@ -14,7 +15,7 @@ import "./living.css";
  */
 
 /** The light of the step on now, over the one before as it goes. */
-function Lights({ light }: { light: string }) {
+function Lights({ light, cls }: { light: string; cls: string }) {
   const [sheets, setSheets] = useState([{ n: 0, light }]);
   const last = sheets[sheets.length - 1];
   useEffect(() => {
@@ -28,7 +29,7 @@ function Lights({ light }: { light: string }) {
   return (
     <>
       {sheets.map((s) => (
-        <i key={s.n} className={`dm-look ${s === last ? "is-on" : "is-off"}`} data-light={s.light} aria-hidden="true" />
+        <i key={s.n} className={`${cls} ${s === last ? "is-on" : "is-off"}`} data-light={s.light} aria-hidden="true" />
       ))}
     </>
   );
@@ -60,59 +61,15 @@ function useWeather(look: Look, far: RefObject<HTMLCanvasElement | null>, near: 
   return sky;
 }
 
-/** What a sound does to the set: how hard it shakes it (hundredths of its height), how long, and what else. */
-type Blow = { shake?: [much: number, ms: number]; flash?: [color: string, alpha: number, ms: number]; pops?: number; pulse?: number; zoom?: number; out?: number; flick?: boolean; bolt?: boolean; burst?: "confetti" | "coins" };
-const WHITE = "var(--dm-flash)";
-const BLOWS: Record<string, Blow> = {
-  thunder: { bolt: true, flash: ["var(--dm-flash-cold)", 0.55, 900], shake: [0.7, 900] },
-  thunderfar: { flash: ["var(--dm-flash-cold)", 0.2, 1100] },
-  camera: { pops: 1 },
-  cameras: { pops: 6 },
-  electric: { flick: true, flash: ["var(--dm-flash-cold)", 0.4, 700] },
-  gunshot: { flash: [WHITE, 0.5, 260], shake: [1.4, 380] },
-  explosion: { flash: ["var(--dm-flash-fire)", 0.62, 900], shake: [2.4, 1300] },
-  explosionfar: { flash: ["var(--dm-flash-fire)", 0.2, 900], shake: [0.6, 1100] },
-  glassbreak: { flash: [WHITE, 0.24, 300], shake: [0.9, 420] },
-  doorslam: { shake: [1.6, 520] },
-  slam: { shake: [1.2, 420] },
-  pound: { shake: [1, 700] },
-  thud: { shake: [0.9, 380] },
-  bodyfall: { shake: [1, 420] },
-  kneel: { shake: [0.5, 300] },
-  slap: { shake: [0.6, 240] },
-  punch: { shake: [0.8, 300] },
-  woodbreak: { shake: [1.2, 500] },
-  gong: { shake: [0.4, 1200], flash: ["var(--dm-flash-gold)", 0.26, 1500] },
-  carstart: { shake: [0.3, 1200] },
-  engine: { shake: [0.4, 1600] },
-  drumroll: { shake: [0.18, 1800] },
-  heartbeat: { pulse: 3 },
-  alarm: { pulse: 4 },
-  error: { pulse: 1 },
-  buzzer: { pulse: 1 },
-  gasp: { zoom: 1.035 },
-  gasps: { zoom: 1.05 },
-  scream: { zoom: 1.06 },
-  screamkid: { zoom: 1.06 },
-  powerdown: { out: 1700 },
-  powerup: { flick: true, flash: [WHITE, 0.3, 600] },
-  switch: { out: 500 },
-  magic: { flash: ["var(--dm-flash-gold)", 0.34, 1200] },
-  shimmer: { flash: ["var(--dm-flash-gold)", 0.26, 1500] },
-  fanfare: { burst: "confetti" },
-  partyhorn: { burst: "confetti" },
-  firecrackers: { pops: 6, burst: "confetti" },
-  coins: { burst: "coins" },
-  coinspill: { burst: "coins" },
-};
-
 function useBlows(root: RefObject<HTMLDivElement | null>, sky: RefObject<SetWeather | null>) {
   useEffect(() => {
     if (reduced()) return;
     const busy: Animation[] = [];
-    return onHit((name) => {
+    return onHit((name, soft) => {
       const x = BLOWS[name];
       const el = root.current;
+      // (what the place does by itself doesn't shake it: only its lightning, and a camera now and then)
+      if (soft && !x?.bolt && !x?.pops && !x?.flash) return;
       if (!x || !el || typeof el.animate !== "function") return;
       const set = el.parentElement;
       const wall = set?.querySelector<HTMLElement>(".dm-shake");
@@ -152,6 +109,69 @@ function useBlows(root: RefObject<HTMLDivElement | null>, sky: RefObject<SetWeat
   }, [root, sky]);
 }
 
+/* ------------------------------------------------------------------ 吊景 */
+
+/** Where there's room between the actors for something to hang, by how many of them there are (% across). */
+const GAPS: Record<number, number[]> = { 1: [25, 75], 2: [50], 3: [38, 62], 4: [50, 31, 69], 5: [42.5, 57.5], 6: [50, 37, 63], 7: [44.5, 55.5], 8: [50] };
+type Hung = { n: number; key: string; art: string; x: number; again: number; out: boolean };
+
+/** A paper prop comes down on two strings as its sound is heard, hangs there a moment and goes up again (flyIns.ts has them). */
+function FlyIns({ cast }: { cast: number }) {
+  const [hung, setHung] = useState<Hung[]>([]);
+  const at = useRef(0);
+  const room = useRef(cast);
+  room.current = cast;
+  useEffect(() => {
+    let lib: typeof import("./flyIns") | null = null;
+    let off = false;
+    void import("./flyIns").then((m) => (lib = m), () => {});
+    const timers = new Map<number, number>();
+    const down = (n: number) => {
+      window.clearTimeout(timers.get(n));
+      setHung((h) => h.map((x) => (x.n === n ? { ...x, out: true } : x)));
+      timers.set(n, window.setTimeout(() => !off && setHung((h) => h.filter((x) => x.n !== n)), 700));
+    };
+    let last: { n: number; key: string } | null = null;
+    const stop = onHit((name, soft) => {
+      const key = lib?.FLIES[name];
+      if (soft || !lib || !key) return;
+      // (the telephone rings again: the same one, once more)
+      if (last?.key === key) {
+        const { n } = last;
+        setHung((h) => h.map((x) => (x.n === n && !x.out ? { ...x, again: x.again + 1 } : x)));
+        window.clearTimeout(timers.get(n));
+        timers.set(n, window.setTimeout(() => (last?.n === n && (last = null), down(n)), 3400));
+        return;
+      }
+      const n = ++at.current;
+      const spots = GAPS[Math.max(1, Math.min(8, room.current))];
+      if (last && spots.length < 2) down(last.n);
+      last = { n, key };
+      const { [key]: art } = lib.FLY;
+      setHung((h) => [...h.slice(-1), { n, key, art, x: spots[n % spots.length], again: 0, out: false }]);
+      timers.set(n, window.setTimeout(() => (last?.n === n && (last = null), down(n)), 3400));
+    });
+    return () => {
+      off = true;
+      stop();
+      timers.forEach((id) => window.clearTimeout(id));
+    };
+  }, []);
+  return (
+    <>
+      {hung.map((x) => (
+        <div key={x.n} className={`dm-hung ${x.out ? "is-out" : ""}`} style={{ left: `${x.x}%`, ["--fly-w" as string]: cast < 4 ? "12.5%" : cast < 6 ? "10.5%" : "8.5%" }} data-prop={x.key} aria-hidden="true">
+          <div key={x.again} className="dm-hung-swing">
+            <div className="dm-hung-paper" dangerouslySetInnerHTML={{ __html: x.art }} />
+          </div>
+        </div>
+      ))}
+    </>
+  );
+}
+
+/* ------------------------------------------------------------------ all of it */
+
 /** Behind the actors: the light, the weather, and what a sound does to them. `near`: the canvas in front of them (Backdrop's). */
 export function Living({ look, near }: { look: Look; near: RefObject<HTMLCanvasElement | null> }) {
   const far = useRef<HTMLCanvasElement>(null);
@@ -160,7 +180,7 @@ export function Living({ look, near }: { look: Look; near: RefObject<HTMLCanvasE
   useBlows(blows, sky);
   return (
     <>
-      <Lights light={look.light} />
+      <Lights light={look.light} cls="dm-look" />
       <canvas ref={far} className="dm-sky" aria-hidden="true" />
       <div ref={blows} className="dm-blows" aria-hidden="true">
         <i className="dm-blow-flash" />
@@ -170,6 +190,16 @@ export function Living({ look, near }: { look: Look; near: RefObject<HTMLCanvasE
         <i className="dm-blow-pop" />
         <i className="dm-blow-out" />
       </div>
+      <FlyIns cast={look.cast} />
     </>
   );
+}
+
+/** The stage's light, spilling out into the room round it (just before the stage itself). */
+export function Spill({ look }: { look: Look | null }) {
+  return look ? (
+    <div className="dm-spill" aria-hidden="true">
+      <Lights light={look.light} cls="dm-spill-light" />
+    </div>
+  ) : null;
 }

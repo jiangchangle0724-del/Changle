@@ -12,6 +12,7 @@ import { Waiting } from "../../online/games/common";
 import { BRIEF_MS } from "../../shared/dramaTimes";
 import type { DramaView } from "../../shared/protocol";
 import { useWakeLock } from "../sensors";
+import { Spill } from "./living";
 import { lookOf, stepOf, useFoley, useStaging } from "./scape";
 import { useDramaMusic, useHeld } from "./score";
 import { loadLibrary, onNext, SceneWriter, TableScenes, writeFull } from "./writer";
@@ -226,7 +227,8 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
   const rising = act_ && now() - (v.endsAt - v.actMs) < 4000;
   const stage = (open: boolean, lit: boolean, extra?: ReactNode) => (
     <div className={`dm-stagebox ${v.phase === "brief" ? "is-brief" : ""}`}>
-      <Backdrop {...stageOf(v)} live={lit} twist={act_ && !!v.twist} late={act_ && late} look={lookOf(staging, stepOf(v, cue))}>
+      <Spill look={lit ? lookOf(staging, stepOf(v, cue), v.cast.length) : null} />
+      <Backdrop {...stageOf(v)} live={lit} twist={act_ && !!v.twist} late={act_ && late} look={lookOf(staging, stepOf(v, cue), v.cast.length)}>
         <Cast
           actors={actors}
           tags={act_ ? moodTags(live, zh) : undefined}
@@ -242,7 +244,7 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
         />
         {act_ && <TossLayer v={v} sound={sound && !screen} zh={zh} />}
         <Curtain open={open} rise={rising} />
-        {act_ && <StageBill v={v} credit={credit} nameOf={nameOf} face={face} />}
+        {act_ && <StageBill v={v} credit={credit} nameOf={nameOf} face={face} onScape={acting || isHost ? (on) => g("scape", { on }) : undefined} />}
         {extra}
         {/* (its own moment on the card, unless it came on the clock) */}
         {act_ && cue && v.cue?.twist != null && cue.i < v.cue.twist && <TwistBanner twist={v.twist} />}

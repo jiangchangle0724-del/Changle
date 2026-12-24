@@ -3,12 +3,6 @@
  * sheet over the picture: a wash, a lamp (::before) and dark edges (::after). Only opacity and transform ever move:
  * a filter or a blend over a picture that drifts took Safari down (see `dm-lights-up` in drama.css).
  */
-.dm-backdrop {
-  --dm-flash: #ffffff;
-  --dm-flash-cold: linear-gradient(#cfe0ff, #7fa4ff 55%, #2c3f8c);
-  --dm-flash-fire: radial-gradient(80% 90% at 50% 80%, #fff2c0, #ff8a2a 45%, #8c1d06 85%);
-  --dm-flash-gold: radial-gradient(90% 90% at 50% 20%, #fff3c4, #ffc23d 55%, #a8660a);
-}
 .dm-shake,
 .dm-cam {
   position: absolute;
@@ -331,8 +325,10 @@
   pointer-events: none;
 }
 .dm-sky.is-near {
-  /* (the actors are at 4: what passes close by passes in front of them) */
+  /* (the actors are at 4: what passes close by passes in front of them, and under the valance) */
   z-index: 4;
+  top: 11%;
+  height: 89%;
   animation: dm-look-in 2.6s ease-out;
 }
 .dm-blows,
@@ -344,6 +340,10 @@
 .dm-blows {
   z-index: -1;
   overflow: hidden;
+  --dm-flash: #ffffff;
+  --dm-flash-cold: linear-gradient(#cfe0ff, #7fa4ff 55%, #2c3f8c);
+  --dm-flash-fire: radial-gradient(80% 90% at 50% 80%, #fff2c0, #ff8a2a 45%, #8c1d06 85%);
+  --dm-flash-gold: radial-gradient(90% 90% at 50% 20%, #fff3c4, #ffc23d 55%, #a8660a);
 }
 .dm-blows > i {
   opacity: 0;
@@ -362,7 +362,192 @@
   background: radial-gradient(circle, #ffffff 0 7%, rgb(226 238 255 / 0.62) 16%, rgb(170 200 255 / 0.16) 44%, transparent 68%);
 }
 
+/* ---------- 吊景 on their strings ---------- */
+
+.dm-hung {
+  position: absolute;
+  /* behind the curtain's valance (3) and the actors (4) */
+  z-index: 2;
+  top: 0;
+  width: max(54px, var(--fly-w, 12.5%));
+  height: 50%;
+  translate: -50% 0;
+  pointer-events: none;
+  animation: dm-hung-in 0.72s var(--ease-pop) both;
+}
+.dm-hung.is-out {
+  animation: dm-hung-out 0.6s cubic-bezier(0.5, 0, 0.9, 0.5) both;
+}
+@keyframes dm-hung-in {
+  from {
+    transform: translateY(-112%);
+  }
+}
+@keyframes dm-hung-out {
+  to {
+    transform: translateY(-112%);
+  }
+}
+.dm-hung-swing {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  transform-origin: 50% 0;
+  animation: dm-hung-swing 3.4s ease-out both;
+}
+/* two strings, from up in the flies */
+.dm-hung-swing::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 40%;
+  left: 24%;
+  right: 24%;
+  border: solid rgb(255 244 220 / 0.7);
+  border-width: 0 max(1px, 0.14vw);
+}
+.dm-hung-paper {
+  position: relative;
+  aspect-ratio: 1;
+}
+@keyframes dm-hung-swing {
+  0% {
+    transform: rotate(0);
+  }
+  14% {
+    transform: rotate(5.5deg);
+  }
+  32% {
+    transform: rotate(-4.4deg);
+  }
+  50% {
+    transform: rotate(3deg);
+  }
+  68% {
+    transform: rotate(-1.8deg);
+  }
+  84% {
+    transform: rotate(0.8deg);
+  }
+  100% {
+    transform: rotate(0);
+  }
+}
+/* what rings, rings */
+.dm-hung:is([data-prop="call"], [data-prop="message"], [data-prop="clock"], [data-prop="siren"], [data-prop="bell"], [data-prop="counter"], [data-prop="walkie"]) .dm-hung-paper {
+  animation: dm-hung-ring 0.62s 0.35s linear 3;
+}
+@keyframes dm-hung-ring {
+  0%,
+  60%,
+  100% {
+    transform: rotate(0);
+  }
+  10%,
+  30%,
+  50% {
+    transform: rotate(-7deg);
+  }
+  20%,
+  40% {
+    transform: rotate(7deg);
+  }
+}
+.dm-hung[data-prop="heart"] .dm-hung-paper {
+  animation: dm-hung-beat 0.86s 0.2s ease-in-out 4;
+}
+@keyframes dm-hung-beat {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  14% {
+    transform: scale(1.16);
+  }
+  30% {
+    transform: scale(1.02);
+  }
+  42% {
+    transform: scale(1.1);
+  }
+}
+.dm-hung:is([data-prop="door"], [data-prop="gavel"], [data-prop="gong"], [data-prop="drum"], [data-prop="glasses"]) .dm-hung-paper {
+  animation: dm-hung-knock 0.5s 0.1s var(--ease-out);
+}
+@keyframes dm-hung-knock {
+  0% {
+    transform: scale(1);
+  }
+  24% {
+    transform: scale(1.18) rotate(-3deg);
+  }
+}
+
+/* ---------- the stage's light in the room round it ---------- */
+
+.dm-spill {
+  position: absolute;
+  inset: -9% -8% -16%;
+  pointer-events: none;
+}
+.dm-spill-light {
+  position: absolute;
+  inset: 0;
+  opacity: 0.8;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--amb, #ffa04a) 72%, transparent) 40%, color-mix(in oklab, var(--amb, #ffa04a) 26%, transparent) 74%, transparent);
+}
+.dm-spill-light.is-on {
+  animation: dm-look-in 1.7s ease-out;
+}
+.dm-spill-light.is-off {
+  opacity: 0;
+  transition: opacity 1.7s ease-in;
+}
+.dm-spill-light[data-light="warm"] { --amb: #ffa04a; }
+.dm-spill-light[data-light="dim"] { --amb: #8a6a4a; }
+.dm-spill-light[data-light="candle"] { --amb: #ff8a34; }
+.dm-spill-light[data-light="fire"] { --amb: #ff6a1e; }
+.dm-spill-light[data-light="gold"] { --amb: #ffc23a; }
+.dm-spill-light[data-light="tense"] { --amb: #e0123f; }
+.dm-spill-light[data-light="night"] { --amb: #3f66ff; }
+.dm-spill-light[data-light="dark"] { --amb: #2a3570; }
+.dm-spill-light[data-light="dusk"] { --amb: #ff7a4a; }
+.dm-spill-light[data-light="dawn"] { --amb: #ffb08a; }
+.dm-spill-light[data-light="day"] { --amb: #cfe6ff; }
+.dm-spill-light[data-light="cool"] { --amb: #4f9bff; }
+.dm-spill-light[data-light="grey"] { --amb: #93a0bd; }
+.dm-spill-light[data-light="rose"] { --amb: #ff6fae; }
+.dm-spill-light[data-light="red"] { --amb: #ff1f2e; }
+.dm-spill-light[data-light="green"] { --amb: #2fd17c; }
+.dm-spill-light[data-light="orange"] { --amb: #ff8a1e; }
+.dm-spill-light[data-light="stage"] { --amb: #ffe2ac; }
+.dm-spill-light[data-light="spot"] { --amb: #ffe9c4; }
+.dm-spill-light[data-light="disco"] { --amb: #c04bff; }
+.dm-spill-light[data-light="tv"] { --amb: #4a8dff; }
+.dm-spill-light[data-light="flash"] { --amb: #dfe8ff; }
+
+/* the picture has its own dark edges now: the shade under it only keeps the floor dark for the name cards */
+.dm-backdrop.has-look .dm-backdrop-shade {
+  background: linear-gradient(to bottom, transparent 58%, rgb(8 4 18 / 0.62) 100%);
+}
+/* whoever has the line still has the light, and the set is still there to be seen */
+.dm-backdrop.has-look .dm-cast.has-speaker::before {
+  opacity: 0.44;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .dm-hung,
+  .dm-hung.is-out,
+  .dm-hung-swing,
+  .dm-hung .dm-hung-paper,
+  .dm-spill-light.is-on {
+    animation: none !important;
+  }
+  .dm-hung.is-out {
+    opacity: 0;
+  }
   .dm-cam {
     transition: none;
     transform: none;
@@ -374,4 +559,61 @@
   .dm-sky.is-near {
     animation: none;
   }
+}
+
+/* ---------- 吊景: paper props on two strings ---------- */
+
+.dm-hung-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  --f-paper: #fff4dc;
+}
+.dm-hung-art :is(path, rect, circle, ellipse) {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.dm-hung-art .f-r { fill: #ee3f55; }
+.dm-hung-art .f-o { fill: #f08a3c; }
+.dm-hung-art .f-y { fill: #ffc93d; }
+.dm-hung-art .f-g { fill: #4fbf7f; }
+.dm-hung-art .f-t { fill: #2fa7a0; }
+.dm-hung-art .f-b { fill: #4a9bff; }
+.dm-hung-art .f-v { fill: #9a6bff; }
+.dm-hung-art .f-p { fill: #ff8fb4; }
+.dm-hung-art .f-n { fill: #8a4b2a; }
+.dm-hung-art .f-m { fill: #b9c2d6; stroke: #b9c2d6; stroke-width: 0; }
+.dm-hung-art .f-k { fill: #2a2140; }
+.dm-hung-art .f-w { fill: #ffffff; }
+.dm-hung-art .f-ice { fill: #d4ecff; }
+.dm-hung-art .f-s { fill: rgb(40 10 40 / 0.18); }
+.dm-hung-art path.f-s[d*="M34 15l27"] { fill: none; stroke: rgb(40 10 40 / 0.28); stroke-width: 1.8; }
+.dm-hung-art .f-h { fill: rgb(255 255 255 / 0.72); }
+.dm-hung-art .f-hh { fill: none; stroke: rgb(255 255 255 / 0.6); stroke-width: 3.6; }
+.dm-hung-art .f-l { fill: none; stroke: #b6a7c8; stroke-width: 3; }
+.dm-hung-art .f-lk { fill: none; stroke: #2a2140; stroke-width: 3; }
+.dm-hung-art .f-lw { fill: none; stroke: #ffffff; stroke-width: 3; }
+.dm-hung-art .f-lo { fill: none; stroke: #d98a12; stroke-width: 3; }
+.dm-hung-art .f-lr { fill: none; stroke: #ee3f55; stroke-width: 3; }
+.dm-hung-art .f-lrr { fill: none; stroke: #ee3f55; stroke-width: 4.6; }
+.dm-hung-art .f-ly { fill: none; stroke: #ffc93d; stroke-width: 3.6; }
+.dm-hung-art .f-ry { fill: none; stroke: #ee3f55; stroke-width: 2.6; }
+.dm-hung-art .f-ring { fill: none; stroke: #ffc93d; stroke-width: 7; }
+.dm-hung-art .f-ringm { fill: none; stroke: #b9c2d6; stroke-width: 4; }
+.dm-hung-art .f-ringr { fill: none; stroke: #ee3f55; stroke-width: 6.5; }
+.dm-hung-art .f-ringt { fill: none; stroke: #2fa7a0; stroke-width: 6.5; }
+.dm-hung-art .f-ringy { fill: none; stroke: #ffc93d; stroke-width: 5; }
+.dm-hung-art .f-ringn { fill: none; stroke: #8a4b2a; stroke-width: 4.5; }
+.dm-hung-art .f-ringb { fill: none; stroke: #4a9bff; stroke-width: 6.5; }
+.dm-hung-art .f-rec { fill: none; stroke: rgb(255 255 255 / 0.22); stroke-width: 1.6; }
+/* the pale edge of cut paper: everything once more, fatter, underneath */
+.dm-hung-art .f-edge :is(path, rect, circle, ellipse) {
+  fill: var(--f-paper);
+  stroke: var(--f-paper);
+  stroke-width: 6;
+}
+.dm-hung-art .f-edge :is(.f-l, .f-lk, .f-lw, .f-lo, .f-lr, .f-lrr, .f-ly, .f-ry, .f-hh, .f-ring, .f-ringm, .f-ringr, .f-ringt, .f-ringy, .f-ringn, .f-ringb) {
+  fill: none;
+  stroke-width: 11;
 }

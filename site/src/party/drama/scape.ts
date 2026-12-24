@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Sky, Staging } from "../../data/dramaStaging";
 import { bus, onAudioReset, type Bus } from "../../lib/audio/engine";
 import type { DramaView } from "../../shared/protocol";
-import type { LiveCue } from "./cues";
+import { useStore } from "../../store";
+import { scriptAt, type LiveCue } from "./cues";
+import { heardIn } from "./directions";
 import { voiceLeft } from "./voice";
 
 /*
@@ -39,9 +41,9 @@ export function stagingOf(v: Told, t: Table): Staging | null {
   return like && any ? { ...like, steps: any.steps, twist: any.twist } : any;
 }
 
-/** How the story on now is staged (nothing until its line has come, or with 现场声 off). */
+/** How the story on now is staged (nothing until its line has come). */
 export function useStaging(v: DramaView): Staging | null {
-  const want = v.scape !== false && (v.phase === "brief" || v.phase === "act" || v.phase === "reveal");
+  const want = v.phase === "brief" || v.phase === "act" || v.phase === "reveal";
   const [here, setHere] = useState(!!table);
   useEffect(() => {
     if (!want || table) return;
@@ -57,33 +59,39 @@ export function useStaging(v: DramaView): Staging | null {
 }
 
 /** Which of the story's four steps the act is on: a reading goes through all four by its lines, a duel by halves. */
-export function stepOf(v: Pick<DramaView, "phase">, c: Pick<LiveCue, "kind" | "i" | "n" | "free" | "step"> | null): number {
+export function stepOf(v: Pick<DramaView, "phase"> & { twist?: DramaView["twist"] }, c: Pick<LiveCue, "kind" | "i" | "n" | "free" | "step"> | null): number {
   if (v.phase === "reveal") return 3;
-  if (v.phase !== "act" || !c) return 0;
+  if (v.phase !== "act") return 0;
+  // (at a table that plays by the clock, the twist lands before anybody has said they're at the third step)
+  const least = v.twist ? 2 : 0;
+  if (!c) return least;
   if (c.kind === "read") return Math.min(3, Math.floor((c.i / Math.max(1, c.n)) * 4));
   if (c.kind === "turn") return Math.min(3, c.step * 2);
-  return c.free ? 3 : c.step;
+  return c.free ? 3 : Math.max(least, c.step);
 }
 
-export type Look = { light: string; sky: Sky; step: number };
+export type Look = { light: string; sky: Sky; step: number; /** how many are on stage */ cast: number };
 /** The light and the sky over the step on now. */
-export function lookOf(st: Staging | null, step: number): Look | null {
+export function lookOf(st: Staging | null, step: number, cast: number): Look | null {
   const l = st?.looks[step];
   // (a disco has its mirror ball)
-  return l ? { light: l[0], sky: l[1] || (l[0] === "disco" ? "mirror" : ""), step } : null;
+  return l ? { light: l[0], sky: l[1] || (l[0] === "disco" ? "mirror" : ""), step, cast } : null;
 }
 
 /* ------------------------------------------------------------------ what's heard, for whoever draws it */
 
-const ears = new Set<(name: string) => void>();
-/** Hear of every sound of the story as it comes, by name. */
-export function onHit(f: (name: string) => void): () => void {
+type Ear = (name: string, soft: boolean) => void;
+const ears = new Set<Ear>();
+/** Hear of every sound of the story as it comes, by name (`soft`: one of the place's own, now and then). */
+export function onHit(f: Ear): () => void {
   ears.add(f);
   return () => {
     ears.delete(f);
   };
 }
-const tell = (name: string) => ears.forEach((f) => f(name));
+const tell = (name: string, soft = false) => ears.forEach((f) => f(name, soft));
+// (the checks can make one happen)
+if (typeof window !== "undefined" && import.meta.env.DEV) (window as unknown as { __dmHit?: typeof tell }).__dmHit = tell;
 
 /* ------------------------------------------------------------------ the recordings */
 
@@ -94,8 +102,8 @@ export const fetchFoley = () => (foleyAsked ??= import("../../data/dramaFoley").
 export const foleyNow = () => foley;
 
 const files = new Map<string, AudioBuffer | Promise<AudioBuffer | null>>();
-/** How many to keep, of each kind: this act's and the last one's. */
-const KEEP: Record<string, number> = { place: 6, fx: 40, tune: 4 };
+/** How many to keep, of each kind: this act's (a minute of music is 27 MB once it is decoded). */
+const KEEP: Record<string, number> = { place: 4, fx: 40, tune: 2 };
 
 /** A recording, decoded: from here, or on its way. */
 export function fetchSound(b: Bus, dir: "place" | "fx" | "tune", name: string, mark: string): AudioBuffer | Promise<AudioBuffer | null> {
@@ -126,19 +134,19 @@ export function fetchSound(b: Bus, dir: "place" | "fx" | "tune", name: string, m
   return p;
 }
 
-/** Fetch the story's sounds, ahead of the curtain. */
-async function warm(st: Staging) {
+/** Fetch the story's sounds, ahead of the curtain (`said`: and the ones in its lines). */
+async function warm(st: Staging, said: string[]) {
   const b = bus();
   const f = await fetchFoley();
   if (!b || !f) return;
   for (const [name] of st.beds) if (f.PLACES[name]) void fetchSound(b, "place", name, f.PLACES[name][2]);
-  for (const name of new Set([...st.steps.flat(), ...st.twist, ...st.now])) if (f.FX[name]) void fetchSound(b, "fx", name, f.FX[name][1]);
+  for (const name of new Set([...st.steps.flat(), ...st.twist, ...st.now, ...said])) if (f.FX[name]) void fetchSound(b, "fx", name, f.FX[name][1]);
 }
 
 /* ------------------------------------------------------------------ the place */
 
 /** 1 to 9 in the staging's line, as a gain: 5 is as usual, each step about 2 dB. */
-const loud = (n: number) => 0.34 * Math.pow(1.27, n - 5);
+const loud = (n: number) => 0.42 * Math.pow(1.27, n - 5);
 
 /** The place, going round: each loop twice over, half of it apart, one to the left and one to the right. */
 class Place {
@@ -240,10 +248,11 @@ const floor = (name: string) => Math.min(1.7, foley?.FX[name]?.[0] ?? 0.8) + 0.1
 const STING_MS = 1900;
 
 /**
- * The story's sounds through the act, on the screen that plays the show (`on`); any other screen that shows the set
- * only hears of them (`onHit`). `quiet`: not a sound for now (the original is on, someone is reading to the phone).
+ * The story's sounds through the act, on the screen that plays the show (`plays`), unless the table has 现场声 off; any
+ * other screen that shows the set only hears of them (`onHit`).
  */
-export function useFoley(v: DramaView, st: Staging | null, c: LiveCue | null, on: boolean, now: () => number) {
+export function useFoley(v: DramaView, st: Staging | null, c: LiveCue | null, plays: boolean, now: () => number) {
+  const on = plays && v.scape !== false;
   const [life, setLife] = useState(0);
   useEffect(() => onAudioReset(() => setLife((n) => n + 1)), []);
   const story = `${v.round}|${v.scene?.id ?? v.classic?.id ?? v.read?.id ?? v.pk?.line.zh ?? ""}`;
@@ -253,9 +262,24 @@ export function useFoley(v: DramaView, st: Staging | null, c: LiveCue | null, on
 
   // ahead of the curtain
   useEffect(() => {
-    if (st && near && on) void warm(st);
+    if (!st || !near || !on) return;
+    const said = v.cast.flatMap((_, j) => scriptAt(v, j)?.steps.flatMap((s) => heardIn(s, true).map((x) => x.name)) ?? []);
+    void warm(st, said);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [story, !!st, near, on, life]);
+  }, [story, !!st, near, on, life, v.phase]);
+
+  // a line's own directions, （举杯） and the like, as the words get to them
+  const zh = useStore().lang === "zh";
+  const line = v.phase === "act" && c?.kind === "line" && !c.free ? `${story}|${c.i}|${c.at}` : "";
+  useEffect(() => {
+    if (!line || !c) return;
+    const timers = heardIn(c, zh).flatMap(({ name, at }) => {
+      const wait = c.starts + at - now();
+      return wait > -300 ? [window.setTimeout(() => fire(name), Math.max(0, wait))] : [];
+    });
+    return () => timers.forEach((id) => window.clearTimeout(id));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [line, zh]);
 
   // the place: behind the curtain, then all around
   const place = useRef<Place | null>(null);
@@ -268,6 +292,7 @@ export function useFoley(v: DramaView, st: Staging | null, c: LiveCue | null, on
       const b = bus();
       if (gone || !f || !b) return;
       mine = place.current = new Place(b, st.beds, f);
+      if (import.meta.env.DEV) ((window as unknown as { __dmPlace?: unknown[] }).__dmPlace ??= []).push([st.beds.map(([x]) => x).join("+"), Math.round(performance.now())]);
       setUp((n) => n + 1);
     });
     return () => {
@@ -286,10 +311,10 @@ export function useFoley(v: DramaView, st: Staging | null, c: LiveCue | null, on
   const turned = v.phase === "act" && !!v.twist;
   const said = useRef(new Set<string>());
   const last = useRef(0);
-  const fire = (name: string, gain: number) => {
+  const fire = (name: string, soft = false) => {
     last.current = performance.now();
-    if (heard.current) hit(name, gain);
-    tell(name);
+    if (heard.current) hit(name, soft ? 0.42 : 0.9);
+    tell(name, soft);
   };
   useEffect(() => {
     if (!st || v.phase !== "act") return;
@@ -311,7 +336,7 @@ export function useFoley(v: DramaView, st: Staging | null, c: LiveCue | null, on
       if (left > 0 && !twisted) return void timers.push(window.setTimeout(go, left + 140));
       let at = 0;
       for (const name of list) {
-        timers.push(window.setTimeout(() => fire(name, 0.9), at));
+        timers.push(window.setTimeout(() => fire(name), at));
         at += floor(name) * 1000;
       }
     };
@@ -331,7 +356,7 @@ export function useFoley(v: DramaView, st: Staging | null, c: LiveCue | null, on
           const others = st.now.filter((x) => x !== before);
           const name = (others.length ? others : st.now)[Math.floor(Math.random() * (others.length || st.now.length))];
           before = name;
-          fire(name, 0.42);
+          fire(name, true);
         }
         wait();
       }, 9000 + Math.random() * 13_000);

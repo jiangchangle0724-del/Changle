@@ -14,6 +14,7 @@ import type { TvViewProps } from "../../tv/views";
 import { Backdrop, Cast, clockText, Curtain, eagleLine, headlineOf, MiniMask, quietNote, readBar, stageOf, creditOf, dressIn, dressOf, TwistBanner, useStartle, useSweep, type Actor } from "./parts";
 import { Press } from "./press";
 import { useBook } from "./book";
+import { Spill } from "./living";
 import { lookOf, stepOf, useFoley, useStaging, type Look } from "./scape";
 import { useDramaMusic } from "./score";
 import { CallBanner, lockedText, moodTags, useLiveCalls } from "./calls";
@@ -130,7 +131,7 @@ export default function TvDrama({ v, sound }: TvViewProps<DramaView>) {
     <TvShow game="drama" className={`tvd is-${v.phase}`} phase={v.phase} round={tag} clock={clock}>
       {v.own?.writing && <Writing v={v} sound={sound} big />}
       {v.phase === "setup" && !v.own?.writing && <Setup v={v} cam={cam} />}
-      {staged && !v.own?.writing && <Theatre v={v} cue={cue} holding={hold.holding} actors={casting.on ? [] : actors} sound={sound} filming={cam.state === "on"} look={lookOf(staging, stepOf(v, cue))} />}
+      {staged && !v.own?.writing && <Theatre v={v} cue={cue} holding={hold.holding} actors={casting.on ? [] : actors} sound={sound} filming={cam.state === "on"} look={lookOf(staging, stepOf(v, cue), v.cast.length)} />}
       {v.phase === "brief" &&
         (casting.on ? (
           <div className="tvd-casting">
@@ -203,6 +204,7 @@ function Theatre({ v, cue, holding, actors, sound, filming, look }: { v: DramaVi
   const late = useReached(acting && (!cue || cue.free || cue.kind === "beat") ? v.endsAt - 30_000 : null);
   return (
     <div className={`tvd-theatre is-${v.phase} ${!actors.length ? "is-lots" : ""}`}>
+      <Spill look={open ? look : null} />
       <Backdrop {...stageOf(v)} live={acting || reveal} twist={acting && !!v.twist} late={acting && late} look={look}>
         {reveal && <div className={`dm-spot-culprit ${step >= 1 && show ? "is-on" : ""}`} aria-hidden="true" />}
         <Cast actors={actors} culprit={reveal && step >= 1 && show ? r!.culprit : null} best={reveal && step >= 3 ? r!.best : []} tags={acting ? moodTags(live, zh) : undefined} moods={acting ? moodFaces(live) : reveal ? revealMoods(v, step) : undefined} speaking={reveal ? swept : acting && !holding ? cue?.who : undefined} talking={acting && talking} dress={dressOf(v)} palace={stageOf(v).kind === "palace"} startled={startled} />

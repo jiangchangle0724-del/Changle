@@ -86,8 +86,38 @@ The narrator's lines, every scene's story and twist, a famous scene's steps and 
 Steve's own account (voices from its library: `Chinese (Mandarin)_Humorous_Elder`, `English_Jovialman`, and
 `English_Comedian` for the newsboy), the site's own words. The Chinese newsboy and the English of 43 famous
 scenes (`OLD_VOICE` in `site/scripts/drama_voice_words.ts`) are still the first set, made the same way as
-木头人蹦迪's above: Kokoro models (Apache License 2.0), their own stock voices. The music and every other
-sound in the game are the site's own code.
+木头人蹦迪's above: Kokoro models (Apache License 2.0), their own stock voices. The theme and the curtain's,
+the twist's and the awards' own sounds are the site's own code.
+
+# 戏精大赏 · Drama Queens: the stories' music and sounds
+
+Since 2026-12-24, made by `site/scripts/drama_foley.py`, which has where each one starts and how it was changed.
+
+**The music on stage** (`site/public/sounds/drama/tune/`, and `newsjingle.mp3` and `musicbox.mp3` in `fx/`) is by
+**Kevin MacLeod** (incompetech.com), licensed under [Creative Commons: By Attribution
+4.0](https://creativecommons.org/licenses/by/4.0/). Changed by us: cut to about a minute that goes round, brought to
+one volume, and encoded again. The game's rules name him too. The pieces:
+Airport Lounge, Bossa Antigua, Bushwick Tarantella, Canon in D for Two Renaissance Harps, Canon in D Major,
+Carefree, Chee Zee Beach, Cheery Monday, Cloud Dancer, Covert Affair, Crypto, Daily Beetle, Dances and Dames,
+Danse Morialta, Dark Times, Dark Walk, Deadly Roulette, Deck the Halls B, Disco con Tutti, Dream Culture, Dreamy
+Flashback, Eastminster, Enchanted Valley, Finding Movement, Five Armies, Fluffing a Duck, Frost Waltz, Funeral
+March for Brass, Funkorama, George Street Shuffle, Gloom Horizon, Goblin Tinker Soldier Spy, Guzheng City,
+Gymnopedie No. 1, Happy Happy Game Show, Heartbreaking, Heroic Age, Hidden Agenda, Hidden Wonders, I Knew a Guy,
+Interloper, Investigations, Ishikari Lore, Island Meet and Greet, Jalandhar, Jingle Bells, Local Forecast -
+Elevator, Long Stroll, Look Busy, Lost Frontier, Marty Gots a Plan, Melodie Victoria, Mistake the Getaway,
+Monkeys Spinning Monkeys, News Theme, Night on the Docks - Sax, Not As It Seems, Oppressive Gloom, Porch Swing
+Days - slower, Professor Umlaut, Promising Relationship, Protofunk, Quirky Dog, Rains Will Fall, Raving Energy,
+Ripples, Rock Hybrid, Run Amok, Sad Trio, Samba Isobel, Scheming Weasel (slower version), Senbazuru, Shades of
+Spring, Shenyang, Simple Duet, Skye Cuillin, Sneaky Adventure, Sneaky Snitch, Stringed Disco, Tabuk, Take a
+Chance, The Builder, The Show Must Be Go, There is Romance, Thinking Music, Touching Moments Two - Higher,
+Umbrella Pants, Undaunted, Vadodora, Vivacity, We Wish you a Merry Christmas, Zanzibar, NewsSting.
+
+**The places and most of the effects** (`place/` and `fx/`) are cut from 250 recordings on Freesound that their makers
+gave to the public domain (CC0 1.0), as collected in FSD50K; which clip is which sound, and who recorded it, is in
+[docs/drama-foley-sources.md](docs/drama-foley-sources.md). The rest (the telephone's ding, the heartbeat, the loon, the
+mahjong tiles…: `MADE` in the script) are the site's own, added up from waves.
+
+**The paper props** that come down as they sound (`site/src/party/drama/flyIns.ts`) are the site's own drawings.
 
 # 戏精大赏 · Drama Queens: the famous scenes' sets, and their originals
 
