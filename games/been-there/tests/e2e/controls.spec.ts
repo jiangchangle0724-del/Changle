@@ -4,7 +4,7 @@
 // down with a finger, which it follows) and brought back from the bar.
 // (The shake is played into the page as motion events.)
 import { expect, test } from "@playwright/test";
-import { closeAll, createRoom, explain, joinWithTeam, newPhone, quizOff, tap } from "./phones";
+import { closeAll, createRoom, explain, joinWithTeam, newPhone, quizOff, settled, tap } from "./phones";
 
 test.afterEach(closeAll);
 
@@ -126,7 +126,9 @@ test("手机当手柄：摇一摇掷骰子，连点只算一次，行动窗口�
   const bare = p.page.locator('.playwin.bare[data-open="1"] .decide[data-kind="roll"]');
   for (const end = Date.now() + 60_000; Date.now() < end && !(await bare.count()); ) if (!(await tap(p))) await p.page.waitForTimeout(150);
   await expect(bare).toBeVisible();
-  const hero = (await roll.locator(".btn.primary").boundingBox())!;
+  await expect(bare.locator(".btn.primary")).toBeVisible();
+  await settled(p.page);
+  const hero = (await bare.locator(".btn.primary").boundingBox())!;
   const size = p.page.viewportSize()!;
   expect(Math.min(hero.width, hero.height), "as big as a thumb wants").toBeGreaterThanOrEqual(80);
   expect(Math.abs(hero.x + hero.width / 2 - size.width / 2), "in the middle").toBeLessThan(3);

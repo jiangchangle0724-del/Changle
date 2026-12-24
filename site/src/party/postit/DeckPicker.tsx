@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Sheet } from "../../components/Sheet";
 import { decksFor, MIX_NAME, NOTES, type HeadsDeck } from "../../data/postit";
 import { Tick } from "../../lib/tick";
+import { nyeNow } from "../../router";
 import { useStore } from "../../store";
 import { Button } from "../../ui/Button";
 import { Shelf } from "./Shelf";
@@ -18,7 +19,7 @@ export function DeckSheet({ open, onClose, pick, onPick }: { open: boolean; onCl
   const { lang, family } = useStore();
   const zh = lang === "zh";
   const day = useMemo(() => {
-    const d = new Date();
+    const d = nyeNow();
     return `${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   }, []);
   const decks = useMemo(() => {

@@ -1905,6 +1905,19 @@ def t_postit_film(browser):
         b.close()
 
 
+def t_postit_nye(browser):
+    """New Year's Eve has a deck of its own: the first on the shelf that night and past midnight, and not before Christmas is over."""
+    for now, first in (("2026-12-31T21:00:00", "跨年"), ("2027-01-01T01:00:00", "跨年"), ("2026-12-24T21:00:00", "圣诞")):
+        pg = phone(browser, "nye", players=PLAYERS[:2])
+        pg.goto(f"{BASE}?now={now}#/g/postit", wait_until="networkidle")
+        pg.wait_for_selector(".pi-shelf")
+        on = until(lambda: pg.locator(".pi-shelf-slot[aria-checked=true]").get_attribute("aria-label")) or ""
+        toy = pg.locator(".pi-shelf-slot[aria-checked=true] .pi-shelf-figure").evaluate("(i) => i.decode().then(() => i.naturalWidth > 0, () => false)")
+        ok(on.startswith(first) and toy, f"{now[:10]}: {on} first, with its toy")
+        errors([pg])
+        pg.context.close()
+
+
 def t_postit_own(browser):
     """自己写一本: written, pasted, taken off, sent as a link, taken by a friend, played."""
     pg = phone(browser, "own", players=PLAYERS[:3])
@@ -2314,8 +2327,15 @@ def t_freeze_film(browser):
     pg = phone(browser, "solo-film", players=PLAYERS[:3])
     # (the film is drawn in 3D, here by the processor: a small one with few pictures in it. The game is played in the drawn club)
     pg.add_init_script("window.__fzFilm = { wide: 180, fps: 5 };")
+    asked = []
+    pg.on("request", lambda r: asked.append(r.url) if "/sounds/freeze/" in r.url else None)
     pg.goto(BASE + "g/freeze-dance/play", wait_until="networkidle")
     pg.wait_for_selector(".fz.is-setup .fz-club.is-ready")
+    pg.locator(".game-setup").click()
+    pg.get_by_role("button", name="过节", exact=True).click()
+    pg.get_by_role("button", name="铃儿响叮当", exact=True).click()
+    pg.keyboard.press("Escape")
+    pg.wait_for_timeout(400)
     pg.get_by_role("button", name="放音乐").click()
     for r in (1, 2, 3):
         ok(until(lambda: fz_phase(pg) == "dance", 8000), f"round {r}")
@@ -2328,7 +2348,9 @@ def t_freeze_film(browser):
             pg.wait_for_timeout(700)
             clear_stamps([pg])
     ok(until(lambda: fz_phase(pg) == "end", 8000), "one left: the end")
+    ok(not asked, "with the phone's sound off nothing was fetched to play")
     fz_film(pg, "solo")
+    ok(any("jingle" in u for u in asked) and any(u.endswith("/zh.mp3") for u in asked), "but its film has the song they danced to, and the voice")
     errors([pg])
     pg.context.close()
 
@@ -2671,6 +2693,8 @@ def friends():
 def t_freeze_camera(browser):
     """The phone stood up as the judge: it sees them, turns them to wood, catches the one who moves, and runs the rest by itself."""
     pg = phone(browser, "solo-cam", players=PLAYERS[:3], sound=True)
+    # (a phone that doesn't draw the floor in 3D: its film is all the camera's own)
+    pg.add_init_script("window.__fzFilm = { wide: 180, fps: 5, floor: false };")
     pg.goto(BASE + "g/freeze-dance/play", wait_until="networkidle")
     pg.wait_for_selector(".fz.is-setup .fz-club.is-ready")
     pg.evaluate(PLAIN_PICTURE)
@@ -2711,9 +2735,7 @@ def t_freeze_camera(browser):
     pg.locator(".game-actions button.btn-primary").click()
     clear_stamps([pg])
     ok(until(lambda: fz_phase(pg) == "dance" and pg.locator(".fz-cam-view.is-held").count() == 0, 6000), "next round: back to the live picture")
-    pg.wait_for_selector(".fz-cut:not([disabled])", timeout=12000)
-    pg.wait_for_timeout(300)
-    ok(fz_cut(pg), "cut")
+    ok(until(lambda: fz_phase(pg) == "freeze", 30000), "the music cuts by itself")
     ok(until(lambda: "没人动" in pg.locator(".fz-splash").inner_text(), 9000), "everyone held still, in a hand that shakes a little: nobody blamed")
     ok(until(lambda: pg.locator(".fz-go").count() == 1, 2000), "it counts down to the next round")
     ok(until(lambda: fz_phase(pg) == "dance", 6000), "which starts by itself")
@@ -2728,6 +2750,8 @@ def t_freeze_camera(browser):
     ok(pg.locator(".fz-photo").count() >= 1, "with the camera's own photos")
     ok(pg.evaluate("() => [...document.querySelectorAll('video')].every((v) => !v.srcObject)"), "and the camera off")
     shot(pg, "fz-cam-end")
+    # the seconds round each cut, as the camera had them, are a film too
+    fz_film(pg, "camera")
     errors([pg])
     pg.context.close()
 
@@ -4367,7 +4391,7 @@ TESTS = {
     "superlatives": [t_superlatives_single, t_superlatives_secret, t_superlatives_quiet, t_superlatives_voice, t_superlatives_switch, t_superlatives_wrap, t_superlatives_people, t_superlatives_small, t_superlatives_online, t_superlatives_whisper],
     "drama": [t_drama],
     "punchline": [t_punchline_single, t_punchline_online],
-    "postit": [t_postit_single, t_postit_phone, t_postit_own, t_postit_ai, t_postit_film, t_postit_online],
+    "postit": [t_postit_single, t_postit_phone, t_postit_nye, t_postit_own, t_postit_ai, t_postit_film, t_postit_online],
     "freeze": [t_freeze_single, t_freeze_sound, t_freeze_songs, t_freeze_film, t_freeze_online, t_freeze_ready_room, t_freeze_online_more, t_freeze_online_slow, t_freeze_online_fake, t_freeze_camera, t_freeze_camera_late, t_freeze_camera_stuck, t_freeze_camera_wechat, t_freeze_online_camera],
     "limbo": [t_limbo_single, t_limbo_upright, t_limbo_handsfree, t_limbo_alone, t_limbo_online, t_limbo_blind_single, t_limbo_blind_online, t_limbo_fall_single, t_limbo_fall_online, t_limbo_last_fall_online],
     "limbo-variants": [t_limbo_steady_single, t_limbo_moving_single, t_limbo_nosensor_single, t_limbo_tilt_single, t_limbo_party_single, t_limbo_steady_online, t_limbo_moving_online, t_limbo_tilt_online, t_limbo_party_online],

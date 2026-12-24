@@ -75,15 +75,16 @@ function cellsOf(line: Pick<PdfLine, "runs">): Cell[] {
 }
 
 /**
- * The part of a cell that stands left of a column starting at `start`, give or take `slack`: a long name can run up to
- * the next column and be one cell with it. Of the runs around that place, the one nearest to it is where the column
- * starts (a PDF can set its words letter by letter).
+ * What a cell has on either side of where a column starts, give or take `slack`: a long name can run up to the next
+ * column and be one cell with it. Of the runs around that place, the one nearest to it is where the column starts (a PDF
+ * can set its words letter by letter).
  */
-function leftOf(cell: Cell, start: number, slack: number): string {
-  if (cell.right <= start - slack || !cell.runs?.some((run) => run.x >= start - slack)) return cell.text;
+function partedAt(cell: Cell, start: number, slack: number): [string, string] {
+  if (cell.right <= start - slack || !cell.runs?.some((run) => run.x >= start - slack)) return [cell.text, ""];
   const nearest = cell.runs.reduce((a, b) => (Math.abs(b.x - start) < Math.abs(a.x - start) ? b : a)).x;
   const edge = Math.abs(nearest - start) <= slack ? nearest : start;
-  return cellsOf({ runs: cell.runs.filter((run) => run.x < edge) }).map((part) => part.text).join(" ");
+  const text = (runs: PdfRun[]): string => cellsOf({ runs }).map((part) => part.text).join(" ");
+  return [text(cell.runs.filter((run) => run.x < edge)), text(cell.runs.filter((run) => run.x >= edge))];
 }
 
 /** Text as its words are compared: no accents, no capitals. */
@@ -248,8 +249,8 @@ type Columns = {
   numbered?: number;
   /** Does the date stand after the amounts? */
   after: boolean;
-  /** Columns that say something else of a line, its category or a rate: what stands in them is no part of its wording. */
-  aside: { x: number; right: number }[];
+  /** Columns that say something else of a line, what kind of merchant it is (`trade`) or a rate: what stands in them is no part of its wording. */
+  aside: { x: number; right: number; trade: boolean }[];
 };
 
 const numberRole = (text: string): NumberRole | null =>
@@ -296,7 +297,7 @@ function columnsOf(row: readonly Cell[], above: readonly Cell[]): Columns | null
     else if (role) columns.numbers.push({ role, x: cell.x, right: cell.right });
     else if (columns.description === null && /description|detail|particular|transaction|activity|libelle|operation|说明|摘要|交易/.test(text)) columns.description = cell.x;
     else if (cell === cells[0] && /^(?:ref|reference|item|line|no|n°|#)\b[ .#]*(?:no|number|#)?\.?$|^#$/.test(text)) columns.numbered = cell.x;
-    else if (columns.description !== null) columns.aside.push({ x: cell.x, right: cell.right });
+    else if (columns.description !== null) columns.aside.push({ x: cell.x, right: cell.right, trade: /categor|类别|分类/.test(`${over} ${text}`) });
   }
   const { dates, numbers } = columns;
   if (dates.length < 1 || dates.length > 2 || !numbers.length) return null;
@@ -334,7 +335,7 @@ function columnsOver(row: readonly Cell[], above: readonly Cell[]): Columns | nu
 // ---------------------------------------------------------------------------------------------
 
 /** A line of the table. `money` is empty when no amount stands on it; `dates` when it gives none. */
-type Row = { dates: Written[]; words: string; money: Partial<Record<NumberRole, Money>> };
+type Row = { dates: Written[]; words: string; trade: string; money: Partial<Record<NumberRole, Money>> };
 
 /** How far a date may start from where its column does. */
 const DATE_SLACK = 8;
@@ -397,9 +398,10 @@ function moneyOf(cells: readonly Cell[], columns: Columns, currency: string, dec
     rest.pop();
   }
   // (the first of the columns beside the wording is where the wording ends)
-  const beyond = Math.min(...columns.aside.map((other) => other.x));
-  const words = rest.map((cell, i) => (i > 0 && cell.x >= beyond - DATE_SLACK ? "" : leftOf(cell, beyond, DATE_SLACK))).filter((text) => text !== "");
-  return { words: words.join(" "), money };
+  const [next, after] = [...columns.aside].sort((a, b) => a.x - b.x), beyond = next?.x ?? Infinity, end = (after?.x ?? Infinity) - DATE_SLACK;
+  const parts = rest.map((cell, i): [string, string] => (i > 0 && cell.x >= beyond - DATE_SLACK ? ["", cell.x < end ? cell.text : ""] : partedAt(cell, beyond, DATE_SLACK)));
+  const [words, beside] = [0, 1].map((side) => parts.map((part) => part[side]!).filter((text) => text !== "").join(" "));
+  return { words: words!, trade: next?.trade ? beside! : "", money };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -790,6 +792,7 @@ export function readPdfStatement(pages: readonly PdfPage[], hints: PdfHints = {}
       const interest = credit && under === "interest" && !/interest|interet/.test(plain(row.words)) ? "INTEREST " : "";
       const line: ParsedLine = { posted, amount: value, description: tidy(maskNumbers(interest + row.words)) };
       if (other && other !== posted) line.date = other;
+      if (row.trade) line.trade = tidy(row.trade, 60);
       if (memo.length) line.memo = tidy(maskNumbers(memo.join(" ")));
       if (balance) line.balance = balanceOf(balance, credit);
       lines.push(line);

@@ -311,11 +311,12 @@ test("the phone going by under a turning table doesn't move the button", async (
   const page = await home(browser, { reducedMotion: "no-preference" });
   await expect(front(page)).toHaveAccessibleName("吃火锅");
   await page.waitForTimeout(1200);
+  type Seen = { at: number; wide: number; dish: string };
   await page.evaluate(() => {
-    const seen = ((window as unknown as { seen: string[] }).seen = [] as string[]);
+    const seen = ((window as unknown as { seen: Seen[] }).seen = [] as Seen[]);
     const look = () => {
-      const [button, at] = [document.querySelector(".home-go .btn")!.getBoundingClientRect(), document.querySelector('.wheel-dish[aria-pressed="true"]')!];
-      seen.push(`${Math.round(button.width)} ${at.getAttribute("aria-label")}`);
+      const [button, dish] = [document.querySelector(".home-go .btn")!.getBoundingClientRect(), document.querySelector('.wheel-dish[aria-pressed="true"]')!];
+      seen.push({ at: performance.now(), wide: Math.round(button.width), dish: dish.getAttribute("aria-label")! });
       requestAnimationFrame(look);
     };
     look();
@@ -323,12 +324,23 @@ test("the phone going by under a turning table doesn't move the button", async (
   const box = (await page.locator(".wheel").boundingBox())!;
   await page.mouse.move(box.x + 60, box.y + 70);
   await page.mouse.down();
-  await page.mouse.move(box.x + 330, box.y + 70, { steps: 6 });
+  // (slowly enough for the phone to be drawn in front, not so slowly that it stands there)
+  await page.mouse.move(box.x + 160, box.y + 70, { steps: 4 });
+  await page.waitForTimeout(70);
+  await page.mouse.move(box.x + 330, box.y + 70, { steps: 4 });
   await page.mouse.up();
   await expect(front(page)).not.toHaveAccessibleName(/视频聊天|吃火锅/);
   await page.waitForTimeout(900);
-  const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
-  expect(seen.some((x) => x.endsWith("视频聊天"))).toBe(true);
-  expect(new Set(seen.map((x) => x.split(" ")[0])).size).toBe(1);
+  const seen = await page.evaluate(() => (window as unknown as { seen: Seen[] }).seen);
+  // the button gives way only to a phone that has been in front for a while: longer than since the last frame without
+  // it (a slow computer may draw it standing there that long, or not at all). A frame after it has gone, it's back.
+  const early = seen.filter(({ at, wide, dish }, i) => {
+    if (wide === seen[0].wide) return false;
+    if (dish !== "视频聊天") return seen[i - 1].dish !== "视频聊天";
+    let before = i;
+    while (before > 0 && seen[before].dish === "视频聊天") before--;
+    return at - seen[before].at < 150;
+  });
+  expect(early).toEqual([]);
   await expect(line(page)).toHaveCount(0);
 });

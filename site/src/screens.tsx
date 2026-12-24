@@ -102,7 +102,7 @@ export function Screen({ route }: { route: Route }) {
       case "straightface":
         return <StraightFace onBack={back} />;
       case "draw":
-        return <DrawGuess onBack={back} alone={route.c === "solo"} />;
+        return <DrawGuess onBack={back} alone={route.c === "solo"} friend={route.guess && { code: route.c }} />;
       case "king":
         return <KingsGame onBack={back} />;
       case "prompts":
