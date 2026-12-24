@@ -863,8 +863,8 @@ usual cart). `ui/NextCart.tsx`, on the page of an order just placed (`?new=1`):
 * **The next one**: a bar at its foot says how many orders are still to place, whose the next one is and what it comes to,
   with 接着下单 straight to its checkout, where the name and number typed for the first are there already. A cart that
   can't be ordered from any more isn't offered.
-* **The ones before it**, placed from this phone within the hour, each with what it comes to, a tap from its page and how
-  to pay it (这次一共 3 单).
+* **The ones before it**, under how to pay it: those placed from this phone within the hour, each with what it comes to, a
+  tap from its page and how to pay that one (这次一共 3 单).
 * 购物车 says over two carts or more that they're ordered and paid for separately. `tests/e2e/next.spec.ts`.
 
 ## 预约时间

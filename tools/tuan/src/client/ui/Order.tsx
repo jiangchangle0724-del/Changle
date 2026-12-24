@@ -454,8 +454,6 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
         {pickup && <button type="button" class="btn btn-quiet btn-sm ticket-jump" onClick={showPickup}>{t("showPickup")}</button>}
       </section>
 
-      {/* (T131: goods of several shops, an order each: the ones placed just before it) */}
-      {fresh && !gone && <JustBefore code={order.code} now={page.now} />}
       {/* (休息几天, T112: nobody's there on those days, and this has no time of its own) */}
       <Rests away={shop.away} now={page.now} />
       <Ticket page={page} fresh={fresh}>
@@ -522,6 +520,8 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
           )}
         </ReceiptPanel>
       )}
+      {/* (T131: goods of several shops, an order each: the ones placed just before it are to be paid too) */}
+      {fresh && !gone && <JustBefore code={order.code} now={page.now} />}
 
       <ReceiptPanel title={t("itemsTitle")}>
         <ul class="sum-lines sum-lines-pics">
