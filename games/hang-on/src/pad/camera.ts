@@ -65,3 +65,19 @@ export function edgeSpot(p: { x: number; y: number }, W: number, H: number, pad:
   const k = Math.min(Math.abs(kx), Math.abs(ky), 1);
   return { x: cx + dx * k, y: cy + dy * k, angle: Math.atan2(dy, dx) };
 }
+
+/**
+ * 手套、道具键压着的那一角看不见（12-24，太空站的指路牌子正好在右手手套底下）：边上的牌子落在里面，就顺着边挪出来，
+ * 往上、往旁边，哪边近走哪边。尖角照旧指着原来那边。r 是牌子多大。
+ */
+export function clearOf<T extends { x: number; y: number }>(at: T, keys: readonly ViewRect[], W: number, r = 30): T {
+  if (!keys.length) return at;
+  const x0 = Math.min(...keys.map((b) => b.x)) - r;
+  const x1 = Math.max(...keys.map((b) => b.x + b.w)) + r;
+  const y0 = Math.min(...keys.map((b) => b.y)) - r;
+  const y1 = Math.max(...keys.map((b) => b.y + b.h)) + r;
+  if (at.x <= x0 || at.x >= x1 || at.y <= y0 || at.y >= y1) return at;
+  // 键在右边就往左挪，左手模式反过来
+  const side = (x0 + x1) / 2 > W / 2 ? x0 : x1;
+  return at.y - y0 <= Math.abs(at.x - side) ? { ...at, y: y0 } : { ...at, x: side };
+}
