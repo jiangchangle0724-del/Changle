@@ -28,7 +28,7 @@
 import { purposeOf } from "./aft";
 import { howName, isKind, said } from "./how";
 import type { Source } from "./model";
-import { fold } from "./text";
+import { fold, swap } from "./text";
 import { tradeOf } from "./trade";
 
 export type CategoryKind = "expense" | "income" | "transfer";
@@ -302,7 +302,7 @@ function paysCard(t: Classifiable, hay: string, book: Book): boolean {
 }
 
 /** "PAY" is the bank's own word where it ends a line of money in, or what says how that came; not where it is a wallet's name. */
-const PAYS = /(?:^|(?<!(?:^| )(?:APPLE|GOOGLE|SAMSUNG|SHOP|AMAZON|WECHAT|LINE|META|BILL)) )PAY$/;
+const PAYS = { test: (words: string): boolean => /(?:^| )PAY$/.test(words) && !/(?:^| )(?:APPLE|GOOGLE|SAMSUNG|SHOP|AMAZON|WECHAT|LINE|META|BILL) PAY$/.test(words) };
 /** Is this money in that says it is pay? Whoever it names: a shop pays its own staff, and that is no refund of the shop's. */
 function paid(t: Classifiable, hay: string, book: Book): { category: string; by: string } | null {
   if (t.amount <= 0) return null;
@@ -412,24 +412,26 @@ const onlyPlace = (words: readonly string[]): boolean => {
 const OF = new Set(["OF", "DE", "DU", "D"]);
 const MONTH = "JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEPT|SEP|OCT|NOV|DEC";
 // Pieces of wording that are never the merchant, found anywhere before folding (it would split them into
-// innocent-looking words). Each becomes a space, in this order.
-const NOT_NAME: readonly RegExp[] = [
+// innocent-looking words). Each becomes a space, in this order, where what stands before it is as said.
+const apart = (before: string): boolean => !/[\p{L}\p{N}]$/u.test(before);
+const NOT_NAME: readonly (readonly [RegExp, (before: string) => boolean])[] = [
   // dates: 2026-11-28, 11/28, 28/11, 11/28/26 (two digits each side, so "24/7" stays), NOV28, 28NOV
-  /(?<![\p{L}\p{N}])\d{4}[-/]\d{1,2}[-/]\d{1,2}(?![\p{L}\p{N}])/gu,
-  /(?<![\p{L}\p{N}/])\d{2}\/\d{2}(?:\/(?:\d{4}|\d{2}))?(?![\p{L}\p{N}/])/gu,
-  new RegExp(`(?<![\\p{L}\\p{N}])(?:(?:${MONTH})\\d{1,2}|\\d{1,2}(?:${MONTH}))(?![\\p{L}\\p{N}])`, "gu"),
+  [/\d{4}[-/]\d{1,2}[-/]\d{1,2}(?![\p{L}\p{N}])/gu, apart],
+  [/\d{2}\/\d{2}(?:\/(?:\d{4}|\d{2}))?(?![\p{L}\p{N}/])/gu, (before) => !/[\p{L}\p{N}/]$/u.test(before)],
+  [new RegExp(`(?:(?:${MONTH})\\d{1,2}|\\d{1,2}(?:${MONTH}))(?![\\p{L}\\p{N}])`, "gu"), apart],
   // times: 14:05, 9:30:12, 2:05 PM
-  /(?<![\p{L}\p{N}])\d{1,2}:\d{2}(?::\d{2})?(?:\s?[AP]M)?(?![\p{L}\p{N}])/gu,
+  [/\d{1,2}:\d{2}(?::\d{2})?(?:\s?[AP]M)?(?![\p{L}\p{N}])/gu, apart],
   // card digits: XXXX1234, X1234, ****1234
-  /(?<![\p{L}\p{N}])X+\d{4}(?![\p{L}\p{N}])/gu,
-  /(?<![\p{L}\p{N}*])\*+\d{4}(?![\p{L}\p{N}])/gu,
+  [/X+\d{4}(?![\p{L}\p{N}])/gu, apart],
+  [/\*+\d{4}(?![\p{L}\p{N}])/gu, (before) => !/[\p{L}\p{N}*]$/u.test(before)],
   // store numbers after a name: STORE 123, STR 45, NO. 5, then #1234 and # 12 anywhere
-  /(?<=[\p{L}\p{N}][^\p{L}\p{N}]*)(?<![\p{L}\p{N}])(?:(?:STORE|STR)\.?|NO\.)\s*#?\s*\d+(?![\p{L}\p{N}])/gu,
-  /#\s*[\p{L}\p{N}]*\d[\p{L}\p{N}]*/gu,
+  [/(?:(?:STORE|STR)\.?|NO\.)\s*#?\s*\d+(?![\p{L}\p{N}])/gu, (before) => /[\p{L}\p{N}][^\p{L}\p{N}]+$/u.test(before)],
+  [/#\s*[\p{L}\p{N}]*\d[\p{L}\p{N}]*/gu, () => true],
   // a web address's ends, when a name stands before them: WWW., .COM, .CA, .NET, .ORG and a path after them
-  /(?<![\p{L}\p{N}])WWW\./gu,
-  /(?<=[\p{L}\p{N}])\.(?:COM|CA|NET|ORG)(?![\p{L}\p{N}])(?:\/[^\s*]*)?/gu,
+  [/WWW\./gu, apart],
+  [/\.(?:COM|CA|NET|ORG)(?![\p{L}\p{N}])(?:\/[^\s*]*)?/gu, (before) => !apart(before)],
 ];
+const withoutThem = (text: string): string => NOT_NAME.reduce((left, [pattern, after]) => swap(left, pattern, after, () => " "), text);
 // The first word of what is left and what separates it from the rest.
 const LEADING = /^[^\p{L}\p{N}]*([\p{L}\p{N}]+)([^\p{L}\p{N}]*)/u;
 
@@ -477,7 +479,7 @@ export function guessMerchant(wording: string): string {
   if (who === "" && how !== "") return fold(howName(how));
   const before = fold(who).split(" ").filter(Boolean);
   let text = who.normalize("NFKC").toUpperCase();
-  for (const pattern of NOT_NAME) text = text.replace(pattern, " ");
+  text = withoutThem(text);
   for (let m = LEADING.exec(text); m; m = LEADING.exec(text)) {
     const rest = text.slice(m[0].length);
     const paidBy = LEAD.has(m[1]!) || (m[2]!.includes("*") && MARK.has(m[1]!));
@@ -507,7 +509,7 @@ export function writtenMerchant(wording: string): string {
   // (nothing but capitals, digits, spaces and what is never part of a name: the guess has lost nothing)
   if (/^[\p{L}\p{N}\s#*]*$/u.test(who) && !/\p{Ll}/u.test(who)) return guess;
   const text = who.normalize("NFKC").replace(/\*/g, " ");
-  return runOf(text, guess) ?? runOf(NOT_NAME.reduce((left, pattern) => left.replace(pattern, " "), text.toUpperCase()), guess) ?? guess;
+  return runOf(text, guess) ?? runOf(withoutThem(text.toUpperCase()), guess) ?? guess;
 }
 
 /** The words of `text` that fold to `guess`, one after the other, without the marks at their ends. */

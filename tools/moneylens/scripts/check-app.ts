@@ -4238,6 +4238,49 @@ try {
     await demoContext.close();
   }
 
+  // A phone some years old (iOS 15.4 to 16.1): styles that mix no colours, patterns that cannot look behind them, none of
+  // the methods that came later. It opens all the same, in its own colours, and reads a file. One older still, which
+  // cannot start the app at all, is not left with an empty page.
+  const older = await browser.newContext({ locale: "zh-CN", timezoneId: "America/Vancouver", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, ignoreHTTPSErrors: true, userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 15_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.6 Mobile/15E148 Safari/604.1" });
+  try {
+    await older.addInitScript(`{
+      const Now = RegExp, Then = function (pattern, flags) {
+        if (/\\(\\?<[=!]/.test(pattern instanceof Now ? pattern.source : pattern)) throw new SyntaxError("Invalid regular expression: invalid group specifier name");
+        return new Now(pattern, flags);
+      };
+      Then.prototype = Now.prototype;
+      Object.setPrototypeOf(Then, Now);
+      globalThis.RegExp = Then;
+      for (const [on, names] of [[Array.prototype, ["toSorted", "toReversed", "toSpliced", "with"]], [Object, ["groupBy"]], [Map, ["groupBy"]], [Set.prototype, ["union", "intersection", "difference"]], [Promise, ["withResolvers", "try"]], [AbortSignal, ["any", "timeout"]], [Document.prototype, ["startViewTransition"]], [globalThis, ["requestIdleCallback", "CompressionStream", "DecompressionStream"]]]) for (const name of names) delete on[name];
+    }`);
+    await older.route("**/*.css", async (route) => {
+      const answer = await route.fetch();
+      await route.fulfill({ response: answer, body: (await answer.text()).replaceAll("color-mix(", "no-such-mix(") });
+    });
+    const aged = await older.newPage(), agedErrors: string[] = [];
+    aged.on("pageerror", (error) => agedErrors.push(String(error)));
+    await aged.goto(`${ORIGIN}/demo`);
+    await homeTitle(aged).waitFor();
+    const colours = await aged.evaluate(`[...document.querySelectorAll(".wallet-card")].slice(0, 2).map((card) => getComputedStyle(card).backgroundColor).concat([...document.querySelectorAll(".months-bar [class*=category-]")].map((bar) => getComputedStyle(bar).color))`) as string[];
+    assert.ok(colours.length > 4 && !colours.includes("rgba(0, 0, 0, 0)") && new Set(colours).size > 4, `an account's card and the months have their colours: ${colours}`);
+    await screen(aged, "older-phone-home-zh");
+    await aged.getByRole("button", { name: "导入账单", exact: true }).click();
+    await aged.setInputFiles("#statement-file", file("aged.csv", "Date,Description,Amount\n2026-12-01,WILLOW CORNER 4500123456789012 VANCOUVER BC,-12.34\n2026-12-03,WILLOW NOOK,-6.25\n"));
+    await aged.getByText("WILLOW CORNER ****9012 VANCOUVER BC", { exact: true }).waitFor();
+    assert.deepEqual(agedErrors, []);
+    const oldest = await older.newPage();
+    await oldest.route("**/*.js", (route) => route.abort());
+    await oldest.goto(`${ORIGIN}/demo`);
+    const told = oldest.locator(".unopened");
+    assert.equal(await told.isVisible(), false, "nothing is said while the app may still be on its way");
+    await oldest.evaluate(`document.querySelector(".unopened").getAnimations().forEach((wait) => wait.finish())`);
+    assert.match(await told.innerText(), /一直停在这里，多半是浏览器太旧了[\s\S]*the browser is probably too old/);
+    await screen(oldest, "older-phone-told");
+    console.log("a phone some years old opens the app in its colours and reads a file; one that cannot is told so");
+  } finally {
+    await older.close();
+  }
+
   console.log(`the app in the browser: ok (${shots || "no"} pictures)`);
 } catch (error) {
   // Keep the failed assertion visible even if the local runtime's cleanup also fails.

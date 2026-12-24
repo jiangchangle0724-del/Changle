@@ -96,7 +96,7 @@ test("v1 pauses the device without forgetting existing digests or sending; featu
   store.add("research-digest","book",{id:newId(),contributor:id,month:"2026-11",currency:"CAD",hash:"invented"});
   await contributeResearch(store,async action=>{assert.equal(action,"research");return {status:200,json:{ok:true,id,since:"2026-12",answers:{},again:true}};},NOW);
   assert.equal(store.list("research-digest").length,1);
-  const words=readFileSync("web/app/first-words.ts", "utf8") + readFileSync("web/app/i18n.ts", "utf8");assert.ok(words.includes("消费统计（只卖群体平均数）"));assert.ok(words.includes("Spending statistics (group averages only)"));assert.doesNotMatch(words,/匿名消费统计|[Aa]nonymous spending statistics|Anonymous statistics/);
+  const words=["first-words", "consent-words", "i18n"].map((name) => readFileSync(`web/app/${name}.ts`, "utf8")).join("\n");assert.ok(words.includes("消费统计（只卖群体平均数）"));assert.ok(words.includes("Spending statistics (group averages only)"));assert.doesNotMatch(words,/匿名消费统计|[Aa]nonymous spending statistics|Anonymous statistics/);
 });
 
 test("a stale acknowledgement cannot clear a new contributor's queued consent",()=>{
