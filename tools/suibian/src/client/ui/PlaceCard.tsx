@@ -7,13 +7,15 @@
 import { Accessibility, Ban, Bike, Camera, Car, ChevronDown, ChevronUp, CircleParking, Clock, Dog, Flame, Footprints, Heart, MapPin, Music, Phone, Star, TriangleAlert, Tv, Umbrella, Hourglass, CalendarCheck, type LucideIcon } from "lucide-preact";
 import { Fragment, type ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import { CUISINES, DISHES, HAS, PARKING, avoidTip, badgesFor, cuisinesOf, parkingOf, streetOf, type CuisineId, type HasId, type OccasionId, type Off, type Place, type Reason } from "../../engine";
+import { CUISINES, DISHES, HAS, PARKING, avoidTip, badgesFor, cuisinesOf, parkingOf, streetOf, type CuisineId, type HasId, type OccasionId, type Off, type Place, type Reason, type Said } from "../../engine";
 import type { CardView } from "../../room/protocol";
 import { Dish } from "../art/dish";
+import { copyText } from "../copy";
+import { ELSEWHERE } from "../elsewhere";
 import { getLang, t, tx, type Key } from "../i18n";
 import { buzz, enter, fillFrom, flyTo, play } from "../motion";
-import { serverNow } from "../store";
-import { clockLabel, opensLabel, timeLabel } from "../when";
+import { serverNow, toast } from "../store";
+import { agoLabel, clockLabel, opensLabel, timeLabel } from "../when";
 import { Message, allergenWord, foodWord, kept } from "./common";
 import { Delivery } from "./Delivery";
 
@@ -231,7 +233,53 @@ export function Cautions({ c, occasion, full }: { c: CardView; occasion?: Occasi
   );
 }
 
-/** The rest: why the wait, Google's words, our own numbers, Steve's pick, phone and map, ordering in. */
+/** Who said it: their picture on Google, or their first letter. */
+const Face = ({ s }: { s: Said }) => <span class="face" aria-hidden="true">{s.face ? <img src={s.face} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" draggable={false} /> : [...s.by][0]}</span>;
+
+/** On a folded card, the first thing people say of it, in a line. The rest, and who said it, once it's opened. */
+function Voice({ s }: { s: Said }) {
+  return <p class="voice"><Face s={s} /><span><span class="sr">{s.by}: </span>{s.text}</span></p>;
+}
+
+/**
+ * What people say of it on Google, each with who said it and when and the way to it (its terms), and how to see
+ * the rest; then where else to look. (Steve, 2026-12-22: 「把所有能用到的网络上的餐厅评论点评分数都加进来…列在餐厅卡片上」:
+ * the others' ratings can't be shown here, README, "Cards".)
+ */
+function Voices({ p }: { p: Place }) {
+  return (
+    <section class="voices">
+      {!!p.said?.length && <>
+        <h4>{t("saidTitle")} <small>{t("saidOrder")}</small></h4>
+        {p.said.map((s, i) => {
+          const when = s.at !== undefined ? agoLabel(s.at, serverNow()) : t("saidTitle");
+          return (
+            <figure key={i} class="said">
+              <figcaption>
+                <Face s={s} />
+                {s.uri ? <a href={s.uri} target="_blank" rel="noopener noreferrer">{s.by}</a> : <b>{s.by}</b>}
+                {s.stars !== undefined && <span class="stars num" role="img" aria-label={t("saidStars", { n: s.stars })}><Star aria-hidden="true" /><b>{s.stars}</b></span>}
+                <small>{s.url ? <a href={s.url} target="_blank" rel="noopener noreferrer">{when}</a> : when}{s.translated && ` · ${t("saidTranslated")}`}</small>
+              </figcaption>
+              <blockquote>{s.text}</blockquote>
+            </figure>
+          );
+        })}
+      </>}
+      <p class="rlinks">
+        {!!p.said?.length && p.mapsUrl && <a href={p.mapsUrl} target="_blank" rel="noopener noreferrer">{t("saidAll", { n: COUNT.format(p.ratings ?? 0) })}</a>}
+      </p>
+      <h4>{t("elsewhere")}</h4>
+      <p class="rlinks">
+        {ELSEWHERE.map((x) => (
+          <a key={x.id} data-site={x.id} href={x.href(p)} target="_blank" rel="noopener noreferrer" onClick={x.copy && (() => void copyText(x.copy!(p)).then((ok) => ok && toast(t("nameCopied"))))}>{tx(x.label)}</a>
+        ))}
+      </p>
+    </section>
+  );
+}
+
+/** The rest: why the wait, phone and map, Google's words, our own numbers, Steve's pick, what people say, ordering in. */
 export function Details({ c, links = true }: { c: CardView; links?: boolean }) {
   const p = c.place;
   const o = p.ours;
@@ -245,6 +293,12 @@ export function Details({ c, links = true }: { c: CardView; links?: boolean }) {
         {p.reservable && c.at === undefined && !c.wait.reasons.includes("reservable") && <small class="muted"> · {t("reservable")}</small>}
       </p>}
       {parkingOf(p).length > 0 && <p class="parking small"><HasSign id="parking" />{t("parkingIs", { what: parkingOf(p).map((k) => tx(PARKING[k])).join(t("listSep")) })}</p>}
+      {links && (p.phone || p.mapsUrl) && (
+        <p class="links">
+          {p.phone && <a class="btn quiet press" href={`tel:${p.phone.replace(/[^\d+]/g, "")}`}><Phone aria-hidden="true" />{t("call")}</a>}
+          {p.mapsUrl && <a class="btn quiet press" href={p.mapsUrl} target="_blank" rel="noopener"><MapPin aria-hidden="true" />{t("map")}</a>}
+        </p>
+      )}
       {p.about && <p class="about">{p.about}</p>}
       {p.summary && (
         <div class="summary">
@@ -256,7 +310,6 @@ export function Details({ c, links = true }: { c: CardView; links?: boolean }) {
         </div>
       )}
       {o && total >= OURS_MIN && <p class="ours small">{t("oursRating", { pct: Math.round((100 * o.up) / total), n: total })}</p>}
-      {p.waitQuote && <blockquote class="quote">“{p.waitQuote.text}” <cite>— {p.waitQuote.author}, Google</cite></blockquote>}
       {p.recommend && (
         <div class="recommend">
           <p><b><Star aria-hidden="true" />{t("recommendBy", { by: p.recommend.by ?? "changle" })}</b> {tx(p.recommend.note)}</p>
@@ -267,12 +320,8 @@ export function Details({ c, links = true }: { c: CardView; links?: boolean }) {
           )}
         </div>
       )}
-      {links && (p.phone || p.mapsUrl) && (
-        <p class="links">
-          {p.phone && <a class="btn quiet press" href={`tel:${p.phone.replace(/[^\d+]/g, "")}`}><Phone aria-hidden="true" />{t("call")}</a>}
-          {p.mapsUrl && <a class="btn quiet press" href={p.mapsUrl} target="_blank" rel="noopener"><MapPin aria-hidden="true" />{t("map")}</a>}
-        </p>
-      )}
+      <Voices p={p} />
+      {p.waitQuote && !p.said?.some((s) => s.queue) && <blockquote class="quote">“{p.waitQuote.text}” <cite>— {p.waitQuote.author}, Google</cite></blockquote>}
       <Delivery name={p.name} icon={<Bike aria-hidden="true" />} />
     </>
   );
@@ -391,6 +440,7 @@ export const PlaceCard = kept(function PlaceCard({ c, ranked, compact, occasion,
         <Badges c={c} occasion={occasion} />
         <Facts c={c} />
         <Reasons c={c} occasion={occasion} />
+        {!small && !open && !win && p.said?.[0] && <Voice s={p.said[0]} />}
         <Cautions c={c} occasion={occasion} full={open || win} />
         {open && <div class="details" ref={detailsEl}><Details c={c} /></div>}
       </div>

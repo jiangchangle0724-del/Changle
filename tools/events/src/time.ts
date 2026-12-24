@@ -30,8 +30,12 @@ export interface LocalParts {
 // converts hundreds of times and has 10 ms of CPU in all).
 const offsets = new Map<number, number>();
 
+/** Since the clocks went forward for the last time, 8 March 2026 at 2 am, it's UTC-7 and stays so: no need to look it up. */
+const FOR_GOOD = Date.UTC(2026, 2, 8, 10);
+
 /** Vancouver's offset from UTC at an instant, in minutes (-420 in summer time). */
 export function offsetAt(ms: number): number {
+  if (ms >= FOR_GOOD) return -420;
   const hour = Math.floor(ms / 3600_000);
   let off = offsets.get(hour);
   if (off === undefined) {

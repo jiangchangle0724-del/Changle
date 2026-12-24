@@ -4,7 +4,7 @@
 // alone, and what someone doesn't eat or want to pay is never taken for something to look for.
 import type { Area } from "./areas";
 import { DINNER, LUNCH, RANGES, RANGE_MODES, vancouverClock } from "./clock";
-import { cuisinesNamed, MENU } from "./cuisines";
+import { CUISINES, MENU, cuisinesNamed } from "./cuisines";
 import { NUMBER, dayOf, daysSaid, numberOf, type DaySaid } from "./days";
 import { CANT, CANT_IDS, cleanIntent, cleanWords, type Intent } from "./intent";
 import { HAS, HAS_IDS } from "./has";
@@ -426,6 +426,17 @@ function calledAfter(line: string, at: number, read: Span[]): number {
 export function isFoodWord(words: string): boolean {
   const line = simple(words.trim());
   return matches(line, EDIBLES).reduce((rest, n) => (n.value.food === null ? rest : rest - n.word.length), line.replace(/[\s的]/g, "").length) <= 0;
+}
+
+/** The names of the cuisines themselves, and what a whole group of them is called. */
+const CUISINE_NAMES = new Set([...MENU.flatMap((c) => [CUISINES[c].zh, CUISINES[c].en]).flatMap((s) => s.toLowerCase().split(/\s*[/·]\s*/)), "chinese", "western", "asian", "bbq", "放题"]);
+/**
+ * Are these words only a cuisine's name (川菜, 中餐, "korean food"), and not a dish (酸菜鱼) or a kind of place?
+ * Then the searches for the cuisine ask that already, and what Google answers first says no more of a place.
+ */
+export function isCuisineName(words: string): boolean {
+  const line = simple(words.trim()).replace(/的$/, "");
+  return CUISINE_NAMES.has(line) || CUISINE_NAMES.has(line.replace(/\s(?:food|restaurants?|cuisine|places?)$/, "")) || /(?:菜|餐|料理|餐[厅馆])$/.test(line);
 }
 
 /** Where the phone is, by another name. */

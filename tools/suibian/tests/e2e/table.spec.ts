@@ -61,6 +61,13 @@ const listed = async (page: Page) => {
   await expect(page.locator(".place").first()).toBeVisible();
   await expect(page.locator(".places[aria-busy=true]")).toHaveCount(0);
 };
+/** Scrolled to the end: the list goes on as far as a finger does. */
+const toTheEnd = (page: Page) =>
+  expect(async () => {
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    await expect(page.locator(".more-near")).toHaveCount(0, { timeout: 200 });
+    await expect(page.locator(".places[aria-busy=true]")).toHaveCount(0, { timeout: 200 });
+  }).toPass({ timeout: 15_000 });
 const placeNames = async (page: Page) => (await listed(page), page.locator(".place h3").allInnerTexts());
 
 /** 开一桌, in the middle of the table. */
@@ -310,9 +317,8 @@ test("three phones pick a restaurant", async ({ browser }) => {
   await expect(host.locator(".place .facts").first()).not.toContainText("分钟");
   await host.locator(".others-show").click();
   await expect(host.getByRole("heading", { name: "别的店" })).toBeVisible();
+  await toTheEnd(host);
   const others = Number((await host.locator(".others .list-count").textContent())!.match(/\d+/)![0]);
-  const more = host.getByRole("button", { name: /^再看 \d+ 家$/ });
-  for (let i = 0; i < 5 && (await more.count()); i++) await more.click();
   await expect(host.locator(".others .place")).toHaveCount(others);
   await expect(host.locator(".others .place.compact")).toHaveCount(others);
   // b said no to Italian: Nonna's is still there, further down, saying why once it's opened.
@@ -472,9 +478,7 @@ test("a business dinner: a budget too low for it is pointed out; places plainly 
   await expect(page.locator(".place").first()).toBeVisible();
   // The top says why it suits; the dessert café, the brunch place and the burger place are last, saying why.
   await expect(page.locator(".place").first().locator(".reason", { hasText: "适合商务宴请" })).toBeVisible();
-  const more = page.getByRole("button", { name: /^再看 \d+ 家$/ });
-  for (let i = 0; i < 5 && (await more.count()); i++) await more.click();
-  await listed(page);
+  await toTheEnd(page);
   const last3 = await page.locator(".place h3").evaluateAll((hs) => hs.slice(-3).map((h) => h.textContent));
   expect(last3.sort()).toEqual(["示例 · Burger Lab", "示例 · Moonlight Dessert Café", "示例 · Sunrise Brunch Co."]);
   await expect(page.locator(".place", { hasText: "Moonlight Dessert Café" }).locator(".note")).toHaveText("不太适合商务宴请：这是甜品面包店，排在后面。");
@@ -1151,14 +1155,80 @@ test("while it looks, the screen says what was understood, before the table has 
 
 test("late at night: 凌晨一点 is that night's one o'clock, in the picker too", async ({ browser }) => {
   const page = await signedIn(browser, "line-late", HERE);
-  await say(page, "凌晨一点还能吃的烧烤");
-  await expect(page.locator(".change-when")).toContainText("凌晨1:00");
+  // (run between midnight and two, one o'clock is about now, or tomorrow night: then it asks for three)
+  const h = new Date(Date.now() - 7 * 3600_000).getUTCHours() < 2 ? 3 : 1;
+  await say(page, `凌晨${h === 3 ? "三" : "一"}点还能吃的烧烤`);
+  await expect(page.locator(".change-when")).toContainText(`凌晨${h}:00`);
   await page.locator(".change-when").click();
   await expect(page.locator(".whenother select").first()).toHaveValue("0");
-  await expect(page.locator(".whenother select").nth(1).locator("option:checked")).toHaveText(/^(次日 |凌晨)1:00$/);
+  await expect(page.locator(".whenother select").nth(1).locator("option:checked")).toHaveText(new RegExp(`^(次日 |凌晨)${h}:00$`));
   // Another day keeps the time of day; from now, it starts at dinner.
   await page.locator(".whenother select").first().selectOption("3");
-  await expect(page.locator(".whenother select").nth(1).locator("option:checked")).toHaveText("次日 1:00");
+  await expect(page.locator(".whenother select").nth(1).locator("option:checked")).toHaveText(`次日 ${h}:00`);
+  await page.locator(".sheet-close").click();
+  await expect(page.locator(".sheet")).toHaveCount(0);
+});
+
+test("all of it (Steve, 2026-12-22): the list says how many there are; at its end 接着找 brings what Google had more of, and then it says that's all", async ({ browser }) => {
+  const page = await signedIn(browser, "dig");
+  await say(page, "周六晚上列治文吃饭");
+  await listed(page);
+  // (demo mode: a whole city has a dozen more to find)
+  const tab = page.locator("[data-view=list] small");
+  const n = Number(await tab.innerText());
+  // They come as you scroll, not all at once.
+  expect(await page.locator(".place").count()).toBeLessThan(n);
+  await toTheEnd(page);
+  await expect(page.locator(".place")).toHaveCount(n);
+  await expect(page.locator(".list-count")).toHaveText(new RegExp(`^已找到 ${n} 家`));
+  await page.locator(".place").last().locator(".approve").click();
+  await page.getByRole("button", { name: "还有更多，接着找" }).click();
+  // They go on where the button was, after the ones that were there; the vote stays.
+  await expect(tab).toHaveText(String(n + 12));
+  await expect.poll(() => page.locator(".place").count()).toBeGreaterThan(n);
+  await expect(page.locator(".vote.approve[aria-pressed=true]")).toHaveCount(1);
+  await toTheEnd(page);
+  await expect(page.locator(".place")).toHaveCount(n + 12);
+  await expect(page.locator(".list-count")).toHaveText(new RegExp(`^共 ${n + 12} 家.*能找到的都在这了`));
+  await expect(page.locator(".dig")).toHaveCount(0);
+  // How many rated each is on the small cards too: that's what puts one before another.
+  await expect(page.locator(".place.compact .stars small").first()).toHaveText(/^\([\d,]+\)$/);
+
+  // Over a budget they're off the list, which says how many and lets you change it right there.
+  await page.getByRole("button", { name: /^改我的忌口/ }).click();
+  await page.locator("[data-budget='20']").click();
+  await page.locator(".diet-done").click();
+  await expect(page.locator(".sheet")).toHaveCount(0);
+  await toTheEnd(page);
+  await expect(page.locator(".list-count")).toContainText(/另有 \d+ 家超出预算/);
+  await page.locator(".list-count .change-budget").click();
+  await page.locator("[data-budget='0']").click();
+  await page.locator(".diet-done").click();
+  await expect(tab).toHaveText(String(n + 12));
+  await toTheEnd(page);
+  await expect(page.locator(".list-count")).not.toContainText("预算");
+});
+
+test("a card says what people say (Steve, 2026-12-22): a line of it folded; open, who and when, and where else to look; and the list says how it's sorted", async ({ browser }) => {
+  const page = await signedIn(browser, "voices");
+  await say(page, "周六晚上列治文吃饭");
+  await listed(page);
+  const card = page.locator(".place", { hasText: "金满楼点心" }).first();
+  await expect(card.locator(".voice")).toContainText("虾饺皮薄馅大");
+  await card.getByRole("button", { name: "更多" }).click();
+  await expect(card.locator(".voice")).toHaveCount(0);
+  await expect(card.locator(".voices h4").first()).toHaveText("Google 点评 按相关度排");
+  await expect(card.locator(".said")).toHaveCount(3);
+  await expect(card.locator(".said").nth(1).locator("figcaption")).toHaveText(/Maya.*4.*7\s?个月前 · Google 翻译/);
+  await expect(card.locator(".said").nth(2).locator("figcaption")).toContainText(/8\s?年前/);
+  const site = (id: string) => card.locator(`[data-site=${id}]`);
+  await expect(site("yelp")).toHaveAttribute("href", /^https:\/\/www\.yelp\.ca\/search\?find_desc=.+&find_loc=Richmond%2C%20BC$/);
+  await expect(site("xhs")).toHaveAttribute("href", /^https:\/\/www\.xiaohongshu\.com\/search_result\?keyword=/);
+  for (const id of ["xhs", "yelp", "tripadvisor"]) await expect(site(id)).toHaveAttribute("rel", "noopener noreferrer");
+  // What puts one before another.
+  await page.getByRole("button", { name: "怎么排的？" }).click();
+  await expect(page.locator(".sheet .how-list li")).toHaveCount(5);
+  await expect(page.locator(".sheet .how-list")).toContainText("去的人多不多");
   await page.locator(".sheet-close").click();
   await expect(page.locator(".sheet")).toHaveCount(0);
 });
@@ -1183,7 +1253,7 @@ test("one line goes straight to the places: 附近的川菜 is Sichuan, the clos
   await expect(shut.locator(".door")).toHaveText("已关门");
   await expect(shut.locator(".facts")).toContainText(/\d{1,2}:\d\d 开/);
   await expect(shut.locator(".facts")).not.toContainText("不用等");
-  await expect(page.locator(".list-count")).toHaveText("共 2 家，1 家开着");
+  await expect(page.locator(".list-count")).toHaveText("共 2 家，1 家开着，能找到的都在这了");
   // The switch takes the closed ones away, and brings them back.
   const only = page.getByRole("button", { name: "只看开着的" });
   await only.click();

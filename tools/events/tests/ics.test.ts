@@ -9,10 +9,10 @@ import type { PublicEvent, Published } from "../src/types";
 import worker from "../src/worker";
 import sample from "./fixtures/ics/sample-events.json";
 import luma from "./fixtures/luma/vancouver-2026-10-31.ics?raw";
-import vpl from "./fixtures/bibliocommons/vpl-2026-10-31-p1.json?raw";
-import rpl from "./fixtures/bibliocommons/rpl-2026-11-01-p1.json?raw";
+import vpl from "./fixtures/bibliocommons/vpl-2026-10-31.xml?raw";
+import rpl from "./fixtures/bibliocommons/rpl-2026-11-01.xml?raw";
 import ubc from "./fixtures/ical/ubc-2026-10-31.ics?raw";
-import { NOTHING_ON } from "./fakes";
+import { isListed, NOTHING_ON } from "./fakes";
 import bpl from "./fixtures/bpl/events-2026-11-01.json?raw";
 
 const events = sample.events as PublicEvent[];
@@ -282,11 +282,6 @@ describe("the calendar subscription through the Worker", () => {
     for (const table of ["events", "venues", "sources", "fetch_log", "review_queue", "runs", "eventbrite_follows"]) await env.DB.prepare(`DROP TABLE IF EXISTS ${table}`).run();
     await env.DB.prepare("DELETE FROM schema_migrations").run();
 
-    const emptyAfter = (page: string): string => {
-      const empty = JSON.parse(page);
-      empty.events.results = [];
-      return JSON.stringify(empty);
-    };
     const unexpected: string[] = [];
     const fetched = vi.spyOn(globalThis, "fetch").mockImplementation(async (input: RequestInfo | URL) => {
       const url = new URL(input instanceof Request ? input.url : String(input));
@@ -296,11 +291,9 @@ describe("the calendar subscription through the Worker", () => {
       if (url.hostname === "www.showpass.com") return new Response(JSON.stringify({ count: 0, next: null, previous: null, results: [] }));
       for (const [host, empty] of NOTHING_ON) if (host.test(url.hostname)) return new Response(empty);
       if (url.hostname === "api.lu.ma") return new Response(luma);
-      if (url.hostname === "gateway.bibliocommons.com") {
-        const lib = /\/libraries\/(\w+)\/events/.exec(url.pathname)?.[1];
-        const page = lib === "vpl" ? vpl : lib === "yourlibrary" ? rpl : null;
-        if (page) return new Response(url.searchParams.get("page") === "1" ? page : emptyAfter(page));
-      }
+      if (url.hostname === "vpl.bibliocommons.com") return new Response(vpl);
+      if (url.hostname === "yourlibrary.bibliocommons.com") return new Response(rpl);
+      if (isListed(url)) return new Response("not found", { status: 404 });
       unexpected.push(url.toString());
       throw new Error(`Unexpected fixture request: ${url.hostname}`);
     });
@@ -308,7 +301,8 @@ describe("the calendar subscription through the Worker", () => {
     // (the whole fake morning in one trigger: a real one takes up to 30 steps)
     expect(await runDay(steps, env.DB, "2026-10-31", { maxSteps: 100 })).toMatchObject({ done: true, published: true });
     expect(unexpected).toEqual([]);
-    expect(fetched).toHaveBeenCalled();
+    const asked = fetched.mock.calls.length;
+    expect(asked).toBeGreaterThan(40);
     const published = (await env.CACHE.get<Published>(LIVE_KEY, "json"))!;
     expect(published.count).toBeGreaterThan(0);
     const request = (path: string) => worker.fetch(new Request(`https://changle.ca${path}`) as Request<unknown, IncomingRequestCfProperties>, env);
@@ -331,9 +325,7 @@ describe("the calendar subscription through the Worker", () => {
       expect(read.every((e) => e.component.getFirstPropertyValue("categories") === "family")).toBe(true);
       expect(calendar(value).getFirstPropertyValue("x-wr-calname")).toBe(names[query]);
     }
-    // A subscription is served from the published cache, without any more fetches (the run's: 11,
-    // the colleges' 7: the two teams, Capilano, Langara's two lists, Douglas, VCC's list; the 11
-    // Meetup groups' calendars; the three venues' and Coquitlam's; the four tourism boards', Capilano Suspension Bridge's and Vancouver Opera's posts).
-    expect(fetched.mock.calls.length).toBe(48);
+    // a subscription is served from the published cache, without any more fetches than the run's
+    expect(fetched.mock.calls.length).toBe(asked);
   });
 });

@@ -6,9 +6,11 @@ import { GROUPS, MOODS, PK_STYLES, SCENES } from "../src/data/drama";
 import { CLASSICS } from "../src/data/dramaClassics";
 import { pageOf, type BookPage } from "../src/data/dramaPages";
 import { hasScript, pagePath } from "../src/data/dramaScriptIds";
+import { TWIST_S } from "../src/data/dramaTwistTimes";
 import { LEAD, VOICE } from "../src/data/dramaVoice";
 import { ACTS, GALA, openingOf, SHOW, stamp } from "../src/data/dramaVoiceWords";
 import { costumeOf, lookFor, moodMarks, puppetFace, puppetLayers, puppetSvg, type Look, type Mood } from "../src/party/drama/puppetArt";
+import { ceremonySteps } from "../src/party/drama/awards";
 import { moodFaces } from "../src/party/drama/moods";
 import { bitsOf } from "../src/party/drama/cues";
 import { byWord, phrases } from "../src/party/drama/Words";
@@ -181,10 +183,10 @@ test("the paper has a front page for every act that was seen to the end, in both
 test("the narrator: every line of his is recorded in both languages, where the table says, and no recording says what a scene no longer does", () => {
   const cjk = /[一-鿿]/;
   const site = join(dirname(fileURLToPath(import.meta.url)), "..");
-  // (32 kbit/s: 4000 bytes a second)
+  // (48 kbit/s: 6000 bytes a second)
   const seconds = (lang: string, name: string) => {
     const f = join(site, "public/sounds/drama", lang, `${name}.mp3`);
-    return existsSync(f) ? statSync(f).size / 4000 : 0;
+    return existsSync(f) ? statSync(f).size / 6000 : 0;
   };
   ok(MOODS.every((_, i) => `mood${i}` in SHOW) && !(`mood${MOODS.length}` in SHOW), "a line for each mood the house can call for");
   ok(Array.from({ length: ACTS }, (_, i) => `act${i + 1}`).every((k) => k in SHOW), "a number for each act");
@@ -201,14 +203,30 @@ test("the narrator: every line of his is recorded in both languages, where the t
       ok(Math.abs(seconds(lang, name) - end) < 1.5, `${lang} ${name}.mp3 is as long as its lines (${seconds(lang, name).toFixed(1)} s, ${end.toFixed(1)} s)`);
       ok(Object.values(lines).every((w) => (lang === "zh" ? cjk.test(w.zh) : !!w.en && !cjk.test(w.en))), `${name}: words in ${lang}`);
     }
-    const book = new Map([...SCENES.map((s) => [s.id, [openingOf(s), s.twist]] as const), ...CLASSICS.map((c) => [`classic-${c.id}`, [openingOf(c)]] as const)]);
-    for (const [id, [open, long, twist, at, more]] of Object.entries(VOICE[lang].scenes)) {
+    // (a scene's twist, a famous scene's four steps)
+    const book = new Map([...SCENES.map((s) => [s.id, [openingOf(s), s.twist]] as const), ...CLASSICS.map((c) => [`classic-${c.id}`, [openingOf(c), ...c.beats]] as const)]);
+    for (const [id, [open, long, ...rest]] of Object.entries(VOICE[lang].scenes)) {
       const words = book.get(id);
       ok(!!words, `${lang} ${id}: still in the book`);
-      const end = twist ? Number(at) + Number(more) : LEAD + Number(long);
+      ok(rest.length % 3 === 0 && rest.length / 3 + 1 === (words?.length ?? 0), `${lang} ${id}: every line of it (${rest.length / 3 + 1})`);
+      let end = LEAD + Number(long);
+      const marks = [open];
+      for (let i = 0; i < rest.length; i += 3) {
+        marks.push(rest[i]);
+        ok(Number(rest[i + 1]) > end && Number(rest[i + 2]) > 0.4, `${lang} ${id}: line ${i / 3 + 2} after the one before it`);
+        end = Number(rest[i + 1]) + Number(rest[i + 2]);
+      }
       ok(Math.abs(seconds(lang, id) - end) < 1.5, `${lang} ${id}.mp3 is as long as the table says`);
-      if (words && (words[0][lang] === undefined || stamp(words[0][lang]) !== open || (twist && stamp(words[1]![lang]) !== twist))) old.push(`${lang} ${id}`);
+      if (words?.some((w, i) => stamp(w[lang]) !== marks[i])) old.push(`${lang} ${id}`);
     }
+    // the twist has the stage until it's been said; and an award's name, before its winner is out
+    for (const s of SCENES) {
+      const row = VOICE[lang].scenes[s.id];
+      if (row?.length === 5) ok(TWIST_S[s.id] >= VOICE[lang].show.twist[1] + 0.3 + Number(row[4]), `${lang} ${s.id}: the stage holds for its twist`);
+    }
+    const steps = ceremonySteps(2, 3);
+    const slot = (i: number) => steps.find((x) => x.s.k === "award" && x.s.i === i && x.s.open)!.from - steps.find((x) => x.s.k === "award" && x.s.i === i && !x.s.open)!.from;
+    for (const [k, [, long]] of Object.entries(VOICE[lang].gala)) if (k.startsWith("award-")) ok(long < (k === "award-best" ? slot(1) : slot(0)), `${lang} ${k}: said before the winner is out (${long} s)`);
     for (const id of book.keys()) if (!(id in VOICE[lang].scenes)) old.push(`${lang} ${id}`);
   }
   // (not a failure: the game announces such a scene without its story until scripts/drama_voice.py is run again)

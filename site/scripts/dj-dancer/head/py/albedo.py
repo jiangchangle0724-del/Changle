@@ -6,9 +6,9 @@ Z=np.load(R/'skin2.npz'); col=Z['col'].astype(np.float32)/65535; on=Z['on']; U=n
 T,ti,bc=uvrast('usemtl:M_Face',0); X=over(T,ti,bc,v); uv,px,lips=feature_masks()
 lab=cv2.cvtColor(col.astype(np.float32),cv2.COLOR_RGB2LAB); l,a_,b_=lab[...,0],lab[...,1],lab[...,2]
 lipm=cv2.GaussianBlur(cv2.dilate(lips.astype(np.uint8),np.ones((9,9),np.uint8)).astype(np.float32),(0,0),4)
-hairy=cv2.GaussianBlur(((l<47)&on).astype(np.float32),(0,0),3)>.12
+hairy=(cv2.GaussianBlur(((l<47)&on).astype(np.float32),(0,0),3)>.12)&~((X[...,1]<-5.2)&(X[...,2]>-1.5))&~((X[...,1]<-2.6)&(a_>7.5))     # (the shade under her jaw is no hair)
 eye=(lv<9.5); skin_=(on&~hairy&~eye&(lipm<.05)).astype(np.float32); skin_=cv2.erode(skin_,np.ones((5,5),np.uint8))
-base=float(np.median(l[(skin_>0)&(X[...,1]>-6)])); print('skin L',base)
+base=float(np.median(l[(skin_>0)&(X[...,1]>-4)&(X[...,2]>3)])); print('skin L',base)
 # wide shading: towards one level, by two thirds; bright patches (shine) by most; fine grain untouched
 lo=nconv(l,skin_,70.); mid=nconv(l,skin_,16.); fade=sm(X[...,1],-13.5,-10.)      # (the neck's lower end keeps more, to meet the body)
 near_=blur(skin_,40.); k=sm(near_,.02,.25)
@@ -19,10 +19,18 @@ l2=l+gain*(1-hairm)*(1-.55*lipm)
 sh=np.clip((mid-lo)/6,0,1)*k*(1-lipm); aw,bw=nconv(a_,skin_*(1-np.clip((mid-lo)/3,0,1)),60.),nconv(b_,skin_*(1-np.clip((mid-lo)/3,0,1)),60.); a2=a_+(aw-a_)*.7*sh; b2=b_+(bw-b_)*.7*sh
 # evenness of tone (redness round the nose, yellow at the jaw) by a third; a light flush on the cheeks, lips a little rosier
 ref=(np.median(a_[skin_>0]),np.median(b_[skin_>0])); ka=.45*k*(1-lipm)*(1-hairm); a2+=(ref[0]-nconv(a_,skin_,90.))*ka; b2+=(ref[1]-nconv(b_,skin_,90.))*ka
-xx_=np.abs(X[...,0]); fl=np.exp(-((xx_-5.0)/1.7)**2-((X[...,1]-.6)/1.35)**2)*(X[...,2]>2)*on; a2+=fl*4.2; b2+=fl*.6; l2-=fl*.9
+xx_=np.abs(X[...,0]); fl=np.exp(-((xx_-5.0)/1.7)**2-((X[...,1]-.6)/1.35)**2)*(X[...,2]>2)*on; a2+=fl*1.2; b2+=fl*.2; l2-=fl*.2     # (these pictures have a flush of their own)
+# the photo's own shine on her lips out (the page lights them), what's left even
+lw_=(lipm>.5).astype(np.float32); ll_=nconv(l2,lw_,11.); l2=l2*(1-lipm)+np.where(l2>ll_+1.,ll_+1.+(l2-ll_-1.)*.25,l2)*lipm; aw_,bw_=nconv(a2,lw_*(l<ll_+4),14.),nconv(b2,lw_*(l<ll_+4),14.); a2=a2*(1-lipm*.6)+aw_*lipm*.6; b2=b2*(1-lipm*.6)+bw_*lipm*.6
+# under her jaw and down her throat: the photo's shade taken off (the page's own light makes one), the same skin as her cheeks
+uj=blur((np.maximum(sm(-X[...,1],5.6,7.3),sm(-X[...,1],2.4,3.8)*(1-sm(X[...,2],2.2,4.2))*(xx_>3))*on).astype(np.float32),12.)
+for q,r_ in ((l2,base-2.5),(a2,ref[0]+.6),(b2,ref[1]+.6)): q+=(r_-nconv(q,skin_,55.))*uj*.88
+# the open eyes' lashes drawn over her upper lids: thin upright lines, closed sideways (the fold, which lies across, stays)
+ud0=U['ud'].astype(np.float32); lz=cv2.GaussianBlur((sm(ud0,.05,.4)*sm(lv,1.2,2.2)*(1-sm(lv,15.,20.))).astype(np.float32),(0,0),3.)*on
+for q,sg in ((l2,1),(a2,-1)): q[...]=q*(1-lz)+sg*cv2.morphologyEx((sg*q).astype(np.float32),cv2.MORPH_CLOSE,np.ones((1,19),np.uint8))*lz
 ul_=lipm*sm(X[...,1],-3.75,-3.15); a2+=lipm*4.2; b2+=lipm*.5; l2-=lipm*1.2; l2+=ul_*6.5; a2-=ul_*1.5
 # fair: the whole skin a little lighter and less yellow
-l2+=7.2*(1-hairm)*(1-lipm*.75)*(1-hairy.astype(np.float32)*0)*sm(lv,7,12)*sm(l,38,58); a2-=(a2-ref[0])*.0+1.2*(1-hairm)*(1-lipm); b2-=3.8*(1-hairm)
+l2+=9.6*(1-hairm)*(1-lipm*.75)*(1-hairy.astype(np.float32)*0)*sm(lv,7,12)*sm(np.maximum(l,l2*uj),38,58); a2-=(a2-ref[0])*.0+.4*(1-hairm)*(1-lipm); b2-=5.0*(1-hairm)
 # her brows: the lamp's shine on their hairs taken out (inside the brow, the lighter hairs go down to their darker neighbours)
 bz=np.exp(-(((xx_-3.6)/2.9)**4)-(((X[...,1]-5.75)/1.05)**4))*(X[...,2]>4)*on; dk=((l<nconv(l,skin_,40.)-7)&(bz>.3)).astype(np.uint8); body=cv2.morphologyEx(dk,cv2.MORPH_CLOSE,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(41,17))); body=cv2.morphologyEx(body,cv2.MORPH_OPEN,np.ones((5,9),np.uint8)); bm=cv2.GaussianBlur(body.astype(np.float32),(0,0),3.)*bz
 low=cv2.erode(cv2.GaussianBlur(l2.astype(np.float32),(0,0),1.),cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(17,7))); low=cv2.GaussianBlur(low,(0,0),2.5); fine=l2-cv2.GaussianBlur(l2.astype(np.float32),(0,0),3.5); l2=l2*(1-bm)+(np.minimum(l2,low*.62+cv2.GaussianBlur(l2.astype(np.float32),(0,0),3.5)*.38+fine*.7))*bm
@@ -44,6 +52,9 @@ brow=np.clip((58-l)/16,0,1)*np.exp(-((xx_-3.5)/2.4)**2)*sm(X[...,1],4.6,5.1)*(1-
 # (every dot of a brow is so much hair over so much skin, nothing else: the lamp's grey shine on it goes)
 bd=cv2.dilate(body,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(61,41))); wb=blur(bd.astype(np.float32),9.)*np.clip(bz*1.6,0,1); wo=skin_*(1-cv2.dilate(bd,np.ones((15,15),np.uint8))); S_=[nconv(q,wo,46.) for q in (l2,a2,b2)]; cov=np.clip((S_[0]-3.2-l2)/(S_[0]-3.2-27.),0,1)
 for q,s_,h_ in ((l2,S_[0],24.),(a2,S_[1],7.5),(b2,S_[2],8.5)): q[...]=q*(1-wb)+(s_*(1-cov)+h_*cov)*wb
+# one level for every head made this way: her cheeks as light and as warm as the body under them is lit for
+ck=(skin_>0)&(xx_>3.8)&(xx_<5.6)&(X[...,1]>-2.2)&(X[...,1]<-.4)&(X[...,2]>4); want_=cv2.cvtColor(np.array([[[222,184,170]]],np.float32)/255,cv2.COLOR_RGB2LAB)[0,0]; on_=(1-hairm)*(1-lipm*.7)*sm(l2,34,52)
+for q,w_ in zip((l2,a2,b2),want_): d_=float(w_-np.median(q[ck])); print('cheek off by',round(d_,2)); q+=d_*on_
 out=cv2.cvtColor(np.dstack([np.clip(l2,0,100),a2,b2]).astype(np.float32),cv2.COLOR_LAB2RGB); out=np.clip(out,0,1)
 pl=np.exp(-(np.maximum(np.abs(X[...,0]-.9)-.10,0)/.16)**2)*sm(X[...,1],8.8,10.2)*(X[...,2]>0)*on*hairm*.85; out=out*(1-pl[...,None])+np.array([.82,.64,.55],np.float32)*pl[...,None]
 # down in the nostrils and between the lips it is dark and red
