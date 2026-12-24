@@ -86,6 +86,8 @@ export type ParsedStatement = {
   /** What the first few of them say, their numbers masked, for the person to look them up by. Shown and let go: never saved, logged or summed up. */
   unreadWords?: string[];
   warnings: Warning[];
+  /** How far the lines are from what the file itself says all of them came to (walletfile.ts): 0 when they agree. */
+  off?: number;
   /** What the app itself says each month came to, where its pictures show it (shots.ts): what the lines are checked against. */
   months?: MonthSaid[];
 };
@@ -96,7 +98,8 @@ export type MonthSaid = { month: string; out?: number; in?: number };
 export type ImportError =
   | "empty"
   | "too-big"
-  | "not-a-statement" // a photo, a spreadsheet, a web page, anything that isn't a statement export
+  | "not-a-statement" // a photo, an old .xls, a web page, anything that isn't a statement export
+  | "archive" // a zip that is no workbook, or one that asks for a password: the file in it is what is wanted
   | "pdf-not-yet" // a PDF handed over as bytes: its text has to be taken out first (web/pdf.ts), and is then read by pdfstatement.ts
   | "no-parser" // text, but not a table of dated amounts
   | "layout-unclear" // a table, but which column is the day or the money can't be told: the person says (anycsv.ts)

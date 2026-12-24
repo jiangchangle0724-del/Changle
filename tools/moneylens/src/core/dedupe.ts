@@ -14,10 +14,10 @@
  *   matched, and a day the account's earlier imports already cover. This is what the same
  *   statement looks like when it arrives a second time in another format (the CSV after the QFX):
  *   the wording and the day differ a little. The user decides. Two payments of an app's bill that both say their
- *   minute (`ref` starting with "@", shots.ts) and say different ones are two payments, never one seen twice.
+ *   minute (`ref` starting with "@", shots.ts) and say ones well apart are two payments, never one seen twice.
  * - `fresh`: new.
  */
-import { daysBetween, type Day } from "./dates";
+import { dayNumber, daysBetween, type Day } from "./dates";
 import { fold } from "./text";
 
 /** A line the account already holds. */
@@ -34,8 +34,15 @@ export type Duplicates = {
   likely: { index: number; held: string; days: number }[];
 };
 
-/** Both say the very minute they were paid in, and not the same one (shots.ts). */
-export const twoMinutes = (a: { ref?: string }, b: { ref?: string }): boolean => !!a.ref?.startsWith("@") && !!b.ref?.startsWith("@") && a.ref !== b.ref;
+/** "@2026-12-22 16:48 2550" (shots.ts) as minutes; null for anything else. */
+const minuteOf = (ref?: string): number | null => { const at = /^@(\S+) (\d\d):(\d\d) /.exec(ref ?? ""); return at ? dayNumber(at[1]!) * 1440 + Number(at[2]) * 60 + Number(at[3]) : null; };
+/** An app can put a payment a few minutes later in one place than in another: from when it was asked for, or from when it was paid. */
+const NEAR = 10;
+/** Both say the very minute they were paid in, and those are apart: two payments, however alike. (The same minute twice, by `refOf`'s own count, is two as well.) */
+export const twoMinutes = (a: { ref?: string }, b: { ref?: string }): boolean => {
+  const one = minuteOf(a.ref), two = minuteOf(b.ref);
+  return one !== null && two !== null && a.ref !== b.ref && (one === two || Math.abs(one - two) > NEAR);
+};
 const contentKey = (l: { posted: Day; amount: number; description: string }): string => `${l.posted}|${l.amount}|${fold(l.description)}`;
 
 export function findDuplicates(held: readonly Held[], incoming: readonly Incoming[], options: { window?: number } = {}): Duplicates {

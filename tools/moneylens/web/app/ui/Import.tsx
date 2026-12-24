@@ -28,7 +28,7 @@ import type { Store, Synced } from "../../../src/vault/sync";
 import { endPdfReader } from "../../../src/web/pdfload";
 import { endReader, readIn } from "../../../src/web/readerload";
 import { getLang, t, type Key } from "../i18n";
-import { Head, kindText, moneyText, Note, Title, todayHere, useLang } from "./common";
+import { amountText, Head, kindText, moneyText, Note, Title, todayHere, useLang } from "./common";
 import { StepBar } from "./pickers";
 import { Sign, SIGN, Swatch } from "./glyphs";
 import { EnterEntry } from "./Dashboard";
@@ -100,6 +100,7 @@ const REFUSED: Record<Refusal, Key> = {
   empty: "refusedEmpty",
   "too-big": "refusedTooBig",
   "not-a-statement": "refusedNotStatement",
+  archive: "refusedArchive",
   "pdf-not-yet": "refusedMalformed",
   "no-parser": "refusedNoParser",
   "layout-unclear": "refusedUnclear",
@@ -820,7 +821,7 @@ function AccountStep({ held, target, next, cancel }: { held: Account[]; target: 
 }
 
 /** The kinds of file read, as the picker names them. */
-const KINDS_READ = ["CSV", "OFX", "QFX", "PDF"] as const;
+const KINDS_READ = ["CSV", "XLSX", "OFX", "QFX", "PDF"] as const;
 
 /**
  * The file: chosen, or dropped on the picker from a computer's own file window (the same way in). While it is shown, a
@@ -894,7 +895,7 @@ function FilePicker({ chosen, again, terms }: { chosen: (files: File[]) => void;
         class="file"
         type="file"
         multiple
-        accept=".csv,.ofx,.qfx,.pdf,.txt,text/csv,application/pdf"
+        accept=".csv,.xlsx,.ofx,.qfx,.pdf,.txt,text/csv,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         onChange={(e) => {
           const files = [...(e.currentTarget.files ?? [])];
           // (the same file can be chosen again after a refusal)
@@ -916,6 +917,12 @@ function FilePicker({ chosen, again, terms }: { chosen: (files: File[]) => void;
         <summary>{t("importHelpTitle")}</summary>
         <ol class="drop-help-steps">
           {(["importHelp1", "importHelp2", "importHelp3", "importHelp4"] as const).map((step) => <li key={step}>{t(step)}</li>)}
+        </ol>
+      </details>
+      <details class="chart-details drop-help">
+        <summary>{t("importAppsTitle")}</summary>
+        <ol class="drop-help-steps">
+          {(["importApps1", "importApps2", "importApps3", "importApps4"] as const).map((step) => <li key={step}>{t(step)}</li>)}
         </ol>
       </details>
     </div>
@@ -1118,17 +1125,19 @@ function PreviewView({ store, step, book, toggle, amend, held, keep, cancel, cha
   return (
     <div class="panel">
       <div class="import-destination">
-        <p>{t("fresh" in step.target ? "importIntoNew" : shots ? "importInto" : step.target.because === "number" ? "importIntoNumber" : step.target.because === "layout" ? "importIntoLayout" : "importInto", { name: nameOf(step.target) })}</p>
+        <p>{t("fresh" in step.target ? "importIntoNew" : statement.account.wallet ? "importInto" : step.target.because === "number" ? "importIntoNumber" : step.target.because === "layout" ? "importIntoLayout" : "importInto", { name: nameOf(step.target) })}</p>
         <button type="button" class="btn btn-quiet btn-small" onClick={change}>{t("importOtherAccount")}</button>
       </div>
       <h2 class="sub">{t("previewTitle")}</h2>
       {statement.from && statement.to && <p class="facts"><span>{t("previewPeriod", { from: dayOf(statement.from), to: dayOf(statement.to) })}</span>
-        {shots && <ShotsSum store={store} spent={taken.filter(({ line, classified }) => !(line.amount >= 0 || moves.has(classified.category))).map((row) => row.line)} />}</p>}
+        {statement.account.wallet && <ShotsSum store={store} spent={taken.filter(({ line, classified }) => !(line.amount >= 0 || moves.has(classified.category))).map((row) => row.line)} />}</p>}
       {"held" in step.target && step.target.held.last4 && statement.account.last4 && step.target.held.last4 !== statement.account.last4 && (
         <Note tone="warn">{t("previewOtherNumber", { file: statement.account.last4, name: step.target.held.name, held: step.target.held.last4 })}</Note>
       )}
       {shots ? (
         <ShotsFacts statement={statement} notes={shots} lines={[...held, ...taken.map((row) => row.line)]} />
+      ) : statement.off !== undefined ? (
+        <Note tone={statement.off ? "warn" : "done"}>{t(statement.off ? "previewSumsOff" : "previewSums", { amount: amountText(statement.off, currency) })}</Note>
       ) : r.status === "reconciled" ? (
         <Note tone="done">{t("previewReconciled")}</Note>
       ) : r.status === "mismatch" ? (
