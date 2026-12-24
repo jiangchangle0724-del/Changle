@@ -236,7 +236,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const count = (auto: boolean) => {
     if (phase.k !== "ready") return;
     playMusic();
-    preloadHype();
+    preloadHype(lang);
     setIntro(0);
     setPhase({ k: "count", i: phase.i, n: 3, auto });
   };
@@ -331,7 +331,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       crowdFor(level);
       haptic([12, 30, 12]);
       // the announcer, after the chime (a real bar is the table's call: it says nothing)
-      if (!realBar) window.setTimeout(() => cheerFor(angle), 320);
+      if (!realBar) window.setTimeout(() => cheerFor(angle, lang), 320);
     } else {
       setFailed((f) => [...f, id]);
       if (over) setFell((f) => [...f, id]);
@@ -342,7 +342,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       if (over) whoops();
       else sfx.sadTrombone(0.7);
       haptic(over ? [20, 600, 140, 50, 60, 40, 60] : [60, 40, 60]);
-      if (!realBar) window.setTimeout(() => (over ? groanForFall() : groanFor()), over ? 1150 : 700);
+      if (!realBar) window.setTimeout(() => (over ? groanForFall(lang) : groanFor(lang)), over ? 1150 : 700);
     }
     if (!realBar) tape.current.done(id, { angle, kind, side: kind === "tilt" ? bar.side : 0, how: ok ? "pass" : over ? "fall" : "fail" }, performance.now());
     setPhase({ k: "verdict", i, ok, fell: over });
@@ -554,7 +554,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     setIntro(blind ? 0 : 1);
     stood.forget();
     playMusic();
-    preloadHype();
+    preloadHype(lang);
     setPhase(realBar ? { k: "bar" } : { k: "ready", i: 0 });
   };
 
