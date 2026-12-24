@@ -269,6 +269,11 @@ const scenes = [
   { name: "home-cny", path: "/cny", players: 5, steps: [["wait", 2600], ["click", ".cny-tap", 0]], seconds: 9, film: true },
   { name: "home-cny-slip", path: "/cny", players: 5, steps: [["wait", 2600], ["click", ".cny-tap", 0], ["until", ".cny-sky[data-now=falls]"], ["wait", 1200], ["click", ".cny-tap", 0]], seconds: 11 },
   { name: "home-install", path: "/me", players: 4, steps: [["until", ".me-links button"], ["wait", 1500], ["click", ".me-links button", 1]], seconds: 11 },
+  // 画面更大: the line a game opens with, the sheet it opens (both languages), and the game's ⋯, where it can be found again
+  { name: "bigger-line", path: "/g/truth-or-dare/play", players: 5, seconds: 9, film: true },
+  { name: "bigger-how", path: "/g/truth-or-dare/play", players: 5, steps: [["until", ".ui-hint-do"], ["wait", 1200], ["click", ".ui-hint-do"], ["wait", 9000]], seconds: 16, film: true },
+  { name: "bigger-menu", path: "/g/undercover/play", players: 7, steps: [["wait", 2600], ["click", ".ui-game-menu-trigger"]], seconds: 9 },
+  { name: "bigger-en", path: "/g/undercover/play", players: 7, lang: "en", steps: [["until", ".ui-hint-do"], ["wait", 1200], ["click", ".ui-hint-do"], ["wait", 9000]], seconds: 14 },
   { name: "undercover-end", path: "/g/undercover/play", players: 7, store: kept("reveal", { out: [1, 5], eliminated: 5, winner: "civilians" }), steps: [goOn, ["wait", 1200], ["click", main]], seconds: 11 },
   { name: "undercover-write", path: "/g/undercover/play?words=own", players: 7, steps: [["wait", 2600], ["click", main]], seconds: 8 },
   { name: "undercover-judge", path: "/g/undercover/play", players: 7, store: kept("reveal", { wrote: 3, out: [1, 5], eliminated: 5, winner: "civilians" }), steps: [goOn, ["wait", 1200], ["click", main]], seconds: 11 },
