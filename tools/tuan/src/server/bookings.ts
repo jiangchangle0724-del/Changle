@@ -52,6 +52,11 @@ export async function planOf(db: D1Database, shopId: string, now = Date.now()): 
   const row = await db.prepare("SELECT booking, away_from, away_until FROM shops WHERE id = ?").bind(shopId).first<Row>();
   return row ? planIn(row, now) : null;
 }
+/** …by the shop's address. */
+export async function planAt(db: D1Database, slug: string, now = Date.now()): Promise<BookingPlan | null> {
+  const row = await db.prepare("SELECT booking, away_from, away_until FROM shops WHERE slug = ?").bind(slug).first<Row>();
+  return row ? planIn(row, now) : null;
+}
 /** …the days its shop is away among its days off (休息几天, T112). */
 function planIn(row: Row, now: number): BookingPlan | null {
   const plan = bookingPlanIn(row.booking);
