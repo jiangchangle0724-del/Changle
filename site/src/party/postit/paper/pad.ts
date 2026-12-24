@@ -180,8 +180,11 @@ export class Pad {
     const aim = want.way === this.way ? want.p : 0;
     if (want.quick && want.way === this.way) this.p = aim;
     else this.p += (aim - this.p) * (1 - Math.exp(-dt / (aim > this.p ? 38 : 70)));
+    // (asked for once and held: the frame after this one starts on the new way)
+    let turned = false;
     if (this.p < 0.002 && aim === 0) {
       this.p = 0;
+      turned = this.way !== want.way && want.p > 0;
       this.way = want.way;
     }
     this.draught *= Math.exp(-dt / 160);
@@ -189,7 +192,7 @@ export class Pad {
     // (the corner of a sheet just uncovered springs up a moment after the one above has cleared it)
     if (now - this.freed > TEAR_MS * 0.55) this.corner += (rest - this.corner) * (1 - Math.exp(-dt / 90));
     this.draw(now);
-    const moving = this.flights.length > 0 || Math.abs(aim - this.p) > 0.002 || want.way !== this.way || Math.abs(rest - this.corner) > 0.01 || this.draught > 0.01;
+    const moving = turned || this.flights.length > 0 || Math.abs(aim - this.p) > 0.002 || want.way !== this.way || Math.abs(rest - this.corner) > 0.01 || this.draught > 0.01;
     if (moving) this.raf = requestAnimationFrame(this.frame);
   };
 

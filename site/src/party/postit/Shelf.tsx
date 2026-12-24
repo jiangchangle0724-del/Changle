@@ -83,7 +83,8 @@ export function Shelf({ decks, value, onPick, zh, family, day, fresh = true, min
     if (aim.current !== null && Math.abs(mids.current[aim.current] - mid) < 2) aim.current = null;
   }, [decks, bring]);
 
-  const goTo = useCallback((i: number, smooth = true) => {
+  /** `told`: whoever holds the shelf asked for it themselves, and isn't told it was picked. */
+  const goTo = useCallback((i: number, smooth = true, told = false) => {
     const el = track.current;
     if (!el || mids.current[i] === undefined) return;
     const to = (n: number, behavior: ScrollBehavior) => el.scrollTo({ left: mids.current[n] - el.clientWidth / 2, behavior });
@@ -92,7 +93,7 @@ export function Shelf({ decks, value, onPick, zh, family, day, fresh = true, min
       return to(i, "instant");
     }
     aim.current = i;
-    pick.current(decks[i].id);
+    if (!told) pick.current(decks[i].id);
     if (reduced()) return to(i, "instant");
     const off = i - at.current;
     if (Math.abs(off) <= 4) return to(i, "smooth");
@@ -122,6 +123,11 @@ export function Shelf({ decks, value, onPick, zh, family, day, fresh = true, min
     // (a pick made by swiping must not scroll again)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [decks, goTo, lean]);
+  // another way to play has its own pad to begin with (Postit.tsx): the shelf goes there
+  useEffect(() => {
+    const i = decks.findIndex((d) => d.id === value);
+    if (i >= 0 && i !== (aim.current ?? at.current)) goTo(i, true, true);
+  }, [value, decks, goTo]);
   useEffect(() => () => cancelAnimationFrame(raf.current), []);
   // every kind of deck is one tap away: its first pad, and the two before it that go by, are here by then
   useEffect(() => {

@@ -19,6 +19,7 @@ export type GameId =
   | "straightface"
   | "orderup"
   | "spill"
+  | "crack"
   | "tune"
   | "punchline"
   | "draw"
@@ -511,6 +512,21 @@ export const GAMES: GameMeta[] = [
     ready: true,
     newUntil: "2027-01-24",
     solo: { min: 0 },
+  },
+  {
+    // 憋住别笑 (2026-12-24): the phone watches two faces, or everyone's phone its own (rules: src/shared/crack/rules.ts)
+    id: "crack",
+    family: true,
+    slug: "dont-crack",
+    name: t("憋住别笑", "Don't Crack"),
+    blurb: t("两个人对着手机，全场来逗，谁先笑谁输", "Two straight faces, one room of clowns. First to laugh loses."),
+    minPlayers: 2,
+    maxPlayers: 10,
+    gel: "#ffb3a1",
+    category: "body",
+    minutes: 5,
+    ready: true,
+    newUntil: "2027-01-24",
   },
 ];
 

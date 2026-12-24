@@ -8303,7 +8303,18 @@ test("drama: a famous scene's original on the big screen, worked from the phones
   t.g("p1", "film", { do: "pause" });
   t.advance(10_000);
   ok(t.view<V>("p1").film?.paused === true && t.view<V>("p1").film?.from === 30, "paused where it was");
+  // 退 10 秒, 进 10 秒: from any phone, paused or not, and never past either end
+  t.g("p2", "film", { do: "back" });
+  ok(t.view<V>("p1").film?.from === 20 && t.view<V>("p1").film?.paused === true && t.view<V>("p1").film?.hops === 1, "ten seconds back, still paused");
   t.g("p1", "film", { do: "play" });
+  t.advance(5000);
+  t.g("p3", "film", { do: "on" });
+  ok(t.view<V>("p1").film?.from === 35 && t.view<V>("p1").film?.hops === 2, "ten on, from wherever it has got to");
+  for (let i = 0; i < 6; i++) t.g("p3", "film", { do: "back" });
+  ok(t.view<V>("p1").film?.from === 0, "no further back than the start");
+  const runs = t.view<V>("p1").classic!.clips![0][1] ?? 900;
+  for (let i = 0; i < 95; i++) t.g("p3", "film", { do: "on" });
+  ok(t.view<V>("p1").film?.from === runs - 2 && t.view<V>("p1").phase === "brief", "and it stops short of the end");
   t.advance(30_000);
   ok(clock > first && t.view<V>("p1").phase === "brief", "the curtain waits for it");
   for (const c of cast) t.g(c, "ready");

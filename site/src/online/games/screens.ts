@@ -21,6 +21,7 @@ const FILES: { [K in GameId]: () => Promise<NetScreen<K>> } = {
   undercover: () => import("./NetUndercover").then((m) => m.NetUndercover),
   orderup: () => import("./NetOrderUp").then((m) => m.NetOrderUp),
   spill: () => import("./NetSpill").then((m) => m.NetSpill),
+  crack: () => import("./NetCrack").then((m) => m.NetCrack),
   draw: () => import("./NetDraw").then((m) => m.NetDraw),
   king: () => import("./NetKing").then((m) => m.NetKing),
   prompts: () => import("./NetPrompts").then((m) => m.NetPrompts),

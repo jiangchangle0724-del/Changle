@@ -271,6 +271,83 @@
   bottom: calc(var(--under) + var(--space-4));
 }
 
+/* acting only: how many passes are left, and the button for whoever hears somebody talk */
+.heads-passes {
+  display: inline-flex;
+  color: var(--color-text);
+}
+.heads-passes > svg {
+  margin-inline: -1px;
+  transition: opacity var(--dur-enter) var(--ease-out);
+}
+.heads-passes > .is-used {
+  opacity: 0.22;
+}
+.heads-foul {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--under) + var(--space-4));
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-crowded);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-size: var(--text-md);
+  font-weight: 700;
+  white-space: nowrap;
+  translate: -50% 0;
+  transition: scale var(--dur-exit) var(--ease-out);
+}
+.heads-foul:active {
+  scale: 0.95;
+}
+.heads-foul > svg {
+  color: var(--color-danger);
+}
+.heads-foul-short {
+  display: none;
+}
+.has-foul .heads-hint.is-ok {
+  bottom: calc(var(--under) + var(--space-4) + var(--tap-crowded) + var(--space-2));
+}
+/* (somebody tipped back with none left: the table reads it to them) */
+.heads-nope {
+  position: absolute;
+  left: 50%;
+  top: calc(72px + var(--over) + var(--space-4));
+  z-index: 4;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--r-pill);
+  background: var(--color-danger);
+  color: var(--color-on-danger);
+  font-size: var(--text-lg);
+  font-weight: 800;
+  white-space: nowrap;
+  translate: -50% 0;
+  pointer-events: none;
+  animation: heads-nope 1.7s var(--ease-out) forwards;
+}
+@keyframes heads-nope {
+  0% {
+    opacity: 0;
+    scale: 0.8;
+  }
+  12%,
+  78% {
+    opacity: 1;
+    scale: 1;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
 /* (nothing shows through: whoever paused it is looking at the screen now, and it is their word) */
 .heads-paused {
   position: absolute;
@@ -316,6 +393,29 @@
 }
 .is-low .heads-hint.is-pass {
   top: calc(56px + var(--over) + var(--space-1));
+}
+/* (and that button on the band, where there is room beside the pause) */
+.is-low .heads-foul {
+  left: calc(50% + 34px);
+  top: calc(var(--over) + var(--space-1));
+  bottom: auto;
+  min-height: var(--tap);
+  background: var(--color-surface);
+  translate: none;
+}
+.is-low.has-foul .heads-hint.is-ok {
+  bottom: calc(var(--under) + var(--space-4));
+}
+.is-low .heads-nope {
+  top: calc(56px + var(--over) + var(--space-2));
+}
+@media (max-width: 740px), (max-height: 740px) and (orientation: portrait) {
+  .is-low .heads-foul-long {
+    display: none;
+  }
+  .is-low .heads-foul-short {
+    display: inline;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
