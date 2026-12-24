@@ -1949,8 +1949,8 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
     "as typed or pasted: taken out of what is round it, a Chinese keyboard's ＠ and 。 put right; what isn't one stays to be looked at",
   );
   const paid = { who: "Mia", from: "Steve", ledger: "圣诞大餐", amount: "$18.00", square: true };
-  eq(thanksOf(paid, "zh"), { subject: "圣诞大餐：收到了，谢谢！", text: "Hi Mia，圣诞大餐的 $18.00 收到了，谢谢！\n这本账你两清了。\n\n这封邮件是 Steve 用 changle.ca 的两清发给你的，直接回复就能联系到 Steve。" }, "收到了，谢谢: how much for which ledger, that they are done, and who it is from");
-  eq(thanksOf({ ...paid, square: false }, "en").text.split("\n"), ["Hi Mia, your $18.00 for 圣诞大餐 is here. Thank you!", "", "Steve sent you this through All Square on changle.ca. Reply to this email to reach Steve."], "in English, from someone with more to pay: not told they are done");
+  eq(thanksOf(paid, "zh"), { subject: "圣诞大餐：收到了，谢谢！", text: "Hi Mia，圣诞大餐的 $18.00 收到了。\n谢谢！这本账你两清了。\n\n这封邮件是 Steve 用 changle.ca 的两清发给你的，直接回复就能联系到 Steve。" }, "收到了，谢谢: how much for which ledger, that they are done, and who it is from");
+  eq(thanksOf({ ...paid, square: false }, "en").text.split("\n"), ["Hi Mia, your $18.00 for 圣诞大餐 is here.", "Thank you!", "", "Steve sent you this through All Square on changle.ca. Reply to this email to reach Steve."], "in English, from someone with more to pay: not told they are done");
   eq([signedBy("Steve", "Steve J"), signedBy("我", "Steve"), signedBy(" Me ", "Steve"), signedBy("我", " ")], ["Steve", "Steve", "Steve", "我"], "signed by the name in the ledger; someone who is only 我 there, by the account's");
   // what a field starts with, and where from
   const ledger = { ...startLedger("new", "跨年", "CAD", [{ id: "s", name: "Steve" }, { id: "a", name: "Amy" }, { id: "p", name: "Pat" }, { id: "n", name: "Nia" }]) };

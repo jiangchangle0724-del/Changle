@@ -561,8 +561,10 @@ export const W = {
   remindTextLink: { zh: "账目在这里：{link}", en: "All the details: {link}" },
   remindSubject: { zh: "{ledger}的账", en: "{ledger}: a friendly reminder" },
   thanksSubject: { zh: "{ledger}：收到了，谢谢！", en: "{ledger}: got it, thank you!" },
-  thanksText: { zh: "Hi {who}，{ledger}的 {amount} 收到了，谢谢！", en: "Hi {who}, your {amount} for {ledger} is here. Thank you!" },
-  thanksSquare: { zh: "这本账你两清了。", en: "That makes you all square." },
+  // (谢谢 begins the second line, so no phone's mail breaks it in two)
+  thanksText: { zh: "Hi {who}，{ledger}的 {amount} 收到了。", en: "Hi {who}, your {amount} for {ledger} is here." },
+  thanksLine: { zh: "谢谢！", en: "Thank you!" },
+  thanksSquare: { zh: "谢谢！这本账你两清了。", en: "Thank you! That makes you all square." },
   // 大家的邮箱 (Steve, 2026-12-24; mailbook.ts, Mails.tsx): typed once and kept; and whoever pays you is thanked by email
   mails: { zh: "大家的邮箱", en: "Everyone's email" },
   mailsNone: { zh: "填一次就记住，收到钱自动发邮件谢谢", en: "Fill them in once. Whoever pays you gets a thank-you email" },

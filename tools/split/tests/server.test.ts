@@ -1021,7 +1021,7 @@ test("收到钱，发邮件谢谢: two minutes after it is marked, in the server
       to: `wang-${tag}@example.com`,
       by: steve.id,
       subject: "周末：收到了，谢谢！",
-      text: "Hi 小王，周末的 $10.35 收到了，谢谢！\n这本账你两清了。\n\n这封邮件是 Steve 用 changle.ca 的两清发给你的，直接回复就能联系到 Steve。",
+      text: "Hi 小王，周末的 $10.35 收到了。\n谢谢！这本账你两清了。\n\n这封邮件是 Steve 用 changle.ca 的两清发给你的，直接回复就能联系到 Steve。",
       lang: "zh",
     },
   ], "what was paid, interest and all; and no link");
@@ -1041,7 +1041,7 @@ test("收到钱，发邮件谢谢: two minutes after it is marked, in the server
   assert.equal((await thanking(id, key, { transfer: "paid-m", lang: "en" }, steve.headers)).data.state, "waiting");
   await sendAsOf(steve.id, 121_000);
   const [en] = await mailsSent();
-  assert.deepEqual([en.to, en.subject, en.text], [`mei-${tag}@example.com`, "周末: got it, thank you!", "Hi 阿美, your $4.00 for 周末 is here. Thank you!\n\nSteve sent you this through All Square on changle.ca. Reply to this email to reach Steve."]);
+  assert.deepEqual([en.to, en.subject, en.text], [`mei-${tag}@example.com`, "周末: got it, thank you!", "Hi 阿美, your $4.00 for 周末 is here.\nThank you!\n\nSteve sent you this through All Square on changle.ca. Reply to this email to reach Steve."]);
 });
 
 test("收到钱，发邮件谢谢: one taken back in time is not thanked for, and the same one marked again is thanked once", async () => {

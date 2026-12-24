@@ -148,7 +148,7 @@ export function mailOf(r: Reminder & { from: string }, lang: Lang): { subject: s
 export function thanksOf(t: { who: string; from: string; ledger: string; amount: string; square: boolean }, lang: Lang): { subject: string; text: string } {
   return {
     subject: say(lang, "thanksSubject", { ledger: t.ledger }),
-    text: `${[say(lang, "thanksText", { who: t.who, ledger: t.ledger, amount: t.amount }), ...(t.square ? [say(lang, "thanksSquare")] : [])].join("\n")}\n\n${say(lang, "remindMailBy", { from: t.from })}`,
+    text: `${say(lang, "thanksText", { who: t.who, ledger: t.ledger, amount: t.amount })}\n${say(lang, t.square ? "thanksSquare" : "thanksLine")}\n\n${say(lang, "remindMailBy", { from: t.from })}`,
   };
 }
 
