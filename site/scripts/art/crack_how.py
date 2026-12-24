@@ -48,7 +48,7 @@ if __name__ == "__main__":
             settings = {"lang": lang, "sound": False, "music": False, "customPenalty": "", "players": []}
             page.add_init_script("localStorage.setItem('lazysusan.settings.v1', %s)" % json.dumps(json.dumps(settings)))
             page.on("pageerror", lambda e: print("page error:", str(e)[:300]))
-            page.goto(f"{BASE}/g/order-up/play", wait_until="networkidle")
+            page.goto(f"{BASE}/g/passphrase/play", wait_until="networkidle")
             page.evaluate("(g) => { document.documentElement.lang = g; }", "zh-CN" if lang == "zh" else "en")
             for name in WANT:
                 page.evaluate("async ([shot, zh]) => { const m = await import('/scripts/art/crack_stage.tsx'); await m.drawCrack(shot, zh); }", [{"w": 540, "h": 227, **SHOTS[name]}, lang == "zh"])

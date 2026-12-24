@@ -12,7 +12,7 @@ sys.path.insert(0, HERE)
 from PIL import Image
 from kit import *
 from models import sdf_mesh, smin, smax
-from orderup import GOLD
+from passphrase import GOLD
 import numpy as np
 
 OUT, ART = os.path.join(HERE, "out"), os.path.join(HERE, "../../public/art/v1/spill")

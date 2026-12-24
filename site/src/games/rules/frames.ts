@@ -352,18 +352,18 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
     ),
   ],
   // (its own 3D things: proto/serious.tsx, ?s=how)
-  // (its own table and dishes: scripts/art/orderup_how.py)
-  orderup: [
+  // (its own cards and agents: scripts/art/passphrase_how.py)
+  passphrase: [
     pages(
-      "orderup-key",
-      f("传菜员看得到哪道是自己队的", "Only the caller sees whose dish is whose.", {
+      "passphrase-key",
+      f("只有队长看得到谁是自己人", "Only the captain sees who is who.", {
         left: { mascot: "hide", tint: 0 },
         center: { prop: "card", label: "?" },
         right: { mascot: "think", tint: 2, flip: true },
       }),
     ),
     pages(
-      "orderup-call",
+      "passphrase-call",
       f("他只说一个词，加一个数字", "They say one word and one number.", {
         left: { mascot: "point", tint: 0 },
         center: { prop: "speech", motion: "pop" },
@@ -371,8 +371,8 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       }),
     ),
     pages(
-      "orderup-lift",
-      f("队友掀盖子，先上齐的赢，别碰魔鬼椒", "First team served wins. Mind the devil.", {
+      "passphrase-flip",
+      f("队友翻牌，先找齐的赢，别碰刺客", "Find them all first. Mind the assassin.", {
         left: { prop: "hand" },
         center: { mascot: "cheer", tint: 0 },
         right: { prop: "card", label: "!" },

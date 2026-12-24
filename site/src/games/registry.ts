@@ -17,7 +17,7 @@ export type GameId =
   | "wheel"
   | "undercover"
   | "straightface"
-  | "orderup"
+  | "passphrase"
   | "spill"
   | "crack"
   | "tune"
@@ -482,12 +482,12 @@ export const GAMES: GameMeta[] = [
     newUntil: "2026-12-11",
   },
   {
-    // 暗号上菜 (2026-12-24): one phone as the table, or every phone its own (rules: src/shared/orderup/rules.ts)
-    id: "orderup",
+    // 接头暗号 (2026-12-24): one phone in the middle, or every phone its own (rules: src/shared/passphrase/rules.ts)
+    id: "passphrase",
     family: true,
-    slug: "order-up",
-    name: t("暗号上菜", "Order Up"),
-    blurb: t("一个词，一个数字，把自己队的菜叫上桌", "One word, one number. Get your team's dishes served."),
+    slug: "passphrase",
+    name: t("接头暗号", "Passphrase"),
+    blurb: t("一个词，一个数字，找齐自己队的特工", "One word, one number. Find your team's agents."),
     minPlayers: 2,
     maxPlayers: 12,
     gel: "#ff7352",
