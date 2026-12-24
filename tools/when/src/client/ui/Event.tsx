@@ -635,6 +635,8 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
 
   /** where it is, for the words that are passed on and the pictures; or that everyone can still have a say in it */
   const whereSaid = view.where?.kind === "known" ? { where: view.where.name } : { vote: view.where?.kind === "choosing" && !view.where.asked };
+  /** and in what a picture is said to show */
+  const placed = whereSaid.where ? `${lang === "zh" ? "，" : ", "}${whereSaid.where}` : "";
   const settledTally = view.settledTally;
   const settledWeather = state.settled && view.weatherOf(state.settled.day, state.settled.part, state.settled.from, state.settled.to);
   const pictureOf = () => (state.settled && settledTally ? resultPicture(state, settledTally, view, link, lang, settledWeather) : invitePicture(state, view, link, lang));
@@ -750,9 +752,9 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
           alt={
             state.settled && settledTally
               ? settledWeather
-                ? t("picAltResultWx", { title: state.title, when: view.say.full(state.settled.day, state.settled.part, state.settled.from, state.settled.to), who: reason(settledTally, people, lang), weather: weatherSaid(settledWeather, lang) })
-                : t("picAltResult", { title: state.title, when: view.say.full(state.settled.day, state.settled.part, state.settled.from, state.settled.to), who: reason(settledTally, people, lang) })
-              : t("picAltInvite", { title: state.title, days: inviteLine(state, lang) })
+                ? t("picAltResultWx", { title: state.title, when: view.say.full(state.settled.day, state.settled.part, state.settled.from, state.settled.to) + placed, who: reason(settledTally, people, lang), weather: weatherSaid(settledWeather, lang) })
+                : t("picAltResult", { title: state.title, when: view.say.full(state.settled.day, state.settled.part, state.settled.from, state.settled.to) + placed, who: reason(settledTally, people, lang) })
+              : t("picAltInvite", { title: state.title, days: inviteLine(state, lang) + placed })
           }
           file={`when-${state.code}-${state.settled ? "result" : "invite"}.jpg`}
           onClose={() => setOpen(null)}
