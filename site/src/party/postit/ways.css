@@ -16,11 +16,11 @@
 .pi-ways > .ui-tabs {
   flex: 1;
   flex-wrap: nowrap;
+  padding: 2px;
   background: var(--color-surface);
   box-shadow: var(--shadow-flat);
 }
 .pi-ways .ui-tab {
-  min-height: 40px;
   padding-inline: var(--space-1);
   white-space: nowrap;
   transition: color var(--dur-exit) var(--ease-out), background-color var(--dur-exit) var(--ease-out);

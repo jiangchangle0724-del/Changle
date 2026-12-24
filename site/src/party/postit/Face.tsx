@@ -96,6 +96,7 @@ export function useFace({
   };
   const deal = (from: So) => {
     pile.current = [];
+    fined.current = -1;
     setSeen(false);
     setD(faceUp(two(), from.round, from.wins));
   };
@@ -111,16 +112,26 @@ export function useFace({
 
   // whoever didn't get it drinks (both, if neither did): once for each pair, a moment after the words are out
   const fined = useRef(saved?.d.step === "over" ? saved.d.round : -1);
+  /** a penalty that is on its way: it comes at once when somebody goes on sooner than that, and then on it goes */
+  const due = useRef<((then?: () => void) => void) | null>(null);
   useEffect(() => {
     if (!d || d.step !== "over" || fined.current === d.round) return;
     fined.current = d.round;
     onOut(d.words);
-    const losers = d.won === null ? [seats[0].name, seats[1].name] : [seats[other(d.won)].name];
+    const who = d.won === null ? [seats[0].name, seats[1].name] : [seats[other(d.won)].name];
+    const note = d.won === null ? (zh ? "谁也没猜出来" : "Neither got it") : zh ? "没先猜出来" : "Second to get it";
     onLosing(undefined);
-    const id = window.setTimeout(() => penalty.show({ who: losers, kind: "sip", note: d.won === null ? (zh ? "谁也没猜出来" : "Neither got it") : zh ? "没先猜出来" : "Second to get it" }), 1900);
-    return () => window.clearTimeout(id);
+    const id = window.setTimeout(() => due.current?.(), 1900);
+    due.current = (then) => {
+      window.clearTimeout(id);
+      due.current = null;
+      penalty.show({ who, kind: "sip", note }, then);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [d?.step, d?.round]);
+  useEffect(() => () => void (due.current = null), []);
+  /** On from the two words. */
+  const on = (to: () => void) => () => (due.current ? due.current(to) : to());
 
   const settle = () => {
     if (!d || d.wins[0] === d.wins[1]) return;
@@ -186,11 +197,11 @@ export function useFace({
     const isLast = teamed && last(d, sides);
     const [a, b] = [upAt(0, d.round + 1), upAt(1, d.round + 1)];
     actions = isLast ? (
-      btn("which", zh ? "看哪队赢" : "See which side won", () => setD({ ...d, step: "final" }), true)
+      btn("which", zh ? "看哪队赢" : "See which side won", on(() => setD({ ...d, step: "final" })), true)
     ) : (
       <>
-        {btn("deck", zh ? "换一本词" : "Another deck", another)}
-        {btn("next", teamed ? (zh ? "下一组" : "Next two") : zh ? "再来一张" : "Go again", () => (teamed || track("again", "postit", "one"), nextUp()), true)}
+        {btn("deck", zh ? "换一本词" : "Another deck", on(another))}
+        {btn("next", teamed ? (zh ? "下一组" : "Next two") : zh ? "再来一张" : "Go again", on(() => (teamed || track("again", "postit", "one"), nextUp())), true)}
       </>
     );
     body = (

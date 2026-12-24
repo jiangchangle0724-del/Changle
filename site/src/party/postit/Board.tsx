@@ -364,7 +364,7 @@ function Trail({ said, zh, onMend }: { said: Said[]; zh: boolean; onMend?: () =>
         const inside = x.says || (x.yes ? "✓" : "×");
         const name = x.says || (x.yes ? (zh ? "是" : "Yes") : zh ? "不是" : "No");
         return (
-          <li key={x.i} className={`${x.yes ? "is-yes" : "is-no"} ${x.says ? "" : "is-mark"}`}>
+          <li key={x.i} className={`${x.yes ? "is-yes" : "is-no"} ${x.says ? "" : "is-mark"}`} style={{ "--paper": paperHex(SAYS[x.yes ? "yes" : "no"].paper) } as CSSProperties}>
             {onMend ? (
               <button type="button" aria-label={zh ? `刚才的回答：${name}。点错了就点一下改过来` : `Last answer: ${name}. Tap to change it`} onClick={onMend}>
                 {inside}
