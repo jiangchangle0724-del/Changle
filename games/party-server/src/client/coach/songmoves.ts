@@ -182,7 +182,7 @@ S["macarena-arms"] = {
     [1, P(feet(0.13), FWD(1, false), FWD(-1, false)), "snap"],
     [2, P(feet(0.13), FWD(1, true), FWD(-1, false)), "snap"],
     [3, P(feet(0.13), FWD(1, true), FWD(-1, true)), "snap"],
-    [4, P(feet(0.13), SHOULDER(1), FWD(-1, true)), "snap"],
+    [4, P(feet(0.13), SHOULDER(1), FWD(-1, true), { hR: [-0.07, -0.03, 0.18] }), "snap"],
     [5, P(feet(0.13), SHOULDER(1), SHOULDER(-1, true)), "snap"],
     [6, P(feet(0.13), HEAD(1), SHOULDER(-1, true)), "snap"],
     [7, P(feet(0.13), HEAD(1), HEAD(-1)), "snap"],
@@ -273,13 +273,16 @@ S["kms-roll-throw"] = {
   extra: (p, o) => {
     // 1-4: the hands roll round each other in front of the chest, twice
     const { q } = at(p);
-    if (q >= 4) return;
+    // (out of it into the throw, and back into it for the next one, without a jump)
+    const k = q < 4 ? 1 - ease((q - 3.35) / 0.65) : ease((q - 7.4) / 0.6);
+    if (k <= 0) return;
     const a = (TAU * q) / 2;
     const r = 0.075;
-    o.hR = [0.05, -0.15 + r * Math.sin(a), 0.28 + r * Math.cos(a)];
-    o.hL = [-0.05, -0.15 + r * Math.sin(a + Math.PI), 0.28 + r * Math.cos(a + Math.PI)];
-    o.pR = [-0.6, -0.6, 0.6];
-    o.pL = [0.6, -0.6, 0.6];
+    const to = (v: V3, w: V3): V3 => [v[0] + (w[0] - v[0]) * k, v[1] + (w[1] - v[1]) * k, v[2] + (w[2] - v[2]) * k];
+    o.hR = to(o.hR, [0.05, -0.15 + r * Math.sin(a), 0.28 + r * Math.cos(a)]);
+    o.hL = to(o.hL, [-0.05, -0.15 + r * Math.sin(a + Math.PI), 0.28 + r * Math.cos(a + Math.PI)]);
+    o.pR = to(o.pR, [-0.6, -0.6, 0.6]);
+    o.pL = to(o.pL, [0.6, -0.6, 0.6]);
   },
 };
 
@@ -541,7 +544,7 @@ S["aini-skip-turn"] = {
     // 1-4: a skipping turn, the left hand on the waist, the right drawing a half circle over the head
     [0, P(hand(-1, [0.215, -0.4, -0.01], [-1, 0, -0.3], [1, 0, -0.25]), { hR: [0.42, 0.1, 0.12], pR: [0, -0.3, 1], eR: [1, 0, -0.3] })],
     [2, P(hand(-1, [0.215, -0.4, -0.01], [-1, 0, -0.3], [1, 0, -0.25]), { hR: [0.1, 0.56, 0.08], pR: [-0.3, 0, 1], eR: [1, 0.2, -0.2] })],
-    [3.6, P(hand(-1, [0.215, -0.4, -0.01], [-1, 0, -0.3], [1, 0, -0.25]), { hR: [-0.2, 0.42, 0.12], pR: [-0.6, 0, 1], eR: [1, 0.2, -0.2] })],
+    [3.1, P(hand(-1, [0.215, -0.4, -0.01], [-1, 0, -0.3], [1, 0, -0.25]), { hR: [-0.2, 0.42, 0.12], pR: [-0.6, 0, 1], eR: [1, 0.2, -0.2] })],
     // 5-8: both hands on the waist, a twist each count
     [4, P(AKIMBO, feet(0.14), { yaw: 0.22, cYaw: 0.08 }), "snap"],
     [5, P(AKIMBO, feet(0.14), { yaw: -0.22, cYaw: -0.08 }), "snap"],

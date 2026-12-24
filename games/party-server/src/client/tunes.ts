@@ -11,7 +11,7 @@
 //   秧歌扭起来   G major, 112: a 唢呐 over a 笙 drone, with the 锣鼓: 大鼓, 镲, 大锣 and 小锣
 //   流行踏步派对 A minor, 120: disco house: a synth hook, piano chords, an octave bass, open hats
 //   广场摇摆串烧 E minor, 132: big 广场舞 dance-pop, a wide synth lead, driving drums
-//   全身节拍挑战 F minor, 128: EDM: a sixteenth-note arpeggio, a pumping sub bass, risers
+//   派对舞步时光机 F minor, 128: EDM: a sixteenth-note arpeggio, a pumping sub bass, risers
 import type { RunBeat } from "../shared/show";
 
 /**

@@ -63,6 +63,7 @@ jobs:
       - run: npx tsx tests/dice.test.ts
       - run: npx tsx tests/undercover-stage.test.ts
       - run: npx tsx tests/drama-stage.test.ts
+      - run: npx tsx tests/drama-follow.test.ts
       - run: npx tsx tests/straightface.test.ts
       - run: npx tsx tests/punchline.test.ts
       - run: npx tsx tests/superlatives-host.test.ts

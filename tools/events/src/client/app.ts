@@ -792,9 +792,11 @@ async function fetchDeck(): Promise<DeckFile> {
   return (await res.json()) as DeckFile;
 }
 function take(file: DeckFile) {
-  Object.assign(w, { now: nowIso(), evs: file.evs, days: file.days, to: file.to });
+  Object.assign(w, { now: nowIso(), days: file.days, to: file.to });
   w.today = dayOf(w.now);
   w.first = w.today < file.from ? file.from : w.today > file.to ? file.to : w.today;
+  // (the file has the whole list as it was published: what was over before today isn't here)
+  w.evs = file.evs.filter((e) => dayOf(e.b ?? e.a) >= w.first);
   bySlug = new Map(w.evs.map((e) => [e.s, e]));
   open = openDay(w);
   ready = true;

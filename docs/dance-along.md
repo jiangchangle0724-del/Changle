@@ -116,6 +116,23 @@ Apple TV 的一条补充：Apple TV 没有浏览器，音箱端页面跑在 Mac 
 
 顺序：A1 → C1、C2、C5 并行 → C3、C4 → A2、C7 → A3 → A4、A5、C6 → C8 → 验收。规则同前：先契约后实现，一任务一分支一 PR，夹具进仓库，Codex 不碰配置和密钥，谁写的谁不审。
 
+## 真舞步从哪学的（2026-12-22）
+
+Steve：「舞蹈内容去网上学真实的舞蹈……既要让大家嗨起来还能教会 0 基础舞者跳舞」。原来的 20 个动作是我们自己编的手势，换成 35 个真的舞步，动作页另外多 13 个。舞步本身是大家的（没有谁的版权），怎么连成一支舞是我们排的；歌的招牌动作照官方视频看，简化到客厅里能跳，不照搬整段编舞。
+
+| 学什么 | 看了哪里 |
+| --- | --- |
+| 踏并步、交叉步、V 字步、K 字步、爵士方步、摇椅步、恰恰、查尔斯顿怎么走、哪只脚踩实 | 排舞的步法表（bootstepper.com 的 step sheet）、steezy.co、fuegodance.com、lovetoknow.com |
+| 十字步、秧歌 | bootstepper D36J5GF4G9584DD，扭秧歌的步法 |
+| 八步摇 | 抖音教学视频 7444498196443465754：上、脚跟点、退、点，右、左、收、收，每步甩胯 |
+| 广场舞老师怎么喊口令（走步、弓步、擦玻璃、十字步、摆胯） | 抖音 7643647477534476307 |
+| Dynamite | BTS 官方练习室视频 CN4fffh7gmk、编舞版 BflFNMl_UWY |
+| Gentleman | 官方 MV ASO_zypdnsQ；「傲慢舞」的来历：Boston Magazine、NBC Washington（2013） |
+| Levitating、Uptown Funk、Waka Waka、Can't Stop the Feeling | 各自的官方 MV（TUVcZfQe-Kw、OPf0YbXqDm0、pRpeEdMmmQ0、ru0K8uYEZWw），逐拍看；Can't Stop the Feeling 另看了 OpenPhysEd 的小学体育课教案 |
+| 怎么教新手 | Stanford 社交舞课的教学提示（socialdance.stanford.edu、richardpowers.com）、ideafit.com：先脚后手、先慢后快、先说这一步踩不踩实、两个动作学会就连起来、错了先说怎么改 |
+
+看视频的办法和 11-12 一样：在 Steve 电脑的浏览器里按拍子一帧帧看，不下载。每个动作写成步法表（哪只脚、第几拍、踩在哪、踩不踩实），重心、胯、弹动由程序跟着算，所以脚不打滑、两条腿不穿过去，动作之间接得上。
+
 ## 拍板、技能、第一条指令
 
 **要你拍板的 4 件事**

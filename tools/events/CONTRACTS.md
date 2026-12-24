@@ -18,12 +18,14 @@ The Worker runs on Cloudflare's free plan (Steve's decision, Oct 31). Per invoca
 - **A run is many small steps.** The scheduled handler (`src/worker.ts`) calls `runDay`
   (`src/run.ts`), which calls each step through `ctx.exports.Steps`, a request of its own with its
   own 10 ms. One step = one part (a page) of one source: fetch, keep the raw answer, parse, store.
-  Then one publish step. At most 31 calls a trigger (Cloudflare allows 32 invocations per request):
-  30 steps and publish.
-- **A morning has six triggers**, every 20 minutes from 06:00 to 07:40 (one cron; `morningTurn`).
+  Then a publish, four steps: what's in the database, the list (merged and stored), and its edition in
+  each language (below). At most 31 calls a trigger (Cloudflare allows 32 invocations per request): 27
+  steps and the publish's four.
+- **A morning has a trigger every five minutes**, from 06:00 to 07:55 (one cron; `morningTurn`).
   Each goes on where the last stopped (table `runs`: the next source and part), so a run has room for
-  180 steps. It publishes once every source is done (most days at 06:40); the 07:40 trigger publishes
-  whatever it has, and sources not reached that day keep yesterday's events. On 2 December 2026 a run
+  540 steps by 07:40. It publishes once every source is done (about 170 steps: at about 06:30); the
+  07:40 trigger publishes whatever it has, and sources not reached that day keep yesterday's events.
+  (Until 23 December 2026 they were 20 minutes apart, 30 steps each: 91 steps were out at 07:01.) On 2 December 2026 a run
   needed more than 90 steps (Showpass 35, the Vancouver library 12, Meetup 11, Eventbrite 11), when
   only the three at 06:xx ran: Eventbrite and Ticketmaster weren't read that day.
 - **A step stays well under 10 ms of CPU.** Measure a parser on its biggest saved page: at most
@@ -37,8 +39,9 @@ The Worker runs on Cloudflare's free plan (Steve's decision, Oct 31). Per invoca
   retired that day), three steps at a time,
   each handed its own 15 by id (with offsets they took the same ones, one step's writes shifting the next's),
   at most 10 rounds (30 steps and the publish) or 12 minutes; then it publishes again, unless the
-  morning's run is under way. Since 3 December, 9 rounds: first, where the list's places are
-  (below), at most 2 steps of 8 venues; a publish then also when places were found. Since 3 December
+  morning's run is under way. Since 23 December, 8 rounds: first, organizers to follow that are new, and
+  their events (at most 7 steps, `src/arrival.ts`), and where the list's places are (below), at most 2
+  steps of 8 venues; a publish then also when places were found. Since 3 December
   (v5) the same answer has an English sentence too (`"e"`, `summary_en`: the English page had none),
   with the Chinese one's rules (`groundedEn`: no praise, no people or country the source doesn't say;
   when it breaks one, or isn't English, only the English is left out). Workers AI's free allowance is 10,000 neurons a day: the first pass
@@ -302,8 +305,12 @@ A group with two listings from one source that aren't each other's twins (a doub
 through another source's listing) isn't merged. A twin's link isn't put in `alsoOn`. The publish row's
 note counts them; KV `events:merges` keeps the last publish's, each with why. How many the list
 that's up has comes from the last written publish row, not from reading the list back.
-KV: `events:live` (the published `Published`), `raw:<runId>:<source>:<part>` (the raw answer of
-every step, kept 30 days: rerun a parser without fetching again), `handoff:<date>:<source>:<part>`
+KV: `events:live` (the published `Published`), `events:zh` and `events:en` (its **editions**, src/edition.ts:
+every event in one language as the pages show it, made by the publish, each in a step of its own given
+the list as stored; the page, an event's page and the phone's file read these, not the list: at 1,500
+events reading the list and wording it was half of a page's CPU), `events:pics` (the pictures `/go/pic`
+may make smaller, by name), `raw:<runId>:<source>:<part>` (the raw answer of every step, kept 7 days:
+rerun a parser without fetching again; a month of them would fill the free plan's 1 GB), `handoff:<date>:<source>:<part>`
 (a library's page handed over for that day's run, kept 2 days).
 
 ## The libraries' hand-over
@@ -638,7 +645,7 @@ respected, at most one request a second to a site, never Facebook, Instagram, We
 ## Commands (in `tools/events`, Node 22)
 
 - `npm ci`, `npm run typecheck`, `npm test` (Vitest inside the Workers runtime)
-- `npm run dev`: the Worker locally; then `curl "http://127.0.0.1:8787/__scheduled?cron=0+13,14+*+*+*"`
+- `npm run dev`: the Worker locally; then `curl "http://127.0.0.1:8787/__scheduled?cron=*/5+13,14+*+*+*"`
   runs a morning run at once, and `/go/api/status` shows its fetch log.
 - `npm run types` after changing `wrangler.jsonc`.
 - `npm run libraries -- --dry-run`: read the libraries' pages as the GitHub job does, and print the

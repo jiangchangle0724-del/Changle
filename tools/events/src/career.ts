@@ -10,28 +10,33 @@ import type { Category } from "./types";
 /** A source's label that says so: VPL's "Career & Employment", RPL's "Business & Employment", ISSofBC's "Find Work". */
 const LABEL = /\b(careers?|employment|jobs?|job search|find work|hiring)\b/i;
 
-/** A name that says so. Each part needs its second word: "Interview with the author", "Career retrospective" and "The Book of Job" aren't. */
-const NAME = new RegExp(
+/**
+ * Names that say so, each with the roots it has: a name is only set against the rules one of whose
+ * roots is in it (all of them for every name took a quarter of a publish's CPU). Each part needs its
+ * second word: "Interview with the author", "Career retrospective" and "The Book of Job" aren't.
+ */
+const NAMES: readonly (readonly [roots: readonly string[], rule: RegExp])[] = [
   [
-    String.raw`\b(jobs?|careers?|hiring|recruit(ment|ing)?|employment|employers?)[ -](fairs?|expos?|events?|days?|nights?|fest(ival)?s?|info(rmation)? sessions?|sessions?|clinics?|workshops?|drop-ins?|services?|readiness|strateg(y|ies)|search(es)?|seekers?|planning|exploration|development|pathways?|paths?|change|transitions?|coaching|counsell?(ing|ors?)|success|skills|connections?|club|support|centres?|centers?)\b`,
-    String.raw`\b(r[eé]sum[eé]s?|cvs?)[ -](clinics?|writing|reviews?|workshops?|help|building|critiques?|tips|labs?|essentials|drop-ins?)\b`,
-    String.raw`\bcover letters?\b`,
-    String.raw`\b(job|mock) interviews?\b|\binterview(ing)? (skills|prep(aration)?|practice|tips|workshops?|coaching|techniques?)\b`,
-    String.raw`\blinkedin (profiles?|workshops?|basics|tips|for)\b`,
-    String.raw`\b(job|labou?r) (markets?|ads?|search(es)?|hunt(ing)?|applications?|offers?|boards?)\b`,
-    String.raw`\bwork ?bc\b`,
-    String.raw`\bmeet the employers?\b`,
-    String.raw`\b(launch|start|advance|grow|build|boost|change|kick-?start|jump-?start) (your|a|my) careers?\b`,
-    String.raw`\b(professional|business|career|industry) networking\b|\bnetworking (for|with) (newcomers?|immigrants?|professionals?|job seekers?)\b`,
-    String.raw`\b(foreign )?credential recognition\b`,
-    "招聘|求职|简历|面试|职业规划|职业发展|就业",
-  ].join("|"),
-  "i",
-);
+    ["job", "career", "hiring", "recruit", "employ"],
+    /\b(jobs?|careers?|hiring|recruit(ment|ing)?|employment|employers?)[ -](fairs?|expos?|events?|days?|nights?|fest(ival)?s?|info(rmation)? sessions?|sessions?|clinics?|workshops?|drop-ins?|services?|readiness|strateg(y|ies)|search(es)?|seekers?|planning|exploration|development|pathways?|paths?|change|transitions?|coaching|counsell?(ing|ors?)|success|skills|connections?|club|support|centres?|centers?)\b/i,
+  ],
+  [["sum", "cv"], /\b(r[eé]sum[eé]s?|cvs?)[ -](clinics?|writing|reviews?|workshops?|help|building|critiques?|tips|labs?|essentials|drop-ins?)\b/i],
+  [["cover letter"], /\bcover letters?\b/i],
+  [["interview"], /\b(job|mock) interviews?\b|\binterview(ing)? (skills|prep(aration)?|practice|tips|workshops?|coaching|techniques?)\b/i],
+  [["linkedin"], /\blinkedin (profiles?|workshops?|basics|tips|for)\b/i],
+  [["job", "labor", "labour"], /\b(job|labou?r) (markets?|ads?|search(es)?|hunt(ing)?|applications?|offers?|boards?)\b/i],
+  [["work bc", "workbc"], /\bwork ?bc\b/i],
+  [["employer"], /\bmeet the employers?\b/i],
+  [["career"], /\b(launch|start|advance|grow|build|boost|change|kick-?start|jump-?start) (your|a|my) careers?\b/i],
+  [["networking"], /\b(professional|business|career|industry) networking\b|\bnetworking (for|with) (newcomers?|immigrants?|professionals?|job seekers?)\b/i],
+  [["credential"], /\b(foreign )?credential recognition\b/i],
+  [["招聘", "求职", "简历", "面试", "职业规划", "职业发展", "就业"], /./],
+];
 
 /** Whether an event is about work: its name, or one of its source's labels, says so. */
 export function isCareer(title: string, labels: readonly string[] = []): boolean {
-  return NAME.test(title) || labels.some((l) => LABEL.test(l));
+  const t = title.toLowerCase();
+  return NAMES.some(([roots, rule]) => roots.some((r) => t.includes(r)) && rule.test(title)) || labels.some((l) => LABEL.test(l));
 }
 
 /**

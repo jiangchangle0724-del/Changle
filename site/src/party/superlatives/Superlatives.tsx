@@ -35,7 +35,8 @@ import { PosterSheet } from "./PosterSheet";
 import { Retune, samePacks, type Taste } from "./Retune";
 import { modeName, modeNote, Rules, type Mode } from "./Rules";
 import { play } from "./sounds";
-import { BigName, FinaleScene, Named, payLine, Said, WinScene } from "./parts";
+import { askLine, BigName, FinaleScene, Named, payLine, Said, WinScene } from "./parts";
+import { onward, Parting, WrapRow } from "./Wrap";
 import "../../styles/party.css";
 
 type Tally = Record<string, number>;
@@ -119,7 +120,7 @@ function deckOf(packs: readonly Pack[], family: boolean, turns: readonly string[
 }
 
 function SuperGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }) {
-  const { players, lang, family, sound } = useStore();
+  const { players, lang, family, sound, ui } = useStore();
   const zh = lang === "zh";
   const tr = (t: T) => (zh ? t.zh : t.en);
   const [packs, setPacks] = useState<Pack[]>(saved?.packs ?? defaultPacks(family));
@@ -160,6 +161,8 @@ function SuperGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   /** whoever is lit up on the stage before the button says so (a tie, the last vote, a name to say) */
   const [picked, setPicked] = useState<string[]>([]);
   const [tie, setTie] = useState(false);
+  /** 收场 has been tapped once: the foot asks whether the photograph really is next */
+  const [sure, setSure] = useState(false);
   /** the envelope's seal is broken: the button that would open it says the line instead */
   const [unsealed, setUnsealed] = useState(false);
   /** the curtain is on its way across, with something changing behind it */
@@ -213,7 +216,8 @@ function SuperGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const moment = phase.k === "ballot" ? `ballot:${phase.i}:${phase.n}` : "i" in phase ? `${phase.k}:${phase.i}` : `${phase.k}:${phase.k === "win" || phase.k === "open" || phase.k === "title" ? round : 0}`;
   const body = useRef<HTMLDivElement>(null);
   useTopOfMoment(moment, body);
-  const { fresh, guard } = useFreshTapGuard(`${moment}${paid ? "+" : ""}`);
+  const { fresh, guard } = useFreshTapGuard(`${moment}${paid ? "+" : ""}${sure ? "?" : ""}`);
+  useEffect(() => setSure(false), [moment]);
 
   /** Change the scene behind the closed curtain. */
   const cover = useRef(0);
@@ -308,14 +312,16 @@ function SuperGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   };
 
   /* ---------------------------------------------------------------- the award */
-  const crown = (winners: string[], counts: Tally) => {
-    const won: Won = { ...award.t, n: winners.length ? counts[winners[0]] : undefined };
+  /** Award `r` is theirs, and what its votes say of everyone is added to the night. */
+  const give = (r: number, title: T, winners: string[], counts: Tally) => {
+    const won: Won = { ...title, n: winners.length ? counts[winners[0]] : undefined };
     setAwards((a) => ({ ...a, ...Object.fromEntries(winners.map((w) => [w, [...(a[w] ?? []), won]])) }));
-    if (mode === "secret") {
-      const n = round - first;
-      setNods((x) => Object.entries(counts).reduce((t, [id, k]) => add(t, id, k), x));
-      setHits((x) => players.reduce((t, p) => (winners.includes(ballots[p.id]?.[n]) ? add(t, p.id) : t), x));
-    }
+    if (mode !== "secret") return;
+    setNods((x) => Object.entries(counts).reduce((t, [id, k]) => add(t, id, k), x));
+    setHits((x) => players.reduce((t, p) => (winners.includes(ballots[p.id]?.[r - first]) ? add(t, p.id) : t), x));
+  };
+  const crown = (winners: string[], counts: Tally) => {
+    give(round, award.t, winners, counts);
     const one = winners.length === 1 ? winners[0] : null;
     setStreak((s) => (one ? { id: one, n: s?.id === one ? s.n + 1 : 1 } : null));
     setPaid(false);
@@ -324,24 +330,48 @@ function SuperGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     setPhase({ k: "win", winners, counts });
   };
 
-  /** 悄悄投: how the votes fell for the award on now. */
-  const tally = () => {
+  /** 悄悄投: how the votes fell for an award (the one on now). */
+  const tally = (r = round) => {
     const counts: Tally = {};
     for (const p of players) {
-      const to = ballots[p.id]?.[round - first];
+      const to = ballots[p.id]?.[r - first];
       if (to) counts[to] = (counts[to] ?? 0) + 1;
     }
     const top = Math.max(0, ...Object.values(counts));
     return { counts, winners: Object.keys(counts).filter((id) => counts[id] === top) };
   };
 
-  const finish = () => {
+  /** The curtain goes across and opens on the photograph; behind it, whatever is still to be settled. */
+  const finish = (settle?: () => void) => {
     // (over the closing curtain: the flash goes as they finish)
     mc.say(["photo"]);
-    clean();
     behind(() => {
+      clean();
+      settle?.();
       setPhase({ k: "ceremony" });
       sfx.win();
+    });
+  };
+  /** awards that are somebody's, the one on the stage now with them */
+  const given = phase.k === "win" || phase.k === "ceremony" || "named" in phase ? round : round - 1;
+  /** 悄悄投: envelopes still to be opened, with everybody's vote in them */
+  const sealed = mode === "secret" && (phase.k === "doors" || phase.k === "open" || phase.k === "win") ? total - given : 0;
+  /** the night can end here: something for the photograph, and an award left that it would come before */
+  const canWrap = phase.k !== "setup" && phase.k !== "ceremony" && given < total && given + sealed > 0;
+  /** 收场: the photograph now. A title nobody has won yet goes; the envelopes everybody has voted on are opened for it. */
+  const wrap = () => {
+    // (a second tap on a sheet that is on its way out: the curtain is closing already)
+    if (covering) return;
+    setRetune(false);
+    read.current = 0;
+    finish(() => {
+      for (let r = given + 1; r <= given + sealed; r++) {
+        const t = tally(r);
+        give(r, slate[r - first].t, t.winners, t.counts);
+      }
+      if (sealed) setStreak(null);
+      setRound(given + sealed);
+      setTotal(given + sealed);
     });
   };
   const next = () => {
@@ -363,11 +393,13 @@ function SuperGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     restage(round + 1, round + n, to.mode);
   };
 
-  /** The winners' sip (or whatever this table does), then on. */
+  /** The winners' sip (or whatever this table does), then on: to the next award, or (收场, on the stamp itself) to the photograph. */
+  const early = useRef(false);
   const pay = (winners: string[]) => {
     hush();
     setPaid(true);
-    penalty.show({ who: winners.map(name), kind: "sip", note: tr(award.t) }, next);
+    early.current = false;
+    penalty.show({ who: winners.map(name), kind: "sip", note: tr(award.t) }, () => (early.current ? wrap() : next()));
   };
   const toast = () => {
     hush();
@@ -430,12 +462,14 @@ function SuperGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const scene: Scene = phase.k === "setup" ? "wait" : curtained ? "shut" : phase.k === "ballot" || phase.k === "ask" ? "ballot" : phase.k === "open" || phase.k === "peek" ? "open" : phase.k === "win" ? "win" : phase.k === "ceremony" ? "photo" : phase.k === "pick" ? "pick" : phase.k === "dare" ? "hush" : "title";
   const last = useMemo(() => lastTitles({ ids: players.map((p) => p.id), awards, hits, nods, threw, rounds: round }), [players, awards, hits, nods, threw, round]);
 
-  const btn = (label: React.ReactNode, run: () => void, o: { off?: boolean; ghost?: boolean; cls?: string } = {}) => (
-    <button type="button" className={`btn ${o.ghost ? "btn-ghost" : "btn-primary"} btn-lg ${o.cls ?? ""}`} disabled={o.off} aria-disabled={fresh || covering || undefined} onClick={guard(() => !covering && afterTap(run))}>
+  const btn = (label: React.ReactNode, run: () => void, o: { off?: boolean; ghost?: boolean; stamp?: boolean; cls?: string } = {}) => (
+    <button type="button" className={`btn ${o.ghost ? "btn-ghost" : o.stamp ? "btn-moon stamp-done" : "btn-primary"} btn-lg ${o.cls ?? ""}`} disabled={o.off} aria-disabled={fresh || covering || undefined} onClick={guard(() => !covering && afterTap(run))}>
       {label}
       <Tick />
     </button>
   );
+  /** on to the next award, or 收场 beside it while the night can end here */
+  const goOn = (go: React.ReactNode, run: () => void) => (canWrap ? onward({ btn, zh, sure, ask: () => setSure(true), go, next: run, wrap, sealed }) : btn(go, run));
   const holder = "named" in phase && phase.k === "peek-pass" ? star[phase.named] : phase.k === "pass" || phase.k === "whisper-pass" ? stars[phase.i] : null;
   // the sign waits for the curtain it comes down behind
   const wasShut = useRef(true);
@@ -499,7 +533,7 @@ function SuperGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       )
     ) : phase.k === "win" ? (
       paid ? (
-        btn(round >= total ? (zh ? "全场大合照" : "The group photo") : zh ? "下一个奖" : "Next award", next)
+        goOn(round >= total ? (zh ? "全场大合照" : "The group photo") : zh ? "下一个奖" : "Next award", next)
       ) : (
         btn(payLine(and(phase.winners), phase.winners.length, zh, pen.isCustom), () => pay(phase.winners))
       )
@@ -524,7 +558,7 @@ function SuperGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     ) : phase.k === "peek-pass" ? (
       btn(zh ? `我是 ${name(phase.named)}` : `I'm ${name(phase.named)}`, () => setPhase({ k: "peek", i: phase.i, named: phase.named, seen: true }))
     ) : phase.k === "peek" ? (
-      btn(round >= total ? (zh ? "全场大合照" : "The group photo") : phase.seen ? (zh ? "看完了，下一题我来问" : "Done. My turn to ask") : zh ? `下一题，${name(phase.named)} 来问` : `Next: ${name(phase.named)} asks`, () => nextAsk(phase.named))
+      goOn(round >= total ? (zh ? "全场大合照" : "The group photo") : phase.seen ? (zh ? "看完了，下一题我来问" : "Done. My turn to ask") : askLine(name(phase.named), zh), () => nextAsk(phase.named))
     ) : (
       <>
         {btn(
@@ -554,6 +588,33 @@ function SuperGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
         }
       : undefined;
 
+  const wrapping = canWrap ? { zh, given, left: total - given, sealed, go: wrap } : null;
+  /** the winners' stamp is the pause between two awards here (what it goes on to starts by itself): 收场 stands on it */
+  const onStamp =
+    wrapping && phase.k === "win" && penalty.call ? (
+      <div className="aw-after">
+        {onward({
+          btn: (label, run, o) => btn(label, run, { ...o, stamp: true }),
+          zh,
+          sure,
+          ask: () => setSure(true),
+          go: ui("continue"),
+          next: penalty.done,
+          stay: ui("continue"),
+          wrap: () => {
+            early.current = true;
+            penalty.done();
+          },
+          sealed,
+        })}
+      </div>
+    ) : undefined;
+  // (a stamp hands the keyboard its first button: here too that is the one that goes on)
+  const stamped = !!onStamp;
+  useEffect(() => {
+    if (stamped) document.querySelector<HTMLElement>(".aw-after > .stamp-done")?.focus({ preventScroll: true });
+  }, [stamped]);
+
   const hidden = phase.k === "dare" || (phase.k === "peek" && !phase.seen);
   const signed = phase.k === "title" || phase.k === "pick" || phase.k === "ballot" || phase.k === "open" || phase.k === "ask" || phase.k === "dare" || (phase.k === "peek" && !phase.seen);
   const shownTitle = hidden ? HIDDEN : award.t;
@@ -564,7 +625,7 @@ function SuperGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       setup={setup}
       // (behind ⋯ on a phone: from anywhere in the night)
       right={phase.k === "setup" || phase.k === "ceremony" ? undefined : { icon: SlidersHorizontal, label: zh ? "题库和玩法" : "Packs and mode", onClick: () => setRetune(true) }}
-      title={GAME_BY_ID.superlatives.name} rules={<Rules zh={zh} custom={pen.isCustom} />} onBack={onBack} penalty={penalty.call} onPenaltyDone={penalty.done} status={phase.k === "setup" ? undefined : { kind: "round", current: ballot ? first + ballot.n : phase.k === "pass" || phase.k === "doors" ? first : round, total }} actions={actions} figure={drinkers.length ? <Drinkers colors={drinkers.map((s) => s.color)} hats={drinkers.map((s) => s.hat)} mood={pen.isCustom ? "wow" : "drink"} /> : undefined}>
+      title={GAME_BY_ID.superlatives.name} rules={<Rules zh={zh} custom={pen.isCustom} />} onBack={onBack} penalty={penalty.call} onPenaltyDone={penalty.done} drink={onStamp} recap={wrapping ? (keep) => <Parting {...wrapping} go={() => (keep(), wrap())} /> : undefined} status={phase.k === "setup" ? undefined : { kind: "round", current: ballot ? first + ballot.n : phase.k === "pass" || phase.k === "doors" ? first : round, total }} actions={actions} figure={drinkers.length ? <Drinkers colors={drinkers.map((s) => s.color)} hats={drinkers.map((s) => s.hat)} mood={pen.isCustom ? "wow" : "drink"} /> : undefined}>
       <Theatre scene={scene} shut={covering || curtained} inner={body}>
         {phase.k === "setup" && (
           <div className="aw-wait">
@@ -735,6 +796,7 @@ function SuperGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
         onClose={() => setRetune(false)}
       >
         {announcer}
+        {wrapping && <WrapRow {...wrapping} />}
       </Retune>
       {counting && (
         <Count

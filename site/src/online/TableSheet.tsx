@@ -1,5 +1,5 @@
 import { ChevronRight, House, Music, Sparkles, Tv, UserPlus, Volume2, VolumeX } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Sheet } from "../components/Sheet";
 import type { T } from "../i18n";
 import { setSoundEnabled } from "../lib/sound";
@@ -216,7 +216,8 @@ function Penalty({ open }: { open: boolean }) {
  * table to pick the next one (nobody leaves it); going home alone is the quieter choice.
  * Anyone else is asked whether they want to leave the table, and told the host can end the game.
  */
-export function GameExitSheet({ open, onClose, onLeave }: { open: boolean; onClose: () => void; onLeave: () => void }) {
+/** `children`: what the game still has for its host to do first (最佳称号: the group photo nobody has taken yet). */
+export function GameExitSheet({ open, onClose, onLeave, children }: { open: boolean; onClose: () => void; onLeave: () => void; children?: ReactNode }) {
   const { ui, lang } = useStore();
   const { isHost, act } = useRoom();
   const zh = lang === "zh";
@@ -242,6 +243,7 @@ export function GameExitSheet({ open, onClose, onLeave }: { open: boolean; onClo
       <p className="hint" style={{ fontSize: "var(--text-md)", marginBottom: 18 }}>
         {zh ? "这局到这里，大家一起回到桌上挑下一个。没有人会离开。" : "This one ends here, and everyone goes back to the table to pick the next. Nobody leaves."}
       </p>
+      {children}
       <div className="row" style={{ gap: 10 }}>
         <button type="button" className="btn btn-ghost btn-block" onClick={onClose}>
           {zh ? "接着玩" : "Keep playing"}

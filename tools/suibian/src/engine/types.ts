@@ -77,6 +77,24 @@ export interface Limits {
 
 export const NO_LIMITS: Limits = { allergies: {}, custom: [], halal: false, vegetarian: false, budget: 0 };
 
+/** What someone wrote about a place on Google, with what Google's terms want beside it: who, when, and the way to the review itself. */
+export interface Said {
+  by: string;
+  /** Their Google profile, and their picture. */
+  uri?: string;
+  face?: string;
+  stars?: number;
+  /** When (ms since epoch). */
+  at?: number;
+  text: string;
+  /** In the table's language by Google's translation. */
+  translated?: true;
+  /** The review itself, on Google Maps. */
+  url?: string;
+  /** It says how long they queued. */
+  queue?: true;
+}
+
 /** A restaurant as the rules see it, made from Google Places (or demo data) plus our own numbers. */
 export interface Place {
   /** Google place_id (the only Google field we may keep). Demo places start with "demo-". */
@@ -128,6 +146,8 @@ export interface Place {
   photoBy?: { name: string; uri?: string };
   /** A Google review that mentions queueing, with its author (shown with attribution). */
   waitQuote?: { text: string; author: string };
+  /** What people say on Google, in the order Google gives them: only for a card at the top or opened (Kept, places.ts). */
+  said?: Said[];
   /** Google's one-line description of the place (its editorial summary), when it has one. */
   about?: string;
   /** Google's short address, used to tell branches of the same name apart. */

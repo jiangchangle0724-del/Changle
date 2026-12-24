@@ -14,7 +14,8 @@ HEAD_WORK=$PWD/work python3 py/shoot.py out.jpg '[{"cm":30,"at":[0,2,0]},{"cm":3
 
 ## 用什么做的
 
-- `photo/` 四张图：正面、侧面、笑、闭眼。Steve 账号里的 Gemini 画的，一个不存在的人，不照任何真人（不要改成像哪个明星）
+- `photo/` 四张图：正面、侧面、笑、闭眼。Steve 账号里的 Gemini 画的（12 月 22 日半夜换过一次：「我要你做一个性感美丽的中国网红身材长相」），一个不存在的成年女生，不照任何真人（不要改成像哪个明星）。
+  再换一张脸：同样四张、同样的光和背景放进来，`FRESH=1 bash make.sh`，再 `HEAD_WORK=<work> python3 py/keep.py save` 把脸型存好
 - 头的底子：[ICT-FaceKit](https://github.com/ICT-VGL/ICT-FaceKit)，南加大的可变形人头，MIT 许可，随便用
 - 脸上的点：MediaPipe 的 478 个点（Apache 2.0，只在本机跑，不进网站）
 

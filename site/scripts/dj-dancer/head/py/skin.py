@@ -39,7 +39,7 @@ if __name__=='__main__':
     er=lambda m,k: cv2.erode(m.astype(np.uint8),np.ones((k,k),np.uint8))>0
     sf&=on; ss&=on; sf=er(sf,7); ss=er(ss,7)
     # nothing of the backdrop: grey pixels at the outline are not hers
-    grey=lambda c: (np.abs(c[...,0]-c[...,2])<.045)&(c[...,1]>.38)&(c[...,1]<.62)
+    G0=float(np.median(front[10:90,10:90,1])); G0=G0/255 if G0>2 else G0; grey=lambda c: (np.abs(c[...,0]-c[...,2])<.045)&(np.abs(c[...,1]-G0)<.12)
     sf&=~cv2.dilate(grey(cf).astype(np.uint8),np.ones((5,5),np.uint8)).astype(bool)|(ff>.6); ss&=~cv2.dilate(grey(cs).astype(np.uint8),np.ones((5,5),np.uint8)).astype(bool)|(fs>.6)
     wf=np.where(sf,sm(ff,.12,.55),0); ws=np.where(ss,sm(fs,.15,.6),0)
     uv,px,lips=feature_masks()
@@ -47,6 +47,9 @@ if __name__=='__main__':
     er_c=uv[loops.HOLES[0]].mean(0); el_c=uv[loops.HOLES[1]].mean(0); eyeL=max((er_c,el_c),key=lambda p:p[0]); yy,xx=np.mgrid[0:N,0:N]
     e2=((xx-eyeL[0]*N)/(.150*N))**2+((yy-(1-eyeL[1]-.045)*N)/(.115*N))**2; ws=ws*sm(e2,.85,1.25); ws*=1-cv2.GaussianBlur(cv2.dilate(lips.astype(np.uint8),np.ones((61,61),np.uint8)).astype(np.float32),(0,0),12)
     ws*=sm(xx/N,.50,.60)        # (her other half isn't in it)
+    # (the middle of her face is the front photo's alone: the side photo's own nostril and mouth corner, a few
+    # millimetres off, would be drawn a second time beside them)
+    ws*=np.maximum(sm(np.abs(X[...,0]),4.4,5.9),sm(-X[...,1],7.4,8.8))
     # both sides from the one photo, mirrored
     S=np.where((xx<N/2)[...,None],cs[:,::-1],cs); wS=np.where(xx<N/2,ws[:,::-1],ws)
     # its colour to the front's, smoothly, where both see the same skin

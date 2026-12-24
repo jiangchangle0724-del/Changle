@@ -131,8 +131,11 @@ const TABLE: Table = { code: "abcd2345", key: "w".repeat(43), name: "周五火�
   eq(takeTable(NOW + 900), null, "once: a page opened after that finds none");
   handTable(TABLE, NOW);
   eq([takeTable(NOW + 5 * 60_000), takeTable(NOW)], [null, null], "left lying for five minutes it is nobody's any more");
-  handTable({ ...TABLE, instead: true }, NOW);
-  eq(takeTable(NOW)?.instead, true, "that it takes the place of a lost one goes along");
+  handTable({ ...TABLE, instead: true, lang: "en" }, NOW);
+  const more = takeTable(NOW);
+  eq([more?.instead, more?.lang], [true, "en"], "that it takes the place of a lost one goes along, and the language it was being read in");
+  handTable({ ...TABLE, lang: "fr" as "en" }, NOW);
+  eq(takeTable(NOW), { ...TABLE, people: [PEOPLE[1], PEOPLE[0], PEOPLE[2]] }, "a language 两清 doesn't have is left out");
   for (const [why, bad] of Object.entries({
     "no gathering": { ...TABLE, code: "../../x" },
     "no key": { ...TABLE, key: "short" },
@@ -167,9 +170,13 @@ const TABLE: Table = { code: "abcd2345", key: "w".repeat(43), name: "周五火�
 
 // ---------- 3. a seat ----------
 {
-  handSeat({ ledger: "led-1", me: "p2", view: "settle" }, NOW);
-  eq(takeSeat("led-1", NOW), { ledger: "led-1", me: "p2", view: "settle" }, "a seat in a ledger, and which of its views first");
+  handSeat({ ledger: "led-1", me: "p2", view: "settle", lang: "zh" }, NOW);
+  eq(takeSeat("led-1", NOW), { ledger: "led-1", me: "p2", view: "settle", lang: "zh" }, "a seat in a ledger, which of its views first, and in what language");
   eq(takeSeat("led-1", NOW), null, "taken once");
+  handSeat({ ledger: "led-1", me: "p2", view: "add", day: "2026-12-25" }, NOW);
+  eq(takeSeat("led-1", NOW), { ledger: "led-1", me: "p2", view: "add", day: "2026-12-25" }, "for one more expense, of that day");
+  handSeat({ ledger: "led-1", me: "p2", view: "delete", day: "yesterday" } as never, NOW);
+  eq(takeSeat("led-1", NOW), { ledger: "led-1", me: "p2" }, "a view there isn't, a day that is none: the seat alone");
   handSeat({ ledger: "led-1", me: "p2" }, NOW);
   eq([takeSeat("led-2", NOW), takeSeat("led-1", NOW)], [null, null], "another ledger opened first: it isn't for that one, and is gone");
   handSeat({ ledger: "led-1", me: "<b>", view: "settle" }, NOW);

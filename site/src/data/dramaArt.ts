@@ -5,7 +5,9 @@
  * with its file. A name that isn't here isn't asked for: the backdrop falls back to the scene's
  * kind, or the empty stage, without a failed download.
  *
- * - `classic`: the film set, for a famous scene
+ * - `classic`: the film set, for a famous scene without a set of its own
+ * - `classic-<id>`: a famous scene's own set: the kind of place it happens in, and nobody in it (drawn by
+ *   豆包 on 2026-12-22, looked at one by one; docs/briefs/drama.md)
  * - `group-cn`, `group-ca`, `group-sa`, `group-ph`, `group-kr`, `group-jp`, `group-ir`, `group-eu`:
  *   a scene set in that community's everyday life
  * - `scene-<id>`: one built-in scene's own set (cards C2 to C7), shown before its community's or kind's
@@ -175,4 +177,52 @@ export const DRAWN_ART: ReadonlySet<string> = new Set<string>([
   "scene-solo-bachelorette-speech",
   "scene-solo-splitting-the-assets",
   "scene-solo-ceo-surprise-wedding",
+  "classic-en-back-to-the-future-gigawatts",
+  "classic-en-bridget-jones-fight",
+  "classic-en-crazy-stupid-love-photoshopped",
+  "classic-en-empire-your-father",
+  "classic-en-et-phone-home",
+  "classic-en-fatal-attraction-ignored",
+  "classic-en-few-good-men-truth",
+  "classic-en-forrest-gump-run",
+  "classic-en-friends-on-a-break",
+  "classic-en-friends-pivot",
+  "classic-en-graduate-mrs-robinson",
+  "classic-en-harry-potter-wizard",
+  "classic-en-home-alone-disappear",
+  "classic-en-jerry-maguire-money",
+  "classic-en-lion-king-pride-rock",
+  "classic-en-love-actually-cards",
+  "classic-en-mamma-mia-three-dads",
+  "classic-en-mean-girls-pink",
+  "classic-en-notebook-rain",
+  "classic-en-pretty-woman-big-mistake",
+  "classic-en-princess-bride-inigo",
+  "classic-en-schitts-creek-cheese",
+  "classic-en-sex-and-the-city-jilted",
+  "classic-en-the-proposal-ask-nicely",
+  "classic-en-titanic-flying",
+  "classic-zh-dahua-ten-thousand-years",
+  "classic-zh-drawing-sword-cannon",
+  "classic-zh-empresses-plum-garden",
+  "classic-zh-first-half-divorce",
+  "classic-zh-flirting-scholar-couplets",
+  "classic-zh-gala-selling-crutches",
+  "classic-zh-gala-white-cloud-black-earth",
+  "classic-zh-goodbye-mr-loser-wedding",
+  "classic-zh-home-temptation-wardrobe",
+  "classic-zh-infernal-affairs-rooftop",
+  "classic-zh-journey-west-queen",
+  "classic-zh-king-of-comedy-seaside",
+  "classic-zh-let-the-bullets-fly",
+  "classic-zh-love-not-blind-mall",
+  "classic-zh-lurk-fake-couple",
+  "classic-zh-mood-for-love-rehearsal",
+  "classic-zh-nothing-but-thirty-showdown",
+  "classic-zh-romance-in-the-rain-quarrel",
+  "classic-zh-romance-rain-open-the-door",
+  "classic-zh-wandering-earth-safety-first",
+  "classic-zh-white-snake-umbrella",
+  "classic-zh-wulin-landlady-regrets",
+  "classic-zh-zhenhuan-blood-test",
 ]);

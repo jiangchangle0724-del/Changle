@@ -32,12 +32,15 @@ export interface HudState {
   /** 电视局的手柄：我是谁、什么颜色；哪一队、第几个到、出局了（bad 是红的）。 */
   who?: { name: string; color: string };
   tag?: { text: string; bad: boolean };
+  /** 掉到下面几层、又没摔死（fallen）：底下冒一个键，点一下回检查点；start：还没过检查点，回起点。 */
+  back?: { start: boolean } | undefined;
 }
 
 export interface Hud {
   readonly el: HTMLElement;
   readonly pause: HTMLButtonElement;
   readonly emote: HTMLButtonElement;
+  readonly back: HTMLButtonElement;
   set(s: HudState): void;
 }
 
@@ -58,7 +61,11 @@ export function mountHud(parent: HTMLElement, opts: { tv?: boolean; emote?: bool
   const who = h('span', { class: 'pill who', hidden: true }, h('i', { class: 'dot' }), h('b'));
   const tag = h('span', { class: 'pill tag', hidden: true });
   const crowd = h('span', { class: 'pill', id: 'crowdChip', hidden: true }, icon('eye'), h('b', { id: 'crowdN', text: '0' }));
-  const el = h('div', { class: opts.tv ? 'hud3 tv' : 'hud3', hidden: true }, h('div', { class: 'l' }, pause, who, time, falls, alive), h('div', { class: 'c' }, trail, score, tag), h('div', { class: 'r' }, crowd, code, emote));
+  const where = h('b');
+  const why = h('small');
+  const back = h('button', { class: 'key small fell', id: 'fellBtn', hidden: true }, icon('flag'), h('span', {}, where, why));
+  let toStart = false;
+  const el = h('div', { class: opts.tv ? 'hud3 tv' : 'hud3', hidden: true }, h('div', { class: 'l' }, pause, who, time, falls, alive), h('div', { class: 'c' }, trail, score, tag), h('div', { class: 'r' }, crowd, code, emote), back);
   parent.append(el);
   const words = (): void => {
     pause.setAttribute('aria-label', tr('暂停', 'Pause'));
@@ -67,6 +74,8 @@ export function mountHud(parent: HTMLElement, opts: { tv?: boolean; emote?: bool
     falls.title = tr('一共摔了几次', 'Falls');
     alive.title = tr('还挂着的', 'Still hanging');
     env.title = tr('红包', 'Red envelopes');
+    where.textContent = toStart ? tr('回起点', 'Back to the start') : tr('回检查点', 'Back to checkpoint');
+    why.textContent = tr('掉下来了？算摔一次', 'Fell down? Counts as a fall');
   };
   words();
   onLang(words);
@@ -84,8 +93,14 @@ export function mountHud(parent: HTMLElement, opts: { tv?: boolean; emote?: bool
     el,
     pause,
     emote,
+    back,
     set(s) {
       vis(el, s.show);
+      vis(back, !!s.back);
+      if (s.back && s.back.start !== toStart) {
+        toStart = s.back.start;
+        words();
+      }
       if (!s.show) return;
       vis(time, s.time !== undefined || !!s.env);
       vis(clock, s.time !== undefined);
@@ -205,6 +220,19 @@ export function alongOf(level: Level, at: Pt, checkpoint: number): number {
     }
   }
   return out;
+}
+
+/**
+ * 掉到下面几层、又没摔死：要从头爬上来，不如回检查点，问他一句（12-22）。看比前后两盏灯都低多少，又几秒没往前走（Stage.stalled）。
+ * 有的关路本来就往下绕（回放里最多低六百多），所以低得不多的要等久一点：照着回放走的人看不见这句话，等队友的也看不见。
+ */
+export function fallen(level: Level, at: Pt, checkpoint: number, stalled: number): boolean {
+  const pts = route(level);
+  const a = pts[checkpoint + 1];
+  const b = pts[checkpoint + 2];
+  if (!a || !b || level.arena || level.scroll || !(stalled > 0)) return false;
+  const deep = at.y - Math.max(a.y, b.y);
+  return deep > 700 || (deep > 420 && stalled > 20);
 }
 
 let knotsFor: Level | null = null;

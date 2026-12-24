@@ -4,7 +4,7 @@ import sys; sys.path.insert(0,__file__.rsplit('/',1)[0])
 from kit import *; import pickle
 E=pickle.load(open(R/'eyes.pkl','rb'))
 def s(a,lo,hi): x=np.clip((a-lo)/(hi-lo),0,1); return x*x*(3-2*x)
-EYE,SLIM,CHIN,NOSE,EARS=1.19,.135,.10,.29,.42
+EYE,SLIM,CHIN,NOSE,EARS=1.16,.12,.17,.16,.42
 def shape(p):
     """a place on her to where it goes"""
     q=np.array(p,float).copy()

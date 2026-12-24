@@ -2,6 +2,7 @@
 her skin is under it (that is left out of the file: nothing under clothes exists)."""
 from tube import *
 from pack import Pack
+from throat import shade
 from scipy.interpolate import PchipInterpolator, CubicSpline
 from scipy.ndimage import gaussian_filter1d
 BONES=['Hips','Spine','Spine1','Spine2','Neck','Head']+[s+b for s in ('Left','Right') for b in ('Shoulder','Arm','ForeArm','Hand','UpLeg','Leg','Foot','ToeBase')]+FING
@@ -41,6 +42,8 @@ class Wear:
         return Q
     def sheet(s,name,P,mat,uv,rim=(True,True),thick=.0028,wrap=True,blur=(2.,2.),faces=None,only=None,**a):
         """a sheet of cloth with a turned-in edge at its top and its bottom; its last column is its first again when it goes all the way round"""
+        # (its first column and its last are one line of cloth: evened out apart, a slit opened down it)
+        if wrap: P=P.copy(); P[:,0]=P[:,-1]=(P[:,0]+P[:,-1])/2
         t=grid(P,False); n=normals(P.reshape(-1,3),t).reshape(P.shape)
         if wrap: m=(n[:,0]+n[:,-1]); m/=np.linalg.norm(m,axis=1,keepdims=True); n[:,0]=n[:,-1]=m
         rows,nr,uu=[P],[n],[uv]
@@ -64,19 +67,23 @@ class Wear:
         aa=np.radians(np.linspace(-5,262,268)); aw=np.where(A_<np.radians(-95),A_+2*np.pi,A_); rr=[]
         for k,a in enumerate(aa):
             x=x0+(x1-x0)*np.clip((np.degrees(a)-20)/140,0,1); m=(np.abs(P[:,0]-x)<.006)&(np.abs(aw-a)<.05); rr.append(np.percentile(R_[m],85) if m.sum()>6 else np.nan)
-        rr=np.array(rr); g=np.isfinite(rr); rr=np.interp(aa,aa[g],rr[g]); rr=np.minimum(gaussian_filter1d(rr,9),gaussian_filter1d(rr,4)+.001); yy=c[0]+rr*np.sin(aa); zz=c[1]+rr*np.cos(aa); top=int(np.argmax(yy)); i0=np.interp(y0,yy[:top],np.arange(top)); i1=top+np.interp(-y1,-yy[top:],np.arange(len(aa)-top)); q=np.linspace(i0,i1,n); a=np.interp(q,np.arange(len(aa)),aa); r=np.interp(q,np.arange(len(aa)),rr)+off; x=x0+(x1-x0)*np.clip((np.degrees(a)-20)/140,0,1); L=np.column_stack([side*x,c[0]+r*np.sin(a),c[1]+r*np.cos(a)]); L=s.clear(L[None],off,passes=2)[0]; L=np.stack([gaussian_filter1d(L[:,k],2.2,mode='nearest') for k in range(3)],1); L=s.clear(L[None],off,passes=1)[0]; F=np.column_stack([0*a+side*.12,np.sin(a),np.cos(a)]); return L,F/np.linalg.norm(F,axis=1,keepdims=True)
+        rr=np.array(rr); g=np.isfinite(rr); rr=np.interp(aa,aa[g],rr[g]); rr=np.minimum(gaussian_filter1d(rr,9),gaussian_filter1d(rr,4)+.001); yy=c[0]+rr*np.sin(aa); zz=c[1]+rr*np.cos(aa); top=int(np.argmax(yy)); i0=np.interp(y0,yy[:top],np.arange(top)); i1=top+np.interp(-y1,-yy[top:],np.arange(len(aa)-top)); q=np.linspace(i0,i1,n); a=np.interp(q,np.arange(len(aa)),aa); r=np.interp(q,np.arange(len(aa)),rr)+off; x=x0+(x1-x0)*np.clip((np.degrees(a)-20)/140,0,1); L=np.column_stack([side*x,c[0]+r*np.sin(a),c[1]+r*np.cos(a)]); L=s.clear(L[None],off,passes=2)[0]; L=np.stack([gaussian_filter1d(L[:,k],3.6,mode='nearest') for k in range(3)],1); L=s.clear(L[None],off*.6,passes=1)[0]; L=np.stack([gaussian_filter1d(L[:,k],1.4,mode='nearest') for k in range(3)],1); F=np.column_stack([0*a+side*.12,np.sin(a),np.cos(a)]); return L,F/np.linalg.norm(F,axis=1,keepdims=True)
     def under(s,P,edge=.006,rows=(True,True),deep=.001):
         """her skin well under a sheet of cloth P[rows,round]: not further in from its edges than `edge` is kept"""
         h=s.h; q=P.reshape(-1,3); t=grid(P,False); d=np.zeros(P.shape[:2]); L=np.linalg.norm(np.diff(P,axis=0),axis=2); a=np.concatenate([np.zeros((1,P.shape[1])),np.cumsum(L,0)]); b=a[-1:]-a; e=np.minimum(a if rows[0] else 9,b if rows[1] else 9); i=np.where(h.on)[0]; c,_,ti,bc=closest(h.v[i],q,t,k=8); far=np.linalg.norm(h.v[i]-c,axis=1); ed=(e.ravel()[t[ti]]*bc).sum(1)
         n=normals(q,t); nn=(n[t[ti]]*bc[...,None]).sum(1); ins=((c-h.v[i])*nn).sum(1)>-deep; ok=(far<.07)&(ed>edge)&ins&((h.n[i]*nn).sum(1)>-.2); s.hide[i[ok]]=True
     # ---- her skin where it shows
     def skin(s,keep_above=None):
-        h=s.h; lv=(h.v[:,1]-HO[1])/HS; t=h.t; neck=(np.abs(h.v[t][:,:,0])<.10).all(1); ok=h.on[t].all(1)&~((lv[t]>-11.4).all(1)&neck)&~(h.w('Head')[t]>.5).any(1)&~s.hide[t].all(1); T=t[ok]; s.check(T); u,i=np.unique(T,return_inverse=True); w=s.split(h.v[u],h.A[u][:,s.B])
+        h=s.h; lv=(h.v[:,1]-HO[1])/HS; t=h.t; neck=s.necked(lv); ok=h.on[t].all(1)&~neck[t].any(1)&~(h.w('Head')[t]>.5).any(1)&~s.hide[t].all(1); T=t[ok]; s.check(T); u,i=np.unique(T,return_inverse=True); w=s.split(h.v[u],h.A[u][:,s.B])
         # at a garment's edge her skin goes as the cloth does, so neither comes through the other
         low=np.zeros(len(u))
         for name,(p,t,cw) in s.solid.items():
             if name in ('dress','top','jacket','collar','shorts','bootL','bootR'): c,_,ti,b=closest(h.v[u],p,t,k=10); d=np.linalg.norm(h.v[u]-c,axis=1); k=(1-ss(d,.006,.040))[:,None]; w=w*(1-k)+(cw[t[ti]]*b[...,None]).sum(1)*k; low=np.maximum(low,1-ss(d,.010,.030))
-        ao=np.load(W/'web/body_ao.npy') if (W/'web/body_ao.npy').exists() else np.ones(len(h.v)); si,sw=s.top4(w); s.P.part('body',h.v[u],h.n[u],i.reshape(-1,3),'skin',col=s.tint(u),si=si,sw=sw,ho=ao[u],low=low); s.body=(u,i.reshape(-1,3)); return u
+        ao=(np.load(W/'web/body_ao.npy') if (W/'web/body_ao.npy').exists() else np.ones(len(h.v)))*shade(h.sunk); si,sw=s.top4(w); s.P.part('body',h.v[u],h.n[u],i.reshape(-1,3),'skin',col=s.tint(u),si=si,sw=sw,ho=ao[u],low=low); s.body=(u,i.reshape(-1,3)); return u
+    def necked(s,lv):
+        """the part of her own neck that her head's neck stands in for: whatever is nearest to a place on that not yet lying on her"""
+        from head import head
+        h=s.h; H=head(h); P=np.concatenate([H['face']['p'],H['back']['p']]); Y=np.concatenate([H['face']['y'],H['back']['y']]); T=np.concatenate([H['face']['t'],H['back']['t']+len(H['face']['p'])]); T=T[(Y[T]>6.).all(1)]; out=lv>-8.; i=np.where((lv>-15.)&(lv<=-8.)&(np.abs(h.v[:,0])<.16)&h.on)[0]; _,_,ti,b=closest(h.v[i],P,T,k=24); out[i]=(Y[T[ti]]*b).sum(1)<11.1; return out
     def check(s,T):
         """nothing of her that clothes always cover may be in a file: the outfit isn't written"""
         h=s.h; c=h.v[T].mean(1); br=h.on&(h.w('Spine2','Spine1')>.5); bad=np.zeros(len(T),bool); s.meta['cover']=[]
@@ -116,7 +123,7 @@ class Wear:
     def shell(s,name,phi,off,mat,smooth=8,uv=None,bump=None,rim=.004,only=None,hide=True,edge=.012,soft=None,over=None):
         """a fitted piece `off` metres off her, wherever `phi` (a number for every place on her) is above 0"""
         from fit import lap
-        h=s.h; on=phi>-.05; v=h.v.copy(); L=lap(len(v),h.q)
+        h=s.h; on=phi>-.05; v=h.v0.copy(); L=lap(len(v),h.q)     # (cloth goes straight over the hollows round her collarbones)
         for _ in range(smooth): v=v+(L@v-v)*.5*h.on[:,None]
         if soft is not None:
             for _ in range(60): v=v+(L@v-v)*.6*soft[:,None]

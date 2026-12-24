@@ -1,6 +1,6 @@
-// The songs' own dances' moves (the library's 20 are games/dance's): what each is called, what it
-// moves, at what tempo it's shown on /party/moves. The coach dances them (client/coach/songmoves.ts)
-// and words.ts says how to do each. Drawn by the coach, not from asset files: no icon or clip.
+// The songs' own dances' moves (the library's are games/dance's): what each is called, what it moves, at
+// what tempo it's shown on /party/moves. The coach dances them (client/coach) and words.ts and steps.ts
+// say how to do each. Drawn by the coach, not from asset files: no icon or clip.
 import type { Move } from "./catalog";
 
 const m = (id: string, name_zh: string, name_en: string, body: Move["body"], native_bpm: number, seated_ok = body === "arms"): Move => ({
@@ -130,6 +130,34 @@ export const SONG_MOVES: readonly Move[] = [
   m("gj-voice", "侧耳听", "Let me hear", "arms+steps", 131),
   m("gj-dance", "举手抬膝", "Arms up, knees up", "full", 131),
   m("gj-bloom", "花开", "Bloom", "arms+steps", 131),
+  // Real steps only some of the songs dance (the library has the rest)
+  m("march-clap", "踏步拍手", "March and clap", "arms+steps", 112),
+  m("hip-bump", "顶胯", "Hip bumps", "full", 120),
+  m("skater", "滑冰步", "Skaters", "full", 103),
+  m("walk-kick", "走三步踢一脚", "Walk, walk, walk, kick", "arms+steps", 115),
+  m("shopping-cart", "推购物车", "Shopping cart", "arms+steps", 113),
+  // Dynamite
+  m("dyn-fire", "点燃：开胸大弓步", "Light it up", "full", 114),
+  m("dyn-head", "抱头摇、踢一脚", "Hands behind the head, and kick", "full", 114),
+  // Gentleman
+  m("gm-arrogant", "傲慢舞", "The arrogant dance", "full", 120),
+  m("gm-snap", "举手打响指", "Hands up, snap", "full", 120),
+  m("gm-turn", "转身秀背影", "Show them your back", "full", 120),
+  // Levitating
+  m("lev-moon", "月光：指你、指天", "Moonlight", "arms+steps", 103),
+  m("lev-need", "撩头发转一圈", "Hand in your hair, and turn", "full", 103),
+  m("lev-float", "漂浮", "Levitate", "arms+steps", 103),
+  m("lev-fly", "展翅飞走", "Fly away", "arms+steps", 103),
+  // Waka Waka
+  m("waka-eh", "合掌踏步、抛手", "Waka waka, eh eh", "full", 127),
+  m("waka-hips", "侧身甩胯", "Side-on hips", "full", 127),
+  m("waka-stomp", "低身跺步", "Low stomp", "full", 127),
+  // Uptown Funk
+  m("uf-snap", "点步响指", "Step, tap and snap", "arms+steps", 115),
+  m("uf-hot", "太烫了", "Too hot", "full", 115),
+  m("uf-watch", "看好了", "Just watch", "full", 115),
+  // CAN'T STOP THE FEELING!
+  m("cs-tube", "充气人", "The wind man", "full", 113),
   // The New Year songs (恭喜发财, 好运来, 拜新年, 欢乐中国年, Celebration): every one can be danced sitting down
   m("ny-gongxi", "拱手拜年", "New Year salute", "arms+steps", 132, true),
   m("ny-thumbs", "点个赞", "Thumbs up", "arms+steps", 132, true),
@@ -148,4 +176,25 @@ export const SONG_MOVES: readonly Move[] = [
   m("ny-knock", "敲敲门", "Knock knock", "arms", 106),
   m("ny-dumpling", "吃饺子", "Eat a dumpling", "arms", 106),
   m("ny-toast", "举杯", "Raise a glass", "arms", 106),
+];
+
+/** More real steps, in no dance yet: to learn one by one on /party/moves. */
+export const MORE_MOVES: readonly Move[] = [
+  m("k-step", "K字步", "K step", "arms+steps", 116),
+  m("rocking-chair", "摇椅步", "Rocking chair", "arms+steps", 112),
+  m("cha-basic", "恰恰基本步", "Cha-cha basic", "arms+steps", 112),
+  m("salsa-side", "萨尔萨侧步", "Salsa side step", "arms+steps", 100),
+  m("kick-ball-change", "踢换步", "Kick, ball, change", "arms+steps", 110),
+  m("body-roll", "身体波浪", "Body roll", "full", 90),
+  m("sprinkler", "洒水器", "The sprinkler", "full", 116),
+  m("lawnmower", "割草机", "The lawnmower", "full", 112),
+];
+
+/** The real steps as /party/moves puts them up: what to learn first, then by where they come from. Every one of them once. */
+export const STEP_SHELVES: readonly { zh: string; en: string; moves: readonly string[] }[] = [
+  { zh: "先学这几步", en: "Start here", moves: ["march", "side-step-touch", "heel-tap", "side-close", "step-knee-lift", "leg-curl", "v-step", "grapevine"] },
+  { zh: "广场舞", en: "From the square", moves: ["wipe", "walk-swing", "cross-step", "yangge-twist", "handkerchief-flower", "cha-side", "jianzi", "eight-step-sway", "kemusan-hand-twirl"] },
+  { zh: "派对经典", en: "Party classics", moves: ["disco-fever", "raise-roof", "twist", "swim", "charleston", "cabbage-patch", "arm-roll", "hip-bump", "shopping-cart", "sprinkler", "lawnmower", "body-roll", "running-man", "floss"] },
+  { zh: "再上一层", en: "The next level", moves: ["march-clap", "k-step", "jazz-box", "rocking-chair", "skater", "walk-kick", "cha-basic", "salsa-side", "kick-ball-change", "grapevine-turn", "t-step"] },
+  { zh: "坐着也能跳", en: "In your chair", moves: ["hand-jive-1", "hand-jive-2", "disco-roll", "side-wave", "shoulder-roll", "open-arms"] },
 ];
