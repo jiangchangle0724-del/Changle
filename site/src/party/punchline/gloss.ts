@@ -24,10 +24,10 @@ const AT_ONCE = 6;
 /** Every phone may ask for them. (A preview on this computer has to point at a test server before it may spend anything, as the site's other AI.) */
 export const mayGloss = (): boolean => !(["localhost", "127.0.0.1", "[::1]"].includes(location.hostname) && new URL(API).hostname === "rooms.changle.ca");
 
-/** The prompt an answer is to, in the answer's own language, without the names of whoever is here. */
-function promptOf({ text, ask }: Line, names: readonly string[]): string {
-  const zh = otherTongue(text) === "en";
-  return names.reduce((s, n) => (n ? s.split(n).join(zh ? "某人" : "somebody") : s), zh ? ask.zh : ask.en).slice(0, 200);
+/** The prompt an answer is to, in the answer's own language and in the other, without the names of whoever is here. */
+function promptOf({ text, ask }: Line, names: readonly string[]): { ask: string; asked: string } {
+  const without = (lang: "zh" | "en") => names.reduce((s, n) => (n ? s.split(n).join(lang === "zh" ? "某人" : "somebody") : s), ask[lang]).slice(0, 200);
+  return otherTongue(text) === "en" ? { ask: without("zh"), asked: without("en") } : { ask: without("en"), asked: without("zh") };
 }
 
 /** Each line in the other language ("" when it has none, null when that one didn't come), or null when they couldn't be had. */
@@ -35,7 +35,7 @@ async function translate(lines: Line[], names: readonly string[]): Promise<(stri
   const ctl = new AbortController();
   const late = window.setTimeout(() => ctl.abort(), WAIT_MS);
   try {
-    const r = await api<{ lines: (string | null)[] } | { off: string }>("/ai/gloss", { body: { lines: lines.map((l) => ({ text: l.text, ask: promptOf(l, names) })) }, signal: ctl.signal });
+    const r = await api<{ lines: (string | null)[] } | { off: string }>("/ai/gloss", { body: { lines: lines.map((l) => ({ text: l.text, ...promptOf(l, names) })) }, signal: ctl.signal });
     return "lines" in r && r.lines.length === lines.length ? r.lines : null;
   } catch {
     return null; // no connection, or too slow: the show goes on without
