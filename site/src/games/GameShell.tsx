@@ -5,7 +5,7 @@ import type { T } from "../i18n";
 import { useStore } from "../store";
 import { LangTab } from "../components/TopBar";
 import { Sheet } from "../components/Sheet";
-import { PenaltyStamp, type PenaltyCall } from "../components/PenaltyStamp";
+import { PenaltyStamp, type Company, type PenaltyCall } from "../components/PenaltyStamp";
 import { gameFrom, useBackCloses, useBackGuard } from "../router";
 import { refreshAudio } from "../lib/audio/core";
 import { personColor } from "../lib/people";
@@ -81,6 +81,8 @@ export type GameShellProps = {
   bleed?: boolean;
   /** the game's own picture on the stamp, in place of the glass (whoever it landed on, drinking) */
   figure?: ReactNode;
+  /** and who can be asked over while they drink (流氓十三张's 小姐) */
+  company?: Company;
   /** the stamp's names in fewer words ("everyone but Mia", `allBut`); the tally still counts `penalty.who` */
   names?: ReactNode;
   /** the game shows the penalty itself, on the whole screen behind the stamp's words (七八九) */
@@ -118,6 +120,7 @@ export function GameShell({
   sofar,
   bleed,
   figure,
+  company,
   names: stampNames,
   scene = false,
   drink,
@@ -292,7 +295,7 @@ export function GameShell({
         <div className="rules-text">{rules}</div>
       </Sheet>
       <GameTally open={tallyOpen} game={game ?? undefined} dots={dots} acts={acts} gel={gel ?? run?.gel} recap={typeof recap === "function" ? recap(() => setTallyOpen(false)) : recap} sofar={sofar} onKeep={() => setTallyOpen(false)} onAgain={again} onNext={next} onLeave={() => leave()} />
-      <PenaltyStamp call={penalty} onDone={onPenaltyDone} figure={figure} names={stampNames} scene={scene} actions={drink} />
+      <PenaltyStamp call={penalty} onDone={onPenaltyDone} figure={figure} company={company} names={stampNames} scene={scene} actions={drink} />
       <ScreenHints lang={lang} onMore={() => setBigger(true)} />
       {bigger !== undefined && (
         <LateSheet open={bigger} onClose={() => setBigger(false)}>

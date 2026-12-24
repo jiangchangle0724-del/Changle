@@ -43,7 +43,7 @@ const t = (zh: string, en: string): T => ({ zh, en });
 
 /** How each card plays when everyone has their own phone, by the rule's id (the classic ones, and the troublemaker's cousins). */
 const ONLINE_HOW: Record<string, T> = {
-  buddy: t("以后谁被罚，他的手机上会多一个喊陪酒的按钮，一按你就得陪他喝。", "From now on, anyone who gets a penalty can call you from their phone, and you drink with them."),
+  buddy: t("以后谁被罚，他的手机上会多一个喊陪酒的按钮，一按你就得陪他喝。有人喝的时候，谁都能点“小姐”请她过来。", "From now on, anyone who gets a penalty can call you from their phone, and you drink with them. While somebody drinks, anyone can have the hostess over."),
   gardens: t("选一个园。从下一位开始，灯到谁谁说一样，说完在自己手机上按一下。", "Pick a garden. Starting with the next player, whoever the light is on names one, then taps their phone."),
   grab: t("数字一亮，所有人抢着按。两个人同时按到同一个数，两个都喝；最后没抢到的也喝。", "When the number lights up, everyone races to tap it. Two on the same number both drink; whoever is left drinks too."),
   camera: t("照相机牌在你手机上，什么时候点你挑，只能点一次。点了对准大家，镜头一开都定住。咔嚓一下，谁动了，你手机上的照片会用红笔圈出来。", "The camera card is on your phone, good for one shot, whenever you like. Tap it and point it at everyone: they hold still, click, and whoever moved is ringed in red on your photo."),
@@ -60,7 +60,7 @@ const JUDGE_HOW = t("玩完了，抽牌的人在桌上点出输的人；没人�
 
 /** The same, when the host has set the table's own penalty instead of drinking. */
 const ONLINE_HOW_CUSTOM: Record<string, T> = {
-  buddy: t("以后谁被罚，他的手机上会多一个喊陪罚的按钮，一按你就得陪他一起受罚。", "From now on, anyone who gets a penalty can call you from their phone, and you take it with them."),
+  buddy: t("以后谁被罚，他的手机上会多一个喊陪罚的按钮，一按你就得陪他一起受罚。有人受罚的时候，谁都能点“小姐”请她过来。", "From now on, anyone who gets a penalty can call you from their phone, and you take it with them. While somebody pays, anyone can have the hostess over."),
   grab: t("数字一亮，所有人抢着按。两个人同时按到同一个数，两个都受罚；最后没抢到的也受罚。", "When the number lights up, everyone races to tap it. Two on the same number both take the penalty, and so does whoever is left."),
   nose: t("摸鼻子牌在你手机上，只能点一次。你一点，所有人都要在手机上摸鼻子，最慢的受罚。", "The nose card is on your phone, good for one tap. Tap it and everyone must touch theirs; the slowest takes the penalty."),
   wc: t("WC 票在你手机上。别人要去厕所，点一下那张票，受完罚再去。", "The pass is on your phone. Anyone else who needs the bathroom taps it on theirs and takes the penalty first."),
@@ -99,6 +99,8 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
   const openedOn = useRef(tb.cardKey);
   useEffect(() => {
     if (!up || !rule || tb.cardKey === openedOn.current) return;
+    // (小姐's hello is the host's screen's to say: rogueOnline.ts)
+    if (rule.power === "buddy") return;
     const sting = stingOf(rule);
     const id = window.setTimeout(() => (rule.power ? playPower(rule.power) : sting && playSting(sting)), TURN_MS);
     return () => window.clearTimeout(id);
