@@ -32,7 +32,7 @@
     "wears": "party"
   },
   "party-samba": {
-    "take": {"outfit": "party", "dance": "samba", "from": 1, "beats": 12, "fps": 24, "blinks": [1.4, 4.0, 6.6], "smile": 0.6, "wide": 0.08},
+    "take": {"outfit": "party", "dance": "samba", "from": 2, "beats": 12, "fps": 24, "blinks": [1.4, 4.0, 6.6], "smile": 0.6, "wide": 0.08},
     "look": {"eye": 1.08},
     "wears": "party"
   },

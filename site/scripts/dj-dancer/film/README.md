@@ -43,7 +43,7 @@ npx tsx tests/dancer-film.test.ts    # 会说 FILMS_MADE 该写什么
 - 礼服颜色：`films.json` 的 `look.dress`。浅金色在电视上远看和皮肤一个颜色，别用。
 - 加一部：`films.json` 加一项，`src/party/dj/film/films.ts` 的 `FILMS` 加一行。衣服用页面已有的（`outfit`：party、club、cloud……）不用落布，写了 `gown` 的才落。
 - 灯：`her.py` 的 `light`。脸对着的那盏（`key`）太亮脸会发白。想找灯的比例：`look` 里写 `"split": 1`，每盏灯单独存一张，自己调着加。
-- 只要一支舞里的一段：`take` 里写 `from`、`beats`（桑巴就是第 1 拍起的 12 拍）。
+- 只要一支舞里的一段：`take` 里写 `from`、`beats`（桑巴就是第 2 拍起的 12 拍：前后姿势差得最少，头不会猛地一晃）。
 - 真丝上有小坑（布料一格一个）：`look.iron`，默认 12 遍；多了褶子会平。
 - 她睁眼多大：`take.wide`。
 
