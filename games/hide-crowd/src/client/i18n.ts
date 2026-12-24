@@ -428,7 +428,9 @@ const S = {
   lineSlow: ["网络有点慢 · {ms} 毫秒", "Slow connection · {ms} ms"],
   lineUneven: ["网络不稳，时快时慢", "Unsteady connection"],
   noRoom: ["这个游戏已经散了。回到桌上再开一局吧。", "This game has ended. Open a new one from the table."],
-  full: ["这个游戏满 8 人了。", "This game already has 8 players."],
+  // (a ninth phone at the door: it knocks again by itself, Room.tsx)
+  full: ["满 8 个人了。有人走了，你就自动进来。", "All 8 places are taken. You'll be in as soon as one is free."],
+  fullTv: ["大屏已经开满 6 块了。", "There are 6 big screens on already."],
   identity: ["这台设备进不了这个游戏，刷新一下再试。", "This device couldn't get into the game. Reload and try again."],
   ended: ["这个游戏结束了，正在回到桌上…", "This game is over. Going back to the table…"],
   // the computer's own start page (npm run dev, tests)

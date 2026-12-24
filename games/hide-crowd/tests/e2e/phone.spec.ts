@@ -278,6 +278,35 @@ test("in WeChat, no button that would do nothing: the link goes by its own menu,
   noErrors(steve, mia);
 });
 
+test("nine at a table for eight: the ninth waits at the door, and is in by itself when somebody leaves", async ({ browser, request }) => {
+  const code = await newRoom(request, { table: "ABCD" });
+  // (eight lines are eight players: no need of eight pages)
+  const eight = await phone(browser, "eight");
+  await eight.goto("/hide/");
+  await eight.evaluate(async (room) => {
+    const lines = ((window as unknown as { lines: WebSocket[] }).lines = []) as WebSocket[];
+    for (let n = 0; n < 8; n++) {
+      const query = new URLSearchParams({ cid: `player-at-table-${n}`, key: `key-of-the-player-number-${n}`, role: "player", name: `P${n + 1}`, lang: "zh" });
+      const line = new WebSocket(`${location.origin.replace("http", "ws")}/hide/api/rooms/${room}/ws?${query}`);
+      lines.push(line);
+      await new Promise((heard) => (line.onmessage = heard));
+    }
+  }, code);
+  const ninth = await phone(browser, "小九", "zh", { size: { width: 390, height: 844 } });
+  await ninth.goto(`/hide/r/${code}?table=ABCD`);
+  const says = ninth.locator(".notice-text");
+  await expect(says).toHaveText("满 8 个人了。有人走了，你就自动进来。");
+  await expect(ninth.locator(".notice-body .btn-primary")).toHaveText("回到这桌");
+  await shot(ninth, "door-full");
+  // (it asks now and then, and stays where it is while they're all here)
+  await ninth.waitForTimeout(6_000);
+  await expect(says).toHaveText("满 8 个人了。有人走了，你就自动进来。");
+  await eight.evaluate(() => (window as unknown as { lines: WebSocket[] }).lines[3].close());
+  await until(ninth, (v) => v.phase === "lobby" && v.players.length === 8 && v.players.some((player) => player.you && player.name === "小九"), 12_000);
+  await expect(ninth.locator(".seats")).toContainText("小九");
+  noErrors(ninth);
+});
+
 test("a file that isn't there is never remembered as missing", async ({ request }) => {
   // (while an update spreads, a phone can ask for a file that its data centre doesn't have yet)
   const gone = await request.get("/hide/parts/Arena3D-NOTHERE1.js");
