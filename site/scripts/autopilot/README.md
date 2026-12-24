@@ -14,15 +14,16 @@ It refuses any other address, because it presses whatever it sees.
 
 ```sh
 cd site
-node scripts/autopilot/solo.mjs                    # 17 one-phone games, a minute each
-node scripts/autopilot/tables.mjs                  # 17 games at a table: a big screen and four phones
+node scripts/autopilot/solo.mjs                    # 20 one-phone games, a minute each
+node scripts/autopilot/tables.mjs                  # 20 games at a table: a big screen and four phones
 SIT=11 node scripts/autopilot/tables.mjs 40 谁是卧底  # with eleven more people who only sit: a full table of fifteen
 node scripts/autopilot/evening.mjs                 # one table all evening, game after game, its memory weighed
 node scripts/autopilot/accidents.mjs               # no signal, reloads, somebody late, the host gone
 ```
 
 The first argument is the seconds for each game, the second the games (`accidents.mjs` takes only the
-games). `SAY=1` prints what each phone pressed, `PHONES=6` seats more of them, `ENGINE=chromium` plays in
+games). `SIT=6` makes a table of ten in the evening and the accidents too, `SAY=1` prints what each phone
+pressed, `PHONES=6` seats more of them, `ENGINE=chromium` plays in
 Chrome's engine instead of Safari's. `tables.mjs` leaves a picture of the big screen and of the host's phone
 for each game in `local-shots/autopilot/`: look at them, the script can't. Seven pages with 3D in them on a machine
 without a graphics card are slow (`still for 15 s`): that is the machine, not the game.

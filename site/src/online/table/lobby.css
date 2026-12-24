@@ -301,11 +301,13 @@
 .dish-fans > span:last-child {
   margin-inline-start: var(--space-4);
 }
-/* the button is under the thumb however long the card is */
+/* the button is under the thumb however long the card is, and its ground goes down to the sheet's foot: on a small
+   phone a line of the card showed again underneath, in the sheet's own margin */
 .dish-do {
   position: sticky;
-  bottom: 0;
-  padding: var(--space-4) 0 var(--space-1);
+  bottom: calc(-1 * var(--space-6));
+  margin-bottom: calc(-1 * var(--space-6));
+  padding: var(--space-4) 0 calc(var(--space-6) + var(--space-1));
   background: linear-gradient(to top, var(--color-sheet) calc(100% - var(--space-4)), transparent);
 }
 .dish-do:empty {

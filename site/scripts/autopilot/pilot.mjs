@@ -89,11 +89,11 @@ export async function sitters(code, count) {
 export async function start(host, game) {
   await host.locator(".ui-tile", { hasText: game }).first().click({ timeout: 10_000 });
   await host.waitForTimeout(900);
-  // (the one that is on the table already only has 开始 on its card)
+  // (the one that is on the table already only has 开始 on its card, or 再来一局)
   const this_ = host.getByRole("button", { name: "就玩这个" });
   if (await this_.count()) await this_.click({ timeout: 6000 }).catch(() => {});
   await host.waitForTimeout(700);
-  await host.getByRole("button", { name: /^开始/ }).last().click({ timeout: 6000 });
+  await host.getByRole("button", { name: /^(开始|再来一局)/ }).last().click({ timeout: 6000 });
   await host.waitForTimeout(2500);
 }
 
@@ -102,6 +102,9 @@ export async function back(host) {
   for (let i = 0; i < 6; i++) {
     const shut = host.locator("dialog[open] button[aria-label=关闭], [role=dialog] button[aria-label=关闭]").last();
     if (await shut.count()) await shut.click({ timeout: 1500 }).catch(() => {});
+    // (a drink stands in front of everything until it's drunk)
+    const drink = host.getByRole("button", { name: /我喝了|做到了|完成了/ });
+    if (await drink.count()) await drink.last().click({ timeout: 1500 }).catch(() => {});
     await host.waitForTimeout(500);
     await host.getByRole("button", { name: "回大厅" }).first().click({ timeout: 4000 }).catch(() => {});
     await host.waitForTimeout(700);
@@ -147,6 +150,8 @@ const pressable = (page) =>
 
 /** The ways out of a game, and what isn't the game: the sound, the camera, saving, sharing, signing in. */
 const NOT_THE_GAME = /大厅|退出|离开|结束这局|换个游戏|不玩了|关闭|English|^EN$|^中$|分享|存|下载|复制|投到电视|打赏|反馈|登录|注册|Leave|Exit|Close|设置|怎么玩|规则|静音|声音|相机|摄像|麦克风|录|拍照/;
+/** ... but the way to play without a camera is. */
+const WITHOUT = /^不用摄像头/;
 const GOES_ON = /下一|继续|开始|知道了|好了|翻|揭|转|掷|发|确定|准备|轮到|完成|过|再来/;
 const WRITES = ["红烧肉", "企鹅", "我投你", "昨天梦到开会", "一只会唱歌的猫", "冰箱里的灯", "电梯", "奶茶", "雪人", "想睡觉"];
 let written = 0;
@@ -164,7 +169,7 @@ export async function press(page, tried) {
     await page.keyboard.type(WRITES[written++ % WRITES.length]).catch(() => {});
     return `写「${box.text}」`;
   }
-  const can = all.filter((t) => !t.bar && !/^(INPUT|TEXTAREA)$/.test(t.tag) && !NOT_THE_GAME.test(t.text));
+  const can = all.filter((t) => !t.bar && !/^(INPUT|TEXTAREA)$/.test(t.tag) && (!NOT_THE_GAME.test(t.text) || WITHOUT.test(t.text)));
   // a sheet that is only there to be read is shut
   const shut = all.find((t) => /^(关闭|Close|×|知道了)$/.test(t.text));
   if (shut && (!can.length || Math.random() < 0.25)) {
@@ -254,7 +259,7 @@ export async function play(phones, ms, { watch = [], tried = new Map(), say = fa
 }
 
 /** The games of a table and their pages, as the site calls them. */
-export const TABLE_GAMES = ["真心话大冒险", "谁是卧底", "你画我猜", "国王游戏", "最佳称号", "命运转盘", "流氓十三张", "戏精大赏", "七八九", "神回复", "我从来没有", "额头便利贴", "猜歌名", "林波舞", "尤克牌", "木头人蹦迪", "一本正经"];
+export const TABLE_GAMES = ["真心话大冒险", "谁是卧底", "你画我猜", "国王游戏", "最佳称号", "命运转盘", "流氓十三张", "戏精大赏", "七八九", "神回复", "我从来没有", "额头便利贴", "猜歌名", "林波舞", "尤克牌", "木头人蹦迪", "一本正经", "端稳了", "接头暗号", "憋住别笑", "顶住了"];
 export const SOLO_GAMES = ["truth-or-dare", "rogue-thirteen", "superlatives", "kings-game", "undercover", "wheel-of-fate", "seven-eight-nine", "never-have-i-ever", "draw-and-guess", "name-that-tune", "freeze-dance", "post-it-note", "in-all-seriousness", "drama-queens", "limbo", "euchre", "punchline", "passphrase", "dont-spill", "dont-crack", "top-it-off"];
 /** node script.mjs [seconds] [games, with commas between] */
 export const asked = (seconds, games) => ({ ms: Number(process.argv[2] ?? seconds) * 1000, games: process.argv[3]?.split(",") ?? games });
