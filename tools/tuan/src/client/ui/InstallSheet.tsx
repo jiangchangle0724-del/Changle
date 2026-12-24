@@ -64,24 +64,25 @@ function useBarAway(): { away: boolean; ruler: { current: HTMLElement | null } }
 }
 
 // ---------- the small phone (128 by 260) ----------
+// Everything on it stands where it does on an iPhone (402 by 874 points, scripts/ios), at three tenths of the size.
 
 /** Where the finger is, by the row being shown. */
 const spot = (row: Row, browser: Browser): [number, number] =>
   ({
-    awake: [64, 240],
-    menu: [46, 236],
-    more: [106, 236],
-    bar: [64, 239],
+    awake: [64, 247],
+    menu: [40, 240],
+    more: [107, 240],
+    bar: [64, 243],
     top: [110, 32],
     any: [110, 32],
-    share: browser === "menu" ? [30, 128] : [52, 128],
-    fold: [104, 186],
-    home: [24, 190],
-    add: [106, 78],
-    open: [37, 196],
+    share: [53, 162],
+    fold: [104, 226],
+    home: [18, 190],
+    add: [106, 35],
+    open: [24, 142],
   } as Partial<Record<Row, [number, number]>>)[row] ?? [64, 130];
 
-const Line = ({ x, y, w, h = 4 }: { x: number; y: number; w: number; h?: number }) => <rect class="put-line" x={x} y={y} width={w} height={h} rx={h / 2} />;
+const Line = ({ x, y, w, h = 4 }: { x: number; y: number; w: number; h?: number }) => <rect class="put-line" x={x} y={y - h / 2} width={w} height={h} rx={h / 2} />;
 /** A button's own drawing, small, its middle at `x`, `y`. */
 const At = ({ x, y, size = 12, children }: { x: number; y: number; size?: number; children: ComponentChildren }) => (
   <g class="put-drawn" transform={`translate(${x - size / 2} ${y - size / 2}) scale(${size / 24})`}>
@@ -99,46 +100,46 @@ function Behind({ browser, away }: { browser: Browser; away: boolean }) {
   const top = browser === "tablet" || browser === "other";
   return (
     <>
-      <Line x={14} y={top ? 52 : 34} w={52} h={7} />
+      <Line x={14} y={top ? 56 : 38} w={52} h={7} />
       {[0, 1].map((row) => [0, 1].map((col) => <rect key={`${row}${col}`} class="put-good" data-tint={row * 2 + col} x={14 + col * 52} y={(top ? 68 : 50) + row * 62} width="48" height="42" rx="9" />))}
-      {[0, 1].map((row) => [0, 1].map((col) => <Line key={`l${row}${col}`} x={14 + col * 52} y={(top ? 115 : 97) + row * 62} w={col ? 26 : 34} />))}
+      {[0, 1].map((row) => [0, 1].map((col) => <Line key={`l${row}${col}`} x={14 + col * 52} y={(top ? 117 : 99) + row * 62} w={col ? 26 : 34} />))}
       {away ? (
         <g>
-          <rect class="put-bar" x="38" y="230" width="52" height="18" rx="9" />
-          <Line x={48} y={237} w={32} />
+          <rect class="put-bar" x="46" y="241" width="36" height="12" rx="6" />
+          <Line x={53} y={247} w={22} />
         </g>
       ) : top ? (
         <g>
-          <rect class="put-bar" x="12" y="22" width="84" height="20" rx="10" />
-          <Line x={36} y={30} w={36} />
-          <circle class="put-bar" cx="110" cy="32" r="10" />
+          <rect class="put-bar" x="12" y="23" width="84" height="18" rx="9" />
+          <Line x={36} y={32} w={36} />
+          <circle class="put-bar" cx="110" cy="32" r="9" />
           <At x={110} y={32}>
             {SHARE}
           </At>
         </g>
       ) : browser === "bar" ? (
         <g>
-          <path class="put-bar" d="M3 206h122v51H3z" />
-          <rect class="put-field" x="12" y="211" width="104" height="16" rx="8" />
-          <Line x={46} y={217} w={36} />
-          <At x={64} y={239} size={14}>
+          <path class="put-bar" d="M3 208h122v49H3z" />
+          <rect class="put-field" x="12" y="212" width="104" height="16" rx="8" />
+          <Line x={46} y={220} w={36} />
+          <At x={64} y={243} size={14}>
             {SHARE}
           </At>
           {[22, 43, 85, 106].map((x) => (
-            <Line key={x} x={x - 4} y={237} w={8} />
+            <Line key={x} x={x - 4} y={243} w={8} />
           ))}
         </g>
       ) : (
         <g>
-          <circle class="put-bar" cx="22" cy="236" r="10" />
-          <rect class="put-bar" x="36" y="226" width="56" height="20" rx="10" />
-          <circle class="put-bar" cx="106" cy="236" r="10" />
-          <At x={46} y={236} size={11}>
+          <circle class="put-bar" cx="20.500" cy="240" r="8.500" />
+          <rect class="put-bar" x="31.500" y="231.500" width="64" height="17" rx="8.500" />
+          <circle class="put-bar" cx="107" cy="240" r="8.500" />
+          <At x={40} y={240} size={11}>
             {PAGE_MENU}
           </At>
-          <Line x={55} y={234} w={28} />
+          <Line x={50} y={240} w={30} />
           {browser === "more" && (
-            <At x={106} y={236}>
+            <At x={107} y={240}>
               {DOTS}
             </At>
           )}
@@ -155,95 +156,110 @@ const Mark = ({ x, y, size }: { x: number; y: number; size: number }) => (
     <path class="mark-sea" d="M5 17.200c2.330-1.200 4.670-1.200 7 0s4.670 1.200 7 0" fill="none" stroke-width="1.800" stroke-linecap="round" />
   </g>
 );
+const FOUR = [24, 51, 77.500, 104];
+/** The head of the share sheet, from `y`: what's shared, the apps to send it to, and four things to do with it. */
+const ShareHead = ({ y }: { y: number }) => (
+  <>
+    <Mark x={13} y={y} size={19} />
+    <Line x={38} y={y + 5} w={46} />
+    <Line x={38} y={y + 13} w={28} />
+    {FOUR.slice(0, 3).map((x) => (
+      <rect key={x} class="put-app" x={x - 9} y={y + 32} width="18" height="18" rx="5" />
+    ))}
+    {FOUR.map((x) => (
+      <circle key={x} class="put-round" cx={x} cy={y + 75} r="9.500" />
+    ))}
+  </>
+);
 
 /** What the browser puts over the page at a step: its menu, the share sheet (short, then long), the last question, and then the home screen. */
-function Over({ row, browser }: { row: Row; browser: Browser }) {
+function Over({ row }: { row: Row }) {
   const on = (rows: Row[]) => (rows.includes(row) ? "" : undefined);
-  const long = browser !== "menu" && browser !== "more";
   return (
     <>
       <g class="put-scene" data-on={on(["share"])}>
         <g class="put-up">
-          <rect class="put-menu" x={browser === "menu" ? 12 : 32} y="112" width="86" height="106" rx="14" />
-          <At x={browser === "menu" ? 30 : 52} y={128} size={14}>
+          <rect class="put-menu" x="41" y="150" width="77" height="98" rx="12" />
+          <At x={53} y={162} size={13}>
             {SHARE}
           </At>
-          {[0, 1, 2, 3, 4].map((n) => (
-            <Line key={n} x={browser === "menu" ? 42 : 64} y={126 + n * 20} w={[30, 40, 34, 44, 28][n]} />
+          {[162, 174, 186, 201, 213].map((y, n) => (
+            <Line key={y} x={64} y={y} w={[20, 32, 38, 30, 44][n]} />
           ))}
-          {[1, 2, 3, 4].map((n) => (
-            <Line key={`d${n}`} x={browser === "menu" ? 26 : 48} y={125 + n * 20} w={8} h={6} />
+          {[174, 186, 201, 213].map((y) => (
+            <Line key={`d${y}`} x={49} y={y} w={8} h={6} />
+          ))}
+          {[62, 98].map((x) => (
+            <Line key={x} x={x - 6} y={233} w={12} h={8} />
           ))}
         </g>
       </g>
       <g class="put-scene" data-on={on(["fold", "home", "add"])}>
         <path class="put-shade" d="M3 3h122v254H3z" />
       </g>
-      <g class="put-scene" data-on={on(["fold", "home"])}>
+      <g class="put-scene" data-on={on(["fold"])}>
         <g class="put-up">
-          <path class="put-menu" d={long ? "M3 106a14 14 0 0 1 14-14h94a14 14 0 0 1 14 14v151H3z" : "M3 116a14 14 0 0 1 14-14h94a14 14 0 0 1 14 14v141H3z"} />
-          <Mark x={14} y={long ? 101 : 111} size={18} />
-          <Line x={38} y={long ? 104 : 114} w={44} />
-          <Line x={38} y={long ? 112 : 122} w={28} />
-          {[24, 51, 78, 105].map((x) => (
-            <circle key={x} class="put-app" cx={x} cy={long ? 142 : 150} r="10" />
+          <rect class="put-menu" x="6" y="142" width="116" height="112" rx="15" />
+          <ShareHead y={151} />
+          <At x={104} y={226}>
+            {FOLD}
+          </At>
+          {FOUR.map((x) => (
+            <Line key={x} x={x - 8} y={242} w={16} h={3} />
           ))}
         </g>
       </g>
-      <g class="put-scene" data-on={on(["fold"])}>
-        {[24, 51, 78].map((x) => (
-          <circle key={x} class="put-round" cx={x} cy="186" r="10" />
-        ))}
-        <circle class="put-round" cx="104" cy="186" r="10" />
-        <At x={104} y={186}>
-          {FOLD}
-        </At>
-        {[24, 51, 78, 104].map((x) => (
-          <Line key={x} x={x - 9} y={202} w={18} h={3} />
-        ))}
-      </g>
       <g class="put-scene" data-on={on(["home"])}>
-        <rect class="put-list" x="10" y="164" width="108" height="84" rx="10" />
-        {[0, 1, 2, 3].map((n) => (
-          <Line key={n} x={38} y={172 + n * 20} w={[46, 62, 40, 52][n]} />
-        ))}
-        {[0, 2, 3].map((n) => (
-          <Line key={`d${n}`} x={20} y={171 + n * 20} w={8} h={6} />
-        ))}
-        <At x={24} y={194} size={14}>
-          {ADD_TO}
-        </At>
+        <g class="put-up">
+          <path class="put-menu" d="M3 36a14 14 0 0 1 14-14h94a14 14 0 0 1 14 14v221H3z" />
+          <ShareHead y={31} />
+          <rect class="put-list" x="8" y="136" width="112" height="63" rx="9" />
+          {[145, 160, 175, 190].map((y, n) => (
+            <Line key={y} x={30} y={y} w={[46, 52, 40, 58][n]} />
+          ))}
+          {[145, 160, 175].map((y) => (
+            <Line key={`d${y}`} x={14} y={y} w={8} h={6} />
+          ))}
+          <At x={18} y={190} size={14}>
+            {ADD_TO}
+          </At>
+          <rect class="put-list" x="8" y="205" width="112" height="33" rx="9" />
+          <Line x={30} y={214} w={24} />
+          <Line x={30} y={229} w={30} />
+        </g>
       </g>
       <g class="put-scene" data-on={on(["add"])}>
         <g class="put-up">
-          <path class="put-menu" d="M3 76a14 14 0 0 1 14-14h94a14 14 0 0 1 14 14v181H3z" />
-          <circle class="put-round" cx="22" cy="78" r="8" />
-          <rect class="put-blue" x="90" y="70" width="28" height="16" rx="8" />
-          <path class="put-tick" d="M99 78.500l3 3 6-6.500" />
-          <Mark x={14} y={100} size={26} />
-          <rect class="put-field" x="46" y="101" width="70" height="24" rx="8" />
-          <Line x={53} y={111} w={38} />
-          <rect class="put-list" x="12" y="138" width="104" height="24" rx="8" />
-          <Line x={20} y={148} w={44} />
-          <rect class="put-on" x="92" y="143.500" width="19" height="13" rx="6.500" />
-          <circle class="put-knob" cx="104.500" cy="150" r="5" />
+          <path class="put-menu" d="M3 36a14 14 0 0 1 14-14h94a14 14 0 0 1 14 14v221H3z" />
+          <circle class="put-round" cx="19" cy="35" r="7" />
+          <Line x={45} y={35} w={38} />
+          <rect class="put-blue" x="93" y="28" width="26" height="14" rx="7" />
+          <path class="put-tick" d="M102 35.500l3 3 6-6.500" />
+          <rect class="put-list" x="3" y="50" width="122" height="27" rx="0" />
+          <Mark x={9} y={54} size={19} />
+          <Line x={34} y={59} w={34} h={5} />
+          <Line x={34} y={69} w={62} h={3} />
+          <rect class="put-list" x="3" y="87" width="122" height="19" rx="0" />
+          <Line x={9} y={96.500} w={42} />
+          <rect class="put-on" x="99" y="90.500" width="19" height="12" rx="6" />
+          <circle class="put-knob" cx="112" cy="96.500" r="4.700" />
         </g>
       </g>
       <g class="put-scene" data-on={on(["open"])}>
         <path class="put-desk" d="M3 3h122v254H3z" />
-        {[0, 1, 2, 3].map((r) => [0, 1, 2, 3].map((c) => (r === 3 && c > 0 ? null : r === 3 ? null : <rect key={`${r}${c}`} class="put-icon" x={14 + c * 27} y={70 + r * 38} width="20" height="20" rx="6" />)))}
-        <rect class="put-dock" x="10" y="222" width="108" height="28" rx="12" />
-        {[0, 1, 2, 3].map((c) => (
-          <rect key={c} class="put-icon" x={16 + c * 25.500} y="226" width="20" height="20" rx="6" />
+        {[0, 1].map((r) => FOUR.map((x) => <rect key={`${r}${x}`} class="put-icon" x={x - 10} y={72 + r * 30} width="20" height="20" rx="6" />))}
+        <rect class="put-dock" x="8" y="222" width="112" height="28" rx="12" />
+        {FOUR.map((x) => (
+          <rect key={x} class="put-icon" x={x - 10} y="226" width="20" height="20" rx="6" />
         ))}
         <g class="put-drop">
-          <Mark x={26} y={184} size={22} />
+          <Mark x={14} y={132} size={20} />
         </g>
         <g class="put-news">
-          <rect class="put-menu" x="9" y="22" width="110" height="34" rx="12" />
-          <Mark x={16} y={30} size={18} />
-          <Line x={40} y={32} w={42} />
-          <Line x={40} y={41} w={62} />
+          <rect class="put-menu" x="8" y="22" width="112" height="34" rx="12" />
+          <Mark x={15} y={30} size={18} />
+          <Line x={39} y={34} w={42} />
+          <Line x={39} y={43} w={62} />
         </g>
       </g>
     </>
@@ -263,7 +279,7 @@ function Phone({ row, browser, away, office }: { row: Row; browser: Browser; awa
       <g clip-path="url(#put-glass)">
         <rect class="put-glass" x="3" y="3" width="122" height="254" />
         <Behind browser={browser} away={away && row === "awake"} />
-        <Over row={row} browser={browser} />
+        <Over row={row} />
         <rect class="put-island" x="48" y="9" width="32" height="8" rx="4" />
       </g>
       <g class="put-finger" style={{ transform: `translate(${x}px, ${y}px)` }}>

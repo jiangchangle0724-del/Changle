@@ -8,7 +8,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { BASE } from "../../base";
 import { declineInstall, installDeclined } from "../api";
-import { inWeChat, onLang, t } from "../i18n";
+import { getLang, inWeChat, onLang, t } from "../i18n";
 import { IconClose } from "./common";
 import type { Why } from "./InstallSheet";
 import { onBody } from "./onbody";
@@ -20,12 +20,14 @@ const tell = () => told.forEach((one) => one());
 
 /** Once, as the page starts. `office`: the back office, which is an app of its own (its name, its icon, 今天 as it opens: my.webmanifest). */
 export function startApp(office = false): void {
-  // (an iPhone writes under the icon what this says as it's put there, and holds more of changle.ca in it: scripts/build.mjs)
-  const named = () => document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute("content", t(office ? "brandShop" : "brand"));
+  // (an iPhone's app has its name in the page's language, and all of changle.ca in it: scripts/build.mjs)
+  const about = onIPhone() && document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
+  const named = () => {
+    document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute("content", t(office ? "brandShop" : "brand"));
+    if (about) about.href = about.href.replace(/(-ios(-en)?)?\.webmanifest$/, getLang() === "en" ? "-ios-en.webmanifest" : "-ios.webmanifest");
+  };
   named();
   onLang(named);
-  const about = onIPhone() && document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
-  if (about) about.href = about.href.replace(".webmanifest", "-ios.webmanifest");
   addEventListener("beforeinstallprompt", (event) => {
     event.preventDefault();
     offer = event as Offer;

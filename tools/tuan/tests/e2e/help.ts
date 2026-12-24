@@ -139,7 +139,8 @@ export async function taught(page: Page): Promise<void> {
   const guide = page.getByRole("dialog", { name: "放到手机桌面" });
   await expect(guide.locator(".put-why")).toContainText("iPhone 要先放到桌面，才能通知你");
   await guide.getByRole("button", { name: "关闭" }).click();
-  await expect(guide).toHaveCount(0);
+  // (gone down all the way: a merchant's page doesn't look for new orders under a sheet)
+  await expect(page.locator(".sheet")).toHaveCount(0);
 }
 
 /** A part of the editor folded to a row (T95, src/client/ui/Editor.tsx), opened by its name. */

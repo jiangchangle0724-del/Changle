@@ -41,13 +41,16 @@ for (const font of ["unbounded.woff2", "figtree.woff2"]) await copyFile(`src/cli
 await mkdir(`${out}/icons`, { recursive: true });
 for (const icon of ["icon-192.png", "icon-512.png", "icon-maskable.png", "apple-touch-icon.png", "badge.png", "my-192.png", "my-512.png", "my-maskable.png", "my-touch-icon.png"]) await copyFile(`src/client/icons/${icon}`, `${out}/icons/${icon}`);
 // (the back office is an app of its own, opening on 今天: src/client/my.webmanifest says only what it has different. An
-// iPhone's app shows what's outside its scope in a browser of its own, with nobody signed in there, and the site's
-// sign-in page is outside /tuan/: there the scope is all of changle.ca, src/client/ui/install.tsx)
+// iPhone writes the manifest's short name under the icon, so there's one for each language; and it shows what's outside
+// an app's scope in a browser of its own, while the site's sign-in page is outside /tuan/, so there the scope is all of
+// changle.ca: src/client/ui/install.tsx asks for these)
 const app = JSON.parse(await readFile("src/client/manifest.webmanifest", "utf8"));
 const office = { ...app, ...JSON.parse(await readFile("src/client/my.webmanifest", "utf8")) };
-for (const [name, one] of [["manifest", app], ["my", office]]) {
+for (const [name, one, english] of [["manifest", app, "Van Finds"], ["my", office, "Van Finds Shop"]]) {
+  const iphone = { ...one, scope: "/" };
   await writeFile(`${out}/${name}.webmanifest`, JSON.stringify(one));
-  await writeFile(`${out}/${name}-ios.webmanifest`, JSON.stringify({ ...one, scope: "/" }));
+  await writeFile(`${out}/${name}-ios.webmanifest`, JSON.stringify(iphone));
+  await writeFile(`${out}/${name}-ios-en.webmanifest`, JSON.stringify({ ...iphone, lang: "en-CA", short_name: english }));
 }
 
 // the 开店 page's picture for a link sent on, and the halls' (src/server/worker.ts): plain names, as a card's picture wants

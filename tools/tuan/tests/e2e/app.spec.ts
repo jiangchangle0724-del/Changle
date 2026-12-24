@@ -12,6 +12,10 @@ test("on the home screen: the page names its app, its colors and its icons, each
   await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute("content", "温村好物");
   const manifest = await (await request.get("/tuan/manifest.webmanifest")).json();
   expect(await (await request.get("/tuan/manifest-ios.webmanifest")).json()).toEqual({ ...manifest, scope: "/" });
+  // (it writes that name under the icon: in English, the English one)
+  await page.getByRole("button", { name: /English/ }).click();
+  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute("href", /\/tuan\/manifest-ios-en\.webmanifest$/);
+  expect(await (await request.get("/tuan/manifest-ios-en.webmanifest")).json()).toMatchObject({ id: "/tuan/", short_name: "Van Finds", scope: "/" });
   expect(manifest).toMatchObject({ id: "/tuan/", name: "温村好物 Van Finds", short_name: "温村好物", start_url: "/tuan/", scope: "/tuan/", display: "standalone", background_color: "#ffffff" });
   expect(manifest.icons.map((icon: { sizes: string; purpose: string }) => `${icon.sizes} ${icon.purpose}`)).toEqual(["192x192 any", "512x512 any", "512x512 maskable"]);
   for (const src of [...manifest.icons.map((icon: { src: string }) => icon.src), "/tuan/icons/apple-touch-icon.png"]) {
