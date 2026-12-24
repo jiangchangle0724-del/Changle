@@ -14,18 +14,20 @@
 // asks for /hide/mark/<name> when it wants its picture taken. A small door in front of the server hears that, takes
 // the picture and only then answers. On anything but a Mac, Playwright's WebKit (or, with STAND_IN=chromium, its
 // Chromium) stands in, to see that the script itself works. (After 抓紧了's, games/hang-on/scripts/ios-look.mjs.)
-import { execFileSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import { appendFileSync, mkdirSync } from "node:fs";
 import http from "node:http";
 import net from "node:net";
+import { promisify } from "node:util";
 
 const SERVER = process.env.SERVER ?? "http://127.0.0.1:8787";
-const DOOR = Number(process.env.DOOR ?? 8791);
-/** (what the phone opens) */
-const BASE = `http://127.0.0.1:${DOOR}`;
 const OUT = "ios-look";
 const SIDE = process.argv[2] === "side";
 const AS = SIDE ? "side" : "up";
+/** (each way its own: the one before may still be on its way out) */
+const DOOR = Number(process.env.DOOR ?? (SIDE ? 8792 : 8791));
+/** (what the phone opens) */
+const BASE = `http://127.0.0.1:${DOOR}`;
 /** it stops by itself after this, so that what it has reaches the artifact */
 const MINUTES = Number(process.env.MINUTES ?? 22);
 mkdirSync(OUT, { recursive: true });
@@ -45,12 +47,18 @@ for (let k = 0; ; k++) {
   await wait(1000);
 }
 
-const simctl = (...words) => execFileSync("xcrun", ["simctl", ...words], { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], timeout: words[0] === "bootstatus" ? 600_000 : 240_000 });
+/**
+ * A command, and what it says. Never the kind that waits (execFileSync): the page's line to the room goes through the
+ * door in this very process, and for as long as a picture took (up to minutes on a busy Mac) nothing came through:
+ * the first walk's round was all 正在重新连接 (2026-12-24).
+ */
+const run = async (command, words, ms) => (await promisify(execFile)(command, words, { encoding: "utf8", timeout: ms, maxBuffer: 32_000_000 })).stdout;
+const simctl = (...words) => run("xcrun", ["simctl", ...words], words[0] === "bootstatus" ? 600_000 : 240_000);
 
 /** The newest iPhone on this Mac, a Pro if there is one. */
-function newest() {
+async function newest() {
   const found = [];
-  for (const [runtime, devices] of Object.entries(JSON.parse(simctl("list", "devices", "available", "-j")).devices)) {
+  for (const [runtime, devices] of Object.entries(JSON.parse(await simctl("list", "devices", "available", "-j")).devices)) {
     const version = /iOS-(\d+)-(\d+)/.exec(runtime);
     if (version) for (const device of devices) if (/^iPhone \d+( Pro)?$/.test(device.name)) found.push({ ios: Number(version[1]) * 100 + Number(version[2]), ...device });
   }
@@ -61,7 +69,7 @@ function newest() {
 async function openUrl(udid, url) {
   for (let k = 1; ; k++) {
     try {
-      return void simctl("openurl", udid, url);
+      return void (await simctl("openurl", udid, url));
     } catch (error) {
       if (k === 12) throw error;
       say(`it didn't open (${k}), again in ten seconds`);
@@ -74,14 +82,14 @@ async function openUrl(udid, url) {
 let heard = async () => {};
 
 async function iphone() {
-  const phone = newest();
+  const phone = await newest();
   say(phone.name, "iOS", phone.ios, phone.state);
   if (phone.state !== "Booted") {
-    simctl("boot", phone.udid);
-    simctl("bootstatus", phone.udid, "-b");
+    await simctl("boot", phone.udid);
+    await simctl("bootstatus", phone.udid, "-b");
     say("it's on");
     try {
-      simctl("status_bar", phone.udid, "override", "--time", "9:41", "--batteryState", "charged", "--batteryLevel", "100");
+      await simctl("status_bar", phone.udid, "override", "--time", "9:41", "--batteryState", "charged", "--batteryLevel", "100");
     } catch (error) {
       say(String(error).split("\n")[0]);
     }
@@ -89,16 +97,16 @@ async function iphone() {
     await openUrl(phone.udid, `${BASE}/hide/licences.txt`);
     await wait(25_000);
     for (let k = 0; k < 15; k++) {
-      if (Number(execFileSync("sysctl", ["-n", "vm.loadavg"], { encoding: "utf8" }).split(" ")[1]) < 6) break;
+      if (Number((await run("sysctl", ["-n", "vm.loadavg"], 30_000)).split(" ")[1]) < 6) break;
       await wait(6_000);
     }
     say("and quiet");
   }
   return {
     open: (url) => openUrl(phone.udid, url),
-    shot(name) {
+    async shot(name) {
       try {
-        simctl("io", phone.udid, "screenshot", `${OUT}/${name}.png`);
+        await simctl("io", phone.udid, "screenshot", `${OUT}/${name}.png`);
       } catch (error) {
         say(`${name}: no picture`, String(error).split("\n")[0]);
       }
@@ -108,7 +116,6 @@ async function iphone() {
      * down as sideways before the window opens; and the menu (Device, Rotate Left) if that didn't do.
      */
     async turn() {
-      const run = (command, words, ms) => execFileSync(command, words, { encoding: "utf8", timeout: ms });
       let size = "";
       const before = heard;
       heard = async (name) => void (name.startsWith("way-") && (size = name.slice(4)));
@@ -124,11 +131,11 @@ async function iphone() {
         return is;
       };
       try {
-        run("defaults", ["write", "com.apple.iphonesimulator", "DevicePreferences", "-dict-add", phone.udid, "<dict><key>SimulatorWindowOrientation</key><string>LandscapeLeft</string><key>SimulatorWindowRotationAngle</key><real>-90</real></dict>"], 30_000);
+        await run("defaults", ["write", "com.apple.iphonesimulator", "DevicePreferences", "-dict-add", phone.udid, "<dict><key>SimulatorWindowOrientation</key><string>LandscapeLeft</string><key>SimulatorWindowRotationAngle</key><real>-90</real></dict>"], 30_000);
       } catch (error) {
         say("not written down:", String(error.stderr || error).split("\n")[0]);
       }
-      run("open", ["-a", "Simulator", "--args", "-CurrentDeviceUDID", phone.udid], 120_000);
+      await run("open", ["-a", "Simulator", "--args", "-CurrentDeviceUDID", phone.udid], 120_000);
       await wait(45_000);
       await openUrl(phone.udid, `${BASE}/hide/which-way`);
       let ok = await wide(90);
@@ -146,7 +153,7 @@ async function iphone() {
       ];
       for (let k = 1; k <= 2 && !ok; k++) {
         try {
-          run("osascript", script.flatMap((line) => ["-e", line]), 300_000);
+          await run("osascript", script.flatMap((line) => ["-e", line]), 300_000);
           ok = await wide(200);
         } catch (error) {
           say(`the menu didn't (${k}):`, String(error.stderr || error.message || error).replace(/\n/g, " ").slice(0, 300));
@@ -220,8 +227,11 @@ function friend(code, name) {
 
 const phone = process.platform === "darwin" ? await iphone() : await standIn();
 let wrong = 0;
+/** ONLY=room,today: just these */
+const only = process.env.ONLY?.split(",");
 /** One scene, from its start to its end: each time the page asks, a picture; then it goes on. */
 async function play(scene, url, seconds = 200) {
+  if (only && !only.includes(scene)) return;
   say(`${scene}…`);
   let done = false;
   let last = Date.now();
@@ -251,10 +261,12 @@ async function play(scene, url, seconds = 200) {
 
 try {
   if (!SIDE || (await phone.turn())) {
-    const { code } = await (await fetch(`${SERVER}/hide/api/rooms`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ test: { roundMs: 40_000 } }) })).json();
-    await play("room", `/hide/r/${code}`);
+    // (the ones by yourself first: they need no line, and say whether the thumbs do what they should)
     await play("map", "/hide/practice");
     await play("today", "/hide/today");
+    // (long enough to outlast the pictures of it)
+    const { code } = await (await fetch(`${SERVER}/hide/api/rooms`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ test: { roundMs: 60_000, overtimeMs: 4_000 } }) })).json();
+    await play("room", `/hide/r/${code}`);
     // (each place at an hour of its own, from the afternoon to the night)
     for (const [arena, hour] of [["plaza", 0.1], ["metro", 0.5], ["gallery", 0.75], ["market", 1]]) await play("place", `/hide/practice?play=classic&arena=${arena}&hour=${hour}`, 120);
   } else wrong++;
