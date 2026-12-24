@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  ARENAS, MATCH_MS, NPC_FOUL_STUN_MS, PUNCH_WINDUP_MS, SIMULATION_STEP_MS as STEP, STUN_MS, WINDUP_LEAST_MS,
+  ARENAS, MATCH_MS, DIZZY_MS, PUNCH_WINDUP_MS, SIMULATION_STEP_MS as STEP, STUN_MS, WINDUP_LEAST_MS,
   advanceMatch, createMatch, leavesAt, momentAt, nextPunch, type ArenaId
 } from "../src/engine";
 import { Room } from "../src/room/room";
@@ -136,7 +136,7 @@ for (const kind of ["npc", "player", "trickster", "miss"] as const) {
     const puncher = result.characters[attacker];
     assert.deepEqual(result.events, [{ id: game.nextEventId, t: "foul", actor: null, target: hit.ownerId }]);
     assert.equal(puncher.pose, "stunned");
-    assert.equal(puncher.stunnedUntil, now + NPC_FOUL_STUN_MS);
+    assert.equal(puncher.stunnedUntil, now + DIZZY_MS);
     assert.equal(hit.pose, "stunned");
     assert.equal(hit.stunnedUntil, now + STUN_MS);
     assert.ok(Math.abs(Math.hypot(hit.recoil.x, hit.recoil.y) - 12) < 1e-6);
