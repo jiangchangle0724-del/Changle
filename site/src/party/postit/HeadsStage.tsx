@@ -30,6 +30,9 @@ const plainPaper = () => typeof location !== "undefined" && /[?&]paper=flat\b/.t
 /** How far a sheet is pulled before it comes off when let go, and from one bit of its glue to the next, of the screen's height. */
 const OFF = 0.2;
 const GLUE = 0.05;
+/** Whoever taps is reaching for somebody's forehead: how far a finger may slip and still have tapped, in points, and how fast it is a flick, in points a millisecond. */
+const SLIP = 30;
+const FLICK = 0.35;
 
 /** Where the finger went, along the stage's own up and down, however the stage is turned on the page. */
 const along = (dx: number, dy: number, turn: Turn) => (turn === 0 ? dy : turn === 180 ? -dy : turn === 90 ? -dx : dx);
@@ -266,15 +269,15 @@ export function HeadsStage({
     if (!f || f.id !== e.pointerId) return;
     finger.current = null;
     if (!f.moved) {
-      // (a tap: the button under it answers)
+      // (a tap: the button under it answers. One that went off sideways was none, as on any other phone)
       pad.current?.hold("down", 0);
-      if (feel.current.length && !dropped) answer(f.way === "down");
+      if (feel.current.length && !dropped && Math.hypot(e.clientX - f.x, e.clientY - f.y) < SLIP) answer(f.way === "down");
       return;
     }
     swiped.current = true;
     const d = along(e.clientX - f.x, e.clientY - f.y, turn);
     const v = e.timeStamp - f.lastAt > 90 ? 0 : f.v;
-    const goes = !dropped && (Math.abs(d) > h * OFF || (Math.abs(v) > 0.45 && Math.sign(v) === Math.sign(d)));
+    const goes = !dropped && (Math.abs(d) > h * OFF || (Math.abs(v) > FLICK && Math.sign(v) === Math.sign(d)));
     if (goes) answer(d > 0);
     else pad.current?.hold(d > 0 ? "down" : "up", 0);
   };

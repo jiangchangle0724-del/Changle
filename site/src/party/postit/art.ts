@@ -19,7 +19,7 @@ export const paperHex = (c: PaperColor) => LIVE[c];
 /** Each deck's pad: the colour its figure stands out on. */
 const PAD: Record<string, PaperColor> = {
   animals: "lemon", food: "lime", act: "pink", people: "aqua", places: "peach", things: "lilac", movies: "aqua", childhood: "pink",
-  spicy: "lime", "good-times": "lemon", funny: "lilac", office: "peach", xmas: "aqua", cny: "lemon",
+  spicy: "lime", "good-times": "lemon", funny: "lilac", office: "peach", xmas: "aqua", nye: "peach", cny: "lemon",
   vancouver: "aqua", china: "lemon", japan: "pink", korea: "peach", "southeast-asia": "lemon", india: "peach", "middle-east": "lilac",
   italy: "lime", france: "pink", latin: "aqua", canada: "lime", mix: "lemon", "own-new": "lime",
 };
