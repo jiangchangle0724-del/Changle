@@ -82,7 +82,7 @@ function headingOf(text: string): { month: number; year?: number } | null {
 /** What a month's heading says went out and came in: "支出 ¥1,234.56 收入 ¥200.00", in one piece or two. */
 function sumsOf(text: string): { out?: number; in?: number } | null {
   const said = plain(text), sum = (word: RegExp): number | undefined => {
-    const found = new RegExp(`(?:${word.source}):?¥?([\\d,.]+\\.\\d\\d)`, "i").exec(said);
+    const found = new RegExp(`(?:${word.source}):?¥*([\\d,.]+\\.\\d\\d)`, "i").exec(said);
     return found ? amountOf(found[1]!)?.fen : undefined;
   };
   const out = sum(/支出|Expenses?/), into = sum(/收入|Income/);
@@ -376,9 +376,9 @@ export function putRight(read: { statement: ParsedStatement; where: ReadonlyMap<
  * null when nothing is, below zero when there is more. `returned`: what was paid back whole and left out, which the app
  * may count or not.
  */
-export function missingOf(said: MonthSaid, lines: readonly { posted: Day; amount: number; trade?: string }[], returned = 0): number | null {
+export function missingOf(said: MonthSaid, lines: readonly { posted: Day; amount: number; description: string; trade?: string }[], returned = 0): number | null {
   if (said.out === undefined) return null;
-  const spent = lines.reduce((all, l) => all + (l.amount < 0 && monthOf(l.posted) === said.month && !APART.test(l.trade ?? "") ? -l.amount : 0), 0), short = said.out - spent;
+  const spent = lines.reduce((all, l) => all + (l.amount < 0 && monthOf(l.posted) === said.month && !APART.test(l.trade ?? "") && !/信用卡还款/.test(l.description) ? -l.amount : 0), 0), short = said.out - spent;
   return short === 0 || short === returned ? null : short;
 }
 

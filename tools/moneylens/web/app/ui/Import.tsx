@@ -389,7 +389,7 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
     const now = ++turn.current;
     const here = (): boolean => alive.current && now === turn.current;
     // (a file's name is said in the list, where it could not be read, and is in no record: ledger.ts)
-    const places = chosen.map(({ file, pictures, drop }) => ({ key: ++keys.current, ...(drop ? { drop } : {}), ...(file ?? pictures ? { name: (file ?? pictures![0]!).name } : {}) }));
+    const places = chosen.map(({ file, pictures, drop }) => ({ key: ++keys.current, ...(drop ? { drop } : {}), ...(file ? { name: file.name } : pictures ? { name: pictures[0]!.name } : {}) }));
     let items: Item[] = places.map((place) => ({ ...place, at: "reading" }));
     many.current = null;
     looking.current = null;
