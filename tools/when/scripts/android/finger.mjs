@@ -191,7 +191,53 @@ async function host() {
   picture("17 a swipe up the page");
 }
 
-for (const part of [friend, host])
+/** On from there: a seat, the time set, and where it is, pasted from what a map's 分享 leaves on the clipboard. */
+async function place() {
+  await touch(page.locator(".foot .btn").last());
+  await field.waitFor();
+  await wait(3000);
+  await touch(field);
+  await wait(1500);
+  shell("input text Mei");
+  await wait(800);
+  await atRest(go);
+  await touch(go);
+  // (a friend answers too: nobody sets a time alone)
+  await page.locator(".everyone").waitFor();
+  const mine = /\/when\/([a-z0-9]{8})/.exec(page.url())[1];
+  const { state } = await (await fetch(`${SITE}/api/e/${mine}`)).json();
+  await api(`/e/${mine}/me`, { name: "小李", answers: Object.fromEntries(state.days.map((d) => [`${d}:eve`, 2])) });
+  const set = page.getByRole("button", { name: /^就定/ }).first();
+  await set.waitFor();
+  await wait(4000);
+  await set.scrollIntoViewIfNeeded();
+  await touch(set);
+  const add = page.getByRole("button", { name: "加上地点" });
+  await add.waitFor();
+  await wait(8000);
+  await look("18 the ticket", { "the place for a place": add, "加到日历": page.getByRole("link", { name: "加到日历" }), "发到群里": page.getByRole("button", { name: "发到群里" }) });
+  await touch(add);
+  await field.waitFor();
+  await keysUp("19 where it is, as it opens");
+  await look("19 where it is, as it opens", { field });
+  await touch(field);
+  await wait(1500);
+  await page.evaluate(() => navigator.clipboard.writeText("Science World\nhttps://maps.app.goo.gl/AbCdEfGh12345678")).catch((e) => console.log(`  the clipboard: ${e.message}`));
+  shell("input keyevent KEYCODE_PASTE");
+  await wait(2000);
+  const pasted = await field.inputValue();
+  say("20 pasted from a map", "the name by itself", pasted || "nothing: typed instead", pasted === "Science World");
+  if (!pasted) shell("input text Science%sWorld");
+  else say("20 pasted from a map", "its link is kept", "", await sheet.locator(".spot-linked").isVisible());
+  await wait(800);
+  await look("20 pasted from a map", { field, button: go });
+  await touch(go);
+  await wait(3500);
+  await look("21 on the ticket", { "the place": page.locator(".ticket a.spot, .ticket-card a.spot").first() });
+  say("21 on the ticket", "the sheet has gone", await sheet.count(), !(await sheet.count()));
+}
+
+for (const part of [friend, host, place])
   try {
     await part();
   } catch (e) {

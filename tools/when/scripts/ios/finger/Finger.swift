@@ -120,7 +120,8 @@ final class Finger: XCTestCase {
     picture("10 at the table")
   }
 
-  /// The one who asks: turns the turntable, names the gathering, sends it, paints with a thumb.
+  /// The one who asks: turns the turntable, names the gathering, sends it, paints with a thumb; then sets the time and
+  /// puts where it is on the ticket.
   func test1Host() throws {
     let home = gathering.deletingLastPathComponent()
     let send = page.buttons["发给朋友"]
@@ -171,5 +172,49 @@ final class Finger: XCTestCase {
     sleep(2)
     say("8 a swipe up the page", "marked by it", "\(times(": 有空").count - before)", times(": 有空").count == before)
     picture("8 a swipe up the page")
+    place()
+  }
+
+  /// On from there: a seat, the time set, and where it is, pasted from what a map's 分享 leaves (run.sh put it on the phone's clipboard).
+  func place() {
+    func button(_ words: String) -> XCUIElement { page.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", words)).firstMatch }
+    let field = page.textFields.firstMatch
+    page.buttons["填好了"].tap()
+    guard field.waitForExistence(timeout: 20) else { return say("9 a seat", "the field for a name", "not there", false) }
+    if !keysUp() { field.tap(); _ = keysUp() }
+    field.typeText("小美")
+    page.buttons["入座"].tap()
+    // (a friend answers too, run.sh sees to it)
+    guard button("就定").waitForExistence(timeout: 90) else { return say("9 a seat", "the button that sets the time", "not there", false) }
+    sleep(4)
+    button("就定").tap()
+    let add = page.buttons["加上地点"]
+    guard add.waitForExistence(timeout: 60) else { picture("9 the ticket"); return say("9 the ticket", "the place for a place", "not there", false) }
+    sleep(12)
+    look("9 the ticket", [("the place for a place", add), ("加到日历", page.links["加到日历"]), ("发到群里", page.buttons["发到群里"])])
+
+    add.tap()
+    guard field.waitForExistence(timeout: 20) else { return say("10 where it is, as it opens", "field", "not there", false) }
+    let save = page.buttons["写到票上"]
+    say("10 where it is, as it opens", "the keyboard comes by itself", "", keysUp())
+    look("10 where it is, as it opens", [("field", field)])
+    if !keys.exists { field.tap(); _ = keysUp() }
+
+    // (the phone's own menu over the field, in whichever language it speaks)
+    let paste = safari.descendants(matching: .any).matching(NSPredicate(format: "label IN {'粘贴', 'Paste'}")).firstMatch
+    field.press(forDuration: 1.2)
+    if !paste.waitForExistence(timeout: 8) { field.tap() }
+    if paste.waitForExistence(timeout: 8) { picture("11 the phone's own menu"); paste.tap() } else { say("11 pasted from a map", "the phone's own menu", "not there: typed instead", false); field.typeText("Science World") }
+    sleep(4)
+    let name = field.value as? String ?? "–"
+    say("11 pasted from a map", "the name by itself", name, name == "Science World")
+    say("11 pasted from a map", "its link is kept", "", page.staticTexts.matching(NSPredicate(format: "label CONTAINS '地图链接'")).firstMatch.exists)
+    look("11 pasted from a map", [("field", field), ("button", save)])
+
+    save.tap()
+    sleep(5)
+    let there = page.links.matching(NSPredicate(format: "label CONTAINS 'Science World'")).firstMatch
+    look("12 on the ticket", [("the place", there)])
+    say("12 on the ticket", "the sheet has gone", save.exists ? "no" : "yes", !save.exists)
   }
 }
