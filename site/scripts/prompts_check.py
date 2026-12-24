@@ -4,7 +4,7 @@ which the tidy scripts had walked past (docs/briefs/prompts.md).
 
 usage: python3 scripts/prompts_check.py [base_url] play  [seed] [steps] [390x664] [reduced] [family]
        python3 scripts/prompts_check.py [base_url] table [seed] [steps] [phones] [family]
-       python3 scripts/prompts_check.py [base_url] fit   [family] [tv]
+       python3 scripts/prompts_check.py [base_url] fit   [family] [tv] [390x664 ...]
        python3 scripts/prompts_check.py [base_url] flick
        python3 scripts/prompts_check.py [base_url] who   [seed] [steps] [390x664] [reduced] [family]
        python3 scripts/prompts_check.py [base_url] hunt  [seed] [steps] [phones] [family]
@@ -363,10 +363,16 @@ def fit(browser):
     hands = [(1600, 900, [920, 400, "hands"]), (1600, 900, [860, 370, "hands"])]
     big = hands + ([(1600, 900, [960, 560, "acts"])] if FAMILY else [(1600, 900, size) for size in ([1240, 570], [860, 380], [760, 500])])
     screens = big if "tv" in ARGS else screens + big
+    only = [tuple(map(int, a.split("x"))) for a in ARGS[1:] if re.fullmatch(r"\d+x\d+", a)]
+    if only:
+        screens = [x for x in screens if x[:2] in only]
     for w, h, n in screens:
         for lang in ("zh", "en"):
             size = n if isinstance(n, list) else None
             pg = alone(browser, 4 if size else n, w, h, lang)
+            # (with a card up: the three ways over the cover are gone, and the card has their room)
+            pg.locator(".pd-main").tap()
+            pg.wait_for_timeout(900)
             r = pg.evaluate(MEASURE, {"lang": lang, "family": FAMILY, "size": size, "only": size[2] if size and len(size) > 2 else None, "names": ["Li", "阿杰", "Alexandra", "🐯虎妞", "STEVE WINWOOD", "温哥华最能喝的那个小王子"]})
             print(f"{'the big screen' if size else f'{w}x{h}, {n} people'}, {lang}: a card is {r['deck'][0]}x{r['deck'][1]}, {r['n']} looks, {r['room']}px to spare, {len(r['out'])} wrong", flush=True)
             for x in r["out"][:4]:
@@ -541,6 +547,8 @@ def hunt(browser):
             for g in here():
                 if now[0] == "hand" and not at(g).get("given"):
                     tap(g.locator(".pdn-answer.nw-give"))
+                elif now[0] == "hand" and g.locator(".wd-ask.is-more > .pd-undo").count():
+                    tap(g.locator(".wd-ask.is-more > .pd-undo"))
                 elif now[0] == "guess" and not at(g).get("pick"):
                     tap(g.locator(".pd-one:not([aria-disabled])").nth(rnd.randrange(many)))
                 elif now[0] != "guess":
@@ -609,10 +617,13 @@ def hunt(browser):
                 if g.locator("dialog[open]").count():
                     g.keyboard.press("Escape")
                     g.wait_for_timeout(250)
-            went = drive()
+            # (a few places further each time, or it never gets to the end of a round)
+            went = True
+            for _ in range(4):
+                went = went and drive()
+                rounds += at(host).get("phase") == "over"
             host.wait_for_timeout(900)
             seen = [(at(g).get("phase"), at(g).get("n"), at(g).get("left"), len(at(g).get("gave", []))) for g in everyone]
-            rounds += seen[0][0] == "over"
             if not went:
                 wrong("it stands still for 45 seconds", seen, did[-20:])
             if len(set(seen)) != 1:

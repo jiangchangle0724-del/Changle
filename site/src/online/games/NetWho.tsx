@@ -1,4 +1,4 @@
-import { Hand, PenLine, Plus, Undo2 } from "lucide-react";
+import { ArrowLeft, Hand, PenLine, Plus, Undo2 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { TimerArc } from "../../components/TimerArc";
@@ -64,6 +64,8 @@ export function NetWho({ v, h }: { v: PromptsView; h: HuntView }) {
   }, [sent, h.given]);
   const [mine, setMine] = useState<number[]>([]);
   const choosing = handing && !watching && sent === null && (h.given === 0 || more);
+  // (looking for another, with one handed in: they can think better of it, or nobody could go on if it's their turn to read)
+  const oneMore = choosing && h.given > 0;
   // (thrown to the right without meaning to: while everyone is still handing in, it can come back)
   const undo = handing && !watching && !choosing && sent === null && h.last !== null;
   const handIn = (what: { at: number } | { text: string }) => {
@@ -263,8 +265,12 @@ export function NetWho({ v, h }: { v: PromptsView; h: HuntView }) {
       </PromptDeck>
 
       <div className="pd-side">
-        <div className={`pd-ask${choosing || undo ? " wd-ask" : ""}`}>
-          {choosing || undo ? null : h.phase === "guess" ? <TimerArc seconds={GUESS_S} running endsAt={v.endsAt} offset={offset} size={44} /> : <span />}
+        <div className={`pd-ask${choosing || undo ? " wd-ask" : ""}${oneMore ? " is-more" : ""}`}>
+          {oneMore ? (
+            <button type="button" className="pd-undo" onClick={() => setMore(false)} aria-label={zh ? "不交了，回去" : "Never mind, go back"}>
+              <ArrowLeft size={22} aria-hidden="true" />
+            </button>
+          ) : choosing || undo ? null : h.phase === "guess" ? <TimerArc seconds={GUESS_S} running endsAt={v.endsAt} offset={offset} size={44} /> : <span />}
           <p role="status" className={out ? "is-said" : undefined}>
             {ask()}
           </p>
