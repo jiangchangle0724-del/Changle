@@ -468,8 +468,17 @@ export function readCustomNote(input: unknown): { words: string; photos: string[
   return words || photos.length ? { words, photos: [...new Set(photos)] } : null;
 }
 
-/** The phones told of one are kept with an order's (push_subs), under a name no order's code can be. */
+/** The phones told of one are kept with an order's (push_subs), under a name no order's code can be; so is a round of deliveries' stop at its door (T118). */
 export const customRef = (code: string): string => `c:${code}`;
+/** …and its code, from such a name; null for an order's. */
+export const refCustom = (ref: string): string | null => (ref.startsWith("c:") ? ref.slice(2) : null);
+
+/** 送货路线 (T118): to be brought to somebody's door: agreed to, not theirs yet. */
+export const customToBring = (one: Pick<CustomRequest, "how" | "status">): boolean => one.how === "delivery" && (one.status === "agreed" || one.status === "making" || one.status === "ready");
+/** …and by today: it's ready, or it was promised for today or before. (Next week's cake isn't in anybody's way yet.) */
+export const customDue = (one: Pick<CustomRequest, "how" | "status" | "day">, today: string): boolean => customToBring(one) && (one.status === "ready" || one.day <= today);
+/** What it is, for whoever hands it over: "生日蛋糕 · 8 寸 · 抹茶". What they wrote in their own words stays on its own page. */
+export const customSaid = (one: Pick<CustomRequest, "what" | "answers">): string => [one.what, ...one.answers.filter((answer) => !answer.own).map((answer) => answer.value)].join(" · ");
 
 // ---------- 示例店 ----------
 
