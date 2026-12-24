@@ -128,7 +128,7 @@ Spring, Shenyang, Simple Duet, Skye Cuillin, Sneaky Adventure, Sneaky Snitch, St
 Chance, The Builder, The Show Must Be Go, There is Romance, Thinking Music, Touching Moments Two - Higher,
 Umbrella Pants, Undaunted, Vadodora, Vivacity, We Wish you a Merry Christmas, Zanzibar, NewsSting.
 
-**The places and most of the effects** (`place/` and `fx/`) are cut from 250 recordings on Freesound that their makers
+**The places and most of the effects** (`place/` and `fx/`) are cut from 302 recordings on Freesound that their makers
 gave to the public domain (CC0 1.0), as collected in FSD50K; which clip is which sound, and who recorded it, is in
 [docs/drama-foley-sources.md](docs/drama-foley-sources.md). The rest (the telephone's ding, the heartbeat, the loon, the
 mahjong tiles…: `MADE` in the script) are the site's own, added up from waves.
