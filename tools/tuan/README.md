@@ -1856,6 +1856,10 @@ above). Not in WeChat, where it says how to get out.
   own on the free plan). The service worker shows it (`push` in `src/client/sw.js`, an order's
   newest replacing its last, with the white badge from `scripts/icons.mjs` in Android's status bar);
   a tap opens its page, in the app's window if one is open.
+- **How many wait, on the icon** (T117): put on a home screen or a dock, the back office's icon has the number of
+  orders, bookings and things to make that wait for this merchant's word, at all their shops: said by its pages each
+  time they've counted (`src/client/waiting.ts`), and one more by the service worker for each push that brings one while
+  no page is open (a message's `w`). Only where the phone has a place for it, which an iPhone does once it may notify.
 - **On the phone** (`ui/push.tsx`): turned on from a tap (the phone's permission first, straight from
   the tap: Safari asks only then), the subscription made with the Worker's key (made again if it was
   made with another), the Worker told; what it asked for is kept on the phone (`tuan.push`) and
