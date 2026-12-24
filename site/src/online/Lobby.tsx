@@ -156,6 +156,14 @@ function LobbyTable() {
   /* ---------- who, and enough of them ---------- */
   const players = seats.filter((s) => !s.watch);
   const need = Math.max(0, ONLINE_MIN[game.id] - players.length);
+  /** More people than the game seats at a time (尤克牌 with ten): the host hears it before picking it. */
+  const crowded = (id: GameId) => players.length > GAME_BY_ID[id].maxPlayers;
+  const turns = (id: GameId) =>
+    crowded(id) && (
+      <p className="hint dish-short">
+        {zh ? `一次最多 ${GAME_BY_ID[id].maxPlayers} 个人玩，你们 ${players.length} 个，轮着来` : `${GAME_BY_ID[id].maxPlayers} play at a time, and there are ${players.length} of you: take turns`}
+      </p>
+    );
   const hostName = nameOf(host);
   const casting = !!mine?.watch;
   const wish = mine?.want === game.id;
@@ -229,10 +237,13 @@ function LobbyTable() {
           {zh ? `还差 ${short} 人，叫人来` : `${short} more to play. Invite`}
         </button>
       ) : (
-        <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => { setCard(null); start(); }}>
-          <Play size={19} aria-hidden="true" />
-          {had.includes(id) ? (zh ? "再来一局" : "Play again") : zh ? "开始" : "Start"}
-        </button>
+        <>
+          <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => { setCard(null); start(); }}>
+            <Play size={19} aria-hidden="true" />
+            {had.includes(id) ? (zh ? "再来一局" : "Play again") : zh ? "开始" : "Start"}
+          </button>
+          {turns(id)}
+        </>
       );
     return (
       <>
@@ -253,6 +264,7 @@ function LobbyTable() {
           {zh ? "就玩这个" : "Let's play this"}
         </button>
         {short > 0 && <p className="hint dish-short">{zh ? `还差 ${short} 人，先选好也行` : `${short} more needed. You can pick it now`}</p>}
+        {turns(id)}
       </>
     );
   };
@@ -332,7 +344,7 @@ function LobbyTable() {
           </p>
           <p className="pick-meta">
             <span lang={zh ? "en" : "zh-CN"}>{zh ? game.name.en : game.name.zh}</span>
-            <span className={need ? "is-off" : undefined}>{ui("playersCount", { n: people })}</span>
+            <span className={need || crowded(game.id) ? "is-off" : undefined}>{ui("playersCount", { n: people })}</span>
             <span>{zh ? `${game.minutes} 分钟` : `${game.minutes} min`}</span>
             {again && <span>{zh ? "今晚玩过" : "Played tonight"}</span>}
           </p>

@@ -7,6 +7,7 @@ import { PromptAi, PromptAiNote, usePromptsAi } from "../../games/PromptAi";
 import { CoverCard, PromptCard, PromptDeck, ShowCard, Stamp } from "../../games/PromptCard";
 import { PromptOwn } from "../../games/PromptOwn";
 import { PromptPeople } from "../../games/PromptPeople";
+import { PromptSay } from "../../games/PromptSay";
 import { Choice, More, Toggle } from "../../games/Setup";
 import { WayTabs } from "../../games/WayTabs";
 import { UI, type T } from "../../i18n";
@@ -356,7 +357,7 @@ function NetCards({ v, onWrite, onFlag }: { v: PromptsView; /** 自己出题 */ 
           <div className="pd-ask">
             {v.phase === "answer" ? <TimerArc seconds={30} running endsAt={v.endsAt} offset={offset} size={44} /> : <span />}
             <p role="status" className={told ? "is-said" : undefined}>
-              {ask()}
+              <PromptSay lang={lang}>{ask()}</PromptSay>
             </p>
             {/* the host has answered and doesn't want to wait for the rest */}
             {v.phase === "answer" && isHost && (watching || aboutMe || v.mine !== null) ? (
@@ -403,7 +404,6 @@ function NetCards({ v, onWrite, onFlag }: { v: PromptsView; /** 自己出题 */ 
             onTap={
               !never && v.phase === "answer" && !watching
                 ? (pid) => {
-                    if (pid === me) return;
                     if (sound) sfx.pluck(6, 0.8);
                     haptic(12);
                     g("vote", { target: pid });
