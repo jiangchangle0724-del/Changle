@@ -1172,7 +1172,8 @@ function PreviewView({ store, step, book, toggle, amend, held, keep, cancel, cha
       {/* (this file says what kind of merchant each is, which the lines here already did not have) */}
       {taking === 0 && shown.fills.length > 0 && <Note tone="done">{t("previewFills", { n: shown.fills.length })}</Note>}
       {shots && <p class="hint">{t("shotsTap")}</p>}
-      <ul class="list lines">
+      {/* (a year of a payment app's bill is thousands of rows: only those near the screen are laid out) */}
+      <ul class={shown.rows.length > 150 ? "list lines is-long" : "list lines"}>
         {/* (under the name it will have among the transactions; the statement's own words after it, where they say more: what stands beside the name alone, where the name is theirs) */}
         {shown.rows.map((row, i) => {
           const said = row.classified.merchant ?? lineTitle(row.line), words = said === row.line.description && row.line.memo ? row.line.memo : wording(row.line), fill = row.held === undefined ? undefined : fills.get(row.held), left = step.without.includes(i);
