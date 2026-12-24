@@ -237,3 +237,44 @@ describe('定时塌的东西（until）', () => {
     sim.destroy();
   });
 });
+
+describe('派对夜一局的时限（12-23，callTime）', () => {
+  test('时间到就停在这儿，事件带着 late；赢了以后再叫不算；没人赢的一起闯关不笑', async () => {
+    const sim = await createSim(flat(), 2, race());
+    run(sim, 0.5);
+    sim.step(dt);
+    sim.callTime([1]);
+    expect([sim.won, sim.late, sim.winners]).toEqual([true, true, [1]]);
+    expect(sim.events).toContainEqual({ type: 'win', who: [1], late: true });
+    sim.callTime([0]);
+    expect(sim.winners).toEqual([1]);
+    expect(resultsOf(sim)).toMatchObject({ late: true, winners: [1] });
+    sim.destroy();
+    const climb = await createSim(flat(), 2, { mode: 'climb' });
+    run(climb, 0.5);
+    climb.callTime([]);
+    expect(climb.players.map((p) => p.face)).not.toContain('win');
+    expect(resultsOf(climb).late).toBe(true);
+    climb.destroy();
+    // 平常打完的不带 late
+    const done = await createSim(flat(), 2, { mode: 'climb' });
+    for (const i of [0, 1]) goalIn(done, i);
+    const evs = run(done, 1);
+    expect(evs.filter((e) => e.type === 'win')).toEqual([{ type: 'win' }]);
+    expect(resultsOf(done).late).toBeUndefined();
+    done.destroy();
+  });
+
+  test('比谁先：各过各的检查点；抢元宝可以改成抱几秒才算赢', async () => {
+    const sim = await createSim(flat(), 2, race());
+    run(sim, 0.3);
+    expect([sim.passedBy(0), sim.passedBy(1)]).toEqual([-1, -1]);
+    sim.teleport(0, 700, 516);
+    run(sim, 0.2);
+    expect([sim.passedBy(0), sim.passedBy(1)]).toEqual([0, -1]);
+    sim.destroy();
+    const gold = await createSim(levelsFor('gold')[0]!, 2, { mode: 'gold', hold: 10 });
+    expect(gold.gold!.need).toBe(10);
+    gold.destroy();
+  });
+});
