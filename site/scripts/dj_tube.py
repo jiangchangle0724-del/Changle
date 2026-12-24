@@ -1,10 +1,9 @@
-"""打碟 · DJ Booth: what the checks with a whole song from YouTube share (dj_youtube_check.py,
-dj_floor3d_check.py, dj_player_check.py, dj_shared_check.py): YouTube's player, standing in, the
-phones' player, and a song coming on by itself."""
+"""打碟 · DJ Booth: YouTube's player, standing in, for the checks where a whole song plays (dj_party_check.py, dj_night.py,
+dj_midnight_check.py), and the room's deck as a page has it."""
 import os, sys
 
 sys.path.insert(0, os.path.dirname(__file__))
-from party_test import until, ok, view  # noqa: E402
+from party_test import view  # noqa: E402
 
 # YouTube's IFrame API, standing in: a player that loads, buffers a video's start the first time,
 # plays an ad first (__ytConf.ads), errors on a video it won't play (__ytConf.bad), and with
@@ -77,36 +76,3 @@ if (window.onYouTubeIframeAPIReady) window.onYouTubeIframeAPIReady();
 def deck(pg):
     return (view(pg) or {}).get("deck") or {}
 
-
-def key(ph, n):
-    """A phone's player (Steve on Nov 12): 0 上一曲, 1 暂停 or 播放, 2 切歌."""
-    return ph.locator(".djk-player-keys .djk-key").nth(n)
-
-
-def hold(tv, ph):
-    """暂停 from a phone: the room holds its music (a song up next waits, ready, in the TV's corner)."""
-    key(ph, 1).click()
-    ok(until(lambda: deck(tv).get("paused", 0) > 0, 4000), "(held: nothing comes up next)")
-
-
-def carry_on(tv, ph):
-    """播放 from a phone, after `hold`."""
-    key(ph, 1).click()
-    ok(until(lambda: deck(tv).get("paused", 1) == 0, 4000), "(播放: it carries on)")
-
-
-def drop_into(tv, phones, who, whole=True, press=None):
-    """The song up next is `who`'s: the room switches into it by itself (点歌模式, the booth's only way
-    since Nov 12: nothing to build up or press). A room held (`hold`) carries on first, from
-    `press`'s phone or the first. Whole: the room says the whole song plays."""
-    ok(until(lambda: (deck(tv).get("up") or {}).get("by") == who or (deck(tv).get("song") or {}).get("by") == who, 6000), "up next")
-    if deck(tv).get("paused"):
-        carry_on(tv, press or phones[0])
-    if whole:
-        ok(until(lambda: (deck(tv).get("song") or {}).get("by") == who, 60000, 50), "it comes on by itself: the whole song's time")
-    else:
-        landed = until(lambda: (deck(tv).get("now") or {}).get("by") == who and not deck(tv).get("drop"), 60000, 50)
-        if not landed:
-            dk = deck(tv)
-            print("   (the deck:", {k: dk.get(k) for k in ("a", "b", "fader", "up", "now", "drop", "last", "sounding")}, ")")
-        ok(landed, "it lands")

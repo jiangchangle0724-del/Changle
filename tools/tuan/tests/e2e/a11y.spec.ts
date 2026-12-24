@@ -4,7 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import type { BoardMoved, CodesSetup } from "../../src/api.ts";
 import { SESSION } from "../accounts.ts";
-import { as, DAY, order, phone, start, still, storeOf, word } from "./help.ts";
+import { as, DAY, openDay, order, phone, start, still, storeOf, word } from "./help.ts";
 
 /** What axe finds serious or critical on the page once nothing is moving (a card rising in is faint for a moment), one line each. */
 async function serious(page: Page): Promise<string[]> {
@@ -552,7 +552,7 @@ test("定制 (T83): a shop's page, asking for a cake and its ticket; the shop's 
   await read(buyer, "asking, with things missing");
   await buyer.locator('textarea[name="words"]').fill("一只小兔子，粉色的");
   await buyer.locator(".made-pick").nth(1).click();
-  await buyer.locator('.cal-day[data-state="open"]').nth(2).click();
+  await (await openDay(buyer, 2)).click();
   await buyer.fill('input[name="name"]', "林小姐");
   await buyer.fill('input[name="phone"]', "604 555 0143");
   await read(buyer, "asking");

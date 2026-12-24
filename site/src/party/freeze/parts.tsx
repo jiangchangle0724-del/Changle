@@ -86,8 +86,8 @@ export function MirrorHint({ here }: { here: boolean }) {
             ? "身上有光边才算看到，没有就走近一点；人多把手机横过来。变木头时试试别动"
             : "No glowing edge on you? Come a bit closer. Lots of you? Lay it sideways. When it turns to wood, try not to move"
           : zh
-            ? "离手机两三步，全身进画面，灯别太暗。画面只留在这部手机上"
-            : "Two or three steps away, all of you in the picture, not too dark. It stays on this phone"}
+            ? "离手机两三步，全身进画面，灯别太暗。画面只留在这部手机上，变木头那几秒玩完能存"
+            : "Two or three steps away, all of you in the picture, not too dark. It stays on this phone; the seconds in wood can be saved at the end"}
       </p>
     </div>
   );
@@ -206,7 +206,7 @@ export function Options({ setup, onChange, camNote }: { setup: Setup; onChange: 
         <Toggle
           icon={<Camera aria-hidden="true" />}
           label={zh ? "手机当裁判" : "Phone judges"}
-          note={!canSee ? (zh ? "这个浏览器打不开摄像头" : "This browser can't open a camera") : (camNote ?? (zh ? "手机立起来对着大家：音乐一停，画面里的人全变木雕，框出谁动了。画面不出这部手机" : "Stand it up facing everyone: when the music stops you all turn to wood, and it boxes whoever moves. The picture stays on this phone"))}
+          note={!canSee ? (zh ? "这个浏览器打不开摄像头" : "This browser can't open a camera") : (camNote ?? (zh ? "手机立起来对着大家：音乐一停，画面里的人全变木雕，框出谁动了。画面只在这部手机上，玩完能把变木头那几秒存成小视频" : "Stand it up facing everyone: when the music stops you all turn to wood, and it boxes whoever moves. The picture stays on this phone; at the end you can keep those few seconds as a video"))}
           on={setup.cam}
           disabled={!canSee}
           onChange={(cam) => onChange({ cam })}

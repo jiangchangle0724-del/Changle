@@ -33,12 +33,12 @@ export function clickIn(x: Float32Array, rate: number): number | null {
   return at < 0 ? null : at / rate;
 }
 
-async function load(b: Bus, id: string, now: boolean): Promise<Tape | null> {
+async function load(c: BaseAudioContext, id: string, now: boolean): Promise<Tape | null> {
   const f = SONG_FILES[id];
   try {
     const res = await fetch(f.file, { priority: now ? "high" : "low" });
     if (!res.ok || !/audio|octet/.test(res.headers.get("content-type") ?? "")) return null;
-    const buf = await b.c.decodeAudioData(await res.arrayBuffer());
+    const buf = await c.decodeAudioData(await res.arrayBuffer());
     const click = clickIn(buf.getChannelData(0), buf.sampleRate);
     if (click == null || click + CLICK_S + f.secs > buf.duration + 0.001) return null;
     return { buf, from: click + CLICK_S, secs: f.secs, bars: f.bars, starts: f.starts };
@@ -60,7 +60,7 @@ export function warm(id: string | null | undefined, now = false): Promise<Tape |
   const b = bus();
   // someone who asked their phone to save data gets the live music, which needs none
   if (!b || (navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return Promise.resolve(null);
-  const p = load(b, id, now).then((t) => {
+  const p = load(b.c, id, now).then((t) => {
     if (tapes.get(id) !== p) return t;
     if (t) tapes.set(id, t);
     else tapes.delete(id);
@@ -69,6 +69,12 @@ export function warm(id: string | null | undefined, now = false): Promise<Tape |
   tapes.set(id, p);
   while (tapes.size > KEEP) tapes.delete(tapes.keys().next().value!);
   return p;
+}
+
+/** A song for a film (film/sound.ts): it has its sound even on a phone whose own is off, so it's made ready on the film's context `c`. What's kept for the next round stays as it is. */
+export async function tapeFor(c: BaseAudioContext, id: string): Promise<Tape | null> {
+  if (!SONG_FILES[id]) return null;
+  return (await tapes.get(id)) ?? load(c, id, true);
 }
 
 /** The song, if it's here already. */

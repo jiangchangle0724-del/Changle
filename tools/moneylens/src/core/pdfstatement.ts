@@ -417,7 +417,7 @@ const NUMBER = /^(?:(?:your )?(?:card|account) (?:number|no\.?|#)|numero de (?:c
 const MASKED = /(?:^|\D)(?=[\d ]*[x*])[\dx*]{4}[ -]?[\dx*]{4}[ -]?[\dx*]{4}[ -]?(\d{4})(?!\d)/;
 /** Two days with something between them, the last with its year: "NOV 24 TO DEC 23, 2026", "Nov. 30/26 - Dec. 31/26". */
 const ONE_DAY = `(?:${WORD}\\.? ?\\d{1,2}(?:,? \\d{4}|/\\d{2})?|\\d{1,2}[ -]${WORD}\\.?(?:,?[ -]\\d{4})?|\\d{4}[-/.]\\d{1,2}[-/.]\\d{1,2})(?!\\d)`;
-const RANGE = new RegExp(`(?<![\\p{L}\\p{N}])(${ONE_DAY})\\s*(?:to|-|–|—|au|through|至)\\s*(${ONE_DAY})`, "giu");
+const RANGE = new RegExp(`(?:^|[^\\p{L}\\p{N}])(${ONE_DAY})\\s*(?:to|-|–|—|au|through|至)\\s*(${ONE_DAY})`, "giu");
 /** Headings over a card's lines that say what kind they are. */
 const PAYMENTS = /^(?:your |new )*payments?(?: received)?(?: (?:and|&) credits?)?$|^(?:vos )?paiements?$/;
 const INTEREST = /^(?:your )?interest(?: charges?)?$|^(?:vos )?interets?$/;

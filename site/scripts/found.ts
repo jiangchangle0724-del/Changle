@@ -18,6 +18,7 @@ import { RULES } from "../src/data/rogue13";
 import { CARDS } from "../src/data/straightface";
 import { TITLE_PACK, TITLES } from "../src/data/superlatives";
 import { DARES, SECRETS, TRUTHS } from "../src/data/truthDare";
+import { FESTIVE } from "../src/data/truthFestive";
 import { BANKS } from "../src/data/undercover";
 import { DEFAULT_SLICES } from "../src/data/wheel";
 import { GAME_BY_ID, type GameId } from "../src/games/registry";
@@ -45,6 +46,9 @@ const t = (zh: string, en: string): T => ({ zh, en });
 const over = (n: number) => (n < 1000 ? Math.floor(n / 10) * 10 : Math.floor(n / 100) * 100);
 const words = over(Object.values(BANKS).reduce((n, bank) => n + bank.length, 0));
 const questions = over(TRUTHS.length + DARES.length + SECRETS.length);
+const festive = over(Object.values(FESTIVE).flat().length);
+/** a mild truth of a feast's, to show what they're like */
+const feasts = (season: "xmas" | "nye" | "cny", lang: Lang) => FESTIVE.truth.find((c) => c.season === season && c.heat === 1)![lang];
 // (Christmas and Lunar New Year have a deck of their own, for as long as they last)
 const decks = HEADS_DECKS.filter((deck) => !deck.season);
 const heads = over(decks.reduce((n, deck) => n + deck.words.length, 0));
@@ -63,6 +67,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
       asks: [
         ["有人不想玩太过的题怎么办？", "先选尺度：温和、辣、特辣，每档只抽自己这档的题。再点开「这桌的人」，替他关掉不想碰的那一类，轮到他就跳过。"],
         ["能加自己的题吗？", "能，自己写的题会放进牌堆，和别的题一起抽。"],
+        ["圣诞、跨年、过年有应景的题吗？", `有，${festive} 多道，到日子自己混进牌堆，三张里有一张。圣诞（12 月 17 到 26 日）像「${feasts("xmas", "zh")}」，跨年（12 月 27 日到 1 月 3 日）像「${feasts("nye", "zh")}」，过年（除夕前九天到元宵节）像「${feasts("cny", "zh")}」`],
       ],
     },
     en: {
@@ -72,6 +77,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
       asks: [
         ["What if somebody doesn't want the risky ones?", "Pick the heat first: mild, spicy or extreme, and each deals only its own cards. Then, under People, switch off the kind of card they'd rather skip."],
         ["Can we add our own?", "Yes. What you write goes into the pile with the rest."],
+        ["Are there Christmas and New Year's truth or dare questions?", `Yes, ${festive}+ that only come up then, one card in three. Christmas, December 17 to 26: “${feasts("xmas", "en")}” New Year's, December 27 to January 3: “${feasts("nye", "en")}” And Lunar New Year, up to the Lantern Festival: “${feasts("cny", "en")}”`],
       ],
     },
     like: ["prompts", "king", "superlatives"],
@@ -518,6 +524,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
       steps: ["每人用自己的手机，控制人群里的一个人。", "走得像路人，别让人看出哪个是你。", "认出对手就出拳。打到路人，你会愣一下。", "淘汰挑战赛打 5 关，每关换一种玩法：混战、烫手团子、抢皇冠、木头人。"],
       asks: [
         ["一个人能玩吗？", "能，一台手机闯 32 关，越往后越难。"],
+        ["每天有新的吗？", "有。「今日一关」每天换一个，所有人都一样，过了可以把时间发给朋友，看谁更快。"],
         ["看电视会不会看出谁是真人？", "不会。电视上看得到整个人群，不标出谁是真人。"],
       ],
     },
@@ -527,6 +534,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
       steps: ["Everyone steers one person in the crowd from their own phone.", "Walk like a passer-by, so nobody can tell which one is you.", "Spot a rival and punch. Hit a passer-by and you're stunned.", "The Gauntlet has five stages, each a different game: a brawl, a hot dumpling, a crown to grab, statues."],
       asks: [
         ["Can I play alone?", "Yes. On one phone there are 32 levels, harder as you go."],
+        ["Is there something new every day?", "Yes. Today's level changes every day and is the same for everyone. Send a friend your time to beat."],
         ["Does the TV give people away?", "No. It shows the whole crowd, and never marks who's human."],
       ],
     },

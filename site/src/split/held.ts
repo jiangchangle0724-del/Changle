@@ -1,9 +1,10 @@
 /*
  * A press that lasts still counts. In an app a button answers when the finger lifts, however long it was down. A
- * phone's browser takes anything past half a second for a long press instead and drops it: Android's opens a menu of
- * its own over a link, an iPhone's does nothing, and whoever presses slowly presses for nothing (seen on the simulated
- * iPhone, 2026-12-24: a ledger's card held two seconds never opened). So while 两清 is open, a finger that came down on
- * a link or a button, stayed where it was and lifts there is a tap.
+ * phone's browser takes a long press for something else and drops it, so whoever presses slowly presses for nothing.
+ * Measured on both (tools/split/scripts/phones, 2026-12-24): Android's Chrome tells a button nothing from 0.6 seconds
+ * on, and opens a menu of its own over a link; an iPhone's Safari begins to drag a link away after 0.67, and gives up
+ * on a button somewhere between 1.2 and 2.5. So while 两清 is open, a finger that came down on a link or a button,
+ * stayed where it was and lifts there is a tap.
  *
  * What a held finger already means something to is left alone: a text field (the phone's loupe, its 粘贴), and whatever
  * goes along with the finger (a row, the little world, an amount in the picture), because that finger has moved.
@@ -76,8 +77,9 @@ export function heldCounts(win: Window = window) {
       e.stopImmediatePropagation();
     }
   };
-  // (Android's menu for a link takes the finger away from the page. An iPhone's is off all over the site: global.css)
-  const menu = (e: Event) => {
+  // (what a phone does with a link meanwhile takes the finger away from the page: Android's menu for it, and dragging it
+  // off, on an iPhone. An iPhone's own menu is off all over the site: global.css)
+  const theirs = (e: Event) => {
     if (down && e.cancelable) e.preventDefault();
   };
 
@@ -87,7 +89,8 @@ export function heldCounts(win: Window = window) {
   win.addEventListener("touchend", end, { passive: true });
   win.addEventListener("touchcancel", cancel, first);
   win.addEventListener("click", tapped, true);
-  win.addEventListener("contextmenu", menu, true);
+  win.addEventListener("contextmenu", theirs, true);
+  win.addEventListener("dragstart", theirs, true);
   return () => {
     if (due) win.clearTimeout(due.timer);
     win.removeEventListener("touchstart", start, first);
@@ -95,6 +98,7 @@ export function heldCounts(win: Window = window) {
     win.removeEventListener("touchend", end);
     win.removeEventListener("touchcancel", cancel, first);
     win.removeEventListener("click", tapped, true);
-    win.removeEventListener("contextmenu", menu, true);
+    win.removeEventListener("contextmenu", theirs, true);
+    win.removeEventListener("dragstart", theirs, true);
   };
 }

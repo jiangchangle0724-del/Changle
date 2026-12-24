@@ -32,6 +32,8 @@ export interface PlayerView {
   face: Face;
   /** 比谁先：到终点了（停在终点里）。 */
   done?: boolean;
+  /** 走开了（主机才知道）：电视的镜头不等他。 */
+  away?: boolean;
   /** 正在起作用的道具（A9：速冻、荷叶）和还剩几秒。 */
   itemOn?: ItemId | null;
   itemLeft?: number;

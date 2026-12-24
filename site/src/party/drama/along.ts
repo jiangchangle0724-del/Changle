@@ -2,14 +2,16 @@ import { useEffect, useReducer, useRef, useSyncExternalStore } from "react";
 import { haptic } from "../../lib/sfx";
 import type { DramaView } from "../../shared/protocol";
 import type { LiveCue } from "./cues";
-import { ear, hearing, keepEar, wantsEar, type EarState } from "./ear";
+import { ear, hearing, keepWay, readWay, type EarState, type ReadWay } from "./ear";
 import { Follower } from "./follow";
 
 /**
  * 朗读 without a tap a line (Steve on Dec 22: 不需要一个一个点下一句): where the reader's page is in the words,
- * and what moves it. It listens and keeps up with the reader (`listen`), or goes at a pace they choose
- * (`glide`). Moved every frame and painted by Reader.tsx straight onto the page; React hears of it only when
- * something a person can press has changed.
+ * and what moves it. Their finger (`hand`: the line at the top is the one they're on), their voice (`listen`), or
+ * a pace they choose (`glide`). Moved every frame and painted by Reader.tsx straight onto the page; React hears of
+ * it only when something a person can press has changed.
+ *
+ * By hand it can always be read: until the phone has opened its microphone, and when it never does.
  */
 export type Pace = "slow" | "normal" | "fast";
 const PACE: Record<Pace, number> = { slow: 0.72, normal: 0.94, fast: 1.25 };
@@ -29,11 +31,11 @@ const loadSounds = (zh: boolean) => {
   if (zh && !sounds) void import("../../data/dramaSounds").then((m) => (sounds = m.soundsOf), () => {});
 };
 
-/** After the last word, before the stars: long enough to look up. */
-const AFTER_MS = { listen: 2200, glide: 4000 };
+/** After the last word, before the stars: long enough to look up. (By hand it waits for the button.) */
+const AFTER_MS = { hand: Infinity, listen: 2200, glide: 4000 };
 /** The last word or two are easily lost (a voice drops, the phone doesn't catch it): quiet for this long there, and it's over. */
 const TAIL_MS = 2400;
-/** Never a word in this long since the ear was opened: it won't be heard here, so the page goes by itself. */
+/** Never a word in this long since the ear was opened: it won't be heard here, so they go on by hand. */
 const MUTE_MS = 9000;
 
 type Hooks = { onLine: (line: number) => void; onDone: () => void };
@@ -42,14 +44,18 @@ export class Along {
   readonly f: Follower;
   /** how many pieces are lit (with a fraction, on its way to the next) */
   shown = 0;
-  mode: "listen" | "glide";
+  mode: ReadWay;
   pace: Pace = keptPace();
   /** stopped by a tap on the button */
   held = false;
   /** the last word has been said: when that was (performance.now()), 0 before */
   overAt = 0;
-  /** why it goes by itself, when they had asked for listening */
+  /** why it's by hand, when they had asked for listening */
   note: "refused" | "mute" | null = null;
+  /** by hand: the line to bring to the top, for the page to scroll to (null: it's where they put it) */
+  goTo: number | null = null;
+  /** by hand: at the bottom of the page */
+  atEnd = false;
   /** when a finger last moved the words: the page leaves them where they were put for a moment */
   handAt = -1e9;
   private cum: number[] = [0];
@@ -74,7 +80,7 @@ export class Along {
     this.f = new Follower(lines, zh, soundsOf);
     for (const p of this.f.pieces) this.cum.push(this.cum[this.cum.length - 1] + p.ms);
     // (opened in the tap that started the reading: a page that comes back in the middle has no ear yet)
-    this.mode = ear.state !== "off" && ear.state !== "refused" ? "listen" : "glide";
+    this.mode = ear.state !== "off" && ear.state !== "refused" ? "listen" : readWay() === "glide" ? "glide" : "hand";
     if (ear.state === "refused") this.note = "refused";
     // (in the language it is read in: the table may have changed its mind)
     if (this.mode === "listen") {
@@ -114,6 +120,14 @@ export class Along {
   get level() {
     return ear.level;
   }
+  /** The microphone was asked for a while ago, and the phone hasn't said a thing. */
+  get slow() {
+    return this.mode === "listen" && ear.slow;
+  }
+  /** The reader's finger has the words: they asked for that, or their phone's ear isn't open yet. */
+  get byHand() {
+    return this.mode === "hand" || (this.mode === "listen" && ear.state === "asking");
+  }
 
   /* ---------- what a person does ---------- */
 
@@ -134,28 +148,59 @@ export class Along {
     }
     this.tell();
   }
-  /** 听着我读 and back: from a tap, so the phone may ask for its microphone. */
-  listen(on: boolean) {
-    keepEar(on);
+  /** 自己滑, 听着走, 自动走: from a tap, so the phone may ask for its microphone. */
+  choose(way: ReadWay) {
+    keepWay(way);
+    haptic(8);
     this.held = false;
     this.note = null;
     this.overAt = 0;
-    if (on && hearing()) {
+    this.goTo = null;
+    if (way === "listen" && hearing()) {
       loadSounds(this.zh);
       this.mode = "listen";
       this.openedAt = performance.now();
       this.anyWord = false;
       ear.open(this.zh);
     } else {
-      this.mode = "glide";
+      this.mode = way === "listen" ? "hand" : way;
       ear.close();
     }
-    this.sync();
+    this.fromLine();
     this.tell();
+  }
+  /** By hand: the line that has come to the top is the one they're on. */
+  row(line: number, end: boolean) {
+    if (line !== this.line) {
+      const k = Math.max(0, this.f.pieces.findIndex((p) => p.line >= line));
+      this.f.jump(k);
+      this.shown = k;
+      this.sync();
+      this.report();
+    }
+    if (end !== this.atEnd) {
+      this.atEnd = end;
+      this.tell();
+    }
+  }
+  /** (from the start of the line they're on: a finger, a voice and a clock each stop in another part of it) */
+  private fromLine() {
+    const k = this.f.pieces.findIndex((p) => p.line >= this.line);
+    if (this.byHand && k >= 0) {
+      this.f.jump(k);
+      this.shown = k;
+      this.goTo = this.line;
+    }
+    this.atEnd = false;
+    this.sync();
   }
   /** A tap on a word: from there. */
   tap(piece: number) {
     haptic(8);
+    if (this.byHand) {
+      this.goTo = this.f.pieces[piece]?.line ?? 0;
+      return;
+    }
     this.f.jump(piece);
     this.shown = piece;
     this.overAt = 0;
@@ -171,6 +216,7 @@ export class Along {
     this.f.jump(at);
     this.shown = at;
     this.line = line;
+    if (this.byHand) this.goTo = line;
     this.sync();
     if (tell) this.tell();
   }
@@ -185,11 +231,16 @@ export class Along {
 
   private heardOf(s: EarState) {
     if (s === "refused" && this.mode === "listen") {
-      this.mode = "glide";
+      this.mode = "hand";
       this.note = "refused";
+    }
+    if (s === "words" || s === "voice") {
+      // (open at last: from the line they've got to by themselves)
+      this.goTo = null;
+      this.atEnd = false;
+      this.openedAt = performance.now();
       this.sync();
     }
-    if (s === "words" || s === "voice") this.openedAt = performance.now();
     this.tell();
   }
 
@@ -242,15 +293,18 @@ export class Along {
     if (this.finished) return;
     const now = performance.now();
     this.startsIn -= dt;
+    // (Reader.tsx says which line has come to the top)
+    if (this.byHand) return;
     const n = this.f.pieces.length;
     if (this.mode === "listen") {
       if (ear.state === "words") {
         if (!this.anyWord && !this.held && now - this.openedAt > MUTE_MS) {
-          this.mode = "glide";
+          this.mode = "hand";
           this.note = "mute";
           ear.close();
-          this.sync();
+          this.fromLine();
           this.tell();
+          return;
         } else {
           // a touch ahead of what's been heard, which is always a moment late; never past the end of the line
           const p = this.f.pieces;
@@ -369,7 +423,7 @@ const watchEar = (f: () => void) => ear.watch({ state: f });
 
 /** 「准备好了，开始读！」: from inside that tap, the ear is opened if they want it. */
 export function openEar(zh: boolean) {
-  if (!hearing() || !wantsEar()) return;
+  if (!hearing() || readWay() !== "listen") return;
   loadSounds(zh);
   ear.open(zh);
 }

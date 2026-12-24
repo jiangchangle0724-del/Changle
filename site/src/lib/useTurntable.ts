@@ -162,7 +162,9 @@ export function useTurntable(opts: TurntableOptions): Turntable {
     dragged.current = false;
     travel.current = 0;
     lastAngle.current = angleOf(e);
-    samples.current = [{ t: performance.now(), a: lastAngle.current }];
+    // (when the finger did it, not when the page hears of it: a busy phone hears of a whole flick late and at once,
+    // and by its own clock that was a throw with all one's might, or none at all; found 2026-12-24)
+    samples.current = [{ t: e.timeStamp, a: lastAngle.current }];
     // capture only once it is really a drag: a plain tap must still reach the plate under the finger
     captured.current = false;
   };
@@ -185,28 +187,27 @@ export function useTurntable(opts: TurntableOptions): Turntable {
       }
     }
     rotation.set(rotation.get() + delta);
-    const now = performance.now();
+    const now = e.timeStamp;
     const s = samples.current;
     s.push({ t: now, a: s[s.length - 1].a + delta });
     while (s.length > 2 && now - s[0].t > 90) s.shift();
   };
 
-  const endDrag = (_e: ReactPointerEvent<Element>) => {
-    if (!dragging.current) return;
+  const letGo = (velocity: number) => {
     dragging.current = false;
-    const s = samples.current;
-    const now = performance.now();
-    let velocity = 0;
-    if (s.length >= 2) {
-      const first = s[0];
-      const last = s[s.length - 1];
-      const dt = Math.max(1, last.t - first.t);
-      // ignore a stale finger that paused before lifting
-      velocity = now - last.t > 80 ? 0 : ((last.a - first.a) / dt) * 1000;
-    }
     coast(Math.max(-2400, Math.min(2400, velocity)));
     if (dragged.current) window.setTimeout(() => (dragged.current = false), 0);
   };
+  const onPointerUp = (e: ReactPointerEvent<Element>) => {
+    if (!dragging.current) return;
+    const s = samples.current;
+    const first = s[0];
+    const last = s[s.length - 1];
+    // a finger that paused before lifting isn't throwing
+    letGo(s.length < 2 || e.timeStamp - last.t > 80 ? 0 : ((last.a - first.a) / Math.max(1, last.t - first.t)) * 1000);
+  };
+  // the finger was taken off it (the phone, or a seat that is lifted instead): not a throw either
+  const onPointerCancel = () => dragging.current && letGo(0);
 
   const spinTo = useCallback(
     (index: number) => {
@@ -280,7 +281,7 @@ export function useTurntable(opts: TurntableOptions): Turntable {
     step,
     frontIndex,
     spinning,
-    handlers: { onPointerDown, onPointerMove, onPointerUp: endDrag, onPointerCancel: endDrag },
+    handlers: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel },
     spinTo,
     flick,
     wasDragged: () => dragged.current,

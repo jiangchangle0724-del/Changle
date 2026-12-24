@@ -97,8 +97,12 @@ export function momentOf(ev: SimEvent, at: number, name: (i: number) => string):
       return { priority: ev.cause ? 3 : 2, at, zh: `${name(ev.player)} 掉下去了`, en: `${name(ev.player)} falls` };
     case 'finish':
       return ev.place === 1 ? { priority: 2, at, zh: `${name(ev.player)} 第一个到`, en: `${name(ev.player)} finishes first` } : null;
-    case 'win':
-      return { priority: 1, at, zh: '到顶的那一下', en: 'The finish' };
+    case 'win': {
+      // 比谁先、坐不住、抢元宝、红包雨有赢的人；一起到顶的没有
+      const w = ev.who?.[0];
+      if (w !== undefined) return { priority: 1, at, zh: `${name(w)} 赢的那一下`, en: `${name(w)} wins it` };
+      return { priority: 1, at, zh: ev.late ? '时间到的那一下' : '到顶的那一下', en: ev.late ? 'Time runs out' : 'The finish' };
+    }
     default:
       return null;
   }
