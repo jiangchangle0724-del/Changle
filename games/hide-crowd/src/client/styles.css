@@ -2232,10 +2232,17 @@ button.arena-option:active {
   box-shadow: inset 0 0 0 2px var(--gel-orchid);
 }
 .result-trick-next {
+  max-width: 100%;
   margin: 0 0 var(--space-3);
-  color: var(--gel-orchid);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--r-field);
+  background: var(--gel-orchid);
+  color: var(--color-bg);
+  font-size: var(--text-sm);
   font-weight: 700;
-  text-align: center;
+  line-height: var(--leading-tight);
+  text-align: start;
+  text-shadow: none;
   animation: fade-in var(--dur-enter) var(--ease-out) both;
   animation-delay: calc(var(--dur-emphasis) * 2);
 }

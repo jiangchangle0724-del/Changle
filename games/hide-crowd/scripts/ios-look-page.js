@@ -142,7 +142,7 @@
       }
       await until("result", () => $(".result"));
       await shoot("08-result", 2500);
-      await tap("button", "分享战报");
+      await tap('[aria-label="分享战报"], .result-share, button.btn-share');
       await until("poster", () => $(".poster-picture")?.naturalWidth > 1000, 30_000);
       await shoot("09-poster", 900);
     },
