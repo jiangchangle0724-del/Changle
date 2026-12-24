@@ -9,8 +9,13 @@ import type { Look } from './look';
 
 export interface GuideRun extends Climb {
   t: number;
-  /** 等人的地方：第几张、站在哪。机关照着钟走的关没有（停下来就对不上机关了）。 */
-  stops: [frame: number, x: number, y: number][];
+  /**
+   * 等人的地方：走到第几张停下来、站在哪；等到人了从第几张接着走；下一段要坐升降台、缆车，要等汽柱、摆锤的，那一样
+   * 几秒一圈（0 是不用等）：要等它转回录的时候那个样子再走，不然就踩在空气上了。
+   */
+  stops: [frame: number, x: number, y: number, leave: number, beat: number][];
+  /** 从起点出发的那一段要照的钟（没有就不写）。 */
+  beat?: number;
   /** 到顶以后站哪儿等。 */
   end: [x: number, y: number];
 }

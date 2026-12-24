@@ -53,7 +53,7 @@ C31 第三批机关同样由新字段单独启用：`peppers` 胡椒雾里攒满
 | `src/custom.ts` | 自制关（11-26）：码怎么压、怎么解，别人给的关怎么收拾（`cleanCustom`，只留编辑器放得出来的、数夹在范围里）；主机页 `?custom=码`、手机局的 `Cast.custom` 用。`src/custom.test.ts` 测它 |
 | `src/daily.ts` | 每日一关（11-26）：温哥华的日期、每天挑第几关、成绩怎么收拾和排（主机页和房间服务器共用）；挑哪关在 `src/levels.ts` 的 `dailyLevel`。`src/daily.test.ts`、`src/server/board.test.ts` 测它们 |
 | `src/today.ts`、`src/host/today.ts`、`src/ui/today.ts`、`src/climb.ts` | 追今天的第一名（12-24）：每日一关里和今天最快的那个人的影子一起跑，超过他就换成你。`climb.ts` 是影子怎么收拾、信不信得过（来追我也用）。CONTRACTS「追今天的第一名契约」 |
-| `src/guides.ts` + `src/guides/`、`src/host/guide.ts` | 陪练（12-24）：每日一关第一名还空着的时候带路的那一个。`npm run guide` 把每关录好的回放在真的物理里跑一遍，存成他怎么爬、在哪儿停下来等；每日一关里的关改过就要再跑一次 |
+| `src/guides.ts` + `src/guides/`、`src/host/guide.ts`、`src/host/clockwork.ts` | 陪练（12-24）：每日一关第一名还空着的时候带路的那一个。`npm run guide` 把每关录好的回放在真的物理里跑一遍，存成他怎么爬、在哪儿停下来等、下一段照哪一样机关的钟；每日一关里的关改过就要再跑一次 |
 | `src/boot.js` + `src/again.ts` | 网站更新、断网的时候文件没下到：打开那一下归 `boot.js`（四个页面原样带着，最普通的写法），晚下的那几块归 `again.ts`。见 CONTRACTS「网站更新的时候」 |
 | `src/net/` | 链路（A2）：`protocol.ts` 房间和链路的消息，`host-link.ts` 主机这头（发 offer、不可靠无序的数据通道、每 250 ms 量往返、3 秒没通就绕路），`pad-link.ts` 手柄这头（答 offer、每帧发输入、断了自己回来），`latency.ts` 往返统计，`snap.ts` 手机局的画面快照（主机压、手机拼成 `RemoteSim`） |
 | `index.html` + `src/host/` | 主机页：开房、跑物理、画画面、发菜单。在手机上打开就是手机局（房主也玩），电脑、电视上打开是大屏。大厅、结算、各张纸在 `src/ui/`；精彩回放在 `highlights.ts`，大厅里自己动的糯米团在 `idle.ts`，一个人闯关时和自己最快的一次一起跑在 `shadow.ts` |

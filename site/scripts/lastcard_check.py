@@ -106,7 +106,7 @@ class Table:
         self.watcher._name = "watcher"
         self.watcher.locator(".table-btn").click()
         self.watcher.wait_for_timeout(500)
-        self.watcher.locator(".ts-tv").click(); self.watcher.locator(".cast-phone", has_text=re.compile("我的手机|My phone")).click()
+        self.watcher.locator(".ts-tv", has_text=re.compile("投到电视|Put it on a TV")).click(); self.watcher.locator(".cast-phone", has_text=re.compile("我的手机|My phone")).click()
         ok(until(lambda: any(s["id"] == me(self.watcher) and s.get("watch") for s in room(host)["seats"])), "Lu just watches")
         self.watcher.keyboard.press("Escape")
         self.tv = screen(browser, "tv", 1920, 1080, self.code)
