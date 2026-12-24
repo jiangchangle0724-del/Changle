@@ -332,7 +332,7 @@ export function Me() {
       )}
 
       {!savedFirst && saved}
-      <InstallCard />
+      <InstallCard say={setToast} />
 
       {news && news.shops.length > 0 && (
         <section class="home-block" aria-labelledby="me-news">

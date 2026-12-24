@@ -2837,6 +2837,30 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   background: var(--color-text-3);
   animation: none;
 }
+@keyframes put-press {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.25);
+    opacity: 0;
+  }
+}
+@keyframes put-news {
+  from {
+    transform: translateY(-46px);
+    opacity: 0;
+  }
+}
+@keyframes put-nod {
+  to {
+    translate: 0 4px;
+  }
+}
 /* on 我的: the app on the home screen (install.tsx), its icon, a line, and a way to say no */
 .install {
   position: relative;
@@ -2878,7 +2902,288 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   height: var(--tap);
   color: var(--color-text-3);
 }
+/* how to put it on the home screen (InstallSheet.tsx): a small phone that does it, the taps beside it, and at the sheet's foot an arrow to the button to begin with */
+.put-why {
+  margin: 0;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+/* (on a short screen the taps come first) */
+@media (max-height: 600px) {
+  .put-why {
+    display: none;
+  }
+}
+.put {
+  display: grid;
+  align-items: center;
+  gap: var(--space-3);
+}
+.put[data-drawn] {
+  grid-template-columns: clamp(104px, 34%, 148px) minmax(0, 1fr);
+}
+.put-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.put-step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--tap-crowded);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-1);
+  border-radius: var(--r-field);
+  text-align: left;
+  transition: background var(--dur-enter) var(--ease-out);
+}
+.put-step[aria-current] {
+  background: color-mix(in oklab, var(--type-tool) 26%, var(--color-paper));
+}
+/* the button as the phone draws it, its number at the corner */
+.put-glyph {
+  position: relative;
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 44px;
+  height: 40px;
+  border-radius: var(--r-small);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
+  color: var(--color-text);
+  font-weight: 700;
+}
+.put-glyph[data-name] {
+  border-radius: var(--r-pill);
+  font-size: var(--text-sm);
+}
+.put-n {
+  position: absolute;
+  top: -7px;
+  left: -7px;
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  border-radius: var(--r-pill);
+  background: var(--press);
+  color: var(--on-press);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  line-height: 1;
+}
+.put-glyph img {
+  display: block;
+  border-radius: var(--r-small);
+}
+.put-say {
+  min-width: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.put-step .copy {
+  flex-shrink: 0;
+  margin: 0 0 0 auto;
+}
+.put-inline {
+  display: inline-block;
+  vertical-align: -0.2em;
+}
+.put-inline svg {
+  display: block;
+}
+/* the odd cases, folded away */
+.put-else summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  list-style: none;
+}
+.put-else summary::-webkit-details-marker {
+  display: none;
+}
+.put-else .hint {
+  margin: 0 0 var(--space-2);
+}
+.put-ruler {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 100svh;
+  visibility: hidden;
+  pointer-events: none;
+}
+/* the button to begin with is under the sheet: `--aim`, how far along the screen it is */
+.put-aim {
+  --aim: 50%;
+  --aim-left: 114px;
+  --aim-right: calc(100% - 58px);
+  position: relative;
+  height: var(--tap);
+  margin: 0 calc(-1 * var(--space-4)) calc(-1 * var(--space-2));
+}
+.put-aim span {
+  position: absolute;
+  bottom: var(--space-2);
+  left: clamp(68px, var(--aim), calc(100% - 68px));
+  padding: var(--space-1) var(--space-3);
+  transform: translateX(-50%);
+  border-radius: var(--r-pill);
+  background: var(--press);
+  color: var(--on-press);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.put-aim::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: var(--aim);
+  width: 14px;
+  height: 8px;
+  transform: translateX(-50%);
+  background: var(--press);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.put-phone {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.put-case {
+  fill: var(--color-text);
+}
+.put-island {
+  fill: var(--color-text);
+}
+.put-glass,
+.put-menu {
+  fill: var(--color-paper);
+}
+.put-menu {
+  stroke: var(--color-line);
+  stroke-width: 1px;
+}
+.put-line {
+  fill: var(--color-line);
+}
+.put-good {
+  fill: color-mix(in oklab, var(--type-tool) 34%, var(--color-paper));
+}
+.put-good[data-tint="1"] {
+  fill: color-mix(in oklab, var(--gel-coral) 30%, var(--color-paper));
+}
+.put-good[data-tint="2"] {
+  fill: color-mix(in oklab, var(--gel-jade) 32%, var(--color-paper));
+}
+.put-good[data-tint="3"] {
+  fill: color-mix(in oklab, var(--gel-cyan) 28%, var(--color-paper));
+}
+.put-bar {
+  fill: var(--color-paper);
+  stroke: var(--color-line);
+  stroke-width: 1px;
+}
+.put-field,
+.put-list {
+  fill: var(--color-surface);
+}
+.put-round,
+.put-app {
+  fill: var(--color-raised);
+}
+.put-drawn {
+  fill: none;
+  stroke: var(--color-text);
+  stroke-width: 2.6px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.put-shade {
+  fill: color-mix(in oklab, var(--night) 26%, transparent);
+}
+.put-blue {
+  fill: var(--gel-blue);
+}
+.put-tick {
+  fill: none;
+  stroke: var(--color-paper);
+  stroke-width: 2px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.put-on {
+  fill: var(--color-success);
+}
+.put-knob {
+  fill: var(--color-paper);
+}
+.put-desk {
+  fill: color-mix(in oklab, var(--gel-periwinkle) 32%, var(--color-paper));
+}
+.put-dock {
+  fill: color-mix(in oklab, var(--color-paper) 52%, transparent);
+}
+.put-icon {
+  fill: color-mix(in oklab, var(--color-paper) 74%, transparent);
+}
+.put-scene {
+  opacity: 0;
+  transition: opacity var(--dur-enter) var(--ease-out);
+}
+.put-scene[data-on] {
+  opacity: 1;
+}
+.put-finger {
+  transition: transform var(--dur-emphasis) var(--ease-out);
+}
+.put-tip,
+.put-ring {
+  fill: color-mix(in oklab, var(--type-tool) 18%, transparent);
+  stroke: var(--type-tool);
+  stroke-width: 2.5px;
+}
+.put-ring {
+  fill: none;
+}
 @media (prefers-reduced-motion: no-preference) {
+  .put-ring {
+    animation: put-press calc(var(--dur-emphasis) * 3) var(--ease-out) infinite;
+  }
+  .put-up {
+    transform: translateY(var(--space-6));
+    transition: transform var(--dur-emphasis) var(--ease-out);
+  }
+  .put-scene[data-on] .put-up {
+    transform: none;
+  }
+  .put-scene[data-on] .put-drop {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: done-pop var(--dur-emphasis) var(--ease-pop) both;
+  }
+  .put-scene[data-on] .put-news {
+    animation: put-news var(--dur-emphasis) var(--ease-out) var(--dur-emphasis) both;
+  }
+  .put-aim span,
+  .put-aim::after {
+    animation: put-nod calc(var(--dur-emphasis) * 2) ease-in-out infinite alternate;
+  }
   .live-dot {
     animation: asked-beat calc(var(--dur-emphasis) * 4) var(--ease-out) infinite;
   }

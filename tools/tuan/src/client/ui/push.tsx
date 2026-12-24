@@ -8,14 +8,16 @@
 // permission, its subscription with the Worker's public key, and the Worker told of it. What this
 // phone asked for is kept on it (`tuan.push`), and it counts as on only while the browser still has
 // the subscription and the permission. An iPhone can be told only once the app is on its home
-// screen (iOS 16.4 and later): there, a tap says so instead. WeChat can't.
+// screen (iOS 16.4 and later), and WeChat's pages can't be: there, a tap teaches how instead
+// (T116: InstallSheet.tsx).
 import { useEffect, useState } from "preact/hooks";
 import { TAIL_HEADER, type PushInput, type PushState } from "../../api";
 import { BASE } from "../../base";
+import { toldFrom } from "../../engine/install";
 import { getPushKey, notePushed, pushedHere, setGoodsPush, setMinePush, setBookingPush, setCustomPush, setLinePush, setMyPush, setOpensPush, setOrderPush, setShopsPush } from "../api";
 import { getLang, inWeChat, t } from "../i18n";
 import { IconBell } from "./common";
-import { onHomeScreen, onIPhone } from "./install";
+import { onHomeScreen, onIPhone, useGuide } from "./install";
 
 type Kept = { offerId: string; itemId: string };
 type Promo = { kind: "promo"; code: string; tail: string };
@@ -34,10 +36,10 @@ async function promo(where: Promo, input: PushInput, action: PushInput["do"] | "
 
 export type PushWhere = Promo | { kind: "merchant" } | { kind: "order"; code: string; tail: string } | { kind: "booking"; code: string; tail: string } | { kind: "custom"; code: string; tail: string } | { kind: "line"; code: string; tail: string } | { kind: "mine"; orders: { code: string; tail: string }[] } | { kind: "goods"; goods: Kept[] } | ({ kind: "good" } & Kept) | { kind: "shops"; shops: string[] } | { kind: "shop"; slug: string } | { kind: "opens"; offerId: string };
 
-/** This phone: can be told; can once the app is on its home screen; can't (WeChat, a browser without push). */
+/** This phone: can be told; can once the app is on its home screen, or out of WeChat; can't (a browser without push, an iPhone too old for it). */
 export function pushCan(): "yes" | "install" | "no" {
-  if (inWeChat()) return "no";
-  if (onIPhone() && !onHomeScreen()) return "install";
+  if (inWeChat()) return "install";
+  if (onIPhone() && !onHomeScreen()) return toldFrom(navigator.userAgent) ? "install" : "no";
   return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window ? "yes" : "no";
 }
 
@@ -185,43 +187,47 @@ export function PushToggle({ where, label, say }: { where: PushWhere; label: str
     });
     return () => void (gone = true);
   }, [key]);
+  const { guide, teach } = useGuide(where.kind === "merchant" ? "shop" : "push", say);
   const can = pushCan();
   if (can === "no") return null;
   return (
-    <button
-      type="button"
-      class="tab ding"
-      aria-pressed={on}
-      disabled={busy}
-      onClick={async () => {
-        if (can === "install") return say(t("pushInstall"));
-        setBusy(true);
-        if (unknown) {
-          try {
-            setOn(await onHere(where));
-            setUnknown(false);
-          } catch {
-            say(t("netDown"));
+    <>
+      <button
+        type="button"
+        class="tab ding"
+        aria-pressed={on}
+        disabled={busy}
+        onClick={async () => {
+          if (can === "install") return teach();
+          setBusy(true);
+          if (unknown) {
+            try {
+              setOn(await onHere(where));
+              setUnknown(false);
+            } catch {
+              say(t("netDown"));
+            }
+          } else if (on) {
+            try {
+              await turnOff(where);
+            } catch {
+              setBusy(false);
+              return say(t("pushOffFailed"));
+            }
+            setOn(false);
+            say(t("pushOffSaid"));
+          } else {
+            const got = await turnOn(where);
+            setOn(got === "on");
+            say(t(got === "on" ? (where.kind === "promo" ? "pushOnPromo" : where.kind === "merchant" ? "pushOnMerchant" : where.kind === "mine" ? "pushOnMine" : where.kind === "goods" ? "pushOnGoods" : where.kind === "shops" ? "pushOnShops" : where.kind === "opens" ? "pushOnOpens" : where.kind === "booking" ? "pushOnBooking" : where.kind === "line" ? "pushOnLine" : where.kind === "custom" ? "pushOnCustom" : "pushOnOrder") : got === "denied" ? "pushDenied" : "pushFailed"));
           }
-        } else if (on) {
-          try {
-            await turnOff(where);
-          } catch {
-            setBusy(false);
-            return say(t("pushOffFailed"));
-          }
-          setOn(false);
-          say(t("pushOffSaid"));
-        } else {
-          const got = await turnOn(where);
-          setOn(got === "on");
-          say(t(got === "on" ? (where.kind === "promo" ? "pushOnPromo" : where.kind === "merchant" ? "pushOnMerchant" : where.kind === "mine" ? "pushOnMine" : where.kind === "goods" ? "pushOnGoods" : where.kind === "shops" ? "pushOnShops" : where.kind === "opens" ? "pushOnOpens" : where.kind === "booking" ? "pushOnBooking" : where.kind === "line" ? "pushOnLine" : where.kind === "custom" ? "pushOnCustom" : "pushOnOrder") : got === "denied" ? "pushDenied" : "pushFailed"));
-        }
-        setBusy(false);
-      }}
-    >
-      <IconBell />
-      {label}{unknown && t("promoRetry")}
-    </button>
+          setBusy(false);
+        }}
+      >
+        <IconBell />
+        {label}{unknown && t("promoRetry")}
+      </button>
+      {guide}
+    </>
   );
 }
