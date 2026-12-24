@@ -47,6 +47,9 @@ export default async (h) => {
     h.check((await h.js(words)).length > 4, `${what}: ${await h.js(words)}`);
     await fits(what);
   };
+  /** a sheet has slid all the way in (a tap while it's on its way lands beside what it was meant for) */
+  const settled = (css) =>
+    h.until(`(() => { const e = document.querySelector(${JSON.stringify(css)}); return !!e && !e.getAnimations({ subtree: true }).some((a) => a.playState === "running" && a.effect?.getComputedTiming().iterations !== Infinity); })()`, 5000);
   const spin = async (what) => {
     await h.wait(700);
     await h.tap(main, -1);
@@ -63,10 +66,10 @@ export default async (h) => {
   await h.shot("1-table");
   h.say("at rest:", await h.fps(), "fps");
 
-  // a finger throws it: from the middle out, then round
+  // a finger throws it: takes hold of it above the middle, and pulls to the right
   const cut = h.film("film");
   await h.wait(1200);
-  await h.drag(".td-table", [[0, -100], [70, -72], [100, 0], [72, 72]], 200);
+  await h.drag(".td-table", [[32, 8], [66, 18], [99, 30], [130, 42]], 90, [0, -0.3]);
   h.say("spinning:", await h.fps(1200), "fps, drawn", await h.js(`(() => { const c = document.querySelector(".td-glass canvas"); return c ? c.width + " dots wide" : "as a picture"; })()`));
   const loud = await h.loud(3500);
   h.check(loud > 0.002, `thrown by a finger, and it can be heard (${loud})`);
@@ -119,7 +122,7 @@ export default async (h) => {
   await h.wait(900);
   const was = await h.js(names);
   const [dx, dy] = await h.js(`(() => { const [a, b] = [...document.querySelectorAll(".td-seat-face")].slice(1, 3).map((e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }); const f = document.querySelectorAll(".td-seat-face")[0].getBoundingClientRect(); return [a[0] - f.left - f.width / 2, a[1] - f.top - f.height / 2]; })()`);
-  await h.drag(".td-seat-face", [[0, 0], [0, 0], [dx * 0.4, dy * 0.4], [dx * 0.8, dy * 0.8], [dx, dy]], 1500);
+  await h.drag(".td-seat-face", [[0, 0], [0, 0], [0, 0], [dx * 0.4, dy * 0.4], [dx * 0.8, dy * 0.8], [dx, dy]], 2400);
   await h.wait(900);
   const now = await h.js(names);
   h.check(now[0] === was[1] && now[1] === was[0], `two people changed seats by hand (${was.join(" ")}: ${now.join(" ")})`);
@@ -131,6 +134,7 @@ export default async (h) => {
   await h.tap(".td-setup");
   h.check(await h.seen(".td-heat button", 4000), "这局怎么玩 opens");
   await h.wait(600);
+  await settled("dialog[open]");
   await h.tap(".td-heat button", 2);
   await h.wait(300);
   await h.shot("9-setup");
@@ -144,6 +148,7 @@ export default async (h) => {
   await h.tap(".td-keep");
   h.check(await h.seen(".td-shot img", 15000), "the card as a picture");
   await h.wait(1200);
+  await settled("dialog[open]");
   await h.shot("11-picture");
   await h.tap("dialog[open] .ui-sheet-heading button");
   await h.wait(900);
