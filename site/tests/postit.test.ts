@@ -444,8 +444,13 @@ function play(head: Head, poses: [number, number, number, number][], shake = 0.6
       w = fresh();
       up(w);
       const got = go(w, way, worn);
-      ok(got.said === "off" && Math.cos(got.out[0].pose.yaw * R) * Math.cos(got.out[0].pose.up * R) > -0.36, `${how}: ${name}, it is covered before they can read it (at ${got.out[0] && Math.round(got.out[0].pose.yaw)}° round, ${got.out[0] && Math.round(got.out[0].pose.up)}° up)`);
+      ok(got.said === "off" && Math.cos(got.out[0].pose.yaw * R) * Math.cos(got.out[0].pose.up * R) > 0, `${how}: ${name}, it is covered before they can read it (at ${got.out[0] && Math.round(got.out[0].pose.yaw)}° round, ${got.out[0] && Math.round(got.out[0].pose.up)}° up)`);
     }
+    w = fresh();
+    up(w);
+    const nod: [Pose, number, number][] = [[{ yaw: 0, up: -18, roll }, 0.16, 0], [{ yaw: 0, up: 14, roll }, 0.2, 0]];
+    const no: [Pose, number, number][] = [[{ yaw: 28, up: 0, roll }, 0.2, 0], [{ yaw: -28, up: 0, roll }, 0.24, 0]];
+    ok(go(w, [...nod, ...nod, ...nod, [worn, 0.2, 0.5], ...no, ...no, ...no, [worn, 0.2, 0.5]], worn).said === "", `${how}: nodding yes and shaking their head for no leave it up`);
     w = fresh();
     up(w);
     go(w, [[{ yaw: 180, up: 45, roll }, 0.6, 1]], worn);
@@ -457,6 +462,44 @@ function play(head: Head, poses: [number, number, number, number][], shake = 0.6
     ok(go(w, [[worn, 0, 3]], worn).said === "" && go(w, [[reading, 0.6, 0.5], [worn, 0.7, 1.2]], worn).said === "up", `${how}: covered by a finger while it is up, it stays covered till it has been down`);
     w = fresh();
     ok(go(w, [[worn, 0.7, 1.2]], reading, true).said === "up" && go(w, [[reading, 0.6, 1], [{ yaw: 180, up: 3, roll }, 0.4, 3]], worn, true).said === "off" && !w.knows, `${how}: a phone that can't tell where it is turned goes up, is covered, and waits to be told`);
+  }
+  // hundreds of hands, no two alike: how near does the screen come to facing them (their eyes are above it) before it is covered?
+  let dice = 11;
+  const any = (a: number, b: number) => a + ((b - a) * (dice = (dice * 1103515245 + 12345) % 2147483648)) / 2147483648;
+  const hands = (via: ((side: number) => Pose) | null, slow: [number, number]) => {
+    const least: number[] = [];
+    for (let i = 0; i < 250; i++) {
+      const [w, side] = [new Worn(), any(0, 1) < 0.5 ? 1 : -1];
+      w.again();
+      const worn: Pose = { yaw: any(-8, 8), up: any(-8, 12) };
+      go(w, [[worn, 0.6, 1.2]], { yaw: 180, up: 45 });
+      const s = any(...slow);
+      const read: Pose = { yaw: side * any(150, 200), up: any(15, 65) };
+      const eyes = [any(155, 205), any(15, 50)];
+      let near = 180;
+      const from = t;
+      const got = go(w, via ? [[via(side), s / 2, 0], [read, s / 2, 0.3]] : [[read, s, 0.3]], worn).out[0];
+      // (it is gone two pictures later)
+      for (const q of got ? path(via ? [worn, via(side), read] : [worn, read], s, (got.at - from) / 1000 + 0.033) : [read]) {
+        const c = Math.sin(q.up * R) * Math.sin(eyes[1] * R) + Math.cos(q.up * R) * Math.cos(eyes[1] * R) * Math.cos((q.yaw - eyes[0]) * R);
+        near = Math.min(near, Math.acos(Math.max(-1, Math.min(1, c))) / R);
+      }
+      least.push(near);
+    }
+    return least.sort((a, b) => a - b);
+  };
+  /** the way it has gone after so many seconds */
+  const path = (poses: Pose[], s: number, until: number): Pose[] => {
+    const legs = poses.length - 1;
+    return Array.from({ length: 40 }, (_, i) => {
+      const at = Math.min(legs - 1e-9, ((until * i) / 39 / s) * legs);
+      const [k, e] = [Math.floor(at), (at % 1) ** 2 * (3 - 2 * (at % 1))];
+      return { yaw: poses[k].yaw + (poses[k + 1].yaw - poses[k].yaw) * e, up: poses[k].up + (poses[k + 1].up - poses[k].up) * e };
+    });
+  };
+  for (const [name, via, slow] of [["swung round", null, [0.3, 2.2]], ["very slowly", null, [2.5, 7]], ["over the top", (side: number) => ({ yaw: side * 25, up: 75 }), [0.4, 2]], ["tipped over", (side: number) => ({ yaw: side * 30, up: -70 }), [0.4, 2]]] as [string, ((side: number) => Pose) | null, [number, number]][]) {
+    const least = hands(via, slow);
+    ok(least[0] > 45 && least[Math.floor(least.length / 50)] > 60, `${least.length} hands take it down, ${name}: nobody has read it (at the worst ${Math.round(least[0])}° away from facing them, for most of them ${Math.round(least[least.length >> 1])}°)`);
   }
   // picked up from the table it lay on when they pressed the button, straight to the forehead
   const w = new Worn();
