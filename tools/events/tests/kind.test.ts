@@ -72,6 +72,25 @@ describe("an event nobody gave a category", () => {
   });
 });
 
+describe("a night out a seller files under food or the outdoors", () => {
+  it("is what its name says (Eventbrite, 24 December 2026); a tasting, a buffet and a hike stay", () => {
+    expect(withName("food", "VIP Thursdays FREE Entry Guest List", "rule")).toBe("nightlife");
+    expect(withName("food", "The Real NYE COUNTDOWN Drag Show", "rule")).toBe("shows");
+    expect(withName("food", "Karaoke Wednesdays at Mangos", "rule")).toBe("social");
+    expect(withName("outdoors", "New Years Eve Cruise Party 2027", "rule")).toBe("nightlife");
+    expect(withName("food", "Dinner with Santa – Christmas Dinner Cruise", "rule")).toBe("food");
+    expect(withName("food", "Christmas Day Buffet", "rule")).toBe("food");
+    expect(withName("outdoors", "Snowshoe & Stand-Up Comedy", "rule")).toBe("outdoors");
+    // the AI read more than the name, and Steve chose
+    expect(withName("food", "Karaoke & Hot Pot Night", "ai")).toBe("food");
+    expect(withName("food", "Karaoke & Hot Pot Night", "steve")).toBe("food");
+  });
+
+  it("a jigsaw called jazz is no concert", () => {
+    expect(kindFromName("Christmas Break Fun - Jigsaw Puzzle Jazz!")).toBe("social");
+  });
+});
+
 describe("a venue or an address that names no place", () => {
   it("isn't shown: a dash, question marks, TBA", () => {
     expect(["-", "???", " — ", "TBA", "tbd", "N/A", "To be announced", "待定", "", null].map(placeText)).toEqual(Array(10).fill(null));

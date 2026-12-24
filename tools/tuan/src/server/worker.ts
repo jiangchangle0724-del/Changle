@@ -47,6 +47,7 @@
 //   GET  /tuan/api/search/also?q=             goods listed under other words for the search
 // A merchant, signed in with their changle.ca account (src/server/who.ts):
 //   GET  /tuan/api/my                         their shops and group buys (the owner: also the applications to answer)
+//   GET, POST /tuan/api/my/take/<key>         帮人开店: a shop got ready for somebody (src/engine/give.ts), as they look it over and take it; its page's GET shows it to whoever has the link (?take=<key>)
 //   POST /tuan/api/my/apply                   ask to open a shop, or send the asking again, changed (src/engine/apply.ts)
 //   POST /tuan/api/my/shops/<slug>/ai-bulk    count draft use and record interest once per shop
 //   POST /tuan/api/my/shops/<slug>/ai/item    suggest listing text from a photo of the goods
@@ -83,6 +84,7 @@
 // The site's owner:
 //   POST /tuan/api/admin/shops                set a shop up, or change one
 //   POST /tuan/api/admin/applications/<shop>  answer an application: let the shop in, send it back, or say no
+//   POST /tuan/api/admin/gives                帮人开店: get a shop ready for somebody ({ name, kind }); /admin/gives/<shop> makes its link anew
 // Merchant posts:
 //   POST /tuan/api/my/shops/<slug>/ai/xhs     write a Xiaohongshu post from the sheet and its template
 //   GET, POST /tuan/api/my/shops/<slug>/words what the shop wrote, in the other language: its list, and its own wording for one (T82)
@@ -96,14 +98,15 @@ import { HERE_NOTE_MAX, hereRings, hereShut } from "../engine/here";
 import { timelineOf, type StepKind } from "../engine/timeline";
 import { ASKER_RE, ASKS_PER_NETWORK, ORDER_QUESTIONS, QUESTION_ID_RE, QUESTIONS_KEPT, readAnswer, readQuestion } from "../engine/questions";
 import { GIFT_CODE, GIFT_SENDS_A_DAY, giftUntil, readGift } from "../engine/gifts";
-import { SINCE_HEADER, TAIL_HEADER, type ApiError, type AwayPage, type Same, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type RunOrder, type RunPage, type PaymentsPage, type PublicQuestion, type PublicReview, type VisitSaid, type QuestionsPage, type AmountChange, type CheckedPayment, type BulkMoved, type StepsPage, type AlsoPage, type BadgeMark, type PermitCheck, type BoardMoved, type BoardPage, type BookingCard, type BookingPage, type BookingNow, type LinePage, type LineMoved, type CustomCard, type CustomOffer, type CustomPage, type CustomSetup, type CustomsPage, type MyCustomsPage, type ShopCustom, type ShopCustomPage, type BookingSetup, type BookPage, type ScreenPage, type FloorSales, type MyShop, type ShopFloor, type MyBookingsPage, type Worded, type WordsPage, type CodesSetup, type TablePage, type WantMoved, type AccountOrders, type TopPage, type TopPut } from "../api";
+import { SINCE_HEADER, TAIL_HEADER, type ApiError, type AwayPage, type Same, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type RunOrder, type RunPage, type PaymentsPage, type PublicQuestion, type PublicReview, type VisitSaid, type QuestionsPage, type AmountChange, type CheckedPayment, type BulkMoved, type StepsPage, type AlsoPage, type BadgeMark, type PermitCheck, type BoardMoved, type BoardPage, type BookingCard, type BookingPage, type BookingNow, type LinePage, type LineMoved, type CustomCard, type CustomOffer, type CustomPage, type CustomSetup, type CustomsPage, type MyCustomsPage, type ShopCustom, type ShopCustomPage, type BookingSetup, type BookPage, type ScreenPage, type FloorSales, type MyShop, type ShopFloor, type MyBookingsPage, type Worded, type WordsPage, type CodesSetup, type TablePage, type WantMoved, type AccountOrders, type TopPage, type TopPut, type TakePage } from "../api";
 import { BASE } from "../base";
 import { appliedNotice, decidedNotice, readApplication, readDecision, type NewApplication } from "../engine/apply";
 import { changedFields, planEdit, type Used } from "../engine/edit";
 import { looksPersonal } from "../engine/personal";
-import { ITEM_RE, makeCode, OFFER_LENGTH, OFFER_RE, ORDER_LENGTH, ORDER_RE, PHOTO_RE, SLUG_RE, SPOT_RE, tidyOrderCode } from "../engine/ids";
+import { GIVE_LENGTH, GIVE_RE, ITEM_RE, makeCode, OFFER_LENGTH, OFFER_RE, ORDER_LENGTH, ORDER_RE, PHOTO_RE, SLUG_RE, SPOT_RE, tidyOrderCode } from "../engine/ids";
 import { readHas } from "../engine/has";
 import { BUYER_PAGES, buyerPage, merchantRoute, USUAL_PAGES } from "../engine/routes";
+import { GIVE_MS, GIVES_MAX, readGive, takenNotice, yoursNotice, type Give } from "../engine/give";
 import { hotRanks, repeatShare } from "../engine/hot";
 import { CODE_RE, codeDeal, typedCode } from "../engine/deals";
 import { dollars, finalGoods, MILLI, WEIGHT_MAX } from "../engine/money";
@@ -124,6 +127,7 @@ import { amountChanged, dueOf, grossOf, summarize } from "../engine/summary";
 import { cleanLine, cleanLines } from "../engine/text";
 import { revOf, revOfAccount } from "./past";
 import { askedLang, inLang, langOf, WORD_MAX } from "../engine/words";
+import { suggestSlug } from "../engine/slug";
 import { SOURCES, weighed, type Item, type OfferBook, type Order, type Shop, type Source } from "../engine/types";
 import { awayOf, cardOf, offerPage, orderPage, stateOf } from "../engine/view";
 import { buyerBadges, healthOf, shopBadges } from "../engine/badges";
@@ -152,6 +156,7 @@ import { flush, notify, notifyReviews } from "./notify";
 import { actPass, askReviews, askVisits, dropSub, keepGoodSub, keepOpenSub, keepShopSub, keepSub, pushKeys, readActPass, remindBack, remindOpens, remindSlots, sendPushes, tellGifts, subsOf, tellKeepers, tellMornings, tellShopKeepers, testHostOf, announceArrival, tellArrived, REVIEW_PHONES_PER_RUN, type PushKind } from "./push";
 import { clearDemoVisits, freshenDemos } from "./demo";
 import { clearDemoBookings, newestOf, takenAtShops, bookingByCode, bookingByKey, bookingsBetween, bookingsByCodes, bookingsSoon, boardsToday, broughtOf, changeBooking, countsOf, floorHoursOf, floorRowsOf, heldOf, insertBooking, lastStay, markBookingsTold, pastOf, ownPlanOf, planOf, savePlan, stayOf, toComeOf, type BoardToday } from "./bookings";
+import { giveAt, givesOf, givesWaiting, insertGive, renewGive, sawGive, takeGive } from "./give";
 import { addNote, changeCustom, clearDemoCustoms, customByCode, customByKey, customPlanOf, customsBring, customsByCodes, customShops, customsOf, customsToBring, customDaysOf, customGoodsOf, customSums, insertCustom, insertWritten, keepCustomPhoto, notesOf, openAtShop, openOf, customPhotosOf, ownCustomPlanOf, saveCustomPlan, sawCustom, shopPhotos, takenDays, theirPhotos, THE_THING, type KeptCustom } from "./customs";
 import { bookingNotice, customNotice } from "../engine/notice";
 import { aboutWait, aheadOf, exampleAhead, exampleCalls, exampleWait, lineDay, lineHolds, lineOpen, lineOver, lineRef, moveWaiter, noWait, readLineMove, readWaiter, SAMPLE_NO, sampleLine, waitingFor, type Waiter } from "../engine/line";
@@ -412,7 +417,7 @@ const STATUS: Record<ApiErrorCode, number> = {
   itemname: 400, itemprice: 400, out: 409, already: 409,
   // (定制, T83)
   ask: 400, choices: 400, days: 400, ways: 400, answers: 409, words: 400, day: 409, gone: 409,
-  demo: 409, closed: 409, soldout: 409, perbuyer: 409, many: 409, helper: 409, helpers: 409, full: 409, paid: 409, cancelled: 409, busy: 409, inuse: 409, sold: 409, taken: 409, applied: 409, decided: 409, notyet: 409, reviewed: 409, late: 409, issued: 409, photo: 400,
+  demo: 409, closed: 409, soldout: 409, perbuyer: 409, many: 409, helper: 409, helpers: 409, full: 409, paid: 409, cancelled: 409, busy: 409, inuse: 409, sold: 409, taken: 409, applied: 409, decided: 409, given: 409, over: 409, notyet: 409, reviewed: 409, late: 409, issued: 409, photo: 400,
   limit: 429, locked: 429,
   failed: 500,
   down: 503, off: 503, ai: 502,
@@ -467,7 +472,8 @@ async function publicBook(db: D1Database, offerId: string): Promise<OfferBook | 
 
 /** What a request that went through wrote that buyers read, by the shop it's at: its address, one of its group buys, or an order of one. null: nothing they read. */
 function savedBy([a, b, c, d, e]: string[], data: unknown): { slug?: string; offer?: string; order?: string } | null {
-  if (a === "admin") return b === "shops" ? { slug: (data as { id?: string } | undefined)?.id } : b === "applications" ? { slug: c } : null;
+  if (a === "admin") return b === "shops" || (b === "gives" && !c) ? { slug: (data as { id?: string } | undefined)?.id } : b === "applications" ? { slug: c } : null;
+  if (a === "my" && b === "take") return { slug: (data as { id?: string } | undefined)?.id };
   if (a === "my" && b === "shops") return !d || d === "offers" || d === "store" || d === "gifts" || ((d === "booking" || d === "codes" || d === "custom" || d === "away") && !e) ? { slug: c } : null;
   if (a === "my" && b === "offers") return !d || d === "doc" ? { offer: c } : null;
   if (a === "my" && b === "reviews") return { order: c };
@@ -522,7 +528,21 @@ async function seeShop(db: D1Database, slug: string, now: number, url: URL): Pro
   const filter = pickupFilter(url);
   if (filter === "bad") return refuse("bad");
   const data = await shopData(db, slug, now, filter);
-  return data ? json(data) : refuse("notfound");
+  if (data) return json(data);
+  // 帮人开店 (T122): one got ready for somebody shows itself to whoever has its link, as buyers will see it
+  const given = await givenHere(db, slug, url);
+  if (!given) return refuse("notfound");
+  if (given.until <= now) return refuse("over");
+  // (?own: whoever got it ready looks at it themselves)
+  if (!url.searchParams.has("own")) await sawGive(db, given.key, now);
+  const waiting = await shopData(db, slug, now, filter, true);
+  return waiting ? json({ ...waiting, waiting: true } satisfies ShopPage) : refuse("notfound");
+}
+/** The link asked with (?take=<key>), where it's this shop's and nobody has taken it yet. */
+async function givenHere(db: D1Database, slug: string, url: URL): Promise<{ key: string; until: number } | null> {
+  const key = url.searchParams.get("take") ?? "";
+  const given = GIVE_RE.test(key) ? await giveAt(db, key) : null;
+  return given?.slug === slug && given.takenBy === null ? { key, until: given.until } : null;
 }
 
 /** Use the merchant's order, with one extra row to tell whether to send a cursor.
@@ -540,7 +560,7 @@ async function seeShopGoods(db: D1Database, slug: string, url: URL, now: number)
   const ids = url.searchParams.get("ids")?.split(",");
   if ((after && !ITEM_RE.test(after)) || (ids && (ids.length > ITEMS_MAX || ids.some(id => !ITEM_RE.test(id))))) return refuse("bad");
   const shop = await shopBySlug(db, slug);
-  if (!shop || shop.status === "pending") return refuse("notfound");
+  if (!shop || (shop.status === "pending" && !(await givenHere(db, slug, url)))) return refuse("notfound");
   const own = await storeOf(db, shop.id);
   if (!own || own.status !== "open") return refuse("notfound");
   if (ids) {
@@ -556,9 +576,10 @@ async function seeShopGoods(db: D1Database, slug: string, url: URL, now: number)
 }
 
 /** A shop's page, or null when there's none to show (also sent inside the page itself: `boot` in `shell`). */
-async function shopData(db: D1Database, slug: string, now: number, filter?: PickupFilter): Promise<ShopPage | null> {
-  const shop = await shopBySlug(db, slug);
-  if (!shop || shop.status === "pending") return null;
+async function shopData(db: D1Database, slug: string, now: number, filter?: PickupFilter, /** one still waiting too (T122), as it will be once it's open */ waiting = false): Promise<ShopPage | null> {
+  const kept = await shopBySlug(db, slug);
+  if (!kept || (kept.status === "pending" && !waiting)) return null;
+  const shop: Shop = waiting ? { ...kept, status: "live" } : kept;
   const available = await pickupAvailability(db, now, filter, shop.id);
   const listed = await shopOffers(db, shop.id, available);
   // (the ones taking orders, or put up and about to, get their first picture and goods: they're cards on the page)
@@ -2273,7 +2294,7 @@ async function myShop(db: D1Database, who: Who, slug: string): Promise<Response>
   const shop = await shopBySlug(db, slug);
   if (!shop) return refuse("notfound");
   if (!(await may(db, who, shop.id, "page"))) return refuse("forbidden");
-  return json({ shop: cardOf(shop, Date.now()), status: shop.status, listed: await shopListed(db, shop.id), summary: await shopSummary(db, shop.id), stamps: shop.stamps ?? null, invite: shop.invite ?? null, notice: shop.notice ?? null, helpers: (await may(db, who, shop.id, "people")) ? await helpersOf(db, shop.id) : undefined } satisfies MyShopPage);
+  return json({ shop: cardOf(shop, Date.now()), status: shop.status, listed: await shopListed(db, shop.id), summary: await shopSummary(db, shop.id), stamps: shop.stamps ?? null, invite: shop.invite ?? null, notice: shop.notice ?? null, helpers: (await may(db, who, shop.id, "people")) ? await helpersOf(db, shop.id) : undefined, ...(who.owner && shop.status === "pending" ? { give: (await givesOf(db)).get(slug) } : {}) } satisfies MyShopPage);
 }
 
 /** 店员权限: list and manage helpers independently of access to shop settings. */
@@ -3949,6 +3970,49 @@ async function makeShop(req: Request, db: D1Database, now: number): Promise<Resp
   return json({ id: read.shop.slug } satisfies Made);
 }
 
+/** 帮人开店 (T122): a shop got ready for somebody, under its name's own address, or that and a few letters where another shop has it. */
+async function makeGive(req: Request, db: D1Database, now: number): Promise<Response> {
+  const read = readGive(await body(req, ORDER_BODY_MAX));
+  if (typeof read === "string") return refuse(read);
+  if ((await givesWaiting(db)) >= GIVES_MAX) return refuse("limit");
+  const first = suggestSlug(read.name, read.kind);
+  for (let at = 0; at < 6; at++) {
+    const slug = at ? `${first.slice(0, 30).replace(/-$/, "")}-${makeCode(rand, 4, true)}` : first;
+    if (await insertGive(db, slug, read, `s${makeCode(rand, 10, true)}`, makeCode(rand, GIVE_LENGTH, true), now + GIVE_MS, now)) return json({ id: slug } satisfies Made, 201);
+  }
+  return refuse("busy");
+}
+/** …its link anew: whoever has the last one can't take it any more. */
+async function renewLink(db: D1Database, slug: string, now: number): Promise<Response> {
+  const shop = await shopBySlug(db, slug);
+  const give = shop && (await renewGive(db, shop.id, makeCode(rand, GIVE_LENGTH, true), now + GIVE_MS, now));
+  return give ? json(give satisfies Give) : refuse("notfound");
+}
+/** …as whoever has its link looks it over (GET), and takes it (POST, with its words as they left them and the declaration ticked): theirs, and open. */
+async function takeShop(req: Request, env: Env, ctx: ExecutionContext | undefined, who: Who, key: string, now: number): Promise<Response> {
+  const db = env.DB;
+  const given = GIVE_RE.test(key) ? await giveAt(db, key) : null;
+  if (!given) return refuse("notfound");
+  // (theirs already: tapped twice, or the link opened again)
+  if (given.takenBy !== null) return given.takenBy === who.email ? json({ id: given.slug } satisfies Made) : refuse("given");
+  if (who.owner) return refuse("forbidden");
+  if (given.until <= now) return refuse("over");
+  const shop = await shopBySlug(db, given.slug);
+  if (!shop) return refuse("notfound");
+  if (req.method === "GET") return json({ shop: cardOf(shop, now) } satisfies TakePage);
+  const read = readApplication(await body(req, ORDER_BODY_MAX), shop, now);
+  if (!read.ok) return refuse(read.error);
+  const { application } = read;
+  const got = await takeGive(db, given.shopId, key, application, who.email, now);
+  if (got !== "ok") return refuse(got === "taken" ? "taken" : "given");
+  const tell = async () => {
+    await mailEach(env, [who.email], yoursNotice(application.words.name));
+    await mailEach(env, await ownersSince(db, now - OWNER_SEEN_MS, OWNERS_TOLD), takenNotice(application.words.name, who.email), "/my/owner");
+  };
+  await afterwards(ctx, tell());
+  return json({ id: application.slug } satisfies Made, 201);
+}
+
 /** The owner answers an application still open; the merchant who asked hears of it by mail. */
 async function answerApplication(req: Request, env: Env, ctx: ExecutionContext | undefined, slug: string, now: number): Promise<Response> {
   const input = await body(req, ORDER_BODY_MAX);
@@ -3976,7 +4040,7 @@ async function answerApplication(req: Request, env: Env, ctx: ExecutionContext |
  */
 const PAGE_HEADERS: Record<string, string> = {
   "cache-control": "no-store",
-  "content-security-policy": "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com https://rooms.changle.ca; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  "content-security-policy": "default-src 'self'; img-src 'self' data:; style-src 'self' 'sha256-SREix9zPMZHrSuo8zRSjb672r1gsHIh96MJuaZq6iJo='; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com https://rooms.changle.ca; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   "referrer-policy": "same-origin",
   "x-content-type-options": "nosniff",
   "x-robots-tag": "noindex, nofollow",
@@ -3992,6 +4056,9 @@ function cardWords(req: Request, boot: { data: unknown } | undefined): { lang: "
   const words = new Map(Object.entries((boot?.data as Worded | undefined)?.saying ?? {}));
   return { lang, say: (text) => (lang ? inLang(text, lang, words) : text), other: (text) => words.get(text) };
 }
+
+/** After an example shop's name, in the tab and on the card its link becomes: nobody should take it for a real one there either. */
+const exampleMark = (lang: "zh" | "en" | null): string => (lang === "zh" ? "（示例店）" : lang === "en" ? " (example shop)" : "（示例店 Example shop）");
 
 /**
  * The one file every page is, under `status`; with `title`, named for what it shows (the tab, and
@@ -4143,6 +4210,9 @@ const HALL_LINE = "客人在手机上看空位、约时间、排号、点喝的�
 const SELL_TITLE = "开一家自己的小店 Open a shop of your own";
 const SELL_LINE = "私厨、烘焙、手作、团购：手机上三步开店，顾客在微信里点开就能下单。不抽成，现在开店免费。Home kitchens, bakes, handmade and group buys: open a shop in three steps on your phone. No cut, and free to open now.";
 
+/** 帮人开店 (T122): what the card of its link says. */
+const GIVEN_LINE = "给你开好的店，点开看看，喜欢就收下。A shop made ready for you: have a look, and it's yours if you like it.";
+
 /** The shops search engines may find (shown on home, taking orders): their pages, and the 开店 page, for robots.txt to point at. */
 async function sitemap(env: Env, url: URL): Promise<Response> {
   await ensureSchema(env.DB);
@@ -4214,7 +4284,7 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
     const shot = customPhotos(data.plan)[0] ?? data.shop.look.cover ?? data.shop.look.logo;
     const boot = await bootOf(env.DB, async () => ({ path: `/shops/${b}/custom`, data }), "/s/:slug/custom");
     const { lang, say } = cardWords(req, boot);
-    return shell(env, url, `${lang === "en" ? "Made to order" : "定制"} · ${say(data.shop.name)}`, 200, false, { goods: data.plan.kinds.map((kind) => say(kind.name)), photo: shot }, undefined, boot);
+    return shell(env, url, `${lang === "en" ? "Made to order" : "定制"} · ${say(data.shop.name)}${data.shop.demo ? exampleMark(lang) : ""}`, 200, false, { goods: data.plan.kinds.map((kind) => say(kind.name)), photo: shot }, undefined, boot);
   }
   if (n === 3 && a === "s" && SLUG_RE.test(b) && (parts[2] === "book" || parts[2] === "line")) {
     let data: BookPage | null = null;
@@ -4229,7 +4299,7 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
     const boot = await bootOf(env.DB, async () => ({ path: `/shops/${b}/booking`, data }), "/s/:slug/book");
     const { lang, say } = cardWords(req, boot);
     const does = parts[2] === "line" ? (lang === "en" ? "Take a number" : "取号排队") : lang === "en" ? "Book a time" : "在线预约";
-    return shell(env, url, `${does} · ${say(data.shop.name)}`, 200, false, { goods: data.plan.kinds.map((kind) => say(kind.name)), photo: data.shop.look.cover ?? data.shop.look.logo }, undefined, boot);
+    return shell(env, url, `${does} · ${say(data.shop.name)}${data.shop.demo ? exampleMark(lang) : ""}`, 200, false, { goods: data.plan.kinds.map((kind) => say(kind.name)), photo: data.shop.look.cover ?? data.shop.look.logo }, undefined, boot);
   }
   // 桌码 (T91): a table's page, by the code on it, with how it stands in it
   if (n === 3 && a === "s" && SLUG_RE.test(b) && SPOT_RE.test(parts[2])) {
@@ -4262,15 +4332,19 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
       console.error("tuan page", "/s/:slug", errorKind(e));
       return shell(env, url, null, 200);
     }
-    if (!shop || shop.status === "pending") return shell(env, url, null, 404);
+    if (!shop || shop.status === "pending") {
+      // 帮人开店 (T122): for whoever has its link. (What it shows is asked for by the page: that says a phone opened it, which a
+      // chat making the link's card doesn't.)
+      return shop && (await givenHere(env.DB, b, url).catch(() => null)) ? shell(env, url, shop!.name, 200, false, { goods: [], photo: shop!.look.cover ?? shop!.look.logo, line: GIVEN_LINE }) : shell(env, url, null, 404);
+    }
     // (sent on, its link's card has its line, or its about's first line, and its cover, or its logo)
     const line = shop.tagline || (shop.about.split("\n").find((one) => one.trim()) ?? "");
     const photo = shop.look.cover ?? shop.look.logo;
     // a shop that's taking orders and shown on home may be found by search engines (Steve 2026-11-29),
-    // its phone and Instagram with it; one that isn't, isn't
+    // its phone and Instagram with it; one that isn't, isn't, and an example shop, made up, never is
     let listed = false;
     try {
-      listed = shop.status === "live" && (await shopListed(env.DB, shop.id));
+      listed = shop.status === "live" && !shop.demo && (await shopListed(env.DB, shop.id));
     } catch (e) {
       console.error("tuan page", "/s/:slug", errorKind(e));
     }
@@ -4283,7 +4357,7 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
     // making the link's card for everybody in it doesn't: 云朵烘焙 Cloud Bakery)
     const { lang, say, other } = cardWords(req, boot);
     const also = other(shop.name);
-    const title = lang ? say(shop.name) : [shop.name, also].filter(Boolean).join(" ");
+    const title = (lang ? say(shop.name) : [shop.name, also].filter(Boolean).join(" ")) + (shop.demo ? exampleMark(lang) : "");
     const found = listed ? { canonical, data: storeData(shop, canonical, line, photo ? `${url.origin}${BASE}/img/${photo}` : null, also) } : undefined;
     // (its cover, the first thing its page shows, is asked for as the page arrives: the medium copy its page asks for)
     return shell(env, url, title, 200, listed, { goods: [], photo, line: say(line) }, found, boot, shop.look.cover && PHOTO_RE.test(shop.look.cover) ? `${BASE}/img/${shop.look.cover}/m` : null);
@@ -4304,8 +4378,8 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
       return data && { path: `/offers/${b}`, data };
     }, "/t/:offer");
     // (a shop's own goods: the shop's name is its title)
-    const { say } = cardWords(req, boot);
-    return shell(env, url, head.store ? say(head.shop) : `${say(head.title)} · ${say(head.shop)}`, 200, false, { ...head, goods: head.goods.map(say) }, undefined, boot);
+    const { lang, say } = cardWords(req, boot);
+    return shell(env, url, (head.store ? say(head.shop) : `${say(head.title)} · ${say(head.shop)}`) + (head.demo ? exampleMark(lang) : ""), 200, false, { ...head, goods: head.goods.map(say) }, undefined, boot);
   }
   // one of a group buy's goods, on a page of its own
   if (n === 3 && a === "t" && OFFER_RE.test(b) && ITEM_RE.test(parts[2])) {
@@ -4315,7 +4389,7 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
       await ensureSchema(env.DB);
       book = await publicBook(env.DB, b);
       // a shown shop's own goods may be found by search engines, as its page may; a group buy's are for the people it's sent to
-      if (book?.offer.kind === "store" && book.shop.status === "live") listed = await shopListed(env.DB, book.shop.id);
+      if (book?.offer.kind === "store" && book.shop.status === "live" && !book.shop.demo) listed = await shopListed(env.DB, book.shop.id);
     } catch (e) {
       console.error("tuan page", "/t/:offer/:item", errorKind(e));
       return shell(env, url, null, 200);
@@ -4328,12 +4402,12 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
       const data = await offerData(env.DB, book.offer.id, now, book);
       return data && { path: `/offers/${book.offer.id}`, data };
     }, "/t/:offer/:item");
-    const { say } = cardWords(req, boot);
+    const { lang, say } = cardWords(req, boot);
     const words = say(item.detail).split("\n").find((one) => one.trim()) ?? "";
     const quote = labelAt(item, now, "en");
     const line = `${dollars(quote.price)}${weighed(item.unit) || item.unit === "box" ? ` / ${quote.per}` : ""}${words ? ` · ${words}` : ""}`;
     const photo = item.photo ?? book.shop.look.cover ?? book.shop.look.logo;
-    const title = [item.name, item.variant, book.shop.name].filter(Boolean).map(say).join(" · ");
+    const title = [item.name, item.variant, book.shop.name].filter(Boolean).map(say).join(" · ") + (book.shop.demo ? exampleMark(lang) : "");
     // (a good with options is one good: its first option's page is the one address)
     const first = book.items.find((one) => one.section === item.section && one.name === item.name) ?? item;
     const canonical = `${url.origin}${BASE}/t/${book.offer.id}/${first.id}`;
@@ -4512,6 +4586,8 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
       if (!who.owner) return refuse("forbidden");
       if (n === 2 && b === "shops" && post) return makeShop(req, db, now);
       if (n === 3 && b === "applications" && SLUG_RE.test(c ?? "") && post) return answerApplication(req, env, ctx, c, now);
+      if (n === 2 && b === "gives" && post) return makeGive(req, db, now);
+      if (n === 3 && b === "gives" && SLUG_RE.test(c ?? "") && post) return renewLink(db, c, now);
       return refuse("notfound");
     }
     if (n === 1 && get) {
@@ -4545,6 +4621,11 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
           // (where the mail about a new application goes)
           await sawOwner(db, who.email, now);
           home.applications = await openApplications(db, APPLICATIONS_LISTED);
+          const gives = await givesOf(db);
+          for (const shop of home.shops) {
+            const give = gives.get(shop.slug);
+            if (give) shop.give = give;
+          }
         }
         return json(home);
       };
@@ -4552,6 +4633,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
       return who.look ? read() : onlyNew(req, await revOfAccount(db, who.email, who.owner), read);
     }
     if (n === 2 && b === "apply" && post) return applyForShop(req, env, ctx, who, now);
+    if (n === 3 && b === "take") return takeShop(req, env, ctx, who, c, now);
     if (n === 3 && b === "shops" && SLUG_RE.test(c ?? "")) {
       if (get) return myShop(db, who, c);
       if (post) return saveMyShop(req, db, who, c);
