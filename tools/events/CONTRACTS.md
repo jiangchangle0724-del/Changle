@@ -103,7 +103,9 @@ that a band at a pub and a tribute band are `concerts`, classical, choral and ch
 recital `shows`, a DJ's late night `nightlife`); what it chose as `shows` or `nightlife` before the
 split is asked again (migration 0014), and its `concerts` once more (0015). Whoever filed it, a
 `concerts` whose name is classical or choral (a choir, a symphony, the Messiah, "classical"…) is
-published as `shows`.
+published as `shows`, but a quartet at a jazz club isn't (24 December 2026).
+A night out that a seller's label puts under `food` or `outdoors` (Eventbrite's organizers choose it: a
+club's guest list, a drag brunch, a cruise party; 24 December 2026) is what its name says (`withName`).
 An event nobody gave a category (the source's labels said nothing, the AI answered none: 42 of 812
 on 10 December 2026) is published in the one its name says, if it says (`src/kind.ts`, the first of:
 for children `family`; comedy, stand-up, improv, a musical, a choir `shows`; "vs", hockey, a hike, a
@@ -285,6 +287,13 @@ VCC's (`vccPages`): part 0 reads its list of community events and keeps
 the pages of those coming up in KV (`vcc:pages:<date>`, 2 days) for the day's other parts, one page
 a part.
 
+A film has the Chinese name it's known by, or its own (`src/films.ts`, 24 December 2026): what the cinemas (Rio,
+Cinematheque, Park, VIFF) file under `arts`, and another's "Film Screening: …". The AI made up names for those it didn't
+know. Applied when publishing, with three words of the stage it takes for others (哑剧, 素描喜剧, 脱衣舞).
+
+A place that's only a town or a part of one ("Burnaby", "West End"; `src/towns.ts`) gives the event its area and no place
+to go to: its page says the exact place is on the organiser's. A city's calendar that names no place gets its city so.
+
 One event listed by several sources (A4's first step, `src/merge.ts`) is published once: listings
 from different sources on the same day, starting within 90 minutes, in the same area, at places
 that share a word few places have (or, with none, most of the shorter name: "LEC" is the Langley
@@ -306,6 +315,9 @@ and another by a ticket seller (Fortune Sound Club's "PROPAGATE PRES. CRUSH3d" a
 Ticketmaster's "Crush3d (Free RSVP)" at 9): two sources, both `concerts` or `nightlife`, the same
 place, within 90 minutes, sharing a word of the name that isn't only the kind of night ("party",
 "christmas", "fridays", "free"…) or a number; only between listings nothing else was joined to.
+And since 24 December a tourism board's run of days (`TOURISM_BOARDS`) that the show's own people list, over
+other days or night by night ("Jack and the Beanstalk", five listings), is left out, its link under theirs; and a
+town for a place is no place to compare (the West End's Polar Bear Swim is English Bay's, and says so).
 A group with two listings from one source that aren't each other's twins (a doubleheader joined
 through another source's listing) isn't merged. A twin's link isn't put in `alsoOn`. The publish row's
 note counts them; KV `events:merges` keeps the last publish's, each with why. How many the list
@@ -320,6 +332,7 @@ rerun a parser without fetching again; a month of them would fill the free plan'
 
 ## The libraries' hand-over
 
+(Aberdeen Centre's page comes the same way since 24 December 2026: Cloudflare gets HTTP 525 from its server.)
 Vancouver's and Richmond's libraries (BiblioCommons) answer the Worker 403 since 2 November, and
 200 to the same request from anywhere else; such a source has a `handoff` (`src/sources.ts`). Since
 23 December 2026 what's read is each library's own events feed (`/events/rss/all`, RSS with
@@ -381,7 +394,10 @@ anything running more than 366 days (Showpass's "Candlelight" listings from 2025
 company's own party (a name ending "(TEAM)", "(STAFF)", "(GUESTS)", "(PRIVATE)"…, or a staff party:
 TicketWeb's "BP Holiday Mixer 2026 (TEAM)", 4 December), and a name with no letter or digit; an end
 before its start is dropped and the event kept. The publish
-row's note says how many ("held back 10: 8 passes or packages, 2 over a year"). A venue or an
+row's note says how many ("held back 10: 8 passes or packages, 2 over a year"). Since 24 December also: what's
+at a public library on a day they're all shut (a circle that meets "every Friday", on Christmas Day). An end that can't
+be the night's is put right when it's stored (`nightsEnd`, `src/time.ts`): a party "till 31 January 00:30" is over the
+morning after, a club night a day long has no end said. A venue or an
 address that names no place ("-", "???", "TBA", "N/A") is published as none (`placeText`).
 
 ## The API
