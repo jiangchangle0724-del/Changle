@@ -243,6 +243,14 @@ async function friend() {
   const undone = (await page.getByText("撤销了，这笔又算没转").count()) > 0 && !(await payment.count());
   say("14 taken back", "still to pay", undone, undone);
   await picture("14 taken back");
+
+  // a week away: everything the page kept is gone, and they come back by the link in the chat
+  await page.goto(invitation.replace("#", "?wiped#"));
+  await page.locator(".split-standing, .split-who").first().waitFor({ timeout: 60_000 });
+  await wait(2500);
+  const asked = await page.locator(".split-who").count();
+  say("15 a week later, by the link", "who they are", asked ? "asked again" : "still known", !asked);
+  await picture("15 a week later, by the link");
 }
 
 // ---------- the one who starts it ----------

@@ -1463,7 +1463,9 @@ body.has-tube .veil {
   *::after {
     animation-duration: 1ms !important;
     animation-delay: 0s !important;
-    transition-duration: 1ms !important;
+    /* (0s, not 1ms: a transition however short is one on every element for whatever changes, and while one runs an
+       iPhone draws a box before and after things that have nothing there) */
+    transition-duration: 0s !important;
   }
   /* (a word stays its while, then goes) */
   .word {

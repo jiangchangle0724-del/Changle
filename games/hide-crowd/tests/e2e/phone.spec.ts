@@ -1,5 +1,5 @@
 // One phone: practice against the computer (its free half: what to play, and the four places), the screens a
-// phone shows (the lobby either way up; a round sideways: an upright phone is asked to turn), a first
+// phone shows (the lobby either way up; a round sideways: turned.spec.ts has the upright phones), a first
 // round's tips, and an iPhone's ways to full screen (hide Safari's toolbar, or the Home Screen).
 import { expect, type Page } from "@playwright/test";
 import { bigTargets, newRoom, noErrors, noSideScroll, phone, shot, test, until } from "./helpers";
@@ -92,7 +92,6 @@ test("the lobby works either way up: a guest scans the code with the phone uprig
   await expect(steve.locator(".seats")).toContainText("Mia");
   await expect(steve.getByRole("button", { name: "开始" })).toBeVisible();
   for (const page of [steve, mia]) {
-    await expect(page.locator(".turn-layer")).toHaveCount(0);
     await expect(page.locator(".seat")).toHaveCount(8);
     await noSideScroll(page);
     await bigTargets(page);
@@ -109,21 +108,6 @@ test("the lobby works either way up: a guest scans the code with the phone uprig
   await expect(mia.locator(".arena-voters .dango")).toHaveCount(1);
   await shot(steve, "phone-lobby-upright");
   noErrors(steve, mia);
-});
-
-test("held upright in a round, a phone is asked to turn sideways, and the round carries on underneath", async ({ browser }) => {
-  const kev = await phone(browser, "Kev", "zh", { size: { width: 390, height: 844 } });
-  await kev.goto("/hide/practice?arena=plaza&flat=1");
-  test.skip(!(await kev.evaluate(() => matchMedia("(pointer: coarse)").matches)), "this browser doesn't call itself a touch screen");
-  await expect(kev.locator(".turn-layer")).toBeVisible();
-  await expect(kev.locator(".turn-title")).toHaveText("横过来玩");
-  await until(kev, (v) => v.phase === "playing" && !!v.game?.me);
-  await expect(kev.locator("main.room-play")).toHaveAttribute("inert", "");
-  await shot(kev, "phone-upright-turn");
-  await kev.setViewportSize({ width: 844, height: 390 });
-  await expect(kev.locator(".turn-layer")).toHaveCount(0);
-  await expect(kev.locator(".controls .move-punch")).toBeVisible();
-  noErrors(kev);
 });
 
 test("sideways: nothing scrolls sideways, every button is big enough, a double tap never zooms", async ({ browser, request }) => {

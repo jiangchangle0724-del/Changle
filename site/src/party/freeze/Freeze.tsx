@@ -18,10 +18,13 @@ import { FreezeCamera } from "./camera";
 import { CamView, camTrouble, useFreezeCam, useMirrorDemo } from "./camview";
 import { ClubStage, type ClubGuest, type ClubHandle, type Show } from "./club/ClubStage";
 import { atEase, gotcha, woodWave } from "./club/noise";
+import { wear } from "./club/wear";
 import { startFreezeGroove, type FreezeGroove } from "./groove";
 import { CountIn, cutSign, HoldBar, HowTo, litSign, MirrorHint, mirrorSign, Options, RoundNote, setupSays, Splash, titleSign, TRICKS, useDemo, type Setup } from "./parts";
+import { useFreezeFilm } from "./film/Keep";
+import type { Take } from "./film/script";
 import { kickAudio, SoundLine } from "./sound";
-import type { Shot } from "./shots";
+import { holdAwards, type Shot } from "./shots";
 import { FreezeEnd } from "./Strip";
 import { warm } from "./tape";
 import { usePart, type Tempo } from "./usePart";
@@ -110,6 +113,8 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   const club = useRef<ClubHandle | null>(null);
   /** the floor at the end of each hold, for the photo strip */
   const shots = useRef<Shot[]>([]);
+  /** and what happened in it, for the film */
+  const takes = useRef<Take[]>([]);
   const penalty = usePenalty();
   const custom = usePenaltyText().isCustom;
   // Mid-song: wait for the judge to start this round again. A counted stamp returns after it.
@@ -254,6 +259,7 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
     setPhase("judge");
     const photo = setup.cam ? fc.get().still() : club.current?.photo(720, 720, round % 2 ? 1 : -1);
     if (photo) shots.current = [...shots.current, { round, picture: photo, moved: caught.map((id) => name[id]), pose: tune?.pose ?? -1 }].slice(-12);
+    if (tune) takes.current.push({ round, song: tune.song, pose: tune.pose, moved: caught, out: players.filter((p) => !alive.includes(p.id)).map((p) => p.id) });
     if (caught.length) setFalls((f) => Object.fromEntries([...Object.entries(f), ...caught.map((id) => [id, (f[id] ?? 0) + 1])]));
     if (left.length < alive.length) setOutAt((o) => Object.fromEntries([...Object.entries(o), ...caught.map((id) => [id, round])]));
     const after = () => {
@@ -326,6 +332,15 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   const pose = tune?.pose ?? -1;
   const winner = phase === "end" && mode === "out" ? alive[0] : undefined;
   const lit = phase === "setup" || phase === "ready" ? titleSign(zh) : phase === "end" ? { word: winner ? name[winner] : zh ? "都是\n木头人" : "Well\nfrozen" } : litSign({ zh, round, pose, part: part === "wait" ? "wait" : part, fresh: tune?.fresh ?? null, fooled, song: tune?.song });
+  const people = players.map((p) => ({ name: p.name, falls: falls[p.id] ?? 0, outAt: outAt[p.id] }));
+  const film = useFreezeFilm({
+    ended: phase === "end",
+    reel: () => {
+      if (!takes.current.length) return null;
+      const props = wear(players);
+      return { cast: players.map((p, i) => ({ id: p.id, name: p.name, color: personColor(i), prop: props[i] })), takes: takes.current, winner: winner ?? null, stillest: holdAwards(people, mode, null).stillest, rounds: round };
+    },
+  });
   const camNote = setup.cam ? camTrouble(fc.status, zh, fc.coming) : null;
   const judging = phase === "freeze" || phase === "judge";
   const canPush = judging || (phase === "dance" && part === "slow");
@@ -409,6 +424,7 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
               setFalls({});
               setOutAt({});
               shots.current = [];
+              takes.current = [];
               dance(1);
             } else dance(Math.max(1, round));
           }}
@@ -545,12 +561,13 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
             </>
           )}
           {phase === "end" && (
-            <FreezeEnd winner={winner ? name[winner] : null} people={players.map((p) => ({ name: p.name, falls: falls[p.id] ?? 0, outAt: outAt[p.id] }))} rounds={round} shots={shots.current} mode={mode}>
+            <FreezeEnd winner={winner ? name[winner] : null} people={people} rounds={round} shots={shots.current} mode={mode} film={film.button}>
               {/* the same people, another game: three a tap away (where the screen has the room; ‹ has them too) */}
               {host && <NextUp after="freeze" onStart={host.next} onAll={onBack} />}
             </FreezeEnd>
           )}
         </div>
+        {film.sheet}
       </div>
     </GameShell>
   );

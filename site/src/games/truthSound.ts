@@ -6,6 +6,7 @@
 import { bus, burst, clave, crash, duck, kick, midiHz, note, strike, tone } from "../lib/audio/engine";
 import { sfx } from "../lib/sfx";
 import type { Heat } from "../data/truthDare";
+import type { Season } from "../shared/season";
 
 type Kind = "truth" | "dare" | "secret";
 
@@ -172,6 +173,27 @@ export const truthSfx = {
       kick(b, { at: 0.5, peak: 0.36, tone: 0.55 });
       kick(b, { at: 0.68, peak: 0.28, tone: 0.5 });
       crackle(1.4, 0.05, 0.05);
+    }
+  },
+
+  /** ...and if it only comes up on a feast, that too, just after: sleigh bells, a clock striking with a sparkle, a drum and a gong. */
+  feast(season: Season) {
+    const b = bus();
+    if (!b) return;
+    if (season === "xmas") {
+      for (const at of [0.42, 0.58, 0.74]) {
+        strike(b, 2790, [1, 1.31, 1.72, 2.23, 2.9], [0.7, 1, 0.8, 0.5, 0.3], [0.22, 0.18, 0.15, 0.1, 0.07], { at, peak: at > 0.7 ? 0.075 : 0.05, wet: 0.3 });
+        burst(b, { at, dur: 0.02, decay: 0.07, type: "highpass", f: 6400, q: 0.7, peak: 0.028, wet: 0.2 });
+      }
+      note(b, "bell", { f: midiHz(100), at: 0.74, peak: 0.03 });
+    } else if (season === "nye") {
+      strike(b, midiHz(76), [1, 2, 2.4, 3, 4.2], [1, 0.6, 0.35, 0.25, 0.12], [1.5, 1, 0.7, 0.5, 0.3], { at: 0.4, peak: 0.07, wet: 0.45 });
+      [96, 100, 103, 108].forEach((m, i) => note(b, "bell", { f: midiHz(m), at: 0.52 + i * 0.05, peak: 0.022 }));
+    } else {
+      kick(b, { at: 0.36, peak: 0.34, tone: 1.5 });
+      kick(b, { at: 0.54, peak: 0.4, tone: 1.5 });
+      strike(b, 311, [1, 1.48, 1.93, 2.56, 3.4], [1, 0.8, 0.7, 0.5, 0.3], [1.3, 1, 0.8, 0.5, 0.3], { at: 0.72, peak: 0.09, wet: 0.3 });
+      crash(b, { at: 0.72, peak: 0.05, decay: 0.8 });
     }
   },
 

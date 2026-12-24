@@ -12,6 +12,7 @@ import { t, type Key } from "../i18n";
 import { api } from "../net";
 import { prefs } from "../prefs";
 import { send, toast, useApp } from "../store";
+import type { Ticket } from "../ticket";
 import { track } from "../track";
 import { Btn, Dock, Qr, atTable } from "./common";
 import { dietWords } from "./DietCard";
@@ -49,7 +50,8 @@ export function useDiet() {
   };
 }
 
-export function Lobby({ v, ask }: { v: RoomView; ask: (what: Mine) => void }) {
+/** `ticket`: the one in 约时间 this table is on, whose people come in from there. */
+export function Lobby({ v, ask, ticket }: { v: RoomView; ask: (what: Mine) => void; ticket: Ticket | null }) {
   const [inviting, setInviting] = useState(false);
   const lead = leads(v);
   const others = atTable(v).length - 1;
@@ -76,7 +78,7 @@ export function Lobby({ v, ask }: { v: RoomView; ask: (what: Mine) => void }) {
       {!answered ? <Question named={!!v.you.name} /> : (
         <section class="ask center">
           <h2>{others ? t("seated", { n: others + 1 }) : t(v.occasion === "solo" ? "soloReady" : "callFriends")}</h2>
-          <p>{lead ? t(others ? "seatedHint" : v.occasion === "solo" ? "soloHint" : "callHint") : t("waitHost")}</p>
+          <p>{lead ? (!others && ticket?.title ? t("ticketHint", { title: ticket.title }) : t(others ? "seatedHint" : v.occasion === "solo" ? "soloHint" : "callHint")) : t("waitHost")}</p>
         </section>
       )}
       {answered && <Wishes

@@ -30,7 +30,7 @@ import { ID_RE, LedgerRoom, SETTLING_MS, type Count, type ErrorCode, type Fail, 
 import { nextNight } from "../room/nightly";
 import { doorOf, type Sent as Mailed } from "./mail";
 import { mayUseAi } from "./member";
-import { newPhone, PHONE_DAYS, phoneOf, withPhone } from "./phone";
+import { newPhone, PHONE_DAYS, phoneOf, saysWaiting, withPhone } from "./phone";
 import { fakeItems, fakeRead, monthOf, READ_BUDGET, READS_PER_DAY, readItems, readReceipt, type ItemsReply, type ReadReply } from "./read";
 import {
   ACCOUNT_RE,
@@ -533,7 +533,14 @@ async function mine(req: Request, env: Env, ctx: ExecutionContext, id: string | 
   if (!who) return refuse("signin", 401);
   const res = await listed(req, env, accountOf(env, who.id), id);
   if (res.ok && id !== undefined && req.method === "PUT") await offPhone(req, env, id);
-  return res;
+  return res.ok ? saysWaiting(res, await someLeft(req, res, accountOf(env, who.id)), req) : res;
+}
+
+/** After what was asked of a list, is there anything in it? */
+async function someLeft(req: Request, res: Response, list: DurableObjectStub<AccountDO>): Promise<boolean> {
+  if (req.method === "PUT") return true;
+  if (req.method === "GET") return ((await res.clone().json()) as MyLedgers).ledgers.length > 0;
+  return (await list.list()).length > 0;
 }
 
 /**
@@ -553,7 +560,7 @@ async function phoneList(req: Request, env: Env, id: string | undefined): Promis
   const res = await listed(req, env, list, id);
   if (!res.ok) return res;
   await list.touched();
-  return withPhone(res, phone, req);
+  return saysWaiting(withPhone(res, phone, req), await someLeft(req, res, list), req);
 }
 
 /** A list of ledgers, an account's or a phone's own: all of it, one kept, or one let go. */
