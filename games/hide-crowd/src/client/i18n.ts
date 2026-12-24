@@ -378,10 +378,7 @@ const S = {
   fullscreen: ["全屏", "Full screen"],
   exitFullscreen: ["退出全屏", "Exit full screen"],
   // held upright: the game is played sideways
-  turnTitle: ["横过来玩", "Turn your phone sideways"],
-  turnBody: ["这个游戏只能横着玩：画面更大，两只手各管一边。", "This game is played sideways: a bigger view, a thumb on each side."],
-  turnLockApple: ["转不过来？从右上角往下滑打开控制中心，关掉竖排方向锁定。", "Won't turn? Swipe down from the top right for Control Center and turn off Portrait Orientation Lock."],
-  turnLockOther: ["转不过来？在手机的快捷设置里打开自动旋转。", "Won't turn? Turn on auto-rotate in your phone's quick settings."],
+  turnHint: ["手机横过来拿", "Hold your phone sideways"],
   // an iPhone: the game without Safari's bars (hide the toolbar, or open it from the Home Screen)
   homeTitle: ["iPhone 上全屏玩", "Full screen on an iPhone"],
   homeWhy: ["iPhone 的 Safari 不让网页自己全屏，有两个办法。", "Safari on an iPhone won't let a page go full screen by itself. There are two ways round it."],

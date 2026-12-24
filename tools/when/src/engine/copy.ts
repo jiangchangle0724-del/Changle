@@ -11,14 +11,19 @@ import { forecastLine, type Weather } from "./weather";
 export type Tone = "plain" | "easy" | "funny";
 /** `call`, in all of these: the gathering, where it is a call between places (call.ts). A time is then said for every one of them. */
 type Call = Pick<EventState, "grain" | "hours" | "places">;
+/**
+ * Where it is (去哪儿), in all of these: in the words on the ticket; or, with `vote`, being chosen in 随便, which
+ * anyone at the link can still have a say in.
+ */
+type Where = { where?: string; vote?: boolean };
 /** `auto`, with a deadline: the time sets itself then (到点就自动定). */
-export type InviteWords = { title: string; url: string; days: Day[]; deadline?: string; auto?: boolean; call?: Call };
+export type InviteWords = { title: string; url: string; days: Day[]; deadline?: string; auto?: boolean; call?: Call } & Where;
 export type NudgeWords = { title: string; url: string; missing: string[]; deadline?: string; auto?: boolean };
 /** `from` and `to`: the minutes, when the time was set to part of its period. */
 /** `weather`: the forecast for the time that was set, where it reaches; said on a line of its own, over the link. */
 /** `starts`: the start times the host is asking about, on a line of their own too; the link is where they're tapped. */
 /** `missing`: who was asked and hasn't said a thing: the link is where they still can (我也来). `late`: how many, where nobody knows who. */
-export type ResultWords = { title: string; url: string; day: Day; part: Part; from?: number; to?: number; coming: number; asked: number; maybe: string[]; weather?: Weather | null; starts?: readonly number[]; missing?: readonly string[]; late?: number; call?: Call };
+export type ResultWords = { title: string; url: string; day: Day; part: Part; from?: number; to?: number; coming: number; asked: number; maybe: string[]; weather?: Weather | null; starts?: readonly number[]; missing?: readonly string[]; late?: number; call?: Call } & Where;
 
 /**
  * How far it has got, for the group: who has filled in, one to a line, the way a group chat counts
@@ -44,6 +49,12 @@ function choose<Words, Said>(variants: Variants<Words, Said>, words: Words, tone
   const choices = variants[lang][tone];
   const index = Number.isFinite(pick) ? Math.trunc(pick) : 0;
   return choices[((index % choices.length) + choices.length) % choices.length](words);
+}
+
+/** On a line of its own, like the forecast. */
+function whereLine({ where, vote }: Where, lang: Lang): string[] {
+  if (where) return [lang === "zh" ? `去哪儿：${where}` : `Where: ${where}`];
+  return vote ? [lang === "zh" ? "去哪吃还在选，点链接来投票。" : "Still choosing where to eat. Vote at the link."] : [];
 }
 
 const dateRange = (days: Day[], lang: Lang): string => (days.length ? daysRange(days[0], days[days.length - 1], lang) : "");
@@ -96,7 +107,7 @@ const INVITES: Variants<{ dates: string }> = {
 export function inviteText(words: InviteWords, tone: Tone, lang: Lang, pick = 0): string {
   const body = choose(INVITES, { dates: dateRange(words.days, lang) }, tone, lang, pick);
   const own = words.call ? (lang === "zh" ? "点开看到的，都是自己那边的时间。" : " You'll see it all in your own time.") : "";
-  return message(words.title, body + own + answerBy(words.deadline, lang, words.auto), words.url, lang);
+  return message(words.title, [body + own + answerBy(words.deadline, lang, words.auto), ...whereLine(words, lang)].join("\n"), words.url, lang);
 }
 
 function missingPeople(names: string[], lang: Lang): string {
@@ -324,7 +335,7 @@ function lateLine(missing: readonly string[], lang: Lang): string {
 export function resultText(words: ResultWords, tone: Tone, lang: Lang, pick = 0): string {
   const said = words.call ? callSaid(words.call, lang, words.day, words.part, words.from, words.to) : null;
   const body = choose(RESULTS, { when: said?.when ?? whenLabel(words.day, words.part, lang, words.from, words.to), who: attendance(words, lang) }, tone, lang, pick);
-  const lines = [body, ...(said?.others ?? [])];
+  const lines = [body, ...(said?.others ?? []), ...whereLine(words, lang)];
   if (words.weather) lines.push(forecastLine(words.weather, lang));
   if (words.starts?.length) lines.push(startLine(words.starts, lang, !!said));
   if (words.missing?.length || words.late) lines.push(lateLine(words.missing ?? [], lang));

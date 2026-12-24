@@ -15,6 +15,7 @@ import { Button, Pill, Sheet } from "../../ui";
 import { seatArt, warm } from "../../games/rogueArt";
 import { CardWords, kindName, TruthCard, TruthFuse, TruthPicks, type CardHandle, type CardKind, type Slots } from "../../games/TruthCard";
 import type { Face } from "../../games/TruthDumpling";
+import { amongThem, FeastPill, useFeast } from "../../games/TruthFest";
 import { TruthLimits, readLimits, writeLimits } from "../../games/TruthLimits";
 import { TruthOwn } from "../../games/TruthOwn";
 import { TruthRecap } from "../../games/TruthRecap";
@@ -49,6 +50,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
   const { ui, tr, lang, sound } = useStore();
   const zh = lang === "zh";
   const custom = usePenaltyText().isCustom;
+  const feast = useFeast();
   useWakeLock(true);
   // the ring is the players, slot for slot as the server counts them (someone just watching isn't on it).
   // Whoever holds this phone is at the bottom of it, as at the real table: the others are where they are
@@ -302,7 +304,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
      a whisper is nobody else's business */
   const shot = useShot();
   const picture: Kept | null =
-    open && !secret && v.prompt && chosenSeat ? { kind: kind as "truth" | "dare", heat: v.heat, words: v.own ? { zh: v.prompt.zh, en: v.prompt.zh } : v.prompt, color: hueOf(chosenSeat), wear: wearOf(chosenSeat, room?.host), toy: toyOf(chosenSeat), name: chosenSeat.name, dry: custom } : null;
+    open && !secret && v.prompt && chosenSeat ? { kind: kind as "truth" | "dare", heat: v.heat, words: v.own ? { zh: v.prompt.zh, en: v.prompt.zh } : v.prompt, color: hueOf(chosenSeat), wear: wearOf(chosenSeat, room?.host), toy: toyOf(chosenSeat), name: chosenSeat.name, dry: custom, feast: v.season } : null;
   const lying = useRef<{ card: Kept | null; id: string; was: TruthTally | undefined } | null>(null);
   if (v.phase === "card" && v.chosen && (picture || secret)) lying.current = { card: picture, id: v.chosen, was: v.tally?.[v.chosen] };
   useEffect(() => {
@@ -605,7 +607,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
         ) : (
           <TruthSetup
             away={v.phase !== "spin" || table.spinning}
-            says={[heatName(v.heat, zh), waiting > 0 ? (zh ? `加了 ${waiting} 题` : `${waiting} of the table's own`) : !!v.slips && (zh ? "能自己加题" : "add cards")]}
+            says={[heatName(v.heat, zh), amongThem(feast, lang), waiting > 0 ? (zh ? `加了 ${waiting} 题` : `${waiting} of the table's own`) : !!v.slips && (zh ? "能自己加题" : "add cards")]}
           >
             {isHost ? (
               <HeatChoice heat={v.heat} onPick={(h) => g("heat", { heat: h })} />
@@ -632,12 +634,13 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
               name={name}
               face={<Sits seat={chosenSeat} host={host} face={fating ? "near" : !open || kind === "truth" ? "picked" : kind === "dare" ? "phew" : "idle"} size={104} />}
             >
-              {v.rand && (
+              {v.rand && !v.season && (
                 <Pill icon={Dices} tone="neutral">
                   {zh ? "听天由命" : "Left to chance"}
                 </Pill>
               )}
               {v.own && <Pill tone="warning">{zh ? "大家出的" : "From the table"}</Pill>}
+              {v.season && open && <FeastPill season={v.season} lang={lang} />}
             </WhoUp>
           )}
           {showing && !open && (
@@ -657,6 +660,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
                 no={zh ? "认罚" : "I'll pay"}
                 onSwipe={secret || !chosenMe ? undefined : (dir) => (dir > 0 ? done() : pass())}
                 waits
+                feast={v.season}
                 corner={
                   <span className="td-corner">
                     {chosenMe && v.swapLeft && !v.named && !asked && (

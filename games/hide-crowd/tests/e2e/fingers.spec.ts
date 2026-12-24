@@ -2,42 +2,7 @@
 // phone's back button in the middle of a round. Chromium only, for the fingers: it's the one whose glass a test can
 // put several on (Input.dispatchTouchEvent).
 import { expect, type Page } from "@playwright/test";
-import { newRoom, noErrors, phone, test, until, view } from "./helpers";
-
-interface Finger {
-  id: number;
-  x: number;
-  y: number;
-}
-
-/** A phone's glass: every finger on it is named each time, as the browser is told. */
-async function glassOf(page: Page) {
-  const line = await page.context().newCDPSession(page);
-  const on: Finger[] = [];
-  let ids = 1;
-  const say = (type: string, touchPoints: Finger[]) => line.send("Input.dispatchTouchEvent" as never, { type, touchPoints } as never);
-  return {
-    on,
-    async down(x: number, y: number): Promise<Finger> {
-      const finger = { id: ids++, x, y };
-      on.push(finger);
-      await say("touchStart", on);
-      return finger;
-    },
-    async move(finger: Finger, x: number, y: number) {
-      Object.assign(finger, { x, y });
-      await say("touchMove", on);
-    },
-    async up(finger: Finger) {
-      on.splice(on.indexOf(finger), 1);
-      await say("touchEnd", [finger]);
-    },
-    async cancel() {
-      on.length = 0;
-      await say("touchCancel", []);
-    }
-  };
-}
+import { glassOf, newRoom, noErrors, phone, test, until, view } from "./helpers";
 
 /** A round against the computer, under way. */
 async function playing(page: Page) {

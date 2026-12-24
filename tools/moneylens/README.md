@@ -36,6 +36,9 @@ and tests). The decisions taken, where it stands and what is next: `docs/briefs/
 | `dedupe.ts` | Duplicates across overlapping files of one account (ACC-3) |
 | `transfers.ts` | Pairing moves between the user's own accounts and card payments (ACC-4) |
 | `how.ts` | A line's wording taken apart: how its money moved, and whom it went to or came from |
+| `aft.ts` | What an automatic payment is for, by the national code or description it carries ("PAY/PAY", "Insurance") |
+| `trade.ts` | What kind of merchant the bank itself says a line's is ("Grocery Stores, Supermarkets"), and the category that is |
+| `packed.ts` | The dictionary as the app downloads it, taken apart (`scripts/pack.mjs` packs it at build time, a third of the size) |
 | `classify.ts` | Categories, rules, merchant aliases, the dictionary, and their order (CLS-1 to CLS-3) |
 | `analytics.ts` | Income, spending and totals by category, per currency |
 | `recurring.ts` | Subscriptions and regular bills found in past transactions |
@@ -408,7 +411,13 @@ purchase" with the name under it or in the next column. `whoOf(line)` gives the 
 somebody, and everything that groups, names, searches, teaches or guesses by merchant goes through
 it; `lineTitle(line)` is what a screen calls the line. A move between people keeps its word
 ("e-Transfer to Mira"), pay goes by its employer, and a line that names nobody is called by how it
-moved ("ATM withdrawal"). A category chosen for a line teaches its name, never how it was paid. The
+moved ("ATM withdrawal"). A category chosen for a line teaches its name, never how it was paid. What a payment is *for* is often
+said too, by the transaction type every automatic one carries in Canada ("PAY/PAY", "INS/ASS", or
+"Insurance" with the name under it): `purposeOf` (`src/core/aft.ts`) files by it, before the dictionary,
+so that a grocer's staff are paid and not refunded. Some cards also print what kind of merchant each is,
+in a column of its own: that is kept with the line (`trade`), and files it where the dictionary knows
+nothing (`tradeOf`, `src/core/trade.ts`). A file brought in again fills it in for lines saved before it was
+read (`fills` in `preview`). The
 bank's words are always kept, and shown under the name (The One Name Rule, DESIGN.md). What is
 worked out hangs on the line itself, never on its text, so it goes when the vault locks.
 
@@ -443,7 +452,8 @@ Limits, known and left for now:
 
 Each of these shows in the preview or refuses the file. `tests/statement-layouts.test.ts` sets one
 invented month out in 14 ways chequing exports and 11 ways card exports are publicly known to be laid
-out, and reads each: a new way of laying a file out belongs there. Checking against real exports is
+out, and reads each, also as another program would save it (other line ends, letters, quotes, signs, a
+sum under the lines): a new way of laying a file out belongs there. Checking against real exports is
 Phase 2, with the operator's own statements, through the fixture tool (IMP-9). The first one came on
 25 November 2026, a card's, and was read the wrong way round: with no balances in the file, the
 reader takes a card's signs from its payments (a payment is money in), and it looked for the word
@@ -556,6 +566,13 @@ Most people's "bank statement" is a PDF. A PDF has no columns, only text at plac
   has those lines counted as not read.
 - A line that starts like a transaction and could not be read is counted (`unread`,
   `lines-left-out`), never dropped silently.
+- What only stands beside the table is none of it: a mark or a code in the margin, a panel to its
+  right, the foot of the page. Text that does not read the way most of its page does (a code up the
+  margin, a stamp across) is left out as the text is taken from the file (`src/web/pdf.ts`), and a page
+  set on its side is turned upright. Before that, a code in the margin beside a line, or a stamp over
+  two, lost them.
+- How the file sets the words makes no difference: letter by letter, in pieces, in any order, or
+  twice a hair apart for what is bold; nor which dash, space or joined letter it prints.
 
 What comes back is a `ReadResult` like any other reader's, and goes through the same check:
 opening balance plus lines against closing balance (ACC-2). That check matters more here than for
@@ -568,8 +585,8 @@ with two dates, a description, and one column of amounts. `tests/pdfsamples.ts` 
 statement in that layout, through PDF.js in the tests and through the built page in
 `scripts/check-page.ts`. `tests/pdflayouts.ts` (23 December 2026) sets one invented month out in six
 more ways bank statements and three more ways card statements are publicly known to be laid out;
-`tests/pdf-layouts.test.ts` reads each, and 300 random months broken over pages anywhere. A new
-layout belongs there. Known limits, left for when a real statement shows them:
+`tests/pdf-layouts.test.ts` reads each, the same page set and surrounded in every way above, and 300
+random months broken over pages anywhere. A new layout belongs there. Known limits, left for when a real statement shows them:
 
 - A statement in French, or one with dates in numbers only, is read by the same rules and has not
   met a real one yet.

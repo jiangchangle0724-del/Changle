@@ -4,6 +4,7 @@ import { BASE } from "../base";
 import { sameName } from "../engine/invited";
 import { cleanTimes } from "../engine/minutes";
 import { cleanAnswers, slotsOf } from "../engine/slots";
+import { cleanSpot, isNamed, type Named } from "../engine/spot";
 import type { Answers, Day, EventState, Grain, Times } from "../engine/types";
 import type { HostAction } from "../room/event";
 import { KEY_HEADER, type ApiError, type Claimed, type CreateBody, type Created, type Hosted, type LedgerWay, type SaveBody, type Saved, type Snapshot, type Voted } from "../room/protocol";
@@ -144,6 +145,17 @@ export function rememberCrew(crew: Crew): void {
   const rest = crews().filter((c) => c.code !== crew.code && !same(c.names, crew.names) && crew.at - c.at < 60 * 86_400_000);
   write("when.crews", JSON.stringify([crew, ...rest].slice(0, 3)));
 }
+
+/** Where this phone's own gatherings have been, as its host wrote it: one tap the next time. Newest first, four at most. */
+export function spotsBefore(): Named[] {
+  try {
+    const list: unknown = JSON.parse(read("when.spots") ?? "[]");
+    return Array.isArray(list) ? list.flatMap((it) => ((spot) => (spot && isNamed(spot) ? [spot] : []))(cleanSpot(it))) : [];
+  } catch {
+    return [];
+  }
+}
+export const rememberSpot = (spot: Named): void => write("when.spots", JSON.stringify([spot, ...spotsBefore().filter((old) => old.name !== spot.name)].slice(0, 4)));
 
 /** An answer that wasn't the thing asked for; `network` when the server couldn't be reached at all. */
 export class ApiFail extends Error {

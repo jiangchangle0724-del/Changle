@@ -12,6 +12,9 @@ BASE=BONES; ROLL=[sd+x for sd in ('Left','Right') for x in ('ArmTop','ArmRoll','
 def round_curve(pts):
     """a height for every way round, the same left and right: {degrees from her front: height}"""
     k=sorted(pts); a=np.array(k,float); y=np.array([pts[x] for x in k],float); f=PchipInterpolator(a,y); return lambda t: f(np.degrees(np.abs((np.asarray(t)+np.pi)%(2*np.pi)-np.pi)))
+def even_line(L,k):
+    """a line evened out, its two ends where they were (its own ends mirrored through themselves; without that a strap came out two centimetres short of the dress at each end)"""
+    m=int(4*k)+1; q=np.concatenate([2*L[0]-L[m:0:-1],L,2*L[-1]-L[-2:-m-2:-1]]); return gaussian_filter1d(q,k,axis=0)[m:-m]
 class Wear:
     def __init__(s,h,name): s.h=h; s.name=name; s.P=Pack(); s.hide=np.zeros(len(h.v),bool); s.cloth=[]; s.meta={}; s.B=np.array([h.nm.index(b) for b in BASE]); s.solid={}
     def skinw(s,p,faces=None,blur=None,only=None):
@@ -67,7 +70,7 @@ class Wear:
         aa=np.radians(np.linspace(-5,262,268)); aw=np.where(A_<np.radians(-95),A_+2*np.pi,A_); rr=[]
         for k,a in enumerate(aa):
             x=x0+(x1-x0)*np.clip((np.degrees(a)-20)/140,0,1); m=(np.abs(P[:,0]-x)<.006)&(np.abs(aw-a)<.05); rr.append(np.percentile(R_[m],85) if m.sum()>6 else np.nan)
-        rr=np.array(rr); g=np.isfinite(rr); rr=np.interp(aa,aa[g],rr[g]); rr=np.minimum(gaussian_filter1d(rr,9),gaussian_filter1d(rr,4)+.001); yy=c[0]+rr*np.sin(aa); zz=c[1]+rr*np.cos(aa); top=int(np.argmax(yy)); i0=np.interp(y0,yy[:top],np.arange(top)); i1=top+np.interp(-y1,-yy[top:],np.arange(len(aa)-top)); q=np.linspace(i0,i1,n); a=np.interp(q,np.arange(len(aa)),aa); r=np.interp(q,np.arange(len(aa)),rr)+off; x=x0+(x1-x0)*np.clip((np.degrees(a)-20)/140,0,1); L=np.column_stack([side*x,c[0]+r*np.sin(a),c[1]+r*np.cos(a)]); L=s.clear(L[None],off,passes=2)[0]; L=np.stack([gaussian_filter1d(L[:,k],3.6,mode='nearest') for k in range(3)],1); L=s.clear(L[None],off*.6,passes=1)[0]; L=np.stack([gaussian_filter1d(L[:,k],1.4,mode='nearest') for k in range(3)],1); F=np.column_stack([0*a+side*.12,np.sin(a),np.cos(a)]); return L,F/np.linalg.norm(F,axis=1,keepdims=True)
+        rr=np.array(rr); g=np.isfinite(rr); rr=np.interp(aa,aa[g],rr[g]); rr=np.minimum(gaussian_filter1d(rr,9),gaussian_filter1d(rr,4)+.001); yy=c[0]+rr*np.sin(aa); zz=c[1]+rr*np.cos(aa); top=int(np.argmax(yy)); i0=np.interp(y0,yy[:top],np.arange(top)); i1=top+np.interp(-y1,-yy[top:],np.arange(len(aa)-top)); q=np.linspace(i0,i1,n); a=np.interp(q,np.arange(len(aa)),aa); r=np.interp(q,np.arange(len(aa)),rr)+off; x=x0+(x1-x0)*np.clip((np.degrees(a)-20)/140,0,1); L=np.column_stack([side*x,c[0]+r*np.sin(a),c[1]+r*np.cos(a)]); L=s.clear(L[None],off,passes=2)[0]; L=even_line(L,3.6); L=s.clear(L[None],off*.6,passes=1)[0]; L=even_line(L,1.4); F=np.column_stack([0*a+side*.12,np.sin(a),np.cos(a)]); F/=np.linalg.norm(F,axis=1,keepdims=True); return L+F*(.0042*ss(np.sin(a),.35,.9))[:,None],F   # (a little off the top of her shoulder, which rises under it as she moves)
     def under(s,P,edge=.006,rows=(True,True),deep=.001):
         """her skin well under a sheet of cloth P[rows,round]: not further in from its edges than `edge` is kept"""
         h=s.h; q=P.reshape(-1,3); t=grid(P,False); d=np.zeros(P.shape[:2]); L=np.linalg.norm(np.diff(P,axis=0),axis=2); a=np.concatenate([np.zeros((1,P.shape[1])),np.cumsum(L,0)]); b=a[-1:]-a; e=np.minimum(a if rows[0] else 9,b if rows[1] else 9); i=np.where(h.on)[0]; c,_,ti,bc=closest(h.v[i],q,t,k=8); far=np.linalg.norm(h.v[i]-c,axis=1); ed=(e.ravel()[t[ti]]*bc).sum(1)

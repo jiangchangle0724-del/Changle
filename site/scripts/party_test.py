@@ -1985,6 +1985,19 @@ def t_postit_film(browser):
         b.close()
 
 
+def t_postit_nye(browser):
+    """New Year's Eve has a deck of its own: the first on the shelf that night and past midnight, and not before Christmas is over."""
+    for now, first in (("2026-12-31T21:00:00", "跨年"), ("2027-01-01T01:00:00", "跨年"), ("2026-12-24T21:00:00", "圣诞")):
+        pg = phone(browser, "nye", players=PLAYERS[:2])
+        pg.goto(f"{BASE}?now={now}#/g/postit", wait_until="networkidle")
+        pg.wait_for_selector(".pi-shelf")
+        on = until(lambda: pg.locator(".pi-shelf-slot[aria-checked=true]").get_attribute("aria-label")) or ""
+        toy = pg.locator(".pi-shelf-slot[aria-checked=true] .pi-shelf-figure").evaluate("(i) => i.decode().then(() => i.naturalWidth > 0, () => false)")
+        ok(on.startswith(first) and toy, f"{now[:10]}: {on} first, with its toy")
+        errors([pg])
+        pg.context.close()
+
+
 def t_postit_own(browser):
     """自己写一本: written, pasted, taken off, sent as a link, taken by a friend, played."""
     pg = phone(browser, "own", players=PLAYERS[:3])
@@ -2352,6 +2365,67 @@ def t_freeze_sound(browser):
     pg.context.close()
 
 
+def fz_film(pg, tag):
+    """
+    存成小视频, under the four photos: the night's best freezes as a film, made on this phone from the same floor,
+    with the song and the wood. (Here a small one with few pictures in it: there's no graphics chip.)
+    """
+    ask = pg.get_by_role("button", name=re.compile("存成小视频|Make a video"))
+    ok(ask.count() == 1, f"{tag}: the film is offered at the end")
+    done = "() => { const e = document.querySelector('.film-wait'), c = document.querySelector('.film-frame canvas'); return e ? [+e.getAttribute('aria-valuenow'), !!c && c.getClientRects().length > 0] : [-1, false]; }"
+    ask.click()
+    sheet = pg.locator(".ui-sheet:has(.film)")
+    ok(until(lambda: 5 < pg.evaluate(done)[0] < 90 and pg.evaluate(done)[1], 90000, 40), f"{tag}: it's being made, and can be watched meanwhile")
+    # called off half way: nothing goes on behind the closed sheet
+    sheet.get_by_role("button", name=re.compile("关闭|Close")).last.click()
+    ok(until(lambda: pg.locator("dialog[open]").count() == 0 and pg.evaluate(done)[0] <= 0, 3000), f"{tag}: closed half way, it's called off")
+    ask.click()
+    ok(until(lambda: pg.locator(".film-frame video").count() == 1, 180000), f"{tag}: asked for again, it's made ({pg.evaluate('() => document.querySelector(`.film-none`)?.dataset.why ?? ``')})")
+    ok(until(lambda: pg.evaluate("() => { const v = document.querySelector('.film-frame video'); return v.readyState >= 2 && !v.paused && v.currentTime > 0.2; }"), 8000), f"{tag}: and plays")
+    film = pg.evaluate("""async () => {
+      const v = document.querySelector('.film-frame video');
+      const bytes = await (await fetch(v.src)).arrayBuffer();
+      const heard = await new OfflineAudioContext(2, 48000, 48000).decodeAudioData(bytes.slice(0)).then((a) => {
+        const x = a.getChannelData(0), loud = (s, e) => { let m = 0; for (let i = Math.round(s * 48000); i < e * 48000 && i < x.length; i++) m = Math.max(m, Math.abs(x[i])); return Math.round(m * 100) / 100; };
+        return [Math.round(a.duration * 10) / 10, loud(1.5, 2.5), loud(a.duration - 3, a.duration - 1)];
+      }, () => null);
+      return { shape: v.videoWidth / v.videoHeight, secs: v.duration, kb: Math.round(bytes.byteLength / 1024), heard };
+    }""")
+    ok(abs(film["shape"] - 9 / 16) < 0.01 and 10 < film["secs"] < 23, f"{tag}: upright, {film['secs']:.1f} seconds, {film['kb']} KB")
+    ok(film["heard"] and abs(film["heard"][0] - film["secs"]) < 0.4 and film["heard"][1] > 0.15 and film["heard"][2] > 0.1, f"{tag}: with music from the first beat to the end ({film['heard']})")
+    ok(sheet.locator("button", has_text=re.compile("发给朋友|保存视频|Send it|Save the video")).count() == 1, f"{tag}: a share or save button")
+    shot(pg, f"fz-film-{tag}")
+    sheet.get_by_role("button", name=re.compile("关闭|Close")).last.click()
+    ok(until(lambda: pg.locator("dialog[open]").count() == 0, 3000), f"{tag}: away again")
+    ask.click()
+    ok(until(lambda: pg.locator(".film-frame video").is_visible(), 2500) and pg.evaluate(done)[0] < 0, f"{tag}: opened again, it's still there")
+    sheet.get_by_role("button", name=re.compile("关闭|Close")).last.click()
+    until(lambda: pg.locator("dialog[open]").count() == 0, 3000)
+
+
+def t_freeze_film(browser):
+    pg = phone(browser, "solo-film", players=PLAYERS[:3])
+    # (the film is drawn in 3D, here by the processor: a small one with few pictures in it. The game is played in the drawn club)
+    pg.add_init_script("window.__fzFilm = { wide: 180, fps: 5 };")
+    pg.goto(BASE + "g/freeze-dance/play", wait_until="networkidle")
+    pg.wait_for_selector(".fz.is-setup .fz-club.is-ready")
+    pg.get_by_role("button", name="放音乐").click()
+    for r in (1, 2, 3):
+        ok(until(lambda: fz_phase(pg) == "dance", 8000), f"round {r}")
+        ok(fz_cut(pg), "cut")
+        if r > 1:
+            pg.locator(".fz-catch-btn").last.click(force=True)
+        ok(until(lambda: fz_phase(pg) == "judge", 9000), "the hold is over")
+        pg.locator(".game-actions button.btn-primary").click()
+        if r > 1:
+            pg.wait_for_timeout(700)
+            clear_stamps([pg])
+    ok(until(lambda: fz_phase(pg) == "end", 8000), "one left: the end")
+    fz_film(pg, "solo")
+    errors([pg])
+    pg.context.close()
+
+
 def t_freeze_songs(browser):
     """The recorded songs: heard when they're picked, named on the wall, played from another part each round; and the live music when one can't be had."""
     pg = phone(browser, "songs", players=PLAYERS[:4], sound=True)
@@ -2418,6 +2492,7 @@ def t_freeze_online(browser):
     host, guests, _ = seat_table(browser, ["Steve", "Mia", "Jay"])
     everyone = [host] + guests
     start_game(host, everyone, "freeze")
+    guests[1].evaluate("window.__fzFilm = { wide: 180, fps: 5 }")  # (Jay's phone can make films: t_freeze_film)
     shot(host, "fz-net-ready")
     shot(guests[0], "fz-net-ready-guest")
     ok(guests[0].locator(".fz-foot .game-setup").count() == 0 and "等主人放音乐" in guests[0].locator(".fz-foot").inner_text(), "a guest isn't shown the host's switches")
@@ -2453,8 +2528,14 @@ def t_freeze_online(browser):
     clear_stamps(everyone)
     ok("Steve" in guests[1].locator(".fz-end-title").inner_text(), "every phone says who's left standing")
     shot(host, "fz-net-end")
+    # Jay is still making his film when the host sets up the next game: it stays with him
+    jay = guests[1]
+    jay.get_by_role("button", name="存成小视频").click()
+    ok(until(lambda: jay.locator(".film-wait").count() == 1 and int(jay.locator(".film-wait").get_attribute("aria-valuenow")) > 5, 60000), "Jay makes a film of it")
     host.get_by_role("button", name="再来一局").click()
     ok(all(until(lambda g=g: view(g)["phase"] == "ready", 3000) for g in everyone), "and round again")
+    ok(until(lambda: jay.locator(".film-frame video").count() == 1, 180000), "the film is finished all the same, and he can send it")
+    shot(jay, "fz-net-film")
     errors(everyone)
     for g in everyone:
         g.context.close()
@@ -4379,8 +4460,8 @@ TESTS = {
     "superlatives": [t_superlatives_single, t_superlatives_secret, t_superlatives_quiet, t_superlatives_voice, t_superlatives_switch, t_superlatives_wrap, t_superlatives_people, t_superlatives_hot, t_superlatives_small, t_superlatives_online, t_superlatives_whisper],
     "drama": [t_drama],
     "punchline": [t_punchline_single, t_punchline_online],
-    "postit": [t_postit_single, t_postit_phone, t_postit_own, t_postit_ai, t_postit_film, t_postit_online],
-    "freeze": [t_freeze_single, t_freeze_sound, t_freeze_songs, t_freeze_online, t_freeze_ready_room, t_freeze_online_more, t_freeze_online_slow, t_freeze_online_fake, t_freeze_camera, t_freeze_camera_late, t_freeze_camera_stuck, t_freeze_camera_wechat, t_freeze_online_camera],
+    "postit": [t_postit_single, t_postit_phone, t_postit_nye, t_postit_own, t_postit_ai, t_postit_film, t_postit_online],
+    "freeze": [t_freeze_single, t_freeze_sound, t_freeze_songs, t_freeze_film, t_freeze_online, t_freeze_ready_room, t_freeze_online_more, t_freeze_online_slow, t_freeze_online_fake, t_freeze_camera, t_freeze_camera_late, t_freeze_camera_stuck, t_freeze_camera_wechat, t_freeze_online_camera],
     "limbo": [t_limbo_single, t_limbo_upright, t_limbo_handsfree, t_limbo_alone, t_limbo_online, t_limbo_blind_single, t_limbo_blind_online, t_limbo_fall_single, t_limbo_fall_online, t_limbo_last_fall_online],
     "limbo-variants": [t_limbo_steady_single, t_limbo_moving_single, t_limbo_nosensor_single, t_limbo_tilt_single, t_limbo_party_single, t_limbo_steady_online, t_limbo_moving_online, t_limbo_tilt_online, t_limbo_party_online],
     "limbo-coach": [t_limbo_coach_moving, t_limbo_coach_holds],
