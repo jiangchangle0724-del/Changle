@@ -82,7 +82,7 @@ jobs:
       # (a line "ios-walk: sheets" in the pull request's text: only the sheets and 禁词接歌, each looked at three times)
       - run: bash scripts/ios_dj/run.sh dj-ios
         env:
-          WALK: ${{ contains(github.event.pull_request.body, 'ios-walk: sheets') && 'sheets' || '' }}
+          WALK: "${{ contains(github.event.pull_request.body, 'ios-walk: sheets') && 'sheets' || '' }}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
