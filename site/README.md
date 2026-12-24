@@ -127,7 +127,7 @@ npx tsx tests/split-phone.test.ts   # 两清在手机上碰浏览器的那几处
 npx tsx tests/split-late.test.ts    # 两清过几天没转加利息：哪天开始、每天多少（按温哥华的日子，全部手机和服务器一样）、永远不超过一年 35%、付了以后记下多少、怎么说，一千个随机账本开了它谁欠谁一分不变
 npx tsx tests/split-carry.test.ts   # 两清上一本没转的带到下一本：两千对随机的账本，两本加起来每个人该收该给的一分不差，退回去和原来一样，两部手机同时带只算一次
 npx tsx tests/mail.test.ts          # 房间服务器代别的 Worker 发信的入口（worker/notice.ts）：放行什么、拒绝什么、信长什么样
-npx tsx --import ./tests/support/cloudflare.mjs tests/tool-door.test.ts  # 有自己网址的工具问 Claude、计数的入口（worker/tool.ts）：谁能问、别的域名上的工具用的通行条、每月上限、写坏了只算钱不算次数、什么能计数
+npx tsx --import ./tests/support/cloudflare.mjs tests/tool-door.test.ts  # 有自己网址的工具问 Claude、计数的入口（worker/tool.ts）：谁能问、别的域名上的工具用的通行条、所有人都能用的那几次（worker/aiFree.ts）、每月上限、写坏了只算钱不算次数、什么能计数
 npx tsx tests/jian.test.ts          # 见山在主站的那一页（/tools/jian）：带着交接码只回见山自己的网址
 npx tsx tests/figure.test.ts        # 以前的写实小人：每个动作有中英文名和片段，男女两个身体上现解出来，手和胳膊不穿进身体（最多 2.5 厘米）
 npx tsx scripts/euchre_lab.ts       # 尤克牌电脑玩家的试验台：stats 自己打自己看叫主和得分的比例，cards 比两种出牌法，fit 重算叫主的数字

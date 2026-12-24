@@ -185,7 +185,7 @@ export function checkedLine(answer: Answer, players: number, dry: boolean) {
   return { zh, en };
 }
 
-/** `month`, or something of its own in that month ("gloss@2026-12", worker/aiGloss.ts), which counts beside it. */
+/** `month`, or something of its own in that month ("gloss@2026-12", worker/aiGloss.ts; "jian@2026-12", worker/aiFree.ts) or on that day ("jian@2026-12-24"), which counts beside it. */
 export function recordCost(sql: SqlStorage, month: string, usage: Answer["usage"]) {
   if (!usage) return;
   const tokens = (n = 0) => Number.isSafeInteger(n) && n > 0 ? n : 0;
@@ -203,15 +203,22 @@ export function recordCost(sql: SqlStorage, month: string, usage: Answer["usage"
 const pending = new WeakMap<SqlStorage, Map<string, { hold: number; until: number }>>();
 const HOLD = 1_000;
 
+/** What the calls that are out hold back: all of them, or those whose name begins with `who`. */
+export function heldBack(sql: SqlStorage, now: number, who = ""): number {
+  let held = 0;
+  const busy = pending.get(sql);
+  for (const [k, b] of busy ?? []) {
+    if (b.until <= now) busy?.delete(k);
+    else if (k.startsWith(who)) held += b.hold;
+  }
+  return held;
+}
+
 /** Take a turn for `uid`, unless they have a call out already or the month is nearly spent. */
-function reserve(sql: SqlStorage, uid: string, microUsd: number, capUsd: number, now: number, hold: number, ms: number): boolean {
+export function reserve(sql: SqlStorage, uid: string, microUsd: number, capUsd: number, now: number, hold: number, ms: number): boolean {
   const busy = pending.get(sql) ?? new Map<string, { hold: number; until: number }>();
   pending.set(sql, busy);
-  let held = 0;
-  for (const [k, b] of busy) {
-    if (b.until <= now) busy.delete(k);
-    else held += b.hold;
-  }
+  const held = heldBack(sql, now);
   // Near the cap, leave room for earlier calls to settle before another table starts one.
   if (busy.has(uid) || microUsd + held >= capUsd * 1_000_000) return false;
   busy.set(uid, { hold, until: now + ms });
@@ -288,13 +295,19 @@ export function openCall(sql: SqlStorage, env: AiEnv, account: string | undefine
   return reserve(sql, g.uid, g.microUsd, g.capUsd, now, hold, ms) ? { uid: g.uid } : { off: "error" };
 }
 
-/** It is over: what it cost is recorded either way, and a use is taken only for a scene that arrived. */
-export function closeCall(sql: SqlStorage, uid: string, usage: Answer["usage"][], ok: boolean, master: boolean, now: number): { left: number | null } | { off: Off } {
-  const day = dayOf(now);
+/**
+ * It is over: what it cost is recorded either way, and a use is taken only for a scene that arrived. With `purse`
+ * ("jian", worker/aiFree.ts) it was free for whoever asked: nobody's use, and the cost counts there too.
+ */
+export function closeCall(sql: SqlStorage, uid: string, usage: Answer["usage"][], ok: boolean, master: boolean, now: number, purse = ""): { left: number | null } | { off: Off } {
+  const day = dayOf(now), month = day.slice(0, 7);
   release(sql, uid);
-  for (const u of usage) recordCost(sql, day.slice(0, 7), u);
+  for (const u of usage) {
+    recordCost(sql, month, u);
+    if (purse) for (const when of [month, day]) recordCost(sql, `${purse}@${when}`, u);
+  }
   if (!ok) return { off: "error" };
-  const used = useTool(sql, uid, "ai", now, master);
+  const used = purse ? { ok: true as const, left: null } : useTool(sql, uid, "ai", now, master);
   if (!used.ok) return { off: "limit" };
   sql.exec(`INSERT INTO ai_daily (day, n) VALUES (?, 1) ON CONFLICT(day) DO UPDATE SET n = n + 1`, day);
   return { left: used.left };
