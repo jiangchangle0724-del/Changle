@@ -35,7 +35,7 @@ import { PrivatePicture } from "./PrivatePicture";
 import { PushToggle } from "./push";
 import { ReviewForm } from "./ReviewForm";
 import { ReviewItem } from "./Reviews";
-import { Door, QrCode, Stamp, TicketHead, ThereAndThen } from "./Ticket";
+import { Door, QrCode, Road, Stamp, TicketHead, ThereAndThen } from "./Ticket";
 
 /** A step of the sheet: its number, or a tick once it's done (as checkout's). */
 function Step({ id, done, children }: { id: string; done: boolean; children: string }) {
@@ -639,7 +639,9 @@ export function CustomTicket({ code, fresh, lost, asked = false }: { code: strin
   const gone = custom.status === "declined" || custom.status === "cancelled";
   const coming = custom.status === "agreed" || custom.status === "making" || custom.status === "ready";
   const expired = quoteOver(custom, page.now);
-  const [title, line] = ({
+  // (送货路线, T118: once it's on its way, that's what it says, and how many doors are before theirs)
+  const run = coming ? page.run : undefined;
+  const [title, line] = run ? ([run.ahead ? "stageOut" : "stageNext", null] as const) : ({
     new: ["ctStageNew", "ctLineNew"],
     quoted: ["ctStageQuoted", expired ? "ctOver" : "ctLineQuoted"],
     agreed: ["ctStageAgreed", quote?.deposit && custom.depositAt === null && custom.paidAt === null ? "ctLineDeposit" : "ctLineAgreed"],
@@ -699,9 +701,10 @@ export function CustomTicket({ code, fresh, lost, asked = false }: { code: strin
               {t(title)}
             </h1>
             {line && <p class="stage-line" key={line}>{t(line)}</p>}
+            {run && <p class="stage-line">{run.ahead ? t("wayAhead", { n: run.ahead }) : t("stageNextLine")}</p>}
             {custom.why && <Lines class="stage-line" text={custom.why} />}
           </div>
-          <MadeTrack status={custom.status} />
+          {run ? <Road {...run} /> : <MadeTrack status={custom.status} />}
         </section>
 
         {quote && custom.status === "quoted" && (
@@ -814,7 +817,7 @@ export function CustomTicket({ code, fresh, lost, asked = false }: { code: strin
         <Translated of={[shop.name, custom.what, page.place, page.words, ...custom.answers.flatMap((answer) => [answer.name, answer.own ? "" : answer.value])]} />
 
         {/* (T110: agreed, and still to come: where, and which day) */}
-        {coming && <ThereAndThen place={custom.how === "pickup" && !page.door ? whereTo(page.place) : ""} ics={pickupIcsUrl(shop.slug, { day: custom.day }, custom.how, "", getLang())} />}
+        {coming && !run && <ThereAndThen place={custom.how === "pickup" && !page.door ? whereTo(page.place) : ""} ics={pickupIcsUrl(shop.slug, { day: custom.day }, custom.how, "", getLang())} />}
         {live && !shop.demo && <PushToggle where={{ kind: "custom", code: custom.code, tail }} label={t("pushMe")} say={setToast} />}
 
         {/* (T100) they have it: how it turned out, with a picture of it if they like */}

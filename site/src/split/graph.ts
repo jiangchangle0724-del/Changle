@@ -50,8 +50,10 @@ export function pictured(plan: Settlement, me: string | undefined, ledger?: Ledg
   const paid: Step[] = [];
   for (const t of made.reverse()) {
     const same = paid.find((s) => s.from === t.from && s.to === t.to);
-    if (same) same.amount += t.amount;
-    else if (steps.length + paid.length < GRAPH.full && level([...steps, ...paid, t])) paid.push({ from: t.from, to: t.to, amount: t.amount, paid: t.id });
+    if (same) {
+      same.amount += t.amount;
+      same.late = (same.late ?? 0) + (t.late ?? 0);
+    } else if (steps.length + paid.length < GRAPH.full && level([...steps, ...paid, t])) paid.push({ from: t.from, to: t.to, amount: t.amount, paid: t.id, ...(t.late ? { late: t.late } : {}) });
   }
   return cut || paid.length || ticked.size || plan.others.length ? { ...plan, steps: [...steps, ...paid.reverse()], others: [] } : plan;
 }

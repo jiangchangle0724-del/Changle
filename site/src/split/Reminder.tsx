@@ -13,6 +13,7 @@ import type { Ledger } from "./core";
 import type { Line } from "./Flow";
 import { money } from "./format";
 import { whenText } from "./history";
+import { dueNow, lateAsk } from "./interest";
 import { doneLeaves, enterGoesTo } from "./keys";
 import { remindNet } from "./net";
 import { copyText, SendLink } from "./parts";
@@ -36,7 +37,7 @@ const MAIL_NO: Record<string, Word> = { again: "remindAgain", limit: "remindLimi
  * (Steve, 2026-11-27); then what came of it is said under the buttons, and when it didn't go, the
  * phone's own Mail is offered instead. Without, the email goes from the phone's own Mail.
  */
-export function Remind({ ledger, line, me, lang, link, mailKey, onSent }: { ledger: Ledger; line: Line; me: string | undefined; lang: Lang; link: string | null; mailKey?: string; onSent: () => void }) {
+export function Remind({ ledger, line, me, lang, now, link, mailKey, onSent }: { ledger: Ledger; line: Line; me: string | undefined; lang: Lang; /** the time, for what is late */ now: number; link: string | null; mailKey?: string; onSent: () => void }) {
   const debtor = ledger.members.find((m) => m.id === line.from);
   const name = debtor?.name ?? "";
   const [contact, setContact] = useState<Contact>(() => contactOf(name));
@@ -55,7 +56,7 @@ export function Remind({ ledger, line, me, lang, link, mailKey, onSent }: { ledg
   const [mailed, setMailed] = useState<"busy" | { to: string } | { no: string } | null>(null);
   if (!debtor) return null;
   const pay = ledger.members.find((m) => m.id === me)?.pay;
-  const text = reminderText({ who: name, ledger: ledger.name, amount: money(line.amount, ledger.currency, lang), pay, link }, lang);
+  const text = reminderText({ who: name, ledger: ledger.name, amount: money(dueNow(ledger, line, now), ledger.currency, lang), late: lateAsk(ledger, line, now, lang), pay, link }, lang);
   const change = (to: Partial<Contact>) => {
     const next = { ...contact, ...to };
     setContact(next);

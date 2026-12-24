@@ -1271,9 +1271,9 @@ export type DramaView = {
   rkinds?: DramaReadKind[];
   /**
    * The piece being read: everyone sees its kind, title and how to read it; its lines reach the
-   * reader first, and everyone once the reading starts (empty until then).
+   * reader first, and everyone once the reading starts (empty until then). `art`: the picture it's set in.
    */
-  read?: { id: string; set: DramaReadSet; kind: DramaReadKind; title: T; how: T; lines: T[] } | null;
+  read?: { id: string; set: DramaReadSet; kind: DramaReadKind; art?: string; title: T; how: T; lines: T[] } | null;
 };
 
 /** 打碟 · DJ Booth (the shapes behind it: src/shared/dj/types.ts). */

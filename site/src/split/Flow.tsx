@@ -21,6 +21,7 @@ import { money } from "./format";
 import { axis, FLICK, rubber, SLOP, trail } from "./gesture";
 import { drawable, GRAPH, graphOf, nameUnder, nameWide } from "./graph";
 export { mineFirst, pictured } from "./graph";
+import { dueNow } from "./interest";
 import { movedOf, nameFor } from "./lines";
 import { leave, settle, type Moving } from "./move";
 import { markOf, tonesOf } from "./people";
@@ -28,7 +29,7 @@ import { change, timings } from "./reveal";
 import { say } from "./words";
 
 /** One transfer on the screen: a step of the plan, or one already made that the plan no longer holds. */
-export type Line = { from: string; to: string; amount: number; paid?: string };
+export type Line = { from: string; to: string; amount: number; paid?: string; /** interest paid with it (core/late.ts) */ late?: number };
 export const stepKey = (s: Line) => JSON.stringify([s.from, s.to, s.amount]);
 
 // A ledger's page survives tab switches and full-screen sheets. A view link keeps its page element.
@@ -434,6 +435,7 @@ export function SettleGraph({
   plan,
   me,
   lang,
+  now,
   live,
   part,
   onPush,
@@ -445,6 +447,8 @@ export function SettleGraph({
   plan: Settlement;
   me: string | undefined;
   lang: Lang;
+  /** the time, for what is late: its amount has its interest in it */
+  now: number;
   /** may a transfer be marked from here (not on a locked ledger, nor through a 查看链接) */
   live: boolean;
   /** only your own part of a plan too long to draw: said under it */
@@ -454,7 +458,7 @@ export function SettleGraph({
   /** an amount tapped; a paid one, by the transfer that paid it (the last of them, where one line stands for several) */
   onTap: (s: Line) => void;
 }) {
-  const amounts = plan.steps.map((s) => money(s.amount, ledger.currency, lang));
+  const amounts = plan.steps.map((s) => money(dueNow(ledger, s, now), ledger.currency, lang));
   // (an amount's pill as wide as its figures, in the picture's small bold type)
   const g = graphOf(
     plan,

@@ -2,7 +2,8 @@
  * A round of 一本正经 that plays itself in the iPhone simulator, which has no fingers (scripts/ios_scenes.mjs puts
  * this into the runner's own copy of the built site, for its serious-film scene): three dictionaries held open, the
  * tag, the gavel on somebody who made it up (so two books come forward, one after the other), the drinks, what it
- * meant, tonight's dictionary and its picture. In the corner: how many pictures a second Safari draws, and at what.
+ * meant, tonight's dictionary and its picture; or, at ?c=solo, three words of 一个人当裁判, its end and its picture.
+ * In the corner: how many pictures a second Safari draws, and at what.
  */
 (() => {
   if (sessionStorage.getItem("ios.drive") !== "serious") return;
@@ -28,16 +29,24 @@
   let last = 0;
   let from = performance.now();
   const log = [];
+  // (a standstill is the page's own when its timers stand still too; else it's the phone that has yet to draw)
+  let busy = 0;
+  let beat = performance.now();
+  setInterval(() => {
+    const now = performance.now();
+    busy = Math.max(busy, now - beat - 20);
+    beat = now;
+  }, 20);
   const tick = (now) => {
     if (last) worst = Math.max(worst, now - last);
     last = now;
     n++;
     if (over) return;
     if (now - from > 1000) {
-      const line = `${Math.round((n * 1000) / (now - from))}fps worst ${Math.round(worst)}ms ${step}`;
+      const line = `${Math.round((n * 1000) / (now - from))}fps worst ${Math.round(worst)}ms${worst > 250 ? ` (page ${Math.round(Math.max(busy, performance.now() - beat - 20))})` : ""} ${step}`;
       say.textContent = line;
-      log.push(line);
-      n = worst = 0;
+      log.push(worst > 800 ? `${line} ${new Date().toTimeString().slice(3, 8)}` : line);
+      n = worst = busy = 0;
       from = now;
     }
     requestAnimationFrame(tick);
@@ -151,12 +160,52 @@
     step = "picture";
     await until(() => $(".sf-share-img"));
     await wait(3400);
-    // what every second of it was (a sheet is up: over that, too)
+    tell();
+  };
+  /** 一个人当裁判: the first word at its own pace, the others hurried along; believes the first, the second, the third */
+  const solo = async () => {
+    step = "hello";
+    await until(ready(".game-actions .btn-primary"));
+    await wait(2400);
+    await main();
+    for (let n = 0; n < 5; n++) {
+      step = `word ${n + 1}`;
+      const them = await until(() => ($(".solo-stand") ? document.querySelectorAll(".solo-stand button") : null));
+      if (n > 0) {
+        await wait(n > 2 ? 300 : 1300);
+        tap(them[0]);
+      }
+      await until(() => $(".solo-stand.is-heard"));
+      await wait(n > 2 ? 200 : 900);
+      tap(document.querySelectorAll(".solo-stand button")[n % 3]);
+      await wait(700);
+      await main();
+      step = `show ${n + 1}`;
+      const show = await until(() => $(".show"));
+      if (n > 1) {
+        await wait(900);
+        tap(show);
+      }
+      await until(() => $(".solo-word.is-out"));
+      step = `meaning ${n + 1}`;
+      await wait(n > 1 ? 900 : 3000);
+      await main();
+    }
+    step = "you";
+    await wait(4200);
+    tap(await until(ready(".game-actions .btn")));
+    step = "picture";
+    await until(() => $(".sf-share-img"));
+    await wait(3000);
+    tell();
+  };
+  /** what every second of it was (a sheet is up: over that, too) */
+  const tell = () => {
     over = true;
     say.style.cssText += ";inset:0 0 auto;width:auto;height:auto;margin:0;border:0;padding:8px;background:#000d;font-size:9px;columns:2";
     say.textContent = log.join("\n");
     say.popover = "manual";
     say.showPopover();
   };
-  void play().catch((e) => (say.textContent = `stopped: ${e.message}`));
+  void (location.search.includes("c=solo") ? solo : play)().catch((e) => (say.textContent = `stopped: ${e.message}`));
 })();
