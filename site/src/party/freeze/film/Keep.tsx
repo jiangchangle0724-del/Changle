@@ -17,8 +17,10 @@ import type { Reel } from "./film";
 /** (The checks' browsers draw in software, so they play in the drawn club; they ask for a film all the same: a small one, party_test.py.) */
 const asked = () => import.meta.env.DEV && !!(window as unknown as { __fzFilm?: unknown }).__fzFilm;
 let can: boolean | null = null;
-/** The film is drawn in 3D, as the floor is: a phone that shows the drawn club makes none. (Looked into once a page.) */
+/** A film of the 团子 is drawn in 3D, as the floor is: a phone that shows the drawn club makes none. (Looked into once a page.) */
 const able = () => (can ??= canFilm() && (asked() || wants3d()));
+/** One of real people only needs what the camera kept, and something to write it with. */
+const makes = (r: Omit<Reel, "lang" | "gel"> | null) => !!r && (able() || (!!r.clips?.size && canFilm()));
 
 /** `reel`: what the film would be of, once the game is over (null: nothing to show). */
 export function useFreezeFilm({ ended, reel, net = false }: { ended: boolean; reel: () => Omit<Reel, "lang" | "gel"> | null; net?: boolean }): { button: ReactNode; sheet: ReactNode } {
@@ -30,11 +32,11 @@ export function useFreezeFilm({ ended, reel, net = false }: { ended: boolean; re
   const latest = useRef(reel);
   latest.current = reel;
   const [some, setSome] = useState(false);
-  useEffect(() => setSome(ended && able() && latest.current() !== null), [ended]);
+  useEffect(() => setSome(ended && makes(latest.current())), [ended]);
   // (the site can be updated while a game goes on, and then the code it would ask for at the end is gone: these few KB
   // come early, once the floor has all it needs)
   useEffect(() => {
-    const id = window.setTimeout(() => able() && void import("./film").catch(() => undefined), 6000);
+    const id = window.setTimeout(() => canFilm() && void Promise.all([import("./film"), import("./footage")]).catch(() => undefined), 6000);
     return () => window.clearTimeout(id);
   }, []);
   /** the game the last film was made of: asked for again, it's the same one */

@@ -22,15 +22,20 @@ export function wordsFor(word: T, zh: boolean, how: { answer?: Answer; passed?: 
 
 export type Sending = "sent" | "copied" | "closed" | "failed";
 
+const iphone = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
 /**
  * The link on its way: the phone's own share sheet, or copied to be pasted (a computer; WeChat's own browser
  * has no share sheet either, and its menu at the top right does it better: Friend.tsx says so there).
+ *
+ * An iPhone gets the link alone, the words as what it is called: with words beside it, Copy in its share sheet
+ * may take the words and leave the link behind, and WeChat's place there wants a link and nothing else.
  */
 export async function send(code: string, words: string): Promise<Sending> {
   const url = `${linkOf(code)}&from=friend`;
   if (byFinger() && canShare() && !inWeChat()) {
     try {
-      await navigator.share({ title: words, text: words, url });
+      await navigator.share(iphone() ? { title: words, url } : { title: words, text: words, url });
       track("share", COUNTED, "one");
       return "sent";
     } catch (e) {

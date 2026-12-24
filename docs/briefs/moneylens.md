@@ -142,7 +142,18 @@ Steve 定的（要求第 1 节的六个决定，加一条对 IN-2 的修订）�
 
 ## 现在
 
-- 2026-12-24 07:54Z **第十三批：银行自己写的商家类别用起来**（`claude/moneylens-trade`，Claude 自己做，合并就上线）。Steve 12 月说过「给花费进行归类有一点麻烦费脑子，能不能结合更多网络信息」：有些信用卡的账单本来就写着每家店是做什么的（CSV 里的「Merchant Category Description」「Category」，PDF 里的「Spend Categories」），以前读到就丢了。
+- 2026-12-24 09:40Z **第十五批：在 iPhone 的 Safari 里把每一页看一遍**（`claude/moneylens-safari`，Claude 自己做）。以前的走查都在 Chrome 里，Safari 有几处自己的脾气：
+  - **金额被拆成两行**：首页「心里有数发现了」在 iPhone 上会写成「$146.1」换行「3。」，句号单独占一行。第十批的「中文不断在词中间」在 Safari 里只肯在空格处换行。现在每个标点后面都告诉它可以换行（`ui/sentence.tsx`），`tests/design.test.ts` 管着。
+  - 空着的输入框里的提示字，Safari 自己的灰太浅，改成看得清的灰。
+  - 新的检查：演示自己把每一页走一遍（`scripts/ios/tour.js`），`scripts/ios/webkit.mjs` 在 Safari 的引擎里跑（一两分钟），PR 贴 `ios-moneylens` 标签在苹果的 iPhone 模拟器里跑，每页一张图。
+- 2026-12-24 08:45Z **第十四批：旧一点的手机也打得开，导入少问一句**（#2332，Claude 自己做，已上线）。查真账单怎么读的时候顺手发现的：
+  - **iOS 16.3 和更早的 iPhone 打开是一张白页**，从 11 月底起就是：程序里有几条「往前看」的写法，那些 Safari 读不懂，整个程序就停了。现在换掉了（`swap`，`src/core/text.ts`；新旧两种写法拿一百万条随机描述比过，结果一条不差），`tests/older-phones.test.ts` 不让它再混进来。
+  - **颜色**：iOS 16.1 和更早的不会「调色」（`color-mix`），账户卡片会变成白底白字。固定的颜色改在打包时先算好（`scripts/mix.mjs`），新手机上看着和以前一样（逐像素比过，最多差 2/255）。
+  - **再旧、实在打不开的**：等十二秒，页面自己会说「多半是浏览器太旧了」，中英文都有，不再是一张白页。
+  - **少问一句**：信用卡 CSV 里没有还款、但几乎每一笔都是同一个方向的，那就是消费，不再停下来问「钱的方向对吗？」。
+  - 同意条款那一页的字不再跟着首页一起下载（`consent-words.ts`），首次下载再少 1.2 KB。
+  - 给别的聊天：主站首页没事，但 `site/src/shared/songs.ts`、`split/`、`data/truthDare.ts`、`party/tune/charts.ts`、`games/PromptDecks.tsx` 和 `games/hide-crowd` 里也有同样的「往前看」写法，那几个页面在旧 iPhone 上多半打不开。
+- 2026-12-24 07:54Z **第十三批：银行自己写的商家类别用起来**（#2322，Claude 自己做，已上线，线上演示核对过）。Steve 12 月说过「给花费进行归类有一点麻烦费脑子，能不能结合更多网络信息」：有些信用卡的账单本来就写着每家店是做什么的（CSV 里的「Merchant Category Description」「Category」，PDF 里的「Spend Categories」），以前读到就丢了。
   - 现在跟着交易一起存（`trade`），词典不认得的店就照它分（`src/core/trade.ts`：「Fast Food Restaurants」是外食，「Automated Fuel Dispensers」是交通……）。卡组织公开的两百多种商家类别逐条过了一遍，和词典一个分法。包两类的（「Retail and Grocery」、健身房和高尔夫同一个类别）、说得太泛的，只在分一分里当猜测（`src/app/hints.ts`）。点开那笔写着「账单上写着「…」，按这个分的」。
   - **以前存过的也能补**：把同一份账单再导入一次，不会重复存，会说「以前存的 N 笔还没分类，可以照它补上」，每一笔旁边写着会补成哪一类，按一下就好；几份一起选也行。
   - 顺序：自己分的、自己的规则、自己的商家 → 账单写的用途（第十二批）→ 常见商家 → 银行写的商家类别。

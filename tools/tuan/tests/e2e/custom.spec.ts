@@ -5,7 +5,7 @@ import { expect, test, type APIRequestContext, type Browser, type Page } from "@
 import type { CustomPlan } from "../../src/engine/custom.ts";
 import { SESSION } from "../accounts.ts";
 import { JPEG_BASE64 } from "../photo.ts";
-import { as, catchCopies, copied, fits, phone, putAway, start, word } from "./help.ts";
+import { as, catchCopies, copied, fits, openDay, phone, putAway, start, word } from "./help.ts";
 
 test.afterEach(putAway);
 
@@ -221,7 +221,7 @@ test("a shop can't make one, or offers another day with its price", async ({ bro
   await expect(sheet).toBeVisible();
   await expect(shop).toHaveURL(new RegExp(`/customs/${later}$`));
   await sheet.getByRole("button", { name: "换一天" }).click();
-  await sheet.locator('.cal-day[data-state="open"]').nth(8).click();
+  await (await openDay(sheet, 8)).click();
   await sheet.getByRole("button", { name: /^发出报价/ }).click();
   await expect(stage(shop)).toHaveText("等客人点头");
   await second.reload();

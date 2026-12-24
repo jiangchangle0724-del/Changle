@@ -1,6 +1,6 @@
 import { ArrowLeft, Eye, EyeOff, ImageDown, Layers, PenLine, RotateCcw, Shuffle, SlidersHorizontal, Undo2, Users } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { deckFor, defaultPacks, freshFirst, inTurn, TITLE_PACK, TITLES, type Pack } from "../../data/superlatives";
+import { deckFor, defaultPacks, freshFirst, heatOf, inTurn, leads, TITLE_PACK, TITLES, type Pack } from "../../data/superlatives";
 import { GameShell, usePenalty } from "../../games/GameShell";
 import { GameToy } from "../../games/GameToy";
 import { Drinkers } from "../../games/rogueDrinkers";
@@ -32,7 +32,7 @@ import { Sign } from "./night/Sign";
 import { SlipTitle, SlipWinner } from "./night/Slip";
 import { Theatre, type Scene } from "./night/Theatre";
 import type { WinnerHandle } from "./night/Winner";
-import { Packs } from "./Packs";
+import { Packs, packsSay } from "./Packs";
 import { FrontRow, nameless, useWhosHere } from "./People";
 import { PosterSheet } from "./PosterSheet";
 import { Retune, samePacks, type Taste } from "./Retune";
@@ -119,11 +119,11 @@ export function Superlatives({ onBack }: { onBack: () => void }) {
 const add = (t: Tally, id: string, n = 1): Tally => ({ ...t, [id]: (t[id] ?? 0) + n });
 
 /**
- * The packs in play, shuffled. The titles of `turns` (年终盘点; in the middle of a night, the packs just picked) come
- * every other time, the first one too, so that a table that asked for them meets them; the ones tonight has `had` stay
+ * The packs in play, shuffled. The titles of `turns` (the 18+ packs, else 年终盘点; in the middle of a night, the packs
+ * just picked) come every other time, the first one too, so that a table that asked for them meets them; the ones tonight has `had` stay
  * out, and the ones this phone met on other nights come last.
  */
-function deckOf(packs: readonly Pack[], family: boolean, turns: readonly string[] = ["year"], had?: ReadonlySet<string>): Deck<T> {
+function deckOf(packs: readonly Pack[], family: boolean, turns: readonly string[] = leads(packs), had?: ReadonlySet<string>): Deck<T> {
   const places = deckFor(packs, family);
   const d = new Deck<T>(places.map((i) => TITLES[i]));
   const left = had ? d.keep().filter((k) => !had.has(TITLES[places[k]].zh)) : [];
@@ -649,7 +649,7 @@ function SuperGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const setup =
     phase.k === "setup"
       ? {
-          says: [modeName(mode, zh), zh ? `${total} 个奖` : `${total} awards`, zh ? `${packs.length} 个题库` : `${packs.length} pack${packs.length > 1 ? "s" : ""}`],
+          says: [modeName(mode, zh), zh ? `${total} 个奖` : `${total} awards`, packsSay(packs, family, zh)],
           children: (
             <>
               <Choice label={zh ? "怎么评" : "How to choose"} value={mode} onPick={setMode} note={modeNote(mode, zh, pen.isCustom)} options={(["point", "secret", "whisper"] as const).map((m) => ({ value: m, label: modeName(m, zh) }))} />
@@ -699,7 +699,7 @@ function SuperGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       // (behind ⋯ on a phone: from anywhere in the night)
       right={[{ icon: Users, label: zh ? "谁来了" : "Who's here", onClick: () => whos.ask() }, ...(phase.k === "setup" || phase.k === "ceremony" ? [] : [{ icon: SlidersHorizontal, label: zh ? "题库和玩法" : "Packs and mode", onClick: () => setRetune(true) }])]}
       title={GAME_BY_ID.superlatives.name} rules={<Rules zh={zh} custom={pen.isCustom} />} onBack={onBack} penalty={penalty.call} onPenaltyDone={penalty.done} drink={onStamp} recap={wrapping ? (keep) => <Parting {...wrapping} go={() => (keep(), wrap())} /> : undefined} status={phase.k === "setup" ? undefined : { kind: "round", current: ballot ? first + ballot.n : phase.k === "pass" || phase.k === "doors" ? first : round, total }} actions={actions} figure={drinkers.length ? <Drinkers colors={drinkers.map((s) => s.color)} hats={drinkers.map((s) => s.hat)} mood={pen.isCustom ? "wow" : "drink"} /> : undefined}>
-      <Theatre scene={scene} shut={covering || curtained} inner={body}>
+      <Theatre scene={scene} heat={heatOf(packs)} shut={covering || curtained} inner={body}>
         {phase.k === "setup" && (
           <div className="aw-wait">
             <GameToy id="superlatives">

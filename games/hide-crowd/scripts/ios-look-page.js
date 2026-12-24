@@ -160,6 +160,15 @@
       await tap(".hud-btn");
       await shoot("13-paused", 900);
     },
+    /** 今日一关: its page, and a go at it under way. */
+    async today() {
+      await until("today", () => $(".today"));
+      await shoot("14-today", 2500);
+      await tap(".today-buttons .btn-primary");
+      await until("round", () => view()?.phase === "playing" && view().game?.readyMs <= 0);
+      await walk(44, 0, 1500);
+      await shoot("15-today-round", 300);
+    },
     /** One of the places, at an hour of the round (?arena=, ?hour=): how it's drawn, and how fast. */
     async place() {
       await until("round", () => view()?.phase === "playing" && view().game?.readyMs <= 0);
