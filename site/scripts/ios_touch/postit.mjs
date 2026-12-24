@@ -31,6 +31,8 @@ const SCORE = `Number(document.querySelector(".heads-score > span:last-child")?.
 const LEFT = `Number(document.querySelector(".heads-time")?.textContent ?? -1)`;
 
 export default async (h) => {
+  // (GitHub's Macs take minutes over a picture: there the film has to do, and one picture of the keyboard)
+  const look = (name) => (REAL ? null : h.shot(name));
   const which = (re) => h.js(`[...document.querySelectorAll("button")].findIndex((b) => ${re}.test(b.textContent.trim()) && b.offsetWidth > 0 && !b.disabled)`);
   const press = async (re, off) => {
     for (const end = Date.now() + 8000; ; await h.wait(150)) {
@@ -58,7 +60,7 @@ export default async (h) => {
   await h.js(EAR);
   await h.wait(1800);
   h.say("the shelf at rest:", await h.fps(), "fps");
-  await h.shot("1-shelf");
+  await look("1-shelf");
 
   // the shelf under a finger
   const cut = h.film("film");
@@ -93,7 +95,7 @@ export default async (h) => {
     if (n === 1) {
       const at = await h.js(`(() => { const f = document.querySelector(".pi-own-form").getBoundingClientRect(), v = visualViewport; return { top: Math.round(f.top - v.offsetTop), bottom: Math.round(f.bottom - v.offsetTop), seen: Math.round(v.height), page: innerHeight, zoom: v.scale }; })()`);
       h.check(at.bottom <= at.seen + 1 && at.top >= 0 && at.zoom === 1, `what is being written stands over the keyboard (${JSON.stringify(at)})`);
-      await h.shot("2-writing");
+      await h.shot("writing");
     }
     await h.tap(".pi-own-add");
     await h.wait(500);
@@ -101,17 +103,20 @@ export default async (h) => {
   const wrote = await h.js(`document.querySelectorAll(".pi-own-wall > li:not(.pi-own-none):not(.pi-own-ghost)").length`);
   h.check(wrote === words.length, `every word is on the wall once (${wrote} of ${words.length})`);
   h.check(await h.js(`document.activeElement?.matches(".pi-own-form input") ?? false`), "and the keyboard stays up for the next one");
-  await h.shot("3-written");
+  await look("3-written");
   await press("/^好了/", [0.4, 0]);
   await h.wait(1200);
   const mine = await settled();
   h.check(right(mine) && /6 个词/.test(mine.name), `back on the shelf, their pad in the middle (${JSON.stringify(mine)})`);
   h.check(await h.js(STILL), "and the page as it was before the keyboard");
-  await h.shot("4-their-pad");
+  await look("4-their-pad");
 
   // two minutes each: no clock runs out on a slow Mac
   await h.tap(".game-setup");
+  // (a finger lands where a thing is, not where it's sliding to)
+  await h.wait(1100);
   await press("/^120 秒$/");
+  await h.wait(400);
   await press("/^好了$/");
   await h.wait(900);
   await h.tap(".pi-shelf-tabs .ui-tab", 1);
@@ -119,7 +124,7 @@ export default async (h) => {
   await press("/^开始$/", [-0.42, 0.25]);
   h.check(await h.seen(".pi-hand", 5000), "who is up");
   await h.wait(900);
-  await h.shot("5-who-is-up");
+  await look("5-who-is-up");
 
   const go = async () => {
     await press("/^准备好了$/", [0.42, -0.2]);
@@ -130,8 +135,9 @@ export default async (h) => {
     await h.wait(900);
   };
   await go();
-  await h.shot("6-a-word");
+  await look("6-a-word");
   h.say("a word on the pad:", await h.fps(), "fps");
+  h.check((await h.js(LEFT)) > 90, `two minutes, as chosen (${await h.js(LEFT)} s to go)`);
 
   // one finger, one answer: how many more it has now, and what the finger felt
   const had = await score();
@@ -153,13 +159,9 @@ export default async (h) => {
   await more("pulled sideways", () => h.drag(".heads-ok", [[-60, 0], [-130, 2]], 300), 0);
   await more("flicked up, a pass", () => h.drag(".heads-pass", DOWN.map(([x, y]) => [x, -y]), 80), 0);
   await more("tapped above, a pass", () => h.tap(".heads-pass"), 0);
-  await more("held down, then let go", () => h.hold(".heads-ok", 900), 1);
-  h.check(await h.js(STILL), "nothing is selected, and the page hasn't moved");
-  await more("two taps close together", async () => (await h.tap(".heads-ok"), await h.tap(".heads-ok")), 2);
-  h.check(await h.js(STILL), "and it isn't zoomed");
   const got = await score();
-  h.check(got === had + 6, `${got} right by now`);
-  await h.shot("7-later");
+  h.check(got === had + 3, `${got} right by now, with ${await h.js(LEFT)} s to go`);
+  await look("7-later");
 
   // a pause
   await h.tap(".heads-icon");
@@ -167,7 +169,7 @@ export default async (h) => {
   const stood = await h.js(LEFT);
   await h.wait(2200);
   h.check((await h.js(LEFT)) === stood, `the clock waits (${stood})`);
-  await h.shot("8-pause");
+  await look("8-pause");
   t = await ticks();
   await press("/^继续$/", [-0.42, 0.3]);
   await h.wait(1500);
@@ -186,7 +188,7 @@ export default async (h) => {
   const notes = await h.js(NOTES);
   // (the two passes, and the one it ended on)
   h.check(notes.filter(Boolean).length === got && notes.length === got + 3, `a note for each word (${notes.length}, ${notes.filter(Boolean).length} right)`);
-  await h.shot("9-the-wall");
+  await look("9-the-wall");
   await h.tap(".pi-haul-note", 0);
   await h.wait(500);
   const after = await h.js(NOTES);
@@ -195,13 +197,22 @@ export default async (h) => {
   await h.wait(400);
   await cut();
 
-  // the other two
-  for (const n of [2, 1]) {
+  // the other two (a hundred and twenty seconds each: on a slow Mac the first of them doesn't get everything done)
+  const turns = [
+    async () => {
+      await more("held down, then let go", () => h.hold(".heads-ok", 900), 1);
+      h.check(await h.js(STILL), "nothing is selected, and the page hasn't moved");
+      await more("two taps close together", async () => (await h.tap(".heads-ok"), await h.tap(".heads-ok")), 2);
+      h.check(await h.js(STILL), "and it isn't zoomed");
+    },
+    () => more("flicked down", () => h.drag(".heads-ok", DOWN, 80), 1),
+  ];
+  for (const turn of turns) {
     await press("/^下一位/", [0.42, 0]);
     await h.seen(".pi-hand", 5000);
     await h.wait(600);
     await go();
-    for (let k = 0; k < n; k++) await more("flicked down", () => h.drag(".heads-ok", DOWN, 80), 1);
+    await turn();
     await h.tap(".heads-icon");
     await h.seen(".heads-paused", 3000);
     await h.wait(300);
@@ -217,17 +228,17 @@ export default async (h) => {
   h.check(await h.seen(".pi-share.is-in", 15000), "the piles have grown");
   if (await h.seen(".stamp-foot button", 6000)) {
     await h.wait(700);
-    await h.shot("10-last-place");
+    await look("10-last-place");
     await h.tap(".stamp-foot button");
     await h.wait(900);
   }
-  await h.shot("11-the-piles");
+  await look("11-the-piles");
   t = await ticks();
   await press("/^发战报$/", [0.4, 0.2]);
   h.check(await h.until(`(() => { const p = document.querySelector("dialog[open] img, .pi-poster img"); return !!p && p.naturalWidth > 0; })()`, 15000), "the poster is drawn");
   h.check((await ticks()) === t + 1, `with one tick (${(await ticks()) - t})`);
   await h.wait(900);
-  await h.shot("12-poster");
+  await look("12-poster");
   await h.tap("dialog[open] .ui-sheet-heading button");
   await h.wait(900);
   await end();
