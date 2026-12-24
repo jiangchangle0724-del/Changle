@@ -20,8 +20,10 @@ export interface Morning {
   closes: { title: string; at: number } | null;
   /** orders, bookings and requests that wait for the shop's word */
   waiting: number;
+  /** people who wait for something that's sold out (到货告诉我, T126): said along with the rest, and never by itself */
+  wanted: number;
 }
-export const NOTHING_DUE: Morning = { pick: 0, pickAt: null, bring: 0, made: 0, booked: 0, bookedAt: null, closing: 0, closes: null, waiting: 0 };
+export const NOTHING_DUE: Morning = { pick: 0, pickAt: null, bring: 0, made: 0, booked: 0, bookedAt: null, closing: 0, closes: null, waiting: 0, wanted: 0 };
 
 /** From eight on; whoever isn't told by ten hears tomorrow (the timer comes every ten minutes, a few accounts at a time). */
 export const morningNow = (now: number): boolean => vancouverHour(now) >= 8 && vancouverHour(now) < 10;
@@ -37,5 +39,5 @@ export const together = (a: Morning, b: Morning): Morning => ({
   pick: a.pick + b.pick, pickAt: sooner(a.pickAt, b.pickAt), bring: a.bring + b.bring, made: a.made + b.made,
   booked: a.booked + b.booked, bookedAt: sooner(a.bookedAt, b.bookedAt),
   closing: a.closing + b.closing, closes: !a.closes || (b.closes && b.closes.at < a.closes.at) ? b.closes : a.closes,
-  waiting: a.waiting + b.waiting,
+  waiting: a.waiting + b.waiting, wanted: a.wanted + b.wanted,
 });
