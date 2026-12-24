@@ -21,7 +21,7 @@ import { usePenaltyText, useStore, type Player } from "../../store";
 import { NameFace } from "../common";
 import { useWakeLock } from "../sensors";
 import { prop } from "../../ui/props";
-import { useGloss, useMayGloss } from "./gloss";
+import { mayGloss, useGloss } from "./gloss";
 import { HowForm, saysHow } from "./HowForm";
 import { Keepsake } from "./Keepsake";
 import { Chat, Curtain, useIdeas, type Draft } from "./parts";
@@ -275,7 +275,7 @@ function PunchGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   };
 
   // (all of a round's at once, while the phone is put in the middle; on its own, one that hadn't come by then)
-  const glossing = useMayGloss() && choices.gloss && !say;
+  const glossing = mayGloss() && choices.gloss && !say;
   const typed = phase.k === "ready" ? matches : phase.k === "show" ? [matches[phase.m]] : [];
   useGloss(
     glossing,
