@@ -71,7 +71,8 @@ export function PaidSheet({ ledger, id, me, lang, mayChange, onClose }: { ledger
       {t && (
         <div className="split-step">
           <FromTo ledger={ledger} from={t.from} to={t.to} />
-          <p className={`split-figure ${sizeClass(money(t.amount, ledger.currency, lang))}`}>{money(t.amount, ledger.currency, lang)}</p>
+          <p className={`split-figure ${sizeClass(money(t.amount + (t.late ?? 0), ledger.currency, lang))}`}>{money(t.amount + (t.late ?? 0), ledger.currency, lang)}</p>
+          {!!t.late && <p className="split-note">{say(lang, "latePaid", { amount: money(t.amount, ledger.currency, lang), late: money(t.late, ledger.currency, lang) })}</p>}
           {t.moved ? (
             <>
               <p className="split-note">{say(lang, "movedBody", { name: t.moved.name })}</p>

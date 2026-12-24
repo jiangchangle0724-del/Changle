@@ -4,7 +4,7 @@
 (() => {
   const Real = window.WebSocket;
   const lines = new Set();
-  let eng = null, id = 0, DRAMA = null;
+  let eng = null, id = 0, DRAMA = null, READS = null;
   class Line extends EventTarget {
     constructor() {
       super();
@@ -50,7 +50,8 @@
     g(pid, x, rest = {}) { eng.act(pid, { a: "g", g: { x, ...rest } }); commit(); },
     /** Deal this very story to these people (the others watch). */
     play(story, on, config = {}) {
-      const host = eng.d.seats[0].id, mode = story.startsWith("classic-") ? "classic" : "show";
+      const reading = READS.findIndex((x) => x.id === story);
+      const host = eng.d.seats[0].id, mode = reading >= 0 ? "read" : story.startsWith("classic-") ? "classic" : "show";
       if (eng.d.game?.id !== "drama") eng.act(host, { a: "start", game: "drama" });
       this.g(host, "config", { mode, diff: "starter", ...config });
       for (const q of eng.d.seats) this.g(q.id, "want", { want: on.includes(q.id) ? "act" : "watch" });
@@ -58,8 +59,11 @@
       if (mode === "show") s.used = DRAMA.SCENES.map((x) => x.id).filter((x) => x !== story);
       else s.used = [...(s.used ?? [])];
       this.g(host, "start");
+      if (mode === "read") { s.read = reading; commit(); }
       return s.phase;
     },
+    /** 朗读: the reader is on this line now (from 0). */
+    read(line) { this.g(this.s.cast[0], "cue", { at: this.s.cue, to: line }); return this.s.cue; },
     /** 跟读: the next line. */
     next() { this.g(eng.d.seats[0].id, "cue", { at: this.s.cue }); return this.s.cue; },
     /** The cards are read: up goes the curtain. */
@@ -67,8 +71,9 @@
     commit,
   });
   table.ready = (async () => {
-    const [{ RoomEngine, freshRoom }, data] = await Promise.all([import("/src/shared/engine/room.ts"), import("/src/data/drama.ts")]);
+    const [{ RoomEngine, freshRoom }, data, reads] = await Promise.all([import("/src/shared/engine/room.ts"), import("/src/data/drama.ts"), import("/src/data/dramaReadings.ts")]);
     DRAMA = data;
+    READS = reads.READINGS;
     eng = new RoomEngine(freshRoom("QWEN", Date.now()), { now: () => Date.now(), rand: () => Math.random(), anyDay: true });
   })();
 })();

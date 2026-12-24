@@ -499,6 +499,15 @@ function plan(ctx: Ctx, p: Picture, look: Look, world: HTMLImageElement | null, 
     y += ROW.tall + ROW.gap;
   }
   if (p.summary.length) y = summary(ctx, look, p, y, draw);
+  // 过几天没转加利息: what everyone should know of it, louder than when it was made
+  if (p.late) {
+    y += 14 * U;
+    ctx.font = font(600, 14, look.body);
+    for (const line of wrap(ctx, p.late, INNER, 4)) {
+      if (draw) write(ctx, line, PAD, y + 11 * U, look.text);
+      y += 22 * U;
+    }
+  }
   // when it was made, and what to go by after that
   y += 14 * U;
   ctx.font = font(400, 13, look.body);

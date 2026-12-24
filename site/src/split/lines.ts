@@ -6,11 +6,12 @@
  */
 import type { Lang } from "../i18n";
 import type { Sent } from "./changes";
-import { alongside, balances, claimed, expensesOf, paidBy as paidOf, portionsOf, sinceSquare, type Expense, type Ledger, type Settlement, type Member, type Transfer } from "./core";
+import { alongside, balances, claimed, expensesOf, lateOn, paidBy as paidOf, portionsOf, sinceSquare, type Expense, type Ledger, type Settlement, type Step, type Member, type Transfer } from "./core";
 import type { Category } from "./categories";
 import type { Person } from "./people";
 import { summaryOf, type Most } from "./summary";
 import { currencyName, dayBefore, dayName, localDay, money, signedMoney, typed } from "./format";
+import { lateTerms } from "./interest";
 import { fillFrom, type Draft, type SaidPart } from "./draft";
 import type { Said } from "./sentence";
 import type { Rates } from "../tools/money";
@@ -212,12 +213,17 @@ export function aroundLine(l: Ledger, t: Transfer, me: string | undefined, lang:
  * how each person still to be paid takes money, when they have said (收款方式). Real names
  * throughout, never 你: whoever reads it in the chat isn't the one who copied it.
  */
-export function planText(l: Ledger, plan: Settlement, lang: Lang): string {
+export function planText(l: Ledger, plan: Settlement, lang: Lang, now = Date.now()): string {
   const lines = [say(lang, "planTitle", { name: l.name })];
-  const line = (s: { from: string; to: string; amount: number }, paid: string | undefined) => lines.push(say(lang, "planLine", { from: nameOf(l, s.from), to: nameOf(l, s.to), amount: money(s.amount, l.currency, lang) }) + (paid ? say(lang, movedOf(l, paid) ? "planMoved" : "planPaid") : ""));
-  for (const s of plan.steps) line(s, s.paid);
-  for (const t of alongside(l, plan)) line(t, t.id);
+  const line = (s: Step) => {
+    const late = lateOn(l, s, now);
+    lines.push(say(lang, "planLine", { from: nameOf(l, s.from), to: nameOf(l, s.to), amount: money(s.amount + late, l.currency, lang) }) + (late ? say(lang, "planLate", { amount: money(late, l.currency, lang) }) : "") + (s.paid ? say(lang, movedOf(l, s.paid) ? "planMoved" : "planPaid") : ""));
+  };
+  for (const s of plan.steps) line(s);
+  for (const t of alongside(l, plan)) line({ ...t, paid: t.id });
   if (plan.clear) lines.push(say(lang, "planSquare"));
+  // (过几天没转加利息: by when there is none, or how late it is)
+  else if (l.late) lines.push(lateTerms(l, now, lang));
   // (how the people still to be paid take money, a line each, when they have said: so the group has it where the transfers are)
   const owed = [...new Set(plan.steps.filter((s) => !s.paid).map((s) => s.to))];
   for (const id of owed) {

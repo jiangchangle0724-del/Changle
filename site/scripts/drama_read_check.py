@@ -4,9 +4,10 @@ A pretend listener stands in for the phone's speech recognition: it "hears" the 
 reader's pace, a moment late and with wrong characters now and then, and ends its session every so often
 as a phone's does. Then a phone that only hears that there's a voice, one that's refused, a table with a TV,
 a reader who scrolls it themselves, and a phone that never answers when it's asked for its microphone (an
-iPhone's home screen: Steve on Dec 24, 「开了麦克风之后直接卡住了」).
+iPhone's home screen: Steve on Dec 24, 「开了麦克风之后直接卡住了」). Last, the piece's own sounds: each just after its word,
+the music turning where the piece does (data/dramaReadStaging.ts), and nothing with the switch off.
 
-    python3 scripts/drama_read_check.py [http://127.0.0.1:5173/] [zh|en] [out folder] [--1 to --8: one part]
+    python3 scripts/drama_read_check.py [http://127.0.0.1:5173/] [zh|en] [out folder] [--1 to --9: one part]
 """
 import os, sys, time
 
@@ -132,6 +133,12 @@ def to_reading(b, init=None, way="listen", w=390, h=664, name="solo", calm=False
     if way:
         choose(pg, way)
     return pg
+
+
+# every sound as it comes, and how much of the piece had been said by then
+CAME = """() => { window.__came = []; let n = (window.__dmFx || []).length; setInterval(() => { const f = window.__dmFx || []; if (f.length === n) return; const said = [...document.querySelectorAll('.dm-ra-words p')].map((p) => [...p.querySelectorAll('i.is-said')].map((x) => x.textContent).join('')); while (n < f.length) window.__came.push([f[n++][0], said]); }, 20); }"""
+# what the piece on now should sound like: the line, the word (in this language), the sound; and the line its music turns on
+SHOULD = """async (zh) => { const [m, r] = await Promise.all([import('/src/data/dramaReadStaging.ts'), import('/src/data/dramaReadings.ts')]); const on = document.querySelector('.dm-cue.is-reader .dm-cue-tag').textContent.trim(); const id = r.READINGS.find((x) => on.includes(zh ? x.title.zh : x.title.en)).id; const s = m.readStaging().get(id); return { id, turn: s.turn, cues: s.cues.map((x) => [x.line, typeof x.at === 'object' ? (zh ? x.at.zh : x.at.en) ?? null : null, x.name]) }; }"""
 
 
 def shoot(pg, tag):
@@ -289,6 +296,8 @@ with sync_playwright() as p:
                 shoot(other, "9other")
                 shoot(reader, "9reader")
             reader.wait_for_timeout(300)
+        rang = lambda pg: pg.evaluate("(window.__dmFx || []).map((x) => x[0])")
+        ok(len(rang(tv)) >= 6 and not any(rang(x) for x in ph), f"the piece's sounds come out of the TV, and out of no phone ({rang(tv)}; {[rang(x) for x in ph]})")
         n = len(((view(other) or {}).get("read") or {}).get("lines") or []) or 1
         ok(len(seen) >= n - 2 and off <= 1, f"every line reached the table ({len(seen)} of {n}, never more than {off} behind)")
         ok(until(lambda: phase(other) in ("vote", "reveal"), 9000), "and after the last word, everyone gives stars")
@@ -353,6 +362,51 @@ with sync_playwright() as p:
         press(pg)
         until(lambda: pg.locator(".dm-ra-words").count() == 1, 5000)
         ok(until(lambda: pg.evaluate("window.__ear.state") == "voice", 5000) and not pg.evaluate("window.__opens"), "from the home screen: its recogniser, which never starts there, isn't asked")
+        pg.close()
+
+    # 9. the piece's own sounds, as they get to the words
+    if ONLY in ("", "9"):
+        pg = to_reading(b, SOUND, way="glide", name="sounds")
+        press(pg)
+        until(lambda: pg.locator(".dm-ra-words").count() == 1, 5000)
+        pg.evaluate(CAME)
+        should = pg.evaluate(SHOULD, zh)
+        pg.locator(".dm-ra-pace button").nth(2).click()
+        t0 = time.time()
+        turned = None
+        while time.time() - t0 < 120 and pg.locator(".dm-ra-words").count():
+            if turned is None and pg.evaluate("(window.__dmTune || []).length") > 1:
+                turned = on_row(pg)
+            pg.wait_for_timeout(100)
+        came = pg.evaluate("window.__came")
+        names = [c[0] for c in came]
+        ok(names == [c[2] for c in should["cues"]][: len(names)] and len(names) >= len(should["cues"]) - 1, f"every sound of the piece, in order ({len(names)} of {len(should['cues'])})")
+        early = [f"{name} before {word}" for (name, said), (line, word, _) in zip(came, should["cues"]) if word and word.split("/")[0] not in said[line].replace(" ", "" if zh else " ") and not (len(said) > line + 1 and said[line + 1])]
+        ok(len(early) <= 1, f"each once its word has been said ({early[:3]})")
+        ok(turned == (should["turn"] - 1 if should["turn"] else None) or (turned is not None and abs(turned - should["turn"] + 1) <= 1), f"the music turns where the piece does (line {should['turn']}, heard on {turned})")
+        ok(not pg._errs, f"no errors {pg._errs[:2]}")
+        pg.close()
+        # by hand: a line's sounds while it's at the top, and once, however it's scrolled; none with the switch off
+        pg = to_reading(b, SOUND, way="hand", name="sounds-hand")
+        press(pg)
+        until(lambda: pg.locator(".dm-ra-words").count() == 1, 5000)
+        should = pg.evaluate(SHOULD, zh)
+        pg.wait_for_timeout(9000)
+        first = [c[2] for c in should["cues"] if c[0] == 0]
+        heard = pg.evaluate("(window.__dmFx || []).map((x) => x[0])")
+        ok(heard == first, f"by hand, the first line's while it's read ({heard}, {first})")
+        pg.locator(".dm-ra-words p").nth(3).click()
+        pg.wait_for_timeout(700)
+        pg.locator(".dm-ra-words p").nth(0).click()
+        pg.wait_for_timeout(7000)
+        again = pg.evaluate("(window.__dmFx || []).map((x) => x[0])")
+        ok(again[: len(first)] == first and again[len(first) :].count(first[0] if first else "-") == 0, f"back at the top, not a second time ({again})")
+        pg.locator(".dm-ra-sound").click()
+        n = pg.evaluate("(window.__dmFx || []).length")
+        pg.locator(".dm-ra-words p").nth(5).click()
+        pg.wait_for_timeout(9000)
+        ok(pg.evaluate("(window.__dmFx || []).length") == n, "switched off: not a sound")
+        ok(not pg._errs, f"no errors {pg._errs[:2]}")
         pg.close()
     b.close()
 

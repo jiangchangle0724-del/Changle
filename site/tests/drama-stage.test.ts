@@ -8,6 +8,10 @@ import { pageOf, type BookPage } from "../src/data/dramaPages";
 import { hasScript, pagePath } from "../src/data/dramaScriptIds";
 import { FX, PLACES, TUNES } from "../src/data/dramaFoley";
 import { STAGING } from "../src/data/dramaStaging";
+import { readSets } from "../src/data/dramaReadSets";
+import { readStaging } from "../src/data/dramaReadStaging";
+import { READINGS } from "../src/data/dramaReadings";
+import { DRESSES } from "../src/data/dramaSets";
 import { TWIST_S } from "../src/data/dramaTwistTimes";
 import { LEAD, VOICE } from "../src/data/dramaVoice";
 import { ACTS, GALA, openingOf, SHOW, stamp } from "../src/data/dramaVoiceWords";
@@ -21,7 +25,7 @@ import { beatOf, frontPage, type Story } from "../src/party/drama/frontPage";
 import { BLOWS } from "../src/party/drama/blows";
 import { FLIES, FLY } from "../src/party/drama/flyIns";
 import { DIRECTED, heardIn } from "../src/party/drama/directions";
-import { stagingOf, stepOf } from "../src/party/drama/scape";
+import { heardAt, paceOf, READ_PACE, readOne, stagingOf, stepOf, wordEnd } from "../src/party/drama/scape";
 import { KINDS } from "../src/data/dramaKit";
 import { READ_KINDS } from "../src/data/dramaReadingKinds";
 
@@ -281,6 +285,59 @@ test("every story is staged: its place, its effects and its music are recorded, 
   ok(stagingOf({ mode: "show", scene: { id: "x-own", kind: "crime" } } as never, STAGING) === STAGING.get("kind-crime"), "and with no picture, its kind's");
   const at = (kind: string, i: number, n: number, step = 0, free = false) => stepOf({ phase: "act" } as never, { kind, i, n, step, free } as never);
   ok(at("read", 0, 12) === 0 && at("read", 6, 12) === 2 && at("read", 11, 12) === 3 && at("turn", 1, 2, 1) === 2 && at("line", 5, 8, 2) === 2 && at("line", 8, 8, 3, true) === 3, "a reading goes through all four lights, a duel through two");
+});
+
+test("every reading has its own set, clothes, place and music, and each of its sounds comes with a word that's there", () => {
+  const site = join(dirname(fileURLToPath(import.meta.url)), "..");
+  const css = readFileSync(join(site, "src/party/drama/living.css"), "utf8");
+  const all = readStaging();
+  const bad: string[] = [];
+  ok(all.size === READINGS.length && READINGS.every((r) => all.has(r.id)), `a line for every piece (${READINGS.filter((r) => !all.has(r.id)).map((r) => r.id).join(", ")})`);
+  for (const r of READINGS) {
+    const s = all.get(r.id);
+    if (!s) continue;
+    const say = (x: string) => bad.push(`${r.id}: ${x}`);
+    if (!existsSync(join(site, "public/drama", `${s.set}.webp`))) say(`no picture ${s.set}`);
+    if (!DRESSES.includes(s.dress)) say(`no clothes ${s.dress}`);
+    for (const [b, loud] of s.beds) if (!PLACES[b] || !(loud >= 1 && loud <= 9)) say(`place ${b}`);
+    for (const x of s.tune) if (!TUNES[x]?.length) say(`music ${x}`);
+    if ((s.tune[0] !== s.tune[1]) !== s.turn > 0 || s.turn === 1 || s.turn > r.lines.length) say(`turns on ${s.turn} of ${r.lines.length}`);
+    if (s.looks.length !== 4 || s.looks.some(([l]) => !css.includes(`.dm-look[data-light="${l}"]`))) say("its lights");
+    let before = [-1, 0];
+    for (const x of s.cues) {
+      const line = r.lines[x.line];
+      if (!FX[x.name]) say(`no sound ${x.name}`);
+      if (!line) {
+        say(`${x.name} on line ${x.line + 1}`);
+        continue;
+      }
+      // (the word is in its line, whole, in the language it's written in)
+      const own = r.set !== "en";
+      for (const zh of [true, false]) {
+        const word = typeof x.at === "object" ? (zh ? x.at.zh : x.at.en) : undefined;
+        if (word && wordEnd(zh ? line.zh : line.en, word, zh) < 0) say(`「${word}」 on line ${x.line + 1}`);
+      }
+      if (typeof x.at === "object" && !(own ? x.at.zh : x.at.en)) say(`line ${x.line + 1}: a word of the other language`);
+      const at = heardAt(x, line, own);
+      if (x.line < before[0] || (x.line === before[0] && at < before[1])) say(`${x.name} is out of order on line ${x.line + 1}`);
+      before = [x.line, at];
+    }
+    if (new Set(s.cues.map((x) => x.line)).size < r.lines.length * 0.7) say("quiet on too many lines");
+  }
+  ok(!bad.length, `${bad.length} to put right: ${bad.slice(0, 8).join("; ")}`);
+  ok(readSets().size === READINGS.length && readSets().get("zh-cry-ex-message")?.turn === 13, "the rules have every piece's set, and find its turn");
+  // the sounds come as the words do, in either language: a word it doesn't know in this one, as far in as in its own
+  const say = { zh: "你坐在我前排，马尾辫扫过我的作业本。", en: "You sat in front of me, and your ponytail swept across my homework." };
+  const x = { line: 0, name: "giggle", at: { zh: "马尾辫" } };
+  const [zh, en, whole] = [heardAt(x, say, true), heardAt(x, say, false), heardAt({ ...x, at: "end" }, say, false)];
+  ok(zh > 1500 && zh < 2600 && en > whole * 0.45 && en < whole * 0.75, `after the word, or about there (${zh}, ${en} of ${whole})`);
+  ok(heardAt({ ...x, at: { en: "me" } }, { zh: "", en: "Some came to me." }, false) === bitsOf("Some came to me", false).reduce((n, b) => n + b.ms, 0), "a whole word, not a piece of another");
+  // ...at the pace of whoever is reading: somebody twice as fast, somebody who takes their time, and one long laugh
+  const goes = (took: number[]) => paceOf(took.reduce((r, ms) => readOne(r, 4000, ms), { easy: 0, took: 0 }));
+  ok(paceOf({ easy: 0, took: 0 }) === READ_PACE, "nobody has read a line yet: at anybody's");
+  ok(goes([2000, 2000, 2000, 2000]) > 1.5 && goes([2000]) < 1.4 && goes([6400, 6400, 6400, 6400]) < 0.7, `they set it (${goes([2000, 2000, 2000, 2000]).toFixed(2)}, ${goes([6400, 6400, 6400, 6400]).toFixed(2)})`);
+  ok(goes([4000, 4000, 30_000, 4000]) > 0.7 && goes([4000, 4000, 90, 4000]) < 1.35, "a laugh or a flick doesn't");
+  ok(stagingOf({ mode: "read", read: { id: "zh-cry-ex-message", kind: "cry" } } as never, STAGING, all) === all.get("zh-cry-ex-message") && stagingOf({ mode: "read", read: { id: "gone", kind: "cry" } } as never, STAGING, all) === STAGING.get("read-cry"), "its own line, or its kind's");
 });
 
 if (failed) {
