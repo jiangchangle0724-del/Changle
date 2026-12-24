@@ -147,7 +147,7 @@ export function LedgerPage({ id }: { id: string }) {
     return () => window.clearTimeout(timer);
   }, []);
   const failed = theirs.account === account && theirs.state === "failed";
-  const unheard = patient && (status === "loading" || (account ? !heard && !failed : lost === "looking" && !heard));
+  const unheard = patient && (status === "loading" || (account ? !heard && !failed : lost === "looking"));
   const onTheWay = patient && (status === "loading" || (account ? theirs.account !== account || theirs.state === "looking" : lost === "looking"));
   const [view, setView] = useState<View>(seat?.view ?? "list");
   const graphPage = useRef({});

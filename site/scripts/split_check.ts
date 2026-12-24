@@ -7996,6 +7996,25 @@ async function owning() {
   ok(!!account && mine.length === 2 && mine.every((m) => m.owner === before.held.find((h) => h.server.id === m.id)?.owner && m.me === before.me[m.id]) && (await keptBy(pa)).held.every((h) => h.acct === account),
     "signed in from the line under them: the page says they are in the account, and they are, owner's keys and all");
   ok((await spare(pa)).length === 0 && (await pa.locator(".split-keep").count()) === 0, "the spare has let go of them, and the line is gone");
+
+  // signed in, and a week away: the site finds the sign-in again by its own cookie, a moment after the page is up
+  // (opened once more first, as they would have: the server says ledgers are waiting, the account's now)
+  await pa.goto(`${base}/split`);
+  await pa.locator(".split-ledger").nth(1).waitFor();
+  await pa.waitForFunction(`document.cookie.includes("split_waiting=1")`, undefined, { timeout: 5000 }).catch(() => undefined);
+  await a.route("**/api/auth/restore", async (route) => {
+    await new Promise((r) => setTimeout(r, 700));
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ token: sessionOf(account!), user: userOf(account!) }) });
+  });
+  await wipe(pa);
+  await pa.locator(".split-ledger").nth(1).waitFor({ timeout: 10_000 });
+  ok((await pa.evaluate("window.greeted")) === 0 && (await signedAs(pa)) === account, `signed in, and nothing kept: the ledgers are back with the sign-in, and nobody is greeted as someone new before it (${await pa.evaluate("window.greeted")} times)`);
+  await pa.evaluate("localStorage.clear(), sessionStorage.clear()");
+  await pa.goto(`${base}/split/${id}?again#k=${first.key}`);
+  await pa.locator(".split-standing").waitFor({ timeout: 10_000 }).catch(() => undefined);
+  await pa.waitForTimeout(1200);
+  const own = (await keptBy(pa)).held.find((h) => h.server.id === id);
+  ok((await pa.evaluate("window.asked")) === 0 && (await keptBy(pa)).me[id] === before.me[id] && own?.owner === first.owner && own?.acct === account, `and by the link in the chat: not asked who they are (${await pa.evaluate("window.asked")} times), still its owner, and the ledger is the account's`);
   for (const ctx of [a, b]) await ctx.close();
 }
 

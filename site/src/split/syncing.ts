@@ -474,7 +474,7 @@ export function setAccount(id: string | null, out = false) {
 
 /** What was last said of each ledger by the account's list, or by this phone's spare. */
 const told = new Map<string, Mine>();
-/** Whose list has been heard since this page opened: an account's, or "" for this phone's own spare. */
+/** The account whose list has been heard since this page opened; "" for this phone's own spare. */
 let heard: string | null = null;
 
 /** What a list has of a ledger and the phone's own copy hasn't: its owner's key, and who they are in it. */
@@ -495,8 +495,8 @@ function hear(whose: string, list: Mine[]) {
   heard = whose;
   for (const l of listeners) l();
 }
-/** Has the list that would know who they are been heard: the account's (its id), or this phone's own (null)? */
-export const useHeard = (who: string | null): boolean => useSyncExternalStore(subscribe, () => heard === (who ?? ""));
+/** Has the account's list, which would know who they are, been heard? */
+export const useHeard = (who: string | null): boolean => useSyncExternalStore(subscribe, () => heard === who);
 
 // ---------- nobody signed in: the phone's spare at the server ----------
 
@@ -504,7 +504,10 @@ export const useHeard = (who: string | null): boolean => useSyncExternalStore(su
  * Everything this phone kept is gone, and its ledgers are on their way back: "looking", or "failed"
  * when nothing answered. Null when there is nothing to wait for. A phone that was never here is just
  * as empty: which of the two it is, the server says in a cookie of one word (tools/split, phone.ts).
+ * That word is there for a signed-in phone too: cleared, it is signed out for the moment it takes the
+ * site to find its sign-in again, and the spare has nothing for it. So then it waits a little longer.
  */
+const SIGNING_IN_MS = 2500;
 let back: "looking" | "failed" | null | undefined;
 const backNow = () => {
   if (back === undefined) back = !account && blank() && waiting() ? "looking" : null;
@@ -600,7 +603,8 @@ async function spare(): Promise<void> {
   }
   begin();
   keepSpare({ day: was.day, missing });
-  tellBack(null);
+  if (back === "looking" && !got.data.length) window.setTimeout(() => tellBack(null), SIGNING_IN_MS);
+  else tellBack(null);
   if (account) return void syncMine();
 
   const kept = new Map(got.data.map((m) => [m.id, m]));

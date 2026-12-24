@@ -557,8 +557,9 @@ test("a phone nobody is signed in on: a spare of its ledgers, under a cookie of 
   assert.deepEqual([{ ...again.data.mine, at: 0 }, again.set[0]], [{ id, key, owner, me: "w", at: 0 }, kept.set[0]], "kept again: the same phone, brought up to date, and what wasn't said stays");
 
   // taken off the phone; the ledger stays
-  const off = await phoneAsks("DELETE", `${at}/${id}`, cookie);
-  assert.deepEqual([off.data, off.set[0], off.set[1]], [{ ok: true }, kept.set[0], "split_waiting=1; Max-Age=0; Path=/split; SameSite=Lax"], "the last one let go of: nothing is waiting any more, and the page is told so");
+  const off = await phoneAsks("DELETE", `${at}/${id}`, `${cookie}; split_waiting=1`);
+  assert.deepEqual([off.data, off.set], [{ ok: true }, [kept.set[0], "split_waiting=1; Max-Age=0; Path=/split; SameSite=Lax"]], "the last one let go of: nothing is waiting any more, and the page is told so");
+  assert.deepEqual((await phoneAsks("GET", at, cookie)).set, [kept.set[0]], "(once: a phone that has no such word isn't told to drop it)");
   assert.deepEqual((await phoneAsks<MyLedgers>("GET", at, cookie)).data.ledgers, [], "taken off the phone, it is off the spare");
   assert.equal((await call("GET", `/ledgers/${id}`, key)).status, 200, "(the ledger itself is still there)");
 
@@ -567,6 +568,8 @@ test("a phone nobody is signed in on: a spare of its ledgers, under a cookie of 
   const steve = someone();
   assert.equal((await phoneAsks("PUT", `/me/ledgers/${id}`, cookie, key, { me: "s" }, { [OWNER_HEADER]: owner, ...steve })).status, 200);
   assert.deepEqual((await call<MyLedgers>("GET", "/me/ledgers", null, undefined, steve)).data.ledgers.map((m) => [m.id, m.owner === owner, m.me]), [[id, true, "s"]], "signed in, the ledger is the account's, owner's key and all");
+  assert.deepEqual((await phoneAsks("GET", "/me/ledgers", null, null, undefined, steve)).set, [kept.set[1]], "and ledgers are waiting for this phone still: its account's");
+  assert.deepEqual((await phoneAsks("GET", "/me/ledgers", null, null, undefined, someone())).set, [], "an account with none, on a phone that never had any: no word of it");
   assert.deepEqual((await phoneAsks<MyLedgers>("GET", at, cookie)).data.ledgers, [], "and no longer the phone's own");
 
   // its owner deletes one: off the phone's spare too
