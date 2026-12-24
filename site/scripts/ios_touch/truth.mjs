@@ -119,7 +119,7 @@ export default async (h) => {
   await h.wait(900);
   const was = await h.js(names);
   const [dx, dy] = await h.js(`(() => { const [a, b] = [...document.querySelectorAll(".td-seat-face")].slice(1, 3).map((e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }); const f = document.querySelectorAll(".td-seat-face")[0].getBoundingClientRect(); return [a[0] - f.left - f.width / 2, a[1] - f.top - f.height / 2]; })()`);
-  await h.drag(".td-seat-face", [[0, 0], [0, 0], [dx * 0.4, dy * 0.4], [dx * 0.8, dy * 0.8], [dx, dy]], 1500);
+  await h.drag(".td-seat-face", [[0, 0], [0, 0], [0, 0], [dx * 0.4, dy * 0.4], [dx * 0.8, dy * 0.8], [dx, dy]], 2400);
   await h.wait(900);
   const now = await h.js(names);
   h.check(now[0] === was[1] && now[1] === was[0], `two people changed seats by hand (${was.join(" ")}: ${now.join(" ")})`);

@@ -107,6 +107,7 @@ jobs:
           TEXT: ${{ github.event.pull_request.body }}
           ASKED: ${{ inputs.only }}
           HAND: ${{ inputs.hand || 'finger' }}
+          PATIENCE: "${{ (inputs.mac == 'xcode-27' || contains(github.event.pull_request.body, 'ios-mac: xcode-27')) && '5' || '1' }}"
       - if: always()
         run: cp -R ~/Library/Logs/com.apple.WebDriver ios-touch/driver-logs 2>/dev/null || true
       - uses: actions/upload-artifact@v4

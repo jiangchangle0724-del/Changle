@@ -359,6 +359,9 @@ const check = (isIt, what) => {
   if (!isIt) bad++;
   return !!isIt;
 };
+// how much longer everything may take (a Mac with the newest iPhone needs minutes for what another does in seconds)
+const PATIENCE = Number(process.env.PATIENCE) || 1;
+let late = false;
 const names = ["阿强", "小美", "老王", "Kelly", "大卫", "思思", "Tom"];
 const games = process.argv.slice(2).length ? process.argv.slice(2) : readdirSync(join(here, "ios_touch")).filter((f) => f.endsWith(".mjs")).map((f) => f.slice(0, -4));
 
@@ -377,8 +380,14 @@ try {
       drag: phone.drag,
       type: phone.type,
       tap: (css, which = 0, off) => phone.tap(css, which, off),
-      shot: (name) => phone.shot(`${game}-${name}`),
-      film: (name) => phone.film(`${game}-${name}`),
+      // (a picture is a second's work, or four minutes' on a Mac like that: after one of those, no more)
+      async shot(name) {
+        if (late) return;
+        const t = Date.now();
+        await phone.shot(`${game}-${name}`);
+        if (Date.now() - t > 40_000) say("no more pictures, nor a film: they take", Math.round((Date.now() - t) / 1000), "s here"), (late = true);
+      },
+      film: (name) => (late ? async () => {} : phone.film(`${game}-${name}`)),
       async open(path, { players = 0, lang = "zh", store = {} } = {}) {
         await phone.go(`${BASE}/touch-setup.html`);
         const settings = { lang, players: names.slice(0, players).map((name, i) => ({ id: `p${i}`, name })), sound: true, music: false, customPenalty: "" };
@@ -387,7 +396,7 @@ try {
       },
       seen: (css, ms) => hand.until(`!!document.querySelector(${JSON.stringify(css)})`, ms),
       async until(code, ms = 10000) {
-        for (const end = Date.now() + ms; Date.now() < end; await wait(120)) if (await phone.js(code).catch(() => false)) return true;
+        for (const end = Date.now() + ms * PATIENCE; Date.now() < end; await wait(120)) if (await phone.js(code).catch(() => false)) return true;
         return false;
       },
       async fps(ms = 1500) {
