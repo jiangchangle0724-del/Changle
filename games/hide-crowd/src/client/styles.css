@@ -379,9 +379,6 @@ a {
   display: none;
 }
 @media (max-width: 599px) and (orientation: portrait) {
-  .topbar.has-tabs {
-    row-gap: var(--space-2);
-  }
   .topbar.has-tabs .topbar-title {
     display: block;
   }
@@ -391,6 +388,22 @@ a {
   }
   .topbar-tabs .solo-tabs {
     display: grid;
+  }
+  /* (they stay in sight: the map opens where you're up to, far down) */
+  .topbar.has-tabs {
+    row-gap: var(--space-2);
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    margin-inline: calc(-1 * var(--gutter));
+    margin-bottom: var(--space-1);
+    padding: var(--safe-top) var(--space-2) var(--space-2);
+    background: color-mix(in oklab, var(--color-bg) 76%, transparent);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+  }
+  .page:is(.is-map, .is-day, .is-picking) {
+    padding-top: 0;
   }
 }
 .bi-title {
@@ -7067,9 +7080,19 @@ button.play-option:active {
   gap: var(--space-3);
 }
 .today-how {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
   color: var(--color-text-2);
   font-size: var(--text-sm);
-  line-height: 1.5;
+  line-height: 1.45;
+}
+.today-how .film {
+  flex: none;
+  width: 104px;
+  border-radius: var(--r-field);
+  background: color-mix(in oklab, var(--mode) 22%, var(--color-raised));
+  box-shadow: inset 0 0 0 2px var(--mode);
 }
 /* a friend's time to beat */
 .dare {
@@ -7220,8 +7243,8 @@ button.play-option:active {
 .today-buttons .btn {
   flex: 1 1 0;
 }
-/* (held sideways, or a wider page: the place and the week on the left, what it asks and the start on the right) */
-@media (min-width: 600px), (orientation: landscape) and (max-height: 600px) {
+/* (held sideways, or on a computer: the place and the week on the left, what it asks and the start on the right) */
+@media (orientation: landscape) {
   .page.is-day {
     max-width: 960px;
   }
@@ -7247,9 +7270,11 @@ button.play-option:active {
     background: none;
   }
 }
-@media (min-width: 600px) and (min-height: 601px) {
+@media (orientation: landscape) and (min-height: 601px) {
   .today {
     flex: none;
+    margin-block: auto;
+    padding-bottom: calc(var(--bar-h) + var(--safe-bottom));
   }
   .today-place {
     aspect-ratio: 4 / 3;
@@ -7287,8 +7312,12 @@ button.play-option:active {
   .today .level-twists {
     gap: var(--space-1);
   }
-  /* (they know how it's played by now) */
-  .today.is-through .today-how {
+  .today-how .film {
+    width: 84px;
+  }
+  /* (they know how it's played by now; and a friend's time says more than who else is in it) */
+  .today.is-through .today-how,
+  .today.is-dared .level-rivals {
     display: none;
   }
 }

@@ -4,10 +4,10 @@
 // themselves are room/levels.ts; what this phone has got through, client/levels.ts.
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { ARENAS, type ArenaId, type Mode } from "../../engine";
-import { CHAPTER, levelAt, LEVELS, type LevelSpec } from "../../room/levels";
+import { CHAPTER, isLimit, levelAt, LEVELS, type LevelSpec } from "../../room/levels";
 import type { ClientMsg, LevelView, RoomView } from "../../room/protocol";
 import { art } from "../base";
-import { t } from "../i18n";
+import { t, type Key } from "../i18n";
 import { allStars, goalCount, goalText, hatName, hintFor, isOpen, LET_BY, levelHead, levelName, rivalsOf, starCount, twistsOf, whereNow, type LevelRecord, type Records } from "../levels";
 import { usePlacesAhead } from "../placeFiles";
 import { reducedNow } from "../prefs";
@@ -213,7 +213,13 @@ function Chapter(props: { arena: ArenaId; chapter: number; records: Records; now
   );
 }
 
-const filmOf = (spec: LevelSpec): Mode => (spec.play === "gauntlet" ? "classic" : spec.play);
+/** How a level is played, in a little film and a line: its way to play, or, in a 混战 that's about its four spots or about staying hidden, that. */
+export function howOf(spec: LevelSpec): { film: { mode: Mode; walk: boolean }; line: Key } {
+  const [first] = spec.goals;
+  const quiet = spec.play === "classic" && (first.k === "quest" || isLimit(first.k));
+  const mode = spec.play === "gauntlet" ? "classic" : spec.play;
+  return { film: { mode, walk: quiet }, line: quiet ? (first.k === "quest" ? "howQuest" : "howHold") : spec.play === "gauntlet" ? PLAY_LINE.gauntlet : MODE_HOW[mode] };
+}
 
 /** What a level asks, before it starts: a film of how it's played, what's odd about it, its three goals and who's against you. */
 function LevelSheet(props: { id: number | null; records: Records; onClose: () => void; onStart: (id: number) => void }) {
@@ -222,16 +228,17 @@ function LevelSheet(props: { id: number | null; records: Records; onClose: () =>
   const spec = levelAt(id)!;
   const record = props.records[id - 1];
   const shut = !isOpen(props.records, id);
+  const how = howOf(spec);
   return (
     <Sheet open={props.id !== null} title={`${t("levelNo", { n: id })} · ${levelName(id)}`} onClose={props.onClose} wide>
       <div class={`level-sheet is-${spec.play}`}>
         <div class="level-sheet-film">
-          <ModeFilm mode={filmOf(spec)} eager />
+          <ModeFilm {...how.film} eager />
           <p>
             <Icon name={PLAY_ICON[spec.play]} size={18} />
             <strong>{t(PLAY_NAME[spec.play])}</strong>
           </p>
-          <small>{t(spec.play === "gauntlet" ? PLAY_LINE.gauntlet : MODE_HOW[spec.play])}</small>
+          <small>{t(how.line)}</small>
         </div>
         <div class="level-sheet-text">
           <GoalList spec={spec} stars={record.stars} />
@@ -301,7 +308,7 @@ export function LevelCardText(props: { level: LevelView; mode: Mode }) {
         <span>{name}</span>
       </h2>
       {/* (a level named after what's odd about it: not said twice) */}
-      <p class="mode-card-how">{!twist ? t(MODE_HOW[props.mode]) : twist.name === name ? twist.why : t("twistLine", { name: twist.name, why: twist.why })}</p>
+      <p class="mode-card-how">{!twist ? t(howOf(spec).line) : twist.name === name ? twist.why : t("twistLine", { name: twist.name, why: twist.why })}</p>
       <GoalList spec={spec} stars={0} />
     </>
   );

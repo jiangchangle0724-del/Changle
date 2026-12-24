@@ -21,8 +21,10 @@ import { trackToday } from "../track";
 import { preloadArena } from "./Arena";
 import { clauses, Icon } from "./chrome";
 import { Dango } from "./Dango";
-import { bits, GoalList, Star, STAMPED_MS, StarList, Twists, useStamps } from "./Levels";
-import { MODE_HOW, PLAY_ICON, PLAY_NAME } from "./modes";
+import { bits, GoalList, howOf, Star, STAMPED_MS, StarList, Twists, useStamps } from "./Levels";
+import { ModeFilm } from "./ModeCard";
+import { PLAY_ICON, PLAY_NAME } from "./modes";
+import { clockText } from "./Play";
 import { Mine } from "./Result";
 
 /** 今日一关, or the one of another day */
@@ -54,7 +56,8 @@ function useSend(day: number, record: DayRecord): { send: () => void; said: stri
   const send = async () => {
     const link = challengeLink({ day, ms: record.ms, stars: record.stars, name: savedName() });
     const url = `${location.origin}${link}`;
-    const text = t("todayText", { date: dayDate(day), stars: "⭐".repeat(bits(record.stars).filter(Boolean).length), s: seconds(record.ms) });
+    // (plain spaces: it's going into someone else's app)
+    const text = t("todayText", { date: dayDate(day), stars: "⭐".repeat(bits(record.stars).filter(Boolean).length), s: seconds(record.ms) }).replace(/\u00a0/g, " ");
     const weChat = inWeChat();
     if (!weChat && typeof navigator.share === "function") {
       try {
@@ -125,6 +128,7 @@ export function TodayPage(props: { days: Days; dare: Challenge | null; onGo: (da
   const [asked, setAsked] = useState<number | null>(dare && dare.day !== today ? dare.day : null);
   const day = asked ?? today;
   const spec = dailyAt(day);
+  const how = howOf(spec);
   const record = recordOf(days, day);
   const { send, said } = useSend(day, record);
   const running = streakOf(days, today);
@@ -141,9 +145,9 @@ export function TodayPage(props: { days: Days; dare: Challenge | null; onGo: (da
   }, []);
   usePlacesAhead(true, [spec.arena]);
   return (
-    <div class={`page-body today is-${spec.play}${record.ms > 0 ? " is-through" : ""}`}>
+    <div class={`page-body today is-${spec.play}${record.ms > 0 ? " is-through" : ""}${dare?.day === day ? " is-dared" : ""}`}>
       <header class="today-place">
-        <img key={spec.arena} src={art(`thumb-${spec.arena}.webp`)} alt="" width={520} height={390} decoding="async" draggable={false} />
+        <img key={spec.arena} src={art(`day-${spec.arena}.webp`)} alt="" width={1080} height={810} decoding="async" draggable={false} />
         <p class="leaf" aria-hidden="true">
           <small>{t("dayMonth", { m: parts.m })}</small>
           <b class="tabular">{parts.d}</b>
@@ -173,7 +177,10 @@ export function TodayPage(props: { days: Days; dare: Challenge | null; onGo: (da
       </header>
       <div class="today-text">
         {dare && dare.day === day && <Dare dare={dare} ms={record.ms} />}
-        <p class="today-how">{clauses(t(MODE_HOW[spec.play === "gauntlet" ? "classic" : spec.play]))}</p>
+        <div class="today-how">
+          <ModeFilm key={`${how.film.mode}${how.film.walk}`} {...how.film} eager />
+          <p>{clauses(t(how.line))}</p>
+        </div>
         <GoalList spec={spec} stars={record.stars} />
         <Twists spec={spec} />
         <p class="level-rivals">
@@ -183,6 +190,7 @@ export function TodayPage(props: { days: Days; dare: Challenge | null; onGo: (da
               {text}
             </b>
           ))}
+          {!!spec.seconds && <b class="tabular">{t("levelTime", { n: clockText(spec.seconds) })}</b>}
         </p>
       </div>
       <Week days={days} today={today} day={day} onDay={(one) => setAsked(one === today ? null : one)} />

@@ -1,7 +1,7 @@
 // A room, on a phone or a big screen: the line to the server, then the lobby, the round, the
 // penalty and the result. Back buttons lead to the changle.ca table the game came from; when the
 // host takes everyone back, every page follows by itself.
-import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { ARENAS } from "../../engine";
 import { readChallenge, type Challenge } from "../../room/challenge";
 import { dailyId, dayIn, dayOf } from "../../room/daily";
@@ -417,8 +417,9 @@ function dareFrom(days: Days): Challenge | null {
 /** The page's address goes with the tab that's open: opened again, or sent from the browser's menu, it's the same one. */
 function addressOf(tab: SoloTab): string {
   const search = new URLSearchParams(location.search);
-  for (const of of ["c", "from", "arena", "play", "level"]) search.delete(of);
-  return `${tab === "today" ? TODAY : `${BASE}/practice`}${search.size ? `?${search}` : ""}`;
+  for (const asked of ["c", "from", "arena", "play", "level"]) search.delete(asked);
+  const rest = search.toString();
+  return `${tab === "today" ? TODAY : `${BASE}/practice`}${rest ? `?${rest}` : ""}`;
 }
 
 function useSolo(view: RoomView | null, wear: Wardrobe["wear"], send: Session["send"], today: boolean): Solo {
@@ -427,6 +428,10 @@ function useSolo(view: RoomView | null, wear: Wardrobe["wear"], send: Session["s
     openTab(next);
     history.replaceState(history.state, "", addressOf(next));
   }, []);
+  // (each from its top; the map finds its own place)
+  useLayoutEffect(() => {
+    if (tab !== "levels") window.scrollTo(0, 0);
+  }, [tab]);
   const [records, setRecords] = useState<Records>(loadLevels);
   const [played, setPlayed] = useState<Solo["played"]>(null);
   const [days, setDays] = useState<Days>(loadDays);

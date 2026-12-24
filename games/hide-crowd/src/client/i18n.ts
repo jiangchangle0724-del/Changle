@@ -460,6 +460,9 @@ const S = {
   cardCrownGoal: ["先戴满 {n} 秒的赢", "First to {n} seconds wins"],
   cardLaps: ["来回走 {n} 趟", "{n} times across"],
   howClassic: ["人群里藏着真人。看谁走得不像路人，走过去给他一拳。", "Real players hide in the crowd. Spot who doesn't walk like a passer-by, and punch them."],
+  // (a level of 混战 about its four spots, or about not being found)
+  howQuest: ["后排四个点，每个都站一会儿。走得像路人，对手正在人群里找你。", "Stand a moment at each of the four spots at the back. Walk like a passer-by: your rivals are looking for you."],
+  howHold: ["混在路人里别露馅，全场停你也停。对手正在找你。", "Blend in with the passers-by, and stop when everyone stops. Your rivals are looking for you."],
   howHot: ["团子在你手里？火苗往哪边飘，真人就在哪边。打中他，团子就归他。", "Got the dumpling? Its flame leans towards the nearest player. Punch them and it's theirs."],
   howCrown: ["戴着皇冠就涨分，可它隔几秒会闪一下金光。打中戴皇冠的人，抢过来。", "Wearing the crown earns you time, but it glints every few seconds. Punch whoever wears it to take it."],
   howStatues: ["大团子背过身，跟着人群往前走。它一回头，马上松手。动了就回起点。", "Walk with the crowd while the big dumpling looks away. It turns: let go at once. Move and you're back at the start."],
@@ -594,7 +597,7 @@ const S = {
   todayDot: ["今日，还没过", "Today, still to do"],
   dayMonth: ["{m} 月", "{m}"],
   dayDate: ["{m} 月 {d} 日", "{m} {d}"],
-  dayLevel: ["{date}的那一关", "The level of {date}"],
+  dayLevel: ["{date}的那一关", "{date}'s level"],
   todayBest: ["今天最快", "Today's best"],
   dayBest: ["最快", "Best"],
   todayTime: ["{s} 秒", "{s} s"],

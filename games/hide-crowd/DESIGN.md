@@ -38,7 +38,7 @@ It is one of changle.ca's games, so it wears two looks, one inside the other:
 | Big screen, a round | The arena at the screen's own size, and over it: the clock in the middle of the top with what the round's played to, the players either side of it (their 团子, big, names, a pip a point); along the bottom the crowd's moment, or "nobody is marked" for a round's first eight seconds; in a knockout, the tricksters in the corner with the punches each has drawn. In the drill, the stage's count big over the back of the crowd; a player's distraction turns the camera towards the swing for a moment. The announcer's calls, big, high over the crowd (see "The announcer"). |
 | Big screen, end of a round | The last blow in slow motion, the ring round the winner with the word 胜利 / VICTORY over it, the crowd's cheer and a dance tune, the round's best moment again, the penalty stamp for seven seconds, then the results over the party the way a phone has them: who won on the left over the winner dancing, the card on the right, what's next under it (but nothing about who spotted whom). |
 | Phone, the menu (⋯) | Language, sound, music, reduced motion, full screen (on an iPhone: the full-screen guide instead), this device as the big screen, where the art comes from, the way back to the table (in a round too; the host's asks first, since it takes everyone back), and the rules. |
-| Practice (`/hide/practice`) | One phone against computers hidden in the crowd (`src/client/practice.ts`: a room of its own in the page): the game card's one-phone button. Two halves, on tabs in the top bar. **闯关 Levels**, which it opens on: the map (`ui/Levels.tsx`; see Levels below). **自由玩 Free play**: what to play, five cards in a row, and the four places as tall picture cards under them (`PracticePick` in `ui/Lobby.tsx`); a tap on a place starts there. At the end, Play again keeps both and 换个玩法 comes back here, the place just played tagged 刚玩过 Just played. `?level=5` on the address starts that level at once, `?arena=market` 混战 there, `&play=statues` something else (the tests and the capture scripts use them). No penalty. A round by yourself waits for you (⏸): see Levels. |
+| Practice (`/hide/practice`) | One phone against computers hidden in the crowd (`src/client/practice.ts`: a room of its own in the page): the game card's one-phone button. Three parts, on tabs in the top bar (upright, on a line of their own under the title). **闯关 Levels**, which it opens on: the map (`ui/Levels.tsx`; see Levels below). **今日 Today**: the day's level (`/hide/today` opens on it; see 今日一关 below), a dot on its tab until it's been got through. **自由玩 Free play**: what to play, five cards in a row, and the four places as tall picture cards under them (`PracticePick` in `ui/Lobby.tsx`); a tap on a place starts there. At the end, Play again keeps both and 换个玩法 comes back here, the place just played tagged 刚玩过 Just played. `?level=5` on the address starts that level at once, `?arena=market` 混战 there, `&play=statues` something else (the tests and the capture scripts use them). No penalty. A round by yourself waits for you (⏸): see Levels. |
 | Credits (`/hide/credits`, and the menu) | Where every picture and model comes from. |
 
 The big screen is laid out on a 1920 x 1080 stage scaled to the screen (`Stage` in `ui/Tv.tsx`),
@@ -901,7 +901,8 @@ chapter of eight at each place, from one beginner in a park to the whole gauntle
   a night plate with a lock, only its rim in that colour. Your 团子 stands on the one you're up to, and hops on when
   you're back from getting through it. Held sideways the chapters stand side by side, each as tall as the screen;
   upright and on a computer one under another (upright: two rows of four, there and back).
-* **What it asks** (`LevelSheet`): a tap on a plate opens a sheet: the film of how it's played, the three goals, what's
+* **What it asks** (`LevelSheet`): a tap on a plate opens a sheet: the film of how it's played (a level about the four
+  spots or about staying hidden: the crowd walking, and a line about that, `howOf`), the three goals, what's
   odd about it, who's against you, how long. No scroll on a phone held sideways. Start goes straight to the count;
   going on from the results shows the same on the opening card instead (`LevelCardText`).
 * **While it's on** (`LevelGoals`): one line under the clock: lives and punches if there are only so many, the main goal
@@ -926,6 +927,32 @@ chapter of eight at each place, from one beginner in a park to the whole gauntle
   yours; a tap shows all four (in a room: the menu, once there's one to put on). The phone keeps which is on
   (`hc.hat`) and tells the room (`hat`), which takes its word. Drawn in `dango.ts`, up to 13 of its 58 units over the
   square it stands in, so nothing around it moves; a crown goes on in its place.
+
+## 今日一关: a level a day (2026-12-24)
+
+Something to come back for, and something to send: one level a day, the same for everyone, and what counts is how long
+it takes. `changle.ca/hide/today`, or the tab in the middle of playing by yourself.
+
+* **The day's level is worked out from the date** (`room/daily.ts`), nobody keeps it anywhere: twenty-eight measured ones go
+  round and round, never the same place two days running nor the same way to play three. A day begins at midnight in
+  Vancouver (UTC-7 all year: AGENTS.md). Everyone's first go meets the same crowd, everyone's second the next
+  (`crowdOf`), so a time says how somebody played, not whom they met.
+* **Its first goal is always something to reach**, and ends it: about a minute. The other two watch how (cleanly, fast)
+  and never keep a round going. Measured like the levels, fourteen tries each: someone with the idea gets through two in
+  three or better, a beginner a third or better, and the quickest star is had one time in seven to seven in ten.
+* **The page** (`ui/Today.tsx`): the place, large, with the day's leaf from a calendar stuck on it; how it's played, in its
+  little film and a line; the goals; what's odd; who's against you; Start always under the thumb. Held sideways nothing
+  is cut off: what doesn't fit beside the picture scrolls. Under it seven days, a disc each: a star for one got through
+  (gold with all three), its date for one that wasn't. One that was missed can still be played, but the days running
+  (连续 3 天) are the ones got through on their own day. The day the list began, the strip shows the days to come.
+* **While it's on** a stopwatch stands where the clock was, to the tenth, red over a level's last ten seconds.
+* **At the end** (`TodayResult`): the time, as large as it goes, then what it means: through for today, so much quicker,
+  or so much off your best; and against whoever dared you. Got through, the friend comes first; lost, another go does.
+* **发给朋友**: the time travels in the link (`room/challenge.ts`: the day, the tenths, the stars, the name, and a check, so
+  a link cut short is none). A friend's page opens on that day's level with a ribbon: whose time it is to beat. Good for a
+  week. The Worker puts the same words where a chat looks for them (`server/today.ts`). WeChat's pages have no share sheet,
+  so there the link is copied, and the page's own address becomes it for the ··· menu.
+* **Kept on the phone** (`hc.today`, `client/today.ts`): each day's best, stars and goes, for ninety days.
 
 ## The announcer
 
@@ -1065,7 +1092,9 @@ phone's share sheet for whoever isn't (`?from=friend`), and copying the link.
 
 The site's own counter (AGENTS.md, "Counting what people do") adds up starts; the game adds two from its own
 pages, item `hide`: `again` (a round after a round) and `share` (a poster or an invitation sent), with `one`
-(practice) or `net` (`src/client/track.ts`). Only on changle.ca, never from a test browser, and nothing about
+(practice) or `net` (`src/client/track.ts`). 今日一关 counts apart, item `hide-today`: `start` (a visit's first go),
+`again`, `share`, and what becomes of a time sent on: `open` (its link opened), `fill` (its level got through), `set`
+(the time beaten). Only on changle.ca, never from a test browser, and nothing about
 anybody.
 
 ## Where each part lives
@@ -1081,6 +1110,7 @@ anybody.
 | `src/client/ui/chrome.tsx`, `ui/Rules.tsx` | Top bar, bilingual title, icon buttons and line icons, the switch, the sheet; the rules. |
 | `src/engine/modes.ts`, `src/room/gauntlet.ts`, `src/room/computers.ts` | The other ways to play, 淘汰挑战赛, and the computers in empty places. |
 | `src/room/levels.ts`, `src/client/levels.ts`, `src/client/ui/Levels.tsx`, `src/client/now.ts` | 闯关: the levels and how a goal is judged; what a phone keeps of them, and the goals in words; the map, the sheet, the goals by the clock and the stars; the page's clock, which a round by yourself can hold. |
+| `src/room/daily.ts`, `src/room/challenge.ts`, `src/client/today.ts`, `src/client/ui/Today.tsx`, `src/server/today.ts` | 今日一关: which level a day has and its crowd; a time in a link; what a phone keeps; the page, the stopwatch and the results; what a chat shows with the link. |
 | `src/client/ui/ModeCard.tsx`, `ui/modes.tsx`, `ui/modeFx.ts`, `ui/ModeFlat.tsx` | Picking what to play, the opening card and the road; the calls, the lines and the sounds; what's on the floor, in 3D and flat. |
 | `src/client/ui/Lobby.tsx`, `Play.tsx`, `Controls.tsx`, `Result.tsx`, `Penalty.tsx`, `Menu.tsx` | The phone's screens. |
 | `src/client/ui/Tv.tsx` | The big screen. |
@@ -1105,6 +1135,7 @@ anybody.
 | File | Size | What | Where it comes from | Licence |
 | --- | --- | --- | --- | --- |
 | `thumb-*.webp` | 25 to 40 KB each | The lobby's pictures of the four places, 520 x 390 | Pictures of the game itself, taken by `tools/places/pictures.mjs` (until 2026-12-21 three of them were AI-made) | ours |
+| `day-*.webp` | 49 to 72 KB each | 今日一关's page: the same four, large, 1080 x 810 (only the day's is loaded) | Pictures of the game itself, taken by `tools/places/pictures.mjs … day`, which holds the drawing at its clearest (`?look=`) | ours |
 | `how-*.webp` | 7, 49 and 40 KB | How to play: three little films, 440 x 264, eight drawings side by side (the first is one) | The game's own people, drawn by `tools/studio/` (`node tools/studio/frames.mjs http://127.0.0.1:8790`) | ours |
 | `map-*.webp` | 28 to 44 KB each | 闯关's map: the four places from the air with nobody in them, 1280 x 560; also over the arena until a place is in | Pictures of the game itself, taken by `tools/places/maps.mjs` | ours |
 | `share.jpg` | 107 KB | What a room's link looks like in a chat, 1200 x 630 (and `site/public/og/hide-in-the-crowd.png`, the game's page's) | A picture of the game itself: `tools/places/pictures.mjs`, `share` | ours |

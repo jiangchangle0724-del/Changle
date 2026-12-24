@@ -7,6 +7,7 @@ import { isLimit, levelAt, LEVELS } from "../src/room/levels";
 import { challengeCode, readChallenge, seconds } from "../src/room/challenge";
 import { crowdOf, DAILIES, dailyAt, dailyId, dayIn, dayOf, dayStart, FIRST_DAY } from "../src/room/daily";
 import { Room } from "../src/room/room";
+import { todayCard } from "../src/server/today";
 import { afterGo, beginGo, challengeLink, loadDays, recordOf, streakOf, weekOf, type Days } from "../src/client/today";
 
 const ME = "practice-you";
@@ -148,4 +149,13 @@ test("a challenge travels in its link, and a link that's cut, changed or stale i
   // (a friend opens it the next morning: it's still good)
   assert.deepEqual(readChallenge(code, now + 86_400_000), challenge);
   for (const odd of [null, "", "?", "aGVsbG8", "x".repeat(300)]) assert.equal(readChallenge(odd, now), null);
+});
+
+test("a chat's words for the link: whose time it is to beat, in both languages, or what this is", () => {
+  const now = dayStart(FIRST_DAY + 2);
+  const card = (name: string) => todayCard(challengeCode({ day: FIRST_DAY + 2, ms: 41_390, stars: 1, name }), now);
+  assert.deepEqual(card("小美"), { title: "小美 用了 41.3 秒，你能更快吗？", line: "藏在人群里 · 今日一关。小美 did today's level of Hide in the Crowd in 41.3 s. Can you beat that?" });
+  assert.match(card("").title, /^朋友用了 41\.3 秒/);
+  assert.match(card("").line, /A friend did/);
+  for (const none of [null, "nonsense"]) assert.match(todayCard(none, now).title, /^今日一关/);
 });
