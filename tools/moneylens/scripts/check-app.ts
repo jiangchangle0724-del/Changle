@@ -723,9 +723,12 @@ try {
   await page.locator("#statement-file").waitFor({ state: "attached" });
   await screen(page, "import-file");
   // C54: how to get a statement from the bank, step by step, naming no bank
-  await page.getByText("怎么从网银下载账单", { exact: true }).click();
-  assert.equal(await page.locator(".drop-help-steps li").count(), 4);
-  await page.getByText("怎么从网银下载账单", { exact: true }).click();
+  // (and the two payment apps', which say how to get theirs)
+  for (const said of ["怎么从网银下载账单", "怎么导出支付宝、微信账单"]) {
+    await page.getByText(said, { exact: true }).click();
+    assert.equal(await page.locator(".drop-help[open] li:visible").count(), 4, said);
+    await page.getByText(said, { exact: true }).click();
+  }
   // (dropped on the picker, as from a computer's own file window: the same way in as choosing it)
   const drop = async (name: string, type: string, bytes: number[]): Promise<void> => {
     const data = await page.evaluateHandle(([name, type, bytes]) => {
