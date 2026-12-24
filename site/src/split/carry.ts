@@ -14,7 +14,7 @@
  * The sums and the choosing only: recording it in both is carrying.ts (tests/split-carry.test.ts).
  */
 import type { Change } from "./changes";
-import { expensesOf, isAmount, nextRot, settlement, type Expense, type Ledger, type Step, type Transfer } from "./core";
+import { expensesOf, isAmount, lateOn, nextRot, settlement, type Expense, type Ledger, type Step, type Transfer } from "./core";
 import { fingerprint, paidId } from "./ops";
 
 /** Who this phone's owner is in each of the two, as far as they have said. */
@@ -24,13 +24,14 @@ export type Carry = {
   from: Ledger;
   /** who each of them is in the new ledger, by their id in the old */
   who: Map<string, string>;
-  /** the old ledger's transfers still to be made that can go; and those that can't, one of the two not being in the new one */
+  /** the old ledger's transfers still to be made that can go, each with the interest it has come to (`late`: core/late.ts); and those that can't, one of the two not being in the new one */
   steps: Step[];
   stay: Step[];
-  /** what those who go are owed (above zero) or owe, by their id in the new ledger, in the old one's money: they come to zero */
+  /** what those who go are owed (above zero) or owe, interest and all, by their id in the new ledger, in the old one's money: they come to zero */
   nets: Record<string, number>;
-  /** what is owed in all */
+  /** what is owed in all; and whether some of it is interest */
   amount: number;
+  late: boolean;
 };
 
 /** A name, as two ledgers are matched by it. */
@@ -54,21 +55,26 @@ function sameIn(old: Ledger, into: Ledger, me: Mes): Map<string, string> {
   return who;
 }
 
-/** What can go from `old` to `into`, or null when there is nothing. */
-export function carryOf(old: Ledger, into: Ledger, me: Mes): Carry | null {
+/** What can go from `old` to `into` at this moment, or null when there is nothing. */
+export function carryOf(old: Ledger, into: Ledger, me: Mes, now = Date.now()): Carry | null {
   if (old.id === into.id || old.locked !== undefined || into.locked !== undefined) return null;
   const who = sameIn(old, into, me);
   const due = settlement(old).steps.filter((s) => !s.paid);
   const goes = (s: Step) => who.has(s.from) && who.has(s.to);
-  const steps = due.filter(goes);
+  // (what a late one has grown by goes with it, and stops growing there)
+  const steps = due.filter(goes).map((s) => {
+    const late = lateOn(old, s, now);
+    return late ? { ...s, late } : s;
+  });
   const nets: Record<string, number> = {};
   for (const s of steps) {
-    nets[who.get(s.to)!] = (nets[who.get(s.to)!] ?? 0) + s.amount;
-    nets[who.get(s.from)!] = (nets[who.get(s.from)!] ?? 0) - s.amount;
+    const owed = s.amount + (s.late ?? 0);
+    nets[who.get(s.to)!] = (nets[who.get(s.to)!] ?? 0) + owed;
+    nets[who.get(s.from)!] = (nets[who.get(s.from)!] ?? 0) - owed;
   }
   for (const [id, n] of Object.entries(nets)) if (!n) delete nets[id];
   const amount = Object.values(nets).reduce((a, n) => a + Math.max(0, n), 0);
-  return amount ? { from: old, who, steps, stay: due.filter((s) => !goes(s)), nets, amount } : null;
+  return amount ? { from: old, who, steps, stay: due.filter((s) => !goes(s)), nets, amount, late: steps.some((s) => s.late) } : null;
 }
 
 /** When the last thing was recorded in a ledger, and the first. */
@@ -126,7 +132,7 @@ export function carryChanges(c: Carry, into: Ledger, say: { at: number; note: st
     category: "other",
     carried: { from: c.from.id, name: c.from.name },
   };
-  return { expense: { do: "expense", expense }, ticks: own.map(({ s, id: tick }) => ({ do: "transfer", transfer: { id: tick, at, from: s.from, to: s.to, amount: s.amount, moved: { to: into.id, name: into.name, as: id } } })) };
+  return { expense: { do: "expense", expense }, ticks: own.map(({ s, id: tick }) => ({ do: "transfer", transfer: { id: tick, at, from: s.from, to: s.to, amount: s.amount, ...(s.late ? { late: s.late } : {}), moved: { to: into.id, name: into.name, as: id } } })) };
 }
 
 /** The old ledger's ticks that went into one entry of the new one, still ticked. */

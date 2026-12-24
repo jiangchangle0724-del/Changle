@@ -18,7 +18,7 @@
  */
 import type { Lang } from "../i18n";
 import { balances, fromMinor, paidBy, portionsOf, spent, type Ledger } from "./core";
-import { decimalsOf, localDay } from "./format";
+import { decimalsOf, localDay, money } from "./format";
 import { categoryOf } from "./kinds";
 import { CATEGORY_WORD, spentOn } from "./lines";
 import { inLedger } from "./summary";
@@ -80,7 +80,7 @@ export function csvOf(l: Ledger, lang: Lang): string {
     } else {
       add(e.from, e.amount);
       add(e.to, -e.amount);
-      row = [localDay(e.at), say(lang, e.moved ? "csvMoved" : "csvPayment"), text(say(lang, "pictureWho", { from: name(e.from), to: name(e.to) })), "", ...(shopped ? blanks(3) : []), text(name(e.from)), plain(e.amount), l.currency, ...(abroad ? ["", "", ""] : []), ...(extras ? ["", ""] : [])];
+      row = [localDay(e.at), say(lang, e.moved ? "csvMoved" : "csvPayment"), text(say(lang, "pictureWho", { from: name(e.from), to: name(e.to) }) + (e.late ? ` · ${say(lang, "lateExtra", { amount: money(e.late, l.currency, lang) })}` : "")), "", ...(shopped ? blanks(3) : []), text(name(e.from)), plain(e.amount), l.currency, ...(abroad ? ["", "", ""] : []), ...(extras ? ["", ""] : [])];
     }
     rows.push([...row, ...l.members.map((m) => plain(parts.get(m.id) ?? 0))]);
   }

@@ -28,7 +28,7 @@ import { Tabs } from "../ui/Tabs";
 import { useToast } from "../ui/Toast";
 import { AddExpense } from "./AddExpense";
 import { ClaimSheet } from "./Claim";
-import { balances, expensesOf, settlement, spent, transfersOf, type Entry, type Expense, type Ledger, type Transfer } from "./core";
+import { balances, daysLate, expensesOf, graceDay, settlement, spent, transfersOf, type Entry, type Expense, type Ledger, type Transfer } from "./core";
 import { remember } from "./fly";
 import { localDay, money, signedMoney } from "./format";
 import { Checklist, useFirstSteps } from "./FirstTime";
@@ -42,6 +42,8 @@ import { byDay, calledOf, dayLabel, lostLine, mine, nameFor, paysLine, spentOn, 
 import { nextPayer } from "./next";
 import { CarriedSheet, CarryNudge, CarrySheet, useCarries, useSendBack } from "./Carry";
 import { endsOf } from "./carrying";
+import { dayCounted, lateDays, rateDay, rateYear } from "./interest";
+import { useDay } from "./Late";
 import { PaidSheet, useTakeBack } from "./Paid";
 import { Bar, bringIntoSight, Face, useKeyboardUp, useRolling } from "./parts";
 import { PhotoPicker } from "./Photos";
@@ -476,7 +478,7 @@ export function LedgerPage({ id }: { id: string }) {
             (monthly.bill ? (
               <MonthlyNudge bill={monthly.bill} ledger={ledger} lang={lang} onAdd={(draft) => openEntry(null, undefined, undefined, draft)} onLeave={monthly.leave} />
             ) : (
-              <SettleNudge ledger={ledger} clear={plan.clear} lang={lang} onSee={() => { setLanded(NONE); setView("settle"); }} />
+              <SettleNudge ledger={ledger} me={me} clear={plan.clear} lang={lang} onSee={() => { setLanded(NONE); setView("settle"); }} />
             ))}
           {!locked && <SoloNudge ledger={ledger} me={me} lang={lang} />}
           <Seats ledger={ledger} me={me} lang={lang} landed={landed.at(-1)} onInvite={locked ? undefined : invite} onEdit={locked ? undefined : () => setPeople(true)} />
@@ -776,8 +778,12 @@ function MonthlyNudge({ bill, ledger, lang, onAdd, onLeave }: { bill: Bill; ledg
   );
 }
 
-/** Only the editable list shows this, never the view link that shares Standing. */
-function SettleNudge({ ledger, clear, lang, onSee }: { ledger: Ledger; clear: boolean; lang: Lang; onSee: () => void }) {
+/**
+ * Two days with nothing new: time to settle? With 过几天没转加利息 on (Late.tsx), it says from the first day by when there is no
+ * interest, and again once there is, to whoever still pays or is still paid. Only the editable list shows this, never the
+ * view link that shares Standing.
+ */
+function SettleNudge({ ledger, me, clear, lang, onSee }: { ledger: Ledger; me: string | undefined; clear: boolean; lang: Lang; onSee: () => void }) {
   const key = `changle.split.settle.${ledger.id}`;
   const [dismissed, setDismissed] = useState(() => {
     try {
@@ -786,17 +792,20 @@ function SettleNudge({ ledger, clear, lang, onSee }: { ledger: Ledger; clear: bo
       return null;
     }
   });
+  const now = useDay();
+  const last = graceDay(ledger);
+  const days = !clear && ledger.late && last !== null && (!me || balances(ledger)[me]) ? daysLate(ledger, now) : null;
   const nudge = settleTime(ledger, Date.now(), clear);
-  const wait = nudge?.wait;
+  const wait = days === null ? nudge?.wait : 0;
+  const mark = nudge && `${nudge.expenses}${days === null ? "" : days ? " late" : " soon"}`;
   const [, refresh] = useState(0);
   useEffect(() => {
     if (!wait) return;
     const timer = window.setTimeout(() => refresh((n) => n + 1), Math.min(wait, 2_147_483_647));
     return () => window.clearTimeout(timer);
   }, [wait]);
-  if (!nudge || wait || dismissed === String(nudge.expenses)) return null;
+  if (!mark || wait || dismissed === mark) return null;
   const dismiss = () => {
-    const mark = String(nudge.expenses);
     setDismissed(mark);
     try {
       localStorage.setItem(key, mark);
@@ -806,7 +815,14 @@ function SettleNudge({ ledger, clear, lang, onSee }: { ledger: Ledger; clear: bo
   };
   return (
     <div className="split-settle-nudge">
-      <p>{say(lang, "settleTime")}</p>
+      {days === null || last === null || !ledger.late ? (
+        <p>{say(lang, "settleTime")}</p>
+      ) : (
+        <p>
+          <strong>{days ? say(lang, "lateNow", { days: lateDays(days, lang) }) : say(lang, "lateUntil", { day: dayCounted(last, now, lang) })}</strong>
+          <small>{say(lang, days ? "lateEach" : "lateAfter", { rate: rateDay(ledger.late.rate), year: rateYear(ledger.late.rate) })}</small>
+        </p>
+      )}
       <Button size="sm" tone="quiet" onClick={onSee}>{say(lang, "settleSee")}</Button>
       <Button tone="icon" icon={X} label={say(lang, "close")} onClick={dismiss} />
     </div>
