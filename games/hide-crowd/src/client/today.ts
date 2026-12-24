@@ -82,4 +82,4 @@ export const weekOf = (today: number): number[] => Array.from({ length: 7 }, (_,
 
 /** the page's own address, and one with a friend's time to beat */
 export const TODAY = `${BASE}/today`;
-export const challengeLink = (challenge: Challenge): string => `${TODAY}?c=${challengeCode(challenge)}&from=friend`;
+export const challengeLink = (challenge: Challenge, from: "friend" | "poster" = "friend"): string => `${TODAY}?c=${challengeCode(challenge)}&from=${from}`;

@@ -633,7 +633,7 @@ function PhoneRoom(props: PageProps & { code: string; role: Role; session: Sessi
           </p>
         )}
         {solo?.tab === "levels" && <LevelMap records={solo.records} seat={seat} wardrobe={wardrobe} from={solo.played?.at || undefined} picked={solo.played?.id} onSeen={solo.seen} send={send} />}
-        {solo?.tab === "today" && <TodayPage days={solo.days} dare={solo.dare} onGo={solo.goAt} />}
+        {solo?.tab === "today" && <TodayPage days={solo.days} dare={solo.dare} seat={seat} onGo={solo.goAt} />}
         {solo?.tab === "free" && <PracticePick view={view} send={send} />}
         {!solo && <Lobby view={view} table={table} send={send} listen={session.listen} onHomeGuide={home.wanted ? home.show : undefined} />}
         {sheets}

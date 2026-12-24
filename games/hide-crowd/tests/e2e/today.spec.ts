@@ -106,8 +106,16 @@ test("a go at it is timed, its best is kept, and sent on it's a friend's to beat
   await shot(me, "phone-today-time");
   const bits = end.stars.reduce((sum, star, index) => sum | (star ? 1 << index : 0), 0);
   expect(await me.evaluate((day) => JSON.parse(localStorage.getItem("hc.today")!)[day], STATUES_DAY)).toEqual([Math.round(end.ms), bits, 1]);
-  // the friend: the same level, and the time to beat
+  // the friend: a picture with a code on it, or the link; either way the same level, and the time to beat
   await me.getByRole("button", { name: "发给朋友" }).click();
+  const picture = me.locator(".poster-picture");
+  await expect(picture).toBeVisible();
+  expect(await picture.evaluate((image) => `${(image as HTMLImageElement).naturalWidth}x${(image as HTMLImageElement).naturalHeight}`)).toBe("1080x1350");
+  await bigTargets(me);
+  await shot(me, "phone-today-send");
+  await expect(me.getByRole("link", { name: "保存图片" })).toHaveAttribute("download", /\.jpg$/);
+  await me.getByRole("button", { name: "发链接" }).click();
+  await expect.poll(() => me.evaluate(() => (window as unknown as { __sent: unknown[] }).__sent.length)).toBe(1);
   const [sent] = await me.evaluate(() => (window as unknown as { __sent: { text: string; url: string }[] }).__sent);
   expect(sent.text).toContain(`${seconds(end.ms)} 秒`);
   const mia = await phone(browser, "Mia", "en", { size: { width: 390, height: 844 } });
@@ -119,6 +127,7 @@ test("a go at it is timed, its best is kept, and sent on it's a friend's to beat
   await bigTargets(mia);
   await shot(mia, "phone-today-dare");
   // back to its page: there's the time
+  await me.getByRole("button", { name: "关闭" }).click();
   await me.getByRole("button", { name: "回去" }).click();
   await expect(me.locator(".today-best")).toContainText(`${seconds(end.ms)} 秒`);
   await expect(me.locator(".today-streak")).toHaveText(/连续.2.天/);
@@ -126,13 +135,17 @@ test("a go at it is timed, its best is kept, and sent on it's a friend's to beat
   noErrors(mia);
 });
 
-test("in WeChat, which has no share sheet, the link is copied and the page becomes it", async ({ browser, browserName }) => {
+test("in WeChat, which has no share sheet, the picture is pressed and held, the link is copied and the page becomes it", async ({ browser, browserName }) => {
   const me = await phone(browser, "Steve", "zh", { wechat: true, size: { width: 390, height: 844 } });
   await itIs(me, STATUES_DAY, { [STATUES_DAY]: [41_300, 3, 2] });
   if (browserName === "chromium") await me.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await me.goto("/hide/today?flat=1");
   await me.getByRole("button", { name: "发给朋友" }).click();
-  await expect(me.locator(".today-best")).toContainText("链接复制好了");
+  await expect(me.locator(".poster-picture")).toHaveAttribute("src", /^data:image\/jpeg/);
+  await expect(me.locator(".poster-side")).toContainText("长按图片");
+  await shot(me, "phone-today-wechat");
+  await me.getByRole("button", { name: "复制链接" }).click();
+  await expect(me.locator(".poster-side")).toContainText("链接复制好了");
   await expect(me).toHaveURL(/\/hide\/today\?c=[\w-]+&from=friend$/);
   expect(await me.title()).toContain("41.3 秒");
   if (browserName === "chromium") expect(await me.evaluate(() => navigator.clipboard.readText())).toContain(me.url());

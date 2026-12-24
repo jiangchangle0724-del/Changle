@@ -3082,10 +3082,23 @@ button.arena-option:active {
   max-width: 360px;
   text-align: center;
 }
+/* (two ways to send it: side by side under the picture, one over the other beside it) */
+.poster-ways {
+  display: flex;
+  gap: var(--space-2);
+}
+.poster-ways .btn {
+  flex: 1 1 0;
+  padding-inline: var(--space-3);
+}
 @media (orientation: landscape) and (max-height: 600px) {
   .poster {
     grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
+  }
+  .poster-ways {
+    flex-direction: column;
+    gap: var(--space-3);
   }
   .poster-frame {
     height: calc(calc(100 * var(--dvh)) - 132px);

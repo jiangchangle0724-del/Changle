@@ -8,7 +8,7 @@ import { CHAPTER, isLimit, levelAt, LEVELS, type LevelSpec } from "../../room/le
 import type { ClientMsg, LevelView, RoomView } from "../../room/protocol";
 import { art } from "../base";
 import { t, type Key } from "../i18n";
-import { allStars, goalCount, goalText, hatName, hintFor, isOpen, LET_BY, levelHead, levelName, rivalsOf, starCount, twistsOf, whereNow, type LevelRecord, type Records } from "../levels";
+import { allStars, goalCount, goalText, hatName, hintFor, isOpen, LET_BY, levelHead, levelName, rivalsOf, STAR, starCount, twistsOf, whereNow, type LevelRecord, type Records } from "../levels";
 import { usePlacesAhead } from "../placeFiles";
 import { reducedNow } from "../prefs";
 import { say, sfx } from "../sound";
@@ -26,7 +26,7 @@ import { isLong, Mine } from "./Result";
 export function Star(props: { on?: boolean; size?: number; class?: string }) {
   return (
     <svg class={`star${props.on ? " is-on" : ""}${props.class ? ` ${props.class}` : ""}`} width={props.size ?? 16} height={props.size ?? 16} viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M12 2.8l2.75 5.75 6.3.85-4.6 4.4 1.13 6.25L12 17l-5.58 3.05 1.13-6.25-4.6-4.4 6.3-.85z" />
+      <path d={STAR} />
     </svg>
   );
 }

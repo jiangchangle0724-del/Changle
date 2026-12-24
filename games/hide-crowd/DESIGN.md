@@ -948,10 +948,15 @@ it takes. `changle.ca/hide/today`, or the tab in the middle of playing by yourse
 * **While it's on** a stopwatch stands where the clock was, to the tenth, red over a level's last ten seconds.
 * **At the end** (`TodayResult`): the time, as large as it goes, then what it means: through for today, so much quicker,
   or so much off your best; and against whoever dared you. Got through, the friend comes first; lost, another go does.
-* **发给朋友**: the time travels in the link (`room/challenge.ts`: the day, the tenths, the stars, the name, and a check, so
-  a link cut short is none). A friend's page opens on that day's level with a ribbon: whose time it is to beat. Good for a
-  week. The Worker puts the same words where a chat looks for them (`server/today.ts`). WeChat's pages have no share sheet,
-  so there the link is copied, and the page's own address becomes it for the ··· menu.
+* **发给朋友** (`ui/TodaySheet.tsx`): a sheet with the time as a picture and as a link. Both hold the time itself
+  (`room/challenge.ts`: the day, the tenths, the stars, the name, and a check, so a link cut short is none), and open a
+  friend's page on that day's level with a ribbon: whose time it is to beat. Good for a week. The Worker puts the same
+  words where a chat looks for them (`server/today.ts`).
+* **The picture** (`dayPoster.ts`, on the board the match poster has too, `posterBoard.ts`): the day's place, its leaf,
+  the time as large as it goes, and the code. A challenge's link is long for a code: it's drawn larger, with fewer spare
+  squares, and still scans with the picture squeezed to a third (checked with a decoder at 100, 60, 45 and 35%).
+* **In WeChat**, whose pages have no share sheet and save no files, the picture is pressed and held and the link copied;
+  the page's own address becomes the link too, for the ··· menu.
 * **Kept on the phone** (`hc.today`, `client/today.ts`): each day's best, stars and goes, for ninety days.
 
 ## The announcer
@@ -1105,12 +1110,12 @@ anybody.
 | `src/client/styles.css` | The game's own colours (the gel, the arena and the crowd) at the top, then the frame: room light, top bar, buttons, panels, switches, sheets, the lobby, a round on a phone (upright and sideways), the result, the penalty stamp, the big screen, the flat arena. |
 | `src/client/fonts/` | The site's two fonts, subsets copied from `games/been-there` (SIL OFL 1.1, licences beside them). |
 | `src/client/dango.ts`, `ui/Dango.tsx`, `ui/marker.ts`, `ui/Heads.tsx`, `ui/Seats.tsx`, `ui/Hats.tsx` | The 团子: the drawing with its hats (for the page and for a canvas), over your body in the arena, along the top of a round, round the lobby's table; the hats won in 闯关, to put on. |
-| `src/client/ui/party.ts`, `ui/Result.tsx`, `src/client/poster.ts`, `ui/PosterSheet.tsx`, `ui/snapshot.ts`, `ui/InviteSheet.tsx`, `ui/Qr.tsx`, `src/client/track.ts` | The winner's ring and its light, the results, the match poster, asking someone in, the QR code, the counter. |
+| `src/client/ui/party.ts`, `ui/Result.tsx`, `src/client/poster.ts`, `src/client/posterBoard.ts`, `ui/PosterSheet.tsx`, `ui/snapshot.ts`, `ui/InviteSheet.tsx`, `ui/Qr.tsx`, `src/client/track.ts` | The winner's ring and its light, the results, the match poster, asking someone in, the QR code, the counter. |
 | `src/client/ui/Ready.tsx`, `ui/Order.tsx`, `ui/Coach.tsx`, `ui/Frames.tsx` | A round's opening count, the crowd's orders and how you did, a first round's tips, the rules in three little films. |
 | `src/client/ui/chrome.tsx`, `ui/Rules.tsx` | Top bar, bilingual title, icon buttons and line icons, the switch, the sheet; the rules. |
 | `src/engine/modes.ts`, `src/room/gauntlet.ts`, `src/room/computers.ts` | The other ways to play, 淘汰挑战赛, and the computers in empty places. |
 | `src/room/levels.ts`, `src/client/levels.ts`, `src/client/ui/Levels.tsx`, `src/client/now.ts` | 闯关: the levels and how a goal is judged; what a phone keeps of them, and the goals in words; the map, the sheet, the goals by the clock and the stars; the page's clock, which a round by yourself can hold. |
-| `src/room/daily.ts`, `src/room/challenge.ts`, `src/client/today.ts`, `src/client/ui/Today.tsx`, `src/server/today.ts` | 今日一关: which level a day has and its crowd; a time in a link; what a phone keeps; the page, the stopwatch and the results; what a chat shows with the link. |
+| `src/room/daily.ts`, `src/room/challenge.ts`, `src/client/today.ts`, `src/client/ui/Today.tsx`, `ui/TodaySheet.tsx`, `src/client/dayPoster.ts`, `src/server/today.ts` | 今日一关: which level a day has and its crowd; a time in a link; what a phone keeps; the page, the stopwatch and the results; sending it on, and its picture; what a chat shows with the link. |
 | `src/client/ui/ModeCard.tsx`, `ui/modes.tsx`, `ui/modeFx.ts`, `ui/ModeFlat.tsx` | Picking what to play, the opening card and the road; the calls, the lines and the sounds; what's on the floor, in 3D and flat. |
 | `src/client/ui/Lobby.tsx`, `Play.tsx`, `Controls.tsx`, `Result.tsx`, `Penalty.tsx`, `Menu.tsx` | The phone's screens. |
 | `src/client/ui/Tv.tsx` | The big screen. |

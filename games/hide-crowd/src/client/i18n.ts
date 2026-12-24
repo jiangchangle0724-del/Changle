@@ -630,6 +630,15 @@ const S = {
   todayCopied: ["链接复制好了，粘贴给朋友就行", "Link copied. Paste it to a friend"],
   todayWeChat: ["链接复制好了，粘贴给朋友；或点右上角 ··· 发送", "Link copied: paste it to a friend, or send this page from the ··· menu"],
   todayWatch: ["用时", "Time taken"],
+  // (its picture: dayPoster.ts, ui/TodaySheet.tsx)
+  dayPosterAlt: ["这一关的成绩图", "This level's time, as a picture"],
+  dayPosterWho: ["{name} 的成绩", "{name}'s time"],
+  dayPosterAsk: ["你能更快吗？", "Can you beat it?"],
+  dayPosterScan: ["扫码玩同一关", "Scan to play the same level"],
+  dayPosterHint: ["朋友打开就是这一关，比你的时间。图上的码也一样。", "It opens on this very level, with your time to beat. So does the code on the picture."],
+  dayPosterWeChat: ["长按图片，发给朋友或者存下来。码扫开就是这一关，比你的时间。", "Press and hold the picture to send it or save it. Its code opens this very level, with your time to beat."],
+  daySendLink: ["发链接", "Send the link"],
+  daySendPicture: ["发图片", "Send the picture"],
   // (闯关's hats: ui/Hats.tsx)
   hats: ["帽子", "Hats"],
   hatsWhy: ["通关一个场地送一顶。戴上它，朋友局里和大屏上都看得到", "Clear a whole place, get its hat. Everyone sees it on you, in rooms and on the big screen"],

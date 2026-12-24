@@ -1,23 +1,19 @@
 // 今日一关, on one phone (Steve, 2026-12-22: "关卡太少了"; room/daily.ts): a level a day, the same for everyone. Its page
-// (the place, what it asks, this week's days, how quick you've been), the time running while it's on, what a go came
-// to, and sending it on: a friend opens the link on the same level, with your time to beat (room/challenge.ts). What the
-// phone keeps: client/today.ts.
+// (the place, what it asks, this week's days, how quick you've been), the time running while it's on, and what a go came
+// to. Sending it on: TodaySheet.tsx. What the phone keeps: client/today.ts.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { seconds, type Challenge } from "../../room/challenge";
 import { dailyAt, dayOf, dayStart } from "../../room/daily";
 import { levelAt } from "../../room/levels";
 import type { ClientMsg, GameView, LevelView, RoomView } from "../../room/protocol";
 import { art } from "../base";
-import { copyText } from "../copy";
-import { inWeChat } from "../device";
 import { t } from "../i18n";
 import { dayDate, dayParts, hintFor, rivalsOf } from "../levels";
 import { wallNow } from "../now";
 import { usePlacesAhead } from "../placeFiles";
-import { reducedNow, savedName } from "../prefs";
+import { reducedNow } from "../prefs";
 import { say } from "../sound";
-import { challengeLink, recordOf, streakOf, weekOf, type DayRecord, type Days } from "../today";
-import { trackToday } from "../track";
+import { recordOf, streakOf, weekOf, type DayRecord, type Days } from "../today";
 import { preloadArena } from "./Arena";
 import { clauses, Icon } from "./chrome";
 import { Dango } from "./Dango";
@@ -26,6 +22,7 @@ import { ModeFilm } from "./ModeCard";
 import { PLAY_ICON, PLAY_NAME } from "./modes";
 import { clockText } from "./Play";
 import { Mine } from "./Result";
+import { TodaySheet } from "./TodaySheet";
 
 /** 今日一关, or the one of another day */
 const dayName = (day: number, today: number): string => (day === today ? t("today") : t("dayLevel", { date: dayDate(day) }));
@@ -43,42 +40,6 @@ function useDay(): { today: number; left: string } {
   const minutes = Math.max(1, Math.ceil((dayStart(today + 1) - now) / 60_000));
   const [h, m] = [Math.floor(minutes / 60), minutes % 60];
   return { today, left: t(!h ? "todayNewSoon" : m ? "todayNew" : "todayNewHours", { h, m }) };
-}
-
-/** how long a word about the link stays */
-const SAID_MS = 6_000;
-
-/** Sends a day's level on: the phone's own share sheet, or its link copied (in WeChat the page becomes it too, for its ··· menu). */
-function useSend(day: number, record: DayRecord): { send: () => void; said: string | null } {
-  const [said, setSaid] = useState<string | null>(null);
-  const timer = useRef(0);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
-  const send = async () => {
-    const link = challengeLink({ day, ms: record.ms, stars: record.stars, name: savedName() });
-    const url = `${location.origin}${link}`;
-    // (plain spaces: it's going into someone else's app)
-    const text = t("todayText", { date: dayDate(day), stars: "⭐".repeat(bits(record.stars).filter(Boolean).length), s: seconds(record.ms) }).replace(/\u00a0/g, " ");
-    const weChat = inWeChat();
-    if (!weChat && typeof navigator.share === "function") {
-      try {
-        await navigator.share({ text, url });
-        trackToday("share");
-      } catch {
-        // (closed the share sheet)
-      }
-      return;
-    }
-    if (weChat) {
-      history.replaceState(history.state, "", link);
-      document.title = text;
-    }
-    await copyText(`${text} ${url}`);
-    trackToday("share");
-    setSaid(t(weChat ? "todayWeChat" : "todayCopied"));
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setSaid(null), SAID_MS);
-  };
-  return { send: () => void send(), said };
 }
 
 /** Seven days, each a disc: got through (lit; all three stars, with a ring), tried, not yet, or still to come. One that's been can be played, too. */
@@ -121,7 +82,7 @@ function Dare(props: { dare: Challenge; ms: number }) {
   );
 }
 
-export function TodayPage(props: { days: Days; dare: Challenge | null; onGo: (day: number) => void }) {
+export function TodayPage(props: { days: Days; dare: Challenge | null; seat: number; onGo: (day: number) => void }) {
   const { days, dare, onGo } = props;
   const { today, left } = useDay();
   // (a friend's from yesterday opens on yesterday's: it's that one they dared you to)
@@ -130,7 +91,7 @@ export function TodayPage(props: { days: Days; dare: Challenge | null; onGo: (da
   const spec = dailyAt(day);
   const how = howOf(spec);
   const record = recordOf(days, day);
-  const { send, said } = useSend(day, record);
+  const [sending, setSending] = useState(false);
   const running = streakOf(days, today);
   const parts = dayParts(day);
   // (what a chat shows when the browser's own menu sends the page)
@@ -195,15 +156,11 @@ export function TodayPage(props: { days: Days; dare: Challenge | null; onGo: (da
       </div>
       <Week days={days} today={today} day={day} onDay={(one) => setAsked(one === today ? null : one)} />
       <footer class="today-go">
-        {(said || record.ms > 0) && (
-          <p class="today-best" role="status">
-            {said ?? (
-              <>
-                <span>{t(day === today ? "todayBest" : "dayBest")}</span>
-                <b class="tabular">{t("todayTime", { s: seconds(record.ms) })}</b>
-                <small>{t("todayGoes", { n: record.goes })}</small>
-              </>
-            )}
+        {record.ms > 0 && (
+          <p class="today-best">
+            <span>{t(day === today ? "todayBest" : "dayBest")}</span>
+            <b class="tabular">{t("todayTime", { s: seconds(record.ms) })}</b>
+            <small>{t("todayGoes", { n: record.goes })}</small>
           </p>
         )}
         <div class="today-buttons">
@@ -211,13 +168,14 @@ export function TodayPage(props: { days: Days; dare: Challenge | null; onGo: (da
             {t(record.ms ? "todayFaster" : record.goes ? "levelRetry" : "levelStart")}
           </button>
           {record.ms > 0 && (
-            <button type="button" class="btn btn-quiet btn-lg" onClick={send}>
+            <button type="button" class="btn btn-quiet btn-lg" onClick={() => setSending(true)}>
               <Icon name="share" size={20} />
               {t("todaySend")}
             </button>
           )}
         </div>
       </footer>
+      <TodaySheet open={sending} onClose={() => setSending(false)} day={day} record={record} seat={props.seat} />
     </div>
   );
 }
@@ -260,7 +218,7 @@ export function TodayResult(props: { view: RoomView; level: LevelView; day: numb
   const end = level.end!;
   const today = dayOf(Date.now());
   const record = recordOf(days, day);
-  const { send, said } = useSend(day, record);
+  const [sending, setSending] = useState(false);
   const [now, setNow] = useState(() => reducedNow());
   const stamped = useStamps(end.stars, now);
   // (tenths to go under the best there was: more than none, it's the best now)
@@ -316,16 +274,10 @@ export function TodayResult(props: { view: RoomView; level: LevelView; day: numb
       <section class={`result is-stars${end.passed ? " is-passed" : ""}`} aria-labelledby="result-title">
         <StarList level={level} spec={spec} had={before.stars} stamped={stamped} />
         {!end.passed && <p class="level-hint">{t(hintFor(spec, level))}</p>}
-        {said ? (
-          <p class="level-hint" role="status">
-            {said}
-          </p>
-        ) : (
-          dare && dare.day === day && end.passed && <Dare dare={dare} ms={end.ms} />
-        )}
+        {dare && dare.day === day && end.passed && <Dare dare={dare} ms={end.ms} />}
         <div class="result-actions">
           {end.passed && (
-            <button type="button" class="btn btn-primary btn-lg" onClick={send}>
+            <button type="button" class="btn btn-primary btn-lg" onClick={() => setSending(true)}>
               <Icon name="share" size={20} />
               {t("todaySend")}
             </button>
@@ -337,6 +289,7 @@ export function TodayResult(props: { view: RoomView; level: LevelView; day: numb
           </button>
         </div>
       </section>
+      <TodaySheet open={sending} onClose={() => setSending(false)} day={day} record={record} seat={view.players.find((player) => player.you)?.seat ?? 0} />
     </div>
   );
 }
