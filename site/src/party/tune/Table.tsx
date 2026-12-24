@@ -303,6 +303,8 @@ export function Table({ rec, tracks, rounds, dealt, theme, way, people, scores, 
   /**
    * An iPhone ticks in the hand as the finger lifts, if the pad is there still (lib/tick.tsx). So there the pads
    * stay a moment longer, unseen, over the titles coming in: nobody's hand counts that soon anyway (HANDS_OFF).
+   * And nothing new may be pressed until then: when something to press turns up between a finger's coming down and its
+   * lifting, Safari takes the tap for a look around (as a mouse passing over a menu), and sends no click: no tick.
    */
   const [lifting, setLifting] = useState(false);
   useEffect(() => {
@@ -715,7 +717,7 @@ export function Table({ rec, tracks, rounds, dealt, theme, way, people, scores, 
       </div>
       <div className={`tb-below ${titles ? "has-titles" : ""}`}>
         {titles && (
-          <Four key={`${round}`} choices={choices} tried={tried} right={step === "right" || step === "reveal" ? (track?.id ?? null) : null} disabled={!(solo ? step === "play" : step === "answer")} blank={solo && step === "cue"} onPick={pick} />
+          <Four key={`${round}`} choices={choices} tried={tried} right={step === "right" || step === "reveal" ? (track?.id ?? null) : null} disabled={!(solo ? step === "play" : step === "answer") || lifting} blank={solo && step === "cue"} onPick={pick} />
         )}
         {(!titles || lifting) && <Buzzers key="pads" pads={pads} live={step === "play" || asks} onBuzz={asks ? guess : buzz} beat={beat} label={asks ? (zh ? "是谁放的：点一个人" : "Whose was it? Tap one") : undefined} />}
       </div>
@@ -772,7 +774,7 @@ export function Table({ rec, tracks, rounds, dealt, theme, way, people, scores, 
         </TuneAction>
       ) : step === "answer" || step === "wrong" || step === "right" ? (
         <TuneAction>
-          <button type="button" className="btn btn-ghost btn-lg btn-block" disabled={step !== "answer"} onClick={() => miss(null)}>
+          <button type="button" className="btn btn-ghost btn-lg btn-block" disabled={step !== "answer" || lifting} onClick={() => miss(null)}>
             {zh ? "想不起来" : "It's gone"}
           </button>
         </TuneAction>

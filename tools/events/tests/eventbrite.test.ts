@@ -97,6 +97,7 @@ describe("Eventbrite: an organizer's events", () => {
       "Saturday Party Pass @ cabana nightclub-No Line, No Cover + 3 Drinks!",
       "SIN CITY FETISH NIGHT",
       "Nightshift: Queer + Kinky Club Night",
+      "RENT CHEQUE - AMATEUR STRIP NIGHT",
       "Kinky Boots",
     ];
     expect(eventbriteOpen(parseEventbrite({ events: names.map(named) }, "eventbrite")).map((e) => e.title)).toEqual([

@@ -48,7 +48,8 @@ export function needsVouch(typed: Facts, saved?: ShopCard) {
 type Props = { typed: Facts; onChange: (more: Partial<Facts>) => void };
 
 export function PublicTag() {
-  return <span class="apply-tag">{t("applyVisible")}</span>;
+  // (a space before it, not a margin: where it goes to a line of its own, it starts where the words do)
+  return <>{" "}<span class="apply-tag">{t("applyVisible")}</span></>;
 }
 
 export function PayFields({ typed, onChange, applying }: Props & { applying?: boolean }) {

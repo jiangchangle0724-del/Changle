@@ -18,7 +18,7 @@ assert.deepEqual(ids.sort(), Object.keys(titles).sort());
 
 const available = GAMES.filter((g) => g.ready && !g.hidden);
 const gameIds = (games: readonly GameMeta[]) => games.map((g) => g.id);
-const icebreakers: GameId[] = ["superlatives", "undercover", "postit", "punchline", "straightface", "draw", "tune"];
+const icebreakers: GameId[] = ["superlatives", "undercover", "postit", "punchline", "straightface", "orderup", "draw", "tune"];
 for (const { id, title, intro, seo, pick } of COLLECTIONS) {
   assert.match(id, /^[a-z0-9]+(-[a-z0-9]+)*$/);
   const path = `/games/${id}`;

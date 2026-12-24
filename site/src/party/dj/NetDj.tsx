@@ -52,6 +52,7 @@ export function NetDj({ v, onLeave }: { v: DjView; onLeave: () => void }) {
       <p>点歌：一点就放，也能搜、能说、能贴链接和整个歌单。点上以后可以选「我来唱」（电视出歌词）或者「点给谁」。</p>
       <p>歌单：后面排着谁的歌。自己的歌往左滑就拿掉。</p>
       <p>气氛：表情往上一甩就飞到电视上，大家一起甩满，全场沸腾。还能发弹幕、照片和音效。</p>
+      <p>禁词接歌：在「气氛」里开。分两队轮流唱，每句都要带上主题字；每队有个词不能唱，只有对面知道。唱到了、接不上，整队受罚。玩的时候歌先停着，玩完接着放。</p>
       <p>最下面的播放键谁都能按。主人在歌单里有「派对设置」，散场时出今晚的海报。</p>
     </>
   ) : (
@@ -60,6 +61,7 @@ export function NetDj({ v, onLeave }: { v: DjView; onLeave: () => void }) {
       <p>Songs: one tap and it's on its way. Search, say it, or paste a link or a whole playlist. Then sing it yourself (lyrics on the TV) or dedicate it.</p>
       <p>Playlist: whose songs come next. Swipe yours left to take it off.</p>
       <p>Vibe: flick a face up and it flies onto the TV; throw together until the room's on fire. Lines, photos and sounds too.</p>
+      <p>Don't Sing It, in Vibe: two teams take turns singing a line with the round's word in it. Each team has a word it mustn't sing, and only the other team knows it. Sing it, or run out of songs, and the whole team pays. The music waits, then carries on.</p>
       <p>Anyone can use the player at the bottom. The host has Settings in the playlist, and ends the night with a poster.</p>
     </>
   );

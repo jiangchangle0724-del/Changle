@@ -143,8 +143,19 @@ https://changle.ca/tuan/t/example
 🍖蜜汁叉烧 $22/磅
 🍚腊味饭（售罄）$16
 奶茶 中杯$5 大杯$6.5 加珍珠+$1`);
-    expect(read.goods.map(said)).toEqual(["北京烤鸭 | $58 /each {10} «配饼+酱⏎皮脆肉嫩»", "蜜汁叉烧 | $22 /lb", "腊味饭 | $16 {out}", "奶茶 <中杯> | $5", "奶茶 <大杯> | $6.5 «加珍珠 $1»"]);
+    expect(read.goods.map(said)).toEqual(["北京烤鸭 | $58 /each {10} «配饼+酱⏎皮脆肉嫩»", "蜜汁叉烧 | $22 /lb", "腊味饭 | $16 {out}", "奶茶 <中杯> | $5", "奶茶 <大杯> | $6.5 «加珍珠 +$1»"]);
     expect(read.left).toEqual(["🐟清蒸石斑 时价"]);
+  });
+
+  it("how many, however it's written, is never the price", () => {
+    for (const [line, ...as] of [
+      ["1. Pork buns x6 $12", "Pork buns | $12 · 6 pcs"], ["6x Samosas $9", "Samosas | $9 · 6 pcs"], ["Spring rolls (10) $14", "Spring rolls | $14 · 10 pcs"], ["Tart shells 12ct $6", "Tart shells | $6 · 12 ct"],
+      ["Pork buns $12 x6", "Pork buns | $12 · 6 pcs"], ["鲜肉包 x6个 $12", "鲜肉包 | $12 · 6 个"], ["鲜肉包*6 12刀", "鲜肉包 | $12 · 6 个"], ["水饺 50 $22", "水饺 50 | $22"], ["Size 8 slippers $120", "Size 8 slippers | $120"], ["水饺 22$ 50个", "水饺 | $22 · 50 个"],
+      ["可乐 330ml*6 $8", "可乐 | $8 · 330 ml × 6"], ["Beer 6x330ml $18", "Beer | $18 · 6 × 330 ml"], ["饺子（50个）x2 $40", "饺子 | $40 · 50 个 × 2"], ["五花肉 $6/斤", "五花肉 | $6 · 1 斤"], ["Box 4x6 $9", "Box 4x6 | $9"],
+      // sizes by a letter are no litres; what's more of the same is said of it
+      ["Latte S $4 / L $5", "Latte <S> | $4", "Latte <L> | $5"], ["蛋糕 S$30 M$40 L$50", "蛋糕 <S> | $30", "蛋糕 <M> | $40", "蛋糕 <L> | $50"], ["Brownies S (4) $12 / L (9) $24", "Brownies <S> | $12 · 4 pcs", "Brownies <L> | $24 · 9 pcs"],
+      ["Pork buns x6 $12, x12 $22", "Pork buns <6 pcs> | $12 · 6 pcs", "Pork buns <12 pcs> | $22"], ["Matcha latte $6.5 / Oat +$1", "Matcha latte | $6.5 «Oat +$1»"],
+    ]) expect([line, ...goods(line).map((one) => one.replace(" /portion", ""))]).toEqual([line, ...as]);
   });
 
   it("in English, and in traditional characters", () => {

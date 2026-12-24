@@ -12,7 +12,7 @@ import { ApiFail, checkPermit, getMissingMedium, getOwnerTasks, getPermitChecks,
 import { startOnce } from "./Editor";
 import { SHOP_KINDS } from "../../engine/types";
 import { t } from "../i18n";
-import { CopyButton, IconNext, kindWord, permitLabels } from "./common";
+import { CopyButton, IconNext, kindWord, permitLabels, svg } from "./common";
 
 /** A made-up group buy to try the pages with: a few counted things and one by weight. */
 const SAMPLE = {
@@ -128,21 +128,17 @@ export function FirstThings({ home, loading, focusNext }: { home: MyHome; loadin
         </div>
       ) : !tasks ? <p class="hint">{t("loading")}</p> : (
         <>
-          {tasks.oldest.length === 0 ? (
-            <>
-              <strong>{t("tasksClear")}</strong>
-              <div class="merchant-pair">
-                <a class="btn btn-primary" href={`${BASE}/my/owner/growth`}>{t("tasksGrowth")}</a>
-                <a class="btn btn-quiet" href={`${BASE}/my/owner/weekly`}>{t("tasksWeekly")}</a>
-              </div>
-            </>
-          ) : taskLink(tasks.oldest[0], 0)}
+          {tasks.oldest.length === 0 ? <strong>{t("tasksClear")}</strong> : taskLink(tasks.oldest[0], 0)}
           <div class="row">
             {kinds.map((kind) => <span key={kind} class={tasks.counts[kind] ? "chip" : "hint"}>{t(labels[kind])} {tasks.counts[kind]}</span>)}
           </div>
           {tasks.oldest.length > 1 && <div>{tasks.oldest.slice(1).map((task, at) => taskLink(task, at + 1))}</div>}
         </>
       )}
+      <div class="merchant-pair">
+        <a class={tasks?.oldest.length ? "btn btn-quiet" : "btn btn-primary"} href={`${BASE}/my/owner/growth`}>{t("tasksGrowth")}</a>
+        <a class="btn btn-quiet" href={`${BASE}/my/owner/weekly`}>{t("tasksWeekly")}</a>
+      </div>
     </section>
   );
 }
@@ -257,7 +253,8 @@ function MediumFill() {
     }
     if (!gone.current) setRun(null);
   }
-  if (left === null) return null;
+  // (all there: nothing to say)
+  if (left === null || (!left && !run && !missed)) return null;
   return (
     <div class="medium-fill">
       <span>{left ? t("ownerMedium", { n: left }) : t("ownerMediumDone")}</span>
@@ -394,134 +391,144 @@ export function OwnerPanel({ home, onChange }: { home: MyHome; onChange: () => v
 
   return (
     <section class="panel">
-      <h2 class="panel-title">{t("ownerTitle")}</h2>
-      <a class="btn btn-quiet" href={`${BASE}/my/owner/growth`}>{t("growthLink")}</a>
-      <a class="btn btn-quiet" href={`${BASE}/my/owner/weekly`}>{t("weeklyLink")}</a>
+      <h2 class="panel-title">{t("ownerRest")}</h2>
       <MediumFill />
       <PermitChecks />
 
-      <div class="stack">
-        <label class="btn btn-quiet file-pick">
-          {t("ownerFile")}
-          {/* any file may be picked: a phone can grey a .json out when the field asks for a kind */}
-          <input type="file" name="file" onChange={fromFile} />
-        </label>
-        {fileSaid?.said.map((said) => <SaidLine key={said.text} said={said} />)}
-        {fileSaid?.both && (
-          <button type="button" class="btn btn-primary" disabled={busy || !canSave || !doc.trim()} onClick={() => void both()}>
-            {t(editing ? "ownerEditBoth" : retry ? "ownerRetry" : "ownerBoth")}
-          </button>
-        )}
-      </div>
-
-      <form
-        class="stack"
-        onSubmit={async (event) => {
-          event.preventDefault();
-          setShopSaid(await keepShop());
-        }}
-      >
-        <h3 class="field-label">{t("ownerShopTitle")}</h3>
-        <p class="hint">{t("ownerNote")}</p>
-        <label class="choice">
-          <input type="checkbox" name="editShop" checked={editing} onChange={event => {
-            setEditing(event.currentTarget.checked);
-            setFields(new Set());
-            setShopSaid(null);
-          }} />
-          {t("ownerEdit")}
-        </label>
-        {editing && <fieldset class="stack">
-          <legend>{t("ownerFields")}</legend>
-          {(Object.keys(labels) as (keyof typeof labels)[]).map(key => (
-            <label class="choice" key={key}>
-              <input type="checkbox" name={`change-${key}`} checked={fields.has(key)} onChange={event => {
-                const next = new Set(fields);
-                if (event.currentTarget.checked) next.add(key);
-                else next.delete(key);
-                setFields(next);
-              }} />
-              {labels[key]}
+      {/* (what the site began with: 帮人开一家店 above does it for most) */}
+      <details class="fold">
+        <summary>
+          <span>
+            <strong>{t("ownerByHand")}</strong>
+            <span class="hint">{t("ownerByHandLine")}</span>
+          </span>
+          {svg(20, <path d="M6.5 9.5L12 15l5.5-5.5" />)}
+        </summary>
+        <div class="stack">
+          <div class="stack">
+            <label class="btn btn-quiet file-pick">
+              {t("ownerFile")}
+              {/* any file may be picked: a phone can grey a .json out when the field asks for a kind */}
+              <input type="file" name="file" onChange={fromFile} />
             </label>
-          ))}
-        </fieldset>}
-        <label class="field">
-          <span class="field-label">{t("ownerSlug")}</span>
-          <input type="text" name="slug" aria-invalid={tooLong} autocomplete="off" autocapitalize="off" spellcheck={false} value={shop.slug} onInput={(event) => { setFields(new Set()); setShop({ ...shop, slug: event.currentTarget.value }); }} />
-          {tooLong && <span class="problem" role="alert">{t("ownerSlugLong")}</span>}
-        </label>
-        <label class="field">
-          <span class="field-label">{t("ownerName")}</span>
-          <input type="text" name="shopname" maxLength={40} autocomplete="off" disabled={editing && !fields.has("name")} value={shop.name} onInput={(event) => setShop({ ...shop, name: event.currentTarget.value })} />
-        </label>
-        <label class="field">
-          <span class="field-label">{t("ownerKind")}</span>
-          <select name="kind" disabled={editing && !fields.has("kind")} value={shop.kind} onChange={(event) => setShop({ ...shop, kind: event.currentTarget.value })}>
-            {SHOP_KINDS.map((each) => (
-              <option key={each} value={each}>
-                {kindWord(each)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label class="field">
-          <span class="field-label">{t("ownerAbout")}</span>
-          <textarea name="about" rows={2} maxLength={600} disabled={editing && !fields.has("about")} value={shop.about} onInput={(event) => setShop({ ...shop, about: event.currentTarget.value })} />
-        </label>
-        <label class="field">
-          <span class="field-label">{t("ownerContact")}</span>
-          <textarea name="contact" rows={2} maxLength={300} disabled={editing && !fields.has("contact")} value={shop.contact} onInput={(event) => setShop({ ...shop, contact: event.currentTarget.value })} />
-        </label>
-        <label class="field">
-          <span class="field-label">{t("ownerPay")}</span>
-          <textarea name="pay" rows={2} maxLength={600} disabled={editing && !fields.has("pay")} value={shop.pay} onInput={(event) => setShop({ ...shop, pay: event.currentTarget.value })} />
-        </label>
-        <label class="field">
-          <span class="field-label">{t("ownerMembers")}</span>
-          <textarea name="members" rows={2} maxLength={800} autocapitalize="off" spellcheck={false} disabled={editing && !fields.has("members")} value={shop.members} onInput={(event) => setShop({ ...shop, members: event.currentTarget.value })} />
-        </label>
-        {shopSaid && <SaidLine said={shopSaid} />}
-        <button type="submit" class="btn btn-quiet" disabled={busy || !canSave}>
-          {t("ownerSave")}
-        </button>
-      </form>
+            {fileSaid?.said.map((said) => <SaidLine key={said.text} said={said} />)}
+            {fileSaid?.both && (
+              <button type="button" class="btn btn-primary" disabled={busy || !canSave || !doc.trim()} onClick={() => void both()}>
+                {t(editing ? "ownerEditBoth" : retry ? "ownerRetry" : "ownerBoth")}
+              </button>
+            )}
+          </div>
 
-      <form
-        class="stack"
-        onSubmit={async (event) => {
-          event.preventDefault();
-          setOfferSaid(await start(slug));
-        }}
-      >
-        <h3 class="field-label">{t("ownerOfferTitle")}</h3>
-        <label class="field">
-          <span class="field-label">{t("ownerShop")}</span>
-          <select name="shop" value={slug} onChange={(event) => setSlug(event.currentTarget.value)}>
-            {home.shops.map((s) => (
-              <option key={s.slug} value={s.slug}>
-                {s.name} ({s.slug})
-              </option>
-            ))}
-          </select>
-        </label>
-        <label class="field">
-          <span class="field-label">{t("ownerCloses")}</span>
-          <input type="datetime-local" name="closes" value={closes} onInput={(event) => setCloses(event.currentTarget.value)} />
-        </label>
-        <label class="field">
-          <span class="field-label">{t("ownerDoc")}</span>
-          <textarea name="doc" rows={6} maxLength={200000} autocapitalize="off" spellcheck={false} value={doc} onInput={(event) => setDoc(event.currentTarget.value)} />
-        </label>
-        {offerSaid && <SaidLine said={offerSaid} />}
-        <div class="row">
-          <button type="button" class="btn btn-quiet" onClick={() => setDoc(JSON.stringify(SAMPLE, null, 1))}>
-            {t("ownerSample")}
-          </button>
-          <button type="submit" class="btn btn-primary grow" disabled={busy || !slug || !doc.trim()}>
-            {t("ownerStart")}
-          </button>
+          <form
+            class="stack"
+            onSubmit={async (event) => {
+              event.preventDefault();
+              setShopSaid(await keepShop());
+            }}
+          >
+            <h3 class="field-label">{t("ownerShopTitle")}</h3>
+            <p class="hint">{t("ownerNote")}</p>
+            <label class="choice">
+              <input type="checkbox" name="editShop" checked={editing} onChange={event => {
+                setEditing(event.currentTarget.checked);
+                setFields(new Set());
+                setShopSaid(null);
+              }} />
+              {t("ownerEdit")}
+            </label>
+            {editing && <fieldset class="stack">
+              <legend>{t("ownerFields")}</legend>
+              {(Object.keys(labels) as (keyof typeof labels)[]).map(key => (
+                <label class="choice" key={key}>
+                  <input type="checkbox" name={`change-${key}`} checked={fields.has(key)} onChange={event => {
+                    const next = new Set(fields);
+                    if (event.currentTarget.checked) next.add(key);
+                    else next.delete(key);
+                    setFields(next);
+                  }} />
+                  {labels[key]}
+                </label>
+              ))}
+            </fieldset>}
+            <label class="field">
+              <span class="field-label">{t("ownerSlug")}</span>
+              <input type="text" name="slug" aria-invalid={tooLong} autocomplete="off" autocapitalize="off" spellcheck={false} value={shop.slug} onInput={(event) => { setFields(new Set()); setShop({ ...shop, slug: event.currentTarget.value }); }} />
+              {tooLong && <span class="problem" role="alert">{t("ownerSlugLong")}</span>}
+            </label>
+            <label class="field">
+              <span class="field-label">{t("ownerName")}</span>
+              <input type="text" name="shopname" maxLength={40} autocomplete="off" disabled={editing && !fields.has("name")} value={shop.name} onInput={(event) => setShop({ ...shop, name: event.currentTarget.value })} />
+            </label>
+            <label class="field">
+              <span class="field-label">{t("ownerKind")}</span>
+              <select name="kind" disabled={editing && !fields.has("kind")} value={shop.kind} onChange={(event) => setShop({ ...shop, kind: event.currentTarget.value })}>
+                {SHOP_KINDS.map((each) => (
+                  <option key={each} value={each}>
+                    {kindWord(each)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label class="field">
+              <span class="field-label">{t("ownerAbout")}</span>
+              <textarea name="about" rows={2} maxLength={600} disabled={editing && !fields.has("about")} value={shop.about} onInput={(event) => setShop({ ...shop, about: event.currentTarget.value })} />
+            </label>
+            <label class="field">
+              <span class="field-label">{t("ownerContact")}</span>
+              <textarea name="contact" rows={2} maxLength={300} disabled={editing && !fields.has("contact")} value={shop.contact} onInput={(event) => setShop({ ...shop, contact: event.currentTarget.value })} />
+            </label>
+            <label class="field">
+              <span class="field-label">{t("ownerPay")}</span>
+              <textarea name="pay" rows={2} maxLength={600} disabled={editing && !fields.has("pay")} value={shop.pay} onInput={(event) => setShop({ ...shop, pay: event.currentTarget.value })} />
+            </label>
+            <label class="field">
+              <span class="field-label">{t("ownerMembers")}</span>
+              <textarea name="members" rows={2} maxLength={800} autocapitalize="off" spellcheck={false} disabled={editing && !fields.has("members")} value={shop.members} onInput={(event) => setShop({ ...shop, members: event.currentTarget.value })} />
+            </label>
+            {shopSaid && <SaidLine said={shopSaid} />}
+            <button type="submit" class="btn btn-quiet" disabled={busy || !canSave}>
+              {t("ownerSave")}
+            </button>
+          </form>
+
+          <form
+            class="stack"
+            onSubmit={async (event) => {
+              event.preventDefault();
+              setOfferSaid(await start(slug));
+            }}
+          >
+            <h3 class="field-label">{t("ownerOfferTitle")}</h3>
+            <label class="field">
+              <span class="field-label">{t("ownerShop")}</span>
+              <select name="shop" value={slug} onChange={(event) => setSlug(event.currentTarget.value)}>
+                {home.shops.map((s) => (
+                  <option key={s.slug} value={s.slug}>
+                    {s.name} ({s.slug})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label class="field">
+              <span class="field-label">{t("ownerCloses")}</span>
+              <input type="datetime-local" name="closes" value={closes} onInput={(event) => setCloses(event.currentTarget.value)} />
+            </label>
+            <label class="field">
+              <span class="field-label">{t("ownerDoc")}</span>
+              <textarea name="doc" rows={6} maxLength={200000} autocapitalize="off" spellcheck={false} value={doc} onInput={(event) => setDoc(event.currentTarget.value)} />
+            </label>
+            {offerSaid && <SaidLine said={offerSaid} />}
+            <div class="row">
+              <button type="button" class="btn btn-quiet" onClick={() => setDoc(JSON.stringify(SAMPLE, null, 1))}>
+                {t("ownerSample")}
+              </button>
+              <button type="submit" class="btn btn-primary grow" disabled={busy || !slug || !doc.trim()}>
+                {t("ownerStart")}
+              </button>
+            </div>
+          </form>
         </div>
-      </form>
+      </details>
     </section>
   );
 }

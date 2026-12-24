@@ -39,9 +39,11 @@ import { SfxPlayer } from "./sfx/player";
 import "../../styles/dj.css";
 import "../../styles/dj-remote.css";
 import "../../styles/dj-tv.css";
+import "../../styles/dj-relay.css";
 import { useDjNames } from "./names";
 import { useTint } from "./tint";
 import { PlanCard } from "./tv/PlanCard";
+import { RelayScene } from "./tv/Relay";
 import { Ambient, FileScreen, headOf, IdleScene, Line, NowStrip, OverVideo, tintStyle } from "./tv/Stage";
 import { TossLayer } from "./tv/Toss";
 import { useMidnight } from "./midnight/clock";
@@ -266,7 +268,9 @@ export default function TvDj({ v }: { v: DjView }) {
   const song = booth.status === "on" && v.deck?.song ? v.deck.song : null;
   // (its video over the whole TV: the floor out of sight, the dancer over it)
   const film = !!v.deck?.song?.video;
-  const covered = !!v.full && (!!v.deck?.song?.yt || film);
+  // (禁词接歌, Dec 24: the stage is the two teams' while they sing, the song held behind it, the floor resting)
+  const relay = booth.status === "on" && v.phase !== "end" ? (v.relay ?? null) : null;
+  const covered = !relay && !!v.full && (!!v.deck?.song?.yt || film);
   const yt = song?.yt ?? null;
   const [tempo, setTempo] = useState<{ yt: string; bpm: number | null } | null>(null);
   useEffect(() => {
@@ -413,7 +417,7 @@ export default function TvDj({ v }: { v: DjView }) {
   }, [lost, g]);
   // a song on, or coming on: the screen's scene; none, the record's
   const fileOn = !!(v.deck?.song?.local || (v.deck?.up?.local && !v.deck.song));
-  const scene = live && v.phase !== "end" && (tubeUp || fileOn) ? "song" : "idle";
+  const scene = relay ? "relay" : live && v.phase !== "end" && (tubeUp || fileOn) ? "song" : "idle";
   const roomy = scene === "idle" && v.phase !== "end";
   const tools = useTools();
   // (a video whose own sound this browser wouldn't play: PhoneVideo.tsx)
@@ -461,6 +465,7 @@ export default function TvDj({ v }: { v: DjView }) {
         />
       )}
       {/* (its record over YouTube's player getting the next one ready, unless that wants a tap) */}
+      {relay && <RelayScene r={relay} zh={zh} nameOf={nameOf} speaker={speaker} sfx={sfx} voice={v.voice !== false} />}
       {scene === "song" && !film && (v.deck?.song?.local ? !v.deck.tap : fileOn && !tubeUp) && <FileScreen v={v} zh={zh} />}
       {v.deck && scene === "song" && <Line v={v} code={code} zh={zh} nameOf={nameOf} />}
       {v.deck && scene === "song" && <NowStrip v={v} zh={zh} nameOf={nameOf} />}
@@ -481,7 +486,7 @@ export default function TvDj({ v }: { v: DjView }) {
           tint={tint}
           fires={fires}
           shown={floor3d === "on"}
-          covered={covered}
+          covered={covered || !!relay}
           onReady={() => setFloor3d("on")}
           onFail={() => setFloor3d("off")}
         />

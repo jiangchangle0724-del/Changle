@@ -31,10 +31,11 @@ function load(b: Bus, lang: Lang, name: string): AudioBuffer | Promise<AudioBuff
   const get = async () => {
     try {
       const t = await where();
-      // (a scene written at the table, or since the last recording)
-      const mark = name === "show" || name === "gala" ? Object.keys(t?.VOICE[lang][name] ?? {}).length : t?.VOICE[lang].scenes[name]?.join(".");
+      // (a scene written at the table, or since the last recording). A line recorded again moves the ones after it: a new
+      // address, so nobody's phone plays an old file by a new table
+      const mark = (name === "show" || name === "gala" ? Object.values(t?.VOICE[lang][name] ?? {}) : t?.VOICE[lang].scenes[name])?.join(".");
       if (!mark) return null;
-      const res = await fetch(`/sounds/drama/${lang}/${name}.mp3?${stamp(String(mark))}`);
+      const res = await fetch(`/sounds/drama/${lang}/${name}.mp3?${stamp(mark)}`);
       if (!res.ok || !/audio|octet/.test(res.headers.get("content-type") ?? "")) return null;
       return await b.c.decodeAudioData(await res.arrayBuffer());
     } catch {

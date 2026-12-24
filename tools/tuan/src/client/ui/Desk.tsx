@@ -205,7 +205,7 @@ export const Face = ({ shop }: { shop: Pick<MyShop, "name" | "look"> }) => (
 export function shutWord(shop: MyShop): Key | null {
   if (shop.status === "live") return null;
   if (shop.status === "paused") return "shopPaused";
-  return shop.application?.state === "returned" ? "applyChipReturned" : shop.application?.state === "declined" ? "applyChipDeclined" : "shopPending";
+  return shop.give ? "giveWaits" : shop.application?.state === "returned" ? "applyChipReturned" : shop.application?.state === "declined" ? "applyChipDeclined" : "shopPending";
 }
 function shopLine(shop: MyShop): string {
   const fresh = shop.offers.reduce((n, offer) => n + offer.fresh, 0);

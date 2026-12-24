@@ -19,6 +19,7 @@
 //   /tuan/my/s/<shop>/top        推上热门: its goods at the top of home (热门 15), for some days, and what came of it
 //   /tuan/my/s/<shop>/run        送货路线: a round of deliveries, planned and then driven, a door at a time
 //   /tuan/my/apply               asking to open a shop, a step at a time
+//   /tuan/my/take/<key>          帮人开店 (T122): taking a shop somebody got ready, by its link
 import { render, type VNode } from "preact";
 import { useLayoutEffect, useState } from "preact/hooks";
 import { BASE } from "../base";
@@ -77,6 +78,7 @@ const VIEWS: Record<MerchantRoute, ReturnType<typeof view>> = {
   mine: view("MyShopTab", () => import("./ui/MyShopTab"), ({ MyShopTab }) => <MyShopTab />),
   site: view("SiteTab", () => import("./ui/SiteTab"), ({ SiteTab }) => <SiteTab />),
   apply: view("Apply", () => import("./ui/Apply"), ({ ApplyPage }) => <ApplyPage />),
+  take: view("TakeShop", () => import("./ui/TakeShop"), ({ TakeShop }, { id }) => <TakeShop code={id} />),
   growth: view("Growth", () => import("./ui/Growth"), ({ Growth }) => <Growth />),
   weekly: view("Weekly", () => import("./ui/Weekly"), ({ Weekly }) => <Weekly />),
   orders: view("MyOffer", () => import("./ui/MyOffer"), ({ MyOfferView }, { id }) => {
@@ -206,7 +208,7 @@ function MyPage({ path }: { path: string }) {
   const items = route === "edit" || route === "create";
   const tab = route !== null && TABS.has(route);
   const title = items ? (route === "edit" ? "editChange" : "editNew") : route && TITLES[route];
-  const label = items ? t("loadingItems") : tab || route === "orders" ? t("loadingOrders") : t("loading");
+  const label = t(items || route === "goods" ? "loadingItems" : route === "home" || route === "list" || route === "orders" ? "loadingOrders" : "loading");
   if (!page) return <div class={tab ? "page page-grouped page-desk" : "page"} data-waiting>
     <TopBar />
     {title && <section class={tab ? "wb-title" : "hero"}><h1>{t(title)}</h1></section>}
