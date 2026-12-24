@@ -554,6 +554,10 @@ zones are from before March 2026 would have Vancouver an hour behind all winter.
   day, and a weekend to come, on its best (`opensOn`). After 20:00, with fewer than three things left that aren't a library's,
   the page opens on tomorrow and says so (`openDay`). Turned past the last hour: the next morning; before the first: the
   night before.
+- 去哪吃 on an event's sheet (`eat.ts`, 24 December 2026): a dinner before what starts from 18:30, a bite after what's
+  over by 23:00, each a link to 随便 with the day, the hour and who's coming (`/eat/?from=go&date=…&time=…&occasion=…`,
+  read by `tools/suibian/src/client/ui/Home.tsx`). Two hours long when the source gives no end; what goes on for five hours or
+  more, or all day, gets dinner at 18:30. None for food events, what's cancelled or over, or a meal whose hour has gone by.
 - What an iPhone pays for it was measured in WebKit (Playwright's, drawing in software, 22 December 2026): no `filter:drop-shadow`
   on anything there are many of (thirteen tickets with two each: 250 MB and 4.7 of the first 8 s of CPU), but `box-shadow`, and a
   gradient under a standing toy (`GROUND` in `view/style.ts`); the clouds go a pixel at a time (`steps()`: at rest 0.2 of a core
