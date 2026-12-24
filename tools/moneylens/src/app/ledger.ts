@@ -238,6 +238,8 @@ export type Choice = {
   account: string | { name: string; kind: AccountKind };
   /** Lines the check was unsure about (`likely`) that the person says are new, by their place in `rows`. */
   alsoNew?: readonly number[];
+  /** Lines the person leaves out, by their place in `rows`: read off a picture (shots.ts), and no payment of theirs. */
+  without?: readonly number[];
   /** The layout a CSV file was read with, to keep with the account for the next file (anycsv.ts). */
   layout?: CsvLayout;
 };
@@ -251,6 +253,10 @@ export type Saved =
    * file is larger than a record may be. Nothing was saved.
    */
   | { ok: false; why: "another-account" | "changed-account" | "wrong-account" | "nothing-new" | "too-big" };
+
+/** Whether saving a preview saves its line at `index`. */
+export const takes = (shown: Preview, index: number, { alsoNew = [], without: left = [] }: Pick<Choice, "alsoNew" | "without">): boolean =>
+  !left.includes(index) && (shown.rows[index]!.status === "fresh" || (shown.rows[index]!.status === "likely" && alsoNew.includes(index)));
 
 const without = <T extends object>(x: T): Value => Object.fromEntries(Object.entries(x).filter(([, v]) => v !== undefined)) as Value;
 
@@ -271,8 +277,7 @@ export function save(store: Store, shown: Preview, choice: Choice, now: Date = n
     account = { id: newId(), kind: choice.account.kind, currency: statement.account.currency, name: choice.account.name, ...(statement.institution ? { institution: statement.institution } : {}), ...(statement.account.last4 ? { last4: statement.account.last4 } : {}), ...(statement.account.wallet ? { wallet: statement.account.wallet } : {}) };
     records.push({ kind: "account", group: BOOK, value: without({ ...account, layout: choice.layout as Json | undefined }) });
   }
-  const also = new Set(choice.alsoNew ?? []);
-  const taken = shown.rows.filter((row, index) => row.status === "fresh" || (row.status === "likely" && also.has(index)));
+  const taken = shown.rows.filter((_, index) => takes(shown, index, choice));
   const fill = (): number => shown.fills.filter(({ id, trade }) => store.change(id, { trade }).ok).length;
   if (!taken.length) {
     const filled = fill();

@@ -63,3 +63,7 @@ test("a place that belongs to the name stays (Claude's review)", () => {
     ["A&W #55 BURNABY", "A&W"],
   ] as const) assert.equal(tidyName(wording), name, wording);
 });
+
+test("letters in a Chinese name: a few are the shop's own way of writing itself, more are a name", () => {
+  for (const [wording, title] of [["KTV欢唱", "KTV欢唱"], ["A店", "A店"], ["CC奶茶", "CC奶茶"], ["自动贩卖机A-0375", "自动贩卖机A"], ["FAMILY CORNER便利", "Family Corner便利"], ["枫叶STARLIGHT", "枫叶Starlight"], ["CoCo茶铺", "CoCo茶铺"]] as const) assert.equal(tidyName(wording), title);
+});

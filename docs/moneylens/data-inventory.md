@@ -11,7 +11,7 @@ against the code.
 | changle.ca account: email, display name, avatar, and phone, city, gender, bio where given | The user, at sign-up on the main site | Accounts service (`site/worker`, Durable Object `Hub`) | Operator | Account deletion (the main site's rules). MoneyLens receives only the account identifier and whether it is the owner's account |
 | Eligibility attestations (age of majority, province), consent records (document, version hash, UTC time, choice, language, app version) | The user, at onboarding and when a document changes | The user's MoneyLens Durable Object | Operator | Account deletion: today they go with it (assessment 1.22); how long after it, counsel advises (Appendix C, question 9) |
 | Wrapped vault keys and their parameters (salt, iteration count, kind), and for each what a device must show to be given it: a proof's parameters (a salt, a count) and the hash of the proof; the times of wrong proofs in the last day; which sessions have unlocked, and which have opened the vault since they signed in (the session and the time of the first) | Made in the browser at vault setup; the tries, the unlocking and the note of having opened by the server | The user's MoneyLens Durable Object | Operator can read the bytes; they open nothing without the user's passphrase, passkey or recovery code, and are worth to a reader what the wrapped key is worth: something to test guesses against | Vault deletion; a try after a day; an unlocking with its session; the note of having opened at the next tidying after its session ended |
-| Financial records: transactions (with what kind of merchant the bank says each is, on the statements that print it), accounts (last four digits only), balances, categories, rules, aliases, budgets, goals, notes, import history | Statement files the user imports; what the user types | Ciphertext in the user's MoneyLens Durable Object and in the browser's cache | The user only. The operator and Cloudflare hold ciphertext | The user deletes them, the account is deleted, or the inactivity rule applies (BAK-4); possibly up to 30 more days in the platform's recovery history (BAK-3, to confirm) |
+| Financial records: transactions (with what kind of merchant the bank says each is, on the statements that print it), accounts (last four digits only), balances, categories, rules, aliases, budgets, goals, notes, import history | Statement files the user imports; screenshots of a payment app's bill the user chooses, read on the device and not kept (assessment 1.35); what the user types | Ciphertext in the user's MoneyLens Durable Object and in the browser's cache | The user only. The operator and Cloudflare hold ciphertext | The user deletes them, the account is deleted, or the inactivity rule applies (BAK-4); possibly up to 30 more days in the platform's recovery history (BAK-3, to confirm) |
 | Other people's names inside statements (payees, e-Transfer senders and recipients) | Statement files | Inside the financial records above | The user only | As above. Never sent to an AI provider (PRIV-8) |
 | Vault metadata: chunk identifiers, sizes, version numbers, timestamps | Produced by sync | The user's MoneyLens Durable Object | Operator | With the vault |
 | An erasing of the vault asked for: which vault, when asked, when due, by which session; and, once a vault is erased, what it wrote on its last day (a date and a count) | A signed-in session asks (`vault/erase-later`); the server, when it erases | The user's MoneyLens Durable Object | Operator; every signed-in session of the user is shown the erasing | The erasing: when it is called off or done. The day's count: when the next vault is made |
@@ -52,7 +52,7 @@ identifiers for advertising. No third-party analytics (OBS-2).
 ```mermaid
 flowchart LR
   subgraph Device["User's browser"]
-    File["Statement file\n(CSV, OFX, PDF)"]
+    File["Statement file\n(CSV, OFX, PDF)\nor screenshots of a bill"]
     Parse["Parse, reconcile,\nclassify (in memory)"]
     Vault["Vault unlocked in memory\n(key never stored unwrapped)"]
     Cache["Local cache:\nciphertext only"]
@@ -76,7 +76,7 @@ flowchart LR
   Vault -- "description text, debit/credit,\ncategory names (opt-in)" --> Proxy --> AI
 ```
 
-Statement files and decrypted records do not leave the browser. The only financial text that can
+Statement files, screenshots and decrypted records do not leave the browser. The only financial text that can
 leave it is the AI request, and only after opt-in.
 
 ## Processors (first draft of the vendor list, PRIV-4)

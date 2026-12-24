@@ -18,6 +18,7 @@ import { isDay, monthOf, type Day } from "../core/dates";
 import { add, exponentOf, isMinor, total } from "../core/money";
 import { receivedFrom, spentOn } from "../core/analytics";
 import { entryOf, type Json, type Value } from "../vault/records";
+import { twoMinutes } from "../core/dedupe";
 import { fold, tidy } from "../core/text";
 import { lineMerchant } from "./overview";
 import { layoutsOf, numbers } from "./relationships";
@@ -566,7 +567,9 @@ function findNearTwice(store: Store, account?: string): NearTwice[] {
   }
   const time = (t: Txn): number => { const at = Date.parse(history.get(t.importId!)?.at ?? ""); return Number.isFinite(at) ? at : Infinity; };
   const touched = (t: Txn): number => (t.category !== undefined || t.note !== undefined || t.splits !== undefined || t.pair !== undefined ? 1 : 0);
-  const apart = (a: Txn, b: Txn): boolean => (a.notWith ?? []).includes(b.id) || (b.notWith ?? []).includes(a.id);
+  // (two payments of an app's bill that say different minutes are two; ones that say the same are one, however each was read)
+  const apart = (a: Txn, b: Txn): boolean => twoMinutes(a, b) || (a.notWith ?? []).includes(b.id) || (b.notWith ?? []).includes(a.id);
+  const same = (a: Txn, b: Txn): boolean => (!!a.ref?.startsWith("@") && a.ref === b.ref) || sameCharge(a, b, book);
   const out: NearTwice[] = [];
   for (const lines of groups.values()) {
     if (lines.length < 2 || new Set(lines.map((t) => t.importId)).size < 2) continue;
@@ -574,7 +577,7 @@ function findNearTwice(store: Store, account?: string): NearTwice[] {
     const used = new Set<string>();
     for (const keeps of order) {
       if (used.has(keeps.id)) continue;
-      const copy = order.find((t) => !used.has(t.id) && t.id !== keeps.id && t.importId !== keeps.importId && !apart(t, keeps) && sameCharge(keeps, t, book));
+      const copy = order.find((t) => !used.has(t.id) && t.id !== keeps.id && t.importId !== keeps.importId && !apart(t, keeps) && same(keeps, t));
       if (!copy) continue;
       used.add(keeps.id);
       used.add(copy.id);
