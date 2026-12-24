@@ -48,7 +48,7 @@ def party():
 def sweet():
     """甜美：心形领的真丝上身，绣粉色小花，细细的粉缎腰带，两层薄纱大摆短裙；银色高跟凉鞋"""
     h,w,T,yc,U=start('sweet'); P,_=bodice(w,T,U,{0:1.286,7:1.300,13:1.328,19:1.350,25:1.361,34:1.366,44:1.365,58:1.346,78:1.306,100:1.276,130:1.240,160:1.212,180:1.206},1.094,'silkbloom:f8efe9-f3bcc8',bridge=.35)
-    belt(w,T,U,1.112,1.086,'satin:f3b4c4',(.0088,.0100)); w.skirt(T,1.092,1.064,.450,4.0,nu=96,nv=17,weight=.070,bend=.10,air=1.8,keep=95,out=1.05); w.shapes(); w.meta['layers']=[dict(mat='silk:f8eee8-f4c3cd-44',off=0,to=1,k=[1,2]),dict(mat='tulle:fbf1ed-f3b3c1-46',off=.008,to=1)]
+    belt(w,T,U,1.112,1.086,'satin:f3b4c4',(.0088,.0100)); w.skirt(T,1.092,1.064,.450,4.0,nu=96,nv=17,weight=.070,bend=.10,air=1.8,keep=95,out=1.05,clear=.012); w.shapes(); w.meta['layers']=[dict(mat='silk:f8eee8-f4c3cd-44',off=0,to=1,k=[1,2]),dict(mat='tulle:fbf1ed-f3b3c1-46',off=.008,to=1)]
     straps(w,P,'silk:f8efe9-f8efe9-900',44,132,.0075); pants(w,'cotton:f3dcdc',1.06,.80); sandals(w,'silver'); w.skin(); w.save()
 def gown():
     """晚礼服：酒红缎面，深 V 到胸下，露背，拖到脚踝，左腿高开叉；金色高跟凉鞋"""
@@ -125,7 +125,7 @@ def cloud():
     phi=np.minimum.reduce([low+ss(arm,.3,.6)*.3,nk,(.10-along)*.25]); phi=np.where((h.w('Head')>.2)|(fore>.05)|(y>1.46),-1.,phi)
     w.shell('veil',phi,.0026,'veil:e9f0ff',smooth=3,uv=plan,rim=.0006,hide=False,only=SK+['Neck','LeftArm','RightArm'])
     a=np.linspace(0,2*np.pi,61); YY=np.full(61,1.0985); L=T.at(U(YY),a,.0105); F=L-T.at(U(YY),a,0.); w.ribbon('belt',L,F,.017,'beads:eef3fc',.0022,only=SK)
-    w.skirt(T,1.092,1.064,.99,3.9,nu=88,nv=20,weight=.075,bend=.10,air=1.7,keep=95,out=1.02,hang=lambda k:k**1.15); w.shapes(); w.meta['layers']=[dict(mat='silk:dbe5f6-a4c3f1-68',off=0,to=.68,k=[1,2]),dict(mat='tulle:e6eefc-86b2ef',off=.007,to=1)]
+    w.skirt(T,1.092,1.064,.99,3.9,nu=88,nv=20,weight=.075,bend=.10,air=1.7,keep=95,out=1.02,hang=lambda k:k**1.15,clear=.015); w.shapes(('Hips','LeftUpLeg','RightUpLeg','LeftLeg','RightLeg','LeftFoot','RightFoot','Spine','Spine1','Spine2'),also=dict(LeftFoot=['LeftToeBase'],RightFoot=['RightToeBase'])); w.meta['layers']=[dict(mat='silk:dbe5f6-a4c3f1-68',off=0,to=.68,k=[1,2]),dict(mat='tulle:e6eefc-86b2ef',off=.007,to=1)]
     # her sleeves, from a jewelled band high on each arm
     for sd in ('Left','Right'):
         r0=w.sleeve(sd,.10,.74,4.2,[dict(mat='tulle:e4edfb-93bcf2-76',off=0,to=1)],nu=28,nv=13,hang=lambda k:k**.7); c=np.concatenate([r0,r0[:1]]); m=c[:-1].mean(0); k=np.linspace(0,len(c)-1,49); L=np.column_stack([np.interp(k,np.arange(len(c)),c[:,j]) for j in range(3)]); F=L-m; w.ribbon('band'+sd,L,F,.013,'beads:eef3fc',.0022,only=[sd+'Arm',sd+'Shoulder'])

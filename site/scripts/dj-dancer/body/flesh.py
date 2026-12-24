@@ -48,8 +48,9 @@ def light(w,u,I):
     sk=w.meta.get('skirt')
     if sk: g=np.array(sk['at']).reshape(sk['nv'],sk['nu'],3)/1000; V.append(g.reshape(-1,3)); T.append(grid(g,True)+off)
     V=np.concatenate(V); arm=sum(h.fam(s_+x) for s_ in ('Left','Right') for x in ('Arm','ForeArm','Hand'))[u]; isarm=np.zeros(len(V),bool); isarm[:len(u)]=arm>.55; off=len(u)
-    for name,(p,t) in own.items(): isarm[off:off+len(p)]=name=='nails'; off+=len(p)
-    A=np.concatenate(T); k=isarm[A].all(1); body,arms=A[~isarm[A].any(1)],A[k]; T=A
+    net=np.zeros(len(V),bool)      # (a net you see through keeps no light out)
+    for name,(p,t) in own.items(): isarm[off:off+len(p)]=name=='nails'; net[off:off+len(p)]=name=='veil'; off+=len(p)
+    A=np.concatenate(T); A=A[~net[A].any(1)]; k=isarm[A].all(1); body,arms=A[~isarm[A].any(1)],A[k]
     a0,a1=sky(h.v[u],h.n[u],V,body),sky(h.v[u],h.n[u],V,arms); m=ss(arm,.25,.8); a=soften(a0*(1-m)+a1*m,I,len(u),6); T=body
     for name,(p,t) in own.items():
         if name=='nails': continue

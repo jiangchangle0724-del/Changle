@@ -111,7 +111,7 @@ class Wear:
                 red+=spot(h.JT[f'{sd}Hand{f}3'],.008,.7)
         red=np.clip(red,0,1); return (c*(1-red)+red*np.array([.985,.80,.75]))[u]
     # ---- a skirt for the page's cloth
-    def skirt(s,T,y0,ysew,length,flare,nu=72,nv=14,weight=.25,bend=.2,air=1.1,keep=22,slits=(),ease=.004,hang=None,out=.55):
+    def skirt(s,T,y0,ysew,length,flare,nu=72,nv=14,weight=.25,bend=.2,air=1.1,keep=22,slits=(),ease=.004,hang=None,out=.55,clear=None):
         """`flare`: how much cloth round it, times her hips, from the last sewn row to the hem; `slits`: [(degrees round, height it opens at)]"""
         sl=sorted((d%360,y) for d,y in slits); n=len(sl); cuts=[]
         if not n: ang=np.arange(nu)/nu*2*np.pi
@@ -124,6 +124,7 @@ class Wear:
         for j in range(1,nv-ns_+1):
             k=j/(nv-ns_); full=1+(flare-1)*(k**.8 if hang is None else hang(k)); rnd.append(rnd[ns_-1]*full); dr.append(drop); d=last-ctr; d[:,1]=0; P=ctr+d*min(full,1.+out*(full-1)); P[:,1]=last[:,1]-drop*j*.98; rows.append(P)
         at=np.stack(rows); w=s.split(at[:ns_].reshape(-1,3),s.skinw(at[:ns_],None,None,['Hips','Spine','LeftUpLeg','RightUpLeg'])); si,sw=s.top4(w); d=dict(nu=nu,nv=nv,sewn=ns_,at=np.round(at*1000,1).ravel().tolist(),round=np.round(np.array(rnd)*1000,2).tolist(),drop=np.round(np.array(dr)*1000,2).tolist(),weight=weight,bend=bend,air=air,keep=keep)
+        if clear: d['clear']=clear
         if cuts: d['cuts']=[dict(u=int(c),v=int(np.clip(ns_+np.round((ysew-y)/drop),ns_,nv-1))) for c,y in cuts]
         s.meta['skirt']=d; s.meta['sew']=dict(i=si.astype(int).ravel().tolist(),w=np.round(sw,4).ravel().tolist()); return d
     # ---- a wide sleeve, cloth of its own: a ring round her upper arm, open from there down

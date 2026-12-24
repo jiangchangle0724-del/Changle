@@ -389,7 +389,7 @@ export function dressed(me: Self, wear: Fig, outfit: string): Her {
     };
   };
   const hung: ReturnType<typeof hang>[] = [];
-  if (file.skirt && file.shapes && file.sew) hung.push(hang(file.skirt, file.sew, file.layers ?? [{ mat: "sequin", off: 0, to: 1 }], "Hips", /Hips|Leg/, []));
+  if (file.skirt && file.shapes && file.sew) hung.push(hang(file.skirt, file.sew, file.layers ?? [{ mat: "sequin", off: 0, to: 1 }], "Hips", /Hips|Leg|Foot/, []));
   if (file.shapes) for (const m of file.more ?? []) hung.push(hang(m.cloth, m.sew, m.layers, m.anchor, new RegExp(m.on), m.along));
   const cloth = file.skirt ? hung[0]?.cloth : undefined;
 

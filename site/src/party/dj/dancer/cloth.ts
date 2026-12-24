@@ -29,6 +29,8 @@ export type SkirtData = {
   air: number;
   /** how much it remembers the shape it was made in, on her hips (none: it may ride up a leg and stay there) */
   keep?: number;
+  /** how far off her it's kept (m; a wide net needs more, or a knee comes through between its points) */
+  clear?: number;
   /** slits: between column `u` and the next, which lie on top of each other above row `v` and are open from there down */
   cuts?: { u: number; v: number }[];
 };
@@ -213,6 +215,7 @@ export class Cloth {
     const free = nu * d.sewn;
     const hh = H * H;
     const keep = (d.keep ?? 0) * H;
+    const clear = d.clear ?? SKIN;
     const there = this.there;
     for (let s = 1; s <= k; s++) {
       const f = s / k;
@@ -287,7 +290,7 @@ export class Cloth {
           x[q + 1] += dy * e;
           x[q + 2] += dz * e;
         }
-        const deep = her.depth(x[q], x[q + 1], x[q + 2], SKIN);
+        const deep = her.depth(x[q], x[q + 1], x[q + 2], clear);
         if (deep > 0) {
           x[q] += o[0] * deep;
           x[q + 1] += o[1] * deep;

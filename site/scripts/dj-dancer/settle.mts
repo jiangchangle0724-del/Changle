@@ -5,7 +5,7 @@ const f = process.argv[2];
 type Sheet = { cloth: SkirtData; anchor: string; on: string; along: [string, string, number, number, number][] };
 const o = JSON.parse(readFileSync(f, "utf8")) as { skirt?: SkirtData; more?: Sheet[]; shapes: Shape[]; rest: Record<string, [number, number, number]> };
 const secs = Number(process.argv[3] ?? 5);
-const all: Sheet[] = [...(o.skirt ? [{ cloth: o.skirt, anchor: "Hips", on: "Hips|Leg", along: [] }] : []), ...(o.more ?? [])];
+const all: Sheet[] = [...(o.skirt ? [{ cloth: o.skirt, anchor: "Hips", on: "Hips|Leg|Foot", along: [] }] : []), ...(o.more ?? [])];
 if (!all.length) process.exit(0);
 for (const { cloth: d, anchor, on, along } of all) {
   const c = new Cloth(d, o.shapes, anchor, new RegExp(on));
