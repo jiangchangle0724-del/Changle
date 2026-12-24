@@ -1,4 +1,10 @@
-// Where the sun is overhead right now, for the big screen's globe: its night side is the real one.
+// Where the sun is overhead right now, for the drawn world (RouteMap.tsx): its night side is the real one.
+
+/** The time the map's sun is at: now, or a moment a test fixes (`window.__sunAt`, ms). */
+export function sunNow(): number {
+  const at = (globalThis as { __sunAt?: unknown }).__sunAt;
+  return typeof at === "number" && Number.isFinite(at) ? at : Date.now();
+}
 
 /**
  * The point on Earth with the sun straight overhead at `at` (ms since 1970, UTC). Latitude follows the

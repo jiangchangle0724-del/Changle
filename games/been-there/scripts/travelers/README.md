@@ -1,8 +1,8 @@
-# The realistic travelers (kept, not shipped)
+# The realistic travelers (how they were made)
 
 **Since 2026-12-22 the board's travelers are vinyl toys (`scripts/toys`).** These are the people they
-replaced: the finished files are in `final/`, and what follows is how they were made. The game no longer
-loads them, and `media/3d` below is where they used to be.
+replaced. The finished files went on 2026-12-24; `git checkout b6778c2a -- games/been-there/scripts/travelers/final`
+brings them back, and what follows is how they were made. `media/3d` below is where they used to be.
 
 How the board's 3D travelers and their moves are made. The game only ships the results
 (`src/client/media/3d/*.glb`); nothing here runs in the build or in CI.
