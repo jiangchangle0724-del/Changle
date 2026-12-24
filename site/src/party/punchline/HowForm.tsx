@@ -43,6 +43,14 @@ export function HowForm({ how, onChange, net = false }: { how: How; onChange: (c
         onPick={(n) => onChange({ rounds: n })}
       />
       <Toggle label={zh ? "点名题" : "Prompts about you"} note={zh ? "有些题会写到在座的人" : "Some of them are about people here"} on={how.named} onChange={(on) => onChange({ named: on })} />
+      {!how.say && (
+        <Toggle
+          label={zh ? "回答配翻译" : "Translations"}
+          note={zh ? "中文下面有英文，英文下面有中文，AI 翻的" : "English under a Chinese answer, Chinese under an English one. The AI translates"}
+          on={how.gloss !== false}
+          onChange={(on) => onChange({ gloss: on })}
+        />
+      )}
     </>
   );
 }

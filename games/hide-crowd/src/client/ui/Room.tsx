@@ -23,7 +23,7 @@ import { Menu } from "./Menu";
 import { PenaltyStamp } from "./Penalty";
 import { Play } from "./Play";
 import { inRound, Result } from "./Result";
-import { TurnSideways, useUpright } from "./Sideways";
+import { TurnHint, useTurned } from "./Sideways";
 import { useLanded } from "./useLanded";
 import { TvPage } from "./Tv";
 import { audible, hushMusic, installAudioUnlock, loadVoices, watchAudible } from "../sound";
@@ -317,10 +317,15 @@ function useWardrobe({ view, status, send }: Session): Wardrobe {
   return { hat, wear };
 }
 
-/** The phone's back button in a round by yourself: out of the round, not off the page. */
-function useBackOut(on: boolean, out: () => void): void {
-  const leave = useRef(out);
-  leave.current = out;
+/**
+ * The phone's back button while a round is on: never straight off the page. (On many phones a swipe in from the
+ * edge of the glass is one, and that's where a thumb on the stick starts; in WeChat it closed the page.) By
+ * yourself it's the way out of the round; with friends the round goes on, and the menu comes up (`stays`), where
+ * leaving is a button.
+ */
+function useBackFromRound(on: boolean, back: () => void, stays: boolean): void {
+  const act = useRef({ back, stays });
+  act.current = { back, stays };
   useEffect(() => {
     if (!on) return;
     const ours = () => !!(history.state as { hcRound?: boolean } | null)?.hcRound;
@@ -328,8 +333,9 @@ function useBackOut(on: boolean, out: () => void): void {
     const onPop = () => {
       // (a sheet over the round closed: still in it)
       if (ours()) return;
-      popped = true;
-      leave.current();
+      if (act.current.stays) history.pushState({ hcRound: true }, "");
+      else popped = true;
+      act.current.back();
     };
     // (after the sheet that started it has taken its own step back)
     const timer = window.setTimeout(() => {
@@ -420,9 +426,9 @@ function PhoneRoom(props: PageProps & { code: string; role: Role; session: Sessi
   const [stampSeen, setStampSeen] = useState(0);
   const landed = useLanded(view?.phase === "over", view?.result?.round ?? 0, !!view?.result?.winner);
   const fullscreen = useFullscreen();
-  // (the round is played sideways; the lobby and the results read either way: a guest scans the code
-  // with the phone upright, and is in at once)
-  const upright = useUpright() && view?.phase === "playing";
+  // (the round is played sideways, whichever way the page is; the lobby and the results read either way: a
+  // guest scans the code with the phone upright, and is in at once)
+  const turned = useTurned(!view?.game || view.phase === "lobby" ? null : view.phase === "playing" ? "round" : "results");
   // an iPhone: no full screen for a page, so the Home Screen guide (from the lobby's line, the menu, the full-screen button)
   const home = useHomeGuide();
   const full = home.wanted || fullscreen.available ? { on: fullscreen.on, toggle: home.wanted ? home.show : fullscreen.toggle } : null;
@@ -444,9 +450,8 @@ function PhoneRoom(props: PageProps & { code: string; role: Role; session: Sessi
     if (table) backToTable(table);
     else location.assign(`${BASE}/`);
   };
-  useBackOut(!!solo && playing, leave);
-  // (held upright too: it waits for you to turn the phone)
-  usePause(!!solo && view?.phase === "playing", menu || rules || upright, () => rules || setMenu(true));
+  useBackFromRound(playing && !view?.ended, solo ? leave : () => setMenu(true), !solo);
+  usePause(!!solo && view?.phase === "playing", menu || rules, () => rules || setMenu(true));
   const endForEveryone = () => {
     setConfirmEnd(false);
     send({ t: "end" });
@@ -531,12 +536,9 @@ function PhoneRoom(props: PageProps & { code: string; role: Role; session: Sessi
     </>
   );
 
-  // a round held upright: one screen asks to turn the phone; the round goes on underneath
-  const turn = upright && <TurnSideways />;
   if (props.fatalText || !view)
     return (
-      <>
-      <main class="page" inert={upright}>
+      <main class="page">
         {top}
         <div class="page-body notice-body">
           {!props.fatalText && <span class="spinner" aria-hidden="true" />}
@@ -551,15 +553,12 @@ function PhoneRoom(props: PageProps & { code: string; role: Role; session: Sessi
         </div>
         {sheets}
       </main>
-      {turn}
-      </>
     );
 
   // (by yourself it opens on the levels' map, or on what to play and where; a room on its lobby)
   if (view.phase === "lobby" || !view.game)
     return (
-      <>
-      <main class={solo ? `page ${solo.tab === "levels" ? "is-map" : "is-picking"}` : `page has-dock${view.stage ? " has-warm" : ""}`} inert={upright}>
+      <main class={solo ? `page ${solo.tab === "levels" ? "is-map" : "is-picking"}` : `page has-dock${view.stage ? " has-warm" : ""}`}>
         {top}
         {session.status === "offline" && (
           <p class="conn-banner" role="status">
@@ -571,8 +570,6 @@ function PhoneRoom(props: PageProps & { code: string; role: Role; session: Sessi
         {!solo && <Lobby view={view} table={table} send={send} listen={session.listen} onHomeGuide={home.wanted ? home.show : undefined} />}
         {sheets}
       </main>
-      {turn}
-      </>
     );
 
   const result = view.result;
@@ -581,8 +578,7 @@ function PhoneRoom(props: PageProps & { code: string; role: Role; session: Sessi
   const stamp = view.phase === "over" && landed && result?.penalty && stampSeen !== result.round;
   const results = view.phase === "over" && landed && !stamp;
   return (
-    <>
-    <main class="room-play" inert={upright}>
+    <main class="room-play">
       <Play reconnecting={session.status === "offline"} generation={session.generation} landed={landed} view={view} game={view.game} receivedAt={session.receivedAt} heardAt={session.heardAt} serverOffset={session.offset} net={session.net} send={send} onMenu={() => setMenu(true)} fullscreen={full} music={!!solo} results={results} fullGuide={home.wanted ? home.show : undefined}>
         {session.status === "offline" && (
           <p class="conn-banner is-floating" role="status">
@@ -594,8 +590,7 @@ function PhoneRoom(props: PageProps & { code: string; role: Role; session: Sessi
       </Play>
       {stamp && result?.penalty && <PenaltyStamp penalty={result.penalty} table={inRound(view)} custom={custom} onDone={() => setStampSeen(result.round)} />}
       {sheets}
+      {turned && <TurnHint />}
     </main>
-    {turn}
-    </>
   );
 }

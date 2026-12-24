@@ -1215,6 +1215,8 @@ test("a card says what people say (Steve, 2026-12-22): a line of it folded; open
   await listed(page);
   const card = page.locator(".place", { hasText: "金满楼点心" }).first();
   await expect(card.locator(".voice")).toContainText("虾饺皮薄馅大");
+  // How long it's been there, for the places we know it of (since.json).
+  await expect(card.locator(".badges")).toContainText("1988 年开的老店");
   await card.getByRole("button", { name: "更多" }).click();
   await expect(card.locator(".voice")).toHaveCount(0);
   await expect(card.locator(".voices h4").first()).toHaveText("Google 点评 按相关度排");
@@ -1227,8 +1229,9 @@ test("a card says what people say (Steve, 2026-12-22): a line of it folded; open
   for (const id of ["xhs", "yelp", "tripadvisor"]) await expect(site(id)).toHaveAttribute("rel", "noopener noreferrer");
   // What puts one before another.
   await page.getByRole("button", { name: "怎么排的？" }).click();
-  await expect(page.locator(".sheet .how-list li")).toHaveCount(5);
+  await expect(page.locator(".sheet .how-list li")).toHaveCount(6);
   await expect(page.locator(".sheet .how-list")).toContainText("去的人多不多");
+  await expect(page.locator(".sheet .how-list")).toContainText("老店加分");
   await page.locator(".sheet-close").click();
   await expect(page.locator(".sheet")).toHaveCount(0);
 });
@@ -1320,6 +1323,25 @@ test("the first place's two answers show without scrolling, on the smallest iPho
         const [yes, dock] = [await box(".place .approve"), await box(".dock")];
         return Math.round(yes.y + yes.height / 2 - dock.y);
       }, { message: `${viewport.width}x${viewport.height} ${locale}: how far under the button` })
+      .toBeLessThan(0);
+    await page.context().close();
+  }
+});
+
+test("one by one on a small iPhone: the card says what it is and when it's open, all of it above its edge (2026-12-23)", async ({ browser }) => {
+  for (const viewport of [{ width: 375, height: 553 }, { width: 390, height: 664 }]) {
+    const page = await signedIn(browser, `deck-${viewport.width}`, { viewport });
+    await say(page, "列治文的火锅");
+    await page.addStyleTag({ content: ".demo { display: none !important; }" });
+    await page.locator("[data-view=swipe]").click();
+    const card = page.locator(".deck-card.top");
+    await expect(card.locator("h3")).toBeVisible();
+    const box = async (s: string) => (await card.locator(s).first().boundingBox())!;
+    await expect
+      .poll(async () => {
+        const [facts, all] = [await box(".facts"), await box(".place")];
+        return Math.round(facts.y + facts.height - (all.y + all.height));
+      }, { message: `${viewport.width}x${viewport.height}: how far under the card's edge` })
       .toBeLessThan(0);
     await page.context().close();
   }

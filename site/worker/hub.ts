@@ -26,6 +26,7 @@ import { aiCards, aiLine, aiReport, aiSchema, closeCall, flagCard, gate, openCal
 import { aiPrompts } from "./aiPrompts";
 import { aiSongs } from "./aiSongs";
 import { aiWheel } from "./aiWheel";
+import { aiGloss } from "./aiGloss";
 import { aiWords } from "./aiWords";
 import { eventReport, eventSchema, recordEvent } from "./events";
 import { oopsFixed, oopsLately, oopsReport, oopsSchema, recordOops } from "./oops";
@@ -64,6 +65,9 @@ export type HubEnv = AiEnv & {
   SPLIT?: { accountGone(account: string): Promise<unknown> };
   /** MoneyLens (tools/moneylens), its Internal entrypoint, once it's bound (after its first deploy): told the same, it deletes that account's records and keys */
   MONEY?: { accountGone(account: string): Promise<unknown>; accountChanged(account: string): Promise<unknown>; accountHeld(account: string, until: number): Promise<unknown> };
+  /** 温村好物 (tools/tuan) and 玩什么 (tools/events), their Internal entrypoints: told the same, the orders of that account are nobody's any more, and the events it kept go */
+  TUAN?: { accountGone(account: string): Promise<unknown> };
+  GO?: { accountGone(account: string): Promise<unknown> };
   /** Stripe's secret key (a secret in Cloudflare): sk_ or rk_, test or live. Without it nothing can be bought (worker/stripe.ts) */
   STRIPE_SECRET_KEY?: string;
   /** local runs only: the signing secret `stripe listen` prints (the deployed hub makes and keeps its own) */
@@ -358,6 +362,7 @@ export class Hub extends DurableObject<HubEnv> {
     if (path === "/ai/songs" && m === "POST") return aiSongs(this.sql, this.env, me?.id, owner, c.device, b, Date.now());
     if (path === "/ai/wheel" && m === "POST") return aiWheel(this.sql, this.env, me?.id, owner, c.device, b, Date.now());
     if (path === "/ai/words" && m === "POST") return aiWords(this.sql, this.env, me?.id, owner, c.device, b, Date.now());
+    if (path === "/ai/gloss" && m === "POST") return aiGloss(this.sql, this.env, me?.id, owner, c.device, b, Date.now(), (k, n) => this.allow(`gloss:${k === "phone" ? c.device || c.ip : c.ip}`, n, 86400_000));
     if (me && c.device) this.noteDevice(me.id, c.device);
 
     // ---- wishlist ----
@@ -2016,7 +2021,7 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
     forgetErase(this.sql, id);
     this.sql.exec(`DELETE FROM gone_notices WHERE user_id = ? AND app IN ('money-changed', 'money-held')`, id);
     this.sql.exec(`DELETE FROM money_held WHERE user_id = ?`, id);
-    const apps = [this.env.SPLIT ? "split" : "", ...forgetHandoffs(this.sql, id, true)].filter(Boolean);
+    const apps = [this.env.SPLIT ? "split" : "", this.env.TUAN ? "tuan" : "", this.env.GO ? "go" : "", ...forgetHandoffs(this.sql, id, true)].filter(Boolean);
     if (apps.length) {
       noteGone(this.sql, id, apps);
       this.ctx.waitUntil(
@@ -2059,6 +2064,8 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
         this.sql,
         {
           split: this.env.SPLIT && ((id) => this.env.SPLIT!.accountGone(id)),
+          tuan: this.env.TUAN && ((id) => this.env.TUAN!.accountGone(id)),
+          go: this.env.GO && ((id) => this.env.GO!.accountGone(id)),
           money: money && ((id) => money.accountGone(id)),
           // (not gone: its email changed, so MoneyLens ends its sessions there)
           "money-changed": money && ((id) => money.accountChanged(id)),

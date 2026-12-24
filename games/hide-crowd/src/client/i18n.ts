@@ -195,6 +195,7 @@ const S = {
   invite: ["叫人来", "Invite"],
   inviteHint: ["用手机相机扫这个码，就坐到这桌来。", "Scan this with a phone's camera to take a seat."],
   inviteText: ["来玩藏在人群里：{code}", "Come and play Hide in the Crowd: {code}"],
+  inviteWeChat: ["点右上角的 ···，发给朋友，点开就坐到这桌。在一起的话，让他用相机扫这个码。", "Tap ··· at the top right to send this page to a friend. If they're with you, a camera can scan this."],
   inviteSend: ["发给朋友", "Send it"],
   copyLink: ["复制链接", "Copy the link"],
   copied: ["复制好了", "Copied"],
@@ -338,6 +339,7 @@ const S = {
   posterDrawing: ["正在画战报", "Drawing it"],
   posterHint: ["发给没来的人看看。扫上面的码就能开一局。", "Send it to whoever missed it. The code on it starts a game."],
   posterHold: ["长按图片也能保存。扫上面的码就能开一局。", "Press and hold the picture to save it. The code on it starts a game."],
+  posterWeChat: ["长按图片，发给朋友或者存下来。存不了就截个屏。扫上面的码就能开一局。", "Press and hold the picture to send it or save it. If it won't save, a screenshot does it too. The code on it starts a game."],
   posterFailed: ["没画出来，再试一次", "That didn't work. Try again"],
   posterShare: ["分享", "Share"],
   posterSave: ["保存图片", "Save the picture"],
@@ -376,10 +378,7 @@ const S = {
   fullscreen: ["全屏", "Full screen"],
   exitFullscreen: ["退出全屏", "Exit full screen"],
   // held upright: the game is played sideways
-  turnTitle: ["横过来玩", "Turn your phone sideways"],
-  turnBody: ["这个游戏只能横着玩：画面更大，两只手各管一边。", "This game is played sideways: a bigger view, a thumb on each side."],
-  turnLockApple: ["转不过来？从右上角往下滑打开控制中心，关掉竖排方向锁定。", "Won't turn? Swipe down from the top right for Control Center and turn off Portrait Orientation Lock."],
-  turnLockOther: ["转不过来？在手机的快捷设置里打开自动旋转。", "Won't turn? Turn on auto-rotate in your phone's quick settings."],
+  turnHint: ["手机横过来拿", "Hold your phone sideways"],
   // an iPhone: the game without Safari's bars (hide the toolbar, or open it from the Home Screen)
   homeTitle: ["iPhone 上全屏玩", "Full screen on an iPhone"],
   homeWhy: ["iPhone 的 Safari 不让网页自己全屏，有两个办法。", "Safari on an iPhone won't let a page go full screen by itself. There are two ways round it."],

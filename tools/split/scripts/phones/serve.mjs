@@ -35,6 +35,13 @@ function SAID() {
   }, 400);
 }
 
+/* A link, a link the phone may not drag and a button with nothing of 两清 around them, set as changle.ca sets every
+   element (styles/global.css): what this phone tells a page of a finger that stays down on them. */
+const HOLD = `<!doctype html><meta name="viewport" content="width=device-width"><title>hold</title>
+<style>*{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}body{font:22px sans-serif}a,button{display:block;box-sizing:border-box;width:300px;height:80px;margin:0 0 24px;font:inherit}</style>
+<a href="/plain-hold?on">a link</a><a href="/plain-hold?on" draggable="false">a link that stays put</a><button>a button</button><p id="p">heard nothing</p>
+<script>let heard=[],from=0;for(const t of ["touchstart","touchend","touchcancel","pointercancel","contextmenu","dragstart","click"])addEventListener(t,(e)=>{if(t==="touchstart")heard=[],from=e.timeStamp;if(t==="click")e.preventDefault();heard.push(t+" at "+Math.round(e.timeStamp-from));p.textContent="heard "+heard.join(", ")},{capture:true,passive:t!=="click"})</script>`;
+
 const onward = (q) => ({ host: "127.0.0.1", port: Number(server), method: q.method, path: q.url, headers: q.headers });
 createServer((q, s) => {
   const { pathname } = new URL(q.url, "http://127.0.0.1");
@@ -44,6 +51,7 @@ createServer((q, s) => {
     q.on("end", () => (appendFileSync(log, `${new Date().toISOString().slice(11, 19)} ${said}\n`), s.writeHead(204).end()));
     return;
   }
+  if (pathname === "/plain-hold") return void (s.setHeader("content-type", TYPES[".html"]), s.end(HOLD));
   if (pathname.startsWith("/split/api/")) {
     const r = request(onward(q), (a) => (s.writeHead(a.statusCode, a.headers), a.pipe(s)));
     r.on("error", () => (s.writeHead(502), s.end()));

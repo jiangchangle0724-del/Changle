@@ -4,7 +4,7 @@ import { GAME_BY_ID, type GameId } from "../games/registry";
 import { track } from "../lib/track";
 import { holdBackground, startBackground, stopBackground } from "../lib/music";
 import { audioRunning, onAudioState, soundBlocked, tryAudio, unlockAudio } from "../lib/sfx";
-import { isCode, newCode } from "../online/config";
+import { fetchInfo, isCode, lastShown, newCode, saveShown } from "../online/config";
 import { SeatFace } from "../online/People";
 import { NetGame } from "../online/games/NetGame";
 import { RoomProvider, useRoom } from "../online/RoomContext";
@@ -48,27 +48,53 @@ const OWN_MUSIC = new Set<GameId | null>(["limbo", "tune", "drama", "freeze", "d
  * large, as the table sees it. Nobody at the screen can touch the game. A phone that only
  * watches shows the same views (Watch.tsx).
  */
+/** `back`: the table this screen showed before its page was closed (gone meanwhile: a new one, without a word). */
+type Table = { code: string; create: boolean; n: number; back?: boolean };
+const anew = (n = 0): Table => ({ code: newCode(), create: true, n });
+/** Saying which table it shows this often; quiet for twice that, no other tab of this browser shows it. */
+const SHOWN_MS = 10_000;
+/** The table's answer that takes longer isn't waited for. */
+const ASK_MS = 3000;
+
 export function TvApp({ code: given, game }: { code?: string; game?: GameId }) {
-  const [table, setTable] = useState(() => ({ code: given && isCode(given) ? given : newCode(), create: !given || !isCode(given), n: 0 }));
+  const [table, setTable] = useState<Table | null>(() => (given && isCode(given) ? { code: given, create: false, n: 0 } : game === "dj" && lastShown() ? null : anew()));
+  // the DJ booth's TV, its browser closed in the middle of a night (2026-12-23): changle.ca/dj opened
+  // again used to start another table, away from everybody's phones and their songs. Now it goes back
+  // to its own while anyone has a seat there; with no answer (the TV's Wi-Fi waking up) it tries it
+  useEffect(() => {
+    if (table) return;
+    const last = lastShown();
+    const ctl = new AbortController();
+    const late = window.setTimeout(() => ctl.abort(), ASK_MS);
+    const mine = !last ? Promise.resolve(false) : fetchInfo(last.code, ctl.signal).then((t) => t.exists && t.game === game && t.seated > 0 && (!t.screens || last.ago > SHOWN_MS * 2), () => true);
+    let gone = false;
+    void mine.then((yes) => {
+      window.clearTimeout(late);
+      if (!gone) setTable(yes && last ? { code: last.code, create: false, n: 0, back: true } : anew());
+    });
+    return () => {
+      gone = true;
+      window.clearTimeout(late);
+      ctl.abort();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // it never dims or sleeps in the middle of a game
   useWakeLock(true);
   useEffect(() => {
     document.documentElement.classList.add("tv-mode");
     return () => document.documentElement.classList.remove("tv-mode");
   }, []);
+  if (!table) return null;
+  const n = table.n + 1;
   return (
-    <RoomProvider key={`${table.code}:${table.n}`} code={table.code} name="" create={table.create} screen game={table.create ? game : undefined} onShow={(code) => setTable((t) => ({ code, create: false, n: t.n + 1 }))}>
-      <TvScreen
-        create={table.create}
-        onFresh={() => setTable((t) => ({ code: newCode(), create: true, n: t.n + 1 }))}
-        onJoin={(code) => setTable((t) => ({ code, create: false, n: t.n + 1 }))}
-        onAgain={() => setTable((t) => ({ ...t, create: false, n: t.n + 1 }))}
-      />
+    <RoomProvider key={`${table.code}:${table.n}`} code={table.code} name="" create={table.create} screen game={table.create ? game : undefined} onShow={(code) => setTable({ code, create: false, n })}>
+      <TvScreen create={table.create} back={!!table.back} onFresh={() => setTable(anew(n))} onJoin={(code) => setTable({ code, create: false, n })} onAgain={() => setTable({ ...table, create: false, n })} />
     </RoomProvider>
   );
 }
 
-function TvScreen({ create, onFresh, onJoin, onAgain }: { create: boolean; onFresh: () => void; onJoin: (code: string) => void; onAgain: () => void }) {
+function TvScreen({ create, back, onFresh, onJoin, onAgain }: { create: boolean; back: boolean; onFresh: () => void; onJoin: (code: string) => void; onAgain: () => void }) {
   const { room, stopped, code, status } = useRoom();
   const { lang, sound } = useStore();
   const zh = lang === "zh";
@@ -94,11 +120,20 @@ function TvScreen({ create, onFresh, onJoin, onAgain }: { create: boolean; onFre
   const soundtrack = OWN_MUSIC.has(room?.game?.id ?? room?.playing ?? null);
   useEffect(() => (soundtrack ? holdBackground() : undefined), [soundtrack]);
 
-  // a fresh code that turned out to be taken: quietly try another
+  // a fresh code that turned out to be taken, or the last table gone: quietly try another
   useEffect(() => {
-    if (stopped?.kind === "error" && stopped.code === "exists" && create) onFresh();
+    if (stopped?.kind === "error" && ((stopped.code === "exists" && create) || (stopped.code === "no-room" && back))) onFresh();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stopped]);
+  // the DJ's night on here: the table this screen goes back to, till it's over (`lastShown`)
+  const night = room?.game?.id === "dj" ? (room.game.phase === "end" ? "over" : "on") : null;
+  useEffect(() => {
+    if (!night) return;
+    if (night === "over") return saveShown(null);
+    saveShown(code);
+    const id = window.setInterval(() => saveShown(code), SHOWN_MS);
+    return () => window.clearInterval(id);
+  }, [night, code]);
   // once the table is up, a reload of this page comes back to the same table
   const up = !!room;
   useEffect(() => {
@@ -153,6 +188,7 @@ function TvScreen({ create, onFresh, onJoin, onAgain }: { create: boolean; onFre
   const [way, setWay] = useState<Way | null>(null);
   const live = !!room && !stopped;
   const take = (w: Way) => {
+    saveShown(null);
     if (w === "exit") return toHall();
     full.leave();
     playHere(code);

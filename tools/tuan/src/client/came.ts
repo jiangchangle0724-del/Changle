@@ -12,8 +12,12 @@ export interface PageScripts {
   line: typeof import("./ui/Line");
   custom: typeof import("./ui/Custom");
   table: typeof import("./ui/TableTop");
+  sell: typeof import("./ui/Sell");
+  hall: typeof import("./ui/Hall");
 }
 export type PageScript = keyof PageScripts;
+/** …of the pages inside the app: 开店 and the halls' page each stand alone (main.tsx). */
+export type AppPage = Exclude<PageScript, "sell" | "hall">;
 
 const here: Partial<PageScripts> = {};
 /** A page's script has run. */

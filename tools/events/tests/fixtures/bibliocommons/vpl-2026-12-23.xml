@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8" ?> 
+<rss xmlns:bc="http://bibliocommons.com/rss/1.0/modules/event/" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:atom="http://www.w3.org/2005/Atom" version="2.0">
+  <channel>
+    <atom:link href="https://vpl.bibliocommons.com/events/rss/all" rel="self" type="application/rss+xml" />
+    <title>Events | Vancouver Public Library</title>
+    <description>Events RSS feed</description>
+    <link>https://vpl.bibliocommons.com/events</link>
+    <language>en-ca</language>
+    <lastBuildDate>Wed, 23 Dec 2026 07:45:41 UT</lastBuildDate>
+    <generator>BiblioCommons</generator>  <item>
+      <title>Family Stay and Play</title>
+      <description>
+        <![CDATA[<p>Drop in to explore library books and toys during this playtime for connecting with other families.  For ages 0 - 5 years, open to children of all ages and abilities to enjoy and learn together.</p><p><strong>Accessibility Information</strong><br>VPL is committed to making our programs accessible for all. If you have an access need that we have not addressed here, please email us at library@example.org.&nbsp;<br></p><ul><li>Takes place in a programming room </li><li>Participants are welcome to move, stim, or take breaks as needed</li><li>Caregivers may breast or bottle-feed babies anywhere, anytime</li><li>Participants can sit on the floor, in chairs, or stand at any time</li></ul><p><br>For more information on physical access, view the Accessibility information on the <a href="https://www.vpl.ca/location/west-point-grey-branch">West Point Grey Branch</a> page.<br><br></p><ul></ul><ul></ul>]]>
+      </description>
+      <link>https://vpl.bibliocommons.com/events/6b256d816c2ff6003a15faba</link>
+      <guid>https://vpl.bibliocommons.com/events/6b256d816c2ff6003a15faba</guid> 
+      <bc:start_date>2026-12-23T16:30:00Z</bc:start_date>
+      <bc:start_date_local>2026-12-23T09:30</bc:start_date_local>
+      <bc:end_date>2026-12-23T18:30:00Z</bc:end_date>
+      <bc:end_date_local>2026-12-23T11:30</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Activities &amp; Games</category><category domain="Audience">Babies</category><category domain="Audience">Preschool Age Children</category><category domain="Audience">Toddlers</category><category domain="Language">English</category> <bc:location>
+        <bc:name>West Point Grey Branch</bc:name> <bc:id>WPG</bc:id><bc:latitude>49.26371907297911</bc:latitude><bc:longitude>-123.2110434</bc:longitude><bc:number>4566</bc:number><bc:street>West 10th Ave.</bc:street><bc:city>Vancouver</bc:city><bc:zip>V6R 2J1</bc:zip><bc:country>CA</bc:country>
+      </bc:location>  <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Drop-in Resume Clinic</title>
+      <description>
+        <![CDATA[<p>Looking for tips on writing a Canadian style resume that stands out? Meet one-on-one with experienced staff from S.U.C.C.E.S.S. BCNSP to improve your resume and help you land your next interview! <strong>Please bring a copy of your current resume for review.</strong></p><p>In partnership with <a href="https://www.successbcsis.com/" target="_blank">S.U.C.C.E.S.S. BCSIS</a><strong><br></strong></p><p>Registration is not required. Meet in the Level 4 Training Zone.</p><p></p>]]>
+      </description>
+      <link>https://vpl.bibliocommons.com/events/69ea7471f29b90618eff4998</link>
+      <guid>https://vpl.bibliocommons.com/events/69ea7471f29b90618eff4998</guid> 
+      <bc:start_date>2026-12-23T20:30:00Z</bc:start_date>
+      <bc:start_date_local>2026-12-23T13:30</bc:start_date_local>
+      <bc:end_date>2026-12-23T23:30:00Z</bc:end_date>
+      <bc:end_date_local>2026-12-23T16:30</bc:end_date_local>
+      <bc:is_cancelled>true</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Business &amp; Employment</category><category domain="Type">Classes &amp; Workshops</category><category domain="Audience">Adults</category><category domain="Audience">Newcomers</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Central Library</bc:name> <bc:id>CEN</bc:id><bc:latitude>49.279705</bc:latitude><bc:longitude>-123.11562500000002</bc:longitude><bc:number>350 </bc:number><bc:street>West Georgia St.</bc:street><bc:city>Vancouver</bc:city><bc:zip>V6B 6B1</bc:zip><bc:state>British Columbia</bc:state><bc:country>CA</bc:country><bc:location_details>
+          <![CDATA[Level 4 Training Zone]]>
+        </bc:location_details>
+      </bc:location>  <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Winter Chill</title>
+      <description>
+        <![CDATA[<p>Come chill with us in the Teen Space at the Central library! We’ll have cozy snacks, hot drinks, and some winter themed crafts to help you chill out before school starts up.</p><p>For teens 13-18.</p><p>Register <a href="https://www.vpl.ca/survey/index.php/222819?lang=en">HERE</a>.&nbsp;</p><p><strong>Accessibility Information</strong><br></p><p>Teen Services is working to make our programs accessible to all Vancouver teens. If you have an access need that we have not addressed here, please email us at <a href="mailto:library@example.org">library@example.org</a>. </p><ul><li>Takes place in an open space of the library.</li><li>Participants are welcome to move, stim, or take breaks as needed.</li><li>Background music may be played at a low volume</li><li>There may be noticeable scents from craft supplies and snacks.</li><li>Sensory Kits with fidget toys, ear defenders, sunglasses are available</li></ul><p>For more information on physical access, check Accessibility information on the <a href="https://www.vpl.ca/location/central-library">Central Library</a> page.</p>]]>
+      </description>
+      <link>https://vpl.bibliocommons.com/events/6a6133d24523092f0031e695</link>
+      <guid>https://vpl.bibliocommons.com/events/6a6133d24523092f0031e695</guid>       
+      <enclosure url="http://vpl.bibliocommons.com/events/images/full/2209b9b3f4d17c24873dab9e9cab7827/sixteen-miles-out-A9W4Nor4QT8-unsplash.jpg" type="image/jpeg" length="0" />
+      <bc:start_date>2026-12-30T21:00:00Z</bc:start_date>
+      <bc:start_date_local>2026-12-30T14:00</bc:start_date_local>
+      <bc:end_date>2026-12-30T23:00:00Z</bc:end_date>
+      <bc:end_date_local>2026-12-30T16:00</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>true</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Program">Winter Break</category><category domain="Type">Special Events</category><category domain="Audience">Teens</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Central Library</bc:name> <bc:id>CEN</bc:id><bc:latitude>49.279705</bc:latitude><bc:longitude>-123.11562500000002</bc:longitude><bc:number>350 </bc:number><bc:street>West Georgia St.</bc:street><bc:city>Vancouver</bc:city><bc:zip>V6B 6B1</bc:zip><bc:state>British Columbia</bc:state><bc:country>CA</bc:country>
+      </bc:location>  <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Travel Stories: Page and Pavement 在路上: 讀書與旅行</title>
+      <description>
+        <![CDATA[<p><strong>Conducted in Mandarin with Cantonese support.</strong></p><p>Take a journey with us as we  explore the beauty of the world both on the road and on the page. Let's share favourite travel experiences and books about the places you've been or dream of visiting. Each month, we will focus on a specific destination, but who knows where our discussion might take us!</p><ul><li>Nov 10, Ecuador's Book of Nature</li><li>Dec 8, Exploring Prehistoric Art in France</li><li>Jan 5, A Millennium Pilgrimage Step by Step</li></ul><p>This will be a hybrid event. To join this Zoom event you will need a computer, tablet or phone with internet access.&nbsp;No registration required <a href="https://vpl-ca.zoom.us/j/66799633146" target="_blank">ACCESS EVENT HERE</a>.</p><p><em><strong>華語活動, 國語粵語都歡迎</strong></em><br><br>讓我們一起上路, 探訪路上的美景, 書中的美好。分享有趣的旅途見聞, 聊聊和那些地方那些人與事相關的書, 不管是去過的還是想去的。每月鎖定一個目的地, 可誰知道, 這趟不出門的旅行會帶我們到哪流連。<em><strong></strong></em><br></p><ul><li>十一月十號, 厄瓜多爾的自然之書</li><li>十二月八號, 在法國探訪史前藝術</li><li>一月五號, 千年朝聖路一步一步走</li></ul><p>本次活動將在線上線下同步舉行, 請點擊<a href="https://vpl-ca.zoom.us/j/66799633146" target="_blank">此處</a>通過Zoom參會。<strong><br><br></strong><strong>Accessibility Information</strong></p><p>VPL is committed to making our programs accessible for all. If you have an access need that we have not addressed here, please email us at library@example.org.</p><p>The Montalbano Family Theatre has 77 fixed seats and three wheelchair accessible spaces.</p><p>For more information on physical access, view the Accessibility information on the <a href="https://www.vpl.ca/rentals/montalbano-family-theatre" target="_blank">Montalbano Family Theatre</a> page.</p><p><strong>無障礙資訊</strong></p><p>VPL致力於讓所有人都能參與。如果您有這裡未提及的無障礙需求，library@example.org。</p><p>Montalbano Family Theatre設有77個固定座位，以及3個輪椅無障礙座位。</p><p>如需更多有關實地無障礙設施信息，請查看&nbsp;<a href="https://www.vpl.ca/rentals/montalbano-family-theatre" target="_blank">Montalbano Family Theatre</a> 頁面上的無障礙資訊。</p>]]>
+      </description>
+      <link>https://vpl.bibliocommons.com/events/6a9c9b1e4cb69d003e261b8f</link>
+      <guid>https://vpl.bibliocommons.com/events/6a9c9b1e4cb69d003e261b8f</guid>       
+      <enclosure url="http://vpl.bibliocommons.com/events/images/full/13bcd66b3f209ef81a40f55d6fe7a8af/ChineseBookClub2022.png" type="image/png" length="0" />
+      <bc:start_date>2027-01-05T18:00:00Z</bc:start_date>
+      <bc:start_date_local>2027-01-05T11:00</bc:start_date_local>
+      <bc:end_date>2027-01-05T20:00:00Z</bc:end_date>
+      <bc:end_date_local>2027-01-05T13:00</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Book Clubs &amp; Reading Circles</category><category domain="Audience">Adults</category><category domain="Audience">Seniors</category><category domain="Language">國語</category> <bc:location>
+        <bc:name>Central Library</bc:name> <bc:id>CEN</bc:id><bc:latitude>49.279705</bc:latitude><bc:longitude>-123.11562500000002</bc:longitude><bc:number>350 </bc:number><bc:street>West Georgia St.</bc:street><bc:city>Vancouver</bc:city><bc:zip>V6B 6B1</bc:zip><bc:state>British Columbia</bc:state><bc:country>CA</bc:country><bc:location_details>
+          <![CDATA[Montalbano Family Theatre, Level 8]]>
+        </bc:location_details>
+      </bc:location>  <bc:registration_info>
+        <bc:is_required>false</bc:is_required> <bc:capacity>14</bc:capacity>  <bc:is_full>false</bc:is_full> <bc:instructions>
+          <![CDATA[<p>請email: library@example.org<br><br></p>]]>
+        </bc:instructions>      </bc:registration_info>     </item>  <item>
+      <title>Making Sense of the Headlines: What Today&#39;s News Means for Your Money</title>
+      <description>
+        <![CDATA[<p>In this 90-minute online workshop, volunteer CFA charterholders from CFA Society Vancouver will explain the economic stories behind the headlines in plain language and show how they connect. You'll see how events on the other side of the world can show up at the gas pump and the grocery store, and why the Bank of Canada raises or lowers interest rates. You'll also learn how these changes can affect renters, homeowners, savers, workers and retirees here in BC.</p><p>You'll learn:</p><ul> <li>What terms like inflation, interest rates and tariffs      actually mean</li> <li>How a major news event can affect your prices,      borrowing costs, savings, job and government benefits</li> <li>How to read a financial headline more critically</li> <li>A simple checklist for deciding whether a headline      calls for any action</li> <li>Warning signs of investment pitches and scams that take      advantage of worrying news</li></ul><p>No finance background needed. Bring your questions; there will be plenty of time for Q&amp;A. This session is educational and does not provide individual financial advice or market predictions.<br></p><p>Presented in partnership with<a href="https://www.cfasociety.org/vancouver/home" target="_blank"> CFA Society</a>.</p><p><em>To join this Zoom event you will need a computer, tablet or phone with internet access.&nbsp;</em><em>A link and password to join the Zoom session will be sent by email ahead of the program. Registration required.&nbsp;</em></p><p>VPL is committed to making our programs accessible for all. If you have an access need that we have not addressed here, please email us at library@example.org.&nbsp;<br></p><ul><li>Screen brightness can be controlled with your computer settings&nbsp;</li><li>Volume&nbsp;can be controlled with your own headphones</li><li>Close Captioning is available for Zoom Programs</li></ul>]]>
+      </description>
+      <link>https://vpl.bibliocommons.com/events/6b0de15bc3c08a003368878d</link>
+      <guid>https://vpl.bibliocommons.com/events/6b0de15bc3c08a003368878d</guid> 
+      <bc:start_date>2027-01-08T01:30:00Z</bc:start_date>
+      <bc:start_date_local>2027-01-07T18:30</bc:start_date_local>
+      <bc:end_date>2027-01-08T03:00:00Z</bc:end_date>
+      <bc:end_date_local>2027-01-07T20:00</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>true</bc:is_virtual> <category domain="Type">Classes &amp; Workshops</category><category domain="Type">Personal Finance</category><category domain="Audience">Adults</category><category domain="Language">English</category> <bc:registration_info>
+        <bc:is_required>true</bc:is_required> <bc:capacity>120</bc:capacity><bc:number_registered>37</bc:number_registered>  <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Babytime</title>
+      <description>
+        <![CDATA[<p>Rhymes, songs, bounces, and stories for caregivers and their babies. For ages 0 – 18 months.</p><p><strong>Accessibility Information</strong> </p><p>• Caregivers may breast or bottle-feed babies anywhere, anytime&nbsp;</p><p>• Participants can sit on the floor, in chairs or stand at any time&nbsp;</p><p>• The lighting is bright </p><ul></ul><p>VPL is committed to making our programs accessible for all. If you have an access need that we have not addressed here, please email us at <a href="mailto:library@example.org" target="_blank" rel="noreferrer noopener">library@example.org</a>.  </p><p>For more information on physical access, view the Accessibility information on the <a href="https://www.vpl.ca/location/kitsilano-branch" target="_blank" rel="noreferrer noopener">Kitsilano Branch</a> page. </p>]]>
+      </description>
+      <link>https://vpl.bibliocommons.com/events/6b1af07e23be962fea18d4f5</link>
+      <guid>https://vpl.bibliocommons.com/events/6b1af07e23be962fea18d4f5</guid> 
+      <bc:start_date>2027-01-20T17:00:00Z</bc:start_date>
+      <bc:start_date_local>2027-01-20T10:00</bc:start_date_local>
+      <bc:end_date>2027-01-20T17:30:00Z</bc:end_date>
+      <bc:end_date_local>2027-01-20T10:30</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Storytimes</category><category domain="Audience">Babies</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Kitsilano Branch</bc:name> <bc:id>KIT</bc:id><bc:latitude>49.2647144</bc:latitude><bc:longitude>-123.16878129999998</bc:longitude><bc:number>2425</bc:number><bc:street>MacDonald St.</bc:street><bc:city>Vancouver</bc:city><bc:zip>V6K 3Y9</bc:zip><bc:country>CA</bc:country>
+      </bc:location>  <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>    </channel>
+</rss>

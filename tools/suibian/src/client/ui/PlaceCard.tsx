@@ -327,14 +327,15 @@ export function Details({ c, links = true }: { c: CardView; links?: boolean }) {
   );
 }
 
+/** The lists it's on, and since when it's been open: each a link to the page that says so. */
 export function Badges({ c, occasion }: { c: CardView; occasion?: OccasionId }) {
-  if (!c.place.badges?.length) return null;
+  const { badges, since } = c.place;
+  if (!badges?.length && !since) return null;
+  const all = badgesFor(badges, occasion).map((b) => ({ label: `${tx(b.label)}${b.year ? ` ${b.year}` : ""}`, url: b.url, kind: "badge" }));
+  if (since) all.push({ label: t("openSince", { year: since.year }), url: since.url, kind: "badge old" });
   return (
     <p class="badges">
-      {badgesFor(c.place.badges, occasion).map((b, i) => {
-        const label = `${tx(b.label)}${b.year ? ` ${b.year}` : ""}`;
-        return b.url ? <a key={i} class="badge" href={b.url} target="_blank" rel="noopener">{label}</a> : <span key={i} class="badge">{label}</span>;
-      })}
+      {all.map((b, i) => (b.url ? <a key={i} class={b.kind} href={b.url} target="_blank" rel="noopener">{b.label}</a> : <span key={i} class={b.kind}>{b.label}</span>))}
     </p>
   );
 }

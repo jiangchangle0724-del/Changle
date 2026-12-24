@@ -3,19 +3,25 @@
 // the merchant, nobody else.
 import { goodTaxes } from "./tax";
 import { announcedNow } from "./announce";
+import { awaySaid, type Away } from "./away";
 import { healthOf } from "./badges";
 import { slotDays, slotOf } from "./slots";
 import type { BuyerOrder, OfferPage, OfferState, OrderPage, RosterRow, ShopCard } from "../api";
 import { couponsOf, hasCodes, spendSteps } from "./deals";
 import { lineAmount } from "./money";
 import { isSoon, opensAhead } from "./opens";
-import { buyerMayChange, isOpen, leftOf } from "./order";
+import { awayFor, buyerMayChange, isOpen, leftOf } from "./order";
 import { tailOf } from "./phone";
 import { pricedAt } from "./sale";
 import type { OfferBook, Order, Shop } from "./types";
 
 /** A shop as anyone sees it (店铺公告: its notice only while it hangs). */
-export const cardOf = (shop: Shop, now: number): ShopCard => ({ demo: shop.demo ?? false, slug: shop.slug, name: shop.name, kind: shop.kind, about: shop.about, contact: shop.contact, pay: shop.pay, pays: shop.pays, permit: shop.permit, permits: shop.permits, tagline: shop.tagline, look: shop.look, stamps: shop.stamps ?? null, invite: shop.invite ?? null, notice: announcedNow(shop.notice, now), ...(healthOf(shop.permits, shop.permit, shop.checkedAt ?? null) === 2 ? { permitChecked: true as const } : {}) });
+/** 休息几天 (T112): the days it's away, where everybody's told by now. */
+export const awayOf = (shop: Pick<Shop, "away">, now: number): { away?: Away } => {
+  const away = awaySaid(shop.away, now);
+  return away ? { away } : {};
+};
+export const cardOf = (shop: Shop, now: number): ShopCard => ({ demo: shop.demo ?? false, slug: shop.slug, name: shop.name, kind: shop.kind, about: shop.about, contact: shop.contact, pay: shop.pay, pays: shop.pays, permit: shop.permit, permits: shop.permits, tagline: shop.tagline, look: shop.look, stamps: shop.stamps ?? null, invite: shop.invite ?? null, notice: announcedNow(shop.notice, now), ...awayOf(shop, now), ...(healthOf(shop.permits, shop.permit, shop.checkedAt ?? null) === 2 ? { permitChecked: true as const } : {}) });
 
 /** paused: its shop isn't taking orders; soon: 定时开团, put up and still to open (src/engine/opens.ts). */
 export const stateOf = (book: Pick<OfferBook, "shop" | "offer">, now: number): OfferState => (book.shop.status !== "live" ? "paused" : isOpen(book, now) ? "open" : isSoon(book.offer, now) ? "soon" : "closed");
@@ -69,7 +75,7 @@ export function offerPage(book: OfferBook, standing: readonly RosterEntry[], now
     roster,
     orders,
     // (预约时间: the times that can be booked now; a plan with none left says so as an empty list)
-    slots: offer.slots ? slotDays(offer.slots, now, slotTaken) : null,
+    slots: offer.slots ? slotDays(offer.slots, now, slotTaken, false, awayFor(book)) : null,
     now,
   };
 }
@@ -126,6 +132,8 @@ export function orderPage(book: OfferBook, order: Order, now: number): OrderPage
       look: wechat || phone || email || instagram ? { wechat, phone, email, instagram } : undefined,
       color,
       logo,
+      // (休息几天, T112: with no time of its own, they'd come on a day nobody's there. One with a time stands as it was set)
+      ...(offer.kind === "store" && order.slotAt == null && order.pickedAt == null && order.status !== "cancelled" ? awayOf(shop, now) : {}),
     },
     point: book.points.find((p) => p.id === order.pickupId) ?? null,
     rule: book.rules.find((r) => r.id === order.ruleId) ?? null,

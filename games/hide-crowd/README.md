@@ -87,6 +87,10 @@ Locally, `E2E_PORT` picks the test server's port and `PW_CHROMIUM` a Chromium al
 machine. Each browser test closes the phones and screens it opened (the `test` in
 `tests/e2e/helpers.ts`), so write new ones with that `test`.
 
+A page that breaks on somebody's phone tells changle.ca by itself (`src/client/oops.ts`); Steve sees it in
+the back office (数据 · 出错). `node scripts/where.mjs "<a line of the stack>"` gives the line of the source: check
+out the commit it names first.
+
 ## Put it online
 
 Cloudflare builds and publishes the game on every merge into `main` once the repository is

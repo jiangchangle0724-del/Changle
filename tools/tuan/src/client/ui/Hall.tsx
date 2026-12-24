@@ -1,3 +1,4 @@
+import { came } from "../came";
 import { track } from "../track";
 // The halls' page (T94, /tuan/hall), to send to somebody who runs a billiards hall, a KTV, a salon: what 在线预约, 排队等位,
 // 店里的大屏, 台面 and 桌码 do for such a place, told as one evening there. The hall is drawn from above and stays on
@@ -15,7 +16,7 @@ import { getLang, t, type Key } from "../i18n";
 import { lookHref } from "../look";
 import { IconCalendar, IconCheck, IconNext, Stars, svg, TopBar, useLang, useTitle } from "./common";
 
-const APPLY = `${BASE}/my/apply`;
+const APPLY = `${BASE}/my/apply?book`;
 
 // ---------- the hall, from above ----------
 
@@ -471,3 +472,5 @@ export function Hall() {
     </div>
   );
 }
+
+came("hall", { Hall });

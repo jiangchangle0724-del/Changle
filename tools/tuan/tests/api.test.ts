@@ -977,7 +977,7 @@ describe("changing a group buy", () => {
     await place(at, [["土鸡蛋", 1000]], { phone: "604-555-0177", how: "delivery", pickupId: undefined, ruleId: at.rule("列治文"), address: "8888 No. 3 Rd" });
     const doc = (await docOf(at)).data;
     // (its kind too, and what it charges where it charges anything: 税, T73)
-    expect(doc.shop).toEqual({ slug: at.slug, name: "大米团（测试）", kind: "leader" });
+    expect(doc.shop).toEqual({ slug: at.slug, name: "大米团（测试）", kind: "leader", status: "live" });
     expect(doc.offer).toMatchObject({ id: at.id, status: "open", title: "本周大米团 · 周五到货", roster: "names" });
     expect(doc.items.map((i) => [i.name, i.used, i.sold])).toEqual([["五常大米 10kg", true, 2000], ["东北珍珠米 15lb", false, 0], ["黄小米 2lb", false, 0], ["土鸡蛋 30 枚", true, 1000], ["手切羊肉片", false, 0]]);
     expect(doc.items[0]).toMatchObject({ id: at.item("五常大米"), section: "米面", detail: "当季新米", price: 3800, unit: "bag", step: 1000, least: 1000, stock: 40_000, perBuyer: null });
@@ -3434,8 +3434,8 @@ describe("T44 · one quote and one document revision", () => {
 
 describe("the pages", () => {
   /** A page as a phone asks for it: its status, its text, its headers. */
-  async function open(path: string, method = "GET") {
-    const res = await worker.fetch(new Request(`https://changle.ca${path}`, { method, headers: { "cf-connecting-ip": network } }), env);
+  async function open(path: string, method = "GET", cookie = "") {
+    const res = await worker.fetch(new Request(`https://changle.ca${path}`, { method, headers: { "cf-connecting-ip": network, ...(cookie && { cookie }) } }), env);
     return { status: res.status, html: await res.text(), headers: res.headers };
   }
   const titleOf = (html: string) => /<title>([^<]*)<\/title>/.exec(html)?.[1];
@@ -3455,7 +3455,39 @@ describe("the pages", () => {
       expect(html).toMatch(/<meta name="usual-styles" content="\/tuan\/assets\/usual-[A-Z0-9]+\.css" \/>/);
       expect(html).toMatch(/<meta name="other-styles" content="\/tuan\/assets\/other-[A-Z0-9]+\.css" \/>/);
     }
-    expect((await open("/tuan/my")).html).not.toMatch(/data-for|usual-styles/);
+    // a merchant's the same (T107), with what every one of them says; all of them wear one stylesheet
+    for (const [path, name] of Object.entries({ "/tuan/my": "home", "/tuan/my/orders": "list", "/tuan/my/apply": "apply", [`/tuan/my/t/${at.id}`]: "orders", [`/tuan/my/s/${at.slug}/bookings`]: "bookings" })) {
+      const { html } = await open(path);
+      expect([path, [...new Set([...html.matchAll(/ data-for="([^"]*)"/g)].map((one) => one[1]))]]).toEqual([path, [name]]);
+      expect([path, [...html.matchAll(/<script type="module"([^>]*) src="([^"]+)"/g)].map((one) => /data-for="(\w+)"/.exec(one[1])?.[1] ?? "")]).toEqual([path, ["", name, ""]]);
+      expect(html).not.toContain("usual-styles");
+    }
+  });
+
+  it("holds the first frame of a page the phone says it has, and of no other (翻页不闪白, T107)", async () => {
+    const at = await start();
+    const held = (html: string) => [...html.matchAll(/<script type="module"[^>]*>/g)].map((one) => one[0].includes('blocking="render"'));
+    const build = async (path: string) => /<meta name="build" content="([bm][A-Z0-9]{8})"/.exec((await open(path)).html)![1];
+    const [b, m] = [await build("/tuan/"), await build("/tuan/my")];
+    const shop = `/tuan/s/${at.slug}`;
+    // a phone that says nothing, says it of an older version, or of another page: its opening screen is better
+    for (const cookie of ["", "tuan-has=bAAAAAAAA.home.shop", `tuan-has=${b}.home`, `tuan-has=${m}.shop`, `tuan-has=${b}.shop<script>`, `x-tuan-has=${b}.shop`]) {
+      const { html } = await open(shop, "GET", cookie);
+      expect([cookie, held(html)]).toEqual([cookie, [false, false]]);
+      expect(html).toMatch(/<link rel="stylesheet" data-for="shop" href="\/tuan\/assets\/shop-/);
+    }
+    const said = `seen=1; tuan-has=${b}.home.shop.book~${m}.home.bookings; other=2`;
+    const mine = await open(shop, "GET", said);
+    expect(held(mine.html)).toEqual([true, true]);
+    // (in the head, or the browser wouldn't wait; and in the styles the usual pages share, which are there too)
+    expect(mine.html.indexOf('blocking="render"')).toBeLessThan(mine.html.indexOf("</head>"));
+    expect(mine.html).toMatch(/<link rel="stylesheet" data-for="" href="\/tuan\/assets\/usual-[A-Z0-9]+\.css" \/>/);
+    expect((await open("/tuan/b/K7M2PQ", "GET", said)).html).toMatch(/<link rel="stylesheet" data-for="book" href="\/tuan\/assets\/book-/);
+    expect(held((await open("/tuan/my", "GET", said)).html)).toEqual([true, true, true]);
+    expect(held((await open(`/tuan/my/s/${at.slug}/bookings`, "GET", said)).html)).toEqual([true, true, true]);
+    expect(held((await open("/tuan/my/orders", "GET", said)).html)).toEqual([false, false, false]);
+    // an answer that isn't a page is left alone
+    expect((await open("/tuan/api/home", "GET", said)).html).not.toContain("blocking");
   });
 
   it("is one file for home, a group buy, an order and a shop: never kept, nothing foreign runs on it, no search engine lists any but home and a shop that's shown", async () => {
@@ -3465,7 +3497,7 @@ describe("the pages", () => {
       expect([path, res.status]).toEqual([path, 200]);
       expect(res.headers.get("content-type")).toMatch(/^text\/html/);
       expect(res.html).toContain('<div id="app"></div>');
-      expect(res.html).toMatch(/<script type="module" src="\/tuan\/assets\/app-[A-Z0-9]+\.js" blocking="render"><\/script>/);
+      expect(res.html).toMatch(/<script type="module" src="\/tuan\/assets\/app-[A-Z0-9]+\.js"><\/script>/);
       expect(res.html).toMatch(/<link rel="modulepreload" href="\/tuan\/assets\/chunk-[A-Z0-9]+\.js" \/>/);
       // (a merchant's pages have all the styles; a buyer's, one sheet: this page's own)
       expect(res.html.match(/<link rel="stylesheet"/g)).toHaveLength(1);
@@ -3698,10 +3730,12 @@ describe("the pages", () => {
     expect(titleOf(shopPage.html)).toBe("大米团（测试） · 温村好物 Van Finds");
     expect((await open("/tuan/s/no-such-shop")).status).toBe(404);
     expect((await open("/tuan/s/Not%20A%20Shop")).status).toBe(404);
-    // changing a group buy, starting one, what a shop says about itself and its customers are the same page again
+    // changing a group buy, starting one, what a shop says about itself and its customers are the same page again, each
+    // with its own script (T107)
+    const bare = (html: string) => html.replace(/<(?:link|script)[^>]* data-for="[^"]*"[^>]*>(?:<\/script>)?/g, "").split("\n").filter((line) => line.trim()).join("\n");
     for (const path of [`/tuan/my/t/${at.id}/edit`, "/tuan/my/t/zzzz9999/edit", `/tuan/my/new/${at.slug}`, "/tuan/my/new/no-such-shop", `/tuan/my/s/${at.slug}`, "/tuan/my/s/no-such-shop", `/tuan/my/s/${at.slug}/customers`]) {
       const res = await open(path);
-      expect([path, res.status, res.html === real.html]).toEqual([path, 200, true]);
+      expect([path, res.status, bare(res.html) === bare(real.html)]).toEqual([path, 200, true]);
     }
     for (const path of [`/tuan/my/t/${at.id}/orders`, "/tuan/my/new", "/tuan/my/new/Not%20A%20Shop", `/tuan/my/new/${at.slug}/more`, `/tuan/my/s/${at.slug}/more`]) expect([path, (await open(path)).status]).toEqual([path, 404]);
     // …and the API still wants the sign-in
@@ -4077,6 +4111,14 @@ describe("asking to open a shop", () => {
     expect(await pageOf(`/tuan/t/${made.data.id}`)).toBe(404);
     // the merchant sees it as their own
     expect(said(await get(`/my/offers/${made.data.id}`, { session: SESSION.asker2 }))).toBe("ok");
+    // (T108: its shelf can be filled meanwhile too, once; the editor knows that the shop's still waiting)
+    const shelf = await post<Made>(`/my/shops/${slug}/store`, {}, { session: SESSION.asker2 });
+    expect(shelf.status).toBe(200);
+    expect((await post<Made>(`/my/shops/${slug}/store`, {}, { session: SESSION.asker2 })).data.id).toBe(shelf.data.id);
+    expect((await get<MyOfferDoc>(`/my/offers/${shelf.data.id}/doc`, { session: SESSION.asker2 })).data).toMatchObject({ shop: { status: "pending" }, offer: { kind: "store", status: "draft" } });
+    expect(said(await get(`/offers/${shelf.data.id}`))).toBe("404 notfound");
+    // (T109: what it said of being paid and reached counts among its first steps)
+    expect(mine.shops[0].tells).toEqual({ pay: true, reach: true });
 
     // the owner: a mail with the shop's name and who asked (what it says stays behind the sign-in), and the asking at the top of their home
     const told = await mails();
@@ -5176,6 +5218,21 @@ describe("手机推送", () => {
     expect((await read("zzzz9999")).status).toBe(404);
   });
 
+  it("加到日历 (T110): when something's to be picked up at a shop, with the address of that shop's own place", async () => {
+    const at = await start({ points: [{ name: "本拿比", address: "123 Example St, Burnaby", hours: "" }] });
+    const other = await start();
+    const { points } = await page(at);
+    const read = async (query: string, slug = at.slug) => worker.fetch(new Request(`https://changle.ca/tuan/api/shops/${slug}/pickup.ics?${query}`, { headers: { "cf-connecting-ip": network } }), env);
+    const from = Math.ceil(Date.now() / HOUR) * HOUR + DAY;
+    const file = await read(`at=${from}&end=${from + HOUR}&how=pickup&point=${points[0].id}`);
+    expect([file.status, file.headers.get("content-type")]).toEqual([200, "text/calendar; charset=utf-8"]);
+    expect((await file.text()).replace(/\r\n /g, "")).toContain("LOCATION:123 Example St\\, Burnaby");
+    // (another shop's place isn't this one's; a day; and nothing that isn't a time)
+    expect(await (await read(`at=${from}&end=${from + HOUR}&point=${points[0].id}`, other.slug)).text()).not.toContain("LOCATION");
+    expect(await (await read(`day=${new Date(from).toISOString().slice(0, 10)}&lang=en`)).text()).toContain("SUMMARY:Pick up · ");
+    for (const query of ["", "at=1&end=2", `at=${from}&end=${from}`, "day=2020-01-01", "day=soon"]) expect((await read(query)).status, query).toBe(404);
+  });
+
   it("上新提醒: a kept shop's group buy put up ahead is said as coming, with when it opens; its news says so too", async () => {
     const lead = { session: SESSION.leader };
     const at = await start();
@@ -6014,6 +6071,19 @@ describe("T53 · merchant retries and concurrent edits", () => {
       shop: { tagline: "新鲜松塔", about: "每周六出炉" }, listed: false, notice,
     });
     expect((await post<MyShopPage>(path, { ...old, changed: ["notice"], notice: null }, leader)).data.notice).toBeNull();
+  });
+
+  it("T109 · 怎么收款、怎么找你: only those two are saved from their own sheet, and 今天 knows once they're there", async () => {
+    const { slug } = await start();
+    const path = `/my/shops/${slug}`;
+    const mine = async () => (await get<MyHome>("/my", leader)).data.shops.find((one) => one.slug === slug)!.tells;
+    await post(path, { changed: ["contact", "pay", "pays", "about", "look.instagram"], contact: "", pay: "", pays: { ways: [], email: "", cardFee: 0, tax: { gst: true, gstNo: "123456789RT0001", pst: false, pstNo: "", tips: true } }, about: "每周六出炉", look: { instagram: "" } }, leader);
+    expect(await mine()).toEqual({ pay: false, reach: false });
+    // (as src/client/ui/TellSheet.tsx sends it: the taxes said before go along, the rest isn't in it)
+    const { pays } = (await get<MyShopPage>(path, leader)).data.shop;
+    const saved = await post<MyShopPage>(path, { changed: ["pays", "look.wechat", "look.phone"], pays: { ...pays, ways: ["etransfer", "cash"], email: "bakery@example.com" }, look: { wechat: "bakery-test", phone: "" } }, leader);
+    expect(saved.data.shop).toMatchObject({ about: "每周六出炉", pays: { ways: ["cash", "etransfer"], email: "bakery@example.com", tax: { gst: true, tips: true } }, look: { wechat: "bakery-test" } });
+    expect(await mine()).toEqual({ pay: true, reach: true });
   });
 
   it("M06 · two simultaneous edits to separate parts of the shop layout both stick", async () => {

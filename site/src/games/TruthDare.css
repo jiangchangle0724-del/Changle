@@ -382,6 +382,13 @@
   place-items: center;
   will-change: transform;
 }
+.td-drawn-bottle {
+  position: relative;
+}
+.td-drawn-bottle > img:first-child {
+  display: block;
+  width: 100%;
+}
 
 /* everyone round it, on the neon itself */
 .td-seats {
@@ -1293,6 +1300,10 @@
 /* a narrow card (a small phone on its side): its kind in words, without the picture of it */
 @container td-card (max-width: 290px) {
   .td-face .kind-tag > svg {
+    display: none;
+  }
+  /* (with flames after it, the two buttons beside it are words too) */
+  .td-face-top:has(.td-flames) .td-swap svg {
     display: none;
   }
 }

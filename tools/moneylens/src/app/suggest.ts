@@ -1,11 +1,13 @@
 // Suggestions are derived from the open vault. Only explicit choices teach the model: a rule,
 // dictionary entry or earlier guess must never turn into hundreds of votes for itself.
-import { guessFor, type Book } from "../core/classify";
+import { guessFor, whoOf, type Book } from "../core/classify";
 import { daysBetween } from "../core/dates";
 import type { Txn } from "../core/model";
+import { howName, said } from "../core/how";
 import { findRecurring, type Charge, type Recurring, type Rhythm } from "../core/recurring";
 import { fold } from "../core/text";
 import type { Store } from "../vault/sync";
+import { HINTS } from "./hints";
 import { accounts, bookOf, txns } from "./ledger";
 import { learnable } from "./transactions";
 
@@ -44,11 +46,27 @@ function words(text: string): string[] {
 }
 
 // Remove standalone number runs first so all branches of one merchant share a tokenization.
-function terms(description: string, memo?: string) {
-  const name = words(description);
+const bare = (text: string): string => text.replace(/\b\d+\b/g, " ");
+function terms(line: Pick<Txn, "description" | "memo">) {
+  const name = words(bare(whoOf(line)));
   const tokens = new Set(name);
-  if (memo) for (const word of words(memo)) tokens.add(word);
+  if (line.memo) for (const text of [line.description, line.memo]) for (const word of words(bare(text))) tokens.add(word);
   return { place: name.join(" "), tokens };
+}
+
+// ("PAY" is the bank's own word for it where a line of money in begins or ends with it, or the part that says how it
+// came does; and is no wallet's name)
+const PAY = /^(?:PAY|PAIE)(?: |$)|(?:^|(?<!APPLE|GOOGLE|SAMSUNG|SHOP|AMAZON|BILL) )PAY$/, WITHDRAWN = /(?:^| )(?:WITHDRAWAL|RETRAIT|W D)(?: |$)/;
+/**
+ * A guess from a word in the wording (`guessFor`), and where none says anything, from the bank's own words for the
+ * line: money in that it calls "PAY" is pay, and cash from a machine goes on what no statement can say.
+ */
+function hintOf(line: Txn, book: Book): { category: string; by: string } | null {
+  const hint = guessFor(line, book), has = (id: string): boolean => book.categories.some((c) => c.id === id);
+  if (hint) return hint;
+  const { how, itself } = said(line.description);
+  if (line.amount > 0) return [line.description, how].some((words) => PAY.test(fold(words))) && has("pay") ? { category: "pay", by: "PAY" } : null;
+  return itself && WITHDRAWN.test(fold(how)) && has("other") ? { category: "other", by: howName(how) } : null;
 }
 
 /** The latest filed month, not the device clock, anchors the weights. Quarters are exact in any input order. */
@@ -76,10 +94,10 @@ export function train(lines: readonly Txn[], book: Book, currencies: ReadonlyMap
     const category = line.category!;
     const age = anchor - month(line.posted);
     const weight = age < 6 ? 1 : age < 12 ? 0.75 : age < 24 ? 0.5 : 0.25;
-    const description = line.description.replace(/\b\d+\b/g, " ");
+    const description = bare(line.description);
     let parsed = line.memo ? undefined : names.get(description);
     if (!parsed) {
-      parsed = terms(description, line.memo);
+      parsed = terms(line);
       if (!line.memo) names.set(description, parsed);
     }
     const { place, tokens } = parsed;
@@ -118,7 +136,7 @@ export function train(lines: readonly Txn[], book: Book, currencies: ReadonlyMap
     // P(word|c) = (1 + weight) / (V + mass[c]). A prior proportional to V + mass[c]
     // cancels one denominator. Drop the constant shared by all categories.
     let matches = 0;
-    for (const by of terms(line.description.replace(/\b\d+\b/g, " "), line.memo).tokens) {
+    for (const by of terms(line).tokens) {
       const term = vocabulary.get(by);
       if (!term) continue;
       let matched = false;
@@ -134,7 +152,7 @@ export function train(lines: readonly Txn[], book: Book, currencies: ReadonlyMap
     for (const [id, c] of candidates) {
       c.score -= (matches - 1) * Math.log1p(mass.get(id)! / vocabulary.size);
     }
-    const hint = guessFor(line, direction);
+    const hint = hintOf(line, direction);
     if (hint) {
       const c = forCategory(hint.category);
       c.hint = hint.by;
@@ -181,7 +199,8 @@ export function train(lines: readonly Txn[], book: Book, currencies: ReadonlyMap
 export function guesser(store: Store): Predict {
   const cached = models.get(store);
   if (cached?.version === store.changes) return cached.predict;
-  const predict = train(txns(store), bookOf(store), new Map(accounts(store).map((a) => [a.id, a.currency])));
+  // (the words a place is guessed by are asked for here alone, and stay out of the app's first download)
+  const predict = train(txns(store), { ...bookOf(store), hints: HINTS }, new Map(accounts(store).map((a) => [a.id, a.currency])));
   models.set(store, { version: store.changes, predict });
   return predict;
 }
