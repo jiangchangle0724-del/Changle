@@ -303,43 +303,79 @@ function billOf(app: Bill["app"], pages: readonly OnePage[]): Bill {
 }
 
 /** Money that only moves within the app, or between it and the person's own bank or card, by the app's own words. */
-const WITHIN = /余额宝|零钱通|转入零钱|小荷包|余额自动转入/, MOVED = /提现|充值到余额|零钱充值|余额充值|还款|账户存取/;
+const WITHIN = /余额宝|零钱通|转入零钱|小荷包|余额自动转入/, MOVED = /提现|充值到余额|零钱充值|余额充值|账户存取/, CAME = /退款|充值到余额|零钱充值|余额充值/;
+/** The kinds an app leaves out of what a month came to: money moved, borrowed and paid back, put by. */
+const APART = /^(?:账户存取|信用借还|投资理财)$/;
+/**
+ * What the app files it under. "Transfers and red packets" is one kind there, and the name says which of the two it is.
+ * A bank's credit card paid back is left to its own words (classify.ts): with no such card kept, the payment is the only
+ * trace of what it bought, while what was bought on the app's own credit (花呗) is in this very list.
+ */
+const kindOf = (p: Paid): string | undefined => (/信用卡/.test(p.name) ? undefined : p.kind === "转账红包" && !p.name.includes("红包") ? "转账"
+  : p.kind ?? (/(?:花呗|白条|借呗).*还款/.test(p.name) ? "信用借还" : MOVED.test(p.name) ? "账户存取" : undefined));
 /** How the app puts a payment to somebody before their name. */
 const HOW = /^(扫二维码付款|扫码付款|二维码收款|转账|微信红包|付款)[-—－]?(给|来自|发给)?/;
 
 /** Where on the pictures a line of the statement stands, and whether it was read with doubt. By the line's `ref`. */
 export type Where = { shot: number; y: number; y1: number; unsure?: boolean };
 
+/**
+ * What a payment is known by, whichever picture or export it comes in with: its minute and how much it was, and which
+ * of several alike it is. (Which way the money went is not in it: a minus is the first thing a poor picture loses.)
+ */
+function refOf(posted: Day, time: string, amount: number, taken: (ref: string) => boolean): string {
+  const ref = `@${posted} ${time} ${Math.abs(amount)}`;
+  let n = 1;
+  while (taken(n > 1 ? `${ref} ${n}` : ref)) n++;
+  return n > 1 ? `${ref} ${n}` : ref;
+}
+
 /** What was read, as a statement of the app's account: one line for each payment, in yuan; and where each stands. */
 export function statementOf(read: Bill): { statement: ParsedStatement; where: Map<string, Where> } {
-  const count = new Map<string, number>(), lines: ParsedLine[] = [], where = new Map<string, Where>();
+  const lines: ParsedLine[] = [], where = new Map<string, Where>();
   for (const p of read.paid) {
     // (money that only changes its place within the app is neither spent nor come in)
     if (p.neutral && WITHIN.test(p.name)) continue;
-    const key = `${p.posted} ${p.time} ${p.amount}`, n = (count.get(key) ?? 0) + 1, how = HOW.exec(p.name), who = how ? tidy(p.name.slice(how[0].length), 80) : "";
-    count.set(key, n);
-    // (its minute is what tells it from any other, whichever picture or export it comes in with)
-    const ref = `@${key}${n > 1 ? ` ${n}` : ""}`;
+    const how = HOW.exec(p.name), who = how ? tidy(p.name.slice(how[0].length), 80) : "", trade = kindOf(p), ref = refOf(p.posted, p.time, p.amount, (r) => where.has(r));
     where.set(ref, { shot: p.shot, ...p.at, ...(p.unsure || p.neutral ? { unsure: true } : {}) });
     lines.push({
-      posted: p.posted, amount: p.amount, description: who || p.name, ...(how && who ? { memo: how[1]! } : {}),
-      ...(p.kind ? { trade: p.kind } : MOVED.test(p.name) ? { trade: "账户存取" } : {}), ref,
+      posted: p.posted, amount: p.neutral && CAME.test(p.name) ? Math.abs(p.amount) : p.amount, description: who || p.name, ...(how && who ? { memo: how[1]! } : {}),
+      ...(trade ? { trade } : {}), ref,
     });
   }
-  const days = lines.map((l) => l.posted).filter(isDay).sort();
   return { where, statement: {
-    parser: `${read.app}-shot`, account: { kind: "chequing", currency: "CNY", wallet: read.app satisfies Wallet }, ...(days.length ? { from: days[0]!, to: days.at(-1)! } : {}),
-    lines, unread: read.cut.length, ...(read.cut.length ? { unreadWords: read.cut.slice(0, 5) } : {}), warnings: [], ...(read.months.length ? { months: read.months } : {}),
+    parser: `${read.app}-shot`, account: { kind: "chequing", currency: "CNY", wallet: read.app satisfies Wallet }, ...spanned(lines),
+    lines, unread: read.cut.length, ...(read.cut.length ? { unreadWords: read.cut.slice(0, 5) } : {}),
+    warnings: [...where.values()].some((w) => w.unsure) ? ["read-with-doubt"] : [], ...(read.months.length ? { months: read.months } : {}),
   } };
+}
+function spanned(lines: readonly ParsedLine[]): { from?: Day; to?: Day } {
+  const days = lines.map((l) => l.posted).filter(isDay).sort();
+  return days.length ? { from: days[0]!, to: days.at(-1)! } : {};
+}
+
+/** A line put right by the person, who has its picture before them. It keeps its place and its minute, and is in no more doubt. */
+export function putRight(read: { statement: ParsedStatement; where: ReadonlyMap<string, Where> }, index: number, to: { posted: Day; amount: number; description: string }): { statement: ParsedStatement; where: Map<string, Where> } {
+  const { statement } = read, line = statement.lines[index]!, others = new Set(statement.lines.flatMap((l, i) => (i !== index && l.ref ? [l.ref] : [])));
+  const time = /^@\S+ (\S+)/.exec(line.ref ?? "")?.[1], ref = time === undefined ? line.ref : refOf(to.posted, time, to.amount, (r) => others.has(r));
+  const lines = statement.lines.map((l, i) => (i === index ? { ...l, ...to, ...(ref ? { ref } : {}) } : l)), where = new Map(read.where), was = where.get(line.ref ?? "");
+  if (was && ref) {
+    const { unsure: _, ...stands } = was;
+    where.delete(line.ref!);
+    where.set(ref, stands);
+  }
+  const { from: _from, to: _to, ...rest } = statement;
+  return { where, statement: { ...rest, ...spanned(lines), lines, warnings: statement.warnings.filter((w) => w !== "read-with-doubt" || [...where.values()].some((one) => one.unsure)) } };
 }
 
 /**
  * How much of what the app says went out in a month is not among `lines` (which are the account's, with what is new):
- * null when nothing is. `returned`: what was paid back whole and left out, which the app may count or not.
+ * null when nothing is, below zero when there is more. `returned`: what was paid back whole and left out, which the app
+ * may count or not.
  */
-export function missingOf(said: MonthSaid, lines: readonly { posted: Day; amount: number }[], returned = 0): number | null {
+export function missingOf(said: MonthSaid, lines: readonly { posted: Day; amount: number; trade?: string }[], returned = 0): number | null {
   if (said.out === undefined) return null;
-  const spent = lines.reduce((all, l) => all + (l.amount < 0 && monthOf(l.posted) === said.month ? -l.amount : 0), 0), short = said.out - spent;
+  const spent = lines.reduce((all, l) => all + (l.amount < 0 && monthOf(l.posted) === said.month && !APART.test(l.trade ?? "") ? -l.amount : 0), 0), short = said.out - spent;
   return short === 0 || short === returned ? null : short;
 }
 
@@ -353,10 +389,10 @@ export function dayInName(name: string): Day | null {
   return found ? makeDay(Number(found[1]), Number(found[2]), Number(found[3])) : null;
 }
 
-/** "2026:12:22 16:48:05" as cameras and iPhones write it into a picture (EXIF), wherever it stands in its first bytes. */
+/** The day phones write into a picture, wherever it stands in its first bytes: "2026:12:22 16:48:05" (EXIF), or "2026-12-22T16:48:05" as when it was made (XMP). */
 export function dayInside(bytes: Uint8Array): Day | null {
   const text = Array.from(bytes.subarray(0, 65_536), (b) => (b >= 32 && b < 127 ? String.fromCharCode(b) : " ")).join("");
-  const found = /(20\d\d):([01]\d):([0-3]\d) [0-2]\d:[0-5]\d:[0-5]\d/.exec(text);
+  const found = /(20\d\d):([01]\d):([0-3]\d) [0-2]\d:[0-5]\d:[0-5]\d/.exec(text) ?? /(?:CreateDate|DateCreated|DateTimeOriginal)\W{1,3}(20\d\d)-([01]\d)-([0-3]\d)T/.exec(text);
   return found ? makeDay(Number(found[1]), Number(found[2]), Number(found[3])) : null;
 }
 

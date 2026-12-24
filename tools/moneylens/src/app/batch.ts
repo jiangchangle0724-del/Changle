@@ -55,7 +55,7 @@ export type Item = { key: number; drop?: string; name?: string } & (
 export type FoundItem = Item & { at: "found" };
 
 /** Why a statement is looked at before it goes in: a question the file leaves, a guess, or something that does not agree. */
-export type Look = "failed" | "asks" | "whose" | "guessed" | "mismatch" | "unread" | "likely";
+export type Look = "failed" | "asks" | "whose" | "guessed" | "mismatch" | "unread" | "doubt" | "likely";
 
 export function lookOf(found: Found): Look | null {
   if (found.failed) return "failed";
@@ -67,6 +67,7 @@ export function lookOf(found: Found): Look | null {
   if (found.shown.reconciliation.status === "mismatch") return "mismatch";
   // (lines nobody could read are none of the account's where the sums agree without them)
   if (found.statement.unread > 0 && found.shown.reconciliation.status !== "reconciled") return "unread";
+  if (found.statement.warnings.includes("read-with-doubt")) return "doubt";
   return found.shown.counts.likely > 0 ? "likely" : null;
 }
 

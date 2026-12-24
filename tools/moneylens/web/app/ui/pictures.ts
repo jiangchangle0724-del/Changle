@@ -46,15 +46,21 @@ function dots(picture: ImageBitmap, width: number, from: number, to: number, sca
 
 /**
  * Reads the chosen pictures, one after the other, and answers as the reading of a file does: a statement for each app
- * there is a bill of, or why not. `here`: whether the screen still waits; once it does not, the answer is null.
+ * there is a bill of, or why not. `here`: whether the screen still waits; once it does not, the answer is null. `stop`:
+ * puts the worker away at once, in the middle of a picture.
  */
-export async function readPictures(files: readonly File[], here: () => boolean, went: (now: Went) => void): Promise<Reading | null> {
+export function readPictures(files: readonly File[], here: () => boolean, went: (now: Went) => void): { done: Promise<Reading | null>; stop: () => void } {
+  let ocr: Ocr | undefined;
+  return { done: readAll(files, here, went, (started) => (ocr = started)), stop: () => ocr?.end() };
+}
+
+async function readAll(files: readonly File[], here: () => boolean, went: (now: Went) => void, started: (ocr: Ocr) => void): Promise<Reading | null> {
   const today = todayHere(), shots: Shot[] = [];
   let ocr: Ocr | undefined, fetching: number | null = 0, now: Went = { n: 1, of: files.length, part: 0, fetching, picture: null, pieces: [], found: 0 };
   const say = (next: Partial<Went>): void => { if (here()) went((now = { ...now, ...next })); };
   const count = (more: readonly Shot[]): number => { const read = readShots(more); return read.ok ? read.bills.reduce((n, bill) => n + bill.paid.length, 0) : 0; };
   try {
-    ocr = startOcr((part) => { if (fetching !== null) say({ fetching: (fetching = part) }); });
+    started((ocr = startOcr((part) => { if (fetching !== null) say({ fetching: (fetching = part) }); })));
     for (const [i, file] of files.entries()) {
       let picture: ImageBitmap;
       try {

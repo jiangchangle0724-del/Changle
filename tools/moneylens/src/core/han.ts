@@ -21,6 +21,10 @@ const SPENT: Record<string, string> = {
   insurance: "保险 车险",
   fees: "手续费 罚款 罚单 滞纳金",
   taxes: "税费 税款 税务 个税 报税",
+  // (a payment app's own kinds for money that only moves: to and from the person's bank, what they borrowed there, what they put by)
+  transfer: "账户存取",
+  "card-payment": "信用借还 花呗还款 白条还款",
+  investing: "投资理财",
 };
 /** The same for money that comes in; anything else that comes in is what it is when spent, a refund of it. */
 const CAME: Record<string, string> = { pay: "工资 薪水 薪资 奖金 工钱 小费 兼职", interest: "利息 收益", benefits: "退税 补助 牛奶金", "other-income": "红包 卖出 卖掉 卖了 二手" };

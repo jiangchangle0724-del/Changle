@@ -15,7 +15,7 @@ import { IconCheck, Note, todayHere } from "./common";
 import { Chevron } from "./glyphs";
 import { dayText } from "./meters";
 
-const LOOKS: Record<Look, Key> = { failed: "manyFailed", asks: "manyAsks", whose: "manyWhose", guessed: "manyGuessed", mismatch: "manyMismatch", unread: "manyUnreadLines", likely: "manyLikely" };
+const LOOKS: Record<Look, Key> = { failed: "manyFailed", asks: "manyAsks", whose: "manyWhose", guessed: "manyGuessed", mismatch: "manyMismatch", unread: "manyUnreadLines", doubt: "manyDoubt", likely: "manyLikely" };
 
 type Of = FoundItem | (Item & { at: "saved" });
 /** An account and its statements: one the vault holds, or a new one, with the colour its card has or will have. */

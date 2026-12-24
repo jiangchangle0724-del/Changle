@@ -54,7 +54,8 @@ export type Warning =
   | "other-currency-lines" // lines in a currency that isn't the account's were kept as printed (IN-4)
   // The two things a CSV file can leave open (anycsv.ts). The preview asks the person, and the answer is kept with the account.
   | "date-order-guessed" // which number in "03/04/2026" is the month was assumed; nothing in the file settles it
-  | "sign-guessed"; // which amounts are money out was assumed, not read off the file
+  | "sign-guessed" // which amounts are money out was assumed, not read off the file
+  | "read-with-doubt"; // some lines were read off a picture with doubt (shots.ts): the preview shows them beside it
 
 /** One account's part of one file. */
 export type ParsedStatement = {
