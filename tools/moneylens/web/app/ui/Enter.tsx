@@ -120,7 +120,7 @@ function Sheet({ store, initial, back, keeping, saved }: { store: Store; initial
           <h2 id="enter-title" tabIndex={-1}>{t("ledgerEnter")}</h2>
           <p class="hint">{t("enterHint")}</p>
         </div>
-        <button type="button" class="btn btn-quiet" aria-label={t("askClose")} onClick={() => close()}>
+        <button type="button" class="btn btn-quiet" aria-label={t("snackClose")} onClick={() => close()}>
           <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
         </button>
       </div>

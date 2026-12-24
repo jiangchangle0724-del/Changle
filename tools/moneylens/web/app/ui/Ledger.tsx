@@ -730,7 +730,7 @@ function Line({ row, part, balance, merchantLines, all, open, toggle, categoryTe
         <span class="list-sub facts">
           {txn.splits?.length ? txn.splits.map((p, i) => <span key={i}>{categoryText(p.category)} · {moneyText(p.amount, account.currency)}</span>) : <span class={isUnsorted(row) ? "line-unsorted" : undefined}>{categoryText(current)}</span>}
           {all && <span>{heldName(account.name)}</span>}
-          {row.told && <span>{t("fxAbout", { amount: moneyText(row.told.amount, row.told.currency) })}</span>}
+          {row.told && <span>{t("fxAbout", { amount: amountText(Math.abs(row.told.amount), row.told.currency) })}</span>}
           {open && (txn.splits?.length ? <span class="line-source">{t("sourceSplit")}</span> : classified.source !== "none" && <span class="line-source">{t(SOURCE[classified.source])}</span>)}
           {open && txn.importId === undefined && <span class="line-source">{t("sourceEntered")}</span>}
         </span>
