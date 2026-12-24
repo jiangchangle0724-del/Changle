@@ -409,7 +409,7 @@ export class Stage {
 
   /**
    * 影子（src/host/shadow.ts）：自己最快的那一次这会儿的样子，每帧给；没有是 null。
-   * rival（来追我，12-24）：是朋友发来的，看得清楚一点；stand：在大厅里，站在旁边挥手。
+   * rival（来追我，12-24）：是朋友发来的，看得清楚一点；stand：在大厅里、教新来的人的时候，站在旁边挥手。
    */
   ghost: { p: PlayerView; name: string; look: Look; rival?: boolean; stand?: boolean } | null = null;
   private ghostD: Dumpling | null = null;
@@ -419,7 +419,7 @@ export class Stage {
   private drawGhost(sim: SimView, dt: number): void {
     const g = this.ghost;
     const me = sim.players[0];
-    if (!g || !me || !!this.home !== !!g.stand) {
+    if (!g || !me || (this.home && !g.stand)) {
       this.ghostA.alpha = 0;
       if (this.ghostD) this.ghostD.view.visible = false;
       return;

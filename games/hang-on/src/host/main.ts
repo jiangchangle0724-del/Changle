@@ -74,7 +74,7 @@ import { goalsOf, goalTargets, starLine, type Goal } from '../goals';
 import { goalText } from '../goal-text';
 import { track, type Where } from '../track';
 import { envelopeTotal, record, starsOf } from './progress';
-import { besideSpots, clearAbove, DROP, idleInput, standSpots } from './idle';
+import { besideSpots, clearAbove, DROP, idleInput, standSpots, waitSpot } from './idle';
 import { arrived } from './chase-net';
 import { Chaser } from './chaser';
 import { beckon, bestRun, keepRun, Recorder, Shadow, stamp, type Run } from './shadow';
@@ -278,6 +278,10 @@ let ghostOf: { name: string; look: Look } | null = null;
 let lastRun: { sim: Sim; run: Run } | null = null;
 /** 他的影子先到顶了：这一局说过了没有。 */
 let ghostHome = false;
+/** 来追我，第一次玩的人：先学会再追。学的时候他的影子在起点旁边等着，学会了从头来（goChase）。 */
+let warming = false;
+/** 开追以前停一下：站好、看清楚，再一起走。 */
+let holdUntil = 0;
 /** 每个人道具没用成（拉面没抓着墙）几次了：小包里带上，手柄看到变了就提示。 */
 let itemFails: number[] = [];
 /** 手机局：样子名单要不要马上补发（有人进出、换样子、换阶段）。 */
@@ -1357,7 +1361,7 @@ function onPhase(next: Phase): void {
   // 派对夜一晚只数一次（第一局）
   if (next === 'countdown' && !(partyOn && party?.at)) track(prev === 'results' && !freshLevel ? 'again' : 'start', whereNow(), partyOn ? 'hangon-party' : chaser.active ? 'hangon-chase' : 'hangon');
   // 来追我：回到大厅，问问自己发出去的影子有没有人来追过
-  if (next === 'lobby') void chaser.check();
+  if (next === 'lobby' && !tableNo) void chaser.check();
   if (next === 'countdown') freshLevel = false;
   showResults();
   showHome();
@@ -1517,6 +1521,7 @@ function armShadow(): void {
   bestWas = null;
   ghostOf = null;
   ghostHome = false;
+  warming = false;
   if (sim.rules.mode !== 'climb' || sim.players.length !== 1 || sim.escort || isCustom(sim.level)) return;
   recorder = new Recorder();
   const best = bestRun(sim.level);
@@ -1525,7 +1530,9 @@ function armShadow(): void {
   const c = chaser.active;
   if (c) {
     ghostOf = { name: c.name, look: c.look };
-    if (c.v === stamp(sim.level)) shadow = new Shadow(c);
+    warming = phase === 'countdown' && localOn() && !taught();
+    if (warming) ghostSpot = waitSpot(sim.level, wayIn(sim.level));
+    if (!warming && c.v === stamp(sim.level)) shadow = new Shadow(c);
   } else if (best && shadowOn) shadow = new Shadow(best);
 }
 /** 到检查点：横幅后面跟一句比那一次快几秒（绿的）、慢几秒（红的）。 */
@@ -1917,7 +1924,7 @@ async function resetSim(): Promise<void> {
 /** 大厅里已经站着的人；不在里面的是刚进来的，从上面掉下来。 */
 let stood = new Set<string>();
 let spots: { x: number; y: number }[] = [];
-/** 来追我：他的影子在大厅里站哪儿（没在追、站不开是 null）。 */
+/** 来追我：他的影子站着等的时候站哪儿：大厅里、教新来的人的时候（没在追、站不开是 null）。 */
 let ghostSpot: { x: number; y: number } | null = null;
 function standUp(): void {
   const who = sim.players.map((_, i) => playerKey(i));
@@ -2373,11 +2380,32 @@ let coach: Coach | null = null;
 function startCoach(): void {
   // 红包雨是玩熟了才找得到的彩蛋，不教；派对夜拿它热身，正好在这一局里学
   if (coach?.open || !localOn() || (mode === 'rain' && !partyOn)) return;
-  coach = openCoach($('frame'), { root: $('touch'), keys: !phoneMode, dir: wayIn(sim.level, sim.players[localIndex()]?.body.x), arena: !!sim.level.arena });
+  const rival = warming ? chaser.active?.name : undefined;
+  coach = openCoach($('frame'), {
+    root: $('touch'),
+    keys: !phoneMode,
+    dir: wayIn(sim.level, sim.players[localIndex()]?.body.x),
+    arena: !!sim.level.arena,
+    ...(rival ? { after: () => [tr('会了！从头开追', "That's it! Now for the chase"), tr(`${rival} 在起点等你`, `${rival} is waiting at the start`)] } : {}),
+  });
+}
+/** 来追我：第一次玩的人学会了，回到起点，停一下，和他的影子一起出发。 */
+function goChase(): void {
+  warming = false;
+  holdUntil = Infinity;
+  void resetSim().then(() => {
+    holdUntil = performance.now() + 1300;
+    if (phase !== 'playing') return;
+    banner(tr('开追！', 'Go!'));
+    sfx.countdown(1);
+    setTimeout(() => phase === 'playing' && sfx.countdown(0), 1300);
+  });
 }
 function coachFrame(dt: number): void {
   const p = sim.players[localIndex()];
   if (coach?.open && sim.won) return coach.pass();
+  // 学着学着就到顶了：早会了，这一次就算；不然从头开追
+  if (warming && !coach?.open && !sim.won) return goChase();
   if (coach?.open && p && !paused()) coach.frame({ ax: p.aim.x, ay: p.aim.y, hold: [!!p.arms[0].grip, !!p.arms[1].grip] }, dt);
 }
 /** 房主自己手指底下的键：每帧跟着局面换样子。 */
@@ -2820,7 +2848,7 @@ function frameBody(now: number): void {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   feedInputs(dt);
-  if (phase === 'playing' && !paused() && !resetting) {
+  if (phase === 'playing' && !paused() && !resetting && now >= holdUntil) {
     // 观众投的慢动作（11-26）、大厅里开的「慢一点」（长辈小孩模式）：大屏自己放慢
     acc += dt * stage.timeScale * (now < slowUntil ? SLOW_SCALE : 1) * (slowMode ? SLOW_MODE : 1);
     while (acc >= DT) {
@@ -2849,10 +2877,11 @@ function frameBody(now: number): void {
   // 好一会儿没往前走就指路；手把手教的时候先不插嘴
   stage.guide = phase === 'playing' && !replay && !coach?.open;
   const ghost = shadow && !replay && phase !== 'lobby' ? shadow.at(sim.time) : null;
-  const host = phase === 'lobby' && ghostSpot ? chaser.active : null;
+  // 来追我：大厅里、教新来的人的时候，他站在旁边等着
+  const host = (phase === 'lobby' || (warming && !sim.won)) && ghostSpot ? chaser.active : null;
   stage.ghost = host && ghostSpot ? { p: beckon(ghostSpot, now / 1000, stage.reduced), name: host.name, look: host.look, rival: true, stand: true } : ghost ? { p: ghost, name: ghostOf?.name ?? tr('最快的你', 'Your best'), look: ghostOf?.look ?? playerLook(0), ...(ghostOf ? { rival: true } : {}) } : null;
   // 来追我：他先到顶了，说一声（接着爬，看差几秒）
-  if (ghostOf && !ghostHome && phase === 'playing' && !sim.won && sim.time >= (chaser.active?.t ?? Infinity)) {
+  if (ghostOf && !ghostHome && !warming && phase === 'playing' && !sim.won && sim.time >= (chaser.active?.t ?? Infinity)) {
     ghostHome = true;
     banner(tr(`${ghostOf.name} 到顶了！看你差几秒`, `${ghostOf.name} is at the top! How close can you get?`), 'bad');
     sfx.tick();
@@ -2959,6 +2988,6 @@ if (came && !chased) {
   history.replaceState(history.state, '', '/hang-on/');
   setTimeout(() => toast(tr('这条链接过期了，影子不在了。照样能玩！', 'That link has expired and the shadow is gone. You can still play!'), 5200), 900);
 }
-setTimeout(() => void chaser.check(), 2500);
+if (!tableNo) setTimeout(() => void chaser.check(), 2500);
 
 void start();

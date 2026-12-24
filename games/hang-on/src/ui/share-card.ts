@@ -450,9 +450,9 @@ export function openCard(m: CardModel, where: Where, onClose: () => void): Sheet
 /**
  * 一张画好的图：看、发出去、存下来（晒一下、邀请图、来追我共用）。sent：真发了、真存了，记一次。
  * lead：图画好了才亮出来、排在最上面的键（来追我的「把链接发给朋友」），有它「发出去」就让到第二个；
- * sorry：没画成说什么（来追我是要先联网的，给一个「再试一次」）。
+ * sorry：没画成说什么（来追我是要先联网的，给一个「再试一次」）；width：键上的字长，纸要宽一点。
  */
-export function openPicture(o: { title: () => string; alt: string; draw: () => Promise<HTMLCanvasElement>; sent: () => void; hint?: () => string; lead?: () => HTMLElement; sorry?: () => string; onClose: () => void }): Sheet {
+export function openPicture(o: { title: () => string; alt: string; draw: () => Promise<HTMLCanvasElement>; sent: () => void; hint?: () => string; lead?: () => HTMLElement; sorry?: () => string; width?: string; onClose: () => void }): Sheet {
   let file: File | null = null;
   let url = '';
   const wechat = /MicroMessenger/i.test(navigator.userAgent);
@@ -514,7 +514,7 @@ export function openPicture(o: { title: () => string; alt: string; draw: () => P
   return openSheet({
     title: o.title,
     class: 'share-card',
-    width: '640px',
+    width: o.width ?? '640px',
     onClose: () => {
       if (url) URL.revokeObjectURL(url);
       o.onClose();

@@ -65,15 +65,23 @@ export function standSpots(level: Level, n: number): Pt[] {
   const x0 = Math.max(left, Math.min(right - wide, spawn.x - wide / 2));
   return Array.from({ length: n }, (_, i) => ({ x: x0 + i * gap, y: spawn.y }));
 }
-/**
- * 来追我（12-24）：大厅里他的影子站哪儿。照两个人站开，自己是第一个、他是第二个；站不开、脚下不是平地，就不站（回 null）。
- * 回来的 y 是身子中心：脚踩在台面上。
- */
+/** 站在起点那块平地上的 x 这儿，身子中心在哪；脚下没有台子、埋在墙里、贴着要命的东西，就是 null。 */
+function footing(level: Level, x: number): Pt | null {
+  const { spawn, rects } = level;
+  const R = CFG.bodyR;
+  const floor = rects.filter((r) => !r.hidden && r.x <= x - R && r.x + r.w >= x + R && r.y >= spawn.y).sort((a, b) => a.y - b.y)[0];
+  if (!floor || floor.y - spawn.y > 120) return null;
+  const y = floor.y - R;
+  const hit = (r: { x: number; y: number; w: number; h: number }): boolean => r.x < x + R && r.x + r.w > x - R && r.y < y + R - 1 && r.y + r.h > y - R;
+  return rects.some((r) => r !== floor && hit(r)) || (level.hazards ?? []).some(hit) || (level.crates ?? []).some(hit) ? null : { x, y };
+}
+/** 来追我（12-24）：大厅里照两个人站开，自己在左、他的影子在右；站不开就不站（回 null）。 */
 export function besideSpots(level: Level): { me: Pt; ghost: Pt } | null {
   const [me, him] = standSpots(level, 2);
-  if (!me || !him || him.x - me.x < 66) return null;
-  const top = level.rects.filter((r) => !r.hidden && r.x <= him.x && r.x + r.w >= him.x && r.y >= level.spawn.y).sort((a, b) => a.y - b.y)[0];
-  return top && top.y - level.spawn.y <= 120 ? { me, ghost: { x: him.x, y: top.y - CFG.bodyR } } : null;
+  const ghost = me && him && him.x - me.x >= 66 ? footing(level, him.x) : null;
+  return me && ghost ? { me, ghost } : null;
 }
+/** 来追我：教新来的人的时候他在哪儿等。站在起点后面，不挡着要走的那边；后面没地方就站前面一点。dir：往哪边走。 */
+export const waitSpot = (level: Level, dir: 1 | -1): Pt | null => footing(level, level.spawn.x - dir * 84) ?? footing(level, level.spawn.x + dir * 104);
 /** 头上空着没有：空着才从上面掉下来。 */
 export const clearAbove = (level: Level, p: Pt): boolean => !level.rects.some((r) => r.x < p.x + HALF && r.x + r.w > p.x - HALF && r.y < p.y - 24 && r.y + r.h > p.y - DROP - 40);

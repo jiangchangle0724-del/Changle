@@ -214,14 +214,17 @@ export function mountResults(parent: HTMLElement, act: ResultsActions, opts: { t
           : key('againBtn', 'key sun big', [icon('redo'), again], act.again)
         : m.hasNext
           ? key('nextBtn', 'key sun big', [nextText, icon('right')], act.next)
-          : null,
+          : mode === 'rain'
+            ? null
+            : // 没有下一关（每日一关、自制关、最后一关）：最大的键是再来一次，自己占一行（以前和四个小键挤一排，字被切掉）
+              key('againBtn', 'key sun big', [icon('redo'), again], act.again),
       !cv && send ? key('chaseBtn', 'key sky', [icon('share'), tr('让朋友来追', 'Challenge a friend')], send) : null,
       m.rain ? key('rainBtn', 'key coral', [envelope(true), tr('彩蛋：红包雨！', 'Secret: envelope rain!')], act.rain) : null,
       h(
         'div',
         { class: 'res-two' },
         cv && m.hasNext ? key('nextBtn', 'key', [nextText, icon('right')], act.next) : null,
-        mode === 'rain' || cv ? null : key('againBtn', m.hasNext ? 'key' : 'key sun big', [icon('redo'), again], act.again),
+        mode === 'rain' || cv || !m.hasNext ? null : key('againBtn', 'key', [icon('redo'), again], act.again),
         key('lobbyBtn2', 'key', [icon('users'), tr('回房间', 'Room')], act.lobby),
         cv && beat && send ? extra('againBtn', 'redo', tr('再追一次', 'Chase again'), act.again) : null,
         cv && !beat && send ? extra('chaseBtn', 'share', tr('让朋友来追', 'Challenge a friend'), send) : null,

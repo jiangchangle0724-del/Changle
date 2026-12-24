@@ -54,6 +54,9 @@ const harness = vi.hoisted(() => {
     /** 来追我：链接带来的影子（页面里那一份），和交上去的成绩。 */
     came: null as unknown,
     runs: [] as { id: string; t: number; name: string }[],
+    /** 会玩了没有；手把手教的那一层开着没有。 */
+    taught: true,
+    coach: { open: false, frame() {}, pass() {}, close() {} },
   };
 });
 vi.mock('../physics/world', async (importOriginal) => {
@@ -131,7 +134,7 @@ vi.mock('../ui/front', () => ({ mountFront: (_el: unknown, o: unknown) => ((harn
 vi.mock('../ui/results', () => ({ mountResults: (_el: unknown, o: unknown) => ((harness.keys = o), { set: (m: unknown) => (harness.result = m), scene: () => null }) }));
 vi.mock('../ui/rotate', () => ({ mountRotation: () => ({ play() {}, on: false, toggle() {} }) }));
 vi.mock('../ui/party', () => ({ countChips: () => [] }));
-vi.mock('../ui/coach', () => ({ taught: () => true, teachAgain() {}, wayIn: () => 1, openCoach: () => ({ open: false, frame() {}, close() {} }) }));
+vi.mock('../ui/coach', () => ({ taught: () => harness.taught, teachAgain() {}, wayIn: () => 1, openCoach: () => ((harness.coach.open = !harness.taught), harness.coach) }));
 vi.mock('../ui/full-help', () => ({ needsFullHelp: () => false, openFullHelp() {} }));
 vi.mock('../ui/invite', () => ({ qrSvg: () => '' }));
 vi.mock('../ui/daily-board', () => ({ boardTitle: () => '', fetchBoard: async () => ({}) }));
@@ -789,4 +792,46 @@ it('来追我：链接过期、那一关已经没有了，就是平常的大厅'
     expect(host.level.id).toBe('table-01');
   }
   harness.came = null;
+});
+
+it('来追我：第一次玩的人先学，他的影子在起点旁边等着；学会了回到起点、停一下，再一起出发', async () => {
+  const { LEVELS } = await import('../levels');
+  const { stamp } = await import('./shadow');
+  const l = LEVELS.find((x) => x.id === 'table-03')!;
+  harness.came = { id: 'ABCD2345', at: 1, level: l.id, v: stamp(l), t: 2, cp: [], d: btoa('\0'.repeat(25 * 9)), name: '小明', look: {}, lang: 'zh', rows: [], of: 0, won: 0 };
+  harness.taught = false;
+  harness.runs = [];
+  try {
+    host.sim.destroy();
+    await boot('?render=0&fest=none&phone=1');
+    harness.send({ type: 'KICK', seat: 'pad-00000001' });
+    await settle();
+    const ghost = (): { rival?: boolean; stand?: boolean } | null => (host as unknown as { stage: { ghost: { rival?: boolean; stand?: boolean } | null } }).stage.ghost;
+    const time = (): number => (host.sim as unknown as { time: number }).time;
+    front().start();
+    await settle();
+    harness.send({ type: 'PLAY' });
+    await frames(60);
+    expect(harness.coach.open).toBe(true);
+    expect(time()).toBeGreaterThan(2.5);
+    expect(ghost()).toMatchObject({ rival: true, stand: true });
+    const learning = host.sim;
+    harness.taught = true;
+    harness.coach.open = false;
+    await frames(1);
+    await settle();
+    expect(host.sim).not.toBe(learning);
+    await frames(10);
+    // 停一下：钟还没走，影子已经站到起跑线上
+    expect(time()).toBe(0);
+    expect(ghost()).toMatchObject({ rival: true });
+    expect(ghost()?.stand).toBeUndefined();
+    await frames(30);
+    expect(time()).toBeGreaterThan(0.3);
+    expect(time()).toBeLessThan(1.2);
+  } finally {
+    harness.came = null;
+    harness.taught = true;
+    harness.coach.open = false;
+  }
 });

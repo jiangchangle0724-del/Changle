@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { LEVELS, MULTI_LEVELS, TEAM_LEVELS } from '../levels';
 import { CFG } from '../physics/config';
-import { besideSpots, clearAbove, idleInput, standSpots } from './idle';
+import { besideSpots, clearAbove, idleInput, standSpots, waitSpot } from './idle';
 
 it('大厅里站的地方：每一关、一到六个人，都在起点那块台子上，不在要命的东西上，也不叠在一起', () => {
   let spread = 0;
@@ -54,4 +54,8 @@ it('来追我：他的影子在大厅里站得下的单人关占八成以上：�
     expect(inside, l.id).toBe(false);
   }
   expect(stands / solo.length).toBeGreaterThan(0.8);
+  // 教新来的人的时候：在起点旁边等着，不和自己叠在一起
+  const waits = solo.flatMap((l) => [waitSpot(l, 1) ?? []].flat().map((p) => Math.abs(p.x - l.spawn.x)));
+  expect(waits.length / solo.length).toBeGreaterThan(0.8);
+  expect(Math.min(...waits)).toBeGreaterThan(80);
 });

@@ -229,6 +229,20 @@ try {
   check('没有新的成绩就不再说；自己点开自己的链接写着是自己的', !(await a3.locator('#chaseNews').isVisible()) && (await text(a3, '#levelCard .what')) === '你发出去的影子' && (await text(a3, '#startBtn')) === '开始');
   await a3.close();
 
+  // ---------------------------------------------------------------- 第一次玩的人
+  const N = await device('头一回玩', { stored: { 'hang-on:taught': '0' } });
+  const nb = await N.open(`/hang-on/c/${id}?render=0`);
+  await nb.locator('#startBtn').click();
+  await phase(nb, 'playing');
+  await nb.locator('.coach').waitFor({ state: 'visible' });
+  await nb.waitForFunction(() => hangOn.sim.time > 1.5, null, { timeout: 15000 });
+  check('第一次玩：先教，他的影子在旁边等着', await nb.evaluate(() => hangOn.stage.ghost?.stand === true && Math.abs(hangOn.stage.ghost.p.body.x - hangOn.sim.players[0].body.x) > 60));
+  await shot(nb, 'learning');
+  await nb.locator('#coachSkip').click();
+  await nb.waitForFunction(() => /开追/.test(document.getElementById('banner').textContent), null, { timeout: 8000 });
+  check('会了：从头开追，钟从零开始，影子一起出发', await nb.waitForFunction(() => hangOn.sim.time > 0.2 && hangOn.sim.time < 3 && hangOn.stage.ghost?.rival && !hangOn.stage.ghost.stand, null, { timeout: 8000 }).then(() => true, () => false));
+  await nb.close();
+
   // ---------------------------------------------------------------- 不想追、又来了人、链接过期、电脑
   const C = await device('路人');
   const c = await C.open(`/hang-on/c/${id}?render=0&fest=none`);
@@ -255,6 +269,25 @@ try {
   await climb(pc, 3.6);
   check('电脑上追完也有榜和「回敬」', (await pc.locator('#deathList li').count()) === 3 && (await text(pc, '#chaseBtn')) === '回敬 小明');
   await shot(pc, 'desktop-won');
+  await pc.locator('#chaseBtn').click();
+  await pc.locator('#chaseNameOk').click();
+  await pc.locator('#chaseSend').waitFor({ state: 'visible', timeout: 20000 });
+  const wideBad = [];
+  for (const [width, height] of [[1440, 810], [1280, 720], [1024, 600], [1920, 1080]]) {
+    await pc.setViewportSize({ width, height });
+    await sleep(250);
+    for (const b of await fits(pc, '.sheet.share-card')) wideBad.push(`${width}×${height} ${b}`);
+  }
+  check('电脑上没有系统的分享：键写「复制链接」，按了说复制好了，字都放得下', (await text(pc, '#chaseSend')) === '复制链接' && !wideBad.length && (await pc.locator('#chaseSend').click().then(() => sleep(400)).then(() => text(pc, '.card-note'))).length > 5, wideBad.join('；'));
+  await shot(pc, 'desktop-send');
+
+  // ---------------------------------------------------------------- 每日一关的结算：没有下一关，键最多的一页
+  const E = await device('每日一关', { stored: { 'hang-on:name': '小明' } });
+  const e = await E.open('/hang-on/?render=0&fest=none&daily=1');
+  await climb(e, 5.5);
+  await e.waitForFunction(() => document.getElementById('dailyBoardBtn'), null, { timeout: 10000 });
+  check('每日一关到顶也能让朋友来追，最大的键是「再来一次」', (await text(e, '#againBtn')) === '再来一次' && (await e.locator('#againBtn.big').count()) === 1 && (await text(e, '#chaseBtn')) === '让朋友来追');
+  await everySize(e, '每日一关的结算页', '#results');
 
   // ---------------------------------------------------------------- 长名字、八个人的榜、英文
   for (const [lang, long] of [['zh', '十二个字的名字真的很长啊'], ['en', 'WWWWWWWWWWWW']]) {
