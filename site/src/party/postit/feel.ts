@@ -69,6 +69,22 @@ export const paper = {
     note(b, "marimba", { f: step(4 + n), at: 0.075, peak: 0.17 });
     if (run >= 3) note(b, "bell", { f: step(Math.min(10, 5 + n)), at: 0.15, peak: 0.05 + Math.min(0.05, run * 0.008) });
   },
+  /** Yes: the note slapped down, and two bright steps up. */
+  yes() {
+    const b = bus();
+    if (!b) return;
+    paper.stick();
+    note(b, "marimba", { f: step(5), at: 0.02, peak: 0.17 });
+    note(b, "marimba", { f: step(8), at: 0.11, peak: 0.17 });
+  },
+  /** No, or that won't do: a low double knock. */
+  no() {
+    const b = bus();
+    if (!b) return;
+    paper.stick();
+    tone(b, { type: "triangle", f: 196, f2: 174, glide: 0.09, at: 0.02, peak: 0.16, attack: 0.004, decay: 0.12, wet: 0.08 });
+    tone(b, { type: "triangle", f: 147, f2: 131, glide: 0.1, at: 0.17, peak: 0.17, attack: 0.004, decay: 0.17, wet: 0.08 });
+  },
   /** The marker's squeak as somebody draws. */
   squeak(speed: number) {
     const b = bus();
@@ -88,6 +104,7 @@ export const BUZZ = {
   last: 12,
   timeUp: [110, 70, 180],
   land: 7,
+  no: [34, 44, 34],
 } as const;
 
 /** A buzz to the pattern, where the phone can. */

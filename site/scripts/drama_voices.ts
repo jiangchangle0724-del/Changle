@@ -89,7 +89,8 @@ async function main() {
   const files = arg("--files")?.split(",");
   const clips = arg("--clips")?.split(",");
   const want = (only ? [only] : (["zh", "en"] as const)).flatMap((lang) =>
-    BOOK.filter((f) => (clips ? true : files ? files.includes(f.file) : has("--all") || !recorded(f, lang))).flatMap((f) =>
+    // (不 NG 挑战's director isn't MiniMax's: drama_voice_words.ts)
+    BOOK.filter((f) => f.part !== "ng" && (clips ? true : files ? files.includes(f.file) : has("--all") || !recorded(f, lang))).flatMap((f) =>
       f.lines
         .map((l) => ({ lang, name: clipOf(f.file, l.key), text: spoken(l, lang), v: voiceOf(f, l.key, lang) }))
         .filter((l) => (clips ? clips.includes(l.name) : true)),

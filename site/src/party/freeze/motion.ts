@@ -17,14 +17,14 @@ const SMOOTH_S = 0.15;
 const LEARN_MS = 300;
 
 type Reading = { acc: number; rot: number };
-type Prev = { x: number; y: number; z: number } | null;
+export type Prev = { x: number; y: number; z: number } | null;
 
 /** One reading's strength: 1 is the most a still hand moves. */
 export function strengthOf({ acc, rot }: Reading) {
   return Math.max(acc / ACC, rot / ROT);
 }
 
-function readingOf(e: DeviceMotionEvent, prev: { p: Prev }): Reading {
+export function readingOf(e: DeviceMotionEvent, prev: { p: Prev }): Reading {
   let acc = 0;
   const a = e.acceleration;
   if (a && a.x !== null && a.y !== null && a.z !== null) acc = Math.hypot(a.x, a.y, a.z);

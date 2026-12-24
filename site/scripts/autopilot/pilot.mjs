@@ -255,7 +255,7 @@ export async function play(phones, ms, { watch = [], tried = new Map(), say = fa
 
 /** The games of a table and their pages, as the site calls them. */
 export const TABLE_GAMES = ["真心话大冒险", "谁是卧底", "你画我猜", "国王游戏", "最佳称号", "命运转盘", "流氓十三张", "戏精大赏", "七八九", "神回复", "我从来没有", "额头便利贴", "猜歌名", "林波舞", "尤克牌", "木头人蹦迪", "一本正经"];
-export const SOLO_GAMES = ["truth-or-dare", "rogue-thirteen", "superlatives", "kings-game", "undercover", "wheel-of-fate", "seven-eight-nine", "never-have-i-ever", "draw-and-guess", "name-that-tune", "freeze-dance", "post-it-note", "in-all-seriousness", "drama-queens", "limbo", "euchre", "punchline", "order-up"];
+export const SOLO_GAMES = ["truth-or-dare", "rogue-thirteen", "superlatives", "kings-game", "undercover", "wheel-of-fate", "seven-eight-nine", "never-have-i-ever", "draw-and-guess", "name-that-tune", "freeze-dance", "post-it-note", "in-all-seriousness", "drama-queens", "limbo", "euchre", "punchline", "order-up", "dont-spill", "dont-crack"];
 /** node script.mjs [seconds] [games, with commas between] */
 export const asked = (seconds, games) => ({ ms: Number(process.argv[2] ?? seconds) * 1000, games: process.argv[3]?.split(",") ?? games });
 /** The last line, and how the script ends. */

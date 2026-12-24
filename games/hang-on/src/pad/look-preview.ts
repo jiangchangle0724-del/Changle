@@ -187,10 +187,18 @@ export function drawLook(canvas: HTMLCanvasElement, look: Look, color: string, p
       ctx.stroke();
     }
   } else if (look.glasses === 'shades') {
+    // 镜片盖得住整个眼睛（图画大了，底下露一条眼白），中间一道梁
     ctx.fillStyle = INK;
-    for (const x of [-16, 2]) {
+    for (const x of [-16.5, 1.5]) {
       ctx.beginPath();
-      ctx.roundRect(x, eyeY - 6, 14, 11, 4);
+      ctx.roundRect(x, eyeY - 7, 15, 14.4, 4.5);
+      ctx.fill();
+    }
+    ctx.fillRect(-3, eyeY - 4.5, 6, 3);
+    ctx.fillStyle = 'rgba(255,255,255,.28)';
+    for (const x of [-13.5, 4.5]) {
+      ctx.beginPath();
+      ctx.roundRect(x, eyeY - 4.8, 5, 2.4, 1.2);
       ctx.fill();
     }
   } else if (look.glasses === 'monocle') {

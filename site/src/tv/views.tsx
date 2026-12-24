@@ -18,6 +18,8 @@ const FILES: { [K in GameId]?: () => Promise<{ default: View<K> }> } = {
   superlatives: () => import("../party/superlatives/TvSuper"),
   undercover: () => import("../online/games/TvUndercover"),
   orderup: () => import("../online/games/TvOrderUp"),
+  spill: () => import("../online/games/TvSpill"),
+  crack: () => import("../online/games/TvCrack"),
   tune: () => import("../party/tune/TvTune"),
   drama: () => import("../party/drama/TvDrama"),
   truth: () => import("../online/games/TvTruth"),

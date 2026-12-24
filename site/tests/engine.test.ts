@@ -6554,6 +6554,356 @@ test("drama: an acting duel, and a culprit who fools everyone", () => {
   ok(!v.result!.caught && v.scores[s2.culprit] === 6 && v.result!.losers.join() === watcher, "the culprit escapes: three points, and the fooled one takes the penalty");
 });
 
+test("drama: 不 NG 挑战 (Steve on Dec 24: \"这个可以套进去\"): teams, the original, NG, the clock, the board", () => {
+  type V = V<"drama">;
+  const open = (n: number, cfg: Record<string, unknown> = {}) => {
+    const t = setup(n);
+    t.act("p0", { a: "start", game: "drama" });
+    t.g("p0", "config", { mode: "classic", way: "ng", ...cfg });
+    return t;
+  };
+  const sizes = (v: V) => v.ng!.teams.map((x) => x.length).sort().join();
+
+  // ---- the teams
+  const small = open(3);
+  ok(small.view<V>("p0").way === "ng" && !small.view<V>("p0").next!.ok, "three at the table: it can be picked, and says it can't start");
+  small.g("p0", "start");
+  ok(small.view<V>("p0").phase === "setup", "and it doesn't");
+  const t = open(7);
+  let v = t.view<V>("p3");
+  t.g("p3", "config", { way: "stars" });
+  ok(t.view<V>("p3").way === "ng", "only the host says which way");
+  ok(sizes(v) === "3,4" && v.ng!.most === 3 && new Set(v.ng!.teams.flat()).size === 7 && v.ng!.act === null, "seven people: two teams, everybody in one");
+  const at = (pid: string) => t.view<V>(pid).ng!.teams.findIndex((x) => x.includes(pid));
+  const was = at("p3");
+  t.g("p3", "team");
+  ok(at("p3") !== was && sizes(t.view<V>("p0")) === "3,4", "one of them changes sides, and the teams stay level");
+  const other = at("p4");
+  t.g("p3", "team", { who: "p4" });
+  ok(at("p4") === other, "nobody moves anybody else");
+  t.g("p0", "team", { who: "p4", to: 1 - other });
+  ok(at("p4") === 1 - other && sizes(t.view<V>("p0")) === "3,4", "but the host");
+  t.g("p0", "config", { sides: 3 });
+  ok(sizes(t.view<V>("p0")) === "2,2,3", "three teams");
+  t.g("p0", "config", { sides: 4 });
+  ok(sizes(t.view<V>("p0")) === "2,2,3", "and never one of one person");
+  t.act("p6", { a: "leave" });
+  ok(sizes(t.view<V>("p0")) === "2,2,2", "somebody leaves: level again");
+  t.g("p0", "config", { sides: 2 });
+  ok(sizes(t.view<V>("p0")) === "3,3", "back to two");
+  t.g("p2", "teams");
+  const before = JSON.stringify(t.view<V>("p0").ng!.teams);
+  ok(before === JSON.stringify(t.view<V>("p2").ng!.teams), "only the host deals them again");
+  for (let i = 0; i < 6 && JSON.stringify(t.view<V>("p0").ng!.teams) === before; i++) t.g("p0", "teams");
+  ok(JSON.stringify(t.view<V>("p0").ng!.teams) !== before && sizes(t.view<V>("p0")) === "3,3", "and they come out different");
+
+  // ---- the original, on the big screen, and how much of it
+  t.g("p0", "start", { tv: true });
+  v = t.view<V>("p1");
+  const act = () => t.view<V>("p0").ng!.act!;
+  ok(v.phase === "brief" && v.mode === "classic" && !!v.film && v.film.to === null, "it begins with the original, on the big screen");
+  ok(act().casts.length === 2 && act().casts.every((c, k) => c.length === act().parts.length && c.every((p) => v.ng!.teams[k].includes(p!)) && new Set(c).size === c.length), "each team has the same parts, one each");
+  ok(act().parts.length >= 2 && act().parts.length <= 3 && v.cue === null && v.me === null, "as many as the team has people for; no cards, no steps");
+  const long = v.classic!.clips!.map((c) => c[1] ?? 9999);
+  ok(long.every((x, i) => !i || long[i - 1] <= x) && long[0] <= 180, "the shortest original goes first, and it is short");
+  t.advance(2_000);
+  t.g("p1", "film", { do: "here" });
+  ok(!!t.view<V>("p0").film && act().to === null, "two seconds aren't a scene");
+  t.advance(30_000);
+  t.eng.d.game && t.g("p4", "film", { do: "here" });
+  v = t.view<V>("p0");
+  ok(!v.film && act().to === 32 && v.phase === "brief" && v.endsAt - clock === 120_000, "就演到这里: anybody says so, the scene ends there, and there are two minutes to go over it");
+  t.g("p2", "film", { do: "open" });
+  ok(t.view<V>("p0").film!.to === 32, "once more, as far as that");
+  t.g("p2", "film", { do: "close" });
+  t.g("p2", "film", { do: "whole" });
+  t.g("p2", "film", { do: "open" });
+  ok(t.view<V>("p0").film!.to === null, "or all of it, to choose again");
+  t.advance(20_000);
+  t.g("p2", "film", { do: "here" });
+  ok(act().to === 20, "and it's shorter now");
+
+  // ---- parts, and ready
+  const teams = v.ng!.teams;
+  const [one, two] = act().order;
+  const [a0, a1] = act().casts[one] as string[];
+  t.g(a0, "part", { to: 1 });
+  ok(act().casts[one][1] === a0 && act().casts[one][0] === a1, "two of them swap parts");
+  ok(t.view<V>("p0").cast.map((c) => c.pid).join() === act().casts[one].join(), "and so they do on the stage");
+  const row = [...act().casts[two]] as string[];
+  t.g("p0", "spin", { team: two });
+  const turned = act().casts[two];
+  ok(turned.length === row.length && turned.join() !== row.join() && new Set(turned).size === row.length && turned.every((p) => teams[two].includes(p!)), "or the host has a team's parts go round");
+  t.g(teams[two][0], "ready");
+  t.g(teams[two][1], "ready");
+  ok(act().ready.join() === String(two) && t.view<V>("p0").phase === "brief", "one of a team speaks for it");
+  t.g(teams[one][2], "ready");
+  v = t.view<V>("p0");
+  ok(v.phase === "act" && act().stage === "wait" && act().turn === 0 && v.cue === null, "both ready: the first team gets into place");
+
+  // ---- the clock, and NG
+  const judges = teams[two];
+  const actor = teams[one][0];
+  ok(act().judges.slice().sort().join() === judges.slice().sort().join() && act().need === 2, "the other team are the judges, and it takes two of the three");
+  t.g(judges.find((p) => p !== "p0")!, "roll");
+  ok(act().stage === "wait", "a judge doesn't start them");
+  t.g(actor, "roll");
+  ok(act().stage === "count" && act().from === clock + 3_000, "三，二，一");
+  t.advance(3_000);
+  ok(act().stage === "run" && act().take === 1, "开拍");
+  const from = act().from;
+  t.advance(4_000);
+  t.g(actor, "ng");
+  t.g(teams[one][1], "ng");
+  ok(act().stage === "run" && !act().calls.length, "they can't stop themselves");
+  t.g(judges[0], "ng");
+  ok(act().stage === "run" && act().calls.length === 1, "one judge isn't enough");
+  t.advance(5_100);
+  t.g(judges[1], "ng");
+  ok(act().stage === "run" && act().calls.length === 1 && act().calls[0].pid === judges[1], "and a call from five seconds ago is forgotten");
+  t.advance(1_000);
+  t.g(judges[2], "ng");
+  ok(act().stage === "ng" && act().ngs === 1 && act().why === null && act().from === from, "two together: NG, and the clock goes on");
+  t.g(actor, "why", { k: 0 });
+  ok(act().why === null, "it isn't for them to say what for");
+  t.g(judges[1], "why", { k: 0 });
+  t.g(judges[2], "why", { k: 3 });
+  ok(act().why === 0, "the first judge to say what for");
+  t.g(judges[0], "ng");
+  t.g(judges[1], "ng");
+  ok(act().stage === "ng" && act().ngs === 1, "nobody is stopped twice at once");
+  t.advance(3_200);
+  ok(act().stage === "run" && act().take === 2 && act().why === 0 && act().at === clock, "from the top: the second take");
+
+  // ---- they say that's it
+  t.advance(10_000);
+  t.g(judges[0] === "p0" ? judges[1] : judges[0], "done");
+  ok(act().stage === "run", "a judge can't say they're done");
+  t.g(actor, "done");
+  ok(act().stage === "check" && act().done === clock, "演完了: anything wrong with it?");
+  t.g(judges[0], "ok");
+  t.g(judges[1], "ng");
+  t.g(judges[0], "ng");
+  ok(act().stage === "ng" && act().ngs === 2 && !act().oks.length, "there was: back to the top");
+  t.advance(3_200);
+  t.advance(9_000);
+  const end = clock;
+  t.g(actor, "done");
+  t.advance(2_000);
+  t.g(judges[0], "ok");
+  ok(act().stage === "check", "one says it's fine");
+  t.g(judges[2], "ok");
+  ok(act().stage === "out" && act().rows.length === 1 && act().rows[0].ms === end - from && act().rows[0].takes === 3 && act().rows[0].whys.length === 2, "two do: the time is when they said they were done, NGs and all");
+
+  // ---- the other team: three NGs and no more
+  t.advance(5_000);
+  ok(act().stage === "wait" && act().turn === 1 && act().take === 1 && act().ngs === 0 && t.view<V>("p0").cast.every((c) => teams[two].includes(c.pid)), "the next team is on");
+  t.g(teams[two][1], "roll");
+  t.advance(3_000);
+  for (let i = 0; i < 3; i++) {
+    t.advance(20_000);
+    for (const p of teams[one]) t.g(p, "ng");
+    ok(act().stage === "ng" && act().ngs === i + 1, `NG ${i + 1}`);
+    t.advance(3_200);
+  }
+  t.advance(2_000);
+  for (const p of teams[one]) t.g(p, "ng");
+  ok(act().stage === "run" && act().take === 4, "the fourth take counts, whatever they do");
+  t.g(teams[two][0], "done");
+  ok(act().stage === "out" && act().rows[1].takes === 4, "so nobody is asked about it");
+  t.advance(5_000);
+
+  // ---- the board
+  v = t.view<V>("p0");
+  const r = v.result!;
+  ok(v.phase === "reveal" && r.ng!.win === one && r.ng!.rows.map((x) => x.team).join() === `${one},${two}` && v.ng!.act === null, "the quickest first");
+  ok(teams[one].every((p) => r.best.includes(p) && v.scores[p] === 3 && v.awards[p] === 1) && teams[two].every((p) => r.losers.includes(p) && v.scores[p] === 1), "three points and a trophy each for the winners, one for finishing; the slowest pay");
+  ok(v.cast.every((c) => teams[one].includes(c.pid)), "the winners take the bow");
+  t.advance(STAMP_AFTER + 100);
+  const pen = t.pens().pop();
+  ok(!!pen && pen.who.slice().sort().join() === teams[two].slice().sort().join(), "the stamp is theirs");
+  t.g("p0", "film", { do: "open" });
+  ok(t.view<V>("p0").film!.to === 20, "and how the original did it, as far as the scene went");
+  t.g("p0", "film", { do: "close" });
+
+  // ---- the next act: the other team goes first, and another scene
+  const first = v.classic!.id;
+  t.g("p0", "next");
+  v = t.view<V>("p0");
+  ok(v.phase === "brief" && !v.film && v.classic!.id !== first && act().order[0] === two && JSON.stringify(v.ng!.teams) === JSON.stringify(teams), "next: the same teams, another scene, the other team first");
+  t.g("p0", "go");
+  const acts = () => t.eng.d.game!.s as { acts: { ng?: unknown; cast: unknown[] }[] };
+  ok(acts().acts.length === 1 && !!acts().acts[0].ng && acts().acts[0].cast.length === 2 * act().casts[0].length, "the night's log has everybody who was on");
+
+  // giving up, and time running out
+  t.g("p0", "roll");
+  t.advance(3_000);
+  t.g("p0", "cut");
+  ok(act().stage === "out" && act().rows[0].out === true, "they can give up");
+  t.advance(5_000);
+  t.g("p0", "roll");
+  t.advance(3_000);
+  t.advance(300_000);
+  ok(act().stage === "out" && act().rows[1].out === true, "and five minutes is all there is");
+  t.advance(5_000);
+  v = t.view<V>("p0");
+  ok(v.phase === "reveal" && v.result!.ng!.win === null && v.result!.losers.length === 6 && !v.result!.best.length, "nobody finished: everybody pays");
+  ok(/没拍完|正片/.test(frontPage(storyOf(v)!, (p) => p)!.head.zh), "and that makes the front page too");
+
+  // ---- the night: the credits, the papers, and an award for the whole team
+  t.advance(STAMP_AFTER + 100);
+  t.g("p0", "next");
+  t.g("p0", "go");
+  for (const _ of [0, 1]) {
+    t.g("p0", "roll");
+    t.advance(3_000 + (_ ? 9_000 : 20_000));
+    t.g("p0", "done");
+    t.advance(6_000);
+    t.advance(5_000);
+  }
+  v = t.view<V>("p0");
+  ok(v.phase === "reveal" && v.result!.ng!.rows.every((x) => !x.whys.length && x.takes === 1), "nobody was stopped once");
+  const best = v.result!.ng!.win!;
+  const page = frontPage(storyOf(v)!, (p) => p)!;
+  ok(!/[{}]/.test(page.head.zh + page.head.en + page.quote.zh + page.quote.en) && teams[best].includes(page.pid), "the front page is the winners', every word filled in");
+  t.advance(STAMP_AFTER + 100);
+  t.g("p0", "next");
+  v = t.view<V>("p0");
+  ok(v.phase === "end" && v.acts!.length === 3, "three acts, and the curtain call");
+  ok(JSON.stringify(frontPage(storyOfAct(v.acts![2], 2), (p) => p)) === JSON.stringify(page), "the same front page out of the night's file");
+  const prizes = nightAwards(v, t.ids.filter((p) => p !== "p6"));
+  const crew = prizes.find((x) => x.key === "crew");
+  const wins = teams.map((_, k) => v.acts!.filter((x) => x.ng!.win === k).length);
+  ok(wins[0] === wins[1] ? !crew : crew?.winners.slice().sort().join() === teams[wins[0] > wins[1] ? 0 : 1].slice().sort().join(), `黄金剧组 is the team with more wins (${wins}), if there is one`);
+  ok(!prizes.some((x) => x.key === "best"), "and nobody is best actor for a race");
+  ok(Object.keys(tonightsParts(v)).length === 6, "everybody comes to the curtain call as what they played");
+});
+
+test("drama: 不 NG 挑战's front pages: every headline fits what happened, in both languages", () => {
+  const row = (team: number, ms: number, ngs: number, out = false) => ({ team, ms, takes: ngs + 1, ...(out ? { out: true } : {}), whys: Array.from({ length: ngs }, () => null) });
+  const teams = [["a", "b"], ["c", "d"], ["e", "f"]];
+  const cast = [{ pid: "a", role: { zh: "白素贞", en: "Bai Suzhen" } }, { pid: "b", role: { zh: "许仙", en: "Xu Xian" } }];
+  const seen = new Set<string>();
+  for (let no = 0; no < 24; no++)
+    for (const ng of [
+      { rows: [row(0, 48_300, 1), row(1, 72_400, 3)], teams, win: 0 },
+      { rows: [row(0, 48_300, 1), row(1, 72_400, 0)], teams, win: 0 },
+      { rows: [row(0, 48_300, 2)], teams, win: 0 },
+      { rows: [row(0, 61_000, 2), row(1, 300_000, 1, true)], teams, win: 0 },
+      { rows: [row(0, 9_000, 0), row(1, 12_000, 1), row(2, 80_000, 2)], teams, win: 0 },
+      { rows: [row(0, 300_000, 0, true), row(1, 300_000, 3, true)], teams, win: null },
+    ]) {
+      const f = frontPage({ no, mode: "classic", cast, culprit: null, caught: false, best: ng.win === null ? [] : ["a", "b"], stars: {}, ng }, (p) => p.toUpperCase())!;
+      const all = [f.head, f.quote, f.caption, f.critic].flatMap((x) => [x.zh, x.en]).join("|");
+      ok(!/[{}]|undefined|NaN/.test(all), `nothing left to fill in: ${all}`);
+      ok(!/ 0 次|第 1 条|^0 Cuts|Take 1\b/.test(`${f.head.zh}|${f.head.en}`), `and it's true: ${f.head.zh} / ${f.head.en}`);
+      ok(/^[A-Z0-9“]/.test(f.head.en) && f.stars === 0, `an English headline starts like one: ${f.head.en}`);
+      seen.add(f.head.zh.replace(/[\d.]+/g, ""));
+    }
+  ok(seen.size >= 8, "all of them come round");
+});
+
+test("drama: 不 NG 挑战, when people come and go, and on one phone", () => {
+  type V = V<"drama">;
+  const open = (n: number) => {
+    const t = setup(n);
+    t.act("p0", { a: "start", game: "drama" });
+    t.g("p0", "config", { mode: "classic", way: "ng", sides: 2 });
+    t.g("p0", "start");
+    return { t, act: () => t.view<V>("p0").ng!.act!, teams: t.view<V>("p0").ng!.teams };
+  };
+  {
+    // someone with a part goes home in the middle of it: whoever was helping from the side takes it
+    const { t, act, teams } = open(9);
+    const k = act().order[0];
+    const team = teams[k];
+    t.g("p0", "go");
+    t.g("p0", "roll");
+    t.advance(3_000);
+    const spare = team.filter((p) => !act().casts[k].includes(p));
+    const gone = act().casts[k].find((p) => p !== "p0")!;
+    t.act(gone, { a: "leave" });
+    ok(!act().casts[k].includes(gone) && (spare.length ? act().casts[k].some((p) => spare.includes(p!)) : act().casts[k].includes(null)), "the part goes to whoever was free, or nobody");
+    ok(act().stage === "run" && t.view<V>("p0").cast.every((c) => c.pid !== gone), "and on it goes");
+    // a judge leaves, and the ones who have called it are enough
+    const judges = act().judges;
+    const need = act().need;
+    for (const p of judges.slice(0, need - 1)) t.g(p, "ng");
+    ok(act().stage === "run", "one short");
+    for (const p of judges.slice(need - 1).filter((p) => p !== "p0")) if (act().stage === "run") t.act(p, { a: "leave" });
+    ok(act().stage === "ng", "fewer judges: it's enough now");
+  }
+  {
+    // the whole team goes
+    const { t, act, teams } = open(4);
+    t.g("p0", "go");
+    const k = act().order[0];
+    const others = act().order[1];
+    const [stay, go] = teams[k].includes("p0") ? [k, others] : [others, k];
+    if (go === k) {
+      for (const p of teams[go]) t.act(p, { a: "leave" });
+      ok(t.view<V>("p0").phase === "act" && act().turn === 1 && t.view<V>("p0").cast.every((c) => teams[stay].includes(c.pid)), "the team that was on has gone home: the next one's go");
+    } else {
+      t.g("p0", "roll");
+      t.advance(3_000);
+      for (const p of teams[go]) t.act(p, { a: "leave" });
+      t.advance(9_000);
+      t.g("p0", "done");
+      ok(act().stage === "out", "nobody left to judge: it counts as it is");
+      t.advance(5_000);
+      const v = t.view<V>("p0");
+      ok(v.phase === "reveal" && v.result!.losers.length === 0 && v.result!.ng!.win === stay, "the only team there is wins, and nobody pays");
+      ok(!v.next!.ok, "and there aren't enough for another");
+    }
+  }
+  {
+    // a phone that has gone dark isn't waited for
+    const { t, act } = open(6);
+    t.g("p0", "go");
+    const judges = act().judges;
+    ok(act().need === 2, "two of three");
+    t.eng.setOnline(judges.find((p) => p !== "p0")!, false);
+    t.eng.setOnline(judges.filter((p) => p !== "p0")[1], false);
+    t.eng.flush();
+    ok(act().need === 1, "one of one");
+  }
+  {
+    // every size of team has a scene, in both sets, at both levels, and none comes back before it must
+    for (const cset of ["zh", "en"] as const)
+      for (const level of ["all", "spicy"] as const)
+        for (const n of [4, 6, 8, 11]) {
+          const t = setup(n);
+          t.act("p0", { a: "start", game: "drama" });
+          t.g("p0", "config", { mode: "classic", way: "ng", sides: 2, cset, level, total: 6 });
+          const seen: string[] = [];
+          for (let i = 0; i < 6; i++) {
+            t.g("p0", i ? "skip" : "start");
+            const v = t.view<V>("p0");
+            const c = DRAMA_CLASSICS.find((x) => x.id === v.classic!.id)!;
+            const k = v.ng!.act!.parts.length;
+            ok(c.set === cset && (level === "spicy" || c.level === "all") && k >= 2 && k >= (c.min ?? c.roles.length) && k <= Math.floor(n / 2), `${c.id} suits ${n} in two teams`);
+            seen.push(c.id);
+          }
+          ok(new Set(seen).size === 6, `six different ones (${cset}, ${level}, ${n})`);
+        }
+  }
+  {
+    // back to the ordinary way: the stars, as ever
+    const { t } = open(5);
+    t.g("p0", "go");
+    t.g("p0", "skip");
+    ok(t.view<V>("p0").phase === "brief" && t.view<V>("p0").ng!.act!.stage === "wait", "another scene, in the middle of one");
+    const u = setup(5);
+    u.act("p0", { a: "start", game: "drama" });
+    u.g("p0", "config", { mode: "classic" });
+    u.g("p0", "start");
+    const v = u.view<V>("p0");
+    ok(v.way === "stars" && v.ng === null && v.phase === "brief" && !v.film, "名场面 for stars is as it was");
+    u.g("p0", "go");
+    ok(u.view<V>("p0").cue?.kind === "beat", "with its steps");
+  }
+});
+
 test("drama: scenes written at the table and from the public library", () => {
   type V = V<"drama">;
   const t = setup(5);
@@ -7494,11 +7844,11 @@ test("drama: from the house: roses, tomatoes and lines fly at the stage, from so
   ok(v.says?.length === 1 && v.says[0].p === 1 && v.says[0].by === watchers[2] && v.says[0].n > 0, "a ready line reaches every phone, numbered");
   t.g(watchers[2], "say", { p: 2 });
   ok(t.view<V>("p0").says?.length === 1, "one line every few seconds");
-  t.advance(2_600);
+  t.advance(3_200);
   t.g(watchers[2], "say", { t: "  演得好  fuck \n" });
   v = t.view<V>("p0");
   ok(v.says?.length === 2 && v.says[1].t === "演得好 ****" && v.says[1].p === undefined, "a line of one's own, on one line, the worst words starred out");
-  t.advance(2_600);
+  t.advance(3_200);
   t.g(watchers[2], "say", { t: " \u200b " });
   t.g(watchers[2], "say", { p: 99 });
   t.g(actors[0], "say", { p: 0 });
@@ -7953,7 +8303,18 @@ test("drama: a famous scene's original on the big screen, worked from the phones
   t.g("p1", "film", { do: "pause" });
   t.advance(10_000);
   ok(t.view<V>("p1").film?.paused === true && t.view<V>("p1").film?.from === 30, "paused where it was");
+  // 退 10 秒, 进 10 秒: from any phone, paused or not, and never past either end
+  t.g("p2", "film", { do: "back" });
+  ok(t.view<V>("p1").film?.from === 20 && t.view<V>("p1").film?.paused === true && t.view<V>("p1").film?.hops === 1, "ten seconds back, still paused");
   t.g("p1", "film", { do: "play" });
+  t.advance(5000);
+  t.g("p3", "film", { do: "on" });
+  ok(t.view<V>("p1").film?.from === 35 && t.view<V>("p1").film?.hops === 2, "ten on, from wherever it has got to");
+  for (let i = 0; i < 6; i++) t.g("p3", "film", { do: "back" });
+  ok(t.view<V>("p1").film?.from === 0, "no further back than the start");
+  const runs = t.view<V>("p1").classic!.clips![0][1] ?? 900;
+  for (let i = 0; i < 95; i++) t.g("p3", "film", { do: "on" });
+  ok(t.view<V>("p1").film?.from === runs - 2 && t.view<V>("p1").phase === "brief", "and it stops short of the end");
   t.advance(30_000);
   ok(clock > first && t.view<V>("p1").phase === "brief", "the curtain waits for it");
   for (const c of cast) t.g(c, "ready");

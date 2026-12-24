@@ -225,7 +225,7 @@ function PosterStage({ v, awards, ids, guest, papers }: { v: DramaView; awards: 
   }, []);
   return (
     <div className="tvd-poster">
-      {up && <img key={up.src} className="tvd-poster-img" src={up.src} alt="" />}
+      {up ? <img key={up.src} className="tvd-poster-img" src={up.src} alt="" /> : <i className="tvd-poster-img is-blank" aria-hidden="true" />}
       <div className="tvd-poster-say">
         <h2>
           <Bi t={up?.paper ? { zh: "今晚的头版", en: "Tonight's front pages" } : { zh: "今晚的战报", en: "Tonight's poster" }} />

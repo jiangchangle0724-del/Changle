@@ -2,7 +2,7 @@
 // sight until the next one is drawn. What the first frame of each page holds is written down as it's shown (pagereveal).
 import { expect, test, type Page } from "@playwright/test";
 import { SESSION } from "../accounts.ts";
-import { phone, putAway, shopOnly, still } from "./help.ts";
+import { as, phone, putAway, shopOnly, still } from "./help.ts";
 
 test.afterEach(putAway);
 
@@ -109,4 +109,21 @@ test("a merchant's page drawn at once is still this sign-in's: another account's
   await expect(page.locator(".apply-intro")).toBeVisible();
   await expect(page.getByText(name)).toHaveCount(0);
   expect(await page.evaluate(() => Object.keys(sessionStorage).filter((key) => key.startsWith("tuan.kept.")).map((key) => sessionStorage.getItem(key)).join())).not.toContain(name);
+});
+
+test("a page gone back to that wasn't kept is asked for again: the browser never answers with an old one from its disk (T124)", async ({ browser, request }) => {
+  const { slug, name } = await shopOnly(request);
+  const page = await phone(browser);
+  await page.goto("/tuan/");
+  await expect.poll(() => has(page)).toMatch(/(^|~)k(~|$)/);
+  const opened = (await page.goto(`/tuan/s/${slug}`))!;
+  expect([opened.headers()["cache-control"], opened.headers().vary]).toEqual(["private, no-cache", "*"]);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
+  await page.goto("/tuan/my");
+  const renamed = await request.post(`/tuan/api/my/shops/${slug}`, { headers: as(SESSION.leader), data: { name: `${name} 二店`, pay: "e-Transfer: pay@example.com" } });
+  expect(renamed.ok(), await renamed.text()).toBe(true);
+  const again = page.waitForResponse((one) => one.request().isNavigationRequest() && one.url().endsWith(`/tuan/s/${slug}`));
+  await page.goBack();
+  expect(await (await again).text()).toContain(`${name} 二店`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`${name} 二店`);
 });

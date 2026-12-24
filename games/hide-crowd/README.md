@@ -2,8 +2,9 @@
 
 A party game on [changle.ca](https://changle.ca), played with everyone's own phone. Each player
 steers one person in a crowd of 18 passers-by the computer walks around. Walk like them and
-nobody can tell it's you; spot a rival and punch: a hit scores, hitting a passer-by knocks them
-down and stuns you, and a tagged player gets up in another body somewhere else in the crowd. First
+nobody can tell it's you; spot a rival and punch: a hit scores, and a tagged player gets up in another
+body somewhere else in the crowd. Hit a passer-by and they go down, you stand there dizzy where anyone
+can hit you, and your fist is sore for a while (longer each time in a row). First
 to 5 tags, or the most tags after 3 minutes. Twice a round a player can distract everyone: a
 passer-by across the crowd throws a punch at nothing. The round ends in a penalty: whoever got spotted most
 takes a sip. A big screen (a TV or a computer) shows the whole crowd and never marks who is human.
@@ -130,7 +131,8 @@ the room. Playing alone costs nothing: practice runs in the page.
 ## Numbers you might want to change
 
 * The round: `MATCH_MS` (3 minutes), `SCORE_TO_WIN` (5), `NPC_COUNT` (18), speeds, punch range and
-  timings in `src/engine/index.ts`; `HIDE_AWAY_DISTANCE` for how far a tagged player slips away.
+  timings in `src/engine/index.ts`; `HIDE_AWAY_DISTANCE` for how far a tagged player slips away;
+  what a wrong punch costs (`DIZZY_MS`, `SORE_MS` and the rest beside them).
 * The other ways to play: fuses, lives, the crown's 45 s and its glint, 木头人's laps, speeds and calls in
   `src/engine/modes.ts`; 淘汰挑战赛's road, each stage's length and the 16 s between two in
   `src/room/gauntlet.ts`; how sharp the computers are (`SKILLS`) in `src/room/computers.ts`.

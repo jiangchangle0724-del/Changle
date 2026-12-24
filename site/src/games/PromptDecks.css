@@ -16,6 +16,12 @@
 .game-screen > .game-body.game-body:has(> .pd-table)::after {
   content: none;
 }
+/* "No sound yet: tap the screen" (components/SoundNudge.tsx) isn't said here. To an iPhone a swipe is no tap, and a swipe is
+   what the cover asks for first: the line dropped in, squeezed the card by 70, and let it spring back just after the first
+   face was tapped. That tap brings the sound */
+:is(.game-screen, .net-screen):has(.pd-table) > .sound-nudge {
+  display: none;
+}
 .pd-table > .pd-deck {
   flex: 1 1 0;
   min-height: 130px;
@@ -37,6 +43,9 @@
 /* (the faces come down close to the buttons: the room is for the card) */
 .game-body:has(> .pd-table) + .game-foot {
   margin-top: var(--space-2);
+  /* (one plain colour: Safari 27 fills what is behind its bar with the colour of whatever sticks to the foot of the page.
+     A gradient is none to it, and it took the button's light: a green band under the night) */
+  background: var(--color-bg);
 }
 
 /* ---------- a card in the hand (Layer) ---------- */
@@ -81,10 +90,18 @@
 
 /* ---------- what to do now, and the way back ---------- */
 .pd-ask {
+  /* (over the figures: a figure's box is taller than the figure, and whoever stood on tiptoe under it took half the way
+     back for themselves without showing it) */
+  position: relative;
+  z-index: 1;
   display: grid;
   grid-template-columns: var(--tap) minmax(0, 1fr) var(--tap);
   align-items: center;
   min-height: var(--tap);
+  pointer-events: none;
+}
+.pd-ask > button {
+  pointer-events: auto;
 }
 .pd-ask > p {
   margin: 0;
@@ -105,15 +122,10 @@
 }
 /* (谁干的: nothing to go back to, so what it says has the whole line) */
 .pd-ask.is-alone {
-  position: relative;
-  z-index: 1;
   grid-template-columns: minmax(0, 1fr);
 }
 /* what to look for and the way to write it instead; what's handed in and the way to take it back */
 .pd-ask.wd-ask {
-  /* (over the hat of whoever stands on tiptoe under it) */
-  position: relative;
-  z-index: 1;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--space-2);
 }
@@ -167,6 +179,9 @@
 .pd-ways {
   /* (half a phone on its side is as narrow as the smallest one upright: the row's own width counts, not the screen's) */
   container-type: inline-size;
+  /* (in front of the hats under it, on a low screen) */
+  position: relative;
+  z-index: 1;
   flex: none;
   display: grid;
   /* (谁干的 is the short one) */
@@ -426,7 +441,7 @@
 }
 /* (lower still, with the browser's own bars there: the row that says what's being played stands beside the buttons as a
    round one, and the faces have its room) */
-@media (orientation: landscape) and (max-height: 335px) and (pointer: coarse) {
+@media (orientation: landscape) and (max-height: 360px) and (pointer: coarse) {
   .game-screen:has(.pd-table) > .game-foot {
     display: flex;
     gap: var(--space-3);
@@ -463,7 +478,8 @@
 /* (where the buttons have little room they are words only: "Count to 3" is long, 数到三 isn't) */
 @container (max-width: 350px) {
   .pd-aside > .btn:lang(en) img,
-  .game-actions > .wd-count:lang(en) > img {
+  .wd-count:lang(en) > img,
+  .pd-main:lang(en) > svg {
     display: none;
   }
 }

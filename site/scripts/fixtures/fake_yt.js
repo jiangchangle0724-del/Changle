@@ -13,13 +13,14 @@
       log.push(['new', o.videoId, JSON.stringify(o.playerVars)]);
       setTimeout(() => { if (window.__ytBad && window.__ytBad.includes(o.videoId)) return o.events.onError({ data: 150 }); o.events.onReady({ target: this }); }, 120);
     }
-    _s(n) { this.state = n; this.o.events.onStateChange({ data: n }); }
+    // (its clock goes while it plays, as the real one's does)
+    _s(n) { if (this.state === 1) this.t = this.getCurrentTime(); this.since = performance.now(); this.state = n; this.o.events.onStateChange({ data: n }); }
     playVideo() { log.push(['play']); setTimeout(() => this._s(1), 60); }
     pauseVideo() { log.push(['pause']); setTimeout(() => this._s(2), 30); }
     setVolume(v) { log.push(['vol', v]); this.vol = v; }
     mute() { log.push(['mute']); } unMute() { log.push(['unmute']); } isMuted() { return false; }
-    seekTo(t) { log.push(['seek', t]); } loadVideoById(id) { log.push(['load', id]); } cueVideoById() {}
-    getPlayerState() { return this.state; } getCurrentTime() { return this.t; } getDuration() { return 120; }
+    seekTo(t) { log.push(['seek', t]); this.t = t; this.since = performance.now(); } loadVideoById(id) { log.push(['load', id]); } cueVideoById() {}
+    getPlayerState() { return this.state; } getCurrentTime() { return this.t + (this.state === 1 ? (performance.now() - this.since) / 1000 : 0); } getDuration() { return 120; }
     destroy() { log.push(['destroy']); this.box.remove(); }
   }
   window.YT = { Player };

@@ -7,7 +7,7 @@ import { BUZZ, buzz, paper as sound } from "./feel";
 import { Who } from "./notes";
 import "./podium.css";
 
-export type Standing = { id: string; name: string; /** their seat colour, 0 to 14 */ color: number; score: number };
+export type Standing = { id: string; name: string; /** their seat colour, 0 to 14 */ color: number; /** a side's own paper */ paper?: PaperColor; score: number };
 
 /**
  * The end of a round: everyone's 团子 with the notes they got right piled on their head. The piles grow
@@ -72,12 +72,12 @@ export function Podium({ rows, paper, zh, onDone }: { rows: Standing[]; paper: P
           <li key={r.id} className={`${won ? "is-top" : ""} ${last ? "is-low" : ""}`}>
             <span className="pi-podium-pile" aria-hidden="true">
               {Array.from({ length: Math.min(grown, r.score) }, (_, i) => (
-                <img key={i} src={noteArt(paper)} alt="" width={320} height={320} draggable={false} style={{ "--i": i, "--r": `${turns[i]}deg` } as CSSProperties} />
+                <img key={i} src={noteArt(r.paper ?? paper)} alt="" width={320} height={320} draggable={false} style={{ "--i": i, "--r": `${turns[i]}deg` } as CSSProperties} />
               ))}
               {won && <img className="pi-podium-crown" src="/art/v1/rogue/crown.webp" alt="" width={280} height={280} draggable={false} style={{ "--i": r.score } as CSSProperties} />}
             </span>
             <span className="pi-podium-who">
-              {won || last ? <img src={seatArt(r.color, won ? "cheer" : "tipsy")} alt="" width={280} height={280} draggable={false} /> : <Who color={r.color} paper={paper} bare />}
+              {won || last ? <img src={seatArt(r.color, won ? "cheer" : "tipsy")} alt="" width={280} height={280} draggable={false} /> : <Who color={r.color} paper={r.paper ?? paper} bare />}
             </span>
             <strong className="pi-podium-score tabular" key={Math.min(grown, r.score)} aria-label={zh ? `${r.score} 个` : `${r.score} right`}>
               {Math.min(grown, r.score)}

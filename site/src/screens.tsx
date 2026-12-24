@@ -16,6 +16,8 @@ const TruthDare = lazy(() => import("./games/TruthDare").then((m) => ({ default:
 const Undercover = lazy(() => import("./games/Undercover").then((m) => ({ default: m.Undercover })));
 const StraightFace = lazy(() => import("./party/straightface/StraightFace").then((m) => ({ default: m.StraightFace })));
 const SoloStraightFace = lazy(() => import("./party/straightface/SoloStraightFace").then((m) => ({ default: m.SoloStraightFace })));
+const Spill = lazy(() => import("./party/spill/Spill").then((m) => ({ default: m.Spill })));
+const Crack = lazy(() => import("./party/crack/Crack").then((m) => ({ default: m.Crack })));
 const OrderUp = lazy(() => import("./party/orderup/OrderUp").then((m) => ({ default: m.OrderUp })));
 const DrawGuess = lazy(() => import("./games/DrawGuess").then((m) => ({ default: m.DrawGuess })));
 const KingsGame = lazy(() => import("./games/KingsGame").then((m) => ({ default: m.KingsGame })));
@@ -101,6 +103,10 @@ export function Screen({ route }: { route: Route }) {
         return <TruthDare onBack={back} />;
       case "undercover":
         return <Undercover onBack={back} />;
+      case "spill":
+        return <Spill onBack={back} />;
+      case "crack":
+        return <Crack onBack={back} />;
       case "orderup":
         return <OrderUp onBack={back} />;
       case "straightface":

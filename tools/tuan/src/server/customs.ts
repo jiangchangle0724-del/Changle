@@ -68,7 +68,13 @@ const customOf = (r: Row): KeptCustom => ({
 
 /** What a shop makes to order, on or off; null where it never said. */
 export async function customPlanOf(db: D1Database, shopId: string, now = Date.now()): Promise<CustomPlan | null> {
-  const row = await db.prepare("SELECT custom, away_from, away_until FROM shops WHERE id = ?").bind(shopId).first<Row>();
+  return planIn(await db.prepare("SELECT custom, away_from, away_until FROM shops WHERE id = ?").bind(shopId).first<Row>(), now);
+}
+/** …by the shop's address. */
+export async function customPlanAt(db: D1Database, slug: string, now = Date.now()): Promise<CustomPlan | null> {
+  return planIn(await db.prepare("SELECT custom, away_from, away_until FROM shops WHERE slug = ?").bind(slug).first<Row>(), now);
+}
+function planIn(row: Row | null, now: number): CustomPlan | null {
   const plan = customPlanIn(row?.custom);
   // (休息几天, T112: nothing for the days its shop is away, nor for so many after it's back as it needs to make one)
   return plan && { ...plan, shut: shutWith(plan.shut, awayIn(row?.away_from, row?.away_until, ""), now, plan.lead) };
@@ -270,9 +276,9 @@ export async function customSums(db: D1Database, slugs: readonly string[], by: s
   const out = new Map<string, NonNullable<MyShop["custom"]> & { bring: number }>();
   if (!slugs.length) return out;
   const { results } = await db.prepare(`SELECT id, slug, custom, demo, EXISTS (SELECT 1 FROM customs WHERE shop_id = shops.id) AS asked FROM shops WHERE custom != '' AND slug IN (${marks(slugs.length)})`).bind(...slugs).all<Row>();
-  for (const row of results) {
+  await Promise.all(results.map(async (row) => {
     const plan = customPlanIn(row.custom);
-    if (!plan) continue;
+    if (!plan) return;
     const sums = await db
       .prepare(
         `SELECT COALESCE(SUM(status = 'new' OR buyer_at > shop_seen), 0) AS fresh, COALESCE(SUM(status IN ('agreed', 'making', 'ready') AND day <= ?3), 0) AS due, COALESCE(SUM(${DUE_THERE}), 0) AS bring, COUNT(*) AS open
@@ -290,7 +296,7 @@ export async function customSums(db: D1Database, slugs: readonly string[], by: s
       asked: num(row.asked) === 1 || made.length > 0,
       bring: num(row.demo) === 1 ? 0 : num(sums?.bring),
     });
-  }
+  }));
   return out;
 }
 

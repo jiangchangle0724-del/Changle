@@ -379,6 +379,60 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       }),
     ),
   ],
+  // (its own bowls: scripts/art/spill_how.py)
+  spill: [
+    pages(
+      "spill-hold",
+      f("手机平放在掌心，就是一碗汤", "Lay your phone flat. It's a bowl of soup.", {
+        left: { mascot: "point", tint: 0 },
+        center: { prop: "phone" },
+        right: { mascot: "cheer", tint: 2, flip: true },
+      }),
+    ),
+    pages(
+      "spill-gears",
+      f("小火别动，大火快走，去碰别人的手", "Simmer: hold still. Boil: go for their hands.", {
+        left: { mascot: "hide", tint: 0 },
+        center: { prop: "speech", motion: "pop" },
+        right: { mascot: "cheer", tint: 2, flip: true },
+      }),
+    ),
+    pages(
+      "spill-last",
+      f("洒了就出局，最后一碗赢", "Spill and you're out. Last full bowl wins.", {
+        left: { mascot: "hide", tint: 1 },
+        center: { mascot: "cheer", tint: 0 },
+        right: { prop: "hand" },
+      }),
+    ),
+  ],
+  // (its own faces: scripts/art/crack_how.py)
+  crack: [
+    pages(
+      "crack-sit",
+      f("两个人对着手机坐好，别笑", "Two of you face the phone. Straight faces.", {
+        left: { mascot: "point", tint: 0 },
+        center: { prop: "phone" },
+        right: { mascot: "cheer", tint: 2, flip: true },
+      }),
+    ),
+    pages(
+      "crack-tease",
+      f("其他人照着提示，想办法逗", "Everyone else does whatever the screen says.", {
+        left: { mascot: "cheer", tint: 0 },
+        center: { prop: "speech", motion: "pop" },
+        right: { mascot: "hide", tint: 2, flip: true },
+      }),
+    ),
+    pages(
+      "crack-gone",
+      f("谁先笑谁输，赢的守擂", "First to laugh loses. The winner stays.", {
+        left: { mascot: "cheer", tint: 1 },
+        center: { mascot: "hide", tint: 0 },
+        right: { prop: "hand" },
+      }),
+    ),
+  ],
   straightface: [
     real(
       "serious-books",
