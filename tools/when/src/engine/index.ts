@@ -28,4 +28,5 @@ export * from "./text";
 export * from "./time";
 export * from "./types";
 export * from "./weather";
+export * from "./weekly";
 export * from "./zone";

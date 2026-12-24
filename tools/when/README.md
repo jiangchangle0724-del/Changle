@@ -31,7 +31,8 @@ Each gathering is one Durable Object with its own SQLite database: the gathering
 what was set, where it is, the host's list of names or how many there will be, the deadline, and which ledger its
 bill is in, with the key that opens it) and one row per person (a name and their
 answers). Nothing else: no accounts, no email, no phone numbers. It deletes itself 60 days after it
-was made (an alarm, which also sets the time at a deadline). While a page is open, its socket carries the fingerprint of that phone's key
+was made (an alarm, which also sets the time at a deadline); a call that is every week, 60 days after
+somebody last opened it, which its page says. While a page is open, its socket carries the fingerprint of that phone's key
 (below); it goes with the socket.
 
 The site's own counter gets daily totals (a visit, a gathering made, its link opened for the first time
@@ -447,6 +448,25 @@ the front (`where.spec.ts`). The gathering made keeps `places`, and it is a call
   that moment.
 - Saying it in words, another gathering's answers, the early hours and the weather are about Vancouver,
   so a call doesn't offer them. And nobody paid for it: when its time comes, its ticket has no bill.
+
+**Every week** (每周都这个时间): under the two buttons of a call's ticket its host has a switch. What is kept
+is the time that was set and `weekly`; the ticket, both calendars, the words, the picture and the list on
+each phone are about the one that is next, or on now, which `turnOf` (`src/engine/weekly.ts`) works out from
+it. So a ticket turns over by itself once a call's evening is over, on a page left open too.
+
+- **The same time is the same by the clock of its first place**, the city it was made in. Between Vancouver
+  and China nothing ever moves; a call made in Toronto stays at nine there when its clocks change, and
+  is an hour off for the others, on their own tickets too.
+- The calendar file says `RRULE:FREQ=WEEKLY` in UTC, which no phone's old table can get wrong; only where the
+  first place's clocks do change does it name that zone, with its rules (`VTIMEZONE`). Google is given the
+  reader's own zone as long as that keeps in step, or it would go by the reader's clock wherever they are.
+  `SEQUENCE` goes up with the gathering, so a calendar that has the one alone takes the new one for it.
+- Turned off, it stays at the one that is next (`weeks`), as a calendar does with the last of a series. It
+  can be turned on after the first call too: the ticket turns over to next week's.
+- After the first week the days it was chosen from have gone by: the grid under the ticket goes, and in place
+  of choosing again there's a way to find a new time with the same people. Its hours can still be changed.
+- A link in a chat has no date on it (每周六 19–20 点（温哥华时间）), so it is right for as long as they call.
+- People who meet have a place and a bill that are each time's own, so an ordinary gathering has no switch.
 
 `zone.ts` turns a moment into a place's day and minutes with the phone's own tables, except where those
 can be old (Vancouver, and Alberta and Manitoba, which stopped changing their clocks too). `cities.ts` is

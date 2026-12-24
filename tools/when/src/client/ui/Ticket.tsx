@@ -3,7 +3,9 @@
 // (After.tsx); from when it has begun, the bill (Bill.tsx), and once it's over, the next one too. While
 // the page is open and the time is set, the ticket drops in with a handful of confetti, once. Someone it
 // doesn't count yet (a friend who opens the link late, or who had said no) has one main thing to do: 我也来.
-import { Armchair, ArrowRightLeft, BookOpen, Plus, ReceiptText, Repeat2, Send } from "lucide-preact";
+// A call between places can be every week (每周都这个时间, engine/weekly.ts): then the ticket is the top one
+// of a pad, and once its call is over it turns over to the next.
+import { Armchair, ArrowRightLeft, BookOpen, Plus, ReceiptText, Repeat, Repeat2, Send } from "lucide-preact";
 import { cloneElement, type ComponentChildren, type Ref, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { BASE } from "../../base";
@@ -76,6 +78,7 @@ export function Ticket({
   onStarts,
   onTime,
   onSpot,
+  onWeekly,
   children,
 }: {
   g: Gathering;
@@ -100,6 +103,8 @@ export function Ticket({
   onTime: () => void;
   /** write where it is, or change it */
   onSpot: () => void;
+  /** a call: every week from now on, or just this once */
+  onWeekly: (on: boolean) => void;
   children: ComponentChildren;
 }) {
   const lang = useLang();
@@ -107,16 +112,16 @@ export function Ticket({
   const plate = useRef<HTMLDivElement>(null);
   const paper = useRef<HTMLDivElement>(null);
   const { state, say } = view;
-  const settled = state.settled!;
+  const settled = view.set!;
   const tally = view.settledTally!;
-  const { coming, begun } = view;
-  const past = view.over(settled.day, settled.part);
+  const { coming, begun, past } = view;
+  const weekly = !!state.weekly;
   // the heads pop up as the ticket lands, and whoever comes later when they come; the ones there are when it's opened just are
   const [here] = useState(() => new Set(coming.map((p) => p.id)));
   const freshOf = (id: string) => (!here.has(id) ? "" : fresh ? "landing" : undefined);
   // (once it has begun, whoever is there can see the weather for themselves)
   const weather = begun ? null : view.weatherOf(settled.day, settled.part, settled.from, settled.to);
-  const window = startWindow(state.grain, settled, state.hours);
+  const window = startWindow(state.grain, state.settled, state.hours);
 
   useLayoutEffect(() => {
     if (!fresh || typeof card.current?.animate !== "function") return;
@@ -144,6 +149,17 @@ export function Ticket({
     if (counts && !counted0.current && !still() && typeof paper.current?.animate === "function") confetti(paper.current);
     counted0.current = counts;
   }, [counts]);
+
+  // that one is over, or a call that was over is every week now: the next ticket of the pad
+  const week = `${settled.day} ${weekly}`;
+  const shown = useRef(week);
+  useLayoutEffect(() => {
+    const before = shown.current;
+    shown.current = week;
+    if (before === week || !weekly || before === `${settled.day} false` || still() || typeof card.current?.animate !== "function") return;
+    const transformOrigin = "50% 0";
+    card.current.animate([{ transform: "perspective(900px) rotateX(-84deg)", transformOrigin, opacity: 0.3 }, { opacity: 1, offset: 0.4 }, { transform: "perspective(900px) rotateX(0deg)", transformOrigin, opacity: 1 }], { duration: 560, easing: "cubic-bezier(0.3, 1.25, 0.45, 1)" });
+  }, [week]);
 
   const comeToo = (
     <button type="button" class="btn btn-ink btn-block btn-lg" disabled={busy} aria-busy={busy} onClick={() => onCome()}>
@@ -213,6 +229,18 @@ export function Ticket({
   const names = Math.min(coming.length, LEDGER_MOST);
   const hint = !say.call && unsplit && billFirst && t(coming.length > LEDGER_MOST ? "billStartMany" : names > 1 ? "billStartHint" : "billStartOne", { n: names });
 
+  /** 每周都这个时间: the host's switch, beside what it changes (the calendar, the words for the group, and the ticket over them). */
+  const everyWeek = say.call && g.host && (
+    <button type="button" class="auto weekly" role="switch" aria-checked={weekly} onClick={() => onWeekly(!weekly)}>
+      <Repeat {...icon} />
+      <span>
+        <b>{t("weekly")}</b>
+        <small>{t(weekly ? "calWeekly" : "weeklyWhy")}</small>
+      </span>
+      <i aria-hidden="true" />
+    </button>
+  );
+
   const day = say.dayOf(settled.day, settled.part, settled.from);
   const [year, month, date] = day.split("-");
   // (a call that starts at a time shows just that, as large as the weekday)
@@ -221,7 +249,12 @@ export function Ticket({
   // "18–24 点" stands under the weekday; anything longer has a line of its own under the date
   const long = hours.length > 8;
   const Hours = say.call ? "b" : "small";
+  /** Whether it's today, on now or over; after "每周六 ·" in a call that is every week. */
+  const tag = past ? "settledPast" : weekly ? (begun ? "weeklyNow" : day === view.today ? "weeklyToday" : "weeklyNext") : begun && settled.part !== "day" ? "settledNow" : begun || day === view.today ? "settledToday" : "settledTitle";
   // what changes on the ticket while it lies here pops; what was on it already is simply there
+  const tagged = useRef(tag);
+  const retagged = useRef<"" | undefined>();
+  if (tagged.current !== tag) [tagged.current, retagged.current] = [tag, ""];
   const [asked] = useState(state.starts.length > 0);
   const span = `${settled.from}-${settled.to}`;
   const had = useRef(span);
@@ -229,13 +262,22 @@ export function Ticket({
   if (had.current !== span) [had.current, moved.current] = [span, ""];
   return (
     <div class="set-page" data-fresh={fresh ? "" : undefined} data-begun={begun ? "" : undefined} data-asks={!past && !counts && !wide ? "" : undefined}>
-      <div class="ticket" ref={card}>
+      <div class="ticket" ref={card} data-weekly={say.call ? String(weekly) : undefined}>
         <div class="ticket-paper" ref={paper} aria-hidden="true" />
         <div class="ticket-plate" ref={plate}>
           <Plate activity={view.activity} />
         </div>
         <div class="ticket-card" aria-live="polite">
-          <p class="ticket-tag">{t(past ? "settledPast" : !begun ? (day === view.today ? "settledToday" : "settledTitle") : settled.part === "day" ? "settledToday" : "settledNow")}</p>
+          <p class="ticket-tag" key={tag} data-changed={retagged.current}>
+            {weekly && (
+              <>
+                <Repeat size={14} strokeWidth={3} aria-hidden="true" focusable="false" />
+                {say.every(settled.day, settled.part, settled.from)}
+                <i aria-hidden="true">·</i>
+              </>
+            )}
+            {t(tag)}
+          </p>
           <h1 ref={titleRef}>{state.title}</h1>
           <p class="ticket-date" data-long={long ? "" : undefined}>
             <span class="sr-only">{dayLabel(day, lang)}</span>
@@ -272,7 +314,8 @@ export function Ticket({
           {/* (once it's over and there's a bill, that's what there is to know) */}
           {!say.call && !(past && bill) && <SpotLine code={state.code} where={view.where} onAdd={g.host && !begun ? onSpot : undefined} />}
           {state.starts.length > 0 && !begun && (
-            <StartPoll time={(minutes) => say.clock(settled.day, minutes)} arriving={!asked} times={state.starts} people={view.people} me={g.me} host={g.host} onVote={(starts) => (g.me ? void g.vote(starts) : onCome(starts[0]))} onSet={(at) => void g.act({ do: "start", at })} onChange={onStarts} />
+            // (its times are kept as they were for the first one)
+            <StartPoll time={(minutes) => say.clock(state.settled!.day, minutes)} arriving={!asked} times={state.starts} people={view.people} me={g.me} host={g.host} onVote={(starts) => (g.me ? void g.vote(starts) : onCome(starts[0]))} onSet={(at) => void g.act({ do: "start", at })} onChange={onStarts} />
           )}
           <button type="button" class="ticket-who" onClick={onPeople}>
             <Faces people={coming} tones={view.tones} most={6} mine={g.me?.id} freshOf={freshOf} />
@@ -294,13 +337,14 @@ export function Ticket({
           <>
             {bill?.mine && bill.lost && <p class="set-hint">{t("billLost")}</p>}
             <Acts all={acts} hint={hint} second={!counts && !past} />
+            {everyWeek}
           </>
         ) : (
-          <AddToCalendar state={state} where={view.where?.kind === "known" ? view.where.name : undefined} second={!counts} beside={(counts || g.host) && tell} />
+          <AddToCalendar view={view} second={!counts} beside={(counts || g.host) && tell} under={everyWeek} />
         )}
       </div>
 
-      {!past && <After view={view} host={g.host} onStarts={window && !begun ? onStarts : undefined} onTime={window ? onTime : undefined} onSpot={view.where && !say.call ? onSpot : undefined} onReopen={() => void g.act({ do: "reopen" })} />}
+      {!past && <After view={view} host={g.host} onStarts={window && !begun ? onStarts : undefined} onTime={window ? onTime : undefined} onSpot={view.where && !say.call ? onSpot : undefined} onReopen={view.done ? undefined : () => void g.act({ do: "reopen" })} />}
       {children}
       {weather && <WeatherCredit />}
       {/* on a phone it's under the thumb, where every screen has its main button, however long the ticket */}
