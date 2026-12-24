@@ -184,17 +184,18 @@ export async function flip(sheet: Locator, name: RegExp, on: boolean) {
  * `main` must also be whole on the screen: the one thing this screen asks for.
  */
 export async function fits(p: Phone, label: string, main?: string) {
-  // (a window or sheet still sliding in is measured once it's there: on its way it's scaled down a little)
+  // (a window, a sheet or the menu at the foot still sliding in is measured once it's there: on its way a window is
+  // scaled down a little, and the menu is below the screen)
   await p.page
     .waitForFunction(
       () =>
         document.getAnimations().every((a) => {
           const timing = a.effect?.getComputedTiming();
           const target = (a.effect as KeyframeEffect | null)?.target as Element | null;
-          return a.playState !== "running" || !Number.isFinite(Number(timing?.endTime)) || !target?.matches?.(".playwin, .sheet-bg, .sheet, .quizpop, .world-card");
+          return a.playState !== "running" || !Number.isFinite(Number(timing?.endTime)) || !target?.matches?.(".playwin, .sheet-bg, .sheet, .quizpop, .world-card, nav.tabs");
         }),
       null,
-      { timeout: 3000 },
+      { timeout: 6000 },
     )
     .catch(() => {});
   const r = await p.page.evaluate((main) => {
