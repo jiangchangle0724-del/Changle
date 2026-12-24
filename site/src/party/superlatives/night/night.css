@@ -1739,7 +1739,7 @@ button.aw-star:disabled {
 .aw-prove-do {
   margin: 0;
   color: var(--color-text);
-  font: 800 clamp(1.25rem, calc(var(--vw) * 5.9), 1.625rem) / 1.38 var(--font-text);
+  font: 800 clamp(1.125rem, min(calc(var(--vw) * 5.9), calc(var(--vh) * 3.5)), 1.625rem) / 1.36 var(--font-text);
   text-wrap: balance;
 }
 .aw-prove-no {
@@ -1748,13 +1748,56 @@ button.aw-star:disabled {
   font: 600 var(--text-sm) / 1.45 var(--font-text);
   text-wrap: balance;
 }
-.aw-prove .dare-timer {
-  padding: var(--space-2) var(--space-4);
-  background: var(--color-bg);
-  box-shadow: none;
+/* the clock: a bar that runs out */
+.aw-prove-clock {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(100%, 280px);
+  min-height: 48px;
+  overflow: hidden;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--aw-hot, var(--aw-gold)) 34%, var(--color-bg));
+  color: var(--color-text);
+  font: 800 var(--text-md) / 1.2 var(--font-text);
 }
-.aw-prove[data-tight] .aw-prove-name {
+.aw-prove-clock > i {
+  position: absolute;
+  inset: 0;
+  background: var(--aw-hot, var(--aw-gold));
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+}
+.aw-prove-clock[data-on] > i {
+  animation: aw-run-out var(--secs) linear both;
+}
+@keyframes aw-run-out {
+  from {
+    transform: none;
+  }
+}
+.aw-prove-clock > span {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.aw-prove-clock[data-on] > span {
+  font-size: var(--text-xl);
+  text-shadow: 0 1px 8px var(--color-bg);
+}
+/* (a short phone: the name first, then whoever it is and the house; what they are to do stays) */
+.aw-prove[data-tight] .aw-prove-name,
+.aw-prove[data-tight="more"] .aw-prove-who,
+.aw-prove[data-tight="more"] ~ .aw-house {
   display: none;
+}
+.aw-prove[data-tight="more"] {
+  justify-content: center;
+}
+.aw-prove[data-tight] .aw-prove-card {
+  gap: var(--space-2);
+  padding-top: var(--space-6);
 }
 
 /* 偷偷问: whose name was said */
@@ -2317,6 +2360,11 @@ button.aw-last:active .aw-last-doll {
     grid-column: 2;
     grid-row: 1 / span 2;
     margin-top: var(--space-4);
+    padding-top: var(--space-6);
+    gap: var(--space-2);
+  }
+  .aw:where(:not(.is-tv)):has(> .aw-prove) > .aw-house {
+    display: none;
   }
   .aw:where(:not(.is-tv)):has(.aw-house[data-rows="2"]) .aw-said:has(.aw-prove-offer) {
     display: flex;

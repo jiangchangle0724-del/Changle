@@ -1288,7 +1288,8 @@ def t_superlatives_hot(browser):
     pg.wait_for_selector(".aw-winner")
     pg.wait_for_timeout(1500)
     shot(pg, "sup-hot-win")
-    pg.locator(".game-foot .btn-primary").click()
+    # (too shy to prove it: two sips. Proving it is t_superlatives_real's)
+    sup_btn(pg, "不敢").click()
     pg.wait_for_selector(".stamp-layer")
     pg.wait_for_timeout(900)
     pg.locator(".stamp-layer .btn", has_text="收场").click()
@@ -1357,7 +1358,7 @@ def t_superlatives_real(browser):
         pg.wait_for_timeout(300)
     what = dare()["zh"]
     point("Mia")
-    ok(what in pg.locator(".aw-prove-offer").inner_text() and pg.locator(".game-foot .btn").count() == 3, f"real: under the ribbon, what it would take ({what})")
+    ok(what in pg.locator(".aw-prove-offer").inner_text().replace("\u00a0", " ") and pg.locator(".game-foot .btn").count() == 3, f"real: under the ribbon, what it would take ({what})")
     shot(pg, "sup-real-asked")
     # the wrong one can still be taken back
     pg.locator(".game-foot .btn").first.click()
@@ -1369,7 +1370,7 @@ def t_superlatives_real(browser):
     # a double tap says yes once: it doesn't judge them too
     double_tap(pg, sup_btn(pg, "来真的"), gap=160)
     ok(until(lambda: pg.locator(".aw-prove").count() == 1, 2000) and pg.locator(".stamp-layer").count() == 0, "real: she's at it")
-    ok(pg.locator(".aw-prove-do").inner_text() == what and "Mia" in pg.locator(".aw-prove-name").inner_text() and pg.locator(".aw-prove .dare-timer").count() == 1, "real: the dare for all to read, with its clock")
+    ok(pg.locator(".aw-prove-do").inner_text().replace("\u00a0", " ") == what and "Mia" in pg.locator(".aw-prove-name").inner_text() and pg.locator(".aw-prove-clock").count() == 1, "real: the dare for all to read, with its clock")
     pg.wait_for_timeout(700)
     ok(on_screen(pg, ".aw-prove-card")[0] == 0 and on_screen(pg, ".aw-fan")[0] == 0, "real: all of it over the buttons, and the house in front")
     sup_throw(pg, ".aw-fan", 2)

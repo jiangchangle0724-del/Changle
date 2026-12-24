@@ -1,8 +1,10 @@
-import { useImperativeHandle, useRef, type ReactNode, type RefObject } from "react";
-import { DareTimer } from "../../components/DareTimer";
+import { Play, RotateCcw } from "lucide-react";
+import { useEffect, useImperativeHandle, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import type { Prove } from "../../data/superlatives";
 import { gsap, reduced } from "../../lib/anim";
 import { durationOf } from "../../lib/duration";
+import { haptic, sfx } from "../../lib/sfx";
+import { Tick } from "../../lib/tick";
 import { Doll } from "./night/Cast";
 import { boxIn } from "./night/place";
 import { useRoom } from "./night/room";
@@ -25,12 +27,53 @@ export function proveWords(zh: boolean, custom: boolean, you = true) {
   };
 }
 
+/** The dare in this language; "10 秒" is never cut in two by the end of a line. */
+const told = (dare: Prove, zh: boolean) => (zh ? dare.zh : dare.en).replace(/(\d+) (?=秒|seconds?)/g, "$1\u00a0");
+
 /** Under the ribbon, before they have said: what it would take. */
 export function Offer({ dare, zh }: { dare: Prove; zh: boolean }) {
   return (
     <p className="aw-prove-offer">
-      <b>{zh ? "来真的？" : "For real?"}</b> {zh ? dare.zh : dare.en}
+      <b>{zh ? "来真的？" : "For real?"}</b> {told(dare, zh)}
     </p>
+  );
+}
+
+/** The time a dare names, started when they are ready: the bar runs out, the last ten seconds knock. On this phone only. */
+function Clock({ seconds, zh }: { seconds: number; zh: boolean }) {
+  /** seconds to go; null before it is started */
+  const [left, setLeft] = useState<number | null>(null);
+  const ends = useRef(0);
+  const running = left !== null && left > 0;
+  useEffect(() => {
+    if (left === null || left <= 0) return;
+    const id = window.setTimeout(() => {
+      const next = Math.max(0, Math.ceil((ends.current - performance.now()) / 1000));
+      if (next !== left && next > 0 && next <= 10) sfx.countdown(next);
+      if (next <= 0) {
+        sfx.timeUp();
+        haptic([40, 60, 40]);
+      }
+      setLeft(next);
+      // (to the next whole second, and a hair past it)
+    }, Math.max(20, ends.current - performance.now() - (left - 1) * 1000 + 10));
+    return () => window.clearTimeout(id);
+  }, [left]);
+  const start = () => {
+    ends.current = performance.now() + seconds * 1000;
+    setLeft(seconds);
+    sfx.tap();
+    haptic(12);
+  };
+  return (
+    <button type="button" className="aw-prove-clock" data-on={running || undefined} aria-disabled={running || undefined} onClick={() => !running && start()} style={{ "--secs": `${seconds}s` } as CSSProperties}>
+      <i aria-hidden="true" />
+      <span className="tabular">
+        {running ? null : left === null ? <Play size={18} aria-hidden="true" /> : <RotateCcw size={18} aria-hidden="true" />}
+        {running ? (zh ? `${left} 秒` : `${left}s`) : left === null ? (zh ? `开始 ${seconds} 秒` : `Start ${seconds} seconds`) : zh ? "时间到！" : "Time's up!"}
+      </span>
+      <Tick />
+    </button>
   );
 }
 
@@ -68,9 +111,9 @@ export function ProveScene({ stars, names, dare, zh, handle, still, children }: 
         </p>
         <div className="aw-prove-card">
           <span className="aw-prove-tag">{zh ? "来真的" : "For real"}</span>
-          <p className="aw-prove-do">{zh ? dare.zh : dare.en}</p>
+          <p className="aw-prove-do">{told(dare, zh)}</p>
           {dare.other && <p className="aw-prove-no">{zh ? "TA 不想，就往左换一个人；都不想，也算你做到了。" : "If they'd rather not, ask the next person on the left. If nobody wants to, it still counts."}</p>}
-          {seconds !== null && <DareTimer seconds={seconds} lang={zh ? "zh" : "en"} resetKey={dare.zh} />}
+          {seconds !== null && <Clock key={dare.zh} seconds={seconds} zh={zh} />}
         </div>
       </div>
       {children}
