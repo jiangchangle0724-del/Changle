@@ -158,7 +158,7 @@ export function TubePlayer({
     });
     if (slot.current) t.attach(slot.current);
     tube.current = t;
-    // local runs: what the checks read (scripts/dj_youtube_check.py)
+    // local runs: what the checks read
     if (import.meta.env.DEV) (window as unknown as { __tube: Tube }).__tube = t;
     setState({ status: t.status, armed: t.armed });
     // (the speaker lives as long as the page: back from any song an earlier screen gave way to)

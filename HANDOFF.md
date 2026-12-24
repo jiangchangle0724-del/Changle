@@ -137,10 +137,8 @@ npx tsx scripts/account_check.ts   # 公仔, signing up, 名片, friends, chat, 
 python3 scripts/mail_door_check.py # the Mail entrypoint end to end (needs scripts/fake_mail.mjs and a stand-in Worker: see its header)
 python3 scripts/figure_check.py    # the 3D figure (/me/figure): loads, moves, props, faces, Zzz/tears/flash, turns; sculpting (sliders, skin, hair, the other body, kept after a reload); the owner's link
 python3 scripts/tune_quiz_check.py # Name That Tune's multiple choice, 20 songs, sound on, memory watched
-python3 scripts/dj_check.py        # the DJ booth's speaker in WebKit and Chromium, and a table of phones
+python3 scripts/dj_party_check.py  # the DJ booth: a TV and three phones through a whole night
 ```
-
-`dj_check.py` needs WebKit too: `playwright install webkit`.
 
 The other apps: `npm run typecheck`, `npm test`, `npm run test:e2e` in `tools/suibian` or
 `games/been-there`.
