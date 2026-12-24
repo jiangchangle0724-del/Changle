@@ -9,6 +9,7 @@ import { ApiFail, session } from "../api";
 import { said, t, whenText, type Key } from "../i18n";
 import { ApplyAsk } from "./Apply";
 import { IconBack, qtyText, useKept, useLang } from "./common";
+export { onReturn } from "../back";
 import { onHomeScreen } from "./install";
 import { SignInForm } from "./SignIn";
 
@@ -20,18 +21,6 @@ export function troubleOf(e: unknown): Trouble {
 }
 /** Is this trouble about who's asking (so nothing they were shown should stay on the screen)? */
 export const shutOut = (trouble: Trouble): boolean => trouble === "signin" || trouble === "stale" || trouble === "forbidden" || trouble === "notfound";
-
-/** Run `again` whenever this page is looked at again: back from signing in, back from another app. Returns how to stop. */
-export function onReturn(again: () => void): () => void {
-  const seen = () => document.visibilityState === "visible" && again();
-  const shown = (event: PageTransitionEvent) => event.persisted && again();
-  document.addEventListener("visibilitychange", seen);
-  window.addEventListener("pageshow", shown);
-  return () => {
-    document.removeEventListener("visibilitychange", seen);
-    window.removeEventListener("pageshow", shown);
-  };
-}
 
 /** Keep a first reading through a brief outage, but never after access is refused.
  * Signing in from the trouble panel starts a first read even if the page opened signed out. */

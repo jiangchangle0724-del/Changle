@@ -9,6 +9,7 @@
  *
  * 契约见 games/hang-on/CONTRACTS.md「输入契约」「房间契约」。
  */
+import type { ChaseView } from '../chase';
 import type { CrowdIn, CrowdState } from '../crowd';
 import type { EmoteId } from '../emotes';
 import type { FestId } from '../fest';
@@ -313,6 +314,8 @@ export interface Menu {
    * 选着、正在打的时候每一步都带：今晚的五局、打到第几局、每个人的分。
    */
   party?: PartyView;
+  /** 来追我（12-24，src/chase.ts）：一个人在闯朋友发来的那一关时才有：谁的影子、几秒、谁追过；结算时带着刚追完的这一次。 */
+  chase?: ChaseView;
 }
 
 /** 关卡地图上的一关：名字、哪个世界、拿到过的星（「★★☆」，没有星的玩法不写）、是不是长关、哪个节日。 */

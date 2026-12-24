@@ -99,6 +99,10 @@ export type EventState = {
   places?: string[];
   /** a call's hours, when everyone in those places is awake */
   hours?: Hours;
+  /** a call that is every week at the time that was set, from that one on (每周都这个时间, weekly.ts) */
+  weekly?: boolean;
+  /** one that was every week and no longer is: it stopped at the one so many weeks after the first */
+  weeks?: number;
   /** goes up by one with every change */
   v: number;
 };

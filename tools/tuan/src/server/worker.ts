@@ -104,7 +104,7 @@ import { appliedNotice, decidedNotice, readApplication, readDecision, type NewAp
 import { changedFields, planEdit, type Used } from "../engine/edit";
 import { looksPersonal } from "../engine/personal";
 import { GIVE_LENGTH, GIVE_RE, ITEM_RE, makeCode, OFFER_LENGTH, OFFER_RE, ORDER_LENGTH, ORDER_RE, PHOTO_RE, SLUG_RE, SPOT_RE, tidyOrderCode } from "../engine/ids";
-import { readHas } from "../engine/has";
+import { KEEPS, readHas } from "../engine/has";
 import { BUYER_PAGES, buyerPage, merchantRoute, USUAL_PAGES } from "../engine/routes";
 import { GIVE_MS, GIVES_MAX, readGive, takenNotice, yoursNotice, type Give } from "../engine/give";
 import { hotRanks, repeatShare } from "../engine/hot";
@@ -125,7 +125,7 @@ import { readReview, REPLY_MAX, reviewGoods, REVIEWS_PAGE, REVIEWS_SHOWN, review
 import { readEmail, readShop, readShopWords } from "../engine/shop";
 import { amountChanged, dueOf, grossOf, summarize } from "../engine/summary";
 import { cleanLine, cleanLines } from "../engine/text";
-import { revOf, revOfAccount } from "./past";
+import { revOf, revOfAccount, shopPasts, type ShopPast } from "./past";
 import { askedLang, inLang, langOf, WORD_MAX } from "../engine/words";
 import { suggestSlug } from "../engine/slug";
 import { SOURCES, weighed, type Item, type OfferBook, type Order, type Shop, type Source } from "../engine/types";
@@ -143,7 +143,8 @@ import { growthOf } from "../engine/growth";
 import { reportFrom, reportOf, reportSince, stretchesOf } from "../engine/report";
 import { due, floorNow, floorOf, sampleFloor, type FloorRow } from "../engine/floor";
 import { homeRow } from "../engine/foryou";
-import { bump, networkOf, sha256, used } from "./gate";
+import { bump, networkOf, sha256, used, usedEach } from "./gate";
+import { together } from "./together";
 import { doorOf as whereFrom, mayPass, sealed, tooFast } from "../../../../site/worker/guard";
 import { doorOf } from "./mail";
 import { describeItem, LISTING_MODEL, searchTerms, writeXhs } from "./claude";
@@ -155,9 +156,9 @@ import { serveMedia } from "./media";
 import { flush, notify, notifyReviews } from "./notify";
 import { actPass, askReviews, askVisits, dropSub, keepGoodSub, keepOpenSub, keepShopSub, keepSub, pushKeys, readActPass, remindBack, remindOpens, remindSlots, sendPushes, tellGifts, subsOf, tellKeepers, tellMornings, tellShopKeepers, testHostOf, announceArrival, tellArrived, REVIEW_PHONES_PER_RUN, type PushKind } from "./push";
 import { clearDemoVisits, freshenDemos } from "./demo";
-import { clearDemoBookings, newestOf, takenAtShops, bookingByCode, bookingByKey, bookingsBetween, bookingsByCodes, bookingsSoon, boardsToday, broughtOf, changeBooking, countsOf, floorHoursOf, floorRowsOf, heldOf, insertBooking, lastStay, markBookingsTold, pastOf, ownPlanOf, planOf, savePlan, stayOf, toComeOf, type BoardToday } from "./bookings";
+import { clearDemoBookings, newestOf, takenAtShops, bookingByCode, bookingByKey, bookingsBetween, bookingsByCodes, bookingsSoon, boardsToday, broughtOf, changeBooking, countsOf, floorHoursOf, floorRowsOf, heldOf, insertBooking, lastStay, markBookingsTold, pastOf, ownPlanOf, planAt, planOf, savePlan, stayOf, toComeOf, type BoardToday } from "./bookings";
 import { giveAt, givesOf, givesWaiting, insertGive, renewGive, sawGive, takeGive } from "./give";
-import { addNote, changeCustom, clearDemoCustoms, customByCode, customByKey, customPlanOf, customsBring, customsByCodes, customShops, customsOf, customsToBring, customDaysOf, customGoodsOf, customSums, insertCustom, insertWritten, keepCustomPhoto, notesOf, openAtShop, openOf, customPhotosOf, ownCustomPlanOf, saveCustomPlan, sawCustom, shopPhotos, takenDays, theirPhotos, THE_THING, type KeptCustom } from "./customs";
+import { addNote, changeCustom, clearDemoCustoms, customByCode, customByKey, customPlanAt, customPlanOf, customsBring, customsByCodes, customShops, customsOf, customsToBring, customDaysOf, customGoodsOf, customSums, insertCustom, insertWritten, keepCustomPhoto, notesOf, openAtShop, openOf, customPhotosOf, ownCustomPlanOf, saveCustomPlan, sawCustom, shopPhotos, takenDays, theirPhotos, THE_THING, type KeptCustom } from "./customs";
 import { bookingNotice, customNotice } from "../engine/notice";
 import { aboutWait, aheadOf, exampleAhead, exampleCalls, exampleWait, lineDay, lineHolds, lineOpen, lineOver, lineRef, moveWaiter, noWait, readLineMove, readWaiter, SAMPLE_NO, sampleLine, waitingFor, type Waiter } from "../engine/line";
 import { callsOf, sampleCalls, waitingNos } from "../engine/screen";
@@ -166,7 +167,7 @@ import { MARK_LENGTH, moveWant, readCodes, readWant, readWantMove, sampleBrought
 import { addWant, carryWants, clearWants, codesOf, saveCodes, settleWant, wantById, wantsAt, wantsOf, wantSums } from "./table";
 import { CUSTOM_SENT_MAX, customDays, customFrom, customOver, customOwed, customPhotos, customRef, customSaid, customToBring, CUSTOMS_PER_PHONE, exampleMove, moveCustom, readCustom, readCustomMove, readCustomNote, readCustomPlan, readWritten, refCustom, type CustomChange, type CustomMove, type CustomPlan } from "../engine/custom";
 import { besides, billOf, boardDays, BOOKING_CLOSE_MAX, BOOKING_REMIND, BOOKING_REMIND_BOOKED, bookingDays, bookingIcs, bookingPrice, bookingRef, BOOKINGS_PER_PHONE, dayNow, dayOf, heldBy, labelOf, mayChangeBooking, momentOf, moveBooking, openAt, readBooking, readBookingPlan, readMove, readOwnBooking, roomOf, sampleBookings, samplePast, spareNow, standing, stretchOf, waitsFor, withExtras, type Booking, type BookingMove, type BookingPlan, type Held, type Past, type Room } from "../engine/booking";
-import { ensureSchema } from "./schema";
+import { ensureSchema, reading } from "./schema";
 import { keepOwnWord, sayDue, sayWords, shopWords, wordsDue, wordsOn } from "./words";
 import {
   applicationAt,
@@ -215,6 +216,8 @@ import {
   setOfferStatus,
   openNow,
   remindersOf,
+  memberByOffer,
+  memberBySlug,
   memberRole,
   helpersOf,
   fullMembers,
@@ -224,6 +227,7 @@ import {
   saleGoods,
   insertStore,
   offerFaces,
+  storeAt,
   storeOf,
   storeWays,
   repeatsOf,
@@ -391,11 +395,13 @@ async function worded(db: D1Database, res: Response): Promise<Response> {
 /**
  * 没变就不重读 (T104): a merchant's page looks again every few seconds, most often to find nothing new. With the count of
  * changes at its shops (`rev`, read before the rest, so what changes meanwhile is found the next time) the same as the
- * page has, that's all it's told; else the whole answer, with the count it's as of.
+ * page has, that's all it's told; else the whole answer, with the count it's as of. (A page that has nothing yet is told
+ * no such thing: its answer is asked for along with the count, T125.)
  */
-async function onlyNew(req: Request, rev: string, read: () => Promise<Response>): Promise<Response> {
-  if (req.headers.get(SINCE_HEADER) === rev) return json({ same: true, rev, now: Date.now() } satisfies Same);
-  const res = await read();
+async function onlyNew(req: Request, count: Promise<string>, read: () => Promise<Response>): Promise<Response> {
+  const has = req.headers.get(SINCE_HEADER);
+  if (has && has === (await count)) return json({ same: true, rev: has, now: Date.now() } satisfies Same);
+  const [rev, res] = await Promise.all([count, read()]);
   const data = answered.get(res);
   return res.ok && data && typeof data === "object" ? json({ ...data, rev }, res.status) : res;
 }
@@ -498,9 +504,9 @@ async function sayAfter(env: Env, { slug, offer, order }: NonNullable<ReturnType
 /** A shop's own list of what it wrote and what's shown in its place (GET), and its own wording for one (POST: "" goes back to the translation). */
 async function myWords(req: Request, env: Env, ctx: ExecutionContext | undefined, who: Who, slug: string, now: number): Promise<Response> {
   const db = env.DB;
-  const shop = await shopBySlug(db, slug);
-  if (!shop) return refuse("notfound");
-  if (!(await may(db, who, shop.id, "page")) && !(await may(db, who, shop.id, "goods"))) return refuse("forbidden");
+  const here = await atShop(db, who, slug, "page", "goods");
+  if (here instanceof Response) return here;
+  const { shop } = here;
   if (req.method === "POST") {
     const input = await body(req, 20_000);
     if (typeof input?.text !== "string" || typeof input.said !== "string" || input.said.length > WORD_MAX * 3) return refuse("bad");
@@ -547,21 +553,20 @@ async function givenHere(db: D1Database, slug: string, url: URL): Promise<{ key:
 
 /** Use the merchant's order, with one extra row to tell whether to send a cursor.
  * Shop search keeps the same width and case folding as the input (SQLite lower is ASCII only). */
-async function catalogPage(db: D1Database, id: string, now: number, after = "", q = "", pickup?: PickupMatch, filtered = false) {
-  const rows = await goodsOf(db, [id], q ? ITEMS_MAX : STORE_GOODS_MAX + 1, now, after, undefined, filtered);
+async function catalogPage(db: D1Database, { id, shopId }: { id: string; shopId: string }, now: number, after = "", q = "", filtered = false) {
+  const [rows, pasts] = await Promise.all([goodsOf(db, [id], q ? ITEMS_MAX : STORE_GOODS_MAX + 1, now, after, undefined, filtered), shopPasts(db, [shopId])]);
   const matches = q ? rows.filter(g => `${g.name} ${g.variant} ${g.section}`.normalize("NFKC").toLowerCase().includes(q)) : rows;
-  const goods = await withSold(db, matches.slice(0, STORE_GOODS_MAX));
+  const goods = await withSold(db, matches.slice(0, STORE_GOODS_MAX), new Map([[id, shopId]]), pasts);
   const next = matches.length > STORE_GOODS_MAX ? goods[goods.length - 1].id : undefined;
-  return { goods: goods.map(({ offerId, ...good }) => ({ ...good, pickup })), next };
+  return { goods: goods.map(({ offerId, ...good }) => good), next };
 }
 
 async function seeShopGoods(db: D1Database, slug: string, url: URL, now: number) {
   const after = url.searchParams.get("after") ?? "";
   const ids = url.searchParams.get("ids")?.split(",");
   if ((after && !ITEM_RE.test(after)) || (ids && (ids.length > ITEMS_MAX || ids.some(id => !ITEM_RE.test(id))))) return refuse("bad");
-  const shop = await shopBySlug(db, slug);
+  const [shop, own] = await Promise.all([shopBySlug(db, slug), storeAt(db, slug)]);
   if (!shop || (shop.status === "pending" && !(await givenHere(db, slug, url)))) return refuse("notfound");
-  const own = await storeOf(db, shop.id);
   if (!own || own.status !== "open") return refuse("notfound");
   if (ids) {
     const rows = await goodsOf(db, [own.id], ids.length, now, "", ids);
@@ -570,9 +575,11 @@ async function seeShopGoods(db: D1Database, slug: string, url: URL, now: number)
   const q = (url.searchParams.get("q") ?? "").normalize("NFKC").trim().toLowerCase();
   const filter = pickupFilter(url);
   if (filter === "bad") return refuse("bad");
-  const pickup = (await pickupAvailability(db, now, filter, shop.id)).offers.get(own.id);
-  if (filter && !pickup) return json({ goods: [] });
-  return json(await catalogPage(db, own.id, now, after, q, pickup, !!filter));
+  const times = pickupAvailability(db, now, filter, shop.id);
+  if (filter && !(await times).offers.get(own.id)) return json({ goods: [] });
+  const [{ offers }, page] = await Promise.all([times, catalogPage(db, { id: own.id, shopId: shop.id }, now, after, q, !!filter)]);
+  const pickup = offers.get(own.id);
+  return json({ ...page, goods: page.goods.map((good) => ({ ...good, pickup })) });
 }
 
 /** A shop's page, or null when there's none to show (also sent inside the page itself: `boot` in `shell`). */
@@ -580,37 +587,52 @@ async function shopData(db: D1Database, slug: string, now: number, filter?: Pick
   const kept = await shopBySlug(db, slug);
   if (!kept || (kept.status === "pending" && !waiting)) return null;
   const shop: Shop = waiting ? { ...kept, status: "live" } : kept;
-  const available = await pickupAvailability(db, now, filter, shop.id);
-  const listed = await shopOffers(db, shop.id, available);
-  // (the ones taking orders, or put up and about to, get their first picture and goods: they're cards on the page)
-  const open = listed.filter((offer) => ["open", "soon"].includes(stateOf({ shop, offer }, now))).map((offer) => offer.id);
-  const faces = await offerFaces(db, open, !!filter);
-  const offers = listed.map((offer) => ({ pickup: available.offers.get(offer.id), id: offer.id, title: offer.title, closesAt: offer.closesAt, opensAt: opensAhead(offer, now), state: stateOf({ shop, offer }, now), photo: faces.get(offer.id)?.photo ?? null, goods: faces.get(offer.id)?.goods ?? [] }));
+  const live = shop.status === "live";
+  // (T125: what doesn't wait for anything is asked for at once. The times its goods can be had are waited for only where a
+  // day, an area or a way is picked, which narrows the rest)
+  const when = pickupAvailability(db, now, filter, shop.id);
+  const narrow = filter ? await when : undefined;
+  const groups = async () => {
+    const listed = await shopOffers(db, shop.id, narrow);
+    // (the ones taking orders, or put up and about to, get their first picture and goods: they're cards on the page)
+    const open = listed.filter((offer) => ["open", "soon"].includes(stateOf({ shop, offer }, now))).map((offer) => offer.id);
+    return { listed, faces: await offerFaces(db, open, !!filter) };
+  };
   // its own goods, while they're taking orders
-  const own = await storeOf(db, shop.id);
-  let store: ShopPage["store"] = null;
-  if (own && own.status === "open" && (!filter || available.offers.has(own.id))) {
+  const shelf = async (): Promise<ShopPage["store"]> => {
+    const [own, available] = await Promise.all([storeOf(db, shop.id), when]);
+    if (!own || own.status !== "open" || (filter && !available.offers.has(own.id))) return null;
     // (with how they get to the buyer, and its best sellers first: src/engine/hot.ts)
-    const [{ goods, next }, ways] = await Promise.all([catalogPage(db, own.id, now, "", "", available.offers.get(own.id), !!filter), storeWays(db, own.id)]);
+    const pickup = available.offers.get(own.id);
+    const [{ goods, next }, ways] = await Promise.all([catalogPage(db, { id: own.id, shopId: shop.id }, now, "", "", !!filter), storeWays(db, own.id, shop.id)]);
     const hot = hotRanks(goods, ways.orders);
     // (休息几天, T112: while it's away, only what's booked for a time after it's back can be had)
-    const rests = isAway(shop.away, now) && !available.windows?.[own.id]?.times?.length && !available.offers.get(own.id)?.slot;
-    store = { id: own.id, next, goods: goods.map(good => ({ ...good, hot: hot.get(good.id) })), points: ways.points, rules: ways.rules, deals: ways.deals, coupons: ways.coupons, ...(rests ? { rests } : {}) };
-  }
+    const rests = isAway(shop.away, now) && !available.windows?.[own.id]?.times?.length && !pickup?.slot;
+    return { id: own.id, next, goods: goods.map(good => ({ ...good, pickup, hot: hot.get(good.id) })), points: ways.points, rules: ways.rules, deals: ways.deals, coupons: ways.coupons, ...(rests ? { rests } : {}) };
+  };
   // 在线预约 (T80): what can be booked there, and what's taken
-  const plan = shop.status === "live" ? await planOf(db, shop.id) : null;
-  // 回头客: the share of its customers that came back, once it has enough of them
-  const { buyers, again } = await repeatOf(db, shop.id, shop.demo && plan?.on);
+  const planned = live ? planOf(db, shop.id) : Promise.resolve(null);
   // what buyers say: the stars, how many, the latest
-  const [said, latest] = await Promise.all([reviewSums(db, [shop.id]), shopReviews(db, shop.id, REVIEWS_SHOWN)]);
+  const saying = reviewSums(db, [shop.id]);
+  const [available, { listed, faces }, store, { buyers, again }, said, latest, done, booking, custom] = await Promise.all([
+    when,
+    groups(),
+    shelf(),
+    // 回头客: the share of its customers that came back, once it has enough of them
+    repeatOf(db, shop.id, planned.then((plan) => !!shop.demo && !!plan?.on)),
+    saying,
+    shopReviews(db, shop.id, REVIEWS_SHOWN),
+    // 勋章: the ones it has earned, and nothing of the numbers behind them
+    shopFactsOf(db, [{ id: shop.id, createdAt: shop.createdAt ?? now, permits: shop.permits, permit: shop.permit, checkedAt: shop.checkedAt ?? null }], now, saying),
+    planned.then((plan) => (plan?.on ? bookingNow(db, shop, plan, now) : undefined)),
+    // 定制 (T83): what it makes to order
+    live ? customPlanOf(db, shop.id) : null,
+  ]);
+  const offers = listed.map((offer) => ({ pickup: available.offers.get(offer.id), id: offer.id, title: offer.title, closesAt: offer.closesAt, opensAt: opensAhead(offer, now), state: stateOf({ shop, offer }, now), photo: faces.get(offer.id)?.photo ?? null, goods: faces.get(offer.id)?.goods ?? [] }));
   const sum = said.get(shop.id);
   const reviews = { stars: starsOf(sum?.count ?? 0, sum?.total ?? 0), count: sum?.count ?? 0, shots: sum?.shots ?? 0, latest };
-  // 勋章: the ones it has earned, and nothing of the numbers behind them
-  const facts = (await shopFactsOf(db, [{ id: shop.id, createdAt: shop.createdAt ?? now, permits: shop.permits, permit: shop.permit, checkedAt: shop.checkedAt ?? null }], now, said)).get(shop.id);
+  const facts = done.get(shop.id);
   const badges = facts ? shopBadges(facts).filter((badge) => badge.level > 0).map(({ id, level, top }): BadgeMark => ({ id, level, top })) : [];
-  const booking = plan?.on ? await bookingNow(db, shop, plan, now) : undefined;
-  // 定制 (T83): what it makes to order
-  const custom = shop.status === "live" ? await customPlanOf(db, shop.id) : null;
   return { windows: available.windows, shop: cardOf(shop, now), store, offers, reviews, again: repeatShare(buyers, again), badges, ...(booking ? { booking } : {}), ...(custom?.on ? { custom } : {}), now } satisfies ShopPage;
 }
 
@@ -673,10 +695,10 @@ async function seeSearch(db: D1Database, url: URL, now: number): Promise<Respons
   if (!words.length) return refuse("bad");
   const filter = pickupFilter(url);
   if (filter === "bad") return refuse("bad");
-  const available = await pickupAvailability(db, now, filter);
-  const found = (await findGoods(db, words, whole, now, SEARCH_MAX + 1, true, available))
-    .map(good => ({ ...good, pickup: available.offers.get(good.offerId) }));
-  return json({ goods: await withSold(db, found.slice(0, SEARCH_MAX)), more: found.length > SEARCH_MAX } satisfies SearchPage);
+  const times = pickupAvailability(db, now, filter);
+  const [available, found] = await Promise.all([times, findGoods(db, words, whole, now, SEARCH_MAX + 1, true, filter ? await times : undefined)]);
+  const goods = (await withSold(db, found.slice(0, SEARCH_MAX))).map((good) => ({ ...good, pickup: available.offers.get(good.offerId) }));
+  return json({ goods, more: found.length > SEARCH_MAX } satisfies SearchPage);
 }
 
 /** Goods one look may ask for: as many as a phone keeps. */
@@ -733,37 +755,48 @@ async function seeHome(db: D1Database, now: number, url: URL): Promise<Response>
   return filter === "bad" ? refuse("bad") : json(await homeData(db, now, filter, url.searchParams.get("weekly") === "1"));
 }
 
-/** 已售: goods (each with its group buy) with how many orders at their shop have had them. */
-async function withSold<T extends { offerId: string; name: string }>(db: D1Database, goods: T[]): Promise<(T & { ordered: number })[]> {
-  const sold = await soldCounts(db, goods);
+/** 已售: goods (each with its group buy) with how many orders at their shop have had them (`whose`, `pasts`: as soldCounts, src/server/store.ts). */
+async function withSold<T extends { offerId: string; name: string }>(db: D1Database, goods: T[], whose?: ReadonlyMap<string, string>, pasts?: ReadonlyMap<string, ShopPast>): Promise<(T & { ordered: number })[]> {
+  const sold = await soldCounts(db, goods, whose, pasts);
   return goods.map((good) => ({ ...good, ordered: sold.get(`${good.offerId}\n${good.name}`) ?? 0 }));
 }
 
 /** Home: what's open now (also sent inside the page itself). */
 async function homeData(db: D1Database, now: number, filter?: PickupFilter, weekly = false): Promise<HomePage> {
-  const available = await pickupAvailability(db, now, filter);
-  const { stores, ...book } = await homeBook(db, now, available, weekly);
-  // (each shop's card shows a few of its own goods: the ones with a picture that can be had, for the first shops on the page)
-  const shown = stores.slice(0, HOME_STORES_MAX);
-  const shopOfStore = new Map(shown.map((store) => [store.id, { slug: store.slug, name: store.name }]));
-  const goods = fewEach(
-    (await goodsOf(db, shown.map((store) => store.id), HOME_STORES_MAX * STORE_GOODS_MAX, now)).filter((good) => good.photo && good.left),
-    HOME_GOODS_EACH,
-  ).map(({ detail, ...good }) => ({ ...good, pickup: available.offers.get(good.offerId), shop: shopOfStore.get(good.offerId) ?? { slug: "", name: "" } }));
+  // (T125: what doesn't wait for anything is asked for at once, so home is four trips to the database and not fourteen. The
+  // times goods can be had are waited for only where a day, an area or a way is picked, which narrows the rest)
+  const when = pickupAvailability(db, now, filter);
+  const narrow = filter ? await when : undefined;
+  const shelves = async () => {
+    const { stores, ...book } = await homeBook(db, now, when, narrow, weekly);
+    // (each shop's card shows a few of its own goods: the ones with a picture that can be had, for the first shops on the page)
+    const shown = stores.slice(0, HOME_STORES_MAX);
+    const [goods, pasts] = await Promise.all([goodsOf(db, shown.map((store) => store.id), HOME_STORES_MAX * STORE_GOODS_MAX, now), shopPasts(db, shown.map((store) => store.shopId))]);
+    const shopOfStore = new Map(shown.map((store) => [store.id, { slug: store.slug, name: store.name }]));
+    const few = fewEach(goods.filter((good) => good.photo && good.left), HOME_GOODS_EACH);
+    // (已售: how many orders have had each)
+    const sold = await withSold(db, few, new Map(shown.map((store) => [store.id, store.shopId])), pasts);
+    return { book, goods: sold.map(({ detail, ...good }) => ({ ...good, shop: shopOfStore.get(good.offerId) ?? { slug: "", name: "" } })) };
+  };
   // (限时特价: what's on sale now, a few a group buy, the soonest to end first)
-  const sales = fewEach(await saleGoods(db, now, HOME_SALES_LOOKED, available), HOME_SALES_EACH).slice(0, HOME_SALES_MAX)
-    .map(good => ({ ...good, pickup: available.offers.get(good.offerId) }));
-  // (已售: how many orders have had each, counted once for both)
-  const [sold, onSale, booked, makers] = await Promise.all([withSold(db, goods), withSold(db, sales), takenAtShops(db, now, 30 * 60_000), customShops(db)]);
+  const bargains = async () => {
+    const few = fewEach(await saleGoods(db, now, HOME_SALES_LOOKED, narrow), HOME_SALES_EACH).slice(0, HOME_SALES_MAX);
+    return withSold(db, few);
+  };
+  const [available, { book, goods: sold }, onSale, booked, makers, top] = await Promise.all([
+    when, shelves(), bargains(), takenAtShops(db, now, 30 * 60_000), customShops(db),
+    // what stands at the front of 为你推荐 (热门 15, src/server/top.ts): with the whole of home, not a part of it; home stands without it
+    filter || weekly ? null : homeTop(db, now).catch((e) => (console.error("tuan top", e), null)),
+  ]);
+  const goods = sold.map((good) => ({ ...good, pickup: available.offers.get(good.offerId) }));
+  const sales = onSale.map((good) => ({ ...good, pickup: available.offers.get(good.offerId) }));
   // (在线预约, T80: which shops take bookings, and how many tables each has free this minute)
   const books = new Map(booked.map(({ slug, shopId, demo, plan, taken }) => {
     const made = demo && plan.live ? besides(sampleBookings(plan, shopId, dayNow(plan, now), now), taken, plan.shared > 0) : [];
     const held = [...taken, ...made].map((one) => heldBy(one, now)).filter((one): one is Held => one !== null);
     return [slug, { unit: plan.unit, free: plan.live && openAt(plan, now).open ? spareNow(plan, held, now).free : null }];
   }));
-  // what stands at the front of 为你推荐 (热门 15, src/server/top.ts): with the whole of home, not a part of it; home stands without it
-  const top = filter || weekly ? null : await homeTop(db, now).catch((e) => (console.error("tuan top", e), null));
-  return { ...(top ? { top } : {}), windows: available.windows, ...book, shops: book.shops.map((shop) => (books.has(shop.slug) || makers.has(shop.slug) ? { ...shop, ...(books.has(shop.slug) ? { books: books.get(shop.slug) } : {}), ...(makers.has(shop.slug) ? { makes: makers.get(shop.slug)!.kinds.map((kind) => kind.name) } : {}) } : shop)), goods: sold, sales: onSale, now } satisfies HomePage;
+  return { ...(top ? { top } : {}), windows: available.windows, ...book, shops: book.shops.map((shop) => (books.has(shop.slug) || makers.has(shop.slug) ? { ...shop, ...(books.has(shop.slug) ? { books: books.get(shop.slug) } : {}), ...(makers.has(shop.slug) ? { makes: makers.get(shop.slug)!.kinds.map((kind) => kind.name) } : {}) } : shop)), goods, sales, now } satisfies HomePage;
 }
 
 /** A few goods of each group buy, in their order (a good's options count as one good: home shows them as one tile). */
@@ -792,9 +825,9 @@ const proofOf = (input: Record<string, unknown>): string | null => {
 
 /** 商家发券: the shop's buyers each choice of who reaches, its latest sendings, and how many more it may make today. */
 async function myGifts(db: D1Database, who: Who, slug: string, now: number): Promise<Response> {
-  const found = await shopBySlug(db, slug);
-  if (!found) return refuse("notfound");
-  if (!(await may(db, who, found.id, "customers"))) return refuse("forbidden");
+  const here = await atShop(db, who, slug, "customers");
+  if (here instanceof Response) return here;
+  const { shop: found } = here;
   return json(await giftsPage(db, found, now));
 }
 
@@ -805,9 +838,9 @@ async function giftsPage(db: D1Database, found: Shop, now: number): Promise<Gift
 
 /** 商家发券: a coupon to each of the buyers chosen (a live shop's people only, a few times a day). */
 async function sendMyGifts(req: Request, db: D1Database, who: Who, slug: string, now: number): Promise<Response> {
-  const shop = await shopBySlug(db, slug);
-  if (!shop) return refuse("notfound");
-  if (!(await may(db, who, shop.id, "customers"))) return refuse("forbidden");
+  const here = await atShop(db, who, slug, "customers");
+  if (here instanceof Response) return here;
+  const { shop } = here;
   if (shop.status !== "live") return refuse("forbidden");
   const input = await body(req, REVIEW_BODY_MAX);
   const key = input?.key;
@@ -834,9 +867,9 @@ const PAY_ORDERS_MAX = 3000;
 
 /** 顾客备注和标签: a customer's note and tags, by their number's last ten digits; only a number with an order at the shop. */
 async function noteCustomer(req: Request, db: D1Database, who: Who, slug: string, legacyKey: string | undefined, now: number): Promise<Response> {
-  const shop = await shopBySlug(db, slug);
-  if (!shop) return refuse("notfound");
-  if (!(await may(db, who, shop.id, "customers"))) return refuse("forbidden");
+  const here = await atShop(db, who, slug, "customers");
+  if (here instanceof Response) return here;
+  const { shop } = here;
   const input = await body(req, REVIEW_BODY_MAX);
   const key = legacyKey ?? input?.phone;
   if (typeof key !== "string" || !/^\d{10}$/.test(key)) return refuse("bad");
@@ -852,9 +885,9 @@ const QUESTIONS_SHOWN = 100;
 
 /** 商品问答: a shop's questions, for its own people. */
 async function myQuestions(db: D1Database, who: Who, slug: string): Promise<Response> {
-  const shop = await shopBySlug(db, slug);
-  if (!shop) return refuse("notfound");
-  if (!(await may(db, who, shop.id, "talk"))) return refuse("forbidden");
+  const here = await atShop(db, who, slug, "talk");
+  if (here instanceof Response) return here;
+  const { shop } = here;
   return json({ questions: await shopQuestions(db, shop.id, QUESTIONS_SHOWN) } satisfies QuestionsPage);
 }
 
@@ -883,9 +916,9 @@ async function moveAsked(req: Request, db: D1Database, who: Who, kind: "question
 
 /** 顾客名单: a shop's customers, for its own people. */
 async function myCustomers(db: D1Database, who: Who, slug: string, now: number): Promise<Response> {
-  const shop = await shopBySlug(db, slug);
-  if (!shop) return refuse("notfound");
-  if (!(await may(db, who, shop.id, "customers"))) return refuse("forbidden");
+  const here = await atShop(db, who, slug, "customers");
+  if (here instanceof Response) return here;
+  const { shop } = here;
   return json({ name: shop.name, ...(await customersOf(db, shop.id, now, CUSTOMERS_SHOWN)) } satisfies CustomersPage);
 }
 
@@ -895,10 +928,9 @@ async function myCustomers(db: D1Database, who: Who, slug: string, now: number):
  * The notices themselves are read on the phone and never sent here.
  */
 async function myPayments(db: D1Database, who: Who, slug: string, now: number): Promise<Response> {
-  const shop = await shopBySlug(db, slug);
-  if (!shop) return refuse("notfound");
-  const member = await roleAt(db, who, shop.id);
-  if (!member || !can(member.rights, "handle")) return refuse("forbidden");
+  const at = await atShop(db, who, slug, "handle");
+  if (at instanceof Response) return at;
+  const { shop, member } = at;
   const orders = await payOrdersOf(db, shop.id, now - PAY_DAYS * 86_400_000, PAY_ORDERS_MAX);
   for (const order of orders) if (who.look) order.name = maskName(order.name);
   else if (!can(member.rights, "customers")) order.name = "";
@@ -907,11 +939,10 @@ async function myPayments(db: D1Database, who: Who, slug: string, now: number): 
 
 /** 商家后台 · 订单 (T81): every order of the last 30 days on one list, whatever group buy it came in; a name only for those who may see the shop's customers. */
 async function myDesk(req: Request, db: D1Database, who: Who, slug: string, now: number): Promise<Response> {
-  const shop = await shopBySlug(db, slug);
-  if (!shop) return refuse("notfound");
-  const member = await roleAt(db, who, shop.id);
-  if (!member || !can(member.rights, "handle")) return refuse("forbidden");
-  return who.look ? deskOf(db, shop, who, member, now) : onlyNew(req, await revOf(db, shop.id), () => deskOf(db, shop, who, member, now));
+  const at = await atShop(db, who, slug, "handle");
+  if (at instanceof Response) return at;
+  const { shop, member } = at;
+  return who.look ? deskOf(db, shop, who, member, now) : onlyNew(req, revOf(db, shop.id), () => deskOf(db, shop, who, member, now));
 }
 async function deskOf(db: D1Database, shop: Shop, who: Who, { role, rights }: NonNullable<Awaited<ReturnType<typeof roleAt>>>, now: number): Promise<Response> {
   const [{ orders, more, offers, issues, places }, runs, made] = await Promise.all([deskOrdersOf(db, shop.id, pulseSince(now), DESK_MAX), runsOn(db, shop.id, now), who.look ? 0 : customsBring(db, shop.id, vancouverDay(now))]);
@@ -937,13 +968,6 @@ type Member = NonNullable<Awaited<ReturnType<typeof roleAt>>>;
 /** A round as the shop's others see it. */
 const howFar = (run: Run) => ({ who: run.who, gone: run.stops.length - toGo(run).length, of: run.stops.length });
 
-/** Whoever may handle a shop's orders, at that shop; or why not. */
-async function runShop(db: D1Database, who: Who, slug: string): Promise<{ shop: Shop; member: Member } | Response> {
-  const shop = await shopBySlug(db, slug);
-  if (!shop) return refuse("notfound");
-  const member = await roleAt(db, who, shop.id);
-  return member && can(member.rights, "handle") ? { shop, member } : refuse("forbidden");
-}
 /** What a round may hold: goods, and what was made to order (T118), those of `codes` too whatever became of them; and where it's likely to start. (An example shop's are made up by the page that plays them.) */
 async function runLoad(db: D1Database, shop: Shop, who: Who, codes: readonly string[], now: number) {
   const refs = codes.flatMap((code) => refCustom(code) ?? []);
@@ -997,7 +1021,7 @@ async function runPage(db: D1Database, shop: Shop, who: Who, { role, rights }: M
   } satisfies RunPage);
 }
 async function myRun(db: D1Database, who: Who, slug: string, url: URL, now: number): Promise<Response> {
-  const at = await runShop(db, who, slug);
+  const at = await atShop(db, who, slug, "handle");
   const id = url.searchParams.get("run") ?? "";
   return at instanceof Response ? at : runPage(db, at.shop, who, at.member, now, RUN_ID_RE.test(id) ? id : "");
 }
@@ -1017,7 +1041,7 @@ async function startMyRun(req: Request, env: Env, ctx: ExecutionContext | undefi
   const input = await body(req, ORDER_BODY_MAX);
   const codes = Array.isArray(input?.codes) ? (input.codes as unknown[]).filter((code): code is string => typeof code === "string" && ORDER_RE.test(refCustom(code) ?? code)) : [];
   if (!codes.length || codes.length > RUN_MAX || codes.length !== (input!.codes as unknown[]).length || new Set(codes).size !== codes.length) return refuse("bad");
-  const at = await runShop(db, who, slug);
+  const at = await atShop(db, who, slug, "handle");
   if (at instanceof Response) return at;
   const { shop, member } = at;
   const [on, { orders, customs }] = await Promise.all([runsOn(db, shop.id, now), runLoad(db, shop, who, [], now)]);
@@ -1036,7 +1060,7 @@ async function moveMyRun(req: Request, env: Env, ctx: ExecutionContext | undefin
   const db = env.DB;
   const move = readRunMove(await body(req, ORDER_BODY_MAX));
   if (!move) return refuse("bad");
-  const at = await runShop(db, who, slug);
+  const at = await atShop(db, who, slug, "handle");
   if (at instanceof Response) return at;
   const { shop, member } = at;
   for (let tries = 0; tries < 2; tries++) {
@@ -1094,9 +1118,9 @@ async function moveMyRun(req: Request, env: Env, ctx: ExecutionContext | undefin
  * and its goods. Requires the numbers right.
  */
 async function myReport(db: D1Database, who: Who, slug: string, url: URL, now: number): Promise<Response> {
-  const shop = await shopBySlug(db, slug);
-  if (!shop) return refuse("notfound");
-  if (!(await may(db, who, shop.id, "numbers"))) return refuse("forbidden");
+  const here = await atShop(db, who, slug, "numbers");
+  if (here instanceof Response) return here;
+  const { shop } = here;
   const asked = url.searchParams.get("by") ?? "week";
   if (asked !== "day" && asked !== "week" && asked !== "month") return refuse("bad");
   const [since, from] = [reportSince(asked, now), reportFrom(asked, now)];
@@ -1109,9 +1133,9 @@ async function myReport(db: D1Database, who: Who, slug: string, url: URL, now: n
 }
 
 async function myStore(db: D1Database, who: Who, slug: string, now: number): Promise<Response> {
-  const shop = await shopBySlug(db, slug);
-  if (!shop) return refuse("notfound");
-  if (!(await may(db, who, shop.id, "goods"))) return refuse("forbidden");
+  const here = await atShop(db, who, slug, "goods");
+  if (here instanceof Response) return here;
+  const { shop } = here;
   // (T108: a shop still waiting for the site's owner fills its shelf meanwhile, as it writes a group buy: nobody sees either until it's let in)
   return json({ id: await insertStore(db, shop.id, makeCode(rand, OFFER_LENGTH, true), now) } satisfies Made);
 }
@@ -1134,7 +1158,7 @@ async function offerData(db: D1Database, offerId: string, now: number, read?: Of
     counted ? codeUses(db, offerId) : {},
     book.offer.slots ? slotsTaken(db, offerId, now) : new Map<number, number>(),
     // (已售: each item's name, at its shop)
-    soldCounts(db, book.items.map((item) => ({ offerId, name: item.name }))),
+    soldCounts(db, book.items.map((item) => ({ offerId, name: item.name })), new Map([[offerId, book.shop.id]])),
   ]);
   return offerPage(book, roster, now, uses, taken, new Map(book.items.map((item) => [item.name, sold.get(`${offerId}\n${item.name}`) ?? 0])), orders) satisfies OfferPage;
 }
@@ -1218,9 +1242,9 @@ async function stepped(db: D1Database, code: string, kind: StepKind, name: strin
  * taking it down again ({ offerId, name, days }, to …/off). For whoever may change what the shop sells.
  */
 async function myTop(req: Request, db: D1Database, who: Who, slug: string, off: boolean, now: number): Promise<Response> {
-  const shop = await shopBySlug(db, slug);
-  if (!shop) return refuse("notfound");
-  if (!(await may(db, who, shop.id, "goods"))) return refuse("forbidden");
+  const here = await atShop(db, who, slug, "goods");
+  if (here instanceof Response) return here;
+  const { shop } = here;
   const page = async () => topPage(db, { ...shop, listed: await shopListed(db, shop.id) }, who, now);
   if (req.method === "GET") return json((await page()) satisfies TopPage);
   const input = await body(req, 2000);
@@ -1280,9 +1304,9 @@ async function placeOrder(req: Request, env: Env, ctx: ExecutionContext | undefi
     const kept = typed === STAMP_CODE || typed === GIFT_CODE ? proofOf(input) : null;
     const gift = typed === GIFT_CODE && typeof input.gift === "string" && GIFT_ID_RE.test(input.gift) ? input.gift : null;
     const limits = orderLimits(book.offer.kind, now);
-    const { had, ever, stamp } = await before(db, offerId, limits, phone && phoneKey(phone), null, typed, kept, gift ? { id: gift, now } : null);
-    // Check after reading usage: a concurrent submit may just have taken the last coupon.
-    const again = await orderByKey(db, offerId, input.key);
+    // Both as of one moment (one trip, T125): the same order sent twice at once may just have taken the last coupon.
+    const reads = together(db);
+    const [{ had, ever, stamp }, again] = await Promise.all([before(reads, offerId, limits, phone && phoneKey(phone), null, typed, kept, gift ? { id: gift, now } : null), orderByKey(reads, offerId, input.key)]);
     if (again) {
       // A legacy key has no digest to verify. Never return an unverified order.
       if (again.client_key !== storedKey) return refuse("inuse");
@@ -1308,20 +1332,22 @@ async function placeOrder(req: Request, env: Env, ctx: ExecutionContext | undefi
     // (a code's uses are kept to as the order goes in: two orders at once can't both have its last)
     const { inserted, first } = await insertOrder(db, offerId, storedKey, taken, code, limits, now, taken.dealCode ? codeDeal(book.deals, taken.dealCode) : null, book.offer.slots?.cap ?? 0, taken.dealCode === STAMP_CODE ? stamp : null, taken.dealCode === GIFT_CODE ? gift : null, invitedBy, source, book, sample);
     if (inserted) {
-      // (its account's too, to be found from any phone signed in to it; without that it's still an order)
-      // (热门 15: one of the shop's own people isn't somebody who wanted it)
-      if (account) await keepAccount(db, code, account.id, account.owner || (await memberRole(db, book.shop.id, account.email)) !== null).catch((e) => console.error("tuan account", code, e));
-      // (and the goods in it that came of 热门 15, as the phone says)
-      const top = Array.isArray(input.top) ? input.top.filter((id): id is string => typeof id === "string" && ITEM_RE.test(id)) : [];
-      if (top.length) await noteTopSale(db, code, top, now).catch((e) => console.error("tuan top sale", code, e));
+      const noted = async () => {
+        // (its account's too, to be found from any phone signed in to it; without that it's still an order)
+        // (热门 15: one of the shop's own people isn't somebody who wanted it)
+        if (account) await keepAccount(db, code, account.id, account.owner || (await memberRole(db, book.shop.id, account.email)) !== null).catch((e) => console.error("tuan account", code, e));
+        // (and the goods in it that came of 热门 15, as the phone says)
+        const top = Array.isArray(input.top) ? input.top.filter((id): id is string => typeof id === "string" && ITEM_RE.test(id)) : [];
+        if (top.length) await noteTopSale(db, code, top, now).catch((e) => console.error("tuan top sale", code, e));
+      };
       // the merchant is told by mail, after the buyer has their answer; a mail that fails doesn't fail the order
       // (an example shop's orders tell nobody)
       const told = book.shop.demo ? Promise.resolve() : notify(env, offerId, now).then(() => undefined, (e) => console.error("tuan notice", e));
       if (ctx) ctx.waitUntil(told);
       else await told;
-      const order = await orderByCode(db, code);
+      // (none of these waits for another, T125)
+      const [order] = await Promise.all([orderByCode(db, code), stepped(db, code, "placed", null, now), noted()]);
       if (order) {
-        await stepped(db, order.code, "placed", null, now);
         // (and the phones of the shop's people that asked are told at once, the same way; and the friend's whose link it was)
         if (!book.shop.demo) await afterwards(ctx, tellMerchants(env, book, order, now, first));
         if (invitedBy && !book.shop.demo) await afterwards(ctx, tellInviter(env, book, invitedBy, order, now));
@@ -1403,10 +1429,10 @@ async function checkCode(req: Request, db: D1Database, offerId: string, now: num
 }
 
 /** Count valid-looking codes even when absent so a lock never discloses whether a code was issued. */
-async function checkTail(db: D1Database, network: string, code: string, tail: string, phone: string | undefined, now: number) {
+async function checkTail(db: D1Database, network: string, code: string, tail: string, phone: string | undefined, now: number, /** how many there were today, where that's been read */ tries?: ReadonlyMap<string, number>) {
   const key = `tail:${code}`;
   const valid = ORDER_RE.test(code);
-  if (valid && (await used(db, key, now)) >= WRONG_PER_ORDER) return "locked";
+  if (valid && (tries ? (tries.get(key) ?? 0) : await used(db, key, now)) >= WRONG_PER_ORDER) return "locked";
   if (phone && TAIL_RE.test(tail) && tail === tailOf(phone)) return null;
   await bump(db, network, now);
   if (valid) await bump(db, key, now);
@@ -1420,12 +1446,13 @@ async function checkTail(db: D1Database, network: string, code: string, tail: st
  */
 async function findMine(req: Request, db: D1Database, codeText: string, now: number): Promise<{ book: OfferBook; order: Order } | Response> {
   const network = `find:${await networkOf(req)}`;
-  if ((await used(db, network, now)) >= WRONG_PER_NETWORK) return refuse("limit");
   const code = tidyOrderCode(codeText);
-  const order = ORDER_RE.test(code) ? await orderByCode(db, code) : null;
-  const error = await checkTail(db, network, code, req.headers.get(TAIL_HEADER) ?? "", order?.phone, now);
+  const valid = ORDER_RE.test(code);
+  // (all of it asked for at once, T125: nothing of it is said before both counts have been looked at)
+  const [tries, order, book] = await Promise.all([usedEach(db, [network, `tail:${code}`], now), valid ? orderByCode(db, code) : null, valid ? loadBook(db, { order: code }) : null]);
+  if ((tries.get(network) ?? 0) >= WRONG_PER_NETWORK) return refuse("limit");
+  const error = await checkTail(db, network, code, req.headers.get(TAIL_HEADER) ?? "", order?.phone, now, tries);
   if (error || !order) return refuse(error ?? "notfound");
-  const book = await loadBook(db, order.offerId);
   return book ? { book, order } : refuse("notfound");
 }
 
@@ -1523,7 +1550,13 @@ async function seeMine(req: Request, db: D1Database, now: number): Promise<Respo
     const key = `${card.shop.slug} ${phoneKey(card.phone)}`;
     if (!pairs.has(key)) pairs.set(key, { slug: card.shop.slug, phoneKey: phoneKey(card.phone), tail: tailOf(card.phone), proof: card.code });
   }
-  const [cards, sent] = await Promise.all([stampsOf(db, [...pairs.values()]), giftsOf(db, [...pairs.values()], now)]);
+  const [cards, sent, runs, done] = await Promise.all([
+    stampsOf(db, [...pairs.values()]), giftsOf(db, [...pairs.values()], now),
+    // 送货路线 (T115): the ones on their way, and how many doors before theirs
+    runsWith(db, held.filter((card) => card.how === "delivery" && card.status === "confirmed" && !card.picked).map((card) => card.code), now),
+    // 我的勋章: what these numbers have done at real shops
+    buyerFactsOf(db, held.map((card) => phoneKey(card.phone))),
+  ]);
   const stamps = cards.map((card): StampView => {
     const pair = pairs.get(`${card.slug} ${card.phoneKey}`)!;
     return { shop: { slug: card.slug, name: card.name }, ...card.terms, ...card.state, tail: pair.tail, proof: pair.proof };
@@ -1533,30 +1566,27 @@ async function seeMine(req: Request, db: D1Database, now: number): Promise<Respo
     const pair = pairs.get(`${slug} ${key}`)!;
     return { ...gift, shop: { slug, name }, tail: pair.tail, proof: pair.proof };
   });
-  // 送货路线 (T115): the ones on their way, and how many doors before theirs
-  const runs = await runsWith(db, held.filter((card) => card.how === "delivery" && card.status === "confirmed" && !card.picked).map((card) => card.code), now);
   const orders = held.map(({ phone: _phone, ...card }): MineCard => ({ ...card, ...outNow(runs, card.code, now) })).sort((a, b) => b.createdAt - a.createdAt);
-  // 我的勋章: what these numbers have done at real shops
-  const badges = buyerBadges(await buyerFactsOf(db, held.map((card) => phoneKey(card.phone))));
-  return json({ orders, stamps, gifts, badges } satisfies MinePage);
+  return json({ orders, stamps, gifts, badges: buyerBadges(done) } satisfies MinePage);
 }
 
 /** The orders a phone asks of, each with its last four: the ones that hold (a wrong one is counted, as a wrong try at it would be). */
 async function ordersHeld(req: Request, db: D1Database, asked: unknown[], now: number): Promise<(MineCard & { phone: string })[] | Response> {
   const network = `find:${await networkOf(req)}`;
-  if ((await used(db, network, now)) >= WRONG_PER_NETWORK) return refuse("limit");
   const wanted = new Map<string, string>();
   for (const one of asked) {
     const raw = one && typeof one === "object" ? (one as Record<string, unknown>) : {};
     const code = tidyOrderCode(typeof raw.code === "string" ? raw.code : "");
     if (ORDER_RE.test(code) && typeof raw.tail === "string" && TAIL_RE.test(raw.tail)) wanted.set(code, raw.tail);
   }
-  const cards = await mineCards(db, [...wanted.keys()], now);
+  // (asked for at once, T125: nothing of them is said before the counts have been looked at)
+  const [tries, cards] = await Promise.all([usedEach(db, [network, ...[...wanted.keys()].map((code) => `tail:${code}`)], now), mineCards(db, [...wanted.keys()], now)]);
+  if ((tries.get(network) ?? 0) >= WRONG_PER_NETWORK) return refuse("limit");
   const byCode = new Map(cards.map((card) => [card.code, card]));
   const mine: typeof cards = [];
   for (const [code, tail] of wanted) {
     const card = byCode.get(code);
-    const error = await checkTail(db, network, code, tail, card?.phone, now);
+    const error = await checkTail(db, network, code, tail, card?.phone, now, tries);
     if (!error && card) mine.push(card);
   }
   return mine;
@@ -1852,12 +1882,13 @@ async function tellIssueAnswer(env: Env, book: OfferBook, order: Order, issue: I
 
 /** All of a shop's reviews, for its people to answer. */
 async function myReviews(db: D1Database, who: Who, slug: string): Promise<Response> {
-  const shop = await shopBySlug(db, slug);
-  if (!shop) return refuse("notfound");
-  if (!(await may(db, who, shop.id, "talk"))) return refuse("forbidden");
+  const here = await atShop(db, who, slug, "talk");
+  if (here instanceof Response) return here;
+  const { shop } = here;
   // (seen here by its people is as good as told by mail; the site's owner only looking isn't)
-  if (await isMember(db, shop.id, who.email)) await markReviewsNoticed(db, shop.id, Date.now());
-  return json({ reviews: await allReviews(db, shop.id) });
+  const theirs = who.owner ? isMember(db, shop.id, who.email) : Promise.resolve(!who.look);
+  const [reviews] = await Promise.all([allReviews(db, shop.id), theirs.then((yes) => (yes ? markReviewsNoticed(db, shop.id, Date.now()) : undefined))]);
+  return json({ reviews });
 }
 
 /** Answer a review (its shop's people, the site's owner); take one down (the site's owner). */
@@ -2161,24 +2192,33 @@ async function may(db: D1Database, who: Who, shopId: string, right: Right): Prom
   const member = await roleAt(db, who, shopId);
   return !!member && can(member.rights, right);
 }
+/** A shop by its address, for an account that has one of these rights there, with what else it may do; or why not. (Both asked for at once, T125.) */
+async function atShop(db: D1Database, who: Who, slug: string, ...any: Right[]): Promise<{ shop: Shop; member: Member } | Response> {
+  const [shop, helping] = await Promise.all([shopBySlug(db, slug), who.look || who.owner ? null : memberBySlug(db, slug, who.email)]);
+  if (!shop) return refuse("notfound");
+  const member = helping ?? (who.look || who.owner ? await roleAt(db, who, shop.id) : null);
+  return member && any.some((right) => can(member.rights, right)) ? { shop, member } : refuse("forbidden");
+}
 
 async function myOffer(db: D1Database, who: Who, offerId: string, now: number, req?: Request): Promise<Response> {
-  const book = await loadBook(db, offerId);
+  const [book, helping] = await Promise.all([loadBook(db, offerId), who.look || who.owner ? null : memberByOffer(db, offerId, who.email)]);
   if (!book) return refuse("notfound");
-  const member = await roleAt(db, who, book.shop.id);
+  const member = helping ?? (who.look || who.owner ? await roleAt(db, who, book.shop.id) : null);
   if (!member) return refuse("forbidden");
   const read = () => offerForShop(db, who, book, member, now);
-  return who.look || !req ? read() : onlyNew(req, await revOf(db, book.shop.id), read);
+  return who.look || !req ? read() : onlyNew(req, revOf(db, book.shop.id), read);
 }
 async function offerForShop(db: D1Database, who: Who, book: OfferBook, { role, rights }: NonNullable<Awaited<ReturnType<typeof roleAt>>>, now: number): Promise<Response> {
   const offerId = book.offer.id;
   const goods = can(rights, "goods");
   if (!goods && book.offer.status === "draft") return refuse("forbidden");
   // (开团提醒: counted only while it's still to open)
-  const [orders, issues, reminders] = await Promise.all([ordersOf(db, offerId), issuesOfOffer(db, offerId), opensAhead(book.offer, now) === null ? 0 : remindersOf(db, offerId)]);
+  const [orders, issues, reminders] = await Promise.all([
+    ordersOf(db, offerId), issuesOfOffer(db, offerId), opensAhead(book.offer, now) === null ? 0 : remindersOf(db, offerId),
+    // seen here is as good as told by mail (a visitor to an example shop's back office only looks)
+    who.look ? null : markNoticed(db, offerId, null),
+  ]);
   const [repeats, notes] = await Promise.all([repeatsOf(db, offerId, orders), can(rights, "customers") ? notesAbout(db, book.shop.id, orders.map((order) => phoneKey(order.phone))) : {}]);
-  // seen here is as good as told by mail (a visitor to an example shop's back office only looks)
-  if (!who.look) await markNoticed(db, offerId, null);
   // (…and of its 满减 and codes, the ones buyers see on its page: a code handed out by hand stays with those who run the shop)
   const deals = !goods ? book.deals.filter((deal) => deal.kind !== "code" || deal.shown) : book.deals;
   const kept = bookedPlaces(book, orders);
@@ -2200,9 +2240,9 @@ function readAreas(input: Record<string, unknown> | null, points: { area?: strin
 }
 
 async function startOffer(req: Request, db: D1Database, who: Who, slug: string, now: number): Promise<Response> {
-  const shop = await shopBySlug(db, slug);
-  if (!shop) return refuse("notfound");
-  if (!(await may(db, who, shop.id, "goods"))) return refuse("forbidden");
+  const here = await atShop(db, who, slug, "goods");
+  if (here instanceof Response) return here;
+  const { shop } = here;
   const input = await body(req, OFFER_BODY_MAX);
   const key = input?.key;
   if (key !== undefined && (typeof key !== "string" || !KEY_RE.test(key))) return refuse("bad");
@@ -2291,17 +2331,20 @@ async function saveDoc(req: Request, db: D1Database, who: Who, offerId: string, 
 
 /** What a shop says about itself, for its own people to read and change. */
 async function myShop(db: D1Database, who: Who, slug: string): Promise<Response> {
-  const shop = await shopBySlug(db, slug);
-  if (!shop) return refuse("notfound");
-  if (!(await may(db, who, shop.id, "page"))) return refuse("forbidden");
-  return json({ shop: cardOf(shop, Date.now()), status: shop.status, listed: await shopListed(db, shop.id), summary: await shopSummary(db, shop.id), stamps: shop.stamps ?? null, invite: shop.invite ?? null, notice: shop.notice ?? null, helpers: (await may(db, who, shop.id, "people")) ? await helpersOf(db, shop.id) : undefined, ...(who.owner && shop.status === "pending" ? { give: (await givesOf(db)).get(slug) } : {}) } satisfies MyShopPage);
+  const here = await atShop(db, who, slug, "page");
+  if (here instanceof Response) return here;
+  const { shop, member } = here;
+  const [listed, summary, helpers, gives] = await Promise.all([
+    shopListed(db, shop.id), shopSummary(db, shop.id), can(member.rights, "people") ? helpersOf(db, shop.id) : undefined, who.owner && shop.status === "pending" ? givesOf(db) : null,
+  ]);
+  return json({ shop: cardOf(shop, Date.now()), status: shop.status, listed, summary, stamps: shop.stamps ?? null, invite: shop.invite ?? null, notice: shop.notice ?? null, helpers, ...(gives ? { give: gives.get(slug) } : {}) } satisfies MyShopPage);
 }
 
 /** 店员权限: list and manage helpers independently of access to shop settings. */
 async function moveHelper(req: Request, db: D1Database, who: Who, slug: string, now: number): Promise<Response> {
-  const shop = await shopBySlug(db, slug);
-  if (!shop) return refuse("notfound");
-  if (!(await may(db, who, shop.id, "people"))) return refuse("forbidden");
+  const here = await atShop(db, who, slug, "people");
+  if (here instanceof Response) return here;
+  const { shop } = here;
   if (req.method === "GET") return json({ helpers: await helpersOf(db, shop.id) } satisfies HelpersPage);
   const input = await body(req, ORDER_BODY_MAX);
   if (!input || (input.do !== "add" && input.do !== "remove" && input.do !== "rights")) return refuse("bad");
@@ -2320,9 +2363,9 @@ async function moveHelper(req: Request, db: D1Database, who: Who, slug: string, 
 }
 
 async function saveMyShop(req: Request, db: D1Database, who: Who, slug: string): Promise<Response> {
-  const shop = await shopBySlug(db, slug);
-  if (!shop) return refuse("notfound");
-  if (!(await may(db, who, shop.id, "page"))) return refuse("forbidden");
+  const here = await atShop(db, who, slug, "page");
+  if (here instanceof Response) return here;
+  const { shop } = here;
   const input = await body(req, ORDER_BODY_MAX);
   if (!input) return refuse("bad");
   // Older forms post the whole page. A current one names the fields it changed
@@ -2363,18 +2406,18 @@ async function saveMyShop(req: Request, db: D1Database, who: Who, slug: string):
 
 /** 休息几天 (T112, src/engine/away.ts): the days a shop is away, if it has any to come; and what stands for the days asked about. */
 async function myAway(db: D1Database, who: Who, slug: string, url: URL, now: number): Promise<Response> {
-  const shop = await shopBySlug(db, slug);
-  if (!shop) return refuse("notfound");
-  if (!(await may(db, who, shop.id, "page"))) return refuse("forbidden");
+  const here = await atShop(db, who, slug, "page");
+  if (here instanceof Response) return here;
+  const { shop } = here;
   const left = awayLeft(shop.away, now);
   const days = readAway({ from: url.searchParams.get("from") ?? left?.from, until: url.searchParams.get("until") ?? left?.until }, now, left);
   return json({ name: shop.name, away: left, during: days === "bad" ? null : await duringAway(db, shop.id, days), now } satisfies AwayPage);
 }
 /** …set, or put off: it's open again at once. */
 async function saveAway(req: Request, db: D1Database, who: Who, slug: string, url: URL, now: number): Promise<Response> {
-  const shop = await shopBySlug(db, slug);
-  if (!shop) return refuse("notfound");
-  if (!(await may(db, who, shop.id, "page"))) return refuse("forbidden");
+  const here = await atShop(db, who, slug, "page");
+  if (here instanceof Response) return here;
+  const { shop } = here;
   const input = await body(req, ORDER_BODY_MAX);
   const away = input?.off === true ? null : readAway(input, now, awayLeft(shop.away, now));
   if (away === "bad") return refuse("away");
@@ -2632,10 +2675,8 @@ async function heldAhead(db: D1Database, shop: Shop, plan: BookingPlan, now: num
 
 /** A shop open for bookings, with its plan; else why there's nothing to book. */
 async function bookable(db: D1Database, slug: string): Promise<{ shop: Shop; plan: BookingPlan } | Response> {
-  const shop = await shopBySlug(db, slug);
-  if (!shop || shop.status === "pending") return refuse("notfound");
-  const plan = await planOf(db, shop.id);
-  if (!plan) return refuse("notfound");
+  const [shop, plan] = await Promise.all([shopBySlug(db, slug), planAt(db, slug)]);
+  if (!shop || shop.status === "pending" || !plan) return refuse("notfound");
   return plan.on && shop.status === "live" ? { shop, plan } : refuse("off");
 }
 
@@ -2656,7 +2697,7 @@ async function seeScreen(req: Request, db: D1Database, slug: string, now: number
   const { shop, plan } = found;
   // (it looks every few seconds, all day)
   const read = () => screenOf(db, shop, plan, now);
-  return shop.demo ? read() : onlyNew(req, await revOf(db, shop.id), read);
+  return shop.demo ? read() : onlyNew(req, revOf(db, shop.id), read);
 }
 async function screenOf(db: D1Database, shop: Shop, plan: BookingPlan, now: number): Promise<Response> {
   const line = plan.line ? await waitersOf(db, shop, plan, now) : [];
@@ -3158,16 +3199,16 @@ async function tellShopTable(env: Env, shop: Shop, plan: BookingPlan, one: Table
 
 /** What a shop's tables may ask for: its own page of it. */
 async function myCodes(db: D1Database, who: Who, slug: string): Promise<Response> {
-  const shop = await shopBySlug(db, slug);
-  if (!shop) return refuse("notfound");
-  if (!(await may(db, who, shop.id, "page"))) return refuse("forbidden");
+  const here = await atShop(db, who, slug, "page");
+  if (here instanceof Response) return here;
+  const { shop } = here;
   const [plan, codes] = await Promise.all([planOf(db, shop.id), codesOf(db, shop.id)]);
   return json({ name: shop.name, look: { color: shop.look.color, logo: shop.look.logo }, demo: !!shop.demo, plan, codes } satisfies CodesSetup);
 }
 async function saveMyCodes(req: Request, db: D1Database, who: Who, slug: string): Promise<Response> {
-  const shop = await shopBySlug(db, slug);
-  if (!shop) return refuse("notfound");
-  if (!(await may(db, who, shop.id, "page"))) return refuse("forbidden");
+  const here = await atShop(db, who, slug, "page");
+  if (here instanceof Response) return here;
+  const { shop } = here;
   // (the codes on the tables stay good, whatever is changed: only 换一套码 makes them new ones)
   const [sent, had] = await Promise.all([body(req, PLAN_BODY_MAX), codesOf(db, shop.id)]);
   const codes = readCodes(sent, had && (sent as { renew?: unknown } | null)?.renew !== true ? had.mark : makeCode(rand, MARK_LENGTH, true));
@@ -3203,17 +3244,17 @@ async function seeToWant(req: Request, db: D1Database, who: Who, id: string, now
 
 /** What a shop takes bookings for: its own page of it. */
 async function mySetup(db: D1Database, who: Who, slug: string, now: number): Promise<Response> {
-  const shop = await shopBySlug(db, slug);
-  if (!shop) return refuse("notfound");
-  if (!(await may(db, who, shop.id, "page"))) return refuse("forbidden");
+  const here = await atShop(db, who, slug, "page");
+  if (here instanceof Response) return here;
+  const { shop } = here;
   const [plan, door] = await Promise.all([ownPlanOf(db, shop.id), shopDoorOf(db, shop.id, "booking")]);
   const coming = plan ? (await bookingsBetween(db, shop.id, now, now + 366 * 86_400_000)).filter((one) => one.status === "new" || one.status === "confirmed").length : 0;
   return json({ name: shop.name, kind: shop.kind, live: shop.status !== "pending", plan: plan && { ...plan, door }, coming } satisfies BookingSetup);
 }
 async function saveSetup(req: Request, db: D1Database, who: Who, slug: string, now: number): Promise<Response> {
-  const shop = await shopBySlug(db, slug);
-  if (!shop) return refuse("notfound");
-  if (!(await may(db, who, shop.id, "page"))) return refuse("forbidden");
+  const here = await atShop(db, who, slug, "page");
+  if (here instanceof Response) return here;
+  const { shop } = here;
   const input = await body(req, PLAN_BODY_MAX);
   const plan = readBookingPlan(input);
   if (typeof plan === "string") return refuse(plan);
@@ -3239,7 +3280,7 @@ async function myBoard(req: Request, db: D1Database, who: Who, slug: string, url
   if (!shop) return refuse("notfound");
   const member = await boardFor(db, who, shop);
   if (!member) return refuse("forbidden");
-  return shop.demo ? boardOf(db, shop, member, url, now) : onlyNew(req, await revOf(db, shop.id), () => boardOf(db, shop, member, url, now));
+  return shop.demo ? boardOf(db, shop, member, url, now) : onlyNew(req, revOf(db, shop.id), () => boardOf(db, shop, member, url, now));
 }
 async function boardOf(db: D1Database, shop: Shop, member: NonNullable<Awaited<ReturnType<typeof boardFor>>>, url: URL, now: number): Promise<Response> {
   const plan = await planOf(db, shop.id);
@@ -3428,10 +3469,8 @@ const EXAMPLE_PRICE = 6_800;
 
 /** A shop that makes things to order now, with its plan; else why there's nothing to ask for. */
 async function maker(db: D1Database, slug: string): Promise<{ shop: Shop; plan: CustomPlan } | Response> {
-  const shop = await shopBySlug(db, slug);
-  if (!shop || shop.status === "pending") return refuse("notfound");
-  const plan = await customPlanOf(db, shop.id);
-  if (!plan) return refuse("notfound");
+  const [shop, plan] = await Promise.all([shopBySlug(db, slug), customPlanAt(db, slug)]);
+  if (!shop || shop.status === "pending" || !plan) return refuse("notfound");
   return plan.on && shop.status === "live" ? { shop, plan } : refuse("off");
 }
 async function customOffer(db: D1Database, slug: string, now: number): Promise<CustomOffer | Response> {
@@ -3659,17 +3698,17 @@ async function tellAsker(env: Env, shop: Shop, one: KeptCustom, event: "quoted" 
 
 /** What a shop makes to order: its own page of it. */
 async function myCustomSetup(db: D1Database, who: Who, slug: string): Promise<Response> {
-  const shop = await shopBySlug(db, slug);
-  if (!shop) return refuse("notfound");
-  if (!(await may(db, who, shop.id, "page"))) return refuse("forbidden");
+  const here = await atShop(db, who, slug, "page");
+  if (here instanceof Response) return here;
+  const { shop } = here;
   const [plan, photos, open, door] = await Promise.all([ownCustomPlanOf(db, shop.id), shopPhotos(db, shop.id, 60), openAtShop(db, shop.id), shopDoorOf(db, shop.id, "custom")]);
   const { color, logo } = shop.look;
   return json({ name: shop.name, kind: shop.kind, live: shop.status !== "pending", look: { color, logo }, demo: !!shop.demo, plan: plan && { ...plan, door }, photos, open } satisfies CustomSetup);
 }
 async function saveCustomSetup(req: Request, db: D1Database, who: Who, slug: string): Promise<Response> {
-  const shop = await shopBySlug(db, slug);
-  if (!shop) return refuse("notfound");
-  if (!(await may(db, who, shop.id, "page"))) return refuse("forbidden");
+  const here = await atShop(db, who, slug, "page");
+  if (here instanceof Response) return here;
+  const { shop } = here;
   const input = await body(req, CUSTOM_PLAN_MAX);
   const plan = readCustomPlan(input);
   if (typeof plan === "string") return refuse(plan);
@@ -3709,7 +3748,7 @@ async function myCustoms(req: Request, db: D1Database, who: Who, slug: string, n
   const member = await customsFor(db, who, shop);
   if (!member) return refuse("forbidden");
   const read = () => customsFrom(db, who, shop, member, now);
-  return shop.demo ? read() : onlyNew(req, await revOf(db, shop.id), read);
+  return shop.demo ? read() : onlyNew(req, revOf(db, shop.id), read);
 }
 async function customsFrom(db: D1Database, who: Who, shop: Shop, member: NonNullable<Awaited<ReturnType<typeof customsFor>>>, now: number): Promise<Response> {
   const [plan, customs, goods, made, on] = await Promise.all([customPlanOf(db, shop.id), customsOf(db, shop.id, now - CUSTOM_SHOWN_MS), ordersBring(db, shop.id), customsBring(db, shop.id, vancouverDay(now)), runsOn(db, shop.id, now)]);
@@ -3878,9 +3917,9 @@ async function aiBulkInterest(req: Request, db: D1Database, who: Who, slug: stri
 
 async function writeItem(req: Request, env: Env, who: Who, slug: string, now: number): Promise<Response> {
   const db = env.DB;
-  const shop = await shopBySlug(db, slug);
-  if (!shop) return refuse("notfound");
-  if (!(await may(db, who, shop.id, "goods"))) return refuse("forbidden");
+  const here = await atShop(db, who, slug, "goods");
+  if (here instanceof Response) return here;
+  const { shop } = here;
   if (!env.ANTHROPIC_API_KEY) return refuse("off");
 
   const { photo, lang, note = "" } = (await body(req, 2_000)) ?? {};
@@ -3929,10 +3968,10 @@ async function keepMedium(env: Env, id: string, medium: { bytes: Uint8Array; typ
 /** A merchant sends a picture of their goods: the copies their phone made, kept once by the large one's name. */
 async function takePhoto(req: Request, env: Env, who: Who, slug: string, now: number): Promise<Response> {
   const db = env.DB;
-  const shop = await shopBySlug(db, slug);
-  if (!shop) return refuse("notfound");
   // (goods' pictures, and the shop's own: its cover, logo and album, which 店铺设置 covers)
-  if (!(await may(db, who, shop.id, "goods")) && !(await may(db, who, shop.id, "page"))) return refuse("forbidden");
+  const here = await atShop(db, who, slug, "goods", "page");
+  if (here instanceof Response) return here;
+  const { shop } = here;
   const copies = await copiesOf(req);
   if (!copies) return refuse("photo");
   const id = await photoId(copies.large);
@@ -4145,6 +4184,20 @@ function held(req: Request, url: URL, res: Response): Response {
     .transform(res);
 }
 
+/**
+ * 回来就是原来的样子 (T124, src/client/back.ts): a page the browser may keep whole in its memory while another document is shown,
+ * and show again at once when it's gone back to. Safari never does with a page that says `no-store`. It's still never read
+ * from the disk, where it would be an old version's: it says it's never the same twice (`Vary: *`). Only for a phone that
+ * has said its service worker can put such a page away.
+ */
+function stays(req: Request, res: Response): Response {
+  if (res.status !== 200 || !res.headers.get("content-type")?.startsWith("text/html") || !readHas(req.headers.get("cookie")).has(KEEPS)) return res;
+  const headers = new Headers(res.headers);
+  headers.set("cache-control", "private, no-cache");
+  headers.set("vary", "*");
+  return new Response(res.body, { status: res.status, headers });
+}
+
 /** The first picture home shows (T61), as its page asks for it: 为你推荐's first tile with one, as a phone that remembers
  * nothing has it (T113, src/engine/foryou.ts homeRow); a small square. (A phone that remembers what it likes may have
  * another there: then this one is asked for early, no more. Where promoted goods stand first, each phone has an order of
@@ -4340,19 +4393,16 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
     // (sent on, its link's card has its line, or its about's first line, and its cover, or its logo)
     const line = shop.tagline || (shop.about.split("\n").find((one) => one.trim()) ?? "");
     const photo = shop.look.cover ?? shop.look.logo;
-    // a shop that's taking orders and shown on home may be found by search engines (Steve 2026-11-29),
-    // its phone and Instagram with it; one that isn't, isn't, and an example shop, made up, never is
-    let listed = false;
-    try {
-      listed = shop.status === "live" && !shop.demo && (await shopListed(env.DB, shop.id));
-    } catch (e) {
-      console.error("tuan page", "/s/:slug", errorKind(e));
-    }
+    const [listed, boot] = await Promise.all([
+      // a shop that's taking orders and shown on home may be found by search engines (Steve 2026-11-29),
+      // its phone and Instagram with it; one that isn't, isn't, and an example shop, made up, never is
+      shop.status === "live" && !shop.demo ? shopListed(env.DB, shop.id).catch((e) => (console.error("tuan page", "/s/:slug", errorKind(e)), false)) : false,
+      bootOf(env.DB, async () => {
+        const data = await shopData(env.DB, shop.slug, Date.now());
+        return data && { path: `/shops/${shop.slug}`, data };
+      }, "/s/:slug"),
+    ]);
     const canonical = `${url.origin}${BASE}/s/${shop.slug}`;
-    const boot = await bootOf(env.DB, async () => {
-      const data = await shopData(env.DB, shop.slug, Date.now());
-      return data && { path: `/shops/${shop.slug}`, data };
-    }, "/s/:slug");
     // (a name in one language has the other's after it where nobody said which they read, as a search engine or a chat
     // making the link's card for everybody in it doesn't: 云朵烘焙 Cloud Bakery)
     const { lang, say, other } = cardWords(req, boot);
@@ -4364,19 +4414,19 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
   }
   if (n === 2 && a === "t" && OFFER_RE.test(b)) {
     let head: Awaited<ReturnType<typeof offerHead>>;
+    let boot: Awaited<ReturnType<typeof bootOf>>;
     try {
       await ensureSchema(env.DB);
-      head = await offerHead(env.DB, b);
+      [head, boot] = await Promise.all([offerHead(env.DB, b), bootOf(env.DB, async () => {
+        const data = await offerData(env.DB, b, Date.now());
+        return data && { path: `/offers/${b}`, data };
+      }, "/t/:offer")]);
     } catch (e) {
       // the page still opens, and says what's wrong when it asks for the group buy itself
       console.error("tuan page", "/t/:offer", errorKind(e));
       return shell(env, url, null, 200);
     }
     if (!head) return shell(env, url, null, 404);
-    const boot = await bootOf(env.DB, async () => {
-      const data = await offerData(env.DB, b, Date.now());
-      return data && { path: `/offers/${b}`, data };
-    }, "/t/:offer");
     // (a shop's own goods: the shop's name is its title)
     const { lang, say } = cardWords(req, boot);
     return shell(env, url, (head.store ? say(head.shop) : `${say(head.title)} · ${say(head.shop)}`) + (head.demo ? exampleMark(lang) : ""), 200, false, { ...head, goods: head.goods.map(say) }, undefined, boot);
@@ -4384,12 +4434,9 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
   // one of a group buy's goods, on a page of its own
   if (n === 3 && a === "t" && OFFER_RE.test(b) && ITEM_RE.test(parts[2])) {
     let book: OfferBook | null;
-    let listed = false;
     try {
       await ensureSchema(env.DB);
       book = await publicBook(env.DB, b);
-      // a shown shop's own goods may be found by search engines, as its page may; a group buy's are for the people it's sent to
-      if (book?.offer.kind === "store" && book.shop.status === "live" && !book.shop.demo) listed = await shopListed(env.DB, book.shop.id);
     } catch (e) {
       console.error("tuan page", "/t/:offer/:item", errorKind(e));
       return shell(env, url, null, 200);
@@ -4398,10 +4445,14 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
     if (!book || !item) return shell(env, url, null, 404);
     // (sent on, its link's card has its price and its words' first line, and its first picture, or the shop's)
     const now = Date.now();
-    const boot = await bootOf(env.DB, async () => {
-      const data = await offerData(env.DB, book.offer.id, now, book);
-      return data && { path: `/offers/${book.offer.id}`, data };
-    }, "/t/:offer/:item");
+    const [listed, boot] = await Promise.all([
+      // a shown shop's own goods may be found by search engines, as its page may; a group buy's are for the people it's sent to
+      book.offer.kind === "store" && book.shop.status === "live" && !book.shop.demo ? shopListed(env.DB, book.shop.id).catch((e) => (console.error("tuan page", "/t/:offer/:item", errorKind(e)), false)) : false,
+      bootOf(env.DB, async () => {
+        const data = await offerData(env.DB, book.offer.id, now, book);
+        return data && { path: `/offers/${book.offer.id}`, data };
+      }, "/t/:offer/:item"),
+    ]);
     const { lang, say } = cardWords(req, boot);
     const words = say(item.detail).split("\n").find((one) => one.trim()) ?? "";
     const quote = labelAt(item, now, "en");
@@ -4592,36 +4643,48 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     }
     if (n === 1 && get) {
       const read = async (): Promise<Response> => {
-        const home: MyHome = { ai: !!env.ANTHROPIC_API_KEY && !who.look, me: { name: who.name, email: who.email, owner: who.owner, ...(who.locked ? { locked: who.locked } : {}) }, shops: await shopsOf(db, who.email, who.owner, now, who.look ? { shopId: who.look, rights: LOOK_RIGHTS } : null), now };
-        // 在线预约 (T80): how each floor stands now
-        const books = await boardsToday(db, home.shops.map((shop) => shop.slug), now);
-        const lines = await lineSums(db, [...books.values()].filter((one) => one.plan.line).map(({ shopId, plan }) => ({ shopId, day: lineDay(plan, now) })));
-        const wanted = await wantSums(db, [...books.values()].filter((one) => one.codes?.on).map((one) => one.shopId), now);
-        for (const shop of home.shops) {
+        // (T125: once it's known which shops, everything home says of them is asked for in the same trip)
+        const parts = async (slugs: readonly string[]) => {
+          const floors = async () => {
+            // 在线预约 (T80): how each floor stands now
+            const books = await boardsToday(db, slugs, now);
+            const halls = [...books.values()];
+            const [lines, wanted] = await Promise.all([
+              lineSums(db, halls.filter((one) => one.plan.line).map(({ shopId, plan }) => ({ shopId, day: lineDay(plan, now) }))),
+              wantSums(db, halls.filter((one) => one.codes?.on).map((one) => one.shopId), now),
+            ]);
+            return { books, lines, wanted };
+          };
+          const [floor, makes, out] = await Promise.all([floors(), customSums(db, slugs, vancouverDay(now + 86_400_000), now), roundsAt(db, slugs, now)]);
+          return { ...floor, makes, out };
+        };
+        const [{ shops, more }, asking] = await Promise.all([
+          shopsOf(db, who.email, who.owner, now, who.look ? { shopId: who.look, rights: LOOK_RIGHTS } : null, parts),
+          // (the owner's: where the mail about a new application goes, the shops that ask to come in, and the links to shops got ready)
+          who.owner ? Promise.all([openApplications(db, APPLICATIONS_LISTED), givesOf(db), sawOwner(db, who.email, now)]) : null,
+        ]);
+        const home: MyHome = { ai: !!env.ANTHROPIC_API_KEY && !who.look, me: { name: who.name, email: who.email, owner: who.owner, ...(who.locked ? { locked: who.locked } : {}) }, shops, now };
+        const { books, lines, wanted, makes, out } = more;
+        await Promise.all(home.shops.map(async (shop) => {
           const at = books.get(shop.slug);
           if (at && can(shop.rights, "handle")) shop.booking = await floorToday(db, who, shop, at, lines.get(at.shopId) ?? 0, wanted.get(at.shopId) ?? 0, now);
-        }
-        // 定制 (T83): how many wait for the shop's word, and how many are due by the end of tomorrow
-        const makes = await customSums(db, home.shops.map((shop) => shop.slug), vancouverDay(now + 86_400_000), now);
+        }));
         for (const shop of home.shops) {
+          // 定制 (T83): how many wait for the shop's word, and how many are due by the end of tomorrow
           const at = makes.get(shop.slug);
-          if (!at || !can(shop.rights, "handle")) continue;
-          const { bring, ...sums } = at;
-          shop.custom = sums;
-          // (T118: what was made to order goes on the round too)
-          if (bring) shop.bring = { ...shop.bring, n: (shop.bring?.n ?? 0) + bring };
-        }
-        // 送货路线 (T115): who's on the road with some of what's to be brought
-        const out = await roundsAt(db, home.shops.filter((shop) => shop.bring).map((shop) => shop.slug), now);
-        for (const shop of home.shops) {
+          if (at && can(shop.rights, "handle")) {
+            const { bring, ...sums } = at;
+            shop.custom = sums;
+            // (T118: what was made to order goes on the round too)
+            if (bring) shop.bring = { ...shop.bring, n: (shop.bring?.n ?? 0) + bring };
+          }
+          // 送货路线 (T115): who's on the road with some of what's to be brought
           const on = out.get(shop.slug);
           if (on && shop.bring) shop.bring.runs = on.map((run) => ({ ...howFar(run), mine: run.account === who.id }));
         }
-        if (who.owner) {
-          // (where the mail about a new application goes)
-          await sawOwner(db, who.email, now);
-          home.applications = await openApplications(db, APPLICATIONS_LISTED);
-          const gives = await givesOf(db);
+        if (asking) {
+          const [applications, gives] = asking;
+          home.applications = applications;
           for (const shop of home.shops) {
             const give = gives.get(shop.slug);
             if (give) shop.give = give;
@@ -4630,7 +4693,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
         return json(home);
       };
       // (an example shop's back office is made up from the clock: read whole each time)
-      return who.look ? read() : onlyNew(req, await revOfAccount(db, who.email, who.owner), read);
+      return who.look ? read() : onlyNew(req, revOfAccount(db, who.email, who.owner), read);
     }
     if (n === 2 && b === "apply" && post) return applyForShop(req, env, ctx, who, now);
     if (n === 3 && b === "take") return takeShop(req, env, ctx, who, c, now);
@@ -4752,6 +4815,9 @@ export class Internal extends WorkerEntrypoint<Env> {
 /** An account's id, as the rooms server makes them (site/worker/hub.ts). */
 const ACCOUNT_RE = /^[A-Za-z0-9_-]{4,40}$/;
 
+/** What a phone only looks at, though it's sent as a POST: the orders, shops and goods it remembers aren't for an address. */
+const LOOKS = new Set(["api/goods/look", "api/coupons/look", "api/shops/news", "api/orders/mine", "api/orders/account", "api/bookings/mine", "api/customs/mine", "api/foryou"]);
+
 export default {
   // (ctx is optional for the tests, which call fetch without one)
   async fetch(req: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
@@ -4768,17 +4834,23 @@ export default {
       if (await mayPass(env.WRITES, whereFrom(req))) await beacon(req, env, url).catch(() => console.error("tuan event batch failed"));
       return new Response(null, { status: 204 });
     }
-    if (parts[0] !== "api") return held(req, url, await page(req, env, url, parts));
+    if (parts[0] !== "api") return stays(req, held(req, url, await reading(env.DB, (DB) => page(req, { ...env, DB }, url, parts))));
     // the guard at the door (site/worker/guard.ts): how often one network may ask, and change something
     const net = whereFrom(req);
     if (!(await mayPass(env.ASKS, net)) || (req.method !== "GET" && !(await mayPass(env.WRITES, net)))) return tooFast();
-    try {
-      const res = await api(req, env, ctx, url, parts.slice(1));
+    const answer = async (DB: D1Database) => {
+      const res = await api(req, { ...env, DB }, ctx, url, parts.slice(1));
       const saved = res.ok && req.method === "POST" ? savedBy(parts.slice(1), answered.get(res)) : null;
       if (saved) await afterwards(ctx, sayAfter(env, saved));
       // (a shop's own people read what they wrote; a visitor to an example shop's back office, what it says in their language)
       if (parts[1] === "admin" || parts[1] === "owner" || parts[1] === "push" || (parts[1] === "my" && !lookSlug(tokenOf(req) ?? ""))) return sealed(res);
-      return sealed(await worded(env.DB, res));
+      return sealed(await worded(DB, res));
+    };
+    try {
+      if (req.method === "GET") return await reading(env.DB, answer);
+      // (what's sent is read once: the tables are looked at first)
+      await ensureSchema(env.DB);
+      return await answer(LOOKS.has(parts.join("/")) ? together(env.DB) : env.DB);
     } catch (e) {
       console.error("tuan", req.method, apiRoute(parts), errorKind(e));
       return refuse("failed");
@@ -4856,9 +4928,9 @@ function isXhsRequest(data: Record<string, unknown>): data is { input: XhsInput;
 
 async function xhsOf(req: Request, env: Env, who: Who, slug: string, now: number): Promise<Response> {
   const db = env.DB;
-  const shop = await shopBySlug(db, slug);
-  if (!shop) return refuse("notfound");
-  if (!(await may(db, who, shop.id, "page"))) return refuse("forbidden");
+  const here = await atShop(db, who, slug, "page");
+  if (here instanceof Response) return here;
+  const { shop } = here;
   if (!env.ANTHROPIC_API_KEY) return refuse("off");
   const data = await body(req, 96_000);
   if (!data || !isXhsRequest(data) || data.input.address !== `changle.ca/tuan/s/${slug}`) return refuse("bad");

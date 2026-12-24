@@ -9,12 +9,14 @@
  * And it runs the beginner deck: the decks and the fader, the pads, the build-up and the drop, the
  * picks, and songs asked for by name, each loaded on the deck off the air for the next drop.
  */
+import { DJ_SONGS } from "../../../data/djSongs";
 import { SONG_ROWS } from "../../../data/songs";
 import { ENERGY, FAKE_MIX, heatLean, LEAN_MS, mixFor, playing } from "../../dj/curve";
 import { fillOf, meterAdd, resting, TOSS } from "../../dj/boil";
 import { DANMU, DANMU_READY, maskDanmu } from "../../dj/danmu";
 import { ahead, mostSay, midnightOk, wants } from "../../dj/midnight";
 import { PLAN } from "../../dj/plan";
+import { other, relayAct, relayLeave, relayTimer, relayView, type RelayHelp, type RelayState } from "../../dj/relay";
 import { SFX, SFX_TIMES } from "../../dj/sfx";
 import { aim, beatAt, beatMsOf, chargeNow, cued, deckWeights, freshDeck, grade, hasB, leader, offAir, onAir, reaim, reqOrder, rested, styleOn } from "../../dj/deck";
 import { hintOf, styleForRequest, trackFor } from "../../dj/requests";
@@ -109,6 +111,8 @@ function fresh(set: number): RoomState {
     boil: { at: 0, n: 0 },
     first: { list: [], done: null, on: true },
     plan: null,
+    relay: null,
+    relayPast: { seen: [], best: 0 },
   };
 }
 
@@ -148,6 +152,8 @@ function norm(s: RoomState): RoomState {
   s.boil ??= { at: 0, n: 0 };
   s.first ??= { list: [], done: null, on: true };
   s.plan ??= null;
+  s.relay ??= null;
+  s.relayPast ??= { seen: [], best: 0 };
   s.seenAt ??= 0;
   // a deck saved before a field existed gets it fresh
   s.deck = { ...freshDeck(), ...s.deck };
@@ -987,6 +993,58 @@ function unplan(s: RoomState, by: string, host: boolean, g: { [k: string]: unkno
   return true;
 }
 
+/* ------------------------------------------------------------------ 禁词接歌 (relay.ts, Dec 24) */
+
+/** What the game asks of the booth: the music held while they sing, songs to help with, a typed word filtered. */
+const relayHelp = (s: RoomState, api: Api): RelayHelp => ({
+  hold: () => control(s, "pause", api),
+  go: () => void control(s, "play", api),
+  songs: () => relaySongs(s.relay?.deck ?? "zh"),
+  filter: maskDanmu,
+  past: s.relayPast,
+});
+
+/** Songs, [title, singer], the best known first: the booth's own, what charted in the cards' language, the rest in it. */
+function* relaySongs(deck: "zh" | "en"): Generator<readonly [string, string]> {
+  for (const [, title, singer] of DJ_SONGS) yield [title, singer];
+  for (const hit of [1, 0]) for (const x of SONG_ROWS) if (x[9] === hit && (deck === "en" ? x[4] === 1 : x[4] === 0 || x[4] === 2)) yield [x[1], x[2]];
+}
+
+/** How long everyone looks at why a round was lost before its team drinks. */
+const RELAY_LOOK_MS = 5200;
+
+/** A phone pressed something in the game. False: nothing changed. */
+function relay(s: RoomState, pid: string, g: { [k: string]: unknown }, api: Api): boolean {
+  if (s.phase === "end") return false;
+  const was = s.relay?.at;
+  if (s.relay) s.relayPast = { seen: s.relay.seen, best: s.relay.best };
+  const r = relayAct(s.relay, pid, g, api, relayHelp(s, api));
+  if (r === undefined) return false;
+  s.relay = r;
+  relaySaid(s, was, api);
+  return true;
+}
+
+/** After a change in the game: a round just lost has its team drink in a moment (taken back, it doesn't). */
+function relaySaid(s: RoomState, was: RelayState["at"] | undefined, api: Api) {
+  const now = s.relay?.at;
+  if (now === "out" && was !== "out") api.timer("relaysip", api.now + RELAY_LOOK_MS);
+  else if (now !== "out" && was === "out") api.clear("relaysip");
+}
+
+function relaySip(s: RoomState, api: Api) {
+  const o = s.relay?.out;
+  if (!s.relay || !o) return;
+  const ban = s.relay.bans[o.side];
+  api.penalty(s.relay.teams[o.side], "sip", o.why === "ban" ? { zh: `唱到了禁词「${ban}」`, en: `Sang the forbidden word: ${ban}` } : { zh: "没接上", en: "Nothing left to sing" });
+}
+
+function relayOver(s: RoomState, api: Api) {
+  s.relay = null;
+  api.clear("relay");
+  api.clear("relaysip");
+}
+
 /** No music: nothing building, nothing on its way (a song up next waits, first in line). */
 function calm(s: RoomState, api: Api) {
   const d = s.deck;
@@ -1040,6 +1098,7 @@ function goTo(s: RoomState, phase: DjPhase, api: Api) {
     api.clear("wind");
     api.clear("cap");
     api.clear("idle");
+    relayOver(s, api);
   }
   if (!playing(phase)) calm(s, api);
 }
@@ -1133,6 +1192,8 @@ export const dj: GameDef<RoomState> = {
   id: "dj",
   min: 1,
   auto: true,
+  // (禁词接歌: whoever watches knows both words, and may call them)
+  watcherActs: ["relay"],
 
   init() {
     return fresh(1);
@@ -1254,6 +1315,10 @@ export const dj: GameDef<RoomState> = {
       }
       case "unplan": {
         if (!unplan(s, pid, host, g, api)) return api.quiet();
+        return;
+      }
+      case "relay": {
+        if (!relay(s, pid, g, api)) return api.quiet();
         return;
       }
       case "midnight": {
@@ -1913,6 +1978,14 @@ export const dj: GameDef<RoomState> = {
 
   timer(s, key, _data, api) {
     norm(s);
+    if (key === "relay" && s.relay) {
+      const was = s.relay.at;
+      if (!relayTimer(s.relay, api)) return;
+      relaySaid(s, was, api);
+      if (s.relay.at === "over" && s.relay.out) api.won(s.relay.teams[other(s.relay.out.side)]);
+      return;
+    }
+    if (key === "relaysip") return relaySip(s, api);
     if (s.phase === "wait" || s.phase === "end") return;
     if (key === "drop") {
       const d = s.deck;
@@ -1991,6 +2064,14 @@ export const dj: GameDef<RoomState> = {
     }
   },
 
+  leave(s, pid, api) {
+    norm(s);
+    if (!s.relay) return;
+    const was = s.relay.at;
+    s.relay = relayLeave(s.relay, pid, api, relayHelp(s, api));
+    relaySaid(s, was, api);
+  },
+
   view(s, pid, api): DjView {
     norm(s);
     // nothing a player types reaches anyone else unchecked: before the text check only they and
@@ -2040,6 +2121,7 @@ export const dj: GameDef<RoomState> = {
       boil: s.boil,
       first: { list: s.first.list, done: s.first.done, on: s.first.on, ...(s.first.here ? { off: tableClock(s, api) ?? undefined } : {}) },
       plan: s.plan,
+      relay: s.relay && relayView(s.relay, pid, api.online(pid)),
     };
   },
 

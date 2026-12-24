@@ -5,7 +5,7 @@
 // sits above the controls. A phone that joined during the round watches until the next one.
 import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import { ARENA, ARENAS, BLEND_COOLDOWN_MS, MATCH_MS, PUNCH_COOLDOWN_MS, PUNCH_OUT_MS, PUNCH_WINDUP_MS, READY_MS, STALL_REACH, STALLS, reachTo, topOf, type ArenaId } from "../../engine";
+import { ARENA, ARENAS, BLEND_COOLDOWN_MS, DIZZY_MS, MATCH_MS, PUNCH_COOLDOWN_MS, PUNCH_OUT_MS, PUNCH_WINDUP_MS, READY_MS, STALL_REACH, STALLS, reachTo, topOf, type ArenaId } from "../../engine";
 import { dayIn } from "../../room/daily";
 import type { AvatarView, ClientMsg, EventView, GameView, MeView, RoomView } from "../../room/protocol";
 import type { DangoMood } from "../dango";
@@ -65,8 +65,8 @@ interface Notice {
   tone?: "good" | "bad";
 }
 
-/** The latest thing that happened to this phone's player, as a word on screen for a moment. */
-function useNotice(game: GameView): Notice | null {
+/** The latest thing that happened to this phone's player, as a word on screen for a moment (`offset`: the room's clock minus this device's). */
+function useNotice(game: GameView, offset: number): Notice | null {
   const { events, me, arena, mode } = game;
   const [notice, setNotice] = useState<Notice | null>(null);
   const seen = useRef(events.length ? events[events.length - 1].id : 0);
@@ -98,12 +98,14 @@ function useNotice(game: GameView): Notice | null {
     if (!key) return;
     let vars: Notice["vars"] = mine.t === "bite" ? { snack: t(quest.spots[mine.stall ?? 0].name), n: 4 - tastedCount(me?.bites ?? 0) } : undefined;
     if (mine.t === "fooled") vars = { name: mine.name ?? "?" };
+    // (a wrong punch: how long till the next one, longer each time in a row)
+    if (key === "foul") vars = { n: Math.max(1, Math.round(((me?.punchReadyAt ?? 0) - offset - wallNow()) / 1000)) };
     // getting up in another body after a tag: who it was stays on screen, under it
     const tagged = mine.t === "hide" ? [...events].reverse().find((event) => event.t === "tag" && event.onYou && event.id < mine.id) : undefined;
     const sub = tagged?.name ? t("spottedByAfter", { name: tagged.name }) : undefined;
     setNotice({ key, id: mine.id, vars, sub });
     window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setNotice((now) => (now?.id === mine.id ? null : now)), mine.t === "hide" || mine.t === "feast" || mine.t === "decoy" || mine.t === "lights" || mine.t === "blast" || mine.t === "bike" ? 2_600 : 1_400);
+    timer.current = window.setTimeout(() => setNotice((now) => (now?.id === mine.id ? null : now)), mine.t === "hide" || mine.t === "feast" || mine.t === "decoy" || mine.t === "lights" || mine.t === "blast" || mine.t === "bike" ? 2_600 : key === "foul" || key === "fooledYou" ? DIZZY_MS : 1_400);
   }, [latest]);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   return notice;
@@ -244,7 +246,7 @@ function anyoneInReach(game: GameView, mine: AvatarView, maxSpeed: number, recei
   const on = drawn(mine, true, false, heardAt, now, trip, maxSpeed, game.drift, topOf(game.mode), game.off, { bodies: game.avatars, me });
   const from = { x: on.x, y: on.y, facing: Math.hypot(on.vx, on.vy) > 0.65 ? Math.atan2(on.vy, on.vx) : mine.f };
   const since = Math.min(COAST_MS, now - receivedAt);
-  return game.avatars.some((other, index) => index !== me && !other.o && other.p !== "stunned" && reachTo(from, coast(other, since)) !== null);
+  return game.avatars.some((other, index) => index !== me && !other.o && (other.p !== "stunned" || !!other.z) && reachTo(from, coast(other, since)) !== null);
 }
 
 export function Play(props: {
@@ -338,7 +340,7 @@ export function Play(props: {
   const intro = game.phase === "playing" && (game.readyMs > READY_MS - INTRO_WINDOW_MS || (game.readyMs <= 0 && game.remainingMs > MATCH_MS - INTRO_WINDOW_MS / 2));
   const ready = useReady(game, props.receivedAt);
   // (once it's over, who won has the screen)
-  const said = useNotice(game);
+  const said = useNotice(game, props.serverOffset);
   const notice = game.phase === "over" && !classicMode(game) ? null : said;
   const call = useModeCalls(game, view.round);
   const line = useModeLine(game);

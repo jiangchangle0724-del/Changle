@@ -15,6 +15,7 @@ import { Fragment, type JSX } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ShopGood, ShopGoods, ShopPage } from "../../api";
 import { BASE } from "../../base";
+import { onReturn, useLookAgain } from "../back";
 import type { Part } from "../../engine/look";
 import { lineAmount, MILLI } from "../../engine/money";
 import { centsOf, multiFor } from "../../engine/multi";
@@ -236,15 +237,7 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
     if (!storeId) return;
     setCart(savedCart(storeId));
     // (back from their page, or back to this tab: the cart as it was left there)
-    const again = () => setCart(savedCart(storeId));
-    const shown = (event: PageTransitionEvent) => event.persisted && again();
-    const seen = () => document.visibilityState === "visible" && again();
-    window.addEventListener("pageshow", shown);
-    document.addEventListener("visibilitychange", seen);
-    return () => {
-      window.removeEventListener("pageshow", shown);
-      document.removeEventListener("visibilitychange", seen);
-    };
+    return onReturn(() => setCart(savedCart(storeId)));
   }, [storeId]);
   // Keep prices independent of the visible shelves. Ignore replies for a previous cart.
   useEffect(() => {
@@ -314,6 +307,11 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
   }
   // (sent inside the page itself, it's drawn whole at once; else asked for)
   useLayoutEffect(() => void load(), []);
+  // (looked at again after a while: what's left, and for how much. Not while something is searched for, nor once more of
+  // its goods than a page were read: they'd be read from the top)
+  useLookAgain(() => {
+    if (!query && (catalog?.goods.length ?? 0) <= (page?.store?.goods.length ?? 0)) void load();
+  });
   // a sale on its goods starting or over while the page is open: they're read again just after (src/engine/sale.ts)
   useEffect(() => {
     const at = Date.now();

@@ -15,7 +15,7 @@ const fields: Record<string, Set<string>> = Object.fromEntries(Object.entries({
   moment: "kind endsInMs crackers bike spot", crackers: "x y landsInMs bangsInMs",
   bike: "y dir sinceMs", spot: "dir y wave phase sinceMs",
   me: "trickster punchReadyAt blendReadyAt maxSpeed distracts switches canPull bites at tasting heat lean",
-  avatars: "x y f vx vy p me n w s by bs o k", events: "id t stall byYou onYou name nameSeat call ended whom whomSeat who whoSeat body n",
+  avatars: "x y f vx vy p z me n w s by bs o k", events: "id t stall byYou onYou name nameSeat call ended whom whomSeat who whoSeat body n",
   result: "round mode board winner winnerSeat youWon penalty overtime tricksters awards mine match knockout",
   penalty: "kind who seats times", tricksters: "name seat n you", awards: "name seat award you",
   mine: "by got", by: "name seat n", got: "name seat n",
@@ -47,7 +47,7 @@ export function checkWire(a: any, b: any, key = "view"): void {
 }
 
 const kinds = new Set("tag foul fooled swing hide bite feast decoy lights blast bike overtime over".split(" "));
-const publicKeys = ["x", "y", "f", "vx", "vy", "p", "o"] as const;
+const publicKeys = ["x", "y", "f", "vx", "vy", "p", "z", "o"] as const;
 
 // Comparing phones must not reveal a rival's body or keep a tagger labelled.
 export function crowd(room: Room, view: RoomView, common: GameView, id: string, ledger: Ledger) {
@@ -63,6 +63,8 @@ export function crowd(room: Room, view: RoomView, common: GameView, id: string, 
     const min = leaving ? -EXIT_PAST - 2 : ARENA.marginX;
     assert(a.x >= min && a.x <= ARENA.width - min && a.y >= ARENA.marginY && a.y <= ARENA.height - ARENA.marginY);
     for (const k of publicKeys) assert.equal(a[k], common.avatars[i][k]);
+    // (dizzy from a wrong punch: whoever threw it, a passer-by as well)
+    assert.equal(a.z, body.pose === "stunned" && view.now < (body.dizzyUntil ?? 0) ? 1 : undefined);
     if (view.phase !== "playing") continue;
     assert(!("n" in a || "w" in a || "k" in a || "s" in a));
     assert.equal(a.me, body.ownerId === id ? 1 : undefined);

@@ -13,11 +13,11 @@ import type { View } from "./view";
 
 const icon = { size: 26, strokeWidth: 2, "aria-hidden": true, focusable: "false" } as const;
 
-/** `onStarts` and `onTime`: not there where a time has no hours (a half day, a whole day); `onSpot`: where there's a place to change. */
-export function After({ view, host, onStarts, onTime, onSpot, onReopen }: { view: View; host: boolean; onStarts?: () => void; onTime?: () => void; onSpot?: () => void; onReopen: () => void }) {
+/** `onStarts` and `onTime`: not there where a time has no hours (a half day, a whole day); `onSpot`: where there's a place to change; `onReopen`: while there are days left to choose from (a call that is every week outlives them: another time for it is a new one). */
+export function After({ view, host, onStarts, onTime, onSpot, onReopen }: { view: View; host: boolean; onStarts?: () => void; onTime?: () => void; onSpot?: () => void; onReopen?: () => void }) {
   useLang();
   const [eating, setEating] = useState(false);
-  const { day, part, from } = view.state.settled!;
+  const { day, part, from } = view.set!;
   const { places, hours, code } = view.state;
   const { where } = view;
   // the host opens the table in 随便; from then on it's there for everyone, until it has an answer
@@ -79,9 +79,15 @@ export function After({ view, host, onStarts, onTime, onSpot, onReopen }: { view
               {t("spotChange")}
             </button>
           )}
-          <button type="button" class="link-btn" onClick={onReopen}>
-            {t("reopen")}
-          </button>
+          {onReopen ? (
+            <button type="button" class="link-btn" onClick={onReopen}>
+              {t("reopen")}
+            </button>
+          ) : (
+            <a class="link-btn" href={`${BASE}/?again=${code}`}>
+              {t("weeklyAnew")}
+            </a>
+          )}
         </p>
       )}
       {eating && <EatSheet view={view} host={host} onClose={() => setEating(false)} />}

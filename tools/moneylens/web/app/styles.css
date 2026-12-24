@@ -1553,7 +1553,13 @@ html:is(.moving-pop,.moving-sheet)::view-transition-old(root) { z-index: 1; }
 .home-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-3); }
 .home-head > .title-quiet { font-size: var(--text-xl); font-weight: 800; letter-spacing: -0.02em; }
 .home-head > .hint { grid-column: 1; }
-.home-head > .ask-entry { grid-area: 1 / 2 / span 2; }
+.home-ways { display: flex; grid-area: 1 / 2 / span 2; gap: var(--space-2); }
+.hero-head > .ask-entry { margin-inline-start: auto; }
+/* (on the narrowest phones the two are signs alone: their names are still said) */
+@media (max-width: 374px) {
+  .home-ways > .ask-entry { width: var(--tap-crowded); padding: 0; justify-content: center; }
+  .home-ways .ask-name { position: absolute; clip-path: inset(50%); }
+}
 .dashboard { position: relative; display: grid; gap: var(--space-4); min-width: 0; }
 .dash-main, .dash-side { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-4); min-width: 0; }
 .dashboard > .start { grid-column: 1 / -1; }
@@ -1577,7 +1583,7 @@ html:is(.moving-pop,.moving-sheet)::view-transition-old(root) { z-index: 1; }
 .ask-entry[aria-busy="true"] { opacity: 0.5; }
 .ask-entry.is-small { border-radius: var(--r-pill); font-size: var(--text-sm); white-space: nowrap; }
 .ask-entry .glyph { width: var(--icon-sm); height: var(--icon-sm); flex: none; }
-.ask-entry span { flex: 1; color: var(--color-text-2); font-size: var(--text-sm); font-weight: 500; text-align: start; }
+.ask-entry > [aria-hidden]:not(.glyph) { flex: 1; color: var(--color-text-2); font-size: var(--text-sm); font-weight: 500; text-align: start; }
 /* in step with the server: beside the name at the top, on every screen, out of the way of its own first line */
 .page .hero > .sync-state { inset-block-start: calc((var(--bar-h) - 32px) / 2 - var(--bar-h) - var(--space-4)); z-index: 7; view-transition-name: synced; }
 .pull-sync {

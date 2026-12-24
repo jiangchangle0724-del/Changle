@@ -169,42 +169,6 @@
 .way.is-danger { color: var(--color-danger); }
 .line-ways > :is(.name-line, .split-editor) { padding-block: var(--space-1) var(--space-4); }
 
-/* entering a line by hand: a pill level with the title, dark while its form is open */
-.ledger-add {
-  display: inline-flex;
-  margin-inline-start: auto;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--tap-crowded);
-  padding: 0 var(--space-4);
-  border-radius: var(--r-pill);
-  background: var(--color-sheet);
-  box-shadow: var(--shadow-flat);
-  color: var(--color-accent);
-  font-size: var(--text-sm);
-  font-weight: 700;
-  white-space: nowrap;
-}
-.ledger-add[aria-expanded="true"] {
-  background: var(--press);
-  color: var(--on-press);
-}
-.btn-sign {
-  flex: none;
-  width: var(--space-4);
-  height: var(--space-4);
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.4;
-  stroke-linecap: round;
-}
-.entry-fields {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-}
-.entry-fields > .field { margin: 0; min-width: 0; }
-.entry-wide { grid-column: 1 / -1; }
 /* renaming the account chosen in the transactions, or putting it into another (Ledger.tsx, AccountTools) */
 .account-tools {
   display: grid;
@@ -224,7 +188,7 @@
   gap: var(--space-2);
 }
 .ledger-find .ask-entry { padding-inline: var(--space-3); }
-.ledger-find .ask-entry span { display: none; }
+.ledger-find .ask-entry > [aria-hidden]:not(.glyph) { display: none; }
 @media (max-width: 719px) {
   .ledger-find .ask-entry .glyph { display: none; }
 }

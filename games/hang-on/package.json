@@ -20,6 +20,7 @@
     "lobby-check": "node scripts/lobby-check.mjs",
     "phone-check": "node scripts/phone-check.mjs",
     "party-check": "node scripts/party-check.mjs",
+    "chase-check": "node scripts/chase-check.mjs",
     "safari-check": "node scripts/safari-check.mjs",
     "perf": "node scripts/perf.mjs",
     "reports": "node scripts/reports.mjs",

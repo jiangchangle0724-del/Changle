@@ -2,6 +2,7 @@
 /**
  * 对外的图（3.0），全是游戏自己的画面，画面换了样子就重跑：
  *   share          发链接时聊天软件里的大图（1200×630）→ public/share.jpg，主站游戏页也用一份 → site/public/og/hang-on.jpg
+ *   chase          「来追我」的链接发到聊天里的大图（1200×630）→ public/chase.jpg
  *   climb grab top 主站「看图就会」的三张（1080×454）→ site/public/art/v1/how/hangon-*.webp
  *   icon           主屏幕和标签页上的图标 → public/icon.svg、icon-*.png（icon-mask 是安卓裁成圆的那张）
  *
@@ -36,6 +37,8 @@ const CAST = [
 const SHOTS = {
   // 一串人挂在狮门桥边上：最上面那个抓着全队在喊，最下面那个在笑
   share: { replay: 'multi/replays/van-205', at: 295, w: 1200, h: 630, z: 2, dx: -90, dy: -40, faces: ['win', 'idle', 'grab', 'scream'], over: 'logo' },
+  // 来追我：自己荡在后面，朋友的影子已经在前头了（lead：影子早跑几帧）
+  chase: { replay: 'replays/van-07.p1', at: 570, lead: 60, w: 1200, h: 630, z: 1.8, dx: -44, dy: -14, faces: ['grab'], over: 'chase' },
   climb: { replay: 'multi/replays/table-201.p4', at: 1290, w: 1080, h: 454, z: 1.5, dx: 10, dy: -34, faces: ['grab', 'grab', 'grab', 'idle'] },
   grab: { replay: 'replays/kitchen-30.p1', at: 396, w: 1080, h: 454, z: 2.2, dx: 0, dy: 12, over: 'gloves' },
   // 到顶：借雪山的样子搭一小块台子，四个人站在旗子边上，赢了以后第 k 帧
@@ -76,6 +79,8 @@ window.shoot = async (o, level, replay, looks) => {
   over.replaceChildren();
   if (o.over === 'logo') { const small = document.createElement('b'); small.textContent = 'changle.ca'; over.append(mountLogo().el, small); }
   if (o.over === 'gloves') for (const [s, on] of [['l', false], ['r', true]]) { const d = document.createElement('i'); d.className = s + (on ? ' on' : ''); d.append(glove(s, on)); over.append(d); }
+  if (o.over === 'chase') for (const [tag, text] of [['h1', '来追我！'], ['small', 'Catch me!'], ['b', '抓紧了 Hang On · changle.ca']]) { const e = document.createElement(tag); e.textContent = text; over.append(e); }
+  stage.ghost = null;
   let sim, view, x, y;
   if (o.win) {
     sim = await createSim({ ...level, ...o.level }, looks.length, { mode: 'climb' });
@@ -90,6 +95,13 @@ window.shoot = async (o, level, replay, looks) => {
     const arm = (a) => new Proxy(a, { get: (q, f) => (f === 'grip' && q.grip ? { ...q.grip, t: NaN, max: undefined } : Reflect.get(q, f)) });
     view = new Proxy(sim, { get: (w, f) => (f === 'level' ? clean : f === 'leads' ? undefined : f === 'players' ? w.players.map((p, i) => new Proxy(p, { get: (q, h) => (h === 'stamina' ? 1 : h === 'face' ? (o.faces?.[i] ?? q.face) : h === 'arms' ? q.arms.map(arm) : Reflect.get(q, h)) })) : Reflect.get(w, f)) });
     for (let k = 0; k <= o.at; k++) { for (let i = 0; i < replay.players; i++) sim.setInput(i, replay.frames[k]?.[i] ?? { ax: 0, ay: 0, gl: false, gr: false }); sim.step(replay.dt ?? 1 / 60); }
+    if (o.lead) {
+      // 影子：同一份回放，再往前跑几帧
+      const past = await createSim(level, replay.players, { mode: 'climb', ...(level.stamina ? { stamina: 'medium' } : {}) });
+      for (let k = 0; k <= o.at + o.lead; k++) { past.setInput(0, replay.frames[k]?.[0] ?? { ax: 0, ay: 0, gl: false, gr: false }); past.step(replay.dt ?? 1 / 60); }
+      const p = past.players[0];
+      stage.ghost = { p: { ...p, body: { ...p.body }, arms: p.arms.map((a) => ({ side: a.side, hand: { ...a.hand }, pts: a.pts.map((q) => ({ ...q })), grip: a.grip ? { t: NaN } : null })), face: 'win', stamina: 1, deadT: 9 }, name: '', look: { ...DEFAULT_LOOK, ...looks[1] }, rival: true };
+    }
     const ps = sim.players.filter((p) => !p.dead);
     x = ps.reduce((s, p) => s + p.body.x, 0) / ps.length + o.dx; y = ps.reduce((s, p) => s + p.body.y, 0) / ps.length + o.dy;
   }
@@ -112,6 +124,10 @@ canvas:has(+.logo){filter:brightness(1.12) saturate(1.14)}
 #over.logo{background:linear-gradient(115deg,rgba(24,14,38,.42),rgba(24,14,38,.06) 42%,transparent 58%)}
 #over.logo .brand{position:absolute;left:58px;top:62px;padding:0}#over.logo .brand h1{font-size:172px}#over.logo .brand small{font-size:56px;margin:26px 0 0 14px;-webkit-text-stroke:13px var(--line)}
 #over.logo b{position:absolute;left:74px;bottom:46px;font:800 34px/1 var(--fd);color:var(--paper);-webkit-text-stroke:9px var(--line);paint-order:stroke fill;letter-spacing:.02em}
+#over.chase{background:linear-gradient(105deg,rgba(24,14,38,.6),rgba(24,14,38,.16) 46%,transparent 62%)}
+#over.chase h1{position:absolute;left:52px;top:118px;margin:0;font:800 158px/1.05 var(--fd);color:var(--paper);-webkit-text-stroke:36px var(--line);paint-order:stroke fill;transform:rotate(-4deg);transform-origin:0 50%}
+#over.chase small{position:absolute;left:66px;top:310px;font:800 80px/1 var(--fd);color:var(--sun);-webkit-text-stroke:20px var(--line);paint-order:stroke fill;transform:rotate(-4deg);transform-origin:0 50%}
+#over.chase b{position:absolute;left:66px;bottom:46px;font:800 34px/1 var(--fd);color:var(--paper);-webkit-text-stroke:9px var(--line);paint-order:stroke fill}
 #over.gloves i{position:absolute;bottom:26px;width:132px;height:132px;border-radius:50%;display:grid;place-items:center;background:#fff6e6;border:9px solid #63b3ed;box-shadow:0 0 0 7px #2a1f3a,0 12px 0 4px rgba(42,31,58,.55)}
 #over.gloves i.l{left:40px}#over.gloves i.r{right:40px;border-color:#f6ad55}
 #over.gloves i.on{transform:translateY(9px) scale(.94);background:#ffd9a0;box-shadow:0 0 0 7px #2a1f3a,0 0 0 20px rgba(255,190,90,.55),0 0 46px 26px rgba(255,190,90,.45)}
@@ -196,7 +212,8 @@ for (const [name, o] of Object.entries(SHOTS)) {
   if (name === 'share') {
     save(png, join(root, 'public/share.jpg'), o.w, o.h);
     save(png, join(site, 'og/hang-on.jpg'), o.w, o.h);
-  } else save(png, join(site, `art/v1/how/hangon-${name}.webp`), o.w, o.h);
+  } else if (name === 'chase') save(png, join(root, 'public/chase.jpg'), o.w, o.h);
+  else save(png, join(site, `art/v1/how/hangon-${name}.webp`), o.w, o.h);
   console.log(name);
 }
 if (wanted('icon')) {
