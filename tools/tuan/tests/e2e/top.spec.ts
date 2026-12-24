@@ -86,7 +86,7 @@ test("a merchant puts a good at the front of 为你推荐, sees what came of it,
   await still(buyer);
   await fits(buyer, "home with a promoted good");
   await buyer.waitForTimeout(1300); // seen once it has been looked at for a second (Top.tsx SEEN_MS)
-  await tile.locator("a").click();
+  await tile.locator("a.good").click();
   await expect(buyer).toHaveURL(new RegExp(`/tuan/t/${id}/`));
   await tell(buyer);
   await buyer.locator(".dock .btn").last().click();
@@ -173,7 +173,7 @@ test("an example shop's goods say they are, and count for nobody", async ({ brow
   await fits(page, "home with the examples in its first row");
   await tiles.first().scrollIntoViewIfNeeded();
   await page.waitForTimeout(1300);
-  await tiles.first().locator("a").click();
+  await tiles.first().locator("a.good").click();
   await expect(page).toHaveURL(/\/tuan\/t\//);
   await tell(page);
   await expect.poll(() => sent.length).toBeGreaterThan(0);

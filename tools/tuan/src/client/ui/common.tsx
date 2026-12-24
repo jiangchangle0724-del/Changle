@@ -14,7 +14,7 @@ import { backOn, isAway, type Away } from "../../engine/away";
 import { onlyRepeats, type Color } from "../../engine/look";
 import { dayWords } from "../../engine/slots";
 import { priceUnit, quantity, weighed, type ShopKind, type Unit } from "../../engine/types";
-import { allCarts, copyText } from "../api";
+import { copyText, goodsInCarts, hearCarts } from "../api";
 import { underWay } from "../going";
 import { asWritten, getLang, onLang, said, setLang, showWritten, slotDayWords, t, translated, unitName, type Key } from "../i18n";
 import { mealText, type MealLine } from "../../engine/meal";
@@ -304,7 +304,9 @@ type Place = "home" | "shops" | "cart" | "me";
 export const TabBar = ({ at }: { at: Place }) => <Places at={at} class="tabbar" />;
 /** `at`: the one that's open, if any. */
 function Places({ at, class: kind }: { at?: Place; class: "tabbar" | "bar-places" }) {
-  const carts = allCarts().length;
+  // (how many goods are in the carts, as it stands: one added from a tile here is counted at once, T130)
+  const [goods, setGoods] = useState(goodsInCarts);
+  useEffect(() => hearCarts(() => setGoods(goodsInCarts())), []);
   // (T113: what's under way is in the cart too. With nothing in the cart itself, a dot says there's something there)
   const going = underWay();
   const tabs = [
@@ -317,17 +319,17 @@ function Places({ at, class: kind }: { at?: Place; class: "tabbar" | "bar-places
     <nav class={kind} aria-label={t("tabsLabel")}>
       {tabs.map((tab) => (
         <a key={tab.key} class="tabbar-tab" href={tab.href} aria-current={at === tab.key ? "page" : undefined}>
-          <span class="tabbar-icon">
+          <span class="tabbar-icon" data-cart={tab.key === "cart" ? "" : undefined}>
             {tab.icon}
-            {tab.key === "cart" && carts > 0 && (
+            {tab.key === "cart" && goods > 0 && (
               <span class="tabbar-badge" aria-hidden="true">
-                {carts}
+                {goods}
               </span>
             )}
-            {tab.key === "cart" && !carts && going > 0 && <span class="tabbar-dot" aria-hidden="true" />}
+            {tab.key === "cart" && !goods && going > 0 && <span class="tabbar-dot" aria-hidden="true" />}
           </span>
           <span>{tab.label}</span>
-          {tab.key === "cart" && carts > 0 && <span class="hidden-words">{t("cartsN", { n: carts })}</span>}
+          {tab.key === "cart" && goods > 0 && <span class="hidden-words">{t("cartHolds", { n: goods })}</span>}
           {tab.key === "cart" && going > 0 && <span class="hidden-words">{t("goingN", { n: going })}</span>}
         </a>
       ))}

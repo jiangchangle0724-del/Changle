@@ -7301,13 +7301,14 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
    − how many + along the picture's foot. It lies over the picture (as wide and as tall as it), and only
    its button takes taps: the rest of the picture still opens the good. */
 .good-buy {
+  /* (its width said outright: between a left and a right, with a shape of its own, Safari makes it narrower by its padding) */
   position: absolute;
   top: 0;
-  right: 0;
   left: 0;
   display: flex;
   align-items: flex-end;
   justify-content: flex-end;
+  width: 100%;
   aspect-ratio: 1;
   padding: var(--space-2);
   pointer-events: none;
@@ -7320,6 +7321,7 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
 }
 .good-row .good-buy {
   top: var(--space-4);
+  right: 0;
   left: auto;
   width: var(--pic);
   padding: 0;
@@ -7410,14 +7412,20 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   color: var(--color-on-danger);
 }
 /* what's said of a tile in 为你推荐 (Top.tsx): a best seller's place on a medal and how many bought it; 推广 and 示例, small, at
-   the picture's other end */
+   the picture's other end, over the + (T130) */
 .good-tag-said {
   background: var(--color-paper);
   color: var(--color-text);
 }
 .good-tag-far {
+  top: var(--space-2);
   right: var(--space-2);
+  bottom: auto;
   left: auto;
+}
+/* (− 1 + stands along the picture's foot: nothing looks out from behind it) */
+.good-cell:has(.stepper) .good-tag-said:not(.good-tag-far) {
+  display: none;
 }
 .medal-place {
   position: absolute;

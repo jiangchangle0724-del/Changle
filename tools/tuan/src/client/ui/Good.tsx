@@ -155,7 +155,7 @@ export function Good({ good, options = null, offerId, as = "tile", shop, qty = 0
       {onMore && onLess && left && good.most >= good.least && (
         <div class="good-buy">
           {options || weighed(good.unit) ? (
-            <a class={qty ? "add add-has" : "add"} href={details} aria-label={t(options ? "optsLabel" : "choose", { name: good.name })}>
+            <a class={qty ? "add add-has" : "add"} href={details} onClick={onOpen} aria-label={t(options ? "optsLabel" : "choose", { name: good.name })}>
               {qty ? qtyText(good.unit, qty) : <IconPlus />}
             </a>
           ) : qty ? (

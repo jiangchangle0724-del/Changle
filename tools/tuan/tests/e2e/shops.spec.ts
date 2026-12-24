@@ -1,30 +1,11 @@
 // 首页只有商品，店在「商家」 (T129; Steve, 2026-12-24: "商家也许在下面开第四个分类。这样首页就只有各种商品"): the app's four
 // places; 全部商品, home's list that goes on; the kinds that follow the reader down it; and 商家, its search by what a shop
 // sells and what a shop offers, a tap each. Made-up shops only.
-import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import type { Made, MyOfferDoc } from "../../src/api";
-import { SESSION } from "../accounts.ts";
-import { JPEG_BASE64 } from "../photo.ts";
-import { offerDoc } from "../sample.ts";
-import { as, DAY, fits, phone, putAway, start, still, storeOf, word } from "./help.ts";
+import { expect, test, type Page } from "@playwright/test";
+import { fits, phone, putAway, shopOf, start, still, storeOf, word } from "./help.ts";
 
 test.afterEach(putAway);
-const headers = as(SESSION.leader);
 
-/** A shop of this kind whose own goods, each with a picture, are called these. */
-async function shopOf(request: APIRequestContext, kind: string, names: string[]): Promise<{ slug: string; name: string; id: string }> {
-  const slug = `shops-${word()}`;
-  const name = `好好小店 ${slug.slice(6)}`;
-  const made = await request.post("/tuan/api/admin/shops", { headers: as(SESSION.owner), data: { slug, name, kind, contact: "微信 shops-test", pay: "现金", members: ["leader@example.com"] } });
-  expect(made.status(), await made.text()).toBe(200);
-  const jpeg = { name: "a.jpg", mimeType: "image/jpeg", buffer: Buffer.from(JPEG_BASE64, "base64") };
-  const photo = ((await (await request.post(`/tuan/api/my/shops/${slug}/photos`, { headers, multipart: { large: jpeg, small: jpeg } })).json()) as { id: string }).id;
-  const { id } = (await (await request.post(`/tuan/api/my/shops/${slug}/store`, { headers, data: {} })).json()) as Made;
-  const { offer } = (await (await request.get(`/tuan/api/my/offers/${id}/doc`, { headers })).json()) as MyOfferDoc;
-  const saved = await request.post(`/tuan/api/my/offers/${id}/doc`, { headers, data: { ...offerDoc(Date.now() + DAY), title: offer.title, items: names.map((one) => ({ name: one, price: 1200, unit: "each", photo })), open: true } });
-  expect(saved.ok(), await saved.text()).toBe(true);
-  return { slug, name, id };
-}
 const goods = (page: Page) => page.locator(".home-all .good-cell:not(.good-ghost)");
 const place = (page: Page, name: string | RegExp) => page.locator(".tabbar").getByRole("link", { name });
 const settled = (page: Page) => expect(page.locator("html")).not.toHaveAttribute("data-flip");

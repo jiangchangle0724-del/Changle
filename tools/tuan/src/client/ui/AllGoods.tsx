@@ -10,8 +10,8 @@ import type { Color } from "../../engine/look";
 import { getGoods, goodsRead } from "../api";
 import { t } from "../i18n";
 import { tilesOf } from "./Good";
+import { QuickGood } from "./Quick";
 import { TileMark } from "./Top";
-import { TimedGood } from "./Ways";
 
 type OneGood = GoodsPage["goods"][number];
 /** How long a page that came is good for when home is opened again: its prices, what's left. */
@@ -105,8 +105,9 @@ export function AllGoods({ first, coming, failed, onRetry, query, above, timed, 
       </h2>
       <ul class="goods">
         {tiles.map(({ good, options }) => (
-          <TimedGood
+          <QuickGood
             key={idOf(good)}
+            slug={good.shop.slug}
             filtered={timed}
             pickup={timeOf(good)}
             good={good}

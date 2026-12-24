@@ -27,8 +27,9 @@ import { AllGoods, nameOf } from "./AllGoods";
 import { MyNumbers } from "./BookCard";
 import { areaNames, both, CardPicture, DAY, Finder, GAP, Kinds, kindIn, matchingQuery, shopSays, shortWhen, SmallShops, typed, useAddress } from "./Cards";
 import { brandStyle, kindWord, TabBar, TopBar, useLang, useTitle } from "./common";
-import { DayStrip, freeDays, matchesFor, pickupHere, PickupLine, PickupSheet, TimedGood, usePickup } from "./Ways";
-import { Good, tilesOf } from "./Good";
+import { DayStrip, freeDays, matchesFor, pickupHere, PickupLine, PickupSheet, usePickup } from "./Ways";
+import { tilesOf } from "./Good";
+import { QuickGood } from "./Quick";
 import { countedAs, openedTop, saidOf, TileMark, useFront, useSeen, YoursTile, type Front } from "./Top";
 import { heardNow, SaleClock, saleNow, saleState } from "./Sale";
 
@@ -445,7 +446,7 @@ export function Home({ search }: { search: URLSearchParams }) {
           </div>
           <ul data-scroll-row="sales" class={deals.length > 2 ? "goods goods-row" : "goods"}>
             {deals.map(({ good, options }) => (
-              <TimedGood filtered={pickup.active} pickup={tileTime(good)} key={`${good.offerId}:${good.id}`} good={good} options={options} offerId={good.offerId} shop={good.store ? good.shop.name : `${good.shop.name} · ${t("searchGroup")}`} />
+              <QuickGood slug={good.shop.slug} filtered={pickup.active} pickup={tileTime(good)} key={`${good.offerId}:${good.id}`} good={good} options={options} offerId={good.offerId} shop={good.store ? good.shop.name : `${good.shop.name} · ${t("searchGroup")}`} />
             ))}
           </ul>
         </section>
@@ -460,7 +461,7 @@ export function Home({ search }: { search: URLSearchParams }) {
           </h2>
           <ul class="goods">
             {finds.map(({ good, options }, at) => (
-              <TimedGood filtered={pickup.active} pickup={tileTime(good)} key={`${good.offerId}:${good.id}`} good={good} options={options} offerId={good.offerId} shop={good.store ? good.shop.name : `${good.shop.name} · ${t("searchGroup")}`} mark={words} first={at < 3} color={colors.get(good.shop.slug)} badge={<TileMark said={undefined} demo={demo.has(good.shop.slug)} />} wide />
+              <QuickGood slug={good.shop.slug} filtered={pickup.active} pickup={tileTime(good)} key={`${good.offerId}:${good.id}`} good={good} options={options} offerId={good.offerId} shop={good.store ? good.shop.name : `${good.shop.name} · ${t("searchGroup")}`} mark={words} first={at < 3} color={colors.get(good.shop.slug)} badge={<TileMark said={undefined} demo={demo.has(good.shop.slug)} />} wide />
             ))}
           </ul>
           {found?.q === q && found.key === key && found.page.more && <p class="hint">{t("searchMore", { n: found.page.goods.length })}</p>}
@@ -473,7 +474,7 @@ export function Home({ search }: { search: URLSearchParams }) {
           <p class="hint" id="home-also">{t("searchAlso", { terms: also.terms.join(" · ") })}</p>
           <ul class="goods goods-also">
             {extra.map(({ good, options }) => (
-              <TimedGood filtered={pickup.active} pickup={tileTime(good)} key={`${good.offerId}:${good.id}`} good={good} options={options} offerId={good.offerId} shop={good.store ? good.shop.name : `${good.shop.name} · ${t("searchGroup")}`} badge={<TileMark said={undefined} demo={demo.has(good.shop.slug)} />} wide />
+              <QuickGood slug={good.shop.slug} filtered={pickup.active} pickup={tileTime(good)} key={`${good.offerId}:${good.id}`} good={good} options={options} offerId={good.offerId} shop={good.store ? good.shop.name : `${good.shop.name} · ${t("searchGroup")}`} badge={<TileMark said={undefined} demo={demo.has(good.shop.slug)} />} wide />
             ))}
           </ul>
         </section>
@@ -556,15 +557,17 @@ function ForYou({ page, front, demo }: { page: HomePage; front: Front; demo: Rea
         {tiles.map(({ good, options }, at) => {
           const said = saidOf(front, good);
           return (
-            <Good
+            <QuickGood
               key={`${good.offerId}:${good.id}`}
+              slug={good.shop.slug}
+              filtered={false}
               good={good}
               options={options}
               offerId={good.offerId}
               shop={"why" in good ? `${good.shop.name} · ${t(WHY[good.why])}` : good.shop.name}
               first={at < 3}
               badge={<TileMark said={said} demo={demo.has(good.shop.slug)} />}
-              {...(said ? { mine: countedAs(good), onOpen: () => openedTop(good) } : {})}
+              {...(said ? { mine: countedAs(good), onOpen: () => openedTop(good), onAdd: () => openedTop(good) } : {})}
             />
           );
         })}

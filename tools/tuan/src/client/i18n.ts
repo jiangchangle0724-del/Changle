@@ -468,7 +468,7 @@ const STRINGS = {
   tabCart: { zh: "购物车", en: "Cart" },
   tabMe: { zh: "我的", en: "Me" },
   tabsLabel: { zh: "主菜单", en: "Main" },
-  cartsN: { zh: "，{n} 个购物车里有东西", en: ", {n} with something in" },
+  cartHolds: { zh: "，里面有 {n} 样", en: ", {n} good(s) in it" },
   meHint: { zh: "订单和收藏存在这台手机上。", en: "Your orders and saved shops are kept on this phone." },
   meIn: { zh: "登录着：换了手机，登录就看得到订单。收藏存在这台手机上。", en: "Signed in: your orders follow you to another phone. Saved shops stay on this one." },
   meSignIn: { zh: "登录，换了手机也看得到订单", en: "Sign in to see your orders on any phone" },

@@ -334,7 +334,21 @@ export function allCarts(): { offerId: string; cart: Cart }[] {
     .filter(({ offerId, cart }) => OFFER_RE.test(offerId) && Object.values(cart).some((qty) => typeof qty === "number" && qty > 0));
 }
 export function saveCart(offerId: string, cart: Cart): void {
-  if (Object.keys(cart).length <= LINES_MAX) write(`tuan.cart.${offerId}`, JSON.stringify(cart));
+  if (Object.keys(cart).length > LINES_MAX) return;
+  write(`tuan.cart.${offerId}`, JSON.stringify(cart));
+  for (const hear of heedful) hear(offerId);
+}
+/** How many different goods are in this phone's carts, all together. */
+export const goodsInCarts = (): number => allCarts().reduce((sum, { cart }) => sum + Object.values(cart).filter((qty) => qty > 0).length, 0);
+/** Whoever shows a cart hears of each change to one on this phone, whose it is, or null: any of them (changed in another tab, or while this page was away). Returns how to stop. */
+const heedful = new Set<(offerId: string | null) => void>();
+const elsewhere = ({ key }: StorageEvent) => (key === null || key.startsWith("tuan.cart.")) && heedful.forEach((hear) => hear(null));
+const cameBack = ({ persisted }: PageTransitionEvent) => persisted && heedful.forEach((hear) => hear(null));
+export function hearCarts(hear: (offerId: string | null) => void): () => void {
+  addEventListener("storage", elsewhere);
+  addEventListener("pageshow", cameBack);
+  heedful.add(hear);
+  return () => void heedful.delete(hear);
 }
 
 /** The buyer may have gone back and added more while the order was on its way. */
