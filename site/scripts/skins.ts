@@ -20,7 +20,9 @@ export function skins(): Plugin {
     },
     transformIndexHtml: {
       order: "post",
-      handler(html, { bundle }) {
+      handler(html, { bundle, path }) {
+        // (the page of components, ui-preview.html, wears none)
+        if (path !== "/index.html") return html;
         const file = Object.values(bundle ?? {}).find((f) => f.type === "asset" && f.names.includes("xmas.css"))?.fileName;
         if (!ref || !file || !html.includes(`/${SKIN}`)) throw new Error("skins: index.html doesn't ask for the skin any more, or there is none");
         return html.replace(`/${SKIN}`, `/${file}`);
