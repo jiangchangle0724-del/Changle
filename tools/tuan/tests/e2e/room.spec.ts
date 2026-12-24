@@ -38,7 +38,8 @@ test("home and 商家 on a computer: the places in the header, the search beside
   };
   await across(".home-all ul.goods", "all goods");
   // down the page: the header stays, and the search is in it, clear of the places and the other language
-  await page.mouse.wheel(0, 700);
+  // (past the kinds, however tall what's over them is: other tests' goods stand in the first row too)
+  await page.locator(".home-all").evaluate((el) => el.scrollIntoView());
   const bar = page.locator(".page-home > .bar");
   await expect.poll(async () => Math.round((await box(bar)).y)).toBe(0);
   const [head, field] = [await box(bar), await box(page.locator(".finder .search"))];
