@@ -5,7 +5,7 @@ from scipy.ndimage import gaussian_filter
 from scipy.spatial import ConvexHull
 class Her:
     def __init__(s):
-        f=np.load(W/'fit.npz',allow_pickle=True); s.v=f['v'].astype(float); s.q=f['q']; s.t=tri(s.q); s.n=normals(s.v,s.t); s.nm=[str(x) for x in f['nm']]; s.A=f['A'].astype(float); s.T={k:np.array(x['p']) for k,x in json.load(open(HERE/'joints-her.json')).items()}; s.JH=dict(zip(s.nm,f['JH'])); s.JT=dict(zip(s.nm,f['JT']))
+        f=np.load(W/'fit.npz',allow_pickle=True); s.v=f['v'].astype(float); s.v0=f['v0'].astype(float); s.sunk=f['sunk']; s.q=f['q']; s.t=tri(s.q); s.n=normals(s.v,s.t); s.nm=[str(x) for x in f['nm']]; s.A=f['A'].astype(float); s.T={k:np.array(x['p']) for k,x in json.load(open(HERE/'joints-her.json')).items()}; s.JH=dict(zip(s.nm,f['JH'])); s.JT=dict(zip(s.nm,f['JT']))
         s.on=np.zeros(len(s.v),bool); s.on[np.unique(s.q)]=True
     def w(s,*k): return sum(s.A[:,s.nm.index(x)] for x in k)
     def fam(s,pre): return s.w(*[x for x in s.nm if x.startswith(pre)])

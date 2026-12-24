@@ -55,8 +55,13 @@ export function outfitFor(look: Look, song: string | null): string {
   return list[(h >>> 0) % list.length];
 }
 export const FIG_DIR = `${DANCER_DIR}/fig`;
-export const figFile = (outfit: string) => `${FIG_DIR}/${cutOf(outfit)}.fig.gz`;
-export const danceFile = (id: string) => `${DANCER_DIR}/dance/${id}.bin.gz`;
+/**
+ * Which making of her files this is, in their addresses: a browser keeps them four hours, and an old figure on a new page
+ * comes apart. tests/dancer.test.ts works it out from the files and says what to write here when they've changed.
+ */
+export const MADE = "9a44402a";
+export const figFile = (outfit: string) => `${FIG_DIR}/${cutOf(outfit)}.fig.gz?v=${MADE}`;
+export const danceFile = (id: string) => `${DANCER_DIR}/dance/${id}.bin.gz?v=${MADE}`;
 
 /** A whole song's look by its own tempo (as found): under 90 beats a minute a ballad, from 115 a fast one. */
 export const SWEET_BPM = 90;
@@ -181,12 +186,12 @@ export function idleAt(seconds: number): { id: string; bpm: number } {
   return IDLES[Math.floor(seconds / 60) % IDLES.length];
 }
 
-/** A dance file's header. */
-export type DanceHead = { id: string; fps: number; frames: number; beats: number; beat: number; bpm: number; energy: number; bones: string[] };
+/** A dance file's header (`mm`: how many millimetres one of its hips' numbers is; 1 when it doesn't say). */
+export type DanceHead = { id: string; fps: number; frames: number; beats: number; beat: number; bpm: number; energy: number; bones: string[]; mm?: number };
 
 /**
  * A dance file, unzipped, read: its header, then each frame's bone turns (four 16-bit numbers a bone)
- * and the hips' place over where they stand (millimetres). site/scripts/dj-dancer/mocap/pack.ts writes them.
+ * and the hips' place over where they stand (millimetres, or the header's `mm`). site/scripts/dj-dancer/mocap/pack.ts writes them.
  */
 export function readDance(buf: ArrayBuffer): { head: DanceHead; q: Int16Array; hips: Int16Array } {
   const v = new DataView(buf);

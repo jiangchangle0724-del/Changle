@@ -46,7 +46,7 @@ type Pose = { at: (name: string) => THREE.Vector3; turn: (name: string) => THREE
 export function motionFacts(n: number, fps: number, pose: (k: number) => Pose, rest: { ankle: number; toe: number }, walk: boolean): MotionFacts {
   const P: Record<string, THREE.Vector3[]> = {};
   const Q: Record<string, THREE.Quaternion[]> = {};
-  const names = ["Hips", "Spine2", "Head", "LeftFoot", "RightFoot", "LeftToeBase", "RightToeBase", "LeftHand", "RightHand", "LeftLeg", "RightLeg"];
+  const names = ["Hips", "Spine2", "Head", "LeftFoot", "RightFoot", "LeftToeBase", "RightToeBase", "LeftHand", "RightHand", "LeftLeg", "RightLeg", "LeftUpLeg", "RightUpLeg"];
   const turned = ["Hips", "Spine", "Spine1", "Spine2", "Neck", "Head", "LeftArm", "RightArm", "LeftForeArm", "RightForeArm", "LeftUpLeg", "RightUpLeg", "LeftLeg", "RightLeg", "LeftFoot", "RightFoot"];
   for (const s of names) P[s] = [];
   for (const s of turned) Q[s] = [];
@@ -57,6 +57,8 @@ export function motionFacts(n: number, fps: number, pose: (k: number) => Pose, r
     for (const s of names) P[s].push(p.at(s).clone());
     for (const s of turned) Q[s].push(p.turn(s).clone());
   }
+  // (where her weight is, seen from above: between her hip joints, however her pelvis tips)
+  const W = P.LeftUpLeg.map((l, k) => l.clone().add(P.RightUpLeg[k]).multiplyScalar(0.5));
   const dt = 1 / fps;
   const down = (s: "Left" | "Right", k: number) => P[`${s}Foot`][k].y - rest.ankle < 0.04 || P[`${s}ToeBase`][k].y - rest.toe < 0.03;
   // skating: a foot standing on the floor whose heel and toe both slide (a turn on the ball of the foot
@@ -80,7 +82,7 @@ export function motionFacts(n: number, fps: number, pose: (k: number) => Pose, r
       while (len < n && on[(k0 + len) % n]) len++;
       if (len >= least) {
         const o = s === "Left" ? "Right" : "Left";
-        const off = (f: string, k: number) => Math.hypot(P.Hips[k].x - P[f][k].x, P.Hips[k].z - P[f][k].z);
+        const off = (f: string, k: number) => Math.hypot(W[k].x - P[f][k].x, W[k].z - P[f][k].z);
         for (let j = 2; j < len - 3; j++) {
           const k = (k0 + j) % n;
           if (down(o, k) && off(`${s}Foot`, k) > off(`${o}Foot`, k) + 0.05) continue;
@@ -118,7 +120,7 @@ export function motionFacts(n: number, fps: number, pose: (k: number) => Pose, r
   let knee = 0;
   for (const s of ["Left", "Right"] as const) {
     for (let k = 0; k < n; k++) {
-      const thigh = P[`${s}Leg`][k].clone().sub(P.Hips[k]);
+      const thigh = P[`${s}Leg`][k].clone().sub(P[`${s}UpLeg`][k]);
       const shin = P[`${s}Foot`][k].clone().sub(P[`${s}Leg`][k]);
       const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(Q.Hips[k]);
       const axis = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize();
@@ -152,8 +154,8 @@ export function motionFacts(n: number, fps: number, pose: (k: number) => Pose, r
     const r = down("Right", i);
     const up = (s: "Left" | "Right") => P[`${s}Foot`][i].y - rest.ankle > 0.12;
     let off = false;
-    if (l && !r && up("Right")) off = Math.hypot(P.Hips[i].x - P.LeftFoot[i].x, P.Hips[i].z - P.LeftFoot[i].z) > 0.32;
-    if (r && !l && up("Left")) off = Math.hypot(P.Hips[i].x - P.RightFoot[i].x, P.Hips[i].z - P.RightFoot[i].z) > 0.32;
+    if (l && !r && up("Right")) off = Math.hypot(W[i].x - P.LeftFoot[i].x, W[i].z - P.LeftFoot[i].z) > 0.32;
+    if (r && !l && up("Left")) off = Math.hypot(W[i].x - P.RightFoot[i].x, W[i].z - P.RightFoot[i].z) > 0.32;
     run = off ? run + 1 : 0;
     tilt = Math.max(tilt, Math.min(run, n) * dt);
   }
