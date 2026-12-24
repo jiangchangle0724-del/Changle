@@ -5,13 +5,14 @@ import type { Lang } from "../../i18n";
 import { useStore } from "../../store";
 import { saveLastRoom, type RoomInfo } from "../config";
 import { goToTable, loadRoom } from "../door";
+import { allOut, goesOn } from "../goesOn";
 import { useLastTable } from "../lastTable";
 import { Guest } from "./Guest";
 import "../sit.css";
 
 /** Who is at a table, from its door: a few of them side by side. */
 export function Seated({ info }: { info: RoomInfo }) {
-  const here = (info.table ?? []).filter((s) => s.on).slice(0, 4);
+  const here = (info.table ?? []).filter((s) => s.on || allOut(info)).slice(0, 4);
   return (
     <span className="seated" aria-hidden="true">
       {here.map((s, i) => (
@@ -24,6 +25,7 @@ export function Seated({ info }: { info: RoomInfo }) {
 export function seatedLine(info: RoomInfo, lang: Lang) {
   const game = info.game && isGameId(info.game) ? GAME_BY_ID[info.game].name[lang] : "";
   const n = info.online;
+  if (game && allOut(info)) return lang === "zh" ? `大家在玩${game}` : `They're playing ${game}`;
   if (lang === "zh") return n ? (game ? `${n} 个人在玩${game}` : `${n} 个人还在`) : "你的座位还留着";
   return n ? (game ? `${n} playing ${game}` : n === 1 ? "1 person is still there" : `${n} people are still there`) : "Your seat is still yours";
 }
@@ -34,7 +36,7 @@ export default function BackToTable() {
   const zh = lang === "zh";
   const last = useLastTable(true, true);
   const [no, setNo] = useState(false);
-  const there = !no && !!last && last.info.online + (last.info.screens ?? 0) > 0;
+  const there = !no && !!last && goesOn(last.info);
   useEffect(() => {
     if (there) loadRoom().catch(() => {});
   }, [there]);

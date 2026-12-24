@@ -9092,9 +9092,17 @@ test("到此一游: only the host opens the room, the table and the big screen l
   e.flush();
   ok((e.view("p2").game as { code: string | null }).code === "4072", "every phone gets the number");
   ok(e.view("tv-trip").game?.id === "trip" && (e.view("tv-trip").game as { code: string | null }).code === "4072", "so does the big screen");
+  // (they all follow it to its own page: nobody's line to the table is open, and it says how long that has been)
+  for (const p of ["p1", "p2"]) e.setOnline(p, false);
+  e.setScreens(0);
+  e.flush();
+  clock += 60_000;
+  ok(e.info().online === 0 && e.info().screens === 0 && e.info().seated === 2 && e.info().out === 60_000, "everybody out in the game: the table still says so to a phone that slipped back to the hall");
+  e.hello("p1", "Amy", false);
   e.act("p1", { a: "end" });
   e.flush();
   ok(e.view("p2").game === null, "the host ends it: back to the lobby");
+  ok(e.info().out === undefined, "and nobody is out any more");
 });
 
 test("dj: changle.ca/dj opens the booth, the speaker starts the music, the night moves on by its clock", () => {
