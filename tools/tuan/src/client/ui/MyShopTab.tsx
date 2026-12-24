@@ -43,7 +43,7 @@ export function MyShopTab() {
 }
 
 /** A row of a part: where it goes, or what it opens. */
-function Row({ icon, children, href, onClick }: { icon: VNode; children: ComponentChildren; href?: string; onClick?: () => void }) {
+function Row({ icon, children, href, onClick, busy }: { icon: VNode; children: ComponentChildren; href?: string; onClick?: () => void; busy?: boolean }) {
   const inside = (
     <>
       {icon}
@@ -56,7 +56,7 @@ function Row({ icon, children, href, onClick }: { icon: VNode; children: Compone
       {inside}
     </a>
   ) : (
-    <button type="button" class="wb-row" onClick={onClick}>
+    <button type="button" class="wb-row" aria-busy={busy ? "true" : undefined} onClick={onClick}>
       {inside}
     </button>
   );
@@ -180,7 +180,7 @@ function ShopAt({ desk, asked }: { desk: DeskAt; asked: SheetName | null }) {
           )}
           {/* 休息几天 (T112) */}
           {may("page") && shop.status === "live" && (
-            <Row icon={<IconMoon size={20} />} onClick={() => rest.show()}>
+            <Row icon={<IconMoon size={20} />} busy={rest.coming} onClick={() => rest.show()}>
               <span>{shop.away ? awayWords(shop.away, now) : t("awayTitle")}</span>
             </Row>
           )}

@@ -200,8 +200,8 @@ export function usePush(where: PushWhere, say: (text: string) => void) {
     });
     return () => void (gone = true);
   }, [key]);
-  const { guide, teach } = useGuide(where.kind === "merchant" ? "shop" : "push", say);
   const can = pushCan();
+  const { guide, teach, coming } = useGuide(where.kind === "merchant" ? "shop" : "push", say, can === "install");
   async function press() {
     if (can === "install") return teach();
     setBusy(true);
@@ -228,16 +228,16 @@ export function usePush(where: PushWhere, say: (text: string) => void) {
     }
     setBusy(false);
   }
-  return { can, on, busy, unknown, press, guide };
+  return { can, on, busy, coming, unknown, press, guide };
 }
 
 /** It, as a chip (pressed: on). */
 export const PushToggle = ({ where, label, say }: { where: PushWhere; label: string; say: (text: string) => void }) => <PushChip push={usePush(where, say)} label={label} />;
-export function PushChip({ push: { can, on, busy, unknown, press, guide }, label }: { push: ReturnType<typeof usePush>; label: string }) {
+export function PushChip({ push: { can, on, busy, coming, unknown, press, guide }, label }: { push: ReturnType<typeof usePush>; label: string }) {
   if (can === "no") return null;
   return (
     <>
-      <button type="button" class="tab ding" aria-pressed={on} disabled={busy} onClick={() => void press()}>
+      <button type="button" class="tab ding" aria-pressed={on} aria-busy={coming ? "true" : undefined} disabled={busy} onClick={() => void press()}>
         <IconBell />
         {label}
         {unknown && t("promoRetry")}
