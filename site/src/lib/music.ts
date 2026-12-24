@@ -4,7 +4,7 @@
  * Everything is scheduled on the audio clock, and grooves can start on a shared wall-clock moment
  * so every phone at an online table lands on the same beat.
  */
-import { seasonOf } from "../shared/season";
+import { skinOf } from "../shared/season";
 import { bus, clap, clave, crash, ctxTimeAt, hat, kick, midiHz, note, onAudioReset, shaker, snare, tom, burst, type Bus, type Inst } from "./audio/engine";
 
 type Hits = number[]; // 16 velocities (0 = silent)
@@ -430,7 +430,7 @@ function resume() {
     .then((st) => st.ready().then(() => st))
     .then(async (st) => {
       // Christmas has a programme of its own (carols.ts), unless this phone was asked to save data
-      const carols = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData ? null : seasonOf(st.serverNow()) === "xmas" ? await import("./carols").catch(() => null) : null;
+      const carols = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData ? null : skinOf(st.serverNow()) === "xmas" ? await import("./carols").catch(() => null) : null;
       if (!wants.size || holds || background) return;
       const b = carols && bus();
       background = b

@@ -44,10 +44,10 @@ assert.deepEqual([new Date(2026, 11, 20, 9), new Date(2026, 11, 22, 23, 59), new
 assert.deepEqual([start, new Date(2027, 1, 4, 23, 59), new Date(2027, 1, 5, 0, 1), eve, midnight, before(end)].map((d) => daysTo("cny", d)), [17, 2, 1, 1, 0, -14]);
 console.log("ok   home invitation Jan 20 through Feb 20, 2027 inclusive");
 
-// what the host of the home page's table has on (and in the week of the Santa hat it snows: home/Hero.tsx)
+// what the host of the home page's table has on (and while it is the Santa hat it snows: home/Hero.tsx)
 const wears = (y: number, m: number, d: number) => hostHat(new Date(y, m - 1, d, 12));
-assert.deepEqual([wears(2026, 12, 19), wears(2026, 12, 20), wears(2026, 12, 26)], [null, "santa", "santa"]);
-assert.deepEqual([wears(2026, 12, 27), wears(2026, 12, 31), wears(2027, 1, 1), wears(2027, 1, 2)], ["party", "party", "party", null]);
+assert.deepEqual([wears(2026, 12, 16), wears(2026, 12, 17), wears(2026, 12, 29)], [null, "santa", "santa"]);
+assert.deepEqual([wears(2026, 12, 30), wears(2026, 12, 31), wears(2027, 1, 1), wears(2027, 1, 2)], ["party", "party", "party", null]);
 assert.deepEqual([wears(2027, 1, 24), wears(2027, 1, 25), wears(2027, 2, 6), wears(2027, 3, 7), wears(2027, 3, 8)], [null, "ram", "ram", "ram", null]);
 assert.deepEqual([wears(2027, 7, 1), wears(2028, 2, 6)], [null, null]);
 console.log("ok   the host's hat: Christmas, New Year, the Year of the Goat, and none in between");
