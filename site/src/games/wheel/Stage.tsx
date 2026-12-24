@@ -47,6 +47,8 @@ const faceSize = () => (((navigator as Navigator & { deviceMemory?: number }).de
 const asked = () => (import.meta.env.DEV ? (window as unknown as { __wheelGl?: boolean | "timed" }).__wheelGl : undefined);
 /** once it failed on this phone it isn't tried again until the page is opened anew */
 let failed = false;
+/** Whether the wheel is drawn in 3D on this phone (a picture of it is too: poster.ts). */
+export const inDepth = () => !failed && !!(asked() ?? wants3d());
 
 const sharp = () => Math.max(1, Math.min(2, window.devicePixelRatio || 1));
 
@@ -331,8 +333,7 @@ export function WheelStage({ wheel, slices, sizes, side = "", front, hand, cover
       if (!gone) fail();
     };
     glCv.addEventListener("webglcontextlost", lost);
-    const want = !failed && (asked() ?? wants3d());
-    if (want)
+    if (inDepth())
       void (async () => {
         try {
           const { createWorld } = await import("./world");

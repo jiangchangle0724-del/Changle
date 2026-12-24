@@ -56,15 +56,6 @@
   flex: none;
   transition: opacity var(--dur-enter) var(--ease-out);
 }
-.wheel-pick-told {
-  display: grid;
-  place-items: center;
-  min-height: var(--tap);
-  margin: 0;
-  color: var(--color-text-2);
-  font-size: var(--text-sm);
-  font-weight: 700;
-}
 
 /* ---------- the wheel has all the room between the people and the buttons ---------- */
 .game-screen > .game-body:has(> .wheel-svg.wheel-stage)::before,

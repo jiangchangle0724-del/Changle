@@ -43,8 +43,8 @@ export function Home({
   tab: HomeTab;
   /** the game whose card is open (its address is /g/<slug>) */
   game?: GameId;
-  /** arrived at one wish's address (/wish/<id>) */
-  wish?: number;
+  /** arrived at one wish's address (/wish/<id>), or to write one (/wish/new) */
+  wish?: number | "new";
   /** arrived at changle.ca/settings */
   openSettings?: boolean;
   onTab: (t: HomeTab) => void;

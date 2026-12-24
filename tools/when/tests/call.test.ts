@@ -288,7 +288,7 @@ test("the calendar has a call's own hours, or an hour from when it starts", () =
 });
 
 test("and the way to the world clock at that moment", () => {
-  assert.equal(clockLink(["vancouver", "china"], instant(SAT, 19)), "/tools/clock?t=20261227T0200Z&c=vancouver,china");
+  assert.equal(clockLink(["vancouver", "china"], instant(SAT, 19)), "/tools/clock?t=20261227T0200Z&c=vancouver,china&s=1");
 });
 
 test("the room keeps a call's places and hours, and takes nothing outside them", () => {

@@ -382,7 +382,7 @@
 }
 /* an iPhone with Safari's bars: lower stages, and the section's name goes, so the winner keeps the floor */
 @media (max-height: 779px) {
-  .fz-end > .next-up > h3 {
+  .fz-end > .next-up > .next-up-head {
     display: none;
   }
   .fz-end .next-up-dish .ui-tile-stage {
@@ -679,6 +679,94 @@
 }
 .fz-sound .link-btn {
   gap: 6px;
+}
+.fz-sound-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 var(--space-4);
+}
+/* what's playing */
+.fz-playing {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.fz-playing > svg {
+  color: var(--gel);
+}
+
+/* choosing the music (Music.tsx): the kinds three by two, the songs of one under them; a song's three bars move while it's being heard */
+.fz-kinds {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-2);
+}
+.fz-kinds .chip {
+  justify-content: center;
+  min-height: var(--tap-crowded);
+}
+.fz-songs {
+  padding: var(--space-3);
+  border-radius: var(--r-panel);
+  background: var(--color-bg);
+}
+.fz-songs .chip {
+  gap: var(--space-2);
+}
+.fz-bars {
+  display: inline-flex;
+  align-items: end;
+  gap: 2px;
+  width: 13px;
+  height: 14px;
+}
+.fz-bars > i {
+  flex: 1;
+  height: 100%;
+  border-radius: 1px;
+  background: currentColor;
+  opacity: 0.55;
+  transform: scaleY(0.36);
+  transform-origin: bottom;
+}
+.fz-bars > i:nth-child(2) {
+  transform: scaleY(0.8);
+}
+.fz-bars > i:nth-child(3) {
+  transform: scaleY(0.55);
+}
+.is-heard .fz-bars > i {
+  opacity: 1;
+}
+/* (on its way) */
+.is-coming .fz-bars > i {
+  opacity: 0.3;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .is-heard .fz-bars > i {
+    animation: fz-bar 460ms ease-in-out infinite alternate;
+  }
+  .is-heard .fz-bars > i:nth-child(2) {
+    animation-duration: 340ms;
+    animation-delay: -200ms;
+  }
+  .is-heard .fz-bars > i:nth-child(3) {
+    animation-duration: 560ms;
+    animation-delay: -120ms;
+  }
+}
+@keyframes fz-bar {
+  from {
+    transform: scaleY(0.25);
+  }
+  to {
+    transform: scaleY(1);
+  }
 }
 .fz-sound .link-btn.is-loud {
   color: var(--gel);

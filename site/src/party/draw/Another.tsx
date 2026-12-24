@@ -18,7 +18,7 @@ export function Another({ zh, onAll }: { zh: boolean; onAll: () => void }) {
       </button>
       <Sheet open={open} onClose={() => setOpen(false)} lang={zh ? "zh" : "en"} title={zh ? "换个游戏" : "Another game"}>
         <div className="st-next">
-          <NextUp after="draw" onStart={run.next} onAll={onAll} />
+          <NextUp after="draw" onStart={run.next} onAll={onAll} titled={false} />
         </div>
       </Sheet>
     </>

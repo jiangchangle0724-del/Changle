@@ -2,12 +2,13 @@
 // must ask the libraries exactly what the run's steps ask. In the Workers runtime (local KV and D1),
 // the libraries answering with their saved pages. No network.
 import { env } from "cloudflare:workers";
-import vpl from "./fixtures/bibliocommons/vpl-2026-10-31-p1.json?raw";
-import rpl from "./fixtures/bibliocommons/rpl-2026-11-01-p1.json?raw";
+import vpl from "./fixtures/bibliocommons/vpl-2026-10-31.xml?raw";
+import rpl from "./fixtures/bibliocommons/rpl-2026-11-01.xml?raw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { feedParts } from "../src/parsers/bibliocommons";
 import { fetchPages, handOver, HANDOFF_MAX_BYTES, HANDOFF_SOURCES, handoffDates, handoffKey, takeHandoff, whatCameOf, type Get, type Page } from "../src/handoff";
 import { fetchStep } from "../src/run";
-import { addDays, vanParts } from "../src/time";
+import { addDays, vanIso, vanParts } from "../src/time";
 import worker from "../src/worker";
 
 /** A stand-in for the Worker's secret, in these tests only. */
@@ -19,17 +20,23 @@ const call = (req: Request, e: Env = keyed) => worker.fetch(req as Request<unkno
 const post = (query: string, body: BodyInit, headers: Record<string, string> = { authorization: `Bearer ${KEY}` }, e: Env = keyed) =>
   call(new Request(`${ENDPOINT}?${query}`, { method: "POST", headers, body }), e);
 
-/**
- * The libraries as they answered: the first page, then one with no events; anything else 404.
- * `endless`: every page is the first, so the listing never runs out (paging stops at the cap).
- */
-function library(url: string, endless = false): Response {
-  const page = url.includes("/libraries/vpl/") ? vpl : url.includes("/libraries/yourlibrary/") ? rpl : null;
-  if (!page) return new Response("not found", { status: 404 });
-  if (endless || url.endsWith("page=1")) return new Response(page, { headers: { "content-type": "application/json" } });
-  const empty = JSON.parse(page);
-  empty.events.results = [];
-  return Response.json(empty);
+/** The libraries' feeds, as they answered; anything else 404. */
+function library(url: string): Response {
+  const feed = url === "https://vpl.bibliocommons.com/events/rss/all" ? vpl : url === "https://yourlibrary.bibliocommons.com/events/rss/all" ? rpl : null;
+  return feed ? new Response(feed, { headers: { "content-type": "application/rss+xml;charset=UTF-8" } }) : new Response("not found", { status: 404 });
+}
+
+/** Vancouver's feed with `n` events, an hour apart from noon on `date`, each of them its first storytime again. */
+function longFeed(date: string, n: number): string {
+  const [head, first] = vpl.split("<item>");
+  const at = (h: number) => vanIso(Date.parse(`${date}T12:00:00-07:00`) + h * 3_600_000).slice(0, 16);
+  const items = Array.from({ length: n }, (_, i) =>
+    first
+      .replace(/events\/[0-9a-f]{24}/g, `events/${i.toString(16).padStart(24, "0")}`)
+      .replace(/(<bc:start_date_local>)[^<]+/, `$1${at(i)}`)
+      .replace(/(<bc:end_date_local>)[^<]+/, `$1${at(i + 1)}`),
+  );
+  return [head, ...items].join("<item>");
 }
 
 /** What a request asks: its URL, method, headers and redirects. */
@@ -112,13 +119,10 @@ describe("POST /go/api/handoff", () => {
   it("400 for a body that isn't a library's events page, or a source, date or part that doesn't fit", async () => {
     const d = today();
     const bad: [query: string, body: string, error: string][] = [
-      [`source=vpl&date=${d}&part=0`, "<html>Access denied</html>", "body: not JSON"],
-      [`source=vpl&date=${d}&part=0`, "", "body: not JSON"],
-      [`source=vpl&date=${d}&part=0`, JSON.stringify({ hello: "world" }), "body: not a BiblioCommons events page"],
-      [`source=vpl&date=${d}&part=0`, JSON.stringify([vpl]), "body: not a BiblioCommons events page"],
-      [`source=vpl&date=${d}&part=0`, JSON.stringify({ events: { results: ["1"] }, entities: {} }), "body: not a BiblioCommons events page"],
-      [`source=vpl&date=${d}&part=0`, JSON.stringify({ events: { results: [1] }, entities: { events: {} } }), "body: not a BiblioCommons events page"],
-      [`source=vpl&date=${d}&part=0`, JSON.stringify({ events: { pagination: { page: "1" } }, entities: {} }), "body: not a BiblioCommons events page"],
+      [`source=vpl&date=${d}&part=0`, "<html>Access denied</html>", "body: not a library's events feed"],
+      [`source=vpl&date=${d}&part=0`, "", "body: not a library's events feed"],
+      [`source=vpl&date=${d}&part=0`, JSON.stringify([vpl]), "body: not a library's events feed"],
+      [`source=vpl&date=${d}&part=0`, '<?xml version="1.0"?><rss version="2.0"><channel><title>News</title></channel></rss>', "body: not a library's events feed"],
       [`source=luma-vancouver&date=${d}&part=0`, vpl, "source: one of vpl, rpl"],
       [`source=constructor&date=${d}&part=0`, vpl, "source: one of vpl, rpl"],
       [`date=${d}&part=0`, vpl, "source: one of vpl, rpl"],
@@ -183,117 +187,101 @@ describe("POST /go/api/handoff", () => {
 });
 
 describe("the GitHub job (scripts/libraries.ts)", () => {
-  /** What the run's steps ask the libraries for a day's run, with nothing handed over. */
-  async function runAsks(runId: string, endless: boolean, sources = HANDOFF_SOURCES) {
-    const asks: ReturnType<typeof asked>[] = [];
+  const now = async () => {};
+
+  it("asks each library once, exactly what the run's step asks, and counts what the run counts", async () => {
+    const runId = "2026-10-31";
+    const run: ReturnType<typeof asked>[] = [];
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input instanceof Request ? input.url : input);
-      asks.push(asked(url, init));
-      return library(url, endless);
+      run.push(asked(url, init));
+      return library(url);
     });
-    for (const src of sources) {
-      for (let part: number | null = 0; part !== null; ) part = (await fetchStep(env, { runId, source: src.id, part })).next;
-    }
+    for (const src of HANDOFF_SOURCES) expect((await fetchStep(env, { runId, source: src.id, part: 0 })).next).toBeNull();
     vi.restoreAllMocks();
-    const logged = (await env.DB.prepare("SELECT found, in_window FROM fetch_log WHERE run_id = ?1 AND source IN ('vpl', 'rpl') ORDER BY id").bind(runId).all()).results;
-    return { asks, logged };
-  }
-  /** What the job asks them for the same day's run, and what it counts. */
-  async function jobAsks(runId: string, endless: boolean, sources = HANDOFF_SOURCES) {
-    const asks: ReturnType<typeof asked>[] = [];
-    const get: Get = async (url, init) => {
-      asks.push(asked(url, init));
-      return library(url, endless);
-    };
+    const job: ReturnType<typeof asked>[] = [];
     const pages: Page[] = [];
-    for (const src of sources) {
-      const read = await fetchPages(src, runId, get, async () => {});
+    for (const src of HANDOFF_SOURCES) {
+      const read = await fetchPages(src, [runId], async (url, init) => (job.push(asked(url, init)), library(url)), now);
       expect(read.error).toBeNull();
-      pages.push(...read.pages);
+      pages.push(...read.days[0].pages);
     }
-    return { asks, counted: pages.map((p) => ({ found: p.found, in_window: p.inWindow })) };
-  }
-
-  it("asks the libraries exactly what the run's steps ask, page for page", async () => {
-    const run = await runAsks("2026-10-31", false);
-    const job = await jobAsks("2026-10-31", false);
-    // each library's first page, and the one after it (no events: the end)
-    expect(job.asks.map((r) => r.url)).toEqual([
-      "https://gateway.bibliocommons.com/v2/libraries/vpl/events/search?limit=25&page=1",
-      "https://gateway.bibliocommons.com/v2/libraries/vpl/events/search?limit=25&page=2",
-      "https://gateway.bibliocommons.com/v2/libraries/yourlibrary/events/search?limit=25&page=1",
-      "https://gateway.bibliocommons.com/v2/libraries/yourlibrary/events/search?limit=25&page=2",
-    ]);
-    expect(job.asks).toEqual(run.asks);
-    expect(job.asks[0]).toEqual({
-      url: "https://gateway.bibliocommons.com/v2/libraries/vpl/events/search?limit=25&page=1",
+    expect(job).toEqual(run);
+    expect(job.map((r) => r.url)).toEqual(["https://vpl.bibliocommons.com/events/rss/all", "https://yourlibrary.bibliocommons.com/events/rss/all"]);
+    expect(job[0]).toEqual({
+      url: "https://vpl.bibliocommons.com/events/rss/all",
       method: "GET",
       headers: { "user-agent": "changle.ca events (+https://changle.ca/go)", accept: "application/json, text/calendar, text/html;q=0.8, */*;q=0.5" },
       redirect: "follow",
     });
-    // and it counts what the run's log counts for the same pages
-    expect(job.counted).toEqual(run.logged);
+    const logged = (await env.DB.prepare("SELECT found, in_window FROM fetch_log WHERE run_id = ?1 AND source IN ('vpl', 'rpl') ORDER BY id").bind(runId).all()).results;
+    expect(pages.map((p) => ({ found: p.found, in_window: p.inWindow }))).toEqual(logged);
   });
 
-  it("stops where the run stops when a listing never runs out: at the source's last part", { timeout: 30_000 }, async () => {
-    const vancouver = HANDOFF_SOURCES.filter((s) => s.id === "vpl");
-    const run = await runAsks("2026-11-01", true, vancouver);
-    const job = await jobAsks("2026-11-01", true, vancouver);
-    expect(job.asks).toHaveLength(24);
-    expect(job.asks.at(-1)?.url).toBe("https://gateway.bibliocommons.com/v2/libraries/vpl/events/search?limit=25&page=24");
-    expect(job.asks).toEqual(run.asks);
-    expect(job.counted).toEqual(run.logged);
+  it("a long feed: in parts of 50, as far as the two weeks go; read once for today's run and tomorrow's; the run reads them all", async () => {
+    const [d, next] = [today(), addDays(today(), 1)];
+    // 400 hours from noon today: 324 of them start in today's 14 days (to midnight on the 14th), 24 more in tomorrow's
+    let asks = 0;
+    const { days, error } = await fetchPages(HANDOFF_SOURCES[0], [d, next], async () => (asks++, new Response(longFeed(d, 400))), now);
+    expect([asks, error]).toEqual([1, null]);
+    expect(days.map((x) => [x.date, ...x.pages.map((p) => p.found)])).toEqual([
+      [d, 50, 50, 50, 50, 50, 50, 24],
+      [next, 50, 50, 50, 50, 50, 50, 48],
+    ]);
+    expect(days[0].pages.map((p) => p.inWindow)).toEqual([50, 50, 50, 50, 50, 50, 24]);
+    const toWorker: Get = (url, init) => call(new Request(url, init));
+    for (const p of days[0].pages) expect(await handOver(toWorker, ENDPOINT, KEY, "vpl", d, p)).toEqual({ read: false });
+    let found = 0;
+    let steps = 0;
+    for (let part: number | null = 0; part !== null; steps++) {
+      const r: Awaited<ReturnType<typeof fetchStep>> = await fetchStep(env, { runId: d, source: "vpl", part });
+      expect(r.log).toMatchObject({ via: "handoff", error: null });
+      found += r.log.found;
+      part = r.next;
+    }
+    expect([steps, found]).toEqual([7, 324]);
   });
 
-  it("hands each page to the Worker, which keeps it for the run; a refusal fails loudly", async () => {
+  it("hands each part to the Worker, which keeps it for the run; a refusal fails loudly", async () => {
     const d = today();
     const toWorker: Get = (url, init) => call(new Request(url, init));
-    for (const src of HANDOFF_SOURCES) {
-      const { pages } = await fetchPages(src, d, async (url) => library(url), async () => {});
-      for (const p of pages) expect(await handOver(toWorker, ENDPOINT, KEY, src.id, d, p)).toEqual({ read: false });
+    // (the saved feeds are of November: all of it, as a run in October would have it)
+    for (const [source, feed] of [["vpl", vpl], ["rpl", rpl]] as const) {
+      const [raw] = feedParts(feed, Date.parse("2026-12-01T00:00:00Z"));
+      expect(await handOver(toWorker, ENDPOINT, KEY, source, d, { part: 0, raw, found: 0, inWindow: 0 })).toEqual({ read: false });
+      expect((await takeHandoff(env.CACHE, d, source, 0))?.raw).toBe(raw);
     }
-    expect((await takeHandoff(env.CACHE, d, "vpl", 0))?.raw).toBe(vpl);
-    expect((await takeHandoff(env.CACHE, d, "rpl", 0))?.raw).toBe(rpl);
     const page = { part: 0, raw: vpl, found: 40, inWindow: 40 };
     await expect(handOver(toWorker, ENDPOINT, "not-the-key", "vpl", d, page)).rejects.toThrow('vpl part 0: the Worker said 401 {"error":"wrong key"}');
   });
 
-  it("a library that refuses the job too: asked once, it fails, naming the page and the answer", async () => {
+  it("a library that refuses the job too: asked once, it fails, naming the library and the answer", async () => {
     let asks = 0;
     const refuses: Get = async () => (asks++, new Response("Forbidden", { status: 403 }));
-    expect(await fetchPages(HANDOFF_SOURCES[0], "2026-10-31", refuses, async () => {})).toEqual({ pages: [], error: "vpl part 0: HTTP 403 from gateway.bibliocommons.com" });
+    expect(await fetchPages(HANDOFF_SOURCES[0], ["2026-10-31"], refuses, now)).toEqual({ days: [], error: "vpl: HTTP 403 from vpl.bibliocommons.com" });
     expect(asks).toBe(1);
+    expect(await fetchPages(HANDOFF_SOURCES[0], ["2026-10-31"], async () => new Response("<html>Checking your browser</html>"), now)).toEqual({ days: [], error: "vpl: not a library's events feed" });
   });
 
-  it("asks again, 5 and 10 seconds later, for a page that fails for now (500, 429, no answer)", async () => {
+  it("asks again, 5 and 10 seconds later, for a feed that fails for now (500, 429, no answer)", async () => {
     const waits: number[] = [];
     const pause = async (ms: number) => void waits.push(ms);
-    // a 500, then the page
-    const flaky: string[] = [];
-    const once: Get = async (url) => (flaky.push(url), flaky.length === 1 ? new Response("oops", { status: 500 }) : library(url));
-    const read = await fetchPages(HANDOFF_SOURCES[0], "2026-10-31", once, pause);
+    // a 500, then the feed
+    let asks = 0;
+    const read = await fetchPages(HANDOFF_SOURCES[0], ["2026-10-31"], async (url) => (++asks === 1 ? new Response("oops", { status: 500 }) : library(url)), pause);
     expect(read.error).toBeNull();
-    expect(read.pages.map((p) => p.part)).toEqual([0, 1]);
-    expect(flaky.slice(0, 2)).toEqual([flaky[0], flaky[0]]);
-    expect(waits).toEqual([1000, 5000, 1000]);
-    // busy, no answer, busy: three tries, then it gives up on that page
+    expect(read.days[0].pages.map((p) => p.found)).toEqual([40]);
+    expect([asks, waits]).toEqual([2, [5000]]);
+    // busy, no answer, busy: three tries, then it gives up
     let n = 0;
     const down: Get = async () => {
       n++;
       if (n === 2) throw new Error("socket hang up");
       return new Response("slow down", { status: 429 });
     };
-    expect(await fetchPages(HANDOFF_SOURCES[0], "2026-10-31", down, async () => {})).toEqual({ pages: [], error: "vpl part 0: HTTP 429 from gateway.bibliocommons.com (3 tries)" });
-    expect(n).toBe(3);
-  });
-
-  it("a library that fails part-way: the pages before it are kept to hand over, and the failure is named", async () => {
-    let n = 0;
-    const get: Get = async (url) => (++n === 1 ? library(url, true) : new Response("oops", { status: 503 }));
-    const { pages, error } = await fetchPages(HANDOFF_SOURCES[0], "2026-10-31", get, async () => {});
-    expect(pages.map((p) => p.part)).toEqual([0]);
-    expect(pages[0].raw).toBe(vpl);
-    expect(error).toBe("vpl part 1: HTTP 503 from gateway.bibliocommons.com (3 tries)");
+    waits.length = 0;
+    expect(await fetchPages(HANDOFF_SOURCES[0], ["2026-10-31"], down, pause)).toEqual({ days: [], error: "vpl: HTTP 429 from vpl.bibliocommons.com (3 tries)" });
+    expect([n, waits]).toEqual([3, [5000, 10_000]]);
   });
 
   it("says in its log what the Worker did with a library's pages", () => {
