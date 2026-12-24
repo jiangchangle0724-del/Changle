@@ -17,7 +17,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { cutOff, doorOf, mayPass, Pace, sealed, SeatKeys, smallBody, tooFast } from '../../../../site/worker/guard';
 import { fileOf } from '../../../../site/worker/files';
-import { CODE_ALPHABET, CODE_RE, HOST_KEY_RE, SEAT_ID_RE, type ClientMsg, type FatalKey, type ServerMsg } from '../net/protocol';
+import { CODE_ALPHABET, CODE_RE, HOST_KEY_RE, LINE_ASK, LINE_OK, SEAT_ID_RE, type ClientMsg, type FatalKey, type ServerMsg } from '../net/protocol';
 import { browserOf, keepReport, makeLimiter, readReport, reportSummary, topFrame, type ReportIn, type ReportStore } from './reports';
 import { boardOf, keepRun, type BoardStore } from './board';
 import { addRun, makeChase, readChase } from './chase';
@@ -43,6 +43,8 @@ export class HangOnRoom extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.keys = new SeatKeys(ctx.storage);
+    // 页面每几秒问一声这条还通不通：Cloudflare 自己替房间回，房间照睡
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(LINE_ASK, LINE_OK));
     ctx.blockConcurrencyWhile(async () => {
       const d = await ctx.storage.get<RoomData>('r');
       if (d) this.room = new Room(d, () => Date.now());

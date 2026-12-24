@@ -142,7 +142,8 @@ await run('每日一关', async () => {
   await everySize(a, '自己是第一名的大厅', '#home');
   await a.locator('#chaseLeave').click();
   await a.waitForFunction((id) => hangOn.level.id !== id, level, { timeout: 8000 });
-  check('「别的关」：回到平常的大厅，换回自己的帽子，那一条说你是第一名', (await wears(a, 'beanie')) && /你是今天的第一名/.test(await text(a, '#todayStrip .tx')), `${await hat(a)} ${await text(a, '#todayStrip .tx')}`);
+  const mine = await a.waitForFunction(() => !document.getElementById('todayStrip').hidden && /你是今天的第一名/.test(document.querySelector('#todayStrip .tx').textContent), null, { timeout: 8000 }).then(() => true, () => false);
+  check('「别的关」：回到平常的大厅，换回自己的帽子，那一条说你是第一名', (await wears(a, 'beanie')) && mine, `${await hat(a)} ${await text(a, '#todayStrip .tx')}`);
   await a.close();
 
   // ---------------------------------------------------------------- 第二个人来追
