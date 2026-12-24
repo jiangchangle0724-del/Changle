@@ -19,7 +19,7 @@ const FILES: { [K in GameId]: () => Promise<NetScreen<K>> } = {
   truth: () => import("./NetTruth").then((m) => m.NetTruth),
   rogue: () => import("./NetRogue").then((m) => m.NetRogue),
   undercover: () => import("./NetUndercover").then((m) => m.NetUndercover),
-  orderup: () => import("./NetOrderUp").then((m) => m.NetOrderUp),
+  passphrase: () => import("./NetPassphrase").then((m) => m.NetPassphrase),
   spill: () => import("./NetSpill").then((m) => m.NetSpill),
   crack: () => import("./NetCrack").then((m) => m.NetCrack),
   draw: () => import("./NetDraw").then((m) => m.NetDraw),

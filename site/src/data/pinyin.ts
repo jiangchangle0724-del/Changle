@@ -9,7 +9,8 @@ const TABLE = "a阿啊嗄ai爱艾埃哀暧an安暗岸按俺案ao傲拗奥ba把�
 
 let map: Map<string, string[]> | null = null;
 const syllables = new Set<string>();
-function waysOf(c: string): readonly string[] {
+/** the syllables a character is read as (none: it is not one of these) */
+export function waysOf(c: string): readonly string[] {
   if (!map) {
     map = new Map();
     for (const [, syllable, chars] of TABLE.matchAll(/([a-z]+)([^a-z]+)/g)) {
