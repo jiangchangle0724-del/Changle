@@ -3096,6 +3096,30 @@ test("buddy: penalized player calls the 2-holder", () => {
   ok(t.pens().filter((p) => p.who[0] === "p2").length === 1, "buddy only once");
 });
 
+test("小姐: anyone at the table has her over to whoever is drinking, and every screen hears the same line", () => {
+  const t = setup(3);
+  t.act("p0", { a: "start", game: "rogue" });
+  const s = t.eng.d.game!.s as { holders: Record<string, string> };
+  s.holders.trouble = "p0";
+  t.g("p0", "trouble", { target: "p1" });
+  const pen = t.pens().slice(-1)[0];
+  const lady = (by: string, line: unknown, id = pen.id) => t.act(by, { a: "lady", pen: id, line } as never).events.filter((e) => e.k === "lady");
+  clock += 1000;
+  const [e] = lady("p2", "blush");
+  ok(e && e.k === "lady" && e.pid === "p2" && e.pen === pen.id && e.line === "blush", "somebody who isn't drinking may ask");
+  ok(!lady("p1", "slow").length, "one line at a time");
+  clock += 1000;
+  ok(lady("p1", "slow").length === 1, "and the one who drinks may, too");
+  clock += 1000;
+  ok(!lady("p0", "slow", "nobody").length, "not without a stamp");
+  ok(!lady("p0", "<b>hi</b>").length && !lady("p0", 7).length && !lady("p0", "x".repeat(40)).length, "a line is a name, not words");
+  ok(t.act("p0", { a: "lady", pen: pen.id, line: "here" }).events.length === 1 && t.pens().length === 1, "and nothing else happens at the table");
+  t.act("p0", { a: "end" });
+  t.act("p0", { a: "start", game: "wheel" });
+  clock += 1000;
+  ok(!lady("p2", "blush").length, "she is 流氓十三张's");
+});
+
 
 type V<K extends GameView["id"]> = Extract<GameView, { id: K }>;
 

@@ -168,6 +168,7 @@ export function freshRoom(code: string, now: number): RoomData {
 export class RoomEngine {
   private out: Output = blankOut();
   private lastReact = new Map<string, number>();
+  private lastLady = 0;
   private lastPoke = new Map<string, number>();
   /** phones with 叫人 open, and since when */
   private calling = new Map<string, number>();
@@ -646,6 +647,16 @@ export class RoomEngine {
         this.fx("buddy", pen.buddy);
         this.penalty([pen.buddy], "sip", (d.penalty ?? "").trim() ? BUDDY_NOTE_CUSTOM : BUDDY_NOTE);
         this.out.persist = true;
+        return;
+      }
+      case "lady": {
+        // anyone at the table may have her over, one line at a time; every screen says the same one
+        const pen = d.pens.find((p) => p.id === a.pen);
+        const now = this.h.now();
+        if (d.game?.id !== "rogue" || !pen || typeof a.line !== "string" || !/^[a-z0-9]{2,12}$/.test(a.line) || now - this.lastLady < 600) return;
+        this.lastLady = now;
+        this.out.soon = true;
+        this.event({ k: "lady", pid, pen: pen.id, line: a.line });
         return;
       }
       case "penalty": {
