@@ -2,7 +2,7 @@
 // card comes up (nothing to scroll to find it), and nothing on top of it. (The other tests answer by clicking in the page's script, which reaches a button even when
 // a person couldn't.) Played on an iPhone 13, the small iPhone SE, and an iPhone held sideways.
 import { devices, expect, test } from "@playwright/test";
-import { closeAll, createRoom, joinWithTeam, newPhone, quizOff, tap } from "./phones";
+import { closeAll, createRoom, joinWithTeam, newPhone, quizOff, settled, tap } from "./phones";
 
 test.afterEach(closeAll);
 
@@ -46,6 +46,7 @@ for (const [label, device] of [
     // (a new city's postcard may be lying on the table over it: it never covers the card)
     await expect(a.page.locator(".settling")).toHaveCount(0);
     await a.page.waitForTimeout(500);
+    await settled(a.page);
     // in sight as it is, without scrolling the window: inside the window's visible part and the screen
     const where = await a.page.evaluate(() => {
       const btn = document.querySelector('.decide[data-kind="buy"] .btn.primary')!.getBoundingClientRect();
