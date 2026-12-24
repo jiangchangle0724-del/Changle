@@ -225,7 +225,7 @@ describe("an example shop, and what's said", () => {
 
   it("tells a phone what and for when, never whose nor what they wrote", () => {
     const one = request({ quote: { price: 8800, deposit: 4400, words: "", at: NOW, until: "2026-12-29" } });
-    expect(shopCustomMessage("new", "zh", "cakes", one)).toEqual({ t: "新的定制，等你报价", b: "定制蛋糕 · 1月2日 周六", u: "/tuan/my/s/cakes/customs/ABC234", g: "custom-ABC234" });
+    expect(shopCustomMessage("new", "zh", "cakes", one)).toEqual({ t: "新的定制，等你报价", b: "定制蛋糕 · 1月2日 周六", u: "/tuan/my/s/cakes/customs/ABC234", g: "custom-ABC234", w: 1 });
     expect(customMessage("quoted", "en", "Cloud Bakery", one)).toMatchObject({ t: "The shop named its price", b: "Cloud Bakery · 定制蛋糕 · $88.00", u: "/tuan/c/ABC234" });
     expect(customMessage("ready", "en", "Cloud Bakery", { ...one, how: "delivery" }).t).toBe("Ready: coming on the day");
     const mail = customNotice("云朵", one, "new");

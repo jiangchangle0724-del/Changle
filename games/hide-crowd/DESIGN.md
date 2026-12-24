@@ -1196,7 +1196,12 @@ trademark, and keep it within the budgets. Look at it in the real crowd on a pho
 * **Every place has a canvas of its own, and leaves nothing behind** (2026-12-22): the people are kept from round to
   round, and until then each change of place left their shapes and pictures on the graphics chip, about 150 buffers
   and six textures a round, until the page was closed: a gauntlet's five places on an old iPhone is where that ends
-  in a reload. Now the old canvas gives the chip back everything at once (`forceContextLoss`). And when the browser
+  in a reload. Now the old canvas gives the chip back everything at once (`forceContextLoss`). The canvas itself
+  still stayed, and the page around it (found 2026-12-24): three.js has a renderer listen to everything it has
+  drawn, so whatever's kept for the next round keeps every renderer there has been. So whoever keeps something
+  lets go of it when a round's picture is over (`ui/letGo.ts`, `PeopleKit.letGo`): disposed of, it's still good,
+  and is sent again to the next canvas. `tests/e2e/memory.spec.ts` asks Chromium what's still alive after two
+  places: anything new that's shared between rounds and forgotten there shows up as a canvas left. And when the browser
   takes the chip away (short of memory, a computer waking up), the flat arena takes over and a fresh canvas is
   tried 1.2 s later, up to four times a minute; it used to stay flat for the rest of the round.
 * **The frame-rate budget** (`renderQuality.ts`) measures every second and lowers the pixel density

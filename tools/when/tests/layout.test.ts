@@ -2,7 +2,7 @@
 // and the days a new gathering starts with. Run with `npx tsx --test tests/layout.test.ts`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ACTIVITIES, activityOf, activityTitle } from "../src/engine/activity";
+import { ACTIVITIES, activityOf, activityTitle, dishOf } from "../src/engine/activity";
 import { COLUMNS, columnsOf, gridBlocks, widest } from "../src/engine/blocks";
 import { calendarWeeks, dayPicks, pickOf } from "../src/engine/picks";
 import { daysRange, slotOver } from "../src/engine/slots";
@@ -39,6 +39,11 @@ test("titles as people write them", () => {
     own: ["开会", "同学聚会", "Barbara's thing", "", "🎉", "周六拍视频", "一起剪个视频", "视频号拍摄"],
   };
   for (const [activity, titles] of Object.entries(said)) for (const title of titles) assert.equal(activityOf(title), activity, title);
+  // a call between places has the phone when its title says nothing, and its title's dish when it does
+  assert.equal(dishOf({ title: "跟爸妈聊天", places: ["vancouver", "china"] }), "call");
+  assert.equal(dishOf({ title: "线上狼人杀", places: ["vancouver", "china"] }), "games");
+  assert.equal(dishOf({ title: "同学聚会" }), "own");
+  assert.equal(dishOf({ title: "同学聚会", places: [] }), "own");
 });
 
 test("a weekend, and a few days, are one block in order", () => {

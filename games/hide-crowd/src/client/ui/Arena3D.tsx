@@ -39,6 +39,7 @@ import { addModeFx, GIANT, type ModeFx, type ModeShow } from "./modeFx";
 import { lampFloor, night, setSpotlight, underLamps } from "./night";
 import { PLACE_FILES } from "../placeFiles";
 import { loadPlace, type Place } from "./place";
+import { letGoOfShared } from "./letGo";
 import { addSky } from "./sky";
 import { onPhoto } from "./snapshot";
 import { addPartyLight, PARTY_FROM_MS, partySpots, partyStep, partyWay, type PartySpot } from "./party";
@@ -2091,6 +2092,7 @@ export function Arena3D(props: Props) {
       noMorePhotos();
       photoAsked?.done(null);
       resizeObserver?.disconnect();
+      letGoOfShared(renderer, scene);
       // (the people's bodies and looks are kept for the next round: only their clocks go)
       for (const person of people) {
         if (!person) continue;
@@ -2103,6 +2105,7 @@ export function Arena3D(props: Props) {
       switches?.dispose();
       questSpots?.dispose();
       spot?.dispose();
+      kit?.letGo();
       scene.traverse((object) => {
         if (object instanceof THREE.Mesh || object instanceof THREE.InstancedMesh) {
           object.geometry.dispose();
@@ -2134,9 +2137,9 @@ export function Arena3D(props: Props) {
       bloom?.dispose();
       key.shadow.map?.dispose();
       renderer.dispose();
-      // (and everything this canvas still holds on the graphics chip, at once: the people are kept for the
-      // next round, and each place used to leave their shapes and pictures behind there, a hundred and
-      // fifty buffers a round, until the page was closed)
+      // (and everything this canvas still holds on the graphics chip, at once: not whenever the browser gets
+      // round to it. Its picture first, which stays with a canvas that has lost its chip)
+      canvas.width = canvas.height = 1;
       renderer.forceContextLoss();
     };
   }, [props.arena, again]);

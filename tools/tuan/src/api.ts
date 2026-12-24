@@ -27,6 +27,8 @@ import type { ShopError } from "./engine/shop";
 import type { Summary } from "./engine/summary";
 import type { Color, ShopLook } from "./engine/look";
 import type { OfferKind } from "./engine/types";
+import type { Place } from "./engine/route";
+import type { Run } from "./engine/run";
 import type { Spot } from "./engine/top";
 import type { Growth } from "./engine/growth";
 import type { Report, ReportGood } from "./engine/report";
@@ -616,10 +618,14 @@ export interface CustomPage extends VisitSaid {
   /** 门牌 (T111): where exactly, once it's agreed and until they have it; "": there's one, told then; absent: none given, or it's over */
   door?: string;
   words: string;
+  /** 送货路线 (T118): it's on its way: how many doors the driver has been to, and how many are before theirs */
+  run?: { gone: number; ahead: number };
   now: number;
 }
 /** 我的 and home: a phone's, each as its ticket shows it (POST /tuan/api/customs/mine). */
 export interface CustomCard extends Pick<CustomRequest, "code" | "what" | "day" | "status"> {
+  /** on its way (T118) */
+  run?: { gone: number; ahead: number };
   /** they have it, and haven't said how it was */
   mayReview?: boolean;
   /** its price, once the shop has named one (cents) */
@@ -663,6 +669,8 @@ export interface CustomsPage {
   demo: boolean;
   plan: CustomPlan | null;
   customs: ShopCustom[];
+  /** 送货路线 (T118): how much is to be brought to people's doors, goods and what was made to order; none: absent */
+  bring?: { n: number; runs?: RoundSaid[] };
   rights: readonly Right[];
   now: number;
 }
@@ -706,6 +714,8 @@ export interface MineCard {
   open: boolean;
   /** 预约时间: the time booked, or null */
   slot?: { at: number; end: number } | null;
+  /** 送货路线 (T115): it's on its way: the doors the driver has been to, and those before this one */
+  run?: { gone: number; ahead: number };
 }
 
 /** 我的: the orders this phone holds, and for each number they were placed with: 集点卡, each shop's card; 店铺券, the coupons shops sent it. */
@@ -797,6 +807,14 @@ export interface PayOrder {
   createdAt: number;
 }
 
+/** 送货路线 (T115): a round of deliveries that's on, in a line: how many of its doors have been gone to; `mine`: this account drives it. */
+export interface RoundSaid {
+  who: string;
+  gone: number;
+  of: number;
+  mine: boolean;
+}
+
 /** 收款对账, for the shop's people (helpers too): its orders of the last PAY_DAYS days, the newest first. The pasted bank notices never leave the phone. */
 /** 商家后台 · 订单 (T81, src/engine/desk.ts): a shop's orders of the last 30 days, from all its group buys on one list. */
 export interface DeskPage {
@@ -804,8 +822,60 @@ export interface DeskPage {
   /** what its group buys are called, by their ids ("" for the shop's own goods) */
   offers: Record<string, string>;
   orders: DeskOrder[];
+  /** 送货路线 (T115): the rounds of deliveries on now; `mine`: this account drives it; `made`: how many made to order are to be brought too (T118) */
+  runs?: RoundSaid[];
+  made?: number;
   /** there are older ones than the list holds: each group buy's own page has them */
   more: boolean;
+  rights: readonly Right[];
+  now: number;
+}
+
+/** 送货路线 (T115): something to bring to somebody's door, as whoever drives needs it. */
+export interface RunOrder {
+  /** an order's; something made to order goes by customRef (src/engine/custom.ts) */
+  code: string;
+  /** 定制 (T118): the day it was promised for ("2026-12-24") */
+  made?: { day: string };
+  offerId: string;
+  seq: number;
+  rev: number;
+  /** "" for someone who may not see it (店员账号): a driver needs the door and the number */
+  name: string;
+  phone: string;
+  address: string;
+  /** what its buyer wrote with it, and the shop's word for where it goes */
+  note: string;
+  area: string;
+  slotAt: number | null;
+  slotEnd: number | null;
+  /** cents due; `weigh`: something in it is still to be weighed */
+  due: number;
+  weigh: boolean;
+  paidAt: number | null;
+  pickedAt: number | null;
+  gone: boolean;
+  /** its group buy's goods are in (the shop's own always are); what was made to order is ready */
+  here: boolean;
+  lines: { name: string; unit: Unit; qty: number }[];
+}
+export interface RunPage {
+  name: string;
+  /** what's to be brought, the earliest first; and what's in the round this account drives, whatever became of it */
+  orders: RunOrder[];
+  /** what its group buys are called, by their ids ("" for the shop's own goods) */
+  offers: Record<string, string>;
+  /** about where a round may start from: where the shop has things picked up, its own goods' first; none it can place: none */
+  from: (Place & { name: string })[];
+  /** the round this account drives, on now or just over */
+  run: Run | null;
+  /** the shop's others that are on now */
+  others: { who: string; gone: number; of: number; codes: string[] }[];
+  /** deliveries nobody has confirmed yet: not among them */
+  fresh: number;
+  /** 示例店: what its made-up deliveries have in them, and what it makes to order (src/engine/run.ts sampleDrops) */
+  goods?: string[];
+  kinds?: string[];
   rights: readonly Right[];
   now: number;
 }
@@ -1232,6 +1302,8 @@ export interface OrderPage {
     away?: Away | null;
   };
   point: PickupPoint | null;
+  /** 送货路线 (T115): it's on its way: how many doors the driver has been to, and how many are still before this one */
+  run?: { gone: number; ahead: number };
   /** 门牌 (T111): where exactly it's picked up, once the shop has confirmed it and until it's in their hands; "": there's one, told then; absent: none given, or it's over */
   door?: string;
   rule: DeliveryRule | null;
@@ -1351,6 +1423,8 @@ export interface MyShop {
   /** 在线预约 (T80): how its floor stands, for whoever works it; absent: it never set bookings up */
   booking?: ShopFloor;
   /** 定制 (T83): whether it makes things to order, how many wait for its word, how many are to be made or handed over by tomorrow, and how many aren't over; absent: it never set it up */
+  /** 送货路线 (T115): what's agreed to and to be brought to people's doors, for whoever may handle orders, and the rounds of it on now; absent: nothing */
+  bring?: { n: number; runs?: RoundSaid[] };
   custom?: { on: boolean; fresh: number; due: number; open: number; /** anybody has asked it for something, ever */ asked: boolean };
 }
 
@@ -1418,6 +1492,8 @@ export interface PushKey {
 /** A phone asks to be told, or not any more: of a merchant's new orders (POST /tuan/api/my/push), of an order's moves (POST /tuan/api/orders/<code>/push). */
 export interface PushInput {
   do: "on" | "off";
+  /** 早上一条 (T119), for a merchant's phone: whether it hears each morning what's due too; left out: as it was */
+  morning?: boolean;
   /** as the browser gives it (PushSubscription.toJSON()) */
   sub: { endpoint: string; keys: { p256dh: string; auth: string } };
   lang: "zh" | "en";

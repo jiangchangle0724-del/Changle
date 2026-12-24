@@ -6,7 +6,7 @@
 import type { RefObject } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { BASE } from "../../base";
-import { activityOf, billText, callDeadline, counted, dayLabel, deadlineLabel, inviteText, isNamed, linkCard, missing, nudgeText, parseSlot, readerOf, readerZone, reason, resultText, resultWords, rollText, sameName, setDay, slotOver, slotsOf, startWindow, tableLink, vancouverDay, VANCOUVER, weatherSaid } from "../../engine";
+import { billText, callDeadline, counted, dayLabel, deadlineLabel, dishOf, inviteText, isNamed, linkCard, missing, nudgeText, parseSlot, readerOf, readerZone, reason, resultText, resultWords, rollText, sameName, setDay, slotOver, slotsOf, startWindow, tableLink, vancouverDay, VANCOUVER, weatherSaid } from "../../engine";
 import type { Answer, Lang, Named, SlotKey, Span, Tally } from "../../engine";
 import type { HostAction } from "../../room/event";
 import { crews, looked, moveLink, recents, rememberSpot, seated } from "../api";
@@ -347,7 +347,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
             <div class="hero sk-hero">
               <span class="sk sk-when" />
               <span class="sk sk-who" />
-              <RoundTable guests={[]} activity={activityOf(known.title)} label="" />
+              <RoundTable guests={[]} activity={dishOf(known)} label="" />
             </div>
           ) : (
             <>

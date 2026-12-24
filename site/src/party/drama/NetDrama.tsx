@@ -37,7 +37,7 @@ import { Posters, showConfig, showOf, Tonight } from "./Setup";
 import { useSceneWriter } from "./writerAi";
 import { WhosOn } from "./StageCall";
 import { CallBanner, FromTheHouse, lockedText, moodTags, useLiveCalls } from "./calls";
-import { moodFaces, twistFaces } from "./moods";
+import { moodFaces, twistFaces, useReaderFace } from "./moods";
 import { scriptFor } from "./script";
 import { dramaSfx } from "./sound";
 import { CheerPill, SayStrip, TossLayer, TossPad, TossRow, type Kind } from "./toss";
@@ -156,6 +156,8 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
   }, [lost, g]);
   // 现场声: every phone has the music, on the same beat; the place and the effects come from the host's
   const staging = useStaging(v);
+  // 朗读: the reader's face goes with the words
+  const reader = useReaderFace(v);
   const quiet = !sound || screen || listening || famous.watching;
   useDramaMusic(v, !quiet, now, { st: staging, cue });
   // (朗读: from a phone that isn't being read from, which may be listening, and then can't make a sound)
@@ -234,7 +236,7 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
         <Cast
           actors={actors}
           tags={act_ ? moodTags(live, zh) : undefined}
-          moods={act_ ? { ...(hold.holding && v.twist ? twistFaces(v.cast) : {}), ...moodFaces(live) } : undefined}
+          moods={act_ ? { ...reader, ...(hold.holding && v.twist ? twistFaces(v.cast) : {}), ...moodFaces(live) } : undefined}
           speaking={act_ && !hold.holding ? cue?.who : undefined}
           talking={talking}
           dress={dressOf(v)}
@@ -378,6 +380,9 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
               ))}
             {along ? (
               <>
+                <div className="dm-ra-set" aria-hidden="true">
+                  <Backdrop {...stageOf(v)} live look={lookOf(staging, stepOf(v, cue), 1)} />
+                </div>
                 <Reader a={along} v={v} c={cue} />
                 <ReaderWay a={along} scape={v.scape !== false} onScape={(on) => g("scape", { on })} />
               </>
