@@ -24,6 +24,7 @@
 //   node scripts/build-app.mjs           build once
 //   node scripts/build-app.mjs --watch   rebuild on change (plain names, nothing minified)
 import { checkBudget, firstScripts } from "./budget.mjs";
+import { packed } from "./pack.mjs";
 import * as esbuild from "esbuild";
 import sharp from "sharp"; // already pinned in the build toolchain by Miniflare
 import { execFileSync } from "node:child_process";
@@ -135,6 +136,7 @@ const options = {
   jsxImportSource: "preact",
   legalComments: "none",
   logLevel: "warning",
+  plugins: [packed],
 };
 
 // Building the demo separately keeps its in-memory server out of the app,
@@ -147,8 +149,8 @@ if (watch) {
     await writeFile(`${out}/assets/app.css`, await css());
     await page(metafile, "app.css", sheetNames(metafile));
   };
-  const ctx = await esbuild.context({ ...options, sourcemap: "inline", plugins: [{ name: "pages", setup: (build) => build.onEnd(pages) }] });
-  const demo = await esbuild.context({ ...demoOptions, sourcemap: "inline", plugins: [{ name: "demo", setup: (build) => build.onEnd(({ metafile }) => metafile && page(metafile, "app.css", Object.keys(sheets).map(name => name + ".css"), true)) }] });
+  const ctx = await esbuild.context({ ...options, sourcemap: "inline", plugins: [packed, { name: "pages", setup: (build) => build.onEnd(pages) }] });
+  const demo = await esbuild.context({ ...demoOptions, sourcemap: "inline", plugins: [packed, { name: "demo", setup: (build) => build.onEnd(({ metafile }) => metafile && page(metafile, "app.css", Object.keys(sheets).map(name => name + ".css"), true)) }] });
   await Promise.all([ctx.watch(), demo.watch()]);
   console.log("watching…");
 } else {

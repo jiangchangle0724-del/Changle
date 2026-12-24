@@ -1,0 +1,120 @@
+/* Truth or dare on Christmas, New Year's and Lunar New Year (TruthFest.tsx, which has the colors: what hangs
+   on the string and falls in the room are props). */
+
+/* ---------- along the top of a card ---------- */
+.td-garland {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.td-garland svg {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  translate: -50%;
+}
+.td-garland-wire {
+  fill: none;
+  stroke: var(--night);
+  stroke-width: 1.4;
+  opacity: 0.75;
+}
+.td-garland-one {
+  stroke: var(--night);
+  stroke-linejoin: round;
+}
+/* (room for it over the words) */
+.td-face[data-fest] {
+  padding-top: calc(var(--space-6) + var(--space-2));
+}
+.tvtd-card .td-garland svg {
+  scale: 1.7;
+  transform-origin: 50% 0;
+}
+
+/* ---------- the drawn bottle's hat, on the star of its label ---------- */
+.td-drawn-hat {
+  position: absolute;
+  left: 38.8%;
+  top: 50.2%;
+  width: 22.5%;
+}
+
+/* ---------- in the air, behind the table (TruthRoom) ---------- */
+/* each is a column as tall as the room with the thing itself at its top: moved by its own height, it goes
+   from one end of the room to the other whatever the room's size */
+.truth-room-air i {
+  position: absolute;
+  inset: 0 auto 0 var(--x);
+  opacity: 0;
+}
+.truth-room-air b {
+  display: block;
+  width: calc(var(--size) * 1px);
+  height: calc(var(--size) * 1px);
+  border-radius: 50%;
+}
+.truth-room-air[data-feast="xmas"] b {
+  background: radial-gradient(closest-side, var(--color-paper), var(--color-paper) 36%, transparent);
+}
+.truth-room-air[data-feast="nye"] b {
+  border: 1px solid color-mix(in oklab, var(--fest-0) 70%, transparent);
+  background: radial-gradient(circle at 32% 30%, var(--fest-1), transparent 42%), color-mix(in oklab, var(--fest-0) 16%, transparent);
+}
+.truth-room-air[data-feast="cny"] b {
+  width: calc(var(--size) * 0.9px + 3px);
+  height: calc(var(--size) * 0.55px + 2px);
+  border-radius: 1px;
+  background: var(--fest-0);
+}
+.truth-room-air[data-feast="cny"] i:nth-child(3n) b {
+  background: var(--fest-1);
+}
+.truth-room.is-tv .truth-room-air b {
+  scale: 2;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .truth-room-air i {
+    opacity: var(--faint);
+    animation: truth-fest-falls var(--long) linear var(--from) infinite;
+  }
+  .truth-room-air[data-feast="nye"] i {
+    animation-direction: reverse;
+  }
+  .truth-room-air b {
+    animation: truth-fest-sways var(--swing) ease-in-out var(--from) infinite alternate;
+  }
+  .truth-room-air[data-feast="cny"] b {
+    animation-name: truth-fest-tumbles;
+  }
+  /* (it rests with the rest of the room: TruthDare.css, "The room's own motion rests") */
+  .truth-room:is([data-mood="fast"], [data-mood="slow"], [data-mood="picked"]) .truth-room-air :is(i, b) {
+    animation-play-state: paused;
+  }
+}
+@keyframes truth-fest-falls {
+  from {
+    transform: translate3d(0, -20px, 0);
+  }
+  to {
+    transform: translate3d(0, 100%, 0);
+  }
+}
+@keyframes truth-fest-sways {
+  from {
+    transform: translate3d(calc(-1 * var(--sway)), 0, 0);
+  }
+  to {
+    transform: translate3d(var(--sway), 0, 0);
+  }
+}
+@keyframes truth-fest-tumbles {
+  from {
+    transform: translate3d(calc(-1 * var(--sway)), 0, 0) rotate3d(1, 0.4, 0.6, -160deg);
+  }
+  to {
+    transform: translate3d(var(--sway), 0, 0) rotate3d(1, 0.4, 0.6, 200deg);
+  }
+}

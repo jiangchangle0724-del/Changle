@@ -42,7 +42,8 @@ def phone(browser, lang):
 
 def open_game(pg, base, module, narrow, path):
     """Load the site, narrow a deck to the cards we want, then go to the game without reloading."""
-    pg.goto(base + "/", wait_until="networkidle")
+    # (an ordinary night: on a feast truth or dare deals its own cards first)
+    pg.goto(base + "/?now=2026-11-15T20:00:00Z", wait_until="networkidle")
     pg.evaluate("""async ([module, narrow]) => {
       const m = await import(module);
       const [name, test] = narrow;

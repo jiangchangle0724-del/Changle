@@ -132,3 +132,38 @@ export async function shot(page: Page, name: string) {
   mkdirSync(dir, { recursive: true });
   await page.screenshot({ path: join(dir, `${name}.png`) });
 }
+
+interface Finger {
+  id: number;
+  x: number;
+  y: number;
+}
+
+/** A phone's glass: every finger on it is named each time, as the browser is told. (Chromium only: Input.dispatchTouchEvent.) */
+export async function glassOf(page: Page) {
+  const line = await page.context().newCDPSession(page);
+  const on: Finger[] = [];
+  let ids = 1;
+  const say = (type: string, touchPoints: Finger[]) => line.send("Input.dispatchTouchEvent" as never, { type, touchPoints } as never);
+  return {
+    on,
+    async down(x: number, y: number): Promise<Finger> {
+      const finger = { id: ids++, x, y };
+      on.push(finger);
+      await say("touchStart", on);
+      return finger;
+    },
+    async move(finger: Finger, x: number, y: number) {
+      Object.assign(finger, { x, y });
+      await say("touchMove", on);
+    },
+    async up(finger: Finger) {
+      on.splice(on.indexOf(finger), 1);
+      await say("touchEnd", [finger]);
+    },
+    async cancel() {
+      on.length = 0;
+      await say("touchCancel", []);
+    }
+  };
+}

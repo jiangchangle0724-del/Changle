@@ -352,5 +352,14 @@ final class Finger: XCTestCase {
     } else {
       say("12 a payment opened", "its row", "not there", false)
     }
+
+    // a week away: Safari has cleared everything the page kept, and they come back by the link in the chat
+    let again = URL(string: invitation.absoluteString.replacingOccurrences(of: "#", with: "?wiped#"))!
+    safari.open(again)
+    let home = page.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '结清'")).firstMatch
+    _ = home.waitForExistence(timeout: 60)
+    sleep(3)
+    say("14 a week later, by the link", "who they are", who.exists ? "asked again" : "still known", !who.exists && home.exists)
+    picture("14 a week later, by the link")
   }
 }
