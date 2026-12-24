@@ -10,7 +10,11 @@ final class Finger: XCTestCase {
   override func setUp() { continueAfterFailure = true; XCUIDevice.shared.orientation = .portrait }
 
   func mark(_ what: String) { print("TURN | \(String(format: "%.3f", Date().timeIntervalSince1970)) | \(what) |") }
-  func open(_ path: String, _ wait: UInt32 = 10) { mark("open \(path)"); safari.open(URL(string: at + path)!); sleep(wait); mark("opened \(path)") }
+  /// Opened, and drawn (a shared Mac has taken minutes over a first page).
+  func open(_ path: String, _ wait: UInt32 = 10) {
+    mark("open \(path)"); safari.open(URL(string: at + path)!); sleep(wait)
+    let drawn = page.links.firstMatch.waitForExistence(timeout: 240); sleep(3); mark("opened \(path)\(drawn ? "" : ", NOTHING DRAWN")")
+  }
   func link(_ words: String) -> XCUIElement? {
     for all in [page.links, page.buttons] {
       let q = all.matching(NSPredicate(format: "label CONTAINS %@", words))
@@ -27,18 +31,32 @@ final class Finger: XCTestCase {
   }
   func tap(_ words: String, _ wait: UInt32 = 4) {
     var e = link(words)
-    for _ in 1...3 where e == nil { sleep(2); e = link(words) }
+    for _ in 1...20 where e == nil { sleep(3); e = link(words) }
     guard let e else { mark("NOT THERE: \(words)"); return }
     let f = e.frame
     let c = safari.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.midX, dy: min(f.midY, f.minY + 60)))
     mark("tap \(words)"); c.tap(); sleep(wait)
   }
-  func edge(_ from: CGFloat, _ to: CGFloat, _ speed: XCUIGestureVelocity, _ what: String, _ wait: UInt32 = 4) {
+  /// The phone's own swipe from the edge. Which way of lifting the finger Safari takes for going (and not for changing its
+  /// mind) is found out first, on 购物车 (`learn`).
+  var how: (XCUIGestureVelocity, TimeInterval) = (.fast, 0.1)
+  func edge(_ from: CGFloat, _ to: CGFloat, _ what: String, _ wait: UInt32 = 5) {
     let a = safari.coordinate(withNormalizedOffset: CGVector(dx: from, dy: 0.42)), b = safari.coordinate(withNormalizedOffset: CGVector(dx: to, dy: 0.42))
-    mark(what); a.press(forDuration: 0.03, thenDragTo: b, withVelocity: speed, thenHoldForDuration: 0); mark("\(what), done"); sleep(wait)
+    mark(what); a.press(forDuration: 0.05, thenDragTo: b, withVelocity: how.0, thenHoldForDuration: how.1); mark("\(what), done"); sleep(wait)
   }
-  func back(_ speed: XCUIGestureVelocity = .fast, _ wait: UInt32 = 4) { edge(0.002, 0.93, speed, speed == .fast ? "swipe back" : "swipe back, slowly", wait) }
-  func forward(_ wait: UInt32 = 4) { edge(0.998, 0.07, .fast, "swipe forward", wait) }
+  func back(_ wait: UInt32 = 5) { edge(0.0, 0.97, "swipe back", wait) }
+  func forward(_ wait: UInt32 = 5) { edge(1.0, 0.03, "swipe forward", wait) }
+  func learn() {
+    for (speed, hold) in [(XCUIGestureVelocity.fast, 0.15), (.default, 0.3), (XCUIGestureVelocity(rawValue: 1500), 0.02), (.slow, 0.5), (XCUIGestureVelocity(rawValue: 3000), 0)] as [(XCUIGestureVelocity, TimeInterval)] {
+      how = (speed, hold)
+      tab("购物车", 4)
+      guard page.staticTexts["购物车是空的。"].waitForExistence(timeout: 30) else { mark("the cart didn't come"); continue }
+      back()
+      let gone = !page.staticTexts["购物车是空的。"].exists
+      mark("a swipe at \(speed.rawValue), held \(hold): \(gone ? "went back" : "stayed")")
+      if gone { return }
+    }
+  }
 
   func test1Buyer() {
     for _ in 1...3 { safari.launch(); if safari.wait(for: .runningForeground, timeout: 90) { break } }
@@ -46,16 +64,16 @@ final class Finger: XCTestCase {
     open("/tuan/", 25)
     if let shut = [safari.buttons["xmark.circle.fill"], safari.buttons["关闭"]].first(where: { $0.exists && $0.isHittable }) { shut.tap(); sleep(2) }
     open("/tuan/", 10)
-    // a good, and back by the edge: quick, then slow; there and back again
+    learn()
+    // a good and back, twice, the second time further down the page; there and back again
     tap("北海道牛奶吐司"); back()
-    tap("北海道牛奶吐司"); back(XCUIGestureVelocity(rawValue: 400))
-    forward(); back()
-    // further down: a shop, a good in it, and both back
     safari.swipeUp(); sleep(1); safari.swipeUp(); sleep(2)
     tap("早上六点出炉", 5); safari.swipeUp(); sleep(2)
-    tap("巴斯克芝士蛋糕"); back(); back()
+    tap("巴斯克芝士蛋糕"); back(); back(); forward(); back()
     // the places along the bottom
-    tab("购物车", 3); tab("我的", 3); back(.fast, 3); back(.fast, 3)
+    tab("购物车", 3); tab("我的", 3); back(); back()
+    // …and by Safari's own button
+    tab("购物车", 3); mark("the back button"); safari.buttons.matching(NSPredicate(format: "identifier == 'BackButton' OR label == '返回'")).firstMatch.tap(); sleep(4)
   }
 
   func test2Merchant() {
@@ -64,8 +82,8 @@ final class Finger: XCTestCase {
     tab("订单"); tap("王小明", 5); back()
     tab("商品"); tap("店里的商品", 5); back(); back(); back()
     tap("待确认", 5); back()
-    tab("店铺"); tap("看店铺主页", 6); back(.fast, 5); forward(5); back(.fast, 5)
-    tap("装修店铺", 6); back(.fast, 5)
-    tap("销售报表", 5); back(.fast, 5)
+    tab("店铺"); tap("看店铺主页", 6); back(); forward(); back()
+    tap("装修店铺", 6); back()
+    tap("销售报表", 5); back()
   }
 }

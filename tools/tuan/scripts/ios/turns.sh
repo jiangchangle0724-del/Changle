@@ -38,6 +38,7 @@ for i in $(seq 1 300); do curl -s -o /dev/null http://127.0.0.1:8793/tuan/ && br
 node "$WORK/turns-seed.mjs" http://127.0.0.1:8793 "$HERE/pics" || { tail -20 "$OUT/server.log"; exit 1; }
 node "$WORK/live.mjs" 8799 8793 "$OUT/pages.log" "$WORK/own.key" "$WORK/own.pem" > "$OUT/live.log" 2>&1 &
 sleep 2; curl -s --cacert "$WORK/ca.pem" -o /dev/null -w "the pages answer %{http_code} in %{time_total}s\n" https://changle.test:8799/tuan/
+for one in / /cart /me /s/cloud /my /my/orders /my/goods /my/shop; do curl -s --cacert "$WORK/ca.pem" -o /dev/null -m 60 "https://changle.test:8799/tuan$one"; done
 xcrun simctl bootstatus "$ID" -b > /dev/null
 xcrun simctl keychain "$ID" add-root-cert "$WORK/ca.pem"
 xcrun simctl spawn "$ID" defaults write "Apple Global Domain" AppleLanguages -array zh-Hans-CA en-CA
