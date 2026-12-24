@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // The game in a real iPhone's Safari (Apple's simulator), before it ships: a round with friends, the map, 今日一关 and the
-// four places, photographed, with how many pictures a second it draws and how long a punch takes there. Chromium and
-// WebKit on Linux can't show what only the phone does: its bars, its safe edges, its fonts, its graphics.
+// four places, photographed, with how many pictures a second it draws, how long a punch takes there, and what the
+// phone still holds on to after round upon round. Chromium and WebKit on Linux can't show what only the phone does:
+// its bars, its safe edges, its fonts, its graphics.
 //
 // Put the label `ios-hide` on a pull request and it runs (.github/workflows/hide-crowd-ios.yml); the pictures and
 // what it measured are that run's artifact and its log. By hand, on a Mac with Xcode:
@@ -111,6 +112,17 @@ async function iphone() {
         say(`${name}: no picture`, String(error).split("\n")[0]);
       }
     },
+    /** What Safari's pages and its graphics take up on the phone (its programs run on this Mac as any other does). */
+    async memory() {
+      const said = [];
+      for (const row of (await run("ps", ["-axo", "pid=,command="], 30_000)).split("\n")) {
+        const [, pid, kind] = /^\s*(\d+)\s.*CoreSimulator.*com\.apple\.WebKit\.(WebContent|GPU)/.exec(row) ?? [];
+        if (!pid) continue;
+        const [, size] = /Footprint:\s*([\d.]+ \w+)/i.exec(await run("sudo", ["-n", "footprint", pid], 60_000).catch((error) => String(error.stderr || error))) ?? [];
+        said.push(`${kind === "GPU" ? "graphics" : "page"} ${size ?? "?"}`);
+      }
+      return said.sort().join(", ");
+    },
     /**
      * On its side. simctl can't turn a phone: the simulator's window remembers which way each was, so it's written
      * down as sideways before the window opens; and the menu (Device, Rotate Left) if that didn't do.
@@ -174,6 +186,7 @@ async function standIn() {
   return {
     open: async (url) => void page.goto(url).catch(() => {}),
     shot: (name) => page.screenshot({ path: `${OUT}/${name}.png` }),
+    memory: async () => "(only a Mac says)",
     turn: async () => true,
     quit: () => browser.close()
   };
@@ -240,6 +253,7 @@ async function play(scene, url, seconds = 200) {
     if (name === `done-${AS}-${scene}`) done = true;
     else if (name === "bots") for (const who of ["小美", "阿强", "Mia"]) friends.push(friend(/\/r\/(\d{4})/.exec(url)[1], who));
     else if (name.startsWith("say-")) say(name.slice(4));
+    else if (name.startsWith("memory-")) say(`memory ${name.slice(7)}: ${await phone.memory()}`);
     else if (/^(never|error)/.test(name)) {
       wrong++;
       say("!!", name);
@@ -267,6 +281,8 @@ try {
     // (long enough to outlast the pictures of it)
     const { code } = await (await fetch(`${SERVER}/hide/api/rooms`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ test: { roundMs: 60_000, overtimeMs: 4_000 } }) })).json();
     await play("room", `/hide/r/${code}`);
+    // (whichever way it's held, it's the same phone: once is enough)
+    if (!SIDE) await play("rounds", "/hide/practice");
     // (each place at an hour of its own, from the afternoon to the night)
     for (const [arena, hour] of [["plaza", 0.1], ["metro", 0.5], ["gallery", 0.75], ["market", 1]]) await play("place", `/hide/practice?play=classic&arena=${arena}&hour=${hour}`, 120);
   } else wrong++;

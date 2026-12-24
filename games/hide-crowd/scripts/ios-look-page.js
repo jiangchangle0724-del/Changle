@@ -200,6 +200,23 @@
       await walk(44, 0, 1500);
       await shoot("15-today-round", 300);
     },
+    /** Round after round, a different place each time, out and in again: what does the phone still hold on to? */
+    async rounds() {
+      await tap('[role="tab"]', "自由玩");
+      await until("places", () => $(".practice-pick"));
+      await mark("memory-before");
+      for (let round = 1; round <= 10; round++) {
+        document.querySelectorAll(".pick-options .arena-option")[round % 4].click();
+        await until("round", () => view()?.phase === "playing" && view().game?.readyMs <= 0);
+        await until("picture", () => in3d() && $(".arena__cover.is-gone"), 30_000);
+        await wait(2000);
+        if (round === 1) await mark("memory-during");
+        history.back();
+        await until("back", () => $(".practice-pick"));
+        await wait(1500);
+        if (round < 3 || round % 2 === 0) await mark(`memory-after ${round}`);
+      }
+    },
     /** One of the places, at an hour of the round (?arena=, ?hour=): how it's drawn, and how fast. */
     async place() {
       await until("round", () => view()?.phase === "playing" && view().game?.readyMs <= 0);
