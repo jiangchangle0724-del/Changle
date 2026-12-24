@@ -8,9 +8,13 @@ import { isDemo } from "./room";
 /** An account's or a goal's name: as the person wrote it; the demo's, invented in both languages, in the page's. */
 export const heldName = (name: string): string => (isDemo() ? name.split(" · ")[getLang() === "zh" ? 0 : 1] : undefined) ?? name;
 
-/** A line as its statement words it; the demo's, on an English page, without the Chinese its shops go by as well. */
-export const wording = (description: string): string =>
-  isDemo() && getLang() !== "zh" ? description.replace(/^\p{Script=Han}[^A-Za-z]*(?=[A-Za-z])/u, "") : description;
+/** A statement's words; the demo's, on an English page, without the Chinese its shops go by as well. */
+export const asWorded = (words: string): string =>
+  isDemo() && getLang() !== "zh" ? words.replace(/^\p{Script=Han}[^A-Za-z]*(?=[A-Za-z])/u, "") : words;
+
+/** A line as its statement words it, with what stands under it. */
+export const wording = (line: { description: string; memo?: string }): string =>
+  line.memo ? `${asWorded(line.description)} · ${line.memo}` : asWorded(line.description);
 
 /** (the demo's shops are invented in both languages too: an English page has the English) */
 function partsOf(name: string, own?: ReadonlySet<string>): { name: string; english?: string } {

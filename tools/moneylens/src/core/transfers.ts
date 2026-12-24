@@ -41,14 +41,18 @@ const MOVE_TYPES = new Set(["XFER", "PAYMENT"]);
 /** The words of a transfer, not of a payment: the ones that make a pair between two accounts that are not cards sure. */
 const TRANSFER_WORDS = /(?:^| )(?:TRANSFER|TRANSFERT|TRANSFERS|TFR|TRF|XFER|XFR|E TRANSFER|E TFR|ETRANSFER|ETFR|ETRF|VIREMENT)(?: |$)/;
 
+/** "Electronic funds transfer" before what was done with it is how a bill is paid, or pay: no transfer of the person's own. */
+const BY_TRANSFER = /(^| )(?:ELECTRONIC )?FUNDS TRANSFER (?=(?:PAY|PAYROLL|PAYMENT|PRE|PREAUTHORIZED|DEBIT|CREDIT|DEPOSIT) )/;
+const hayOf = (line: { description: string; memo?: string }): string => `${fold(`${line.description} ${line.memo ?? ""}`)} `.replace(BY_TRANSFER, "$1");
+
 /** Does this line read like a move between accounts or a card payment? */
 export function looksLikeMove(line: { description: string; memo?: string; type?: string }): boolean {
-  return (!!line.type && MOVE_TYPES.has(line.type)) || MOVE_WORDS.test(fold(`${line.description} ${line.memo ?? ""}`));
+  return (!!line.type && MOVE_TYPES.has(line.type)) || MOVE_WORDS.test(hayOf(line));
 }
 
 /** Does it read like a transfer, not only a payment (the bank's type XFER, or a transfer's words)? */
 function readsAsTransfer(line: { description: string; memo?: string; type?: string }): boolean {
-  return line.type === "XFER" || TRANSFER_WORDS.test(fold(`${line.description} ${line.memo ?? ""}`));
+  return line.type === "XFER" || TRANSFER_WORDS.test(hayOf(line));
 }
 
 /**
