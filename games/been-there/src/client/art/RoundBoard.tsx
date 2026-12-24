@@ -1255,6 +1255,25 @@ export function RoundBoard({
   // places as they close up: `redraw`)
   const waiting = useRef<{ till: number; spots?: ReadonlyMap<number, Spot> }>({ till: 0 });
   const [, redraw] = useState(0);
+  // How far in front a team is drawn: the nearer to the viewer, the table where it comes to rest, the further. By
+  // where it's drawn now: where it stood, while one that's sent on waits among them (`before`: as it's sent), and
+  // that one till it's there.
+  const layer = (seat: number, places: ReadonlyMap<number, Spot>, before?: ReadonlyMap<number, Spot>) => {
+    const lies = ((focusRef.current.focusAt - angleOf(focusRef.current.focus)) * Math.PI) / 180;
+    const now = performance.now();
+    const walk = setOff.current.get(seat);
+    const stoodAt = before?.get(seat) ?? (now < waiting.current.till ? waiting.current.spots?.get(seat) : undefined);
+    const { x, y } = stoodAt ?? (walk && now < walk.till ? walk.spot : places.get(seat)!);
+    return x * Math.sin(lies) + y * Math.cos(lies);
+  };
+  // (as they set off and as they come to their places: drawn again only if somebody is over one it stands behind)
+  const inFront = () => {
+    const places = stood.current?.spots;
+    if (!places || !ref.current) return;
+    const drawn = Array.from(ref.current.querySelectorAll<SVGGElement>("[data-seat]"), (el) => Number(el.dataset.seat)).filter((s) => places.has(s));
+    const order = [...drawn].sort((a, b) => layer(a, places) - layer(b, places));
+    if (order.some((s, i) => s !== drawn[i])) redraw((n) => n + 1);
+  };
   useLayoutEffect(() => {
     const g = ref.current;
     const now = performance.now();
@@ -1331,12 +1350,24 @@ export function RoundBoard({
     // And by the frames that are drawn, not by the clock: a throw is just when a slow big screen draws none for
     // a moment, and they'd be over there before anybody saw them go)
     const free = moves.length ? Math.min(...moves.map((m) => m.start)) : 0;
-    const closing = ahead && moves.length && asides.length ? window.setTimeout(() => redraw((n) => n + 1), Math.max(0, free - now) + 5) : 0;
-    waiting.current = { till: closing ? free : 0, spots: stood.current?.spots };
+    waiting.current = { till: moves.length && asides.length ? free : 0, spots: stood.current?.spots };
+    const ends = moves.map((m) => m.start + m.per * Math.abs(m.delta));
+    const looks = ahead ? [...(asides.length ? [free] : []), ...ends].map((t) => window.setTimeout(inFront, Math.max(0, t - now) + 5)) : [];
+    // (and by the clock, a moment after they should be: a page that draws no frames for now, a phone put aside or
+    // a big screen too busy, has everybody in place all the same)
+    const by = Math.max(...ends, ...asides.map((m) => Math.max(now, free) + m.ms)) + 400;
+    const settle = window.setTimeout(() => {
+      if (!asides.every((m) => m.done) || !moves.every((m) => m.pressed)) {
+        cancelAnimationFrame(raf);
+        stepped = Infinity;
+        step(performance.now());
+      }
+      if (ahead) inFront();
+    }, by - now);
     let stepped = 0;
     let last = 0;
     const frame = (now: number) => {
-      stepped += last && now > free ? Math.min(50, now - last) : 0;
+      stepped += last && now > free ? Math.min(100, now - last) : 0;
       last = now;
       step(now);
     };
@@ -1459,7 +1490,7 @@ export function RoundBoard({
     step(performance.now());
     return () => {
       cancelAnimationFrame(raf);
-      clearTimeout(closing);
+      for (const t of [...looks, settle]) clearTimeout(t);
       // (cut short: nothing left squashed or in the air, and each token where the board has it now,
       // `data-hx`, `data-hy`: left part of the way, it stayed there till the board moved it again, as
       // a flat token, and as a 3D traveler reading where it stands from it)
@@ -1596,16 +1627,10 @@ export function RoundBoard({
     const city = m?.owner && CITY_AT[at];
     if (city) held[city.id] = { color: m!.owner!.color, down: !!m!.mortgaged };
   });
-  // (how near the viewer a spot of the board is, the table where it comes to rest)
+  // (how the table comes to rest, for what stands on the islands: the nearer to the viewer, the further in front)
   const lies = focusAt - angleOf(focus);
-  const nearness = ({ x, y }: Spot) => x * Math.sin((lies * Math.PI) / 180) + y * Math.cos((lies * Math.PI) / 180);
-  // (by where each is drawn: where it stood, while one that's sent on waits among them; that one till it's there)
-  const sent = !reduced && tokens.some((tk) => tk.seat !== riding && (shown.current.get(tk.seat) ?? tk.at) !== tk.at);
-  const before = sent ? stood.current?.spots : nowMs < waiting.current.till ? waiting.current.spots : undefined;
-  const layer = ({ seat }: TokenMark) => {
-    const walk = setOff.current.get(seat);
-    return nearness(before?.get(seat) ?? (walk && nowMs < walk.till ? walk.spot : spots.get(seat)!));
-  };
+  // (one is sent on, and this is the first it's drawn since: they're still where they stood)
+  const before = !reduced && tokens.some((tk) => tk.seat !== riding && (shown.current.get(tk.seat) ?? tk.at) !== tk.at) ? stood.current?.spots : undefined;
 
   return (
     <>
@@ -1775,7 +1800,7 @@ export function RoundBoard({
         {tokens
           .map((tk) => ({ tk, slot: spots.get(tk.seat)! }))
           // (the nearer to the viewer, the further in front)
-          .sort((a, b) => layer(a.tk) - layer(b.tk))
+          .sort((a, b) => layer(a.tk.seat, spots, before) - layer(b.tk.seat, spots, before))
           .map(({ tk, slot }) => {
             const { x, y } = slot;
             const s = tokenScale * slot.k;
