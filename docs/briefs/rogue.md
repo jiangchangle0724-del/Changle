@@ -19,7 +19,7 @@
   - `rogueCards.tsx` 牌面牌背，`rogueArt.ts` 哪张牌用哪张图、颜色，`roguePlaces.ts` 图的位置（`rogue.py` 生成，别手改）
   - `rogueRound.tsx` 单机的三个小游戏（逛三园、抢数字、逢七过）和圆盘上的钟，`rogueParts.tsx` 选园子、选起点、点脸
   - `rogueDrinkers.tsx` 罚单上在喝的团子
-  - `rogueLady.tsx` 罚单上的小姐（按钮、动作、台词气泡、亲一下），`rogueLadyVoice.ts` 她的声音，`rogueLadyLines.ts` 台词（`scripts/rogue_lady.py` 生成，别手改）；大屏的是 `tv/TvLady.tsx`，样式 `rogue-lady.css`
+  - `rogueLady.tsx` 罚单上的小姐（按钮、动作、台词气泡、亲一下），`rogueLadyVoice.ts` 她的声音，`rogueLadyLines.ts` 台词（`scripts/rogue_lady.py` 生成，别手改；录音是 `scripts/rogue_lady_voices.ts` 录的，要花钱）；大屏的是 `tv/TvLady.tsx`，样式 `rogue-lady.css`
   - `rogueTape.ts` 放录音的（主持人和小姐共用：一个文件里存很多句，谁说话另一个就停）
   - `rogueCup.tsx` 国王杯：桌上的金杯（倒、满、倒扣）和牌上那句话；规则在 `rogue13.ts` 的 `CUP`、`cupNow`
   - `rogueHouse.tsx` 玩法单子，`rogueLog.tsx` 牌谱和结算，`rogueTitles.ts` 结算的称号，`rogueReport.ts` 战报图，`rogueCamera.tsx` 真拍照（开镜头、快门、红圈、存成拍立得），`rogueEye.ts` 定格那几秒盯着看哪里动了，`rogueShake.tsx` 摇一摇，`rogueSounds.ts` 音效，`rogueWarm.ts` 提前下载图和声音
@@ -92,7 +92,8 @@
 - 联机：在喝的人和旁边看的人都能点，全桌手机和大屏一起看到同一句（房间动作 `lady`，事件 `lady`）。只有一处出声：有大屏是大屏，没有就是点的那部手机。喊陪酒时，应声从被喊的那个人手机上出来。
 - 桌上有自定义惩罚时，她不说「喝」「酒」，也不举杯。全家模式没有她。
 - 按钮写「小姐」，没写「叫小姐」：这三个字在微信里容易被当成违规内容，封的是整个域名。字能在网站上长按改（改字）。
-- 声音是 Kokoro 的中文女声 `zf_046`、英文 `af_nicole` 加 `af_bella` 各一半（五十五个声音量过，挑最低、最带气的），再用脚本「演」：一句拆开说，中间停一下、换口气，尾音拖长往上挑或往下沉。
+- 声音是 MiniMax `speech-2.8-hd`，用 Steve 的账号录的（2026-12-24 问过他，他说「用」；试音加全部录完一共约 0.19 美元）：中文 `wumei_yujie`（妩媚御姐），英文 `English_AttractiveGirl`。每句在哪停、在哪笑、在哪叹气写在 `scripts/rogue_lady_voices.ts` 的 `DIRECTED`，屏幕上的字不带这些。上午先上线的是免费的 Kokoro（`rogue_lady.py` 不带 `--from`），像念台词，换掉了。
+- 飞吻跟着录音走：「来，亲一个」那句，手一直贴在嘴上，录音里亲出声的那一下（中文第 2.5 秒，英文第 2.2 秒，`rogueLady.tsx` 的 `SMACK`）才吹出去。重录这句要重新量。
 
 国王杯（2026-12-22，Steve 答应做的）：
 
@@ -125,7 +126,7 @@
 ## 还剩什么
 
 - Steve 真机试：下拉的手感（`rogueDeck.tsx` 的 `PULL` 70、`FLICK` 0.55）、牌自己走的快慢（`Rogue13.tsx` 的 `TELL_MS` 2300，联机 `ROGUE_MS.told`）、三个小游戏的快慢（`rogueRound.tsx` 开头）、摇一摇的门槛、iPhone 上照相机第一次问权限、红圈圈得准不准（假人的模拟里动一只手那么远的 97% 圈对，真人没试过；门槛在 `rogueEye.ts` 开头，`SOMEBODY` 大一点就不那么爱圈）；主持人的声音喜不喜欢（机器听写核对过每一句，人耳还没听过；换声音改 `rogue_voice.py` 的 `HOST`，中文一百种可选）。
-- 小姐的声音：免费的模型能做到的就是这样。Steve 的 MiniMax 账号里有现成的「妩媚御姐」（`wumei_yujie`），中英文全录一遍大约 0.2 美元，要他点头（2026-12-24 问了）。录音照 `scripts/drama_voices.ts` 和它的 workflow 的做法，换掉 `lady-*.mp3` 四个文件和 `rogueLadyLines.ts` 里的秒数就行，画面不用动。
+- 小姐的声音：给 Steve 发了一页试听（中文 A、B、C，英文 1、2、3），线上是「中 A 英 1」。他要是挑别的：在 GitHub 跑「rogue lady voices」，参数 `--take zhC,en2` 这样（一种语言约 0.05 到 0.09 美元，先告诉他），下载产物，再跑 `rogue_lady.py --from <文件夹> --take zhC,en2`，画面不用动。
 - 可以接着做的：客人的帽子（`shared/looks.ts` 的 `HATS`）戴到桌边的团子头上。国王杯要不要改成默认，看 Steve 玩过之后怎么说。
 
 ## 交给别的对话
@@ -136,6 +137,8 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-12-24 Rogue Thirteen: 小姐 speaks with a voice of MiniMax's, and her blown kiss leaves when it is heard
+- 2026-12-24 Rogue Thirteen: a way to record 小姐 with MiniMax voices
 - 2026-12-24 Rogue Thirteen: 小姐, whom anyone can have over to whoever is drinking: a voice of her own, twenty-four lines, six moves; the 2 is her
 - 2026-12-22 Rogue Thirteen: the king's cup, a golden goblet on the table that every king pours into and the last one drinks; one line above the first card to choose it
 - 2026-12-22 Rogue Thirteen: a host who calls the cards out loud and referees the rounds, in Chinese and English; its card shows the real table
