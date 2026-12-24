@@ -2080,8 +2080,9 @@ a.shop-name {
 .choose-what .item-price strong {
   font-size: var(--text-xl);
 }
+/* (its words under the ones above, its room to tap past them) */
 .choose-more {
-  padding: 0;
+  margin-left: calc(var(--space-2) * -1);
 }
 .picks {
   display: flex;
