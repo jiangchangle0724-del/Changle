@@ -20,7 +20,7 @@ const TALL = 640;
 /** What of the picture isn't the floor's: the heading over it, the caption and an app's own buttons under it (paint.ts)... */
 const FREE = { top: 86, bottom: 182, side: 14, right: 0 };
 /** ...and once the board with the address is up. */
-const FREE_END = { top: 48, bottom: 326, side: 14, right: 0 };
+const FREE_END = { top: 62, bottom: 326, side: 14, right: 0 };
 /** The film's first moment on the club's clock (ms): it has been going for a while by then. */
 const ZERO = 60_000;
 
@@ -28,7 +28,7 @@ export async function makeStage(cast: Cast[], script: Script, winner: string | n
   const [THREE, { RoundedBoxGeometry }, { makeClub }] = await Promise.all([import("three"), import("three/examples/jsm/geometries/RoundedBoxGeometry.js"), import("../club/club")]);
   const canvas = document.createElement("canvas");
   let at = -9;
-  const club = makeClub(THREE, RoundedBoxGeometry, canvas, { gels: o.gels, wide: false, calm: false, font: o.font, close: 0.84, onEvent: (what) => at >= 0 && o.heard({ what, at }) });
+  const club = makeClub(THREE, RoundedBoxGeometry, canvas, { gels: o.gels, wide: false, calm: false, font: o.font, close: 0.82, onEvent: (what) => at >= 0 && o.heard({ what, at }) });
   canvas.addEventListener("webglcontextlost", o.lost);
   if (o.plain) {
     // a weaker chip: without the floor's reflections or the shadows (as on the page)

@@ -33,7 +33,7 @@ const END_S = 5;
 export function takesFor(takes: Take[]): Take[] {
   if (takes.length < 2) return takes;
   const last = takes[takes.length - 1];
-  const worth = (t: Take) => t.moved.length * 2 + (t.pose >= 0 ? 1.5 : 0) - (t.pose >= 0 && t.pose === last.pose ? 1 : 0) - t.out.length * 0.2;
+  const worth = (t: Take) => t.moved.length * 2 + (t.pose >= 0 ? 1.5 : 0) - (t.pose >= 0 && t.pose === last.pose ? 2 : 0) - t.out.length * 0.2;
   return [takes.slice(0, -1).reduce((a, b) => (worth(b) > worth(a) ? b : a)), last];
 }
 

@@ -14,9 +14,11 @@ import { Button } from "../../../ui/Button";
 import { resting, wants3d } from "../club/gl";
 import type { Reel } from "./film";
 
+/** (The checks' browsers draw in software, so they play in the drawn club; they ask for a film all the same: a small one, party_test.py.) */
+const asked = () => import.meta.env.DEV && !!(window as unknown as { __fzFilm?: unknown }).__fzFilm;
 let can: boolean | null = null;
-/** The film is drawn in 3D, as the floor is: a phone that shows the drawn club makes none. (Asked once a page.) */
-const able = () => (can ??= canFilm() && wants3d());
+/** The film is drawn in 3D, as the floor is: a phone that shows the drawn club makes none. (Looked into once a page.) */
+const able = () => (can ??= canFilm() && (asked() || wants3d()));
 
 /** `reel`: what the film would be of, once the game is over (null: nothing to show). */
 export function useFreezeFilm({ ended, reel, net = false }: { ended: boolean; reel: () => Omit<Reel, "lang" | "gel"> | null; net?: boolean }): { button: ReactNode; sheet: ReactNode } {

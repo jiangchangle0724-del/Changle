@@ -30,6 +30,7 @@ import { slowGrid, slowSteps, styleOf } from "../src/party/freeze/groove";
 import { SONG_FILES } from "../src/party/freeze/songFiles";
 import { MUSIC_KINDS, musicSays, songName, songsOf } from "../src/party/freeze/songs";
 import { clickIn, heardBy } from "../src/party/freeze/tape";
+import { beatsIn, filmScript, partAt as filmPart, takesFor, type Take } from "../src/party/freeze/film/script";
 import { beatAt, partAt } from "../src/party/freeze/club/time";
 import { floorOf, floorsFor, rowsOf } from "../src/party/freeze/club/layout";
 import { bonesOf, crownRig, LEG, rigOf, seedOf, type Limb } from "../src/party/freeze/club/statue";
@@ -4449,6 +4450,37 @@ test("freeze: round 1 is only dance and freeze; then one new trick a round, then
   const none = planRound(9, { poses: false, slowmo: false, fakes: false }, was, int, "neon");
   ok(none.pose === -1 && !none.slowAt && !none.fakeAt && !none.fresh, "all off: always plain");
   ok(POSES.length === POSE_COUNT, "the server and the pictograms count the same poses");
+});
+
+test("freeze: the film: which rounds are in it, and when everything happens", () => {
+  const take = (round: number, o: Partial<Take> = {}): Take => ({ round, song: "jingle", pose: -1, moved: [], out: [], ...o });
+  // the last one decided it; before it, the one with the most of them going over, better with a pose
+  const night = [take(1, { moved: ["a", "b"] }), take(2, { moved: ["c"], pose: 3 }), take(3, { moved: ["c", "d"], pose: 5 }), take(4), take(5, { moved: ["b"], pose: 5 })];
+  ok(takesFor(night).map((t) => t.round).join() === "1,5", "two went over in rounds 1 and 3, but 3 strikes what the last one does");
+  night[4].pose = 7;
+  ok(takesFor(night).map((t) => t.round).join() === "3,5", "and with another at the end, 3 is the one");
+  ok(takesFor(night.slice(0, 1)).length === 1 && takesFor([]).length === 0, "one round is one round");
+  for (const s of FREEZE_SONGS) {
+    const beat = 60 / s.bpm;
+    for (const secs of [2.8, 3.1]) {
+      const long = beatsIn(s.id, secs);
+      ok(Math.abs(long / beat - Math.round(long / beat)) < 1e-9 && long > 1.6 && long < 4.4, `${s.id}: cut on a beat, ${long.toFixed(2)} s in`);
+    }
+    for (const takes of [[take(1, { song: s.id })], [take(1, { song: s.id, moved: ["a"] }), take(2, { song: s.id, pose: 4, moved: ["b", "c"], out: ["a"] })]]) {
+      const f = filmScript(takes);
+      ok(f.parts[0].k === "open" && f.parts[0].at === 0 && f.parts[f.parts.length - 1].k === "end" && f.parts[f.parts.length - 1].end === f.secs, "from the wood to the winner");
+      ok(f.parts.every((p, i) => p.end > p.at && (!i || p.at === f.parts[i - 1].end)), "one thing after another, no gaps");
+      ok(f.secs > 10 && f.secs < 23, `${f.secs.toFixed(1)} s of it: short enough to be watched to the end`);
+      for (const p of f.parts) {
+        ok(filmPart(f, p.at) === p && filmPart(f, p.end - 0.001) === p, "what's on at a moment");
+        // the camera has come round again before anyone goes over, and there's time to see it
+        if (p.k === "freeze") ok(!p.take.moved.length || (p.falls - p.at > 1.55 && p.end - p.falls > 1.2), "they go over in front of everyone");
+        if (p.k === "end") ok(p.card > p.at && p.music > p.card && p.end - p.card > 3.5, "the address stays long enough to be read");
+      }
+      ok(f.parts[0].k === "open" && f.parts[0].take.out.length === 0 && f.parts[0].take.pose === takes[takes.length - 1].pose, "it opens on everyone striking something, if there was anything to strike");
+    }
+  }
+  ok(filmPart(filmScript(night), 99).k === "end", "and after it, the end");
 });
 
 test("freeze: the songs: where they come from, and which comes next", () => {
