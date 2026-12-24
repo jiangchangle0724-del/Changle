@@ -239,11 +239,41 @@ test("the cities of this phone's world clock are first on offer, and those it br
   // the days found there go with the cities: seven of them now, since no morning is anybody's next day
   expect(await plates(page)).toEqual(callDays(["vancouver", "toronto"], today));
   await expect(page.locator('.pick[aria-pressed="true"]')).toHaveText("这几天");
-  // (from there it's a call whatever the dish)
-  await dish(page, "吃火锅").click();
-  await expect(line(page)).toContainText("温哥华、多伦多");
+  // (Toronto is two hours ahead in winter, and three in summer)
+  await expect(page.locator(".home-awake")).toHaveText(/^你这边 7–2[01] 点，大家都醒着$/);
+  // it's a call whatever it's called
+  await title(page).fill("跨年吃火锅");
   await send(page).click();
-  expect(await made(page)).toMatchObject({ title: "吃火锅", places: ["vancouver", "toronto"] });
+  expect(await made(page)).toMatchObject({ title: "跨年吃火锅", places: ["vancouver", "toronto"] });
+});
+
+test("the cities it brought all taken off again: people who can meet choose what to do, on the turntable", async ({ browser }) => {
+  const page = await phone(browser, HERE);
+  await page.goto("/when/?c=vancouver,china");
+  await expect(dish(page, "吃火锅")).toHaveCount(0);
+  await line(page).click();
+  await city(page, "中国").click();
+  await expect(go(page)).toHaveText("大家都在温哥华");
+  await go(page).click();
+  await expect(front(page)).toHaveAccessibleName("视频聊天");
+  await expect(page.locator(".home-awake")).toHaveCount(0);
+  await expect(line(page)).toContainText("大家都在温哥华");
+  await dish(page, "吃火锅").click();
+  await expect(line(page)).toHaveCount(0);
+  await send(page).click();
+  const state = await made(page);
+  expect([state.title, state.places]).toEqual(["吃火锅", undefined]);
+});
+
+test("a call that has been, made again: only the days are asked for, with the same cities", async ({ browser }) => {
+  const page = await phone(browser, HERE);
+  await page.addInitScript((day) => localStorage.setItem("when.recent", JSON.stringify([{ code: "zzzzzzzz", title: "跟爸妈聊天", mine: true, at: Date.now(), settled: day, seat: true, places: ["vancouver", "china"] }])), addDays(today, -1));
+  await page.goto("/when/?again=zzzzzzzz");
+  await expect(page.locator(".wheel-call")).toBeVisible();
+  await expect(title(page)).toHaveValue("跟爸妈聊天");
+  await expect(line(page)).toContainText("温哥华、中国");
+  await expect(page.locator(".home-awake")).toHaveText("你这边 7–8 点、16–23 点，大家都醒着");
+  await fits(page);
 });
 
 test("a phone somewhere else starts from its own city; one the list has no city for picks two", async ({ browser }) => {

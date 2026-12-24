@@ -14,7 +14,7 @@
 import { feastAt, LUNAR, momentText, PARTY, relayOf, stopText, untilText, wishText } from "../src/tools/clock/feast";
 import { findCities } from "../src/tools/clock/find";
 import { burstsAt, stillBeat } from "../src/tools/clock/fireworks";
-import { clockLink, MAX_CITIES, readLink, readStamp, stamp, voteLink } from "../src/tools/clock/link";
+import { callLink, clockLink, MAX_CITIES, readLink, readStamp, stamp } from "../src/tools/clock/link";
 import { cleanPlaces, clockLink as whenLink } from "../../tools/when/src/engine/call";
 import { ease, slots } from "../src/tools/clock/meet";
 import { PER_PIXEL, QUARTER, REACH, Reel } from "../src/tools/clock/reel";
@@ -145,7 +145,7 @@ eq(JSON.stringify(readLink("")), JSON.stringify({ at: null, ids: [], set: false 
 {
   // on to 约时间, and back from its ticket: each app reads what the other writes
   const cities = CITIES.slice(0, MAX_CITIES + 3).map((c) => c.id);
-  const there = voteLink(at, cities);
+  const there = callLink(at, cities);
   eq(there, `/when/?c=${cities.slice(0, MAX_CITIES).join(",")}&t=20261223T0130Z`, "the vote: the cities it can take, and the day");
   eq(cleanPlaces(new URLSearchParams(there.slice(there.indexOf("?"))).get("c")!.split(",")).join(), cities.slice(0, MAX_CITIES).join(), "约时间 knows every one of them");
   const back = whenLink(["vancouver", "china"], at);
