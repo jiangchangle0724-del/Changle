@@ -23,6 +23,8 @@ export const STAGE_NAME = /\b(choirs?|chor(al|us|ale)|symphon(y|ic)|(?<!\b(?:her
  * studio's 9 pm is a night out.
  */
 const STAGE_ROOM = /\b(arenas?|stadium|coliseum|colosseum|theat(re|er)s?|centre|center|hall|auditorium|ballroom|church|cathedral|amphitheat(re|er)|bowl|forum|pavilion|place)\b/i;
+/** A quartet at a jazz club isn't chamber music ("Jennifer Hayes Quartet" at Frankie's, 24 December 2026). */
+const JAZZ = /\b(jazz|blues|swing)\b/i;
 /** Their labels for a fair, a season or the outdoors: what a run of days labelled music is instead. */
 const FAIR = /^(fairs_and_festivals|seasonal_and_holiday|festivals?)$/i;
 const OUTDOOR = /^(travel_and_outdoor)$/i;
@@ -44,7 +46,7 @@ function hourOf(start: string, allDay: boolean): number {
 export function withMusic(category: Category | null, title: string, labels: readonly string[], venue: string | null, start: string, allDay = false, end: string | null = null): Category | null {
   // a concert by its name classical or choral is a stage show whoever filed it (the AI's "UBC
   // Symphony Orchestra & Choirs" and "Händel's Messiah", 4 December 2026)
-  if (category === "concerts" && STAGE_NAME.test(title)) return "shows";
+  if (category === "concerts" && STAGE_NAME.test(title) && !JAZZ.test(`${title} ${venue ?? ""}`)) return "shows";
   if (category === "career" || category === "family" || !labels.some((l) => MUSIC.test(l))) return category;
   if (labels.some((l) => STAGE_LABEL.test(l)) || STAGE_NAME.test(title)) return "shows";
   if (end && Date.parse(end) - Date.parse(start.length === 10 ? `${start}T00:00:00-07:00` : start) > RUN_MS) {
