@@ -433,7 +433,7 @@ export class Tube {
 
   /* ------------------------------------------------------------------ inside */
 
-  /** what it did, for the checks (scripts/dj_youtube_check.py): when, the step, the status */
+  /** what it did, for the checks: when, the step, the status */
   readonly log: [number, string, string][] = [];
 
   private to(step: Step, status?: TubeStatus) {

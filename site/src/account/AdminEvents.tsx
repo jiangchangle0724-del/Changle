@@ -40,6 +40,8 @@ const tools: Record<string, T> = {
   wish: { zh: "许愿罐", en: "The Wish Jar" },
   // (a game's level of the day, which a friend's link leads straight to: games/hide-crowd/src/client/track.ts)
   "hide-today": { zh: "藏在人群里 · 今日一关", en: "Hide in the Crowd · Today" },
+  // (你画我猜's drawings that are sent as links: party/draw/friend/send.ts)
+  "draw-friend": { zh: "画给朋友猜", en: "Draw for a friend" },
 };
 /** whose toy stands for it, where that isn't its own id */
 const toy = (id: string) => (id === "hide-today" ? "hide" : id);
@@ -66,6 +68,12 @@ const own: Record<string, Partial<Record<StepName, T>>> = {
     open: { zh: "朋友点开", en: "Opened by one" },
     fill: { zh: "朋友过关了", en: "Got through" },
     set: { zh: "比发的人快", en: "And quicker" },
+  },
+  "draw-friend": {
+    open: steps.open,
+    fill: { zh: "猜完了", en: "Guessed it" },
+    set: { zh: "画好一幅", en: "Drew one" },
+    share: steps.share,
   },
 };
 /** The steps a tool on its own address counts ("<tool>-<step>", worker/tool.ts), in order. One that isn't here shows its id, last. */

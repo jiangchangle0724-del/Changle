@@ -5,6 +5,7 @@
 // Pure: practice's room runs one (room.ts), the page keeps the stars (client/levels.ts).
 import { characterForOwner, FEAST_POINTS, livesFor, STALLS, stillIn, type ArenaId, type MatchState, type Mode } from "../engine";
 import type { Level } from "./computers";
+import { dailyAt, dayIn } from "./daily";
 
 /**
  * What a goal counts. To reach (`tags`: players spotted; `quest`: the place's four spots, all of them;
@@ -99,7 +100,11 @@ const CUTS_EVERY_MS = 13_000;
 
 /** a chapter is a place's eight */
 export const CHAPTER = 8;
-export const levelAt = (id: number): LevelSpec | null => LEVELS[id - 1] ?? null;
+/** (or the level of a day: daily.ts) */
+export const levelAt = (id: number): LevelSpec | null => {
+  const day = dayIn(id);
+  return day !== null ? dailyAt(day) : LEVELS[id - 1] ?? null;
+};
 
 /** How the round is made (engine createMatch), for the one playing it. */
 export function levelRules(spec: LevelSpec, me: string) {

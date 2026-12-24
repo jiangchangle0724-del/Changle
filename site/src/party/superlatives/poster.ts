@@ -5,6 +5,7 @@
  * Loaded only when it is asked for (it brings the QR code maker with it).
  */
 import QRCode from "qrcode";
+import { isHotTitle } from "../../data/superlatives";
 import type { T } from "../../i18n";
 import { AV_COLORS } from "../../lib/people";
 import { recapDate, recapLink } from "../../games/recapPoster";
@@ -24,6 +25,8 @@ export type NightPoster = {
   best: string[];
   /** 年终盘点 was in play: these are the year's */
   year?: boolean;
+  /** 打码: the 18+ titles are pixelated. A picture goes to the family chat with a name on it */
+  cover?: boolean;
 };
 
 export const WIDTH = 1080;
@@ -154,6 +157,22 @@ export async function paintNight(p: NightPoster, who: string | null, at = Date.n
     ctx.fillStyle = color;
     ctx.fillText(s, x, y);
   };
+  const covered = (t: T) => !!p.cover && isHotTitle(t);
+  /** What is there now, in squares of `cell`: small, and large again without smoothing. */
+  const pixelate = (x: number, y: number, w: number, h: number, cell: number) => {
+    const small = document.createElement("canvas");
+    small.width = Math.max(1, Math.round(w / cell));
+    small.height = Math.max(1, Math.round(h / cell));
+    const c = small.getContext("2d");
+    if (!c) return;
+    c.imageSmoothingQuality = "high";
+    c.drawImage(canvas, x, y, w, h, 0, 0, small.width, small.height);
+    ctx.save();
+    ctx.shadowBlur = 0;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(small, x, y, w, h);
+    ctx.restore();
+  };
 
   /* ---- the theatre, its front edge just over the band at the foot */
   ctx.fillStyle = night;
@@ -255,9 +274,18 @@ export async function paintNight(p: NightPoster, who: string | null, at = Date.n
     ctx.fillStyle = ribbon;
     pill(540 - tw / 2, 1072, tw, 96, 20);
     words(title, 540, 1122, ink);
-    // why, or what else they took home
-    const others = mine.map(say).filter((x) => x !== say(last.title));
-    const more = others.length ? (zh ? `还拿了：${others.slice(0, 3).join("、")}${others.length > 3 ? " …" : ""}` : `Also: ${others.slice(0, 3).join(", ")}${others.length > 3 ? " …" : ""}`) : say(last.why);
+    if (covered(last.title)) pixelate(540 - tw / 2 + 34, 1084, tw - 68, 72, 24);
+    // why, or what else they took home (the covered ones by number)
+    const others = mine.filter((x) => say(x) !== say(last.title));
+    const told = others.filter((x) => !covered(x)).map(say);
+    const untold = others.length - told.length;
+    const more = told.length
+      ? (zh ? `还拿了：${told.slice(0, 3).join("、")}` : `Also: ${told.slice(0, 3).join(", ")}`) + (told.length > 3 ? " …" : "") + (untold ? (zh ? `，和 ${untold} 个不能说的` : `, and ${untold} we can't print`) : "")
+      : untold
+        ? zh
+          ? `还有 ${untold} 个奖不能说`
+          : `And ${untold} more we can't print`
+        : say(last.why);
     ctx.shadowColor = night;
     ctx.shadowBlur = 14;
     words(fit(ctx, more, (px) => `700 ${px}px ${body}`, 900, 32, 24), 540, 1199, moon);
@@ -344,9 +372,14 @@ export async function paintNight(p: NightPoster, who: string | null, at = Date.n
       const lines = titled[i];
       const widest = Math.max(...lines.map((l) => ctx.measureText(l).width));
       if (widest > cell - 12) ctx.font = `800 ${Math.max(18, Math.floor((titlePx * (cell - 12)) / widest))}px ${display}`;
+      const from = y - titlePx * 0.56;
       for (const line of lines) {
         words(line, x, y, last.won ? gold : moon);
         y += titlePx * 1.18;
+      }
+      if (covered(last.title)) {
+        const w = Math.min(cell - 8, widest + titlePx * 0.5);
+        pixelate(x - w / 2, from, w, titlePx * 1.18 * lines.length - titlePx * 0.06, titlePx * 0.44);
       }
       if (showWhy) {
         const why = fit(ctx, say(last.why), (px) => `600 ${px}px ${body}`, cell - 16, whyPx, 16);

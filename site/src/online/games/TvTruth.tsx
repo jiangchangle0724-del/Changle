@@ -2,6 +2,7 @@ import { Flame } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { CardArt, TruthPicks, type CardKind, type Slots } from "../../games/TruthCard";
 import type { Face } from "../../games/TruthDumpling";
+import { Garland } from "../../games/TruthFest";
 import { TruthRoom, useSpinMood, type RoomMood } from "../../games/TruthRoom";
 import { TruthTable } from "../../games/TruthTable";
 import { WhisperCoin } from "../../games/TruthWhisper";
@@ -110,6 +111,12 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
   const kind: CardKind = v.kind ?? "truth";
   const fating = v.phase === "card" && !!v.rand && !fated && kind !== "secret";
   const slots = useRef<Slots>({});
+  /** the card that's up only comes up on this feast (TruthFest.tsx): not before the light has stopped jumping */
+  const feast = fating ? undefined : v.season;
+  useEffect(() => {
+    if (feast && sound) truthSfx.feast(feast);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [feast, v.chosen]);
 
   const rises = useRises(players, host);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -177,6 +184,7 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
       <div className="tvtd-side" key={`card-${v.chosen}-${v.kind}`} data-kind={kind}>
         <div className={`td-card tvtd-card is-${kind}`} data-kind={kind} data-heat={v.heat}>
           <CardArt kind={kind} lang={lang} />
+          {feast && <Garland season={feast} />}
         </div>
         <p className="tvtd-up">
           {who(v.chosen, kind === "dare" ? "phew" : kind === "truth" ? "picked" : "idle", 80)}

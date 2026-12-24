@@ -18,6 +18,8 @@ import type { ModeShow } from "./modeFx";
 export const PLAY_NAME: Record<Play, Key> = { gauntlet: "playGauntlet", classic: "playClassic", hot: "playHot", crown: "playCrown", statues: "playStatues" };
 export const PLAY_LINE: Record<Play, Key> = { gauntlet: "playGauntletLine", classic: "playClassicLine", hot: "playHotLine", crown: "playCrownLine", statues: "playStatuesLine" };
 export const PLAY_ICON: Record<Play, IconName> = { gauntlet: "cup", classic: "fist", hot: "flame", crown: "crown", statues: "statue" };
+/** each one's colour by its token (styles.css has the same as --mode), for a picture drawn by hand */
+export const PLAY_COLOUR: Record<Play, string> = { gauntlet: "gel-amber", classic: "gel", hot: "gel-coral", crown: "gel-lemon", statues: "gel-cyan" };
 /** about how long each takes (minutes) */
 export const PLAY_MINUTES: Record<Play, number> = { gauntlet: 10, classic: 3, hot: 3, crown: 2, statues: 2 };
 export const MODE_HOW: Record<Mode, Key> = { classic: "howClassic", hot: "howHot", crown: "howCrown", statues: "howStatues" };

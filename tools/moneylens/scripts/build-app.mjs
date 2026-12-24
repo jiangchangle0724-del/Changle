@@ -24,6 +24,8 @@
 //   node scripts/build-app.mjs           build once
 //   node scripts/build-app.mjs --watch   rebuild on change (plain names, nothing minified)
 import { checkBudget, firstScripts } from "./budget.mjs";
+import { mixer } from "./mix.mjs";
+import { packed } from "./pack.mjs";
 import * as esbuild from "esbuild";
 import sharp from "sharp"; // already pinned in the build toolchain by Miniflare
 import { execFileSync } from "node:child_process";
@@ -56,11 +58,15 @@ licences.push(readFile("node_modules/preact/LICENSE", "utf8").then((text) => `Pr
 licences.push(readFile("node_modules/pdfjs-dist/LICENSE", "utf8").then((text) => `PDF.js (pdfjs-dist), Apache License 2.0\n\n${text}`));
 await writeFile(`${out}/licences.txt`, `心里有数 · MoneyLens: third-party fonts and code, and their licences.\n\n${(await Promise.all(licences)).join("\n\n")}`);
 
-const css = async () => (await Promise.all(["web/app/fonts/fonts.css", "web/app/tokens.css", "web/app/styles.css"].map((file) => readFile(file, "utf8")))).join("\n");
+const first = async () => (await Promise.all(["web/app/fonts/fonts.css", "web/app/tokens.css", "web/app/styles.css"].map((file) => readFile(file, "utf8")))).join("\n");
 
 // CSS entries give the screen sheets the same content hashes and watch behaviour as scripts.
 const sheets = Object.fromEntries((await readdir("web/app/styles")).filter((file) => file.endsWith(".css"))
   .map((file) => [file.slice(0, -4), `web/app/styles/${file}`]));
+// (the colours that never change are mixed here, not on the phone: mix.mjs)
+const mix = async () => mixer([await first(), ...(await Promise.all(Object.values(sheets).map((file) => readFile(file, "utf8"))))].join("\n"));
+const css = async () => (await mix())(await first());
+const mixed = { name: "mixed", setup: (build) => build.onLoad({ filter: /[\\/]web[\\/]app[\\/]styles[\\/][^\\/]+\.css$/ }, async ({ path }) => ({ contents: (await mix())(await readFile(path, "utf8")), loader: "css" })) };
 const sheetNames = (metafile) => Object.keys(metafile.outputs).filter((path) => path.endsWith(".css")).map((path) => path.split("/").pop()).sort();
 
 async function page(metafile, cssName, styles, demo = false) {
@@ -135,6 +141,7 @@ const options = {
   jsxImportSource: "preact",
   legalComments: "none",
   logLevel: "warning",
+  plugins: [packed, mixed],
 };
 
 // Building the demo separately keeps its in-memory server out of the app,
@@ -147,8 +154,8 @@ if (watch) {
     await writeFile(`${out}/assets/app.css`, await css());
     await page(metafile, "app.css", sheetNames(metafile));
   };
-  const ctx = await esbuild.context({ ...options, sourcemap: "inline", plugins: [{ name: "pages", setup: (build) => build.onEnd(pages) }] });
-  const demo = await esbuild.context({ ...demoOptions, sourcemap: "inline", plugins: [{ name: "demo", setup: (build) => build.onEnd(({ metafile }) => metafile && page(metafile, "app.css", Object.keys(sheets).map(name => name + ".css"), true)) }] });
+  const ctx = await esbuild.context({ ...options, sourcemap: "inline", plugins: [packed, mixed, { name: "pages", setup: (build) => build.onEnd(pages) }] });
+  const demo = await esbuild.context({ ...demoOptions, sourcemap: "inline", plugins: [packed, mixed, { name: "demo", setup: (build) => build.onEnd(({ metafile }) => metafile && page(metafile, "app.css", Object.keys(sheets).map(name => name + ".css"), true)) }] });
   await Promise.all([ctx.watch(), demo.watch()]);
   console.log("watching…");
 } else {

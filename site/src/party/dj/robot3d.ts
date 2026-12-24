@@ -12,12 +12,11 @@ export const SLOW_MS = 50;
 export const WATCH_MS = 2500;
 export const WATCH_FRAMES = 10;
 
-/** The checks' browsers draw WebGL in software only: they take the robots anyway (dj_dance_check.py,
- * dj_floor3d_check.py). */
+/** The checks' browsers draw WebGL in software only: they take the 3D anyway. */
 export const anyGl = () => import.meta.env.DEV && (window as unknown as { __djAnyGl?: boolean }).__djAnyGl === true;
 
 /** Whether the robots' first frames are watched for speed: always, but in the checks' browsers only
- * when they ask (dj_floor3d_check.py slows one down on purpose, to see the drawn floor come back). */
+ * when they ask. */
 export const watchFrames = () => !anyGl() || (import.meta.env.DEV && (window as unknown as { __djWatch?: boolean }).__djWatch === true);
 
 /**

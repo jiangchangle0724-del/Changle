@@ -14,6 +14,8 @@
  * "MOBILE REPAIR"), so it takes two of them, or one with a number, a direction or nothing after it.
  */
 
+import { codeOf } from "./aft";
+
 const set = (words: string): ReadonlySet<string> => new Set(words.split(" "));
 
 /** By what means. */
@@ -66,13 +68,13 @@ const CODE = /^\s*\[[A-Z]{2}\]\s*/;
 const CHEQUE = /^\s*\[CK\]\s*(?:NO\.?\s*)?(\d+)\s*$/i;
 
 /**
- * What a bank ends some lines with, after the name: its own mark ("_V", "BPY", "PAY/PAY"), and what a purchase came to
- * in another currency ("42.08_V", "20.00 USD @ 1.3846").
+ * What a bank ends some lines with, after the name: its own mark ("_V", "BPY"), what kind of payment it is ("PAY/PAY",
+ * aft.ts), and what a purchase came to in another currency ("42.08_V", "20.00 USD @ 1.3846").
  */
-const TAIL = /\s+(?:(?:\d[\d,]*\.\d{2}\s?(?:US)?)?_[A-Z]|MSP|BPY|(?:MSP|BPY|PAY|INS|MTG|RLS|LNS|TAX|FEE|INV|DIV)\/[A-Z]{3}|\d[\d,]*\.\d{2}\s?[A-Z]{3}\s?@\s?\d+(?:\.\d+)?)\s*$/i;
+const TAIL = /\s+(?:(?:\d[\d,]*\.\d{2}\s?(?:US)?)?_[A-Z]|MSP|BPY|([A-Z]{2,3}\/[A-Z]{2,3})|\d[\d,]*\.\d{2}\s?[A-Z]{3}\s?@\s?\d+(?:\.\d+)?)\s*$/i;
 function withoutTail(who: string): string {
   let left = who;
-  for (let m = TAIL.exec(left); m && m.index > 0; m = TAIL.exec(left)) left = left.slice(0, m.index);
+  for (let m = TAIL.exec(left); m && m.index > 0 && (!m[1] || codeOf(m[1])); m = TAIL.exec(left)) left = left.slice(0, m.index);
   return left;
 }
 

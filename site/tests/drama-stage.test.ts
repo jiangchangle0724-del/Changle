@@ -6,6 +6,8 @@ import { GROUPS, MOODS, PK_STYLES, SCENES } from "../src/data/drama";
 import { CLASSICS } from "../src/data/dramaClassics";
 import { pageOf, type BookPage } from "../src/data/dramaPages";
 import { hasScript, pagePath } from "../src/data/dramaScriptIds";
+import { FX, PLACES, TUNES } from "../src/data/dramaFoley";
+import { STAGING } from "../src/data/dramaStaging";
 import { TWIST_S } from "../src/data/dramaTwistTimes";
 import { LEAD, VOICE } from "../src/data/dramaVoice";
 import { ACTS, GALA, openingOf, SHOW, stamp } from "../src/data/dramaVoiceWords";
@@ -16,6 +18,12 @@ import { bitsOf } from "../src/party/drama/cues";
 import { byWord, phrases } from "../src/party/drama/Words";
 import { CAPTIONS, FILLERS, HEADS, QUOTES } from "../src/data/dramaPaper";
 import { beatOf, frontPage, type Story } from "../src/party/drama/frontPage";
+import { BLOWS } from "../src/party/drama/blows";
+import { FLIES, FLY } from "../src/party/drama/flyIns";
+import { DIRECTED, heardIn } from "../src/party/drama/directions";
+import { stagingOf, stepOf } from "../src/party/drama/scape";
+import { KINDS } from "../src/data/dramaKit";
+import { READ_KINDS } from "../src/data/dramaReadingKinds";
 
 /** a few of the site's player colours (account/Avatar.tsx) */
 const AV_COLORS = ["#b072ff", "#4be38f", "#ffb82e", "#31b9ff", "#ff5fa2", "#b6e83a", "#ff6b5e"];
@@ -231,6 +239,48 @@ test("the narrator: every line of his is recorded in both languages, where the t
   }
   // (not a failure: the game announces such a scene without its story until scripts/drama_voice.py is run again)
   if (old.length) console.log(`     to record again: ${old.length} (${old.slice(0, 4).join(", ")}${old.length > 4 ? "…" : ""})`);
+});
+
+test("every story is staged: its place, its effects and its music are recorded, and each of its four steps has a light", () => {
+  const site = join(dirname(fileURLToPath(import.meta.url)), "..");
+  const file = (dir: string, name: string) => existsSync(join(site, "public/sounds/drama", dir, `${name}.mp3`));
+  const css = readFileSync(join(site, "src/party/drama/living.css"), "utf8");
+  const sky = readFileSync(join(site, "src/party/drama/sky.ts"), "utf8");
+  const want = [...SCENES.map((s) => s.id), ...CLASSICS.map((c) => `classic-${c.id}`), ...READ_KINDS.map((k) => `read-${k.key}`), "pk", ...KINDS.map((k) => `kind-${k.key}`)];
+  const none = want.filter((id) => !STAGING.has(id));
+  ok(!none.length, `a line for every story, reading and duel (${none.slice(0, 5).join(", ")})`);
+  ok([...STAGING.keys()].every((id) => want.includes(id)), "and none for a story that's gone");
+  const missing = new Set<string>();
+  for (const [id, s] of STAGING) {
+    for (const [b, loud] of s.beds) if (!PLACES[b] || !file("place", b) || !(loud >= 1 && loud <= 9)) missing.add(`${id}: place ${b}.${loud}`);
+    for (const t of s.tune) if (!TUNES[t]?.length) missing.add(`${id}: tune ${t}`);
+    for (const x of [...s.now, ...s.steps.flat(), ...s.twist]) if (!FX[x] || !file("fx", x)) missing.add(`${id}: ${x}`);
+    if (s.looks.length !== 4) missing.add(`${id}: ${s.looks.length} lights`);
+    for (const [light, k] of s.looks) {
+      if (!css.includes(`.dm-look[data-light="${light}"]`) || !css.includes(`.dm-spill-light[data-light="${light}"]`)) missing.add(`${id}: light ${light}`);
+      if (k && !new RegExp(`^  ${k}: \\{ |"${k}"`, "m").test(sky)) missing.add(`${id}: sky ${k}`);
+    }
+  }
+  ok(!missing.size, `everything a story asks for is there (${[...missing].slice(0, 6).join("; ")})`);
+  for (const [mood, list] of Object.entries(TUNES)) for (const [f, from, to] of list) ok(file("tune", f) && to - from > 10 && from > 0, `${mood}: ${f} goes round`);
+  for (const [name, [from, to]] of Object.entries(PLACES)) ok(to - from > 6, `${name} goes round (${from} to ${to})`);
+  // what comes down on strings, and what shakes the set, go with sounds there are
+  ok(Object.entries(FLIES).every(([x, art]) => x in FX && art in FLY), `every prop goes with a sound (${Object.keys(FLIES).filter((x) => !(x in FX)).join(", ")})`);
+  ok(Object.keys(FLY).every((k) => Object.values(FLIES).includes(k as keyof typeof FLY)), "and every prop is somebody's");
+  ok(Object.keys(BLOWS).every((x) => x in FX), `every blow goes with a sound (${Object.keys(BLOWS).filter((x) => !(x in FX)).join(", ")})`);
+  ok(Object.values(FLY).every((x) => drawn(x)), "the props draw");
+  // 台词里的动作: a direction in brackets is heard as the words get to it, in either language
+  ok(DIRECTED.every((x) => x in FX), `every direction's sound is recorded (${DIRECTED.filter((x) => !(x in FX)).join(", ")})`);
+  const toast = { say: { zh: "欢迎大家——（噗——）谁干的！", en: "Welcome, everyone... (pffbbt!) Who did that!" }, ask: { zh: "（举杯）你来说。", en: "(raises a glass) You tell us." } };
+  const [zh, en] = [heardIn(toast, true), heardIn(toast, false)];
+  ok(zh.map((x) => x.name).join() === "fart,clink" && en.map((x) => x.name).join() === "fart,clink" && zh[0].at > 600 && zh[1].at > zh[0].at + 1000, `in its place (${JSON.stringify(zh)}, ${JSON.stringify(en)})`);
+  ok(!heardIn({ say: { zh: "（微笑）没事。", en: "(smiles) It's nothing." }, ask: null }, true).length, "and one with nothing to hear is only played");
+  // a story written at the table has the place of the scene whose picture it borrowed, and sounds that go with any
+  const own = stagingOf({ mode: "show", scene: { id: "x-own", kind: "love", art: "love-rainy-umbrella" } } as never, STAGING);
+  ok(own?.beds.some(([b]) => b === "rain") && own.steps === STAGING.get("kind-love")!.steps, "one written at the table: the rain of its picture");
+  ok(stagingOf({ mode: "show", scene: { id: "x-own", kind: "crime" } } as never, STAGING) === STAGING.get("kind-crime"), "and with no picture, its kind's");
+  const at = (kind: string, i: number, n: number, step = 0, free = false) => stepOf({ phase: "act" } as never, { kind, i, n, step, free } as never);
+  ok(at("read", 0, 12) === 0 && at("read", 6, 12) === 2 && at("read", 11, 12) === 3 && at("turn", 1, 2, 1) === 2 && at("line", 5, 8, 2) === 2 && at("line", 8, 8, 3, true) === 3, "a reading goes through all four lights, a duel through two");
 });
 
 if (failed) {

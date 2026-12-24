@@ -68,6 +68,7 @@ jobs:
       - run: npx tsx tests/punchline.test.ts
       - run: npx tsx tests/superlatives-host.test.ts
       - run: npx tsx tests/superlatives-met.test.ts
+      - run: npx tsx tests/superlatives-titles.test.ts
       - run: npx tsx tests/dj-presets.test.ts
       - run: npx tsx tests/dj-party.test.ts
       - run: npx tsx tests/dj-sound.test.ts
@@ -78,6 +79,7 @@ jobs:
       - run: npx tsx tests/drawboard.test.ts
       - run: npx tsx tests/drawstreet.test.ts
       - run: npx tsx tests/draweye.test.ts
+      - run: npx tsx tests/drawfriend.test.ts
       - run: npx tsx tests/rules.test.ts
       - run: npx tsx tests/mail.test.ts
       - run: npx tsx tests/cutout.test.ts

@@ -2,10 +2,11 @@
 """你画我猜's photographs for its card (看图就会, src/games/rules/frames.ts), and the picture its link carries
 when somebody shares it, all made with the game's own light board and street (src/party/draw/neon/).
 
-  python3 scripts/art/draw_how.py [address] [word guess dark link]     the site must be running (npm run dev), Playwright, Pillow and imagequant here
+  python3 scripts/art/draw_how.py [address] [word guess dark link ask]     the site must be running (npm run dev), Playwright, Pillow and imagequant here
 
 Writes public/art/v1/how/draw-word.{zh,en}.webp, draw-guess.{zh,en}.webp and draw-dark.webp, 1080 x 454, and
-public/og/draw-and-guess.png, 1200 x 630. No picture has anyone drinking, so they do for a table with its own
+public/og/draw-and-guess.png, 1200 x 630; and public/og/guess-my-drawing.jpg, what a chat shows with a drawing somebody
+sent for a friend to guess (画给朋友猜, src/party/draw/friend). No picture has anyone drinking, so they do for a table with its own
 penalty too. A picture that is live is never changed in place (docs/ART.md): give the new one a new name. The
 link's picture is kept a day at most and may be. Works without a graphics chip, in a minute.
 """
@@ -17,7 +18,7 @@ from playwright.sync_api import sync_playwright
 
 ARGS = sys.argv[1:]
 BASE = next((a for a in ARGS if a.startswith("http")), "http://127.0.0.1:5173").rstrip("/")
-WANT = [a for a in ARGS if not a.startswith("http")] or ["word", "guess", "dark", "link"]
+WANT = [a for a in ARGS if not a.startswith("http")] or ["word", "guess", "dark", "link", "ask"]
 PUBLIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../public")
 HOW = os.path.join(PUBLIC, "art/v1/how")
 
@@ -136,8 +137,8 @@ STREET = """async ({ w, h, signs, plan, html }) => {
 }"""
 
 
-def bubble(text, x, y, right=False):
-    return f'<p class="so-says" {"data-right" if right else ""} style="position:absolute;left:{x}px;top:{y}px;margin:0;animation:none;font-size:23px;padding:6px 17px;{"border-radius:19px 19px 5px 19px" if x > 270 else ""}">{text}</p>'
+def bubble(text, x, y, right=False, size=23, far=270):
+    return f'<p class="so-says" {"data-right" if right else ""} style="position:absolute;left:{x}px;top:{y}px;margin:0;animation:none;font-size:{size}px;padding:6px 17px;{"border-radius:19px 19px 5px 19px" if x > far else ""}">{text}</p>'
 
 
 def dumpling(pose, x, y, size, flip=False):
@@ -247,4 +248,32 @@ with sync_playwright() as p:
         # (a preview should weigh little: 256 colours, the ones an eye misses least)
         imagequant.quantize_pil_image(im, dithering_level=0.5, max_colors=256).save(path, optimize=True)
         print("link", os.path.getsize(path) // 1024, "KB", flush=True)
+        page.context.close()
+    if "ask" in WANT:
+        # a drawing not half done yet, and nobody can tell. (Some chats show the middle square only: the words fit in it)
+        page = screen(b, "zh", 1200, 640, 2)
+        ear = CAT[2]
+        page.evaluate(
+            WALL,
+            {
+                "w": 1200,
+                "h": 630,
+                "board": {"x": 437, "y": 40, "size": 326},
+                "lines": CAT[:2],
+                "live": {**ear, "p": ear["p"][:20]},
+                "look": {"fuse": 0.62, "frame": 0.95, "tip": 1.1, "lit": 1.2, "spill": 1.25, "haze": 0.22},
+                "sparks": [{"fuse": True, "many": 22, "fast": 190, "wide": 5, "color": "#ffcf6b"}],
+                "html": dumpling("point", 236, 262, 290)
+                + bubble("茶壶？", 196, 66, size=38, far=600)
+                + dumpling("wow", 966, 262, 290)
+                + bubble("兔子？", 880, 66, size=38, far=600)
+                + neon_word("猜猜我画的是什么？", 612, 462, 66, True)
+                + '<b class="en-display" style="position:absolute;left:600px;top:532px;translate:-50% -50%;white-space:nowrap;font-size:34px;line-height:1;color:#f5f4fd;text-shadow:0 0 14px #0e0c22,0 0 6px #0e0c22">Guess what I drew</b>'
+                '<span style="position:absolute;left:600px;top:586px;translate:-50% -50%;color:#d9d6ee;font:700 24px/1 var(--font-text);text-shadow:0 0 12px #0e0c22,0 0 5px #0e0c22">changle.ca</span>',
+            },
+        )
+        im = take(page, 1200, 630).resize((1200, 630), Image.LANCZOS)
+        path = os.path.join(PUBLIC, "og/guess-my-drawing.jpg")
+        im.save(path, quality=88, subsampling=0, progressive=True)
+        print("ask", os.path.getsize(path) // 1024, "KB", flush=True)
     b.close()

@@ -168,7 +168,7 @@ test("the inbox's file goes once all of its statements are in the vault, and not
   await looked(store, month("09"), "Maple");
   const items = await listOf(store, [twoAccounts, month("10"), month("11")], ["drop-two", undefined, "drop-one"]);
   assert.deepEqual(finishedDrops(items), []);
-  const half = items.map((item, n) => (n === 0 ? savedItem(item, "account", found(item).statement, { added: 11, skipped: 0 }) : item));
+  const half = items.map((item, n) => (n === 0 ? savedItem(item, "account", found(item).statement, { added: 11, skipped: 0, filled: 0 }) : item));
   assert.deepEqual(finishedDrops(half), [], "its other account is not in yet");
   const now = await saveTogether(store, items, suggest(store), again, here);
   assert.deepEqual(finishedDrops(now.items).sort(), ["drop-one", "drop-two"]);

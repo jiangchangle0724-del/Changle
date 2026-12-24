@@ -119,8 +119,8 @@ test("a weekend, from the home page to the ticket, on two phones", async ({ brow
   await expect(sheet(host).locator(".words-text")).toHaveText(/^"玩桌游"\nThe time is set: \w{3}, \w{3} \d+, evening\. All 2 can come\. See the link for details\.\n/);
   await closeSheet(host);
 
-  // on to 随便 with the day and dinner time, in one tap: the host only, so one gathering opens one table
-  await expect(host.getByRole("link", { name: "去哪吃" })).toHaveAttribute("href", `/eat/?from=when&date=${days[0]}&time=18%3A30&occasion=friends`);
+  // on to 随便 with the day, dinner time and the ticket it's for, in one tap: the host only, so one gathering opens one table
+  await expect(host.getByRole("link", { name: "去哪吃" })).toHaveAttribute("href", `/eat/?from=when&date=${days[0]}&time=18%3A30&occasion=friends&ticket=${code}`);
   await guest.getByRole("button", { name: "去哪吃" }).click();
   await expect(sheet(guest)).toContainText("等发起人");
   await expect(sheet(guest).locator("a")).toHaveCount(0);
@@ -174,8 +174,9 @@ test("someone who can't make any of it says so, and is counted", async ({ browse
   await expect(page.locator(".missing")).toHaveText("名单上的人都填了");
 });
 
-test("a day more than a week away: 随便 opens for it that week, and choosing again takes the ticket back", async ({ browser, request }) => {
-  const p = await plan(request, "下下周烧烤", { days: ahead(14), people: { Steve: on(ahead(14), "eve:8"), 阿May: on(ahead(14), "eve:8") }, host: "Steve" });
+test("a day more than four weeks away: 随便 opens for it later, and choosing again takes the ticket back", async ({ browser, request }) => {
+  const days = [day(30), day(31)];
+  const p = await plan(request, "下个月烧烤", { days, people: { Steve: on(days, "eve:0"), 阿May: on(days, "eve:0") }, host: "Steve" });
   const host = await open(browser, p, "host");
   await host.getByRole("button", { name: /^就定/ }).click();
   await host.getByRole("button", { name: "去哪吃" }).click();

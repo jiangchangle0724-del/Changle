@@ -14,6 +14,7 @@ import type { LcColor, LcPending } from "./lastcard/cards";
 import type { BestLine, How, TitleId } from "./punchline";
 import type { StraightFaceView } from "./straightface/types";
 import type { Hat } from "./looks";
+import type { Season } from "./season";
 
 export const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 export const CODE_RE = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}$/;
@@ -243,6 +244,8 @@ export type TruthView = {
   rand?: boolean;
   /** the card on the table is one the table wrote */
   own?: boolean;
+  /** ...or one that only comes up on a feast (data/truthFestive.ts): which */
+  season?: Season;
   /** the table's own cards still to come, and how many this phone wrote (never their words) */
   slips?: { truth: number; dare: number; mine: number };
   /** this phone's player still has their one free swap */
@@ -1029,6 +1032,8 @@ export type DramaView = {
   voice?: boolean;
   /** 名场面: each step is read out as the act gets to it */
   steps?: boolean;
+  /** 现场声: the story's own place, effects and music (absent from an older server: on) */
+  scape?: boolean;
   /**
    * 看原片: a famous scene's original is on, on the big screen. `n`: which of `classic.clips`; `from`, `at`: how far in
    * it was (seconds), and since when it has been going from there; `say`: it wants a tap on the screen first, or it won't play
@@ -1073,8 +1078,11 @@ export type DramaView = {
    * 跟读, while the act plays (`shared/dramaCue.ts`): it is on cue `i` of `n` (at `n`, the last has
    * been read and the stage is free), since `at` on the table's clock; what a cue is depends on `kind`.
    */
-  /** `hold`: how long the twist has the stage when the narrator says it, ms (a built-in scene's, as recorded) */
-  cue?: { kind: "line" | "read" | "turn" | "beat"; n: number; i: number; at: number; twist: number | null; hold?: number } | null;
+  /**
+   * `hold`: how long the twist has the stage when the narrator says it, ms (a built-in scene's, as recorded);
+   * `turned`: when the act got to its third step, where the music turns
+   */
+  cue?: { kind: "line" | "read" | "turn" | "beat"; n: number; i: number; at: number; twist: number | null; hold?: number; turned?: number } | null;
   voted: string[];
   myVote: { guess: string | null; stars: Record<string, number> } | null;
   result: {

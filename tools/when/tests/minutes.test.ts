@@ -169,6 +169,6 @@ test("the calendar, the words for the group and the meal start at the minutes th
   );
   assert.equal(mealTime("eve", at(19, 30)), "19:30");
   assert.equal(mealTime("dawn", at(1, 5)), "01:05");
-  assert.match(eatLink({ day: SAT, part: "eve", from: at(19, 30) }), /&time=19%3A30&/);
-  assert.match(eatLink({ day: SAT, part: "eve" }), /&time=18%3A30&/, "no minutes: dinner at 18:30");
+  assert.match(eatLink({ code: "abcdefgh", day: SAT, part: "eve", from: at(19, 30) }), /&time=19%3A30&/);
+  assert.match(eatLink({ code: "abcdefgh", day: SAT, part: "eve" }), /&time=18%3A30&/, "no minutes: dinner at 18:30");
 });
