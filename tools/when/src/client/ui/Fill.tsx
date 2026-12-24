@@ -2,7 +2,7 @@
 // (有空, 尽量来) and are the legend at once; a few chips fill many cells; everything else (a sentence,
 // another gathering's answers, a time to the minute) is one tap further away. Nobody is asked who
 // they are until they have filled in.
-import { ChevronDown, ChevronRight, Globe, MessageCircle, Moon, Send } from "lucide-preact";
+import { ChevronDown, ChevronRight, Globe, MapPin, MessageCircle, Moon, Send } from "lucide-preact";
 import type { Ref } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { layOf, parseSlot } from "../../engine";
@@ -181,9 +181,18 @@ export function Fill({
     </>
   );
 
+  // (where it is says more to someone who is deciding than how many have answered, whose faces are beside it)
+  const place = view.where?.kind === "known" ? view.where.name : null;
   const meta = (
-    <p class="meta">
-      <span>{view.answered === 0 ? t("answeredNone") : t("answered", { n: view.answered })}</span>
+    <p class="meta" data-place={place ? "" : undefined}>
+      {place ? (
+        <span class="meta-place">
+          <MapPin size={15} strokeWidth={2.4} aria-hidden="true" focusable="false" />
+          <span>{place}</span>
+        </span>
+      ) : (
+        <span>{view.answered === 0 ? t("answeredNone") : t("answered", { n: view.answered })}</span>
+      )}
       {state.deadline !== null && <span data-late={late ? "" : undefined}>{late ? t("deadlineOver") : state.auto && !state.settled ? t("deadlineSets", { when: say.soon(state.deadline, Date.now()) }) : t("deadlineMeta", { when: say.moment(state.deadline) })}</span>}
     </p>
   );

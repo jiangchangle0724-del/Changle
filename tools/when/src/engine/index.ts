@@ -21,6 +21,7 @@ export * from "./rank";
 export * from "./reader";
 export * from "./sentence";
 export * from "./slots";
+export * from "./spot";
 export * from "./start";
 export * from "./text";
 export * from "./time";

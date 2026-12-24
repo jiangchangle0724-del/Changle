@@ -18,6 +18,7 @@ import { AddToCalendar } from "./Calendar";
 import { Foot, glued, still, useLang } from "./common";
 import { Faces } from "./Faces";
 import { Plate } from "./Plate";
+import { SpotLine } from "./Spot";
 import { StartPoll } from "./Start";
 import type { View } from "./view";
 import { WeatherCredit, WeatherLine } from "./Weather";
@@ -74,6 +75,7 @@ export function Ticket({
   onPeople,
   onStarts,
   onTime,
+  onSpot,
   children,
 }: {
   g: Gathering;
@@ -96,6 +98,8 @@ export function Ticket({
   onPeople: () => void;
   onStarts: () => void;
   onTime: () => void;
+  /** write where it is, or change it */
+  onSpot: () => void;
   children: ComponentChildren;
 }) {
   const lang = useLang();
@@ -265,6 +269,8 @@ export function Ticket({
           )}
           <WeatherLine as="p" weather={weather} soon={!begun && view.weatherSoon(settled.day)} />
           {say.call && <PlaceTimes at={say.elsewhere(settled.day, settled.part, settled.from, settled.to)} />}
+          {/* (once it's over and there's a bill, that's what there is to know) */}
+          {!say.call && !(past && bill) && <SpotLine code={state.code} where={view.where} onAdd={g.host && !begun ? onSpot : undefined} />}
           {state.starts.length > 0 && !begun && (
             <StartPoll time={(minutes) => say.clock(settled.day, minutes)} arriving={!asked} times={state.starts} people={view.people} me={g.me} host={g.host} onVote={(starts) => (g.me ? void g.vote(starts) : onCome(starts[0]))} onSet={(at) => void g.act({ do: "start", at })} onChange={onStarts} />
           )}
@@ -290,14 +296,11 @@ export function Ticket({
             <Acts all={acts} hint={hint} second={!counts && !past} />
           </>
         ) : (
-          <>
-            <AddToCalendar state={state} second={!counts} />
-            {(counts || g.host) && cloneElement(tell, { class: "btn btn-white btn-block btn-lg" })}
-          </>
+          <AddToCalendar state={state} where={view.where?.kind === "known" ? view.where.name : undefined} second={!counts} beside={(counts || g.host) && tell} />
         )}
       </div>
 
-      {!past && <After view={view} host={g.host} onStarts={window && !begun ? onStarts : undefined} onTime={window ? onTime : undefined} onReopen={() => void g.act({ do: "reopen" })} />}
+      {!past && <After view={view} host={g.host} onStarts={window && !begun ? onStarts : undefined} onTime={window ? onTime : undefined} onSpot={view.where && !say.call ? onSpot : undefined} onReopen={() => void g.act({ do: "reopen" })} />}
       {children}
       {weather && <WeatherCredit />}
       {/* on a phone it's under the thumb, where every screen has its main button, however long the ticket */}

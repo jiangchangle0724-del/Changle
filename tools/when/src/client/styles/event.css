@@ -78,6 +78,29 @@
   font-size: var(--text-sm);
   font-weight: 500;
 }
+/* where it is, in one line with the deadline: a long name is cut short */
+.meta[data-place] {
+  flex-wrap: nowrap;
+}
+.meta[data-place] > :not(.meta-place) {
+  flex: none;
+}
+.meta-place {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  color: var(--color-text);
+  font-weight: 700;
+}
+.meta-place svg {
+  flex: none;
+}
+.meta-place span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .meta [data-late] {
   color: var(--ink-warn);
   font-weight: 700;

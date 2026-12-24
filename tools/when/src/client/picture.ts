@@ -23,6 +23,8 @@ type Common = {
   /** where the code leads, and the address printed for anyone who would rather type it */
   url: string;
   site: string;
+  /** where it is */
+  place?: string;
 };
 export type Invitation = Common & {
   kind: "invite";
