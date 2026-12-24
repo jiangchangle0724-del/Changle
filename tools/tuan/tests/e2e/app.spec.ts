@@ -1,7 +1,7 @@
 // The tool as an app on a phone's home screen: what the page says of it (manifest.webmanifest, its
 // icons), and the service worker (src/client/sw.js) that keeps an order opened on this phone, so it
 // opens again with no network, said to be as it was. (How it's put there: install.spec.ts.)
-import { expect, test, type Page } from "@playwright/test";
+import { chromium, expect, test, type Browser, type Page } from "@playwright/test";
 import { SESSION } from "../accounts.ts";
 import { order, phone, start } from "./help.ts";
 
@@ -65,7 +65,16 @@ test("an order opened on this phone opens again with no network, said to be as i
   await expect(buyer.locator(".live")).toHaveText("实时更新");
 });
 
-test("how many wait is on the app's icon: as 今天 counted them, and one more with each push that brings one while it's shut", async ({ browser, browserName, request }) => {
+// (the small Chromium these tests run in on GitHub has no place for a number on an icon, and dies when a service worker asks
+// for one: the whole of it, then, which was downloaded with it)
+let whole: Browser | null = null;
+test.afterEach(async () => {
+  await whole?.close();
+  whole = null;
+});
+test("how many wait is on the app's icon: as 今天 counted them, and one more with each push that brings one while it's shut", async ({ browser: small, browserName, request }) => {
+  if (browserName === "chromium" && !process.env.PW_CHROME) whole = await chromium.launch({ channel: "chromium" });
+  const browser = whole ?? small;
   const at = await start(request);
   const seen = async (page: Page) => page.evaluate(async () => (await (await caches.open("tuan-waiting")).match("/tuan/waiting"))?.text() ?? "");
   const shop = await phone(browser, { session: SESSION.leader, serviceWorkers: "allow" });
