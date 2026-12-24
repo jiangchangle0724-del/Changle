@@ -49,7 +49,8 @@ const SLATE_MS = 2600;
 const BREATH_MS = 250;
 /**
  * 剧情反转 has the stage until everyone has read it, or the narrator has said it: the sting, 「剧情反转！」, then
- * the twist, in whichever language takes longer (measured: scripts/drama_voice.py). The same on every screen.
+ * the twist, in whichever language takes longer. A built-in scene's comes with the cue (`hold`: as long as its
+ * recording); this is for one written at the table, which the browser's own voice reads. The same on every screen.
  */
 export const twistMs = (t: T, told: boolean) =>
   told ? Math.min(15_000, Math.max(6000, 3300 + Math.max(Array.from(t.zh).length * 206, t.en.length * 65))) : Math.min(9000, Math.max(5000, 1800 + Array.from(t.zh).length * 175));
@@ -89,7 +90,7 @@ export function cueOf(v: V, i: number): LiveCue | null {
   const beats = beatsOf(v);
   const pid = free || who === null ? null : (v.cast[who]?.pid ?? null);
   const after = i + 1 < n ? cueAt(kind, i + 1, v.cast.length).who : null;
-  const hold = !free && c.twist !== null && i === c.twist && v.twist ? twistMs(v.twist, v.voice !== false) : 0;
+  const hold = !free && c.twist !== null && i === c.twist && v.twist ? (v.voice !== false && c.hold) || twistMs(v.twist, v.voice !== false) : 0;
   const base: LiveCue = { kind, i, n, at, starts: at + (hold || (i === 0 ? SLATE_MS : BREATH_MS)), twistUntil: hold ? at + hold : 0, free, step, who: pid, next: after === null ? null : (v.cast[after]?.pid ?? null), say: null, ask: null, to: null, beat: beats[step] ?? null, trait: null };
   if (free) return base;
   const me = who === null ? null : v.cast[who];

@@ -24,7 +24,7 @@ ok = T.ok
 def quiet(ctx):
     """Visitor numbers count people, not this (AGENTS.md)."""
     ctx.route(re.compile(r"/cdn-cgi/rum|beacon\.min\.js"), lambda r: r.abort())
-    ctx.route("**/api/ev", lambda r: r.fulfill(status=204, body="", headers={"access-control-allow-origin": "*"}))
+    ctx.route(re.compile(r"/api/(ev|oops)$"), lambda r: r.fulfill(status=204, body="", headers={"access-control-allow-origin": "*"}))
 
 
 def errors(pages):

@@ -6,7 +6,7 @@
 import { SLUG_RE } from "./ids";
 import { clip, SUBJECT_MAX, TEXT_MAX } from "./notice";
 import { readLook, type ShopLook } from "./look";
-import { readShopWords, type ShopWords, type WordsError } from "./shop";
+import { booksFirst, readShopWords, type ShopWords, type WordsError } from "./shop";
 import { cleanLines } from "./text";
 import type { Shop, ShopKind } from "./types";
 
@@ -17,6 +17,10 @@ import type { Shop, ShopKind } from "./types";
  * this, and an application sent with the old one is asked to tick the new one.
  */
 export const DECLARATION = "2026-11-18";
+/** …and of a place people come to (booksFirst, src/engine/shop.ts), whose words are about its service too (`applyDeclarePlace` and `applyDeclarePlaceMore`). */
+export const PLACE_DECLARATION = "2026-12-22";
+/** The one an application for this kind of shop has under it. */
+export const declarationOf = (kind: unknown): string => (booksFirst(kind) ? PLACE_DECLARATION : DECLARATION);
 /** What a merchant may tell the site's owner, and what the owner may answer. */
 export const NOTE_MAX = 600;
 export const REPLY_MAX = 300;
@@ -28,6 +32,8 @@ export interface NewApplication {
   look?: ShopLook;
   /** for the site's owner alone */
   note: string;
+  /** which declaration was ticked */
+  declared: string;
 }
 
 export type ApplyError = WordsError | "slug" | "declare";
@@ -40,8 +46,10 @@ export function readApplication(input: unknown, previous?: Shop, now = 0): ReadA
   const read = readShopWords(raw, previous, now);
   if (!read.ok) return read;
   if (typeof raw.slug !== "string" || !SLUG_RE.test(raw.slug)) return { ok: false, error: "slug" };
-  if (raw.declared !== DECLARATION) return { ok: false, error: "declare" };
-  const application: NewApplication = { slug: raw.slug, words: read.words, note: cleanLines(raw.note, NOTE_MAX) };
+  // (a page opened before a place had words of its own sends the others: they were on it)
+  const { declared } = raw;
+  if (declared !== declarationOf(raw.kind) && declared !== DECLARATION) return { ok: false, error: "declare" };
+  const application: NewApplication = { slug: raw.slug, words: read.words, note: cleanLines(raw.note, NOTE_MAX), declared };
   if (raw.reach !== undefined) {
     if (!raw.reach || typeof raw.reach !== "object" || Array.isArray(raw.reach)) return { ok: false, error: "bad" };
     // Accept only the three contact fields. Resending must not replace the shop's photos or layout.
@@ -97,14 +105,13 @@ export function appliedNotice(name: string, kind: ShopKind, email: string, again
   );
 }
 
-/** The mail to the merchant who asked: the owner's answer. */
-export function decidedNotice(decision: Decision, name: string): Mail {
+/** The mail to the merchant who asked: the owner's answer, with what to do first (a hall's or a salon's is its bookings, T106). */
+export function decidedNotice(decision: Decision, name: string, kind?: ShopKind): Mail {
   if (decision.do === "accept") {
-    return mail(
-      `温村好物 「${name}」开通了 · Your shop is open`,
-      [`你的店「${name}」通过了审核，开通了。现在可以开团，把开团页的链接发进群里，买家就能下单。`],
-      [`"${name}" has been approved and is open. Start a group buy and share its link: buyers can order right away.`],
-    );
+    const [zh, en] = booksFirst(kind)
+      ? ["把在线预约设好，客人就能自己看空位、约时间；已经设好的，现在就能约了。门口的预约码也可以打印出来贴上。", "Set up its bookings, and people can see what's free and pick a time themselves. If you've set them up already, they can book right away. Print the booking code for your door, too."]
+      : ["现在可以上商品、开团、接定制，等的时候准备好的都还在；把店铺链接发进群里，买家就能下单。", "List your goods, start a group buy or take custom orders (what you got ready while you waited is still there), and share your shop's link: buyers can order right away."];
+    return mail(`温村好物 「${name}」开通了 · Your shop is open`, [`你的店「${name}」通过了审核，开通了。${zh}`], [`"${name}" has been approved and is open. ${en}`]);
   }
   if (decision.do === "return") {
     return mail(

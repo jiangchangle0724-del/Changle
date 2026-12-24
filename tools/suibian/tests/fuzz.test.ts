@@ -70,6 +70,8 @@ function play(seed: number, steps: number) {
       { t: "more", batch: room.st.batch ?? 0 },
       { t: "more", batch: -1 },
       { t: "open", id: cards.length ? pick(cards) : "not-a-card" },
+      { t: "dig" },
+      { t: "dig" },
       { t: "duel" },
       { t: "pick", match: room.st.duel?.match ?? 0, id: cards.length ? pick(cards) : "not-a-card" },
       { t: "next", phase: "duel" },
@@ -103,12 +105,24 @@ function play(seed: number, steps: number) {
       const w = pending;
       const empty = r() < 0.1;
       did = empty ? "found nothing" : "found";
-      room.found(empty ? [] : demoPlaces(w.center, w.range, now, w.lang));
+      // Sometimes there was more than it brought (接着找), sometimes that was all.
+      const more = r() < 0.6;
+      room.found(empty ? [] : demoPlaces(w.center, w.range, now, w.lang).filter(() => !more || r() < 0.7), undefined, more ? { leads: [{ text: "Chinese restaurant", box: [49.1, -123.2, 49.2, -123.1] }] } : { all: r() < 0.5 });
       pending = null;
     } else if (a < 0.27 && pending?.k === "search") {
       did = "search failed";
       if (room.st.phase === "finding") room.fail("searchFailed");
       pending = null;
+    } else if (a < 0.28 && pending?.k === "dig") {
+      // It comes back with some that are here already, late, or not at all.
+      const w: Want & { k: "dig" } = pending;
+      const got = r() < 0.2 ? null : { places: demoPlaces(w.center, w.range, now, w.lang).flatMap((p) => (r() < 0.3 ? [p] : r() < 0.3 ? [{ ...p, id: `${p.id}-${step}` }] : [])), leads: r() < 0.5 ? w.leads : [], all: r() < 0.5 };
+      did = got ? "dug" : "dig failed";
+      const run = r() < 0.1 ? w.run - 1 : w.run;
+      const list0 = [...room.st.cards];
+      room.dug(got, run);
+      if (room.st.phase === "cards") assert.deepEqual(room.st.cards.filter((id) => list0.includes(id)).sort(), list0.sort(), `接着找 lost a place: seed ${seed}, step ${step}`);
+      if (run === w.run) pending = null;
     } else if (a < 0.32 && room.st.places.length) {
       did = "details";
       const top = room.st.cards.slice(0, TOP_COUNT);
@@ -133,7 +147,8 @@ function play(seed: number, steps: number) {
         const d = room.view(ids[0]).duel;
         const g = d && d.stages[d.stage][d.index];
         if (g) for (const id of at) room.handle(id, { t: "pick", match: d.match, id: r() < 0.5 ? g.a : g.b });
-      } else if (ph === "cards" && r() < 0.3) room.handle(ids[0], (sent = { t: "more", batch: room.st.batch ?? 0 }));
+      } else if (ph === "cards" && r() < 0.3) room.handle(ids[0], (sent = { t: "dig" }));
+      else if (ph === "cards" && r() < 0.3) room.handle(ids[0], (sent = { t: "more", batch: room.st.batch ?? 0 }));
       else if (ph === "cards" && r() < 0.3) room.handle(pick(at), (sent = { t: "match" }));
       else if (ph === "cards") for (const id of at) room.handle(id, { t: "ballot", approve: room.st.cards.slice(0, 1 + Math.floor(r() * 2)), veto: r() < 0.2 ? pick(room.st.cards) : null, done: r() < 0.2 });
       else if (ph === "result") room.handle(ids[0], { t: "again" });
@@ -143,7 +158,7 @@ function play(seed: number, steps: number) {
       room.handle(who, sent);
     }
     const out = room.flush();
-    if (out.want?.k === "search") pending = out.want;
+    if (out.want?.k === "search" || out.want?.k === "dig") pending = out.want;
     if (before === "finding" && room.st.phase !== "finding") asked.clear();
     if (out.want?.k === "details") for (const id of out.want.ids) {
       assert.ok(!asked.has(id), `details asked twice for the same search's place: seed ${seed}, step ${step}`);
@@ -162,7 +177,9 @@ function play(seed: number, steps: number) {
     if (st.phase === "cards") {
       assert.ok(st.cards.length > 0, `round 2 with no cards: ${where()}`);
       for (const c of st.cards) assert.ok(st.places.some((p) => p.id === c), `a card that isn't a place: ${where()}`);
+      assert.equal(new Set(st.cards).size, st.cards.length, `a place twice: ${where()}`);
     }
+    if (st.digging) assert.ok(st.phase !== "lobby" && st.phase !== "mood" && st.phase !== "finding", `接着找 for a list that's gone: ${where()}`);
     if (st.phase === "result" || st.phase === "spin") {
       assert.ok(st.result, where());
       assert.ok(st.places.some((p) => p.id === st.result!.winner), `a winner that isn't a place: ${where()}`);
@@ -176,7 +193,7 @@ function play(seed: number, steps: number) {
     }
     // Round 1 straight to round 2 (back in round 1): only when nothing the search depends on changed, or no searches are left.
     if (before === "mood" && st.phase === "cards") assert.ok(st.searchedFor === key0 || searches0 >= MAX_SEARCHES, `the old places for a new search: ${where()}`);
-    if ((st.searches ?? 0) > searches0) assert.equal(out.want?.k, "search", where());
+    if ((st.searches ?? 0) > searches0) assert.ok(out.want?.k === "search" || out.want?.k === "dig", where());
     if (st.phase === "mood" || st.phase === "cards") {
       const here = Object.values(st.members).filter((m) => m.online > 0 || (m.leftAt !== undefined && now - m.leftAt < TIMING.awayGrace));
       const done = here.length > 0 && here.every((m) => (st.phase === "mood" ? m.moodDone : m.ballotDone));
@@ -218,5 +235,5 @@ function play(seed: number, steps: number) {
 }
 
 test("random taps never break the table's rules", () => {
-  for (let seed = 1; seed <= 100; seed++) play(seed, 120);
+  for (let seed = 1; seed <= 150; seed++) play(seed, 120);
 });

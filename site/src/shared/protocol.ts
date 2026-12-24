@@ -506,6 +506,8 @@ export type WheelView = {
   by?: string | null;
   /** this phone may put a new slice in: one of theirs has come up, or they sat down after the writing */
   due?: "hit" | "late" | null;
+  /** tonight so far, for the picture of this wheel: how many spins, which slice came up most, how often, and who put it there */
+  night?: { spins: number; top: { i: number; n: number; by?: string } | null };
 };
 
 /** A title someone won: with how many votes, or (paranoia) the player who said it was them. */
@@ -560,6 +562,8 @@ export type SuperView = {
 
 export type PunchAnswer = {
   text: string;
+  /** what it says in the other language, once somebody's phone has it (party/punchline/gloss.ts) */
+  gloss?: string;
   /** the rest is filled in at the result */
   by: string | null;
   votes: number | null;
@@ -619,6 +623,8 @@ export type PunchView = {
   titles?: Record<string, TitleId>;
   /** how this table plays it, the host's choice (absent on one phone, and from a server not yet updated) */
   how?: How;
+  /** whose phone has the answers put into the other language (null: nobody's here can; absent on one phone, and from a server not yet updated) */
+  glosser?: string | null;
 };
 
 export type PostitReply = "yes" | "no" | "maybe";
@@ -669,9 +675,13 @@ export type FreezeView = {
   phase: "ready" | "dance" | "freeze" | "check" | "result" | "end";
   mode: "out" | "drink";
   round: number;
-  /** what a page opened before Dec 21 plays; `song` is this round's (shared/engine/games/freezeRound.ts) */
-  groove: string;
+  /** this round's song, the next round's (to fetch meanwhile), and what the host asked for: "mix", a kind, or one song (shared/engine/games/freezeRound.ts) */
+  tune?: string;
+  next?: string;
+  music?: string;
+  /** what a page opened before Dec 23 plays instead, and one opened before Dec 21 */
   song?: string;
+  groove: string;
   musicAt: number;
   stopAt: number;
   judgeAt: number;
@@ -1017,6 +1027,15 @@ export type DramaView = {
   pen: "drink" | "move" | "prank";
   /** 旁白: a voice from the wings reads the premise, the twist, the calls and the awards */
   voice?: boolean;
+  /** 名场面: each step is read out as the act gets to it */
+  steps?: boolean;
+  /**
+   * 看原片: a famous scene's original is on, on the big screen. `n`: which of `classic.clips`; `from`, `at`: how far in
+   * it was (seconds), and since when it has been going from there; `say`: it wants a tap on the screen first, or it won't play
+   */
+  film?: { n: number; paused: boolean; vol: number; from: number; at: number; say: "tap" | "bad" | null } | null;
+  /** when the act on now was dealt */
+  dealtAt?: number;
   round: number;
   total: number;
   /**
@@ -1054,7 +1073,8 @@ export type DramaView = {
    * 跟读, while the act plays (`shared/dramaCue.ts`): it is on cue `i` of `n` (at `n`, the last has
    * been read and the stage is free), since `at` on the table's clock; what a cue is depends on `kind`.
    */
-  cue?: { kind: "line" | "read" | "turn" | "beat"; n: number; i: number; at: number; twist: number | null } | null;
+  /** `hold`: how long the twist has the stage when the narrator says it, ms (a built-in scene's, as recorded) */
+  cue?: { kind: "line" | "read" | "turn" | "beat"; n: number; i: number; at: number; twist: number | null; hold?: number } | null;
   voted: string[];
   myVote: { guess: string | null; stars: Record<string, number> } | null;
   result: {
@@ -1189,7 +1209,7 @@ export type DramaView = {
   /** whose stories come first: the groups the host picked (none: everyone's only) */
   groups?: DramaGroupKey[];
   /** the famous scene on now; `see` is what to search for to watch the original */
-  classic?: { id: string; set: "zh" | "en"; show: T; year: number; title: T; setup: T; beats: T[]; see: string } | null;
+  classic?: { id: string; set: "zh" | "en"; show: T; year: number; title: T; setup: T; beats: T[]; see: string; clips?: [id: string, seconds?: number][] } | null;
   /** 朗读: the set the host picked, and the kinds of piece on (none: every kind) */
   rset?: DramaReadSet;
   rkinds?: DramaReadKind[];
