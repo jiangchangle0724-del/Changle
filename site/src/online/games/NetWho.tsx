@@ -285,7 +285,7 @@ export function NetWho({ v, h }: { v: PromptsView; h: HuntView }) {
             <button
               type="button"
               className="wd-write"
-              aria-label={zh ? "撤回刚交的那件" : "Take back the last one you handed in"}
+              aria-label={zh ? "撤回刚交的那件" : "Undo: take back the last one you handed in"}
               onClick={() => {
                 g("take");
                 if (sound) sfx.cardSlide();

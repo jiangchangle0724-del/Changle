@@ -376,7 +376,7 @@ export function WhoDecks<K extends object>({ onBack, saved, kept, packs, onPacks
               <button
                 type="button"
                 className="wd-write"
-                aria-label={zh ? "撤回刚交的那件" : "Take back what was just handed in"}
+                aria-label={zh ? "撤回刚交的那件" : "Undo: take back what was just handed in"}
                 onClick={() => {
                   go(takeBack(live.current, ids));
                   if (sound) sfx.cardSlide();

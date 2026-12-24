@@ -189,7 +189,7 @@ function PromptGame({ onBack, saved, start, counted, onWho }: { onBack: () => vo
   // the counting gloves are big: ask for them before the first count; and for the little toys on 分类
   useEffect(() => {
     const id = window.setTimeout(() => {
-      for (const n of ["count-3", "count-2", "count-1", "cheers"]) new Image().src = art("hero", n);
+      for (const n of ["count-3", "count-2", "count-1", "cheers", "bag-left", "bag-right"]) new Image().src = art("hero", n);
       for (const n of [...(family ? FAMILY : CATS).map((k) => TOY[k.id]), TOY.own]) new Image().src = art("thumb", n);
     }, 1200);
     return () => window.clearTimeout(id);

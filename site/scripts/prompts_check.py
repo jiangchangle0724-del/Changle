@@ -485,20 +485,24 @@ def who(browser):
                 wrong("not one card on the table", s, did[-12:])
             if s["wide"] != w or s["tall"] > 1:
                 wrong("the page doesn't fit the phone", s, did[-12:])
-            if s["phase"] == "guess" and not s["pointed"]:
-                pg.locator(".pd-one:not([aria-disabled])").first.tap(timeout=1500)
-                pg.wait_for_timeout(200)
+            # (a few places further each time, or it never gets to the end of a round)
+            for _ in range(4):
                 s = pg.evaluate(WHO)
-            if s["off"]:
-                wrong("the button is off", s, did[-12:])
-                continue
-            pg.wait_for_timeout(400)
-            pg.locator(".pd-main").tap(timeout=2000)
-            pg.wait_for_timeout(900)
-            t = pg.evaluate(WHO)
-            if all(s[k] == t[k] for k in ("phase", "turn", "n", "pile", "told", "says")):
-                wrong("the button leads nowhere", s, did[-12:])
-            rounds += t["phase"] == "over"
+                if s["phase"] == "guess" and not s["pointed"]:
+                    pg.locator(".pd-one:not([aria-disabled])").nth(rnd.randrange(n)).tap(timeout=1500)
+                    pg.wait_for_timeout(200)
+                    s = pg.evaluate(WHO)
+                if s["off"]:
+                    wrong("the button is off", s, did[-12:])
+                    break
+                pg.wait_for_timeout(400)
+                pg.locator(".pd-main").tap(timeout=2000)
+                pg.wait_for_timeout(2600 if s["phase"] == "guess" else 900)
+                t = pg.evaluate(WHO)
+                if all(s[k] == t[k] for k in ("phase", "turn", "n", "pile", "told", "says")):
+                    wrong("the button leads nowhere", s, did[-12:])
+                    break
+                rounds += t["phase"] == "over"
     if pg._errs:
         wrong("page errors", pg._errs[:3])
     print(f"谁干的 on one phone, seed {SEED}, {STEPS} steps, {n} people, {w}x{h}: {rounds} rounds seen to the end, at {pg.evaluate(WHO)['phase']}, {bad} wrong")
