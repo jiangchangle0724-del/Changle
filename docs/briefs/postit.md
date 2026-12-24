@@ -51,7 +51,7 @@
 - `site/tests/postit.test.ts`：低头仰头、出词、字体、手画的便利贴；`site/tests/engine.test.ts` 里名字以 `postit` 开头的：联机规则
 - `site/tests/ai-words.test.ts`：AI 写的词哪些能用、只有会员能用、没写成不算
 - `site/scripts/party_test.py postit`（单机、像真 iPhone 的一部手机、自己写一本发给朋友再玩、AI 写一本（假的 AI）、用假摄像头录一轮看回放再存下来、联机）
-- 网站自己的提示卡（`ui/ScreenHints.tsx`：横过来玩、藏工具栏）碰到脚本开的浏览器就不出来，所以普通的测试和截图永远看不到它们。要看真手机的样子：把 `navigator.webdriver` 说成 false，浏览器名字写成 iPhone 的 Safari，窗口比屏幕矮一截（`t_postit_phone` 就是这样）
+- 网站自己的提示卡（`ui/ScreenHints.tsx`：横过来玩、藏工具栏）碰到脚本开的浏览器就不出来，所以普通的测试和截图永远看不到它们。要看真手机的样子：把 `navigator.webdriver` 说成 false，浏览器名字写成 iPhone 的 Safari，窗口比屏幕矮一截（`t_postit_phone` 就是这样） 声音那条也一样：测试里关着声音、或者脚本先点过一下，就看不到。
 - 真 iPhone 的 Safari：PR 正文第一行写 `ios-look: postit`（先看它真的在正文里，没有的话会把所有游戏拍一遍，拍到超时），贴上 `ios-look` 标签，模拟器里会自己玩一整晚并录下来（`site/scripts/ios_look/postit.js`，场景在 `ios_scenes.mjs`）
 - 真手指：PR 正文写一行 `ios-touch: postit`，贴 `ios-touch` 标签，苹果的驱动在 iPhone 模拟器里用真手指玩一整晚（`site/scripts/ios_touch/postit.mjs`）：推架子、甩架子、按标签的边上、在手机自己的键盘上写一本、点、慢慢撕、甩、撕一点放回去、横着划、按住、连点两下、暂停、墙上改判、另外两个人、头顶一摞、战报、再来一轮。每一下都数「算了几次」和「嗒了几下」。GitHub 常常没有 Mac（「not acquired by Runner」就是没排到，再贴一次）；已经在 main 上的可以不用 PR：Actions 里的 ios touch，only 填 postit。在这里先试：`PLAYWRIGHT=<一个把 Chromium 当 WebKit 交出来的小文件> node scripts/ios_touch.mjs postit`，要先 `npm run build`。
 - 没有 Mac 也能看 Safari：`site/scripts/postit_webkit.py` 在 Linux 上用 Safari 的引擎（WebKitGTK）自己玩一遍、用假摄像头录一轮、把词写进视频。怎么装写在文件开头。它没有动作感应，也没有 iPhone 的声音
@@ -160,7 +160,7 @@
 
 ## 交给别的对话
 
-- 所有用共用 `styles/party.css` 的游戏：打包以后它总排在游戏自己的样式后面（Vite 把只有样式的共用文件放到最后，不看 import 的先后），分量一样的规则会输给它；开发时它在前面，所以本地看不出来，线上才不一样。便利贴中过一次（「轮到谁」每个间隔多 2 点，整页比屏幕高）。自己的规则多写一个类名就不怕先后。要查：在开发的网页里把 `party.css` 那个 `<style>` 挪到 `<head>` 最后，再看、再测（`t_postit_phone` 开头有一行是这么做的）。
+- 所有用共用 `styles/party.css` 的游戏：打包以后它总排在游戏自己的样式后面（Vite 把只有样式的共用文件放到最后，不看 import 的先后），分量一样的规则会输给它；开发时它在前面，所以本地看不出来，线上才不一样。便利贴中过一次（「轮到谁」每个间隔多 2 点，整页比屏幕高）。自己的规则多写一个类名就不怕先后。要查：在开发的网页里把 `party.css` 那个 `<style>` 挪到 `<head>` 最后，再看、再测（`t_postit_phone` 开头有一行是这么做的）。神回复、木头人蹦迪、林波舞、猜歌名的单机我这样量过一遍，都没有中的；联机和别的没量。
 - 游戏 · 国王游戏（`lib/tick.tsx` 是它做的）：2026-12-23 便利贴这边改了 `lieOver` 一行，「嗒」盖住最近的那个 `button` 或 `a`，不再是它的上一层。只影响放在共用 `ui/Button` 里的（现在全站只有便利贴这么放，20 处），直接放在 `<button>` 里的照旧。
 - 平台 · 首页与上线：#182 的合并提交（0102e18）改了 `site/src/shared/` 和 `site/src/data/`，Cloudflare 却没有构建 changle-rooms，合并提交上只有 Cloudflare Pages 和 been-there。之后 #184 合并时才部署上。要查一下 Workers Builds 那边为什么这次跳过了（build watch paths，或者是不是和紧接着的合并撞了）。
 - 别的游戏要录像的话，看一下要的级别装不装得下画面（上面回放那条），在 Safari 的引擎里真的录一小段再放心（`site/scripts/postit_webkit.py` 里有写法）。
@@ -192,6 +192,7 @@
 
 ## 记录
 
+- 2026-12-24 真手指在 iPhone（iOS 27）里头一次划架子就看到：人一进来最先做的就是划一下，可 iPhone 不把「划」当成「点」，声音还不许出，网站那条「声音还没出来：点一下屏幕就有」就掉下来，整排本子往下跳 68 点，一点又弹回去。这个游戏每一屏都要点一下才往前走，一点声音就有了，所以这里不出这条（`postit.css`）。以前的测试都关着声音，看不见；`t_postit_phone` 现在开着声音、照 iPhone 的规矩先划一下。
 - 2026-12-24 「轮到谁」那屏在带地址栏的 iPhone 上比屏幕高 5 点（最矮的 iPhone 高 33 点），手指一推整页会晃。中间的图让一点，正好装下。测试里加了一条：架子和「轮到谁」都不许比屏幕高。
 - 2026-12-24 上线后到 changle.ca 上量，「轮到谁」还是高 5 点：打包以后 `party.css` 排在 `postit.css` 后面，盖掉了间隔。改成不靠先后，测试也照线上的先后跑。单机、联机、回放、AI 那几屏都这样对了一遍，只有这一处。以后改样式，本地量完要到线上再量一次。
 - 2026-12-24 用别的对话做的 `ios-touch` 给便利贴写了一份真手指的脚本。先拿替身浏览器试，抓到 iPhone 上横着划也算猜对。GitHub 一晚上没给 Mac（一次死机，一次没排到），真的 iPhone 模拟器还没跑成。
