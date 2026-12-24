@@ -139,6 +139,8 @@ export function Sheet(props: SheetProps) {
         }
       }}
     >
+      {/* (first in it: a sheet's body leaves room for the home bar while it is the last) */}
+      <i className="foot-edge" />
       <button
         className="ui-sheet-handle"
         type="button"

@@ -266,6 +266,7 @@ export function GameShell({
             </button>
           )}
           {actions && <div className="game-actions">{actions}</div>}
+          <i className="foot-edge" />
         </div>
       )}
       <Sheet open={setupOpen && canSet} onClose={() => setSetupOpen(false)} title={zh ? "这局怎么玩" : "This game"} gel={gel ?? run?.gel}>
