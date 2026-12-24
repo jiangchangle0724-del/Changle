@@ -125,6 +125,9 @@ const mixPose = (a: Pose, b: Pose, k: number): Pose => ({
 /** how the body of a statue sits on its arms and legs (statue.ts says where those go) */
 const seated = (r: Rig): Pose => ({ ...REST, lean: r.lean, nod: r.nod, turn: r.turn, open: r.open });
 
+/** the longest step whatever falls over takes at once (s) */
+const STEP = 1 / 60;
+
 /** how far the wood has got, `t` seconds after the cut, in 团子 from the middle of the floor */
 const woodReach = (t: number) => (t < 0.05 ? -9 : 11.5 * (t - 0.05) ** 1.3);
 /** when it gets to someone standing `d` from there */
@@ -820,9 +823,11 @@ export function makeClub(THREE: Three, RoundedBoxGeometry: typeof RoundedBox, ca
           b.fall += (want - b.fall) * Math.min(1, dt * 26);
         } else if (down) {
           if (o.calm) b.fall = 1;
-          if (b.fall < 1 || b.fallV !== 0) {
-            b.fallV += (3.2 + 24 * Math.sin((Math.max(0.03, b.fall) * Math.PI) / 2)) * dt;
-            b.fall += b.fallV * dt;
+          // (in small steps: at fifteen pictures a second one long step would have it bouncing, and thudding, for ever)
+          for (let left = dt; left > 1e-4 && (b.fall < 1 || b.fallV !== 0); left -= STEP) {
+            const h = Math.min(left, STEP);
+            b.fallV += (3.2 + 24 * Math.sin((Math.max(0.03, b.fall) * Math.PI) / 2)) * h;
+            b.fall += b.fallV * h;
             if (b.fall >= 1) {
               b.fall = 1;
               if (b.fallV > 1.1) {

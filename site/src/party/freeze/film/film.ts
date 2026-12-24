@@ -42,10 +42,10 @@ class Interrupted extends Error {
 function wordsOf(r: Reel): Words {
   const zh = r.lang === "zh";
   const name = r.cast.find((p) => p.id === r.winner)?.name;
-  const rounds = zh ? `跳了 ${r.rounds} 轮 · ${recapDate(Date.now())}` : `${r.rounds} rounds · ${recapDate(Date.now())}`;
-  if (name) return { zh, over: zh ? "最后的木头人" : "Last one standing", big: name, under: rounds };
-  if (r.stillest.length) return { zh, over: zh ? "今晚最稳的木头" : "Stillest of the night", big: r.stillest.join(zh ? "、" : ", "), under: rounds };
-  return { zh, over: zh ? "今晚这一桌" : "This table", big: zh ? "都是好木头" : "All good wood", under: rounds };
+  const rounds = `${zh ? `跳了 ${r.rounds} 轮` : `${r.rounds} round${r.rounds === 1 ? "" : "s"}`} · ${recapDate(Date.now())}`;
+  if (name) return { zh, over: zh ? "最后的木头人" : "Last one standing", big: [name], under: rounds };
+  if (r.stillest.length) return { zh, over: zh ? "今晚最稳的木头" : "Stillest of the night", big: r.stillest, under: rounds };
+  return { zh, over: zh ? "今晚这一桌" : "This table", big: [zh ? "都是好木头" : "All good wood"], under: rounds };
 }
 
 /** The film, drawn on `on` as it is made (it's worth watching, faster or slower than life). */
@@ -56,7 +56,7 @@ export async function makeFreezeFilm(reel: Reel, on: HTMLCanvasElement, how: Sho
   const css = getComputedStyle(on);
   const v = (name: string, or: string) => css.getPropertyValue(name).trim() || or;
   const gels = { own: reel.gel, list: [reel.gel, v("--gel-pink", "#ff5fa2"), v("--gel-amber", "#ffb82e"), v("--gel-violet", "#b072ff")] as [string, string, string, string], cold: [v("--gel-violet", "#b072ff"), v("--gel-blue", "#5b9bff")] as [string, string] };
-  const said = [...reel.cast.map((p) => p.name), ...script.parts.flatMap((p) => ("take" in p ? [songName(p.take.song)?.[reel.lang] ?? ""] : [])), words.over, words.big, words.under].join("");
+  const said = [...reel.cast.map((p) => p.name), ...script.parts.flatMap((p) => ("take" in p ? [songName(p.take.song)?.[reel.lang] ?? ""] : [])), words.over, ...words.big, words.under].join("");
   const type = await typefaces(`${said}木头人蹦迪！动了没人动，全是好木头第轮、等人扫码，你也来当木头人♪Freeze Dance! Moved Nobody moved. Good wood Round Scan it. Your turn to be wood changle.ca`);
   // (they were played tonight: here at once, or on their way while the pictures are drawn)
   const songs = songsOf(script);

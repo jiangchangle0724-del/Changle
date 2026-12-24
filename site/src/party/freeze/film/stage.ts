@@ -76,8 +76,9 @@ export async function makeStage(cast: Cast[], script: Script, winner: string | n
         view(FREE_END);
         here(null, p.at);
         club.show({ kind: "end", at: ms(p.at), winner: won ? winner : null, tempo: { bpm: songBpm(p.song), start: ms(p.music) } }, ms(p.at));
-        // (whose night it was is on the board under them)
-        club.signs(won ? null : titleSign(o.zh), null);
+        // (whose night it was is on the board under them: nothing on the wall behind a raised arm)
+        club.signs(titleSign(o.zh), null);
+        if (won) club.room.uniforms.uScreen.value.y = 99;
       });
     }
   }

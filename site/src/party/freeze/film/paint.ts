@@ -10,6 +10,7 @@
 import QRCode from "qrcode";
 import { recapLink } from "../../../games/recapPoster";
 import type { Tag } from "../club/club";
+import { poseLines } from "../poses";
 import { songName } from "../songs";
 import { boards, BURNT } from "../stripPoster";
 import { PHONE, type Cast } from "./stage";
@@ -48,7 +49,7 @@ function fit(c: CanvasRenderingContext2D, text: string, width: number): string {
   return letters.join("") + "…";
 }
 
-export type Words = { zh: boolean; /** what the board says over the big name, the name itself, and the line under it */ over: string; big: string; under: string };
+export type Words = { zh: boolean; /** what the board says over the big name, the name itself (or more of them), and the line under it */ over: string; big: string[]; under: string };
 export type Look = { display: string; body: string; night: string; text: string; danger: string; onDanger: string };
 
 export async function makePainter(cv: HTMLCanvasElement, script: Script, cast: Cast[], words: Words, look: Look) {
@@ -238,10 +239,31 @@ export async function makePainter(cv: HTMLCanvasElement, script: Script, cast: C
   bc.restore();
   bc.textBaseline = "alphabetic";
   burn(words.over, 456, 112, 50, 540, body, 800);
-  burn(words.big, 452, 254, 144, 560, display, 900);
+  const names = words.big.length > 4 ? [...words.big.slice(0, 3), zh ? `等 ${words.big.length} 人` : `+${words.big.length - 3}`] : words.big;
+  if (names.length === 1) burn(names[0], 452, 254, 144, 560, display, 900);
+  else {
+    // (two lines of them, as big as the longer one allows)
+    const half = Math.ceil(names.length / 2);
+    const lines = [names.slice(0, half), names.slice(half)].map((l) => l.join(zh ? "、" : ", "));
+    bc.font = `900 76px ${display}`;
+    const size = Math.min(76, (76 * 560) / Math.max(...lines.map((l) => bc.measureText(l).width)));
+    lines.forEach((l, i) => burn(l, 454, 192 + i * 78, Math.max(42, size), 560, display, 900));
+  }
   burn(words.under, 456, 322, 42, 540, body, 800);
   burn("changle.ca", 454, 410, 74, 540, display, 900);
   burn(zh ? "扫码，你也来当木头人" : "Scan it. Your turn to be wood", 58, 486, 46, 900, body, 800);
+  // (under it an app has its own buttons; where there are none, a row of them striking poses)
+  bc.save();
+  bc.strokeStyle = bc.fillStyle = BURNT;
+  bc.globalAlpha = 0.42;
+  [6, 1, 9, 4, 7].forEach((pose, i) => {
+    bc.save();
+    bc.translate(70 + i * 196, 600);
+    bc.scale(1.56, 1.56);
+    poseLines(bc, pose);
+    bc.restore();
+  });
+  bc.restore();
 
   /** something that comes in and goes: how much of it is there, and how far up from its place */
   const near = (t: number, from: number, to: number) => clamp(Math.min((t - from) / 0.22, (to - t) / 0.2));

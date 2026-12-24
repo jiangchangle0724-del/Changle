@@ -73,6 +73,9 @@ function noises(b: Bus, p: Part, heard: Heard[], last: On["last"], at: (t: numbe
   if (p.k === "freeze") {
     scratch(b, at(p.at));
     woodWave(on(p.at));
+    // nobody breathes: one heartbeat before somebody goes
+    kick(b, { at: at(p.at + 1.24), peak: 0.42, tone: 0.55 });
+    kick(b, { at: at(p.at + 1.44), peak: 0.3, tone: 0.5 });
   }
   if (p.k === "end") fanfare(b, at(p.at + 0.42));
   for (const h of heard) if (h.at >= p.at && h.at < p.end) clubNoise(h.what, on(h.at));
@@ -142,7 +145,7 @@ export async function filmSound(script: Script, heard: Heard[], songs: Map<strin
   if (voice) {
     const say = (line: string, at: number) => {
       const [from, long] = VOICE[lang].lines[line] ?? [0, 0];
-      if (long) play(voice, at, out, 1.5, from, long);
+      if (long) play(voice, at, out, 0.95, from, long);
     };
     for (const p of parts) {
       if (p.k === "freeze") say("freeze", p.at + 0.16);
