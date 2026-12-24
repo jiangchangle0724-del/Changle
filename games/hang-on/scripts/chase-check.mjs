@@ -147,7 +147,11 @@ try {
   const t = (await api(`/${id}`)).body?.t;
   check('发出去的是链接，标题写着谁、几秒', !!id && new RegExp(`^小明 ${t.toFixed(1)} 秒到顶，来追我！$`).test(sent.title), `${sent.title} ${sent.url}`);
   await shot(a, 'send');
+  const here = () => a.evaluate(() => [location.pathname + location.search, document.title]);
+  const during = await here();
   await a.locator('.sheet > header > .disc').click();
+  const later = await here();
+  check('这张纸开着的时候，这一页的地址和标题就是那条链接（微信右上角转发的也是它），关上就换回来', during[0] === `/hang-on/c/${id}?from=friend` && during[1] === sent.title && /^\/hang-on\/\?/.test(later[0]) && later[1] === '抓紧了 · Hang On', `${during.join(' ')} → ${later.join(' ')}`);
   await a.locator('#chaseBtn').click();
   await a.locator('#chaseSend').waitFor({ state: 'visible', timeout: 20000 });
   await a.locator('#chaseSend').click();
@@ -221,8 +225,25 @@ try {
   await a2.locator('#chaseNews').click();
   await a2.locator('.chase-board').waitFor({ state: 'visible' });
   check('点开看得到谁、几秒', (await a2.locator('.chase-rows li').count()) === 2 && (await text(a2, '.chase-rows li .who')) === '阿花');
+  await everySize(a2, '谁追过我', '.sheet.chase-board');
+  await a2.locator('#chaseResend').click();
+  await a2.locator('#chaseSend').waitFor({ state: 'visible', timeout: 20000 });
+  await a2.locator('#chaseSend').click();
+  await a2.waitForFunction(() => window.shared.length > 0);
+  check('再发给别人：还是那一条链接', (await a2.evaluate(() => window.shared[0].url)) === sent.url);
   await a2.locator('.sheet > header > .disc').click();
   check('看过就收起来', !(await a2.locator('#chaseNews').isVisible()));
+  // 又有人追上了：去追回来
+  await api(`/${id}`, { name: '大汤圆', look: {}, t: Math.max(3.1, t - 3), who: 'someone4567890123' });
+  await a2.evaluate(() => sessionStorage.clear());
+  await a2.reload();
+  await a2.locator('#chaseNews').waitFor({ state: 'visible', timeout: 25000 });
+  check('又来一个新的才又说，只说新来的', /^大汤圆 追上你了！/.test(await text(a2, '#chaseNews .tx')), await text(a2, '#chaseNews .tx'));
+  await a2.locator('#chaseNews').click();
+  check('被追上了：最大的键是「去追回来」', (await text(a2, '#chaseRun')) === '去追回来');
+  await a2.locator('#chaseRun').click();
+  await a2.waitForFunction(() => hangOn.level.id === 'table-03' && hangOn.home()?.menu.canStart, null, { timeout: 8000 });
+  check('按了就到那一关，一个人闯', await a2.evaluate(() => hangOn.mode === 'climb' && hangOn.side === 'solo' && !hangOn.home().menu.chase));
   await a2.close();
   const a3 = await A.open(`/hang-on/c/${id}?render=0`);
   await sleep(3500);
@@ -267,7 +288,7 @@ try {
   await pc.waitForFunction(() => document.getElementById('startBtn').textContent === '开始追' && !document.getElementById('startBtn').disabled, null, { timeout: 10000 }).then(() => check('电脑上点开：键盘已经接好，直接能追', true), async () => check('电脑上点开：键盘已经接好，直接能追', false, await text(pc, '#startBtn')));
   await shot(pc, 'desktop');
   await climb(pc, 3.6);
-  check('电脑上追完也有榜和「回敬」', (await pc.locator('#deathList li').count()) === 3 && (await text(pc, '#chaseBtn')) === '回敬 小明');
+  check('电脑上追完也有榜和「回敬」', (await pc.locator('#deathList li').count()) === 4 && (await text(pc, '#chaseBtn')) === '回敬 小明');
   await shot(pc, 'desktop-won');
   await pc.locator('#chaseBtn').click();
   await pc.locator('#chaseNameOk').click();

@@ -46,7 +46,14 @@
 .chase-rows .rk { flex: none; display: grid; place-items: center; width: 30px; height: 30px; margin-left: 5px; border-radius: 50%; background: var(--paper); font: 800 16px/1 var(--fd); }
 .chase-rows .who { flex: 1 1 auto; min-width: 0; font: 800 16px/1.2 var(--fd); }
 .chase-rows .tag { flex: none; padding: 3px 9px 4px; border-radius: 999px; font: 800 12px/1.1 var(--fd); background: #fff; }
-.chase-list .foot { display: flex; flex-wrap: wrap; gap: 10px; }
+/* 人多了榜自己滚，键一直在：竖着、电脑上贴着底，横着的手机上在右边排一列 */
+.chase-list .foot { position: sticky; bottom: -2px; z-index: 1; margin-top: 0; padding: 6px 0 8px; background: var(--paper); }
+@container frame (orientation: landscape) and (max-height: 480px) {
+  .sheet.chase-board { --sheet-w: 720px !important; }
+  .chase-list { grid-template-columns: minmax(0, 1fr) 196px; column-gap: 16px; align-items: start; }
+  .chase-sum { grid-column: 1 / -1; }
+  .chase-list .foot { top: 0; bottom: auto; flex-direction: column; padding: 0; background: none; }
+}
 
 /* 朋友看到的名字 */
 .namer-body { display: grid; justify-items: center; gap: 12px; }

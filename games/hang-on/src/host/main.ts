@@ -21,7 +21,7 @@ import { loadAchvs, saveAchvs, trophyToast, unlockLines } from '../achv-ui';
 import { installReports, reportError, reportStuck, watchCanvas, type ReportContext } from '../report';
 import { dailyLevel, FEST_LEVELS, festLevel, levelById, levelLabel, LEVELS, levelsFor, partyPools, ruleTierOfLevel, TEAM_LEVELS, teachText, tierOfLevel, withTiredNote } from '../levels';
 import { vancouverDay, type DailyAnswer, type DailyRun } from '../daily';
-import { CHASE_MAX_S, outcomeOf } from '../chase';
+import { CHASE_MAX_S, outcomeOf, type ChaseView } from '../chase';
 import { decodeLevel, isCustom } from '../custom';
 import { festNow, type FestId } from '../fest';
 import { keyBanner, modeHintText, modeName, tideBanner, tierName } from '../mode-text';
@@ -76,7 +76,7 @@ import { track, type Where } from '../track';
 import { envelopeTotal, record, starsOf } from './progress';
 import { besideSpots, clearAbove, DROP, idleInput, standSpots, waitSpot } from './idle';
 import { arrived } from './chase-net';
-import { Chaser } from './chaser';
+import { Chaser, linksOf } from './chaser';
 import { beckon, bestRun, keepRun, Recorder, Shadow, stamp, type Run } from './shadow';
 import type { Results } from '../net/protocol';
 
@@ -1692,18 +1692,45 @@ function renameMe(): void {
 }
 /** 「谁追过」：大厅的卡片点开的。 */
 function chaseBoard(): void {
+  const c = chaser.active;
+  const v = chaser.view();
   openChaseBoard({
     view: () => chaser.view(),
     level: () => pickLang(titleNow()),
-    me: () => null,
+    ...(c && v?.own ? { again: () => resend(c.id, v, c.level) } : {}),
     leave: leaveChase,
     onClose: () => undefined,
   });
+}
+/** 自己发出去过的那条再发给别人：图重画一张，链接还是那一条。 */
+function resend(id: string, v: ChaseView, levelId: string): void {
+  const l = levelById(levelId);
+  if (!l) return;
+  withChaseCard((m) =>
+    m.openChaseCard(
+      { name: v.name, look: v.look, color: PLAYER_COLORS[localColor()] ?? '#F28CA6', t: v.t, level: pickLang(l.name ?? { zh: l.id, en: l.id }), world: l.fest === 'xmas' ? 'xmas' : (l.world ?? 'table') },
+      { link: () => Promise.resolve(linksOf(id)), sent: () => track('share', whereNow(), 'hangon-chase'), onClose: () => undefined },
+    ),
+  );
+}
+/** 去那一关，一个人闯（被人追上了，去追回来）。 */
+function goLevel(id: string): void {
+  const l = LEVELS.find((x) => x.id === id);
+  if (!l || phase !== 'lobby') return;
+  if (partyOn) setParty(false, true);
+  levelIndexOf.set(slot(), levelIndex);
+  dailyOn = customOn = holidayOn = escortOn = false;
+  mode = 'climb';
+  side = 'solo';
+  tier = tierOfLevel(l);
+  levelIndexOf.set(slot(), Math.max(0, listNow().findIndex((x) => x.id === id)));
+  relist(true);
 }
 /** 不追了：换回平常的大厅，还停在这一关；地址也换回来，重开这一页不会又回到追他。 */
 function leaveChase(): void {
   chaser.leave();
   history.replaceState(history.state, '', '/hang-on/');
+  document.title = '抓紧了 · Hang On';
   if (phase === 'lobby') void resetSim();
 }
 /** 「有人来追过你」：看看是谁，看完就收起来。 */
@@ -1712,7 +1739,13 @@ function chaseNews(): void {
   if (!n) return;
   chaser.read();
   const l = levelById(n.level);
-  openChaseBoard({ view: () => n.view, level: () => (l ? pickLang(l.name ?? { zh: l.id, en: l.id }) : ''), me: () => null, onClose: () => undefined });
+  openChaseBoard({
+    view: () => n.view,
+    level: () => (l ? pickLang(l.name ?? { zh: l.id, en: l.id }) : ''),
+    ...(localOn() && playerCount() <= 1 && LEVELS.some((x) => x.id === n.level) ? { run: () => goLevel(n.level) } : {}),
+    again: () => resend(n.id, n.view, n.level),
+    onClose: () => undefined,
+  });
 }
 /** 下一关：红包雨下完了先换回闯关。 */
 function playNext(): void {

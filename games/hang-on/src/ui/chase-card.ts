@@ -133,6 +133,8 @@ export function openChaseCard(m: ChaseCard, o: { link: () => Promise<{ friend: s
   let said = '';
   const wechat = /MicroMessenger/i.test(navigator.userAgent);
   const canShare = !!navigator.share;
+  const was = { url: new URL(location.href), title: document.title };
+  let open = true;
   const note = (text: string): void => {
     said = text;
     sheet.el.querySelector('.card-note')?.replaceChildren(text);
@@ -159,6 +161,8 @@ export function openChaseCard(m: ChaseCard, o: { link: () => Promise<{ friend: s
     draw: async () => {
       const l = await o.link();
       url = l.friend;
+      // 这张纸开着的时候，这一页的地址和标题就是这条链接：在微信里直接点右上角转发，发出去的也是它
+      if (open) address(new URL(url), chaseWords({ name: m.name, t: m.t, lang: getLang(), ...(m.beat ? { beat: m.beat } : {}) }).title);
       return drawChase(m, l.qr);
     },
     sent: o.sent,
@@ -167,7 +171,20 @@ export function openChaseCard(m: ChaseCard, o: { link: () => Promise<{ friend: s
     lead: () => h('button', { class: wechat ? 'key' : 'key sun', id: 'chaseSend', click: () => void send() }, ...(canShare ? [icon('share'), tr('把链接发给朋友', 'Send the link')] : [icon('copy'), tr('复制链接', 'Copy the link')])),
     sorry: () => tr('影子没放上去，网好一点再试', 'Could not upload your shadow. Check the connection'),
     hint: () => said || [o.extra, wechat ? tr('长按图片，发给朋友', 'Press and hold the picture to send it') : tr('发链接、发图都行，30 天里都能追', 'Link or picture, both work for 30 days')].filter(Boolean).join(tr('。', '. ')),
-    onClose: o.onClose,
+    onClose: () => {
+      open = false;
+      address(was.url, was.title);
+      o.onClose();
+    },
   });
   return sheet;
+}
+/** 换地址栏里的地址和标题，不重开这一页。 */
+function address(url: URL, title: string): void {
+  try {
+    history.replaceState(history.state, '', url.pathname + url.search);
+    document.title = title;
+  } catch {
+    // 不让换就算了：复制、发图都还在
+  }
 }

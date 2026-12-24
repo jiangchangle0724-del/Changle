@@ -40,6 +40,9 @@ export interface News {
 
 const viewOf = (c: Chase, own: boolean): ChaseView => ({ name: c.name, look: c.look, t: c.t, ...(c.assist ? { assist: true as const } : {}), rows: c.rows, of: c.of, won: c.won, ...(own ? { own: true as const } : {}) });
 
+/** 一条链接的两个地址：发给朋友的、图上码里的。 */
+export const linksOf = (id: string): { friend: string; qr: string } => ({ friend: net.chaseLink(id, 'friend'), qr: net.chaseLink(id, 'qr') });
+
 /** 新来的人怎么说：一个人就说是谁、快慢几秒，几个人就说几个。 */
 export function newsText(fresh: readonly ChaseRow[], mine: number): string {
   const [a] = fresh;
@@ -134,7 +137,7 @@ export class Chaser {
     }
     const now = (this.o.now ?? Date.now)();
     if (!net.sentList().some((s) => s.id === id)) net.noteSent({ id, level, t: run.t, at: now, seen: 0 });
-    return { friend: net.chaseLink(id, 'friend'), qr: net.chaseLink(id, 'qr') };
+    return linksOf(id);
   }
 
   // ---------------------------------------------------------------- 自己发出去的，有没有人来追过

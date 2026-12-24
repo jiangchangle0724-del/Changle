@@ -9,8 +9,16 @@ import { icon } from './icons';
 import { randomName } from './names';
 import { openSheet, type Sheet } from './sheet';
 
-/** 「谁追过」：点大厅的卡片、有人来追过的那一条开的。 */
-export function openChaseBoard(o: { view: () => ChaseView | null; level: () => string; me: () => { name: string; look: Look; color: string } | null; leave?: () => void; again?: () => void; onClose: () => void }): Sheet {
+/**
+ * 「谁追过」：点大厅的卡片、有人来追过的那一条开的。
+ * run：去那一关再跑一次（自己发出去的，被人追上了好追回来）；again：再发给别人；leave：不追了。
+ */
+export function openChaseBoard(o: { view: () => ChaseView | null; level: () => string; run?: () => void; again?: () => void; leave?: () => void; onClose: () => void }): Sheet {
+  const go = (close: () => void, fn: () => void) => (): void => {
+    sfx.tick();
+    close();
+    fn();
+  };
   const sheet = openSheet({
     title: () => tr('谁追过', 'Who has tried'),
     class: 'chase-board',
@@ -24,14 +32,13 @@ export function openChaseBoard(o: { view: () => ChaseView | null; level: () => s
         { class: 'chase-list' },
         h('p', { class: 'chase-sum', text: [o.level(), chaseCount(v) || tr('还没有人追过', 'Nobody has tried yet')].join(' · ') }),
         h('ol', { class: 'chase-rows' }, ...chaseRows(v, null)),
-        o.again || o.leave
-          ? h(
-              'div',
-              { class: 'foot' },
-              o.again ? h('button', { class: 'key sky', id: 'chaseResend', click: () => (sfx.tick(), close(), o.again?.()) }, icon('share'), tr('再发给别人', 'Send it to someone else')) : null,
-              o.leave ? h('button', { class: 'key', id: 'chaseLeave2', click: () => (sfx.tick(), close(), o.leave?.()) }, icon('climb'), tr('不追了，自己玩', 'Just play')) : null,
-            )
-          : null,
+        h(
+          'div',
+          { class: 'foot' },
+          o.run ? h('button', { class: 'key sun', id: 'chaseRun', click: go(close, o.run) }, icon('run'), v.won ? tr('去追回来', 'Win it back') : tr('再跑快一点', 'Beat my own time')) : null,
+          o.again ? h('button', { class: 'key', id: 'chaseResend', click: go(close, o.again) }, icon('share'), tr('再发给别人', 'Send it again')) : null,
+          o.leave ? h('button', { class: 'key', id: 'chaseLeave2', click: go(close, o.leave) }, icon('climb'), tr('不追了，自己玩', 'Just play')) : null,
+        ),
       );
     },
   });
