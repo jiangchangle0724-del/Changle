@@ -60,7 +60,7 @@ const S = {
   when_dinner1: ["明天晚饭", "Dinner tomorrow"],
   whenOther: ["选个时间", "Pick a time"],
   /** The meal's day is a holiday, or further ahead than Google has dated hours for. */
-  holidayHours: ["{day}很多店会改营业时间，先打电话问问", "Hours often change on {day}: call first"],
+  holidayHours: ["{day}很多店会改营业时间，先打电话问问", "{day} hours vary: call first"],
   usualHours: ["这天还早，先按平常的营业时间算", "That's a while away: these are the usual hours"],
   whenDay: ["哪天", "Day"],
   nextDay: ["次日 {time}", "{time}"],
