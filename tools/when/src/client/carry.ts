@@ -82,7 +82,7 @@ function home(page: HTMLElement, left: Left | null): Left {
   const field = $<HTMLElement>(".what input", page) as HTMLInputElement;
   const title = (tapped ? $("b", tapped)!.textContent! : field.value).trim();
   // (coming, the plate itself: Safari on an iPhone doesn't draw a new picture of what has `will-change`, as the turntable's dishes do)
-  if (sameDish(left, title)) name($(tapped ? ".plate" : `.wheel-dish[aria-pressed="true"]${left ? " .plate" : ""}`, tapped ?? page), "dish");
+  if (sameDish(left, title)) name($(tapped ? ".plate" : `.wheel-dish:is([aria-pressed="true"], [data-front])${left ? " .plate" : ""}`, tapped ?? page), "dish");
   if (sameWords(left, title)) name(tapped ? $("b", tapped) : field, "title");
   const top = $(".wheel-top", page)!;
   name(top, "disc");
