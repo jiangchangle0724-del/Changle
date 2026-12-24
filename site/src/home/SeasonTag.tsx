@@ -1,23 +1,24 @@
 import { lazy, Suspense } from "react";
-import { festive } from "../lib/skin";
+import { skin } from "../lib/skin";
 import { daysTo, homeSeason, nyeNow } from "../router";
 import { useStore } from "../store";
 import { Art } from "../ui/Art";
 
-// (Christmas is there for ten days a year: its words and bells are a file of their own)
-const Carols = lazy(() => import("../season/Xmas").catch(() => ({ default: () => null })));
+// (a feast is there for a few weeks a year: its words and sounds are a file of their own)
+const Greeting = lazy(() => import("../season/Greeting").catch(() => ({ default: () => null })));
 
-/** A season's invitation in the top bar, while it is on: Christmas, New Year's Eve, the Lunar New Year. */
+/** In the top bar, while there is one: the greeting of the feast whose skin the site wears, or the invitation to the next (New Year's Eve, the Lunar New Year). */
 export function SeasonTag() {
   const { lang } = useStore();
   const zh = lang === "zh";
   const now = nyeNow();
   const season = homeSeason(now);
-  // (the site wears its Christmas skin to the 29th, but the greeting is for Christmas itself: after Boxing Day it's on to New Year's Eve)
-  if (festive() && daysTo("nye", now) > 5)
+  const worn = skin();
+  // (Christmas is worn to the 29th, but its greeting is for the days themselves: after Boxing Day it's on to New Year's Eve)
+  if (worn && (!season || (worn === "xmas" && daysTo("nye", now) > 5)))
     return (
       <Suspense fallback={null}>
-        <Carols />
+        <Greeting />
       </Suspense>
     );
   if (!season) return null;

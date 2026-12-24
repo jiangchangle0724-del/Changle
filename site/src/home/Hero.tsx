@@ -6,18 +6,17 @@ import { takeOff } from "../lib/flight";
 import { haptic, homeSfx as sfx } from "../lib/homeAudio";
 import { reduced, setLight } from "../lib/motion";
 import { toCount } from "../lib/crowd";
+import { skin } from "../lib/skin";
 import { afterTap, Tick } from "../lib/tick";
-import { hostHat } from "../online/table/season";
-import { nyeNow } from "../router";
 import { useStore } from "../store";
 import { Crew } from "./Crew";
 import { dishAtFront, dishLeft } from "./places";
 import { Table, type TableHandle } from "./Table";
 import "./table.css";
 
-// The week of Christmas it snows, a moment after the page is up; without a signal it doesn't, and nothing else changes.
-const Snow = lazy(() =>
-  new Promise((later) => setTimeout(later, 1200)).then(() => import("../season/Snow")).catch(() => ({ default: () => null })),
+// On a feast something falls (snow, confetti), a moment after the page is up; without a signal it doesn't, and nothing else changes.
+const Falling = lazy(() =>
+  new Promise((later) => setTimeout(later, 1200)).then(() => import("../season/Falling")).catch(() => ({ default: () => null })),
 );
 
 /**
@@ -75,7 +74,7 @@ export function Hero({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const [snowing] = useState(() => hostHat(nyeNow()) === "santa" && !reduced());
+  const [feast] = useState(() => skin() && !reduced());
   const [intro] = useState(firstVisit);
   const [touched, setTouched] = useState(!intro);
   const seat = (n: number) => {
@@ -103,9 +102,9 @@ export function Hero({
     <section className="hero" aria-label={zh ? "挑一个游戏" : "Pick a game"} style={{ ["--gel" as string]: g.gel }}>
       <div className="hero-light" aria-hidden="true" />
       <Table ref={table} games={games} first={first} lucky={lucky} onFront={onFront} onOpen={onOpen} intro={intro} onTouched={() => setTouched(true)} />
-      {snowing && (
+      {feast && (
         <Suspense fallback={null}>
-          <Snow />
+          <Falling home />
         </Suspense>
       )}
       <div className={still ? "pick" : "pick is-turning"}>

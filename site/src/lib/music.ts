@@ -287,8 +287,8 @@ let holds = 0;
 let starting = false;
 /** the set's level on the music bus: these songs are busier than the lofi loop (0.4 x 0.8) was */
 const SET_VOLUME = 0.42;
-/** ...and the carols', which are recordings, mixed and mastered: as loud to the ear (scripts/xmas_songs/README.md) */
-const CAROL_VOLUME = 0.46;
+/** ...and a feast's songs', which are recordings, mixed and mastered: as loud to the ear (scripts/feast_songs/README.md) */
+const FEAST_VOLUME = 0.46;
 
 /** The last half bar before a drop or the next song: the drums give way to a snare roll. */
 function roll(b: Bus, i: number, t: number, dest: AudioNode) {
@@ -429,12 +429,12 @@ function resume() {
   void loadStation()
     .then((st) => st.ready().then(() => st))
     .then(async (st) => {
-      // Christmas has a programme of its own (carols.ts), unless this phone was asked to save data
-      const carols = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData ? null : skinOf(st.serverNow()) === "xmas" ? await import("./carols").catch(() => null) : null;
+      // a feast has a programme of its own (feasts.ts), unless this phone was asked to save data
+      const feasts = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData || !skinOf(st.serverNow()) ? null : await import("./feasts").catch(() => null);
       if (!wants.size || holds || background) return;
-      const b = carols && bus();
+      const b = feasts && bus();
       background = b
-        ? carols.playCarols(b, CAROL_VOLUME, () => {
+        ? feasts.playFeast(b, FEAST_VOLUME, () => {
             background = null;
             if (wants.size && !holds) background = playStation(st);
           })

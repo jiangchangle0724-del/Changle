@@ -92,7 +92,7 @@ jobs:
       - run: npx tsx tests/scroll-lock.test.ts
       - run: npx tsx tests/station.test.ts
       - run: npx tsx tests/limbo-tags.test.ts
-      - run: npx tsx tests/carols.test.ts
+      - run: npx tsx tests/feasts.test.ts
       - run: npx tsx tests/routes.test.ts
       - run: npx tsx tests/found.test.ts
       - run: npx tsx tests/keep.test.ts
