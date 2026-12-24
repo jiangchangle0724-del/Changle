@@ -24,7 +24,7 @@ const FREE_END = { top: 62, bottom: 326, side: 14, right: 0 };
 /** The film's first moment on the club's clock (ms): it has been going for a while by then. */
 const ZERO = 60_000;
 
-export async function makeStage(cast: Cast[], script: Script, winner: string | null, o: { zh: boolean; gels: Gels; font: string; wide: number; plain: boolean; heard: (h: Heard) => void; lost: () => void }) {
+export async function makeStage(cast: Cast[], script: Script, winner: string | null, o: { zh: boolean; gels: Gels; font: string; wide: number; plain: boolean; /** only the end is danced here: the rest is the camera's */ ending?: boolean; heard: (h: Heard) => void; lost: () => void }) {
   const [THREE, { RoundedBoxGeometry }, { makeClub }] = await Promise.all([import("three"), import("three/examples/jsm/geometries/RoundedBoxGeometry.js"), import("../club/club")]);
   const canvas = document.createElement("canvas");
   let at = -9;
@@ -45,16 +45,18 @@ export async function makeStage(cast: Cast[], script: Script, winner: string | n
   const when = (t: number, go: () => void) => todo.push({ at: t, go });
   const open = script.parts[0];
   if (open.k !== "open") throw new Error("no beginning");
+  const before = o.ending ? { ...open.take, out: [] } : open.take;
   // before the first picture: they've danced, it has cut, and the camera has come round again
   when(-2.7, () => {
     view(FREE);
-    here(open.take, -2.7);
-    club.show({ kind: "dance", round: open.take.round, tempo: { bpm: songBpm(open.take.song), start: ms(-2.7) } }, ms(-2.7));
+    here(before, -2.7);
+    club.show({ kind: "dance", round: before.round, tempo: { bpm: songBpm(before.song), start: ms(-2.7) } }, ms(-2.7));
     // (the boards are bare: the film's own title is over them)
-    club.signs(lit(open.take), null);
+    club.signs(lit(before), null);
   });
-  when(-1.8, () => club.show({ kind: "freeze", at: ms(-1.8), pose: open.take.pose, round: open.take.round }, ms(-1.8)));
+  when(-1.8, () => club.show({ kind: "freeze", at: ms(-1.8), pose: before.pose, round: before.round }, ms(-1.8)));
   for (const p of script.parts) {
+    if (o.ending && p.k !== "end") continue;
     if (p.k === "dance") {
       const { take } = p;
       // (they strain at the wood just before the first beat)

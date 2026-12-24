@@ -39,6 +39,7 @@
 - `site/tests/truth.test.ts`（公平规则、换行、座位和颜色、手机上存的题和抽过的题；CI 里也跑）
 - `site/scripts/truth_check.py`：开着本地网站和房间服务器跑，分六段（single、seats、online、screens、small、cards）：手指方向、滑牌、悄悄话、换座位（2 到 15 人，每张脸从中间都抓得住）、转到一半有人来有人走、联机三部手机加大屏、七种屏幕、英文、589 张题（连应景的）在三种大小里都不断词，截图放 `/tmp/truth-shots`。改了 `src/data/` 里的题要先重开 Vite 再跑
 - `truth_check.py feasts`：圣诞、跨年、过年各玩一遍（`?now=` 假装是那天，中文 390 宽、英文 320 宽）：第一张是应景的，往后三张一张，只有它们挂灯；特辣只有火星；平常的日子什么都没有。单机的其他几段都假装是 11 月的一天；联机那几段用房间服务器的真日期，过节那几天跑就会抽到应景题
+- 小红书的视频和封面：`python3 scripts/film_truth.py xmas|nye|cny 视频.mp4`（28 秒，9 分钟拍完，带声音）或 `封面.png`；每个节的两张题、开头那句话、罚什么都写在文件开头的 `NIGHTS`。稿子在 Project 的 `claude/xiaohongshu-truth-2026-12.md`
 - 真的 iPhone（苹果的模拟器，真手指）：`site/scripts/ios_touch/truth.mjs`，PR 贴 `ios-touch` 标签、正文写一行 `ios-touch: truth` 就跑；在 Linux 上先用 Playwright 的 WebKit 试（那个文件夹的说明里写了怎么开）
 - `truth_check.py chairs`：联机的真实座位（四部手机加大屏，后来又来一个人）：每个人都在自己手机最下面、帽子和皇冠、桌主拖人、别人拖不动、题卡写出左边是谁、转到一半、刷新
 - `truth_check.py toys`：联机时自己的公仔（三个编的公仔，`tests/fixtures/seats`，在脚本里给座位换上；还有一个图下不来的，变回团子）：每块屏都在、头朝着瓶子、被指到和欢呼、题卡边上、存图（给朋友的是公仔，给陌生人的是团子）、点名、手机走了就睡着
@@ -134,6 +135,9 @@
 
 ## 交给别的对话
 
+- 首页（2026-12-24）：真心话大冒险到日子会混跨年题、过年题（温和档全家能玩，全家模式也有），`/nye`、`/cny` 那两页的「今晚玩什么」可以写上。
+- 命运转盘（2026-12-24）：应景题在 `site/src/data/truthFestive.ts`，想在那几天也发，用 `placesOf(种类, 尺度, seasonOf(现在))` 和 `cardAt` 拿。
+- 每个对话（2026-12-24）：过节发小红书的视频，`site/scripts/film.py` 现在能带页面自己的声音、能拍手指划、能在画面上写字（`sound=True`、`finger`、`say`）；照着 `film_truth.py` 写就行。拍的时候别动 `site/src`、别换分支，开发服务器一刷新就白拍了。
 - 国王游戏、命运转盘、题卡（PromptDecks / NetPrompts）和笑点（punchline 的舞台）的卡片还同时显示两种语言。Steve 2026-11-23 说卡片只要一种语言，页面上能换。
 - 命运转盘：单机碰一下转盘就出结果（2026-11-04 查到，和这里第 2 条一样）。它也发这里的温和题。
 - 设计：游戏顶栏的游戏名是中英文两行（全站游戏壳）。Steve 没提，要不要改由设计对话问他。

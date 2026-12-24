@@ -23,7 +23,8 @@ import { wear } from "./club/wear";
 import { useDancing, useEnergy, useFreezeWatch, useSlowWatch } from "./motion";
 import { cutSign, HoldBar, HowTo, litSign, MirrorHint, mirrorSign, Options, RoundNote, setupSays, Splash, titleSign, TRICKS, type Setup } from "./parts";
 import { useFreezeFilm } from "./film/Keep";
-import type { Take } from "./film/script";
+import { clipsToKeep, type Take } from "./film/script";
+import type { Clip } from "./film/shoot";
 import { SoundLine } from "./sound";
 import { holdAwards, type Shot } from "./shots";
 import { FreezeEnd } from "./Strip";
@@ -123,7 +124,7 @@ export function NetFreeze({ v, onLeave }: { v: FreezeView; onLeave: () => void }
   useEffect(() => {
     if (!isCam) return;
     const c = fc.get();
-    if (v.phase === "dance") c.live(tempo);
+    if (v.phase === "dance") c.live(tempo, performance.now() + v.stopAt - now());
     if (v.phase !== "freeze") return;
     c.freeze();
     const a = window.setTimeout(() => c.arm(), Math.max(0, v.stopAt + (v.pose >= 0 ? POSE_GRACE_MS : GRACE_MS) - now()));
@@ -162,10 +163,21 @@ export function NetFreeze({ v, onLeave }: { v: FreezeView; onLeave: () => void }
   const shots = useRef<Shot[]>([]);
   /** and what happened in each, for the film */
   const takes = useRef<Take[]>([]);
+  /** on the phone that's the camera: the seconds round each cut, as it had them */
+  const clips = useRef(new Map<number, Promise<Clip | null>>());
   useEffect(() => {
-    if (v.phase === "ready") takes.current = [];
+    if (v.phase === "ready") {
+      takes.current = [];
+      clips.current = new Map();
+    }
     if ((v.phase !== "result" && v.phase !== "end") || !v.round || takes.current.some((t) => t.round === v.round)) return;
     takes.current.push({ round: v.round, song: v.tune ?? v.song ?? v.groove, pose: v.pose, moved: [...v.moved], out: players.filter((s) => !v.alive.includes(s.id) && !v.moved.includes(s.id)).map((s) => s.id) });
+    const { footage, here } = fc.get();
+    if (isCam && footage && here) {
+      clips.current.set(v.round, footage);
+      const keep = clipsToKeep(takes.current, (r) => clips.current.has(r));
+      for (const r of [...clips.current.keys()]) if (!keep.has(r)) clips.current.delete(r);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [v.phase, v.round]);
   useEffect(() => {
@@ -211,7 +223,7 @@ export function NetFreeze({ v, onLeave }: { v: FreezeView; onLeave: () => void }
         players.map((s) => ({ id: s.id, hat: s.h })),
         room?.host,
       );
-      return { cast: players.map((s, i) => ({ id: s.id, name: s.name, color: colorOf(s), prop: props[i] })), takes: takes.current, winner: v.winner, stillest: holdAwards(people, v.mode, null).stillest, rounds: v.round };
+      return { cast: players.map((s, i) => ({ id: s.id, name: s.name, color: colorOf(s), prop: props[i] })), takes: takes.current, winner: v.winner, stillest: holdAwards(people, v.mode, null).stillest, rounds: v.round, clips: clips.current };
     },
   });
   const lit = v.phase === "ready" ? titleSign(zh) : v.phase === "end" ? { word: winner ?? (zh ? "都是\n木头人" : "Well\nfrozen") } : litSign({ zh, round: v.round, pose: v.pose, part, fresh: v.fresh ?? null, fooled, song: v.tune ?? v.song });

@@ -5,7 +5,8 @@
  *
  * Recorded once with MiniMax voices (scripts/superlatives_voices.ts) into
  * public/sounds/superlatives/<zh|en>/<name>.mp3, each named by its words: a title that is reworded, or that
- * the table writes itself, has no recording, and nothing is said. Played through the page's own sound, on
+ * the table writes itself, has no recording, and nothing is said; an 18+ one without a recording is bleeped,
+ * as television would do it (the table reads it off the sign, which is funnier than hearing it). Played through the page's own sound, on
  * one device in the room (the TV; else the host's phone; else the one phone). Not the browser's own voice:
  * on an iPhone that stops the page's other sound (limbo/voice.ts).
  */
@@ -14,7 +15,7 @@ import type { T } from "../../i18n";
 import { bus, duck, voice, type Bus } from "../../lib/audio/engine";
 import { saidNow } from "../../lib/copy";
 import type { SuperView } from "../../shared/protocol";
-import { HOST, leadIn, nameOf, type Cue, type Tongue } from "./lines";
+import { HOST, leadIn, nameOf, saidHow, type Cue, type Tongue } from "./lines";
 
 const urlOf = (line: string, lang: Tongue) => `/sounds/superlatives/${lang}/${nameOf(line)}.mp3`;
 
@@ -42,6 +43,24 @@ const LATE = 1500;
 /** between two lines said one after the other, seconds */
 const BREATH = 0.12;
 
+/** seconds a bleep lasts: about as long as a title takes to say */
+const BLEEP = 0.85;
+/** The tone television puts over a word: a thousand a second, flat, from nowhere to nowhere. */
+function bleep(b: Bus, out: AudioNode) {
+  const t = b.c.currentTime + 0.01;
+  const osc = b.c.createOscillator();
+  const g = b.c.createGain();
+  osc.frequency.value = 1000;
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.16, t + 0.008);
+  g.gain.setValueAtTime(0.16, t + BLEEP - 0.012);
+  g.gain.linearRampToValueAtTime(0, t + BLEEP);
+  osc.connect(g).connect(out);
+  osc.start(t);
+  osc.stop(t + BLEEP + 0.02);
+}
+
+type Line = { line: string; bleep?: boolean };
 let talking: { stop: () => void } | null = null;
 
 /** Stop talking: the table has moved on. */
@@ -51,7 +70,7 @@ export function hush() {
 }
 
 /** Say these, one after the other, over whatever was being said. What has no recording is left out. */
-function say(lines: string[], lang: Tongue, after = 0) {
+function say(lines: Line[], lang: Tongue, after = 0) {
   hush();
   const b = bus();
   if (!b || !lines.length) return;
@@ -75,17 +94,23 @@ function say(lines: string[], lang: Tongue, after = 0) {
       }, 160);
     },
   };
-  const clips = lines.map((line) => clip(b, line, lang));
+  const clips = lines.map((l) => (l.bleep ? null : clip(b, l.line, lang)));
   const wait = (ms: number) => new Promise<null>((done) => window.setTimeout(() => done(null), ms));
   void (async () => {
     if (after) await wait(after);
     for (const [i, p] of clips.entries()) {
-      const buf = await Promise.race([p, wait(LATE)]);
+      const buf = p && (await Promise.race([p, wait(LATE)]));
       if (gone) return;
-      if (!buf) continue;
+      if (p && !buf) continue;
       // (the checks read what was said, and when)
-      if (import.meta.env.DEV) ((window as unknown as { __hostSaid?: unknown[] }).__hostSaid ??= []).push({ line: lines[i], lang, at: Math.round(performance.now()) });
-      duck(b, buf.duration);
+      if (import.meta.env.DEV) ((window as unknown as { __hostSaid?: unknown[] }).__hostSaid ??= []).push({ ...lines[i], lang, at: Math.round(performance.now()) });
+      duck(b, buf ? buf.duration : BLEEP);
+      if (!buf) {
+        bleep(b, out);
+        await wait(BLEEP * 1000);
+        if (gone) return;
+        continue;
+      }
       await new Promise<void>((done) => {
         src = b.c.createBufferSource();
         src.buffer = buf;
@@ -141,24 +166,27 @@ export function useHost(on: boolean, lang: Tongue): Host {
       ready(lines) {
         const { on, lang } = now.current;
         // (no sound is made ready here: a page nobody has tapped yet may not open its audio)
-        if (on) lines.flatMap((l) => (typeof l === "string" ? HOST[l] : [l])).forEach((w: T) => void fetch(urlOf(w[lang], lang)).catch(() => {}));
+        if (on) lines.flatMap((l) => (typeof l === "string" ? HOST[l] : saidHow(l) === "read" ? [l] : [])).forEach((w: T) => void fetch(urlOf(w[lang], lang)).catch(() => {}));
       },
       say(lines, after) {
         if (!now.current.on) return;
         const { lang } = now.current;
-        const words = lines.flatMap((l) => {
+        const words = lines.flatMap((l): Line[] => {
           if (!l) return [];
           // (a title Steve has reworded on the live site, lib/copy.ts: its sign says something else now)
-          if (typeof l !== "string") return saidNow(l[lang], lang) === l[lang] ? [l[lang]] : [];
+          if (typeof l !== "string") {
+            const how = saidHow(l);
+            return how && (how === "bleep" || saidNow(l[lang], lang) === l[lang]) ? [{ line: l[lang], bleep: how === "bleep" }] : [];
+          }
           const ways: T[] = HOST[l];
           const i = put.has(l) ? (put.get(l)! + 1 + Math.floor(Math.random() * Math.max(1, ways.length - 1))) % ways.length : Math.floor(Math.random() * ways.length);
           put.set(l, i);
-          return [ways[i][lang]];
+          return [{ line: ways[i][lang] }];
         });
         say(words, lang, after);
         // (what comes up in every game, for the next time: once these are in, so that they come first)
         const b = bus();
-        if (b) void Promise.all(words.map((line) => clip(b, line, lang))).then(() => Object.values(HOST).forEach((ways) => ways.forEach((w) => void clip(b, w[lang], lang))));
+        if (b) void Promise.all(words.filter((w) => !w.bleep).map((w) => clip(b, w.line, lang))).then(() => Object.values(HOST).forEach((ways) => ways.forEach((w) => void clip(b, w[lang], lang))));
       },
     }),
     [],

@@ -11,7 +11,7 @@ const STUCK_MS = 12_000;
 /** the picture this far from its sound (or from the room, after 快进) jumps; a little off, it catches up by itself */
 const JUMP_S = 0.5;
 
-/** local runs: what the checks read (scripts/dj_mine_check.py): the video on, where it is, whose sound */
+/** local runs: what the checks read: the video on, where it is, whose sound */
 function told(x: { id: string; muted: boolean } | null, el?: HTMLVideoElement | null) {
   if (!import.meta.env.DEV) return;
   (window as unknown as { __phoneVideo?: unknown }).__phoneVideo = x && el ? { ...x, el } : null;
