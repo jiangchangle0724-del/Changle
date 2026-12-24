@@ -5,6 +5,7 @@ import { CatTiles, PromptsRecap, toggled } from "../../games/PromptCard";
 import type { One } from "../../games/PromptPeople";
 import { Ways } from "../../games/Setup";
 import { WAY_TOY, wayName } from "../../games/WayTabs";
+import { afterTap, Tick } from "../../lib/tick";
 import type { T } from "../../i18n";
 import type { PromptsView } from "../../shared/protocol";
 import { asFingers } from "../../shared/prompts";
@@ -40,16 +41,18 @@ export function PromptsTop({ v, people, setup: [setup, setSetup], own, onWrite, 
   return (
     <div className="pdn-top">
       {isHost ? (
-        <button type="button" className="game-setup" aria-haspopup="dialog" onClick={() => setSetup(true)}>
+        <button type="button" className="game-setup" aria-haspopup="dialog" onClick={() => afterTap(() => setSetup(true))}>
           <SlidersHorizontal aria-hidden="true" />
           <span className="game-setup-says">{says}</span>
           <span className="game-setup-change">{zh ? "换" : "Change"}</span>
+          <Tick />
         </button>
       ) : (
         <p className="pdn-says">{says}</p>
       )}
-      <button type="button" className="pd-undo" onClick={() => setRecap(true)} aria-label={zh ? "这局小结" : "This game so far"}>
+      <button type="button" className="pd-undo" onClick={() => afterTap(() => setRecap(true))} aria-label={zh ? "这局小结" : "This game so far"}>
         <Trophy size={20} aria-hidden="true" />
+        <Tick />
       </button>
 
       <Sheet open={setup && isHost} onClose={() => setSetup(false)} lang={lang} title={zh ? "这局怎么玩" : "This game"} gel="var(--gel-mint)" footer={<Button tone="primary" size="lg" block onClick={() => setSetup(false)}>{zh ? "好了" : "Done"}</Button>}>
