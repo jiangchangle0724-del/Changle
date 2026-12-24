@@ -215,18 +215,42 @@ async function place() {
   await touch(field);
   await wait(1500);
   await page.evaluate(() => navigator.clipboard.writeText("Science World\nhttps://maps.app.goo.gl/AbCdEfGh12345678")).catch((e) => console.log(`  the clipboard: ${e.message}`));
+  /** What came in from the map: the name by itself, and its link kept. */
+  const came = async (when) => {
+    await wait(2000);
+    const name = await field.inputValue();
+    say(when, "the name by itself", name || "nothing", name === "Science World");
+    say(when, "its link is kept", "", await sheet.locator(".spot-linked").isVisible());
+    return name;
+  };
   shell("input keyevent KEYCODE_PASTE");
-  await wait(2000);
-  const pasted = await field.inputValue();
-  say("20 pasted from a map", "the name by itself", pasted || "nothing: typed instead", pasted === "Science World");
-  if (!pasted) shell("input text Science%sWorld");
-  else say("20 pasted from a map", "its link is kept", "", await sheet.locator(".spot-linked").isVisible());
+  await came("20 pasted with the keyboard's own key");
+  await field.fill("");
+  await touch(sheet.locator(".spot-linked button"));
+  const button = sheet.locator(".spot-paste");
+  await look("21 the field empty again", { field, "粘贴": button });
+  await touch(button);
+  // (Chrome asks, the first time a page wants what was copied)
+  const asks = await phoneSays(/^(Allow|允许)/);
+  say("22 粘贴, tapped", "the phone asks first", !!asks, true);
+  picture("22 the phone asks first");
+  if (asks) shell(`input tap ${asks.join(" ")}`);
+  if (!(await came("22 粘贴, tapped"))) shell("input text Science%sWorld");
   await wait(800);
-  await look("20 pasted from a map", { field, button: go });
+  await look("22 粘贴, tapped", { field, button: go });
   await touch(go);
   await wait(3500);
-  await look("21 on the ticket", { "the place": page.locator(".ticket a.spot, .ticket-card a.spot").first() });
-  say("21 on the ticket", "the sheet has gone", await sheet.count(), !(await sheet.count()));
+  await look("23 on the ticket", { "the place": page.locator(".ticket a.spot, .ticket-card a.spot").first() });
+  say("23 on the ticket", "the sheet has gone", await sheet.count(), !(await sheet.count()));
+}
+/** Where one of the phone's own buttons is, outside the page; null when there's none within a few seconds. */
+async function phoneSays(words) {
+  for (const end = Date.now() + 8000; Date.now() < end; await wait(700)) {
+    const seen = shell("uiautomator dump /sdcard/seen.xml > /dev/null 2>&1; cat /sdcard/seen.xml 2>/dev/null || true");
+    for (const [, text, x1, y1, x2, y2] of seen.matchAll(/<node [^>]*?text="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/g))
+      if (words.test(text)) return [Math.round((+x1 + +x2) / 2), Math.round((+y1 + +y2) / 2)];
+  }
+  return null;
 }
 
 for (const part of [friend, host, place])
