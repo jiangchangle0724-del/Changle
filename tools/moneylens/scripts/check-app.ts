@@ -4189,6 +4189,40 @@ try {
       await demo.locator(".wallet-card").filter({ hasText: name }).filter({ hasText: `${lines} 笔交易` }).waitFor({ state: "attached" });
     console.log("C80: seven files chosen together, four saved with one press, a CSV's account looked at once, one named and left out");
 
+    // A bank that says what kind of merchant each is: lines saved from an export without it are filed when the same days
+    // come in again with it, and nothing is saved twice. A line filed so says by which of the bank's words.
+    const willow = (kinds: boolean) => `Date,Description${kinds ? ",Merchant Category Description" : ""},Amount\n${([["01", "WILLOW CORNER", '"Grocery Stores, Supermarkets"', "12.34"], ["03", "WILLOW NOOK", "Fast Food Restaurants", "6.25"], ["05", "WILLOW YARD", "Payment Service Provider", "31.00"]] as const).map(([day, who, kind, amount]) => `2026-10-${day},${who}${kinds ? `,${kind}` : ""},-${amount}`).join("\n")}\n`;
+    await demo.getByRole("button", { name: "导入账单", exact: true }).click();
+    await demo.setInputFiles("#statement-file", file("willow.csv", willow(false)));
+    await demo.getByRole("button", { name: "换一个账户", exact: true }).click();
+    await demo.getByLabel("叫它什么").fill("Willow 卡");
+    await demo.getByRole("button", { name: "用这个账户", exact: true }).click();
+    await demo.getByRole("button", { name: "存进保险库（3 笔）", exact: true }).click();
+    await demo.getByRole("button", { name: "好了", exact: true }).click();
+    await homeTitle(demo).waitFor();
+    await demo.getByRole("button", { name: "导入账单", exact: true }).click();
+    await demo.setInputFiles("#statement-file", file("willow-kinds.csv", willow(true)));
+    await demo.getByRole("button", { name: "换一个账户", exact: true }).click();
+    await demo.getByRole("radio", { name: /^Willow 卡/ }).check();
+    await demo.getByRole("button", { name: "用这个账户", exact: true }).click();
+    await demo.getByText("3 笔都已经有了。", { exact: true }).waitFor();
+    await demo.getByText("这份账单写着每家店是做什么的。以前存的 2 笔还没分类，可以照它补上。", { exact: true }).waitFor();
+    await screen(demo, "demo-import-fills-zh");
+    await demo.getByRole("button", { name: "补上 2 笔的分类", exact: true }).click();
+    await demo.getByText("给以前的 2 笔补上了分类。", { exact: true }).waitFor();
+    await screen(demo, "demo-import-filled-zh");
+    await demo.getByRole("button", { name: "好了", exact: true }).click();
+    await homeTitle(demo).waitFor();
+    await demo.locator(".wallet-card").filter({ hasText: "Willow 卡" }).filter({ hasText: "3 笔交易" }).waitFor({ state: "attached" });
+    await demo.getByRole("button", { name: "流水", exact: true }).click();
+    await demo.getByLabel("找一笔（描述或备注里的字，或者金额）").fill("willow");
+    const willows = demo.locator(".line-head");
+    await willows.filter({ hasText: "Willow Corner" }).filter({ hasText: "买菜" }).waitFor();
+    await willows.filter({ hasText: "Willow Yard" }).filter({ hasText: "未分类" }).waitFor();
+    await willows.filter({ hasText: "Willow Nook" }).filter({ hasText: "外食" }).click();
+    await demo.getByText("账单上写着「Fast Food Restaurants」，按这个分的。", { exact: true }).waitFor();
+    console.log("a bank's own kind of merchant files what an earlier export did not say, once");
+
     assert.deepEqual(demoRequests.filter((url) => new URL(url).pathname.startsWith("/api/")), [], "demo made an API request");
     assert.deepEqual(demoRequests.filter((url) => new URL(url).origin !== ORIGIN), [], "demo requested another origin");
     assert.deepEqual(await demo.evaluate("demoIdb"), { opens: 0, writes: 0 });

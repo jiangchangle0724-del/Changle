@@ -168,6 +168,11 @@ export type Preview = {
   reconciliation: Reconciliation;
   rows: Row[];
   counts: { fresh: number; exact: number; likely: number };
+  /**
+   * Lines the account holds and nothing files, that this file says the kind of merchant of (trade.ts) and an earlier
+   * reading of it did not: saving it fills that in, and files them.
+   */
+  fills: { id: string; trade: string }[];
 };
 
 /**
@@ -190,8 +195,13 @@ export function preview(store: Store, statement: ParsedStatement, into?: string)
   const book = bookOf(store);
   const rows = statement.lines.map((line, index): Row => {
     // (for an account not kept yet, the file's own kind says whether it is a card: a payment it thanks for is told in the preview already)
-    const classified = classify({ account: account?.id ?? "", amount: line.amount, description: line.description, ...(line.memo ? { memo: line.memo } : {}), ...(account ? {} : { card: statement.account.kind === "credit" }) }, book);
+    const classified = classify({ account: account?.id ?? "", amount: line.amount, description: line.description, ...(line.memo ? { memo: line.memo } : {}), ...(line.trade ? { trade: line.trade } : {}), ...(account ? {} : { card: statement.account.kind === "credit" }) }, book);
     return { line, status: "fresh", classified, ...status.get(index) };
+  });
+  const byId = new Map(held.map((t) => [t.id, t]));
+  const fills = rows.flatMap(({ status: is, held: id, line: { trade } }) => {
+    const t = is === "exact" && trade ? byId.get(id!) : undefined;
+    return t && !t.trade && !t.splits?.length && classify(t, book).category === null && classify({ ...t, trade: trade! }, book).category !== null ? [{ id: t.id, trade: trade! }] : [];
   });
   // The balances to check the lines against (ACC-2) are the file's own. Many files state only the balance at the end.
   // Then, if this file carries on from the account's last import (every line up to that import's last day is one the
@@ -213,6 +223,7 @@ export function preview(store: Store, statement: ParsedStatement, into?: string)
     reconciliation,
     rows,
     counts: { fresh: found.fresh.length, exact: found.exact.length, likely: found.likely.length },
+    fills,
   };
 }
 
@@ -226,7 +237,8 @@ export type Choice = {
 };
 
 export type Saved =
-  | { ok: true; account: string; importId: string; added: number; skipped: number }
+  /** `filled`: how many lines held already were filed by what this file says of their merchants. An import that only did that is none. */
+  | { ok: true; account: string; importId?: string; added: number; skipped: number; filled: number }
   /**
    * `another-account`: the preview was made for another account than the one chosen; make it again.
    * `nothing-new`: the account holds every line of the file already. `too-big`: something in the
@@ -255,7 +267,11 @@ export function save(store: Store, shown: Preview, choice: Choice, now: Date = n
   }
   const also = new Set(choice.alsoNew ?? []);
   const taken = shown.rows.filter((row, index) => row.status === "fresh" || (row.status === "likely" && also.has(index)));
-  if (!taken.length) return { ok: false, why: "nothing-new" };
+  const fill = (): number => shown.fills.filter(({ id, trade }) => store.change(id, { trade }).ok).length;
+  if (!taken.length) {
+    const filled = fill();
+    return filled ? { ok: true, account: account.id, added: 0, skipped: shown.rows.length, filled } : { ok: false, why: "nothing-new" };
+  }
   const importId = newId();
   for (const { line } of taken) {
     const { balance: _balance, ...kept } = line;
@@ -297,8 +313,9 @@ export function save(store: Store, shown: Preview, choice: Choice, now: Date = n
     added.push(r.value.id);
   }
   if (typeof choice.account === "string" && choice.layout) store.change(account.id, { layout: choice.layout as Json });
+  const filled = fill();
   pairSavedMoves(store);
-  return { ok: true, account: account.id, importId, added: taken.length, skipped: shown.rows.length - taken.length };
+  return { ok: true, account: account.id, importId, added: taken.length, skipped: shown.rows.length - taken.length, filled };
 }
 
 /** Only after the whole import succeeded. A record at the size limit can refuse a link:

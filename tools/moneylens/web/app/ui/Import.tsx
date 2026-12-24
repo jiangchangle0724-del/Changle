@@ -59,7 +59,7 @@ type Step =
 /** What came in, by category, the largest first (signed: money out below zero). */
 type Came = { currency: string; category: string | null; amount: number; lines: number }[];
 /** What was saved, from one statement or several. */
-export type Done = { statements: number; added: number; skipped: number; came: Came };
+export type Done = { statements: number; added: number; skipped: number; filled: number; came: Came };
 
 /** The lines a preview saves (the new ones, and those that may repeat that the person said are new), by category. */
 function cameOf(shown: Preview, alsoNew: readonly number[] = []): Came {
@@ -81,11 +81,11 @@ function together(a: Done, b: Done): Done {
     by.set(key, was ? { ...was, amount: was.amount + part.amount, lines: was.lines + part.lines } : part);
   }
   const came = [...by.values()].sort((x, y) => Math.abs(y.amount) - Math.abs(x.amount) || y.lines - x.lines);
-  return { statements: a.statements + b.statements, added: a.added + b.added, skipped: a.skipped + b.skipped, came };
+  return { statements: a.statements + b.statements, added: a.added + b.added, skipped: a.skipped + b.skipped, filled: a.filled + b.filled, came };
 }
 /** What became of what was saved: saving.ts's words for it. */
 type Said = { sent: Key; why?: string };
-const NOTHING_YET: Done = { statements: 0, added: 0, skipped: 0, came: [] };
+const NOTHING_YET: Done = { statements: 0, added: 0, skipped: 0, filled: 0, came: [] };
 
 const REFUSED: Record<Refusal, Key> = {
   empty: "refusedEmpty",
@@ -412,7 +412,7 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
     if (!alive.current) return;
     // (counted from what the list says each brought in, as each was made ready just before it was saved)
     const counts = new Map(items.flatMap((item) => (item.at === "saved" ? [[item.key, item] as const] : [])));
-    await sent(items, saved.map((item) => ({ statements: 1, added: counts.get(item.key)!.added, skipped: counts.get(item.key)!.skipped, came: cameOf(item.shown) })).reduce(together, NOTHING_YET));
+    await sent(items, saved.map((item) => { const { added, skipped, filled } = counts.get(item.key)!; return { statements: 1, added, skipped, filled, came: cameOf(item.shown) }; }).reduce(together, NOTHING_YET));
   };
 
   const changeTarget = async (now: Step & { at: "preview" }, target: Target): Promise<void> => {
@@ -435,7 +435,7 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
     const saved = save(store, now.shown, { account: "held" in target ? target.held.id : { name: target.fresh.name, kind: target.fresh.kind }, alsoNew: now.alsoNew, ...(now.layout ? { layout: now.layout } : {}) });
     if (!saved.ok && saved.why === "changed-account") return show(suggest(now.statement, now.layout), now.statement, now.layout, now.text, saved.why);
     if (!saved.ok) return setStep({ ...now, why: saved.why });
-    const counted: Done = { statements: 1, added: saved.added, skipped: saved.skipped, came: cameOf(now.shown, now.alsoNew) };
+    const counted: Done = { statements: 1, added: saved.added, skipped: saved.skipped, filled: saved.filled, came: cameOf(now.shown, now.alsoNew) };
     // (one of several: it is in, and the rest are made ready for the vault with it in)
     const key = looking.current, items = many.current?.items;
     looking.current = null;
@@ -637,7 +637,7 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
         <section class="hero">
           {kept && <SavedMark />}
           <Title>{t(step.sent === "savedGone" || step.sent === "savedNowhere" ? "notSavedTitle" : step.sent === "savedUnsure" ? "unsureTitle" : "savedTitle")}</Title>
-          {kept && <p class="lead">{t(step.skipped === 0 ? (step.statements > 1 ? "savedManyNew" : "savedNew") : step.statements > 1 ? "savedMany" : "saved", { n: step.statements, added: step.added, skipped: step.skipped })}</p>}
+          {kept && step.filled > 0 && step.added === 0 ? <p class="lead">{t("savedFilled", { n: step.filled })}</p> : kept && <p class="lead">{t(step.skipped === 0 ? (step.statements > 1 ? "savedManyNew" : "savedNew") : step.statements > 1 ? "savedMany" : "saved", { n: step.statements, added: step.added, skipped: step.skipped })}{step.filled > 0 && <> {t("savedFilledToo", { n: step.filled })}</>}</p>}
           {kept && shown.length > 0 && (
             <section class="panel saved-came" aria-labelledby="saved-came">
               <h2 class="sub" id="saved-came">{t("savedCame")}</h2>
@@ -1075,11 +1075,13 @@ function PreviewView({ step, book, toggle, keep, cancel, change, listed }: { cha
         })}
       </ul>
       {step.why && <Note tone="error">{t(step.why === "changed-account" ? "saveChangedAccount" : step.why === "wrong-account" ? "saveWrongAccount" : step.why === "nothing-new" ? "previewNothing" : step.why === "too-big" ? "saveTooBig" : "saveAgain")}</Note>}
-      {taking === 0 ? (
+      {/* (this file says what kind of merchant each is, which the lines here already did not have) */}
+      {shown.fills.length > 0 && <Note tone="done">{t(taking === 0 ? "previewFills" : "previewFillsToo", { n: shown.fills.length })}</Note>}
+      {taking === 0 && shown.fills.length === 0 ? (
         <Note>{t("previewNothing")}</Note>
       ) : (
         <div class="import-go"><button type="button" class="btn btn-primary btn-block" onClick={keep}>
-          {t("previewSave", { n: taking })}
+          {taking === 0 ? t("previewFill", { n: shown.fills.length }) : t("previewSave", { n: taking })}
         </button></div>
       )}
       <button type="button" class="btn btn-quiet btn-block" onClick={cancel}>

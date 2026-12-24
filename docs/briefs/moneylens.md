@@ -142,7 +142,12 @@ Steve 定的（要求第 1 节的六个决定，加一条对 IN-2 的修订）�
 
 ## 现在
 
-- 2026-12-24 07:42Z **第十二批：账单自己写着的，自动分**（`claude/moneylens-what-for`，Claude 自己做，合并就上线）：
+- 2026-12-24 07:54Z **第十三批：银行自己写的商家类别用起来**（`claude/moneylens-trade`，Claude 自己做，合并就上线）。Steve 12 月说过「给花费进行归类有一点麻烦费脑子，能不能结合更多网络信息」：有些信用卡的账单本来就写着每家店是做什么的（CSV 里的「Merchant Category Description」「Category」，PDF 里的「Spend Categories」），以前读到就丢了。
+  - 现在跟着交易一起存（`trade`），词典不认得的店就照它分（`src/core/trade.ts`：「Fast Food Restaurants」是外食，「Automated Fuel Dispensers」是交通……）。一个词包两类的（「Retail and Grocery」）只在分一分里当猜测。点开那笔写着「账单上写着「…」，按这个分的」。
+  - **以前存过的也能补**：把同一份账单再导入一次，不会重复存，会说「以前存的 N 笔还没分类，可以照它补上」，按一下就好；几份一起选也行。
+  - 顺序：自己分的、自己的规则、自己的商家 → 账单写的用途（第十二批）→ 常见商家 → 银行写的商家类别。
+  - 测试 `tests/trade.test.ts`，整站走查加了一段。
+- 2026-12-24 07:42Z **第十二批：账单自己写着的，自动分**（#2313，Claude 自己做，合并就上线）：
   - **工资不再当成退款**：在 Costco、Tim Hortons、Superstore 上班的人，发的工资以前会被分到「买菜」「外食」，当成店家退钱。现在进来的钱写着是工资，就是工资，不管是谁发的。
   - **自动转账的代码**：加拿大每一笔自动转账都带一个全国统一的代码（Payments Canada 标准 007，各家银行一样），印在名字后面（「PAY/PAY」工资、「INS/ASS」保险、「MTG/HYP」房贷、「TAX/TAX」税……），或者写成「Insurance」再在下面写名字。现在照它分类（`src/core/aft.ts`），排在自己的规则和商家之后、常见商家之前；说不清的（「MSP/DIV」杂项、「BPY/FAC」账单）不猜。点开那一笔，会写「账单上写着「PAY/PAY」，按这个分的」。
   - **政府的钱**：CANADA FED、CANADA PRO、CANADA FPT、CANADA GST、CANADA RIT（退税）、2026 年 7 月改名的 Groceries and Essentials Benefit，都认得，有中文名。

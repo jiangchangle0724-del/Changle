@@ -6,6 +6,7 @@ import type { Txn } from "../core/model";
 import { howName, said } from "../core/how";
 import { findRecurring, type Charge, type Recurring, type Rhythm } from "../core/recurring";
 import { fold } from "../core/text";
+import { maybeTrade } from "../core/trade";
 import type { Store } from "../vault/sync";
 import { HINTS } from "./hints";
 import { accounts, bookOf, txns } from "./ledger";
@@ -65,6 +66,9 @@ const WITHDRAWN = /(?:^| )(?:WITHDRAWAL|RETRAIT|W D)(?: |$)/;
 function hintOf(line: Txn, book: Book): { category: string; by: string } | null {
   const hint = guessFor(line, book), has = (id: string): boolean => book.categories.some((c) => c.id === id);
   if (hint) return hint;
+  // (a bank's word for two of our categories: "Retail and Grocery")
+  const trade = line.trade ? maybeTrade(line.trade) : null;
+  if (trade && has(trade)) return { category: trade, by: line.trade! };
   const words = fold(line.description), { how, itself } = said(line.description);
   if (line.amount > 0) return /^(?:PAY|PAIE) /.test(words) && has("pay") ? { category: "pay", by: "PAY" } : null;
   const code = /(?:RLS LOY|LOY RLS|(?<= )(?:INS|MTG|TAX))$/.exec(words)?.[0];
