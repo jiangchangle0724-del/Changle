@@ -7,7 +7,8 @@
  *   "services": [{ "binding": "SITE", "service": "changle-rooms", "entrypoint": "Tool" }]
  *
  * Asking Claude. The key stays here, and so does the reckoning: what a call costs goes toward the
- * site's month (AI_MONTHLY_CAP_USD), and only members may ask, here as everywhere (docs/membership.md).
+ * site's month (AI_MONTHLY_CAP_USD), and only members may ask, here as everywhere (docs/membership.md),
+ * but for a tool that has some for everybody (below).
  *
  *   const open = await env.SITE.aiOpen(phone, session); // { off } or { turn }: may it, now?
  *   const got = await env.SITE.aiAsk(ask);              // { value, usage } or { off, usage }
@@ -21,6 +22,16 @@
  * that's over it is { off: "signin" }: go and get another. A turn holds what the tool brought and
  * nothing of whose it is. What is asked and answered passes through: none of it is stored, or
  * written to a log.
+ *
+ * Some for everybody, at a tool Steve has said it of (aiFree.ts has the list, and how many): it says so,
+ * and which network asks, its address or the half of it that names a home.
+ *
+ *   const open = await env.SITE.aiOpen(phone, session, { tool: "jian", ip });
+ *
+ * A member's turn is a member's, as before. Whoever has none gets one of these instead of "limit" or
+ * "signin", and { off: "day" } once their network has had today's, { off: "month" } once the month's
+ * money for them is spent: that is where to show a member the way on. The addresses are counted in
+ * memory for the day, and nothing else is kept.
  *
  * A pass, for a tool on an address of its own, where the site's sign-in never goes. The tool puts a
  * nonce in a cookie of its own and sends the browser to changle.ca/tools/<tool>?handoff=<nonce>;
@@ -44,13 +55,14 @@
  */
 import { WorkerEntrypoint } from "cloudflare:workers";
 import type { AiEnv, Answer, Off } from "./ai";
+import type { Free, FreeOff } from "./aiFree";
 import type { Hub } from "./hub";
 
 type ToolEnv = AiEnv & { HUB: DurableObjectNamespace<Hub> };
 type Usage = Answer["usage"];
 
-/** Whose turn it is, by what the tool brought. It hands it back as it came. */
-export type Turn = { phone: string; session: string };
+/** Whose turn it is, by what the tool brought, or which of its free ones. It hands it back as it came. */
+export type Turn = { phone: string; session: string; free?: string };
 /** The tool's own instructions, what was chosen on the phone, and the shape the answer must have (a JSON schema). */
 export type ToolAsk = { system: string; content: string; schema: Record<string, unknown>; maxTokens: number };
 export type ToolAnswer = { value: unknown; usage?: Usage } | { off: Off; usage?: Usage };
@@ -101,10 +113,11 @@ export class Tool extends WorkerEntrypoint<ToolEnv> {
     return this.hub().toolPass({ code: String(code), nonce: String(nonce), tool: String(tool) });
   }
 
-  async aiOpen(phone: string, session = ""): Promise<{ off: Off | "signin" } | { turn: Turn }> {
+  async aiOpen(phone: string, session = "", free?: Free): Promise<{ off: Off | "signin" | FreeOff } | { turn: Turn }> {
     const turn = { phone: String(phone), session: String(session) };
-    const open = await this.hub().toolTurn(turn);
-    return "off" in open ? { off: open.off } : { turn };
+    const open = await this.hub().toolTurn({ ...turn, ...(free && { free: { tool: String(free.tool), ip: String(free.ip) } }) });
+    if ("off" in open) return { off: open.off };
+    return { turn: open.free ? { phone: "", session: "", free: open.free } : turn };
   }
 
   async aiAsk(ask: ToolAsk): Promise<ToolAnswer> {
@@ -112,7 +125,7 @@ export class Tool extends WorkerEntrypoint<ToolEnv> {
   }
 
   async aiClose(turn: Turn, usage: Usage[], ok: boolean): Promise<{ left: number | null } | { off: Off }> {
-    return this.hub().toolClose({ phone: String(turn.phone), session: String(turn.session), usage, ok });
+    return this.hub().toolClose({ phone: String(turn.phone), session: String(turn.session), free: String(turn.free ?? ""), usage, ok });
   }
 
   async count(ip: string, event: { e: string; i: string; m: string; s: string }): Promise<void> {

@@ -5,6 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
+import { FREE_TOOLS } from "../worker/aiFree";
 import { eventReport } from "../worker/events";
 import { Handoff } from "../worker/handoff";
 import { Hub } from "../worker/hub";
@@ -51,15 +52,21 @@ const says = (text: string, stop_reason = "end_turn") => () => Response.json({ s
 const schema = { type: "object", properties: { line: { type: "string" } }, required: ["line"], additionalProperties: false };
 const ask = { system: "Write a line.", content: "tea", schema, maxTokens: 9000 };
 
+const req = async (path: string, body: unknown, token = "") => (await hub.call({ method: "POST", path, body, token, device: "phone-0001", ip: "192.0.2.9" })).json as Record<string, string>;
+const verify = async (email: string) => req("/auth/verify", { email, code: (await req("/auth/code", { email, lang: "en" })).dev });
+/** A new account, signed in. */
+const signUp = async (email: string, name: string, phone: string) => {
+  const { ticket } = await verify(email);
+  const { token } = await req("/auth/signup", { ticket, name, phone, city: "Vancouver", gender: "private", bio: "", agree: true, adult: true });
+  assert.ok(token);
+  return token;
+};
+
 try {
   // ---------- whose AI it is: the members' ----------
   {
-    const req = async (path: string, body: unknown, token = "") => (await hub.call({ method: "POST", path, body, token, device: "phone-0001", ip: "192.0.2.9" })).json as Record<string, string>;
     const email = "ann@example.test";
-    const verify = async () => req("/auth/verify", { email, code: (await req("/auth/code", { email, lang: "en" })).dev });
-    const { ticket } = await verify();
-    const { token } = await req("/auth/signup", { ticket, name: "Ann", phone: "+1 604 555 0199", city: "Vancouver", gender: "private", bio: "", agree: true, adult: true });
-    assert.ok(token);
+    const token = await signUp(email, "Ann", "+1 604 555 0199");
     const id = String((db.prepare("SELECT id FROM users WHERE email = ?").get(email) as { id: string }).id);
     for (const nobody of ["phone-0", ""]) assert.deepEqual(await door.aiOpen(nobody), { off: "limit" });
     assert.deepEqual(await door.aiOpen("phone-0", token), { off: "limit" });
@@ -109,7 +116,7 @@ try {
 
     // two phones: the second signs the first one out while something is being written for its pass
     db.prepare("INSERT INTO members (uid, tier, until, since, source, note, by) VALUES (?, 'life', NULL, 0, 'admin', '', '')").run(id);
-    const [first, second] = [(await verify()).token, (await verify()).token];
+    const [first, second] = [(await verify(email)).token, (await verify(email)).token];
     const pass = await door.aiPass((await req("/handoff", { aud: "jian", nonce }, first)).code, nonce, "jian");
     assert.ok("pass" in pass);
     const open = await door.aiOpen("", pass.pass);
@@ -121,6 +128,92 @@ try {
     assert.deepEqual([spent() - before[0], written() - before[1]], [300, 0]);
     db.prepare("DELETE FROM ai_spend").run();
     console.log("ok   退出其他手机 ends the passes too; what was being written then is paid for all the same.");
+  }
+
+  // ---------- a tool that has some for everybody (worker/aiFree.ts) ----------
+  {
+    const { net, usd } = FREE_TOOLS.jian;
+    const home = { tool: "jian", ip: "192.0.2.77" }, next = { tool: "jian", ip: "2001:db8:1:2" };
+    const micro = (which: string) => Number((db.prepare(`SELECT SUM(micro_usd) AS n FROM ai_spend WHERE month ${which}`).get() as { n: number | null }).n ?? 0);
+    const purse = () => micro("LIKE 'jian@%'"), month = () => micro("NOT LIKE '%@%'");
+    const have = async (session: string, free: typeof home) => {
+      const got = await door.aiOpen("", session, free);
+      assert.ok("turn" in got, JSON.stringify(got));
+      return got.turn;
+    };
+    let asked = 0;
+    const free = async (session = "", from = home) => {
+      const turn = await have(session, from);
+      if (from === home) asked++;
+      // (it says that it is one of the free ones, and nothing of what was brought)
+      assert.deepEqual([turn.phone, turn.session], ["", ""]);
+      assert.match(turn.free!, /^jian:[0-9a-f-]{36}$/);
+      return turn;
+    };
+
+    const before = written();
+    // two people on one network, at once
+    const [one, two] = [await free(), await free()];
+    assert.deepEqual(await door.aiClose(one, [usage, usage], true), { left: null });
+    assert.deepEqual([purse(), month(), written() - before], [600, 600, 1]);
+    assert.deepEqual(await door.aiClose(two, [usage, undefined], false), { off: "error" });
+    assert.deepEqual([purse(), month(), written() - before], [900, 900, 1]);
+    for (const tool of ["teahouse", "constructor", ""]) assert.deepEqual(await door.aiOpen("", "", { tool, ip: home.ip }), { off: "limit" });
+    console.log("ok   Where a tool has some for everybody, nobody signs in for one; it costs the month, and the tool's own part of it.");
+
+    // a sign-in that is over, and an account that isn't a member's: one of these, and nobody's use
+    const ben = await signUp("ben@example.test", "Ben", "+1 604 555 0142");
+    for (const session of ["not-a-session-not-a-session", ben]) await door.aiClose(await free(session), [], true);
+    assert.deepEqual(db.prepare("SELECT * FROM uses").all(), []);
+    db.prepare("INSERT INTO members (uid, tier, until, since, source, note, by) SELECT id, 'life', NULL, 0, 'admin', '', '' FROM users WHERE name = 'Ben'").run();
+    // a member's stays a member's, whatever network it comes from
+    const theirs = async () => {
+      const was = [purse(), month()];
+      const turn = await have(ben, home);
+      assert.deepEqual(turn, { phone: "", session: ben });
+      // (one at a time, and the second isn't one of the free ones)
+      assert.deepEqual(await door.aiOpen("", ben, home), { off: "error" });
+      assert.deepEqual(await door.aiClose(turn, [usage], true), { left: null });
+      assert.deepEqual([purse() - was[0], month() - was[1]], [0, 300]);
+    };
+    await theirs();
+    console.log("ok   Whoever may not have a member's turn has one of those, and a member's never comes out of them.");
+
+    while (asked < net) await door.aiClose(await free(), [], true);
+    assert.deepEqual(await door.aiOpen("", "", home), { off: "day" });
+    assert.deepEqual(await door.aiOpen("", "not-a-session-not-a-session", home), { off: "day" });
+    await door.aiClose(await free("", next), [], true);
+    await theirs();
+    const now = Date.now;
+    Date.now = () => now() + 86_400_000;
+    try {
+      await door.aiClose(await have("", home), [], true);
+    } finally {
+      Date.now = now;
+    }
+    console.log("ok   One network has so many a day; the next one has its own, members go on, and tomorrow it starts again.");
+
+    // the last of the month's money: the one that is out holds it, and then it is spent
+    db.prepare("UPDATE ai_spend SET micro_usd = ? WHERE month LIKE 'jian@%'").run(usd * 1_000_000 - 1);
+    const last = await free("", next);
+    assert.deepEqual(await door.aiOpen("", "", next), { off: "error" });
+    await theirs();
+    assert.deepEqual(await door.aiClose(last, [usage], true), { left: null });
+    for (const from of [home, next]) assert.deepEqual(await door.aiOpen("", "", from), { off: "month" });
+    await theirs();
+    console.log("ok   All of them together spend no more than their part of the month, and members go on past it.");
+
+    db.prepare("DELETE FROM ai_spend WHERE month LIKE 'jian@%'").run();
+    const site = hub as unknown as { paused: boolean };
+    site.paused = true;
+    assert.deepEqual(await door.aiOpen("", "", next), { off: "error" });
+    site.paused = false;
+    db.prepare("UPDATE ai_spend SET micro_usd = 20000000").run();
+    assert.deepEqual(await door.aiOpen("", "", next), { off: "cap" });
+    db.prepare("DELETE FROM ai_spend").run();
+    const kept = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((t) => JSON.stringify(db.prepare(`SELECT * FROM "${(t as { name: string }).name}"`).all()));
+    assert.ok(!kept.some((rows) => rows.includes(home.ip) || rows.includes(next.ip)));
+    console.log("ok   None while the site is paused or its month is spent, and no address is stored anywhere.");
   }
 
   // (from here on three free ones a day, to see them counted)
