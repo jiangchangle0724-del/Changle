@@ -2,7 +2,7 @@
 //   node scripts/autopilot/evening.mjs [seconds=40] [games]
 // After each game everybody is back at the table, and the big screen and the host's phone are weighed: a game's files
 // stay once it was played (2 to 3 MB each), but the second time round nothing should be added.   (README.md)
-import { NAMES, TABLE_GAMES, asked, back, bigScreen, finish, open, play, sit, start } from "./pilot.mjs";
+import { NAMES, TABLE_GAMES, asked, back, bigScreen, finish, open, play, sit, sitters, start } from "./pilot.mjs";
 
 process.env.ENGINE = "chromium"; // (only it can be weighed)
 const { ms, games } = asked(40, [...TABLE_GAMES, ...TABLE_GAMES.slice(0, 3)]);
@@ -10,6 +10,7 @@ const browser = await open();
 const { tv, code } = await bigScreen(browser);
 const phones = [];
 for (const name of NAMES.slice(0, 4)) phones.push(await sit(browser, code, name));
+const leave = await sitters(code, Number(process.env.SIT ?? 0));
 const scales = new Map();
 for (const p of [tv, phones[0]]) scales.set(p, await p.context().newCDPSession(p));
 for (const s of scales.values()) await s.send("Performance.enable");
@@ -41,5 +42,6 @@ for (const game of games) {
     break;
   }
 }
+leave();
 await browser.close();
 finish(bad);

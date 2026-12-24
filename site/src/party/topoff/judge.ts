@@ -69,10 +69,10 @@ export function settling(need = 1400) {
       sum = [sum[0] * 0.98 + r.up[0], sum[1] * 0.98 + r.up[1], sum[2] * 0.98 + r.up[2]];
       return r.t - since >= need;
     },
-    /** how it lay, over the last second or so: from here on, that is level */
-    level(): Up {
+    /** how it lay, over the last second or so: from here on, that is level. Null while it hasn't lain well at all */
+    level(): Up | null {
       const n = Math.hypot(...sum);
-      return n ? [sum[0] / n, sum[1] / n, sum[2] / n] : [0, 0, 1];
+      return n ? [sum[0] / n, sum[1] / n, sum[2] / n] : null;
     },
   };
 }

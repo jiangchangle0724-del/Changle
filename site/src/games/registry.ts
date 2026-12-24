@@ -21,6 +21,8 @@ export type GameId =
   | "spill"
   | "crack"
   | "topoff"
+  | "saynext"
+  | "shot"
   | "tune"
   | "punchline"
   | "draw"
@@ -513,6 +515,36 @@ export const GAMES: GameMeta[] = [
     ready: true,
     newUntil: "2027-01-24",
     solo: { min: 0 },
+  },
+  {
+    // 接得上 (2026-12-24): a burning fuse between two teams, over one phone or everybody's own (rules: src/shared/saynext/rules.ts)
+    id: "saynext",
+    family: true,
+    slug: "say-next",
+    name: t("接得上", "Say Next"),
+    blurb: t("成语接龙、叠词、首字母造句，引线烧完前拍给对面", "Last letters, word chains and initials, with the fuse burning."),
+    minPlayers: 2,
+    maxPlayers: 12,
+    gel: "#dbe24a",
+    category: "brain",
+    minutes: 10,
+    ready: true,
+    newUntil: "2027-01-24",
+  },
+  {
+    // 追着镜头跑 (2026-12-24): a squad in their poses after a phone that won't stand still (rules: src/shared/shot/rules.ts)
+    id: "shot",
+    family: true,
+    slug: "in-the-shot",
+    name: t("追着镜头跑", "In the Shot"),
+    blurb: t("对手拿着镜头到处走，全队摆好动作追着入镜", "They run off with the camera. Hold your pose and stay in the picture."),
+    minPlayers: 4,
+    maxPlayers: 15,
+    gel: "#a9c4ff",
+    category: "body",
+    minutes: 10,
+    ready: true,
+    newUntil: "2027-01-24",
   },
   {
     // 顶住了 (2026-12-24): the phone is a glass of water on a forehead, one phone in turns or everyone their own (rules: src/shared/topoff/rules.ts)

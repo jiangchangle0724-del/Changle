@@ -11,7 +11,7 @@ Content files and local scripts: `site/README.md` (Chinese).
 | Address | Code | Runs on | Goes live |
 | --- | --- | --- | --- |
 | changle.ca: the party games (a game's card at `/g/<slug>`, the game at `/g/<slug>/play`), tables at `/t/<CODE>`, tools tab, accounts, big screen at `/tv`, DJ booth at `/dj` (addresses: `site/src/router.ts`) | `site/` (Vite, React, TypeScript) | Cloudflare Pages project `changle` | by itself when a PR touching `site/` is merged into `main` |
-| jian.changle.ca: 见山 · Worth the Climb (six questions draw a mountain, and a birth chart is read). Its code is private and not in this repository; here are only its card on the Tools tab (`site/src/tools/JianCard.tsx`), the way in for a member who wants Claude to write there, changle.ca/tools/jian (`site/src/tools/Jian.tsx`), and what the rooms server's `Tool` entrypoint does for it | not here | Worker `jian` | by hand, from its own project |
+| jian.changle.ca: 见山 · Worth the Climb (six questions draw a mountain, and a birth chart is read). Its code is private and not in this repository; here are only its card on the Tools tab (`site/src/tools/JianCard.tsx`), the way in for a member once the free ones from Claude there are used up, changle.ca/tools/jian (`site/src/tools/Jian.tsx`), and what the rooms server's `Tool` entrypoint does for it | not here | Worker `jian` | by hand, from its own project |
 | rooms.changle.ca: online tables, accounts, friends, chat, wishlist, avatar drawing, the owner's edits to the site's words (`/api/copy`, `src/shared/copy.ts`), and the mail other changle.ca Workers send (the `Mail` entrypoint, `site/worker/mail.ts`: service bindings only, no public address), and the few words from Claude and the counting a tool on its own address asks for (the `Tool` entrypoint, `site/worker/tool.ts`: the same, no public address; the Claude key, the month's cap and who is a member stay here, and a tool on another domain gets a day's pass for a member, not the account); an account deleted here, it tells 两清 (a service binding, `SPLIT`, to the `split` Worker's `Internal` entrypoint), which lets go of that account's receipt photos and ledgers | `site/worker/`, plus what it bundles from the site: `site/src/shared/` (game rules, protocol), `site/src/data/` (question banks) and `site/src/i18n.ts` | Cloudflare Worker `changle-rooms` (Durable Objects) | by itself on merge when any of those (or `site/package-lock.json`) change (Workers Builds) |
 | changle.ca/trip: 到此一游 | `games/been-there/` | Worker `been-there` | by itself on merge (Cloudflare Workers Builds) |
 | changle.ca/hide: 藏在人群里 · Hide in the Crowd | `games/hide-crowd/` | Worker `hide-crowd` (Durable Objects) | by itself on merge when `games/hide-crowd/*` changes, once Steve has connected it (`games/hide-crowd/README.md`) |
@@ -106,7 +106,7 @@ npx tsx tests/trip.test.ts
 npx tsx tests/hide.test.ts      # 藏在人群里's stand-in rules at a table
 npx tsx tests/draw.test.ts
 npx tsx tests/mail.test.ts      # the Mail entrypoint's checks on a notice and the mail it makes (worker/notice.ts)
-npx tsx --import ./tests/support/cloudflare.mjs tests/tool-door.test.ts   # the Tool entrypoint: what a tool on its own address may ask Claude, what it costs, what is counted (worker/tool.ts)
+npx tsx --import ./tests/support/cloudflare.mjs tests/tool-door.test.ts   # the Tool entrypoint: what a tool on its own address may ask Claude, what it costs, the free ones, what is counted (worker/tool.ts, aiFree.ts)
 npx tsx --import ./tests/support/cloudflare.mjs tests/guard.test.ts   # the guard at the rooms server's door: how fast a network may ask, signing in, a seat's key (worker/guard.ts, worker/signGates.ts)
 npx tsx tests/performer.test.ts # Name That Tune's two dancers, every move frame by frame
 npx tsx tests/tokens.test.ts    # design tokens match global.css; src/ui uses tokens only
@@ -349,6 +349,18 @@ OIDC token, which the Worker checks against GitHub's public keys (`tools/events/
   hears "spilled, at this moment" (`site/src/shared/engine/games/spill.ts`). The music's two gears are drawn up by
   the server at the start of a round and kept by every phone on the room's clock. With one phone: 传碗.
   `scripts/spill_check.cjs` plays a whole game with four phones, made-up sensors and a big screen.
+
+* 追着镜头跑 · In the Shot (brief `docs/briefs/shot.md`): squads in poses after a phone somebody carries about.
+  The rules (`site/src/shared/shot/rules.ts`) are the same on one phone and at an online table
+  (`site/src/shared/engine/games/shot.ts`). It takes three pictures and finds the people in them afterwards, on the
+  phone (`site/src/party/shot/`, with the pose model at `/party/camera`); pictures never leave it, only who was in
+  them. `scripts/shot_check.cjs` plays a whole game with four phones and a big screen.
+
+* 接得上 · Say Next (brief `docs/briefs/saynext.md`): two teams and a burning fuse. The rules
+  (`site/src/shared/saynext/rules.ts`) are the same on one phone and at an online table
+  (`site/src/shared/engine/games/saynext.ts`); nothing listens, people object and vote. The cards are in
+  `site/src/data/saynext/`; the list of idioms there is only fetched to look one up or to show a way on.
+  `scripts/saynext_check.cjs` plays a whole game with four phones and a big screen.
 
 * 顶住了 · Top It Off (brief `docs/briefs/topoff.md`): the phone is a glass of water on a forehead. It judges itself
   (`site/src/party/topoff/judge.ts`: leaning, splashing, falling, fingers; driven by made-up readings in

@@ -28,13 +28,13 @@ export function seatedLine(info: RoomInfo, lang: Lang) {
   return n ? (game ? `${n} playing ${game}` : n === 1 ? "1 person is still there" : `${n} people are still there`) : "Your seat is still yours";
 }
 
-/** On the home page, over the bar: the table this phone dropped out of (the page was closed, the phone slept), while people are there. */
+/** On the home page, over the bar: the table this phone was at (the page was closed, the phone slept, or 回大厅 was a slip), while people are there, or its big screen is. */
 export default function BackToTable() {
   const { lang } = useStore();
   const zh = lang === "zh";
-  const last = useLastTable();
+  const last = useLastTable(true, true);
   const [no, setNo] = useState(false);
-  const there = !no && !!last?.info.online;
+  const there = !no && !!last && last.info.online + (last.info.screens ?? 0) > 0;
   useEffect(() => {
     if (there) loadRoom().catch(() => {});
   }, [there]);

@@ -6,11 +6,12 @@ import type { Bus } from "../../lib/audio/engine";
  * voices made once by `scripts/limbo_voices.py` and kept in `public/sounds/limbo/<lang>/<line>.mp3`;
  * this file only plays them. Not the browser's speech voice: on an iPhone that stops the page's
  * music and it may not come back (WebKit bugs 218815 and 273511, see dj/announce.ts). A language
- * with no recordings speaks English (Steve, 2026-11-26: 「英语提示就好」, so only English is recorded);
+ * with no recordings speaks English (Chinese did until 2026-12-24: 「能不能给提示音也做中文」);
  * without any files (offline, say) the coach keeps to its blips.
  */
 
-export type Line = "down" | "up" | "on" | "kept" | "left" | "right";
+/** ("walk", "low" and "last" are for going under on your own two feet: 走过去.) */
+export type Line = "down" | "up" | "on" | "kept" | "left" | "right" | "walk" | "low" | "last";
 export type Lang = "zh" | "en";
 
 /** What each line says (the script that records them has the same table: keep them together). */
@@ -21,11 +22,14 @@ export const LINES: Record<Line, Record<Lang, string>> = {
   kept: { zh: "跟住了", en: "With it" },
   left: { zh: "往左歪", en: "Tilt left" },
   right: { zh: "往右歪", en: "Tilt right" },
+  walk: { zh: "往前走", en: "Now walk" },
+  low: { zh: "别起来", en: "Stay low" },
+  last: { zh: "最后一步", en: "One more step" },
 };
 
 export const lineUrl = (lang: Lang, line: Line) => `/sounds/limbo/${lang}/${line}.mp3`;
 /** The languages there are recordings in. Another one goes in here once `scripts/limbo_voices.py --only <lang>` has made its files. */
-export const RECORDED: readonly Lang[] = ["en"];
+export const RECORDED: readonly Lang[] = ["zh", "en"];
 
 type Clips = Partial<Record<Line, AudioBuffer>>;
 const loaded = new Map<string, Promise<Clips>>();
