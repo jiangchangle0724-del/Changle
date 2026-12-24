@@ -133,8 +133,8 @@
       step = "keep";
       const t = performance.now();
       await press(/存视频/);
-      await until(() => button(/保存到|发给大家/), 60000);
-      log.push(`kept in ${((performance.now() - t) / 1000).toFixed(1)} s: ${$(".pi-replay-foot p").textContent} [${button(/保存到|发给大家/).textContent}]`);
+      await until(() => button(/保存到|发送或存/), 60000);
+      log.push(`kept in ${((performance.now() - t) / 1000).toFixed(1)} s: ${$(".pi-replay-foot p").textContent} [${button(/保存到|发送或存/).textContent}]`);
       await wait(1500);
       $(".pi-replay-x").click();
       await wait(900);

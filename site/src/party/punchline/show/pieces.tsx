@@ -76,11 +76,7 @@ export function Bubble({ t, lang, ref, at, children }: { t: T; lang: Lang; ref?:
       <Line className="pn-ask" text={main} />
       <span className="pn-ask-under">
         {at && <b className="tabular">{at}</b>}
-        {other !== main && (
-          <span className="pn-ask-other" lang={lang === "zh" ? "en" : "zh-CN"}>
-            {other}
-          </span>
-        )}
+        {other !== main && <Line as="span" className="pn-ask-other" lang={lang === "zh" ? "en" : "zh-CN"} text={other} />}
       </span>
       {children}
     </div>
@@ -127,6 +123,18 @@ export function Line({ as: Tag = "strong", text, className = "", style, ...rest 
     </Tag>
   );
 }
+
+/** What an answer says in the other language (party/punchline/gloss.ts), in small type under it. */
+export function Gloss({ text }: { text?: string }) {
+  return text ? (
+    <small className="pn-gloss">
+      <Line as="span" text={text} />
+    </small>
+  ) : null;
+}
+
+/** An answer as its button is called: what is on it, in both languages when it has both. */
+export const called = (a: { text: string; gloss?: string }) => (a.gloss ? `${a.text}, ${a.gloss}` : a.text);
 
 /** A raised hand (the glove of the drawing games): one vote on the shared phone. */
 export function Glove({ size, className = "" }: { size: number; className?: string }) {

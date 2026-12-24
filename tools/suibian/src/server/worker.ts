@@ -492,15 +492,18 @@ export class RoomDO extends DurableObject<Env> {
 
   /**
    * What only a card at the top or opened shows (what people say, its picture's name), for every place the
-   * search found. It stays on the side: the table itself is written down on every tap.
+   * searches found. It stays on the side: the table itself is written down on every tap. Each search has its own
+   * piece, because one may be 2 MB at most and a place takes about 6 KB.
    */
   private kept: Record<string, Kept> | undefined;
   private async keep(more: Record<string, Kept>, add: boolean) {
-    this.kept = add ? { ...(await this.keptOnes()), ...more } : more;
-    await this.ctx.storage.put("kept", this.kept);
+    const before = add ? await this.keptOnes() : {};
+    if (!add) await this.ctx.storage.delete([...(await this.ctx.storage.list({ prefix: "kept" })).keys()]);
+    this.kept = { ...before, ...more };
+    await this.ctx.storage.put(`kept:${this.room?.st.searches ?? 0}`, more);
   }
   private async keptOnes(): Promise<Record<string, Kept>> {
-    return (this.kept ??= (await this.ctx.storage.get<Record<string, Kept>>("kept")) ?? {});
+    return (this.kept ??= Object.assign({}, ...(await this.ctx.storage.list<Record<string, Kept>>({ prefix: "kept" })).values()));
   }
 
   /** Persist, tell everyone, start any outside work, set the next wake-up. */

@@ -356,6 +356,9 @@ dialog.sheet::backdrop{background:none}
 .save-big[aria-pressed=true]{background:var(--gel-amber);color:var(--night);box-shadow:none}.save-big[aria-pressed=true] svg{color:var(--night);fill:currentColor}
 .btn.wide{min-height:54px;margin-top:12px;background:var(--gel-amber);color:var(--night);font-size:var(--text-md);width:100%}
 .btn svg{font-size:19px}
+.meal{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:2px 12px;margin-top:14px;padding:12px 14px 14px;border-radius:var(--r-panel);background:var(--surface);box-shadow:inset 0 0 0 1px var(--hair)}
+.meal .toy{width:52px;height:52px}.meal h3{font-size:var(--text-md);font-weight:750}.meal p{color:var(--ink-2);font-size:var(--text-sm);line-height:1.45}
+.meal-acts{grid-column:1/-1;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px;margin-top:8px}.meal-acts .btn{flex-wrap:wrap;gap:0 7px;margin:0;padding:6px 10px;line-height:1.35}.meal-acts small{color:var(--ink-2);font-size:var(--text-sm);font-weight:500}
 .others{margin-top:20px}.others h3{font-size:var(--text-md);font-weight:800}
 .others ul{margin-top:6px;border-radius:var(--r-panel);background:var(--surface);box-shadow:inset 0 0 0 1px var(--hair)}
 .others a{position:relative;display:grid;gap:0 8px;min-height:56px;align-content:center;padding:8px 40px 8px 16px;line-height:1.4}.others li+li a{box-shadow:0 -.5px 0 var(--hair)}
