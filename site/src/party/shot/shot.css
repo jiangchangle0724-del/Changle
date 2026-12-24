@@ -569,7 +569,10 @@
     gap: var(--space-2);
   }
   .sh-floor > img {
-    width: 110px;
+    display: none;
+  }
+  .sh-board {
+    grid-template-columns: 1fr 1fr;
   }
   .sh-floor[data-learn] .sh-line {
     max-width: calc(var(--n) * 120px);
