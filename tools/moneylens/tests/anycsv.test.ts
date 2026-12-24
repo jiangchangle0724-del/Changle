@@ -680,11 +680,13 @@ test("files that are not statements, or not readable ones, save nothing", () => 
     const s = one(readAnyCsv(whole.replace("2026-10-05", `${note}\r\n2026-10-05`)));
     same(s, MONTH, OPENING);
     assert.equal(s.unread, 1);
+    assert.deepEqual(s.unreadWords, [note.replaceAll(",", "")]);
     assert.deepEqual(s.warnings, ["lines-left-out"]);
   }
   // a line the reader can't read breaks the sums, and the import shows it: nothing is smoothed over
   const broken = one(readAnyCsv(whole.replace("-1650.00", "see note")));
   assert.equal(broken.unread, 1);
+  assert.match(broken.unreadWords![0]!, /^2026-10-\d\d .* see note /, "the person is told which");
   assert.equal(broken.lines.length, MONTH.length - 1);
   // (the balances on the lines still give the two ends, so the two ends agree; the gap shows as a break in the balances)
   assert.equal(broken.opening, OPENING);

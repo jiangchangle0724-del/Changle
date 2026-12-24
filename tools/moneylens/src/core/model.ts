@@ -74,6 +74,8 @@ export type ParsedStatement = {
   lines: ParsedLine[];
   /** How many lines couldn't be read and were skipped. */
   unread: number;
+  /** What the first few of them say, their numbers masked, for the person to look them up by. Shown and let go: never saved, logged or summed up. */
+  unreadWords?: string[];
   warnings: Warning[];
 };
 
