@@ -28,6 +28,8 @@
   animation: ui-sheet-in var(--dur-enter) var(--ease-out) both;
 }
 .ui-sheet::backdrop {
+  /* (behind the clock too. An older Safari's backdrop knows no variables: with the number it still covers the page) */
+  top: calc(-1 * var(--beyond, 160px));
   background: var(--color-scrim);
   backdrop-filter: var(--blur-scrim);
   animation: ui-sheet-fade var(--dur-enter) var(--ease-out) both;
