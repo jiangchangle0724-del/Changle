@@ -237,6 +237,74 @@
 .fin-got.is-none {
   color: var(--color-text-2);
 }
+/* 一人一首: whose each one was, in place of who got it; and two small prizes */
+.fin-from {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 44%;
+  color: var(--tc);
+}
+.fin-from .bd {
+  flex: none;
+  width: 36px;
+  height: 44px;
+}
+.fin-from .bd + .bd {
+  margin-left: -14px;
+}
+.fin-from b {
+  overflow: hidden;
+  font-size: var(--text-md);
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fin-prizes {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fin-prizes li {
+  display: flex;
+  flex: 0 1 200px;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: 6px var(--space-3) 6px var(--space-2);
+  border-radius: var(--r-panel);
+  background: color-mix(in srgb, var(--tc) 18%, var(--color-surface));
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--tc) 46%, transparent);
+}
+.fin-prizes .bd {
+  flex: none;
+  width: 42px;
+  height: 50px;
+}
+.fin-prizes span {
+  display: grid;
+  min-width: 0;
+}
+.fin-prizes .bd span {
+  display: block;
+}
+.fin-prizes small {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.fin-prizes strong {
+  overflow: hidden;
+  color: var(--tc);
+  font-size: var(--text-lg);
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 /* ---- and then: another game, with the same people ---- */
 .fin-foot > button {
   width: 100%;

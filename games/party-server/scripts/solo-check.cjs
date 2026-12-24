@@ -115,6 +115,25 @@ const SAFARI = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebK
   await phone.locator(".solo-list").waitFor();
   said.kept = await phone.evaluate(() => [document.querySelector('.pick[data-id="song-apt"]').querySelectorAll(".pick-best .is-on").length, document.querySelector('.pick[data-id="song-ymca"]').querySelectorAll(".pick-best .is-on").length, document.querySelectorAll('.pick[data-id="song-macarena"] .pick-best').length, document.querySelector(".top-got").textContent]);
 
+  // ---- a lesson: on from the warm-up with a tap; the slow part, danced by nobody, comes once more by itself, and no more than once
+  await phone.evaluate(() => window.partyDebug.camera({ still: true }));
+  await phone.evaluate(() => window.partyDebug.act({ type: "START_LEARNING", routineId: "test-short", mode: "learn" }));
+  await p.waitForFunction(() => window.partyDebug.state().phase === "learning" && window.partyDebug.run().length > 0);
+  await phone.getByRole("button", { name: "热身够了，开始学" }).click();
+  /** the part being taught comes to this (`after`: its count-in over too) */
+  const part = (want, after, timeout) =>
+    p.waitForFunction(([want, after]) => {
+      const now = window.partyDebug.now();
+      const b = window.partyDebug.run().filter((x) => x.t <= now).at(-1);
+      return !!b?.part && `${b.n} ${b.part}` === want && (!after || !b.ready);
+    }, [want, after], { timeout, polling: 60 }).then(() => true, () => false);
+  said.lesson = [await part("1 look", false, 4000), await part("1 slow", true, 20000)];
+  await shot(p, "lesson");
+  said.lesson.push(await part("1 full", false, 12000), await part("1 slow", false, 5000), await part("1 full", true, 20000));
+  await phone.getByRole("button", { name: "停下" }).click();
+  await p.waitForFunction(() => window.partyDebug.state().phase === "lobby");
+  await phone.locator(".solo-list").waitFor();
+
   // ---- a slow network: both hands before the song is there, and down again; it starts by itself
   await p.evaluate(() => (window.__fakeLag = 5000));
   await phone.evaluate(() => window.partyDebug.camera({}));
@@ -198,6 +217,7 @@ const SAFARI = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebK
     "both hands up: again": said.again === true,
     "one hand up: the next song, the one offered, by itself": !!said.offered && said.next === said.offered,
     "the stars each song has had are on its cover, and counted": JSON.stringify(said.kept) === JSON.stringify([5, 2, 0, "7"]),
+    "a lesson: on with a tap, and a move nobody got comes slowly once more": said.lesson.length === 5 && said.lesson.every(Boolean),
     "a slow network: the sign counts before the song is there": said.early === true && said.startsWhenHere === true,
     "the songs are up before the room; one picked starts once it's there": said.beforeRoom === true && said.onceRoom === true,
     "a next song that won't play here: another, by itself": !!said.instead && said.instead !== said.refused,

@@ -5,7 +5,7 @@
  * when it isn't that thing at all. Nothing here throws. (Whether an entry's sums are sound is the
  * core's business: it skips the ones that aren't.)
  */
-import { parseSent, type Sent, type Took } from "./changes";
+import { asLate, parseSent, type Sent, type Took } from "./changes";
 import type { Entry, Ledger, Member, Split } from "./core";
 import { isCategory, type Category } from "./categories";
 import { DETAILS, isDay } from "./ops";
@@ -47,7 +47,8 @@ function isEntry(x: unknown): x is Entry {
   if (x.date !== undefined && !isDay(x.date)) return false;
   // (the business, the place, what paid: words, or none)
   if (DETAILS.some((k) => x[k] !== undefined && !isText(x[k]))) return false;
-  if (x.kind === "transfer") return isText(x.from) && isText(x.to);
+  // (interest paid with a payment: a number, or none)
+  if (x.kind === "transfer") return isText(x.from) && isText(x.to) && (x.late === undefined || isCount(x.late));
   return x.kind === "expense" && isText(x.payer) && isText(x.note) && isCount(x.rot) && isSplit(x.split);
 }
 
@@ -57,9 +58,19 @@ const isLines = (x: unknown): boolean =>
 
 /** An expense of a kind this phone doesn't know (one a later page added) is kept, without the kind; receipt lines out of shape are left out, and it is shared as its split says. */
 const knownKind = (e: Entry): Entry => {
-  if (e.kind !== "expense") return e;
+  if (e.kind !== "expense") {
+    // (to another ledger: out of shape, it is one that was paid)
+    if (e.moved === undefined || (isRecord(e.moved) && isText(e.moved.to) && isText(e.moved.name) && isText(e.moved.as))) return e;
+    const { moved: _bad, ...rest } = e;
+    return rest;
+  }
   if (e.items !== undefined && !isLines(e.items)) {
     const { items: _bad, ...rest } = e;
+    return knownKind(rest);
+  }
+  // (from another ledger: which, and its name; out of shape, it is an expense like any other)
+  if (e.carried !== undefined && !(isRecord(e.carried) && isText(e.carried.from) && isText(e.carried.name))) {
+    const { carried: _bad, ...rest } = e;
     return knownKind(rest);
   }
   // (a refund is said by true alone; anything else in its place is as good as nothing)
@@ -93,6 +104,9 @@ export function asLedger(x: unknown): Ledger | null {
   if (isText(x.hub) && members.some((m) => m.id === x.hub)) ledger.hub = x.hub;
   // (小世界: only one this side has a picture of)
   if (isWorld(x.world)) ledger.world = x.world;
+  // (过几天没转加利息: only days and a rate that can be chosen)
+  const late = asLate(x.late);
+  if (late) ledger.late = late;
   return ledger;
 }
 

@@ -15,6 +15,10 @@ export type HostAction =
   | { type: "START_DANCING" }
   /** 这一段再来: back to the start of the 8-count the room is in, after a count-in. */
   | { type: "RESTART_SECTION" }
+  /** In the lesson: this part once more (再来一遍), or on to the next move (会了，下一个; after the last one, the dance). */
+  | { type: "LESSON"; to: "again" | "next" }
+  /** The teacher's voice, on or off (it's on to start with). */
+  | { type: "VOICE"; on: boolean }
   /** 看结果: skip the cool-down. Only once the whole dance has been heard. */
   | { type: "FINISH_NOW" }
   /** 暂停: everything stops where it is (the music, the video, the coach, the phones' judging). */
@@ -117,9 +121,10 @@ export type ServerMsg =
    * everyone danced instead. lang: the host's phone's language, which the TV speaks (it has no
    * buttons of its own); absent until the host's phone has said. teams: 分两队比赛 is on, and who is
    * on which team; teamWins: the dances [Red, Blue] have won since the teams were dealt. people: each
-   * player's 团子, how their phone follows them, and the song they'd like.
+   * player's 团子, how their phone follows them, and the song they'd like. `quiet`: the teacher says
+   * nothing out loud.
    */
-  | { t: "state"; state: RoomState; routine: RoutineInfo | null; results: Results | null; people?: Record<string, Person>; calibrated?: boolean; learned?: boolean; lang?: Lang; teams?: Record<string, Team>; teamWins?: [number, number] }
+  | { t: "state"; state: RoomState; routine: RoutineInfo | null; results: Results | null; people?: Record<string, Person>; calibrated?: boolean; learned?: boolean; lang?: Lang; teams?: Record<string, Team>; teamWins?: [number, number]; quiet?: boolean }
   /** serverAt: the room's clock when the ping came in; speakerAt: the speaker's then (null: no speaker yet). */
   | { t: "pong"; id: number; serverAt: number; speakerAt: number | null }
   | { t: "tap"; at: number; playerId: string }

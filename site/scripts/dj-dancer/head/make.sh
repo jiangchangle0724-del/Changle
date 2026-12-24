@@ -24,6 +24,7 @@ if [ -n "$FRESH" ]; then
   run run3       # shape and cameras: points and outlines of the front and the side together
   run pull2      # the last millimetres
   run eyes3d     # eyeballs, lids, a blink that shuts
+  run even       # both halves of her face as deep as each other (the side photo shows only one)
 else
   run keep     # her shape as Steve was shown it (photo/shape.npz); FRESH=1 finds it again from the photos
 fi

@@ -26,6 +26,7 @@ export function useNetSong(v: TuneView, sound: boolean) {
   const songs = v.mode === "songs";
   const melody = v.mode === "melody";
   const djMode = v.mode === "dj";
+  const ours = !!v.ours;
   const phase = useRef(v.phase);
   phase.current = v.phase;
 
@@ -59,8 +60,15 @@ export function useNetSong(v: TuneView, sound: boolean) {
   // at the reveal the song plays on from where it stopped
   useEffect(() => {
     if (!songs || v.phase !== "reveal" || !canPlay) return;
-    const h = startSong(audio, { offset: v.revealPos / 1000, seconds: 9, fadeIn: 0.35 });
-    return () => h?.stop(0.5);
+    const from = v.revealPos / 1000;
+    let h = startSong(audio, { offset: from, seconds: ours ? undefined : 9, fadeIn: 0.35 });
+    // (一人一首: whose it was takes them longer than what may be left of the song: round again from the top)
+    const left = (audio.buf?.duration ?? 29.9) - from;
+    const again = ours && left < 25 ? window.setTimeout(() => (h = startSong(audio, { offset: 0, fadeIn: 0.6 })), Math.max(0, left * 1000 - 150)) : 0;
+    return () => {
+      window.clearTimeout(again);
+      h?.stop(0.5);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [songs, v.phase, v.round, canPlay, audio.url]);
 

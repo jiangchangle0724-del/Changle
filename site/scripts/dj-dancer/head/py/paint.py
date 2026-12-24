@@ -25,7 +25,7 @@ def lashes(S=2048):
                     r=X(t)+(j-(m-1)/2)*3.4*k+rng.normal(0,.8)*k; ln=le*(1-.10*abs(j-(m-1)/2))*rng.uniform(.93,1)
                     lean=sg*(.10+.34*t)*L_*ln*.55+tipx; s=np.linspace(0,1,14); bend=(rng.normal(0,.03) if up else -sg*abs(rng.normal(0,.012)))*L_
                     px=r+(X(t)-r)*s**1.4*.75+lean*s**1.5+bend*np.sin(np.pi*s); py=yroot-2*k+L_*ln*s
-                    c.set_source_rgba(0,0,0,rng.uniform(.86,1) if up else rng.uniform(.5,.75)); hair(c,np.column_stack([px,py]),(3.3 if up else 1.7)*k*rng.uniform(.85,1.1),.55*k)
+                    c.set_source_rgba(0,0,0,rng.uniform(.86,1) if up else rng.uniform(.22,.42)); hair(c,np.column_stack([px,py]),(3.3 if up else 1.7)*k*rng.uniform(.85,1.1),.55*k)
     a=np.frombuffer(im.get_data(),np.uint8).reshape(S,im.get_stride())[:,:S].copy(); return a
 def noise(h,w,s,seed): r=np.random.default_rng(seed).normal(size=(h,w)).astype(np.float32); r=cv2.GaussianBlur(r,(0,0),s); return r/r.std()
 def eye(S=1024,iris_deg=26.6,half=80.):

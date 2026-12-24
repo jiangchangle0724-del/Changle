@@ -10,8 +10,8 @@ import { say } from "./words";
 
 export type Contact = { phone: string; email: string };
 
-/** What a reminder says: the debt, then (when there are) how to pay and where the ledger is to look at. */
-export type Reminder = { who: string; ledger: string; amount: string; pay?: string; link?: string | null };
+/** What a reminder says: the debt, then (when there are) what is added when it waits, how to pay and where the ledger is to look at. */
+export type Reminder = { who: string; ledger: string; amount: string; /** about 利息, when the ledger has it (interest.ts, lateAsk) */ late?: string; pay?: string; link?: string | null };
 
 const CONTACTS = "lazysusan.split.contacts.v1";
 const REMINDED = "lazysusan.split.reminded.v1";
@@ -90,6 +90,7 @@ export const dialOf = (s: string) => `${s.trim().startsWith("+") ? "+" : ""}${s.
 export function reminderText(r: Reminder, lang: Lang): string {
   return [
     say(lang, "remindText", { who: r.who, ledger: r.ledger, amount: r.amount }),
+    ...(r.late ? [r.late] : []),
     ...(r.pay ? [say(lang, "remindTextPay", { pay: r.pay })] : []),
     ...(r.link ? [say(lang, "remindTextLink", { link: r.link })] : []),
   ].join("\n");

@@ -208,10 +208,18 @@ test("a call with a name of its own is a call still; words that say so bring the
   await city(page, "中国").click();
   await go(page).click();
   await title(page).fill("跟爸妈聊天");
-  await expect(front(page)).toHaveAccessibleName("自己写");
+  await expect(front(page)).toHaveAccessibleName("视频聊天");
   await expect(line(page)).toContainText("温哥华、中国");
   await send(page).click();
   expect(await made(page)).toMatchObject({ title: "跟爸妈聊天", places: ["vancouver", "china"] });
+  // and it has the phone on its plate wherever it goes: in a chat, and in this phone's list
+  expect(await (await page.request.get(page.url())).text()).toContain("/when/share/call.jpg");
+  const drawn = (plate: string) => page.locator(plate).first().evaluate((el) => el.innerHTML);
+  const there = await drawn(".head-plate");
+  await page.goto("/when/");
+  const phoned = await drawn('.wheel-dish[aria-label="视频聊天"] .plate');
+  expect(there).toBe(phoned);
+  expect(await drawn(".mine .plate")).toBe(phoned);
 });
 
 test("the cities of this phone's world clock are first on offer, and those it brings can be changed here", async ({ browser }) => {

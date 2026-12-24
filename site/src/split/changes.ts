@@ -40,8 +40,8 @@
  *    undo each other, and an edit to the lines keeps whoever had a line it still has.
  */
 import { isCategory } from "./categories";
-import { isItemId, MAX_ITEMS, MAX_MEMBERS, problem, type Expense, type Item, type Ledger, type Member, type Split, type Transfer } from "./core";
-import { addMember, addTransfer, claimLine, DETAIL_MAX, DETAILS, editExpense, isDay, keptLines, LEDGER_NAME_MAX, NAME_MAX, NOTE_MAX, PAY_MAX, putBack, removeMember, renameLedger, renameMember, setCode, setPay, settleThroughMember, setWorld, soundExtras, takeOut, tidy, type ExpenseEdit } from "./ops";
+import { isItemId, MAX_ITEMS, MAX_MEMBERS, problem, soundLate, type Expense, type Item, type Late, type Ledger, type Member, type Split, type Transfer } from "./core";
+import { addMember, addTransfer, claimLine, DETAIL_MAX, DETAILS, editExpense, isDay, keptLines, LEDGER_NAME_MAX, NAME_MAX, NOTE_MAX, PAY_MAX, putBack, removeMember, renameLedger, renameMember, setCode, setLate, setPay, settleThroughMember, setWorld, soundExtras, takeOut, tidy, type ExpenseEdit } from "./ops";
 import { isWorldName, type World } from "./worlds";
 
 /** The most entries (expenses and transfers, taken out or not) one ledger holds. */
@@ -88,7 +88,9 @@ export type Change =
   /** 都转给一个人: everyone settles up through this member; null, the fewest transfers again */
   | { do: "hub"; member: string | null }
   /** 小世界: the ledger shows this one (worlds.ts); null, the one its name asks for again */
-  | { do: "world"; world: World | null };
+  | { do: "world"; world: World | null }
+  /** 过几天没转加利息 (core/late.ts): these days and this rate, from this moment; null, none */
+  | { do: "late"; late: Late | null };
 
 /**
  * A change as it travels: with an id of its own, so it counts once, and when the phone made it.
@@ -117,6 +119,8 @@ export function applyChange(l: Ledger, c: Change): Ledger | null {
       const lines = e.items ? keptLines(e.items) : undefined;
       if (l.entries.length >= MAX_ENTRIES || find(e.id) || !isTurn(e.rot) || !isTime(e.at) || problem({ ...e, items: lines }, roster) || !soundExtras(e) || (e.date !== undefined && !isDay(e.date))) return null;
       if (lines && linesIn(l) + lines.length > MAX_LINES) return null;
+      // (a ledger brings nothing over from itself)
+      if (e.carried?.from === l.id) return null;
       const kept: Expense = { kind: "expense", id: e.id, at: e.at, payer: e.payer, amount: e.amount, note: tidy(e.note, NOTE_MAX), split: e.split, rot: e.rot };
       if (e.paidIn) kept.paidIn = { currency: e.paidIn.currency, amount: e.paidIn.amount, rate: e.paidIn.rate };
       if (e.files?.length) kept.files = [...e.files];
@@ -133,6 +137,8 @@ export function applyChange(l: Ledger, c: Change): Ledger | null {
       // (several who paid: problem() has seen that they come to it)
       if (e.payers) kept.payers = { ...e.payers };
       if (lines) kept.items = lines;
+      // (brought from another ledger)
+      if (e.carried) kept.carried = { from: e.carried.from, name: tidy(e.carried.name, LEDGER_NAME_MAX) };
       return { ...l, entries: [...l.entries, kept] };
     }
     case "edit": {
@@ -152,8 +158,8 @@ export function applyChange(l: Ledger, c: Change): Ledger | null {
     }
     case "transfer": {
       const t = c.transfer;
-      if (l.entries.length >= MAX_ENTRIES || !isTime(t.at)) return null;
-      return moved(addTransfer(l, { id: t.id, at: t.at, from: t.from, to: t.to, amount: t.amount }));
+      if (l.entries.length >= MAX_ENTRIES || !isTime(t.at) || t.moved?.to === l.id) return null;
+      return moved(addTransfer(l, { id: t.id, at: t.at, from: t.from, to: t.to, amount: t.amount, ...(t.late ? { late: t.late } : {}), ...(t.moved ? { moved: { to: t.moved.to, name: tidy(t.moved.name, LEDGER_NAME_MAX), as: t.moved.as } } : {}) }));
     }
     case "member":
       return moved(addMember(l, { id: c.member.id, name: c.member.name }));
@@ -180,6 +186,8 @@ export function applyChange(l: Ledger, c: Change): Ledger | null {
       return moved(settleThroughMember(l, c.member));
     case "world":
       return moved(setWorld(l, c.world));
+    case "late":
+      return moved(setLate(l, c.late));
   }
 }
 
@@ -397,7 +405,20 @@ function asExpense(x: unknown): Omit<Expense, "gone"> | null {
     if (!items) return null;
     expense = { ...expense, items };
   }
+  // (from another ledger: which, and its name. Anything else isn't a change: it would count as spent here)
+  if (x.carried !== undefined) {
+    const c = x.carried;
+    if (!isRecord(c) || !isId(c.from) || !isText(c.name)) return null;
+    expense = { ...expense, carried: { from: c.from, name: c.name } };
+  }
   return expense;
+}
+
+/** 过几天没转加利息 as it is kept; null when it isn't one, or its days or rate can't be chosen. */
+export function asLate(x: unknown): Late | null {
+  if (!isRecord(x) || !isTurn(x.days) || !isTurn(x.rate) || !isTurn(x.since)) return null;
+  const late = { days: x.days, rate: x.rate, since: x.since };
+  return soundLate(late) ? late : null;
 }
 
 function asChange(x: Record<string, unknown>): Change | null {
@@ -416,7 +437,14 @@ function asChange(x: Record<string, unknown>): Change | null {
       return isId(x.entry) ? { do: "back", entry: x.entry } : null;
     case "transfer": {
       const t = x.transfer;
-      return isRecord(t) && isId(t.id) && isTime(t.at) && isId(t.from) && isId(t.to) && isTime(t.amount) ? { do: "transfer", transfer: { id: t.id, at: t.at, from: t.from, to: t.to, amount: t.amount } } : null;
+      if (!isRecord(t) || !isId(t.id) || !isTime(t.at) || !isId(t.from) || !isId(t.to) || !isTime(t.amount)) return null;
+      // (interest paid with it: a whole amount, no more than what it is on; anything else isn't a change, since it is money)
+      if (t.late !== undefined && !(isTurn(t.late) && t.late <= t.amount)) return null;
+      const paid = { id: t.id, at: t.at, from: t.from, to: t.to, amount: t.amount, ...(t.late ? { late: t.late } : {}) };
+      if (t.moved === undefined) return { do: "transfer", transfer: paid };
+      // (to another ledger: which, its name, and the entry it is part of there. Anything else isn't a change: it would count as paid)
+      const m = t.moved;
+      return isRecord(m) && isId(m.to) && isText(m.name) && isId(m.as) ? { do: "transfer", transfer: { ...paid, moved: { to: m.to, name: m.name, as: m.as } } } : null;
     }
     case "member": {
       const m = x.member;
@@ -438,6 +466,11 @@ function asChange(x: Record<string, unknown>): Change | null {
       return x.member === null || isId(x.member) ? { do: "hub", member: x.member } : null;
     case "world":
       return x.world === null || isWorldName(x.world) ? { do: "world", world: x.world } : null;
+    case "late": {
+      // (days or a rate that can't be chosen aren't a change: no phone sends them, and a rate past the most isn't lawful)
+      const to = asLate(x.late);
+      return x.late === null || to ? { do: "late", late: to } : null;
+    }
     default:
       return null;
   }

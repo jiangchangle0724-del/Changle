@@ -7,6 +7,7 @@ import { reduced } from "../lib/motion";
 import { haptic, sfx } from "../lib/sfx";
 import { Tick } from "../lib/tick";
 import { track } from "../lib/track";
+import { Snowing } from "../season/Snowing";
 import { ONLINE_GAMES, ONLINE_MIN, type SeatView } from "../shared/protocol";
 import { useStore } from "../store";
 import { Tile } from "../ui/Tile";
@@ -261,6 +262,7 @@ function LobbyTable() {
     <div className="lobby" style={{ ["--gel" as string]: game.gel }}>
       <div className="lobby-scene">
         <div className="lobby-light" aria-hidden="true" />
+        <Snowing />
         <RoundTable
           ref={table}
           seats={seats}

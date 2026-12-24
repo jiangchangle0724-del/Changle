@@ -6,7 +6,7 @@ T,ti,bc=uvrast('usemtl:M_Face',0); on=ti>=0; X=over(T,ti,bc,v); Z=np.load(R/'alb
 x,y,z=np.abs(X[...,0]),X[...,1],X[...,2]
 shine=.42+.0*x; g=lambda cx,cy,sx,sy: np.exp(-((x-cx)/sx)**2-((y-cy)/sy)**2)*(z>4)
 shine+=.22*g(0,1.2,.50,2.6)-.22*g(1.35,1.4,.60,2.4)*(z>6)+.20*g(0,7.6,3.6,1.6)+.16*g(4.6,1.6,1.3,.9)+.14*g(0,-6.2,1.2,.9)-.14*g(6.,-3.,2.,2.6)-.10*(y<-8.5); shine=shine*(1-hair)+.0*hair; shine=np.where(lip>0,shine*(1-lip)+.95*lip,shine); shine+=.35*(1-sm(lv,2.2,3.6))*(lv<13)
-thin=np.exp(-((x-9.)/1.0)**2)*(np.abs(y-1.)<4.2)*(z<3.4)+.55*np.exp(-((x-1.55)/.45)**2-((y+.15)/.55)**2)*(z>8)
+thin=np.exp(-((x-9.)/1.0)**2)*(np.abs(y-1.)<4.2)*(z<3.4)+.16*np.exp(-((x-1.55)/.45)**2-((y+.15)/.55)**2)*(z>8)
 col0=cv2.imread(str(R/'tex_face.png'))[...,::-1]; Lf=cv2.cvtColor(col0.astype(np.float32)/255,cv2.COLOR_RGB2LAB)[...,0]; matte=np.clip((52-cv2.GaussianBlur(Lf,(0,0),2.))/14,0,1)*(x<6.5)*(y>1.5)*(y<7)*(z>3); shine=shine*(1-matte)*(1-sm(hair,.12,.5))
 m=np.dstack([np.clip(shine,0,1),np.clip(thin,0,1),np.clip(ao,0,1)]).astype(np.float32); o=on.astype(np.float32); m=np.where(on[...,None],m,spread(m*o[...,None],o,3,7)); cv2.imwrite(str(R/'tex_mask.png'),(cv2.resize(m,(1024,1024),interpolation=cv2.INTER_AREA)[...,::-1]*255+.5).astype(np.uint8))
 # grain

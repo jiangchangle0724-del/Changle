@@ -133,7 +133,7 @@ export const HOUSE: Part = { role: { zh: "观众", en: "The audience" }, wears: 
 /** What someone had on in an act (a reader has no role: they dress for how they read). */
 export function partIn(a: ActLog, c: ActLog["cast"][number]): Part {
   const kind = a.mode === "read" ? READ_KINDS.find((k) => k.name.zh === c.role.zh)?.key : undefined;
-  return { role: c.role, wears: kind ? READ_DRESS[kind] : isDress(c.dress) ? dressRole(c.dress) : c.role, palace: a.palace };
+  return { role: c.role, wears: isDress(c.dress) ? dressRole(c.dress) : kind ? READ_DRESS[kind] : c.role, palace: a.palace };
 }
 
 /** The part each player was best in tonight, or else their last. */

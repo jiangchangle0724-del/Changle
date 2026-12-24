@@ -20,10 +20,12 @@ import type { BOOK_STRINGS } from "./i18n-book";
 import type { CUSTOM_STRINGS } from "./i18n-custom";
 import type { LINE_STRINGS } from "./i18n-line";
 import type { MAKE_STRINGS } from "./i18n-make";
+import type { RUN_STRINGS } from "./i18n-run";
 import type { SCREEN_STRINGS } from "./i18n-screen";
 import type { TABLE_STRINGS } from "./i18n-table";
 import type { HALL_STRINGS } from "./i18n-hall";
 import type { INSTALL_STRINGS } from "./i18n-install";
+import type { PASTE_STRINGS } from "./i18n-paste";
 import { lookingAt } from "./look";
 import { inLang, langOf, LISTED } from "../engine/words";
 
@@ -49,6 +51,7 @@ const STRINGS = {
   privacyPhotos: { zh: "新上传的售后照片仅供凭订单号和手机尾号验证的买家及有处理权限的本店成员查看。旧照片的原链接仍可访问。", en: "Only buyers verified by order code and the last four phone digits and shop members with handling rights can view new problem photos. Old photo links still work." },
   privacyCustom: { zh: "定制时你发的图和留言，只有你和那家店看得到，也不会交给 AI。图片 13 个月后自动删除。", en: "The pictures and messages you send for something made to order are seen by you and that shop alone, and never go to an AI. Pictures are deleted after 13 months." },
   privacyDoor: { zh: "有的店只写大概位置。它的具体门牌只给确认过的客人看，写在他自己的票上，取完货或结束后就不再显示。门牌不翻译，不进搜索，也不会交给 AI。", en: "Some shops show only a rough area. Their exact address appears on the ticket of someone they've said yes to, until it's picked up or over. It's never translated, searched or sent to an AI." },
+  privacyRun: { zh: "商家送货时，路线的顺序只按邮编前三位排，地址不会为此交给地图公司；司机自己点「导航」才会打开他手机上的地图。你能看到前面还有几家，看不到是谁家。每趟的记录 60 天后删掉。", en: "When a shop delivers, stops are put in order by the first three characters of each postal code; no address goes to a map company for that. Only when the driver taps Directions does their own phone's map open it. You see how many stops are before yours, never whose. A run's record is deleted after 60 days." },
   privacyPromo: { zh: "订单通知不含优惠推送。每家店的优惠默认关闭，在「我的」单独开启或关闭「这家店的优惠」。我们记录同意和撤回时间。关闭后仍可看券，也不影响订单通知和提醒。", en: "Order alerts exclude offers. Offers start off for each shop. Switch This shop’s offers on or off in Me. We record when you opt in and withdraw. You can still see coupons and receive order updates and reminders." },
   privacyWords: { zh: "店铺资料、商品，还有公开的评价和问答，会交给 Claude 翻译，让用另一种语言的人也看得懂。交出去的只有这些文字，不含你的姓名、电话、地址和订单。", en: "We send what shops write, and public reviews and questions, to Claude to translate, so people can read them in the other language. Only those words go. Your name, number, address and order never do." },
   privacyKeep: { zh: "其他统计数据只存在我们自己的服务器上，保留 180 天。我们不向其他人提供这些数据，也不出售任何信息。", en: "We keep other analytics on our own server for 180 days. We never share these records with others or sell any information." },
@@ -604,6 +607,7 @@ const STRINGS = {
   askTitle: { zh: "问大家", en: "Questions" },
   askTitleN: { zh: "问大家（{n}）", en: "Questions ({n})" },
   askButton: { zh: "我要提问", en: "Ask" },
+  askNoneEither: { zh: "还没有评价，也还没有人问过。想知道什么，问问商家。", en: "No reviews or questions yet. Ask the shop anything you'd like to know." },
   askNone: { zh: "还没有人问过。想知道什么，问问商家和买过的人。", en: "No questions yet. Ask the shop and the people who bought it." },
   askAll: { zh: "看全部 {n} 个问题", en: "All {n} questions" },
   askAllTitle: { zh: "{name} · 问大家", en: "{name} · Questions" },
@@ -762,6 +766,13 @@ const STRINGS = {
   stageArrivedPickup: { zh: "可以取货了", en: "Ready for pickup" },
   stageArrivedDelivery: { zh: "到货了，按约好的时间送", en: "In: coming as arranged" },
   stageArrivedPost: { zh: "到货了，就要寄出", en: "In: about to be posted" },
+  // 送货路线 (T115): it's on its way, and how many doors before theirs
+  stageOut: { zh: "正在给你送来", en: "On its way" },
+  stageNext: { zh: "下一家就是你", en: "You're next" },
+  stageNextLine: { zh: "准备收货吧", en: "Get ready for your delivery" },
+  wayAhead: { zh: "前面还有 {n} 家", en: "{n} stop(s) before you" },
+  cardOut: { zh: "正在送 · 前面 {n} 家", en: "On its way · {n} before you" },
+  liveOut: { zh: "出发送货了", en: "Out for delivery" },
   stagePicked: { zh: "已交付", en: "Picked up" },
   stageDelivered: { zh: "送到了", en: "Delivered" },
   stageSent: { zh: "已寄出", en: "Sent" },
@@ -776,7 +787,7 @@ const STRINGS = {
   pushOnMine: { zh: "开好了：每一单有变化，手机锁着也会通知你，以后下的单也是。", en: "Done: you'll hear as each order moves, even with the phone locked, and of orders you place later too." },
   meNotify: { zh: "订单通知", en: "Order alerts" },
   meNotifyLine: { zh: "订单有变化时，手机锁着也通知你", en: "Hear when an order moves, phone locked or not" },
-  pushOnMerchant: { zh: "开好了：来了新订单，手机锁着也会通知你。", en: "Done: you'll hear of new orders, even with the phone locked." },
+  pushOnMerchant: { zh: "开好了：来了新订单，手机锁着也会通知你。每天早上 8 点，再说一声今天要做什么。", en: "Done: you'll hear of new orders, even with the phone locked, and at 8 each morning what's due that day." },
   pushOnOpens: { zh: "好了：一开团就通知你，手机锁着也会。", en: "Done: you'll hear the moment it opens, even with the phone locked." },
   promoTitle: { zh: "店券和邀请奖励通知", en: "Coupon and referral alerts" },
   promoLabel: { zh: "这家店的优惠", en: "This shop's offers" },
@@ -952,10 +963,10 @@ const STRINGS = {
   myLink: { zh: "商家入口", en: "For merchants" },
 } as const;
 
-export type Key = keyof typeof STRINGS | keyof typeof MY_STRINGS | keyof typeof SELL_STRINGS | keyof typeof BOOK_STRINGS | keyof typeof LINE_STRINGS | keyof typeof CUSTOM_STRINGS | keyof typeof MAKE_STRINGS | keyof typeof SCREEN_STRINGS | keyof typeof TABLE_STRINGS | keyof typeof HALL_STRINGS | keyof typeof INSTALL_STRINGS;
+export type Key = keyof typeof STRINGS | keyof typeof MY_STRINGS | keyof typeof SELL_STRINGS | keyof typeof BOOK_STRINGS | keyof typeof LINE_STRINGS | keyof typeof CUSTOM_STRINGS | keyof typeof MAKE_STRINGS | keyof typeof SCREEN_STRINGS | keyof typeof TABLE_STRINGS | keyof typeof HALL_STRINGS | keyof typeof RUN_STRINGS | keyof typeof INSTALL_STRINGS | keyof typeof PASTE_STRINGS;
 type Line = { readonly zh: string; readonly en: string };
 const lines: Record<string, Line> = { ...STRINGS };
-/** The merchant's pages bring their own words (src/client/i18n-my.ts), and so do the 开店 page (src/client/i18n-sell.ts) and 在线预约's (src/client/i18n-book.ts), 排队等位's (src/client/i18n-line.ts) and 定制's (src/client/i18n-custom.ts, and i18n-make.ts for the shop's side). */
+/** The merchant's pages bring their own words (src/client/i18n-my.ts), and so do the 开店 page (src/client/i18n-sell.ts) and 在线预约's (src/client/i18n-book.ts), 排队等位's (src/client/i18n-line.ts) and 定制's (src/client/i18n-custom.ts, and i18n-make.ts for the shop's side), and 送货路线's (src/client/i18n-run.ts). */
 /** Whether a page's words have come (a merchant's are a script of their own). */
 export const knows = (key: Key): boolean => key in lines;
 export function addStrings(more: Record<string, Line>): void {

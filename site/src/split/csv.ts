@@ -18,7 +18,7 @@
  */
 import type { Lang } from "../i18n";
 import { balances, fromMinor, paidBy, portionsOf, spent, type Ledger } from "./core";
-import { decimalsOf, localDay } from "./format";
+import { decimalsOf, localDay, money } from "./format";
 import { categoryOf } from "./kinds";
 import { CATEGORY_WORD, spentOn } from "./lines";
 import { inLedger } from "./summary";
@@ -76,11 +76,11 @@ export function csvOf(l: Ledger, lang: Lang): string {
       const tax = e.tax ? inLedger(e.tax, e) : 0;
       tips += tip;
       taxes += tax;
-      row = [spentOn(e), say(lang, e.refund ? "refund" : "csvExpense"), text(e.note), say(lang, CATEGORY_WORD[categoryOf(e)]), ...(shopped ? [text(e.merchant ?? ""), text(e.place ?? ""), text(e.payment ?? "")] : []), text(l.members.filter((m) => m.id in paidBy(e)).map((m) => m.name).join(say(lang, "nameAnd"))), plain(way * e.amount), l.currency, ...(abroad ? other : []), ...(extras ? [tip ? plain(tip) : "", tax ? plain(tax) : ""] : [])];
+      row = [spentOn(e), say(lang, e.carried ? "csvCarried" : e.refund ? "refund" : "csvExpense"), text(e.note), say(lang, CATEGORY_WORD[categoryOf(e)]), ...(shopped ? [text(e.merchant ?? ""), text(e.place ?? ""), text(e.payment ?? "")] : []), text(l.members.filter((m) => m.id in paidBy(e)).map((m) => m.name).join(say(lang, "nameAnd"))), plain(way * e.amount), l.currency, ...(abroad ? other : []), ...(extras ? [tip ? plain(tip) : "", tax ? plain(tax) : ""] : [])];
     } else {
       add(e.from, e.amount);
       add(e.to, -e.amount);
-      row = [localDay(e.at), say(lang, "csvPayment"), text(say(lang, "pictureWho", { from: name(e.from), to: name(e.to) })), "", ...(shopped ? blanks(3) : []), text(name(e.from)), plain(e.amount), l.currency, ...(abroad ? ["", "", ""] : []), ...(extras ? ["", ""] : [])];
+      row = [localDay(e.at), say(lang, e.moved ? "csvMoved" : "csvPayment"), text(say(lang, "pictureWho", { from: name(e.from), to: name(e.to) }) + (e.late ? ` · ${say(lang, "lateExtra", { amount: money(e.late, l.currency, lang) })}` : "")), "", ...(shopped ? blanks(3) : []), text(name(e.from)), plain(e.amount), l.currency, ...(abroad ? ["", "", ""] : []), ...(extras ? ["", ""] : [])];
     }
     rows.push([...row, ...l.members.map((m) => plain(parts.get(m.id) ?? 0))]);
   }

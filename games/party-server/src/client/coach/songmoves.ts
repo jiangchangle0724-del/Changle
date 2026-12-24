@@ -6,6 +6,7 @@
 // Sides are the players': R is their right, the screen's right (+x); the coach is their mirror.
 import { AKIMBO, APART, CLAP, P, TAU, UP, both, clapAt, countAt as at, ease, elbows, feet, footOf, hand, palms, type MoveAnim } from "./kit";
 import { BASE, keys, type Foot, type Part, type Pose, type V3 } from "./pose";
+import { onFeet } from "./songfeet";
 
 const S: Record<string, MoveAnim> = {};
 
@@ -200,13 +201,21 @@ S["macarena-hips"] = {
     [3, P(feet(0.13), POCKET(1), POCKET(-1)), "snap"],
     [4, POCKETS],
     [6.5, POCKETS],
-    // 8: jump, a quarter turn to the left, and clap (hey!)
-    [7, P(CLAP, { fR: { x: 0.13, lift: 0.1 }, fL: { x: -0.13, lift: 0.1 }, py: 0.07, turn: -Math.PI / 2 }), "snap"],
-    [7.7, P(CLAP, { turn: -Math.PI / 2 })],
+    // 8: land from the jump, a quarter turn to the left, and clap (hey!)
+    [7, P(CLAP, feet(0.13)), "hit"],
+    [7.7, P(CLAP, feet(0.13))],
   ]),
   extra: (p, o) => {
-    // 5, 6, 7: the hips roll round, once a count
     const { q } = at(p);
+    // the jump: up off both feet, and round in the air
+    const air = Math.sin(Math.PI * Math.min(1, Math.max(0, (q - 6.52) / 0.5)));
+    o.fR.lift += 0.13 * air;
+    o.fL.lift += 0.13 * air;
+    o.fR.pitch -= 0.5 * air;
+    o.fL.pitch -= 0.5 * air;
+    o.py += 0.11 * air;
+    o.turn = (-Math.PI / 2) * ease((q - 6.56) / 0.42);
+    // 5, 6, 7: the hips roll round, once a count
     if (q < 4 || q >= 7) return;
     const a = TAU * (q - 4);
     o.px += 0.06 * Math.sin(a);
@@ -376,7 +385,9 @@ S["zx-swing"] = {
   groove: 0.8,
   pose: keys(BASE, 4, [
     [0, swingTo(-1), "snap"],
+    [1.2, swingTo(-1)],
     [2, swingTo(1), "snap"],
+    [3.2, swingTo(1)],
   ]),
 };
 
@@ -570,7 +581,9 @@ S["aini-heart"] = {
   groove: 0.6,
   pose: keys(BASE, 4, [
     [0, P(HEART, feet(0.13), { px: 0.04, roll: -0.04, hRoll: -0.16, cRoll: -0.05 }), "snap"],
+    [1.2, P(HEART, feet(0.13), { px: 0.04, roll: -0.04, hRoll: -0.16, cRoll: -0.05 })],
     [2, P(HEART, feet(0.13), { px: -0.04, roll: 0.04, hRoll: 0.16, cRoll: 0.05 }), "snap"],
+    [3.2, P(HEART, feet(0.13), { px: -0.04, roll: 0.04, hRoll: 0.16, cRoll: 0.05 })],
   ]),
 };
 
@@ -678,4 +691,4 @@ S["apt-headphones"] = {
   ]),
 };
 
-export const SONG_ANIMS: Record<string, MoveAnim> = S;
+export const SONG_ANIMS: Record<string, MoveAnim> = onFeet(S);

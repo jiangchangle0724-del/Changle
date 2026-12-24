@@ -392,3 +392,24 @@ test("in the transit hall's dark, anyone standing looks at their phone (its hand
     if (LOOKS[look].idle === "idle") assert.ok(phone("dark", 0).hand > phone("calm", 0).hand + 0.1, "the hand comes up with it");
   }
 });
+
+test("a round that's over is let go of: everything kept for the next one is told, and none of it is made again", async () => {
+  const [toys, clips] = await files;
+  const kit = kitFrom(toys, clips, new THREE.Texture());
+  const rider = () => riderLook("#2f9fb0", "#ffffff");
+  const bodies = [kit.spawn(0), kit.spawn(1), kit.spawn(0, rider())];
+  const [cloth] = bodies.map((person) => bodyOf(person).material as THREE.MeshStandardMaterial);
+  // (a blow's flash is a cloth of its own)
+  bodies[0].update(0.016, 1_000, 0, "stunned", "tag");
+  const flash = bodyOf(bodies[0]).material as THREE.Material;
+  assert.notEqual(flash, cloth);
+  // three.js has every renderer listen to what it has drawn, until that's disposed of: it would live as long as they do
+  const drawn = [...bodies.map((person) => bodyOf(person).geometry), cloth, flash, cloth.map!];
+  const told = new Set<unknown>();
+  for (const thing of drawn) (thing as THREE.EventDispatcher<{ dispose: object }>).addEventListener("dispose", () => told.add(thing));
+  kit.letGo();
+  assert.deepEqual(drawn.filter((thing) => !told.has(thing)), []);
+  assert.equal(bodyOf(kit.spawn(1)).geometry, drawn[1]);
+  // (the rider's clothes too: they used to be put together anew, and kept, every round at the seawall)
+  assert.equal(bodyOf(kit.spawn(0, rider())).geometry, drawn[2]);
+});

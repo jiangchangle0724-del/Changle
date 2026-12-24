@@ -12,7 +12,7 @@ base=float(np.median(l[(skin_>0)&(X[...,1]>-4)&(X[...,2]>3)])); print('skin L',b
 # wide shading: towards one level, by two thirds; bright patches (shine) by most; fine grain untouched
 lo=nconv(l,skin_,70.); mid=nconv(l,skin_,16.); fade=sm(X[...,1],-13.5,-10.)      # (the neck's lower end keeps more, to meet the body)
 near_=blur(skin_,40.); k=sm(near_,.02,.25)
-gain=(base-lo)*.66*k+np.where(mid>lo,(lo-mid)*.72,(lo-mid)*.25)*k
+gain=(base-lo)*.52*k+np.where(mid>lo,(lo-mid)*.50,(lo-mid)*.25)*k
 hairm=sm(blur(((l<40)&on&(X[...,1]>2)).astype(np.float32),14.),.25,.7)     # hair stays hair
 l2=l+gain*(1-hairm)*(1-.55*lipm)
 # shine is also paler: its colour from the skin round it
@@ -21,7 +21,7 @@ sh=np.clip((mid-lo)/6,0,1)*k*(1-lipm); aw,bw=nconv(a_,skin_*(1-np.clip((mid-lo)/
 ref=(np.median(a_[skin_>0]),np.median(b_[skin_>0])); ka=.45*k*(1-lipm)*(1-hairm); a2+=(ref[0]-nconv(a_,skin_,90.))*ka; b2+=(ref[1]-nconv(b_,skin_,90.))*ka
 xx_=np.abs(X[...,0]); fl=np.exp(-((xx_-5.0)/1.7)**2-((X[...,1]-.6)/1.35)**2)*(X[...,2]>2)*on; a2+=fl*1.2; b2+=fl*.2; l2-=fl*.2     # (these pictures have a flush of their own)
 # the photo's own shine on her lips out (the page lights them), what's left even
-lw_=(lipm>.5).astype(np.float32); ll_=nconv(l2,lw_,11.); l2=l2*(1-lipm)+np.where(l2>ll_+1.,ll_+1.+(l2-ll_-1.)*.25,l2)*lipm; aw_,bw_=nconv(a2,lw_*(l<ll_+4),14.),nconv(b2,lw_*(l<ll_+4),14.); a2=a2*(1-lipm*.6)+aw_*lipm*.6; b2=b2*(1-lipm*.6)+bw_*lipm*.6
+lw_=(lipm>.5).astype(np.float32); ll_=nconv(l2,lw_,11.); l2=l2*(1-lipm)+np.where(l2>ll_+1.,ll_+1.+(l2-ll_-1.)*.45,l2)*lipm; aw_,bw_=nconv(a2,lw_*(l<ll_+4),14.),nconv(b2,lw_*(l<ll_+4),14.); a2=a2*(1-lipm*.6)+aw_*lipm*.6; b2=b2*(1-lipm*.6)+bw_*lipm*.6
 # under her jaw and down her throat: the photo's shade taken off (the page's own light makes one), the same skin as her cheeks
 uj=blur((np.maximum(sm(-X[...,1],5.6,7.3),sm(-X[...,1],2.4,3.8)*(1-sm(X[...,2],2.2,4.2))*(xx_>3))*on).astype(np.float32),12.)
 for q,r_ in ((l2,base-2.5),(a2,ref[0]+.6),(b2,ref[1]+.6)): q+=(r_-nconv(q,skin_,55.))*uj*.88
@@ -58,7 +58,7 @@ for q,w_ in zip((l2,a2,b2),want_): d_=float(w_-np.median(q[ck])); print('cheek o
 out=cv2.cvtColor(np.dstack([np.clip(l2,0,100),a2,b2]).astype(np.float32),cv2.COLOR_LAB2RGB); out=np.clip(out,0,1)
 pl=np.exp(-(np.maximum(np.abs(X[...,0]-.9)-.10,0)/.16)**2)*sm(X[...,1],8.8,10.2)*(X[...,2]>0)*on*hairm*.85; out=out*(1-pl[...,None])+np.array([.82,.64,.55],np.float32)*pl[...,None]
 # down in the nostrils and between the lips it is dark and red
-ao=cv2.resize(np.load(R/'ao.npz')['face'],(N,N),interpolation=cv2.INTER_CUBIC); cav=sm(1-ao,.42,.93)*sm(lv,10,13)*(np.abs(X[...,0])<4.2)*(X[...,2]>6)*on; cav=cv2.GaussianBlur(cav.astype(np.float32),(0,0),2.)[...,None]; out=out*(1-cav*.94)+np.array([.105,.028,.026],np.float32)*cav*.94
+ao=cv2.resize(np.load(R/'ao.npz')['face'],(N,N),interpolation=cv2.INTER_CUBIC); cav=sm(1-ao,.42,.93)*sm(lv,10,13)*(np.abs(X[...,0])<4.2)*(X[...,2]>6)*on; cav=cv2.GaussianBlur(cav.astype(np.float32),(0,0),2.)[...,None]; out=out*(1-cav*.90)+np.array([.20,.075,.062],np.float32)*cav*.90
 # the edge of the map carried outwards, so no seam shows when it's made smaller
 pad=on.astype(np.uint8); pad=cv2.erode(pad,np.ones((3,3),np.uint8)).astype(np.float32); out=np.where(pad[...,None]>0,out,spread(out*pad[...,None],pad,3,7))
 np.savez_compressed(R/'albedo.npz',col=(out*65535).astype(np.uint16),lip=(lipm*255).astype(np.uint8),hair=(hairm*255).astype(np.uint8),skin=(skin_*255).astype(np.uint8))

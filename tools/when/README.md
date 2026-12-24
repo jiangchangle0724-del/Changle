@@ -417,7 +417,9 @@ There are two ways to one:
   also as Hong Kong and Taiwan write and call them) or under 全部城市, and with every tap a strip of the day
   here shows when everyone is awake. The next call starts with the last one's cities. With nobody away
   (大家都在温哥华) it is a gathering like any other. Cities belong to the phone: turned to another dish they're
-  put aside, but a title of one's own (跟爸妈聊天) keeps them.
+  put aside, but a title of one's own (跟爸妈聊天) keeps them, and the phone with them: `dishOf`
+  (`src/engine/activity.ts`) is the dish of a gathering, by its title and then by its cities. Everything that
+  draws one asks it, the picture a link carries into a chat too.
 - **The world clock** (世界时间, `/tools/clock`) finds the hours when everyone in its cities is awake, and its
   投票 comes here with them: `/when/?c=vancouver,china&t=20261227T0200Z`, the cities by its ids and a time it
   found (`voteLink` in `site/src/tools/clock/link.ts`, read by `fromClock` in `ui/Home.tsx`). The home page
@@ -488,7 +490,7 @@ what was found (none of them blocks a merge).
 | label | what | how long |
 | --- | --- | --- |
 | `android-finger` | Chrome on an Android phone (Google's emulator), with a finger: taps, drags, the phone's own keyboard, the phone on its side. Of every field and button it says where it was and whether the finger reached it, with a picture of each step (`scripts/android`) | 4 minutes |
-| `ios-finger` | the same in Safari on an iPhone (Apple's simulator, on GitHub's Mac, with Apple's own test tool: `scripts/ios/finger`) | 30 minutes, and the wait for a Mac |
+| `ios-finger` | the same in Safari on an iPhone (Apple's simulator, on GitHub's Mac, with Apple's own test tool: `scripts/ios/finger`) | 20 minutes, and the wait for a Mac, up to an hour |
 | `ios-when` | Safari on the iPhone again: the pages go through themselves and are filmed at a fifth of their speed, for what flies between them and how the bill prints (`scripts/ios`; an empty page stands in for 两清's) | 15 minutes, and the wait |
 | `webkit-when` | the last one in WebKit on Linux | 3 minutes |
 
@@ -521,6 +523,12 @@ Worker `when` is connected to this repository in Cloudflare (Workers Builds) wit
 `main`, build watch path `tools/when/*`, preview builds off, and the build token 随便 also uses. The
 routes (changle.ca/when and changle.ca/when/*) and the two Durable Objects are in `wrangler.jsonc`; there
 are no secrets. The build shows up as the check "Workers Builds: when" on the merge commit.
+
+A new version takes up to a minute to get around, and until then a phone can have the page from the one
+version and ask the other for its script or styles, which isn't there. The page opens itself again then, as
+changle.ca's own do: eight times in two minutes at most (`src/client/early.ts`). The styles are the script's
+to look for before it starts; in place of a script it doesn't have the server gives one that does only that
+(`assets/early.js`). `tests/e2e/early.spec.ts` plays an update.
 
 The bill's sums and its hand-over are 两清's files (`site/src/split/core`, `format.ts`, `table.ts`), built into this tool's
 page. The watch path doesn't cover them: a change to those alone is on the ticket from this tool's next change on.

@@ -6,7 +6,7 @@
  * Nothing is ever really removed: an entry taken out stays with `gone` set, so it can come back and
  * so the odd cents of the entries after it stay where they were (core/ledger.ts, nextRot).
  */
-import { isPortion, ITEM_NAME_MAX, MAX_MEMBERS, nextRot, problem, soundTransfer, type Entry, type Expense, type Item, type Ledger, type Member, type Transfer } from "./core";
+import { isPortion, ITEM_NAME_MAX, MAX_MEMBERS, nextRot, problem, soundLate, soundTransfer, type Entry, type Expense, type Item, type Late, type Ledger, type Member, type Transfer } from "./core";
 import { isCategory } from "./categories";
 import { codeKind } from "./paycode";
 import type { World } from "./worlds";
@@ -231,7 +231,7 @@ export function addTransfer(l: Ledger, t: Omit<Transfer, "kind" | "gone">): Ledg
 }
 
 /** A 53-bit fingerprint of some text (cyrb53, public domain), in letters and digits. */
-function fingerprint(text: string): string {
+export function fingerprint(text: string): string {
   let h1 = 0xdeadbeef;
   let h2 = 0x41c6ce57;
   for (let i = 0; i < text.length; i++) {
@@ -326,6 +326,16 @@ export function settleThroughMember(l: Ledger, id: string | null): Ledger {
     return rest;
   }
   return l.members.some((m) => m.id === id) && l.hub !== id ? { ...l, hub: id } : l;
+}
+
+/** 过几天没转加利息: these days and this rate, from this moment; or (null) none. The same days and rate again change nothing (the days go on being counted from when they were set). */
+export function setLate(l: Ledger, to: Late | null): Ledger {
+  if (to === null) {
+    if (l.late === undefined) return l;
+    const { late: _was, ...rest } = l;
+    return rest;
+  }
+  return !soundLate(to) || (l.late?.days === to.days && l.late.rate === to.rate) ? l : { ...l, late: { days: to.days, rate: to.rate, since: to.since } };
 }
 
 /** 小世界: the ledger shows this world, or (null) the one its name asks for again. */

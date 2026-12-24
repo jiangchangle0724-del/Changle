@@ -1,0 +1,91 @@
+// What the teachers say out loud, written out for scripts/voice.py: the words they call on the counts
+// (CUES), the counts, what they say between the parts of a lesson, and for every move a lesson teaches
+// its name and its one-line how. Prints JSON:  npx tsx scripts/voice-lines.ts > lines.json
+import "./page-stub";
+import { ROUTINES } from "../src/shared/catalog";
+import { CUES } from "../src/shared/realsteps";
+import { buildShow } from "../src/shared/show";
+import { SONGS } from "../src/shared/songs";
+import { setLang } from "../src/client/common";
+import { OUTFITS } from "../src/client/stage/outfits";
+import { moveHow, moveName } from "../src/client/words";
+import type { Move } from "../src/shared/catalog";
+
+/** Between the parts (voice.ts says when): [Chinese, English]. The praise is the screen's own (words.ts praise). */
+const LINES: Record<string, [string, string]> = {
+  p0: ["漂亮！", "Lovely!"],
+  p1: ["跳得真棒！", "Nice!"],
+  p2: ["学得真快！", "You've got it!"],
+  p3: ["太好了！", "Great!"],
+  n1: ["第一个动作！", "First move!"],
+  n2: ["第二个！", "Number two!"],
+  n3: ["第三个！", "Number three!"],
+  n4: ["第四个！", "Number four!"],
+  n5: ["第五个！", "Number five!"],
+  n6: ["第六个！", "Number six!"],
+  n7: ["第七个！", "Number seven!"],
+  n8: ["第八个！", "Number eight!"],
+  last: ["最后一个！", "Last one!"],
+  watch: ["先看我跳！", "Watch me first!"],
+  feet: ["只练脚！", "Just the feet!"],
+  hands: ["只练双手！", "Just the hands!"],
+  slow: ["手脚一起！", "All together!"],
+  with: ["跟我跳！", "Now with me!"],
+  full: ["原速！", "Full speed!"],
+  link: ["连起来！", "Join them up!"],
+  again: ["再来一遍！", "One more time!"],
+  warm: ["先热热身，跟着我动一动！", "Let's warm up! Move with me!"],
+  done: ["学会啦！准备，开跳！", "You've got it! Ready? Let's dance!"],
+  cool: ["跳得真好！慢慢放松。", "Great dancing! Now slow it down."],
+  up1: ["加油！", "Keep going!"],
+  up2: ["就是这样！", "That's it!"],
+  up3: ["再大一点！", "Make it bigger!"],
+};
+const COUNTS: [string, string][] = [["一", "one"], ["二", "two"], ["三", "three"], ["四", "four"], ["五", "five"], ["六", "six"], ["七", "seven"], ["八", "eight"]];
+
+/** What a name or a line is out loud, where the screen's own trips a voice up (letters, another language's names). */
+const SPOKEN: Record<string, { zh?: [name?: string, how?: string]; en?: [name?: string, how?: string] }> = {
+  "gangnam-bounce": { zh: ["骑马前奏"] },
+  "ymca-letters": { zh: ["四个字母", "用双臂摆出四个字母，一拍一个，再踏步拍手"], en: ["The letters", "Spell the four letters with your arms, one a beat, then step and clap"] },
+  "apt-stack": { zh: [undefined, "拳头一上一下，往上叠到下巴，再点头"] },
+  "wm-whip": { zh: ["甩手加挥手", "弹两下，右手往前一甩，身体往后靠，再举右手左右挥"] },
+  "wm-whip2": { zh: ["甩两下，加挥手", "右手往前甩两下，再举起来左右挥"] },
+  "wm-stanky": { zh: ["转膝盖"] },
+  "wm-break": { zh: ["扣膝盖"] },
+  "wm-bop": { zh: ["踮脚弹跳"] },
+  "gee-crab": { zh: ["螃蟹步"] },
+  "gj-dance": { zh: [undefined, "双手往斜上方举，再张开双臂，抬一边膝盖，左右换"] },
+  "zx-wave-high": { zh: [undefined, "左右并步，双手在头上张开，跟着摆"] },
+  "kms-cross": { zh: [undefined, "手臂在胸前交叉，再打开，每次配一个拐腿"] },
+  "waka-eh": { zh: [undefined, "合掌踏步，手一拍一拍往上顶，第五第六拍，双手往上抛开"] },
+  "cs-tube": { zh: [undefined, "双手举高，软软地左右甩，第七拍瘪下去，第八拍弹起来"] },
+  "v-step": { zh: ["微字步"] },
+  "t-step": { zh: ["曳步踢字步"] },
+  "macarena-arms": { zh: [undefined, "右手往前伸，左手也是。翻成手心向上。右手搭左肩，左手搭右肩。右手放脑后，左手也是"], en: [undefined, "Right arm out, then the left. Turn the palms up. Hands to your shoulders, then behind your head"] },
+  "macarena-hips": { zh: [undefined, "手放胯前，右、左。手放后兜，右、左。扭三下胯，跳起来往左转"], en: [undefined, "Hands across to your hips, then to your back pockets. Roll your hips three times, jump and turn left"] },
+};
+const plain = (s: string) => s.replace(/（[^）]*）|\([^)]*\)/g, "").replace(/[「」'"]/g, "").replace(/；/g, "，").replace(/;/g, ",").replace(/·/g, "，").replace(/\s+/g, " ").trim();
+
+/** Who teaches what, and how long they have to say it (s): a look's twelve beats, less a word before it. */
+const who: Record<"f" | "m", Record<string, number>> = { f: {}, m: {} };
+const moves = new Map<string, Move>();
+for (const id of [...SONGS.map((s) => s.id), ...ROUTINES.map((r) => r.id)]) {
+  const sex = OUTFITS[id]!.suit.endsWith("-b") ? "m" : "f";
+  for (const b of buildShow(id, "learn")!.lead)
+    if (b.part === "look" && b.ready && b.count === 5 && b.move) {
+      moves.set(b.move.id, b.move);
+      const room = (12 * b.ms) / 1000 - 1.5;
+      who[sex][b.move.id] = Math.round(Math.min(who[sex][b.move.id] ?? 99, room) * 100) / 100;
+    }
+}
+const out = { who, zh: {} as Record<string, unknown>, en: {} as Record<string, unknown> };
+for (const [k, l] of (["zh", "en"] as const).entries()) {
+  setLang(l, false);
+  out[l] = {
+    counts: COUNTS.map((c) => c[k]),
+    cues: Object.fromEntries(Object.entries(CUES).map(([id, w]) => [id, w[k]])),
+    lines: Object.fromEntries(Object.entries(LINES).map(([id, w]) => [id, w[k]])),
+    moves: Object.fromEntries([...moves].map(([id, m]) => [id, { name: SPOKEN[id]?.[l]?.[0] ?? plain(moveName(m)), how: SPOKEN[id]?.[l]?.[1] ?? plain(moveHow(m)) }])),
+  };
+}
+console.log(JSON.stringify(out, null, 1));

@@ -22,19 +22,23 @@ export const LOOKS: readonly Look[] = ["sweet", "party", "club"];
 /**
  * Her outfits (made over on Dec 22 with the figure; Steve: "模特还是要全面大改造"): five cuts, made by site/scripts/dj-dancer/body,
  * each its own file (`fig/<cut>.fig.gz`), and each in a few colours (after the slash; COLOURS below says what of it changes).
- * sweet: a white chiffon dress, sweetheart neck, a pink sash. party: a rose-gold sequin slip, a deep V. gown: a satin evening
+ * cloud (Dec 24; Steve: "惊艳美丽，逼真，细节"): snow white running into ice blue, silk under tulle to the floor, a veil of net sewn with
+ * blossoms, two wide sleeves that float, blossoms and pearls in her hair. sweet: a short one of silk and tulle, white running into
+ * rose, sweetheart neck, a fine sash. party: a rose-gold sequin slip, a deep V. gown: a satin evening
  * gown, slit up one thigh. club: a black leather top and skirt, a short leather jacket, boots. qipao: brocade, plum blossoms in
  * gold. Each look has its own; a song wears one of them (outfitFor), the first one with no song.
  */
 export const OUTFITS: Record<Look, readonly string[]> = {
-  sweet: ["sweet", "qipao/pink", "sweet/sky", "sweet/rose", "qipao/jade", "gown/midnight"],
-  party: ["party", "gown", "qipao", "party/ice", "gown/emerald", "sweet/rose"],
+  sweet: ["cloud", "sweet", "qipao/pink", "cloud/rose", "sweet/sky", "cloud/jade", "qipao/jade", "gown/midnight"],
+  party: ["party", "gown", "qipao", "cloud/rose", "party/ice", "gown/emerald", "sweet/rose"],
   club: ["club", "party", "club/red", "party/ruby", "club/violet"],
 };
 /** A cut in another colour: its stuffs (as its file names them) and what they're made of instead (dancer/stuff.ts). */
 export const COLOURS: Record<string, Record<string, string>> = {
-  "sweet/sky": { "satin:fbf1ea": "satin:a8cbf2", "satin:fdf6f1": "satin:b9d6f6", "chiffon:fff4f1": "chiffon:bfdaf8", "satin:f4b9c9": "satin:ffffff", "cotton:f7efe9": "cotton:cfe2f8" },
-  "sweet/rose": { "satin:fbf1ea": "satin:f6b8c8", "satin:fdf6f1": "satin:f9c4d1", "chiffon:fff4f1": "chiffon:fbcfda", "satin:f4b9c9": "satin:fff3f0", "cotton:f7efe9": "cotton:f9d5de" },
+  "cloud/rose": { "silkbloom:e3eaf7-bfd4f4": "silkbloom:f8e9ec-f0b9c6", "silk:dbe5f6-a4c3f1-68": "silk:f7e6ea-efb0c0-68", "tulle:e6eefc-86b2ef": "tulle:fbeef1-ee97ad", "tulle:e4edfb-93bcf2-76": "tulle:fbeef1-f0a4b7-76", "gem:9cc6ff": "gem:ff9db4", "cotton:c9d8f0": "cotton:f3d3da" },
+  "cloud/jade": { "silkbloom:e3eaf7-bfd4f4": "silkbloom:e9f4ee-a9d8c6", "silk:dbe5f6-a4c3f1-68": "silk:e6f3ec-8fcab5-68", "tulle:e6eefc-86b2ef": "tulle:edf8f2-6dbca2", "tulle:e4edfb-93bcf2-76": "tulle:edf8f2-7dc6ad-76", "gem:9cc6ff": "gem:7fe0bd", "cotton:c9d8f0": "cotton:cfe8dd" },
+  "sweet/sky": { "silkbloom:f8efe9-f3bcc8": "silkbloom:eaf1fb-9dc0f2", "satin:f3b4c4": "satin:9fc3f5", "silk:f8eee8-f4c3cd-44": "silk:e6effc-a9caf6-44", "tulle:fbf1ed-f3b3c1-46": "tulle:eef4fe-8fb9f3-46", "silk:f8efe9-f8efe9-900": "silk:eaf1fb-eaf1fb-900", "cotton:f3dcdc": "cotton:cfe2f8" },
+  "sweet/rose": { "silkbloom:f8efe9-f3bcc8": "silkbloom:f5c2cd-e06a86", "satin:f3b4c4": "satin:e8839b", "silk:f8eee8-f4c3cd-44": "silk:f3b7c4-ee8fa4-44", "tulle:fbf1ed-f3b3c1-46": "tulle:f7c6d0-e8748f-46", "silk:f8efe9-f8efe9-900": "silk:f5c2cd-f5c2cd-900", "cotton:f3dcdc": "cotton:f1b9c5" },
   "party/ice": { sequin: "sequin:dfe6f2", gold: "silver" },
   "party/ruby": { sequin: "sequin:e23a55" },
   "gown/emerald": { "satin:7a1022": "satin:0d5a47" },
@@ -59,7 +63,7 @@ export const FIG_DIR = `${DANCER_DIR}/fig`;
  * Which making of her files this is, in their addresses: a browser keeps them four hours, and an old figure on a new page
  * comes apart. tests/dancer.test.ts works it out from the files and says what to write here when they've changed.
  */
-export const MADE = "7ae9e5ca";
+export const MADE = "45d7699f";
 export const figFile = (outfit: string) => `${FIG_DIR}/${cutOf(outfit)}.fig.gz?v=${MADE}`;
 export const danceFile = (id: string) => `${DANCER_DIR}/dance/${id}.bin.gz?v=${MADE}`;
 
@@ -76,17 +80,22 @@ export function lookOf(songBpm: number | null | undefined, mood: Mood): Look {
  * Her dances: the file's id, its own tempo (beats a minute, as the motion's own beat was found), the
  * looks it goes with. Mixamo's names in site/scripts/dj-dancer/README.md.
  */
-export const DANCES: readonly { id: string; bpm: number; looks: readonly Look[]; rare?: boolean }[] = [
-  { id: "rumba", bpm: 101.4, looks: ["sweet", "party"] },
+export const DANCES: readonly { id: string; bpm: number; looks: readonly Look[]; rare?: boolean; still?: boolean; slow?: number }[] = [
+  // Chinese classical dance (古典舞身韵, the arm-swing set 摇臂组合), learnt from a front-on demonstration
+  // in practice clothes found on YouTube (Nov 21; Steve: "你自己去youtube 找视频学习"): the two phrases of
+  // eight that passed the motion checks. First of all since Dec 24: what she opens the night with, in the gown
+  // (`slow`: a flowing one may go slower still, half-time to the DJ's 125)
+  { id: "shenyun5", bpm: 107.7, looks: ["sweet"], slow: 0.57 },
+  { id: "rumba", bpm: 101.4, looks: ["sweet", "party"], slow: 0.6 },
   { id: "bodywave", bpm: 128.6, looks: ["club"] },
   // (Nov 21, Steve: "这个舞蹈动作我不喜欢少出现一点": half as often as the others)
   { id: "belly", bpm: 124.1, looks: ["party", "club"] },
   { id: "booty", bpm: 100.2, looks: ["club"] },
   { id: "hiphop", bpm: 117.2, looks: ["club"] },
   { id: "samba", bpm: 87.3, looks: ["party"] },
-  // (standing, swaying: gentle enough for a ballad, at its tempo)
-  { id: "idle", bpm: 120.1, looks: ["sweet"] },
-  { id: "idle2", bpm: 111, looks: ["sweet"] },
+  // (standing, swaying: gentle enough for a ballad, at its tempo; only when fewer than two of her dances are near it)
+  { id: "idle", bpm: 120.1, looks: ["sweet"], still: true },
+  { id: "idle2", bpm: 111, looks: ["sweet"], still: true },
   // Nov 20 (Steve: "要根据不同风格的歌跳不同的舞"): a shy one and a salsa step for a ballad, salsa for the
   // party, sexier street ones for the club
   { id: "timid", bpm: 98.1, looks: ["sweet"] },
@@ -104,13 +113,9 @@ export const DANCES: readonly { id: string; bpm: number; looks: readonly Look[];
   { id: "gnarly4", bpm: 136, looks: ["club"] },
   { id: "gnarly5", bpm: 136, looks: ["club"] },
   { id: "gnarly7", bpm: 136, looks: ["club"] },
-  // Chinese classical dance (古典舞身韵, the arm-swing set 摇臂组合), learnt from a front-on demonstration
-  // in practice clothes found on YouTube (Nov 21; Steve: "你自己去youtube 找视频学习"): the two phrases of
-  // eight that passed the motion checks
-  { id: "shenyun5", bpm: 107.7, looks: ["sweet"] },
   // ballet (a centre adagio and port de bras), learnt from a teacher's class demonstration found on YouTube
   // (Nov 21; Steve: "一个接一个继续做"): the two phrases of seven that passed every check, turned to face the room
-  { id: "ballet3", bpm: 92.3, looks: ["sweet"] },
+  { id: "ballet3", bpm: 92.3, looks: ["sweet"], slow: 0.6 },
   // (Nov 21: "kickstep" left out. Her feet slid more in it than the dancer's did: tests/dancer.test.ts)
 ];
 
@@ -154,24 +159,28 @@ export function danceRate(id: string, bpm: number): 1 | 0.5 | null {
   const f = t / d.bpm;
   if (f <= FASTEST && f >= SLOWEST) return 1;
   // (half-time may go slower still: a ballad's beat is often heard twice as fast as it's felt)
-  if (f / 2 <= FASTEST && f / 2 >= 0.65) return 0.5;
+  if (f / 2 <= FASTEST && f / 2 >= (d.slow ?? 0.65)) return 0.5;
   return null;
 }
 
+/** Dances a cut isn't worn in: a gown to the floor in a low wide stance is all hem. */
+const NOT_IN: Record<string, readonly string[]> = { cloud: ["salsa_side"] };
+
 /**
- * The dance on beat `b` of a song at `bpm`, in `look`: every 32 beats the next of the look's that are
+ * The dance on beat `b` of a song at `bpm`, in `look` and `outfit`: every 32 beats the next of the look's that are
  * near its tempo (the nearest two if fewer are: never one dance all song), the same on every screen.
  */
-export function danceAt(b: number, look: Look, bpm: number): string {
+export function danceAt(b: number, look: Look, bpm: number, outfit = ""): string {
   const t = Number.isFinite(bpm) && bpm > 40 ? bpm : 120;
   // (how far from natural: faster counts double)
   const off = (d: { bpm: number }) => {
     const f = [t / d.bpm, t / d.bpm / 2].reduce((a, b) => (Math.abs(Math.log(b)) < Math.abs(Math.log(a)) ? b : a));
     return f > 1 ? 2 * Math.log(f) : -Math.log(f);
   };
-  const pool = DANCES.filter((d) => d.looks.includes(look));
+  const pool = DANCES.filter((d) => d.looks.includes(look) && !NOT_IN[cutOf(outfit)]?.includes(d.id));
   const near = pool.filter((d) => danceRate(d.id, t) !== null);
-  const some = near.length >= 2 ? near : [...pool].sort((x, y) => off(x) - off(y)).slice(0, 2);
+  const moving = near.filter((d) => !d.still);
+  const some = moving.length >= 2 ? moving : near.length >= 2 ? near : [...pool].sort((x, y) => off(x) - off(y)).slice(0, 2);
   // (round them twice, a rare one only the second time)
   const list = [...some.filter((d) => !d.rare), ...some];
   const k = Math.floor(b / DANCE_BEATS);
@@ -179,7 +188,7 @@ export function danceAt(b: number, look: Look, bpm: number): string {
 }
 
 /** The dance after the one on beat `b` (fetched before it's needed). */
-export const danceNext = (b: number, look: Look, bpm: number) => danceAt(b + DANCE_BEATS, look, bpm);
+export const danceNext = (b: number, look: Look, bpm: number, outfit = "") => danceAt(b + DANCE_BEATS, look, bpm, outfit);
 
 /** Her idle, when nothing plays: one, then the other, a minute each. */
 export function idleAt(seconds: number): { id: string; bpm: number } {

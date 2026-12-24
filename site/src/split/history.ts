@@ -22,6 +22,7 @@ import type { Lang } from "../i18n";
 import { applyChange, type Change, type Sent } from "./changes";
 import type { Entry, Expense, Item, Ledger, Transfer } from "./core";
 import { dayName, money } from "./format";
+import { rateDay, rateYear } from "./interest";
 import { DETAILS, NAME_MAX, NOTE_MAX, PAY_MAX, afterEdit, tidy, type Detail } from "./ops";
 import { CATEGORY_WORD, WORLD_WORD } from "./lines";
 import { isWorld } from "./worlds";
@@ -82,7 +83,8 @@ export function historyOf(now: Ledger, log: Logged[], waiting: Sent[], me: strin
   const who = (by: string | undefined) => (by === undefined ? say(lang, "someone") : by === me ? say(lang, "you") : nameOf(by) || say(lang, "someone"));
   const amount = (n: number) => money(n, now.currency, lang);
   const expense = (e: { note: string; amount: number; merchant?: string | null }) => `${tidy(e.note, NOTE_MAX) || e.merchant || say(lang, "noNote")} ${amount(e.amount)}`;
-  const paid = (t: { from: string; to: string; amount: number }) => say(lang, "planLine", { from: nameOf(t.from) || say(lang, "someone"), to: nameOf(t.to) || say(lang, "someone"), amount: amount(t.amount) });
+  // (with what was paid on top of it, 利息, if anything was)
+  const paid = (t: { from: string; to: string; amount: number; late?: number }) => say(lang, "planLine", { from: nameOf(t.from) || say(lang, "someone"), to: nameOf(t.to) || say(lang, "someone"), amount: amount(t.amount + (t.late ?? 0)) }) + (t.late ? say(lang, "planLate", { amount: amount(t.late) }) : "");
   const what = (e: Entry | undefined) => (!e ? say(lang, "noNote") : e.kind === "expense" ? expense(e) : paid(e));
 
   const lines: HistoryLine[] = [];
@@ -99,6 +101,10 @@ export function historyOf(now: Ledger, log: Logged[], waiting: Sent[], me: strin
     switch (c.do) {
       case "expense": {
         entries.set(c.expense.id, { ...c.expense, kind: "expense" });
+        if (c.expense.carried) {
+          lines.push(line(say(lang, "historyCarried", { name: c.expense.carried.name, amount: amount(c.expense.amount) })));
+          break;
+        }
         lines.push(line(say(lang, c.expense.refund ? "historyRefund" : "historyExpense", { what: expense(c.expense) })));
         break;
       }
@@ -123,6 +129,15 @@ export function historyOf(now: Ledger, log: Logged[], waiting: Sent[], me: strin
       case "out": {
         const e = entries.get(c.entry);
         if (e) entries.set(c.entry, { ...e, gone: c.at });
+        // (between two ledgers: it went back, and can't be had again from this end alone)
+        if (e?.kind === "expense" && e.carried) {
+          lines.push(line(say(lang, "historyCarriedBack", { name: e.carried.name, amount: amount(e.amount) })));
+          break;
+        }
+        if (e?.kind === "transfer" && e.moved) {
+          lines.push(line(say(lang, "historyMovedBack", { name: e.moved.name, what: paid(e) })));
+          break;
+        }
         const there = inNow(c.entry);
         const offer = !locked && e?.kind === "expense" && lastOut.get(c.entry) === s.key && there?.gone !== undefined && clock - s.at <= RESTORE_DAYS * DAY;
         lines.push(line(say(lang, e?.kind === "transfer" ? "historyUnpaid" : "historyOut", { what: what(e) }), offer ? { action: { word: "restore", change: { do: "back", entry: c.entry } } } : {}));
@@ -140,7 +155,7 @@ export function historyOf(now: Ledger, log: Logged[], waiting: Sent[], me: strin
       case "transfer": {
         const t: Transfer = { ...c.transfer, kind: "transfer" };
         entries.set(t.id, t);
-        lines.push(line(say(lang, "historyPaid", { what: paid(t) })));
+        lines.push(line(t.moved ? say(lang, "historyMoved", { name: t.moved.name, what: paid(t) }) : say(lang, "historyPaid", { what: paid(t) })));
         break;
       }
       case "member": {
@@ -180,6 +195,10 @@ export function historyOf(now: Ledger, log: Logged[], waiting: Sent[], me: strin
         // (都转给一个人: through whom, or back to the fewest transfers)
         const name = c.member === null ? "" : c.member === me ? say(lang, "youInList") : nameOf(c.member) || say(lang, "someone");
         lines.push(line(c.member === null ? say(lang, "historyHubOff") : say(lang, "historyHub", { who: name })));
+        break;
+      }
+      case "late": {
+        lines.push(line(c.late === null ? say(lang, "historyLateOff") : say(lang, "historyLate", { days: c.late.days === 1 ? say(lang, "lateDaysOne") : say(lang, "lateDaysMany", { n: c.late.days }), rate: rateDay(c.late.rate), year: rateYear(c.late.rate) })));
         break;
       }
       case "world": {

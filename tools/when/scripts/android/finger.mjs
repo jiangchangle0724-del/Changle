@@ -77,7 +77,10 @@ async function atRest(what) {
   let [was, since] = ["", Date.now()];
   for (const end = Date.now() + 15000; Date.now() < end && Date.now() - since < 1200; await wait(150)) {
     const { x, top, seen, above } = (await what.count()) ? await at(what) : {};
-    if (`${x} ${top} ${seen} ${above}` !== was) [was, since] = [`${x} ${top} ${seen} ${above}`, Date.now()];
+    // (on its way, but not a frame drawn of it yet, isn't at rest)
+    const moving = await page.evaluate(() => document.getAnimations().some((a) => a.playState === "running" && Number.isFinite(a.effect?.getComputedTiming().endTime)));
+    const is = `${x} ${top} ${seen} ${above}${moving ? ` ${Date.now()}` : ""}`;
+    if (is !== was) [was, since] = [is, Date.now()];
   }
 }
 /** The keyboard comes by itself where a sheet opens with a field to type in. */
@@ -191,6 +194,68 @@ async function host() {
   picture("17 a swipe up the page");
 }
 
+/** On from there: a seat, the time set, and where it is, pasted from what a map's 分享 leaves on the clipboard. */
+async function place() {
+  await touch(page.locator(".foot .btn").last());
+  // (this phone has said its name at the friend's table: it isn't asked again; and a friend answers too, as nobody sets a time alone)
+  await page.locator(".everyone").waitFor();
+  const mine = /\/when\/([a-z0-9]{8})/.exec(page.url())[1];
+  const { state } = await (await fetch(`${SITE}/api/e/${mine}`)).json();
+  await api(`/e/${mine}/me`, { name: "小李", answers: Object.fromEntries(state.days.map((d) => [`${d}:eve`, 2])) });
+  const set = page.getByRole("button", { name: /^就定/ }).first();
+  await set.waitFor();
+  await wait(4000);
+  await set.scrollIntoViewIfNeeded();
+  await touch(set);
+  const add = page.getByRole("button", { name: "加上地点" });
+  await add.waitFor();
+  await wait(8000);
+  await look("18 the ticket", { "the place for a place": add, "加到日历": page.getByRole("link", { name: "加到日历" }), "发到群里": page.getByRole("button", { name: "发到群里" }) });
+  await touch(add);
+  await field.waitFor();
+  await keysUp("19 where it is, as it opens");
+  await look("19 where it is, as it opens", { field });
+  await touch(field);
+  await wait(1500);
+  await page.evaluate(() => navigator.clipboard.writeText("Science World\nhttps://maps.app.goo.gl/AbCdEfGh12345678")).catch((e) => console.log(`  the clipboard: ${e.message}`));
+  /** What came in from the map: the name by itself, and its link kept. */
+  const came = async (when) => {
+    await wait(2000);
+    const name = await field.inputValue();
+    say(when, "the name by itself", name || "nothing", name === "Science World");
+    say(when, "its link is kept", "", await sheet.locator(".spot-linked").isVisible());
+    return name;
+  };
+  shell("input keyevent KEYCODE_PASTE");
+  await came("20 pasted with the keyboard's own key");
+  await field.fill("");
+  await touch(sheet.locator(".spot-linked button"));
+  const button = sheet.locator(".spot-paste");
+  await look("21 the field empty again", { field, "粘贴": button });
+  await touch(button);
+  // (Chrome asks, the first time a page wants what was copied)
+  const asks = await phoneSays(/^(Allow|允许)/);
+  say("22 粘贴, tapped", "the phone asks first", !!asks, true);
+  picture("22 the phone asks first");
+  if (asks) shell(`input tap ${asks.join(" ")}`);
+  if (!(await came("22 粘贴, tapped"))) shell("input text Science%sWorld");
+  await wait(800);
+  await look("22 粘贴, tapped", { field, button: go });
+  await touch(go);
+  await wait(3500);
+  await look("23 on the ticket", { "the place": page.locator(".ticket a.spot, .ticket-card a.spot").first() });
+  say("23 on the ticket", "the sheet has gone", await sheet.count(), !(await sheet.count()));
+}
+/** Where one of the phone's own buttons is, outside the page; null when there's none within a few seconds. */
+async function phoneSays(words) {
+  for (const end = Date.now() + 8000; Date.now() < end; await wait(700)) {
+    const seen = shell("uiautomator dump /sdcard/seen.xml > /dev/null 2>&1; cat /sdcard/seen.xml 2>/dev/null || true");
+    for (const [, text, x1, y1, x2, y2] of seen.matchAll(/<node [^>]*?text="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/g))
+      if (words.test(text)) return [Math.round((+x1 + +x2) / 2), Math.round((+y1 + +y2) / 2)];
+  }
+  return null;
+}
+
 /** 视频聊天 from the turntable: where everybody is, a city typed on the phone's own keyboard, and off it goes. */
 async function call() {
   await page.goto(`${SITE}/`);
@@ -227,7 +292,7 @@ async function call() {
   say("35 sent", "between", state.places?.join(", "), !!state.places?.join().endsWith(",china,harbin"));
 }
 
-for (const part of [friend, host, call])
+for (const part of [friend, host, place, call])
   try {
     await part();
   } catch (e) {

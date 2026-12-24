@@ -81,6 +81,9 @@ export const expensesOf = (l: Ledger): Expense[] => {
   return l.entries.filter((e): e is Expense => e.kind === "expense" && kept(e) && !problem(e, roster));
 };
 
+/** What was bought here: the expenses that count, but for what was brought from another ledger (it was spent there). */
+export const boughtOf = (l: Ledger): Expense[] => expensesOf(l).filter((e) => !e.carried);
+
 /** The transfers that count: not taken out, and sound. */
 export const transfersOf = (l: Ledger): Transfer[] => {
   const roster = rosterOf(l);
@@ -95,7 +98,7 @@ export const portionsOf = (e: Expense, l: Ledger) => (e.items ? itemPortions(e.a
 export const paidBy = (e: Pick<Expense, "payer" | "amount" | "payers">): Record<string, number> => e.payers ?? { [e.payer]: e.amount };
 
 /** What was spent in all: the expenses, less the refunds (types.ts, refund). */
-export const spent = (l: Ledger) => expensesOf(l).reduce((a, e) => a + (e.refund ? -e.amount : e.amount), 0);
+export const spent = (l: Ledger) => boughtOf(l).reduce((a, e) => a + (e.refund ? -e.amount : e.amount), 0);
 
 /**
  * Whose turn it is for the odd cents on the next expense: one place on for every odd cent any
@@ -166,8 +169,8 @@ export function sinceSquare(l: Ledger): Transfer[] {
   return all.slice(from).filter((e): e is Transfer => e.kind === "transfer");
 }
 
-/** One line of the plan to settle up; `paid` is the id of the transfer that did it, once it is done. */
-export type Step = { from: string; to: string; amount: number; paid?: string };
+/** One line of the plan to settle up; `paid` is the id of the transfer that did it, once it is done, and `late` the interest paid with it (late.ts). */
+export type Step = { from: string; to: string; amount: number; paid?: string; late?: number };
 
 export type Settlement = {
   /** the transfers that square everything up, in a steady order */
@@ -207,8 +210,10 @@ export function settlement(l: Ledger): Settlement {
   let fits = true;
   for (const t of made) {
     const step = steps.find((s) => !s.paid && s.from === t.from && s.to === t.to && s.amount === t.amount);
-    if (step) step.paid = t.id;
-    else fits = false;
+    if (step) {
+      step.paid = t.id;
+      if (t.late) step.late = t.late;
+    } else fits = false;
   }
   if (fits) return { steps, others: [], clear: steps.every((s) => s.paid) };
   const now = plan(netsOf(l, true));
