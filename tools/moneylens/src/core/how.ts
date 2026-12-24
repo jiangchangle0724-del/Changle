@@ -166,8 +166,10 @@ export function howName(how: string): string {
   const tokens = tokensOf(how, 0).filter((t) => !t.number), at = (i: number): string => tokens.at(i)?.word ?? "";
   const point = tokens.findIndex((t, i) => t.word === "POINT" && tokens[i + 1]?.word === "OF" && tokens[i + 2]?.word === "SALE");
   const some = point >= 0 ? tokens.slice(point, point + 3)
-    : MOVED.has(at(0)) ? tokens.slice(0, 4)
+    : MOVED.has(at(at(0) === "E" ? 1 : 0)) ? tokens.slice(0, 4)
     : tokens.slice(tokens.length > 3 && (at(-3) === "BANKING" || at(-3) === "MACHINE") ? -2 : -3);
+  // ("TRANSFER TO ****4321": with the number left out, "to" says nothing)
+  if (some.length > 1 && /^(?:TO|FROM)$/.test(some.at(-1)!.word)) some.pop();
   return some.length ? how.slice(some[0]!.from, some.at(-1)!.to) : how;
 }
 

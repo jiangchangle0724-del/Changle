@@ -70,8 +70,8 @@ test("the name under the first line, or in the next column, is the line's; a pla
     ["DEPOSIT", "CLOUDPEBBLE LTD", "CLOUDPEBBLE LTD", "Cloudpebble Ltd"],
     ["Insurance", "COASTBIRD AUTO", "COASTBIRD AUTO", "Coastbird Auto"],
     // somebody, and that it was sent to them
-    ["E-TRANSFER ****6196", "Mira Invented", "Mira Invented", "E-TRANSFER Mira Invented"],
-    ["Interac e-transfer", "MIRA", "MIRA", "e-transfer MIRA"],
+    ["E-TRANSFER ****6196", "Mira Invented", "Mira Invented", "E-Transfer Mira Invented"],
+    ["Interac e-transfer", "MIRA", "MIRA", "e-transfer Mira"],
     // the shop's own name, with its town under it
     ["PEARBELL GROCER", "VANCOUVER BC", "PEARBELL GROCER", "Pearbell Grocer"],
     ["INTERAC PURCHASE - 4821", "NORTH VANCOUVER BC", "INTERAC PURCHASE - 4821", "Interac Purchase"],
@@ -79,6 +79,9 @@ test("the name under the first line, or in the next column, is the line's; a pla
     ["Monthly fee", "CHEQUING PLAN", "Monthly fee", "Monthly fee"],
     ["AUTOMATED BANKING MACHINE ATM WITHDRAWAL MAIN ST 1A23", undefined, "AUTOMATED BANKING MACHINE ATM WITHDRAWAL MAIN ST 1A23", "ATM Withdrawal"],
     ["Online Banking transfer - 4821", undefined, "Online Banking transfer - 4821", "Online Banking transfer"],
+    // ("to" says nothing with the number left out)
+    ["TRANSFER TO ****4321", undefined, "TRANSFER TO ****4321", "Transfer"],
+    ["E-TRANSFER SENT TO ***abc", undefined, "E-TRANSFER SENT TO ***abc", "E-Transfer Sent"],
     ["PC MOBILE", "TORONTO ON", "PC MOBILE", "PC Mobile"],
     ["RETAIL PURCHASE ****4567", undefined, "RETAIL PURCHASE ****4567", "Retail Purchase"],
     ["RETAIL PURCHASE ****4567", "****9012", "RETAIL PURCHASE ****4567", "Retail Purchase"],

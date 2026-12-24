@@ -104,16 +104,20 @@ export const lineMerchant = (txn: Pick<Txn, "description" | "memo">, classified:
 
 /**
  * What a line is called where nothing knows its merchant: whom the money went to or came from, as its statement says,
- * tidied for showing. Money moved to or from somebody keeps the word that says so ("e-Transfer to Mira").
+ * tidied for showing. Money moved to or from somebody keeps the word that says so ("e-Transfer to Mira"); a line whose
+ * wording names nobody is called by how its money moved, without the bank's number.
  */
-export const lineTitle = (txn: Pick<Txn, "description" | "memo">): string => tidyName(titleWords(txn));
-
-/** The words a line's title is made of, as the statement writes them. */
-export function titleWords(txn: Pick<Txn, "description" | "memo">): string {
+export function lineTitle(txn: Pick<Txn, "description" | "memo">): string {
   const who = whoOf(txn), { how, who: named } = said(txn.description);
-  // (its wording names nobody: it is called by how the money moved, without the bank's number)
-  if (who === txn.description) return named === "" && how !== "" ? howName(how) : who;
-  return isMove(how) ? `${moveName(how)} ${who}` : who;
+  if (who === txn.description) return tidyName(named === "" && how !== "" ? howName(how) : who);
+  // (each tidied by itself: one of the two can be all in capitals and the other not)
+  return isMove(how) ? `${tidyName(moveName(how))} ${tidyName(who)}` : tidyName(who);
+}
+
+/** The statement's own words for whom a line is about: all of them where they name nobody. */
+export function titleWords(txn: Pick<Txn, "description" | "memo">): string {
+  const who = whoOf(txn), { how } = said(txn.description);
+  return who !== txn.description && isMove(how) ? `${moveName(how)} ${who}` : who;
 }
 
 /** Shared read-only classification; summarize remains the authority for splits, moves and refunds. */

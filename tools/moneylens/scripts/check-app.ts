@@ -868,7 +868,7 @@ try {
   const bankLines = page.locator("ul.lines > li");
   assert.match(await bankLines.nth(1).innerText(), /^Pearbell Grocer\n-\$12\.34\nContactless Interac purchase - 4821 PEARBELL GROCER\n12 月 3 日/);
   // (three on one day, printed once; what says no more than the name is not said again; cash is called what it is)
-  assert.match(await bankLines.nth(2).innerText(), /^e-Transfer sent MIRA\n-\$50\.00\n12 月 3 日/);
+  assert.match(await bankLines.nth(2).innerText(), /^e-Transfer sent Mira\n-\$50\.00\n12 月 3 日/);
   assert.match(await bankLines.nth(3).innerText(), /^Duskfog Coffee\n[\s\S]*\n12 月 3 日/);
   assert.match(await bankLines.nth(7).innerText(), /^ATM withdrawal\n/);
   await screen(page, "import-bank-pdf");
