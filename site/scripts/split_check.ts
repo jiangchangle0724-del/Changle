@@ -88,6 +88,9 @@
  *   npx tsx scripts/split_check.ts tick     标成已转 from a transfer's row: a ring each, a finger ticks one (nothing opens),
  *                                           撤销 in the toast, the last one brings the seal; a locked ledger has none.
  *                                           A long invitation, a search and a double tap as a four-transfer plan changes
+ *   npx tsx scripts/split_check.ts held     a finger that stays down before it lifts (held.ts), on a phone whose browser drops
+ *                                           a long press, as phones' do: a card, a row, a tab, a ring and a key are pressed
+ *                                           all the same, once; a scroll, a row slid aside and a finger gone elsewhere aren't
  *   npx tsx scripts/split_check.ts undo     已转 marked by mistake (Paid.tsx): taken back from its row in 账目 (tapped, or slid
  *                                           aside), from 结清's picture and from its list, each with a way back; whoever
  *                                           has paid stays where they were in the picture, one paid past whoever collects
@@ -131,7 +134,7 @@ import { say, W, type Word } from "../src/split/words";
 type Lang = "zh" | "en";
 const args = process.argv.slice(2);
 const flag = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "members", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "say", "monthly", "count", "table", "movein", "trips", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "own", "begin", "ticket", "place", "kept", "tick", "undo", "hub", "worst", "faces", "push", "turn", "speed"].includes(a)) ?? "all";
+const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "members", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "say", "monthly", "count", "table", "movein", "trips", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "own", "begin", "ticket", "place", "kept", "tick", "held", "undo", "hub", "worst", "faces", "push", "turn", "speed"].includes(a)) ?? "all";
 const base = flag("--base") ?? "http://127.0.0.1:5173";
 const out = flag("--out") ?? join(tmpdir(), "split-check");
 mkdirSync(out, { recursive: true });
@@ -8298,6 +8301,114 @@ async function keeping() {
  * says 已转, nothing opens, a toast says so with 撤销, which puts it back. The last one ticked brings the
  * seal. A locked ledger has no rings. axe, and a phone 320 wide.
  */
+async function lingering() {
+  if (!local) {
+    console.log("held: skipped (it starts a ledger, so it needs the server on this machine)");
+    return;
+  }
+  const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const a = await phone(390, 664, "zh");
+  // (Chrome on this machine makes a tap of any press. Phones don't: what they drop is dropped here before the page can hear it)
+  await a.addInitScript(`{
+    window.dropped = 0;
+    let at = 0, long = false;
+    addEventListener("touchstart", (e) => { at = e.timeStamp; long = false; }, { capture: true, passive: true });
+    addEventListener("touchend", (e) => { long = e.timeStamp - at >= 500; }, { capture: true, passive: true });
+    addEventListener("click", (e) => { if (!e.isTrusted || !long) return; long = false; window.dropped++; e.preventDefault(); e.stopImmediatePropagation(); }, true);
+  }`);
+  const pa = await open(a, true);
+  await start(pa, "慢慢按", ["阿甲", "阿乙"]);
+  for (const n of ["1200", "3400", "560", "780", "910", "2300", "90"]) await spend(pa, n);
+  const dropped = () => pa.evaluate("window.dropped") as Promise<number>;
+  const f = await oneFinger(pa);
+  const middle = async (what: Locator) => {
+    const b = (await what.boundingBox())!;
+    return [b.x + b.width / 2, b.y + b.height / 2] as const;
+  };
+  /** Down in the middle of it, there for `ms`, and up. */
+  const hold = async (what: Locator, ms = 900) => {
+    await what.waitFor();
+    await what.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await nap(300);
+    const [x, y] = await middle(what);
+    await f.down(x, y);
+    await nap(ms);
+    await f.up();
+    await nap(500);
+  };
+
+  await pa.getByRole("button", { name: t("back"), exact: true }).click();
+  const card = pa.locator("a.split-ledger").first();
+  await hold(card);
+  ok(/\/split\/[^/]+$/.test(new URL(pa.url()).pathname) && (await dropped()) === 1, `the browser drops a press of most of a second (${await dropped()}), and the ledger's card opens all the same`);
+  const rows = pa.locator("#split-list button.split-row");
+  await rows.first().waitFor();
+  const was = await dropped();
+  await hold(rows.nth(1));
+  const typed = pa.locator(".split-add-amount output");
+  ok((await typed.count()) === 1 && (await dropped()) === was + 1, "an expense's row, held: open");
+  await pa.getByRole("button", { name: t("close"), exact: true }).click();
+  await rows.first().waitFor();
+  await nap(400);
+  // a key goes in as the finger comes down (parts.tsx): held, it is still one
+  await hold(pa.locator(".split-dock-row").getByRole("button", { name: t("addExpense"), exact: true }));
+  ok((await typed.count()) === 1, "记一笔, held: open");
+  await hold(pa.locator(".split-key").nth(6));
+  await hold(pa.locator(".split-key").nth(7), 60);
+  ok((await typed.innerText()).trim() === "$78", `a key, held, and another, tapped: once each (${(await typed.innerText()).trim()})`);
+  await pa.locator(".split-key").nth(11).click();
+  await pa.locator(".split-key").nth(11).click();
+  await pa.getByRole("button", { name: t("close"), exact: true }).click();
+  await rows.first().waitFor();
+  await nap(400);
+
+  // up and down, it is a scroll; across, the row slides; on its way elsewhere, nothing: none of it opens anything
+  await pa.evaluate("window.scrollTo(0, 0)");
+  await nap(300);
+  const [x, y] = await middle(rows.first());
+  await f.down(x, y);
+  await nap(600);
+  await f.to(x, y - 90, 6, 16);
+  await f.up();
+  await nap(700);
+  const scrolled = (await pa.evaluate("Math.round(window.scrollY)")) as number;
+  ok(scrolled > 30 && (await typed.count()) === 0, `held, then up the page: it scrolled (${scrolled}px), and nothing opened`);
+  await pa.evaluate("window.scrollTo(0, 0)");
+  await nap(300);
+  const slid = rows.nth(1);
+  await slid.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await nap(300);
+  const [sx, sy] = await middle(slid);
+  await f.down(sx, sy);
+  await nap(600);
+  await f.to(sx - 150, sy, 8, 16);
+  await f.up();
+  await nap(700);
+  ok((await typed.count()) === 0 && (await pa.locator(".split-swipe-acts:not([inert])").count()) === 1, "held, then across: the row is aside, and nothing opened");
+  await pa.keyboard.press("Escape");
+  await nap(400);
+
+  await pa.evaluate("window.scrollTo(0, 0)");
+  await hold(pa.getByRole("tab", { name: t("settle") }));
+  ok((await pa.locator("#split-settle").count()) === 1, "a tab, held: turned to");
+  const rings = pa.locator("button.split-due-ring:not(.is-paid)");
+  const toCome = await rings.count();
+  await hold(rings.first());
+  ok((await rings.count()) === toCome - 1 && (await pa.locator("dialog[open]").count()) === 0, "a transfer's ring, held: ticked, once, and nothing opened");
+  // a button in a sheet (once what is said about the ring is off the bar: a mouse left standing there would keep it up)
+  await pa.mouse.move(2, 400);
+  await pa.locator(".ui-toast").first().waitFor({ state: "hidden", timeout: 15_000 });
+  await hold(button(pa, "more"));
+  await pa.getByRole("dialog").waitFor({ timeout: 3000 }).catch(() => undefined);
+  ok((await pa.locator("dialog[open]").count()) === 1, "更多, held: its sheet is up");
+  await hold(pa.locator("dialog[open] .ui-button-icon").first());
+  await nap(300);
+  ok((await pa.locator("dialog[open]").count()) === 0, "and its ×, held: away again");
+  // a quick one is still one
+  await hold(button(pa, "more"), 60);
+  ok((await pa.locator("dialog[open]").count()) === 1, "a quick tap opens it as before");
+  await a.close();
+}
 async function ticking() {
   if (!local) {
     console.log("tick: skipped (it starts a ledger, so it needs the server on this machine)");
@@ -9076,6 +9187,7 @@ if (what === "all" || what === "ticket") await upToAFinger(ticketing);
 if (what === "all" || what === "place") await upToAFinger(placing);
 if (what === "all" || what === "kept") await upToAFinger(keeping);
 if (what === "all" || what === "tick") await upToAFinger(ticking);
+if (what === "all" || what === "held") await upToAFinger(lingering);
 if (what === "all" || what === "undo") await upToAFinger(undoing);
 if (what === "all" || what === "hub") await upToAFinger(hubbing);
 if (what === "all" || what === "worst") await upToAFinger(worsting);
