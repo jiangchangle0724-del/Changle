@@ -26,6 +26,10 @@ import { t, type Api, type GameDef } from "../api";
  *   is random each bar.
  * Party (派对) picks one of classic and those three for each bar, at random, never the same twice
  * running. Blind lean isn't in the draw: it ranks players instead of passing or failing them.
+ *
+ * And for whoever is stiff, small or old (Steve, 2026-12-23): a bar of their own, two notches higher
+ * than everybody else's at every bar (`easedAngle`). They pick it before the game, everyone sees it,
+ * and it changes nothing else: the last one standing wins. (Not in blind lean, which has no bar.)
  */
 
 export const LIMBO_ANGLES = [20, 30, 38, 45, 51, 56, 60, 64, 67, 70, 73, 76, 79, 82, 85, 88, 90];
@@ -95,6 +99,8 @@ type S = {
   sensors: string[];
   /** the hairstyle each player picked for themselves (a number the phones know the meaning of); none: the seat's */
   looks?: Record<string, number>;
+  /** whose own bar is two notches higher (`easedAngle`): each picks it for themselves before a game (a table saved before there was such a thing has none) */
+  ease?: string[];
   winner: string | null;
 };
 
@@ -113,6 +119,33 @@ export const limboAngle = (level: number, mode: string = "classic") => {
   const a = LIMBO_ANGLES[Math.min(level, LIMBO_ANGLES.length - 1)];
   return poseOnly(mode) ? Math.min(a, POSE_DEEPEST) : a;
 };
+
+/** How many notches higher somebody's own bar is, when they've picked that. */
+export const EASE_NOTCHES = 2;
+/**
+ * Their first two bars, shallower than anyone else's: over what standing straight may read (10,
+ * measure.ts STAND_FREE), so there is a lean in it, and close under where the next one starts.
+ */
+export const EASE_FIRST = [14, 17];
+
+/**
+ * The bar for somebody whose own is two notches higher: everyone's bar of two levels ago. Once the
+ * bar is on the floor (`atFloor`) theirs stays where that puts it, two notches up from the floor.
+ */
+export const easedAngle = (level: number, mode: string = "classic") => {
+  const floor = LIMBO_ANGLES.indexOf(limboAngle(LIMBO_ANGLES.length, mode));
+  const l = Math.min(level, floor) - EASE_NOTCHES;
+  return l < 0 ? EASE_FIRST[l + EASE_NOTCHES] : LIMBO_ANGLES[l];
+};
+
+/** The angle one player has to reach at this level. */
+export const angleFor = (level: number, mode: string, eased: boolean) => (eased ? easedAngle(level, mode) : limboAngle(level, mode));
+
+/** The bar as somebody with their own `angle` gets it: a moving one floats down to that angle and no further (and is never upright). The same one when there is nothing to change. */
+export function barTo(bar: LimboBar, angle: number): LimboBar {
+  const swing = Math.min(bar.swing, angle - 8);
+  return bar.kind !== "moving" || swing === bar.swing ? bar : { ...bar, swing };
+}
 
 /**
  * Is the bar as low as this game's goes (Steve, 2026-12-04: it used to stop at 82 and three people
@@ -175,6 +208,9 @@ export function barWindowMs(bar: LimboBar) {
 /** The bar now (a table saved before there were variants has none: a classic one). */
 const barOf = (s: S) => s.bar ?? classicBar();
 
+/** The angle this player has to reach at the bar now. */
+const angleOf = (s: S, pid: string) => angleFor(s.level, s.mode, !!s.ease?.includes(pid));
+
 /** From when a pass counts: nobody has kept up with a moving bar until it stops. */
 function passFrom(s: S) {
   const bar = barOf(s);
@@ -220,17 +256,19 @@ function settle(s: S, api: Api) {
   s.failed = failed;
   s.phase = "result";
   if (failed.length && failed.length === s.alive.length) {
-    // nobody made it: whoever leaned furthest wins
-    const top = Math.max(...failed.map((pid) => s.best[pid] ?? 0));
-    if (top <= 0) {
-      // and nobody leaned at all (no readings, nobody judged a pass): there's no furthest, so
+    // nobody made it: whoever came closest to their own bar wins (the same bar for everyone: the deepest lean)
+    const tried = failed.filter((pid) => (s.best[pid] ?? 0) > 0);
+    const short = (pid: string) => angleOf(s, pid) - (s.best[pid] ?? 0);
+    if (!tried.length) {
+      // and nobody leaned at all (no readings, nobody judged a pass): there's no closest, so
       // everyone takes the penalty and tries the same bar again, as on one phone (the first seat
       // used to win the game for nothing)
       api.penalty(failed, "sip", t("林波舞：谁都没过，这一杆再来", "Limbo: nobody made it, same bar again"), { delay: 600 });
       api.timer("next", api.now + BETWEEN_MS);
       return;
     }
-    const winners = failed.filter((pid) => (s.best[pid] ?? 0) === top);
+    const least = Math.min(...tried.map(short));
+    const winners = tried.filter((pid) => short(pid) === least);
     s.out.push(...failed.filter((pid) => !winners.includes(pid)));
     s.alive = winners;
     s.phase = "end";
@@ -365,7 +403,7 @@ export const limbo: GameDef<S> = {
       case "pass": {
         if (s.mode === "blind" || s.phase !== "go" || !s.alive.includes(pid) || s.passed.includes(pid) || s.failed.includes(pid) || api.now < passFrom(s)) return;
         s.passed.push(pid);
-        s.best[pid] = Math.max(s.best[pid] ?? 0, deg || limboAngle(s.level, s.mode));
+        s.best[pid] = Math.max(s.best[pid] ?? 0, deg || angleOf(s, pid));
         if (barOf(s).kind === "moving" && typeof g.gap === "number" && Number.isFinite(g.gap) && g.gap >= 0) {
           (s.gap ??= {})[pid] = Math.round(g.gap * 100) / 100;
         }
@@ -376,8 +414,8 @@ export const limbo: GameDef<S> = {
         if (s.mode === "blind" || s.phase !== "go" || !s.alive.includes(pid) || s.passed.includes(pid) || s.failed.includes(pid)) return;
         s.failed.push(pid);
         if (g.fell) {
-          // over backwards: a fall is nobody's deepest lean (when nobody gets under, the deepest lean
-          // takes the bar, and that can't be whoever is flat on their back)
+          // over backwards: a fall is nobody's deepest lean (when nobody gets under, whoever came closest
+          // takes the bar, and that can't be somebody flat on their back)
           (s.fell ??= []).push(pid);
           s.best[pid] = 0;
         }
@@ -395,7 +433,7 @@ export const limbo: GameDef<S> = {
         s.fell = s.fell?.filter((p) => p !== target);
         if (g.ok) {
           s.passed.push(target);
-          s.best[target] = Math.max(s.best[target] ?? 0, limboAngle(s.level, s.mode));
+          s.best[target] = Math.max(s.best[target] ?? 0, angleOf(s, target));
         } else s.failed.push(target);
         check(s, api);
         return;
@@ -410,6 +448,14 @@ export const limbo: GameDef<S> = {
         const n = typeof g.n === "number" && Number.isInteger(g.n) ? g.n : -1;
         if (n < 0 || n > 63 || s.looks?.[pid] === n) return api.quiet();
         (s.looks ??= {})[pid] = n;
+        return;
+      }
+      case "ease": {
+        // their own bar two notches higher, or not: before a game only, so nobody's bar moves in the middle of one
+        const on = g.on === true;
+        const has = !!s.ease?.includes(pid);
+        if (s.phase !== "ready" || has === on) return api.quiet();
+        s.ease = on ? [...(s.ease ?? []), pid] : s.ease!.filter((p) => p !== pid);
         return;
       }
       case "again": {
@@ -436,6 +482,7 @@ export const limbo: GameDef<S> = {
     s.failed = s.failed.filter((p) => p !== pid);
     s.fell = s.fell?.filter((p) => p !== pid);
     if (s.looks) delete s.looks[pid];
+    s.ease = s.ease?.filter((p) => p !== pid);
     if (s.phase !== "ready" && s.phase !== "end" && s.alive.length <= 1 && s.out.length) {
       api.clear("end");
       api.clear("next");
@@ -471,6 +518,7 @@ export const limbo: GameDef<S> = {
       leans: s.leans ?? {},
       sensors: s.sensors,
       looks: s.looks ?? {},
+      ease: s.ease ?? [],
       winner: s.winner,
     };
   },

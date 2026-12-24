@@ -62,10 +62,10 @@ function pick(asked: string, from: string): string {
 }
 
 /** The model's answer as it streams: a few characters of the script at a time. */
-function stream(text: string, chunk = 37) {
+function stream(text: string, chunk = 37, stop = "end_turn") {
   const out: string[] = [`event: message_start\ndata: ${JSON.stringify({ type: "message_start", message: { usage: { input_tokens: 6000, output_tokens: 1 } } })}\n\n`];
   for (let i = 0; i < text.length; i += chunk) out.push(`event: content_block_delta\ndata: ${JSON.stringify({ type: "content_block_delta", index: 0, delta: { type: "text_delta", text: text.slice(i, i + chunk) } })}\n\n`);
-  out.push(`event: message_delta\ndata: ${JSON.stringify({ type: "message_delta", usage: { output_tokens: 3000 } })}\n\n`, `event: message_stop\ndata: {"type":"message_stop"}\n\n`);
+  out.push(`event: message_delta\ndata: ${JSON.stringify({ type: "message_delta", delta: { stop_reason: stop }, usage: { output_tokens: 3000 } })}\n\n`, `event: message_stop\ndata: {"type":"message_stop"}\n\n`);
   // (cut where it likes: a packet can end in the middle of a line, or of a Chinese character)
   const bytes = new TextEncoder().encode(out.join(""));
   return new Response(
@@ -78,22 +78,38 @@ function stream(text: string, chunk = 37) {
   );
 }
 
-type Sent = { model: string; stream: boolean; thinking: unknown; max_tokens: number; system: { text: string }[]; messages: { role: string; content: string }[] };
+/** One that starts well and never gets to the end: it hangs until whoever asked gives up. */
+function stuck(text: string, signal?: AbortSignal | null) {
+  const head = `event: message_start\ndata: ${JSON.stringify({ type: "message_start", message: { usage: { input_tokens: 6000, output_tokens: 1 } } })}\n\nevent: content_block_start\ndata: ${JSON.stringify({ type: "content_block_start", index: 0, content_block: { type: "thinking", thinking: "" } })}\n\nevent: content_block_delta\ndata: ${JSON.stringify({ type: "content_block_delta", index: 0, delta: { type: "signature_delta", signature: "x" } })}\n\n`;
+  const said = text ? `event: content_block_delta\ndata: ${JSON.stringify({ type: "content_block_delta", index: 1, delta: { type: "text_delta", text } })}\n\n` : "";
+  return new Response(
+    new ReadableStream({
+      start(c) {
+        c.enqueue(new TextEncoder().encode(head + said));
+        signal?.addEventListener("abort", () => c.error(signal.reason));
+      },
+    }),
+  );
+}
+
+type Sent = { model: string; stream: boolean; thinking: unknown; output_config?: unknown; max_tokens: number; system: { text: string }[]; messages: { role: string; content: string }[] };
 const requests: Sent[] = [];
 /** What a request is for: a scene, the lines it left out, or the other language. */
 const kind = (r: Sent) => (r.system[0].text.startsWith("You put") ? "tell" : r.messages.length > 1 ? "mend" : "write");
-let respond: (r: Sent) => Response | Promise<Response> = () => stream(good);
+let respond: (r: Sent, signal?: AbortSignal | null) => Response | Promise<Response> = () => stream(good);
 globalThis.fetch = async (input, init) => {
   const r = (await new Request(input, init).json()) as Sent;
   requests.push(r);
-  return respond(r);
+  return respond(r, init?.signal);
 };
+/** The playwright, and the quick one, who does the errands and stands in. */
+const [WRITER, QUICK] = ["claude-sonnet-5-6", "claude-haiku-5-5"];
 const no = () => new Response("no", { status: 529 });
 
 const { Hub } = await import("../worker/hub");
 // (what an AI does is the members' since 2026-12-22; three free ones a day here, to see them counted)
 (await import("../worker/membership")).allowance.free = 3;
-const { aiScene, checkedScene, inBoth, linesOf, readScript, sceneAsk } = await import("../worker/aiScene");
+const { aiScene, checkedScene, inBoth, linesOf, PACE, readScript, sceneAsk } = await import("../worker/aiScene");
 const { BLOCK, FAMILY_BLOCK } = await import("../worker/ai");
 const { SAMPLE_4_IDEAS, SAMPLE_IDEAS } = await import("../worker/aiSceneSample");
 const db = new DatabaseSync(":memory:");
@@ -118,7 +134,7 @@ await ready!;
 
 let brief = "";
 const table = { ideas: ["老板的假发", "一只会说话的鹦鹉"], cast: 3, level: "all", family: false, lang: "zh", only: true };
-type Line = Record<string, unknown> & { title?: { zh: string; en: string }; role?: { name: { zh: string; en: string }; dress: string }; mended?: number; gaps?: string[]; lines?: number; scene?: { title: { zh: string }; setup: { en: string }; roles: unknown[]; lines?: { roles: unknown[] }; art?: string; secrets?: unknown[] }; left?: number; off?: string; again?: boolean; spare?: boolean; fault?: string };
+type Line = Record<string, unknown> & { title?: { zh: string; en: string }; role?: { name: { zh: string; en: string }; dress: string }; mended?: number; gaps?: string[]; lines?: number; scene?: { title: { zh: string }; setup: { en: string }; roles: unknown[]; lines?: { roles: unknown[] }; art?: string; secrets?: unknown[] }; left?: number; off?: string; again?: boolean; spare?: boolean; fault?: string; by?: string; ms?: number };
 async function ask(body: unknown = table, device = "scene-test-phone") {
   const waits: Promise<unknown>[] = [];
   const res = await aiScene(body, env, hub as never, { token: "", device }, { waitUntil: (p: Promise<unknown>) => void waits.push(p) });
@@ -163,12 +179,15 @@ const one = (t: { zh: string; en: string }, g: Lang) => ({ zh: t[g], en: t[g] })
   assert.equal(last.scene!.lines!.roles.length, 3);
   assert.equal(last.scene!.art, PLACES.ktv);
   assert.deepEqual(uses(), [1]);
-  // 6000 in at $0.10 and 3000 out at $0.50 a million: 2,100 millionths of a dollar
-  assert.equal(spent(), 2100);
+  // the playwright's: 6000 in at $2 and 3000 out at $10 a million, 42,000 millionths of a dollar
+  assert.equal(spent(), 42_000);
+  assert.ok(last.by === WRITER && typeof last.ms === "number");
   const sent = requests[0];
-  assert.equal(sent.model, "claude-haiku-5-5");
+  assert.equal(sent.model, WRITER);
   assert.equal(sent.stream, true);
-  assert.deepEqual(sent.thinking, { type: "disabled" });
+  // (it can't be told not to think: a little, and room for it)
+  assert.ok(!("thinking" in sent) && sent.max_tokens === 11_000);
+  assert.deepEqual(sent.output_config, { effort: "low" });
   brief = sent.system[0].text;
   assert.match(brief, /馆长 SAYS: （清嗓子）.*\nASKS 安保员: /);
   const [asked, reminder] = sent.messages[0].content.split("\n");
@@ -221,7 +240,8 @@ const one = (t: { zh: string; en: string }, g: Lang) => ({ zh: t[g], en: t[g] })
   respond = (r) => stream(kind(r) === "mend" ? pick(r.messages[2].content, good) : holes);
   const from = requests.length;
   const { lines } = await ask(table, "a-phone-with-holes");
-  assert.deepEqual(requests.slice(from).map(kind), ["write", "mend"]);
+  assert.deepEqual(requests.slice(from).map((r) => `${kind(r)} ${r.model === WRITER ? "slow" : "quick"}`), ["write slow", "mend quick"]);
+  assert.deepEqual(requests.at(-1)!.thinking, { type: "disabled" });
   const [asked, had, more] = requests.at(-1)!.messages.map((m) => m.content);
   assert.equal(asked, requests[from].messages[0].content);
   assert.equal(had, holes);
@@ -252,14 +272,17 @@ const one = (t: { zh: string; en: string }, g: Lang) => ({ zh: t[g], en: t[g] })
   const [first, second] = requests.slice(was).map((x) => x.messages[0].content);
   assert.ok(!first.includes("last try") && second.endsWith("The last try left lines out. Not this time."), second.slice(-120));
   assert.equal(lines[lines.length - 1].left, 1);
-  assert.equal(spent() - paid, 4200);
+  // (the second is the quick one's: there's no time for the playwright again)
+  assert.deepEqual(requests.slice(was).map((x) => x.model), [WRITER, QUICK]);
+  assert.equal(lines.at(-1)!.by, QUICK);
+  assert.equal(spent() - paid, 42_000 + 2_100);
   // both no good: no scene, no use
   respond = () => stream("I'd rather not write this one.");
   assert.deepEqual((await ask()).lines.at(-1), { off: "error", fault: "form", why: "roles 0" });
   respond = no;
   const before = requests.length;
   assert.deepEqual((await ask()).lines, [{ off: "error" }]);
-  assert.equal(requests.length, before + 1);
+  assert.deepEqual(requests.slice(before).map((x) => x.model), [WRITER, QUICK]);
   assert.equal(uses().reduce((a, b) => a + b, 0), 5);
   // five things missing, nobody to mend them, and the second try comes to nothing: the table plays the first, for one use
   const most = but(/^(SECRET|SLIP)/);
@@ -271,6 +294,48 @@ const one = (t: { zh: string; en: string }, g: Lang) => ({ zh: t[g], en: t[g] })
     assert.ok(played.lines.some((l) => l.spare) && played.lines.at(-1)!.scene?.title.zh === book.title.zh, JSON.stringify(played.lines.at(-1)).slice(0, 200));
   }
   console.log("ok   One more go for a scene with too much missing, and the first if that's no better; none for a server that's down; no scene, no use.");
+}
+
+{
+  // the playwright can't be had, or won't: the quick one sits down in its place, and nobody sees a thing
+  const wrongly = () => Response.json({ type: "error", error: { type: "invalid_request_error", message: "output_config: not here" } }, { status: 400 });
+  for (const [k, answer] of [no, wrongly, () => stream("", 37, "refusal"), () => stream("I can't.", 37, "refusal")].entries()) {
+    const from = requests.length;
+    respond = (r) => (r.model === WRITER ? answer() : stream(good));
+    const { lines } = await ask(table, `stand-in-phone-${k}`);
+    assert.deepEqual(requests.slice(from).map((x) => x.model), [WRITER, QUICK]);
+    assert.ok(lines.at(-1)!.scene && lines.at(-1)!.by === QUICK && !lines.some((l) => l.again), JSON.stringify(lines.at(-1)).slice(0, 200));
+  }
+  // it stops in the middle of the story: the table starts afresh with the quick one's
+  respond = (r) => (r.model === WRITER ? stream(good.slice(0, good.indexOf("STEP 1")), 37, "refusal") : stream(good));
+  const twice = (await ask(table, "stand-in-phone-4")).lines;
+  assert.equal(twice.filter((l) => l.again).length, 1);
+  assert.equal(twice.filter((l) => l.title).length, 2);
+  assert.ok(twice.at(-1)!.scene && twice.at(-1)!.by === QUICK);
+  // time's up with the end in sight: what's there is played, and the quick one writes the last lines
+  const was = { ...PACE };
+  PACE.writer = 60;
+  // (Node doesn't stay up for a signal's own clock)
+  const awake = setInterval(() => {}, 20);
+  const most = good.slice(0, good.indexOf("STEP 4"));
+  respond = (r, signal) => (r.model === WRITER ? stuck(`${most}STEP 4: hal`, signal) : stream(pick(r.messages[2]?.content ?? "", good)));
+  const [from, paid] = [requests.length, spent()];
+  const late = (await ask(table, "a-late-phone")).lines;
+  assert.deepEqual(requests.slice(from).map((r) => `${kind(r)} ${r.model === WRITER ? "slow" : "quick"}`), ["write slow", "mend quick"]);
+  assert.ok(late.at(-1)!.by === WRITER && !late.some((l) => l.again), JSON.stringify(late).slice(0, 300));
+  assert.deepEqual(late.at(-1)!.scene, (checkedScene(readScript(good), sceneAsk(table)!) as { scene: unknown }).scene);
+  // (what it wrote is paid for, though it never said how much that was)
+  assert.ok(spent() - paid > 12_000 + 2_100 + 10_000, String(spent() - paid));
+  // and with nothing written by then, the quick one writes it all
+  respond = (r, signal) => (r.model === WRITER ? stuck("", signal) : stream(good));
+  assert.equal((await ask(table, "a-silent-phone")).lines.at(-1)!.by, QUICK);
+  clearInterval(awake);
+  Object.assign(PACE, was);
+  // nobody at the table can tell who wrote it: the back office's list of troubles can, and why (none of it anybody's words)
+  const told = db.prepare("SELECT m, w FROM oops ORDER BY m").all() as { m: string; w: string }[];
+  assert.deepEqual(told.map((t) => t.m.replace(`the playwright (${WRITER}) `, "")), ["didn't finish: out of time", "didn't write: 400 invalid_request_error output_config: not here", "didn't write: 529", "didn't write: out of time", "didn't write: refusal"]);
+  assert.ok(told.every((t) => /^\{"g\/drama-queens\/writer":\d+\}$/.test(t.w)), told[0]?.w);
+  console.log("ok   Busy, unwilling or late: the quick one stands in, or fills in the end.");
 }
 
 {

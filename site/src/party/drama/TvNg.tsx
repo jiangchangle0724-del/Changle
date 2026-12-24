@@ -10,6 +10,7 @@ import { Bi, useArrivals, useLang, useSeats } from "../../tv/show";
 import { mmss } from "./film";
 import { Spill } from "./living";
 import { Count, teamUp, toBeat, useCalling, useNgMs, type NgNow } from "./Ng";
+import { RecLight } from "./TvReplay";
 import { inTeam } from "./NgBoard";
 import { Backdrop, Cast, Curtain, stageOf, type Actor } from "./parts";
 import type { Mood } from "./puppetArt";
@@ -106,7 +107,7 @@ export function TvNgBrief({ v, a, sound }: { v: DramaView; a: NgNow; sound: bool
 const MOOD: Record<NgNow["stage"], Mood> = { wait: "proud", count: "calm", run: "calm", ng: "scared", check: "shy", out: "laugh" };
 
 /** A team's go: the stage, the clock, the judges. */
-export function TvNgAct({ v, a, actors, sound, look }: { v: DramaView; a: NgNow; actors: Actor[]; sound: boolean; look: Look | null }) {
+export function TvNgAct({ v, a, actors, sound, look, filming }: { v: DramaView; a: NgNow; actors: Actor[]; sound: boolean; look: Look | null; /** this screen's camera is on (TvReplay.tsx) */ filming?: boolean }) {
   const { zh, tr } = useLang();
   const { now } = useRoom();
   const { seat, name } = useSeats();
@@ -140,6 +141,7 @@ export function TvNgAct({ v, a, actors, sound, look }: { v: DramaView; a: NgNow;
           <TossLayer v={v} sound={sound} zh={zh} big />
           <Curtain open={open} sound={sound} />
         </Backdrop>
+        {filming && <RecLight />}
         {a.stage === "wait" && (
           <div className="tvd-ng-up" key={`w${a.turn}`}>
             <strong>{zh ? `${side.name.zh}上场！` : `${side.name.en}, you're on!`}</strong>

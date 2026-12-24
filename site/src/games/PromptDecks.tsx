@@ -24,6 +24,7 @@ import { Countdown } from "./PromptCount";
 import { away, FLICK, home, Layer, useWidth, type Place } from "./PromptLayer";
 import { PromptOwn } from "./PromptOwn";
 import { PromptPeople } from "./PromptPeople";
+import { PromptSay } from "./PromptSay";
 import { freshFirst, markSeen, ownCard, readOwn, writeOwn, type OwnPrompt } from "./promptsRules";
 import { WayTabs, WAY_TOY, wayName } from "./WayTabs";
 import { WhoDecks } from "./WhoDecks";
@@ -755,7 +756,7 @@ function PromptGame({ onBack, saved, start, counted, onWho }: { onBack: () => vo
               <Tick />
             </button>
             <p role="status" className={paid ? "is-said" : undefined}>
-              {ask()}
+              <PromptSay lang={lang}>{ask()}</PromptSay>
             </p>
             {onCard && up.from === "ai" && !paid && (
               <button type="button" className="pd-undo" onClick={() => afterTap(flag)} aria-label={zh ? "这张不合适，换一张" : "Not this one: report it and move on"}>

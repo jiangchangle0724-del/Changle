@@ -60,6 +60,10 @@ export default async (h) => {
   await h.js(EAR);
   await h.wait(1500);
   await h.shot("1-ways");
+  // (a Safari that has only just been installed has something to say about its own menu, in a bubble over the lower half of
+  // the page: a finger beside it sends it away, one on it does nothing. A line of text: nothing is chosen by it)
+  await h.tap(".pi-pitch");
+  await h.wait(700);
   let t = await ticks();
   await h.tap(".pi-ways .ui-tab", 2);
   await h.wait(1600);

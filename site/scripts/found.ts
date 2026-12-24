@@ -240,6 +240,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
       steps: ["先清出一块空地。手机竖着贴在胸口，屏幕朝外。", "往后仰，听声音：音往下掉是再仰一点，往上走是回来一点。", "到了横杆的角度，撑住一秒多就算过，手机传给下一个人。", "横杆每轮更低。没过的出局，最后剩下的人赢。"],
       asks: [
         ["安全吗？", "横杆低到 56° 以后，后面要站个人护着；一个人练，就在床或者沙发前面。腰背不舒服的别硬仰。"],
+        ["老人、小孩、腰硬的能一起玩吗？", "能。开局前点一下他的小人，他的横杆就一直比别人高两格，每一杆少仰一截，能多玩几轮。"],
         ["有真的杆子怎么玩？", "两个人拉一根杆子或者绳子，手机放音乐、记分，裁判点谁过了。"],
       ],
     },
@@ -249,6 +250,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
       steps: ["Clear some floor. Hold the phone upright on your chest, screen out.", "Lean back and listen: falling notes mean lower, rising notes mean come up a bit.", "Hold it at the bar's angle for a second and you're under. Pass the phone on.", "The bar drops every round. Miss it and you're out; the last one standing wins."],
       asks: [
         ["Is it safe?", "From the 56° bar on, have someone stand behind whoever leans. On your own, practise in front of a bed or a sofa. If your back complains, don't push it."],
+        ["Can kids, grandparents and stiff backs join in?", "Yes. Tap their figure before the game and their bar stays two notches higher than everyone else's, so every bar asks less of them."],
         ["We have a real pole. Can we use it?", "Yes. Two people hold a pole or a rope, the phone plays the music and keeps score, and the judge taps who made it."],
       ],
     },
@@ -406,6 +408,81 @@ const WORDS: Partial<Record<GameId, Found>> = {
     },
   },
 
+  shot: {
+    zh: {
+      title: "追着镜头跑：摆好动作追着手机入镜的团队拍照游戏",
+      about: "对手给每人挑一个动作，再拿着手机到处走。全队摆着动作追着镜头跑，手机随时拍三张，没有倒数。{min} 到 {max} 人，一部手机就能玩，免费，照片不上传。",
+      steps: ["分 2 到 4 队，每队 2 到 5 人。先把地上清空。", "轮到一队，对手给他们排好位置，每人挑一个动作。这一队有 10 秒记住。", "对手拿着手机，屏幕朝着他们，走 20 秒。全队摆着动作追着跑，手机随时拍，一共三张。", "看照片算分：入镜 1 分，动作对了再加 1 分，全队都对再加 3 分。拿不准的大家看照片定。"],
+      asks: [
+        ["照片会传到网上吗？", "不会。照片只在拍照的那部手机里，关掉页面就没了。想留就自己按存图。"],
+        ["地方小能玩吗？", "能。开「原地版」，人站着不走，只有镜头左右转。"],
+        ["手机怎么知道动作对不对？", "拍完以后手机在自己这里数人头、看胳膊的方向。拿不准的会标出来，大家看照片点一下就改。"],
+        ["不想开摄像头行吗？", "行。手机只喊咔嚓，大家当场看谁对；也可以用系统相机拍了放进来。"],
+      ],
+    },
+    en: {
+      title: "In the Shot: a photo game that runs away",
+      about: "The others pick your poses, then walk off with the camera. Hold them, run after it, get in the photo. {min} to {max} players, one phone, free.",
+      steps: ["Make two to four squads of two to five, and clear the floor.", "When a squad is up, the others line them up and pick everybody a pose. The squad has 10 seconds to learn it.", "One of the others carries the phone around for 20 seconds, screen towards the squad. It takes three photos whenever it likes.", "Score each photo: one for being in it, one for the right pose, three more if the whole squad got both. If the phone isn't sure, you decide."],
+      asks: [
+        ["Do our photos go anywhere?", "No. They stay on the phone that took them and go when you close the page. There's a button if you want to keep one."],
+        ["What if there isn't much room?", "Turn on On the spot. Nobody walks and only the camera turns."],
+        ["How does it know who got the pose right?", "After the photo is taken, the phone counts people and looks at where their arms point. It says when it isn't sure, and you can change anything with a tap."],
+        ["Can we play without the camera?", "Yes. The phone just clicks and the others judge on the spot, or you add photos from your own camera app."],
+      ],
+    },
+    like: ["freeze", "topoff", "hide"],
+  },
+
+  saynext: {
+    zh: {
+      title: "接得上：成语接龙、叠词、首字母造句，引线烧完就输",
+      about: "分两队，手机放中间，屏幕上一根引线在烧。说出下一个，拍一下手机，轮到对面。成语接龙、叠词、首字母造句三种题。{min} 到 {max} 人，一部手机就能玩，免费。",
+      steps: ["分两队坐两边，手机放中间当话筒，点火。", "引线在谁那边，谁就大声接上，再拍一下手机。第一次 10 秒，越接越快，最短 4 秒。", "想点名就拍对面一个人的名字，这次只能由那个人接。", "觉得不对就喊不算，引线停住，大家来定。引线烧完在谁手里谁输这局，三局两胜。"],
+      asks: [
+        ["成语接龙要同一个字吗？", "默认同音也行，不管声调。想难一点，在设置里关掉同音。说的是不是成语有人不服，投票的时候可以查。"],
+        ["首字母造句怎么玩？", "屏幕上出五个拼音首字母，像 s t y d s，说一句每个字都对上的话：上堂要抖擞。这种题时间多一倍。"],
+        ["手机会听我说的对不对吗？", "不会，手机不录音。对不对由对面听，不服就全场投票。"],
+        ["大家不在一起能玩吗？", "能。每人用自己的手机开一桌，开着语音说，轮到自己就拍自己的屏幕，还能投到电视上。"],
+      ],
+    },
+    en: {
+      title: "Say Next: a fast word game with a burning fuse",
+      about: "Two teams, one phone, one fuse. Say the next word out loud and slap it over: Last Letter, Word Chain or Initials. {min} to {max} players, one phone, free.",
+      steps: ["Split into two teams with the phone in the middle, and light the fuse.", "If it's on your side, say an answer out loud and slap the phone. You start with 10 seconds and it shrinks every time, down to 4.", "Want one person to sweat? Slap their name and only they may answer.", "Don't buy it? Stop the fuse and let everybody decide. If it burns out on your side you lose the round. Best of three."],
+      asks: [
+        ["What do you have to say?", "There are three kinds. In Last Letter each word starts with the letter the last one ended on. In Word Chain you reuse the second half: rainbow, bow tie, tie break. In Initials you get a few letters and make a sentence out of them."],
+        ["Does the phone listen to us?", "No, nothing is recorded. The other team listens, and if they object the whole table votes."],
+        ["Can we play from different places?", "Yes. Start a table, get on a call and slap your own screens. It works on a TV too."],
+      ],
+    },
+    like: ["hangon", "passphrase", "prompts"],
+  },
+
+  topoff: {
+    zh: {
+      title: "顶住了：手机当水杯顶在头上的接力游戏",
+      about: "手机就是一杯水，平放在额头，不许扶，站起来走到终点，剩下的倒进自己队的桶。歪了就洒，桶更满的队赢。{min} 到 {max} 人，一部手机就能玩，免费。",
+      steps: ["铺好垫子，清出大约 3 米的路。躺下，手机屏幕朝上平放在额头，手拿开。", "放稳以后手机数三下，喊「起！」。站起来，仰着头走到终点。", "歪了就洒，越歪越快。滴水声越急越危险。掉了、扶了、洒光了，这趟算 0。", "手碰到桌子，拿下手机点「到了」，一斜，水倒进自己队的桶。换下一个人，桶更满的队赢。"],
+      asks: [
+        ["要几部手机？", "一部就够，两队轮着来。每人有手机就开一桌，两队同时走，大屏上看两只桶。一个人也能玩，破自己的纪录。"],
+        ["安全吗？", "地上要有垫子，路上别放东西，旁边站一个人护着。腰或脖子不舒服、怀孕、喝多了的人别躺着起，选「坐着起」或者当裁判。手机最好戴壳。"],
+        ["走路会不会一直洒？", "走路的小颠簸不算。放稳那一刻的角度就是水平，偏得多了才洒。嫌难就选小杯。"],
+      ],
+    },
+    en: {
+      title: "Top It Off: a balance relay with your phone",
+      about: "Your phone is a glass of water on your forehead. Get up, no hands, and pour what's left in your team's tub. {min} to {max} players, one phone, free.",
+      steps: ["Put down a mat and clear about ten feet of floor. Lie down with the phone flat on your forehead, screen up, hands off.", "Once it's steady the phone counts three and says Up! Get to your feet and walk, face to the ceiling.", "Lean and it spills, faster the further you lean. Listen to the drips. Drop it, hold it or empty it and the trip is worth nothing.", "Touch the table, take the phone down, tap Made it and tip it over the tub. Next runner. The fuller tub wins."],
+      asks: [
+        ["How many phones?", "One is enough for a relay. With a phone each, start a table: both teams go at once and a TV can show the two tubs. You can also play alone against your own record."],
+        ["Is it safe?", "Use a mat, keep the way clear and have someone walk alongside. With a bad back or neck, if you're pregnant or after a few drinks, start from a chair instead or be the referee. Keep a case on the phone."],
+        ["Does every step spill it?", "No. Footsteps don't count, and however the phone lay when it settled is level. Lean well away from that and it runs. The small glass is the easiest."],
+      ],
+    },
+    like: ["spill", "limbo", "shot"],
+  },
+
   crack: {
     zh: {
       title: "憋住别笑：忍笑挑战，手机当裁判，谁先笑谁输",
@@ -451,7 +528,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
         ["Does walking spill it?", "Not if you're careful. Each phone first measures its own noise for three seconds, and a level, steady walk is within the limit. A bump isn't."],
       ],
     },
-    like: ["freeze", "crack", "limbo"],
+    like: ["freeze", "topoff", "limbo"],
   },
 
   passphrase: {
@@ -624,7 +701,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
         ["Does the TV give people away?", "No. It shows the whole crowd, and never marks who's human."],
       ],
     },
-    like: ["undercover", "hangon", "trip"],
+    like: ["undercover", "saynext", "trip"],
   },
 
   dance: {

@@ -17,6 +17,9 @@ const Undercover = lazy(() => import("./games/Undercover").then((m) => ({ defaul
 const StraightFace = lazy(() => import("./party/straightface/StraightFace").then((m) => ({ default: m.StraightFace })));
 const SoloStraightFace = lazy(() => import("./party/straightface/SoloStraightFace").then((m) => ({ default: m.SoloStraightFace })));
 const Spill = lazy(() => import("./party/spill/Spill").then((m) => ({ default: m.Spill })));
+const InTheShot = lazy(() => import("./party/shot/InTheShot").then((m) => ({ default: m.InTheShot })));
+const SayNext = lazy(() => import("./party/saynext/SayNext").then((m) => ({ default: m.SayNext })));
+const TopOff = lazy(() => import("./party/topoff/TopOff").then((m) => ({ default: m.TopOff })));
 const Crack = lazy(() => import("./party/crack/Crack").then((m) => ({ default: m.Crack })));
 const Passphrase = lazy(() => import("./party/passphrase/Passphrase").then((m) => ({ default: m.Passphrase })));
 const DrawGuess = lazy(() => import("./games/DrawGuess").then((m) => ({ default: m.DrawGuess })));
@@ -105,6 +108,12 @@ export function Screen({ route }: { route: Route }) {
         return <Undercover onBack={back} />;
       case "spill":
         return <Spill onBack={back} />;
+      case "shot":
+        return <InTheShot onBack={back} />;
+      case "saynext":
+        return <SayNext onBack={back} />;
+      case "topoff":
+        return <TopOff onBack={back} />;
       case "crack":
         return <Crack onBack={back} />;
       case "passphrase":

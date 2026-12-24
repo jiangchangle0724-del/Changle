@@ -406,6 +406,87 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       }),
     ),
   ],
+  // (its own line of poses and prints: scripts/art/shot_how.py)
+  shot: [
+    pages(
+      "shot-pose",
+      f("对手给每人挑一个动作", "The other side picks everybody a pose.", {
+        left: { mascot: "point", tint: 0 },
+        center: { prop: "phone" },
+        right: { mascot: "cheer", tint: 2, flip: true },
+      }),
+    ),
+    pages(
+      "shot-run",
+      f("镜头到处走，全队摆着动作追", "They walk off with the camera. Run after it.", {
+        left: { mascot: "cheer", tint: 0 },
+        center: { prop: "phone", motion: "pop" },
+        right: { mascot: "point", tint: 2, flip: true },
+      }),
+    ),
+    pages(
+      "shot-in",
+      f("入镜得分，动作对了分更多", "Points for being in it. More for the pose.", {
+        left: { mascot: "cheer", tint: 1 },
+        center: { prop: "phone" },
+        right: { mascot: "hide", tint: 0 },
+      }),
+    ),
+  ],
+  // (its own fuse: scripts/art/saynext_how.py)
+  saynext: [
+    pages(
+      "saynext-say",
+      f("接着上一个说，要大声", "Say what comes next. Out loud.", {
+        left: { mascot: "point", tint: 0 },
+        center: { prop: "speech" },
+        right: { mascot: "cheer", tint: 2, flip: true },
+      }),
+    ),
+    pages(
+      "saynext-slap",
+      f("说完拍一下，引线到对面", "Slap it over. Now it's their fuse.", {
+        left: { mascot: "cheer", tint: 0 },
+        center: { prop: "hand", motion: "pop" },
+        right: { mascot: "hide", tint: 2, flip: true },
+      }),
+    ),
+    pages(
+      "saynext-boom",
+      f("引线烧完在谁手里，谁输", "If it burns out on you, you lose.", {
+        left: { mascot: "cheer", tint: 1 },
+        center: { prop: "phone" },
+        right: { mascot: "hide", tint: 0 },
+      }),
+    ),
+  ],
+  // (its own glass and tubs: scripts/art/topoff_how.py)
+  topoff: [
+    pages(
+      "topoff-lie",
+      f("躺下，手机平放额头，手拿开", "Lie down. Phone on your forehead, hands off.", {
+        left: { mascot: "point", tint: 0 },
+        center: { prop: "phone" },
+        right: { mascot: "cheer", tint: 2, flip: true },
+      }),
+    ),
+    pages(
+      "topoff-walk",
+      f("听到「起！」就站起来走，歪了会洒", "At Up! you walk. Lean and it spills.", {
+        left: { mascot: "hide", tint: 0 },
+        center: { prop: "phone", motion: "pop" },
+        right: { mascot: "cheer", tint: 2, flip: true },
+      }),
+    ),
+    pages(
+      "topoff-pour",
+      f("剩下的倒进桶里，桶更满的队赢", "Pour what's left. The fuller tub wins.", {
+        left: { mascot: "hide", tint: 1 },
+        center: { mascot: "cheer", tint: 0 },
+        right: { prop: "hand" },
+      }),
+    ),
+  ],
   // (its own faces: scripts/art/crack_how.py)
   crack: [
     pages(
