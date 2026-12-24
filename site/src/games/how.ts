@@ -91,22 +91,22 @@ export const HOW: Record<GameId, { how: T; custom?: T; family?: T }> = {
   },
   straightface: {
     how: t(
-      "每轮一个裁判、一个冷门词。每人一本词典，只有老实人那本印了释义，拿到空白的就现编。大家轮流一本正经地解释，裁判追问，把问号贴给最可疑的人，最后指认老实人。被指认的人得分，不管是不是老实人；指对了裁判也得分。裁判看走眼喝一口，骗到裁判的人指定一个人喝。",
-      "Each round: a judge and an obscure word. Everyone gets a dictionary, but only the honest one's has the meaning in it; whoever opens a blank page makes one up. Explain it in turn with a straight face; the judge asks, puts the question mark on a suspect, then names the honest one. Whoever is named scores, honest or not; a right judge scores too. A fooled judge drinks, and the bluffer who fooled them picks someone to drink.",
+      "每轮一个裁判、一个冷门词。每人一本词典，只有老实人那本印了释义，拿到空白的就现编。大家轮流一本正经地解释，裁判追问，把问号贴给最可疑的人，最后指认老实人。被指认的人得分，不管是不是老实人；指对了裁判也得分。裁判看走眼喝一口，骗到裁判的人指定一个人喝。一个人也能玩：三个人都说知道，你来当裁判，每天五个词。",
+      "Each round: a judge and an obscure word. Everyone gets a dictionary, but only the honest one's has the meaning in it; whoever opens a blank page makes one up. Explain it in turn with a straight face; the judge asks, puts the question mark on a suspect, then names the honest one. Whoever is named scores, honest or not; a right judge scores too. A fooled judge drinks, and the bluffer who fooled them picks someone to drink. On your own you are the judge: three people swear they know, five words a day.",
     ),
     custom: t(
-      "每轮一个裁判、一个冷门词。每人一本词典，只有老实人那本印了释义，拿到空白的就现编。大家轮流一本正经地解释，裁判追问，把问号贴给最可疑的人，最后指认老实人。被指认的人得分，不管是不是老实人；指对了裁判也得分。裁判看走眼受罚，骗到裁判的人指定一个人受罚。",
-      "Each round: a judge and an obscure word. Everyone gets a dictionary, but only the honest one's has the meaning in it; whoever opens a blank page makes one up. Explain it in turn with a straight face; the judge asks, puts the question mark on a suspect, then names the honest one. Whoever is named scores, honest or not; a right judge scores too. A fooled judge takes the penalty, and the bluffer who fooled them picks someone to take it.",
+      "每轮一个裁判、一个冷门词。每人一本词典，只有老实人那本印了释义，拿到空白的就现编。大家轮流一本正经地解释，裁判追问，把问号贴给最可疑的人，最后指认老实人。被指认的人得分，不管是不是老实人；指对了裁判也得分。裁判看走眼受罚，骗到裁判的人指定一个人受罚。一个人也能玩：三个人都说知道，你来当裁判，每天五个词。",
+      "Each round: a judge and an obscure word. Everyone gets a dictionary, but only the honest one's has the meaning in it; whoever opens a blank page makes one up. Explain it in turn with a straight face; the judge asks, puts the question mark on a suspect, then names the honest one. Whoever is named scores, honest or not; a right judge scores too. A fooled judge takes the penalty, and the bluffer who fooled them picks someone to take it. On your own you are the judge: three people swear they know, five words a day.",
     ),
   },
   tune: {
     how: t(
-      "挑一张唱片放上去，谁听出来就拍自己的团子，10 秒内从四个歌名里点出对的。唱针越靠外越值钱，答错喝一口。一个人也能玩，每天还有一张今日唱片。",
-      "Put a record on. Know the song? Slap your own dumpling and pick the right one of four titles in 10 seconds. The sooner, the more it's worth; wrong is a sip. Works alone too, with a new Today's Record every day.",
+      "挑一张唱片放上去，谁听出来就拍自己的团子，10 秒内从四个歌名里点出对的。唱针越靠外越值钱，答错喝一口。三个人起，还能放「一人一首」：每人偷偷放一首自己的歌，先猜歌名，再猜是谁放的。一个人也能玩，每天有一张今日唱片。",
+      "Put a record on. Know the song? Slap your own dumpling and pick the right one of four titles in 10 seconds. The sooner, the more it's worth; wrong is a sip. Three or more? Our Mixtape: everyone sneaks in a song of their own; name it, then guess whose it is. Works alone too, with a new Today's Record every day.",
     ),
     custom: t(
-      "挑一张唱片放上去，谁听出来就拍自己的团子，10 秒内从四个歌名里点出对的。唱针越靠外越值钱，答错受罚。一个人也能玩，每天还有一张今日唱片。",
-      "Put a record on. Know the song? Slap your own dumpling and pick the right one of four titles in 10 seconds. The sooner, the more it's worth; wrong takes the penalty. Works alone too, with a new Today's Record every day.",
+      "挑一张唱片放上去，谁听出来就拍自己的团子，10 秒内从四个歌名里点出对的。唱针越靠外越值钱，答错受罚。三个人起，还能放「一人一首」：每人偷偷放一首自己的歌，先猜歌名，再猜是谁放的。一个人也能玩，每天有一张今日唱片。",
+      "Put a record on. Know the song? Slap your own dumpling and pick the right one of four titles in 10 seconds. The sooner, the more it's worth; wrong takes the penalty. Three or more? Our Mixtape: everyone sneaks in a song of their own; name it, then guess whose it is. Works alone too, with a new Today's Record every day.",
     ),
   },
   punchline: {

@@ -24,6 +24,7 @@ export function GameTally({
   acts = false,
   gel,
   recap,
+  sofar,
   onKeep,
   onAgain,
   onNext,
@@ -39,6 +40,8 @@ export function GameTally({
   gel?: string;
   /** the game's own lines, under everyone's penalties */
   recap?: ReactNode;
+  /** the first line, in place of who paid the most (GameShell's `sofar`) */
+  sofar?: string;
   onKeep: () => void;
   /** absent where the game can't be started over (a component preview) */
   onAgain?: () => void;
@@ -120,7 +123,7 @@ export function GameTally({
       }
     >
       <div className="game-tally-top">
-        <p className="game-tally-headline">{headline}</p>
+        <p className="game-tally-headline">{sofar ?? headline}</p>
         {game && top > 0 && (
           <Button tone="quiet" size="sm" icon={Share2} busy={sharing} onClick={share}>
             {zh ? (

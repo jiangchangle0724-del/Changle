@@ -51,6 +51,7 @@ import { MORE_SCRIPTS as DRAMA_MORE_SCRIPTS } from "../src/data/dramaScripts2";
 import { SPICY_SCRIPTS as DRAMA_SPICY_SCRIPTS } from "../src/data/dramaScripts3";
 import { SCRIPTED as DRAMA_SCRIPTED } from "../src/data/dramaScriptIds";
 import { READ_DRESS as DRAMA_READ_DRESS, READ_KINDS as DRAMA_READ_KINDS, READ_PASS as DRAMA_READ_PASS, READ_TIPS as DRAMA_READ_TIPS, READINGS as DRAMA_READINGS, RSET_NAME as DRAMA_RSET_NAME } from "../src/data/dramaReadings";
+import { readSets as dramaReadSets } from "../src/data/dramaReadSets";
 import { CLASSIC_MOOD as DRAMA_CLASSIC_MOOD, MOODS as DRAMA_MOODS, READ_MOOD as DRAMA_READ_MOOD, SCENE_MOOD as DRAMA_SCENE_MOOD } from "../src/data/dramaMusic";
 import { actPiece as dramaActPiece, compose as dramaCompose, seedOf as dramaSeedOf, THEME as DRAMA_THEME } from "../src/party/drama/compose";
 import type { DramaReadKind, DramaReadSet } from "../src/shared/protocol";
@@ -7128,6 +7129,28 @@ test("drama: 跟读: a reading goes line by line and a duel one after the other,
   ok(v().cue?.kind === "read" && v().cue?.n === lines.length && dramaLiveCue(v())?.say?.zh === lines[0].zh && dramaLiveCue(v())?.who === s.cast[0], "the reader starts on the first line");
   for (let i = 0; i < lines.length; i++) t.g(s.cast[0], "cue", { at: i });
   ok(v().phase === "vote", "the last line read: the stars");
+
+  // its own set and clothes, and the music turns on the line the piece turns on, however the reader gets there
+  for (const [id, jump] of [["zh-cry-ex-message", false], ["en-cry-employee-month", true], ["both-voice-captain", true]] as const) {
+    ({ t, s, v } = open("read"));
+    s.read = DRAMA_READINGS.findIndex((r) => r.id === id);
+    const stage = dramaReadSets().get(id)!;
+    const n = DRAMA_READINGS[s.read].lines.length;
+    ok(v().read?.art === stage.set && v().cast[0].dress === stage.dress, `${id}: ${stage.set}, in a ${stage.dress}'s clothes`);
+    if (stage.turn) {
+      t.g(s.cast[0], "cue", { at: 0, to: stage.turn - 2 });
+      ok(!v().cue?.turned, `${id}: the line before it, still the first music`);
+      t.advance(1000);
+      t.g(s.cast[0], "cue", jump ? { at: 0, to: Math.min(n - 1, stage.turn) } : { at: stage.turn - 2 });
+      const at = v().cue?.turned;
+      t.advance(1000);
+      t.g(s.cast[0], "cue", { at: 0, to: 0 });
+      ok(!!at && v().cue?.turned === at, `${id}: it turns there, once`);
+    } else {
+      t.g(s.cast[0], "cue", { at: 0, to: n - 1 });
+      ok(!v().cue?.turned, `${id}: the same music all the way`);
+    }
+  }
 
   ({ t, s, v } = open("pk"));
   ok(v().cue?.kind === "turn" && v().cue?.n === 2 && dramaLiveCue(v())?.who === s.cast[0] && !!dramaLiveCue(v())?.trait, "the first of the duel, with how to play the style");

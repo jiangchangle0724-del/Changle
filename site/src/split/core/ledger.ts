@@ -169,8 +169,8 @@ export function sinceSquare(l: Ledger): Transfer[] {
   return all.slice(from).filter((e): e is Transfer => e.kind === "transfer");
 }
 
-/** One line of the plan to settle up; `paid` is the id of the transfer that did it, once it is done. */
-export type Step = { from: string; to: string; amount: number; paid?: string };
+/** One line of the plan to settle up; `paid` is the id of the transfer that did it, once it is done, and `late` the interest paid with it (late.ts). */
+export type Step = { from: string; to: string; amount: number; paid?: string; late?: number };
 
 export type Settlement = {
   /** the transfers that square everything up, in a steady order */
@@ -210,8 +210,10 @@ export function settlement(l: Ledger): Settlement {
   let fits = true;
   for (const t of made) {
     const step = steps.find((s) => !s.paid && s.from === t.from && s.to === t.to && s.amount === t.amount);
-    if (step) step.paid = t.id;
-    else fits = false;
+    if (step) {
+      step.paid = t.id;
+      if (t.late) step.late = t.late;
+    } else fits = false;
   }
   if (fits) return { steps, others: [], clear: steps.every((s) => s.paid) };
   const now = plan(netsOf(l, true));

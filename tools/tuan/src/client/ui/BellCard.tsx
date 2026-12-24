@@ -11,7 +11,7 @@ import { onIPhone } from "./install";
 import { usePush } from "./push";
 
 export function BellCard({ say, books }: { say: (text: string) => void; /** a place that takes bookings, not orders */ books: boolean }) {
-  const { can, on, busy, press, guide } = usePush({ kind: "merchant" }, say);
+  const { can, on, busy, coming, press, guide } = usePush({ kind: "merchant" }, say);
   const [no, setNo] = useState(bellDeclined);
   const [asked] = useState(() => pushedHere().merchant);
   // (turned off for good in the phone's settings: nothing a tap here could do)
@@ -27,7 +27,7 @@ export function BellCard({ say, books }: { say: (text: string) => void; /** a pl
         </h2>
         <p class="hint">{t(can === "install" ? "bellTaught" : desk ? "bellDesk" : "bellLine")}</p>
       </div>
-      <button type="button" class="btn btn-primary btn-sm" disabled={busy} onClick={() => void press()}>
+      <button type="button" class="btn btn-primary btn-sm" aria-busy={coming ? "true" : undefined} disabled={busy} onClick={() => void press()}>
         {t(can === "yes" ? "bellOn" : "bellHow")}
       </button>
       <button

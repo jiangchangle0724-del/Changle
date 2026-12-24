@@ -55,3 +55,8 @@ export function activityOf(title: string): Activity {
   for (const [activity, words] of WORDS) if (words.test(title)) return activity === "call" && FILMED.test(title) ? "own" : activity;
   return "own";
 }
+/** The dish on a gathering's table: its title's; a call between places whose title says nothing (跟爸妈聊天) has the phone, not a covered plate. */
+export function dishOf({ title, places }: { title: string; places?: readonly string[] }): Activity {
+  const activity = activityOf(title);
+  return activity === "own" && places?.length ? "call" : activity;
+}

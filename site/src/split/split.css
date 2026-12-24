@@ -2482,6 +2482,82 @@ html[data-split-turn="down"]::view-transition-new(root) {
   height: var(--tap);
   object-fit: contain;
 }
+/* 过几天没转加利息 (Late.tsx): one line under the list, as quiet as it is optional; late, its hourglass is the colour of what is owed */
+.split-late {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--tap);
+  margin: var(--space-3) 0 0;
+  padding: var(--space-3);
+  border: 0;
+  border-radius: var(--r-panel);
+  background: var(--color-sheet);
+  color: var(--color-text);
+  text-align: start;
+}
+.split-late:active:not(p) {
+  background: var(--color-raised);
+}
+.split-late > svg {
+  flex: none;
+  width: var(--space-6);
+  height: var(--space-6);
+  color: var(--color-text-2);
+}
+.split-late.is-late > svg:first-child {
+  color: var(--gel-coral);
+}
+.split-late-off {
+  flex: none;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+/* its two settings, each a line with its − and + at the end */
+.split-late-set {
+  display: grid;
+  padding: 0 var(--space-2) 0 var(--space-3);
+  border-radius: var(--r-field);
+  background: var(--color-raised);
+}
+.split-late-set > div {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--tap);
+  padding: var(--space-2) 0;
+}
+.split-late-set > div + div {
+  border-block-start: 1px solid var(--color-line);
+}
+.split-late-set .split-stepper {
+  background: var(--color-bg);
+}
+/* (as wide as "60 days" and "0.09%", so nothing beside it moves as it changes) */
+.split-late-set output {
+  min-width: calc(var(--space-12) + var(--space-4));
+}
+.split-late-best {
+  justify-self: start;
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--r-pill);
+  background: var(--color-raised);
+  color: var(--type-tool);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.split-late-set + .ui-button {
+  justify-self: start;
+}
+/* what it does to a transfer of this very ledger: the line to read */
+.split-late-example {
+  margin: 0;
+  color: var(--color-text);
+  line-height: var(--leading);
+  text-wrap: pretty;
+}
 .split-subhead {
   margin: var(--space-6) 0 var(--space-1);
   color: var(--color-text-2);

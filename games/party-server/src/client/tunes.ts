@@ -285,6 +285,17 @@ const byId = new Map(TUNES.map((t) => [t.id, t]));
 /** A library dance's tune, or null (the plain groove). */
 export const tuneFor = (routineId: string | null | undefined): Tune | null => (routineId ? (byId.get(routineId) ?? null) : null);
 
+/** A song's lesson: the band of one of these plays under it, without the melody (the song's own comes with the dance). */
+const BAND: Record<string, string> = {
+  "square-medium": "song-gong-xi-fa-cai song-hao-yun-lai song-bai-xin-nian song-huan-le-zhong-guo-nian",
+  "square-hard": "song-zui-xuan-min-zu-feng song-yi-xiao-jiang-hu song-hai-cao-wu song-gokuraku-jodo",
+  "pop-hard": "song-gangnam-style song-gentleman song-watch-me song-gee",
+};
+export function bandFor(songId: string): Tune {
+  const id = Object.keys(BAND).find((k) => BAND[k]!.split(" ").includes(songId)) ?? "pop-medium";
+  return byId.get(id)!;
+}
+
 // ---------- reading the notes
 
 const SCALE = [0, 2, 4, 5, 7, 9, 11];
@@ -395,15 +406,17 @@ function drum(s: Synth, d: Drum, t: number, v: number, k: number): void {
 }
 
 export type Level = "gentle" | "teach" | "full";
-const levelOf = (b: Pick<RunBeat, "stage">): Level => (b.stage === "dance" ? "full" : b.stage === "watch" || b.stage === "follow" ? "teach" : "gentle");
+/** (a lesson's moves at the dance's own speed: everything in) */
+const levelOf = (b: Pick<RunBeat, "stage" | "part">): Level => (b.stage === "dance" || b.part === "full" || b.part === "link" ? "full" : b.stage === "watch" || b.stage === "follow" ? "teach" : "gentle");
 
 /**
  * One beat of a tune: its drums, its bass, its chords and the melody notes that start on it, at the
  * beat's level; a bell where a new move or stage starts (and in the teaching, where it's your turn).
  * The dance's 8-counts start at the tune's first phrase; the warm-up, teaching and cool-down go by
  * the 8-counts played so far (`phrase`). `lobby`: as the lobby's music, at this level, with no bells.
+ * `band`: without the melody.
  */
-export function playTuneBeat(s: Synth, tune: Tune, b: Pick<RunBeat, "t" | "ms" | "count" | "stage" | "move" | "danceBeat">, prev: Pick<RunBeat, "stage" | "move"> | null, phrase: number, lobby?: Level): void {
+export function playTuneBeat(s: Synth, tune: Tune, b: Pick<RunBeat, "t" | "ms" | "count" | "stage" | "move" | "danceBeat" | "part">, prev: Pick<RunBeat, "stage" | "move"> | null, phrase: number, lobby?: Level, band = false): void {
   const level = lobby ?? levelOf(b);
   const beat = b.count - 1;
   const step = b.ms / 4;
@@ -474,7 +487,7 @@ export function playTuneBeat(s: Synth, tune: Tune, b: Pick<RunBeat, "t" | "ms" |
   // round of the tune in the dance, a harmony a third under it
   const melodyLevel = tune.leadLevel * (level === "full" ? 1 : level === "teach" ? 0.55 : 0.45);
   const harmony = level === "full" && Math.floor(ph / tune.phrases.length) % 2 === 1;
-  for (const n of readMelody(p.melody)) {
+  for (const n of band ? [] : readMelody(p.melody)) {
     if (n.step < beat * 4 || n.step >= beat * 4 + 4) continue;
     const at = b.t + (n.step - beat * 4) * step;
     const seconds = (n.len * step * 0.92) / 1000;
@@ -489,6 +502,6 @@ export function playTuneBeat(s: Synth, tune: Tune, b: Pick<RunBeat, "t" | "ms" |
   if (lobby) return;
   // the bells: a new move or stage, and in the teaching your turn (in the tune's key)
   const fresh = !prev || prev.stage !== b.stage || prev.move?.id !== b.move?.id;
-  if (level === "teach" && b.count === 1) s.chime(b.t, midiHz(tune.key + (b.stage === "follow" ? 24 : 19)), 0.2);
+  if (b.part ? b.count === 1 : level === "teach" && b.count === 1) s.chime(b.t, midiHz(tune.key + (b.stage === "follow" ? 24 : 19)), 0.2);
   else if (fresh && b.count === 1) s.chime(b.t, midiHz(tune.key + 19), 0.16);
 }

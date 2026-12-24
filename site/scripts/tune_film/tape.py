@@ -19,7 +19,7 @@ STEP="""
         a.pause();
         const at = Number(a.currentTime) || 0;
         // one that began since the last frame starts at nought; one that was running goes on from where it was
-        s = { t: at < 400 && window.__fresh ? 0 : at, end: Number(eff.endTime ?? Infinity) };
+        s = { t: window.__fresh ? 0 : at, end: Number(eff.endTime ?? Infinity) };
         seen.set(a, s);
       } else if (s.done) continue;
       else s.t += dt * (a.playbackRate || 1);

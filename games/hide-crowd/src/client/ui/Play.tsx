@@ -438,7 +438,7 @@ export function Play(props: {
             <p class="hud-line" role="status">
               <Icon name="signal" size={14} />
               {/* (to the nearest ten: it's read, not watched) */}
-              <span>{t("lineSlow", { ms: Math.round(props.net.ms / 10) * 10 })}</span>
+              <span>{props.net.uneven ? t("lineUneven") : t("lineSlow", { ms: Math.round(props.net.ms / 10) * 10 })}</span>
             </p>
           )}
           {view.level && !view.knockout && <LevelGoals key={view.round} level={view.level} playing={game.phase === "playing"} ready={game.readyMs <= 0} />}
@@ -460,7 +460,8 @@ export function Play(props: {
       <FooledBanner shown={fooled} />
       {trickster && game.phase === "playing" && !card && <TricksterIntro key={you?.fallen ? "out" : "in"} round={view.round} out={you?.fallen} />}
       {classic && me && !trickster && game.phase === "playing" && game.readyMs <= 0 && !ordered && !tip && (atSpot || quested) && <Quest me={me} arena={game.arena} />}
-      {props.fullGuide && game.phase === "playing" && <BarsHint onMore={props.fullGuide} />}
+      {/* (once it's off: until then its place has the count) */}
+      {props.fullGuide && game.phase === "playing" && game.readyMs <= 0 && <BarsHint onMore={props.fullGuide} />}
       {/* (a word about your own punch or fall comes first) */}
       <Coach tip={notice ? null : tip} seat={seat} />
       {notice && (

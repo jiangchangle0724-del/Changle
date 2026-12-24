@@ -1,6 +1,6 @@
 import { Check, Zap } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { themeBy, themeOf, type OurTheme } from "../../data/ourThemes";
+import { themeBy, themeOf, unbroken, type OurTheme } from "../../data/ourThemes";
 import { labelArt, REC, recOf, shelf, sleeveArt, subOf, type Rec, type RecordId } from "../../data/records";
 import { TUNES } from "../../data/tunes";
 import { holdBackground } from "../../lib/music";
@@ -234,7 +234,7 @@ function Ready({ v, rec, host, zh }: { v: TuneView; rec: Rec; host: string; zh: 
     <div className="tvt-ready">
       <p className="tvt-line">{zh ? `${host} 在挑唱片` : `${host} is picking a record`}</p>
       <Crate recs={recs} at={rec.id} onAt={() => {}} onOpen={() => {}} titles={titles} disabled />
-      <p className="tvt-sub">{v.ours ? (zh ? `每人放一首：${themeBy(v.ours.theme).zh}` : themeOf(themeBy(v.ours.theme), null, false)) : rec.kind === "mix" ? poolWords(v.pool, zh) : subOf(rec, zh)}</p>
+      <p className="tvt-sub">{v.ours ? (zh ? `每人放一首：${themeBy(v.ours.theme).zh}` : unbroken(themeOf(themeBy(v.ours.theme), null, false))) : rec.kind === "mix" ? poolWords(v.pool, zh) : subOf(rec, zh)}</p>
       <p className="tvt-how">{how}</p>
     </div>
   );

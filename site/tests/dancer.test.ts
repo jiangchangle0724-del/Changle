@@ -383,6 +383,8 @@ async function oneOutfit(me: Self, outfit: string, checkedDances: Set<string>) {
       let skirtIn = 0;
       let moved = 0;
       let short = 0;
+      let sleeves = 0;
+      let lostSleeve = false;
       let out = 0;
       let seen = 0;
       const tips = chains.map((c) => ({ bone: bones.get(c[c.length - 1].name)!, tail: new THREE.Vector3(...c[c.length - 1].tail), near: Math.min(0, c[c.length - 1].near) }));
@@ -414,6 +416,14 @@ async function oneOutfit(me: Self, outfit: string, checkedDances: Set<string>) {
           if (!Number.isFinite(x + y + z)) bad++;
           if (own.depth(x, y, z, 0) > 0.008) skirtIn++;
         }
+        (her.cloths ?? []).forEach((c, i) => {
+          const arm = bones.get(`${i ? "Right" : "Left"}Arm`)!.getWorldPosition(new THREE.Vector3()).sub(root.position);
+          for (let q = 0; q < c.length; q += 3) {
+            const far = Math.hypot(c[q] - arm.x, c[q + 1] - arm.y, c[q + 2] - arm.z);
+            if (!Number.isFinite(far)) lostSleeve = true;
+            sleeves = Math.max(sleeves, far);
+          }
+        });
         if (k < fps * 0.5) continue;
         seen++;
         if (!inSkirt()) out++;
@@ -423,7 +433,12 @@ async function oneOutfit(me: Self, outfit: string, checkedDances: Set<string>) {
       ok(moved > tips.length * 10, `${at} ${d.id}: and do move (${moved} moves)`);
       ok(hairIn <= tips.length * fps * secs * 0.01, `${at} ${d.id}: her hair stays out of her (${hairIn} ends in her, ${(hairMost * 1000).toFixed(0)} mm at most)`);
       ok(skirtIn <= skirt.length * 0.03, `${at} ${d.id}: her skirt lies on her, not in her (${skirtIn})`);
-      if (!wear.file.skirt!.cuts) ok(out <= seen * 0.08, `${at} ${d.id}: both her legs stay inside it (${out} of ${seen} looks not)`);
+      // (a sleeve goes where her arm takes it, and never off to nowhere)
+      ok(sleeves <= 0.95 && !lostSleeve, `${at} ${d.id}: ${her.cloths?.length ? `her sleeves hang on her arms (${sleeves.toFixed(2)} m from them at most)` : "no sleeves"}`);
+      // (in what she dances it in: nobody does a street dance in a ballgown)
+      const worn = LOOKS.filter((l) => OUTFITS[l].some((o) => cutOf(o) === outfit));
+      const hers = !("looks" in d) || (d.looks as readonly Look[]).some((l) => worn.includes(l));
+      if (!wear.file.skirt!.cuts && hers) ok(out <= seen * 0.08, `${at} ${d.id}: both her legs stay inside it (${out} of ${seen} looks not)`);
       ok(short <= seen * 0.12, `${at} ${d.id}: and hangs down (ridden up in ${short} of ${seen} looks)`);
     }
     a.stop();
@@ -468,7 +483,7 @@ async function main() {
   for (const cut of cuts) await oneOutfit(me, cut, checkedDances);
   for (const o of outfits.filter((x) => x.includes("/"))) {
     const wear = await readFig(unzip(onDisk(figFile(o))));
-    const has = new Set([...Object.values(wear.parts).map((p) => p.file.mat), ...(wear.file.layers ?? []).map((l) => l.mat)]);
+    const has = new Set([...Object.values(wear.parts).map((p) => p.file.mat), ...(wear.file.layers ?? []).map((l) => l.mat), ...(wear.file.more ?? []).flatMap((m) => m.layers.map((l) => l.mat))]);
     const lost = Object.keys(COLOURS[o] ?? { none: "" }).filter((m) => !has.has(m));
     ok(!lost.length, `${o}: each stuff it changes is one its cut has${lost.length ? ` (not ${lost.join(", ")})` : ""}`);
   }
@@ -502,6 +517,10 @@ async function main() {
       ok(wrong === 0, `${look} at ${bpm}: only its look's dances`);
       ok(seen.size > 1 && repeats === 0, `${look} at ${bpm}: never the same dance all song, nor twice running (${seen.size} of them)`);
     }
+  // (Dec 24: she dances rather than stands wherever two of her dances fit; the gown to the floor isn't worn in a low wide stance)
+  const kinds = (look: Look, bpm: number, outfit?: string) => new Set(Array.from({ length: 24 }, (_, k) => danceAt(k * DANCE_BEATS, look, bpm, outfit)));
+  for (const bpm of [108, 125]) ok(![...kinds("sweet", bpm)].some((i) => i.startsWith("idle")) && kinds("sweet", bpm, "cloud").size >= 3, `the DJ warming up at ${bpm}: she dances, not stands (${[...kinds("sweet", bpm, "cloud")].join(", ")})`);
+  ok(kinds("sweet", 108).has("salsa_side") && !kinds("sweet", 108, "cloud/jade").has("salsa_side") && !kinds("party", 108, "cloud/rose").has("salsa_side"), "the gown to the floor: not in the salsa's wide steps");
   const near = (bpm: number) => Math.abs(Math.log(bpm / (DANCES.find((d) => d.id === danceAt(0, "club", bpm)) as { bpm: number }).bpm));
   ok(near(118) < Math.log(1.25), "a song at 118: a dance near its tempo");
   // (Nov 25: never hurried: in every look and at every tempo with dances enough, each dance chosen goes at

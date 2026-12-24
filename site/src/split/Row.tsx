@@ -22,7 +22,9 @@ export function RowValue({ e, ledger, me, lang }: { e: Entry; ledger: Ledger; me
     <span className="split-row-value">
       <span className="split-row-amount">
         {refund && <span className="ui-visually-hidden">{say(lang, "refund")} </span>}
-        {signedMoney(refund ? -e.amount : e.amount, ledger.currency, lang)}
+        {/* (a payment: with the interest paid on it, and how much that was) */}
+        {signedMoney(refund ? -e.amount : e.amount + (e.kind === "transfer" ? (e.late ?? 0) : 0), ledger.currency, lang)}
+        {e.kind === "transfer" && !!e.late && <small>{say(lang, "lateIn", { amount: money(e.late, ledger.currency, lang) })}</small>}
         {paid && <small>{signedMoney(refund ? -paid.amount : paid.amount, paid.currency, lang)}</small>}
       </span>
       {part && (

@@ -102,7 +102,7 @@ describe("the real steps", () => {
     for (const [id, s] of Object.entries(REAL_STEPS)) {
       assert.ok(moveById(id) && moveAnim(id), `${id}: a move there is`);
       assert.ok([1, 2, 4, 8].includes(s.cue!.length), `${id}: ${s.cue!.length} calls`);
-      for (const c of s.cue!) assert.ok(CUES[c], `${id}: ${c}`);
+      for (const c of s.cue!) assert.ok(c && CUES[c], `${id}: ${c}`);
       // (its feet, unless it's for the arms alone)
       assert.equal(s.feet!.length > 0, moveById(id)!.body !== "arms", `${id}: its feet`);
       assert.ok(s.hands!.length > 0 || id === "gm-turn", `${id}: its hands`);

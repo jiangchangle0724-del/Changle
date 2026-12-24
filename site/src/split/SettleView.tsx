@@ -22,12 +22,14 @@ import { EmptyState } from "../ui/EmptyState";
 import { Sheet } from "../ui/Sheet";
 import { useToast } from "../ui/Toast";
 import { CATEGORY_GEL } from "./categories";
-import { alongside, expensesOf, sinceSquare, type Ledger, type Settlement } from "./core";
+import { alongside, daysLate, expensesOf, graceDay, lateOn, sinceSquare, type Ledger, type Settlement } from "./core";
 import { mineFirst, pictured, SettleGraph, stepKey, useGraph, usePlanLayout, type Line } from "./Flow";
 import { money, percent } from "./format";
 import { GRAPH } from "./graph";
 import { byKind } from "./kinds";
 import { whenText } from "./history";
+import { dayCounted, dueNow, lateDays } from "./interest";
+import { LateRow, useDay } from "./Late";
 import { CATEGORY_WORD, movedOf, paysLine, summaryLines } from "./lines";
 import { tonesOf } from "./people";
 import { paidId } from "./ops";
@@ -78,6 +80,8 @@ export function SettleView({
   onReview?: () => void;
 }) {
   const toast = useToast();
+  // (what is late grows by the day: 过几天没转加利息, Late.tsx)
+  const now = useDay();
   // (your own transfers first; the picture, the list and the ticks all count in this order)
   const plan = useMemo(() => mineFirst(whole, me), [whole, me]);
   /** a transfer still to be made, open */
@@ -198,7 +202,7 @@ export function SettleView({
   // in the picture, or from its sheet; 撤销 in the toast that says so. The last one says it with the
   // seal instead, and its 撤销 is under that: a toast lay right over the seal as it came down (2026-12-21).
   // (A locked ledger and a 查看链接 can't mark one: no rings there, and nothing to push.)
-  const markPaid = (r: Line, from: "ring" | "picture" | "sheet"): boolean => {
+  const markPaid = (r: Line, from: "ring" | "picture" | "sheet", let_off = false): boolean => {
     const index = shown.steps.findIndex((s) => !s.paid && stepKey(s) === stepKey(r));
     const rows = [...(area.current?.querySelectorAll(".split-due") ?? [])];
     const next = shown.steps.findIndex((s, i) => i > index && !s.paid);
@@ -207,7 +211,9 @@ export function SettleView({
     const heights = rows.slice(0, index + 1).map((row) => row.getBoundingClientRect().height);
     // (the same id on the phone of the one who paid and of the one paid: marked on both, it counts once)
     const id = paidId(ledger, r);
-    if (!record(ledger.id, { do: "transfer", transfer: { id, at: Date.now(), from: r.from, to: r.to, amount: r.amount } })) {
+    // (with the interest it had come to, as the row said it, unless whoever is paid lets it off)
+    const late = let_off ? 0 : lateOn(ledger, r, now);
+    if (!record(ledger.id, { do: "transfer", transfer: { id, at: Date.now(), from: r.from, to: r.to, amount: r.amount, ...(late ? { late } : {}) } })) {
       toast(say(lang, "notSaved"), { tone: "warning" });
       return false;
     }
@@ -233,6 +239,10 @@ export function SettleView({
     setOpened((n) => n + 1);
     setOpen(r);
   };
+  // the open transfer: what is to be paid now, the interest in it, and the last day with none
+  const late = line ? lateOn(ledger, line, now) : 0;
+  const due = line ? line.amount + late : 0;
+  const free = graceDay(ledger);
   // (each one's ring in the colour of their curve in the picture above, 2026-12-20)
   const tones = tonesOf(ledger.members);
   // 转入、转出 (Steve, 2026-12-20): what still comes to you in the colour of what you are owed, what you
@@ -257,7 +267,7 @@ export function SettleView({
         <button
           type="button"
           className={`split-due-ring ${r.paid ? `is-paid${r.paid === ticks.at(-1)?.id ? " is-fresh" : ""}` : `is-tone-${tones[r.from] ?? 0}`}`}
-          aria-label={movedOf(ledger, r.paid) ? paysLine(ledger, r.from, r.to, me, lang) : say(lang, r.paid ? "unmarkPaidFor" : "markPaidFor", { line: paysLine(ledger, r.from, r.to, me, lang), amount: money(r.amount, ledger.currency, lang) })}
+          aria-label={movedOf(ledger, r.paid) ? paysLine(ledger, r.from, r.to, me, lang) : say(lang, r.paid ? "unmarkPaidFor" : "markPaidFor", { line: paysLine(ledger, r.from, r.to, me, lang), amount: money(dueNow(ledger, r, now), ledger.currency, lang) })}
           // (one taken to another ledger opens instead: it comes back with the rest of what went, and is asked about first)
           onClick={() => (movedOf(ledger, r.paid) ? openLine(r) : r.paid ? unmark(r.paid) : markPaid(r, "ring"))}
         >
@@ -287,7 +297,10 @@ export function SettleView({
             </span>
           )}
         </span>
-        <span className={`split-row-amount${way(r)}`}>{money(r.amount, ledger.currency, lang)}</span>
+        <span className={`split-row-amount${way(r)}`}>
+          {money(dueNow(ledger, r, now), ledger.currency, lang)}
+          {lateOn(ledger, r, now) > 0 && <small>{say(lang, "lateIn", { amount: money(lateOn(ledger, r, now), ledger.currency, lang) })}</small>}
+        </span>
       </button>
     </li>
   );
@@ -296,7 +309,7 @@ export function SettleView({
     <>
       {/* the picture this phone last sent the group: out of date once who pays whom, or how much, has changed.
           Once everyone is square there's no plan to send again: the seal comes first (U8 #15) */}
-      {!square && made && isStale(made, plan) && (
+      {!square && made && isStale(made, plan, ledger.late) && (
         <div className="split-stale">
           <p className="split-sync is-loud">
             <ImageOff aria-hidden="true" />
@@ -333,6 +346,7 @@ export function SettleView({
           plan={picture}
           me={me}
           lang={lang}
+          now={now}
           live={mayChange}
           part={!!me && shown.steps.length > GRAPH.most}
           onPush={(r) => markPaid(r, "picture")}
@@ -346,11 +360,12 @@ export function SettleView({
           </header>
         )}
         {shown.steps.length > 0 && <ul className="split-rows">{shown.steps.map((s, i) => row(s, `${s.from}-${s.to}-${i}`))}</ul>}
+        {!square && <LateRow ledger={ledger} plan={plan} me={me} lang={lang} now={now} mayChange={mayChange} />}
       </div>
       {shown.others.length > 0 && (
         <>
           <h3 className="split-subhead">{say(lang, "alreadyPaid")}</h3>
-          <ul className="split-rows">{shown.others.map((t) => row({ from: t.from, to: t.to, amount: t.amount, paid: t.id }, t.id))}</ul>
+          <ul className="split-rows">{shown.others.map((t) => row({ from: t.from, to: t.to, amount: t.amount, paid: t.id, late: t.late }, t.id))}</ul>
         </>
       )}
       <People ledger={ledger} me={me} lang={lang} />
@@ -386,7 +401,21 @@ export function SettleView({
         {line && (
           <div className="split-step" onFocus={(e) => e.target instanceof HTMLInputElement && keepInSight(e.target)}>
             <FromTo ledger={ledger} from={line.from} to={line.to} />
-            <p className={`split-figure ${sizeClass(money(line.amount, ledger.currency, lang))}${way(line)}`}>{money(line.amount, ledger.currency, lang)}</p>
+            <p className={`split-figure ${sizeClass(money(due, ledger.currency, lang))}${way(line)}`}>{money(due, ledger.currency, lang)}</p>
+            {/* 过几天没转加利息: what of it is interest, and letting it off (whoever is paid decides); or by when there is none */}
+            {late > 0 ? <p className="split-note">{say(lang, "latePart", { amount: money(line.amount, ledger.currency, lang), late: money(late, ledger.currency, lang), days: lateDays(daysLate(ledger, now), lang) })}</p> : free !== null && !daysLate(ledger, now) && <p className="split-note">{say(lang, "lateUntil", { day: dayCounted(free, now, lang) })}</p>}
+            {late > 0 && line.to === me && mayChange && (
+              <Button
+                tone="quiet"
+                size="sm"
+                onClick={() => {
+                  setOpen(null);
+                  markPaid(line, "sheet", true);
+                }}
+              >
+                {say(lang, "lateWaive", { amount: money(line.amount, ledger.currency, lang) })}
+              </Button>
+            )}
             {!reminding && (
               <>
                 <Button
@@ -395,7 +424,7 @@ export function SettleView({
                   icon={copied === "done" ? Check : Copy}
                   onClick={async () => {
                     // the bare number, as a banking app's amount field takes it
-                    const done = await copyText(money(line.amount, ledger.currency, lang).replace(/[^0-9.]/g, ""));
+                    const done = await copyText(money(due, ledger.currency, lang).replace(/[^0-9.]/g, ""));
                     setCopied(done ? "done" : "failed");
                   }}
                 >
@@ -415,6 +444,7 @@ export function SettleView({
                 line={line}
                 me={me}
                 lang={lang}
+                now={now}
                 link={link}
                 mailKey={signedIn && onServer ? ledgerKey : undefined}
                 onSent={() => setReminded((n) => n + 1)}
@@ -500,6 +530,6 @@ function withTicks(plan: Settlement, ticks: TickSlot[]): Settlement {
   const slots = new Map(ticks.map((t) => [t.id, t.index]));
   const pinned = plan.others.filter((t) => slots.has(t.id));
   pinned.sort((a, b) => slots.get(a.id)! - slots.get(b.id)!);
-  for (const t of pinned) steps.splice(slots.get(t.id)!, 0, { from: t.from, to: t.to, amount: t.amount, paid: t.id });
+  for (const t of pinned) steps.splice(slots.get(t.id)!, 0, { from: t.from, to: t.to, amount: t.amount, paid: t.id, late: t.late });
   return { ...plan, steps, others: plan.others.filter((t) => !slots.has(t.id)) };
 }

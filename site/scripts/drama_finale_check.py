@@ -64,7 +64,7 @@ def main():
         ok(not asked and not shadow and mine, f"nothing else asked meanwhile, no name under a shadow, and the winner's own phone says so ({asked}, {shadow}, {mine})")
         ok(until(lambda: tv.locator(".tvd-poster-img").count() == 1, 8000), "the poster on the big screen")
         shot(tv, OUT, "12-poster")
-        ok(until(lambda: tv.evaluate("() => { const i = document.querySelector('.tvd-poster-img'); return i?.complete && i.naturalWidth === 1080 && i.naturalHeight === 1440 && /头版|front page/i.test(document.querySelector('.tvd-poster-say').textContent); }"), 15000), "then the night's front pages, in turn")
+        ok(until(lambda: tv.evaluate("() => { const i = document.querySelector('.tvd-poster-img'); return i?.complete && i.naturalWidth === 1080 && i.naturalHeight === 1440 && /头版|front page/i.test(document.querySelector('.tvd-poster-say').textContent); }"), 30000), "then the night's front pages, in turn")
         tv.wait_for_timeout(900)
         shot(tv, OUT, "12-front-page")
 

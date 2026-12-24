@@ -598,6 +598,7 @@
 .dm-hung-art .f-lk { fill: none; stroke: #2a2140; stroke-width: 3; }
 .dm-hung-art .f-lw { fill: none; stroke: #ffffff; stroke-width: 3; }
 .dm-hung-art .f-lo { fill: none; stroke: #d98a12; stroke-width: 3; }
+.dm-hung-art .f-lb { fill: none; stroke: #4a9bff; stroke-width: 3; }
 .dm-hung-art .f-lr { fill: none; stroke: #ee3f55; stroke-width: 3; }
 .dm-hung-art .f-lrr { fill: none; stroke: #ee3f55; stroke-width: 4.6; }
 .dm-hung-art .f-ly { fill: none; stroke: #ffc93d; stroke-width: 3.6; }
@@ -616,7 +617,7 @@
   stroke: var(--f-paper);
   stroke-width: 6;
 }
-.dm-hung-art .f-edge :is(.f-l, .f-lk, .f-lw, .f-lo, .f-lr, .f-lrr, .f-ly, .f-ry, .f-hh, .f-ring, .f-ringm, .f-ringr, .f-ringt, .f-ringy, .f-ringn, .f-ringb) {
+.dm-hung-art .f-edge :is(.f-l, .f-lk, .f-lw, .f-lo, .f-lb, .f-lr, .f-lrr, .f-ly, .f-ry, .f-hh, .f-ring, .f-ringm, .f-ringr, .f-ringt, .f-ringy, .f-ringn, .f-ringb) {
   fill: none;
   stroke-width: 11;
 }

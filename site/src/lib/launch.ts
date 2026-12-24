@@ -23,12 +23,16 @@ export const colors = {
   split: night, finance: night, currency: cream, clock: cream, price: cream,
 };
 
-/** Installed for the visible tab only. A failed warm-up can still be retried on tap. */
+/**
+ * Installed for the visible tab only. A failed warm-up can still be retried on tap. Chrome alone is asked: it waits
+ * until a finger or a pointer is near. The newest Safari knows these rules too, but asks at once, and when Cloudflare
+ * says no to a page ahead of its time (503) asks again, five times a second for as long as the tab is up (2026-12-24).
+ */
 export function warmTools(loadPages: () => Promise<unknown>) {
   const script = document.createElement("script");
   script.type = "speculationrules";
   script.textContent = RULES_TEXT;
-  document.head.append(script);
+  if ("userAgentData" in navigator) document.head.append(script);
   const warm = () => {
     // ToolPage is already in ToolsTab (also the router’s entry for it). 两清, each tool on that page and this are separate chunks.
     void Promise.allSettled([loadPages(), import("../tools/Finance")]);
