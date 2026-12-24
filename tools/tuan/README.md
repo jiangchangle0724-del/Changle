@@ -177,6 +177,12 @@ out to the right (`document.startViewTransition` with `html[data-flip]`, `Offer.
 own swipe back is left to the phone). Home's head has a warm light in its corner, the tool's amber.
 With reduced motion, none of it moves.
 
+Under its own swipe, iPhone Safari shows a picture of the page it goes to only where that step of the history has its
+scroll put back by the browser ("auto"); any other is plain white. So every step is "auto" for as long as it's looked
+at, whichever way it's left (`step.ts`), and only while one is being arrived at does the page place itself. A page that
+comes back as a new document (home, after a look at the merchants' side; a reload) is where it was left with its first
+frame (`leaveMark` and `settle` in `nav.ts`), so nothing moves as the picture gives way to the page.
+
 A group buy's page reads like a delivery app's menu (Steve, 2026-11-29: "高级版 Uber Eats"). The
 first picture of its goods runs across the top and drifts slower than the page as it scrolls
 (scroll-driven, where the browser has it); the page's card slides over it on round shoulders, and
