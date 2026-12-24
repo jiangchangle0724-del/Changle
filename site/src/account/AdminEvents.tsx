@@ -38,7 +38,11 @@ const tools: Record<string, T> = {
   split: { zh: "两清", en: "All Square" },
   jian: { zh: "见山", en: "Worth the Climb" },
   wish: { zh: "许愿罐", en: "The Wish Jar" },
+  // (a game's level of the day, which a friend's link leads straight to: games/hide-crowd/src/client/track.ts)
+  "hide-today": { zh: "藏在人群里 · 今日一关", en: "Hide in the Crowd · Today" },
 };
+/** whose toy stands for it, where that isn't its own id */
+const toy = (id: string) => (id === "hide-today" ? "hide" : id);
 /** What people do in a tool, in order. One that counts any of the three in the middle gets its steps shown (grow-C1-events.md). */
 const steps = {
   start: { zh: "建了", en: "Made" },
@@ -47,7 +51,7 @@ const steps = {
   set: { zh: "定了", en: "Settled" },
   share: { zh: "发出去", en: "Passed on" },
 };
-/** A tool that says them in words of its own, and shows only these. (Its `start`: whoever came to the site by its page.) */
+/** One that says them in words of its own, and shows only these, in this order. (The jar's `start`: whoever came to the site by its page.) */
 const own: Record<string, Partial<Record<StepName, T>>> = {
   wish: {
     start: { zh: "先到这一页", en: "Came here first" },
@@ -55,6 +59,13 @@ const own: Record<string, Partial<Record<StepName, T>>> = {
     fill: { zh: "点亮了星星", en: "Lit a star" },
     set: { zh: "许了愿", en: "Made a wish" },
     share: steps.share,
+  },
+  "hide-today": {
+    start: { zh: "玩了几次", en: "Goes" },
+    share: { zh: "发给朋友", en: "Sent to a friend" },
+    open: { zh: "朋友点开", en: "Opened by one" },
+    fill: { zh: "朋友过关了", en: "Got through" },
+    set: { zh: "比发的人快", en: "And quicker" },
   },
 };
 /** The steps a tool on its own address counts ("<tool>-<step>", worker/tool.ts), in order. One that isn't here shows its id, last. */
@@ -271,7 +282,7 @@ function Breakdown({ report, lang }: { report: Report; lang: Lang }) {
           <ol className="num-games">
             {shown.map(([id, g]) => (
               <li key={id}>
-                {GAMES.some((game) => game.id === id) || id in tools ? <Art name={id} /> : <span />}
+                {GAMES.some((game) => game.id === id) || id in tools ? <Art name={toy(id)} /> : <span />}
                 <span className="num-game">{nameOf(id)}</span>
                 <span className="num-bar" aria-hidden="true">
                   <i style={{ width: `${(g.total / games[0][1].total) * 100}%` }} />
