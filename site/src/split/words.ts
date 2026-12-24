@@ -114,7 +114,7 @@ export const W = {
   settle: { zh: "结清", en: "Settle up" },
   monthlyDue: { zh: "「{name}」又该记了", en: "{name} is due again" },
   // 上一本没转的带过来 (Steve, 2026-12-24; Carry.tsx)
-  lateRow: { zh: "过几天没转，加点利息", en: "Interest when it's late" },
+  lateRow: { zh: "过几天没转，加点利息", en: "Late interest" },
   lateRowOff: { zh: "拖久了，每天多给一点", en: "A little more for every day it waits" },
   lateOff: { zh: "关着", en: "Off" },
   lateUntil: { zh: "最晚 {day} 转，不加利息", en: "No interest if paid by {day}" },
