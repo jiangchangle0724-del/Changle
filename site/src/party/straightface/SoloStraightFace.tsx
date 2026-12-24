@@ -31,7 +31,7 @@ import { cue } from "./sounds";
 import { GavelDown, OverAll } from "./Stage";
 import { S } from "./text";
 import { CAST, THING, warmSolo, warmVerdict } from "./things";
-import { useFromTheTop, useUpright } from "./upright";
+import { useFromTheTop } from "./fromTheTop";
 import { Worn, type Who } from "./who";
 import "../../styles/figures.css";
 import "../../styles/party.css";
@@ -148,7 +148,6 @@ export function SoloStraightFace({ first = "", onBack, onMore }: { /** what a li
   /** the friend whose five these are */
   const beat = daily ? dare : null;
 
-  useUpright();
   useFromTheTop(`${phase}-${n}`);
   // (after the app has given it the game's: App.tsx)
   const page = say(S.soloPage);

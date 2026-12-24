@@ -44,6 +44,7 @@ export function DrawnCard({ game: g }: { game: GameMeta }) {
             <div className="tab-loading game-card-loading" />
           </div>
         </div>
+        <i className="foot-edge" />
       </div>
     </div>
   );

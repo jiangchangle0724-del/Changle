@@ -209,15 +209,14 @@ export type OTPInputProps = {
 
 /** Toast 提示: a one-line message that comes and goes on its own (saved, copied, reconnected). */
 /**
- * ScreenHints 横屏提示: on a phone in a game, two hints (Steve 2026-11-18). Held upright: turn it
- * sideways for a bigger picture. Sideways, in a browser with a toolbar: how to hide it (Safari's
- * menu, full screen where the browser allows it). Each has 不再提醒, kept on the phone; without it,
- * each shows once a visit.
+ * ScreenHints 画面更大: on a phone in a game, in a browser whose bars can be put away, that they can. Held upright one
+ * line under the top bar; sideways a card with where to tap. Once a visit, three visits at most, and never again after
+ * × or 不再提醒. (Until 2026-12-24 it asked people to turn the phone as well: the games here are played upright.)
  */
 export type ScreenHintsProps = {
   lang: Lang;
-  /** false where the screen has its own way of saying turn it (a watching seat's big-screen view) */
-  rotate?: boolean;
+  /** opens the sheet that shows both ways (components/BiggerSheet) */
+  onMore: () => void;
 };
 
 /**
@@ -229,6 +228,8 @@ export type ToolbarDemoKind = "safari18" | "safari26" | "safari27" | "android" |
 export type ToolbarDemoProps = {
   lang: Lang;
   kind: ToolbarDemoKind;
+  /** the phone in the picture is held upright, its bar at the foot where Safari has it; else on its side */
+  upright?: boolean;
   /** false holds it on the frame it's at */
   play?: boolean;
   /** the step it's showing (0, 1, …) to light up its line; -1 with reduced motion, where it holds one picture */

@@ -1,6 +1,6 @@
-import { SlidersHorizontal } from "lucide-react";
+import { Maximize, SlidersHorizontal } from "lucide-react";
 import { MotionConfig } from "motion/react";
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { lazy, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { T } from "../i18n";
 import { useStore } from "../store";
 import { LangTab } from "../components/TopBar";
@@ -18,11 +18,15 @@ import { useGameRun } from "./GameRun";
 import { GameTally } from "./GameTally";
 import { rememberPlayed } from "./played";
 import { useKeeping } from "./Resume";
-import { GAME_BY_ID, type GameId } from "./registry";
+import type { GameId } from "./registry";
 import { clearSaved, writeSavedDots } from "./saved";
 import "../ui/base.css";
 import "./GameShell.css";
 import { SoundNudge } from "../components/SoundNudge";
+import { LateSheet } from "../components/ScreenGuard";
+import { canGrow } from "../lib/toolbar";
+
+const BiggerSheet = lazy(() => import("../components/BiggerSheet"));
 
 export function usePenalty() {
   const [call, setCall] = useState<PenaltyCall | null>(null);
@@ -123,6 +127,8 @@ export function GameShell({
   const { ui, lang, setLang, sound, setSound, players } = useStore();
   const [rulesOpen, setRulesOpen] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
+  /** 画面更大: the browser's bars away (undefined: not asked for yet, so not here yet) */
+  const [bigger, setBigger] = useState<boolean>();
   // the game went on (or the choices went away) with the sheet still up: it goes too
   const canSet = !!setup;
   useEffect(() => {
@@ -238,7 +244,7 @@ export function GameShell({
         status={status}
         sound={{ on: sound, onToggle: () => setSound(!sound) }}
         onHelp={() => setRulesOpen(true)}
-        extra={right}
+        extra={[...[right ?? []].flat(), ...(canGrow() ? [{ icon: Maximize, label: zh ? "画面更大" : "Bigger picture", onClick: () => setBigger(true) }] : [])]}
         onLang={() => setLang(lang === "zh" ? "en" : "zh")}
       />
       {roster && !roster.hidden && players.length > 0 && (
@@ -287,7 +293,12 @@ export function GameShell({
       </Sheet>
       <GameTally open={tallyOpen} game={game ?? undefined} dots={dots} acts={acts} gel={gel ?? run?.gel} recap={typeof recap === "function" ? recap(() => setTallyOpen(false)) : recap} sofar={sofar} onKeep={() => setTallyOpen(false)} onAgain={again} onNext={next} onLeave={() => leave()} />
       <PenaltyStamp call={penalty} onDone={onPenaltyDone} figure={figure} names={stampNames} scene={scene} actions={drink} />
-      <ScreenHints lang={lang} rotate={!game || !GAME_BY_ID[game]?.upright} />
+      <ScreenHints lang={lang} onMore={() => setBigger(true)} />
+      {bigger !== undefined && (
+        <LateSheet open={bigger} onClose={() => setBigger(false)}>
+          <BiggerSheet open={bigger} onClose={() => setBigger(false)} />
+        </LateSheet>
+      )}
     </div>
     </MotionConfig>
   );

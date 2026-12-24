@@ -136,19 +136,19 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
     haptic([12, 30, 12]);
     // the announcer, after the chime
     const angle = ownAt(me, played.current.level);
-    window.setTimeout(() => cheerFor(angle), 320);
+    window.setTimeout(() => cheerFor(angle, lang), 320);
   });
   useCue(failed, () => {
     // (over backwards: down, the splash as the stage lands them, and then "oh no")
     if (iFell) whoops();
     else sfx.sadTrombone(0.7);
     haptic(iFell ? [20, 600, 140, 50, 60, 40, 60] : [60, 40, 60]);
-    window.setTimeout(() => (iFell ? groanForFall() : groanFor()), iFell ? 1150 : 700);
+    window.setTimeout(() => (iFell ? groanForFall(lang) : groanFor(lang)), iFell ? 1150 : 700);
   });
   // the announcer's lines load once the music is on (the first shout shouldn't be late)
   useEffect(() => {
-    if (playing) preloadHype();
-  }, [playing]);
+    if (playing) preloadHype(lang);
+  }, [playing, lang]);
 
   // this phone measures its own player, whichever kind of bar it is
   const trying = !blind && live && open && alive && !passed && !failed && sensors === "on";

@@ -8,21 +8,24 @@
   "compatibility_date": "2026-10-01",
   // With routes set, wrangler leaves the workers.dev address off, so this is its only address.
   "routes": [{ "pattern": "changle.ca/split/api/*", "zone_name": "changle.ca" }],
-  // One ledger, one Durable Object; one small one per network for the daily allowance; and one per
-  // changle.ca account that has signed in here, with its ledgers (src/room/account.ts).
+  // One ledger, one Durable Object; one small one per network for the daily allowance; one per
+  // changle.ca account that has signed in here, with its ledgers (src/room/account.ts); and one more
+  // for an account's people and the thank-yous it has on their way (src/room/thanks.ts).
   // The guard at the door (site/worker/guard.ts): how often one network may ask.
   "ratelimits": [{ "name": "ASKS", "namespace_id": "7516", "simple": { "limit": 900, "period": 60 } }],
   "durable_objects": {
     "bindings": [
       { "name": "LEDGERS", "class_name": "LedgerDO" },
       { "name": "GATES", "class_name": "GateDO" },
-      { "name": "ACCOUNTS", "class_name": "AccountDO" }
+      { "name": "ACCOUNTS", "class_name": "AccountDO" },
+      { "name": "THANKS", "class_name": "ThanksDO" }
     ]
   },
   // SQLite-backed Durable Objects work on Cloudflare's free plan.
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["LedgerDO", "GateDO"] },
-    { "tag": "v2", "new_sqlite_classes": ["AccountDO"] }
+    { "tag": "v2", "new_sqlite_classes": ["AccountDO"] },
+    { "tag": "v3", "new_sqlite_classes": ["ThanksDO"] }
   ],
   // Accounts are changle.ca's own. This Worker asks the rooms server (site/worker) whose a sign-in
   // is, Worker to Worker, never over the public address (src/server/who.ts), as 跟一单 does.
