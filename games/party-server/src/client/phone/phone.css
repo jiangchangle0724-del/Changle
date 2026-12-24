@@ -919,7 +919,7 @@ img {
   background: var(--gel-lemon);
 }
 .sheet-teams {
-  padding: 2px 4px;
+  padding: 2px 0;
 }
 .switch {
   display: flex;
@@ -1057,6 +1057,14 @@ img {
   /* (cut round along the bottom; open at the top, where a crown goes up with a hop) */
   clip-path: inset(-40% 0 0 0 round 0 0 calc(var(--size) / 2) calc(var(--size) / 2));
 }
+/* (the host's lesson has a row more of buttons; a phone that can't be followed says so, with another: you're smaller then) */
+.run:has(.run-host-row.is-lesson) .run-me {
+  --size: min(62vw, 30dvh, 300px);
+}
+.run.is-off:has(.run-host-row.is-lesson) .run-me,
+.run.is-off:has(.run-host.is-open) .run-me {
+  --size: min(48vw, 19dvh, 260px);
+}
 .run-me::before {
   content: "";
   position: absolute;
@@ -1155,6 +1163,11 @@ img {
 .run-host-row {
   display: flex;
   gap: 8px;
+}
+.run-host-row.is-lesson .hold {
+  min-height: 64px;
+  border-radius: 32px;
+  font-size: 19px;
 }
 .run-host-row > *,
 .run-finish > * {
@@ -1608,13 +1621,95 @@ img {
 .room-name p {
   font-weight: 600;
 }
-.room-view .run-dots {
+/* what's called on each count, along the bottom of the picture (the number in its foot's colour, as its print is) */
+.room-calls {
   position: absolute;
   z-index: 1;
-  left: 0;
-  right: 0;
-  bottom: 18px;
-  justify-content: center;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.room-calls li {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 5px 0 6px;
+  border-radius: 13px;
+  background: rgba(14, 12, 34, 0.72);
+}
+.room-calls i {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 800;
+}
+.room-calls .is-r i {
+  background: var(--gel-lemon);
+  color: var(--night);
+}
+.room-calls .is-l i {
+  background: #fff;
+  color: var(--night);
+}
+.room-calls b {
+  min-height: 1.25em;
+  font-size: 16px;
+  line-height: 1.25;
+  font-weight: 800;
+  white-space: nowrap;
+}
+:lang(en) .room-calls b {
+  font-size: 11px;
+  letter-spacing: -0.02em;
+}
+@media (max-width: 480px) {
+  :lang(en) .room-calls .is-long {
+    font-size: 9.5px;
+    letter-spacing: -0.05em;
+  }
+}
+@media (min-width: 900px) {
+  :lang(en) .room-calls b {
+    font-size: 14px;
+  }
+}
+.room-calls .is-now {
+  background: #fff;
+  color: var(--night);
+}
+.room-calls .is-now.is-l i {
+  background: var(--night);
+  color: #fff;
+}
+/* one of a few: whole, feet or hands; how fast */
+.room-pick {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 28px;
+  background: var(--color-surface);
+}
+.room-pick button {
+  flex: 1 1 0;
+  min-height: 48px;
+  padding: 0 8px;
+  border-radius: 24px;
+  font-weight: 700;
+}
+.room-pick .is-on {
+  background: #fff;
+  color: var(--night);
 }
 .room-none {
   position: absolute;
@@ -1664,6 +1759,11 @@ img {
 .steps-ready,
 .steps-tip {
   color: var(--color-text-2);
+}
+.room .steps-slip {
+  margin-top: 8px;
+  color: var(--gel-lemon);
+  font-weight: 700;
 }
 .room-how {
   line-height: var(--leading);
@@ -2117,6 +2217,11 @@ html.is-solo {
 }
 .solo-tools > span {
   padding: 0;
+}
+/* (in a lesson: once more, and the next one, over pause and stop) */
+.solo-tools.is-lesson {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
 }
 
 @media (orientation: landscape) and (min-width: 600px) {

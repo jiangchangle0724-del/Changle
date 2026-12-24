@@ -66,19 +66,44 @@ export const CUES = {
   brush: ["掸", "Brush"],
   look: ["看", "Look"],
   swim: ["划", "Swim"],
+  bounce: ["弹", "Bounce"],
+  pop: ["顶", "Pop"],
+  hey: ["嘿", "Hey"],
+  hop: ["跳", "Hop"],
+  whip: ["甩", "Whip"],
+  flash: ["闪", "Flash"],
+  shake: ["抖", "Shake"],
+  heart: ["比心", "Heart"],
+  come: ["招", "Come"],
+  listen: ["听", "Listen"],
+  flip: ["翻", "Flip"],
+  shoulder: ["肩", "Shoulder"],
+  head: ["头", "Head"],
+  pocket: ["兜", "Pocket"],
+  flick: ["拐", "Flick"],
+  y: ["Y", "Y"],
+  m: ["M", "M"],
+  c: ["C", "C"],
+  a: ["A", "A"],
+  shout: ["喊", "Shout"],
+  scoop: ["捧", "Scoop"],
+  eat: ["吃", "Eat"],
+  drink: ["喝", "Drink"],
+  cheers: ["干杯", "Cheers"],
+  knock: ["敲", "Knock"],
 } as const satisfies Record<string, readonly [string, string]>;
 export type Cue = keyof typeof CUES;
 
-/** A count or several: what the feet do, and what the hands do (either can be nothing new). */
-type Both = [from: number, to: number, feet: readonly [string, string] | null, hands: readonly [string, string] | null];
+/** A count or several: what the feet do, and what the hands do (either can be nothing new); `whole`: said of both together, when it isn't just the one and then the other. */
+type Both = [from: number, to: number, feet: readonly [string, string] | null, hands: readonly [string, string] | null, whole?: readonly [string, string]];
 /** the first letter big: a line that stands by itself */
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 function real(cue: string, ready: [string, string], lines: Both[], tip?: [string, string], slip?: [string, string]): Steps {
-  const one = (k: 2 | 3): Line[] => lines.flatMap(([a, b, ...w]) => (w[k - 2] ? [[a, b, w[k - 2]![0], cap(w[k - 2]![1])] as Line] : []));
+  const one = (k: 2 | 3): Line[] => lines.flatMap((l) => (l[k] ? [[l[0], l[1], l[k][0], cap(l[k][1])] as Line] : []));
   return {
     ready,
-    counts: lines.map(([a, b, f, h]) => [a, b, [f?.[0], h?.[0]].filter(Boolean).join("；"), cap([f?.[1], h?.[1]].filter(Boolean).join("; "))]),
+    counts: lines.map(([a, b, f, h, w]) => [a, b, w?.[0] ?? [f?.[0], h?.[0]].filter(Boolean).join("；"), cap(w?.[1] ?? [f?.[1], h?.[1]].filter(Boolean).join("; "))]),
     feet: one(2),
     hands: one(3),
     cue: cue.split(" ") as Cue[],
@@ -86,8 +111,13 @@ function real(cue: string, ready: [string, string], lines: Both[], tip?: [string
     ...(slip ? { slip } : {}),
   };
 }
-const AGAIN = (a: number): Both => [a, 8, ["再来一遍", "the same again"], null];
-const LEFT_NOW = (zh: string, en: string): Both => [5, 8, [`反过来往左：${zh}`, `now to the left: ${en}`], null];
+const SAME = ["再来一遍", "the same again"] as const;
+const AGAIN = (a: number): Both => [a, 8, SAME, SAME, SAME];
+/** The other way: the feet's words, and the hands' where they have some. */
+const LEFT_NOW = (zh: string, en: string, hands?: readonly [string, string], whole?: readonly [string, string]): Both => {
+  const to = (w: readonly [string, string]) => [`反过来往左：${w[0]}`, `now to the left: ${w[1]}`] as const;
+  return [5, 8, to([zh, en]), hands ? to(hands) : ["换到左边，一样的手", "the same hands, to the left"], to(whole ?? [zh, en])];
+};
 
 export const REAL_STEPS: Readonly<Record<string, Steps>> = {
   // ================================ on the spot, side to side
@@ -313,10 +343,10 @@ export const REAL_STEPS: Readonly<Record<string, Steps>> = {
     "forward kick back tap",
     ["双脚并拢，手肘弯着，手心朝下", "Feet together, elbows bent, palms down"],
     [
-      [1, 1, ["右脚往前一步", "step forward on your right"], ["双手甩到右边", "arms swing to the right"]],
-      [2, 2, ["左脚往前踢", "kick your left foot forward"], ["甩到左边", "to the left"]],
-      [3, 3, ["左脚往后退一步", "step back on your left"], null],
-      [4, 4, ["右脚尖往后点地", "tap your right toes behind"], ["再甩回右边", "back to the right"]],
+      [1, 1, ["右脚往前一步", "step forward on your right"], ["双手放在身前", "hands in front of you"]],
+      [2, 2, ["左脚往前踢", "kick your left foot forward"], ["一起甩到左边", "both swing to the left"]],
+      [3, 3, ["左脚往后退一步", "step back on your left"], ["回到身前", "back through the middle"]],
+      [4, 4, ["右脚尖往后点地", "tap your right toes behind"], ["一起甩到右边", "both swing to the right"]],
       AGAIN(5),
     ],
     ["一百年前爵士酒吧里的舞：越弹越好看", "A hundred years old, from the jazz clubs: the bouncier the better"],
@@ -571,7 +601,7 @@ export const REAL_STEPS: Readonly<Record<string, Steps>> = {
       [2, 2, ["左脚并过去", "left foot in"], ["一边绕一边往上", "rising as they roll"]],
       [3, 3, ["右脚再往右一步", "step right again"], ["继续绕", "keep rolling"]],
       [4, 4, ["左脚收过去，点一下", "left foot in, tap"], ["双手往两边打开！", "throw them open!"]],
-      LEFT_NOW("绕、绕、绕、打开", "roll, roll, roll, open"),
+      LEFT_NOW("左、并、左、点", "left, together, left, tap", ["绕、绕、绕、打开", "roll, roll, roll, open"], ["绕、绕、绕、打开", "roll, roll, roll, open"]),
     ],
     ["第 4 拍打开的时候可以喊一声", "Give a shout as you throw them open on 4"],
     ["手打架了？两只手离远一点，圈画大一点", "Hands bumping? Keep them further apart and make bigger circles"],
@@ -584,7 +614,7 @@ export const REAL_STEPS: Readonly<Record<string, Steps>> = {
       [2, 2, ["左脚踩", "step on your left"], ["收回胸前", "back to your chest"]],
       [3, 4, ["再来一次：踢、后、踩", "again: kick, ball, change"], null],
       [5, 6, ["往前走两步：右、左", "walk forward: right, left"], ["双手慢慢打开、举高", "arms opening up high"]],
-      [7, 8, ["往后退一步，并好", "step back, together"], ["拍手", "clap"]],
+      [7, 8, ["往后退一步，并好", "step back, together"], ["收回来，第 8 拍拍手", "bring them down, and clap on 8"]],
     ],
     ["数「1 和 2」，中间那一下很轻", "Count one-and-two: the one in the middle is very light"],
     ["踢小一点，脚尖离地就行", "Kick small: toes just off the floor"],
@@ -788,7 +818,7 @@ export const REAL_STEPS: Readonly<Record<string, Steps>> = {
     [
       [1, 2, ["右脚往右跨一大步", "a long step to the right"], ["双臂像翅膀一样打开，扇一下", "arms out like wings, one beat of them"]],
       [3, 4, ["左脚收过来，点一下", "left foot in, tap"], ["双手抱住自己", "wrap your arms round yourself"]],
-      LEFT_NOW("展翅、抱住", "wings, and hug"),
+      LEFT_NOW("跨一大步，右脚收过来点一下", "a long step, and the right foot in to tap", ["展翅、抱住", "wings, and hug"], ["展翅、抱住", "wings, and hug"]),
     ],
     ["手臂从背开始用力，不是只动手腕", "Open from your back, not just your hands"],
   ),

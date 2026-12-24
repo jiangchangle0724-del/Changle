@@ -1039,11 +1039,14 @@ export function songDrift(song: Song, beat: number): number {
 /** In December, January and February the New Year songs come first. */
 export const festiveSeason = (month: number) => month === 11 || month === 0 || month === 1;
 
-/** The song's move and its count on each beat of its dance. */
-export function songBeat(song: Song, beat: number): { move: string; count: number } {
+/** The song's move and its count on each beat of its dance; `over`: a call's move that goes on past 8 counts (lower and lower) has had this many. */
+export function songBeat(song: Song, beat: number): { move: string; count: number; over?: number } {
   let b = beat;
   for (const [move, n, from = 1] of song.dance) {
-    if (b < n) return { move, count: ((from - 1 + b) % 8) + 1 };
+    if (b < n) {
+      const at = from - 1 + b;
+      return { move, count: (at % 8) + 1, ...(song.calls && at >= 8 ? { over: at - (at % 8) } : {}) };
+    }
     b -= n;
   }
   const last = song.dance[song.dance.length - 1]!;

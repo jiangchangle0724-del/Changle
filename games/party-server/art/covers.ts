@@ -132,8 +132,21 @@ async function ready() {
     const m = (px: number) => (px / b.h) * TALL;
     const top = 1.3 + TALL / 2 - m(b.top);
     const wide = m(b.right - b.left);
-    const tall = Math.max((top - 0.50) / 0.955, Math.min(2.02, (wide / 0.96) * (h / w)));
-    look(tall, top + tall * 0.035 - tall / 2, m((b.left + b.right) / 2 - b.w / 2));
+    let tall = Math.max((top - 0.50) / 0.955, Math.min(2.02, (wide / 0.96) * (h / w)));
+    let mid = m((b.left + b.right) / 2 - b.w / 2);
+    let head = top;
+    const aim = () => look(tall, head + tall * 0.035 - tall / 2, mid);
+    aim();
+    // nearer by, a hand held out at the camera grows and can leave the picture: then a little further off
+    for (let k = 0; k < 8; k++) {
+      const c = reach(w, h);
+      const out = [c.top < 2, c.left < 2, c.right > c.w - 3];
+      if (!out.some(Boolean)) break;
+      tall *= 1.05;
+      if (out[0]) head += tall * 0.02;
+      if (out[1] !== out[2]) mid += tall * (out[2] ? 0.03 : -0.03);
+      aim();
+    }
     return take(w, h, q);
   }
 
