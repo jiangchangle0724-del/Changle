@@ -37,6 +37,7 @@ import {
   builtOn,
   check,
   counts,
+  crowdOf,
   cleanBallot,
   cleanLimits,
   dishesFor,
@@ -577,6 +578,20 @@ test("where people go comes first: thousands of ratings before a few more stars,
   const why = (x: Place) => reasonsFor(x, { limits: none, ...richmond, now: NOW });
   assert.ok(why(p("a", 4.3, 3500)).includes("crowd"));
   assert.ok(!why(p("b", 4.3, 900)).includes("crowd") && !why(p("c", 3.4, 4000)).includes("crowd"));
+});
+
+test("years count too (Steve, 2026-12-22: 「评论多的或者开业时间长的」): an old place comes before a new one more people rate, not before one far better known", () => {
+  const richmond = { center: { lat: 49.17, lng: -123.13, label: "Richmond" }, range: "area" as const };
+  const y = new Date(NOW).getUTCFullYear();
+  const p = (id: string, rating: number, ratings: number, years?: number) => place({ id, cuisine: "chinese", rating, ratings, ...(years ? { since: { year: y - years } } : {}) });
+  const order = (...ps: Place[]) => ranked(ps, { ...richmond, likes: { chinese: 1 } });
+  assert.deepEqual(order(p("new", 4.4, 1500), p("old", 4.2, 700, 45)), ["old", "new"]);
+  assert.deepEqual(order(p("everyone", 4.3, 4500), p("old", 4.2, 700, 45)), ["everyone", "old"]);
+  // The longer the better; and a poor place isn't good for being old.
+  assert.deepEqual(order(p("twenty", 4.2, 700, 20), p("forty", 4.2, 700, 40), p("who knows", 4.2, 700)), ["forty", "twenty", "who knows"]);
+  assert.deepEqual(order(p("poor", 3.4, 700, 45), p("good", 4.2, 700)), ["good", "poor"]);
+  // Decades on the same street: known, however few rated it on Google.
+  assert.equal(crowdOf(p("quiet", 4.4, 60, 45)), crowdOf(p("known", 4.4, 500)));
 });
 
 test("wait: dinner peak at a very popular place is red; quiet afternoon is green; our reports win", () => {

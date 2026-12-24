@@ -308,5 +308,13 @@ export function inTurn<X>(deck: X[], ofTheYear: (x: X) => boolean): X[] {
   while (year.length && rest.length) pairs.unshift(rest.pop()!, year.pop()!);
   return [...year, ...rest, ...pairs];
 }
+/**
+ * A shuffled deck, dealt from its end, for people who have played before: what they met lately (`met`, the latest
+ * last) goes to the bottom, the latest deepest, so another night starts with titles nobody has seen yet.
+ */
+export function freshFirst(deck: readonly number[], met: readonly number[]): number[] {
+  const when = new Map(met.map((i, at) => [i, at]));
+  return [...deck].sort((a, b) => (when.get(b) ?? -1) - (when.get(a) ?? -1));
+}
 /** How many titles the packs in play hold. */
 export const countFor = (packs: readonly string[], family = false) => deckFor(packs, family).length;

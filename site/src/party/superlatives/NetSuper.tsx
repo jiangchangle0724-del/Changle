@@ -21,6 +21,7 @@ import { Sheet } from "../../ui/Sheet";
 import { piece, seatArt, warm, warmNight } from "./art";
 import { hostTalks, letHostTalk, useNightHost } from "./host";
 import { bestOf, lastTitles, type Won } from "./last";
+import { meet, metLately } from "./met";
 import { useFreshTapGuard, useTopOfMoment } from "./moment";
 import { Cast } from "./night/Cast";
 import { Envelope, SlipBack, type EnvelopeHandle } from "./night/Envelope";
@@ -192,6 +193,13 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
   const canChange = (v.phase === "vote" && isHost) || (v.phase === "ask" && (reads || isHost) && reads);
   const second = v.custom || v.title.zh === HIDDEN.zh ? undefined : zh ? v.title.en : v.title.zh;
 
+  // (this phone has met these titles: the next night it hosts starts with others. 偷偷问 gives its own away at the end)
+  const met = v.phase === "setup" ? "" : v.title.zh;
+  useEffect(() => {
+    if (met) meet(v.title);
+    if (v.phase === "ceremony") Object.values(v.awards).flat().forEach(meet);
+  }, [met, v.phase]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // the photograph: everyone at the table, and whoever left with a trophy
   const ids = [...players.map((p) => p.id), ...gone(Object.keys(v.awards).filter((id) => v.awards[id].length > 0))];
   const awards: Record<string, Won[]> = useMemo(() => Object.fromEntries(Object.entries(v.awards).map(([id, list]) => [id, list.map((a) => ({ ...a, by: a.by ? name(a.by) : undefined }))])), [v.awards]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -228,7 +236,7 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
   const foot: { line?: ReactNode; actions?: ReactNode } = (() => {
     switch (v.phase) {
       case "setup":
-        return isHost ? { actions: btn(zh ? "开始颁奖" : "Start the show", () => g("start")) } : { line: <Waiting>{zh ? "主人在后台准备，马上开场" : "The host is backstage. It starts in a moment"}</Waiting> };
+        return isHost ? { actions: btn(zh ? "开始颁奖" : "Start the show", () => g("start", { met: metLately() })) } : { line: <Waiting>{zh ? "主人在后台准备，马上开场" : "The host is backstage. It starts in a moment"}</Waiting> };
       case "vote":
         return {
           line:

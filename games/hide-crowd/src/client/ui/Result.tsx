@@ -288,11 +288,11 @@ export function MoreTitles(props: { view: RoomView }) {
   );
 }
 
-/** Where the match or the knockout goes next, if it goes on: the place, and for a knockout how many play and how many trick them. */
-export function nextUp(view: RoomView): string | null {
+/** Where the match or the knockout goes next, if it goes on: the place, and for a knockout how many play and how many trick them (`short`: the place alone, on a button). */
+export function nextUp(view: RoomView, short = false): string | null {
   const result = view.result;
   const knockout = result?.knockout;
-  if (knockout?.next && knockout.nextMode) return t(knockout.next);
+  if (knockout?.next && (knockout.nextMode || short)) return t(knockout.next);
   if (knockout?.next) return t(knockout.nextTricksters ? "nextTricksters" : "nextPlayers", { place: t(knockout.next), n: knockout.nextPlayers, k: knockout.nextTricksters ?? 0 });
   return result?.match?.next ? t(result.match.next) : null;
 }
@@ -431,7 +431,7 @@ export function Result(props: { view: RoomView; send: (message: ClientMsg) => vo
   const knockout = result.knockout ?? null;
   const title = resultTitle(view);
   const next = nextName(view);
-  const place = nextUp(view);
+  const place = nextUp(view, true);
   // (a gauntlet goes on by itself: under what's next, how long until then, and where)
   const under = place && knockout?.nextMode ? (
     <small>

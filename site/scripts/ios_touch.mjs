@@ -23,7 +23,8 @@
  * waiting for a Mac: the same engine, without the iPhone round it and without Apple's sound formats.
  */
 import { execFileSync, spawn } from "node:child_process";
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir, loadavg } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -36,7 +37,12 @@ const MAC = process.platform === "darwin";
 mkdirSync(OUT, { recursive: true });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const began = Date.now();
-const say = (...a) => console.log(`${((Date.now() - began) / 1000).toFixed(0).padStart(4)}s`, ...a);
+const say = (...a) => {
+  const line = [`${((Date.now() - began) / 1000).toFixed(0).padStart(4)}s`, ...a].join(" ");
+  console.log(line);
+  // (the log of a job that is cut off is lost; what it had sent up is not)
+  appendFileSync(join(OUT, "said.log"), `${line}\n`);
+};
 
 /* ---------------------------------------------------------------- the site, with an ear in it */
 
@@ -91,7 +97,16 @@ for (let k = 0; k < 60 && !(await fetch(`${BASE}/touch-setup.html`).then((r) => 
 
 /* ---------------------------------------------------------------- an iPhone, and Safari's own driver */
 
-const simctl = (...a) => execFileSync("xcrun", ["simctl", ...a], { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], timeout: 300_000 });
+// (simctl can hang for good on a Mac that has just started, and this script with it: each call says how long it took,
+// and is killed outright when it takes too long)
+const simctl = (...a) => {
+  const t = Date.now();
+  try {
+    return execFileSync("xcrun", ["simctl", ...a], { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], timeout: 420_000, killSignal: "SIGKILL" });
+  } finally {
+    if (Date.now() - t > 5000) say(`simctl ${a[0]}: ${((Date.now() - t) / 1000).toFixed(0)} s`);
+  }
+};
 
 function newestIPhone() {
   const found = [];
@@ -105,13 +120,14 @@ function newestIPhone() {
 async function iphone() {
   const d = newestIPhone();
   say(d.name, "iOS", d.v / 100, d.udid);
-  const boot = () => (simctl("boot", d.udid), simctl("bootstatus", d.udid, "-b"));
-  boot();
-  // the site opens in the phone's language: Chinese first, as most of its visitors have it
-  simctl("spawn", d.udid, "defaults", "write", "Apple Global Domain", "AppleLanguages", "-array", "zh-Hans-CA", "en-CA");
-  simctl("spawn", d.udid, "defaults", "write", "Apple Global Domain", "AppleLocale", "-string", "zh_CA");
-  simctl("shutdown", d.udid);
-  boot();
+  // the site opens in the phone's language: Chinese first, as most of its visitors have it (written down before the
+  // phone starts: a running one that is told has to start again, and that is minutes)
+  const prefs = join(homedir(), "Library/Developer/CoreSimulator/Devices", d.udid, "data/Library/Preferences");
+  mkdirSync(prefs, { recursive: true });
+  for (const x of [["AppleLanguages", "-array", "zh-Hans-CA", "en-CA"], ["AppleLocale", "-string", "zh_CA"]]) execFileSync("defaults", ["write", join(prefs, ".GlobalPreferences"), ...x]);
+  simctl("boot", d.udid);
+  simctl("bootstatus", d.udid, "-b");
+  say("it's up");
   try {
     simctl("status_bar", d.udid, "override", "--time", "9:41", "--batteryState", "charged", "--batteryLevel", "100");
   } catch (e) {
@@ -120,6 +136,11 @@ async function iphone() {
   // Safari's first start shows its own welcome: over with on an empty page
   simctl("openurl", d.udid, `${BASE}/touch-setup.html`);
   await wait(20000);
+  // (an iPhone just started looks through itself for minutes, and Safari's driver gives up on it meanwhile: wait for quiet)
+  for (const end = Date.now() + 600_000; Date.now() < end; await wait(12_000)) {
+    say("load", loadavg()[0].toFixed(0));
+    if (loadavg()[0] < 5) break;
+  }
   say("booted");
 
   const DRIVER = 4723;
@@ -135,7 +156,8 @@ async function iphone() {
   // (eager: go on when the page is there, not when its last picture is)
   const want = { browserName: "Safari", platformName: "iOS", pageLoadStrategy: "eager", "safari:useSimulator": true };
   let session;
-  for (const caps of [{ ...want, "safari:deviceUDID": d.udid }, want, { ...want, "safari:deviceUDID": d.udid }]) {
+  const this1 = { ...want, "safari:deviceUDID": d.udid };
+  for (const caps of [this1, want, this1, want, this1]) {
     try {
       session = await wd("POST", "/session", { capabilities: { alwaysMatch: caps } }, 180_000);
       break;
@@ -212,8 +234,9 @@ async function standIn() {
 
 /* ---------------------------------------------------------------- the hand */
 
-// whatever hangs, what was found so far is still told (the job itself is cut off after half an hour, without a word)
-setTimeout(() => (say("out of time"), process.exit(1)), 22 * 60_000).unref();
+// whatever hangs, what was found so far is still told: after 30 minutes this says so and ends (the step in the
+// workflow is cut off soon after, and what is in ios-touch/ still goes up)
+setTimeout(() => (say("out of time"), process.exit(1)), 30 * 60_000).unref();
 let bad = 0;
 const check = (isIt, what) => {
   say(isIt ? "ok  " : "FAIL", what);

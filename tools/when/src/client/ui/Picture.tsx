@@ -26,10 +26,13 @@ export function inviteLine(state: EventState, lang: Lang): string {
   return `${days}${lang === "zh" ? "，" : ". "}${t("deadlineMeta", { when: state.places ? callDeadline(state.places, state.deadline, lang) : deadlineLabel(state.deadline, lang) })}`;
 }
 
+/** Where it is, once that's known. */
+const placeOf = ({ where }: View): Picture["place"] => (where?.kind === "known" ? { name: where.name, ...(where.google ? { credit: "Google Maps" } : {}) } : undefined);
+
 /** The invitation: what it is, which days (and by when), who is at the table already, and a code in the middle of it. */
 export function invitePicture(state: EventState, view: View, link: string, lang: Lang): Picture {
   const guests = state.people.map((p, i): Seated => ({ name: p.name, tone: i, at: Object.keys(p.answers).length > 0 ? "yes" : "no" })).filter((guest) => guest.at === "yes");
-  return { kind: "invite", brand: BRAND, title: state.title, activity: view.activity, ask: t("picAsk"), days: inviteLine(state, lang), guests, scan: t("picScanInvite"), url: passed(link, "qr"), site: bare(link) };
+  return { kind: "invite", brand: BRAND, title: state.title, activity: view.activity, ask: t("picAsk"), days: inviteLine(state, lang), place: placeOf(view), guests, scan: t("picScanInvite"), url: passed(link, "qr"), site: bare(link) };
 }
 
 /** The result: the ticket, with who can make it in the words the page uses, and its forecast where there is one; a call's is the time in its other places. */
@@ -55,6 +58,7 @@ export function resultPicture(state: EventState, tally: Tally, view: View, link:
       ...(hours ? [{ text: hours, small: !say.call || hours.length > 9 }] : []),
       ...(say.call ? [{ text: say.whose, small: true }] : []),
     ],
+    place: placeOf(view),
     who: reason(tally, view.people, lang),
     coming: state.people.flatMap((p, i): Seated[] => (yes.includes(p.id) || maybe.includes(p.id) ? [{ name: p.name, tone: i, at: yes.includes(p.id) ? "yes" : "maybe" }] : [])),
     weather: weather ? weatherSaid(weather, lang) : elsewhere.length > 0 ? elsewhere.map(({ name, when }) => `${name} ${when}`).join(" · ") : undefined,

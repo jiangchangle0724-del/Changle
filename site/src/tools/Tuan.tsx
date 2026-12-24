@@ -33,7 +33,7 @@ export function Tuan() {
         lang={lang}
         category="tool"
         isNew={new Date().toISOString().slice(0, 10) < NEW_UNTIL}
-        line={zh ? "大温小店的好东西，点开就能下单" : "Small shops nearby. Order without signing up."}
+        line={zh ? "大温小店的好东西，点开就能下单" : "Good things from small shops nearby."}
         href={TUAN}
       />
     </section>

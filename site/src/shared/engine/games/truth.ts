@@ -1,9 +1,10 @@
-import { DARES, heatFor, LIMITS, limitsOf, promptText, SECRETS, TRUTHS, type Heat, type Limit, type Prompt } from "../../../data/truthDare";
+import { heatFor, LIMITS, limitsOf, promptText, type Heat, type Limit } from "../../../data/truthDare";
+import { cardAt, dealsNow, placesOf, woven, type CardKind as Kind } from "../../../data/truthFestive";
 import { TRUTH_FLIP_MS, type TruthTally, type TruthView } from "../../protocol";
+import { seasonOf } from "../../season";
 import { headStart } from "../../truthFair";
-import { clean, intIn, num, range, type Api, type GameDef } from "../api";
+import { clean, intIn, num, type Api, type GameDef } from "../api";
 
-type Kind = "truth" | "dare" | "secret";
 /** A card the table wrote, dropped in anonymously; dealt before the built-in ones. */
 type Slip = { id: string; k: "truth" | "dare"; text: string; by: string };
 
@@ -12,8 +13,6 @@ export const SLIP_MAX = 40;
 export const SLIP_TEXT = 60;
 /** 悄悄话: how long the coin spins before everyone sees how it landed (ms). */
 export const FLIP_MS = TRUTH_FLIP_MS;
-
-const LISTS: Record<Kind, Prompt[]> = { truth: TRUTHS, dare: DARES, secret: SECRETS };
 
 type S = {
   heat: Heat;
@@ -52,9 +51,9 @@ type S = {
   dDeck?: number[];
 };
 
-/** Mild deals only the mild cards, spicy only the spicy ones. */
-function deckFor(list: { heat: number }[], heat: number, api: Api) {
-  return api.shuffle(range(list.length).filter((i) => list[i].heat === heat));
+/** Mild deals only the mild cards, spicy only the spicy ones; on a feast its own are among them. */
+function deckFor(kind: Kind, heat: number, api: Api) {
+  return woven(api.shuffle(placesOf(kind, heat as Heat, seasonOf(api.now))), (i) => !!cardAt(kind, i)?.season);
 }
 
 /** Everyone here now, level with the others (truthFair): again whenever somebody comes, goes or comes back. */
@@ -126,24 +125,22 @@ function deal(s: S, kind: Kind, to: string, api: Api) {
       return;
     }
   }
-  const list = LISTS[kind];
-  const fits = (i: number) => clear(limitsOf(list[i].zh, kind), limits);
-  const take = (heat: number, fresh: boolean) => {
+  const tonight = seasonOf(api.now);
+  const take = (heat: number, fresh: boolean, any = false) => {
     const key = `${kind}${heat}`;
-    if (fresh || !s.decks[key]) s.decks[key] = deckFor(list, heat, api);
+    if (fresh || !s.decks[key]) s.decks[key] = deckFor(kind, heat, api);
     const deck = s.decks[key];
-    for (let at = deck.length - 1; at >= 0; at--) if (fits(deck[at])) return deck.splice(at, 1)[0];
+    for (let at = deck.length - 1; at >= 0; at--) {
+      const card = cardAt(kind, deck[at]);
+      if (dealsNow(card, heat as Heat, tonight) && (any || clear(limitsOf(card.zh, kind), limits))) return deck.splice(at, 1)[0];
+    }
     return null;
   };
   // this heat's deck, then the same reshuffled, then each milder heat; at worst the limits give way
   const heat = heatFor(s.heat, limits);
   let card: number | null = null;
   for (let h = heat; h >= 1 && card === null; h--) card = take(h, false) ?? take(h, true);
-  if (card === null) {
-    const deck = (s.decks[`${kind}${heat}`] ??= deckFor(list, heat, api));
-    card = deck.pop() ?? 0;
-  }
-  s.prompt = card;
+  s.prompt = card ?? take(heat, true, true);
   s.own = null;
 }
 
@@ -161,7 +158,7 @@ export const truth: GameDef<S> = {
       prompt: null,
       own: null,
       rand: false,
-      decks: { truth1: deckFor(TRUTHS, 1, api), dare1: deckFor(DARES, 1, api) },
+      decks: { truth1: deckFor("truth", 1, api), dare1: deckFor("dare", 1, api) },
       picked: {},
       head: Object.fromEntries(api.ids().map((id) => [id, 0])),
       swapped: [],
@@ -271,8 +268,8 @@ export const truth: GameDef<S> = {
       case "heat": {
         if (!host) return;
         s.heat = g.heat === 3 ? 3 : g.heat === 2 ? 2 : 1;
-        s.decks[`truth${s.heat}`] = deckFor(TRUTHS, s.heat, api);
-        s.decks[`dare${s.heat}`] = deckFor(DARES, s.heat, api);
+        s.decks[`truth${s.heat}`] = deckFor("truth", s.heat, api);
+        s.decks[`dare${s.heat}`] = deckFor("dare", s.heat, api);
         return;
       }
       case "skip": {
@@ -301,7 +298,7 @@ export const truth: GameDef<S> = {
   },
   view(s, pid, api): TruthView {
     fill(s, api);
-    const p = s.prompt !== null && s.kind ? LISTS[s.kind][s.prompt] : null;
+    const p = s.prompt !== null && s.kind ? cardAt(s.kind, s.prompt) : null;
     // a whisper is read by the one picked only, until the coin opens it to everyone
     const unheard = s.kind === "secret" && pid !== s.chosen && s.coin !== "open";
     return {
@@ -317,6 +314,7 @@ export const truth: GameDef<S> = {
       head: s.head,
       rand: s.rand,
       own: s.own !== null,
+      ...(p?.season && !unheard ? { season: p.season } : {}),
       slips: {
         truth: s.slips.filter((x) => x.k === "truth").length,
         dare: s.slips.filter((x) => x.k === "dare").length,

@@ -37,12 +37,12 @@ export async function drawCards(built: Built) {
       .replace(OWN_WORDS, '<img loading="lazy" $&');
   };
 
-  /** Over the app's empty #root. */
-  const root = (g: GameMeta) => `<div id="root"></div>
+  /** Over the app's empty #root. (`only`: a page in one language, with the guide under its card.) */
+  const root = (g: GameMeta, only?: Only) => `<div id="root"></div>
     <div id="shell" aria-hidden="true" style="position: absolute; inset: 0; z-index: 50; overflow: hidden; background: var(--color-bg); --gel: ${g.gel}">
       <div class="room-light"></div>
-      <div lang="zh-CN">${card(g, "zh")}</div>
-      <div lang="en">${card(g, "en")}</div>
+      ${only?.lang === "en" ? "" : `<div lang="zh-CN">${card(g, "zh")}</div>`}
+      ${only?.lang === "zh" ? "" : `<div lang="en">${card(g, "en")}</div>`}
       <script>${scripts[1]}</script>
     </div>`;
 
@@ -51,17 +51,22 @@ export async function drawCards(built: Built) {
     `<link rel="preload" as="image" href="${art("hero", g.id)}" fetchpriority="high" />`,
     ...filesOf(html, built, "GameModes"),
   ];
-  const drawn = (page: string, g: GameMeta) => {
+  const drawn = (page: string, g: GameMeta, only?: Only) => {
     const photo = OWN_WORDS.exec(card(g, "zh"))?.[1];
     const all = page
-      .replace('<html lang="zh-CN">', `<html lang="zh-CN" style="--light: ${g.gel}"${photo ? ` data-photo="${photo}"` : ""}>`)
+      .replace(/<html lang="([\w-]+)">/, `<html lang="$1" style="--light: ${g.gel}"${photo ? ` data-photo="${photo}"` : ""}>`)
       .replace('<meta name="viewport"', (first) => `<script>${scripts[0]}</script>\n    <style>${WHICH}</style>\n    ${first}`)
-      .replace('<div id="root"></div>', () => root(g));
+      .replace('<div id="root"></div>', () => root(g, only))
+      .replace(GUIDE, () => (only ? `<div>${only.guide}</div>` : ""));
     if (!["--light", WHICH, 'id="shell"'].every((part) => all.includes(part))) throw new Error(`no card in ${g.slug}'s page: did index.html change?`);
     return all;
   };
   return { head, drawn, scripts };
 }
+
+type Only = { lang: Lang; guide: string };
+/** Where src/home/DrawnCard.tsx leaves room for it, as src/ui/Guide.tsx does in the app. */
+const GUIDE = /<div data-guide=""><\/div>/g;
 
 /** A photograph on the card that is another one in each language (games/rules/frames.ts). */
 const OWN_WORDS = /class="rs-photo" src="([^"]*)\.(?:zh|en)\.webp"/;
@@ -74,7 +79,9 @@ const WHO = `
       (function () {
         var saved = {}, page = document.documentElement;
         try { saved = JSON.parse(localStorage.getItem("lazysusan.settings.v1")) || {}; } catch (e) {}
-        var zh = /^zh/i.test(saved.lang || (navigator.languages || [])[0] || navigator.language || "zh");
+        // (/zh/g/…, /en/g/…: a page in one language, whoever reads it)
+        var asked = /^[/](zh|en)[/]/.exec(location.pathname) || [];
+        var zh = /^zh/i.test(asked[1] || saved.lang || (navigator.languages || [])[0] || navigator.language || "zh");
         page.lang = zh ? "zh-CN" : "en";
         var soon = function (as, href) {
           var link = document.createElement("link");

@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { DEFAULT_SLICES, OWN_TOYS, WIDTHS, type Slice } from "../src/data/wheel";
-import { packWheel, readWheel } from "../src/games/wheel/presets";
+import { packWheel, readWheel } from "../src/games/wheel/code";
 
 const usage = { input_tokens: 1200, output_tokens: 500 };
 type Row = { kind: string; toy?: string; zh?: string; en?: string; size?: string };
@@ -90,7 +90,7 @@ assert.deepEqual(sent.tool_choice, { type: "tool", name: "make_wheel" });
 assert.deepEqual(JSON.parse(sent.messages[0].content), SAID, "the words and the table's two settings, and nothing else");
 assert.deepEqual(sent.tools[0].input_schema.properties.slices.items.properties.toy.enum, OWN_TOYS);
 // (every wheel fits in a link and comes back the same)
-const back = readWheel(packWheel("寿星专场", hers.slices));
+const back = readWheel(packWheel("寿星专场", hers.slices, "zh"));
 assert.deepEqual(back?.slices.map((x) => [x.kind, x.label.zh, x.label.en, x.w]), hers.slices.map((x) => [x.kind, x.label.zh, x.label.en, x.w]));
 console.log("ok   A member says a line and has a wheel: our own slices by name, theirs in both languages; it goes in a link.");
 

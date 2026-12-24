@@ -9,8 +9,8 @@ import type { PublicEvent, Published } from "../src/types";
 import worker from "../src/worker";
 import sample from "./fixtures/ics/sample-events.json";
 import luma from "./fixtures/luma/vancouver-2026-10-31.ics?raw";
-import vpl from "./fixtures/bibliocommons/vpl-2026-10-31-p1.json?raw";
-import rpl from "./fixtures/bibliocommons/rpl-2026-11-01-p1.json?raw";
+import vpl from "./fixtures/bibliocommons/vpl-2026-10-31.xml?raw";
+import rpl from "./fixtures/bibliocommons/rpl-2026-11-01.xml?raw";
 import ubc from "./fixtures/ical/ubc-2026-10-31.ics?raw";
 import { isListed, NOTHING_ON } from "./fakes";
 import bpl from "./fixtures/bpl/events-2026-11-01.json?raw";
@@ -282,11 +282,6 @@ describe("the calendar subscription through the Worker", () => {
     for (const table of ["events", "venues", "sources", "fetch_log", "review_queue", "runs", "eventbrite_follows"]) await env.DB.prepare(`DROP TABLE IF EXISTS ${table}`).run();
     await env.DB.prepare("DELETE FROM schema_migrations").run();
 
-    const emptyAfter = (page: string): string => {
-      const empty = JSON.parse(page);
-      empty.events.results = [];
-      return JSON.stringify(empty);
-    };
     const unexpected: string[] = [];
     const fetched = vi.spyOn(globalThis, "fetch").mockImplementation(async (input: RequestInfo | URL) => {
       const url = new URL(input instanceof Request ? input.url : String(input));
@@ -296,11 +291,8 @@ describe("the calendar subscription through the Worker", () => {
       if (url.hostname === "www.showpass.com") return new Response(JSON.stringify({ count: 0, next: null, previous: null, results: [] }));
       for (const [host, empty] of NOTHING_ON) if (host.test(url.hostname)) return new Response(empty);
       if (url.hostname === "api.lu.ma") return new Response(luma);
-      if (url.hostname === "gateway.bibliocommons.com") {
-        const lib = /\/libraries\/(\w+)\/events/.exec(url.pathname)?.[1];
-        const page = lib === "vpl" ? vpl : lib === "yourlibrary" ? rpl : null;
-        if (page) return new Response(url.searchParams.get("page") === "1" ? page : emptyAfter(page));
-      }
+      if (url.hostname === "vpl.bibliocommons.com") return new Response(vpl);
+      if (url.hostname === "yourlibrary.bibliocommons.com") return new Response(rpl);
       if (isListed(url)) return new Response("not found", { status: 404 });
       unexpected.push(url.toString());
       throw new Error(`Unexpected fixture request: ${url.hostname}`);

@@ -6,6 +6,7 @@ import { addDays } from "../time";
 import { AREAS, CATEGORIES, type Category } from "../types";
 
 import { countOf, deckOf, hourOf, href, inView, isOver, kindCounts, km, lasting, onDay, opensOn, PARTS, passes, rowsOf, shownIn, weekendOf, type Card, type Price, type Shown, type View, type World } from "./days";
+import { eatLink, mealsOf } from "./eat";
 import { dayOf, srcOf, type Ev, type Sky } from "./ev";
 import * as I from "./icons";
 import { ART, REST } from "./sky";
@@ -356,6 +357,21 @@ export function listHtml(v: View, w: World, s: Shown, open: string): string {
 
 const dist = (e: Ev, w: World) => (w.me && e.y !== undefined && e.z !== undefined ? km(w.me, e.y, e.z) : 9999);
 
+/** What's done once it's over, as you'd say it: a show watched, a class finished, the rest played. */
+const DONE: Partial<Record<Category, string>> = { shows: "看完", concerts: "看完", arts: "看完", career: "结束", social: "结束" };
+
+/** Where to eat before it or after it: a table in 随便 for that day and hour. */
+function mealHtml(e: Ev, day: string, w: World): string {
+  const meals = mealsOf(e, day, w.now);
+  if (!meals.length) return "";
+  const t = pick2(w.lang);
+  const name = { before: t("先吃再去", "Eat first"), after: t(`${DONE[e.c ?? "festivals"] ?? "玩完"}去吃`, "Afterwards") };
+  return (
+    `<section class="meal">${toy("food")}<div><h3>${t("去哪吃", "Where to eat")}</h3><p>${t("和朋友一人一票，挑一家", "Vote on a place with friends")}</p></div>` +
+    `<div class="meal-acts">${meals.map((m) => `<a class="btn" href="${esc(eatLink(e, m))}"><span>${name[m.way]}</span><small>${esc(clock(m.at, w.lang))}</small></a>`).join("")}</div></section>`
+  );
+}
+
 /** Everything about one event: its sheet in the app, and its own page (/go/e/<slug>). `h`: the heading's level. */
 export function eventHtml(e: Ev, day: string, w: World, h: 1 | 2): string {
   const lang = w.lang;
@@ -384,6 +400,7 @@ export function eventHtml(e: Ev, day: string, w: World, h: 1 | 2): string {
     `<ul class="facts">${facts}</ul>` +
     `<div class="acts"><button type="button" class="act save-big" aria-pressed="false">${I.HEART}<span>${t("想去", "Save")}</span></button><button type="button" class="act" data-do="share">${I.SHARE}<span>${t("叫上朋友", "Invite")}</span></button><a class="act" href="/go/e/${e.s}.ics?lang=${lang}">${I.CAL_ADD}<span>${t("加进日历", "Calendar")}</span></a></div>` +
     (e.u ? `<a class="btn wide" href="${esc(e.u)}" target="_blank" rel="noopener noreferrer"><span>${esc(e.f || e.p === undefined ? (zh ? `去${spaced}看详情` : `See it on ${e.n}`) : zh ? `去${spaced}买票` : `Tickets on ${e.n}`)}</span>${I.OUT}</a>` : "") +
+    mealHtml(e, day, w) +
     (same.length
       ? `<section class="others"><h3>${zh ? `还有 ${same.length} 场` : `${same.length} more ${same.length === 1 ? "session" : "sessions"}`}</h3><ul>${same
           .slice(0, 12)

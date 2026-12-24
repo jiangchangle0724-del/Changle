@@ -15,20 +15,21 @@ import { BASE } from "../../base";
 import { bookingClock, bookingDays, bookingPrice, BOOKINGS_PER_PHONE, dayNow, dayOf, lengthsOf, roomOf, startTimes, usualLength, type BookingPlan, type Held } from "../../engine/booking";
 import { TAIL_RE, phoneDigits, phoneText } from "../../engine/phone";
 import { clockOf } from "../../engine/slots";
+import { whereTo } from "../../engine/place";
 import { vancouverDay } from "../../engine/time";
 import { ApiFail, booted, bookingTail, getBook, getBooking, newKey, savedMe, saveMe } from "../api";
 import { bookingIcsUrl, changeBooking, placeBooking, rememberBooking, reviewBooking, sendBookingShot } from "../api-book";
 import { came } from "../came";
-import { getLang, inWeChat, slotDayWords, t, type Key } from "../i18n";
+import { getLang, slotDayWords, t, type Key } from "../i18n";
 import { lookHref } from "../look";
 import { go, replaceAddress } from "../nav";
 import { longText, priceLine, unitCount, useClock, WaitHere, whenIn } from "./BookCard";
-import { brandStyle, Ghosts, IconBack, IconCalendar, IconCheck, IconPin, IconPlus, initial, LangSwitch, Lines, money, Reach, Sheet, Toast, TopBar, Translated, useLang, useTitle, useWide } from "./common";
+import { brandStyle, Ghosts, IconBack, IconCheck, IconPin, IconPlus, initial, LangSwitch, Lines, money, Reach, Rests, Sheet, Toast, TopBar, Translated, useLang, useTitle, useWide } from "./common";
 import { confetti } from "./confetti";
 import { tick as felt } from "./haptic";
 import { PushToggle } from "./push";
 import { ReviewForm } from "./ReviewForm";
-import { QrCode, Stamp, TicketHead } from "./Ticket";
+import { Door, QrCode, Stamp, ThereAndThen, TicketHead } from "./Ticket";
 import { billText, DayPrices, dayState, DayStrip, dayWord, LongStepper, PeopleStepper, Times } from "./Times";
 
 const DAY_MINUTES = 24 * 60;
@@ -251,6 +252,7 @@ function Sheetful({ page, was, tail, asked, onAgain }: { page: BookPage; was: Bo
         <LangSwitch />
       </header>
 
+      <Rests away={shop.away} now={page.now} />
       <div class="checkout-ticket" style={brandStyle(shop.look.color)}>
         <div class="ticket-head">
           <TicketHead name={shop.name} logo={shop.look.logo} />
@@ -399,12 +401,13 @@ function Sheetful({ page, was, tail, asked, onAgain }: { page: BookPage; was: Bo
               <span>{plan.address}</span>
             </p>
           )}
+          {plan.exact && <p class="hint">{t(plan.ask ? "doorLater" : "doorAtOnce")}</p>}
           <p class="hint">{price !== null ? t("bookPay", { m: money(price) }) : t("bookPayThere")}</p>
           {kind.price !== null && kind.minutes === null && billText(plan) && <p class="hint">{t("bookBilled", { rule: billText(plan) })}</p>}
           {plan.hold > 0 && <p class="hint">{t("bookHold", { n: plan.hold })}</p>}
           {plan.ask && <p class="hint">{t("bookAsks")}</p>}
           {plan.note && <Lines class="hint" text={plan.note} />}
-          <Translated of={[page.shop.name, plan.address, plan.note, ...plan.kinds.flatMap((one) => [one.name, one.note])]} />
+          <Translated of={[page.shop.name, page.shop.away?.say, plan.address, plan.note, ...plan.kinds.flatMap((one) => [one.name, one.note])]} />
           {wide && foot}
         </section>
       </div>
@@ -418,16 +421,14 @@ function Sheetful({ page, was, tail, asked, onAgain }: { page: BookPage; was: Bo
 
 const LIVE_MS = 20_000;
 
-/** How long there is still to go: "2 小时 10 分", "3 天"; nothing once it has come. */
-function untilText(ms: number): string {
-  const minutes = Math.ceil(ms / 60_000);
+/** How long there is still to go, as somebody would say it: "25 分钟", "2 小时 10 分", "9 小时", and from a day on by the calendar, "2 天". */
+function untilText(now: number, at: number): string {
+  const minutes = Math.ceil((at - now) / 60_000);
   if (minutes < 60) return t("longMinutes", { n: Math.max(1, minutes) });
-  if (minutes < 48 * 60) {
-    const hours = Math.floor(minutes / 60);
-    const rest = minutes % 60;
-    return rest ? `${t("longHours", { n: hours })} ${t("longMinutes", { n: rest })}` : t("longHours", { n: hours });
-  }
-  return t("bkDays", { n: Math.round(minutes / DAY_MINUTES) });
+  if (minutes >= DAY_MINUTES) return t("bkDays", { n: Math.max(1, Math.round((Date.parse(vancouverDay(at)) - Date.parse(vancouverDay(now))) / 86_400_000)) });
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest && hours < 6 ? `${t("longHours", { n: hours })} ${t("longMinutes", { n: rest })}` : t("longHours", { n: hours });
 }
 
 export function BookingView({ code, fresh, moved, asked = false }: { code: string; fresh: boolean; moved: boolean; /** from 评价提醒 */ asked?: boolean }) {
@@ -520,7 +521,7 @@ export function BookingView({ code, fresh, moved, asked = false }: { code: strin
           >
             <h1 class="panel-title">{t("bkTailTitle", { code })}</h1>
             <label class="field">
-              <span class="field-label">{t("tailLabel")}</span>
+              <span class="field-label">{t("bkTailLabel")}</span>
               <input type="text" name="tail" inputMode="numeric" pattern="[0-9]*" maxLength={4} autocomplete="off" class="code-input" value={typed} aria-invalid={problem ? "true" : undefined} onInput={(event) => setTyped(event.currentTarget.value.replace(/\D/g, "").slice(0, 4))} />
             </label>
             {problem && (
@@ -541,7 +542,7 @@ export function BookingView({ code, fresh, moved, asked = false }: { code: strin
   const over = gone || booking.status === "done" || booking.status === "noshow";
   const coming = booking.status === "new" || booking.status === "confirmed";
   const title: Key = gone ? "bkStageGone" : booking.status === "new" ? "bkStageWait" : booking.status === "here" ? "bkStageHere" : booking.status === "done" ? "bkStageDone" : booking.status === "noshow" ? "bkStageMissed" : "bkStageOk";
-  const line = gone ? (booking.byShop ? t("bkByShop") : "") : booking.status === "new" ? t("bkWaitLine") : booking.status === "confirmed" ? (now < booking.at ? t("bkIn", { time: untilText(booking.at - now) }) : t("bkNow")) : "";
+  const line = gone ? (booking.byShop ? t("bkByShop") : "") : booking.status === "new" ? t("bkWaitLine") : booking.status === "confirmed" ? (now < booking.at ? t("bkIn", { time: untilText(now, booking.at) }) : t("bkNow")) : "";
   const { top, date } = slotDayWords(vancouverDay(booking.at), vancouverDay(now));
   const people = booking.people > 1 ? t("bookPeopleN", { n: booking.people }) : booking.people === 1 ? t("bookPeopleOne") : "";
   const again = `${BASE}/s/${shop.slug}/book?kind=${booking.kind}`;
@@ -594,6 +595,7 @@ export function BookingView({ code, fresh, moved, asked = false }: { code: strin
                   {page.address && <p class="ticket-address">{page.address}</p>}
                 </div>
               </div>
+              <Door door={page.door} place={whereTo(page.door, page.address) || page.address} soon="doorSoon" />
             </div>
             <div class="ticket-foot">
               {coming && (
@@ -635,21 +637,7 @@ export function BookingView({ code, fresh, moved, asked = false }: { code: strin
           </a>
         )}
         {coming && (
-          <div class="book-acts">
-            {/* (WeChat's own browser can't take a calendar file) */}
-            {!inWeChat() && (
-              <a class="btn btn-quiet" href={bookingIcsUrl(shop.slug, booking, getLang())}>
-                <IconCalendar />
-                {t("opensCalendar")}
-              </a>
-            )}
-            {page.address && (
-              <a class="btn btn-quiet" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(page.address)}`} target="_blank" rel="noopener noreferrer">
-                <IconPin size={18} />
-                {t("bkWay")}
-              </a>
-            )}
-          </div>
+          <ThereAndThen place={page.door ? "" : whereTo(page.address) || page.address} ics={bookingIcsUrl(shop.slug, booking, getLang())} />
         )}
         {live && !shop.demo && <PushToggle where={{ kind: "booking", code: booking.code, tail }} label={t("pushMe")} say={setToast} />}
 

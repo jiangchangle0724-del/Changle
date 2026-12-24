@@ -2,7 +2,7 @@
 // made here and signed with RSA keys made here; GitHub's list of keys, and the runner that gives the
 // job its token, are stand-ins. In the Workers runtime (local KV); no network.
 import { env } from "cloudflare:workers";
-import vpl from "./fixtures/bibliocommons/vpl-2026-10-31-p1.json?raw";
+import vpl from "./fixtures/bibliocommons/vpl-2026-10-31.xml?raw";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { handOver, handoffCredential, signInWith, takeHandoff, type Get } from "../src/handoff";
 import { ASK_GITHUB_EVERY_MS, forgetGithubKeys, GITHUB_KEYS_URL, githubToken, HANDOFF_AUDIENCE, KEYS_FRESH_MS, KEYS_KV_KEY, verifyGithubToken } from "../src/oidc";
