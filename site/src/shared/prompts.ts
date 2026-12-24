@@ -73,7 +73,7 @@ export type Pace = { n: number; depth: (i: number) => number; random?: () => num
 /** What `deal` needs to know of a card. */
 type Listed = { cat: string; fam?: string; off?: boolean };
 /** Dealt at this table: by its own 分类, or as what it counts as at a family one (data/prompts.ts, `fam`). */
-const suits = (card: Listed, packs: readonly string[]) => packs.includes(card.cat) || (!!card.fam && packs.includes(card.fam));
+export const suits = (card: Listed, packs: readonly string[]) => packs.includes(card.cat) || (!!card.fam && packs.includes(card.fam));
 
 /**
  * 分类: the next card for the categories in `packs`. `pile` holds the places (in `cards`) not dealt
@@ -144,6 +144,22 @@ export const PROMPTS_FLIP = 110;
 export const promptsFlips = (n: number) => 260 + PROMPTS_FLIP * n;
 /** 全家版 online: so long after the last face has turned, whoever folded their last finger is called on stage (ms). */
 export const PROMPTS_STAGE = 2000;
+
+/** How much a card people write themselves holds: forty Chinese characters, or eighty letters (the longest of the deck's own). */
+export const CARD_ROOM = 40;
+const takes = (c: string) => (/[⺀-￯“”…—]/.test(c) || c > "\uffff" ? 1 : 0.5);
+export const roomTaken = (text: string) => Math.ceil([...text].reduce((n, c) => n + takes(c), 0));
+/** As much of it as a card holds. */
+export function fitCard(text: string): string {
+  let room = CARD_ROOM;
+  let kept = "";
+  for (const c of text) {
+    room -= takes(c);
+    if (room < 0) break;
+    kept += c;
+  }
+  return kept.trim();
+}
 
 /*
  * 点名卡: a card with {who} names a player at the table, picked when it's dealt. That player sits

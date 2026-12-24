@@ -40,11 +40,14 @@ const tools: Record<string, T> = {
   wish: { zh: "许愿罐", en: "The Wish Jar" },
   // (a game's level of the day, which a friend's link leads straight to: games/hide-crowd/src/client/track.ts)
   "hide-today": { zh: "藏在人群里 · 今日一关", en: "Hide in the Crowd · Today" },
+  // (the third way to play 我从来没有, each round of it: games/WhoDecks.tsx, online/games/NetWho.tsx)
+  "prompts-who": { zh: "我从来没有 · 谁干的", en: "Never Have I Ever · Who Did It" },
   // (你画我猜's drawings that are sent as links: party/draw/friend/send.ts)
   "draw-friend": { zh: "画给朋友猜", en: "Draw for a friend" },
 };
 /** whose toy stands for it, where that isn't its own id */
-const toy = (id: string) => (id === "hide-today" ? "hide" : id);
+const toys: Record<string, string> = { "hide-today": "hide", "prompts-who": "bag-left" };
+const toy = (id: string) => toys[id] ?? id;
 /** What people do in a tool, in order. One that counts any of the three in the middle gets its steps shown (grow-C1-events.md). */
 const steps = {
   start: { zh: "建了", en: "Made" },
