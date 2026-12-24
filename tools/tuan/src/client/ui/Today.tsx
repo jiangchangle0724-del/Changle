@@ -43,7 +43,7 @@ export function Today() {
       title={t("wbToday")}
       line={({ now, shop }) => {
         const shut = shutWord(shop);
-        return shut ? <span class="chip chip-bad">{t(shut)}</span> : <p class="hint">{dayText(now)}</p>;
+        return shut ? <span class={shop.give ? "chip" : "chip chip-bad"}>{t(shut)}</span> : <p class="hint">{dayText(now)}</p>;
       }}
       without={(home) => <NoShop home={home} />}
     >
@@ -99,6 +99,7 @@ function TodayAt({ desk }: { desk: DeskAt }) {
   // what to do; how it's selling; what it sells; and what else wants a look
   const work = (
     <>
+      {shop.give && <Given shop={shop} give={shop.give} ready={way !== null} now={now} say={say} load={load} />}
       {live && !looking && <AwayBar shop={shop} now={now} say={say} load={load} />}
       {live && way && !looking && can(shop.rights, "handle") && <BellCard books={only} say={say} />}
       {asked && (
@@ -150,7 +151,7 @@ function TodayAt({ desk }: { desk: DeskAt }) {
           <span class="chip">{t("helperChip")}</span> {t("helperHome")}
         </p>
       )}
-      {live && selling.length > 0 && (
+      {(live || shop.give) && selling.length > 0 && (
         <section class="wb-part" aria-labelledby="wb-selling">
           <h2 class="wb-part-title" id="wb-selling">
             {t(goods ? "wbSelling" : "wbLists")}
@@ -211,6 +212,13 @@ function TodayAt({ desk }: { desk: DeskAt }) {
       )}
     </>
   );
+}
+
+/** 帮人开店 (T122): over a shop that waits to be taken, for the site's owner alone, so its script comes only here. */
+function Given(props: Parameters<typeof import("./Give").GiveCard>[0]) {
+  const [part, setPart] = useState<typeof import("./Give") | null>(null);
+  useEffect(() => void import("./Give").then(setPart, () => props.say(t("netDown"))), []);
+  return part && <part.GiveCard {...props} />;
 }
 
 /** The three things orders wait for: how many of each, a tap from the list of them. All done: said so. */
