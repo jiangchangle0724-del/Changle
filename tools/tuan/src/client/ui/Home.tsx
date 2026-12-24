@@ -325,7 +325,7 @@ export function Home({ search }: { search: URLSearchParams }) {
       </ul>
     </section>
   );
-  const foundShops = <SmallShops shops={shops} id="home-shops" title={t("tabShops")} count />;
+  const foundShops = <SmallShops shops={shops} id="home-found" title={t("tabShops")} count />;
 
   return (
     // (a tap on what was found keeps the search on this phone)

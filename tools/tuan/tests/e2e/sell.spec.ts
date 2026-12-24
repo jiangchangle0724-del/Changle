@@ -61,10 +61,10 @@ test("开店: the films one at a time in the reader's language, the questions, a
   await fits(page, "开店 in English");
 });
 
-test("开店's ways in: home's call to merchants, and the line under a shop's page", async ({ browser, request }) => {
+test("开店's ways in: 商家's call to merchants, and the line under a shop's page", async ({ browser, request }) => {
   const at = await start(request);
   const page = await phone(browser);
-  await page.goto("/tuan/");
+  await page.goto("/tuan/shops");
   await expect(page.getByRole("link", { name: "看看怎么开店" })).toHaveAttribute("href", "/tuan/sell");
   await page.goto(`/tuan/s/${at.slug}`);
   await expect(page.getByRole("link", { name: "想开一家自己的小店？温村好物不抽成" })).toHaveAttribute("href", "/tuan/sell");

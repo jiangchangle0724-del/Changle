@@ -145,9 +145,13 @@ for (const viewport of [{ width: 320, height: 640 }, { width: 390, height: 844 }
     const url = "/tuan/t/" + id;
     await page.goto("/tuan/");
     await page.getByRole("searchbox").fill(name);
-    await page.locator('a.store[href="/tuan/s/' + slug + '"]').waitFor();
+    await page.locator('a.kept-card[href="/tuan/s/' + slug + '"]').waitFor();
     await page.locator('.good-cell a[href^="' + url + '/"]').first().waitFor();
     await check(page, "home");
+    await page.goto("/tuan/shops");
+    await page.getByRole("searchbox").fill(name);
+    await page.locator('a.store[href="/tuan/s/' + slug + '"]').waitFor();
+    await check(page, "shops");
     await page.goto("/tuan/s/" + slug);
     await page.locator(".shop-buys").waitFor();
     await check(page, "shop");

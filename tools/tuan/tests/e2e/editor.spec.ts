@@ -820,33 +820,33 @@ test("a shop's page reads like a delivery app's store: how its goods reach you u
   await expect(buyer.locator(".tabs-line .tab")).toHaveText(["热卖", "米面", "蛋肉", "小料"]);
 });
 
-test("keeping a shop: a heart on its card on home and on its page, the kept ones in a row near the top of home; its card says how its goods reach you", async ({ browser, request }) => {
+test("keeping a shop: a heart on its card in 商家 and on its page, the kept ones in a row near the top there; its card says how its goods reach you", async ({ browser, request }) => {
   const { slug, name } = await shopOnly(request);
   await storeOf(request, slug);
   const buyer = await phone(browser);
-  await buyer.goto("/tuan/");
+  await buyer.goto("/tuan/shops");
   const card = buyer.locator(".store-cell", { has: buyer.locator(".store-name", { hasText: name }) });
   await expect(card.locator(".store-when")).toHaveText("3 处自提 · 也送货");
-  await expect(buyer.locator("#home-kept")).toHaveCount(0);
+  await expect(buyer.locator("#shops-kept")).toHaveCount(0);
   const heart = card.getByRole("button", { name: `收藏 ${name}` });
   await expect(heart).toHaveAttribute("aria-pressed", "false");
   await heart.click();
   await expect(heart).toHaveAttribute("aria-pressed", "true");
   await expect(buyer.locator(".kept-card .kept-name")).toHaveText([name]);
   await expect(buyer.locator(".kept-card")).toHaveAttribute("href", `/tuan/s/${slug}`);
-  await fits(buyer, "home with a kept shop");
+  await fits(buyer, "商家 with a kept shop");
   // kept on this phone: still there when it comes back, and on the shop's own page
   await buyer.reload();
   await expect(buyer.locator(".kept-card .kept-name")).toHaveText([name]);
   await buyer.locator(".kept-card").click();
   const own = buyer.locator(".shop-title").getByRole("button", { name: `收藏 ${name}` });
   await expect(own).toHaveAttribute("aria-pressed", "true");
-  // let go there, it leaves home's row
+  // let go there, it leaves the row
   await own.click();
   await expect(own).toHaveAttribute("aria-pressed", "false");
-  await buyer.goto("/tuan/");
+  await buyer.goto("/tuan/shops");
   await expect(buyer.locator(".store-name", { hasText: name })).toBeVisible();
-  await expect(buyer.locator("#home-kept")).toHaveCount(0);
+  await expect(buyer.locator("#shops-kept")).toHaveCount(0);
 });
 
 test("a good's price before: the merchant writes it, buyers see it struck through with what they save, checkout adds up the saving; an order handed over goes again from its page", async ({ browser, request }) => {
@@ -1476,7 +1476,7 @@ test("我的券: the coupons claimed on this phone, each to use where it's from;
   await expect(buyer.locator(".coupon", { hasText: "$5" }).locator(".coupon-take")).toHaveText("已领");
 });
 
-test("the app's three places along the bottom: home, the carts on this phone, and 我的 with its orders, kept shops and reviews", async ({ browser, request }) => {
+test("the app's four places along the bottom: home, 商家, the carts on this phone, and 我的 with its orders, kept shops and reviews", async ({ browser, request }) => {
   const { slug, name } = await shopOnly(request);
   const id = await storeOf(request, slug);
   const buyer = await phone(browser);
@@ -1488,7 +1488,7 @@ test("the app's three places along the bottom: home, the carts on this phone, an
   await expect(buyer.locator(".tabbar")).toHaveCount(0);
   await buyer.goto("/tuan/");
   const tabs = buyer.locator(".tabbar");
-  await expect(tabs.getByRole("link")).toHaveText(["首页", /购物车/, "我的"]);
+  await expect(tabs.getByRole("link")).toHaveText(["首页", "商家", /购物车/, "我的"]);
   await expect(tabs.getByRole("link", { name: "首页" })).toHaveAttribute("aria-current", "page");
   await expect(tabs.locator(".tabbar-badge")).toHaveText("1");
   await fits(buyer, "home with its tabs");
@@ -1771,19 +1771,19 @@ test("定时开团: the merchant sets a time for a group buy to open; buyers see
   await expect(waiting.locator(".hero .state")).toHaveText(/^截单 /);
 });
 
-test("定时开团 on home: the group buys put up ahead in a row of their own, each saying when it opens", async ({ browser, request }) => {
+test("定时开团 on home: a group buy put up ahead is a ticket after those open now, and says when it opens", async ({ browser, request }) => {
   // (home shows the soonest to open first, only so many: this one opens before the others these tests put up)
   const opensAt = Math.ceil((Date.now() + 20 * 60_000) / 60_000) * 60_000;
   const at = await start(request, { opensAt, title: `周六草莓团 ${Math.random().toString(36).slice(2, 7)}` });
   const title = (await offerOf(request, at.id)).offer.title;
   const buyer = await phone(browser);
   await buyer.goto("/tuan/");
-  const coming = buyer.locator(".home-block", { has: buyer.locator("#home-soon") });
-  await expect(coming.locator(".home-title")).toContainText("即将开团");
-  const card = coming.locator(".soon li", { hasText: title });
-  await expect(card.locator(".soon-when")).toHaveText(new RegExp(` ${vancouverClock(opensAt).slice(11)} 开团$`));
-  // (not among the ones open now)
-  await expect(buyer.locator(".home-block", { has: buyer.locator("#home-open") }).locator(".deck li", { hasText: title })).toHaveCount(0);
+  const card = buyer.locator(".deck > li", { hasText: title });
+  await expect(card.locator(".badge").first()).toHaveText("即将开团");
+  await expect(card.locator(".stub-fact").first()).toHaveText(new RegExp(`^开团.+ ${vancouverClock(opensAt).slice(11)}$`));
+  // (none that's open now comes after it)
+  expect(await buyer.locator(".deck > li").evaluateAll((all) => all.map((one) => one.textContent!.includes("即将开团")).join())).toMatch(/^(false,)*(true,?)+$/);
+  await card.scrollIntoViewIfNeeded();
   await fits(buyer, "home with a group buy about to open");
   await card.locator("a").click();
   await expect(buyer).toHaveURL(new RegExp(`${at.url}$`));

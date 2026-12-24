@@ -34,6 +34,17 @@ test("a buyer's screens: home, a shop, a group buy, a good's details, kinds and 
   await expect(buyer.locator("section[aria-labelledby='home-goods'] .good-mark").first()).toBeVisible();
   await scan("home, searching");
   await search.fill("");
+  // (down its goods, the kinds by name under the search)
+  await buyer.locator(".home-all").evaluate((el) => el.scrollIntoView());
+  await expect(buyer.locator(".finder-kinds")).toBeVisible();
+  await scan("home, down its goods");
+  // 商家 (T129): the shops, and a search for one that isn't there
+  await buyer.goto("/tuan/shops");
+  await expect(buyer.locator(".store-cell").first()).toBeVisible();
+  await scan("商家");
+  await buyer.getByRole("searchbox").fill("没有这家店");
+  await expect(buyer.locator(".shops-none .btn")).toBeVisible();
+  await scan("商家, nothing found");
   await buyer.goto(`/tuan/s/${at.slug}`);
   await expect(buyer.locator(".shop-head")).toBeVisible();
   await buyer.locator(".good-buy button.add").first().click();
@@ -131,6 +142,9 @@ test("a buyer's screens on a computer (T99): home, a shop, a good, a group buy a
   await page.goto("/tuan/");
   await expect(page.locator("ul.deck > li").first()).toBeVisible();
   await scan("home");
+  await page.goto("/tuan/shops");
+  await expect(page.locator(".store-cell").first()).toBeVisible();
+  await scan("商家");
   await page.goto(`/tuan/s/${at.slug}`);
   await page.locator(".good-buy button.add").first().click();
   await expect(page.locator(".dock")).toBeVisible();

@@ -125,6 +125,7 @@ for (const [lang, width] of [["zh-CN", 320], ["zh-CN", 393], ["en-CA", 393], ["e
       // (what other tests left there stays out of the picture)
       home.shops = home.shops.filter((shop) => shop.slug === slug || shop.slug === farm.slug);
       home.offers = home.sales = [];
+      home.all = { goods: [], total: 0 };
       // (one of the best sellers is among the shops' goods as well: it's said once)
       home.goods = [goods[0], { ...goods[0], id: "zzzzzz", name: "蝴蝶酥" }].map((good) => ({ ...good, shop: { slug, name } }));
       home.top = { best: goods.slice(0, 3).map((good, at) => ({ ...tile(good), buyers: 12 - at * 3 })), picks: goods.slice(3).map(tile) };
@@ -160,6 +161,7 @@ test("an example shop's goods say they are, and count for nobody", async ({ brow
     home.top = { best: [], picks: [] };
     home.shops = home.shops.filter((one) => one.slug === slug);
     home.sales = [];
+    home.all = { goods: [], total: 0 };
     home.goods = store!.goods.map((good) => ({ ...good, offerId: store!.id, shop: { slug, name: shop.name } }));
   });
   await page.goto("/tuan/");

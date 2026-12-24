@@ -86,6 +86,8 @@ new MutationObserver(changes => {
 // the history; the page starts without them, so the mark goes.
 if (history.state?.sheet || history.state?.checkout) history.replaceState(null, "");
 
+/** Where the door leads back to: home, or 商家. */
+const frontOf = (page: "home" | "shops") => (page === "home" ? `${BASE}/` : `${BASE}/shops`);
 const route = (path: string) => (path.startsWith(BASE + "/") ? buyerPage(partsOf(path)) : null);
 
 function changeOf(query: URLSearchParams) {
@@ -214,7 +216,7 @@ function Page({ path, query }: { path: string; query: URLSearchParams }) {
     else if (page === "home" || page === "shops" || page === "order" || page === "privacy") track({ kind: "view", page });
     else if (page !== "offer" && page !== "good") track({ kind: "view", page: "other" });
     // (home and 商家, come to from another page: the door is there too)
-    if (page === "home" || page === "shops") void atTheDoor("tuan", page === "home" ? `${BASE}/` : `${BASE}/shops`);
+    if (page === "home" || page === "shops") void atTheDoor("tuan", frontOf(page));
   }, []);
   switch (page) {
     case "privacy": return <LazyPrivacy render={({ Privacy }) => <Privacy />} />;
@@ -297,5 +299,6 @@ const open = () => (!wanted || pagesOf(wanted).ready() ? start() : void pagesOf(
 // The door (进门先登录, which the owner shuts in changle.ca's back office): with nobody signed in on this
 // phone the front page may have to wait for a sign-in, so the opening screen stays up till that's known.
 // A phone that found it open last time doesn't wait, and a shop's or a group buy's link never does.
-if (parts.length || signedIn() || shutLast("tuan") === false) open();
-else void atTheDoor("tuan", `${BASE}/`).then(gone => gone || open());
+// (商家 is a front page too, T129)
+if ((page !== "home" && page !== "shops") || signedIn() || shutLast("tuan") === false) open();
+else void atTheDoor("tuan", frontOf(page)).then(gone => gone || open());
