@@ -341,8 +341,8 @@ type PadInput = {
 - **榜**：一台设备留最快的一次，改了名字再交一次就换名字；最多记 100 个人、给出去前 8 个；一样快的算追上了。发的人自己跑的不进榜。
 - **名字**：没起过名字的，发之前问一句（`openNamer`）；追的人先随便叫一样吃的，在榜上点自己那一行就能改，用新名字再交一次。
 - **接口**：`POST /hang-on/api/chase`（放影子，十分钟 20 个）、`GET /hang-on/api/chase/编号`、`POST /hang-on/api/chase/编号`（交成绩，十分钟 80 份）。`GET /hang-on/c/编号` 给的就是主机页：影子写在 `<script type="application/json" id="chase">` 里（不用再问一趟），标题、说明、`og:` 和打开那几秒的一行字换成他的，图是 `public/chase.jpg`（`scripts/pictures.mjs chase` 从游戏里拍的）。没有这个编号写 `{ gone: true }`，页面说一声「链接过期了」，照常玩。`wrangler.jsonc` 的 `run_worker_first` 里有 `/hang-on/c/*`。
-- **发出去**（`src/ui/chase-card.ts`，用到才下）：先放影子再画图（自己举着手、身后一串影子、几秒、大一点的码）；「把链接发给朋友」用系统的分享，没有就连标题带链接一起复制；微信里图放前面，长按就能转发。同一次、同一个名字只放一条链接。
-- **有人来追过**（`Chaser.check`）：发过的（`localStorage hang-on:sent`，最多六条）回到大厅时问最近三条，一分钟最多一次；有新成绩就在关卡卡片上面冒一条「阿花 追上你了！快 2.5 秒」，点开看榜，看过就收。
+- **发出去**（`src/ui/chase-card.ts`，用到才下）：先放影子再画图（自己举着手、身后一串影子、几秒、大一点的码）；「把链接发给朋友」用系统的分享，没有就连标题带链接一起复制；微信里图放前面，长按就能转发。同一次、同一个名字只放一条链接。这张纸开着的时候，这一页自己的地址和标题就是那条链接（微信右上角直接转发，发出去的也是它），关上换回来。
+- **有人来追过**（`Chaser.check`）：发过的（`localStorage hang-on:sent`，最多六条）回到大厅时问最近三条，一分钟最多一次；有新成绩就在关卡卡片上面冒一条「阿花 追上你了！快 2.5 秒」，点开看榜，看过就收。榜上有「去追回来」（到那一关，一个人闯）和「再发给别人」（还是那条链接，图重画一张）。成绩没交上去的，结算页那一句点一下再交。
 - 手柄（电视局一个人玩）：`Menu.chase`（`ChaseView`）带着榜和这一次的结果，手柄上看得到，发不出去（影子在主机上）。老页面不认得它，照平常画。
 - 计数（`hangon-chase`）：share 发出去、open 朋友点开、start / again 开追、fill 追到了顶、set 追完又发了自己的。
 - 查：`src/chase.test.ts`、`src/server/chase.test.ts`、`src/host/chaser.test.ts`、`src/ui/chase.test.ts`、`src/host/lobby.test.ts` 最后两条、`npm run chase-check`（两部手机走一遍，再是链接过期、来了别人、电脑、长名字、英文、宽字体，七种大小）、`npm run safari-check`（Safari 的引擎）。

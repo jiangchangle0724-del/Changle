@@ -64,6 +64,8 @@ export interface ResultsActions {
   /** 来追我：把影子发给朋友（追上了就是回敬）；改朋友看到的名字。 */
   chase?(): void;
   rename?(): void;
+  /** 没交上去的成绩再交一次。 */
+  retry?(): void;
 }
 export interface ResultsView {
   readonly el: HTMLElement;
@@ -197,7 +199,8 @@ export function mountResults(parent: HTMLElement, act: ResultsActions, opts: { t
       betrayals.length
         ? h('div', { class: 'betray' }, h('h3', { text: tr('谁松的手', 'Who let go') }), h('ul', { id: 'betrayList' }, ...betrayals.map(([by, victim, n]) => h('li', { text: tr(`${name(by)} 放掉了 ${name(victim)}${n > 1 ? ` ×${n}` : ''}`, `${name(by)} dropped ${name(victim)}${n > 1 ? ` ×${n}` : ''}`) }))))
         : null,
-      cv?.run && !cv.own && cv.run.state !== 'done' ? h('p', { class: 'res-chase-note', id: 'chaseLine', text: cv.run.state === 'sending' ? tr(`正在告诉 ${cv.name}…`, `Letting ${cv.name} know…`) : tr('网不好，这次的成绩没交上去', 'Bad connection: this time was not sent') }) : null,
+      cv?.run && !cv.own && cv.run.state === 'sending' ? h('p', { class: 'res-chase-note', id: 'chaseLine', text: tr(`正在告诉 ${cv.name}…`, `Letting ${cv.name} know…`) }) : null,
+      cv?.run && !cv.own && cv.run.state === 'failed' ? (act.retry ? key('chaseLine', 'res-chase-note', [tr('网不好，成绩没交上去。点一下再交', 'Your time was not sent. Tap to try again')], act.retry) : h('p', { class: 'res-chase-note', id: 'chaseLine', text: tr('网不好，这次的成绩没交上去', 'Bad connection: this time was not sent') })) : null,
     );
     const nextText = mode === 'rain' ? tr('接着闯关', 'Keep climbing') : mode === 'last' || mode === 'gold' ? tr('换个场地', 'Next arena') : tr('下一关', 'Next level');
     // 568 宽的小手机上英文放不下，换短的（results.css）

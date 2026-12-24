@@ -71,7 +71,9 @@ describe('来追我：主机记的账', () => {
     expect(c.view(sim)?.run?.state).toBe('failed');
     name = '阿花';
     net.sendRun.mockResolvedValueOnce({ rows: [row('阿花', 25, 5, true)], of: 1, won: 1, rank: 1, best: 25 });
-    await c.again();
+    const going = c.again();
+    expect(c.view(sim)?.run?.state).toBe('sending');
+    await going;
     expect(net.sendRun).toHaveBeenLastCalledWith('ABCD2345', expect.objectContaining({ name: '阿花', t: 25 }));
     expect(c.view(sim)).toMatchObject({ rows: [{ name: '阿花' }], run: { state: 'done' } });
   });
@@ -82,6 +84,7 @@ describe('来追我：主机记的账', () => {
     await c.finish(sim, 20);
     expect(net.sendRun).not.toHaveBeenCalled();
     expect(c.view(sim)).toMatchObject({ own: true, run: { t: 20, state: 'done', rank: null } });
+    expect([c.rival, make({ ...link, id: 'BBBB3333' }).rival]).toEqual([false, true]);
   });
   it('同一次、同一个名字只放一条链接；换了名字是新的一条；放不上去就抛，下次重新放', async () => {
     const c = make(null);

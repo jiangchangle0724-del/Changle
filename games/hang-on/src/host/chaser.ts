@@ -76,6 +76,10 @@ export class Chaser {
     this.stale = !!came && o.version(came.level) !== came.v;
   }
 
+  /** 追的是别人的影子（不是自己发出去的那条）。 */
+  get rival(): boolean {
+    return !!this.active && !this.own;
+  }
   /** 正在追谁；没在追是 null。 */
   get active(): Chase | null {
     return this.c && this.o.solo(this.c.level) ? this.c : null;
@@ -103,10 +107,14 @@ export class Chaser {
     this.o.changed();
     if (!this.own) await this.hand(c.id, res);
   }
-  /** 改了名字：同一份成绩用新名字再交一次。 */
+  /** 同一份成绩再交一次：改了名字，或者刚才没交上去。 */
   async again(): Promise<void> {
     const { c, res } = this;
     if (!c || !res || this.own || res.id !== c.id) return;
+    if (res.state === 'failed') {
+      this.res = { ...res, state: 'sending' };
+      this.o.changed();
+    }
     await this.hand(c.id, res);
   }
   private async hand(id: string, res: NonNullable<Chaser['res']>): Promise<void> {

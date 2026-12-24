@@ -191,7 +191,13 @@ try {
   check('没追上：写差几秒，影子排前面，最大的键是「再追一次」', /^就差 \d\.\d 秒！$/.test(await text(b, '#winTitle')) && lost.length === 2 && lost[0] === '小明*' && lost[1].endsWith('!') && (await text(b, '#againBtn')) === '再追一次' && (await b.locator('#againBtn.big').count()) === 1, `${await text(b, '#winTitle')} ${lost.join('、')}`);
   await everySize(b, '没追上', '#results');
   await shot(b, 'lost');
+  // 交成绩的时候断网：说没交上去，点一下再交
+  await b.route('**/hang-on/api/chase/*', (r) => r.abort());
   await climb(b, Math.max(3.4, t - 2.5), '#againBtn');
+  await b.locator('button#chaseLine').waitFor({ state: 'visible', timeout: 10000 });
+  await b.unroute('**/hang-on/api/chase/*');
+  check('断网：说成绩没交上去，点一下再交', /没交上去/.test(await text(b, '#chaseLine')));
+  await b.locator('button#chaseLine').click();
   await b.waitForFunction(() => !document.getElementById('chaseLine'), null, { timeout: 10000 });
   const won = await row(b);
   check('追上了：自己排前面，最大的键是「回敬」', (await text(b, '#winTitle')) === '追上了！' && /^比小明快 \d\.\d 秒！$/.test(await text(b, '#versus')) && won[0].endsWith('!') && won[1] === '小明*' && (await text(b, '#chaseBtn')) === '回敬 小明', won.join('、'));

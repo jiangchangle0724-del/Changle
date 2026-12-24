@@ -1349,6 +1349,7 @@ function onPhase(next: Phase): void {
     // 爬完、换领奖台、皇冠落下来，一共九秒多
     if (nightAward) setTimeout(() => nightAward?.(), 9500);
   } else nightAward?.();
+  holdUntil = 0;
   if (next === 'countdown') {
     partyNow.env.clear();
     partyNow.from.clear();
@@ -1558,7 +1559,7 @@ function scoreGoals(): void {
     const run: Run = { ...recorder.done(sim.time, stamp(sim.level)), ...(assistOf(0) ? { easy: true as const } : {}) };
     lastRun = { sim, run };
     keepRun(sim.level.id, run, Date.now());
-    if (chaser.active) track('fill', whereNow(), 'hangon-chase');
+    if (chaser.rival) track('fill', whereNow(), 'hangon-chase');
     void chaser.finish(sim, run.t);
   }
   recorder = null;
@@ -2178,7 +2179,7 @@ const front = mountFront($('frame'), {
 });
 const results = mountResults(
   $('frame'),
-  { next: playNext, again: () => (partyOn ? nextParty() : link?.act({ type: 'START' })), lobby: () => link?.act({ type: 'LOBBY' }), rain: startRain, replay: playReplay, board: () => front.openBoard(), ...(phoneMode || mouse.matches ? { card: openMyCard, chase: sendChase, rename: renameMe } : {}) },
+  { next: playNext, again: () => (partyOn ? nextParty() : link?.act({ type: 'START' })), lobby: () => link?.act({ type: 'LOBBY' }), rain: startRain, replay: playReplay, board: () => front.openBoard(), ...(phoneMode || mouse.matches ? { card: openMyCard, chase: sendChase, rename: renameMe } : {}), retry: () => void chaser.again() },
   { tv: !phoneMode, live: () => renderOn },
 );
 const rotation = mountRotation($('frame'), () => touch.reset());
@@ -2426,7 +2427,7 @@ function startCoach(): void {
 function goChase(): void {
   warming = false;
   holdUntil = Infinity;
-  void resetSim().then(() => {
+  void resetSim().finally(() => {
     holdUntil = performance.now() + 1300;
     if (phase !== 'playing') return;
     banner(tr('开追！', 'Go!'));
@@ -3015,7 +3016,7 @@ requestAnimationFrame(frame);
 };
 
 // 来追我（12-24）：电脑上从链接进来，键盘直接就能追；链接过期了说一声；过一会儿问问自己发出去的有没有人来追过
-if (chased) track('open', whereNow(), 'hangon-chase');
+if (chaser.rival) track('open', whereNow(), 'hangon-chase');
 if (chased && !phoneMode && !touchHost && mouse.matches) toggleKeyboard();
 if (came && !chased) {
   history.replaceState(history.state, '', '/hang-on/');
