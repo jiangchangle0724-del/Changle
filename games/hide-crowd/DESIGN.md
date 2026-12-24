@@ -29,7 +29,7 @@ It is one of changle.ca's games, so it wears two looks, one inside the other:
 | --- | --- |
 | Phone, lobby | Either way up (a guest scans the code with the phone upright and is in at once); sideways, who's in on the left, where to hide on the right. The table's code, and how to open the big screen or how many watch; the eight places at the table (`ui/Seats.tsx`), each player's 团子 with their name, yours glad and with a swap on it (a tap changes its flavour), and in the first empty place a plus, 叫人来 (Asking someone in, below); the whole-match and penalty switches (the host's; lines for everyone else); on an iPhone in Safari, a line about playing full screen; the four places as pictures (`ArenaVote`: the 团子 of whoever picked each stand on it); how to play in three little films (`ui/Frames.tsx`). Start under the thumb (the host; one short, it reads 还差 1 人，叫人来 and opens the same sheet) or "waiting for the host". With a big screen up, a stick and a fist either side of it (`ui/WarmPad.tsx`): you're already in the crowd there (Warming up, below). |
 | Phone, a round | Sideways, the only way it's played: the arena fills the screen. Along the top everyone's 团子 with their points (`ui/Heads.tsx`: you first, or in a knockout in their order with the cut as a line; the leader crowned; a face glad after a tag, dizzy after being spotted, asleep while its phone is away; a point flies up into the chip it goes to), the clock with what the round's played to under it, the menu and full screen. The stick under the left thumb, Punch (big, the gel, a ring round it when it would reach someone), Blend in and Distract under the right (`ui/Controls.tsx`). The foot of the screen, between the thumbs, is the one place the game talks to you: the crowd's order as a moment comes (停下，看海 · 渡轮鸣笛了, a line running out with it, `ui/Order.tsx`), how you did once it's over (跟上了, or 大家都停着，就你在动), a word about you (打到路人了，愣一下), the side quest's four spots while you're at one, a first round's tip; a second one stands on the first. Over the crowd, high up, only the calls: who got whom. Your own body has your 团子 over it (below). |
-| Phone, held upright in a round | One screen over everything (`ui/Sideways.tsx`): a phone outline turning sideways, "turn your phone sideways", and how to turn off the iPhone's Portrait Orientation Lock (elsewhere: auto-rotate). The round goes on underneath; turning the phone picks up where it was. The lobby, practice's picker, the penalty and the results read either way up. A computer's narrow window is left alone (it only applies to touch screens). |
+| Phone, upright in a round | The same picture, lying on its side in the page (below, "Held upright"), and for three seconds a word over it: 手机横过来拿, with a phone turning. A phone that turns its page by itself is then as if it had been held sideways all along. |
 | Phone, the full-screen guide (an iPhone in Safari) | Safari on an iPhone can't make a page full screen (an iPad's can: there the full-screen button does it), so the game shows the two ways round it (`ui/HomeScreen.tsx`): quickest, Safari's page menu (the three lines at the left of the address bar, aA or ··· on older iOS) and Hide Toolbar, which leaves a sliver of address and gives the game the rest; all of the screen, changle.ca on the Home Screen. A little iPhone acts out the four taps to the Home Screen (Share, Add to Home Screen, Open as Web App and Add, the Home Screen with the new icon), two and a half seconds each, and the step it's on lights up beside it; with reduced motion it holds the first scene. It opens from the lobby's line, the menu and the full-screen button (until 2026-12-21 it opened by itself over an iPhone's first lobby, before its owner had seen what they'd come to). Inside WeChat or another app's browser, a first step says to open the page in Safari. Added from the game, the Home Screen gets changle.ca itself (the site's manifest, icon and name 开席), never the room. |
 | Phone, a round in Safari's bars (an iPhone) | When Safari's toolbar and tab bar take part of the screen (held sideways, the page is over 60 points shorter than the screen), a line under the top bar shows the page menu's icon and says to choose Hide Toolbar, with More ways (the guide) and a close button. It goes when the bars do, after 15 s, or for good when closed (Steve, 2026-11-12, from an iPhone in Safari). |
 | Phone, joined mid-round | The arena and the scores, and "you're watching this round, you're in the next one". |
@@ -90,6 +90,24 @@ original, drawn in code), and it's the same one everywhere:
 * **You learn the moments by doing them**: the order says what to do, and after it your phone says how
   you did (`addStep`, `verdictOf`; only yours).
 
+## Held upright: the picture turns itself
+
+A round is played sideways, and many phones never turn their page: most people keep theirs locked upright, and
+WeChat's pages don't turn until its settings say they may. Until 2026-12-23 one screen covered the round and asked
+to turn the phone, which on those phones led nowhere. Now the round's picture lies on its side in the page, a
+quarter clockwise (`src/client/turned.ts`, `ui/Sideways.tsx`: `is-turned` on the root), and whoever plays turns the
+phone in their hand. The lobby and the map stay upright; the results lie on their side too on a phone that has never
+turned its page by itself (it's still held sideways).
+
+It's the same picture to the pixel (`tests/e2e/turned.spec.ts` compares the boxes), as long as nothing asks the page:
+
+* sizes by the screen are `calc(… * var(--dvh))` and `var(--vw)`, its edges `--safe-top`, `--safe-right`,
+  `--safe-bottom`, `--safe-left`: never `dvh`, `vw` or `env()` in `styles.css` (`tests/turned.test.ts`);
+* a rule about the screen's width, height or way up is written once, as for a page held sideways: the build says it
+  again for the turned picture, asking the other side (`scripts/turn-css.mjs`);
+* in code, where a finger is and an element's box come from `inPicture`, `boxOf` and `wide`, not from `clientX`,
+  `getBoundingClientRect` and `innerWidth`.
+
 ## The stick
 
 It comes up wherever the left thumb lands, anywhere on the screen's left side, and trails a thumb that
@@ -97,6 +115,19 @@ wanders off. **Its middle walks at the crowd's pace** (`push`, `STROLL`: from 0.
 is the passers-by's 7.4, held): walking like a passer-by used to mean holding a stick at exactly 57 %.
 Out past the inner line is a run, its rim and knob turn amber, and a run shows. The keyboard and a gamepad
 drive the same knob.
+
+**A thumb is followed by the browser's touch events, never by pointer events** (`src/client/fingers.ts`,
+2026-12-23): with several fingers on the glass, once Chromium has taken one of them for a swipe it can stop
+sending the page pointer events for good, and the stick and the fist died together until the page was loaded
+again. Every touch also says which fingers there are, so a lift nobody heard is made good at the next one. A
+thumb that never left the glass while the controls went away and came back (the line dropped, the next stage)
+goes on walking, and one already resting there as they come up has the stick. Phones give a click to the first
+finger only, so what the other thumb taps while the first holds the stick (the menu, full screen) is clicked for
+it (`secondFinger`). A button that acts as it's pressed is spread with `onPress`; a new stick uses `holdOn`.
+
+**The phone's back button in a round never leaves the page** (`useBackFromRound`): on many phones a swipe in
+from the edge of the glass is one, and that's where a thumb on the stick starts. By yourself it leads back to the
+map; with friends the menu comes up, where leaving is a button, and the round goes on.
 
 ## The arena: floor, camera, the rules' marks
 
@@ -1063,7 +1094,10 @@ anybody.
 | `tools/studio/` | The studio the how-to-play films are drawn in, by the game's own people: hiding, walking, punching, and one for each of the other ways to play. |
 | `tools/blender/`, `tools/moves/` | The scripts that trimmed Quaternius's clips, and the one that built the sets the game used until 2026-12-21 (kept, with its files, in `tools/blender/source/`). |
 | `tools/voice/make.py` | The announcer's calls: Kokoro speech, made big, over a stinger, to `art/voice/*.mp3` (model files downloaded beside it, never committed). |
-| `src/client/ui/Sideways.tsx`, `ui/HomeScreen.tsx`, `device.ts` | The turn-sideways screen, the iPhone's full-screen guide and its line in a round, and what kind of phone this is. |
+| `src/client/fingers.ts` | The thumbs on the glass: a stick's finger, a button pressed as it's touched, a second finger's tap. |
+| `src/client/oops.ts`, `src/client/parts.ts`, `scripts/where.mjs` | What goes wrong on somebody's page, told to changle.ca's back office (数据 · 出错); a split-off part of the page that didn't come; reading a stack back to the source. |
+| `src/client/turned.ts`, `ui/Sideways.tsx`, `scripts/turn-css.mjs` | The round's picture on its side in an upright page. |
+| `src/client/ui/HomeScreen.tsx`, `device.ts` | The iPhone's full-screen guide and its line in a round, and what kind of phone this is. |
 | `src/client/i18n.ts` | Every word, in Chinese and English (`tests/strings.test.ts` checks both exist, no em dashes, no curly quotes). |
 
 ## The art: where it comes from
@@ -1224,7 +1258,7 @@ trademark, and keep it within the budgets. Look at it in the real crowd on a pho
   while the page is shown is given up and opened again (timed on the page's own clock, so a device
   clock put forward drops nothing); the room's no (4004) is final. The stick counts as sent only
   when it went out, and goes out again when the line is back; any tilt of it is resent every 150 ms;
-  the controls come up and go with it let go. `?fps=1` shows the round trip and how late the latest
+  the controls go with it let go, and come up under a thumb that's still there. `?fps=1` shows the round trip and how late the latest
   frames came (往返, 晚到). A second opinion on all this came from GPT, twice (2026-12-12, before and on
   the change; the brief has what was taken and what wasn't).
 
@@ -1232,9 +1266,9 @@ trademark, and keep it within the budgets. Look at it in the real crowd on a pho
 
 1. **Nothing marks a player** on the big screen or in any phone's data (above).
 2. **A round is played sideways** (844 x 390, and 667 x 375 with eight players): nothing scrolls
-   sideways, every button is at least 44 px, the penalty stamp fits; held upright, the turn screen covers
-   a round and it carries on underneath; the lobby and the results read either way up
-   (`tests/e2e/phone.spec.ts`).
+   sideways, every button is at least 44 px, the penalty stamp fits; held upright, the picture lies on
+   its side in the page and is the same one; the lobby and the results read either way up
+   (`tests/e2e/phone.spec.ts`, `turned.spec.ts`).
 3. **Thumbs never zoom.** In a round the arena and the controls are `touch-action: none` and a touch
    on the controls is kept from the browser; a button waiting for its move stays a live target
    (`aria-disabled`, not `disabled`), so a quick second tap lands on it instead of falling through as a
@@ -1247,7 +1281,7 @@ trademark, and keep it within the budgets. Look at it in the real crowd on a pho
 8. **Reduced motion**: the phone's setting or the menu's switch stops the stamp's slam and shake,
    the camera's shake, kicks, sweeps and glances, the blows' flash, squash, stretch and burst, the
    walk's bounce, the swooshes and the dust, the
-   firecrackers' flight, flash, smoke and jolt, and the confetti, holds the dizzy stars, the turn screen's phone and the guide's little iPhone still, and brings the
+   firecrackers' flight, flash, smoke and jolt, and the confetti, holds the dizzy stars, the turning phone and the guide's little iPhone still, and brings the
    drill's count up without a pop, and the 团子 is simply over the new body; the crowd still moves (that is the game).
 9. **The penalty follows the table**: the table's own penalty replaces every drink word.
 10. **The art stays credited and within budget** (`tests/arenaAssets.test.ts`).

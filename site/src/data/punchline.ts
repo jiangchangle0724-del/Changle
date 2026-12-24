@@ -434,6 +434,24 @@ export const PUNCH_SAFETY: T[] = [
   s("我爸的冷笑话", "A dad joke"),
 ];
 
+/** Which way an answer goes for the line under it: Chinese into English, anything else in letters into Chinese (null: numbers, a face, nothing to put into words). */
+export function otherTongue(text: string): "zh" | "en" | null {
+  return /[\u3040-\u30ff\u3400-\u9fff]/.test(text) ? "en" : /\p{L}/u.test(text) ? "zh" : null;
+}
+/** What a stock answer says in the other language (whoever typed the same words gets it too). */
+export function stockGloss(text: string): string | undefined {
+  const it = PUNCH_SAFETY.find((q) => q.zh === text || q.en === text);
+  return it && (it.zh === text ? it.en : it.zh);
+}
+/**
+ * The lines under the answers of one prompt, from what has come of the typed ones so far (by their words). A stock
+ * answer brings its own, and keeps it back until every typed one has one: alone, it would tell the table which it is.
+ */
+export function glossesOf(answers: readonly string[], typed: Record<string, string> = {}): (string | undefined)[] {
+  const all = answers.every((a) => typed[a] || stockGloss(a) || !otherTongue(a));
+  return answers.map((a) => typed[a] ?? (all ? stockGloss(a) : undefined));
+}
+
 /** What the host says while everyone writes: how to be funnier, mostly. */
 export const PUNCH_TIPS: T[] = [
   s("短一点，更好笑", "Shorter is funnier"),

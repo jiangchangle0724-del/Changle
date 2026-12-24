@@ -9,9 +9,9 @@ import { bookOf } from "../../../src/app/ledger";
 import { ownNames } from "../../../src/app/names";
 import { heldName, MerchantName, merchantText, wording } from "./MerchantName";
 import { SavedMark } from "./SavedMark";
-import { tidyName } from "../../../src/core/tidyname";
 import type { Guess } from "../../../src/app/suggest";
 import { queryIndex } from "../../../src/app/query";
+import { lineTitle } from "../../../src/app/overview";
 import { filedBy, offeredFor, queued, sortSure, undoSure, type SortBatch, type Waiting } from "../../../src/app/sorting";
 import { usualOf, type Usual } from "../../../src/app/usual";
 import { choose, chooseAndLearn, makeRule, shownOf, takeBack, type Offer, type Shown } from "../../../src/app/transactions";
@@ -57,7 +57,7 @@ function Preview({ reviewed, nameOf }: { reviewed: Waiting[]; nameOf: (category:
   }
   const example = ({ txn, account }: Shown) => (
     <p class="row list-sub sort-example" key={txn.id}>
-      <span>{merchantText(tidyName(txn.description))}</span>
+      <span>{merchantText(lineTitle(txn))}</span>
       <span class="amount">{moneyText(txn.amount, account.currency)}</span>
     </p>
   );
@@ -380,7 +380,7 @@ export function Sort({ vault, back, locked, gone, signedOut }: { vault: OpenVaul
                 <ul class="sort-changes">
                   {step.offer.changes.slice(0, LISTED).map((c) => (
                     <li class="list-sub" key={c.txn.id}>
-                      {t("ledgerRuleChange", { day: dayText(c.txn.posted, todayHere()), words: c.txn.description, from: c.from.category === null ? t("uncategorized") : nameOf(c.from.category), to: nameOf(step.category) })}
+                      {t("ledgerRuleChange", { day: dayText(c.txn.posted, todayHere()), words: wording(c.txn), from: c.from.category === null ? t("uncategorized") : nameOf(c.from.category), to: nameOf(step.category) })}
                     </li>
                   ))}
                   {step.offer.changes.length > LISTED && <li class="list-sub">{t("sortRuleMore", { n: step.offer.changes.length - LISTED })}</li>}
@@ -432,7 +432,7 @@ export function Sort({ vault, back, locked, gone, signedOut }: { vault: OpenVaul
 /** The line being filed, on a card of its own: its day and account, what it is, its amount; once filed, its category's light. */
 function SortCard({ row, chosen, chosenName, own, heading, alike = 0, suggested }: { row: Shown; suggested?: string; chosen: string | null; chosenName: string; own: ReadonlySet<string>; heading: { current: HTMLHeadingElement | null }; alike?: number }) {
   const { txn, account, classified } = row;
-  const said = classified.merchant ?? tidyName(txn.description), name = merchantText(said, own);
+  const said = classified.merchant ?? lineTitle(txn), name = merchantText(said, own);
   const colour = chosen ?? suggested;
   const glow = colour ? categoryClass(colour) : "is-plain";
   return (
@@ -445,7 +445,7 @@ function SortCard({ row, chosen, chosenName, own, heading, alike = 0, suggested 
       <h2 class="sort-what" id="sort-what" ref={heading} tabIndex={-1}>
         <MerchantName name={said} own={own} />
       </h2>
-      {name !== wording(txn.description) && <p class="sort-words">{wording(txn.description)}</p>}
+      {name !== wording(txn) && <p class="sort-words">{wording(txn)}</p>}
       <p class={txn.amount > 0 ? "sort-amount is-in" : "sort-amount"}>{moneyText(txn.amount, account.currency)}</p>
       {txn.note && <p class="hint">{heldName(txn.note)}</p>}
       {/* (one choice files its merchant's other unfiled lines too) */}

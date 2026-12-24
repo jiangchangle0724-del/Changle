@@ -1,11 +1,13 @@
 // Things we add to Google's places by hand: the Greater Vancouver lists a place is on
-// (src/data/lists.json) and Steve's own picks with food-blogger links (src/data/picks.json).
+// (src/data/lists.json), Steve's own picks with food-blogger links (src/data/picks.json) and the year
+// a long-open one opened (src/data/since.json).
 // Matched by name, and by street number when the entry gives an address (branches share names).
 // Google often shows two names at once ("Sea Harbour Seafood Restaurant 海港酒家") and puts a unit
 // before the street number ("150-8888 River Rd"); both still match an entry that has an address.
-import { isOccasion, type Badge, type Recommend, type RecommendLink, type Text } from "../engine";
+import { OLD_FROM, isOccasion, type Badge, type Recommend, type RecommendLink, type Since, type Text } from "../engine";
 import listsData from "../data/lists.json";
 import picksData from "../data/picks.json";
+import sinceData from "../data/since.json";
 
 export interface ListAward {
   source: string;
@@ -34,6 +36,12 @@ export interface PickEntry extends Entry {
   links?: RecommendLink[];
 }
 
+export interface SinceEntry extends Entry {
+  /** The year it opened, and the page that says so. */
+  since: number;
+  url: string;
+}
+
 export interface ListsFile {
   updated: string;
   sources: Record<string, Text & { url: string }>;
@@ -43,6 +51,11 @@ export interface ListsFile {
 export interface PicksFile {
   updated: string;
   places: PickEntry[];
+}
+
+export interface SinceFile {
+  updated: string;
+  places: SinceEntry[];
 }
 
 /** A name as compared: no accents, case, punctuation, branch suffix (" - Robson St") or filler words. */
@@ -102,14 +115,24 @@ function find<E extends Entry>(idx: Map<string, E[]>, name: string, address?: st
 
 const LISTS = listsData as unknown as ListsFile;
 const PICKS = picksData as unknown as PicksFile;
+const SINCE = sinceData as unknown as SinceFile;
 const listIndex = index(LISTS.places);
 const pickIndex = index(PICKS.places);
+const sinceIndex = index(SINCE.places);
 
-/** The lists and pick for one place, or nothing. Works on the data files bundled with the Worker. */
-export function curatedFor(name: string, address?: string, files: { lists?: ListsFile; picks?: PicksFile } = {}): { badges?: Badge[]; recommend?: Recommend } {
+/** What we add by hand to a place. */
+export interface Curated {
+  badges?: Badge[];
+  recommend?: Recommend;
+  since?: Since;
+}
+
+/** The lists, the pick and the opening year for one place, or nothing. Works on the data files bundled with the Worker. */
+export function curatedFor(name: string, address?: string, files: { lists?: ListsFile; picks?: PicksFile; since?: SinceFile } = {}): Curated {
   const lists = files.lists ? index(files.lists.places) : listIndex;
   const picks = files.picks ? index(files.picks.places) : pickIndex;
-  const out: { badges?: Badge[]; recommend?: Recommend } = {};
+  const olds = files.since ? index(files.since.places) : sinceIndex;
+  const out: Curated = {};
   const l = find(lists, name, address);
   if (l?.awards.length) {
     // Newest first, and one from each list before a second from the same list, so a place on four
@@ -127,6 +150,8 @@ export function curatedFor(name: string, address?: string, files: { lists?: List
   }
   const p = find(picks, name, address);
   if (p) out.recommend = { note: p.note, by: p.by, links: (p.links ?? []).slice(0, 4) };
+  const o = find(olds, name, address);
+  if (o) out.since = { year: o.since, url: o.url };
   return out;
 }
 
@@ -189,5 +214,26 @@ export function checkPicks(data: unknown): string[] {
   return problems;
 }
 
+export function checkSince(data: unknown): string[] {
+  const problems: string[] = [];
+  const d = data as SinceFile;
+  if (!d || typeof d !== "object") return ["since.json is not an object"];
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d.updated ?? "")) problems.push("updated must be a date like 2026-12-24");
+  if (!Array.isArray(d.places)) return [...problems, "places must be a list"];
+  const latest = Number((d.updated ?? "").slice(0, 4)) - OLD_FROM;
+  const seen = new Set<string>();
+  d.places.forEach((p, i) => {
+    const where = `places[${i}] ${p?.name ?? ""}`.trim();
+    checkEntry(p, where, problems);
+    const key = `${normName(p.name ?? "")}|${streetNumber(p.address) ?? ""}`;
+    if (seen.has(key)) problems.push(`${where}: listed twice`);
+    seen.add(key);
+    if (!(Number.isInteger(p.since) && p.since >= 1880 && p.since <= latest)) problems.push(`${where}: since must be a year, ${latest} or before (a card calls it a place open ${OLD_FROM} years or more)`);
+    if (!isHttps(p.url)) problems.push(`${where}: needs the https page that says the year`);
+  });
+  return problems;
+}
+
 export const LISTS_FILE = LISTS;
 export const PICKS_FILE = PICKS;
+export const SINCE_FILE = SINCE;
