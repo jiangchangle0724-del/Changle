@@ -4,7 +4,7 @@ import { ITEM_RE, OFFER_RE, SLUG_RE } from "./ids";
 // (topsee, topopen: a good at the top of home, 热门 15, on the screen for a moment, and opened)
 export const EVENT_KINDS = ["view", "search", "add", "checkout", "order", "keep", "share", "sell", "topsee", "topopen"] as const;
 export type EventKind = typeof EVENT_KINDS[number];
-const PAGES = ["home", "shop", "buy", "good", "order", "sell", "privacy", "other"] as const;
+const PAGES = ["home", "shops", "shop", "buy", "good", "order", "sell", "privacy", "other"] as const;
 export interface NewEvent {
   kind: EventKind;
   page: typeof PAGES[number];

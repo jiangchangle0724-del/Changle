@@ -1607,19 +1607,14 @@ function matching(available?: Availability, column = "f.id", shops = false) {
  * `when`: the times goods can be had, being read. What's asked for waits for them only where a day, an area or a way is
  * picked (`narrow`: them, read), and the rest goes in two trips (T125): what there is, then what belongs to it.
  */
-export async function homeBook(db: D1Database, now: number, when: Promise<Availability>, narrow?: Availability, weekly = false): Promise<{ offers: HomeOffer[]; shops: HomeShop[]; stores: { id: string; shopId: string; slug: string; name: string }[] }> {
+export async function homeBook(db: D1Database, now: number, when: Promise<Availability>, narrow?: Availability, weekly = false): Promise<{ offers: HomeOffer[]; shops: HomeShop[]; stores: { id: string; shopId: string; slug: string; name: string }[]; turns: Turn[] }> {
   const offersIn = matching(narrow);
-  const shopsIn = matching(narrow, "id", true);
   const listed = `SELECT f.id, f.title, f.closes_at, f.opens_at, f.roster, f.deals, s.demo, s.slug, s.name, ${S_KIND} FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.status = 'open' AND f.kind = 'group' AND f.closes_at > ?1 AND s.status = 'live' AND s.listed = 1 ${weekly ? "AND s.demo = 0" : ""} ${offersIn.sql}`;
   const [available, [taking, coming, { results: shopRows }]] = await Promise.all([when, db.batch<Row>([
     db.prepare(`${listed} AND (f.opens_at IS NULL OR f.opens_at <= ?1) ORDER BY f.closes_at LIMIT 40`).bind(now, ...offersIn.args),
     db.prepare(`${listed} AND f.opens_at > ?1 ORDER BY f.opens_at LIMIT ${HOME_SOON_MAX}`).bind(now, ...offersIn.args),
-    db.prepare(`SELECT id, slug, name, ${KIND}, about, tagline, look, demo, created_at, permit, permits, permit_checked_at, away_from, away_until,
-      (SELECT f.id FROM offers f WHERE f.shop_id = shops.id AND f.kind = 'store' AND f.status = 'open' AND ${HAD(now, "shops")}) AS store_id
-      FROM shops WHERE status = 'live' AND listed = 1 ${weekly ? "AND demo = 0" : ""} ${shopsIn.sql} ORDER BY created_at DESC LIMIT 60`).bind(...shopsIn.args),
+    shownShops(db, now, narrow, weekly),
   ])]);
-  // Keep the same home selection and move examples to the end without changing the other cards’ order.
-  const examplesLast = (a: Row, b: Row) => num(a.demo) - num(b.demo);
   const rows = [...taking.results, ...coming.results].sort(examplesLast);
   // (what buyers say about each: its stars added up, how many reviews)
   const saying = reviewSums(db, shopRows.map((row) => text(row.id)));
@@ -1630,12 +1625,8 @@ export async function homeBook(db: D1Database, now: number, when: Promise<Availa
     waysOf(db, shopRows.map((row) => text(row.store_id)).filter(Boolean)),
     facesOf(db, rows.map((row) => text(row.id)), !!narrow),
   ]);
-  // 勋章 (T75; Steve: "勋章多的店在首页靠前"): the more a shop has earned, the sooner it comes; then the newest
   const badges = new Map([...facts].map(([id, each]) => [id, shopBadges(each)]));
-  const score = (row: Row) => badgeScore(badges.get(text(row.id)) ?? []);
-  // (休息几天, T112: one that's away today comes after those that aren't)
-  const away = (row: Row) => isAway(awayIn(row.away_from, row.away_until, ""), now);
-  shopRows.sort((a, b) => examplesLast(a, b) || Number(away(a)) - Number(away(b)) || score(b) - score(a));
+  inTurn(shopRows, badges, now);
   const open = new Map<string, number>();
   // (定时开团: one still to open isn't one open now)
   for (const row of rows) if (opened(row, now)) open.set(text(row.slug), (open.get(text(row.slug)) ?? 0) + 1);
@@ -1644,7 +1635,7 @@ export async function homeBook(db: D1Database, now: number, when: Promise<Availa
     const earned = badges.get(text(row.id)) ?? [];
     const health = earned.find((badge) => badge.id === "health")?.level ?? 0;
     const count = earned.filter((badge) => badge.level > 0).length;
-    return { pickup: available.shops.get(text(row.id)), demo: num(row.demo) === 1, slug: text(row.slug), name: text(row.name), kind: row.kind as ShopKind, about: text(row.about), tagline: text(row.tagline), cover: look.cover, logo: look.logo, color: look.color, since: num(row.created_at), open: open.get(text(row.slug)) ?? 0, ...sumsOf(said.get(text(row.id))), ...(health ? { health: health as 1 | 2 } : {}), ...(count ? { badges: count } : {}), ...(away(row) ? { away: text(row.away_until) } : {}), ways: null, shots: [] };
+    return { pickup: available.shops.get(text(row.id)), demo: num(row.demo) === 1, slug: text(row.slug), name: text(row.name), kind: row.kind as ShopKind, about: text(row.about), tagline: text(row.tagline), cover: look.cover, logo: look.logo, color: look.color, since: num(row.created_at), open: open.get(text(row.slug)) ?? 0, ...sumsOf(said.get(text(row.id))), ...(health ? { health: health as 1 | 2 } : {}), ...(count ? { badges: count } : {}), ...(awayNow(row, now) ? { away: text(row.away_until) } : {}), ways: null, shots: [] };
   });
   for (const shop of shops) if (worn.has(shop.slug)) shop.shots = worn.get(shop.slug)!.slice(0, HOME_SHOTS);
   // how each shop's own goods get to the buyer, while they take orders
@@ -1681,8 +1672,79 @@ export async function homeBook(db: D1Database, now: number, when: Promise<Availa
       spend: spendSteps(dealsIn(row.deals, MONEY_MAX))[0] ?? null,
     };
   });
-  return { offers, shops, stores };
+  return { offers, shops, stores, turns: shopRows.map(turnOf) };
 }
+
+/** The shops shown on the site (at most this many; the newest, past that), and in what order they come. */
+const SHOPS_SHOWN = 60;
+const shownShops = (db: D1Database, now: number, narrow?: Availability, weekly = false): D1PreparedStatement => {
+  const shopsIn = matching(narrow, "id", true);
+  return db
+    .prepare(`SELECT id, slug, name, ${KIND}, about, tagline, look, demo, created_at, permit, permits, permit_checked_at, away_from, away_until,
+      (SELECT f.id FROM offers f WHERE f.shop_id = shops.id AND f.kind = 'store' AND f.status = 'open' AND ${HAD(now, "shops")}) AS store_id
+      FROM shops WHERE status = 'live' AND listed = 1 ${weekly ? "AND demo = 0" : ""} ${shopsIn.sql} ORDER BY created_at DESC LIMIT ${SHOPS_SHOWN}`)
+    .bind(...shopsIn.args);
+};
+/** 示例店 after the real ones, whatever else. */
+const examplesLast = (a: Row, b: Row): number => num(a.demo) - num(b.demo);
+/** 休息几天 (T112): it's away today. */
+const awayNow = (row: Row, now: number): boolean => isAway(awayIn(row.away_from, row.away_until, ""), now);
+/** 勋章 (T75; Steve: "勋章多的店在首页靠前"): the more a shop has earned, the sooner it comes, one that's away today after those that aren't; then the newest. */
+function inTurn(rows: Row[], badges: ReadonlyMap<string, ReturnType<typeof shopBadges>>, now: number): void {
+  const score = (row: Row) => badgeScore(badges.get(text(row.id)) ?? []);
+  rows.sort((a, b) => examplesLast(a, b) || Number(awayNow(a, now)) - Number(awayNow(b, now)) || score(b) - score(a));
+}
+/** A shop in its turn: who it is, what kind, and whether it's an example. */
+export interface Turn {
+  id: string;
+  kind: ShopKind;
+  demo: boolean;
+}
+const turnOf = (row: Row): Turn => ({ id: text(row.id), kind: row.kind as ShopKind, demo: num(row.demo) === 1 });
+/** …by themselves, for the later pages of home's goods (home has them with everything else it reads). */
+export async function shopTurns(db: D1Database, now: number, narrow?: Availability): Promise<Turn[]> {
+  const { results } = await shownShops(db, now, narrow).all<Row>();
+  const facts = await shopFactsOf(db, results.map(badgeInput), now, reviewSums(db, results.map((row) => text(row.id))));
+  inTurn(results, new Map([...facts].map(([id, each]) => [id, shopBadges(each)])), now);
+  return results.map(turnOf);
+}
+
+/** 全部商品 on home, a page: so many tiles (a good with its options is one). */
+export const GOODS_PAGE = 24;
+type FoundGood = { offerId: string; store: boolean; shop: { slug: string; name: string; kind: ShopKind } } & ShopGood;
+/**
+ * 全部商品 (T129; Steve, 2026-12-24: "这样首页就只有各种商品"): every good that can be had now at the shops shown, their own and
+ * their group buys', from the `from`th tile on. One of each shop's in turn, in the shops' order (`turns`), so no shop
+ * fills the page; of a shop's, the most sold first, then as its merchant put them; those without a picture after all
+ * those with one, and 示例店's after all the real ones'. A good that's in the shop's own list and in a group buy of its
+ * too is there once, as its own.
+ */
+export async function goodsInTurn(db: D1Database, turns: readonly Turn[], now: number, from = 0, available?: Availability): Promise<{ goods: FoundGood[]; total: number; /** the shop of each group buy they're in */ whose: Map<string, string> }> {
+  if (!turns.length) return { goods: [], total: 0, whose: new Map() };
+  const allow = matching(available);
+  const { results } = await db
+    .prepare(
+      `WITH tiles AS (
+         SELECT t.key AS turn, s.demo, f.shop_id, f.id AS offer_id, f.kind AS offer_kind, i.name, CASE WHEN COALESCE(i.variant, '') = '' THEN i.id ELSE '' END AS one,
+           FIRST_VALUE(f.id) OVER (PARTITION BY s.id, i.name ORDER BY f.kind = 'store' DESC, f.closes_at, f.id) AS said_in,
+           MAX(i.photo IS NOT NULL) AS pictured, SUM(i.sold) AS sold, MIN(i.pos) AS pos
+         FROM json_each(?2) t JOIN shops s ON s.id = t.value JOIN offers f ON f.shop_id = s.id JOIN items i ON i.offer_id = f.id
+         WHERE f.status = 'open' AND (f.kind = 'store' OR f.closes_at > ?1) AND ${OPENED.replace("?", "?1")} AND ${HAD(now)} AND (i.stock IS NULL OR i.stock - i.sold >= i.least)
+           ${allow.sql.replace("?", "?4")}
+         GROUP BY f.id, one, i.name
+       ), page AS (
+         SELECT *, ROW_NUMBER() OVER (PARTITION BY shop_id ORDER BY pictured DESC, sold DESC, offer_kind = 'store' DESC, pos, one) AS round, COUNT(*) OVER () AS total
+         FROM tiles WHERE offer_id = said_in ORDER BY demo, pictured DESC, round, turn LIMIT ${GOODS_PAGE} OFFSET ?3
+       )
+       SELECT page.total, page.shop_id, i.offer_id, i.id, i.name, i.variant, i.pack, i.meal, i.section, i.price, i.compare_at, i.sale_price, i.sale_from, i.sale_until, i.multi_n, i.multi_pct, COALESCE(i.weight_unit, i.unit) AS unit, i.photo, i.step, i.least, i.stock, i.sold, i.per_buyer, page.offer_kind, s.slug, s.name AS shop_name, ${S_KIND}
+       FROM page JOIN shops s ON s.id = page.shop_id JOIN items i ON i.offer_id = page.offer_id AND i.name = page.name AND (i.id = page.one OR (page.one = '' AND COALESCE(i.variant, '') != ''))
+       ORDER BY page.demo, page.pictured DESC, page.round, page.turn, i.pos`,
+    )
+    .bind(now, JSON.stringify(turns.map((turn) => turn.id)), from, ...allow.args)
+    .all<Row>();
+  return { goods: results.map((row) => foundGood(row, now)), total: num(results[0]?.total), whose: new Map(results.map((row) => [text(row.offer_id), text(row.shop_id)])) };
+}
+const foundGood = (row: Row, now: number): FoundGood => ({ offerId: text(row.offer_id), store: row.offer_kind === "store", shop: { slug: text(row.slug), name: text(row.shop_name), kind: row.kind as ShopKind }, ...shopGoodOf(row, now) });
 
 /**
  * The pictures a shop with no cover of its own wears, by its address: its goods', as its page wears them (Shop.tsx): its own
@@ -1830,7 +1892,7 @@ function comparedWith(texts: readonly string[]): (expr: string) => string {
  * be had before what can't; then the most sold. Each is looked for in its translation too (T82, src/server/words.ts):
  * "dumplings" finds 手工水饺. Traditional and simplified characters are the same here (T127).
  */
-export async function findGoods(db: D1Database, words: string[], whole: string, now: number, limit: number, shopToo = true, available?: Availability): Promise<({ offerId: string; store: boolean; shop: { slug: string; name: string; kind: ShopKind } } & ShopGood)[]> {
+export async function findGoods(db: D1Database, words: string[], whole: string, now: number, limit: number, shopToo = true, available?: Availability): Promise<FoundGood[]> {
   // (what's bound, each value once: a statement takes a hundred)
   const bound: (string | number)[] = [];
   const put = (value: string | number): string => `?${(bound.indexOf(value) + 1) || bound.push(value)}`;
@@ -1862,7 +1924,7 @@ export async function findGoods(db: D1Database, words: string[], whole: string, 
     )
     .bind(...bound)
     .all<Row>();
-  return results.map((row) => ({ offerId: text(row.offer_id), store: row.offer_kind === "store", shop: { slug: text(row.slug), name: text(row.shop_name), kind: row.kind as ShopKind }, ...shopGoodOf(row, now) }));
+  return results.map((row) => foundGood(row, now));
 }
 
 /**

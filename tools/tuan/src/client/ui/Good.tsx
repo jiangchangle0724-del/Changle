@@ -10,13 +10,14 @@ import type { ComponentChildren } from "preact";
 import type { ShopGood } from "../../api";
 import { BASE } from "../../base";
 import { SOLD_SHOWN } from "../../engine/hot";
+import type { Color } from "../../engine/look";
 import { MILLI } from "../../engine/money";
 import { multiKey } from "../../engine/multi";
 import { priceUnit, weighed } from "../../engine/types";
 import { inPlace } from "../alike";
 import { photoUrl } from "../api";
 import { getLang, packPrice, said, soldWords, t, unitName } from "../i18n";
-import { IconPlus, initial, lineIn, mealSaid, Price, priceSuffix, qtyText, Stepper, useDrawn, Was } from "./common";
+import { brandStyle, IconPlus, initial, lineIn, mealSaid, Price, priceSuffix, qtyText, Stepper, useDrawn, Was } from "./common";
 import { multiText } from "./Deals";
 import { tick } from "./haptic";
 import { SaleTag } from "./Sale";
@@ -72,13 +73,17 @@ interface GoodProps {
   onLess?: () => void;
   /** among the first a page shows (T61): asked for at once and first, not when the browser gets near */
   first?: boolean;
+  /** its shop's color, for one with no picture (else the site's) */
+  color?: Color;
+  /** a tile half the screen wide (全部商品, what a search found): its picture's medium copy, the small one is too soft there */
+  wide?: boolean;
   /** 热门 15 (Top.tsx): what stands on its picture, what it's counted by, and what opening it does besides */
   badge?: ComponentChildren;
   mine?: string;
   onOpen?: () => void;
 }
 
-export function Good({ good, options = null, offerId, as = "tile", shop, qty = 0, onMore, onLess, mark = [], note, noteBack = false, when = [], first = false, badge, mine, onOpen }: GoodProps) {
+export function Good({ good, options = null, offerId, as = "tile", shop, qty = 0, onMore, onLess, mark = [], note, noteBack = false, when = [], first = false, color, wide = false, badge, mine, onOpen }: GoodProps) {
   const drawn = useDrawn();
   // (its own page: src/client/ui/GoodPage.tsx)
   const details = `${BASE}/t/${offerId}/${good.id}`;
@@ -102,12 +107,12 @@ export function Good({ good, options = null, offerId, as = "tile", shop, qty = 0
   const rank = all.reduce((best, one) => (one.hot && (!best || one.hot < best) ? one.hot : best), 0);
   const about = as !== "tile" && good.detail ? lineIn(said(good.detail), getLang()) : "";
   return (
-    <li class={`good-cell${row ? " good-row" : as === "large" ? " good-large" : ""}${photo ? "" : " good-plain"}`} data-top={mine}>
+    <li class={`good-cell${row ? " good-row" : as === "large" ? " good-large" : ""}${photo ? "" : " good-plain"}`} data-top={mine} style={color && !photo ? brandStyle(color) : undefined}>
       <a class={left ? "good" : "good good-out"} href={details} onClick={onOpen}>
         {/* (a row without a picture is its words alone, as on a menu) */}
         {(photo || !row) && (
           <span class="good-pic">
-            {photo ? <img src={photoUrl(photo, as === "large" ? "m" : true)} alt="" loading={first ? undefined : "lazy"} fetchpriority={first ? "high" : undefined} decoding="async" /> : <span class="good-initial">{initial(good.name)}</span>}
+            {photo ? <img src={photoUrl(photo, wide || as === "large" ? "m" : true)} alt="" loading={first ? undefined : "lazy"} fetchpriority={first ? "high" : undefined} decoding="async" /> : <span class="good-initial">{initial(good.name)}</span>}
             {!left && <span class="good-tag">{t("goodSoldOut")}</span>}
             {left && <SaleTag sale={lowest.sale} price={lowest.price} compareAt={lowest.compareAt} tile />}
             {badge}
@@ -118,7 +123,7 @@ export function Good({ good, options = null, offerId, as = "tile", shop, qty = 0
         {good.meal?.length ? (
           <span class="good-meal">
             <span class="meal-tag">{t("mealTag")}</span>
-            {mealSaid(good.meal)}
+            <span class="meal-said">{mealSaid(good.meal)}</span>
           </span>
         ) : null}
         <span class="good-price">

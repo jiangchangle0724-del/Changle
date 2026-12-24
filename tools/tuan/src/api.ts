@@ -355,7 +355,21 @@ export interface HomePage {
   goods: (ShopGood & { offerId: string; shop: { slug: string; name: string } })[];
   /** 限时特价: goods on sale now at the shops shown on home (a group buy's, or a shop's own), the soonest to end first; a group buy's sale ends when it closes, if that's sooner */
   sales: (ShopGood & { offerId: string; store: boolean; shop: { slug: string; name: string } })[];
+  /** 全部商品 (T129): the first page of every good that can be had now; not where home is read for the week's summary */
+  all?: GoodsPage;
   now: number;
+}
+
+/**
+ * 全部商品 on home, a page at a time (GET /tuan/api/goods?kind=&from=, and home's day, area and way): one of each shop's in
+ * turn, whole goods (a good's options together).
+ */
+export interface GoodsPage {
+  goods: SearchPage["goods"];
+  /** how many there are in all, a good with its options one */
+  total: number;
+  /** where the next page starts (`from`), while there's more */
+  next?: number;
 }
 
 /** One of a shop's own goods, as its page and home show it: a tile with its picture and price, the way to its details (and on its page, into the cart). */
