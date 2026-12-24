@@ -276,7 +276,7 @@
   - 底下：站在屏幕最底下的东西，里面放一个 `<i className="foot-edge" />`（`global.css`）。它自己什么也不画，只告诉 Safari 那一条涂什么颜色：平常是页面的底色，弹层里是弹层的颜色，要别的就给它写 `background-color`。
     Safari 是这样挑的：底边正中间、往里 4 点，最上面的那个元素；`fixed` 或 `sticky`、和屏幕一样宽、高过 10 点、有 `background-color` 才算（`::before`、`::after` 和渐变都不算）。没有颜色它就拍一条照片，亮按钮脚下的光就成了一大块棕色。
     首页的底栏、游戏的底部（`.game-foot`）、两种弹层已经有了，新的弹层和按钮行用它们就行；自己另做一个贴着屏幕底的，记得放。
-  - 顶上：弹层后面的暗幕多画出去 `--beyond`，时钟后面也一样暗、一样糊（它在 iPhone 上是铺在页面里的，画得出去；`fixed` 的不行）。
+  - 顶上：弹层后面的暗幕往上多画 160 点（`.sheet-backdrop` 的 `--beyond`），时钟后面也一样暗、一样糊。它在 iPhone 上是铺在页面里的，画得出去；`fixed` 的不行。
   - 看一遍：`ios-touch: edges`（`site/scripts/ios_touch/edges.mjs`），它自己看照片上的颜色对不对。
 - 网页上的字不能选、不能复制，双击不放大（Steve 2026-11-05）；输入框里的字照常能选、能粘贴，双指照常能放大。写在 `global.css` 最后的 `@layer page-defaults`：每个元素都带 `touch-action: manipulation`（iPhone 的 Safari 进了能滚动的框就不认外面的设置），别处写了 `touch-action` 或 `user-select` 的照样算数。iPhone 的 Safari 只在点到「有人听点击」的东西附近时才看 touch-action，所以 `main.tsx` 让整页（`<html>`）听着点击（Steve 2026-11-20：哪儿都不许双击放大）。独立应用（/trip /hide /eat /when /tuan /go /party /hang-on）也是这两样：每个元素 `touch-action: manipulation`，再加这一行监听；新应用照做。要复制的东西（邀请链接、打赏邮箱、个人页的 ID）给一个复制按钮。
 - 站长账号（MASTER_EMAIL）可以长按网站上的任何字直接改，所有人一分钟内看到（Steve 2026-11-21，`src/shared/copy.ts`、`account/CopyEditor.tsx`，后台「改字」能逐条恢复）。按原文一模一样地替换，中英文页面都算；代码里的字是原文，线上可能不一样，所以别靠读页面上的字做判断。站长自己的说明和后台的改字列表不跟着换（`data-copy-off`）。

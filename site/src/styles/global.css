@@ -700,6 +700,7 @@ p {
   inset: 0;
   z-index: 50;
   /* (the dark goes on past the screen's top, behind the clock: as a border, so what is in it has the same room) */
+  --beyond: 160px;
   box-sizing: content-box;
   margin-top: calc(-1 * var(--beyond));
   border-top: var(--beyond) solid transparent;

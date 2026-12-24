@@ -152,7 +152,6 @@
   --dock-h: 72px; /* a game's bottom actions, plus the bottom safe area */
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
-  --beyond: 160px; /* what covers the screen is painted this far past it: an iPhone's Safari shows the page behind the clock and behind its own bar */
 }
 
 /* the language switch sets <html lang> (store.tsx); English pages read at the English line height */

@@ -76,7 +76,7 @@
 - 设计或首页：手机浏览器的边框是深色的，页面顶上的光（`.room-light`）从它下面突然亮起来，中间有一条直线，每一页都有。许愿罐在 `wish.css` 里压了一层渐暗，搬到 `global.css` 就全站都好了（截图都会变一点）。
 - 设计：圣诞皮肤里许愿罐那一段是我加的（`styles/xmas.css`）；红按钮和按钮上的雪跟首页共用一条，选择器多了 `.wish-go`。做春节那套的时候，罐子要换的是三张图、`.jar::before` 里那张糊的小图、`.tab-loading.is-jar` 和标题（`words.ts` 的 `xmas` 旁边加一句）。
 - 设计、首页（知会，2026-12-24）：iPhone 上全站的三处毛病我在共用的文件里改了，都在苹果的模拟器里看过：①首页四个页签，列表沉到底栏后面，又在 Safari 自己的栏后面冒出半行字；②弹层打开时，时钟后面那一条没变暗，很扎眼；③每个一部手机的游戏，开始按钮的光让 Safari 把底下涂成一大块棕色。
-  办法和道理写在 `docs/DESIGN.md`「iPhone 屏幕外面的两条」。动了 `Dock.tsx`、`GameShell.tsx`、`ui/Sheet.tsx`、`components/Sheet.tsx` 各一行，和 `global.css`、`tokens.css`。
+  办法和道理写在 `docs/DESIGN.md`「iPhone 屏幕外面的两条」。动了 `Dock.tsx`、`GameShell.tsx`、`ui/Sheet.tsx`、`components/Sheet.tsx` 各一行，和 `global.css`。
   顺手看到「放到桌面」那张单子在 iPhone 上比屏幕宽一点，右边贴着边：那句话在 Safari 里不肯断行（下面「四条经验」的第一条）。用 `Clauses` 断开了（`InstallSheet.tsx`）。
 - 猜歌名：`party/tune/parts.css` 里那条 `.game-foot::after`（底边留 8 点夜色）可以拿掉了，全站的游戏底部现在都有 `foot-edge`。留着也没坏处。
 - 哪个更划算：`/tools/price` 的货架是琥珀色的，Safari 底栏后面那一条是奶油色，中间断了一道。在最底下那一层里放一个 `<i className="foot-edge" style={{ backgroundColor: "var(--shelf)" }} />`，就一直黄到底。
