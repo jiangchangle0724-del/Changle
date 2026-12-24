@@ -2,7 +2,7 @@
  * 一个人当裁判 · Be the judge: 一本正经 for one. A word goes up; three people who swear they know it each say what it
  * is, and only one of them has it in the dictionary. Tap the one you believe, bring the gavel down, and the books open
  * as they do at a table. Five words, about two minutes; the first five of a day are the same for everyone
- * (soloDeal.ts). At the end, the dictionary has an entry on you.
+ * (soloDeal.ts), and a friend can be sent them, with how many you got to beat. At the end, the dictionary has an entry on you.
  */
 import { Check, Gavel, Users, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
@@ -12,6 +12,7 @@ import { reduced } from "../../lib/anim";
 import { haptic, sfx } from "../../lib/sfx";
 import { afterTap, Tick } from "../../lib/tick";
 import { track } from "../../lib/track";
+import type { Lang } from "../../i18n";
 import { fetchFaces, Guest } from "../../online/table/Guest";
 import { SEAT_COLORS, type Hat } from "../../shared/looks";
 import { mulberry32 } from "../../shared/straightface/rng";
@@ -23,9 +24,9 @@ import { useConfetti } from "./parts";
 import { useSay } from "./say";
 import { DictionaryPicture, warmPicture } from "./share";
 import { BookShow } from "./Show";
-import { fiveMore, soloCards, todays } from "./soloDeal";
+import { fiveMore, printOf, soloCards, todays } from "./soloDeal";
 import { SoloHello, THREE } from "./SoloHello";
-import { dayOf, SELVES, WORDS, type Hearing } from "./soloRules";
+import { addressFor, askedFor, dayOf, LOCAL, SELVES, WORDS, type Dare, type Hearing } from "./soloRules";
 import { cue } from "./sounds";
 import { GavelDown, OverAll } from "./Stage";
 import { S } from "./text";
@@ -55,8 +56,6 @@ const person = (id: string, name: string, c: number, hat?: Hat): Who => ({
   ),
 });
 
-/** A link may ask for the day's five out of this pack (?c=solo_vancouver, where changle.ca/cidian leads) */
-const LOCAL = "vancouver";
 /** where a phone keeps how the day's five went: those, and Vancouver's */
 const keptAs = (local: boolean) => `changle.sf.day${local ? `.${LOCAL}` : ""}`;
 type Kept = { day: number; lang: string; right: number };
@@ -71,10 +70,23 @@ function playedToday(lang: string, local: boolean): number | null {
 }
 function keepToday(day: number, lang: string, right: number, local: boolean) {
   try {
+    // (a friend's five may be older than the last ones played here)
+    if (((JSON.parse(localStorage.getItem(keptAs(local)) ?? "null") as Kept | null)?.day ?? 0) > day) return;
     localStorage.setItem(keptAs(local), JSON.stringify({ day, lang, right } satisfies Kept));
   } catch {
     /* private mode: tomorrow's are new anyway */
   }
+}
+
+/** Which five it begins with: `daily`, the same for whoever comes by the same link (the day's, or a friend's: `dare`), or five others, when those have been played here (`had`: how many were right) or the link names words of its own. */
+type Plan = { had: number | null; dare: Dare | null; daily: boolean };
+function plan(first: string, lang: Lang): Plan {
+  const { local, ids, dare: sent } = askedFor(first);
+  const had = playedToday(lang, local);
+  // (in the other language they are other words: then it is the day's, and nobody to beat)
+  const dare = sent?.lang === lang ? sent : null;
+  const played = had !== null && (!dare || dare.day === dayOf(new Date()));
+  return { had, dare, daily: !played && !ids.length };
 }
 
 /** How long a syllable takes, in ms: a Chinese character is one, an English letter a third of one. */
@@ -82,7 +94,7 @@ const PACE = { zh: 58, en: 21 };
 
 type Phase = "hello" | "hear" | "show" | "meaning" | "end";
 
-export function SoloStraightFace({ first = "", onBack, onMore }: { /** words to start with, by their cards' ids (a link about one word: ?c=solo_pineapple-express), or "vancouver" */ first?: string; onBack: () => void; /** friends have come: the game's own card */ onMore: () => void }) {
+export function SoloStraightFace({ first = "", onBack, onMore }: { /** what a link asks for, after its ?c=solo_ (soloRules.ts askedFor): words to start with, Vancouver's, or a friend's five */ first?: string; onBack: () => void; /** friends have come: the game's own card */ onMore: () => void }) {
   const { lang } = useStore();
   const say = useSay();
   const game = GAME_BY_ID.straightface;
@@ -91,25 +103,32 @@ export function SoloStraightFace({ first = "", onBack, onMore }: { /** words to 
   const you = useMemo(() => person("you", say(S.soloMe), YOU), [lang]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [phase, setPhase] = useState<Phase>("hello");
-  /** today's five, or five others (or those a link asked for) */
-  const local = first === LOCAL;
-  const [had, setHad] = useState<number | null>(() => playedToday(lang, local));
-  const [today, setToday] = useState(had === null && (local || !first));
+  const { local, ids } = useMemo(() => askedFor(first), [first]);
+  const [{ had, dare, daily }, setPlan] = useState(() => plan(first, lang));
   // (the words come while somebody is reading the first page; whoever is quicker begins as soon as they are here)
   const [five, setFive] = useState<Hearing[]>([]);
   const [eager, setEager] = useState(false);
   const [lost, setLost] = useState(false);
   const dealing = useRef(0);
-  /** the day they were dealt on: midnight may come while they are being judged */
+  /** the day they are the five of: midnight may come while they are being judged, and a friend's may be yesterday's */
   const day = useRef(0);
-  const deal = async (daily: boolean, ids: string[] = []): Promise<Hearing[] | null> => {
+  const deal = async ({ had, dare, daily }: Plan, ids: string[] = []): Promise<Hearing[] | null> => {
     const mine = ++dealing.current;
     setLost(false);
     try {
       const cards = await soloCards(lang);
       if (dealing.current !== mine) return null;
+      const of = (day: number) => todays(cards, lang, day, local ? LOCAL : undefined);
+      if (daily && dare) {
+        const five = of(dare.day);
+        day.current = dare.day;
+        if (printOf(five) === dare.print) return five;
+        // (the cards have changed since it was sent)
+        daily = had === null;
+        setPlan({ had, dare: null, daily });
+      }
       day.current = dayOf(new Date());
-      return daily ? todays(cards, lang, day.current, local ? LOCAL : undefined) : fiveMore(cards, seenCards(), mulberry32((Math.random() * 2 ** 32) >>> 0), ids);
+      return daily ? of(day.current) : fiveMore(cards, seenCards(), mulberry32((Math.random() * 2 ** 32) >>> 0), ids);
     } catch {
       if (dealing.current === mine) setLost(true);
       return null;
@@ -126,9 +145,21 @@ export function SoloStraightFace({ first = "", onBack, onMore }: { /** words to 
   const claims: readonly { says: string; honest: boolean }[] = now?.claims ?? [];
   const honest = claims.findIndex((c) => c.honest);
   const right = verdicts.filter(Boolean).length;
+  /** the friend whose five these are */
+  const beat = daily ? dare : null;
 
   useUpright();
   useFromTheTop(`${phase}-${n}`);
+  // (after the app has given it the game's: App.tsx)
+  const page = say(S.soloPage);
+  useEffect(() => {
+    let was = "";
+    const t = window.setTimeout(() => ((was = document.title), (document.title = page)));
+    return () => {
+      window.clearTimeout(t);
+      if (was && document.title === page) document.title = was;
+    };
+  }, [page]);
   // (on a slow line the words go first, and the pictures after them)
   const here = five.length > 0;
   useEffect(() => {
@@ -138,13 +169,11 @@ export function SoloStraightFace({ first = "", onBack, onMore }: { /** words to 
   }, [here]);
   // (and another language has other words)
   useEffect(() => {
-    const done = playedToday(lang, local);
-    const daily = done === null && (local || !first);
-    setHad(done);
-    setToday(daily);
+    const begins = plan(first, lang);
+    setPlan(begins);
     setFive([]);
     setEager(false);
-    void deal(daily, first.split("_")).then((dealt) => dealt && setFive(dealt));
+    void deal(begins, ids).then((dealt) => dealt && setFive(dealt));
     setN(0);
     setVerdicts([]);
     setPick(null);
@@ -249,21 +278,19 @@ export function SoloStraightFace({ first = "", onBack, onMore }: { /** words to 
       cue.deal();
       return;
     }
-    if (today) {
-      keepToday(day.current, lang, right, local);
-      setHad(right);
-    }
+    if (daily) keepToday(day.current, lang, right, local);
     setPhase("end");
-    if (right >= 3) {
+    if (right >= 3 || (beat && right > beat.right)) {
       cue.finale();
       window.setTimeout(() => burst({ y: 0.3, count: 200 }), 300);
     } else cue.points();
   };
   const again = async () => {
-    const dealt = await deal(false);
+    const others: Plan = { had, dare: null, daily: false };
+    const dealt = await deal(others);
     if (!dealt) return;
     track("again", "straightface", "one");
-    setToday(false);
+    setPlan(others);
     setFive(dealt);
     setN(0);
     setVerdicts([]);
@@ -295,8 +322,10 @@ export function SoloStraightFace({ first = "", onBack, onMore }: { /** words to 
   );
 
   if (phase === "hello") {
+    const theirs = beat && say(!beat.right ? S.soloDareNone : beat.right === WORDS ? S.soloDareAll : S.soloDare, { k: beat.right });
+    const mine = had === null ? "" : dare ? say(S.soloBoth, { k: had, m: dare.right }) : say(S.soloHad, { k: had });
     return shell(
-      <SoloHello lang={lang} note={today ? say(local ? S.soloLocal : S.soloToday) : had !== null ? say(S.soloHad, { k: had }) : ""} />,
+      <SoloHello lang={lang} note={theirs ?? (daily ? say(local ? S.soloLocal : S.soloToday) : mine)} dare={!!theirs} />,
       main(say(lost ? S.soloLost : eager ? S.soloWait : S.soloStart), begin, eager && !lost),
     );
   }
@@ -323,12 +352,14 @@ export function SoloStraightFace({ first = "", onBack, onMore }: { /** words to 
     const self = SELVES[right];
     const words = five.map((h) => ({ ...headword(h.card.term, lang), says: h.card.honest, means: h.card.means }));
     const score = say(S.soloScore, { n: WORDS, k: right });
+    // (whoever is sent them gets these five, whenever they come, and how many were right here)
+    const mine: Dare = { day: day.current, lang, right, print: printOf(five) };
     return shell(
       <div className="solo-end">
         <div className="sf-side side-picture">
           <article className="entry sf-slip" style={{ backgroundImage: `url(${THING.page})` }}>
             <span className="entry-head">
-              <span className="entry-pack">{say(S.soloEnd)}</span>
+              <span className={beat ? "entry-pack is-dare" : "entry-pack"}>{beat ? say(right > beat.right ? S.soloWon : right < beat.right ? S.soloBeaten : S.soloDrew, { m: beat.right }) : say(S.soloEnd)}</span>
               <b className="sf-slip-score tabular">{score}</b>
             </span>
             <span className="sf-slip-who">
@@ -345,7 +376,7 @@ export function SoloStraightFace({ first = "", onBack, onMore }: { /** words to 
             </p>
           </article>
         </div>
-        <ol className="solo-words" aria-label={say(today ? S.soloWords : S.soloWordsMore, { n: WORDS })}>
+        <ol className="solo-words" aria-label={say(daily && !dare ? S.soloWords : S.soloWordsMore, { n: WORDS })}>
           {words.map((w, i) => (
             <li key={i} data-right={verdicts[i] ? "" : undefined}>
               {verdicts[i] ? <Check size={18} strokeWidth={3.5} aria-hidden="true" /> : <X size={18} strokeWidth={3.5} aria-hidden="true" />}
@@ -362,16 +393,17 @@ export function SoloStraightFace({ first = "", onBack, onMore }: { /** words to 
       <>
         <DictionaryPicture
           of={`${five.map((h) => h.card.id).join()} ${right}`}
-          label={say(today ? S.soloQuiz : S.nightShare)}
+          label={say(daily ? S.soloQuiz : S.nightShare)}
           title={say(S.soloEnd)}
+          link={daily ? { url: addressFor("link", local, mine), called: say(S.soloCalled, { k: right }), words: say(S.soloMessage, { k: right, squares: verdicts.map((v) => (v ? "🟩" : "⬛")).join("") }) } : undefined}
           page={() => ({
             people: [{ name: say(S.soloMine), kind: self.kind[lang], means: self.means[lang], use: `${say(S.nightUse)} ${self.use[lang]}`, score, color: you.color, first: right === WORDS }],
-            // (today's are the same for whoever is sent this: nothing is given away)
-            words: words.map(({ main: w, sub, means }, i) => ({ main: w, sub, means, quiz: today, right: verdicts[i] })),
-            wordsHeading: say(!today ? S.soloWordsMore : local ? S.soloQuizLocal : S.soloQuizWords, { n: WORDS }),
+            // (they are the same for whoever is sent this: nothing is given away)
+            words: words.map(({ main: w, sub, means }, i) => ({ main: w, sub, means, quiz: daily, right: verdicts[i] })),
+            wordsHeading: say(!daily ? S.soloWordsMore : local ? S.soloQuizLocal : S.soloQuizWords, { n: WORDS }),
             scan: say(S.soloScan),
             about: say(S.soloAbout),
-            url: `https://changle.ca/g/${game.slug}/play?c=solo${today && local ? `_${LOCAL}` : ""}&from=poster`,
+            url: daily ? addressFor("picture", local, mine) : `https://changle.ca/g/${game.slug}/play?c=solo&from=poster`,
           })}
         />
         {main(say(S.soloAgain), () => void again())}

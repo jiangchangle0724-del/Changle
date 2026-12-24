@@ -53,8 +53,8 @@ export const VOICE: Record<"zh" | "en", { show: Lines; gala: Lines; scenes: Reco
    "mood6": [106.62, 1.94],
    "mood7": [109.01, 2.3],
    "again": [111.76, 2.06],
-   "extra": [114.27, 1.69],
-   "original": [116.42, 1.47]
+   "extra": [114.27, 2.3],
+   "original": [117.03, 1.47]
   },
   "gala": {
    "pre": [0.12, 2.73],

@@ -51,7 +51,8 @@ export function Four({ choices, tried = [], right = null, mine = null, disabled 
             </span>
             {is === "is-right" && <span className="ui-visually-hidden">{zh ? "对了" : "Right"}</span>}
             {is === "is-wrong" && <span className="ui-visually-hidden">{zh ? "不是这首" : "Not this one"}</span>}
-            <Tick />
+            {/* (a label with a switch is something to press too, whatever its button says: Table's `lifting`) */}
+            {!disabled && <Tick />}
           </button>
         );
       })}
