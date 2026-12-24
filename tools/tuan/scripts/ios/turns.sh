@@ -1,10 +1,10 @@
 #!/bin/bash
-# Pages turned on an iPhone's Safari in Apple's simulator, filmed (finger/Finger.swift), on the live site's pages (live.mjs).
+# Pages turned on an iPhone's Safari in Apple's simulator, filmed (finger/Finger.swift), on made-up shops (turns-seed.mjs).
 #   bash turns.sh OUT
 set -u
-HERE=$(cd "$(dirname "$0")" && pwd)
+HERE=$(cd "$(dirname "$0")" && pwd); TUAN=$(cd "$HERE/../.." && pwd)
 mkdir -p "$1"; OUT=$(cd "$1" && pwd)
-WORK=$(mktemp -d)
+WORK=$(mktemp -d); STATE=$(mktemp -d)
 SUMMARY=${GITHUB_STEP_SUMMARY:-/dev/null}
 trap 'pkill -P $$ 2>/dev/null; xcrun simctl shutdown all 2>/dev/null' EXIT
 stamp() { echo "$(date +%T)  $*"; }
@@ -22,16 +22,21 @@ for runtime, devices in json.load(sys.stdin)["devices"].items():
         if n: found.append((int(m[1]), int(m[2]), int(n[1]), bool(n[2]), d["udid"], d["name"]))
 found.sort(); print(found[-1][4]); print(found[-1], file=sys.stderr)')
 stamp "starting"
-# (the sign-in's server and the statistics are for people: not from here)
-echo "127.0.0.1 changle.test rooms.changle.ca static.cloudflareinsights.com cloudflareinsights.com" | sudo tee -a /etc/hosts > /dev/null
+# (the site's own sign-in server isn't asked from here)
+echo "127.0.0.1 changle.test rooms.changle.ca" | sudo tee -a /etc/hosts > /dev/null
 xcrun simctl boot "$ID"
+cd "$TUAN"
+WRANGLER_SEND_METRICS=false CI=1 npx wrangler dev -c wrangler.jsonc -c tests/rooms/wrangler.jsonc --port 8793 --ip 127.0.0.1 --persist-to "$STATE" > "$OUT/server.log" 2>&1 &
+for one in turns-seed live; do npx esbuild "scripts/ios/$one.mjs" --bundle --platform=node --format=esm --log-level=error --outfile="$WORK/$one.mjs"; done
 FINGER=(-project "$HERE/finger/Finger.xcodeproj" -scheme Finger -derivedDataPath "$WORK/built")
 xcodebuild build-for-testing "${FINGER[@]}" -destination "generic/platform=iOS Simulator" ARCHS="$(uname -m)" > "$OUT/build.log" 2>&1 & BUILD=$!
 (cd "$WORK" && openssl req -x509 -newkey rsa:2048 -nodes -keyout ca.key -out ca.pem -days 30 -subj "/CN=Turns CA" -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign" &&
   openssl req -newkey rsa:2048 -nodes -keyout own.key -out own.csr -subj "/CN=changle.test" &&
   printf 'subjectAltName=DNS:changle.test\nextendedKeyUsage=serverAuth\nbasicConstraints=CA:FALSE\n' > own.ext &&
   openssl x509 -req -in own.csr -CA ca.pem -CAkey ca.key -CAcreateserial -out own.pem -days 30 -extfile own.ext) 2>&1 | tail -3
-node "$HERE/live.mjs" 8799 "$OUT/pages.log" "$WORK/own.key" "$WORK/own.pem" > "$OUT/live.log" 2>&1 &
+for i in $(seq 1 300); do curl -s -o /dev/null http://127.0.0.1:8793/tuan/ && break; sleep 1; done
+node "$WORK/turns-seed.mjs" http://127.0.0.1:8793 "$HERE/pics" || { tail -20 "$OUT/server.log"; exit 1; }
+node "$WORK/live.mjs" 8799 8793 "$OUT/pages.log" "$WORK/own.key" "$WORK/own.pem" > "$OUT/live.log" 2>&1 &
 sleep 2; curl -s --cacert "$WORK/ca.pem" -o /dev/null -w "the pages answer %{http_code} in %{time_total}s\n" https://changle.test:8799/tuan/
 xcrun simctl bootstatus "$ID" -b > /dev/null
 xcrun simctl keychain "$ID" add-root-cert "$WORK/ca.pem"

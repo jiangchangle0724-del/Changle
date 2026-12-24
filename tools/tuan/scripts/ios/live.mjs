@@ -1,17 +1,17 @@
-// The live site, looked at by a simulated iPhone: every page as changle.ca serves it, under https://changle.test:PORT
-// (a certificate of our own, trusted by this one simulator). Nothing is changed over there: only GETs go on, and the two
-// reads that are POSTs. Cloudflare's visitor statistics never load (they count people). Each page also writes down what
-// it draws, frame by frame, when it's turned (/__trace.js, to LOG).
-//   node live.mjs PORT LOG KEY CERT
+// What stands between the simulated iPhone and the test server (turns.sh): https under a name of its own (a certificate
+// trusted by this one simulator), as slow as a phone's network is, with the site's sign-in answered (/in: a merchant who's
+// signed in already). Each page also writes down what it draws, frame by frame, when it's turned (/__trace.js, to LOG).
+//   npx esbuild scripts/ios/live.mjs --bundle --platform=node --format=esm --outfile=X && node X PORT TO LOG KEY CERT
 import { createServer } from "node:https";
-import { Agent, request } from "node:https";
-import { resolve4 } from "node:dns/promises";
+import { Agent, request } from "node:http";
 import { appendFileSync, readFileSync } from "node:fs";
+import { SESSION } from "../../tests/accounts.ts";
 
-const [port, log, key, cert] = process.argv.slice(2);
+const [port, to, log, key, cert] = process.argv.slice(2);
 const say = (line) => appendFileSync(log, line + "\n");
-const [ip] = await resolve4("changle.ca");
-const agent = new Agent({ keepAlive: true, maxSockets: 24, servername: "changle.ca" });
+const agent = new Agent({ keepAlive: true, maxSockets: 24 });
+/** How long the network takes, there and back. */
+const slow = (url) => (/\/assets\//.test(url) ? 40 : /\/photo/.test(url) ? 70 : 120);
 
 const TRACE = `(() => {
   const id = Math.random().toString(36).slice(2, 5), out = [];
@@ -47,28 +47,30 @@ createServer({ key: readFileSync(key), cert: readFileSync(cert) }, (q, s) => {
     q.on("data", (d) => (said += d)).on("end", () => { say(said); s.writeHead(204).end(); });
     return;
   }
-  const reads = q.method === "GET" || q.method === "HEAD" || /^\/tuan\/api\/(orders\/mine|foryou)/.test(q.url);
-  if (!reads || q.url.startsWith("/cdn-cgi/") || q.url.startsWith("/api/ev")) return q.resume().on("end", () => s.writeHead(204).end());
-  const headers = { ...q.headers, host: "changle.ca" };
-  for (const name of ["origin", "referer"]) if (headers[name]) headers[name] = headers[name].replace(/https:\/\/changle\.test:\d+/, "https://changle.ca");
+  const answer = (body) => s.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(body));
+  if (q.url === "/api/auth/code") return q.resume().on("end", () => answer({ sent: true, dev: "424242" }));
+  if (q.url === "/api/auth/verify") return q.resume().on("end", () => answer({ token: SESSION.leader }));
+  if (q.url === "/in") return s.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(`<!doctype html><script>localStorage.setItem("changle.session", "${SESSION.leader}"); location.replace("/tuan/my");</script>`);
+  const headers = { ...q.headers };
   const page = q.headers["sec-fetch-dest"] === "document" || /text\/html/.test(q.headers.accept ?? "");
   if (page) headers["accept-encoding"] = "identity";
   const began = Date.now();
-  const on = request({ host: ip, servername: "changle.ca", port: 443, path: q.url, method: q.method, headers, agent }, (r) => {
-    const back = { ...r.headers };
-    delete back["strict-transport-security"]; delete back["alt-svc"]; delete back["nel"]; delete back["report-to"];
-    if (back.location) back.location = back.location.replace("https://changle.ca", "");
-    if (page || /\/api\//.test(q.url)) say(`${Date.now()} --- ${r.statusCode} ${q.method} ${q.url.slice(0, 90)} ${Date.now() - began}ms`);
-    if (!/text\/html/.test(back["content-type"] ?? "")) { s.writeHead(r.statusCode, back); return r.pipe(s); }
-    // the page goes on as it comes, with the tracer first and Cloudflare's statistics left out
-    delete back["content-length"];
-    s.writeHead(r.statusCode, back);
-    let first = true; r.setEncoding("utf8");
-    r.on("data", (part) => {
-      if (first && part.includes("<head>")) { part = part.replace("<head>", '<head><script src="/__trace.js"></script>'); first = false; }
-      s.write(part.replace(/<script[^>]*cloudflareinsights[^>]*><\/script>/g, ""));
-    }).on("end", () => s.end());
-  });
-  on.on("error", (e) => { say(`${Date.now()} --- failed ${q.url} ${e.message}`); if (!s.headersSent) s.writeHead(502); s.end(); });
-  q.pipe(on);
-}).listen(Number(port), "127.0.0.1", () => say(`${Date.now()} --- changle.ca is ${ip}`));
+  setTimeout(() => {
+    const on = request({ host: "127.0.0.1", port: Number(to), path: q.url, method: q.method, headers, agent }, (r) => {
+      const back = { ...r.headers };
+      delete back["transfer-encoding"]; delete back.connection;
+      if (page || /\/api\//.test(q.url)) say(`${Date.now()} --- ${r.statusCode} ${q.method} ${q.url.slice(0, 90)} ${Date.now() - began}ms`);
+      if (!/text\/html/.test(back["content-type"] ?? "")) { s.writeHead(r.statusCode, back); return r.pipe(s); }
+      // the page goes on as it comes, with the tracer first
+      delete back["content-length"];
+      s.writeHead(r.statusCode, back);
+      let first = true; r.setEncoding("utf8");
+      r.on("data", (part) => {
+        if (first && part.includes("<head>")) { part = part.replace("<head>", '<head><script src="/__trace.js"></script>'); first = false; }
+        s.write(part);
+      }).on("end", () => s.end());
+    });
+    on.on("error", (e) => { say(`${Date.now()} --- failed ${q.url} ${e.message}`); if (!s.headersSent) s.writeHead(502); s.end(); });
+    q.pipe(on);
+  }, slow(q.url));
+}).listen(Number(port), "127.0.0.1", () => say(`${Date.now()} --- standing between`));

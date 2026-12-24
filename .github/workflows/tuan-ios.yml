@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [xcode-27, macos-26]
+        os: [xcode-27]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     defaults:
@@ -29,6 +29,9 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: tools/tuan/package-lock.json
+      - run: npm ci
       - run: bash scripts/ios/turns.sh ios-out
       - uses: actions/upload-artifact@v6
         if: always()

@@ -1,8 +1,7 @@
 import XCTest
 
 /// Pages turned on an iPhone, with a finger, in Safari itself (turns.sh films it): forward by a tap, back by the
-/// phone's own swipe from the edge, slow and quick, and by the page's own buttons. Every turn is marked with the clock,
-/// so the film can be cut at it.
+/// phone's own swipe from the edge, slow and quick. Every turn is marked with the clock, so the film can be cut at it.
 final class Finger: XCTestCase {
   let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
   let at = ProcessInfo.processInfo.environment["PAGE"] ?? "https://changle.test:8799"
@@ -47,27 +46,21 @@ final class Finger: XCTestCase {
     open("/tuan/", 25)
     if let shut = [safari.buttons["xmark.circle.fill"], safari.buttons["关闭"]].first(where: { $0.exists && $0.isHittable }) { shut.tap(); sleep(2) }
     open("/tuan/", 10)
-    // a good, and back by the edge: quick, then slow
+    // a good, and back by the edge: quick, then slow; there and back again
     tap("北海道牛奶吐司"); back()
     tap("北海道牛奶吐司"); back(XCUIGestureVelocity(rawValue: 400))
     forward(); back()
-    // the page's own way back
-    tap("北海道牛奶吐司")
-    tap("返回")
     // further down: a shop, a good in it, and both back
     safari.swipeUp(); sleep(1); safari.swipeUp(); sleep(2)
-    tap("云朵烘焙 示例店", 5); safari.swipeUp(); sleep(2)
-    tap("黄油可颂"); back(); back()
+    tap("早上六点出炉", 5); safari.swipeUp(); sleep(2)
+    tap("巴斯克芝士蛋糕"); back(); back()
     // the places along the bottom
     tab("购物车", 3); tab("我的", 3); back(.fast, 3); back(.fast, 3)
-    // out to the site and back again
-    safari.swipeDown(); safari.swipeDown(); sleep(1); safari.swipeDown(); sleep(2)
-    tap("回大厅", 6); back(.fast, 6)
   }
 
   func test2Merchant() {
     if safari.state != .runningForeground { safari.activate(); sleep(4) }
-    open("/tuan/my?look=demo-cloud-bakery", 14)
+    open("/in", 14)
     tab("订单"); tap("王小明", 5); back()
     tab("商品"); tap("店里的商品", 5); back(); back(); back()
     tap("待确认", 5); back()
