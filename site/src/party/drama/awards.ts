@@ -155,8 +155,10 @@ export function tonightsParts(v: Pick<DramaView, "acts">): Record<string, Part> 
 export type CerStep = { k: "pre" } | { k: "intro" } | { k: "award"; i: number; open: boolean } | { k: "podium" } | { k: "montage" } | { k: "credits" } | { k: "done" };
 
 /** seconds: the opening, an award's nominees (while the narrator says which it is), its winner, the podium */
-const INTRO_S = 3.6;
-const NOMINATE_S = 2.7;
+const INTRO_S = 4;
+/** (as long as the narrator takes to say which it is; the night's last, 「最后，最佳演员，颁给……」, is the longest) */
+const NOMINATE_S = 3.1;
+const LAST_NOMINATE_S = 4;
 const WIN_S = 4.6;
 const PODIUM_S = 8;
 /** the credits roll: longer for a longer night */
@@ -176,7 +178,7 @@ export function ceremonySteps(awards: number, acts: number, montage = 0, pre = G
   push({ k: "pre" }, pre / 1000);
   push({ k: "intro" }, INTRO_S);
   for (let i = 0; i < awards; i++) {
-    push({ k: "award", i, open: false }, NOMINATE_S);
+    push({ k: "award", i, open: false }, i === awards - 1 ? LAST_NOMINATE_S : NOMINATE_S);
     push({ k: "award", i, open: true }, WIN_S);
   }
   push({ k: "podium" }, PODIUM_S);
