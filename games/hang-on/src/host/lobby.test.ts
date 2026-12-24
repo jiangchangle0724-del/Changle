@@ -127,6 +127,11 @@ vi.mock('../ui/dom', () => ({ h: () => new harness.Element(), reducedMotion: () 
 vi.mock('../ui/glyphs', () => ({ star: () => new harness.Element() }));
 vi.mock('../ui/pics', () => ({ setRich: (el: { textContent: string }, t: string) => (el.textContent = t) }));
 vi.mock('../ui/today', () => ({ todayChip: () => new harness.Element() }));
+// 陪练的那一份用到才下（真的要去读文件）：这里一问就有，不然哪一步读完全看这台机器快慢
+vi.mock('../guides', async (real) => {
+  const { readFileSync } = await import('node:fs');
+  return { ...(await real<typeof import('../guides')>()), loadGuide: async (id: string) => JSON.parse(readFileSync(new URL(`../guides/${id}.json`, import.meta.url), 'utf8')) as unknown };
+});
 vi.mock('../ui/hud', async (real) => ({ alongOf: (await real<typeof import('../ui/hud')>()).alongOf, mountHud: () => ({ pause: new harness.Element(), emote: new harness.Element(), back: new harness.Element(), set() {} }), hudOf: () => ({ show: true }), fallen: () => false, hitCount: (el: { textContent: string }, n: number) => (el.textContent = String(n)) }));
 vi.mock('../ui/thumb', () => ({ mountThumb: () => ({ set() {} }), handStates: () => [{ hold: false, can: false }, { hold: false, can: false }] }));
 vi.mock('../ui/settings', () => ({ enterFullscreen: async () => {} }));
@@ -884,6 +889,8 @@ it('每日一关：大厅里一条说第一名还空着，点了由陪练带路�
   await alone('&level=van-07&side=solo&tier=1');
   expect(host.level.id).toBe('van-07');
   expect(host.home()).toMatchObject({ strip: { kind: 'empty' } });
+  // 头一回打开随便给的一身（可能正好就戴着皇冠）
+  const own = harness.hats[0];
   cmd({ do: 'daily' });
   await settle();
   await asked();
@@ -921,7 +928,7 @@ it('每日一关：大厅里一条说第一名还空着，点了由陪练带路�
   await settle();
   expect(host.level.id).toBe('van-07');
   expect(host.home()).toMatchObject({ strip: { kind: 'mine' }, menu: { tier: 1, side: 'solo' } });
-  expect(harness.hats[0]).not.toBe('crown');
+  expect(harness.hats[0]).toBe(own);
 });
 
 it('每日一关：有第一名就追他，他戴着皇冠；来了第二个人就是平常的每日一关，走了接着追', async () => {
