@@ -85,30 +85,22 @@ test("what's added flies to 购物车: along the bottom on a phone, in the heade
     const good = tile(page, `甲油 ${w}`);
     await good.scrollIntoViewIfNeeded();
     await still(page);
-    // (where it lands: the last place it's seen at)
-    await page.evaluate(() => {
-      const seen: { x: number; y: number }[] = [];
-      Reflect.set(window, "flown", seen);
-      const look = () => {
-        const dot = document.querySelector(".fly-dot");
-        if (dot) {
-          const box = dot.getBoundingClientRect();
-          seen.push({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
-        }
-        requestAnimationFrame(look);
-      };
-      requestAnimationFrame(look);
-    });
+    // (where it's bound for, read as it sets off: a slow machine draws few of its frames)
+    await page.evaluate(() =>
+      new MutationObserver(() => {
+        const across = document.querySelector(".fly");
+        if (!across) return;
+        const [x, y] = [across, across.firstElementChild!].map((el) => Number((/translate[XY]\(([-\d.]+)px\)/.exec(String((el.getAnimations()[0].effect as KeyframeEffect).getKeyframes().at(-1)!.transform)) ?? [])[1]));
+        Reflect.set(window, "bound", { x, y, half: across.getBoundingClientRect().width / 2 });
+      }).observe(document.body, { childList: true }),
+    );
     await good.getByRole("button", { name: `加一份 甲油 ${w}` }).click();
-    await expect(page.locator(".fly")).toHaveCount(1);
+    await expect.poll(() => page.evaluate(() => !!Reflect.get(window, "bound"))).toBe(true);
     await expect(page.locator(".fly")).toHaveCount(0);
-    const flown = await page.evaluate(() => Reflect.get(window, "flown") as { x: number; y: number }[]);
+    const bound = await page.evaluate(() => Reflect.get(window, "bound") as { x: number; y: number; half: number });
     const icon = (await page.locator(`${place} [data-cart]`).boundingBox())!;
-    const last = flown[flown.length - 1];
-    expect(flown.length).toBeGreaterThan(4);
-    // (its last frame or two may not have been seen: near, and never past it)
-    expect(Math.abs(last.x - (icon.x + icon.width / 2)), place).toBeLessThan(60);
-    expect(Math.abs(last.y - (icon.y + icon.height / 2)), place).toBeLessThan(120);
+    expect(Math.abs(bound.x + bound.half - (icon.x + icon.width / 2)), place).toBeLessThanOrEqual(1);
+    expect(Math.abs(bound.y + bound.half - (icon.y + icon.height / 2)), place).toBeLessThanOrEqual(1);
   }
   const calm = await phone(browser, { viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
   await calm.goto("/tuan/?kind=salon");
