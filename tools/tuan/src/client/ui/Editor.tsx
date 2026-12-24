@@ -25,17 +25,20 @@ import { aloneCents, MEAL_LINES_MAX, MEAL_NAME_MAX, MEAL_QTY_MAX, type MealLine 
 import { SALE_MAX_MS, type Sale } from "../../engine/sale";
 import { readSlotPlan, SLOT_LENGTHS, slotDays, type SlotPlan } from "../../engine/slots";
 import { fromField, toField } from "../../engine/time";
-import { fullName, priceUnit, quantity, weightOf, UNITS, weighed, WEIGHTS, type WeightUnit, type OfferStatus, type Roster, type RuleKind, type ShopKind, type Unit } from "../../engine/types";
+import { fullName, priceUnit, quantity, weightOf, UNITS, weighed, WEIGHTS, type WeightUnit, type OfferStatus, type Roster, type RuleKind, type ShopKind, type ShopStatus, type Unit } from "../../engine/types";
 import { goodTaxes, sellsFood, TAX_GST, TAX_PST, type ShopTax } from "../../engine/tax";
 import { ApiFail, dropDraft, getMy, getMyDoc, newKey, photoUrl, saveDraft, savedDraft, saveMyDoc, session, startOffer, writeItem } from "../api";
 import { slotWords, t, unitName, whenText, type Key } from "../i18n";
 import { soldBy } from "../i18n-my";
 import { shopLink } from "./ShopPoster";
-import { CopyButton, IconCheck, IconClose, IconNext, IconPhoto, IconPlus, money, priceText, qtyText, Sheet, Skeleton, svg, Toast, useLang, useTitle } from "./common";
+import { IconBell, IconCheck, IconClose, IconNext, IconPhoto, IconPlus, money, priceText, qtyText, Sheet, Skeleton, svg, Toast, useLang, useTitle } from "./common";
 import { codeTerms, multiText, spendText } from "./Deals";
+import { DoorField } from "./DoorField";
 import { sendPhoto } from "./photos";
 import { useLeaving } from "./Unsaved";
+import { IconEye } from "./icons-my";
 import { BackLink, useMerchant, onReturn, shutOut, troubleOf, TroublePanel, type Trouble } from "./My";
+import { OpenedWhat } from "./Opened";
 
 // Like checkout, remember only a digest and a random key across remounts.
 // No customer numbers or imported documents go into the retry record.
@@ -96,6 +99,8 @@ interface PointDraft {
   used?: boolean;
   name: string;
   address: string;
+  /** 门牌 (T111): where exactly, told only on the ticket of an order that's confirmed */
+  door?: string;
   hours: string;
 }
 interface RuleDraft {
@@ -160,6 +165,16 @@ function draftFrom(doc: MyOfferDoc, fresh: boolean): Draft {
     slotPlan: doc.offer.slots ?? undefined,
   };
 }
+
+/** Nothing said, however it's written: left out, null, "" or none of them. */
+const unsaid = (value: unknown): boolean => value === undefined || value === null || value === "" || (Array.isArray(value) && value.length === 0);
+/** All a draft says, whatever order its parts' fields came in: a sheet opened and closed again with nothing touched is no change. */
+const wordsOf = (draft: Draft | null): string =>
+  JSON.stringify(draft, (_key, value: unknown) =>
+    value && typeof value === "object" && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).filter(([, one]) => !unsaid(one)).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : value,
+  );
 
 const written = (draft: Draft): boolean => draft.title.trim() !== "" || draft.note.trim() !== "" || draft.items.length + draft.points.length + draft.rules.length > 0 ||
   !!draft.opens || !!draft.slotsOn || !!draft.deals?.length || draft.roster !== "names";
@@ -741,8 +756,8 @@ function ItemSheet({ slug, tax, kind, ai, cover, item, from, previous, sections,
   // 限时特价: its price, under the price, from a time to a later one not yet past, a month at most
   const selling = typed.salePrice.trim() !== "";
   const salePrice = selling ? cents(typed.salePrice) : null;
-  const saleFrom = fromField(typed.saleFrom);
-  const saleUntil = fromField(typed.saleUntil);
+  // (a field says a time to the minute: one still saying what was kept is that very time)
+  const [saleFrom, saleUntil] = ([["saleFrom", item?.sale?.from], ["saleUntil", item?.sale?.until]] as const).map(([field, was]) => (was !== undefined && toField(was) === typed[field] ? was : fromField(typed[field])));
   // counted things come one at a time; a counted item that was made needing more keeps that
   const least = byWeight ? (typed.least.trim() ? readAmount(typed.least) : step) : item && !weighed(item.unit) ? item.least : MILLI;
   const stock = typed.stock.trim() ? readAmount(typed.stock) : null;
@@ -1201,6 +1216,7 @@ function PointFields({ typed, setTyped, focus, hoursFocus, invalid }: { typed: P
       <Field label={t("editAddress")}>
         <textarea name="point-address" rows={2} maxLength={200} value={typed.address} onInput={(event) => setTyped({ ...typed, address: event.currentTarget.value })} />
       </Field>
+      <DoorField door={typed.door ?? ""} onDoor={(door) => setTyped({ ...typed, door })} />
       <Field label={t("editHours")} hint={t("editHoursHint")}>
         <input type="text" name="point-hours" data-autofocus={hoursFocus ? "" : undefined} maxLength={120} autocomplete="off" value={typed.hours} onInput={(event) => setTyped({ ...typed, hours: event.currentTarget.value })} />
       </Field>
@@ -1212,7 +1228,7 @@ function PointSheet({ point, hoursFocus, onSave, onRemove, onClose }: { point: P
   const [typed, setTyped] = useState(point ?? emptyPoint);
   const [tried, setTried] = useState(false);
   const noName = !typed.name.trim();
-  const done = () => (noName ? setTried(true) : onSave({ ...(point?.id ? { id: point.id, used: point.used } : {}), name: typed.name.trim(), area: typed.area, address: typed.address.trim(), hours: typed.hours.trim() }));
+  const done = () => (noName ? setTried(true) : onSave({ ...(point?.id ? { id: point.id, used: point.used } : {}), name: typed.name.trim(), area: typed.area, address: typed.address.trim(), door: typed.door?.trim() ?? "", hours: typed.hours.trim() }));
   return (
     <Sheet title={t(point ? "editPoint" : "editAddPoint")} onClose={onClose} footer={<SheetFoot canRemove={point !== null && !point.used} onRemove={onRemove} onDone={done} />}>
       {point?.used && <p class="hint">{t("editUsedPlace")}</p>}
@@ -1468,7 +1484,8 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   useLang();
   const fresh = offerId === null;
   useTitle(t(fresh ? "editNew" : "editChange"));
-  const [shop, setShop] = useState<{ slug: string; name: string; kind?: ShopKind; tax?: ShopTax } | null>(null);
+  const [shop, setShop] = useState<{ slug: string; name: string; kind?: ShopKind; status?: ShopStatus; tax?: ShopTax } | null>(null);
+  const waits = shop?.status === "pending";
   /** the shop's latest group buy, to start from */
   const [last, setLast] = useState<{ id: string; title: string } | null>(null);
   const [status, setStatus] = useState<OfferStatus | null>(null);
@@ -1569,7 +1586,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   const revision = useRef(0);
   /** (nowhere to pick up or bring to yet: that part starts open) */
   const bare = useRef(false);
-  const changed = useMemo(() => !fresh && draft !== null && draft !== first.current && JSON.stringify(draft) !== JSON.stringify(first.current), [draft]);
+  const changed = useMemo(() => !fresh && draft !== null && draft !== first.current && wordsOf(draft) !== wordsOf(first.current), [draft]);
   const [conflict, setConflict] = useState<{ current: MyOfferDoc; changes: string[]; open: boolean } | null>(null);
   useLayoutEffect(() => {
     if (offerId) {
@@ -1591,7 +1608,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
       return;
     }
     if (!mine) return;
-    setShop({ slug: mine.slug, name: mine.name, kind: mine.kind, tax: mine.tax });
+    setShop({ slug: mine.slug, name: mine.name, kind: mine.kind, status: mine.status, tax: mine.tax });
     const latest = mine.offers.find((offer) => offer.kind === "group");
     setLast(latest ? { id: latest.id, title: latest.title } : null);
     if (draft || (from && !doc.page)) return;
@@ -1692,7 +1709,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
       roster: draft.roster,
       open,
       items: draft.items.map(({ used: _used, sold: _sold, aiKey: _aiKey, ...item }) => item),
-      points: draft.points.map(({ used: _used, ...point }) => ({ ...point, name: point.name.trim(), address: point.address.trim(), hours: point.hours.trim() })),
+      points: draft.points.map(({ used: _used, ...point }) => ({ ...point, name: point.name.trim(), address: point.address.trim(), door: point.door?.trim(), hours: point.hours.trim() })),
       rules: draft.rules.map(({ used: _used, ...rule }) => rule),
       deals: draft.deals,
       slots,
@@ -1747,6 +1764,12 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
           saveDraft(shop.slug, other);
           dropDraft(shop.slug + ".aside");
         } else dropDraft(shop.slug);
+      }
+      // (T108: at a shop still waiting for the site's owner there's nothing to send round yet: it's said that it's ready)
+      if (waits && open && !to) {
+        setListed(true);
+        window.scrollTo(0, 0);
+        return;
       }
       // 开团三步: put up, its page opens on sending it to the group chats (MyOffer.tsx)
       location.assign(to ?? `${BASE}/my/t/${id}${!offerId && open ? "?new" : ""}`);
@@ -1882,7 +1905,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
             typed={draft.points[0] ?? emptyPoint}
             invalid={!!draft.points.length && !draft.points[0].name.trim()}
             setTyped={(point) => {
-              const started = point.name.trim() || point.address.trim() || point.hours.trim() || point.area;
+              const started = point.name.trim() || point.address.trim() || point.door?.trim() || point.hours.trim() || point.area;
               setDraft({ ...draft, points: started ? [point] : [] });
               setSaid(null);
             }}
@@ -1898,7 +1921,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
         <Rows
           list={draft.points}
           what={(point) => point.name}
-          more={(point) => [point.hours, point.address].filter(Boolean).join(" · ")}
+          more={(point) => [point.hours, point.address, point.door && t("editDoorSet")].filter(Boolean).join(" · ")}
           empty={t("editNoPoints")}
           add={t("editAddPoint")}
           full={draft.points.length >= PLACES_MAX}
@@ -1959,17 +1982,22 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   );
   if (listed && shop) {
     const link = shopLink(shop.slug);
+    // (T108: a shop still waiting for the site's owner has got it ready, and it goes on sale with the shop)
     return (
-      <div class="page page-grouped">
-        <section class="hero">
-          <p class="shop-name">{shop.name}</p>
-          <h1>{t("firstListed")}</h1>
-        </section>
-        <section class="panel">
-          <a class="btn btn-primary btn-block" href={`${link}?preview`}>{t("firstView")}</a>
-          <CopyButton text={link} label={t("firstCopy")} />
-          <a class="btn btn-quiet btn-block" href={`${BASE}/my/t/${offerId}`}>{t("firstManage")}</a>
-        </section>
+      <div class="page opened-page">
+        <OpenedWhat
+          title={!waits ? "firstListed" : store ? "firstShelved" : "firstGrouped"}
+          line={waits ? "firstShelvedLine" : "openedNext"}
+          steps={
+            waits
+              ? []
+              : [
+                  { name: "firstCopy", line: "firstCopyLine", copy: link },
+                  { icon: <IconEye />, name: "firstView", line: "firstViewLine", href: `${link}?preview` },
+                  { icon: <IconBell />, name: "openedHome", line: "openedHomeLine", href: `${BASE}/my` },
+                ]
+          }
+        />
       </div>
     );
   }
@@ -2179,7 +2207,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
                   </button>
                 ) : (
                   <button type="button" class="btn btn-primary grow" aria-busy={pending === "open"} disabled={busy} onClick={() => void send(true)}>
-                    {t(!draft.slotsOn && draft.points.some(point => !point.hours.trim()) ? "wizAnyway" : draft.opens ? "editAnnounce" : "openDraft")}
+                    {t(!draft.slotsOn && draft.points.some(point => !point.hours.trim()) ? "wizAnyway" : draft.opens ? "editAnnounce" : waits ? "openWhenIn" : "openDraft")}
                   </button>
                 )}
               </div>
@@ -2212,7 +2240,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
                 <div class="dock">
                   {status === "draft" ? (
                     <button type="button" class="btn btn-primary grow" aria-busy={pending === "open"} disabled={busy} onClick={() => void send(true)}>
-                      {t(draft.opens ? "editAnnounce" : "openDraft")}
+                      {t(draft.opens ? "editAnnounce" : waits ? "openWhenIn" : "openDraft")}
                     </button>
                   ) : (
                     <>

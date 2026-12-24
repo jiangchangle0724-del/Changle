@@ -33,7 +33,7 @@ import { DockGoal, Perks } from "./Deals";
 import { Slip } from "./Slip";
 import { BookCard } from "./BookCard";
 import { CustomCard } from "./CustomCard";
-import { Announce, brandStyle, Ghosts, IconClock, IconNext, IconPhoto, IconSearch, initial, Keep, kindWord, Lines, money, PayHow, PermitsLine, Reach, Roll, Sheet, svg, TopBar, Translated, useLang, useTitle } from "./common";
+import { Announce, brandStyle, Ghosts, IconClock, IconNext, IconPhoto, IconSearch, initial, Keep, kindWord, Lines, money, PayHow, PermitsLine, Reach, Rests, Roll, Sheet, svg, TopBar, Translated, useLang, useTitle } from "./common";
 import { BadgeStack, HealthMark } from "./Badges";
 import { DemoBanner, SmallPicture } from "./ShopParts";
 import type { Worn } from "./Mirror";
@@ -375,7 +375,7 @@ export function ShopView({ slug, previewing, mirrored }: { slug: string; preview
                 {shelves.length > 1 && <h3 class="shelf-title">{shelf.name}</h3>}
                 <ul class={shelf.as === "large" ? "goods goods-large" : shelf.as === "row" ? "goods goods-menu" : "goods"} data-scroll-row={shelf.as === "large" ? "large" : undefined}>
                   {shelf.tiles.map(({ good, options }, at) => (
-                    <Good key={good.id} as={shelf.as} good={good} options={options} offerId={store.id} first={nth === 0 && at < 2} qty={(options ?? [good]).reduce((sum, one) => sum + (cart[one.id] ?? 0), 0)} onMore={(from) => more(good, from)} onLess={() => less(good)} />
+                    <Good key={good.id} as={shelf.as} good={good} options={options} offerId={store.id} first={nth === 0 && at < 2} qty={(options ?? [good]).reduce((sum, one) => sum + (cart[one.id] ?? 0), 0)} onMore={store.rests ? undefined : (from) => more(good, from)} onLess={() => less(good)} />
                   ))}
                 </ul>
               </section>
@@ -559,8 +559,9 @@ export function ShopView({ slug, previewing, mirrored }: { slug: string; preview
         {pickup.active && !store && !open.length && !page.booking && <p class="hint">{t("noPickupMatch")}</p>}
         {shop.tagline && <p class="shop-tagline">{shop.tagline}</p>}
         {/* 店铺公告: the line the shop hung, while it hangs */}
+        <Rests away={shop.away} now={page.now} />
         <Announce notice={shop.notice} />
-        <Translated of={[shop.name, shop.tagline, shop.about, shop.notice?.text, ...(store?.goods ?? []).map((good) => good.name), ...page.offers.map((offer) => offer.title)]} />
+        <Translated of={[shop.name, shop.tagline, shop.about, shop.away?.say, shop.notice?.text, ...(store?.goods ?? []).map((good) => good.name), ...page.offers.map((offer) => offer.title)]} />
         {/* what vouches for it (its permits, 卫生许可 checked or on file; the badges it has earned), then what it tells of itself */}
         <ul class="shop-chips" data-scroll-row="chips">
           {(health > 0 || !!shop.permits?.kinds.length || !!shop.permit) && (
@@ -629,7 +630,7 @@ export function ShopView({ slug, previewing, mirrored }: { slug: string; preview
       </div>
 
       {/* the cart, as on their page: to it, or straight to checkout */}
-      {store && inCart.length > 0 && (
+      {store && !store.rests && inCart.length > 0 && (
         <div class="dock dock-ink">
           <a class="dock-cart" href={`${BASE}/t/${store.id}`} aria-label={`${t("cartCount", { n: pieces })} ${estimate ? `${t("estimate")} ` : ""}${money(cartTotal)}`}>
             <span class="dock-count">

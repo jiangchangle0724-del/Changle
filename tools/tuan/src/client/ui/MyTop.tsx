@@ -1,7 +1,7 @@
-// 推上热门 (Steve, 2026-12-21, the free version 2026-12-22; /tuan/my/s/<shop>/top): a merchant puts one of the shop's goods
-// at the top of home (热门 15, src/engine/top.ts) for some days: which, what days, one button. Free for now. Under it, what
-// the shop has there and what came of it: seen, opened, sold; each can be taken down again. Only the merchant's pages
-// download it.
+// 推上首页 (Steve, 2026-12-21, the free version 2026-12-22; /tuan/my/s/<shop>/top): a merchant puts one of the shop's goods
+// at the front of 为你推荐, home's first row (热门 15, src/engine/top.ts), for some days: which, what days, one button. Free
+// for now. Under it, what the shop has there and what came of it: seen, opened, sold; each can be taken down again, and one
+// that's there today is a tap from home as buyers see it. A script of its own, fetched when it's wanted.
 import { useEffect, useState } from "preact/hooks";
 import type { TopPage } from "../../api";
 import { BASE } from "../../base";
@@ -142,10 +142,13 @@ function Put({ slug, page, onPage, onSay }: { slug: string; page: TopPage; onPag
           {t("upWhen")}
         </h2>
         <div class="slot-days" role="group" aria-labelledby="up-when" data-scroll-row="days">
-          {page.days.map(({ day, spot, left, mine }) => {
+          {page.days.map(({ day, spot: free, left, mine, away }) => {
             const { top, date } = slotDayWords(day, page.today);
             const has = there.has(day);
-            const state = has ? t("upThere") : spot ? date : mine >= EACH_SHOP ? t("upMine", { n: mine }) : t("upDayFull");
+            // (休息几天: what the shop sells any day isn't to be had then)
+            const rests = !has && !!away && !!good?.rests;
+            const spot = rests ? null : free;
+            const state = has ? t("upThere") : rests ? t("upRests") : spot ? date : mine >= EACH_SHOP ? t("upMine", { n: mine }) : t("upDayFull");
             return (
               <button type="button" key={day} class="slot-day" aria-pressed={days.includes(day)} disabled={!good || has || !spot} data-shut={has || !spot ? "" : undefined} onClick={() => setDays((was) => (was.includes(day) ? was.filter((one) => one !== day) : [...was, day].sort()))}>
                 <strong>{top}</strong>
@@ -221,9 +224,16 @@ function Ups({ slug, page, onPage, onSay }: { slug: string; page: TopPage; onPag
                       </button>
                     </span>
                   ) : (
-                    <button type="button" class="link-btn" onClick={() => setAsking(key)}>
-                      {t("upTake")}
-                    </button>
+                    <span class="row up-acts">
+                      {coming[0].day === page.today && (
+                        <a class="link-btn" href={`${BASE}/`}>
+                          {t("upSee")}
+                        </a>
+                      )}
+                      <button type="button" class="link-btn" onClick={() => setAsking(key)}>
+                        {t("upTake")}
+                      </button>
+                    </span>
                   ))}
               </div>
             </li>

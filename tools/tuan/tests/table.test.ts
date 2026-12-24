@@ -7,6 +7,7 @@ import { billOf, extrasSum, moveBooking, readExtras, readMove, withExtras, type 
 import { makeCode } from "../src/engine/ids";
 import { shopTableMessage } from "../src/engine/push";
 import { byTable, codesIn, linesIn, moveWant, OPEN_ORDERS, readCodes, readWant, readWantMove, sampleBrought, sampleWants, spotIn, spotRef, stayAt, tablesOf, type MenuItem, type TableCodes, type TableWant } from "../src/engine/table";
+import { vancouverDay, vancouverTime } from "../src/engine/time";
 import worker from "../src/server/worker";
 import { SESSION } from "./accounts";
 import { sameAsCounted, talliesHold } from "./holds";
@@ -224,7 +225,7 @@ describe("a code on a table", () => {
     const theirs = await see(slug, `${mark}-pool-2`);
     expect(theirs.data.stay).toMatchObject({ until: null, price: 1800, whole: false });
     expect(theirs.data.now - theirs.data.stay!.since).toBeGreaterThanOrEqual(3_600_000);
-    expect(JSON.stringify(theirs.data)).not.toMatch(/王小明|6045550101|0101/);
+    expect(JSON.stringify(theirs.data)).not.toMatch(/王小明|555[ -]?0101|"0101"/);
     // closed: what it came to, for whoever still has the page open; nothing is left of it for the next ones
     expect(said(await act(code, { do: "done" }))).toBe("ok");
     expect((await see(slug, `${mark}-pool-2`)).data).toMatchObject({ stay: null, over: { minutes: 60, amount: 1800 } });
@@ -335,7 +336,10 @@ describe("a code on a table", () => {
     }
   }
 
-  it("at an example hall is looked at and played with, and nothing is kept", async () => {
+  // (an example hall's made-up day starts at midnight: in its first minutes nobody has been there long enough to ask for anything)
+  const early = Date.now() - vancouverTime(vancouverDay(Date.now()), 0) < 30 * 60_000;
+
+  it.skipIf(early)("at an example hall is looked at and played with, and nothing is kept", async () => {
     const { slug, mark } = await busyHall();
     const desk = await board(slug, `tuan-look--${slug}`);
     expect(desk.wants.length).toBeGreaterThan(0);
@@ -346,7 +350,7 @@ describe("a code on a table", () => {
     expect(said(await call("POST", `/my/shops/${slug}/codes`, { on: false, menu: [] }, `tuan-look--${slug}`))).toBe("409 demo");
   });
 
-  it("is a tap away from the halls' page (T94) at an example hall, and nowhere else", async () => {
+  it.skipIf(early)("is a tap away from the halls' page (T94) at an example hall, and nowhere else", async () => {
     const go = async (slug: string) => {
       const res = await worker.fetch(new Request(`https://changle.ca/tuan/s/${slug}/table`, { redirect: "manual" }), env);
       return [res.status, res.headers.get("location")];

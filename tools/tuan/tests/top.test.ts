@@ -3,8 +3,8 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { ACCOUNT_HEADER, type ApiError, type HomePage, type Made, type OfferPage, type OrderPage, type TopPage, type TopPut } from "../src/api";
-import { AHEAD, dayAfter, EACH_SHOP, KEPT_SPOTS, MEMBER_DAYS, pickedDays, shuffled, SPOTS, spotOn, topDays } from "../src/engine/top";
-import { vancouverDay } from "../src/engine/time";
+import { AHEAD, EACH_SHOP, KEPT_SPOTS, MEMBER_DAYS, pickedDays, shuffled, SPOTS, spotOn, topDays } from "../src/engine/top";
+import { dayAfter, vancouverDay } from "../src/engine/time";
 import { ensureSchema } from "../src/server/schema";
 import { forgetAccount } from "../src/server/store";
 import { countBest, expireTop } from "../src/server/top";
@@ -77,7 +77,7 @@ const clear = async () => {
 };
 beforeEach(clear);
 
-describe("推上热门", () => {
+describe("推上首页", () => {
   it("a merchant puts a pictured good there for some days, home shows it, and it comes down again", async () => {
     const at = await shop();
     const page = await call<TopPage>("GET", at.top, { session: SESSION.leader });
@@ -125,6 +125,30 @@ describe("推上热门", () => {
     await env.DB.prepare("UPDATE shops SET listed = 0 WHERE slug = ?").bind(at.slug).run();
     expect((await home()).picks).toEqual([]);
     expect((await call<TopPage>("GET", at.top, { session: SESSION.leader })).data).toMatchObject({ why: "unlisted", goods: [] });
+  });
+
+  it("a shop on its days off (休息几天): what it sells any day waits until it's back, and takes no place for those days", async () => {
+    const at = await shop();
+    // (its own goods, ordered any day, with no times to book)
+    await env.DB.prepare("UPDATE offers SET kind = 'store', slots = '', closes_at = 4102473600000 WHERE id = ?").bind(at.offer.offer.id).run();
+    expect((await call("POST", `/my/shops/${at.slug}/away`, { session: SESSION.leader, body: { from: day(1), until: day(2), say: "" } })).status).toBe(200);
+    const page = (await call<TopPage>("GET", at.top, { session: SESSION.leader })).data;
+    expect(page.days.slice(0, 4).map((one) => one.away ?? false)).toEqual([false, true, true, false]);
+    expect(page.goods.every((good) => good.rests)).toBe(true);
+    const ask = (days: string[]) => call<TopPut>("POST", at.top, { session: SESSION.leader, body: { offerId: at.offer.offer.id, itemId: at.item("五常"), days } });
+    expect((await ask([today, day(1), day(3)])).data).toMatchObject({ got: [today, day(3)], full: [day(1)] });
+    expect((await ask([day(1), day(2)])).status).toBe(409);
+    const days = (from: string, until: string) => env.DB.prepare("UPDATE shops SET away_from = ?, away_until = ? WHERE slug = ?").bind(from, until, at.slug).run();
+    expect((await home()).picks).toHaveLength(1);
+    await days(day(-1), today);
+    expect((await home()).picks).toEqual([]);
+    await days(day(-2), day(-1));
+    expect((await home()).picks).toHaveLength(1);
+    // a group buy goes by its own times: it stands there all the same
+    await env.DB.prepare("UPDATE offers SET kind = 'group' WHERE id = ?").bind(at.offer.offer.id).run();
+    await days(today, day(1));
+    expect((await home()).picks).toHaveLength(1);
+    expect((await ask([day(1)])).data.got).toEqual([day(1)]);
   });
 
   it("an example shop isn't there, and says so", async () => {

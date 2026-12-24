@@ -1,44 +1,96 @@
-// 热门 15 (Steve, 2026-12-21; the rules: src/engine/top.ts), at the top of home. 卖得最好: what the most different people
-// bought in the last thirty days, three of them, the first a little taller. 今天推荐: what merchants put there, a row to
-// swipe, each marked 推广, in an order of this phone's own, a new one each day. Until a shop has put anything there the
-// example shops' goods stand in the row, marked as what they are, with the way in for a merchant.
+// What stands at the front of 为你推荐, home's first row (Home.tsx ForYou; Steve, 2026-12-21 to 23; the rules: src/engine/
+// top.ts). First what the most different people bought in the last thirty days, three at the most, each with its place on
+// a medal and how many bought it; then what merchants put there today (推上首页, MyTop.tsx), each marked 推广, in an order
+// of this phone's own, a new one each day. What this phone may like comes after them (src/engine/foryou.ts homeRow).
 // What's seen for a moment and what's opened is counted for its merchant (src/client/track.ts), and a good opened from
 // here is remembered for a day: an order with it in it came of it.
-import { useEffect, useMemo, useRef } from "preact/hooks";
-import type { HomeTop, ShopGood, TopGood } from "../../api";
+import type { RefObject } from "preact";
+import { useEffect, useMemo } from "preact/hooks";
+import type { HomeTop, TopGood } from "../../api";
 import { BASE } from "../../base";
 import { BEST, SPOTS, shuffled } from "../../engine/top";
 import { vancouverDay } from "../../engine/time";
-import type { PickupMatch } from "../../engine/areas";
 import { cameByTop, topSeed } from "../api";
 import { t } from "../i18n";
 import { track } from "../track";
+import { IconPlus } from "./common";
 import { tilesOf } from "./Good";
-import { TimedGood } from "./Ways";
 
-type Tile = { good: TopGood; options: TopGood[] | null };
-const whole = (goods: TopGood[]): Tile[] => tilesOf(goods, (good) => `${good.offerId}\n${good.name}`);
+/** One good, whatever its options: its list and its name. */
+const keyOf = (good: { offerId: string; name: string }): string => `${good.offerId}\n${good.name}`;
+/** What's said of one at the front: its place among the best sellers and how many bought it, or that it's put there (推广). */
+type Said = { place: number; buyers: number } | "ad";
+export interface Front {
+  goods: TopGood[];
+  said: ReadonlyMap<string, Said>;
+}
+export const saidOf = (front: Front, good: { offerId: string; name: string }): Said | undefined => front.said.get(keyOf(good));
+
+/** The front as this phone shows it: the best sellers in their order, then the promoted ones in its own. */
+export function useFront(top: HomeTop | undefined, now: number): Front {
+  const day = vancouverDay(now);
+  return useMemo(() => {
+    const said = new Map<string, Said>();
+    const goods: TopGood[] = [];
+    const put = ({ good, options }: { good: TopGood; options: TopGood[] | null }, what: Said) => {
+      said.set(keyOf(good), what);
+      goods.push(...(options ?? [good]));
+    };
+    tilesOf(top?.best ?? [], keyOf).slice(0, BEST).forEach((tile, at) => put(tile, { place: at + 1, buyers: tile.good.buyers ?? 0 }));
+    const picks = tilesOf(top?.picks ?? [], keyOf);
+    if (picks.length) for (const tile of shuffled(picks, `${day} ${topSeed()}`).slice(0, SPOTS)) put(tile, "ad");
+    return { goods, said };
+  }, [top, day]);
+}
+
+/** What stands on a tile's picture: a best seller's medal and its buyers, 推广, or (an example shop's) 示例. */
+export function TileMark({ said, demo }: { said: Said | undefined; demo: boolean }) {
+  if (said === "ad" || (!said && demo)) return <span class="good-tag good-tag-said good-tag-far">{t(said ? "topAd" : "topExample")}</span>;
+  if (!said) return null;
+  return (
+    <>
+      <span class="medal-place" data-place={said.place}>
+        <span class="hidden-words">{t("topPlace", { n: said.place })}</span>
+        <span aria-hidden="true">{said.place}</span>
+      </span>
+      <span class="good-tag good-tag-said">{t("topBought", { n: said.buyers })}</span>
+    </>
+  );
+}
+
+/** The row's last tile: the way there for a merchant. */
+export function YoursTile() {
+  return (
+    <li class="good-cell">
+      <a class="good good-yours" href={`${BASE}/sell`}>
+        <span class="good-pic">
+          <IconPlus size={28} />
+        </span>
+        <span class="good-name">{t("topYours")}</span>
+        <span class="good-shop">{t("topYoursLine")}</span>
+      </a>
+    </li>
+  );
+}
+
+type Counted = Pick<TopGood, "offerId" | "id" | "name"> & { shop: { slug: string } };
+/** Who it's counted for: its shop, its list and itself, as its tile carries them (Good.tsx `mine`). */
+export const countedAs = (good: Counted): string => `${good.shop.slug} ${good.offerId} ${good.id}`;
+/** Opened from here: counted, and remembered on this phone for a day. */
+export function openedTop(good: Counted): void {
+  cameByTop(good.offerId, good.name);
+  track({ kind: "topopen", page: "home", shop: good.shop.slug, offer: good.offerId, item: good.id });
+}
+
 /** How long a tile is looked at before it was seen, and how much of it. */
 const SEEN_MS = 1000;
 const SEEN_PART = 0.6;
 /** Seen already on this visit. */
 const seen = new Set<string>();
-
-/** The row's tiles as this phone shows them. `examples`: the example shops' goods, for while there's nothing real. */
-export function useTop(top: HomeTop | undefined, examples: TopGood[], now: number) {
-  const day = vancouverDay(now);
-  return useMemo(() => {
-    const best = whole(top?.best ?? []).slice(0, BEST);
-    const picks = shuffled(whole(top?.picks ?? []), `${day} ${topSeed()}`).slice(0, SPOTS);
-    const real = best.length + picks.length > 0;
-    return { best, picks: real ? picks : shuffled(whole(examples), `${day} ${topSeed()}`).slice(0, SPOTS), real };
-  }, [top, examples, day]);
-}
-
-export function Top({ best, picks, real, timeOf, eager }: ReturnType<typeof useTop> & { timeOf: (good: ShopGood & { offerId: string }) => PickupMatch | undefined; /** its pictures are the first home shows */ eager: boolean }) {
-  const box = useRef<HTMLElement>(null);
+/** The tiles in `box` that are counted (`countedAs`), each once a visit: when most of it has been on the screen for a second. */
+export function useSeen(box: RefObject<HTMLElement>, front: Front): void {
   useEffect(() => {
-    if (!real || !box.current || typeof IntersectionObserver === "undefined") return;
+    if (!front.goods.length || !box.current || typeof IntersectionObserver === "undefined") return;
     const waiting = new Map<Element, ReturnType<typeof setTimeout>>();
     const watch = new IntersectionObserver(
       (entries) => {
@@ -64,73 +116,5 @@ export function Top({ best, picks, real, timeOf, eager }: ReturnType<typeof useT
       watch.disconnect();
       for (const timer of waiting.values()) clearTimeout(timer);
     };
-  }, [best, picks, real]);
-
-  const opened = (good: TopGood) => {
-    if (!real) return;
-    cameByTop(good.offerId, good.name);
-    track({ kind: "topopen", page: "home", shop: good.shop.slug, offer: good.offerId, item: good.id });
-  };
-  const tile = ({ good, options }: Tile, at: number, badge: preact.ComponentChildren) => (
-    <TimedGood
-      filtered={false}
-      pickup={timeOf(good)}
-      key={`${good.offerId}:${good.id}`}
-      good={good}
-      options={options}
-      offerId={good.offerId}
-      shop={good.shop.name}
-      first={eager && at < 3}
-      badge={badge}
-      mine={real ? `${good.shop.slug} ${good.offerId} ${good.id}` : undefined}
-      onOpen={() => opened(good)}
-    />
-  );
-  // (one or two best sellers have no podium to stand on: they lead the row)
-  const podium = best.length === BEST;
-  const medal = (at: number, buyers: number) => (
-    <>
-      <span class="top-place" data-place={at + 1}>
-        <span class="hidden-words">{t("topPlace", { n: at + 1 })}</span>
-        <span aria-hidden="true">{at + 1}</span>
-      </span>
-      <span class="good-tag top-bought">{t("topBought", { n: buyers })}</span>
-    </>
-  );
-  const row = [...(podium ? [] : best.map((one, at) => ({ one, badge: medal(at, one.good.buyers ?? 0) }))), ...picks.map((one) => ({ one, badge: <span class="good-tag top-ad">{t(real ? "topAd" : "topExample")}</span> }))];
-  return (
-    <section class="home-block top" aria-labelledby="home-top" ref={box}>
-      <h2 class="home-title" id="home-top">
-        {t("topTitle")}
-      </h2>
-      {podium && (
-        <>
-          <p class="top-part">
-            <strong>{t("topBest")}</strong>
-            <span class="hint">{t("topBestLine")}</span>
-          </p>
-          <ol class="goods top-podium">{best.map((one, at) => tile(one, at, medal(at, one.good.buyers ?? 0)))}</ol>
-        </>
-      )}
-      {row.length > 0 && (
-        <>
-          {real ? (
-            <p class="top-part">
-              <strong>{t("topPicks")}</strong>
-            </p>
-          ) : (
-            <p class="top-part top-part-examples">
-              <span class="hint">{t("topExampleLine")}</span>
-              <a class="link-btn" href={`${BASE}/my/goods`}>
-                {t("topExampleGo")}
-              </a>
-            </p>
-          )}
-          <ul data-scroll-row="top" class={row.length > 2 ? "goods goods-row" : "goods"}>
-            {row.map(({ one, badge }, at) => tile(one, podium ? at + BEST : at, badge))}
-          </ul>
-        </>
-      )}
-    </section>
-  );
+  }, [front]);
 }

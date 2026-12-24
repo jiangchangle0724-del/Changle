@@ -86,10 +86,9 @@ test("the desk is told who's been before and who once didn't come; asked to be a
   await fits(page, "their booking");
   await page.keyboard.press("Escape");
   await expect(sheet).toHaveCount(0);
+  // (hers to come, on its own day: late in the evening that's tomorrow; the two she's been to are folded under what's over)
+  await page.goto(`/tuan/my/s/${slug}/bookings?day=${vancouverDay(hers.at)}`);
   await page.getByRole("button", { name: "名单" }).click();
-  // (a list is a day's: late in the evening hers is tomorrow's)
-  if (vancouverDay(hers.at) !== vancouverDay(Date.now())) await page.locator(".slot-day", { hasText: "明天" }).click();
-  // (hers to come; the two she's been to are folded under what's over)
   await page.locator(".board-row", { hasText: "林小姐" }).first().click();
   await expect(page.getByRole("dialog", { name: "林小姐" }).locator(".who-past")).toContainText("来过 2 次 · 上次");
 });

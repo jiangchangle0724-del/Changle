@@ -1,8 +1,10 @@
-// 热门 15 (Steve, 2026-12-21; the free version, 2026-12-22): the top of home. Three goods by what was really sold: what
-// the most different people bought in the last thirty days, the shop's own people not counted. And twelve that merchants
-// put there themselves, a day at a time, each marked 推广 (promoted) and never given a place: a paid place that said
-// "No. 5" would be a lie. Free for now; when they're sold, this is where the prices go.
+// 热门 15 (Steve, 2026-12-21; the free version, 2026-12-22): what stands at the front of 为你推荐, home's first row (one row
+// since 2026-12-23, src/engine/foryou.ts homeRow). Three goods by what was really sold: what the most different people
+// bought in the last thirty days, the shop's own people not counted. And twelve that merchants put there themselves, a
+// day at a time (推上首页), each marked 推广 (promoted) and never given a place: a paid place that said "No. 5" would be a
+// lie. Free for now; when they're sold, this is where the prices go.
 // Pure rules: the server keeps them (src/server/top.ts), and the merchant's page says them (src/client/ui/MyTop.tsx).
+import { dayAfter } from "./time";
 
 /** The best sellers: how many, the fewest buyers one has, and how far back they're counted. */
 export const BEST = 3;
@@ -32,9 +34,6 @@ export function spotOn({ free, member }: Taken, today: boolean, memberLeft: numb
   return member < KEPT_SPOTS && memberLeft > 0 ? "member" : null;
 }
 
-const DAY = 86_400_000;
-/** A Vancouver day so many days on: "2026-12-24" and 1 is "2026-12-25". */
-export const dayAfter = (day: string, n: number): string => new Date(Date.parse(`${day}T12:00:00Z`) + n * DAY).toISOString().slice(0, 10);
 /** The days there are to pick from, today first. */
 export const topDays = (today: string): string[] => Array.from({ length: AHEAD }, (_, n) => dayAfter(today, n));
 

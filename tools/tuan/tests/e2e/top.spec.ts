@@ -6,8 +6,8 @@ import { as, DAY, fits, ORDER_URL, phone, putAway, start, still, word } from "./
 
 test.afterEach(putAway);
 
-// 热门 15 (src/engine/top.ts): what merchants put at the top of home, and what came of it; the best sellers on their
-// podium; the example shops' goods for while there's nothing real. The rules themselves: tests/top.test.ts. Made-up data only.
+// The front of 为你推荐 (热门 15, src/engine/top.ts): what merchants put there, and what came of it; the best sellers with
+// their medals; the example shops' goods marked as what they are. The rules themselves: tests/top.test.ts. Made-up data only.
 
 const NET = { "cf-connecting-ip": "198.51.100.115" };
 /** A phone of somebody's, and not a script's: what it sees and opens is counted (src/client/track.ts, and the Worker turns test browsers away by name). */
@@ -45,15 +45,15 @@ async function homeWith(page: Page, change: (home: HomePage) => void): Promise<v
     await route.fulfill({ json: home });
   });
 }
-const tileOf = (page: Page, slug: string) => page.locator(`.top [data-top^="${slug} "]`);
+const tileOf = (page: Page, slug: string) => page.locator(`.goods-picks [data-top^="${slug} "]`);
 
-test("a merchant puts a good at the top of home, sees what came of it, and takes it down again", async ({ browser, request }) => {
+test("a merchant puts a good at the front of 为你推荐, sees what came of it, and takes it down again", async ({ browser, request }) => {
   const { slug, id } = await pictured(request, ["牛奶吐司", "可颂"]);
   const mine = await phone(browser, { session: SESSION.leader });
   await mine.goto(`/tuan/my/goods?shop=${slug}`);
   await mine.locator('[data-way="top"]').click();
   await expect(mine).toHaveURL(`/tuan/my/s/${slug}/top`);
-  await expect(mine.getByRole("heading", { level: 1 })).toHaveText("推上热门");
+  await expect(mine.getByRole("heading", { level: 1 })).toHaveText("推上首页");
   // (one button, and it says what's still to do)
   const go = mine.locator(".dock .btn");
   await expect(go).toHaveText("先选一样商品");
@@ -61,7 +61,7 @@ test("a merchant puts a good at the top of home, sees what came of it, and takes
   await expect(mine.locator(".slot-day").first()).toBeDisabled();
   await mine.locator(".up-good", { hasText: "牛奶吐司" }).click();
   await expect(go).toHaveText("再选日子");
-  await fits(mine, "推上热门");
+  await fits(mine, "推上首页");
   await mine.locator(".slot-day", { hasText: "今天" }).click();
   await mine.locator(".slot-day", { hasText: "明天" }).click();
   await expect(go).toHaveText("免费放 2 天");
@@ -84,7 +84,7 @@ test("a merchant puts a good at the top of home, sees what came of it, and takes
   await expect(tile).toContainText("$9.00");
   await tile.scrollIntoViewIfNeeded();
   await still(buyer);
-  await fits(buyer, "home with 热门 15");
+  await fits(buyer, "home with a promoted good");
   await buyer.waitForTimeout(1300); // seen once it has been looked at for a second (Top.tsx SEEN_MS)
   await tile.locator("a").click();
   await expect(buyer).toHaveURL(new RegExp(`/tuan/t/${id}/`));
@@ -114,7 +114,8 @@ test("a merchant puts a good at the top of home, sees what came of it, and takes
 });
 
 for (const [lang, width] of [["zh-CN", 320], ["zh-CN", 393], ["en-CA", 393], ["en-CA", 1280]] as const)
-  test(`the best sellers stand on a podium, in ${lang} at ${width}`, async ({ browser, request }) => {
+  test(`the best sellers lead with their medals, then the promoted, then the rest, in ${lang} at ${width}`, async ({ browser, request }) => {
+    const zh = lang === "zh-CN";
     const { slug } = await pictured(request, ["牛奶吐司", "可颂四只装", "抹茶红豆麻薯包", "巴斯克芝士蛋糕"]);
     const farm = await pictured(request, ["菠菜"], { kind: "farm" });
     const page = await phone(browser, { viewport: { width, height: 800 }, locale: lang });
@@ -123,29 +124,32 @@ for (const [lang, width] of [["zh-CN", 320], ["zh-CN", 393], ["en-CA", 393], ["e
     await homeWith(page, (home) => {
       // (what other tests left there stays out of the picture)
       home.shops = home.shops.filter((shop) => shop.slug === slug || shop.slug === farm.slug);
-      home.offers = home.goods = home.sales = [];
+      home.offers = home.sales = [];
+      // (one of the best sellers is among the shops' goods as well: it's said once)
+      home.goods = [goods[0], { ...goods[0], id: "zzzzzz", name: "蝴蝶酥" }].map((good) => ({ ...good, shop: { slug, name } }));
       home.top = { best: goods.slice(0, 3).map((good, at) => ({ ...tile(good), buyers: 12 - at * 3 })), picks: goods.slice(3).map(tile) };
     });
     await page.goto("/tuan/");
-    const podium = page.locator(".top-podium > li");
-    await expect(podium).toHaveCount(3);
-    await expect(page.locator("#home-top")).toHaveText(lang === "zh-CN" ? "热门 15" : "Top 15");
-    await expect(podium.nth(0)).toContainText(lang === "zh-CN" ? "12 人买过" : "12 bought");
-    await expect(podium.nth(2)).toContainText(lang === "zh-CN" ? "6 人买过" : "6 bought");
-    await expect(podium.nth(1).locator(".top-place")).toContainText(lang === "zh-CN" ? "第 2 名" : "No. 2");
-    await expect(page.locator(".top .top-ad")).toHaveText(lang === "zh-CN" ? ["推广"] : ["Promoted"]);
-    await fits(page, `home's podium at ${width}`);
-    // (the first the tallest, the third the lowest, all standing on one line)
-    const pictures = await Promise.all([0, 1, 2].map(async (at) => (await podium.nth(at).locator(".good-pic").boundingBox())!));
-    expect(pictures[0].y).toBeLessThan(pictures[1].y - 4);
-    expect(pictures[1].y).toBeLessThan(pictures[2].y - 4);
-    for (const box of pictures.slice(1)) expect(Math.abs(box.y + box.height - (pictures[0].y + pictures[0].height))).toBeLessThan(1.5);
-    // (of the whole of home, not of a part of it)
+    const row = page.locator(".goods-picks > li");
+    // (three, one, one, and the last that leads a merchant there)
+    await expect(row).toHaveCount(6);
+    await expect(page.locator(".home-block").first().getByRole("heading")).toHaveText(zh ? "为你推荐" : "For you");
+    await expect(row.nth(0)).toContainText(zh ? "12 人买过" : "12 bought");
+    await expect(row.nth(2)).toContainText(zh ? "6 人买过" : "6 bought");
+    await expect(row.nth(1).locator(".medal-place")).toContainText(zh ? "卖得第 2 好" : "No. 2 best seller");
+    await expect(row.nth(3).locator(".good-tag-said")).toHaveText(zh ? "推广" : "Promoted");
+    await expect(row.nth(3).locator(".medal-place")).toHaveCount(0);
+    await expect(row.nth(4)).toContainText("蝴蝶酥");
+    await expect(row.nth(4).locator(".good-tag-said")).toHaveCount(0);
+    await expect(row.nth(5).getByRole("link", { name: zh ? "放你的商品" : "Put yours here" })).toHaveAttribute("href", "/tuan/sell");
+    await still(page);
+    await fits(page, `home's first row at ${width}`);
+    // (a kind picked under it leaves it as it is)
     await page.locator(".cat[data-kind]").first().click();
-    await expect(page.locator("#home-top")).toHaveCount(0);
+    await expect(row).toHaveCount(6);
   });
 
-test("while no shop has put anything there: the example shops' goods, said to be examples, and the way in for a merchant", async ({ browser, request }) => {
+test("an example shop's goods say they are, and count for nobody", async ({ browser, request }) => {
   const { slug } = await pictured(request, ["牛奶吐司", "可颂"], { demo: true }, true);
   const page = await phone(browser, { userAgent: SOMEBODY });
   const sent: string[] = [];
@@ -155,17 +159,16 @@ test("while no shop has put anything there: the example shops' goods, said to be
   await homeWith(page, (home) => {
     home.top = { best: [], picks: [] };
     home.shops = home.shops.filter((one) => one.slug === slug);
+    home.sales = [];
     home.goods = store!.goods.map((good) => ({ ...good, offerId: store!.id, shop: { slug, name: shop.name } }));
   });
   await page.goto("/tuan/");
-  const tiles = page.locator('.top [data-scroll-row="top"] > li');
-  await expect(tiles).toHaveCount(2);
+  const tiles = page.locator(".goods-picks > li");
+  await expect(tiles).toHaveCount(3);
   await expect(tiles.first()).toContainText("示例");
-  await expect(page.locator(".top")).not.toContainText("推广");
-  await expect(page.locator(".top-podium")).toHaveCount(0);
-  await expect(page.locator(".top").getByRole("link", { name: "放上来" })).toHaveAttribute("href", "/tuan/my/goods");
-  await fits(page, "home with the examples at its top");
-  // (an example isn't counted for anybody)
+  await expect(page.locator(".goods-picks")).not.toContainText("推广");
+  await expect(page.locator(".medal-place")).toHaveCount(0);
+  await fits(page, "home with the examples in its first row");
   await tiles.first().scrollIntoViewIfNeeded();
   await page.waitForTimeout(1300);
   await tiles.first().locator("a").click();
@@ -180,12 +183,12 @@ test("a shop that can't is told why, and a shop with no pictures what to do firs
   const { slug } = await pictured(request, ["牛奶吐司"], { demo: true });
   const page = await phone(browser, { session: SESSION.leader });
   await page.goto(`/tuan/my/s/${slug}/top`);
-  await expect(page.locator(".panel")).toContainText("示例店的东西不上热门");
+  await expect(page.locator(".panel")).toContainText("示例店的东西放不上去");
   await expect(page.locator(".dock")).toHaveCount(0);
   // (tests/sample.ts: goods in words alone)
   const words = await start(request);
   await page.goto(`/tuan/my/s/${words.slug}/top`);
   await expect(page.locator(".panel")).toContainText("先加一张照片");
   await expect(page.locator(".panel").getByRole("link", { name: "去加照片" })).toHaveAttribute("href", "/tuan/my/goods");
-  await fits(page, "推上热门, nothing to put there");
+  await fits(page, "推上首页, nothing to put there");
 });

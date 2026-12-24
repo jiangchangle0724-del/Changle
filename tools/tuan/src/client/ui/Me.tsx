@@ -2,7 +2,8 @@
 // common.tsx), as a phone app has them (Steve 2026-11-30). Nothing here is an account: what this phone
 // remembers (src/client/api.ts), and where its orders stand now, asked with each one's last four.
 // 我的: the orders still to come, as their tickets (Ticket.tsx, T78), the soonest first; the ones before,
-// a line each, those to review first; the shops kept; the reviews written. The carts: every group buy's and shop's cart with
+// a line each, those to review first; the shops kept; the reviews written. The carts: what's under way first
+// (T113, Steve 2026-12-22: orders, bookings and what's being made, on home before), then every group buy's and shop's cart with
 // something in it, what it holds and comes to, the way to checkout, and to empty it.
 import { useEffect, useState } from "preact/hooks";
 import type { CouponsPage, GiftView, LookPage, MineCard, NewsPage, ShopNews, StampView } from "../../api";
@@ -14,6 +15,7 @@ import { signedIn, signInAt } from "../../../../../site/src/lib/door";
 import { CartLines } from "./CartLines";
 import { GiftTicket, MyCoupon, SpendNudge } from "./Deals";
 import { came } from "../came";
+import { orderGoing, underWay } from "../going";
 import { dayText, t, whenText } from "../i18n";
 import { Good, tilesOf } from "./Good";
 import { brandStyle, EmptyArt, Ghosts, IconNext, initial, Keep, kindWord, money, priceText, qtyText, Stars, TabBar, Toast, TopBar, useLang, useTitle, Was } from "./common";
@@ -556,10 +558,59 @@ function CartCard({ offerId, cart, onCart }: { offerId: string; cart: Cart; onCa
   );
 }
 
+/** The orders asked about, and the tickets shown over a cart with something in it (the rest a tap away). */
+const TICKETS_LOOKED = 12;
+const TICKETS_SHOWN = 2;
+
+/** This phone's orders still to come (T113: on home before), as their tickets, the soonest first. Drawn at once from what the phone last saw of them. */
+function OrdersGoing({ short, onLooked }: { short: boolean; onLooked: () => void }) {
+  const [open] = useState(() => myOrders().filter(({ card }) => !card || orderGoing(card)).slice(0, TICKETS_LOOKED).map(({ code, tail, card }) => ({ code, tail, card })));
+  const [cards, setCards] = useState(() => open.flatMap(({ card }) => card ?? []));
+  const [all, setAll] = useState(false);
+  useEffect(() => {
+    if (!open.length) return;
+    let active = true;
+    lookMine(open.map(({ code, tail }) => ({ code, tail }))).then((got) => {
+      keepStands(got.orders);
+      if (!active) return;
+      setCards(got.orders);
+      onLooked();
+    }, () => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
+  const going = toCome(cards);
+  if (!going.length) return null;
+  const shown = short && !all ? going.slice(0, TICKETS_SHOWN) : going;
+  return (
+    <section class="home-block" aria-labelledby="cart-going">
+      <h2 class="home-title" id="cart-going">
+        {t("meGoing")}
+        {shown.length < going.length ? (
+          <button type="button" class="link-btn" onClick={() => setAll(true)}>
+            {t("mineAll", { n: going.length })}
+          </button>
+        ) : (
+          going.length > 1 && <span class="home-count">{going.length}</span>
+        )}
+      </h2>
+      <ul class="mine-tickets">
+        {shown.map((card) => (
+          <li key={card.code}>
+            <MineTicket card={card} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export function Carts() {
   useLang();
   useTitle(t("tabCart"));
   const [carts, setCarts] = useState(allCarts);
+  const [going, setGoing] = useState(() => underWay() > 0);
   // (emptied, by its last − or all at once: said, and put back at a tap)
   const [undo, setUndo] = useState<{ offerId: string; cart: Cart } | null>(null);
   useEffect(() => {
@@ -577,7 +628,40 @@ export function Carts() {
       <section class="me-head">
         <h1>{t("tabCart")}</h1>
       </section>
-      {carts.length === 0 ? (
+      {/* 进行中的 (T113): what's ordered, booked or being made, over what isn't ordered yet */}
+      <MyNumbers />
+      <OrdersGoing short={carts.length > 0} onLooked={() => setGoing(underWay() > 0)} />
+      <MyBookings />
+      <MyCustoms />
+      {carts.length > 0 ? (
+        <section class="home-block" aria-labelledby={going ? "cart-in" : undefined} aria-label={going ? undefined : t("tabCart")}>
+          {going && (
+            <h2 class="home-title" id="cart-in">
+              {t("cartsIn")}
+            </h2>
+          )}
+          <ul class="me-orders">
+            {carts.map(({ offerId, cart }) => (
+              <CartCard
+                key={offerId}
+                offerId={offerId}
+                cart={cart}
+                onCart={(next) => {
+                  keep(offerId, next);
+                  setUndo(Object.keys(next).length ? null : { offerId, cart });
+                }}
+              />
+            ))}
+          </ul>
+        </section>
+      ) : going ? (
+        <div class="cart-empty">
+          <p class="hint">{t("cartsNone")}</p>
+          <a class="btn btn-quiet btn-sm" href={`${BASE}/`}>
+            {t("toLook")}
+          </a>
+        </div>
+      ) : (
         <div class="me-none">
           <EmptyArt />
           <p class="hint">{t("cartsNone")}</p>
@@ -585,20 +669,6 @@ export function Carts() {
             {t("toLook")}
           </a>
         </div>
-      ) : (
-        <ul class="me-orders">
-          {carts.map(({ offerId, cart }) => (
-            <CartCard
-              key={offerId}
-              offerId={offerId}
-              cart={cart}
-              onCart={(next) => {
-                keep(offerId, next);
-                setUndo(Object.keys(next).length ? null : { offerId, cart });
-              }}
-            />
-          ))}
-        </ul>
       )}
       <Toast
         text={undo && t("cleared")}

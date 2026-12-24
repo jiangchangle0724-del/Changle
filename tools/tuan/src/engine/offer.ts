@@ -6,6 +6,7 @@ import { readMulti } from "./multi";
 import { readSale } from "./sale";
 import { PHOTO_RE } from "./ids";
 import { MILLI, QTY_MAX } from "./money";
+import { DOOR_MAX } from "./place";
 import { cleanLine, cleanLines } from "./text";
 import { isUnit, weighed, type WeightUnit, type DeliveryRule, type Item, type PickupPoint, type Roster } from "./types";
 
@@ -40,7 +41,8 @@ export const WEIGHED_STEPS: Record<WeightUnit, readonly number[]> = {
 };
 
 export type NewItem = Omit<Item, "id" | "sold">;
-export type NewPoint = Omit<PickupPoint, "id">;
+/** `door` (门牌, T111): where exactly, told only on the ticket of whoever's order is confirmed; undefined: not said, so what's kept stays. */
+export type NewPoint = Omit<PickupPoint, "id"> & { door?: string };
 export type NewRule = Omit<DeliveryRule, "id">;
 
 /** A group buy ready to keep. */
@@ -139,7 +141,7 @@ function readItem(input: unknown): NewItem | null {
 function readPoint(input: unknown): NewPoint | null {
   const raw = record(input);
   const name = raw && cleanLine(raw.name, 40);
-  return raw && name ? { name, address: cleanLines(raw.address, 200), hours: cleanLine(raw.hours, 120) ?? "" } : null;
+  return raw && name ? { name, address: cleanLines(raw.address, 200), hours: cleanLine(raw.hours, 120) ?? "", ...(raw.door === undefined ? {} : { door: cleanLines(raw.door, DOOR_MAX) }) } : null;
 }
 
 function readRule(input: unknown): NewRule | null {
