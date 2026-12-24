@@ -393,9 +393,9 @@ const close = (a: number, b: number, eps = 1e-6) => Math.abs(a - b) <= eps;
 
 // ---- 10. the recordings
 {
-  const asked = [...RECORDED.flatMap((lang) => (Object.keys(LINES) as Line[]).map((line) => lineUrl(lang, line))), ...HYPE_LINES.map((l) => hypeUrl(l.id))];
+  const asked = [...RECORDED.flatMap((lang) => (Object.keys(LINES) as Line[]).map((line) => lineUrl(lang, line))), ...(["zh", "en"] as const).flatMap((lang) => HYPE_LINES.map((l) => hypeUrl(l.id, lang)))];
   const none = asked.filter((url) => !existsSync(new URL(`../public${url}`, import.meta.url)));
-  ok(RECORDED.includes("en") && asked.length > 15 && !none.length, `all ${asked.length} recordings are there${none.length ? `, but not ${none.join(", ")}` : ""}`);
+  ok(RECORDED.includes("en") && RECORDED.includes("zh") && new Set(asked).size === asked.length && !none.length, `all ${asked.length} recordings are there, in both languages${none.length ? `, but not ${none.join(", ")}` : ""}`);
 }
 
 console.log(failed ? `\n${failed} FAILED` : "\nall passed");
