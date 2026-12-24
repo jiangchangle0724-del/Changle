@@ -26,3 +26,10 @@ END;
 CREATE TRIGGER seat_waits_rev_out AFTER DELETE ON seat_waits BEGIN
   UPDATE shop_revs SET rev = rev + 1 WHERE shop_id = OLD.shop_id;
 END;
+-- 示例店 (T126 looked for a cake under a name it does not have): the new bun is sold out and eight people wait for it, so whoever looks sees 到货告诉我.
+UPDATE items SET stock = sold WHERE name LIKE '抹茶红豆麻薯包%' AND offer_id IN (SELECT id FROM offers WHERE kind = 'store' AND shop_id IN (SELECT id FROM shops WHERE slug = 'demo-cloud-bakery' AND demo = 1));
+INSERT INTO waits (token, item_id, lang, created_at)
+  SELECT 'example' || lower(hex(randomblob(8))), i.id, 'zh', unixepoch() * 1000 - n.value * 3600000
+  FROM items i, json_each('[2,3,5,9,20,26,31,44]') AS n
+  WHERE i.name LIKE '抹茶红豆麻薯包%' AND i.offer_id IN (SELECT id FROM offers WHERE kind = 'store' AND shop_id IN (SELECT id FROM shops WHERE slug = 'demo-cloud-bakery' AND demo = 1))
+    AND NOT EXISTS (SELECT 1 FROM waits w WHERE w.item_id = i.id);
