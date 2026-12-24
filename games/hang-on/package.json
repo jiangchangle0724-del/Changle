@@ -17,6 +17,7 @@
     "probe": "node scripts/probe.mjs",
     "envelopes": "node scripts/envelopes.mjs",
     "guide": "node scripts/guide.mjs",
+    "lessons": "node scripts/lessons.mjs",
     "link-check": "node scripts/link-check.mjs",
     "lobby-check": "node scripts/lobby-check.mjs",
     "phone-check": "node scripts/phone-check.mjs",
