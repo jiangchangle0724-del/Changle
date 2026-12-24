@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { isFamily } from "../../data/prompts";
 import { CoverCard, PromptCard, PromptDeck, ShowCard } from "../../games/PromptCard";
+import { PromptSay } from "../../games/PromptSay";
 import { reduced } from "../../lib/anim";
 import { sfx } from "../../lib/sfx";
 import type { PromptsView, SeatView } from "../../shared/protocol";
@@ -125,12 +126,12 @@ function TvCards({ v, sound }: { v: PromptsView; sound: boolean }) {
           {hands ? (
             <div className="tvpr-says">
               <h1 className="tvpr-verdict">{family ? tx(`每人 ${fingers} 根手指`, `${fingers} fingers each`) : tx(`数 ${fingers} 根手指`, `${fingers} fingers each`)}</h1>
-              <p className="tvpr-line">{turn}</p>
+              <p className="tvpr-line"><PromptSay lang={lang}>{turn}</PromptSay></p>
             </div>
           ) : (
             <div className="tvpr-turn">
               {reader && <TvLineup people={[{ seat: reader, state: "speaking" }]} big={280} className="tvpr-who" />}
-              <p className="tvpr-line">{turn}</p>
+              <p className="tvpr-line"><PromptSay lang={lang}>{turn}</PromptSay></p>
             </div>
           )}
         </div>
@@ -177,7 +178,7 @@ function TvCards({ v, sound }: { v: PromptsView; sound: boolean }) {
               {card}
               <div className="tvpr-says">
                 <h1 className="tvpr-verdict tabular">{count}</h1>
-                <p className="tvpr-line">{ask}</p>
+                <p className="tvpr-line"><PromptSay lang={lang}>{ask}</PromptSay></p>
               </div>
             </div>
             <TvLineup people={players.map((s, i) => ({ seat: s, state: v.answered.includes(s.id) ? "done" : "idle", tag: s.id === v.who ? <span className="tvpr-named">{tx("说的是 TA", "It's them")}</span> : undefined, badge: hand(s, i), under: under() }))} big={big} className={row} />
@@ -197,7 +198,7 @@ function TvCards({ v, sound }: { v: PromptsView; sound: boolean }) {
   }
 
   // the reveal: who just lost the game comes before anything else
-  const lostLine = told && out.length ? <h1 className="tvpr-verdict is-out">{tx(`${names(out)} 输了！`, `${names(out)}: out of fingers!`)}</h1> : null;
+  const lostLine = told && out.length ? <h1 className="tvpr-verdict is-out"><PromptSay lang={lang}>{tx(`${names(out)} 输了！`, `${names(out)}: out of fingers!`)}</PromptSay></h1> : null;
   if (never) {
     const yes = r?.yes ?? [];
     const only = r && "only" in r ? r.only : null;
@@ -231,8 +232,8 @@ function TvCards({ v, sound }: { v: PromptsView; sound: boolean }) {
           <div className="tvpr-says">
             {told && (
               <>
-                {lostLine ?? <h1 className="tvpr-verdict">{verdict}</h1>}
-                {(lostLine ? verdict : small) && <p className="tvpr-line">{lostLine ? verdict : small}</p>}
+                {lostLine ?? <h1 className="tvpr-verdict"><PromptSay lang={lang}>{verdict}</PromptSay></h1>}
+                {(lostLine ? verdict : small) && <p className="tvpr-line"><PromptSay lang={lang}>{lostLine ? verdict : small}</PromptSay></p>}
               </>
             )}
           </div>
@@ -254,8 +255,8 @@ function TvCards({ v, sound }: { v: PromptsView; sound: boolean }) {
           <div className="tvpr-says">
             {told && (
               <>
-                {lostLine ?? <h1 className="tvpr-verdict">{it}</h1>}
-                {top.length > 0 && <p className="tvpr-line">{lostLine ? it : sip}</p>}
+                {lostLine ?? <h1 className="tvpr-verdict"><PromptSay lang={lang}>{it}</PromptSay></h1>}
+                {top.length > 0 && <p className="tvpr-line"><PromptSay lang={lang}>{lostLine ? it : sip}</PromptSay></p>}
               </>
             )}
           </div>
@@ -289,7 +290,7 @@ function TvCards({ v, sound }: { v: PromptsView; sound: boolean }) {
           <div className="tvpr-says">
             {told && (
               <>
-                <h1 className="tvpr-verdict">{it}</h1>
+                <h1 className="tvpr-verdict"><PromptSay lang={lang}>{it}</PromptSay></h1>
                 {top.length > 0 && <p className="tvpr-line">{sip}</p>}
               </>
             )}

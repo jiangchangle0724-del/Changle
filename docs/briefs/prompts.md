@@ -39,7 +39,7 @@
 - `site/scripts/net_test.py prompts`（联机四部手机）、`watch_test.py prompts`（大屏）、`stale_tap_check.py`（手机锁屏回来点的那一下不算进下一张）：12-22 都改到新画面，跑过，都过
 - `prompts_check.py iphone`（2026-12-24，三分钟）：照 iPhone 的规矩来：没点过就没声音，划不算点；第一下划了画面不许跳；每个按钮点一下震一下、只做一次；每个按钮从边到边都按得到
 - `prompts_check.py side`（2026-12-24，十分钟）：手机横着拿、浏览器的栏都在的时候，单机和五个人的牌桌每一步量一遍：没有东西被顶栏或按钮盖住，不用滚就点得到，字没撑满按钮。`fit`、`play`、`who` 开头也多看一眼：开始按钮上没有压着东西
-- 真手指（2026-12-24，苹果 iPhone 模拟器的 Safari）：`site/scripts/ios_touch/prompts.mjs` 把全家版玩到上台，`prompts-who.mjs` 把谁干的传着玩一整轮。看的是：开始按钮上有没有压着东西、甩、按住、慢拖、撤回、键盘、听不听得到声音、每秒几帧。PR 正文写 `ios-touch: prompts prompts-who`，贴标签 `ios-touch`；合并以后 `gh workflow run ios-touch.yml -f only="prompts prompts-who"`（慢的 Mac 一次只跑得完一个，分开派）。在这里先试：`npm run build`，再 `HAND=finger PLAYWRIGHT=<导出 webkit 的模块> node scripts/ios_touch.mjs prompts prompts-who`
+- 真手指（2026-12-24，苹果 iPhone 模拟器的 Safari）：`site/scripts/ios_touch/prompts.mjs` 把全家版玩到上台，`prompts-who.mjs` 把谁干的传着玩一整轮。看的是：开始按钮上有没有压着东西、甩、按住、慢拖、撤回、键盘、听不听得到声音、每秒几帧。PR 正文写 `ios-touch: prompts prompts-who`，贴标签 `ios-touch`；合并以后 `gh workflow run ios-touch.yml -f only="prompts prompts-who"`（一次一个，分开派）。GitHub 的 Mac 不好排：两种都要（`-f mac=xcode-27` 是 iOS 27，PR 正文里写 `ios-mac: xcode-27`；默认那种是 iOS 26.5），二三十分钟没排上会自己取消，再要一次。在这里先试：`npm run build`，再 `HAND=finger PLAYWRIGHT=<导出 webkit 的模块> node scripts/ios_touch.mjs prompts prompts-who`
 - iPhone 模拟器里的 Safari：`site/scripts/ios_scenes.mjs` 里名字以 `prompts-` 开头的十八个画面。PR 正文写一行 `ios-look: prompts`，贴标签 `ios-look`，图在那次运行的 artifact 里
 - CI 的截图 `game-never-have-i-ever.png` 只拍单机打开时的封面；封面下面那张是随机抽的，边上露出的颜色不算（`screens.spec.ts` 的 `HIDE`）
 
@@ -125,8 +125,10 @@
   - 每个按钮、每张脸点下去，iPhone 会轻轻震一下（`lib/tick.tsx` 的 `<Tick />`，安卓照旧是 `haptic`）。点了会让自己消失、或者打开一张纸的按钮，动作外面包一层 `afterTap`，不然还没震按钮就没了。划卡片震不出来：Safari 要手指停够 0.2 秒才算，快甩没有那么久。
   - 「声音还没出来：点一下屏幕就有」不在这个游戏里出（`PromptDecks.css`）。iPhone 不把「划」当成「点」，而封面第一句就叫人划：那一条掉下来把卡片压矮 70 点，点了第一张脸又弹回去。点一下声音自己就来。
   - 要打字的纸（自己写、自己出题、AI 出题），按钮放在纸的最底下（`Sheet` 的 `footer`），键盘上来它就在键盘上面；写字的那张卡按键盘剩下的高度变矮。以前按钮在卡片下面，键盘一上来就被挡住，只能按键盘上的对勾。
-  - 底下放按钮的那一条（`.game-foot`）在这个游戏里是一整块颜色，不是渐变：iOS 27 的 Safari 拿贴着页面底边的东西的颜色去填自己工具栏后面，渐变它不认，会拍到按钮的绿光，页面下面多出一条绿。
+  - Safari 工具栏后面那一条的颜色，全站一起管了（#2444，`docs/DESIGN.md`「iPhone 屏幕外面的两条」），这个游戏自己不用再写。
+  - 卡片下面那句话、封面上那句话，只在一小句和一小句之间换行（`PromptSay.tsx`）。电脑和安卓自己会找标点，iPhone 不会：它只认空格，名字两边正好都有空格，于是「是 小雨！Steve / 猜中了」，没有空格的就写满一行再断，最后剩一个「谁」字在下一行。
   - 「收回这个章」那颗按钮在人的前面（`.pd-ask`）：小人的方框比看得见的高，左边第一个人喝了踮起来，会把它下半截盖住，点了没反应。
+- 2026-12-24 联机点人的时候（谁最有可能、谁干的），自己的脸退到后面，点不了：本来点了就没反应，iPhone 还照样震一下。谁干的里，交这件事的人最怕露馅，那句话改成「装一下，随便点个别人」。
 
 ## 还剩什么
 
@@ -135,7 +137,7 @@
 
 ## 交给别的对话
 
-- 平台 · 首页与上线（`GameShell.css`）：所有单机游戏的 `.game-foot` 都是渐变，在 iOS 27 的 Safari 里，页面下面、工具栏后面会多出一条按钮光的颜色（2026-12-24 模拟器里看到的，这个游戏是绿的）。许愿罐和这里都改成了一整块颜色。要全站改的话，矮屏上会滚动的游戏得在它上面另放一段淡出，参考截图也会变，所以我没动共用的那一份。
+- 所有中文写了 `word-break: keep-all` 的地方：iPhone 不在标点后面换行，只认空格。话长过一行就断在怪地方（这里量过，见「定过的事」）。包一层 `home/wish/Clauses.tsx`，或者 `games/PromptSay.tsx`（连名字两边的空格也管），就和电脑上一样了。想知道自己的那句在 iPhone 上断在哪，`site/scripts/webkit.py` 在这台电脑上就能看。
 - 有打字框的纸：按钮放进 `Sheet` 的 `footer`，别放在内容里，不然 iPhone 的键盘会挡住它。
 - 所有游戏：**脚本开的浏览器看不到网站自己的提示卡**（`ui/ScreenHints.tsx` 看到 `navigator.webdriver` 就不弹），所以「横过来玩，画面更大」压着你的按钮，你的检查、截图都不会告诉你。竖着玩的游戏在 `registry.ts` 写 `upright: true`；检查脚本里加一句 `Object.defineProperty(Navigator.prototype,'webdriver',{get:()=>false})` 就能看到真手机上的样子（记得挡住 `/api/ev`）。真心话大冒险先发现的（#2379）。
 - 所有联机游戏：手机横着拿，干杯那一排占掉底下 68 像素，矮屏上主按钮要滚下去才看得到。这里把它放到卡片下面了（`NetPrompts.css` 最后几段），你画我猜早就这么做；左边有大图的游戏都可以照搬。
@@ -153,7 +155,8 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
-- 2026-12-24 我从来没有: the button of the card one writes is over the keyboard; no green band under the page on iOS 27
+- 2026-12-24 我从来没有 on an iPhone: a line breaks where it pauses, and one's own face says it can't be pointed at
+- 2026-12-24 我从来没有: the button of the card one writes is over the keyboard (#2440)
 - 2026-12-24 我从来没有 in an iPhone's hand: every button ticks, the first swipe moves nothing, the way back can be pressed on all of it (#2428)
 - 2026-12-24 我从来没有 on an iPhone on its side: the notch and the home bar are counted in (#2420)
 - 2026-12-24 我从来没有: nothing over 开始 on a real phone, and everything in reach with the phone on its side (#2409)

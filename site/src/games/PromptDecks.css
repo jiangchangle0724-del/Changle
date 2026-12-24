@@ -43,9 +43,6 @@
 /* (the faces come down close to the buttons: the room is for the card) */
 .game-body:has(> .pd-table) + .game-foot {
   margin-top: var(--space-2);
-  /* (one plain colour: Safari 27 fills what is behind its bar with the colour of whatever sticks to the foot of the page.
-     A gradient is none to it, and it took the button's light: a green band under the night) */
-  background: var(--color-bg);
 }
 
 /* ---------- a card in the hand (Layer) ---------- */
