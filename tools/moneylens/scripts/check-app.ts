@@ -1098,6 +1098,13 @@ try {
   await searchBox.fill("4.00");
   await lines.filter({ hasText: "MONTHLY FEE" }).first().waitFor();
   assert.ok(!(await lines.allInnerTexts()).some((text) => /tim hortons/i.test(text)), "an amount search listed a line of another amount");
+  // pay goes by who pays it, and opened it says by which of the statement's own words it was filed
+  await searchBox.fill("acme foods");
+  await lines.first().filter({ hasText: "Acme Foods Ltd" }).filter({ hasText: "工资" }).click();
+  await page.getByText("账单上写着「PAYROLL」，按这个分的。", { exact: true }).waitFor();
+  await lines.first().filter({ hasText: "按账单上写的" }).filter({ hasText: "PAYROLL DEPOSIT · ACME FOODS LTD" }).waitFor();
+  await screen(page, "ledger-by-statement");
+  await lines.first().click();
   await searchBox.fill("tim hortons");
   await page.getByText("2 笔", { exact: true }).waitFor();
   // Send a finger through Chromium so pan/zoom, pointer capture and the trailing click all

@@ -142,7 +142,14 @@ Steve 定的（要求第 1 节的六个决定，加一条对 IN-2 的修订）�
 
 ## 现在
 
-- 2026-12-24 07:32Z **第十一批（续）：纸面上的杂东西不再弄丢交易**（`claude/moneylens-print-noise`，Claude 自己做，合并就上线）。把 11 种 PDF 排法和 25 种 CSV 排法各「弄脏」一遍再读，结果必须一模一样：
+- 2026-12-24 07:42Z **第十二批：账单自己写着的，自动分**（`claude/moneylens-what-for`，Claude 自己做，合并就上线）：
+  - **工资不再当成退款**：在 Costco、Tim Hortons、Superstore 上班的人，发的工资以前会被分到「买菜」「外食」，当成店家退钱。现在进来的钱写着是工资，就是工资，不管是谁发的。
+  - **自动转账的代码**：加拿大每一笔自动转账都带一个全国统一的代码（Payments Canada 标准 007，各家银行一样），印在名字后面（「PAY/PAY」工资、「INS/ASS」保险、「MTG/HYP」房贷、「TAX/TAX」税……），或者写成「Insurance」再在下面写名字。现在照它分类（`src/core/aft.ts`），排在自己的规则和商家之后、常见商家之前；说不清的（「MSP/DIV」杂项、「BPY/FAC」账单）不猜。点开那一笔，会写「账单上写着「PAY/PAY」，按这个分的」。
+  - **政府的钱**：CANADA FED、CANADA PRO、CANADA FPT、CANADA GST、CANADA RIT（退税）、2026 年 7 月改名的 Groceries and Essentials Benefit，都认得，有中文名。
+  - **修**：#2299 以后，工资那一笔点开写的是「商家「」，按商家分的」，名字是空的。
+  - **第一次打开少下载 3.4 KB**（121.7 → 118.2 KB）：商家词典打包时压成一段文字（`scripts/pack.mjs`、`src/core/packed.ts`；源文件还是一条一条的，照旧改 `src/app/dictionary.ts`）。上限跟着降到 120,000。
+  - 要求 CLS-1 加了一条修订。测试 `tests/purpose.test.ts`、`tests/packed.test.ts`。
+- 2026-12-24 07:32Z **第十一批（续）：纸面上的杂东西不再弄丢交易**（#2309，Claude 自己做，已上线）。把 11 种 PDF 排法和 25 种 CSV 排法各「弄脏」一遍再读，结果必须一模一样：
   - PDF：页边竖着印的编号、斜着盖的「COPY」、表格右边的广告栏、页边的页码，以前会让旁边那笔交易不见（有时不吭声），现在都不算账单的内容；整页横着印的会转正；加粗是印两遍的、一个字母一段的、破折号和空格用别的字符的，都认得（`src/web/pdf.ts`、`src/core/pdftext.ts`、`src/core/pdfstatement.ts`）。
   - CSV：别的软件另存过的（换行、编码、引号、千分位、括号负数、日期带时间）和最后一行「Total」都不影响（`src/core/anycsv.ts`）。
   - 测试在 `tests/pdf-layouts.test.ts`、`tests/statement-layouts.test.ts`、`tests/pdf.test.ts`。

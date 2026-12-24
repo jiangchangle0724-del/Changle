@@ -55,8 +55,11 @@ test("a hint alone, then personal evidence, a correction and undo all affect the
 test("the bank's own words say what money in is, and what cash from a machine goes on, where no other word does", async () => {
   const { store } = await example();
   const guess = (description: string, amount: number, memo?: string) => suggest(line(description, { amount, ...(memo ? { memo } : {}) }), store).map((g) => [g.category, g.by, g.confidence]);
-  for (const description of ["PAY CLOUDPEBBLE LTD", "CLOUDPEBBLE LTD PAY", "PAY", "PAIE CLOUDPEBBLE LTEE", "ELECTRONIC FUNDS TRANSFER PAY CLOUDPEBBLE LTD", "Direct Deposit, CLOUDPEBBLE LTD PAY/PAY"]) assert.deepEqual(guess(description, 245000), [["pay", "PAY", "maybe"]], description);
-  assert.deepEqual(guess("PAY", 245000, "CLOUDPEBBLE LTD"), [["pay", "PAY", "maybe"]]);
+  // (where it ends with it, the line is pay: tests/purpose.test.ts)
+  for (const description of ["PAY CLOUDPEBBLE LTD", "PAIE CLOUDPEBBLE LTEE"]) assert.deepEqual(guess(description, 245000), [["pay", "PAY", "maybe"]], description);
+  // the code of an automatic payment where a bank sets it alone, and one that leaves it open: a flat, more often than a car
+  for (const [description, category, by] of [["COASTBIRD INS", "insurance", "INS"], ["MOONBURROW TRUST MTG", "housing", "MTG"], ["PINEHOLLOW CITY TAX", "taxes", "TAX"], ["MOONBURROW HOMES RLS/LOY", "housing", "RLS LOY"]] as const) assert.deepEqual(guess(description, -6000), [[category, by, "maybe"]], description);
+  for (const description of ["INS CORNER STORE", "MTG", "GLASSINS"]) assert.deepEqual(guess(description, -6000), [], description);
   // money out that way is a bill or a parking lot, and a wallet of that name is how something was paid back
   for (const description of ["PAY CLOUDPEBBLE LTD", "CLOUDPEBBLE LTD PAY"]) assert.deepEqual(guess(description, -245000), [], description);
   for (const description of ["INTERNET BILL PAY 000000123457 CLOUDPEBBLE LTD", "CLOUDPEBBLE APPLE PAY", "CLOUDPEBBLE LTD", "PAYLESS CLOUDPEBBLE"]) assert.deepEqual(guess(description, 2450), [], description);
@@ -64,7 +67,7 @@ test("the bank's own words say what money in is, and what cash from a machine go
   for (const description of ["ATM DEPOSIT", "WITHDRAWAL SLIP CLOUDPEBBLE"]) assert.deepEqual(guess(description, -6000), [], description);
   // a category the person has hidden is not offered
   const book = bookOf(store), hiding = (id: string) => train([], { ...book, categories: book.categories.map((c) => (c.id === id ? { ...c, hidden: true } : c)) }, new Map([[account, "CAD"]]));
-  assert.deepEqual([hiding("other")(line("ATM WITHDRAWAL")), hiding("pay")(line("PAY", { amount: 245000 }))], [[], []]);
+  assert.deepEqual([hiding("other")(line("ATM WITHDRAWAL")), hiding("pay")(line("PAY CLOUDPEBBLE LTD", { amount: 245000 }))], [[], []]);
   assert.equal(hiding("pay")(line("ATM WITHDRAWAL")).length, 1);
 });
 
