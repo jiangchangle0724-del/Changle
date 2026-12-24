@@ -16,6 +16,7 @@ import { Button } from "../../ui/Button";
 import { afterTap, Tick } from "../../lib/tick";
 import { enableSensors, useSensorStatus, useWakeLock } from "../sensors";
 import { deckArt, noteArt, padOf, POSTIT_ART, warm, type PaperColor } from "./art";
+import { useFace, type FaceKept } from "./Face";
 import { BUZZ, buzz, paper, tick } from "./feel";
 import { useFilm } from "./film";
 import { Haul, type Answer } from "./Haul";
@@ -45,6 +46,8 @@ import "./postit.css";
 type Phase =
   | { k: "setup" }
   | { k: "sides" }
+  /** two of them, face to face: Face.tsx has the rest */
+  | { k: "face" }
   | { k: "ready"; i: number }
   | { k: "up"; i: number }
   | { k: "count"; i: number; n: number }
@@ -54,7 +57,7 @@ type Phase =
   | { k: "final" };
 /** a turn under way: what is still in the pile, the word on the pad, the seconds left */
 type Run = { i: number; pile: T[]; word: T | null; left: number };
-type Kept = { deck: string; seconds: number; phase: Phase; turns: Record<string, Answer[]>; run: Run | null; /** (a game kept before there was more than one way has none of these) */ way?: Way; teams?: string[][]; lap?: number };
+type Kept = { deck: string; seconds: number; phase: Phase; turns: Record<string, Answer[]>; run: Run | null; /** (a game kept before there was more than one way has none of these) */ way?: Way; teams?: string[][]; lap?: number; face?: FaceKept };
 /** Who takes a turn: a player, or a side with one of its people up. */
 type Unit = { id: string; name: string; color: number; paper?: PaperColor; /** who holds the phone for the side */ by?: string; /** the names a penalty lands on */ all: string[] };
 
@@ -167,6 +170,9 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   /** how many more they may pass, when they may only act it out */
   const passes = way === "mime" ? Math.max(0, PASSES - myTurn.filter((x) => !x.ok && !x.foul).length) : undefined;
   const [nope, setNope] = useState(0);
+  /** the sides a penalty is for: its stamp says their colour, not everybody's name */
+  const [losing, setLosing] = useState<string>();
+  const face = useFace({ deck, family, zh, players, sides, penalty, saved: saved?.face, onLosing: setLosing, onOut: (words) => faceUp(words), onShelf: () => setPhase({ k: "setup" }) });
   const playing = phase.k === "play";
   const onStage = phase.k === "up" || phase.k === "count" || playing || phase.k === "time";
   useWakeLock(onStage);
@@ -179,7 +185,7 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
 
   // coming back after a reload: a turn picks up behind the curtain, with its words and its time kept
   const held: Run | null = onStage && phase.k !== "time" ? { i, pile: pile.current, word, left: playing ? left : (resume.current?.left ?? seconds) } : phase.k === "ready" ? resume.current : null;
-  useKeepProgress<Kept>({ deck: deck.id, seconds, phase: onStage ? (phase.k === "time" ? { k: "done", i } : { k: "ready", i }) : phase, turns, run: held, way, teams: sides, lap }, phase.k !== "setup" && phase.k !== "final");
+  useKeepProgress<Kept>({ deck: deck.id, seconds, phase: onStage ? (phase.k === "time" ? { k: "done", i } : { k: "ready", i }) : phase, turns, run: held, way, teams: sides, lap, face: phase.k === "face" ? face.kept : undefined }, phase.k === "face" ? face.going : phase.k !== "setup" && phase.k !== "final");
 
   /** There are always a few sheets under the one on top. */
   const stock = (now: T | null) => {
@@ -246,9 +252,12 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
     setGift(null);
   };
   // what has been on a forehead is no secret any more: on a friend's pad those lie face up now
+  const faceUp = (words: T[]) => {
+    const d = own.decks.find((x) => x.id === deck.id);
+    if (d?.shut) own.put(read(d, words.map((w) => w.zh)));
+  };
   useEffect(() => {
-    const d = phase.k === "done" ? own.decks.find((x) => x.id === deck.id) : undefined;
-    if (d?.shut) own.put(read(d, myTurn.map((x) => x.word.zh)));
+    if (phase.k === "done") faceUp(myTurn.map((x) => x.word));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase.k]);
   // (what people write may need characters the pen only fetches when they are asked for)
@@ -428,8 +437,6 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   /** what is there to watch: this turn's, or at the end everybody's */
   const playable = phase.k === "final" ? filmed : filmed.filter((f) => f.id === watch);
   const standings = units.map((p) => ({ id: p.id, name: p.name, color: p.color, paper: p.paper, score: scoreOf(p.id) }));
-  /** the sides a penalty is for: its stamp says their colour, not everybody's name */
-  const [losing, setLosing] = useState<string>();
   const shown = () => {
     if (scored.current) return;
     scored.current = true;
@@ -464,7 +471,13 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   };
 
   const rules =
-    way === "mime" ? (
+    way === "face" ? (
+      <p>
+        {zh
+          ? "两个人面对面，头上各有一个词，自己不知道，对方知道。先拿着手机，轮流看一眼对方头上是什么，再把手机平放在两个人中间：一人一半，各朝一边。轮流问问题，只能问能用「是」或「不是」回答的，被问的人点一下答案。谁先说出自己头上是什么，对面点「猜中了」，就赢这一张，没先猜出来的喝一口。人多就分两队，每次各派一个，每人上过一次以后，赢得多的那队赢。想不出问题，点黄色那张卡就行；忘了对方的词、想要提示，点中间的圆钮。"
+          : "Two people, face to face, each with a word on their forehead that only the other one knows. First take turns with the phone to look at each other's word, then lay it flat between you: a half each. Ask by turns, only questions that yes or no answers, and whoever is asked taps the answer. Say your own word first and the other taps Got it right: that one's yours, and the other takes a sip. With more people, make two sides and send one each; once everybody has been up, the side with more wins. Can't think of a question? Tap the yellow card. Forgot the word, or want a hint? The round button in the middle."}
+      </p>
+    ) : way === "mime" ? (
       <p>
         {zh
           ? `分成几队，每队轮流上一个人，把手机举到额头上。队友只能比划，不能说话，也不能出声，别的队盯着：谁说话了，就点屏幕下面的「有人说话」，那张作废。猜对了低头，想跳过就仰头，一轮最多跳过 ${PASSES} 次。每队时间一样，猜对最多的赢，最少的喝一口。人不够分队就每人轮一次，其他人比划。`
@@ -480,14 +493,19 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
 
   const next = phase.k === "done" && i + 1 < units.length ? units[i + 1] : null;
   /** From the shelf: with sides, first who is with whom. */
-  const start = () => setPhase(sided && !nameless ? { k: "sides" } : { k: "ready", i: 0 });
+  const start = () => ((way === "face" ? players.length > 2 : sided && !nameless) ? setPhase({ k: "sides" }) : firstUp());
+  const firstUp = () => {
+    if (way !== "face") return setPhase({ k: "ready", i: 0 });
+    face.start();
+    setPhase({ k: "face" });
+  };
   /** enough on it to play */
   const enough = deck.group !== "own" || deck.words.length >= OWN.least;
   // (each its own button: one that turned into the next would show its colours changing)
   const actions =
     phase.k === "setup" ? (
       <div className="pi-start" key="start">
-        <Ways way={way} zh={zh} says={zh ? `${seconds} 秒` : `${seconds}s`} onPick={pickWay}>
+        <Ways way={way} zh={zh} says={way === "face" ? null : zh ? `${seconds} 秒` : `${seconds}s`} onPick={pickWay}>
           <Choice label={sided ? (zh ? "每队多久" : "Time for a side") : zh ? "每人多久" : "Time each"} value={seconds} onPick={setSeconds} options={[45, 60, 90, 120].map((s) => ({ value: s, label: zh ? `${s} 秒` : `${s}s` }))} />
           {sided && (nameless || mostTeams(players.length) > 2) && (
             <Choice label={zh ? "分几队" : "How many sides"} value={n} onPick={setMany} options={TEAMS.slice(1, nameless ? undefined : mostTeams(players.length)).map((_, k) => ({ value: k + 2, label: zh ? `${k + 2} 队` : `${k + 2}` }))} />
@@ -504,11 +522,13 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
           {zh ? "打乱" : "Shuffle"}
           <Tick />
         </button>
-        <button key="sides" type="button" className="btn btn-primary btn-lg" onClick={() => go(() => setPhase({ k: "ready", i: 0 }))}>
+        <button key="sides" type="button" className="btn btn-primary btn-lg" onClick={() => go(firstUp)}>
           {zh ? "就这么分" : "Play"}
           <Tick />
         </button>
       </>
+    ) : phase.k === "face" ? (
+      face.actions
     ) : phase.k === "ready" ? (
       <button key="ready" type="button" className="btn btn-primary btn-lg" onClick={() => void begin()}>
         {sensors === "asking" ? (zh ? "正在开启动作感应" : "Turning on motion") : zh ? "准备好了" : "I'm ready"}
@@ -563,7 +583,7 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
         : wordFaces;
 
   return (
-    <GameShell title={GAME_BY_ID.postit.name} rules={rules} onBack={onBack} penalty={penalty.call} onPenaltyDone={penalty.done} roster={{ turn: sided ? players.find((p) => p.name === cur?.by)?.id ?? cur?.id : cur?.id }} actions={actions} names={sided ? losing : undefined}>
+    <GameShell title={GAME_BY_ID.postit.name} rules={rules} onBack={onBack} penalty={penalty.call} onPenaltyDone={penalty.done} roster={{ turn: phase.k === "face" ? face.turn : sided ? (players.find((p) => p.name === cur?.by)?.id ?? cur?.id) : cur?.id, hidden: phase.k === "face" || phase.k === "sides" }} actions={actions} names={losing}>
       <div className={phase.k === "final" ? "pi is-final" : "pi"}>
         {phase.k === "setup" && (
           <>
@@ -575,6 +595,8 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
         )}
 
         {phase.k === "sides" && <Sides teams={sides} players={players} zh={zh} onCross={(id) => setTeams(cross(sides, id))} />}
+
+        {phase.k === "face" && face.body}
 
         {phase.k === "ready" && cur && (
           <div className="pass-curtain pi-hand" key={cur.id}>

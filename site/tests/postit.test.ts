@@ -7,7 +7,8 @@
  *  2. What comes up (words.ts): nothing twice until the deck has run out, then what was seen
  *     longest ago; family mode leaves out the grown-up decks and words; a holiday's deck comes
  *     first while it lasts.
- *  3. The marker pen (scripts/marker_font.py) has every character the decks and the question cards write.
+ *  3. The marker pen (scripts/marker_font.py) has every character the decks, the question cards and the game's own
+ *     screens write.
  *  4. A note drawn with a finger (scribble.ts) comes out the other end as it went in, near enough, in
  *     few enough characters.
  *  5. A turn's film (film.ts): its own time stops while the turn is paused, every word is on it from
@@ -21,7 +22,7 @@
  *  8. Face to face (duel.ts): who looks, who asks, what they are told, who has won, and the way back
  *     from a tap beside it.
  */
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { decksFor, HEADS_DECKS, inSeason, MARKED, NOTES, wordsOf } from "../src/data/postit";
 import { QUESTIONS } from "../src/data/postitQuestions";
 import { setRecording, unlockAudio } from "../src/lib/audio/core";
@@ -153,6 +154,11 @@ function play(head: Head, poses: [number, number, number, number][], shake = 0.6
   const words = [...HEADS_DECKS.flatMap((d) => [d.name, ...d.words]), ...NOTES.map((n) => n.t), ...QUESTIONS.map((x) => x.t)];
   for (const w of words) for (const c of w.zh + w.en) if (!has.has(c.codePointAt(0)!)) missing.add(c);
   ok(missing.size === 0, `the marker pen has every character the decks and the question cards write (run scripts/marker_font.py: ${[...missing].join("")})`);
+  // what its own screens say in the same pen (是, 猜中了, 粉队): cut from the same files as the script reads
+  const own = new URL("../src/party/postit/", import.meta.url);
+  const said = readdirSync(own, { recursive: true, encoding: "utf8" }).filter((f) => /\.tsx?$/.test(f)).map((f) => readFileSync(new URL(f.replaceAll("\\", "/"), own), "utf8")).join("");
+  const gone = new Set([...said].filter((c) => /[\u4e00-\u9ffe]/.test(c) && !has.has(c.codePointAt(0)!)));
+  ok(gone.size === 0, `and every character the game's own screens write (${[...gone].join("")})`);
 }
 
 {

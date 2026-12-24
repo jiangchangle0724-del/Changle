@@ -1,0 +1,447 @@
+/*
+ * 额头便利贴, 面对面 (Board.tsx): the phone lies between two people, a sheet of paper each, the far one turned round to
+ * the one across. The paper itself is drawn on a canvas (paper/mats.ts); without one the halves are plain. Everything
+ * on a half is sized by the half (cqw, cqh), so it is the same on a small phone, a tablet, and a phone lying the other way.
+ */
+.pi-board {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: var(--color-bg);
+  color: var(--color-on-accent);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  animation: heads-in var(--dur-enter) var(--ease-out);
+}
+/* the table: as long as the screen, however the screen lies (Board.tsx says how big) */
+.pi-board-table {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: grid;
+  grid-template: minmax(0, 1fr) auto minmax(0, 1fr) / minmax(0, 1fr);
+  width: 100%;
+  height: 100%;
+  translate: -50% -50%;
+  /* what the phone's own bars and corners take at the end nearest to each */
+  --near-end: var(--safe-bottom);
+  --far-end: var(--safe-top);
+  --edge: 0px;
+}
+.pi-board-table.is-lying {
+  rotate: 90deg;
+  --near-end: env(safe-area-inset-left, 0px);
+  --far-end: env(safe-area-inset-right, 0px);
+  --edge: max(var(--safe-top), var(--safe-bottom));
+}
+.pi-board.is-beside .pi-board-table {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr) auto minmax(0, 1fr);
+}
+.pi-board.is-beside .pi-half.is-near {
+  order: -1;
+}
+.pi-board.is-beside .pi-half.is-far {
+  order: 1;
+}
+.pi-board-mats {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.pi-board-mats > canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* the strip between them */
+.pi-band {
+  position: relative;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  height: 34px;
+}
+.is-beside .pi-band {
+  width: 34px;
+  height: auto;
+}
+.pi-band-more {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  margin: -10px;
+  border: 4px solid var(--color-bg);
+  border-radius: var(--r-pill);
+  background: var(--color-raised);
+  color: var(--color-text);
+  transition: scale var(--dur-exit) var(--ease-out);
+}
+.pi-band-more:active {
+  scale: 0.94;
+}
+
+/* ---- a half */
+.pi-half {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  container-type: size;
+  min-width: 0;
+  min-height: 0;
+  /* (what is on a sheet turns up once the sheet lies there) */
+  animation: pi-half-in var(--dur-enter) 300ms var(--ease-out) backwards;
+}
+.pi-board:not(.is-live) .pi-half {
+  background: var(--paper);
+}
+.pi-board.is-facing .pi-half.is-far {
+  rotate: 180deg;
+  --end: var(--far-end);
+}
+/* (both the same way up: the upper one's edge is under the phone's own bar) */
+.pi-board:not(.is-facing) .pi-half.is-far {
+  --end: 0px;
+  --top: var(--safe-top);
+}
+.pi-board.is-beside .pi-half {
+  --end: var(--safe-bottom);
+  --top: var(--safe-top);
+}
+.pi-half {
+  --end: var(--near-end);
+  --top: 0px;
+  --gap: clamp(6px, 2.6cqh, 14px);
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  align-content: stretch;
+}
+@keyframes pi-half-in {
+  from {
+    opacity: 0;
+  }
+}
+/* (its own room: what a container measures can't be on the container itself) */
+.pi-half-top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: calc(var(--top) + clamp(8px, 3.4cqh, 18px)) calc(var(--space-4) + var(--edge)) 0;
+  font-weight: 800;
+}
+.pi-half-top > strong {
+  overflow: hidden;
+  min-width: 0;
+  font-size: var(--text-lg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pi-half-range {
+  flex: none;
+  padding: 2px var(--space-3);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-on-accent) 11%, transparent);
+  font-size: var(--text-sm);
+}
+.pi-half-wins {
+  flex: none;
+  margin-inline-start: auto;
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 800;
+  line-height: 1;
+}
+
+/* ---- it's their turn to ask */
+.pi-ask {
+  display: grid;
+  grid-template-columns: auto minmax(0, max-content);
+  align-items: center;
+  justify-content: center;
+  gap: 3cqw;
+  min-height: 0;
+  padding-inline: 5cqw;
+}
+.pi-ask > * {
+  animation: pi-ask-in var(--dur-emphasis) var(--ease-pop) backwards;
+}
+.pi-ask > :last-child {
+  animation-delay: 50ms;
+}
+@keyframes pi-ask-in {
+  from {
+    opacity: 0;
+    scale: 0.8;
+  }
+}
+.pi-ask-who {
+  width: min(33cqw, 40cqh);
+}
+.pi-ask-says {
+  min-width: 0;
+}
+.pi-ask-you {
+  font: 400 min(13cqw, 17cqh) / 1.05 "Changle Marker", var(--font-zh);
+  -webkit-text-stroke: 0.03em currentColor;
+  white-space: nowrap;
+}
+.pi-ask-says > small {
+  display: block;
+  margin-top: 0.3em;
+  font-size: var(--text-md);
+  font-weight: 700;
+  opacity: 0.74;
+}
+/* the letters of their word, covered */
+.pi-covered {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 8px;
+}
+.pi-covered > span {
+  display: inline-flex;
+  gap: 4px;
+}
+.pi-covered i,
+.pi-covered b {
+  display: grid;
+  place-items: center;
+  --one: min(30px, 50cqw / var(--n) - 4px);
+  width: var(--one);
+  height: calc(var(--one) * 1.15);
+  border-bottom: 3px solid currentColor;
+  font: 400 calc(var(--one) * 0.96) / 1 "Changle Marker", var(--font-zh);
+}
+
+/* a question for whoever can't think of one: a card to push across */
+.pi-offer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding-inline: calc(var(--space-4) + var(--edge));
+}
+.pi-offer > button {
+  position: relative;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+.pi-offer-card {
+  min-width: 0;
+  min-height: var(--tap-crowded);
+  padding: 0;
+  transition: scale var(--dur-exit) var(--ease-out);
+}
+.pi-offer-card:active {
+  scale: 0.97;
+}
+.pi-offer-paper {
+  display: block;
+  padding: clamp(8px, 3cqh, 14px) var(--space-4);
+  border-radius: 2px 2px 12px 2px;
+  background: linear-gradient(rgb(255 255 255 / 0.2), transparent 40%), var(--gel-lemon);
+  box-shadow: 0 8px 14px -8px rgb(14 12 34 / 0.6);
+  font: 400 clamp(18px, min(5.6cqw, 7.4cqh), 28px) / 1.2 "Changle Marker", var(--font-zh);
+  text-align: center;
+  text-wrap: balance;
+  rotate: -1deg;
+  animation: pi-offer-in var(--dur-enter) var(--ease-out);
+}
+@keyframes pi-offer-in {
+  from {
+    opacity: 0;
+    translate: 18px 0;
+    rotate: 5deg;
+  }
+}
+.pi-offer-other {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--tap-crowded);
+  height: var(--tap-crowded);
+  border-radius: var(--r-pill);
+}
+.pi-offer-other > svg {
+  width: 22px;
+  height: 22px;
+}
+.is-busy .pi-offer {
+  opacity: 0.4;
+}
+
+/* what they have been told, the newest first */
+.pi-trail {
+  display: flex;
+  overflow: hidden;
+  gap: 6px;
+  height: 30px;
+  margin: 0;
+  margin-block: var(--gap) calc(var(--gap) + var(--end));
+  padding: 0 calc(var(--space-4) + var(--edge));
+  list-style: none;
+}
+.pi-trail > li {
+  flex: none;
+  animation: pi-trail-in var(--dur-emphasis) var(--ease-pop);
+}
+@keyframes pi-trail-in {
+  from {
+    opacity: 0;
+    scale: 1.7;
+  }
+}
+.pi-trail > li > * {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: 2px 2px 8px 2px;
+  color: inherit;
+  font-size: var(--text-sm);
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: 0 3px 6px -3px rgb(14 12 34 / 0.55);
+}
+.pi-trail > .is-yes > * {
+  background: #bfee58;
+}
+.pi-trail > .is-no > * {
+  background: #ffb765;
+}
+.pi-trail > .is-mark > * {
+  font-size: var(--text-lg);
+}
+
+/* ---- they are asked */
+.pi-asked-by,
+.pi-asked-card {
+  align-self: center;
+  padding-inline: calc(var(--space-4) + var(--edge));
+  text-align: center;
+  text-wrap: balance;
+}
+.pi-asked-by {
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+.pi-asked-card {
+  font: 400 clamp(20px, min(7cqw, 9cqh), 34px) / 1.15 "Changle Marker", var(--font-zh);
+  -webkit-text-stroke: 0.02em currentColor;
+}
+.pi-half.is-asked {
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  row-gap: clamp(2px, 1.4cqh, 8px);
+}
+.pi-says {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7cqw;
+  min-height: 0;
+}
+.pi-say {
+  position: relative;
+  /* (a note is .88 as high as it is wide) */
+  width: min(38cqw, 48cqh, 230px);
+  padding: 0;
+  border: 0;
+  background: none;
+  rotate: -3deg;
+  transition: scale var(--dur-exit) var(--ease-out);
+  animation: pi-say-in var(--dur-emphasis) var(--ease-out) backwards;
+}
+.pi-say.is-no {
+  rotate: 2.4deg;
+  animation-delay: 60ms;
+}
+/* put down on the table */
+@keyframes pi-say-in {
+  from {
+    opacity: 0;
+    scale: 1.35;
+    rotate: 8deg;
+  }
+}
+.pi-say:active {
+  scale: 0.95;
+}
+.is-busy .pi-say,
+.is-busy .pi-got {
+  opacity: 0.4;
+}
+.pi-asked-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 calc(var(--space-4) + var(--edge)) calc(var(--gap) + var(--end) + 4px);
+}
+.pi-asked-foot > .pi-trail {
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+}
+/* (the last answer is a button here: a finger's height of it) */
+.pi-asked-foot > .pi-trail button::before {
+  content: "";
+  position: absolute;
+  inset: -9px -5px;
+}
+.pi-got {
+  position: relative;
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: clamp(46px, 16cqh, 60px);
+  border: 0;
+  border-radius: 3px 3px 16px 3px;
+  background: linear-gradient(rgb(255 255 255 / 0.24), transparent 46%), var(--gel-lemon);
+  box-shadow: 0 10px 18px -10px rgb(14 12 34 / 0.75);
+  color: inherit;
+  font: 400 var(--text-xl) / 1 "Changle Marker", var(--font-zh);
+  -webkit-text-stroke: 0.02em currentColor;
+  transition: scale var(--dur-exit) var(--ease-out);
+}
+.pi-got:active {
+  scale: 0.97;
+}
+.pi-half :is(button):focus-visible {
+  outline: 3px solid var(--color-on-accent);
+  outline-offset: 3px;
+}
+
+/* an answer, or a card, on its way across */
+.pi-fly {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 4;
+  display: block;
+  pointer-events: none;
+}
+.pi-fly.is-card .pi-offer-paper {
+  animation: none;
+  font-size: 22px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pi-board,
+  .pi-half,
+  .pi-ask > *,
+  .pi-say,
+  .pi-offer-paper,
+  .pi-trail > li {
+    animation: none;
+  }
+}

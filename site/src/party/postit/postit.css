@@ -5,6 +5,14 @@
   line-height: var(--leading);
   text-align: center;
   text-wrap: balance;
+  /* (another way to play says something else) */
+  animation: pi-pitch-in var(--dur-enter) var(--ease-out);
+}
+@keyframes pi-pitch-in {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
 }
 /* The site's card about hiding the browser's toolbar (ui/ScreenHints.tsx) keeps to the shelf. Only a real iPhone
    gets it, and no browser that a script drives: turned sideways on a forehead, it stood over the word for
@@ -191,6 +199,7 @@
     translate var(--dur-enter) var(--ease-out);
 }
 @media (prefers-reduced-motion: reduce) {
+  .pi-pitch,
   .pi-hand-who,
   .pi-hand-who .pi-who-note {
     animation: none;
