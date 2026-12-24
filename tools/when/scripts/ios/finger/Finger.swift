@@ -120,8 +120,7 @@ final class Finger: XCTestCase {
     picture("10 at the table")
   }
 
-  /// The one who asks: turns the turntable, names the gathering, sends it, paints with a thumb; then sets the time and
-  /// puts where it is on the ticket.
+  /// The one who asks: turns the turntable, names the gathering, sends it, paints with a thumb.
   func test1Host() throws {
     let home = gathering.deletingLastPathComponent()
     let send = page.buttons["发给朋友"]
@@ -172,20 +171,27 @@ final class Finger: XCTestCase {
     sleep(2)
     say("8 a swipe up the page", "marked by it", "\(times(": 有空").count - before)", times(": 有空").count == before)
     picture("8 a swipe up the page")
-    place()
   }
 
-  /// On from there: a seat, the time set, and where it is, pasted from what a map's 分享 leaves (run.sh put it on the phone's clipboard).
-  func place() {
+  /// The one who asks, once the time is set: where it is, pasted from what a map's 分享 leaves (run.sh put it on the
+  /// phone's clipboard). This phone has said its name at the friend's table by now.
+  func test3Place() throws {
     func button(_ words: String) -> XCUIElement { page.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", words)).firstMatch }
-    let field = page.textFields.firstMatch
+    let send = page.buttons["发给朋友"]
+    try open(gathering.deletingLastPathComponent(), until: send)
+    send.tap()
+    let title = page.staticTexts["桌子摆好了"].firstMatch
+    guard title.waitForExistence(timeout: 60) else { return say("8 another gathering", "the sheet to send it with", "not there", false) }
+    sleep(3)
+    drag(middle(title), 0, 330)
+    sleep(3)
+    let evening = times("晚上: 没空").element(boundBy: 0)
+    guard evening.waitForExistence(timeout: 10) else { return say("8 another gathering", "an evening", "not there", false) }
+    evening.tap()
     page.buttons["填好了"].tap()
-    guard field.waitForExistence(timeout: 20) else { return say("9 a seat", "the field for a name", "not there", false) }
-    if !keysUp() { field.tap(); _ = keysUp() }
-    field.typeText("小美")
-    page.buttons["入座"].tap()
-    // (a friend answers too, run.sh sees to it)
-    guard button("就定").waitForExistence(timeout: 90) else { return say("9 a seat", "the button that sets the time", "not there", false) }
+    let field = page.textFields.firstMatch
+    // (a friend answers too, run.sh sees to it: nobody sets a time alone)
+    guard button("就定").waitForExistence(timeout: 90) else { picture("8 a seat"); return say("8 a seat", "the button that sets the time", "not there", false) }
     sleep(4)
     button("就定").tap()
     let add = page.buttons["加上地点"]

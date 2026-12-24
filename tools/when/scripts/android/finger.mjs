@@ -194,15 +194,7 @@ async function host() {
 /** On from there: a seat, the time set, and where it is, pasted from what a map's 分享 leaves on the clipboard. */
 async function place() {
   await touch(page.locator(".foot .btn").last());
-  await field.waitFor();
-  await wait(3000);
-  await touch(field);
-  await wait(1500);
-  shell("input text Mei");
-  await wait(800);
-  await atRest(go);
-  await touch(go);
-  // (a friend answers too: nobody sets a time alone)
+  // (this phone has said its name at the friend's table: it isn't asked again; and a friend answers too, as nobody sets a time alone)
   await page.locator(".everyone").waitFor();
   const mine = /\/when\/([a-z0-9]{8})/.exec(page.url())[1];
   const { state } = await (await fetch(`${SITE}/api/e/${mine}`)).json();
