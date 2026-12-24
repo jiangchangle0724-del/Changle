@@ -41,6 +41,8 @@
 | 名场面大改 | 12-22 Steve：引导词「会自动播放，但在开始前，和开始后都可以选择关闭」；「能不能也找到 youtube 的链接可以给所有人看……联机模式有连接电视的话 youtube 或 bilibili 的视频就只在电视显示，但是手机这边可以控制关闭增大音量或者暂停」；「电视的背景也是要和剧情的每一幕进行匹配」。三件事：一，48 段各有一张自己的布景（豆包画的，`classic-<id>.webp`）。二，每一步到了就念（`useStepsAloud`），今晚怎么演、剧情页、身份牌、台上的卡都能关，能再念一遍。三，看原片（`film.tsx`、`FilmPlayer.tsx`、`dramaClips.ts`）：48 段都找好了，43 段 YouTube，5 段 B 站，各有一段备用；有电视就只在电视上放，每个人的手机都是遥控器（暂停、音量、关掉），没电视就在自己手机上放；幕布等它放完；演完还能再看看原版。B 站的播放器不听外面的话：调不了音量，暂停是先收起来、再从那一秒接着放。检查：`scripts/drama_famous_check.py`（假的 YouTube）。**没在真电视上试过** |
 | #2325 现场声和活的布景 | 12-22 Steve：「如果有下雨的剧情，你就要有雨的音效，有动物就有动物的叫声，结婚的就有结婚现场的声音，每个剧情的现场氛围音，音效以及配乐都必须到位，给观众最强的沉浸感。包括表演时电视的背景也是要和剧情的每一幕进行匹配。我要做惊艳的效果」。每个故事在 `data/dramaStaging.ts` 里有一行：在哪儿（环境音）、什么配乐（反转以后换一首）、四步各自的音效、反转的音效、隔一阵来一声什么、四步的灯和天气。155 个剧本、48 段名场面、11 种朗读、演技 PK，还有玩家和 AI 写的六类，一个不缺（测试查）。**听的**：48 种地方、230 个音效、92 首配乐；台词括号里的动作（举杯、打哈欠、噗——）念到那儿就响。**看的**：22 种灯、18 种天气（人前人后都飘）、镜头每一步换个角度、打雷有闪电、摔门墙会抖、听见电话响就从上面吊一个纸电话下来；舞台外面的房间也染上那一步的光。声音只从一块屏幕出来（有电视就是电视，没有就是主人的手机，配乐每部手机一起放），给旁白和念词的人让路。设置里和台上左上角都能关「现场声」（关了配乐回到以前作曲程序写的，灯和天气还在） |
 
+| #MMMM 朗读能自己滑 | 12-24 Steve（主屏幕打开的 iPhone 截图）：「到这里开了麦克风之后直接卡住了，你要也设置一个不用麦克风的选项玩家可以手动滑着自己读，也设计与情景相关的背景音乐和音效（这个可以选择关闭）」。原因：从主屏幕打开的网页里，苹果的语音识别叫得到却永远不启动（WebKit 225298），页面一直等它。现在卡上先选「翻页方式」：**自己滑**（默认，三分之一高的那一句就是正在读的，电视和别的手机跟着换句）、听着走、自动走；这台手机记住选了哪个。选了听着走，麦克风没开之前字也能自己滑，3.5 秒没动静就说一声，20 秒没动静就放弃，不会再停在那儿。主屏幕里不再叫语音识别，只听有没有声音。卡上和页面上都能开关「配乐和音效」（就是现场声）；听着走的时候这台手机不出声，自己滑和自动走时才放。联机时环境音和音效从一台没在读的手机出来 |
+
 ### 一晚上怎么走
 
 海报（主人滑一张）→ 报名或抽签 → 看牌 → 跟读（最后一分钟自由发挥）→ 投票和打星 → 揭晓 → 客厅日报出号外 → 罚酒的章 →
@@ -94,7 +96,7 @@
 
 - `npx tsx tests/engine.test.ts`、`tests/drama-stage.test.ts`、`tests/ai-scene.test.ts`（怎么跑见 site/README.md）
 - 浏览器：`scripts/drama_check.py [zh|en] [posters show solo peer pk classic read own written groups taps fits sideways calm table all-on own-table]`，
-  全跑约 15 分钟；谢幕 `drama_finale_check.py`（可加 en）、`drama_solo_finale_check.py`；客厅日报 `drama_paper_check.py`（可加 en）；**写完台词跑 `drama_lines_check.py`**（每一句台词、每一张身份牌在五种手机上量一遍，五分钟；只量牌加 `cards`）；扔东西 `drama_toss_check.py`；旁白灯光 `drama_lights_check.py`（两种语言都跑）；录像 `drama_replay_check.py`；朗读 `drama_read_check.py`（可加 en，`--6` 只跑带大屏的那段）；名场面 `drama_famous_check.py`（可加 en）；现场声和灯光 `drama_scape_check.py`（可加 en，`--1` 到 `--3` 只跑一段）；`watch_test.py zh drama`。共用的步骤在 `drama_table.py`
+  全跑约 15 分钟；谢幕 `drama_finale_check.py`（可加 en）、`drama_solo_finale_check.py`；客厅日报 `drama_paper_check.py`（可加 en）；**写完台词跑 `drama_lines_check.py`**（每一句台词、每一张身份牌在五种手机上量一遍，五分钟；只量牌加 `cards`）；扔东西 `drama_toss_check.py`；旁白灯光 `drama_lights_check.py`（两种语言都跑）；录像 `drama_replay_check.py`；朗读 `drama_read_check.py`（可加 en，`--1` 到 `--8` 只跑一段；7 是自己滑，8 是麦克风永远不回话的手机）；名场面 `drama_famous_check.py`（可加 en）；现场声和灯光 `drama_scape_check.py`（可加 en，`--1` 到 `--3` 只跑一段）；`watch_test.py zh drama`。共用的步骤在 `drama_table.py`
 - **苹果的引擎也要跑**：上面的检查都可以换成 Playwright 的 WebKit（iPhone 用的那个引擎；把 `p.chromium.launch` 换成 `p.webkit.launch`）。
   Chromium 从来不报的两个毛病都是它找出来的（#1956）
 - **真 iPhone 模拟器**：PR 说明里写一行 `ios-look: drama`，再贴 `ios-look` 标签，`scripts/ios_look/drama.js` 自己从海报演到战报，

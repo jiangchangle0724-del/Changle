@@ -24,6 +24,7 @@ import { Posters, showConfig, showOf, Tonight } from "./Setup";
 import { useSceneWriter } from "./writerAi";
 import { WhosOn } from "./StageCall";
 import { useLocalGame, type LocalEvent, type LocalKept } from "./local";
+import { twistFaces } from "./moods";
 import { Spill } from "./living";
 import { lookOf, stepOf, useFoley, useStaging } from "./scape";
 import { useDramaMusic } from "./score";
@@ -280,7 +281,7 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     <div className={`dm-stagebox ${v.phase === "brief" ? "is-brief" : ""}`}>
       <Spill look={live ? lookOf(staging, stepOf(v, cue), v.cast.length) : null} />
       <Backdrop {...stageOf(v)} live={live} twist={onStage && !!v.twist} late={onStage && late} look={lookOf(staging, stepOf(v, cue), v.cast.length)}>
-        <Cast actors={actors} speaking={onStage && !hold.holding ? cue?.who : undefined} talking={talking} dress={dressOf(v)} palace={stageOf(v).kind === "palace"} startled={startled} waiting={v.phase === "brief" && casting.on ? v.cast.map((c) => c.pid).filter((pid) => !landed.includes(pid)) : undefined} />
+        <Cast actors={actors} moods={onStage && hold.holding && v.twist ? twistFaces(v.cast) : undefined} speaking={onStage && !hold.holding ? cue?.who : undefined} talking={talking} dress={dressOf(v)} palace={stageOf(v).kind === "palace"} startled={startled} waiting={v.phase === "brief" && casting.on ? v.cast.map((c) => c.pid).filter((pid) => !landed.includes(pid)) : undefined} />
         <Curtain open={open} rise={onStage && Date.now() - (v.endsAt - v.actMs) < 4000} />
         {onStage && <StageBill v={v} credit={credit} nameOf={nameOf} face={face} onScape={(on) => act(host, "scape", { on })} />}
         {extra}
@@ -365,6 +366,8 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
                 setStep({ k: "intro" });
               }}
               doneLabel={zh ? "准备好了，开始读！" : "Ready. Here goes!"}
+              scape={v.scape !== false}
+              onScape={(on) => act(host, "scape", { on })}
             />
           );
         } else {
@@ -405,7 +408,7 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     body = (
       <>
         <Reader a={along} v={v} c={cue} />
-        <ReaderWay a={along} />
+        <ReaderWay a={along} scape={v.scape !== false} onScape={listening ? undefined : (on) => act(host, "scape", { on })} />
       </>
     );
   } else if (v.phase === "act" && cue) {
