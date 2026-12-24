@@ -123,15 +123,6 @@ export function NetDraw({ v, onLeave }: { v: DrawView; onLeave: () => void }) {
   }, [room]);
   const gone = v.left ? (names.current.get(v.left) ?? (zh ? "画的人" : "The drawer")) : "";
 
-  // the board is as big held upright as it is sideways: no card that says to turn the phone
-  useEffect(() => {
-    const html = document.documentElement;
-    html.dataset.portrait = "";
-    return () => {
-      delete html.dataset.portrait;
-    };
-  }, []);
-
   /* ------------------------------------------------------------ the wall and the plate */
 
   const stage = useRef<HTMLDivElement>(null);

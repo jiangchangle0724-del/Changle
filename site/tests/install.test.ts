@@ -7,6 +7,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { stepsFor, wayFor, type Way } from "../src/lib/install";
+import { hideFor } from "../src/lib/toolbar";
 
 const site = fileURLToPath(new URL("..", import.meta.url));
 
@@ -39,10 +40,33 @@ for (const way of ["safari27", "safari26", "safari", "chrome-ios", "wechat", "ap
       assert(s.zh && s.en, `${way}: both languages`);
       const drawn = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]);
       assert.deepEqual(drawn(s.zh), drawn(s.en), `${way}: the same buttons drawn in both languages`);
-      for (const g of drawn(s.zh)) assert(["share", "plus", "page", "dots", "more"].includes(g), `${way}: {${g}} has a picture (InstallSheet.tsx, GLYPHS)`);
+      for (const g of drawn(s.zh)) assert(["share", "plus", "page", "dots", "more"].includes(g), `${way}: {${g}} has a picture (InstallSteps.tsx, GLYPHS)`);
     }
   }
 console.log(`ok   ${cases.length} browsers, each sent the right way`);
+
+/* ---------- the toolbar out of the way (src/lib/toolbar.ts) ---------- */
+const bars: [name: string, ua: string, full: boolean, want: string | null][] = [
+  ["Safari, iOS 27", iphone("Version/27.1 Mobile/15E148 Safari/604.1"), false, "menu safari27"],
+  ["Safari, iOS 26", iphone("Version/26.4 Mobile/15E148 Safari/604.1"), false, "menu safari26"],
+  ["Safari, iOS 18", iphone("Version/18.5 Mobile/15E148 Safari/604.1"), false, "menu safari18"],
+  ["Chrome on an iPhone can't", iphone("CriOS/143.0.0.0 Mobile/15E148 Safari/604.1"), false, "out null"],
+  ["nor 小红书's own browser", iphone("Mobile/15E148 XHSExplorer"), false, "out null"],
+  ["WeChat on an iPhone", iphone("Mobile/15E148 MicroMessenger/8.0.60 NetType/WIFI Language/zh_CN"), false, "out wechat"],
+  ["WeChat on an Android, whatever it says it can do", android("Version/4.0 Chrome/130.0.0.0 Mobile Safari/537.36 MicroMessenger/8.0.60", "; wv"), true, "out wechat-android"],
+  ["Chrome on an Android: the whole screen at a tap", android("Chrome/143.0.0.0 Mobile Safari/537.36"), true, "full android"],
+  ["another app's browser on an Android, which can't", android("Version/4.0 Chrome/143.0.0.0 Mobile Safari/537.36 Instagram 400.0", "; wv"), false, null],
+];
+for (const [name, ua, full, want] of bars) {
+  const hide = hideFor(ua, full);
+  assert.equal(hide && `${hide.how} ${hide.kind}`, want, name);
+  for (const s of hide?.steps ?? []) {
+    assert(s.zh && s.en, `${name}: both languages`);
+    const drawn = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]);
+    assert.deepEqual(drawn(s.zh), drawn(s.en), `${name}: the same buttons drawn in both languages`);
+  }
+}
+console.log(`ok   ${bars.length} browsers told what to do about their bars`);
 
 /* ---------- what the phone gets ---------- */
 /** the size of a PNG or a JPEG, from its first bytes */
