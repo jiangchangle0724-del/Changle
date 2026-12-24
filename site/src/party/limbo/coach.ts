@@ -16,11 +16,14 @@ import { speaker, type Lang, type Line } from "./voice";
  * - a tick on the beat: you're there; with a moving bar, you're with it
  * - three quick clicks: tilt further to the side (tilt through)
  * - a hum that climbs while a hold counts down; a low buzz when a wobble starts it again (hold steady)
+ * - walk under: the tick once they are low enough to go, and two notes falling, quicker the nearer it
+ *   is, when they are coming up into the bar (each step has a sound of its own: music.ts `footstep`)
  * The music also dips while you're off the bar and comes back when you're on it.
  * And in words (voice.ts, recorded lines in the phone's language): the moment a cue changes it says
  * it (「再往后仰」「回来一点」「往左歪」), again every few seconds while you stay off the bar, and 「到位了」
- * (「跟住了」 at a moving bar) when you get back on after being off. Blind lean says nothing: not
- * seeing is the game.
+ * (「跟住了」 at a moving bar) when you get back on after being off. Walking under it says 「往前走」 at
+ * the bar, and again to somebody who has stopped, 「别起来」 when they are coming up, and 「最后一步」.
+ * Blind lean says nothing: not seeing is the game.
  * And through the chest, on phones that can (Android; iPhone Safari has no vibration): one long buzz
  * for lean back, two short for come up, three for tilt, one tap for there, each time a line is said,
  * and a thud for a wobble. The phone is pressed to the body: a buzz is felt before a sound is heard.
@@ -30,9 +33,10 @@ export type Say = "down" | "up" | "side" | "on" | null;
 
 /**
  * What to say right now: which cue, how urgently (0 to 1: twice as often at 1), how far through a
- * hold, when the last wobble was, and `soft` for the early warning (quiet, on the beat, no dip).
+ * hold, when the last wobble was, and `soft` for the early warning (quiet, on the beat, no dip); and
+ * walking under it, which words go with the cue and when the last step was (performance time).
  */
-export type Coaching = { say: Say; urgency: number; hold: number; wobbleAt: number; soft?: boolean; kind?: LimboKind; want?: number };
+export type Coaching = { say: Say; urgency: number; hold: number; wobbleAt: number; soft?: boolean; kind?: LimboKind; want?: number; line?: Line; stepAt?: number };
 
 export const QUIET: Coaching = { say: null, urgency: 0, hold: 0, wobbleAt: 0 };
 
@@ -58,6 +62,10 @@ export type Measure = {
   sideOver?: boolean;
   /** how near the bar's fall line the lean is (0: not near, 1: at it; measure.ts `nearFall`) */
   danger?: number;
+  /** walk under: how many steps are left, when the last one was (performance time, 0 for none), and how near they are to coming up into the bar (0 to 1; measure.ts `nearHit`) */
+  left?: number;
+  stepAt?: number;
+  low?: number;
 };
 
 /** What to say to someone at this kind of bar, from what the phone measures. */
@@ -82,6 +90,10 @@ function coachingOf(kind: LimboKind, m: Measure): Coaching {
   // much too far back: called back up, the nearer the fall the harder (they're still under the bar, so the hold still hums)
   if ((m.danger ?? 0) > 0) return { say: "up", urgency: m.danger ?? 0, hold: m.hold ?? 0, wobbleAt };
   if (!(m.over ?? m.lean >= m.target)) return { say: "down", urgency: far(m.target - m.lean, 40), hold: 0, wobbleAt };
+  if (kind === "walk") {
+    if ((m.low ?? 0) > 0) return { say: "down", urgency: m.low ?? 0, hold: 0, wobbleAt, line: "low", stepAt: m.stepAt };
+    return { say: "on", urgency: 0, hold: 0, wobbleAt, line: m.left === 1 ? "last" : "walk", stepAt: m.stepAt };
+  }
   const side = m.side ?? 0;
   const want = m.want ?? 0;
   if (kind === "tilt" && want !== 0 && !(m.sideOver ?? (want > 0 ? side >= want : side <= want))) return { say: "side", urgency: 0, hold: 0, wobbleAt };
@@ -156,6 +168,7 @@ export function startCoach(read: () => Coaching, grid?: Grid, lang: Lang = "zh")
   let lastWobble = 0;
   let dipped = false;
   let said: Say = null;
+  let sent: Line | null = null;
   // the words: when the last line was said, and when the player last left the bar
   const words = speaker(b, lang);
   let spokeAt = -10;
@@ -177,17 +190,25 @@ export function startCoach(read: () => Coaching, grid?: Grid, lang: Lang = "zh")
   const timer = window.setInterval(() => {
     const s = read();
     const t = b.c.currentTime;
+    // walking under: off they go; again if they have stood there a while; and the last step
+    const go = s.line === "walk" || s.line === "last" ? s.line : null;
+    if (!go && s.line !== "low") sent = null;
+    if (go && go !== sent) {
+      sent = go;
+      said = s.say;
+      speak(go, t);
+    } else if (go && t - spokeAt > 2.8 && performance.now() - (s.stepAt ?? 0) > 2200) speak(go, t);
     // a new direction is said at once, not at the next slot of the grid (unless that is about now)
-    if (s.say !== said) {
+    else if (s.say !== said) {
       const was = said;
       said = s.say;
       if ((s.say === "down" || s.say === "up") && origin + k * sixteenth - t > 0.12) blip(b, t, s.say === "up", s.soft ? 0.5 : 1);
       if (s.say === "down" || s.say === "up") {
         if (!(was === "down" || was === "up")) awayFrom = t;
-        speak(s.say, t);
+        speak(s.line ?? s.say, t);
       } else if (s.say === "side") speak((s.want ?? 0) < 0 ? "left" : "right", t);
-      else if (s.say === "on" && (was === "down" || was === "up" || was === "side") && t - awayFrom > 1.2) speak(s.kind === "moving" ? "kept" : "on", t);
-    } else if ((s.say === "down" || s.say === "up") && !s.soft && t - spokeAt > 2.8) speak(s.say, t);
+      else if (s.say === "on" && !go && (was === "down" || was === "up" || was === "side") && t - awayFrom > 1.2) speak(s.kind === "moving" ? "kept" : "on", t);
+    } else if ((s.say === "down" || s.say === "up") && !s.soft && t - spokeAt > 2.8) speak(s.line ?? s.say, t);
     // a hold's hum: up an octave from start to finish
     if (s.hold > 0) {
       hum ??= makeHum(b);

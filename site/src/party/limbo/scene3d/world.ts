@@ -8,7 +8,7 @@ import type { Face } from "./faces";
 import { makeFireworks } from "./fireworks";
 import { makeFloat } from "./float";
 import { DUCK, hatOn, press } from "./hats";
-import { BAR_R, FACE, FALL_LAND_S, FWD, POLE_X, Z_BEFORE, advance, applyJoints, approach, barHeight, buildFigure, fallTurn, jogging, makeParts, placesFor, planPass, roundTheStand, slantFor, standAt, standing, type FigurePose, type FigureState, type Joints, type Parts, type Pass, type Rig } from "./figure";
+import { BAR_R, FACE, FALL_LAND_S, FWD, POLE_X, Z_BEFORE, advance, applyJoints, approach, barHeight, buildFigure, fallTurn, jogging, makeParts, placesFor, planPass, roundTheStand, slantFor, standAt, standing, walkedOut, type FigurePose, type FigureState, type Joints, type Parts, type Pass, type Rig } from "./figure";
 import { lookFor, type Look } from "./looks";
 import { makePainter } from "./painter";
 import { PLINTH_H, TOP, photo, round, watching, type Place } from "./places";
@@ -106,6 +106,8 @@ const REACH = 0.45;
 const BACK_STAND = -1;
 /** How fast someone jogs to a new place (metres a second). */
 const JOG = 2.9;
+/** Somebody walking under the bar: how much of their way the picture goes with them. */
+const ALONG = 0.72;
 /** Going under the bar, alone on it, time runs this fast. */
 const SLOW = 0.42;
 /** How long a way under the bar of `time` seconds takes to go by at that (seconds, in steps of `dt`): a film has them out on a beat (film/film.ts). */
@@ -403,8 +405,16 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
     figures.splice(figures.indexOf(f), 1);
   };
 
-  /** Is this one still on its way under the bar (or about to straighten up from under it)? */
-  const under = (f: Figure) => !f.leaving && f.state.pose === "pass" && f.pass !== null && now - f.since < f.pass.time + 0.2;
+  /** Is this one still on its way under the bar (or about to straighten up from under it)? Walking, from the first step on. */
+  const under = (f: Figure) => !f.leaving && f.pass !== null && ((f.state.pose === "pass" && now - f.since < f.pass.time + 0.2) || (f.state.pose === "lean" && !!f.state.go));
+  /**
+   * The way under the bar as it is now for this one (the next bar may already be asked for: no shallower
+   * than that), tilted with it if it slants; a bar someone knocked off its pegs is no bar to get under.
+   */
+  const wayUnder = (f: Figure, st: FigureState) => {
+    const y = barGroup.position.y;
+    return fallen ? null : planPass(Math.max(st.pose === "pass" ? st.lean : 0, barAngle), st.side || barSide, f.home.x, f.home.z, y - (opts.festive ? DUCK[opts.festive] : 0), slant(y), f.state.room);
+  };
   /** How far the bar slants now: half the tilt it asks for, less when that would bring its low end down onto the row (`slantFor`). */
   const slant = (y: number) => {
     if (!barSide) return 0;
@@ -424,8 +434,10 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
       return director.call(shotName === "top" ? { yaw: 4, at: [0, TOP.z], sky: 0, eye: under ? 2.66 : 2.1, foot: 1, wide: 1.2 } : { yaw: 8, at: [0, 0.95], sky: 0, eye: under ? 2.3 : 1.98, foot: 1, wide: 1.1 }, true);
     }
     const f = star();
-    const x = f ? f.home.x : 0;
-    const z = f ? f.home.z : 0;
+    // (walking under it, the picture goes along with them, but only some of the way: it's the bar they are seen to get past)
+    const go = f && f.pass && (f.state.pose === "lean" || f.state.pose === "fall") ? clamp01(f.state.go ?? 0) : 0;
+    const x = f ? f.home.x + (go && (f.x - f.home.x) * ALONG) : 0;
+    const z = f ? f.home.z + (go && (f.z - f.home.z) * ALONG) : 0;
     const k = f && f.state.pose === "lean" ? clamp01(f.state.lean / 90) : 0;
     const n = figures.filter((g) => !g.leaving).length;
     // (standing people reach 1.8 m: from a little higher than that they are all under the horizon, and
@@ -437,7 +449,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
       ready: { yaw: 32, at: [x + 0.14, z], eye: 1.95 + hat, foot: 0.985, wide: 0.98, drift: 3, ease: 0.62 },
       count: { yaw: 34, at: [x + 0.1, z], eye: 1.6, foot: 0.94, wide: 0.86, ease: 0.7 },
       // round to their side a little, and down with them as they go (more sky then): back is to the right of the picture
-      lean: { yaw: 32, at: [x + 0.16 + 0.04 * k, z - 0.36 * k], sky: SKY.lean + 0.14 * k, eye: 1.92 + hat - 0.62 * k, foot: 0.95, wide: 0.98 - 0.08 * k, ease: 0.5 },
+      lean: { yaw: 32 - 6 * go, at: [x + 0.16 + 0.04 * k, z - 0.36 * k], sky: SKY.lean + 0.14 * k, eye: 1.92 + hat - 0.62 * k, foot: 0.95, wide: 0.98 - 0.08 * k + 0.08 * go, ease: 0.5 },
       pass: { yaw: 14, at: [x - 0.5, 0.85], eye: 1.92 + hat, foot: 0.96, wide: 0.98, ease: 0.85, drift: 4 },
       fail: { yaw: 34, at: [x + 0.14, z - 0.12], eye: 1.86 + hat, foot: 0.96, wide: 1.0, ease: 0.6, drift: 3 },
       fall: { yaw: 40, at: [x + 0.2, z - 0.3], eye: 1.86 + hat, foot: 0.9, wide: 1.08, ease: 0.55, drift: 3 },
@@ -658,7 +670,8 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
         }
         // (going over backwards, a twist on the way down; and when the back hits the water, a great splash)
         if (st.pose === "fall") {
-          facing = FACE + fallTurn(since);
+          // (under the bar there's a stand by their head: straight back, the way they came)
+          facing = FACE + (st.go ? 0 : fallTurn(since));
           if (!f.landed && since >= FALL_LAND_S) {
             f.landed = true;
             director.jolt(0.6);
@@ -988,13 +1001,20 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
       const was = f.state.pose;
       // (someone still on the way under the bar finishes that first: the next bar can come up the moment they're through)
       if (was === "pass" && st.pose !== "pass" && f.spec.at === "bar" && under(f)) return;
+      // walking under it: how far they had got; and coming up into the bar half way, it jumps on its pegs and they go down where they are
+      const walked = (was === "lean" && f.pass && f.state.go) || 0;
+      const knocked = walked > 0 && st.pose === "fail";
+      if (walked && (st.pose === "fail" || st.pose === "fall")) st = { ...st, pose: "fall", go: walked };
+      else if (was === "fall" && f.state.go && (st.pose === "fail" || st.pose === "fall")) st = { ...st, pose: "fall", go: f.state.go };
       f.state = { ...st, room: f.state.room, look: f.state.look };
+      // (worked out as they get ready, for their arms, and again as they set off: the bar may still have been on its way)
+      if (st.pose === "lean") f.pass = st.go === undefined ? null : f.pass && was === "lean" && !(st.go && !walked) ? f.pass : wayUnder(f, st);
       if (st.pose === was) return;
       f.since = now;
       f.landed = false;
       if (was === "fail") restore();
       // back behind the bar for the next one (someone whose place changed is on the way there already)
-      if (was === "pass" && f.spec.at === "bar" && !f.walk && Math.hypot(f.x - f.home.x, f.z - f.home.z) > 0.25) {
+      if ((was === "pass" || was === "fall") && f.spec.at === "bar" && !f.walk && Math.hypot(f.x - f.home.x, f.z - f.home.z) > 0.25) {
         const home = f.home;
         f.home = { x: f.x, z: f.z, yaw: f.yaw };
         go(f, home);
@@ -1010,13 +1030,18 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; hour
         mood = { kind: "gasp", at: now };
         float.feel("wow", now, 1.4);
       } else if (st.pose === "fall") {
-        mood = { kind: "gasp", at: now + 0.3 };
+        mood = { kind: "gasp", at: now + (knocked ? 0 : 0.3) };
         float.feel("wow", now, FALL_LAND_S + 0.1);
+        if (knocked) {
+          // (it stays on its pegs: whoever hit it is lying under it)
+          knockAt = now;
+          knockFull = false;
+          director.jolt(0.6);
+        }
       } else if (st.pose === "pass") {
-        // under the bar as it is now (the next one may already be asked for: no shallower than that),
-        // tilted with it if it slants; a bar someone knocked off its pegs is no bar to get under
+        // (who walked it is nearly out already)
+        f.pass = walked ? walkedOut(f.pass!, f.cur.z) : wayUnder(f, st);
         const y = barGroup.position.y;
-        f.pass = fallen ? null : planPass(Math.max(st.lean, barAngle), st.side || barSide, f.home.x, f.home.z, y - (opts.festive ? DUCK[opts.festive] : 0), slant(y), f.state.room);
         litAt = now;
         mood = { kind: "clap", at: now + (f.pass?.time ?? 0.7) * 0.7 };
         float.feel("cheer", now, 3.4);

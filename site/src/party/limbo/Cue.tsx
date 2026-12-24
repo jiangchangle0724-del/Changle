@@ -1,9 +1,9 @@
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, type LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Footprints, type LucideIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { FOLLOW_DEG } from "../../shared/engine/games/limbo";
 import type { LimboKind } from "../../shared/protocol";
 import { handover, heldAt } from "./measure";
-import type { useFollow, useLean, usePose } from "./parts";
+import type { useFollow, useLean, usePose, useWalk } from "./parts";
 
 /**
  * What the whole room sees while someone leans. The phone is on their chest with its screen out, so
@@ -13,7 +13,7 @@ import type { useFollow, useLean, usePose } from "./parts";
  * do now, for the friends shouting it; and the hold running round the edge of the screen.
  */
 
-export type Way = "down" | "up" | "left" | "right" | "hold";
+export type Way = "down" | "up" | "left" | "right" | "hold" | "walk";
 export type Reading = {
   /** how near the bar (0 to 1) */
   near: number;
@@ -31,7 +31,7 @@ const DARK: Reading = { near: 0, flood: 0, tone: "gel", round: 0, roundTone: "ho
 const secs = (ms: number) => String(Math.round(ms / 100) / 10);
 
 /** A plain lean, a hold dead still, a lean and a tilt. */
-export function readPose(kind: Exclude<LimboKind, "moving">, target: number, m: ReturnType<typeof useLean> | ReturnType<typeof usePose>, o: { want?: number; holdMs?: number }, zh: boolean): Reading {
+export function readPose(kind: Exclude<LimboKind, "moving" | "walk">, target: number, m: ReturnType<typeof useLean> | ReturnType<typeof usePose>, o: { want?: number; holdMs?: number }, zh: boolean): Reading {
   const near = Math.max(0, Math.min(1, m.lean / Math.max(1, target)));
   if (m.danger > 0) return { near: 1, flood: 1, tone: "stop", round: 0, roundTone: "stop", way: "up", say: zh ? "回来一点！" : "Come up!" };
   if (!m.over) return { ...DARK, near: near * 0.94, way: "down", say: zh ? "再往后仰" : "Lean back" };
@@ -47,6 +47,15 @@ export function readPose(kind: Exclude<LimboKind, "moving">, target: number, m: 
   return { near: 1, flood: 1, tone: "gel", round: m.hold, roundTone: "hold", way: "hold", say: zh ? "撑住！" : "Hold it!" };
 }
 
+/** Walking under: down to the bar first; then every step takes the light a stretch further round the edge, and coming up into it is as red as going over. */
+export function readWalk(target: number, m: ReturnType<typeof useWalk>, zh: boolean): Reading {
+  if (m.danger > 0) return { near: 1, flood: 1, tone: "stop", round: m.hold, roundTone: "stop", way: "up", say: zh ? "回来一点！" : "Come up!" };
+  if (!m.over) return { ...DARK, near: Math.max(0, Math.min(1, m.lean / Math.max(1, target))) * 0.94, way: "down", say: zh ? "再往后仰" : "Lean back" };
+  if (m.low > 0) return { near: 1, flood: 1, tone: "stop", round: m.hold, roundTone: "stop", way: "down", say: zh ? "别起来！" : "Stay low!" };
+  const left = m.need - m.n;
+  return { near: 1, flood: 1, tone: "gel", round: m.hold, roundTone: "hold", way: "walk", say: !m.n ? (zh ? "往前走！" : "Walk!") : left === 1 ? (zh ? "最后一步！" : "One more!") : zh ? `再走 ${left} 步` : `${left} more steps` };
+}
+
 /** A moving bar: with it (the picture lit), or off it (how long that may go on runs round the edge). */
 export function readFollow(f: ReturnType<typeof useFollow>, zh: boolean): Reading {
   const d = f.lean - f.at;
@@ -60,13 +69,13 @@ export function readBlind(target: number, steady: number, zh: boolean): Reading 
   return { ...DARK, round: steady, roundTone: "calm", say: steady > 0 ? (zh ? "别动" : "Hold still") : zh ? `凭感觉仰到 ${target}°` : `Feel for ${target}°` };
 }
 
-const ARROW: Partial<Record<Way, LucideIcon>> = { down: ArrowDown, up: ArrowUp, left: ArrowLeft, right: ArrowRight };
+const ARROW: Partial<Record<Way, LucideIcon>> = { down: ArrowDown, up: ArrowUp, left: ArrowLeft, right: ArrowRight, walk: Footprints };
 
 /** The one word, on a sign that reads on any colour behind it. The numbers it goes by are on the element for the checks' stand-in player (scripts/party_test.py). */
-export function CueSign({ r, target, band, fall, want }: { r: Reading; target?: number; band?: number; fall?: number | null; want?: number }) {
+export function CueSign({ r, target, band, fall, want, steps }: { r: Reading; target?: number; band?: number; fall?: number | null; want?: number; /** walking under: how many they have taken */ steps?: number }) {
   const Arrow = ARROW[r.way];
   return (
-    <div className={`gauge lb-cue ${r.flood && r.tone === "gel" ? "is-over" : ""} ${r.tone === "stop" ? "is-far" : ""}`} data-target={target?.toFixed(1)} data-band={band} data-fall={fall ?? undefined} data-want={want || undefined}>
+    <div className={`gauge lb-cue ${r.flood && r.tone === "gel" ? "is-over" : ""} ${r.tone === "stop" ? "is-far" : ""}`} data-target={target?.toFixed(1)} data-band={band} data-fall={fall ?? undefined} data-want={want || undefined} data-steps={steps}>
       {Arrow && (
         <span className={`lb-cue-arrow is-${r.way}`} key={r.way} aria-hidden="true">
           <Arrow size={40} strokeWidth={3.4} />

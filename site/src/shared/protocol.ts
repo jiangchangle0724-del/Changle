@@ -943,8 +943,8 @@ export type FreezeView = {
   checkAt: number;
 };
 
-/** Limbo's variants of a bar: classic, hold steady (稳住), moving bar (跟着动的杆), tilt through (歪着过). */
-export type LimboKind = "classic" | "steady" | "moving" | "tilt";
+/** Limbo's variants of a bar: classic, hold steady (稳住), moving bar (跟着动的杆), tilt through (歪着过), walk under (走过去). */
+export type LimboKind = "classic" | "steady" | "moving" | "tilt" | "walk";
 
 /** One Limbo bar: which variant it is and what it asks for. The rules make it: shared/engine/games/limbo.ts. */
 export type LimboBar = {
@@ -958,14 +958,16 @@ export type LimboBar = {
   period: number;
   /** moving: how long it moves after the start, in ms; then each phone says whether it kept up */
   moveMs: number;
+  /** walk under: how many steps it takes to come out on the other side */
+  steps?: number;
 };
 
 export type LimboView = {
   id: "limbo";
   phase: "ready" | "go" | "result" | "end";
   /**
-   * classic: lean past the bar; steady, moving, tilt: those variants every bar; party: a random one
-   * of the four each bar; blind: lean to the target without seeing your own angle
+   * classic: lean past the bar; steady, moving, tilt, walk: those variants every bar; party: a random one
+   * of the first four each bar; blind: lean to the target without seeing your own angle
    */
   mode: LimboKind | "party" | "blind";
   /** the bar now (blind: a classic one) */
@@ -992,6 +994,8 @@ export type LimboView = {
   gap?: Record<string, number>;
   /** everyone's lean right now, this bar (degrees; a phone sends it a few times a second; none in blind lean) */
   leans: Record<string, number>;
+  /** walk under: how many steps each has taken under the bar now (a rooms server from before 2026-12-25 has no such bar) */
+  steps?: Record<string, number>;
   sensors: string[];
   /** the hairstyle each player picked for themselves (party/limbo/scene3d/looks.ts); none: their seat's. A rooms server from before 2026-12-22 sends none. */
   looks?: Record<string, number>;

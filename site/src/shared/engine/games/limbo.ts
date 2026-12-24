@@ -16,7 +16,7 @@ import { t, type Api, type GameDef } from "../api";
  * eye), so phones without one watch that game; and since targets stay moderate, a few drinks in
  * it stays safe.
  *
- * Three variants of a bar, each picked before the game like blind lean:
+ * Four variants of a bar, each picked before the game like blind lean:
  * - Hold steady (稳住): reach the bar's angle, then hold perfectly still. Any wobble starts the
  *   hold again, and every bar needs a longer hold.
  * - Moving bar (跟着动的杆): the bar floats up and down and you follow it, leaning further and
@@ -24,8 +24,14 @@ import { t, type Api, type GameDef } from "../api";
  *   the bar's start time, so every phone shows it in the same place.
  * - Tilt through (歪着过): lean back to the bar's angle and tilt left or right as well. The side
  *   is random each bar.
- * Party (派对) picks one of classic and those three for each bar, at random, never the same twice
- * running. Blind lean isn't in the draw: it ranks players instead of passing or failing them.
+ * - Walk under (走过去, Steve, 2026-12-24: 「想弄个高难度的 lean back 之后再往前走，像是真的过了那个
+ *   杆子」): lean back to the bar's angle and then walk, bent over backwards, the few steps it takes to
+ *   come out on the other side. The phone on their chest counts the steps (src/party/limbo/steps.ts);
+ *   come up before the last one and the bar is on the floor and they are out.
+ * Party (派对) picks one of classic and the first three for each bar, at random, never the same twice
+ * running. Blind lean isn't in the draw: it ranks players instead of passing or failing them. Nor is
+ * walking: it wants two metres of clear floor and somebody behind them, which is agreed before a game,
+ * not sprung on anybody in the middle of one.
  *
  * And for whoever is stiff, small or old (Steve, 2026-12-23): a bar of their own, two notches higher
  * than everybody else's at every bar (`easedAngle`). They pick it before the game, everyone sees it,
@@ -37,18 +43,21 @@ export const LIMBO_ANGLES = [20, 30, 38, 45, 51, 56, 60, 64, 67, 70, 73, 76, 79,
  * Hold steady and tilt through stop getting deeper here. Their lean is read off how near flat the
  * phone is whichever way it tips (sensors.ts `leanAndSide`), so 88 would ask for a phone within two
  * degrees of dead flat and 90 for one exactly flat, and that close to flat a sideways tilt is too
- * small to tell from the shake. They get harder their own way (a longer hold, a bigger tilt).
+ * small to tell from the shake. They get harder their own way (a longer hold, a bigger tilt). And so
+ * does walking under: nobody walks lying flat.
  */
 export const POSE_DEEPEST = 82;
-const poseOnly = (mode: string) => mode === "steady" || mode === "tilt";
+const poseOnly = (mode: string) => mode === "steady" || mode === "tilt" || mode === "walk";
 /** Blind lean targets: moderate on purpose, the skill is the feel, not the depth. */
 export const BLIND_TARGETS = [25, 30, 35, 40, 45, 50, 55, 60];
 
 export type LimboMode = LimboKind | "party" | "blind";
 /** Every way to play, in the order the pickers show them. */
-export const LIMBO_MODES: LimboMode[] = ["classic", "steady", "moving", "tilt", "party", "blind"];
+export const LIMBO_MODES: LimboMode[] = ["classic", "steady", "moving", "tilt", "walk", "party", "blind"];
 /** What party mode draws from, a new one each bar. */
 export const PARTY_KINDS: LimboKind[] = ["classic", "steady", "moving", "tilt"];
+/** Every kind of bar there is. */
+const KINDS: LimboKind[] = [...PARTY_KINDS, "walk"];
 
 /** Hold steady: the first bar's hold; each bar after it is this much longer, up to the most. */
 const STEADY_FIRST_MS = 2000;
@@ -72,6 +81,13 @@ export const LOST_MS = 3000;
 export const CATCH_MS = 6000;
 /** Moving bar: once it stops, this long for the phones to say how it went and for the host to judge. */
 const MOVE_TAIL_MS = 5000;
+/**
+ * Walk under: how many steps it takes. Bent over backwards a step is a foot's length or so, and four of
+ * them bring somebody who stood a step in front of a real bar out behind it.
+ */
+export const WALK_STEPS = 4;
+/** ...and how much longer than another bar it stays open for them. */
+const WALK_MORE_MS = 7000;
 
 type S = {
   phase: "ready" | "go" | "result" | "end";
@@ -96,6 +112,8 @@ type S = {
   gap?: Record<string, number>;
   /** everyone's lean right now, this bar (a few times a second from each phone; the TV and the others' stages lean with it) */
   leans: Record<string, number>;
+  /** Walk under: how many steps each has taken under this bar, as their phone counts them. */
+  steps?: Record<string, number>;
   sensors: string[];
   /** the hairstyle each player picked for themselves (a number the phones know the meaning of); none: the seat's */
   looks?: Record<string, number>;
@@ -173,7 +191,7 @@ export function barFor(kind: LimboKind, level: number, int: (n: number) => numbe
     bar.swing = Math.min(MOVE_SWING, limboAngle(level) - 8);
     bar.period = Math.max(3600, 6000 - 400 * level);
     bar.moveMs = MOVE_LEAD_MS + 2 * bar.period;
-  }
+  } else if (kind === "walk") bar.steps = WALK_STEPS;
   return bar;
 }
 
@@ -183,7 +201,7 @@ export function barFor(kind: LimboKind, level: number, int: (n: number) => numbe
  * party's bar never comes back up.
  */
 export function kindFor(mode: LimboMode, last: LimboKind | null, int: (n: number) => number, level = 0): LimboKind {
-  if (mode !== "party") return PARTY_KINDS.find((k) => k === mode) ?? "classic";
+  if (mode !== "party") return KINDS.find((k) => k === mode) ?? "classic";
   const deep = limboAngle(level) > POSE_DEEPEST;
   const choices = PARTY_KINDS.filter((k) => k !== last && !(deep && poseOnly(k)));
   return choices[int(choices.length)];
@@ -200,10 +218,16 @@ export function barAngleAt(angle: number, bar: LimboBar, ms: number) {
   return angle - bar.swing + (bar.swing * (1 - Math.cos((2 * Math.PI * t) / bar.period))) / 2;
 }
 
-/** How long a bar stays open after the count-in: a longer hold gets longer; a moving bar, until it stops and the phones report. */
+/** How long a bar stays open after the count-in: a longer hold gets longer, and so does a walk; a moving bar, until it stops and the phones report. */
 export function barWindowMs(bar: LimboBar) {
-  return bar.kind === "moving" ? bar.moveMs + MOVE_TAIL_MS : WINDOW_MS + bar.hold;
+  return bar.kind === "moving" ? bar.moveMs + MOVE_TAIL_MS : WINDOW_MS + bar.hold + (bar.kind === "walk" ? WALK_MORE_MS : 0);
 }
+
+/**
+ * How far somebody who didn't get under was from it, to tell who came closest when nobody did: the
+ * degrees left to the bar; at a walk, the steps left first, and the degrees between two with as many.
+ */
+export const shortOf = (bar: LimboBar, angle: number, best: number, steps = 0) => (bar.kind === "walk" ? Math.max(0, (bar.steps ?? WALK_STEPS) - steps) * 100 : 0) + angle - best;
 
 /** The bar now (a table saved before there were variants has none: a classic one). */
 const barOf = (s: S) => s.bar ?? classicBar();
@@ -236,6 +260,7 @@ function startLevel(s: S, api: Api) {
   s.best = {};
   s.gap = {};
   s.leans = {};
+  s.steps = {};
   api.clear("next");
   api.timer("end", s.endsAt);
 }
@@ -245,10 +270,18 @@ function startLevel(s: S, api: Api) {
  * someone who went over backwards it waits until they have hit the floor (figure.ts: a teeter of
  * 0.22 s and a drop of 0.42 s, then the bounce and the dust) and the table has seen it.
  */
-const cardAfter = (s: S, pids: string[]) => (pids.some((pid) => s.fell?.includes(pid)) ? 1500 : 600);
+const cardAfter = (s: S, pids: string[]) => (pids.some((pid) => s.fell?.includes(pid) || halfWay(s, pid)) ? 1500 : 600);
 
-/** The line on a penalty for these players, who didn't get under: all of them over backwards, or not. */
-const missed = (s: S, pids: string[]) => (pids.length && pids.every((pid) => s.fell?.includes(pid)) ? t("林波舞：仰过头，摔了", "Limbo: leaned too far and fell") : t("林波舞：没过去", "Limbo: didn't make it under"));
+/** Walking under, they had set off: whether they came up into the bar or the time was up, down they went. */
+const halfWay = (s: S, pid: string) => barOf(s).kind === "walk" && !s.passed.includes(pid) && (s.steps?.[pid] ?? 0) > 0;
+
+/** The line on a penalty for these players, who didn't get under: all of them over backwards, all of them half way under it, or not. */
+const missed = (s: S, pids: string[]) =>
+  pids.length && pids.every((pid) => s.fell?.includes(pid))
+    ? t("林波舞：仰过头，摔了", "Limbo: leaned too far and fell")
+    : pids.length && pids.every((pid) => halfWay(s, pid) && !s.fell?.includes(pid))
+      ? t("林波舞：走到一半，碰杆了", "Limbo: half way under, and hit the bar")
+      : t("林波舞：没过去", "Limbo: didn't make it under");
 
 function settle(s: S, api: Api) {
   api.clear("end");
@@ -256,9 +289,9 @@ function settle(s: S, api: Api) {
   s.failed = failed;
   s.phase = "result";
   if (failed.length && failed.length === s.alive.length) {
-    // nobody made it: whoever came closest to their own bar wins (the same bar for everyone: the deepest lean)
+    // nobody made it: whoever came closest to their own bar wins (the same bar for everyone: the deepest lean; at a walk, whoever got furthest under it)
     const tried = failed.filter((pid) => (s.best[pid] ?? 0) > 0);
-    const short = (pid: string) => angleOf(s, pid) - (s.best[pid] ?? 0);
+    const short = (pid: string) => shortOf(barOf(s), angleOf(s, pid), s.best[pid] ?? 0, s.steps?.[pid]);
     if (!tried.length) {
       // and nobody leaned at all (no readings, nobody judged a pass): there's no closest, so
       // everyone takes the penalty and tries the same bar again, as on one phone (the first seat
@@ -400,6 +433,17 @@ export const limbo: GameDef<S> = {
         api.light();
         return;
       }
+      case "step": {
+        // walking under it: how many steps their phone has counted so far, for the other stages, as a lean is
+        const bar = barOf(s);
+        if (bar.kind !== "walk" || s.phase !== "go" || !s.alive.includes(pid) || s.passed.includes(pid) || s.failed.includes(pid)) return api.quiet();
+        // (a phone that was loaded again in the middle counts from the start: nobody is seen going back)
+        const n = Math.min(bar.steps ?? WALK_STEPS, Math.round(Number(g.n) || 0));
+        if (n <= (s.steps?.[pid] ?? 0)) return api.quiet();
+        (s.steps ??= {})[pid] = n;
+        api.light();
+        return;
+      }
       case "pass": {
         if (s.mode === "blind" || s.phase !== "go" || !s.alive.includes(pid) || s.passed.includes(pid) || s.failed.includes(pid) || api.now < passFrom(s)) return;
         s.passed.push(pid);
@@ -460,7 +504,7 @@ export const limbo: GameDef<S> = {
       }
       case "again": {
         if (!host || s.phase !== "end") return;
-        Object.assign(s, { phase: "ready", bar: classicBar(), level: 0, musicAt: 0, target: 0, locks: {}, alive: api.ids(), passed: [], failed: [], fell: [], out: [], best: {}, gap: {}, leans: {}, winner: null });
+        Object.assign(s, { phase: "ready", bar: classicBar(), level: 0, musicAt: 0, target: 0, locks: {}, alive: api.ids(), passed: [], failed: [], fell: [], out: [], best: {}, gap: {}, leans: {}, steps: {}, winner: null });
         return;
       }
     }
@@ -516,6 +560,7 @@ export const limbo: GameDef<S> = {
       best: s.best,
       gap: s.gap ?? {},
       leans: s.leans ?? {},
+      steps: s.steps ?? {},
       sensors: s.sensors,
       looks: s.looks ?? {},
       ease: s.ease ?? [],
