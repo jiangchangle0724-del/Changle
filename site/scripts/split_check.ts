@@ -101,6 +101,9 @@
  *                                           list, the old ledger's latest asked for first, one entry in the new one and ticks in
  *                                           the old, on every phone; sent back from either end, with no signal, from ⋯, from a
  *                                           phone without the old one, by deleting the new one; into another currency
+ *   npx tsx scripts/split_check.ts late     过几天没转加利息 (Late.tsx), on a ledger ten days old: off, chosen, on; a friend's phone
+ *                                           a week late, paid with its interest; the other let off; the record, a reminder,
+ *                                           the picture, a view link; in English on the narrowest phone
  *   npx tsx scripts/split_check.ts friends  friends on changle.ca: picked while starting a ledger and invited
  *                                           as it is made, invited from the invitation, told in the chat; their
  *                                           invitations joined, turned down, and out of date once the link
@@ -133,14 +136,14 @@ import jsQR from "jsqr";
 import QRCode from "qrcode";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { localDay } from "../src/split/format";
+import { dayName, localDay } from "../src/split/format";
 import { dayLabel } from "../src/split/lines";
 import { say, W, type Word } from "../src/split/words";
 
 type Lang = "zh" | "en";
 const args = process.argv.slice(2);
 const flag = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "members", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "say", "monthly", "count", "table", "movein", "trips", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "own", "begin", "ticket", "place", "kept", "tick", "held", "undo", "hub", "carry", "worst", "faces", "push", "turn", "speed"].includes(a)) ?? "all";
+const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "members", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "say", "monthly", "count", "table", "movein", "trips", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "own", "begin", "ticket", "place", "kept", "tick", "held", "undo", "hub", "carry", "late", "worst", "faces", "push", "turn", "speed"].includes(a)) ?? "all";
 const base = flag("--base") ?? "http://127.0.0.1:5173";
 const out = flag("--out") ?? join(tmpdir(), "split-check");
 mkdirSync(out, { recursive: true });
@@ -6337,6 +6340,203 @@ async function carrying() {
   await a.close();
 }
 
+// ---------- late: 过几天没转加利息 ----------
+/**
+ * 过几天没转加利息 (Steve, 2026-12-24; Late.tsx) on a ledger that is ten days old: this phone's clock is ten days behind while
+ * the dinner is recorded and the interest switched on (three days, then 0.05% a day), and a friend's phone is on time: a week
+ * late, $100.00 is $100.35 everywhere it is said. Paid, it is kept beside what it squares; the one who is owed can let it off.
+ */
+async function lateness() {
+  if (!local) {
+    console.log("late: skipped (it starts ledgers, so it needs the server on this machine)");
+    return;
+  }
+  const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const flat = (x: string) => x.replace(/\s+/g, " ").trim();
+  const TEN = 10 * 86_400_000;
+  const a = await phone(390, 664, "zh");
+  await a.grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => undefined);
+  await a.clock.setSystemTime(Date.now() - TEN);
+  const pa = await open(a, true);
+  const synced = () => pa.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held.every((h) => h.made && !h.waiting.length)`);
+  const axe = async (where: string, page = pa) => {
+    const found = (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${JSON.stringify(n.target)}`));
+    ok(!found.length, `${where}: nothing found by axe${found.length ? `\n     ${found.join("\n     ")}` : ""}`);
+  };
+  await start(pa, "圣诞大餐", ["阿甲", "阿乙"]);
+  await synced();
+  await spend(pa, "300");
+  await synced();
+  await pa.getByRole("tab", { name: t("settle") }).click();
+  const row = pa.locator(".split-late");
+  await row.scrollIntoViewIfNeeded();
+  ok(flat(await row.innerText()) === `${t("lateRow")} ${t("lateRowOff")} ${t("lateOff")}` && ((await row.boundingBox())?.height ?? 0) >= 44, `off to begin with, a line under the list (${flat(await row.innerText())})`);
+  await pa.screenshot({ path: join(out, "late-off-zh-390x664.png") });
+  await row.click();
+  const sheet = pa.getByRole("dialog");
+  await sheet.getByRole("heading", { name: t("lateRow") }).waitFor();
+  await nap(300);
+  const shown = async () => (await sheet.locator(".split-late-set output").allInnerTexts()).map(flat).join(", ");
+  const day = (after: number, lang: Lang = "zh") => {
+    // (the days as the page counts them: in B.C., from the day the dinner was recorded there)
+    const n = Math.floor((Date.now() - TEN - 7 * 3_600_000) / 86_400_000) + after;
+    return dayName(new Date(n * 86_400_000).toISOString().slice(0, 10), lang, new Date(Date.now() - 7 * 3_600_000).getUTCFullYear());
+  };
+  const example = flat(await sheet.locator(".split-late-example").innerText());
+  ok((await shown()) === "3 天, 0.05%" && (await sheet.locator(".split-late-best").count()) === 1 && flat(await sheet.innerText()).includes("一年 18.25%") && example.includes("$101.50") && example.includes(day(3)), `opened at what we'd pick, with what it does to a transfer of this ledger (${example})`);
+  await pa.screenshot({ path: join(out, "late-sheet-zh-390x664.png") });
+  await axe("the sheet");
+  const press = async (w: Word, times: number) => {
+    for (let i = 0; i < times; i++) await sheet.getByRole("button", { name: t(w), exact: true }).click();
+  };
+  await press("lateHigher", 4);
+  const most = await sheet.getByRole("button", { name: t("lateHigher"), exact: true }).isDisabled();
+  await press("lateMore", 6);
+  ok(most && (await shown()) === "14 天, 0.09%" && flat(await sheet.innerText()).includes("一年 32.85%"), `no more than 0.09% a day, 32.85% a year; the days by one for a week, then by the ones people say (${await shown()})`);
+  await press("lateLower", 8);
+  ok(await sheet.getByRole("button", { name: t("lateLower"), exact: true }).isDisabled(), "and no less than 0.01%");
+  await sheet.getByRole("button", { name: say("zh", "lateUseBest", { days: 3, rate: "0.05%" }), exact: true }).click();
+  ok((await shown()) === "3 天, 0.05%", "one tap goes back to what we'd pick");
+  await sheet.getByRole("button", { name: t("lateTurnOn"), exact: true }).click();
+  await closed(pa);
+  await synced();
+  await pa.locator(".ui-toast", { hasText: say("zh", "lateIsOn", { day: day(3) }) }).waitFor();
+  ok(flat(await row.innerText()) === `${say("zh", "lateUntil", { day: day(3) })} ${say("zh", "lateAfter", { rate: "0.05%", year: "18.25%" })}`, `on: by when there is none, and what comes after (${flat(await row.innerText())})`);
+  const id = path(pa).split("/").pop()!;
+  const key = (await keptBy(pa)).held[0].key;
+  type There = { late?: { days: number; rate: number }; entries: { kind?: string; amount: number; late?: number; from?: string; gone?: number }[] };
+  const there = async () => (await onServer(pa, id, key)).ledger as unknown as There;
+  const kept = (await there()).late;
+  ok(kept?.days === 3 && kept.rate === 5, `for everyone: the server has it (${JSON.stringify(kept)})`);
+  await axe("结清 with it on");
+  // a friend, on time: a week late
+  await button(pa, "more").click();
+  await pa.getByRole("dialog").getByRole("button", { name: re(t("invite")) }).click();
+  await pa.getByRole("dialog").getByRole("button", { name: re(t("copyInvite")) }).click();
+  const invite = String(await pa.evaluate("navigator.clipboard.readText()")).split("\n").pop() ?? "";
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  const b = await phone(390, 664, "zh");
+  const pb = await b.newPage();
+  watch(pb, true);
+  await pb.goto(invite);
+  await pb.locator(".split-who").getByRole("button", { name: re("阿甲") }).click();
+  await pb.locator(".split-standing").waitFor();
+  const word = pb.locator(".split-settle-nudge", { hasText: say("zh", "lateMany", { n: 7 }) });
+  await word.waitFor();
+  await pb.screenshot({ path: join(out, "late-list-zh-390x664.png") });
+  await word.getByRole("button", { name: t("settleSee"), exact: true }).click();
+  await pb.locator("svg.split-graph").waitFor();
+  await nap(700);
+  const plan = await planOf(pb);
+  const labels = (await pb.locator(".split-graph-label text").allTextContents()).map(flat);
+  const rowB = pb.locator(".split-late");
+  ok(plan.length === 2 && plan.every((x) => x.includes("$100.35") && x.includes(say("zh", "lateIn", { amount: "$0.35" }))) && labels.every((x) => x === "$100.35") && flat(await rowB.innerText()).startsWith(say("zh", "lateNow", { days: say("zh", "lateMany", { n: 7 }) })), `a friend's phone a week late: 35 cents on each, in the list and in the picture (${plan.join(" | ")}; ${labels.join()}; ${flat(await rowB.innerText())})`);
+  await pb.evaluate(() => window.scrollTo(0, 0));
+  await pb.screenshot({ path: join(out, "late-graph-zh-390x664.png") });
+  await rowB.scrollIntoViewIfNeeded();
+  await pb.screenshot({ path: join(out, "late-on-zh-390x664.png") });
+  await axe("a week late", pb);
+  // theirs, opened: what of it is interest; whoever pays can't let themselves off
+  await pb.locator(".split-due", { hasText: "你 给 我" }).locator("button.split-row").click();
+  const theirs = pb.getByRole("dialog");
+  await theirs.getByText(say("zh", "latePart", { amount: "$100.00", late: "$0.35", days: say("zh", "lateMany", { n: 7 }) })).waitFor();
+  ok((await theirs.getByRole("button", { name: say("zh", "lateWaive", { amount: "$100.00" }) }).count()) === 0, "their own, opened: $100.00 and 35 cents; and no letting oneself off");
+  await nap(300);
+  await pb.screenshot({ path: join(out, "late-theirs-zh-390x664.png") });
+  await theirs.getByRole("button", { name: t("sentIt"), exact: true }).click();
+  await closed(pb);
+  await pb.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held.every((h) => !h.waiting.length)`);
+  const paid = (await there()).entries.filter((e) => e.kind === "transfer");
+  ok(paid.length === 1 && paid[0].amount === 10_000 && paid[0].late === 35, `paid: $100.00 squared, and 35 cents kept beside it (${JSON.stringify(paid.map(({ amount, late }) => ({ amount, late })))})`);
+  // the ten days are over on this phone too: its page finds out as it comes back to the front
+  await a.clock.setSystemTime(Date.now());
+  await pa.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await pa.locator(".split-late.is-late").waitFor();
+  const mine = await planOf(pa);
+  ok(mine.some((x) => x.includes("阿甲") && x.includes("已转") && x.includes("$100.35")) && mine.some((x) => x.includes("阿乙") && x.includes("$100.35") && !x.includes("已转")), `on this phone: one paid with its 35 cents, one still growing (${mine.join(" | ")})`);
+  // the picture that goes to the group says it
+  await button(pa, "sendPicture").click();
+  const poster = pa.getByRole("dialog");
+  await poster.locator(".split-picture img").waitFor({ timeout: 20_000 });
+  const read = flat((await poster.locator(".split-picture img").getAttribute("alt")) ?? "");
+  ok(read.includes(say("zh", "lateTermsNow", { days: say("zh", "lateMany", { n: 7 }), today: day(10), rate: "0.05%", year: "18.25%" })), `the picture for the group says how late, and how much a day and a year (${read.slice(0, 160)}…)`);
+  await nap(500);
+  await pa.screenshot({ path: join(out, "late-picture-zh-390x664.png") });
+  writeFileSync(join(out, "late-poster-zh.png"), Buffer.from(await poster.locator(".split-picture img").evaluate(async (img) => [...new Uint8Array(await (await fetch((img as HTMLImageElement).src)).arrayBuffer())])));
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  // through a 查看链接: it says how it stands, and there is nothing to press
+  await button(pa, "viewLink").click();
+  await pa.getByRole("dialog").getByRole("button", { name: t("copyLink"), exact: true }).click();
+  const link = String(await pa.evaluate("navigator.clipboard.readText()")).split("\n").pop() ?? "";
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  const c = await phone(390, 664, "zh");
+  const pc = await c.newPage();
+  watch(pc, true);
+  await pc.goto(link);
+  await pc.locator(".split-viewing").waitFor({ timeout: 15_000 });
+  await pc.getByRole("tab", { name: t("settle") }).click();
+  const read3 = await pc.locator(".split-late").evaluate((e) => ({ tag: e.tagName, text: (e as HTMLElement).innerText.replace(/\s+/g, " ").trim() }));
+  ok(read3.tag === "P" && read3.text.startsWith(say("zh", "lateNow", { days: say("zh", "lateMany", { n: 7 }) })), `through a 查看链接: said, and nothing to press (${read3.text})`);
+  await c.close();
+  // the other one: a reminder says it, and it can be let off
+  await pa.locator(".split-due", { hasText: "阿乙 给 你" }).locator("button.split-row").click();
+  await sheet.locator(".split-remind-text").waitFor();
+  const asked = flat(await sheet.locator(".split-remind-text").innerText());
+  ok(asked.includes("$100.35") && asked.includes(say("zh", "remindTextLate", { late: "$0.35", days: say("zh", "lateMany", { n: 7 }) })), `a reminder says how much of it is interest (${asked})`);
+  await nap(300);
+  await pa.screenshot({ path: join(out, "late-waive-zh-390x664.png") });
+  await axe("a late one, opened");
+  await sheet.getByRole("button", { name: say("zh", "lateWaive", { amount: "$100.00" }), exact: true }).click();
+  await closed(pa);
+  await synced();
+  await pa.locator(".split-square").waitFor();
+  const all = (await there()).entries.filter((e) => e.kind === "transfer" && e.gone === undefined);
+  ok(all.length === 2 && all.filter((e) => e.late).length === 1 && (await row.count()) === 0, `let off: just the $100.00, everyone is square, and nothing is left to say about interest (${JSON.stringify(all.map(({ amount, late }) => ({ amount, late })))})`);
+  // in 账目, and in the record
+  await pa.getByRole("tab", { name: t("expenses") }).click();
+  const list = (await pa.locator("#split-list .split-row").allInnerTexts()).map(flat);
+  ok(list.some((x) => x.includes("$100.35") && x.includes(say("zh", "lateIn", { amount: "$0.35" }))) && list.some((x) => x.includes("阿乙") && x.includes("$100.00") && !x.includes("利息")), `账目: what was paid, and how much of it was interest (${list.join(" | ")})`);
+  await button(pa, "more").click();
+  await pa.getByRole("button", { name: re(t("history")) }).click();
+  await pa.getByRole("dialog").locator(".split-history-line").first().waitFor({ timeout: 15_000 });
+  const record = (await pa.getByRole("dialog").locator(".split-history-line").allInnerTexts()).map(flat);
+  ok(record.some((x) => x.includes(say("zh", "historyLate", { days: "3 天", rate: "0.05%", year: "18.25%" }))) && record.some((x) => x.includes(say("zh", "planLate", { amount: "$0.35" }))), `改动记录 says both (${record.slice(0, 3).join(" | ")})`);
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  // in English on the narrowest phone, with the last one taken back; and off again
+  await pb.evaluate(() => {
+    const settings = JSON.parse(localStorage.getItem("lazysusan.settings.v1") ?? "{}");
+    localStorage.setItem("lazysusan.settings.v1", JSON.stringify({ ...settings, lang: "en" }));
+  });
+  await pa.getByRole("tab", { name: t("settle") }).click();
+  await pa.locator(".split-due", { hasText: "阿乙" }).locator("button.split-due-ring").click();
+  await pa.locator(".split-late.is-late").waitFor();
+  await synced();
+  await pb.setViewportSize({ width: 320, height: 568 });
+  await pb.reload();
+  await pb.locator("#split-tab-settle, [role=tab]").nth(1).click();
+  await rowB.scrollIntoViewIfNeeded();
+  ok(flat(await rowB.innerText()) === `${say("en", "lateNow", { days: say("en", "lateMany", { n: 7 }) })} ${say("en", "lateEach", { rate: "0.05%", year: "18.25%" })}`, `in English (${flat(await rowB.innerText())})`);
+  await nap(300);
+  await pb.screenshot({ path: join(out, "late-on-en-320x568.png") });
+  await rowB.click();
+  await pb.getByRole("dialog").getByRole("heading", { name: say("en", "lateRow") }).waitFor();
+  await nap(300);
+  await pb.screenshot({ path: join(out, "late-sheet-en-320x568.png") });
+  const wide = await pb.evaluate(() => [...document.querySelectorAll("dialog[open] *, .split-late, .split-late *")].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 1 && (r.right > innerWidth + 0.5 || r.left < -0.5); }).length);
+  ok(wide === 0, "at 320 nothing is wider than the phone");
+  await pb.getByRole("dialog").getByRole("button", { name: say("en", "lateTurnOff"), exact: true }).click();
+  await closed(pb);
+  await pa.waitForFunction(`!document.querySelector(".split-late.is-late")`);
+  const off = await planOf(pa);
+  ok((await there()).late === undefined && off.some((x) => x.includes("阿乙") && x.includes("$100.00")) && off.some((x) => x.includes("阿甲") && x.includes("$100.35")), `switched off on one phone, off on the other: what is unpaid is what it was, what was paid stays (${off.join(" | ")})`);
+  await b.close();
+  await a.close();
+}
+
 // ---------- worst: the worst a group can type ----------
 /**
  * The worst a group can type (2026-12-20): a ledger's name as long as it can be, twelve people with
@@ -9572,6 +9772,7 @@ if (what === "all" || what === "tick") await upToAFinger(ticking);
 if (what === "all" || what === "held") await upToAFinger(lingering);
 if (what === "all" || what === "undo") await upToAFinger(undoing);
 if (what === "all" || what === "hub") await upToAFinger(hubbing);
+if (what === "all" || what === "late") await upToAFinger(lateness);
 if (what === "all" || what === "carry") await upToAFinger(carrying);
 if (what === "all" || what === "worst") await upToAFinger(worsting);
 if (what === "all" || what === "faces") await upToAFinger(facing);

@@ -738,7 +738,6 @@ body.is-flat .star-of {
   height: calc(88 * var(--u));
   padding: 0 calc(24 * var(--u));
   background: rgba(255, 255, 255, 0.09);
-  transition: background-color 160ms;
   animation: next-in 300ms var(--ease-out) both;
 }
 @keyframes next-in {
@@ -994,7 +993,8 @@ html:not(.solo) body.has-tube .now.is-part {
   border-radius: calc(26 * var(--u));
   background: rgba(14, 12, 34, 0.78);
   box-shadow: inset 0 0 0 calc(2 * var(--u)) rgba(255, 255, 255, 0.12);
-  transition: transform 90ms var(--ease-out), background-color 90ms;
+  /* (its colors change at once, on the beat: fading, the word can't be read for a moment) */
+  transition: transform 90ms var(--ease-out);
 }
 .calls i {
   position: absolute;

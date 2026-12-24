@@ -31,7 +31,7 @@ It is one of changle.ca's games, so it wears two looks, one inside the other:
 | Phone, a round | Sideways, the only way it's played: the arena fills the screen. Along the top everyone's 团子 with their points (`ui/Heads.tsx`: you first, or in a knockout in their order with the cut as a line; the leader crowned; a face glad after a tag, dizzy after being spotted, asleep while its phone is away; a point flies up into the chip it goes to), the clock with what the round's played to under it, the menu and full screen. The stick under the left thumb, Punch (big, the gel, a ring round it when it would reach someone), Blend in and Distract under the right (`ui/Controls.tsx`). The foot of the screen, between the thumbs, is the one place the game talks to you: the crowd's order as a moment comes (停下，看海 · 渡轮鸣笛了, a line running out with it, `ui/Order.tsx`), how you did once it's over (跟上了, or 大家都停着，就你在动), a word about you (打到路人了，愣一下), the side quest's four spots while you're at one, a first round's tip; a second one stands on the first. Over the crowd, high up, only the calls: who got whom. Your own body has your 团子 over it (below). |
 | Phone, upright in a round | The same picture, lying on its side in the page (below, "Held upright"), and for three seconds a word over it: 手机横过来拿, with a phone turning. A phone that turns its page by itself is then as if it had been held sideways all along. |
 | Phone, the full-screen guide (an iPhone in Safari) | Safari on an iPhone can't make a page full screen (an iPad's can: there the full-screen button does it), so the game shows the two ways round it (`ui/HomeScreen.tsx`): quickest, Safari's page menu (the three lines at the left of the address bar, aA or ··· on older iOS) and Hide Toolbar, which leaves a sliver of address and gives the game the rest; all of the screen, changle.ca on the Home Screen. A little iPhone acts out the four taps to the Home Screen (Share, Add to Home Screen, Open as Web App and Add, the Home Screen with the new icon), two and a half seconds each, and the step it's on lights up beside it; with reduced motion it holds the first scene. It opens from the lobby's line, the menu and the full-screen button (until 2026-12-21 it opened by itself over an iPhone's first lobby, before its owner had seen what they'd come to). Inside WeChat or another app's browser, a first step says to open the page in Safari. Added from the game, the Home Screen gets changle.ca itself (the site's manifest, icon and name 开席), never the room. |
-| Phone, a round in Safari's bars (an iPhone) | When Safari's toolbar and tab bar take part of the screen (held sideways, the page is over 60 points shorter than the screen), a line under the top bar shows the page menu's icon and says to choose Hide Toolbar, with More ways (the guide) and a close button. It goes when the bars do, after 15 s, or for good when closed (Steve, 2026-11-12, from an iPhone in Safari). |
+| Phone, a round in Safari's bars (an iPhone) | When Safari's toolbar and tab bar take part of the screen (held sideways, the page is over 60 points shorter than the screen), a line under the top bar (in 木头人 at the foot, between the thumbs: the big dumpling's face is up there) shows the page menu's icon and says to choose Hide Toolbar, with More ways (the guide) and a close button. It comes once the round's count is over, and goes when the bars do, after 15 s, or for good when closed (Steve, 2026-11-12, from an iPhone in Safari). |
 | Phone, joined mid-round | The arena and the scores, and "you're watching this round, you're in the next one". |
 | Phone, end of a round | The last blow lands in slow motion; when someone won, the crowd makes a ring round them and dances while the camera comes round to their face (4.3 s in all; 1.4 s without a winner). Then the penalty stamp (when the host has penalties on: whoever takes it as their 团子, dizzy and swaying, the word, how much), then the result **over** the party, which goes on beside it: who won, big, over the picture, with whom you spotted and who spotted you as 团子; and one card, best first, a face, the round's title (火眼金睛 Eagle Eye, 隐身大师 Ghost, …) beside the name it belongs to, tags as pips, how often spotted (and the match's points). It plays in quickly; a tap shows it all at once. Under it the host's next round, the button saying where it goes (下一场 · 列治文夜市), 换个场地, and the poster; for the others "waiting for the host" and the poster. Sideways the card stands on the right and the winner dances on the left; upright the card is at the foot and the winner over it. |
 | Big screen, lobby | A 1920 x 1080 stage over a game being played: four computer players hide in the places behind it, round after round (Steve, 2026-12-02: bold; `openDemo` in `practice.ts`, 45-second rounds run in the page, silent; none with reduced motion). Since 2026-12-21 each place stands there as its own title picture (`titleShot` in `ui/cinema.ts`): the camera low by the crowd, drifting, what's behind the place in sight, from sunset into the night; the middle of the place shows between the title and the code to scan, the crowd between the title and the players. The title, how to play in three little films, one line on what the round's played to and what the last one takes; the QR code, big, with the table's code under it; along the bottom the eight places at the table, the four arenas with who picked each, "waiting for the host" and "click for sound" until someone has clicked (a browser plays nothing before). Once someone's in, the crowd behind it is theirs to warm up in (below): while anyone plays, the title steps back into its corner, the films and the goal wait, and the floor has the middle of the screen. |
@@ -107,6 +107,20 @@ It's the same picture to the pixel (`tests/e2e/turned.spec.ts` compares the boxe
   again for the turned picture, asking the other side (`scripts/turn-css.mjs`);
 * in code, where a finger is and an element's box come from `inPicture`, `boxOf` and `wide`, not from `clientX`,
   `getBoundingClientRect` and `innerWidth`.
+
+## Held sideways on an iPhone: the island and the bars
+
+What a phone's screen measures isn't what a page gets. Held sideways, an iPhone keeps 62 px at either side (its island,
+its round corners) and 20 at the foot, and Safari's address and tabs take 110 of the height: of 874 x 402 a page has
+750 x 272 to put things in. Apple's simulator showed it (2026-12-24, `scripts/ios-look.mjs`): the room's code and the
+first face lay under the island, the day's leaf over its name, the fourth player under the results' buttons.
+
+* `.page`, the dock, the results and the stamp keep to `--safe-left` and `--safe-right`, less what a wide screen's own
+  margins leave anyway (`--wide` is how wide a page gets).
+* Under 388 px of height the day's picture is a strip: its leaf stands beside its name, and the days running are said in
+  the line under it. Under 360 the title of 自由玩 goes, so that the places to tap show; under 340 the results' rows are
+  closer, so that four players show.
+* `tests/e2e/island.spec.ts` has Chromium keep the same sides free, and looks for anything to read or tap under them.
 
 ## The stick
 
@@ -908,6 +922,7 @@ chapter of eight at each place, from one beginner in a park to the whole gauntle
 * **While it's on** (`LevelGoals`): one line under the clock: lives and punches if there are only so many, the main goal
   and how far along it is, three stars as they stand (hollow: still to be had; lit; red: gone). The other two are
   spelled out for the first seconds and whenever one changes, then make room for the crowd.
+  In 木头人 the big dumpling's words come from its other side, so that neither covers the other.
 * **At the end** (`LevelResult`): the stars stamped on one by one, a note higher each, what each was for, the next level
   under the thumb. Lost: one line on what to try (`hintFor`).
 * **Nobody's stuck**: lost three times, the next one opens all the same (`LET_BY`).
@@ -1261,7 +1276,9 @@ trademark, and keep it within the budgets. Look at it in the real crowd on a pho
   rest of a thumb's wandering 20 times a second. Someone else's fist whose blow lands before its
   wind-up is through catches up in a picture or two (`people.ts`).
 * **A slow line says so** (over 180 ms for two seconds, or every tenth frame that late): 网络有点慢 under
-  the clock with its milliseconds, and in the menu, always, how the line is and what to try. A phone
+  the clock with its milliseconds, and in the menu, always, how the line is and what to try. One that's only slow now
+  and then is 网络不稳，时快时慢, without a number: most of it comes quickly, and the number said so (until 2026-12-24
+  an iPhone could read "slow, 10 ms"). A phone
   that draws fewer than 30 pictures a second isn't blamed on its line (its pongs wait their turn
   behind the pictures too); in a round the menu also says how it keeps up with them (画面: 每秒 58 张).
 * **A new room is the nearest of a dozen** (`src/server/nearest.ts`). A Durable Object stays for
@@ -1308,8 +1325,8 @@ trademark, and keep it within the budgets. Look at it in the real crowd on a pho
 1. **Nothing marks a player** on the big screen or in any phone's data (above).
 2. **A round is played sideways** (844 x 390, and 667 x 375 with eight players): nothing scrolls
    sideways, every button is at least 44 px, the penalty stamp fits; held upright, the picture lies on
-   its side in the page and is the same one; the lobby and the results read either way up
-   (`tests/e2e/phone.spec.ts`, `turned.spec.ts`).
+   its side in the page and is the same one; the lobby and the results read either way up; nothing lies under an
+   iPhone's island, with Safari's bars open too (`tests/e2e/phone.spec.ts`, `turned.spec.ts`, `island.spec.ts`).
 3. **Thumbs never zoom.** In a round the arena and the controls are `touch-action: none` and a touch
    on the controls is kept from the browser; a button waiting for its move stays a live target
    (`aria-disabled`, not `disabled`), so a quick second tap lands on it instead of falling through as a

@@ -5,7 +5,7 @@
  * when it isn't that thing at all. Nothing here throws. (Whether an entry's sums are sound is the
  * core's business: it skips the ones that aren't.)
  */
-import { parseSent, type Sent, type Took } from "./changes";
+import { asLate, parseSent, type Sent, type Took } from "./changes";
 import type { Entry, Ledger, Member, Split } from "./core";
 import { isCategory, type Category } from "./categories";
 import { DETAILS, isDay } from "./ops";
@@ -47,7 +47,8 @@ function isEntry(x: unknown): x is Entry {
   if (x.date !== undefined && !isDay(x.date)) return false;
   // (the business, the place, what paid: words, or none)
   if (DETAILS.some((k) => x[k] !== undefined && !isText(x[k]))) return false;
-  if (x.kind === "transfer") return isText(x.from) && isText(x.to);
+  // (interest paid with a payment: a number, or none)
+  if (x.kind === "transfer") return isText(x.from) && isText(x.to) && (x.late === undefined || isCount(x.late));
   return x.kind === "expense" && isText(x.payer) && isText(x.note) && isCount(x.rot) && isSplit(x.split);
 }
 
@@ -103,6 +104,9 @@ export function asLedger(x: unknown): Ledger | null {
   if (isText(x.hub) && members.some((m) => m.id === x.hub)) ledger.hub = x.hub;
   // (小世界: only one this side has a picture of)
   if (isWorld(x.world)) ledger.world = x.world;
+  // (过几天没转加利息: only days and a rate that can be chosen)
+  const late = asLate(x.late);
+  if (late) ledger.late = late;
   return ledger;
 }
 

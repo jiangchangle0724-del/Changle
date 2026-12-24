@@ -873,6 +873,38 @@ test("催一下 by mail: from the server's own words and numbers, to someone who
   assert.deepEqual(await mailsSent(), [], "(nothing went)");
 });
 
+test("过几天没转加利息: kept for everyone, and a reminder by mail says the same sum the phones do", async () => {
+  await doorIs("open");
+  await mailsSent();
+  const { id, key, steve } = await owing();
+  const push = (change: unknown) => call<Pushed>("POST", `/ledgers/${id}/changes`, key, { changes: [{ id: `c${++n}-${randomUUID()}`, at: Date.now(), change }] });
+  const ledger = async () => (await call<Snapshot>("GET", `/ledgers/${id}`, key)).data.ledger;
+  const since = Date.now();
+  assert.equal((await push({ do: "late", late: { days: 3, rate: 10, since } })).status, 400, "more than 0.09% a day: not even read as a change");
+  assert.deepEqual((await push({ do: "late", late: { days: 3, rate: 5, since } })).data.took, ["new"]);
+  assert.deepEqual((await ledger()).late, { days: 3, rate: 5, since });
+  assert.deepEqual((await push({ do: "late", late: { days: 3, rate: 5, since: since + 5 } })).data.took, ["nothing"], "the same from a second phone: once");
+  // today's dinner: nothing on it yet, and the mail says by when
+  assert.equal((await reminding(id, key, { member: "w", to: "wang@example.com", lang: "zh" }, steve.headers)).status, 200);
+  assert.match(String((await mailsSent())[0].text), /^Hi 小王，周末的账还有 \$10\.00 没转给我，方便的时候转一下就好，谢谢！\n最晚 (\d+年)?\d+月\d+日 转，不加利息。\n/);
+  // a payment keeps what was paid on top of it, never more than the sum itself
+  assert.equal((await push({ do: "transfer", transfer: { id: "p1", at: since, from: "w", to: "s", amount: 1000, late: 1001 } })).status, 400);
+  assert.deepEqual((await push({ do: "transfer", transfer: { id: "p1", at: since, from: "w", to: "s", amount: 1000, late: 3 } })).data.took, ["new"]);
+  assert.equal(((await ledger()).entries.find((e) => e.id === "p1") as { late?: number }).late, 3);
+  // and one from ten days ago: a week late
+  const old = await make();
+  const tenDaysAgo = Date.now() - 10 * 86_400_000;
+  await call("POST", `/ledgers/${old.id}/changes`, old.key, {
+    changes: [
+      { id: `d-${randomUUID()}`, at: tenDaysAgo, change: { do: "expense", expense: { kind: "expense", id: "e1", at: tenDaysAgo, payer: "s", amount: 30_000, note: "火锅", split: { how: "equal", among: ["s", "w", "m"] }, rot: 0 } } },
+      { id: `l-${randomUUID()}`, at: tenDaysAgo, change: { do: "late", late: { days: 3, rate: 5, since: tenDaysAgo } } },
+    ],
+  });
+  assert.equal((await call("PUT", `/me/ledgers/${old.id}`, old.key, { me: "s" }, steve.headers)).status, 200);
+  assert.equal((await reminding(old.id, old.key, { member: "m", to: "mei@example.com", lang: "zh" }, steve.headers)).status, 200);
+  assert.ok(String((await mailsSent())[0].text).startsWith("Hi 阿美，周末的账还有 $100.35 没转给我，方便的时候转一下就好，谢谢！\n里面有利息 $0.35（晚了 7 天），每过一天会再多一点。\n"), "$100.00 a week late: 35 cents on it");
+});
+
 test("催一下 by mail: who may, and about whom", async () => {
   const { id, key, steve } = await owing();
   const ask = { member: "w", to: "wang@example.com", lang: "zh" };
