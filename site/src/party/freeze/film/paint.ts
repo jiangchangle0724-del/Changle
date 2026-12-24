@@ -52,8 +52,8 @@ function fit(c: CanvasRenderingContext2D, text: string, width: number): string {
 export type Words = { zh: boolean; /** what the board says over the big name, the name itself (or more of them), and the line under it */ over: string; big: string[]; under: string };
 export type Look = { display: string; body: string; night: string; text: string; danger: string; onDanger: string };
 
-/** `real`: the camera's own film: there's no wall in it to say what to strike, so the caption does. */
-export async function makePainter(cv: HTMLCanvasElement, script: Script, cast: Cast[], words: Words, look: Look, real = false) {
+/** `real`: it's the camera's own film (there's no wall in it to say what to strike, so the caption does), and the rounds in which it saw somebody move. */
+export async function makePainter(cv: HTMLCanvasElement, script: Script, cast: Cast[], words: Words, look: Look, real: Set<number> | null = null) {
   const c = cv.getContext("2d", { alpha: false })!;
   const k = cv.width / W;
   const { zh } = words;
@@ -189,7 +189,8 @@ export async function makePainter(cv: HTMLCanvasElement, script: Script, cast: C
       const some = who.slice(0, who.length > 3 ? 2 : 3);
       c.font = `900 72px ${display}`;
       const bits = some.flatMap((x, i) => [...(i ? [{ text: zh ? "、" : ", " }] : []), { text: fit(c, x.name, some.length > 1 ? 330 : 600), color: x.color }]);
-      captions.set(p, caption(who.length ? [...bits, { text: who.length > some.length ? (zh ? ` 等 ${who.length} 人动了！` : ` +${who.length - some.length} moved!`) : zh ? " 动了！" : " moved!" }] : [{ text: zh ? "没人动，全是好木头" : "Nobody moved. Good wood" }]));
+      const seen = real?.has(p.take.round);
+      captions.set(p, caption(!who.length && seen ? [{ text: zh ? "有人动了！" : "Somebody moved!" }] : who.length ? [...bits, { text: who.length > some.length ? (zh ? ` 等 ${who.length} 人动了！` : ` +${who.length - some.length} moved!`) : zh ? " 动了！" : " moved!" }] : [{ text: zh ? "没人动，全是好木头" : "Nobody moved. Good wood" }]));
     }
   }
 
@@ -341,7 +342,7 @@ export async function makePainter(cv: HTMLCanvasElement, script: Script, cast: C
       const line = captions.get(p);
       if (line && p.k !== "end") {
         // (the first one is there from the first picture)
-        const from = p.k === "open" ? -1 : p.k === "dance" ? p.at + 0.12 : p.take.moved.length ? p.falls : p.at + 1;
+        const from = p.k === "open" ? -1 : p.k === "dance" ? p.at + 0.12 : p.take.moved.length || real?.has(p.take.round) ? p.falls : p.at + 1;
         const a = near(t, from, p.end + (p.k === "freeze" ? 0.1 : 0));
         if (a > 0) {
           c.globalAlpha = a;

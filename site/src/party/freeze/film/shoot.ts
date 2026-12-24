@@ -87,11 +87,13 @@ export function makeShoot() {
       const r = now;
       if (!r || !g || !r.ready || r.bad || (!must && (r.waiting >= QUEUE || at - r.last < GAP_MS))) return;
       if (!r.n++) r.began = at;
-      r.last = at;
+      // (Safari's clock goes by whole milliseconds: two pictures never have the same time)
+      const when = r.n > 1 ? Math.max(at, r.last + 1) : at;
+      r.last = when;
       g.setTransform(mirror ? -1 : 1, 0, 0, 1, mirror ? canvas.width : 0, 0);
       g.drawImage(src, 0, 0, canvas.width, canvas.height);
       r.waiting++;
-      r.pictures.add((at - r.began) / 1000, 1 / 30).then(
+      r.pictures.add((when - r.began) / 1000, 1 / 30).then(
         () => r.waiting--,
         () => (r.bad = true),
       );

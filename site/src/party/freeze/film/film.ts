@@ -69,7 +69,7 @@ export async function makeFreezeFilm(reel: Reel, on: HTMLCanvasElement, how: Sho
   const v = (name: string, or: string) => css.getPropertyValue(name).trim() || or;
   const gels = { own: reel.gel, list: [reel.gel, v("--gel-pink", "#ff5fa2"), v("--gel-amber", "#ffb82e"), v("--gel-violet", "#b072ff")] as [string, string, string, string], cold: [v("--gel-violet", "#b072ff"), v("--gel-blue", "#5b9bff")] as [string, string] };
   const said = [...reel.cast.map((p) => p.name), ...script.parts.flatMap((p) => ("take" in p ? [songName(p.take.song)?.[reel.lang] ?? "", p.take.pose >= 0 ? poseName(p.take.pose, zh) : ""] : [])), words.over, ...words.big, words.under].join("");
-  const type = await typefaces(`${said}木头人蹦迪！动了没人动，全是好木头第轮，摆「」、等人扫码，你也来当木头人♪Freeze Dance! Moved Nobody moved. Good wood Round Scan it. Your turn to be wood changle.ca`);
+  const type = await typefaces(`${said}木头人蹦迪！动了有人没人动，全是好木头第轮，摆「」、等人扫码，你也来当木头人♪Freeze Dance! Moved Nobody Somebody moved. Good wood Round Scan it. Your turn to be wood changle.ca`);
   // (they were played tonight: here at once, or on their way while the pictures are drawn)
   const songs = songsOf(script);
   const fps = dev()?.fps ?? FPS;
@@ -83,7 +83,7 @@ export async function makeFreezeFilm(reel: Reel, on: HTMLCanvasElement, how: Sho
       const look = { ...type, night: v("--color-bg", "#0e0c22"), text: v("--color-text", "#f5f4fd"), danger: v("--color-danger", "#ff5d73"), onDanger: v("--color-on-danger", "#0e0c22") };
       const stage = floor ? await makeStage(reel.cast, script, reel.winner, { zh, gels, font: type.display, wide: way.wide, plain: !!way.plain, ending: real, heard: (h) => heard.push(h), lost: () => (lost = true) }) : null;
       const footage = real ? await (await import("./footage")).openFootage(script, clips, on, fps, { ...type, red: look.danger, ink: look.onDanger, night: look.night, word: zh ? "动了" : "Moved" }) : null;
-      const painter = await makePainter(on, script, reel.cast, words, look, real);
+      const painter = await makePainter(on, script, reel.cast, words, look, real ? new Set([...clips].filter(([, c]) => c.movers.length).map(([round]) => round)) : null);
       const dance = (t: number) => {
         const tags = stage!.show(t);
         if (lost) throw new Interrupted();
