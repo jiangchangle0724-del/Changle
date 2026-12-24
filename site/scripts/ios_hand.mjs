@@ -33,6 +33,16 @@ const page = () => {
     );
   const told = (p) => p.map(([what, t, on]) => `${what} +${t - p[0][1]}${on}`);
   window.touchLast = () => told(presses.at(-1) ?? []);
+  // (what a press came down on, when that is not what was wanted, window.touchWant: something slid in between. Looked at
+  // there and then: what it does may well be to take both of them away)
+  addEventListener(
+    "pointerdown",
+    (e) => {
+      const el = window.touchWant;
+      window.touchMissed = !el?.isConnected || el.contains(e.target) || e.target.contains?.(el) ? "" : named(e.target);
+    },
+    { capture: true, passive: true },
+  );
   window.touchStory = () => presses.map((p) => told(p).join(", "));
   const work = async () => {
     let back = {};
@@ -225,6 +235,8 @@ export async function handOn({ dist, port, say, openUrl, blank = "/touch-setup.h
       last = await js(`(() => {
         const all = [...document.querySelectorAll(${JSON.stringify(css)})], el = all.at(${i}), v = window.visualViewport;
         if (!el) return { none: all.length };
+        window.touchWant = el;
+        window.touchMissed = "";
         let r = el.getBoundingClientRect();
         if (r.top < v.offsetTop + 4 || r.bottom > v.offsetTop + v.height - 4) { el.scrollIntoView({ block: "center", behavior: "instant" }); r = el.getBoundingClientRect(); }
         const x = r.left + r.width * ${0.5 + ox}, y = r.top + r.height * ${0.5 + oy}, top = document.elementFromPoint(x, y);
@@ -268,7 +280,7 @@ export async function handOn({ dist, port, say, openUrl, blank = "/touch-setup.h
       return false;
     },
     tap: async (css, i, offset) => {
-      for (let k = 0; k < 2; k++) {
+      for (let k = 0; k < 3; k++) {
         const p = await spot(css, i, offset);
         await finger({ do: "tap", x: p.x, y: p.y });
         if (!(await felt(p.downs, css))) continue;
@@ -278,6 +290,11 @@ export async function handOn({ dist, port, say, openUrl, blank = "/touch-setup.h
           say(`${css} [${i ?? 0}]: pressed ${Math.round(hx - p.cx)}, ${Math.round(hy - p.cy)} beside it; the page is at`, p.at.join(" "));
           pushed = { at: p.at.join(), x: p.x - hx, y: p.y - hy };
           if (Math.abs(p.at[0]) < 2 && Math.abs(p.at[1]) < 2) off = { x: p.x - hx, y: p.y - hy };
+          continue;
+        }
+        const instead = await js("window.touchMissed ?? ''", 8000).catch(() => "");
+        if (instead) {
+          say(`${css} [${i ?? 0}]: the press came down on ${instead}, which slid in between`);
           continue;
         }
         // a tap is a finger that lifts at once (some buttons act as it comes down, and never want a click); a long press,
@@ -290,7 +307,7 @@ export async function handOn({ dist, port, say, openUrl, blank = "/touch-setup.h
         }
         say(`no tap on ${css} [${i ?? 0}]:`, (await js("window.touchLast()").catch(() => [])).join(", "));
       }
-      throw new Error(`${css} [${i}]: pressed twice, and it was no tap`);
+      throw new Error(`${css} [${i}]: pressed three times, and it was no tap`);
     },
     hold: async (css, ms) => {
       const p = await spot(css);
