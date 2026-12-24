@@ -5,7 +5,7 @@ import sys; from pathlib import Path as _P; sys.path.insert(0,str(_P(__file__).r
 from kit import *; import beauty, cv2
 from scipy.spatial import cKDTree
 from scipy.ndimage import gaussian_filter1d
-d=ict(); t,ft,src=tris(d['f'],d['ft']); mat=d['mat'][src]; v0=np.load(R/'v5.npy'); v=beauty.shape(v0); b=d['v'].astype(float)
+d=ict(); t,ft,src=tris(d['f'],d['ft']); mat=d['mat'][src]; v0=np.load(R/'v6.npy'); v=beauty.shape(v0); b=d['v'].astype(float)
 rg=np.random.default_rng(12)
 def ss(a,lo,hi): x=np.clip((a-lo)/(hi-lo),0,1); return x*x*(3-2*x)
 # ---- what hair lies on: skull, neck, shoulders (no ears), and a chest and back below them
@@ -30,7 +30,7 @@ def lie(x,y,front):
 def sdf(p):
     dd,i=tree.query(p,k=6); w=1/(dd+.05)**2; w/=w.sum(1,keepdims=True); n=(Sn[i]*w[...,None]).sum(1); n/=np.linalg.norm(n,axis=1,keepdims=True)+1e-9; return ((p[:,None]-S[i])*Sn[i]).sum(2).__mul__(w).sum(1),n
 # (Steve on Dec 22: "中国网红长相": long, big soft waves from her cheekbones down, a quarter of it forward over each shoulder)
-WAVE=2.0; LONG=18.; PART=1.3; CROWN=np.array([PART,13.4,-3.2]); CZ=-.6; A0,ASPLIT=np.radians(50),np.radians(90)
+WAVE=2.0; LONG=18.; PART=1.3; CROWN=beauty.seat(np.array([[PART,13.4+beauty.TOP,-3.2]]))[0]; CZ=-.6; A0,ASPLIT=np.radians(50),np.radians(90)
 RAZ=np.radians([0,49,60,75,90,110,130,155,180]); RR=np.array([8.45,8.45,8.62,9.05,9.35,9.15,8.70,8.35,8.20])
 def scalp_mask():
     """per triangle: how much it's scalp (from the photo's own hairline, and the nape)"""

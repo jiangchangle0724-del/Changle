@@ -7,7 +7,7 @@ def build(hair=str(W/'web/hair')):
     h=Her(); w=Wear(h,'person'); H=head(h); m,A=read(HW/'head.json',HW/'head.bin'); R=lambda q,k: A(q).reshape(-1,k).astype(float); nb=len(BASE)
     def neckw(p):
         """her head moves her down to her jaw; her neck between; the seam goes as her body goes"""
-        y=(p[:,1]-HO[1])/HS; b=w.skinw(p); hd=np.zeros((len(p),nb)); hd[:,BONES.index('Head')]=1; nk=np.zeros((len(p),nb)); nk[:,BONES.index('Neck')]=1; jaw=ss(p[:,2],-.02,.055); k=ss(y,-8.2-1.2*jaw,-3.6-3.2*jaw)[:,None]; low=ss(-y,8.6,11.4)[:,None]; q=hd*k+nk*(1-k); return q*(1-low)+b*low
+        y=(p[:,1]-HO[1])/HS; b=w.skinw(p); hd=np.zeros((len(p),nb)); hd[:,BONES.index('Head')]=1; nk=np.zeros((len(p),nb)); nk[:,BONES.index('Neck')]=1; jaw=ss(p[:,2],-.02,.055); k=ss(y,-8.2-3.7*jaw,-3.6-5.7*jaw)[:,None]; low=ss(-y,8.6,11.4)[:,None]; q=hd*k+nk*(1-k); return q*(1-low)+b*low
     for k in ('face','back'):
         x=H[k]; u,i=np.unique(x['t'],return_inverse=True); p=x['p'][u]; mo={}
         for mn in KEEP:

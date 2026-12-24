@@ -1,8 +1,9 @@
 """Everything the page needs, as one binary and a list of what's where."""
 import sys; sys.path.insert(0,__file__.rsplit('/',1)[0])
 from kit import *; import json, pickle
-d=ict(); v=np.load(R/'v5.npy').astype(np.float64); ex=list(d['ex']); E=pickle.load(open(R/'eyes.pkl','rb')); bk=np.load(R/'blink.npz')
+d=ict(); v=np.load(R/'v6.npy').astype(np.float64); ex=list(d['ex']); E=pickle.load(open(R/'eyes.pkl','rb')); bk=np.load(R/'blink.npz')
 import beauty, loops
+WIDE=.045   # how much wider than the photo's her eyes stand open (Dec 24: hardly; at .12 she stared)
 # lipseal: the model's lips stand 0.4 mm apart at rest; hers touch
 b0=d['v']; lev={i:0 for i in loops.HOLES[2]}; fr=list(loops.HOLES[2])
 for k_ in range(1,14):
@@ -11,15 +12,21 @@ for k_ in range(1,14):
         for j_ in loops.adj[i_]:
             if j_ not in lev: lev[j_]=k_; nx.append(j_)
     fr=nx
-for i_,k_ in lev.items(): v[i_,1]+=(-1 if b0[i_,1]>-3.36-.0*abs(b0[i_,0]) else 1)*.034*np.exp(-((k_-6.7)/2.6)**2)
-seal=v-np.load(R/'v5.npy'); wide=(d['exs'][ex.index('eyeWide_L')]+d['exs'][ex.index('eyeWide_R')]).astype(np.float64)*.12; v=v+wide; v0=v; v=beauty.shape(v0); E=beauty.eyes()
-t,ft,src=tris(d['f'],d['ft']); mat=d['mat'][src]; nv=normals(v,t[:])
+for i_,k_ in lev.items(): v[i_,1]+=(-1 if b0[i_,1]>-3.36-.0*abs(b0[i_,0]) else 1)*.050*np.exp(-((k_-6.7)/2.6)**2)
+seal=v-np.load(R/'v6.npy'); wide=(d['exs'][ex.index('eyeWide_L')]+d['exs'][ex.index('eyeWide_R')]).astype(np.float64)*WIDE; v=v+wide; v0=v; v=beauty.shape(v0); E=beauty.eyes()
+CURL=.62      # how far up her lashes curl (the model's stand straight out: from in front there were none to see)
+t,ft,src=tris(d['f'],d['ft']); mat=d['mat'][src]
+k_=mat=='usemtl:M_EyeLashes'; la,lf=t[k_].ravel(),ft[k_].ravel(); lu=d['vt'][lf]; up_=lu[:,1]>.5; r_=np.where(up_,(np.ceil((lu[:,1]-.516)/.166+1e-3)*.166+.516-.026-lu[:,1])/.14,0); r_=np.clip(np.where(up_,(np.array([.988,.822,.656])[np.clip(((.99-lu[:,1])/.166).astype(int),0,2)]-lu[:,1])/.14,0),0,1)
+cu={}
+for i_,s_,u_ in zip(la,r_,up_): cu[i_]=(s_,u_)
+li=np.array(list(cu)); ls=np.array([cu[i][0] for i in li]); q=v[li]; sd=np.sign(q[:,0]); o_=np.clip((np.abs(q[:,0])-1.6)/3.4,0,1); v[li]=q+np.column_stack([sd*ls**1.4*(.02+.20*o_),CURL*ls**1.7*(.72+.28*np.sin(np.pi*np.clip(o_,0,1)*.8+.3)),-.16*ls**2])
+nv=normals(v,t[:])
 buf=bytearray(); meta={}
 def put(name,a):
     a=np.ascontiguousarray(a); off=len(buf); buf.extend(a.tobytes()); buf.extend(b'\0'*((4-len(buf)%4)%4)); return dict(off=off,n=int(a.size),type={'float32':'f','uint32':'u','uint16':'h'}[a.dtype.name])
 EX={}
 def E_(n): return d['exs'][ex.index(n)].astype(np.float64)
-# (her eyes stand a little wider than the photo's: a blink closes that too)
+# (if her eyes stand wider than the photo's, a blink closes that too)
 wl=wide*(d['v'][:,:1]>0); wr=wide*(d['v'][:,:1]<=0)
 morphs={'blinkL':bk['blink_L']-wl,'blinkR':bk['blink_R']-wr,
  'soft':(E_('mouthSmile_L')+E_('mouthSmile_R'))*.62+(E_('mouthDimple_L')+E_('mouthDimple_R'))*.22+(E_('cheekSquint_L')+E_('cheekSquint_R'))*.25+(E_('mouthPress_L')+E_('mouthPress_R'))*.12,'smile':np.load(R/'smile.npy').astype(np.float64)-seal,'cheek':E_('cheekSquint_L')+E_('cheekSquint_R'),'squint':E_('eyeSquint_L')+E_('eyeSquint_R'),'browUp':E_('browInnerUp_L')+E_('browInnerUp_R'),'browOut':E_('browOuterUp_L')+E_('browOuterUp_R'),

@@ -8,7 +8,7 @@ def head(h):
     """h: her body (tube.py). What comes back: each part of the head (places, normals, map places, triangles, how much of it is the seam)"""
     m,A=read(HW/'head.json',HW/'head.bin'); v,t=h.v0,h.t; n=normals(v,t); R=lambda q,k: A(q).reshape(-1,k).astype(float); X={}
     for k in ('face','back'):
-        x=m[k]; p=R(x['pos'],3); nr=R(x['nor'],3); I=A(x['idx']).reshape(-1,3); y=-p[:,1]; w=ss(y,8.2,11.6)[:,None]; low=w[:,0]>0; q=p*HS+HO; P,N,_,_=closest(q[low],v,t,n); q[low]=q[low]*(1-w[low])+(P+N*.0004)*w[low]; nr[low]=nr[low]*(1-w[low])+N*w[low]; X[k]=[p,q,nr,I,y]
+        x=m[k]; p=R(x['pos'],3); nr=R(x['nor'],3); I=A(x['idx']).reshape(-1,3); y=-p[:,1]; jaw=ss(p[:,2],-1.6,6.6); w=ss(y,8.2+1.9*jaw,11.6+.6*jaw)[:,None]; low=w[:,0]>0; q=p*HS+HO; P,N,_,_=closest(q[low],v,t,n); q[low]=q[low]*(1-w[low])+(P+N*.0004)*w[low]; nr[low]=nr[low]*(1-w[low])+N*w[low]; X[k]=[p,q,nr,I,y]
     # (its two pieces face the same way where they meet, or carving would part them)
     f,b=X['face'],X['back']; d,j=cKDTree(f[0]).query(b[0]); at=np.where(d<.02)[0]; s=f[2][j[at]]+b[2][at]; f[2][j[at]]=s; b[2][at]=s
     for a in (f,b): a[2]/=np.linalg.norm(a[2],axis=1,keepdims=True)
@@ -17,6 +17,7 @@ def head(h):
     for k in ('face','back'):
         x=m[k]; p,q,nr,I,y=X[k]; z=y>2.; dp=np.zeros(len(q)); q[z],nr[z],dp[z]=carve(q[z],nr[z],on); keep=(y[I]<13.4).all(1)
         # (the two pictures run into her body's one colour below the ear, or their edge shows down the side of her neck)
-        side=ss(y,3.2,5.4)*(1 if k=='back' else 1-ss(cKDTree(f[0][j[at]]).query(p)[0],.2,3.4))
-        out[k]=dict(p=q,n=nr,uv=A(x['uv']).reshape(-1,2),y=y,t=I[keep],seam=np.maximum(ss(y,8.8,11.8),side),ho=A(x['ho'])*shade(dp),morph={mn:R(d['p'],3)*HS for mn,d in x['morph'].items()},mn={mn:R(d['n'],3) for mn,d in x['morph'].items()})
+        edge=f[0][j[at]]; edge=edge[edge[:,2]<5.]      # (the head's back holds her mouth's lining too: that edge isn't this one)
+        side=ss(y,3.2,5.4)*(1 if k=='back' else 1-ss(cKDTree(edge).query(p)[0],.2,3.4)); jaw=ss(p[:,2],-1.6,6.6)
+        out[k]=dict(p=q,n=nr,uv=A(x['uv']).reshape(-1,2),y=y,t=I[keep],seam=np.maximum(ss(y,8.8+1.3*jaw,11.8+.5*jaw),side),ho=A(x['ho'])*shade(dp),morph={mn:R(d['p'],3)*HS for mn,d in x['morph'].items()},mn={mn:R(d['n'],3) for mn,d in x['morph'].items()})
     return out

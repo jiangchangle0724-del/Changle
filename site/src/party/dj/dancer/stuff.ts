@@ -20,7 +20,7 @@ export type SkinDials = { smile: { value: number } };
  */
 function skin(map: THREE.Texture | null, maps: Maps, tone: THREE.Color, dials: SkinDials): THREE.Material {
   const isFace = map !== null && map === maps.face;
-  const m = new THREE.MeshPhysicalMaterial({ map, roughness: 0.5, metalness: 0, specularIntensity: 0.62, ior: 1.4, vertexColors: !map });
+  const m = new THREE.MeshPhysicalMaterial({ map, roughness: 0.5, metalness: 0, specularIntensity: 1, ior: 1.42, vertexColors: !map });
   if (isFace) {
     m.normalMap = maps.bump;
     m.normalScale.set(0.8, 0.8);
@@ -52,7 +52,8 @@ void RE_Direct_Skin( const in IncidentLight L, const in vec3 P, const in vec3 N,
   o.directDiffuse += L.color * blk * ( d * BRDF_Lambert( m.diffuseContribution ) + th * vec3( .62, .13, .07 ) );
   vec3 irr = saturate( nl ) * L.color * blk;
   PhysicalMaterial q = m; q.roughness = clamp( m.roughness * .62, .12, 1. );
-  o.directSpecular += irr * ( BRDF_GGX( L.direction, V, N, m ) * .72 + BRDF_GGX( L.direction, V, N, q ) * .28 );
+  // (a broad soft sheen, and the dew on it)
+  o.directSpecular += irr * ( BRDF_GGX( L.direction, V, N, m ) * .62 + BRDF_GGX( L.direction, V, N, q ) * .38 );
 }
 #define RE_Direct RE_Direct_Skin
 void main() {`,
@@ -63,14 +64,14 @@ void main() {`,
   ${isFace ? "diffuseColor.rgb *= exp( ( texture2D( uSmileMap, vMapUv ).rgb - .502 ) * 1.4 * uSmile );\n  skM = texture2D( uMask, vMapUv );" : "skM = vec4( .22, 0., 1., 1. );"}`,
       )
       .replace("#include <color_fragment>", `#include <color_fragment>\n  ${map ? "diffuseColor.rgb = mix( diffuseColor.rgb, uTone, vSeam ); skM = mix( skM, vec4( .22, 0., 1., 1. ), vSeam );" : "diffuseColor.rgb *= uTone;"}`)
-      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = roughness * mix( 1.18, .62, skM.r ); float matte_ = smoothstep( .0, .15, skM.r );")
+      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = roughness * mix( 1.10, .56, skM.r ); float matte_ = smoothstep( .0, .15, skM.r );")
       .replace(
         "#include <aomap_fragment>",
         `
   float ao_ = skM.b * pow( clamp( vHo * 1.08, 0., 1. ), .85 );
   reflectedLight.indirectDiffuse *= pow( vec3( ao_ ), vec3( .75, 1.05, 1.15 ) );
   reflectedLight.directDiffuse *= mix( vec3( 1. ), pow( vec3( ao_ ), vec3( .6, .9, 1. ) ), .45 );
-  reflectedLight.indirectSpecular *= ao_ * ao_ * mix( .08, 1., matte_ );
+  reflectedLight.indirectSpecular *= ao_ * ao_ * mix( .08, 1.55, matte_ );
   reflectedLight.directSpecular *= ao_ * mix( .08, 1., matte_ );`,
       );
   };
@@ -92,7 +93,15 @@ function eye(maps: Maps): THREE.Material {
   vec3 rd = refract( -eV, eN, 1. / 1.336 ); float zI = 1.361 * .915; float tt = ( vE.z - zI ) / max( -rd.z, .25 ); vec3 hit = vE + rd * max( tt, 0. ); vec2 iu = .5 + hit.xy / 1.361 * ( 57.2958 / 160. ) * 1.03;
   euv = mix( euv, iu, inI ); vec4 sampledDiffuseColor = texture2D( map, euv ); diffuseColor *= sampledDiffuseColor;
   diffuseColor.rgb *= 1. + inI * .35 * smoothstep( .15, -.5, hit.y / .62 );`,
-    );
+    )
+      // the light in her eyes: a window up on one side, mirrored in the wet of each (the room's own lamps are too small to show)
+      .replace(
+        "#include <emissivemap_fragment>",
+        `#include <emissivemap_fragment>
+  { vec3 gv = normalize( vViewPosition ), gr = reflect( - gv, normalize( normal ) ); vec3 gl = normalize( vec3( -.46, .60, .72 ) ), gx = normalize( cross( vec3( 0., 1., 0. ), gl ) ), gy = cross( gl, gx );
+  float ga = dot( gr, gx ), gb = dot( gr, gy ), on = step( 0., dot( gr, gl ) ); totalEmissiveRadiance += vec3( 1., .97, .93 ) * 2.6 * on * smoothstep( .27, .17, abs( ga ) ) * smoothstep( .33, .22, abs( gb ) );
+  vec3 g2 = normalize( vec3( .50, -.42, .75 ) ); totalEmissiveRadiance += vec3( 1., .92, .88 ) * .07 * smoothstep( .80, .99, dot( gr, g2 ) ); }`,
+      );
   };
   m.customProgramCacheKey = () => "her-eye";
   return m;
