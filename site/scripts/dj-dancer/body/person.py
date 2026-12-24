@@ -12,7 +12,7 @@ def build(hair=str(W/'web/hair')):
         x=H[k]; u,i=np.unique(x['t'],return_inverse=True); p=x['p'][u]; mo={}
         for mn in KEEP:
             if mn in x['morph']: mo['m_'+mn]=x['morph'][mn][u]; mo['n_'+mn]=x['mn'][mn][u]
-        _,_,ci,cb=closest(p,h.v,h.t,k=12); bo=((np.load(W/'web/body_ao.npy')*shade(h.sunk))[h.t[ci]]*cb).sum(1); low=ss(x['y'][u],8.8,11.8); hb=x['ho'][u]*(1-low)+low*bo; w.add(k,p,i.reshape(-1,3),k,x['uv'][u],w=neckw(p),n=x['n'][u],seam=x['seam'][u],ho=hb,**mo)
+        _,_,ci,cb=closest(p,h.v,h.t,k=12); bo=((np.load(W/'web/body_ao.npy')*shade(h.sunk))[h.t[ci]]*cb).sum(1); low=ss(x['low'][u],.15,.85); hb=x['ho'][u]*(1-low)+low*bo; w.add(k,p,i.reshape(-1,3),k,x['uv'][u],w=neckw(p),n=x['n'][u],seam=x['seam'][u],ho=hb,**mo)
     hw=lambda n: np.tile(np.eye(nb)[BONES.index('Head')],(n,1))
     for k in ('lash','occ','tear','teeth'):
         x=m[k]; p=R(x['pos'],3)*HS+HO; I=A(x['idx']).reshape(-1,3); mo={}

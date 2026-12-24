@@ -59,10 +59,14 @@ class Wear:
         P2=np.concatenate(rows); N2=np.concatenate(nr); U2=np.concatenate(uu); w=s.skinw(P2,faces,blur,only)
         if wrap: w=w.reshape(*P2.shape[:2],-1); w[:,0]=w[:,-1]=(w[:,0]+w[:,-1])/2; w=w.reshape(-1,w.shape[-1])
         s.add(name,P2,grid(P2,False),mat,U2,w=w,n=N2,**a); return P2
-    def ribbon(s,name,line,face,width,mat,thick=.0016,w=None,only=None,uvk=1.,soft_w=0):
+    def ribbon(s,name,line,face,width,mat,thick=.0016,w=None,only=None,uvk=1.,soft_w=0,on=None):
         """a flat band along a line, `face` which way its front looks"""
         L=np.asarray(line); tg=np.gradient(L,axis=0); tg/=np.linalg.norm(tg,axis=1,keepdims=True); f=face-tg*(face*tg).sum(1,keepdims=True); f/=np.linalg.norm(f,axis=1,keepdims=True); sd=np.cross(tg,f); W_=np.broadcast_to(np.asarray(width,float),len(L))[:,None]/2; q=np.radians([90,60,25,-25,-60,-90,-120,-180,120,90]); P=np.stack([L+sd*W_*np.sign(np.sin(x))*min(1,abs(np.sin(x))**.6)*1.+f*thick*np.sign(np.cos(x))*abs(np.cos(x))**.6 for x in q],1); N=np.stack([sd*np.sin(x)*.6+f*np.cos(x) for x in q],1); N/=np.linalg.norm(N,axis=2,keepdims=True)
-        l=np.r_[0,np.cumsum(np.linalg.norm(np.diff(L,axis=0),axis=1))]; U=np.stack([np.stack([np.full(len(L),x),l*uvk],-1) for x in np.sin(q)*np.mean(width)/2],1); w=s.skinw(P,None,None,only) if w is None else w; w=gaussian_filter1d(w.reshape(len(L),-1,w.shape[-1]),soft_w,axis=0,mode='nearest').mean(1,keepdims=True).repeat(P.shape[1],1).reshape(-1,w.shape[-1]) if soft_w else w; s.add(name,P,grid(P,False),mat,U,w=w,n=N); return P
+        l=np.r_[0,np.cumsum(np.linalg.norm(np.diff(L,axis=0),axis=1))]; U=np.stack([np.stack([np.full(len(L),x),l*uvk],-1) for x in np.sin(q)*np.mean(width)/2],1); w=s.skinw(P,None,None,only) if w is None else w; w=gaussian_filter1d(w.reshape(len(L),-1,w.shape[-1]),soft_w,axis=0,mode='nearest').mean(1,keepdims=True).repeat(P.shape[1],1).reshape(-1,w.shape[-1]) if soft_w else w; 
+        if on is not None:
+            # (sewn to `on` at both ends: there it goes as that does, or an arm's move pulls it off)
+            q,t_,cw=s.solid[on]; _,_,ti,bb=closest(L[[0,-1]],q,t_,k=16); e=(cw[t_[ti]]*bb[...,None]).sum(1); w=s.split(P.reshape(-1,3),w).reshape(len(L),-1,len(BONES)); d0=1-ss(l,.012,.075); d1=1-ss(l[-1]-l,.012,.075); w=(w*(1-d0-d1)[:,None,None]+e[0]*d0[:,None,None]+e[1]*d1[:,None,None]).reshape(-1,len(BONES))
+        s.add(name,P,grid(P,False),mat,U,w=w,n=N); return P
     def over_shoulder(s,x0,x1,y0,y1,off=.002,n=44,side=1):
         """a strap's line: up her front from (x0,y0), over her shoulder, down her back to (x1,y1)"""
         h=s.h; f=h.t[((h.fam('LeftForeArm')+h.fam('RightForeArm')+h.w('Head'))[h.t]<.3).all(1)&(np.abs(h.v[h.t][:,:,0])<.2).all(1)]; P,_,_=sample(h.v,f,400000,5); P[:,0]*=side; c=np.array([1.30,.03]); a0=np.arctan2(y0-c[0],.10); ph=np.linspace(0,1,n); out=[]
@@ -82,7 +86,7 @@ class Wear:
         low=np.zeros(len(u))
         for name,(p,t,cw) in s.solid.items():
             if name in ('dress','top','jacket','collar','shorts','bootL','bootR'): c,_,ti,b=closest(h.v[u],p,t,k=10); d=np.linalg.norm(h.v[u]-c,axis=1); k=(1-ss(d,.006,.040))[:,None]; w=w*(1-k)+(cw[t[ti]]*b[...,None]).sum(1)*k; low=np.maximum(low,1-ss(d,.010,.030))
-        ao=(np.load(W/'web/body_ao.npy') if (W/'web/body_ao.npy').exists() else np.ones(len(h.v)))*shade(h.sunk); si,sw=s.top4(w); s.P.part('body',h.v[u],h.n[u],i.reshape(-1,3),'skin',col=s.tint(u),si=si,sw=sw,ho=ao[u],low=low); s.body=(u,i.reshape(-1,3)); return u
+        ao=(np.load(W/'web/body_ao.npy') if (W/'web/body_ao.npy').exists() else np.ones(len(h.v)))*shade(h.sunk); si,sw=s.top4(w); import flesh; flesh.nails(s); op=flesh.light(s,u,i.reshape(-1,3)); s.P.part('body',h.v[u],h.n[u],i.reshape(-1,3),'skin',col=s.tint(u),si=si,sw=sw,ho=ao[u]*(.22+.78*op),low=low); s.body=(u,i.reshape(-1,3)); return u
     def necked(s,lv):
         """the part of her own neck that her head's neck stands in for: whatever is nearest to a place on that not yet lying on her"""
         from head import head
@@ -105,7 +109,7 @@ class Wear:
             for f in ('Index','Middle','Ring','Pinky','Thumb'):
                 for i in (1,2,3): red+=spot(h.JH[f'{sd}Hand{f}{i}'],.006,.45)
                 red+=spot(h.JT[f'{sd}Hand{f}3'],.008,.7)
-        red=np.clip(red,0,1); return (c*(1-red)+red*np.array([.99,.84,.80]))[u]
+        red=np.clip(red,0,1); return (c*(1-red)+red*np.array([.985,.80,.75]))[u]
     # ---- a skirt for the page's cloth
     def skirt(s,T,y0,ysew,length,flare,nu=72,nv=14,weight=.25,bend=.2,air=1.1,keep=22,slits=(),ease=.004,hang=None,out=.55):
         """`flare`: how much cloth round it, times her hips, from the last sewn row to the hem; `slits`: [(degrees round, height it opens at)]"""

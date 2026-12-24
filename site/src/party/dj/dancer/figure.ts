@@ -212,11 +212,14 @@ export function dressed(me: Self, wear: Fig, outfit: string): Her {
   const faces: { mesh: THREE.SkinnedMesh; morphs: string[] }[] = [];
   const mats = new Map<string, THREE.Material>();
   const colours = COLOURS[outfit];
-  const matOf = (name: string) => {
-    let m = mats.get(name);
+  // (`shaded`: a piece of cloth that says how open to the light each place of it is, in its corners' colours)
+  const matOf = (name: string, shaded = false) => {
+    const key = shaded ? `${name} shaded` : name;
+    let m = mats.get(key);
     if (!m) {
       m = stuff(colours?.[name] ?? name, me.maps, me.tone, dials);
-      mats.set(name, m);
+      if (shaded) m.vertexColors = true;
+      mats.set(key, m);
       own.push(m);
     }
     return m;
@@ -250,7 +253,7 @@ export function dressed(me: Self, wear: Fig, outfit: string): Her {
       }
     } else wearMesh(name, p, matOf(p.file.mat), name === "occ" ? 2 : name === "tear" ? 3 : name === "lash" ? 5 : 0, name === "face" || name === "back");
   }
-  for (const [name, p] of Object.entries(wear.parts)) wearMesh(name, p, matOf(p.file.mat));
+  for (const [name, p] of Object.entries(wear.parts)) wearMesh(name, p, matOf(p.file.mat, name !== "body" && !!p.file.col));
 
   // her eyes, in her head
   const eyes: THREE.Mesh[] = [];

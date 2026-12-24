@@ -19,5 +19,6 @@ def head(h):
         # (the two pictures run into her body's one colour below the ear, or their edge shows down the side of her neck)
         edge=f[0][j[at]]; edge=edge[edge[:,2]<5.]      # (the head's back holds her mouth's lining too: that edge isn't this one)
         side=ss(y,3.2,5.4)*(1 if k=='back' else 1-ss(cKDTree(edge).query(p)[0],.2,3.4)); jaw=ss(p[:,2],-1.6,6.6)
-        out[k]=dict(p=q,n=nr,uv=A(x['uv']).reshape(-1,2),y=y,t=I[keep],seam=np.maximum(ss(y,8.8+1.3*jaw,11.8+.5*jaw),side),ho=A(x['ho'])*shade(dp),morph={mn:R(d['p'],3)*HS for mn,d in x['morph'].items()},mn={mn:R(d['n'],3) for mn,d in x['morph'].items()})
+        on_=ss(y,8.2+1.9*jaw,11.6+.6*jaw)      # (how far it lies on her body)
+        out[k]=dict(p=q,n=nr,low=on_,uv=A(x['uv']).reshape(-1,2),y=y,t=I[keep],seam=np.maximum(ss(y,8.8+1.3*jaw,11.8+.5*jaw),side),ho=A(x['ho'])*shade(dp),morph={mn:R(d['p'],3)*HS for mn,d in x['morph'].items()},mn={mn:R(d['n'],3) for mn,d in x['morph'].items()})
     return out

@@ -10,6 +10,12 @@ export type Maps = Record<"face" | "back" | "mask" | "bump" | "smile" | "eye" | 
 type Shader = Parameters<NonNullable<THREE.Material["onBeforeCompile"]>>[0];
 type Lit = THREE.MeshPhysicalMaterial | THREE.MeshStandardMaterial;
 
+/** noise through space, for the grain of her skin and the small changes in its tone */
+const GRAIN = ` varying vec3 vAt;
+float h3( vec3 p ) { p = fract( p * vec3( .1031, .1030, .0973 ) ); p += dot( p, p.yxz + 33.33 ); return fract( ( p.x + p.y ) * p.z ); }
+float n3( vec3 p ) { vec3 i = floor( p ), f = fract( p ); f = f * f * ( 3. - 2. * f );
+  return mix( mix( mix( h3( i ), h3( i + vec3( 1., 0., 0. ) ), f.x ), mix( h3( i + vec3( 0., 1., 0. ) ), h3( i + vec3( 1., 1., 0. ) ), f.x ), f.y ), mix( mix( h3( i + vec3( 0., 0., 1. ) ), h3( i + vec3( 1., 0., 1. ) ), f.x ), mix( h3( i + vec3( 0., 1., 1. ) ), h3( i + vec3( 1., 1., 1. ) ), f.x ), f.y ), f.z ); }`;
+
 /** numbers every one of her skins follows: how much of the big smile's folds show */
 export type SkinDials = { smile: { value: number } };
 
@@ -33,12 +39,12 @@ function skin(map: THREE.Texture | null, maps: Maps, tone: THREE.Color, dials: S
       s.uniforms.uSmile = dials.smile;
     }
     s.vertexShader = s.vertexShader
-      .replace("void main() {", `attribute float ho; attribute float ${map ? "seam" : "low"}; varying float vHo; varying float vSeam;\nvoid main() {`)
-      .replace("#include <fog_vertex>", `#include <fog_vertex>\n vHo = ho; vSeam = ${map ? "seam" : "1."};${map ? "" : "\n // (her clothes lie a few millimetres off her: where a dance folds the two together, the cloth stays in front)\n vec4 back = projectionMatrix * vec4( mvPosition.xy, mvPosition.z - low * .004, 1. ); gl_Position.z = back.z / back.w * gl_Position.w;"}`);
+      .replace("void main() {", `attribute float ho; attribute float ${map ? "seam" : "low"}; varying float vHo; varying float vSeam;${map ? "" : " varying vec3 vAt;"}\nvoid main() {`)
+      .replace("#include <fog_vertex>", `#include <fog_vertex>\n vHo = ho; vSeam = ${map ? "seam" : "1."};${map ? "" : " vAt = position;\n // (her clothes lie a few millimetres off her: where a dance folds the two together, the cloth stays in front)\n vec4 back = projectionMatrix * vec4( mvPosition.xy, mvPosition.z - low * .004, 1. ); gl_Position.z = back.z / back.w * gl_Position.w;"}`);
     s.fragmentShader = s.fragmentShader
       .replace(
         "void main() {",
-        `${isFace ? "uniform sampler2D uMask; uniform sampler2D uSmileMap; uniform float uSmile;" : ""} uniform vec3 uTone; vec4 skM; varying float vHo; varying float vSeam;
+        `${isFace ? "uniform sampler2D uMask; uniform sampler2D uSmileMap; uniform float uSmile;" : ""} uniform vec3 uTone; vec4 skM; varying float vHo; varying float vSeam;${map ? "" : GRAIN}
 #undef RE_Direct
 void RE_Direct_Skin( const in IncidentLight L, const in vec3 P, const in vec3 N, const in vec3 V, const in vec3 cN, const in PhysicalMaterial m, inout ReflectedLight o ) {
   float nl = dot( N, L.direction );
@@ -61,9 +67,19 @@ void main() {`,
       .replace(
         "#include <map_fragment>",
         `#include <map_fragment>
-  ${isFace ? "diffuseColor.rgb *= exp( ( texture2D( uSmileMap, vMapUv ).rgb - .502 ) * 1.4 * uSmile );\n  skM = texture2D( uMask, vMapUv );" : "skM = vec4( .22, 0., 1., 1. );"}`,
+  ${isFace ? "diffuseColor.rgb *= exp( ( texture2D( uSmileMap, vMapUv ).rgb - .502 ) * 1.4 * uSmile );\n  skM = texture2D( uMask, vMapUv );" : "skM = vec4( .34, 0., 1., 1. );"}`,
       )
-      .replace("#include <color_fragment>", `#include <color_fragment>\n  ${map ? "diffuseColor.rgb = mix( diffuseColor.rgb, uTone, vSeam ); skM = mix( skM, vec4( .22, 0., 1., 1. ), vSeam );" : "diffuseColor.rgb *= uTone;"}`)
+      .replace("#include <color_fragment>", `#include <color_fragment>\n  ${map ? "diffuseColor.rgb = mix( diffuseColor.rgb, uTone, vSeam ); skM = mix( skM, vec4( .34, 0., 1., 1. ), vSeam );" : "float ml_ = n3( vAt * 38. ) - .5, m2_ = n3( vAt * 120. + 7. ) - .5; diffuseColor.rgb *= uTone * ( 1. + ml_ * vec3( .035, .075, .085 ) + m2_ * vec3( .02, .035, .04 ) ); skM.r += ml_ * .16;"}`)
+      .replace(
+        "#include <normal_fragment_maps>",
+        `#include <normal_fragment_maps>${
+          map
+            ? ""
+            : `
+  { float px_ = length( fwidth( vAt ) ); float nr_ = 1. - smoothstep( .00035, .0011, px_ );
+  if ( nr_ > 0. ) { vec3 q_ = vAt * 1250.; float e_ = .45, g0 = n3( q_ ); vec3 gd = vec3( n3( q_ + vec3( e_, 0., 0. ) ), n3( q_ + vec3( 0., e_, 0. ) ), n3( q_ + vec3( 0., 0., e_ ) ) ) - g0; vec3 dv = ( viewMatrix * vec4( gd, 0. ) ).xyz; normal = normalize( normal - ( dv - normal * dot( dv, normal ) ) * .20 * nr_ ); } }`
+        }`,
+      )
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = roughness * mix( 1.10, .56, skM.r ); float matte_ = smoothstep( .0, .15, skM.r );")
       .replace(
         "#include <aomap_fragment>",
@@ -276,6 +292,8 @@ const CLOTHES: Record<string, (color?: number) => THREE.Material> = {
   chiffon: (c = 0xfff6f2) => chiffon(c),
   gold: (c = 0xe9b574) => metal(c),
   silver: (c = 0xd8dce2) => metal(c),
+  // (her nails: a rose polish, wet to look at)
+  nail: (c = 0xc4545f) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.32, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1.5 }),
   under: (c = 0x5a3a34) => plain(c),
   cotton: (c = 0xf4efe9) => plain(c, 0.85),
 };
