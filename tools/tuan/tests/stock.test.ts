@@ -137,7 +137,9 @@ describe("a merchant's stock sheet", () => {
     expect(await low()).toEqual([{ id: at.bun, offerId: at.id, name: "牛角包", unit: "each", left: 0, out: true, waiting: 3 }]);
     expect((await see(at.id))[0]).toMatchObject({ id: at.bun, waiting: 3 });
     // (none of them can be told: nobody to say it of)
-    expect((await count(at.id, [{ id: at.bun, sold: 12_000, left: 5000, daily: null }])).data.told).toBeUndefined();
+    const after = (await count(at.id, [{ id: at.bun, sold: 12_000, left: 5000, daily: null }])).data;
+    expect(after.told).toBeUndefined();
+    expect(after.goods.find((good) => good.id === at.bun)).toMatchObject({ left: 5000, waiting: 0 });
     expect(await low()).toEqual([]);
   });
 

@@ -45,7 +45,7 @@ export function LowRows({ low, stock: { may, show } }: { low: Pulse["low"]; stoc
             <IconBox />
             <span>
               {good.name}
-              {good.waiting > 0 && <span class="wb-row-wait">{t("stockWaiting", { n: good.waiting })}</span>}
+              {good.out && good.waiting > 0 && <span class="wb-row-wait">{t("stockWaiting", { n: good.waiting })}</span>}
             </span>
             <strong class={good.out ? "wb-row-out" : "wb-row-low"}>{good.out ? t("soldOut") : t("left", { n: amountOf(good.unit, good.left) })}</strong>
           </>

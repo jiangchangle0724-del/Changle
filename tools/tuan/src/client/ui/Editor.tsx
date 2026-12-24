@@ -801,7 +801,8 @@ function ItemSheet({ slug, tax, kind, ai, cover, daily, item, from, previous, se
   const before = useRef({ stock: typed.stock, daily: dailyOn });
   function pause() {
     if (!paused) before.current = { stock: typed.stock, daily: dailyOn };
-    const back = readLeft(before.current.stock, unit, step);
+    // (none there now but more in the morning is as it was; none and no more is what 先不卖 means, so it comes back without a limit)
+    const back = before.current.daily || readLeft(before.current.stock, unit, step);
     setDailyOn(paused && before.current.daily);
     set({ stock: !paused ? "0" : back ? before.current.stock : "" });
   }

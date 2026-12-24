@@ -116,7 +116,7 @@ export function StockSheet({ offerId, focus, onClose, onSaved }: { offerId: stri
                       <span class="hint">
                         {[good.sold > 0 && t("stockSold", { n: amountOf(good.unit, good.sold) }), isOut(good) && !good.waiting && t("soldOut")].filter(Boolean).join(" · ")}
                       </span>
-                      {good.waiting > 0 && <span class="stock-wait">{t("stockWaiting", { n: good.waiting })}</span>}
+                      {isOut(good) && good.waiting > 0 && <span class="stock-wait">{t("stockWaiting", { n: good.waiting })}</span>}
                     </div>
                     <div class="stepper stock-count">
                       <button type="button" class="step" aria-label={t("less", { name })} disabled={!left} onClick={() => step(good, -1)}>

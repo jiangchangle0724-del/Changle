@@ -120,6 +120,11 @@ export async function expireWaits(db: D1Database, now: number): Promise<void> {
   await db.prepare("DELETE FROM waits WHERE created_at < ? AND item_id NOT IN (SELECT i.id FROM items i JOIN offers f ON f.id = i.offer_id JOIN shops s ON s.id = f.shop_id WHERE s.demo = 1)").bind(now - WAIT_KEPT).run();
 }
 
+/** Goods that are back: the ones who waited and can't be told wait no more. (They see it when they look, and 我的 says 到货了.) */
+export async function letGo(db: D1Database, itemIds: readonly string[]): Promise<void> {
+  if (itemIds.length) await db.prepare("DELETE FROM waits WHERE item_id IN (SELECT value FROM json_each(?)) AND endpoint IS NULL").bind(JSON.stringify(itemIds)).run();
+}
+
 /** Goods back at once that one run tells of. */
 const BACK_GOODS_MAX = 20;
 
@@ -149,7 +154,6 @@ export async function tellBack(env: Env, now: number, most: number, offerId?: st
     const good = looked.get(ref);
     if (!good?.left) return;
     const waiting = phones[at].results;
-    marks.push(db.prepare("DELETE FROM waits WHERE item_id = ? AND endpoint IS NULL").bind(row.id));
     // (one word a phone a go: a second good's news for it waits for the next)
     const now_ = waiting.slice(0, toTell(nowOf(numOrNull(row.stock), num(row.sold)), num(row.least), waiting.length)).filter((phone) => !sends.some((send) => send.sub.endpoint === phone.endpoint)).slice(0, most - sends.length);
     for (const phone of now_) {
@@ -161,6 +165,7 @@ export async function tellBack(env: Env, now: number, most: number, offerId?: st
     }
   });
   // (marked first: a run cut short tells no one twice)
+  await letGo(db, back.map((row) => text(row.id)));
   if (marks.length) await db.batch(marks);
   await sendPushes(env, sends, now);
   return sends.length;
