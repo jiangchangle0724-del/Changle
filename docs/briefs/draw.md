@@ -41,6 +41,7 @@
 - `site/scripts/watch_test.py zh draw`、`watch_test.py en draw`（大屏）。查泄密只看页面的 `<body>` 和标题（`<head>` 里网站简介写着「手机」），也不查屏幕在出词之前就写着的字（只看的手机上声音按钮写「这台手机」），所以抽到「手机 / Phone」也不再误报
 - `site/scripts/watch_players_check.py draw`（只看的座位）
 - 苹果手机：`site/scripts/ios_scenes.mjs` 里 `draw-` 开头的三个场景（盖子、整整一圈到街和海报、画给团子猜），画画的脚本是 `site/scripts/ios_look/draw.js`。PR 正文写一行 `ios-look: draw`，贴上标签 `ios-look`，苹果的模拟器就录下来；录像左下角是每秒几张图，最后列出每一步最久等了多少毫秒、街是在哪一步做好的。同样的场景在云端也能用 Safari 的引擎跑：`python3 -m playwright install webkit`，再用 WebKit 打开 `/ios-draw-film.html`，不用排队等苹果的机器
+- 苹果手机，真的用手指点：`site/scripts/ios_touch/guess.mjs` 在苹果的模拟器里从外面点 Safari，把画给朋友猜从头走到尾（点开、听见声音、猜错、提示、猜中、用手指画一幅、发出去的那张单子、英文、断了的链接）。PR 正文写一行 `ios-touch: guess`，贴标签 `ios-touch`；已经上线的用 `gh workflow run ios-touch.yml -f only=guess`。在云端先试一遍：`PLAYWRIGHT=file:///opt/npm-tools/node_modules/playwright/index.js node scripts/ios_touch.mjs guess`（它会改 `dist`，试完重新 `npm run build`）
 - 这四个脚本 2026-12-22 跟着新的按钮改过。画面是 WebGL 的，没有显卡的机器上很慢；`window.__neon.lines` 是墙上画完的几笔，`window.__neon.live` 是正在画的那一笔（只有本地开发时有；别人手机上最后一笔一直算正在画）
 - 2026-11-18 起 `net_test.py`、`watch_test.py`（还有 `party_test.py`）在 main 上都进不了联机大厅选游戏这一步：大厅换成首页的方块以后，`data-tile` 挂在外面那层 `.board-cell` 上。戏精的档案（`drama.md`）11-12 已经交给房间与联机了。在那之前，测这个游戏时先在本地把这几个脚本里的 `.lobby .tile[data-tile="N"]` 换成 `.lobby [data-tile="N"] .ui-tile`，`party_test.py` 的 `ORDER` 里去掉 `limbo-coach`、`limbo-band`，测完再还原
 
@@ -100,7 +101,7 @@
 - 2026-11-11 #315（分支 `claude/draw-leftovers`，合并后上线，房间服务器跟着自动部署）：单机点错「猜中了」能回去、联机难度写「N 分起」、没人可猜不罚、深夜emo 的提示、联机横着画的画板变大，大屏的提示、倒计时圈和「X 不画了」。
 - 2026-11-18 #608（分支 `claude/draw-tools-ids`，合并后上线，房间服务器跟着自动部署）：单机画板锁住时工具也锁住，每条猜词有编号（大屏超过 40 条也不乱），单机横着拿的宽手机上工具挪到画板旁边。
 - 2026-12-02 Steve 要「大胆一点，做成最好的」，分五步上线（每步一个 PR，合并后自动部署）：#1131 三选一挑词、词库 445 个、单机猜中亮答案；#1149 画板六色、橡皮、顺滑的线；#1160 联机提示随时间增加（分类、字、字母）、差一点、猜中庆祝；#1173 联机一圈、每轮重放、领奖台、奖项、画展、存图；#1180 单机也有一圈和画展。顺手修了 main 上转盘的类型错误（#1178）。
-- 2026-12-23：#2274（画给团子猜开放）、画给朋友猜（分支 `claude/draw-friend`），合并后自动部署。
+- 2026-12-23：#2274（画给团子猜开放）、#2310（画给朋友猜），合并后自动部署。
 - 2026-12-22 大升级：#1923（霓虹墙，单机、联机、大屏）、#2000（停住再接着画）、#1996（霓虹街、画给团子猜、新的规则图和分享图）、#2060（苹果手机上的卡顿和黑屏）、#2075、#2094（长词写得下）、#2106（存图不用等，省电也清楚），合并后自动部署。
 
 ## 还剩什么
