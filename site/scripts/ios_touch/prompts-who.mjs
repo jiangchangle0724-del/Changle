@@ -78,6 +78,8 @@ export default async (h) => {
     for (const x of at) await h.tap(".pd-one", x);
     await h.wait(250);
     h.check((await h.js(`document.querySelectorAll(".pd-one.is-on").length`)) === at.length, `${at.length} pointed at`);
+    // (the ear remembers the last 0.7 s: what the faces said is over before it's asked)
+    if (k === 0) await h.wait(800);
     await h.js("touchPeak = touchFirst = 0");
     await h.tap(".pd-main");
     if (k === 0) await heard("a drumroll", 5000);

@@ -17,6 +17,7 @@ import { CatTiles, PromptDeck, Stamp, Titles, toggled } from "./PromptCard";
 import { Countdown } from "./PromptCount";
 import { PromptOwn } from "./PromptOwn";
 import { PromptPeople } from "./PromptPeople";
+import { PromptSay } from "./PromptSay";
 import { useKeepProgress } from "./Resume";
 import { Ways } from "./Setup";
 import { WayTabs, WAY_TOY, wayName } from "./WayTabs";
@@ -371,7 +372,7 @@ export function WhoDecks<K extends object>({ onBack, saved, kept, packs, onPacks
         <div className="pd-side">
           <div className={`pd-ask ${picking || undo ? "wd-ask" : "is-alone"}`}>
             <p role="status" className={out ? "is-said" : undefined}>
-              {ask()}
+              <PromptSay lang={lang}>{ask()}</PromptSay>
             </p>
             {picking && (
               <button type="button" className="wd-write" onClick={() => afterTap(() => setWriting(true))}>

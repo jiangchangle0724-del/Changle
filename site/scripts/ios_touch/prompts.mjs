@@ -25,7 +25,7 @@ export const hands = (h) => {
     window.touchSound = [];
     let was = "";
     const see = () => {
-      const loud = window.touchHeard?.now() ?? 0, states = window.touchHeard?.states().join() ?? "";
+      const loud = window.touchHeard?.lately() ?? 0, states = window.touchHeard?.states().join() ?? "";
       if (loud > 0.001 && !touchFirst) touchFirst = performance.now();
       touchPeak = Math.max(touchPeak, loud);
       if (states !== was) touchSound.push(Math.round(performance.now()) + " " + (was = states));
