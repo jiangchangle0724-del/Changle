@@ -47,6 +47,9 @@ wait $BUILD || { grep -E "error:" "$OUT/build.log" | sort -u | head -40; tail -2
 # (no film: two gigabytes of it in half an hour took more of this Mac than the phone got, Dec 24. The pictures say it)
 TEST_RUNNER_PAGE="http://127.0.0.1:4173/#/r/$CODE" xcodebuild test-without-building "${FINGER[@]}" -destination "platform=iOS Simulator,id=$ID" -parallel-testing-enabled NO -resultBundlePath "$WORK/result.xcresult" > "$OUT/finger.log" 2>&1
 stamp "the finger is done"
+# (what Safari's own processes had to say, and any that fell over)
+xcrun simctl spawn "$ID" log show --last 25m --style compact --predicate 'process CONTAINS "WebKit" AND messageType IN {"error", "fault"}' 2>/dev/null | tail -c 1500000 > "$OUT/webkit.log"
+mkdir -p "$OUT/crashes"; cp "$HOME"/Library/Logs/DiagnosticReports/*WebKit* "$OUT/crashes/" 2>/dev/null
 { echo "**A finger, on $(xcrun simctl list devices | grep "$ID" | sed 's/ (.*//;s/^ *//')**"; echo; echo "| where | how it went |"; echo "|---|---|"
   grep -o 'FINGER |.*' "$OUT/finger.log" | sed 's/^FINGER //'; echo
   grep -E "error:|Test Case.*(passed|failed)" "$OUT/finger.log" | sed 's/^/    /'; echo

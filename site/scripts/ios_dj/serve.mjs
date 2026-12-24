@@ -43,8 +43,9 @@ function SAID() {
   }, 250);
 }
 
-/* the phone's own way through it */
-async function DRIVE() {
+/* the phone's own way through it (WALK: "" the whole evening, "sheets" only what comes up from the foot of the screen, seen
+   three times each: a sheet that's open and not drawn is what this is after, Dec 24) */
+async function DRIVE(walk) {
   if (!/iPhone/.test(navigator.userAgent) || window.top !== window) return;
   const part = navigator.standalone ? "B" : "A";
   const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -89,6 +90,30 @@ async function DRIVE() {
     await want({ do: "shot", name: `${part}${String(n).padStart(2, "0")} ${name}` });
   };
 
+  /** how many frames this page draws in a second, asked only now: a loop always running would hide one that has stopped */
+  const drawn = () => new Promise((ok) => {
+    let n = 0;
+    const end = performance.now() + 1000;
+    const next = () => (n++, performance.now() < end ? requestAnimationFrame(next) : ok(n));
+    requestAnimationFrame(next);
+    setTimeout(() => ok(n), 3000);
+  });
+  /** the same thing seen as it comes up, a few seconds on, and after that */
+  const watch = async (name) => {
+    for (const s of [1, 3, 6]) {
+      await sleep(s * 1000);
+      await shot(`${name}, ${s} s`);
+      const d = document.querySelector("dialog[open]");
+      const look = d && getComputedStyle(d);
+      await say({ step: `drawn: ${await drawn()} frames in a second`, sheet: d && [d.className, look.opacity, look.transform, look.visibility, look.animationName, document.getAnimations().length] });
+    }
+  };
+  const shut = async () => {
+    await tap(all("dialog[open] button").find((b) => (b.getAttribute("aria-label") ?? b.innerText).includes("关闭")), "关闭");
+    await till(() => !document.querySelector("dialog[open]"), 8000);
+    await sleep(1500);
+  };
+
   // a seat, by itself
   const name = await till(() => document.querySelector(".join-card input"), 120000);
   if (name) {
@@ -97,7 +122,13 @@ async function DRIVE() {
     await sleep(500);
     door?.click();
   }
-  if (!(await till(() => document.querySelector(".djr-tabs"), 90000))) {
+  // (a Mac this slow answers late: 再试一次, as anyone would)
+  const seated = () => {
+    if (document.querySelector(".djr-tabs")) return true;
+    called("再试一次")?.click();
+    return false;
+  };
+  if (!(await till(seated, 150000))) {
     // (what this page can reach from here, for whoever reads the log)
     const how = async (what, go) => {
       const t = Date.now();
@@ -161,6 +192,35 @@ async function DRIVE() {
   };
 
   await shot("sat down");
+  if (walk === "sheets") {
+    for (const round of [1, 2]) {
+      go(1);
+      await sleep(1500);
+      await tap(called("派对设置"), "派对设置");
+      await till(() => document.querySelector("dialog[open]"), 5000);
+      await watch(`party settings ${round}`);
+      await shut();
+      await tap(called("配一份") ?? called("DJ 配"), "让 DJ 配一份");
+      await till(() => document.querySelector("dialog[open]"), 5000);
+      await watch(`the DJ's list ${round}`);
+      await shut();
+      go(2);
+      await sleep(1500);
+      await tap(document.querySelector(".rl-card"), "禁词接歌");
+      await till(() => document.querySelector("dialog[open]"), 5000);
+      await watch(`the teams ${round}`);
+      if (round === 1) await shut();
+    }
+    // the game itself, against the one who sits at every table here (tv.mjs)
+    await tap(all("dialog[open] button").find((b) => b.innerText.trim() === "开始"), "开始");
+    await till(() => document.querySelector(".rl"), 8000);
+    await watch("禁词接歌");
+    await tap(called("开唱"), "开唱");
+    await sleep(2500);
+    await shot("singing");
+    await say({ step: "the end" });
+    return want({ do: "end" });
+  }
   // the keyboard up, the page pulled about under it, a song asked for, the keyboard away: an iPhone draws what's fixed out of its place after that
   await tap(search(), "the search box");
   await till(() => document.activeElement === search(), 5000);
@@ -281,7 +341,7 @@ const server = createServer((q, s) => {
   if (!file) return void s.writeHead(404).end();
   s.setHeader("content-type", TYPES[extname(file)] ?? "application/octet-stream");
   if (!file.endsWith(".html")) return void createReadStream(file).pipe(s);
-  s.end(readFileSync(file, "utf8").replace("<head>", `<head><script>(${SAID})();(${DRIVE})()</script>`));
+  s.end(readFileSync(file, "utf8").replace("<head>", `<head><script>(${SAID})();(${DRIVE})(${JSON.stringify(process.env.WALK ?? "")})</script>`));
 });
 // (a table's socket: handed on as it came)
 server.on("upgrade", (q, from, first) => {

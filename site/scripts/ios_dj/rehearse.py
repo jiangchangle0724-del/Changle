@@ -2,7 +2,7 @@
 through it (serve.mjs, DRIVE) finds every button. What only an iPhone does (its keyboard, what it draws) isn't here.
 
 Needs the site built with VITE_ROOMS_URL=ws://127.0.0.1:4173/__rooms.
-usage (in site/): python3 scripts/ios_dj/rehearse.py DIST OUT [webkit|chromium]
+usage (in site/): [WALK=sheets] python3 scripts/ios_dj/rehearse.py DIST OUT [webkit|chromium]
 """
 import json, os, re, subprocess, sys, time, urllib.request
 from playwright.sync_api import sync_playwright

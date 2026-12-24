@@ -80,9 +80,15 @@ const BPM = 125;
 const BAR = (4 * 60_000) / BPM;
 let began = 0;
 let song = "";
+let sit = null;
 const tv = held({
   send(d) {
-    const on = typeof d === "string" && JSON.parse(d).room?.game?.deck?.song;
+    const table = typeof d === "string" ? JSON.parse(d).room : null;
+    if (table?.seats?.length && sit) {
+      setTimeout(sit, 3000);
+      sit = null;
+    }
+    const on = table?.game?.deck?.song;
     if (!on || on.id === song) return;
     song = on.id;
     setTimeout(() => act({ x: "len", id: on.id, s: 243 }), 900);
@@ -104,6 +110,20 @@ server.listen(Number(port), "127.0.0.1", async () => {
   act({ x: "decks", a: "house", b: null });
   bars();
   setInterval(bars, 10_000);
+  // someone else at the table, for 禁词接歌: sings when it's their turn, and never listens for the word
+  const mate = held({
+    send(d) {
+      const r = typeof d === "string" && JSON.parse(d).room?.game?.relay;
+      if (r?.at === "sing" && r.who === "pmate00000000") setTimeout(() => heard(mate, JSON.stringify({ t: "act", a: { a: "g", g: { x: "relay", do: "sung", who: r.who } } })), 4000);
+    },
+    close() {},
+  });
+  // (after the phone: whoever sits down first is the host)
+  sit = () => {
+    mate.serializeAttachment({ pid: "" });
+    lines.push(mate);
+    heard(mate, JSON.stringify({ t: "hello", pid: "pmate00000000", name: "小明", create: false, key: "0123456789abcdef0123456789abcdef0123456789abcdef" }));
+  };
   await last;
   writeFileSync(file, CODE);
   console.log(`the table is up: ${CODE}`);
