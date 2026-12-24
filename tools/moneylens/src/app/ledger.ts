@@ -22,6 +22,7 @@ import { aliasOrder, CATEGORIES, classify, phraseOf, type Alias, type Book, type
 import { looksLikeMove, pairMoves, type Pairing } from "../core/transfers";
 import { tidy } from "../core/text";
 import { findDuplicates } from "../core/dedupe";
+import { fundsOf } from "./funds";
 import { isDay as isCalendarDay, type Day } from "../core/dates";
 import { isId, newId } from "../core/ids";
 import { WALLETS, type Account, type AccountKind, type CsvLayout, type ImportRecord, type ParsedLine, type ParsedStatement, type Txn } from "../core/model";
@@ -149,6 +150,7 @@ export function bookOf(store: Store): Book {
     },
     cards: new Set(accounts(store).filter((a) => a.kind === "credit").map((a) => a.id)),
     cash: accounts(store).some((a) => a.wallet === "cash" && !a.closed),
+    funds: (id) => fundsOf(store).get(id),
   }));
 }
 

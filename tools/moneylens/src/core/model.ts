@@ -193,7 +193,7 @@ export type Account = {
  * after the user's rules and names. "kind" is what the statement itself says a payment is for (pay, insurance), before
  * what its merchant usually is.
  */
-export type Source = "user" | "pair" | "rule" | "alias" | "card" | "kind" | "dictionary" | "ai" | "none";
+export type Source = "user" | "pair" | "rule" | "alias" | "card" | "funds" | "kind" | "dictionary" | "ai" | "none";
 
 /** A transaction kept in the vault. */
 export type Txn = {

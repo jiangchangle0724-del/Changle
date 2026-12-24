@@ -6,7 +6,10 @@
  */
 import type { Store } from "../vault/sync";
 
-const made = new WeakMap<Store, { at: number; things: Map<string, unknown> }>();
+const made = new WeakMap<Store, { at: number; turn: number; things: Map<string, unknown> }>();
+let turn = 0;
+/** Something besides the stores that what is kept goes by has changed (the exchange rates: onemoney.ts): all of it is made again. */
+export const turnAll = (): void => void turn++;
 
 /**
  * `what`: its name, with everything it depends on besides the store (the day, how many months). The thing itself is
@@ -15,7 +18,7 @@ const made = new WeakMap<Store, { at: number; things: Map<string, unknown> }>();
  */
 export function onceFor<T>(store: Store, what: string, make: () => T): T {
   let was = made.get(store);
-  if (was?.at !== store.changes) made.set(store, (was = { at: store.changes, things: new Map() }));
+  if (was?.at !== store.changes || was.turn !== turn) made.set(store, (was = { at: store.changes, turn, things: new Map() }));
   // (shut, so that whoever would change it in passing finds out at once rather than changing it for every other screen)
   if (!was!.things.has(what)) was!.things.set(what, Object.freeze(make()));
   return was!.things.get(what) as T;
