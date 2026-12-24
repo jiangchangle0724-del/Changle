@@ -230,7 +230,7 @@ export function Home({ search }: { search: URLSearchParams }) {
     return key ? previewGoods(found.page.goods) : null;
   }, [found, q, key, available]);
   // (the kinds of the shops with something to sell here; searching, of every shop)
-  const sells = (shop: HomeShop) => shop.ways !== null || !!page?.offers.some((offer) => offer.shop.slug === shop.slug);
+  const sells = (shop: HomeShop) => shop.ways !== null || shop.open > 0 || !!page?.offers.some((offer) => offer.shop.slug === shop.slug);
   const kinds = SHOP_KINDS.filter(each => page?.shops.some(shop => shop.kind === each && (q !== "" || sells(shop))) || searchResults?.some(good => good.shop.kind === each));
   // searching: the goods the server finds (until it answers, those here already, found the same way)
   const goods = useMemo(() => {

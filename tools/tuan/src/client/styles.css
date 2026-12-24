@@ -16838,6 +16838,10 @@ html[data-merchant] .made-week button.tab[aria-pressed]::before {
     fill: var(--color-surface);
   }
   /* (four places in the header, and the search among them once the page has moved: under 1200 px its name is its mark) */
+  .page-room.page-home > .bar .bar-brand {
+    justify-content: center;
+    min-width: var(--tap);
+  }
   .page-room.page-home > .bar .bar-name {
     display: none;
   }
