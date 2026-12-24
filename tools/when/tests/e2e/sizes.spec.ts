@@ -276,7 +276,8 @@ for (const locale of ["zh-CN", "en-CA"])
         const call = who.startsWith("with the phone");
         // (someone new is told how it goes in one line, and at 320 wide that has the place)
         if (who === "new" && viewport.width === 320) continue;
-        const page = await (await browser.newContext({ viewport, locale })).newPage();
+        // (the table doesn't come in turning: the key below is for the dish that ends up in front)
+        const page = await (await browser.newContext({ viewport, locale, reducedMotion: "reduce" })).newPage();
         if (been) await page.addInitScript(() => localStorage.setItem("when.recent", JSON.stringify([{ code: "zzzzzzzz", title: "周末火锅", mine: true, at: Date.now(), settled: "2026-12-26", seat: false }])));
         await page.goto(who === "from the world clock" ? "/when/?c=vancouver,china,toronto" : "/when");
         await expect(page.locator(".mine a")).toHaveCount(been ? 1 : 0);
