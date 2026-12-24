@@ -82,6 +82,9 @@ function readWords(input: unknown, partial = false): { ok: true; words: ShopWord
   };
 }
 
+/** A place people come to (a hall, a KTV, a salon): it starts with what it takes bookings for, not with goods to list (T106). */
+export const booksFirst = (kind: unknown): boolean => kind === "play" || kind === "salon";
+
 export type ShopPatch = Partial<NewShop> & { slug: string };
 type ReadPatch = { ok: true; shop: ShopPatch } | { ok: false; error: ShopError };
 
