@@ -422,10 +422,16 @@ export class Room {
 
   info(now = Date.now()): RoomInfo {
     if (this.expired(now)) return { exists: false };
-    const players = this.st.members.filter(person).length;
+    const people = this.st.members.filter(person);
     // (for the table: "over" means the host took everyone back; between rounds is the lobby)
     const phase = this.st.ended ? "over" : this.playing ? "playing" : "lobby";
-    return { exists: true, phase, players, full: players >= MAX_PLAYERS };
+    // (full: as join says it, so a phone that waits at the door knocks when it would be let in)
+    return { exists: true, phase, players: people.length, full: people.length >= MAX_PLAYERS && !this.leftBehind(people) };
+  }
+
+  /** A place that's free again in a full room: of someone who went away, longest ago first, and isn't in the round on now. */
+  private leftBehind(people: readonly Member[]): Member | undefined {
+    return people.filter((member) => !member.online && !this.inRound(member.id)).sort((a, b) => a.lastSeen - b.lastSeen)[0];
   }
 
   /** whether that id still has a place here (its key is kept as long as it does) */
@@ -466,8 +472,7 @@ export class Room {
         this.st.members = this.st.members.filter((member) => member !== gone);
       }
       if (role === "player" && same.length >= MAX_PLAYERS) {
-        // a seat left by someone who went away (and isn't in the round on now) is free again
-        const gone = same.filter((member) => !member.online && !this.inRound(member.id)).sort((a, b) => a.lastSeen - b.lastSeen)[0];
+        const gone = this.leftBehind(same);
         if (!gone) return "full";
         this.st.members = this.st.members.filter((member) => member !== gone);
         delete this.st.arenaVotes[gone.id];

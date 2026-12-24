@@ -1289,6 +1289,9 @@ trademark, and keep it within the budgets. Look at it in the real crowd on a pho
   next ones in a row have 8 s and 12: a network so slow that 5 s aren't enough still gets in. A phone that wakes, or says
   its network is back, asks its line for anything at all and gives it 2.5 s; an open line that brings nothing for 6.5 s
   is dead too.
+* **A ninth phone waits at the door** (a table seats fifteen, this game eight). It says so, asks the room every five
+  seconds, and goes in by itself when somebody has left (`useRoomSession`); when the host takes everyone back to the
+  table, it goes along. The room says it's full by the same rule it lets people in by (`leftBehind`).
 * **A slow line says so** (over 180 ms for two seconds, or every tenth frame that late): 网络有点慢 under
   the clock with its milliseconds, and in the menu, always, how the line is and what to try. One that's only slow now
   and then is 网络不稳，时快时慢, without a number: most of it comes quickly, and the number said so (until 2026-12-24
