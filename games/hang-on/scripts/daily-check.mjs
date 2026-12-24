@@ -74,6 +74,8 @@ await run('每日一关', async () => {
   const rows = (page) => page.evaluate(() => [...document.querySelectorAll('#deathList li')].map((l) => `${l.querySelector('.rk').textContent} ${l.querySelector('.who').textContent}${l.classList.contains('me') ? '!' : ''}`));
   const settled = (page) => page.waitForFunction(() => !/正在交|Sending/.test(document.getElementById('chaseLine')?.textContent ?? ''), null, { timeout: 12000 });
   const hat = (page) => page.evaluate(() => hangOn.stage.styles[0].look.hat);
+  /** 等到头上是这一顶：换了关，人要等新的一关搭好才换过来（慢的机器上要一会儿）。 */
+  const wears = (page, want) => page.waitForFunction((want) => hangOn.stage.styles[0].look.hat === want, want, { timeout: 8000 }).then(() => true, () => false);
   /** 结算页刚出来的时候，自己那一行、底下那一句在不在看得见的地方；榜上露出来几行。 */
   const inView = (page) =>
     page.evaluate(() => {
@@ -85,7 +87,8 @@ await run('每日一关', async () => {
     });
 
   // ---------------------------------------------------------------- 第一名还空着
-  const A = await device('小明');
+  // 头一回打开随便给的一身可能正好戴着皇冠，看不出摘没摘：给他一顶毛线帽
+  const A = await device('小明', { stored: { 'hang-on:look': JSON.stringify({ hat: 'beanie', glasses: 'none', eyes: 'round', face: 'none', arms: 'noodle', voice: 'auto' }) } });
   const a = await A.open('/hang-on/?render=0&fest=none&phone=1');
   await a.waitForFunction(() => /空着/.test(document.querySelector('#todayStrip .tx')?.textContent ?? ''), null, { timeout: 10000 });
   check('平常的大厅：卡片上面一条说今天的第一名还空着，右上角就不再放一个', (await a.locator('#todayStrip').isVisible()) && !(await a.locator('#dailyBtn').isVisible()));
@@ -111,7 +114,7 @@ await run('每日一关', async () => {
   await a.evaluate(() => (window.said = []) && new MutationObserver(() => window.said.push(document.getElementById('banner').textContent)).observe(document.getElementById('banner'), { childList: true, subtree: true, characterData: true }));
   await go(a, slow);
   await settled(a);
-  check('第一个到顶：今天你第一，皇冠戴上，最大的键是叫朋友来抢', (await text(a, '#winTitle')) === '今天你第一！' && (await a.locator('#winTitle .crown').count()) === 1 && (await hat(a)) === 'crown' && (await text(a, '#chaseBtn')) === '叫朋友来抢' && (await a.evaluate(() => window.said.includes('皇冠是你的了！'))), `${await text(a, '#winTitle')} ${await rows(a)}`);
+  check('第一个到顶：今天你第一，皇冠戴上，最大的键是叫朋友来抢', (await text(a, '#winTitle')) === '今天你第一！' && (await a.locator('#winTitle .crown').count()) === 1 && (await wears(a, 'crown')) && (await text(a, '#chaseBtn')) === '叫朋友来抢' && (await a.evaluate(() => window.said.includes('皇冠是你的了！'))), `${await text(a, '#winTitle')} ${await rows(a)}`);
   check('没起过名字的不叫「房主」', !/房主/.test((await rows(a)).join()) && (await rows(a)).length === 1);
   await everySize(a, '坐上第一名的结算页', '#results');
   await shot(a, 'first');
@@ -139,7 +142,7 @@ await run('每日一关', async () => {
   await everySize(a, '自己是第一名的大厅', '#home');
   await a.locator('#chaseLeave').click();
   await a.waitForFunction((id) => hangOn.level.id !== id, level, { timeout: 8000 });
-  check('「别的关」：回到平常的大厅，皇冠摘下来，那一条说你是第一名', /你是今天的第一名/.test(await text(a, '#todayStrip .tx')) && (await hat(a)) !== 'crown');
+  check('「别的关」：回到平常的大厅，换回自己的帽子，那一条说你是第一名', (await wears(a, 'beanie')) && /你是今天的第一名/.test(await text(a, '#todayStrip .tx')), `${await hat(a)} ${await text(a, '#todayStrip .tx')}`);
   await a.close();
 
   // ---------------------------------------------------------------- 第二个人来追
@@ -186,7 +189,7 @@ await run('每日一关', async () => {
   await everySize(b, '没交上去的结算页', '#results');
   await b.locator('button#chaseLine').click();
   await b.waitForFunction(() => document.getElementById('winTitle').textContent === '今天你第一！', null, { timeout: 10000 });
-  check('点一下再交：超过他，皇冠换到自己头上', /^比小明快 \d\.\d+ 秒！$/.test(await text(b, '#versus')) && (await rows(b))[0] === '1 阿花!' && (await hat(b)) === 'crown', (await rows(b)).join('、'));
+  check('点一下再交：超过他，皇冠换到自己头上', /^比小明快 \d\.\d+ 秒！$/.test(await text(b, '#versus')) && (await rows(b))[0] === '1 阿花!' && (await wears(b, 'crown')), (await rows(b)).join('、'));
   await shot(b, 'taken');
   const now = (await api(`?day=${real}&level=${level}&first=1`)).body;
   check('服务器上的影子也换成了她的', now.solo[0].names[0] === '阿花' && now.first.d !== kept.first.d && now.first.at === now.solo[0].at);
