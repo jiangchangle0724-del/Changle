@@ -7,19 +7,55 @@ const step = (x) => `.tb[data-step="${x}"]`;
 const line = `document.querySelector(".tb-line")?.innerText ?? ""`;
 const now = `(() => { const k = JSON.parse(localStorage.getItem("changle.game.tune")).data; const t = k.tracks[k.table.round]; const ids = JSON.parse(localStorage.getItem("lazysusan.settings.v1")).players.map((p) => p.id); return { right: t.four.map((c) => c.id).indexOf(t.id), from: t.from.map((p) => ids.indexOf(p)), t: t.t }; })()`;
 
+/** how the page moves while the keyboard is up: ms, scrolled, the seen part's offset and height, the window's height, the whole page's, where the field is */
+const WATCH = `(() => {
+  const w = (window.pkWatch = { t0: performance.now(), rows: [], on: true });
+  const look = () => {
+    if (!w.on) return;
+    const v = visualViewport, f = document.querySelector(".pk-field")?.getBoundingClientRect();
+    const row = [scrollY, v.offsetTop, v.height, innerHeight, document.scrollingElement.scrollHeight, f?.top ?? -1].map(Math.round);
+    if (row.join() !== w.rows.at(-1)?.slice(1).join()) w.rows.push([Math.round(performance.now() - w.t0), ...row]);
+    requestAnimationFrame(look);
+  };
+  look();
+  return 1;
+})()`;
+const SAW = `((pkWatch.on = false), pkWatch.rows.length > 30 ? [...pkWatch.rows.slice(0, 16), ["…"], ...pkWatch.rows.slice(-13)] : pkWatch.rows).map((r) => r.join(" ")).join(" / ")`;
+/** a song fetched and opened by hand, when the game's own doesn't come: is it the line, or the phone? */
+const BY_HAND = `((window.pkSong = {}), (async () => {
+  const p = window.pkSong, t0 = performance.now(), ms = () => Math.round(performance.now() - t0);
+  const r = await fetch(JSON.parse(localStorage.getItem("changle.game.tune")).data.tracks[0].url);
+  p.answer = [r.status, ms()];
+  const b = await r.arrayBuffer();
+  p.bytes = [b.byteLength, ms()];
+  const a = await new OfflineAudioContext(2, 44100, 44100).decodeAudioData(b);
+  p.opened = [Math.round(a.duration), ms()];
+})().catch((e) => (window.pkSong.error = String(e))), 1)`;
+
 export default async (h) => {
   await h.open("/g/name-that-tune/play", { players: 4, store: { "changle.tune.how": { level: "easy", total: 5 } } });
   h.check(await h.seen(".shf-crowd .guest", 15000), "the shelf");
   await h.wait(1500);
-  await h.tap(".crate-pick", 0);
-  const there = "document.querySelector('.sl.is-now')?.innerText.includes('一人一首')";
-  if (!h.check(await h.until(there, 6000), "一人一首 is one tap to the left")) {
+  // the sleeve that looks out at the left edge, where the post tells people to press: in three places, and back by the one on the right
+  const isIt = "document.querySelector('.sl.is-now')?.innerText.includes('一人一首')";
+  let there = false;
+  for (const [n, over] of [0, 0.2, 0.36].entries()) {
+    const [l, r] = await h.js(`(() => { const r = document.querySelector(".crate-pick").getBoundingClientRect(); return [r.left, r.right]; })()`);
+    await h.tap(".crate-pick", 0, [over, 0]);
+    there = h.check(await h.until(isIt, 3000), `the sleeve at the left edge comes over, pressed ${Math.round(l + (r - l) * (0.5 + over))} from the side (it looks out as far as ${Math.round(r)})`);
+    await h.wait(900);
+    if (!there || n === 2) continue;
+    await h.tap(".crate-pick", 1);
+    h.check(await h.until(`!(${isIt})`, 3000), "and goes back by the one on the right");
+    await h.wait(900);
+  }
+  if (!there) {
     // (then by the sheet of all of them, or there's nothing more to learn here)
     await h.tap(".crate-all");
     await h.seen("dialog[open] .crate-grid button", 5000);
     await h.wait(700);
     await h.tap(".crate-grid button", 0);
-    h.check(await h.until(there, 6000), "...or in the sheet of all the records");
+    h.check(await h.until(isIt, 6000), "...or in the sheet of all the records");
   }
   await h.wait(900);
   await h.shot("1-shelf");
@@ -27,11 +63,12 @@ export default async (h) => {
   h.check(await h.seen(".ga-hand", 5000), "the phone goes round");
   await h.wait(900);
   await h.shot("2-pass");
-    const songs = [];
+  const songs = [];
   for (const [i, words] of ["qt", "泡沫", "", "mojito"].entries()) {
     await h.tap(".tb-acts .btn-primary");
     h.check(await h.until("document.querySelectorAll('.pk-row').length >= 6", 15000), `person ${i + 1}: a few songs to start from`);
     if (words) {
+      await h.js(WATCH);
       await h.tap(".pk-field input");
       h.check(await h.until("document.activeElement?.matches('.pk-field input')", 3000), `person ${i + 1}: in the field`);
       await h.wait(1600);
@@ -46,9 +83,13 @@ export default async (h) => {
       h.check(seen.rows >= 1 && seen.field >= 0, `person ${i + 1}: over the keyboard: the field, and ${seen.rows} songs whole (${JSON.stringify(seen)})`);
       if (i === 0) await h.shot("4-typed");
       if (i === 3) await h.shot("6-from-apple");
+      h.say(`person ${i + 1}: the page moved (ms, scrolled, offset, seen, window, whole, field): ${await h.js(SAW)}`);
     }
-    await h.tap(".pk-found .pk-row", 0);
-    h.check(await h.seen(".pk.is-chosen", 4000), `person ${i + 1}: that one`);
+    // (one more try, as anybody would: there's more to see after it)
+    for (let k = 0; k < 2; k++) {
+      await h.tap(".pk-found .pk-row", 0);
+      if (h.check(await h.seen(".pk.is-chosen", 4000), `person ${i + 1}: that one`)) break;
+    }
     songs.push(await h.js(`document.querySelector(".pk-one > strong").innerText`));
     await h.wait(1500);
     if (i === 0) await h.shot("5-chosen");
@@ -61,15 +102,21 @@ export default async (h) => {
   await h.shot("7-all-in");
   await h.tap(".tb-acts .btn-primary");
   for (let n = 1; n <= 4; n++) {
-    if (!h.check(await h.seen(step("play"), 25000), `song ${n}: it's on`)) break;
+    if (!h.check(await h.seen(step("play"), 25000), `song ${n}: it's on`)) {
+      await h.js(BY_HAND);
+      await h.wait(20000);
+      h.say("a song by hand:", JSON.stringify(await h.js("({ ...window.pkSong, sound: window.touchHeard?.states() })")));
+      if (!(await h.seen(step("play"), 25000))) break;
+    }
     const l = await h.loud(1500);
     h.check(l > 0.002, `song ${n}: and it can be heard (${l})`);
     const { right, from, t } = await h.js(now);
     const who = [0, 1, 2, 3].find((i) => !from.includes(i));
     await h.tap(".bz-pad", who);
     h.check(await h.seen(step("answer"), 2500), `song ${n}: a finger on a pad has it`);
-    await h.wait(700);
-    // (ten seconds to pick a title, and on a slow Mac the finger may need them all: then the record has gone on)
+    // (the titles take nothing in the first half second: the hand that slapped may still be there. Then ten seconds to
+    // pick one, and on a slow Mac the finger may need them all: the record has gone on by then)
+    await h.wait(600);
     const picked = await h.tap(".fo-one", right).then(() => true, () => false);
     if (picked && (await h.until(`(${line}).includes("谁放的")`, 6000))) {
       h.check(true, `song ${n}: ${t}. Whose is it?`);
@@ -78,8 +125,7 @@ export default async (h) => {
       await h.tap(".bz-pad", n % 2 ? from[0] : [0, 1, 2, 3].find((i) => i !== who && !from.includes(i)));
     } else {
       h.say(`song ${n}: the ten seconds were gone before the finger came down:`, await h.js(line));
-      await h.seen(step("play"), 12000);
-      await h.hold(".tb-hold", 1500);
+      if (await h.seen(".tb-hold", 12000)) await h.hold(".tb-hold", 1500);
     }
     h.check(await h.until(`(${line}).includes("放的")`, 3000), `song ${n}: ${await h.js(line)}`);
     await h.wait(1200);

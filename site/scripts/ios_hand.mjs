@@ -17,11 +17,23 @@ const page = () => {
   const me = Math.random().toString(36).slice(2);
   window.touchDowns = 0;
   addEventListener("pointerdown", (e) => ((window.touchDowns += 1), (window.touchAt = [e.clientX, e.clientY])), { capture: true, passive: true });
-  // (what became of the last press: a phone too busy to notice the finger lifting takes a tap for a long press, and no click comes)
-  let last = [];
+  // (what became of the last presses, and on what: a phone too busy to notice the finger lifting takes a tap for a long
+  // press, and no click comes)
+  const presses = [];
+  const named = (e) => (e?.nodeType === 1 ? [e.tagName.toLowerCase(), ...(e.getAttribute("class") ?? "").trim().split(/\s+/).filter(Boolean).slice(0, 2)].join(".") : "the page");
   for (const what of ["pointerdown", "pointerup", "pointercancel", "contextmenu", "click"])
-    addEventListener(what, (e) => (what === "pointerdown" && (last = []), last.push([what, Math.round(e.timeStamp)])), { capture: true, passive: true });
-  window.touchLast = () => last.map(([what, t]) => `${what} +${t - last[0][1]}`);
+    addEventListener(
+      what,
+      (e) => {
+        if (what === "pointerdown") presses.push([]), presses.splice(0, presses.length - 3);
+        const p = presses.at(-1);
+        if (p && p.length < 8) p.push([what, Math.round(e.timeStamp), what === "pointerup" ? "" : ` on ${named(e.target)}`]);
+      },
+      { capture: true, passive: true },
+    );
+  const told = (p) => p.map(([what, t, on]) => `${what} +${t - p[0][1]}${on}`);
+  window.touchLast = () => told(presses.at(-1) ?? []);
+  window.touchStory = () => presses.map((p) => told(p).join(", "));
   const work = async () => {
     let back = {};
     for (;;) {
@@ -168,19 +180,42 @@ export async function handOn({ dist, port, say, openUrl, blank = "/touch-setup.h
   };
   /** where the page lies on the glass */
   let off = { x: 0, y: 0 };
+  /**
+   * ...while the keyboard has it pushed up. Since iOS 26 the page's own word on that can't be taken (WebKit 297779: it
+   * says 50 up, and shows none of it), so it's felt out: `at` is the state it was felt in.
+   */
+  let pushed = { at: "", x: 0, y: 0 };
+  /** a press that only a cover over everything feels (not what is under it, and the keyboard stays up): where the page says it was */
+  const feel = async (x, y, times = 6) => {
+    await js(`(() => {
+      const c = document.createElement("div");
+      c.id = "touch-cover";
+      c.popover = "manual";
+      c.style.cssText = "position:fixed;inset:-50vh 0;width:auto;height:auto;margin:0;padding:0;border:0;background:none;z-index:2147483647";
+      for (const what of ["touchstart", "touchend", "mousedown", "click"]) c.addEventListener(what, (e) => e.preventDefault(), { passive: false });
+      ([...document.querySelectorAll("dialog[open]")].at(-1) ?? document.documentElement).append(c);
+      try { c.showPopover(); } catch { /* an older Safari: on top by its z-index */ }
+      window.touchAt = null;
+      return 1;
+    })()`);
+    let hit = null;
+    try {
+      // (Safari's tips on a new phone take the first press or two for themselves)
+      for (let k = 0; k < times && !hit; k++) {
+        await finger({ do: "tap", x, y }, 180_000);
+        for (let i = 0; i < 20 && !(hit = await js("window.touchAt")); i++) await wait(120);
+      }
+    } finally {
+      await js(`document.getElementById("touch-cover")?.remove()`);
+    }
+    return hit;
+  };
   const settle = async () => {
-    await js(`(() => { const c = document.createElement("div"); c.id = "touch-cover"; c.style.cssText = "position:fixed;inset:0;z-index:2147483647"; document.documentElement.append(c); window.touchAt = null; return 1; })()`);
     const [w, h] = await js("[screen.width, screen.height]");
     const [x, y] = [Math.round(w / 2), Math.round(h * 0.42)];
-    let hit = null;
-    // (Safari's tips on a new phone take the first press or two for themselves)
-    for (let k = 0; k < 6 && !hit; k++) {
-      await finger({ do: "tap", x, y }, 180_000);
-      for (let i = 0; i < 20 && !(hit = await js("window.touchAt")); i++) await wait(120);
-    }
+    const hit = await feel(x, y);
     if (!hit) throw new Error("the finger presses, and the page feels nothing");
     off = { x: x - hit[0], y: y - hit[1] };
-    await js(`document.getElementById("touch-cover").remove()`);
     say("the page on the glass:", JSON.stringify({ screen: [w, h], off }));
   };
   /** the middle of something (or a place beside it), on the glass, once nothing lies over it */
@@ -193,9 +228,21 @@ export async function handOn({ dist, port, say, openUrl, blank = "/touch-setup.h
         let r = el.getBoundingClientRect();
         if (r.top < v.offsetTop + 4 || r.bottom > v.offsetTop + v.height - 4) { el.scrollIntoView({ block: "center", behavior: "instant" }); r = el.getBoundingClientRect(); }
         const x = r.left + r.width * ${0.5 + ox}, y = r.top + r.height * ${0.5 + oy}, top = document.elementFromPoint(x, y);
-        return { x: x - v.offsetLeft, y: y - v.offsetTop, on: !!top && (el.contains(top) || top.contains(el)), over: top ? top.tagName.toLowerCase() + "." + (top.getAttribute("class") ?? "") : "nothing", downs: window.touchDowns };
+        const at = [v.offsetLeft, v.offsetTop, scrollY, v.height].map(Math.round);
+        return { cx: x, cy: y, at, on: !!top && (el.contains(top) || top.contains(el)), over: top ? top.tagName.toLowerCase() + "." + (top.getAttribute("class") ?? "") : "nothing", downs: window.touchDowns };
       })()`);
-      if (last.on) return { ...last, x: last.x + off.x, y: last.y + off.y };
+      if (!last.on) continue;
+      const [ox2, oy2, , high] = last.at;
+      if (Math.abs(ox2) < 2 && Math.abs(oy2) < 2) return { ...last, x: last.cx + off.x - ox2, y: last.cy + off.y - oy2 };
+      const state = last.at.join();
+      if (pushed.at !== state) {
+        const [x, y] = [Math.round(last.cx - ox2 + off.x), Math.round(off.y + high * 0.45)];
+        const hit = await feel(x, y, 2);
+        pushed = hit ? { at: state, x: x - hit[0], y: y - hit[1] } : { at: state, x: off.x - ox2, y: off.y - oy2 };
+        say(`the page is pushed (offset ${oy2}, scrolled ${last.at[2]}, ${high} high): it lies at ${JSON.stringify([pushed.x, pushed.y])}, and says ${JSON.stringify([off.x - ox2, off.y - oy2])}`);
+        continue;
+      }
+      return { ...last, x: last.cx + pushed.x, y: last.cy + pushed.y };
     }
     throw new Error("none" in last ? `nothing at ${css} [${i}] (${last.none} of them)` : `${css} [${i}] can't be pressed: ${last.over} is there`);
   };
@@ -225,6 +272,14 @@ export async function handOn({ dist, port, say, openUrl, blank = "/touch-setup.h
         const p = await spot(css, i, offset);
         await finger({ do: "tap", x: p.x, y: p.y });
         if (!(await felt(p.downs, css))) continue;
+        const [hx, hy] = (await js("window.touchAt", 8000).catch(() => null)) ?? [p.cx, p.cy];
+        if (Math.hypot(hx - p.cx, hy - p.cy) > 8) {
+          // (it came down beside it: the page lies somewhere else than it says, and now we know where)
+          say(`${css} [${i ?? 0}]: pressed ${Math.round(hx - p.cx)}, ${Math.round(hy - p.cy)} beside it; the page is at`, p.at.join(" "));
+          pushed = { at: p.at.join(), x: p.x - hx, y: p.y - hy };
+          if (Math.abs(p.at[0]) < 2 && Math.abs(p.at[1]) < 2) off = { x: p.x - hx, y: p.y - hy };
+          continue;
+        }
         // a tap is a finger that lifts at once (some buttons act as it comes down, and never want a click); a long press,
         // or one the phone took for something else, is pressed again. (A page that has gone has nothing to say about it)
         for (const end = Date.now() + 1500 * patience; Date.now() < end; await wait(150)) {
@@ -241,11 +296,14 @@ export async function handOn({ dist, port, say, openUrl, blank = "/touch-setup.h
       const p = await spot(css);
       await finger({ do: "hold", x: p.x, y: p.y, s: ms / 1000 });
     },
-    drag: async (css, way, ms) => {
-      // (straight, from its middle to the end of the way)
-      const p = await spot(css);
+    drag: async (css, way, ms, offset) => {
+      // (straight, from where it takes hold to the end of the way; while the way stands still, it rests there first)
+      const p = await spot(css, 0, offset);
       const [dx, dy] = way.at(-1);
-      await finger({ do: "pull", x: p.x, y: p.y, tx: p.x + dx, ty: p.y + dy, speed: Math.max(60, Math.round((Math.hypot(dx, dy) / ms) * 1000)) });
+      const rest = Math.max(0, way.findIndex(([x, y]) => x || y)) * (ms / way.length);
+      const speed = Math.max(60, Math.round((Math.hypot(dx, dy) / (ms - rest)) * 1000));
+      // (a quick one is a flick: it lets go while it still moves)
+      await finger({ do: "pull", x: p.x, y: p.y, tx: p.x + dx, ty: p.y + dy, s: Math.max(50, rest) / 1000, speed, end: speed > 500 ? 0 : 0.05 });
     },
     // (its keyboard is up, from the tap before; the letters themselves are put in, as a finger on its keys would be minutes)
     type: (css, text) =>
