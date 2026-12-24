@@ -13,6 +13,8 @@
  * A game's own script is scripts/ios_touch/<game>.mjs: export default async (hand) => { ... }, with
  *   hand.open(path, { players, lang, store })   a phone just set up like this, at this address
  *   hand.tap(css, which)    hand.hold(css, ms)    hand.drag(css, [[x, y], ...], ms)
+ *   hand.tap(css, which, [0.4, 0])   not on its middle: so much of its width to the right, of its height down
+ *   hand.type(css, "words")   on the phone's own keyboard (tap the field first, as a finger would)
  *   hand.seen(css, ms)    hand.until(code, ms)    hand.js(code)    hand.wait(ms)
  *   hand.shot(name)    hand.film(name) -> stop()    hand.check(isIt, "what it means")
  *   hand.loud(ms)      how loud the page has been over this long (0: nothing came out)
@@ -172,18 +174,21 @@ async function iphone() {
   const s = `/session/${session.sessionId}`;
   const all = async (css) => (await wd("POST", `${s}/elements`, { using: "css selector", value: css })).map((x) => Object.values(x)[0]);
   const ELEMENT = "element-6066-11e4-a52e-4f735466cecf";
-  const finger = (el, moves) =>
+  const finger = (el, moves, [x, y] = [0, 0]) =>
     wd("POST", `${s}/actions`, {
-      actions: [{ type: "pointer", id: "finger", parameters: { pointerType: "touch" }, actions: [{ type: "pointerMove", duration: 0, origin: { [ELEMENT]: el }, x: 0, y: 0 }, { type: "pointerDown", button: 0 }, ...moves, { type: "pointerUp", button: 0 }] }],
+      actions: [{ type: "pointer", id: "finger", parameters: { pointerType: "touch" }, actions: [{ type: "pointerMove", duration: 0, origin: { [ELEMENT]: el }, x, y }, { type: "pointerDown", button: 0 }, ...moves, { type: "pointerUp", button: 0 }] }],
     });
   return {
     go: (url) => wd("POST", `${s}/url`, { url }),
     js: (code) => wd("POST", `${s}/execute/sync`, { script: `return (${code})`, args: [] }),
-    tap: async (css, i) => {
+    tap: async (css, i, off) => {
       const el = (await all(css)).at(i);
       if (!el) throw new Error(`nothing at ${css} [${i}]`);
-      await wd("POST", `${s}/element/${el}/click`, {});
+      if (!off) return void (await wd("POST", `${s}/element/${el}/click`, {}));
+      const r = await wd("GET", `${s}/element/${el}/rect`);
+      await finger(el, [{ type: "pause", duration: 70 }], [Math.round(off[0] * r.width), Math.round(off[1] * r.height)]);
     },
+    type: async (css, text) => void (await wd("POST", `${s}/element/${(await all(css))[0]}/value`, { text })),
     hold: async (css, ms) => finger((await all(css))[0], [{ type: "pause", duration: ms }]),
     drag: async (css, way, ms) => {
       const el = (await all(css))[0];
@@ -213,17 +218,20 @@ async function standIn() {
     const [x, y] = [r.x + r.width / 2, r.y + r.height / 2];
     await pg.mouse.move(x, y);
     await pg.mouse.down();
-    for (const [dx, dy] of way) await pg.mouse.move(x + dx, y + dy), await wait(ms / Math.max(1, way.length));
+    for (const [dx, dy] of way) await wait(ms / way.length), await pg.mouse.move(x + dx, y + dy);
     if (!way.length) await wait(ms);
     await pg.mouse.up();
   };
   return {
     go: (url) => pg.goto(url),
     js: (code) => pg.evaluate(code),
-    tap: async (css, i) => {
+    tap: async (css, i, off) => {
       const all = pg.locator(css);
-      await all.nth(i < 0 ? (await all.count()) + i : i).click({ timeout: 5000 });
+      const one = all.nth(i < 0 ? (await all.count()) + i : i);
+      const r = off && (await one.boundingBox());
+      await one.click({ timeout: 5000, ...(r ? { position: { x: r.width * (0.5 + off[0]), y: r.height * (0.5 + off[1]) } } : {}) });
     },
+    type: (css, text) => pg.locator(css).first().pressSequentially(text),
     hold: (css, ms) => touch(css, [], ms),
     drag: touch,
     shot: (name) => pg.screenshot({ path: join(OUT, `${name}.png`) }),
@@ -259,7 +267,8 @@ try {
       js: phone.js,
       hold: phone.hold,
       drag: phone.drag,
-      tap: (css, which = 0) => phone.tap(css, which),
+      type: phone.type,
+      tap: (css, which = 0, off) => phone.tap(css, which, off),
       shot: (name) => phone.shot(`${game}-${name}`),
       film: (name) => phone.film(`${game}-${name}`),
       async open(path, { players = 0, lang = "zh", store = {} } = {}) {
