@@ -72,6 +72,7 @@
 ## 交给别的对话
 
 - 全站的弹层（平台、两清、打碟都用）：2026-12-24 改了 `ui/screenAnchor.ts` 里量和写的先后，iPhone 上点弹层里的输入框、收起键盘时，滚下去的单子不再跳回最上面。摆的位置没变。
+- 手机派对（`games/party-server/src/client/phone/ui.tsx` 第 57 行，填房间码的框）：`autocorrect="off"` 写在 Preact 的标签上，在 iPhone 上反而是打开自动改字（Preact 把它当成 `el.autocorrect = "off"`，非空的字就是「开」），四个字母的房间码可能被改成单词。照 `tools/when/src/client/ui/Cities.tsx` 的做法，装上以后用 `setAttribute("autocorrect", "off")`；写成 `autoCorrect` 的（心里有数）和主站的 React 没有这个问题。（2026-12-24 看到的，没动它的代码）
 - 约时间：主站打开 /when 时的过场板（`src/lib/launch.ts`）换成亮的了，和页面一个颜色。以后（做完了，2026-12-23）「找个都醒着的时间」直接交给约时间发起投票：`/when/?c=城市,城市&t=20261227T0200Z`，那边怎么接见 when.md 的「跟外地的人视频」。
 
 ## 最近的改动
