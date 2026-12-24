@@ -37,6 +37,15 @@ export function enterLook(): void {
   }
 }
 
+/** This tab is looking at it again: its back office page came back whole (back.ts), after a buyer's page ended the look. */
+export function lookAgainAt(slug: string): void {
+  try {
+    sessionStorage.setItem(KEY, slug);
+  } catch {
+    // (no session storage: it never looked)
+  }
+}
+
 /** Back on a buyer's page, or leaving on purpose: this tab's back office is its own again. */
 export function stopLooking(): void {
   try {

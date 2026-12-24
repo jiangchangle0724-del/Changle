@@ -104,7 +104,7 @@ import { appliedNotice, decidedNotice, readApplication, readDecision, type NewAp
 import { changedFields, planEdit, type Used } from "../engine/edit";
 import { looksPersonal } from "../engine/personal";
 import { GIVE_LENGTH, GIVE_RE, ITEM_RE, makeCode, OFFER_LENGTH, OFFER_RE, ORDER_LENGTH, ORDER_RE, PHOTO_RE, SLUG_RE, SPOT_RE, tidyOrderCode } from "../engine/ids";
-import { readHas } from "../engine/has";
+import { KEEPS, readHas } from "../engine/has";
 import { BUYER_PAGES, buyerPage, merchantRoute, USUAL_PAGES } from "../engine/routes";
 import { GIVE_MS, GIVES_MAX, readGive, takenNotice, yoursNotice, type Give } from "../engine/give";
 import { hotRanks, repeatShare } from "../engine/hot";
@@ -4145,6 +4145,20 @@ function held(req: Request, url: URL, res: Response): Response {
     .transform(res);
 }
 
+/**
+ * 回来就是原来的样子 (T124, src/client/back.ts): a page the browser may keep whole in its memory while another document is shown,
+ * and show again at once when it's gone back to. Safari never does with a page that says `no-store`. It's still never read
+ * from the disk, where it would be an old version's: it says it's never the same twice (`Vary: *`). Only for a phone that
+ * has said its service worker can put such a page away.
+ */
+function stays(req: Request, res: Response): Response {
+  if (res.status !== 200 || !res.headers.get("content-type")?.startsWith("text/html") || !readHas(req.headers.get("cookie")).has(KEEPS)) return res;
+  const headers = new Headers(res.headers);
+  headers.set("cache-control", "private, no-cache");
+  headers.set("vary", "*");
+  return new Response(res.body, { status: res.status, headers });
+}
+
 /** The first picture home shows (T61), as its page asks for it: 为你推荐's first tile with one, as a phone that remembers
  * nothing has it (T113, src/engine/foryou.ts homeRow); a small square. (A phone that remembers what it likes may have
  * another there: then this one is asked for early, no more. Where promoted goods stand first, each phone has an order of
@@ -4768,7 +4782,7 @@ export default {
       if (await mayPass(env.WRITES, whereFrom(req))) await beacon(req, env, url).catch(() => console.error("tuan event batch failed"));
       return new Response(null, { status: 204 });
     }
-    if (parts[0] !== "api") return held(req, url, await page(req, env, url, parts));
+    if (parts[0] !== "api") return stays(req, held(req, url, await page(req, env, url, parts)));
     // the guard at the door (site/worker/guard.ts): how often one network may ask, and change something
     const net = whereFrom(req);
     if (!(await mayPass(env.ASKS, net)) || (req.method !== "GET" && !(await mayPass(env.WRITES, net)))) return tooFast();

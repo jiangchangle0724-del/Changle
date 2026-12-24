@@ -3,6 +3,7 @@ import { Check } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { Lang } from "../i18n";
 import { art } from "../lib/art";
+import { Tick } from "../lib/tick";
 import { fetchFaces, type Mood } from "../online/table/Guest";
 import { fingersLeft, PROMPTS_FLIP, type Fingers } from "../shared/prompts";
 import { prop } from "../ui/props";
@@ -216,6 +217,7 @@ export function PromptPeople({
                 {from.length > most && <b className="tabular">+{from.length - most + 1}</b>}
               </span>
             )}
+            {onTap && !sits && <Tick key="tick" />}
           </button>
         );
       })}

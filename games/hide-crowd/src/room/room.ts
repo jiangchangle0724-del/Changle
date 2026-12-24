@@ -47,6 +47,7 @@ import {
   SIMULATION_STEP_MS,
   glowOf,
   heatOf,
+  isDizzy,
   leanOf,
   modeSpeed,
   statueBeat,
@@ -1200,6 +1201,7 @@ export class Room {
             vy: r1(character.velocity?.y ?? 0),
             p: character.pose
           };
+          if (isDizzy(character, now)) avatar.z = 1;
           if (mine && character === mine) avatar.me = 1;
           if (index === taggerBody && taggerName) {
             avatar.by = taggerName;
@@ -1269,7 +1271,8 @@ export class Room {
           ? {
               ...(mine.kind === "trickster" ? { trickster: true } : {}),
               ...(game.hot?.holder === id && game.phase === "playing" ? { heat: r2(heatOf(game, now)), lean: ((lean) => (lean === null ? null : r2(lean)))(leanOf(game, now)) } : {}),
-              punchReadyAt: mine.cooldownUntil,
+              // (dizzy from a wrong punch: not before that's over, however soon the fist is)
+              punchReadyAt: Math.max(mine.cooldownUntil, mine.dizzyUntil ?? 0),
               blendReadyAt: mine.blendCooldownUntil,
               maxSpeed: r2(modeSpeed(game, id, characterMaxSpeed(mine, game.arena, now))),
               distracts: mine.distracts ?? 0,

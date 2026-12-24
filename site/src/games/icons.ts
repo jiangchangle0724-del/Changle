@@ -1,6 +1,6 @@
 /** Each game's line icon, for small places (a history row, the TV's cards). Big places show its picture instead (lib/art.ts). */
 import type { LucideIcon } from "lucide-react";
-import { ArrowDownToLine, Club, Crown, Dices, Disc3, Drama, Footprints, GalleryHorizontalEnd, Grab, Hand, Luggage, MessageSquareQuote, Music, PenLine, LoaderPinwheel, Snowflake, Soup, Spade, Speech, StickyNote, Trophy, UsersRound, VenetianMask, Wine } from "lucide-react";
+import { ArrowDownToLine, Club, Crown, Dices, Disc3, Drama, Droplets, Footprints, GalleryHorizontalEnd, Grab, Hand, Luggage, MessageSquareQuote, Music, PenLine, LoaderPinwheel, Snowflake, Soup, Spade, Speech, StickyNote, Trophy, UsersRound, VenetianMask, Wine } from "lucide-react";
 import type { GameId } from "./registry";
 
 export const GAME_ICONS: Record<GameId, LucideIcon> = {
@@ -20,6 +20,7 @@ export const GAME_ICONS: Record<GameId, LucideIcon> = {
   undercover: VenetianMask,
   straightface: Speech,
   orderup: Soup,
+  spill: Droplets,
   tune: Music,
   punchline: MessageSquareQuote,
   draw: PenLine,

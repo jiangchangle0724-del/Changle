@@ -349,7 +349,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
         ["Who judges?", "Whoever holds the phone. If nobody wants to, tap Phone judges and stand it up facing everyone: it sees who moves. The picture stays on the phone and is never uploaded."],
       ],
     },
-    like: ["limbo", "dance", "tune"],
+    like: ["spill", "limbo", "dance"],
   },
 
   wheel: {
@@ -404,6 +404,30 @@ const WORDS: Partial<Record<GameId, Found>> = {
       items: few(BANKS.daily, 8).map(({ a, b }) => t(`${a.zh} / ${b.zh}`, `${a.en} / ${b.en}`)),
       tail: t(`一共 ${words} 多组，还有温哥华的和成人的。`, `There are ${words}+, with a Vancouver set and one for adults.`),
     },
+  },
+
+  spill: {
+    zh: {
+      title: "端稳了：手机当碗的体感游戏，谁先洒谁输",
+      about: "手机平放在掌心就是一碗快满出来的汤。音乐慢的时候动一点就洒，音乐快的时候去碰别人的手，最后一碗没洒的赢。{min} 到 {max} 人，不用下载，免费。",
+      steps: ["每人用自己的手机进同一桌，点「端起来」，把手机平放在掌心。", "小火：音乐慢，动一点就洒，别动。", "大火：音乐快，可以快走，可以伸手去碰别人的手和小臂。不推人，不跑。", "洒了就出局，最后一碗没洒的赢。三局两胜。"],
+      asks: [
+        ["只有一部手机能玩吗？", "能，玩「传碗」：围着桌子传这碗汤，音乐停在谁手里，或者在谁手里洒了，就罚谁。两个人就能开。"],
+        ["手机没反应怎么办？", "点「端起来」时手机会问能不能用动作感应，选允许。微信里拿不到，点右上角换到 Safari 或 Chrome 打开。"],
+        ["会不会一走路就洒？", "不会。每部手机先量三秒自己的底噪，端平了慢慢走是够稳的；被人碰一下、手一抖才会洒。"],
+      ],
+    },
+    en: {
+      title: "Don't Spill: a motion party game for phones",
+      about: "Your phone is a full bowl of soup. Hold still while the music is slow, bump the others when it is fast. Last full bowl wins. {min} to {max} players, free.",
+      steps: ["Everyone joins the same table on their own phone, taps Pick it up and lays it flat on a palm.", "Simmer: the music is slow and one jolt spills it. Hold still.", "Boil: the music is fast. Walk, reach, and nudge other people's hands and forearms. No pushing, no running.", "Spill and you're out. The last full bowl wins the round, best of three."],
+      asks: [
+        ["Can we play with one phone?", "Yes, that's Pass the Bowl: send it round the table. If the music stops on you, or it spills on you, you pay. Two people are enough."],
+        ["My phone doesn't react.", "It asks to use motion when you tap Pick it up: choose Allow. Inside WeChat it can't, so open the page in Safari or Chrome."],
+        ["Does walking spill it?", "Not if you're careful. Each phone first measures its own noise for three seconds, and a level, steady walk is within the limit. A bump isn't."],
+      ],
+    },
+    like: ["freeze", "limbo", "dance"],
   },
 
   orderup: {
@@ -596,7 +620,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
         ["What if I've never danced?", "Every part is taught before you dance it. Start with a practice dance, then try a hit song."],
       ],
     },
-    like: ["freeze", "dj", "limbo"],
+    like: ["freeze", "spill", "limbo"],
   },
 
   hangon: {

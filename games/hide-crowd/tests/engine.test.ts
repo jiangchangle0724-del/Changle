@@ -55,7 +55,18 @@ import {
   nextMatchWake,
   OVERTIME_CLEAR_MS,
   MIN_CROWD_LEFT,
-  NPC_FOUL_STUN_MS,
+  DIZZY_MS,
+  DIZZY_WARM_MS,
+  PUNCH_COOLDOWN_MS,
+  SORE_LATELY_MS,
+  SORE_MORE_MS,
+  SORE_MOST_MS,
+  SORE_MS,
+  createWarmUp,
+  enterCrowd,
+  isDizzy,
+  isDown,
+  slipInto,
   LIGHT_SWITCHES,
   SWITCHES,
   SWITCH_DELAY_MS,
@@ -263,6 +274,104 @@ test("hitting a passer-by causes a short stun and does not award a tag", () => {
   assert.equal(result.characters.find((character) => character.ownerId === "player-one")?.fouls, 1);
 });
 
+/** What a wrong punch after a wrong punch costs: the player hits a passer-by set in front of them, each time as soon as they can. */
+function wrongPunches(times: number, options: Parameters<typeof createMatch>[4] = {}, wait = 0) {
+  let match = createMatch(players, 0, 7, "plaza", { scoreToWin: null, ...options });
+  match.endsAt = Number.MAX_SAFE_INTEGER;
+  let now = 1_000;
+  const waits: number[] = [];
+  for (let n = 0; n < times; n++) {
+    const hitter = characterForOwner(match, "player-one")!;
+    const passer = match.characters.find((body) => body.kind === "npc" && !body.gone)!;
+    for (const other of match.characters) if (other !== hitter && other !== passer) Object.assign(other, { x: 8, y: 50 });
+    Object.assign(hitter, { x: 40, y: 28, facing: 0 });
+    Object.assign(passer, { x: 45, y: 28, stunnedUntil: 0, dizzyUntil: undefined });
+    match = advanceMatch(startPunch(match, "player-one", now), now + 160, {});
+    const landed = now + 160;
+    assert.equal(match.events.at(-1)?.t, "foul", `punch ${n + 1}`);
+    now = Math.max(characterForOwner(match, "player-one")!.cooldownUntil, characterForOwner(match, "player-one")!.stunnedUntil) + wait;
+    waits.push(now - wait - landed);
+    match = advanceMatch(match, now, {});
+  }
+  return { waits, match, now };
+}
+
+test("a wrong punch has its price: a sore fist, and a sorer one for each in a row; it's forgotten after a while", () => {
+  // (Steve, 2026-12-24: it used to be over before the next punch would have been ready anyway)
+  assert.ok(DIZZY_MS > PUNCH_COOLDOWN_MS && SORE_MS >= DIZZY_MS * 1.5);
+  assert.deepEqual(wrongPunches(5).waits, [SORE_MS, SORE_MS + SORE_MORE_MS, SORE_MOST_MS, SORE_MOST_MS, SORE_MOST_MS]);
+  assert.deepEqual(wrongPunches(3, {}, SORE_LATELY_MS).waits, [SORE_MS, SORE_MS, SORE_MS], "one now and then costs the least");
+  // the fist is no use until then, and it goes with its player into another body
+  const { match, now } = wrongPunches(1);
+  const sore = characterForOwner(match, "player-one")!;
+  assert.equal(startPunch(match, "player-one", now - 1), match);
+  assert.notEqual(startPunch(match, "player-one", now), match);
+  const other = match.characters.find((body) => body.kind === "npc")!;
+  slipInto(sore, other);
+  assert.deepEqual([other.ownerId, other.cooldownUntil, other.wrongAt?.length, sore.wrongAt], ["player-one", now, 1, undefined]);
+});
+
+test("in the lobby's warm-up, and with the hot dumpling in hand, a wrong punch leaves no sore fist", () => {
+  const { waits } = wrongPunches(2, { mode: "hot" });
+  assert.deepEqual(waits, [SORE_MS, SORE_MS + SORE_MORE_MS], "someone without it pays like anyone");
+  const holding = createMatch(players, 0, 7, "plaza", { mode: "hot" });
+  holding.hot = { ...holding.hot!, holder: "player-one", nextAt: null, fuseAt: 60_000, latest: 60_000, lasts: 60_000 };
+  const passer = holding.characters.find((body) => body.kind === "npc")!;
+  for (const other of holding.characters) Object.assign(other, { x: 8, y: 50 });
+  Object.assign(characterForOwner(holding, "player-one")!, { x: 40, y: 28, facing: 0 });
+  Object.assign(passer, { x: 45, y: 28 });
+  const held = characterForOwner(advanceMatch(startPunch(holding, "player-one", 1_000), 1_160, {}), "player-one")!;
+  assert.equal(held.stunnedUntil, 1_160 + DIZZY_MS);
+  assert.equal(held.cooldownUntil, 1_000 + PUNCH_COOLDOWN_MS, "the fuse is price enough");
+  let warm = enterCrowd(createWarmUp(0, 7, "plaza"), { id: "player-one", name: "One" }, 0);
+  const me = characterForOwner(warm, "player-one")!;
+  const by = warm.characters.find((body) => body.kind === "npc")!;
+  for (const other of warm.characters) Object.assign(other, { x: 8, y: 50 });
+  Object.assign(me, { x: 40, y: 28, facing: 0 });
+  Object.assign(by, { x: 45, y: 28 });
+  warm = advanceMatch(startPunch(warm, "player-one", 1_000), 1_160, {});
+  assert.equal(characterForOwner(warm, "player-one")!.stunnedUntil, 1_160 + DIZZY_WARM_MS);
+  assert.equal(characterForOwner(warm, "player-one")!.wrongAt, undefined);
+});
+
+test("dizzy from a wrong punch, a player is on their feet and can be hit; on the floor nobody can", () => {
+  let match = createMatch(players, 0, 9, "plaza", { scoreToWin: null });
+  const passer = match.characters.find((body) => body.kind === "npc")!;
+  for (const other of match.characters) Object.assign(other, { x: 8, y: 50 });
+  Object.assign(characterForOwner(match, "player-one")!, { x: 40, y: 28, facing: 0 });
+  Object.assign(passer, { x: 45, y: 28 });
+  Object.assign(characterForOwner(match, "player-two")!, { x: 34, y: 28, facing: 0 });
+  match = advanceMatch(startPunch(match, "player-one", 1_000), 1_160, {});
+  const dizzy = characterForOwner(match, "player-one")!;
+  assert.ok(isDizzy(dizzy, 1_160) && !isDown(dizzy, 1_160) && dizzy.pose === "stunned");
+  assert.ok(isDown(passerNow(match, passer.id), 1_160), "whom they hit is down");
+  // a rival behind them lands one while they're at it
+  match = advanceMatch(startPunch(match, "player-two", 1_200), 1_360, {});
+  assert.equal(match.events.at(-1)?.t, "tag");
+  const tagged = characterForOwner(match, "player-one")!;
+  assert.equal(tagged.stunnedUntil, 1_360 + STUN_MS);
+  assert.ok(isDown(tagged, 1_400) && !isDizzy(tagged, 1_400), "down now: no longer dizzy on their feet");
+  assert.equal(characterForOwner(match, "player-two")!.score, 1);
+  // and nobody can hit them there: the next punch goes through
+  match = advanceMatch(match, 2_050, {});
+  match = advanceMatch(startPunch(match, "player-two", 2_100), 2_260, {});
+  assert.equal(match.events.at(-1)?.t, "swing");
+});
+
+test("a passer-by who punches the wrong one stands dizzy just as long: being dizzy gives nobody away", () => {
+  const match = createMatch(players, 0, 9, "plaza");
+  const [one, two] = match.characters.filter((body) => body.kind === "npc");
+  for (const other of match.characters) Object.assign(other, { x: 8, y: 50 });
+  Object.assign(one, { x: 40, y: 28, facing: 0, attackFrom: 9_000, attackResolveAt: 9_160 });
+  Object.assign(two, { x: 45, y: 28 });
+  const after = advanceMatch({ ...match, lastTickAt: 9_110 }, 9_160, {});
+  const puncher = passerNow(after, one.id);
+  assert.deepEqual([puncher.pose, puncher.stunnedUntil, puncher.dizzyUntil], ["stunned", 9_160 + DIZZY_MS, 9_160 + DIZZY_MS]);
+  assert.equal(puncher.fouls, 0);
+});
+
+const passerNow = (match: MatchState, id: string) => match.characters.find((body) => body.id === id)!;
+
 const tricksters = [{ id: "trick-one", name: "Tess" }, { id: "trick-two", name: "Tom" }];
 
 /** A player and a trickster face to face, a passer-by beside, everyone else far away. */
@@ -316,7 +425,7 @@ test("a punch a trickster draws: it goes down like a passer-by, the puncher's st
   assert.equal(trick.pose, "stunned");
   assert.equal(puncher.score, 0, "no point for the puncher");
   assert.equal(puncher.fouls, 1);
-  assert.equal(puncher.stunnedUntil, 160 + NPC_FOUL_STUN_MS);
+  assert.equal(puncher.stunnedUntil, 160 + DIZZY_MS);
   // it gets up in another body, far away; the body it leaves is a passer-by's
   const lying = after.characters.indexOf(trick);
   for (let at = 200; at <= 160 + STUN_MS + 100; at += 50) after = advanceMatch(after, at, {});

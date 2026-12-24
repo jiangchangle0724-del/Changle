@@ -1,5 +1,6 @@
 /* 藏在人群里 · Hide in the Crowd at the table: run with `npx tsx tests/hide.test.ts` */
 import { HOW } from "../src/games/how";
+import { HINTS } from "../src/games/hints";
 import { GAME_BY_ID, GAMES } from "../src/games/registry";
 import { freshRoom, RoomEngine } from "../src/shared/engine/room";
 import { ONLINE_GAMES, ONLINE_MIN, type HideView } from "../src/shared/protocol";
@@ -76,7 +77,7 @@ test("its card: an online game at changle.ca/g/hide-in-the-crowd, last on the bo
   const route = parse("/g/hide-in-the-crowd/play");
   ok(route.kind === "game" && route.id === "hide", "its one-phone address opens the practice page");
   const { how, custom } = HOW.hide;
-  for (const text of [g.name.zh, g.name.en, g.blurb.zh, g.blurb.en, how.zh, how.en, custom!.zh, custom!.en, g.solo!.hint.zh, g.solo!.hint.en])
+  for (const text of [g.name.zh, g.name.en, g.blurb.zh, g.blurb.en, how.zh, how.en, custom!.zh, custom!.en, HINTS.hide!.zh, HINTS.hide!.en])
     ok(!/[—–“”‘’]/.test(text), `no em dashes or curly quotes: ${text.slice(0, 24)}`);
   ok(!/喝|drink|sip/i.test(custom!.zh + custom!.en), "with the table's own penalty, nothing says drink");
 });

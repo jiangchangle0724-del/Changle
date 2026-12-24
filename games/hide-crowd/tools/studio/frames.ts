@@ -185,7 +185,7 @@ const film: Record<string, (kit: PeopleKit) => string[]> = {
     }, { high: 4.0, pitch: 21, y: 1.5 });
     const cast = [put(set, kit, 13, -2.4, 0.1, 30), put(set, kit, 5, -1.3, -1.0, 14), put(set, kit, 0, 0, 0.35, 2), put(set, kit, 12, 1.3, -0.95, -16), put(set, kit, 3, 2.4, 0.15, -30)];
     let now = 0;
-    for (let index = 0; index < 90; index++, now += FRAME) for (const person of cast) person.update(FRAME / 1000, now, 0, "idle", "hide", "calm", false);
+    for (let index = 0; index < 90; index++, now += FRAME) for (const person of cast) person.update(FRAME / 1000, now, 0, "idle", "calm", false);
     // (where the page puts the 团子 and its ring: ui/Frames.tsx)
     const on = (x: number, y: number, z: number) => {
       const at = new THREE.Vector3(x, y, z).project(set.camera);
@@ -222,7 +222,7 @@ const film: Record<string, (kit: PeopleKit) => string[]> = {
     const shots: string[] = [];
     const per = Math.round(stride / step);
     for (let index = 0; index < per * strides; index++, now += step) {
-      for (const person of cast) person.update(step / 1000, now, pace(person), "walk", "hide", "calm", false);
+      for (const person of cast) person.update(step / 1000, now, pace(person), "walk", "calm", false);
       const last = index - per * (strides - 1);
       if (last >= 0 && Math.floor(((last + 1) * COUNT) / per) > Math.floor((last * COUNT) / per)) {
         const share = shots.length / COUNT;
@@ -273,13 +273,13 @@ const film: Record<string, (kit: PeopleKit) => string[]> = {
     const shots: string[] = [];
     let now = 0;
     const cast = [you, them, passer];
-    for (; now < 1_500; now += FRAME) for (const person of cast) person.update(FRAME / 1000, now, 0, "idle", "hide", "calm", false);
+    for (; now < 1_500; now += FRAME) for (const person of cast) person.update(FRAME / 1000, now, 0, "idle", "calm", false);
     const from = now;
     let struck = false;
     for (let into = -200; into <= 1_060; into += FRAME) {
       const at = from + 200 + into;
       const pose = into < 0 ? "idle" : into < HIT ? "windup" : into < HIT + 220 ? "punch" : "idle";
-      you.update(FRAME / 1000, at, 0, pose, "swing", "calm", false);
+      you.update(FRAME / 1000, at, 0, pose, "calm", false);
       if (into >= HIT && !struck) {
         struck = true;
         effects.punch(-0.95, 0.15, THREE.MathUtils.degToRad(80), at);
@@ -287,8 +287,8 @@ const film: Record<string, (kit: PeopleKit) => string[]> = {
         // (knocked down away from the blow)
         them.root.rotation.y = THREE.MathUtils.degToRad(-82);
       }
-      them.update(FRAME / 1000, at, 0, into >= HIT ? "stunned" : "idle", "tag", "calm", false);
-      passer.update(FRAME / 1000, at, 0, "idle", "hide", into > HIT + 60 ? "watch" : "calm", false);
+      them.update(FRAME / 1000, at, 0, into >= HIT ? "stunned" : "idle", "calm", false);
+      passer.update(FRAME / 1000, at, 0, "idle", into > HIT + 60 ? "watch" : "calm", false);
       const flown = Math.min(1, Math.max(0, (into - HIT - 40) / 620));
       out.visible = into > HIT + 40;
       out.position.set(0.85 + flown * 0.95, 1.9 + Math.sin(flown * Math.PI * 0.62) * 1.32, 0.3);
@@ -334,14 +334,14 @@ film.hot = (kit) => {
   const TAKEN = [120, 460, 830, 950, 1_350, 2_000, 2_420, 2_640];
   const shots: string[] = [];
   let struck = false;
-  for (let index = 0; index < 60; index++) for (const person of cast) person.update(FRAME / 1000, index * FRAME, 0, "idle", "hide", "calm", false);
+  for (let index = 0; index < 60; index++) for (const person of cast) person.update(FRAME / 1000, index * FRAME, 0, "idle", "calm", false);
   over(999, {});
   for (let into = 0; into <= 2_700; into += FRAME) {
     const at = 1_000 + into;
     const run = going(-2.3, -0.1, 0, 720, into);
     you.root.position.x = run.x;
     const pose = into < 720 ? "walk" : into < HIT - 160 ? "idle" : into < HIT ? "windup" : into < HIT + 220 ? "punch" : "idle";
-    you.update(FRAME / 1000, at, run.speed, pose, "swing", "calm", false);
+    you.update(FRAME / 1000, at, run.speed, pose, "calm", false);
     if (into >= HIT && !struck) {
       struck = true;
       effects.punch(-0.1, 0.35, THREE.MathUtils.degToRad(88), at);
@@ -349,8 +349,8 @@ film.hot = (kit) => {
       turned(them, -88);
     }
     if (into > 1_800) turned(you, 60);
-    them.update(FRAME / 1000, at, 0, into >= HIT && into < HIT + 750 ? "stunned" : into >= BOOM ? "stunned" : "idle", "tag", into > 1_700 ? "fright" : "calm", false);
-    for (const passer of cast.slice(2)) passer.update(FRAME / 1000, at, 0, "idle", "hide", into > HIT + 60 ? "watch" : "calm", false);
+    them.update(FRAME / 1000, at, 0, into >= HIT && into < HIT + 750 ? "stunned" : into >= BOOM ? "stunned" : "idle", into > 1_700 ? "fright" : "calm", false);
+    for (const passer of cast.slice(2)) passer.update(FRAME / 1000, at, 0, "idle", into > HIT + 60 ? "watch" : "calm", false);
     const mine = into < HIT + 60;
     faces.shock.visible = mine;
     faces.happy.visible = !mine;
@@ -395,7 +395,7 @@ film.crown = (kit) => {
   const TAKEN = [80, 560, 800, 1_180, 1_640, 1_760, 2_060, 2_520];
   const shots: string[] = [];
   let struck = false;
-  for (let index = 0; index < 60; index++) for (const person of cast) person.update(FRAME / 1000, index * FRAME, 0, "idle", "hide", "calm", false);
+  for (let index = 0; index < 60; index++) for (const person of cast) person.update(FRAME / 1000, index * FRAME, 0, "idle", "calm", false);
   over(999, {});
   for (let into = 0; into <= 2_600; into += FRAME) {
     const at = 1_000 + into;
@@ -403,7 +403,7 @@ film.crown = (kit) => {
     you.root.position.x = run.x;
     if (into > 700) turned(you, 88);
     const pose = into < 780 ? "idle" : into < 1_480 ? "walk" : into < HIT - 160 ? "idle" : into < HIT ? "windup" : into < HIT + 220 ? "punch" : "idle";
-    you.update(FRAME / 1000, at, run.speed, pose, "swing", "calm", false);
+    you.update(FRAME / 1000, at, run.speed, pose, "calm", false);
     if (into >= HIT && !struck) {
       struck = true;
       effects.punch(0.02, 0.35, THREE.MathUtils.degToRad(88), at);
@@ -411,8 +411,8 @@ film.crown = (kit) => {
       turned(them, -88);
     }
     if (into > 2_000) turned(you, 40);
-    them.update(FRAME / 1000, at, 0, into >= HIT ? "stunned" : "idle", "tag", "calm", false);
-    for (const passer of cast.slice(2)) passer.update(FRAME / 1000, at, 0, "idle", "hide", into > HIT + 60 ? "watch" : "calm", false);
+    them.update(FRAME / 1000, at, 0, into >= HIT ? "stunned" : "idle", "calm", false);
+    for (const passer of cast.slice(2)) passer.update(FRAME / 1000, at, 0, "idle", into > HIT + 60 ? "watch" : "calm", false);
     const won = into >= HIT + 240;
     faces.calm.visible = !won;
     faces.happy.visible = won;
@@ -454,7 +454,7 @@ film.statues = (kit) => {
   const AWAY = 3_250;
   const TAKEN = [250, 760, 1_420, 2_150, 2_480, 2_860, 3_550, 3_950];
   const shots: string[] = [];
-  for (let index = 0; index < 60; index++) for (const person of cast) person.update(FRAME / 1000, index * FRAME, 0, "idle", "hide", "calm", false);
+  for (let index = 0; index < 60; index++) for (const person of cast) person.update(FRAME / 1000, index * FRAME, 0, "idle", "calm", false);
   over(999, { beat: { phase: "go", n: 0, sinceMs: 1_000, laps: 1 } });
   /** how far each has walked by now: they stop with the stop, all but the one in the middle */
   const walked = (index: number, into: number) => {
@@ -470,7 +470,7 @@ film.statues = (kit) => {
       const speed = Math.max(0, now - before) / SCENE_PER_WORLD / (FRAME / 1000);
       person.root.position.x = from[index] + now;
       const out = index === 1 && into >= SEEN;
-      person.update(FRAME / 1000, at, out ? 0 : speed, out ? "stunned" : speed > 0.3 ? "walk" : "idle", "tag", into > SEEN && index !== 1 ? "watch" : "calm", false);
+      person.update(FRAME / 1000, at, out ? 0 : speed, out ? "stunned" : speed > 0.3 ? "walk" : "idle", into > SEEN && index !== 1 ? "watch" : "calm", false);
     });
     const x = cast[0].root.position.x;
     faces.calm.visible = into < STOP || into > AWAY;
