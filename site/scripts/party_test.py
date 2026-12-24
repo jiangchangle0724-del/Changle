@@ -2015,6 +2015,8 @@ def t_postit_phone(browser):
 
     pg.goto(BASE + "#/g/postit", wait_until="networkidle")
     pg.wait_for_selector(".pi-shelf")
+    # (the built site puts the shared party.css last, vite's own server puts it first: here as people get it)
+    pg.evaluate("() => { const s = [...document.querySelectorAll('style[data-vite-dev-id]')].find((e) => e.dataset.viteDevId.endsWith('/styles/party.css')); s && document.head.append(s) }")
     pg.wait_for_timeout(2300)
     ok(not card(), "nobody is told to turn a phone that goes up on a forehead anyway")
     ok(taller() == 0, "the shelf stands still under a thumb: it is no taller than the glass")
