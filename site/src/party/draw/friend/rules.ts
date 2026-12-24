@@ -48,6 +48,9 @@ export const linesIn = (lines: readonly Ink[], n = lines.length) => lines.slice(
 
 /* ------------------------------------------------------------ guessing */
 
+/** How many characters a word has to somebody guessing it in Chinese. */
+export const zhLetters = (word: T) => zhPieces(word.zh).length;
+
 /** The word in pieces, and the pieces to find them among: the same ones each time the same link is opened. */
 export function piecesOf(word: T, zh: boolean, seed: number): { all: string[]; right: string[] } {
   const roll = dice(seed);

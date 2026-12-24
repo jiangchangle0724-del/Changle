@@ -5,6 +5,7 @@
  *   /tools, /wish     the other home tabs   /g/<slug>/play     the game, on one phone (?c=: a link
  *   /tools/<tool>     a tool on its page                         of the game's own, 猜歌名's challenges)
  *                     (currency, clock, price; ?t=&c=… : a time or a sum someone sent)
+ *                                                            /g/draw-and-guess/guess   画给朋友猜: a drawing that is its link (?c=)
  *   /games/<id>       games for an occasion
  *   /wish/<number>    the wish jar with that wish's star out   /wish/new: with a paper to write on
  *   /tools/finance    心里有数 · MoneyLens, which lives at money.changle.ca: the way in from there
@@ -51,7 +52,8 @@ export type AdminDesk = "now" | "numbers" | "content" | "members" | "settings";
 export type Route =
   /** `wish`: one wish's own address, on the wish tab, or a new one to write */
   | { kind: "home"; tab: HomeTab; game?: GameId; open?: "settings" | "login"; wish?: number | "new" }
-  | { kind: "game"; id: GameId; c?: string }
+  /** `guess`: 画给朋友猜, a drawing sent as a link (`c`), or one to be made (party/draw/friend) */
+  | { kind: "game"; id: GameId; c?: string; guess?: true }
   /** `q`: what a link sent round carries (a time and its cities; an amount), as the address has it */
   | { kind: "tool"; id: ToolId; q?: string }
   | { kind: "collection"; id: CollectionId }
@@ -158,9 +160,12 @@ export function parse(pathname: string, search = ""): Route {
   if ((m = /^\/games\/([a-z]+)$/.exec(p)) && isCollectionId(m[1])) return { kind: "collection", id: m[1] };
   if (p === "/settings") return { kind: "home", tab: "party", open: "settings" };
   if (p === "/login") return { kind: "home", tab: "party", open: "login" };
-  if ((m = /^\/g\/([A-Za-z0-9-]+)(\/play)?$/.exec(p))) {
+  if ((m = /^\/g\/([A-Za-z0-9-]+)(\/play|\/guess)?$/.exec(p))) {
     const id = gameFrom(m[1]);
-    if (id) {
+    const guess = m[2] === "/guess";
+    // (what a chat took for part of the link comes off its end)
+    if (guess && id === "draw") return { kind: "game", id, guess, c: /^[\w-]{1,1600}/.exec(new URLSearchParams(search).get("c") ?? "")?.[0] };
+    if (id && !guess) {
       const g = GAME_BY_ID[id];
       // a game that plays from a big screen (the DJ booth) is played at that screen's address
       if (m[2] && g.speaker) return { kind: "tv", game: id };
@@ -218,7 +223,7 @@ export function pathOf(r: Route): string {
     case "home":
       return r.game ? `/g/${GAME_BY_ID[r.game].slug}` : r.tab === "party" ? "/" : `/${r.tab}${r.wish ? `/${r.wish}` : ""}`;
     case "game":
-      return `/g/${GAME_BY_ID[r.id].slug}/play${r.c ? `?c=${r.c}` : ""}`;
+      return `/g/${GAME_BY_ID[r.id].slug}/${r.guess ? "guess" : "play"}${r.c ? `?c=${r.c}` : ""}`;
     case "tool":
       return `/tools/${r.id}${r.q ? `?${r.q}` : ""}`;
     case "finance":

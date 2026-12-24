@@ -26,6 +26,7 @@ import { TOOLS, type ToolId } from "../src/tools/ids";
 import { csp } from "./csp";
 import { drawCards } from "./cards";
 import { type Built, filesOf, openings, withOpening } from "./openings";
+import { openingGuess } from "./openingGuess";
 import { openingWish, WISH_LIGHT } from "./openingWish";
 
 const SITE = "https://changle.ca";
@@ -142,6 +143,24 @@ for (const world of WORLDS.filter((w) => w !== "table"))
 // picture of its own (openings.ts), and a link to one says what it is in a chat.
 const opening = openings(html, built);
 rmSync(dirname(MANIFEST), { recursive: true });
+// 画给朋友猜: a drawing somebody sent is the address itself (/g/draw-and-guess/guess?c=…). What a chat shows of it is
+// the question, and it opens on a first picture of its own (openingGuess.ts)
+const DRAW = GAMES.find((g) => g.id === "draw")!;
+const guessOpening = openingGuess(html, built);
+write(
+  `g/${DRAW.slug}/guess.html`,
+  withOpening(
+    page({
+      title: "猜猜我画的是什么？ Guess what I drew",
+      description: "点开，看它一笔一笔亮起来，猜中了画一幅发回去。不用下载，不用注册。Open it, watch it light up line by line and guess, then draw one back. No app, no sign-up.",
+      path: null,
+      image: picture("guess-my-drawing"),
+      head: guessOpening.head,
+    }),
+    guessOpening,
+    DRAW.gel,
+  ),
+);
 // 猜歌名's challenge links open straight into the game (/g/name-that-tune/play?c=…): a page of its own for that
 // address, so a chat app's preview says what it is, and the game's own files come beside the first download
 const TUNE = GAMES.find((g) => g.id === "tune")!;
@@ -233,7 +252,7 @@ write("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="htt
 
 // The pages' policy (csp.ts), with the fingerprints of the scripts written in index.html, t.html, tv.html, wish.html and the cards themselves and
 // of the Tools tab's list of pages to get ready (lib/ahead.ts): any other script written into a page doesn't run.
-const inline = [...[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]), opening.table.script, opening.tv.script, ...cards.scripts, wishOpening.script, RULES_TEXT].map((text) => `'sha256-${createHash("sha256").update(text).digest("base64")}'`);
+const inline = [...[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]), opening.table.script, opening.tv.script, ...cards.scripts, wishOpening.script, guessOpening.script, RULES_TEXT].map((text) => `'sha256-${createHash("sha256").update(text).digest("base64")}'`);
 const headers = readFileSync(join(dist, "_headers"), "utf8");
 if (!headers.includes("{{csp}}")) throw new Error("dist/_headers has no {{csp}} to fill in: did public/_headers change?");
 // (local runs against a rooms server of their own: the pages may ask that one)
