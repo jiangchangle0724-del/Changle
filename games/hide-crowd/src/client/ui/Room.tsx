@@ -556,6 +556,7 @@ function PhoneRoom(props: PageProps & { code: string; role: Role; session: Sessi
         homeScreen={home.wanted}
         screenHref={view && !solo ? screenUrl(view.code, table) : null}
         line={solo || session.status !== "online" ? 0 : session.net.ms}
+        uneven={session.net.uneven}
         pictures={playing ? picturesASecond() : 0}
         leave={
           view

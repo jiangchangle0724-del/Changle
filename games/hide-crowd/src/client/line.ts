@@ -26,9 +26,11 @@ export interface NetStats {
   ms: number;
   /** it has been slow for a while (never of a page that's slow at its pictures itself: its pongs wait their turn as well) */
   slow: boolean;
+  /** slow only now and then: most of it comes in good time, so its number would say it's quick */
+  uneven: boolean;
 }
 
-export const NO_LINE: NetStats = { trip: 0, late: 0, behind: 0, ms: 0, slow: false };
+export const NO_LINE: NetStats = { trip: 0, late: 0, behind: 0, ms: 0, slow: false, uneven: false };
 /** a page that draws fewer pictures a second than this is what's slow, not its line */
 const DRAWS_WELL = 30;
 
@@ -71,7 +73,8 @@ export class LineKeeper {
     else if (this.since?.slow !== slow) this.since = { slow, at: now };
     const turned = this.since && now - this.since.at >= (slow ? SLOW_FOR_MS : WELL_FOR_MS);
     if (turned) this.since = null;
-    this.stats = { trip, late: at(sorted, 1), behind, ms, slow: turned ? slow : this.stats.slow };
+    const said = turned ? slow : this.stats.slow;
+    this.stats = { trip, late: at(sorted, 1), behind, ms, slow: said, uneven: said && ms < WELL_MS };
     return this.stats;
   }
 

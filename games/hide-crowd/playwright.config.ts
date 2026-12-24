@@ -9,6 +9,8 @@ const PORT = Number(process.env.E2E_PORT ?? 8787);
 const { defaultBrowserType: _ignored, ...iphone } = devices["iPhone 13"];
 const CHROMIUM = process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {};
 const IN_3D = /memory\.spec/;
+/** (these tell the browser what only Chromium can be told) */
+const NOT_WEBKIT = [IN_3D, /island\.spec/];
 
 export default defineConfig({
   testDir: "tests/e2e",
@@ -21,7 +23,7 @@ export default defineConfig({
   projects: [
     { name: "chromium", testIgnore: IN_3D, use: { browserName: "chromium", launchOptions: CHROMIUM } },
     { name: "3d", testMatch: IN_3D, use: { browserName: "chromium", launchOptions: { ...CHROMIUM, args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] } } },
-    ...(process.env.CI ? [{ name: "webkit", testIgnore: IN_3D, use: { browserName: "webkit" as const } }] : [])
+    ...(process.env.CI ? [{ name: "webkit", testIgnore: NOT_WEBKIT, use: { browserName: "webkit" as const } }] : [])
   ],
   webServer: {
     command: `npx wrangler dev --port ${PORT} --ip 127.0.0.1 --var ALLOW_TEST_SETTINGS:1 --var STANDALONE:1`,
