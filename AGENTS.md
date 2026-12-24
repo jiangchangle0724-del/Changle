@@ -39,7 +39,7 @@ Antigravity only when nothing else can do it. Ask Steve before bringing in an AI
 * **Antigravity** (Google, a year's plan; Gemini models, the successor of Gemini CLI): reading the
   whole repository or a long log at once, research with Google Search, pictures and music, in the
   Antigravity app. The last resort since 2026-12-12: its quota runs out, and Codex draws pictures
-  too (every 戏精大赏 backdrop is Codex's).
+  too (戏精大赏's backdrops are Codex's, its famous scenes' 豆包's).
 * **DeepSeek**: cheap, and strong at reasoning and code: game rules, scoring and matching, a second
   opinion on a change, cheap bulk Chinese text. The DeepSeek Harness app, or chat.deepseek.com.
 * **Kimi** and **豆包 (Doubao)**: long Chinese writing, Chinese web research, batches of Chinese
