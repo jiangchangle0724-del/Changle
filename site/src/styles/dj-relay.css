@@ -1,6 +1,6 @@
 /*
  * 禁词接歌 · Don't Sing It (Dec 24): two teams singing in turn, in 打碟. party/dj/relay/ (the phones, and the sign both
- * have) and party/dj/tv/Relay.tsx (the TV's stage, 1600 by 900). Red is the site's coral and blue its cyan; `--side` is
+ * have) and party/dj/tv/Relay.tsx (the TV's stage, 1600 by 900). Red is the site's coral and blue its cyan; `--rl-side` is
  * whichever team it's about.
  */
 
@@ -10,18 +10,23 @@
 .rlt,
 .rlt-team,
 .djr-nudge.is-relay {
-  --red: var(--gel-coral);
-  --blue: var(--gel-cyan);
+  --rl-red: var(--gel-coral);
+  --rl-blue: var(--gel-cyan);
 }
-.is-a,
-.turn-a {
-  --side: var(--red);
+/* (only in here: another game's .is-a is its own) */
+.rl.turn-a,
+.rlt.turn-a,
+.djr-nudge.turn-a,
+:is(.rl, .rl-setup, .rlt) .is-a {
+  --rl-side: var(--rl-red);
 }
-.is-b,
-.turn-b {
-  --side: var(--blue);
+.rl.turn-b,
+.rlt.turn-b,
+.djr-nudge.turn-b,
+:is(.rl, .rl-setup, .rlt) .is-b {
+  --rl-side: var(--rl-blue);
 }
-@property --side {
+@property --rl-side {
   syntax: "<color>";
   inherits: true;
   initial-value: #ff6b5e;
@@ -43,7 +48,7 @@
   position: absolute;
   inset: -34%;
   border-radius: 50%;
-  background: radial-gradient(closest-side, color-mix(in oklab, var(--side) 46%, transparent) 44%, color-mix(in oklab, var(--side) 16%, transparent) 66%, transparent);
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--rl-side) 46%, transparent) 44%, color-mix(in oklab, var(--rl-side) 16%, transparent) 66%, transparent);
   pointer-events: none;
 }
 .rl-sign > svg {
@@ -60,10 +65,10 @@
   opacity: 0;
 }
 .rl-bulb.is-on circle {
-  fill: color-mix(in oklab, var(--side) 26%, var(--color-paper));
+  fill: color-mix(in oklab, var(--rl-side) 26%, var(--color-paper));
 }
 .rl-bulb.is-on circle:first-child {
-  fill: var(--side);
+  fill: var(--rl-side);
   opacity: 0.5;
 }
 .rl-sign.is-ready .rl-bulb {
@@ -86,9 +91,9 @@
   overflow: hidden;
   border-radius: 50%;
   background:
-    radial-gradient(120% 90% at 50% 0%, color-mix(in oklab, var(--side) 62%, var(--color-bg)), color-mix(in oklab, var(--side) 24%, var(--color-bg)) 62%, var(--color-bg));
+    radial-gradient(120% 90% at 50% 0%, color-mix(in oklab, var(--rl-side) 62%, var(--color-bg)), color-mix(in oklab, var(--rl-side) 24%, var(--color-bg)) 62%, var(--color-bg));
   box-shadow:
-    inset 0 0 0 2px color-mix(in oklab, var(--side) 70%, transparent),
+    inset 0 0 0 2px color-mix(in oklab, var(--rl-side) 70%, transparent),
     inset 0 -18px 40px -18px rgba(0, 0, 0, 0.6);
   transition: background var(--dur-emphasis) linear;
   animation: rl-flip 760ms var(--ease-out) both;
@@ -107,7 +112,7 @@
   letter-spacing: 0;
   text-align: center;
   white-space: nowrap;
-  text-shadow: 0 0 calc(var(--sign) * 0.09) color-mix(in oklab, var(--side) 80%, transparent);
+  text-shadow: 0 0 calc(var(--sign) * 0.09) color-mix(in oklab, var(--rl-side) 80%, transparent);
 }
 .rl-secs {
   position: absolute;
@@ -117,7 +122,7 @@
   padding: 0 calc(var(--sign) * 0.04);
   border-radius: var(--r-pill);
   background: var(--color-bg);
-  box-shadow: 0 0 0 2px var(--side);
+  box-shadow: 0 0 0 2px var(--rl-side);
   color: var(--color-text);
   font: 800 calc(var(--sign) * 0.105) / 1.55 var(--font-display);
   text-align: center;
@@ -127,7 +132,7 @@
   display: none;
 }
 .rl-sign.is-low {
-  --side: var(--color-danger);
+  --rl-side: var(--color-danger);
 }
 .rl-sign.is-low .rl-secs {
   background: var(--color-danger);
@@ -144,7 +149,7 @@
 }
 /* a round lost: the word that was sung, struck through; or the lights out */
 .rl-sign.is-ban {
-  --side: var(--color-danger);
+  --rl-side: var(--color-danger);
 }
 .rl-face i {
   position: absolute;
@@ -173,7 +178,7 @@
   transform-origin: 50% 50%;
 }
 .rl-sign.is-dark {
-  --side: var(--color-text-3);
+  --rl-side: var(--color-text-3);
 }
 
 /* ------------------------------------------------------------------ on a phone: the way in */
@@ -280,11 +285,11 @@
   min-height: 132px;
   padding: var(--space-3);
   border-radius: var(--r-panel);
-  background: linear-gradient(color-mix(in oklab, var(--side) 30%, var(--color-surface)), color-mix(in oklab, var(--side) 12%, var(--color-surface)));
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--side) 40%, transparent);
+  background: linear-gradient(color-mix(in oklab, var(--rl-side) 30%, var(--color-surface)), color-mix(in oklab, var(--rl-side) 12%, var(--color-surface)));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--rl-side) 40%, transparent);
 }
 .rl-side.is-out {
-  --side: var(--color-text-3);
+  --rl-side: var(--color-text-3);
   display: flex;
   flex-wrap: wrap;
   min-height: 0;
@@ -299,7 +304,7 @@
   align-items: center;
   justify-content: space-between;
   margin: 0;
-  color: color-mix(in oklab, var(--side) 72%, var(--color-text));
+  color: color-mix(in oklab, var(--rl-side) 72%, var(--color-text));
   font: 800 var(--text-md) / 1.3 var(--font-text);
 }
 .rl-chip {
@@ -364,7 +369,7 @@
   display: none;
 }
 .djr-nudge.is-relay {
-  background: linear-gradient(100deg, color-mix(in oklab, var(--side) 78%, var(--color-text)), var(--side));
+  background: linear-gradient(100deg, color-mix(in oklab, var(--rl-side) 78%, var(--color-text)), var(--rl-side));
   color: var(--color-on-accent);
 }
 .rl {
@@ -377,7 +382,7 @@
   /* (the game's own bar over it, and the page's own margins) */
   min-height: calc(100svh - var(--bar-h) - 42px - var(--safe-top) - var(--safe-bottom));
   text-align: center;
-  transition: --side var(--dur-emphasis) linear;
+  transition: --rl-side var(--dur-emphasis) linear;
   animation: rl-in var(--dur-enter) linear both;
 }
 .rl.is-out {
@@ -395,8 +400,8 @@
   inset: 0;
   z-index: -1;
   background:
-    radial-gradient(120% 58% at 50% -6%, color-mix(in oklab, var(--side) 52%, transparent), transparent 76%),
-    radial-gradient(90% 40% at 50% 106%, color-mix(in oklab, var(--side) 22%, transparent), transparent 74%);
+    radial-gradient(120% 58% at 50% -6%, color-mix(in oklab, var(--rl-side) 52%, transparent), transparent 76%),
+    radial-gradient(90% 40% at 50% 106%, color-mix(in oklab, var(--rl-side) 22%, transparent), transparent 74%);
   pointer-events: none;
 }
 .rl-head {
@@ -424,7 +429,7 @@
   gap: var(--space-2);
   padding: 5px var(--space-3);
   border-radius: var(--r-pill);
-  color: color-mix(in oklab, var(--side) 76%, var(--color-text));
+  color: color-mix(in oklab, var(--rl-side) 76%, var(--color-text));
   font: 800 var(--text-sm) / 1.2 var(--font-text);
 }
 .rl-score.is-b {
@@ -432,8 +437,8 @@
 }
 /* (this phone's own team) */
 .rl-score.is-mine {
-  background: color-mix(in oklab, var(--side) 26%, var(--color-bg));
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--side) 60%, transparent);
+  background: color-mix(in oklab, var(--rl-side) 26%, var(--color-bg));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--rl-side) 60%, transparent);
 }
 .rl-score b {
   white-space: nowrap;
@@ -446,14 +451,14 @@
   width: 11px;
   height: 11px;
   border-radius: 50%;
-  box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--side) 60%, transparent);
+  box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--rl-side) 60%, transparent);
 }
 .rl-score i.is-on {
-  background: var(--side);
-  box-shadow: 0 0 10px var(--side);
+  background: var(--rl-side);
+  box-shadow: 0 0 10px var(--rl-side);
 }
 .rl-kicker {
-  color: color-mix(in oklab, var(--side) 60%, var(--color-text));
+  color: color-mix(in oklab, var(--rl-side) 60%, var(--color-text));
   font: 700 var(--text-sm) / 1.4 var(--font-text);
 }
 .rl h2 {
@@ -503,17 +508,17 @@
   overflow: hidden;
   border-radius: var(--r-panel);
   background: color-mix(in oklab, var(--color-bg) 62%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--side) 46%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--rl-side) 46%, transparent);
 }
 .rl-secret::before {
   content: "";
   position: absolute;
   inset: 0 0 auto;
   height: 6px;
-  background: repeating-linear-gradient(-52deg, var(--side) 0 10px, var(--color-bg) 10px 20px);
+  background: repeating-linear-gradient(-52deg, var(--rl-side) 0 10px, var(--color-bg) 10px 20px);
 }
 .rl-secret small {
-  color: color-mix(in oklab, var(--side) 70%, var(--color-text));
+  color: color-mix(in oklab, var(--rl-side) 70%, var(--color-text));
   font: 700 var(--text-md) / 1.3 var(--font-text);
 }
 /* (no bigger than whoever holds the phone needs: whoever mustn't see it may sit beside them) */
@@ -572,7 +577,7 @@
   padding: var(--space-3) 0 calc(var(--space-3) + var(--safe-bottom));
 }
 .rl-acts .ui-button-primary {
-  background: var(--side);
+  background: var(--rl-side);
 }
 .rl-two {
   display: grid;
@@ -602,7 +607,7 @@
   min-width: 74px;
   padding: var(--space-2) 4px;
   border-radius: var(--r-panel);
-  background: color-mix(in oklab, var(--side) 0%, var(--color-raised));
+  background: color-mix(in oklab, var(--rl-side) 0%, var(--color-raised));
   box-shadow: var(--shadow-flat);
   color: var(--color-text);
   font: 700 var(--text-sm) / 1.2 var(--font-text);
@@ -614,7 +619,7 @@
   justify-content: center;
   gap: var(--space-3);
   flex: 1 1 100%;
-  background: var(--side);
+  background: var(--rl-side);
   color: var(--color-on-accent);
   font-size: var(--text-lg);
 }
@@ -697,7 +702,7 @@
   font: 900 var(--text-4xl) / 1 var(--font-display);
 }
 .rl-won > b span {
-  color: var(--side);
+  color: var(--rl-side);
 }
 .rl-won > b i {
   color: var(--color-text-3);
@@ -824,10 +829,10 @@
   transition: opacity 600ms linear;
 }
 .rlt-wash.is-a {
-  background: radial-gradient(56% 86% at 31% 64%, color-mix(in oklab, var(--side) 62%, transparent), transparent 74%);
+  background: radial-gradient(56% 86% at 31% 64%, color-mix(in oklab, var(--rl-side) 62%, transparent), transparent 74%);
 }
 .rlt-wash.is-b {
-  background: radial-gradient(56% 86% at 87% 64%, color-mix(in oklab, var(--side) 62%, transparent), transparent 74%);
+  background: radial-gradient(56% 86% at 87% 64%, color-mix(in oklab, var(--rl-side) 62%, transparent), transparent 74%);
 }
 .rlt.turn-a .rlt-wash.is-a,
 .rlt.turn-b .rlt-wash.is-b {
@@ -882,7 +887,7 @@
   padding: 0 6px;
 }
 .rlt-team header b {
-  color: color-mix(in oklab, var(--side) 70%, var(--color-text));
+  color: color-mix(in oklab, var(--rl-side) 70%, var(--color-text));
   font: 900 44px / 1.2 var(--font-display);
 }
 .rlt-team header span {
@@ -893,11 +898,11 @@
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  box-shadow: inset 0 0 0 4px color-mix(in oklab, var(--side) 60%, transparent);
+  box-shadow: inset 0 0 0 4px color-mix(in oklab, var(--rl-side) 60%, transparent);
 }
 .rlt-team header i.is-in {
-  background: radial-gradient(circle at 36% 30%, color-mix(in oklab, var(--side) 36%, var(--color-paper)), var(--side) 62%);
-  box-shadow: 0 0 26px var(--side);
+  background: radial-gradient(circle at 36% 30%, color-mix(in oklab, var(--rl-side) 36%, var(--color-paper)), var(--rl-side) 62%);
+  box-shadow: 0 0 26px var(--rl-side);
   animation: djr-pop 420ms var(--ease-pop) both;
 }
 /* the word under tape */
@@ -911,17 +916,17 @@
   overflow: hidden;
   border-radius: 26px;
   background: color-mix(in oklab, var(--color-bg) 74%, transparent);
-  box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--side) 50%, transparent);
+  box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--rl-side) 50%, transparent);
 }
 .rlt-ban::before {
   content: "";
   position: absolute;
   inset: 0 0 auto;
   height: 14px;
-  background: repeating-linear-gradient(-52deg, var(--side) 0 18px, var(--color-bg) 18px 36px);
+  background: repeating-linear-gradient(-52deg, var(--rl-side) 0 18px, var(--color-bg) 18px 36px);
 }
 .rlt-ban small {
-  color: color-mix(in oklab, var(--side) 66%, var(--color-text));
+  color: color-mix(in oklab, var(--rl-side) 66%, var(--color-text));
   font: 700 22px / 1.3 var(--font-text);
 }
 .rlt-ban > span {
@@ -1040,7 +1045,7 @@
   left: 60px;
   height: 110px;
   border-radius: 50%;
-  background: radial-gradient(closest-side, color-mix(in oklab, var(--side) 74%, var(--color-text)), color-mix(in oklab, var(--side) 34%, transparent) 60%, transparent);
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--rl-side) 74%, var(--color-text)), color-mix(in oklab, var(--rl-side) 34%, transparent) 60%, transparent);
   opacity: 0.8;
 }
 .rlt-singer {
@@ -1082,7 +1087,7 @@
   font: 700 30px / 1.35 var(--font-text);
 }
 .rlt-line em {
-  color: color-mix(in oklab, var(--side) 60%, var(--color-text));
+  color: color-mix(in oklab, var(--rl-side) 60%, var(--color-text));
   font: 700 22px / 1.35 var(--font-text);
 }
 .rlt-nope {
@@ -1138,9 +1143,9 @@
   font-size: 150px;
 }
 .rlt-won strong {
-  color: color-mix(in oklab, var(--side) 76%, var(--color-text));
+  color: color-mix(in oklab, var(--rl-side) 76%, var(--color-text));
   font: 900 92px / 1.15 var(--font-display);
-  text-shadow: 0 0 70px color-mix(in oklab, var(--side) 70%, transparent);
+  text-shadow: 0 0 70px color-mix(in oklab, var(--rl-side) 70%, transparent);
   animation: rl-stamp 460ms var(--ease-pop) both;
 }
 .rlt-won b {
@@ -1150,7 +1155,7 @@
   font: 900 120px / 1 var(--font-display);
 }
 .rlt-won b span {
-  color: var(--side);
+  color: var(--rl-side);
 }
 .rlt-won b i {
   color: var(--color-text-3);
