@@ -1546,6 +1546,23 @@ first thing an empty editor offers, a new group buy's and a shop's own goods', i
 - **A sheet closed by a slip** is as it was when it's opened again. The rules' tests are lists in the ways people write
   them (`tests/paste.test.ts`, `tests/terms.test.ts`): one read wrong goes there first, then into the rules.
 
+## 一次加好照片
+
+Home shows the goods that have a photo first (全部商品), and a list pasted in has none (T132). 商品 says how many are
+without (`MyShop.bare`), and one sheet gives them theirs without the editor (`ui/PictureSheet.tsx`, `src/engine/pictures.ts`,
+`src/server/pictures.ts`; `GET`/`POST /tuan/api/my/shops/<slug>/pictures`):
+
+- **A square each**, the shop's own list's first, a good once whatever its options and wherever it's sold: a good is known
+  by its name. Photos picked together go to them in order; one tapped may take another's place, change places with
+  another's, or go. The squares are the pasted list's own (`ui/PhotoCells.tsx`). Closed by a slip, what was picked is there
+  as it's opened again.
+- **Saved**, each photo is on its good in every list that has none for it: taking orders, about to, or being written. A
+  good's first option has it, as from a pasted list. One that got a photo meanwhile keeps it, and an editor open elsewhere
+  hears (`items.photo` in the list's revision).
+- 推上首页 with nothing it can put there leads straight to it (`/tuan/my/goods?open=pictures`).
+
+`tests/pictures.test.ts`, `tests/e2e/bare.spec.ts`.
+
 ## 改了还没保存
 
 Every settings page of the back office does the same with a change until it's saved (T98, `ui/Unsaved.tsx`): 装修店铺,

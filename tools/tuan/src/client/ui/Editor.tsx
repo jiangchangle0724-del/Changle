@@ -38,6 +38,7 @@ import { DailyTick } from "./Daily";
 import { codeTerms, multiText, spendText } from "./Deals";
 import { DoorField } from "./DoorField";
 import { sendPhoto } from "./photos";
+import { photoProblem } from "./photos-my";
 import { useSoon } from "./soon";
 import { useLeaving } from "./Unsaved";
 import { IconEye } from "./icons-my";
@@ -433,16 +434,6 @@ function SheetFoot({ canRemove, onRemove, onDone, onNext }: { canRemove: boolean
 }
 
 /**
- * A picture: what it is now, and choosing another from the phone, sent at once (an item's picture,
- * and a shop's cover and logo, ShopEdit.tsx: `label`, the field's `name`, and `wide` for a cover).
- */
-/** What went wrong sending a picture, in words. */
-export function photoProblem(e: unknown): string {
-  const code = e instanceof ApiFail ? e.code : e instanceof Error && e.message === "big" ? "big" : "failed";
-  return t(code === "limit" ? "editPhotoLimit" : code === "network" ? "netDown" : code === "big" ? "editPhotoBig" : code === "signin" || code === "down" ? "signInStale" : "editPhotoErr");
-}
-
-/**
  * Pictures in a row (a shop's album, ShopEdit.tsx; a good's other pictures): each to take out, and
  * more from the phone, several picked at once (Steve, 2026-12-13), sent one after another, each in
  * the row as it's in. More picked than there's room for: as many as fit, and it says so.
@@ -515,6 +506,10 @@ export function PhotoAlbum({ slug, photos, max, name, onChange }: { slug: string
   );
 }
 
+/**
+ * A picture: what it is now, and choosing another from the phone, sent at once (an item's picture,
+ * and a shop's cover and logo, ShopEdit.tsx: `label`, the field's `name`, and `wide` for a cover).
+ */
 export function PhotoField({ slug, photo, onChange, cover, children, label = "editPhoto", name = "item-photo", wide = false }: { slug: string; photo: string | null; onChange: (photo: string | null) => void; label?: Key; name?: string; wide?: boolean; cover?: string; children?: ComponentChildren }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);

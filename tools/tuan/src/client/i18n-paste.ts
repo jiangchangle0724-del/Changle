@@ -31,6 +31,12 @@ export const PASTE_STRINGS = {
   psPicNew: { zh: "换一张", en: "Another photo" },
   psPicOut: { zh: "拿掉", en: "Take it off" },
   psStay: { zh: "不动了", en: "Leave it" },
+  // …and for the shop's goods that have none yet (PictureSheet.tsx)
+  picTitle: { zh: "加照片", en: "Add photos" },
+  picLead: { zh: "首页先放有照片的商品。一次选好几张，按顺序一样放一张，放错了点一下就能换。", en: "Home shows goods with photos first. Pick several at once: one goes to each, in order. Tap one to move it." },
+  picDone: { zh: "每样都有照片了。", en: "Every one of them has a photo." },
+  picSave: { zh: "存好这 {n} 张", en: "Save {n} photo(s)" },
+  picMore: { zh: "再选几张", en: "Pick more" },
   psName: { zh: "名字", en: "Name" },
   psPrice: { zh: "{name}的价钱", en: "Price of {name}" },
   psSoldBy: { zh: "{name}按什么卖", en: "{name} is sold by" },
