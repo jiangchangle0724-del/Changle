@@ -269,8 +269,8 @@ export const deleteLedger = (id: string, owner: string): Promise<Reply<true>> =>
 /** A list of ledgers on the server, at one address or the other. */
 const listAt = (at: string, whose: () => Record<string, string>) => ({
   list: (): Promise<Reply<Mine[]>> => ask(at, whose(), asMine),
-  /** keep one in the list, or bring it up to date: its key (which has to open it), the owner's key if this phone has it, who they are in it (null: nobody) */
-  put: (id: string, key: string, owner: string | undefined, me: string | null): Promise<Reply<Mine>> =>
+  /** keep one in the list, or bring it up to date: its key (which has to open it), and if this phone knows them the owner's key and who they are in it (one it doesn't know isn't said, and what the list has stays) */
+  put: (id: string, key: string, owner: string | undefined, me: string | undefined): Promise<Reply<Mine>> =>
     ask(`${at}/${id}`, { ...whose(), [KEY_HEADER]: key, ...(owner ? { [OWNER_HEADER]: owner } : {}) }, (x) => (isRecord(x) ? (asMine({ ledgers: [x.mine] })?.[0] ?? null) : null), { me }, "PUT"),
   drop: (id: string): Promise<Reply<true>> => ask(`${at}/${id}`, whose(), asDone, undefined, "DELETE"),
 });

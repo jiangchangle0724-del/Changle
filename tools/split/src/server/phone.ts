@@ -14,6 +14,12 @@
 // on), and so does one its owner deletes. A list nobody has come back for in PHONE_DAYS is forgotten.
 
 export const PHONE_COOKIE = "split_phone";
+/**
+ * A word for the page itself, the one thing here its scripts can read: ledgers are waiting for this
+ * phone. A phone that has lost everything looks just like one that was never here. Told by this which
+ * it is, the page says it is looking for them, and doesn't greet its owner as someone new meanwhile.
+ */
+export const WAITING_COOKIE = "split_waiting";
 /** How long a phone's list waits for the phone, in days: as long as a browser lets a cookie live. Each time it is used, it starts again. */
 export const PHONE_DAYS = 400;
 const NAME_RE = /^[A-Za-z0-9_-]{43}$/;
@@ -31,9 +37,15 @@ export function phoneOf(req: Request): string | null {
 /** A name for a phone that has none yet: 32 random bytes written in letters, digits, - and _. */
 export const newPhone = (): string => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
-/** The answer, with the phone's cookie on it, good for PHONE_DAYS from now. (Not `Secure` only where there is no https: this server run on a computer by itself.) */
-export function withPhone(res: Response, phone: string, req: Request): Response {
+/**
+ * The answer, with the phone's cookie on it, good for PHONE_DAYS from now, and beside it whether
+ * ledgers are waiting for the phone (`some`; none any more, and that word goes). (Not `Secure` only
+ * where there is no https: this server run on a computer by itself.)
+ */
+export function withPhone(res: Response, phone: string, some: boolean, req: Request): Response {
   const secure = new URL(req.url).protocol === "https:" ? "; Secure" : "";
-  res.headers.append("set-cookie", `${PHONE_COOKIE}=${phone}; Max-Age=${PHONE_DAYS * 86_400}; Path=/split/api; HttpOnly; SameSite=Lax${secure}`);
+  const days = (n: number) => `Max-Age=${n * 86_400}`;
+  res.headers.append("set-cookie", `${PHONE_COOKIE}=${phone}; ${days(PHONE_DAYS)}; Path=/split/api; HttpOnly; SameSite=Lax${secure}`);
+  res.headers.append("set-cookie", `${WAITING_COOKIE}=1; ${days(some ? PHONE_DAYS : 0)}; Path=/split; SameSite=Lax${secure}`);
   return res;
 }

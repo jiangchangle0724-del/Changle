@@ -553,7 +553,7 @@ async function phoneList(req: Request, env: Env, id: string | undefined): Promis
   const res = await listed(req, env, list, id);
   if (!res.ok) return res;
   await list.touched();
-  return withPhone(res, phone, req);
+  return withPhone(res, phone, req.method === "PUT" || (await list.list()).length > 0, req);
 }
 
 /** A list of ledgers, an account's or a phone's own: all of it, one kept, or one let go. */

@@ -60,7 +60,7 @@ import { SwipeRow } from "./SwipeRow";
 import { useSpoken } from "./spoken";
 import { heldOf, useSaved } from "./store";
 import type { Held } from "./sync";
-import { dismissLost, joinLedger, record, useSync, watch, type Joined } from "./syncing";
+import { dismissLost, joinLedger, record, useBack, useHeard, useMine, useSync, watch, type Joined } from "./syncing";
 import { seatHere, seatTaken } from "./table";
 import { takeBeside } from "./tables";
 import { matches, SEARCH_FROM } from "./search";
@@ -72,6 +72,16 @@ import { say } from "./words";
 
 type View = "list" | "settle";
 const NONE: readonly string[] = [];
+
+/** Longest a ledger's page waits to hear who its reader was here before. */
+const PATIENCE_MS = 4000;
+/** The shape of the page it is about to be: where you stand, then a few rows. */
+const Arriving = ({ lang }: { lang: Lang }) => (
+  <div className="split-arriving">
+    <Skeleton lang={lang} shape="block" />
+    <Skeleton lang={lang} lines={3} slowText={say(lang, "slow")} />
+  </div>
+);
 
 export function LedgerPage({ id }: { id: string }) {
   const { lang } = useStore();
@@ -125,6 +135,20 @@ export function LedgerPage({ id }: { id: string }) {
   }, [id, lang, toast]);
   /** "which one are you?" is asked when the page opens, and not again until it is opened again */
   const [asking, setAsking] = useState(true);
+  // Someone who was here before is known somewhere: to their account, or, on a phone that lost what it
+  // kept, to the spare of its ledgers. Neither "not on this phone" nor "which one are you?" is said
+  // before it has been heard from (or there is nothing to hear from; or it is taking too long).
+  const lost = useBack();
+  const heard = useHeard(account);
+  const theirs = useMine();
+  const [patient, setPatient] = useState(true);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setPatient(false), PATIENCE_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+  const failed = theirs.account === account && theirs.state === "failed";
+  const unheard = patient && (status === "loading" || (account ? !heard && !failed : lost === "looking" && !heard));
+  const onTheWay = patient && (status === "loading" || (account ? theirs.account !== account || theirs.state === "looking" : lost === "looking"));
   const [view, setView] = useState<View>(seat?.view ?? "list");
   const graphPage = useRef({});
   // which side the view on show came in from (the tab's side), for its way in; none at first
@@ -244,12 +268,8 @@ export function LedgerPage({ id }: { id: string }) {
     return (
       <div className="split-page">
         <Bar lang={lang} onBack={toList} title={say(lang, "name")} />
-        {arrival === "joining" ? (
-          // the shape of the page it is about to be: where you stand, then a few rows
-          <div className="split-arriving">
-            <Skeleton lang={lang} shape="block" />
-            <Skeleton lang={lang} lines={3} slowText={say(lang, "slow")} />
-          </div>
+        {arrival === "joining" || (arrival === null && onTheWay) ? (
+          <Arriving lang={lang} />
         ) : arrival === "away" ? (
           <EmptyState tone="error" icon={WifiOff} title={say(lang, "joinAway")} body={say(lang, "joinAwayBody")} action={{ label: say(lang, "retry"), onClick: arrive }} />
         ) : arrival === "key" ? (
@@ -268,7 +288,7 @@ export function LedgerPage({ id }: { id: string }) {
     return (
       <div className={pageClass} ref={page}>
         <Bar lang={lang} onBack={toList} title={ledger.name} />
-        <WhoStep ledger={ledger} lang={lang} onSkip={() => setAsking(false)} />
+        {unheard ? <Arriving lang={lang} /> : <WhoStep ledger={ledger} lang={lang} onSkip={() => setAsking(false)} />}
       </div>
     );
 

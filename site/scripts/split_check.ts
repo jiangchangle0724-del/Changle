@@ -7926,8 +7926,11 @@ async function owning() {
 
   // a week away: everything the pages kept is gone, on both
   const before = await keptBy(pa);
+  // (what was on the screen on the way, looked at every time it changed)
+  await pa.addInitScript(`window.greeted = 0; new MutationObserver(() => { if (document.querySelector(".split-first-actions")) window.greeted++; }).observe(document, { childList: true, subtree: true });`);
   await wipe(pa);
   await pa.locator(".split-ledger").nth(1).waitFor({ timeout: 10_000 });
+  ok((await pa.evaluate("window.greeted")) === 0, `coming back with nothing kept: nobody is greeted as someone new on the way (${await pa.evaluate("window.greeted")} times)`);
   const after = await keptBy(pa);
   ok(after.held.map((h) => h.server.name).join() === "周五火锅,惠斯勒周末" && after.held.every((h) => before.held.some((x) => x.server.id === h.server.id && x.key === h.key && x.owner === h.owner)) && JSON.stringify(Object.entries(after.me).sort()) === JSON.stringify(Object.entries(before.me).sort()),
     "everything the phone kept is wiped, and 两清 opened again: both ledgers are back, in their order, still its owner's, and as the same person in each");
@@ -7940,6 +7943,36 @@ async function owning() {
   await wipe(pb);
   await pb.locator(".split-ledger").waitFor({ timeout: 10_000 });
   ok((await keptBy(pb)).me[id] === theirs[0].me, "the friend's phone too");
+
+  // the same, but back by the link in the group chat, as people do: nobody is asked again who they are, and the
+  // ledger's owner still is
+  for (const [page, whose, who, owner] of [[pa, "its owner", before.me[id], first.owner], [pb, "the friend", theirs[0].me, undefined]] as const) {
+    await page.evaluate("localStorage.clear(), sessionStorage.clear()");
+    // (what was asked on the way: looked at every frame)
+    await page.addInitScript(`window.asked = 0; new MutationObserver(() => { if (document.querySelector(".split-who")) window.asked++; }).observe(document, { childList: true, subtree: true });`);
+    await page.goto(`${base}/split`);
+    await page.evaluate("localStorage.clear(), sessionStorage.clear()");
+    await page.goto(`${base}/split/${id}?again#k=${first.key}`);
+    await page.locator(".split-standing").waitFor({ timeout: 10_000 }).catch(() => undefined);
+    await page.waitForTimeout(800);
+    const now = await keptBy(page);
+    const it = now.held.find((h) => h.server.id === id);
+    ok(now.me[id] === who && it?.owner === owner, `a week later by the link in the chat, ${whose}: still who they were (${now.me[id] === who}), ${owner ? "and still its owner" : "and no owner"} (${it?.owner === owner})`);
+    ok((await page.evaluate("window.asked")) === 0, `…and wasn't asked 「你是哪一位」 again (asked ${await page.evaluate("window.asked")} times)`);
+    ok(JSON.stringify((await spare(page)).find((m) => m.id === id && m.me === who && m.owner === owner) ?? null) !== "null", "…and the spare still says so");
+  }
+
+  // and with no answer to be had: it says so, and that they are safe, instead of "none yet"; asked again, they are back
+  const mute = (r: { abort: () => Promise<void> }) => r.abort();
+  await pb.route("**/split/api/phone/ledgers", mute);
+  await wipe(pb);
+  await pb.getByText(t("ledgersUnfound"), { exact: true }).waitFor({ timeout: 20_000 });
+  ok((await pb.locator(".split-first-actions").count()) === 0 && (await pb.getByText(t("ledgersUnfoundBody"), { exact: true }).count()) === 1, "no answer: 「没找到你的账本」, and that they are still there, not the first page");
+  await pb.screenshot({ path: join(out, "own-unfound.png") });
+  await pb.unroute("**/split/api/phone/ledgers", mute);
+  await pb.getByRole("button", { name: t("ledgersRetry"), exact: true }).click();
+  await pb.locator(".split-ledger").waitFor({ timeout: 10_000 });
+  ok((await keptBy(pb)).me[id] === theirs[0].me, "asked again: back, and as the same person");
 
   // taken off this phone: off its spare, so a wiped phone doesn't bring it back
   await pb.locator(".split-ledger").click();
