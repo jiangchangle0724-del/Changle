@@ -39,6 +39,8 @@ import { addModeFx, GIANT, type ModeFx, type ModeShow } from "./modeFx";
 import { lampFloor, night, setSpotlight, underLamps } from "./night";
 import { PLACE_FILES } from "../placeFiles";
 import { loadPlace, type Place } from "./place";
+import { letGoOfShared } from "./letGo";
+import { comparesDepth } from "./softShadows";
 import { addSky } from "./sky";
 import { onPhoto } from "./snapshot";
 import { addPartyLight, PARTY_FROM_MS, partySpots, partyStep, partyWay, type PartySpot } from "./party";
@@ -50,6 +52,9 @@ const HOUSE_DOWN = 0.62;
 /** Start fetching the people's files (with the arena's own code, while the lobby is up). */
 export function preloadPeople(): void {
   void peopleKit().catch(() => undefined);
+  // (while there's nothing else to do; a round that begins before then tries it itself)
+  const idle = window.requestIdleCallback ?? ((run: () => void) => window.setTimeout(run, 300));
+  idle(() => void comparesDepth());
 }
 
 interface Props {
@@ -946,7 +951,7 @@ export function Arena3D(props: Props) {
     // real shadows from the key light (2026-12-03, the look one step up again): soft, the same for
     // everyone; the map's size follows the quality (the shaders never change, so nothing is rebuilt)
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.shadowMap.type = comparesDepth() ? THREE.PCFShadowMap : THREE.BasicShadowMap;
 
     const palette = readPalette();
     const scene = new THREE.Scene();
@@ -2091,6 +2096,7 @@ export function Arena3D(props: Props) {
       noMorePhotos();
       photoAsked?.done(null);
       resizeObserver?.disconnect();
+      letGoOfShared(renderer, scene);
       // (the people's bodies and looks are kept for the next round: only their clocks go)
       for (const person of people) {
         if (!person) continue;
@@ -2103,6 +2109,7 @@ export function Arena3D(props: Props) {
       switches?.dispose();
       questSpots?.dispose();
       spot?.dispose();
+      kit?.letGo();
       scene.traverse((object) => {
         if (object instanceof THREE.Mesh || object instanceof THREE.InstancedMesh) {
           object.geometry.dispose();
@@ -2134,9 +2141,9 @@ export function Arena3D(props: Props) {
       bloom?.dispose();
       key.shadow.map?.dispose();
       renderer.dispose();
-      // (and everything this canvas still holds on the graphics chip, at once: the people are kept for the
-      // next round, and each place used to leave their shapes and pictures behind there, a hundred and
-      // fifty buffers a round, until the page was closed)
+      // (and everything this canvas still holds on the graphics chip, at once: not whenever the browser gets
+      // round to it. Its picture first, which stays with a canvas that has lost its chip)
+      canvas.width = canvas.height = 1;
       renderer.forceContextLoss();
     };
   }, [props.arena, again]);

@@ -49,7 +49,17 @@ for (const [name, p] of Object.entries(js.parts)) {
       for (let c = 0; c < x.s; c++) weights.push(x.w);
       o += x.s;
     }
-    [idx] = S.simplifyWithAttributes(idx, pos, 3, A, w, weights, null, target[name] * 3, 1, ["LockBorder"]) as [Uint32Array<ArrayBuffer>, number];
+    const thin = (from: Uint32Array, to: number) => (from.length <= to * 3 ? from : (S.simplifyWithAttributes(from, pos, 3, A, w, weights, null, to * 3, 1, ["LockBorder"]) as [Uint32Array<ArrayBuffer>, number])[0]);
+    if (name === "body" && target.hands && js.bones) {
+      // (her hands have a share of their own: a finger is small, so it was the first to go square)
+      const bones = js.bones as string[], si = F(p.si), sw = F(p.sw), hand: number[] = [], rest: number[] = [];
+      const isHand = (v: number) => [0, 1, 2, 3].reduce((k, c) => k + (/Hand/.test(bones[si[v * 4 + c]] ?? "") ? sw[v * 4 + c] : 0), 0) > 0.5;
+      for (let i = 0; i < idx.length; i += 3) (isHand(idx[i]) && isHand(idx[i + 1]) && isHand(idx[i + 2]) ? hand : rest).push(idx[i], idx[i + 1], idx[i + 2]);
+      const a = thin(new Uint32Array(hand), target.hands), b = thin(new Uint32Array(rest), target[name]);
+      idx = new Uint32Array(a.length + b.length);
+      idx.set(a);
+      idx.set(b, a.length);
+    } else idx = thin(idx, target[name]) as Uint32Array<ArrayBuffer>;
   }
   const [remap, m] = E.reorderMesh(idx, true, true);
   const t = idx.length / 3;

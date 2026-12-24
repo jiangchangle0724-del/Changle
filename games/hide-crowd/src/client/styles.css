@@ -265,10 +265,14 @@ a {
 
 /* ---------- pages ---------- */
 .page {
+  --wide: var(--page-max);
   min-height: calc(100 * var(--dvh));
-  max-width: var(--page-max);
+  max-width: var(--wide);
   margin: 0 auto;
-  padding: var(--safe-top) var(--gutter) calc(var(--safe-bottom) + var(--space-6));
+  /* (held sideways, an iPhone's island and round corners take 62 px off either side: what the page's own margins
+     leave of that is kept clear. The lobby's code and the first face were under the island until 2026-12-24) */
+  padding: var(--safe-top) max(var(--gutter), calc(var(--safe-right) - max(0px, (100% - var(--wide)) / 2))) calc(var(--safe-bottom) + var(--space-6))
+    max(var(--gutter), calc(var(--safe-left) - max(0px, (100% - var(--wide)) / 2)));
 }
 .page.has-dock {
   padding-bottom: calc(var(--dock-h) + var(--safe-bottom) + var(--space-6));
@@ -1181,7 +1185,7 @@ a {
 /* a phone held sideways (or a wide screen): who's in on the left, where to hide on the right */
 @media (orientation: landscape) and (min-width: 640px) {
   .page.has-dock {
-    max-width: 960px;
+    --wide: 960px;
   }
   .lobby {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
@@ -1189,8 +1193,8 @@ a {
     column-gap: var(--gap-section);
   }
   .dock {
-    padding-left: max(var(--gutter), calc((100% - 960px) / 2 + var(--gutter)));
-    padding-right: max(var(--gutter), calc((100% - 960px) / 2 + var(--gutter)));
+    padding-left: max(var(--gutter), var(--safe-left), calc((100% - 960px) / 2 + var(--gutter)));
+    padding-right: max(var(--gutter), var(--safe-right), calc((100% - 960px) / 2 + var(--gutter)));
     grid-template-columns: minmax(0, 1fr) minmax(0, 360px);
   }
   .dock > * {
@@ -1593,7 +1597,7 @@ button.arena-option:active {
 
 /* ---------- practice: the four places to pick from ---------- */
 .page.is-picking {
-  max-width: 960px;
+  --wide: 960px;
 }
 .practice-pick {
   padding-top: var(--space-2);
@@ -2789,6 +2793,19 @@ button.arena-option:active {
   flex: none;
   width: 30px;
 }
+/* (with Safari's bars over it: four players in sight, and no scrolling to see who's last) */
+@media (orientation: landscape) and (max-height: 340px) {
+  .result-table {
+    margin-bottom: var(--space-2);
+  }
+  .result-table th,
+  .result-table td {
+    padding-block: 2px;
+  }
+  .result-face {
+    width: 24px;
+  }
+}
 /* place, face, name, and what they earned: a title, or through or out */
 .result-player {
   display: flex;
@@ -3120,7 +3137,7 @@ button.arena-option:active {
   height: calc(100 * var(--dvh));
   max-height: none;
   margin: 0;
-  padding: calc(var(--safe-top) + var(--space-6)) var(--gutter) calc(var(--safe-bottom) + var(--space-6));
+  padding: calc(var(--safe-top) + var(--space-6)) max(var(--gutter), var(--safe-right)) calc(var(--safe-bottom) + var(--space-6)) max(var(--gutter), var(--safe-left));
   border: 0;
   background: var(--color-bg);
   color: var(--color-text);
@@ -4335,6 +4352,14 @@ html.is-tv body::before {
   box-shadow: var(--shadow-float);
   animation: fade-in var(--dur-enter) var(--ease-out) both;
 }
+/* (木头人: the big dumpling stands up there, and its face is what there is to watch; between the thumbs nothing is) */
+.play.is-mode-statues .bars-hint {
+  top: auto;
+  bottom: calc(var(--safe-bottom) + var(--space-3));
+  left: 50%;
+  max-width: calc(100% - 340px);
+  translate: -50% 0;
+}
 .bars-hint-text {
   margin: 0;
   font-size: var(--text-sm);
@@ -5542,6 +5567,20 @@ button.play-option:active {
     height: clamp(120px, calc(calc(100 * var(--dvh)) - 262px), 420px);
   }
 }
+/* (with Safari's bars over it: its title goes, or the places to tap would be under the fold) */
+@media (orientation: landscape) and (max-height: 360px) {
+  .practice-pick {
+    gap: var(--space-2);
+  }
+  .practice-pick .pick-head {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
 /* (the smallest phones, sideways: five in a row broke their names in the middle, so two rows, each mark beside its words) */
 @media (orientation: landscape) and (min-width: 640px) and (max-width: 760px) {
   .lobby .play-options {
@@ -5696,6 +5735,17 @@ button.play-option:active {
   border: 9px solid transparent;
   border-inline-start-width: 0;
   border-inline-end: 16px solid var(--color-text);
+}
+/* (a level's goals are on that side, under the clock: then on the big dumpling's other one) */
+.play:has(.level-goals) .beat-say {
+  right: 56.5%;
+  left: auto;
+  transform-origin: 100% 60%;
+}
+.play:has(.level-goals) .beat-say::before {
+  right: -14px;
+  left: auto;
+  rotate: 180deg;
 }
 .beat-say.is-stop {
   background: var(--color-danger);
@@ -6167,7 +6217,7 @@ button.play-option:active {
 }
 /* a chapter: its place from the air, the trail across its floor */
 .page.is-map {
-  max-width: 960px;
+  --wide: 960px;
 }
 .level-map {
   gap: var(--space-4);
@@ -7089,6 +7139,9 @@ button.play-option:active {
 .today-name small span {
   display: inline-block;
 }
+.today-name .today-run {
+  display: none;
+}
 .today-text {
   display: grid;
   align-content: start;
@@ -7257,11 +7310,12 @@ button.play-option:active {
 }
 .today-buttons .btn {
   flex: 1 1 0;
+  padding-inline: var(--space-4);
 }
 /* (held sideways, or on a computer: the place and the week on the left, what it asks and the start on the right) */
 @media (orientation: landscape) {
   .page.is-day {
-    max-width: 960px;
+    --wide: 960px;
   }
   .today {
     grid-template: minmax(0, 1fr) auto / minmax(min(308px, 50%), 5fr) minmax(0, 6fr);
@@ -7334,6 +7388,52 @@ button.play-option:active {
   .today.is-through .today-how,
   .today.is-dared .level-rivals {
     display: none;
+  }
+}
+/* (with Safari's bars over it, the picture's a strip: the day's leaf beside its name, not over it) */
+@media (orientation: landscape) and (max-height: 388px) {
+  .today {
+    row-gap: var(--space-2);
+  }
+  .today-place {
+    align-items: center;
+    gap: var(--space-3);
+    padding-inline: var(--space-3);
+  }
+  .leaf {
+    position: static;
+    flex: none;
+  }
+  .leaf b {
+    font-size: var(--text-xl);
+  }
+  .leaf small {
+    padding-block: 1px;
+  }
+  .today-place::after {
+    background: color-mix(in oklab, var(--color-bg) 46%, transparent);
+  }
+  .today-name {
+    min-width: 0;
+    padding: 0;
+  }
+  .today-name h1 {
+    font-size: var(--text-xl);
+  }
+  .today-name p {
+    margin-top: 0;
+  }
+  .today-name small {
+    margin-top: 0;
+  }
+  .today-why:not(:last-child),
+  .today-streak {
+    display: none;
+  }
+  .today-name .today-run {
+    display: inline-block;
+    color: var(--color-warning);
+    font-weight: 700;
   }
 }
 

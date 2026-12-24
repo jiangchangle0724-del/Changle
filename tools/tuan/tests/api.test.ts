@@ -4547,10 +4547,10 @@ describe("手机推送", () => {
     const { key } = (await get<PushKey>("/push")).data;
     expect(push.headers.authorization).toMatch(new RegExp(`^vapid t=[\\w-]+\\.[\\w-]+\\.[\\w-]+, k=${key}$`));
     // (卖出第一单: the shop's very first says so, and opens the merchant's home, where it's cheered)
-    expect(await mine.read(push)).toEqual({ t: "卖出第一单啦", b: `#${placed.data.order.seq}`, u: "/tuan/my", g: `order-${placed.data.order.code}`, a: [{ action: "confirm", title: "确认订单" }], k: expect.stringMatching(/^[\w-]+\.[\w-]+$/) });
+    expect(await mine.read(push)).toEqual({ t: "卖出第一单啦", b: `#${placed.data.order.seq}`, u: "/tuan/my", g: `order-${placed.data.order.code}`, w: 1, a: [{ action: "confirm", title: "确认订单" }], k: expect.stringMatching(/^[\w-]+\.[\w-]+$/) });
     const next = await place(at, [["五常大米", 1000]]);
     const [again] = to(await pushed(), mine.endpoint);
-    expect(await mine.read(again)).toEqual({ t: "新订单", b: `#${next.data.order.seq}`, u: `/tuan/my/t/${at.id}?order=${next.data.order.code}`, g: `order-${next.data.order.code}`, a: [{ action: "confirm", title: "确认订单" }], k: expect.stringMatching(/^[\w-]+\.[\w-]+$/) });
+    expect(await mine.read(again)).toEqual({ t: "新订单", b: `#${next.data.order.seq}`, u: `/tuan/my/t/${at.id}?order=${next.data.order.code}`, g: `order-${next.data.order.code}`, w: 1, a: [{ action: "confirm", title: "确认订单" }], k: expect.stringMatching(/^[\w-]+\.[\w-]+$/) });
     // off: nothing more
     expect((await post<PushState>("/my/push", { do: "off", sub: mine.sub }, { session: SESSION.leader })).data).toEqual({ on: false });
     await place(at, [["五常大米", 1000]]);

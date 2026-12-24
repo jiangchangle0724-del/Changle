@@ -13,7 +13,7 @@ shows a 公仔 of their own there as it, on every screen and in the picture thei
 on their side.
 Screenshots go to $SHOTS (default /tmp/truth-shots). Exits 1 on any failed check or page error.
 """
-import base64, json, math, os, re, sys, time
+import base64, io, json, math, os, re, sys, time
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(__file__))
@@ -396,6 +396,45 @@ def heard_late(browser):
         who = T.until(lambda: pg.locator(".td-picks").count() and pg.locator(".td-who-name").inner_text(), 3000 if rested else 12000)
         ok(not who if rested else bool(who), f"a finger that rested, then let go: no throw {who or ''}" if rested else f"a flick the page hears of late is a throw all the same ({who})")
         ok(not pg._errs, f"no page errors {pg._errs[:3]}")
+        ctx.close()
+
+
+# an iPhone with its hands full: the table's picture "has come", and painting it paints nothing (4 times here)
+NOT_YET = """(() => {
+  const paint = CanvasRenderingContext2D.prototype.drawImage;
+  window.unpainted = 0;
+  CanvasRenderingContext2D.prototype.drawImage = function (im, ...rest) {
+    if (window.unpainted < 4 && im instanceof HTMLImageElement && im.src.includes('/prop/table')) return void window.unpainted++;
+    return paint.call(this, im, ...rest);
+  };
+})()"""
+
+
+def late_table(browser):
+    """The table's picture late, or not to be painted yet: never a table flooded with neon (an iPhone had one), and a bottle all the same."""
+    from PIL import Image
+    seen = {}
+    for how in ("always", "unpainted", "late"):
+        ctx, pg = phone(browser, h=664)
+        if how == "unpainted":
+            ctx.add_init_script(NOT_YET)
+        if how == "late":
+            ctx.route("**/prop/table.webp", lambda r: None)
+            pg.goto(f"{BASE}/?now={NIGHTS['']}", wait_until="domcontentloaded")
+            pg.evaluate("() => { history.pushState({ inSite: true }, '', '/g/truth-or-dare/play'); dispatchEvent(new Event('changle:navigate')); }")
+            by = T.until(lambda: pg.locator(".td-glass").count() and pg.locator(".td-glass").get_attribute("data-by") != "wait", 15000)
+            ok(by, f"the table's picture still on its way: the bottle is there ({pg.locator('.td-glass').get_attribute('data-by')})")
+        else:
+            open_single(pg)
+        pg.wait_for_timeout(1500)
+        im = Image.open(io.BytesIO(pg.locator(".td-table").screenshot())).convert("RGB")
+        # (lacquer, between the inlay's ring and its clouds)
+        seen[how] = [im.getpixel((round(im.width * x), round(im.height * y))) for x, y in ((0.36, 0.40), (0.64, 0.41), (0.36, 0.60))]
+        if how != "always":
+            ok(all(max(dot) < 175 for dot in seen[how]), f"{how}: lacquer, not neon {seen[how]} (as always: {seen['always']})")
+        if how == "unpainted":
+            ok(pg.evaluate("window.unpainted") == 4, "it was painted again until it was there")
+        ctx.unroute_all(behavior="ignoreErrors")
         ctx.close()
 
 
@@ -1475,6 +1514,7 @@ if __name__ == "__main__":
         if "single" in ONLY:
             single(browser)
             heard_late(browser)
+            late_table(browser)
         if "seats" in ONLY:
             seats(browser)
         if "screens" in ONLY:

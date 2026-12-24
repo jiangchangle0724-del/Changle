@@ -23,6 +23,7 @@ import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
 import { cutOff, doorOf as whereFrom, mayPass, networkOf, Pace, sealed, tooFast, type Limiter } from "../../../../site/worker/guard";
 import { settlement, type Ledger } from "../../../../site/src/split/core";
 import { money } from "../../../../site/src/split/format";
+import { dueNow, lateAsk } from "../../../../site/src/split/interest";
 import { isEmail, mailOf } from "../../../../site/src/split/remind";
 import { viewKeyOf, viewLink } from "../../../../site/src/split/viewKey";
 import { AccountRoom, INVITES_PER_DAY, STARTS_PER_DAY, type AccountFile, type AccountStore, type Invite, type Invited, type Kept, type Mine, type Reserved, type Storage } from "../room/account";
@@ -448,7 +449,8 @@ async function remind(req: Request, env: Env, ctx: ExecutionContext, stub: Durab
   }
   const view = await viewKeyOf(key);
   const shown = await stub.view(keyHash, await sha256(view));
-  const { subject, text } = mailOf({ who: owing.name, from: from.name, ledger: l.name, amount: money(step.amount, l.currency, lang), pay: from.pay }, lang);
+  const now = Date.now();
+  const { subject, text } = mailOf({ who: owing.name, from: from.name, ledger: l.name, amount: money(dueNow(l, step, now), l.currency, lang), late: lateAsk(l, step, now, lang), pay: from.pay }, lang);
   let sent: Mailed;
   try {
     sent = env.MAIL

@@ -24,7 +24,8 @@ import openEn from "../media/open-en.mp4";
 import openEnStill from "../media/open-en.jpg";
 import openZh from "../media/open-zh.mp4";
 import openZhStill from "../media/open-zh.jpg";
-import { brandStyle, IconCalendar, IconCheck, IconNext, kindWord, svg, TopBar, useLang, useTitle } from "./common";
+import { keepList } from "../list";
+import { brandStyle, IconCalendar, IconCheck, IconCopy, IconNext, kindWord, svg, TopBar, useLang, useTitle } from "./common";
 
 /** The three films, in the order the work goes: each in Chinese and English, its first picture shown until it plays. */
 const FILMS: { name: Key; line: Key; zh: Film; en: Film }[] = [
@@ -86,6 +87,9 @@ export function Sell() {
   const first = useRef<HTMLAnchorElement>(null);
   const last = useRef<HTMLElement>(null);
   const [dock, setDock] = useState(false);
+  /** a list tried here (Try, below): the way in goes on with it */
+  const [list, setList] = useState<{ text: string; n: number } | null>(null);
+  const [near, setNear] = useState(false);
   useEffect(() => {
     if (typeof IntersectionObserver !== "function" || !first.current || !last.current) return;
     const seen = new Map<Element, IntersectionObserverEntry>();
@@ -129,6 +133,7 @@ export function Sell() {
         </ul>
       </section>
 
+      <Try onList={setList} onNear={setNear} />
       <Stage />
       <Demos />
 
@@ -211,15 +216,91 @@ export function Sell() {
         </a>
       </section>
 
-      {dock && (
+      {dock && !near && (
         <div class="dock sell-dock">
-          <a class="btn btn-primary btn-block" href={APPLY}>
-            {t("sellApply")}
+          <a class="btn btn-primary btn-block" href={APPLY} onClick={() => list && keepList(list.text)}>
+            {list ? t("sellTryOpen", { n: list.n }) : t("sellApply")}
             <IconNext />
           </a>
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * 先试试 (T121): the list a merchant has in a group chat, pasted here, is their shop at once, before any sign-up. What
+ * reads it and draws it comes when the box is first touched (TryList.tsx). Going on to open one keeps the list on this
+ * phone (saying.ts), for the shop's own editor to put in once it's open.
+ */
+function Try({ onList, onNear }: { onList: (list: { text: string; n: number } | null) => void; onNear: (near: boolean) => void }) {
+  useLang();
+  const [text, setText] = useState("");
+  const [mod, setMod] = useState<typeof import("./TryList") | null>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const shown = useRef<HTMLDivElement>(null);
+  const load = () => void import("./TryList").then(setMod, () => undefined);
+  const n = mod && text.trim() ? mod.tried(text) : 0;
+  const write = (next: string) => {
+    load();
+    setText(next);
+  };
+  // (what it makes comes into view, where it's below the screen)
+  const seen = n > 0;
+  const open = useRef<HTMLAnchorElement>(null);
+  useEffect(() => onList(n ? { text, n } : null), [n, text]);
+  // (its own button on the screen: the one at the foot of the page waits)
+  useEffect(() => {
+    if (!open.current || typeof IntersectionObserver !== "function") return onNear(false);
+    const watch = new IntersectionObserver(([entry]) => onNear(entry.isIntersecting));
+    watch.observe(open.current);
+    return () => watch.disconnect();
+  }, [seen]);
+  useEffect(() => {
+    if (!seen) return;
+    track({ kind: "sell", page: "sell", what: "try" });
+    shown.current?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }, [seen]);
+  async function paste() {
+    load();
+    try {
+      write(await navigator.clipboard.readText());
+    } catch {
+      field.current?.focus();
+    }
+  }
+  return (
+    <section class="sell-block sell-try" aria-labelledby="sell-try">
+      <h2 class="sell-h2" id="sell-try">
+        {t("sellTry")}
+      </h2>
+      <p class="sell-try-line">{t("sellTryLine")}</p>
+      <div class="field">
+        <textarea ref={field} name="try" class="try-text" rows={4} aria-label={t("sellTryBox")} placeholder={t("sellTryHint")} spellcheck={false} value={text} onFocus={load} onInput={(event) => write(event.currentTarget.value)} />
+      </div>
+      <div class="row">
+        <button type="button" class="btn btn-quiet btn-sm" onClick={() => void paste()}>
+          <IconCopy size={16} />
+          {t("sellTryPaste")}
+        </button>
+        {!text.trim() && (
+          <button type="button" class="btn btn-quiet btn-sm" onClick={() => write(t("sellTryExample"))}>
+            {t("sellTryShow")}
+          </button>
+        )}
+        {text.trim() && mod && !n ? <span class="hint" role="status">{t("sellTryNone")}</span> : null}
+      </div>
+      {seen && mod && (
+        <div ref={shown} class="try-made">
+          <mod.TryList text={text} />
+          <a ref={open} class="btn btn-primary btn-lg btn-block" href={APPLY} onClick={() => keepList(text)}>
+            {t("sellTryOpen", { n })}
+            <IconNext />
+          </a>
+          <p class="hint">{t("sellTryKept")}</p>
+        </div>
+      )}
+    </section>
   );
 }
 

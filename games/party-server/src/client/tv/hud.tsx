@@ -46,6 +46,8 @@ export interface LessonView {
   /** changes with every part */
   key: string;
   part: Part;
+  /** a word for the move just learned, before this one's title */
+  praise: string | null;
   title: string;
   hint: string;
   /** which of the lesson's moves, of how many; the parts this one goes through */
@@ -312,8 +314,8 @@ function Dance({ v, from }: { v: HudView; from: Stickers | null }) {
       {!learn && <SongLine v={v} />}
       {v.stage && learn && (
         <div class={`now is-${v.stage.kind}${l ? ` is-part${l.ready ? " is-ready" : ""}` : ""}`} key={l ? l.key + l.title : v.stage.kind + v.stage.name}>
-          <p class="phase">{l ? l.title : v.stage.name}</p>
-          <p class="now-hint">{l ? l.hint : v.stage.hint}</p>
+          <p class="phase">{l?.praise && <><span class="clause">{l.praise}</span>{tr("", " ")}</>}{l ? <span class="clause">{l.title}</span> : v.stage.name}</p>
+          {!l?.praise && <p class="now-hint">{l ? l.hint : v.stage.hint}</p>}
         </div>
       )}
       {!learn && <Pull v={v} />}

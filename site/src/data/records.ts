@@ -26,11 +26,13 @@ export type Rec = {
   kind?: "melody" | "own" | "singer" | "mix" | "daily" | "ours";
   /** in the year's days it goes up front: [month, day] to [month, day] */
   season?: [[number, number], [number, number]];
+  /** a new way to play: a sticker on its sleeve till this day */
+  newUntil?: string;
 };
 
 export const CRATE: Rec[] = [
   { id: "hits", zh: "人人会唱", en: "Everybody Knows", sub: { zh: "周杰伦、五月天、Taylor Swift，前奏一响就想喊", en: "Jay Chou to Taylor Swift: the ones the whole table shouts" }, gel: "#b072ff", deep: "#5a2bd1" },
-  { id: "ours", zh: "一人一首", en: "Our Mixtape", sub: { zh: "每人偷偷放一首，先猜歌名，再猜是谁放的", en: "Everyone sneaks one in. Name it, then guess whose it is" }, gel: "#ffe3b3", deep: "#a2338f", kind: "ours" },
+  { id: "ours", zh: "一人一首", en: "Our Mixtape", sub: { zh: "每人偷偷放一首，先猜歌名，再猜是谁放的", en: "Everyone sneaks one in. Name it, then guess whose it is" }, gel: "#ffe3b3", deep: "#a2338f", kind: "ours", newUntil: "2027-01-22" },
   { id: "daily", zh: "今日唱片", en: "Today's Record", sub: { zh: "每天五首，全世界都一样，比比谁分高", en: "Five songs a day, the same for everyone" }, gel: "#ff8a6b", deep: "#c2334d", kind: "daily" },
   { id: "xmas", zh: "圣诞", en: "Christmas", sub: { zh: "All I Want for Christmas、Last Christmas、圣诞结", en: "All I Want for Christmas, Last Christmas and friends" }, gel: "#4be38f", deep: "#0b7a55", season: [[12, 1], [12, 27]] },
   { id: "nye", zh: "跨年", en: "New Year's Eve", sub: { zh: "派对动物、Dancing Queen、倒数，唱到零点", en: "Dancing Queen, Firework, 派对动物: till midnight" }, gel: "#8fb0ff", deep: "#231a78", season: [[12, 20], [1, 3]] },
@@ -57,6 +59,8 @@ export const CRATE: Rec[] = [
 ];
 
 /** A record's line as it's shown: a name or a title in Latin letters isn't cut in two at the end of a line (Taylor Swift). */
+export const isNewRec = (r: Rec, d = new Date()) => !!r.newUntil && d.toISOString().slice(0, 10) < r.newUntil;
+
 export const subOf = (r: Rec, zh: boolean) => (zh ? r.sub.zh.replace(/([A-Za-z]) (?=[A-Za-z])/g, "$1\u00a0") : r.sub.en);
 
 export const REC = Object.fromEntries(CRATE.map((r) => [r.id, r])) as Record<RecordId, Rec>;

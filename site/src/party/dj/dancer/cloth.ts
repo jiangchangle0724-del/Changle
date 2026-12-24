@@ -6,6 +6,7 @@
  * There's more cloth round the hem than she is round (`rest`: the pattern it was cut from), so it hangs in folds.
  * Small steps, one pass each (XPBD, "small steps"): the same however fast the screen draws.
  * The net is coarse; what's drawn is a smooth sheet through it (`Drape`). No three.js here: tested without a page.
+ * Since Dec 24 a net may hang from any bone (`anchor`), not only her hips: a wide sleeve from her upper arm.
  */
 
 import { rigidInverse, Solid, type Shape } from "./solid";
@@ -28,6 +29,8 @@ export type SkirtData = {
   air: number;
   /** how much it remembers the shape it was made in, on her hips (none: it may ride up a leg and stay there) */
   keep?: number;
+  /** how far off her it's kept (m; a wide net needs more, or a knee comes through between its points) */
+  clear?: number;
   /** slits: between column `u` and the next, which lie on top of each other above row `v` and are open from there down */
   cuts?: { u: number; v: number }[];
 };
@@ -64,6 +67,10 @@ export class Cloth {
   private left = 0;
   private settled = false;
   readonly balls: Ball[] = [];
+  /** the air round her (m/s; alive.ts `breeze`): it runs through the cloth in ripples, no two places at once */
+  wind: readonly [number, number, number] = [0, 0, 0];
+  private time = 0;
+  private readonly puff: Float64Array;
   /** each bone, where it was at the last picture and where it is now: between them her legs move through the cloth's steps
    *  (a leg that jumped a hand's width in one would be out through the other side of it) */
   private readonly moves = new Map<string, { was: Float64Array; now: Float64Array; at: Float64Array; told: boolean }>();
@@ -72,18 +79,20 @@ export class Cloth {
   private readonly there: Float64Array;
   private hips: Float64Array | null = null;
 
-  constructor(readonly d: SkirtData, shapes: Shape[]) {
+  /** `anchor`: the bone it was made on; `on`: which of her shapes it lies on */
+  constructor(readonly d: SkirtData, shapes: Shape[], private readonly anchor = "Hips", on = /Hips|Leg/) {
     const { nu, nv } = d;
     const n = (this.n = nu * nv);
     this.x = new Float64Array(n * 3);
     for (let i = 0; i < n * 3; i++) this.x[i] = d.at[i] / 1000;
     this.p = this.x.slice();
     this.v = new Float64Array(n * 3);
+    this.puff = new Float64Array(n).fill(1);
     this.made = this.x.slice();
     this.there = this.x.slice();
     this.from = this.x.slice(0, nu * d.sewn * 3);
     this.to = this.from.slice();
-    this.her = new Solid(shapes.filter((q) => /Hips|Leg/.test(q.bone)));
+    this.her = new Solid(shapes.filter((q) => on.test(q.bone)));
     const a: number[] = [];
     const b: number[] = [];
     const l: number[] = [];
@@ -134,7 +143,7 @@ export class Cloth {
     if (!b) this.moves.set(name, (b = { was: new Float64Array(16), now: new Float64Array(16), at: new Float64Array(16), told: false }));
     for (let i = 0; i < 16; i++) b.now[i] = m[i];
     // (first told where her hips are at rest: what it was made on)
-    if (name === "Hips" && !this.hips) {
+    if (name === this.anchor && !this.hips) {
       this.hips = new Float64Array(16);
       rigidInverse(m, this.hips);
     }
@@ -147,7 +156,7 @@ export class Cloth {
   private place(name: string, m: Float64Array) {
     this.her.bone(name, m);
     const a = this.hips;
-    if (name !== "Hips" || !a) return;
+    if (name !== this.anchor || !a) return;
     // from where it was made to where her hips are, in one
     const t = new Float64Array(12);
     for (let r = 0; r < 3; r++) {
@@ -193,6 +202,7 @@ export class Cloth {
   /** `dt` seconds on. (The bones and the sewn rows have been told first.) */
   step(dt: number) {
     const sewn = this.to.length;
+    this.time += dt;
     if (!this.settled || dt > 0.4) return this.hang();
     const H = this.h;
     this.left += dt;
@@ -211,7 +221,12 @@ export class Cloth {
     const free = nu * d.sewn;
     const hh = H * H;
     const keep = (d.keep ?? 0) * H;
+    const clear = d.clear ?? SKIN;
     const there = this.there;
+    const { puff, time } = this;
+    const [wx, wy, wz] = this.wind;
+    const blows = wx !== 0 || wy !== 0 || wz !== 0;
+    if (blows) for (let i = free; i < n; i++) puff[i] = 1 + 0.6 * Math.sin(x[i * 3] * 8 - x[i * 3 + 2] * 5 + x[i * 3 + 1] * 6 - time * 4.3) + 0.3 * Math.sin(x[i * 3 + 1] * 15 - x[i * 3] * 11 - time * 7.1);
     for (let s = 1; s <= k; s++) {
       const f = s / k;
       this.between(f);
@@ -235,7 +250,8 @@ export class Cloth {
         nx /= L;
         ny /= L;
         nz /= L;
-        const vn = v[q] * nx + v[q + 1] * ny + v[q + 2] * nz;
+        let vn = v[q] * nx + v[q + 1] * ny + v[q + 2] * nz;
+        if (blows) vn -= (wx * nx + wy * ny + wz * nz) * puff[i];
         const c = Math.min(0.9, (d.air * Math.abs(vn) * H) / d.weight) * vn;
         v[q] -= c * nx;
         v[q + 1] -= c * ny;
@@ -285,7 +301,7 @@ export class Cloth {
           x[q + 1] += dy * e;
           x[q + 2] += dz * e;
         }
-        const deep = her.depth(x[q], x[q + 1], x[q + 2], SKIN);
+        const deep = her.depth(x[q], x[q + 1], x[q + 2], clear);
         if (deep > 0) {
           x[q] += o[0] * deep;
           x[q + 1] += o[1] * deep;

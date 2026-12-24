@@ -48,7 +48,7 @@ export const toldOf = (v: DramaView): Told => ({
 });
 
 export function toldOfAct(a: Act, i: number): Told {
-  const read = a.mode === "read" && a.set?.kind ? ({ mode: "read", scene: null, read: { kind: a.set.kind } } as unknown as Pick<DramaView, "mode" | "scene" | "read">) : null;
+  const read = a.mode === "read" && a.set?.kind ? ({ mode: "read", scene: null, cast: a.cast, read: { kind: a.set.kind, art: a.set.scene } } as unknown as Pick<DramaView, "mode" | "scene" | "read" | "cast">) : null;
   return {
     k: i + 1,
     mode: a.mode,

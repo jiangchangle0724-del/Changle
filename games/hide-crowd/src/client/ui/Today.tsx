@@ -128,10 +128,17 @@ export function TodayPage(props: { days: Days; dare: Challenge | null; seat: num
             <span>{t(spec.arena)}</span>
           </p>
           <small>
-            <span>
+            <span class="today-why">
               {t("todayWhy")}
               {day === today && " ·\u00a0"}
             </span>
+            {/* (where the picture's only a strip, the days running are said here instead of on it) */}
+            {running > 1 && (
+              <span class="today-run">
+                {t("todayStreak", { n: running })}
+                {day === today && " ·\u00a0"}
+              </span>
+            )}
             {day === today && <span>{left}</span>}
           </small>
         </div>

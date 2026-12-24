@@ -28,6 +28,9 @@ export function whereTo(...places: readonly (string | undefined)[]): string {
 /** …and the map with it on: the phone's map app opens it, or the browser does. */
 export const mapUrl = (place: string): string => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place.replace(/\s*\n\s*/g, ", "))}`;
 
+/** …and the way there by car, from wherever the phone is. */
+export const wayUrl = (address: string): string => `https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${encodeURIComponent(streetOf(address))}`;
+
 /** 门牌: a street address, how to get in, which bell. */
 export const DOOR_MAX = 200;
 /**

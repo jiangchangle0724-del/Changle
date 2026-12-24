@@ -6,6 +6,8 @@ import { readFileSync } from 'node:fs';
  * itself (scripts/openingGuess.ts): it has to be where the app draws the same a moment later, on every kind of
  * screen, and a tap that comes before the app does is not lost.
  */
+// (a light board drawn without a graphics chip, four pages at once: on a busy evening GitHub's machines take a minute for what takes ten seconds)
+test.describe.configure({ timeout: 90_000 });
 const path = '/g/draw-and-guess/guess';
 const [, umbrella] = JSON.parse(readFileSync('tests/fixtures/drawfriend.json', 'utf8')) as [string, string, number, boolean][];
 const parts = ['.dg-top', '.dg-top .dg-line', '.dg-board', '.dg-foot', '.dg-rack .btn'];
@@ -25,7 +27,7 @@ for (const { width, height, isMobile, lang } of sizes)
       await page.route(/rooms\.changle\.ca/, route => route.abort());
       if (!app) await page.route(/\/assets\/index-[^/]+\.js$/, () => {});
       await page.goto(`${path}?c=${umbrella[0]}`, { waitUntil: 'commit' });
-      await expect(page.locator('#shell')).toHaveCount(app ? 0 : 1);
+      await expect(page.locator('#shell')).toHaveCount(app ? 0 : 1, { timeout: 25_000 });
       await expect(page.locator('.dg-rack .btn')).toHaveText(lang === 'zh' ? '开始猜' : 'Start guessing');
       await expect(page.locator('.dg-top .dg-line')).toHaveText(lang === 'zh' ? '朋友画了一幅，给你猜' : 'A friend drew this for you');
       if (app) await expect(page.locator('.dg.is-friend[data-phase=open]')).toBeVisible();

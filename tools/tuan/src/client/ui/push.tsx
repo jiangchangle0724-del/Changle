@@ -92,7 +92,7 @@ function inputOf(sub: PushSubscription, on: boolean): PushInput {
 }
 function tell(where: PushWhere, input: PushInput) {
   if (where.kind === "promo") return promo(where, input);
-  if (where.kind === "merchant") return setMyPush(input);
+  if (where.kind === "merchant") return setMyPush({ ...input, morning: pushedHere().morning });
   if (where.kind === "mine") return setMinePush({ ...input, orders: where.orders });
   if (where.kind === "goods") return setGoodsPush({ ...input, goods: where.goods });
   if (where.kind === "good") return setGoodsPush({ ...input, goods: [{ offerId: where.offerId, itemId: where.itemId }] });
@@ -103,6 +103,19 @@ function tell(where: PushWhere, input: PushInput) {
   if (where.kind === "custom") return setCustomPush(where.code, where.tail, input);
   if (where.kind === "line") return setLinePush(where.code, where.tail, input);
   return setOrderPush(where.code, where.tail, input);
+}
+
+/** 早上一条 (T119): this phone, which hears of its shops' new orders, hears each morning what's due too, or no more; false where that couldn't be told. */
+export async function setMorning(on: boolean): Promise<boolean> {
+  const sub = await subscription().catch(() => null);
+  if (!sub) return false;
+  try {
+    await setMyPush({ ...inputOf(sub, true), morning: on });
+  } catch {
+    return false;
+  }
+  notePushed({ ...pushedHere(), morning: on });
+  return true;
 }
 
 /** A good kept or let go (its page's heart): with 收藏提醒 on, the Worker told, quietly (the phone said yes before); else nothing. */
@@ -187,8 +200,8 @@ export function usePush(where: PushWhere, say: (text: string) => void) {
     });
     return () => void (gone = true);
   }, [key]);
-  const { guide, teach } = useGuide(where.kind === "merchant" ? "shop" : "push", say);
   const can = pushCan();
+  const { guide, teach, coming } = useGuide(where.kind === "merchant" ? "shop" : "push", say, can === "install");
   async function press() {
     if (can === "install") return teach();
     setBusy(true);
@@ -215,16 +228,16 @@ export function usePush(where: PushWhere, say: (text: string) => void) {
     }
     setBusy(false);
   }
-  return { can, on, busy, unknown, press, guide };
+  return { can, on, busy, coming, unknown, press, guide };
 }
 
 /** It, as a chip (pressed: on). */
-export function PushToggle({ where, label, say }: { where: PushWhere; label: string; say: (text: string) => void }) {
-  const { can, on, busy, unknown, press, guide } = usePush(where, say);
+export const PushToggle = ({ where, label, say }: { where: PushWhere; label: string; say: (text: string) => void }) => <PushChip push={usePush(where, say)} label={label} />;
+export function PushChip({ push: { can, on, busy, coming, unknown, press, guide }, label }: { push: ReturnType<typeof usePush>; label: string }) {
   if (can === "no") return null;
   return (
     <>
-      <button type="button" class="tab ding" aria-pressed={on} disabled={busy} onClick={() => void press()}>
+      <button type="button" class="tab ding" aria-pressed={on} aria-busy={coming ? "true" : undefined} disabled={busy} onClick={() => void press()}>
         <IconBell />
         {label}
         {unknown && t("promoRetry")}

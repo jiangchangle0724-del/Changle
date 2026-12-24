@@ -75,11 +75,15 @@ export type Her = {
   /** her face (0 to 1 each): a smile (closed first, then her teeth), her brows up */
   face(smile: number, brows: number): void;
   /** her eyes on someone (world), as far as eyes turn, her lids with them */
-  look?(world: THREE.Vector3): void;
+  look?(world: THREE.Vector3, off?: readonly [number, number]): void;
+  /** the air round her from now on (m/s; alive.ts `breeze`): her hair and what hangs on her move in it */
+  air?(wind: readonly [number, number, number]): void;
   /** her own shape under her clothes, part by part (figure.ts), for her hands to rest on (hands.ts) */
   shapes?: Shape[];
   /** her skirt's points where they are now, in the dance's own place (x y z; for the tests) */
   skirt?: ArrayLike<number> & { slice(): ArrayLike<number> };
+  /** the same of her sleeves, left then right */
+  cloths?: ArrayLike<number>[];
   /** less work a frame (a machine too slow for all of it) */
   easy?(): void;
   /** her hair and skirt back at rest (she was away a while) */
