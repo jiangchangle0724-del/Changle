@@ -1014,6 +1014,9 @@ export function readBar(stars: number, zh: boolean): string {
   return zh ? `平均 ${stars.toFixed(1)} 星，${READ_PASS} 星过关` : `${stars.toFixed(1)} stars on average; ${READ_PASS} to pass`;
 }
 
+/** A scene's name in the marks a name wears; one that's a famous line comes in its own. */
+export const billed = (t: T, zh: boolean) => (zh ? (t.zh.startsWith("「") ? t.zh : `《${t.zh}》`) : t.en.startsWith("“") ? t.en : `“${t.en}”`);
+
 /** The verdict, in one line, on a phone and on the big screen: a duel's or a famous scene's winner once the stars are counted. */
 export function headlineOf(v: DramaView, actors: Actor[], step: number, zh: boolean): string {
   const r = v.result!;

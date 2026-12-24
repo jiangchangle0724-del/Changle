@@ -392,7 +392,7 @@
   background: color-mix(in oklab, var(--night) 72%, transparent);
   font-size: var(--text-md);
   line-height: var(--leading);
-  text-wrap: pretty;
+  text-wrap: balance;
 }
 /* the team, in costume, as they'd stand on the stage */
 .dm-ng-stage {

@@ -149,7 +149,7 @@ export function TvNgAct({ v, a, actors, sound, look }: { v: DramaView; a: NgNow;
         {a.stage === "count" && <Count a={a} now={now} />}
         {a.stage === "ng" && (
           <div className="tvd-ng-stamp" key={`n${a.turn}-${a.ngs}`}>
-            <strong>{zh ? "NG！" : "CUT!"}</strong>
+            <strong>{zh ? "NG!" : "CUT!"}</strong>
             <span>{why ? `${tr(why)}${zh ? "！从头再来" : "! From the top"}` : zh ? "从头再来！" : "From the top!"}</span>
           </div>
         )}

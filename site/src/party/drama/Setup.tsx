@@ -9,7 +9,7 @@ import { haptic } from "../../lib/sfx";
 import type { DramaView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
 import { Sheet } from "../../ui/Sheet";
-import { art, diffName, MaskArt, SetupPanel, type Config } from "./parts";
+import { art, billed, diffName, MaskArt, SetupPanel, type Config } from "./parts";
 import { Puppet } from "./Puppet";
 import { lookFor, type Mood } from "./puppetArt";
 import { dramaSfx } from "./sound";
@@ -249,7 +249,7 @@ export function Tonight({ cfg, onChange, first, more }: { cfg: Config; onChange?
   const pen = usePenaltyText();
   const [open, setOpen] = useState(false);
   // (a scene somebody here wrote is on next)
-  const words = [...(first && !cfg.own ? [zh ? `先演《${first.zh}》` : `“${first.en}” first`] : []), ...summary(cfg, pen, zh)].join(" · ");
+  const words = [...(first && !cfg.own ? [zh ? `先演${billed(first, zh)}` : `${billed(first, zh)} first`] : []), ...summary(cfg, pen, zh)].join(" · ");
   // one sheet at a time: another opens once this one has gone down
   const leave = (then: () => void) => {
     setOpen(false);

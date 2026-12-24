@@ -11,7 +11,7 @@ import type { DramaView } from "../../shared/protocol";
 import { useStore } from "../../store";
 import { bowing, ceremonyAt, ceremonySteps, nightAwards, nightNumbers, partIn, ranking, type Award, type AwardKey, type CerStep, type Part } from "./awards";
 import { AwardScene, Bows, named, Opening, useGuests } from "./Gala";
-import { art, MaskArt, TrophyArt, type Actor, type Face } from "./parts";
+import { art, billed, MaskArt, TrophyArt, type Actor, type Face } from "./parts";
 import { madeOf, PictureSheet, type Made } from "./PictureSheet";
 import type { Poster } from "./poster";
 import { CLAPPER, EAGLE_EYE, LENS, QUILL, ROSE, standalone, STOPWATCH, TOMATO } from "./props";
@@ -165,7 +165,7 @@ export function creditBlocks(v: DramaView, name: (pid: string) => string, host: 
     out.push({
       key: `act${i}`,
       head: zh ? `第 ${i + 1} 幕` : `Act ${i + 1}`,
-      title: zh ? `《${a.title.zh}》` : `“${a.title.en}”`,
+      title: billed(a.title, zh),
       rows: a.ng
         ? a.ng.rows.map((r) => ({ left: `${tr(ngSide(r.team).name, zh)} ${r.out ? (zh ? "没拍完" : "didn't finish") : ngTime(r.ms, zh)}`, right: list(a.ng!.teams[r.team] ?? []) }))
         : a.cast.map((c) => ({ left: tr(c.role, zh) || (zh ? "演员" : "Actor"), right: name(c.pid) })),

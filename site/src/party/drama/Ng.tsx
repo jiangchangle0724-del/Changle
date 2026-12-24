@@ -453,7 +453,7 @@ export function NgPlay({ v, a, me, host, face, actorOf, now, send, settle }: { v
           <NgClock a={a} now={now} />
           {a.stage === "ng" ? (
             <div className="dm-ng-stop" key={`n${a.ngs}`} role="status">
-              <strong>{zh ? "NG！" : "CUT!"}</strong>
+              <strong>{zh ? "NG!" : "CUT!"}</strong>
               <p>{why ? `${tx(why)}${zh ? "！从头再来" : "! From the top"}` : zh ? "从头再来！" : "From the top!"}</p>
               {reasons}
             </div>
@@ -468,7 +468,7 @@ export function NgPlay({ v, a, me, host, face, actorOf, now, send, settle }: { v
           ) : judge ? (
             <div className="dm-ng-judge">
               {a.stage === "check" && <h2>{zh ? "他们说演完了，有毛病吗？" : "They say that's it. Anything wrong?"}</h2>}
-              <NgButton onNg={() => send("ng")} off={spent} on={called} big={spent ? (zh ? "用完了" : "None left") : zh ? "NG！" : "CUT!"} />
+              <NgButton onNg={() => send("ng")} off={spent} on={called} big={spent ? (zh ? "用完了" : "None left") : zh ? "NG!" : "CUT!"} />
               {late && a.why === null ? (
                 reasons
               ) : spent ? (

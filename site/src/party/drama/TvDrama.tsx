@@ -11,7 +11,7 @@ import type { DramaView } from "../../shared/protocol";
 import { usePenaltyText } from "../../store";
 import { Bi, FacesIn, RoundTag, TvClock, TvShow, useArrivals, useConfetti, useLang, useSeats } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
-import { Backdrop, Cast, clockText, Curtain, eagleLine, headlineOf, MiniMask, ngPoints, quietNote, readBar, stageOf, creditOf, dressIn, dressOf, TwistBanner, useStartle, useSweep, type Actor } from "./parts";
+import { Backdrop, billed, Cast, clockText, Curtain, eagleLine, headlineOf, MiniMask, ngPoints, quietNote, readBar, stageOf, creditOf, dressIn, dressOf, TwistBanner, useStartle, useSweep, type Actor } from "./parts";
 import { Press } from "./press";
 import { useBook } from "./book";
 import { Spill } from "./living";
@@ -79,7 +79,7 @@ export default function TvDrama({ v, sound }: TvViewProps<DramaView>) {
       .slice(-5)
       .map((a) => {
         const clip = reel.best(a.key, 1)[0];
-        return clip ? { clip, title: zh ? `《${a.title.zh}》` : `“${a.title.en}”` } : null;
+        return clip ? { clip, title: billed(a.title, zh) } : null;
       })
       .filter((c): c is { clip: Clip; title: string } => !!c);
     // eslint-disable-next-line react-hooks/exhaustive-deps

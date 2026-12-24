@@ -5,7 +5,7 @@ import { GAME_BY_ID } from "../../games/registry";
 import type { DramaNgEnd, DramaView } from "../../shared/protocol";
 import type { FrontPage } from "./frontPage";
 import type { BigPage } from "./pagePicture";
-import { art, dressOf, setsOf, stageOf, type Actor, type Set } from "./parts";
+import { art, billed, dressOf, setsOf, stageOf, type Actor, type Set } from "./parts";
 import { colorOfSeat } from "./Puppet";
 import { lookFor, puppetSvg, type Mood } from "./puppetArt";
 
@@ -135,7 +135,7 @@ export function bigPage(v: Told, page: FrontPage, actors: Actor[], lang: "zh" | 
     caption: `${tx(page.caption)}${zh ? "。" : "."}${names}`,
     credit: tx(PHOTO_BY),
     review: { label: tx(REVIEW), quote: tx(page.quote), critic: say(BY, { x: tx(page.critic) }), stars: page.stars },
-    story: { label: tx(STORY), title: zh && v.mode !== "pk" ? `《${story.title}》` : story.title, text: story.text, more: "more" in story ? story.more : undefined, notes },
+    story: { label: tx(STORY), title: zh && v.mode !== "pk" ? billed({ zh: story.title, en: story.title }, zh) : story.title, text: story.text, more: "more" in story ? story.more : undefined, notes },
     ad: { label: adLabel, text: ad.charAt(0).toUpperCase() + ad.slice(1) },
     scan: tx(SCAN),
     url: `${window.location.origin}/g/${game.slug}?from=poster`,
