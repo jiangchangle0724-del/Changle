@@ -4,8 +4,10 @@ import type { Reply } from "./hub";
 
 export type AiEnv = { ANTHROPIC_API_KEY?: string; AI_MONTHLY_CAP_USD?: string };
 
-// USD per million tokens = micro-USD per token. Count cache reads at the full input rate.
-const PRICE = { input: 0.10, write: 0.125, output: 0.50 };
+// USD per million tokens = micro-USD per token. Haiku's cache reads are counted at the full input rate.
+const PRICE = { input: 0.10, read: 0.10, write: 0.125, output: 0.50 };
+/** 现编一出's playwright costs twenty times that (worker/aiScene.ts, which keeps its brief in the cache for an hour: `write`). */
+const PRICES: Record<string, typeof PRICE> = { "claude-sonnet-5-6": { input: 2, read: 0.10, write: 4, output: 10 } };
 const SYSTEM = `You write cards for 真心话大冒险 (Truth or Dare), played by friends at a party in Vancouver, passing one
 phone around. Answer only by calling deal_cards with exactly 10 cards.
 
@@ -135,7 +137,8 @@ export async function flagCard(sql: SqlStorage, device: string, b: Record<string
 type Card = { kind: "truth" | "dare"; zh: string; en: string };
 export type Answer = {
   content?: { type?: string; name?: string; input?: Record<string, unknown> }[];
-  usage?: { input_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number; output_tokens?: number };
+  /** `model`: whose they are, when it isn't Haiku */
+  usage?: { input_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number; output_tokens?: number; model?: string };
 };
 
 // Whole words, not single characters: 剪刀石头布 and 刀叉 are fine.
@@ -189,8 +192,8 @@ export function checkedLine(answer: Answer, players: number, dry: boolean) {
 export function recordCost(sql: SqlStorage, month: string, usage: Answer["usage"]) {
   if (!usage) return;
   const tokens = (n = 0) => Number.isSafeInteger(n) && n > 0 ? n : 0;
-  const input = tokens(usage.input_tokens) + tokens(usage.cache_read_input_tokens);
-  const cost = Math.ceil(input * PRICE.input + tokens(usage.cache_creation_input_tokens) * PRICE.write + tokens(usage.output_tokens) * PRICE.output);
+  const price = PRICES[usage.model ?? ""] ?? PRICE;
+  const cost = Math.ceil(tokens(usage.input_tokens) * price.input + tokens(usage.cache_read_input_tokens) * price.read + tokens(usage.cache_creation_input_tokens) * price.write + tokens(usage.output_tokens) * price.output);
   if (cost) sql.exec(
     `INSERT INTO ai_spend (month, micro_usd) VALUES (?, ?)
      ON CONFLICT(month) DO UPDATE SET micro_usd = micro_usd + excluded.micro_usd`,

@@ -222,6 +222,15 @@ function Machine() {
   );
 }
 
+/** What the playwright is up to before there's a title: it thinks for a while. */
+const THINKING: T[] = [
+  { zh: "正在想一个好故事……", en: "Thinking up a story..." },
+  { zh: "把你们的点子往一块儿拧……", en: "Twisting your ideas together..." },
+  { zh: "第一稿撕了，重来……", en: "Tearing up the first draft..." },
+  { zh: "有了！先憋着不说……", en: "Got it! Not a word yet..." },
+];
+const THINK_MS = 4200;
+
 /**
  * It's being written: the title as it's typed, who's in it as they're named, and a stroke for every
  * line that's done. The same on every phone and the big screen (`big`), from what the host's phone
@@ -247,7 +256,13 @@ export function Writing({ v, sound, big }: { v: DramaView; sound: boolean; big?:
   }, [w.lines, sound]);
   const cast = Math.max(1, w.of / 4);
   const all = w.of > 0 && w.lines >= w.of;
-  const now = !w.title ? (zh ? "正在想一个好故事……" : "Thinking up a story...") : w.roles.length < cast ? (zh ? "正在选角……" : "Casting it...") : !w.lines ? (zh ? "正在给每个人编一个秘密……" : "Giving everyone a secret...") : !all ? (zh ? `正在写台词……第 ${w.lines} 句，共 ${w.of} 句` : `Writing the lines... ${w.lines} of ${w.of}`) : zh ? "写好了，热乎的！" : "Done. Hot off the press!";
+  const [thought, think] = useState(0);
+  useEffect(() => {
+    if (w.title) return think(0);
+    const id = window.setInterval(() => think((n) => Math.min(n + 1, THINKING.length - 1)), THINK_MS);
+    return () => window.clearInterval(id);
+  }, [!w.title]); // eslint-disable-line react-hooks/exhaustive-deps
+  const now = !w.title ? (zh ? THINKING[thought].zh : THINKING[thought].en) : w.roles.length < cast ? (zh ? "正在选角……" : "Casting it...") : !w.lines ? (zh ? "正在给每个人编一个秘密……" : "Giving everyone a secret...") : !all ? (zh ? `正在写台词……第 ${w.lines} 句，共 ${w.of} 句` : `Writing the lines... ${w.lines} of ${w.of}`) : zh ? "写好了，热乎的！" : "Done. Hot off the press!";
   return (
     <section className={`dm-type ${big ? "is-big" : ""} ${all ? "is-done" : ""}`} aria-label={zh ? "AI 正在写剧本" : "The AI is writing the play"}>
       {ideas.length > 0 && (
