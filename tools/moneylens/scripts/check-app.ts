@@ -4371,6 +4371,76 @@ try {
     await sheet.waitFor();
     await sheet.getByRole("button", { name: "收起", exact: true }).click();
     await sheet.waitFor({ state: "detached" });
+    // Bills of two payment apps from pictures of them (invented; tests/pictures): read on the device by the app's own
+    // networks, checked against what the apps say, put right beside the picture, and in, each into an account of its own.
+    const sent: string[] = [];
+    on.on("request", (request) => sent.push(`${request.method()} ${new URL(request.url()).pathname.replace(/-\w+(?=\.\w+$)/, "")}`));
+    const pictures = [["list-a.png", "Screenshot_20261127-180500.png", "image/png"], ["list-b.jpg", "Screenshot_20261127-180600.jpg", "image/jpeg"]].map(([from, name, mimeType]) => ({ name: name!, mimeType: mimeType!, buffer: readFileSync(`tests/pictures/${from}`) }));
+    const bills = async (files: { name: string; mimeType: string; buffer: Buffer }[]): Promise<void> => {
+      const [chooser] = await Promise.all([on.waitForEvent("filechooser"), on.getByRole("button", { name: /^支付宝、微信的账单？/ }).click()]);
+      assert.equal(chooser.isMultiple(), true);
+      await chooser.setFiles(files);
+    };
+    await bills(pictures);
+    await on.getByRole("heading", { name: "正在认第 1 张，一共 2 张", exact: true }).waitFor();
+    await on.getByRole("heading", { name: "正在认第 2 张，一共 2 张", exact: true }).waitFor({ timeout: 90_000 });
+    await on.waitForTimeout(1500);
+    await screen(on, "bill-pictures-reading-zh");
+    await on.getByRole("heading", { name: "2 份账单", exact: true }).waitFor({ timeout: 90_000 });
+    await on.getByText("有 1 笔没截全", { exact: true }).waitFor();
+    await screen(on, "bill-pictures-two-zh");
+    const lines = async (): Promise<string[]> => (await on.locator(".preview-line").all()).reduce<Promise<string[]>>(async (all, line) => [...(await all), (await line.locator(".list-main, .line-amount").allInnerTexts()).join(" ")], Promise.resolve([]));
+    await on.getByRole("region", { name: "微信支付", exact: true }).getByRole("button").click();
+    await on.getByText("存进：新账户「微信支付」", { exact: true }).waitFor();
+    await on.getByText("和截图上写的支出对上了：11 月 ¥171.90。", { exact: true }).waitFor();
+    await on.getByText("有 1 笔付了又全额退回，没算进来。", { exact: true }).waitFor();
+    await on.getByText("支出 ¥171.90 约 $34.38", { exact: true }).waitFor();
+    assert.deepEqual(await lines(), ["松果超市(滨河路店) -¥80.00", "青禾生鲜 -¥64.00", "小满 +¥50.00", "地铁出行-风铃线 -¥2.40", "云朵咖啡 -¥25.50"]);
+    // a line beside its picture: put right, which the app's own sum then does not agree with; and put back
+    const coffee = on.getByRole("button", { name: /^对着截图看：云朵咖啡/ });
+    await coffee.click();
+    await on.getByRole("img", { name: "截图上的这一笔", exact: true }).waitFor();
+    await on.getByLabel("金额（¥）", { exact: true }).fill("28.50");
+    await screen(on, "bill-line-picture-zh", true);
+    await on.getByRole("button", { name: "改好了", exact: true }).click();
+    await on.getByText("截图上写着 11 月支出 ¥171.90，这里多出 ¥3.00。看看有没有读错的。", { exact: true }).waitFor();
+    await coffee.click();
+    await on.getByLabel("金额（¥）", { exact: true }).fill("25.5");
+    await on.getByRole("button", { name: "改好了", exact: true }).click();
+    await on.getByText("和截图上写的支出对上了：11 月 ¥171.90。", { exact: true }).waitFor();
+    const had = await on.evaluate("JSON.stringify(localStorage)");
+    await on.getByRole("button", { name: "存进保险库（5 笔）", exact: true }).click();
+    // the other app's, in the dark: today and yesterday are the picture's, the row under its edge is said and left, and so is one the person does not want
+    await on.getByRole("region", { name: "支付宝", exact: true }).getByRole("button").click();
+    await on.getByText("截图上写着 11 月支出 ¥300.00，还差 ¥42.00 没截到。以后再选进来就行，重复的只算一次。", { exact: true }).waitFor();
+    await on.getByText("有 1 笔没截全，先不算：", { exact: true }).waitFor();
+    await on.getByText("小满书店 ¥42.00", { exact: true }).waitFor();
+    assert.deepEqual(await lines(), ["老街牛肉面馆 -¥24.00", "晓月手作 -¥36.20", "星河影城(中心广场店) -¥79.80", "手机充值 -¥100.00", "一碗半米粉 -¥18.00"]);
+    assert.deepEqual((await on.locator(".preview-line .facts").allInnerTexts()).map((facts) => facts.replace(/\s+/g, " ")), ["11 月 22 日 外食", "11 月 24 日 购物", "11 月 25 日 娱乐", "11 月 26 日 水电网", "11 月 27 日 外食"]);
+    await on.getByRole("button", { name: /^对着截图看：晓月手作/ }).click();
+    await on.getByRole("button", { name: "不要这一笔", exact: true }).click();
+    await screen(on, "bill-pictures-preview-zh", true);
+    await on.getByRole("button", { name: "存进保险库（4 笔）", exact: true }).click();
+    await on.getByRole("heading", { name: "存好了", exact: true }).waitFor();
+    await on.getByRole("button", { name: "好了", exact: true }).click();
+    await homeTitle(on).waitFor();
+    // (171.90 and 221.80 spent, at the rates of their days: nothing of it is income but what came in)
+    assert.equal(await came() - before, 3560 + 3438 + 4436);
+    for (const [app, spent] of [["微信支付", "¥171.90"], ["支付宝", "¥221.80"]] as const) await on.locator(".wallet-card").filter({ hasText: app }).filter({ hasText: spent }).waitFor({ state: "attached" });
+    // the same picture again: every payment on it is here already, and one that is no bill is told so
+    await on.getByRole("button", { name: "导入账单", exact: true }).click();
+    await bills([pictures[0]!]);
+    await on.getByRole("heading", { name: "正在认这张图", exact: true }).waitFor();
+    await on.getByText("5 笔都已经有了。", { exact: true }).waitFor({ timeout: 90_000 });
+    await on.getByRole("button", { name: "不存了", exact: true }).click();
+    await homeTitle(on).waitFor();
+    await on.getByRole("button", { name: "导入账单", exact: true }).click();
+    await bills([{ name: "home.png", mimeType: "image/png", buffer: await on.screenshot() }]);
+    await on.getByText("没看出支付宝或微信的账单。打开它们的「账单」页截图，再选进来。", { exact: true }).waitFor({ timeout: 90_000 });
+    // (nothing but the app's own files was asked for, by nothing that could carry a picture; and nothing of one was kept in the browser)
+    assert.deepEqual([...new Set(sent)].filter((one) => !/^GET \/assets\/(?:ocr\.js|ort\.wasm|(?:find|read)\.onnx|[\w-]+\.(?:js|css|woff2|svg))$/.test(one)), []);
+    assert.ok(["ocr.js", "ort.wasm", "find.onnx", "read.onnx"].every((name) => sent.includes(`GET /assets/${name}`)), [...new Set(sent)].join());
+    assert.equal(await on.evaluate("JSON.stringify(localStorage)"), had);
     await place(on, "首页");
     await railLanguage(on, "English");
     await on.setViewportSize({ width: 320, height: 640 });
@@ -4382,6 +4452,7 @@ try {
     assert.ok(await on.evaluate("JSON.parse(localStorage.getItem('moneylens.rates')).years.length") === 1, "the rates are kept on this device");
     assert.ok(asked.every((year) => /^20\d\d$/.test(year)), asked.join());
     assert.deepEqual(purseErrors, []);
+    console.log("bills of two payment apps are read from pictures of them on the device, checked against their own sums, put right beside the picture and saved once; nothing of a picture is sent");
     console.log("cash is written down by hand in any currency, told in one by its day's rate, taken back whole, and kept apart when asked");
   } finally {
     await purse.close();

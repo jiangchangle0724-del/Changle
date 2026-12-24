@@ -657,6 +657,7 @@ const STRINGS = {
   manyMismatch: { zh: "和账单上的余额对不上", en: "It doesn't add up to its balances" },
   manyUnreadLines: { zh: "有 {n} 行没读出来", en: "{n} {n:line|lines} could not be read" },
   manyLikely: { zh: "有 {n} 笔可能重复", en: "{n} may be {n:a repeat|repeats}" },
+  manyCut: { zh: "有 {n} 笔没截全", en: "{n} {n:payment|payments} cut off" },
   manyDoubt: { zh: "有几笔看得不太清", en: "Some lines were hard to read" },
   manyColumns: { zh: "看不出哪一列是什么", en: "Its columns need your word" },
   manyLead: { zh: "没问题的一起存。写着「看一眼」的，点开看过再存。", en: "The clear ones go in together. Open the ones marked Check, and save them from there." },

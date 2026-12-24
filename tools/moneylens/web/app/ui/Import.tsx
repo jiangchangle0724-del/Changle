@@ -1096,7 +1096,7 @@ function PreviewView({ store, step, book, toggle, amend, held, keep, cancel, cha
   const currency = statement.account.currency;
   const taken = shown.rows.filter((_, i) => takes(shown, i, step)), taking = taken.length;
   // (read from pictures: said beside each line, and checked against what the app itself says)
-  const shots = notesOf.get(statement.lines);
+  const shots = notesOf.get(statement.lines), moves = new Set<string | null>(book.categories.filter((c) => c.kind === "transfer").map((c) => c.id));
   const r = shown.reconciliation;
   const own = new Set(book.aliases.map((alias) => alias.name));
   const fills = new Map(shown.fills.map((fill) => [fill.id, fill.category]));
@@ -1112,7 +1112,7 @@ function PreviewView({ store, step, book, toggle, amend, held, keep, cancel, cha
       </div>
       <h2 class="sub">{t("previewTitle")}</h2>
       {statement.from && statement.to && <p class="facts"><span>{t("previewPeriod", { from: dayOf(statement.from), to: dayOf(statement.to) })}</span>
-        {shots && <ShotsSum store={store} spent={taken.filter((row) => row.line.amount < 0 && book.categories.find((c) => c.id === row.classified.category)?.kind !== "transfer").map((row) => row.line)} />}</p>}
+        {shots && <ShotsSum store={store} spent={taken.filter(({ line, classified }) => !(line.amount >= 0 || moves.has(classified.category))).map((row) => row.line)} />}</p>}
       {"held" in step.target && step.target.held.last4 && statement.account.last4 && step.target.held.last4 !== statement.account.last4 && (
         <Note tone="warn">{t("previewOtherNumber", { file: statement.account.last4, name: step.target.held.name, held: step.target.held.last4 })}</Note>
       )}

@@ -232,9 +232,11 @@ label.btn {
 .shot-open { position: absolute; inset: 0; border-radius: var(--r-field); }
 .shot-open:focus-visible { outline-offset: -2px; }
 .preview-line > .shot-look { position: relative; grid-column: 1 / -1; display: grid; gap: var(--space-3); padding-top: var(--space-3); }
-.shot-strip { display: block; width: min(100%, 26rem); height: auto; border-radius: var(--r-field); box-shadow: 0 0 0 1px var(--color-line-soft); }
+.shot-strip { display: block; width: min(100%, 26rem); height: auto; border: 1px solid var(--color-line-soft); border-radius: var(--r-field); }
 .shot-edit { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
 .shot-edit > :is(.field:first-child, .check, .note, .shot-ways) { grid-column: 1 / -1; }
+/* (while one is being put right, saving them all waits at the end of the list, and covers no field) */
+.panel:has(.shot-edit) > .import-go { position: static; }
 .shot-ways { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .is-left > :not(.shot-look, .shot-open) { opacity: 0.45; }
 

@@ -36,7 +36,7 @@ const DOTS = 12e6;
 
 /** The picture, going up as it is read, with what was found on it marked. */
 function Page({ picture, pieces }: { picture: ImageBitmap | null; pieces: readonly Piece[] }) {
-  const canvas = useRef<HTMLCanvasElement>(null), now = useRef({ copy: null as HTMLCanvasElement | null, pieces, at: 0, since: [] as number[] });
+  const canvas = useRef<HTMLCanvasElement>(null), now = useRef({ copy: null as HTMLCanvasElement | null, dark: false, pieces, at: 0, since: [] as number[] });
   now.current.pieces = pieces;
   useLayoutEffect(() => {
     const view = canvas.current!, sharp = Math.min(2, devicePixelRatio || 1);
@@ -49,7 +49,10 @@ function Page({ picture, pieces }: { picture: ImageBitmap | null; pieces: readon
     copy.width = Math.round(width);
     copy.height = Math.round((width * picture.height) / picture.width);
     try {
-      copy.getContext("2d")!.drawImage(picture, 0, 0, copy.width, copy.height);
+      const drawn = copy.getContext("2d")!;
+      drawn.drawImage(picture, 0, 0, copy.width, copy.height);
+      // (a page in the dark takes a stronger mark; its left edge is its ground)
+      now.current.dark = drawn.getImageData(2, copy.height >> 1, 1, 1).data[1]! < 90;
       now.current.copy = copy;
     } catch { /* (it was read before it was ever drawn) */ }
   }, [picture]);
@@ -58,7 +61,7 @@ function Page({ picture, pieces }: { picture: ImageBitmap | null; pieces: readon
     let frame = 0;
     const paint = (time: number): void => {
       frame = requestAnimationFrame(paint);
-      const { copy, pieces: read, since } = now.current, { width, height } = view;
+      const { copy, dark, pieces: read, since } = now.current, { width, height } = view;
       draw.clearRect(0, 0, width, height);
       if (!copy) return;
       const tall = (copy.height * width) / copy.width, last = read.reduce((most, p) => Math.max(most, p.y1), 0);
@@ -69,7 +72,7 @@ function Page({ picture, pieces }: { picture: ImageBitmap | null; pieces: readon
       read.forEach((p, i) => {
         // (it lights up as it is read, and stays marked)
         const age = still ? 1 : Math.min(1, (time - (since[i] ??= time)) / 500), over = width * 0.008;
-        draw.globalAlpha = 0.5 - 0.32 * age;
+        draw.globalAlpha = dark ? 0.8 - 0.5 * age : 0.5 - 0.32 * age;
         draw.fillRect(p.x * width - over, p.y * width - now.current.at - over, (p.x1 - p.x) * width + over * 2, (p.y1 - p.y) * width + over * 2);
       });
       draw.globalAlpha = 1;
