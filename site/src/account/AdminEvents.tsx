@@ -38,13 +38,16 @@ const tools: Record<string, T> = {
   split: { zh: "两清", en: "All Square" },
   jian: { zh: "见山", en: "Worth the Climb" },
   wish: { zh: "许愿罐", en: "The Wish Jar" },
+  // (a game's level of the day, which a friend's link leads straight to: games/hide-crowd/src/client/track.ts)
+  "hide-today": { zh: "藏在人群里 · 今日一关", en: "Hide in the Crowd · Today" },
+  // (the third way to play 我从来没有, each round of it: games/WhoDecks.tsx, online/games/NetWho.tsx)
+  "prompts-who": { zh: "我从来没有 · 谁干的", en: "Never Have I Ever · Who Did It" },
   // (你画我猜's drawings that are sent as links: party/draw/friend/send.ts)
   "draw-friend": { zh: "画给朋友猜", en: "Draw for a friend" },
 };
-/** Ways to play that are counted by themselves, beside the game they're in; `art`: the toy each is shown by. */
-const ways: Record<string, T & { art: string }> = {
-  "prompts-who": { zh: "谁干的（我从来没有里）", en: "Who Did It? (in Never Have I Ever)", art: "bag-left" },
-};
+/** whose toy stands for it, where that isn't its own id */
+const toys: Record<string, string> = { "hide-today": "hide", "prompts-who": "bag-left" };
+const toy = (id: string) => toys[id] ?? id;
 /** What people do in a tool, in order. One that counts any of the three in the middle gets its steps shown (grow-C1-events.md). */
 const steps = {
   start: { zh: "建了", en: "Made" },
@@ -53,7 +56,7 @@ const steps = {
   set: { zh: "定了", en: "Settled" },
   share: { zh: "发出去", en: "Passed on" },
 };
-/** A tool that says them in words of its own, and shows only these. (Its `start`: whoever came to the site by its page.) */
+/** One that says them in words of its own, and shows only these, in this order. (The jar's `start`: whoever came to the site by its page.) */
 const own: Record<string, Partial<Record<StepName, T>>> = {
   wish: {
     start: { zh: "先到这一页", en: "Came here first" },
@@ -61,6 +64,13 @@ const own: Record<string, Partial<Record<StepName, T>>> = {
     fill: { zh: "点亮了星星", en: "Lit a star" },
     set: { zh: "许了愿", en: "Made a wish" },
     share: steps.share,
+  },
+  "hide-today": {
+    start: { zh: "玩了几次", en: "Goes" },
+    share: { zh: "发给朋友", en: "Sent to a friend" },
+    open: { zh: "朋友点开", en: "Opened by one" },
+    fill: { zh: "朋友过关了", en: "Got through" },
+    set: { zh: "比发的人快", en: "And quicker" },
   },
   "draw-friend": {
     open: steps.open,
@@ -237,7 +247,7 @@ function Breakdown({ report, lang }: { report: Report; lang: Lang }) {
   const zh = lang === "zh";
   const { days, daily, periods, games, traffic, walks, inside } = useMemo(() => summarize(report), [report]);
   const [allGames, setAllGames] = useState(false);
-  const nameOf = (id: string) => GAMES.find((game) => game.id === id)?.name[lang] ?? (tools[id] ?? ways[id])?.[lang] ?? (id === "other" ? sources.other[lang] : id);
+  const nameOf = (id: string) => GAMES.find((game) => game.id === id)?.name[lang] ?? tools[id]?.[lang] ?? (id === "other" ? sources.other[lang] : id);
   const percent = new Intl.NumberFormat(zh ? "zh-CN" : "en-CA", { style: "percent", maximumFractionDigits: 1 });
   const heading = { fontSize: "var(--text-md)", marginTop: "var(--space-4)", marginBottom: "var(--space-2)" };
   const shown = allGames ? games : games.slice(0, 5);
@@ -283,7 +293,7 @@ function Breakdown({ report, lang }: { report: Report; lang: Lang }) {
           <ol className="num-games">
             {shown.map(([id, g]) => (
               <li key={id}>
-                {GAMES.some((game) => game.id === id) || id in tools ? <Art name={id} /> : id in ways ? <Art name={ways[id].art} /> : <span />}
+                {GAMES.some((game) => game.id === id) || id in tools ? <Art name={toy(id)} /> : <span />}
                 <span className="num-game">{nameOf(id)}</span>
                 <span className="num-bar" aria-hidden="true">
                   <i style={{ width: `${(g.total / games[0][1].total) * 100}%` }} />

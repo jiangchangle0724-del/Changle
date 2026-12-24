@@ -293,6 +293,22 @@
 .bz-pad.is-win {
   background: linear-gradient(180deg, color-mix(in srgb, var(--tc) 40%, var(--color-surface)), color-mix(in srgb, var(--tc) 64%, var(--color-surface)));
 }
+/* 一人一首: whose song was it? Whoever guesses steps back; whoever it was lights up */
+.bz-pad.is-off {
+  opacity: 0.7;
+}
+.bz-pad.is-lit {
+  z-index: 1;
+  opacity: 1;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tc) 54%, var(--color-surface)), color-mix(in srgb, var(--tc) 78%, var(--color-surface)));
+  box-shadow: 0 0 0 3px var(--tc), 0 0 34px color-mix(in srgb, var(--tc) 60%, transparent);
+}
+/* (people to pick from: no points on them, so a wide one's picture and name have the middle to themselves) */
+@container (min-aspect-ratio: 5 / 3) and (min-width: 112.02px) and (max-height: 104px) {
+  .bz.is-plain .bz-in {
+    padding-left: var(--space-3);
+  }
+}
 /* the more there are, the smaller each one's words */
 .bz.is-crowd .bz-pad {
   border-radius: var(--r-field);

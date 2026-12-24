@@ -117,7 +117,9 @@ export function SettleView({
   // A paid row can move to "already paid" immediately when the core replans. At scrollY=0
   // there's no room to scroll back, and removing a middle row can put either neighbour under
   // the finger. Keep local ticks in their slots for this visit, just like ordinary paid steps.
-  const [ticks, setTicks] = useState<TickSlot[]>([]);
+  const [ticked, setTicks] = useState<{ hub: string | undefined; slots: TickSlot[] }>({ hub: ledger.hub, slots: [] });
+  // (while the way stays: ticks made paying one person have no place in the plan through another. Steve's picture, 2026-12-24)
+  const ticks = ticked.hub === ledger.hub ? ticked.slots : NO_TICKS;
   const shown = useMemo(() => withTicks(plan, ticks), [plan, ticks]);
   const active = ticks.filter((t) => shown.steps.some((s) => s.paid === t.id));
   const latest = active.at(-1);
@@ -211,7 +213,7 @@ export function SettleView({
     if (from !== "picture") haptic(12);
     // (a finger on a ring: the next one comes to where this one was, whatever closes up above it)
     if (from === "ring") anchor.current = { index: target, top };
-    if (index >= 0) setTicks([...active, { id, index, heights }]);
+    if (index >= 0) setTicks({ hub: ledger.hub, slots: [...active, { id, index, heights }] });
     just.current = { id, at: performance.now() };
     if (left === 1) setLastPaid(id);
     else toast(say(lang, "paidMarked"), { action: { label: say(lang, "undo"), onClick: () => record(ledger.id, { do: "out", entry: id, at: Date.now() }) } });
@@ -481,6 +483,7 @@ function Summary({ ledger, me, lang, onReview }: { ledger: Ledger; me: string | 
 }
 
 type TickSlot = { id: string; index: number; heights: number[] };
+const NO_TICKS: TickSlot[] = [];
 
 /** Only move actual payments. Undo removes the id, so the live step comes back in its place.
  * The transfer in storage, plan for the poster and order of outstanding payments never change. */

@@ -13,6 +13,7 @@ import type { Plan } from "./dj/plan";
 import type { CrateSong, DeckState, DjPhase, Mix, Source, SongReq, StyleId, Track } from "./dj/types";
 import type { LcColor, LcPending } from "./lastcard/cards";
 import type { BestLine, How, TitleId } from "./punchline";
+import type { SongCard } from "./songs";
 import type { StraightFaceView } from "./straightface/types";
 import type { Hat } from "./looks";
 import type { Season } from "./season";
@@ -586,6 +587,10 @@ export type SuperView = {
   /** at the ceremony: every vote each of them got all night, and how many things each threw at the stage (`{ x: "throw", kind }`, fx "throw") */
   nods: Record<string, number>;
   threw: Record<string, number>;
+  /** at a reveal: 来真的 (a 特辣 title). Whether the winners will prove it instead of drinking (`{ x: "real", yes }`): "asked", "on" while they are at it, then "done" (everybody else drinks) or "no" (two sips) */
+  real?: "" | "asked" | "on" | "done" | "no";
+  /** at the ceremony: how often each of them did */
+  proved?: Record<string, number>;
   /** at the reveal: how many awards in a row this winner has taken (0 at a tie) */
   streak: number;
 };
@@ -818,7 +823,8 @@ export type TuneView = {
   hard: boolean;
   /** songs mode: one second first, then three, then the rest (each from `hook`) */
   snap: boolean;
-  phase: "ready" | "listen" | "answer" | "reveal" | "end";
+  /** gather: 一人一首, everyone putting a song of their own in */
+  phase: "ready" | "gather" | "listen" | "answer" | "reveal" | "end";
   round: number;
   total: number;
   /** index into the tune list, sent at the reveal (melody mode); -1 before that */
@@ -847,7 +853,22 @@ export type TuneView = {
   /** the game's seed for the four titles (a challenge link carries it) */
   seed: number;
   /** at the end of a game of real songs: each song, who scored how much on it, and whether every phone has it (b) */
-  log: { id: number; pts: Record<string, number>; b: boolean }[] | null;
+  log: { id: number; pts: Record<string, number>; b: boolean; /** 一人一首: whose it was, and who saw it */ by?: string[]; saw?: string[] }[] | null;
+  /** 一人一首: a record of everyone's own songs (null: any other record; missing from a server from before it) */
+  ours?: {
+    /** the question (data/ourThemes.ts), and how many songs each */
+    theme: string;
+    each: number;
+    /** how many different songs they make so far */
+    songs: number;
+    /** how many each has put in, and this phone's own */
+    count: Record<string, number>;
+    mine: SongCard[];
+    /** the song on now is this phone's own: it can't win it */
+    isMine: boolean;
+    /** whose it was: open while they guess, from `startsAt`; who has guessed, this phone's guess; then whose (`by`) and who was right */
+    whose: { open: boolean; startsAt: number; endsAt: number; in: string[]; mine: string | null; by: string[] | null; right: string[] } | null;
+  } | null;
   /** at the end: those songs' names and covers, in the same order (null for one the room no longer has) */
   cards: (NonNullable<TuneView["song"]> | null)[] | null;
   /** ms into the preview where the reveal picks up */
@@ -857,7 +878,7 @@ export type TuneView = {
   /** four titles to pick from once you buzz (from the start in a quiz) */
   choices: { id: number; t: string; a: string; ae: string }[] | null;
   /** the song, once it's revealed */
-  song: { id: number; t: string; a: string; ae: string; art: string; url: string; y: number; g: number; l: number } | null;
+  song: SongCard | null;
   /** songs mode: who sings this one (1 a man, 2 a woman, 3 a mixed group, 0 unknown): the stage shows it */
   singer: number;
   /** songs mode: how the song feels ("sad", "love", "hype", "rock", "groove", "classic" or ""), for the stage */

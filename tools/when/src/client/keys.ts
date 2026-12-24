@@ -56,7 +56,9 @@ export function showField(body: HTMLElement) {
   const edges = (el: Element) => el.getBoundingClientRect();
   const view = edges(body);
   const field = at.closest(".field") ?? at;
-  const under = edges(at.closest("form") ?? field).bottom + parseFloat(getComputedStyle(body).paddingBottom) - view.bottom;
+  // (a sheet can stand in a page that is a form itself)
+  const form = at.closest("form");
+  const under = edges(form && body.contains(form) ? form : field).bottom + parseFloat(getComputedStyle(body).paddingBottom) - view.bottom;
   const [label, itself] = [field, at].map((el) => edges(el).top - view.top);
   // no further than it takes, and never past the field itself
   body.scrollTop += under > label ? Math.min(under, itself) : Math.min(Math.max(under, 0), label);

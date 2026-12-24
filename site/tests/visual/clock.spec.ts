@@ -64,3 +64,62 @@ test("a friend's time is called that only as long as it's the one on show", asyn
   await page.goto('/tools/clock?t=20261103T0200Z&c=vancouver,tokyo&s=1');
   await expect(said).toHaveText('约好的时间');
 });
+
+/*
+ * Until 2026-12-24 what was found stood behind a phone's keyboard; and on an iPhone, where a sheet is placed by
+ * its own numbers (ui/screenAnchor), a list that had been scrolled down was back at its top as soon as a field in
+ * it was tapped. There is no keyboard here, so the page is told of one.
+ */
+for (const [name, userAgent, height, covers] of [
+  ['an iPhone', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1', 664, 380],
+  ['an Android phone', 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36', 785, 330],
+] as const)
+  test.describe(`over the keyboard of ${name}`, () => {
+    test.use({ userAgent, viewport: { width: 390, height } });
+    test('a city is looked for by its country or province, and added', async ({ page }) => {
+      await page.addInitScript(() => {
+        let covers = 0;
+        const view = Object.defineProperties(new EventTarget(), {
+          height: { get: () => innerHeight - covers }, width: { get: () => innerWidth }, offsetTop: { value: 0 }, offsetLeft: { value: 0 },
+          pageTop: { get: () => scrollY }, pageLeft: { value: 0 }, scale: { value: 1 },
+        });
+        Object.defineProperty(window, 'visualViewport', { configurable: true, value: view });
+        Object.assign(window, { keyboard: (px: number) => ((covers = px), view.dispatchEvent(new Event('resize'))) });
+      });
+      const keyboard = (px: number) => page.evaluate(px => (window as unknown as { keyboard: (px: number) => void }).keyboard(px), px);
+      await page.goto('/tools/clock');
+      await page.locator('.day-tool').first().tap();
+      const [body, field, found] = [page.locator('.sheet-body'), page.locator('.arrange-find input'), page.locator('.arrange-found .day-chip')];
+      const top = () => body.evaluate(el => Math.round(el.scrollTop));
+      await expect(field).toBeVisible();
+      /** The whole of it can be seen, over the keyboard. */
+      const seen = (what: typeof field, left = height - covers) => expect.poll(async () => {
+        const [box, room] = [(await what.boundingBox())!, (await body.boundingBox())!];
+        return box.y >= room.y - 0.5 && box.y + box.height <= left + 0.5;
+      }).toBe(true);
+      await field.tap();
+      await keyboard(covers);
+      await seen(field);
+      await seen(found.first());
+      await field.fill('四川');
+      await expect(found).toHaveText([/^成都/]);
+      await seen(field);
+      await seen(found.first());
+      const was = await top();
+      expect(was).toBeGreaterThan(100);
+      // (the sheet is placed again a moment after a field in it is tapped or left)
+      await page.waitForTimeout(200);
+      expect(await top()).toBe(was);
+      // one that is in the list already is said to be
+      await field.fill('日本');
+      await expect(page.locator('.arrange-none')).toHaveText('「东京」已经在上面了。');
+      await field.fill('四川');
+      await found.first().tap();
+      await keyboard(0);
+      await expect(field).toHaveValue('');
+      await expect(field).not.toBeFocused();
+      await expect(page.locator('.arrange li')).toHaveCount(8);
+      await expect(page.locator('.arrange li input').last()).toHaveValue('成都');
+      await seen(page.locator('.arrange li').last(), height);
+    });
+  });

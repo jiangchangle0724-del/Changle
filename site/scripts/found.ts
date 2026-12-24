@@ -524,6 +524,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
       steps: ["每人用自己的手机，控制人群里的一个人。", "走得像路人，别让人看出哪个是你。", "认出对手就出拳。打到路人，你会愣一下。", "淘汰挑战赛打 5 关，每关换一种玩法：混战、烫手团子、抢皇冠、木头人。"],
       asks: [
         ["一个人能玩吗？", "能，一台手机闯 32 关，越往后越难。"],
+        ["每天有新的吗？", "有。「今日一关」每天换一个，所有人都一样，过了可以把时间发给朋友，看谁更快。"],
         ["看电视会不会看出谁是真人？", "不会。电视上看得到整个人群，不标出谁是真人。"],
       ],
     },
@@ -533,6 +534,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
       steps: ["Everyone steers one person in the crowd from their own phone.", "Walk like a passer-by, so nobody can tell which one is you.", "Spot a rival and punch. Hit a passer-by and you're stunned.", "The Gauntlet has five stages, each a different game: a brawl, a hot dumpling, a crown to grab, statues."],
       asks: [
         ["Can I play alone?", "Yes. On one phone there are 32 levels, harder as you go."],
+        ["Is there something new every day?", "Yes. Today's level changes every day and is the same for everyone. Send a friend your time to beat."],
         ["Does the TV give people away?", "No. It shows the whole crowd, and never marks who's human."],
       ],
     },
