@@ -55,6 +55,7 @@ const AWARDS: Record<AwardId, { name: Words; note: (n: number) => Words }> = {
   won: { name: { zh: '也赢过', en: 'Round winner' }, note: (n) => ({ zh: `拿下 ${n} 局`, en: `took ${n} ${n === 1 ? 'round' : 'rounds'}` }) },
   crew: { name: { zh: '全勤', en: 'Full house' }, note: () => ({ zh: '五局都在', en: 'played all five' }) },
   late: { name: { zh: '半路杀到', en: 'Late arrival' }, note: () => ({ zh: '来了就好', en: 'glad you made it' }) },
+  left: { name: { zh: '先走一步', en: 'Left early' }, note: () => ({ zh: '下回打完再走', en: 'stay for the crown next time' }) },
 };
 export const awardName = (a: Award): Words => AWARDS[a.id].name;
 export const awardNote = (a: Award): Words => AWARDS[a.id].note(a.n);
