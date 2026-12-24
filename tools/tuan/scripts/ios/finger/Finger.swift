@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 /// A whole order and a merchant's day on a simulated iPhone, with a finger, a picture at every step: what a computer's
@@ -19,7 +20,12 @@ final class Finger: XCTestCase {
     add(picture)
   }
   func say(_ what: String, _ found: String, _ good: Bool = true) { print("FINGER | \(what) | \(found) | \(good ? "yes" : "NO") |") }
-  func open(_ path: String, _ wait: UInt32 = 8) { safari.open(URL(string: at + path)!); sleep(wait) }
+  /// Opened, and drawn: a shared Mac has taken two minutes to show a first page.
+  func open(_ path: String, _ wait: UInt32 = 8) {
+    safari.open(URL(string: at + path)!); sleep(wait)
+    if !page.staticTexts.firstMatch.waitForExistence(timeout: 240) { say("open \(path)", "nothing drawn in four minutes", false); picture("blank \(path.replacingOccurrences(of: "/", with: " "))") }
+    sleep(2)
+  }
 
   func find(_ words: String, _ exact: Bool = false) -> XCUIElement? {
     let p = exact ? NSPredicate(format: "label == %@", words) : NSPredicate(format: "label CONTAINS %@", words)
@@ -31,12 +37,12 @@ final class Finger: XCTestCase {
   }
   @discardableResult func tap(_ words: String, _ name: String? = nil, wait: UInt32 = 3, exact: Bool = false) -> Bool {
     var e = find(words, exact)
-    for go in 1...6 where e == nil { if go > 1 { safari.swipeUp(velocity: .slow) }; sleep(1); e = find(words, exact) }
+    for go in 1...8 where e == nil { if go > 3 { safari.swipeUp(velocity: .slow) }; sleep(2); e = find(words, exact) }
     guard let e else { say("tap \(words)", "not there", false); picture("no \(words)"); return false }
     let f = e.frame
     e.tap(); sleep(wait)
     say("tap \(words)", "\(Int(f.midX)),\(Int(f.midY))")
-    if let name { picture(name) }
+    if let name, !name.isEmpty { picture(name) }
     return true
   }
   func field(_ words: String) -> XCUIElement? {
@@ -90,6 +96,45 @@ final class Finger: XCTestCase {
     type("rice", "搜店", "search")
     open("/tuan/cart", 6); picture("the cart, an order under way")
     open("/tuan/me", 6); picture("me")
+  }
+
+  /// 先试试 and 把接龙搬过来: a list copied somewhere else, pasted by the page's own button (iOS asks with a small 粘贴).
+  func test3Paste() {
+    if safari.state != .runningForeground { safari.activate(); sleep(4) }
+    let list = "【周末小厨房】\n1️⃣ 手工猪肉水饺（50个/袋）$22\n2️⃣ 梅菜扣肉 $18/份\n3️⃣ 红烧狮子头 原价$20 特价$16\n4️⃣ 巴斯克蛋糕 6寸$36 8寸$48\n周五晚8点截单，周六列治文自取\n运费$5，满$60免运"
+    UIPasteboard.general.string = list
+    func allow() {
+      sleep(2); picture("asked to paste")
+      for all in [safari.menuItems, safari.buttons, safari.staticTexts, safari.otherElements] {
+        for name in ["粘贴", "Paste"] {
+          let q = all.matching(NSPredicate(format: "label == %@", name))
+          for i in 0..<min(q.count, 4) { let e = q.element(boundBy: i); if e.exists && e.isHittable && !page.frame.isEmpty && e.frame.height < 60 && e.elementType != .button { e.tap(); sleep(3); return } }
+        }
+      }
+    }
+    open("/tuan/sell", 6); picture("the invite page")
+    tap("粘贴", "", wait: 1, exact: true); allow()
+    let made = page.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '的样子'")).firstMatch
+    say("the shop it makes", made.exists ? made.label : "none", made.exists)
+    picture("the shop it makes")
+    tap("就用这", "going on with it", wait: 6)
+    // in a shop: a new group buy from the same list
+    open("/tuan/my/new/ios-shop", 8); picture("a new group buy")
+    if find("看看这") == nil && find("加上这") == nil { tap("群里有现成的接龙", "the sheet", wait: 4) }
+    if find("加上这") == nil { tap("粘贴", "", wait: 1, exact: true); allow() }
+    if find("看看这") != nil { tap("看看这", "looked over", wait: 3) }
+    picture("the goods read out of it")
+    if tap("一次选好照片", "the phone's album", wait: 5) {
+      for name in ["照片图库", "Photo Library"] { let b = safari.buttons[name].firstMatch; if b.exists { b.tap(); sleep(6); break } }
+      picture("the album")
+      for dx in [0.17, 0.5, 0.83] { safari.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: 0.42)).tap(); sleep(1) }
+      picture("three picked")
+      for name in ["添加", "完成", "Add", "Done"] { let b = safari.buttons[name].firstMatch; if b.exists && b.isHittable { b.tap(); sleep(3); break } }
+      picture("on their way"); sleep(8); picture("in their rows")
+    }
+    tap("加上这", "put in", wait: 4)
+    tap("下一步", "when and where", wait: 3)
+    tap("下一步", "one last look", wait: 3)
   }
 
   func test2Shop() {

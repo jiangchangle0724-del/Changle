@@ -38,6 +38,8 @@ xcrun simctl shutdown "$ID"; xcrun simctl boot "$ID"; xcrun simctl bootstatus "$
 for i in $(seq 1 300); do curl -s -o /dev/null http://127.0.0.1:8793/tuan/ && break; sleep 1; done
 node "$WORK/seed.mjs" http://127.0.0.1:8793 || { tail -20 "$OUT/server.log"; exit 1; }
 node "$WORK/proxy.mjs" 8790 8793 "$OUT/asked.log" &
+# (every page asked for once before the phone does, so the server has it ready; and the phone left to finish starting)
+for one in / /s/ios-shop /cart /me /sell /my /my/orders /my/goods /my/shop /my/new/ios-shop /my/s/ios-shop; do curl -s -o /dev/null -m 60 "http://127.0.0.1:8790/tuan$one"; done; sleep 60; stamp "all asked for once"
 wait $BUILD || { grep -E "error:" "$OUT/build.log" | sort -u | head -40; tail -20 "$OUT/build.log"; exit 1; }; stamp "the finger is built"
 TEST_RUNNER_PAGE="http://127.0.0.1:8790/in" xcodebuild test-without-building "${FINGER[@]}" -destination "platform=iOS Simulator,id=$ID" -parallel-testing-enabled NO -resultBundlePath "$WORK/result.xcresult" > "$OUT/finger.log" 2>&1
 RIGHT=$?; stamp "the finger is done"
