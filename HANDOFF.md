@@ -350,6 +350,12 @@ OIDC token, which the Worker checks against GitHub's public keys (`tools/events/
   the server at the start of a round and kept by every phone on the room's clock. With one phone: 传碗.
   `scripts/spill_check.cjs` plays a whole game with four phones, made-up sensors and a big screen.
 
+* 接得上 · Say Next (brief `docs/briefs/saynext.md`): two teams and a burning fuse. The rules
+  (`site/src/shared/saynext/rules.ts`) are the same on one phone and at an online table
+  (`site/src/shared/engine/games/saynext.ts`); nothing listens, people object and vote. The cards are in
+  `site/src/data/saynext/`; the list of idioms there is only fetched to look one up or to show a way on.
+  `scripts/saynext_check.cjs` plays a whole game with four phones and a big screen.
+
 * 顶住了 · Top It Off (brief `docs/briefs/topoff.md`): the phone is a glass of water on a forehead. It judges itself
   (`site/src/party/topoff/judge.ts`: leaning, splashing, falling, fingers; driven by made-up readings in
   `tests/topoff.test.ts`); at an online table it only says how much is left and how the trip ended

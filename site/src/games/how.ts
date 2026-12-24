@@ -105,6 +105,16 @@ export const HOW: Record<GameId, { how: T; custom?: T; family?: T }> = {
       "Everyone's phone is a bowl of soup, full to the brim and flat on the palm. When the music is slow, one jolt spills it. When it speeds up you can move fast and go for other people's hands. The last full bowl wins, best of three. With one phone, pass it round the table: if the music stops on you or it spills on you, take the penalty.",
     ),
   },
+  saynext: {
+    how: t(
+      "分两队，手机放中间当话筒，屏幕上是一根烧着的引线。大声说出答案，拍一下手机，引线就到对面；也能点名让谁来接。每次 10 秒，越接越快，最短 4 秒，烧完在谁手里谁输这局。三种题：成语接龙、像「绿油油」的叠词、首字母造句（s t y d s：上堂要抖擞）。说得不对就喊不算，大家来定。三局两胜，输的队一人一口。",
+      "Two teams with the phone in the middle, and a fuse burning on it. Say your answer out loud and slap the phone to send the fuse over, or slap a name and only that person may answer. You get ten seconds, then less every time, down to four. If it burns out on your side, you lose the round. Three kinds of card: Last Letter, Word Chain (rainbow, bow tie) and Initials, where you make a sentence from the letters. If an answer sounds wrong, stop the fuse and let everybody decide. Best of three, and the losing team takes a sip each.",
+    ),
+    custom: t(
+      "分两队，手机放中间当话筒，屏幕上是一根烧着的引线。大声说出答案，拍一下手机，引线就到对面；也能点名让谁来接。每次 10 秒，越接越快，最短 4 秒，烧完在谁手里谁输这局。三种题：成语接龙、像「绿油油」的叠词、首字母造句（s t y d s：上堂要抖擞）。说得不对就喊不算，大家来定。三局两胜，输的队全队受罚。",
+      "Two teams with the phone in the middle, and a fuse burning on it. Say your answer out loud and slap the phone to send the fuse over, or slap a name and only that person may answer. You get ten seconds, then less every time, down to four. If it burns out on your side, you lose the round. Three kinds of card: Last Letter, Word Chain (rainbow, bow tie) and Initials, where you make a sentence from the letters. If an answer sounds wrong, stop the fuse and let everybody decide. Best of three, and the losing team takes the penalty.",
+    ),
+  },
   topoff: {
     how: t(
       "手机就是一杯满满的水。躺在垫子上，把它平放在额头，手拿开，听到「起！」就站起来，仰着头走到终点。歪了就洒，越歪越快；手一扶、手机一掉，这趟白走。到了把手机一斜，剩下的倒进自己队的桶里，桶更满的队赢，输的队一人一口。一部手机接力就能玩，每人有手机就两队同时走。一个人也能破自己的纪录。",

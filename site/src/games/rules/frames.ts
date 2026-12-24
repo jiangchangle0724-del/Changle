@@ -406,6 +406,33 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       }),
     ),
   ],
+  // (its own fuse: scripts/art/saynext_how.py)
+  saynext: [
+    pages(
+      "saynext-say",
+      f("接着上一个说，要大声", "Say what comes next. Out loud.", {
+        left: { mascot: "point", tint: 0 },
+        center: { prop: "speech" },
+        right: { mascot: "cheer", tint: 2, flip: true },
+      }),
+    ),
+    pages(
+      "saynext-slap",
+      f("说完拍一下，引线到对面", "Slap it over. Now it's their fuse.", {
+        left: { mascot: "cheer", tint: 0 },
+        center: { prop: "hand", motion: "pop" },
+        right: { mascot: "hide", tint: 2, flip: true },
+      }),
+    ),
+    pages(
+      "saynext-boom",
+      f("引线烧完在谁手里，谁输", "If it burns out on you, you lose.", {
+        left: { mascot: "cheer", tint: 1 },
+        center: { prop: "phone" },
+        right: { mascot: "hide", tint: 0 },
+      }),
+    ),
+  ],
   // (its own glass and tubs: scripts/art/topoff_how.py)
   topoff: [
     pages(
