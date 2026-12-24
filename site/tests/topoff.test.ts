@@ -49,10 +49,11 @@ test("it lies still, then it counts; a head that turns starts it over", () => {
   };
   assert.equal(feed(0, 1000, 12, 3), false, "a second isn't enough");
   assert.equal(feed(1000, 2000, 12, 3), true);
-  assert.ok(Math.abs(Math.acos(s.level()[2]) / RAD - 12) < 0.5, "level is how it lay");
+  assert.ok(Math.abs(Math.acos(s.level()![2]) / RAD - 12) < 0.5, "level is how it lay");
   assert.equal(feed(2000, 2300, 12, 12), true, "breathing");
   assert.equal(feed(2300, 2700, 12, 220), false, "a turn of the head");
   assert.equal(feed(2700, 6000, 40, 2), false, "standing on its edge is not lying");
+  assert.equal(s.level(), null, "a friend who says that it's steady: level is how it lies then, not flat");
 });
 test("held still, risen carefully and walked: most of the glass gets there", () => {
   for (const glass of ["small", "large"] as const) {
