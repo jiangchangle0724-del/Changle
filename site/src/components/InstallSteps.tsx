@@ -1,12 +1,14 @@
 import { Ellipsis, EllipsisVertical, Share, SquarePlus, TextAlignStart } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Lang, T } from "../i18n";
+import { PageMenuBox } from "../ui/PageMenuBox";
 import "./installSteps.css";
 
 const GLYPHS: Record<string, ReactNode> = {
   share: <Share aria-hidden="true" />,
   plus: <SquarePlus aria-hidden="true" />,
   page: <TextAlignStart aria-hidden="true" />,
+  box: <PageMenuBox aria-hidden="true" />,
   dots: <Ellipsis aria-hidden="true" />,
   more: <EllipsisVertical aria-hidden="true" />,
 };
