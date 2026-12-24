@@ -190,6 +190,8 @@ test("someone was added in 两清: the group gets the ledger's own invitation, w
   const now = { ledger };
   await tell(request, p);
   const host = await at(browser, p, "小美", time("21:30"), now);
+  // (until the bill has been read, that button goes into the ledger)
+  await expect(main(host)).toHaveText("发到群里");
   await main(host).click();
   await expect(sheet(host).locator(".words-text")).toContainText(`/when/${p.code}?from=friend`);
   await host.keyboard.press("Escape");

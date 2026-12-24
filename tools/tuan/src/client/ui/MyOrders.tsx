@@ -20,7 +20,8 @@ import { replaceAddress } from "../nav";
 import { IconCheck, IconClock, IconClose, IconNext, IconPin, IconSearch, money, qtyText, Skeleton } from "./common";
 import { confetti } from "./confetti";
 import { Desk, makesNow, sellsGoods, type DeskAt } from "./Desk";
-import { TroublePanel, useMerchant } from "./My";
+import { goodsSaid, TroublePanel, useMerchant } from "./My";
+import { ToBring } from "./ToBring";
 
 export function MyOrders() {
   return (
@@ -290,6 +291,7 @@ function GoodsOrders({ desk }: { desk: DeskAt }) {
       </label>
       {!typed.trim() && <Views view={view} counts={counts} onPick={show} />}
 
+      {!typed.trim() && (view === "do" || view === "hand") && <ToBring slug={shop.slug} n={page.orders.filter((order) => order.status === "confirmed" && order.how === "delivery" && !order.post && order.pickedAt === null).length + (page.made ?? 0)} runs={page.runs} looking={looking && sellsGoods(shop)} />}
       {looked === "pay" && counts.pay > 0 && (
         <a class="wb-owed" href={`${BASE}/my/s/${shop.slug}/pay`}>
           <span>
@@ -404,9 +406,6 @@ function Views({ view, counts, onPick }: { view: DeskView; counts: Record<DeskVi
   );
 }
 
-/** What's in it, in a line. */
-const goodsOf = (order: DeskOrder): string => order.lines.map((line) => (!weighed(line.unit) && line.qty === 1000 ? said(line.name) : `${said(line.name)} ×${qtyText(line.unit, line.qty)}`)).join(t("homeAnd"));
-
 /** An order in the list: whose it is, what's in it, where and when it goes, what it comes to; and its one button. */
 function Card({ order, list, several, act, view, now, busy, done, fresh, came, onAct, onGone }: { order: DeskOrder; list: string; several: boolean; act: ReturnType<typeof actOf>; view: DeskView; now: number; busy: boolean; done: boolean; fresh: boolean; came: boolean; onAct: (act: Act) => void; onGone: () => void }) {
   const here = waitingHere(order, now);
@@ -429,7 +428,7 @@ function Card({ order, list, several, act, view, now, busy, done, fresh, came, o
                 {money(order.due)}
               </span>
             </span>
-            <span class="wb-order-goods">{goodsOf(order)}</span>
+            <span class="wb-order-goods">{goodsSaid(order.lines)}</span>
             <span class="wb-order-where">
               {here ? (
                 <span class="wb-order-here">
