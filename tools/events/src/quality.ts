@@ -23,6 +23,10 @@ export function placeText(text: string | null): string | null {
   return !t || !/[\p{L}\p{N}]/u.test(t) || NO_PLACE.test(t) ? null : text;
 }
 
+/** Days every public library here is shut: a circle that meets there "every Friday" doesn't on Christmas Day. */
+const LIBRARY_SHUT = /-(01-01|07-01|11-11|12-25|12-26)$/;
+const LIBRARY = /\blibrary\b/i;
+
 /** Days a pass or a package runs past before it's taken for one (a market's season pass, a month of lights, is an outing). */
 const PASS_DAYS = 31;
 /** Days nothing runs past: a listing "from February 2025 to February 2027" is a series of dates, not one event. */
@@ -41,13 +45,15 @@ export interface Held {
   pass: number;
   /** A company's own party: for its team, its staff or their guests. */
   own: number;
+  /** At a library on a day it's shut. */
+  shut: number;
   /** Kept, its end (before its start) dropped. */
   endDropped: number;
 }
 
 /** The events that pass, and how many were held back (or put right) for each reason. */
 export function gate(events: PublicEvent[]): { events: PublicEvent[]; held: Held } {
-  const held: Held = { noName: 0, overAYear: 0, pass: 0, own: 0, endDropped: 0 };
+  const held: Held = { noName: 0, overAYear: 0, pass: 0, own: 0, shut: 0, endDropped: 0 };
   const out: PublicEvent[] = [];
   for (const e of events) {
     if (!/[\p{L}\p{N}]/u.test(e.title ?? "")) {
@@ -56,6 +62,11 @@ export function gate(events: PublicEvent[]): { events: PublicEvent[]; held: Held
     }
     if (OWN_PEOPLE.test(e.title)) {
       held.own++;
+      continue;
+    }
+    const day = e.start.slice(0, 10);
+    if (LIBRARY_SHUT.test(day) && LIBRARY.test(e.venue ?? "") && (e.end ?? e.start).slice(0, 10) === day) {
+      held.shut++;
       continue;
     }
     let ev = e;
@@ -84,8 +95,9 @@ export function heldNote(h: Held): string | null {
     h.overAYear ? `${h.overAYear} over a year` : null,
     h.noName ? `${h.noName} with no name` : null,
     h.own ? `${h.own} for a company's own people` : null,
+    h.shut ? `${h.shut} at a library that's shut that day` : null,
   ].filter(Boolean);
-  const n = h.pass + h.overAYear + h.noName + h.own;
+  const n = h.pass + h.overAYear + h.noName + h.own + h.shut;
   const parts = [n ? `held back ${n}: ${back.join(", ")}` : null, h.endDropped ? `${h.endDropped} end${h.endDropped === 1 ? "" : "s"} before ${h.endDropped === 1 ? "its start" : "their starts"} dropped` : null].filter(Boolean);
   return parts.length ? parts.join("; ") : null;
 }

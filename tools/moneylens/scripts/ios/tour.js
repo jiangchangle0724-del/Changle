@@ -33,6 +33,8 @@
       }
     }
     for (const e of document.querySelectorAll("input:not([type=hidden], [type=file], [type=checkbox], [type=radio]), select, textarea")) if (seen(e) && parseFloat(getComputedStyle(e).fontSize) < 16) note("a field the phone zooms into", e.outerHTML.slice(0, 80));
+    const on = document.activeElement;
+    if (/^H\d$/.test(on?.tagName) && getComputedStyle(on).outlineStyle !== "none") note("a ring round a heading", on.textContent.trim().slice(0, 60));
     if (document.documentElement.scrollWidth > innerWidth + 1) note("a page wider than the phone", `${document.documentElement.scrollWidth} in ${innerWidth}`);
     for (const e of document.querySelectorAll("main *, header *, nav *, dialog *")) { const s = getComputedStyle(e); if (!e.children.length && e.textContent.trim() && seen(e) && s.overflow === "visible" && s.display !== "inline" && e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 6) note("words past their box", `${e.textContent.trim().slice(0, 40)} .${e.className}`); }
   }

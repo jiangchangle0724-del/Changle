@@ -12,6 +12,9 @@
  * within one than between two, and each is then given back as one line under one line of names, every amount at the edge
  * of its own column. pdfstatement.ts reads that as it reads any other table, and keeps whichever of the two readings the
  * statement's own sums bear out.
+ *
+ * What a page's end does to a row differs by the program that printed it: it is cut in two (a browser), its cells are set
+ * a little up or down from each other, it is pushed apart, or the line that is cut through is printed on both pages.
  */
 import { amountOf, type Cell, cellsOf, type Columns, columnsOf, endAmount, leadingDates, namesApart, plain, runAt, wordsApart } from "./pdfcells";
 import type { PdfRun } from "./pdftext";
@@ -108,7 +111,13 @@ function runsOf(line: Line, currency: string, decimal: "." | ","): Run[] {
     if (last && Math.abs(run.x - last.x - last.w) < run.h * 0.1 && !next(last.text, run.text)) whole[whole.length - 1] = glued([...(last.of ?? [last]), run]);
     else whole.push(run);
   }
-  return whole.flatMap((run): Run[] => {
+  // (two amounts that touch: each has its cents, and no more than two figures of them)
+  const cents = decimal === "." ? /\.\d\d(?=[-(]?\$?\d[\d,]*\.\d\d(?!\d))/ : /,\d\d(?=\d[\d ]*,\d\d(?!\d))/;
+  const amounts = whole.flatMap((run): Run[] => {
+    const at = cents.exec(run.text);
+    return at ? [cut(run, 0, at.index + 3), cut(run, at.index + 3, run.text.length)] : [run];
+  });
+  return amounts.flatMap((run): Run[] => {
     const parts: Run[] = [], ends: Run[] = [];
     let [from, to] = [run.text.length - run.text.trimStart().length, run.text.trimEnd().length];
     if (from >= to) return [];
@@ -332,9 +341,12 @@ export function inRows(pages: readonly (readonly Line[])[], currency: string, de
 
     // --- each line by its columns
     const piece = (line: Line): Piece => {
-      // (words cut out of a run with the day before them start where the column does)
-      const runs = cutAt(taken.get(line)!, [...days.slice(1), words], tall).map((run): Run => (run.about && run.x > words && run.x < words + tall * 1.2 ? { ...run, x: words, w: run.w + run.x - words } : run));
-      const dates = days.map((x, k) => textOf(runs.filter((run) => run.x >= x - 3 && run.x < (days[k + 1] ?? words) - 1.5)));
+      // (what was cut out of a run with the day before it starts where its column does)
+      const runs = cutAt(taken.get(line)!, [...days.slice(1), words], tall).map((run): Run => {
+        const at = run.about ? [...days.slice(1), words].find((x) => Math.abs(run.x - x) < tall * 0.6 || (x === words && run.x > x && run.x < x + tall * 1.2)) : undefined;
+        return at === undefined ? run : { ...run, x: at, w: run.w + run.x - at };
+      });
+      const dates = days.map((x, k) => textOf(runs.filter((run) => run.x >= x - (k ? 1.5 : 3) && run.x < (days[k + 1] ?? words) - 1.5)));
       const money = new Map<number, Cell>(), signs = new Map<number, string>(), used = new Set<PdfRun>();
       spans.forEach((span, k) => {
         if (!span) return;
@@ -366,14 +378,19 @@ export function inRows(pages: readonly (readonly Line[])[], currency: string, de
     });
     // (words that start where no words of a row do are none of the table's: a page's own heading, a foot)
     const begin = [words, ...places(read.flat().flatMap((one) => (one.money.size ? one.words.map((cell) => cell.x) : [])), 1.5).map((place) => place.x)];
-    // (as are words that start where the days do and run on over the next column, and several that run on under the amounts)
+    // (as are words that start where the days do and run on over the next column, several that run on under the amounts, and "(continued)")
     const across = ({ line, words: said }: Piece): boolean =>
-      taken.get(line)!.some((run) => run.x < words - 1.5 && run.x + run.w > words + tall / 2) || said.some((cell) => cell.text.includes(" ") && found.some((span) => overlaps(cell, span, 1)));
+      /^\(?(?:continued|suite)\b/i.test(said[0]?.text ?? "") || taken.get(line)!.some((run) => run.x < words - 1.5 && run.x + run.w > words + tall / 2) || said.some((cell) => cell.text.includes(" ") && found.some((span) => overlaps(cell, span, tall)));
     for (const one of read.flat()) if (!hasMoney(one) && (across(one) || (one.words[0] && !begin.some((x) => Math.abs(x - one.words[0]!.x) <= tall * 0.4)))) one.stray = true;
-    const leads = read.map((pieces) => leadOf(pieces, tall)).filter((lead) => lead !== null), lead = leads.length ? Math.min(...leads) : null;
-    const groups = read.map((pieces) => groupsOf(pieces, lead)), set = lead === null ? null : setOf(groups.flat(), lead);
-    const broken = overPages(groups, set, lead ?? tall);
-    const wrapped = lead !== null && isWrapped(groups.flat(), tall);
+    const balance = columns.numbers.findIndex((number) => number.role === "balance");
+    const level = onceOverPages(read, balance).map((pieces) => levelled(pieces, tall));
+    // (how far apart two lines of one cell stand; null where none stand closer than two rows do, and there is nothing to put together)
+    const pitch = usual(level.flatMap((pieces) => pitches(pieces, tall))), close = usual(level.flatMap((pieces) => leads(pieces, tall))), next = close && close.least < (pitch?.least ?? Infinity) - 0.3 ? close : null;
+    const lead = next && (next.least + next.most) / 2, gap = next && gapOf(level, next, tall), one = mostWithin(next, gap, tall);
+    const near = level.map((pieces) => groupsOf(pieces, one)), set = lead === null ? null : setOf(near.flat(), lead, tall);
+    // (a table whose cells go on under themselves: then what stands between two gaps is a row)
+    const wrapped = lead !== null && isWrapped(near.flat(), tall), whole = lead !== null && (wrapped || set === "middle");
+    const groups = whole ? near.map((own, i) => gathered(own, lead, gap, set, i > 0, i < near.length - 1)) : near, broken = overPages(groups, set, lead ?? tall);
     for (const [i, part] of table.parts.entries()) {
       const own = pages[part.page]!, out: Line[] = [];
       if (part.head) {
@@ -383,11 +400,10 @@ export function inRows(pages: readonly (readonly Line[])[], currency: string, de
         });
         out.push({ ...own[part.head.to]!, cells: cells.sort((a, b) => a.x - b.x) });
       }
-      for (const group of groups[i]!) {
-        for (const row of broken.has(group) && group.filter(hasMoney).length === 1 ? [group] : partedRows(group, lead, set)) {
-          if (row.length > 1) folded++;
-          out.push(...asOne(row, days, words, wrapped));
-        }
+      const rows = groups[i]!.flatMap((group) => (broken.has(group) && group.filter(hasMoney).length === 1 ? [group] : partedRows(group, lead, set, tall, whole)));
+      for (const row of completed(rows, tall, one, balance)) {
+        if (row.length > 1) folded++;
+        out.push(...asOne(row, days, words, wrapped));
       }
       const list = changed.get(part.page) ?? [];
       list.push({ from: part.head ? part.head.from : part.from, to: part.to, lines: out });
@@ -418,7 +434,7 @@ function overPages(groups: Piece[][][], set: Set | null, lead: number): WeakSet<
   const most = groups.flat().reduce((n, group) => (group.filter(hasMoney).length === 1 ? Math.max(n, group.length) : n), 3) + 2;
   for (let i = 1; i < groups.length; i++) {
     const above = groups[i - 1]!.at(-1), below = groups[i]![0];
-    if (!above || !below || [...above, ...below].some((piece) => piece.stray) || (above.filter(hasMoney).length + below.filter(hasMoney).length === 1 && above.length + below.length > most)) continue;
+    if (!above || !below || [...above, ...below].some((piece) => piece.stray) || (above.filter(hasMoney).length + below.filter(hasMoney).length === 1 && above.concat(below).filter((piece) => piece.words.length > 0).length > most)) continue;
     const [first, second] = [above, below].map((group) => group.some(hasMoney));
     // (what is at the top of a page and has no amounts is the rest of the row before it)
     if (first && !second) {
@@ -487,36 +503,119 @@ function amountsOn(runs: readonly PdfRun[], currency: string, decimal: "." | ","
  */
 const STEP = 1.1;
 
+/** Closer than this, in heights of the type, no two lines of one column stand. */
+const CLOSEST = 0.85;
+
 /**
- * How far apart two lines of one cell stand, by the closest that any column's words come one under another; null when
- * every line has its amount, and there is nothing to put together.
+ * Cells of one row that a printer set a little up or down from the others (one does so in the row that meets the end of
+ * a page), on one line again: two lines closer than those of one column can stand, with nothing as close over or under
+ * them, and nothing in the one that is in the other.
  */
-function leadOf(pieces: readonly Piece[], tall: number): number | null {
+function levelled(pieces: readonly Piece[], tall: number): Piece[] {
+  const out: Piece[] = [], close = (a: Piece | undefined, b: Piece | undefined): boolean => a !== undefined && b !== undefined && b.line.y - a.line.y < tall * CLOSEST;
+  pieces.forEach((piece, i) => {
+    const before = pieces[i - 1];
+    const apart = before && !before.stray && !piece.stray && !before.dates.some((text, k) => text !== "" && piece.dates[k] !== "") && !(before.words.length && piece.words.length) && ![...before.money.keys()].some((k) => piece.money.has(k));
+    if (!apart || !close(before, piece) || close(pieces[i - 2], before) || close(piece, pieces[i + 1])) return void out.push(piece);
+    // (it stands where its wording does: that keeps its distance from the lines over and under it)
+    out[out.length - 1] = before.words.length || !piece.words.length ? together(before, piece) : together(piece, before);
+  });
+  return out;
+}
+
+/** One line of two that say nothing against each other. */
+const together = (a: Piece, b: Piece): Piece => ({
+  line: { y: a.line.y, h: a.line.h, cells: [...a.line.cells, ...b.line.cells].sort((one, other) => one.x - other.x) },
+  dates: a.dates.map((text, k) => text || b.dates[k]!), words: a.words.length ? a.words : b.words, money: new Map([...b.money, ...a.money]), signs: new Map([...b.signs, ...a.signs]), stray: false,
+});
+
+/**
+ * Lines that a page's end cuts through can be printed on both pages, their upper half on the one and their lower half on
+ * the other: they are there once. They are the same when the balance after them is, or when it is words by themselves,
+ * the middle of a long name, and the same words. (Two purchases alike have two balances.)
+ */
+function onceOverPages(parts: Piece[][], balance: number): Piece[][] {
+  const text = (piece: Piece): string => piece.words.map((cell) => cell.text).join(" ");
+  const agree = (a: Piece, b: Piece): boolean =>
+    !a.stray && !b.stray && a.dates.every((day, k) => day === "" || b.dates[k] === "" || day === b.dates[k]) && (!a.words.length || !b.words.length || text(a) === text(b)) && [...a.money].every(([k, { text: said }]) => (b.money.get(k)?.text ?? said) === said);
+  const worded = (piece: Piece): boolean => !hasMoney(piece) && piece.words.length > 0 && piece.dates.every((day) => day === "");
+  for (let i = 1; i < parts.length; i++) {
+    const [above, below] = [parts[i - 1]!, parts[i]!];
+    for (let n = Math.min(3, above.length, below.length); n > 0; n--) {
+      const pairs = above.slice(-n).map((a, k): [Piece, Piece] => [a, below[k]!]);
+      if (!pairs.every(([a, b]) => agree(a, b)) || !(pairs.some(([a, b]) => a.money.has(balance) && b.money.has(balance)) || (n === 1 && pairs.every((pair) => pair.every(worded))))) continue;
+      parts[i - 1] = [...above.slice(0, -n), ...pairs.map(([a, b]) => together(a, b))];
+      parts[i] = below.slice(n);
+      break;
+    }
+  }
+  return parts;
+}
+
+/** Distances that are one distance: a browser sets a line on a whole point or on the next (0.75 apart), and what is set by hand strays from it by less and less. */
+type Band = { least: number; most: number };
+
+/** The smallest of these distances that is no exception: a quarter as many are as it as are as the commonest. Null for none. */
+function usual(all: readonly number[]): Band | null {
+  const sorted = [...all].sort((a, b) => a - b);
+  let end = 0;
+  const bands = sorted.map((least, i) => {
+    while (end < sorted.length && sorted[end]! <= least + 0.85) end++;
+    return { least, end, n: end - i };
+  });
+  const fullest = bands.reduce((n, band) => Math.max(n, band.n), 0), found = bands.find((band) => band.n * 4 >= fullest);
+  if (!found) return null;
+  let to = found.end;
+  while (to < sorted.length && sorted[to]! - sorted[to - 1]! < 0.6 && sorted[to]! < found.least + 2.2) to++;
+  return { least: found.least, most: sorted[to - 1]! };
+}
+
+/** How far apart the rows that are next to each other stand, by their amounts. */
+const pitches = (pieces: readonly Piece[], tall: number): number[] =>
+  pieces.flatMap((piece, i) => (i && hasMoney(piece) && hasMoney(pieces[i - 1]!) && piece.line.y - pieces[i - 1]!.line.y >= tall * CLOSEST ? [piece.line.y - pieces[i - 1]!.line.y] : []));
+
+/** How far apart the words of each column stand from those under them, where one of the two has no amounts beside it. */
+function leads(pieces: readonly Piece[], tall: number): number[] {
   const apart: number[] = [];
   const follow = (has: (piece: Piece) => boolean): void => {
     let before: Piece | null = null;
     for (const piece of pieces) {
       if (!has(piece)) continue;
       const by = before ? piece.line.y - before.line.y : 0;
-      if (before && (!piece.money.size || !before.money.size) && by >= tall * 0.9 && by <= tall * 2) apart.push(by);
+      if (before && (!hasMoney(piece) || !hasMoney(before)) && by >= tall * 0.9 && by <= tall * 2) apart.push(by);
       before = piece;
     }
   };
   follow((piece) => piece.words.length > 0);
   for (const k of pieces[0]?.dates.keys() ?? []) follow((piece) => piece.dates[k] !== "");
-  return apart.length ? apart.reduce((a, b) => Math.min(a, b)) : null;
+  return apart;
 }
 
-/** Lines that stand no further apart than those of one cell do, together. */
-function groupsOf(pieces: readonly Piece[], lead: number | null): Piece[][] {
+/** How far apart the last line of a row and the first of the next stand, whatever is on them (a row can begin with half a day, and end with a word); null where that is no more than two lines of a cell do. */
+const gapOf = (parts: readonly (readonly Piece[])[], lead: Band, tall: number): Band | null =>
+  usual(parts.flatMap((pieces) => pieces.map((piece, i) => (i ? piece.line.y - pieces[i - 1]!.line.y : 0))).filter((by) => by > lead.most + 0.3 && by < tall * 4));
+
+/** The most that two lines of one row stand apart: as much as the lines of a cell do, and nearly as much as two rows do, where that is well more. */
+function mostWithin(lead: Band | null, gap: Band | null, tall: number): number {
+  if (!lead) return tall * CLOSEST;
+  if (!gap) return lead.most + STEP;
+  const room = gap.least - lead.most;
+  return Math.min(gap.least - Math.max(Math.min(STEP, room / 2), room / 4), lead.most * 2);
+}
+
+/** Lines that stand no further apart than those of one row do, together. */
+function groupsOf(pieces: readonly Piece[], most: number): Piece[][] {
   const groups: Piece[][] = [];
   for (const piece of pieces) {
     const group = groups[groups.length - 1], before = group?.[group.length - 1];
-    if (lead !== null && before && !piece.stray && !before.stray && piece.line.y - before.line.y <= lead + STEP) group!.push(piece);
+    if (before && !piece.stray && !before.stray && piece.line.y - before.line.y <= most) group!.push(piece);
     else groups.push([piece]);
   }
   return groups;
 }
+
+/** Is this one row whose cells a printer set a little apart, up or down? (One does so where it meets the end of a page.) */
+const isShifted = (group: readonly Piece[], tall: number): boolean => group.length > 1 && group[group.length - 1]!.line.y - group[0]!.line.y < tall * CLOSEST;
 
 /** Where a table's amounts stand in a row of several lines: beside the first, the last, or the middle of them. */
 type Set = "top" | "bottom" | "middle";
@@ -525,11 +624,11 @@ type Set = "top" | "bottom" | "middle";
 const reaches = (group: readonly Piece[], main: Piece): [number, number] => [main.line.y - group[0]!.line.y, group[group.length - 1]!.line.y - main.line.y];
 
 /** The way most of the table's rows are set, of those that show it; null when none does. */
-function setOf(groups: readonly (readonly Piece[])[], lead: number): Set | null {
+function setOf(groups: readonly (readonly Piece[])[], lead: number, tall: number): Set | null {
   const votes: Record<Set, number> = { top: 0, middle: 0, bottom: 0 };
   for (const group of groups) {
     const money = group.filter(hasMoney);
-    if (group.length < 2 || money.length !== 1) continue;
+    if (group.length < 2 || money.length !== 1 || isShifted(group, tall)) continue;
     const [above, below] = reaches(group, money[0]!);
     votes[Math.abs(above - below) <= lead * 0.2 ? "middle" : above > below ? "bottom" : "top"]++;
   }
@@ -548,9 +647,11 @@ function isRow(row: readonly Piece[], set: Set, lead: number): boolean {
 }
 
 /** A run of lines that stand no further apart than lines of one cell: one row, or several set as close. */
-function partedRows(group: readonly Piece[], lead: number | null, set: Set | null): Piece[][] {
+function partedRows(group: readonly Piece[], lead: number | null, set: Set | null, tall: number, whole: boolean): Piece[][] {
   const money = group.filter(hasMoney);
   const single = group.map((piece) => [piece]);
+  // (`whole`: this is a table whose cells go on under themselves, and lines with one row's amounts and a gap on either side are that row)
+  if (isShifted(group, tall) || (whole && money.length <= 1)) return [[...group]];
   if (lead === null || money.length === 0) return single;
   if (money.length === 1) {
     const at = group.indexOf(money[0]!), [above, below] = reaches(group, money[0]!);
@@ -580,6 +681,78 @@ function partedRows(group: readonly Piece[], lead: number | null, set: Set | nul
   return single;
 }
 
+/** What stands in these lines: a day, wording, amounts. */
+const has = (row: readonly Piece[]): [boolean, boolean, boolean] => [row.some((piece) => piece.dates.some((text) => text !== "")), row.some((piece) => piece.words.length > 0), row.some(hasMoney)];
+/** How far under one row the next begins; Infinity where one of them is none, or none of the table's. */
+const apart = (over: readonly Piece[] | undefined, under: readonly Piece[] | undefined): number =>
+  !over || !under || [...over, ...under].some((piece) => piece.stray) ? Infinity : under[0]!.line.y - over[over.length - 1]!.line.y;
+
+/** Is this a day by itself? */
+const isDay = (text: string): boolean => {
+  const { dates, rest } = leadingDates(text, 1);
+  return dates.length > 0 && /^[,.]?$/.test(rest);
+};
+
+/**
+ * Two rows that are one: a printer that meets the end of a page inside a row can set its cells, or its lines, further
+ * apart than a row's are. Each has what the other lacks, a day, the wording or the amounts; or each has half of a day; or,
+ * as close as the lines of a row (`one`), the one has an amount and no balance, and the other the balance alone.
+ */
+function completed(rows: readonly Piece[][], tall: number, one: number, balance: number): Piece[][] {
+  const out: Piece[][] = [];
+  const day = (row: readonly Piece[], k: number): string => joined(row.map((piece) => piece.dates[k]!));
+  const sums = (row: readonly Piece[]): number[] => row.flatMap((piece) => [...piece.money.keys()]);
+  for (const row of rows) {
+    const before = out[out.length - 1], by = apart(before, row);
+    if (before && by < tall * 2.5) {
+      const [had, got] = [has(before), has(row)], halves = before[0]!.dates.some((_, k) => {
+        const [a, b] = [day(before, k), day(row, k)];
+        return a !== "" && b !== "" && !isDay(a) && !isDay(b) && isDay(joined([a, b]));
+      });
+      const [a, b] = [sums(before), sums(row)], amount = (of: number[]): boolean => of.length > 0 && !of.includes(balance), rest = (of: number[]): boolean => of.length === 1 && of[0] === balance;
+      const parted = by <= one && !(had[0] && got[0]) && ((amount(a) && rest(b)) || (rest(a) && amount(b))) && ![...before, ...row].some((piece) => piece.words.some((cell) => /balance|solde|\u4f59\u989d/i.test(cell.text)));
+      if (halves || parted || (by < tall * 1.5 && got.every((there, i) => there !== had[i]))) {
+        out[out.length - 1] = [...before, ...row];
+        continue;
+      }
+    }
+    out.push(row);
+  }
+  return out;
+}
+
+/**
+ * In a table whose names go on under themselves, words that a gap parts from their row are that row's still: the one over
+ * them or under them, where the others' are, or the nearer. Where the page has a page `before` it or `after` it, its first
+ * words can be the end of that page's last row, and its last the beginning of the next one's: overPages sees to those.
+ */
+function gathered(groups: readonly Piece[][], lead: number, gap: Band | null, set: Set | null, before: boolean, after: boolean): Piece[][] {
+  const out: Piece[][] = [];
+  let kept: Piece[] = [];
+  /** How much more of this row is over its amounts than under them: where they stand in the middle, as much is still to come on the other side. */
+  const short = (row: readonly Piece[] | undefined): number => {
+    const money = row?.filter(hasMoney) ?? [];
+    if (set !== "middle" || money.length !== 1) return 0;
+    const [over, under] = reaches(row!, money[0]!);
+    return over - under;
+  };
+  groups.forEach((group, i) => {
+    const last = out[out.length - 1], next = groups[i + 1], up = short(last) > lead * 0.6, down = short(next) < -lead * 0.6;
+    const alone = has(group).join() === "false,true,false" && !kept.length && (down || !(before && i === 0)) && (up || !(after && !next && set !== "top"));
+    const over = last?.some(hasMoney) && set !== "bottom" && (up || !down) ? apart(last, group) : Infinity;
+    const under = next?.some(hasMoney) && set !== "top" && (down || !up) ? apart(group, next) : Infinity;
+    // (as far from the row over them as any row is: then they begin the next one, which was pushed down from there)
+    const begins = !up && under <= lead * 2 && gap !== null && over > gap.least - 0.6 && over < gap.most + 0.6;
+    if (alone && !begins && over <= under && over <= lead * 2) out[out.length - 1] = [...last!, ...group];
+    else if (alone && (begins || under < over) && under <= lead * 2) kept = [...group];
+    else {
+      out.push([...kept, ...group]);
+      kept = [];
+    }
+  });
+  return out;
+}
+
 /**
  * Do the table's names go on under themselves only where the next word had no room? Then all of a cell is one name, cut
  * where its column ended. Where one line of them had room for more, what stands under is something else said of it.
@@ -587,7 +760,7 @@ function partedRows(group: readonly Piece[], lead: number | null, set: Set | nul
 function isWrapped(groups: readonly (readonly Piece[])[], tall: number): boolean {
   // (a word by itself can be too long for the column, and run over its edge; several on a line never do)
   const right = groups.flat().flatMap((piece) => piece.words.filter((cell) => cell.text.includes(" "))).reduce((most, cell) => Math.max(most, cell.right), -Infinity);
-  let [rows, cut] = [0, 0];
+  let [rows, cut, pairs, room] = [0, 0, 0, 0];
   for (const group of groups) {
     const lines = group.filter((piece) => piece.words.length > 0);
     if (!group.some(hasMoney)) continue;
@@ -595,12 +768,13 @@ function isWrapped(groups: readonly (readonly Piece[])[], tall: number): boolean
     if (lines.length > 1) cut++;
     for (let i = 1; i < lines.length; i++) {
       const over = lines[i - 1]!.words.at(-1)!, next = lines[i]!.words[0]!, first = next.text.split(" ")[0]!;
+      pairs++;
       // (a long number under a name is no part of it either: a reference)
-      if (/^[\d\s*]{8,}$/.test(next.text) || over.right + tall * 0.2 + ((next.right - next.x) * first.length) / next.text.length < right - tall * 0.4) return false;
+      if (/^[\d\s*]{8,}$/.test(next.text) || over.right + tall * 0.2 + ((next.right - next.x) * first.length) / next.text.length < right - tall * 0.4) room++;
     }
   }
   // (a name or two too long for a wide column are left as they always were, their last word under them)
-  return cut > 2 && cut * 5 >= rows;
+  return cut > 2 && cut * 5 >= rows && room * 10 <= pairs;
 }
 
 /**
@@ -617,6 +791,7 @@ function asOne(row: readonly Piece[], days: readonly number[], words: number, wr
   const at = row.indexOf(main), below = !wrapped && main.words.length > 0 && row.slice(0, at).every((piece) => !piece.words.length);
   const wording = below || row.length === 1 ? [...main.words] : stacked(row.map((piece) => ({ cells: piece.words })));
   if (wording[0]) wording[0] = { ...wording[0], x: Math.min(wording[0].x, words + 1) };
-  const line: Line = { y: main.line.y, h: main.line.h, cells: [...dates, ...wording, ...[...main.money.values()].sort((a, b) => a.right - b.right)] };
+  const money = new Map(row.flatMap((piece) => [...piece.money]).reverse());
+  const line: Line = { y: main.line.y, h: main.line.h, cells: [...dates, ...wording, ...[...money.values()].sort((a, b) => a.right - b.right)] };
   return [line, ...(below ? row.slice(at + 1).filter((piece) => piece.words.length).map((piece): Line => ({ y: piece.line.y, h: piece.line.h, cells: piece.words, more: true })) : [])];
 }

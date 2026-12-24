@@ -126,8 +126,9 @@ export type Written = { raw: string; full: boolean; numbers: boolean };
 
 export const WORD = "[A-Za-z\\u00C0-\\u017F]{3,9}";
 export const DATE_FORMS: readonly { form: RegExp; full: boolean; numbers: boolean }[] = [
-  { form: /^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}(?!\d)/, full: true, numbers: true },
-  { form: /^\d{1,2}[-/.]\d{1,2}[-/.](?:\d{4}|\d{2})(?!\d)/, full: true, numbers: true },
+  // (two days in columns so narrow that they touch are two: "2026-11-032026-11-04")
+  { form: /^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}(?:(?!\d)|(?=\d{4}[-/.]\d\d[-/.]\d\d(?!\d)))/, full: true, numbers: true },
+  { form: /^\d{1,2}[-/.]\d{1,2}[-/.](?:\d{4}|\d{2})(?:(?!\d)|(?=\d\d[-/.]\d\d[-/.]\d{4}(?!\d)))/, full: true, numbers: true },
   { form: new RegExp(`^${WORD}\\.? ?\\d{1,2},? \\d{4}(?!\\d)`), full: true, numbers: false },
   { form: new RegExp(`^\\d{1,2}[ -]${WORD}\\.?,?[ -]\\d{4}(?!\\d)`), full: true, numbers: false },
   { form: new RegExp(`^${WORD}\\.? ?\\d{1,2}(?![\\d/]|[.,]\\d)`), full: false, numbers: false },

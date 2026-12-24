@@ -4,7 +4,8 @@
 // different sources, starting within 90 minutes, in the same area, at a place with a word in
 // common), then their names are weighed. Cheap on purpose: the publish step has 10 ms of CPU for
 // 800 events and more, so no similarity() (src/dedupe.ts, 13 to 16 µs a pair) for every pair.
-import { DAY_ONLY_IDS } from "./sources";
+import { DAY_ONLY_IDS, TOURISM_BOARDS } from "./sources";
+import { onlyTown } from "./towns";
 import type { PublicEvent } from "./types";
 
 /** Another source's listing of an event merged into it. */
@@ -26,7 +27,7 @@ const ALIASES: Record<string, string | undefined> = { twu: "trinity western", sf
 const JOINING = new Set(["the", "of", "at", "and", "on"]);
 const TITLE_STOP = new Set([
   "the", "an", "and", "at", "vs", "with", "presents", "live", "in", "of", "on", "for", "by", "from", "to",
-  "tickets", "ticket", "vancouver", "tour", "show", "event", "night", "edition",
+  "tickets", "ticket", "vancouver", "tour", "show", "event", "night", "nights", "edition",
 ]);
 /** Words a lot of places have: two places don't share a name by one of these. */
 const PLACE_STOP = new Set([
@@ -115,8 +116,10 @@ function sameEvent(a: Card, b: Card, words: Words): string | null {
   if (a.e.allDay && b.e.allDay && (a.e.end ?? a.e.start).slice(0, 10) !== (b.e.end ?? b.e.start).slice(0, 10)) return null;
   if (a.e.area && b.e.area && a.e.area !== b.e.area) return null;
   // the place first: it's what rules most pairs out, and the names' words are only worked out after
-  const place = a.e.venue && b.e.venue ? samePlace(words.place(a), words.place(b)) : null;
-  if (!place && a.e.venue && b.e.venue) return null;
+  // (between two sources, a town or a part of one is no place to go by: the West End's Polar Bear Swim is English Bay's)
+  const somewhere = one ? !!a.e.venue && !!b.e.venue : placed(a.e) && placed(b.e);
+  const place = somewhere ? samePlace(words.place(a), words.place(b)) : null;
+  if (!place && somewhere) return null;
   const [ta, tb] = [words.title(a), words.title(b)];
   const shared = ta.filter((w) => tb.includes(w));
   const shorter = Math.min(ta.length, tb.length);
@@ -140,9 +143,12 @@ function sameEvent(a: Card, b: Card, words: Words): string | null {
   }
   // no place in common to go by (one online, one with no place): the same time and nearly the same name,
   // and one that says more than what day it is (every "New Year's Eve Party" of a town isn't one)
-  if ((!a.e.venue || !b.e.venue) && minutes === 0 && shared.length >= 2 && overlap >= 0.8 && shared.filter((w) => !NIGHT_WORDS.has(w)).length >= 2) return `same time, name ${shared.length}/${shorter}, no place to compare`;
+  if (!somewhere && minutes === 0 && shared.length >= 2 && overlap >= 0.8 && shared.filter((w) => !NIGHT_WORDS.has(w)).length >= 2) return `same time, name ${shared.length}/${shorter}, no place to compare`;
   return null;
 }
+
+/** It says a place to go to, not only a town. */
+const placed = (e: PublicEvent) => !!e.venue && !onlyTown(e.venue);
 
 /** What a concert or a club night is: its kind, and the words that only say what kind of night it is. */
 const NIGHT_KINDS = new Set(["concerts", "nightlife"]);
@@ -320,6 +326,11 @@ export function mergeDuplicates(events: PublicEvent[]): { events: PublicEvent[];
       keep.summaryEn ??= o.summaryEn;
       if (keep.priceMin === null && keep.isFree === null) [keep.priceMin, keep.isFree] = [o.priceMin, o.isFree];
       keep.category ??= o.category;
+      // where it is, from the one that says, when the one kept only says which town
+      if (!placed(keep) && placed(o)) {
+        [keep.venue, keep.address, keep.area] = [o.venue, o.address, o.area ?? keep.area];
+        if (o.lat !== undefined) [keep.lat, keep.lon] = [o.lat, o.lon];
+      }
       keep.venue ??= o.venue;
       keep.address ??= o.address;
       keep.area ??= o.area;
@@ -344,5 +355,47 @@ export function mergeDuplicates(events: PublicEvent[]): { events: PublicEvent[];
     dropped.add(x);
     merges.push({ keep: kept.get(keeps[0])!.id, drop: day.id, why: `a day listed, and ${keeps.length} shows that day: the day's listing left out` });
   }
+  boardsRuns(cards, words, dropped, kept, merges);
   return { events: cards.flatMap((c, i) => (dropped.has(i) ? [] : [kept.get(i) ?? c.e])), merges };
+}
+
+/** What a board adds to a show's own name: "Jack & the Beanstalk Panto". */
+const BOARD_ADDS = new Set(["panto", "pantomime", "musical", "holiday", "annual", ...FRAMING]);
+const lastDay = (e: PublicEvent) => (e.end ?? e.start).slice(0, 10);
+
+/**
+ * A tourism board's run of days that the show's own people list too, as a run of other days or night
+ * by night ("Jack and the Beanstalk", 18 December to 3 January, somewhere in New Westminster; Massey
+ * Theatre's own, from 31 December; 24 December 2026): the board's is left out, its link kept under theirs.
+ */
+function boardsRuns(cards: Card[], words: Words, dropped: Set<number>, kept: Map<number, PublicEvent>, merges: Merge[]): void {
+  const runs = cards.flatMap((c, i) => (TOURISM_BOARDS.has(c.source) && !dropped.has(i) && lastDay(c.e) > c.day ? [i] : []));
+  if (!runs.length) return;
+  const asked = new Set(runs.flatMap((i) => words.title(cards[i])));
+  const by = new Map<string, number[]>();
+  cards.forEach((c, i) => {
+    if (TOURISM_BOARDS.has(c.source) || dropped.has(i)) return;
+    for (const w of words.title(c)) if (asked.has(w)) by.set(w, [...(by.get(w) ?? []), i]);
+  });
+  for (const x of runs) {
+    const board = cards[x];
+    const mine = words.title(board);
+    const own = [...new Set(mine.flatMap((w) => by.get(w) ?? []))].filter((y) => {
+      const o = cards[y];
+      const theirs = words.title(o);
+      const shared = mine.filter((w) => theirs.includes(w)).length;
+      if (shared < 2 || [...mine, ...theirs].some((w) => !(mine.includes(w) && theirs.includes(w)) && !BOARD_ADDS.has(w))) return false;
+      if (o.day > lastDay(board.e) || lastDay(o.e) < board.day) return false;
+      if (o.e.area && board.e.area && o.e.area !== board.e.area) return false;
+      return !placed(o.e) || !placed(board.e) || !!samePlace(words.place(o), words.place(board));
+    });
+    if (!own.length) continue;
+    for (const y of own) {
+      const e = kept.get(y) ?? cards[y].e;
+      if ((e.alsoOn ?? []).some((a) => a.url === board.e.url)) continue;
+      kept.set(y, { ...e, imageUrl: e.imageUrl ?? board.e.imageUrl, alsoOn: [...(e.alsoOn ?? []), { source: board.e.sourceName, url: board.e.url }] });
+    }
+    dropped.add(x);
+    merges.push({ keep: cards[own[0]].e.id, drop: board.e.id, why: `a tourism board's run of what its own people list (${own.length})` });
+  }
 }
