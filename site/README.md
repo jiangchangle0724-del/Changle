@@ -136,6 +136,7 @@ python3 scripts/webkit.py <地址> <图.png> [390x844] [zh|en] # 用 Safari 的�
 python3 scripts/film.py wish.mp4 http://127.0.0.1:5173 # 把一页拍成顺滑的竖屏视频（1080×1920，一秒 30 张，没有声音），发小红书、抖音用：页面的时间一张一张往前走，这台电脑画得再慢也不卡，3D 也一样。例子是许愿罐的 15 秒；拍别的页写一段「第几秒点哪里」就行，画面里不放编的票数、名字和消息
 python3 scripts/routes_check.py     # 浏览器里点一遍：游戏卡、后退键、旧链接、/settings、/login
 python3 scripts/dare_timer_check.py # 大冒险和国王命令的倒计时：开始、暂停、继续、时间到、重来
+python3 scripts/wheel_picture_check.py # 命运转盘的图（今晚的转盘）：几张难画的桌子，码用扫码的库读回来，再走一遍发出去、扫开；加 --webkit 是 Safari 的引擎
 python3 scripts/king_check.py       # 国王游戏：一部手机用手指拔签、留影、造反再到下一轮，小手机和横屏；三部手机加一部只看的加电视（谁的号码只在自己手机上）。加 3d 用处理器画 3D 大殿（慢）
 python3 scripts/ui_inventory.py     # 盘点裸写的颜色、字号、阴影（docs/ui-inventory.md），清理后再跑看数字
 python3 scripts/net_test.py         # 模拟几部手机把联机游戏玩一遍

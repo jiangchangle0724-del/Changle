@@ -168,7 +168,7 @@ export function parse(pathname: string, search = ""): Route {
       if (m[2] && g.stage) return { kind: "home", tab: "party", game: id };
       if (m[2] && g.ready) {
         const c = new URLSearchParams(search).get("c");
-        return c && /^[A-Za-z0-9_-]{1,1600}$/.test(c) ? { kind: "game", id, c } : { kind: "game", id };
+        return c && /^[A-Za-z0-9_-]{1,2400}$/.test(c) ? { kind: "game", id, c } : { kind: "game", id };
       }
       // (a hidden game has no card: only its own /play address opens it, nothing else is a page)
       if (!g.hidden) return { kind: "home", tab: "party", game: id };

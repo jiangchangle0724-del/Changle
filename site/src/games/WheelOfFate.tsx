@@ -5,7 +5,7 @@ import { usePenaltyText, useStore, type Player } from "../store";
 import { Deck, shuffle } from "../lib/random";
 import { personColor } from "../lib/people";
 import { haptic, sfx } from "../lib/sfx";
-import { DEFAULT_SLICES, eachOf, NO_LUCK, putInBy, sliceLabel, stampNote, takenBut, wheelOf, widthOf, withLuck, type Slice } from "../data/wheel";
+import { DEFAULT_SLICES, eachOf, mostHit, NO_LUCK, putInBy, sliceLabel, stampNote, takenBut, wheelOf, widthOf, withLuck, type Slice } from "../data/wheel";
 import { DARES, promptText, TRUTHS, type Heat, type Prompt } from "../data/truthDare";
 import { GameShell, usePenalty, useTurnOrder } from "./GameShell";
 import { Resume, useKeepProgress } from "./Resume";
@@ -16,7 +16,9 @@ import { countLanding, emptyStats, someDid, WheelPulse, WheelRecap, type WheelSt
 import { Wheel } from "./wheel/engine";
 import { colorsFor, facesOf, slicesOf, soundOf } from "./wheel/looks";
 import { GoButton, spinWords, WheelAsk, WheelCard, WheelName, WheelToast } from "./wheel/parts";
-import { isSame, loadMine, readWheel, refresh, storeMine } from "./wheel/presets";
+import { readWheel } from "./wheel/code";
+import { isSame, loadMine, refresh, storeMine } from "./wheel/presets";
+import type { Tonight } from "./wheel/Send";
 import { GiftSheet, WheelShop } from "./wheel/Shop";
 import { wheelSfx } from "./wheel/sound";
 import { PutIn, PutInHead, WhoseSlice } from "./wheel/Write";
@@ -323,6 +325,8 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
     const made = wheelOf(put, shuffle);
     setSlices(made.slices);
     setBy(made.by);
+    // (a new wheel: the same words on the one before came up for somebody else's, and whose these are is a secret)
+    setStats((st) => ({ ...st, hits: undefined }));
     setFront(0);
     setCoat((n) => n + 1);
   };
@@ -468,6 +472,10 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
   const sideways = useSideways();
   useEffect(() => wheel.makeRoom(sideways && (picking || !!prompt)), [wheel, sideways, picking, prompt]);
   const words = spinWords(lang, me?.name, again);
+  // for the picture of tonight's wheel: who is here, whether they wrote it, what came up most and whose that was
+  const most = mostHit(slices, stats.hits);
+  const seat = (name?: string | null) => (players.some((p) => p.name === name) ? players.findIndex((p) => p.name === name) : undefined);
+  const tonight: Tonight = { people: players, wrote: !!by, night: { spins: stats.spins, top: most && { ...most, by: seat(by?.[most.i]) } } };
 
   const full = theirs.length >= each;
   const last = !!writing && writing.at === players.length - 1;
@@ -525,7 +533,7 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
       roster={{ turn: writing ? writer?.id : played ? me?.id : undefined }}
       actions={actions}
       acts={someDid(stats)}
-      recap={<WheelRecap stats={stats} lang={lang} />}
+      recap={<WheelRecap stats={stats} lang={lang} slices={slices} tonight={tonight} />}
     >
       <WheelPulse color={tint} on={showing && result?.id === "all" && !names && !still} />
       <WheelStage
@@ -605,7 +613,7 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
         ) : null}
       </AnimatePresence>
 
-      <WheelShop open={editing} onClose={() => setEditing(false)} slices={slices} onUse={wearWheel} onWrite={players.length > 1 ? startWriting : undefined} phones="one" heat={heatSet} onHeat={setHeat} doer={doer} onDoer={setDoer} />
+      <WheelShop open={editing} onClose={() => setEditing(false)} slices={slices} onUse={wearWheel} onWrite={players.length > 1 ? startWriting : undefined} phones="one" heat={heatSet} onHeat={setHeat} doer={doer} onDoer={setDoer} tonight={tonight} />
       <GiftSheet
         gift={gift}
         onClose={giftOver}
