@@ -48,7 +48,8 @@
   `table`（墨绿漆、金边、底下一圈冷杉枝的转桌）、`inlay.svg`（金雪花）、`garland`（每页最上面那条冷杉，横着能一直接下去）和轮流亮的两层灯泡
   `lights-a` `lights-b`、`snow`（压在按钮上沿的雪：两头照原样，中间重复）、`hat`（站名戴的圣诞帽）、`ball-red` `ball-gold` `ball-green`（玻璃球），
   大屏的包厢 `room` `room-dusk` `room-day`（还是 `tv_room.py` 那间，红丝绒卡座、窗边一棵树、沿着卡座挂的枝条；桌子的位置没动，网页那边不用改）。
-  `python xmas.py table snow` 画这几张，小样加 `--draft`。
+  `jar/`（许愿罐过圣诞：同一张墨绿转桌，罐口一条红丝绒蝴蝶结，盖子是薄荷糖，桌上一根拐杖糖；`scene` `front` `pile` 三张跟 `v1/jar/` 的一一对上，星星照样落在里面）。
+  `python xmas.py table snow` 画这几张，`python xmas.py jar` 画罐子，小样加 `--draft`。
 - `tv/`：大屏的包厢（`site/scripts/art/tv.py`，网页里 `site/src/tv/Room.tsx`）。窗外的温哥华画了三遍，天空都是透的：`city-night`
   `city-dusk` `city-day`（狮门桥、加拿大广场、Harbour Centre、BC Place、科学世界、北岸的山，`tv_city.py`），天色由网页按太阳的高度上
   （`tv/daylight.ts`）；`city` 是带天空的夜景（放烟花用）。房间也是三种光：`room`（夜里）、`room-dusk`、`room-day`（卡座、落地窗、地板、

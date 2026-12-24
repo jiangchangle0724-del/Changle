@@ -1,9 +1,10 @@
 /* Snow on the home page (Snow.tsx): in front of the table, melting before it reaches the words. */
 .snow {
+  --fall: min(88vw, 460px);
   position: absolute;
   inset: calc(-1 * var(--bar-h)) calc(-1 * var(--gutter)) auto;
   z-index: 60;
-  height: min(88vw, 460px);
+  height: var(--fall);
   overflow: hidden;
   pointer-events: none;
   mask-image: linear-gradient(transparent, black 9%, black 72%, transparent);
@@ -34,7 +35,7 @@
     transform: translateY(-20px);
   }
   to {
-    transform: translateY(min(88vw, 460px));
+    transform: translateY(var(--fall));
   }
 }
 @keyframes snow-sway {
