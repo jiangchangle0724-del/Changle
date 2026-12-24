@@ -1,7 +1,7 @@
 // A routine as a room plays it. games/dance's session-flow.ts lays a routine out as one timeline:
-// warm-up, the teaching (each move once: 8 beats to watch, 8 to follow, at 70% speed), a count-in,
-// the dance, the cool-down. A room has two anchors in that timeline, so a show is cut in two at the
-// count-in:
+// warm-up, a count-in, the dance, the cool-down; the teaching (lesson.ts: a move at a time, watched, its
+// feet, its hands, slowly, at full speed) goes in after the warm-up. A room has two anchors in that
+// timeline, so a show is cut in two at the count-in:
 //   the lead    warm-up and teaching, from RoutineInfo.leadStartAt (phase learning)
 //   the dance   and its cool-down, from RoomState.routineStartAt, the dance's beat 0 (phase dancing)
 // The dance follows the lead by itself; the host can also skip ahead to it, or go back a phrase
@@ -10,8 +10,9 @@
 import { buildTimeline, restartSection, type TimelineEntry } from "../../../dance/src/session-flow";
 import type { Difficulty, RoomPhase } from "../../../party-base/src/index";
 import { METRONOME_ID, MOVES, moveById, routineById, type Move, type Routine } from "./catalog";
+import { lessonFor, lessonMs, type LessonBeat, type LessonPlan, type Part } from "./lesson";
 import type { RoutineInfo } from "./protocol";
-import { songBeat, songById, songMoves, type Song } from "./songs";
+import { songBeat, songById, type Song } from "./songs";
 
 /** learn: warm-up, teaching, dance, cool-down. dance: the same without the teaching. */
 export type Mode = "learn" | "dance";
@@ -33,6 +34,15 @@ export interface ShowBeat {
   danceBeat: number | null;
   /** a gold move (isGoldBeat): the coach and the TV light it up, a player who moves on it gets a gold */
   gold?: true;
+  /** a call's move that goes on longer than 8 counts (Song.calls): the beats of it already gone */
+  over?: number;
+  /** the teaching: what of the move is being practised (lesson.ts) */
+  part?: Part;
+  /** nobody dances yet: the part is said, and counted in (count: 5 to 8) */
+  ready?: true;
+  /** which of the lesson's moves it is (from 1), of how many */
+  n?: number;
+  of?: number;
 }
 
 /**
@@ -113,14 +123,16 @@ function make(id: string, mode: Mode): Show | null {
   if (song) return makeSong(song, mode);
   const routine = routineById(id);
   if (!routine) return null;
-  const timeline = buildTimeline(routine, MOVES, { mode });
+  const timeline = buildTimeline(routine, MOVES, { mode: "dance" });
   const firstCount = timeline.findIndex((e) => e.phase === "countdown");
   const firstDance = timeline.findIndex((e) => e.phase === "dance");
   const firstCool = timeline.findIndex((e, i) => i > firstDance && e.phase === "cooldown");
   const beatMs = 60000 / routine.bpm;
   const danceAt = timeline[firstDance]!.atMs;
   const beat = (e: TimelineEntry, at: number): ShowBeat => ({ stage: e.phase, move: e.move, count: e.count, at, ms: e.durationMs, score: e.score, danceBeat: e.countsForResults ? e.routineBeat : null });
-  const lead = timeline.slice(0, firstCount).map((e) => beat(e, e.atMs));
+  const warmMs = timeline[firstCount]!.atMs;
+  const lesson = mode === "learn" ? lessonFor(beatsOf(routine.sections.map((s) => [s.move, s.repeat * 8])), routine.bpm, ROUTINE_LESSON) : [];
+  const lead = [...timeline.slice(0, firstCount).map((e) => beat(e, e.atMs)), ...lesson.map((b) => taught(b, warmMs))];
   // (the dance on its exact grid, beat b at b beats: what the phones score against)
   const dance = withGold(timeline.slice(firstDance, firstCool).map((e, b) => beat(e, b * beatMs)));
   const danceMs = dance.length * beatMs;
@@ -138,7 +150,7 @@ function make(id: string, mode: Mode): Show | null {
     bpm: routine.bpm,
     beatMs,
     lead,
-    leadMs: timeline[firstCount]!.atMs,
+    leadMs: warmMs + lessonMs(lesson),
     countIn,
     introMs: countIn * beatMs,
     dance,
@@ -148,36 +160,39 @@ function make(id: string, mode: Mode): Show | null {
   };
 }
 
-/** The teaching of a song runs at this share of its tempo (as the library's dances' does). */
-const SONG_TEACH = 0.7;
 const SONG_COUNT_IN = 4;
 
+/** How long the teaching may take: a practice dance goes through all of its moves, a song through those it's mostly made of. */
+const ROUTINE_LESSON: LessonPlan = { budget: 270_000, most: 8, all: true };
+const SONG_LESSON: LessonPlan = { budget: 200_000, most: 6 };
+
+/** How many beats each move has in a dance, in the order they first come. */
+function beatsOf(dance: readonly (readonly [move: string, beats: number, ...rest: unknown[]])[]): Map<string, number> {
+  const n = new Map<string, number>();
+  for (const [move, beats] of dance) n.set(move, (n.get(move) ?? 0) + beats);
+  return n;
+}
+
+/** A beat of the lesson as the show has it: watched, or followed (scored when all of the move is danced). */
+const taught = (b: LessonBeat, from: number): ShowBeat => ({ stage: b.part === "look" ? "watch" : "follow", move: b.move, count: b.count, at: from + b.at, ms: b.ms, score: !b.ready && (b.part === "slow" || b.part === "full" || b.part === "link"), danceBeat: null, part: b.part, ...(b.ready ? { ready: true as const } : {}), n: b.n, of: b.of });
+
 /**
- * A song as a show: in learn mode, each of its moves taught once (8 beats to watch, 8 to follow, at
- * 70% of its tempo, on the synth); then the video from its start, its intro, a count-in on its
- * last 4 beats, and the dance on the song's beats to the end of its pattern. No cool-down: the
- * song plays out.
+ * A song as a show: in learn mode, the moves it's mostly made of taught one after the other (lesson.ts),
+ * on the synth; then the video from its start, its intro, a count-in on its last 4 beats, and the dance
+ * on the song's beats to the end of its pattern. No cool-down: the song plays out.
  */
 function makeSong(song: Song, mode: Mode): Show {
   const beatMs = 60000 / song.bpm;
-  const lead: ShowBeat[] = [];
-  if (mode === "learn") {
-    const teachMs = 60000 / (song.bpm * SONG_TEACH);
-    let at = 0;
-    for (const id of song.teach ?? songMoves(song)) {
-      const move = moveById(id);
-      for (const stage of ["watch", "follow"] as const)
-        for (let k = 0; k < 8; k++) {
-          lead.push({ stage, move, count: k + 1, at, ms: teachMs, score: stage === "follow", danceBeat: null });
-          at += teachMs;
-        }
-    }
-  }
-  const leadMs = lead.length ? lead[lead.length - 1]!.at + lead[lead.length - 1]!.ms : 0;
+  const beats = beatsOf(song.dance);
+  // (a song that names its moves gets all of them, as far as the time goes)
+  const plan = song.teach ? { ...SONG_LESSON, most: song.teach.length } : SONG_LESSON;
+  const lesson = mode === "learn" ? lessonFor(song.teach ? new Map(song.teach.map((id) => [id, beats.get(id) ?? 8])) : beats, song.bpm, plan) : [];
+  const lead = lesson.map((b) => taught(b, 0));
+  const leadMs = lessonMs(lesson);
   const dance: ShowBeat[] = withGold(
     Array.from({ length: song.beats }, (_, b) => {
-      const { move, count } = songBeat(song, b);
-      return { stage: "dance", move: moveById(move), count, at: b * beatMs, ms: beatMs, score: true, danceBeat: b };
+      const { move, count, over } = songBeat(song, b);
+      return { stage: "dance", move: moveById(move), count, at: b * beatMs, ms: beatMs, score: true, danceBeat: b, ...(over ? { over } : {}) };
     }),
   );
   return {
@@ -307,7 +322,7 @@ export function nextChange(run: readonly RunBeat[], i: number, frac = 0): { beat
   if (!cur) return null;
   for (let j = i + 1; j < run.length; j++) {
     const b = run[j]!;
-    if (b.stage !== cur.stage || b.move?.id !== cur.move?.id) return { beat: b, beats: j - i - frac };
+    if (b.stage !== cur.stage || b.move?.id !== cur.move?.id || b.part !== cur.part || b.ready !== cur.ready) return { beat: b, beats: j - i - frac };
   }
   return null;
 }

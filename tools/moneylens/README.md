@@ -236,6 +236,10 @@ amount cut in two, a mark at the start of a line, words past their box, a field 
 - The label `ios-moneylens` on a pull request: Apple's iPhone simulator on GitHub's Mac, with a picture of every screen.
   Half an hour or so. Do it after a change to how screens look.
 
+`npx tsx scripts/ios/moves.ts OUT` films what moves when one screen gives way to the next, slowed down, in the real app
+(signed in to an invented vault) and in the same engine; with `old`, as an iPhone before iOS 18 shows it. Do it after a
+change to `web/app/ui/motion.ts`, `sheet.ts` or what the styles say of a view transition.
+
 | File | What it does |
 | --- | --- |
 | `web/app/index.html`, `main.tsx` | The one page, and its start |

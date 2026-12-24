@@ -1,4 +1,4 @@
-import { deckFor, defaultPacks, freshFirst, inTurn, isPack, leads, packsFor, TITLE_PACK, TITLES } from "../../../data/superlatives";
+import { deckFor, defaultPacks, freshFirst, inTurn, isPack, leads, packsFor, proveOf, TITLE_PACK, TITLES } from "../../../data/superlatives";
 import type { T } from "../../../i18n";
 import type { SuperAward, SuperView } from "../../protocol";
 import { byPenalty, clean, t, type Api, type GameDef } from "../api";
@@ -57,6 +57,10 @@ type S = {
   threwAt?: Record<string, number>;
   /** the same person winning award after award (a tie breaks it) */
   streak: { id: string; n: number } | null;
+  /** 来真的: whoever wins a 特辣 title can prove it on the spot instead of drinking ("": not that kind of title, or not that moment) */
+  real?: "" | "asked" | "on" | "done" | "no";
+  /** how often each of them did */
+  proved?: Record<string, number>;
   /** when the moment's stamp lands (the winner's sip, the ceremony's toast); `stamped` once it has */
   stampAt: number;
   stamped: boolean;
@@ -82,6 +86,9 @@ export const HIDDEN: T = { zh: "？？？", en: "???" };
 export const TOTALS = [5, 8, 12];
 /** the winner has their moment (a speech, the house throwing things), then the stamp; the host can call it sooner */
 export const STAMP_MS = 9000;
+/** 来真的: this long to say whether they will (then they won't), and this long at it before the table's silence is a yes */
+export const ASKED_MS = 45_000;
+export const AT_IT_MS = 120_000;
 /** everyone reads the photograph, then the whole table's toast; the host can call it sooner */
 export const TOAST_MS = 15_000;
 
@@ -190,7 +197,17 @@ function stampNow(s: S, api: Api) {
   // (a game saved before the stamp was the game's own has neither field: nothing to land)
   if (s.stamped !== false) return;
   s.stamped = true;
-  if (s.phase === "reveal") api.penalty(s.winners, "sip", s.title);
+  if (s.phase === "reveal") {
+    // (nobody said a word: that is a no; or, with somebody at it, a yes)
+    if (s.real === "asked") s.real = "no";
+    if (s.real === "on") s.real = "done";
+    if (s.real === "done") {
+      s.proved ??= {};
+      for (const w of s.winners) s.proved[w] = (s.proved[w] ?? 0) + 1;
+      const rest = api.ids().filter((pid) => !s.winners.includes(pid));
+      if (rest.length) api.penalty(rest, "sip", byPenalty(api, t("来真的了，全场陪一口", "They proved it: everyone else drinks"), t("来真的了，别人受罚", "They proved it: a penalty for everyone else")));
+    } else api.penalty(s.winners, s.real === "no" ? "two" : "sip", s.title);
+  }
   // (paranoia: the sip buys the title; the stamp doesn't say it, the one who paid reads it on their phone)
   if (s.phase === "peek" && s.seen && s.named) api.penalty([s.named], "sip", byPenalty(api, t("偷偷问：喝一口看题", "Paranoia: a sip to see it"), t("偷偷问：受罚才能看题", "Paranoia: the penalty buys a look")));
   if (s.phase === "ceremony") api.penalty(api.ids(), "everyone", byPenalty(api, t("颁奖夜，全场干杯", "Awards night: everyone drinks"), t("颁奖夜，全场一起来", "Awards night: everyone joins in")));
@@ -245,8 +262,9 @@ function reveal(s: S, api: Api) {
   api.clear("open");
   give(s);
   s.phase = "reveal";
+  s.real = !s.custom && proveOf(s.title) ? "asked" : "";
   api.fx("award", s.winners[0]);
-  stampLater(s, api, STAMP_MS);
+  stampLater(s, api, s.real ? ASKED_MS : STAMP_MS);
 }
 
 function everyoneVoted(s: S, api: Api) {
@@ -377,6 +395,21 @@ export const superlatives: GameDef<S> = {
         api.quiet();
         return;
       }
+      case "real": {
+        // 来真的: the winner says whether they will, then the table whether they did (the host can say either for them)
+        if (s.phase !== "reveal" || s.stamped !== false || (!host && !s.winners.includes(pid)) || typeof g.yes !== "boolean" || (s.real !== "asked" && s.real !== "on")) {
+          api.quiet();
+          return;
+        }
+        if (s.real === "asked" && g.yes) {
+          s.real = "on";
+          stampLater(s, api, AT_IT_MS);
+          return;
+        }
+        s.real = g.yes ? "done" : "no";
+        stampNow(s, api);
+        return;
+      }
       case "toast": {
         // the host calls the stamp (the winner's sip, the whole table's) before it comes by itself
         if (!host || (s.phase !== "reveal" && s.phase !== "ceremony") || s.stamped !== false) {
@@ -464,6 +497,11 @@ export const superlatives: GameDef<S> = {
     delete s.votes[pid];
     for (const [voter, target] of Object.entries(s.votes)) if (target === pid) delete s.votes[voter];
     if (s.phase === "vote" && Object.keys(s.votes).length && everyoneVoted(s, api)) seal(s, api);
+    // whoever was to prove it has gone home: nothing lands on them, and the host goes on
+    if (s.phase === "reveal" && (s.real === "asked" || s.real === "on") && !s.winners.some((w) => w !== pid && api.has(w))) {
+      s.real = "";
+      stampNow(s, api);
+    }
     // the presenter leaving hands the envelope to the next seat
     if (s.phase === "open" && pid === s.opener) s.opener = presenter(api, pid);
     // paranoia: the asker leaving hands the title on; the one named leaving passes on it
@@ -510,6 +548,8 @@ export const superlatives: GameDef<S> = {
       // (what the photograph's titles are worked out from: party/superlatives/last.ts)
       nods: over ? (s.nods ?? {}) : {},
       threw: over ? (s.threw ?? {}) : {},
+      proved: over ? (s.proved ?? {}) : {},
+      real: s.phase === "reveal" ? (s.real ?? "") : "",
       streak: s.phase === "reveal" ? (s.streak?.n ?? 0) : 0,
     };
   },

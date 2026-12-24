@@ -2,7 +2,7 @@
 // the change, so it's there on count 1 and not half a beat late; and a foot that's standing stays where
 // it stands: each move has its own spots for the feet, so a foot keeps the difference until it next
 // leaves the floor, and only then goes to where the new move wants it. Nobody's feet slide.
-import { moveAnim, poseOf, type Doing } from "./moves";
+import { feetOf, poseOf, type Doing } from "./moves";
 import { clonePose, exaggerate, mix, type Foot, type Pose } from "./pose";
 
 /** How long before a change (beats) the body sets off for the next move. */
@@ -30,7 +30,7 @@ export interface Now {
   then?: Then | null;
 }
 
-export const same = (a: Doing, b: Doing) => a.kind === b.kind && (a.kind !== "move" || (b.kind === "move" && a.id === b.id));
+export const same = (a: Doing, b: Doing) => a.kind === b.kind && (a.kind !== "move" || (b.kind === "move" && a.id === b.id && a.only === b.only)) && (a.kind !== "ready" || (b.kind === "ready" && a.part === b.part));
 const ease = (t: number) => {
   const x = Math.min(1, Math.max(0, t));
   return x * x * (3 - 2 * x);
@@ -86,7 +86,7 @@ export class Flow {
 
   /** The body at this moment. `big`: how much bigger than written its moves are danced. */
   pose(m: Now, secs: number, big = 1): Pose {
-    const of = (d: Doing, p: number) => exaggerate(poseOf(d, p, secs), d.kind === "idle" ? 1 : big);
+    const of = (d: Doing, p: number) => exaggerate(poseOf(d, p, secs), d.kind === "idle" || d.kind === "ready" ? 1 : big);
     const gone = m.beat - this.at;
     this.at = m.beat;
     const soon = m.then && m.then.in < LEAD && m.then.in >= 0 && !same(m.then.doing, m.doing) ? m.then : null;
@@ -161,13 +161,13 @@ export class Flow {
 
   /** How much of the weight is on the screen-right foot. */
   private share(d: Doing, p: number): number {
-    const F = d.kind === "move" ? moveAnim(d.id)?.feet : undefined;
+    const F = feetOf(d);
     return F ? F.share(p) : 0.5;
   }
 
   /** Each foot's difference goes while the foot's in the air, and only then (all of it, or as much as one step can). */
   private settle(d: Doing, p: number, gone: number, beat: number) {
-    const F = d.kind === "move" ? moveAnim(d.id)?.feet : undefined;
+    const F = feetOf(d);
     const share = F?.share(p) ?? 0.5;
     for (const [s, side] of SIDES) {
       const o = this.off[s];
@@ -182,10 +182,11 @@ export class Flow {
         o.step = null;
         continue;
       }
-      // where this step ends: the middle, or a step nearer to it than the foot that's standing
+      // where this step ends: the middle, or a step nearer to it than the foot that's standing (a move that
+      // goes somewhere goes from wherever it starts)
       const aim = () => {
         const l = Math.hypot(other.x, other.z);
-        const k = l > HOME ? 1 - HOME / l : 0;
+        const k = F?.goes ? 1 : l > HOME ? 1 - HOME / l : 0;
         o.gx = other.x * k;
         o.gz = other.z * k;
       };

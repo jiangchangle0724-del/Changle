@@ -82,6 +82,14 @@ export const cue = {
     crash(b, { peak: 0.14 * vol, decay: 1.1 });
     [72, 79, 84].forEach((m) => note(b, "brass", { f: midiHz(m), dur: 0.22, peak: 0.07 * vol }));
   },
+  /** somebody says it (SoloStraightFace.tsx): a voice each, a syllable at a time, and no word of it to be heard */
+  mumble(who: number, i: number, vol = 1) {
+    const b = bus();
+    if (!b) return;
+    const f = midiHz([52, 64, 57][who % 3] + [0, 3, -2, 2, 5, 0, -3, 1][(i * 5 + who * 3) % 8]);
+    tone(b, { f: f * 1.06, f2: f, glide: 0.03, type: "triangle", peak: 0.13 * vol, attack: 0.006, decay: 0.05, wet: 0.08 });
+    tone(b, { f: f * 3.1, f2: f * 2.7, glide: 0.03, peak: 0.022 * vol, attack: 0.004, decay: 0.03, wet: 0.08 });
+  },
   /** another question off the judge's pile */
   ask() {
     sfx.cardSlide();

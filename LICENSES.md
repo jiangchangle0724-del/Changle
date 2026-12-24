@@ -87,6 +87,15 @@ with `@mediapipe/tasks-vision` (Apache License 2.0). The picture is never sent a
 the wood drawn over it are the site's own code. The people in the tests' pictures
 (`site/scripts/fixtures/freeze/`) are made up: MakeHuman's figures (CC0), as in `/me/figure`.
 
+# 一起跳 · Dance Along: the teachers' voices
+
+What the two teachers say (`games/party-server/assets/voice/`, since 2026-12-24: the counts, the words called on
+them, how each move goes) was made by `games/party-server/scripts/voice.py` on our own computer the same way
+as 木头人蹦迪's above: the same two Kokoro models (Apache License 2.0), their own stock voices, no real
+person's voice cloned, the site's own words. To check them, each line was read back by
+[SenseVoice](https://github.com/FunAudioLLM/SenseVoice) through [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)
+(Apache License 2.0) on that computer; neither is on the site.
+
 # 流氓十三张 · Rogue Thirteen: the host's voice and the pictures
 
 The host's lines (`site/public/sounds/rogue/host-*.mp3`, since 2026-12-22) were made by

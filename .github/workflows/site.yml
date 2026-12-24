@@ -102,6 +102,7 @@ jobs:
       - run: npx tsx tests/duration.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai-prompts.test.ts
       - run: npx tsx tests/truth.test.ts
+      - run: npx tsx tests/whodid.test.ts
       - run: npx tsx tests/king.test.ts
       - run: npx tsx tests/rogue-eye.test.ts
       - run: npx tsx tests/tune.test.ts
@@ -131,6 +132,7 @@ jobs:
       - run: npx tsx tests/split-kept.test.ts
       - run: npx tsx tests/split-worlds.test.ts
       - run: npx tsx tests/split-table.test.ts
+      - run: npx tsx tests/split-carry.test.ts
       - run: npx tsx tests/postit.test.ts
       - run: npx tsx tests/limbo-measure.test.ts
       - run: npx tsx tests/limbo-replay.test.ts

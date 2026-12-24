@@ -27,8 +27,8 @@ instead, `site/src/party/dj/`.)
 - **A dance** (`src/shared/catalog.ts`, `src/shared/show.ts`): the host picks one of the 6 dances
   and "learn it first" or "just dance". The room puts the warm-up's first beat 3 s ahead
   (`RoutineInfo.leadStartAt`); every page lays the dance out from the same data (session-flow's
-  timeline: warm-up, each move once at 70% to watch and to follow, a 4-beat count-in, the dance,
-  the cool-down), so they agree on every beat with nothing else sent. When the lead runs out the
+  warm-up and cool-down, the lesson of `src/shared/lesson.ts`, a 4-beat count-in, the dance), so they
+  agree on every beat with nothing else sent. When the lead runs out the
   room moves into the dance by itself (`LEARNING_DONE`, a Durable Object alarm), putting the dance's
   beat 0 (`RoomState.routineStartAt`) exactly where the lead already had it. The host can skip
   ahead to the dance, go back to the start of the 8-count being heard (这一段再来), see the results
@@ -36,6 +36,39 @@ instead, `site/src/party/dj/`.)
   dance plays, each of those buttons acts only once held for 0.7 s (it fills in as it's held), and
   the end of the room isn't there: the host dances with the phone in hand, and a palm brushing the
   screen mustn't pause or stop the song for everyone (`Hold` in `src/client/phone/bits.tsx`). Paused, plain taps.
+- **A lesson takes every move apart** (Steve, 12-22: people who have never danced should learn it),
+  the way a beginners' class does (`src/shared/lesson.ts`): 先看 watch it once; 只练脚 just the feet, hands
+  on hips, at 60% of the dance's speed; 只练手 just the hands, standing; 手脚合起来 all of it
+  slowly; 原速 all of it as fast as the dance; and after every second move the two run together. Each
+  part is eight counts after four to get ready, counted 5, 6, 7, 8. Only moves with something to take
+  apart get the feet and the hands by themselves (`twoHalves`: a real step under arms that do something
+  else, 61 of them, with the words for each half in `src/shared/halves.ts`), and feet learned once aren't
+  drilled again; one that's over in a count or
+  two is watched and danced (`quick`). A song teaches its most danced moves, as many as fit in about
+  three and a half minutes, a practice dance all of its own. What the TV shows (`LessonView` in
+  `tv/hud.tsx`): what to do now at the top, the steps for this half at the left with the count lit up (and
+  the usual mistake while they put it together), the move's four pictures and the parts it goes
+  through at the right, and along the bottom the eight words as a teacher calls them, each number in its
+  foot's colour. The camera goes down to the teacher's feet or in on the hands (`Moment.focus`, as
+  close as that move allows: `reachOf`, `handsOf`), everyone else stands aside, and the steps lie on
+  the floor as numbered footprints (`stage/prints.ts`: yellow the right foot, white the left; a whole
+  print takes the weight, a ball or a heel only touches, an outline is in the air; the next one is bright,
+  a ring closing in on it as its beat comes). The host has 再来一遍 (this part again; just begun, the one
+  before) and 会了，下一个 (the next move; after the last, the dance): `LESSON` in `session.ts` moves the
+  lesson's start, so every page follows. One phone by itself with the camera on goes back once by itself
+  when less than 45% of the slow part was danced (`onceMore` in `join.ts`).
+- **The teacher speaks** (`src/client/speech.ts` what and when, `voice.ts` the files, `synth.ts` the sound):
+  the move's name and how it goes while they watch, a word for whoever got the last one, 只练脚！ and
+  "seven, eight" to come in on, then a word on every count (右、点、左、点), and over a tune of our own the
+  next move's name just before it. Over a song's video only the count-in. Two voices in each language, a
+  woman's and a man's, whoever teaches the song (`manTeaches`); the music steps back while they talk; the
+  teacher's mouth goes with it (`Moment.mouth`). The host can turn it off (老师开口喊拍, `VOICE`). The words are made
+  beforehand and served as files (`assets/voice`: 10 MB in all, a lesson fetches about half a megabyte), by
+  Kokoro, a small open speech model, on our own computer: `scripts/voice-lines.ts` lists every line from the
+  same text the screen shows, `scripts/voice.py` says them, cuts the short ones apart, has a recogniser
+  read every one back, and writes `src/client/voice-times.ts`. New or changed words: run both again (the
+  top of `voice.py` says how; `tests/lesson.test.ts` fails when one is missing). A word that isn't there
+  in time, or a browser that can't play it, is only quiet: it's all on the screen too.
 - **The beats**: each phone judges its player's moves against the beat as the room hears it (the
   speaker's grid plus the TV's delay; `src/shared/taps.ts`, party-base's scoring windows) and sends
   the dance's beats a bar at a time (`beats`); after a dropped connection it sends them all again
@@ -226,7 +259,8 @@ instead, `site/src/party/dj/`.)
   the bounce with it, a foot swings round the other leg and never through it. What the arms do is key
   frames over that (`pose.ts`). `hits.ts` has six songs' own moves and the arms-only ones,
   `moves.ts` a few more; the older songs' are key frames all through (`songmoves.ts`,
-  `partymoves.ts`, `newyearmoves.ts`). Every move starts with the right foot free and gives it back
+  `partymoves.ts`, `newyearmoves.ts`), but the feet of those that really step are on the same
+  footwork since 12-23 (`songfeet.ts`: no more sliding on the spot). Every move starts with the right foot free and gives it back
   free, so any runs into any other: `flow.ts` sets off for the next one a little before the change, and
   a foot that's standing stays where it stands till its next step (`tests/steps.test.ts`: no foot slides,
   no hand jumps, the hands are there on count 1). `style.ts`: faces and how big, per song (a hand laid on the
@@ -245,9 +279,10 @@ instead, `site/src/party/dj/`.)
   EDM. Gentle in the warm-up and cool-down, lighter in the teaching, everything in the dance (a
   fill, a crash, a riser every 4th 8-count; a harmony on the second time round); bells where a
   move starts, in the tune's key. A dance without a tune (the checks' test dance) gets a plain
-  four-on-the-floor groove. `scripts/tunes-preview.cjs` renders each to an MP3 to listen to (and,
-  with `STEMS=1`, how loud each part is: the parts are balanced to about the same loudness in
-  every tune).
+  four-on-the-floor groove. A song's lesson, where its own video can't play, has one of these
+  bands under it without the melody (`bandFor` in `tunes.ts`), all of it once a move is at full speed.
+  `scripts/tunes-preview.cjs` renders each to an MP3 to listen to (and, with `STEMS=1`, how loud each
+  part is: the parts are balanced to about the same loudness in every tune).
 - **Songs** (`src/shared/songs.ts`): famous songs played on the TV from YouTube's own player
   (`src/client/tube.ts`: in sight in the top left corner, never covered, never downloaded; the
   same rules as 打碟's player). Each has its dance laid along the song (`Song.dance`). Fourteen are
@@ -293,10 +328,12 @@ instead, `site/src/party/dj/`.)
   say why. No 这一段再来 in a song.
 - **`/party/moves`** (`src/client/moves.tsx`): every move danced by the coach on the TV's own stage:
   48 real steps in groups (`STEP_SHELVES`: what to learn first, the square's, the party's, the next
-  level, in a chair) and each song's own, at its own tempo or slowed down, with a click track, what
-  to do on each count, what a teacher calls (口诀) and the usual mistake (`src/shared/realsteps.ts`: the
-  feet and the hands apart): to learn at home before a party. `?move=<id>` picks one, `?still=<beat>` stops
-  it there; `window.coachShow(id, beat)` is for photographing it.
+  level, in a chair) and each song's own: all of it, only the feet or only the hands, at half, seven tenths
+  or all of its speed, from the front or from behind, with its footprints on the floor, what's called on
+  each count, and the teacher saying how it goes and then calling it; what to do on each count, the
+  rhyme to say (口诀) and the usual mistake (`src/shared/realsteps.ts`: the
+  feet and the hands apart): to learn at home before a party. `?move=<id>` picks one, `?half=feet`, `?half=hands`,
+  `?behind`; `?still=<beat>` stops it there, and `window.coachShow(id, beat)` is for photographing it.
 - **`/party/join`**, a phone: `src/client/join.ts` is its clockwork (the clock, the sensors, the beats,
   what's true now as one `PhoneView`), `src/client/phone/` what it looks like (`ui.tsx`, `bits.tsx`,
   `phone.css`). Coming in: pick a 团子 (16 of them, `src/shared/looks.ts`; its colour is yours all
@@ -306,7 +343,8 @@ instead, `site/src/party/dj/`.)
   sheet asks 先学再跳 / 直接跳; a guest taps one to ask for it (`{t:"want"}`), which shows on the host's
   card and on the TV. While a dance plays the phone is a glow stick: the whole screen in your colour,
   a pulse of light on each beat the room hears, your 团子 dancing with you, the word for each beat big
-  enough to read at arm's length; the host has 暂停 / 停下 along the bottom, held for 0.7 s. After it:
+  enough to read at arm's length; the host has 暂停 / 停下 along the bottom, held for 0.7 s, and in a lesson
+  再来一遍 / 会了，下一个 over them. After it:
   your stars, what you won, the share card, and the next song. Sheets follow the finger, and close with
   a drag, the phone's back button or Escape. Each phone tells the room its language (`lang`): the TV
   speaks the host's. The host's 「⋯」: the language, the camera, measuring the TV's delay, ending the
@@ -373,7 +411,7 @@ Node 22, in this folder:
 
 ```
 npm ci
-npm run typecheck && npm test          # the session, the shows, songs, tunes, the tally, the judges, the highlight, the stars, the teams, the New Year songs, the stage, the video's clock, the sign to start: 196 tests
+npm run typecheck && npm test          # the session, the shows, songs, tunes, the tally, the judges, the highlight, the stars, the teams, the New Year songs, the stage, the video's clock, the sign to start, the lesson and its voice: 237 tests
 npm run dev                            # http://127.0.0.1:8787/party (the TV: /party/screen, a phone: /party/join, one phone by itself: /party/solo)
 BASE=http://127.0.0.1:8787 node scripts/timing-check.cjs
 ```
@@ -384,7 +422,8 @@ clicks, the flashes against the beats, a phone reloaded mid-dance, the end. It p
 numbers and OK or FAILED. Results: `docs/field-notes/`.
 
 `scripts/song-check.cjs` plays a whole dance the same way: the short test dance (two moves, 16
-beats), learned and then danced, Ann tapping on every beat, Bob 90 ms late, Cat watching; the
+beats), learned (热身够了，开始学 on from the warm-up, 再来一遍 in the first move, the teacher saying both) and then
+danced, Ann tapping on every beat, Bob 90 ms late, Cat watching; the
 results, the same dance again with 这一段再来 in the middle while Bob's connection drops for 2.5 s
 (his bar from then must still get there), the end. The test dance starts only
 when the Worker runs with `ALLOW_TEST_SETTINGS` (never set on Cloudflare), so run the Worker as
@@ -427,10 +466,11 @@ the tally kept in the lobby, turning it off, and no page errors. About a minute.
 a pretend camera. Checked: one player, the host; it waits for the sign, and both hands up start the
 song; the video in sight, 200 px high or more, with nothing of ours over it; a word and the stars for the
 beats; a player like the coach scores; after the results both hands up dance it again, and one hand
-starts the next song, the one offered; the kept stars on the covers; a slow network (the sign given early
+starts the next song, the one offered; the kept stars on the covers; a lesson gone on with by a tap, whose
+slow part comes once more by itself when nobody danced it; a slow network (the sign given early
 counts), a next song that won't play here (another one), a room that takes its time (the songs are up
 all the same), no YouTube at all (it says so); Safari's one tap on the video asked for before the first
-song, with its player still by the phone; no page errors. About three minutes.
+song, with its player still by the phone; no page errors. About five minutes.
 
 `scripts/shaders-check.cjs` (no Worker: `npm run build` first) draws the stage through every scene, in
 software, with everything it has and with the least: no shader is made after the first picture.
@@ -448,7 +488,7 @@ with a word over Ann, the results' highlight is Ann's (played back), Ann's five 
 given. About a minute.
 
 `scripts/ios-look.mjs` plays a short dance in Apple's own Safari, the Mac's as the TV and an iPhone
-simulator as the host's phone, then as one phone by itself, and photographs each step (that last one is
+simulator as the host's phone, then as one phone by itself (a lesson's feet and hands too), and photographs each step (that last one is
 filmed too). It needs a Mac: put the label `party-look` on a pull request and GitHub runs it
 (`.github/workflows/party-look.yml`); the pictures are the run's artifact. Nobody can tap a simulator
 from a script, so pages built with `LOOK=1` play themselves (`scripts/ios-look-page.js`: a scene a

@@ -5,6 +5,7 @@
 import type { T } from "../i18n";
 import type { House, Rank, Suit } from "../data/rogue13";
 import type { Cat } from "../data/prompts";
+import type { Verdict, WhoTally } from "./whodid";
 import type { Words } from "../data/undercover";
 import type { DanmuLine } from "./dj/danmu";
 import type { FirstSong } from "./dj/midnight";
@@ -400,9 +401,35 @@ export type KingView = {
 
 /** 我从来没有 so far, per player, for the titles at the end: had done it, was the only one who had, the table's most-likely pick, ran out of fingers. */
 export type PromptsTally = { y?: number; o?: number; v?: number; x?: number };
+/**
+ * 谁干的 (12-24), as one phone hears it: everyone hands in something they've done, and the table guesses whose
+ * each is (shared/whodid.ts). Whose it is only ever comes once it's out, or to the phone of whoever did it.
+ */
+export type HuntView = {
+  phase: "hand" | "guess" | "told" | "over";
+  /** who has handed something in (a bag over their head), how many things are still to be read out, and how many have been */
+  gave: string[];
+  left: number;
+  n: number;
+  /** enough of them for the host to begin without the rest */
+  enough: boolean;
+  /** this phone's own: how many it has handed in this round, and the last of them while it can still be taken back */
+  given: number;
+  last: (T & { cat?: Cat }) | null;
+  /** the one that's out is this phone's: its number, to own up to */
+  yours: number | null;
+  /** whom this phone points at */
+  pick: string | null;
+  verdict: Verdict | null;
+  /** at the end of a round: the ones nobody got. `by`: they owned up after all; `mine`: this phone's, and it hasn't */
+  cold: (T & { id: number; by: string | null; mine: boolean })[];
+  tally: Record<string, WhoTally>;
+};
 export type PromptsView = {
   id: "prompts";
   mode: "never" | "likely";
+  /** 谁干的 is on: the rest of this says as much of it as a phone from before it can show */
+  hunt?: HuntView;
   /** 分类 the cards come from (12-02; a room's view from before has none: every one but 辣) */
   packs?: Cat[];
   /** 全家版 (12-22): a card costs a finger, and nobody drinks */
@@ -560,6 +587,10 @@ export type SuperView = {
   /** at the ceremony: every vote each of them got all night, and how many things each threw at the stage (`{ x: "throw", kind }`, fx "throw") */
   nods: Record<string, number>;
   threw: Record<string, number>;
+  /** at a reveal: 来真的 (a 特辣 title). Whether the winners will prove it instead of drinking (`{ x: "real", yes }`): "asked", "on" while they are at it, then "done" (everybody else drinks) or "no" (two sips) */
+  real?: "" | "asked" | "on" | "done" | "no";
+  /** at the ceremony: how often each of them did */
+  proved?: Record<string, number>;
   /** at the reveal: how many awards in a row this winner has taken (0 at a tie) */
   streak: number;
 };

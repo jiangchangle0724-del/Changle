@@ -1,13 +1,14 @@
 import { CARDS, catAt, CATS, DEPTH, FAMILY_ALL, isCat, isFamily, MILD, SHOWS, SPICY_FROM, type Cat, type Mode } from "../../../data/prompts";
 import type { PromptsTally, PromptsView } from "../../protocol";
-import { asFingers, counted, deal, FAMILY_FINGERS, fillWho, fold, hasWho, leftIn, pickWho, promptsFlips, twistFor, WHO_MIN, type Fingers } from "../../prompts";
+import { asFingers, CARD_ROOM, counted, deal, FAMILY_FINGERS, fitCard, fillWho, fold, hasWho, leftIn, pickWho, promptsFlips, twistFor, WHO_MIN, type Fingers } from "../../prompts";
 import { clean, range, type Api, type GameDef } from "../api";
+import { WHO_PLAYERS } from "../../whodid";
+import { huntAct, huntLeave, huntView, newHunt, pauseHunt, tell, type Hunt } from "./whodid";
 
 /** A card someone at the table wrote, dropped in unseen and unsigned (12-22). */
 type Slip = { id: string; mode: Mode; text: string; by: string };
-/** The most of them a table can have waiting, and the longest one. */
+/** The most of them a table can have waiting. */
 export const PROMPT_SLIPS = 60;
-export const PROMPT_SLIP_TEXT = 40;
 /** One the AI wrote for tonight (worker/aiPrompts.ts), and how many come at once. */
 type Written = { zh: string; en: string };
 export const PROMPT_AI = 10;
@@ -17,7 +18,8 @@ export const PROMPT_AI = 10;
  * kept from before 分类 has `heat` instead (2: 辣 only) and its decks under old names; one from
  * before 尺度 and 数手指 has neither, nor `fingers`, `lost` or `tally`; one from before 12-22 has
  * nothing below `lastWho`. They all play on (see norm). A family table is one with 全家版's 分类 (the
- * host's phone picks them when it's in 全家模式): a card costs a finger there, never a drink.
+ * host's phone picks them when it's in 全家模式): a card costs a finger there, never a drink. 谁干的, the third
+ * way to play, has its rules in ./whodid.ts: it's on while `hunting`, and what's been handed in stays in `hunt`.
  */
 type S = {
   mode: Mode;
@@ -54,6 +56,8 @@ type S = {
   twists?: boolean;
   twistAgo?: number;
   lastTwist?: "double" | "flip" | null;
+  hunting?: boolean;
+  hunt?: Hunt | null;
 };
 type N = S & { packs: Cat[] };
 
@@ -241,6 +245,7 @@ export const prompts: GameDef<S> = {
   act(st, pid, g, api) {
     const s = norm(st);
     const host = api.isHost(pid);
+    if (s.hunting && huntAct(s, pid, g, api)) return;
     switch (g.x) {
       case "draw": {
         // from the reveal, one tap by whoever reads next is both: on to them, and their card
@@ -278,7 +283,7 @@ export const prompts: GameDef<S> = {
       case "add": {
         // a card of their own, from any player's phone: nobody sees whose
         const m: Mode = g.mode === "likely" ? "likely" : "never";
-        const text = clean(g.text, PROMPT_SLIP_TEXT);
+        const text = fitCard(clean(g.text, 2 * CARD_ROOM));
         const slips = (s.slips ??= []);
         if (!text || !api.has(pid) || slips.length >= PROMPT_SLIPS || slips.some((x) => x.mode === m && x.text === text)) return;
         s.slipN = (s.slipN ?? 0) + 1;
@@ -313,8 +318,18 @@ export const prompts: GameDef<S> = {
       }
       case "mode": {
         if (!host) return;
+        if (g.mode === "who") {
+          if (s.hunting || api.ids().length < WHO_PLAYERS) return;
+          toDraw(s, api);
+          s.hunting = true;
+          s.hunt ??= newHunt();
+          return;
+        }
         const m: Mode = g.mode === "likely" ? "likely" : "never";
-        if (m === s.mode && s.phase === "draw") return;
+        if (s.hunting) {
+          s.hunting = false;
+          if (s.hunt) pauseHunt(s.hunt, api);
+        } else if (m === s.mode && s.phase === "draw") return;
         s.mode = m;
         toDraw(s, api);
         return;
@@ -360,7 +375,10 @@ export const prompts: GameDef<S> = {
   },
 
   timer(st, key, _d, api) {
-    if (key === "answer") reveal(norm(st), api);
+    if (key !== "answer") return;
+    const s = norm(st);
+    if (s.hunting) tell(s, api);
+    else reveal(s, api);
   },
 
   leave(st, pid, api) {
@@ -370,6 +388,7 @@ export const prompts: GameDef<S> = {
     // a card naming them names nobody now
     if (s.who === pid) s.who = null;
     if (s.reader === pid) s.reader = api.ids()[0] ?? "";
+    huntLeave(s, pid, api);
     if (s.phase === "answer" && everyoneIn(s, api)) reveal(s, api);
   },
 
@@ -377,7 +396,7 @@ export const prompts: GameDef<S> = {
     const s = norm(st);
     const c = cardOf(s);
     const pile = s.piles?.[s.mode];
-    return {
+    const view: PromptsView = {
       id: "prompts",
       mode: s.mode,
       packs: s.packs,
@@ -406,6 +425,26 @@ export const prompts: GameDef<S> = {
       fingers: s.fingers ?? 0,
       lost: s.lost ?? {},
       tally: s.tally ?? {},
+    };
+    const h = s.hunting ? s.hunt : null;
+    if (!h) return view;
+    // (a phone still on the page from before 谁干的 sees the card, and who has pointed)
+    const { up } = h;
+    return {
+      ...view,
+      mode: "never",
+      phase: h.phase === "guess" ? "answer" : h.phase === "told" ? "reveal" : "draw",
+      n: h.n,
+      card: up && (h.phase === "guess" || h.phase === "told") ? { zh: up.zh, en: up.en, ...(up.cat && { cat: up.cat }) } : null,
+      own: !!up && up.at === undefined,
+      ai: false,
+      who: null,
+      twist: null,
+      endsAt: h.endsAt,
+      answered: Object.keys(h.votes),
+      mine: null,
+      result: null,
+      hunt: huntView(h, pid, api),
     };
   },
 };

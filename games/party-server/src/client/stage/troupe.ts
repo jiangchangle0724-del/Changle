@@ -84,7 +84,7 @@ export class Troupe {
       let k = 0;
       spots = wings(players.map((p) => (p.team !== undefined ? (p.team ? 1 : -1) : k++ % 2 ? -1 : 1)), o.wide);
     }
-    // (a song's name in lights: they wait in the wings, and hop on as the dance begins)
+    // (a song's name in lights: they wait in the wings, and hop on as the dance begins; the teacher's feet or hands close up: aside)
     if (o.away) spots = spots.map((q) => ({ ...q, x: q.x + Math.sign(q.x) * 2.2 }));
     const feet: [number, number, number][] = [];
     for (const [i, p] of players.entries()) {

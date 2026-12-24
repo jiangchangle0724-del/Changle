@@ -52,6 +52,19 @@
       await shoot("phone-4-sheet");
       history.back();
       await wait(800);
+      // a lesson: the second move's feet (the first is only marching), its steps on the TV's floor; then its hands
+      mine().act({ type: "START_LEARNING", routineId: "square-easy", mode: "learn" });
+      await until("learning", () => mine().state().phase === "learning");
+      await wait(2500);
+      for (let k = 0; k < 2; k++, await wait(2500)) mine().act({ type: "LESSON", to: "next" });
+      await until("feet", () => $(".run-stage").textContent === "只练脚");
+      await wait(4500);
+      await shoot("phone-4b-feet");
+      await until("hands", () => $(".run-stage").textContent === "只练手");
+      await wait(4500);
+      await shoot("phone-4c-hands");
+      mine().act({ type: "BACK_TO_LOBBY" });
+      await until("songs-again", () => $(".shelves"));
       mine().act({ type: "START_LEARNING", routineId: "test-short", mode: "dance" });
       await wait(4000);
       await shoot("phone-5-warmup");
@@ -91,6 +104,20 @@
       await shoot("solo-4-ready");
       // (no .solo-ready: YouTube couldn't be had, and it's back at the songs)
       $(".solo-ready .chip", d())?.click();
+      await wait(1000);
+      // a lesson: the second move's feet
+      frame().partyDebug.act({ type: "START_LEARNING", routineId: "square-easy", mode: "learn" });
+      await until("learning", () => mine().state().phase === "learning" && mine().run().length);
+      await wait(2500);
+      for (let k = 0; k < 2; k++, await wait(2500)) frame().partyDebug.act({ type: "LESSON", to: "next" });
+      await until("feet", () => {
+        const now = mine().run().filter((b) => b.t <= mine().now()).at(-1);
+        return now.part === "feet" && !now.ready;
+      });
+      await wait(1500);
+      await shoot("solo-4b-feet");
+      frame().partyDebug.act({ type: "BACK_TO_LOBBY" });
+      await until("songs-again", () => $(".solo-list", d()));
       await wait(1000);
       frame().partyDebug.camera({ lagMs: 30 });
       frame().partyDebug.act({ type: "START_LEARNING", routineId: "test-short", mode: "dance" });

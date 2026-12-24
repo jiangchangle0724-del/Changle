@@ -61,6 +61,17 @@ test("a sentence whose words are kept whole says where its lines may end", () =>
   assert.equal(marks(parted("分好了，花在哪、预算才算得准。")), "分好了，|花在哪、|预算才算得准。|");
 });
 
+// Chrome shows none of this, and a picture leaves the bars out: scripts/ios/moves.ts films it in Safari's engine, where
+// a bar that fades from one state to the next is an empty strip until the page is in.
+test("the tabs and the word that all is in step stand still while one screen gives way to the next", () => {
+  const still = [...styles.matchAll(/([^{}]+)\{ animation-name: none; \}/g)].flatMap((m) => m[1]!.split(",").map((one) => one.trim()));
+  for (const one of ["::view-transition-new(nav)", "::view-transition-new(synced)", "::view-transition-old(synced)"]) assert.ok(still.includes(one), one);
+  // (hidden, yet told to move all the same, it left two dead animations behind there at every change)
+  assert.match(styles, /::view-transition-old\(nav\) \{ display: none; animation-name: none; \}/);
+  // and a page that comes in over another covers all of it, however short it is itself
+  assert.match(styles, /\.moving-css\.moving-push \.main::before \{[^}]*height: max\(100%, 100vh\);[^}]*background: var\(--color-bg\);/);
+});
+
 // The wallet (Steve's redesign of 2026-11-29, after C23's paper and ink): bright, near-black ink on a cool ground of
 // white sheets, ink buttons, amber kept for notices; the shared palette is unchanged.
 test("every token used is one that is set: a name that isn't makes its whole line of style nothing", () => {
