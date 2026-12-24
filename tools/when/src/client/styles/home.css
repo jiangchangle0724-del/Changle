@@ -791,6 +791,10 @@
   background: var(--gel);
   animation: awake var(--dur-emphasis) var(--ease-out);
 }
+/* (the sheet that slides away is a copy: it doesn't light up once more) */
+.scrim-leaving .city-strip i {
+  animation: none;
+}
 @keyframes awake {
   from {
     opacity: 0;
