@@ -382,7 +382,7 @@
 }
 /* an iPhone with Safari's bars: lower stages, and the section's name goes, so the winner keeps the floor */
 @media (max-height: 779px) {
-  .fz-end > .next-up > h3 {
+  .fz-end > .next-up > .next-up-head {
     display: none;
   }
   .fz-end .next-up-dish .ui-tile-stage {
