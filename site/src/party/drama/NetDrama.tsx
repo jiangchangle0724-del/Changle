@@ -40,7 +40,8 @@ import { scriptFor } from "./script";
 import { dramaSfx } from "./sound";
 import { CheerPill, SayStrip, TossLayer, TossPad, TossRow, type Kind } from "./toss";
 import { PhoneFinale, SkipCeremony } from "./ceremony";
-import { useNarration } from "./narrator";
+import { useNarration, useStepsAloud } from "./narrator";
+import { FamousHere, FamousRow, FilmRemote, useFamous } from "./film";
 
 export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) {
   const { room, me, isHost, g, act, nameOf, now } = useRoom();
@@ -144,13 +145,21 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
   // 朗读: the reader's phone goes along with them (their voice, or at a pace), and makes no sound while it listens
   const along = useAlong(v, cue, acting, zh, now, (to) => g("cue", { at: v.cue?.i ?? 0, to }), () => g("cut"));
   const listening = useEarOpen() && (v.phase === "brief" || v.phase === "act");
-  useDramaMusic(v, sound && !screen && !listening, now);
+  // 看原片: on the big screen when there is one, with this phone as its remote; else on this phone
+  const famous = useFamous(v, screen, (rest) => g("film", rest), acting || isHost ? { steps: (on) => g("steps", { on }), say: () => g("cue", { at: v.cue?.i ?? 0, again: true }) } : null);
+  // (the big screen has gone with the original on it: the host's phone lets the table go on)
+  const lost = !!v.film && !screen && isHost;
+  useEffect(() => {
+    if (lost) g("film", { do: "close" });
+  }, [lost, g]);
+  useDramaMusic(v, sound && !screen && !listening && !famous.watching, now);
   // 抽签: when nobody volunteered, the light goes round the names before the story, on every screen
-  const briefAt = v.endsAt - BRIEF_MS;
+  const briefAt = v.dealtAt ?? v.endsAt - BRIEF_MS;
   const casting = useCasting(v, players.length, briefAt, now);
   const landed = useLanded(v, briefAt, now, casting.on);
   // 旁白: with no big screen, the host's phone reads the premise, the twist, the calls, the culprit
-  useNarration(v, sound && !screen && !listening && isHost && v.voice !== false && v.phase !== "end", zh, nameOf, castingWait(v, players.length));
+  useNarration(v, sound && !screen && !listening && !famous.watching && isHost && v.voice !== false && v.phase !== "end", zh, nameOf, castingWait(v, players.length));
+  useStepsAloud(v, sound && !screen && isHost, zh);
   useCue(v.phase === "act", () => {
     setSlate(true);
     setPeek(false);
@@ -272,10 +281,13 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
     </div>
   );
   return (
+    <FamousHere.Provider value={famous.here}>
     <DramaActionHost.Provider value={actionHost}>
     {/* (its own button at the bottom, under the thumb, in place of the reactions row) */}
     <NetFrame title={GAME_BY_ID.drama.name} rules={<Rules />} onLeave={onLeave} dock={false} follow={false}>
       <div className={`dm ${act_ ? "is-acting" : v.phase === "setup" ? `is-setup ${v.own ? "is-own" : ""}` : ""}`}>
+        {screen && <FilmRemote v={v} send={(rest) => g("film", rest)} now={now} />}
+        {famous.sheet}
         {v.own?.writing && (
           <>
             <Writing v={v} sound={sound && !screen && isHost} />
@@ -499,6 +511,7 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
             <Reveal v={v} actors={actors} me={me} face={face} nameOf={nameOf} paper={<Press key={v.round} v={v} actors={actors} nameOf={nameOf} sound={sound && !screen} voice={sound && !screen && isHost && v.voice !== false} onOpen={openPage} />}>
               {player && !acting && on.length > 0 && isHost && <TossPad v={v} actors={on} onToss={toss} onSay={say} />}
               {player && !acting && on.length > 0 && !isHost && <SayStrip onSay={say} />}
+              {v.classic && <FamousRow c={v.classic} again />}
               {v.round < v.total && v.own && ideas(true)}
               {v.round < v.total && whosOn}
               {isHost && elsewhere}
@@ -544,6 +557,7 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
       {pageSheet}
     </NetFrame>
     </DramaActionHost.Provider>
+    </FamousHere.Provider>
   );
 }
 

@@ -152,7 +152,7 @@ with sync_playwright() as p:
         mid = rows[len(rows) // 5 : -3]
         ok(bool(mid) and all(-0.02 <= r <= 0.72 for r in rows), f"the next word is always in sight ({min(rows):.2f} to {max(rows):.2f} of the way down)")
         ok(pg.evaluate("window.__opens") > 1, "the phone ends its listening now and then; it goes on")
-        ok(until(lambda: phase(pg) != "act" and pg.locator(".dm-ra-words").count() == 0, 9000), "after the last word it goes to the stars by itself")
+        ok(until(lambda: pg.locator(".dm-ra-words").count() == 0 and pg.locator(".dm.is-acting").count() == 0, 9000), "after the last word it goes to the stars by itself")
         ok(pg.evaluate("window.__ear.state") == "off", "and nothing is listening any more")
         shoot(pg, "4after")
         ok(not pg._errs, f"no errors {pg._errs[:2]}")
@@ -191,7 +191,7 @@ with sync_playwright() as p:
         a3 = lit(pg)
         ok(a3 - a2 > (a2 - a1) * 0.95, f"faster when asked ({a3 - a2} against {a2 - a1})")
         pg.locator(".dm-ra-done").click()
-        ok(until(lambda: phase(pg) != "act", 4000), "done, whenever they say so")
+        ok(until(lambda: pg.locator(".dm-ra-words").count() == 0 and pg.locator(".dm.is-acting").count() == 0, 4000), "done, whenever they say so")
         ok(not pg._errs, f"no errors {pg._errs[:2]}")
         pg.close()
 
@@ -205,7 +205,7 @@ with sync_playwright() as p:
         pg.wait_for_timeout(5000)
         ok(lit(pg) >= 2, f"and moves on while there is one ({lit(pg)} lit)")
         pg.locator(".dm-ra-done").click()
-        until(lambda: phase(pg) != "act", 4000)
+        until(lambda: pg.locator(".dm-ra-words").count() == 0, 4000)
         ok(not pg._errs, f"no errors {pg._errs[:2]}")
         pg.close()
 

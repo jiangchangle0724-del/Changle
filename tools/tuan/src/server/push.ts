@@ -8,11 +8,11 @@
 //   - A phone its push service says is gone (404, 410) is let go, wherever it was kept.
 // The tests send to a stand-in push service instead (the PUSH_SINK binding: vitest.config.ts),
 // which only they have; with it, its host (push.test) is the one more a phone may give.
-import { giftMessage, GOODS_PER_PHONE, keptMessage, opensMessage, orderMessage, ORDERS_PER_PHONE, PUSH_SENDS_MAX, readLang, reviewAskMessage, visitAskMessage, SHOPS_PER_PHONE, shopNewsMessage, SUBS_PER_ACCOUNT, SUBS_PER_ORDER, type PushLang, type PushMessage, type PushSub, type ShopNewsNow } from "../engine/push";
+import { backMessage, giftMessage, GOODS_PER_PHONE, keptMessage, opensMessage, orderMessage, ORDERS_PER_PHONE, PUSH_SENDS_MAX, readLang, reviewAskMessage, visitAskMessage, SHOPS_PER_PHONE, shopNewsMessage, SUBS_PER_ACCOUNT, SUBS_PER_ORDER, type PushLang, type PushMessage, type PushSub, type ShopNewsNow } from "../engine/push";
 import { OPENS_EARLY_MS, OPENS_PER_PHONE, OPENS_PHONES_PER_RUN } from "../engine/opens";
 import type { OfferBook } from "../engine/types";
 import { lineIn } from "../engine/words";
-import { loadBook, lookGoods, markGiftsTold, markReviewsAsked, markSlotsTold, markVisitsAsked, opensDue, ordersOf, promoPhones, reviewsDue, slotsSoon, untoldGifts, visitsDue } from "./store";
+import { backTomorrow, loadBook, lookGoods, markGiftsTold, markReviewsAsked, markSlotsTold, markVisitsAsked, membersOf, opensDue, ordersOf, promoPhones, reviewsDue, slotsSoon, untoldGifts, visitsDue } from "./store";
 import { demoGoods } from "./demo";
 import { wordsOn } from "./words";
 
@@ -411,6 +411,24 @@ export async function remindOpens(env: Env, now: number): Promise<number> {
   // (marked first: a run cut short tells no one twice)
   await db.batch(later);
   await sendPushes(env, sends, now, true);
+  return sends.length;
+}
+
+// ---------- 休息几天 (T112): a shop is open again tomorrow ----------
+
+/** Shops told in the one run a day that tells them, and the accounts told of each. */
+const BACK_SHOPS_MAX = 8;
+const BACK_MEMBERS = 3;
+
+/**
+ * Once a day, at four in the afternoon (src/server/worker.ts scheduled): the shops whose days off end today. The phones of
+ * whoever runs one hear that it takes orders again tomorrow, in time to take one more day. How many phones that was.
+ */
+export async function remindBack(env: Env, now: number): Promise<number> {
+  const shops = await backTomorrow(env.DB, now, BACK_SHOPS_MAX);
+  const sends: { sub: KeptSub; message: PushMessage }[] = [];
+  for (const shop of shops) for (const sub of await subsOf(env.DB, "merchant", await membersOf(env.DB, shop.id, BACK_MEMBERS))) sends.push({ sub, message: backMessage(sub.lang, shop) });
+  await sendPushes(env, sends, now);
   return sends.length;
 }
 

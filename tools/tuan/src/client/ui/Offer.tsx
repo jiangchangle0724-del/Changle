@@ -20,13 +20,14 @@ import { GIFT_CODE } from "../../engine/gifts";
 import { SOLD_SHOWN } from "../../engine/hot";
 import { POSTCODE_RE } from "../../engine/order";
 import { fullName, weighed, type How } from "../../engine/types";
-import { clockOf, type SlotDay } from "../../engine/slots";
+import { isAway } from "../../engine/away";
+import { clockOf, dayWords, type SlotDay } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import { flip, go, replaceAddress } from "../nav";
 import { pushStep } from "../step";
 import { turnOf } from "../turn";
 import { ApiFail, booted, type Cart, mergeCart, most, settle, takePreview, changeOrder, claimCoupon, claimedCoupons, fromOf, getGood, getInvite, getOffer, getOrder, getOrderHere, handOver, keepFrom, keepSource, lookMine, myOrders, newKey, photoUrl, placeOrder, REF_RE, rememberOrder, removeOrdered, saveCart, savedCart, savedMe, saveMe, sourceOf, tailOf } from "../api";
-import { amountOf, leftText, slotDayWords, slotWords, soldWords, t, whenText } from "../i18n";
+import { amountOf, getLang, leftText, slotDayWords, slotWords, soldWords, t, whenText } from "../i18n";
 import { flyToCart, growInto } from "./fly";
 import { tick as felt } from "./haptic";
 import { CartLines } from "./CartLines";
@@ -39,7 +40,7 @@ import { Opening } from "./Opens";
 import { heardNow, SaleBand, SaleTag } from "./Sale";
 import { SectionTabs } from "./Tabs";
 import { HowSheet, ruleText } from "./Ways";
-import { Allergens, Announce, ArrivedNote, brandStyle, EmptyArt, Ghosts, IconBack, IconCheck, IconClock, IconNext, IconPlus, initial, kindWord, LangSwitch, Lines, MealNote, money, Note, PayHow, PermitsLine, Price, priceSuffix, priceText, qtyText, Reach, Roll, Sheet, Stepper, TaxLines, Toast, TopBar, Translated, useDrawn, useLang, useTitle, Was, useWide } from "./common";
+import { Allergens, Announce, ArrivedNote, awayWords, brandStyle, EmptyArt, Ghosts, IconBack, IconCheck, IconClock, IconNext, IconPlus, initial, kindWord, LangSwitch, Lines, MealNote, money, Note, PayHow, PermitsLine, Price, priceSuffix, priceText, qtyText, Reach, Rests, Roll, Sheet, Stepper, TaxLines, Toast, TopBar, Translated, useDrawn, useLang, useTitle, useWide, Was } from "./common";
 
 // One round trip to Privacy in this document. Only the random marker enters browser history.
 let privacyDraft: { key: string; form: Typed; cart: Cart } | null = null;
@@ -371,8 +372,10 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
   const store = page.offer.kind === "store";
   // 定时开团: put up and still to open (its time, else null); what's said of that where there's one line for it
   const soon = page.offer.state === "soon" ? page.offer.opensAt : null;
-  const stateLine = page.offer.state === "paused" ? t("paused") : store ? t(open ? "storeOpen" : "storePaused") : open ? `${t("closesAt", { when: whenText(page.offer.closesAt) })} · ${t("closesIn", { left: leftText(page.offer.closesAt - now) })}` : soon !== null ? `${t("opensSoon")} · ${t("opensAt", { when: whenText(soon) })}` : t("closed");
-  const shutLine = page.offer.state === "paused" ? t("pausedLine") : store ? t("storePausedLine") : soon !== null ? t("opensLine") : t("closedLine");
+  // (休息几天, T112)
+  const away = store && !open && isAway(page.shop.away, now) ? page.shop.away : null;
+  const stateLine = page.offer.state === "paused" ? t("paused") : away ? awayWords(away, now) : store ? t(open ? "storeOpen" : "storePaused") : open ? `${t("closesAt", { when: whenText(page.offer.closesAt) })} · ${t("closesIn", { left: leftText(page.offer.closesAt - now) })}` : soon !== null ? `${t("opensSoon")} · ${t("opensAt", { when: whenText(soon) })}` : t("closed");
+  const shutLine = page.offer.state === "paused" ? t("pausedLine") : away ? t("restShelf") : store ? t("storePausedLine") : soon !== null ? t("opensLine") : t("closedLine");
   const requested = again ? Object.fromEntries(again.map((line) => [line.itemId, line.qty])) : {};
   const available = again && open ? mergeCart({}, requested, page.items) : {};
   const proposed = again || direct ? mergeCart(cart, available, page.items) : cart;
@@ -774,6 +777,8 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
         )}
         {soon !== null ? (
           <Opening offerId={page.offer.id} opensAt={soon} skew={skew.current} say={(text) => setToast({ text })} />
+        ) : away && !changing ? (
+          <Rests away={away} now={now} more={shutLine} />
         ) : (
           <>
             <p class={`state ${open ? "state-open" : "state-shut"}`}>
@@ -783,6 +788,8 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
             {!open && <p class="hint">{shutLine}</p>}
           </>
         )}
+        {/* (days off to come, T112: it takes orders till then) */}
+        {!changing && store && !away && <Rests away={page.shop.away} now={now} />}
         {/* 店铺公告: the line its shop hung, while it hangs */}
         {!changing && <Announce notice={page.shop.notice} />}
         {page.offer.arrived && !changing && <ArrivedNote line={t("arrivedTitle")} note={page.offer.arrived.note} />}
@@ -794,7 +801,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
           </button>
         )}
         {page.offer.note && !changing && <Note text={page.offer.note} />}
-        <Translated of={[page.shop.name, page.offer.title, page.offer.note, ...page.items.map((item) => item.name)]} />
+        <Translated of={[page.shop.name, page.offer.title, page.offer.note, store ? page.shop.away?.say : "", ...page.items.map((item) => item.name)]} />
         <Slip points={page.points} rules={page.rules} slot={firstFree(page.slots)} now={now} onOpen={() => setHowOpen(true)} />
         <Perks offerId={page.offer.id} coupons={page.coupons} deals={page.deals} stamps={page.shop.stamps} invite={page.shop.invite} />
       </section>
@@ -1742,6 +1749,7 @@ function Checkout({
             {singlePickup ? <span class="choice-what">
               <strong>{chosen}</strong>
               <span class="hint">{[point?.address, point?.hours].filter(Boolean).join(" · ")}</span>
+              {point?.exact && <span class="hint">{t("doorLater")}</span>}
             </span> : summary || points.map((point) => (
               <label key={point.id} class="choice">
                 <input type="radio" name="pickup" checked={pickupId === point.id} onClick={() => choosePlace({ pickupId: point.id })} />
@@ -1749,6 +1757,7 @@ function Checkout({
                   <strong>{point.name}</strong>
                   {point.address && <span class="hint">{point.address}</span>}
                   {point.hours && <span class="hint">{point.hours}</span>}
+                  {point.exact && pickupId === point.id && <span class="hint">{t("doorLater")}</span>}
                 </span>
               </label>
             ))}
