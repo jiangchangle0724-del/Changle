@@ -1,0 +1,59 @@
+# MoneyLens in a real iPhone's Safari, in Apple's simulator on GitHub's Mac: put the label `ios-moneylens` on a pull
+# request and the demo goes through itself (tools/moneylens/scripts/ios). The run's artifact has a picture of every
+# screen (`gh run download`), and its summary says what Safari got wrong: an amount cut in two at the end of a line, a mark at
+# the start of one, words past their box. Chromium on Linux shows none of that. `scripts/ios/webkit.mjs` looks for the same in
+# Safari's engine on Linux, in a minute; it has no iPhone's fonts or bars.
+# On an Intel Mac, because every chat waits for the others. Free on a public repository; nothing here blocks a merge. The
+# demo's money is invented, and nothing else is opened (SEC-12). The actions are pinned by commit (SEC-7).
+name: moneylens ios
+
+on:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+# (by label too: another label put on meanwhile is another run, and mustn't stop this one)
+concurrency:
+  group: moneylens-ios-${{ github.event.pull_request.number }}-${{ github.event.label.name }}
+  cancel-in-progress: true
+
+jobs:
+  look:
+    if: github.event.label.name == 'ios-moneylens' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: tools/moneylens
+    steps:
+      - name: Take the label off, so putting it on again runs this again
+        working-directory: .
+        run: gh api -X DELETE "repos/$REPO/issues/$PR/labels/ios-moneylens" || true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tools/moneylens/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: bash scripts/ios/run.sh ios-out zh en
+        env:
+          SLOW: "3"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: always()
+        with:
+          name: moneylens-ios-${{ github.run_id }}
+          path: tools/moneylens/ios-out/
+          retention-days: 14
