@@ -21,6 +21,8 @@ export interface HandState {
 }
 export interface ThumbState {
   hands: [HandState, HandState];
+  /** 菜单刚关上，正替他抓着的手（pad/keep.ts）：手套上一圈闪，快把拇指放回来。 */
+  keep?: readonly boolean[];
   /** 道具（这个玩法有才写）：哪一样、冷却好了几成、正在起作用、现在能不能按。 */
   item?: { id: ItemId; ready: number; on: boolean; can: boolean };
   /** 有队友摔下去了，能召唤。 */
@@ -79,6 +81,7 @@ export function mountThumb(root: HTMLElement): Thumb {
         const el = keys[k as 0 | 1];
         el.classList.toggle('hold', hs.hold);
         el.classList.toggle('can', hs.can && !hs.hold);
+        el.classList.toggle('keep', hs.hold && !!s.keep?.[k]);
         const tiring = hs.power !== undefined && hs.power < 0.98;
         el.classList.toggle('tiring', tiring);
         el.classList.toggle('spent', tiring && hs.hold && (hs.power ?? 1) < 0.25);

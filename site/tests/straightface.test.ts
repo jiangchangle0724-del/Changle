@@ -1,5 +1,5 @@
 /* 一本正经 · In All Seriousness: the engine, the card bank and the two views. Run with `npx tsx tests/straightface.test.ts` */
-import { existsSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
@@ -13,6 +13,7 @@ import { ASKS, BLUFF_TIPS, HONEST_TIPS, oneOf } from "../src/data/straightfaceAs
 import { SENSES } from "../src/data/straightfaceNight";
 import { careers, traits } from "../src/shared/straightface/night";
 import { GAVEL_MS, running, runningTime } from "../src/shared/straightface/show";
+import { wrap } from "../src/party/straightface/lines";
 import { S as WORDS } from "../src/party/straightface/text";
 import { isOver } from "../src/online/table/menu";
 import { freshRoom, RoomEngine } from "../src/shared/engine/room";
@@ -86,6 +87,49 @@ const fakeRound = (i: number, judgeId: string, honestId: string, accusedId: stri
   bets: {},
   accusedId,
   result: null,
+});
+
+/* ---------- the picture's lines ---------- */
+
+test("straightface: a line of the picture never starts with a comma, and never ends with an opening bracket", () => {
+  const w = (s: string) => [...s].length;
+  const cases: [string, number, string[]][] = [
+    ["一二三，四五「六七」", 3, ["一二三，", "四五", "「六七」"]],
+    ["字底的「鬲」是古代的锅，两边的", 11, ["字底的「鬲」是古代的锅，", "两边的"]],
+    ["A flat quick bread, baked", 12, ["A flat quick", "bread, baked"]],
+    ["Pneumonoultramicroscopic", 10, ["Pneumonoul", "tramicrosc", "opic"]],
+    ["", 5, []],
+  ];
+  for (const [text, max, want] of cases) ok(JSON.stringify(wrap(w, text, max)) === JSON.stringify(want), `${text} at ${max}: ${JSON.stringify(wrap(w, text, max))}`);
+  for (const c of cards)
+    for (const l of ["zh", "en"] as const)
+      for (const max of [20, 29]) {
+        const lines = wrap(w, c.definition[l], max);
+        ok(!lines.some((x, i) => (i > 0 && /^[，。、；：！？）」』”’》〉…]/.test(x)) || /[（「『“‘《〈]$/.test(x)), `${c.id} (${l}, ${max}): ${lines.join(" / ")}`);
+        ok(lines.join("").replace(/\s/g, "") === c.definition[l].replace(/\s/g, ""), `${c.id}: nothing lost`);
+      }
+});
+
+/* ---------- the type the dictionaries are printed in ---------- */
+
+test("straightface: every Chinese character of the cards' words is in the type's first file", () => {
+  const type = join(here, "src/party/straightface/type");
+  /** what each file of a stylesheet has */
+  const faces = (css: string) =>
+    [...readFileSync(join(type, css), "utf8").matchAll(/font-weight: (\d+);\s+src: url\("\.\/([^"]+)"\)[^}]*?unicode-range: ([^;]+);/g)].map(([, weight, file, range]) => ({
+      weight,
+      file,
+      has: new Set(range.split(", ").flatMap((r) => { const [a, b] = r.slice(2).split("-").map((x) => parseInt(x, 16)); return Array.from({ length: (b ?? a) - a + 1 }, (_, i) => a + i); })),
+    }));
+  const first = faces("song.css").find((f) => f.weight === "900")!;
+  const missing = new Set([...cards.map((c) => c.term.zh + c.term.en), WORDS.nightTitle.zh].join("").match(/\p{Script=Han}/gu)!.filter((c) => !first.has.has(c.codePointAt(0)!)));
+  ok(missing.size === 0, `not in it (run scripts/serious_font.py again): ${[...missing].join("")}`);
+  ok(statSync(join(type, first.file)).size < 140_000, "the first file stays a small one");
+  // the names' files: all there, and no character in two of them (a phone would fetch both)
+  const more = faces("song-more.css");
+  const seen = new Set(first.has);
+  ok(more.length > 20 && more.every((f) => existsSync(join(type, f.file)) && [...f.has].every((c) => !seen.has(c) && seen.add(c))), "each character is in one file");
+  ok([..."陳家豪詠詩梓涵喆"].every((c) => seen.has(c.codePointAt(0)!)), "names from here and from Hong Kong");
 });
 
 /* ---------- the card bank ---------- */

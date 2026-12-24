@@ -3,7 +3,7 @@
  * through: everyone at the table is an entry (what their name has come to mean, and how to use it), and
  * after them the words the table learned.
  */
-import { useMemo, useRef, useState, type CSSProperties } from "react";
+import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { SENSES, type Sense } from "../../data/straightfaceNight";
 import type { Lang, T } from "../../i18n";
 import { sfx } from "../../lib/sfx";
@@ -43,6 +43,19 @@ export function named(line: string, name: string): string {
     const [first, final] = [name[0], name.at(-1)];
     return `${a}${(han(a) && latin(first)) || (latin(a) && han(first)) ? " " : ""}${name}${(latin(final) && han(b)) || (han(final) && latin(b)) ? " " : ""}${b}`;
   });
+}
+
+/** …and never broken in two at the end of a line (小/雨’d). */
+export function inOnePiece(use: string, name: string): ReactNode {
+  const at = use.indexOf(name);
+  if (at < 0) return use;
+  return (
+    <>
+      {use.slice(0, at)}
+      <span className="sf-slip-name">{name}</span>
+      {use.slice(at + name.length)}
+    </>
+  );
 }
 
 export type Page = { id: string; name: string; score: number; place: number; sense: Sense; means: string; use: string; kind: string; did: string[] };
@@ -127,7 +140,7 @@ export function Night({ night, who, board, penalty }: { night: NightData; who: (
               <p className="entry-def">{p.means}</p>
               <p className="sf-slip-use">
                 <b>{say(S.nightUse)}</b>
-                {p.use}
+                {inOnePiece(p.use, p.name)}
               </p>
               {p.did.length > 0 && <p className="sf-slip-did">{p.did.join(" · ")}</p>}
             </article>

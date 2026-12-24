@@ -41,7 +41,7 @@ import {
   useRoundSounds
 } from "./roundFx";
 import { freshEvents } from "../fresh";
-import type { NetStats } from "../line";
+import { countPictures, type NetStats } from "../line";
 import { readyAgain, type Press } from "../moves";
 import { wallNow } from "../now";
 import { coast, COAST_MS, drawn } from "../predict";
@@ -235,10 +235,10 @@ const FOOT_HALF = 21;
 const classicMode = (game: GameView) => game.mode === "classic";
 
 /** Whether someone stands where a punch thrown now would land: your own body on by its stick, the others as they walk (predict.ts). */
-function anyoneInReach(game: GameView, mine: AvatarView, maxSpeed: number, receivedAt: number, trip: number): boolean {
+function anyoneInReach(game: GameView, mine: AvatarView, maxSpeed: number, receivedAt: number, heardAt: number, trip: number): boolean {
   const now = wallNow();
   const me = game.avatars.indexOf(mine);
-  const on = drawn(mine, true, false, receivedAt, now, trip, maxSpeed, game.drift, topOf(game.mode), game.off, { bodies: game.avatars, me });
+  const on = drawn(mine, true, false, heardAt, now, trip, maxSpeed, game.drift, topOf(game.mode), game.off, { bodies: game.avatars, me });
   const from = { x: on.x, y: on.y, facing: Math.hypot(on.vx, on.vy) > 0.65 ? Math.atan2(on.vy, on.vx) : mine.f };
   const since = Math.min(COAST_MS, now - receivedAt);
   return game.avatars.some((other, index) => index !== me && !other.o && other.p !== "stunned" && reachTo(from, coast(other, since)) !== null);
@@ -251,6 +251,8 @@ export function Play(props: {
   view: RoomView;
   game: GameView;
   receivedAt: number;
+  /** the same for this phone's own body: up to when that frame had heard its stick (clock.ts) */
+  heardAt: number;
   serverOffset: number;
   /** the line to the room (Room.tsx): how far ahead this phone draws its own body */
   net?: NetStats;
@@ -303,6 +305,8 @@ export function Play(props: {
     },
     [props.send]
   );
+  // (how the phone keeps up with its pictures: the menu says, and the room's log)
+  useEffect(() => (game.phase === "playing" ? countPictures() : undefined), [game.phase]);
   const punchAt = pressed.punch?.at ?? 0;
   /** (your 团子's own face over your body goes with the fist, not with the room's frame of it) */
   const punching = !!punchAt && wallNow() - punchAt < PUNCH_WINDUP_MS + PUNCH_OUT_MS;
@@ -348,7 +352,7 @@ export function Play(props: {
   const mine = game.avatars.find((avatar) => avatar.me);
   // whether a punch would reach anyone now: someone on their feet in front of you, as this phone has you both
   // (the arena rings them)
-  const reach = !!me && !!mine && game.phase === "playing" && game.readyMs <= 0 && mine.p !== "stunned" && anyoneInReach(game, mine, me.maxSpeed, props.receivedAt, trip);
+  const reach = !!me && !!mine && game.phase === "playing" && game.readyMs <= 0 && mine.p !== "stunned" && anyoneInReach(game, mine, me.maxSpeed, props.receivedAt, props.heardAt, trip);
   // a first round's tips, by what this phone has done so far this round
   const [did, setDid] = useState({ round: 0, moved: false, punched: false });
   const done = did.round === view.round ? did : { round: view.round, moved: false, punched: false };
@@ -377,6 +381,7 @@ export function Play(props: {
     maxSpeed: me?.maxSpeed ?? 0,
     receivedAt: props.receivedAt,
     lead: me ? trip : 0,
+    heardAt: props.heardAt,
     off: game.off ?? 0,
     net: props.net,
     punchAt: me ? punchAt : 0,

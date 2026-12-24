@@ -17,6 +17,9 @@ export interface StatusForHealth {
    * its page said "not changed" (304), or a step of it failed, has no number: it wasn't counted.
    */
   counts?: { run: string; source: string; found: number }[];
+  /** The list that's up, and which list each language's pages show, by its time (src/edition.ts). */
+  published?: { generatedAt: string } | null;
+  editions?: Record<string, string>;
   /** The latest run's steps, the AI's ("ai") among them: what it was asked, wrote, and why not. */
   steps?: { source: string; found: number | null; updated: number | null; error: string | null }[];
 }
@@ -46,6 +49,13 @@ const md = (date: string) => shortDate(date, "zh");
 /** A source's usual below this, its ups and downs aren't news. */
 const FEW_USUAL = 8;
 
+/**
+ * How many days in a row a small source (it usually finds fewer than FEW_USUAL) may fail before it's
+ * news: a theatre's own site that's down for an evening is back by the next morning, and until it's
+ * read again its events of the day before stay up. Of 80 sources, one or two are always out.
+ */
+const PATIENCE = 3;
+
 /** An error as it may go into an issue: a key or token in a URL never does. */
 const scrub = (text: string) => text.replace(/((?:api[_-]?)?key|token|secret|sig(?:nature)?|password)=[^&\s"']+/gi, "$1=…");
 
@@ -61,9 +71,14 @@ export function checkHealth(status: StatusForHealth, now = Date.now()): Health {
   const problems: Problem[] = [];
   const run = status.history.find((h) => h.run === day);
   if (!run) problems.push({ key: "publish", text: `${md(day)}那一轮没有发布新清单，页面上还是之前的活动。` });
+  const isSmall = (id: string) => {
+    const found = (status.counts ?? []).filter((c) => c.source === id && c.run < day).sort((a, b) => (a.run < b.run ? 1 : -1)).slice(0, 7).map((c) => c.found);
+    return found.length > 0 && median(found) < FEW_USUAL;
+  };
   for (const s of status.sources) {
     // (one waiting for its key, "skipped: EVENTBRITE_TOKEN is not set", is waiting for Steve: not broken)
     if (!s.enabled || (s.lastOkRun !== null && s.lastOkRun >= day) || /^skipped:/.test(s.lastError ?? "")) continue;
+    if (s.lastOkRun !== null && addDays(s.lastOkRun, PATIENCE) > day && isSmall(s.id)) continue;
     const since = s.lastOkRun ? `上次读完是${md(s.lastOkRun)}` : "还从来没读完过";
     const error = s.lastError ? `，最后的错误是 ${scrub(s.lastError)}` : "";
     problems.push({ key: `source:${s.id}`, text: `${SOURCE_ZH[s.name] ?? s.name}（${s.id}）${md(day)}没读完，${since}${error}。` });
@@ -82,6 +97,10 @@ export function checkHealth(status: StatusForHealth, now = Date.now()): Health {
   const before = status.history.filter((h) => h.run < day).slice(0, 7).map((h) => h.count);
   const usual = median(before);
   if (run && before.length >= 3 && run.count < usual / 2) problems.push({ key: "drop", text: `${md(day)}只读到 ${run.count} 个活动，前几天一般有 ${Math.round(usual)} 个。` });
+  // The list stored and the pages still on the one before it: making an edition failed
+  const up = status.published?.generatedAt;
+  const behind = up ? Object.entries(status.editions ?? {}).filter(([, at]) => at !== up).map(([lang]) => (lang === "zh" ? "中文" : "英文")) : [];
+  if (behind.length) problems.push({ key: "edition", text: `清单更新了，${behind.join("和")}页面还是上一版。` });
   // The AI asked all day and wrote nothing: the model gone (as Qwen 3 on 20 November), the
   // allowance used up every hour. A day when some of it failed and some was written is fine.
   const ai = (status.steps ?? []).filter((s) => s.source === "ai");

@@ -1,6 +1,8 @@
 import { Download, Share } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { GAME_BY_ID } from "../../games/registry";
+import { isStaleBuild } from "../../lib/freshness";
+import { oops } from "../../lib/oops";
 import { haptic, sfx } from "../../lib/sfx";
 import { trackShare } from "../../lib/track";
 import { byFinger, canShareFile, inWeChat, saveFile, shareFile } from "../../split/share";
@@ -44,7 +46,8 @@ export function PictureSheet({ picture, onClose }: { picture: Picture | null; on
         if (gone) return;
         setMade(m);
         lights();
-      } catch {
+      } catch (e) {
+        oops(isStaleBuild(e) ? "file" : "error", e);
         if (!gone) setMade(null);
       }
     })();

@@ -287,7 +287,7 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
   ],
   freeze: [
     real(
-      "freeze-dance",
+      "freeze2-dance",
       f("音乐一响就跳舞", "Dance while the music plays.", {
         left: { prop: "music", motion: "bounce" },
         center: { mascot: "dance", motion: "sway" },
@@ -295,7 +295,7 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       }),
     ),
     real(
-      "freeze-wood",
+      "freeze2-wood",
       f("音乐一停，全都变木头，别动", "When it stops, you're wood. Don't move.", {
         left: { prop: "music", mark: "cross" },
         center: { mascot: "cheer" },
@@ -303,7 +303,7 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       }),
     ),
     real(
-      "freeze-push",
+      "freeze2-push",
       f(
         "谁动了，推倒谁，喝",
         "Whoever moves goes over, and drinks.",
@@ -324,22 +324,32 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       }),
     ),
   ],
+  // (its own room, people and cards: scripts/art/undercover_how.py)
   undercover: [
-    f("每人一个词，卧底的不一样", "Everyone gets a word; the undercover's differs.", {
-      left: { prop: "speech" },
-      center: { mascot: "hide", tint: 1, mark: "?" },
-      right: { prop: "speech" },
-    }),
-    f("轮流描述，别直接说出来", "Describe yours in turn, without saying it.", {
-      left: { mascot: "point", tint: 0 },
-      center: { prop: "speech", motion: "pop" },
-      right: { mascot: "think", tint: 2, flip: true },
-    }),
-    f("投票，找出卧底", "Vote out the undercover.", {
-      left: { prop: "hand" },
-      center: { mascot: "dizzy", tint: 1, mark: "!" },
-      right: { prop: "hand" },
-    }),
+    pages(
+      "undercover-word",
+      f("每人一个词，卧底的不一样", "Everyone gets a word; the undercover's differs.", {
+        left: { prop: "speech" },
+        center: { mascot: "hide", tint: 1, mark: "?" },
+        right: { prop: "speech" },
+      }),
+    ),
+    pages(
+      "undercover-say",
+      f("轮流描述，别直接说出来", "Describe yours in turn, without saying it.", {
+        left: { mascot: "point", tint: 0 },
+        center: { prop: "speech", motion: "pop" },
+        right: { mascot: "think", tint: 2, flip: true },
+      }),
+    ),
+    real(
+      "undercover-vote",
+      f("投票，找出卧底", "Vote out the undercover.", {
+        left: { prop: "hand" },
+        center: { mascot: "dizzy", tint: 1, mark: "!" },
+        right: { prop: "hand" },
+      }),
+    ),
   ],
   // (its own 3D things: proto/serious.tsx, ?s=how)
   straightface: [
@@ -384,21 +394,28 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
       right: { prop: "trophy", motion: "pop" },
     })),
   ],
+  // (its own two comics and its stage: scripts/art/punchline_how.py; nobody drinks in them)
   punchline: [
-    f("每题两个人各写一个答案", "Two players each answer the prompt.", {
-      left: { mascot: "think", tint: 0 },
-      center: { prop: "pen", motion: "sway" },
-      right: { mascot: "think", tint: 1, flip: true },
-    }),
-    f("其他人投票", "Everyone else votes.", { left: { prop: "hand" }, center: { mascot: "idle", mark: "check" }, right: { prop: "hand" } }),
-    f(
-      "票少的喝，全票有加分",
-      "Fewer votes drinks. A sweep scores a bonus.",
-      { left: { mascot: "drink", tint: 0 }, right: { mascot: "cheer", tint: 1, mark: "star" } },
-      {
-        say: t("票少的受罚，全票有加分", "Fewer votes takes the penalty. Sweep: bonus."),
-        scene: { left: { mascot: "shy", tint: 0, mark: "!" }, right: { mascot: "cheer", tint: 1, mark: "star" } },
-      },
+    pages(
+      "punchline-write",
+      f("每题两个人各写一个答案", "Two players each answer the prompt.", {
+        left: { mascot: "think", tint: 0 },
+        center: { prop: "pen", motion: "sway" },
+        right: { mascot: "think", tint: 1, flip: true },
+      }),
+    ),
+    pages("punchline-vote", f("其他人投票", "Everyone else votes.", { left: { prop: "hand" }, center: { mascot: "idle", mark: "check" }, right: { prop: "hand" } })),
+    pages(
+      "punchline-win",
+      f(
+        "票少的喝，全票有加分",
+        "Fewer votes drinks. A sweep scores a bonus.",
+        { left: { mascot: "drink", tint: 0 }, right: { mascot: "cheer", tint: 1, mark: "star" } },
+        {
+          say: t("票少的受罚，全票有加分", "Fewer votes takes the penalty. Sweep: bonus."),
+          scene: { left: { mascot: "shy", tint: 0, mark: "!" }, right: { mascot: "cheer", tint: 1, mark: "star" } },
+        },
+      ),
     ),
   ],
   // (the game's own light board: scripts/art/draw_how.py)
@@ -438,38 +455,58 @@ export const FRAMES: Partial<Record<GameId, Three>> = {
     pages("dj-2", f("手机点一首，电视马上放整首", "Tap a song. The TV plays it whole.", { left: { prop: "phone" }, center: { prop: "music", motion: "bounce" }, right: { prop: "tv" } })),
     pages("dj-3", f("表情往上一甩，飞到电视上", "Flick a face up. It lands on the TV.", { left: { prop: "phone" }, center: { mascot: "dance", motion: "sway" }, right: { prop: "tv" } })),
   ],
+  // (the game's own crowd: games/hide-crowd/tools/studio/card.mjs)
   hide: [
-    f("用手机控制人群里的一个人", "Steer one person in a crowd from your phone.", {
-      players: 5,
-      left: { prop: "phone" },
-      center: { mascot: "hide", tint: 1 },
-    }),
-    f("走得像路人，别被认出来", "Walk like the crowd so nobody spots you.", {
-      players: 5,
-      center: { mascot: "hide", tint: 1, mark: "?", motion: "sway" },
-    }),
-    f("认出对手就出拳，每关换一种玩法", "Spot a rival and punch. A new game each stage.", {
-      left: { mascot: "point", tint: 1, mark: "!" },
-      center: { prop: "dare", motion: "pop" },
-      right: { mascot: "dizzy", tint: 2, flip: true },
-    }),
+    real(
+      "hide-crowd",
+      f("用手机控制人群里的一个人", "Steer one person in a crowd from your phone.", {
+        players: 5,
+        left: { prop: "phone" },
+        center: { mascot: "hide", tint: 1 },
+      }),
+    ),
+    real(
+      "hide-walk",
+      f("走得像路人，别被认出来", "Walk like the crowd so nobody spots you.", {
+        players: 5,
+        center: { mascot: "hide", tint: 1, mark: "?", motion: "sway" },
+      }),
+    ),
+    real(
+      "hide-punch",
+      f("认出对手就出拳，每关换一种玩法", "Spot a rival and punch. A new game each stage.", {
+        left: { mascot: "point", tint: 1, mark: "!" },
+        center: { prop: "dare", motion: "pop" },
+        right: { mascot: "dizzy", tint: 2, flip: true },
+      }),
+    ),
   ],
+  // (its own stage, coach and dancers: scripts/art/dance_how.py)
   dance: [
-    f("电视当舞台，大家扫码进来", "The TV is the stage. Everyone scans in.", {
-      left: { prop: "tv" },
-      center: { prop: "qr" },
-      right: { prop: "phone" },
-    }),
-    f("老师一段一段教动作", "A coach on the TV teaches the moves.", {
-      left: { prop: "tv" },
-      center: { mascot: "dance", motion: "sway" },
-      right: { mascot: "dance", tint: 1, flip: true },
-    }),
-    f("跟着音乐跳，手机知道你踩没踩拍", "Dance to the music. Your phone feels the beat.", {
-      left: { prop: "music", motion: "bounce" },
-      center: { mascot: "dance", motion: "sway" },
-      right: { prop: "phone", mark: "check" },
-    }),
+    real(
+      "dance-screens",
+      f("投到电视，或者一台手机就能跳", "Dance on the TV, or on just one phone.", {
+        left: { prop: "tv" },
+        center: { mascot: "dance", motion: "sway" },
+        right: { prop: "phone" },
+      }),
+    ),
+    real(
+      "dance-teach",
+      f("老师先教动作，大家跟着跳", "The coach shows the moves. You follow.", {
+        left: { prop: "tv" },
+        center: { mascot: "dance", motion: "sway" },
+        right: { mascot: "dance", tint: 1, flip: true },
+      }),
+    ),
+    real(
+      "dance-stars",
+      f("手机看你踩没踩拍，跳完亮星星", "Your phone feels the beat. Then come the stars.", {
+        left: { prop: "music", motion: "bounce" },
+        center: { mascot: "dance", motion: "sway" },
+        right: { prop: "phone", mark: "check" },
+      }),
+    ),
   ],
   // (the game itself: games/hang-on/scripts/pictures.mjs)
   hangon: [

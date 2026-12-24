@@ -5,7 +5,7 @@
 // count 1). Nothing jumps, and the arms carry every move, so they can all be danced sitting down.
 //
 // Sides are the players': R is their right, the screen's right (+x); the coach is their mirror.
-import { AKIMBO, P, TAU, both, countAt as at, elbows, feet, hand, palms, type MoveAnim } from "./kit";
+import { AKIMBO, P, TAU, both, countAt as at, elbows, feet, hand, palms, type MoveAnim, fingers } from "./kit";
 import { BASE, keys, type Part, type V3 } from "./pose";
 
 const S: Record<string, MoveAnim> = {};
@@ -58,10 +58,10 @@ S["ny-thumbs"] = {
 
 // ---------- 请过来·请走开: beckoning everyone in, then shooing the bad luck away, the head turned
 
-const COME_OUT: Part = P(both(0.2, -0.1, 0.46), palms(0, 1, 0.3), elbows(0.8, -0.6, -0.3), feet(0.12), { pz: 0.03 });
-const COME_IN: Part = P(both(0.12, -0.14, 0.2), palms(0, 0.5, -0.8), elbows(0.9, -0.5, -0.2), feet(0.12), { pz: -0.03, pitch: -0.04 });
-const SHOO_IN: Part = P(both(0.1, -0.16, 0.24), palms(0, -1, 0.1), elbows(0.8, -0.7, -0.2), feet(0.12), { hYaw: -0.25 });
-const SHOO_OUT: Part = P(both(0.36, -0.22, 0.36), palms(0.6, -0.2, 0.8), elbows(1, -0.4, -0.3), feet(0.12), { hYaw: -0.32, hPitch: -0.1 });
+const COME_OUT: Part = P(both(0.2, -0.1, 0.44), palms(0, 1, 0.3), fingers(-0.1, 0.15, 1), elbows(0.8, -0.6, -0.3), feet(0.12), { pz: 0.03 });
+const COME_IN: Part = P(both(0.15, -0.14, 0.24), palms(0, 0.4, -0.9), fingers(-0.15, 0.95, 0.35), elbows(0.9, -0.5, -0.2), feet(0.12), { pz: -0.03, pitch: -0.04 });
+const SHOO_IN: Part = P(both(0.14, -0.16, 0.24), palms(0, -0.9, -0.3), fingers(-0.1, -0.45, 0.85), elbows(0.8, -0.7, -0.2), feet(0.12), { hYaw: -0.25 });
+const SHOO_OUT: Part = P(both(0.36, -0.20, 0.34), palms(0.35, -0.4, 0.85), fingers(0.35, 0.75, 0.5), elbows(1, -0.4, -0.3), feet(0.12), { hYaw: -0.32, hPitch: -0.1 });
 S["ny-come-go"] = {
   len: 8,
   groove: 0.5,
@@ -184,9 +184,9 @@ S["ny-firework"] = {
 
 // ---------- 捧好运: scooping the luck up from the floor, lifting it high, scattering it round
 
-const SCOOP_LOW: Part = P(both(0.13, -0.44, 0.3), palms(0, 1, 0.3), elbows(0.7, -0.4, -0.5), feet(0.15), { py: -0.1, pitch: 0.16, cPitch: 0.06, hPitch: 0.12 });
-const SCOOP_CHEST: Part = P(both(0.1, -0.1, 0.28), palms(0, 1, 0.1), elbows(0.8, -0.7, -0.2), feet(0.15));
-const SCOOP_UP: Part = P(both(0.12, 0.48, 0.14), palms(0, 1, 0), elbows(1, 0, -0.3), feet(0.15), { hPitch: -0.2 });
+const SCOOP_LOW: Part = P(both(0.14, -0.44, 0.3), palms(0, 1, 0.3), fingers(-0.25, 0.1, 0.95), elbows(0.7, -0.4, -0.5), feet(0.15), { py: -0.1, pitch: 0.16, cPitch: 0.06, hPitch: 0.12 });
+const SCOOP_CHEST: Part = P(both(0.13, -0.12, 0.26), palms(0, 1, 0.1), fingers(-0.3, 0.1, 0.95), elbows(0.8, -0.7, -0.2), feet(0.15));
+const SCOOP_UP: Part = P(both(0.15, 0.46, 0.14), palms(0, 1, 0), fingers(0.35, 0.15, -0.9, 0.8), elbows(1, 0, -0.3), feet(0.15), { hPitch: -0.2 });
 const SCOOP_OPEN: Part = P(both(0.5, 0.06, 0.12), palms(0, 0.4, 1), elbows(1, -0.3, -0.3), feet(0.15), { hPitch: -0.05 });
 S["ny-scoop"] = {
   len: 8,
@@ -205,10 +205,11 @@ S["ny-scoop"] = {
 
 // ---------- 团团圆圆: the arms drawing a big circle up over the head, then a hug
 
-const LOW_X: Part = P({ hR: [-0.06, -0.4, 0.22], hL: [0.06, -0.42, 0.2], pR: [0, 0, 1], pL: [0, 0, 1], eR: [0.8, -0.4, -0.4], eL: [-0.8, -0.4, -0.4] }, feet(0.14));
+const LOW_X: Part = P({ hR: [-0.05, -0.4, 0.25], hL: [0.05, -0.42, 0.17], pR: [0, 0, 1], pL: [0, 0, 1], eR: [0.8, -0.4, -0.4], eL: [-0.8, -0.4, -0.4] }, feet(0.14));
 const SIDES: Part = P(both(0.54, 0, 0.08), palms(0, -0.2, 1), elbows(1, -0.2, -0.3), feet(0.14));
 const RING: Part = P({ hR: [0.04, 0.48, 0.14], hL: [-0.04, 0.48, 0.14], pR: [-1, 0, 0], pL: [1, 0, 0], eR: [1, 0.3, -0.2], eL: [-1, 0.3, -0.2] }, feet(0.14), { hPitch: -0.1 });
-const HUG: Part = P({ hR: [-0.17, -0.1, 0.13], hL: [0.17, -0.12, 0.11], pR: [-0.5, 0, -1], pL: [0.5, 0, -1], eR: [0.9, -0.4, 0.2], eL: [-0.9, -0.4, 0.2] }, feet(0.12), { hRoll: 0.12, py: -0.02 });
+// (one arm over the other, each hand on the other arm)
+const HUG: Part = P({ hR: [-0.11, -0.10, 0.19], hL: [0.11, -0.08, 0.275], pR: [-0.2, 0, -1], pL: [0.2, 0, -1], qR: [-0.93, 0.35, -0.1], qL: [0.93, 0.35, -0.1], eR: [0.55, -1, 0.2], eL: [-0.55, -1, 0.2] }, feet(0.12), { hRoll: 0.12, py: -0.02 });
 S["ny-circle"] = {
   len: 8,
   groove: 0.4,
@@ -219,7 +220,9 @@ S["ny-circle"] = {
     [4.2, P(RING, { px: 0.05, roll: -0.05 })],
     [5.2, P(RING, { px: -0.05, roll: 0.05 })],
     [6, RING],
-    [7, HUG, "snap"],
+    // (down past the face with the arms open, then round yourself)
+    [6.5, P(both(0.34, 0.14, 0.34), palms(-0.7, 0, -0.7), fingers(-0.2, 0.7, 0.7), elbows(1, -0.5, -0.1), feet(0.13), { hPitch: -0.04 })],
+    [7, HUG, "hit"],
     [7.6, HUG],
   ]),
 };
@@ -305,9 +308,9 @@ S["ny-knock"] = {
 
 // ---------- 吃饺子: the bowl in the left hand, a dumpling to the mouth twice, then a happy tummy rub
 
-const BOWL: Part = { hL: [-0.08, -0.2, 0.26], pL: [0, 1, 0.1], eL: [-0.8, -0.6, -0.2] };
-const PICK: Part = P(BOWL, feet(0.12), { hR: [0, -0.13, 0.3], pR: [-0.6, -0.6, 0.4], eR: [0.8, -0.5, -0.2], hPitch: 0.12 });
-const BITE: Part = P(BOWL, feet(0.12), { hR: [0.04, -0.01, 0.18], pR: [-0.8, 0, -0.5], eR: [0.9, -0.5, 0], hPitch: -0.04 });
+const BOWL: Part = { hL: [-0.17, -0.2, 0.25], pL: [0, 1, 0.1], qL: [0.62, 0, 0.78], eL: [-0.8, -0.8, -0.2] };
+const PICK: Part = P(BOWL, feet(0.12), { hR: [0.075, -0.075, 0.33], pR: [-0.5, -0.7, -0.4], qR: [-0.8, -0.55, 0.15], eR: [0.9, -0.4, -0.2], hPitch: 0.12, hYaw: -0.12 });
+const BITE: Part = P(BOWL, feet(0.12), { hR: [0.125, 0.0, 0.225], pR: [-0.45, -0.3, -0.85], qR: [-0.7, 0.55, -0.42], eR: [0.95, -0.6, 0], hPitch: -0.04 });
 const TUMMY: Part = P(feet(0.12), { hR: [0.06, -0.36, 0.2], pR: [-0.3, 0, -1], eR: [0.7, -0.5, -0.4], hL: [-0.06, -0.3, 0.2], pL: [0.3, 0, -1], eL: [-0.7, -0.5, -0.4] });
 S["ny-dumpling"] = {
   len: 8,

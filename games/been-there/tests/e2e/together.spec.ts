@@ -125,15 +125,16 @@ test("同一掷，三块屏一起走：大屏推近跟走、出发牌翻城市�
   await stamp(tv.page, { ride: ".tv-board .ride.mode-tv", land: ".tv-board .ride-land.on", arrived: ".tv-side .arrival" });
   await stamp(thrower.page, { land: ".stage .ride-land.on" });
   await stamp(other.page, { land: ".stage .other-stamp.on" });
-  // Does the big screen's camera move the middle of the board with it (the globe, the centre card)?
-  // (how much bigger than at rest: the board leans back there, its middle drawn at its own size)
+  // Does the big screen's camera push in on the board? (how much wider the islands in its middle show
+  // than at rest)
+  await expect(tv.page.locator(".tv-board .islesmap.on")).toBeVisible({ timeout: 15_000 });
   await tv.page.evaluate(() => {
     const w = window as unknown as { pushed: number };
-    const scale = () => Number(document.querySelector<HTMLElement>(".tv-board .board-cam")?.style.transform.match(/scale\(([\d.]+)\)/)?.[1] ?? 1);
-    const rest = scale();
+    const wide = () => document.querySelector(".tv-board .islesmap")!.getBoundingClientRect().width;
+    const rest = wide();
     w.pushed = 0;
     const look = () => {
-      w.pushed = Math.max(w.pushed, scale() / rest);
+      w.pushed = Math.max(w.pushed, wide() / rest);
       requestAnimationFrame(look);
     };
     requestAnimationFrame(look);
@@ -147,13 +148,14 @@ test("同一掷，三块屏一起走：大屏推近跟走、出发牌翻城市�
   const statuses = await tv.page.evaluate(() => (window as unknown as { statuses: string[] }).statuses);
   console.log(`departures board: ${statuses.join(" > ")}`);
   // How the screens looked on the way is held on Chromium. GitHub's WebKit run can't draw three
-  // screens at once (the big screen's globe takes the two cores): there, where they ended up.
+  // screens at once: there, where they ended up.
   if (browserName === "chromium") {
     // The big screen's board: leaving, passing the cities (one status for all three), arrived.
     expect(statuses.slice(statuses.lastIndexOf("出发"))).toEqual(["出发", "途经", "到达"]);
     const pushed = await tv.page.evaluate(() => (window as unknown as { pushed: number }).pushed);
-    expect(pushed, "the big screen pushes in a little, and the middle of the board goes with it").toBeGreaterThan(1.3);
-    expect(pushed).toBeLessThanOrEqual(1.41);
+    console.log(`the big screen pushed in ${pushed.toFixed(2)} times`);
+    expect(pushed, "the big screen pushes in a little").toBeGreaterThan(1.3);
+    expect(pushed).toBeLessThan(1.7);
   } else expect(statuses[statuses.length - 1]).toBe("到达");
   // When each screen planned the stamp, on this computer's clock (each from its own estimate of the
   // server's): they agree. And when each one showed it (a frame later, more on a busy page). (A phone

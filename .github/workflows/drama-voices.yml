@@ -1,0 +1,70 @@
+name: drama voices
+
+# 戏精大赏's narrator, recorded with MiniMax voices by site/scripts/drama_voices.ts. Run by hand: Actions →
+# drama voices → Run workflow, or
+# `gh api -X POST repos/…/actions/workflows/drama-voices.yml/dispatches -f ref=<branch> -f 'inputs[what]=missing'`.
+# It spends Steve's MiniMax balance (about US$11 for everything, a cent or so for a new scene), so ask him
+# first, and it needs the repository secrets MINIMAX_API_KEY and MINIMAX_GROUP_ID. The recordings come back as
+# they were made, in the run's artifact: unpack it into site/voices-raw and run scripts/drama_voice.py, which
+# makes the game's files of them.
+
+on:
+  workflow_dispatch:
+    inputs:
+      what:
+        description: missing records the files that don't say today's words, all everything again
+        type: choice
+        default: missing
+        options: [missing, all]
+      only:
+        description: which language
+        type: choice
+        default: both
+        options: [both, zh, en]
+      files:
+        description: only these files (show, gala, a scene's id, classic-<id>; with commas)
+        default: ""
+      clips:
+        description: only these lines (<file>--<line>; with commas)
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - run: npm ci
+      - name: Record
+        env:
+          MINIMAX_API_KEY: ${{ secrets.MINIMAX_API_KEY }}
+          MINIMAX_GROUP_ID: ${{ secrets.MINIMAX_GROUP_ID }}
+          WHAT: ${{ inputs.what }}
+          ONLY: ${{ inputs.only }}
+          FILES: ${{ inputs.files }}
+          CLIPS: ${{ inputs.clips }}
+        run: |
+          args=()
+          [ "$WHAT" = all ] && args+=(--all)
+          case "$ONLY" in zh | en) args+=(--only "$ONLY") ;; esac
+          [ -n "$FILES" ] && args+=(--files "$FILES")
+          [ -n "$CLIPS" ] && args+=(--clips "$CLIPS")
+          npx tsx scripts/drama_voices.ts "${args[@]}"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: drama-voices
+          path: site/voices-raw
+          if-no-files-found: ignore
+          retention-days: 30

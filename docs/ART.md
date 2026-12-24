@@ -7,7 +7,7 @@
 
 - 图在 `site/public/art/v1/`，网页里只写名字：`art("thumb", "king")`（`site/src/lib/art.ts`），或者直接用组件
   `<Art name="king" />`（`site/src/ui/Art.tsx`，`set="hero"` 是大图）。名字就是游戏的 id；工具是 `when` `go` `eat` `tuan`
-  `split` `finance` `currency` `clock` `price`，另有 `wish`（星星罐）`tip`（啤酒）`join`（红凳子）`nye`（香槟）`cny`（灯笼）`vip`（戴皇冠的团子，会员页）。
+  `split` `finance` `jian` `currency` `clock` `price`，另有 `wish`（星星罐）`tip`（啤酒）`join`（红凳子）`nye`（香槟）`cny`（灯笼）`vip`（戴皇冠的团子，会员页）。
 - 派对用的（`site/scripts/art/party.py`，打碟先用，别的页面随便拿，只有 `hero` 和 `thumb`）：`fire` `clap` `heart` `popper`
   `cheers` `laugh` `rose` `cold`，`xmas`（圣诞树）`cake` `gift` `camera` `mic` `duet` `speaker` `guitar` `taxi`（红色的士）
   `lightstick` `tape`（磁带）`family` `crate`（唱片箱）`star`（戴墨镜唱歌的星星），`megaphone` `rocket` `shock` `fail` `taunt` `rude`。
@@ -75,6 +75,9 @@
   我从来没有的三张和它的分享图（`public/og/never-have-i-ever.png`）是用它自己的卡片、手套和真心话那桌的人摆出来拍的（`scripts/art/prompts_how.py`，2026-12-22）。
   戏精大赏的三张和它的分享图（`public/og/drama-queens.png`）是游戏自己的布景、幕布、纸偶和番茄摆的（`scripts/art/drama_how.py`，舞台在 `drama_stage.tsx`，十秒，2026-12-22）。
   额头便利贴的三张和它的分享图（`public/og/post-it.png`）是游戏自己的团子、便利贴和马克笔摆的（`scripts/art/postit_how.py`，舞台在 `postit_stage.tsx`，二十秒，2026-12-22）。宽卡片（电脑、横屏手机）只露出图中间三分之二的高度，要紧的东西放在里面。
+  谁是卧底的三张和它的分享图（`public/og/undercover.png`）是游戏自己的屋子、团子、词卡和笼子摆的（`scripts/art/undercover_how.py`，舞台在 `undercover_stage.tsx`，半分钟，2026-12-22）。
+  神回复的三张是它自己的两个演员和舞台摆的（`scripts/art/punchline_how.py`，十秒，2026-12-22）。
+  到此一游、神回复、七八九、打碟的分享图是 `scripts/art/link_pictures.py` 摆的（各自的桌子、演员、骰子、唱机，一分钟，2026-12-22）。微信只露正中间一块方的，名字和主角都要在里面。
 - `prop/` 里一本正经的东西（`scripts/art/serious.py`；名字带 `-big` 的两个占满一部手机的屏幕，所以画成 1200）：词典的封面（灰的，网页上套玩家的颜色）、烫金、书页，讲台、法槌和底座、问号贴纸，
   戴在脸上的假发、光环、胡子、学士帽，骰子团子当裁判、老实人、瞎编的人，和裁判看穿、被骗、瞎编被抓、骗成了的样子。
 - 每个登录的人自己的公仔不在这里：它是手机上实时画的 3D，零件在 `site/public/models/toy/`，怎么做见 `site/scripts/toy/README.md`。

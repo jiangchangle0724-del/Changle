@@ -1,7 +1,9 @@
-// The songs' own moves taught step by step, for someone who has never danced (worked out from the
-// songs' videos): how to stand before it starts, what to do on each count, and what to keep in
-// mind, in Chinese and English. Mirrored like the coach: "right" is your right. The TV shows them
+// Every move taught step by step, for someone who has never danced: how to stand before it starts, what
+// to do on each count, and what to keep in mind, in Chinese and English. The real steps are in
+// realsteps.ts; here the songs' own moves, worked out from the songs' videos. Mirrored like the coach: "right" is your right. The TV shows them
 // beside the coach, the count being danced lit up (client/words.ts); /party/moves shows them whole.
+import { REAL_STEPS, type Cue } from "./realsteps";
+
 /** Counts `from` to `to` of an 8-count, and what to do on them. */
 export type Line = [from: number, to: number, zh: string, en: string];
 /**
@@ -12,10 +14,18 @@ export interface Steps {
   ready: [string, string];
   counts: Line[];
   tip?: [string, string];
+  /** what the feet do and what the hands do, apart (the real steps: realsteps.ts); none: nothing for them */
+  feet?: Line[];
+  hands?: Line[];
+  /** the words a teacher calls, one a count, round and round (2, 4 or 8 of them) */
+  cue?: Cue[];
+  /** the mistake nearly everybody makes at first, and what puts it right */
+  slip?: [string, string];
 }
 
 /** Each move's steps, by its id. */
 export const STEPS: Readonly<Record<string, Steps>> = {
+  ...REAL_STEPS,
   // 江南Style (the official video: the riding hall, the subway, the tour bus, the disco)
   "horse-ride": {
     ready: ["双脚比肩宽一点，脚尖微微朝外，膝盖弯下去，像骑在马背上；双手握拳，右手腕搭在左手腕上，放在胸口前，像握着缰绳", "Feet a little wider than your shoulders, toes slightly out, knees bent as if you're on a horse; make fists and cross your right wrist over the left in front of your chest, like holding the reins"],
@@ -214,15 +224,6 @@ export const STEPS: Readonly<Record<string, Steps>> = {
       [5, 8, "换右脚拐，左手慢慢削", "Now the right ankle, the left hand sweeping slowly"],
     ],
   },
-  "kemusan-hand-twirl": {
-    ready: ["双脚分开，膝盖放松", "Feet apart, knees soft"],
-    counts: [
-      [1, 2, "身体转向左边，双手在左边身前互相绕圈，一拍一圈，脚轻轻往外踢", "Turn to your left: roll your hands round each other on that side, once a beat, flicking a foot out"],
-      [3, 4, "转到右边绕", "Over to the right"],
-      [5, 8, "同 1-4", "Same again"],
-    ],
-    tip: ["手要松，像在搓一个看不见的球", "Keep the hands loose, as if rolling an invisible ball"],
-  },
   // 最炫民族风: the square dance
   "zx-swing": {
     ready: ["双脚分开比肩宽，双手握拳放在胸前", "Feet wider than your shoulders, fists in front of your chest"],
@@ -349,16 +350,6 @@ export const STEPS: Readonly<Record<string, Steps>> = {
       [5, 8, "同 1-4", "Same again"],
     ],
     tip: ["笑一个！", "Smile!"],
-  },
-  "heel-tap": {
-    ready: ["双手叉腰，站直", "Hands on your hips, stand tall"],
-    counts: [
-      [1, 1, "右脚跟往前点地，脚尖勾起来", "Tap your right heel forward, toes up"],
-      [2, 2, "收回来", "Back"],
-      [3, 3, "左脚跟往前点", "Left heel forward"],
-      [4, 4, "收回来", "Back"],
-      [5, 8, "同 1-4", "Same again"],
-    ],
   },
   // APT.
   "apt-stack": {
@@ -1107,17 +1098,5 @@ export const STEPS: Readonly<Record<string, Steps>> = {
       [5, 8, "再敬一杯", "Another toast"],
     ],
     tip: ["敬长辈的时候双手捧杯", "Two hands on the cup when toasting the elders"],
-  },
-  // the library's yangge, in 拜新年's rap
-  "yangge-twist": {
-    ready: ["双手各拿一块手绢（没有就空手），双脚并拢", "A handkerchief in each hand (or none), feet together"],
-    counts: [
-      [1, 1, "右脚往前一步，右手举到前上方转手绢，扭一下腰", "Step forward with your right foot, right hand up in front twirling its handkerchief, a twist of the hips"],
-      [2, 2, "收回，双手放到胸前", "Back, both hands in front of your chest"],
-      [3, 3, "左脚往前，左手举起来转", "Left foot forward, left hand up twirling"],
-      [4, 4, "收回", "Back"],
-      [5, 8, "再来一遍", "Again"],
-    ],
-    tip: ["扭秧歌要扭腰，笑得越开心越像；坐着不用迈步，只交替举手、扭上半身", "Yangge is all in the hips and the smile; sitting down, no steps: hands up in turn, twisting your upper body"],
   },
 };

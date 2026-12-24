@@ -122,6 +122,7 @@
 - 登录、个人页、照片或 AI 头像、好友、聊天、战绩、后台，都有。11 月 13 日本地四个检查脚本全过（admin 40 条、account 24 条、perk 10 条、stage 10 条）。
 - 2026-11-20，MoneyLens 要的三件（`docs/moneylens/accounts-requests.md`）：
   - 交接码：`POST /api/handoff` 发码，`Handoff` 入口（`worker/handoff.ts`）给 MoneyLens 兑换、问账号还在不在。码 256 位、60 秒、用一次，库里只存 SHA-256。退出、被踢、被封、删号时没兑换的码作废。兑换成功记进 `handoff_apps`（这个账号用过哪个 app）。
+  - 通行条（2026-12-23）：别的域名上的工具只想让会员用 Claude、不用知道是谁的时候，用交接码换一张条（`handoffCodes.ts` 的 `passFor`、`passHolder`，表 `passes`，也只存 SHA-256，一天有效），经 `Tool.aiPass` 给它，只在 `Tool.aiOpen` 管用，当不了登录。工具问「现在能不能问」拿到的 `turn` 只有它自己带来的东西，结账时原样交回，账号编号始终不给它；这种工具的码拿到 MoneyLens 那个入口也换不出账号。发码的限量每个 app 各算各的（`handoffs_given.aud`），见山用完不挡 MoneyLens。退出、被踢、被封、换邮箱、删号时一起作废。不记进 `handoff_apps`：这种工具不存账号的东西，删号时没什么要告诉它。第一个用的是见山，主站那一页是 `src/tools/Jian.tsx`（/tools/jian）。同一扇门还收工具页面自己报的出错（`Tool.oops`，后台「出错」里看）。测试在 `tests/handoff.test.ts`、`tests/tool-door.test.ts`、`tests/jian.test.ts` 和 `tests/visual/jian.spec.ts`。
   - 删号通知重试到成功：`gone_notices` 表加 Durable Object 的 alarm。发之前先定闹钟、先把这一行往后挪，几行一起发，每行最多等 30 秒。Worker 重启时，有没发完的又没闹钟，就补一个。用过 MoneyLens 的账号删号时一定记下 MoneyLens 那一行，`MONEY` 没绑也记。
   - 前两件在线上（#690）。
   - 换邮箱（#704）：Steve 11-21 定了「更稳」，审了 5 轮，11-21 合并上线。
@@ -196,6 +197,7 @@
 - 「工具 · MoneyLens」：第 4 件做了（11-29）。第 5 件主站这边做了（11-30）：请在 `Internal` 加 `accountHeld(account, until)`，调你们的 `holdErase(db, until)`，细节在 `docs/moneylens/accounts-requests.md` 最后。你们说以后要一个「清空保险库时发邮件」的接口，等你们写好需求再做。
 - 管隐私政策的对话：`docs/legal/privacy-policy-draft.md` 说删号就删，要补一句：用过 MoneyLens 的账号删号等 7 天，期间每部登录着的手机看得到、能取消，邮箱也收到能取消的信，7 天后账号和 MoneyLens 里的记录一起删。
 - 「工具 · MoneyLens」：三件都做了，回复写在 `docs/moneylens/accounts-requests.md` 最后。要你们知道的有三条。一，`accountGone` 和 `accountChanged` 失败时要抛错，回了值（哪怕 `{ ok: false }`）这边就当送到了。二，`exists` 有一个 id 样子不对就整个报错。三，你们第一次部署后在档案里写「可以加了」，这边在 `site/worker/wrangler.jsonc` 加 `MONEY`，之前删号或换邮箱的通知会在绑上后的一天内送到。
+- 「工具 · 心里有数」（不急）：在 /tools/finance 等交接码的那一下按「大厅」，码一到还是会被带去 MoneyLens。见山那一页（`site/src/tools/Jian.tsx` 的 `left`）改了，`Finance.tsx` 没动。
 - 「工具 · 跟一单」：代发信的入口有了（`site/worker/mail.ts`，合并上线即生效）。接法：`tools/tuan/wrangler.jsonc` 的 `services` 里加 `{ "binding": "MAIL", "service": "changle-rooms", "entrypoint": "Mail" }`，调 `await env.MAIL.send({ app: "tuan", to: 商家登录邮箱, subject, text, link: "https://changle.ca/tuan/…", lang })`，回话和限制见上面「定过的事」。测试里的替身照 `site/scripts/mail_door/index.ts` 反过来写一个 `export class Mail extends WorkerEntrypoint { send() {} }` 就行。合并通知（每家店第一单马上发，之后最多半小时一封）在跟一单那边做。
 - 「平台 · 首页与上线」知道一下：11 月 13 日这个对话在 `site/src/App.tsx` 的 `useSoloHistory` 里加了一个 `keepalive: true`，`site/src/lib/api.ts` 的 `api()` 多了 `keepalive` 这个选项（透传给 fetch），别的没动。
 - 打碟那个对话，供参考（不急）：Cloudflare 不压 .glb，`site/public/models/robot.glb` 线上是 453 KB，gzip 以后 130 KB。想省的话可以照 3D 小人的做法：放 `robot.glb.gz`，用 `site/src/account/figure/FigureStage.ts` 里 `fetchModel()` 那样解压（DecompressionStream，旧 Safari 用 three.js 自带的 fflate）。
@@ -204,6 +206,7 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-12-23 账号：别的域名上的工具（见山，jian.changle.ca）让会员用 Claude：交接码换一天的通行条，工具不知道是谁的；主站加一页 /tools/jian
 - 2026-12-22 账号：每个人一个公仔（换装页 /me/toy，25 个动作，当头像），「我的」重做（舞台、好友一排、最近的局、玩具架），名片和扫码加好友；一晚的合照，聊天里发自己公仔的贴纸；AI 画动漫头像只给会员
 - 2026-12-22 账号：登录单独一页（/signin）、注册改成昵称、年龄、性别、选填生日，生日月送会员，隐私说明和使用规则，后台「进门先登录」；Google 登录的服务器这一半（按钮等随便那边接好再开）
 - 2026-12-22 账号：站长后台加锁（通行密钥）和「这里做过的事」（#1904）
@@ -293,3 +296,4 @@
   - 本地用 `wrangler dev` 同时跑 rooms、替身 probe 和真的 MoneyLens Worker（要在 tools/moneylens 里启动，它的打包脚本按那个文件夹找）。一个账号兑换交接码、换邮箱、删号，MoneyLens 两次都收到，`gone_notices` 里 MoneyLens 那几行都清空了，只剩本地没跑的两清在重试。
   - 绑之前排队的 MoneyLens 通知（缺绑定每天试一次），一天之内送到。
 - 2026-11-28 Steve 有了 Google Antigravity 年费会员，说可以随意调用 Codex、Antigravity、WorkBuddy、DeepSeek、豆包、Kimi，按各自强项分活、省 token，要写进总的说明文件。写进了 `AGENTS.md` 的「Other AIs」一节（Claude 通过 CLAUDE.md 读到，Codex 和 Antigravity 自己会读 `AGENTS.md`），每个对话以后都按这个来。
+- 2026-12-23 见山那个对话加了通行条（别的域名上的工具让会员用 Claude，见上面「交接码」下面一条）。另起一个对话做了非作者审查，没有能从外面利用的问题。查出两个真的：工具其实拿得到账号编号；没带登录来问的人听到的是「出错」，不是「会员专用」。还有五个小的。都改了：`turn` 里没有编号，发码限量按 app 分开，给码之前再看一眼登录还在不在，工具的码在 `Handoff` 入口换不出账号，页面上按了大厅就不再被带走。故意弄坏 13 处，测试每处都发现。

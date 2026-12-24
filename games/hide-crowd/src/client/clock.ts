@@ -35,13 +35,53 @@ export function resetFrameClock(clock: FrameClock): void {
 /**
  * Take a frame's reading (`frameNow`: the room's time on it; `receivedAt`: this device's time as it
  * came) and say when the frame was made, on this device's clock: never after it came, and never more
- * than LATE_MAX_MS before.
+ * than LATE_MAX_MS before. `counts`: false for one that's only to be placed, by what's known already.
  */
-export function placeFrame(clock: FrameClock, frameNow: number, receivedAt: number): number {
-  clock.readings.push(frameNow - receivedAt);
+export function placeFrame(clock: FrameClock, frameNow: number, receivedAt: number, counts = true): number {
+  if (counts || clock.offset === null) read(clock, frameNow - receivedAt);
+  return Math.max(receivedAt - LATE_MAX_MS, Math.min(receivedAt, frameNow - clock.offset!));
+}
+
+function read(clock: FrameClock, reading: number): void {
+  clock.readings.push(reading);
   if (clock.readings.length > FRAMES_KEPT) clock.readings.shift();
   const quickest = Math.max(...clock.readings);
   if (clock.offset === null || quickest >= clock.offset || clock.offset - quickest > JUMP_MS) clock.offset = quickest;
   else clock.offset = Math.max(quickest, clock.offset - SLIP_MS);
-  return Math.max(receivedAt - LATE_MAX_MS, Math.min(receivedAt, frameNow - clock.offset));
+}
+
+/** When a frame was made, on this device's clock. */
+export interface Placed {
+  /** as its own time has it: everyone else is drawn on from then */
+  madeAt: number;
+  /** as the sticks it had heard have it: this phone's own body is drawn on from then (predict.ts) */
+  heardAt: number;
+}
+
+/**
+ * The room's clock, read twice over. A punch's own frame is sent the moment it's made (GameView.off), so the
+ * quickest frames tell the room's true time. Its beat runs on a timer, and on a busy host that comes a
+ * steady while after its time (27 ms in two rooms of twelve, 2026-12-23): the step is dated when it was
+ * due, but by then the room had heard that much more of the stick. Read by the true clock, a phone gave its
+ * own body that bit of the stick twice over, and was put back a little at every start, stop and turn.
+ */
+export class RoomClock {
+  private readonly all = newFrameClock();
+  private readonly beat = newFrameClock();
+
+  /** the room's clock less this device's (0 before the first frame) */
+  get offset(): number {
+    return this.all.offset ?? 0;
+  }
+
+  reset(): void {
+    resetFrameClock(this.all);
+    resetFrameClock(this.beat);
+  }
+
+  /** `beat`: it's one of a round's own steps (not a punch's between two of them, nor the lobby's, sent as something happens). */
+  place(frameNow: number, receivedAt: number, beat: boolean): Placed {
+    const madeAt = placeFrame(this.all, frameNow, receivedAt);
+    return { madeAt, heardAt: beat || this.beat.offset !== null ? placeFrame(this.beat, frameNow, receivedAt, beat) : madeAt };
+  }
 }

@@ -74,8 +74,8 @@ export interface PadInput {
   gl: boolean;
   /** 右手抓 */
   gr: boolean;
-  /** 偶发动作：召唤、表情、用道具（A9）。 */
-  act?: 'summon' | 'emote' | 'item';
+  /** 偶发动作：召唤、表情、用道具（A9）、自己回检查点（back，暂停那张纸里的键）。 */
+  act?: 'summon' | 'emote' | 'item' | 'back';
 }
 
 export type GripKind = 'terrain' | 'rope' | 'player' | 'prop';
@@ -172,7 +172,7 @@ export interface Player {
   /** 弹簧的冷却（秒），免得一次落地弹好几下。 */
   springCd: number;
   /** 手柄的偶发动作，等下一步处理。 */
-  pendingAct: 'summon' | 'emote' | null;
+  pendingAct: 'summon' | 'emote' | 'back' | null;
   actAt: number;
   /** 比谁先：到终点了（停在终点里，不再动、不会死）。 */
   done: boolean;
@@ -356,6 +356,8 @@ export type SimEvent =
   | { type: 'crumble'; x: number; y: number; w: number; h: number }
   /** 坐不住：一个地方抓太久，手滑了。 */
   | { type: 'slip'; player: number; arm: number }
+  /** 自己按了「卡住了？回检查点」：在哪儿卡的（主机记一份，npm run reports 看得到）。 */
+  | { type: 'stuck'; player: number; x: number; y: number }
   /** 这一局结束：闯关是大家都到了；比谁先、坐不住带赢的人（平局可能几个，坐不住一个人玩摔了是空的）。 */
   | { type: 'win'; who?: number[] }
   /** 拿到一个红包（A9b）：第几个、谁拿的、在哪。 */
@@ -572,6 +574,7 @@ export class Sim {
   /** 查胳膊摆的地方空不空用的：比手和每节小 2 px，贴着表面不算碰着。 */
   private readonly handTest: RAPIER.Ball;
   private readonly segTest: RAPIER.Capsule;
+  private readonly bodyTest: RAPIER.Ball;
   private readonly grips = new Map<Joint, { player: number; arm: number; g: GripInternal }>();
   private readonly fadingCols: { def: FadingDef; col: Col }[] = [];
   /** 定时塌的东西（until）：到点关掉碰撞体、松开抓着它的手。 */
@@ -606,6 +609,8 @@ export class Sim {
   /** 手不许卡住（loosen）：真人玩的局面打开。每只手停在哪儿（世界里、离身子）、停了多少秒。 */
   private loose = false;
   private looseStep = 0;
+  /** 每个人被会动的台子压着多少秒了（hopOn）。 */
+  private readonly squashed: number[] = [];
   private readonly caughtT = new WeakMap<Arm, { still: number; all: number; cut: number; at: Pt; rel: Pt }>();
   /** 胳膊绕住（hooked，C24）以后：按着这只手的键多少秒、摇杆推到头手停在 at 附近多少秒。 */
   private readonly hookT = new WeakMap<Arm, { grab: number; firm: number; at: Pt }>();
@@ -624,6 +629,7 @@ export class Sim {
     this.grabShape = new RAPIER.Ball(GRAB_R);
     this.grabShapeEasy = new RAPIER.Ball(GRAB_R + CFG.assistReach);
     this.handTest = new RAPIER.Ball(CFG.handR - 2);
+    this.bodyTest = new RAPIER.Ball(CFG.bodyR - 1.5);
     this.segTest = new RAPIER.Capsule(Math.max(1, CFG.segLen / 2 - CFG.segR), Math.max(1, CFG.segR - 2));
 
     // 地形：一个固定刚体，每块矩形一个碰撞体
@@ -2520,7 +2526,7 @@ export class Sim {
     p.grab[0] = !!input.gl;
     p.grab[1] = !!input.gr;
     // 偶发动作：手柄会连发几帧保证送到，1 秒内同一个动作只算一次
-    if ((input.act === 'summon' || input.act === 'emote') && this.time - p.actAt >= CFG.actCooldown) {
+    if ((input.act === 'summon' || input.act === 'emote' || input.act === 'back') && this.time - p.actAt >= CFG.actCooldown) {
       p.actAt = this.time;
       p.pendingAct = input.act;
     }
@@ -2747,7 +2753,10 @@ export class Sim {
    * 光挂着、摇杆轻轻推着等队友的不管（录好的回放里这样挂着的有好几秒，玩家没在意，回放靠它）。
    */
   private unstickHands(dt: number): void {
-    if (this.loose) return this.loosenHands(dt);
+    if (this.loose) {
+      this.hopOn(dt);
+      return this.loosenHands(dt);
+    }
     for (const p of this.players) {
       if (p.dead) continue;
       p.arms.forEach((arm, k) => {
@@ -2822,6 +2831,44 @@ export class Sim {
       const shoulder = { x: p.body.x + arm.side * CFG.shoulderDX, y: p.body.y + CFG.shoulderDY };
       if (!this.poseClear(chainPose(shoulder, { x: shoulder.x + arm.side * 55, y: shoulder.y - 20 }))) this.freeArm(p, k);
     });
+  }
+
+  /**
+   * 升降台压下来，人在底下没处躲：以前要陷在台子里头大半秒，才被挤到上面。真人玩的局面直接站到台子上面去，像是跳上去的。
+   * 手里抓着东西、被队友抓着的多等一会儿（squashHoldT，也许正往外爬），还压着就都松开再上去；上面没地方站的不管。
+   */
+  private hopOn(dt: number): void {
+    if (!this.movers.length) return;
+    for (const p of this.players) {
+      const on = !p.dead && !p.done && p.itemOn !== 'freeze' ? this.movers.find(({ def }) => !def.deadly && this.sunk(p, def)) : undefined;
+      const t = (this.squashed[p.id] = on ? (this.squashed[p.id] ?? 0) + dt : 0);
+      const busy = p.arms.some((a) => a.grip || this.armHeld(a));
+      if (!on || t < (busy ? CFG.squashHoldT : CFG.squashT)) continue;
+      this.squashed[p.id] = 0;
+      const at = moverAt(on.def, this.time);
+      const y = this.down(p) > 0 ? at.y - CFG.bodyR - 1 : at.y + on.def.h + CFG.bodyR + 1;
+      let room = true;
+      this.world.intersectionsWithShape({ x: p.body.x, y }, 0, this.bodyTest, (col) => !this.solid(col) || (room = false), undefined, ARM_GROUPS);
+      if (!room) continue;
+      if (busy) {
+        this.releaseAll(p);
+        this.releaseGripsOn(p.id);
+      }
+      p.rb.setTranslation({ x: p.body.x, y }, true);
+      p.rb.setLinvel({ x: 0, y: 0 }, true);
+      this.world.propagateModifiedBodyPositionsToColliders();
+      this.refreshPlayer(p);
+      p.arms.forEach((arm) => this.freeNear(p, arm, { x: p.body.x + arm.side * CFG.shoulderDX, y: p.body.y + CFG.shoulderDY }));
+      this.events.push({ type: 'land', player: p.id, speed: CFG.landSpeed * 1.5 });
+    }
+  }
+
+  /** 会动的台子压进这个人身子里 squashDeep 以上。 */
+  private sunk(p: Player, def: MoverDef): boolean {
+    const at = moverAt(def, this.time);
+    const dx = Math.max(at.x - p.body.x, 0, p.body.x - at.x - def.w);
+    const dy = Math.max(at.y - p.body.y, 0, p.body.y - at.y - def.h);
+    return Math.hypot(dx, dy) < CFG.bodyR - CFG.squashDeep;
   }
 
   /**
@@ -3129,11 +3176,36 @@ export class Sim {
     return this.rules.teams ? (this.rules.teams[i] ?? i % 2) : i;
   }
 
+  /** 这一局里能不能自己回检查点：场地类玩法没有检查点，坐不住摔了就出局。 */
+  get canBack(): boolean {
+    return !this.level.arena && this.rules.mode !== 'last' && this.rules.mode !== 'gold' && this.rules.mode !== 'rain';
+  }
+
+  /**
+   * 自己回检查点（3.0）：卡住了，或者掉到下面几层又没摔死（汤圆填渠掉进升降井，得从头爬上来）。和摔了一样：算一次，
+   * 一秒后在检查点复活；是自己要回的，不算松手的队友害的。
+   */
+  back(i: number): boolean {
+    const p = this.players[i];
+    if (!p || p.dead || p.done || this.won || !this.canBack) return false;
+    // 下一步里再回（暂停着的时候按的，事件要等步子走起来才有人听）
+    p.pendingAct = 'back';
+    return true;
+  }
+
+  private goBack(p: Player): void {
+    if (p.dead || p.done || !this.canBack) return;
+    p.heldBy = null;
+    this.events.push({ type: 'stuck', player: p.id, x: p.body.x, y: p.body.y });
+    this.kill(p, 'fall', { x: p.body.x, y: p.body.y });
+  }
+
   /** 手柄的偶发动作：召唤 = 摔死还没复活的队友立刻从你身上掉出来。 */
   private acts(): void {
     for (const p of this.players) {
       const act = p.pendingAct;
       p.pendingAct = null;
+      if (act === 'back') this.goBack(p);
       if (!act || p.dead || p.done || act !== 'summon') continue;
       // 坐不住摔了就出局；比谁先各跑各的没有队友可以拉
       if (this.rules.mode === 'last' || this.rules.mode === 'gold' || this.rules.mode === 'rain' || (this.rules.mode === 'race' && !this.rules.teams)) continue;

@@ -162,7 +162,7 @@ try {
   check('倒数的关卡名是第 2 关', await host.evaluate(() => hangOn.level.id === hangOn.LEVELS[1].id) && /^简单 · 2\. /.test(nextTitle), nextTitle);
   await host.locator('#pauseBtn').click();
   await host.locator('.sheet #lobbyBtn').click();
-  check('倒数时打开菜单，按「回大厅」回到大厅', await phase('lobby') >= 0 && await until(() => shown(host, '#home'), 2000) >= 0);
+  check('倒数时打开菜单，按「回房间」回到大厅', await phase('lobby') >= 0 && await until(() => shown(host, '#home'), 2000) >= 0);
   await screenshot(host, 'back-to-lobby');
   // 手柄当遥控：电视那边不碰，手柄上选关、开始、玩的时候回大厅（谁按都行）
   const menuUp = await until(() => pads[0].page.evaluate(() => !document.getElementById('home').hidden && !!document.getElementById('levelCard')), 4000);
@@ -211,10 +211,10 @@ try {
   assert(check('手柄上按「开始」进入倒数', (await phase('countdown')) >= 0));
   assert(await phase('playing') >= 0);
   await pads[0].page.locator('#pauseBtn').click();
-  check('玩的时候手柄上打开菜单，里面有「回大厅」，这一局还在', (await pads[0].page.locator('.sheet #lobbyBtn').isVisible()) && (await host.evaluate(() => hangOn.phase === 'playing')));
+  check('玩的时候手柄上打开菜单，里面有「回房间」，这一局还在', (await pads[0].page.locator('.sheet #lobbyBtn').isVisible()) && (await host.evaluate(() => hangOn.phase === 'playing')));
   await screenshot(pads[0].page, 'pad-menu');
   await pads[0].page.locator('.sheet #lobbyBtn').click();
-  check('手柄上按「回大厅」，大家回到大厅', (await phase('lobby')) >= 0);
+  check('手柄上按「回房间」，大家回到大厅', (await phase('lobby')) >= 0);
   // 手机投屏到电视时用电视局：横着的手机只有 393 高，开始键不用滚就看得见、点得到，底下的键盘说明不出来
   const tvPhone = await context({ viewport: { width: 852, height: 393 }, isMobile: true, hasTouch: true });
   await tvPhone.page.goto(`${BASE}/hang-on/?render=0&lang=zh&phone=0&fest=none`);

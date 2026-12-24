@@ -2,15 +2,16 @@
  * Handoff codes and the "account gone" notices (worker/handoffCodes.ts, worker/goneNotices.ts), on
  * Node's own SQLite in place of the hub's: what MoneyLens asked for (docs/moneylens/accounts-
  * requests.md, its tests T-3 and T-16). A code works once, for 60 seconds, for its own app; none
- * without a session; five a minute and 100 a day; only its hash is kept; the account's id, owner
+ * without a session; five a minute and 100 a day for each app; only its hash is kept; the account's id, owner
  * flag and nonce come back, nothing else. Deleting an account tells each app until it has heard.
+ * And passes: what a tool that asks Claude for a member gets for a code instead of the account.
  *
  *   npx tsx tests/handoff.test.ts
  */
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { heldUntil, noteGone, noteHeld, goneTables, sendGone, waitAfter } from "../worker/goneNotices";
-import { accountsThere, appsUsed, CODE_TTL, forgetHandoffs, giveHandoff, handoffTables, PER_DAY, PER_MINUTE, redeemHandoff, type Sql } from "../worker/handoffCodes";
+import { accountsThere, appsUsed, CODE_TTL, forgetHandoffs, giveHandoff, handoffTables, PASS_TTL, passFor, passHolder, PER_DAY, PER_MINUTE, redeemHandoff, type Sql } from "../worker/handoffCodes";
 
 /** Node's SQLite, shaped like a Durable Object's `ctx.storage.sql` */
 function sqlite(): Sql & { db: DatabaseSync } {
@@ -64,6 +65,11 @@ const ok = (msg: string) => console.log(`ok   ${++n}. ${msg}`);
   assert.equal((await giveHandoff(sql, { id: "uaaaaaaaaaaaa" }, { nonce: NONCE }, T0)).status, 400);
   ok("only for an app on the list (400 aud)");
 
+  // (the phone signed out while the code was being made)
+  assert.deepEqual(await giveHandoff(sql, { id: "uaaaaaaaaaaaa" }, { aud: "moneylens", nonce: NONCE }, T0, () => false), { status: 401, json: { error: "signin" } });
+  for (const t of ["handoffs", "handoffs_given"]) assert.equal(sql.exec(`SELECT COUNT(*) AS n FROM ${t}`).toArray()[0].n, 0);
+  ok("signed out at the last moment: none either (401), and nothing kept");
+
   for (const nonce of [undefined, "", "short", "x".repeat(65), "has spaces in it 1234567", "émoji😀aaaaaaaaaaaaaaaaaa"]) {
     const r2 = await giveHandoff(sql, { id: "uaaaaaaaaaaaa" }, { aud: "moneylens", nonce }, T0);
     assert.equal(r2.status, 400, `nonce ${JSON.stringify(nonce)}`);
@@ -97,6 +103,9 @@ const ok = (msg: string) => console.log(`ok   ${++n}. ${msg}`);
   ok(`${PER_MINUTE} a minute, then 429, saying when it may ask again`);
   await codeFor(sql, "ubbbbbbbbbbbb", T0 + 10_000);
   ok("someone else's limit is their own");
+  for (let i = 0; i < PER_MINUTE; i++) await codeFor(sql, "uaaaaaaaaaaaa", T0 + 10_000 + i, { aud: "jian", nonce: NONCE });
+  assert.deepEqual(await giveHandoff(sql, { id: "uaaaaaaaaaaaa" }, { aud: "jian", nonce: NONCE }, T0 + 11_000), { status: 429, json: { error: "slow-down" } });
+  ok("and so is each app's: 见山's codes and MoneyLens's don't use each other up; one that keeps nothing of the account isn't told till when");
   await codeFor(sql, "uaaaaaaaaaaaa", T0 + 61_000);
   ok("the next minute, codes again");
 
@@ -108,6 +117,15 @@ const ok = (msg: string) => console.log(`ok   ${++n}. ${msg}`);
   ok(`${PER_DAY} a day, then 429, saying when it may ask again`);
   assert.equal((await giveHandoff(day, { id: "ucccccccccccc" }, { aud: "moneylens", nonce: NONCE }, T0 + 86_400_000 + 60_000)).status, 200);
   ok("a day after the first, codes again");
+
+  // a hub from when MoneyLens was the only app
+  const old = sqlite();
+  old.exec(`CREATE TABLE handoffs_given (user_id TEXT NOT NULL, at INTEGER NOT NULL)`);
+  for (let i = 0; i < PER_MINUTE; i++) old.exec(`INSERT INTO handoffs_given (user_id, at) VALUES ('uaaaaaaaaaaaa', ?)`, T0 + i);
+  for (let i = 0; i < 2; i++) handoffTables(old);
+  assert.equal((await giveHandoff(old, { id: "uaaaaaaaaaaaa" }, { aud: "moneylens", nonce: NONCE }, T0 + 100)).status, 429);
+  assert.equal((await giveHandoff(old, { id: "uaaaaaaaaaaaa" }, { aud: "jian", nonce: NONCE }, T0 + 100)).status, 200);
+  ok("the codes given before each app had its own limit count as MoneyLens's");
 }
 
 // ---- trading ----
@@ -131,6 +149,9 @@ const ok = (msg: string) => console.log(`ok   ${++n}. ${msg}`);
   assert.equal(await redeemHandoff(sql, other, "elsewhere", account, T0 + 300_001), null);
   assert.equal(await redeemHandoff(sql, other, "moneylens", account, T0 + 300_002), null);
   ok("for another app: null, and the code is spent");
+  const tools = await codeFor(sql, "uaaaaaaaaaaaa", T0 + 350_000, { aud: "jian", nonce: NONCE });
+  assert.equal(await redeemHandoff(sql, tools, "jian", account, T0 + 350_001), null);
+  ok("for a tool that gets passes: never the account");
 
   const owner = await codeFor(sql, "ubbbbbbbbbbbb", T0 + 400_000);
   assert.deepEqual(await redeemHandoff(sql, owner, "moneylens", account, T0 + 400_001), { id: "ubbbbbbbbbbbb", master: true, nonce: NONCE });
@@ -180,6 +201,67 @@ const ok = (msg: string) => console.log(`ok   ${++n}. ${msg}`);
   assert.deepEqual([left("handoffs"), left("handoffs_given"), left("handoff_apps")], [0, 0, 0]);
   assert.deepEqual(forgetHandoffs(sql, "ubbbbbbbbbbbb", true), [], "one that never used an app: none to tell");
   ok("deleted: the apps it used, to be told (bound yet or not), and nothing of it left here");
+}
+
+// ---- passes: a tool that only asks Claude for a member (tool.ts) ----
+{
+  const sql = fresh();
+  const [ann, ben] = ["uaaaaaaaaaaaa", "ucccccccccccc"];
+  const code = (id: string, now: number, aud = "jian") => codeFor(sql, id, now, { aud, nonce: NONCE });
+  const member = ({ id }: { id: string }) => id === ann;
+  const trade = (c: string, now: number, g: { nonce?: string; tool?: string } = {}) => passFor(sql, { code: c, nonce: NONCE, tool: "jian", ...g }, account, member, now);
+
+  const c = await code(ann, T0);
+  const got = await trade(c, T0 + 1000);
+  assert.ok("pass" in got);
+  assert.match(got.pass, /^[A-Za-z0-9_-]{43}$/);
+  assert.deepEqual(Object.keys(got).sort(), ["pass", "until"]);
+  assert.equal(PASS_TTL, 24 * 60 * 60 * 1000);
+  assert.equal(got.until, T0 + 1000 + PASS_TTL);
+  ok("a code traded for a pass: 256 bits and when it ends, and nothing of whose it is");
+  assert.equal(await passHolder(sql, got.pass, T0 + 2000), ann);
+  assert.equal(await passHolder(sql, got.pass, T0 + PASS_TTL), ann);
+  assert.equal(await passHolder(sql, got.pass, T0 + 1001 + PASS_TTL), null);
+  ok("here it says whose it is, for a day");
+  const rows = sql.exec(`SELECT * FROM passes`).toArray();
+  assert.deepEqual(rows.map((r) => Object.keys(r).sort()), [["expires", "hash", "user_id"]]);
+  assert.ok(!JSON.stringify(rows).includes(got.pass));
+  assert.deepEqual(appsUsed(sql, ann), []);
+  assert.equal(sql.exec(`SELECT COUNT(*) AS n FROM handoff_apps`).toArray()[0].n, 0);
+  ok("only its hash is kept, and the tool isn't noted: it has nothing of the account to delete");
+
+  assert.deepEqual(await trade(c, T0 + 3000), { off: "signin" });
+  assert.deepEqual(await trade(await code(ann, T0 + 100_000), T0 + 100_001, { nonce: "another_browser-0123456789" }), { off: "signin" });
+  assert.deepEqual(await trade(await code(ann, T0 + 200_000), T0 + 200_000 + CODE_TTL + 1), { off: "signin" });
+  assert.deepEqual(await trade(await code(ann, T0 + 300_000, "moneylens"), T0 + 300_001), { off: "signin" });
+  assert.deepEqual(await trade(await code(ann, T0 + 400_000, "moneylens"), T0 + 400_001, { tool: "moneylens" }), { off: "signin" });
+  ok("a code used, asked for by another browser, a minute old or for MoneyLens: no pass");
+  assert.deepEqual(await trade(await code(ben, T0 + 500_000), T0 + 500_001), { off: "limit" });
+  assert.equal(sql.exec(`SELECT COUNT(*) AS n FROM passes`).toArray()[0].n, 1);
+  ok("an account that may not ask: told so, and no pass");
+  for (const bad of ["", "abc", "A".repeat(43), "A".repeat(44), c]) assert.equal(await passHolder(sql, bad, T0 + 2000), null);
+  ok("anything that isn't a live pass is nobody's");
+
+  assert.deepEqual(forgetHandoffs(sql, ann, false), []);
+  assert.equal(await passHolder(sql, got.pass, T0 + 2000), null);
+  ok("signed out: its passes go");
+  // (a wait after the code is spent would be time for that to happen in, and the pass would be kept after it)
+  const slow = await code(ann, T0 + 590_000);
+  const digest = crypto.subtle.digest;
+  let waits = 0;
+  crypto.subtle.digest = (...a) => {
+    if (!sql.exec(`SELECT 1 AS x FROM handoffs`).toArray().length) waits++;
+    return digest.apply(crypto.subtle, a);
+  };
+  const quick = await trade(slow, T0 + 590_001);
+  crypto.subtle.digest = digest;
+  assert.ok("pass" in quick && !waits);
+  ok("nothing waits between a code being spent and its pass being kept");
+  const last = await trade(await code(ann, T0 + 600_000), T0 + 600_001);
+  assert.ok("pass" in last);
+  assert.deepEqual(forgetHandoffs(sql, ann, true), []);
+  assert.equal(sql.exec(`SELECT COUNT(*) AS n FROM passes`).toArray()[0].n, 0);
+  ok("deleted: its passes go, and there is no app to tell");
 }
 
 // ---- which accounts are still here ----

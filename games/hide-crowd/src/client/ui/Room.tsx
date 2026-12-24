@@ -27,8 +27,8 @@ import { TurnSideways, useUpright } from "./Sideways";
 import { useLanded } from "./useLanded";
 import { TvPage } from "./Tv";
 import { audible, hushMusic, installAudioUnlock, loadVoices, watchAudible } from "../sound";
-import { newFrameClock, placeFrame, resetFrameClock } from "../clock";
-import { countPictures, LineKeeper, NO_LINE, picturesASecond, type NetStats } from "../line";
+import { RoomClock, type Placed } from "../clock";
+import { LineKeeper, NO_LINE, picturesASecond, type NetStats } from "../line";
 import { Rules } from "./Rules";
 
 export interface Session {
@@ -41,6 +41,8 @@ export interface Session {
    * as the quickest lately (a frame held up on the way is still drawn as of when it was made)
    */
   receivedAt: number;
+  /** the same, for this phone's own body: up to when that frame had heard its stick (clock.ts) */
+  heardAt: number;
   /** server clock minus this device's */
   offset: number;
   /** the line to the room: its quickest round trip lately, how late frames come, and whether it's a slow one (line.ts) */
@@ -60,7 +62,7 @@ function useSession(open: (onMessage: (message: ServerMsg) => void, onStatus: (s
   const [view, setView] = useState<RoomView | null>(null);
   const [status, setStatus] = useState<ConnectionState>("connecting");
   const [fatal, setFatal] = useState<Session["fatal"]>(null);
-  const [receivedAt, setReceivedAt] = useState(0);
+  const [placed, setPlaced] = useState<Placed>({ madeAt: 0, heardAt: 0 });
   const offset = useRef(0);
   const awaiting = useRef(false);
   const connection = useRef<RoomConnection | null>(null);
@@ -69,7 +71,7 @@ function useSession(open: (onMessage: (message: ServerMsg) => void, onStatus: (s
   const [net, setNet] = useState<NetStats>(NO_LINE);
   const listeners = useRef(new Set<(message: ServerMsg) => void>());
   useEffect(() => {
-    const clock = newFrameClock();
+    const clock = new RoomClock();
     const visibleEvents = afterGap();
     let gap = false;
     let hiddenAt = document.hidden ? wallNow() : null;
@@ -98,22 +100,22 @@ function useSession(open: (onMessage: (message: ServerMsg) => void, onStatus: (s
         const now = wallNow();
         // (frames come unevenly over the air: each is placed by when the room made it, by the room's
         // clock as the quickest frames tell it, so the crowd moves on evenly: clock.ts)
-        const madeAt = placeFrame(clock, message.view.now, now);
-        offset.current = clock.offset ?? 0;
-        setNet(line.current.frame(now - madeAt, connection.current?.roundTrip?.() ?? 0, now, picturesASecond()));
-        noteHats(message.view.players);
         const { game } = message.view;
+        const when = clock.place(message.view.now, now, game?.phase === "playing" && !game.off);
+        offset.current = clock.offset;
+        setNet(line.current.frame(now - when.madeAt, connection.current?.roundTrip?.() ?? 0, now, picturesASecond()));
+        noteHats(message.view.players);
         const events = game && visibleEvents(game.events, gap || asleep());
         setView(game && events && events !== game.events ? { ...message.view, game: { ...game, events } } : message.view);
         gap = false;
-        setReceivedAt(madeAt);
+        setPlaced(when);
         // (for the browser tests and anyone curious: what this page was last told)
         (window as unknown as { __hide?: RoomView }).__hide = message.view;
       },
       (next) => {
         // (a new line to the room: the old one's trip says nothing about this one's)
         if (next === "online") {
-          resetFrameClock(clock);
+          clock.reset();
           line.current.reset();
         }
         // Opening the socket does not make the last picture current.
@@ -139,13 +141,12 @@ function useSession(open: (onMessage: (message: ServerMsg) => void, onStatus: (s
     return () => void listeners.current.delete(hear);
   }, []);
   const word = useCallback((now: number, round: number, fps: number) => line.current.word(now, round, fps), []);
-  return { generation, view, status, fatal, receivedAt, offset: offset.current, net, word, send, listen };
+  return { generation, view, status, fatal, receivedAt: placed.madeAt, heardAt: placed.heardAt, offset: offset.current, net, word, send, listen };
 }
 
 /** In a round, the room is told how this phone's line is: at its start, and when it changes (line.ts). */
 function useLineTold({ view, status, word, send }: Session): void {
   const playing = status === "online" && view?.phase === "playing" && !!view.game?.me;
-  useEffect(() => (playing ? countPictures() : undefined), [playing]);
   useEffect(() => {
     if (!playing || !view) return;
     const said = word(wallNow(), view.round, picturesASecond());
@@ -459,6 +460,7 @@ function PhoneRoom(props: PageProps & { code: string; role: Role; session: Sessi
   const records = useMemo(() => solo?.records ?? loadLevels(), [solo?.records, menu]);
   const top = (
     <TopBar
+      hall={!!solo && !playing}
       onBack={leave}
       backLabel={t(table ? "backToTable" : "back")}
       center={solo && !playing ? <SoloTabs tab={solo.tab} onTab={solo.setTab} /> : undefined}
@@ -483,6 +485,7 @@ function PhoneRoom(props: PageProps & { code: string; role: Role; session: Sessi
         homeScreen={home.wanted}
         screenHref={view && !solo ? screenUrl(view.code, table) : null}
         line={solo || session.status !== "online" ? 0 : session.net.ms}
+        pictures={playing ? picturesASecond() : 0}
         leave={
           view
             ? {
@@ -580,7 +583,7 @@ function PhoneRoom(props: PageProps & { code: string; role: Role; session: Sessi
   return (
     <>
     <main class="room-play" inert={upright}>
-      <Play reconnecting={session.status === "offline"} generation={session.generation} landed={landed} view={view} game={view.game} receivedAt={session.receivedAt} serverOffset={session.offset} net={session.net} send={send} onMenu={() => setMenu(true)} fullscreen={full} music={!!solo} results={results} fullGuide={home.wanted ? home.show : undefined}>
+      <Play reconnecting={session.status === "offline"} generation={session.generation} landed={landed} view={view} game={view.game} receivedAt={session.receivedAt} heardAt={session.heardAt} serverOffset={session.offset} net={session.net} send={send} onMenu={() => setMenu(true)} fullscreen={full} music={!!solo} results={results} fullGuide={home.wanted ? home.show : undefined}>
         {session.status === "offline" && (
           <p class="conn-banner is-floating" role="status">
             {t("reconnecting")}

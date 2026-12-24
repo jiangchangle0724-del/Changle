@@ -30,10 +30,29 @@ function key(): string {
   return made;
 }
 
+const COUNTED = "changle.wishsteps";
+/**
+ * The back office's daily totals (lib/track.ts: nothing about who): a friend's link to a star followed (`open`) and a
+ * first star lit (`fill`) count once for a phone, a wish made (`set`) each time.
+ */
+function once(step: "open" | "fill") {
+  try {
+    const had = localStorage.getItem(COUNTED)?.split(",") ?? [];
+    if (had.includes(step)) return;
+    localStorage.setItem(COUNTED, [...had, step].join(","));
+    track(step, "wish");
+  } catch {
+    /* a phone that keeps nothing would count again each time: it isn't counted */
+  }
+}
+/** Somebody is here for one star: was it by a link that was passed on? (The router has tidied `?from=` out of the address by now.) */
+export const came = () => /\/wish\/\d+\/?\?(.*&)?from=/.test(performance.getEntriesByType("navigation")[0]?.name ?? "") && once("open");
+
 /** What the page asks of the server (worker/wishes.ts), and how it says that something didn't work. */
 export const fetchWishes = (all: boolean, signal?: AbortSignal) => api<{ wishes: Wish[] }>(`/wishes${all ? "?all=1" : ""}`, { signal }).then((d) => d.wishes);
-export const sendWish = (w: { text: string; desc: string; name: string; paper: number }) => api<{ wish: Wish; same?: boolean }>("/wishes", { body: { ...w, key: key() } });
-export const sendVote = (id: number, up: boolean) => api<{ votes: number; voted: boolean }>(`/wishes/${id}/vote`, { body: { up } });
+export const sendWish = (w: { text: string; desc: string; name: string; paper: number }) =>
+  api<{ wish: Wish; same?: boolean }>("/wishes", { body: { ...w, key: key() } }).then((r) => (r.same || track("set", "wish"), r));
+export const sendVote = (id: number, up: boolean) => api<{ votes: number; voted: boolean }>(`/wishes/${id}/vote`, { body: { up } }).then((r) => (up && once("fill"), r));
 export const tellMe = (id: number, on: boolean) => api<{ wish: Wish }>(`/wishes/${id}/mail`, { body: { on, key: key() } }).then((d) => d.wish);
 export const claimWishes = () => api<{ ids: number[] }>("/wishes/claim", { body: { key: key() } });
 export const seenNews = (id: number) => api(`/wishes/${id}/told`, { method: "POST" });

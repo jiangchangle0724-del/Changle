@@ -459,9 +459,6 @@
     margin-left: 0;
     padding-left: 0;
   }
-  .is-mine > .dm-tele {
-    height: 46svh;
-  }
 }
 /* a very small phone: a lower stage, so the line and its question still fit */
 @media (max-height: 600px) and (orientation: portrait) {
@@ -581,9 +578,11 @@
 .dm-tele {
   position: relative;
   display: grid;
+  /* (as wide as the card, whatever the line: a column of its own accord was as wide as the longest, and slid sideways) */
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--space-3);
-  overflow-y: auto;
+  overflow: hidden auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
   max-height: 30svh;
@@ -602,26 +601,6 @@
 .dm-tele p.is-on {
   opacity: 1;
 }
-.is-mine > .dm-tele {
-  max-height: none;
-  /* (all of it, the way out and the button on one screen) */
-  height: clamp(210px, 100svh - 326px, 560px);
-  padding-block: 10% 40%;
-  cursor: pointer;
-}
-.is-mine > .dm-tele p {
-  font-size: var(--text-xl);
-  opacity: 0.5;
-}
-.is-mine > .dm-tele p.is-on {
-  font-size: var(--text-2xl);
-  line-height: 1.4;
-  opacity: 1;
-}
-.is-mine > .dm-tele p.is-done {
-  opacity: 0.28;
-}
-
 /* a puppet from the shoulders up, in a round window */
 .dm-pface {
   position: relative;

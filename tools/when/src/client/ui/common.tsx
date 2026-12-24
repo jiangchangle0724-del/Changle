@@ -33,6 +33,15 @@ export const IconCheck = ({ size = 20 }: IconProps) => svg(size, <path d="M5 12.
 /** a wave: will try to come */
 export const IconWave = ({ size = 20 }: IconProps) => svg(size, <path d="M4 13c2.2-3.5 4.6-3.5 6.8 0s4.6 3.5 6.8 0L20 10" />, 3);
 export const IconBack = ({ size = 20 }: IconProps) => svg(size, <path d="M14.5 5.5L8 12l6.5 6.5" />);
+/** the way back to changle.ca's front page (lucide's house, as on the site) */
+export const IconHouse = ({ size = 20 }: IconProps) =>
+  svg(
+    size,
+    <>
+      <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" />
+      <path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+    </>,
+  );
 export const IconClose = ({ size = 20 }: IconProps) => svg(size, <path d="M6 6l12 12M18 6L6 18" />);
 export const IconCopy = ({ size = 18 }: IconProps) =>
   svg(
@@ -124,7 +133,7 @@ export function LangSwitch() {
  * The bar at the top, the same on every page: back, the title, the language. On a gathering's page
  * the title is on the page itself, and comes up here once that has scrolled away (`under`).
  */
-export function TopBar({ title, back, backLabel, under, heading = false }: { title: string; back: string; backLabel: string; under?: { current: HTMLElement | null }; /** it is the page's own title: there is no other */ heading?: boolean }) {
+export function TopBar({ title, back, backLabel, hall, under, heading = false }: { title: string; back: string; backLabel: string; /** back is changle.ca's front page: the house and its word, as at the top left of every game and tool (site/src/ui/HallButton.tsx), in place of an arrow */ hall?: boolean; under?: { current: HTMLElement | null }; /** it is the page's own title: there is no other */ heading?: boolean }) {
   useLang();
   const [passed, setShown] = useState(false);
   const shown = !under || passed;
@@ -156,9 +165,16 @@ export function TopBar({ title, back, backLabel, under, heading = false }: { tit
   useEffect(() => () => watched.current?.sight.disconnect(), []);
   return (
     <header class="bar" data-scrolled={(under ? shown : moved) ? "" : undefined}>
-      <a class="bar-back" href={back} aria-label={backLabel}>
-        <IconBack size={22} />
-      </a>
+      {hall ? (
+        <a class="bar-hall" href={back} aria-label={backLabel}>
+          <IconHouse />
+          <span>{t("hall")}</span>
+        </a>
+      ) : (
+        <a class="bar-back" href={back} aria-label={backLabel}>
+          <IconBack size={22} />
+        </a>
+      )}
       <Title class="bar-title" data-shown={shown ? "" : undefined} aria-hidden={under ? "true" : undefined}>
         {title}
       </Title>
@@ -171,6 +187,22 @@ let openSheets = 0;
 /** One sheet opening another: the first one's step in the page's history becomes the second's, and the dimming stays as it is. */
 let stepBack: ReturnType<typeof setTimeout> | undefined;
 let leaving: HTMLElement | null = null;
+/**
+ * Off to another page. A sheet that has just closed is still taking its step back out of the page's
+ * history, and a step back calls off whatever the page was going to: that comes first.
+ */
+export function leaveFor(url: string): void {
+  if (!history.state?.sheet) return location.assign(url);
+  let gone = false;
+  const go = () => {
+    if (gone) return;
+    gone = true;
+    location.assign(url);
+  };
+  addEventListener("popstate", go, { once: true });
+  // (a page opened again with a sheet's step left in its history: nothing is on its way)
+  setTimeout(go, 500);
+}
 /** Let go past this share of its height, or faster than this (pixels a millisecond), and a sheet goes. */
 const FAR = 0.4;
 const FLICK = 0.5;

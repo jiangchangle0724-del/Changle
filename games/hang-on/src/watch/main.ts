@@ -306,7 +306,7 @@ function renderStatus(): void {
     const fx = s.fx ? `${FX[s.fx].emoji} ${tr(`${FX[s.fx].zh}中`, `${FX[s.fx].en} on`)} · ` : '';
     text =
       s.phase === 'lobby'
-        ? tr(`在大厅里等开局 · ${lv}`, `In the lobby · ${lv}`)
+        ? tr(`在房间里等开局 · ${lv}`, `Waiting in the room · ${lv}`)
         : s.phase === 'countdown'
           ? tr(`要开始了 · ${lv}`, `Starting · ${lv}`)
           : s.phase === 'playing'

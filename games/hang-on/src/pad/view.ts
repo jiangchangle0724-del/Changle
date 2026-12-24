@@ -24,7 +24,7 @@ import { goalTargets } from '../goals';
 import { h } from '../ui/dom';
 import { star } from '../ui/glyphs';
 import { setRich } from '../ui/pics';
-import { hitCount, hudOf, type HudState } from '../ui/hud';
+import { fallen, hitCount, hudOf, type HudState } from '../ui/hud';
 import { handStates, type HandState } from '../ui/thumb';
 import { reportError } from '../report';
 import { trophyToast, unlockLines } from '../achv-ui';
@@ -53,6 +53,8 @@ export class PhoneView {
   /** 这部手机是第几个人（样子名单来了才知道）。 */
   me = -1;
   phase: Phase = 'lobby';
+  /** 正在手把手教（ui/coach.ts）：先不指路。 */
+  teaching = false;
   /** 收到过几张快照、放过几件事、看到几次到顶（检查脚本看）。 */
   snaps = 0;
   events = 0;
@@ -159,8 +161,8 @@ export class PhoneView {
     this.relang();
   }
 
-  /** 玩的时候顶上那一条、两只手的样子（3.0，pad/main.ts 每帧来问）；不在玩是 null。 */
-  play(): { hud: HudState; hands: [HandState, HandState] } | null {
+  /** 玩的时候顶上那一条、两只手的样子（3.0，pad/main.ts 每帧来问）；不在玩是 null。fell：掉到下面几层去了（start：回去是回起点）。 */
+  play(): { hud: HudState; hands: [HandState, HandState]; fell: { start: boolean } | null } | null {
     const p = this.sim.players[this.me];
     if ((this.phase !== 'playing' && this.phase !== 'countdown') || !p) return null;
     const mode = this.cast_?.mode ?? 'climb';
@@ -168,6 +170,7 @@ export class PhoneView {
     return {
       hud: hudOf(this.sim, { playing: this.phase === 'playing', mode, me: this.me, gold: this.cast_?.gold, name: (i) => players[i]?.name || `P${i + 1}` }),
       hands: handStates(p, this.sim.leads[this.me], mode === 'last'),
+      fell: this.stage && !p.dead && fallen(this.sim.level, p.body, this.sim.checkpoint, this.stage.stalled) ? { start: this.sim.checkpoint < 0 } : null,
     };
   }
 
@@ -283,6 +286,7 @@ export class PhoneView {
     if (this.stage) {
       this.stage.home = this.phase === 'lobby' ? this.home() : null;
       this.stage.podium = this.phase === 'results' ? this.podium() : null;
+      this.stage.guide = this.phase === 'playing' && !this.teaching;
       this.stage.updateCamera(this.sim, dt, this.me);
       this.stage.draw(this.sim, dt);
     }

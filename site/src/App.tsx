@@ -20,7 +20,7 @@ import { api } from "./lib/api";
 // a file too, or this one would grow by every file of every game
 const Screen = lazy(() => loadScreens().then((m) => ({ default: m.Screen })));
 // the big screen (a TV or computer showing a table) lives outside the phone frame
-const TvApp = lazy(() => import("./tv/TvApp").then((m) => ({ default: m.TvApp })));
+const TvApp = lazy(() => loadScreens().then((m) => m.loadTv()).then((m) => ({ default: m.TvApp })));
 // online tables load only when someone sits at one: the front door stays light
 const LateRoom = lazy(() => loadRoom().then((Room) => ({ default: Room })));
 /** An online table: at once if its file is here already (online/door.ts), and the same one for as long as it's open. */
@@ -258,7 +258,7 @@ function Shell() {
 }
 
 /** (pages whose way back is the hall's own button, while they load too) */
-const HALLS = new Set<Route["kind"]>(["tool", "finance", "collection", "split", "nye", "cny"]);
+const HALLS = new Set<Route["kind"]>(["tool", "finance", "jian", "collection", "split", "nye", "cny"]);
 const CopyEditor = lazy(() => import("./account/CopyEditor").then((m) => ({ default: m.CopyEditor })));
 /** The master account's long-press editing of the site's words (account/CopyEditor.tsx). */
 function CopyEditing() {

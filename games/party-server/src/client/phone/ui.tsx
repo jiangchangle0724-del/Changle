@@ -11,6 +11,7 @@ import { buildShow, type Mode } from "../../shared/show";
 import { SONGS, festiveSeason, songById, type Song } from "../../shared/songs";
 import { starsOf } from "../../shared/stars";
 import { getLang, tr } from "../common";
+import { Hall } from "../hall";
 import { awardName, danceName, difficultyName, remindWords, routineName, showMinutes, songArtist, songTitle, teamName, teamOutcome, teamPoints, teamWinsLine } from "../words";
 import { starsInAll } from "./best";
 import { Face, Hold, Sheet, Slot, SongCard, Star, Stars, cover, face, themeVars } from "./bits";
@@ -195,10 +196,10 @@ export function Shelves({ v, d }: P) {
     <div class="shelves picker">
       {host && row(tr("大家想跳", "Asked for"), "", wanted)}
       {festive && newYear}
-      {row(tr("一看就会的名舞", "The famous dances"), tr("跳的就是原版", "the real moves"), ids((s) => !!s.aligned && !s.festive))}
-      {row(tr("跟着拍子动", "Feel the beat"), tr("最简单", "the easiest"), ids((s) => !s.aligned && !s.festive))}
+      {row(tr("一看就会的名舞", "The famous dances"), tr("跳的就是原版", "the real moves"), ids((s) => !s.anthem && !s.festive))}
+      {row(tr("派对金曲", "Party anthems"), tr("MV 里的招牌动作", "the moves from the videos"), ids((s) => !!s.anthem))}
       {!festive && newYear}
-      {row(tr("练习舞", "Practice dances"), tr("自带音乐，没网也行", "with their own tunes"), ROUTINES.map((r) => r.id))}
+      {row(tr("从零学舞步", "Real steps, from zero"), tr("自带音乐，没网也行", "with their own tunes"), ROUTINES.map((r) => r.id))}
     </div>
   );
 }
@@ -269,7 +270,7 @@ function DanceSheet({ v, d, id }: P & { id: string }) {
   const song = songById(id);
   const r = ROUTINES.find((x) => x.id === id);
   const title = song ? songTitle(song) : r ? routineName(r) : (danceName(id) ?? "");
-  const tags = song ? [song.festive ? tr("新年舞", "A New Year dance") : song.aligned ? tr("原版舞", "Its own dance") : tr("简单跟拍", "Simple steps"), difficultyName(song.difficulty)] : r ? [difficultyName(r.difficulty)] : [];
+  const tags = song ? [song.festive ? tr("新年舞", "A New Year dance") : song.anthem ? tr("MV 招牌动作", "Moves from the video") : tr("原版舞", "Its own dance"), difficultyName(song.difficulty)] : r ? [difficultyName(r.difficulty)] : [];
   const n = ([0, 1] as const).map((t) => v.mates.filter((m) => m.team === t).length);
   const go = (m: Mode, label: string, note: string, cls: string) => {
     const show = buildShow(id, m);
@@ -327,7 +328,6 @@ function MoreSheet({ v, d }: P) {
         <button type="button" class="btn quiet lang" onClick={d.lang}>{getLang() === "zh" ? "English" : "中文"}</button>
         <a class="btn quiet" href="/party/screen" target="_top">{tr("投到电视，和大家一起跳", "On the TV, with everyone")}</a>
         <a class="btn quiet" href="/party/moves" target="_top">{tr("慢慢练动作", "Practise the moves")}</a>
-        <a class="btn quiet" href="/" target="_top">{tr("回到 changle.ca", "Back to changle.ca")}</a>
         <button type="button" class="btn quiet" onClick={() => (d.open(null), d.act({ type: "START_CALIBRATION" }))}>{tr("校准声音（用蓝牙音箱时）", "Set the sound's delay (for a Bluetooth speaker)")}</button>
       </Sheet>
     );
@@ -343,7 +343,8 @@ function MoreSheet({ v, d }: P) {
           <p class="hint">{tr("跳两首以后会自己对准，一般不用管。觉得声音和判定对不上，再来量一次。", "It works itself out after a song or two. Measure it if the sound and the verdicts seem out of step.")}</p>
         </>
       )}
-      {v.back && <a class="btn quiet" href={v.back}>{tr("回到桌子", "Back to the table")}</a>}
+      {v.back && <a class="btn quiet" href={v.back}>{tr("回到桌上", "Back to the table")}</a>}
+      {!v.back && <a class="btn quiet" href="/" target="_top">{tr("回大厅（离开房间）", "Home (leave the room)")}</a>}
       {host && between && <button type="button" class={`btn ${v.endArmed ? "danger" : "quiet"}`} onClick={d.end}>{v.endArmed ? tr("确定结束房间", "Yes, end the room") : tr("结束房间", "End the room")}</button>}
     </Sheet>
   );
@@ -489,7 +490,7 @@ function After({ v, d }: P) {
       <section class="podium" key={key}>
         <img class="podium-me" src={face(v.me?.look ?? 0, s && s.stars >= 2 ? "-b" : "-a")} alt="" width="400" height="480" />
         {s ? <Stars n={s.stars} fresh={fresh} /> : null}
-        <h1 class="after-title">{!p ? tr("这一首你没有动手机", "Your phone didn't move this time") : s!.superstar ? tr("超级巨星！", "SUPERSTAR!") : captionOf(s!.stars, false, getLang() === "zh")}</h1>
+        <h1 class="after-title">{!p ? tr("这一首没看到你跳", "We didn't see you dance this time") : s!.superstar ? tr("超级巨星！", "SUPERSTAR!") : captionOf(s!.stars, false, getLang() === "zh")}</h1>
         <p class="after-score">{p ? (r!.difficulty === "easy" ? tr(`你跟上了 ${p.participation}% 的拍子`, `You moved on ${p.participation}% of the beats`) : tr(`得分 ${p.participation}`, `Score ${p.participation}`)) : tr("下一首拿着手机跳，或者开摄像头跳。", "Dance the next one with it in your hand, or use its camera.")}</p>
         {p && (
           <p class="after-tags">
@@ -566,6 +567,8 @@ function Top({ v, d, children }: P & { children?: ComponentChildren }) {
   const got = v.solo ? starsInAll(SONGS.map((s) => s.id)) : 0;
   return (
     <header class="top">
+      {/* (not in a room, where a slip of the thumb would take them off the stage: it's behind ⋯ there) */}
+      {(v.solo || v.screen === "join" || v.screen === "over" || v.screen === "joining") && <Hall />}
       <span class="brand">{tr("一起跳", "Dance Along")}</span>
       {children}
       {v.screen === "join" || v.screen === "over" || v.screen === "joining" ? (

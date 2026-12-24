@@ -34,7 +34,12 @@ const LastCardStart = lazy(() => import("./party/lastcard/Start").then((m) => ({
 const DjTestPage = lazy(() => import("./party/dj/TestPage").then((m) => ({ default: m.DjTestPage })));
 const ShowPreview = import.meta.env.DEV ? lazy(() => import("./party/punchline/show/Preview").then((m) => ({ default: m.ShowPreview }))) : null;
 // accounts: profile, someone else's page, chat
-const MePage = lazy(() => import("./account/MePage").then((m) => ({ default: m.MePage })));
+// (asked for ahead by the home page, home/Home.tsx: from here, or it would carry the names of that page's files too)
+export const loadMe = () => import("./account/MePage");
+const MePage = lazy(() => loadMe().then((m) => ({ default: m.MePage })));
+/** The big screen and an online table, which App.tsx draws itself: here for the same reason. */
+export const loadTv = () => import("./tv/TvApp");
+export const loadTable = () => import("./online/OnlineRoom");
 const UserPage = lazy(() => import("./account/UserPage").then((m) => ({ default: m.UserPage })));
 const ChatPage = lazy(() => import("./account/ChatPage").then((m) => ({ default: m.ChatPage })));
 const AdminPage = lazy(() => import("./account/AdminPage").then((m) => ({ default: m.AdminPage })));
@@ -53,6 +58,8 @@ const ToolPage = lazy(() => loadTools().then((m) => ({ default: m.ToolPage })));
 const CollectionPage = lazy(() => import("./collections/CollectionPage"));
 // 心里有数 · MoneyLens's page here (/tools/finance): the way in to money.changle.ca. Loads when it opens
 const Finance = lazy(() => import("./tools/Finance").then((m) => ({ default: m.Finance })));
+// and 见山's (/tools/jian): the way in for a member who wants Claude to write there
+const Jian = lazy(() => import("./tools/Jian").then((m) => ({ default: m.Jian })));
 // the seasonal pages
 const Nye = lazy(() => import("./season/Nye"));
 const NyeTv = lazy(() => import("./season/NyeTv"));
@@ -79,6 +86,7 @@ export function Screen({ route }: { route: Route }) {
   if (route.kind === "tool") return <ToolPage key={route.id} id={route.id} q={route.q} />;
   if (route.kind === "collection") return <CollectionPage id={route.id} />;
   if (route.kind === "finance") return <Finance handoff={route.handoff} />;
+  if (route.kind === "jian") return <Jian handoff={route.handoff} />;
   if (route.kind === "cny") return <Cny tv={route.tv} />;
   if (route.kind === "nye") return route.tv ? <NyeTv /> : <Nye />;
   if (route.kind === "game") {

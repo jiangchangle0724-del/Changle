@@ -14,7 +14,7 @@ import { freshRoom, RoomEngine, type Output } from "../src/shared/engine/room";
 import { applyMove as euApply, collectTrick as euCollect, fullDeck as euDeck, legalPlays as euLegal, newGame as euNew, nextHand as euNext, pauseFor as euPause, sortHand, SUITS as EU_SUITS, team as euTeam, trickWinner as euWinner, viewOf as euView, type EState } from "../src/shared/euchre";
 import { adviseBid as euAdvise, bitsFor as euBits, botMove as euBot, mindOf as euMind, mindOfView as euMindOfView, Solver as EuSolver, Weigher as EuWeigher, whyCard as euWhy } from "../src/shared/euchreBrain";
 import { headToHeadPoints, nextWriters, presentMs } from "../src/shared/punchline";
-import { PUNCH_FINAL, PUNCH_PROMPTS } from "../src/data/punchline";
+import { PUNCH_FINAL, PUNCH_PROMPTS, seasonPack } from "../src/data/punchline";
 import { ceremonyAt, ceremonySteps, nightAwards, partIn, ranking, tonightsParts } from "../src/party/drama/awards";
 import { frontPage, storyOf, storyOfAct } from "../src/party/drama/frontPage";
 import { GALA_AFTER_PAY, GALA_NOW, STAMP_AFTER } from "../src/shared/dramaTimes";
@@ -29,7 +29,7 @@ import { freezeJudge, slowJudge } from "../src/party/freeze/motion";
 import { slowGrid, slowSteps, styleOf } from "../src/party/freeze/groove";
 import { beatAt, partAt } from "../src/party/freeze/club/time";
 import { floorOf, floorsFor, rowsOf } from "../src/party/freeze/club/layout";
-import { STATUES } from "../src/party/freeze/club/statue";
+import { bonesOf, crownRig, LEG, rigOf, seedOf, type Limb } from "../src/party/freeze/club/statue";
 import { bestShots, holdAwards } from "../src/party/freeze/shots";
 import { bodiesOf, outlineJudge, torsoIn, type Look } from "../src/party/freeze/camjudge";
 import { makeSteady } from "../src/party/freeze/steady";
@@ -3119,6 +3119,147 @@ test("superlatives: at the turn of the year a table starts with 年终盘点, an
   ok(year.size >= 30 && met.join() === "true,false,true,false,true,false,true,false", "the first title is the year's, then every other one");
 }, Date.UTC(2026, 11, 31, 20)));
 
+test("superlatives: other packs, or another way to play, in the middle of the night and at its end", ownDice(() => {
+  const nothing = (o: Output) => !o.changed && !o.light && !o.persist && o.events.length === 0;
+  const t = setup(4);
+  const see = (pid = "p1") => t.view<V<"superlatives">>(pid);
+  const of = (...packs: string[]) => new Set(deckFor(packs).map((i) => SUPER_TITLES[i].zh));
+  const everyone = (to: (pid: string) => string) => ["p0", "p1", "p2", "p3"].forEach((pid) => t.g(pid, "vote", { target: to(pid), ballot: see().ballot }));
+  const award = () => {
+    everyone((pid) => (pid === "p2" ? "p3" : "p2"));
+    t.g("p0", "open");
+    t.g("p0", "toast");
+  };
+  t.act("p0", { a: "start", game: "superlatives" });
+  t.g("p0", "config", { packs: ["daily", "vancouver"] });
+  t.g("p0", "start");
+  const met = [see().title.zh];
+  const ballot = see().ballot;
+  ok(nothing(t.g("p1", "config", { packs: ["spicy"] })) && see().packs.join() === "daily,vancouver", "only the host changes it");
+  // nobody has voted: the title on the sign is one of the new kind at once
+  t.g("p0", "config", { packs: ["daily", "spicy"] });
+  met.push(see().title.zh);
+  ok(see().packs.join() === "daily,spicy" && see().round === 1 && see().ballot === ballot + 1 && of("spicy").has(see().title.zh), "the pack just picked comes first, on a ballot of its own");
+  // somebody has: this award stays as it is, the next one is of the new kind
+  t.g("p1", "vote", { target: "p2", ballot: see().ballot });
+  t.g("p0", "config", { packs: ["work"] });
+  ok(see().title.zh === met[1] && see().voted.length === 1, "a title someone has voted on stays");
+  award();
+  t.g("p0", "next");
+  met.push(see().title.zh);
+  ok(see().round === 2 && of("work").has(see().title.zh), "and the next one is from the new pack");
+  // the other way to play: from the next round when this one is under way, and nothing hidden comes out by it
+  everyone((pid) => (pid === "p2" ? "p3" : "p2"));
+  t.g("p0", "config", { mode: "whisper" });
+  ok(see().phase === "open" && see("p3").winners.length === (see().opener === "p3" ? 1 : 0), "an envelope on its way isn't touched");
+  t.g("p0", "open");
+  t.g("p0", "toast");
+  t.g("p0", "next");
+  ok(see().phase === "ask" && see().asker === "p0" && see().round === 3 && see("p0").title.zh !== "？？？", "the next one is read by one of them alone");
+  t.g("p0", "name", { target: "p2" });
+  t.g("p0", "config", { mode: "vote" });
+  ok(see().phase === "dare" && see().title.zh === "？？？" && see("p2").title.zh === "？？？", "back to voting: the title nobody has paid for stays hidden");
+  t.g("p2", "peek", { yes: false });
+  t.g("p0", "next");
+  ok(see().phase === "vote" && see().round === 4, "and the next one is a vote again");
+  award();
+  t.g("p0", "next");
+  award();
+  t.g("p0", "next");
+  ok(see().phase === "ceremony" && see().total === 5, "the photograph after five");
+  t.g("p0", "toast");
+  // a few more, of another kind
+  t.g("p0", "more", { n: 8, packs: ["family"], mode: "vote" });
+  ok(see().phase === "vote" && see().round === 6 && see().total === 13 && see().packs.join() === "family" && of("family").has(see().title.zh), "eight more, from the pack picked for them");
+  // nothing the night has met comes back while there is more
+  const family = new Set<string>();
+  for (let k = 0; k < 40; k++) {
+    t.g("p0", "skip");
+    t.g("p0", "config", { packs: k % 2 ? ["family"] : ["family", "work"] });
+    if (family.has(see().title.zh)) break;
+    family.add(see().title.zh);
+  }
+  ok(family.size >= of("family").size - 4, `other packs don't bring back what tonight has had (${family.size} different ones in a row)`);
+}));
+
+test("superlatives: 收场, the photograph before the last award, wherever the night is", ownDice(() => {
+  const nothing = (o: Output) => !o.changed && !o.light && !o.persist && o.events.length === 0;
+  const table = (config: Record<string, unknown> = {}) => {
+    const t = setup(4);
+    t.act("p0", { a: "start", game: "superlatives" });
+    t.g("p0", "config", config);
+    const see = (pid = "p0") => t.view<V<"superlatives">>(pid);
+    const cups = () => Object.values(see().awards).flat().length;
+    const vote = (...who: string[]) => who.forEach((pid) => t.g(pid, "vote", { target: pid === "p2" ? "p3" : "p2", ballot: see().ballot }));
+    const all = ["p0", "p1", "p2", "p3"];
+    const award = () => (vote(...all), t.g("p0", "open"), t.g("p0", "toast"));
+    return { ...t, see, cups, vote, all, award };
+  };
+  let t = table();
+  ok(nothing(t.g("p0", "photo")), "nothing to photograph at the setup");
+  t.g("p0", "start");
+  t.vote("p1");
+  ok(nothing(t.g("p0", "photo")) && t.see().phase === "vote", "nor before anybody has an award");
+  t.g("p0", "next");
+  t.vote("p0", "p2", "p3");
+  t.g("p0", "open");
+  t.g("p0", "toast");
+  const first = t.see().title.zh;
+  ok(nothing(t.g("p1", "photo")) && t.see().phase === "reveal", "only the host calls it");
+  // between two awards
+  let drunk = t.pens().length;
+  t.g("p0", "photo");
+  ok(t.see().phase === "ceremony" && t.see().round === 1 && t.see().total === 1 && t.see("p3").awards.p2?.[0].zh === first && t.cups() === 1, "after the first award: the photograph, one of one");
+  ok(t.see("p3").nods.p2 === 3 && t.see().stampAt === clock + 15_000 && t.pens().length === drunk, "with everything the last titles are worked out from, and the toast still to come");
+  ok(nothing(t.g("p0", "photo")), "once");
+  t.advance(15_100);
+  ok(t.pens().length === drunk + 1 && t.pens()[drunk].kind === "everyone", "the toast lands on it");
+  // on from there, and again in the middle of a vote: the title nobody has won goes
+  t.g("p0", "more", { n: 5 });
+  ok(t.see().phase === "vote" && t.see().round === 2 && t.see().total === 6, "five more after it");
+  const dropped = t.see().title.zh;
+  t.vote("p1", "p3");
+  t.g("p0", "photo");
+  ok(t.see().phase === "ceremony" && t.see().round === 1 && t.see().total === 1 && t.cups() === 1, "two votes in: that award is nobody's");
+  t.advance(50_000);
+  ok(t.see().phase === "ceremony" && t.cups() === 1, "and the ballot's clock running out changes nothing");
+  t.g("p0", "more", { n: 5 });
+  ok(t.see().round === 2 && t.see().title.zh !== dropped, "the next one is another title, with its number");
+  // everybody has voted, the card is still in its envelope: theirs all the same
+  t.vote(...t.all);
+  ok(t.see().phase === "open", "the envelope");
+  t.g("p0", "photo");
+  ok(t.see().phase === "ceremony" && t.see().round === 2 && t.see().total === 2 && t.see().awards.p2?.length === 2 && t.see().nods.p2 === 6 && t.see().hits.p1 === 2, "opened for the photograph, its votes counted");
+  t.advance(17_000);
+  ok(t.see().phase === "ceremony" && t.cups() === 2, "and it isn't given twice by the envelope's clock");
+  // the winner has only just come up: their sip doesn't land on the photograph
+  t.g("p0", "more", { n: 5 });
+  t.vote(...t.all);
+  t.g("p0", "open");
+  drunk = t.pens().length;
+  t.g("p0", "photo");
+  t.advance(9100);
+  ok(t.see().round === 3 && t.cups() === 3 && t.pens().length === drunk, "nobody's sip lands on it");
+  t.g("p0", "toast");
+  ok(t.pens().length === drunk + 1 && t.pens()[drunk].kind === "everyone", "only the whole table's");
+
+  // paranoia: a title nobody has been named for goes; one that is on a shelf stays, and comes out
+  t = table({ mode: "whisper" });
+  t.g("p0", "start");
+  ok(nothing(t.g("p0", "photo")), "paranoia: nobody named yet");
+  t.g("p0", "name", { target: "p1" });
+  t.g("p0", "photo");
+  ok(t.see("p3").phase === "ceremony" && t.see("p3").round === 1 && t.see("p3").awards.p1?.[0].by === "p0" && t.see("p3").awards.p1[0].zh !== "？？？", "paranoia: named, still wondering: everybody reads it on the photograph");
+  t.advance(46_000);
+  ok(t.see().phase === "ceremony", "paranoia: their clock is off");
+  t.g("p0", "more", { n: 5 });
+  ok(t.see().phase === "ask" && t.see().asker === "p1" && t.see().round === 2, "paranoia: on from there");
+  t.g("p0", "photo");
+  ok(t.see().phase === "ceremony" && t.see().round === 1 && t.cups() === 1, "paranoia: in the middle of reading one");
+  t.advance(61_000);
+  ok(t.see().phase === "ceremony", "paranoia: nobody is handed a title any more");
+}));
+
 test("superlatives: everybody goes home with a title of their own, those who shared every award too", () => {
   const a = (zh: string, n: number) => ({ zh, en: zh, n });
   const both = [a("厨神", 2), a("睡神", 3), a("舞王", 2)];
@@ -3380,6 +3521,8 @@ test("superlatives: a skipped title is a new ballot; the winner who leaves still
 import { bestLines, namedOf, presentBeats, RESULT_BEATS, titlesOf, type Played } from "../src/shared/punchline";
 import { PUNCH_NAMED, PUNCH_SAFETY, PUNCH_TITLES, withName } from "../src/data/punchline";
 test("punchline: writers and audience, the show's phases, sweep, safety, final picks", () => {
+  // (the prompts are dealt from the shared random sequence: put it back, or every prompt added here deals the later games other cards)
+  const seedWas = seed;
   const t = setup(10);
   t.act("p0", { a: "start", game: "punchline" });
   let v = t.view<V<"punchline">>("p9");
@@ -3434,9 +3577,12 @@ test("punchline: writers and audience, the show's phases, sweep, safety, final p
   ok(sawSafety, "a stock answer is marked at its result");
   ok(v.phase === "end" && v.round === 3 && !!v.winners?.length, "three rounds, then a winner");
   ok(!(v.last ?? []).some((p) => v.audience.includes(p)), "the audience is never last");
+  seed = seedWas;
 });
 
 test("punchline: final picks toggle, up to three, never your own", () => {
+  // (the prompts are dealt from the shared random sequence: put it back, or every prompt added here deals the later games other cards)
+  const seedWas = seed;
   const t = setup(5);
   t.act("p0", { a: "start", game: "punchline" });
   const s = t.eng.d.game!.s as { round: number };
@@ -3460,9 +3606,12 @@ test("punchline: final picks toggle, up to three, never your own", () => {
   ok(t.view<V<"punchline">>("p0").match!.myVotes.length === 3, "a fourth pick is refused");
   t.g("p0", "vote", { slot: others[0] });
   ok(t.view<V<"punchline">>("p0").match!.myVotes.length === 2, "tap again to take a pick back");
+  seed = seedWas;
 });
 
 test("punchline: 再来一局 deals on from the same piles, so a table doesn't get its prompts again", () => {
+  // (the prompts are dealt from the shared random sequence: put it back, or every prompt added here deals the later games other cards)
+  const seedWas = seed;
   type PV = V<"punchline">;
   for (const players of [8, 5]) {
     // two games past the end of the pile, however big the pile grows
@@ -3512,9 +3661,41 @@ test("punchline: 再来一局 deals on from the same piles, so a table doesn't g
     const finals = played.slice(0, PUNCH_FINAL.length).map((game) => game.final);
     ok(new Set(finals).size === finals.length, `${players} at the table: ${finals.length} games, ${finals.length} different finals`);
   }
+  seed = seedWas;
+});
+
+test("punchline: at Christmas and over the Lunar New Year, a table that picked nothing gets one of those a round", () => {
+  // (the prompts are dealt from the shared random sequence: put it back, or every prompt added here deals the later games other cards)
+  const seedWas = seed;
+  const clockWas = clock;
+  type PV = V<"punchline">;
+  const about = (zh: string) => PUNCH_PROMPTS.find((c) => c.zh === zh)?.in;
+  const asked = (t: ReturnType<typeof setup>) => {
+    const all = new Map<number, string>();
+    for (const pid of t.ids) for (const m of t.view<PV>(pid).mine) all.set(m.k, m.prompt.zh);
+    return [...all.values()].map(about);
+  };
+  for (const [day, pack] of [["2026-12-24T20:00:00-07:00", "xmas"], ["2027-02-06T20:00:00-07:00", "cny"]] as const) {
+    clock = Date.parse(day);
+    for (let i = 0; i < 6; i++) {
+      const t = setup(4);
+      t.act("p0", { a: "start", game: "punchline" });
+      ok(asked(t).includes(pack), `${day.slice(0, 10)}: one of the first round's prompts is ${pack} (${asked(t).join(" ")})`);
+    }
+    // the host picked something else: only that
+    const t = setup(4);
+    t.act("p0", { a: "start", game: "punchline" });
+    t.g("p0", "choose", { say: false, packs: ["work"], named: false, rounds: 3 });
+    ok(asked(t).length === 4 && asked(t).every((p) => p === "work"), `${day.slice(0, 10)}: a table that picked work gets work (${asked(t).join(" ")})`);
+  }
+  ok(seasonPack(Date.parse("2026-12-11T23:00:00-07:00")) === null && seasonPack(Date.parse("2027-01-02T23:00:00-07:00")) === "xmas" && seasonPack(Date.parse("2027-01-03T01:00:00-07:00")) === null && seasonPack(Date.parse("2027-07-01T12:00:00-07:00")) === null, "the season is Vancouver's: from December 12 through January 2");
+  clock = clockWas;
+  seed = seedWas;
 });
 
 test("punchline: past eight at the table, whoever watched a game writes the next one", () => {
+  // (the prompts are dealt from the shared random sequence: put it back, or every prompt added here deals the later games other cards)
+  const seedWas = seed;
   type PV = V<"punchline">;
   const ids = Array.from({ length: 11 }, (_, i) => `p${i}`);
   ok(nextWriters(ids.slice(0, 8), ids.slice(0, 3), {}).join() === ids.slice(0, 8).join(), "eight or fewer: everyone writes");
@@ -3541,9 +3722,12 @@ test("punchline: past eight at the table, whoever watched a game writes the next
   });
   const out = ids.map((pid) => writersOf.slice(0, 4).filter((ws) => !ws.includes(pid)).length);
   ok(Math.max(...out) - Math.min(...out) <= 1, `over four games, everyone watches about as often (${out.join(" ")})`);
+  seed = seedWas;
 });
 
 test("punchline: some prompts are about somebody at the table, never whoever is writing it", () => {
+  // (the prompts are dealt from the shared random sequence: put it back, or every prompt added here deals the later games other cards)
+  const seedWas = seed;
   type PV = V<"punchline">;
   ok(withName({ zh: "给 {A} 写一句五星好评", en: "A five-star review of {A}" }, "小林").zh === "给小林写一句五星好评", "a Chinese name sits against the words around it");
   ok(withName({ zh: "给 {A} 写一句五星好评", en: "A five-star review of {A}" }, "Mia").zh === "给 Mia 写一句五星好评", "a Latin one keeps its spaces");
@@ -3568,9 +3752,12 @@ test("punchline: some prompts are about somebody at the table, never whoever is 
   for (const seat of t.eng.d.seats) seat.name = "";
   t.act("p0", { a: "start", game: "punchline" });
   ok(t.ids.every((pid) => t.view<PV>(pid).mine.every((m) => PUNCH_PROMPTS.some((c) => c.zh === m.prompt.zh))), "nobody has a name: no prompt is about anybody");
+  seed = seedWas;
 });
 
 test("punchline: a stock answer picked from the die's three, and one from an older phone", () => {
+  // (the prompts are dealt from the shared random sequence: put it back, or every prompt added here deals the later games other cards)
+  const seedWas = seed;
   const t = setup(4);
   t.act("p0", { a: "start", game: "punchline" });
   type S = { matches: { authors: string[]; answers: string[]; safety: boolean[] }[] };
@@ -3591,9 +3778,12 @@ test("punchline: a stock answer picked from the die's three, and one from an old
     t.g("p2", "answer", { k: c.k, safety: true, idea, lang: "en" });
     ok(PUNCH_SAFETY.some((x) => x.en === answer("p2", c.k).text), `a number that isn't one of them (${idea}) is no way in`);
   }
+  seed = seedWas;
 });
 
 test("punchline: the ending has the night's best lines and a title for everyone", () => {
+  // (the prompts are dealt from the shared random sequence: put it back, or every prompt added here deals the later games other cards)
+  const seedWas = seed;
   type PV = V<"punchline">;
   const t = setup(5);
   t.act("p0", { a: "start", game: "punchline" });
@@ -3622,9 +3812,12 @@ test("punchline: the ending has the night's best lines and a title for everyone"
   ok(t.view<PV>("p2").best!.every((b) => b.by !== "p3"), "a line whose writer has gone home isn't read out with nobody to take the bow");
   t.g(t.eng.d.host, "again", { step: t.view<PV>("p2").step });
   ok(t.view<PV>("p2").phase === "write" && t.view<PV>("p2").best === undefined, "play again starts a new night");
+  seed = seedWas;
 });
 
 test("punchline: best lines and titles from a night's log", () => {
+  // (the prompts are dealt from the shared random sequence: put it back, or every prompt added here deals the later games other cards)
+  const seedWas = seed;
   const p = { zh: "题", en: "prompt" };
   const h2h = (round: number, authors: string[], answers: string[], counts: number[], more: Partial<Played> = {}): Played => ({ round, final: false, prompt: p, authors, answers, safety: [false, false], counts, voters: counts[0] + counts[1], forfeit: false, ...more });
   const log = [
@@ -3650,9 +3843,12 @@ test("punchline: best lines and titles from a night's log", () => {
   ok(["a", "b", "c"].every((x) => going[x] && !["brief", "novel"].includes(going[x])), `nobody is told how long their answers were (${JSON.stringify(going)})`);
   const quiet = titlesOf([], ["a", "b", "c"], {});
   ok(["a", "b", "c"].every((x) => quiet[x]), "nobody wrote a thing: everyone still goes home with something");
+  seed = seedWas;
 });
 
 test("punchline: a game saved before 2.0 plays on", () => {
+  // (the prompts are dealt from the shared random sequence: put it back, or every prompt added here deals the later games other cards)
+  const seedWas = seed;
   type PV = V<"punchline">;
   const t = setup(3);
   t.act("p0", { a: "start", game: "punchline" });
@@ -3667,9 +3863,12 @@ test("punchline: a game saved before 2.0 plays on", () => {
     else t.advance(20_000);
   }
   ok(t.view<PV>("p0").phase === "end" && !!t.view<PV>("p0").titles, "to the end, titles and all");
+  seed = seedWas;
 });
 
 test("punchline: the host chooses how the table plays it, until the first prompt has been played", () => {
+  // (the prompts are dealt from the shared random sequence: put it back, or every prompt added here deals the later games other cards)
+  const seedWas = seed;
   type PV = V<"punchline">;
   const t = setup(4);
   t.act("p0", { a: "start", game: "punchline" });
@@ -3702,9 +3901,12 @@ test("punchline: the host chooses how the table plays it, until the first prompt
   for (let i = 0; i < 3 && all().phase !== "result"; i++) t.g("p0", "next");
   t.g("p0", "choose", { say: true, packs: [], rounds: 3, named: true });
   ok(!all().how!.say && all().phase === "result", "not in the middle of it");
+  seed = seedWas;
 });
 
 test("punchline: 开口说 at an online table: the stage in turn, votes on the phones, nobody writes", () => {
+  // (the prompts are dealt from the shared random sequence: put it back, or every prompt added here deals the later games other cards)
+  const seedWas = seed;
   type PV = V<"punchline">;
   const t = setup(4);
   t.act("p0", { a: "start", game: "punchline" });
@@ -3766,6 +3968,7 @@ test("punchline: 开口说 at an online table: the stage in turn, votes on the p
   ok(v().phase === "end" && !!v().best?.length && v().best!.every((l) => l.said && !l.text), `the best of what was said, in nobody's words (${JSON.stringify(v().best?.[0])})`);
   t.g("p0", "again");
   ok(v().how!.say && v().rounds === 2 && !v().writing.length, "playing again goes on the same way");
+  seed = seedWas;
 });
 
 // (this game throws the shared dice more with every pile of prompts it gets, and some tests further down are
@@ -4139,7 +4342,42 @@ test("freeze: round 1 is only dance and freeze; then one new trick a round, then
   const none = planRound(9, { poses: false, slowmo: false, fakes: false }, was, int);
   ok(none.pose === -1 && !none.slowAt && !none.fakeAt && !none.fresh, "all off: always plain");
   for (const s of FREEZE_SONGS) ok(styleOf(s.id).bpm === s.bpm && s.old in GROOVES, `the server knows ${s.id}'s tempo, and what an older page plays for it`);
-  ok(STATUES.length === POSE_COUNT && POSES.length === POSE_COUNT, "the server, the pictograms and the 团子 count the same poses");
+  ok(POSES.length === POSE_COUNT, "the server and the pictograms count the same poses");
+});
+
+test("freeze: the statues strike what the wall shows, each its own", () => {
+  const ends = (l: Limb) => l[2];
+  const shape = (pose: number, seed = 0.5, round = 0) => bonesOf(rigOf(pose, seed, round), 1);
+  const joints = (b: ReturnType<typeof shape>) => [...b.arms, ...b.legs].flatMap((l) => [l[1], l[2]]).flatMap((p) => [p[0], p[1] - b.lift]);
+  const apart = (a: number[], b: number[]) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
+  for (let i = 0; i < POSE_COUNT; i++) {
+    const name = POSES[i].id;
+    for (const seed of [0, 0.2, 0.5, 0.77, 0.99]) {
+      const b = shape(i, seed);
+      const feet = b.legs.map(ends);
+      ok(Math.abs(Math.min(feet[0][1], feet[1][1]) - 0.075) < 1e-6, `${name}: standing on the floor`);
+      ok([...b.arms, ...b.legs].every((l) => l.every((p) => p[1] > 0.05 && p.every(Number.isFinite))), `${name}: nothing through the floor`);
+      ok(b.lift > 0.15 && b.lift < LEG[0] + LEG[1] + 0.1, `${name}: up on its legs (${b.lift.toFixed(2)})`);
+      // up where the picture has it up, down where it's down, out where it's out
+      const s = POSES[i].shape;
+      for (const [k, l] of [s.la, s.ra].entries()) {
+        const y = -Math.cos((l[0] * Math.PI) / 180) * 18 - Math.cos((l[1] * Math.PI) / 180) * 17;
+        const high = b.arms[k][2][1] - b.arms[k][0][1];
+        if (Math.abs(y) > 12) ok(Math.sign(high) === Math.sign(y) && Math.abs(high) > 0.1, `${name}: ${k ? "right" : "left"} hand ${y > 0 ? "up" : "down"}`);
+      }
+      const bent = POSES[i].shape.rl[0] > 50 && POSES[i].shape.rl[1] < -40;
+      ok(bent === feet[1][1] - feet[0][1] > 0.1, `${name}: ${bent ? "one leg" : "both feet"}`);
+    }
+    ok(apart(joints(shape(i, 0.3)), joints(shape(i, 0.3))) === 0, `${name}: the same on every phone`);
+    for (let k = 0; k < i; k++) ok(apart(joints(shape(i)), joints(shape(k))) > 0.12, `${name} can't be taken for ${POSES[k].id}`);
+  }
+  const free = new Set(Array.from({ length: 12 }, (_, r) => joints(shape(-1, 0.4, r)).map((v) => v.toFixed(2)).join()));
+  ok(free.size >= 6, `no pose asked for: caught some other way each round (${free.size} of 12)`);
+  const crown = bonesOf(crownRig(), 1);
+  ok(crown.arms.every((l) => l[2][1] > 1.2), "the winner's fists in the air");
+  const none = bonesOf(rigOf(2, 0.5), 0);
+  ok(none.lift === 0 && none.body === 1 && [...none.arms, ...none.legs].every((l) => l[2][0] === l[0][0] && l[2][1] === l[0][1]), "folded away: a 团子 with nothing sticking out");
+  ok(seedOf("p0") !== seedOf("p1") && seedOf("p0") === seedOf("p0") && seedOf("x") < 1, "everyone's own number");
 });
 
 test("freeze: only the host sets it up; the round's trick and times reach every phone", () => {
@@ -6950,9 +7188,10 @@ test("drama: whose stories: the host's groups come first, everyone's fill in, ot
 
 test("drama: every picture the backdrops ask for is there", () => {
   const dir = fileURLToPath(new URL("../public/drama/", import.meta.url));
-  // a scene's own picture is named for a built-in scene
-  const known = (name: string) => /^(classic|group-(cn|ca|sa|ph|kr|jp|ir|eu))$/.test(name) || (name.startsWith("scene-") && DRAMA_SCENES.some((s) => `scene-${s.id}` === name));
+  // a scene's own picture is named for a built-in scene, a famous one's for it
+  const known = (name: string) => /^(classic|group-(cn|ca|sa|ph|kr|jp|ir|eu))$/.test(name) || (name.startsWith("scene-") && DRAMA_SCENES.some((s) => `scene-${s.id}` === name)) || (name.startsWith("classic-") && DRAMA_CLASSICS.some((c) => `classic-${c.id}` === name));
   for (const name of DRAMA_DRAWN_ART) ok(known(name) && existsSync(`${dir}${name}.webp`), `${name}: a name the backdrop uses, with its file`);
+  ok(DRAMA_CLASSICS.every((c) => DRAMA_DRAWN_ART.has(`classic-${c.id}`)), "every famous scene has a set of its own");
   for (const k of ["family", "love", "office", "crime", "palace", "show"]) ok(existsSync(`${dir}kind-${k}.webp`), `kind-${k}: the first set's picture`);
   ok(existsSync(`${dir}stage.webp`) && existsSync(`${dir}pk.webp`), "the empty stage and the duel");
 });
@@ -7070,6 +7309,87 @@ test("drama: every famous scene in both languages, with its parts, its steps and
   ok(v.cast.length === 4 && !!v.peer === false, "four on stage, two watch and vote");
 });
 
+test("drama: a famous scene's original on the big screen, worked from the phones; and its steps read out", () => {
+  type V = V<"drama">;
+  const t = setup(4);
+  const s = () => t.eng.d.game!.s as { cast: string[]; classic: number | null };
+  t.eng.screenHello("tv-1", false);
+  t.eng.setScreens(1);
+  t.act("p0", { a: "start", game: "drama" });
+  t.g("p0", "config", { mode: "classic", cset: "zh", total: 2, steps: false });
+  ok(t.view<V>("p1").steps === false, "the host turns the steps' voice off before the show");
+  t.g("p0", "config", { steps: true });
+  t.g("p1", "want", { want: "act" });
+  t.g("p2", "want", { want: "act" });
+  t.g("p0", "start");
+  let v = t.view<V>("p3");
+  ok(v.phase === "brief" && !v.film && v.steps === true && (v.classic?.clips?.length ?? 0) >= 1, "a famous scene, and where its original is");
+  const cast = [...s().cast];
+  const first = v.endsAt;
+  t.advance(20_000);
+  t.g("p3", "film", { do: "open" });
+  v = t.view<V>("p0");
+  ok(!!v.film && v.film.n === 0 && !v.film.paused && v.film.vol === 70 && v.film.from === 0, "anyone at the table puts it on");
+  t.g("p3", "film", { do: "vol", vol: 90 });
+  t.g("p0", "film", { do: "vol", vol: 400 });
+  ok(t.view<V>("p1").film?.vol === 100, "louder, and no louder than it goes");
+  t.advance(30_000);
+  t.g("p1", "film", { do: "pause" });
+  t.advance(10_000);
+  ok(t.view<V>("p1").film?.paused === true && t.view<V>("p1").film?.from === 30, "paused where it was");
+  t.g("p1", "film", { do: "play" });
+  t.advance(30_000);
+  ok(clock > first && t.view<V>("p1").phase === "brief", "the curtain waits for it");
+  for (const c of cast) t.g(c, "ready");
+  ok(t.view<V>("p1").phase === "brief" && !!t.view<V>("p1").film, "even when they've all read their cards");
+  ok(!t.eng.screenAct("tv-1", { x: "film", n: 1, is: "over" }) && !t.eng.screenAct("tv-1", { x: "cut" }), "the big screen only speaks for the clip it's on, and only of that");
+  t.eng.screenAct("tv-1", { x: "film", n: 0, is: "over" });
+  t.eng.flush();
+  v = t.view<V>("p1");
+  ok(v.phase === "act" && !v.film, "it's over: up goes the curtain");
+  // the steps, during the act
+  const out = t.ids.find((id) => !cast.includes(id) && id !== "p0")!;
+  t.g(out, "steps", { on: false });
+  ok(t.view<V>("p1").steps === true, "not the audience's to switch off");
+  t.g(cast[0], "steps", { on: false });
+  ok(t.view<V>("p1").steps === false, "an actor can, in the middle of it");
+  t.g("p0", "steps", { on: true });
+  t.advance(5000);
+  const at = t.view<V>("p1").cue!.at;
+  t.g(cast[0], "cue", { at: 0, again: true });
+  ok(t.view<V>("p1").cue!.i === 0 && t.view<V>("p1").cue!.at > at, "once more: the same step from the top");
+  t.g("p1", "film", { do: "open" });
+  ok(!t.view<V>("p1").film, "no original in the middle of the act");
+  t.g(cast[0], "cut");
+  for (const id of t.ids.filter((x) => !cast.includes(x))) t.g(id, "vote", { stars: Object.fromEntries(cast.map((c) => [c, 4])) });
+  ok(t.view<V>("p1").phase === "reveal", "the stars");
+  t.g("p2", "film", { do: "open" });
+  ok(!!t.view<V>("p1").film, "and then the original, to compare");
+  // one that won't play: the spare, then nothing
+  const n = t.view<V>("p1").classic!.clips!.length;
+  for (let i = 0; i < n; i++) t.eng.screenAct("tv-1", { x: "film", n: i, is: "bad" });
+  t.eng.flush();
+  ok(t.view<V>("p1").film?.say === "bad" && t.view<V>("p1").film?.n === n - 1, "neither plays here: it says so");
+  t.g("p0", "film", { do: "close" });
+  ok(!t.view<V>("p1").film && t.view<V>("p1").phase === "reveal", "closed from a phone");
+  t.g("p2", "film", { do: "open" });
+  t.advance(STAMP_AFTER + 100);
+  t.g("p0", "next");
+  ok(t.view<V>("p1").phase === "brief" && !t.view<V>("p1").film, "the next act takes it off");
+
+  // no big screen: whoever is watching on their own phone has the curtain wait for them
+  const u = setup(4);
+  u.act("p0", { a: "start", game: "drama" });
+  u.g("p0", "config", { mode: "classic" });
+  u.g("p0", "start");
+  const ends = u.view<V>("p0").endsAt;
+  u.g("p3", "film", { do: "mine", secs: 120 });
+  ok(u.view<V>("p0").endsAt >= ends + 100_000 - 1000 && !u.view<V>("p0").film, "two minutes of film, and a while to read the card again");
+  u.g("p3", "film", { do: "mine", secs: 99_999 });
+  ok(u.view<V>("p0").endsAt <= clock + 16 * 60_000, "never for ever");
+  ok(u.view<V>("p0").dealtAt! <= clock, "and the lots aren't drawn again for it");
+});
+
 test("drama: read aloud: one reader, the host's set and kinds, the words for everyone once the reading starts, under three stars pays", () => {
   type V = V<"drama">;
   const t = setup(5);
@@ -7097,7 +7417,20 @@ test("drama: read aloud: one reader, the host's set and kinds, the words for eve
   ok(t.view<V>("p1").phase === "brief", "only the reader says they're ready");
   t.g("p2", "ready");
   v = t.view<V>("p1");
-  ok(v.phase === "act" && v.actMs === 180_000 && !v.twistAt && v.read!.lines.length === piece.lines.length, "three minutes, no twist, and every phone can follow along");
+  ok(v.phase === "act" && v.actMs === 300_000 && !v.twistAt && v.read!.lines.length === piece.lines.length, "five minutes at most, no twist, and every phone can follow along");
+  // it goes by itself: the reader's phone says which line they've got to
+  t.g("p2", "cue", { at: 0, to: 2 });
+  ok(t.view<V>("p1").cue?.i === 2, "the reader is on the third line: everyone sees it");
+  t.g("p2", "cue", { at: 0, to: 1 });
+  ok(t.view<V>("p1").cue?.i === 1, "a tap on a word further up: back to that line (whatever the phone last knew)");
+  t.g("p1", "cue", { at: 1, to: 3 });
+  t.g("p2", "cue", { at: 1, to: 99 });
+  t.g("p2", "cue", { at: 1, to: -1 });
+  t.g("p2", "cue", { at: 1, to: 1.5 });
+  t.g("p2", "cue", { at: 1, to: "2" });
+  ok(t.view<V>("p1").cue?.i === 1 && t.view<V>("p1").phase === "act", "not from the audience, and not to a line there isn't");
+  t.g("p0", "cue", { at: 1 });
+  ok(t.view<V>("p1").cue?.i === 2, "the host can still move it on a line");
   t.g("p2", "cut");
   ok(t.view<V>("p1").phase === "vote", "the reader says when they're done");
   t.g("p1", "vote", { guess: "p2", stars: { p2: 2 } });
@@ -7122,8 +7455,8 @@ test("drama: read aloud: one reader, the host's set and kinds, the words for eve
   ok(st().cast.join() === "p3", "two volunteers: whoever has read least goes first");
   ok(second.id !== piece.id && second.set === "en" && second.kind !== piece.kind && ["cry", "deadpan"].includes(second.kind), "another piece, and the kinds take turns");
   t.g("p3", "ready");
-  t.advance(180_000 + 1000);
-  ok(t.view<V>("p1").phase === "vote", "time's up: the vote");
+  t.g("p3", "cue", { at: 0, to: second.lines.length });
+  ok(t.view<V>("p1").phase === "vote", "past the last line, the reading is over");
   for (const a of ["p0", "p1", "p2", "p4"]) t.g(a, "vote", { stars: { p3: 5 } });
   v = t.view<V>("p1");
   ok(v.result!.stars.p3 === 5 && v.result!.best.join() === "p3" && !v.result!.losers.length && v.awards.p3 === 1, "five stars from everyone takes the trophy, and nobody pays");
@@ -7141,7 +7474,8 @@ test("drama: read aloud: one reader, the host's set and kinds, the words for eve
   const reader = "p1";
   ok(ust().cast.join() === reader && DRAMA_READINGS[ust().read!].id !== firstPiece.id, "another piece, and now the volunteer reads it");
   u.g(reader, "ready");
-  u.g(reader, "cut");
+  u.advance(300_000 + 1000);
+  ok(u.view<V>("p0").phase === "vote", "time's up: the vote");
   for (const a of u.ids.filter((id) => id !== reader)) u.g(a, "vote", { stars: { [reader]: 3 } });
   const r = u.view<V>("p0").result!;
   ok(r.stars[reader] === 3 && !r.losers.length && !r.best.length, "exactly three stars passes");
@@ -7473,6 +7807,8 @@ test("big screen: another table can have it while nobody is at the one it shows"
 });
 
 test("punchline: a host tap only moves the step it was made on", () => {
+  // (the prompts are dealt from the shared random sequence: put it back, or every prompt added here deals the later games other cards)
+  const seedWas = seed;
   const diceAfter = seed;
   const t = setup(4);
   t.act("p0", { a: "start", game: "punchline" });
@@ -7491,9 +7827,12 @@ test("punchline: a host tap only moves the step it was made on", () => {
   t.g("p0", "again", { step: v.step });
   ok(t.view<V<"punchline">>("p0").phase === "result", "play again only works at the end");
   seed = diceAfter;
+  seed = seedWas;
 });
 
 test("punchline: a host in a hurry never gets the last stamp on top of the next prompt", () => {
+  // (the prompts are dealt from the shared random sequence: put it back, or every prompt added here deals the later games other cards)
+  const seedWas = seed;
   type PV = V<"punchline">;
   const diceAfter = seed;
   const t = setup(4);
@@ -7526,6 +7865,7 @@ test("punchline: a host in a hurry never gets the last stamp on top of the next 
   u.advance(5000);
   ok(u.view<PV>("p0").phase === "present" && u.view<PV>("p0").match!.n === 2 && u.pens().length === 1, "one tap is enough");
   seed = diceAfter;
+  seed = seedWas;
 });
 
 test("big screen: sees every game, but nobody's secrets; a kicked id stays out", () => {
@@ -9907,7 +10247,7 @@ test("seven eight nine: with the table's own penalty the glass is a pot, counted
   for (let i = 0; i < 200 && plain.pens().length < 3; i++) {
     const v = plain.view<V<"dice">>("p0");
     if (v.phase === "roll") plain.g(v.turn, "roll");
-    else if (v.phase === "assign") plain.g(v.turn, "assign", { target: "p2" });
+    else if (v.phase === "assign") plain.g(v.turn, "assign", { target: plain.ids.find((id) => id !== v.turn) });
     else plain.g(v.turn, "next");
     plain.advance(1500);
   }
@@ -11671,6 +12011,27 @@ test("dj: how long the song is, and the bar dragged (Dec 21): the speaker says, 
   g("p1", "seek", { by: -30 });
   ok(Math.abs(clock - deck().song!.at - 168_000) < 5, "快退 30 秒 still");
   ok(nothing(g("p1", "seek", { to: "x" })) && nothing(g("p1", "seek", {})), "nonsense: nothing");
+});
+
+test("dj: an ad held the song back (Dec 22): the TV says when it really started, and the bar follows", () => {
+  const { e, g, sc, deck, land, advance } = dec21("PL22", ["Amy", "Ben"]);
+  g("p2", "req", { yt: [vid(1), "First", "A"] });
+  ok(!sc("place", { id: "x", at: clock, was: clock }), "no song playing: nothing");
+  land();
+  const id = deck().song!.id;
+  const was = deck().song!.at;
+  advance(17_000);
+  e.screenHello("tv-other", true, "dj");
+  ok(!e.screenAct("tv-other", { x: "place", id, at: clock - 2000, was }), "another screen can't say it");
+  ok(!sc("place", { id: "nope", at: clock - 2000, was }) && !sc("place", { id, at: "soon", was }) && !sc("place", { id, at: clock + 60_000, was }), "another song, or nonsense: nothing");
+  ok(sc("place", { id, at: clock - 2000, was }) && Math.abs(clock - deck().song!.at - 2000) < 5, "15 seconds of ads: the song's 2 seconds in, not 17");
+  ok(!sc("place", { id, at: clock - 2100, was: deck().song!.at }), "a tenth of a second: not worth saying");
+  const at = deck().song!.at;
+  g("p2", "seek", { to: 90 });
+  ok(!sc("place", { id, at: clock - 2300, was: at }) && Math.abs(clock - deck().song!.at - 90_000) < 5, "a phone dragged it meanwhile: the word from before that is dropped");
+  advance(1000);
+  g("p1", "pause", {});
+  ok(!sc("place", { id, at: clock - 5000, was: deck().song!.at }), "paused: nothing");
 });
 
 test("dj: 甩表情 and 全场沸腾 (Dec 21): throws go to every screen at once, nothing stored; they count for the night, for a singer, and fill one meter with everyone's; full, the stage goes off, then it rests", () => {

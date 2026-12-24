@@ -133,3 +133,17 @@
   - 哪个聊天改卡片上的东西（`GameModes.tsx` 的 `Modes`、`RuleStrip`、`GameSheet` 的 `CardNames`、`Landing`）都行，网页里那张跟着变；只要画的时候不直接碰 `window`、`document`（放进 effect 里）。`tests/visual/cards.spec.ts` 会比两张是不是一样。
   - 有自己网页的地址（两清、三个工具、跨年、春节、按场合挑）把自己要用的文件跟首页的一起下，不再等首页起来再要：两清快 14%，工具快 20–26%，其余 11–12%（`scripts/postbuild.ts` 的 `early`）。
   - 英文卡片上「4 to 15 players · 15 min」折行时那个点不再跑到第二行开头。
+- 2026-12-22 首页第一次下载腾出 1.2 KB（111.9 → 110.7，上限 112）：首页自己的文件里抄着大屏幕、联机桌、我的这三处要用的一百来个文件名，现在跟其他页面一样写在 `screens.tsx`（`loadTv`、`loadTable`、`loadMe`）。直接打开 /t/ABCD 和 /tv 不变慢（1.26、1.47 秒，前后一样），它们的网页提前要 `screens`。加新页面、新游戏照旧写进 `screens.tsx`，别在首页的文件里直接 `import()` 大东西。
+- 2026-12-22 每天自动巡查线上（`site/scripts/patrol.mjs`，凌晨 3:41 在 GitHub 上跑，2 分多钟）：地图里的每一页、每个游戏真的开一局的第一屏、没人链过去的几页，中英文各一遍，看有没有出错、少文件、空白、比手机宽；再看 Cloudflare 上每个部分最近一次出包成没成（失败时线上只是停在上一版，以前没人知道）。有问题开一个 issue 提到 Steve（GitHub 会发邮件给他），同样的问题不重复说，修好自己关掉。写好那天走了一遍：138 页都好。
+- 2026-12-22 分享出去的图：
+  - 首页自己的链接一直在发老图（深蓝底一个小标志）。新图 `og/default.jpg` 早就画好了，但出包时先找 .png，旁边那张老的 `default.png` 被拿走了。现在先找 .jpg；工具页、按场合挑也跟着换了。
+  - 还在用老平面标志的五个游戏换成自己的 3D 画面：谁是卧底（`scripts/art/undercover_how.py`）、到此一游、神回复、七八九、打碟（`scripts/art/link_pictures.py`）。
+  - 谁是卧底和神回复卡片上「怎么玩」的三张也换成它们自己的舞台（`undercover_how.py`、`punchline_how.py`；第一篇小红书就发谁是卧底）。最后两个还是线条图标的也换了：藏在人群里用它自己的摄影棚（`games/hide-crowd/tools/studio/card.mjs`），一起跳用它自己的舞台（`scripts/art/dance_how.py`），22 个游戏的 66 张里没有一张是线条图标了；一起跳的三句话改成现在的样子（投到电视或者一台手机、老师先教、跳完亮星星）。
+- 2026-12-22 用 iPhone 的引擎再看一遍（`@playwright/test` 的 webkit，和 Safari、微信里的是同一个）：
+  - 跨年夜和除夕当天，倒数的大金字在 iPhone 上少了两个冒号，每过一秒最后一位还空一下：Safari 不给「会动的、半透明的」子元素上金色（`background-clip: text`）。现在每个数字自己上色（`nye.css`）；以后写渐变字，字里面有东西要动的，也要一个一个上色。春节页那排数字也缩到两串鞭炮中间。
+  - 手机横着拿，首页「几个人」那一行下面被切掉 4 像素，小手机上「左右滑，转一转」压在顶栏底下。现在整行都在，提示放到桌沿上（`table.css`，`phones.spec.ts` 加了三种横着的手机）。
+  - 开了「减弱动态效果」的 iPhone，真心话大冒险的瓶子和桌子可能是空的：那时候画布只画一次，Safari 的引擎有时晚一拍才显示。现在停下来的那一下多画一次（`TruthTable.tsx`）。
+  - 给各个对话留了一个工具：`site/scripts/two-engines.mjs`，同一页用 Chrome 和 iPhone 的引擎各拍一张并排放，差得多的排在前面（怎么用在 site/README.md）。
+  - 量过不用管的：Linux 上的 webkit 不画 CSS 的透视（首页桌沿的灯看着是错的），画布总晚一拍。这两样是那台机器的毛病，真 iPhone 上没有，别照着它改。
+  - 每天的自动巡查现在走两遍，安卓的浏览器一遍、iPhone 的引擎一遍（`scripts/patrol.mjs`，工作流多装一个 webkit）。
+  - 比对截图用满四个核（`playwright.config.ts`，本来两个），春节检查两种语言一起跑：每次少等一分多钟。

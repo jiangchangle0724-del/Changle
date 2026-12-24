@@ -45,6 +45,8 @@ const options = {
   format: "iife",
   bundle: true,
   target: ["es2019", "chrome80", "safari14.1"],
+  // (two years younger than es2019, and both of those browsers have it: 两清's sums, src/engine/bill.ts)
+  supported: { bigint: true },
   jsx: "automatic",
   jsxImportSource: "preact",
   // `import picture from "./art/x.webp"` is the picture's address: the file goes out beside the

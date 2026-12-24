@@ -24,6 +24,11 @@ export function wants3d(): boolean {
   }
 }
 
+/** What the stage has turned out to be on this phone (Stage.tsx): in 3D, or drawn flat where there's no graphics chip or it couldn't keep up. A film of the game goes by it. */
+let stage: "3d" | "drawn" | "none" | undefined;
+export const stageIs = (how: NonNullable<typeof stage>) => void (stage = how);
+export const films3d = () => (stage ? stage === "3d" : wants3d());
+
 /** Whether the first frames are timed (the checks' browsers are slow on purpose, and skip it unless they ask). */
 export const watchFrames = () => !(import.meta.env.DEV && (window as unknown as { __limboGl?: boolean }).__limboGl === true) || (import.meta.env.DEV && (window as unknown as { __limboWatch?: boolean }).__limboWatch === true);
 

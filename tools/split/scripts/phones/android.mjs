@@ -221,6 +221,21 @@ async function friend() {
   say("12 pushed across", "it counts as paid", paid, paid > 0);
   await wait(1500);
   await picture("12 pushed across");
+
+  // marked by mistake: its row in 账目 opens it, and takes it back
+  await touch(page.getByRole("tab", { name: "账目" }));
+  const payment = page.locator("#split-list button.split-row", { hasText: "转给" });
+  await payment.waitFor();
+  await wait(1500);
+  await touch(payment);
+  await sheet.waitFor();
+  await wait(1500);
+  await look("13 a payment opened", { "take it back": inSheet("撤销已转") });
+  await touch(inSheet("撤销已转"));
+  await wait(1500);
+  const undone = (await page.getByText("撤销了，这笔又算没转").count()) > 0 && !(await payment.count());
+  say("14 taken back", "still to pay", undone, undone);
+  await picture("14 taken back");
 }
 
 // ---------- the one who starts it ----------
@@ -266,7 +281,8 @@ async function start() {
   if (!HERE) {
     await touch(inSheet("发给朋友"));
     // (the share sheet takes its time to come up on a slow machine, and the phone's back does nothing to it until it is)
-    const front = () => /(\S+)\/\S+/.exec(shell("dumpsys activity activities | grep -m1 -i topResumedActivity"))?.[1] ?? "nothing";
+    // (read here, not by a grep on the phone: one that stops at its first line, or finds none for a moment, is an error to adb)
+    const front = () => /topResumedActivity[^\n]*?(\S+)\/\S+/i.exec(shell("dumpsys activity activities"))?.[1] ?? "nothing";
     for (let i = 0; i < 20 && front().includes("chrome"); i++) await wait(1000);
     await wait(4000);
     await picture("27 handed to the phone's share sheet");

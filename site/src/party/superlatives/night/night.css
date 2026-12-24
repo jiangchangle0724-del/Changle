@@ -121,8 +121,20 @@
   line-height: 1.15;
   white-space: nowrap;
 }
+/* (as wide as the bar has left: on a narrow phone the name gives way, not the button beside it) */
+.aw-head,
 .aw-head > strong {
+  max-width: 100%;
+}
+.aw-head > strong {
+  overflow: hidden;
   font: 800 var(--text-lg) / 1.15 var(--font-display);
+  text-overflow: ellipsis;
+}
+@media (max-width: 350px) {
+  .aw-head-word {
+    display: none;
+  }
 }
 .aw-head.is-en > strong {
   font-size: var(--text-md);
@@ -355,7 +367,8 @@
   font: 800 var(--fs, 12cqw) / 1.12 var(--font-display);
   letter-spacing: -0.01em;
   text-wrap: balance;
-  overflow-wrap: anywhere;
+  /* (Sign.tsx, while it looks for the size) */
+  overflow-wrap: var(--cut, anywhere);
 }
 /* ！ and ？ at the end of a centred line: only the half of their box that has something in it */
 .aw-mark {
@@ -390,7 +403,7 @@
   white-space: nowrap;
 }
 .aw-sign-main:lang(en) {
-  overflow-wrap: break-word;
+  overflow-wrap: var(--cut, break-word);
 }
 .aw-sign-second {
   flex: none;
@@ -404,6 +417,101 @@
 .game-actions > .aw-step-back {
   flex: 0 0 var(--btn-lg, 60px);
   padding: 0;
+}
+
+/* one phone: the winners' stamp is the pause between two awards, so the foot's two buttons are on it too */
+.aw-after {
+  display: flex;
+  gap: var(--space-3);
+  width: 100%;
+}
+.aw-after > .btn {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  text-wrap: balance;
+}
+/* 收场, beside the button that goes on: only as wide as its words */
+:is(.game-actions, .aw-after) > .aw-wrap {
+  flex: none;
+  padding-inline: var(--space-4);
+}
+/* and once it asks, the longer answer has more of the row, and shows that it is another one */
+:is(.game-actions, .aw-after) > .aw-sure {
+  flex: 1 1 auto;
+}
+.aw-sure.is-photo {
+  animation: aw-asked var(--dur-emphasis) var(--ease-out);
+}
+@keyframes aw-asked {
+  from {
+    scale: 0.9;
+  }
+}
+@media (max-width: 380px) {
+  :is(.game-actions, .aw-after) > :is(.aw-wrap, .aw-sure) {
+    padding-inline: var(--space-3);
+  }
+  /* (three in a row on the host's phone: the words are worth more than their pictures) */
+  .game-actions > .aw-step-back ~ .btn > svg {
+    display: none;
+  }
+}
+/* in the sheet with the packs: the way to the photograph, under everything that only changes the next award */
+.aw-wrap-row {
+  display: grid;
+  gap: var(--space-2);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-line-soft);
+}
+.aw-wrap-row > .set-note {
+  text-align: center;
+}
+/* on the way out: the picture nobody has taken yet, over who drank how much (a long table's list would bury it) */
+.ui-sheet-body:has(> .aw-parting) {
+  display: flex;
+  flex-direction: column;
+}
+.ui-sheet-body:has(> .aw-parting) > * {
+  flex: none;
+}
+.aw-parting {
+  order: -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+  padding: var(--space-3);
+  border-radius: var(--r-panel);
+  background: color-mix(in oklab, var(--gel) 16%, var(--color-surface));
+}
+.aw-parting > .ui-art {
+  flex: none;
+  width: 56px;
+  height: auto;
+}
+/* (where its words would stand in a column one word wide, the button goes under them) */
+.aw-parting > p {
+  flex: 1 1 110px;
+  min-width: 0;
+  margin: 0;
+}
+.aw-parting strong {
+  display: block;
+  font-size: var(--text-md);
+  font-weight: 800;
+  line-height: 1.3;
+}
+.aw-parting small {
+  display: block;
+  margin-top: 2px;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+.aw-parting > .btn {
+  flex: 1 0 auto;
 }
 
 /* what hangs under it: swap the title, write one */
@@ -428,6 +536,15 @@
   padding: 0 var(--space-4);
   background: color-mix(in oklab, var(--color-bg) 74%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--aw-gold) 42%, transparent);
+}
+/* (three of them in one row: on a narrow phone the words do) */
+@media (max-width: 389px) {
+  .aw-tags .btn {
+    padding: 0 var(--space-3);
+  }
+  .aw-tags .btn > svg {
+    display: none;
+  }
 }
 
 /* ------------------------------------------------------------------ the cast */
@@ -1654,6 +1771,7 @@ button.aw-star:disabled {
   .aw-done,
   .aw-env-hint > svg,
   .aw-sign-main > .aw-mark,
+  .aw-sure.is-photo,
   .aw-star.is-on .aw-doll {
     animation: none;
   }
@@ -1753,18 +1871,17 @@ button.aw-last:active .aw-last-doll {
 .aw-last-cups[data-n="4"] > img {
   width: calc(var(--d) * 0.58);
 }
-/* (more than four: how many, across the middle of them) */
+/* (more than four: one of them, and how many, at its shoulder) */
 .aw-last-cups > b {
   position: absolute;
-  left: 50%;
-  bottom: 28%;
+  left: calc(50% + var(--d) * 0.2);
+  bottom: 42%;
   padding: 1px 9px 2px;
   border-radius: var(--r-pill);
   background: var(--aw-gold);
   box-shadow: 0 2px 10px color-mix(in oklab, var(--color-bg) 60%, transparent);
   color: var(--aw-ink);
   font: 800 var(--text-sm) / 1.2 var(--font-display);
-  translate: -50% 0;
 }
 /* whoever took the most stands in the light */
 .is-best .aw-last-doll::before {

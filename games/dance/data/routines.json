@@ -8,28 +8,84 @@
     "style": "square",
     "sections": [
       {
-        "move": "clap-2x",
-        "repeat": 4
+        "move": "march",
+        "repeat": 2
       },
       {
-        "move": "raise-arms",
-        "repeat": 4
+        "move": "side-step-touch",
+        "repeat": 2
       },
       {
-        "move": "side-wave",
-        "repeat": 4
+        "move": "heel-tap",
+        "repeat": 2
       },
       {
-        "move": "handkerchief-flower",
-        "repeat": 4
+        "move": "wipe",
+        "repeat": 2
       },
       {
-        "move": "clap-2x",
-        "repeat": 4
+        "move": "march",
+        "repeat": 1
       },
       {
-        "move": "handkerchief-flower",
-        "repeat": 4
+        "move": "side-step-touch",
+        "repeat": 1
+      },
+      {
+        "move": "heel-tap",
+        "repeat": 1
+      },
+      {
+        "move": "wipe",
+        "repeat": 1
+      },
+      {
+        "move": "march",
+        "repeat": 1
+      },
+      {
+        "move": "side-step-touch",
+        "repeat": 1
+      },
+      {
+        "move": "heel-tap",
+        "repeat": 1
+      },
+      {
+        "move": "wipe",
+        "repeat": 1
+      },
+      {
+        "move": "march",
+        "repeat": 1
+      },
+      {
+        "move": "side-step-touch",
+        "repeat": 1
+      },
+      {
+        "move": "heel-tap",
+        "repeat": 1
+      },
+      {
+        "move": "wipe",
+        "repeat": 1
+      },
+      {
+        "move": "march",
+        "repeat": 1
+      },
+      {
+        "move": "side-step-touch",
+        "repeat": 1
+      },
+      {
+        "move": "heel-tap",
+        "repeat": 1
+      },
+      {
+        "move": "wipe",
+        "repeat": 1
       }
     ],
     "warmup": "shoulder-roll",
@@ -44,28 +100,76 @@
     "style": "pop",
     "sections": [
       {
+        "move": "hand-jive-1",
+        "repeat": 1
+      },
+      {
+        "move": "hand-jive-2",
+        "repeat": 1
+      },
+      {
+        "move": "hand-jive-1",
+        "repeat": 1
+      },
+      {
+        "move": "hand-jive-2",
+        "repeat": 1
+      },
+      {
+        "move": "disco-roll",
+        "repeat": 2
+      },
+      {
         "move": "side-wave",
-        "repeat": 4
+        "repeat": 2
       },
       {
-        "move": "forward-push",
-        "repeat": 4
+        "move": "hand-jive-1",
+        "repeat": 1
       },
       {
-        "move": "open-arms",
-        "repeat": 4
+        "move": "hand-jive-2",
+        "repeat": 1
       },
       {
-        "move": "alternating-reach",
-        "repeat": 4
+        "move": "hand-jive-1",
+        "repeat": 1
       },
       {
-        "move": "forward-push",
-        "repeat": 4
+        "move": "hand-jive-2",
+        "repeat": 1
       },
       {
-        "move": "alternating-reach",
-        "repeat": 4
+        "move": "disco-roll",
+        "repeat": 2
+      },
+      {
+        "move": "side-wave",
+        "repeat": 2
+      },
+      {
+        "move": "hand-jive-1",
+        "repeat": 1
+      },
+      {
+        "move": "hand-jive-2",
+        "repeat": 1
+      },
+      {
+        "move": "hand-jive-1",
+        "repeat": 1
+      },
+      {
+        "move": "hand-jive-2",
+        "repeat": 1
+      },
+      {
+        "move": "disco-roll",
+        "repeat": 2
+      },
+      {
+        "move": "side-wave",
+        "repeat": 2
       }
     ],
     "warmup": "shoulder-roll",
@@ -80,10 +184,6 @@
     "style": "square",
     "sections": [
       {
-        "move": "side-step-touch",
-        "repeat": 2
-      },
-      {
         "move": "cross-step",
         "repeat": 2
       },
@@ -92,7 +192,11 @@
         "repeat": 2
       },
       {
-        "move": "march-clap",
+        "move": "walk-swing",
+        "repeat": 2
+      },
+      {
+        "move": "side-close",
         "repeat": 2
       },
       {
@@ -100,39 +204,55 @@
         "repeat": 2
       },
       {
-        "move": "raise-arms",
-        "repeat": 2
-      },
-      {
-        "move": "side-wave",
-        "repeat": 2
-      },
-      {
-        "move": "side-step-touch",
+        "move": "wipe",
         "repeat": 2
       },
       {
         "move": "cross-step",
-        "repeat": 2
+        "repeat": 1
       },
       {
         "move": "yangge-twist",
-        "repeat": 2
+        "repeat": 1
       },
       {
-        "move": "march-clap",
-        "repeat": 2
+        "move": "walk-swing",
+        "repeat": 1
+      },
+      {
+        "move": "side-close",
+        "repeat": 1
       },
       {
         "move": "handkerchief-flower",
         "repeat": 2
       },
       {
-        "move": "raise-arms",
+        "move": "wipe",
         "repeat": 2
       },
       {
-        "move": "side-wave",
+        "move": "cross-step",
+        "repeat": 1
+      },
+      {
+        "move": "yangge-twist",
+        "repeat": 1
+      },
+      {
+        "move": "walk-swing",
+        "repeat": 1
+      },
+      {
+        "move": "side-close",
+        "repeat": 1
+      },
+      {
+        "move": "handkerchief-flower",
+        "repeat": 2
+      },
+      {
+        "move": "wipe",
         "repeat": 2
       }
     ],
@@ -148,15 +268,7 @@
     "style": "pop",
     "sections": [
       {
-        "move": "side-step-touch",
-        "repeat": 2
-      },
-      {
-        "move": "march-clap",
-        "repeat": 2
-      },
-      {
-        "move": "heel-tap",
+        "move": "grapevine",
         "repeat": 2
       },
       {
@@ -168,39 +280,63 @@
         "repeat": 2
       },
       {
-        "move": "forward-push",
+        "move": "leg-curl",
         "repeat": 2
       },
       {
-        "move": "alternating-reach",
+        "move": "jazz-box",
         "repeat": 2
       },
       {
-        "move": "side-step-touch",
+        "move": "disco-fever",
         "repeat": 2
       },
       {
-        "move": "march-clap",
-        "repeat": 2
-      },
-      {
-        "move": "heel-tap",
-        "repeat": 2
+        "move": "grapevine",
+        "repeat": 1
       },
       {
         "move": "v-step",
-        "repeat": 2
+        "repeat": 1
       },
       {
         "move": "step-knee-lift",
+        "repeat": 1
+      },
+      {
+        "move": "leg-curl",
+        "repeat": 1
+      },
+      {
+        "move": "jazz-box",
         "repeat": 2
       },
       {
-        "move": "forward-push",
+        "move": "disco-fever",
         "repeat": 2
       },
       {
-        "move": "alternating-reach",
+        "move": "grapevine",
+        "repeat": 1
+      },
+      {
+        "move": "v-step",
+        "repeat": 1
+      },
+      {
+        "move": "step-knee-lift",
+        "repeat": 1
+      },
+      {
+        "move": "leg-curl",
+        "repeat": 1
+      },
+      {
+        "move": "jazz-box",
+        "repeat": 2
+      },
+      {
+        "move": "disco-fever",
         "repeat": 2
       }
     ],
@@ -216,15 +352,11 @@
     "style": "square",
     "sections": [
       {
-        "move": "handkerchief-flower",
-        "repeat": 1
-      },
-      {
         "move": "cross-step",
         "repeat": 1
       },
       {
-        "move": "yangge-twist",
+        "move": "cha-side",
         "repeat": 1
       },
       {
@@ -232,35 +364,7 @@
         "repeat": 1
       },
       {
-        "move": "kemusan-hand-twirl",
-        "repeat": 1
-      },
-      {
-        "move": "side-step-touch",
-        "repeat": 1
-      },
-      {
-        "move": "grapevine-turn",
-        "repeat": 1
-      },
-      {
-        "move": "march-clap",
-        "repeat": 1
-      },
-      {
-        "move": "squat-reach",
-        "repeat": 1
-      },
-      {
-        "move": "side-lunge-punch",
-        "repeat": 1
-      },
-      {
-        "move": "raise-arms",
-        "repeat": 1
-      },
-      {
-        "move": "handkerchief-flower",
+        "move": "arm-roll",
         "repeat": 1
       },
       {
@@ -268,7 +372,7 @@
         "repeat": 1
       },
       {
-        "move": "yangge-twist",
+        "move": "cha-side",
         "repeat": 1
       },
       {
@@ -276,11 +380,19 @@
         "repeat": 1
       },
       {
+        "move": "arm-roll",
+        "repeat": 1
+      },
+      {
+        "move": "jianzi",
+        "repeat": 1
+      },
+      {
         "move": "kemusan-hand-twirl",
         "repeat": 1
       },
       {
-        "move": "side-step-touch",
+        "move": "t-step",
         "repeat": 1
       },
       {
@@ -288,23 +400,19 @@
         "repeat": 1
       },
       {
-        "move": "march-clap",
+        "move": "jianzi",
         "repeat": 1
       },
       {
-        "move": "squat-reach",
+        "move": "kemusan-hand-twirl",
         "repeat": 1
       },
       {
-        "move": "side-lunge-punch",
+        "move": "t-step",
         "repeat": 1
       },
       {
-        "move": "raise-arms",
-        "repeat": 1
-      },
-      {
-        "move": "handkerchief-flower",
+        "move": "grapevine-turn",
         "repeat": 1
       },
       {
@@ -312,7 +420,7 @@
         "repeat": 1
       },
       {
-        "move": "yangge-twist",
+        "move": "cha-side",
         "repeat": 1
       },
       {
@@ -320,11 +428,35 @@
         "repeat": 1
       },
       {
+        "move": "arm-roll",
+        "repeat": 1
+      },
+      {
+        "move": "cross-step",
+        "repeat": 1
+      },
+      {
+        "move": "cha-side",
+        "repeat": 1
+      },
+      {
+        "move": "eight-step-sway",
+        "repeat": 1
+      },
+      {
+        "move": "arm-roll",
+        "repeat": 1
+      },
+      {
+        "move": "jianzi",
+        "repeat": 1
+      },
+      {
         "move": "kemusan-hand-twirl",
         "repeat": 1
       },
       {
-        "move": "side-step-touch",
+        "move": "t-step",
         "repeat": 1
       },
       {
@@ -332,19 +464,23 @@
         "repeat": 1
       },
       {
-        "move": "march-clap",
+        "move": "jianzi",
         "repeat": 1
       },
       {
-        "move": "squat-reach",
+        "move": "kemusan-hand-twirl",
         "repeat": 1
       },
       {
-        "move": "side-lunge-punch",
+        "move": "t-step",
         "repeat": 1
       },
       {
-        "move": "raise-arms",
+        "move": "grapevine-turn",
+        "repeat": 1
+      },
+      {
+        "move": "eight-step-sway",
         "repeat": 1
       }
     ],
@@ -353,142 +489,142 @@
   },
   {
     "id": "pop-hard",
-    "name_zh": "全身节拍挑战",
-    "name_en": "Full body pop challenge",
+    "name_zh": "派对舞步时光机",
+    "name_en": "Party moves through the years",
     "difficulty": "hard",
     "bpm": 128,
     "style": "pop",
     "sections": [
       {
-        "move": "alternating-reach",
+        "move": "charleston",
         "repeat": 1
       },
       {
-        "move": "v-step",
+        "move": "twist",
         "repeat": 1
       },
       {
-        "move": "heel-tap",
+        "move": "swim",
         "repeat": 1
       },
       {
-        "move": "step-knee-lift",
+        "move": "disco-fever",
         "repeat": 1
       },
       {
-        "move": "squat-reach",
+        "move": "charleston",
         "repeat": 1
       },
       {
-        "move": "side-lunge-punch",
+        "move": "twist",
         "repeat": 1
       },
       {
-        "move": "grapevine-turn",
+        "move": "swim",
         "repeat": 1
       },
       {
-        "move": "kemusan-hand-twirl",
+        "move": "disco-fever",
         "repeat": 1
       },
       {
-        "move": "eight-step-sway",
+        "move": "cabbage-patch",
         "repeat": 1
       },
       {
-        "move": "march-clap",
+        "move": "running-man",
         "repeat": 1
       },
       {
-        "move": "forward-push",
+        "move": "raise-roof",
         "repeat": 1
       },
       {
-        "move": "alternating-reach",
+        "move": "floss",
         "repeat": 1
       },
       {
-        "move": "v-step",
+        "move": "cabbage-patch",
         "repeat": 1
       },
       {
-        "move": "heel-tap",
+        "move": "running-man",
         "repeat": 1
       },
       {
-        "move": "step-knee-lift",
+        "move": "raise-roof",
         "repeat": 1
       },
       {
-        "move": "squat-reach",
+        "move": "floss",
         "repeat": 1
       },
       {
-        "move": "side-lunge-punch",
+        "move": "charleston",
         "repeat": 1
       },
       {
-        "move": "grapevine-turn",
+        "move": "twist",
         "repeat": 1
       },
       {
-        "move": "kemusan-hand-twirl",
+        "move": "swim",
         "repeat": 1
       },
       {
-        "move": "eight-step-sway",
+        "move": "disco-fever",
         "repeat": 1
       },
       {
-        "move": "march-clap",
+        "move": "charleston",
         "repeat": 1
       },
       {
-        "move": "forward-push",
+        "move": "twist",
         "repeat": 1
       },
       {
-        "move": "alternating-reach",
+        "move": "swim",
         "repeat": 1
       },
       {
-        "move": "v-step",
+        "move": "disco-fever",
         "repeat": 1
       },
       {
-        "move": "heel-tap",
+        "move": "cabbage-patch",
         "repeat": 1
       },
       {
-        "move": "step-knee-lift",
+        "move": "running-man",
         "repeat": 1
       },
       {
-        "move": "squat-reach",
+        "move": "raise-roof",
         "repeat": 1
       },
       {
-        "move": "side-lunge-punch",
+        "move": "floss",
         "repeat": 1
       },
       {
-        "move": "grapevine-turn",
+        "move": "cabbage-patch",
         "repeat": 1
       },
       {
-        "move": "kemusan-hand-twirl",
+        "move": "running-man",
         "repeat": 1
       },
       {
-        "move": "eight-step-sway",
+        "move": "raise-roof",
         "repeat": 1
       },
       {
-        "move": "march-clap",
+        "move": "floss",
         "repeat": 1
       },
       {
-        "move": "forward-push",
+        "move": "raise-roof",
         "repeat": 1
       }
     ],

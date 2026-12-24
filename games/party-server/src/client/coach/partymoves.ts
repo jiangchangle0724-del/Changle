@@ -5,10 +5,16 @@
 // a call's move (the Cha-Cha Slide's) is counted from where the call puts it, so its p starts at 0.
 //
 // Sides are the players': R is their right, the screen's right (+x); the coach is their mirror.
-import { CLAP, P, TAU, UP, both, countAt as at, ease, elbows, feet, footOf, hand, palms, type MoveAnim } from "./kit";
-import { BASE, keys, type Ease, type Part, type Pose } from "./pose";
+import { CLAP, P, TAU, UP, both, countAt as at, ease, elbows, feet, fingers, footOf, hand, palms, type MoveAnim } from "./kit";
+import { BASE, keys, type Ease, type Part, type Pose, type V3 } from "./pose";
 
 const S: Record<string, MoveAnim> = {};
+/** a hand on the hip */
+const HIP = (side: 1 | -1): Part => hand(side, [0.198, -0.375, 0], [-1, 0, -0.1], [1, 0, -0.35], [-0.2, -0.5, 0.84]);
+/** a flat hand at the forehead against the sun, that side's elbow out; `x`: how far out the wrist is */
+const VISOR = (side: 1 | -1, x = 0.185): Part => hand(side, [x, 0.292, 0.105], [0, -1, 0.2], [1, 0.1, -0.2], [-0.92, 0.02, 0.24]);
+/** the hands open beside the face, the palms to the room */
+const BESIDE = (x: number, y: number, z = 0.15): Part => P(both(x, y, z), palms(0, 0.05, 1), fingers(-0.1, 1, 0.02), elbows(0.9, -0.9, -0.1));
 const other = (side: 1 | -1) => (side > 0 ? -1 : 1) as 1 | -1;
 
 /** arms loose, elbows bent, the hands at the belt, swung a little towards one side (-1 to 1) */
@@ -380,7 +386,7 @@ S["cha-charlie"] = {
 /** a step out to one side and the other foot touching in by it, a clap on the touch */
 const stepTouch = (side: 1 | -1, touch: boolean): Part =>
   side > 0 ? { fR: { x: 0.24 }, fL: touch ? { x: 0.06, lift: 0.02, pitch: -0.3 } : { x: -0.12 }, px: (touch ? 0.1 : 0.06) } : { fL: { x: -0.24 }, fR: touch ? { x: -0.06, lift: 0.02, pitch: -0.3 } : { x: 0.12 }, px: (touch ? -0.1 : -0.06) };
-const OPEN_HANDS: Part = P(both(0.2, -0.1, 0.28), palms(-1, 0, 0.2), elbows(0.7, -0.7, -0.3));
+const OPEN_HANDS: Part = P(both(0.2, -0.1, 0.28), palms(-1, 0, 0.2), fingers(0.1, 0.62, 0.78), elbows(0.7, -0.7, -0.3));
 S["ymca-groove"] = {
   len: 8,
   groove: 0.8,
@@ -423,13 +429,13 @@ S["ymca-letters"] = {
   // each letter lands on its beat and holds it
   pose: keys(BASE, 8, [
     [0, Y, "hit"],
-    [0.72, Y],
+    [0.62, Y],
     [1, M, "hit"],
-    [1.72, M],
+    [1.62, M],
     [2, C, "hit"],
-    [2.72, C],
+    [2.62, C],
     [3, A, "hit"],
-    [3.72, A],
+    [3.45, A],
     // 5-8: clapping on, stepping side to side ("it's fun to stay at the…")
     [4, P(OPEN_HANDS, stepTouch(1, false)), "snap"],
     [5, P(CLAP, stepTouch(1, true)), "hit"],
@@ -467,9 +473,9 @@ S["wm-whip2"] = {
   pose: keys(BASE, 8, [[0, WHIP, "hit"], [0.6, WHIP], [1, P(CHEST_FISTS, feet(0.15)), "snap"], [2, WHIP, "hit"], [3.6, WHIP], ...naeNaeKeys]),
 };
 
-/** "watch me": both index fingers to the eyes, then out at the room, then the shoulders bouncing */
-const POINT_EYES: Part = P(both(0.07, 0.17, 0.12), palms(0, 0, -1), elbows(1, -0.3, -0.2));
-const POINT_OUT: Part = P(both(0.16, 0.05, 0.52), palms(0, -0.3, 1), elbows(1, -0.3, -0.3));
+/** "watch me": two fingers at your own eyes, then out at the room, then the shoulders bouncing */
+const POINT_EYES: Part = P(hand(1, [0.075, -0.015, 0.275], [-0.15, 0, -1], [0.8, -0.8, 0], [-0.16, 0.95, -0.2]), HIP(-1), { hPitch: 0.04 });
+const POINT_OUT: Part = P(hand(1, [0.24, 0.02, 0.5], [-0.35, -1, 0], [0.6, -1, -0.2], [0.02, 0.1, 1]), HIP(-1), { hYaw: 0.05 });
 S["wm-watch"] = {
   len: 8,
   groove: 0.9,
@@ -567,7 +573,7 @@ S["wm-yule"] = {
 };
 
 /** the duff: the hands open beside the face, bouncing from side to side, the hips popping */
-const duff = (side: 1 | -1): Part => P(both(0.17, 0.12, 0.2), palms(0, 0.1, 1), elbows(1, -0.6, -0.2), feet(0.18), { px: 0.08 * side, roll: -0.08 * side, cRoll: 0.04 * side, hRoll: 0.05 * side });
+const duff = (side: 1 | -1): Part => P(BESIDE(0.2, 0.06), feet(0.18), { px: 0.08 * side, roll: -0.08 * side, cRoll: 0.04 * side, hRoll: 0.05 * side });
 S["wm-duff"] = {
   len: 8,
   groove: 0.8,
@@ -602,14 +608,17 @@ S["ketchup-hands"] = {
   ]),
   extra: (p, o) => {
     const { q } = at(p);
-    if (q < 6) return;
+    // (in from the thumbs and out to the first cross, without a jump)
+    const k = ease((q - 5.4) / 0.6) * (1 - ease((q - 7.4) / 0.6));
+    if (k <= 0) return;
     const a = 2 * TAU * (q - 6);
-    o.hR = [0.04, -0.16 + 0.06 * Math.sin(a), 0.3 + 0.06 * Math.cos(a)];
-    o.hL = [-0.04, -0.16 - 0.06 * Math.sin(a), 0.3 - 0.06 * Math.cos(a)];
+    const to = (v: V3, w: V3): V3 => [v[0] + (w[0] - v[0]) * k, v[1] + (w[1] - v[1]) * k, v[2] + (w[2] - v[2]) * k];
+    o.hR = to(o.hR, [0.04, -0.16 + 0.06 * Math.sin(a), 0.3 + 0.06 * Math.cos(a)]);
+    o.hL = to(o.hL, [-0.04, -0.16 - 0.06 * Math.sin(a), 0.3 - 0.06 * Math.cos(a)]);
   },
 };
 /** "an de bugui, an de buididipí": the right hand to the forehead (looking out), the left on the hip, a wiggle */
-const LOOK: Part = P(hand(1, [0.02, 0.18, 0.2], [0, -1, 0.1], [1, 0.1, -0.2]), hand(-1, [0.215, -0.4, -0.01], [-1, 0, -0.3], [1, 0, -0.25]), feet(0.15), { hYaw: 0.15 });
+const LOOK: Part = P(VISOR(1), HIP(-1), feet(0.15), { hYaw: 0.15 });
 S["ketchup-head"] = {
   len: 8,
   groove: 0.6,
@@ -634,8 +643,8 @@ S["ketchup-sway"] = {
 
 // ---------- Gee (Girls' Generation): the crab step on "Gee gee gee gee, baby baby baby", the chorus' sparkling eyes
 
-/** loose fists by the chin, cute */
-const CHIN_FISTS: Part = P(both(0.09, 0.08, 0.22), palms(-0.4, 0, -1), elbows(1, -0.6, -0.1));
+/** loose fists under the chin, cute */
+const CHIN_FISTS: Part = P(both(0.062, -0.055, 0.185), palms(-0.4, 0, -1), fingers(-0.12, 1, -0.06), elbows(0.7, -1, -0.1));
 S["gee-groove"] = {
   len: 8,
   groove: 0.9,
@@ -667,13 +676,13 @@ S["gee-crab"] = {
   },
 };
 
-/** the hands by the eyes, the fingers flashing open and shut (sparkle), the head turning away dazzled */
+/** the hands beside the eyes, the fingers flashing open and shut (sparkle), the head turning away dazzled */
 S["gee-sparkle"] = {
   len: 8,
   groove: 0.7,
   pose: keys(BASE, 4, [
-    [0, P(feet(0.14), both(0.11, 0.16, 0.16), palms(0, 0, 1), elbows(1, -0.5, -0.1), { hYaw: 0.15 })],
-    [2, P(feet(0.14), both(0.13, 0.17, 0.16), palms(0, 0, 1), elbows(1, -0.5, -0.1), { hYaw: -0.15, px: -0.03 })],
+    [0, P(feet(0.14), BESIDE(0.19, 0.1), { hYaw: 0.15 })],
+    [2, P(feet(0.14), BESIDE(0.205, 0.11), { hYaw: -0.15, px: -0.03 })],
   ]),
   extra: (p, o) => {
     // the flashing: the palms turning out and back, twice a beat
@@ -703,7 +712,7 @@ S["gee-surprise"] = {
 S["gee-shiver"] = {
   len: 8,
   groove: 0.3,
-  pose: keys(BASE, 8, [[0, P(feet(0.13), { hR: [-0.16, -0.08, 0.16], hL: [0.16, -0.06, 0.14], pR: [-1, 0, -0.2], pL: [1, 0, -0.2], eR: [0.8, -0.6, 0.1], eL: [-0.8, -0.6, 0.1] }, { py: -0.03 })]]),
+  pose: keys(BASE, 8, [[0, P(feet(0.13), { hR: [-0.11, -0.12, 0.17], hL: [0.11, -0.10, 0.24], pR: [-0.2, 0, -1], pL: [0.2, 0, -1], qR: [-0.93, 0.35, -0.1], qL: [0.93, 0.35, -0.1], eR: [0.55, -1, 0.2], eL: [-0.55, -1, 0.2] }, { py: -0.03 })]]),
   extra: (p, o) => {
     const s = 0.035 * Math.sin(4 * TAU * p);
     o.px += s;
@@ -714,19 +723,20 @@ S["gee-shiver"] = {
 };
 
 /** shy: the hands on the cheeks, swaying side to side */
+const CHEEKS: Part = P(both(0.104, 0.018, 0.128), palms(-0.8, 0, -0.6), fingers(0, 0.97, -0.18), elbows(0.7, -1, 0));
 S["gee-shy"] = {
   len: 8,
   groove: 0.6,
   pose: keys(BASE, 4, [
-    [0, P(feet(0.12), both(0.1, 0.12, 0.12), palms(-1, 0, -0.3), elbows(1, -0.6, -0.1), { px: 0.04, roll: -0.05, hRoll: -0.15 })],
-    [2, P(feet(0.12), both(0.1, 0.12, 0.12), palms(-1, 0, -0.3), elbows(1, -0.6, -0.1), { px: -0.04, roll: 0.05, hRoll: 0.15 })],
+    [0, P(feet(0.12), CHEEKS, { px: 0.04, roll: -0.05, hRoll: -0.12 })],
+    [2, P(feet(0.12), CHEEKS, { px: -0.04, roll: 0.05, hRoll: 0.12 })],
   ]),
 };
 
 // ---------- 海草舞: the arms swaying overhead like seaweed
 
 /** the hands up by the head, the elbows out, the body swaying with the current to one side (the video's dancers: the wrists twisting like seaweed) */
-const weed = (side: 1 | -1): Part => P(palms(0, 0, 1), elbows(1, -0.2, -0.3), { hR: [0.2 + 0.06 * side, 0.3, 0.1], hL: [-0.2 + 0.06 * side, 0.3, 0.1], px: -0.05 * side, roll: 0.06 * side, cRoll: -0.08 * side, hRoll: -0.05 * side }, feet(0.15));
+const weed = (side: 1 | -1): Part => P(palms(0, 0, 1), elbows(1, -0.2, -0.3), { hR: [0.27 + 0.06 * side, 0.3, 0.1], hL: [-0.27 + 0.06 * side, 0.3, 0.1], px: -0.05 * side, roll: 0.06 * side, cRoll: -0.08 * side, hRoll: -0.05 * side }, feet(0.15));
 /** the hands waving like water in front, low */
 const waves = (side: 1 | -1): Part => P(feet(0.15), { hR: [0.34 + 0.14 * side, -0.16 + 0.05 * side, 0.3], hL: [-0.34 + 0.14 * side, -0.16 - 0.05 * side, 0.3], pR: [0, -1, 0.3], pL: [0, -1, 0.3], eR: [1, -0.3, -0.3], eL: [-1, -0.3, -0.3], px: 0.05 * side, py: -0.04, roll: -0.04 * side });
 S["hc-seaweed"] = {
@@ -751,7 +761,7 @@ S["hc-seaweed"] = {
 };
 
 /** a hand shading the eyes, looking out over the sea to one side */
-const lookOut = (side: 1 | -1): Part => P(hand(side, [0.03, 0.17, 0.2], [0, -1, 0.2], [1, 0.2, -0.2]), hand(other(side), [0.215, -0.4, -0.01], [-1, 0, -0.3], [1, 0, -0.25]), feet(0.15), { hYaw: 0.35 * side, cYaw: 0.12 * side, px: 0.04 * side });
+const lookOut = (side: 1 | -1): Part => P(VISOR(side, 0.2), HIP(other(side)), feet(0.15), { hYaw: 0.35 * side, cYaw: 0.12 * side, px: 0.04 * side });
 S["hc-look"] = {
   len: 8,
   groove: 0.6,
@@ -772,7 +782,7 @@ S["hc-float"] = {
   ]),
 };
 /** "人生啊 如梦啊": the hands together by the cheek, as if asleep, swaying */
-const dream = (side: 1 | -1): Part => P(feet(0.13), { hR: [0.06 * side + 0.02, 0.1, 0.12], hL: [0.06 * side - 0.02, 0.1, 0.12], pR: [-1, 0, 0], pL: [1, 0, 0], eR: [0.8, -0.6, -0.1], eL: [-0.8, -0.6, -0.1], hRoll: -0.3 * side, roll: -0.05 * side, px: 0.04 * side });
+const dream = (side: 1 | -1): Part => P(feet(0.13), { hR: [0.14 * side + 0.022, -0.01, 0.13], hL: [0.14 * side - 0.022, -0.01, 0.13], pR: [-1, 0, 0], pL: [1, 0, 0], qR: [-0.1 * side, 1, -0.08], qL: [-0.1 * side, 1, -0.08], eR: [0.6, -1, 0], eL: [-0.6, -1, 0], hRoll: -0.3 * side, roll: -0.05 * side, px: 0.04 * side });
 S["hc-dream"] = {
   len: 8,
   groove: 0.4,
@@ -790,8 +800,8 @@ S["hc-where"] = {
   pose: keys(BASE, 8, [
     [0, P(feet(0.14), { hR: [0.03, -0.06, 0.24], hL: [-0.03, -0.06, 0.24], pR: [-0.6, 0, 1], pL: [0.6, 0, 1], eR: [0.9, -0.5, -0.2], eL: [-0.9, -0.5, -0.2] }), "snap"],
     [3.4, P(feet(0.14), { hR: [0.03, -0.06, 0.24], hL: [-0.03, -0.06, 0.24], pR: [-0.6, 0, 1], pL: [0.6, 0, 1], eR: [0.9, -0.5, -0.2], eL: [-0.9, -0.5, -0.2] })],
-    [4, P(feet(0.14), hand(1, [0.3, 0.1, 0.5], [0, 0.2, 1], [1, -0.2, -0.3]), hand(-1, [0.215, -0.4, -0.01], [-1, 0, -0.3], [1, 0, -0.25]), { pz: 0.05, hYaw: 0.15 }), "snap"],
-    [7.4, P(feet(0.14), hand(1, [0.3, 0.1, 0.5], [0, 0.2, 1], [1, -0.2, -0.3]), hand(-1, [0.215, -0.4, -0.01], [-1, 0, -0.3], [1, 0, -0.25]), { pz: 0.05, hYaw: -0.1 })],
+    [4, P(feet(0.14), hand(1, [0.3, 0.1, 0.5], [0, 0.2, 1], [1, -0.2, -0.3]), HIP(-1), { pz: 0.05, hYaw: 0.15 }), "snap"],
+    [7.4, P(feet(0.14), hand(1, [0.3, 0.1, 0.5], [0, 0.2, 1], [1, -0.2, -0.3]), HIP(-1), { pz: 0.05, hYaw: -0.1 })],
   ]),
 };
 /** the rap: stepping side to side, a fist pumping on every other beat */
@@ -812,8 +822,8 @@ S["hc-hero"] = {
   pose: keys(BASE, 8, [
     [0, P(feet(0.12), both(0.08, -0.36, 0.22), palms(-0.3, 1, 0.3), elbows(1, -0.3, -0.3), { py: -0.08, cPitch: 0.1 })],
     [3.4, P(feet(0.12), both(0.08, -0.36, 0.22), palms(-0.3, 1, 0.3), elbows(1, -0.3, -0.3), { py: -0.08, cPitch: 0.1 })],
-    [4, P(feet(0.2), hand(1, [0.14, 0.58, 0.08], [0, 0.2, 1], [1, 0, -0.3]), hand(-1, [0.215, -0.4, -0.01], [-1, 0, -0.3], [1, 0, -0.25]), { hPitch: -0.15 }), "hit"],
-    [7.4, P(feet(0.2), hand(1, [0.14, 0.58, 0.08], [0, 0.2, 1], [1, 0, -0.3]), hand(-1, [0.215, -0.4, -0.01], [-1, 0, -0.3], [1, 0, -0.25]), { hPitch: -0.15 })],
+    [4, P(feet(0.2), hand(1, [0.14, 0.58, 0.08], [0, 0.2, 1], [1, 0, -0.3]), HIP(-1), { hPitch: -0.15 }), "hit"],
+    [7.4, P(feet(0.2), hand(1, [0.14, 0.58, 0.08], [0, 0.2, 1], [1, 0, -0.3]), HIP(-1), { hPitch: -0.15 })],
   ]),
 };
 
@@ -823,7 +833,7 @@ S["hc-hero"] = {
 const sleeve = (side: 1 | -1): Part => P(hand(side, [0.52, 0.02, 0.12], [0, -1, 0.3], [1, -0.1, -0.3]), hand(other(side), [0.04, -0.08, 0.22], [0, 0, -1], [1, -0.6, -0.1]), stepTouch(side, false), { roll: -0.05 * side, hRoll: 0.08 * side });
 const WIDE: Part = P(both(0.52, 0.04, 0.12), palms(0, -1, 0.3), elbows(1, -0.1, -0.3));
 const CROSSED_FRONT: Part = { hR: [-0.08, -0.08, 0.3], hL: [0.08, -0.06, 0.28], pR: [0, 0, 1], pL: [0, 0, 1], eR: [0.8, -0.6, -0.2], eL: [-0.8, -0.6, -0.2] };
-const HEAD_HANDS: Part = P(both(0.18, 0.3, 0.12), palms(0, 0, 1), elbows(1, -0.1, -0.3));
+const HEAD_HANDS: Part = BESIDE(0.25, 0.2, 0.1);
 /** a knee lifted high in front, the other leg standing */
 const knee = (side: 1 | -1): Part => (side > 0 ? { fR: { x: 0.06, z: 0.14, lift: 0.3, pitch: -0.4 }, fL: { x: -0.1 }, py: 0.01 } : { fL: { x: -0.06, z: 0.14, lift: 0.3, pitch: -0.4 }, fR: { x: 0.1 }, py: 0.01 });
 S["gj-sway"] = {
@@ -897,7 +907,7 @@ S["gj-sing"] = {
     [0.8, P(WIDE, feet(0.15)), "snap"],
     [2, P(HEAD_HANDS, knee(1)), "hit"],
     [3, P(WIDE, feet(0.15)), "hit"],
-    [4, P(both(0.1, 0.12, 0.18), palms(0, 0, 1), elbows(1, -0.6, -0.1), feet(0.13)), "hit"],
+    [4, P(BESIDE(0.21, 0.06), feet(0.13)), "hit"],
     [6, P(HEAD_HANDS, knee(-1)), "hit"],
     [7, P(WIDE, feet(0.15)), "hit"],
   ]),

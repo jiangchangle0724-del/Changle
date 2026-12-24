@@ -5,10 +5,12 @@
 import { render as paint, type JSX } from "preact";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import { MOVES, moveById, type Move } from "../shared/catalog";
+import { STEP_SHELVES } from "../shared/songmoves";
 import { SONGS, songById, songMoves } from "../shared/songs";
 import { themeOf } from "../shared/themes";
 import { songOfMove } from "./coach/style";
 import { el, getLang, pageClock, setLang, tr } from "./common";
+import { Hall } from "./hall";
 import { cover } from "./phone/pictures";
 import type { Show } from "./stage/show";
 import { loadStage } from "./stage/load";
@@ -62,11 +64,12 @@ function Room() {
     if (on) on.parentElement!.scrollLeft = on.offsetLeft - on.parentElement!.clientWidth / 2 + on.offsetWidth / 2;
   }, []);
   const t = themeOf(song);
-  const list = song ? songMoves(songById(song)!).flatMap((id) => moveById(id) ?? []) : MOVES;
+  const shelves = song ? [{ zh: "", en: "", moves: songMoves(songById(song)!) }] : STEP_SHELVES;
   return (
     <div class="room" style={{ "--a": t.a, "--b": t.b, "--n": t.neon, "--c": t.a } as JSX.CSSProperties}>
       <header class="top">
-        <h1 class="brand">{tr("练动作", "Learn the moves")}</h1>
+        <Hall />
+        <h1 class="brand">{tr("练动作", "Practice")}</h1>
         <a class="chip" href="/party">{tr("一起跳", "Dance Along")}</a>
         <button type="button" class="chip" onClick={() => (setLang(getLang() === "zh" ? "en" : "zh"), render())}>{getLang() === "zh" ? "EN" : "中文"}</button>
       </header>
@@ -103,28 +106,33 @@ function Room() {
         </section>
       </main>
       <nav class="room-songs" aria-label={tr("歌", "Songs")}>
-        {[...SONGS.filter((s) => s.dance).map((s) => s.id), null].map((id) => {
+        {[null, ...SONGS.map((s) => s.id)].map((id) => {
           const c = themeOf(id);
           return (
-            <button key={id ?? "library"} type="button" class={`room-song${id === song ? " is-on" : ""}`} aria-pressed={id === song} style={{ "--a": c.a, "--b": c.b, "--n": c.neon } as JSX.CSSProperties} onClick={() => ((song = id), choose(id ? moveById(songMoves(songById(id)!)[0]!)! : MOVES[0]!))}>
+            <button key={id ?? "library"} type="button" class={`room-song${id === song ? " is-on" : ""}`} aria-pressed={id === song} style={{ "--a": c.a, "--b": c.b, "--n": c.neon } as JSX.CSSProperties} onClick={() => ((song = id), choose(moveById(id ? songMoves(songById(id)!)[0]! : STEP_SHELVES[0]!.moves[0]!)!))}>
               <img src={cover(id ?? "square-easy")} alt="" width="480" height="600" loading="lazy" />
-              <span>{id ? songTitle(songById(id)!) : tr("练习舞", "Practice")}</span>
+              <span>{id ? songTitle(songById(id)!) : tr("真舞步", "Real steps")}</span>
             </button>
           );
         })}
       </nav>
-      <ul class="room-moves">
-        {list.map((m) => (
-          <li key={m.id}><button type="button" class={m.id === move.id ? "is-on" : ""} aria-pressed={m.id === move.id} onClick={() => choose(m)}>{moveName(m)}</button></li>
-        ))}
-      </ul>
+      {shelves.map((s) => (
+        <section key={s.zh} class="room-shelf">
+          {s.zh && <h3>{tr(s.zh, s.en)}</h3>}
+          <ul class="room-moves">
+            {s.moves.flatMap((id) => moveById(id) ?? []).map((m) => (
+              <li key={m.id}><button type="button" class={m.id === move.id ? "is-on" : ""} aria-pressed={m.id === move.id} onClick={() => choose(m)}>{moveName(m)}</button></li>
+            ))}
+          </ul>
+        </section>
+      ))}
     </div>
   );
 }
 
 function render() {
   const of = `${move.id}|${getLang()}`;
-  if (steps.of !== of) steps = { of, el: stepsList(move) };
+  if (steps.of !== of) steps = { of, el: stepsList(move, true) };
   paint(<Room />, document.getElementById("app")!);
 }
 

@@ -1,17 +1,73 @@
-// What the hands do in each move: open, a fist, a pointing finger, a thumb up, two fingers. The poses
-// (coach/*moves.ts) say where a hand is and which way its palm faces; this says its shape, for both
-// hands or each, and by the count when it changes in the middle of a move. Unlisted: open.
+// What the hands do in each move: open, flat for a clap, a fist, a pointing finger, a thumb up, two
+// fingers, holding a hip. The poses (coach/*moves.ts) say where a hand is and which way its palm faces;
+// this says its shape, for both hands or each, and by the count when it changes in the middle of a move.
+// Unlisted: open. The teachers have fingers for all of them (fingers.ts); a player's 团子, five mittens.
 import type { Doing } from "../coach/moves";
+import type { Grip } from "./fingers";
 
 export type HandShape = "open" | "fist" | "point" | "thumb" | "vee";
 export const HAND_SHAPES: readonly HandShape[] = ["open", "fist", "point", "thumb", "vee"];
+const MITTEN: Record<Grip, HandShape> = { heart: "open", open: "open", flat: "open", easy: "open", hold: "fist", fist: "fist", point: "point", thumb: "thumb", vee: "vee" };
 
-type Pair = HandShape | [R: HandShape, L: HandShape];
+type Pair = Grip | [R: Grip, L: Grip];
 const HANDS: Record<string, Pair | [count: number, Pair][]> = {
-  "march-clap": "open",
+  // the real steps (coach/basics.ts)
+  march: "easy",
+  "walk-swing": "easy",
+  "side-step-touch": [[1, "easy"], [2, "flat"], [3, "easy"], [4, "flat"], [5, "easy"], [6, "flat"], [7, "easy"], [8, "flat"]],
+  "side-close": [[1, "open"], [4, "flat"], [5, "open"], [8, "flat"]],
+  grapevine: [[1, "easy"], [4, "flat"], [5, "easy"], [8, "flat"]],
+  "k-step": [[1, "easy"], [2, "flat"], [3, "easy"], [4, "flat"], [5, "easy"], [6, "flat"], [7, "easy"], [8, "flat"]],
+  "walk-kick": [[1, "easy"], [4, "open"], [5, "easy"], [8, "flat"]],
+  "step-knee-lift": [[1, "open"], [2, "fist"], [3, "open"], [4, "fist"], [5, "open"], [6, "fist"], [7, "open"], [8, "fist"]],
+  "leg-curl": "fist",
+  "hip-bump": "hold",
+  "rocking-chair": [[1, "flat"], [3, "fist"], [4, "flat"], [7, "fist"], [8, "flat"]],
+  charleston: "flat",
+  skater: "easy",
+  "cha-side": "easy",
+  "cha-basic": "easy",
+  "salsa-side": "easy",
+  wipe: "flat",
+  "arm-roll": [[1, "fist"], [4, "open"], [5, "fist"], [8, "open"]],
+  "disco-fever": [[1, ["point", "hold"]], [5, ["hold", "point"]]],
+  "raise-roof": "flat",
+  "cabbage-patch": "fist",
+  sprinkler: ["flat", "easy"],
+  lawnmower: "fist",
+  "shopping-cart": [[1, ["open", "fist"]], [2, "fist"], [3, ["open", "fist"]], [4, "fist"], [5, ["fist", "open"]], [6, "fist"], [7, ["fist", "open"]], [8, "fist"]],
+  swim: [[1, "flat"], [5, ["open", "fist"]]],
+  twist: "fist",
+  floss: "fist",
+  "body-roll": "easy",
+  "kick-ball-change": [[1, "fist"], [5, "open"], [8, "flat"]],
+  "running-man": "fist",
+  "t-step": "flat",
+  "handkerchief-flower": "point",
+  // six songs' own, and the arms-only dance (coach/hits.ts)
+  "waka-eh": [[1, "flat"], [5, "open"], [7, "flat"]],
+  "waka-hips": "easy",
+  "waka-stomp": "easy",
+  "gm-arrogant": "easy",
+  "gm-snap": "hold",
+  "gm-turn": "hold",
+  "dyn-fire": [[1, "fist"], [2, ["open", "fist"]], [3, "fist"], [4, ["fist", "open"]], [5, ["flat", "easy"]], [7, ["easy", "flat"]]],
+  "dyn-head": [[1, "easy"], [3, "fist"], [5, "open"]],
+  "lev-moon": [[1, "flat"], [5, ["point", "hold"]], [7, ["open", "hold"]], [8, ["point", "hold"]]],
+  "lev-need": [[1, ["easy", "hold"]], [5, ["point", "hold"]]],
+  "lev-float": "open",
+  "lev-fly": [[1, "flat"], [3, "easy"], [5, "flat"], [7, "easy"]],
+  "uf-hot": [[1, "open"], [7, "flat"]],
+  "uf-watch": [[1, "easy"], [5, "open"], [7, ["vee", "hold"]]],
+  "uf-snap": [[1, "easy"], [2, "hold"], [3, "easy"], [4, "hold"], [5, "easy"], [6, "hold"], [7, "easy"], [8, "hold"]],
+  "cs-tube": "easy",
+  "hand-jive-1": "flat",
+  "hand-jive-2": [[1, "fist"], [5, ["thumb", "hold"]], [7, ["hold", "thumb"]]],
+  "disco-roll": [[1, "fist"], [5, ["point", "hold"]]],
+  "march-clap": "flat",
   "cross-step": "fist",
-  "heel-tap": "fist",
-  "side-lunge-punch": "fist",
+  "yangge-twist": "fist",
+  "heel-tap": "flat",
   "horse-ride": "fist",
   "horse-lasso": "fist",
   "sexy-lady": "fist",
@@ -19,8 +75,13 @@ const HANDS: Record<string, Pair | [count: number, Pair][]> = {
   "gangnam-bounce": "fist",
   "hey-point": "point",
   "gangnam-pose": ["vee", "fist"],
-  "macarena-arms": [[1, "open"], [5, "fist"]],
-  "macarena-hips": "fist",
+  "macarena-arms": [[1, "flat"], [5, ["easy", "flat"]], [6, "easy"]],
+  "macarena-hips": [[1, "easy"], [8, "flat"]],
+  "gee-shiver": "easy",
+  "ny-circle": [[1, "open"], [7, "easy"]],
+  "aini-heart": "heart",
+  "zx-travel-clap": "flat",
+  "apt-headphones": [[1, "open"], [4, "flat"], [6, "hold"]],
   "kms-bow": ["fist", "open"],
   "zx-swing": "fist",
   "zx-oath": "fist",
@@ -41,7 +102,7 @@ const HANDS: Record<string, Pair | [count: number, Pair][]> = {
   "cha-freeze": "vee",
   "cha-charlie": "open",
   "ymca-pump": "fist",
-  "wm-watch": "point",
+  "wm-watch": [[1, ["vee", "hold"]], [3, ["point", "hold"]], [5, "fist"]],
   "wm-whip": [[1, "fist"], [5, "open"]],
   "wm-whip2": [[1, "fist"], [5, "open"]],
   "wm-bop": "fist",
@@ -63,14 +124,16 @@ const HANDS: Record<string, Pair | [count: number, Pair][]> = {
   "ny-toast": "fist",
 };
 
-/** The two hands at a beat position (p: 0 is count 1). */
-export function handsOf(d: Doing, p: number): [HandShape, HandShape] {
-  if (d.kind === "invite") return ["point", "fist"];
+/** The two hands at a beat position (p: 0 is count 1), as a teacher makes them. */
+export function gripsOf(d: Doing, p: number): [Grip, Grip] {
+  if (d.kind === "invite") return ["open", "hold"];
+  if (d.kind === "idle") return ["easy", "easy"];
+  if (d.kind === "clap") return ["flat", "flat"];
   const h = d.kind === "move" ? HANDS[d.id] : d.kind === "cheer" ? "vee" : undefined;
   if (!h) return ["open", "open"];
   let pair: Pair = "open";
   if (typeof h === "string") pair = h;
-  else if (typeof h[0] === "string") pair = h as [HandShape, HandShape];
+  else if (typeof h[0] === "string") pair = h as [Grip, Grip];
   else {
     // (it starts to change a little before its count, to be there on it)
     const count = ((((p + 0.2) % 8) + 8) % 8) + 1;
@@ -79,6 +142,12 @@ export function handsOf(d: Doing, p: number): [HandShape, HandShape] {
     for (const [from, v] of list) if (count >= from) pair = v;
   }
   return typeof pair === "string" ? [pair, pair] : pair;
+}
+/** And as a 团子 does. */
+export function handsOf(d: Doing, p: number): [HandShape, HandShape] {
+  if (d.kind === "invite") return ["point", "fist"];
+  const [r, l] = gripsOf(d, p);
+  return [MITTEN[r], MITTEN[l]];
 }
 /** The moves listed (for the tests). */
 export const handedMoves = (): string[] => Object.keys(HANDS);

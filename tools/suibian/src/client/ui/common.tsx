@@ -1,5 +1,5 @@
 import qrcode from "qrcode-generator";
-import { Check, ChevronLeft, CircleAlert, TriangleAlert } from "lucide-preact";
+import { Check, ChevronLeft, CircleAlert, House, TriangleAlert } from "lucide-preact";
 import { Component, type ComponentChildren, type ComponentType, type JSX } from "preact";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import { BASE } from "../../base";
@@ -135,7 +135,12 @@ export function TopBar({ title, vars = {}, home, back, tools, noBack, right, ste
         {!noBack && back && <button type="button" class="round press back" aria-label={t("stepBack")} onClick={(e) => closeOpen(e) || back()}>
           <ChevronLeft aria-hidden="true" />
         </button>}
-        {!noBack && !back && <a class="round press back" href={tools ? "/tools" : `${BASE}/`} aria-label={t(tools ? "toTools" : "home")} onClick={(e) => { if (closeOpen(e) || !home) return; e.preventDefault(); home(); }}>
+        {/* On the first page the way out is changle.ca's own, the same house and word at the top left of every
+            game and tool (Steve, 2026-12-22; site/src/ui/HallButton.tsx). An arrow is one step back in here. */}
+        {!noBack && !back && tools && <a class="hall press" href="/tools" aria-label={t("toHall")} onClick={(e) => closeOpen(e)}>
+          <House aria-hidden="true" /><span>{t("hall")}</span>
+        </a>}
+        {!noBack && !back && !tools && <a class="round press back" href={`${BASE}/`} aria-label={t("home")} onClick={(e) => { if (closeOpen(e) || !home) return; e.preventDefault(); home(); }}>
           <ChevronLeft aria-hidden="true" />
         </a>}
       </div>

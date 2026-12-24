@@ -3,7 +3,7 @@
  * both. Run with `npx tsx tests/split-sentence.test.ts`.
  */
 import { LINES_MAX, readLines, readSentence, type Said } from "../src/split/sentence";
-import { CURRENCIES } from "../src/tools/money";
+import { isKnown } from "../src/split/currencies";
 import { SENTENCE_SAYS } from "../src/split/words";
 import { rng } from "./split/ledgers";
 import { chinese, mixed, english } from "./split/sentences";
@@ -106,6 +106,14 @@ reads("S$20 hawker", { amount: "20", currency: "SGD", note: "hawker" });
 reads("A$30 brunch", { amount: "30", currency: "AUD", note: "brunch" });
 reads("JP¥1500 ramen", { amount: "1500", currency: "JPY", note: "ramen" });
 reads("usd 40 dinner", { amount: "40", currency: "USD", note: "dinner" });
+// the money of the places people go; a word that is only a code as well is left a word
+reads("按摩 600 泰铢 小王付的", { amount: "600", currency: "THB", payer: "w", note: "按摩" });
+reads("tacos 250 mexican pesos", { amount: "250", currency: "MXN", note: "tacos" });
+reads("河粉 八万越南盾", { amount: "80000", currency: "VND", note: "河粉" });
+reads("MX$120 taxi", { amount: "120", currency: "MXN", note: "taxi" });
+reads("雪山火车 85 瑞士法郎", { amount: "85", currency: "CHF", note: "雪山火车" });
+reads("try the pen 12", { amount: "12", note: "try the pen" });
+reads("mop 15", { amount: "15", note: "mop" });
 reads("300 人民币 话费", { amount: "300", currency: "CNY", note: "话费" });
 reads("人民币300 话费", { amount: "300", currency: "CNY", note: "话费" });
 reads("2000 yen sushi", { amount: "2000", currency: "JPY", note: "sushi" });
@@ -125,6 +133,9 @@ reads("小王请客 烧烤 300", { amount: "300", payer: "w", note: "烧烤" });
 reads("我刷的卡 80", { amount: "80", payer: "s" });
 reads("阿美出的 60 水果", { amount: "60", payer: "m", note: "水果" });
 reads("小王出差 酒店 300", { amount: "300", note: "小王出差 酒店" });
+reads("晚饭 186 小王请", { amount: "186", payer: "w", note: "晚饭" });
+reads("小王请，晚饭 186", { amount: "186", payer: "w", note: "晚饭" });
+reads("小王请假 40", { amount: "40", note: "小王请假" });
 reads("paid by Jason 45 cab", { amount: "45", payer: "j", note: "cab" });
 reads("Jason got it 30 drinks", { amount: "30", payer: "j", note: "drinks" });
 reads("drinks 30, on Jason", { amount: "30", payer: "j", note: "drinks" });
@@ -212,7 +223,6 @@ reads("Bo(s) 10", { amount: "10", note: "Bo(s)" }, [{ id: "x", name: "Bo(s" }], 
     ..."0123456789.,+$¥€£ ,，。、!?:/%-()".split(""),
     "晚饭", "Uber", "lunch", "的", "了", "我们", "and", "with",
   ];
-  const codes = new Set<string>(CURRENCIES.map((c) => c.code));
   const amountShape = /^(0|[1-9]\d*)(\.\d{1,2})?(\+(0|[1-9]\d*)(\.\d{1,2})?)*$/;
   let bad = "";
   let ms = 0;
@@ -230,7 +240,7 @@ reads("Bo(s) 10", { amount: "10", note: "Bo(s)" }, [{ id: "x", name: "Bo(s" }], 
     if (s.amount !== undefined && (!amountShape.test(s.amount) || !/[1-9]/.test(s.amount))) bad = `${JSON.stringify(text)}: amount ${s.amount}`;
     else if (s.payer !== undefined && !all.includes(s.payer)) bad = `${JSON.stringify(text)}: payer ${s.payer}`;
     else if (s.among !== undefined && (!s.among.length || new Set(s.among).size !== s.among.length || s.among.some((id) => !all.includes(id)) || s.among.join() !== all.filter((id) => s.among!.includes(id)).join())) bad = `${JSON.stringify(text)}: among ${s.among}`;
-    else if (s.currency !== undefined && !codes.has(s.currency)) bad = `${JSON.stringify(text)}: currency ${s.currency}`;
+    else if (s.currency !== undefined && !isKnown(s.currency)) bad = `${JSON.stringify(text)}: currency ${s.currency}`;
     else if (s.daysAgo !== undefined && !(Number.isInteger(s.daysAgo) && s.daysAgo >= 0 && s.daysAgo <= 7)) bad = `${JSON.stringify(text)}: daysAgo ${s.daysAgo}`;
     else if (s.note !== undefined && (s.note !== s.note.trim() || !s.note)) bad = `${JSON.stringify(text)}: note ${JSON.stringify(s.note)}`;
   }
@@ -362,6 +372,18 @@ for (const text of ["我和小李每人50", "lunch $20 each for me and Alice", "
   lines("晚饭（小王）186\n打车（我）24", [dinner, taxi]);
   lines("晚饭\t186\t小王\n打车\t24\t我", [dinner, taxi]);
   lines("小王生日蛋糕 58\n晚饭 186 小王 阿美", [{ amount: "58", note: "小王生日蛋糕" }, { amount: "186", note: "晚饭 小王 阿美" }]);
+  // in a line by itself too: 我 anywhere, anyone else right beside the sum
+  for (const t of ["晚饭 186 小王", "晚饭186小王", "晚饭 186，小王。", "晚饭 186块 小王", "晚饭 $186 小王", "小王 186 晚饭", "小王 $186 晚饭", "晚饭 小王 186", "晚饭（小王）186", "晚饭 一百八十六 小王"]) lines(t, [dinner]);
+  for (const t of ["打车 24 我", "打车 我 24", "我 打车 24", "打车 24 我的", "打车24我"]) lines(t, [taxi]);
+  lines("dinner 60 Jason", [{ amount: "60", payer: "j", note: "dinner" }]);
+  lines("dinner 60 by Jason", [{ amount: "60", payer: "j", note: "dinner" }]);
+  lines("dinner 60 me", [{ amount: "60", payer: "s", note: "dinner" }]);
+  lines("昨天 晚饭 186 小王", [{ ...dinner, daysAgo: 1 }]);
+  // …but not somebody's cake, a present for him, two people, or a name in a word
+  for (const t of ["小王 生日蛋糕 58", "生日蛋糕 给 小王 58", "小王生日蛋糕 58", "call me a cab 58", "gift to Jason 58", "drinks with Jason 58", "晚饭 58 小王 阿美"]) {
+    const got = readLines(t, people, "s", 2, today).each[0].said;
+    ok(got.payer === undefined && got.amount === "58", `${t}: nobody is said to have paid, ${JSON.stringify(got)}`);
+  }
   // someone and a colon: theirs, in a list or alone
   lines("小王：晚饭 186", [dinner]);
   lines("小王: 晚饭 186\nJason：门票 90 我和阿美", [dinner, { amount: "90", payer: "j", among: ["s", "m"], note: "门票" }]);

@@ -2,13 +2,14 @@
 // downloaded or copied: the video plays in YouTube's player, in sight, the way YouTube lets other
 // sites show it).
 //
-// Fourteen have their own famous dance, laid along the song (`dance`, `aligned`): 江南Style's horse
-// dance, Macarena, 科目三, 最炫民族风's square dance, 爱你's sweet steps, APT.'s hand stack, the Cupid
-// Shuffle's line dance, the Cha-Cha Slide's calls, Y.M.C.A.'s letters, Watch Me's whip and nae nae,
-// the Ketchup Song's hands, Gee's crab step, 海草舞's seaweed arms and 極楽浄土's kimono sleeves (the
-// moves: shared/songmoves.ts).
-// Their parts were placed from the songs' timed lyrics. The other six dance a few of the library's
-// easiest moves, two 8-counts each, round and round (`pattern`). Five New Year songs (12 December:
+// Every one has a dance of its own, laid along the song (`dance`), its parts placed from the song's timed
+// lyrics. Fourteen are famous: 江南Style's horse dance, Macarena, 科目三, 最炫民族风's square
+// dance, 爱你's sweet steps, APT.'s hand stack, the Cupid Shuffle's line dance, the Cha-Cha Slide's calls,
+// Y.M.C.A.'s letters, Watch Me's whip and nae nae, the Ketchup Song's hands, Gee's crab step, 海草舞's
+// seaweed arms and 極楽浄土's kimono sleeves (the moves: shared/songmoves.ts). Six party anthems (Dynamite,
+// Gentleman, Levitating, Waka Waka, Uptown Funk, Can't Stop the Feeling: `anthem`) do what their own
+// videos do, made simple, with real steps between (looked at beat by beat, 2026-12-22; until then they
+// danced a few easy moves round and round). Five New Year songs (12 December:
 // 恭喜发财, 好运来, 拜新年, 欢乐中国年, Celebration) have dances of their own made from their words
 // (拜年, 招财, 千纸鹤, 敲门, 饺子, 举杯, 烟花), listed first from December to February.
 // Every song's beat was measured in its video (2026-11-11 and 12, in a browser: the video played
@@ -38,14 +39,12 @@ export interface Song {
   bpm: number;
   /** when in the video the dance's first beat is (ms): a beat of the grid measured in the video */
   firstBeatMs: number;
-  /** its dance is laid along the song's sections (the original dance), from firstBeatMs */
-  aligned?: boolean;
+  /** a party anthem without a famous dance: what its own video does, with real steps between (hits.ts, basics.ts) */
+  anthem?: true;
   /** the beats the dance lasts (whole 8-counts), over before the video is */
   beats: number;
-  /** a song without its own dance: a move for so many 8-counts, then the next, round and round */
-  pattern?: [string, number][];
-  /** a song's own dance, from its first beat to its end, part by part (aligned songs) */
-  dance?: Step[];
+  /** its dance, laid along the song's sections from firstBeatMs to its end, part by part */
+  dance: Step[];
   /**
    * its dance doesn't keep to 8-counts: it follows a caller (the Cha-Cha Slide: each part what a call
    * asks for, from the beat it's called to the next call), or the song's lines run 12 beats (the
@@ -107,6 +106,30 @@ const HC_CHORUS: Step[] = [["hc-look", 16], ["hc-float", 16], ["hc-dream", 16], 
 const GJ_VERSE: Step[] = [["gj-step", 16], ["gj-butterfly", 16], ["gj-peek", 8], ["gj-sway", 8], ["gj-peek", 8], ["gj-beckon", 8]];
 /** its chorus, a move a line: 歌えや歌え, アナタの声を, 踊れや踊れ, 今宵共に あゝ狂い咲き */
 const GJ_CHORUS: Step[] = [["gj-sing", 8], ["gj-voice", 8], ["gj-dance", 8], ["gj-bloom", 8]];
+
+// Six more as their own videos dance them (looked at beat by beat, 2026-12-22): what makes each song itself
+// (client/coach/hits.ts), and between them the steps a party and a class really dance (client/coach/basics.ts).
+/** Dynamite's chorus: 32 beats, its four lines */
+const DYN_CHORUS: Step[] = [["dyn-fire", 16], ["disco-fever", 8], ["dyn-head", 8]];
+/** the part after it, and its last line again */
+const DYN_NANA: Step[] = [["raise-roof", 16], ["disco-fever", 8], ["dyn-head", 8]];
+
+/** Gentleman's verse, and its hook: the arrogant dance, a turn to show your back, the hands up snapping */
+const GM_VERSE: Step[] = [["walk-swing", 8], ["hip-bump", 8], ["walk-swing", 8], ["hip-bump", 8], ["side-step-touch", 16], ["hip-bump", 16]];
+const GM_DANCE: Step[] = [["gm-arrogant", 8], ["gm-turn", 8], ["gm-arrogant", 8], ["gm-snap", 8]];
+
+/** Levitating's chorus: two lines, twice */
+const LEV_CHORUS: Step[] = [["lev-moon", 8], ["lev-need", 8], ["lev-moon", 8], ["lev-need", 8]];
+/** what follows it: flying, gliding, floating */
+const LEV_FLY: Step[] = [["lev-fly", 16], ["skater", 8], ["lev-float", 8]];
+
+/** Uptown Funk's verse, and what it does when the horns come in */
+const UF_VERSE: Step[] = [["uf-snap", 16], ["walk-kick", 16]];
+const UF_DROP: Step[] = [["walk-kick", 8], ["uf-watch", 8], ["walk-kick", 8], ["uf-watch", 8], ["uf-snap", 16]];
+
+/** Can't Stop the Feeling: its verse with the build, and its chorus */
+const CSF_VERSE: Step[] = [["side-step-touch", 16], ["shopping-cart", 16], ["side-step-touch", 16], ["grapevine", 16], ["shopping-cart", 16], ["cs-tube", 16]];
+const CSF_CHORUS: Step[] = [["grapevine", 8], ["raise-roof", 8], ["grapevine", 8], ["raise-roof", 8], ["cs-tube", 8], ["raise-roof", 8]];
 
 const AINI_CHORUS: Step[] = [["aini-jianzi", 8], ["heel-tap", 8], ["aini-jianzi", 8], ["aini-skip-turn", 8]];
 
@@ -184,7 +207,6 @@ export const SONGS: readonly Song[] = [
     // (the video's first 8 beats are silent; it goes off the beat after the song, past 218 s)
     bpm: 132,
     firstBeatMs: 4009,
-    aligned: true,
     beats: 472,
     dance: [
       // intro, verse
@@ -221,7 +243,6 @@ export const SONGS: readonly Song[] = [
     // (149 BPM, danced on every other beat; the dance from the first "아파트" chant, after the call)
     bpm: 74.495,
     firstBeatMs: 6756,
-    aligned: true,
     beats: 200,
     dance: [
       ["apt-stack", 16],
@@ -258,7 +279,6 @@ export const SONGS: readonly Song[] = [
     // (the video's first 8 beats are silent: the song starts on beat 8 of its grid)
     bpm: 100,
     firstBeatMs: 5120,
-    aligned: true,
     beats: 352,
     dance: [
       // intro, verse, pre-chorus, chorus
@@ -300,7 +320,6 @@ export const SONGS: readonly Song[] = [
     // round's first count)
     bpm: 143.61,
     firstBeatMs: 13549,
-    aligned: true,
     beats: 512,
     dance: Array.from({ length: 16 }, (): Step[] => [["cupid-right", 8], ["cupid-left", 8], ["cupid-kick", 8], ["cupid-walk", 8]]).flat(),
     difficulty: "easy",
@@ -315,7 +334,6 @@ export const SONGS: readonly Song[] = [
     // (the calls: CHA_CHA_CALLS)
     bpm: 131,
     firstBeatMs: 29715,
-    aligned: true,
     calls: true,
     beats: 476,
     dance: fromCalls(540, CHA_CHA_CALLS),
@@ -333,7 +351,6 @@ export const SONGS: readonly Song[] = [
     // whole song; the letters fall on each 8-count's first four beats, from the timed lyrics)
     bpm: 127.44,
     firstBeatMs: 3878,
-    aligned: true,
     beats: 488,
     dance: [["ymca-groove", 16], ...YMCA_VERSE, ["ymca-groove", 8], ...YMCA_CHORUS, ...YMCA_VERSE, ["ymca-groove", 8], ...YMCA_CHORUS, ...YMCA_VERSE, ["ymca-groove", 8], ["ymca-letters", 16], ["ymca-groove", 16], ["ymca-letters", 16], ["ymca-groove", 16], ["ymca-letters", 16], ["ymca-groove", 16], ["ymca-letters", 32]],
     difficulty: "easy",
@@ -349,7 +366,6 @@ export const SONGS: readonly Song[] = [
     // the stanky leg, break your legs, bop, yule and Superman, duff, as the song calls them)
     bpm: 140,
     firstBeatMs: 14293,
-    aligned: true,
     beats: 416,
     dance: [
       ["wm-watch", 32],
@@ -379,7 +395,6 @@ export const SONGS: readonly Song[] = [
     // choruses from the video's beats 54, 145 and 215, from the timed lyrics)
     bpm: 92.5,
     firstBeatMs: 9627,
-    aligned: true,
     calls: true,
     beats: 297,
     dance: [
@@ -403,7 +418,6 @@ export const SONGS: readonly Song[] = [
     // 멋져" at 38.6 s; the second half runs half a phrase later, after a 4-beat break)
     bpm: 100,
     firstBeatMs: 24250,
-    aligned: true,
     beats: 316,
     dance: [
       ["gee-groove", 24],
@@ -434,7 +448,6 @@ export const SONGS: readonly Song[] = [
     // video's 8-counts from beat 16, "像一棵海草…")
     bpm: 128,
     firstBeatMs: 7696,
-    aligned: true,
     beats: 568,
     dance: [
       ["hc-seaweed", 32],
@@ -465,7 +478,6 @@ export const SONGS: readonly Song[] = [
     videoId: "BEULybZnLO8",
     bpm: 131,
     firstBeatMs: 18556,
-    aligned: true,
     beats: 428,
     dance: [
       ["gj-sway", 32],
@@ -500,7 +512,30 @@ export const SONGS: readonly Song[] = [
     bpm: 114,
     firstBeatMs: 25303,
     beats: 368,
-    pattern: [["side-step-touch", 2], ["clap-2x", 2], ["alternating-reach", 2], ["raise-arms", 2]],
+    anthem: true,
+    dance: [
+      ["side-step-touch", 16],
+      ["disco-fever", 8],
+      ["arm-roll", 8],
+      ...DYN_CHORUS,
+      ["side-step-touch", 16],
+      ["raise-roof", 16],
+      ["side-step-touch", 16],
+      ["disco-fever", 8],
+      ["arm-roll", 8],
+      ...DYN_CHORUS,
+      ...DYN_NANA,
+      ["raise-roof", 8],
+      ["arm-roll", 8],
+      ["raise-roof", 8],
+      ["dyn-head", 8],
+      ...DYN_CHORUS,
+      ...DYN_CHORUS,
+      ...DYN_NANA,
+      ...DYN_CHORUS,
+      ["raise-roof", 8],
+      ["dyn-head", 8],
+    ],
     difficulty: "easy",
   },
   {
@@ -515,7 +550,27 @@ export const SONGS: readonly Song[] = [
     bpm: 126,
     firstBeatMs: 3933,
     beats: 392,
-    pattern: [["march-clap", 2], ["forward-push", 2], ["side-wave", 2], ["clap-2x", 2]],
+    anthem: true,
+    dance: [
+      ["hip-bump", 16],
+      ...GM_VERSE,
+      ["gm-snap", 16],
+      ["gm-snap", 8],
+      ["gm-arrogant", 16],
+      ...GM_DANCE,
+      ...GM_VERSE,
+      ["gm-snap", 16],
+      ["gm-arrogant", 16],
+      ...GM_DANCE,
+      ["side-step-touch", 16],
+      ["gm-snap", 16],
+      ["gm-turn", 8],
+      ["gm-snap", 8],
+      ...GM_DANCE,
+      ["gm-arrogant", 16],
+      ["gm-turn", 8],
+      ["gm-arrogant", 8],
+    ],
     difficulty: "easy",
   },
   {
@@ -530,7 +585,28 @@ export const SONGS: readonly Song[] = [
     bpm: 103,
     firstBeatMs: 5219,
     beats: 336,
-    pattern: [["side-wave", 2], ["side-step-touch", 2], ["alternating-reach", 2], ["clap-2x", 2]],
+    anthem: true,
+    dance: [
+      ["side-step-touch", 16],
+      ["skater", 16],
+      ["lev-float", 16],
+      ...LEV_CHORUS,
+      ["side-step-touch", 16],
+      ["skater", 16],
+      ["side-step-touch", 16],
+      ["skater", 16],
+      ["lev-float", 16],
+      ...LEV_CHORUS,
+      ...LEV_FLY,
+      ["side-step-touch", 16],
+      ["skater", 16],
+      ["lev-float", 16],
+      ["lev-moon", 8],
+      ["lev-need", 8],
+      ...LEV_FLY,
+      ["lev-moon", 8],
+      ["lev-need", 8],
+    ],
     difficulty: "easy",
   },
   {
@@ -543,7 +619,6 @@ export const SONGS: readonly Song[] = [
     // (the dance from the intro's third 8-count)
     bpm: 127,
     firstBeatMs: 7997,
-    aligned: true,
     beats: 576,
     dance: [
       ["zx-swing", 32],
@@ -576,7 +651,6 @@ export const SONGS: readonly Song[] = [
     // three times, 花手 through the breakdown, twice more, and a bow)
     bpm: 130,
     firstBeatMs: 14794,
-    aligned: true,
     beats: 456,
     dance: [["kms-bow", 8], ...KEMUSAN, ...KEMUSAN, ...KEMUSAN, ["kms-swing", 8], ["kemusan-hand-twirl", 32], ...KEMUSAN, ...KEMUSAN, ...KEMUSAN.slice(0, 5), ["kms-bow", 8]],
     difficulty: "easy",
@@ -591,7 +665,6 @@ export const SONGS: readonly Song[] = [
     // (the 16 counts over and over, the jump on the chorus' "¡Ay!")
     bpm: 103.16,
     firstBeatMs: 5154,
-    aligned: true,
     beats: 352,
     dance: Array.from({ length: 22 }, (): Step[] => [["macarena-arms", 8], ["macarena-hips", 8]]).flat(),
     difficulty: "easy",
@@ -607,7 +680,30 @@ export const SONGS: readonly Song[] = [
     bpm: 127,
     firstBeatMs: 19186,
     beats: 392,
-    pattern: [["side-step-touch", 2], ["clap-2x", 2], ["raise-arms", 2], ["side-wave", 2]],
+    anthem: true,
+    dance: [
+      ["march-clap", 16],
+      ["side-step-touch", 16],
+      ["march-clap", 16],
+      ["waka-stomp", 16],
+      ["waka-eh", 40],
+      ["march-clap", 16],
+      ["side-step-touch", 16],
+      ["march-clap", 16],
+      ["side-step-touch", 16],
+      ["waka-stomp", 16],
+      ["waka-eh", 32],
+      ["waka-stomp", 16],
+      ["waka-hips", 16],
+      ["waka-stomp", 16],
+      ["side-step-touch", 16],
+      ["waka-eh", 32],
+      ["waka-hips", 16],
+      ["waka-eh", 8],
+      ["waka-stomp", 16],
+      ["waka-eh", 32],
+      ["waka-hips", 8],
+    ],
     difficulty: "easy",
   },
   {
@@ -621,7 +717,33 @@ export const SONGS: readonly Song[] = [
     bpm: 115,
     firstBeatMs: 8628,
     beats: 496,
-    pattern: [["march-clap", 2], ["side-step-touch", 2], ["forward-push", 2], ["clap-2x", 2]],
+    anthem: true,
+    dance: [
+      ["uf-snap", 16],
+      ...UF_VERSE,
+      ["uf-hot", 32],
+      ["raise-roof", 16],
+      ["uf-snap", 8],
+      ["uf-watch", 8],
+      ...UF_DROP,
+      ...UF_VERSE,
+      ["uf-hot", 32],
+      ["raise-roof", 16],
+      ["uf-snap", 8],
+      ["uf-watch", 8],
+      ...UF_DROP,
+      ["uf-snap", 16],
+      ["raise-roof", 16],
+      ["uf-snap", 16],
+      ["walk-kick", 16],
+      ["raise-roof", 8],
+      ["uf-watch", 8],
+      ...UF_DROP,
+      ["raise-roof", 16],
+      ["uf-snap", 16],
+      ["raise-roof", 16],
+      ["uf-snap", 16],
+    ],
     difficulty: "easy",
   },
   {
@@ -636,7 +758,23 @@ export const SONGS: readonly Song[] = [
     bpm: 113,
     firstBeatMs: 8928,
     beats: 424,
-    pattern: [["clap-2x", 2], ["side-step-touch", 2], ["raise-arms", 2], ["alternating-reach", 2]],
+    anthem: true,
+    dance: [
+      ...CSF_VERSE,
+      ...CSF_CHORUS,
+      ...CSF_VERSE,
+      ...CSF_CHORUS,
+      ["cs-tube", 8],
+      ["raise-roof", 8],
+      ["cs-tube", 16],
+      ["side-step-touch", 16],
+      ...CSF_CHORUS,
+      ["cs-tube", 8],
+      ["raise-roof", 8],
+      ["grapevine", 8],
+      ["raise-roof", 8],
+      ["cs-tube", 8],
+    ],
     difficulty: "easy",
   },
   // The New Year songs (12 December): each video's beat measured the same way, the dances laid
@@ -653,7 +791,6 @@ export const SONGS: readonly Song[] = [
     // phrases after them start four beats later)
     bpm: 132,
     firstBeatMs: 3904,
-    aligned: true,
     festive: true,
     beats: 428,
     dance: [
@@ -702,7 +839,6 @@ export const SONGS: readonly Song[] = [
     // puts in a bar of two beats twice a verse, so its parts keep to its lines, not to 8-counts)
     bpm: 111.99,
     firstBeatMs: 7486,
-    aligned: true,
     calls: true,
     festive: true,
     beats: 372,
@@ -737,7 +873,6 @@ export const SONGS: readonly Song[] = [
     // start on 114, 226, 290 and 322)
     bpm: 106,
     firstBeatMs: 5691,
-    aligned: true,
     festive: true,
     beats: 368,
     dance: [
@@ -784,7 +919,6 @@ export const SONGS: readonly Song[] = [
     // the music's stop on 84 and 276)
     bpm: 129.27,
     firstBeatMs: 6349,
-    aligned: true,
     festive: true,
     beats: 528,
     dance: [
@@ -822,7 +956,6 @@ export const SONGS: readonly Song[] = [
     // copy of the album's version, 2.5 s earlier than this video)
     bpm: 120.73,
     firstBeatMs: 16175,
-    aligned: true,
     festive: true,
     beats: 472,
     drift: [
@@ -906,26 +1039,16 @@ export function songDrift(song: Song, beat: number): number {
 /** In December, January and February the New Year songs come first. */
 export const festiveSeason = (month: number) => month === 11 || month === 0 || month === 1;
 
-/** The song's move and its count on each beat of its dance: its own dance's, or its pattern's, round and round. */
+/** The song's move and its count on each beat of its dance. */
 export function songBeat(song: Song, beat: number): { move: string; count: number } {
-  if (song.dance) {
-    let b = beat;
-    for (const [move, n, from = 1] of song.dance) {
-      if (b < n) return { move, count: ((from - 1 + b) % 8) + 1 };
-      b -= n;
-    }
-    const last = song.dance[song.dance.length - 1]!;
-    return { move: last[0], count: (beat % 8) + 1 };
+  let b = beat;
+  for (const [move, n, from = 1] of song.dance) {
+    if (b < n) return { move, count: ((from - 1 + b) % 8) + 1 };
+    b -= n;
   }
-  const pattern = song.pattern ?? [];
-  const total = pattern.reduce((n, [, k]) => n + k, 0);
-  let i = (((Math.floor(beat / 8) % total) + total) % total) || 0;
-  for (const [move, k] of pattern) {
-    if (i < k) return { move, count: (beat % 8) + 1 };
-    i -= k;
-  }
-  return { move: pattern[0]?.[0] ?? "", count: (beat % 8) + 1 };
+  const last = song.dance[song.dance.length - 1]!;
+  return { move: last[0], count: (beat % 8) + 1 };
 }
 
 /** Its moves, once each, in the order they first come (what the teaching goes through). */
-export const songMoves = (song: Song): string[] => [...new Set((song.dance ?? song.pattern ?? []).map(([m]) => m))];
+export const songMoves = (song: Song): string[] => [...new Set(song.dance.map(([m]) => m))];

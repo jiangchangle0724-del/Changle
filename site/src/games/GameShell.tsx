@@ -18,7 +18,7 @@ import { useGameRun } from "./GameRun";
 import { GameTally } from "./GameTally";
 import { rememberPlayed } from "./played";
 import { useKeeping } from "./Resume";
-import type { GameId } from "./registry";
+import { GAME_BY_ID, type GameId } from "./registry";
 import { clearSaved, writeSavedDots } from "./saved";
 import "../ui/base.css";
 import "./GameShell.css";
@@ -66,8 +66,9 @@ export type GameShellProps = {
   counts?: Record<string, number>;
   /** some of its penalties were things to do, not drinks (命运转盘's own slices): the tally says 罚得最多, not 喝得最多 */
   acts?: boolean;
-  /** the game's own lines for the tally, under everyone's penalties (truth or dare: who the bottle picked most…) */
-  recap?: ReactNode;
+  /** the game's own lines for the tally, under everyone's penalties (truth or dare: who the bottle picked most…); given a way
+      to close it, when they hold a button that goes on with the game (最佳称号: the group photo first) */
+  recap?: ReactNode | ((keep: () => void) => ReactNode);
   /** the game draws the whole screen itself (林波舞, styles/limbo.css): the bar, the people and the buttons lie over its picture */
   bleed?: boolean;
   /** the game's own picture on the stamp, in place of the glass (whoever it landed on, drinking) */
@@ -274,9 +275,9 @@ export function GameShell({
         </div>
         <div className="rules-text">{rules}</div>
       </Sheet>
-      <GameTally open={tallyOpen} game={game ?? undefined} dots={dots} acts={acts} gel={gel ?? run?.gel} recap={recap} onKeep={() => setTallyOpen(false)} onAgain={again} onNext={next} onLeave={() => leave()} />
+      <GameTally open={tallyOpen} game={game ?? undefined} dots={dots} acts={acts} gel={gel ?? run?.gel} recap={typeof recap === "function" ? recap(() => setTallyOpen(false)) : recap} onKeep={() => setTallyOpen(false)} onAgain={again} onNext={next} onLeave={() => leave()} />
       <PenaltyStamp call={penalty} onDone={onPenaltyDone} figure={figure} scene={scene} actions={drink} />
-      <ScreenHints lang={lang} />
+      <ScreenHints lang={lang} rotate={!game || !GAME_BY_ID[game]?.upright} />
     </div>
     </MotionConfig>
   );

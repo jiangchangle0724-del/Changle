@@ -7,12 +7,14 @@ import { JarStage, type JarStar } from "./jar/stage";
 import { starNote } from "./notes";
 
 const PICTURES = "/art/v1/jar";
+/** the table's picture has been on this page before: it doesn't come up again each time somebody looks in */
+let seen = false;
 type Mood = "idle" | "blink" | "left" | "wave" | "cheer" | "dizzy" | "wow" | "point";
 const MOODS: Mood[] = ["idle", "blink", "left", "wave", "cheer", "dizzy", "wow", "point"];
 
 export type JarHandle = {
-  /** bring out this star, or any but `not`; gives which one it is */
-  take: (id?: number | null, not?: number | null) => number | null;
+  /** bring out this star, or one that isn't among those `seen` (jar/next.ts); gives which one it is */
+  take: (id?: number | null, seen?: readonly number[]) => number | null;
   /** the same for the one somebody came for, once the others have come down */
   arrive: (id: number) => void;
   /** put back what is out */
@@ -55,6 +57,12 @@ export const Jar = forwardRef<
   const canvas = useRef<HTMLCanvasElement>(null);
   const stage = useRef<JarStage | null>(null);
   const [plain, setPlain] = useState(false);
+  /** The table's picture is there. The stars wait for it, though not for long: on a slow line they fall into the jar that is out of focus still. */
+  const [laid, setLaid] = useState(() => seen || !!document.querySelector("#shell .jar[data-laid]"));
+  const [late, setLate] = useState(false);
+  const scene = useRef<HTMLImageElement>(null);
+  /** the star somebody came for, asked for before the others were there */
+  const awaited = useRef<number | null>(null);
   /** the star is in the hand: its button stays, though its paper has folded away */
   const [held, setHeld] = useState(false);
   const [mood, setMood] = useState<Mood>("idle");
@@ -115,7 +123,9 @@ export const Jar = forwardRef<
     const img = new Image();
     img.decoding = "async";
     img.onload = () => s.glass(img);
-    img.src = `${PICTURES}/front.webp`;
+    // (after the table: clear glass on a table still out of focus looks wrong, and a slow line is the table's first)
+    const front = () => (img.src = `${PICTURES}/front.webp`);
+    scene.current?.decode().then(front, front);
     if (!reduced()) s.listen(typeof DeviceMotionEvent !== "undefined" && !("requestPermission" in DeviceMotionEvent));
     return () => {
       watch.disconnect();
@@ -125,14 +135,47 @@ export const Jar = forwardRef<
   }, []);
 
   useEffect(() => {
-    if (stars) stage.current?.fill(stars);
-  }, [stars]);
+    let live = true;
+    scene.current?.decode().then(
+      () => {
+        seen = true;
+        if (live) setLaid(true);
+      },
+      () => live && setLate(true),
+    );
+    const id = window.setTimeout(() => setLate(true), 1500);
+    return () => {
+      live = false;
+      window.clearTimeout(id);
+    };
+  }, []);
+  const filled = useRef(false);
+  const fill = () => {
+    if (!stars || !stage.current) return;
+    stage.current.fill(stars);
+    filled.current = true;
+    if (awaited.current !== null) stage.current.arrive(awaited.current);
+    awaited.current = null;
+  };
+  useEffect(() => {
+    if (laid || late) fill();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stars, laid, late]);
 
+  const now = useRef(fill);
+  now.current = fill;
   useImperativeHandle(
     ref,
     () => ({
-      take: (id, not) => stage.current?.take(id, not) ?? null,
-      arrive: (id) => stage.current?.arrive(id),
+      take: (id, seen) => {
+        // (whoever can't wait for the table gets a star all the same)
+        if (!filled.current) now.current();
+        return stage.current?.take(id, seen) ?? null;
+      },
+      arrive: (id) => {
+        if (filled.current) stage.current?.arrive(id);
+        else awaited.current = id;
+      },
       home: () => stage.current?.home(),
       drop: (star, from) => {
         stage.current?.drop(star, from);
@@ -260,9 +303,9 @@ export const Jar = forwardRef<
   };
 
   return (
-    <div className={plain ? "jar is-plain" : "jar"} ref={box}>
+    <div className={plain ? "jar is-plain" : "jar"} data-laid={laid || undefined} ref={box}>
       <div className="jar-glow" aria-hidden="true" />
-      <img className="jar-scene" src={`${PICTURES}/${plain && stars?.length ? "pile" : "scene"}.webp`} alt="" width={1296} height={956} decoding="async" draggable={false} />
+      <img className="jar-scene" ref={scene} src={`${PICTURES}/${plain && stars?.length ? "pile" : "scene"}.webp`} alt="" width={1296} height={956} decoding="sync" draggable={false} />
       {plain && !stars?.length && <img className="jar-scene" src={`${PICTURES}/front.webp`} alt="" width={1296} height={956} draggable={false} />}
       <span className="jar-shade" aria-hidden="true" />
       <canvas className="jar-stars" ref={canvas} aria-hidden="true" />

@@ -6,7 +6,7 @@
  */
 import type { Lang } from "../i18n";
 import type { Sent } from "./changes";
-import { balances, claimed, expensesOf, type Expense, type Ledger, type Settlement, type Member } from "./core";
+import { alongside, balances, claimed, expensesOf, sinceSquare, type Expense, type Ledger, type Settlement, type Member, type Transfer } from "./core";
 import type { Category } from "./categories";
 import type { Person } from "./people";
 import { summaryOf, type Most } from "./summary";
@@ -175,14 +175,35 @@ export function paysLine(l: Ledger, from: string, to: string, me: string | undef
   return say(lang, "pays", { from: nameOf(l, from), to: nameOf(l, to) });
 }
 
+/** A payment made, as its row says it: "小王 转给 你", "小王 to Jason". */
+export const transferLine = (l: Ledger, t: { from: string; to: string }, me: string | undefined, lang: Lang): string =>
+  say(lang, "rowTransfer", { from: nameFor(l, t.from, me, lang), to: t.to === me ? say(lang, "youInList") : nameFor(l, t.to, me, lang) });
+
 /**
- * The plan to settle up, as text for a group chat: the ledger's name, then a transfer a line, then
+ * What a payment did to the plan, when everyone settles through one person (都转给一个人) and it didn't go through them:
+ * they have that much less to pass on (Steve, 2026-12-22, of a sum that had gone down: 你是不是算错了什么).
+ * Only where that is all it did, and of this round: whoever paid it isn't ahead for it, and whoever was paid hasn't had too much.
+ */
+export function aroundLine(l: Ledger, t: Transfer, me: string | undefined, lang: Lang): string {
+  const hub = l.members.find((m) => m.id === l.hub)?.id;
+  if (!hub || t.from === hub || t.to === hub || !sinceSquare(l).some((x) => x.id === t.id)) return "";
+  const nets = balances(l);
+  if (nets[t.from] > 0 || nets[t.to] < 0) return "";
+  const said = { to: t.to === me ? say(lang, "youInList") : nameFor(l, t.to, me, lang), amount: money(t.amount, l.currency, lang) };
+  return hub === me ? say(lang, "paidAroundMe", said) : say(lang, "paidAround", { ...said, hub: nameFor(l, hub, me, lang) });
+}
+
+/**
+ * The plan to settle up, as text for a group chat: the ledger's name, then a transfer a line (what has been paid
+ * already, marked so, whether it was one of the plan's own or not), then
  * how each person still to be paid takes money, when they have said (收款方式). Real names
  * throughout, never 你: whoever reads it in the chat isn't the one who copied it.
  */
 export function planText(l: Ledger, plan: Settlement, lang: Lang): string {
   const lines = [say(lang, "planTitle", { name: l.name })];
-  for (const s of plan.steps) lines.push(say(lang, "planLine", { from: nameOf(l, s.from), to: nameOf(l, s.to), amount: money(s.amount, l.currency, lang) }) + (s.paid ? say(lang, "planPaid") : ""));
+  const line = (s: { from: string; to: string; amount: number }, paid: boolean) => lines.push(say(lang, "planLine", { from: nameOf(l, s.from), to: nameOf(l, s.to), amount: money(s.amount, l.currency, lang) }) + (paid ? say(lang, "planPaid") : ""));
+  for (const s of plan.steps) line(s, !!s.paid);
+  for (const t of alongside(l, plan)) line(t, true);
   if (plan.clear) lines.push(say(lang, "planSquare"));
   // (how the people still to be paid take money, a line each, when they have said: so the group has it where the transfers are)
   const owed = [...new Set(plan.steps.filter((s) => !s.paid).map((s) => s.to))];

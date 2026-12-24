@@ -40,7 +40,8 @@ https://claude.ai/artifact/6a6eF3biYmpGMqTQbh1TyZ 。这份是仓库里的准绳
   - 连不上 hub 时 `use` 会抛错：请用户过一会儿再试，不要放行，也不要算他用完。
 - 给有自己网址的工具问 Claude 的门：`site/worker/tool.ts`，具名入口 `Tool`，也只能用 service binding 进来：
   `"services": [{ "binding": "SITE", "service": "changle-rooms", "entrypoint": "Tool" }]`
-  - 先 `aiOpen(手机的随机号, 主站的登录)`，再 `aiAsk({ system, content, schema, maxTokens })`，最后一定 `aiClose(turn, [usage], 能不能用)`。AI 只给会员：没带登录，或者登录的不是会员，`aiOpen` 回 `{ off: "limit" }`，工具就给免费的玩法和一个去 changle.ca/member 的入口。钥匙、每月上限和谁能用都在这边；问什么、答得能不能用，由工具自己定。写坏了只算钱。问的和答的都不存、不进日志。
+  - 先 `aiOpen(手机的随机号, 主站的登录或通行条)`，再 `aiAsk({ system, content, schema, maxTokens })`，最后一定 `aiClose(turn, [usage], 能不能用)`。AI 只给会员：什么都没带，或者带来的不是会员，`aiOpen` 回 `{ off: "limit" }`，工具就给免费的玩法和一个去 changle.ca/member 的入口。钥匙、每月上限和谁能用都在这边；问什么、答得能不能用，由工具自己定。写坏了只算钱。问的和答的都不存、不进日志。
+  - 工具在别的域名上、拿不到主站的登录，就用**通行条**：工具给自己的浏览器种一个 nonce，把人送到 changle.ca/tools/工具名?handoff=nonce；登录着的会员马上带着交接码回去，工具的服务器用 `aiPass(code, nonce, 工具名)` 换一张条，一天有效，只在 `aiOpen` 管用，放在网页读不到的 cookie 里。工具不知道是谁的。条过期了、会员退出登录或者被停了，`aiOpen` 回 `{ off: "signin" }`，再换一张。加一个工具：`site/worker/handoffCodes.ts` 的 `PASSED` 里加名字，再给它一页（照 `site/src/tools/Jian.tsx`）。第一个用的是见山（jian.changle.ca）。
   - `count(ip, { e, i, m, s })`：和全站一起计数。工具另外能记 `step`（走到哪一步，写成「工具-步子」），后台「数据」里单独一张表，有近 7 天和一共（留 400 天）。
 - 网页：changle.ca/member（会员页，`site/src/member/`）；我的主页上有一行会员，或者一句「游戏和工具都免费；AI 功能会员专用」；别人的主页和首页右上角的头像旁边有小皇冠；后台（/admin）有「会员」一节，按邮箱送会员、结束会员。
 - 接口：`GET /api/member`（谁都能看：终身还剩几个）、`GET /api/me/member`（登录后：自己的会员）、`GET`、`POST /api/admin/members`（站长）。`/api/me` 的 `user.member` 是自己的会员；公开资料里会员有 `member: true`。

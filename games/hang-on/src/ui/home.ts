@@ -118,6 +118,21 @@ export function mountHome(parent: HTMLElement, kind: HomeKind, act: HomeActions)
     (b.querySelector('.lb') as HTMLElement).textContent = text;
     b.setAttribute('aria-label', more || text);
   };
+  // 回大厅：changle.ca 的首页，和站里每个游戏、每个工具左上角的是同一个（site/src/ui/HallButton.tsx，Steve 2026-12-22）。
+  // 从一张桌子来的，这里是「回桌上」。房间里还有别人的时候，第一下只变红，免得一碰就把大家丢下
+  const hall = tool('home', () => goHome(), 'hallBtn');
+  hall.hidden = !!act.table;
+  let sure: ReturnType<typeof setTimeout> | null = null;
+  const goHome = (): void => {
+    if (sure || (last?.people.length ?? 0) < 2) return location.assign('/');
+    hall.classList.add('armed');
+    label(hall, tr('再按一下', 'Tap again'));
+    sure = setTimeout(() => {
+      sure = null;
+      hall.classList.remove('armed');
+      label(hall, tr('大厅', 'Home'), tr('回大厅', "Back to changle.ca's home page"));
+    }, 3000);
+  };
   // 回到桌上：主机按了是大家一起结束，第一下只变红
   const back = tool('exit', () => leave(), 'tableBtn');
   back.hidden = !act.table;
@@ -133,7 +148,7 @@ export function mountHome(parent: HTMLElement, kind: HomeKind, act: HomeActions)
       label(back, tr('回桌上', 'Table'));
     }, 3000);
   };
-  const tools = h('nav', { class: 'tools' }, back, turn, daily, gacha, ...(kind === 'tv' ? [] : [trophies]), settings);
+  const tools = h('nav', { class: 'tools' }, hall, back, turn, daily, gacha, ...(kind === 'tv' ? [] : [trophies]), settings);
 
   const scene = h('div', { class: 'scene', aria: { hidden: 'true' } });
   let finger: number | null = null;
@@ -216,6 +231,7 @@ export function mountHome(parent: HTMLElement, kind: HomeKind, act: HomeActions)
       label(trophies, tr('成就', 'Awards'));
       label(chat, tr('表情', 'Emotes'));
       label(back, tr('回桌上', 'Table'), act.table?.ends ? tr('结束这局，回到桌上', 'End this game, back to the table') : tr('回到桌上', 'Back to the table'));
+      label(hall, tr('大厅', 'Home'), tr('回大厅', "Back to changle.ca's home page"));
       label(turn, tr('转回竖着', 'Upright'), tr('把画面转回竖着的', 'Turn the picture upright again'));
     });
     when('daily', menu.daily?.on, () => label(daily, menu.daily?.on ? tr('今日排行', 'Today') : tr('每日一关', 'Daily'), menu.daily?.on ? tr('今天的排行榜', "Today's board") : tr('每日一关', 'Daily level')));

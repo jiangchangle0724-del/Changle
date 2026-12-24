@@ -29,7 +29,7 @@ describe("a venue's own calendar (The Events Calendar)", () => {
       url: "https://www.roundhouse.ca/event/portobello-west-holiday-market/2026-11-29/",
     });
     expect(market.imageUrl).toMatch(/^https:\/\/www\.roundhouse\.ca\/wp-content\/uploads\//);
-    expect((await read("roundhouse", roundhouse)).find((e) => e.title === "COMIC MAKER MEET-UP")).toMatchObject({ priceMin: 0, isFree: true });
+    expect((await read("roundhouse", roundhouse)).find((e) => e.title === "Comic Maker Meet-Up")).toMatchObject({ priceMin: 0, isFree: true });
   });
 
   it("at Evergreen (one building) an event naming no place is there, a room is one of its", async () => {

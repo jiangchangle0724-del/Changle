@@ -32,12 +32,15 @@ export interface HudState {
   /** 电视局的手柄：我是谁、什么颜色；哪一队、第几个到、出局了（bad 是红的）。 */
   who?: { name: string; color: string };
   tag?: { text: string; bad: boolean };
+  /** 掉到下面几层、又没摔死（fallen）：底下冒一个键，点一下回检查点；start：还没过检查点，回起点。 */
+  back?: { start: boolean } | undefined;
 }
 
 export interface Hud {
   readonly el: HTMLElement;
   readonly pause: HTMLButtonElement;
   readonly emote: HTMLButtonElement;
+  readonly back: HTMLButtonElement;
   set(s: HudState): void;
 }
 
@@ -58,7 +61,11 @@ export function mountHud(parent: HTMLElement, opts: { tv?: boolean; emote?: bool
   const who = h('span', { class: 'pill who', hidden: true }, h('i', { class: 'dot' }), h('b'));
   const tag = h('span', { class: 'pill tag', hidden: true });
   const crowd = h('span', { class: 'pill', id: 'crowdChip', hidden: true }, icon('eye'), h('b', { id: 'crowdN', text: '0' }));
-  const el = h('div', { class: opts.tv ? 'hud3 tv' : 'hud3', hidden: true }, h('div', { class: 'l' }, pause, who, time, falls, alive), h('div', { class: 'c' }, trail, score, tag), h('div', { class: 'r' }, crowd, code, emote));
+  const where = h('b');
+  const why = h('small');
+  const back = h('button', { class: 'key small fell', id: 'fellBtn', hidden: true }, icon('flag'), h('span', {}, where, why));
+  let toStart = false;
+  const el = h('div', { class: opts.tv ? 'hud3 tv' : 'hud3', hidden: true }, h('div', { class: 'l' }, pause, who, time, falls, alive), h('div', { class: 'c' }, trail, score, tag), h('div', { class: 'r' }, crowd, code, emote), back);
   parent.append(el);
   const words = (): void => {
     pause.setAttribute('aria-label', tr('暂停', 'Pause'));
@@ -67,6 +74,8 @@ export function mountHud(parent: HTMLElement, opts: { tv?: boolean; emote?: bool
     falls.title = tr('一共摔了几次', 'Falls');
     alive.title = tr('还挂着的', 'Still hanging');
     env.title = tr('红包', 'Red envelopes');
+    where.textContent = toStart ? tr('回起点', 'Back to the start') : tr('回检查点', 'Back to checkpoint');
+    why.textContent = tr('掉下来了？算摔一次', 'Fell down? Counts as a fall');
   };
   words();
   onLang(words);
@@ -84,8 +93,14 @@ export function mountHud(parent: HTMLElement, opts: { tv?: boolean; emote?: bool
     el,
     pause,
     emote,
+    back,
     set(s) {
       vis(el, s.show);
+      vis(back, !!s.back);
+      if (s.back && s.back.start !== toStart) {
+        toStart = s.back.start;
+        words();
+      }
       if (!s.show) return;
       vis(time, s.time !== undefined || !!s.env);
       vis(clock, s.time !== undefined);
@@ -177,24 +192,47 @@ export function knotsOf(level: Level): number[] {
   let sum = 0;
   return seg.slice(0, -1).map((s) => (sum += s) / total);
 }
-/** 一个人走到绳子的几成：在最近的那一段上量；过了的检查点以前不算（摔回去也不往回退到前一段）。 */
+/** 后面几段要离得这么近才算走到了（没踩到检查点、抄了近路的人）；离自己这一段比 LOST 还远就是掉下去了。 */
+const NEAR = 320;
+const LOST = 700;
+/**
+ * 一个人走到绳子的几成：在自己这一段上量；过了的检查点以前不算（摔回去也不往回退到前一段）。
+ * 掉到下面几层、又没摔死的人，离最后一段的头反而最近，以前绳子上写着「到顶了」（12-22 的截图，汤圆填渠的升降井）：
+ * 后面几段要真在旁边才算；连自己这一段都老远的，算在最后那个检查点。
+ */
 export function alongOf(level: Level, at: Pt, checkpoint: number): number {
   const pts = route(level);
   const marks = [0, ...knotsOf(level), 1];
+  const first = Math.min(Math.max(0, checkpoint + 1), pts.length - 2);
   let best = Infinity;
-  let out = 0;
-  for (let i = Math.max(0, checkpoint + 1); i < pts.length - 1; i++) {
+  let out = marks[first] as number;
+  for (let i = first; i < pts.length - 1; i++) {
     const a = pts[i] as Pt;
     const b = pts[i + 1] as Pt;
     const len2 = (b.x - a.x) ** 2 + (b.y - a.y) ** 2 || 1;
     const t = Math.max(0, Math.min(1, ((at.x - a.x) * (b.x - a.x) + (at.y - a.y) * (b.y - a.y)) / len2));
     const d = Math.hypot(at.x - (a.x + (b.x - a.x) * t), at.y - (a.y + (b.y - a.y) * t));
+    if (i > first && d > NEAR) continue;
+    if (i === first && d > LOST && (t === 0 || t === 1)) continue;
     if (d < best - 1) {
       best = d;
       out = (marks[i] as number) + ((marks[i + 1] as number) - (marks[i] as number)) * t;
     }
   }
   return out;
+}
+
+/**
+ * 掉到下面几层、又没摔死：要从头爬上来，不如回检查点，问他一句（12-22）。看比前后两盏灯都低多少，又几秒没往前走（Stage.stalled）。
+ * 有的关路本来就往下绕（回放里最多低六百多），所以低得不多的要等久一点：照着回放走的人看不见这句话，等队友的也看不见。
+ */
+export function fallen(level: Level, at: Pt, checkpoint: number, stalled: number): boolean {
+  const pts = route(level);
+  const a = pts[checkpoint + 1];
+  const b = pts[checkpoint + 2];
+  if (!a || !b || level.arena || level.scroll || !(stalled > 0)) return false;
+  const deep = at.y - Math.max(a.y, b.y);
+  return deep > 700 || (deep > 420 && stalled > 20);
 }
 
 let knotsFor: Level | null = null;

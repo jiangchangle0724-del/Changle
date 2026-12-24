@@ -144,7 +144,7 @@ summary{list-style:none;cursor:pointer}summary::-webkit-details-marker{display:n
 .wx{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.wx svg{font-size:1.15em}
 /* the day's colours into the night's: the grounds go over a third of a second, the words at once, halfway: never dark on dark */
 body.theming{transition:background-color .32s linear,color 0s .16s}
-.theming :is(.deck .tk-body,.dock,.top .round,.when,.when-pill,.pill){transition:background-color .32s linear}
+.theming :is(.deck .tk-body,.dock,.top .round,.top .hall,.when,.when-pill,.pill){transition:background-color .32s linear}
 .theming :is(.tk-when,.tk-when small,.tk-when i,.tk-where,.deck .save,.dk,.dk[aria-current] svg,.want-a small,.pill svg,.list-h p,.clear,.ev-when,.ev-where){transition:color 0s .16s}
 .theming :is(.free,.price,.flag,.when a[aria-current],.want-a[aria-current] span){transition:background-color .32s linear,color 0s .16s}
 
@@ -154,6 +154,8 @@ body.theming{transition:background-color .32s linear,color 0s .16s}
 .top.solid::before{opacity:1}
 .round{flex:none;display:grid;place-items:center;width:var(--tap);height:var(--tap);border-radius:var(--r-pill);background:var(--glass);box-shadow:var(--lift);font-size:20px;font-weight:700}
 .round.lang{font-size:var(--text-sm)}
+.hall{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:var(--space-1);height:var(--tap);padding:0 var(--space-3) 0 10px;border-radius:var(--r-pill);background:var(--glass);box-shadow:var(--lift);font-weight:800;font-size:var(--text-sm);white-space:nowrap}.hall svg{width:20px;height:20px}
+@media (max-width:374px){.hall{width:var(--tap);padding:0}.hall span{display:none}}@media (max-width:429px){:lang(en) .hall{width:var(--tap);padding:0}:lang(en) .hall span{display:none}.top:has(.when-cal[aria-current]) .hall{width:var(--tap);padding:0}.top:has(.when-cal[aria-current]) .hall span{display:none}}
 .when{position:relative;flex:1;min-width:0;display:flex;height:var(--tap);padding:4px;border-radius:var(--r-pill);background:var(--glass);box-shadow:var(--lift);isolation:isolate}
 .when a{flex:1 1 auto;display:grid;place-items:center;min-width:52px;height:100%;padding:0 8px;border-radius:var(--r-pill);font-weight:650;font-size:var(--text-sm);line-height:1.2;white-space:nowrap;position:relative}
 .when a::after{content:"";position:absolute;inset:-4px 0}
@@ -164,7 +166,7 @@ body.theming{transition:background-color .32s linear,color 0s .16s}
 @media (max-width:379px){:lang(en) .when a{padding:0 3px;font-size:var(--text-xs)}:lang(en) .when-cal[aria-current]{font-size:var(--text-xs)!important}}
 @media (max-width:359px){.top{gap:6px;padding-left:8px;padding-right:8px}:lang(en) .when a.when-cal{min-width:36px}}
 .when-pill{position:absolute;top:4px;bottom:4px;left:0;width:0;border-radius:var(--r-pill);background:var(--ink);z-index:-1;transform-origin:0 50%}
-.top.solid .round,.top.solid .when{box-shadow:none;background:var(--raised)}
+.top.solid .round,.top.solid .hall,.top.solid .when{box-shadow:none;background:var(--raised)}
 
 /* ---- the stage: the sky, the city on its lazy Susan, the hour */
 main{position:relative}
@@ -256,8 +258,8 @@ ${Object.entries(KIND)
 .pill{flex:none;display:inline-flex;align-items:center;gap:6px;height:var(--tap);padding:0 15px;border-radius:var(--r-pill);background:var(--surface);box-shadow:inset 0 0 0 1px var(--hair);font-size:var(--text-sm);font-weight:650;white-space:nowrap}
 .pill svg{font-size:17px;color:var(--gel-ink)}
 .pill[aria-current],.pill[aria-pressed=true]{background:var(--ink);color:var(--bg);box-shadow:none}.pill[aria-current] svg,.pill[aria-pressed=true] svg{color:var(--gel-amber)}
-.pill:active,.btn:active,.act:active,.round:active,.area:active,.dg:active{scale:.96}
-.pill,.btn,.act,.round,.area,.dg{transition:scale var(--dur-exit) var(--ease-out)}
+.pill:active,.btn:active,.act:active,.round:active,.hall:active,.area:active,.dg:active{scale:.96}
+.pill,.btn,.act,.round,.hall,.area,.dg{transition:scale var(--dur-exit) var(--ease-out)}
 
 /* ---- the list */
 .list{padding-top:18px}
@@ -301,6 +303,7 @@ ${Object.entries(KIND)
 .note{display:flex;align-items:center;gap:10px;margin-top:12px;padding:10px 14px;border-radius:var(--r-field);background:var(--raised);font-size:var(--text-sm);line-height:1.5}
 .fine{color:var(--ink-2);font-size:var(--text-sm);line-height:1.6}.fine a,footer a{text-decoration:underline;text-decoration-color:var(--ink-3);text-underline-offset:3px;padding:8px 2px;margin:-8px 0}
 footer{display:grid;gap:12px;margin-top:36px;padding:22px 0 calc(var(--safe-b) + 128px);border-top:.5px solid var(--hair);color:var(--ink-2);font-size:var(--text-sm);line-height:1.7}
+footer .from summary{display:flex;align-items:center;gap:6px;min-height:var(--tap);cursor:pointer}footer .from summary svg{font-size:18px;color:var(--ink-3);transition:rotate var(--dur-enter) var(--ease-out)}footer .from[open] summary svg{rotate:90deg}
 footer .do{display:grid;gap:8px}
 footer .do a,footer .do button{display:flex;align-items:center;gap:10px;min-height:var(--tap-crowded);padding:0 16px;margin:0;border-radius:var(--r-field);background:var(--surface);box-shadow:inset 0 0 0 1px var(--hair);color:var(--ink);font-weight:650;text-decoration:none;text-align:left;width:100%}
 footer .do svg:first-child{font-size:20px;color:var(--gel-ink)}footer .do svg:last-child:not(:first-child){margin-left:auto;color:var(--ink-3)}
