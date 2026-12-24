@@ -15,7 +15,8 @@ test.beforeAll(async () => {
   });
 });
 test.afterEach(putAway);
-test.afterAll(() => keeps.close());
+// (there is none where all of these are skipped)
+test.afterAll(() => keeps?.close());
 
 const has = async (page: Page) => (await page.context().cookies()).find((one) => one.name === "tuan-has")?.value ?? "";
 /** A page as the browser may keep it: one opened once the phone has said that it can take them. Marked, to know it by. */
