@@ -10,6 +10,7 @@ import { makeCode } from "../src/engine/ids";
 import { slotDays } from "../src/engine/slots";
 import { dayAfter, vancouverDay, vancouverTime } from "../src/engine/time";
 import { backMessage } from "../src/engine/push";
+import { markMornings } from "../src/server/morning";
 import { backTomorrow } from "../src/server/store";
 import worker from "../src/server/worker";
 import { SESSION } from "./accounts";
@@ -248,6 +249,8 @@ describe("the shop's side", () => {
     await go(short, 8, 9);
     const last = (hour: number, minute = 0) => vancouverTime(day(9), hour) + minute * 60_000;
     expect((await backTomorrow(env.DB, last(16), 50)).map((one) => one.slug)).toEqual([slug]);
+    // (the morning's word for the same phone, which any run between eight and ten sends, isn't what's counted here)
+    await markMornings(env.DB, ["leader@example.com"], vancouverDay(Date.now()));
     let heard = 0;
     const told = { ...env, PUSH_SINK: { fetch: async (url: string) => (heard += Number(url === sub.endpoint), new Response(null, { status: 201 })) } } as unknown as typeof env;
     for (const [hour, minute] of [[12], [15, 50], [16], [16, 10], [20]]) await worker.scheduled({ scheduledTime: last(hour, minute) } as ScheduledController, told);

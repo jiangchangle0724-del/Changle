@@ -3500,6 +3500,23 @@ describe("the pages", () => {
     expect((await open("/tuan/api/home", "GET", said)).html).not.toContain("blocking");
   });
 
+  it("lets a browser keep a page whole to go back to, on a phone that says it can take one, and never read it from its disk (T124)", async () => {
+    const at = await start();
+    for (const path of ["/tuan/", `/tuan/s/${at.slug}`, "/tuan/sell", "/tuan/my"]) {
+      for (const cookie of ["tuan-has=k", "seen=1; tuan-has=bAAAAAAAA.home~k~mAAAAAAAA.home"]) {
+        const { headers } = await open(path, "GET", cookie);
+        expect([path, headers.get("cache-control"), headers.get("vary")]).toEqual([path, "private, no-cache", "*"]);
+      }
+      for (const cookie of ["", "k", "tuan-has=bAAAAAAAA.home.k", "tuan-has=kk"]) {
+        const { headers } = await open(path, "GET", cookie);
+        expect([path, headers.get("cache-control"), headers.get("vary")]).toEqual([path, "no-store", null]);
+      }
+    }
+    // (what's asked for by a page is as it was, and so is a page that isn't there)
+    expect((await open("/tuan/api/home", "GET", "tuan-has=k")).headers.get("vary")).toBeNull();
+    expect((await open("/tuan/nothing/here", "GET", "tuan-has=k")).headers.get("cache-control")).toBe("no-store");
+  });
+
   it("is one file for home, a group buy, an order and a shop: never kept, nothing foreign runs on it, no search engine lists any but home and a shop that's shown", async () => {
     const at = await start();
     for (const path of ["/tuan/", `/tuan/t/${at.id}`, "/tuan/o/K7M2PQ", "/tuan/o/k7m2pq", `/tuan/s/${at.slug}`, "/tuan/my", "/tuan/my/", "/tuan/my/owner/weekly", `/tuan/my/t/${at.id}`, `/tuan/my/s/${at.slug}`]) {
