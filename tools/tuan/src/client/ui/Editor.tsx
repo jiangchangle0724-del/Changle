@@ -36,6 +36,7 @@ import { IconBell, IconCheck, IconClose, IconCopy, IconNext, IconPhoto, IconPlus
 import { codeTerms, multiText, spendText } from "./Deals";
 import { DoorField } from "./DoorField";
 import { sendPhoto } from "./photos";
+import { useSoon } from "./soon";
 import { useLeaving } from "./Unsaved";
 import { IconEye } from "./icons-my";
 import { BackLink, useMerchant, onReturn, shutOut, troubleOf, TroublePanel, type Trouble } from "./My";
@@ -1852,8 +1853,10 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   );
   /** 把接龙搬过来 (T120, PasteSheet.tsx): it comes when it's asked for. */
   const [pasting, setPasting] = useState<typeof import("./PasteSheet") | null>(null);
+  const empty = draft !== null && draft.items.length === 0;
+  const { coming: pasteComing, get: getPaste } = useSoon(() => import("./PasteSheet"), empty);
   const openPaste = () =>
-    void import("./PasteSheet").then(
+    getPaste(
       (mod) => {
         setPasting(mod);
         setSheet({ kind: "paste", at: null });
@@ -1861,9 +1864,8 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
       () => setToast(t("netDown")),
     );
   // a list that's in a group chat already comes over whole: the quickest way to a first shelf, and to a group buy with its times and places
-  const pasteWay = draft && draft.items.length === 0 && <StepRow next step={{ name: "pasteOpen", line: guided ? "pasteGroupLine" : "pasteOpenLine", icon: <IconCopy />, onClick: openPaste }} />;
+  const pasteWay = draft && draft.items.length === 0 && <StepRow next step={{ name: "pasteOpen", line: guided ? "pasteGroupLine" : "pasteOpenLine", icon: <IconCopy />, onClick: openPaste, busy: pasteComing }} />;
   // (one pasted on the 开店 page before there was a shop is put in as soon as there's somewhere to put it: list.ts)
-  const empty = draft !== null && draft.items.length === 0;
   useEffect(() => {
     if (empty && listWaits()) openPaste();
   }, [empty]);
@@ -1887,7 +1889,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
         </button>
       )}
       {draft.items.length > 0 && draft.items.length < ITEMS_MAX && (
-        <button type="button" class="btn btn-quiet btn-block" onClick={openPaste}>
+        <button type="button" class="btn btn-quiet btn-block" aria-busy={pasteComing ? "true" : undefined} onClick={openPaste}>
           <IconCopy />
           {t("pasteMore")}
         </button>

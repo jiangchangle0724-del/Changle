@@ -102,7 +102,7 @@ test("the sheet closed by a slip is as it was when it's opened again", async ({ 
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("button", { name: /群里有现成的接龙/ }).click();
-  await expect(field(page, "paste-price-1-0")).toHaveValue("19");
+  await expect(page.getByRole("dialog").locator('[name="paste-price-1-0"]')).toHaveValue("19");
   // …and the text it came from is there to change
   await button(page, "改文字").click();
   await expect(field(page, "paste")).toHaveValue(LIST);
@@ -189,7 +189,7 @@ test("a kitchen's street and number isn't put where everyone reads it", async ({
   await button(page, "下一步").click();
   await expect(field(page, "point-name")).toHaveValue("列治文");
   await expect(field(page, "point-address")).toHaveValue("");
-  await expect(field(page, "point-door")).toHaveValue("8181 Example Rd, Richmond");
+  await expect(field(page, "door")).toHaveValue("8181 Example Rd, Richmond");
 });
 
 test("先试试: on the 开店 page a pasted list is a shop to look at, before any sign-up; and it's there once there is one", async ({ browser, request }) => {
