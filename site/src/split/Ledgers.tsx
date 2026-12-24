@@ -28,7 +28,7 @@ import { Bar, FacePile } from "./parts";
 import { useStartLedger } from "./Start";
 import { everyHeld, isKept, useSaved } from "./store";
 import type { Held } from "./sync";
-import { browse, listed, syncMine, useMine, useSync } from "./syncing";
+import { askAgain, browse, listed, syncMine, useBack, useMine, useSync } from "./syncing";
 import { say, W, type Word } from "./words";
 import { WorldPicture } from "./World";
 import { worldOf } from "./worldname";
@@ -92,8 +92,10 @@ export function Ledgers({ onBack }: { onBack: () => void }) {
   // show at once, and the rest join them as they come.)
   // (while the page is still finding out who is signed in, it may be someone with ledgers: not "none" yet either)
   const mine = useMine();
-  const finding = !shown.length && (status === "loading" || (!!account && (mine.account !== account || mine.state === "looking" || mine.state === "idle")));
-  const unfound = !!account && !shown.length && mine.account === account && mine.state === "failed";
+  // (nobody signed in, on a phone that lost everything it kept, an iPhone after a week away: its own are on their way back)
+  const back = useBack();
+  const finding = !shown.length && (status === "loading" || (account ? mine.account !== account || mine.state === "looking" || mine.state === "idle" : back === "looking"));
+  const unfound = !shown.length && (account ? mine.account === account && mine.state === "failed" : back === "failed");
   const empty = !finding && !unfound && !shown.length && !invitations.waiting.length;
   const kept = isKept();
   const cards = useRef<HTMLUListElement>(null);
@@ -130,7 +132,7 @@ export function Ledgers({ onBack }: { onBack: () => void }) {
           <Skeleton lang={lang} shape="block" slowText={say(lang, "slow")} />
         </div>
       ) : unfound ? (
-        <EmptyState tone="error" icon={WifiOff} title={say(lang, "ledgersUnfound")} body={say(lang, "ledgersUnfoundBody")} action={{ label: say(lang, "ledgersRetry"), onClick: () => void syncMine() }} />
+        <EmptyState tone="error" icon={WifiOff} title={say(lang, "ledgersUnfound")} body={say(lang, "ledgersUnfoundBody")} action={{ label: say(lang, "ledgersRetry"), onClick: () => (account ? void syncMine() : askAgain()) }} />
       ) : shown.length ? (
         <>
           <Together shown={shown.map((s) => s.ledger)} me={saved.me} lang={lang} />

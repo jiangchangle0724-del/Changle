@@ -2,7 +2,8 @@
  * Runs after `vite build` (npm run build). Writes pages for each game (dist/g/<slug>.html),
  * collections, the tools tab and individual tools, 许愿罐, 两清 and 跨年夜: the same app as dist/index.html, with each page's own title,
  * description, canonical address and share-card tags, so search engines and chat apps that don't
- * run JavaScript see the right page. Cloudflare Pages serves dist/g/truth-or-dare.html at
+ * run JavaScript see the right page. Those a search engine should find have one page in each language besides
+ * (dist/en/g/<slug>.html, dist/zh/…: `inEach`), as it reads a page that follows the reader's phone in one language only. Cloudflare Pages serves dist/g/truth-or-dare.html at
  * /g/truth-or-dare; every other address falls back to index.html. (Never add a dist/404.html:
  * Pages would stop falling back to index.html, and /t/ABCD, /me and the rest would break. The
  * folders that hold only files each have one of their own: see "Missing files" below.)
@@ -19,12 +20,15 @@ import { pagePath } from "../src/data/dramaScriptIds";
 import { COLLECTIONS } from "../src/games/collections";
 import { HOW } from "../src/games/how";
 import { GAMES } from "../src/games/registry";
+import type { Lang } from "../src/i18n";
 import { RULES_TEXT } from "../src/lib/ahead";
 import { gameTitle, pathOf } from "../src/router";
 import { WORLDS, type World } from "../src/split/worlds";
 import { TOOLS, type ToolId } from "../src/tools/ids";
 import { csp } from "./csp";
 import { drawCards } from "./cards";
+import { FOUND, PAGES } from "./found";
+import { collectionGuide, gameGuide, GUIDE_CSS, homeGuide } from "./guide";
 import { type Built, filesOf, openings, withOpening } from "./openings";
 import { openingGuess } from "./openingGuess";
 import { openingWish, WISH_LIGHT } from "./openingWish";
@@ -54,21 +58,24 @@ if (!SHELL.test(html)) throw new Error("dist/index.html has no first picture in 
  * index.html with this page's head: title, description, canonical, Open Graph and Twitter card, after whatever tags of its own it has (`head`).
  * (`path` null: a page that stands in for many addresses says none, or a chat app reads the card off the one it says.)
  * `bright`: a page in daylight (/tools/clock), marked so its wall and the phone's status bar are right from the first paint.
+ * `lang`: a page in one language, whichever the reader's phone has.
  */
-function page(p: { title: string; description: string; path: string | null; image: string | null; head?: string[]; bright?: { mark: string; bar: string } }) {
+type Page = { title: string; description: string; path: string | null; image: string | null; head?: string[]; bright?: { mark: string; bar: string }; lang?: Lang };
+function page(p: Page) {
   const tags = [
     ...(p.head ?? []),
     ...(p.path === null ? [] : [`<link rel="canonical" href="${SITE}${p.path}" />`]),
     `<meta property="og:type" content="website" />`,
     `<meta property="og:site_name" content="${esc(NAME)}" />`,
+    ...(p.lang ? [`<meta property="og:locale" content="${p.lang === "zh" ? "zh_CN" : "en_CA"}" />`] : []),
     `<meta property="og:title" content="${esc(p.title)}" />`,
     `<meta property="og:description" content="${esc(p.description)}" />`,
     ...(p.path === null ? [] : [`<meta property="og:url" content="${SITE}${p.path}" />`]),
     ...(p.image ? [`<meta property="og:image" content="${p.image}" />`, `<meta property="og:image:width" content="1200" />`, `<meta property="og:image:height" content="630" />`] : []),
     `<meta name="twitter:card" content="${p.image ? "summary_large_image" : "summary"}" />`,
   ];
-  return (
-    (p.path === "/" ? html : html.replace(SHELL, '<div id="root"></div>'))
+  const words = (
+    (p.path && /^\/((zh|en)$)?$/.test(p.path) ? html : html.replace(SHELL, '<div id="root"></div>'))
       // the tags index.html carries for the home page give way to this page's
       .replace(/\s*<link rel="canonical"[^>]*>/g, "")
       .replace(/\s*<meta (?:property="og:|name="twitter:)[^>]*>/g, "")
@@ -78,6 +85,8 @@ function page(p: { title: string; description: string; path: string | null; imag
       .replace(/<html lang="zh-CN">/, p.bright ? `<html lang="zh-CN" data-page="${p.bright.mark}">` : "$&")
       .replace(/(<meta name="theme-color" content=")[^"]*/, p.bright ? `$1${p.bright.bar}` : "$&")
   );
+  // (what it is called on a home screen goes by the language too: src/store.tsx)
+  return p.lang !== "en" ? words : words.replace('<html lang="zh-CN"', '<html lang="en"').replace("/manifest.webmanifest", "/manifest-en.webmanifest").replace(/(apple-mobile-web-app-title" content=")[^"]*/, "$1Lazy Susan");
 }
 
 const write = (file: string, body: string) => {
@@ -85,8 +94,37 @@ const write = (file: string, body: string) => {
   writeFileSync(join(dist, file), body);
 };
 
+const LANGS: Lang[] = ["zh", "en"];
+const inLang = (lang: Lang, path: string) => `/${lang}${path.replace(/^\/$/, "")}`;
+/** A page's address for each language, and the one that follows the reader's phone. */
+const others = (path: string) => [...LANGS.map((lang) => [lang, inLang(lang, path)]), ["x-default", path]].map(([lang, to]) => `<link rel="alternate" hreflang="${lang}" href="${SITE}${to}" />`);
+/** What a search engine reads about a page beside its words: whose name goes over the result, and that a game is free. */
+const facts = (...things: object[]) => things.map((thing) => `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", ...thing }).replace(/</g, "\\u003c")}</script>`);
+const site = { "@type": "WebSite", name: NAME, alternateName: ["Lazy Susan", "开席", "changle.ca"], url: `${SITE}/` };
+const listed: string[] = [];
+
+/**
+ * A page that search engines should find: at its own address, as every link to it has it, in the language of whoever opens
+ * it; and once in each language, in the words people look for (found.ts), with more to read on it (`guide`, guide.ts).
+ */
+function inEach(path: string, p: Omit<Page, "path" | "lang">, said: Record<Lang, { title: string; about: string }>, more: { guide?: (lang: Lang) => string; facts?: (lang: Lang) => object[]; finish?: (page: string, lang?: Lang, guide?: string) => string } = {}) {
+  const file = path === "/" ? "/index" : path;
+  const finish = more.finish ?? ((body: string) => body);
+  write(`${file.slice(1)}.html`, finish(page({ ...p, path, head: [...(p.head ?? []), ...others(path), ...(path === "/" ? facts(site) : [])] })));
+  for (const lang of LANGS) {
+    const { title, about } = said[lang];
+    const guide = more.guide?.(lang);
+    const body = page({ ...p, title: `${title} · ${lang === "zh" ? "开席" : "Lazy Susan"}`, description: about, path: inLang(lang, path), lang, head: [...(p.head ?? []), ...others(path), ...facts(...(more.facts?.(lang) ?? [])), ...(guide ? [`<style>${GUIDE_CSS}</style>`] : [])] });
+    // (a card has it in its place already: cards.ts)
+    write(`${inLang(lang, path).slice(1)}.html`, more.finish ? finish(body, lang, guide) : body.replace("</body>", () => `${guide ?? ""}\n  </body>`));
+  }
+  listed.push(path, ...LANGS.map((lang) => inLang(lang, path)));
+}
+
+const shown = GAMES.filter((g) => g.ready && !g.hidden);
+const home = (lang: Lang) => ({ title: PAGES["/"][lang].title, about: PAGES["/"][lang].about.replace("{n}", `${shown.length}`) });
 // the home page keeps its own words, and gains the share picture once there is one
-write("index.html", page({ title: NAME, description: homeDescription, path: "/", image: picture("default") }));
+inEach("/", { title: NAME, description: homeDescription, image: picture("default") }, { zh: home("zh"), en: home("en") }, { guide: homeGuide, facts: () => [site] });
 
 const MANIFEST = join(dist, ".vite/manifest.json");
 const built = JSON.parse(readFileSync(MANIFEST, "utf8")) as Built;
@@ -97,25 +135,44 @@ const early = (...names: string[]) => [...new Set(names.flatMap((name) => filesO
 // a shared game's page has its card in it
 const cards = await drawCards(built);
 
-let n = 0;
 for (const g of GAMES.filter((g) => !g.hidden)) {
   const players = g.minPlayers === g.maxPlayers ? `${g.minPlayers}` : `${g.minPlayers}–${g.maxPlayers}`;
-  write(
-    `g/${g.slug}.html`,
-    cards.drawn(
-      page({
-        title: gameTitle(g.id),
-        description: `${HOW[g.id].how.zh}${players} 人。${g.blurb.en} ${players} players.`,
-        path: `/g/${g.slug}`,
-        image: picture(g.slug) ?? picture("default"),
-        head: cards.head(html, g),
-      }),
-      g,
-    ),
+  const found = FOUND[g.id];
+  if (!found) throw new Error(`scripts/found.ts has nothing about ${g.id}: a game with a card needs its words for search engines there`);
+  const image = picture(g.slug) ?? picture("default");
+  inEach(
+    `/g/${g.slug}`,
+    { title: gameTitle(g.id), description: `${HOW[g.id].how.zh}${players} 人。${g.blurb.en} ${players} players.`, image, head: cards.head(html, g) },
+    found,
+    {
+      facts: (lang) => [
+        {
+          "@type": ["WebApplication", "VideoGame"],
+          name: g.name[lang],
+          alternateName: g.name[lang === "zh" ? "en" : "zh"],
+          description: found[lang].about,
+          url: `${SITE}${inLang(lang, `/g/${g.slug}`)}`,
+          image,
+          inLanguage: lang,
+          applicationCategory: "GameApplication",
+          operatingSystem: "Any",
+          numberOfPlayers: { "@type": "QuantitativeValue", minValue: g.minPlayers, maxValue: g.maxPlayers },
+          offers: { "@type": "Offer", price: 0, priceCurrency: "CAD" },
+        },
+        {
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            [lang === "zh" ? "开席" : "Lazy Susan", inLang(lang, "/")],
+            [g.name[lang], inLang(lang, `/g/${g.slug}`)],
+          ].map(([name, path], i) => ({ "@type": "ListItem", position: i + 1, name, item: `${SITE}${path}` })),
+        },
+      ],
+      guide: (lang) => gameGuide(g, lang),
+      finish: (body, lang, guide) => cards.drawn(body, g, lang && { lang, guide: guide! }),
+    },
   );
-  n++;
 }
-write("tools.html", page({ title: `工具 Tools · ${NAME}`, description: "随便吃什么、哪个更划算、汇率、世界时钟。What to eat, which is the better buy, currency, world clock.", path: "/tools", image: picture("default") }));
+inEach("/tools", { title: `工具 Tools · ${NAME}`, description: "随便吃什么、哪个更划算、汇率、世界时钟。What to eat, which is the better buy, currency, world clock.", image: picture("default") }, PAGES["/tools"]);
 const TOOL_WORDS: Record<ToolId, string> = {
   currency: "实时汇率：加元、人民币、美元、港元一起换算，能加税和小费，能看一年走势。Live exchange rates, tax and tip added, and a year's trend.",
   clock: "世界时间：每个城市一扇窗，看得到那边的天气和灯。拖一下全世界一起转，一键找出大家都醒着的时间，定不下来就让大家投票。World clock: a window on every city's sky and weather. Drag to turn the world, or find when everyone is awake and let them vote on it.",
@@ -126,15 +183,15 @@ const toolIds = Object.keys(TOOLS) as ToolId[];
 const BRIGHT: Record<ToolId, { mark: string; bar: string }> = { currency: { mark: "day", bar: "#fffaf1" }, clock: { mark: "day", bar: "#fffaf1" }, price: { mark: "price", bar: "#fff9ee" } };
 const TOOL_FILES: Record<ToolId, string> = { currency: "Currency", clock: "WorldClock", price: "PricePage" };
 for (const id of toolIds) {
-  write(`tools/${id}.html`, page({ title: `${TOOLS[id].zh} ${TOOLS[id].en} · ${NAME}`, description: TOOL_WORDS[id], path: `/tools/${id}`, image: picture(id) ?? picture("default"), bright: BRIGHT[id], head: early("screens", "ToolsTab", TOOL_FILES[id]) }));
+  inEach(`/tools/${id}`, { title: `${TOOLS[id].zh} ${TOOLS[id].en} · ${NAME}`, description: TOOL_WORDS[id], image: picture(id) ?? picture("default"), bright: BRIGHT[id], head: early("screens", "ToolsTab", TOOL_FILES[id]) }, PAGES[`/tools/${id}`]);
 }
 // 两清 · All Square at /split (a ledger's own address, /split/<id>, is this page too, so an invite link's
 // preview in a chat says 两清: public/_redirects; it isn't indexed: public/_headers)
-const SPLIT = { title: `两清 All Square · ${NAME}`, description: "一起出去玩，谁付的都记一笔，最后用最少几笔转账两清。不用下载也不用注册，一天记几笔都行，Splitwise 的账本能整本搬过来。Split bills with friends and settle up in the fewest transfers. No app, no sign-up, no daily limit, and Splitwise groups can move in.", path: "/split" };
+const SPLIT = { title: `两清 All Square · ${NAME}`, description: "一起出去玩，谁付的都记一笔，最后用最少几笔转账两清。不用下载也不用注册，一天记几笔都行，Splitwise 的账本能整本搬过来。Split bills with friends and settle up in the fewest transfers. No app, no sign-up, no daily limit, and Splitwise groups can move in." };
 // (the number goes up when a picture changes: Cloudflare and the chat apps keep a picture by its address, and
 // a picture asked for before it was live is kept as the page that answered in its place, for a day)
 const splitCard = (world: World) => `${SITE}/og/split/${world}.jpg?v=1`;
-write("split.html", page({ ...SPLIT, image: splitCard("table"), head: early("screens", "SplitApp") }));
+inEach("/split", { ...SPLIT, image: splitCard("table"), head: early("screens", "SplitApp") }, PAGES["/split"]);
 // (a link to a ledger names its little world, /split/<id>/snow, and a chat shows that world with it:
 // one page each, which nobody visits by its own address. The pictures: scripts/split_cards.ts)
 for (const world of WORLDS.filter((w) => w !== "table"))
@@ -220,34 +277,33 @@ write(
 write("tools/finance.html", page({ title: `心里有数 MoneyLens · ${NAME}`, description: "把银行账单变成看得懂的账：钱花在哪、每月进出多少、定期扣的钱；账在你的设备上加密。还在内测，可以先看演示。Bank statements turned into a ledger you can read, encrypted on your device. In a closed test: try the demo.", path: "/tools/finance", image: picture("default"), head: early("screens", "Finance") }));
 // 见山's (/tools/jian: only the way in from jian.changle.ca, for a member who wants Claude to write; nothing for a search engine)
 write("tools/jian.html", page({ title: `见山 Worth the Climb · ${NAME}`, description: "六道题，画出一座你自己的山。Six questions, and a mountain of your own.", path: null, image: picture("default"), head: [`<meta name="robots" content="noindex" />`, ...early("screens", "Jian")] }));
-write(
-  "nye.html",
-  page({
+inEach(
+  "/nye",
+  {
     title: `跨年夜 New Year's Eve · ${NAME}`,
     description: "点一下天空，放一朵烟花。今晚玩什么已经挑好，零点在电视上一起倒数。Tap the sky for fireworks, pick tonight's games, and count down together on the TV.",
-    path: "/nye",
     image: `${picture("nye")}?v=2027`, // (scripts/nye_og.mjs)
     head: early("screens", "Nye"),
-  }),
+  },
+  PAGES["/nye"],
 );
-write(
-  "cny.html",
-  page({
+inEach(
+  "/cny",
+  {
     title: `年夜饭游戏包 · Lunar New Year games · ${NAME}`,
     description: "点一下，放一挂鞭炮，接住红包看看写了什么。年夜饭的游戏已经挑好，零点在电视上一起倒数。Light the firecrackers, catch a red envelope, pick games for the family dinner, and count down together on the TV.",
-    path: "/cny",
     image: picture("cny"), // (scripts/cny_og.mjs)
     head: early("screens", "Cny"),
-  }),
+  },
+  PAGES["/cny"],
 );
-const collectionPaths = COLLECTIONS.map(({ id, seo }) => {
+for (const { id, seo } of COLLECTIONS) {
   const path = pathOf({ kind: "collection", id });
-  write(`games/${id}.html`, page({ ...seo, path, image: picture("default"), head: early("screens", "CollectionPage") }));
-  return path;
-});
-console.log(`postbuild: ${n} game pages, ${collectionPaths.length} collections, the tools page, ${toolIds.length} tool pages, 许愿罐, 两清, 心里有数, 跨年夜 and 年夜饭游戏包 in dist/`);
+  inEach(path, { ...seo, image: picture("default"), head: early("screens", "CollectionPage") }, PAGES[path], { guide: (lang) => collectionGuide(id, lang) });
+}
+console.log(`postbuild: ${listed.length / 3} pages for search engines (${shown.length} games), each once in the reader's language, once in Chinese and once in English; and 许愿罐, 心里有数, 见山, the table and the big screen`);
 
-const paths = ["/", "/tools", "/wish", ...toolIds.map((id) => `/tools/${id}`), "/tools/finance", ...collectionPaths, ...GAMES.filter((g) => g.ready && !g.hidden).map((g) => `/g/${g.slug}`), "/eat", "/trip", "/go", "/tuan/", "/nye", "/cny", "/split"];
+const paths = [...listed, "/wish", "/tools/finance", "/eat", "/trip", "/go", "/tuan/"];
 write("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths.map((path) => `  <url><loc>${SITE}${esc(path)}</loc></url>`).join("\n")}\n</urlset>\n`);
 
 // The pages' policy (csp.ts), with the fingerprints of the scripts written in index.html, t.html, tv.html, wish.html and the cards themselves and

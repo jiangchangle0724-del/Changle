@@ -773,12 +773,14 @@ p {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  /* (no transition at all, not a very short one: that is one on every element for whatever changes, and while one runs an
+     iPhone draws a box before and after things that have nothing there; the keys of a keypad moved up by one) */
   *,
   *::before,
   *::after {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
+    transition-duration: 0s !important;
     scroll-behavior: auto !important;
   }
 }

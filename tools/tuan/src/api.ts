@@ -27,6 +27,7 @@ import type { ShopError } from "./engine/shop";
 import type { Summary } from "./engine/summary";
 import type { Color, ShopLook } from "./engine/look";
 import type { OfferKind } from "./engine/types";
+import type { Spot } from "./engine/top";
 import type { Growth } from "./engine/growth";
 import type { Report, ReportGood } from "./engine/report";
 import type { PickupMatch, PickupWindow } from "./engine/areas";
@@ -41,6 +42,11 @@ import type { Arrived, DeliveryRule, How, Item, Offer, OfferStatus, Order, Order
 
 /** The last four digits of the buyer's phone number ride in this header: with the order's code, they open the order. */
 export const TAIL_HEADER = "x-tail";
+/**
+ * 下单先登录 (Steve, 2026-12-22): the buyer's changle.ca sign-in rides in this header with an order, and as this phone
+ * asks for the orders of its account. (Not in `authorization`: that says a merchant's own page is asking.)
+ */
+export const ACCOUNT_HEADER = "x-account";
 /** 没变就不重读 (T104): a merchant's page asks again with the count of changes its last answer came with (`rev`)... */
 export const SINCE_HEADER = "x-since";
 /** ...and is told only this while nothing at its shops has changed since: it still has the rest. */
@@ -290,8 +296,49 @@ export interface PermitCheck {
   checked: boolean;
 }
 
+/** One of the goods at the front of 为你推荐 (热门 15, src/engine/top.ts), an option of it at a time as a shop's goods are. */
+export interface TopGood extends ShopGood {
+  offerId: string;
+  /** the shop's own, or a group buy's */
+  store: boolean;
+  shop: { slug: string; name: string; kind: ShopKind };
+  /** a best seller: how many different people bought it in the last thirty days */
+  buyers?: number;
+}
+export interface HomeTop {
+  /** the best sellers, the best first */
+  best: TopGood[];
+  /** today's promoted ones, in no order that means anything */
+  picks: TopGood[];
+}
+/** 推上首页 (GET /tuan/api/my/shops/<slug>/top): a merchant's side of it. */
+export interface TopPage {
+  name: string;
+  /** why this shop can't: an example; closed; or not shown on home */
+  why: "demo" | "closed" | "unlisted" | null;
+  today: string;
+  /** the days there are: the place it would get (null: none), how many are left for anybody, how many of its goods are there already; `away`: one of the shop's days off (休息几天) */
+  days: { day: string; spot: Spot | null; left: number; mine: number; away?: true }[];
+  /** what it may put there: with a picture, and to be had now (`title`: its group buy's, "" for the shop's own; `rests`: not to be had while the shop's away) */
+  goods: (ShopGood & { offerId: string; title: string; rests?: true })[];
+  /** what it has put there since thirty days ago: its days, how often it was seen and opened there, and the orders that came of it */
+  up: { offerId: string; itemId: string; name: string; photo: string | null; days: { day: string; kind: Spot }[]; seen: number; opened: number; sold: number }[];
+  /** a changle.ca member, and the kept places they may still take this month */
+  member: boolean;
+  memberLeft: number;
+  now: number;
+}
+/** What putting a good there answers: the page as it is now, the days it got, and those that were full. */
+export interface TopPut {
+  page: TopPage;
+  got: string[];
+  full: string[];
+}
+
 /** The tool's home: the group buys open now at the shops that are shown there (soonest to close first), and those shops. */
 export interface HomePage {
+  /** what stands at the front of 为你推荐 (热门 15), where the whole of home is asked for */
+  top?: HomeTop;
   windows?: Record<string, PickupWindow>;
   offers: HomeOffer[];
   shops: HomeShop[];
@@ -668,6 +715,11 @@ export interface MinePage {
   gifts: GiftView[];
   /** 我的勋章 (src/engine/badges.ts): what the numbers of these orders have done at real shops (not examples), each badge with how far to its next */
   badges: Badge<BuyerBadgeId>[];
+}
+
+/** The orders placed from an account, for a phone signed in to it to keep as its own: newest first. */
+export interface AccountOrders {
+  orders: { code: string; tail: string; offerId: string; title: string; shop: string; at: number }[];
 }
 
 /** 商家发券 (src/engine/gifts.ts): a coupon a shop sent this phone's number, the number's last four, and one of this phone's orders of it at the shop (what an order using it shows). */
@@ -1115,6 +1167,8 @@ export interface OrderInput {
   from?: string;
   /** 订单从哪来 (src/engine/types.ts SOURCES): where this phone came in from on the visit that led to it; kept with a new order only */
   source?: Source;
+  /** 热门 15: the goods in it that this phone opened from the front of 为你推荐 within the day (their ids), for its merchant's numbers */
+  top?: string[];
 }
 
 /** An order as its buyer sees it. */

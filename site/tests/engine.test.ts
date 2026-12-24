@@ -23,10 +23,14 @@ import { ONLINE_GAMES, timesOf, type Action, type GameView, type PenaltyEvent, t
 import { POT_MAX, potStep } from "../src/shared/engine/games/dice";
 import { PARTY_KINDS, POSE_DEEPEST, TILT_SIDES, atFloor, barAngleAt, kindFor, limboAngle, steadyMs } from "../src/shared/engine/games/limbo";
 import { BETWEEN_MS, CHECK_MS, CROWN_MS, SLOW_GRACE_MS } from "../src/shared/engine/games/freeze";
-import { FREEZE_SONGS, planRound, POSE_COUNT, songBpm, tricksOn } from "../src/shared/engine/games/freezeRound";
+import { drawSong, FREEZE_SONGS, inSeason, musicOk, olden, planRound, POSE_COUNT, sectionOf, songAfter, songBpm, SONG_KINDS, tricksOn } from "../src/shared/engine/games/freezeRound";
 import { POSES } from "../src/party/freeze/poses";
 import { freezeJudge, slowJudge } from "../src/party/freeze/motion";
 import { slowGrid, slowSteps, styleOf } from "../src/party/freeze/groove";
+import { SONG_FILES } from "../src/party/freeze/songFiles";
+import { MUSIC_KINDS, musicSays, songName, songsOf } from "../src/party/freeze/songs";
+import { clickIn, heardBy } from "../src/party/freeze/tape";
+import { beatsIn, filmScript, partAt as filmPart, takesFor, type Take } from "../src/party/freeze/film/script";
 import { beatAt, partAt } from "../src/party/freeze/club/time";
 import { floorOf, floorsFor, rowsOf } from "../src/party/freeze/club/layout";
 import { bonesOf, crownRig, LEG, rigOf, seedOf, type Limb } from "../src/party/freeze/club/statue";
@@ -3182,6 +3186,31 @@ test("superlatives: other packs, or another way to play, in the middle of the ni
   ok(family.size >= of("family").size - 4, `other packs don't bring back what tonight has had (${family.size} different ones in a row)`);
 }));
 
+test("superlatives: what the host's phone met on other nights comes after all the others", ownDice(() => {
+  const t = setup(3);
+  const see = () => t.view<V<"superlatives">>("p1");
+  const all = deckFor(["vancouver"]);
+  const fresh = all.slice(-5);
+  const met = all.slice(0, -5).reverse();
+  t.act("p0", { a: "start", game: "superlatives" });
+  t.g("p0", "config", { packs: ["vancouver"] });
+  t.g("p1", "start", { met: fresh });
+  ok(see().phase === "setup", "nobody but the host brings them");
+  // (a list from who knows where: what isn't a title is left out)
+  t.g("p0", "start", { met: [...met, met[0], -1, 2.5, "7", null, SUPER_TITLES.length] });
+  const order: number[] = [];
+  for (let k = 0; k < all.length; k++) {
+    order.push(SUPER_TITLES.findIndex((x) => x.zh === see().title.zh));
+    t.g("p0", "skip");
+  }
+  ok([...order.slice(0, 5)].sort().join() === [...fresh].sort().join(), "the five nobody has seen come first");
+  ok(order.slice(5).join() === met.join(), "then the others, the one met longest ago first");
+  const u = setup(3);
+  u.act("p0", { a: "start", game: "superlatives" });
+  u.g("p0", "start", { met: "everything" });
+  ok(u.view<V<"superlatives">>("p1").phase === "vote", "a list that isn't one starts the night all the same");
+}));
+
 test("superlatives: 收场, the photograph before the last award, wherever the night is", ownDice(() => {
   const nothing = (o: Output) => !o.changed && !o.light && !o.persist && o.events.length === 0;
   const table = (config: Record<string, unknown> = {}) => {
@@ -3904,6 +3933,104 @@ test("punchline: the host chooses how the table plays it, until the first prompt
   seed = seedWas;
 });
 
+test("punchline: the other language under the answers, brought by one phone for the whole table", () => {
+  // (the prompts are dealt from the shared random sequence: put it back, or every prompt added here deals the later games other cards)
+  const seedWas = seed;
+  type PV = V<"punchline">;
+  const t = setup(5);
+  t.act("p0", { a: "start", game: "punchline" });
+  const v = (pid = "p0") => t.view<PV>(pid);
+  const lines = (pid: string, ...said: [text: string, gloss: unknown][]) => t.g(pid, "gloss", { lines: said.map(([text, gloss]) => ({ text, gloss })) });
+  const under = (pid = "p0") => Object.fromEntries(v(pid).match!.answers.map((x) => [x.text, x.gloss]));
+  /** everybody writes: two of a kind in each language, and a stock line from whoever `stock` is */
+  const write = (stock = "") => {
+    for (const pid of t.ids) for (const m of v(pid).mine) t.g(pid, "answer", pid === stock ? { k: m.k, safety: true, lang: "zh" } : { k: m.k, text: ["p1", "p3"].includes(pid) ? `${pid} says ${m.k}` : `${pid} 说 ${m.k}` });
+  };
+  ok(v().glosser === null && v().how!.gloss === true, "nobody has said they can, and the table would like it");
+  lines("p2", ["p0 说 0", "p0 says 0"]);
+  ok(v().glosser === "p2" && v("p4").glosser === "p2", "a phone says it can, while they write");
+  lines("p3");
+  ok(v().glosser === "p2", "one is enough");
+  write();
+  ok(v().phase === "present" && v().match!.answers.every((x) => x.text && x.gloss === undefined), "nothing was kept from before the answers were up");
+  const [a, b] = v().match!.answers.map((x) => x.text);
+  const next = (t.eng.d.game!.s as { matches: { answers: string[] }[] }).matches[1].answers.find((x) => x !== a && x !== b)!;
+  lines("p3", [a, "from somebody else"]);
+  ok(under()[a] === undefined, "only the phone that said so");
+  const step = v().step;
+  lines("p2", [a, "  A in the\nother language "], [b, b], [next, "too early"], ["nobody wrote this", "x"], [b, 7]);
+  ok(under()[a] === "A in the other language" && under()[b] === undefined && under("p4")[a] === under()[a], `what is up there, for everybody, and never the same words again (${JSON.stringify(under())})`);
+  ok(v().step === step, "the show doesn't start over for it");
+  lines("p2", [a, "a second thought"], [b, "B in the other language"]);
+  ok(under()[a] === "A in the other language" && under()[b] === "B in the other language", "the first one stays");
+  // the vote and the result keep them
+  t.g("p0", "next");
+  ok(v().phase === "vote" && under()[a] === "A in the other language", "there at the vote");
+  for (const pid of t.ids) if (v(pid).match!.canVote) t.g(pid, "vote", { slot: 0 });
+  ok(v().phase === "result" && under()[a] === "A in the other language", "and at the result");
+  t.advance(20_000);
+  ok(v().phase === "present" && under()[next] === undefined, "what came too early wasn't kept");
+  // that phone is gone: another can take over, and not before
+  t.eng.setOnline("p2", false);
+  lines("p3", [next, "N in the other language"]);
+  ok(v().glosser === "p3" && under()[next] === "N in the other language", "somebody else's phone goes on when that one is gone");
+  t.eng.setOnline("p2", true);
+  lines("p2");
+  ok(v().glosser === "p3", "and keeps it");
+  // the night's best lines have theirs
+  for (let i = 0; i < 80 && v().phase !== "end"; i++) {
+    if (v().phase === "write") write("p4");
+    else if (v().phase === "vote") {
+      lines("p3", ...v().match!.answers.map((x): [string, string] => [x.text, /说/.test(x.text) ? `${x.text.length} in English` : "中文"]));
+      for (const pid of t.ids) {
+        const m = v(pid).match!;
+        if (m.canVote) m.answers.map((_, j) => j).filter((j) => j !== m.mine).slice(0, m.maxVotes).forEach((j) => t.g(pid, "vote", { slot: j }));
+      }
+    } else t.advance(15_000);
+  }
+  ok(v().phase === "end" && v().best!.length > 0 && v().best!.filter((x) => x.text).every((x) => !!x.gloss), `the best lines keep them (${JSON.stringify(v().best!.map((x) => [x.text, x.gloss]))})`);
+
+  // again, with a stock line: it has its own, and only at a table that has them at all
+  t.g("p0", "again");
+  ok(v().phase === "write" && v().glosser === "p3", "the same phone does the next game too");
+  const stock = PUNCH_SAFETY[5];
+  const two = v("p1").mine[0].k;
+  const s = t.eng.d.game!.s as { matches: { authors: string[]; answers: string[] }[]; glosser: string | null; gloss: Record<string, string> };
+  ok(!Object.keys(s.gloss).length, "with nothing left of the last one's");
+  write();
+  const typed = s.matches[0].answers[1];
+  s.matches[0].answers[0] = stock.zh;
+  ok(two >= 0 && under()[stock.zh] === undefined, "a stock line brings its own, and not before the others have theirs: that would give it away");
+  lines("p3", [stock.zh, "something else"], [typed, "T in the other language"]);
+  ok(under()[stock.zh] === stock.en && under()[typed] === "T in the other language", "then both");
+  s.glosser = null;
+  ok(v().match!.answers.every((x) => x.gloss === undefined), "without a phone that brings them none has: it would give the stock ones away");
+  t.g("p2", "gloss", { lines: "no" });
+  ok(v().glosser === "p2", "(a phone with nothing to say yet is still one that can)");
+
+  // the host can do without, before the first prompt has been played, and nobody writes again for that
+  const u = setup(4);
+  u.act("p0", { a: "start", game: "punchline" });
+  const w = (pid = "p0") => u.view<PV>(pid);
+  u.g("p1", "gloss", { lines: [] });
+  u.g("p1", "answer", { k: w("p1").mine[0].k, text: "先写一句" });
+  const was = w().step;
+  u.g("p0", "choose", { ...w().how!, gloss: false });
+  ok(w().how!.gloss === false && w().step === was && w("p1").mine[0].done, "off, and what was written stays");
+  for (const pid of u.ids) for (const m of w(pid).mine) if (!m.done) u.g(pid, "answer", { k: m.k, text: `${pid} 说 ${m.k}` });
+  const [c] = w().match!.answers.map((x) => x.text);
+  u.g("p1", "gloss", { lines: [{ text: c, gloss: "C" }] });
+  ok(w().phase === "present" && w().match!.answers.every((x) => x.gloss === undefined), "then there are none");
+  u.g("p1", "gloss", { lines: [{ text: c, gloss: "C" }, null, 3, { text: 9 }] });
+  u.g("p0", "choose", { ...w().how!, gloss: true });
+  ok(w().how!.gloss === true, "and back on, while nothing has been played");
+  u.g("p1", "gloss", { lines: [null, 3, { text: 9 }, { text: c, gloss: "C" }] });
+  ok(w().match!.answers.find((x) => x.text === c)!.gloss === "C", "whatever else is in the message");
+  u.act("p1", { a: "leave" });
+  ok(w().glosser === null, "whoever leaves takes it along");
+  seed = seedWas;
+});
+
 test("punchline: 开口说 at an online table: the stage in turn, votes on the phones, nobody writes", () => {
   // (the prompts are dealt from the shared random sequence: put it back, or every prompt added here deals the later games other cards)
   const seedWas = seed;
@@ -4306,11 +4433,18 @@ test("freeze: round 1 is only dance and freeze; then one new trick a round, then
   const all = { poses: true, slowmo: true, fakes: true };
   let seed = 7;
   const int = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
-  let was = { song: null as string | null, pose: -1 };
+  const day = new Date(2027, 4, 1);
+  let was = { pose: -1 };
+  let song = drawSong("mix", [], day, int);
+  const heard: string[] = [];
   let slows = 0;
   let fakes = 0;
-  for (let r = 1; r <= 80; r++) {
-    const p = planRound(r, all, was, int);
+  for (let r = 1; r <= 240; r++) {
+    const p = planRound(r, all, was, int, song);
+    ok(p.song === song, "the song that was lined up");
+    heard.push(song);
+    song = songAfter(r, song, "mix", heard, day, int);
+    ok((r % 2 === 1) === (song === p.song), "two rounds to a song");
     const beat = 60000 / songBpm(p.song);
     if (r === 1) ok(p.pose === -1 && !p.slowAt && !p.fakeAt && p.fresh === null, "round 1: nothing but the music and the stop");
     ok(p.fresh === ([null, "pose", "slow", "fake"][r - 1] ?? null), `round ${r} brings ${p.fresh ?? "nothing new"}`);
@@ -4331,18 +4465,107 @@ test("freeze: round 1 is only dance and freeze; then one new trick a round, then
     }
     ok(p.stop >= 6500 && p.stop < 32000, `a dance of a fair length (${p.stop})`);
     ok(p.hold >= 3600 && p.hold <= 6200, "the hold");
-    was = { song: p.song, pose: p.pose };
+    was = { pose: p.pose };
   }
-  ok(slows > 15 && fakes > 15, `both keep coming back (${slows} slow, ${fakes} fake of 80)`);
-  ok(planRound(9, all, was, int).hold > planRound(2, all, was, int).hold, "a longer hold as the game goes on");
-  ok(planRound(5, all, was, int, "fiesta").song === "fiesta", "the song someone chose");
+  ok(slows > 45 && fakes > 45, `both keep coming back (${slows} slow, ${fakes} fake of 240)`);
+  ok(planRound(9, all, was, int, "neon").hold > planRound(2, all, was, int, "neon").hold, "a longer hold as the game goes on");
   // whichever are switched on come in order, with no empty round between
   ok(tricksOn({ poses: false, slowmo: true, fakes: true }).join() === "slow,fake", "the ones that are on");
-  ok(planRound(2, { poses: false, slowmo: false, fakes: true }, was, int).fresh === "fake", "with only one on, round 2 brings it");
-  const none = planRound(9, { poses: false, slowmo: false, fakes: false }, was, int);
+  ok(planRound(2, { poses: false, slowmo: false, fakes: true }, was, int, "neon").fresh === "fake", "with only one on, round 2 brings it");
+  const none = planRound(9, { poses: false, slowmo: false, fakes: false }, was, int, "neon");
   ok(none.pose === -1 && !none.slowAt && !none.fakeAt && !none.fresh, "all off: always plain");
-  for (const s of FREEZE_SONGS) ok(styleOf(s.id).bpm === s.bpm && s.old in GROOVES, `the server knows ${s.id}'s tempo, and what an older page plays for it`);
   ok(POSES.length === POSE_COUNT, "the server and the pictograms count the same poses");
+});
+
+test("freeze: the film: which rounds are in it, and when everything happens", () => {
+  const take = (round: number, o: Partial<Take> = {}): Take => ({ round, song: "jingle", pose: -1, moved: [], out: [], ...o });
+  // the last one decided it; before it, the one with the most of them going over, better with a pose
+  const night = [take(1, { moved: ["a", "b"] }), take(2, { moved: ["c"], pose: 3 }), take(3, { moved: ["c", "d"], pose: 5 }), take(4), take(5, { moved: ["b"], pose: 5 })];
+  ok(takesFor(night).map((t) => t.round).join() === "1,5", "two went over in rounds 1 and 3, but 3 strikes what the last one does");
+  night[4].pose = 7;
+  ok(takesFor(night).map((t) => t.round).join() === "3,5", "and with another at the end, 3 is the one");
+  ok(takesFor(night.slice(0, 1)).length === 1 && takesFor([]).length === 0, "one round is one round");
+  for (const s of FREEZE_SONGS) {
+    const beat = 60 / s.bpm;
+    for (const secs of [2.8, 3.1]) {
+      const long = beatsIn(s.id, secs);
+      ok(Math.abs(long / beat - Math.round(long / beat)) < 1e-9 && long > 1.6 && long < 4.4, `${s.id}: cut on a beat, ${long.toFixed(2)} s in`);
+    }
+    for (const takes of [[take(1, { song: s.id })], [take(1, { song: s.id, moved: ["a"] }), take(2, { song: s.id, pose: 4, moved: ["b", "c"], out: ["a"] })]]) {
+      const f = filmScript(takes);
+      ok(f.parts[0].k === "open" && f.parts[0].at === 0 && f.parts[f.parts.length - 1].k === "end" && f.parts[f.parts.length - 1].end === f.secs, "from the wood to the winner");
+      ok(f.parts.every((p, i) => p.end > p.at && (!i || p.at === f.parts[i - 1].end)), "one thing after another, no gaps");
+      ok(f.secs > 10 && f.secs < 23, `${f.secs.toFixed(1)} s of it: short enough to be watched to the end`);
+      for (const p of f.parts) {
+        ok(filmPart(f, p.at) === p && filmPart(f, p.end - 0.001) === p, "what's on at a moment");
+        // the camera has come round again before anyone goes over, and there's time to see it
+        if (p.k === "freeze") ok(!p.take.moved.length || (p.falls - p.at > 1.55 && p.end - p.falls > 1.2), "they go over in front of everyone");
+        if (p.k === "end") ok(p.card > p.at && p.music > p.card && p.end - p.card > 3.5, "the address stays long enough to be read");
+      }
+      ok(f.parts[0].k === "open" && f.parts[0].take.out.length === 0 && f.parts[0].take.pose === takes[takes.length - 1].pose, "it opens on everyone striking something, if there was anything to strike");
+    }
+  }
+  ok(filmPart(filmScript(night), 99).k === "end", "and after it, the end");
+});
+
+test("freeze: the songs: where they come from, and which comes next", () => {
+  let seed = 11;
+  const int = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+  const summer = new Date(2027, 6, 1);
+  for (const s of FREEZE_SONGS) {
+    ok(styleOf(s.id).bpm === s.bpm, `${s.id}: played live, it's at the server's tempo`);
+    const was = olden(s.id);
+    ok(!!FREEZE_SONGS.find((x) => x.id === was.song)?.groove && was.groove in GROOVES && (was.song === s.id || !s.groove), `${s.id}: what an older page plays for it`);
+    ok(!!songName(s.id)?.zh && !!songName(s.id)?.en, `${s.id}: a name in both languages`);
+    // a recording, or one of the nine played live
+    const f = SONG_FILES[s.id];
+    ok(!!f === !s.groove, `${s.id}: ${s.groove ? "live" : "a recording"}`);
+    if (!f) continue;
+    ok(Math.abs(f.secs - (f.bars * 240) / s.bpm) < 0.0005, `${s.id}: the recording's length is its bars at that tempo`);
+    ok(f.starts.length >= 3 && f.starts[0] === 0 && f.starts.every((b, i) => Number.isInteger(b) && b < f.bars && (!i || b > f.starts[i - 1])), `${s.id}: places to start on`);
+    ok(existsSync(new URL(`../public${f.file}`, import.meta.url)), `${s.id}: its file is there`);
+  }
+  ok(new Set(FREEZE_SONGS.map((s) => songName(s.id)!.zh)).size === FREEZE_SONGS.length, "no two called the same");
+
+  // a mix: another kind each time, none back before half of the others have been
+  const heard: string[] = [];
+  for (let i = 0; i < 400; i++) {
+    const id = drawSong("mix", heard, summer, int);
+    const kind = (x: string) => FREEZE_SONGS.find((s) => s.id === x)!.kind;
+    if (i) ok(kind(id) !== kind(heard[i - 1]), "another kind of music");
+    ok(!heard.slice(-10).includes(id), `${id} so soon again`);
+    ok(kind(id) !== "holiday", "no carols in July");
+    heard.push(id);
+  }
+  ok(new Set(heard).size === FREEZE_SONGS.filter((s) => !s.season).length, "everything gets its turn");
+  for (const k of SONG_KINDS) {
+    const own = songsOf(k).map((s) => s.id);
+    const got: string[] = [];
+    for (let i = 0; i < 40; i++) got.push(drawSong(k, got, summer, int));
+    ok(got.every((x, i) => own.includes(x) && x !== got[i - 1]) && new Set(got).size === own.length, `only ${k}, all of it, never the same twice running`);
+    ok(!!MUSIC_KINDS[k].zh && musicSays(k, true) === MUSIC_KINDS[k].zh, "and its name");
+  }
+  ok(drawSong("fiesta", ["fiesta"], summer, int) === "fiesta" && musicSays("fiesta", false) === "Latin", "or one song all night");
+  ok(musicOk("mix") && musicOk("guofeng") && musicOk("swans") && !musicOk("nope") && !musicOk(undefined) && !musicOk({}), "what can be asked for");
+
+  // the holidays' songs come up around their day only
+  const mixes = (d: Date) => new Set(Array.from({ length: 300 }, () => drawSong("mix", [], d, int)));
+  ok(mixes(new Date(2026, 11, 23)).has("jingle") && !mixes(new Date(2026, 11, 28)).has("jingle") && !mixes(new Date(2026, 10, 30)).has("bells"), "carols in December, up to Boxing Day");
+  for (const [d, on] of [[new Date(2026, 11, 26), false], [new Date(2026, 11, 31), true], [new Date(2027, 0, 3), true], [new Date(2027, 0, 10), false], [new Date(2027, 0, 22), true], [new Date(2027, 1, 20), true], [new Date(2027, 1, 21), false], [new Date(2028, 0, 26), true]] as const) ok(inSeason("year", d) === on, `新年好 ${on ? "" : "not "}on ${d.toDateString()}`);
+
+  // where a round starts in it: another section the second time, the same on every phone
+  ok([1, 2, 3, 4, 5].map((r) => sectionOf(r, 3)).join() === "0,1,2,1,0" && [1, 2, 3, 4, 5].map((r) => sectionOf(r, 4)).join() === "0,1,2,3,0" && sectionOf(7, 1) === 0, "its sections in turn");
+  // half speed: as many bars heard as the step grid counts, and a late phone comes in at the right place
+  const g = slowGrid(0.125, 32, 32);
+  for (const n of [0, 10, 32, 40, 64, 80]) ok(Math.abs(heardBy(g.at(n), g.at(32), g.at(64)) - n * 0.125) < 1e-9, `step ${n} of the music`);
+  ok(heardBy(7, 0, 0) === 7, "no slow part");
+  // the click that says how late a decoder is
+  const x = new Float32Array(48000);
+  x.fill(0.1);
+  ok(clickIn(x, 48000) === null, "no click");
+  x[2300] = -0.7;
+  x[20000] = 1;
+  ok(clickIn(x, 48000) === 2300 / 48000, "found, and not the music after it");
 });
 
 test("freeze: the statues strike what the wall shows, each its own", () => {
@@ -4392,6 +4615,7 @@ test("freeze: only the host sets it up; the round's trick and times reach every 
   t.g("p0", "go");
   const lead = t.view<V<"freeze">>("p1").musicAt - clock;
   const seen: number[] = [];
+  let lined: string | undefined;
   for (let r = 1; r <= 6; r++) {
     v = t.view<V<"freeze">>("p1");
     ok(v.phase === "dance" && v.round === r, `round ${r}`);
@@ -4400,7 +4624,9 @@ test("freeze: only the host sets it up; the round's trick and times reach every 
     if (r === 4) ok(v.fakeAt! > v.musicAt && v.fakeEnd! > v.fakeAt! && v.stopAt > v.fakeEnd!, "the fake stop's times, on the server's clock");
     if (r > 1) ok(v.pose >= 0 && v.pose !== seen[seen.length - 1], "a new pose");
     seen.push(v.pose);
-    ok(FREEZE_SONGS.some((s) => s.id === v.song && s.old === v.groove), "a song, and the groove an older page plays");
+    ok(musicOk(v.tune) && v.song === olden(v.tune).song && v.groove === olden(v.tune).groove, "a song, and what an older page plays");
+    if (r > 1) ok(v.tune === lined, "the one the last round lined up");
+    lined = v.next;
     if (v.fakeAt) {
       t.advance(v.fakeAt + 300 - clock);
       t.g("p1", "moved");
@@ -4413,11 +4639,20 @@ test("freeze: only the host sets it up; the round's trick and times reach every 
   const u = setup(2);
   u.act("p0", { a: "start", game: "freeze" });
   for (const x of ["poses", "slowmo", "fakes"]) u.g("p0", x, { on: false });
+  // the host chooses the music, and the phones know the first song before the round
+  u.g("p1", "music", { id: "swans" });
+  ok(u.view<V<"freeze">>("p1").music === "mix", "only the host");
+  u.g("p0", "music", { id: "../secret" });
+  ok(u.view<V<"freeze">>("p1").music === "mix", "only what there is");
+  u.g("p0", "music", { id: "guofeng" });
+  const first = u.view<V<"freeze">>("p1");
+  ok(first.music === "guofeng" && FREEZE_SONGS.find((s) => s.id === first.next)?.kind === "guofeng", "a kind of music");
   u.g("p0", "mode", { mode: "drink" });
   u.g("p0", "go");
   for (let r = 0; r < 5; r++) {
     v = u.view<V<"freeze">>("p1");
     ok(v.pose === -1 && !v.slowAt && !v.fakeAt && !v.fresh, "all off: always plain");
+    ok((r > 0 || v.tune === first.next) && FREEZE_SONGS.find((s) => s.id === v.tune)?.kind === "guofeng", "and only that kind of music");
     freezeRound(u);
     u.advance(BETWEEN_MS + 100);
   }
@@ -4557,7 +4792,7 @@ test("freeze: slow motion: never round 1, on bar lines, fast movers caught only 
     if (r < 3) ok(v.slowAt === 0, "not before the round that brings it");
     if (v.slowAt) {
       slowRounds++;
-      const bar = (4 * 60000) / songBpm(v.song!);
+      const bar = (4 * 60000) / songBpm(v.tune!);
       const into = (v.slowAt - v.musicAt) / bar;
       const long = (v.slowEnd - v.slowAt) / bar;
       ok(Math.abs(into - Math.round(into)) < 1e-6 && Math.round(into) >= 2 && Math.round(into) <= 3, `slows on a bar line, after 2 or 3 bars (${into})`);
@@ -12032,6 +12267,79 @@ test("dj: an ad held the song back (Dec 22): the TV says when it really started,
   advance(1000);
   g("p1", "pause", {});
   ok(!sc("place", { id, at: clock - 5000, was: deck().song!.at }), "paused: nothing");
+});
+
+test("dj: the TV gone in the middle of a night (Dec 23): its song and the 歌单 wait for it where it stopped, the phones know, and it plays on from there", () => {
+  const { e, tv, v, g, sc, deck, land, nothing, advance } = dec21("GO23", ["Amy", "Ben"]);
+  let bar = 4000;
+  const grid = () => ({ x: "grid", at: clock, bar: (bar += 1000), bpm: 125 });
+  e.setScreens(1);
+  g("p2", "req", { yt: [vid(1), "First", "A"] });
+  land();
+  g("p2", "req", { yt: [vid(2), "Second", "B"] });
+  const id = deck().song!.id;
+  ok(!deck().still && !deck().paused, "playing");
+  // refreshed at 1:00: its line closes, the page is back in a moment and waits for a press
+  advance(60_000 - (clock - deck().song!.at));
+  e.setScreens(0, tv);
+  ok(v().deck.still === false && !("goneAt" in v().deck), "its line closed: kept to the room (its Wi-Fi may be back in a second, playing on)");
+  advance(3000);
+  ok(e.screenHello(tv, false) === null, "its page again");
+  e.setScreens(1);
+  ok(sc("still", {}) && deck().still && Math.abs(deck().paused - deck().song!.at - 60_000) < 5, "it plays nothing yet: the song's held at 1:00, where it stopped, not where the clock is");
+  ok(!sc("still", {}), "said again: nothing new");
+  ok(nothing(g("p1", "play")) && nothing(g("p1", "next")) && nothing(g("p2", "prev")) && deck().still, "the phones' player waits for it too");
+  const waiting = (deck().reqs.length + (deck().up ? 1 : 0));
+  g("p1", "req", { yt: [vid(3), "Third", "C"] });
+  ok(deck().reqs.length + (deck().up ? 1 : 0) === waiting + 1, "songs are asked for as ever");
+  advance(30 * 60_000);
+  ok(deck().song?.id === id && deck().reqs.length + (deck().up ? 1 : 0) === waiting + 1, "half an hour: nobody's song has gone by unheard");
+  ok(sc("play", {}) && !deck().still && !deck().paused && Math.abs(clock - deck().song!.at - 60_000) < 5, "接着放: on from 1:00");
+  // its Wi-Fi gone for a while: it plays on by itself, and nothing here is touched
+  const at = deck().song!.at;
+  e.setScreens(0, tv);
+  advance(20_000);
+  e.setScreens(1);
+  ok(e.screenAct(tv, grid()) && deck().song!.at === at && !deck().still && !deck().paused, "back on its Wi-Fi: as if it had never gone");
+  // closed for good: at the end of the time a song may take, the room holds instead of going on
+  e.setScreens(0, tv);
+  advance(13 * 60_000);
+  ok(deck().still && deck().song?.id === id && deck().reqs.length + (deck().up ? 1 : 0) === waiting + 1, "nobody came back: the night waits, with everyone's songs");
+  // another screen takes its place
+  ok(e.screenHello("tv-laptop1", false) === null, "a laptop instead");
+  e.setScreens(1);
+  ok(e.screenAct("tv-laptop1", { x: "play" }) && !deck().still && !deck().paused, "接着放 there");
+  ok(e.screenAct("tv-laptop1", grid()) && !e.screenAct(tv, { x: "still" }) && !deck().still, "it's the one that plays now; the old one can't stop it");
+  // 暂停 pressed on a phone, then the TV's page opened again: held from the 暂停, and 接着放 carries it on
+  advance(10_000);
+  g("p2", "pause");
+  const into = deck().paused - deck().song!.at;
+  advance(60_000);
+  e.setScreens(0, "tv-laptop1");
+  e.screenHello("tv-laptop1", false);
+  e.setScreens(1);
+  ok(e.screenAct("tv-laptop1", { x: "still" }) && deck().paused - deck().song!.at === into, "held already: from then, not from when the page went");
+  ok(e.screenAct("tv-laptop1", { x: "play" }) && !deck().paused && clock - deck().song!.at === into, "接着放: on from there");
+});
+
+test("dj: a second screen opened while the TV plays (Dec 23) doesn't stop the music; an older page that plays ends the wait by its bars", () => {
+  const { e, tv, g, sc, deck, land, advance } = dec21("SE23", ["Amy", "Ben"]);
+  g("p2", "req", { yt: [vid(1), "First", "A"] });
+  land();
+  sc("grid", { at: clock, bar: 5000, bpm: 125 });
+  e.screenHello("tv-second1", false);
+  e.setScreens(2);
+  ok(!e.screenAct("tv-second1", { x: "still" }) && !deck().still, "it plays nothing, and the first does: nothing to hold");
+  advance(5 * 60_000);
+  ok(!e.screenAct("tv-second1", { x: "still" }) && !deck().still, "nor when the first has been quiet for a while (the room may have slept through its words)");
+  e.setScreens(1, tv);
+  advance(4000);
+  ok(!e.screenAct("tv-second1", { x: "still" }) && !deck().still, "the first's line closed 4 seconds ago: it may be back");
+  advance(5000);
+  ok(e.screenAct("tv-second1", { x: "still" }) && deck().still, "9 seconds: it's gone, and the other waits for a press");
+  e.screenHello(tv, false);
+  e.setScreens(2);
+  ok(e.screenAct(tv, { x: "grid", at: clock, bar: 6000, bpm: 125 }) && !deck().still && !deck().paused, "the first is back and gives its bars: the music plays, whatever its page knows to say");
 });
 
 test("dj: 甩表情 and 全场沸腾 (Dec 21): throws go to every screen at once, nothing stored; they count for the night, for a singer, and fill one meter with everyone's; full, the stage goes off, then it rests", () => {

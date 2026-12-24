@@ -16,8 +16,10 @@ export type How = {
   /** some are about somebody at the table */
   named: boolean;
   rounds: 2 | 3;
+  /** what an answer says in the other language stands under it (missing: a table from before there was a choice, and it does) */
+  gloss?: boolean;
 };
-export const HOW: How = { say: false, packs: [], named: true, rounds: 3 };
+export const HOW: How = { say: false, packs: [], named: true, rounds: 3, gloss: true };
 
 /** At most this many people write; anyone else at the table is the audience and votes. */
 export const MAX_WRITERS = 8;
@@ -170,7 +172,7 @@ export type Played = {
 };
 
 /** A line worth keeping: what was asked, what they said, and how it went down. */
-export type BestLine = { round: number; final: boolean; prompt: T; text: string; by: string; votes: number; of: number; sweep: boolean; /** nobody wrote it down (no text): the table remembers how it went */ said?: boolean };
+export type BestLine = { round: number; final: boolean; prompt: T; text: string; by: string; votes: number; of: number; sweep: boolean; /** nobody wrote it down (no text): the table remembers how it went */ said?: boolean; /** what it says in the other language */ gloss?: string };
 
 /**
  * The night's best lines, best first: the biggest share of its votes, a clean sweep over anything, more

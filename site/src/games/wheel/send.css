@@ -1,0 +1,187 @@
+/* 命运转盘 · the picture of the wheel, where it is given away (Send.tsx) */
+
+/* the picture's own shape, and as much of it as leaves the buttons under it on the screen */
+.ws-card {
+  position: relative;
+  width: min(100%, calc((88dvh - 304px) * 3 / 4));
+  min-width: min(100%, 190px);
+  aspect-ratio: 3 / 4;
+  perspective: 1400px;
+}
+.ws-card-front,
+.ws-card-back {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: var(--r-panel);
+  box-shadow: var(--shadow-float);
+}
+/* it turns over: the one side goes edge-on, then the other comes round. (Never past the edge: Safari's engine
+   shows the back of what is turned away, mirrored, whatever backface-visibility says) */
+.ws-card-front,
+.ws-card.is-turned .ws-card-back {
+  transform: none;
+  transition: transform var(--dur-enter) var(--ease-out) var(--dur-exit);
+}
+.ws-card-back,
+.ws-card.is-turned .ws-card-front {
+  transition: transform var(--dur-exit) ease-in;
+}
+.ws-card-back {
+  transform: rotateY(-90deg);
+}
+.ws-card.is-turned .ws-card-front {
+  transform: rotateY(90deg);
+}
+
+/* the little wheel where the picture has the large one, the lights down till that is drawn */
+.ws-card-front {
+  background: radial-gradient(90% 66% at 14% 22%, color-mix(in srgb, var(--gel-violet, #b072ff) 34%, transparent), transparent), radial-gradient(90% 60% at 92% 40%, color-mix(in srgb, var(--gel, #5b9bff) 40%, transparent), transparent), var(--color-bg);
+}
+.ws-card-front .ws-wheel {
+  position: absolute;
+  left: 7.2%;
+  top: 15.9%;
+  width: 83.4%;
+  filter: brightness(0.52) saturate(0.8);
+}
+.ws-card-front p {
+  position: absolute;
+  inset: auto 0 8%;
+  margin: 0;
+  color: var(--color-text-2);
+  font-weight: 700;
+}
+.ws-card-front img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  animation: ws-lights var(--dur-emphasis) var(--ease-out) both;
+  /* (the page's own pictures can't be pressed; this one is there for it) */
+  -webkit-touch-callout: default;
+  -webkit-user-select: auto;
+  user-select: auto;
+}
+@keyframes ws-lights {
+  from {
+    opacity: 0;
+    filter: brightness(1.7);
+  }
+}
+
+.ws-card-back {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-4);
+  padding: var(--space-6) var(--space-4);
+  background: var(--color-paper);
+  color: var(--color-bg);
+}
+.ws-card-back .ws-qr {
+  width: min(100%, 280px);
+  padding: 0;
+  border-radius: 0;
+  background: none;
+}
+.ws-card-back p {
+  margin: 0;
+  font-weight: 700;
+  text-wrap: balance;
+}
+
+/* WeChat: the picture itself is the button */
+.ws-hold {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  opacity: 0;
+  transition: opacity var(--dur-enter) var(--ease-out);
+}
+.ws-hold[data-on] {
+  opacity: 1;
+}
+.ws-hold b {
+  font-size: var(--text-lg);
+}
+.ws-hold small {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+
+/* a short phone: the picture as large as it can be, with everything there is to do in one row under it */
+@media (max-height: 720px) {
+  .ws-send {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .ws-card,
+  .ws-send > .hint {
+    grid-column: 1 / -1;
+  }
+  .ws-card {
+    width: min(100%, calc((88dvh - 228px) * 3 / 4));
+  }
+  .ws-send > .ws-send-ways {
+    width: auto;
+  }
+  .ws-send > .ws-send-ways:nth-child(2) {
+    grid-column: 1 / -1;
+  }
+  .ws-send .ws-send-ways > .btn {
+    flex: none;
+    width: 60px;
+    padding: 0;
+  }
+  .ws-send .ws-send-ways > .btn svg {
+    width: 24px;
+    height: 24px;
+  }
+  .ws-send .ws-send-ways > .btn span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .ws-hold {
+    text-align: start;
+  }
+  .ws-hold b {
+    font-size: var(--text-md);
+  }
+}
+
+/* held sideways: the picture on the left, what to do with it beside it */
+@media (orientation: landscape) and (max-height: 520px) {
+  .ws-send {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--space-6);
+  }
+  .ws-send > .ws-card {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+    width: 190px;
+    min-width: 0;
+  }
+  .ws-send > :not(.ws-card),
+  .ws-send > .ws-send-ways:nth-child(2) {
+    grid-column: 2;
+  }
+  .ws-send > .ws-send-ways {
+    justify-content: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ws-card .ws-card-front,
+  .ws-card .ws-card-back,
+  .ws-hold {
+    transition: none;
+  }
+  .ws-card-front img {
+    animation: none;
+  }
+}

@@ -54,7 +54,7 @@ test("whole-word overlaps have a strictly longer winner, independent of dictiona
   }
 });
 
-const statements: readonly [string, string, string][] = [
+const statements: readonly [string, string, string | undefined][] = [
   ["POS PURCHASE SAVE ON FOODS #987 VANCOUVER BC", "groceries", "Save-On-Foods"],
   ["VISA SAVE-ON-FOODS #411 BURNABY BC", "groceries", "Save-On-Foods"],
   ["IDP SAVEONFOODS 781 RICHMOND BC", "groceries", "Save-On-Foods"],
@@ -104,8 +104,12 @@ const statements: readonly [string, string, string][] = [
   ["ANNUAL FEE", "fees", "Annual Fee"],
   ["INTEREST PAID", "interest", "Interest Paid"],
   ["INTEREST EARNED", "interest", "Interest Earned"],
-  ["PAYROLL DEP ACME", "pay", "Payroll"],
-  ["DIRECT DEPOSIT PAY COMET CO", "pay", "Direct Deposit Pay"],
+  ["PAYROLL DEP 98765", "pay", "Payroll"],
+  ["DIRECT DEPOSIT PAY", "pay", "Direct Deposit Pay"],
+  // (a kind of line, not a merchant: whoever it names is what it goes by)
+  ["PAYROLL DEP ACME", "pay", undefined],
+  ["DIRECT DEPOSIT PAY COMET CO", "pay", undefined],
+  ["MORTGAGE PAYMENT COMET TRUST", "housing", undefined],
   ["CANADA CHILD BENEFIT EFT", "benefits", "Canada Child Benefit"],
   ["CANADA CCB DEP", "benefits", "Canada Child Benefit"],
   ["GST CREDIT CANADA", "benefits", "GST Credit"],

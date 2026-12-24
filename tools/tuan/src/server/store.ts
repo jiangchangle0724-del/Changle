@@ -943,7 +943,7 @@ export async function duringAway(db: D1Database, shopId: string, { from, until }
  * …and what it sells any day, while it's away: not among what's to be had now, but where buyers book a time (there may be one
  * after it's back). `f` and `s` are the list and its shop. (The day is worked out here, never anybody's words.)
  */
-const HAD = (now: number, shop = "s"): string => `NOT (f.kind = 'store' AND f.slots = '' AND ${shop}.away_from != '' AND ${shop}.away_from <= '${vancouverDay(now)}' AND ${shop}.away_until >= '${vancouverDay(now)}')`;
+export const HAD = (now: number, shop = "s"): string => `NOT (f.kind = 'store' AND f.slots = '' AND ${shop}.away_from != '' AND ${shop}.away_from <= '${vancouverDay(now)}' AND ${shop}.away_until >= '${vancouverDay(now)}')`;
 
 /** 店铺公告: the notice a shop hangs (src/engine/announce.ts), or none. */
 export async function setShopNotice(db: D1Database, shopId: string, notice: Announcement | null): Promise<void> {
@@ -1179,6 +1179,33 @@ export async function insertOrder(db: D1Database, offerId: string, key: string, 
   } catch (e) {
     return { inserted: refusedByTable(e), first: false };
   }
+}
+
+/** 下单先登录: an order is found again from any phone signed in to the account it was placed from. `own`: one of the shop's own people placed it (热门 15 doesn't count it). */
+export async function keepAccount(db: D1Database, code: string, account: string, own: boolean): Promise<void> {
+  await db.prepare("UPDATE orders SET account = ?2, own = ?3 WHERE code = ?1").bind(code, account, own ? 1 : 0).run();
+}
+/** Orders a phone held before it signed in, the account's from now on (each one nobody's until then). */
+export async function claimOrders(db: D1Database, codes: string[], account: string): Promise<void> {
+  await db.prepare("UPDATE orders SET account = ?2 WHERE account IS NULL AND code IN (SELECT value FROM json_each(?1))").bind(JSON.stringify(codes), account).run();
+}
+/** An account deleted: its orders are no account's. Returns how many there were. */
+export async function forgetAccount(db: D1Database, account: string): Promise<number> {
+  // (热门 15: what it put up stays its shop's, and says nobody's name)
+  const [orders] = await db.batch([db.prepare("UPDATE orders SET account = NULL WHERE account = ?1").bind(account), db.prepare("UPDATE promos SET account = '' WHERE account = ?1").bind(account)]);
+  return orders.meta.changes;
+}
+/** The orders placed from an account, newest first, with what a phone keeps of each. */
+export async function ordersOfAccount(db: D1Database, account: string, max: number): Promise<{ code: string; phone: string; offerId: string; title: string; shop: string; at: number }[]> {
+  const found = await db
+    .prepare(
+      `SELECT o.code, o.phone, o.offer_id AS offerId, f.title, s.name AS shop, o.created_at AS at
+       FROM orders o JOIN offers f ON f.id = o.offer_id JOIN shops s ON s.id = f.shop_id
+       WHERE o.account = ?1 ORDER BY o.created_at DESC LIMIT ?2`,
+    )
+    .bind(account, max)
+    .all<{ code: string; phone: string; offerId: string; title: string; shop: string; at: number }>();
+  return found.results;
 }
 
 /** Put a buyer's changes in place of what the order held. False when the order changed in the meantime, or something ran out. */

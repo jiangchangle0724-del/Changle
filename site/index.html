@@ -74,7 +74,7 @@
         <div class="dock"></div>
       </div>
       <script>
-        if (location.pathname !== "/" || location.hash.startsWith("#/")) document.getElementById("shell").remove();
+        if (!/^\/((zh|en)\/?)?$/.test(location.pathname) || location.hash.startsWith("#/")) document.getElementById("shell").remove();
       </script>
     </div>
     <script type="module" src="/src/main.tsx"></script>

@@ -14,11 +14,14 @@ import type { Ask } from "../../../src/app/door";
 import { flipped, layoutOf, mayImport, questionsOf, withDateOrder, type Picks, type Question } from "../../../src/app/answers";
 import { currencyOf, finishedDrops, isOpen, isPlain, kindOf, nameOf, ready, readyAgain, savedItem, saveTogether, type Item, type Target } from "../../../src/app/batch";
 import type { Hints, Reading, Refusal, Table } from "../../../src/app/importing";
-import { sameLayout, whose } from "../../../src/app/whose";
+import { sameLayout } from "../../../src/app/layouts";
+import { whose } from "../../../src/app/whose";
 import { accounts, bookOf, preview, save, type Preview } from "../../../src/app/ledger";
+import { lineTitle } from "../../../src/app/overview";
 import { afterSaving } from "../../../src/app/saving";
 import type { Account, AccountKind, CsvLayout, ParsedStatement } from "../../../src/core/model";
 import type { PdfPage } from "../../../src/core/pdftext";
+import { repeatsName } from "../../../src/core/tidyname";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Synced } from "../../../src/vault/sync";
 import { endPdfReader } from "../../../src/web/pdfload";
@@ -31,7 +34,7 @@ import { isDemo, openRoom, roomRemote, sampleStatement, type Room } from "./room
 import { InboxPanel } from "./Inbox";
 import { dayText } from "./meters";
 import { Many } from "./Many";
-import { heldName } from "./MerchantName";
+import { heldName, MerchantName, merchantText, wording } from "./MerchantName";
 import { SavedMark } from "./SavedMark";
 import { readWhole, type Whole } from "./reading";
 import { Statements } from "./Statements";
@@ -994,7 +997,7 @@ function Asking({ question, statement, layout, answer }: { question: Question; s
           <li class="list-item" key={i}>
             <span class="list-main">
               <span class="amount">{moneyText(line.amount, statement.account.currency)}</span>
-              {line.description}
+              {lineTitle(line)}
             </span>
             <span class="list-sub">{dayOf(line.posted)}</span>
           </li>
@@ -1021,6 +1024,7 @@ function PreviewView({ step, book, toggle, keep, cancel, change, listed }: { cha
   const currency = statement.account.currency;
   const taking = shown.counts.fresh + step.alsoNew.length;
   const r = shown.reconciliation;
+  const own = new Set(book.aliases.map((alias) => alias.name));
   const category = (id: string | null): string => {
     const found = id ? book.categories.find((c) => c.id === id) : undefined;
     return found ? (getLang() === "zh" ? found.zh : found.en) : t("uncategorized");
@@ -1047,13 +1051,16 @@ function PreviewView({ step, book, toggle, keep, cancel, change, listed }: { cha
       )}
       <p class="hint">{countsText(shown.counts)}</p>
       <ul class="list lines">
-        {shown.rows.map((row, i) => (
-          <li class={`list-item line preview-line line-${row.status}`} key={i}>
+        {/* (under the name it will have among the transactions; the statement's own words after it, where they say more) */}
+        {shown.rows.map((row, i) => {
+          const said = row.classified.merchant ?? lineTitle(row.line), words = wording(row.line);
+          return <li class={`list-item line preview-line line-${row.status}`} key={i}>
             {row.status === "fresh" ? <Swatch category={row.classified.category} class="line-key" /> : <Sign d={row.status === "exact" ? SIGN.held : SIGN.maybe} class="line-key" />}
             <span class="list-main">
-              <span>{row.line.description}</span>
+              <span><MerchantName name={said} own={own} /></span>
             </span>
             <span class={row.line.amount > 0 ? "amount line-amount is-in" : "amount line-amount"}>{moneyText(row.line.amount, currency)}</span>
+            {![said, merchantText(said, own)].some((name) => repeatsName(words, name)) && <span class="list-sub line-words">{words}</span>}
             <span class="list-sub facts">
               <span>{dayOf(row.line.posted)}</span>
               <span>{row.status === "fresh" ? category(row.classified.category) : t(row.status === "exact" ? "rowExact" : "rowLikely")}</span>
@@ -1064,8 +1071,8 @@ function PreviewView({ step, book, toggle, keep, cancel, change, listed }: { cha
                 <span>{t("rowAlsoNew")}</span>
               </label>
             )}
-          </li>
-        ))}
+          </li>;
+        })}
       </ul>
       {step.why && <Note tone="error">{t(step.why === "changed-account" ? "saveChangedAccount" : step.why === "wrong-account" ? "saveWrongAccount" : step.why === "nothing-new" ? "previewNothing" : step.why === "too-big" ? "saveTooBig" : "saveAgain")}</Note>}
       {taking === 0 ? (

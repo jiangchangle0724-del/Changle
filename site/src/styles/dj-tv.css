@@ -331,6 +331,26 @@
   background: var(--gel-lemon);
 }
 
+/* this screen's own buttons (tv.css), and its word about full screen, off the video and over the floor; over the whole
+   TV, above it: the mouse at the top edge brings them (or a click on the video) */
+.tvx.is-scene-song:not(.is-covered) ~ :is(.tv-controls.is-game, .tv-gate) {
+  top: auto;
+  bottom: 16px;
+}
+.tvx.is-scene-song:not(.is-covered) ~ .tv-controls.is-game {
+  left: 50%;
+  transform-origin: 50% 100%;
+}
+.tvx.is-covered ~ .tv-controls {
+  z-index: 47;
+}
+.tvx-reach {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 46;
+  height: 12px;
+}
+
 /* a phone's own song has no video: its record on the stage instead */
 .tvx-file {
   position: absolute;

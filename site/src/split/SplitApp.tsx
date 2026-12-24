@@ -18,6 +18,7 @@ import { ToastProvider } from "../ui/Toast";
 import { viewKeyFrom } from "./invite";
 import { settlement } from "./core";
 import { FromTable } from "./FromTable";
+import { heldCounts } from "./held";
 import { SAMPLE, SAMPLE_ME, sampleLedger } from "./sample";
 import { ExpenseList, ExpenseSearch, Hero, LedgerPage, useSearching, ViewTabs } from "./LedgerPage";
 import { Ledgers } from "./Ledgers";
@@ -43,6 +44,8 @@ export function SplitApp({ id, onBack }: { id?: string; onBack: () => void }) {
   }, [id]);
   // what this phone recorded and couldn't send goes up while 两清 is open, whichever screen is showing
   useEffect(() => startSyncing(), []);
+  // (and a finger that stays down before it lifts has tapped all the same)
+  useEffect(() => heldCounts(), []);
   // (and with it, where a table was handed over: its ticket hears which ledger it is, as soon as there is a signal)
   useEffect(() => {
     const tell = () => document.visibilityState === "visible" && void tellTables();

@@ -11,6 +11,7 @@ import { ONLINE_GAMES } from "../shared/protocol";
 import { FRAMES } from "../games/rules/frames";
 import { RuleStrip } from "../games/rules/RuleStrip";
 import { usePenaltyText, useStore } from "../store";
+import { Guide } from "../ui/Guide";
 import { quickSeats, type ModeProps } from "./GameSheet";
 
 const words = {
@@ -43,6 +44,7 @@ export default function GameModes(props: Props) {
         <p className="game-card-how">{tr((family && HOW[g.id].family) || (custom && HOW[g.id].custom) || HOW[g.id].how)}</p>
       )}
       <Modes {...props} />
+      <Guide of={g.id} />
     </>
   );
 }
