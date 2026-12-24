@@ -13,7 +13,8 @@
  *      description ("PAY/PAY", "Insurance": aft.ts), and money in that says it is pay;
  *   7. the site's own merchant dictionary (curated by the operator from public information),
  *      the longest matching phrase;
- *   8. a category an AI suggested for it, if the user turned that on.
+ *   8. what kind of merchant the bank says it is, on the cards that say ("Fast Food Restaurants": trade.ts);
+ *   9. a category an AI suggested for it, if the user turned that on.
  *
  * A line nothing files can still be guessed at from a word in it that says what kind of place it
  * is ("RESTAURANT", "PHARMACY": `guessFor`). A guess files nothing: it is offered to the person,
@@ -28,6 +29,7 @@ import { purposeOf } from "./aft";
 import { howName, isKind, said } from "./how";
 import type { Source } from "./model";
 import { fold } from "./text";
+import { tradeOf } from "./trade";
 
 export type CategoryKind = "expense" | "income" | "transfer";
 
@@ -117,6 +119,8 @@ export type Classifiable = {
   description: string;
   memo?: string;
   category?: string;
+  /** What kind of merchant the bank says it is (trade.ts). */
+  trade?: string;
   /** Is its account a credit card? Said for a line of an account not kept yet (a preview); otherwise `book.cards` says. */
   card?: boolean;
   suggested?: { category: string; confidence: number };
@@ -329,6 +333,9 @@ export function classify(t: Classifiable, book: Book): Classified {
   const purpose = purposeOf(t, fold(t.description)) ?? paid(t, hay, book);
   if (purpose && known.has(purpose.category)) return { ...purpose, source: "kind", ...named };
   if (entry && known.has(entry.category)) return { category: entry.category, source: merchant ? "dictionary" : "kind", by: phraseOf(entry.phrase), ...named };
+
+  const trade = t.trade ? tradeOf(t.trade) : null;
+  if (trade && known.has(trade)) return { category: trade, source: "kind", by: t.trade!, ...named };
 
   if (book.ai && t.suggested && known.has(t.suggested.category)) {
     const confidence = Math.min(1, Math.max(0, Number(t.suggested.confidence) || 0));

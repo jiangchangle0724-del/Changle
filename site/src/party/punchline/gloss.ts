@@ -18,22 +18,24 @@ export type Line = { text: string; ask: T };
 const WAIT_MS = 9500;
 /** (one that didn't come is asked for once more) */
 const TRIES = 2;
+/** How many go at once: few enough that the first are back before the show gets to them. */
+const AT_ONCE = 6;
 
 /** Every phone may ask for them. (A preview on this computer has to point at a test server before it may spend anything, as the site's other AI.) */
 export const mayGloss = (): boolean => !(["localhost", "127.0.0.1", "[::1]"].includes(location.hostname) && new URL(API).hostname === "rooms.changle.ca");
 
-/** The prompt an answer is to, in the answer's own language, without the names of whoever is here. */
-function promptOf({ text, ask }: Line, names: readonly string[]): string {
-  const zh = otherTongue(text) === "en";
-  return names.reduce((s, n) => (n ? s.split(n).join(zh ? "某人" : "somebody") : s), zh ? ask.zh : ask.en).slice(0, 200);
+/** The prompt an answer is to, in the answer's own language and in the other, without the names of whoever is here. */
+function promptOf({ text, ask }: Line, names: readonly string[]): { ask: string; asked: string } {
+  const without = (lang: "zh" | "en") => names.reduce((s, n) => (n ? s.split(n).join(lang === "zh" ? "某人" : "somebody") : s), ask[lang]).slice(0, 200);
+  return otherTongue(text) === "en" ? { ask: without("zh"), asked: without("en") } : { ask: without("en"), asked: without("zh") };
 }
 
-/** Each line in the other language ("" when it has none), or null when it couldn't be had. */
-async function translate(lines: Line[], names: readonly string[]): Promise<string[] | null> {
+/** Each line in the other language ("" when it has none, null when that one didn't come), or null when they couldn't be had. */
+async function translate(lines: Line[], names: readonly string[]): Promise<(string | null)[] | null> {
   const ctl = new AbortController();
   const late = window.setTimeout(() => ctl.abort(), WAIT_MS);
   try {
-    const r = await api<{ lines: string[] } | { off: string }>("/ai/gloss", { body: { lines: lines.map((l) => ({ text: l.text, ask: promptOf(l, names) })) }, signal: ctl.signal });
+    const r = await api<{ lines: (string | null)[] } | { off: string }>("/ai/gloss", { body: { lines: lines.map((l) => ({ text: l.text, ...promptOf(l, names) })) }, signal: ctl.signal });
     return "lines" in r && r.lines.length === lines.length ? r.lines : null;
   } catch {
     return null; // no connection, or too slow: the show goes on without
@@ -50,6 +52,7 @@ export function useGloss(on: boolean, lines: Line[], names: readonly string[], g
   /** what this phone has had already (a table that plays again types the same things again) */
   const had = useRef(new Map<string, string>());
   const tries = useRef(new Map<string, number>());
+  const busy = useRef(false);
   const last = useRef({ names, give });
   last.current = { names, give };
   const [again, setAgain] = useState(0);
@@ -58,24 +61,25 @@ export function useGloss(on: boolean, lines: Line[], names: readonly string[], g
   useEffect(() => {
     const kept = Object.fromEntries(want.flatMap((l) => (had.current.has(l.text) ? [[l.text, had.current.get(l.text)!] as const] : [])));
     if (Object.keys(kept).length) last.current.give(kept);
-    const now = want.filter((l) => !had.current.has(l.text) && (tries.current.get(l.text) ?? 0) < TRIES).slice(0, 16);
-    if (!now.length) return;
+    const now = want.filter((l) => !had.current.has(l.text) && (tries.current.get(l.text) ?? 0) < TRIES).slice(0, AT_ONCE);
+    // (one call at a time: when it is back, whatever is wanted by then goes next)
+    if (!now.length || busy.current) return;
+    busy.current = true;
     for (const l of now) tries.current.set(l.text, (tries.current.get(l.text) ?? 0) + 1);
-    let retry = 0;
     void translate(now, last.current.names).then((got) => {
-      if (!got) {
-        retry = window.setTimeout(() => setAgain((n) => n + 1), 1200);
-        return;
-      }
+      busy.current = false;
+      const has: Record<string, string> = {};
       for (const [i, l] of now.entries()) {
-        tries.current.set(l.text, TRIES);
-        if (got[i]) had.current.set(l.text, got[i]);
+        const line = got?.[i];
+        if (typeof line === "string") tries.current.set(l.text, TRIES);
+        if (!line) continue;
+        had.current.set(l.text, line);
+        has[l.text] = line;
       }
-      const has = Object.fromEntries(now.flatMap((l, i) => (got[i] ? [[l.text, got[i]] as const] : [])));
       // (it is given even when the show has moved on: it still belongs under the night's best line)
       if (Object.keys(has).length) last.current.give(has);
+      window.setTimeout(() => setAgain((n) => n + 1), got ? 0 : 1200);
     });
-    return () => window.clearTimeout(retry);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, again]);
 }

@@ -410,6 +410,8 @@ const STRINGS = {
   spotWhy: { zh: "写上以后，票上和日历里都有", en: "It goes on the ticket and in calendars" },
   spotHint: { zh: "店名、地址都行，也可以粘贴地图链接", en: "A name or an address. A map link works too" },
   spotPlaceholder: { zh: "小美家", en: "May's place" },
+  spotPaste: { zh: "粘贴", en: "Paste" },
+  spotNoPaste: { zh: "没读到复制的内容，长按框里粘贴也行", en: "Nothing came through. Hold the field to paste instead" },
   spotLinked: { zh: "地图链接带上了", en: "Map link added" },
   spotUnlink: { zh: "不带", en: "Leave it out" },
   spotNameIt: { zh: "再写个名字，大家一看就懂", en: "Give it a name people will know" },
