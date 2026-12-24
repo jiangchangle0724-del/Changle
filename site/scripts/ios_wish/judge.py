@@ -15,6 +15,8 @@ for line in open(sys.argv[2], encoding="utf-8", errors="replace"):
     try: j = json.loads(line[line.index("{"):])
     except ValueError: continue
     said.append(j)
+# (each came by itself, and not always in turn: what counts is when the page said it)
+said.sort(key=lambda j: j.get("at", 0))
 state = lambda t: next((j["state"] for j in reversed(said) if "state" in j and j["at"] <= t), {})
 errors = [j["error"] for j in said if "error" in j]
 
