@@ -356,12 +356,16 @@ export const GAMES: GameMeta[] = [
     slug: "draw-and-guess",
     name: t("你画我猜", "Draw & Guess"),
     blurb: t("画出来，一分钟内猜", "Draw it, guess it in a minute."),
-    minPlayers: 2,
+    // (one: 画给团子猜, party/draw/Solo.tsx)
+    minPlayers: 1,
     maxPlayers: 15,
     gel: "#ff9cc5",
     category: "brain",
     minutes: 15,
     ready: true,
+    // (made over on Dec 22)
+    newUntil: "2027-01-15",
+    solo: { min: 2, hint: t("手机传着画，大家抢着猜", "Pass the phone to draw. Everyone shouts guesses") },
   },
   {
     id: "dj",

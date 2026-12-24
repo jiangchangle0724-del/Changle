@@ -14,6 +14,8 @@ export type Poster = {
   lang: Lang;
   prompt: string;
   line: string;
+  /** what it says in the other language, if the table had that */
+  gloss?: string;
   /** who wrote it, their color, and how it went down (6/6 票) */
   by: { name: string; color: string; mark: string };
   /** every vote: it wears the sticker */
@@ -96,7 +98,7 @@ export async function paintPoster(p: Poster): Promise<HTMLCanvasElement> {
   const css = getComputedStyle(document.documentElement);
   const display = css.getPropertyValue("--font-display").trim() || "sans-serif";
   const body = css.getPropertyValue("--font-text").trim() || "sans-serif";
-  const all = `${p.prompt}${p.line}${p.by.name}${p.by.mark}0123456789/`;
+  const all = `${p.prompt}${p.line}${p.gloss ?? ""}${p.by.name}${p.by.mark}0123456789/`;
   await Promise.all([document.fonts.load(`900 100px ${display}`, all), document.fonts.load(`900 100px ${body}`, all), document.fonts.load(`700 40px ${body}`, all)]).catch(() => undefined);
   const [comic, word, mic] = await Promise.all([picture(p.side ? "b-win" : "a-win"), picture(`word-${p.lang}`), picture("mic")]);
 
@@ -172,9 +174,16 @@ export async function paintPoster(p: Poster): Promise<HTMLCanvasElement> {
   // the line itself
   const top = by + bh + 44;
   const foot = CUT[1] - 226;
-  const line = set(c, p.line, heavy, W - 2 * EDGE, foot - top, 190, 44, 1.2);
-  const start = top + (foot - top - line.rows.length * line.lead) / 2;
+  const small = (px: number) => `700 ${px}px ${body}`;
+  const under = p.gloss ? set(c, p.gloss, small, W - 2 * EDGE - 40, 116, 44, 34, 1.28) : null;
+  const below = under ? under.rows.length * under.lead + 26 : 0;
+  const line = set(c, p.line, heavy, W - 2 * EDGE, foot - top - below, 190, 44, 1.2);
+  const start = top + (foot - top - below - line.rows.length * line.lead) / 2;
   line.rows.forEach((r, i) => say(r, W / 2 + nudge(r) * line.px, start + line.lead * (i + 0.5) + line.px * 0.35, line.px));
+  if (under) {
+    c.font = small(under.px);
+    under.rows.forEach((r, i) => c.fillText(r, W / 2 + nudge(r) * under.px, start + line.rows.length * line.lead + 26 + under.lead * (i + 0.5) + under.px * 0.35));
+  }
 
   // who said it: the comedian on the line, and their name beside
   if (comic) c.drawImage(comic, EDGE - 26, CUT[0] - 268, 262, 262);

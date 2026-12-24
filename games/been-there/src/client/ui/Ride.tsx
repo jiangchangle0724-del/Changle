@@ -481,17 +481,20 @@ export function Ride({
     const endAt = plan.jail ? 10 : landAt;
     // The token stood a little aside among the others on its space, and will again where it lands
     // (art/RoundBoard.tsx standing): it steps into the middle as the dice fall, and out of it in the end.
-    const asideOf = (spot: { x: number; y: number } | undefined, at: number): [number, number] => {
+    const asideOf = (spot: { x: number; y: number; k: number } | undefined, at: number): [number, number, number] => {
       const [x, y] = xy(angleOf(at), TOKEN_R);
-      return spot && Math.hypot(spot.x - x, spot.y - y) < 160 ? [spot.x - x, spot.y - y] : [0, 0];
+      return spot && Math.hypot(spot.x - x, spot.y - y) < 160 ? [spot.x - x, spot.y - y, spot.k - 1] : [0, 0, 0];
     };
     const mine = rig.current?.svg.querySelector<SVGGElement>(`[data-seat="${plan.seat}"]`)?.dataset;
     const from = asideOf(stage.stood.get(plan.seat), plan.legs[0].from);
-    const to = asideOf(mine && { x: Number(mine.hx), y: Number(mine.hy) }, endAt);
-    const aside = (t: number): [number, number] => {
-      const a = t >= T.walk ? 0 : reduced ? 1 : 1 - ease(clamp(t / 450, 0, 1));
+    const to = asideOf(mine && { x: Number(mine.hx), y: Number(mine.hy), k: Number(mine.hk ?? 1) }, endAt);
+    // (and as big as it stands there, `k` of one alone on its space. Into the middle by the frames that are
+    // drawn, `into` ms of them: a throw is just when a slow screen draws none for a moment)
+    let into = 0;
+    const aside = (t: number): [number, number, number] => {
+      const a = t >= T.walk ? 0 : reduced ? 1 : 1 - ease(clamp(Math.max(into / 450, 1 - (T.walk - t) / 200), 0, 1));
       const b = t < T.land ? 0 : reduced ? 1 : ease(clamp((t - T.land - 450) / Math.max(200, T.end - T.land - 450), 0, 1));
-      return [from[0] * a + to[0] * b, from[1] * a + to[1] * b];
+      return [from[0] * a + to[0] * b, from[1] * a + to[1] * b, from[2] * a + to[2] * b];
     };
     /** Where the map comes to rest looking at the token on ring position `at`, the board turned to `rot`. */
     const settle = (at: number, rot: number, z: number): [number, number] => {
@@ -580,6 +583,7 @@ export function Ride({
       if (!r) return;
       const dt = lastNow ? Math.min(0.05, (now - lastNow) / 1000) : 0;
       lastNow = now;
+      into += dt * 1000;
       // (a frame's timestamp can come a few ms before the moment the ride starts)
       let t = Math.max(0, now - startPerf + shift);
       if (skipTo !== null) {
@@ -798,11 +802,11 @@ export function Ride({
         const [fx, fy] = xy(angleOf(foot), TOKEN_R);
         stage.ride = { seat: plan.seat, x: fx, y: fy };
       }
-      const [ox, oy] = aside(t);
+      const [ox, oy, ok] = aside(t);
       const pt = project(bx + ox, by + oy, c, size);
       pt.x += box.x;
       pt.y += box.y;
-      const sc = pt.s * scale;
+      const sc = pt.s * scale * (1 + ok);
       // The dice's box. Drawn dice: in the middle, then to the corner on the way in. Real dice (the 3D
       // board has thrown them, world3d/dice.ts): the drawn pair stays away, and the sum pops just over
       // the real ones and stays with them, kept inside the frame when the camera leaves them behind.

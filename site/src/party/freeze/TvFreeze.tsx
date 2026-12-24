@@ -64,7 +64,7 @@ export default function TvFreeze({ v, sound }: TvViewProps<FreezeView>) {
     asleep: v.phase === "ready" && !v.sensors.includes(s.id),
   }));
   const winner = v.winner ? name(v.winner) : null;
-  const lit = v.phase === "ready" ? titleSign(zh) : v.phase === "end" ? { word: winner ?? tx("都是\n木头人", "Well\nfrozen") } : litSign({ zh, round: v.round, pose: v.pose, part, fresh: v.fresh ?? null, fooled });
+  const lit = v.phase === "ready" ? titleSign(zh) : v.phase === "end" ? { word: winner ?? tx("都是\n木头人", "Well\nfrozen") } : litSign({ zh, round: v.round, pose: v.pose, part, fresh: v.fresh ?? null, fooled, song: v.tune ?? v.song });
 
   const mode = (
     <RoundTag>

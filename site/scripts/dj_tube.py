@@ -65,6 +65,8 @@ window.YT = { Player: function (el, o) {
   this.destroy = () => { halt(); f.remove(); window.__yt = null; };
   S.end = () => { halt(); set(0); };
   S.userTap = () => play(true);
+  // a click on a video that plays: paused, by nobody here
+  S.userPause = () => { note('paused by hand', S.video); halt(); set(2); };
   const me = this;
   setTimeout(() => ev.onReady && ev.onReady({ target: me }), C.readyMs);
 } };

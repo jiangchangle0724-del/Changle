@@ -88,6 +88,9 @@
  *   npx tsx scripts/split_check.ts tick     标成已转 from a transfer's row: a ring each, a finger ticks one (nothing opens),
  *                                           撤销 in the toast, the last one brings the seal; a locked ledger has none.
  *                                           A long invitation, a search and a double tap as a four-transfer plan changes
+ *   npx tsx scripts/split_check.ts held     a finger that stays down before it lifts (held.ts), on a phone whose browser drops
+ *                                           a long press, as phones' do: a card, a row, a tab, a ring and a key are pressed
+ *                                           all the same, once; a scroll, a row slid aside and a finger gone elsewhere aren't
  *   npx tsx scripts/split_check.ts undo     已转 marked by mistake (Paid.tsx): taken back from its row in 账目 (tapped, or slid
  *                                           aside), from 结清's picture and from its list, each with a way back; whoever
  *                                           has paid stays where they were in the picture, one paid past whoever collects
@@ -131,7 +134,7 @@ import { say, W, type Word } from "../src/split/words";
 type Lang = "zh" | "en";
 const args = process.argv.slice(2);
 const flag = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "members", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "say", "monthly", "count", "table", "movein", "trips", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "own", "begin", "ticket", "place", "kept", "tick", "undo", "hub", "worst", "faces", "push", "turn", "speed"].includes(a)) ?? "all";
+const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "members", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "say", "monthly", "count", "table", "movein", "trips", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "own", "begin", "ticket", "place", "kept", "tick", "held", "undo", "hub", "worst", "faces", "push", "turn", "speed"].includes(a)) ?? "all";
 const base = flag("--base") ?? "http://127.0.0.1:5173";
 const out = flag("--out") ?? join(tmpdir(), "split-check");
 mkdirSync(out, { recursive: true });
@@ -7952,8 +7955,11 @@ async function owning() {
 
   // a week away: everything the pages kept is gone, on both
   const before = await keptBy(pa);
+  // (what was on the screen on the way, looked at every time it changed)
+  await pa.addInitScript(`window.greeted = 0; new MutationObserver(() => { if (document.querySelector(".split-first-actions")) window.greeted++; }).observe(document, { childList: true, subtree: true });`);
   await wipe(pa);
   await pa.locator(".split-ledger").nth(1).waitFor({ timeout: 10_000 });
+  ok((await pa.evaluate("window.greeted")) === 0, `coming back with nothing kept: nobody is greeted as someone new on the way (${await pa.evaluate("window.greeted")} times)`);
   const after = await keptBy(pa);
   ok(after.held.map((h) => h.server.name).join() === "周五火锅,惠斯勒周末" && after.held.every((h) => before.held.some((x) => x.server.id === h.server.id && x.key === h.key && x.owner === h.owner)) && JSON.stringify(Object.entries(after.me).sort()) === JSON.stringify(Object.entries(before.me).sort()),
     "everything the phone kept is wiped, and 两清 opened again: both ledgers are back, in their order, still its owner's, and as the same person in each");
@@ -7966,6 +7972,36 @@ async function owning() {
   await wipe(pb);
   await pb.locator(".split-ledger").waitFor({ timeout: 10_000 });
   ok((await keptBy(pb)).me[id] === theirs[0].me, "the friend's phone too");
+
+  // the same, but back by the link in the group chat, as people do: nobody is asked again who they are, and the
+  // ledger's owner still is
+  for (const [page, whose, who, owner] of [[pa, "its owner", before.me[id], first.owner], [pb, "the friend", theirs[0].me, undefined]] as const) {
+    await page.evaluate("localStorage.clear(), sessionStorage.clear()");
+    // (what was asked on the way: looked at every frame)
+    await page.addInitScript(`window.asked = 0; new MutationObserver(() => { if (document.querySelector(".split-who")) window.asked++; }).observe(document, { childList: true, subtree: true });`);
+    await page.goto(`${base}/split`);
+    await page.evaluate("localStorage.clear(), sessionStorage.clear()");
+    await page.goto(`${base}/split/${id}?again#k=${first.key}`);
+    await page.locator(".split-standing").waitFor({ timeout: 10_000 }).catch(() => undefined);
+    await page.waitForTimeout(800);
+    const now = await keptBy(page);
+    const it = now.held.find((h) => h.server.id === id);
+    ok(now.me[id] === who && it?.owner === owner, `a week later by the link in the chat, ${whose}: still who they were (${now.me[id] === who}), ${owner ? "and still its owner" : "and no owner"} (${it?.owner === owner})`);
+    ok((await page.evaluate("window.asked")) === 0, `…and wasn't asked 「你是哪一位」 again (asked ${await page.evaluate("window.asked")} times)`);
+    ok(JSON.stringify((await spare(page)).find((m) => m.id === id && m.me === who && m.owner === owner) ?? null) !== "null", "…and the spare still says so");
+  }
+
+  // and with no answer to be had: it says so, and that they are safe, instead of "none yet"; asked again, they are back
+  const mute = (r: { abort: () => Promise<void> }) => r.abort();
+  await pb.route("**/split/api/phone/ledgers", mute);
+  await wipe(pb);
+  await pb.getByText(t("ledgersUnfound"), { exact: true }).waitFor({ timeout: 20_000 });
+  ok((await pb.locator(".split-first-actions").count()) === 0 && (await pb.getByText(t("ledgersUnfoundBody"), { exact: true }).count()) === 1, "no answer: 「没找到你的账本」, and that they are still there, not the first page");
+  await pb.screenshot({ path: join(out, "own-unfound.png") });
+  await pb.unroute("**/split/api/phone/ledgers", mute);
+  await pb.getByRole("button", { name: t("ledgersRetry"), exact: true }).click();
+  await pb.locator(".split-ledger").waitFor({ timeout: 10_000 });
+  ok((await keptBy(pb)).me[id] === theirs[0].me, "asked again: back, and as the same person");
 
   // taken off this phone: off its spare, so a wiped phone doesn't bring it back
   await pb.locator(".split-ledger").click();
@@ -7989,6 +8025,25 @@ async function owning() {
   ok(!!account && mine.length === 2 && mine.every((m) => m.owner === before.held.find((h) => h.server.id === m.id)?.owner && m.me === before.me[m.id]) && (await keptBy(pa)).held.every((h) => h.acct === account),
     "signed in from the line under them: the page says they are in the account, and they are, owner's keys and all");
   ok((await spare(pa)).length === 0 && (await pa.locator(".split-keep").count()) === 0, "the spare has let go of them, and the line is gone");
+
+  // signed in, and a week away: the site finds the sign-in again by its own cookie, a moment after the page is up
+  // (opened once more first, as they would have: the server says ledgers are waiting, the account's now)
+  await pa.goto(`${base}/split`);
+  await pa.locator(".split-ledger").nth(1).waitFor();
+  await pa.waitForFunction(`document.cookie.includes("split_waiting=1")`, undefined, { timeout: 5000 }).catch(() => undefined);
+  await a.route("**/api/auth/restore", async (route) => {
+    await new Promise((r) => setTimeout(r, 700));
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ token: sessionOf(account!), user: userOf(account!) }) });
+  });
+  await wipe(pa);
+  await pa.locator(".split-ledger").nth(1).waitFor({ timeout: 10_000 });
+  ok((await pa.evaluate("window.greeted")) === 0 && (await signedAs(pa)) === account, `signed in, and nothing kept: the ledgers are back with the sign-in, and nobody is greeted as someone new before it (${await pa.evaluate("window.greeted")} times)`);
+  await pa.evaluate("localStorage.clear(), sessionStorage.clear()");
+  await pa.goto(`${base}/split/${id}?again#k=${first.key}`);
+  await pa.locator(".split-standing").waitFor({ timeout: 10_000 }).catch(() => undefined);
+  await pa.waitForTimeout(1200);
+  const own = (await keptBy(pa)).held.find((h) => h.server.id === id);
+  ok((await pa.evaluate("window.asked")) === 0 && (await keptBy(pa)).me[id] === before.me[id] && own?.owner === first.owner && own?.acct === account, `and by the link in the chat: not asked who they are (${await pa.evaluate("window.asked")} times), still its owner, and the ledger is the account's`);
   for (const ctx of [a, b]) await ctx.close();
 }
 
@@ -8327,6 +8382,114 @@ async function keeping() {
  * says 已转, nothing opens, a toast says so with 撤销, which puts it back. The last one ticked brings the
  * seal. A locked ledger has no rings. axe, and a phone 320 wide.
  */
+async function lingering() {
+  if (!local) {
+    console.log("held: skipped (it starts a ledger, so it needs the server on this machine)");
+    return;
+  }
+  const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const a = await phone(390, 664, "zh");
+  // (Chrome on this machine makes a tap of any press. Phones don't: what they drop is dropped here before the page can hear it)
+  await a.addInitScript(`{
+    window.dropped = 0;
+    let at = 0, long = false;
+    addEventListener("touchstart", (e) => { at = e.timeStamp; long = false; }, { capture: true, passive: true });
+    addEventListener("touchend", (e) => { long = e.timeStamp - at >= 500; }, { capture: true, passive: true });
+    addEventListener("click", (e) => { if (!e.isTrusted || !long) return; long = false; window.dropped++; e.preventDefault(); e.stopImmediatePropagation(); }, true);
+  }`);
+  const pa = await open(a, true);
+  await start(pa, "慢慢按", ["阿甲", "阿乙"]);
+  for (const n of ["1200", "3400", "560", "780", "910", "2300", "90"]) await spend(pa, n);
+  const dropped = () => pa.evaluate("window.dropped") as Promise<number>;
+  const f = await oneFinger(pa);
+  const middle = async (what: Locator) => {
+    const b = (await what.boundingBox())!;
+    return [b.x + b.width / 2, b.y + b.height / 2] as const;
+  };
+  /** Down in the middle of it, there for `ms`, and up. */
+  const hold = async (what: Locator, ms = 900) => {
+    await what.waitFor();
+    await what.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await nap(300);
+    const [x, y] = await middle(what);
+    await f.down(x, y);
+    await nap(ms);
+    await f.up();
+    await nap(500);
+  };
+
+  await pa.getByRole("button", { name: t("back"), exact: true }).click();
+  const card = pa.locator("a.split-ledger").first();
+  await hold(card);
+  ok(/\/split\/[^/]+$/.test(new URL(pa.url()).pathname) && (await dropped()) === 1, `the browser drops a press of most of a second (${await dropped()}), and the ledger's card opens all the same`);
+  const rows = pa.locator("#split-list button.split-row");
+  await rows.first().waitFor();
+  const was = await dropped();
+  await hold(rows.nth(1));
+  const typed = pa.locator(".split-add-amount output");
+  ok((await typed.count()) === 1 && (await dropped()) === was + 1, "an expense's row, held: open");
+  await pa.getByRole("button", { name: t("close"), exact: true }).click();
+  await rows.first().waitFor();
+  await nap(400);
+  // a key goes in as the finger comes down (parts.tsx): held, it is still one
+  await hold(pa.locator(".split-dock-row").getByRole("button", { name: t("addExpense"), exact: true }));
+  ok((await typed.count()) === 1, "记一笔, held: open");
+  await hold(pa.locator(".split-key").nth(6));
+  await hold(pa.locator(".split-key").nth(7), 60);
+  ok((await typed.innerText()).trim() === "$78", `a key, held, and another, tapped: once each (${(await typed.innerText()).trim()})`);
+  await pa.locator(".split-key").nth(11).click();
+  await pa.locator(".split-key").nth(11).click();
+  await pa.getByRole("button", { name: t("close"), exact: true }).click();
+  await rows.first().waitFor();
+  await nap(400);
+
+  // up and down, it is a scroll; across, the row slides; on its way elsewhere, nothing: none of it opens anything
+  await pa.evaluate("window.scrollTo(0, 0)");
+  await nap(300);
+  const [x, y] = await middle(rows.first());
+  await f.down(x, y);
+  await nap(600);
+  await f.to(x, y - 90, 6, 16);
+  await f.up();
+  await nap(700);
+  const scrolled = (await pa.evaluate("Math.round(window.scrollY)")) as number;
+  ok(scrolled > 30 && (await typed.count()) === 0, `held, then up the page: it scrolled (${scrolled}px), and nothing opened`);
+  await pa.evaluate("window.scrollTo(0, 0)");
+  await nap(300);
+  const slid = rows.nth(1);
+  await slid.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await nap(300);
+  const [sx, sy] = await middle(slid);
+  await f.down(sx, sy);
+  await nap(600);
+  await f.to(sx - 150, sy, 8, 16);
+  await f.up();
+  await nap(700);
+  ok((await typed.count()) === 0 && (await pa.locator(".split-swipe-acts:not([inert])").count()) === 1, "held, then across: the row is aside, and nothing opened");
+  await pa.keyboard.press("Escape");
+  await nap(400);
+
+  await pa.evaluate("window.scrollTo(0, 0)");
+  await hold(pa.getByRole("tab", { name: t("settle") }));
+  ok((await pa.locator("#split-settle").count()) === 1, "a tab, held: turned to");
+  const rings = pa.locator("button.split-due-ring:not(.is-paid)");
+  const toCome = await rings.count();
+  await hold(rings.first());
+  ok((await rings.count()) === toCome - 1 && (await pa.locator("dialog[open]").count()) === 0, "a transfer's ring, held: ticked, once, and nothing opened");
+  // a button in a sheet (once what is said about the ring is off the bar: a mouse left standing there would keep it up)
+  await pa.mouse.move(2, 400);
+  await pa.locator(".ui-toast").first().waitFor({ state: "hidden", timeout: 15_000 });
+  await hold(button(pa, "more"));
+  await pa.getByRole("dialog").waitFor({ timeout: 3000 }).catch(() => undefined);
+  ok((await pa.locator("dialog[open]").count()) === 1, "更多, held: its sheet is up");
+  await hold(pa.locator("dialog[open] .ui-button-icon").first());
+  await nap(300);
+  ok((await pa.locator("dialog[open]").count()) === 0, "and its ×, held: away again");
+  // a quick one is still one
+  await hold(button(pa, "more"), 60);
+  ok((await pa.locator("dialog[open]").count()) === 1, "a quick tap opens it as before");
+  await a.close();
+}
 async function ticking() {
   if (!local) {
     console.log("tick: skipped (it starts a ledger, so it needs the server on this machine)");
@@ -9105,6 +9268,7 @@ if (what === "all" || what === "ticket") await upToAFinger(ticketing);
 if (what === "all" || what === "place") await upToAFinger(placing);
 if (what === "all" || what === "kept") await upToAFinger(keeping);
 if (what === "all" || what === "tick") await upToAFinger(ticking);
+if (what === "all" || what === "held") await upToAFinger(lingering);
 if (what === "all" || what === "undo") await upToAFinger(undoing);
 if (what === "all" || what === "hub") await upToAFinger(hubbing);
 if (what === "all" || what === "worst") await upToAFinger(worsting);

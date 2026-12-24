@@ -1,12 +1,13 @@
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { AV_COLORS } from "../../../account/Avatar";
 import { gsap, reduced } from "../../../lib/anim";
 import { haptic } from "../../../lib/sfx";
 import { feelOn } from "../../../lib/feel";
 import { art } from "../../../lib/art";
+import { seatNumber } from "../../../lib/people";
 import { backArt, piece } from "../art";
 import { play, type Thrown } from "../sounds";
-import { isLong, type Star } from "./Cast";
+import type { Star } from "./Cast";
 import { HatOn } from "./Hat";
 import { boxIn } from "./place";
 import type { WinnerHandle } from "./Winner";
@@ -22,6 +23,25 @@ export const pickThrown = (r = Math.random()): Thrown => (r < 0.44 ? "rose" : r 
 const MOST = 26;
 /** roses left lying round the podium */
 const LYING = 12;
+
+/**
+ * The name on somebody's back, in the middle of it. One there is no room for starts at their side and fades out; a seat
+ * nobody has put a name to has its number there, as a shirt does ("Seat 12" cut short would be somebody else's).
+ */
+export function BackName({ name }: { name: string }) {
+  const at = useRef<HTMLSpanElement>(null);
+  const [long, setLong] = useState(false);
+  // (every time: how much room there is depends on who else came)
+  useLayoutEffect(() => {
+    const el = at.current;
+    if (el) setLong(el.scrollWidth > el.clientWidth + 1);
+  });
+  return (
+    <span ref={at} className={`aw-back-name ${long ? "is-long" : ""}`}>
+      {name.startsWith("Seat ") ? (seatNumber(name) ?? name) : name}
+    </span>
+  );
+}
 
 /** In something to drum on: an iPhone ticks at every tap, each finger its own (a tap's click is one finger's at a time). */
 function Drum() {
@@ -180,7 +200,7 @@ export const House = forwardRef<HouseHandle, { people: Star[]; target: RefObject
                   {/* (two rows deep, the front row's would hide the names behind it) */}
                   {rows === 1 && <HatOn hat={p.hat} back />}
                 </span>
-                <span className={`aw-back-name ${isLong(p.name, 5) ? "is-long" : ""}`}>{p.name}</span>
+                <BackName name={p.name} />
                 {!!count[p.id] && (
                   <span key={count[p.id]} className="aw-back-n tabular" aria-hidden="true">
                     {count[p.id]}

@@ -91,6 +91,11 @@ async function touch(what) {
   if (!(await what.first().evaluate((el) => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }))) await what.first().scrollIntoViewIfNeeded(), await wait(200);
   await hand.tap(...onGlass(await at(what)));
 }
+/** A slow finger: down, and up again in the same place that much later. */
+async function hold(what, ms) {
+  const p = onGlass(await at(what));
+  await hand.swipe(...p, ...p, ms);
+}
 async function drag(what, dx, dy, ms = 350) {
   const p = await at(what);
   await hand.swipe(...onGlass(p), ...onGlass({ ...p, x: p.x + dx, y: p.y + dy }), ms);
@@ -151,7 +156,9 @@ async function friend() {
   await key("ENTER");
   await wait(1500);
   await touch(button("清空"));
-  await wait(1500);
+  // (cleared, it is ready for something else, its keyboard up again: a slow phone takes its time over that)
+  await up();
+  await wait(1000);
   say("3 search, cleared", "the dock", (await record.isVisible()) ? "in the way" : "aside", !(await keyboard()) || !(await record.isVisible()));
   // (the keyboard is up again for it: the phone's back puts it away)
   if (await keyboard()) await key("BACK");
@@ -236,6 +243,14 @@ async function friend() {
   const undone = (await page.getByText("撤销了，这笔又算没转").count()) > 0 && !(await payment.count());
   say("14 taken back", "still to pay", undone, undone);
   await picture("14 taken back");
+
+  // a week away: everything the page kept is gone, and they come back by the link in the chat
+  await page.goto(invitation.replace("#", "?wiped#"));
+  await page.locator(".split-standing, .split-who").first().waitFor({ timeout: 60_000 });
+  await wait(2500);
+  const asked = await page.locator(".split-who").count();
+  say("15 a week later, by the link", "who they are", asked ? "asked again" : "still known", !asked);
+  await picture("15 a week later, by the link");
 }
 
 // ---------- the one who starts it ----------
@@ -345,9 +360,43 @@ async function start() {
   const back = await mine.waitFor({ timeout: 20_000 }).then(() => true, () => false);
   say("38 what it kept wiped", "the ledger", back ? "back" : "lost", back);
   await picture("38 what it kept wiped");
+  if (!back) return;
+  // a slow finger, well past a long press: lifted where it came down, it is a tap (src/split/held.ts)
+  await wait(1500);
+  await hold(page.locator("a.split-ledger"), 1500);
+  const opened = await rows.first().waitFor({ timeout: 8000 }).then(() => true, () => false);
+  await picture("39 its card held, then let go");
+  say("39 its card held, then let go", "the ledger", opened ? "open" : "not open", opened);
+  if (!opened) await key("BACK"), await wait(800), await page.goto(page.url()), await touch(page.locator("a.split-ledger"));
+  await rows.first().waitFor({ timeout: 20_000 });
+  await wait(1500);
+  await hold(rows, 1500);
+  // (its language went with everything else: it is the phone's again)
+  const kept = await button(/^(删掉这一笔|Delete this expense)$/).first().waitFor({ timeout: 8000 }).then(() => true, () => false);
+  await picture("40 its row held, then let go");
+  say("40 its row held, then let go", "the expense", kept ? "open" : "not open", kept);
 }
 
-for (const part of [friend, start])
+// ---------- a finger that stays down, where there is nothing of 两清's (serve.mjs, HOLD): what the phone makes of it ----------
+async function held() {
+  await page.goto(`${SITE}/plain-hold`);
+  const heard = page.locator("#p");
+  await heard.waitFor();
+  await wait(1000);
+  if (!glass) await findGlass();
+  for (const [name, what] of [["a link", page.locator("a").first()], ["a link that stays put", page.locator("a").nth(1)], ["a button", page.locator("button")]])
+    for (const ms of [100, 600, 1200, 2500]) {
+      await hold(what, ms);
+      await wait(900);
+      // (what it is, not whether it is right)
+      say(`50 ${name}, held ${ms / 1000} s`, "it", await heard.textContent(), true);
+      // (its own menu, should one have come up)
+      if (name === "a link" && ms > 500) await picture(`50 ${name} held ${ms}`), await key("BACK"), await wait(900);
+      if (!page.url().includes("plain-hold")) await page.goto(`${SITE}/plain-hold`), await wait(900);
+    }
+}
+
+for (const part of [friend, start, held])
   try {
     await part();
   } catch (e) {

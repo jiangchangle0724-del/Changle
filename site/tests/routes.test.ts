@@ -1,7 +1,8 @@
 /* The site's addresses (src/router.ts). Run with `npx tsx tests/routes.test.ts` */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { GAMES } from "../src/games/registry";
-import { fromLegacyHash, gameFrom, parse, pathOf, stageOf, type Route } from "../src/router";
+import { bare, langIn } from "../src/i18n";
+import { fromLegacyHash, gameFrom, inTongues, parse, pathIn, pathOf, stageOf, type Route } from "../src/router";
 import { titleOf } from "../src/titles";
 
 let failed = 0;
@@ -54,6 +55,7 @@ const pages: Route[] = [
   { kind: "home", tab: "tools" },
   { kind: "home", tab: "wish" },
   { kind: "home", tab: "wish", wish: 12 },
+  { kind: "home", tab: "wish", wish: "new" },
   { kind: "home", tab: "party", game: "truth" },
   { kind: "game", id: "rogue" },
   { kind: "room", code: "ABCD" },
@@ -136,6 +138,14 @@ ok(at("/split/abcdef/snow/more").kind === "home" && at("/split/abcdef/2").kind =
 ok(same(at("/wish/12?from=friend"), { kind: "home", tab: "wish", wish: 12 }) && same(at("/wish/12/"), { kind: "home", tab: "wish", wish: 12 }), "/wish/12 is the jar with that wish's star out");
 ok(same(at("/wish/12。"), { kind: "home", tab: "wish", wish: 12 }) && ["/wish/", "/wish/0", "/wish/abc", "/wish/-1"].every((p) => same(at(p), { kind: "home", tab: "wish" })), "a full stop caught up in the link does no harm, and what isn't a wish is the jar");
 ok(titleOf({ kind: "home", tab: "wish", wish: 12 }, "zh") === "许愿罐 · 开席 Lazy Susan" && titleOf({ kind: "home", tab: "wish" }, "en") === "The Wish Jar · 开席 Lazy Susan", "the jar is titled with its name");
+
+// a language in front of an address: the same page, and only those search engines should find have one
+ok(langIn("/en/g/undercover") === "en" && langIn("/zh") === "zh" && langIn("/english") === undefined && langIn("/g/undercover") === undefined && langIn("/") === undefined, "/en and /zh in front of an address are its language");
+ok(bare("/en/g/undercover") === "/g/undercover" && bare("/zh") === "/" && bare("/en/") === "/" && bare("/english") === "/english" && bare("/") === "/", "and the address is the same without it");
+for (const r of [...pages, ...GAMES.filter((g) => !g.hidden).map((g): Route => ({ kind: "home", tab: "party", game: g.id }))]) for (const lang of ["zh", "en"] as const) if (inTongues(r)) ok(same(at(pathIn(lang, r)), r) && langIn(pathIn(lang, r)) === lang, `${pathIn(lang, r)} is ${pathOf(r)}`);
+ok(pathIn("en", { kind: "home", tab: "party" }) === "/en", "the home page in English is /en");
+ok(!pages.filter(inTongues).some((r) => /^\/(me|admin|t|tv|u|chat|signin|member|wish|dj)\b|\/play|\/split\/./.test(pathOf(r))) && [{ kind: "home", tab: "tools" }, { kind: "split" }, { kind: "tool", id: "price" }, { kind: "nye" }, { kind: "collection", id: "family" }].every((r) => inTongues(r as Route)), "a table, an account and a game under way have no address in one language");
+ok(!inTongues({ kind: "nye", tv: true }) && !inTongues(at("/settings")), "nor do the countdown on a TV and an open sheet");
 
 // links from before the change
 const legacy: [string, string | null][] = [

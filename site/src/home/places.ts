@@ -3,6 +3,7 @@
  * back, as an iPhone's own tab bars do, and a place you haven't been to opens at its top. (The wishlist and
  * your page ask the server for what they show, so they start from the top each time.)
  */
+import { bare } from "../i18n";
 import type { Place } from "./Dock";
 
 const KEEPS: Place[] = ["party", "tools"];
@@ -26,7 +27,7 @@ function arrive(at: Place) {
 }
 // the phone's back button, from another place to the games it was opened on (router.ts, goPlace): they are as they were left
 // too. (Here, as this file loads: the page is drawn anew right after the router has heard of it.)
-if (typeof window !== "undefined") window.addEventListener("popstate", () => up !== "party" && window.location.pathname === "/" && arrive("party"));
+if (typeof window !== "undefined") window.addEventListener("popstate", () => up !== "party" && bare(window.location.pathname) === "/" && arrive("party"));
 
 /** How far down the place that is opening was left (0 when it wasn't opened from the bar). */
 export const placeLeft = () => next;

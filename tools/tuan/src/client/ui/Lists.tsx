@@ -12,7 +12,7 @@ import { t, type Key } from "../i18n";
 import { go } from "../nav";
 import { awayWords, IconCalendar, IconCheck, IconNext, IconPlus, money } from "./common";
 import { IconMade } from "./CustomCard";
-import { IconBox, IconEdit, IconHourglass } from "./icons-my";
+import { IconBox, IconEdit, IconHourglass, IconPodium } from "./icons-my";
 import { offerState, stateLine, stateWord } from "./My";
 
 /** A group buy (or the shop's own goods) in a line: what it is, how it stands, what's come in, what waits; the way to its orders. `edit`: and to its goods. */
@@ -132,6 +132,20 @@ const WayTile = ({ way, href, on = false, name, line }: { way: Way; href: string
         <IconCheck size={14} />
       </span>
     )}
+  </a>
+);
+
+/** 推上首页 (MyTop.tsx): one of its goods at the front of home's first row, for some days. */
+export const TopWay = ({ slug }: { slug: string }) => (
+  <a class="wb-way wb-way-wide" data-way="top" href={`${BASE}/my/s/${slug}/top`}>
+    <span class="wb-way-icon" aria-hidden="true">
+      <IconPodium />
+    </span>
+    <span class="wb-way-said">
+      <strong>{t("wbTop")}</strong>
+      <span class="hint">{t("wbTopLine")}</span>
+    </span>
+    <IconNext />
   </a>
 );
 
