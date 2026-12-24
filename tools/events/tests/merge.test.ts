@@ -145,6 +145,14 @@ describe("what's listed without a place, and a tourism board's runs (24 December
     expect(mergeDuplicates([board, panto]).events).toHaveLength(2);
   });
 
+  it("a run the board names by its place, and Showpass by its sponsor", () => {
+    const noel = of("discover-surrey:1", "Noel Holiday Light Festival & Bright Nights", "2026-11-26", "2026-12-28", null, { area: "surrey" });
+    const sold = of("showpass-season:1", "Noel Surrey with the Magic of Bright Nights", "2026-12-26T15:00:00-07:00", "2026-12-29T20:30:00-07:00", "Noël Holiday Light Festival", { area: "surrey", allDay: false });
+    expect(mergeDuplicates([noel, sold]).events.map((e) => e.id)).toEqual([sold.id]);
+    // one evening there isn't the festival
+    expect(mergeDuplicates([noel, { ...sold, title: "Bright Nights Noel Choir", end: "2026-12-26T20:30:00-07:00" }]).events).toHaveLength(2);
+  });
+
   it("the swim the West End lists with no place and Showpass at English Bay: one, where it is", () => {
     const at = { start: "2027-01-01T11:30:00-07:00", end: "2027-01-01T16:00:00-07:00", area: "vancouver" as const, allDay: false };
     const west = of("west-end:1", "Polar Bear Swim", at.start, at.end, "West End", at);

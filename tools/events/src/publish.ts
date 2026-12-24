@@ -9,6 +9,7 @@
 import { storedLabels, withCareer } from "./career";
 import { keepEdition } from "./edition";
 import { LANGS } from "./evs";
+import { stageWords, withFilmName } from "./films";
 import { withName } from "./kind";
 import { withMusic } from "./music";
 import { inRegion } from "./geo";
@@ -105,6 +106,13 @@ export async function putOut(env: Pick<Env, "CACHE">, f: Found, editions: Editio
   return { count: events.length, kept: false, merged: merges.length, behind };
 }
 
+/** Its Chinese, a film by the name it's known by and three words of the stage put right (src/films.ts). */
+function inGoodChinese(e: PublicEvent): PublicEvent {
+  if (!e.titleZh) return e;
+  const film = withFilmName(e.id.slice(0, e.id.indexOf(":")), e.category, e);
+  return { ...film, titleZh: stageWords(film.titleZh!, e.title), summaryZh: film.summaryZh && stageWords(film.summaryZh, e.title) };
+}
+
 /**
  * `note`: said in the log's publish row (a publish later in the day: src/arrival.ts). `finish`: the
  * second half, a step of its own in the Worker.
@@ -157,7 +165,7 @@ export async function publish(env: Env, runId: string, note: string | null = nul
     updatedAt: r.updated_at,
     // where it is, for the map: only a point inside the region (src/geo.ts)
     ...(r.venue_lat != null && r.venue_lon != null && inRegion(r.venue_lat, r.venue_lon) ? { lat: r.venue_lat, lon: r.venue_lon } : {}),
-  }));
+  })).map((e) => inGoodChinese(e));
   // the last look: no pass, no package, nothing without a name or running more than a year (src/quality.ts)
   const { events: passed, held } = gate(listed);
   // how many the list that's up has: the last publish that was written (its log row; reading the

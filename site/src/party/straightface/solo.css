@@ -47,6 +47,11 @@
 .solo-hello .sf-note {
   margin-top: var(--space-3);
 }
+/* (by a friend's link: how many there are to beat) */
+.solo-hello .sf-note.is-dare {
+  color: var(--color-text);
+  font-weight: 700;
+}
 
 /* ---------- the word, and the three ---------- */
 .solo-word {
@@ -235,6 +240,12 @@
 }
 .solo-end .sf-slip-use {
   margin-bottom: 0;
+}
+/* (and who did better) */
+.solo-end .entry-pack.is-dare {
+  color: var(--entry-ink);
+  font-size: var(--text-sm);
+  font-weight: 800;
 }
 .solo-words {
   display: grid;

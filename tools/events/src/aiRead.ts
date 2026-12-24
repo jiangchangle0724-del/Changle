@@ -264,10 +264,13 @@ async function askAbout(ai: NonNullable<ReadEnv["AI"]>, posts: Post[], today: st
   return readingsOf(answer);
 }
 
+/** Words after a colon that say something, not where: "Zoo Lights 2026: The Magic Returns to Greater Vancouver Zoo!" (24 December 2026). */
+const A_SENTENCE = /[!?]$|\b(returns?|comes?|coming|is|are|your|our|with)\b/i;
+
 /** "Shipyards Christmas Market: The Shipyards": the event's name, and the place named after the last colon. */
 export function splitTitle(title: string): { name: string; place: string | null } {
   const m = /^(.{3,}?)\s*:\s+([^:]{3,60})$/.exec(title.trim());
-  return m ? { name: m[1].trim(), place: m[2].trim() } : { name: title.trim(), place: null };
+  return m && !A_SENTENCE.test(m[2]) ? { name: m[1].trim(), place: m[2].trim() } : { name: title.trim(), place: null };
 }
 
 /** A room of the building the posts are of, not a place of its own: Gateway Theatre's "Mainstage" and "Studio B". */
