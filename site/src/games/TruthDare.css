@@ -363,12 +363,13 @@
   height: 100%;
   pointer-events: none;
 }
-/* the game's light round its lip, as the glass one has it */
+/* the game's light round its lip, as the glass one has it; and its lacquer and gold till their picture has come (without them the inlay lay on nothing) */
 .td-laid::before {
   content: "";
   position: absolute;
   inset: 11.6%;
   border-radius: 50%;
+  background: radial-gradient(circle closest-side, color-mix(in oklab, var(--gel-violet) 26%, var(--night)) 95%, color-mix(in oklab, var(--gel-honey) 60%, var(--night)) 97% 100%);
   box-shadow: 0 0 var(--space-6) color-mix(in oklab, var(--gel) 60%, transparent);
 }
 .td-table[data-heat="2"] .td-laid::before {
