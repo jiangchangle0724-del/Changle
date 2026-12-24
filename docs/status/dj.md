@@ -5,6 +5,6 @@
 - 舞者 12-22 晚整个换新（Steve：「模特还是要全面大改造」）：真的 3D 头、身体、头发，裙子是会飘的布，身上有光有影，看着人、会眨眼会笑；同一晚按「性感美丽的中国网红身材长相」又改了脸、身材和大波浪，12-23 重做了脖子、站姿和头发的摆动；5 种衣服、15 种颜色，跟着歌的风格换。做法 `site/scripts/dj-dancer/README.md`。
 - 12-22、12-23 修的：播放窗口固定在最下面（iPhone 模拟器上看过了）、「让 DJ 配一份」「派对设置」不再糊屏、网易云单曲能放、传的 MP4 不再没了；电视刷新、断网、浏览器被关掉，歌停在原处等它，手机会说该做什么，再打开 changle.ca/dj 回到同一张桌；点一下电视上的视频，整桌一起暂停；放歌时电视自己的按钮按得到了。
 - 决定（Steve）：播放键谁都能一点就按、±30 秒；音效先选类；舞者只有人没有字；视频在中间要大；没有 DROP、没有跟着跳；不做投票切歌、猜歌；带时间轴的歌词要花钱，先不做；衣服可以低胸；舞者要性感美丽的中国网红身材长相（12-22 半夜），不照任何真人。
-- 检查：`site/scripts/dj_party_check.py`（一桌人走一遍）、`dj_rough_check.py`（电视断了、刷新、第二块屏）、`dj_midnight_check.py`（跨年）、`dj_film_check.py`（传视频）、`dj_dancer_check.py`（舞者）；iPhone 模拟器：PR 上贴 `ios-dj` 标签。加歌：`site/scripts/dj_songs/`，每月跑一次 `make.ts`。
+- 检查：`site/scripts/dj_party_check.py`（一桌人走一遍）、`dj_rough_check.py`（电视断了、刷新、第二块屏）、`dj_long_check.py`（一整晚内存涨不涨）、`dj_midnight_check.py`（跨年）、`dj_film_check.py`（传视频）、`dj_dancer_check.py`（舞者）；iPhone 模拟器：PR 上贴 `ios-dj` 标签。加歌：`site/scripts/dj_songs/`，每月跑一次 `make.ts`。
 - 待 Steve：旧舞者的 11 个模型文件（`public/models/dancer/her*.glb.gz`，21 MB，没人用了）要不要删；弹幕、表情要不要绕开视频（YouTube 规定，跨年以后再改）；真电视、真手机上试一整晚；跨年前在小红书发「2027 年第一首歌」。
 - 详细档案：`docs/briefs/dj.md`。
