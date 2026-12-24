@@ -596,7 +596,7 @@ const STRINGS = {
   importDropTitle: { zh: "导入银行账单", en: "Bring in your statements" },
   importDropMany: { zh: "可以一次选好几份：几张卡的、几个月的，一起存。", en: "Choose several at once if you like: other cards, other months, saved together." },
   importDropAgain: { zh: "换一份账单试试", en: "Try another statement" },
-  importDropOr: { zh: "选文件，或者把文件拖到这里", en: "Choose files, or drop them here" },
+  importDropOr: { zh: "选文件，或者拖到这里；截图也能直接粘贴", en: "Choose files, or drop them here. A screenshot can be pasted, too" },
   importDropKinds: { zh: "能读的文件", en: "Files it reads" },
   importReading: { zh: "正在读…", en: "Reading…" },
   importReadingPdf: { zh: "正在读 PDF，可能要一会儿…", en: "Reading the PDF; this can take a moment…" },

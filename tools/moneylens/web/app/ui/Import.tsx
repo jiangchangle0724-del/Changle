@@ -829,15 +829,26 @@ const KINDS_READ = ["CSV", "OFX", "QFX", "PDF"] as const;
 function FilePicker({ chosen, again, terms }: { chosen: (files: File[]) => void; again: boolean; terms?: () => void }) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
+  const take = useRef(chosen);
+  take.current = chosen;
   useEffect(() => {
     const keep = (event: DragEvent): void => {
       if (event.dataTransfer?.types.includes("Files")) event.preventDefault();
     };
+    // (a screenshot just taken on a computer, or copied out of a chat, is on its clipboard)
+    const paste = (event: ClipboardEvent): void => {
+      const files = [...(event.clipboardData?.files ?? [])];
+      if (!files.length) return;
+      event.preventDefault();
+      take.current(files);
+    };
     window.addEventListener("dragover", keep);
     window.addEventListener("drop", keep);
+    window.addEventListener("paste", paste);
     return () => {
       window.removeEventListener("dragover", keep);
       window.removeEventListener("drop", keep);
+      window.removeEventListener("paste", paste);
     };
   }, []);
   return (

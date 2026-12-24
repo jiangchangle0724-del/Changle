@@ -4458,7 +4458,12 @@ try {
     await on.getByRole("button", { name: "不存了", exact: true }).click();
     await homeTitle(on).waitFor();
     await on.getByRole("button", { name: "导入账单", exact: true }).click();
-    await bills([{ name: "home.png", mimeType: "image/png", buffer: await on.screenshot() }]);
+    // (pasted this time, as a screenshot is on a computer)
+    await on.evaluate(async (bytes) => {
+      const data = new DataTransfer();
+      data.items.add(new File([new Uint8Array(bytes)], "image.png", { type: "image/png" }));
+      window.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+    }, [...await on.screenshot()]);
     await on.getByText("没看出支付宝或微信的账单。打开它们的「账单」页截图，再选进来。", { exact: true }).waitFor({ timeout: 90_000 });
     // (nothing but the app's own files was asked for, by nothing that could carry a picture; and nothing of one was kept in the browser)
     assert.deepEqual([...new Set(sent)].filter((one) => !/^GET \/assets\/(?:ocr\.js|ort\.wasm|(?:find|read)\.onnx|[\w-]+\.(?:js|css|woff2|svg))$/.test(one)), []);
