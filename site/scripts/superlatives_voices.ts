@@ -57,10 +57,13 @@ const SAID: Record<string, string> = {
   "从“你好”到回家只要一小时": "从你好，到回家，只要一小时！",
   "和前任再睡“最后一次”": "和前任再睡，最后一次！",
   "把炮友存成“水电师傅”": "把炮友存成……水电师傅！",
+  "资深足控": "资深，足控！",
+  "Wreck Beach 全裸常客": "Wreck Beach，(quan2)裸常客！",
   '"Want to Come Up for Some Water?"': "Want to come up for some water?",
   "Looks Innocent. Is Not.": "Looks innocent... Is not!",
   "Lonely When It Rains (So, Always)": "Lonely when it rains... So, always!",
   'Saved Their Fling as "Plumber"': "Saved their fling as... Plumber!",
+  "Switches Languages in Bed": "Switches languages... in bed!",
 };
 
 /** What the voice is given to read: a title is called out, and spelled the way it is said. */
@@ -69,7 +72,7 @@ export function spoken(line: string, lang: Tongue): string {
   let s = line;
   if (/一点都不意外|No surprise there/.test(s)) return s + laugh("laughs");
   // (a syllable in brackets is how the character it stands for is said: 卷 is a noun here, a drink is mixed, not moved)
-  if (lang === "zh") for (const [w, how] of [["卷王", "(juan3)王"], ["调酒", "(tiao2)酒"], ["当水喝", "(dang4)水喝"], ["全倒了", "全(dao3)了"], ["交差", "交(chai1)"], ["种草莓", "(zhong4)草莓"], ["写成长篇", "写成(chang2)篇"], ["打过分", "打过(fen1)"]]) s = s.replace(w, how);
+  if (lang === "zh") for (const [w, how] of [["卷王", "(juan3)王"], ["调酒", "(tiao2)酒"], ["当水喝", "(dang4)水喝"], ["全倒了", "全(dao3)了"], ["交差", "交(chai1)"], ["种草莓", "(zhong4)草莓"], ["写成长篇", "写成(chang2)篇"], ["打过分", "打过(fen1)"], ["背上", "(bei4)上"], ["十级", "十(ji2)"]]) s = s.replace(w, how);
   if (lang === "zh") s = s.replace(/\s*TA/g, "他").replace("（你懂的）", `……${laugh("chuckle")}你懂的`).replace(/[“”]/g, "");
   else
     s = s
