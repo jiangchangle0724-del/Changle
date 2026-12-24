@@ -32,8 +32,11 @@ How it looks, where the art comes from and what a design change has to keep: [DE
   then: a seat that stayed at the table takes the role over when the host has been away a while.)
 * **One phone:** the game card's one-phone button opens `changle.ca/hide/practice`, one player
   against computers: 闯关, thirty-two levels on a map (`?level=5` on the address starts one at once;
-  the stars are kept on the phone), or free play, what to play and the four places (`?arena=market`
-  starts 混战 there at once, `&play=gauntlet|hot|crown|statues` something else).
+  the stars are kept on the phone), 今日一关, a level a day that's the same for everyone, or free play,
+  what to play and the four places (`?arena=market` starts 混战 there at once,
+  `&play=gauntlet|hot|crown|statues` something else).
+* **`changle.ca/hide/today`** opens on 今日一关. It's a link to send to anyone: a time sent to a friend is in
+  it (`?c=`), and a chat shows whose it is to beat.
 * **Addresses.** The Worker answers `changle.ca/hide` and `changle.ca/hide/*` (the routes in
   `wrangler.jsonc`); the rest of changle.ca is the site. A bare `/hide` leads to the game's card on
   the site, `/hide/tv` to the site's big screen.
@@ -76,10 +79,10 @@ the flat arena instead of 3D; `?hour=0` to `1` holds the light at one hour of th
 
 ```sh
 npm run typecheck
-npm test             # rules, room, privacy, penalty, the crowd, practice's rivals, the levels, the people,
+npm test             # rules, room, privacy, penalty, the crowd, practice's rivals, the levels, the day's, the people,
                      # design tokens, strings, art budgets
 npm run test:e2e     # phones and a big screen in Chromium: joining, a round, a tag, the penalty,
-                     # the big screen hiding the players, the hand-off from a table, practice, the levels
+                     # the big screen hiding the players, the hand-off from a table, practice, the levels, the day's
 ```
 
 GitHub runs all three on every push, in Chromium and WebKit (`.github/workflows/hide-crowd.yml`).

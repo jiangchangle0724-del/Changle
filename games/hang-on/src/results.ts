@@ -23,6 +23,7 @@ export function resultsOf(sim: {
   finishOrder?: readonly number[];
   outOrder?: readonly number[];
   rain?: { caught: readonly number[] } | null;
+  late?: boolean;
 }): Results {
   const counts = new Map<string, [number, number, number]>();
   for (const b of sim.betrayals) {
@@ -38,6 +39,7 @@ export function resultsOf(sim: {
     betrayals: [...counts.values()].sort((a, b) => b[2] - a[2]),
   };
   const mode = sim.rules?.mode ?? 'climb';
+  if (sim.late) r.late = true;
   if (mode === 'climb') return r;
   r.mode = mode;
   r.winners = [...(sim.winners ?? [])];
@@ -80,16 +82,25 @@ export function resultsTitle(r: Results, name: (i: number) => string): string {
     if (w.length > 1) return tr('平局！一起掉下去了', 'A tie! They dropped together');
     return tr('掉下去了', 'You dropped');
   }
-  return tr('到顶了！', 'Made it!');
+  return r.late ? tr('时间到，差一点！', "Time's up, so close!") : tr('到顶了！', 'Made it!');
 }
 
+// ---------------------------------------------------------------- 有人走开、有人半路来（12-24）
+
+/** 走开了的人，头顶的名字后面写的。 */
+export const awayTag = (): string => tr(' · 不在', ' · away');
+/** 一起闯关的时候有人走开了。 */
+export const awayText = (name: string): string => tr(`${name} 走开了，不用等他`, `${name} stepped away. No need to wait`);
+/** 坐不住打到一半来的人。 */
+export const sitText = (name: string): string => tr(`${name} 来了，下一局上`, `${name} is here, and plays next round`);
+
 /**
- * 抢金元宝（A9d）的比分：「第 2 局」，后面每个人一个颜色点、名字、赢了几局。名字长的截短，
- * 超过 4 个人只写颜色点和局数（横着的小手机也放得下）；读屏念完整的一句。没变就不重画。
+ * 抢金元宝（A9d）的比分：「第 2 局」，后面每个人一个颜色点、名字、赢了几局。放不下就都不写名字，只留颜色点和数
+ * （`tight`）：谁的数都不能被切掉；me 是这部手机上玩的人，他的数亮着。读屏念完整的一句。没变就不重画。
  */
-export function renderGoldScore(el: HTMLElement, round: number, wins: readonly number[], name: (i: number) => string, color: (i: number) => string, title?: string): void {
+export function renderGoldScore(el: HTMLElement, round: number, wins: readonly number[], name: (i: number) => string, color: (i: number) => string, title?: string, me = -1): void {
   const names = wins.map((_, i) => name(i));
-  const key = JSON.stringify([getLang(), round, wins, names, wins.map((_, i) => color(i)), title]);
+  const key = JSON.stringify([getLang(), round, wins, names, wins.map((_, i) => color(i)), title, me]);
   if (el.dataset.key === key) return;
   el.dataset.key = key;
   el.classList.add('gold-score');
@@ -101,23 +112,21 @@ export function renderGoldScore(el: HTMLElement, round: number, wins: readonly n
   const parts: HTMLElement[] = [head];
   wins.forEach((n, i) => {
     const s = document.createElement('span');
-    s.className = 'gs';
+    s.className = i === me ? 'gs me' : 'gs';
     s.title = `${names[i]} ${n}`;
     const dot = document.createElement('i');
     dot.style.background = color(i);
-    s.append(dot);
-    if (wins.length <= 4) {
-      const nm = document.createElement('span');
-      nm.className = 'nm';
-      nm.textContent = names[i] ?? '';
-      s.append(nm);
-    }
+    const nm = document.createElement('span');
+    nm.className = 'nm';
+    nm.textContent = names[i] ?? '';
     const b = document.createElement('b');
     b.textContent = String(n);
-    s.append(b);
+    s.append(dot, nm, b);
     parts.push(s);
   });
   el.replaceChildren(...parts);
+  el.classList.remove('tight');
+  if (el.scrollWidth > el.clientWidth + 1) el.classList.add('tight');
 }
 
 /** 一个人闯关的结算：和自己最快的一次比（影子，src/host/shadow.ts）。 */

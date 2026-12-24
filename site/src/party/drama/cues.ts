@@ -55,6 +55,15 @@ const BREATH_MS = 250;
 export const twistMs = (t: T, told: boolean) =>
   told ? Math.min(15_000, Math.max(6000, 3300 + Math.max(Array.from(t.zh).length * 206, t.en.length * 65))) : Math.min(9000, Math.max(5000, 1800 + Array.from(t.zh).length * 175));
 
+/** How long the twist of the act on now has the stage. */
+const heldFor = (v: Pick<V, "cue" | "twist" | "voice">) => (v.twist ? (v.voice !== false && v.cue?.hold) || twistMs(v.twist, v.voice !== false) : 0);
+
+/**
+ * When the music turns into its second piece, on the table's clock (0: not yet): as the twist has been told, or as a
+ * famous scene gets to its third step.
+ */
+export const turnOf = (v: Pick<V, "cue" | "twist" | "voice">): number => (v.cue?.turned ? v.cue.turned + Math.max(300, heldFor(v) - 450) : 0);
+
 /** The lines haven't reached this phone yet (`book.ts`). */
 const LATE: T = { zh: "（台词还在路上，先用自己的话说）", en: "(Your line is on its way: use your own words for now)" };
 
@@ -90,7 +99,7 @@ export function cueOf(v: V, i: number): LiveCue | null {
   const beats = beatsOf(v);
   const pid = free || who === null ? null : (v.cast[who]?.pid ?? null);
   const after = i + 1 < n ? cueAt(kind, i + 1, v.cast.length).who : null;
-  const hold = !free && c.twist !== null && i === c.twist && v.twist ? (v.voice !== false && c.hold) || twistMs(v.twist, v.voice !== false) : 0;
+  const hold = !free && c.twist !== null && i === c.twist ? heldFor(v) : 0;
   const base: LiveCue = { kind, i, n, at, starts: at + (hold || (i === 0 ? SLATE_MS : BREATH_MS)), twistUntil: hold ? at + hold : 0, free, step, who: pid, next: after === null ? null : (v.cast[after]?.pid ?? null), say: null, ask: null, to: null, beat: beats[step] ?? null, trait: null };
   if (free) return base;
   const me = who === null ? null : v.cast[who];

@@ -32,6 +32,7 @@ export const ACHIEVEMENTS = [
   { id: 'race', icon: '🏁', zh: '第一个到', en: 'First up', howZh: '比谁先赢一次', howEn: 'Win a Race' },
   { id: 'last', icon: '🪑', zh: '坐到最后', en: 'Last one hanging', howZh: '坐不住赢一次', howEn: 'Win Last one hanging' },
   { id: 'gold', icon: '👑', zh: '元宝到手', en: 'Gold rush', howZh: '抢元宝赢一局', howEn: 'Win a round of Grab the gold' },
+  { id: 'night', icon: '🎉', zh: '今晚的冠军', en: 'Champion of the night', howZh: '派对夜打完五局，戴上皇冠', howEn: 'Play all five rounds of a Party Night and take the crown' },
 ] as const;
 
 export type AchvId = (typeof ACHIEVEMENTS)[number]['id'];

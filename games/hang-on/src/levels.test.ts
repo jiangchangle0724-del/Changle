@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { DAILY_LEVELS, dailyLevel, LEVELS, levelForPlayers, levelsFor, MULTI_LEVELS, ruleTierOfLevel, soloLevel, SOLO_LEVELS, TEAM_LEVELS, tierOfLevel } from './levels';
+import { DAILY_LEVELS, dailyLevel, festLevel, LEVELS, levelForPlayers, levelsFor, MULTI_LEVELS, PARTY_CLIMB, PARTY_FEST, PARTY_RACE, partyPools, ruleTierOfLevel, soloLevel, SOLO_LEVELS, TEAM_LEVELS, tierOfLevel } from './levels';
+import { planParty } from './party';
 import { dailyIndex } from './daily';
 import type { Level } from './physics/level';
 
@@ -88,5 +89,31 @@ describe('v2 按人数选关', () => {
       MULTI_LEVELS.splice(0, MULTI_LEVELS.length, ...previous);
       TEAM_LEVELS.splice(0, TEAM_LEVELS.length, ...previousTeams);
     }
+  });
+});
+
+describe('派对夜用的关', () => {
+  test('都在关卡表里、不是长关、一个人也过得去；一起闯关的每关三个红包', () => {
+    for (const id of new Set([...PARTY_CLIMB, ...PARTY_RACE])) {
+      const l = LEVELS.find((x) => x.id === id);
+      expect(l, id).toBeDefined();
+      expect(l!.long, id).toBeFalsy();
+      expect(l!.scroll, id).toBeUndefined();
+      expect(tierOfLevel(l!), id).toBeLessThanOrEqual(1);
+      expect(soloLevel(l!), id).toBe(true);
+    }
+    for (const id of PARTY_CLIMB) expect(LEVELS.find((x) => x.id === id)!.envelopes, id).toHaveLength(3);
+    for (const f of PARTY_FEST) expect(soloLevel(festLevel(f)!), f).toBe(true);
+  });
+  test('排得出一晚：平时压轴从平常的关里挑；圣诞那几天压轴是圣诞那关，打过了下一晚换别的', () => {
+    for (let i = 0; i < 20; i++) {
+      const r = planParty(partyPools(null));
+      expect(r.map((x) => x.kind).filter((k) => k === 'race')).toHaveLength(1);
+      expect(PARTY_RACE).toContain(r[4]!.id);
+      expect(new Set(r.map((x) => x.id)).size).toBe(5);
+    }
+    expect(planParty(partyPools('xmas'))[4]!.id).toBe('fest-xmas');
+    expect(planParty(partyPools('xmas', ['fest-xmas']))[4]!.id).not.toBe('fest-xmas');
+    expect(PARTY_RACE, '中秋那关太长，压轴不用').toContain(planParty(partyPools('midautumn'))[4]!.id);
   });
 });
