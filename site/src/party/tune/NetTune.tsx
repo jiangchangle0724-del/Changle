@@ -32,6 +32,7 @@ import { HowLine, type How } from "./How";
 import { looksOfSeats, type Look } from "./looks";
 import { NetGather } from "./NetGather";
 import { netResult } from "./netResult";
+import { OurRules } from "./OurRules";
 import { hookOf, tuneChoice } from "./parts";
 import { Question } from "./Question";
 import type { Result } from "./result";
@@ -555,7 +556,7 @@ function Play({ v, rec, song, looks, playing, told, from }: { v: TuneView; rec: 
         {reveal && isHost && !whose?.open && (
           // (the host's own songs wait for the host)
           <button type="button" className={`btn btn-primary btn-lg btn-block nt-next tb-next ${last || dj ? "" : "is-running"}`} onClick={() => g(last ? "end" : "go")}>
-            {last ? (zh ? "看结果" : "See the scores") : zh ? (dj ? "放下一首" : "下一首") : "Next song"}
+            {last ? (zh ? "看结果" : "Scores") : zh ? (dj ? "放下一首" : "下一首") : "Next song"}
             <ChevronRight size={20} aria-hidden="true" />
           </button>
         )}
@@ -730,28 +731,9 @@ function Choose({ v, looks, people, onGone }: { v: TuneView; looks: Map<string, 
 const sum = (o: Record<string, number>) => Object.values(o).reduce((a, b) => a + b, 0);
 
 function Rules({ zh, custom, ours }: { zh: boolean; custom: boolean; ours: boolean }) {
-  if (ours)
-    return (
-      <div>
-        <p>
-          {zh
-            ? "一人一首：每人在自己手机上偷偷放一首歌，题目一样，比如「今年单曲循环最多的一首」。打歌名、歌手或者首字母都能找（qt 是晴天）。都放好了，主人开始放。"
-            : "Our Mixtape: everyone sneaks a song in from their own phone, all to the same question. Search by title or singer. When everyone's in, the host puts the record on."}
-        </p>
-        <p>
-          {zh
-            ? `先猜歌名，跟平常一样，越早越值钱，没猜到的${custom ? "受罚" : "喝一口"}。放到自己那首，你猜对也不算分，随便点一个，别露馅。`
-            : `First, name the song as usual: sooner is worth more, and a miss ${custom ? "takes the penalty" : "is a sip"}. On your own song you can't score: tap any title and don't let on.`}
-        </p>
-        <p>
-          {zh
-            ? `再猜是谁放的：猜中加 1 分；没人猜中，放歌的人加 1 分。要是整桌没人听出歌名，放歌的人${custom ? "受罚" : "喝一口"}。`
-            : `Then guess whose it was: a point if you're right, a point for its owner if nobody is. If nobody knew the song at all, its owner ${custom ? "takes the penalty" : "drinks"}.`}
-        </p>
-      </div>
-    );
+  if (ours) return <OurRules zh={zh} custom={custom} net />;
   return (
-    <div>
+    <div className="hw-rules">
       <p>
         {zh
           ? `主人挑一张唱片，所有手机同一秒放同一首歌。一起选：四个歌名一直在手机上，各选各的，唱针越靠外越值钱（3、2、1 分），没选对的${custom ? "受罚" : "喝一口"}。抢答：听出来就拍自己的团子，唱片停下，10 秒内从四个歌名里点，答错${custom ? "受罚" : "喝一口"}，这首不能再抢。`

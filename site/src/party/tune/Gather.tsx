@@ -1,7 +1,10 @@
-import { Hand, Play as PlayIcon, RotateCcw, SkipForward } from "lucide-react";
+import { Check, Hand, PenLine, Play as PlayIcon, RotateCcw, SkipForward } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { OurTheme } from "../../data/ourThemes";
 import { useKeepProgress } from "../../games/Resume";
+import { seatNumber } from "../../lib/people";
+import { remember } from "../../lib/regulars";
+import { LONGEST, renamed } from "../../lib/roster";
 import { haptic, sfx } from "../../lib/sfx";
 import { differentOf, OURS_SONGS } from "../../shared/ours";
 import { useStore } from "../../store";
@@ -89,7 +92,7 @@ export function Gather({ people, theme, each, saved, keepWith, onTurn, onDone }:
 
   if (who)
     return (
-      <Turn key={turn} zh={zh} theme={theme} name={who.name} look={looks.get(who.id)!} first={!put.length && turn === 0}>
+      <Turn key={turn} zh={zh} theme={theme} who={who} look={looks.get(who.id)!} first={!put.length && turn === 0}>
         <OurDisc cuts={cuts} n={put.length} of={people.length * each} zh={zh} discRef={disc}>
           <Buddy look={looks.get(who.id)!} mood="up" className="ga-next" />
         </OurDisc>
@@ -153,9 +156,11 @@ export function Gather({ people, theme, each, saved, keepWith, onTurn, onDone }:
 }
 
 /** Whose hands it goes to next. */
-function Turn({ zh, theme, name, look, first, children }: { zh: boolean; theme: OurTheme; name: string; look: Look; first: boolean; children: ReactNode }) {
+function Turn({ zh, theme, who, look, first, children }: { zh: boolean; theme: OurTheme; who: { id: string; name: string }; look: Look; first: boolean; children: ReactNode }) {
+  // (asked for once: whoever has just been given a name keeps the room it was written in)
+  const [bare] = useState(() => !!seatNumber(who.name));
   return (
-    <div className="ga" style={{ ["--tc" as string]: look.color } as CSSProperties}>
+    <div className={`ga ${bare ? "is-bare" : ""}`} style={{ ["--tc" as string]: look.color } as CSSProperties}>
       <p className="ga-lead">{first ? (zh ? "手机传一圈，每人偷偷放一首" : "Pass the phone. Everyone sneaks one in") : zh ? "这轮放的是" : "This round"}</p>
       <h2 className="ga-ask">
         <Question theme={theme} of={zh ? undefined : null} zh={zh} />
@@ -163,9 +168,46 @@ function Turn({ zh, theme, name, look, first, children }: { zh: boolean; theme: 
       {children}
       <p className="ga-hand">
         <small>{zh ? "手机交给" : "Pass the phone to"}</small>
-        <strong>{name}</strong>
+        <strong>{who.name}</strong>
       </p>
+      {bare && <NameIt id={who.id} named={!seatNumber(who.name)} zh={zh} />}
     </div>
+  );
+}
+
+/** Still a number: their name, if they like. The table will be guessing whose song it was, and "3号" is nobody. */
+function NameIt({ id, named, zh }: { id: string; named: boolean; zh: boolean }) {
+  const { players, setPlayers } = useStore();
+  const [on, setOn] = useState(false);
+  const [text, setText] = useState("");
+  const done = () => {
+    setOn(false);
+    if (!text.trim()) return;
+    const list = renamed(players, id, text);
+    setPlayers(() => list);
+    remember(list);
+    setText("");
+  };
+  if (!on)
+    return (
+      <button type="button" className="hw-pill ga-name" onClick={() => setOn(true)}>
+        <PenLine size={16} aria-hidden="true" />
+        <span>{named ? (zh ? "改名字" : "Change it") : zh ? "写上名字，等会儿好猜" : "Add a name to guess by"}</span>
+      </button>
+    );
+  return (
+    <form
+      className="field ga-name"
+      onSubmit={(e) => {
+        e.preventDefault();
+        done();
+      }}
+    >
+      <input autoFocus value={text} onChange={(e) => setText(e.target.value)} onBlur={done} maxLength={LONGEST * 8} placeholder={zh ? "名字" : "Name"} aria-label={zh ? "名字" : "Name"} autoComplete="off" autoCorrect="off" enterKeyHint="done" />
+      <button type="submit" className="icon-btn" aria-label={zh ? "好了" : "Done"}>
+        <Check size={20} />
+      </button>
+    </form>
   );
 }
 

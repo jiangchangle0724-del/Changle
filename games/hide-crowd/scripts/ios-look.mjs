@@ -2,7 +2,8 @@
 // The game in a real iPhone's Safari (Apple's simulator), before it ships: a round with friends, the map, 今日一关 and the
 // four places, photographed, with how many pictures a second it draws, how long a punch takes there, and what the
 // phone still holds on to after round upon round. Chromium and WebKit on Linux can't show what only the phone does:
-// its bars, its safe edges, its fonts, its graphics.
+// its bars, its safe edges, its fonts, its graphics. (Not its shadows: the simulator's own graphics chip can't compare
+// depths, so they have hard edges there. src/client/ui/softShadows.ts)
 //
 // Put the label `ios-hide` on a pull request and it runs (.github/workflows/hide-crowd-ios.yml); the pictures and
 // what it measured are that run's artifact and its log. By hand, on a Mac with Xcode:
