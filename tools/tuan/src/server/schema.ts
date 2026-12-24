@@ -1,5 +1,6 @@
 // The database's tables, made by the Worker itself: the numbered files in migrations/, each applied
 // once, in order (the same way as 玩什么, tools/events/src/schema.ts). Nothing to run by hand.
+import { together } from "./together";
 import m0001 from "../../migrations/0001_init.sql";
 import m0002 from "../../migrations/0002_notices.sql";
 import m0003 from "../../migrations/0003_test_shop_address.sql";
@@ -199,22 +200,64 @@ export function statements(sql: string): string[] {
   return out;
 }
 
-async function apply(db: D1Database): Promise<void> {
-  await db.prepare("CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL)").run();
-  const done = new Set((await db.prepare("SELECT name FROM schema_migrations").all<{ name: string }>()).results.map((r) => r.name));
-  for (const [name, sql] of MIGRATIONS) {
-    if (done.has(name)) continue;
-    // one file is one transaction: all of it, or none
-    await db.batch([...statements(sql).map((s) => db.prepare(s)), db.prepare("INSERT INTO schema_migrations (name, applied_at) VALUES (?, ?)").bind(name, new Date().toISOString())]);
+/** The migrations this database hasn't had. (One question where it has had them all, which is nearly always; the table that remembers them is made where there's none yet.) */
+async function missing(db: D1Database): Promise<readonly (readonly [string, string])[]> {
+  try {
+    const done = new Set((await db.prepare("SELECT name FROM schema_migrations").all<{ name: string }>()).results.map((r) => r.name));
+    return MIGRATIONS.filter(([name]) => !done.has(name));
+  } catch (e) {
+    if (!/no such table/i.test(String(e))) throw e;
+    await db.prepare("CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL)").run();
+    return MIGRATIONS;
   }
 }
 
+async function apply(db: D1Database): Promise<void> {
+  for (const [name, sql] of await missing(db)) {
+    // one file is one transaction: all of it, or none
+    await db.batch([...statements(sql).map((s) => db.prepare(s)), db.prepare("INSERT INTO schema_migrations (name, applied_at) VALUES (?, ?)").bind(name, new Date().toISOString())]);
+  }
+  known = true;
+}
+
 let ready: Promise<void> | null = null;
+/** Looked at, and nothing missing. */
+let known = false;
+/** Those that read before that's known (`reading`, below): how many are missing, once one asks. */
+const readers = new WeakMap<D1Database, { lacks?: Promise<number | null> }>();
 
 /** Looked at once each time the Worker starts; after that, every request goes straight through. */
 export function ensureSchema(db: D1Database): Promise<void> {
+  if (known) return Promise.resolve();
+  const reader = readers.get(db);
+  if (reader) {
+    // (a look that fails says nothing: what's read stands, and the next request looks again)
+    reader.lacks ??= missing(db).then((names) => names.length, () => null);
+    return Promise.resolve();
+  }
   return (ready ??= apply(db).catch((e) => {
     ready = null;
     throw e;
   }));
+}
+
+/**
+ * Whatever only reads (T125): what it asks for at the same moment goes in one trip (together.ts). Where the Worker has just
+ * started, the tables are looked at along the way, in that first trip and not before it: only right after a release is
+ * anything missing, and then it's put in, and all of it read again.
+ */
+export async function reading<T>(db: D1Database, read: (db: D1Database) => Promise<T>): Promise<T> {
+  const reader = together(db);
+  if (known) return read(reader);
+  const looking: { lacks?: Promise<number | null> } = {};
+  readers.set(reader, looking);
+  const got = await read(reader).then((value) => ({ value }), (error: unknown) => ({ error }));
+  const lacks = await looking.lacks;
+  if (lacks) {
+    await ensureSchema(db);
+    return read(together(db));
+  }
+  if (lacks === 0) known = true;
+  if ("error" in got) throw got.error;
+  return got.value;
 }
