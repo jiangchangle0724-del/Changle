@@ -5069,6 +5069,18 @@ async function sayingIt() {
   await pa.keyboard.press("Escape");
   await onLedger();
 
+  // several in one breath, as the line under the field shows with their own names: who got what
+  await way.click();
+  ok((await notes())[1]?.includes("火鸡 180 阿甲买的，红酒 60 阿乙带的"), `how to, with the people in it: ${(await notes())[1]}`);
+  await field.fill("火鸡 180 阿甲买的，红酒 60 阿乙带的，打车 25 我付的，大家平分");
+  const breath = await rows();
+  ok(breath.length === 3 && breath[0].startsWith("火鸡 阿甲付 · 3 人平分") && breath[1].startsWith("红酒 阿乙付 · 3 人平分") && breath[2].startsWith("打车 你付 · 3 人平分") && (await save.innerText()).trim() === say("zh", "sayDoneMany", { n: 3 }), `three in one breath, a row each: ${breath.join(" | ")}`);
+  await pa.screenshot({ path: join(out, "say-breath-zh-390x664.png") });
+  await field.fill("小费 30 帮阿甲付的");
+  ok((await rows()).join().startsWith("小费 你付 · 阿甲一个人的"), `one paid for somebody else: ${(await rows()).join()}`);
+  await pa.keyboard.press("Escape");
+  await onLedger();
+
   // several at once: a list as it stands in a chat
   await way.click();
   await field.fill("周末账单\n1. 酒店 420 阿甲\n2. 超市 138.6 我\n3. 加油 72 阿乙 昨天\n合计 630.6");

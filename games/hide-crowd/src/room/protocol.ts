@@ -32,8 +32,8 @@ export type ClientMsg =
   | { t: "match"; on: boolean }
   /** the host: what to play */
   | { t: "play"; play: Play }
-  /** practice only (client practice.ts; a room on the server takes no notice): play this level, its card first or straight on */
-  | { t: "level"; id: number; card: boolean }
+  /** practice only (client practice.ts; a room on the server takes no notice): play this level, its card first or straight on; the level of a day: which go at it this is (0 the first) */
+  | { t: "level"; id: number; card: boolean; go?: number }
   /** the host: everyone goes back to the changle.ca table */
   | { t: "end" }
   | { t: "leave" }
@@ -442,7 +442,7 @@ export interface LevelView {
   hearts?: number;
   fists?: number;
   look?: number;
-  end?: { passed: boolean; stars: [boolean, boolean, boolean] };
+  end?: { passed: boolean; stars: [boolean, boolean, boolean]; /** how long it took (ms) */ ms: number };
 }
 
 export interface RoomInfo {

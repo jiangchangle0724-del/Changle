@@ -1370,7 +1370,8 @@ export function Arena3D(props: Props) {
         if (renderer.getContext().isContextLost()) return lose();
         const p95 = percentile95(frameTimes);
         const previousQuality = qualityState.level;
-        qualityState = observeRenderQuality(qualityState, p95, fpsTotalMs / fpsSamples);
+        // (a picture being taken, ?look=: at its clearest, however long a frame takes)
+        if (!posing) qualityState = observeRenderQuality(qualityState, p95, fpsTotalMs / fpsSamples);
         if (qualityState.level !== previousQuality) {
           sizeShadows(qualityState.level);
           // (the glow goes when the big screen's chip can't keep up, and comes back when it can)

@@ -6,6 +6,7 @@
 import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { ARENA, ARENAS, BLEND_COOLDOWN_MS, MATCH_MS, PUNCH_COOLDOWN_MS, PUNCH_OUT_MS, PUNCH_WINDUP_MS, READY_MS, STALL_REACH, STALLS, reachTo, topOf, type ArenaId } from "../../engine";
+import { dayIn } from "../../room/daily";
 import type { AvatarView, ClientMsg, EventView, GameView, MeView, RoomView } from "../../room/protocol";
 import type { DangoMood } from "../dango";
 import { t, type Key } from "../i18n";
@@ -18,6 +19,7 @@ import { BarsHint } from "./HomeScreen";
 import { Coach, intoRound, useCoach } from "./Coach";
 import { Heads, useFaces } from "./Heads";
 import { LevelGoals } from "./Levels";
+import { Stopwatch } from "./Today";
 import { cardUp, ModeCard } from "./ModeCard";
 import { BeatCall, ModeCallBanner, ModeLineCard, modeLine, modeNotice, modeShow, staring, useModeCalls, useModeLine, useModeSounds } from "./modes";
 import { Order } from "./Order";
@@ -323,6 +325,8 @@ export function Play(props: {
   }, []);
   const remaining = useClock(game, props.receivedAt);
   const seconds = Math.ceil(remaining / 1_000);
+  // (今日一关: how long it's taking stands where the time left would)
+  const timed = !!view.level && dayIn(view.level.id) !== null;
   useRoundSounds(game, seconds, { screen: false, music: !!props.music, final: !!view.knockout?.final, won: !!view.result?.winner });
   useModeSounds(view, game, props.receivedAt, { screen: false, alone: (view.speakers ?? view.screens) === 0 });
   const me = game.me && { ...game.me, punchReadyAt, blendReadyAt };
@@ -421,7 +425,8 @@ export function Play(props: {
         )}
         <div class="hud-time">
           {/* (烫手团子: the clock that counts is its fuse's, round whoever has it) */}
-          {game.mode !== "hot" && <div
+          {timed && <Stopwatch game={game} receivedAt={props.receivedAt} over={view.level?.end?.ms ?? null} last={seconds <= 10 && game.phase === "playing"} />}
+          {game.mode !== "hot" && !timed && <div
             class={`hud-clock tabular${game.overtime ? " is-overtime" : seconds <= 10 && game.phase === "playing" ? " is-last" : ""}`}
             role="timer"
             aria-label={game.overtime ? t("otLabel") : t("secondsLeft", { n: seconds })}

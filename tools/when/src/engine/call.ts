@@ -37,20 +37,27 @@ function leads(tz: string, days: readonly Day[]): number[] {
   return [...new Set(at.map((ms) => aheadAt(tz, ms) - aheadAt(VANCOUVER, ms)))];
 }
 
-/**
- * The part of each period when everyone is awake, on every one of these days; when there is no such
- * time (Vancouver, Paris and Tokyo), when the most of them are. In a period with two such stretches
- * it is the longer one. Vancouver's minutes, like everything that is kept.
- */
-export function awakeHours(places: readonly string[], days: readonly Day[]): Hours {
+/** How many of the places are awake in each half hour of a day in Vancouver, on every one of these days. */
+function upAt(places: readonly string[], days: readonly Day[]): number[] {
   const ahead = places.map((id) => leads(CITY_BY_ID[id].tz, days));
-  const up = Array.from({ length: DAY / STEP }, (_, i) => {
+  return Array.from({ length: DAY / STEP }, (_, i) => {
     const awake = (lead: number) => {
       const there = (((i * STEP + lead) % DAY) + DAY) % DAY;
       return there >= UP && there + STEP <= DOWN;
     };
     return ahead.filter((all) => all.every(awake)).length;
   });
+}
+/** There is a time of the day when all of them are awake. */
+export const everMeet = (places: readonly string[], days: readonly Day[]): boolean => Math.max(...upAt(places, days)) === places.length;
+
+/**
+ * The part of each period when everyone is awake, on every one of these days; when there is no such
+ * time (Vancouver, Paris and Tokyo), when the most of them are. In a period with two such stretches
+ * it is the longer one. Vancouver's minutes, like everything that is kept.
+ */
+export function awakeHours(places: readonly string[], days: readonly Day[]): Hours {
+  const up = upAt(places, days);
   const most = Math.max(...up);
   const hours: Hours = {};
   for (const part of PERIOD_PARTS) {
