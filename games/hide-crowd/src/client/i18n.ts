@@ -385,7 +385,10 @@ const S = {
   homeTitle: ["iPhone 上全屏玩", "Full screen on an iPhone"],
   homeWhy: ["iPhone 的 Safari 不让网页自己全屏，有两个办法。", "Safari on an iPhone won't let a page go full screen by itself. There are two ways round it."],
   homeQuickTitle: ["最快：隐藏 Safari 的工具栏", "Quickest: hide Safari's toolbar"],
-  homeQuick: ["点地址栏左边的「页面菜单」（三条横线），选「隐藏工具栏」。旧版 iOS 是地址栏里的「aA」或「···」。想把栏叫回来，点一下屏幕边上那条小网址。", "Tap the page menu at the left of the address bar (three lines), then Hide Toolbar. On older iOS it's the aA or the ··· in the address bar. To bring the bars back, tap the little address at the edge of the screen."],
+  // (the button and the way from it are this Safari's own: device.ts pageMenu())
+  homeQuick: ["点地址栏左边的三条横线，选「隐藏工具栏」。想把栏叫回来，点一下屏幕边上那条小网址。", "Tap the three lines at the left of the address bar, then Hide Toolbar. To bring the bars back, tap the little address at the edge of the screen."],
+  homeQuickBox: ["点地址栏左边那个方框加两条线，再点 ···，选「隐藏工具栏」。想把栏叫回来，点一下屏幕边上那条小网址。", "Tap the box over two lines at the left of the address bar, then ···, then Hide Toolbar. To bring the bars back, tap the little address at the edge of the screen."],
+  homeQuickAa: ["点地址栏左边的「aA」，选「隐藏工具栏」。想把栏叫回来，点一下屏幕边上那条小网址。", "Tap aA at the left of the address bar, then Hide Toolbar. To bring the bars back, tap the little address at the edge of the screen."],
   homeFullTitle: ["完全全屏：加到主屏幕（只要一次）", "All the screen: add it to your Home Screen (once)"],
   homeSafari: ["先点右上角的 ···，选在 Safari 中打开。", "First tap ··· at the top right and open this page in Safari."],
   homeStep1: ["点 Safari 的「共享」：在地址栏旁边的 ··· 或菜单里（旧版 iOS 在底部工具栏）。", "Tap Share in Safari: it's in the ··· or the menu beside the address bar (on older iOS, in the bottom toolbar)."],
@@ -397,6 +400,7 @@ const S = {
   // in a round, while Safari's bars take part of the screen
   barsHintA: ["全屏玩：点地址栏左边的", "Full screen: tap"],
   barsHintB: ["，选「隐藏工具栏」", "at the left of the address bar, then Hide Toolbar"],
+  barsHintBox: ["，再点 ···，选「隐藏工具栏」", "at the left of the address bar, then ···, then Hide Toolbar"],
   barsMore: ["更多办法", "More ways"],
   homeGotIt: ["知道了", "Got it"],
   // (the guide's little iPhone, labelled as iOS labels it)
