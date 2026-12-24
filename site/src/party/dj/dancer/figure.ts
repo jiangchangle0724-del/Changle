@@ -235,7 +235,7 @@ export function dressed(me: Self, wear: Fig, outfit: string): Her {
   };
   for (const [name, p] of Object.entries(me.fig.parts)) {
     if (name === "hair" || name === "under") {
-      const tone = new THREE.Vector3(0.0185, 0.0112, 0.0084);
+      const tone = new THREE.Vector3(0.0165, 0.0102, 0.0079);
       // (solid, then its soft edges over it; what's under the rest shows none)
       for (const pass of name === "hair" ? ([0, 1] as const) : ([0] as const)) {
         const mat = hairStuff(me.maps, pass, tone);

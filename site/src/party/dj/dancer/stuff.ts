@@ -119,6 +119,11 @@ function eyeShade(): THREE.Material {
   });
 }
 
+/** Her hair's own shadow on itself, let through by half: light goes between hairs, and a lock on her chest isn't black under the rest. */
+const SOFT_SHADOW = THREE.ShaderChunk.lights_fragment_begin.replace(
+  /directLight\.color \*= \( directLight\.visible && receiveShadow \) \? (getShadow\([^;]*\)) : 1\.0;/g,
+  "directLight.color *= ( directLight.visible && receiveShadow ) ? mix( .52, 1., $1 ) : 1.0;",
+);
 /**
  * Hair: cards of some sixty hairs each. Light glances off a hair in a ring round it, twice (off its skin, white; and through
  * it and back, brown), and from behind it glows at the edges. pass 0 is what's solid, pass 1 the soft ends over it.
@@ -148,14 +153,14 @@ void RE_Direct_Hair( const in IncidentLight L, const in vec3 P, const in vec3 N,
   float tl = dot( hT, L.direction ), nl = dot( N, L.direction ); float sl = sqrt( max( 1. - tl * tl, 0. ) );
   float w = clamp( ( nl + .5 ) / 1.5, 0., 1. ); vec3 H = normalize( L.direction + V );
   float a = dot( normalize( hT + N * ( - .09 + hShift * .20 ) ), H ), b = dot( normalize( hT + N * ( .15 + hShift * .24 ) ), H );
-  float s1 = pow( sqrt( max( 1. - a * a, 0. ) ), 110. ), s2 = pow( sqrt( max( 1. - b * b, 0. ) ), 24. ); float f = smoothstep( -.2, .5, nl );
-  float k = mix( .30, 1., hAo );
+  float s1 = pow( sqrt( max( 1. - a * a, 0. ) ), 110. ), s2 = pow( sqrt( max( 1. - b * b, 0. ) ), 24. ), s3 = pow( sqrt( max( 1. - b * b, 0. ) ), 4. ); float f = smoothstep( -.2, .5, nl );
+  float k = mix( .42, 1., hAo );
   // (a light from behind her shows round her hair's edges: hair lying on her chest has all of her between it and that light,
   // and of the hair down her back, seen past her arm, we see the side that lies on her: little of the light comes through)
   float seen = dot( N, V );
   vec3 lit = L.color * mix( 1., ( 1. - .6 * smoothstep( .15, .6, seen ) ) * mix( .14, 1., smoothstep( -.45, .1, seen ) ) * ( 1. - .9 * clamp( - vInfo.w, 0., 1. ) ), smoothstep( 0., .35, - dot( V, L.direction ) ) );
   o.directDiffuse += lit * hC * ( w * mix( 1., sl, .6 ) * .55 * k );
-  o.directSpecular += lit * f * hAo * hSp * ( vec3( .082, .074, .068 ) * s1 + ( hC * 2.1 + .0024 ) * s2 );
+  o.directSpecular += lit * f * hAo * hSp * ( vec3( .115, .100, .088 ) * s1 + ( hC * 2.6 + .0030 ) * s2 + hC * 1.5 * s3 );
   float bk = pow( clamp( - dot( V, L.direction ) * .5 + .5, 0., 1. ), 4. ); o.directSpecular += lit * bk * ( hC * 2.1 + .006 ) * hAo * hAo * sl;
 }
 #define RE_Direct RE_Direct_Hair
@@ -168,12 +173,12 @@ void main() {`,
   // smaller on the screen, thinner hairs: what the small pictures lose is given back
   vec2 tz = vec2( textureSize( uHair, 0 ) ); vec2 dx = dFdx( vHU * tz ), dy = dFdy( vHU * tz ); float lod = max( 0., .5 * log2( max( dot( dx, dx ), dot( dy, dy ) ) ) );
   diffuseColor.a = clamp( hx.a * ( 1. + lod * .30 ), 0., 1. ) * mix( 1., smoothstep( .0, .012, vInfo.y - hx.r * .055 - .004 ), vInfo.w );
-  hT = normalize( vHT ); hShift = ( hx.b - .5 ) * .42 + ( vInfo.x - .5 ) * .05; hAo = vInfo.z; hSp = mix( .5, 1.2, hx.r ) * mix( .35, 1., hx.g );
-  hC = uHTone * mix( .84, 1.18, hx.r ) * mix( .66, 1.05, hx.g ) * mix( .94, 1.06, vInfo.x ) * mix( 1., 1.5, smoothstep( .35, 1., vInfo.y ) ); diffuseColor.rgb = hC;`,
+  hT = normalize( vHT ); hShift = ( hx.b - .5 ) * .24 + ( vInfo.x - .5 ) * .05; hAo = vInfo.z; hSp = mix( .72, 1.12, hx.r ) * mix( .62, 1., hx.g );
+  hC = uHTone * mix( .90, 1.12, hx.r ) * mix( .80, 1.04, hx.g ) * mix( .94, 1.06, vInfo.x ) * mix( 1., 1.22, smoothstep( .35, 1., vInfo.y ) ); diffuseColor.rgb = hC;`,
       )
       .replace("#include <normal_fragment_begin>", "float faceDirection = 1.; vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;")
       .replace("#include <lights_fragment_maps>", THREE.ShaderChunk.lights_fragment_maps.replace(/getIBLRadiance\(\s*geometryViewDir,\s*geometryNormal/g, "getIBLRadiance( geometryViewDir, hN_"))
-      .replace("#include <lights_fragment_begin>", "vec3 hN_; { vec3 vv = normalize( vViewPosition ); vec3 p = normalize( vv - hT * dot( vv, hT ) ); hN_ = normalize( mix( p, normal, .55 ) + hT * hShift * .22 ); }\n#include <lights_fragment_begin>")
+      .replace("#include <lights_fragment_begin>", "vec3 hN_; { vec3 vv = normalize( vViewPosition ); vec3 p = normalize( vv - hT * dot( vv, hT ) ); hN_ = normalize( mix( p, normal, .55 ) + hT * hShift * .22 ); }\n" + SOFT_SHADOW)
       .replace("#include <aomap_fragment>", "reflectedLight.indirectDiffuse *= hAo; reflectedLight.indirectSpecular *= hAo * hAo * hSp * vec3( .15, .128, .118 );");
   };
   m.customProgramCacheKey = () => `her-hair${pass}`;

@@ -45,7 +45,7 @@ def hairline(P):
     return 1-ss(_HT.query(P)[0],.35,1.3)
 def ribbons(G,W,cell,layer,n,roll,seed,prof='main'):
     r=np.random.default_rng(seed); O,S_=resample(G,n); m=len(O); tg=np.gradient(O,axis=1); tg/=np.linalg.norm(tg,axis=2,keepdims=True)+1e-9; N_=hull(O); N_-=tg*(N_*tg).sum(2,keepdims=True); N_/=np.linalg.norm(N_,axis=2,keepdims=True)+1e-9; sd=np.cross(tg,N_); a=r.normal(0,roll,m)[:,None]*np.linspace(.3,1.4,n)[None]; N2=N_*np.cos(a)[...,None]+sd*np.sin(a)[...,None]; sd2=np.cross(tg,N2)
-    p=np.interp(S_,[0,.05,.2,.68,.88,1],[.55,.8,1.,.95,.62,.20]) if prof=='main' else np.interp(S_,[0,.3,1],[.7,1.,.55]); hw=(W[:,None]*p/2)[...,None]; L_,R_=O-sd2*hw,O+sd2*hw
+    p=np.interp(S_,[0,.05,.2,.68,.88,1],[.55,.8,1.,1.05,.86,.42]) if prof=='main' else np.interp(S_,[0,.3,1],[.7,1.,.55]); hw=(W[:,None]*p/2)[...,None]; L_,R_=O-sd2*hw,O+sd2*hw
     c0=cell[:,None]/CELLS; pad=.006; fl=(r.random(m)<.5)[:,None]; ul=np.where(fl,c0+pad,c0+1/CELLS-pad); ur=np.where(fl,c0+1/CELLS-pad,c0+pad); ul,ur=[np.broadcast_to(x,S_.shape) for x in (ul,ur)]
     e=np.radians(34); nl,nr_=N2*np.cos(e)-sd2*np.sin(e),N2*np.cos(e)+sd2*np.sin(e); V=np.stack([L_,R_],2).reshape(-1,3); Nn=np.stack([nl,nr_],2).reshape(-1,3); Tt=np.repeat(tg[:,:,None],2,2).reshape(-1,3); UV=np.stack([np.stack([ul,1-S_],-1),np.stack([ur,1-S_],-1)],2).reshape(-1,2); info=np.stack([np.repeat(r.random(m),n*2),np.repeat(S_.ravel(),2),np.ones(m*n*2),np.repeat(hairline(G[:,0]),n*2)],1)
     i0=(np.arange(m)[:,None]*n*2+np.arange(n-1)[None]*2).ravel(); I=np.concatenate([np.column_stack([i0,i0+2,i0+1]),np.column_stack([i0+1,i0+2,i0+3])]); return V,Nn,Tt,UV,info,I
