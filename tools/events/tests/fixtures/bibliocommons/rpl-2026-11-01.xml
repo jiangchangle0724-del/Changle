@@ -1,0 +1,634 @@
+<?xml version="1.0" encoding="UTF-8" ?> 
+<rss xmlns:bc="http://bibliocommons.com/rss/1.0/modules/event/" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:atom="http://www.w3.org/2005/Atom" version="2.0">
+  <channel>
+    <atom:link href="https://yourlibrary.bibliocommons.com/events/rss/all" rel="self" type="application/rss+xml" />
+    <title>Events | Richmond Public Library</title>
+    <description>Events RSS feed</description>
+    <link>https://yourlibrary.bibliocommons.com/events</link>
+    <language>en-ca</language>
+    <lastBuildDate>Sat, 31 Oct 2026 12:50:00 UT</lastBuildDate>
+    <generator>BiblioCommons</generator>  <item>
+      <title>Cambie Scavenger Hunt</title>
+      <description>
+        <![CDATA[<p>Search Kids' Place in the Cambie Branch for hidden pictures.&nbsp; It's a new hunt every Wednesday!&nbsp; It could be anything from your favourite book characters to plants, animals, or even colours.&nbsp; Find them all and get a sticker!<br><br>Ask for this week's hunt at the Ask Me Desk.</p>]]>
+      </description>
+      <link>https://yourlibrary.bibliocommons.com/events/6abc232f754bb0003ac26005</link>
+      <guid>https://yourlibrary.bibliocommons.com/events/6abc232f754bb0003ac26005</guid>       
+      <enclosure url="http://yourlibrary.bibliocommons.com/events/images/full/9ea72296af438cc82a117053c918328d/CopyofScavengerHuntTemplate.png" type="image/png" length="0" />
+      <bc:start_date_local>2026-10-28</bc:start_date_local>
+      <bc:end_date_local>2026-11-03</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Leisure &amp; Entertainment</category><category domain="Audience">Children-All Ages</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Cambie</bc:name> <bc:id>C</bc:id><bc:latitude>49.18375529999999</bc:latitude><bc:longitude>-123.09464550000001</bc:longitude><bc:number>150-11590</bc:number><bc:street>Cambie Road</bc:street><bc:city>Richmond</bc:city><bc:zip>V6X 3Z5</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Code Ninjas Workshop (Ages 5-7)</title>
+      <description>
+        <![CDATA[<p>Code Ninjas Richmond, in partnership with Microsoft Arcade Makecode is proud to announce a free coding session. We’ll be using the Microsoft Arcade Makecode platform to build a playable game during the session. No coding experience is required.<br><br>Build a foundation of coding and critical problem-solving skills through our fun and completely visual curriculum - no reading required! We’ll be using a block-based building language (where you snap blocks of code together like puzzle pieces to build a game or animation).<strong><br><br>This session is tailored for kids ages 5-7. All children must be accompanied by an adult during the session. Registrants who do not meet the age requirement will be asked to leave. Registration is required.</strong><br></p>
+<p>Any children under the age of 9 must be accompanied by a parent, guardian, or caregiver in the library at all times.</p>
+<hr style="outline: none !important; box-sizing: content-box; padding: 0px; margin: 0px; height: 3px; border-width: medium; border-style: none; border-color: currentcolor; border-image: initial; background: rgba(0, 0, 0, 0.1);">
+<h3><strong>Accessibility</strong></h3>
+<p>RPL is working to reduce barriers and offer programs where everyone can participate equitably. Please <a href="mailto:%22accessibility%22%20%library@example.org%3e">click here to email</a> and let us know how we might make your library experience more comfortable and accessible. Information about the library’s accessible services can be found on our website, <a href="https://www.yourlibrary.ca/accessibility">click here to explore more</a>.</p>
+<hr style="outline: none !important; box-sizing: content-box; padding: 0px; margin: 0px; height: 3px; border-width: medium; border-style: none; border-color: currentcolor; border-image: initial; background: rgba(0, 0, 0, 0.1);">
+<h3><strong>Promotional Photo Guidelines</strong></h3>
+<p>Library representatives may take photos and videos for promotional purposes. If you prefer not to be photographed, please speak to a staff member.<br></p>
+<ul></ul>
+<p>If you have any questions, please connect with library staff.<br></p>
+<hr style="outline: none !important; box-sizing: content-box; padding: 0px; margin: 0px; height: 3px; border-width: medium; border-style: none; border-color: currentcolor; border-image: initial; background: rgba(0, 0, 0, 0.1);">
+<p><br>We Recommend:</p>
+<p><a id="ember8874" data-add-title-link="1427066101" href="https://yourlibrary.bibliocommons.com/item/show/1427066101">Code This!</a></p>
+<p><a data-add-title-link="1427066101" href="https://yourlibrary.bibliocommons.com/item/show/1427066101"></a><a id="ember8875" data-add-title-link="1264526101" href="https://yourlibrary.bibliocommons.com/item/show/1264526101">A World of Programming</a></p>
+<p><a data-add-title-link="1427066101" href="https://yourlibrary.bibliocommons.com/item/show/1427066101"></a><a id="ember8876" data-add-title-link="1303120101" href="https://yourlibrary.bibliocommons.com/item/show/1303120101">The Everything Kids' Scratch Coding Boo</a>k<br><br>[CMRG];[ADRG];[CRRG];[GMRG]</p>]]>
+      </description>
+      <link>https://yourlibrary.bibliocommons.com/events/6a960b92392e9c02993d303c</link>
+      <guid>https://yourlibrary.bibliocommons.com/events/6a960b92392e9c02993d303c</guid>       
+      <enclosure url="http://yourlibrary.bibliocommons.com/events/images/full/77d8ca9b6da42090ac334700372b0235/BiblioeventsCodeNinjas.jpg" type="image/jpeg" length="0" />
+      <bc:start_date_local>2026-11-01T10:00</bc:start_date_local>
+      <bc:end_date_local>2026-11-01T11:00</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Digital Literacy</category><category domain="Audience">Children-School Age</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Brighouse</bc:name> <bc:id>B</bc:id><bc:latitude>49.163814</bc:latitude><bc:longitude>-123.14099570000002</bc:longitude><bc:number>100-7700</bc:number><bc:street>Minoru Gate</bc:street><bc:city>Richmond</bc:city><bc:zip>V6Y 1R8</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Family Storytime</title>
+      <description>
+        <![CDATA[<p>Drop in to the Steveston Branch for songs, stories, rhymes and more at family storytime in the library!&nbsp;</p>
+<p>A parent/caregiver must attend with the child/ren. <br></p>
+<p>This is a drop in program, no registration required!&nbsp;</p>
+<p><strong>This series will run on Sundays 10:30-11:00am. <br></strong></p>
+<p></p><hr>
+<h3><strong>Accessibility</strong></h3>
+<p>RPL is working to reduce barriers and offer programs where everyone can participate equitably. Please <a href="mailto:%22accessibility%22%20%library@example.org%3e">click here to email</a> and let us know how we might make your library experience more comfortable and accessible. Information about the library’s accessible services can be found on our website, <a href="https://www.yourlibrary.ca/accessibility">click here to explore more</a>.</p>
+<hr style="outline: none !important; box-sizing: content-box; padding: 0px; margin: 0px; height: 3px; border: none; background: rgba(0, 0, 0, 0.1);">
+<h3><strong>Promotional Photo Guidelines</strong></h3>
+<p>Library representatives may take photos and videos for promotional purposes. If you prefer not to be photographed, please speak to a staff member.<br></p>
+<ul></ul>
+<p>If you have any questions, please connect with library staff.</p>
+<p></p>]]>
+      </description>
+      <link>https://yourlibrary.bibliocommons.com/events/693607a06724c63d00e5c6d5</link>
+      <guid>https://yourlibrary.bibliocommons.com/events/693607a06724c63d00e5c6d5</guid>       
+      <enclosure url="http://yourlibrary.bibliocommons.com/events/images/full/1470db6725fb1a857bac80e9bd88029a/Picture1.png" type="image/png" length="0" />
+      <bc:start_date_local>2026-11-01T10:30</bc:start_date_local>
+      <bc:end_date_local>2026-11-01T11:00</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Child Development</category><category domain="Type">Literacy, Reading, Writing</category><category domain="Audience">Children-Preschool</category><category domain="Audience">Families</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Steveston Library (Easthope Hub)</bc:name> <bc:id>S</bc:id><bc:latitude>49.124849</bc:latitude><bc:longitude>-123.178203</bc:longitude><bc:number>4320</bc:number><bc:street>Moncton St</bc:street><bc:city>Richmond</bc:city><bc:zip>V7E 6T4</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Family Storytime</title>
+      <description>
+        <![CDATA[<p>Join us at the Ironwood Library for songs, stories, rhymes and more at Family Storytime in the library!</p>
+<p><strong>This is a drop-in program.</strong> A parent/caregiver must attend with the child(ren).</p>
+<p><strong>This program takes place weekly on Sundays&nbsp;from 10:30-11:00 am.</strong><strong><br></strong><strong><br></strong><br class="Apple-interchange-newline">
+
+</p>
+<p><br class="Apple-interchange-newline"></p>
+<hr>
+<h3><strong>Accessibility</strong></h3>
+<p>RPL is working to reduce barriers and offer programs where everyone can participate equitably. Please <a href="mailto:%22accessibility%22%20%library@example.org%3e">click here to email</a> and let us know how we might make your library experience more comfortable and accessible. Information about the library’s accessible services can be found on our website, <a href="https://www.yourlibrary.ca/accessibility">click here to explore more</a>.</p>
+<hr>
+<h3><strong>Promotional Photo Guidelines</strong></h3>
+<p>Library representatives may take photos and videos for promotional purposes. If you prefer not to be photographed, please speak to a staff member.<br></p>
+<ul></ul>
+<p>If you have any questions, please connect with library staff.</p>
+<p></p>]]>
+      </description>
+      <link>https://yourlibrary.bibliocommons.com/events/6a8e33e7aafa6100295f28bc</link>
+      <guid>https://yourlibrary.bibliocommons.com/events/6a8e33e7aafa6100295f28bc</guid>       
+      <enclosure url="http://yourlibrary.bibliocommons.com/events/images/full/cdcaf02125d3c0153bb8787b738ce628/storytime3.jpg" type="image/jpeg" length="0" />
+      <bc:start_date_local>2026-11-01T10:30</bc:start_date_local>
+      <bc:end_date_local>2026-11-01T11:00</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Child Development</category><category domain="Type">Literacy, Reading, Writing</category><category domain="Audience">Children-Preschool</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Ironwood</bc:name> <bc:id>I</bc:id><bc:latitude>49.1319299</bc:latitude><bc:longitude>-123.09291289999999</bc:longitude><bc:number>8200-11688</bc:number><bc:street>Steveston Hwy</bc:street><bc:city>Richmond</bc:city><bc:zip>V7A 1N6</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Babytime</title>
+      <description>
+        <![CDATA[<p>Learn rhymes, bounces, action songs and lullabies at the Cambie Branch. Connect with your baby, meet other parents, and learn new songs!&nbsp; For babies age 0-18 months with a caregiver. Expectant moms and dads are welcome too!<br></p>
+<p>This is a drop-in program. A parent/caregiver must attend with the child(ren).<br></p>
+<p>This program runs on Sundays from 11:00am - 11:30am.<strong><em></em></strong></p>
+<ul>
+ 
+</ul>
+<hr>
+<figure style="float: left; margin: 0px 10px 10px 0px;"><a href="https://www.yourlibrary.ca/about/library-policies/" target="_blank"><img src="https://yourlibrary.bibliocommons.com/events/uploads/images/full/eb2ee772840b98f4ce53d7642775f8a6/Photo Policy (9).png" data-image="604bdc72b635ed4500a23458"></a></figure>
+<p><strong>Photo Procedure:</strong> Library staff may take photos and 
+videos to be used for promotional purposes by the library. If you would 
+prefer not to have your picture taken, please speak to a library staff 
+member. Participants of online programs and events are asked to not take
+ screenshots and/or record programs.</p>
+<hr>
+<p><strong><em><br></em></strong><strong><strong></strong></strong></p>]]>
+      </description>
+      <link>https://yourlibrary.bibliocommons.com/events/6a9dc362c1e2e42c4a9d46c3</link>
+      <guid>https://yourlibrary.bibliocommons.com/events/6a9dc362c1e2e42c4a9d46c3</guid>       
+      <enclosure url="http://yourlibrary.bibliocommons.com/events/images/full/9381c759c803274ed0ee2e8a4654d0f4/baby.jpg" type="image/jpeg" length="0" />
+      <bc:start_date_local>2026-11-01T11:00</bc:start_date_local>
+      <bc:end_date_local>2026-11-01T11:30</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Babytime</category><category domain="Type">Literacy, Reading, Writing</category><category domain="Audience">Baby</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Cambie</bc:name> <bc:id>C</bc:id><bc:latitude>49.18375529999999</bc:latitude><bc:longitude>-123.09464550000001</bc:longitude><bc:number>150-11590</bc:number><bc:street>Cambie Road</bc:street><bc:city>Richmond</bc:city><bc:zip>V6X 3Z5</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Bright Babies</title>
+      <description>
+        <![CDATA[<p><strong>Please count ALL family members who will be attending when registering.</strong></p>
+<p>The expectation is to try to attend all 4 sessions.<br><br>Bright Babies is a 4-part workshop and storytime for babies and their parents/caregivers designed to model ways to read, talk, sing, and play with children ages 0-18 months. Through modelling, sharing early literacy tips, small group activities, and discussions, the sessions will provide information on early literacy practices for parents and caregivers to help them support their children’s early language and literacy development. The enhanced storytimes will include a component focused on parent/caregiver education as it relates to early learning development and parent-child well-being to promote parent-child bonding and to ameliorate the effects of toxic stress on young children.<br></p>
+<h3><strong>Accessibility</strong></h3>
+<p>RPL is working to reduce barriers and offer programs where everyone can participate equitably. Please <a href="mailto:%22accessibility%22%20%library@example.org%3e">click here to email</a> and let us know how we might make your library experience more comfortable and accessible. Information about the library’s accessible services can be found on our website, <a href="https://www.yourlibrary.ca/accessibility">click here to explore more</a>.</p>
+<h3><strong>Promotional Photo Guidelines</strong></h3>
+<p>Library representatives may take photos and videos for promotional purposes. If you prefer not to be photographed, please speak to a staff member.<br></p>
+<ul></ul>
+<p>If you have any questions, please connect with library staff.</p>]]>
+      </description>
+      <link>https://yourlibrary.bibliocommons.com/events/6a99e6d2660e510bf44108f0</link>
+      <guid>https://yourlibrary.bibliocommons.com/events/6a99e6d2660e510bf44108f0</guid>       
+      <enclosure url="http://yourlibrary.bibliocommons.com/events/images/full/cdb79b4c55c804c6cf281e50b81475bb/Screenshot2026-09-03142654.png" type="image/png" length="0" />
+      <bc:start_date_local>2026-11-01T11:00</bc:start_date_local>
+      <bc:end_date_local>2026-11-01T11:45</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Babytime</category><category domain="Type">Child Development</category><category domain="Type">Literacy, Reading, Writing</category><category domain="Audience">Baby</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Brighouse</bc:name> <bc:id>B</bc:id><bc:latitude>49.163814</bc:latitude><bc:longitude>-123.14099570000002</bc:longitude><bc:number>100-7700</bc:number><bc:street>Minoru Gate</bc:street><bc:city>Richmond</bc:city><bc:zip>V6Y 1R8</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>DUPLO Free Play</title>
+      <description>
+        <![CDATA[<p>Come and meet new friends as you play at the library!&nbsp;&nbsp;We will have DUPLO available for you to build and create with.&nbsp;&nbsp;</p>
+<p>No registration needed.&nbsp;&nbsp;</p>
+<p>Ideal&nbsp;for children ages 2-5 with a caregiver.&nbsp;&nbsp;</p>
+<h3><hr></h3><h3><strong>Accessibility</strong></h3>
+<p>RPL is working to reduce barriers and offer programs where everyone can participate equitably. Please <a href="mailto:%22accessibility%22%20%library@example.org%3e">click here to email</a> and let us know how we might make your library experience more comfortable and accessible. Information about the library’s accessible services can be found on our website, <a href="https://www.yourlibrary.ca/accessibility">click here to explore more</a>.</p>
+<hr>
+<h3><strong>Promotional Photo Guidelines</strong></h3>
+<p>Library representatives may take photos and videos for promotional purposes. If you prefer not to be photographed, please speak to a staff member.<br></p>
+<ul></ul>
+<p>If you have any questions, please connect with library staff.</p>
+<p></p>]]>
+      </description>
+      <link>https://yourlibrary.bibliocommons.com/events/693608d47ed7c62f00a94da9</link>
+      <guid>https://yourlibrary.bibliocommons.com/events/693608d47ed7c62f00a94da9</guid>       
+      <enclosure url="http://yourlibrary.bibliocommons.com/events/images/full/59618cf78e858721dc6852f69c907310/duplo-biblioevents2.jpg" type="image/jpeg" length="0" />
+      <bc:start_date_local>2026-11-01T11:00</bc:start_date_local>
+      <bc:end_date_local>2026-11-01T11:30</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Child Development</category><category domain="Audience">Children-Preschool</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Steveston Library (Easthope Hub)</bc:name> <bc:id>S</bc:id><bc:latitude>49.124849</bc:latitude><bc:longitude>-123.178203</bc:longitude><bc:number>4320</bc:number><bc:street>Moncton St</bc:street><bc:city>Richmond</bc:city><bc:zip>V7E 6T4</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Code Ninjas Workshop (Ages 8-15)</title>
+      <description>
+        <![CDATA[<p>Code Ninjas Richmond, in partnership with Microsoft Arcade Makecode is proud to announce a free coding session. We’ll be using the Microsoft Arcade Makecode platform to build a playable game during the session. No coding experience is required.<br><br>An exciting learning adventure for tech-loving kids! We’ll be using a block-based building language (where you snap blocks of code together like puzzle pieces to build a game or animation).<strong><br><br>This session is tailored for kids ages 8-15. Registration is required. Any children under the age of 9 must be accompanied by an adult. Registrants who do not meet the age requirement may be asked to leave the program.</strong><br></p>
+<hr style="outline: none !important; box-sizing: content-box; padding: 0px; margin: 0px; height: 3px; border-width: medium; border-style: none; border-color: currentcolor; border-image: initial; background: rgba(0, 0, 0, 0.1);">
+<h3><strong>Accessibility</strong></h3>
+<p>RPL is working to reduce barriers and offer programs where everyone can participate equitably. Please <a href="mailto:%22accessibility%22%20%library@example.org%3e">click here to email</a> and let us know how we might make your library experience more comfortable and accessible. Information about the library’s accessible services can be found on our website, <a href="https://www.yourlibrary.ca/accessibility">click here to explore more</a>.</p>
+<hr style="outline: none !important; box-sizing: content-box; padding: 0px; margin: 0px; height: 3px; border-width: medium; border-style: none; border-color: currentcolor; border-image: initial; background: rgba(0, 0, 0, 0.1);">
+<h3><strong>Promotional Photo Guidelines</strong></h3>
+<p>Library representatives may take photos and videos for promotional purposes. If you prefer not to be photographed, please speak to a staff member.<br></p>
+<ul></ul>
+<p>If you have any questions, please connect with library staff.<br></p>
+<hr style="outline: none !important; box-sizing: content-box; padding: 0px; margin: 0px; height: 3px; border-width: medium; border-style: none; border-color: currentcolor; border-image: initial; background: rgba(0, 0, 0, 0.1);">
+<p><br>We Recommend:</p>
+<p><a id="ember8874" data-add-title-link="1427066101" href="https://yourlibrary.bibliocommons.com/item/show/1427066101">Code This!</a></p>
+<p><a data-add-title-link="1427066101" href="https://yourlibrary.bibliocommons.com/item/show/1427066101"></a><a id="ember8875" data-add-title-link="1264526101" href="https://yourlibrary.bibliocommons.com/item/show/1264526101">A World of Programming</a></p>
+<p><a data-add-title-link="1427066101" href="https://yourlibrary.bibliocommons.com/item/show/1427066101"></a><a id="ember8876" data-add-title-link="1303120101" href="https://yourlibrary.bibliocommons.com/item/show/1303120101">The Everything Kids' Scratch Coding Boo</a>k<br><br>[CMRG];[ADRG];[CRRG];[GMRG]</p>]]>
+      </description>
+      <link>https://yourlibrary.bibliocommons.com/events/6a960ca15e6fc10d0550b93d</link>
+      <guid>https://yourlibrary.bibliocommons.com/events/6a960ca15e6fc10d0550b93d</guid>       
+      <enclosure url="http://yourlibrary.bibliocommons.com/events/images/full/f99593dcaed9d3bc72126948bc95e697/BiblioeventsCodeNinjas.jpg" type="image/jpeg" length="0" />
+      <bc:start_date_local>2026-11-01T11:00</bc:start_date_local>
+      <bc:end_date_local>2026-11-01T12:00</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Digital Literacy</category><category domain="Audience">Children-School Age</category><category domain="Audience">Teens</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Brighouse</bc:name> <bc:id>B</bc:id><bc:latitude>49.163814</bc:latitude><bc:longitude>-123.14099570000002</bc:longitude><bc:number>100-7700</bc:number><bc:street>Minoru Gate</bc:street><bc:city>Richmond</bc:city><bc:zip>V6Y 1R8</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>DUPLO Free Play</title>
+      <description>
+        <![CDATA[<p>Come and meet new friends as you play at the Ironwood Library!&nbsp;&nbsp;We will have DUPLO available for you to build and create with.&nbsp;&nbsp;</p>
+<p>No registration needed.&nbsp;&nbsp;</p>
+<p>Ideal&nbsp;for children ages 2-5 with a caregiver.&nbsp;&nbsp;<br class="Apple-interchange-newline"></p>
+<p><br class="Apple-interchange-newline"></p>
+<hr>
+<h3><strong>Accessibility</strong></h3>
+<p>RPL is working to reduce barriers and offer programs where everyone can participate equitably. Please <a href="mailto:%22accessibility%22%20%library@example.org%3e">click here to email</a> and let us know how we might make your library experience more comfortable and accessible. Information about the library’s accessible services can be found on our website, <a href="https://www.yourlibrary.ca/accessibility">click here to explore more</a>.</p>
+<hr>
+<h3><strong>Promotional Photo Guidelines</strong></h3>
+<p>Library representatives may take photos and videos for promotional purposes. If you prefer not to be photographed, please speak to a staff member.<br></p>
+<ul></ul>
+<p>If you have any questions, please connect with library staff.<br></p>]]>
+      </description>
+      <link>https://yourlibrary.bibliocommons.com/events/6a8f1c4b3b6c71003e5b8593</link>
+      <guid>https://yourlibrary.bibliocommons.com/events/6a8f1c4b3b6c71003e5b8593</guid>       
+      <enclosure url="http://yourlibrary.bibliocommons.com/events/images/full/59618cf78e858721dc6852f69c907310/duplo-biblioevents2.jpg" type="image/jpeg" length="0" />
+      <bc:start_date_local>2026-11-01T11:00</bc:start_date_local>
+      <bc:end_date_local>2026-11-01T11:30</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Child Development</category><category domain="Audience">Children-Preschool</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Ironwood</bc:name> <bc:id>I</bc:id><bc:latitude>49.1319299</bc:latitude><bc:longitude>-123.09291289999999</bc:longitude><bc:number>8200-11688</bc:number><bc:street>Steveston Hwy</bc:street><bc:city>Richmond</bc:city><bc:zip>V7A 1N6</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Code Ninjas Workshop (Ages 8-15)</title>
+      <description>
+        <![CDATA[<p>Code Ninjas Richmond, in partnership with Microsoft Arcade Makecode is proud to announce a free coding session. We’ll be using the Microsoft Arcade Makecode platform to build a playable game during the session. No coding experience is required.<br><br>An exciting learning adventure for tech-loving kids! We’ll be using a block-based building language (where you snap blocks of code together like puzzle pieces to build a game or animation).<strong><br><br>This session is tailored for kids ages 8-15. Registration is required. Any children under the age of 9 must be accompanied by an adult. Registrants who do not meet the age requirement may be asked to leave the program.</strong><br></p>
+<hr style="outline: none !important; box-sizing: content-box; padding: 0px; margin: 0px; height: 3px; border-width: medium; border-style: none; border-color: currentcolor; border-image: initial; background: rgba(0, 0, 0, 0.1);">
+<h3><strong>Accessibility</strong></h3>
+<p>RPL is working to reduce barriers and offer programs where everyone can participate equitably. Please <a href="mailto:%22accessibility%22%20%library@example.org%3e">click here to email</a> and let us know how we might make your library experience more comfortable and accessible. Information about the library’s accessible services can be found on our website, <a href="https://www.yourlibrary.ca/accessibility">click here to explore more</a>.</p>
+<hr style="outline: none !important; box-sizing: content-box; padding: 0px; margin: 0px; height: 3px; border-width: medium; border-style: none; border-color: currentcolor; border-image: initial; background: rgba(0, 0, 0, 0.1);">
+<h3><strong>Promotional Photo Guidelines</strong></h3>
+<p>Library representatives may take photos and videos for promotional purposes. If you prefer not to be photographed, please speak to a staff member.<br></p>
+<ul></ul>
+<p>If you have any questions, please connect with library staff.<br></p>
+<hr style="outline: none !important; box-sizing: content-box; padding: 0px; margin: 0px; height: 3px; border-width: medium; border-style: none; border-color: currentcolor; border-image: initial; background: rgba(0, 0, 0, 0.1);">
+<p><br>We Recommend:</p>
+<p><a id="ember8874" data-add-title-link="1427066101" href="https://yourlibrary.bibliocommons.com/item/show/1427066101">Code This!</a></p>
+<p><a data-add-title-link="1427066101" href="https://yourlibrary.bibliocommons.com/item/show/1427066101"></a><a id="ember8875" data-add-title-link="1264526101" href="https://yourlibrary.bibliocommons.com/item/show/1264526101">A World of Programming</a></p>
+<p><a data-add-title-link="1427066101" href="https://yourlibrary.bibliocommons.com/item/show/1427066101"></a><a id="ember8876" data-add-title-link="1303120101" href="https://yourlibrary.bibliocommons.com/item/show/1303120101">The Everything Kids' Scratch Coding Boo</a>k<br><br>[CMRG];[ADRG];[CRRG];[GMRG]</p>]]>
+      </description>
+      <link>https://yourlibrary.bibliocommons.com/events/6a960e90bcd6690f682abde0</link>
+      <guid>https://yourlibrary.bibliocommons.com/events/6a960e90bcd6690f682abde0</guid>       
+      <enclosure url="http://yourlibrary.bibliocommons.com/events/images/full/f99593dcaed9d3bc72126948bc95e697/BiblioeventsCodeNinjas.jpg" type="image/jpeg" length="0" />
+      <bc:start_date_local>2026-11-01T12:00</bc:start_date_local>
+      <bc:end_date_local>2026-11-01T13:00</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Digital Literacy</category><category domain="Audience">Children-School Age</category><category domain="Audience">Teens</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Brighouse</bc:name> <bc:id>B</bc:id><bc:latitude>49.163814</bc:latitude><bc:longitude>-123.14099570000002</bc:longitude><bc:number>100-7700</bc:number><bc:street>Minoru Gate</bc:street><bc:city>Richmond</bc:city><bc:zip>V6Y 1R8</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Day of the Dead Workshop</title>
+      <description>
+        <![CDATA[<p>Join us at the Cambie branch to participate in a&nbsp;papel picado and flower-making workshop run by Carmen&nbsp;Keitsch, a&nbsp;Richmond artist and community member. Suitable for all ages.<br></p>
+<p>This is a drop-in program, no registration required.<br><br></p>
+<figure style="outline: none !important; position: relative; box-sizing: border-box; padding: 0px; margin: 0px 10px 10px 0px; display: block; clear: both; font-family: Arial, Helvetica, sans-serif; font-style: normal; font-variant-ligatures: normal; font-variant-caps: normal; font-weight: 400; letter-spacing: normal; orphans: 2; text-align: start; text-indent: 0px; text-transform: none; widows: 2; word-spacing: 0px; -webkit-text-stroke-width: 0px; white-space: normal; text-decoration-thickness: initial; text-decoration-style: initial; text-decoration-color: initial; color: rgb(68, 68, 68); font-size: 16px; background-color: rgb(255, 255, 255); float: left;"><a href="https://www.yourlibrary.ca/about/library-policies/"><img src="https://yourlibrary.bibliocommons.com/events/uploads/images/full/eb2ee772840b98f4ce53d7642775f8a6/Photo%20Policy%20(9).png" data-image="604bdc72b635ed4500a23458" style="outline: none !important; box-sizing: border-box; max-width: 100%; height: auto; vertical-align: middle; border: 0px; display: block;"></a></figure>
+<p><strong>Photo Procedure:</strong> Library staff may take photos and videos to be used for promotional purposes by the library. If you would prefer not to have your picture taken, please speak to a library staff member. Participants of online programs and events are asked to not take screenshots and/or record program</p>]]>
+      </description>
+      <link>https://yourlibrary.bibliocommons.com/events/6abbfe56035faf0033d91f1d</link>
+      <guid>https://yourlibrary.bibliocommons.com/events/6abbfe56035faf0033d91f1d</guid>       
+      <enclosure url="http://yourlibrary.bibliocommons.com/events/images/full/e3b8540f5272db830d0a94a8bd10de57/papelpicado.png" type="image/png" length="0" />
+      <bc:start_date_local>2026-11-01T12:00</bc:start_date_local>
+      <bc:end_date_local>2026-11-01T14:00</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Cultural Celebrations &amp; Education</category><category domain="Audience">All Ages</category><category domain="Audience">Children-All Ages</category><category domain="Audience">Families</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Cambie</bc:name> <bc:id>C</bc:id><bc:latitude>49.18375529999999</bc:latitude><bc:longitude>-123.09464550000001</bc:longitude><bc:number>150-11590</bc:number><bc:street>Cambie Road</bc:street><bc:city>Richmond</bc:city><bc:zip>V6X 3Z5</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Learning Together:  Discover Ways to Help Your Child Learn </title>
+      <description>
+        <![CDATA[<p>This 5-week family literacy program helps parents and children, aged 2.5 to 5, build a love of reading together and improve        literacy skills using the alphabet, numbers,    stories and active play.</p>
+<p>The program is designed for caregiver and child to participate together.  All materials and resources will be provided.</p>
+<p><strong>Topics include</strong>:<br></p>
+<p>· Reading & Writing - November 1</p>
+<p>· Early Math - November 8</p>
+<p>·&nbsp;Speech Development - November 15</p>
+<p>· Screen Time & Technology - November 22<br></p>
+<p>· Rhythm & Movement - November 29</p>
+<p>Please register for each week individually.&nbsp;Please register each child aged 2-5 individually (siblings are welcome, however childminding is only available to children ages 2-5).&nbsp;Drop-ins welcome as space allows.<br><br>Sponsored by the Ministry of Post-Secondary Education and Future Skills.&nbsp;Presented in partnership with           Literacy Richmond.&nbsp;&nbsp;</p>
+<p>  </p>
+<h3><strong>Accessibility</strong></h3>
+<p>RPL is working to reduce barriers and offer programs where everyone can participate equitably. Please <a href="mailto:%22accessibility%22%20%library@example.org%3e">click here to email</a> and let us know how we might make your library experience more comfortable and accessible. Information about the library’s accessible services can be found on our website, <a href="https://www.yourlibrary.ca/accessibility">click here to explore more</a>.<br></p>]]>
+      </description>
+      <link>https://yourlibrary.bibliocommons.com/events/6ad6e216e06996003a84accf</link>
+      <guid>https://yourlibrary.bibliocommons.com/events/6ad6e216e06996003a84accf</guid>       
+      <enclosure url="http://yourlibrary.bibliocommons.com/events/images/full/742f90cd836dbfd7f45fdb2e630b465b/Bib-Event-Images---ChildDev.jpg" type="image/jpeg" length="0" />
+      <bc:start_date_local>2026-11-01T13:00</bc:start_date_local>
+      <bc:end_date_local>2026-11-01T14:30</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Child Development</category><category domain="Type">Library Resources &amp; Services</category><category domain="Type">Literacy, Reading, Writing</category><category domain="Type">Parenting</category><category domain="Audience">Children-Preschool</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Brighouse</bc:name> <bc:id>B</bc:id><bc:latitude>49.163814</bc:latitude><bc:longitude>-123.14099570000002</bc:longitude><bc:number>100-7700</bc:number><bc:street>Minoru Gate</bc:street><bc:city>Richmond</bc:city><bc:zip>V6Y 1R8</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Community Services Connector Program</title>
+      <description>
+        <![CDATA[<p><strong>Are you a Richmond Resident with a lower income looking for services or support?</strong> Drop by the Living Room at the Ironwood Library, enjoy a drink and a snack, and chat with a Community Services Connector.&nbsp;</p>
+<p>Community members can visit the Living Room at Ironwood Library and chat with a Community Services Connector at a weekly drop-in session to get help finding information about social service benefits, affordable housing supports, employment resources, and other community programs and assistance.</p>
+<hr>
+<p><strong>Accessibility</strong></p>
+<p>RPL is working to reduce barriers and offer programs where everyone can participate equitably. Please <a href="mailto:%22accessibility%22%20%library@example.org%3e">click here to email</a> and let us know how we might make your library experience more comfortable and accessible. Information about the library’s accessible services can be found on our website, <a href="https://www.yourlibrary.ca/accessibility">click here to explore more</a>.</p>
+<p><strong>Promotional Photo Guidelines</strong></p>
+<p>Library representatives may take photos and videos for promotional purposes. If you prefer not to be photographed, please speak to a staff member.</p>
+<p>If you have any questions, please connect with library staff.</p>
+<p></p>]]>
+      </description>
+      <link>https://yourlibrary.bibliocommons.com/events/6ab6cdcb8cf597003f966fa8</link>
+      <guid>https://yourlibrary.bibliocommons.com/events/6ab6cdcb8cf597003f966fa8</guid>       
+      <enclosure url="http://yourlibrary.bibliocommons.com/events/images/full/6945217d330ff037cc6eb8e55f59448b/2024TWGraphic1200x675px-CommunityServicesConnectorsProgram.jpg" type="image/jpeg" length="0" />
+      <bc:start_date_local>2026-11-01T14:00</bc:start_date_local>
+      <bc:end_date_local>2026-11-01T16:00</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Community &amp; Government Resources/Services</category><category domain="Type">Community Services</category><category domain="Audience">55+/Seniors</category><category domain="Audience">Adults</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Ironwood</bc:name> <bc:id>I</bc:id><bc:latitude>49.1319299</bc:latitude><bc:longitude>-123.09291289999999</bc:longitude><bc:number>8200-11688</bc:number><bc:street>Steveston Hwy</bc:street><bc:city>Richmond</bc:city><bc:zip>V7A 1N6</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Chess for Fun (All Ages)</title>
+      <description>
+        <![CDATA[<p>Whether a beginner or an established chess veteran, we invite you to the library to share your love of the game. Participants are welcome to bring their own chess board, pieces, or clock, but there will also be plenty available at the program. Spectators welcome!&nbsp;</p>
+<p>Presented in partnership with <a href="https://www.facebook.com/groups/1368265290270456/discussion/preview">Richmond Chess Club&nbsp;</a><br></p>
+
+<br class="Apple-interchange-newline"><hr style="outline: none !important; box-sizing: content-box; padding: 0px; margin: 0px; height: 3px; border: none; background: rgba(0, 0, 0, 0.1);">
+<h3><strong>Accessibility</strong></h3>
+<p>RPL is working to reduce barriers and offer programs where everyone can participate equitably. Please <a href="mailto:%22accessibility%22%20%library@example.org%3e">click here to email</a> and let us know how we might make your library experience more comfortable and accessible. Information about the library’s accessible services can be found on our website, <a href="https://www.yourlibrary.ca/accessibility">click here to explore more</a>.</p>
+<hr style="outline: none !important; box-sizing: content-box; padding: 0px; margin: 0px; height: 3px; border: none; background: rgba(0, 0, 0, 0.1);">
+<h3><strong>Promotional Photo Guidelines</strong></h3>
+<p>Library representatives may take photos and videos for promotional purposes. If you prefer not to be photographed, please speak to a staff member.<br></p>
+<ul></ul>
+<p>If you have any questions, please connect with library staff.</p>
+<p><strong>Photo Procedure:</strong> Library staff may take photos and videos to be used for promotional purposes by the library. If you would prefer not to have your picture taken, please speak to a library staff member. Participants of online programs and&nbsp;events are asked to not take screenshots and/or record programs.</p>
+<hr>
+<p><strong><br></strong></p><p><strong>We Recommend</strong></p>
+<p><a id="ember13828" data-add-title-link="1470569101" href="/item/show/1470569101">Chess Lessons From A Chess Champion Coach</a></p>
+<p><strong></strong><a id="ember13829" data-add-title-link="1470570101" href="/item/show/1470570101">Chess Strategy for Beginners</a></p>
+<p><a id="ember13830" data-add-title-link="1470567101" href="/item/show/1470567101">Chess Basics</a></p>
+<p><a id="ember13832" data-add-title-link="1460620101" href="/item/show/1460620101">Black & White</a><strong></strong><strong></strong><strong></strong><strong></strong><br></p>
+<p><a id="ember4827" data-add-title-link="1445516101" href="/item/show/1445516101">How to Win at Chess</a></p>
+<p><a id="ember4828" data-add-title-link="1432923101" href="/item/show/1432923101">Chess</a><strong></strong><br></p>
+<p><a id="ember13831" data-add-title-link="1409787101" href="/item/show/1409787101">Chess for Beginners</a><br></p>
+<p></p>
+<p></p>]]>
+      </description>
+      <link>https://yourlibrary.bibliocommons.com/events/6aa6e8393dd190003e71aa11</link>
+      <guid>https://yourlibrary.bibliocommons.com/events/6aa6e8393dd190003e71aa11</guid>       
+      <enclosure url="http://yourlibrary.bibliocommons.com/events/images/full/463870e384467c120a0ca24e8c8fea98/pexels-tima-miroshnichenko-6689070.jpg" type="image/jpeg" length="0" />
+      <bc:start_date_local>2026-11-01T14:00</bc:start_date_local>
+      <bc:end_date_local>2026-11-01T16:30</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Leisure &amp; Entertainment</category><category domain="Audience">All Ages</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Brighouse</bc:name> <bc:id>B</bc:id><bc:latitude>49.163814</bc:latitude><bc:longitude>-123.14099570000002</bc:longitude><bc:number>100-7700</bc:number><bc:street>Minoru Gate</bc:street><bc:city>Richmond</bc:city><bc:zip>V6Y 1R8</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Family Storytime</title>
+      <description>
+        <![CDATA[<p>Drop in to the Steveston Branch for songs, stories, rhymes and more at family storytime in the library!&nbsp;</p>
+<p>A parent/caregiver must attend with the child/ren. <br></p>
+<p>This is a drop in program, no registration required!&nbsp;</p>
+<p><strong>This series will run on Mondays 10:30-11:00am. <br></strong></p>
+
+<p></p>
+
+
+<h3><strong>Accessibility</strong></h3><p>RPL is working to reduce barriers and offer programs where everyone can participate equitably. Please <a href="mailto:%22accessibility%22%20%library@example.org%3e">click here to email</a> and let us know how we might make your library experience more comfortable and accessible. Information about the library’s accessible services can be found on our website, <a href="https://www.yourlibrary.ca/accessibility">click here to explore more</a>.</p><hr style="outline: none !important; box-sizing: content-box; padding: 0px; margin: 0px; height: 3px; border: none; background: rgba(0, 0, 0, 0.1);"><h3><strong>Promotional Photo Guidelines</strong></h3><p>Library representatives may take photos and videos for promotional purposes. If you prefer not to be photographed, please speak to a staff member.<br></p><ul></ul><p>If you have any questions, please connect with library staff.</p>
+
+<p><br></p>]]>
+      </description>
+      <link>https://yourlibrary.bibliocommons.com/events/693606bb6724c63d00e5c638</link>
+      <guid>https://yourlibrary.bibliocommons.com/events/693606bb6724c63d00e5c638</guid>       
+      <enclosure url="http://yourlibrary.bibliocommons.com/events/images/full/1470db6725fb1a857bac80e9bd88029a/Picture1.png" type="image/png" length="0" />
+      <bc:start_date_local>2026-11-02T10:30</bc:start_date_local>
+      <bc:end_date_local>2026-11-02T11:00</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Child Development</category><category domain="Type">Literacy, Reading, Writing</category><category domain="Audience">Children-Preschool</category><category domain="Audience">Families</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Steveston Library (Easthope Hub)</bc:name> <bc:id>S</bc:id><bc:latitude>49.124849</bc:latitude><bc:longitude>-123.178203</bc:longitude><bc:number>4320</bc:number><bc:street>Moncton St</bc:street><bc:city>Richmond</bc:city><bc:zip>V7E 6T4</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>DUPLO Free Play</title>
+      <description>
+        <![CDATA[<p>Come and meet new friends as you play at the library!&nbsp;&nbsp;We will have DUPLO available for you to build and create with.&nbsp;&nbsp;</p>
+<p>No registration needed.&nbsp;&nbsp;</p>
+<p>Ideal&nbsp;for children ages 2-5 with a caregiver.&nbsp;&nbsp;</p>
+
+
+
+<h3><hr><strong><br></strong></h3><h3><strong>Accessibility</strong></h3><p>RPL is working to reduce barriers and offer programs where everyone can participate equitably. Please <a href="mailto:%22accessibility%22%20%library@example.org%3e">click here to email</a> and let us know how we might make your library experience more comfortable and accessible. Information about the library’s accessible services can be found on our website, <a href="https://www.yourlibrary.ca/accessibility">click here to explore more</a>.</p><hr><h3><strong>Promotional Photo Guidelines</strong></h3><p>Library representatives may take photos and videos for promotional purposes. If you prefer not to be photographed, please speak to a staff member.<br></p><ul></ul><p>If you have any questions, please connect with library staff.</p>
+
+<p><br></p>]]>
+      </description>
+      <link>https://yourlibrary.bibliocommons.com/events/6936087a8b29ea2800c30a10</link>
+      <guid>https://yourlibrary.bibliocommons.com/events/6936087a8b29ea2800c30a10</guid>       
+      <enclosure url="http://yourlibrary.bibliocommons.com/events/images/full/59618cf78e858721dc6852f69c907310/duplo-biblioevents2.jpg" type="image/jpeg" length="0" />
+      <bc:start_date_local>2026-11-02T11:00</bc:start_date_local>
+      <bc:end_date_local>2026-11-02T11:30</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Child Development</category><category domain="Audience">Children-Preschool</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Steveston Library (Easthope Hub)</bc:name> <bc:id>S</bc:id><bc:latitude>49.124849</bc:latitude><bc:longitude>-123.178203</bc:longitude><bc:number>4320</bc:number><bc:street>Moncton St</bc:street><bc:city>Richmond</bc:city><bc:zip>V7E 6T4</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Tummy Time</title>
+      <description>
+        <![CDATA[<p>Drop in for tummy time activity stations designed to support your baby’s development. Meet other young families and discover library resources in a welcoming, inclusive environment. Short songs and rhymes may be shared, but the main focus is on play and connection.<br></p>
+<p><em>For pre-walking babies and their caregivers.</em></p>]]>
+      </description>
+      <link>https://yourlibrary.bibliocommons.com/events/6aaafa134b3b060030843db4</link>
+      <guid>https://yourlibrary.bibliocommons.com/events/6aaafa134b3b060030843db4</guid>       
+      <enclosure url="http://yourlibrary.bibliocommons.com/events/images/full/fb7c3d905304cab3432e4fff870ec55d/tummytime.png" type="image/png" length="0" />
+      <bc:start_date_local>2026-11-02T11:00</bc:start_date_local>
+      <bc:end_date_local>2026-11-02T11:45</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Child Development</category><category domain="Audience">Baby</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Brighouse</bc:name> <bc:id>B</bc:id><bc:latitude>49.163814</bc:latitude><bc:longitude>-123.14099570000002</bc:longitude><bc:number>100-7700</bc:number><bc:street>Minoru Gate</bc:street><bc:city>Richmond</bc:city><bc:zip>V6Y 1R8</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Sing &amp; Play</title>
+      <description>
+        <![CDATA[<p>Presented by Richmond Family Place: Enjoy making friends and learning songs and rhymes with your children 0-5 years old. We will have one part of the session for socializing, and a storytime in the last half hour.</p>
+<p>This is a weekly drop-in program at Cambie Library&nbsp;located at&nbsp;11590 Cambie Rd Unit 150&nbsp;Richmond, BC V6X 3Z5.<strong><br></strong><strong></strong><br><strong>Time:</strong> Monday 1:00pm - 2:30pm</p>
+<hr>
+<p></p>
+<figure style="float: left; margin: 0px 10px 10px 0px;"><a href="https://www.yourlibrary.ca/about/library-policies/" target="_blank"><img src="https://yourlibrary.bibliocommons.com/events/uploads/images/full/eb2ee772840b98f4ce53d7642775f8a6/Photo Policy (9).png" data-image="604bdc72b635ed4500a23458"></a></figure>
+<p><strong>Photo Procedure:</strong> Library staff may take photos and <br>videos to be used for promotional purposes by the library. If you would <br>prefer not to have your picture taken, please speak to a library staff <br>member. Participants of online programs and events are asked to not take<br> screenshots and/or record programs.<strong></strong><br></p>]]>
+      </description>
+      <link>https://yourlibrary.bibliocommons.com/events/6a8cbc5736204e08fbb6dfcd</link>
+      <guid>https://yourlibrary.bibliocommons.com/events/6a8cbc5736204e08fbb6dfcd</guid>       
+      <enclosure url="http://yourlibrary.bibliocommons.com/events/images/full/9b1ed993a2ab55fdce94dc568273f9ff/sing and play.jpg" type="image/jpeg" length="0" />
+      <bc:start_date_local>2026-11-02T13:00</bc:start_date_local>
+      <bc:end_date_local>2026-11-02T14:30</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Literacy, Reading, Writing</category><category domain="Audience">Baby</category><category domain="Audience">Children-Preschool</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Cambie</bc:name> <bc:id>C</bc:id><bc:latitude>49.18375529999999</bc:latitude><bc:longitude>-123.09464550000001</bc:longitude><bc:number>150-11590</bc:number><bc:street>Cambie Road</bc:street><bc:city>Richmond</bc:city><bc:zip>V6X 3Z5</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Babytime</title>
+      <description>
+        <![CDATA[<p>Learn rhymes, bounces, action songs, and lullabies. Connect with your baby, meet other caregivers, and learn new songs!  For babies age 0-18 months with a caregiver. Expectant caregivers are welcome too!<br><br><strong>This program is drop-in and will run from 2-2:30pm on Mondays.<br></strong><br></p>
+<figure style="box-sizing: border-box; display: block; margin: 0px 10px 10px 0px; color: rgb(68, 68, 68); font-family: &quot;Open Sans&quot;, Helvetica, Arial, sans-serif; font-size: 16px; font-style: normal; font-variant-ligatures: normal; font-variant-caps: normal; font-weight: 400; letter-spacing: normal; orphans: 2; text-align: start; text-indent: 0px; text-transform: none; widows: 2; word-spacing: 0px; -webkit-text-stroke-width: 0px; white-space: normal; background-color: rgb(255, 255, 255); text-decoration-thickness: initial; text-decoration-style: initial; text-decoration-color: initial; float: left;"><a href="https://www.yourlibrary.ca/about/library-policies/" target="_blank"><img src="https://yourlibrary.bibliocommons.com/events/uploads/images/full/eb2ee772840b98f4ce53d7642775f8a6/Photo%20Policy%20(9).png" data-image="604bdc72b635ed4500a23458" style="box-sizing: border-box; border: 0px; vertical-align: middle; display: block; height: auto; max-width: 100%;"></a></figure>
+<p><strong>Photo Procedure: </strong>Library staff may take photos and videos to be used for promotional purposes by the library. If you would prefer not to have your picture taken, please speak to a library staff member. Participants of online programs and events are asked to not take screenshots and/or record programs.</p>]]>
+      </description>
+      <link>https://yourlibrary.bibliocommons.com/events/6a989b2ab88596143287c6f4</link>
+      <guid>https://yourlibrary.bibliocommons.com/events/6a989b2ab88596143287c6f4</guid>       
+      <enclosure url="http://yourlibrary.bibliocommons.com/events/images/full/9381c759c803274ed0ee2e8a4654d0f4/baby.jpg" type="image/jpeg" length="0" />
+      <bc:start_date_local>2026-11-02T14:00</bc:start_date_local>
+      <bc:end_date_local>2026-11-02T14:30</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Babytime</category><category domain="Type">Literacy, Reading, Writing</category><category domain="Audience">Baby</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Brighouse</bc:name> <bc:id>B</bc:id><bc:latitude>49.163814</bc:latitude><bc:longitude>-123.14099570000002</bc:longitude><bc:number>100-7700</bc:number><bc:street>Minoru Gate</bc:street><bc:city>Richmond</bc:city><bc:zip>V6Y 1R8</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Connect with Cricut</title>
+      <description>
+        <![CDATA[<p>Do you like to use the Library’s Cricut machine, but prefer a guaranteed registered spot over first come first served? Certified Cricut users can now register for one hour on the Cricut Maker 3 to work on their projects Mondays from 3-4pm at East Hope Hub.</p>
+<p><strong>Get certified to use the Cricut:&nbsp;</strong><a href="https://my.nicheacademy.com/yourlibrary/course/38233">here</a><br></p>
+<p><strong>Need assistance with your certification? Book one-on-one help with our Brighouse Branch Digital Services Team:&nbsp;<a href="https://www.yourlibrary.ca/creation-stations/help1on1/">here</a></strong></p>
+<p><strong>CRICUT USE IS RESTRICTED TO MEMBERS 12 AND OVER. Participants under 12 must&nbsp;</strong><strong>attend with an adult. </strong></p>]]>
+      </description>
+      <link>https://yourlibrary.bibliocommons.com/events/6a850a1960ccaf01c01f3e1f</link>
+      <guid>https://yourlibrary.bibliocommons.com/events/6a850a1960ccaf01c01f3e1f</guid>       
+      <enclosure url="http://yourlibrary.bibliocommons.com/events/images/full/a485e2e8a6e81c567e72555299d483a7/Picture1.png" type="image/png" length="0" />
+      <bc:start_date_local>2026-11-02T15:00</bc:start_date_local>
+      <bc:end_date_local>2026-11-02T16:00</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Arts</category><category domain="Type">Digital Literacy</category><category domain="Audience">Adults</category><category domain="Audience">Teens</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Steveston Library (Easthope Hub)</bc:name> <bc:id>S</bc:id><bc:latitude>49.124849</bc:latitude><bc:longitude>-123.178203</bc:longitude><bc:number>4320</bc:number><bc:street>Moncton St</bc:street><bc:city>Richmond</bc:city><bc:zip>V7E 6T4</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Youth Board Game Club</title>
+      <description>
+        <![CDATA[<p>At this fun, after school board game club youth in grades 6 - 12 are invited to&nbsp;meet new friends, learn new games,&nbsp;and practice their English in conversation with other youth.<br><br>Registration required.&nbsp;&nbsp;Register for this program <a href="https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=mm_zj9hyJkWPzpJxkJGm7PXfyks4CkZMmMQu5jY1RZlUQTU2WUdBMEdXN1BORU5UWVRJWk9QREVYRS4u&origin=QRCode">here</a>.&nbsp;<br><br>This program is presented in partnership with Settlement Workers in Schools.&nbsp;</p>
+<p></p>
+<h3><strong>Accessibility</strong></h3>
+<p>RPL is working to reduce barriers and offer programs where everyone can participate equitably. Please <a href="mailto:%22accessibility%22%20%library@example.org%3e" tabindex="-1">click here to email</a> and let us know how we might make your library experience more comfortable and accessible. Information about the library’s accessible services can be found on our website, <a href="https://www.yourlibrary.ca/accessibility" tabindex="-1">click here to explore more</a>.</p>
+<h3><strong>Promotional Photo Guidelines</strong></h3>
+<p>Library representatives may take photos and videos for promotional purposes. If you prefer not to be photographed, please speak to a staff member.<br></p>
+<ul></ul>
+<p>If you have any questions, please connect with library staff.</p>]]>
+      </description>
+      <link>https://yourlibrary.bibliocommons.com/events/6ac46c929dbc2b002c8c9fc4</link>
+      <guid>https://yourlibrary.bibliocommons.com/events/6ac46c929dbc2b002c8c9fc4</guid>       
+      <enclosure url="http://yourlibrary.bibliocommons.com/events/images/full/c2b3298c8586fc34710413ce6adbbf61/youthconvo.jpg" type="image/jpeg" length="0" />
+      <bc:start_date_local>2026-11-02T15:45</bc:start_date_local>
+      <bc:end_date_local>2026-11-02T16:45</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Literacy, Reading, Writing</category><category domain="Audience">Children-School Age</category><category domain="Audience">Teens</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Brighouse</bc:name> <bc:id>B</bc:id><bc:latitude>49.163814</bc:latitude><bc:longitude>-123.14099570000002</bc:longitude><bc:number>100-7700</bc:number><bc:street>Minoru Gate</bc:street><bc:city>Richmond</bc:city><bc:zip>V6Y 1R8</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Le Club Francais</title>
+      <description>
+        <![CDATA[<p>This is a recreational reading program intended to stimulate your child's love of reading and practice their French reading and pronunciation. <u>Designed for children in <strong>French Immersion</strong> Grades 1-3 </u>. Children are matched with a high school mentor for weekly reading sessions.<br></p>
+<p>Dates & Time: Mondays - October 19-November 23&nbsp;@ 4:00-4:45pm in the Kids' Place Program Room at the Brighouse branch. Child must attend all 6 sessions.<br></p>
+<p>Registration required and&nbsp;will be based on a lottery. Priority will be given to new participants or those on the waitlist.<br><br><strong>Please fill out a Registration Form at the Kids' Place Desk at Brighouse Library.</strong><br></p>
+<hr>
+<h3><strong>Accessibility</strong></h3>
+<p>RPL is working to reduce barriers and offer programs where everyone can participate equitably. Please <a href="mailto:%22accessibility%22%20%library@example.org%3e">click here to email</a> and let us know how we might make your library experience more comfortable and accessible. Information about the library’s accessible services can be found on our website, <a href="https://www.yourlibrary.ca/accessibility">click here to explore more</a>.</p>
+<hr>
+<h3><strong>Promotional Photo Guidelines</strong></h3>
+<p>Library representatives may take photos and videos for promotional purposes. If you prefer not to be photographed, please speak to a staff member.<br></p>
+<p>If you have any questions, please connect with library staff.<br><br><br></p>
+<hr>
+<p></p>
+<p><strong><br></strong></p>]]>
+      </description>
+      <link>https://yourlibrary.bibliocommons.com/events/6aa992136059b704112aa995</link>
+      <guid>https://yourlibrary.bibliocommons.com/events/6aa992136059b704112aa995</guid>       
+      <enclosure url="http://yourlibrary.bibliocommons.com/events/images/full/88c984cbdbbfda88ddb6bad2b1224915/MapleLeaf.jpg.jpg" type="image/jpeg" length="0" />
+      <bc:start_date_local>2026-11-02T16:00</bc:start_date_local>
+      <bc:end_date_local>2026-11-02T16:45</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Language Learning</category><category domain="Type">Literacy, Reading, Writing</category><category domain="Audience">Children-School Age</category><category domain="Language">English</category><category domain="Language">Français</category> <bc:location>
+        <bc:name>Brighouse</bc:name> <bc:id>B</bc:id><bc:latitude>49.163814</bc:latitude><bc:longitude>-123.14099570000002</bc:longitude><bc:number>100-7700</bc:number><bc:street>Minoru Gate</bc:street><bc:city>Richmond</bc:city><bc:zip>V6Y 1R8</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>After School Video Games at Ironwood</title>
+      <description>
+        <![CDATA[<p>Drop in to the Ironwood Branch for some fun with video games! Play games like Mario Kart, Switch Sports, and Tetris with friends on our Nintendo&nbsp;Switch.<br></p>
+<p>We're beginner and family friendly! All underage children must be accompanied by a parent or guardian. Thank you.  <br></p>
+<p><strong>This program is drop-in.</strong><strong><br><strong><br></strong></strong></p>
+<p><strong>Accessibility</strong></p>
+<p>RPL is working to reduce barriers and offer programs where everyone can participate equitably. Please <a href="mailto:%22accessibility%22%20%library@example.org%3e">click here to email</a> and let us know how we might make your library experience more comfortable and accessible. Information about the library’s accessible services can be found on our website, <a href="https://www.yourlibrary.ca/accessibility">click here to explore more</a>.</p>
+<p><strong>Promotional Photo Guidelines</strong></p>
+<p>Library representatives may take photos and videos for promotional purposes. If you prefer not to be photographed, please speak to a staff member.</p>
+<p>If you have any questions, please connect with library staff.</p>
+<p><strong><br><br><br></strong></p>]]>
+      </description>
+      <link>https://yourlibrary.bibliocommons.com/events/6a8f1cfa2dac6e003721dc24</link>
+      <guid>https://yourlibrary.bibliocommons.com/events/6a8f1cfa2dac6e003721dc24</guid>       
+      <enclosure url="http://yourlibrary.bibliocommons.com/events/images/full/dacbdb012bfcd5e680419a394c988058/pexels-photo-4836371.jpg" type="image/jpeg" length="0" />
+      <bc:start_date_local>2026-11-02T16:00</bc:start_date_local>
+      <bc:end_date_local>2026-11-02T17:00</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Digital Literacy</category><category domain="Type">Leisure &amp; Entertainment</category><category domain="Audience">Children-School Age</category><category domain="Audience">Families</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Ironwood</bc:name> <bc:id>I</bc:id><bc:latitude>49.1319299</bc:latitude><bc:longitude>-123.09291289999999</bc:longitude><bc:number>8200-11688</bc:number><bc:street>Steveston Hwy</bc:street><bc:city>Richmond</bc:city><bc:zip>V7A 1N6</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Library Champions Project</title>
+      <description>
+        <![CDATA[<p>Are you a newcomer looking for:</p>
+<ul><li>Canadian volunteer work experience?</li><li>Information about library and other community services?</li><li>A way to give back to your community?</li><li>Better communication skills?</li><li>More confidence?</li><li>New friends and connections?</li><li>A better understanding of your community?</li></ul>
+<p>Become a Library Champion!</p>
+<p>Library Champions Project is&nbsp;a three month volunteer program. Through the project, Library&nbsp;Champions will gain a better understanding of the resources, services, and programs that Richmond Public Library provides. They&nbsp;will&nbsp;be trained on communication, presentation and&nbsp;outreach skills and&nbsp;use these skills to conduct outreach to&nbsp;promote the library's&nbsp;resources, services, and programs to other members of the community.</p>
+<p>Registration for the Fall 2026 cycle has now closed.&nbsp;</p>
+<p>Please check&nbsp;<a href="https://newtobc.ca/">https://newtobc.ca/</a>&nbsp;for Spring 2027&nbsp;Cycle registration.</p>
+<hr>
+<h3><strong>Accessibility</strong></h3>
+<p>RPL is working to reduce barriers and offer programs where everyone can participate equitably. Please <a href="mailto:%22accessibility%22%20%library@example.org%3e">click here to email</a> and let us know how we might make your library experience more comfortable and accessible. Information about the library’s accessible services can be found on our website, <a href="https://www.yourlibrary.ca/accessibility">click here to explore more</a>.</p>
+<hr>
+<h3><strong>Promotional Photo Guidelines</strong></h3>
+<p>Library representatives may take photos and videos for promotional purposes. If you prefer not to be photographed, please speak to a staff member.<br></p>
+<p>If you have any questions, please connect with library staff.</p>]]>
+      </description>
+      <link>https://yourlibrary.bibliocommons.com/events/6ac021fb035faf0033d9ef59</link>
+      <guid>https://yourlibrary.bibliocommons.com/events/6ac021fb035faf0033d9ef59</guid>       
+      <enclosure url="http://yourlibrary.bibliocommons.com/events/images/full/4dc8bc43677afe4fe7032de5a7dce25f/NewToBC_LC_28SEP2026-enewsletter.jpg" type="image/jpeg" length="0" />
+      <bc:start_date_local>2026-11-02T18:30</bc:start_date_local>
+      <bc:end_date_local>2026-11-02T20:30</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Library Resources &amp; Services</category><category domain="Type">Newcomer Programs</category><category domain="Audience">Adults</category><category domain="Language">English</category> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>  <item>
+      <title>Family Storytime</title>
+      <description>
+        <![CDATA[<p>Join us at the Brighouse branch in the Kids' Place Program room for songs, stories, rhymes and more at family storytime in the library!</p>
+<p>This is a drop-in program, no registration required.<br><br></p>
+
+<br class="Apple-interchange-newline"><br class="Apple-interchange-newline"><hr><h3><strong>Accessibility</strong></h3><p>RPL is working to reduce barriers and offer programs where everyone can participate equitably. Please <a href="mailto:%22accessibility%22%20%library@example.org%3e">click here to email</a> and let us know how we might make your library experience more comfortable and accessible. Information about the library’s accessible services can be found on our website, <a href="https://www.yourlibrary.ca/accessibility">click here to explore more</a>.</p><hr><h3><strong>Promotional Photo Guidelines</strong></h3><p>Library representatives may take photos and videos for promotional purposes. If you prefer not to be photographed, please speak to a staff member.<br></p><ul></ul><p>If you have any questions, please connect with library staff.</p>
+
+<p><br></p>]]>
+      </description>
+      <link>https://yourlibrary.bibliocommons.com/events/6927614af8747e3e00244838</link>
+      <guid>https://yourlibrary.bibliocommons.com/events/6927614af8747e3e00244838</guid>       
+      <enclosure url="http://yourlibrary.bibliocommons.com/events/images/full/cdcaf02125d3c0153bb8787b738ce628/storytime3.jpg" type="image/jpeg" length="0" />
+      <bc:start_date_local>2026-11-02T19:30</bc:start_date_local>
+      <bc:end_date_local>2026-11-02T20:00</bc:end_date_local>
+      <bc:is_cancelled>false</bc:is_cancelled>
+      <bc:is_featured>false</bc:is_featured>
+      <bc:is_featured_at_location>false</bc:is_featured_at_location>
+      <bc:is_virtual>false</bc:is_virtual> <category domain="Type">Child Development</category><category domain="Type">Literacy, Reading, Writing</category><category domain="Audience">Children-Preschool</category><category domain="Audience">Families</category><category domain="Language">English</category> <bc:location>
+        <bc:name>Brighouse</bc:name> <bc:id>B</bc:id><bc:latitude>49.163814</bc:latitude><bc:longitude>-123.14099570000002</bc:longitude><bc:number>100-7700</bc:number><bc:street>Minoru Gate</bc:street><bc:city>Richmond</bc:city><bc:zip>V6Y 1R8</bc:zip><bc:country>CA</bc:country>
+      </bc:location> <bc:registration_info>
+        <bc:is_required>false</bc:is_required>   <bc:is_full>false</bc:is_full>       </bc:registration_info>     </item>    </channel>
+</rss>
