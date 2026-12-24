@@ -364,7 +364,8 @@ function Play({ v, rec, song, looks, playing, told, from }: { v: TuneView; rec: 
     line = (
       <button type="button" className="tb-unmute" onClick={() => setSound(true)}>
         <Volume2 size={18} aria-hidden="true" />
-        {zh ? "声音关着，点这里打开" : "Sound is off. Tap to turn it on"}
+        {/* (short on the host's phone: 看答案 is beside it) */}
+        {isHost ? (zh ? "点这里开声音" : "Tap for sound") : zh ? "声音关着，点这里打开" : "Sound is off. Tap to turn it on"}
       </button>
     );
   else if (answering)
