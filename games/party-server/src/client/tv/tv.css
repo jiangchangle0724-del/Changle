@@ -783,6 +783,10 @@ body.is-flat .star-of {
   line-height: 1;
 }
 
+/* (what's kept on one line when it's too long for it: a clause of a step, a move's name) */
+.clause {
+  display: inline-block;
+}
 /* learning it: what to do on each count, under the video; whose turn it is at the top */
 .now {
   position: absolute;
@@ -852,6 +856,10 @@ body.has-tube .lesson {
   flex: 0 0 auto;
   min-width: calc(56 * var(--u));
   color: var(--n);
+}
+.coach-steps li span {
+  min-width: 0;
+  text-wrap: pretty;
 }
 .coach-steps li.is-now {
   background: #fff;

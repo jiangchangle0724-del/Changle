@@ -16,6 +16,7 @@ import { starsOf } from "../shared/stars";
 import { BeatJudge, goldOk, ratingOf, type Batch, type Judged, type Verdict } from "../shared/taps";
 import type { PhoneCamera } from "./camera";
 import { ClockSync, RoomSocket, ScreenAwake, TABLE, backToTable, clockText, getLang, setLang, tableUrl, tapTime, tr, wsUrl } from "./common";
+import { stayFresh } from "./fresh";
 import { MotionSense } from "./motion";
 import { bestScore, keepBest } from "./phone/best";
 import { Phone } from "./phone/ui";
@@ -252,6 +253,9 @@ function loadName(): string {
 
 // ---------- the room
 
+/** An old page loads itself anew between dances, when nobody's choosing one. */
+const opened = stayFresh(() => (sheet || ready ? null : state?.phase === "lobby" ? 0 : state?.phase === "results" ? 20 : null), SOLO ? parent : window);
+
 /** `back`: this tab was in the room already (a reload). */
 function join(back = false) {
   code = code.trim().toUpperCase();
@@ -280,6 +284,7 @@ function join(back = false) {
   if (!MotionSense.asks() && !SOLO) wakeMotion();
   sock = new RoomSocket(() => wsUrl(code, { id: myId, key: myKey, name: name.trim(), look: String(wishLook), lang: getLang() }), onMsg, (open) => {
     if (open) {
+      opened();
       burst(8);
       resend = true;
       toldHow = null;
