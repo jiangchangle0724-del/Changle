@@ -22,7 +22,7 @@
 /* The site's card about hiding the browser's toolbar (ui/ScreenHints.tsx) keeps to the shelf. Only a real iPhone
    gets it, and no browser that a script drives: turned sideways on a forehead, it stood over the word for
    everybody, and whoever wore it couldn't know. */
-:root:has(.pi-hand, .heads-stage, .pi-haul, .pi-podium, .pi-replay, .pi-reveal, .pi-camps, .pi-peek, .pi-board, .pi-outcome) .ui-hint {
+:root:has(.pi-hand, .heads-stage, .pi-haul, .pi-podium, .pi-replay, .pi-reveal, .pi-camps, .pi-code, .pi-peek, .pi-board, .pi-outcome) .ui-hint {
   display: none;
 }
 /* "No sound yet: tap the screen" (components/SoundNudge.tsx) isn't said here either. To an iPhone a swipe is no tap: the

@@ -91,6 +91,7 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { readStampTerms, STAMP_CODE } from "../engine/stamps";
 import { readInviteTerms } from "../engine/invite";
+import { seeker } from "../engine/alike";
 import { readAnnouncement } from "../engine/announce";
 import { readCustomerNote, type CustomerNote } from "../engine/customers";
 import { inHandsAt, issueShut, readIssue, readIssueAnswer, type Issue } from "../engine/issue";
@@ -98,7 +99,7 @@ import { HERE_NOTE_MAX, hereRings, hereShut } from "../engine/here";
 import { timelineOf, type StepKind } from "../engine/timeline";
 import { ASKER_RE, ASKS_PER_NETWORK, ORDER_QUESTIONS, QUESTION_ID_RE, QUESTIONS_KEPT, readAnswer, readQuestion } from "../engine/questions";
 import { GIFT_CODE, GIFT_SENDS_A_DAY, giftUntil, readGift } from "../engine/gifts";
-import { SINCE_HEADER, TAIL_HEADER, type ApiError, type AwayPage, type Same, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type RunOrder, type RunPage, type PaymentsPage, type PublicQuestion, type PublicReview, type VisitSaid, type QuestionsPage, type AmountChange, type CheckedPayment, type BulkMoved, type StepsPage, type AlsoPage, type BadgeMark, type PermitCheck, type BoardMoved, type BoardPage, type BookingCard, type BookingPage, type BookingNow, type LinePage, type LineMoved, type CustomCard, type CustomOffer, type CustomPage, type CustomSetup, type CustomsPage, type MyCustomsPage, type ShopCustom, type ShopCustomPage, type BookingSetup, type BookPage, type ScreenPage, type FloorSales, type MyShop, type ShopFloor, type MyBookingsPage, type Worded, type WordsPage, type CodesSetup, type TablePage, type WantMoved, type AccountOrders, type TopPage, type TopPut, type TakePage } from "../api";
+import { SINCE_HEADER, TAIL_HEADER, type ApiError, type AwayPage, type Same, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type RunOrder, type RunPage, type PaymentsPage, type PublicQuestion, type PublicReview, type VisitSaid, type QuestionsPage, type AmountChange, type CheckedPayment, type BulkMoved, type StepsPage, type AlsoPage, type BadgeMark, type PermitCheck, type BoardMoved, type BoardPage, type BookingCard, type BookingPage, type BookingNow, type LinePage, type LineMoved, type CustomCard, type CustomOffer, type CustomPage, type CustomSetup, type CustomsPage, type MyCustomsPage, type ShopCustom, type ShopCustomPage, type BookingSetup, type BookPage, type ScreenPage, type FloorSales, type MyShop, type ShopFloor, type MyBookingsPage, type Worded, type WordsPage, type CodesSetup, type TablePage, type WantMoved, type AccountOrders, type TopPage, type TopPut, type TakePage, type StockPage, type WaitState } from "../api";
 import { BASE } from "../base";
 import { appliedNotice, decidedNotice, readApplication, readDecision, type NewApplication } from "../engine/apply";
 import { changedFields, planEdit, type Used } from "../engine/edit";
@@ -154,10 +155,12 @@ import { contactHint, type AiItem, type AiXhs } from "../api";
 import { copiesOf, customPhotoKey, mediumFits, photoId, photoKey, issuePhotoKey, readCapped, serveIssuePhoto, servePhoto, servePrivate, MEDIUM_MAX, type PhotoType } from "./photos";
 import { serveMedia } from "./media";
 import { flush, notify, notifyReviews } from "./notify";
-import { actPass, askReviews, askVisits, dropSub, keepGoodSub, keepOpenSub, keepShopSub, keepSub, pushKeys, readActPass, remindBack, remindOpens, remindSlots, sendPushes, tellGifts, subsOf, tellKeepers, tellMornings, tellShopKeepers, testHostOf, announceArrival, tellArrived, REVIEW_PHONES_PER_RUN, type PushKind } from "./push";
+import { actPass, askReviews, askVisits, dropSub, keepGoodSub, keepOpenSub, keepShopSub, keepSub, pushKeys, readActPass, remindBack, remindOpens, remindSlots, sendPushes, tellGifts, subsOf, KEEPERS_PER_RUN, tellKeepers, tellMornings, tellShopKeepers, testHostOf, announceArrival, tellArrived, REVIEW_PHONES_PER_RUN, type PushKind } from "./push";
 import { clearDemoVisits, freshenDemos } from "./demo";
 import { clearDemoBookings, newestOf, takenAtShops, bookingByCode, bookingByKey, bookingsBetween, bookingsByCodes, bookingsSoon, boardsToday, broughtOf, changeBooking, countsOf, floorHoursOf, floorRowsOf, heldOf, insertBooking, lastStay, markBookingsTold, pastOf, ownPlanOf, planAt, planOf, savePlan, stayOf, toComeOf, type BoardToday } from "./bookings";
 import { giveAt, givesOf, givesWaiting, insertGive, renewGive, sawGive, takeGive } from "./give";
+import { isOut, readChanges, stockOrder } from "../engine/stock";
+import { addWait, dropWait, expireWaits, fillDaily, goodStands, letGo, phonesWaiting, setStock, stillWaits, stockOf, tellBack, wireWait } from "./stock";
 import { addNote, changeCustom, clearDemoCustoms, customByCode, customByKey, customPlanAt, customPlanOf, customsBring, customsByCodes, customShops, customsOf, customsToBring, customDaysOf, customGoodsOf, customSums, insertCustom, insertWritten, keepCustomPhoto, notesOf, openAtShop, openOf, customPhotosOf, ownCustomPlanOf, saveCustomPlan, sawCustom, shopPhotos, takenDays, theirPhotos, THE_THING, type KeptCustom } from "./customs";
 import { bookingNotice, customNotice } from "../engine/notice";
 import { aboutWait, aheadOf, exampleAhead, exampleCalls, exampleWait, lineDay, lineHolds, lineOpen, lineOver, lineRef, moveWaiter, noWait, readLineMove, readWaiter, SAMPLE_NO, sampleLine, waitingFor, type Waiter } from "../engine/line";
@@ -168,7 +171,7 @@ import { addWant, carryWants, clearWants, codesOf, saveCodes, settleWant, wantBy
 import { CUSTOM_SENT_MAX, customDays, customFrom, customOver, customOwed, customPhotos, customRef, customSaid, customToBring, CUSTOMS_PER_PHONE, exampleMove, moveCustom, readCustom, readCustomMove, readCustomNote, readCustomPlan, readWritten, refCustom, type CustomChange, type CustomMove, type CustomPlan } from "../engine/custom";
 import { besides, billOf, boardDays, BOOKING_CLOSE_MAX, BOOKING_REMIND, BOOKING_REMIND_BOOKED, bookingDays, bookingIcs, bookingPrice, bookingRef, BOOKINGS_PER_PHONE, dayNow, dayOf, heldBy, labelOf, mayChangeBooking, momentOf, moveBooking, openAt, readBooking, readBookingPlan, readMove, readOwnBooking, roomOf, sampleBookings, samplePast, spareNow, standing, stretchOf, waitsFor, withExtras, type Booking, type BookingMove, type BookingPlan, type Held, type Past, type Room } from "../engine/booking";
 import { ensureSchema, reading } from "./schema";
-import { keepOwnWord, sayDue, sayWords, shopWords, wordsDue, wordsOn } from "./words";
+import { goodWords, keepOwnWord, sayDue, sayWords, shopWords, wordsDue, wordsOn } from "./words";
 import {
   applicationAt,
   before,
@@ -177,7 +180,7 @@ import {
   hasPhoto, noteMedium, photoMedium, photosWithoutMedium, ownsPhoto, takeAiUse, monthlyAiUses, itemSections, recordAiBulk, aiBulkCounts,
   homeBook, pickupAvailability,
   insertApplication,
-  insertOffer, readMeals, readPacks, readTaxed,
+  insertOffer, readDailies, readMeals, readPacks, readTaxed,
   offerByKey,
   insertOrder,
   keepAccount,
@@ -551,11 +554,12 @@ async function givenHere(db: D1Database, slug: string, url: URL): Promise<{ key:
   return given?.slug === slug && given.takenBy === null ? { key, until: given.until } : null;
 }
 
-/** Use the merchant's order, with one extra row to tell whether to send a cursor.
- * Shop search keeps the same width and case folding as the input (SQLite lower is ASCII only). */
+/** Use the merchant's order, with one extra row to tell whether to send a cursor. What's typed in the shop's own search is looked
+ * for in what a good is called, in both languages (its translations, T82), and however it's written (T127, src/engine/alike.ts). */
 async function catalogPage(db: D1Database, { id, shopId }: { id: string; shopId: string }, now: number, after = "", q = "", filtered = false) {
-  const [rows, pasts] = await Promise.all([goodsOf(db, [id], q ? ITEMS_MAX : STORE_GOODS_MAX + 1, now, after, undefined, filtered), shopPasts(db, [shopId])]);
-  const matches = q ? rows.filter(g => `${g.name} ${g.variant} ${g.section}`.normalize("NFKC").toLowerCase().includes(q)) : rows;
+  const [rows, pasts, said] = await Promise.all([goodsOf(db, [id], q ? ITEMS_MAX : STORE_GOODS_MAX + 1, now, after, undefined, filtered), shopPasts(db, [shopId]), q ? goodWords(db, shopId) : null]);
+  const found = seeker(q);
+  const matches = said ? rows.filter((good) => found([good.name, good.variant, good.section].flatMap((one) => [one, said.get(one) ?? ""]).join(" "))) : rows;
   const goods = await withSold(db, matches.slice(0, STORE_GOODS_MAX), new Map([[id, shopId]]), pasts);
   const next = matches.length > STORE_GOODS_MAX ? goods[goods.length - 1].id : undefined;
   return { goods: goods.map(({ offerId, ...good }) => good), next };
@@ -572,7 +576,7 @@ async function seeShopGoods(db: D1Database, slug: string, url: URL, now: number)
     const rows = await goodsOf(db, [own.id], ids.length, now, "", ids);
     return json({ goods: rows.map(({ offerId, ...good }) => good) });
   }
-  const q = (url.searchParams.get("q") ?? "").normalize("NFKC").trim().toLowerCase();
+  const q = searchQuery(url);
   const filter = pickupFilter(url);
   if (filter === "bad") return refuse("bad");
   const times = pickupAvailability(db, now, filter, shop.id);
@@ -2004,6 +2008,41 @@ async function opensPush(req: Request, env: Env, offerId: string, now: number): 
   return json({ on } satisfies PushState);
 }
 
+/** Asks to hear that a good is back, from one network in a day: all of them, and for one good (past that it's thanked, and not counted again). */
+const WAITS_PER_NETWORK = 100;
+const WAITS_PER_GOOD = 20;
+const WAIT_RE = /^[0-9a-z]{20,40}$/;
+
+/** 到货告诉我 (T126): a phone waits for a good that's sold out, or no more, or asks whether it still does (told, or back meanwhile: no). */
+async function waitFor(req: Request, env: Env, offerId: string, itemId: string, now: number): Promise<Response> {
+  const db = env.DB;
+  const input = await body(req, PUSH_BODY_MAX);
+  if (!input || (input.do !== "on" && input.do !== "off" && input.do !== "check")) return refuse("bad");
+  if (input.do !== "on") {
+    if (typeof input.token !== "string" || !WAIT_RE.test(input.token)) return refuse("bad");
+    if (input.do === "check") return json({ on: await stillWaits(db, itemId, input.token) } satisfies WaitState);
+    await dropWait(db, itemId, input.token);
+    return json({ on: false } satisfies WaitState);
+  }
+  const sub = input.sub === undefined || input.sub === null ? null : readSub(input.sub, testHostOf(env));
+  if (input.sub && !sub) return refuse("bad");
+  // (noted already: where it can be told, now that its phone has said yes)
+  if (input.token !== undefined) {
+    if (typeof input.token !== "string" || !WAIT_RE.test(input.token) || !sub) return refuse("bad");
+    return json({ on: await wireWait(db, itemId, input.token, sub, readLang(input.lang)), token: input.token } satisfies WaitState);
+  }
+  const stands = await goodStands(db, offerId, itemId, now);
+  if (stands === "none") return refuse("notfound");
+  if (stands === "shut") return refuse("closed");
+  if (stands === "here") return json({ on: false, here: true } satisfies WaitState);
+  const token = makeCode(rand, 24, true);
+  if (stands === "example") return json({ on: true, token, demo: true } satisfies WaitState);
+  const network = await networkOf(req);
+  if ((await bump(db, `wait:${network}`, now)) > WAITS_PER_NETWORK) return refuse("limit");
+  if ((await bump(db, `wait:${itemId}:${network}`, now)) <= WAITS_PER_GOOD) await addWait(db, itemId, token, sub, readLang(input.lang), now);
+  return json({ on: true, token } satisfies WaitState, 201);
+}
+
 /** What a merchant wrote, for something the server itself says in a reader's language (a calendar's event, T103): these texts looked up, each said by what it gives. */
 async function sayer(db: D1Database, lang: "zh" | "en", slug: string, texts: string[]): Promise<(text: string) => string> {
   const words = new Map(Object.entries((await wordsOn(db, { slug, texts }).catch(() => null)) ?? {}));
@@ -2252,7 +2291,7 @@ async function startOffer(req: Request, db: D1Database, who: Who, slug: string, 
   const read = readOffer(input, now);
   if (!read.ok) return refuse(read.error, read.at === undefined ? {} : { at: read.at });
   if (!readAreas(input, read.offer.points)) return refuse("place");
-  if (!readPacks(input, read.offer.items) || !readMeals(input, read.offer.items) || !readTaxed(input, read.offer.items)) return refuse("item");
+  if (!readPacks(input, read.offer.items) || !readMeals(input, read.offer.items) || !readTaxed(input, read.offer.items) || !readDailies(input, read.offer.items, [], false)) return refuse("item");
   for (let tries = 0; tries < 3; tries++) {
     const id = makeCode(rand, OFFER_LENGTH, true);
     if (await insertOffer(db, shop.id, read.offer, id, () => makeCode(rand, 10, true), now, key ?? null)) return json({ id } satisfies Made, 201);
@@ -2317,7 +2356,7 @@ async function saveDoc(req: Request, db: D1Database, who: Who, offerId: string, 
   if (!plan.ok) return refuse(plan.error, plan.at === undefined ? {} : { at: plan.at });
   // an order came in between the reading and the writing, and it names something this would drop or outgrow
   if (!readAreas(input, plan.edit.points)) return refuse("place");
-  if (!readPacks(input, plan.edit.items, book.items) || !readMeals(input, plan.edit.items, book.items) || !readTaxed(input, plan.edit.items, book.items)) return refuse("item");
+  if (!readPacks(input, plan.edit.items, book.items) || !readMeals(input, plan.edit.items, book.items) || !readTaxed(input, plan.edit.items, book.items) || !readDailies(input, plan.edit.items, book.items, book.offer.kind === "store")) return refuse("item");
   // (门牌, T111: kept apart from its point; one not said, by a page from before it was asked, stays as it is)
   const doors = await pointDoors(db, offerId);
   for (const point of plan.edit.points) point.door ??= (point.id && doors.get(point.id)) || "";
@@ -2327,6 +2366,40 @@ async function saveDoc(req: Request, db: D1Database, who: Who, offerId: string, 
     return myDoc(db, who, offerId, now, revision);
   }
   return myDoc(db, who, offerId, now);
+}
+
+/** A list's shop, kind and name, for an account that may change what it sells; or why not. (Both asked for at once.) */
+async function listAt(db: D1Database, who: Who, offerId: string): Promise<{ shopId: string; offer: StockPage["offer"] } | Response> {
+  const [row, helping] = await Promise.all([
+    db.prepare("SELECT shop_id, kind, title FROM offers WHERE id = ?").bind(offerId).first<{ shop_id: string; kind: string; title: string }>(),
+    who.look || who.owner ? null : memberByOffer(db, offerId, who.email),
+  ]);
+  if (!row) return refuse("notfound");
+  const member = helping ?? (who.look || who.owner ? await roleAt(db, who, row.shop_id) : null);
+  return member && can(member.rights, "goods") ? { shopId: row.shop_id, offer: { id: offerId, kind: row.kind === "store" ? "store" : "group", title: row.title } } : refuse("forbidden");
+}
+
+/** 现在有多少 (T126): what there is of each of a list's goods now, and how many wait for it. */
+async function seeStock(db: D1Database, who: Who, offerId: string): Promise<Response> {
+  const [here, goods] = await Promise.all([listAt(db, who, offerId), stockOf(db, offerId)]);
+  return here instanceof Response ? here : json({ offer: here.offer, goods: stockOrder(goods) } satisfies StockPage);
+}
+
+/** …as the merchant just counted it. The phones that wait for one that's back are told at once, or in the morning where it's night. */
+async function countStock(req: Request, env: Env, ctx: ExecutionContext | undefined, who: Who, offerId: string, now: number): Promise<Response> {
+  const db = env.DB;
+  const [here, before] = await Promise.all([listAt(db, who, offerId), stockOf(db, offerId)]);
+  if (here instanceof Response) return here;
+  const input = await body(req, OFFER_BODY_MAX);
+  const changes = readChanges(input?.changes, new Map(before.map((good) => [good.id, good.step])));
+  if (!changes) return refuse("bad");
+  await setStock(db, offerId, changes, now);
+  const back = (await stockOf(db, offerId)).filter((good) => good.waiting && !isOut(good)).map((good) => good.id);
+  await letGo(db, back);
+  const [goods, phones] = await Promise.all([stockOf(db, offerId), phonesWaiting(db, back)]);
+  const day = byDay(now);
+  if (phones && day) await afterwards(ctx, tellBack(env, now, PUSH_SENDS_MAX, offerId).then(() => undefined));
+  return json({ offer: here.offer, goods: stockOrder(goods), ...(phones ? { told: { phones, now: day } } : {}) } satisfies StockPage);
 }
 
 /** What a shop says about itself, for its own people to read and change. */
@@ -4543,6 +4616,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (n === 3 && c === "opens.ics" && get) return opensCalendar(db, url, b, now);
     if (n === 4 && c === "goods" && ITEM_RE.test(d ?? "") && get) return seeGood(db, url, b, d);
     if (n === 5 && c === "goods" && ITEM_RE.test(d ?? "") && parts[4] === "questions" && post) return askOne(req, env, ctx, b, d, now);
+    if (n === 5 && c === "goods" && ITEM_RE.test(d ?? "") && parts[4] === "wait" && post) return waitFor(req, env, b, d, now);
     if (n === 3 && c === "code" && post) return checkCode(req, db, b, now);
     if (n === 4 && c === "invites" && ORDER_REF_RE.test(d ?? "") && get) return seeInvite(db, b, d);
   }
@@ -4757,6 +4831,10 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
       if (get) return myDoc(db, who, c, now);
       if (post) return saveDoc(req, db, who, c, now);
     }
+    if (n === 4 && b === "offers" && OFFER_RE.test(c ?? "") && d === "stock") {
+      if (get) return seeStock(db, who, c);
+      if (post) return countStock(req, env, ctx, who, c, now);
+    }
     if (n === 3 && b === "orders" && post) return moveOrder(req, env, ctx, who, c, now);
     if (n === 4 && b === "orders" && d === "issue" && post) return answerIssueOf(req, env, ctx, who, c, now);
     if (n === 4 && b === "orders" && d === "steps" && get) return myOrderSteps(db, who, c);
@@ -4868,6 +4946,7 @@ export default {
         await expireTerms(env.DB, Date.now()).catch(() => console.error("tuan search cleanup failed"));
         await expireTop(env.DB, Date.now()).catch(() => console.error("tuan top cleanup failed"));
         await expireRuns(env.DB, Date.now()).catch(() => console.error("tuan runs cleanup failed"));
+        await expireWaits(env.DB, Date.now()).catch(() => console.error("tuan waits cleanup failed"));
         // 示例店不过期: their group buys, 定时开团 and sales move forward (src/server/demo.ts)
         await freshenDemos(env.DB, Date.now()).catch(() => console.error("tuan demo refresh failed"));
         // (and the orders visitors placed there a week ago and more go: Steve, 2026-12-20)
@@ -4880,6 +4959,8 @@ export default {
       if (_event.scheduledTime && Math.floor((_event.scheduledTime % 86_400_000) / 600_000) === 138) await remindBack(env, _event.scheduledTime).catch((e) => console.error("tuan back tomorrow", e));
       // 热门 15: the best sellers, counted once a day, and each hour there's been an order while a month isn't a busy one
       if (daily || _event.scheduledTime % 3_600_000 < 600_000) await countBest(env.DB, Date.now(), !daily).catch((e) => console.error("tuan best sellers", e));
+      // 每天自动补 (T126): the first run of the day, on Vancouver's clock, puts back what's made every morning
+      await fillDaily(env.DB, Date.now()).catch((e) => console.error("tuan daily stock", e));
       await flush(env, Date.now());
       // 预约提醒: booked times within the hour, any time of day (an order's own words)
       const slots = (await remindSlots(env, Date.now()).catch((e) => (console.error("tuan slots soon", e), 10)))
@@ -4897,7 +4978,9 @@ export default {
       // 收藏提醒 and 上新提醒: the goods and the shops phones kept, a few each run, by day only (what
       // comes in the night waits for the morning); a failure here doesn't stop the mail, nor the mail this
       if (byDay(Date.now()) && !opened && !arrivals) {
-        await tellKeepers(env, Date.now()).catch((e) => console.error("tuan kept goods", e));
+        // 到货告诉我 (T126): the goods somebody waited for that are back, from the same few phones a run
+        const back = await tellBack(env, Date.now(), KEEPERS_PER_RUN).catch((e) => (console.error("tuan back in stock", e), KEEPERS_PER_RUN));
+        await tellKeepers(env, Date.now(), KEEPERS_PER_RUN - back).catch((e) => console.error("tuan kept goods", e));
         await tellShopKeepers(env, Date.now()).catch((e) => console.error("tuan kept shops", e));
         // 商家发券: the coupons shops sent, told by day like the rest of what isn't an order's own
         await tellGifts(env, Date.now()).catch((e) => console.error("tuan gifts", e));

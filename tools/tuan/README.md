@@ -86,7 +86,7 @@ Its own Cloudflare Worker (`tuan`) with its own D1 database (`changle-tuan`), li
 
 | Folder | What |
 | --- | --- |
-| `src/engine/` | The rules, with no browser and no Cloudflare in them: what a group buy is made of (`types.ts`), money and amounts (`money.ts`), 满减 and codes (`deals.ts`), taking and changing an order (`order.ts`), starting a group buy (`offer.ts`) and changing one (`edit.ts`), a shop (`shop.ts`), asking for a shop and the owner's answer (`apply.ts`), the merchant's sheets (`summary.ts`), a shop's best sellers (`hot.ts`), the orders as a spreadsheet (`csv.ts`) and the 接龙 text (`chain.ts`), who is shown what (`view.ts`), codes (`ids.ts`), phone numbers (`phone.ts`), Vancouver days (`time.ts`), tidying what people type (`text.ts`). |
+| `src/engine/` | The rules, with no browser and no Cloudflare in them: what a group buy is made of (`types.ts`), money and amounts (`money.ts`), 满减 and codes (`deals.ts`), taking and changing an order (`order.ts`), starting a group buy (`offer.ts`) and changing one (`edit.ts`), a shop (`shop.ts`), asking for a shop and the owner's answer (`apply.ts`), the merchant's sheets (`summary.ts`), a shop's best sellers (`hot.ts`), the orders as a spreadsheet (`csv.ts`) and the 接龙 text (`chain.ts`), who is shown what (`view.ts`), codes (`ids.ts`), phone numbers (`phone.ts`), Vancouver days (`time.ts`), tidying what people type (`text.ts`) and finding it however it's written (`alike.ts`). |
 | `src/api.ts` | What a phone and the server say to each other: every shape, every error code. |
 | `src/server/worker.ts` | The Worker: the routes (listed at the top of the file) and what each does. It serves the pages too: one file for all of them, with a group buy's name put in its page's title, and in the card its shared link becomes, with its first goods and its first picture (`og:description`, `og:image`; apps that show such cards use them, WeChat itself doesn't); a shop's card has its line (or the first line of what it says about itself) and its cover (or logo). |
 | `src/server/store.ts` | Everything kept in D1, read and written here and nowhere else (bookings in `bookings.ts`, custom orders in `customs.ts`, what a shop's past comes to in `past.ts`). |
@@ -478,6 +478,25 @@ cancellation, the merchant's mark) names the `rev` it was read at; if the order 
 changes nothing, and the server reads again and retries once. So a buyer changing an order while
 the merchant marks it paid can't leave the shelf and the orders disagreeing. The tests check that
 they agree after a crowd of orders, changes and cancellations at once.
+
+What a merchant reads and writes is **what's there now** (T126, `src/engine/stock.ts`), never the running total
+the table keeps: 10 in the field is ten on the counter, whatever's been ordered. The page sends the total made
+from it and the `sold` it saw, so an order that comes in while they type comes off it.
+
+* **库存** (`ui/StockSheet.tsx`, `StockBar.tsx`; `GET`/`POST /tuan/api/my/offers/<id>/stock`): all of a list's
+  goods on one sheet, a number each, without the editor: from 今天 (有人等到货, and what's running low) and
+  商品. What's sold out and waited for comes first. A save moves the list's revision on (`items.stock`), so an
+  editor open elsewhere hears before it saves over it.
+* **每天早上自动补货** (`items.daily`, `0088_waits.sql`): a shop's own good that's made every morning is there
+  again every morning, as much of it as ticked, whatever was left: the timer's first run of the day on
+  Vancouver's clock (`fillDaily`). Sold out before then, its page says 今天的卖完了 and how much there is
+  tomorrow. 先不卖 stops it.
+* **到货告诉我** (`ui/Wait.tsx`, `src/server/stock.ts`, the table `waits`): where the + was, on what's sold out. A row
+  a phone, with where it can be told if it said yes, and nobody's name. When it can be had again (the stock
+  sheet says so at once, by day; else the timer's next run), the phones that asked first are told, as many as
+  there are orders to be had, once; the rest at the next look if there's still some. A phone that can't be told
+  counts too: the good is kept there (收藏), and 我的 says 到货了. The shop sees how many wait: on 今天, on the
+  sheet, in the morning's word and in 每日小结. A row goes once it's told, taken back, or after ninety days.
 
 ### Who may see and do what
 
@@ -1143,7 +1162,8 @@ buys, bookings, and the latest reviews and questions on it.
   always there in the shop's own words too.
 * **The shop's own wording** (`/tuan/my/s/<shop>/words`, from 装修店铺): each text and how it reads, to put
   another way or give back to the translation. Its own wording is never written over, until the text itself changes.
-* The search looks in the translations too ("dumplings" finds 手工水饺).
+* The searches look in the translations too: home's ("dumplings" finds 手工水饺) and, since T127, a shop's own ("cake"
+  in 云朵烘焙).
 * **What's said away from the page** (T103) is in its reader's language too: a buyer's notifications (`inTheirs` in
   `src/server/push.ts`: the names are found in the line by `lineIn`, by the language the phone asked to be told in; a
   shop's own people read them as the shop wrote them), a calendar's event (`?lang=`), and the card a link becomes and
@@ -1153,6 +1173,27 @@ buys, bookings, and the latest reviews and questions on it.
 
 What's sent to Claude is the shop's public words, and the words of public reviews and questions: no names, numbers,
 addresses or orders (the privacy page says so).
+
+## 搜索，怎么写都找得到
+
+One word is written two ways here and one thing has several names: 餃子 and 饺子; 土豆, 薯仔 and 马铃薯 (T127, 2026-12-24;
+`src/engine/alike.ts`). Until then a search in traditional characters found nothing by itself, and waited for Claude.
+
+* **Both are compared in simplified characters**, what's typed and what it's looked for in, one character for one, so
+  what was found can be marked where it is. A character that's a word of its own in both (面 and 麵) counts as one: it
+  finds a little more, never less.
+* **Other names** (`NAMES`): what the mainland, Hong Kong and Taiwan each call it, one line a thing, food nearly all.
+  The longest name in what's typed counts (牛油果 is no butter), and what has the typed name itself comes first. A name
+  that's missing is one more line there.
+* **On the server** (`findGoods` in `src/server/store.ts`): the database puts the simplified character in place of each
+  traditional one that matters to this search (`comparedWith`), 28 at most, as an expression may be a hundred deep. A
+  shop's own search (`catalogPage` in `worker.ts`) reads its goods and compares them in the Worker (`seeker`).
+* **On the phone** (`src/client/alike.ts`): home's shops and group buys, and a merchant's orders, customers and words (陈
+  finds 陳小姐). The table is 16 KB, so it's a script of its own, fetched once somebody types Chinese in a search.
+* The table was made once, from Open Chinese Convert's dictionaries (`STCharacters.txt`, `TSCharacters.txt` of
+  opencc-data 1.4.2, Apache License 2.0: `src/engine/alike-licence.txt`, and `licences.txt` on the site).
+
+What a phone can't work out by itself, pinyin or a thing described, is still 聪明搜索's (`seeAlso` in `worker.ts`).
 
 ## 集点卡
 

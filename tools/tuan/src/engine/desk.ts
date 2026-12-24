@@ -6,6 +6,7 @@ import { waitingHere } from "./here";
 import type { BookedOrder } from "./order";
 import { tailOf } from "./phone";
 import { dueOf } from "./summary";
+import { asCompared } from "./text";
 import { vancouverDay } from "./time";
 import type { How, OrderStatus, Unit } from "./types";
 
@@ -156,16 +157,16 @@ export function deskGroups(orders: readonly DeskOrder[], view: DeskView, now: nu
   return shown.length ? [{ key: view, orders: [...shown].sort(oldest) }] : [];
 }
 
-/** Does an order answer what's typed: a name, the last four of a number, the order's code or its place in the list ("#12"), or something in it? */
-export function deskFinds(order: DeskOrder, typed: string): boolean {
-  const wanted = typed.normalize("NFKC").trim().toLowerCase();
+/** Does an order answer what's typed: a name, the last four of a number, the order's code or its place in the list ("#12"), or something in it? `plain`: how texts are compared (陈 finds 陳: src/client/alike.ts). */
+export function deskFinds(order: DeskOrder, typed: string, plain: (text: string) => string = asCompared): boolean {
+  const wanted = plain(typed).trim();
   if (!wanted) return true;
   const seq = /^#(\d+)$/.exec(wanted);
   if (seq) return order.seq === Number(seq[1]);
   const digits = wanted.replace(/[\s()+.\p{Pd}]/gu, "");
   if (/^\d{4,}$/.test(digits) && order.tail === digits.slice(-4)) return true;
   if (/^\d{1,3}$/.test(wanted)) return order.seq === Number(wanted) || order.tail.includes(wanted);
-  return [order.name, order.code, order.place, ...order.lines.map((line) => line.name)].some((text) => text.normalize("NFKC").toLowerCase().includes(wanted));
+  return [order.name, order.code, order.place, ...order.lines.map((line) => line.name)].some((text) => plain(text).includes(wanted));
 }
 
 /** The next hand-overs with a time booked, the soonest first: how many wait at each. */

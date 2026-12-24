@@ -14,7 +14,7 @@ import type { CustomerNote } from "../src/engine/customers";
 import type { Issue } from "../src/engine/issue";
 import { env } from "cloudflare:workers";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type MinePage, type GiftsPage, type Moved, type MyHome, type MyOfferDoc, type DeskPage, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type ShopGoods, type ShopPage, type HelpfulState, type InviteCard, type CustomersPage, type PublicQuestion, type QuestionsPage, type BulkMoved, type StepsPage, type HelpersPage, type PaymentsPage, type ReportPage } from "../src/api";
+import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type MinePage, type GiftsPage, type Moved, type MyHome, type MyOfferDoc, type DeskPage, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type WaitState, type ReviewsPage, type ShopGoods, type ShopPage, type HelpfulState, type InviteCard, type CustomersPage, type PublicQuestion, type QuestionsPage, type BulkMoved, type StepsPage, type HelpersPage, type PaymentsPage, type ReportPage } from "../src/api";
 import testShopAddress from "../migrations/0003_test_shop_address.sql";
 import agreementFile from "../migrations/0060_order_agreement.sql";
 import listedFile from "../migrations/0006_listed.sql";
@@ -27,6 +27,7 @@ import { vancouverDay, vancouverTime } from "../src/engine/time";
 import { networkOf, sha256 } from "../src/server/gate";
 import { sendSummaries } from "../src/server/notify";
 import { actPass, announceArrival, askReviews, askVisits, tellArrived, pushKeys, remindOpens, remindSlots, tellGifts, tellKeepers, tellShopKeepers } from "../src/server/push";
+import { tellBack } from "../src/server/stock";
 import { slotText, clockOf, momentText } from "../src/engine/slots";
 import { statements } from "../src/server/schema";
 import type { Notice } from "../src/server/mail";
@@ -4743,6 +4744,71 @@ describe("手机推送", () => {
     await set("UPDATE offers SET status = 'draft' WHERE id = ?", at.id);
     await tellKeepers(env, Date.now());
     expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM push_subs WHERE kind = 'good' AND endpoint = ?").bind(keeper.endpoint).first<{ n: number }>())?.n).toBe(0);
+  });
+
+  it("到货告诉我 (T126): phones that asked of a sold-out good hear it's back, the first to ask first, as many as there are to have; once, and not twice where the phone keeps it too", async () => {
+    const at = await start();
+    const rice = at.item("五常大米");
+    const phones = await Promise.all(["wait-1", "wait-2", "wait-3"].map(phone));
+    const ask = (sub?: unknown) => post<WaitState>(`/offers/${at.id}/goods/${rice}/wait`, { do: "on", lang: "zh", ...(sub ? { sub } : {}) });
+    const set = (sql: string, ...values: unknown[]) => env.DB.prepare(sql).bind(...values).run();
+    const waiting = async () => (await env.DB.prepare("SELECT COUNT(*) AS n FROM waits WHERE item_id = ?").bind(rice).first<{ n: number }>())?.n;
+    // it can be had: nothing to wait for
+    expect((await ask(phones[0].sub)).data).toEqual({ on: false, here: true });
+    await set("UPDATE items SET stock = sold WHERE id = ?", rice);
+    // the second keeps it too (收藏提醒), and saw it sold out
+    expect(said(await post("/goods/push", { do: "on", sub: phones[1].sub, lang: "zh", goods: [{ offerId: at.id, itemId: rice }] }))).toBe("ok");
+    const tokens = [];
+    for (const [n, one] of phones.entries()) {
+      // (the first is noted before its phone has said that it may be told, as the page does; then it's told where)
+      const got = (await ask(n ? one.sub : undefined)).data;
+      expect(got).toEqual({ on: true, token: expect.stringMatching(/^[0-9a-z]{24}$/) });
+      if (!n) expect((await post<WaitState>(`/offers/${at.id}/goods/${rice}/wait`, { do: "on", token: got.token, sub: one.sub, lang: "zh" })).data).toEqual({ on: true, token: got.token });
+      tokens.push(got.token!);
+      await set("UPDATE waits SET created_at = ? WHERE token = ?", Date.now() - (10 - n) * 60_000, got.token);
+    }
+    // (asked again: the same phone, once; and one that can't be told counts)
+    tokens[2] = (await ask(phones[2].sub)).data.token!;
+    expect((await ask()).data.on).toBe(true);
+    expect(await waiting()).toBe(4);
+    expect(said(await ask({ endpoint: "https://elsewhere.example/x", keys: { p256dh: "a", auth: "b" } }))).toBe("400 bad");
+    await pushed();
+    const look = async (most = 10) => {
+      const told = await tellBack(env, Date.now(), most, undefined);
+      const all = await pushed();
+      const read = await Promise.all(phones.map((one) => Promise.all(to(all, one.endpoint).map(one.read))));
+      expect(read.flat()).toHaveLength(told);
+      return read.map((messages) => messages.map((one) => `${one.t} | ${one.b} | ${one.u}`));
+    };
+    expect(await look()).toEqual([[], [], []]);
+    // two of it are back: the first two hear, and the one that can't be told waits no more
+    const word = `你等的商品到货了 | 五常大米 10kg · $38.00 · 大米团（测试） | /tuan/t/${at.id}/${rice}`;
+    await set("UPDATE items SET stock = sold + 2000 WHERE id = ?", rice);
+    expect(await look()).toEqual([[word], [word], []]);
+    expect(await waiting()).toBe(1);
+    const check = async (token: string) => (await post<WaitState>(`/offers/${at.id}/goods/${rice}/wait`, { do: "check", token })).data;
+    expect([await check(tokens[0]), await check(tokens[2])]).toEqual([{ on: false }, { on: true }]);
+    // (the second isn't told again by 收藏提醒 that it's back)
+    await tellKeepers(env, Date.now());
+    expect(to(await pushed(), phones[1].endpoint)).toHaveLength(0);
+    // still some: the third hears at the next look, and nobody after
+    expect(await look()).toEqual([[], [], [word]]);
+    expect(await look()).toEqual([[], [], []]);
+    expect(await waiting()).toBe(0);
+    // taken back: not told
+    await set("UPDATE items SET stock = sold WHERE id = ?", rice);
+    const { token } = (await ask(phones[0].sub)).data;
+    expect((await post<WaitState>(`/offers/${at.id}/goods/${rice}/wait`, { do: "off", token })).data).toEqual({ on: false });
+    await set("UPDATE items SET stock = NULL WHERE id = ?", rice);
+    expect(await look()).toEqual([[], [], []]);
+    // a list that takes no orders has nothing to wait for, nor a good there isn't
+    await set("UPDATE items SET stock = sold WHERE id = ?", rice);
+    await set("UPDATE offers SET status = 'closed' WHERE id = ?", at.id);
+    expect(said(await ask(phones[0].sub))).toBe("409 closed");
+    expect(said(await post(`/offers/${at.id}/goods/nosuchgood/wait`, { do: "on" }))).toBe("404 notfound");
+    expect(said(await post(`/offers/${at.id}/goods/${rice}/wait`, { do: "check", token: "x" }))).toBe("400 bad");
+    // (where to be told, for one that waits no more)
+    expect((await post<WaitState>(`/offers/${at.id}/goods/${rice}/wait`, { do: "on", token: tokens[0], sub: phones[0].sub })).data.on).toBe(false);
   });
 
   it("预约提醒: within the hour before the time booked, the phones that asked of an order are told once; not one booked late, cancelled or handed over", async () => {

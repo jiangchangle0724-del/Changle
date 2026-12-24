@@ -14,8 +14,9 @@ import type { Right } from "../engine/helpers";
 import type { GiftTerms } from "../engine/gifts";
 import type { PayWays } from "../engine/pay";
 import type { XhsInput } from "../engine/xhs";
+import type { StockChange } from "../engine/stock";
 import { lookingAt, lookToken } from "./look";
-import { SINCE_HEADER, TAIL_HEADER, type AiItem, type AwayPage, type Same, type LinePage, type ApiError, type CodeCheck, type CouponsPage, type HelpersPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type AlsoPage, type Made, type MineCard, type MinePage, type BulkMove, type BulkMoved, type CheckedPayment, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopGoods, type ShopPage, type AiXhs, type OwnerTasks, type PermitCheck, type BookingCard, type BookingPage, type BookPage, type MyBookingsPage, type CustomCard, type CustomOffer, type CustomPage, type MyCustomsPage, type Worded, type WordsPage, ACCOUNT_HEADER, type AccountOrders, type TopPage, type TopPut } from "../api";
+import { SINCE_HEADER, TAIL_HEADER, type AiItem, type AwayPage, type StockPage, type WaitInput, type WaitState, type Same, type LinePage, type ApiError, type CodeCheck, type CouponsPage, type HelpersPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type AlsoPage, type Made, type MineCard, type MinePage, type BulkMove, type BulkMoved, type CheckedPayment, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopGoods, type ShopPage, type AiXhs, type OwnerTasks, type PermitCheck, type BookingCard, type BookingPage, type BookPage, type MyBookingsPage, type CustomCard, type CustomOffer, type CustomPage, type MyCustomsPage, type Worded, type WordsPage, ACCOUNT_HEADER, type AccountOrders, type TopPage, type TopPut } from "../api";
 import { keep, forget as forgetAnswers } from "./kept";
 import { BASE } from "../base";
 import { CODE_RE } from "../engine/deals";
@@ -205,6 +206,18 @@ export function keepGood(good: Omit<KeptGood, "at">, keep: boolean): KeptGood[] 
   write("tuan.goods", JSON.stringify(kept));
   return kept;
 }
+/** 到货告诉我 (T126): the goods this phone waits for, each with what it was given to take it back with. */
+const waits = (): Record<string, string> => {
+  const kept = readJson<Record<string, unknown>>("tuan.waits", {});
+  return Object.fromEntries(Object.entries(kept).filter((one): one is [string, string] => typeof one[1] === "string").slice(-GOODS_KEPT_MAX));
+};
+export const waitHere = (offerId: string, itemId: string): string | undefined => waits()[`${offerId}:${itemId}`];
+export function noteWait(offerId: string, itemId: string, token: string | null): void {
+  const { [`${offerId}:${itemId}`]: _was, ...others } = waits();
+  write("tuan.waits", JSON.stringify(token ? { ...others, [`${offerId}:${itemId}`]: token } : others));
+}
+export const askWait = (offerId: string, itemId: string, input: WaitInput): Promise<WaitState> => ask(`/offers/${offerId}/goods/${itemId}/wait`, { method: "POST", body: input });
+
 /** The goods this phone kept, as they stand now. */
 export const lookGoods = buyerRead((goods: { offerId: string; itemId: string }[]): Promise<LookPage> => ask("/goods/look", { method: "POST", body: { goods } }));
 /** How long a good back in stock says 到货了: three days from when it was seen back. */
@@ -976,6 +989,9 @@ export const getMyShop = (slug: string): Promise<MyShopPage> => merchant(`/my/sh
 /** 休息几天 (T112): the days a shop is away, and what stands for the days asked about; and set, or put off. */
 export const getAway = (slug: string, from = "", until = ""): Promise<AwayPage> => ask(`/my/shops/${slug}/away${from ? `?from=${from}&until=${until}` : ""}`, { signedIn: true });
 export const saveAway = (slug: string, days: Away | { off: true }): Promise<AwayPage> => ask(`/my/shops/${slug}/away`, { method: "POST", body: days, signedIn: true });
+/** 现在有多少 (T126): what there is of a list's goods now; and as it was just counted. */
+export const getStock = (offerId: string): Promise<StockPage> => ask(`/my/offers/${offerId}/stock`, { signedIn: true });
+export const saveStock = (offerId: string, changes: StockChange[]): Promise<StockPage> => ask(`/my/offers/${offerId}/stock`, { method: "POST", body: { changes }, signedIn: true });
 /** 商家发券: the shop's buyers by choice, its sendings; and a sending. */
 export const getMyGifts = (slug: string): Promise<GiftsPage> => ask(`/my/shops/${slug}/gifts`, { signedIn: true });
 /** 顾客名单: a shop's customers, for its people. */

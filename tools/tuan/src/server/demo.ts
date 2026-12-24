@@ -67,8 +67,8 @@ export async function freshenDemos(db: D1Database, now: number): Promise<void> {
   ]);
 }
 
-/** A good with a count that has little of it left. */
-const low = `stock IS NOT NULL AND stock - sold < ${LOW_LEFT} * least`;
+/** A good with a count that has little of it left. (Not the one that's sold out to show what 到货告诉我 is, with its made-up few who wait, nor one that's back every morning by itself: 0088_waits.sql.) */
+const low = `stock IS NOT NULL AND stock - sold < ${LOW_LEFT} * least AND daily IS NULL AND id NOT IN (SELECT item_id FROM waits)`;
 
 /** A visitor's order at a demo shop is kept this long (Steve, 2026-12-20: 每天删掉 7 天前访客下的示例订单，样例单保留). */
 export const VISITS_KEPT = 7 * DAY;
@@ -92,6 +92,8 @@ export async function clearDemoVisits(db: D1Database, now: number): Promise<numb
     // (anything else that hangs on it goes with it: ON DELETE CASCADE)
     // (how many by what comes back: `changes` counts what the triggers wrote too, 0077_tallies.sql)
     db.prepare(`DELETE FROM orders WHERE code IN (${old}) RETURNING code`).bind(now - VISITS_KEPT),
+    // (the one that's sold out for show stays so, whatever came back to it: T126)
+    db.prepare(`UPDATE items SET stock = sold WHERE stock != sold AND id IN (SELECT item_id FROM waits) AND offer_id IN (SELECT id FROM offers WHERE shop_id IN (${DEMO}))`),
   ]);
   return done[3].results.length;
 }

@@ -276,6 +276,7 @@ export function morningMessage(lang: PushLang, day: Morning): PushMessage {
     day.booked > 0 && (hand ? (zh ? `${day.booked} 个预约${from(day.bookedAt)}` : `${s(day.booked, "booking")}${from(day.bookedAt)}`) : zh ? `第一个 ${clockOf(day.bookedAt ?? 0)}` : `The first at ${clockOf(day.bookedAt ?? 0)}`),
     day.closes && (day.closing > 1 && (hand || day.booked) ? (zh ? `${day.closing} 个团截单` : `${day.closing} group buys close`) : zh ? `${day.closes.title} ${clockOf(day.closes.at)} 截单` : `${day.closes.title} closes at ${clockOf(day.closes.at)}`),
     day.waiting > 0 && (hand || day.booked || day.closing ? (zh ? `${day.waiting} 单等你确认` : `${day.waiting} to confirm`) : zh ? "点开看看" : "Tap to have a look"),
+    day.wanted > 0 && (zh ? `${day.wanted} 人等到货` : `${day.wanted} waiting for a restock`),
   ];
   return { t, b: parts.filter(Boolean).join(" · "), u: "/tuan/my", g: "morning" };
 }
@@ -393,4 +394,12 @@ export function keptMessage(news: "cheaper" | "back", lang: PushLang, good: Kept
     return zh ? ["你收藏的商品降价了", `${name} · ${per(good.price)}（原来 ${per(was)}）· ${good.shop.name}`] : ["A good you kept costs less", `${name} · ${per(good.price)} (was ${per(was)}) · ${good.shop.name}`];
   })();
   return { t, b, u: `/tuan/t/${good.offerId}/${good.itemId}`, g: `good-${good.itemId}` };
+}
+
+/** 到货告诉我 (T126): a good this phone waited for is there again. Told once, and a tap opens its page. */
+export function stockedMessage(lang: PushLang, good: KeptNow): PushMessage {
+  const zh = lang === "zh";
+  const name = `${good.name}${good.variant ? ` ${good.variant}` : ""}`;
+  const price = `${dollars(good.price)}${weighed(good.unit) ? `/${priceUnit(good.unit, zh)}` : ""}`;
+  return { t: zh ? "你等的商品到货了" : "Back in stock", b: `${name} · ${price} · ${good.shop.name}`, u: `/tuan/t/${good.offerId}/${good.itemId}`, g: `good-${good.itemId}` };
 }

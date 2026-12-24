@@ -143,8 +143,8 @@ async function turnOn(where: PushWhere): Promise<"on" | "denied" | "failed"> {
   );
 }
 
-/** The browser's subscription, made with the Worker's key, and the Worker told; it throws if any of that can't be done. */
-async function subscribe(where: PushWhere): Promise<void> {
+/** The browser's subscription, made with the Worker's key; it throws if it can't be made. */
+async function phone(): Promise<PushSubscription> {
   const worker = await within(navigator.serviceWorker.ready, 8000);
   const { key } = await getPushKey();
   const wanted = unb64u(key);
@@ -154,8 +154,16 @@ async function subscribe(where: PushWhere): Promise<void> {
     await sub.unsubscribe();
     sub = null;
   }
-  sub ??= await worker.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: wanted });
-  const told = await tell(where, inputOf(sub, true));
+  return sub ?? (await worker.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: wanted }));
+}
+/** Where this phone can be told, asked for from a tap (到货告诉我, Wait.tsx): its permission first, then its subscription; null where it can't be, or won't. */
+export async function phoneFrom(): Promise<PushInput["sub"] | null> {
+  if (pushCan() !== "yes" || (await Notification.requestPermission()) !== "granted") return null;
+  return phone().then((sub) => inputOf(sub, true).sub, () => null);
+}
+/** …and the Worker told; it throws if any of that can't be done. */
+async function subscribe(where: PushWhere): Promise<void> {
+  const told = await tell(where, inputOf(await phone(), true));
   // (开团提醒: a group buy that opened meanwhile kept nothing, and says so)
   const kept = where.kind !== "opens" || told.on;
   if (where.kind !== "promo") note(where, kept);
