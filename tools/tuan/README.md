@@ -97,7 +97,7 @@ Its own Cloudflare Worker (`tuan`) with its own D1 database (`changle-tuan`), li
 | `src/server/photos.ts` | Pictures of the goods: reading the two copies a phone sends, and handing them out (below). |
 | `src/server/gate.ts` | The daily allowances. |
 | `src/server/schema.ts` | Applies `migrations/` (numbered files, each once, in order) when the Worker starts. Nothing to run by hand. |
-| `src/client/` | The pages, in Preact: `main.tsx` (which page an address is; a buyer's pages), `my.tsx` (the merchant's pages, a script of their own), `ui/Offer.tsx` (a group buy and checkout), `ui/Order.tsx`, `ui/Home.tsx` (the goods), `ui/AllGoods.tsx` (全部商品), `ui/Shops.tsx` (商家), `ui/Cards.tsx` (what those two share: the search, the kinds, a shop's small card), `ui/Shop.tsx` (a shop's own page), `ui/My.tsx` (a merchant's home, and what a merchant's page says when it can't show its content), `ui/MyOffer.tsx` (a group buy's orders and sheets), `ui/sheets.ts` (the sheets as text to copy), `ui/Editor.tsx` (starting a group buy and changing one), `ui/photos.ts` (a picture made ready on the phone), `ui/ShopEdit.tsx` (what a shop says, for its merchant), `ui/Apply.tsx` (the way in, asking for a shop a step at a time, and where the asking stands), `ui/Review.tsx` (the owner answering), `ui/Owner.tsx` (the owner's panel), `ui/common.tsx` (the bar, sheets, the stepper, the copy button), `api.ts` (talking to the server, and what this phone remembers), `i18n.ts` and `i18n-my.ts` (every line, in Chinese and English), `styles.css`, and the site's `tokens.css` and fonts. |
+| `src/client/` | The pages, in Preact: `main.tsx` (which page an address is; a buyer's pages), `my.tsx` (the merchant's pages, a script of their own), `ui/Offer.tsx` (a group buy and checkout), `ui/Order.tsx`, `ui/Home.tsx` (the goods), `ui/AllGoods.tsx` (全部商品), `ui/Quick.tsx` (a tile with its +), `ui/Shops.tsx` (商家), `ui/Cards.tsx` (what those two share: the search, the kinds, a shop's small card), `ui/Shop.tsx` (a shop's own page), `ui/My.tsx` (a merchant's home, and what a merchant's page says when it can't show its content), `ui/MyOffer.tsx` (a group buy's orders and sheets), `ui/sheets.ts` (the sheets as text to copy), `ui/Editor.tsx` (starting a group buy and changing one), `ui/photos.ts` (a picture made ready on the phone), `ui/ShopEdit.tsx` (what a shop says, for its merchant), `ui/Apply.tsx` (the way in, asking for a shop a step at a time, and where the asking stands), `ui/Review.tsx` (the owner answering), `ui/Owner.tsx` (the owner's panel), `ui/common.tsx` (the bar, sheets, the stepper, the copy button), `api.ts` (talking to the server, and what this phone remembers), `i18n.ts` and `i18n-my.ts` (every line, in Chinese and English), `styles.css`, and the site's `tokens.css` and fonts. |
 | `scripts/build.mjs` | Builds the pages into `dist/client/tuan` (esbuild). wrangler runs it before `wrangler dev` and `wrangler deploy`. |
 | `tests/` | The rules (`engine.test.ts`), the Worker with a local database, pages included (`api.test.ts`), the design rules (`design.test.mjs`), and phones in browsers (`e2e/flow.spec.ts` for a buyer, `e2e/merchant.spec.ts` for a merchant and the owner, `e2e/editor.spec.ts` for starting and changing a group buy, `e2e/a11y.spec.ts` for every main screen read by axe as the site's are, nothing serious or critical allowed, `e2e/help.ts` for what they share). `rooms/` is a stand-in for the rooms server, with the made-up accounts in `accounts.ts`. |
 
@@ -831,6 +831,11 @@ Steve, 2026-12-24 (T129): 「商家也许在下面开第四个分类。这样首
   `day`, `area` and `method`) is asked for as the last one's end comes near, before anybody waits for it. What came is
   kept while the app is open, ten minutes, so back from a good finds the list as long as it was, at the same place. No
   network: a button to try again. At the end, the way to 商家.
+* **A + on each tile** (T130, `ui/Quick.tsx`; in 为你推荐, 限时特价 and a search's goods too): into the cart from where it
+  stands. Its picture flies to 购物车 along the bottom (`flyToCart` in `ui/fly.ts`; in the header on a computer), and − 1 +
+  stands where the + was. It's the same cart as on its shop's or its group buy's page, one each, so 购物车 has a card a shop.
+  One with options, or by the pound, opens its page to choose; a sold-out one has none. 购物车 along the bottom counts the
+  different goods in all of them, and follows as they change, here or in another tab (`hearCarts` in `src/client/api.ts`).
 * **The kinds** are those with a good to be had (`all.kinds`). Once their pictures are scrolled out of sight they stand under
   the search by name; one picked there starts the list under them.
 * **Searching on home** finds goods, group buys, and shops as small cards, which come first where a shop is called that. A
@@ -840,14 +845,14 @@ Steve, 2026-12-24 (T129): 「商家也许在下面开第四个分类。这样首
 * **商家** (`ui/Shops.tsx`) finds a shop by its name, its words, or what it sells, and by what it offers (`?has=`: `free`,
   `book`, `make`, `group`, `door`, `health`; only what some shop has is there to pick). Both pages draw from one answer, so
   going from one to the other asks nothing.
-* `tests/goods.test.ts` and `tests/e2e/shops.spec.ts` go through them.
+* `tests/goods.test.ts`, `tests/e2e/shops.spec.ts` and `tests/e2e/quick.spec.ts` go through them.
 
 ## 进行中的在购物车里
 
 What this phone ordered, booked or asked to have made, and isn't over, is on the cart's page, over what isn't ordered yet
 (T113; Steve, 2026-12-22: 「进行中的订单搬到购物车里面」; on home before). `src/client/going.ts` says what counts, as the
 phone last saw each; the page asks where they stand. Over a cart with something in it two orders show, the rest at a tap.
-The cart's tab says how many carts have something in them; with none, a green dot says something's under way. A number in
+The cart's tab says how many goods are in the carts; with none, a green dot says something's under way. A number in
 a line (排队等位) is on home too, over everything: it's minutes from its turn. 我的 still has them all, and the ones before.
 
 ## 预约时间
