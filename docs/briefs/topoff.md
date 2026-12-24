@@ -33,6 +33,7 @@ changle.ca/g/top-it-off，2026-12-24 做的。手机就是一杯水：躺着平�
 ## 记住
 
 - `useEffect(() => window.scrollTo(…))` 会让整页崩：新的 Chrome 里 `scrollTo` 返回一个 Promise，React 把它当清理函数。写成 `() => void window.scrollTo(…)`。
+- 加一个游戏时，`tests/visual/found.spec.ts` 里英文首页的游戏数要加一，不然更新参考截图的那一步会停下来。
 
 ## 剩下的
 
