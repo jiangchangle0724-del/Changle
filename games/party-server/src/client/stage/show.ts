@@ -11,6 +11,7 @@ import { themeOf } from "../../shared/themes";
 import { Dancer } from "./dancer";
 import { playerDress } from "./dress";
 import { gripsOf } from "./hands";
+import { Prints, handsOf, reachOf } from "./prints";
 import type { Pack } from "./pack";
 import { Props } from "./props";
 import { Stickers } from "./stickers";
@@ -48,6 +49,18 @@ export interface Moment {
   sides: readonly [left: number, right: number];
   /** an upright screen: how much of its height the words (and the video) take at the top and at the bottom */
   heights?: { top: number; bottom: number } | null;
+  /** a lesson looks closer: at the feet, or at the hands */
+  focus?: "feet" | "hands" | null;
+  /** the footprints of this move on the floor, at this beat of its eight counts (before 0: counting in); `round`: over and over */
+  prints?: { id: string; p: number; round?: boolean } | null;
+  /** the coach from behind, facing the way its pupils do: its right is still on their right */
+  behind?: boolean;
+  /** how loud the teacher is speaking (0 to 1): the mouth moves with it */
+  mouth?: number;
+  /** how much of the picture's height a lesson's words take along the bottom */
+  low?: number;
+  /** ... and at the top (what to do now, over the coach's head) */
+  high?: number;
   /** page clock (ms) */
   local: number;
 }
@@ -98,6 +111,8 @@ export class Show {
   private readonly flow = new Flow();
   /** what's in the coach's hands */
   private readonly props = new Props();
+  /** the lesson's footprints */
+  private readonly prints = new Prints();
   private readonly flows = new Flow();
   private song: string | null | undefined;
   private change: { to: string | null; t: number; done: boolean } | null = null;
@@ -116,6 +131,7 @@ export class Show {
     this.world = new World(reduced, env);
     this.coach = wardrobe.dressed(null)!;
     this.world.cast.add(this.coach.mesh);
+    this.world.lay(this.prints.mesh);
     this.troupe = new Troupe(pack, this.world, reduced);
     this.stickers = new Stickers(this.world.renderer, wardrobe, this.world.scene.environment);
   }
@@ -212,12 +228,17 @@ export class Show {
   private aim(m: Moment): View {
     const asp = this.w / Math.max(1, this.h);
     // (upright: the coach head to toe, arms up, in the middle of what the words leave free)
-    if (m.heights) {
-      const { top, bottom } = m.heights;
+    // (a lesson's feet: from the hips down, as wide as its steps go; its hands: from the hips up)
+    const wide = m.focus === "feet" ? 2 * Math.max(0.52, m.prints ? reachOf(m.prints.id, this.big) : 0.6) + 0.1 : 0;
+    const hands = m.focus === "hands" && m.doing.kind === "move" ? handsOf(m.doing.id, this.big) : { top: 2.1, wide: 0.8 };
+    const HIPS = 0.74;
+    const heights = m.heights ?? (asp < 1 && m.focus !== undefined ? { top: 0.14, bottom: m.low ?? 0 } : null);
+    if (heights) {
+      const { top, bottom } = heights;
       const free = Math.max(0.2, 1 - top - bottom);
-      const need = m.scene === "lobby" ? 2.1 : 2.28;
-      const tall = Math.max(need / free, 1.74 / asp);
-      return { tall, y: need / 2 - 0.1 + tall * (0.5 - bottom - free / 2), eye: 1.5, pan: 0 };
+      const [low, need, across] = m.focus === "feet" ? [-0.14, 1.2, wide] : m.focus === "hands" ? [HIPS, hands.top - HIPS, 2 * hands.wide + 0.06] : m.scene === "lobby" ? [-0.1, 2.1, 1.74] : [-0.1, 2.28, 1.74];
+      const tall = Math.max(need / free, across / asp);
+      return { tall, y: low + need / 2 + tall * (0.5 - bottom - free / 2), eye: m.focus === "feet" ? 2.1 : 1.5, pan: 0 };
     }
     if (asp < 1) return { tall: Math.max(3.1, 1.96 / asp), y: Math.max(3.1, 1.96 / asp) * 0.31 + 0.02, eye: 1.5, pan: 0 };
     const narrow = asp < 1.5;
@@ -226,10 +247,18 @@ export class Show {
       : m.scene === "results" ? { tall: narrow ? 4.1 : 3.62, y: narrow ? 1.42 : 1.34, eye: 1.62, pan: 0 }
       : { tall: narrow ? 3.3 : 2.66, y: narrow ? 1.24 : 1.06, eye: 1.66, pan: 0 };
     const [left, right] = m.sides;
+    // (a lesson's words for each count lie along the bottom: the picture stands clear of them)
+    const room = m.focus !== undefined ? 1 - (m.low ?? 0) : 1;
+    const high = m.high ?? 0.13;
+    if (m.focus === "feet") Object.assign(v, { tall: Math.max(1.2 / room, wide / (asp * Math.max(0.3, 1 - left - right))), eye: 2.15 });
+    // (the words over its head at the top, those for each count along the bottom)
+    else if (m.focus === "hands") Object.assign(v, { tall: Math.max((hands.top - HIPS) / (room - high), (2 * hands.wide) / (asp * Math.max(0.3, 1 - left - right))), eye: 1.55 });
+    else if (room < 1) v.tall = Math.max(v.tall, 2.36 / room, 1.95 / (room - high));
+    if (m.focus !== undefined) v.y = (m.focus === "feet" ? -0.16 : m.focus === "hands" ? HIPS : -0.13) + v.tall * (0.5 - (1 - room));
     if (m.scene === "lobby" || m.scene === "results") v.pan = (left - right) / 2;
     else {
       // the coach in the middle, unless what's beside it would cover an arm
-      const arm = 0.95 / (v.tall * asp);
+      const arm = (m.focus === "feet" ? wide / 2 : m.focus === "hands" ? hands.wide : 0.95) / (v.tall * asp);
       const low = left + arm - 0.5;
       const high = 0.5 - right - arm;
       v.pan = low > high ? (low + high) / 2 : Math.min(high, Math.max(low, 0));
@@ -282,8 +311,11 @@ export class Show {
     const feet: [number, number, number][] = [];
     const pose = this.coachPose(m);
     this.turnRound(m, dt);
+    this.coach.mesh.scale.z = Math.abs(this.coach.mesh.scale.z) * (m.behind ? -1 : 1);
     this.coach.rim(this.world.rimA, this.world.rimB, 0.95);
+    if (m.mouth) this.coach.say(m.mouth);
     this.coach.frame(pose, this.fresh ? 0 : dt);
+    this.prints.frame(m.prints?.id ?? null, this.big, m.prints?.p ?? 0, this.fresh ? 1 : dt, m.prints?.round);
     this.props.frame(this.coach, m.then && m.then.in < LEAD * 0.7 ? m.then.doing : m.doing, pose.hanky, this.fresh ? 0 : dt);
     feet.push([this.coach.mesh.position.x + pose.rx + pose.px, this.coach.mesh.position.z + pose.rz + pose.pz, 0.98 * this.coach.mesh.scale.x]);
 
@@ -291,7 +323,7 @@ export class Show {
     // (a small screen: the video takes the left side, so nobody stands behind it)
     const line: Line = m.scene === "results" ? "bow" : m.lesson || (m.sides[0] > 0.36 && m.scene !== "lobby") ? "class" : "wings";
     const wide = this.view.tall * (this.w / Math.max(1, this.h)) * (line === "class" ? 0.5 - v.pan : 0.5 - Math.abs(v.pan));
-    feet.push(...this.troupe.frame({ players: m.players, line, away: m.scene === "title" && !this.reduced, star: m.star, scene: m.scene === "title" ? "still" : m.scene === "learn" ? "dance" : m.scene, doing: m.doing, p: m.p, move: this.flows.pose(m, this.secs), secs: this.secs, local: now, dt, wide, frac }));
+    feet.push(...this.troupe.frame({ players: m.players, line, away: (m.scene === "title" && !this.reduced) || !!m.focus, star: m.star, scene: m.scene === "title" ? "still" : m.scene === "learn" ? "dance" : m.scene, doing: m.doing, p: m.p, move: this.flows.pose(m, this.secs), secs: this.secs, local: now, dt, wide, frac }));
     this.world.frame(dt, { at: m.beat, on: m.on, hype: m.hype, gold: m.gold }, m.lit, feet);
     this.stickers.tick();
     this.fresh = false;
@@ -314,6 +346,11 @@ export class Show {
   private restTill = 0;
   private get gl(): WebGL2RenderingContext {
     return this.world.renderer.getContext() as WebGL2RenderingContext;
+  }
+
+  /** how much bigger than written this song's moves are danced */
+  private get big(): number {
+    return styleOf(this.song ?? null).big;
   }
 
   private coachPose(m: Moment): Pose {
@@ -406,6 +443,7 @@ export class Show {
 
   dispose() {
     this.stickers.dispose();
+    this.prints.dispose();
     this.troupe.dispose();
     this.props.dispose();
     this.coach.dispose();

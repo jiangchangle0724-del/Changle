@@ -1,7 +1,9 @@
+import { OUR_THEMES } from "../../../data/ourThemes";
 import { LISTEN_MS, STAGE_GAPS, TUNES } from "../../../data/tunes";
 import { RECORD_IDS } from "../../../data/recordIds";
 import type { ListId } from "../../../data/records";
 import { SONG_ROWS } from "../../../data/songs";
+import { deckOf, eachFor, ourFour, OURS_LEAST, OURS_MOST, OURS_SONGS, type OurSong } from "../../ours";
 import type { TuneView } from "../../protocol";
 import { cardOf, checkRow, DEFAULT_HOOK_MS, fourTitles, fromRow, HOOK_MAX_MS, knowMates, knowRecord, matesOf, moodOf, pickSong, poolSize, previewUrl, samePool, shownChoices, SNAP_GAPS, SNAP_MS, SNAP_QUIZ_MS, specialOf, type Song, type SongPool } from "../../songs";
 import { range, t, type Api, type GameDef } from "../api";
@@ -22,6 +24,11 @@ import { range, t, type Api, type GameDef } from "../api";
  * A singer special (pool "@<singer>"): only that singer's songs, the four titles all theirs (so no
  * singer on them). A game never plays a title twice, so a game of a small pool (one singer, a decade
  * in one category) is no longer than the songs it has.
+ * 一人一首 (`ours`): everyone puts a song of their own in from their own phone ("gather"), an answer to the same
+ * question, and the record is made of those. Whoever brought the song on now can't win it: they may tap a title
+ * so as not to give themselves away, and it doesn't count. When it's out, the others guess whose it was
+ * (`whose`, while the phase stays "reveal"): a point for each who's right, one for its owner when nobody is;
+ * and the owner drinks when nobody knew the song at all.
  */
 
 type Mode = TuneView["mode"];
@@ -74,7 +81,7 @@ type S = {
   /** this game's seed: the four titles come from it, the same as on a phone that takes the game on as a challenge */
   seed?: number;
   /** this game's real songs so far: who scored how much on each (a challenge link sends it on) */
-  log?: { id: number; pts: Record<string, number>; b: boolean }[];
+  log?: { id: number; pts: Record<string, number>; b: boolean; /** 一人一首: whose it was, and who saw through them */ by?: string[]; saw?: string[] }[];
   /** the scores as the song started, to see what it was worth */
   before?: Record<string, number>;
   heard: number[];
@@ -82,6 +89,10 @@ type S = {
   extra: Song[];
   /** the pool the host picked has no songs (yet): the game waits for another pick */
   noSongs: boolean;
+  /** 一人一首: the question, how many each, what each has put in, and the record made of it (none: any other record, and rooms from before) */
+  ours?: { theme: string; each: number; put: Record<string, Song[]>; deck: OurSong[] } | null;
+  /** whose the last song was: open while the others guess */
+  whose?: { open: boolean; startsAt: number; endsAt: number; guesses: Record<string, string>; right: string[] } | null;
 };
 
 const LEAD_MS = 1500;
@@ -102,6 +113,10 @@ const SONG_NEXT_MS = 9500;
 /** the last screen's own show first (the podium, the record of the night), then last place's stamp */
 const END_STAMP_MS = 3600;
 const HEARD_MAX = 1500;
+/** 一人一首: the title has its moment, then they guess whose it was; and a moment for that too */
+const WHOSE_LEAD_MS = 1800;
+const WHOSE_MS = 15_000;
+const WHOSE_NEXT_MS = 6500;
 
 const CATALOG: Song[] = SONG_ROWS.map(fromRow);
 const CATALOG_IDS = new Set(CATALOG.map((x) => x.id));
@@ -128,13 +143,31 @@ function pick(s: S, api: Api, exclude: number[] = []) {
 }
 
 const byId = new Map(CATALOG.map((x) => [x.id, x]));
+/** (the year of a song straight from Apple is its album's, often a collection's: not said) */
+const shown = (song: Song) => (CATALOG_IDS.has(song.id) || song.c ? cardOf(song) : { ...cardOf(song), y: 0 });
 const cardFor = (s: S, id: number) => {
-  const song = byId.get(id) ?? s.extra.find((x) => x.id === id);
-  return song ? cardOf(song) : null;
+  const song = byId.get(id) ?? s.extra.find((x) => x.id === id) ?? s.ours?.deck.find((x) => x.song.id === id)?.song;
+  return song ? shown(song) : null;
 };
 
-/** the songs a game plays: as many as the host picked, or all the pool has if fewer (one singer, a small decade) */
-const roundsOf = (s: S) => (s.mode === "songs" && s.size ? Math.min(s.total, s.size) : s.total);
+/** 一人一首: everyone's songs so far, made into a record */
+const oursOf = (s: S, at: string[], rand: () => number) =>
+  deckOf(
+    at.flatMap((p) => (s.ours?.put[p] ?? []).map((song) => ({ pid: p, song }))),
+    rand,
+  );
+/** how many each: what the host picked, or what suits so many people */
+const eachIn = (s: S, at: string[]) => s.ours?.each || eachFor(at.length);
+
+/** the songs a game plays: as many as the host picked, or all the pool has if fewer (one singer, a small decade); 一人一首: theirs */
+const roundsOf = (s: S) => (s.ours ? s.ours.deck.length : s.mode === "songs" && s.size ? Math.min(s.total, s.size) : s.total);
+/** who brought the song that's on (nobody, for any other record) */
+const ownersOf = (s: S) => s.ours?.deck[s.round - 1]?.by ?? [];
+/** who can win it: everyone but them */
+const guessers = (s: S, api: Api) => {
+  const by = ownersOf(s);
+  return players(s, api).filter((p) => !by.includes(p));
+};
 const sizeOf = (s: S) => poolSize(songsOf(s), s.pool);
 
 /**
@@ -164,7 +197,8 @@ function go(s: S, api: Api) {
       s.log = [];
       s.seed = Math.floor(api.rand() * 4294967296) >>> 0;
     }
-    const song = s.next && !s.played.includes(s.next.id) && !(s.game ?? []).includes(s.next.id) ? s.next : pick(s, api);
+    const mine = s.ours?.deck[s.round - 1]?.song;
+    const song = mine ?? (s.next && !s.played.includes(s.next.id) && !(s.game ?? []).includes(s.next.id) ? s.next : pick(s, api));
     // a pool with no song left for this game: that's the game
     if (!song && s.round > 1) {
       s.round -= 1;
@@ -182,13 +216,24 @@ function go(s: S, api: Api) {
     s.played.push(song.id);
     if (s.played.length > PLAYED_MAX) s.played = s.played.slice(-PLAYED_MAX);
     s.game = [...(s.game ?? []), song.id];
-    s.next = pick(s, api);
+    s.next = s.ours ? (s.ours.deck[s.round]?.song ?? null) : pick(s, api);
+    s.whose = null;
     // (from the built-in list and the game's seed: a challenge link brings a friend's phone the same four)
-    s.choices = fourTitles(song, CATALOG, s.seed ?? 0, !!s.hard, s.pool);
+    s.choices = s.ours
+      ? ourFour(
+          song,
+          CATALOG,
+          RECORD_IDS,
+          s.seed ?? 0,
+          !!s.hard,
+          s.ours.deck.map((x) => x.song),
+        )
+      : fourTitles(song, CATALOG, s.seed ?? 0, !!s.hard, s.pool);
     s.before = { ...s.scores };
     s.options = null;
     s.tune = -1;
-    const t0 = api.now + SONG_LEAD_MS;
+    // (一人一首's first song is known only now: the phones have it to load before its one second)
+    const t0 = api.now + SONG_LEAD_MS + (s.ours && s.snap && s.round === 1 ? 2000 : 0);
     s.startAt = t0;
     s.stageAt = (s.snap ? SNAP_GAPS : s.quiz ? QUIZ_GAPS : STAGE_GAPS).map((g) => t0 + g);
     s.endsAt = t0 + (s.snap ? (s.quiz ? SNAP_QUIZ_MS : SNAP_MS) : s.quiz ? QUIZ_MS : SONG_MS);
@@ -222,14 +267,55 @@ function reveal(s: S, api: Api) {
   if (s.mode === "songs" && s.song && s.log?.at(-1)?.id !== s.song.id) {
     const won: Record<string, number> = {};
     for (const [pid, n] of Object.entries(s.scores)) if (n > (s.before?.[pid] ?? 0)) won[pid] = n - (s.before?.[pid] ?? 0);
-    s.log = [...(s.log ?? []), { id: s.song.id, pts: won, b: CATALOG_IDS.has(s.song.id) }];
+    s.log = [...(s.log ?? []), { id: s.song.id, pts: won, b: CATALOG_IDS.has(s.song.id), ...(s.ours ? { by: ownersOf(s) } : {}) }];
+  }
+  if (s.ours) {
+    const by = ownersOf(s).filter((p) => players(s, api).includes(p));
+    // (whoever brought it has gone home, or there's nobody left to guess about: on with the next)
+    if (by.length && players(s, api).length >= OURS_LEAST) {
+      const startsAt = api.now + WHOSE_LEAD_MS;
+      s.whose = { open: true, startsAt, endsAt: startsAt + WHOSE_MS, guesses: {}, right: [] };
+      api.timer("whose", s.whose.endsAt);
+      return;
+    }
+    oursDrink(s, api);
   }
   if (s.mode !== "dj") api.timer("next", api.now + (s.mode === "songs" ? SONG_NEXT_MS : NEXT_MS));
 }
 
+/** 一人一首: who drinks to this song. Those who missed it; or, when nobody knew it, whoever brought it. */
+function oursDrink(s: S, api: Api) {
+  const at = players(s, api);
+  const by = ownersOf(s).filter((p) => at.includes(p));
+  if (!s.correct) {
+    if (by.length) api.penalty(by, "sip", t("一人一首：没人听过", "Our Mixtape: nobody knew it"), { quiet: true });
+    return;
+  }
+  const missed = s.quiz ? guessers(s, api).filter((p) => !s.right.includes(p)) : [];
+  if (missed.length) api.penalty(missed, "sip", t("猜歌名：没猜中", "Name That Tune: missed it"), { quiet: true });
+}
+
+/** Whose it was, told: a point for everyone who saw it, or one for whoever kept it from them all. */
+function tell(s: S, api: Api) {
+  const w = s.whose;
+  if (!w?.open) return;
+  api.clear("whose");
+  w.open = false;
+  const by = ownersOf(s);
+  const said = Object.keys(w.guesses);
+  w.right = said.filter((p) => by.includes(w.guesses[p]));
+  for (const p of w.right.length ? w.right : said.length ? by : []) s.scores[p] = (s.scores[p] ?? 0) + 1;
+  const last = s.log?.at(-1);
+  if (last) last.saw = w.right;
+  // (only now: whoever neither knew it nor drinks would give themselves away)
+  oursDrink(s, api);
+  api.fx(w.right.length ? "correct" : "reveal", w.right[0]);
+  api.timer("next", api.now + WHOSE_NEXT_MS);
+}
+
 /** A quiz round is over: the right answers score by how soon they came, everyone else drinks. */
 function settleQuiz(s: S, api: Api) {
-  const ids = players(s, api);
+  const ids = guessers(s, api);
   const answer = s.mode === "songs" ? s.song?.id ?? -1 : s.tune;
   const right = ids.filter((pid) => s.answers[pid]?.c === answer).sort((a, b) => s.answers[a].at - s.answers[b].at);
   for (const pid of right) s.scores[pid] = (s.scores[pid] ?? 0) + points(s, s.answers[pid].at);
@@ -240,7 +326,8 @@ function settleQuiz(s: S, api: Api) {
   if (right.length) api.fx("correct", right[0]);
   else api.fx("wrong");
   // (quiet: the reveal is the song's moment, on every phone. The game's own screen says who drinks)
-  if (missed.length) api.penalty(missed, "sip", t("猜歌名：没猜中", "Name That Tune: missed it"), { quiet: true });
+  // (一人一首: once it's told whose it was, oursDrink)
+  if (missed.length && !s.ours) api.penalty(missed, "sip", t("猜歌名：没猜中", "Name That Tune: missed it"), { quiet: true });
 }
 
 function finish(s: S, api: Api) {
@@ -293,7 +380,7 @@ function resolve(s: S, api: Api, ok: boolean) {
   s.locked.push(pid);
   s.buzzer = null;
   resume(s, api);
-  if (players(s, api).every((p) => s.locked.includes(p))) {
+  if (guessers(s, api).every((p) => s.locked.includes(p))) {
     reveal(s, api);
     return;
   }
@@ -355,8 +442,16 @@ export const tune: GameDef<S> = {
     const host = api.isHost(pid);
     switch (g.x) {
       case "mode": {
-        if (!host || (s.phase !== "ready" && s.phase !== "reveal") || (g.mode !== "songs" && g.mode !== "melody" && g.mode !== "dj")) return;
+        if (!host || (s.phase !== "ready" && s.phase !== "reveal") || (g.mode !== "songs" && g.mode !== "melody" && g.mode !== "dj" && g.mode !== "ours")) return;
+        if (g.mode === "ours") {
+          if (s.phase !== "ready") return;
+          s.mode = "songs";
+          s.ours = { theme: OUR_THEMES.some((x) => x.id === g.theme) ? (g.theme as string) : OUR_THEMES[0].id, each: 0, put: {}, deck: [] };
+          s.next = null;
+          return;
+        }
         s.mode = g.mode;
+        s.ours = null;
         pickFirst(s, api);
         return;
       }
@@ -365,9 +460,49 @@ export const tune: GameDef<S> = {
         if (!host || (s.phase !== "ready" && s.phase !== "reveal") || !pool) return;
         if (s.pool !== pool) s.next = null;
         s.pool = pool;
+        s.ours = null;
         s.size = sizeOf(s);
         s.noSongs = false;
         pickFirst(s, api);
+        return;
+      }
+      case "theme": {
+        // 一人一首: another question, until someone has answered it
+        if (!host || !s.ours || !OUR_THEMES.some((x) => x.id === g.id)) return;
+        if (s.phase === "ready" || (s.phase === "gather" && !Object.keys(s.ours.put).length)) s.ours.theme = g.id as string;
+        return;
+      }
+      case "each": {
+        const n = Number(g.n);
+        if (host && s.ours && s.phase === "ready" && [1, 2, 3].includes(n)) s.ours.each = n;
+        return;
+      }
+      case "put": {
+        // someone's own song: one of ours by its id, or the whole of one their phone found on Apple (checked, as the charts are)
+        const o = s.ours;
+        const i = Number(g.i);
+        if (!o || s.phase !== "gather" || !api.ids().includes(pid) || !Number.isInteger(i) || i < 0 || i >= eachIn(s, api.ids())) return;
+        const song = typeof g.id === "number" ? byId.get(g.id) : checkRow(g.row);
+        const mine = o.put[pid] ?? [];
+        if (!song || i > mine.length || mine.some((x, k) => k !== i && x.id === song.id)) return;
+        o.put[pid] = [...mine.slice(0, i), song, ...mine.slice(i + 1)];
+        return;
+      }
+      case "shelf": {
+        // 一人一首: another record after all
+        if (!host || !s.ours || s.phase !== "gather") return;
+        s.ours.put = {};
+        s.phase = "ready";
+        return;
+      }
+      case "guess": {
+        const w = s.whose;
+        const who = g.pid;
+        const at = players(s, api);
+        if (!w?.open || s.phase !== "reveal" || typeof who !== "string" || who === pid || w.guesses[pid] || !at.includes(who) || !guessers(s, api).includes(pid)) return;
+        if (api.now < w.startsAt - 400) return;
+        w.guesses[pid] = who;
+        if (guessers(s, api).every((p) => w.guesses[p])) tell(s, api);
         return;
       }
       case "quiz": {
@@ -415,6 +550,25 @@ export const tune: GameDef<S> = {
         return;
       }
       case "go": {
+        if (host && s.ours && s.phase === "ready") {
+          // everyone's songs first
+          if (api.ids().length < OURS_LEAST) return;
+          s.ours.put = {};
+          s.ours.deck = [];
+          // (nobody said how many each: it goes by who's here now, and stays that)
+          s.ours.each ||= eachFor(api.ids().length);
+          s.phase = "gather";
+          return;
+        }
+        if (host && s.ours && s.phase === "gather") {
+          const deck = oursOf(s, api.ids(), () => api.rand());
+          if (deck.length < OURS_SONGS || api.ids().length < OURS_LEAST) return;
+          s.ours.deck = deck.slice(0, OURS_MOST);
+          go(s, api);
+          return;
+        }
+        // (whose it was is still open: the host has heard enough)
+        if (host && s.whose?.open && s.phase === "reveal") return tell(s, api);
         if (!host || (s.phase !== "ready" && s.phase !== "reveal")) return;
         // the host's phone brings today's charts from Apple; every row is checked, and only Apple's preview links play
         if (Array.isArray(g.charts) && g.charts.length) {
@@ -433,7 +587,8 @@ export const tune: GameDef<S> = {
       }
       case "buzz": {
         // (the host's own songs are always a race: there are no titles to pick from)
-        if ((s.quiz && s.mode !== "dj") || s.phase !== "listen" || s.locked.includes(pid) || !players(s, api).includes(pid)) return;
+        // (一人一首: not on a song of your own)
+        if ((s.quiz && s.mode !== "dj") || s.phase !== "listen" || s.locked.includes(pid) || !guessers(s, api).includes(pid)) return;
         if (s.mode !== "dj" && api.now < s.stageAt[0] - 300) return;
         s.buzzer = pid;
         s.phase = "answer";
@@ -452,7 +607,7 @@ export const tune: GameDef<S> = {
           if (s.phase !== "listen" || !onList || s.answers[pid] || !players(s, api).includes(pid)) return;
           if (api.now < s.stageAt[0] - 300) return;
           s.answers[pid] = { c: choice, at: api.now };
-          if (players(s, api).every((p) => s.answers[p])) reveal(s, api);
+          if (guessers(s, api).every((p) => s.answers[p])) reveal(s, api);
           return;
         }
         if (s.phase !== "answer" || pid !== s.buzzer) return;
@@ -480,7 +635,9 @@ export const tune: GameDef<S> = {
         s.round = 0;
         s.scores = Object.fromEntries(api.ids().map((p) => [p, 0]));
         s.phase = "ready";
-        pickFirst(s, api);
+        s.whose = null;
+        if (s.ours) s.ours = { ...s.ours, put: {}, deck: [] };
+        else pickFirst(s, api);
         return;
       }
     }
@@ -492,7 +649,8 @@ export const tune: GameDef<S> = {
       // DJ mode with the buzzer now holding the host's seat: nobody can judge, so no penalty
       if (s.mode === "dj" && s.buzzer && api.isHost(s.buzzer)) unbuzz(s, api);
       else resolve(s, api, false);
-    } else if (key === "next" && s.phase === "reveal") go(s, api);
+    } else if (key === "whose" && s.phase === "reveal") tell(s, api);
+    else if (key === "next" && s.phase === "reveal") go(s, api);
   },
 
   join(s, pid) {
@@ -503,10 +661,17 @@ export const tune: GameDef<S> = {
     if (s.buzzer === pid && s.phase === "answer") resolve(s, api, false);
     s.locked = s.locked.filter((p) => p !== pid);
     delete s.answers[pid];
-    if (s.quiz && s.phase === "listen" && s.mode !== "dj" && players(s, api).length && players(s, api).every((p) => s.answers[p])) reveal(s, api);
+    if (s.ours && s.phase === "gather") delete s.ours.put[pid];
+    if (s.whose?.open) {
+      delete s.whose.guesses[pid];
+      const left = guessers(s, api);
+      if (left.every((p) => s.whose!.guesses[p]) || !ownersOf(s).some((p) => players(s, api).includes(p))) tell(s, api);
+    }
+    const waiting = guessers(s, api);
+    if (s.quiz && s.phase === "listen" && s.mode !== "dj" && waiting.length && waiting.every((p) => s.answers[p])) reveal(s, api);
   },
 
-  view(s, pid): TuneView {
+  view(s, pid, api): TuneView {
     const done = s.phase === "reveal" || s.phase === "end";
     const songs = s.mode === "songs";
     const live = s.phase === "listen" || s.phase === "answer" || s.phase === "reveal";
@@ -522,6 +687,18 @@ export const tune: GameDef<S> = {
       seed: s.seed ?? 0,
       // (at the end, for a challenge link: the songs, and who scored on each)
       log: s.phase === "end" && s.mode === "songs" ? (s.log ?? []) : null,
+      ours: s.ours
+        ? {
+            theme: s.ours.theme,
+            each: eachIn(s, api.ids()),
+            songs: s.phase === "gather" ? oursOf(s, api.ids(), () => 0).length : s.ours.deck.length,
+            // (how many each has put in; what they are is only their own phone's to know)
+            count: Object.fromEntries(Object.entries(s.ours.put).map(([p, xs]) => [p, xs.length])),
+            mine: (s.ours.put[pid] ?? []).map(shown),
+            isMine: live && ownersOf(s).includes(pid),
+            whose: s.whose && s.phase === "reveal" ? { open: s.whose.open, startsAt: s.whose.startsAt, endsAt: s.whose.endsAt, in: Object.keys(s.whose.guesses), mine: s.whose.guesses[pid] ?? null, by: s.whose.open ? null : ownersOf(s), right: s.whose.open ? [] : s.whose.right } : null,
+          }
+        : null,
       cards: s.phase === "end" && s.mode === "songs" ? (s.log ?? []).map((r) => cardFor(s, r.id)) : null,
       phase: s.phase,
       round: s.round,
@@ -547,8 +724,9 @@ export const tune: GameDef<S> = {
       revealPos: s.revealPos,
       pre: songs && s.next && s.phase !== "end" ? previewUrl(s.next.p) : null,
       // (a singer special's four titles are all theirs: no singer on them)
-      choices: songs && s.choices && showAnswers ? shownChoices(s.choices, !!s.hard || !!specialOf(s.pool)) : null,
-      song: songs && done && s.song ? cardOf(s.song) : null,
+      // (一人一首 is anybody's songs, whatever record was on before it)
+      choices: songs && s.choices && showAnswers ? shownChoices(s.choices, !!s.hard || (!s.ours && !!specialOf(s.pool))) : null,
+      song: songs && done && s.song ? shown(s.song) : null,
       singer: songs && live && s.song ? s.song.g : 0,
       // how the song feels, from its title and categories: the stage plays it (tears for a sad one)
       mood: songs && live && s.song ? moodOf(s.song) : "",

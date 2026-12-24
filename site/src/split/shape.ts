@@ -57,9 +57,19 @@ const isLines = (x: unknown): boolean =>
 
 /** An expense of a kind this phone doesn't know (one a later page added) is kept, without the kind; receipt lines out of shape are left out, and it is shared as its split says. */
 const knownKind = (e: Entry): Entry => {
-  if (e.kind !== "expense") return e;
+  if (e.kind !== "expense") {
+    // (to another ledger: out of shape, it is one that was paid)
+    if (e.moved === undefined || (isRecord(e.moved) && isText(e.moved.to) && isText(e.moved.name) && isText(e.moved.as))) return e;
+    const { moved: _bad, ...rest } = e;
+    return rest;
+  }
   if (e.items !== undefined && !isLines(e.items)) {
     const { items: _bad, ...rest } = e;
+    return knownKind(rest);
+  }
+  // (from another ledger: which, and its name; out of shape, it is an expense like any other)
+  if (e.carried !== undefined && !(isRecord(e.carried) && isText(e.carried.from) && isText(e.carried.name))) {
+    const { carried: _bad, ...rest } = e;
     return knownKind(rest);
   }
   // (a refund is said by true alone; anything else in its place is as good as nothing)

@@ -84,6 +84,12 @@ export class Synth {
   private echo: GainNode | null = null;
   private noise: AudioBuffer | null = null;
   private live = new Set<AudioScheduledSourceNode>();
+  /** everything but the teacher's voice goes through here, so it can step back while she speaks */
+  private music: GainNode | null = null;
+  private talk: GainNode | null = null;
+  private lines = new Set<AudioScheduledSourceNode>();
+  private ear: AnalyserNode | null = null;
+  private heard = new Float32Array(256);
   /** Rendering offline (scripts/tunes-preview.cjs): speaker time t (ms) is t / 1000 on its clock. */
   private offlineClock = false;
 
@@ -110,7 +116,16 @@ export class Synth {
     comp.threshold.value = -12;
     comp.ratio.value = 6;
     comp.attack.value = 0.002;
-    this.out.connect(comp).connect(ctx.destination);
+    this.music = ctx.createGain();
+    this.out.connect(this.music).connect(comp).connect(ctx.destination);
+    // (the voice has its own way out: over the music, never squeezed by its kick drum; the recordings are
+    // evened out already)
+    this.talk = ctx.createGain();
+    this.talk.gain.value = 0.9;
+    this.ear = ctx.createAnalyser();
+    this.ear.fftSize = 256;
+    this.talk.connect(ctx.destination);
+    this.talk.connect(this.ear);
     // a second of noise for the hi-hats, claps and cymbals
     const n = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = n.getChannelData(0);
@@ -690,8 +705,76 @@ export class Synth {
     for (const g of [this.low.out, this.low.rev, this.low.echo]) g.gain.setTargetAtTime(0, ctx.currentTime, 0.16);
   }
 
+  // ---------- the teacher's voice (voice.ts)
+
+  /** A sound file's sound, or null when this browser can't read it. */
+  decode(file: ArrayBuffer): Promise<AudioBuffer | null> {
+    let ctx = this.ctx;
+    if (!ctx) return Promise.resolve(null);
+    // (kept at the rate it was recorded at, half the memory; an older Safari can't, and only calls back)
+    try {
+      ctx = new OfflineAudioContext(1, 1, 24000);
+    } catch {
+      // at the page's own rate, then
+    }
+    return new Promise((ok) => {
+      const p = ctx.decodeAudioData(file, ok, () => ok(null)) as Promise<AudioBuffer> | undefined;
+      p?.catch(() => ok(null));
+    });
+  }
+
+  /** A stretch of a recording at speaker time t, the music a step back while it lasts. */
+  voice(sound: AudioBuffer, t: number, from: number, seconds: number): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.talk || !this.music) return;
+    // (a hair late is better than not at all: its first word is only clipped by what's gone by)
+    const at = Math.max(this.when(t), ctx.currentTime);
+    if (at - this.when(t) > 0.2) return;
+    const s = ctx.createBufferSource();
+    s.buffer = sound;
+    // (faded at its end: a called word may be cut short by the next beat's)
+    const soft = ctx.createGain();
+    soft.gain.setValueAtTime(1, at);
+    soft.gain.setValueAtTime(1, at + Math.max(0, seconds - 0.05));
+    soft.gain.linearRampToValueAtTime(0, at + seconds);
+    s.connect(soft).connect(this.talk);
+    s.start(at, from, seconds);
+    this.live.add(s);
+    this.lines.add(s);
+    s.onended = () => (this.live.delete(s), this.lines.delete(s));
+    const g = this.music.gain;
+    g.setTargetAtTime(seconds > 0.75 ? 0.34 : 0.62, Math.max(0, at - 0.05), 0.035);
+    g.setTargetAtTime(1, at + seconds, 0.22);
+  }
+
+  /** The teacher stops talking, whatever's still to come of it too. */
+  hushVoice(): void {
+    for (const n of this.lines) {
+      try {
+        n.stop();
+      } catch {
+        // (said already)
+      }
+    }
+    this.lines.clear();
+    if (!this.music || !this.ctx) return;
+    this.music.gain.cancelScheduledValues(this.ctx.currentTime);
+    this.music.gain.setTargetAtTime(1, this.ctx.currentTime, 0.1);
+  }
+
+  /** How loud the teacher is speaking now, 0 to 1: how far the mouth opens. */
+  speaking(): number {
+    const e = this.ear as (AnalyserNode & { getFloatTimeDomainData?: (a: Float32Array) => void }) | null;
+    if (!e?.getFloatTimeDomainData) return 0;
+    e.getFloatTimeDomainData(this.heard);
+    let sum = 0;
+    for (const x of this.heard) sum += x * x;
+    return Math.min(1, Math.sqrt(sum / this.heard.length) * 4.2);
+  }
+
   /** Stop everything scheduled. */
   hush(): void {
+    this.hushVoice();
     for (const n of this.live) {
       try {
         n.stop();
@@ -708,10 +791,12 @@ export class Synth {
  * new move or stage starts. `phrase`: the 8-counts played so far, for the bass line. `metronome`:
  * A1's clicks only. `tune`: the dance's own tune (tunes.ts), else the plain groove.
  */
-export function playBeat(s: Synth, b: RunBeat, prev: RunBeat | null, phrase: number, metronome: boolean, tune: Tune | null = null): void {
+export function playBeat(s: Synth, b: RunBeat, prev: RunBeat | null, phrase: number, metronome: boolean, tune: Tune | null = null, band = false): void {
   if (b.stage === "countdown") return s.click(b.t, "count");
   if (metronome) return s.click(b.t, (b.count - 1) % 4 === 0 ? "accent" : "beat");
-  if (tune) return playTuneBeat(s, tune, b, prev, phrase);
+  // (a lesson counts everybody in on the sticks alone, so each part has a clear start; softly while the teacher says what's next)
+  if (b.ready) return s.block(b.t, b.count >= 7 ? 1320 : 990, b.part === "look" ? 0.12 : 0.34);
+  if (tune) return playTuneBeat(s, tune, b, prev, phrase, undefined, band);
   const half = b.ms / 2;
   const even = b.count % 2 === 0;
   const fresh = !prev || prev.stage !== b.stage || prev.move?.id !== b.move?.id;

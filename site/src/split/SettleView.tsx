@@ -9,7 +9,7 @@
  * and where that leaves them, a row each that opens their statement (people.ts). At its foot, 总结:
  * what the ledger came to (summary.ts).
  */
-import { Check, Circle, CircleCheck, Copy, ImageOff, Scale, Sparkles, Undo2 } from "lucide-react";
+import { Check, Circle, CircleCheck, CornerUpRight, Copy, ImageOff, Scale, Sparkles, Undo2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Lang } from "../i18n";
 import { reduced } from "../lib/motion";
@@ -22,13 +22,13 @@ import { EmptyState } from "../ui/EmptyState";
 import { Sheet } from "../ui/Sheet";
 import { useToast } from "../ui/Toast";
 import { CATEGORY_GEL } from "./categories";
-import { alongside, expensesOf, type Ledger, type Settlement } from "./core";
+import { alongside, expensesOf, sinceSquare, type Ledger, type Settlement } from "./core";
 import { mineFirst, pictured, SettleGraph, stepKey, useGraph, usePlanLayout, type Line } from "./Flow";
 import { money, percent } from "./format";
 import { GRAPH } from "./graph";
 import { byKind } from "./kinds";
 import { whenText } from "./history";
-import { CATEGORY_WORD, paysLine, summaryLines } from "./lines";
+import { CATEGORY_WORD, movedOf, paysLine, summaryLines } from "./lines";
 import { tonesOf } from "./people";
 import { paidId } from "./ops";
 import { PaidSheet, useTakeBack } from "./Paid";
@@ -84,7 +84,7 @@ export function SettleView({
   const [open, setOpen] = useState<Line | null>(null);
   /** a payment made, open: what it was, and taking it back (Paid.tsx) */
   const [paid, setPaid] = useState<string | null>(null);
-  const takeBack = useTakeBack(ledger.id, lang);
+  const takeBack = useTakeBack(ledger, lang);
   /** the last one marked here, and when */
   const just = useRef<{ id: string; at: number } | null>(null);
   // the transfer the sheet shows, kept while the sheet slides away so it doesn't empty on its way out
@@ -117,7 +117,9 @@ export function SettleView({
   // A paid row can move to "already paid" immediately when the core replans. At scrollY=0
   // there's no room to scroll back, and removing a middle row can put either neighbour under
   // the finger. Keep local ticks in their slots for this visit, just like ordinary paid steps.
-  const [ticks, setTicks] = useState<TickSlot[]>([]);
+  const [ticked, setTicks] = useState<{ hub: string | undefined; slots: TickSlot[] }>({ hub: ledger.hub, slots: [] });
+  // (while the way stays: ticks made paying one person have no place in the plan through another. Steve's picture, 2026-12-24)
+  const ticks = ticked.hub === ledger.hub ? ticked.slots : NO_TICKS;
   const shown = useMemo(() => withTicks(plan, ticks), [plan, ticks]);
   const active = ticks.filter((t) => shown.steps.some((s) => s.paid === t.id));
   const latest = active.at(-1);
@@ -189,6 +191,8 @@ export function SettleView({
   if (!expensesOf(ledger).length) return <EmptyState icon={Scale} title={say(lang, "noSettle")} body={say(lang, "noSettleBody")} />;
 
   const left = plan.steps.filter((s) => !s.paid).length;
+  // (square because what was left went on to another ledger: it says so under the seal)
+  const wentTo = sinceSquare(ledger).filter((t) => t.moved).at(-1)?.moved?.name;
   const done = shown.steps.length - shown.steps.filter((s) => !s.paid).length + alongside(ledger, shown).length;
   // 标成已转, from its ring in the list (the touch round, T3 report C1; Steve, 2026-12-12), pushed across
   // in the picture, or from its sheet; 撤销 in the toast that says so. The last one says it with the
@@ -211,7 +215,7 @@ export function SettleView({
     if (from !== "picture") haptic(12);
     // (a finger on a ring: the next one comes to where this one was, whatever closes up above it)
     if (from === "ring") anchor.current = { index: target, top };
-    if (index >= 0) setTicks([...active, { id, index, heights }]);
+    if (index >= 0) setTicks({ hub: ledger.hub, slots: [...active, { id, index, heights }] });
     just.current = { id, at: performance.now() };
     if (left === 1) setLastPaid(id);
     else toast(say(lang, "paidMarked"), { action: { label: say(lang, "undo"), onClick: () => record(ledger.id, { do: "out", entry: id, at: Date.now() }) } });
@@ -237,6 +241,8 @@ export function SettleView({
   // Under a transfer still to be made, what opening it is for: how to pay yours, or when you last
   // reminded whoever owes you (还没转 on every line said nothing; someone who only looks is told it).
   const hint = (r: Line): string => {
+    const went = movedOf(ledger, r.paid);
+    if (went) return say(lang, "movedTo", { name: went.name });
     if (r.paid) return say(lang, "paid");
     if (viewing || !me) return say(lang, "notPaid");
     if (r.to === me) return remindedWhen(ledger.id, r.from, lang) || say(lang, "rowRemind");
@@ -251,10 +257,13 @@ export function SettleView({
         <button
           type="button"
           className={`split-due-ring ${r.paid ? `is-paid${r.paid === ticks.at(-1)?.id ? " is-fresh" : ""}` : `is-tone-${tones[r.from] ?? 0}`}`}
-          aria-label={say(lang, r.paid ? "unmarkPaidFor" : "markPaidFor", { line: paysLine(ledger, r.from, r.to, me, lang), amount: money(r.amount, ledger.currency, lang) })}
-          onClick={() => (r.paid ? unmark(r.paid) : markPaid(r, "ring"))}
+          aria-label={movedOf(ledger, r.paid) ? paysLine(ledger, r.from, r.to, me, lang) : say(lang, r.paid ? "unmarkPaidFor" : "markPaidFor", { line: paysLine(ledger, r.from, r.to, me, lang), amount: money(r.amount, ledger.currency, lang) })}
+          // (one taken to another ledger opens instead: it comes back with the rest of what went, and is asked about first)
+          onClick={() => (movedOf(ledger, r.paid) ? openLine(r) : r.paid ? unmark(r.paid) : markPaid(r, "ring"))}
         >
-          {r.paid ? (
+          {movedOf(ledger, r.paid) ? (
+            <CornerUpRight aria-hidden="true" />
+          ) : r.paid ? (
             <CircleCheck aria-hidden="true" />
           ) : (
             <>
@@ -306,7 +315,7 @@ export function SettleView({
             </p>
           </div>
           <h2>{say(lang, "allSquare")}</h2>
-          <p>{say(lang, "allSquareBody")}</p>
+          <p>{wentTo ? say(lang, "movedAll", { name: wentTo }) : say(lang, "allSquareBody")}</p>
           {lastPaid && mayChange && (
             <Button tone="quiet" size="sm" icon={Undo2} onClick={() => (record(ledger.id, { do: "out", entry: lastPaid, at: Date.now() }), setLastPaid(null))}>
               {say(lang, "undoLast")}
@@ -481,6 +490,7 @@ function Summary({ ledger, me, lang, onReview }: { ledger: Ledger; me: string | 
 }
 
 type TickSlot = { id: string; index: number; heights: number[] };
+const NO_TICKS: TickSlot[] = [];
 
 /** Only move actual payments. Undo removes the id, so the live step comes back in its place.
  * The transfer in storage, plan for the poster and order of outstanding payments never change. */

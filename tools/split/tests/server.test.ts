@@ -788,6 +788,23 @@ test("an expense's tip and tax: kept, and what an edit does with them", async ()
   assert.equal((await push({ do: "edit", entry: "e4", to: { ...said, merchant: 5 } })).status, 400, "a number for a name: not even read as a change");
 });
 
+test("what is unpaid in one ledger carried to another: both ends are kept, and one that says what it can't is not", async () => {
+  const old = await make();
+  const into = await make();
+  const push = (at: { id: string; key: string }, change: unknown) => call<Pushed>("POST", `/ledgers/${at.id}/changes`, at.key, { changes: [{ id: `c${++n}-${randomUUID()}`, at: Date.now(), change }] });
+  const entries = async (at: { id: string; key: string }) => (await call<Snapshot>("GET", `/ledgers/${at.id}`, at.key)).data.ledger.entries as Record<string, unknown>[];
+  assert.deepEqual((await push(old, { do: "expense", expense: { kind: "expense", id: "e1", at: Date.now(), payer: "s", amount: 6000, note: "晚饭", split: { how: "equal", among: ["s", "w"] }, rot: 0 } })).data.took, ["new"]);
+  const carried = { kind: "expense", id: "carry-1", at: Date.now(), payer: "s", amount: 3000, note: "《周末》没转的", split: { how: "equal", among: ["w"] }, rot: 0, category: "other", carried: { from: old.id, name: "周末" } };
+  assert.deepEqual((await push(into, { do: "expense", expense: carried })).data.took, ["new"]);
+  assert.deepEqual((await push(into, { do: "expense", expense: carried })).data.took, ["nothing"], "the same from a second phone: once");
+  assert.deepEqual((await entries(into))[0].carried, { from: old.id, name: "周末" }, "the new ledger says where it came from");
+  const tick = { id: "paid-1", at: Date.now(), from: "w", to: "s", amount: 3000, moved: { to: into.id, name: "圣诞", as: "carry-1" } };
+  assert.deepEqual((await push(old, { do: "transfer", transfer: tick })).data.took, ["new"]);
+  assert.deepEqual((await entries(old)).find((e) => e.id === "paid-1")?.moved, tick.moved, "and the old one where it went");
+  assert.equal((await push(old, { do: "transfer", transfer: { ...tick, id: "paid-2", moved: { to: 5, name: "圣诞", as: "carry-1" } } })).status, 400, "a number for a ledger: not even read as a change");
+  assert.equal((await push(into, { do: "expense", expense: { ...carried, id: "carry-2", carried: { from: old.id } } })).status, 400, "nor one that doesn't say the other's name");
+});
+
 test("the owner deletes a ledger: gone for everyone, and off the owner's list", async () => {
   const id = newId();
   const key = newKey();

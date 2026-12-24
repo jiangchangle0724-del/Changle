@@ -53,6 +53,15 @@ if [ "$1" = finger ]; then
   CODE=$(api /events "{\"title\":\"周五火锅\",\"days\":[$(for n in 3 4 5 6 7 8 9; do printf '"%s",' "$(day $n)"; done | sed 's/,$//')],\"grain\":\"periods\"}" | python3 -c 'import json, sys; print(json.load(sys.stdin)["code"])')
   [ -n "$CODE" ] || { tail -20 "$OUT/server.log"; exit 1; }
   api "/e/$CODE/me" "{\"name\":\"小李\",\"answers\":{\"$(day 4):eve\":2}}" > /dev/null
+  # the gathering the finger makes gets a friend as well, once its host has a seat: nobody sets a time alone
+  (while sleep 3; do
+    MINE=$(grep -oE 'POST /when/api/e/[a-z0-9]{8}/me' "$OUT/server.log" | cut -d/ -f5 | grep -v "$CODE" | tail -1)
+    [ -n "$MINE" ] || continue
+    ALL=$(curl -s "http://127.0.0.1:8787/when/api/e/$MINE" | python3 -c 'import json, sys; print(json.dumps({day + ":eve": 2 for day in json.load(sys.stdin)["state"]["days"]}))')
+    api "/e/$MINE/me" "{\"name\":\"小李\",\"answers\":$ALL}" > "$OUT/friend.json"; break
+  done) &
+  # (what a map's 分享 leaves on the clipboard: Finger.swift pastes it)
+  printf 'Science World\nhttps://maps.app.goo.gl/AbCdEfGh12345678' | xcrun simctl pbcopy "$ID" &
   xcrun simctl io "$ID" recordVideo --codec h264 --force "$OUT/finger.mp4" & film=$!
   for try in 1 2 3; do
     rm -rf "$WORK/result.xcresult"

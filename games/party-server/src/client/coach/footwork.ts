@@ -112,7 +112,13 @@ export interface Stand {
   pz: number;
 }
 
-/** A move's feet: `len` beats of them, round and round. */
+/** Where the feet are before a move that starts from standing easy. */
+const START = { 1: R(-9, "step", 0.11), "-1": L(-9, "step", -0.11) } as const;
+
+/**
+ * A move's feet: `len` beats of them, round and round. Or, one that `goes`: it starts from standing easy
+ * and ends somewhere else (a slide to the left), where whatever comes next goes on from (flow.ts).
+ */
 export class Feet {
   readonly list: readonly Fall[];
   /** after each of them, who has the weight (1, -1, or 0: both) */
@@ -127,6 +133,7 @@ export class Feet {
     readonly len: number,
     list: readonly Fall[],
     over = 0.8,
+    readonly goes = false,
   ) {
     const all = [...list].sort((a, b) => a.at - b.at || b.foot - a.foot);
     this.list = all;
@@ -137,9 +144,9 @@ export class Feet {
     this.by = by;
     const n = all.length;
     const bears: (1 | 0 | -1)[] = [];
-    // (twice round: what the first beat stands on is the last one's)
+    // (twice round: what the first beat stands on is the last one's; one that goes starts on both)
     let w: 1 | 0 | -1 = 0;
-    for (let k = 0; k < 2 * n; k++) {
+    for (let k = goes ? n : 0; k < 2 * n; k++) {
       const f = all[k % n]!;
       const together = BEARS.has(f.does) && all.some((g) => g !== f && g.foot !== f.foot && BEARS.has(g.does) && Math.abs(g.at - f.at) < 0.02);
       if (together) w = 0;
@@ -162,6 +169,12 @@ export class Feet {
       xs.push(x);
       zs.push(z);
     };
+    // (one that goes: the hips are in the middle till its first foot sets off)
+    const first = all[0]!;
+    if (goes && first.at > 0.5) {
+      put(0, 0, 0);
+      put(first.at - 0.45, 0, 0);
+    } else if (goes) put(-0.08, first.x * 0.3, first.z * 0.3);
     for (let k = 0; k < n; k++) {
       const f = all[k]!;
       const a = this.placeAt(1, f.at), b = this.placeAt(-1, f.at);
@@ -184,15 +197,22 @@ export class Feet {
       if (gap > 1.05) put(f.at + gap - 0.75, x, z);
       this.wt.push({ t: f.at, w: s });
     }
+    // (and they stay where it ends)
+    if (goes) put(len - 0.1, xs[xs.length - 1]!, zs[zs.length - 1]!);
     this.px = new Line(t, xs, len);
     this.pz = new Line(t, zs, len);
+  }
+
+  /** p in this move's own loop (one that goes: before it starts, it hasn't) */
+  private in(p: number): number {
+    return this.goes && p < 0 ? p : ((p % this.len) + this.len) % this.len;
   }
 
   /** Where a foot is (or is on its way from) at beat `at`, its own count included. */
   placeAt(foot: 1 | -1, at: number): Fall {
     const list = this.by[foot];
-    const q = (((at + 1e-6) % this.len) + this.len) % this.len;
-    let f = list[list.length - 1]!;
+    const q = this.in(at + 1e-6);
+    let f = this.goes ? START[foot] : list[list.length - 1]!;
     for (const g of list) if (g.at <= q + 1e-6) f = g;
     return f;
   }
@@ -234,14 +254,21 @@ export class Feet {
   /** The next time a foot comes down after beat `at`: what, and in how many beats. */
   nextOf(foot: 1 | -1, at: number): { fall: Fall; in: number } {
     const list = this.by[foot];
-    const q = ((at % this.len) + this.len) % this.len;
+    const q = this.in(at);
     for (const g of list) if (g.at > q + 1e-6) return { fall: g, in: g.at - q };
+    if (this.goes) return { fall: { ...list[list.length - 1]!, does: "lean" }, in: 99 };
     return { fall: list[0]!, in: list[0]!.at + this.len - q };
   }
 
   /** The feet, the weight and the hips at p. */
   at(p: number): Stand {
-    const q = ((p % this.len) + this.len) % this.len;
+    const q = this.in(p);
+    if (this.goes && q < this.wt[0]!.t) {
+      // not begun yet: on both feet, leaning over onto the one that stays as the other sets off
+      const next = this.wt[0]!;
+      const soon = clamp(1 - (next.t - q) / 0.62);
+      return { R: this.foot(1, q), L: this.foot(-1, q), w: next.w * 0.5 * smooth(clamp(1 - (next.t - q) / 0.34)), px: q < 0 ? this.px.at(0) * smooth(soon) : this.px.at(q), pz: q < 0 ? this.pz.at(0) * smooth(soon) : this.pz.at(q) };
+    }
     let w = this.wt[this.wt.length - 1]!.w;
     let k = this.wt.length - 1;
     for (let i = 0; i < this.wt.length; i++) if (this.wt[i]!.t <= q + 1e-6) [w, k] = [this.wt[i]!.w, i];
@@ -278,7 +305,7 @@ export class Feet {
    * already). A foot that's only leant on again could be put down anew: `lean` says so.
    */
   swing(side: 1 | -1, p: number): { u: number | null; lean: number | null } {
-    const q = ((p % this.len) + this.len) % this.len;
+    const q = this.in(p);
     const { a, b, until, flying, u } = this.leg(side, q);
     if (b.does === "lean" && !flying) return { u: null, lean: a !== b || this.by[side].length > 1 ? until : null };
     if (a === b && this.by[side].length === 1) return { u: null, lean: null };
@@ -323,7 +350,7 @@ export class Feet {
 
   /** how much of the weight this foot has at q (0 to 1), roughly */
   private w0(side: 1 | -1, q: number): number {
-    let w = this.wt[this.wt.length - 1]!.w;
+    let w = this.goes ? 0 : this.wt[this.wt.length - 1]!.w;
     for (const k of this.wt) if (k.t <= q + 1e-6) w = k.w;
     return w === 0 ? 0.5 : w === side ? 1 : 0;
   }
