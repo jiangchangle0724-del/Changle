@@ -53,6 +53,7 @@
 //   POST /tuan/api/my/shops/<slug>/ai-bulk    count draft use and record interest once per shop
 //   POST /tuan/api/my/shops/<slug>/ai/item    suggest listing text from a photo of the goods
 //   POST /tuan/api/my/shops/<slug>/photos     a picture of the goods, its two copies as a form (src/server/photos.ts)
+//   GET  /tuan/api/my/shops/<slug>/pictures   加照片: its goods without a picture, wherever it sells them; POST { pictures: [{ name, photo }] } gives them theirs (src/server/pictures.ts)
 //   POST /tuan/api/my/shops/<slug>/store      its own goods, to order any day: the id of the ones there are, or of new empty ones
 //   GET  /tuan/api/my/shops/<slug>/reviews    all of a shop's reviews, to answer them (taken down ones too)
 //   GET  /tuan/api/my/shops/<slug>/customers  顾客名单: its customers, each number once (src/server/store.ts customersOf)

@@ -15762,13 +15762,13 @@ html[data-merchant] .made-week button.tab[aria-pressed]::before {
   color: var(--gel-ink);
   font-size: var(--text-sm);
 }
-.wb-stock {
+.wb-way {
   margin-top: var(--space-2);
   border-radius: var(--r-tile);
   background: var(--color-sheet);
   box-shadow: var(--shadow-flat);
 }
-.wb-stock .hint {
+.wb-way .hint {
   display: block;
   font-weight: 400;
 }

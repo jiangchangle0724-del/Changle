@@ -157,7 +157,7 @@ function GoodsAt({ desk: { shop, now, came, looking, say, load }, asked }: { des
 /** What's done to all of a shop's goods in one place, a card of its own: 库存, what's there now of each; 加照片, for those without. */
 function Way({ icon, title, line, onClick, busy }: { icon: ComponentChildren; title: string; line: string; onClick: () => void; busy: boolean }) {
   return (
-    <button type="button" class="wb-row wb-stock" aria-busy={busy ? "true" : undefined} onClick={onClick}>
+    <button type="button" class="wb-row wb-way" aria-busy={busy ? "true" : undefined} onClick={onClick}>
       {icon}
       <span>
         {title}
