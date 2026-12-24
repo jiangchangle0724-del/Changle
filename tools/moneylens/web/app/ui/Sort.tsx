@@ -371,7 +371,7 @@ export function Sort({ vault, back, locked, gone, signedOut }: { vault: OpenVaul
             </button>
           )}
           {step.at === "rule" ? (
-            <section class="panel sort-rule" aria-labelledby="sort-rule-ask">
+            <section class="panel" aria-labelledby="sort-rule-ask">
               <h3 class="sub" id="sort-rule-ask" ref={ask} tabIndex={-1}>
                 {t("sortRuleAsk", { words: step.offer.rule.text ?? "", category: nameOf(step.category) })}
               </h3>
