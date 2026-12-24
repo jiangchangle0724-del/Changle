@@ -12,7 +12,9 @@
 :root:has(.pi-hand, .heads-stage, .pi-haul, .pi-podium, .pi-replay, .pi-reveal) .ui-hint {
   display: none;
 }
-.pi-hand {
+/* (the built site puts party.css after this file, whatever the order of the imports: a rule of the same weight would
+   lose to its .pass-curtain there, and only there) */
+.pass-curtain.pi-hand {
   gap: var(--space-1);
 }
 .pi-hand-who {
