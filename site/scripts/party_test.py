@@ -2349,7 +2349,9 @@ def t_postit_two(browser):
     guest.wait_for_selector(".pi-worn.is-raise")
     guest.evaluate("() => window.__hand(176, 6, 300)")
     guest.wait_for_timeout(1500)
-    ok(at(guest, "raise"), "held up straight to be read, it waits")
+    guest.locator(".heads-pad").click(force=True)
+    guest.wait_for_timeout(300)
+    ok(at(guest, "raise"), "held up straight to be read, it waits, and a tap doesn't start it in their hand either")
     host.get_by_role("button", name="扫好了").click()
     words = []
     for pg in (guest, host):

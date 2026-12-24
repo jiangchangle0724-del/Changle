@@ -68,38 +68,46 @@ export function WornStage({
   /** it knows by itself when it is back on the forehead */
   const [knows, setKnows] = useState(false);
 
+  /** (at once, not with the next picture: a finger and the hand may both say it in the same moment) */
+  const to = (next: Step) => {
+    now.current.step = next;
+    setStep(next);
+  };
   const raised = () => {
+    if (now.current.step !== "raise") return;
     pad.current?.tear("up");
     sound.flip();
     setN(3);
-    setStep("count");
+    to("count");
   };
   const shown = () => {
+    if (now.current.step !== "off") return;
     pad.current?.tear("up");
     sound.flip();
     buzz(BUZZ.go);
-    setStep("on");
+    to("on");
   };
   /** Down from the forehead. Not all the way up yet: from the start then, nothing has been shown. */
   const down = () => {
-    if (step === "count") {
+    if (now.current.step === "count") {
       sense.current?.again();
       sound.stick();
-      return setStep("raise");
+      return to("raise");
     }
-    if (step !== "on") return;
+    if (now.current.step !== "on") return;
     // (gone there and then: what lies over it comes a moment later, and a hand is quick)
     if (holder.current) holder.current.style.visibility = "hidden";
     setKnows(!!sense.current?.knows);
-    sense.current?.down();
+    // (covered by a finger, that is: the hand has said so itself)
+    if (sense.current?.on) sense.current.down();
     sound.stick();
     buzz(BUZZ.no);
-    setStep("off");
+    to("off");
   };
   /** Not over: up it goes again, by hand. */
   const goOn = () => {
     sense.current?.again();
-    setStep("raise");
+    to("raise");
   };
   const now = useRef({ step, raised, shown, down });
   now.current = { step, raised, shown, down };
@@ -112,9 +120,8 @@ export function WornStage({
       if (e.beta === null) return;
       const what = s.read(e.alpha, e.beta, e.gamma ?? 0, performance.now());
       setHeld(s.head.turn);
-      const at = now.current;
-      if (what === "up") (at.step === "off" ? at.shown : at.step === "raise" ? at.raised : undefined)?.();
-      else if (what === "off") at.down();
+      if (what === "up") (now.current.step === "off" ? now.current.shown : now.current.raised)();
+      else if (what === "off") now.current.down();
       // (the paper doesn't stir with the head here: a slow phone would be busy drawing it just when it has to be quick)
     };
     window.addEventListener("deviceorientation", listen);
@@ -138,7 +145,7 @@ export function WornStage({
       pad.current?.tear("down");
       sound.tear();
       if (n > 1) return setN(n - 1);
-      setStep("on");
+      to("on");
       sfx.gong("small", 0.8);
       buzz(BUZZ.go);
     }, COUNT_MS);
@@ -157,13 +164,13 @@ export function WornStage({
     const key = (e: KeyboardEvent) => {
       if (e.key !== " " || e.repeat || (e.target as HTMLElement | null)?.closest?.("button")) return;
       const s = now.current.step;
-      if (s !== "on" && s !== "raise") return;
+      if (s !== "on" && (s !== "raise" || feels)) return;
       e.preventDefault();
       (s === "on" ? now.current.down : now.current.raised)();
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, []);
+  }, [feels]);
   // the phone's back: not yet, before it starts; then it covers it, and once more goes on
   useBackCloses(step === "raise", onLeave);
   useBackCloses(step === "on" || step === "count", () => now.current.down());
@@ -210,7 +217,8 @@ export function WornStage({
           )}
         </div>
         <div className="heads-pad" ref={holder} role="img" aria-label={reads} />
-        {step === "raise" && (
+        {/* (a phone that feels itself move starts on the forehead, never in the hand of whoever is about to read it) */}
+        {step === "raise" && !feels && (
           <button type="button" className="heads-zone heads-start" aria-label={zh ? "开始" : "Start"} onClick={() => afterTap(raised)}>
             <Tick />
           </button>
