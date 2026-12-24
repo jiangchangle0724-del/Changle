@@ -1,0 +1,1180 @@
+/*
+ * 禁词接歌 · Don't Sing It (Dec 24): two teams singing in turn, in 打碟. party/dj/relay/ (the phones, and the sign both
+ * have) and party/dj/tv/Relay.tsx (the TV's stage, 1600 by 900). Red is the site's coral and blue its cyan; `--side` is
+ * whichever team it's about.
+ */
+
+.rl,
+.rl-setup,
+.rl-side,
+.rlt,
+.rlt-team,
+.djr-nudge.is-relay {
+  --red: var(--gel-coral);
+  --blue: var(--gel-cyan);
+}
+.is-a,
+.turn-a {
+  --side: var(--red);
+}
+.is-b,
+.turn-b {
+  --side: var(--blue);
+}
+@property --side {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #ff6b5e;
+}
+
+/* ------------------------------------------------------------------ the sign: a word in a ring of bulbs */
+
+.rl-sign {
+  position: relative;
+  flex: none;
+  width: var(--sign);
+  height: var(--sign);
+  margin: 0 auto;
+  border-radius: 50%;
+}
+/* its light on the wall behind it */
+.rl-sign::before {
+  content: "";
+  position: absolute;
+  inset: -34%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--side) 46%, transparent) 44%, color-mix(in oklab, var(--side) 16%, transparent) 66%, transparent);
+  pointer-events: none;
+}
+.rl-sign > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.rl-bulb circle {
+  fill: var(--color-raised);
+}
+.rl-bulb circle:first-child {
+  opacity: 0;
+}
+.rl-bulb.is-on circle {
+  fill: color-mix(in oklab, var(--side) 26%, var(--color-paper));
+}
+.rl-bulb.is-on circle:first-child {
+  fill: var(--side);
+  opacity: 0.5;
+}
+.rl-sign.is-ready .rl-bulb {
+  animation: rl-chase 1.2s steps(1) infinite;
+  animation-delay: calc(var(--i) * -100ms);
+}
+@keyframes rl-chase {
+  0% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.28;
+  }
+}
+.rl-face {
+  position: absolute;
+  inset: 11.5%;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 50%;
+  background:
+    radial-gradient(120% 90% at 50% 0%, color-mix(in oklab, var(--side) 62%, var(--color-bg)), color-mix(in oklab, var(--side) 24%, var(--color-bg)) 62%, var(--color-bg));
+  box-shadow:
+    inset 0 0 0 2px color-mix(in oklab, var(--side) 70%, transparent),
+    inset 0 -18px 40px -18px rgba(0, 0, 0, 0.6);
+  transition: background var(--dur-emphasis) linear;
+  animation: rl-flip 760ms var(--ease-out) both;
+}
+/* (a coin, landing with its word up) */
+@keyframes rl-flip {
+  from {
+    transform: perspective(900px) rotateY(-540deg) scale(0.72);
+  }
+}
+.rl-face strong {
+  display: grid;
+  justify-items: center;
+  color: var(--color-paper);
+  font: 900 calc(var(--sign) * var(--k)) / 1.06 var(--font-display);
+  letter-spacing: 0;
+  text-align: center;
+  white-space: nowrap;
+  text-shadow: 0 0 calc(var(--sign) * 0.09) color-mix(in oklab, var(--side) 80%, transparent);
+}
+.rl-secs {
+  position: absolute;
+  bottom: -3%;
+  left: 50%;
+  min-width: calc(var(--sign) * 0.22);
+  padding: 0 calc(var(--sign) * 0.04);
+  border-radius: var(--r-pill);
+  background: var(--color-bg);
+  box-shadow: 0 0 0 2px var(--side);
+  color: var(--color-text);
+  font: 800 calc(var(--sign) * 0.105) / 1.55 var(--font-display);
+  text-align: center;
+  transform: translateX(-50%);
+}
+.rl-secs:empty {
+  display: none;
+}
+.rl-sign.is-low {
+  --side: var(--color-danger);
+}
+.rl-sign.is-low .rl-secs {
+  background: var(--color-danger);
+  color: var(--color-on-danger);
+  animation: rl-beat 1s var(--ease-out) infinite;
+}
+@keyframes rl-beat {
+  0% {
+    transform: translateX(-50%) scale(1.3);
+  }
+  60% {
+    transform: translateX(-50%) scale(1);
+  }
+}
+/* a round lost: the word that was sung, struck through; or the lights out */
+.rl-sign.is-ban {
+  --side: var(--color-danger);
+}
+.rl-face i {
+  position: absolute;
+  top: 50%;
+  left: -8%;
+  width: 116%;
+  height: 7%;
+  background: var(--color-danger);
+  box-shadow: 0 0 0 calc(var(--sign) * 0.012) var(--color-bg);
+  transform: rotate(-32deg);
+  transform-origin: 0 50%;
+  animation: rl-strike 320ms 520ms var(--ease-out) backwards;
+  opacity: 0.94;
+}
+@keyframes rl-strike {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+.rl-sign.is-ban .rl-face i {
+  top: 46%;
+  transform: translateY(20%) rotate(-32deg);
+  transform-origin: 50% 50%;
+}
+.rl-sign.is-dark {
+  --side: var(--color-text-3);
+}
+
+/* ------------------------------------------------------------------ on a phone: the way in */
+
+.rl-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 76px;
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-2);
+  border-radius: var(--r-tile);
+  background:
+    linear-gradient(100deg, color-mix(in oklab, var(--gel-coral) 34%, transparent), transparent 46%),
+    linear-gradient(260deg, color-mix(in oklab, var(--gel-cyan) 32%, transparent), transparent 52%),
+    var(--color-surface);
+  box-shadow: var(--shadow-flat);
+  color: var(--color-text);
+  text-align: left;
+  transition: transform 140ms var(--ease-out);
+}
+.rl-card:active {
+  transform: scale(0.98);
+}
+.rl-card-toy {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  font-size: 48px;
+}
+.rl-card-text {
+  display: grid;
+  gap: 2px;
+}
+.rl-card-text b {
+  font: 800 var(--text-lg) / 1.25 var(--font-text);
+}
+.rl-card-text small {
+  color: var(--color-text-2);
+  font: 500 var(--text-sm) / 1.4 var(--font-text);
+}
+.rl-card-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 36px;
+  padding: 0 var(--space-2) 0 var(--space-3);
+  border-radius: var(--r-pill);
+  background: var(--color-text);
+  color: var(--color-bg);
+  font: 800 var(--text-sm) / 1 var(--font-text);
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------------ the teams */
+
+.rl-setup {
+  display: grid;
+  gap: var(--space-4);
+}
+.rl-how {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rl-how li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-3);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+.rl-how svg {
+  color: var(--gel);
+}
+.rl-few {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-4);
+  border-radius: var(--r-panel);
+  background: var(--color-surface);
+  font-weight: 700;
+}
+.rl-few svg {
+  flex: none;
+  color: var(--gel);
+}
+.rl-sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.rl-side {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-height: 132px;
+  padding: var(--space-3);
+  border-radius: var(--r-panel);
+  background: linear-gradient(color-mix(in oklab, var(--side) 30%, var(--color-surface)), color-mix(in oklab, var(--side) 12%, var(--color-surface)));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--side) 40%, transparent);
+}
+.rl-side.is-out {
+  --side: var(--color-text-3);
+  display: flex;
+  flex-wrap: wrap;
+  min-height: 0;
+}
+.rl-side.is-out h3 {
+  width: 100%;
+  color: var(--color-text-2);
+  font: 600 var(--text-sm) / 1.4 var(--font-text);
+}
+.rl-side h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  color: color-mix(in oklab, var(--side) 72%, var(--color-text));
+  font: 800 var(--text-md) / 1.3 var(--font-text);
+}
+.rl-chip {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-crowded);
+  padding: 0 var(--space-3) 0 var(--space-2);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-bg) 46%, transparent);
+  color: var(--color-text);
+  font: 700 var(--text-md) / 1.2 var(--font-text);
+  text-align: left;
+  animation: djr-pop 240ms var(--ease-pop) both;
+}
+.rl-chip:active {
+  transform: scale(0.96);
+}
+.rl-chip > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rl-tip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: calc(-1 * var(--space-2)) 0;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.rl-tip button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--tap);
+  padding: 0 var(--space-2);
+  color: var(--color-text);
+  font: 700 var(--text-sm) / 1 var(--font-text);
+}
+.rl-row {
+  display: grid;
+  grid-template-columns: 5.5em minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  font-weight: 700;
+}
+.rl-row .ui-tabs-segmented {
+  flex-wrap: nowrap;
+}
+
+/* ------------------------------------------------------------------ on a phone: the game */
+
+.djr-bottom[hidden] {
+  display: none;
+}
+.djr.is-relay {
+  padding-bottom: 0;
+}
+.djr.is-relay .djr-sky {
+  display: none;
+}
+.djr-nudge.is-relay {
+  background: linear-gradient(100deg, color-mix(in oklab, var(--side) 78%, var(--color-text)), var(--side));
+  color: var(--color-on-accent);
+}
+.rl {
+  --sign: clamp(112px, min(72vw, 100svh - 508px), 310px);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+  /* (the game's own bar over it, and the page's own margins) */
+  min-height: calc(100svh - var(--bar-h) - 42px - var(--safe-top) - var(--safe-bottom));
+  text-align: center;
+  transition: --side var(--dur-emphasis) linear;
+  animation: rl-in var(--dur-enter) linear both;
+}
+.rl.is-out {
+  --sign: clamp(112px, min(72vw, 100svh - 420px), 310px);
+}
+.rl > * {
+  margin: 0;
+}
+.rl-wash {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(120% 58% at 50% -6%, color-mix(in oklab, var(--side) 52%, transparent), transparent 76%),
+    radial-gradient(90% 40% at 50% 106%, color-mix(in oklab, var(--side) 22%, transparent), transparent 74%);
+  pointer-events: none;
+}
+.rl-head {
+  display: grid;
+  grid-template-columns: var(--tap) minmax(0, 1fr) auto;
+  align-items: center;
+}
+.rl-sure {
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
+  border-radius: var(--r-pill);
+  background: var(--color-danger);
+  color: var(--color-on-danger);
+  font: 800 var(--text-sm) / 1 var(--font-text);
+  animation: djr-pop 200ms var(--ease-pop) both;
+}
+.rl-scores {
+  display: flex;
+  justify-content: center;
+  gap: clamp(0px, 2vw, var(--space-4));
+}
+.rl-score {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 5px var(--space-3);
+  border-radius: var(--r-pill);
+  color: color-mix(in oklab, var(--side) 76%, var(--color-text));
+  font: 800 var(--text-sm) / 1.2 var(--font-text);
+}
+.rl-score.is-b {
+  flex-direction: row-reverse;
+}
+/* (this phone's own team) */
+.rl-score.is-mine {
+  background: color-mix(in oklab, var(--side) 26%, var(--color-bg));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--side) 60%, transparent);
+}
+.rl-score b {
+  white-space: nowrap;
+}
+.rl-score > span {
+  display: inline-flex;
+  gap: 5px;
+}
+.rl-score i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--side) 60%, transparent);
+}
+.rl-score i.is-on {
+  background: var(--side);
+  box-shadow: 0 0 10px var(--side);
+}
+.rl-kicker {
+  color: color-mix(in oklab, var(--side) 60%, var(--color-text));
+  font: 700 var(--text-sm) / 1.4 var(--font-text);
+}
+.rl h2 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  font: 800 var(--text-xl) / 1.25 var(--font-text);
+  text-wrap: balance;
+  animation: djr-in var(--dur-emphasis) var(--ease-out) both;
+}
+.rl h2.is-me {
+  font-size: var(--text-2xl);
+}
+.rl-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  margin-block: calc(var(--sign) * 0.03) calc(var(--sign) * 0.06) !important;
+}
+.rl-ask {
+  font: 700 var(--text-lg) / 1.4 var(--font-text);
+  text-wrap: balance;
+}
+.rl-nope {
+  position: absolute;
+  bottom: 16%;
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--r-pill);
+  background: var(--color-warning);
+  color: var(--color-on-accent);
+  font: 900 var(--text-lg) / 1.3 var(--font-text);
+  white-space: nowrap;
+  animation: rl-stamp 320ms var(--ease-pop) both;
+}
+/* the word the others mustn't sing: tape on it, as on anything you're not to touch */
+.rl-secret {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, auto) minmax(0, auto);
+  align-items: baseline;
+  justify-content: center;
+  gap: 0 var(--space-3);
+  padding: var(--space-4) var(--space-4) var(--space-2);
+  overflow: hidden;
+  border-radius: var(--r-panel);
+  background: color-mix(in oklab, var(--color-bg) 62%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--side) 46%, transparent);
+}
+.rl-secret::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 6px;
+  background: repeating-linear-gradient(-52deg, var(--side) 0 10px, var(--color-bg) 10px 20px);
+}
+.rl-secret small {
+  color: color-mix(in oklab, var(--side) 70%, var(--color-text));
+  font: 700 var(--text-md) / 1.3 var(--font-text);
+}
+.rl-secret b {
+  color: var(--color-text);
+  font: 900 var(--text-2xl) / 1.3 var(--font-display);
+}
+.rl-secret em {
+  grid-column: 1 / -1;
+  color: var(--color-text-2);
+  font: 500 var(--text-sm) / 1.4 var(--font-text);
+}
+/* (someone in neither team: the word of the team that isn't singing now, small) */
+.rl-secret.is-later {
+  opacity: 0.6;
+}
+.rl-secret.is-later b {
+  font-size: var(--text-xl);
+}
+.rl-own,
+.rl-both {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+.rl-own svg {
+  flex: none;
+}
+.rl-help {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+.rl-help span {
+  display: grid;
+  gap: 1px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--r-field);
+  background: var(--color-text);
+  color: var(--color-bg);
+  text-align: left;
+  animation: djr-pop 280ms var(--ease-pop) both;
+}
+.rl-help b {
+  font: 800 var(--text-md) / 1.3 var(--font-text);
+}
+.rl-help small {
+  font: 600 var(--text-xs) / 1.3 var(--font-text);
+  opacity: 0.72;
+}
+.rl-acts {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  display: grid;
+  gap: var(--space-2);
+  margin-top: auto !important;
+  padding: var(--space-3) 0 calc(var(--space-3) + var(--safe-bottom));
+}
+.rl-acts .ui-button-primary {
+  background: var(--side);
+}
+.rl-two {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+.rl-pick {
+  margin: 0;
+  font: 700 var(--text-md) / 1.4 var(--font-text);
+}
+.rl-faces {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+.rl-faces button {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  flex: 0 1 calc((100% - 3 * var(--space-2)) / 4);
+  min-width: 74px;
+  padding: var(--space-2) 4px;
+  border-radius: var(--r-panel);
+  background: color-mix(in oklab, var(--side) 0%, var(--color-raised));
+  box-shadow: var(--shadow-flat);
+  color: var(--color-text);
+  font: 700 var(--text-sm) / 1.2 var(--font-text);
+  transition: transform 140ms var(--ease-out);
+}
+.rl-faces[data-n="1"] button {
+  grid-template-columns: auto auto;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  flex: 1 1 100%;
+  background: var(--side);
+  color: var(--color-on-accent);
+  font-size: var(--text-lg);
+}
+.rl-faces[data-n="2"] button,
+.rl-faces[data-n="3"] button {
+  flex: 1 1 0;
+}
+.rl-faces button:active {
+  transform: scale(0.94);
+}
+.rl-faces button span:last-child {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rl-catch {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 0;
+  min-height: 148px;
+  padding: var(--space-3) var(--space-3) var(--space-4);
+  border-radius: 34px;
+  background: linear-gradient(color-mix(in oklab, var(--color-danger) 84%, var(--color-text)), var(--color-danger) 58%);
+  box-shadow:
+    inset 0 -7px 0 color-mix(in oklab, var(--color-danger) 66%, var(--color-bg)),
+    0 18px 44px -14px color-mix(in oklab, var(--color-danger) 80%, transparent);
+  color: var(--color-on-danger);
+  transition:
+    transform 90ms var(--ease-out),
+    box-shadow 90ms var(--ease-out);
+}
+.rl-catch small {
+  font: 700 var(--text-md) / 1.4 var(--font-text);
+}
+.rl-catch b {
+  max-width: 100%;
+  font: 900 var(--text-3xl) / 1.2 var(--font-display);
+  overflow-wrap: anywhere;
+}
+.rl-catch span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font: 800 var(--text-lg) / 1.4 var(--font-text);
+}
+.rl-catch:active {
+  box-shadow:
+    inset 0 -2px 0 color-mix(in oklab, var(--color-danger) 66%, var(--color-bg)),
+    0 8px 22px -12px var(--color-danger);
+  transform: translateY(5px);
+}
+.rl-late {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 52px;
+  padding: 0 var(--space-4);
+  border-radius: var(--r-pill);
+  background: var(--color-danger);
+  color: var(--color-on-danger);
+  font: 800 var(--text-md) / 1.3 var(--font-text);
+  animation: djr-pop 240ms var(--ease-pop) both;
+}
+.rl-late svg {
+  flex: none;
+}
+.rl-won {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  padding: var(--space-6) 0;
+}
+.rl-won > .djx-toy {
+  font-size: 84px;
+}
+.rl-won > b {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  font: 900 var(--text-4xl) / 1 var(--font-display);
+}
+.rl-won > b span {
+  color: var(--side);
+}
+.rl-won > b i {
+  color: var(--color-text-3);
+  font-style: normal;
+}
+.rl-won small {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.rl-own-words {
+  display: grid;
+  gap: var(--space-4);
+}
+.rl-own-words label {
+  display: grid;
+  gap: var(--space-2);
+  font-weight: 700;
+}
+.rl-own-words input {
+  width: 100%;
+  min-height: 52px;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--r-field);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
+  color: var(--color-text);
+  font: 700 var(--text-lg) / 1.3 var(--font-text);
+}
+
+/* a short screen (a small iPhone in Safari, its bars up): what can go, goes, so nothing lies under the buttons */
+@media (max-height: 700px) {
+  .rl {
+    gap: var(--space-1);
+  }
+  .rl-kicker,
+  .rl-ask.is-spare {
+    display: none;
+  }
+  .rl-ask {
+    font-size: var(--text-md);
+  }
+  .rl-acts {
+    padding-top: var(--space-2);
+  }
+  .rl-faces button {
+    padding-block: 6px;
+  }
+  .rl-secret {
+    padding-top: 14px;
+  }
+}
+@media (max-height: 600px) {
+  .rl h2,
+  .rl h2.is-me {
+    min-height: 32px;
+    font-size: var(--text-lg);
+  }
+  .rl-own,
+  .rl-secret em {
+    display: none;
+  }
+  .rl-catch {
+    min-height: 124px;
+    padding-block: var(--space-2) var(--space-3);
+  }
+  .rl-catch b {
+    font-size: var(--text-2xl);
+  }
+  .rl-late {
+    min-height: var(--tap);
+  }
+  /* (the call for the line before stands in for "sung? pick who's next") */
+  .rl-late ~ .rl-pick {
+    display: none;
+  }
+}
+@media (max-height: 480px) {
+  .rl {
+    --sign: 96px;
+  }
+  .rl-secs {
+    font-size: var(--text-sm);
+  }
+  .rl-faces button {
+    grid-template-columns: auto minmax(0, auto);
+    align-items: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rl-face,
+  .rl-sign.is-ready .rl-bulb,
+  .rl-face i,
+  .rl-sign.is-low .rl-secs {
+    animation: none;
+  }
+}
+
+/* ------------------------------------------------------------------ the TV's stage (1600 by 900) */
+
+.tvx.is-scene-relay :is(.dj-tube, .tvx-film, .dj-floor, .dj-floor3d, .dj-beams, .dj-buffer) {
+  visibility: hidden;
+}
+.rlt {
+  --sign: 404px;
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow: hidden;
+  color: var(--color-text);
+  text-align: center;
+  pointer-events: none;
+  animation: rl-in 500ms linear both;
+}
+@keyframes rl-in {
+  from {
+    opacity: 0;
+  }
+}
+/* each team's own light, up while it sings */
+.rlt-wash {
+  position: absolute;
+  inset: 0;
+  opacity: 0.4;
+  transition: opacity 600ms linear;
+}
+.rlt-wash.is-a {
+  background: radial-gradient(56% 86% at 31% 64%, color-mix(in oklab, var(--side) 62%, transparent), transparent 74%);
+}
+.rlt-wash.is-b {
+  background: radial-gradient(56% 86% at 87% 64%, color-mix(in oklab, var(--side) 62%, transparent), transparent 74%);
+}
+.rlt.turn-a .rlt-wash.is-a,
+.rlt.turn-b .rlt-wash.is-b {
+  opacity: 0.92;
+}
+/* (under the site's name: the top of the middle is where a TV says 点一下屏幕，进入全屏) */
+.rlt-top {
+  position: absolute;
+  top: 92px;
+  left: 40px;
+  display: grid;
+  justify-items: start;
+  width: 290px;
+  margin: 0;
+  font: 700 21px / 1.4 var(--font-text);
+  text-align: left;
+}
+.rlt-top b {
+  font: 800 30px / 1.3 var(--font-text);
+}
+.rlt-top span {
+  color: var(--color-text-2);
+}
+
+.rlt-team {
+  position: absolute;
+  top: 34px;
+  bottom: 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 18px;
+  width: 320px;
+  opacity: 0.66;
+  transition: opacity 400ms linear;
+}
+.rlt-team.is-a {
+  left: 344px;
+}
+.rlt-team.is-b {
+  left: 1224px;
+}
+.rlt-team.is-on,
+.rlt-team.is-won,
+.rlt.is-ready .rlt-team {
+  opacity: 1;
+}
+.rlt-team header {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 0 6px;
+}
+.rlt-team header b {
+  color: color-mix(in oklab, var(--side) 70%, var(--color-text));
+  font: 900 44px / 1.2 var(--font-display);
+}
+.rlt-team header span {
+  display: inline-flex;
+  gap: 10px;
+}
+.rlt-team header i {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 4px color-mix(in oklab, var(--side) 60%, transparent);
+}
+.rlt-team header i.is-in {
+  background: radial-gradient(circle at 36% 30%, color-mix(in oklab, var(--side) 36%, var(--color-paper)), var(--side) 62%);
+  box-shadow: 0 0 26px var(--side);
+  animation: djr-pop 420ms var(--ease-pop) both;
+}
+/* the word under tape */
+.rlt-ban {
+  position: relative;
+  display: grid;
+  align-content: center;
+  gap: 4px;
+  height: 128px;
+  padding: 14px 18px 0;
+  overflow: hidden;
+  border-radius: 26px;
+  background: color-mix(in oklab, var(--color-bg) 74%, transparent);
+  box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--side) 50%, transparent);
+}
+.rlt-ban::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 14px;
+  background: repeating-linear-gradient(-52deg, var(--side) 0 18px, var(--color-bg) 18px 36px);
+}
+.rlt-ban small {
+  color: color-mix(in oklab, var(--side) 66%, var(--color-text));
+  font: 700 22px / 1.3 var(--font-text);
+}
+.rlt-ban > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font: 800 27px / 1.4 var(--font-text);
+}
+.rlt-ban strong {
+  font: 900 calc(54px * var(--k, 1)) / 1.2 var(--font-display);
+  white-space: nowrap;
+  animation: rl-peel 520ms var(--ease-out) both;
+}
+@keyframes rl-peel {
+  from {
+    opacity: 0;
+    transform: perspective(500px) rotateX(-90deg);
+  }
+}
+.rlt-ban.is-sung {
+  background: var(--color-danger);
+  color: var(--color-on-danger);
+}
+.rlt-ban.is-sung small {
+  color: inherit;
+}
+.rlt-team ul {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-content: flex-end;
+  justify-content: center;
+  gap: 6px 4px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rlt-team li {
+  position: relative;
+  width: 152px;
+  animation: rl-hop 460ms var(--ease-out) both;
+}
+.rlt-team ul[data-n="one"] li {
+  width: 232px;
+}
+.rlt-team ul[data-n="some"] li {
+  width: 134px;
+}
+.rlt-team ul[data-n="many"] li {
+  width: 100px;
+}
+@keyframes rl-hop {
+  0% {
+    opacity: 0;
+    transform: translateY(40px) scale(0.8);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(-18px) scale(1.02, 0.98);
+  }
+}
+.rlt-team li > span:last-child {
+  display: block;
+  max-width: 100%;
+  margin-top: -12px;
+  overflow: hidden;
+  font: 700 22px / 1.35 var(--font-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rlt-team ul[data-n="many"] li > span:last-child {
+  margin-top: -8px;
+  font-size: 19px;
+}
+.rlt-team.is-won li {
+  animation: rl-jump 700ms var(--ease-out) infinite alternate;
+}
+.rlt-team.is-won li:nth-child(even) {
+  animation-delay: -350ms;
+}
+@keyframes rl-jump {
+  to {
+    transform: translateY(-26px);
+  }
+}
+
+.rlt-mid {
+  position: absolute;
+  top: 78px;
+  bottom: 0;
+  left: 668px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 540px;
+}
+.rlt-mid .rl-sign {
+  margin: 0 auto !important;
+}
+.rlt-front {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  width: 100%;
+  padding-bottom: 22px;
+}
+.rlt-spot {
+  position: absolute;
+  right: 60px;
+  bottom: 108px;
+  left: 60px;
+  height: 110px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--side) 74%, var(--color-text)), color-mix(in oklab, var(--side) 34%, transparent) 60%, transparent);
+  opacity: 0.8;
+}
+.rlt-singer {
+  position: relative;
+  width: 226px;
+  margin-bottom: -10px;
+  animation: rl-hop 520ms var(--ease-out) both;
+}
+.rlt-singer > .djx-toy {
+  position: absolute;
+  right: -34px;
+  bottom: 40px;
+  font-size: 74px;
+  transform: rotate(-18deg);
+}
+.rlt.is-sing .rlt-singer > .guest,
+.rlt.is-sing .rlt-singer > .mini {
+  animation: rl-sway 900ms ease-in-out infinite alternate;
+}
+@keyframes rl-sway {
+  from {
+    transform: rotate(-3deg);
+  }
+  to {
+    transform: rotate(3deg) translateY(-5px);
+  }
+}
+.rlt-line {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+}
+.rlt-line strong {
+  font: 900 40px / 1.25 var(--font-text);
+}
+.rlt-line > span {
+  color: var(--color-text);
+  font: 700 30px / 1.35 var(--font-text);
+}
+.rlt-line em {
+  color: color-mix(in oklab, var(--side) 60%, var(--color-text));
+  font: 700 22px / 1.35 var(--font-text);
+}
+.rlt-nope {
+  position: absolute;
+  top: 330px;
+  z-index: 3;
+  padding: 10px 30px;
+  border-radius: 999px;
+  background: var(--color-warning);
+  color: var(--color-on-accent);
+  font: 900 40px / 1.3 var(--font-text);
+  animation: rl-stamp 380ms var(--ease-pop) both;
+}
+@keyframes rl-stamp {
+  from {
+    opacity: 0;
+    transform: scale(2.2) rotate(-9deg);
+  }
+  to {
+    transform: rotate(-4deg);
+  }
+}
+.rlt-out {
+  display: grid;
+  flex: 1;
+  align-content: center;
+  justify-items: center;
+  gap: 8px;
+}
+.rlt-out strong {
+  color: var(--color-danger);
+  font: 900 104px / 1.1 var(--font-display);
+  text-shadow: 0 0 60px color-mix(in oklab, var(--color-danger) 70%, transparent);
+  animation: rl-stamp 420ms var(--ease-pop) both;
+}
+.rlt-out p {
+  margin: 0;
+  font: 800 34px / 1.35 var(--font-text);
+  text-wrap: balance;
+}
+.rlt-out .rlt-to {
+  color: var(--color-text-2);
+  font: 700 28px / 1.35 var(--font-text);
+}
+.rlt-won {
+  display: grid;
+  flex: 1;
+  align-content: center;
+  justify-items: center;
+  gap: 18px;
+}
+.rlt-won > .djx-toy {
+  font-size: 150px;
+}
+.rlt-won strong {
+  color: color-mix(in oklab, var(--side) 76%, var(--color-text));
+  font: 900 92px / 1.15 var(--font-display);
+  text-shadow: 0 0 70px color-mix(in oklab, var(--side) 70%, transparent);
+  animation: rl-stamp 460ms var(--ease-pop) both;
+}
+.rlt-won b {
+  display: flex;
+  align-items: center;
+  gap: 34px;
+  font: 900 120px / 1 var(--font-display);
+}
+.rlt-won b span {
+  color: var(--side);
+}
+.rlt-won b i {
+  color: var(--color-text-3);
+  font-style: normal;
+}
+.rlt-won p {
+  margin: 0;
+  min-height: 1.4em;
+  color: var(--color-text-2);
+  font: 700 28px / 1.4 var(--font-text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rlt-team li,
+  .rlt-team.is-won li,
+  .rlt-singer,
+  .rlt.is-sing .rlt-singer > *,
+  .rlt-nope,
+  .rlt-out strong,
+  .rlt-won strong,
+  .rlt-ban strong {
+    animation: rl-in 200ms linear both;
+  }
+}
