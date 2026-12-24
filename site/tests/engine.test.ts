@@ -3904,7 +3904,7 @@ test("punchline: the host chooses how the table plays it, until the first prompt
   seed = seedWas;
 });
 
-test("punchline: the other language under the answers, brought by one member's phone for the whole table", () => {
+test("punchline: the other language under the answers, brought by one phone for the whole table", () => {
   // (the prompts are dealt from the shared random sequence: put it back, or every prompt added here deals the later games other cards)
   const seedWas = seed;
   type PV = V<"punchline">;
@@ -3975,7 +3975,7 @@ test("punchline: the other language under the answers, brought by one member's p
   lines("p3", [stock.zh, "something else"], [typed, "T in the other language"]);
   ok(under()[stock.zh] === stock.en && under()[typed] === "T in the other language", "then both");
   s.glosser = null;
-  ok(v().match!.answers.every((x) => x.gloss === undefined), "without a member's phone none has: it would give the stock ones away");
+  ok(v().match!.answers.every((x) => x.gloss === undefined), "without a phone that brings them none has: it would give the stock ones away");
   t.g("p2", "gloss", { lines: "no" });
   ok(v().glosser === "p2", "(a phone with nothing to say yet is still one that can)");
 

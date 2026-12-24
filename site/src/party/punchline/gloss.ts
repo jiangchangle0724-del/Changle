@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { isOwner, useAccount } from "../../account/AccountContext";
 import { API } from "../../config";
 import { otherTongue, stockGloss } from "../../data/punchline";
 import type { T } from "../../i18n";
@@ -8,9 +7,8 @@ import { api } from "../../lib/api";
 /**
  * 回答配翻译: what an answer says in the other language, in small type under it, as the prompts have always had
  * (Steve, 2026-12-22: 「在中文回答下面有英文翻译，反之亦然」). The stock answers come with both. What somebody typed is
- * put into the other language by the site's AI (worker/aiGloss.ts), and that is the members' (docs/membership.md):
- * one of them at the table is enough, on the shared phone or any phone of an online table, and everybody reads along.
- * A table without one has no such lines at all: under the stock answers alone they would give those away.
+ * put into the other language by the site's AI (worker/aiGloss.ts), for every table (Steve, 2026-12-23: 「翻译放开」,
+ * the one thing the AI does that isn't the members'): the shared phone asks, or one phone of an online table.
  *
  * Only the answers go to it, each with its prompt, and nobody's name: not whose it is, nor whoever the prompt is about.
  */
@@ -21,13 +19,8 @@ const WAIT_MS = 9500;
 /** (one that didn't come is asked for once more) */
 const TRIES = 2;
 
-/** May this phone ask for them: somebody is signed in on it whom the site's AI is for. */
-export function useMayGloss(): boolean {
-  const { me } = useAccount();
-  // (a preview on this computer has to point at a test server before it may spend anything, as the site's other AI)
-  if (["localhost", "127.0.0.1", "[::1]"].includes(location.hostname) && new URL(API).hostname === "rooms.changle.ca") return false;
-  return !!me && (isOwner(me) || !!me.member);
-}
+/** Every phone may ask for them. (A preview on this computer has to point at a test server before it may spend anything, as the site's other AI.) */
+export const mayGloss = (): boolean => !(["localhost", "127.0.0.1", "[::1]"].includes(location.hostname) && new URL(API).hostname === "rooms.changle.ca");
 
 /** The prompt an answer is to, in the answer's own language, without the names of whoever is here. */
 function promptOf({ text, ask }: Line, names: readonly string[]): string {
