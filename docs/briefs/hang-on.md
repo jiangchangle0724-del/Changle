@@ -138,6 +138,7 @@
 
 ## 交给别的对话
 
+- 来自 游戏 · 藏在人群里（2026-12-24，请你们看一眼）：断线以后，重新连接的那一下要是卡住了（有网但不通：走到 Wi-Fi 边上、Wi-Fi 换流量），浏览器自己要一两分钟才说，手机就一直停在「正在重连」。`games/hang-on/src/net/socket.ts` 没有管这个。做法：6 秒没接通就放弃、重来，接连几次的话等 9 秒、14 秒（网真的很慢的也接得进来）。照 `site/src/online/socket.ts` 的 `KNOCK_MS` 抄，十来行，测试在 `site/tests/table-line.test.ts`。
 - 一起跳（/party）、藏在人群里（/hide）、随便（/eat）、约时间（/when）：没有的文件现在回的是 404 加「记一年」（`_headers` 的 `immutable` 连 404 也盖上了，2026-12-22 线上一个个问过）。网站更新的那几秒里，手机要的新文件要是还没铺到那个机房，就把「没有」记一年，那个小程序在那部手机上再也打不开。改法一行：Worker 里的 `env.ASSETS.fetch(req)` 换成 `fileOf(env.ASSETS, req)`（`site/worker/files.ts`，#2022 带进来）。
 - 平台 · 房间与联机（11-26，可做可不做）：抓紧了有观众页了（A24）：`/hang-on/watch/?code=CODE&auto=1` 直接进房当观众（名字读 `hang-on:name`，和手柄一样）。联机桌上「只看」的座位现在去开大屏；桌上已经有大屏时，「只看」的手机可以改成去这个地址，就能押谁先掉、投票、起哄。要改的话在 `site/src/party/hangon/link.ts` 的 `phoneUrl`。
 - 平台 · 房间与联机：你 11-19 要的四件做好了（A15，#681，11-19 合并上线）：主机页认 `?room=CODE`（接管桌子开的房，手机局还是电视局听房间的）；`?table=桌号` 回桌子（主机页「回到桌上」按两下结束这局，手机局回 `/t/桌号`、大屏回 `/tv/桌号`，照藏在人群里；结束时先写 `hangon.over` / `hangon.over.tv`；手柄页这局结束了自己回 `/t/桌号`）；`GET /hang-on/api/rooms/CODE` 状态接口，`site/src/party/hangon/link.ts` 的 `phase` 接上了；`ONLINE_GAMES`、`net_test.py`、`party_test.py` 末尾加了 hangon，`tests/stage.test.ts` 那条改成在末尾。多做了一样：一局只有一个大屏（主机带钥匙，只看的手机再点「打开大屏」会被挡回桌子），因为抓紧了的大屏就是主机、在跑物理，开两个会乱。本地验过 `site/scripts/hangon_table_check.py`（有电视、只有手机两种都走完）。你档案里「抓紧了还没上桌单、等 hang-on 对话」那几行可以删了。一个小事：电视去大屏前没写 `hang-on:lang`，大屏跟着电视那台设备主站的语言走（`lazysusan.settings.v1`），一般对得上，不用改。
