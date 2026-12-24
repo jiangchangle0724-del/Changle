@@ -129,7 +129,7 @@ test("this month's figure: pay in and still to come, less what was spent, the bi
   assert.deepEqual(left.expected.map((d) => [d.day, d.amount]), [["2026-12-15", 200000]]);
   // the subscription on the 5th and two shops (7000 + 500 × 6, 7000 + 500 × 7)
   assert.equal(left.spent, 1000 + 10000 + 10500);
-  assert.deepEqual(left.bills.map((d) => [d.day, d.name, d.amount]), [["2026-12-12", "INVENTED LANDLORD RENT", 300000], ["2026-12-20", "INVENTED MOBILE", 5000]]);
+  assert.deepEqual(left.bills.map((d) => [d.day, d.name, d.amount]), [["2026-12-12", "Invented Landlord rent", 300000], ["2026-12-20", "Invented Mobile", 5000]]);
   // 300,000 more by May 31st, from November 30th's balance: six months, 50,000 a month; the goal without a day counts for nothing
   assert.deepEqual(left.goals.map((g) => [g.name, g.amount]), [["Invented trip", 50000]]);
   assert.equal(left.left, 200000 + 200000 - 21500 - 300000 - 5000 - 50000);
@@ -140,7 +140,7 @@ test("this month's figure: pay in and still to come, less what was spent, the bi
 test("a bill already paid early this month is not still to come", async () => {
   const today = "2026-12-10";
   const left = one(leftToSpend((await household(today, { phoneEarly: true })).store, today), "CAD");
-  assert.deepEqual(left.bills.map((d) => d.name), ["INVENTED LANDLORD RENT"]);
+  assert.deepEqual(left.bills.map((d) => d.name), ["Invented Landlord rent"]);
   assert.equal(left.spent, 1000 + 10000 + 10500 + 5000);
 });
 
@@ -173,10 +173,10 @@ test("the calendar: its days match findRecurring and the pay; the balance from t
   const [plan] = monthPlan(store, today, "2026-12", data);
   assert.ok(plan);
   const on = (day: Day) => plan.days.find((d) => d.day === day)!.items.map((i) => `${i.kind} ${i.name} ${i.amount}${i.landed ? "" : " ?"}`);
-  assert.deepEqual(on("2026-12-01"), ["pay INVENTED WORKS PAY 200000"]);
-  assert.deepEqual(on("2026-12-05"), ["bill INVENTED STREAM 1000"]);
-  assert.deepEqual(on("2026-12-12"), ["bill INVENTED LANDLORD RENT 300000 ?"]);
-  assert.deepEqual(on("2026-12-15"), ["pay INVENTED WORKS PAY 200000 ?"]);
+  assert.deepEqual(on("2026-12-01"), ["pay Invented Works pay 200000"]);
+  assert.deepEqual(on("2026-12-05"), ["bill Invented Stream 1000"]);
+  assert.deepEqual(on("2026-12-12"), ["bill Invented Landlord rent 300000 ?"]);
+  assert.deepEqual(on("2026-12-15"), ["pay Invented Works pay 200000 ?"]);
   // every bill expected matches a recurring charge's next day
   const recurring = findRecurring(data.charges.filter((c) => c.posted <= today), today).filter((r) => r.active);
   for (const d of plan.days) for (const i of d.items) if (i.kind === "bill" && !i.landed) assert.ok(recurring.some((r) => r.merchant === i.name), i.name);

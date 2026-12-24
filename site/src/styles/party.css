@@ -550,6 +550,27 @@ button.pl-answer:disabled {
 .sup-poster-who > .chip {
   flex: none;
 }
+/* somebody on the picture is still a number: the way to write their names first */
+.sup-poster-names {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 48px;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--r-panel);
+  background: var(--color-surface);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  text-align: left;
+}
+.sup-poster-names > span {
+  flex: 1;
+}
+.sup-poster-names > b {
+  color: var(--gel);
+  font-size: var(--text-md);
+}
 /* (the frame is there before the picture is, so nothing moves when it comes) */
 .sup-poster-frame {
   aspect-ratio: 3 / 4;

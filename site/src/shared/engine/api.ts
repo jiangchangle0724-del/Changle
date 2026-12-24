@@ -66,6 +66,8 @@ export interface GameDef<S> {
    * True when it changed something (anything else costs nothing: a screen can't be kicked).
    */
   screen?(s: S, sid: string, g: GameAction, api: Api): boolean;
+  /** A big screen's line closed (its page shut, its Wi-Fi gone). */
+  screenGone?(s: S, sid: string, api: Api): void;
   view(s: S, pid: string, api: Api): GameView;
   timer?(s: S, key: string, data: unknown, api: Api): void;
   join?(s: S, pid: string, api: Api): void;

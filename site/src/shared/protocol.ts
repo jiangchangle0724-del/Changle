@@ -506,6 +506,8 @@ export type WheelView = {
   by?: string | null;
   /** this phone may put a new slice in: one of theirs has come up, or they sat down after the writing */
   due?: "hit" | "late" | null;
+  /** tonight so far, for the picture of this wheel: how many spins, which slice came up most, how often, and who put it there */
+  night?: { spins: number; top: { i: number; n: number; by?: string } | null };
 };
 
 /** A title someone won: with how many votes, or (paranoia) the player who said it was them. */
@@ -1289,7 +1291,7 @@ export type DjView = {
 };
 
 /** The beginner deck as every phone and screen sees it (CONTRACTS.md, "The beginner deck"). */
-export type DeckView = Omit<DeckState, "pending" | "padAt" | "voteAt" | "reqAt" | "mixAt" | "gridFrom" | "speakerAt" | "decksAt" | "srcAt" | "crateAt" | "ctlAt" | "reqs" | "up" | "now" | "heard"> & {
+export type DeckView = Omit<DeckState, "pending" | "padAt" | "voteAt" | "reqAt" | "mixAt" | "gridFrom" | "speakerAt" | "goneAt" | "decksAt" | "srcAt" | "crateAt" | "ctlAt" | "reqs" | "up" | "now" | "heard"> & {
   reqs: ReqView[];
   up: ReqView | null;
   now: ReqView | null;

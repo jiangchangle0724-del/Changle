@@ -30,6 +30,9 @@ const listed = [...map.matchAll(/<loc>https:\/\/changle\.ca([^<]*)<\/loc>/g)].ma
 if (listed.length < 20) throw new Error(`only ${listed.length} addresses in ${BASE}/sitemap.xml`);
 const paths = [...listed, ...listed.filter((path) => /^\/g\/[^/]+$/.test(path)).map((path) => `${path}/play`), ...UNLISTED];
 
+/** What the phone's own language is. A page in one language (/en/…, /zh/…) is looked at once, on a phone that has the other. */
+const locales = (path) => ({ zh: ["en-CA"], en: ["zh-CN"] })[/^\/(zh|en)(\/|$)/.exec(path)?.[1]] ?? ["zh-CN", "en-CA"];
+
 /** the phones it has with it (on a computer without Safari's engine: Android alone) */
 const PHONES = {
   安卓: { browser: await chromium.launch(), userAgent: undefined },
@@ -60,11 +63,13 @@ async function visit([path, locale, phone], patience) {
       wide: document.documentElement.scrollWidth - innerWidth,
       broken: !!document.querySelector(".broken"),
       stuck: !!document.querySelector("#shell"),
+      lang: document.documentElement.lang.slice(0, 2),
     }));
     if (seen.stuck) wrong.add("一直停在第一眼的画面，没有真的打开");
     else if (seen.words < 12) wrong.add("几乎是空的");
     if (seen.wide > 1) wrong.add(`比手机宽了 ${seen.wide} 像素`);
     if (seen.broken) wrong.add("写着「这里出了点问题」");
+    if (/^\/(zh|en)(\/|$)/.test(path) && seen.lang !== path.slice(1, 3)) wrong.add(`写的是${seen.lang === "zh" ? "中文" : "英文"}，网址说的是另一种`);
   } catch (e) {
     wrong.add(`打不开：${e.message.split("\n")[0].slice(0, 120)}`);
   }
@@ -88,7 +93,7 @@ async function round(jobs, atOnce = 3, patience = 12_000) {
   return bad;
 }
 const started = Date.now();
-const jobs = phones.flatMap((phone) => paths.flatMap((path) => ["zh-CN", "en-CA"].map((locale) => [path, locale, phone])));
+const jobs = phones.flatMap((phone) => paths.flatMap((path) => locales(path).map((locale) => [path, locale, phone])));
 let bad = await round(jobs);
 if (bad.length) {
   await new Promise((later) => setTimeout(later, 1000 * (process.env.PATROL_AGAIN ?? 180)));

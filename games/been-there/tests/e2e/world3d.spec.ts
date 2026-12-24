@@ -276,6 +276,81 @@ test("自己走完，电脑队也一口气走过六格：每帧都在圈上，�
   expect(p.errors).toEqual([]);
 });
 
+test("几队站在一起，别的队掷骰：骰子还在滚的时候谁都不动；它一走，留下的才补上，它沿着格子边上那一圈往前走，最后两格才让到自己的位置", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const { defaultBrowserType: _ignored, ...iphone } = devices["iPhone 13"];
+  const p = await newPhone(browser, "让", { ...iphone, locale: "zh-CN" });
+  await p.page.clock.install();
+  // (both throws 5 + 6: the second team joins ours in Istanbul, behind it)
+  await p.ctx.addInitScript(`window.__demoTest = { dice: [5, 6, 5, 6] }; window.__w3dDebug = true;
+    localStorage.setItem("bt.w3d", "1"); localStorage.setItem("bt.w3d.keep", "1"); localStorage.setItem("bt.muted", "1"); ${LIGHT}`);
+  await p.page.goto("/trip/demo");
+  test.skip(!(await p.page.evaluate(() => !!document.createElement("canvas").getContext("webgl2"))), "this browser has no WebGL2");
+  await p.page.getByRole("button", { name: "开始", exact: true }).click();
+  await expect(p.page.locator(".boardwrap.w3d")).toBeVisible({ timeout: 60_000 });
+  await expect(p.page.locator(ROLL)).toBeVisible();
+  await p.page.clock.pauseAt(await p.page.evaluate(() => Date.now() + 2000));
+  type Toy = { seat: number; x: number; y: number; hx: number; hy: number; size: number; goes: boolean; walk: { k: number; steps: number } | null };
+  const frame = async (ms: number) => {
+    await p.page.clock.fastForward(ms);
+    return p.page.evaluate(() =>
+      (window as unknown as { __w3d: { seat: number; pos: [number, number]; size: number; walk: { k: number; steps: number } | null }[] }).__w3d.map((t): Toy => {
+        const { hx, hy, walking } = document.querySelector<SVGGElement>(`.roundboard [data-seat="${t.seat}"]`)!.dataset;
+        return { seat: t.seat, x: t.pos[0], y: t.pos[1], hx: Number(hx), hy: Number(hy), size: t.size, goes: walking !== undefined, walk: t.walk };
+      }),
+    );
+  };
+  // Our own throw and what it asks, to the end of our turn.
+  expect(await tap(p)).toBe("roll");
+  for (let i = 0, asked: string | null = null; i < 80 && asked !== "end"; i++) {
+    await frame(150);
+    asked = await tap(p);
+  }
+  // Then a computer's, from among the others on Departure.
+  let stood = await frame(50);
+  let now = stood;
+  for (let i = 0; i < 80 && !now.some((t) => t.goes); i++) {
+    stood = now;
+    now = await frame(50);
+  }
+  const goer = now.find((t) => t.goes)!;
+  expect(goer, "a computer team has thrown").toBeTruthy();
+  const from = stood.find((t) => t.seat === goer.seat)!;
+  const near = stood.filter((t) => t.seat !== goer.seat && Math.hypot(t.x - from.x, t.y - from.y) < 150);
+  expect(near.length, "others stand with it").toBeGreaterThan(1);
+  const gone = (t: Toy) => Math.hypot(t.x - stood.find((o) => o.seat === t.seat)!.x, t.y - stood.find((o) => o.seat === t.seat)!.y);
+  // (round the ring from Departure, at the bottom: nine degrees a space)
+  const along = (t: { x: number; y: number }) => (Math.atan2(-t.x, t.y) * 180) / Math.PI;
+  let waited = 0;
+  let last = along(from);
+  let rings = 0;
+  for (let i = 0; i < 160; i++) {
+    const me = now.find((t) => t.seat === goer.seat)!;
+    if (!me.walk && me.goes && gone(me) < 1) {
+      waited++;
+      for (const t of now) expect(gone(t), `${t.seat} waits for the dice`).toBeLessThan(1);
+    } else if (me.walk) {
+      expect(along(me), "it only goes on").toBeGreaterThan(last - 0.7);
+      last = Math.max(last, along(me));
+      const spaces = stride(me.walk.k, me.walk.steps);
+      if (spaces > 2.1 && spaces < me.walk.steps - 2.1) {
+        rings++;
+        expect(Math.abs(Math.hypot(me.x, me.y) - 294), `on the ring beside the spaces, ${spaces.toFixed(1)} along`).toBeLessThan(6);
+        expect(me.size).toBeCloseTo(1, 1);
+      }
+    } else if (waited && now.every((t) => Math.hypot(t.x - t.hx, t.y - t.hy) < 1)) break;
+    now = await frame(50);
+  }
+  expect(waited, "the dice rolled first").toBeGreaterThan(5);
+  expect(rings).toBeGreaterThan(5);
+  // Everybody in place: those who stayed have closed up, and it stands in the row behind ours.
+  for (const t of now) expect(Math.hypot(t.x - t.hx, t.y - t.hy), `${t.seat} in its place`).toBeLessThan(1);
+  expect(Math.max(...near.map((o) => gone(now.find((t) => t.seat === o.seat)!)))).toBeGreaterThan(15);
+  const end = now.find((t) => t.seat === goer.seat)!;
+  expect(Math.hypot(end.x, end.y)).toBeLessThan(230);
+  expect(p.errors).toEqual([]);
+});
+
 test("落地那一刻：旅行者到了先站稳，等章盖下来再转身朝桌子（半秒，不是一下子拧过来），不在原地接着跑；骰子的点数在章落下之前收起；一枚真的木柄章从空中落到棋子旁边，碰到棋盘的那一刻震动、溅墨点，抬走以后印子留在棋盘上", async ({ browser }) => {
   test.setTimeout(240_000);
   const { defaultBrowserType: _ignored, ...iphone } = devices["iPhone 13"];

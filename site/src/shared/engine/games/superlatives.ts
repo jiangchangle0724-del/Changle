@@ -1,4 +1,4 @@
-import { deckFor, defaultPacks, inTurn, isPack, packsFor, TITLE_PACK, TITLES } from "../../../data/superlatives";
+import { deckFor, defaultPacks, freshFirst, inTurn, isPack, packsFor, TITLE_PACK, TITLES } from "../../../data/superlatives";
 import type { T } from "../../../i18n";
 import type { SuperAward, SuperView } from "../../protocol";
 import { byPenalty, clean, t, type Api, type GameDef } from "../api";
@@ -37,6 +37,8 @@ type S = {
   deck: number[];
   /** the titles tonight has met, by place: other packs in the middle of it don't bring them back */
   had?: number[];
+  /** the ones the host's phone has met on other nights, the latest last: they come after all the others */
+  met?: number[];
   title: T;
   custom: boolean;
   /** counts up at every new ballot (a new round, a title skipped or written): a vote names the ballot it was cast on */
@@ -85,12 +87,13 @@ export const TOAST_MS = 15_000;
 
 /**
  * The packs in play, shuffled. The titles of `turns` (年终盘点; in the middle of a night, the packs just picked) come
- * every other time, the first one too; the ones tonight has had stay out while there are others.
+ * every other time, the first one too; the ones tonight has had stay out while there are others, and the ones the
+ * host's phone has met on other nights come last.
  */
 function dealt(s: S, api: Api, turns: readonly string[] = ["year"]): number[] {
   const all = deckFor(s.packs ?? [], !!s.family);
   const left = all.filter((i) => !s.had?.includes(i));
-  return inTurn(api.shuffle(left.length ? left : all), (i) => turns.includes(TITLE_PACK[i]));
+  return inTurn(freshFirst(api.shuffle(left.length ? left : all), s.met ?? []), (i) => turns.includes(TITLE_PACK[i]));
 }
 
 function draw(s: S, api: Api) {
@@ -300,6 +303,7 @@ export const superlatives: GameDef<S> = {
           return;
         }
         s.had = [];
+        if (Array.isArray(g.met)) s.met = [...new Set(g.met.filter((i): i is number => Number.isInteger(i) && i >= 0 && i < TITLES.length))];
         s.deck = dealt(s, api);
         draw(s, api);
         openRound(s, api, pid);

@@ -1,18 +1,27 @@
 /**
  * 回答配翻译 (神回复, Dec 22): what people wrote on the stage, put into the other language, in small type under it.
  *
- * POST /api/ai/gloss { lines: [{ ask, text }] } answers with { lines: string[], left } in the same order ("": nothing
- * to translate, or it would rather not), or { off }. The members', like all the site's AI (docs/membership.md): one at
- * the table is enough, their phone asks for everybody (src/party/punchline/gloss.ts). Only the answers go, each with
- * what it answers, and nothing about who wrote them or who is there; they aren't kept or logged.
+ * POST /api/ai/gloss { lines: [{ ask, text }] } answers with { lines: string[] } in the same order ("": nothing to
+ * translate, or it would rather not), or { off }. One phone asks for the whole table (src/party/punchline/gloss.ts).
+ * Only the answers go, each with what it answers, and nothing about who wrote them or who is there; they aren't kept
+ * or logged.
+ *
+ * It is everybody's, signed in or not (Steve, 2026-12-23: 「翻译放开」), where the rest of the site's AI is the
+ * members' (docs/membership.md). So what strangers may spend has ends of its own (FREE_GLOSS), and a member's phone,
+ * or the owner's, goes on past them.
  */
 import { otherTongue } from "../src/data/punchline";
-import { ask, bad, gate, ok, text, type AiEnv, type Answer } from "./ai";
+import { ask, bad, gate, ok, recordCost, text, type AiEnv, type Answer } from "./ai";
 import { standingOf } from "./membership";
 import type { Reply } from "./hub";
 
 /** A full round of 神回复 on one phone: eight people, two each. `line`, `ask`: letters. */
 export const GLOSS = { many: 16, line: 80, ask: 200, out: 200 };
+/**
+ * For those who aren't members: how many times a day from one phone (a long evening online is about a hundred) and from
+ * one network (every table in a bar), and how much of a month's money, in dollars (several thousand games).
+ */
+export const FREE_GLOSS = { phone: 300, net: 1500, usd: 5 };
 
 const SYSTEM = `You put the answers from a party game into the other language. Friends in Vancouver play it, some of whom read only
 Chinese and some only English. Everybody got a prompt and wrote the funniest answer they could; the answers are up on a
@@ -62,13 +71,11 @@ export function checkedGloss(answer: Answer, asked: { text: string; to: "zh" | "
 
 export async function aiGloss(
   sql: SqlStorage, env: AiEnv, account: string | undefined, master: boolean, device: string,
-  body: Record<string, unknown>, now: number,
+  body: Record<string, unknown>, now: number, allow: (who: "phone" | "net", most: number) => boolean,
 ): Promise<Reply> {
   const g = gate(sql, env, account, device, now);
   if (g.off) return ok({ off: g.off });
   if (!g.uid) return bad(401, "no-device");
-  const s = standingOf(sql, g.uid, now, master);
-  if (!s.member && !s.master && s.left.ai === 0) return ok({ off: "limit" });
 
   if (!Array.isArray(body.lines) || !body.lines.length || body.lines.length > GLOSS.many) return bad(400, "bad");
   const asked: { ask: string; text: string; to: "zh" | "en" }[] = [];
@@ -80,8 +87,20 @@ export async function aiGloss(
     asked.push({ ask: prompt, text: line, to });
   }
 
+  const s = standingOf(sql, g.uid, now, master);
+  const free = !s.member && !s.master;
+  const purse = `gloss@${g.month}`;
+  if (free) {
+    const spent = Number(sql.exec(`SELECT micro_usd FROM ai_spend WHERE month = ?`, purse).toArray()[0]?.micro_usd ?? 0);
+    if (spent >= FREE_GLOSS.usd * 1_000_000) return ok({ off: "cap" });
+    if (!allow("phone", FREE_GLOSS.phone) || !allow("net", FREE_GLOSS.net)) return ok({ off: "limit" });
+  }
+  // (nobody's use of the members' AI: it isn't counted as one)
   const result = await ask(sql, g, master, now,
     { system: SYSTEM, tool, maxTokens: 120 + asked.length * 90, content: JSON.stringify({ answers: asked }) },
-    (answer) => checkedGloss(answer, asked));
-  return ok("off" in result ? result : { lines: result.value, left: result.left });
+    (answer) => {
+      if (free) recordCost(sql, purse, answer.usage);
+      return checkedGloss(answer, asked);
+    }, false, true);
+  return ok("off" in result ? result : { lines: result.value });
 }

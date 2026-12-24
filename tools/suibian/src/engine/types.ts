@@ -156,6 +156,8 @@ export interface Place {
   badges?: Badge[];
   /** Steve's own pick for it: a line of why, and food-blogger posts about it (src/data/picks.json). */
   recommend?: Recommend;
+  /** The year it opened, for places we know to be long open (src/data/since.json): Google doesn't say. */
+  since?: Since;
   /** Our own post-meal numbers for this place. */
   ours?: PlaceStats;
   /** The search for the table's own words ("酸菜鱼") found it: its place in Google's answer, from 1. */
@@ -248,6 +250,12 @@ export interface Badge {
   url?: string;
   /** A list for an occasion (most romantic, best private rooms, family-friendly, late night…): which ones. */
   occasions?: string[];
+}
+
+/** When a place opened, and the page that says so. */
+export interface Since {
+  year: number;
+  url?: string;
 }
 
 /** A post about a place on a food-blogger platform (小红书, 抖音, TikTok, Instagram, YouTube, a blog). */

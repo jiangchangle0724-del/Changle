@@ -1,15 +1,12 @@
 import { PACKS, seasonPack, type Pack } from "../../data/punchline";
 import { Choice, Several, Toggle, Ways } from "../../games/Setup";
-import { MembersAiLine } from "../../member/MembersAi";
 import { nyeNow } from "../../router";
 import type { How } from "../../shared/punchline";
 import { useStore } from "../../store";
-import { useMayGloss } from "./gloss";
 
-/** What this game can be set to: the same questions on one phone and at an online table (`net`: everybody has a phone of their own; `glossed`: one of them brings the translations). */
-export function HowForm({ how, onChange, net = false, glossed = false }: { how: How; onChange: (c: Partial<How>) => void; net?: boolean; glossed?: boolean }) {
+/** What this game can be set to: the same questions on one phone and at an online table (`net`: everybody has a phone of their own). */
+export function HowForm({ how, onChange, net = false }: { how: How; onChange: (c: Partial<How>) => void; net?: boolean }) {
   const zh = useStore().lang === "zh";
-  const may = useMayGloss();
   // (what the night is for comes first)
   const season = seasonPack(nyeNow().getTime());
   const packs = [...PACKS].sort((a, b) => Number(b.id === season) - Number(a.id === season));
@@ -46,14 +43,13 @@ export function HowForm({ how, onChange, net = false, glossed = false }: { how: 
         onPick={(n) => onChange({ rounds: n })}
       />
       <Toggle label={zh ? "点名题" : "Prompts about you"} note={zh ? "有些题会写到在座的人" : "Some of them are about people here"} on={how.named} onChange={(on) => onChange({ named: on })} />
-      {/* (what the AI does is the members': one of them at an online table is enough, whoever's phone it is on) */}
-      {!how.say && (may || net) && (
-        <Toggle label={zh ? "回答配翻译" : "Translations"} note={zh ? "中文下面有英文，英文下面有中文" : "English under a Chinese answer, Chinese under an English one"} on={how.gloss !== false} onChange={(on) => onChange({ gloss: on })} />
-      )}
-      {!how.say && !may && !glossed && how.gloss !== false && (
-        <MembersAiLine>
-          {net ? (zh ? "翻译是 AI 做的，桌上有一位会员就有" : "The AI translates. One member at the table is enough") : zh ? "会员：回答配翻译，中文下面有英文，英文下面有中文" : "Members: every answer in both languages, by the AI"}
-        </MembersAiLine>
+      {!how.say && (
+        <Toggle
+          label={zh ? "回答配翻译" : "Translations"}
+          note={zh ? "中文下面有英文，英文下面有中文，AI 翻的" : "English under a Chinese answer, Chinese under an English one. The AI translates"}
+          on={how.gloss !== false}
+          onChange={(on) => onChange({ gloss: on })}
+        />
       )}
     </>
   );
