@@ -39,7 +39,8 @@ export function openingGuess(html: string, built: Built): Opening {
           var wants = false;
           shell.querySelector(".btn").onclick = function () { wants = true; };
           new MutationObserver(function (_, watch) {
-            if (!root.querySelector(".screen > :not(.game-loading)")) return;
+            // (not yet when it is only the app's own "loading": a phone on slow data sees that before the board)
+            if (!root.querySelector(".screen:not(.game-loading) > :not(.game-loading)")) return;
             watch.disconnect();
             // (the app's words and button are where these were: they don't come in a second time)
             document.documentElement.setAttribute("data-glass", "");

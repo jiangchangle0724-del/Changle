@@ -47,18 +47,28 @@ for (const { width, height, isMobile, lang } of sizes)
   });
 
 test('a tap before the app is there begins the drawing once it is', async ({ page }) => {
-  let come = () => {};
-  const held = new Promise<void>(done => (come = done));
+  const hold = () => {
+    let come = () => {};
+    const held = new Promise<void>(done => (come = done));
+    return { held, come: () => come() };
+  };
+  const [app, board] = [hold(), hold()];
   await page.route(url => url.pathname === path, route => route.fulfill({ path: 'dist/g/draw-and-guess/guess.html', contentType: 'text/html' }));
   await page.route(/rooms\.changle\.ca/, route => route.abort());
-  await page.route(/\/assets\/index-[^/]+\.js$/, async route => {
-    await held;
-    await route.continue();
-  });
+  for (const [file, part] of [[/\/assets\/index-[^/]+\.js$/, app], [/\/assets\/Friend-[^/]+\.js$/, board]] as const)
+    await page.route(file, async route => {
+      await part.held;
+      await route.continue();
+    });
   await page.goto(`${path}?c=${umbrella[0]}`, { waitUntil: 'commit' });
   await page.locator('#shell .btn').click();
-  come();
-  await expect(page.locator('.dg.is-friend')).toHaveAttribute('data-phase', 'watch', { timeout: 20_000 });
+  app.come();
+  // on slow data the app is there before the board is: the first picture stays over its "loading"
+  await expect(page.locator('#root .game-loading')).toBeAttached({ timeout: 20_000 });
+  await page.waitForTimeout(400);
+  await expect(page.locator('#shell')).toBeVisible();
+  board.come();
+  await expect(page.locator('#root .dg.is-friend')).toHaveAttribute('data-phase', 'watch', { timeout: 20_000 });
   await expect(page.locator('#shell')).toHaveCount(0);
 });
 
