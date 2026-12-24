@@ -1,0 +1,41 @@
+name: tuan ios
+
+on:
+  push:
+    branches: [claude/tuan-ios-steps]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tuan-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  home-screen:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [xcode-27, macos-26, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: tools/tuan
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tools/tuan/package-lock.json
+      - run: npm ci
+      - run: bash scripts/ios/run.sh ios-out zh
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: tuan-ios-${{ matrix.os }}-${{ github.run_id }}
+          path: tools/tuan/ios-out/
+          retention-days: 14
