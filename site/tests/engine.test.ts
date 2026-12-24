@@ -30,7 +30,7 @@ import { slowGrid, slowSteps, styleOf } from "../src/party/freeze/groove";
 import { SONG_FILES } from "../src/party/freeze/songFiles";
 import { MUSIC_KINDS, musicSays, songName, songsOf } from "../src/party/freeze/songs";
 import { clickIn, heardBy } from "../src/party/freeze/tape";
-import { beatsIn, filmScript, partAt as filmPart, takesFor, type Take } from "../src/party/freeze/film/script";
+import { beatsIn, clipsToKeep, clipTime, filmScript, partAt as filmPart, takesFor, type Take } from "../src/party/freeze/film/script";
 import { beatAt, partAt } from "../src/party/freeze/club/time";
 import { floorOf, floorsFor, rowsOf } from "../src/party/freeze/club/layout";
 import { bonesOf, crownRig, LEG, rigOf, seedOf, type Limb } from "../src/party/freeze/club/statue";
@@ -4506,6 +4506,32 @@ test("freeze: the film: which rounds are in it, and when everything happens", ()
     }
   }
   ok(filmPart(filmScript(night), 99).k === "end", "and after it, the end");
+
+  // the phone as the judge: what its camera had of each round
+  const box = { x0: 0.3, x1: 0.6, y0: 0.2, y1: 0.9 };
+  const clips = new Map([
+    [1, { cut: 3.1, secs: 6.7, movers: [{ at: 1.9, box }] }],
+    [2, { cut: 0, secs: 4.2, movers: [] }],
+    [4, { cut: 3.2, secs: 9.2, movers: [{ at: 5.1, box }, { at: 5.6, box }] }],
+  ]);
+  const f = filmScript(night, clips);
+  const has = f.parts.flatMap((p) => (p.k === "dance" || p.k === "freeze" ? [`${p.k}${p.take.round}`] : []));
+  ok(has.join() === "dance1,freeze1,dance4,freeze4", `only the rounds it had, the best and the last of them (${has})`);
+  ok(f.parts.every((p, i) => p.end > p.at && (!i || Math.abs(p.at - f.parts[i - 1].end) < 1e-9)) && f.secs < 23, `one after another, ${f.secs.toFixed(1)} s`);
+  for (const p of f.parts) {
+    if (p.k === "end") continue;
+    const clip = clips.get(p.take.round)!;
+    const [from, to] = [clipTime(p, p.at), clipTime(p, p.end - 0.001)];
+    ok(from >= 0 && to <= clip.secs + 0.05, `${p.k}: inside the clip (${from.toFixed(2)} to ${to.toFixed(2)} of ${clip.secs})`);
+    if (p.k === "dance") ok(Math.abs(to - clip.cut) < 0.01, "the dancing runs up to the cut");
+    if (p.k === "freeze") {
+      ok(Math.abs(from - clip.cut) < 1e-9 && p.falls > p.at + 1 && p.falls < p.end - 0.8, "the hold from the cut on, and whoever moves in full view");
+      ok(Math.abs(clipTime(p, p.falls) - clip.cut - clip.movers[0].at) < 1e-9, "just when they did, with the empty seconds before it left out");
+    }
+  }
+  const still = filmScript([night[1]], clips);
+  ok(still.parts.map((p) => p.k).join() === "open,freeze,end", "cut by hand before the camera was rolling: straight into the hold");
+  ok([...clipsToKeep(night, (r) => clips.has(r))].join() === "1,4", "the other clips can go");
 });
 
 test("freeze: the songs: where they come from, and which comes next", () => {

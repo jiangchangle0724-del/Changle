@@ -156,8 +156,13 @@ function Screen({ film, made, none, on, zh, screen, why, onAgain }: { film: Stat
   const video = useRef<HTMLVideoElement>(null);
   const [quiet, setQuiet] = useState(false);
   const [blank, setBlank] = useState(false);
+  /** the film itself can be seen: what was under it can go */
+  const [seen, setSeen] = useState(false);
   const still = reduced();
-  useEffect(() => setBlank(false), [made]);
+  useEffect(() => {
+    setBlank(false);
+    setSeen(false);
+  }, [made]);
   // it plays while it can be seen, with its sound if the browser lets it start that way (an iPhone wants a tap for the sound)
   useEffect(() => {
     const v = video.current;
@@ -200,11 +205,11 @@ function Screen({ film, made, none, on, zh, screen, why, onAgain }: { film: Stat
       <div className={`film-frame ${made ? "is-made" : ""}`} hidden={none}>
         {/* (always here: the film is drawn on it, and its last picture stays under the film itself, which on an iPhone takes
             a moment to show one, or a tap, and in a browser that won't play it never does) */}
-        <canvas ref={screen} hidden={!film || (still && !made)} aria-hidden="true" />
+        <canvas ref={screen} className={seen && !blank ? "is-under" : ""} hidden={!film || (still && !made)} aria-hidden="true" />
         {!made && (still || !film) && <Clapperboard className="film-soon" size={44} aria-hidden="true" />}
         {made && !blank && (
           <>
-            <video ref={video} src={made.url} width={1080} height={1920} loop playsInline preload="auto" controls={still} onError={() => setBlank(true)} aria-label={zh ? "这一局的小视频" : "The film of this game"} />
+            <video ref={video} src={made.url} width={1080} height={1920} loop playsInline preload="auto" controls={still} onError={() => setBlank(true)} onTimeUpdate={() => setSeen(true)} aria-label={zh ? "这一局的小视频" : "The film of this game"} />
             {!still && (
               <button
                 type="button"

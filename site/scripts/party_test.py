@@ -2671,6 +2671,8 @@ def friends():
 def t_freeze_camera(browser):
     """The phone stood up as the judge: it sees them, turns them to wood, catches the one who moves, and runs the rest by itself."""
     pg = phone(browser, "solo-cam", players=PLAYERS[:3], sound=True)
+    # (a phone that doesn't draw the floor in 3D: its film is all the camera's own)
+    pg.add_init_script("window.__fzFilm = { wide: 180, fps: 5, floor: false };")
     pg.goto(BASE + "g/freeze-dance/play", wait_until="networkidle")
     pg.wait_for_selector(".fz.is-setup .fz-club.is-ready")
     pg.evaluate(PLAIN_PICTURE)
@@ -2711,9 +2713,7 @@ def t_freeze_camera(browser):
     pg.locator(".game-actions button.btn-primary").click()
     clear_stamps([pg])
     ok(until(lambda: fz_phase(pg) == "dance" and pg.locator(".fz-cam-view.is-held").count() == 0, 6000), "next round: back to the live picture")
-    pg.wait_for_selector(".fz-cut:not([disabled])", timeout=12000)
-    pg.wait_for_timeout(300)
-    ok(fz_cut(pg), "cut")
+    ok(until(lambda: fz_phase(pg) == "freeze", 30000), "the music cuts by itself")
     ok(until(lambda: "没人动" in pg.locator(".fz-splash").inner_text(), 9000), "everyone held still, in a hand that shakes a little: nobody blamed")
     ok(until(lambda: pg.locator(".fz-go").count() == 1, 2000), "it counts down to the next round")
     ok(until(lambda: fz_phase(pg) == "dance", 6000), "which starts by itself")
@@ -2728,6 +2728,8 @@ def t_freeze_camera(browser):
     ok(pg.locator(".fz-photo").count() >= 1, "with the camera's own photos")
     ok(pg.evaluate("() => [...document.querySelectorAll('video')].every((v) => !v.srcObject)"), "and the camera off")
     shot(pg, "fz-cam-end")
+    # the seconds round each cut, as the camera had them, are a film too
+    fz_film(pg, "camera")
     errors([pg])
     pg.context.close()
 

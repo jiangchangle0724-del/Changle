@@ -10,7 +10,7 @@
 import QRCode from "qrcode";
 import { recapLink } from "../../../games/recapPoster";
 import type { Tag } from "../club/club";
-import { poseLines } from "../poses";
+import { poseLines, poseName } from "../poses";
 import { songName } from "../songs";
 import { boards, BURNT } from "../stripPoster";
 import { PHONE, type Cast } from "./stage";
@@ -52,7 +52,8 @@ function fit(c: CanvasRenderingContext2D, text: string, width: number): string {
 export type Words = { zh: boolean; /** what the board says over the big name, the name itself (or more of them), and the line under it */ over: string; big: string[]; under: string };
 export type Look = { display: string; body: string; night: string; text: string; danger: string; onDanger: string };
 
-export async function makePainter(cv: HTMLCanvasElement, script: Script, cast: Cast[], words: Words, look: Look) {
+/** `real`: the camera's own film: there's no wall in it to say what to strike, so the caption does. */
+export async function makePainter(cv: HTMLCanvasElement, script: Script, cast: Cast[], words: Words, look: Look, real = false) {
   const c = cv.getContext("2d", { alpha: false })!;
   const k = cv.width / W;
   const { zh } = words;
@@ -181,7 +182,8 @@ export async function makePainter(cv: HTMLCanvasElement, script: Script, cast: C
     if (p.k === "open") captions.set(p, caption([{ text: zh ? "音乐一停，谁动谁倒！" : "Music stops: move and you're down!" }]));
     else if (p.k === "dance") {
       const song = songName(p.take.song);
-      captions.set(p, caption([{ text: zh ? `第 ${p.take.round} 轮` : `Round ${p.take.round}` }, ...(song ? [{ text: `  ♪ ${zh ? song.zh : song.en}` }] : [])]));
+      const more = real && p.take.pose >= 0 ? (zh ? `，摆「${poseName(p.take.pose, true)}」` : `: ${poseName(p.take.pose, false)}`) : song ? `  ♪ ${zh ? song.zh : song.en}` : "";
+      captions.set(p, caption([{ text: `${zh ? `第 ${p.take.round} 轮` : `Round ${p.take.round}`}${more}` }]));
     } else if (p.k === "freeze") {
       const who = p.take.moved.map((id) => byId.get(id)).filter((x): x is Cast => !!x);
       const some = who.slice(0, who.length > 3 ? 2 : 3);
@@ -269,8 +271,9 @@ export async function makePainter(cv: HTMLCanvasElement, script: Script, cast: C
   const near = (t: number, from: number, to: number) => clamp(Math.min((t - from) / 0.22, (to - t) / 0.2));
 
   return {
-    /** The picture of the moment `t` (s): `floor` is the 3D, `tags` where everyone is on it. */
-    draw(t: number, p: Part, floor: CanvasImageSource, tags: readonly Tag[]) {
+    ctx: c,
+    /** The 3D floor as it is at `t` (s), and everyone's name on it (`tags`: where they are). */
+    floor(t: number, p: Part, floor: CanvasImageSource, tags: readonly Tag[]) {
       c.setTransform(k, 0, 0, k, 0, 0);
       c.globalAlpha = 1;
       // (it opens moving in on them, and the first beat throws it back)
@@ -327,7 +330,11 @@ export async function makePainter(cv: HTMLCanvasElement, script: Script, cast: C
           }
         }
       }
-
+    },
+    /** Everything that's written over the picture, whichever it is. */
+    words(t: number, p: Part) {
+      c.setTransform(k, 0, 0, k, 0, 0);
+      c.globalAlpha = 1;
       c.drawImage(head, 0, 0, W, 250);
 
       /* the line under them */
