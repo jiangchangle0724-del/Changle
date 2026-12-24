@@ -149,7 +149,7 @@ export default async (h) => {
   h.check((await h.js("pi.loud")) > 0.002, `and it can be heard (${await h.js("pi.loud")})`);
   await more("pulled off slowly", () => h.drag(".heads-ok", [[0, 50], [2, 110], [4, 170], [5, 230], [5, 270]], 800), 1);
   await more("flicked down", () => h.drag(".heads-ok", DOWN, 80), 1);
-  await more("pulled a little and put back", () => h.drag(".heads-ok", [[0, 30], [0, 55], [0, 40], [0, 12], [0, 2]], 900), 0);
+  await more("pulled a little and let go", () => h.drag(".heads-ok", [[0, 20], [0, 55]], 900), 0);
   await more("pulled sideways", () => h.drag(".heads-ok", [[-60, 0], [-130, 2]], 300), 0);
   await more("flicked up, a pass", () => h.drag(".heads-pass", DOWN.map(([x, y]) => [x, -y]), 80), 0);
   await more("tapped above, a pass", () => h.tap(".heads-pass"), 0);
