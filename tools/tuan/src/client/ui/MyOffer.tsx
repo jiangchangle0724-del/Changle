@@ -1782,6 +1782,8 @@ function stepWords(step: Step, post: boolean): string {
       return t("stepUnpaid", { name });
     case "picked":
       return t(post ? "stepSent" : "stepPicked", { name });
+    case "out":
+      return t("stepOut", { name });
     case "unpicked":
       return t(post ? "stepUnsent" : "stepUnpicked", { name });
     case "track":

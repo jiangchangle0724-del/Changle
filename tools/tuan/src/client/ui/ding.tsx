@@ -3,10 +3,11 @@
 // sight, how many came in its tab's title until it's looked at. The chime and the buzz are the
 // merchant's to turn off, kept on this phone (on unless turned off).
 import { useState } from "preact/hooks";
-import { dingOn, setDingOn } from "../api";
+import { dingOn, pushedHere, setDingOn } from "../api";
 import { t } from "../i18n";
 import { IconBell, IconBellOff } from "./common";
-import { PushToggle } from "./push";
+import { IconSun } from "./icons-my";
+import { PushChip, setMorning, usePush } from "./push";
 import { notes, readySound } from "./sound";
 
 /** Two bright notes, rising: what a new order sounds like. Silent until a tap has readied the sound. */
@@ -55,10 +56,21 @@ export function ding(n: number): void {
 
 /**
  * The line over a list that keeps itself up to date: that it does, the sound to turn on or off
- * (turning it on plays it), and the phone told with it locked (push.tsx). `say`: the page's toast.
+ * (turning it on plays it), and the phone told with it locked (push.tsx). `say`: the page's toast. `mornings` (under 店铺):
+ * whether that phone hears each morning too what's due (早上一条, T119).
  */
-export function DingRow({ say, books = false }: { say: (text: string) => void; /** a place that takes bookings, not orders */ books?: boolean }) {
+export function DingRow({ say, books = false, mornings = false }: { say: (text: string) => void; /** a place that takes bookings, not orders */ books?: boolean; mornings?: boolean }) {
   const [on, setOn] = useState(dingOn);
+  const push = usePush({ kind: "merchant" }, say);
+  const [early, setEarly] = useState(() => pushedHere().morning);
+  const [asking, setAsking] = useState(false);
+  async function turn() {
+    setAsking(true);
+    const told = await setMorning(!early);
+    if (told) setEarly(!early);
+    say(t(!told ? "netDown" : early ? "morningOff" : "morningOn"));
+    setAsking(false);
+  }
   return (
     <div class="ding-row">
       <p class="live">
@@ -81,7 +93,13 @@ export function DingRow({ say, books = false }: { say: (text: string) => void; /
           {on ? <IconBell /> : <IconBellOff />}
           {t("dingLabel")}
         </button>
-        <PushToggle where={{ kind: "merchant" }} label={t("pushMine")} say={say} />
+        <PushChip push={push} label={t("pushMine")} />
+        {mornings && push.on && (
+          <button type="button" class="tab ding" aria-pressed={early} disabled={asking} onClick={() => void turn()}>
+            <IconSun size={18} />
+            {t("morningLabel")}
+          </button>
+        )}
       </div>
     </div>
   );

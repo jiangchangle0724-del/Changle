@@ -40,7 +40,8 @@ for (const f of ["vision_wasm_internal.js", "vision_wasm_internal.wasm", "vision
 }
 const folder = async (dir) => mark(...(await Promise.all((await readdir(dir, { recursive: true, withFileTypes: true })).filter((f) => f.isFile()).map((f) => `${f.parentPath}/${f.name}`).sort().map((f) => readFile(f)))));
 /** each file's address carries a mark of what's in it, so a browser may keep it for good */
-const marks = { DANCER: mark(await readFile("assets/dancer/dancer.gz")), ENV: mark(await readFile("assets/dancer/env.gz")), SHARE: mark(await readFile("assets/share.jpg")), COVERS: await folder("assets/covers"), PEOPLE: await folder("assets/people"), VOICE: await folder("assets/voice"), SUITS: (await Promise.all((await readdir("assets/coach")).sort().map(async (f) => `${f.replace(".gz", "")}:${mark(await readFile(`assets/coach/${f}`))}`))).join(",") };
+// (SHOW: how a dance is worked out, the same on every page of a room: src/client/fresh.ts)
+const marks = { SHOW: mark(await folder("src/shared"), await folder("../party-base/src")), DANCER: mark(await readFile("assets/dancer/dancer.gz")), ENV: mark(await readFile("assets/dancer/env.gz")), SHARE: mark(await readFile("assets/share.jpg")), COVERS: await folder("assets/covers"), PEOPLE: await folder("assets/people"), VOICE: await folder("assets/voice"), SUITS: (await Promise.all((await readdir("assets/coach")).sort().map(async (f) => `${f.replace(".gz", "")}:${mark(await readFile(`assets/coach/${f}`))}`))).join(",") };
 const marked = (text) => Object.entries(marks).reduce((t, [k, v]) => t.replaceAll(`__${k}__`, v), text);
 
 // ---------- the styles: the fonts, changle.ca's tokens, then each kind of page's own

@@ -41,6 +41,21 @@ const LINKS = /https?:\/\/[^\s，。、；！？（）【】「」『』《》"'
 /** Point, as "49.17,-123.13": no name. */
 const POINT = /^-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?$/;
 
+/** A line that's a telephone number: maps share that as well, and nobody finds a place by it. */
+const PHONE = /^\+?[\d\s().-]{7,}$/;
+/** What a map puts on lines of its own (the name, the address) on one line. */
+function oneLine(text: string): string {
+  const lines = text.split(/[\r\n]+/).flatMap((line) => line.trim() || []);
+  const words = lines.filter((line) => !PHONE.test(line));
+  return (words.length ? words : lines).reduce((one, line) => one + (!one ? "" : /[,，、:：;；|·–—-]$/.test(one) ? " " : /\p{Script=Han}$/u.test(one) ? "，" : ", ") + line, "");
+}
+/** A whole address can be longer than a ticket has room for: it loses its end (the country, the postcode), a part at a time and not in the middle of one. */
+function fit(text: string): string {
+  let said = text;
+  while (Array.from(said).length > SPOT_MAX && /[,，]/.test(said)) said = said.replace(/\s*[,，][^,，]*$/, "");
+  return said;
+}
+
 /** What a long map link calls the place itself: Google's ".../maps/place/Main+Street+Station/@49…", Apple's "?name=…". */
 function nameIn(link: string): string | null {
   const url = new URL(link);
@@ -52,12 +67,12 @@ function nameIn(link: string): string | null {
     } catch {
       return null;
     }
-    return POINT.test(said.trim()) ? null : cleanText(said, SPOT_MAX);
+    return POINT.test(said.trim()) ? null : cleanText(fit(said), SPOT_MAX);
   };
   const place = /^\/maps\/(?:place|search)\/([^/@]+)/.exec(url.pathname)?.[1];
   // (what's after "?" has been decoded once already)
   const asked = ["name", "q", "query", "address"].map((key) => url.searchParams.get(key)).find((said) => said && !POINT.test(said.trim()));
-  return words(place) ?? cleanText(asked, SPOT_MAX);
+  return words(place) ?? cleanText(asked && fit(asked), SPOT_MAX);
 }
 
 /**
@@ -69,8 +84,8 @@ export function readSpot(text: string): { name: string; link: string | null; oth
   const links = text.match(LINKS) ?? [];
   const link = links.map(mapLink).find((found) => found !== null) ?? null;
   // (what led up to the link goes with it: "科学馆：…，周五见")
-  const rest = text.replace(LINKS, " ").replace(/\s*[:：]\s+(?=[,，、。;；])/g, "").replace(/^[\s,，、:：|·\-–—]+|[\s,，、:：|·\-–—]+$/g, "");
-  return { name: cleanText(rest, SPOT_MAX) ?? (link && nameIn(link)) ?? "", link, other: !link && links.length > 0 };
+  const rest = oneLine(text.replace(LINKS, " ")).replace(/\s*[:：]\s+(?=[,，、。;；])/g, "").replace(/^[\s,，、:：|·\-–—]+|[\s,，、:：|·\-–—]+$/g, "");
+  return { name: cleanText(fit(rest), SPOT_MAX) ?? (link && nameIn(link)) ?? "", link, other: !link && links.length > 0 };
 }
 
 /** A place as a host's phone sends it: null when it isn't one. */

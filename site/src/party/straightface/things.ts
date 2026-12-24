@@ -37,6 +37,11 @@ export function warmThings() {
   warmSong();
   warm(["dict-cover", "dict-foil", "dict-page", "lectern", "gavel", "block", "suspect", "wig", "halo", "moustache", "part-judge"]);
 }
+/** …and for somebody alone (SoloStraightFace.tsx), who has no lectern and no tag: what is seen first is asked for first. */
+export function warmSolo() {
+  warmSong();
+  warm(["dict-page", "gavel", "block", "dict-cover", "dict-foil", "wig", "halo", "moustache"]);
+}
 /** Those the verdict needs, asked for while someone is still explaining. */
 export function warmVerdict() {
   warm(["part-honest-big", "part-bluffer-big", "judge-right", "judge-fooled", "bluffer-master", "bluffer-caught", "mortar"]);

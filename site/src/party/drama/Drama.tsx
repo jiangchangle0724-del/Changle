@@ -248,7 +248,7 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   // 现场声 and 活的布景: the place, the effects, the music, and how the set is lit
   const staging = useStaging(v);
   useDramaMusic(v, sound && !listening && !famous.watching, undefined, { st: staging, cue, alone: true });
-  useFoley(v, staging, cue, sound && !listening && !famous.watching, Date.now);
+  useFoley(v, staging, cue, sound && !listening && !famous.watching, Date.now, along?.speed);
   // 抽签: when nobody volunteered, the light goes round the names before the story
   const briefAt = v.dealtAt ?? v.endsAt - BRIEF_MS;
   const casting = useCasting(v, ids.length, briefAt, Date.now);
@@ -407,6 +407,9 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     actions = <ReaderButtons a={along} settle={settle} />;
     body = (
       <>
+        <div className="dm-ra-set" aria-hidden="true">
+          <Backdrop {...stageOf(v)} live look={lookOf(staging, stepOf(v, cue), 1)} />
+        </div>
         <Reader a={along} v={v} c={cue} />
         <ReaderWay a={along} scape={v.scape !== false} onScape={listening ? undefined : (on) => act(host, "scape", { on })} />
       </>

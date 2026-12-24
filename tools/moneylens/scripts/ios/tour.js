@@ -64,9 +64,11 @@
     await step("calendar", async () => { await press("main button, main a", say("日历", "Calendar")); await picture("calendar"); await down(); await picture("calendar-2"); history.back(); await pause(900); });
     await step("transactions", async () => { await tab("流水", "Transactions"); await picture("transactions"); shown(".line-head")[4].click(); await picture("a-line"); });
     await step("budgets", async () => { await tab("预算", "Budgets"); await picture("budgets"); });
-    await step("more", async () => { await tab("更多", "More"); await picture("more"); });
+    // (a computer's rail has them all beside each other, and no "more")
+    const wide = !holding("nav button, nav a", say("更多", "More"));
+    if (!wide) await step("more", async () => { await tab("更多", "More"); await picture("more"); });
     for (const [name, zh, en] of [["goals", "目标", "Goals"], ["rules", "规则和商家名", "Rules and merchant names"], ["overview", "看板", "Overview"], ["report", "年度报告", "Year report"], ["privacy", "隐私和数据", "Privacy and data"]])
-      await step(name, async () => { await tab("更多", "More"); await row(zh, en); await picture(name); await down(); await picture(`${name}-2`); });
+      await step(name, async () => { if (wide) await tab(zh, en); else { await tab("更多", "More"); await row(zh, en); } await picture(name); await down(); await picture(`${name}-2`); });
     await step("import", async () => { await tab("导入账单", "Import"); await picture("import"); await choose(new File([await (await fetch("/__statement.pdf")).blob()], "statement.pdf", { type: "application/pdf" })); await until(() => document.querySelector("ul.lines"), "lines of the PDF"); await picture("import-pdf"); });
     await step("import-many", async () => { await tab("首页", "Home"); await tab("导入账单", "Import"); await choose(csv("a.csv", "10"), csv("b.csv", "11")); await until(() => document.querySelector(".many-list .many-row"), "list of statements"); await picture("import-many"); });
   }
