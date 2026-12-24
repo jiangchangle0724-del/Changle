@@ -332,10 +332,11 @@ const scenes = [
   // 一个人当裁判, as somebody finds it who comes by a link; then all five words and the entry at the end
   { name: "serious-hello", path: `${SERIOUS}?c=solo`, players: 0, seconds: 45, asked: true },
   { name: "serious-solo", path: `${SERIOUS}?c=solo`, players: 0, drive: "serious", seconds: 80, film: true },
-  // (one look only: how long the app takes to come after the first picture, with its scripts asked for ahead of it and not)
+  // (one look only: how long the app takes to come after the first picture, with its scripts asked for ahead of it and not;
+  // 1 and 2 on a phone that was never here, 3 on one that was: ios_look.sh gives each a port, so an address, of its own)
   ...[1, 2, 3].flatMap((i) => [
-    { name: `arrive-${i}a`, path: `${SERIOUS}?c=solo`, players: 0, drive: "arrive", seconds: 62, asked: true },
-    { name: `arrive-${i}b`, path: `${SERIOUS}?c=solo&nopre=1`, players: 0, drive: "arrive", seconds: 62, asked: true },
+    { name: `arrive-${i}a`, path: `${SERIOUS}?c=solo`, players: 0, drive: "arrive", seconds: 46, asked: true },
+    { name: `arrive-${i}b`, path: `${SERIOUS}?c=solo&nopre=1`, players: 0, drive: "arrive", seconds: 46, asked: true },
   ]),
   // 木头人蹦迪: the 3D club, a round in it, and the phone as the judge with made-up people in front of it
   { name: "freeze-club", path: "/g/freeze-dance/play", players: 5, steps: [["see", ".fz-club.is-ready", ""], ["wait", 2500], ["fps", "club"], ["report"]], seconds: 14 },

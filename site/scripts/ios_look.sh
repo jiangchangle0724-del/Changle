@@ -12,7 +12,8 @@ PAGES=("$@")
 
 npx vite preview --host 127.0.0.1 --port 4173 --strictPort > "$OUT/server.log" 2>&1 &
 SERVER=$!
-trap 'kill $SERVER 2>/dev/null; xcrun simctl shutdown all 2>/dev/null' EXIT
+MORE=(); for port in 4174 4175 4176 4177; do npx vite preview --host 127.0.0.1 --port $port --strictPort > "$OUT/server-$port.log" 2>&1 & MORE+=($!); done
+trap 'kill $SERVER "${MORE[@]}" 2>/dev/null; xcrun simctl shutdown all 2>/dev/null' EXIT
 
 # the newest iPhone this Xcode has, Pro if there is one
 ID=$(xcrun simctl list devices available -j | python3 -c '
@@ -65,7 +66,8 @@ if [ $# -eq 0 ]; then
   node scripts/ios_scenes.mjs dist > "$OUT/scenes.tsv"
   while IFS=$'\t' read -r name page seconds film <&3; do
     if [ -n "$film" ]; then xcrun simctl io "$ID" recordVideo --codec h264 --force "$OUT/$name.mp4" & FILM=$!; sleep 2; fi
-    xcrun simctl openurl "$ID" "http://127.0.0.1:4173$page"; sleep $((seconds * ${SLOW:-1}))
+    case "$name" in arrive-1a|arrive-3a) port=4174;; arrive-1b|arrive-3b) port=4175;; arrive-2a) port=4176;; arrive-2b) port=4177;; *) port=4173;; esac
+    xcrun simctl openurl "$ID" "http://127.0.0.1:$port$page"; sleep $((seconds * ${SLOW:-1}))
     xcrun simctl io "$ID" screenshot "$OUT/$name.png" > /dev/null 2>&1
     if [ -n "$film" ]; then kill -INT $FILM; wait $FILM 2>/dev/null; fi
   done 3< "$OUT/scenes.tsv"
