@@ -488,7 +488,7 @@ what was found (none of them blocks a merge).
 | label | what | how long |
 | --- | --- | --- |
 | `android-finger` | Chrome on an Android phone (Google's emulator), with a finger: taps, drags, the phone's own keyboard, the phone on its side. Of every field and button it says where it was and whether the finger reached it, with a picture of each step (`scripts/android`) | 4 minutes |
-| `ios-finger` | the same in Safari on an iPhone (Apple's simulator, on GitHub's Mac, with Apple's own test tool: `scripts/ios/finger`) | 30 minutes, and the wait for a Mac |
+| `ios-finger` | the same in Safari on an iPhone (Apple's simulator, on GitHub's Mac, with Apple's own test tool: `scripts/ios/finger`) | 20 minutes, and the wait for a Mac, up to an hour |
 | `ios-when` | Safari on the iPhone again: the pages go through themselves and are filmed at a fifth of their speed, for what flies between them and how the bill prints (`scripts/ios`; an empty page stands in for 两清's) | 15 minutes, and the wait |
 | `webkit-when` | the last one in WebKit on Linux | 3 minutes |
 
