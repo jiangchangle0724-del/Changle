@@ -406,6 +406,30 @@ const WORDS: Partial<Record<GameId, Found>> = {
     },
   },
 
+  crack: {
+    zh: {
+      title: "憋住别笑：忍笑挑战，手机当裁判，谁先笑谁输",
+      about: "两个人对着手机坐好，其他人照提示来逗，谁先笑谁输，前置摄像头当裁判。画面不上传。{min} 到 {max} 人，一部手机就能玩，免费。",
+      steps: ["手机立在桌上，两个人并排坐到镜头前，先板着脸三秒。", "其他人站到手机后面，照屏幕上的提示逗他们，每 15 秒换一条。", "头上的团子就是憋笑值，涨满算笑场。都没笑就对视 15 秒。", "赢的人守擂，下一个上来。连守三次封石头脸。"],
+      asks: [
+        ["摄像头的画面会传出去吗？", "不会。画面只在这部手机里看，不上传、不录音。笑场那一刻的照片只留在结束画面，要不要存由你自己按。"],
+        ["手机冤枉人怎么办？", "笑场的那一刻会慢放，大家说没笑，就接着憋。说话、打哈欠、咳嗽不算笑。"],
+        ["不想开摄像头能玩吗？", "能，找一个人当裁判，看到谁笑就点谁。"],
+      ],
+    },
+    en: {
+      title: "Don't Crack: a try not to laugh game, phone as judge",
+      about: "Two people face the phone, the room tries to make them laugh, and the camera spots who goes first. Nothing is uploaded. {min} to {max} players, free.",
+      steps: ["Stand the phone up. Two people sit side by side facing it and keep a straight face for three seconds.", "Everyone else stands behind the phone and does what it says. There's a new one every 15 seconds.", "The dumpling on each head shows how close they are. A full meter means they cracked. If nobody does, they stare at each other for 15 seconds.", "The winner keeps the chair and the next one sits down. Three in a row makes a Stone Face."],
+      asks: [
+        ["Does the camera picture go anywhere?", "No. It is looked at on this phone only: no upload, no sound. The photo of the moment somebody cracks stays on the last screen until you save it or leave."],
+        ["What if the phone gets it wrong?", "It plays the moment back slowly. If the room says that was no laugh, the round goes on. Talking, yawning and coughing don't count."],
+        ["Can we play without a camera?", "Yes. Pick somebody to judge, and they tap whoever laughs."],
+      ],
+    },
+    like: ["straightface", "spill", "freeze"],
+  },
+
   spill: {
     zh: {
       title: "端稳了：手机当碗的体感游戏，谁先洒谁输",
@@ -427,7 +451,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
         ["Does walking spill it?", "Not if you're careful. Each phone first measures its own noise for three seconds, and a level, steady walk is within the limit. A bump isn't."],
       ],
     },
-    like: ["freeze", "limbo", "dance"],
+    like: ["freeze", "crack", "limbo"],
   },
 
   orderup: {
@@ -478,7 +502,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
         ["How many people is best?", "Four to nine, and three can play. On your own, you're the judge: three people swear they know, one really does, five words a day."],
       ],
     },
-    like: ["orderup", "undercover", "punchline"],
+    like: ["orderup", "crack", "punchline"],
   },
 
   tune: {

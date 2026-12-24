@@ -349,6 +349,14 @@ OIDC token, which the Worker checks against GitHub's public keys (`tools/events/
   the server at the start of a round and kept by every phone on the room's clock. With one phone: 传碗.
   `scripts/spill_check.cjs` plays a whole game with four phones, made-up sensors and a big screen.
 
+* 憋住别笑 · Don't Crack (brief `docs/briefs/crack.md`): the front camera is the judge of a try-not-to-laugh game. A
+  face model runs on the phone (`site/src/party/crack/cam.ts`; its engine is shared with 木头人蹦迪,
+  `site/src/party/camera/engine.ts`), and every look is held against that person's own straight face
+  (`judge.ts`, driven by made-up readings in `tests/crack.test.ts`). No picture and no reading leaves the phone: at
+  an online table it only says "laughed", and the table votes when it isn't sure
+  (`site/src/shared/engine/games/crack.ts`). `scripts/crack_check.cjs` plays a whole game with four phones and a big
+  screen and reads everything they send.
+
 * 一本正经 · In All Seriousness (brief `docs/briefs/straightface.md`, first plan `docs/straight-face.md`):
   everyone holds a 3D dictionary and only the honest one's has the meaning in it. The engine
   (`site/src/shared/straightface/`, a pure reducer with `privateView` / `publicView`, and the reveal's

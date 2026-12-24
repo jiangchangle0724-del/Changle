@@ -23,5 +23,6 @@ export const HINTS: Partial<Record<GameId, T>> = {
   hide: t("一台手机：闯 32 关，每天还有新的一关", "One phone: 32 levels, and a new one every day"),
   lastcard: t("只能联机", "Online only"),
   orderup: t("手机放桌子中间当菜桌，分两队，不用填名字", "The phone is the table. Two teams, no names needed"),
+  crack: t("手机立在桌上看着两个人，其他人来逗", "The phone watches two of you. Everyone else is ridiculous"),
   spill: t("只有一部手机就玩传碗：音乐停在谁手里就是谁", "One phone: pass the bowl until the music stops"),
 };

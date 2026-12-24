@@ -16,6 +16,7 @@ import type { LcColor, LcPending } from "./lastcard/cards";
 import type { BestLine, How, TitleId } from "./punchline";
 import type { SongCard } from "./songs";
 import type { Owner, Team, Turn } from "./orderup/rules";
+import type { Fall as Laugh, RoundLog as LaughLog } from "./crack/rules";
 import type { Fall, RoundLog, Stretch } from "./spill/rules";
 import type { StraightFaceView } from "./straightface/types";
 import type { Hat } from "./looks";
@@ -49,13 +50,14 @@ export type GameId =
   | "straightface"
   | "orderup"
   | "spill"
+  | "crack"
   | "dance"
   | "hangon";
 /**
  * Every game, in the same spectrum order as the front door's board. New games that aren't on the
  * board yet go on the end (a table's `front` is an index into this list).
  */
-export const ONLINE_GAMES: GameId[] = ["truth", "rogue", "trip", "superlatives", "king", "drama", "postit", "limbo", "prompts", "euchre", "dice", "freeze", "wheel", "undercover", "tune", "punchline", "draw", "dj", "hide", "lastcard", "straightface", "dance", "hangon", "orderup", "spill"];
+export const ONLINE_GAMES: GameId[] = ["truth", "rogue", "trip", "superlatives", "king", "drama", "postit", "limbo", "prompts", "euchre", "dice", "freeze", "wheel", "undercover", "tune", "punchline", "draw", "dj", "hide", "lastcard", "straightface", "dance", "hangon", "orderup", "spill", "crack"];
 export const ONLINE_MIN: Record<GameId, number> = {
   truth: 2,
   drama: 1,
@@ -80,6 +82,7 @@ export const ONLINE_MIN: Record<GameId, number> = {
   straightface: 3,
   orderup: 2,
   spill: 2,
+  crack: 2,
   dance: 1,
   hangon: 1,
 };
@@ -271,6 +274,34 @@ export type TruthView = {
 
 export type UcRole = "civ" | "uc" | "blank";
 /** 暗号上菜 */
+/** 憋住别笑: everyone's phone watches its owner (engine/games/crack.ts). Times in `fell` and `log` are ms into the round. */
+export type CrackView = {
+  id: "crack";
+  phase: "ready" | "play" | "result" | "end";
+  /** who is playing, and what watches them: their phone's camera, or everybody's eyes */
+  how: Record<string, "cam" | "eyes">;
+  round: number;
+  rounds: number;
+  startAt: number;
+  /** the round stands still while the table makes up its mind (`review`) */
+  pausedAt: number | null;
+  /** this round's lines, by their place in the deck */
+  lines: number[];
+  in: string[];
+  fell: Laugh[];
+  /** away from the game: until when they may come back */
+  away: Record<string, number>;
+  /** did they laugh? `by`: who says so (null: their own phone wasn't sure) */
+  review: { pid: string; by: string | null; votes: Record<string, boolean>; until: number } | null;
+  /** "who>whom": said so in this round already, and the table didn't agree */
+  cried: string[];
+  log: LaughLog[];
+  points: Record<string, number>;
+  wins: Record<string, number>;
+  champions: string[];
+  nextAt: number;
+};
+
 /** 端稳了: every phone a bowl of soup (engine/games/spill.ts). Times in `fell` and `log` are ms after the music started. */
 export type SpillView = {
   id: "spill";
@@ -1508,6 +1539,7 @@ export type GameView =
   | UndercoverView
   | OrderUpView
   | SpillView
+  | CrackView
   | DrawView
   | KingView
   | PromptsView
