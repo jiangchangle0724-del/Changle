@@ -15,12 +15,18 @@
  *     isn't, the warning starts 14° past, and a bar within 20° of flat has no line.
  *  7. The phone going onto the chest (the game counts in by itself): read, turned round, upright and
  *     still, from whole simulated turns of a phone; and not when it's only read, shown or carried.
- *  8. What the coach and the announcer say: every recording the game would ask the site for is there.
+ *  8. A bar two notches higher, for whoever wants one: a lean even for somebody whose chest slopes, the
+ *     same judge at that angle, and at a table a body that is at its own angle is drawn at the table's bar.
+ *  9. Who is asked after a game whether they want one: whoever was out early and sat through the rest.
+ * 10. What the coach and the announcer say: every recording the game would ask the site for is there.
  */
 import { existsSync } from "node:fs";
+import { onSharedBar } from "../src/party/limbo/ease";
 import { HYPE_LINES, hypeUrl } from "../src/party/limbo/hype";
 import { atBar, atSide, followGapAfter, FALL_DEG, FALL_MS, FALL_WARN_DEG, fallLine, FLAT_REACH, holdAfter, HYST_DEG, leanFrom, nearFall, pastAfter, STAND_FREE, STAND_MOST, standingOf, standingWatch, chestWatch, handover, heldAt } from "../src/party/limbo/measure";
+import { outEarly } from "../src/party/limbo/tally";
 import { LINES, lineUrl, RECORDED, type Line } from "../src/party/limbo/voice";
+import { EASE_FIRST, easedAngle, limboAngle } from "../src/shared/engine/games/limbo";
 import { eulerOf, leanOf, smoother, upOf } from "../src/party/sensors";
 
 let failed = 0;
@@ -359,7 +365,33 @@ const close = (a: number, b: number, eps = 1e-6) => Math.abs(a - b) <= eps;
   ok(pass([upAgain, { ms: 450, yaw: [184, 2], tip: [9, 44] }, { ms: 3000, yaw: [2, 6], tip: [44, 40] }], true) === null, "or taken off to read it: not yet");
 }
 
-// ---- 8. the recordings
+// ---- 8. a bar two notches higher (ease.ts): the same judge, at that angle
+{
+  // nobody is under one standing still: the most that counts of standing straight is STAND_FREE, whatever the phone reads
+  const first = EASE_FIRST[0];
+  ok(EASE_FIRST.every((a) => a - STAND_FREE >= 4) && [6, 10, 14, 20, 30].every((reads) => !atBar(false, leanFrom(reads, reads), first) || reads > STAND_MOST), `the first of them, ${first}°, is a lean for everyone: standing straight counts as ${STAND_FREE}° at the most`);
+  ok(atBar(false, 14.2, first) && atBar(true, 12.5, first) && !atBar(true, 11.5, first), "at it from 14 on, and still at it two degrees back up");
+  ok(fallLine(first) === first + FALL_DEG && nearFall(first + FALL_WARN_DEG, first) === 0 && nearFall(first + FALL_DEG, first) === 1, `and over backwards ${FALL_DEG}° past it, as at any other bar`);
+  // on a stage they share, somebody at their own angle is at the table's bar, and nobody leans past flat or the wrong way
+  let worst = 0;
+  for (const mode of ["classic", "moving", "party", "steady", "tilt"])
+    for (let l = 0; l < 20; l++) {
+      const [own, shared] = [easedAngle(l, mode), limboAngle(l, mode)];
+      worst = Math.max(worst, Math.abs(onSharedBar(own, own, shared) - shared));
+      for (let d = 0; d <= 90; d++) if (onSharedBar(d, own, shared) < d || onSharedBar(d, own, shared) > 90 || onSharedBar(d, shared, shared) !== d) ok(false, `${mode}, bar ${l + 1}: ${d}° is drawn at ${onSharedBar(d, own, shared)}°`);
+    }
+  ok(worst < 1e-9, "at the table's bar when they are at their own, everybody else exactly as they lean");
+}
+// ---- 9. who is asked, after a game, if they want one
+{
+  const out = (level: number, how: "miss" | "fall" = "miss") => ({ deg: 0, bars: level, lean: 0, out: { level, how } });
+  const scores = { a: out(0), b: out(2, "fall"), c: out(3), d: { deg: 60, bars: 7, lean: 62 } };
+  ok(outEarly(["a", "b", "c", "d"], scores, 6).join() === "a,b", "out at one of the first three bars, and the game went on: they are asked");
+  ok(outEarly(["a", "b", "c", "d"], scores, 3).join() === "a", "not somebody who went out just before it ended");
+  ok(outEarly(["d", "e"], scores, 9).length === 0, "nor the champion, nor anyone who wasn't in it");
+}
+
+// ---- 10. the recordings
 {
   const asked = [...RECORDED.flatMap((lang) => (Object.keys(LINES) as Line[]).map((line) => lineUrl(lang, line))), ...HYPE_LINES.map((l) => hypeUrl(l.id))];
   const none = asked.filter((url) => !existsSync(new URL(`../public${url}`, import.meta.url)));

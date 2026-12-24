@@ -7,8 +7,7 @@ import type { Festive } from "../season";
 import type { Fireworks } from "./fireworks";
 import { pressed } from "./hats";
 import { CONE, HAT, HEAD } from "./shapes";
-import { LIMBO_ANGLES } from "../../../shared/engine/games/limbo";
-import { BAR_LEN, POLE_H } from "./stands";
+import { BAR_LEN, PEGS, POLE_H } from "./stands";
 
 /**
  * The same stage without a graphics chip: the same people doing the same moves in front of the same
@@ -386,7 +385,7 @@ export function makePainter(canvas: HTMLCanvasElement): Painter {
                 g.beginPath();
                 g.ellipse(foot.x, foot.y, 0.205 * foot.k, 0.205 * flat * foot.k, 0, 0, Math.PI * 2);
                 g.stroke();
-                for (const deg of LIMBO_ANGLES) line(g, spot(v.set(x, y0 + barHeight(deg) - BAR_R, 0)), spot(v.set(x - Math.sign(x) * 0.1, y0 + barHeight(deg) - BAR_R, 0)), 0.011, STEEL);
+                for (const deg of PEGS) line(g, spot(v.set(x, y0 + barHeight(deg) - BAR_R, 0)), spot(v.set(x - Math.sign(x) * 0.1, y0 + barHeight(deg) - BAR_R, 0)), 0.011, STEEL);
                 line(g, foot, top, 0.034, STEEL);
                 line(g, foot, top, 0.007, o.gel);
                 dot(g, top, 0.053, STEEL);
