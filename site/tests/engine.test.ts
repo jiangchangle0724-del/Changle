@@ -6218,6 +6218,172 @@ tuneTest("tune: an online game sent on as a challenge: its songs, who scored on 
   ok((t.eng.d.game!.s as S).seed !== seed && t.view<V<"tune">>("p1").log === null, "the next game: a new seed, and the log only at its end");
 });
 
+/* 一人一首: a song from each of them (Dec 23) */
+type Ours = NonNullable<V<"tune">["ours"]>;
+function ours(n: number, quiz = true) {
+  const t = setup(n);
+  const ids = Array.from({ length: n }, (_, i) => `p${i}`);
+  t.act("p0", { a: "start", game: "tune" });
+  t.g("p0", "quiz", { on: quiz });
+  t.g("p0", "mode", { mode: "ours" });
+  const v = (pid = "p0") => t.view<V<"tune">>(pid);
+  const o = (pid = "p0") => v(pid).ours as Ours;
+  const s = () => t.eng.d.game!.s as { song: { id: number; t: string }; round: number; stageAt: number[]; choices: { id: number }[]; ours: { put: Record<string, unknown[]>; deck: { song: { id: number }; by: string[] }[] } };
+  const songs = SONG_ROWS.filter((r) => r[4] === 0 && r[9] === 1).slice(0, 40);
+  const by = () => s().ours.deck[s().round - 1].by;
+  return { t, ids, v, o, s, songs, by };
+}
+tuneTest("一人一首: everyone puts a song in, nobody else is told which, and three make a record", () => {
+  const { t, ids, v, o, s, songs } = ours(4);
+  ok(o().each === 1 && ours(3).o().each === 2, "one each; two each when there are only three of them");
+  t.g("p0", "mode", { mode: "ours", theme: "rain" });
+  ok(o().theme === "rain", "the host's phone brings the question with it");
+  t.g("p0", "mode", { mode: "ours", theme: "nonsense" });
+  t.g("p0", "pool", { pool: "@周杰伦" });
+  t.g("p0", "mode", { mode: "ours" });
+  t.g("p1", "theme", { id: "ktv" });
+  ok(o().theme === "year", "only the host picks the question");
+  t.g("p0", "theme", { id: "nonsense" });
+  t.g("p0", "theme", { id: "ktv" });
+  ok(o("p2").theme === "ktv", "everyone sees which it is");
+  t.g("p1", "put", { i: 0, id: songs[0][0] });
+  ok(!Object.keys(o().count).length, "nothing goes in before the host opens it");
+  t.g("p0", "go");
+  ok(v("p3").phase === "gather" && v().audio === null, "everyone's song first");
+  t.g("p1", "put", { i: 0, id: songs[0][0] });
+  t.g("p1", "put", { i: 1, id: songs[1][0] });
+  t.g("p2", "put", { i: 0, id: 12345 });
+  t.g("p2", "put", { i: 0, row: ["x"] });
+  t.g("p2", "put", { i: 0, row: [987654321, "我的歌", "某人", "", 0, 2025, "https://example.com/a.m4a", "", "tw", 0, 0, 0] });
+  ok(JSON.stringify(o().count) === '{"p1":1}', "one of ours, one each; a made-up song, or one that isn't on Apple's server, stays out");
+  ok(o("p1").mine[0].id === songs[0][0] && !o("p2").mine.length && !JSON.stringify(v("p2")).includes(String(songs[0][0])), "only their own phone knows which");
+  t.g("p1", "put", { i: 0, id: songs[2][0] });
+  ok(o("p1").mine.length === 1 && o("p1").mine[0].id === songs[2][0], "they can change their mind");
+  t.g("p0", "theme", { id: "year" });
+  ok(o().theme === "ktv", "the question stays once someone has answered it");
+  t.g("p0", "go");
+  ok(v().phase === "gather" && o().songs === 1, "one song is no record");
+  t.g("p2", "put", { i: 0, row: [987654321, "我的歌", "某人", "", 0, 2025, "AudioPreview221/v4/aa/bb/cc/mzaf_1", "1|Music/v4/a.jpg", "tw", 0, 0, 0] });
+  t.g("p3", "put", { i: 0, id: songs[3][0] });
+  t.g("p1", "go");
+  ok(v().phase === "gather", "only the host starts it");
+  t.g("p0", "go");
+  ok(v().phase === "listen" && v().total === 3 && s().ours.deck.length === 3, "three do, without the host's");
+  ok(ids.every((p) => v(p).choices === null || v(p).choices!.length === 4) && new Set(s().choices.map((c) => c.id)).size === 4, "four titles");
+  t.advance(2600);
+  ok(v("p1").choices!.every((c) => !!c.a), "with their singers, though a singer special was on before");
+  ok(s().choices.filter((c) => s().ours.deck.some((d) => d.song.id === c.id)).length === 1, "none of them another song on this record");
+});
+tuneTest("一人一首: it's nobody's to win who brought it; then whose was it", () => {
+  const { t, ids, v, o, s, songs, by } = ours(4);
+  t.g("p0", "go");
+  ids.forEach((p, i) => t.g(p, "put", { i: 0, id: songs[i][0] }));
+  t.g("p0", "go");
+  t.advance(2600);
+  const [own] = by();
+  const rest = ids.filter((p) => p !== own);
+  ok(o(own).isMine && rest.every((p) => !o(p).isMine), "their own phone says it's theirs, no other does");
+  t.g(own, "answer", { choice: s().song.id });
+  ok(v().answered.includes(own), "they can tap one, so as not to give themselves away");
+  t.g(rest[0], "answer", { choice: s().song.id });
+  t.g(rest[1], "answer", { choice: s().song.id });
+  t.g(rest[2], "answer", { choice: s().choices.find((c) => c.id !== s().song.id)!.id });
+  ok(v().phase === "reveal" && v().scores[rest[0]] === 3 && !v().scores[own] && !v().right.includes(own), "over once the others have answered, and theirs doesn't count");
+  let w = o().whose!;
+  ok(!t.pens().length, "who drinks waits too: whoever neither got it nor drinks would be the one");
+  ok(w.open && w.by === null && !JSON.stringify(v(rest[0]).ours).includes(`"${own}"]`), "whose it was isn't said yet");
+  t.g(rest[0], "guess", { pid: own });
+  ok(!o().whose!.in.length, "the title has its moment first");
+  t.advance(1900);
+  t.g(own, "guess", { pid: rest[0] });
+  t.g(rest[0], "guess", { pid: rest[0] });
+  ok(!o().whose!.in.length, "not for whoever brought it to say, and nobody guesses themselves");
+  t.g(rest[0], "guess", { pid: own });
+  t.g(rest[0], "guess", { pid: rest[1] });
+  t.g(rest[1], "guess", { pid: rest[0] });
+  w = o(rest[0]).whose!;
+  ok(w.open && w.in.length === 2 && w.mine === own && o(rest[1]).whose!.mine === rest[0], "one guess each, their own to see");
+  t.g(rest[2], "guess", { pid: rest[1] });
+  w = o().whose!;
+  ok(!w.open && w.by!.join() === own && w.right.join() === rest[0], "told as soon as everyone has guessed");
+  ok(v().scores[rest[0]] === 4 && v().scores[rest[1]] === 3 && !v().scores[own], "a point for seeing it");
+  ok(t.pens().length === 1 && t.pens()[0].who.join() === rest[2] && t.pens()[0].quiet === true, "and a sip for whoever missed the title, now that it's told");
+  t.advance(6600);
+  ok(v().phase === "listen" && v().round === 2 && by()[0] !== own, "on to the next by itself, someone else's");
+
+  // nobody knows it: that's on whoever brought it; nobody sees whose: a point for them
+  const second = by()[0];
+  const others = ids.filter((p) => p !== second);
+  const drank = t.pens().length;
+  t.advance(2600 + 20_000);
+  ok(v().phase === "reveal" && !v().right.length, "nobody knew it");
+  t.advance(1900);
+  ok(t.pens().length === drank, "nothing yet of who drinks");
+  others.forEach((p, i) => t.g(p, "guess", { pid: others[(i + 1) % 3] }));
+  const pens = t.pens().slice(drank);
+  ok(pens.length === 1 && pens[0].who.join() === second && pens[0].quiet === true, "only whoever brought it drinks");
+  ok(!o().whose!.right.length && v().scores[second] === (second === rest[0] ? 5 : second === own ? 1 : second === rest[1] ? 4 : 1), "kept from all of them: a point");
+  // the host has heard enough: told at once, then on
+  t.g("p0", "go");
+  t.advance(2600 + 20_000 + 1900);
+  ok(o().whose!.open, "the third");
+  t.g("p0", "go");
+  ok(!o().whose!.open && v().phase === "reveal", "the host's button tells it first");
+  t.g("p0", "go");
+  t.advance(2600 + 20_000);
+  t.advance(1900 + 15_100);
+  ok(!o().whose!.open && !o().whose!.right.length, "nobody says anything: told when the time is up, and no point for it");
+  t.g("p0", "go");
+  ok(v().phase === "end" && v().log!.length === 4 && v().log!.every((r) => r.by!.length === 1) && v().log![0].saw!.join() === rest[0], "the last screen knows whose each was, and who saw it");
+  ok(v().cards!.every((c) => !!c), "and what they were");
+  t.g("p0", "again");
+  ok(v().phase === "ready" && !!o() && !Object.keys(o().count).length, "another round of it, empty");
+  t.g("p0", "pool", { pool: "#hits" });
+  ok(v().ours === null, "or another record");
+});
+tuneTest("一人一首: a race, two with the same song, and people who leave", () => {
+  const { t, ids, v, o, s, songs, by } = ours(5, false);
+  t.g("p0", "go");
+  t.g("p0", "put", { i: 0, id: songs[0][0] });
+  t.g("p1", "put", { i: 0, id: songs[0][0] });
+  t.g("p2", "put", { i: 0, id: songs[1][0] });
+  t.g("p3", "put", { i: 0, id: songs[2][0] });
+  t.g("p0", "go");
+  ok(v().total === 3 && s().ours.deck.some((d) => d.by.join() === "p0,p1"), "the same song twice is one song of two people's");
+  t.advance(2600);
+  const own = by();
+  own.forEach((p) => t.g(p, "buzz"));
+  ok(v().phase === "listen", "nobody slaps on their own song");
+  const rest = ids.filter((p) => !own.includes(p));
+  for (const p of rest) {
+    t.g(p, "buzz");
+    t.g(p, "answer", { choice: s().choices.find((c) => c.id !== s().song.id)!.id });
+  }
+  ok(v().phase === "reveal" && v().correct === null, "everyone who could has missed: over");
+  t.advance(1900);
+  rest.forEach((p) => t.g(p, "guess", { pid: own[own.length - 1] }));
+  ok(o().whose!.right.length === rest.length, "either of the two is right");
+  t.g("p0", "go");
+  t.advance(2600);
+  const gone = by()[0];
+  t.act(gone, { a: "leave" });
+  t.advance(31_000);
+  ok(v().phase === "reveal" && (by().length > 1 || o().whose === null), "whoever brought it has gone home: nobody to guess about");
+});
+
+tuneTest("一人一首: three people who thought of the same song", () => {
+  const { t, ids, v, o, songs } = ours(3);
+  t.g("p0", "each", { n: 1 });
+  t.g("p0", "go");
+  ids.forEach((p) => t.g(p, "put", { i: 0, id: songs[0][0] }));
+  t.g("p0", "go");
+  ok(v().phase === "gather" && o().songs === 1, "all three the same: nobody could win it, so one of them puts in another");
+  t.g("p2", "put", { i: 0, id: songs[1][0] });
+  ok(o().songs === 2, "two songs");
+  t.g("p0", "go");
+  ok(v().phase === "listen" && v().total === 2, "are enough");
+});
+
 test("drama: a scene with a hidden culprit, secret cards, guesses, stars and a penalty", () => {
   type V = V<"drama">;
   const t = setup(6);
