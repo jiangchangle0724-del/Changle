@@ -189,6 +189,18 @@ at, whichever way it's left (`step.ts`), and only while one is being arrived at 
 comes back as a new document (home, after a look at the merchants' side; a reload) is where it was left with its first
 frame (`leaveMark` and `settle` in `nav.ts`), so nothing moves as the picture gives way to the page.
 
+**A page left for another document is kept whole to go back to** (回来就是原来的样子, T124): the browser puts it away as it is
+and shows it again at once, where it was, with what was typed and open. Neither Safari nor Chrome does that with a page
+that says `no-store`, so on a phone that can take such a page it's sent `no-cache` and `Vary: *` (`stays` in
+`worker.ts`): kept in memory, and never read again from the disk, where it would be an old version's. Which phones can is
+said by one letter in `tuan-has`, once the service worker that answers for them has said that it can put such a page away
+(`saysItKeeps` in `has.ts`; `sw.js` takes `Vary` off the copy it keeps for when there's no network). What's put right as
+one comes back is in `src/client/back.ts`, before anything on it looks again: another sign-in, or none, and it's opened
+afresh (a merchant's page isn't seen till that's known); the language chosen meanwhile; an example shop's back office is
+still only looked at. Then it looks again for what's new: a merchant's page always, a buyer's after a minute, home after
+five (`useLookAgain`). A page that listens for coming back uses `onReturn`, which says each return once.
+`tests/e2e/kept-page.spec.ts` runs in a Chrome of its own: Playwright's Chromium is told to keep none, and its WebKit never does.
+
 A group buy's page reads like a delivery app's menu (Steve, 2026-11-29: "高级版 Uber Eats"). The
 first picture of its goods runs across the top and drifts slower than the page as it scrolls
 (scroll-driven, where the browser has it); the page's card slides over it on round shoulders, and
@@ -289,7 +301,7 @@ The merchant's pages come in a script of their own (`src/client/my.tsx`, with th
 `/tuan/my…`. The build stops if any of them ends up in what a buyer downloads, and prints the sizes:
 on 2026-12-22 a buyer's first page took 103 KB of scripts and styles gzipped (home; 154 KB before), a
 table's own page, opened by the code on it, 65 KB (165 KB before). The scripts, styles and fonts carry
-a hash in their names and are kept by phones for a year; the page itself is never kept (`no-store`),
+a hash in their names and are kept by phones for a year; the page itself is never read again from a phone's disk (`no-store`; 回来就是原来的样子, above),
 so a new version arrives on the next visit. A content-security policy lets nothing run or load but the
 site's own files (and Cloudflare's visitor statistics).
 
@@ -1212,6 +1224,28 @@ that the kept counts are what counting again gives and that no change goes uncou
 now and then (顾客, 销售报表, 收款对账, 发券, the owner's 增长) still read each order a few times.
 
 Once 0077 is in, the code from before it can't come back: it tests `meta.changes` for exactly 1.
+
+## 一趟问完
+
+The database is one place, a way off from wherever the Worker answers: some tens of milliseconds there
+and back, each time it's asked. Home asked it fourteen things one after another and a shop's page
+seventeen, so half a second went by before a phone heard anything (measured live, 2026-12-24). Since T125
+(`src/server/together.ts`) what reads asks for as much as it can at once:
+
+* **What's asked for at the same moment goes in one trip.** A page, a GET and the looks that are sent
+  as a POST (`LOOKS` in `worker.ts`) get a database of their own for the request, `together(env.DB)`:
+  the `SELECT`s asked before anything else happens are put in one `batch`, a question asked twice is
+  asked once, and a statement that writes goes by itself, after which everything is asked anew. The
+  functions that read are written as ever; what matters is that they don't wait for each other.
+* **So nothing waits that doesn't have to.** `Promise.all` for what belongs to the same step; a
+  parameter that's a promise where only the last line needs it (`homeBook`'s `when`); a shop's role,
+  plan or shelf looked up by its address along with the shop, not by its id after it (`atShop`,
+  `memberBySlug`, `planAt`, `storeAt`).
+* **A Worker just started looks at its tables along the way** (`reading` in `schema.ts`), in the first
+  trip and not before it. Right after a release with a migration, it's put in and the page read again.
+
+Home and a shop take four trips, a group buy and a good three, a merchant's home two.
+`tests/together.test.ts` counts them and fails when a page takes more.
 
 ## 商家发券
 

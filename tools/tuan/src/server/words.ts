@@ -246,9 +246,8 @@ export async function wordsOn(db: D1Database, answer: unknown): Promise<Record<s
 
 /** What a shop wrote and what's shown in its place, for the shop to read through. */
 export async function shopWords(db: D1Database, shopId: string, now: number): Promise<ShopWord[]> {
-  const shop = await textsOf(db, shopId, now);
+  const [shop, { results }] = await Promise.all([textsOf(db, shopId, now), db.prepare("SELECT src, said, own FROM words WHERE shop_id = ?").bind(shopId).all<{ src: string; said: string; own: number }>()]);
   if (!shop) return [];
-  const { results } = await db.prepare("SELECT src, said, own FROM words WHERE shop_id = ?").bind(shopId).all<{ src: string; said: string; own: number }>();
   const had = new Map(results.map((row) => [row.src, row]));
   // (what buyers wrote isn't the shop's to put into other words)
   return toSay(shop.texts.filter((one) => one.kind !== "review" && one.kind !== "question")).map(({ kind, text: src }) => {

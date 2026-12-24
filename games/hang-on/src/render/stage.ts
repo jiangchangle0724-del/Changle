@@ -407,8 +407,11 @@ export class Stage {
     }
   }
 
-  /** 影子（src/host/shadow.ts）：自己最快的那一次这会儿的样子，每帧给；没有是 null。 */
-  ghost: { p: PlayerView; name: string; look: Look } | null = null;
+  /**
+   * 影子（src/host/shadow.ts）：自己最快的那一次这会儿的样子，每帧给；没有是 null。
+   * rival（来追我，12-24）：是朋友发来的，看得清楚一点；stand：在大厅里、教新来的人的时候，站在旁边挥手。
+   */
+  ghost: { p: PlayerView; name: string; look: Look; rival?: boolean; stand?: boolean } | null = null;
   private ghostD: Dumpling | null = null;
   private ghostKey = '';
   /** 整个人一起淡：胳膊、身子、描边叠着的地方才不会一块深一块浅。 */
@@ -416,7 +419,7 @@ export class Stage {
   private drawGhost(sim: SimView, dt: number): void {
     const g = this.ghost;
     const me = sim.players[0];
-    if (!g || !me || this.home) {
+    if (!g || !me || (this.home && !g.stand)) {
       this.ghostA.alpha = 0;
       if (this.ghostD) this.ghostD.view.visible = false;
       return;
@@ -435,7 +438,9 @@ export class Stage {
     d.update(g.p, dt, null, this.t);
     // 贴着自己的时候几乎看不见，离开了才看得清；摔死的那一会儿、到顶以后收掉
     const far = Math.hypot(g.p.body.x - me.body.x, g.p.body.y - me.body.y);
-    const want = sim.won || g.p.dead ? 0 : Math.max(0.05, Math.min(0.5, (far - 34) / 190));
+    // 来追我（12-24）：这一局就是来追他的，看得清楚一点
+    const [least, most, reach] = g.rival ? [0.16, 0.78, 150] : [0.05, 0.5, 190];
+    const want = g.stand ? 0.86 : sim.won || g.p.dead ? 0 : Math.max(least, Math.min(most, (far - 34) / reach));
     this.ghostA.alpha += (want - this.ghostA.alpha) * Math.min(1, dt * 7);
     d.view.visible = this.ghostA.alpha > 0.02;
   }
@@ -937,7 +942,7 @@ export class Stage {
     const box = this.home!;
     this.introT = 0;
     this.meNow = -1;
-    const xs = sim.players.map((p) => p.body.x);
+    const xs = [...sim.players.map((p) => p.body.x), ...(this.ghost?.stand ? [this.ghost.p.body.x] : [])];
     const x0 = xs.length ? Math.min(...xs) : sim.level.spawn.x;
     const x1 = xs.length ? Math.max(...xs) : sim.level.spawn.x;
     // 站在一起的时候以起点为准（有人半路重生、从上面掉下来，镜头不跟着跳）

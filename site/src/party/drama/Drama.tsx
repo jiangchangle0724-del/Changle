@@ -43,6 +43,8 @@ import { usePicture } from "./PictureSheet";
 import { Press } from "./press";
 import { useNarration, useStepsAloud } from "./narrator";
 import { FamousHere, FamousRow, useFamous } from "./film";
+import { ClassicWay, NgBrief, NgDock, NgPlay, Teams, type ActorOf } from "./Ng";
+import { useNgShow } from "./ngSound";
 import { dramaSfx } from "./sound";
 import { PhoneFinale, SkipCeremony } from "./ceremony";
 
@@ -55,6 +57,8 @@ type Kept = { local: LocalKept<DramaState>; step: Step; waiting: Waiting[] };
 
 function keepDrama(raw: LocalKept<DramaState>): LocalKept<DramaState> {
   const state = { ...raw.state, endsAt: 0, twistAt: 0 };
+  // (不 NG 挑战: the team that was on starts its go again)
+  if (state.ng) state.ng = { ...state.ng, ready: [] };
   const pending = raw.pending.filter((p) => p.key.startsWith("pen:"));
   if (state.phase === "brief" || state.phase === "act") {
     if (state.phase === "act") { state.ready = []; state.twisted = false; }
@@ -238,7 +242,7 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const cue = useActCue(v);
   const hold = useTwistHold(v, cue, Date.now);
   const talking = useTalking(v, cue, Date.now);
-  const settle = useSettle(`${v.round}|${v.phase}|${v.mode === "read" ? "" : (cue?.i ?? "")}|${hold.holding}|${step.k}|${"i" in step ? step.i : ""}|${v.ready.length}|${v.voted.length}|${v.cast.map((c) => c.pid).join(",")}`);
+  const settle = useSettle(`${v.round}|${v.phase}|${v.mode === "read" ? "" : (cue?.i ?? "")}|${hold.holding}|${step.k}|${"i" in step ? step.i : ""}|${v.ready.length}|${v.voted.length}|${v.ng?.act ? `${v.ng.act.turn}${v.ng.act.stage}` : ""}|${v.cast.map((c) => c.pid).join(",")}`);
   // 朗读: the phone is in the reader's hand, and goes along with them (their voice, or at a pace)
   const along = useAlong(v, cue, true, zh, Date.now, (to) => act(host, "cue", { at: v.cue?.i ?? 0, to }), () => act(host, "cut"));
   const listening = useEarOpen() && (v.phase === "brief" || v.phase === "act");
@@ -258,6 +262,16 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   // 旁白: the phone tells the room what it's about, what to do and who did it
   useNarration(v, sound && !listening && !famous.watching && v.voice !== false && v.phase !== "end", zh, nameOf, castingWait(v, ids.length), { hands: true, quick: heldFor.current === v.round });
   useStepsAloud(v, sound, zh);
+  // 不 NG 挑战: the phone lies with the judge, who is all the judges there are
+  const ng = v.ng?.act ?? null;
+  useNgShow(v, ng, sound && !famous.watching, v.voice !== false, zh, Date.now);
+  const ngSend = (x: string, data: Record<string, unknown> = {}) => {
+    if (x === "ng" || x === "why") for (const pid of ng?.judges ?? []) act(pid, x, data);
+    else {
+      act(host, x, data);
+      if (x === "done") for (const pid of ng?.judges ?? []) act(pid, "ok");
+    }
+  };
 
   const face: Face = (pid, size) => <NameFace name={nameOf(pid)} size={size} />;
   // each a puppet, in the colour the player's face has everywhere else (it goes by their name here)
@@ -271,7 +285,8 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const stampDue = useStampDue(v.stampAt, Date.now);
   // the awards are on: how to skip them
   const [gala, setGala] = useState<(() => void) | null>(null);
-  const whosOn = <WhosOn v={v} ids={ids} nameOf={nameOf} face={face} onWant={(want, who) => act(host, "want", { who, want })} />;
+  const actorOf: ActorOf = (pid, role) => ({ pid, role, name: nameOf(pid), face: (size) => face(pid, size), seat: { id: nameOf(pid), name: nameOf(pid), on: true, c: Math.max(0, players.findIndex((p) => p.id === pid)) } });
+  const whosOn = v.ng ? <Teams v={v} host nameOf={nameOf} face={face} send={ngSend} /> : <WhosOn v={v} ids={ids} nameOf={nameOf} face={face} onWant={(want, who) => act(host, "want", { who, want })} />;
 
   // a scene with lines has no clock to race: only its free minute
   const clocked = !cue || cue.free || cue.kind === "beat";
@@ -311,16 +326,40 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     ) : (
       <button type="button" className="btn btn-primary btn-lg" disabled={ids.length < 3 || blocked} onClick={settle(() => act(host, "start"))}>
         <Play size={18} />
-        {ids.length < 3 ? (zh ? "至少三个人才能开演（先加名字）" : "Needs at least three players (add names)") : blocked ? (zh ? "还没人上台" : "Nobody's on stage yet") : zh ? "开演" : "Curtain up"}
+        {ids.length < 3 ? (zh ? "至少三个人才能开演（先加名字）" : "Needs at least three players (add names)") : blocked && v.ng ? (zh ? "不 NG 挑战要 4 个人（先加名字）" : "It takes four of you (add names)") : blocked ? (zh ? "还没人上台" : "Nobody's on stage yet") : zh ? "开演" : "Curtain up"}
       </button>
     );
     body = (
       <>
         <Posters mode={showOf(v)} onMode={(show) => act(host, "config", showConfig(show))} />
+        <ClassicWay v={v} onWay={(way) => act(host, "config", { way })} />
         {v.own && ideas(false)}
-        {!v.own && <Tonight cfg={v} onChange={(c) => act(host, "config", c)} first={onNext(v)} more={tableScenes} />}
+        {!v.own && !v.ng && <Tonight cfg={v} onChange={(c) => act(host, "config", c)} first={onNext(v)} more={tableScenes} />}
         {ids.length >= 3 && whosOn}
-        {v.own && <Tonight cfg={v} onChange={(c) => act(host, "config", c)} />}
+        {(v.own || v.ng) && <Tonight cfg={v} onChange={(c) => act(host, "config", c)} />}
+      </>
+    );
+  } else if (v.phase === "brief" && ng) {
+    actions = (
+      <>
+        <button type="button" className="btn btn-ghost btn-lg" onClick={settle(() => act(host, "skip"))}>
+          <SkipForward size={16} aria-hidden="true" />
+          {zh ? "换一段" : "Another"}
+        </button>
+        <button type="button" className="btn btn-primary btn-lg dm-main" onClick={settle(() => act(host, "go"))}>
+          {zh ? "准备好了" : "We're ready"}
+        </button>
+      </>
+    );
+    body = <NgBrief v={v} a={ng} nameOf={nameOf} actorOf={actorOf} send={ngSend} />;
+  } else if (v.phase === "act" && ng) {
+    actions = <NgDock v={v} a={ng} host send={ngSend} settle={settle} />;
+    body = (
+      <>
+        <div className="dm-ra-set" aria-hidden="true">
+          <Backdrop {...stageOf(v)} live look={lookOf(staging, 0, v.cast.length)} />
+        </div>
+        <NgPlay v={v} a={ng} host face={face} actorOf={actorOf} now={Date.now} send={ngSend} settle={settle} />
       </>
     );
   } else if (v.phase === "brief") {
@@ -488,14 +527,14 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
           v={v}
           now={Date.now}
           disabled={v.round < v.total && blocked}
-          label={v.round >= v.total ? (zh ? "去颁奖" : "On to the awards") : blocked ? (zh ? "还没人上台" : "Nobody's on stage yet") : v.own ? nextWritten(v, ai, zh) : zh ? "下一幕" : "Next act"}
+          label={v.round >= v.total ? (zh ? "去颁奖" : "On to the awards") : blocked && v.ng ? (zh ? "不 NG 挑战要 4 个人" : "It takes four of you") : blocked ? (zh ? "还没人上台" : "Nobody's on stage yet") : v.own ? nextWritten(v, ai, zh) : zh ? "下一幕" : "Next act"}
           onClick={settle(() => (v.own && !ai.shut && v.round < v.total ? void ai.write() : act(host, "next")))}
         />
       </>
     );
     body = (
       <>
-        <Reveal v={v} actors={actors} face={face} quick={heldFor.current === v.round} paper={<Press key={v.round} v={v} actors={actors} nameOf={nameOf} sound={sound} voice={sound && v.voice !== false} early={heldFor.current === v.round ? 1500 : 0} onOpen={openPage} />}>
+        <Reveal v={v} actors={actors} face={face} nameOf={nameOf} quick={heldFor.current === v.round} paper={<Press key={v.round} v={v} actors={actors} nameOf={nameOf} sound={sound} voice={sound && v.voice !== false} early={heldFor.current === v.round ? 1500 : 0} onOpen={openPage} />}>
           {v.classic && <FamousRow c={v.classic} again />}
           {v.round < v.total && v.own && ideas(true)}
           {v.round < v.total && whosOn}
@@ -539,7 +578,7 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
         status={v.round > 0 && v.phase !== "end" ? { kind: "round", current: v.round, total: v.total, label: { zh: "第 {n} 幕", en: "Act {n}" } } : undefined}
         actions={actions}
       >
-        <div className={`dm ${v.phase === "act" ? "is-acting" : v.phase === "setup" ? `is-setup ${v.own ? "is-own" : ""}` : ""}`}>{body}</div>
+        <div className={`dm ${v.phase === "act" ? "is-acting" : v.phase === "setup" ? `is-setup ${v.own ? "is-own" : v.ng ? "is-ng" : ""}` : ""}`}>{body}</div>
         <SceneWriter open={writing} onClose={() => setWriting(false)} level={v.level} writers={players.map((p) => ({ id: p.id, name: p.name }))} onAdd={write} full={(by) => writeFull(v, by && ids.includes(by) ? by : host, zh)} />
         {pageSheet}
         {famous.sheet}

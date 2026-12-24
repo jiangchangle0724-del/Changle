@@ -8,6 +8,10 @@
 //   GET  /hang-on/api/reports               报过的毛病汇总（src/server/reports.ts，`npm run reports` 打出来）
 //   POST /hang-on/api/daily                 每日一关到顶的成绩（11-26，src/daily.ts 的 DailyRun）-> { side, rank, of, best }
 //   GET  /hang-on/api/daily?day=&level=&who= 这一天这一关的单人榜、多人榜（src/server/board.ts）-> Board
+//   POST /hang-on/api/chase                 来追我（12-24，src/chase.ts）：放一个影子 -> { id }
+//   GET  /hang-on/api/chase/ID              影子和追过的人 -> Chase；没有（30 天没人追就清掉）是 404
+//   POST /hang-on/api/chase/ID              追完交一份 -> ChaseAnswer
+//   GET  /hang-on/c/ID                      来追我的链接：主机页，影子写在页面里，发到聊天里的标题是谁、几秒
 //   GET  /hang-on/r/CODE                    二维码的链接：手柄页，房间码填好
 //   /hang-on/、/hang-on/pad/、/hang-on/watch/ 页面（dist/hang-on，vite build；watch 是观众页，11-26）
 import { DurableObject } from 'cloudflare:workers';
@@ -16,6 +20,8 @@ import { fileOf } from '../../../../site/worker/files';
 import { CODE_ALPHABET, CODE_RE, HOST_KEY_RE, SEAT_ID_RE, type ClientMsg, type FatalKey, type ServerMsg } from '../net/protocol';
 import { browserOf, keepReport, makeLimiter, readReport, reportSummary, topFrame, type ReportIn, type ReportStore } from './reports';
 import { boardOf, keepRun, type BoardStore } from './board';
+import { addRun, makeChase, readChase } from './chase';
+import { CHASE_DAYS, CHASE_MAX_BODY, CHASE_PATH, CHASE_RE, chaseBoot, chaseId, chaseWords, cleanChase, cleanChaseRun, type Chase, type ChaseIn, type ChaseRun } from '../chase';
 import { cleanRun, DAY_RE, LEVEL_RE, WHO_RE, type DailyRun } from '../daily';
 import { makeCode, NO_ROOM, Room, type From, type Out, type RoomData, type TableStatus } from './room';
 
@@ -279,6 +285,27 @@ export class HangOnBoard extends DurableObject<Env> {
   async board(day: string, level: string, who?: string) {
     return boardOf(this.store(), day, level, who);
   }
+
+  // 来追我（12-24）：一条链接一个盒子，名字是 `c:编号`。只有这种盒子有闹钟：30 天没人追，整个清掉。
+  async putChase(id: string, c: ChaseIn): Promise<boolean> {
+    const ok = await makeChase(this.store(), id, c, Date.now());
+    if (ok) await this.ctx.storage.setAlarm(Date.now() + CHASE_DAYS * 86_400_000);
+    return ok;
+  }
+
+  async chase(): Promise<Chase | null> {
+    return readChase(this.store());
+  }
+
+  async chased(r: ChaseRun) {
+    const a = await addRun(this.store(), r, Date.now());
+    if (a) await this.ctx.storage.setAlarm(Date.now() + CHASE_DAYS * 86_400_000);
+    return a;
+  }
+
+  async alarm() {
+    await this.ctx.storage.deleteAll();
+  }
 }
 
 const runsFrom = makeLimiter(20);
@@ -298,6 +325,76 @@ async function daily(req: Request, env: Env): Promise<Response> {
   if (!run) return refused('not a run', req, text.length);
   if (!runsFrom(req.headers.get('cf-connecting-ip') ?? '?', Date.now())) return new Response(null, { status: 429 });
   return json(await boardBox(env).keep(run));
+}
+
+const chasesFrom = makeLimiter(20);
+const chasersFrom = makeLimiter(80);
+const chaseBox = (env: Env, id: string) => env.BOARD.get(env.BOARD.idFromName(`c:${id}`));
+
+/** 来追我的那几个：放影子、看影子、交成绩。一个地址十分钟最多放 20 个、交 80 份。 */
+async function chase(req: Request, env: Env, id: string): Promise<Response> {
+  if (id && !CHASE_RE.test(id)) return json({ error: 'no such chase' }, 404);
+  if (req.method === 'GET' && id) {
+    const c = await chaseBox(env, id).chase();
+    return c ? json(c) : json({ error: 'no such chase' }, 404);
+  }
+  if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405);
+  const ip = req.headers.get('cf-connecting-ip') ?? '?';
+  const body = await smallBody(req, id ? 2_048 : CHASE_MAX_BODY);
+  if (id) {
+    const r = cleanChaseRun(body);
+    if (!r) return refused('not a chase run', req, 0);
+    if (!chasersFrom(ip, Date.now())) return new Response(null, { status: 429 });
+    const a = await chaseBox(env, id).chased(r);
+    return a ? json(a) : json({ error: 'no such chase' }, 404);
+  }
+  const c = cleanChase(body);
+  if (!c) return refused('not a chase', req, 0);
+  if (!chasesFrom(ip, Date.now())) return new Response(null, { status: 429 });
+  for (let i = 0; i < 5; i++) {
+    const fresh = chaseId(randomInt);
+    if (await chaseBox(env, fresh).putChase(fresh, c)) return json({ id: fresh });
+  }
+  return json({ error: 'busy' }, 503);
+}
+
+/**
+ * 来追我的链接：给的就是主机页，影子写在页面里（不用再问一趟），发到聊天里的标题、说明换成谁、几秒，
+ * 打开那几秒写的也是他。没有这个影子就在页面里说没有，照样能玩。
+ */
+async function chasePage(req: Request, env: Env, url: URL, id: string): Promise<Response> {
+  // 也要叫醒一个盒子：和 API 同一道门
+  if (!(await mayPass(env.ASKS, doorOf(req)))) return tooFast();
+  const [page, c] = await Promise.all([
+    // 只要整页（不带「没变过就别给」的那几个头：这一页每次都不一样）
+    env.ASSETS.fetch(new Request(new URL('/hang-on/', url), { headers: { accept: 'text/html' } })),
+    CHASE_RE.test(id) ? chaseBox(env, id).chase().catch(() => null) : null,
+  ]);
+  if (page.status !== 200) return page;
+  const headers = new Headers(page.headers);
+  headers.set('cache-control', 'no-store');
+  headers.delete('etag');
+  const res = new Response(req.method === 'HEAD' ? null : page.body, { status: 200, headers });
+  const data = JSON.stringify(c ?? { gone: true }).replace(/</g, '\\u003c');
+  const put = new HTMLRewriter().on('body', { element: (e) => void e.append(`<script type="application/json" id="chase">${data}</script>`, { html: true }) });
+  if (c) {
+    const w = chaseWords(c);
+    const boot = chaseBoot(c);
+    const say = (text: string) => ({ element: (e: Element) => void e.setAttribute('content', text) });
+    put
+      .on('title', { element: (e) => void e.setInnerContent(w.title) })
+      .on('meta[name="description"]', say(w.about))
+      .on('meta[property="og:title"]', say(w.title))
+      .on('meta[property="og:description"]', say(w.about))
+      .on('meta[property="og:image"]', say('https://changle.ca/hang-on/chase.jpg'))
+      .on('#bootLine', {
+        element: (e) => {
+          e.setInnerContent(boot.zh);
+          e.setAttribute('data-en', boot.en);
+        },
+      });
+  }
+  return put.transform(res);
 }
 
 function randomInt(n: number): number {
@@ -320,6 +417,8 @@ export default {
 
 /** 页面，和二维码的链接（手柄页，房间码填好）。 */
 function page(req: Request, env: Env, url: URL): Response | Promise<Response> {
+  const c = CHASE_PATH.exec(url.pathname);
+  if (c) return chasePage(req, env, url, c[1]!.toUpperCase());
   const r = /^\/hang-on\/r\/([A-Za-z0-9]{4})\/?$/.exec(url.pathname);
   return r ? Response.redirect(new URL(`/hang-on/pad/?code=${r[1]!.toUpperCase()}`, url).toString(), 302) : fileOf(env.ASSETS, req);
 }
@@ -344,6 +443,8 @@ async function answer(req: Request, env: Env, ctx: ExecutionContext, url: URL): 
     if (!DAY_RE.test(day) || !LEVEL_RE.test(level)) return json({ error: 'bad day or level' }, 400);
     return json(await boardBox(env).board(day, level, WHO_RE.test(who) ? who : undefined));
   }
+  const ch = /^\/hang-on\/api\/chase(?:\/([A-Za-z0-9]{1,16}))?\/?$/.exec(path);
+  if (ch) return chase(req, env, (ch[1] ?? '').toUpperCase());
   if (path === '/hang-on/api/rooms') {
     if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405);
     // 手机局：{ "hostPlays": true }（房主自己也玩）；读不出来就当电视局

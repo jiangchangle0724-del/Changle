@@ -1137,6 +1137,56 @@ export type DramaReadKind = "cry" | "deadpan" | "breakup" | "court" | "anchor" |
 /** 朗读: where the pieces come from: the Chinese internet, the English internet, or things everyone knows. */
 export type DramaReadSet = "zh" | "en" | "both";
 
+/**
+ * 戏精大赏 · 不 NG 挑战 (Dec 24): two to four teams watch the same famous moment and do it over again, word for word and
+ * face for face. The others can stop them (NG, from more than half of them), and it's from the top, the clock still
+ * going. The quickest team wins. The rules are engine/games/dramaNg.ts.
+ */
+export type DramaNg = {
+  /** who is in each team (the first is red, then blue, green, yellow), and the most teams there are people for */
+  teams: string[][];
+  most: number;
+  /** the act on now */
+  act: {
+    /** the parts on this time, and who has them in each team (null: nobody); the rest of a team help from the side */
+    parts: { role: T; play: T; first: T }[];
+    casts: (string | null)[][];
+    /** which team goes when, and whose go it is (a place in `order`) */
+    order: number[];
+    turn: number;
+    /** the teams that have rehearsed enough */
+    ready: number[];
+    /** 就演到这里: how far into the original the scene goes, seconds (null: nobody has said) */
+    to: number | null;
+    /**
+     * `wait`: the team is getting into place; `count`: three, two, one; `run`: the clock is going; `ng`: stopped, and back
+     * to the top (the clock still going); `check`: they say that's it, does anyone object; `out`: their time is on the board
+     */
+    stage: "wait" | "count" | "run" | "ng" | "check" | "out";
+    /** since when, and when the team's clock started (0: it hasn't) */
+    at: number;
+    from: number;
+    /** when they said that was it (0: they haven't) */
+    done: number;
+    /** 第几条; how many NGs they have had, and why the last one (a place in `NG_WHYS`; null: nobody has said) */
+    take: number;
+    ngs: number;
+    why: number | null;
+    /** who may stop them, who has called it in the last few seconds and when, and how many it takes */
+    judges: string[];
+    calls: { pid: string; at: number }[];
+    need: number;
+    /** at the check: who has said it's fine */
+    oks: string[];
+    /** how each team did, as they finish */
+    rows: DramaNgRow[];
+  } | null;
+};
+/** A team's go: how long it took, in how many takes, and what each NG was for. `out`: they never got to the end. */
+export type DramaNgRow = { team: number; ms: number; takes: number; out?: boolean; whys: (number | null)[] };
+/** The board, quickest first; who was in each team; which team won (null: nobody finished); how much of the original it was. */
+export type DramaNgEnd = { rows: DramaNgRow[]; teams: string[][]; win: number | null; to?: number | null };
+
 export type DramaView = {
   id: "drama";
   phase: "setup" | "brief" | "act" | "vote" | "reveal" | "end";
@@ -1157,7 +1207,11 @@ export type DramaView = {
    * 看原片: a famous scene's original is on, on the big screen. `n`: which of `classic.clips`; `from`, `at`: how far in
    * it was (seconds), and since when it has been going from there; `say`: it wants a tap on the screen first, or it won't play
    */
-  film?: { n: number; paused: boolean; vol: number; from: number; at: number; say: "tap" | "bad" | null } | null;
+  film?: { n: number; paused: boolean; vol: number; from: number; at: number; say: "tap" | "bad" | null; /** 不 NG 挑战: where the scene ends, seconds */ to?: number | null } | null;
+  /** 名场面: played for stars, or as 不 NG 挑战 (absent from an older server, which has no such thing) */
+  way?: "stars" | "ng";
+  /** 不 NG 挑战, while that's the way 名场面 is played */
+  ng?: DramaNg | null;
   /** when the act on now was dealt */
   dealtAt?: number;
   round: number;
@@ -1232,6 +1286,8 @@ export type DramaView = {
     thrown?: Record<string, [number, number]>;
     /** 客厅日报: which one this is, counted from a number of the night's own (it says which jokes are in it) */
     paper?: number;
+    /** 不 NG 挑战: how it ended */
+    ng?: DramaNgEnd;
   } | null;
   /**
    * 台下喊一嗓子, this act (everyone sees who called what): `again`, whoever just spoke says it again
@@ -1290,6 +1346,8 @@ export type DramaView = {
     twist?: T;
     show?: T;
     set?: { scene?: string; kind?: string; group?: string };
+    /** 不 NG 挑战 (`cast` is everybody who was on, the winners first) */
+    ng?: DramaNgEnd;
   }[];
   scores: Record<string, number>;
   /** best-actor awards so far */

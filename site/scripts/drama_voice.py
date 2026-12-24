@@ -6,7 +6,7 @@ A voice from the wings for whichever screen plays the show: it announces each ac
 while the actors look at their cards, breaks the twist, reads a famous scene's steps, says what everyone has
 to do next, and hosts the curtain call. The words are in src/data/dramaVoiceWords.ts and the scenes' own
 data (scripts/drama_voice_words.ts puts them together). Two files a language for what comes round every night
-(show, gala), and one a scene, fetched as it's dealt: its opening, a breath of silence, its twist or its steps.
+(show, gala), one for 不 NG 挑战's director (ng), and one a scene, fetched as it's dealt: its opening, a breath of silence, its twist or its steps.
 
 The voices are MiniMax's (Steve chose them by ear on 2026-12-22: 「中 5 英 3」). To record what's new or
 changed, run the "drama voices" workflow (scripts/drama_voices.ts; it costs Steve's MiniMax balance, a cent or
@@ -85,7 +85,7 @@ def main():
     hear = ear(os.path.abspath(after("--check"))) if "--check" in args else None
     book = json.loads(subprocess.run(["npx", "tsx", "scripts/drama_voice_words.ts"], cwd=HERE, check=True, capture_output=True, text=True).stdout)
 
-    table = {k: {"show": {}, "gala": {}, "scenes": {}} for k in ("zh", "en")}
+    table = {k: {"show": {}, "gala": {}, "ng": {}, "scenes": {}} for k in ("zh", "en")}
     if os.path.exists(TS):
         m = re.search(r"/\* data \*/ (\{.*\}) /\* end \*/", open(TS, encoding="utf-8").read(), re.S)
         if m:
@@ -142,7 +142,7 @@ def main():
             " * length of its twist, or of each of a famous scene's steps. Only the screen that plays the show loads this.\n */\n"
             "type Lines = Record<string, [number, number]>;\n"
             f"/** Where a scene's opening starts in its file. */\nexport const LEAD = {LEAD};\n"
-            "export const VOICE: Record<\"zh\" | \"en\", { show: Lines; gala: Lines; scenes: Record<string, (string | number)[]> }> = /* data */ "
+            "export const VOICE: Record<\"zh\" | \"en\", { show: Lines; gala: Lines; ng: Lines; scenes: Record<string, (string | number)[]> }> = /* data */ "
         )
         rows = []
         for lang, t in table.items():

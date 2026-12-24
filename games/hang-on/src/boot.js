@@ -9,7 +9,8 @@
   var name = document.getElementById('bootName');
   var line = document.getElementById('bootLine');
   if (en && name) name.textContent = 'Hang On';
-  if (en && line) line.textContent = 'Opening…';
+  // 来追我的链接：服务器把「谁、几秒，等你来追」写在这一行上，英文的放在 data-en
+  if (en && line) line.textContent = line.getAttribute('data-en') || 'Opening…';
   setTimeout(function () { if (document.getElementById('boot') && line) line.textContent = en ? 'Still downloading. Slow connection…' : '还在下载，网有点慢…'; }, 8000);
   var asked = false;
   var again = function (zh, eng) {

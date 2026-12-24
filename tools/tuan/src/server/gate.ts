@@ -18,6 +18,12 @@ export async function used(db: D1Database, key: string, now: number): Promise<nu
   return row?.used ?? 0;
 }
 
+/** …and each of these, asked at once. */
+export async function usedEach(db: D1Database, keys: readonly string[], now: number): Promise<Map<string, number>> {
+  const { results } = await db.prepare("SELECT key, used FROM gates WHERE key IN (SELECT value FROM json_each(?)) AND day = ?").bind(JSON.stringify(keys), vancouverDay(now)).all<{ key: string; used: number }>();
+  return new Map(results.map((row) => [row.key, row.used]));
+}
+
 /** One more use of `key` today; answers how many that makes. */
 export async function bump(db: D1Database, key: string, now: number): Promise<number> {
   const day = vancouverDay(now);
