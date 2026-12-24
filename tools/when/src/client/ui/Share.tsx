@@ -17,9 +17,10 @@ const canShare = (): boolean => typeof navigator.share === "function" && !inWeCh
 /**
  * `write`: the words, with the link as it is to be passed on. `whole`: the words are what's to be
  * passed on, so the phone's share sheet gets them, not the link alone. `lead`: a line under the
- * title. `onPicture` (where there's a picture of it) and `onQr` open those sheets instead.
+ * title; `which`: there are two things to say, and this is the one or the other. `onPicture` (where there's a
+ * picture of it) and `onQr` open those sheets instead.
  */
-export function ShareSheet({ title, lead, name, link, write, whole = false, onPicture, onQr, onClose }: { title: string; lead?: string; name: string; link: string; write: (tone: Tone, lang: Lang, pick: number) => string; whole?: boolean; onPicture?: () => void; onQr: () => void; onClose: () => void }) {
+export function ShareSheet({ title, lead, which, name, link, write, whole = false, onPicture, onQr, onClose }: { title: string; lead?: string; which?: { label: string; on: boolean; go: () => void }[]; name: string; link: string; write: (tone: Tone, lang: Lang, pick: number) => string; whole?: boolean; onPicture?: () => void; onQr: () => void; onClose: () => void }) {
   useLang();
   const words = useWords(write);
   const [copied, setCopied] = useState<"words" | "link" | "failed" | null>(null);
@@ -76,6 +77,15 @@ export function ShareSheet({ title, lead, name, link, write, whole = false, onPi
       }
     >
       {lead && <p class="lead">{lead}</p>}
+      {which && (
+        <div class="seg" role="group" aria-label={title}>
+          {which.map(({ label, on, go }) => (
+            <button key={label} type="button" aria-pressed={on} onClick={go}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
       <WordsBubble words={words} />
       {copied === "failed" && (
         <div ref={(el) => el?.scrollIntoView({ block: "nearest" })}>

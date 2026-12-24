@@ -11,10 +11,10 @@ import { cleanInvited, everyoneIn, INVITED_MAX } from "../engine/invited";
 import { cleanTimes, isWhole, MIN_SPAN } from "../engine/minutes";
 import { everyonesTime, leadingTime, type Tally } from "../engine/rank";
 import { cleanAnswers, cleanDays, parseSlot, partRange, slotKey, slotsOf } from "../engine/slots";
-import { cleanSpot, type Spot } from "../engine/spot";
+import { cleanSpot, isNamed, type Spot } from "../engine/spot";
 import { cleanText } from "../engine/text";
 import { cleanStarts, startFits, startWindow } from "../engine/start";
-import { turnOf } from "../engine/weekly";
+import { billedAt, putOff, putSpot, putWho, tidyOnce, turnOf } from "../engine/weekly";
 import type { Day, EventState, Grain, Here, OnTicket, Person, SlotKey } from "../engine/types";
 
 export const MAX_PEOPLE = 40;
@@ -25,7 +25,7 @@ export const MAX_PEOPLE = 40;
 export const QUIET_MS = 75_000;
 export const NAME_MAX = 16;
 export const TITLE_MAX = 40;
-/** A gathering and everything in it is deleted this long after it was made; a call that is every week, this long after somebody last opened it (`stay`). */
+/** A gathering and everything in it is deleted this long after it was made; one that is every week, this long after somebody last opened it (`stay`). */
 export const KEEP_MS = 60 * 86_400_000;
 /** (written down once a day at most) */
 const STAY_MS = 86_400_000;
@@ -34,6 +34,8 @@ export const ADMIN_TRIES = 5;
 export const ADMIN_LOCK_MS = 3_600_000;
 /** Phones that can manage one gathering. */
 export const MAX_HOSTS = 8;
+/** How many weeks on from the next one something can be said of one of them (a phone shows four). */
+const WEEKS_ON = 8;
 
 /** Where a ledger is and what opens it (算账), as 两清's phones make them. */
 const LEDGER_ID = /^[A-Za-z0-9_-]{6,64}$/;
@@ -75,13 +77,17 @@ export type HostAction =
   /** `from` and `to`: part of it to the minute, in a gathering asked by the period (left out, or all of it: the slot itself) */
   | { do: "settle"; slot: SlotKey; from?: unknown; to?: unknown }
   | { do: "reopen" }
-  /** a call: every week at the time that was set, or no longer (engine/weekly.ts) */
+  /** every week at the time that was set, or no longer (engine/weekly.ts) */
   | { do: "weekly"; on: unknown }
+  /** one of them, by how many weeks after the first it is: not on (这次不聚), or on after all */
+  | { do: "off"; n: unknown; off: unknown }
+  /** and somebody who said in the chat that they come to it, or don't */
+  | { do: "who"; n: unknown; id: string; comes: unknown }
   /** ask everyone what time to start (几点开始): 2 to 5 times within the set time; [] stops asking */
   | { do: "starts"; times: unknown }
   /** set the start: one of those, or any time the set time allows */
   | { do: "start"; at: unknown }
-  | { do: "edit"; title?: unknown; minPeople?: unknown; deadline?: unknown; invited?: unknown; /** how many there will be, the host too; 0 to say nothing of it again */ seats?: unknown; auto?: unknown; /** where it is, or the table in 随便 where that's being chosen (engine/spot.ts); null to say nothing of it again */ spot?: unknown }
+  | { do: "edit"; title?: unknown; minPeople?: unknown; deadline?: unknown; invited?: unknown; /** how many there will be, the host too; 0 to say nothing of it again */ seats?: unknown; auto?: unknown; /** where it is, or the table in 随便 where that's being chosen (engine/spot.ts); null to say nothing of it again */ spot?: unknown; /** that place is where the next one is, and no other of those that are every week */ only?: unknown }
   | { do: "must"; id: string; must: boolean }
   /** fill in for someone (代填): a new row of that name without `id`; with it, one made this way before */
   | { do: "proxy"; id?: unknown; name: unknown; answers: unknown; times?: unknown }
@@ -142,7 +148,7 @@ export class EventRoom {
     if (!this.meta) return null;
     const { hosts: _hosts, admin: _admin, passed: _passed, ledger, ...shown } = this.meta;
     // a gathering made before the list came in (2026-11-14) has none
-    return { ...shown, invited: shown.invited ?? [], seats: shown.seats ?? 0, auto: shown.auto ?? false, starts: shown.starts ?? [], spot: shown.spot ?? null, ledger: ledger ? { id: ledger.id, by: ledger.by, people: ledger.people, at: ledger.at } : null, people: [...this.rows.values()].map(({ keyHash: _key, joinedAt: _joined, ...person }) => person) };
+    return { ...shown, invited: shown.invited ?? [], seats: shown.seats ?? 0, auto: shown.auto ?? false, starts: shown.starts ?? [], spot: shown.spot ?? null, ledger: ledger ? (({ key: _key, ...told }) => told)(ledger) : null, people: [...this.rows.values()].map(({ keyHash: _key, joinedAt: _joined, ...person }) => person) };
   }
 
   isHost(keyHash: string | null): boolean {
@@ -228,11 +234,11 @@ export class EventRoom {
         if (at < 0) return fail("bad");
         const { day, part } = parseSlot(action.slot)!;
         const range = partRange(meta.grain, part, meta.hours);
-        // (another day than the one a weekly call had stopped at)
+        // (another day than one that was every week began on, or had stopped at)
         const other = meta.settled && slotKey(meta.settled.day, meta.settled.part) !== action.slot;
         if (!range || (action.from === undefined && action.to === undefined)) {
           meta.settled = { day, part, at: now };
-          if (other) delete meta.weeks;
+          if (other) this.afresh();
           this.stopAsking();
           break;
         }
@@ -242,26 +248,40 @@ export class EventRoom {
         if (f < range[0] || t > range[1] || t - f < MIN_SPAN) return fail("bad");
         // the whole period is the slot itself: no minutes, as with an answer
         meta.settled = isWhole([f, t], range) ? { day, part, at: now } : { day, part, at: now, from: f, to: t };
-        if (other) delete meta.weeks;
+        if (other) this.afresh();
         this.stopAsking();
         break;
       }
       case "weekly": {
-        // (people who meet have a place, and a bill, that are each time's own: that is another gathering)
-        const next = meta.places && turnOf(meta, now);
+        const next = turnOf(meta, now);
         if (!next || typeof action.on !== "boolean") return fail("bad");
         delete meta.weekly;
         delete meta.weeks;
         if (action.on) {
           meta.weekly = true;
           meta.expiresAt = now + KEEP_MS;
+          // (a table in 随便 is where the one that was set eats, not every one of them)
+          if (meta.spot && !isNamed(meta.spot)) this.put(putSpot({ spot: null, once: meta.once }, next.n, meta.spot), now);
         } else if (next.n > 0) meta.weeks = next.n; // the one that is next is the last
+        break;
+      }
+      case "off": {
+        const n = this.oneOf(action.n, now);
+        if (n === null || typeof action.off !== "boolean" || !meta.weekly) return fail("bad");
+        this.put({ once: putOff(meta.once, n, action.off) }, now);
+        break;
+      }
+      case "who": {
+        const n = this.oneOf(action.n, now);
+        if (n === null || typeof action.comes !== "boolean" || !this.rows.has(action.id)) return fail("bad");
+        this.put({ once: putWho(meta.once, n, action.id, action.comes) }, now);
         break;
       }
       case "reopen":
         meta.settled = null;
         delete meta.weekly;
         delete meta.weeks;
+        delete meta.once;
         // chosen again by hand: it doesn't set itself at the next answer
         meta.auto = false;
         this.stopAsking();
@@ -313,11 +333,13 @@ export class EventRoom {
           // turned on when the deadline has gone by: that one is over, and it waits for everyone only
           if (meta.auto && meta.deadline !== null && meta.deadline <= now) meta.passed = meta.deadline;
         }
-        if (action.spot === null) delete meta.spot;
-        else if (action.spot !== undefined) {
-          const spot = cleanSpot(action.spot);
-          if (!spot) return fail("bad");
-          meta.spot = spot;
+        if (action.spot !== undefined) {
+          const spot = action.spot === null ? null : cleanSpot(action.spot);
+          if (!spot && action.spot !== null) return fail("bad");
+          const had = { spot: meta.spot ?? null, once: meta.once };
+          const next = turnOf(meta, now)?.n ?? 0;
+          // (what isn't every week, or no longer, has the one place)
+          this.put(meta.weekly ? putSpot(had, next, spot, action.only === true) : { spot, once: putSpot(had, next, null).once }, now);
         }
         break;
       }
@@ -359,6 +381,7 @@ export class EventRoom {
       case "remove": {
         if (!this.rows.delete(action.id)) return fail("bad");
         this.store.deleteRow(action.id);
+        this.put({ once: meta.once }, now, action.id);
         break;
       }
       default:
@@ -390,10 +413,54 @@ export class EventRoom {
   }
 
   /**
+   * Whoever holds this phone comes to one of those that are every week, or doesn't, whatever they do
+   * otherwise. It takes a row (a name) to say.
+   */
+  come(keyHash: string, input: { n?: unknown; comes?: unknown }, now: number): Ok | Fail {
+    const meta = this.meta;
+    if (!meta) return fail("gone");
+    const n = this.oneOf(input.n, now);
+    if (n === null || typeof input.comes !== "boolean") return fail("bad");
+    const id = this.rowOf(keyHash);
+    if (!id) return fail("name");
+    this.put({ once: putWho(meta.once, n, id, input.comes) }, now);
+    this.bump();
+    return { ok: true };
+  }
+
+  /** One of those that are every week about which something can be said now: from the last there was (its bill goes by who was there) to a while from now. In one that no longer is, the last of them. */
+  private oneOf(n: unknown, now: number): number | null {
+    const meta = this.meta!;
+    const next = turnOf(meta, now)?.n;
+    if (next === undefined || !Number.isInteger(n)) return null;
+    const at = n as number;
+    if (!meta.weekly) return at === next ? at : null;
+    // (those before the next one that are off are among them: they can be put back on)
+    const last = turnOf({ ...meta, once: undefined }, now)!.n - 1;
+    return at >= Math.max(0, last) && at <= next + WEEKS_ON ? at : null;
+  }
+
+  /** What changes about the place, or about one of them (`gone`: somebody isn't in any of them now). What was one's own two weeks ago and more is let go of with it. */
+  private put({ spot, once }: Partial<Pick<EventState, "spot" | "once">>, now: number, gone?: string): void {
+    const meta = this.meta!;
+    if (spot) meta.spot = spot;
+    else if (spot === null) delete meta.spot;
+    const kept = tidyOnce(once, (turnOf({ ...meta, once: undefined }, now)?.n ?? 0) - 2, gone);
+    if (kept) meta.once = kept;
+    else delete meta.once;
+  }
+  /** Another day is a first one: nothing said of the weeks after the one before holds any more. */
+  private afresh(): void {
+    delete this.meta!.weeks;
+    delete this.meta!.once;
+  }
+
+  /**
    * 算账: someone who was there has started a ledger for it in 两清, and everyone's ticket says so. Where
    * it is and what opens it is for the people in it only (`ledgerFor`): the gathering's own link may have
    * gone further than the table. One is enough, so another is refused; unless this one can't be opened any
-   * more (deleted, or its owner changed the key), which someone in it says with `instead`.
+   * more (deleted, or its owner changed the key), which someone in it says with `instead`. Where it is every
+   * week each of them has its own: the one on now, or the one that has just been.
    */
   putLedger(keyHash: string, input: { id?: unknown; key?: unknown; people?: unknown; instead?: unknown }, now: number, was: string | null = null): Ok | Fail {
     const meta = this.meta;
@@ -405,10 +472,11 @@ export class EventRoom {
     if (!meta.settled || typeof id !== "string" || !LEDGER_ID.test(id) || typeof key !== "string" || !LEDGER_KEY.test(key) || !Array.isArray(input.people)) return fail("bad");
     // the same one again: the answer to the first time was lost on the way
     if (meta.ledger?.id === id && meta.ledger.key === key) return { ok: true };
-    if (meta.ledger && !(input.instead === true && by && meta.ledger.people.includes(by))) return fail("exists");
+    const n = billedAt(meta, now);
+    if (meta.ledger && (meta.ledger.n ?? 0) === n && !(input.instead === true && by && meta.ledger.people.includes(by))) return fail("exists");
     // whoever isn't one of the gathering's own (added in 两清) comes in by the ledger's own invitation
     const people = [...new Set([...(by ? [by] : []), ...(input.people as unknown[])])].filter((p): p is string => typeof p === "string" && this.rows.has(p));
-    meta.ledger = { id, key, by, people, at: now };
+    meta.ledger = { id, key, by, people, at: now, ...(n > 0 ? { n } : {}) };
     this.bump();
     return { ok: true };
   }
@@ -509,7 +577,7 @@ export class EventRoom {
     return { ok: true };
   }
 
-  /** Somebody has opened it: the 60 days of a call that is every week start again. */
+  /** Somebody has opened it: the 60 days of one that is every week start again. */
   stay(now: number): void {
     const meta = this.meta;
     if (!meta?.weekly || meta.expiresAt > now + KEEP_MS - STAY_MS) return;

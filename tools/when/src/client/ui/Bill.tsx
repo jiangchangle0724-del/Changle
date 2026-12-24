@@ -10,7 +10,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Ledger } from "../../../../../site/src/split/core";
 import { money } from "../../../../../site/src/split/format";
 import { handSeat, handTable, HELD, heldHere, SPLIT } from "../../../../../site/src/split/table";
-import { billOf, billSaid, type Bill, type BillSaid, type Lang, type OnTicket } from "../../engine";
+import { billOf, billSaid, dateLabel, turnAt, type Bill, type BillSaid, type Lang, type OnTicket } from "../../engine";
 import type { LedgerWay } from "../../room/protocol";
 import { api, billSeen, keyFor, seenBill } from "../api";
 import { landed } from "../carry";
@@ -21,6 +21,8 @@ import type { View } from "./view";
 
 /** How often a ticket that lies open looks at the ledger again; it does each time the page comes back to the front, too. */
 const LOOK_MS = 30_000;
+/** As long as a ledger's name gets (site/src/split/ops.ts, LEDGER_NAME_MAX). */
+const NAMED = 30;
 /** After a look that came to nothing it does so sooner: at a table with hardly any signal, what one owes shouldn't be half a minute in coming. */
 const AGAIN_MS = [1500, 4000, 10_000];
 
@@ -124,9 +126,15 @@ export function useBill(code: string, g: Gathering, view: View | null) {
   };
   return {
     slip,
-    /** 算账: everyone the ticket counts, over to 两清. `as` is one of them, and holds this phone. False where the browser keeps nothing for the next page. */
-    start(as: string): boolean {
-      const handed = handTable({ code, key: keyFor(code), name: g.state!.title, day: g.state!.settled!.day, me: as, people: view!.coming.map(({ id, name }) => ({ id, name })), lang: getLang(), ...(slip?.lost ? { instead: true } : {}) });
+    /** 算账: everyone the ticket counts, over to 两清; `last`: everyone who was at the one before it. `as` is one of them, and holds this phone. False where the browser keeps nothing for the next page. */
+    start(as: string, last = false): boolean {
+      const { set, coming, turn } = view!;
+      const of = last && view!.last ? view!.last : { set: set!, coming, n: turn };
+      // (each week has a ledger of its own, and they aren't all called the same)
+      const lang = getLang();
+      const date = g.state!.weekly ? ` ${dateLabel(of.set.day, lang)}` : "";
+      const name = date ? `${Array.from(g.state!.title).slice(0, NAMED - date.length).join("").trim()}${date}` : g.state!.title;
+      const handed = handTable({ code, key: keyFor(code), name, day: of.set.day, me: as, people: of.coming.map(({ id, name }) => ({ id, name })), lang, ...(slip?.lost && (slip.on.n ?? 0) === of.n ? { instead: true } : {}) });
       if (handed) leaveFor(SPLIT);
       return handed;
     },
@@ -135,7 +143,7 @@ export function useBill(code: string, g: Gathering, view: View | null) {
       if (!on || !me) return;
       const held = heldHere(on.id);
       if (!held && way.current?.id !== on.id) way.current = await api.ledger(code);
-      handSeat({ ledger: on.id, me, lang: getLang(), ...(view ? { view } : {}), ...(view === "add" ? { day: g.state!.settled!.day } : {}) });
+      handSeat({ ledger: on.id, me, lang: getLang(), ...(view ? { view } : {}), ...(view === "add" ? { day: turnAt(g.state!, on.n ?? 0)!.set.day } : {}) });
       leaveFor(held ? `${SPLIT}/${on.id}` : inOf(way.current!));
     },
   };
@@ -174,17 +182,26 @@ const begun = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 
 /**
  * The slip under the ticket. `fresh`: this phone hasn't seen it before, so it prints, and what lies under
- * it is pushed down as it comes. A line at a time, the way those printers do.
+ * it is pushed down as it comes. A line at a time, the way those printers do. `of`: it is for one before
+ * the ticket's, where it is every week, and says which; it stays until everybody has paid.
  */
-export function Slip({ code, slip, onOpen }: { code: string; slip: OnSlip; onOpen: () => void }) {
+export function Slip({ code, slip, of, onOpen }: { code: string; slip: OnSlip; of?: string; onOpen: () => void }) {
   const lang = useLang();
   const { on, mine, sum, nameOf } = slip;
   const whole = useRef<HTMLDivElement>(null);
   const seal = useRef<HTMLSpanElement>(null);
   const total = useRef<HTMLElement>(null);
   const [fresh] = useState(() => seenBill(code) !== on.at);
+  const clear = !!sum?.clear;
+  // (all paid the first time this tab hears of it: there is nothing more to say of one that has been)
+  const owed = useRef(false);
+  if (of && sum) owed.current = owing(code, on.id, !clear) || owed.current;
+  const shown = !of || owed.current;
+  useEffect(() => {
+    if (of && sum && !shown) billSeen(code, on.at);
+  }, [of, !!sum, shown]);
   // (someone in it is shown it with its sums, which are here in a moment)
-  const ready = !mine || !!sum;
+  const ready = shown && (!mine || !!sum);
   /** the slip lies there in full: at once where it had been seen before, otherwise once it has printed */
   const out = useRef<Promise<void> | null>(fresh ? null : Promise.resolve());
   useLayoutEffect(() => {
@@ -192,11 +209,10 @@ export function Slip({ code, slip, onOpen }: { code: string; slip: OnSlip; onOpe
     billSeen(code, on.at);
     out.current ??= print(whole.current!);
   }, [ready]);
-  const clear = !!sum?.clear;
   // stamped while it lies open, or once it has printed; a slip that was stamped before just has its seal
   const stamped = useRef(!fresh && (!sum || clear));
   useLayoutEffect(() => {
-    if (!sum) return;
+    if (!sum || !shown) return;
     if (!clear) return void (stamped.current = false);
     if (stamped.current) return;
     stamped.current = true;
@@ -206,9 +222,9 @@ export function Slip({ code, slip, onOpen }: { code: string; slip: OnSlip; onOpe
   }, [!!sum, clear]);
   // one more expense is in it, somebody's here or my own a moment ago in 两清: the new amount shows itself
   useLayoutEffect(() => {
-    if (sum && cameTo(code, `${sum.currency} ${sum.total}`)) void landed().then(() => rest(BEAT_MS)).then(() => pop(total.current!));
+    if (sum && shown && cameTo(code, `${sum.currency} ${sum.total}`)) void landed().then(() => rest(BEAT_MS)).then(() => pop(total.current!));
   }, [sum?.total]);
-  if (!ready && fresh) return null;
+  if (!ready && (fresh || !shown)) return null;
 
   const said = mine && sum ? saidOf(slip, lang) : null;
   const my = mine && sum ? mineOf(slip, lang) : null;
@@ -217,6 +233,7 @@ export function Slip({ code, slip, onOpen }: { code: string; slip: OnSlip; onOpe
   const by = on.by ? nameOf(on.by) : "";
   const paper = (
     <>
+      {of && <b class="slip-of">{of}</b>}
       <span class="slip-line">
         <span>{mine ? t("billTotal") : t(by ? "billBy" : "billByAny", { name: by })}</span>
         <span class="slip-led">
@@ -292,6 +309,16 @@ async function print(slip: HTMLElement): Promise<void> {
   for (const run of runs) run.play();
   shake(Array.from({ length: FEEDS * 2 - 1 }, (_, i) => (i % 2 ? 160 : 8)));
   await runs[0].finished.catch(() => undefined);
+}
+/** Whether somebody still owes somebody; or did, when this tab last showed it: then its stamp is still to come. */
+function owing(code: string, ledger: string, open: boolean): boolean {
+  const as = `when.owing.${code}`;
+  try {
+    if (open) sessionStorage.setItem(as, ledger);
+    return open || sessionStorage.getItem(as) === ledger;
+  } catch {
+    return open;
+  }
 }
 /** What this tab last showed it to come to, kept over the way to 两清 and back. True when it is another amount now. */
 function cameTo(code: string, total: string): boolean {
