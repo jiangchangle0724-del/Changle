@@ -17,15 +17,7 @@ import { CopyButton, IconBell, IconCopy, IconShare, Sheet, svg } from "./common"
 export type Why = "shop" | "push" | "app";
 type Row = Tap | "awake" | "open" | "again";
 
-const IconPageMenu = ({ size = 20 }: { size?: number }) =>
-  svg(
-    size,
-    <>
-      <rect x="4" y="4.500" width="16" height="8" rx="2" />
-      <path d="M4 16.500h16M4 20.500h10" />
-    </>,
-    2,
-  );
+const IconPageMenu = ({ size = 20 }: { size?: number }) => svg(size, <path d="M4 6.500h16M4 12h16M4 17.500h9" />, 2.4);
 const IconDots = ({ size = 20 }: { size?: number }) => svg(size, <path d="M5.500 12h.01M12 12h.01M18.500 12h.01" />, 3.6);
 const IconFold = ({ size = 20 }: { size?: number }) => svg(size, <path d="M5.500 9l6.500 6.500L18.500 9" />, 2.4);
 const IconAddTo = ({ size = 20 }: { size?: number }) =>
@@ -75,7 +67,7 @@ const spot = (row: Row, browser: Browser): [number, number] =>
     bar: [64, 243],
     top: [110, 32],
     any: [110, 32],
-    share: [53, 162],
+    share: browser === "menu" ? [40, 123] : [53, 162],
     fold: [104, 226],
     home: [18, 190],
     add: [106, 35],
@@ -89,7 +81,9 @@ const At = ({ x, y, size = 12, children }: { x: number; y: number; size?: number
     {children}
   </g>
 );
-const PAGE_MENU = <path d="M4 4.500h16v8H4zM4 16.500h16M4 20.500h10" />;
+const PAGE_MENU = <path d="M4 6.500h16M4 12h16M4 17.500h9" />;
+const PAGE_MENU_26 = <path d="M4 4h16v8H4zM4 16h16M4 20h10" />;
+const TABS = <path d="M9 9h11v11H9zM5 15V5h10" />;
 const SHARE = <path d="M12 14.500v-11M7.500 8L12 3.500 16.500 8M5 12.500v5A2.500 2.500 0 0 0 7.500 20h9a2.500 2.500 0 0 0 2.500-2.500v-5" />;
 const DOTS = <path d="M5.500 12h.01M12 12h.01M18.500 12h.01" />;
 const FOLD = <path d="M5.500 9l6.500 6.500L18.500 9" />;
@@ -135,14 +129,12 @@ function Behind({ browser, away }: { browser: Browser; away: boolean }) {
           <rect class="put-bar" x="31.500" y="231.500" width="64" height="17" rx="8.500" />
           <circle class="put-bar" cx="107" cy="240" r="8.500" />
           <At x={40} y={240} size={11}>
-            {PAGE_MENU}
+            {browser === "menu" ? PAGE_MENU : PAGE_MENU_26}
           </At>
           <Line x={50} y={240} w={30} />
-          {browser === "more" && (
-            <At x={107} y={240}>
-              {DOTS}
-            </At>
-          )}
+          <At x={107} y={240} size={browser === "menu" ? 11 : 12}>
+            {browser === "menu" ? TABS : DOTS}
+          </At>
         </g>
       )}
     </>
@@ -172,26 +164,51 @@ const ShareHead = ({ y }: { y: number }) => (
   </>
 );
 
+/** A menu's rows: a small mark and its words, `wide` as they are. */
+const Rows = ({ x, rows }: { x: number; rows: readonly (readonly [y: number, wide: number])[] }) => (
+  <>
+    {rows.map(([y, wide]) => (
+      <g key={y}>
+        <Line x={x - 4} y={y} w={8} h={6} />
+        <Line x={x + 11} y={y} w={wide} />
+      </g>
+    ))}
+  </>
+);
+/** iOS 27: the page menu, Share its second. */
+const PageMenu = () => (
+  <>
+    <rect class="put-menu" x="28" y="95" width="76" height="153" rx="12" />
+    <Rows x={40} rows={[[105, 30], [135, 32], [148, 40], [166, 38], [178, 28], [190, 20], [202, 36], [220, 26], [238, 32]]} />
+    <Line x={51} y={123} w={20} />
+    <At x={40} y={123} size={13}>
+      {SHARE}
+    </At>
+  </>
+);
+/** iOS 26: what's behind the three dots, Share its first. */
+const MoreMenu = () => (
+  <>
+    <rect class="put-menu" x="41" y="150" width="77" height="98" rx="12" />
+    <Rows x={53} rows={[[174, 32], [186, 38], [201, 30], [213, 44]]} />
+    <Line x={64} y={162} w={20} />
+    <At x={53} y={162} size={13}>
+      {SHARE}
+    </At>
+    {[62, 98].map((x) => (
+      <Line key={x} x={x - 6} y={233} w={12} h={8} />
+    ))}
+  </>
+);
+
 /** What the browser puts over the page at a step: its menu, the share sheet (short, then long), the last question, and then the home screen. */
-function Over({ row }: { row: Row }) {
+function Over({ row, browser }: { row: Row; browser: Browser }) {
   const on = (rows: Row[]) => (rows.includes(row) ? "" : undefined);
   return (
     <>
       <g class="put-scene" data-on={on(["share"])}>
         <g class="put-up">
-          <rect class="put-menu" x="41" y="150" width="77" height="98" rx="12" />
-          <At x={53} y={162} size={13}>
-            {SHARE}
-          </At>
-          {[162, 174, 186, 201, 213].map((y, n) => (
-            <Line key={y} x={64} y={y} w={[20, 32, 38, 30, 44][n]} />
-          ))}
-          {[174, 186, 201, 213].map((y) => (
-            <Line key={`d${y}`} x={49} y={y} w={8} h={6} />
-          ))}
-          {[62, 98].map((x) => (
-            <Line key={x} x={x - 6} y={233} w={12} h={8} />
-          ))}
+          {browser === "menu" ? <PageMenu /> : <MoreMenu />}
         </g>
       </g>
       <g class="put-scene" data-on={on(["fold", "home", "add"])}>
@@ -279,10 +296,10 @@ function Phone({ row, browser, away, office }: { row: Row; browser: Browser; awa
       <g clip-path="url(#put-glass)">
         <rect class="put-glass" x="3" y="3" width="122" height="254" />
         <Behind browser={browser} away={away && row === "awake"} />
-        <Over row={row} />
+        <Over row={row} browser={browser} />
         <rect class="put-island" x="48" y="9" width="32" height="8" rx="4" />
       </g>
-      <g class="put-finger" style={{ transform: `translate(${x}px, ${y}px)` }}>
+      <g class="put-finger" data-dark={row === "open" ? "" : undefined} style={{ transform: `translate(${x}px, ${y}px)` }}>
         <circle key={row} class="put-ring" r="13" />
         <circle class="put-tip" r="8" />
       </g>

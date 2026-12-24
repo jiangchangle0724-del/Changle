@@ -76,6 +76,10 @@ final class Finger: XCTestCase {
     sleep(4)
     return true
   }
+  /// Safari's button for a tap the sheet tells by its place and its look. (iOS 27's page menu is what 26 called its three dots, to Apple.)
+  func real(_ words: String) -> [String] {
+    words.contains("左边") ? ["页面菜单", "PageFormatMenuButton"] : words.contains("三个点") ? ["MoreMenuButton"] : ["ShareButton"]
+  }
   /// The taps the sheet teaches, as it words them now.
   func taps() -> [String] {
     page.buttons.allElementsBoundByIndex.map { $0.label }.filter { $0.contains("点") && ($0.contains("按钮") || $0.contains("网址") || $0.contains("「")) && !$0.contains("一样") }
@@ -96,8 +100,8 @@ final class Finger: XCTestCase {
     let first = taps()
     say("the taps it teaches", first.joined(separator: " → "), first.count >= 3)
     let here = page.staticTexts["从这里开始"].firstMatch
-    if let real = find([first.first?.contains("左边") == true ? "PageFormatMenuButton" : first.first?.contains("三个点") == true ? "MoreMenuButton" : "ShareButton"], in: safari), here.exists {
-      say("the arrow, and the button it's for", "\(Int(here.frame.minX))–\(Int(here.frame.maxX)), \(Int(real.frame.midX))", here.frame.minX - 4 < real.frame.midX && real.frame.midX < here.frame.maxX + 4 && here.frame.maxY < real.frame.minY + 4)
+    if let its = find(real(first.first ?? ""), in: safari), here.exists {
+      say("the arrow, and the button it's for", "\(Int(here.frame.minX))–\(Int(here.frame.maxX)), \(Int(its.frame.midX))", here.frame.minX - 4 < its.frame.midX && its.frame.midX < here.frame.maxX + 4 && here.frame.maxY < its.frame.minY + 4)
     }
     button("关闭").tap(); sleep(2)
 
@@ -116,8 +120,7 @@ final class Finger: XCTestCase {
     // and now what it says, word for word
     for (at, words) in taps().enumerated() {
       let name = words.contains("「") ? String(words.split(separator: "「")[1].split(separator: "」")[0]) : ""
-      let names = !name.isEmpty ? [name] : words.contains("左边") ? ["PageFormatMenuButton"] : words.contains("三个点") ? ["MoreMenuButton"] : ["ShareButton"]
-      guard press(names, in: safari, "\(at + 1) \(words)") else { return }
+      guard press(name.isEmpty ? real(words) : [name], in: safari, "\(at + 1) \(words)") else { return }
       picture("\(at + 1) done")
     }
     sleep(4)

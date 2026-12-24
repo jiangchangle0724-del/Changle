@@ -51,8 +51,8 @@ export interface PhoneWords {
   edit: string;
 }
 const ZH: PhoneWords = { share: "共享", fold: "查看更多", home: "添加到主屏幕", add: "添加", edit: "编辑操作" };
-const TW: PhoneWords = { share: "分享", fold: "檢視更多", home: "加入主畫面", add: "加入", edit: "編輯動作" };
-const HK: PhoneWords = { share: "分享", fold: "檢視更多", home: "加至主畫面", add: "加入", edit: "編輯動作" };
+const TW: PhoneWords = { share: "分享", fold: "檢視較多", home: "加入主畫面", add: "加入", edit: "編輯動作" };
+const HK: PhoneWords = { share: "共享", fold: "檢視更多", home: "加至主畫面", add: "加入", edit: "編輯動作" };
 const EN: PhoneWords = { share: "Share", fold: "View More", home: "Add to Home Screen", add: "Add", edit: "Edit Actions" };
 /** `language`: the phone's (navigator.language). One we don't know gets the English names, and the pictures beside them. */
 export function phoneWords(language: string): PhoneWords {

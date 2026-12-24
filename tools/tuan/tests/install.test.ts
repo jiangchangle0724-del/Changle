@@ -44,6 +44,9 @@ describe("what the phone calls its buttons", () => {
     expect(phoneWords("zh-Hant-CA").home).toBe("加入主畫面");
     expect(phoneWords("zh-HK").home).toBe("加至主畫面");
     expect(phoneWords("en-CA").home).toBe("Add to Home Screen");
+    // (as the simulator showed them on iOS 27: not the same in the two)
+    expect([phoneWords("zh-TW").share, phoneWords("zh-TW").fold]).toEqual(["分享", "檢視較多"]);
+    expect([phoneWords("zh-HK").share, phoneWords("zh-HK").fold]).toEqual(["共享", "檢視更多"]);
     // (one it doesn't know: the English names, beside the buttons as they look)
     expect(phoneWords("ko-KR").home).toBe("Add to Home Screen");
   });
