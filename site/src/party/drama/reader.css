@@ -93,6 +93,35 @@
   opacity: 0.42;
 }
 
+/*
+ * 情景 (Steve on Dec 24): the piece's own set all round the words, lit as the piece goes, with its weather and what its
+ * sounds do to it (living.tsx). Dark: the words come first, and so does what's written straight on it.
+ */
+.dm-ra-set {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.dm.is-acting .dm-ra-set .dm-backdrop {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  aspect-ratio: auto;
+  border-radius: 0;
+  box-shadow: none;
+}
+.dm-ra-set::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(color-mix(in oklab, var(--night) 70%, transparent), color-mix(in oklab, var(--night) 18%, transparent) 20%, color-mix(in oklab, var(--night) 24%, transparent) 64%, color-mix(in oklab, var(--night) 74%, transparent) 82%);
+  content: "";
+}
+/* (a prop on its strings would hang behind the words) */
+.dm-ra-set .dm-hung {
+  display: none;
+}
+
 /* what moves the words, under them: how it stands (or the pace), then the three ways and the music */
 .dm-ra-way {
   display: grid;
@@ -265,8 +294,8 @@
     padding-block: var(--space-2);
   }
   .dm-ra-way {
+    grid-template-rows: auto;
     grid-auto-flow: column;
-    align-items: center;
     justify-content: center;
     gap: var(--space-4);
   }

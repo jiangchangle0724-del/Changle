@@ -124,6 +124,10 @@ export class Along {
   get slow() {
     return this.mode === "listen" && ear.slow;
   }
+  /** How fast the light goes over the words, when it goes by itself (undefined: they set the pace). */
+  get speed(): number | undefined {
+    return this.mode === "glide" ? PACE[this.pace] : undefined;
+  }
   /** The reader's finger has the words: they asked for that, or their phone's ear isn't open yet. */
   get byHand() {
     return this.mode === "hand" || (this.mode === "listen" && ear.state === "asking");
