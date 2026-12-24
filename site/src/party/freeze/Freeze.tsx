@@ -392,7 +392,7 @@ function FreezeGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
             ? "点「手机当裁判」，把手机立起来对着大家。音乐一停，画面里的人全变成木雕，谁动了谁现原形；没人动，它自己接着放下一轮。"
             : "Tap Phone judges and stand it up facing everyone. When the music stops you all turn to wood in its picture, and whoever moves turns back. If nobody does, it starts the next round by itself."}
         </li>
-        <li>{zh ? "画面只留在这部手机上，不上传。" : "The picture stays on this phone. Nothing is uploaded."}</li>
+        <li>{zh ? "画面只留在这部手机上，不上传。变木头那几秒，玩完能存成小视频。" : "The picture stays on this phone. Nothing is uploaded. The seconds in wood can be saved as a video at the end."}</li>
       </ul>
       <h3 className="fz-rules-more">{zh ? "从第二轮起，每轮多一个花样" : "From round 2, one new trick a round"}</h3>
       <ul className="fz-rules">
