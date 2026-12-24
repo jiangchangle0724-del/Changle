@@ -692,12 +692,19 @@ SIDE = """() => {
 }"""
 
 
+def notch(pg, wide):
+    """an iPhone on its side: the notch takes this much on both sides, the home bar 21 at the bottom"""
+    pg.context.new_cdp_session(pg).send("Emulation.setSafeAreaInsetsOverride", {"insets": {"left": wide, "right": wide, "bottom": 21} if wide else {}})
+
+
 def side(browser):
-    low = [(780, 280), (667, 331), (844, 340), (844, 390)]
+    # (an Android phone with the address bar there, an iPhone SE and an iPhone 16 in Safari, the 16 from its home screen)
+    low = [(780, 280, 0), (667, 331, 0), (852, 343, 59), (852, 393, 59)]
     for lang in ("zh", "en"):
-        for w, h in low:
+        for w, h, wide in low:
             for n in (5, 12):
                 pg = alone(browser, n, w, h, lang, reduced=True)
+                notch(pg, wide)
                 main = pg.locator(".pd-main")
 
                 def look(step):
@@ -734,11 +741,13 @@ def side(browser):
 
     def look(step):
         for who, g in (("the host", host), ("a guest", guests[0])):
-            for w, h in low:
+            for w, h, wide in low:
+                notch(g, wide)
                 g.set_viewport_size({"width": w, "height": h})
                 g.wait_for_timeout(300)
                 for x in g.evaluate(SIDE):
                     wrong(f"at a table, {who}, {w}x{h}, {step}:", x)
+            notch(g, 0)
             g.set_viewport_size({"width": 390, "height": 664})
             g.wait_for_timeout(200)
 

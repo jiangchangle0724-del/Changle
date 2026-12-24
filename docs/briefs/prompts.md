@@ -37,6 +37,7 @@
 - `site/tests/whodid.test.ts`：谁干的的规则、联机一整轮、「哪部手机都查不出是谁干的」、单机一桌、自己写的字数
 - `site/tests/engine.test.ts` 里名字以 `prompts` 开头的测试（卡片、称号、单机的一桌、联机、旧房间）；`site/tests/ai-prompts.test.ts`（AI 出题：格式、敏感词、次数）
 - `site/scripts/net_test.py prompts`（联机四部手机）、`watch_test.py prompts`（大屏）、`stale_tap_check.py`（手机锁屏回来点的那一下不算进下一张）：12-22 都改到新画面，跑过，都过
+- `prompts_check.py side`（2026-12-24，十分钟）：手机横着拿、浏览器的栏都在的时候，单机和五个人的牌桌每一步量一遍：没有东西被顶栏或按钮盖住，不用滚就点得到，字没撑满按钮。`fit`、`play`、`who` 开头也多看一眼：开始按钮上没有压着东西
 - 真手指：`site/scripts/ios_touch/prompts.mjs`（2026-12-24）在 iPhone 模拟器的 Safari 里把全家版玩到上台，再把谁干的传着玩一整轮：甩、按住、慢拖、撤回、键盘、揭晓的声音、每秒几帧。PR 正文写 `ios-touch: prompts`，贴标签 `ios-touch`；合并以后 `gh workflow run ios-touch.yml -f only=prompts`。在这里先试：`PLAYWRIGHT=<导出 webkit 的模块> node scripts/ios_touch.mjs prompts`（先 `npm run build`）
 - iPhone 模拟器里的 Safari：`site/scripts/ios_scenes.mjs` 里名字以 `prompts-` 开头的十八个画面。PR 正文写一行 `ios-look: prompts`，贴标签 `ios-look`，图在那次运行的 artifact 里
 - CI 的截图 `game-never-have-i-ever.png` 只拍单机打开时的封面；封面下面那张是随机抽的，边上露出的颜色不算（`screens.spec.ts` 的 `HIDE`）
@@ -116,6 +117,9 @@
   - 自己写的一张卡放得下 40 个汉字或 80 个英文字母，别处自己出的题也一样。
   - 三种玩法摆在封面上面，抽了第一张就收起，之后在设置里换。小手机上人多时，封面这一步大家站得挤一点，卡片不变矮；联机屏幕太矮就只留设置里的。
   - 还开着旧页面的手机不会坏：服务器同时给它旧的说法（等着抽、在答、亮了）。
+- 2026-12-24 这个游戏是竖着拿的（`registry.ts` 的 `upright`）：真手机上不再弹「横过来玩，画面更大」。横着照样能玩，而且手机浏览器的上下栏都在的时候（安卓 780×280）也什么都点得到：
+  - 单机最矮的那几种，「在玩什么」那一行变成按钮旁边的一个圆钮，名字和三种玩法有地方站。
+  - 联机横着拿，干杯那一排放到卡片下面，右边一整列都给大家和按钮，谁也不用往下滚才点得到「做过 / 没做过」。屏幕矮就不放三种玩法的切换，点「换」一样有。
 
 ## 还剩什么
 
@@ -124,6 +128,8 @@
 
 ## 交给别的对话
 
+- 所有游戏：**脚本开的浏览器看不到网站自己的提示卡**（`ui/ScreenHints.tsx` 看到 `navigator.webdriver` 就不弹），所以「横过来玩，画面更大」压着你的按钮，你的检查、截图都不会告诉你。竖着玩的游戏在 `registry.ts` 写 `upright: true`；检查脚本里加一句 `Object.defineProperty(Navigator.prototype,'webdriver',{get:()=>false})` 就能看到真手机上的样子（记得挡住 `/api/ev`）。真心话大冒险先发现的（#2379）。
+- 所有联机游戏：手机横着拿，干杯那一排占掉底下 68 像素，矮屏上主按钮要滚下去才看得到。这里把它放到卡片下面了（`NetPrompts.css` 最后几段），你画我猜早就这么做；左边有大图的游戏都可以照搬。
 - 游戏 · 你画我猜：`site/tests/visual/guess-opening.spec.ts` 第 28 行只等 5 秒，GitHub 忙的时候会超时，别人的 PR 会跟着红（2026-12-24 #2317 碰到一次，重跑就过）。把那一句的 `timeout` 放长一点就好。
 - 平台 · 首页与上线（`home.md`）：`/cny` 的游戏改了一个（一本正经换成我从来没有），想换回来改 `season/cnyText.ts` 的 `dinnerGames` 和两个测试里的名单。`/nye`「带小朋友」那六个没动，想放它也行（`family: true` 了）。
 - 安防（`claude/security-2026-12.md` 那个对话）：Cloudflare 往每一页塞一段自己的机器人检测脚本（`__CF$cv$params`），被我们自己的页面规矩（CSP）挡住，所以线上每页的控制台都有一条红字。不影响玩家；要放行还是在 Cloudflare 里关掉它，由那边定。
@@ -138,6 +144,7 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-12-24 我从来没有: nothing over 开始 on a real phone, and everything in reach with the phone on its side (#2409)
 - 2026-12-24 我从来没有: 谁干的, a third way to play (#2317)
 - 2026-12-24 我从来没有：「自己出题」的卡片点得到了 (#2314)
 - 2026-12-22 我从来没有: 全家版, a finger instead of a drink (#2187)
