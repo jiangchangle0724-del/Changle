@@ -4,9 +4,10 @@
  * public figures; what is asked says only that some account is not in the main currency. Loaded only for such a book.
  */
 import { goBy, ratesTo, yearsWanted } from "../../../src/app/onemoney";
-import { addDays } from "../../../src/core/dates";
-import { RateTable, yearOf, type YearOfRates } from "../../../src/core/rates";
+import type { Day } from "../../../src/core/dates";
+import { FIRST_YEAR, RateTable, yearOf, type YearOfRates } from "../../../src/core/rates";
 import type { Store } from "../../../src/vault/sync";
+import { getLang } from "../first-words";
 import { todayHere } from "./common";
 
 const KEY = "moneylens.rates";
@@ -14,10 +15,12 @@ const KEY = "moneylens.rates";
 const FRESH = 3 * 3600_000;
 /** A screen waits this long for rates it has none of; they are used as soon as they come. */
 const PATIENCE = 2500;
+/** A year that did not come is not asked for again before this long, whatever is saved meanwhile. */
+const AGAIN = 60_000;
 
 const years = new Map<number, YearOfRates>();
 let at = 0, read = false;
-const asking = new Map<number, Promise<boolean>>();
+const asking = new Map<number, Promise<boolean>>(), refused = new Map<number, number>();
 
 function kept(): void {
   if (read) return;
@@ -43,10 +46,10 @@ function ask(year: number): Promise<boolean> {
     try {
       const answer = await fetch(`/rates/${year}`, { credentials: "omit" });
       const found = answer.ok ? yearOf(await answer.json(), year) : null;
-      if (!found) return false;
+      if (!found) return refused.set(year, Date.now()), false;
       years.set(year, found);
       return true;
-    } catch { return false; } finally { asking.delete(year); }
+    } catch { return refused.set(year, Date.now()), false; } finally { asking.delete(year); }
   })();
   asking.set(year, asked);
   return asked;
@@ -60,13 +63,15 @@ function go(): void {
 
 /**
  * Has the rates this book is told by ready: at once when this device has them (this year's are then asked for again
- * behind it, when they are old), or once they come, or after a moment without them.
+ * behind it, when they are old), or once they come, or after a moment without them. `also`: a day a line is about to be
+ * entered on in another currency, before the book has anything in it.
  */
-export async function ratesFor(store: Store): Promise<void> {
-  const today = todayHere(), wanted = yearsWanted(store, today), now = Number(today.slice(0, 4));
+export async function ratesFor(store: Store, also?: Day): Promise<void> {
+  const today = todayHere(), now = Number(today.slice(0, 4)), due = (year: number): boolean => Date.now() - (refused.get(year) ?? 0) > AGAIN;
+  const wanted = [...new Set([...yearsWanted(store, today), ...(also ? [Number(also.slice(0, 4)) - (also.slice(5) < "01-10" ? 1 : 0), Number(also.slice(0, 4))] : [])])].filter((year) => year >= FIRST_YEAR);
   if (!wanted.length) return;
   kept();
-  const missing = wanted.filter((year) => !years.has(year)), old = !missing.includes(now) && Date.now() - at > FRESH;
+  const missing = wanted.filter((year) => !years.has(year) && due(year)), old = years.has(now) && Date.now() - at > FRESH && due(now);
   if (years.size && ratesTo() === null) go();
   if (!missing.length && !old) return;
   const come = Promise.all([...missing, ...(old ? [now] : [])].map(ask)).then((came) => {
@@ -76,5 +81,7 @@ export async function ratesFor(store: Store): Promise<void> {
   if (missing.some((year) => year !== now || today.slice(5) > "01-05")) await Promise.race([come, new Promise((done) => setTimeout(done, PATIENCE))]);
 }
 
-/** The day before which the rates at hand say nothing new: for saying how old they are. */
-export const ratesOld = (today: string): boolean => (ratesTo() ?? "") < addDays(today, -7);
+/** A currency's own name ("人民币", "Chinese yuan"), or its code where the browser knows none. */
+export function currencyName(code: string): string {
+  try { return new Intl.DisplayNames([getLang() === "zh" ? "zh-CN" : "en-CA"], { type: "currency" }).of(code) ?? code; } catch { return code; }
+}

@@ -1,3 +1,42 @@
+import type { RefObject } from "preact";
+import { useLayoutEffect, useRef } from "preact/hooks";
+
+/**
+ * A dialog laid over the screen on a step of the history of its own, so that the phone's way back puts it away. `ready`:
+ * what to do once it stands (what has the focus). What comes back closes it, `then` once that step is gone, so that a
+ * screen opened from it gets a step in its place.
+ */
+export function useSheet(dialog: RefObject<HTMLDialogElement>, back: () => void, ready: (sheet: HTMLDialogElement) => void): (then?: () => void) => void {
+  const leave = useRef<(() => void) | undefined>(undefined);
+  const pushed = useRef(false);
+  const away = useRef(back);
+  away.current = back;
+  function finish(): void {
+    pushed.current = false;
+    dialog.current?.close();
+    away.current();
+    leave.current?.();
+  }
+  function close(then?: () => void): void {
+    leave.current = then;
+    if (pushed.current && history.state?.asking) history.back();
+    else finish();
+  }
+  useLayoutEffect(() => {
+    const sheet = dialog.current!;
+    sheet.showModal();
+    ready(sheet);
+    const detach = attachSheet(sheet, () => close());
+    try {
+      history.pushState({ ...history.state, asking: true }, "");
+      pushed.current = true;
+      window.addEventListener("popstate", finish);
+    } catch { /* Safari can rate-limit history. Dismissal still works. */ }
+    return () => { detach(); window.removeEventListener("popstate", finish); sheet.close(); };
+  }, []);
+  return close;
+}
+
 /** Use the same grip, release and interruption behaviour for both types of phone sheet. */
 export function attachSheet(sheet: HTMLElement, back: () => void, enter = true) {
   const off = "translateY(100vh)";

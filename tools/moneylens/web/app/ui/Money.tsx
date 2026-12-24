@@ -12,13 +12,10 @@ import { getLang, t } from "../i18n";
 import { amountText, Note, useLang } from "./common";
 import { Info } from "./Info";
 import { dayText } from "./meters";
+import { currencyName } from "./rates";
 import { priced, roomRemote } from "./room";
 import { parted } from "./sentence";
 
-/** A currency's own name ("人民币", "Chinese yuan"), or its code where the browser knows none. */
-export function currencyName(code: string): string {
-  try { return new Intl.DisplayNames([getLang() === "zh" ? "zh-CN" : "en-CA"], { type: "currency" }).of(code) ?? code; } catch { return code; }
-}
 /** So many of a currency that what they are worth in another is a figure to go by: 1, 100 or 1,000 of them. */
 const lotOf = (rate: number): number => (rate >= 0.5 ? 1 : rate >= 0.02 ? 100 : 1000);
 

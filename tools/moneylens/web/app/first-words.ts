@@ -168,6 +168,9 @@ export const FIRST = {
   navImport: { zh: "导入账单", en: "Import" },
   importTitle: { zh: "导入账单", en: "Import a statement" },
   kindChequing: { zh: "支票账户", en: "Chequing" },
+  cash: { zh: "现金", en: "Cash" },
+  alipay: { zh: "支付宝", en: "Alipay" },
+  wechat: { zh: "微信支付", en: "WeChat Pay" },
   kindSavings: { zh: "储蓄账户", en: "Savings" },
   kindCredit: { zh: "信用卡", en: "Credit card" },
   homeAccountLines: { zh: "{n} 笔交易", en: "{n} {n:transaction|transactions}" },
@@ -268,6 +271,8 @@ export const FIRST = {
   // the transactions screen (Ledger.tsx)
   ledgerLink: { zh: "流水", en: "Transactions" },
   askTitle: { zh: "问一问", en: "Ask" },
+  ledgerEnter: { zh: "记一笔", en: "Add a line" },
+  enterShort: { zh: "记一笔", en: "Add" },
   askPrompt: { zh: "上个月花了多少？", en: "How much did I spend last month?" },
   ledgerTitle: { zh: "流水", en: "Transactions" },
   recurringOpenHint: { zh: "看这家商家每个月的扣款，也能重新分类。", en: "See this merchant's charges across all months, and change their categories." },

@@ -10,6 +10,7 @@ import type { Account } from "../core/model";
 import { plain } from "../core/marks";
 import { tidy } from "../core/text";
 import type { Store } from "../vault/sync";
+import { suggest } from "./suggest";
 import { accounts, BOOK, bookOf, txns } from "./ledger";
 import { addLine, removeLine, type Entered } from "./transactions";
 
@@ -18,10 +19,17 @@ export type PaidWith = { account: string } | { cash: string };
 /** The open account cash in this currency is kept in, if there is one yet. */
 export const cashIn = (store: Store, currency: string): Account | undefined => accounts(store).find((a) => a.wallet === "cash" && !a.closed && a.currency === currency);
 
-/** What a line entered by hand would be filed under, by its words alone; null for none. */
-export function guessedFor(store: Store, description: string, amount: number): string | null {
+/**
+ * What a line entered by hand is filed under by its words: by itself (`sure`), as any line is, or by what the quick sort
+ * would offer for it, which goes into the line when the person lets it stand. Null for none.
+ */
+export function guessedFor(store: Store, description: string, amount: number, posted: Day): { category: string; sure: boolean } | null {
   const words = tidy(description, 201);
-  return words === "" ? null : classify({ account: "", amount, description: words }, bookOf(store)).category;
+  if (words === "") return null;
+  const line = { id: "", account: "", posted, amount, description: words }, found = classify(line, bookOf(store)).category;
+  if (found) return { category: found, sure: true };
+  const offered = suggest(line, store)[0];
+  return offered ? { category: offered.category, sure: false } : null;
 }
 
 /** `made`: the account for cash, when it was made for this line. `cash`: what to call it, in the person's language. */
@@ -30,10 +38,11 @@ export function enter(store: Store, line: Omit<Entered, "account"> & { by: PaidW
   let account = "account" in by ? by.account : cashIn(store, by.cash)?.id, made: string | undefined;
   if (account === undefined && "cash" in by) {
     if (!/^[A-Z]{3}$/.test(by.cash)) return { ok: false, why: "invalid" };
-    const taken = new Set(accounts(store).map((a) => plain(a.name))), names = [cash, `${cash} ${by.cash}`];
-    for (let n = 2; n < 50; n++) names.push(`${cash} ${by.cash} ${n}`);
+    const taken = new Set(accounts(store).map((a) => plain(a.name)));
+    let name = cash;
+    for (let n = 2; taken.has(plain(name)); n++) name = `${cash} ${n}`;
     made = account = newId();
-    const added = store.add("account", BOOK, { id: made, kind: "chequing", currency: by.cash, name: names.find((name) => !taken.has(plain(name))) ?? cash, wallet: "cash" });
+    const added = store.add("account", BOOK, { id: made, kind: "chequing", currency: by.cash, name, wallet: "cash" });
     if (!added.ok) return { ok: false, why: added.why === "full" ? "full" : "invalid" };
   }
   const added = addLine(store, { ...rest, account: account! }, today);
@@ -41,6 +50,22 @@ export function enter(store: Store, line: Omit<Entered, "account"> & { by: PaidW
   // (all of it or none of it: no empty account is left behind)
   if (made) store.remove(made);
   return added;
+}
+
+/** A line entered by hand before, to be entered again with a tap: what it was, how much, how paid, and filed under what. */
+export type Before = { description: string; amount: number; currency: string; by: PaidWith; category: string | null };
+/** The latest ones, each thing once (by its name, and which way the money went), from accounts still kept. */
+export function enteredBefore(store: Store, most: number): Before[] {
+  const held = new Map(accounts(store).filter((a) => !a.closed).map((a) => [a.id, a])), seen = new Set<string>(), found: Before[] = [];
+  const lines = txns(store).filter((l) => l.importId === undefined && held.has(l.account) && !l.splits?.length).sort((a, b) => (a.posted < b.posted ? 1 : a.posted > b.posted ? -1 : a.id < b.id ? 1 : -1));
+  for (const line of lines) {
+    const key = `${line.amount < 0} ${plain(line.description)}`, account = held.get(line.account)!;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    found.push({ description: line.description, amount: line.amount, currency: account.currency, by: account.wallet === "cash" ? { cash: account.currency } : { account: account.id }, category: line.category ?? null });
+    if (found.length === most) break;
+  }
+  return found;
 }
 
 /** Takes back a line just entered, and the account made for it when nothing else is in it. */

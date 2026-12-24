@@ -3,7 +3,7 @@
 import { createContext, type ComponentChildren } from "preact";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { standalone } from "./install";
-import type { AccountKind } from "../../../src/core/model";
+import type { AccountKind, Wallet } from "../../../src/core/model";
 import { exponentOf } from "../../../src/core/money";
 import { getLang, onLang, setLang, t, type Key } from "../first-words";
 import type { Trouble } from "../../../src/vault/sync";
@@ -140,7 +140,7 @@ export function Title({ children, quiet = false, large = false, home = false }: 
 
 const KIND_KEY: Record<AccountKind, Key> = { chequing: "kindChequing", savings: "kindSavings", credit: "kindCredit" };
 /** The kind of an account, in words. */
-export const kindText = (kind: AccountKind): string => t(KIND_KEY[kind]);
+export const kindText = (kind: AccountKind, wallet?: Wallet): string => t(wallet ?? KIND_KEY[kind]);
 
 /** A date as this app writes it in Chinese, with a space on each side of its numbers ("2026 年 12 月 1 日"): the browser's own have none. */
 export const spaced = (date: string): string => date.replace(/\d(?=[年月日])|[年月日](?=\d)/g, "$& ");

@@ -6,6 +6,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
 import { reminderOf } from "../../../src/app/exports";
 import { homeOf } from "../../../src/app/home";
+import { txns } from "../../../src/app/ledger";
 import { tellingOf } from "../../../src/app/onemoney";
 import { reviewDue } from "../../../src/app/reviewDue";
 import type { StatementDue } from "../../../src/app/statements";
@@ -25,7 +26,7 @@ import { dayText, useSpendBars } from "./meters";
 import { MonthCard } from "./MonthCard";
 import { Plans } from "./Plans";
 import { standalone } from "./install";
-import { isDemo } from "./room";
+import { isDemo, useRates } from "./room";
 import { screen } from "./screen";
 import { parted } from "./sentence";
 
@@ -36,6 +37,8 @@ import { parted } from "./sentence";
 let arrived = false;
 /** How long the coming together takes, all of it (styles.css: `.dash-arrive`), after which it is taken away. */
 const ARRIVAL = 1600;
+
+const PLUS = "M12 5v14M5 12h14";
 
 /** How to begin, with nothing in the vault yet. */
 const STEPS = [["start1", "start1Why"], ["start2", "start2Why"], ["start3", "start3Why"]] as const;
@@ -73,26 +76,54 @@ const Noticed = screen(() => import("./Insights"), "Insights", (m) => m.Noticed,
 const MoneyNote = screen(() => import("./Money"), "Money", (m) => m.MoneyNote, null, () => <p class="hint" aria-hidden="true">{"\u00a0"}</p>);
 const PullSync = screen(() => import("./PullSync"), "PullSync", (m) => m.PullSync, null, () => null);
 const Ask = screen(() => import("./Ask"), "Ask", (m) => m.Ask, "askTitle");
+const Enter = screen(() => import("./Enter"), "Enter", (m) => m.Enter, "ledgerEnter");
 
-/** Shared by the home (`small`, beside its heading) and Transactions. Don't warm the sheet with the tabs. */
+/**
+ * What a button that opens a sheet needs. The sheet's code comes the first time it is asked for, from the moment the
+ * finger is down (it isn't warmed with the tabs); the screen stays as it is until then, with no page's outline drawn
+ * into the middle of it.
+ */
+function useSheetButton(sheet: { preload: () => Promise<void> }, open: () => void) {
+  const [coming, setComing] = useState(false);
+  const fetched = () => sheet.preload().catch(() => {});
+  return {
+    type: "button", "aria-haspopup": "dialog", "aria-busy": coming, onPointerDown: fetched,
+    onClick: () => { setComing(true); void fetched().then(() => { setComing(false); open(); }); },
+  } as const;
+}
+
+/** A way to write a line down by hand: a pill on the home and over the transactions, or a row that says why (the import page). */
+export function EnterEntry({ store, initial, saved, changed, row }: Omit<Parameters<typeof Enter>[0], "back"> & { row?: { said: string; why: string } }) {
+  const [open, setOpen] = useState(false), button = useSheetButton(Enter, () => setOpen(true));
+  return <>
+    {row ? <WayIn sign={PLUS} {...row} go={button.onClick} />
+      : <button {...button} class="ask-entry is-small" aria-label={t("ledgerEnter")}><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d={PLUS} /></svg><span class="ask-name">{t("enterShort")}</span></button>}
+    {open && <Enter store={store} initial={initial} saved={saved} changed={changed} back={() => setOpen(false)} />}
+  </>;
+}
+
+/** Shared by the home (`small`, beside its heading) and Transactions. */
 export function AskEntry({ store, vault, spent, small = false }: { store: Store; vault: OpenVault; spent: (pick: LedgerPick) => void; small?: boolean }) {
   // (the question it opens with: none, or the one whose lines the person has just come back from)
   const [open, setOpen] = useState<string | null>(() => askedLast.take(vault) ?? null);
-  // (its code comes the first time it is asked for, from the moment the finger is down; the screen stays as it is until
-  // then, with no page's outline drawn into the middle of it)
-  const [coming, setComing] = useState(false);
-  const fetched = () => Ask.preload().catch(() => {});
   return <>
-    <button type="button" class={small ? "ask-entry is-small" : "ask-entry"} aria-haspopup="dialog" aria-busy={coming} onPointerDown={fetched}
-      onClick={() => { setComing(true); void fetched().then(() => { setComing(false); setOpen(""); }); }}>
+    <button {...useSheetButton(Ask, () => setOpen(""))} class={small ? "ask-entry is-small" : "ask-entry"}>
       <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">
         <path d="M8 19 3.5 21l1-5A9 9 0 1 1 8 19ZM9.5 8.5a2.6 2.6 0 1 1 4 2.2Q12 11.6 12 13M12 16h.01" />
       </svg>
-      {t("askTitle")}
+      <span class="ask-name">{t("askTitle")}</span>
       {!small && <span aria-hidden="true">{t("askPrompt")}</span>}
     </button>
     {open !== null && <Ask store={store} vault={vault} first={open} spent={spent} back={() => setOpen(null)} />}
   </>;
+}
+
+/** What there is to do at once, beside the home's hello: write a line down, and ask (once there is something to ask about). */
+export function HomeWays({ store, vault, spent, changed }: { store: Store; vault: OpenVault; spent: (pick: LedgerPick) => void; changed: () => void }) {
+  return <div class="home-ways">
+    <EnterEntry store={store} changed={changed} />
+    {txns(store).length > 0 && <AskEntry store={store} vault={vault} spent={spent} small />}
+  </div>;
 }
 
 /** The month the person last chose on the home, for coming back to it from a screen laid over it. No amounts. */
@@ -127,11 +158,7 @@ export function Dashboard({ store, vault, worth, importing, ledger, overview, pr
   const root = useRef<HTMLDivElement>(null);
   useSpendBars(root);
   const [, redraw] = useState(0);
-  useEffect(() => {
-    const again = (): void => redraw((n) => n + 1);
-    addEventListener("rates", again);
-    return () => removeEventListener("rates", again);
-  }, []);
+  useRates(store);
   if (!store || !home) return <div class="dashboard" />;
 
   const zh = getLang() === "zh";

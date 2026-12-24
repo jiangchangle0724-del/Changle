@@ -32,8 +32,9 @@ import { attachSheet } from "./sheet";
 import { Info } from "./Info";
 import { monthName, monthText } from "./charts";
 import { dayText } from "./meters";
-import { isDemo, openRoom, roomRemote, type Room } from "./room";
-import { AskEntry, SortPrompt } from "./Dashboard";
+import { isDemo, openRoom, roomRemote, useRates, type Room } from "./room";
+import { tellingOf } from "../../../src/app/onemoney";
+import { AskEntry, EnterEntry, SortPrompt } from "./Dashboard";
 import { answerLines, dayName, ledgerPositionIn, lineSheet, MORE, PAGE, type LedgerPosition, type LedgerPick } from "./ledger-shared";
 
 // Sort and the demo still take these from here.
@@ -112,7 +113,6 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
   const [sync, setSync] = useState<Sync>("working");
   const [undo, setUndo] = useState<Undo | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
-  const [entering, setEntering] = useState(false);
   const [seeTwice, setSeeTwice] = useState(false);
   const [seeNear, setSeeNear] = useState(false);
   const alive = useRef(true);
@@ -179,7 +179,9 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
   const nearly = useMemo(() => ready ? nearTwice(ready, filter || undefined) : [], [ready, filter, changes]);
 
   const today = todayHere();
-  const index = useMemo(() => ready ? queryIndex(ready) : undefined, [ready, changes]);
+  useRates(ready);
+  const telling = ready && tellingOf(ready);
+  const index = useMemo(() => ready ? queryIndex(ready) : undefined, [ready, changes, telling]);
   const unfiled = useMemo(() => sort && index ? index.rows.filter((r) => !r.account.closed && isUnsorted(r)).length : 0, [sort, index]);
   const result = useMemo(() => {
     if (!ready || !index) return null;
@@ -208,8 +210,8 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
     const held = ready ? accounts(ready) : [], a = held.find((a) => a.id === filter);
     if (!ready || !a) return pressed;
     const now = accountNow(ready, today, a.id);
-    return { id: a.id, name: heldName(a.name), kind: a.kind, currency: a.currency, index: Math.max(0, held.filter((x) => !x.closed).indexOf(a)),
-      ...(now.balance === null ? { figure: pressed?.figure, said: pressed?.said } : { figure: amountText(now.balance, a.currency), said: standsUnder({ kind: a.kind, ...now }, today) }) };
+    return { id: a.id, name: heldName(a.name), kind: a.kind, wallet: a.wallet, currency: a.currency, index: Math.max(0, held.filter((x) => !x.closed).indexOf(a)),
+      ...(now.balance === null ? { figure: pressed?.figure, said: pressed?.said } : { figure: amountText(now.balance, a.currency), said: standsUnder({ kind: a.kind, wallet: a.wallet, ...now }, today) }) };
   }, [ready, changes, filter, today]);
   const head = (face ?? pressed) && <CardHead card={(face ?? pressed)!} />;
   // (the account chosen is brought into sight among the others, sideways only: the page stays where it is)
@@ -301,12 +303,11 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
   const pickable = [...kept.map((a, i) => ({ a, card: accountColour(i) })), ...held.filter((a) => a.closed).map((a) => ({ a, card: "" }))];
 
   return (
-    <Shell back={back} aside={
-      <button type="button" class="ledger-add" aria-expanded={entering} onClick={() => setEntering(!entering)}>
-        <svg class="btn-sign" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" /></svg>
-        {t("ledgerEnter")}
-      </button>
-    }>
+    <Shell back={back} aside={<EnterEntry store={store} initial={filter} changed={() => keep(store)} saved={({ id, account }) => {
+      // (every account in view: it stays so, the line is there too)
+      if (filter && filter !== account) setFilter(account);
+      setSearch(""); setEntered(id); setOpen(id); setUndo({ kind: "entered", id });
+    }} />}>
       {!isDemo() && <SyncLine sync={sync} />}
       {!isDemo() && room.cache === "none" && <Note>{t("cacheNone")}</Note>}
       {answer && <section class="panel ledger-only" aria-labelledby="ask-lines">
@@ -353,15 +354,11 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
         {recent.map((text) => <button type="button" key={text} class="btn btn-small chip" onClick={() => { saveSearch(text); find(text); }}>{text}</button>)}
         <button type="button" class="btn btn-small" onClick={() => { searches.delete(vault); setRecent([]); field.current?.focus(); }}>{t("ledgerClearRecent")}</button>
       </div>}
-      {entering && <EnterLine store={store} held={kept} initial={filter} categoryText={categoryText} cancel={() => setEntering(false)} saved={(id, account) => {
-        // (every account in view: it stays so, the line is there too)
-        setEntering(false); if (filter && filter !== account) setFilter(account); setSearch(""); setEntered(id); setOpen(id); setUndo({ kind: "entered", id }); keep(store);
-      }} />}
       {head}
       {chosen && <AccountTools key={chosen.id} store={store} account={chosen} lines={txns(store, chosen.id).length} did={did} joined={(keep, name) => {
         setFilter(keep); setMost(PAGE); setOpen(null); setUndo(null); setJoined(name);
       }}>
-        {shown.account && shown.total > 0 && <button type="button" id="ledger-running" class="btn btn-small chip"
+        {shown.account && shown.total > 0 && !chosen.wallet && <button type="button" id="ledger-running" class="btn btn-small chip"
           aria-pressed={running} onClick={() => setRunning(!running)}>{t("ledgerRunning")}</button>}
       </AccountTools>}
       {joined && <Note tone="done">{t("accountJoined", { to: joined })}</Note>}
@@ -940,40 +937,6 @@ function SplitLine({ row, store, categoryText, changed, close }: {
       </div>
     </form>
   </div>;
-}
-
-function EnterLine({ store, held, initial, categoryText, saved, cancel }: {
-  store: Store; held: Account[]; initial: string; categoryText: (id: string | null) => string; saved: (id: string, account: string) => void; cancel: () => void;
-}) {
-  const [account, setAccount] = useState(held.find((a) => a.id === initial)?.id ?? held[0]?.id ?? "");
-  const [posted, setPosted] = useState(todayHere());
-  const [direction, setDirection] = useState("out");
-  const [amount, setAmount] = useState("");
-  const [description, setDescription] = useState("");
-  const [category, setCategory] = useState("");
-  const [note, setNote] = useState("");
-  const [failed, setFailed] = useState(false);
-  const currency = held.find((a) => a.id === account)?.currency ?? "CAD";
-  return <form class="panel" onSubmit={(e) => {
-    e.preventDefault();
-    const parsed = parseAmount(amount, currency);
-    const result = addLine(store, { account, posted, amount: parsed === null ? 0 : Math.abs(parsed) * (direction === "out" ? -1 : 1), description, category: category || null, note }, todayHere());
-    if (result.ok) saved(result.id, account); else setFailed(true);
-  }}>
-    <div class="entry-fields">
-      <div class="field"><label class="field-label" for="entry-amount">{t("ledgerAmount", { currency })}</label><input id="entry-amount" inputMode="decimal" value={amount} maxLength={40} required onInput={(e) => setAmount(e.currentTarget.value)} /></div>
-      <div class="field"><label class="field-label" for="entry-direction">{t("ledgerDirection")}</label><select id="entry-direction" value={direction} onChange={(e) => setDirection(e.currentTarget.value)}><option value="out">{t("columnOut")}</option><option value="in">{t("columnIn")}</option></select></div>
-      <div class="field entry-wide"><label class="field-label" for="entry-description">{t("columnDescription")}</label><input id="entry-description" value={description} maxLength={200} required onInput={(e) => setDescription(e.currentTarget.value)} /></div>
-      <div class="field"><label class="field-label" for="entry-category">{t("ledgerCategory")}</label><select id="entry-category" value={category} onChange={(e) => setCategory(e.currentTarget.value)}><option value="">{t("uncategorized")}</option>{bookOf(store).categories.filter((c) => !c.hidden).map((c) => <option key={c.id} value={c.id}>{categoryText(c.id)}</option>)}</select></div>
-      <div class="field"><label class="field-label" for="entry-day">{t("columnDate")}</label><input id="entry-day" type="date" min="1900-01-01" max={todayHere()} value={posted} required onInput={(e) => setPosted(e.currentTarget.value)} /></div>
-      <div class="field entry-wide"><label class="field-label" for="entry-account">{t("ledgerAccount")}</label>
-        <select id="entry-account" value={account} required onChange={(e) => setAccount(e.currentTarget.value)}>{held.map((a) => <option key={a.id} value={a.id}>{heldName(a.name)} · {a.currency}</option>)}</select>
-      </div>
-      <div class="field entry-wide"><label class="field-label" for="entry-note">{t("ledgerNote")}</label><input id="entry-note" value={note} maxLength={NOTE_MAX} onInput={(e) => setNote(e.currentTarget.value)} /></div>
-    </div>
-    {failed && <Note tone="error">{t("ledgerEntryInvalid")}</Note>}
-    <div class="row"><button type="submit" class="btn btn-primary btn-small" disabled={!held.length}>{t("ledgerEnterSave")}</button><button type="button" class="btn btn-quiet btn-small" onClick={cancel}>{t("ledgerRuleCancel")}</button></div>
-  </form>;
 }
 
 /** Where a category came from, in a sentence (CLS-2). */

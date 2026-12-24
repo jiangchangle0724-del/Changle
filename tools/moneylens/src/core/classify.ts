@@ -28,6 +28,7 @@
 import { purposeOf } from "./aft";
 import { howName, isKind, said } from "./how";
 import type { Source } from "./model";
+import { hanOf } from "./han";
 import { fold, swap } from "./text";
 import { tradeOf } from "./trade";
 
@@ -343,8 +344,10 @@ export function classify(t: Classifiable, book: Book): Classified {
   if (purpose && known.has(purpose.category)) return { ...purpose, source: "kind", ...named };
   if (entry && known.has(entry.category)) return { category: entry.category, source: merchant ? "dictionary" : "kind", by: phraseOf(entry.phrase), ...named };
 
-  const trade = t.trade ? tradeOf(t.trade) : null;
+  const trade = t.trade ? tradeOf(t.trade) ?? hanOf(fold(t.trade), t.amount)?.category : null;
   if (trade && known.has(trade)) return { category: trade, source: "kind", by: t.trade!, ...named };
+  const han = hanOf(hay, t.amount);
+  if (han && known.has(han.category)) return { category: han.category, source: "kind", by: han.by, ...named };
 
   if (book.ai && t.suggested && known.has(t.suggested.category)) {
     const confidence = Math.min(1, Math.max(0, Number(t.suggested.confidence) || 0));

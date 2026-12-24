@@ -47,7 +47,8 @@ export function reachOf(store: Store, today: Day, lines: readonly Txn[] = txns(s
   };
   for (const l of lines) {
     const a = held.get(l.account);
-    if (a && l.posted <= today) put(a, l.posted, l.posted);
+    // (cash: what has not been written down has not been spent, as far as anybody knows)
+    if (a && l.posted <= today) put(a, l.posted, a.wallet === "cash" ? today : l.posted);
   }
   for (const i of imports(store)) {
     // (one that has `today` in it, seen from a day gone by, is known to that day)

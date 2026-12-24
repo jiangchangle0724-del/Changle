@@ -6,7 +6,7 @@
 import { summarize } from "../core/analytics";
 import { addDays, addMonths, daysBetween, monthOf, type Day } from "../core/dates";
 import type { Category } from "../core/classify";
-import type { AccountKind } from "../core/model";
+import type { AccountKind, Wallet } from "../core/model";
 import type { Store } from "../vault/sync";
 import { netWorth, type Net } from "./balances";
 import { budgetsOf, progressOf, type Progress } from "./budgets";
@@ -22,7 +22,7 @@ import { inUse, reachOf } from "./reach";
 import { statementsDue, type StatementDue } from "./statements";
 
 export type HomeAccount = {
-  id: string; name: string; kind: AccountKind; currency: string; lines: number;
+  id: string; name: string; kind: AccountKind; wallet?: Wallet; currency: string; lines: number;
   /** What it holds (or owes), in its own currency, at the end of `asOf`; null when no statement or person has said. */
   balance: number | null; asOf?: Day;
   /** The currency that is summed in, and what it comes to there (balances.ts, `Holding`). */
@@ -110,7 +110,7 @@ function draw(store: Store, today: Day, most: number): Home {
       const holding = holdings.find((h) => h.account.id === a.id)!, known = holding.today, due = statements.find((s) => s.account === a.id);
       const month = monthOf(reach.get(a.id)?.to ?? today), { currency } = ownAccounts.get(a.id)!;
       return {
-        id: a.id, name: a.name, kind: a.kind, currency, lines: perAccount.get(a.id) ?? 0,
+        id: a.id, name: a.name, kind: a.kind, ...(a.wallet ? { wallet: a.wallet } : {}), currency, lines: perAccount.get(a.id) ?? 0,
         balance: known?.amount ?? null, counted: holding.counted, worth: holding.worth, ...(known?.asOf ? { asOf: known.asOf } : {}), spent: spentIn(a.id, currency, month), month, ...(due ? { due } : {}),
       };
     }),

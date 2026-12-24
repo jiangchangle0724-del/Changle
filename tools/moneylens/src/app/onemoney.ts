@@ -69,6 +69,8 @@ export function rateOf(from: string, to: string, day: Day): number | null {
   const a = table?.on(from, day) ?? null, b = table?.on(to, day) ?? null;
   return a !== null && b !== null ? a / b : null;
 }
+/** An amount of one currency told in another on a day, in its smallest units; null when there is no rate. */
+export const toldOn = (amount: number, from: string, to: string, day: Day): number | null => table?.told(amount, from, to, day) ?? null;
 
 /** `others`: the currencies told in `main`; an amount in any other stays as it is. */
 type One = { raw: Store; main: string; others: ReadonlySet<string>; told: (amount: number, currency: string, day: Day) => number };
