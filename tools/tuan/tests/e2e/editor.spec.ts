@@ -1781,8 +1781,8 @@ test("定时开团 on home: a group buy put up ahead is a ticket after those ope
   const card = buyer.locator(".deck > li", { hasText: title });
   await expect(card.locator(".badge").first()).toHaveText("即将开团");
   await expect(card.locator(".stub-fact").first()).toHaveText(new RegExp(`^开团.+ ${vancouverClock(opensAt).slice(11)}$`));
-  // (none that's open now comes after it)
-  expect(await buyer.locator(".deck > li").evaluateAll((all) => all.map((one) => one.textContent!.includes("即将开团")).join())).toMatch(/^(false,)*(true,?)+$/);
+  // (none of a real shop's that's open now comes after it; 示例店's come last, open or not)
+  expect(await buyer.locator(".deck > li:not(:has(.demo-chip))").evaluateAll((all) => all.map((one) => one.textContent!.includes("即将开团")).join())).toMatch(/^(false,)*(true,?)+$/);
   await card.scrollIntoViewIfNeeded();
   await fits(buyer, "home with a group buy about to open");
   await card.locator("a").click();
