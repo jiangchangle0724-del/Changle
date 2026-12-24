@@ -17,6 +17,7 @@ import { Icon } from "./chrome";
 import type { Drill } from "./roundFx";
 import { wallNow } from "../now";
 import { gamepadReady, forgetStick, holdStick, noteSent } from "../predict";
+import { boxOf, type Box } from "../turned";
 
 type Vec = { x: number; y: number };
 const ZERO: Vec = { x: 0, y: 0 };
@@ -158,8 +159,8 @@ export function Controls(props: {
   }, [send]);
 
   /** (sideways the stick's zone is the screen's whole left: the stick comes to the thumb; under the arena, or for a mouse, the zone is the stick itself and it stays in its middle) */
-  const roams = (rect: DOMRect) => rect.width > REACH * 3;
-  const place = (rect: DOMRect, middle: Vec) => {
+  const roams = (rect: Box) => rect.width > REACH * 3;
+  const place = (rect: Box, middle: Vec) => {
     base.current = lastBase = middle;
     setHeld({ x: middle.x - rect.left, y: middle.y - rect.top });
   };
@@ -170,7 +171,7 @@ export function Controls(props: {
     const length = Math.hypot(x, y);
     // (a thumb that wanders off takes the stick along, so turning back answers at once)
     if (length > REACH * TRAIL) {
-      const rect = stick.current!.getBoundingClientRect();
+      const rect = boxOf(stick.current!);
       if (roams(rect)) {
         const over = 1 - (REACH * TRAIL) / length;
         place(rect, { x: base.current.x + x * over, y: base.current.y + y * over });
@@ -189,7 +190,7 @@ export function Controls(props: {
   const finger = useRef({ down: (_at: At, _from: At, _again: boolean) => {}, move: follow, up: () => {} });
   finger.current = {
     down: (at, from, again) => {
-      const rect = stick.current!.getBoundingClientRect();
+      const rect = boxOf(stick.current!);
       place(rect, !roams(rect) ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 } : again ? lastBase : from);
       follow(at);
     },
