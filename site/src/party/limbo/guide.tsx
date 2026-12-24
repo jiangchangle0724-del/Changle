@@ -239,6 +239,12 @@ export const careRules = (zh: boolean) =>
     ? `先清出一块空地。横杆低到 ${SPOT_DEG}° 以后，仰的人后面要站个人护着；一个人练，就在床或沙发前面仰。腰背不舒服的别硬仰。`
     : `Clear some floor first. From the ${SPOT_DEG}° bar on, have someone stand behind whoever leans; on your own, practise in front of a bed or a sofa. If your back complains, don't push it.`;
 
+/** A bar two notches higher, for whoever wants it (ease.ts). */
+export const easeRules = (zh: boolean, onePhone: boolean) =>
+  zh
+    ? `横杆高两格：给腰硬的、老人和小孩。开局前点一下${onePhone ? "他的小人" : "自己的小人"}打开，${onePhone ? "轮到他的时候横杆升高两格" : "你的横杆就总比别人高两格"}，每一杆都少仰一截。输赢照旧，比谁撑到最后；一杆谁都没过的时候，比谁离自己的横杆最近。盲仰${onePhone ? "和真杆子" : ""}没有这个。`
+    : `Two notches up: for stiff backs, kids and grandparents. Tap ${onePhone ? "their figure" : "your own figure"} before the game and switch it on, and ${onePhone ? "the bar goes up two notches on their turn" : "your bar is always two notches higher than everyone else's"}, so every bar asks less. Winning is the same, the last one standing; when nobody gets under a bar, whoever came closest to their own takes it. Not in blind lean${onePhone ? " or with a real bar" : ""}.`;
+
 /** The other ways to play, a paragraph each. */
 export function modeRules(zh: boolean, drink: string, onePhone: boolean): string[] {
   const all = zh

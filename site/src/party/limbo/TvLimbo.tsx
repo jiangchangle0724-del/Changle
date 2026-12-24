@@ -2,13 +2,14 @@ import { useEffect, useMemo, useRef } from "react";
 import { sfx } from "../../lib/sfx";
 import { useCue, useReached, useRoom } from "../../online/RoomContext";
 import { SeatFace } from "../../online/People";
-import { atFloor, blindError, classicBar } from "../../shared/engine/games/limbo";
+import { angleFor, atFloor, blindError, classicBar } from "../../shared/engine/games/limbo";
 import type { LimboKind, LimboView } from "../../shared/protocol";
 import { RoundTag, TvClock, TvShow, joinNames, useArrivals, useLang, useSeats } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
 import { useSecondsLeft } from "../common";
 import { perfAt } from "../sensors";
 import type { Word } from "./Backdrop";
+import { EASE_MARK, onSharedBar } from "./ease";
 import { barAsk, barTag, holdLine, modeName, spotLine, variantLine } from "./guide";
 import { useLimboMusic } from "./music";
 import { reduced } from "../../lib/motion";
@@ -88,7 +89,9 @@ export default function TvLimbo({ v, sound }: TvViewProps<LimboView>) {
   const again = v.phase === "result" && !blind && v.alive.length > 0 && v.alive.every((id) => v.failed.includes(id));
   const winner = ended ? seat(v.winner) : undefined;
   // the champion, and then the best of the game played again, for the room
-  const tape = useNetTape(v, live && open, bar, played.current.angle);
+  // (somebody's own bar may be two notches higher: ease.ts; their replay has theirs)
+  const eased = (id: string) => !blind && !!v.ease?.includes(id);
+  const tape = useNetTape(v, live && open, bar, (id) => angleFor(played.current.level, v.mode, eased(id)));
   const replay = useReplay(!!winner && !reduced(), () => highlights(tape.current.clips()).filter((h) => seat(h.who)));
   const take = replay.take;
 
@@ -97,14 +100,14 @@ export default function TvLimbo({ v, sound }: TvViewProps<LimboView>) {
   const crew: StagePerson[] = players.map((s, i) => {
     const on = v.sensors.includes(s.id);
     // (in the photo a tick by a name: their phone is ready to judge)
-    const p = { id: s.id, name: (lobby && on ? "✓ " : "") + name(s.id), color: colors[s.id], seat: i, hair: lookAt(v.looks, s.id, i) };
+    const p = { id: s.id, name: (lobby && on ? "✓ " : "") + name(s.id), mark: eased(s.id) ? EASE_MARK : undefined, color: colors[s.id], seat: i, hair: lookAt(v.looks, s.id, i) };
     if (take) return s.id !== take.clip.who ? { ...p, at: "crowd", pose: "idle" } : { ...p, at: "bar", phone: true, full: true, pose: take.stage === "lean" ? "lean" : take.clip.how, lean: take.lean, side: take.side };
     if (lobby || (ended && !winner)) return { ...p, at: "photo", phone: on, pose: on ? "wave" : "idle" };
     if (ended) return s.id === v.winner ? { ...p, at: "top", pose: "champ", phone: true } : { ...p, at: "round", pose: "clap" };
     if (!onStage.includes(s.id)) return { ...p, at: "crowd", pose: "sit", sit: true };
     const missed = blind ? afterBar && lost.includes(s.id) : v.failed.includes(s.id);
     const made = blind ? afterBar && !lost.includes(s.id) : v.passed.includes(s.id);
-    return { ...p, at: "bar", phone: live, pose: made ? "pass" : missed ? (how || live ? (fell.includes(s.id) ? "fall" : "fail") : "idle") : live && open && !blind ? "lean" : "idle", lean: live && open && !blind ? v.leans?.[s.id] : undefined };
+    return { ...p, at: "bar", phone: live, pose: made ? "pass" : missed ? (how || live ? (fell.includes(s.id) ? "fall" : "fail") : "idle") : live && open && !blind ? "lean" : "idle", lean: live && open && !blind && v.leans?.[s.id] !== undefined ? onSharedBar(v.leans[s.id], angleFor(v.level, v.mode, eased(s.id)), v.angle) : undefined };
   });
   const shot: ShotName = take ? (take.stage === "lean" ? "lean" : take.clip.how) : lobby || (ended && !winner) ? "photo" : ended ? "top" : "table";
 
