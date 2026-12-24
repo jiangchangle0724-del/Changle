@@ -406,6 +406,30 @@ const WORDS: Partial<Record<GameId, Found>> = {
     },
   },
 
+  topoff: {
+    zh: {
+      title: "顶住了：手机当水杯顶在头上的接力游戏",
+      about: "手机就是一杯水，平放在额头，不许扶，站起来走到终点，剩下的倒进自己队的桶。歪了就洒，桶更满的队赢。{min} 到 {max} 人，一部手机就能玩，免费。",
+      steps: ["铺好垫子，清出大约 3 米的路。躺下，手机屏幕朝上平放在额头，手拿开。", "放稳以后手机数三下，喊「起！」。站起来，仰着头走到终点。", "歪了就洒，越歪越快。滴水声越急越危险。掉了、扶了、洒光了，这趟算 0。", "手碰到桌子，拿下手机点「到了」，一斜，水倒进自己队的桶。换下一个人，桶更满的队赢。"],
+      asks: [
+        ["要几部手机？", "一部就够，两队轮着来。每人有手机就开一桌，两队同时走，大屏上看两只桶。一个人也能玩，破自己的纪录。"],
+        ["安全吗？", "地上要有垫子，路上别放东西，旁边站一个人护着。腰或脖子不舒服、怀孕、喝多了的人别躺着起，选「坐着起」或者当裁判。手机最好戴壳。"],
+        ["走路会不会一直洒？", "走路的小颠簸不算。放稳那一刻的角度就是水平，偏得多了才洒。嫌难就选小杯。"],
+      ],
+    },
+    en: {
+      title: "Top It Off: a balance relay with your phone",
+      about: "Your phone is a glass of water on your forehead. Get up, no hands, and pour what's left in your team's tub. {min} to {max} players, one phone, free.",
+      steps: ["Put down a mat and clear about ten feet of floor. Lie down with the phone flat on your forehead, screen up, hands off.", "Once it's steady the phone counts three and says Up! Get to your feet and walk, face to the ceiling.", "Lean and it spills, faster the further you lean. Listen to the drips. Drop it, hold it or empty it and the trip is worth nothing.", "Touch the table, take the phone down, tap Made it and tip it over the tub. Next runner. The fuller tub wins."],
+      asks: [
+        ["How many phones?", "One is enough for a relay. With a phone each, start a table: both teams go at once and a TV can show the two tubs. You can also play alone against your own record."],
+        ["Is it safe?", "Use a mat, keep the way clear and have someone walk alongside. With a bad back or neck, if you're pregnant or after a few drinks, start from a chair instead or be the referee. Keep a case on the phone."],
+        ["Does every step spill it?", "No. Footsteps don't count, and however the phone lay when it settled is level. Lean well away from that and it runs. The small glass is the easiest."],
+      ],
+    },
+    like: ["spill", "limbo", "freeze"],
+  },
+
   crack: {
     zh: {
       title: "憋住别笑：忍笑挑战，手机当裁判，谁先笑谁输",
@@ -451,7 +475,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
         ["Does walking spill it?", "Not if you're careful. Each phone first measures its own noise for three seconds, and a level, steady walk is within the limit. A bump isn't."],
       ],
     },
-    like: ["freeze", "crack", "limbo"],
+    like: ["freeze", "topoff", "limbo"],
   },
 
   passphrase: {
