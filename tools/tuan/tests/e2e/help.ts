@@ -134,6 +134,14 @@ export async function still(page: Page): Promise<void> {
   });
 }
 
+/** 放到手机桌面 (T116): a bell on an iPhone still in Safari opened how to put the app on its home screen; read, it's put away again. */
+export async function taught(page: Page): Promise<void> {
+  const guide = page.getByRole("dialog", { name: "放到手机桌面" });
+  await expect(guide.locator(".put-why")).toContainText("iPhone 要先放到桌面，才能通知你");
+  await guide.getByRole("button", { name: "关闭" }).click();
+  await expect(guide).toHaveCount(0);
+}
+
 /** A part of the editor folded to a row (T95, src/client/ui/Editor.tsx), opened by its name. */
 export async function unfold(page: Page, name: string): Promise<void> {
   const fold = page.locator("details.fold").filter({ has: page.locator("summary strong", { hasText: new RegExp(`^${name}$`) }) });

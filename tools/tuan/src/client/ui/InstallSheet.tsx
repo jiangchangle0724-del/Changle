@@ -250,10 +250,10 @@ function Over({ row, browser }: { row: Row; browser: Browser }) {
   );
 }
 
-function Phone({ row, browser, away }: { row: Row; browser: Browser; away: boolean }) {
+function Phone({ row, browser, away, office }: { row: Row; browser: Browser; away: boolean; office: boolean }) {
   const [x, y] = spot(row, browser);
   return (
-    <svg class="put-phone" viewBox="0 0 128 260" aria-hidden="true" focusable="false">
+    <svg class="put-phone" data-office={office ? "" : undefined} viewBox="0 0 128 260" aria-hidden="true" focusable="false">
       <defs>
         <clipPath id="put-glass">
           <rect x="3" y="3" width="122" height="254" rx="20" />
@@ -375,13 +375,13 @@ export function InstallSheet({ why, onClose }: { why: Why; onClose: () => void }
       <i class="put-ruler" ref={ruler} aria-hidden="true" />
       <p class="put-why">{t(!drawn ? "putWhyOut" : why === "shop" ? "putWhyShop" : why === "push" ? "putWhyPush" : "putWhyApp")}</p>
       <div class="put" data-drawn={drawn ? "" : undefined}>
-        {drawn && <Phone row={shown} browser={browser} away={away} />}
+        {drawn && <Phone row={shown} browser={browser} away={away} office={why === "shop"} />}
         <ol class="put-steps">
           {rows.map((one, n) => {
             const step = (
               <>
                 <span class="put-glyph" data-name={one === "add" ? "" : undefined} aria-hidden="true">
-                  {one === "add" ? names.add : one === "open" ? <img src={`${BASE}/icons/icon-192.png`} alt="" width={40} height={40} /> : GLYPHS[one]}
+                  {one === "add" ? names.add : one === "open" ? <img src={`${BASE}/icons/${why === "shop" ? "my" : "icon"}-192.png`} alt="" width={40} height={40} /> : GLYPHS[one]}
                   <span class="put-n">{n + 1}</span>
                 </span>
                 <span class="put-say">{say[one]}</span>

@@ -1,14 +1,17 @@
 // The tool as an app on a phone's home screen: what the page says of it (manifest.webmanifest, its
 // icons), and the service worker (src/client/sw.js) that keeps an order opened on this phone, so it
-// opens again with no network, said to be as it was; 我的 offers to put it there (ui/install.tsx).
+// opens again with no network, said to be as it was. (How it's put there: install.spec.ts.)
 import { expect, test } from "@playwright/test";
 import { order, phone, start } from "./help.ts";
 
 test("on the home screen: the page names its app, its colors and its icons, each there to fetch", async ({ page, request }) => {
   await page.goto("/tuan/");
-  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute("href", "/tuan/manifest.webmanifest");
+  // (an iPhone's holds all of changle.ca, so signing in stays in it: src/client/ui/install.tsx)
+  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute("href", /\/tuan\/manifest-ios\.webmanifest$/);
   await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute("href", "/tuan/icons/apple-touch-icon.png");
+  await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute("content", "温村好物");
   const manifest = await (await request.get("/tuan/manifest.webmanifest")).json();
+  expect(await (await request.get("/tuan/manifest-ios.webmanifest")).json()).toEqual({ ...manifest, scope: "/" });
   expect(manifest).toMatchObject({ id: "/tuan/", name: "温村好物 Van Finds", short_name: "温村好物", start_url: "/tuan/", scope: "/tuan/", display: "standalone", background_color: "#ffffff" });
   expect(manifest.icons.map((icon: { sizes: string; purpose: string }) => `${icon.sizes} ${icon.purpose}`)).toEqual(["192x192 any", "512x512 any", "512x512 maskable"]);
   for (const src of [...manifest.icons.map((icon: { src: string }) => icon.src), "/tuan/icons/apple-touch-icon.png"]) {
@@ -18,16 +21,15 @@ test("on the home screen: the page names its app, its colors and its icons, each
   }
 });
 
-test("我的 offers to put it on an iPhone's home screen, with the two taps it takes there; turned down, it's gone for good on this phone", async ({ page }) => {
-  await page.goto("/tuan/me");
-  const card = page.locator(".install");
-  await expect(card.locator(".install-title")).toHaveText("把温村好物放到手机桌面");
-  await expect(card.locator(".hint")).toContainText("点分享按钮，再点「添加到主屏幕」");
-  await card.getByRole("button", { name: "不用了" }).click();
-  await expect(card).toHaveCount(0);
-  await page.reload();
-  await expect(page.locator(".me-head h1")).toBeVisible();
-  await expect(page.locator(".install")).toHaveCount(0);
+test("the back office is an app of its own on a phone: its name, its icon, and 今天 as it opens", async ({ page, request }) => {
+  await page.goto("/tuan/my");
+  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute("href", /\/tuan\/my-ios\.webmanifest$/);
+  await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute("href", "/tuan/icons/my-touch-icon.png");
+  await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute("content", "温村好物商家");
+  const manifest = await (await request.get("/tuan/my.webmanifest")).json();
+  expect(manifest).toMatchObject({ id: "/tuan/my", short_name: "温村好物商家", start_url: "/tuan/my", scope: "/tuan/", display: "standalone", theme_color: "#ffffff" });
+  expect(await (await request.get("/tuan/my-ios.webmanifest")).json()).toEqual({ ...manifest, scope: "/" });
+  for (const src of [...manifest.icons.map((icon: { src: string }) => icon.src), "/tuan/icons/my-touch-icon.png"]) expect((await request.get(src)).headers()["content-type"], src).toContain("image/png");
 });
 
 test("an order opened on this phone opens again with no network, said to be as it was when last opened, and as it is once the network's back", async ({ browser, browserName, request }) => {

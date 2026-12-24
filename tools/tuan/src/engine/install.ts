@@ -23,9 +23,9 @@ export function browserOf(ua: string, ipad = false): Browser {
   return version >= 27 ? "menu" : version >= 26 ? "more" : "bar";
 }
 
-/** An iPhone's app on the home screen can be told of things from iOS 16.4 on. (Safari says no newer than 18 of the phone itself, whatever it has: enough.) */
+/** An iPhone's app on the home screen can be told of things from iOS 16.4 on. (Safari's own number is the true one; the phone's stops at 18 there, whatever it has.) */
 export function toldFrom(ua: string): boolean {
-  const [, major, minor] = /OS (\d+)_(\d+)/.exec(ua) ?? [];
+  const [, major, minor] = /Version\/(\d+)\.(\d+)/.exec(ua) ?? /OS (\d+)_(\d+)/.exec(ua) ?? [];
   return !major || Number(major) > 16 || (Number(major) === 16 && Number(minor) >= 4);
 }
 

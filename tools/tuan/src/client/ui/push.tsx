@@ -162,8 +162,8 @@ async function turnOff(where: PushWhere): Promise<void> {
   if (sub) await tell(where, inputOf(sub, false)).catch(() => undefined);
 }
 
-/** The bell to turn it on or off, as a chip (pressed: on). `say`: the page's toast. */
-export function PushToggle({ where, label, say }: { where: PushWhere; label: string; say: (text: string) => void }) {
+/** The bell: whether this phone is told of it, and what a tap on it does (on, off, or taught how where it can't be yet). `say`: the page's toast. */
+export function usePush(where: PushWhere, say: (text: string) => void) {
   const [on, setOn] = useState(false);
   const [busy, setBusy] = useState(where.kind === "promo");
   const [unknown, setUnknown] = useState(false);
@@ -189,43 +189,45 @@ export function PushToggle({ where, label, say }: { where: PushWhere; label: str
   }, [key]);
   const { guide, teach } = useGuide(where.kind === "merchant" ? "shop" : "push", say);
   const can = pushCan();
+  async function press() {
+    if (can === "install") return teach();
+    setBusy(true);
+    if (unknown) {
+      try {
+        setOn(await onHere(where));
+        setUnknown(false);
+      } catch {
+        say(t("netDown"));
+      }
+    } else if (on) {
+      try {
+        await turnOff(where);
+      } catch {
+        setBusy(false);
+        return say(t("pushOffFailed"));
+      }
+      setOn(false);
+      say(t("pushOffSaid"));
+    } else {
+      const got = await turnOn(where);
+      setOn(got === "on");
+      say(t(got === "on" ? (where.kind === "promo" ? "pushOnPromo" : where.kind === "merchant" ? "pushOnMerchant" : where.kind === "mine" ? "pushOnMine" : where.kind === "goods" ? "pushOnGoods" : where.kind === "shops" ? "pushOnShops" : where.kind === "opens" ? "pushOnOpens" : where.kind === "booking" ? "pushOnBooking" : where.kind === "line" ? "pushOnLine" : where.kind === "custom" ? "pushOnCustom" : "pushOnOrder") : got === "denied" ? "pushDenied" : "pushFailed"));
+    }
+    setBusy(false);
+  }
+  return { can, on, busy, unknown, press, guide };
+}
+
+/** It, as a chip (pressed: on). */
+export function PushToggle({ where, label, say }: { where: PushWhere; label: string; say: (text: string) => void }) {
+  const { can, on, busy, unknown, press, guide } = usePush(where, say);
   if (can === "no") return null;
   return (
     <>
-      <button
-        type="button"
-        class="tab ding"
-        aria-pressed={on}
-        disabled={busy}
-        onClick={async () => {
-          if (can === "install") return teach();
-          setBusy(true);
-          if (unknown) {
-            try {
-              setOn(await onHere(where));
-              setUnknown(false);
-            } catch {
-              say(t("netDown"));
-            }
-          } else if (on) {
-            try {
-              await turnOff(where);
-            } catch {
-              setBusy(false);
-              return say(t("pushOffFailed"));
-            }
-            setOn(false);
-            say(t("pushOffSaid"));
-          } else {
-            const got = await turnOn(where);
-            setOn(got === "on");
-            say(t(got === "on" ? (where.kind === "promo" ? "pushOnPromo" : where.kind === "merchant" ? "pushOnMerchant" : where.kind === "mine" ? "pushOnMine" : where.kind === "goods" ? "pushOnGoods" : where.kind === "shops" ? "pushOnShops" : where.kind === "opens" ? "pushOnOpens" : where.kind === "booking" ? "pushOnBooking" : where.kind === "line" ? "pushOnLine" : where.kind === "custom" ? "pushOnCustom" : "pushOnOrder") : got === "denied" ? "pushDenied" : "pushFailed"));
-          }
-          setBusy(false);
-        }}
-      >
+      <button type="button" class="tab ding" aria-pressed={on} disabled={busy} onClick={() => void press()}>
         <IconBell />
-        {label}{unknown && t("promoRetry")}
+        {label}
+        {unknown && t("promoRetry")}
       </button>
       {guide}
     </>

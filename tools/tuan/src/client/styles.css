@@ -2902,6 +2902,30 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   height: var(--tap);
   color: var(--color-text-3);
 }
+/* 今天: a new order rings this phone, asked for once (BellCard.tsx) */
+.bell-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--tap) var(--space-3) var(--space-4);
+  border-radius: var(--r-tile);
+  background: color-mix(in oklab, var(--type-tool) 22%, var(--color-paper));
+}
+.bell-card > svg {
+  flex-shrink: 0;
+}
+.bell-words {
+  flex: 1;
+  min-width: 0;
+}
+.bell-words .hint {
+  margin: 0;
+  color: var(--color-text-2);
+}
+.bell-card .btn {
+  flex-shrink: 0;
+}
 /* how to put it on the home screen (InstallSheet.tsx): a small phone that does it, the taps beside it, and at the sheet's foot an arrow to the button to begin with */
 .put-why {
   margin: 0;
@@ -3064,6 +3088,13 @@ html[data-merchant] button.tab[aria-pressed="true"]::before {
   display: block;
   width: 100%;
   height: auto;
+}
+/* (the back office's icon is the same mark by day: scripts/icons.mjs) */
+.put-phone[data-office] .mark-ground {
+  fill: var(--type-tool);
+}
+.put-phone[data-office] .mark-sun {
+  fill: var(--night);
 }
 .put-case {
   fill: var(--color-text);

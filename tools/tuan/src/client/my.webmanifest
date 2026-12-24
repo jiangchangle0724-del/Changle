@@ -1,0 +1,17 @@
+{
+  "id": "/tuan/my",
+  "name": "温村好物商家 Van Finds Shop",
+  "short_name": "温村好物商家",
+  "description": "你在温村好物的店：新订单、商品和今天要做的事。Your shop on Van Finds: new orders, your goods and what's due today.",
+  "start_url": "/tuan/my",
+  "categories": ["business", "food"],
+  "icons": [
+    { "src": "/tuan/icons/my-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/tuan/icons/my-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/tuan/icons/my-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "订单", "short_name": "订单", "url": "/tuan/my/orders", "icons": [{ "src": "/tuan/icons/my-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "温村好物", "short_name": "温村好物", "url": "/tuan/", "icons": [{ "src": "/tuan/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
+  ]
+}
