@@ -12,7 +12,7 @@ import { fetchZipped, type Her } from "../../../src/party/dj/dancer/her";
 import { feetOf, standFeet } from "../../../src/party/dj/dancer/plant";
 
 /** `from`, `beats`: only this stretch of the dance, in its beats; `secs`: the loop's length (a whole number of frames); `warm`: how many times round first, till hair and skirt have found their own loop; `blinks`: when, in seconds; `wide`: her eyes this much wider open than the page has them */
-type Take = { outfit: string; dance: string; from?: number; beats?: number; fps: number; secs?: number; warm?: number; rot?: number; smile?: number; blinks?: number[]; wide?: number; nod?: number };
+type Take = { outfit: string; dance: string; from?: number; beats?: number; fps: number; secs?: number; warm?: number; rot?: number; smile?: number; blinks?: number[]; wide?: number; nod?: number; steps?: number };
 const scene = new T.Scene();
 const EYE = new T.Vector3(0, 1.08, 5.1);
 const b64 = (a: ArrayBufferView) => {
@@ -125,28 +125,32 @@ async function start(a: Take) {
   });
   return { n, warm: a.warm ?? 3, beats, parts, bones: skeleton().bones.map((b) => b.name), tone: me.file.tone, eye: me.file.eye };
 }
-/** The next frame (`want`: handed over, not only danced through). */
+/** The next frame (`want`: handed over, not only danced through). `steps`: danced that many times to a frame of the film (her hair and her clothes have their own small steps anyway). */
 function next(want: boolean) {
   const { a, n, beats, feet, body, head, hips } = run!;
   const i = run!.i++;
-  const dt = 1 / a.fps;
-  const b = ((i + 100 * n) / n) * beats;
+  const steps = a.steps ?? 1;
+  const dt = 1 / a.fps / steps;
   const root = her.root;
-  root.rotation.y = a.rot ?? 0.05;
-  her.pose(a.dance, b);
-  root.position.x = 0;
-  root.updateMatrixWorld(true);
-  if (feet) standFeet(feet, dt, true);
-  const travel = hips.getWorldPosition(new T.Vector3()).x;
-  root.position.x = -travel;
-  root.updateMatrixWorld(true);
-  if (body) {
-    keepHands(body);
+  let travel = 0;
+  for (let k = steps - 1; k >= 0; k--) {
+    const b = ((i - k / steps + 100 * n) / n) * beats;
+    root.rotation.y = a.rot ?? 0.05;
+    her.pose(a.dance, b);
+    root.position.x = 0;
     root.updateMatrixWorld(true);
+    if (feet) standFeet(feet, dt, true);
+    travel = hips.getWorldPosition(new T.Vector3()).x;
+    root.position.x = -travel;
+    root.updateMatrixWorld(true);
+    if (body) {
+      keepHands(body);
+      root.updateMatrixWorld(true);
+    }
+    if (head) heed(head, EYE, dt, (a.nod ?? 0.05) * Math.pow(Math.max(0, Math.cos(2 * Math.PI * (b - Math.floor(b)))), 4), false);
+    her.air?.([0, 0, 0]);
+    her.swing(dt);
   }
-  if (head) heed(head, EYE, dt, (a.nod ?? 0.05) * Math.pow(Math.max(0, Math.cos(2 * Math.PI * (b - Math.floor(b)))), 4), false);
-  her.air?.([0, 0, 0]);
-  her.swing(dt);
   const at = ((i % n) + n) % n;
   her.face((a.smile ?? 0.5) + 0.12 * Math.sin((2 * Math.PI * at) / n), 0);
   let shut = 0;
