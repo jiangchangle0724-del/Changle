@@ -9,6 +9,10 @@
   const name = (el) => (!el?.matches ? String(el) : el.matches("input[switch]") ? "tick" : String(el.closest("button, a, textarea")?.className || el.closest("button, a, textarea")?.tagName || el.tagName).slice(0, 40));
   addEventListener("click", (e) => e.isTrusted && say("click", name(e.target)), true);
   for (const k of ["pointerdown", "pointerup", "pointercancel"]) addEventListener(k, (e) => e.isTrusted && say("touch", `${k.slice(7)} ${name(e.target)} ${Math.round(e.clientX)},${Math.round(e.clientY)}`), true);
+  // (how far a tap gets: a finger, then the mouse an iPhone makes of it, then the click. A mouse that moves and never
+  // goes down is a tap Safari took for pointing at something; no mouse at all, one that it kept for itself)
+  for (const k of ["mousemove", "mousedown", "mouseup"]) addEventListener(k, (e) => e.isTrusted && say("mouse", `${k.slice(5)} ${name(e.target)}`), true);
+  for (const k of ["touchstart", "touchend", "touchcancel"]) addEventListener(k, (e) => e.isTrusted && setTimeout(() => (e.defaultPrevented || k === "touchcancel") && say("touch", `${k.slice(5)} ${e.defaultPrevented ? "KEPT FROM THE CLICK" : ""}`)), { capture: true, passive: true });
   addEventListener("popstate", () => say("back", location.pathname));
   let was = "";
   setInterval(() => {

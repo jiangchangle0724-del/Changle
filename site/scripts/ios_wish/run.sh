@@ -46,7 +46,6 @@ xcrun simctl spawn "$ID" defaults write "Apple Global Domain" AppleLanguages -ar
 xcrun simctl spawn "$ID" defaults write "Apple Global Domain" AppleLocale -string zh_CA
 for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:4173/wish && break; sleep 1; done
 wait $BUILD || { grep -E "error:" "$OUT/build.log" | sort -u | head -40; tail -20 "$OUT/build.log"; exit 1; }; stamp "the finger is built"
-xcrun simctl io "$ID" recordVideo --codec h264 --force "$OUT/finger.mp4" & film=$!
 for try in 1 2 3; do
   rm -rf "$WORK/result.xcresult"
   TEST_RUNNER_PAGE="http://127.0.0.1:4173/wish" xcodebuild test-without-building "${FINGER[@]}" -destination "platform=iOS Simulator,id=$ID" -parallel-testing-enabled NO -resultBundlePath "$WORK/result.xcresult" > "$OUT/finger.log" 2>&1
@@ -55,10 +54,20 @@ for try in 1 2 3; do
   stamp "the test tool wasn't ready"; sleep 20
 done
 stamp "the finger is done"
-kill -INT $film; wait $film 2>/dev/null
-xcrun xcresulttool export attachments --path "$WORK/result.xcresult" --output-path "$OUT/pictures" > /dev/null
+# (the test tool films as it goes: a second film, by simctl, only slowed the phone down. What it kept, by its own name)
+xcrun xcresulttool export attachments --path "$WORK/result.xcresult" --output-path "$WORK/kept" > /dev/null
+python3 - "$WORK/kept" "$OUT" <<'P'
+import json, os, re, shutil, sys
+kept, out = sys.argv[1:]
+for test in json.load(open(f"{kept}/manifest.json")):
+    for a in test.get("attachments", []):
+        name, file = a.get("suggestedHumanReadableName") or "", a["exportedFileName"]
+        if file.endswith(".mp4"): shutil.move(f"{kept}/{file}", f"{out}/film.mp4")
+        elif file.endswith(".png"): shutil.move(f"{kept}/{file}", f"{out}/{re.sub(r'_[0-9]+_[0-9A-F-]{36}', '', name)}")
+        elif name.startswith("App UI hierarchy"): shutil.move(f"{kept}/{file}", f"{out}/what it saw at the end.txt")
+P
 { echo "**A finger in 许愿罐, on $(xcrun simctl list devices | grep "$ID" | sed 's/ (.*//;s/^ *//')**"; echo
   python3 "$HERE/judge.py" "$OUT/finger.log" "$OUT/said.log"; echo $? > "$WORK/verdict"
   echo; grep -E "error:|Test Case.*(passed|failed)" "$OUT/finger.log" | sort -u | head -20 | sed 's/^/    /'; } | tee -a "$SUMMARY"
-ls -la "$OUT" "$OUT/pictures"
+ls -la "$OUT"
 exit "$(cat "$WORK/verdict")"

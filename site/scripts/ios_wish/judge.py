@@ -35,6 +35,14 @@ SHOULD = {
     13: (False, lambda a, b: b["tip"], "how to send a tip"),
     14: (True, lambda a, b: b["copied"] and not b["stuck"], "copied"),
 }
+def lost(heard):
+    """how far a tap got that made no click (ear.js hears the finger, and the mouse the phone makes of it)"""
+    if not any("touch" in j for j in heard): return "the page never felt it"
+    if any(j.get("touch", "").startswith("cancel") for j in heard): return "the phone took it for a scroll"
+    if any("KEPT" in j.get("touch", "") for j in heard): return "the page kept it from being a click"
+    mouse = [j["mouse"].split()[0] for j in heard if "mouse" in j]
+    if not mouse: return "felt, and the phone kept it for itself: something of its own over the page, or it took too long"
+    return "only a pointer passing, to the phone: something came into view under it" if "down" not in mouse else "pressed, and no click"
 bad = 0
 print("| step | what should come of it | clicks heard | as it should be |\n|---|---|---|---|")
 for i, (what, t0, t1) in enumerate(steps):
@@ -42,12 +50,13 @@ for i, (what, t0, t1) in enumerate(steps):
     # (up to the next step, or a moment after this one)
     end = min((t1 or t0 + 20_000) + 400, steps[i + 1][1] if i + 1 < len(steps) else 1 << 60)
     a, b = state(t0), state(end)
-    clicks = [j["click"] for j in said if "click" in j and t0 <= j["at"] < end]
+    heard = [j for j in said if t0 <= j.get("at", 0) < end]
+    clicks = [j["click"] for j in heard if "click" in j]
     try: ok = bool(right(a, b))
     except KeyError: ok = False
     once = not tap or (len([c for c in clicks if c != "tick"]) == 1 and clicks.count("tick") == 1)
     if not (ok and once): bad += 1
-    print(f"| {what} | {words} | {', '.join(clicks) or '–'}{'' if once else ' (should be one, and one tick)'} | {'yes' if ok and once else 'NO: ' + json.dumps({k: [a.get(k), b.get(k)] for k in b if a.get(k) != b.get(k)}, ensure_ascii=False)} |")
+    print(f"| {what} | {words} | {', '.join(clicks) or '–'}{'' if once else ' (should be one, and one tick)' if clicks else f' ({lost(heard)})'} | {'yes' if ok and once else 'NO: ' + json.dumps({k: [a.get(k), b.get(k)] for k in b if a.get(k) != b.get(k)}, ensure_ascii=False)} |")
 print()
 for at, what in notes: print(f"* {what}")
 for e in errors: print(f"* error on the page: {e[:300]}")
