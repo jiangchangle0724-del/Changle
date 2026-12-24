@@ -126,8 +126,14 @@ export const LOOKS: readonly Look[] = [
   dress("hoodie wide sneakers pigtails_hat bucket phone", "hoodie", "idle_arms", "walk", skin.warm, { top: "#9bd36a", bottom: "#6a4a86", shoes: "#f6f1e7", hair: "#3b2416", hat: "#ff8fb0", gear2: "#33304a" })
 ];
 
-/** The seawall's rider: in a helmet of the bike's colour, so nobody takes them for one of the crowd. */
-export const riderLook = (helmet: string, stripe: string): Look => dress("tee forearms shorts legs sneakers helmet", "sash", "idle", "walk", skin.tan, { top: "#ff8464", bottom: "#33283f", shoes: "#f6f1e7", hair: "#2a1c18", hat: helmet, gear: stripe });
+const riders = new Map<string, Look>();
+/** The seawall's rider: in a helmet of the bike's colour, so nobody takes them for one of the crowd. (The same look every round: what's put together from one is kept by it.) */
+export function riderLook(helmet: string, stripe: string): Look {
+  const known = riders.get(helmet + stripe);
+  const look = known ?? dress("tee forearms shorts legs sneakers helmet", "sash", "idle", "walk", skin.tan, { top: "#ff8464", bottom: "#33283f", shoes: "#f6f1e7", hair: "#2a1c18", hat: helmet, gear: stripe });
+  if (!known) riders.set(helmet + stripe, look);
+  return look;
+}
 
 /** A body's look, by its place in the crowd's (shuffled) order: players get whatever their body has. */
 export const lookOf = (index: number): Look => LOOKS[((index % LOOKS.length) + LOOKS.length) % LOOKS.length];
@@ -188,6 +194,11 @@ export interface PeopleKit {
   spawn(index: number, look?: Look): Person;
   /** put a look together now (they're otherwise made as they're first needed); false when it was already */
   prepare(index: number): boolean;
+  /**
+   * A round's picture is over: everything kept here forgets it (ui/letGo.ts has why). It all stays, and is sent
+   * again to the next round's.
+   */
+  letGo(): void;
 }
 
 /** the five shapes a face moves between (Person.express sets the face's bones by them) */
@@ -382,6 +393,9 @@ export function kitFrom(toys: GLTF, clips: Map<string, THREE.AnimationClip>, pri
       const made = !shapes.has(lookOf(index));
       shapeOf(lookOf(index));
       return made;
+    },
+    letGo: () => {
+      for (const kept of [...shapes.values(), cloth, flash, prints]) kept?.dispose();
     }
   };
 }
