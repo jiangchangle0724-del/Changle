@@ -67,7 +67,7 @@
    over the button. The next screen says to hold it up, with a picture; without a motion sensor it is only said here */
 @media (max-height: 740px) and (orientation: portrait), (min-height: 521px) and (max-height: 780px) {
   .pi-hand-who {
-    width: min(64vw, 30dvh, 100dvh - 474px);
+    width: min(64vw, 30dvh, 100dvh - 482px);
   }
   .pi-hand > .hint:not(.is-needed) {
     display: none;
@@ -79,9 +79,9 @@
   .pi-hand > .hint:not(.is-needed) {
     display: none;
   }
-  /* (the picture has room of its own over the head) */
+  /* (the picture has room of its own over the head; it gives way before the page is a little too tall and wobbles under a finger) */
   .pi-hand-who {
-    width: min(60vw, 23dvh);
+    width: clamp(88px, 100dvh - 460px, 23dvh);
     margin-top: calc(-1 * var(--space-4));
   }
   .pi-hand > .pi-how {
