@@ -3,13 +3,15 @@ import { createPortal } from "react-dom";
 import type { MotionValue } from "motion/react";
 import type { Heat } from "../data/truthDare";
 import { haptic } from "../lib/sfx";
+import { FeastAir, useFeast } from "./TruthFest";
 import type { Bed } from "./truthMusic";
 import "./TruthDare.css";
 
 /**
  * The room around the table, behind everything on the screen: the game's light grows with the heat
  * (a glow at mild, a warm flush at spicy, red light and embers at 特辣), the edges go dark while the
- * bottle spins so the table is all you see, and the room flashes when it lands on someone. Reduced
+ * bottle spins so the table is all you see, and the room flashes when it lands on someone. On a feast
+ * something falls or rises in it instead of the embers' heat (TruthFest.tsx). Reduced
  * motion keeps the light and drops the movement. `inline`: draw it where it stands (the big screen's
  * stage) rather than behind the whole page.
  */
@@ -25,6 +27,7 @@ const EMBERS = Array.from({ length: 12 }, (_, i) => ({
 }));
 
 export function TruthRoom({ heat, mood, flash, inline = false, className = "" }: { heat: Heat; mood: RoomMood; flash: number; inline?: boolean; className?: string }) {
+  const feast = useFeast();
   const room = (
     <div
       className={`truth-room ${className}`}
@@ -36,6 +39,7 @@ export function TruthRoom({ heat, mood, flash, inline = false, className = "" }:
     >
       <div className="truth-room-light" />
       <div className="truth-room-pulse" />
+      {feast && heat < 3 && <FeastAir season={feast} />}
       {heat === 3 && (
         <div className="truth-room-embers">
           {EMBERS.map((e, i) => (

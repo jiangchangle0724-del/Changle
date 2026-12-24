@@ -1060,6 +1060,18 @@ export const DICTIONARY: readonly DictionaryEntry[] = [
   { phrase: "CANADA CCB", name: "Canada Child Benefit", category: "benefits" },
   { phrase: "GST CREDIT", name: "GST Credit", category: "benefits" },
   { phrase: "GST HST CREDIT", name: "GST Credit", category: "benefits" },
+  { phrase: "CANADA GST", name: "GST Credit", category: "benefits" },
+  { phrase: "GST CANADA", name: "GST Credit", category: "benefits" },
+  // (the GST credit's name since July 2026)
+  { phrase: "GROCERIES AND ESSENTIALS BENEFIT", name: "Groceries and Essentials Benefit", category: "benefits" },
+  // (what the banks print for payments of the federal government, of the provinces, and of both)
+  { phrase: "CANADA FED", name: "Government of Canada", category: "benefits" },
+  { phrase: "FEDERAL PAYMENT", name: "Government of Canada", category: "benefits" },
+  { phrase: "CANADA PRO", name: "Provincial Benefits", category: "benefits" },
+  { phrase: "PROVINCIAL PAYMENT", name: "Provincial Benefits", category: "benefits" },
+  { phrase: "CANADA FPT", name: "Federal and Provincial Benefits", category: "benefits" },
+  { phrase: "CANADA CARBON REBATE", name: "Canada Carbon Rebate", category: "benefits" },
+  { phrase: "CDACARBONREBATE", name: "Canada Carbon Rebate", category: "benefits" },
   { phrase: "CANADA EI", name: "Employment Insurance", category: "benefits" },
   { phrase: "EMPLOYMENT INSURANCE", name: "Employment Insurance", category: "benefits" },
   { phrase: "CANADA CPP", name: "Canada Pension Plan", category: "benefits" },
@@ -1072,4 +1084,5 @@ export const DICTIONARY: readonly DictionaryEntry[] = [
   { phrase: "INTEREST EARNED", name: "Interest Earned", category: "interest" },
   { phrase: "CREDIT INTEREST", name: "Credit Interest", category: "interest" },
   { phrase: "TAX REFUND", name: "Tax Refund", category: "other-income" },
+  { phrase: "CANADA RIT", name: "Tax Refund", category: "other-income" },
 ];

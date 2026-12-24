@@ -7,7 +7,7 @@ import { art } from "../src/lib/art";
 import { COLLECTION_TITLES, type CollectionId, pathIn } from "../src/router";
 import { ONLINE_GAMES } from "../src/shared/protocol";
 import { TOOLS, type ToolId } from "../src/tools/ids";
-import { FOUND } from "./found";
+import { FOUND, PAGES } from "./found";
 
 /**
  * What stands under a card, the home page and a collection on their pages in one language (/en/…, /zh/…): for somebody a
@@ -30,6 +30,7 @@ const SAY = {
   asks: { zh: "大家常问", en: "Good to know" },
   like: { zh: "接着玩这些", en: "Games to go on with" },
   all: { zh: `全部 ${open.length} 个游戏`, en: `All ${open.length} games` },
+  tools: { zh: "全部工具", en: "All tools" },
   games: { zh: "都有哪些游戏", en: "What's on the table" },
   each: { zh: "每个怎么玩", en: "How each one goes" },
   more: { zh: "按场合挑", en: "By occasion" },
@@ -61,8 +62,8 @@ function everyGame(g: GameMeta, lang: Lang): [string, string][] {
 }
 
 const questions = (asks: [string, string][]) => `<div class="guide-asks">${asks.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join("")}</div>`;
-/** The way to the same page in the other language, and to the whole table. */
-const foot = (lang: Lang, there: string, home = true) => `<p class="guide-foot">${home ? `<a href="/${lang}">${SAY.all[lang]}</a>` : ""}<a href="${there}" hreflang="${other(lang)}" lang="${tag(other(lang))}">${lang === "zh" ? "English" : "中文"}</a></p>`;
+/** The way to the same page in the other language, and to all the games or tools. */
+const foot = (lang: Lang, there: string, up?: "all" | "tools") => `<p class="guide-foot">${up ? `<a href="/${lang}${up === "tools" ? "/tools" : ""}">${SAY[up][lang]}</a>` : ""}<a href="${there}" hreflang="${other(lang)}" lang="${tag(other(lang))}">${lang === "zh" ? "English" : "中文"}</a></p>`;
 const section = (of: string, lang: Lang, inside: string, hidden = false) => `<section id="guide" class="guide" data-of="${of}" lang="${tag(lang)}"${hidden ? " hidden" : ""}>${inside}</section>`;
 
 export function gameGuide(g: GameMeta, lang: Lang): string {
@@ -76,8 +77,15 @@ export function gameGuide(g: GameMeta, lang: Lang): string {
   return section(
     g.id,
     lang,
-    `<h3>${SAY.round[lang]}</h3><ol class="guide-steps">${steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>${some ?? ""}<h3>${SAY.asks[lang]}</h3>${questions([...asks, ...everyGame(g, lang)])}<h3>${SAY.like[lang]}</h3><nav class="guide-like" aria-label="${SAY.like[lang]}">${like}</nav>${foot(lang, pathIn(other(lang), card(g)))}`,
+    `<h3>${SAY.round[lang]}</h3><ol class="guide-steps">${steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>${some ?? ""}<h3>${SAY.asks[lang]}</h3>${questions([...asks, ...everyGame(g, lang)])}<h3>${SAY.like[lang]}</h3><nav class="guide-like" aria-label="${SAY.like[lang]}">${like}</nav>${foot(lang, pathIn(other(lang), card(g)), "all")}`,
   );
+}
+
+/** What people ask of a tool, at the end of its page. */
+export function toolGuide(id: ToolId, lang: Lang): string {
+  const { asks } = PAGES[`/tools/${id}`][lang];
+  if (!asks) throw new Error(`scripts/found.ts has no questions for ${id}`);
+  return section(id, lang, `<h2>${SAY.asks[lang]}</h2>${questions(asks)}${foot(lang, pathIn(other(lang), { kind: "tool", id }), "tools")}`, true);
 }
 
 /** A list of games with the way each one goes: a collection's page. */
@@ -90,7 +98,7 @@ export function collectionGuide(id: CollectionId, lang: Lang): string {
       return `<li><h3><a href="${pathIn(lang, card(g))}">${esc(g.name[lang])}</a></h3><p>${esc((id === "drinking" ? how.how : ((id === "family" && how.family) || how.custom || how.how))[lang])}</p><small>${players}</small></li>`;
     })
     .join("");
-  return section(id, lang, `<h2>${SAY.each[lang]}</h2><ul class="guide-each">${each}</ul>${foot(lang, pathIn(other(lang), { kind: "collection", id }))}`, true);
+  return section(id, lang, `<h2>${SAY.each[lang]}</h2><ul class="guide-each">${each}</ul>${foot(lang, pathIn(other(lang), { kind: "collection", id }), "all")}`, true);
 }
 
 const KINDS = [
@@ -131,5 +139,5 @@ export function homeGuide(lang: Lang): string {
         ["Can we play from different places?", "Yes. Open a table and send the link. Everyone plays on their own phone."],
         ["We don't drink.", "Write a penalty of your own in Settings. Or turn on Family mode, and only games for all ages stay on the table."],
       ];
-  return section("home", lang, `<h2>${SAY.asks[lang]}</h2>${questions(asks)}<h2>${SAY.games[lang]}</h2><dl class="guide-index">${rows.map(([name, links]) => `<div><dt>${esc(name)}</dt><dd>${links}</dd></div>`).join("")}</dl>${foot(lang, `/${other(lang)}`, false)}`, true);
+  return section("home", lang, `<h2>${SAY.asks[lang]}</h2>${questions(asks)}<h2>${SAY.games[lang]}</h2><dl class="guide-index">${rows.map(([name, links]) => `<div><dt>${esc(name)}</dt><dd>${links}</dd></div>`).join("")}</dl>${foot(lang, `/${other(lang)}`)}`, true);
 }

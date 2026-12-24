@@ -1,25 +1,27 @@
 // Once the time is set, what's left to decide: what time it starts (the host asks everyone), where to
-// eat (随便, changle.ca/eat) and what to play (开席, the site's home page); the host's two ways
-// back, the hours and the whole choice; and a gathering of their own, for a guest. After a call
+// eat (随便, changle.ca/eat; once that's known, the way there) and what to play (开席, the site's home
+// page); the host's ways back, the hours, the place and the whole choice; and a gathering of their own, for a guest. After a call
 // between places nobody goes out to eat: the world clock shows what time and what sky everyone has.
-import { CalendarClock, CalendarPlus, Gamepad2, Globe, Utensils } from "lucide-preact";
+import { CalendarClock, CalendarPlus, Gamepad2, Globe, Navigation, Utensils } from "lucide-preact";
 import { useState } from "preact/hooks";
 import { BASE } from "../../base";
-import { addDays, clockLink, dayLabel, EAT_DAYS_AHEAD, eatLink, eatWhen, instant } from "../../engine";
+import { addDays, clockLink, dayLabel, EAT_DAYS_AHEAD, instant, tableLink } from "../../engine";
 import { t } from "../i18n";
 import { Sheet, useLang } from "./common";
+import { eatFrom } from "./Spot";
 import type { View } from "./view";
 
 const icon = { size: 26, strokeWidth: 2, "aria-hidden": true, focusable: "false" } as const;
 
-/** `onStarts` and `onTime`: not there where a time has no hours (a half day, a whole day). */
-export function After({ view, host, onStarts, onTime, onReopen }: { view: View; host: boolean; onStarts?: () => void; onTime?: () => void; onReopen: () => void }) {
+/** `onStarts` and `onTime`: not there where a time has no hours (a half day, a whole day); `onSpot`: where there's a place to change. */
+export function After({ view, host, onStarts, onTime, onSpot, onReopen }: { view: View; host: boolean; onStarts?: () => void; onTime?: () => void; onSpot?: () => void; onReopen: () => void }) {
   useLang();
   const [eating, setEating] = useState(false);
   const { day, part, from } = view.state.settled!;
-  const { places, hours } = view.state;
-  // the host opens the table in 随便, which starts from this day and time (the minutes, where it was set to them)
-  const eat = host && eatWhen(day, view.today) === "open" ? eatLink({ day, part, from }) : null;
+  const { places, hours, code } = view.state;
+  const { where } = view;
+  // the host opens the table in 随便; from then on it's there for everyone, until it has an answer
+  const eat = where?.kind === "choosing" ? tableLink(code, where.table) : host ? eatFrom(view) : null;
   return (
     <section class="next">
       <h2>{t(host ? "afterTitle" : "afterGuest")}</h2>
@@ -35,6 +37,14 @@ export function After({ view, host, onStarts, onTime, onReopen }: { view: View; 
             <Globe {...icon} />
             {t("afterClock")}
           </a>
+        ) : where?.kind === "known" ? (
+          // where it is has been said: how to get there (to somebody's home, its friends know)
+          where.way && (
+            <a class="tile" href={where.way} target="_blank" rel="noopener">
+              <Navigation {...icon} />
+              {t("spotWay")}
+            </a>
+          )
         ) : eat ? (
           <a class="tile" href={eat}>
             <Utensils {...icon} />
@@ -62,6 +72,11 @@ export function After({ view, host, onStarts, onTime, onReopen }: { view: View; 
           {onTime && (
             <button type="button" class="link-btn" onClick={onTime}>
               {t("setTime")}
+            </button>
+          )}
+          {onSpot && (
+            <button type="button" class="link-btn" onClick={onSpot}>
+              {t("spotChange")}
             </button>
           )}
           <button type="button" class="link-btn" onClick={onReopen}>

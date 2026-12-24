@@ -38,6 +38,8 @@ const tools: Record<string, T> = {
   split: { zh: "两清", en: "All Square" },
   jian: { zh: "见山", en: "Worth the Climb" },
   wish: { zh: "许愿罐", en: "The Wish Jar" },
+  // (你画我猜's drawings that are sent as links: party/draw/friend/send.ts)
+  "draw-friend": { zh: "画给朋友猜", en: "Draw for a friend" },
 };
 /** What people do in a tool, in order. One that counts any of the three in the middle gets its steps shown (grow-C1-events.md). */
 const steps = {
@@ -54,6 +56,12 @@ const own: Record<string, Partial<Record<StepName, T>>> = {
     open: steps.open,
     fill: { zh: "点亮了星星", en: "Lit a star" },
     set: { zh: "许了愿", en: "Made a wish" },
+    share: steps.share,
+  },
+  "draw-friend": {
+    open: steps.open,
+    fill: { zh: "猜完了", en: "Guessed it" },
+    set: { zh: "画好一幅", en: "Drew one" },
     share: steps.share,
   },
 };

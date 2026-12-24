@@ -8,7 +8,8 @@ import { useSpinSound } from "../lib/useSpinSound";
 import { useTurntable } from "../lib/useTurntable";
 import { useWakeLock } from "../party/sensors";
 import { useBackCloses } from "../router";
-import { DARES, heatFor, limitsOf, promptText, SAY_NO, saysNo, SECRETS, TRUTHS, type Heat, type Limit, type Prompt } from "../data/truthDare";
+import { heatFor, limitsOf, promptText, SAY_NO, saysNo, type Heat, type Limit } from "../data/truthDare";
+import { cardAt, dealsNow, placesOf, type Card } from "../data/truthFestive";
 import { TRUTH_FLIP_MS, type TruthTally } from "../shared/protocol";
 import { fairSeats, headStart } from "../shared/truthFair";
 import { GameShell, usePenalty } from "./GameShell";
@@ -25,6 +26,7 @@ import { Button, Pill } from "../ui";
 import { useTruthAi, type AiCard } from "./truthAi";
 import { CardWords, kindName, TruthCard, TruthFuse, TruthPicks, type CardHandle, type CardKind, type Slots } from "./TruthCard";
 import { Dumpling, type Face } from "./TruthDumpling";
+import { amongThem, FeastPill, tonight, useFeast } from "./TruthFest";
 import { readLimits, writeLimits } from "./TruthLimits";
 import { TruthOwn } from "./TruthOwn";
 import { TruthPeople } from "./TruthPeople";
@@ -46,7 +48,6 @@ type Kind = CardKind;
 
 /** Less than this and it was a nudge, not a spin: nobody gets picked by a nudge (as online). */
 const MIN_TRAVEL = 270;
-const LISTS: Record<Kind, Prompt[]> = { truth: TRUTHS, dare: DARES, secret: SECRETS };
 /** The cork's way up and down (TruthTable), after which the two cards come up. */
 const CORK_MS = 430;
 /** this phone has spun the bottle before: no more finger showing how */
@@ -63,7 +64,7 @@ type Kept = {
   heat: Heat;
   phase: Phase;
   kind: Kind;
-  prompt: Prompt | null;
+  prompt: Card | null;
   chosen: number | null;
   /** before piles (a game kept by an older version): the truths and dares to come, as places among the cards of its heat */
   truths?: number[];
@@ -88,13 +89,12 @@ type Kept = {
   tally?: Record<string, TruthTally>;
 };
 
-/** A fresh pile of a kind and heat: the cards this phone hasn't dealt in earlier games come first. */
+/** A fresh pile of a kind and heat, the feast's own among them (truthFestive.ts): the cards this phone hasn't dealt in earlier games come first. */
 const freshPile = (k: Kind, h: Heat) => {
-  const list = LISTS[k];
-  const places = list.map((_, i) => i).filter((i) => list[i].heat === h);
+  const places = placesOf(k, h, tonight());
   return freshFirst(
     k,
-    places.map((i) => list[i]),
+    places.map((i) => cardAt(k, i)!),
   ).map((at) => places[at]);
 };
 
@@ -107,8 +107,7 @@ const pilesFrom = (saved: Kept | null): Record<string, number[]> => {
     ["truth", saved.truths],
     ["dare", saved.dares],
   ] as const) {
-    const list = LISTS[k];
-    const places = list.map((_, i) => i).filter((i) => list[i].heat === saved.heat);
+    const places = placesOf(k, saved.heat, undefined);
     if (kept?.length) out[`${k}${saved.heat}`] = kept.map((at) => places[at]).filter((i) => i !== undefined);
   }
   return out;
@@ -148,8 +147,10 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   const [phase, setPhase] = useState<Phase>(saved?.phase ?? "spin");
   const [kind, setKind] = useState<Kind>(saved?.kind ?? "truth");
   const ai = useTruthAi(family);
-  const [prompt, setPrompt] = useState<Prompt | AiCard | null>(saved?.prompt ?? null);
+  const [prompt, setPrompt] = useState<Card | AiCard | null>(saved?.prompt ?? null);
   const aiCard = prompt && "kind" in prompt ? prompt : null;
+  /** the card on the table is one of a feast's: which */
+  const feastCard = phase === "card" && prompt && "season" in prompt ? prompt.season : undefined;
   const [own, setOwn] = useState<OwnCard | null>(saved?.own ?? null);
   const [rand, setRand] = useState(saved?.rand ?? false);
   const [picked, setPicked] = useState<Record<string, number>>(saved?.picked ?? {});
@@ -184,6 +185,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   const [fate, setFate] = useState<"truth" | "dare" | null>(null);
   /** each card drawn is a fresh one: it flies in and starts its own countdown */
   const [drawn, setDrawn] = useState(0);
+  const feast = useFeast();
   const [novice, setNovice] = useState(() => {
     try {
       return !localStorage.getItem(SPUN_KEY);
@@ -452,21 +454,26 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
       setOwn(null);
       setPrompt(fresh);
     } else {
-      const list = LISTS[k];
-      const take = (h: Heat, fresh: boolean) => {
+      const feast = tonight();
+      const take = (h: Heat, fresh: boolean, any = false): Card | null => {
         const key = `${k}${h}`;
         if (fresh || !piles.current[key]?.length) piles.current[key] = freshPile(k, h);
         const pile = piles.current[key];
-        for (let at = pile.length - 1; at >= 0; at--) if (clear(list[pile[at]].zh)) return pile.splice(at, 1)[0];
+        for (let at = pile.length - 1; at >= 0; at--) {
+          const card = cardAt(k, pile[at]);
+          if (!dealsNow(card, h, feast) || !(any || clear(card.zh))) continue;
+          pile.splice(at, 1);
+          return card;
+        }
         return null;
       };
       // their heat's pile, then the same reshuffled, then each milder heat; at worst the limits give way
-      let i: number | null = null;
-      for (let at = h; at >= 1 && i === null; at--) i = take(at as Heat, false) ?? take(at as Heat, true);
-      if (i === null) i = piles.current[`${k}${h}`].pop() ?? 0;
-      markSeen(k, list[i]);
+      let next: Card | null = null;
+      for (let at = h; at >= 1 && !next; at--) next = take(at as Heat, false) ?? take(at as Heat, true);
+      next ??= take(h, true, true)!;
+      markSeen(k, next);
       setOwn(null);
-      setPrompt(list[i]);
+      setPrompt(next);
     }
     setKind(k);
     setDrawn((n) => n + 1);
@@ -497,7 +504,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   /** the card as a picture, now or once its round is over (TruthShot.tsx); a whisper is nobody else's business */
   const shot = useShot();
   const cardNow = (how?: "done" | "paid"): ShotCard | null =>
-    kind === "secret" || !words || !who ? null : { kind, heat, words, color: colorOf(who.id), wear: wearOf(who.id), name: who.name, how, dry: family || custom };
+    kind === "secret" || !words || !who ? null : { kind, heat, words, color: colorOf(who.id), wear: wearOf(who.id), name: who.name, how, dry: family || custom, feast: feastCard };
 
   /** how the one who was up feels about it, back in their seat */
   const mood = useRef<Face>("phew");
@@ -743,7 +750,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
         ) : (
           <TruthSetup
             away={phase !== "spin" || table.spinning}
-            says={[heatName(heat, zh), zh ? `${players.length} 个人` : `${players.length} people`, extra > 0 ? (zh ? `加了 ${extra} 题` : `${extra} of your own`) : zh ? "能自己加题" : "add cards"]}
+            says={[heatName(heat, zh), zh ? `${players.length} 个人` : `${players.length} people`, amongThem(feast, lang), extra > 0 ? (zh ? `加了 ${extra} 题` : `${extra} of your own`) : zh ? "能自己加题" : "add cards"]}
           >
             {!family && <HeatChoice heat={heat} onPick={setHeat} />}
             <div className="set-list">
@@ -762,12 +769,13 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
               name={who.name}
               face={<Dumpling color={colorOf(who.id)} wear={wearOf(who.id)} face={fate ? "near" : phase === "choose" || kind === "truth" ? "picked" : kind === "dare" ? "phew" : "idle"} />}
             >
-              {rand && (
+              {rand && !feastCard && (
                 <Pill icon={Dices} tone="neutral">
                   {zh ? "听天由命" : "Left to chance"}
                 </Pill>
               )}
               {own && <Pill tone="warning">{zh ? "你们出的" : "Your own"}</Pill>}
+              {feastCard && <FeastPill season={feastCard} lang={lang} />}
               {aiCard && (
                 <Pill tone="accent" icon={Sparkles}>
                   AI
@@ -789,6 +797,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
                 yes={doneWord}
                 no={zh ? "认罚" : "I'll pay"}
                 onSwipe={kind === "secret" ? undefined : (dir) => (dir > 0 ? done() : pass())}
+                feast={feastCard}
                 corner={
                   <span className="td-corner">
                     {aiCard && (

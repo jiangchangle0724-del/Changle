@@ -8,6 +8,7 @@ import { draft, opening } from "../draft";
 import { t } from "../i18n";
 import { prefs } from "../prefs";
 import { send, toast, useApp } from "../store";
+import { useTicket, type Ticket } from "../ticket";
 import { satDown } from "../track";
 import { Btn, DemoBanner, Message, MotionScreen, TopBar, atTable } from "./common";
 import { Cards } from "./Cards";
@@ -47,6 +48,7 @@ export function Table({ home }: { home: () => void }) {
     send({ t: "name", name: n });
   }, [me?.user?.name, nameless]);
 
+  const ticket = useTicket(v);
   const guest = v && !v.you.host ? v.code : null;
   useEffect(() => {
     if (guest) satDown(guest);
@@ -97,17 +99,17 @@ export function Table({ home }: { home: () => void }) {
       />
       {status === "reconnecting" && <Message class="small">{t("reconnecting")}</Message>}
       <DemoBanner demo={v.demo} />
-      <MotionScreen scene={late ? "late" : v.phase}>{late ? <Late v={v} ask={setSheet} /> : <Screen v={v} home={home} ask={setSheet} />}</MotionScreen>
+      <MotionScreen scene={late ? "late" : v.phase}>{late ? <Late v={v} ask={setSheet} /> : <Screen v={v} home={home} ask={setSheet} ticket={ticket} />}</MotionScreen>
       {sheet === "diet" && <DietSheet initial={v.you.limits ?? me?.card ?? null} saved={!!me?.user} onDone={answer} close={() => setSheet(null)} />}
       {sheet === "name" && <NameSheet now={v.you.name} close={() => setSheet(null)} />}
     </main>
   );
 }
 
-function Screen({ v, home, ask }: { v: RoomView; home: () => void; ask: (what: Mine) => void }) {
+function Screen({ v, home, ask, ticket }: { v: RoomView; home: () => void; ask: (what: Mine) => void; ticket: Ticket | null }) {
   switch (v.phase) {
     case "lobby":
-      return <Lobby v={v} ask={ask} />;
+      return <Lobby v={v} ask={ask} ticket={ticket} />;
     case "mood":
       return <Mood key={v.round} v={v} />;
     case "finding":
@@ -119,6 +121,6 @@ function Screen({ v, home, ask }: { v: RoomView; home: () => void; ask: (what: M
     case "spin":
       return <Spin v={v} />;
     default:
-      return <Result v={v} home={home} />;
+      return <Result v={v} home={home} ticket={ticket} />;
   }
 }

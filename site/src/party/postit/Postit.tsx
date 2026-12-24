@@ -9,6 +9,7 @@ import type { T } from "../../i18n";
 import { personHue } from "../../lib/people";
 import { sfx } from "../../lib/sfx";
 import { track } from "../../lib/track";
+import { nyeNow } from "../../router";
 import { usePenaltyText, useStore } from "../../store";
 import { Button } from "../../ui/Button";
 import { afterTap, Tick } from "../../lib/tick";
@@ -81,7 +82,7 @@ function PostitGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   const people = useMemo(() => (players.length ? players : [{ id: "me", name: zh ? "你" : "You" }]), [players, zh]);
   const alone = people.length === 1;
   const day = useMemo(() => {
-    const d = new Date();
+    const d = nyeNow();
     return `${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   }, []);
   const own = useOwn();

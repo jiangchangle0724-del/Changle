@@ -6,7 +6,9 @@ import type { Lang } from "../i18n";
 import { durationLabel } from "../lib/duration";
 import { reduced } from "../lib/motion";
 import { haptic, sfx } from "../lib/sfx";
+import type { Season } from "../shared/season";
 import { Dumpling } from "./TruthDumpling";
+import { Garland } from "./TruthFest";
 import { fitLines, marked, phrasesOf, unmarked } from "./truthRules";
 import { truthSfx } from "./truthSound";
 import "./TruthDare.css";
@@ -286,6 +288,7 @@ export function TruthCard({
   foot,
   onSwipe,
   waits = false,
+  feast,
   yes,
   no,
   ref,
@@ -306,6 +309,8 @@ export function TruthCard({
   onSwipe?: (dir: 1 | -1) => void;
   /** online: whether it is over comes back from the table; until then a thrown card is only on its way */
   waits?: boolean;
+  /** it only comes up on this feast (TruthFest.tsx) */
+  feast?: Season;
   /** what letting go to the right and to the left would do */
   yes?: string;
   no?: string;
@@ -359,8 +364,9 @@ export function TruthCard({
     landed.current = true;
     if (!from) return;
     truthSfx.revealed(kind, heat);
+    if (feast) truthSfx.feast(feast);
     haptic(heat === 3 ? [30, 60, 30, 60, 30] : 14);
-  }, [turning, from, kind, heat]);
+  }, [turning, from, kind, heat, feast]);
 
   /* ----- a finger on it ----- */
   const touch = useRef<{ id: number; x0: number; y0: number; at: number; on: boolean; seen: { t: number; x: number }[] } | null>(null);
@@ -454,7 +460,8 @@ export function TruthCard({
         }}
       >
         <div ref={flip} className="td-flip" data-turning={turning ? "" : undefined}>
-          <article className="td-card td-face" data-kind={kind} data-heat={heat}>
+          <article className="td-card td-face" data-kind={kind} data-heat={heat} data-fest={feast}>
+            {feast && <Garland season={feast} />}
             <header className="td-face-top">
               <span className={`kind-tag ${kind}`}>
                 <KindIcon kind={kind} />
