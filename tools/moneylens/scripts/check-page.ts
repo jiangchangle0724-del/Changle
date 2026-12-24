@@ -77,7 +77,7 @@ try {
   // --- where the page stops, it says at which step and with what kind of error, and nothing of the file (OBS-1)
   const pdfFile = { name: "statement.pdf", mimeType: "application/pdf", buffer: Buffer.from(makePdf([{ runs: PDF_RUNS }, { runs: [{ text: "Page 2 of 2", x: 72, y: 60 }] }])) };
   const lastSummary = async (): Promise<unknown> => JSON.parse(await page.locator("textarea").last().inputValue());
-  await page.getByText("页面第 3 版").waitFor();
+  await page.getByText("页面第 4 版").waitFor();
   assert.equal(await page.getByText("嵌在别的窗口里").count(), 0);
   // a place that lets no worker start (PDF.js reads in a worker: IMP-4): by an exception...
   await page.evaluate(`(() => { window.__Worker = window.Worker; window.Worker = function () { throw new DOMException("no workers here", "SecurityError"); }; })()`);
