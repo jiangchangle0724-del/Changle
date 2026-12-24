@@ -62,9 +62,11 @@ export function freshDeck(): DeckState {
     ending: null,
     paused: 0,
     tap: false,
+    still: false,
     ctlAt: 0,
     crateAt: 0,
     speakerAt: 0,
+    goneAt: 0,
     decksAt: 0,
     srcAt: 0,
   };

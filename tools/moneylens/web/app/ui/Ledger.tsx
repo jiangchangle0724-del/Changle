@@ -16,11 +16,11 @@ import type { Alias, Classified, Rule } from "../../../src/core/classify";
 import { NAME_MAX, nameOf, offerName, removeName, saveName, undoName, type NameOffer } from "../../../src/app/merchants";
 import { ownNames } from "../../../src/app/names";
 import { hold, lift } from "./lift";
-import { heldName, MerchantName, merchantText, wording } from "./MerchantName";
+import { asWorded, heldName, MerchantName, merchantText, wording } from "./MerchantName";
 import { Snack } from "./Snack";
-import { lineMerchant } from "../../../src/app/overview";
+import { lineMerchant, lineTitle, titleWords } from "../../../src/app/overview";
 import { fold } from "../../../src/core/text";
-import { repeatsName, tidyName } from "../../../src/core/tidyname";
+import { repeatsName } from "../../../src/core/tidyname";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t, type Key } from "../i18n";
@@ -47,7 +47,7 @@ const totalText = (sums: Map<string, number>) => [...sums].map(([currency, value
 /** A page's last few lines come with it: never a button to show a handful more. */
 const SPILL = 20;
 
-const SOURCE: Record<Classified["source"], Key> = { user: "sourceUser", pair: "sourcePair", rule: "sourceRule", alias: "sourceAlias", card: "sourceCard", dictionary: "sourceDictionary", ai: "sourceAi", none: "sourceNone" };
+const SOURCE: Record<Classified["source"], Key> = { user: "sourceUser", pair: "sourcePair", rule: "sourceRule", alias: "sourceAlias", card: "sourceCard", kind: "sourceKind", dictionary: "sourceDictionary", ai: "sourceAi", none: "sourceNone" };
 
 /** What the person can take back: the last category chosen, or the last rule made. */
 type Undo = { kind: "unpaired"; id: string; other: string } | { kind: "choice"; id: string; was: string | null; now: string | null } | { kind: "rule"; rule: Rule; changed: number }
@@ -382,7 +382,7 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
           }}>{t("ledgerRemoveTwice")}</button>
         </div>
         {seeTwice && <ul class="copy-list">{copies.map(({ txn, account }) => <li key={txn.id}>
-          <span class="copy-name">{merchantText(tidyName(txn.description))}</span><span class="amount">{moneyText(txn.amount, account.currency)}</span>
+          <span class="copy-name">{merchantText(lineTitle(txn))}</span><span class="amount">{moneyText(txn.amount, account.currency)}</span>
           <span class="list-sub">{dayText(txn.posted, today)}</span>
         </li>)}</ul>}
       </div>}
@@ -394,8 +394,8 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
         </div>
         {seeNear && <ul class="list">{near.map(({ txn, account, keeps }) => <li class="list-sub near-pair" key={txn.id}>
           <p>{dayText(txn.posted, today)} · {moneyText(txn.amount, account.currency)}</p>
-          <p>{t("ledgerNearKeeps")}: {keeps.description}</p>
-          <p>{t("ledgerNearCopy")}: {txn.description}</p>
+          <p>{t("ledgerNearKeeps")}: {wording(keeps)}</p>
+          <p>{t("ledgerNearCopy")}: {wording(txn)}</p>
           <div class="row">
             <button type="button" class="btn btn-quiet btn-small" onClick={() => dropNear([txn.id])}>{t("ledgerNearRemoveOne")}</button>
             <button type="button" class="btn btn-quiet btn-small" onClick={() => did(notACopy(store, txn.id, keeps.id))}>{t("ledgerNearNot")}</button>
@@ -639,7 +639,7 @@ function Line({ row, part, balance, merchantLines, all, open, toggle, categoryTe
   made: (undo: Undo) => void;
 }) {
   const { txn, account, classified } = row;
-  const said = classified.merchant ?? tidyName(txn.description), name = merchantText(said, own), worded = wording(txn.description);
+  const said = classified.merchant ?? lineTitle(txn), name = merchantText(said, own), worded = wording(txn);
   const [note, setNote] = useState(txn.note ?? "");
   const [words, setWords] = useState<string | null>(null);
   const [offer, setOffer] = useState<Offer | null>(null);
@@ -726,7 +726,7 @@ function Line({ row, part, balance, merchantLines, all, open, toggle, categoryTe
         <span class="list-main">
           <span><MerchantName name={said} own={own} /></span>
         </span>
-        {(classified.merchant !== undefined || name !== worded) && (open || !repeatsName(worded, name)) && (
+        {(classified.merchant !== undefined || name !== worded) && (open || ![name, said].some((n) => repeatsName(asWorded(titleWords(txn)), n))) && (
           <span class="list-sub line-words">{worded}</span>
         )}
         {/* (closed, what it is filed under and whose it is; who filed it is said once it is open) */}
@@ -780,7 +780,7 @@ function Line({ row, part, balance, merchantLines, all, open, toggle, categoryTe
                 <ul class="list">
                   {offer.changes.slice(0, 5).map((c) => (
                     <li class="list-sub" key={c.txn.id}>
-                      {t("ledgerRuleChange", { day: dayText(c.txn.posted, todayHere()), words: c.txn.description, from: categoryText(c.from.category), to: categoryText(c.to.category) })}
+                      {t("ledgerRuleChange", { day: dayText(c.txn.posted, todayHere()), words: wording(c.txn), from: categoryText(c.from.category), to: categoryText(c.to.category) })}
                     </li>
                   ))}
                 </ul>
@@ -988,6 +988,8 @@ function why(classified: Classified, store: Store): string {
     }
     case "card":
       return t("whyCard");
+    case "kind":
+      return t("whyKind", { words: classified.by ?? "" });
     case "alias":
     case "dictionary":
       return t("whyMerchant", { name: merchantText(classified.merchant ?? "", ownNames(store)) });

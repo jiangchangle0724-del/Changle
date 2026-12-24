@@ -64,6 +64,16 @@ for (const [phone, width, height] of [['iPhone', 844, 340], ['iPhone SE', 667, 3
     expect(seats.y + seats.height, 'the row of people is whole').toBeLessThanOrEqual(height);
   });
 
+// (a transition of a thousandth of a second is still one, on every element there is, for whatever changes: while one ran, an
+// iPhone set to less motion drew a box before and after things with nothing there, and a keypad's keys moved up by one)
+test('with less motion nothing is ever in transition', async ({ page }) => {
+  for (const path of ['/', '/tools/currency']) {
+    await page.goto(path);
+    await expect(page.locator('#shell')).toHaveCount(0);
+    expect(await page.evaluate(() => [...document.querySelectorAll('*')].flatMap(el => [null, '::before', '::after'].map(part => getComputedStyle(el, part).transitionDuration)).filter(time => time.split(',').some(t => parseFloat(t) > 0)).length)).toBe(0);
+  }
+});
+
 test('each place is where it was left', async ({ page }) => {
   await open(page, 'zh', players);
   await page.evaluate(() => window.scrollTo(0, 700));

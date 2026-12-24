@@ -22,7 +22,7 @@ def cloth_uv(P):
 def T_out(T,U,Y,A_): d=T.at(U(Y),A_,.01)-T.at(U(Y),A_,0.); return d/np.linalg.norm(d,axis=-1,keepdims=True)
 def straps(w,P,mat,a0=46,a1=128,width=.0065,na=120,thick=.002):
     for s_ in (1,-1):
-        i0,i1=int(round(a0/360*na)),int(round(a1/360*na)); p0=P[0,i0 if s_>0 else na-i0]; p1=P[0,i1 if s_>0 else na-i1]; L,F=w.over_shoulder(abs(p0[0]),abs(p1[0]),p0[1]-.004,p1[1]-.004,side=s_); w.ribbon(f'strap{s_}',L,F,width,mat,thick,soft_w=3.5)
+        i0,i1=int(round(a0/360*na)),int(round(a1/360*na)); p0=P[0,i0 if s_>0 else na-i0]; p1=P[0,i1 if s_>0 else na-i1]; L,F=w.over_shoulder(abs(p0[0]),abs(p1[0]),p0[1]-.009,p1[1]-.009,side=s_); w.ribbon(f'strap{s_}',L,F,width,mat,thick,soft_w=3.5)
 def pants(w,mat,top=.985,leg=.835):
     # (of the dress's own stuff: where a dance has the skirt ride up, it's the dress still)
     h=w.h; f=(h.v[:,1]<top)&(h.v[:,1]>leg-.03)&(h.fam('LeftForeArm')+h.fam('RightForeArm')+h.fam('LeftHand')+h.fam('RightHand')+h.fam('LeftArm')+h.fam('RightArm')<.2)&h.on; cut_=leg+.30*np.maximum(np.abs(h.v[:,0])-.06,0); phi=np.minimum(top-h.v[:,1],h.v[:,1]-cut_); phi=np.where(h.fam('LeftForeArm')+h.fam('RightForeArm')+h.fam('LeftHand')+h.fam('RightHand')+h.fam('LeftArm')+h.fam('RightArm')<.2,phi,-1.); w.shell('shorts',phi,.0034,mat,smooth=14,edge=.006,only=['Hips','Spine','LeftUpLeg','RightUpLeg'])
