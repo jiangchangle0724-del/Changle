@@ -5,7 +5,7 @@ import sys; sys.path.insert(0,__file__.rsplit('/',1)[0])
 from kit import *; import beauty, cv2
 from scipy.spatial import cKDTree
 from scipy.ndimage import gaussian_filter1d
-d=ict(); t,ft,src=tris(d['f'],d['ft']); mat=d['mat'][src]; v0=np.load(R/'v5.npy'); v=beauty.shape(v0); b=d['v'].astype(float)
+d=ict(); t,ft,src=tris(d['f'],d['ft']); mat=d['mat'][src]; v0=np.load(R/'v6.npy'); v=beauty.shape(v0); b=d['v'].astype(float)
 rg=np.random.default_rng(12)
 def ss(a,lo,hi): x=np.clip((a-lo)/(hi-lo),0,1); return x*x*(3-2*x)
 # ---- what hair lies on: skull, neck, shoulders (no ears), and a chest and back below them

@@ -1044,6 +1044,9 @@ Every buyer's page was a phone's, 560 px down the middle of a white screen. From
 
 ## 商家后台
 
+(A sheet that's a script of its own, like 休息几天's or a pasted list's, is fetched while the phone is idle, once its button
+is on the page; a tap that comes first shows on the button that it's on its way: `ui/soon.ts`.)
+
 The merchant's side as an app of its own (T81; from the scan Steve asked for on 2026-12-21: "是否使用简单轻松
 易懂"). Until then everything stood on one long page, a shop's panel after another, and an order was found by
 first knowing which group buy it came in.
@@ -1373,6 +1376,31 @@ much there is of it, what changes most, near its foot.
   until they're saved (`KeptChange`, for that version of it only), so a call or a closed page loses nothing; a tap on
   the way to any other page asks first. A draft has its 开始接单 there.
 
+## 把接龙搬过来
+
+Whoever sells in a group chat already has the list: names, prices, until when, where to pick up. Typing it all again, a
+good at a time, is what kept a new shop empty (T120, after the "move your shop" tools of Taobao and Shopify). So the
+first thing an empty editor offers, a new group buy's and a shop's own goods', is to paste it whole
+(`ui/PasteSheet.tsx`, which comes with its words, `i18n-paste.ts`, when it's wanted).
+
+- **The goods** (`src/engine/paste.ts`) are read by rules, on the phone, and the text is sent nowhere. It knows the ways
+  people write them: `$22`, `22刀`, `22元/盒`, `8块一份`, or no sign at all where the whole list has none (the number a
+  line ends with); a name with its price on the line below; `原价$20 特价$16`, `$22→$18`; `50个/袋`, `2个一份`, `约2lb一块`,
+  by the pound or the 100 g; sizes on one line or under one name, which are its options; 第二件半价, 买二送一; 限量, 每人限,
+  售罄; 过敏原 and 规格 lines; headings as sections; rows copied from a spreadsheet, by their headings or without. Other
+  people's orders after the list (WeChat's 接龙) are left alone, and so is what isn't goods. What can't be made out is
+  shown as left out, never guessed at.
+- **What else it says** (`src/engine/terms.ts`), each a line with a tick: the group buy's name, when it closes (the next
+  such day in Vancouver; the time that stands by the word), pickup places with their area and hours, what bringing it
+  costs, area by area where the list says so. A home kitchen's street and number goes where only confirmed customers
+  read it (门牌, T111), not on the public page. A page that has places already is offered them unticked.
+- **Looked over, then put in**: each good is a row with its name, price and how it's sold to put right, and a place for
+  its photo. Photos picked together go one to each good from the top; a tap on two of them changes them round. One the
+  shop has already (the same name and option) changes its price and nothing else, or is left as it is at the same price,
+  so next week's list can be pasted over this week's. It all goes into what's being written, to be saved there.
+- **A sheet closed by a slip** is as it was when it's opened again. The rules' tests are lists in the ways people write
+  them (`tests/paste.test.ts`, `tests/terms.test.ts`): one read wrong goes there first, then into the rules.
+
 ## 改了还没保存
 
 Every settings page of the back office does the same with a change until it's saved (T98, `ui/Unsaved.tsx`): 装修店铺,
@@ -1687,6 +1715,11 @@ money (no cut, paid straight to the merchant, free to open now), questions, and 
 (`/tuan/my/apply`), which also follows the page down once the first one has gone by. Home's call to
 merchants (看看怎么开店) and the line under a shop's and a group buy's page lead here.
 
+- **先试试** (T121): right under the first button, a box for the list they sell from in their group chat. Pasted, it's a
+  shop on a phone, before any sign-up: its goods (each a little picture of the phone's own until there's a photo), when it
+  closes, where it's picked up (`ui/TryList.tsx`, by the rules of 把接龙搬过来, fetched when the box is touched). 就用这几样
+  开店 goes on to the application and keeps the list on this phone for a month (`src/client/list.ts`): the ways to sell say
+  it's here, and the first empty editor opens with it, once by itself.
 - **Its own script and words**: `main.tsx` loads it only at `/tuan/sell`, with its words
   (`src/client/i18n-sell.ts`, checked by `tests/design.test.mjs` like the other two lists), so no
   other page downloads them.

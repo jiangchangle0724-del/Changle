@@ -187,6 +187,8 @@ export function makeStage(scene: THREE.Scene, renderer: THREE.WebGLRenderer, cam
   // (the mirror draws her again, without the things on the floor or in the air)
   const beamMat = new THREE.ShaderMaterial({ uniforms: { color: { value: new THREE.Color() }, strength: { value: 0 }, time: { value: 0 }, topY: { value: size.y }, wide: { value: size.x } }, vertexShader: BEAM.vertexShader, fragmentShader: BEAM.fragmentShader, transparent: true, depthWrite: false });
   glowing(beamMat);
+  // (its far side: the haze behind her, and she stands out against it. Its near side, in front of her, washed out her face)
+  beamMat.side = THREE.BackSide;
   // the follow spot: from above her canvas down to the floor round her
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.46, 4.4, 40, 1, true), beamMat);
   beam.position.y = 2.2;
@@ -239,7 +241,7 @@ export function makeStage(scene: THREE.Scene, renderer: THREE.WebGLRenderer, cam
       // the beat: a lift on each one, falling away before the next (the looks that flash)
       const lift = beat === null || still() ? 0 : Math.exp(-(beat - Math.floor(beat)) * 6) * Math.min(1, flashK);
       beam.position.x = spot.position.x = x;
-      beamMat.uniforms.strength.value = 0.16 * beamK * (1 + 0.5 * lift);
+      beamMat.uniforms.strength.value = 0.2 * beamK * (1 + 0.5 * lift);
       beamMat.uniforms.time.value = still() ? 0 : (performance.now() - t0) / 1000;
       poolMat.uniforms.strength.value = Math.min(0.45, 0.2 * beamK * (1 + 0.6 * lift));
       mat.uniforms.strength.value = 0.55;
@@ -281,9 +283,10 @@ export type Lamps = {
  * her eyes). `light`: an iPhone or iPad as the speaker (a smaller shadow map).
  */
 export function stageLight(scene: THREE.Scene, renderer: THREE.WebGLRenderer, light: boolean): Lamps {
-  const hemi = new THREE.HemisphereLight(0xfff0f4, 0x3a2440, 0.62);
-  const key = new THREE.DirectionalLight(0xfff0e2, 1.95);
-  key.position.set(1, 3.7, 4);
+  // (Dec 24: less of it from straight in front, so she has a lit side and a shaded one: white cloth had no folds left in it)
+  const hemi = new THREE.HemisphereLight(0xfff0f4, 0x2c1c34, 0.4);
+  const key = new THREE.DirectionalLight(0xfff0e2, 1.9);
+  key.position.set(1.9, 3.5, 3.7);
   key.target.position.set(0, 0.95, 0);
   key.castShadow = true;
   key.shadow.mapSize.setScalar(light ? 1024 : 2048);
@@ -292,7 +295,7 @@ export function stageLight(scene: THREE.Scene, renderer: THREE.WebGLRenderer, li
   key.shadow.normalBias = 0.006;
   key.shadow.radius = 4;
   key.shadow.intensity = 0.85;
-  const fill = new THREE.DirectionalLight(0xffe4ee, 0.85);
+  const fill = new THREE.DirectionalLight(0xffe4ee, 0.5);
   fill.position.set(-2.4, 1.2, 3.6);
   const left = new THREE.DirectionalLight(0xffffff, RIM);
   left.position.set(-3, 2.3, -2.2);
@@ -332,7 +335,7 @@ export function stageLight(scene: THREE.Scene, renderer: THREE.WebGLRenderer, li
   panel(0xffd9c0, 1.2, 16, 4, 0, -8, 9);
   const pmrem = new THREE.PMREMGenerator(renderer);
   let seen: THREE.WebGLRenderTarget | null = null;
-  scene.environmentIntensity = 0.55;
+  scene.environmentIntensity = 0.62;
   const c = new THREE.Color();
   const hsl = { h: 0, s: 0, l: 0 };
   return {
