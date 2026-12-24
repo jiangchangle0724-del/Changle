@@ -267,7 +267,7 @@ export function Currency({ q = "" }: { q?: string }) {
         lang={lang}
         title={zh ? "货币" : "Currencies"}
         kept={codes.map((c) => ({ id: c, name: nameOf(c, lang), hint: c }))}
-        more={missing.map((c) => ({ id: c.code, name: c[lang], other: c.code, find: `${c.code} ${c.zh} ${c.en}` }))}
+        more={missing.map((c) => ({ id: c.code, name: c[lang], other: c.code }))}
         full={!missing.length}
         onOrder={(ids) => {
           touch();
@@ -288,8 +288,6 @@ export function Currency({ q = "" }: { q?: string }) {
         words={{
           hint: zh ? "按住左边拖动换顺序。" : "Hold the grip to reorder.",
           add: zh ? "加货币" : "Add a currency",
-          find: zh ? "找货币" : "Find a currency",
-          none: zh ? "没有这种货币" : "No such currency",
           full: zh ? "都加上了" : "They're all here",
         }}
       />
