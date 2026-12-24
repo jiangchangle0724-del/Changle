@@ -63,8 +63,8 @@ export default async (h) => {
 };
 
 const evening = async (h) => {
-  // (GitHub's Macs take minutes over a picture: there the film has to do, and one picture of the keyboard)
-  const look = (name) => (REAL ? null : h.shot(name));
+  // (the finger takes a picture in a few seconds; Safari's own driver needs minutes for one on GitHub's Macs)
+  const look = (name) => (REAL && process.env.HAND === "driver" ? null : h.shot(name));
   const which = (re) => h.js(`[...document.querySelectorAll("button")].findIndex((b) => ${re}.test(b.textContent.trim()) && b.offsetWidth > 0 && !b.disabled)`);
   const press = async (re, off) => {
     for (const end = Date.now() + 8000; ; await h.wait(150)) {
@@ -98,21 +98,26 @@ const evening = async (h) => {
   // the shelf under a finger
   const cut = h.film("film");
   await h.wait(900);
+  await h.js(WATCH);
   if (REAL) {
     const a = await settled();
     await h.drag(".pi-shelf-track", [[-40, 0], [-80, 1], [-120, 2], [-150, 2]], 420);
     const b = await settled();
     h.check(right(b) && b.name !== a.name, `pushed along: ${a.name} to ${b.name}, and that is the one chosen (${JSON.stringify(b)})`);
+    await look("2-pushed");
     await h.drag(".pi-shelf-track", [[-70, 0], [-160, 0]], 90);
     const c = await settled();
     h.check(right(c) && c.name !== b.name, `flicked: on to ${c.name} (${JSON.stringify(c)})`);
   }
-  await h.js(WATCH);
   await h.drag(".pi-shelf-track", [[1, -40], [3, -120]], 260);
   await h.wait(3500);
   const d = await settled();
   h.check(right(d) && (await h.js(STILL)), `pushed up: nothing has moved (${JSON.stringify(d)})`);
-  h.say("where everything was, from the push on:", JSON.stringify(await h.js(SAW)));
+  // (the first swipe is no tap to an iPhone, so there is no sound yet: a line that said so pushed the whole shelf down, 2026-12-24)
+  const saw = await h.js(SAW);
+  const [ys, tall] = [saw.map((r) => r[5]).filter((y) => y !== undefined), saw.map((r) => r[6] - r[1]).filter((x) => x >= 0)];
+  h.check(Math.max(...ys) - Math.min(...ys) < 1 && Math.max(...tall) < 1, `and all the while the shelf stood where it stands (${Math.min(...ys)} to ${Math.max(...ys)}, ${Math.max(...tall)} taller than the glass)`);
+  h.say("where everything was, from the first push on:", JSON.stringify(saw));
   h.say("heights:", JSON.stringify(await h.js(TALL)));
   let t = await ticks();
   let own;
@@ -128,6 +133,8 @@ const evening = async (h) => {
   h.check(await h.seen(".pi-own-form input", 5000), "a pad of their own opens");
   await h.wait(1000);
   await h.tap(".pi-own-form input");
+  // (on a slow Mac the keyboard is seconds behind the finger)
+  if (REAL) h.check(await h.until("visualViewport.height < innerHeight - 120", 15000), `the keyboard is up, and leaves ${await h.js("Math.round(visualViewport.height)")} of ${await h.js("innerHeight")}`);
   await h.wait(1500);
   const words = ["老王的假发", "楼下奶茶店", "永远修不好的打印机", "小美的前男友", "阿强的拖鞋", "去年圣诞节那次唱歌"];
   for (const [n, w] of words.entries()) {
