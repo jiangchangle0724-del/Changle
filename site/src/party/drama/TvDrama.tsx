@@ -75,13 +75,13 @@ export default function TvDrama({ v, sound }: TvViewProps<DramaView>) {
   const clips = useMemo(() => {
     const reel = cam.reel.current;
     if (v.phase !== "end" || !reel) return [];
-    return cam.acts.current
-      .slice(-5)
-      .map((a) => {
-        const clip = reel.best(a.key, 1)[0];
-        return clip ? { clip, title: billed(a.title, zh) } : null;
-      })
-      .filter((c): c is { clip: Clip; title: string } => !!c);
+    // (不 NG 挑战: an act is several teams' goes, so two from each, in the order they happened)
+    return cam.acts.current.slice(-5).flatMap((a) =>
+      reel
+        .best(a.key, v.way === "ng" ? 2 : 1)
+        .sort((x, y) => x.moment.at - y.moment.at)
+        .map((clip): { clip: Clip; title: string } => ({ clip, title: billed(a.title, zh) })),
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [v.phase === "end", v.round, cam.state]);
   // 跟读: the line the act is on, and the twist's own moment before the next one
@@ -140,7 +140,7 @@ export default function TvDrama({ v, sound }: TvViewProps<DramaView>) {
       {v.phase === "setup" && !v.own?.writing && <Setup v={v} cam={cam} />}
       {staged && !v.own?.writing && <Theatre v={v} cue={cue} holding={hold.holding} actors={casting.on ? [] : actors} sound={sound} filming={cam.state === "on"} look={lookOf(staging, stepOf(v, cue), v.cast.length)} />}
       {v.phase === "brief" && ng && <TvNgBrief v={v} a={ng} sound={sound} />}
-      {v.phase === "act" && ng && <TvNgAct v={v} a={ng} actors={actors} sound={sound} look={lookOf(staging, 0, v.cast.length)} />}
+      {v.phase === "act" && ng && <TvNgAct v={v} a={ng} actors={actors} sound={sound} look={lookOf(staging, 0, v.cast.length)} filming={cam.state === "on"} />}
       {v.phase === "brief" && !ng &&
         (casting.on ? (
           <div className="tvd-casting">
