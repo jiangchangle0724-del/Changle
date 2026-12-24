@@ -6,12 +6,14 @@ import { fits, ORDER_URL, phone, putAway, shopOf, still, word } from "./help.ts"
 
 test.afterEach(putAway);
 const NET = { "cf-connecting-ip": "198.51.100.96" };
+/** One place to pick up: nothing to choose at checkout. */
+const HERE = { points: [{ name: "本拿比 · Metrotown", address: "", hours: "周六 2–5pm" }], rules: [] };
 
 for (const viewport of [{ width: 320, height: 640 }, { width: 390, height: 844 }])
   test(`three shops' goods, one order after the other, at ${viewport.width}`, async ({ browser, request }) => {
     const w = word();
     const shops = [];
-    for (const name of [`甲油 ${w}`, `发圈 ${w}`, `香皂 ${w}`]) shops.push(await shopOf(request, "salon", [name]));
+    for (const name of [`甲油 ${w}`, `发圈 ${w}`, `香皂 ${w}`]) shops.push(await shopOf(request, "salon", [name], {}, HERE));
     const page = await phone(browser, { viewport, extraHTTPHeaders: NET });
     await page.goto("/tuan/?kind=salon");
     for (const name of ["甲油", "发圈", "香皂"]) await page.locator(".home-all .good-cell", { hasText: `${name} ${w}` }).getByRole("button", { name: `加一份 ${name} ${w}` }).click();
@@ -61,7 +63,7 @@ for (const viewport of [{ width: 320, height: 640 }, { width: 390, height: 844 }
 
 test("one shop's goods: nothing about others; a cart that can't be ordered any more isn't offered", async ({ browser, request }) => {
   const w = word();
-  const one = await shopOf(request, "salon", [`甲油 ${w}`]);
+  const one = await shopOf(request, "salon", [`甲油 ${w}`], {}, HERE);
   const page = await phone(browser, { viewport: { width: 390, height: 844 }, extraHTTPHeaders: NET });
   await page.goto("/tuan/?kind=salon");
   await page.locator(".home-all .good-cell", { hasText: `甲油 ${w}` }).getByRole("button", { name: `加一份 甲油 ${w}` }).click();
