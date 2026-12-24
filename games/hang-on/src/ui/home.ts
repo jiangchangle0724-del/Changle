@@ -18,10 +18,12 @@ import { itemArt, star } from './glyphs';
 import { icon, type IconName } from './icons';
 import { mountLogo } from './logo';
 import { leaders } from '../party';
+import type { Strip } from '../host/today';
 import { chaseCard } from './chase';
 import { plates } from './party';
 import { nightArt } from './party-art';
 import { shot, shotUrl } from './shots';
+import { todayCard, todayStrip } from './today';
 
 export type HomeKind = 'host' | 'join' | 'pad' | 'tv';
 export interface HomeModel {
@@ -49,6 +51,8 @@ export interface HomeModel {
   turned?: boolean;
   /** 来追我（12-24）：自己发出去的影子有人追过了，一句话说是谁、追上没有。 */
   news?: { text: string; look: Look };
+  /** 追今天的第一名（12-24）：一个人在平常的大厅里，卡片上面一条说今天的每日一关：第一名是谁、被谁抢走了。 */
+  strip?: Strip;
 }
 export interface HomeActions {
   start(): void;
@@ -95,6 +99,8 @@ export function startOf(m: Menu, o: { offline?: boolean | 'host'; busy?: boolean
   if (m.list && !m.list.length) return { text: tr('这个人数没有关', 'No levels for this many'), act: null, ic: null };
   // 来追我：链接带来的影子在等
   if (m.chase && !m.chase.own) return { text: tr('开始追', 'Chase'), act: m.canStart && !o.busy ? 'start' : null, ic: 'run' };
+  // 每日一关：第一名（别人）在旁边等
+  if (m.daily?.on && m.daily.today?.top && !m.daily.today.top.me) return { text: tr('开始追', 'Chase'), act: m.canStart && !o.busy ? 'start' : null, ic: 'run' };
   return { text: tr('开始', 'Start'), act: m.canStart && !o.busy ? 'start' : null, ic: 'play' };
 }
 
@@ -198,7 +204,7 @@ export function mountHome(parent: HTMLElement, kind: HomeKind, act: HomeActions)
   // 关卡卡片、开始
   const prev = h('button', { class: 'disc', id: 'levelPrev', click: tick(() => act.cmd({ do: 'level', d: -1 })) }, icon('left'));
   const next = h('button', { class: 'disc', id: 'levelNext', click: tick(() => act.cmd({ do: 'level', d: 1 })) }, icon('right'));
-  const card = h('button', { class: 'level-card', id: 'levelCard', click: tick(() => (last?.menu.chase && act.chase ? act.chase.board() : act.map())) });
+  const card = h('button', { class: 'level-card', id: 'levelCard', click: tick(() => (last?.menu.chase && act.chase ? act.chase.board() : last?.menu.daily?.today ? act.daily() : act.map())) });
   const start = h('button', { class: 'key sun big', id: 'startBtn' });
   let startAct: ReturnType<typeof startOf>['act'] = null;
   start.addEventListener('click', () => {
@@ -236,11 +242,13 @@ export function mountHome(parent: HTMLElement, kind: HomeKind, act: HomeActions)
     act.cmd({ do: 'party', on: !v.on });
   });
   // 来追我（12-24）：不想追的人有一个看得见的出口
-  const leaveChase = h('button', { class: 'key night off', id: 'chaseLeave', hidden: true, click: tick(() => act.chase?.leave()) });
+  const leaveChase = h('button', { class: 'key night off', id: 'chaseLeave', hidden: true, click: tick(() => (last?.menu.chase ? act.chase?.leave() : act.cmd({ do: 'daily', on: false }))) });
   const news = h('button', { class: 'chase-news', id: 'chaseNews', hidden: true, click: tick(() => act.chase?.news()) });
+  // 今天的每日一关（12-24）：有人来追过的那一条在的时候先让它
+  const strip = h('button', { class: 'chase-news today-news', id: 'todayStrip', hidden: true, click: tick(act.daily) });
   const go = h('div', { class: 'go' }, night, leaveChase, start);
   const why = h('p', { class: 'why', id: 'lobbyLine' });
-  const deck = h('div', { class: 'deck' }, news, h('div', { class: 'level-row' }, prev, card, next), go, why, ...(kind === 'tv' ? [kb] : []));
+  const deck = h('div', { class: 'deck' }, news, strip, h('div', { class: 'level-row' }, prev, card, next), go, why, ...(kind === 'tv' ? [kb] : []));
 
   // 电视：一直挂着的扫码那一块
   const qr = h('div', { class: 'qr', id: 'qr', role: 'img' });
@@ -277,6 +285,18 @@ export function mountHome(parent: HTMLElement, kind: HomeKind, act: HomeActions)
       label(back, tr('回桌上', 'Table'), act.table?.ends ? tr('结束这局，回到桌上', 'End this game, back to the table') : tr('回到桌上', 'Back to the table'));
       label(hall, tr('大厅', 'Home'), tr('回大厅', "Back to changle.ca's home page"));
       label(turn, tr('转回竖着', 'Upright'), tr('把画面转回竖着的', 'Turn the picture upright again'));
+    });
+    // 一个人在每日一关上：点卡片就是榜；平常的大厅里有那一条：右上角都不用再放一个
+    const tv = menu.party?.on || menu.chase ? undefined : menu.daily?.on ? menu.daily.today : undefined;
+    strip.hidden = !m.strip || !!m.news;
+    daily.hidden = !!tv || !strip.hidden;
+    when('strip', [m.strip, menu.daily?.name, m.strip && m.people.find((p) => p.me)], () => {
+      if (!m.strip) return;
+      const mine = m.people.find((p) => p.me);
+      const s = todayStrip(m.strip, pickLang(menu.daily?.name ?? { zh: '', en: '' }), mine ? { look: mine.look, color: mine.color } : null);
+      strip.className = s.cls;
+      strip.replaceChildren(...s.kids);
+      strip.setAttribute('aria-label', s.label);
     });
     when('daily', menu.daily?.on, () => label(daily, menu.daily?.on ? tr('今日排行', 'Today') : tr('每日一关', 'Daily'), menu.daily?.on ? tr('今天的排行榜', "Today's board") : tr('每日一关', 'Daily level')));
     const g = menu.gacha;
@@ -325,18 +345,19 @@ export function mountHome(parent: HTMLElement, kind: HomeKind, act: HomeActions)
     const pv = menu.party;
     night.hidden = !pv || (!pv.on && (menu.side !== 'multi' || menu.players < 2));
     const cv = pv?.on ? undefined : menu.chase;
-    leaveChase.hidden = !cv || !act.chase;
-    when('leave', 0, () => {
-      leaveChase.replaceChildren(icon('climb'), h('span', { text: tr('自己玩', 'Just play') }));
-      leaveChase.setAttribute('aria-label', tr('不追了，自己玩', 'Skip the chase and just play'));
+    leaveChase.hidden = !(cv && act.chase) && !tv;
+    when('leave', !!cv, () => {
+      leaveChase.replaceChildren(icon(cv ? 'climb' : 'map'), h('span', { text: cv ? tr('自己玩', 'Just play') : tr('别的关', 'Levels') }));
+      leaveChase.setAttribute('aria-label', cv ? tr('不追了，自己玩', 'Skip the chase and just play') : tr('不玩每日一关了，回到平常的关', 'Leave the daily level and go back to the others'));
     });
     news.hidden = !m.news || !!pv?.on;
     when('news', m.news, () => m.news && news.replaceChildren(avatar(m.news.look, '#ffa53c', 46, 'ava', 'cheer'), h('span', { class: 'tx', text: m.news.text }), icon('right')));
     go.classList.toggle('duo', !night.hidden || !leaveChase.hidden);
     when('night', [pv?.on, !!pv?.at], drawNight);
     card.classList.toggle('night', !!pv?.on);
-    card.classList.toggle('chase', !!cv);
-    when('card', [menu.level, menu.side, menu.mode, menu.tier, menu.holiday, menu.teams, menu.daily?.on, menu.custom?.on, pv?.on ? pv : 0, cv ?? 0], () => {
+    card.classList.toggle('chase', !!cv || !!tv?.top);
+    card.classList.toggle('today', !!tv);
+    when('card', [menu.level, menu.side, menu.mode, menu.tier, menu.holiday, menu.teams, menu.daily?.on, menu.custom?.on, pv?.on ? pv : 0, cv ?? 0, tv ?? 0, mine?.color], () => {
       if (pv?.on) {
         // 派对夜：今晚的五局排在卡片上；打到一半的写打到哪儿、谁领先
         const lead = pv.rows.filter((r) => leaders(pv).includes(r.key)).map((r) => r.name);
@@ -365,6 +386,13 @@ export function mountHome(parent: HTMLElement, kind: HomeKind, act: HomeActions)
         // 来追我：谁在等、他几秒、几个人追过；点一下看榜
         card.replaceChildren(...chaseCard(cv, pic, pickLang(l.name)));
         card.setAttribute('aria-description', tr('点一下，看谁追过', 'Tap to see who has tried'));
+        prev.disabled = next.disabled = true;
+        return;
+      }
+      if (tv) {
+        // 追今天的第一名：谁在上面、他几秒、自己第几；点一下看榜
+        card.replaceChildren(...todayCard(tv, pic, pickLang(l.name), mine?.color ?? '#f28ca6'));
+        card.setAttribute('aria-description', tr('点一下，看今天的排行榜', "Tap to see today's board"));
         prev.disabled = next.disabled = true;
         return;
       }

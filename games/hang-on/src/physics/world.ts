@@ -2690,14 +2690,16 @@ export class Sim {
   }
 
   /** 大厅里站着不走开：挥手的反冲会把人一点点推到台子边上，这里慢慢拉回原位。只有大厅用，玩的时候不叫。 */
-  stayNear(i: number, x: number, dt: number): void {
+  stayNear(i: number, x: number, dt: number, y?: number): void {
     const p = this.players[i];
     if (!p || p.dead) return;
-    const off = x - p.body.x;
-    if (Math.abs(off) < 3) return;
     const v = p.rb.linvel();
-    const want = Math.max(-180, Math.min(180, off * 5));
-    p.rb.setLinvel({ x: v.x + (want - v.x) * Math.min(1, dt * 9), y: v.y }, true);
+    const pull = (off: number, now: number): number => now + (Math.max(-180, Math.min(180, off * 5)) - now) * Math.min(1, dt * 9);
+    const off = x - p.body.x;
+    // 起点就在失重区里的关（太空站，12-24）：没有重力把他留在台子上，上下也拉着，不然一会儿就飘出画面了
+    const up = p.floating && y !== undefined ? pull(y - p.body.y, v.y) : v.y;
+    if (Math.abs(off) < 3 && up === v.y) return;
+    p.rb.setLinvel({ x: Math.abs(off) < 3 ? v.x : pull(off, v.x), y: up }, true);
   }
 
   /**

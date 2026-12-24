@@ -1,6 +1,7 @@
 /** 来追我（12-24）：发上来的影子怎么收拾、时间怎么写、差几秒怎么算、聊天里的标题。 */
 import { describe, expect, test } from 'vitest';
-import { chaseBoot, chaseId, chaseLines, chaseTime, chaseWords, CHASE_MAX_BODY, CHASE_MAX_S, CHASE_PATH, CHASE_RE, cleanChase, cleanChaseRun, faster, FRAME_BYTES, FRAME_HZ, gapOf, outcomeOf, type ChaseRow, type ChaseView } from './chase';
+import { chaseBoot, chaseId, chaseLines, chaseTime, chaseWords, CHASE_MAX_BODY, CHASE_MAX_S, CHASE_PATH, CHASE_RE, cleanChase, cleanChaseRun, faster, gapOf, outcomeOf, type ChaseRow, type ChaseView } from './chase';
+import { FRAME_BYTES, FRAME_HZ } from './climb';
 import { DEFAULT_LOOK } from './look';
 
 const frames = (seconds: number): string => btoa('\x01'.repeat(Math.round(seconds * FRAME_HZ) * FRAME_BYTES));

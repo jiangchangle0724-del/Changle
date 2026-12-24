@@ -17,6 +17,7 @@ import { rttLevel } from '../net/latency';
 import { CODE_RE, type Cast, type FatalKey, type Menu, type MenuPerson, type PadCmd, type PadStatus, type RoomView } from '../net/protocol';
 import { PLAYER_COLORS } from '../physics/config';
 import { installReports, watchCanvas, type ReportContext } from '../report';
+import { crowned, isFirst } from '../today';
 import { buzz, remember } from '../ui/dom';
 import { openCoach, taught, teachAgain, wayIn, type Coach } from '../ui/coach';
 import { boardTitle, fetchBoard } from '../ui/daily-board';
@@ -450,15 +451,19 @@ const results = mountResults(
 );
 function resultsModel(m: Menu): ResultsModel | null {
   if (!m.results) return null;
+  // 今天的第一名就是自己：手柄上蹦的那一个也戴着皇冠
+  const mine = m.daily?.today && isFirst(m.daily.today) ? crowned(look) : look;
   return {
     r: m.results,
-    people: (m.names ?? []).map((n) => ({ name: n.name, color: n.color, look: n.seat === mySeat ? look : cleanLook(n.look ?? null), ...(n.seat === mySeat ? { me: true } : {}) })),
+    people: (m.names ?? []).map((n) => ({ name: n.name, color: n.color, look: n.seat === mySeat ? mine : cleanLook(n.look ?? null), ...(n.seat === mySeat ? { me: true } : {}) })),
     ...(m.par ? { par: m.par } : {}),
-    level: pickLang(m.level.title ?? m.level.name),
+    level: m.daily?.on ? `${tr('每日一关', 'Daily level')} · ${pickLang(m.level.name)}` : pickLang(m.level.title ?? m.level.name),
     hasNext: m.hasNext,
     ...(m.rain ? { rain: true } : {}),
     ...(m.replay ? { replay: m.replay } : {}),
     ...(m.daily?.on ? { board: true } : {}),
+    // 电视上一个人追今天的第一名：手柄上也写差几秒、第几名
+    ...(m.daily?.today ? { today: m.daily.today } : {}),
     ...(m.chase ? { chase: m.chase } : {}),
     ...(m.party?.on ? { party: m.party, me: mySeat } : {}),
   };
