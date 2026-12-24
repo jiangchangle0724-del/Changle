@@ -180,7 +180,7 @@ function FilmSheet({ c, open, to = null, onHere, onClose }: { c: Classic; open: 
   );
 }
 
-/** Every phone at the table, while the original is on the big screen: pause it, turn it up or down, close it. */
+/** Every phone at the table, while the original is on the big screen: pause it, ten seconds back or on, turn it up or down, close it. */
 export function FilmRemote({ v, send, now }: { v: DramaView; send: (rest: Record<string, unknown>) => void; now: () => number }) {
   const { lang } = useStore();
   const zh = lang === "zh";
@@ -217,7 +217,7 @@ export function FilmRemote({ v, send, now }: { v: DramaView; send: (rest: Record
           <Film size={18} strokeWidth={2.4} />
         </i>
         <p>
-          <strong>{f.say === "bad" ? (zh ? "这段现在放不了" : "It won't play") : f.paused ? (zh ? "电视上的原片停着" : "Paused on the TV") : zh ? "电视上正在放原片" : "The original is on the TV"}</strong>
+          <strong>{f.say === "bad" ? (zh ? "这段现在放不了" : "It won't play") : f.paused ? (zh ? "原片停着" : "Paused on the TV") : zh ? "电视在放原片" : "The original is on the TV"}</strong>
           <span className="tabular">{f.say === "tap" ? (zh ? "没声音？拿遥控器或鼠标点一下电视画面" : "No sound? Click once on the TV") : all ? `${mmss(Math.min(at, all))} / ${mmss(all)}` : zh ? c.show.zh : c.show.en}</span>
         </p>
         <button type="button" className="dm-film-x" onClick={() => send({ do: "close" })} aria-label={zh ? "关掉原片" : "Close the original"}>
@@ -228,9 +228,15 @@ export function FilmRemote({ v, send, now }: { v: DramaView; send: (rest: Record
       {f.say !== "bad" && v.ng?.act && v.phase === "brief" && <HereButton off={at < 4} onHere={() => send({ do: "here" })} />}
       {f.say !== "bad" && (
         <div className="dm-film-keys">
+          <button type="button" className="dm-film-hop" disabled={at < 1} onClick={() => (haptic(10), send({ do: "back" }))} aria-label={zh ? "退回 10 秒" : "Back 10 seconds"}>
+            {zh ? "退 10 秒" : "−10 s"}
+          </button>
           <button type="button" className="dm-film-play" onClick={() => (haptic(12), send({ do: f.paused ? "play" : "pause" }))}>
             {f.paused ? <Play size={20} fill="currentColor" aria-hidden="true" /> : <Pause size={20} fill="currentColor" aria-hidden="true" />}
             {f.paused ? (zh ? "接着放" : "Play") : zh ? "暂停" : "Pause"}
+          </button>
+          <button type="button" className="dm-film-hop" onClick={() => (haptic(10), send({ do: "on" }))} aria-label={zh ? "往前 10 秒" : "On 10 seconds"}>
+            {zh ? "进 10 秒" : "+10 s"}
           </button>
           {bili ? (
             <p>{zh ? "B 站的视频在这儿调不了音量，用电视遥控器调" : "Bilibili's volume can't be set from here: use the TV's remote"}</p>
@@ -277,7 +283,7 @@ export function TvFilm({ v, zh, now, say }: { v: DramaView; zh: boolean; now: ()
       <div className="tvd-film-screen">
         {clip && f.say !== "bad" && (
           <Suspense fallback={null}>
-            <Player key={clip[0]} id={clip[0]} secs={clip[1]} at={at} to={f.to} paused={f.paused} vol={f.vol} bare onAt={(secs) => live.current.say({ n: f.n, is: "at", secs })} say={(is) => live.current.say({ n: f.n, is })} />
+            <Player key={clip[0]} id={clip[0]} secs={clip[1]} at={at} to={f.to} paused={f.paused} vol={f.vol} hops={f.hops} bare onAt={(secs) => live.current.say({ n: f.n, is: "at", secs })} say={(is) => live.current.say({ n: f.n, is })} />
           </Suspense>
         )}
         {f.say === "bad" && <p className="tvd-film-no">{zh ? "这段原片现在放不了，直接开演吧！" : "The original won't play right now. On with the show!"}</p>}
@@ -291,7 +297,7 @@ export function TvFilm({ v, zh, now, say }: { v: DramaView; zh: boolean; now: ()
         <Film size={34} strokeWidth={2.2} aria-hidden="true" />
         <strong>{zh ? c.show.zh : c.show.en}</strong>
         <span>{zh ? c.title.zh : c.title.en}</span>
-        <em>{f.say === "tap" ? (zh ? "点一下电视画面，就有声音" : "Click here once for the sound") : v.ng?.act && v.phase === "brief" ? (f.to ? (zh ? "台词、表情，记住了吗？" : "The words, the faces: got them?") : zh ? "看够了，在手机上点「就演到这里」" : "Seen enough? Tap “Stop” on a phone: that's your scene") : zh ? "手机上能暂停、调音量、关掉" : "Pause, volume and close are on your phones"}</em>
+        <em>{f.say === "tap" ? (zh ? "点一下电视画面，就有声音" : "Click here once for the sound") : v.ng?.act && v.phase === "brief" ? (f.to ? (zh ? "台词、表情，记住了吗？" : "The words, the faces: got them?") : zh ? "看够了，在手机上点「就演到这里」" : "Seen enough? Tap “Stop” on a phone: that's your scene") : zh ? "手机上能暂停、倒回、调音量、关掉" : "Your phones can pause it, go back, turn it up or close it"}</em>
       </footer>
     </div>
   );

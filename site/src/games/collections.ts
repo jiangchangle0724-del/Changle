@@ -5,7 +5,7 @@ import { GAMES, GAME_BY_ID, type GameId, type GameMeta } from "./registry";
 const available = (g: GameMeta) => g.ready && !g.hidden;
 const games = GAMES.filter(available);
 const featured = (g: GameMeta) => Number(g.category === "online" || !!g.stage || !!g.speaker);
-const icebreakers: GameId[] = ["superlatives", "undercover", "postit", "punchline", "straightface", "crack", "orderup", "draw", "tune"];
+const icebreakers: GameId[] = ["superlatives", "undercover", "postit", "punchline", "straightface", "crack", "passphrase", "draw", "tune"];
 
 function collection(id: CollectionId, intro: T, seoTitle: string, pick: GameMeta[]) {
   return {

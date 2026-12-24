@@ -279,7 +279,7 @@ def table(browser):
                 g.wait_for_timeout(500)
                 g.locator("dialog[open] .po-pen").tap(timeout=1500)
                 g.locator("dialog[open] .po-pen").fill(rnd.choice(["在厕所睡着过", "把盐当成糖", "坐过站还假装没事"]) + str(rnd.randrange(99)), timeout=1500)
-                tap(g.locator("dialog[open] .po .ui-button-primary"))
+                tap(g.locator("dialog[open]:has(.po) .ui-button-primary"))
                 g.wait_for_timeout(400)
                 g.keyboard.press("Escape")
             elif a == "reload":
@@ -464,7 +464,7 @@ def who(browser):
                 if rnd.random() < 0.7:
                     pg.locator(".po-pen").tap(timeout=1200)
                     pg.locator(".po-pen").fill(rnd.choice(["在厕所睡着过", "把盐当成糖", "坐过站还假装没事", "told my mom I was at the library for three whole years and never set foot in it"]))
-                    pg.locator(".po .ui-button-primary").tap(timeout=1200)
+                    pg.locator("dialog[open]:has(.po) .ui-button-primary").tap(timeout=1200)
                 pg.wait_for_timeout(500)
                 shut()
             elif a == "count" and s["phase"] == "guess":
@@ -609,7 +609,7 @@ def hunt(browser):
                     g.wait_for_timeout(500)
                     g.locator("dialog[open] .po-pen").tap(timeout=1500)
                     g.locator("dialog[open] .po-pen").fill(rnd.choice(["在厕所睡着过", "把盐当成糖", "坐过站还假装没事"]) + str(rnd.randrange(99)), timeout=1500)
-                    tap(g.locator("dialog[open] .po .ui-button-primary"))
+                    tap(g.locator("dialog[open]:has(.po) .ui-button-primary"))
                     g.wait_for_timeout(400)
                     g.keyboard.press("Escape")
             elif a == "settings":

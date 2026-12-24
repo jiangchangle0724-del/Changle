@@ -15,7 +15,7 @@ import type { CrateSong, DeckState, DjPhase, Mix, Source, SongReq, StyleId, Trac
 import type { LcColor, LcPending } from "./lastcard/cards";
 import type { BestLine, How, TitleId } from "./punchline";
 import type { SongCard } from "./songs";
-import type { Owner, Team, Turn } from "./orderup/rules";
+import type { Owner, Team, Three, Turn, WordLang } from "./passphrase/rules";
 import type { Fall as Laugh, RoundLog as LaughLog } from "./crack/rules";
 import type { Fall, RoundLog, Stretch } from "./spill/rules";
 import type { StraightFaceView } from "./straightface/types";
@@ -48,7 +48,7 @@ export type GameId =
   | "hide"
   | "lastcard"
   | "straightface"
-  | "orderup"
+  | "passphrase"
   | "spill"
   | "crack"
   | "dance"
@@ -57,7 +57,7 @@ export type GameId =
  * Every game, in the same spectrum order as the front door's board. New games that aren't on the
  * board yet go on the end (a table's `front` is an index into this list).
  */
-export const ONLINE_GAMES: GameId[] = ["truth", "rogue", "trip", "superlatives", "king", "drama", "postit", "limbo", "prompts", "euchre", "dice", "freeze", "wheel", "undercover", "tune", "punchline", "draw", "dj", "hide", "lastcard", "straightface", "dance", "hangon", "orderup", "spill", "crack"];
+export const ONLINE_GAMES: GameId[] = ["truth", "rogue", "trip", "superlatives", "king", "drama", "postit", "limbo", "prompts", "euchre", "dice", "freeze", "wheel", "undercover", "tune", "punchline", "draw", "dj", "hide", "lastcard", "straightface", "dance", "hangon", "passphrase", "spill", "crack"];
 export const ONLINE_MIN: Record<GameId, number> = {
   truth: 2,
   drama: 1,
@@ -80,7 +80,7 @@ export const ONLINE_MIN: Record<GameId, number> = {
   hide: 2,
   lastcard: 2,
   straightface: 3,
-  orderup: 2,
+  passphrase: 2,
   spill: 2,
   crack: 2,
   dance: 1,
@@ -273,7 +273,6 @@ export type TruthView = {
 };
 
 export type UcRole = "civ" | "uc" | "blank";
-/** 暗号上菜 */
 /** 憋住别笑: everyone's phone watches its owner (engine/games/crack.ts). Times in `fell` and `log` are ms into the round. */
 export type CrackView = {
   id: "crack";
@@ -329,36 +328,44 @@ export type SpillView = {
   nextAt: number;
 };
 
-export type OrderUpView = {
-  id: "orderup";
-  phase: "setup" | "call" | "pick" | "end";
-  lang: "zh" | "en";
-  pack: "all" | "van";
+/** 接头暗号 */
+export type PassphraseView = {
+  id: "passphrase";
+  phase: "setup" | "call" | "rule" | "pick" | "cover" | "end";
+  lang: WordLang;
+  /** some of 温哥华's words among them */
+  van: boolean;
   timer: boolean;
-  /** two or three people: all on one side, nine rounds */
+  /** what three people play: one team, or two captains and one agent for both */
+  three: Three;
+  /** one team, against nobody */
   coop: boolean;
   teams: Record<string, Team>;
   callers: Record<Team, string | null>;
+  /** three people, two captains: the one who guesses for both */
+  shared: string | null;
   words: string[];
-  /** what everyone can see: null under a lid still on (all of them, once it's over) */
+  /** what everyone can see: null behind a word still open (all of them, once it's over) */
   shown: (Owner | null)[];
-  /** which lids came off in the game */
+  /** which cards were turned over in the game */
   up: boolean[];
-  /** on the two callers' phones only: whose dish is under each lid */
+  /** on the two captains' phones only: who is behind each word */
   key: Owner[] | null;
   first: Team;
   team: Team;
-  /** lids this team may still lift */
+  /** guesses this team still has */
   left: number;
+  /** the captain who is up may cover one of their own first */
+  gift: boolean;
   waiting: Record<Team, number>;
   turns: Turn[];
   winner: Team | null;
-  why: "served" | "chili" | "rounds" | null;
-  /** who points at which lid (-1: that'll do), and how many it takes */
+  why: "found" | "killer" | null;
+  /** who points at which card (-1: that'll do), and how many it takes */
   votes: Record<string, number>;
   need: number;
-  /** more than half agree: this lid comes off at `at` */
-  lifting: { i: number; at: number } | null;
+  /** more than half agree: this card turns over at `at` */
+  flipping: { i: number; at: number } | null;
   last: { i: number; what: Owner; at: number } | null;
   /** 0: no sand-glass */
   endsAt: number;
@@ -1238,7 +1245,7 @@ export type DramaView = {
    * 看原片: a famous scene's original is on, on the big screen. `n`: which of `classic.clips`; `from`, `at`: how far in
    * it was (seconds), and since when it has been going from there; `say`: it wants a tap on the screen first, or it won't play
    */
-  film?: { n: number; paused: boolean; vol: number; from: number; at: number; say: "tap" | "bad" | null; /** 不 NG 挑战: where the scene ends, seconds */ to?: number | null } | null;
+  film?: { n: number; paused: boolean; vol: number; from: number; at: number; say: "tap" | "bad" | null; /** times it has been moved ten seconds on or back: the player goes to where it is now */ hops?: number; /** 不 NG 挑战: where the scene ends, seconds */ to?: number | null } | null;
   /** 名场面: played for stars, or as 不 NG 挑战 (absent from an older server, which has no such thing) */
   way?: "stars" | "ng";
   /** 不 NG 挑战, while that's the way 名场面 is played */
@@ -1537,7 +1544,7 @@ export type GameView =
   | RogueView
   | TruthView
   | UndercoverView
-  | OrderUpView
+  | PassphraseView
   | SpillView
   | CrackView
   | DrawView

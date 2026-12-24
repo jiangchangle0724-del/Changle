@@ -89,10 +89,10 @@ export const HOW: Record<GameId, { how: T; custom?: T; family?: T }> = {
   undercover: {
     how: t("每人拿到一个词，卧底的词和大家不同。轮流描述，投票找出卧底。词有日常的、温哥华的，也能自己出题。", "Everyone gets a word; the undercover's is slightly different. Describe yours in turn, then vote out the undercover. Play with everyday words, Vancouver ones, or your own."),
   },
-  orderup: {
+  passphrase: {
     how: t(
-      "桌上 25 道盖着的菜，红汤队 9 道、清汤队 8 道，还有路人菜和一道魔鬼椒，只有两队的传菜员知道哪道是谁的。传菜员一次只说一个词加一个数字，比如「海边，3」，队友来掀盖子。掀到别人的菜就换对面，掀到魔鬼椒当场输，先把自己的菜上齐的队赢。2 到 3 个人就一起在九个回合里上齐。",
-      "Twenty-five covered dishes: nine for the red broth, eight for the clear, some that belong to nobody, and one devil pepper. Only the two callers know which is which. A caller says one word and one number (\"beach, 3\") and their team lifts lids. Someone else's dish ends the turn, the devil pepper ends the game, and the first team with everything served wins. With two or three of you, serve all nine together in nine rounds.",
+      "桌上 25 个词，每个词后面藏着一个人：红队蓝队的特工、平民，还有一个刺客。谁是谁，只有两个队长看得到。队长一次只说一个词加一个数字，比如「海边，3」，队员来翻牌。翻错了换对方，翻到刺客当场输，先找齐自己特工的队赢。词有中文、英文、中英混合三种，2 到 3 个人也能玩。",
+      "Twenty-five words with somebody behind every one: red agents, blue agents, civilians and one assassin. Only the two captains know who is who. A captain says one word and one number (\"beach, 3\") and the team turns cards. A wrong one ends the turn, the assassin ends the game, and the first team to find all its agents wins. English words, Chinese words or both, and two or three people can play too.",
     ),
   },
   spill: {

@@ -4,7 +4,7 @@ import { expect, players, test } from './fixtures';
 
 const allAges = [
   'crack', 'dance', 'dj', 'drama', 'draw', 'euchre', 'freeze', 'hangon', 'hide', 'limbo',
-  'orderup', 'postit', 'prompts', 'spill', 'straightface', 'superlatives', 'trip', 'tune', 'undercover',
+  'passphrase', 'postit', 'prompts', 'spill', 'straightface', 'superlatives', 'trip', 'tune', 'undercover',
 ];
 const board = GAMES.filter(g => g.ready && !g.hidden);
 // (我从来没有 is a drinking game with an edition for the family: it's there, in another colour)
