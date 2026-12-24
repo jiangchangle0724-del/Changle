@@ -455,8 +455,8 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
       <Ticket page={page} fresh={fresh}>
         {pickup && mayHere(page, page.now) && <HerePanel page={page} code={code} tail={tail} onPage={setPage} say={setToast} />}
       </Ticket>
-      {/* (T110: still to be picked up, or brought at a time: where, and when) */}
-      {!gone && !order.picked && !(order.how === "delivery" && rule?.kind === "post") && (
+      {/* (T110: still to be picked up, or brought at a time: where, and when; on its way, that's now) */}
+      {!gone && !order.picked && !page.run && !(order.how === "delivery" && rule?.kind === "post") && (
         <ThereAndThen place={pickup && !page.door ? whereTo(point?.address) : ""} ics={order.slot ? pickupIcsUrl(shop.slug, order.slot, order.how, pickup ? (point?.id ?? "") : "", getLang()) : null} />
       )}
       {/* (told on the phone, locked or not, as it moves: push.tsx) */}

@@ -1044,6 +1044,9 @@ Every buyer's page was a phone's, 560 px down the middle of a white screen. From
 
 ## 商家后台
 
+(A sheet that's a script of its own, like 休息几天's or a pasted list's, is fetched while the phone is idle, once its button
+is on the page; a tap that comes first shows on the button that it's on its way: `ui/soon.ts`.)
+
 The merchant's side as an app of its own (T81; from the scan Steve asked for on 2026-12-21: "是否使用简单轻松
 易懂"). Until then everything stood on one long page, a shop's panel after another, and an order was found by
 first knowing which group buy it came in.
@@ -1373,6 +1376,31 @@ much there is of it, what changes most, near its foot.
   until they're saved (`KeptChange`, for that version of it only), so a call or a closed page loses nothing; a tap on
   the way to any other page asks first. A draft has its 开始接单 there.
 
+## 把接龙搬过来
+
+Whoever sells in a group chat already has the list: names, prices, until when, where to pick up. Typing it all again, a
+good at a time, is what kept a new shop empty (T120, after the "move your shop" tools of Taobao and Shopify). So the
+first thing an empty editor offers, a new group buy's and a shop's own goods', is to paste it whole
+(`ui/PasteSheet.tsx`, which comes with its words, `i18n-paste.ts`, when it's wanted).
+
+- **The goods** (`src/engine/paste.ts`) are read by rules, on the phone, and the text is sent nowhere. It knows the ways
+  people write them: `$22`, `22刀`, `22元/盒`, `8块一份`, or no sign at all where the whole list has none (the number a
+  line ends with); a name with its price on the line below; `原价$20 特价$16`, `$22→$18`; `50个/袋`, `2个一份`, `约2lb一块`,
+  by the pound or the 100 g; sizes on one line or under one name, which are its options; 第二件半价, 买二送一; 限量, 每人限,
+  售罄; 过敏原 and 规格 lines; headings as sections; rows copied from a spreadsheet, by their headings or without. Other
+  people's orders after the list (WeChat's 接龙) are left alone, and so is what isn't goods. What can't be made out is
+  shown as left out, never guessed at.
+- **What else it says** (`src/engine/terms.ts`), each a line with a tick: the group buy's name, when it closes (the next
+  such day in Vancouver; the time that stands by the word), pickup places with their area and hours, what bringing it
+  costs, area by area where the list says so. A home kitchen's street and number goes where only confirmed customers
+  read it (门牌, T111), not on the public page. A page that has places already is offered them unticked.
+- **Looked over, then put in**: each good is a row with its name, price and how it's sold to put right, and a place for
+  its photo. Photos picked together go one to each good from the top; a tap on two of them changes them round. One the
+  shop has already (the same name and option) changes its price and nothing else, or is left as it is at the same price,
+  so next week's list can be pasted over this week's. It all goes into what's being written, to be saved there.
+- **A sheet closed by a slip** is as it was when it's opened again. The rules' tests are lists in the ways people write
+  them (`tests/paste.test.ts`, `tests/terms.test.ts`): one read wrong goes there first, then into the rules.
+
 ## 改了还没保存
 
 Every settings page of the back office does the same with a change until it's saved (T98, `ui/Unsaved.tsx`): 装修店铺,
@@ -1637,13 +1665,18 @@ A round of deliveries (T115, 2026-12-23, after Shopify's Local Delivery): 订单
   of the round, or another day. Any door can be gone to first, and what's done can be taken back. 25 doors at most; over
   with the last one, when the driver says so, or after 14 hours by itself. Several people may each be on one of their own;
   nobody's door is in two.
+* **定制 goes along** (T118, `migrations/0084_run_customs.sql`): what was made to order and is to be brought is on the list
+  with the goods once it's ready, or its day is here (`customDue` in `src/engine/custom.ts`); one still being made says so
+  and isn't ticked. In a round it goes by `c:<code>`, the name its phones are kept under. At the door what's left of its
+  price is taken and it's theirs, in one tap; its pictures are a tap away. Whoever asked for it sees the van on its page and
+  in the cart, and hears, as with an order.
 * **Whoever waits** sees how many doors are before theirs: on the ticket (a road with the van on it, `Ticket.tsx` `Road`),
   in the cart and in 我的. With alerts on, their phone hears three times at most: off we go, you're next, and a door that
   was put last is next again. Nobody sees whose the other doors are, or where.
 * **No signal**: what's done is kept on the phone (`api-run.ts`, `localStorage` `tuan.run.<round>`: order codes and cents)
   and sent, in the order it was done, once there is.
 * **An example shop's** is played on the phone: six made-up deliveries to Burnaby's libraries, city hall and the like
-  (`sampleDrops`), nothing sent. 定制 that's delivered isn't in a round yet.
+  (`sampleDrops`), nothing sent.
 * Rounds are deleted after 60 days (`expireRuns`), an account's name with the account.
 
 ## 休息几天
@@ -1682,6 +1715,11 @@ money (no cut, paid straight to the merchant, free to open now), questions, and 
 (`/tuan/my/apply`), which also follows the page down once the first one has gone by. Home's call to
 merchants (看看怎么开店) and the line under a shop's and a group buy's page lead here.
 
+- **先试试** (T121): right under the first button, a box for the list they sell from in their group chat. Pasted, it's a
+  shop on a phone, before any sign-up: its goods (each a little picture of the phone's own until there's a photo), when it
+  closes, where it's picked up (`ui/TryList.tsx`, by the rules of 把接龙搬过来, fetched when the box is touched). 就用这几样
+  开店 goes on to the application and keeps the list on this phone for a month (`src/client/list.ts`): the ways to sell say
+  it's here, and the first empty editor opens with it, once by itself.
 - **Its own script and words**: `main.tsx` loads it only at `/tuan/sell`, with its words
   (`src/client/i18n-sell.ts`, checked by `tests/design.test.mjs` like the other two lists), so no
   other page downloads them.
@@ -1860,6 +1898,12 @@ above). Not in WeChat, where it says how to get out.
   orders, bookings and things to make that wait for this merchant's word, at all their shops: said by its pages each
   time they've counted (`src/client/waiting.ts`), and one more by the service worker for each push that brings one while
   no page is open (a message's `w`). Only where the phone has a place for it, which an iPhone does once it may notify.
+- **早上一条** (T119, `src/engine/morning.ts`, `src/server/morning.ts`, `0085_morning.sql`): a phone that hears of new orders
+  hears once a day, from eight in the morning, what's due that day at the shops its owner works for: how much there is to
+  hand over (orders with a time today, deliveries whose goods are in, 定制), bookings and the first of them, group buys
+  that close, and what waits to be confirmed; numbers and times, nobody's name. A day with nothing in it says nothing.
+  The timer takes six accounts a run between eight and ten, all their shops in one go. On with the alerts, and theirs to
+  turn off by itself under 店铺 (`push_subs.morning`, for that phone alone).
 - **On the phone** (`ui/push.tsx`): turned on from a tap (the phone's permission first, straight from
   the tap: Safari asks only then), the subscription made with the Worker's key (made again if it was
   made with another), the Worker told; what it asked for is kept on the phone (`tuan.push`) and

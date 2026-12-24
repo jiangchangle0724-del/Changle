@@ -4,6 +4,7 @@
 // shop, where it's only played.
 
 import type { RunOrder } from "../api";
+import { vancouverDay } from "./time";
 
 /** Stops in one round, at the most: a car's afternoon, and what one request can tell of. */
 export const RUN_MAX = 25;
@@ -110,10 +111,13 @@ export interface SampleWho {
   name: string;
   note?: string;
 }
-export function sampleDrops(goods: readonly string[], who: readonly SampleWho[], now: number): RunOrder[] {
-  return SAMPLE_DOORS.map((address, n) => ({
+/** `kinds`: what it makes to order: the third of them is one (T118). */
+export function sampleDrops(goods: readonly string[], who: readonly SampleWho[], now: number, kinds: readonly string[] = []): RunOrder[] {
+  return SAMPLE_DOORS.map((address, n): RunOrder => ({
     code: `S-${n + 1}`, offerId: "", seq: n + 1, rev: 0, name: who[n]?.name ?? "", phone: `60455501${41 + n}`, address, note: who[n]?.note ?? "", area: "", slotAt: null, slotEnd: null,
     due: 2_400 + n * 750, weigh: false, paidAt: n % 3 === 1 ? null : now, pickedAt: null, gone: false, here: true,
-    lines: goods.length ? Array.from({ length: Math.min(goods.length, 1 + (n % 2)) }, (_, i) => ({ name: goods[(n + i) % goods.length], unit: "each", qty: 1000 * (1 + ((n + i) % 2)) })) : [],
+    ...(n === 2 && kinds.length
+      ? { made: { day: vancouverDay(now) }, lines: [{ name: kinds[0], unit: "each", qty: 1000 }] }
+      : { lines: goods.length ? Array.from({ length: Math.min(goods.length, 1 + (n % 2)) }, (_, i) => ({ name: goods[(n + i) % goods.length], unit: "each" as const, qty: 1000 * (1 + ((n + i) % 2)) })) : [] }),
   }));
 }

@@ -662,6 +662,21 @@ export async function toBring(db: D1Database, shopId: string, also: readonly str
   };
 }
 
+/** …how many of its orders that is. */
+export async function ordersBring(db: D1Database, shopId: string): Promise<number> {
+  return num(
+    (
+      await db
+        .prepare(
+          `SELECT COUNT(*) AS n FROM offers f CROSS JOIN orders o INDEXED BY orders_to_bring ON o.offer_id = f.id AND o.how = 'delivery' AND o.status = 'confirmed' AND o.picked_at IS NULL LEFT JOIN delivery_rules d ON d.id = o.rule_id
+           WHERE f.shop_id = ? AND COALESCE(json_extract(o.agreement, '$.rule.kind'), d.kind, 'area') != 'post'`,
+        )
+        .bind(shopId)
+        .first<Row>()
+    )?.n,
+  );
+}
+
 /** 销售报表: a shop's orders since `since` added up a Vancouver day (UTC-7) and a way of getting them at a time, as src/engine/report.ts takes them. */
 export async function reportDaysOf(db: D1Database, shopId: string, since: number): Promise<ReportDay[]> {
   const due = "MAX(0, COALESCE(o.final, o.goods + o.fee) - o.off - o.refunded)";
@@ -1904,7 +1919,7 @@ function storedRights(value: unknown): readonly Right[] {
   }
 }
 
-function membership(row: Row): { role: MemberRole; rights: readonly Right[] } {
+export function membership(row: Row): { role: MemberRole; rights: readonly Right[] } {
   return row.role === "full" ? { role: "full", rights: RIGHTS } : { role: "helper", rights: storedRights(row.rights) };
 }
 

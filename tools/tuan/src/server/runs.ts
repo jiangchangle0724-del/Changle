@@ -1,6 +1,7 @@
 // 送货路线 (T115, src/engine/run.ts), kept: a shop's rounds of deliveries, and the one an order is in. A round is one row
 // with its stops in it, so a move writes one row whatever its length; two phones moving the same one at once can't write
 // over each other (`rev`).
+import { customRef, refCustom } from "../engine/custom";
 import { RUN_MS, type Run, type Stop } from "../engine/run";
 import type { Order } from "../engine/types";
 
@@ -43,14 +44,16 @@ export async function roundsAt(db: D1Database, slugs: readonly string[], now: nu
   return at;
 }
 
-/** One set off on: the round, and each of its orders in it. */
+/** One set off on: the round, and each of its orders in it (and of what was made to order, T118). */
 export async function beginRun(db: D1Database, shopId: string, account: string, run: Run, by: string): Promise<void> {
-  const codes = JSON.stringify(run.stops.map((stop) => stop.code));
+  const codes = JSON.stringify(run.stops.flatMap(({ code }) => (refCustom(code) === null ? [code] : [])));
+  const made = run.stops.flatMap(({ code }) => refCustom(code) ?? []);
   await db.batch([
     db.prepare("INSERT INTO runs (id, shop_id, account, who, stops, started_at) VALUES (?, ?, ?, ?, ?, ?)").bind(run.id, shopId, account, run.who, JSON.stringify(run.stops), run.startedAt),
     db.prepare("UPDATE orders SET run = ?1 WHERE code IN (SELECT value FROM json_each(?2))").bind(run.id, codes),
     // 订单动态: it's on its way
     db.prepare("INSERT INTO order_steps (order_code, at, kind, who, name) SELECT value, ?2, 'out', 'shop', ?3 FROM json_each(?1)").bind(codes, run.startedAt, by),
+    ...(made.length ? [db.prepare("UPDATE customs SET run = ?1 WHERE code IN (SELECT value FROM json_each(?2))").bind(run.id, JSON.stringify(made))] : []),
   ]);
 }
 
@@ -68,6 +71,15 @@ export async function runsWith(db: D1Database, codes: readonly string[], now: nu
     .bind(JSON.stringify(codes), now - RUN_MS)
     .all<Row>();
   return new Map(results.map((row) => [text(row.code), runIn(row)]));
+}
+/** …and each of these made to order, by the name it has in a round. */
+export async function runsWithMade(db: D1Database, codes: readonly string[], now: number): Promise<Map<string, KeptRun>> {
+  if (!codes.length) return new Map();
+  const { results } = await db
+    .prepare(`SELECT c.code, ${COLS.replace(/\w+/g, "r.$&")} FROM json_each(?1) j JOIN customs c ON c.code = j.value JOIN runs r ON r.id = c.run WHERE r.ended_at IS NULL AND r.started_at > ?2`)
+    .bind(JSON.stringify(codes), now - RUN_MS)
+    .all<Row>();
+  return new Map(results.map((row) => [customRef(text(row.code)), runIn(row)]));
 }
 /** Whether an order may be in one at all: brought to its door, agreed to, and not there yet. */
 export const mayBeOut = (order: Pick<Order, "how" | "status" | "pickedAt">): boolean => order.how === "delivery" && order.status === "confirmed" && order.pickedAt === null;

@@ -9,6 +9,7 @@ import { ApiFail, session } from "../api";
 import { said, t, whenText, type Key } from "../i18n";
 import { ApplyAsk } from "./Apply";
 import { IconBack, qtyText, useKept, useLang } from "./common";
+import { onHomeScreen } from "./install";
 import { SignInForm } from "./SignIn";
 
 /** Why a merchant's page can't show what it's for. `signin`: nobody is signed in on this phone; `stale`: the sign-in it has is no longer good. */
@@ -61,7 +62,8 @@ export function TroublePanel({ trouble, onRetry, home = false }: { trouble: Trou
               {t("signInStale")}
             </p>
           )}
-          <p>{t("signInHere")}</p>
+          {/* (T116: an iPhone keeps nothing of Safari's in the app put on its home screen, not even who's signed in) */}
+          <p>{t(onHomeScreen() ? "signInApp" : "signInHere")}</p>
           <SignInForm onIn={onRetry} />
           <a class="link-btn" href="/login">
             {t("signInElsewhere")}

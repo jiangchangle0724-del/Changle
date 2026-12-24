@@ -2,11 +2,13 @@
 // (src/engine/run.ts); then the Worker with a local D1. Made-up people at made-up doors.
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { TAIL_HEADER, type ApiError, type DeskPage, type Made, type MinePage, type MyHome, type OfferPage, type OrderPage, type RunPage, type StepsPage } from "../src/api";
+import { TAIL_HEADER, type ApiError, type CustomPage, type CustomsPage, type DeskPage, type Made, type MinePage, type MyCustomsPage, type MyHome, type OfferPage, type OrderPage, type RunPage, type ShopCustomPage, type StepsPage } from "../src/api";
+import { customDue, customRef, customSaid, customToBring, refCustom } from "../src/engine/custom";
 import { areaAt } from "../src/engine/fsa";
 import { makeCode } from "../src/engine/ids";
 import { runMessage } from "../src/engine/push";
 import { farOf, pathOf, placeOf, routeOf, sketchOf } from "../src/engine/route";
+import { vancouverDay } from "../src/engine/time";
 import { moveRun, readRunMove, RUN_MS, runOver, sampleDrops, SAMPLE_STOPS, standsAt, startRun, toGo, type Run, type RunMove } from "../src/engine/run";
 import { forgetAccount } from "../src/server/store";
 import { expireRuns } from "../src/server/runs";
@@ -135,6 +137,19 @@ describe("what whoever waits hears", () => {
     expect(runMessage("out", "en", { ...one, ahead: 1 })).toMatchObject({ t: "Out for delivery", b: "阿婆私房菜 · 1 stop before you" });
     expect(runMessage("out", "zh", { ...one, ahead: 0 })).toMatchObject({ t: "出发了，下一家就是你", b: "阿婆私房菜" });
     expect([runMessage("next", "en", one).t, runMessage("there", "zh", one).t, runMessage("there", "en", one).b]).toEqual(["On its way: you're next", "送到了", "阿婆私房菜"]);
+    // (定制, T118: to its own page, in the place of what was said of it before)
+    expect(runMessage("out", "zh", { ...one, code: customRef("ABC234") })).toEqual({ t: "出发送货了", b: "阿婆私房菜 · 前面还有 2 家", u: "/tuan/c/ABC234", g: "custom-ABC234" });
+  });
+});
+
+describe("what was made to order, on a round (T118)", () => {
+  it("goes when it's ready, or its day is here; by a name no order's code can be; and says what it is", () => {
+    const one = { how: "delivery", status: "making", day: "2026-12-26" } as const;
+    const today = "2026-12-26";
+    expect([customToBring(one), customToBring({ ...one, status: "quoted" }), customToBring({ ...one, status: "done" }), customToBring({ ...one, how: "pickup" })]).toEqual([true, false, false, false]);
+    expect([customDue(one, today), customDue({ ...one, day: "2026-12-27" }, today), customDue({ ...one, day: "2026-12-30", status: "ready" }, today), customDue({ ...one, day: "2026-12-24" }, today)]).toEqual([true, false, true, true]);
+    expect([customRef("ABC234"), refCustom("c:ABC234"), refCustom("ABC234")]).toEqual(["c:ABC234", "ABC234", null]);
+    expect(customSaid({ what: "定制蛋糕", answers: [{ name: "尺寸", value: "8 寸", add: 0 }, { name: "写什么", value: "妮妮 5 岁", add: 0, own: true }, { name: "夹心", value: "草莓", add: 0 }] })).toBe("定制蛋糕 · 8 寸 · 草莓");
   });
 });
 
@@ -192,6 +207,8 @@ describe("示例店's made-up deliveries", () => {
     expect(drops[0]).toMatchObject({ name: "张小姐", note: "放前台" });
     expect(new Set(drops.map((drop) => drop.paidAt === null)).size).toBe(2);
     expect(sampleDrops([], [], NOW).every((drop) => drop.lines.length === 0)).toBe(true);
+    // (one that makes things to order has one of those along, T118)
+    expect(sampleDrops(["土鸡蛋"], [], NOW, ["定制蛋糕"]).flatMap((drop) => (drop.made ? [[drop.made.day, drop.lines[0].name]] : []))).toEqual([["2026-12-26", "定制蛋糕"]]);
   });
 });
 
@@ -356,5 +373,107 @@ describe("送货路线 at a shop", () => {
     expect(await env.DB.prepare("SELECT account, who, ended_at IS NOT NULL AS ended FROM runs WHERE id = ?").bind(id).first()).toEqual({ account: "", who: "", ended: 1 });
     await expireRuns(env.DB, Date.now() + 61 * 86_400_000);
     expect(await env.DB.prepare("SELECT 1 FROM runs WHERE id = ?").bind(id).first()).toBeNull();
+  });
+});
+
+describe("定制 on a round, at a shop (T118)", () => {
+  const day = (days: number) => vancouverDay(Date.now() + days * 86_400_000);
+  const CAKES = {
+    on: true, kinds: [{ id: "cake", name: "定制蛋糕", note: "", from: 6800, photos: [], asks: [] }], lead: 1, ahead: 60, week: [true, true, true, true, true, true, true], shut: [], most: 0, deposit: 50, pickup: true, delivery: true,
+    address: "8181 Example Rd, Richmond V6X 1A1", note: "",
+  };
+  /** The shop makes cakes too; one written down by it, to be brought: `due` days from now, half of it paid ahead. */
+  async function bakery(helpers: string[] = []) {
+    const at = await shop(helpers);
+    expect(said(await call("POST", `/my/shops/${at.slug}/custom`, CAKES, LEADER))).toBe("ok");
+    const cake = async (due: number, more: Record<string, unknown> = {}) => {
+      const phone = `604-555-0${100 + (++nth % 899)}`;
+      const made = await call<ShopCustomPage>("POST", `/my/shops/${at.slug}/customs`, { key: makeCode(() => Math.random(), 24), kind: "cake", name: "妮妮妈妈", phone, day: day(due), price: 16800, deposit: 5000, got: "deposit", how: "delivery", address: "77 Example Ave, Richmond V6Y 1A1", words: "写妮妮 5 岁", ...more }, LEADER);
+      expect(said(made)).toBe("ok");
+      return { code: made.data.custom.code, tail: phone.slice(-4) };
+    };
+    const does = async (code: string, move: unknown) => expect(said(await call("POST", `/my/customs/${code}`, move, LEADER))).toBe("ok");
+    const theirs = async ({ code, tail }: { code: string; tail: string }) => (await call<CustomPage>("GET", `/customs/${code}`, undefined, undefined, { [TAIL_HEADER]: tail })).data;
+    const ours = async (code: string) => (await call<ShopCustomPage>("GET", `/my/customs/${code}`, undefined, LEADER)).data.custom;
+    return { ...at, cake, does, theirs, ours };
+  }
+
+  it("is on the list with the goods: ready, or its day come; counted on 今天, among the orders and among the 定制", async () => {
+    const at = await bakery(["helper@example.com"]);
+    const good = await at.order("88 Example Ave, Richmond V6Y 1A1");
+    const [today, early] = [await at.cake(0), await at.cake(5)];
+    // next week's, one that's fetched, and one still being talked about: not on it
+    const [, fetched] = [await at.cake(6), await at.cake(0, { how: "pickup", address: "" })];
+    await at.does(early.code, { do: "ready" });
+    const page = await at.page();
+    expect(page.orders.map((order) => order.code).sort()).toEqual([good.code, customRef(today.code), customRef(early.code)].sort());
+    expect(page.orders.find((order) => order.code === customRef(today.code))).toMatchObject({ made: { day: day(0) }, name: "妮妮妈妈", address: "77 Example Ave, Richmond V6Y 1A1", note: "", due: 11800, paidAt: null, pickedAt: null, gone: false, here: false, lines: [{ name: "定制蛋糕", unit: "each", qty: 1000 }] });
+    expect(page.orders.find((order) => order.code === customRef(early.code))).toMatchObject({ made: { day: day(5) }, here: true });
+    // (it may start from where its cakes are fetched, too)
+    expect(page.from.map((one) => one.name)).toEqual(["温哥华西区", CAKES.address]);
+    expect((await at.home()).bring).toEqual({ n: 3 });
+    expect((await at.home()).custom).toMatchObject({ due: 2, open: 4 });
+    expect((await at.home()).custom).not.toHaveProperty("bring");
+    expect((await call<DeskPage>("GET", `/my/shops/${at.slug}/orders`, undefined, LEADER)).data.made).toBe(2);
+    expect((await call<CustomsPage>("GET", `/my/shops/${at.slug}/customs`, undefined, LEADER)).data.bring).toEqual({ n: 3 });
+    // whoever only helps sees the door and the number, as with an order
+    expect((await at.page(SESSION.helper)).orders.find((order) => order.code === customRef(today.code))).toMatchObject({ name: "", address: "77 Example Ave, Richmond V6Y 1A1", phone: expect.stringMatching(/604/) });
+    expect(said(await at.go([customRef(fetched.code)]))).toBe("409 busy");
+  });
+
+  it("on its way: whoever asked for it sees how many doors are before theirs; at the door it's theirs, what was left of its price taken; and all of that taken back", async () => {
+    const at = await bakery();
+    const [good, cake] = [await at.order("88 Example Ave, Richmond V6Y 1A1"), await at.cake(0)];
+    await at.does(cake.code, { do: "ready" });
+    const ref = customRef(cake.code);
+    const keys = { p256dh: "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4", auth: "BTBZMqHH6r4Tts7J_aSIgg" };
+    expect(said(await call("POST", `/customs/${cake.code}/push`, { do: "on", sub: { endpoint: `https://push.test/cake-${at.slug}`, keys }, lang: "zh" }, undefined, { [TAIL_HEADER]: cake.tail }))).toBe("ok");
+    await pushed();
+    const heard = async () => (await pushed()).filter((name) => name === `cake-${at.slug}`).length;
+    expect((await at.theirs(cake)).run).toBeUndefined();
+
+    const began = await at.go([good.code, ref]);
+    expect(said(began)).toBe("ok");
+    const { id } = began.data.run!;
+    expect(await heard()).toBe(1);
+    expect((await at.theirs(cake)).run).toEqual({ gone: 0, ahead: 1 });
+    expect((await call<MyCustomsPage>("POST", "/customs/mine", { customs: [cake] })).data.customs[0].run).toEqual({ gone: 0, ahead: 1 });
+    expect((await call<CustomsPage>("GET", `/my/shops/${at.slug}/customs`, undefined, LEADER)).data.bring).toEqual({ n: 2, runs: [{ who: "团长", gone: 0, of: 2, mine: true }] });
+    expect(said(await at.move(id, { do: "done", code: good.code, paid: 2750 }))).toBe("ok");
+    expect(await heard()).toBe(1);
+    expect((await at.theirs(cake)).run).toEqual({ gone: 1, ahead: 0 });
+
+    // (a price that isn't what's left of it is said before any money is written down)
+    expect(said(await at.move(id, { do: "done", code: ref, paid: 16800 }))).toBe("409 price");
+    const there = await at.move(id, { do: "done", code: ref, paid: 11800 });
+    expect(said(there)).toBe("ok");
+    expect(there.data.run!.endedAt).not.toBeNull();
+    expect(there.data.orders.find((order) => order.code === ref)).toMatchObject({ pickedAt: expect.any(Number), paidAt: expect.any(Number), due: 0 });
+    expect(await at.ours(cake.code)).toMatchObject({ status: "done", paidAt: expect.any(Number) });
+    expect((await at.theirs(cake)).run).toBeUndefined();
+    expect(await heard()).toBe(1);
+
+    const back = await at.move(id, { do: "undo", code: ref });
+    expect(toGo(back.data.run!).map((stop) => stop.code)).toEqual([ref]);
+    expect(await at.ours(cake.code)).toMatchObject({ status: "ready", paidAt: null, depositAt: expect.any(Number) });
+    // …handed over on its own page meanwhile: gone to no more; and what was paid before stays paid, whatever's taken back
+    await at.does(cake.code, { do: "paid", on: true });
+    expect(said(await at.move(id, { do: "done", code: ref }))).toBe("ok");
+    expect(said(await at.move(id, { do: "undo", code: ref }))).toBe("ok");
+    expect(await at.ours(cake.code)).toMatchObject({ status: "ready", paidAt: expect.any(Number) });
+    await at.does(cake.code, { do: "done" });
+    expect((await at.page()).run!.stops.map((stop) => stop.state)).toEqual(["done", "done"]);
+  });
+
+  it("one called off, or that another shop makes, is gone to by nobody", async () => {
+    const [at, other] = [await bakery(), await bakery()];
+    const [cake, theirs] = [await at.cake(0), await other.cake(0)];
+    expect(said(await at.go([customRef(theirs.code)]))).toBe("409 busy");
+    const { id } = (await at.go([customRef(cake.code)])).data.run!;
+    await at.does(cake.code, { do: "cancel", words: "" });
+    const page = await at.page();
+    expect([page.run!.id, page.run!.stops[0].state, page.run!.endedAt !== null]).toEqual([id, "missed", true]);
+    expect(page.orders[0]).toMatchObject({ code: customRef(cake.code), gone: true });
+    expect((await at.page()).orders).toEqual([]);
   });
 });
