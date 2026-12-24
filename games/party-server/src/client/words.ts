@@ -454,6 +454,13 @@ export function calls(m: Move, part?: Part): string[] {
   });
 }
 
+/** A step in whole clauses: too long for one line, it breaks after a comma, not in the middle of 点一下地. */
+function clauses(text: string): HTMLElement {
+  const box = el("span");
+  for (const c of text.match(/[^，。；：]+[，。；：]*/g) ?? [text]) box.append(el("span", "clause", c));
+  return box;
+}
+
 /** The list of a move's steps, the count being danced lit up by litCount; `whole`: what a teacher calls and the usual mistake too; `part`: in a lesson, only what that part of it needs. Null for a move without them. */
 export function stepsList(m: Move, whole = false, part?: Part): HTMLElement | null {
   const s = moveSteps(m);
@@ -465,7 +472,7 @@ export function stepsList(m: Move, whole = false, part?: Part): HTMLElement | nu
     const li = el("li");
     li.dataset.from = String(l.from);
     li.dataset.to = String(l.to);
-    li.append(el("b", "", l.counts), document.createTextNode(l.text));
+    li.append(el("b", "", l.counts), clauses(l.text));
     list.append(li);
   }
   box.append(el("p", "steps-ready", `${tr("准备：", "Ready: ")}${s.ready}`), list);
@@ -485,7 +492,7 @@ function partList(m: Move, part: Part, s: NonNullable<ReturnType<typeof moveStep
     const li = el("li");
     li.dataset.from = String(l.from);
     li.dataset.to = String(l.to);
-    li.append(el("b", "", l.counts), document.createTextNode(l.text));
+    li.append(el("b", "", l.counts), clauses(l.text));
     list.append(li);
   }
   box.append(list);

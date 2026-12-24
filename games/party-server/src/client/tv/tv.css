@@ -853,6 +853,13 @@ body.has-tube .lesson {
   min-width: calc(56 * var(--u));
   color: var(--n);
 }
+.coach-steps li span {
+  min-width: 0;
+  text-wrap: pretty;
+}
+.coach-steps .clause {
+  display: inline-block;
+}
 .coach-steps li.is-now {
   background: #fff;
   color: var(--night);

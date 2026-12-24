@@ -1732,8 +1732,12 @@ img {
   background: var(--color-surface);
   line-height: 1.5;
 }
+.room .coach-steps > * + * {
+  margin-top: 8px;
+}
 .room .coach-steps ol {
-  margin: 0;
+  margin-inline: 0;
+  margin-bottom: 0;
   padding: 0;
   list-style: none;
 }
@@ -1747,6 +1751,13 @@ img {
 .room .coach-steps li b {
   flex: 0 0 34px;
   color: var(--n);
+}
+.room .coach-steps li span {
+  min-width: 0;
+  text-wrap: pretty;
+}
+.room .coach-steps .clause {
+  display: inline-block;
 }
 .room .coach-steps li.is-now {
   background: #fff;
