@@ -123,6 +123,16 @@ function eye(maps: Maps): THREE.Material {
   return m;
 }
 
+/** Her lashes: hairs so fine that a small picture of them is only a grey breath; what it loses is given back, so they frame her eyes from across a room too. */
+function lash(maps: Maps): THREE.Material {
+  const m = new THREE.MeshBasicMaterial({ map: maps.lash, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+  m.onBeforeCompile = (s: Shader) => {
+    s.fragmentShader = s.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n { vec2 tz = vec2( textureSize( map, 0 ) ), dx = dFdx( vMapUv * tz ), dy = dFdy( vMapUv * tz ); float lod = max( 0., .5 * log2( max( dot( dx, dx ), dot( dy, dy ) ) ) ); diffuseColor.a = clamp( diffuseColor.a * ( 1. + lod * .75 ), 0., 1. ); }");
+  };
+  m.customProgramCacheKey = () => "her-lash";
+  return m;
+}
+
 /** The shade her lids throw on her eyes, and the wet line of her lower lid's edge. */
 function eyeShade(): THREE.Material {
   return new THREE.ShaderMaterial({
@@ -188,7 +198,7 @@ void main() {`,
   vec4 hx = texture2D( uHair, vHU );
   // smaller on the screen, thinner hairs: what the small pictures lose is given back
   vec2 tz = vec2( textureSize( uHair, 0 ) ); vec2 dx = dFdx( vHU * tz ), dy = dFdy( vHU * tz ); float lod = max( 0., .5 * log2( max( dot( dx, dx ), dot( dy, dy ) ) ) );
-  diffuseColor.a = clamp( hx.a * ( 1. + lod * .30 ), 0., 1. ) * mix( 1., smoothstep( .0, .012, vInfo.y - hx.r * .055 - .004 ), vInfo.w );
+  diffuseColor.a = clamp( hx.a * ( 1. + lod * .62 ), 0., 1. ) * mix( 1., smoothstep( .0, .012, vInfo.y - hx.r * .055 - .004 ), vInfo.w );
   hT = normalize( vHT ); hShift = ( hx.b - .5 ) * .24 + ( vInfo.x - .5 ) * .05; hAo = vInfo.z; hSp = mix( .72, 1.12, hx.r ) * mix( .62, 1., hx.g );
   hC = uHTone * mix( .90, 1.12, hx.r ) * mix( .80, 1.04, hx.g ) * mix( .94, 1.06, vInfo.x ) * mix( 1., 1.22, smoothstep( .35, 1., vInfo.y ) ); diffuseColor.rgb = hC;`,
       )
@@ -399,7 +409,7 @@ export function stuff(name: string, maps: Maps, tone: THREE.Color, dials: SkinDi
     case "tear":
       return new THREE.MeshPhysicalMaterial({ color: 0x000000, transparent: true, opacity: 0, roughness: 0.04, specularIntensity: 1, depthWrite: false, blending: THREE.AdditiveBlending });
     case "lash":
-      return new THREE.MeshBasicMaterial({ map: maps.lash, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+      return lash(maps);
     case "teeth":
       return new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.24, specularIntensity: 0.8, side: THREE.DoubleSide });
     default:

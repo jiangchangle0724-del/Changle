@@ -187,6 +187,8 @@ export function makeStage(scene: THREE.Scene, renderer: THREE.WebGLRenderer, cam
   // (the mirror draws her again, without the things on the floor or in the air)
   const beamMat = new THREE.ShaderMaterial({ uniforms: { color: { value: new THREE.Color() }, strength: { value: 0 }, time: { value: 0 }, topY: { value: size.y }, wide: { value: size.x } }, vertexShader: BEAM.vertexShader, fragmentShader: BEAM.fragmentShader, transparent: true, depthWrite: false });
   glowing(beamMat);
+  // (its far side: the haze behind her, and she stands out against it. Its near side, in front of her, washed out her face)
+  beamMat.side = THREE.BackSide;
   // the follow spot: from above her canvas down to the floor round her
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.46, 4.4, 40, 1, true), beamMat);
   beam.position.y = 2.2;
@@ -239,7 +241,7 @@ export function makeStage(scene: THREE.Scene, renderer: THREE.WebGLRenderer, cam
       // the beat: a lift on each one, falling away before the next (the looks that flash)
       const lift = beat === null || still() ? 0 : Math.exp(-(beat - Math.floor(beat)) * 6) * Math.min(1, flashK);
       beam.position.x = spot.position.x = x;
-      beamMat.uniforms.strength.value = 0.16 * beamK * (1 + 0.5 * lift);
+      beamMat.uniforms.strength.value = 0.2 * beamK * (1 + 0.5 * lift);
       beamMat.uniforms.time.value = still() ? 0 : (performance.now() - t0) / 1000;
       poolMat.uniforms.strength.value = Math.min(0.45, 0.2 * beamK * (1 + 0.6 * lift));
       mat.uniforms.strength.value = 0.55;
