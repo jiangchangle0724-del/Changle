@@ -48,7 +48,7 @@ export class SfxPlayer {
       // (a failed fetch is tried again on the next press)
       void p.then((b) => {
         if (!b) this.bytes.delete(i);
-        // local runs: how many files the checks see fetched (scripts/dj_sfx_check.py)
+        // local runs: how many files the checks see fetched
         else if (import.meta.env.DEV) {
           const w = window as unknown as { __sfxFetched?: number };
           w.__sfxFetched = (w.__sfxFetched ?? 0) + 1;
@@ -86,7 +86,7 @@ export class SfxPlayer {
     };
     src.start();
     this.voices.push(v);
-    // local runs: what the checks read (scripts/dj_sfx_check.py)
+    // local runs: what the checks read
     if (import.meta.env.DEV) {
       const w = window as unknown as { __sfx?: { i: number; n: number; voices: number } };
       w.__sfx = { i, n: (w.__sfx?.n ?? 0) + 1, voices: this.voices.length };

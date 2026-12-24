@@ -13,7 +13,8 @@ import type { Store } from "../vault/sync";
 import { questionsOf, type Question } from "./answers";
 import type { Reading, Refusal, Table } from "./importing";
 import { preview, save, storedTxns, type Preview, type Saved } from "./ledger";
-import { sameLayout, type Whose } from "./whose";
+import { sameLayout } from "./layouts";
+import type { Whose } from "./whose";
 
 /** The account a statement goes into: one the vault holds, or a new one to make. */
 export type Target = ({ held: Account & { layout?: unknown } } | { fresh: Omit<Account, "id"> }) & { because?: Whose["because"] };
@@ -49,7 +50,7 @@ export type Item = { key: number; drop?: string; name?: string } & (
   | { at: "refused"; why: Refusal }
   | { at: "unclear"; text: string; table: Table }
   | ({ at: "found" } & Found)
-  | { at: "saved"; account: string; from?: string; to?: string; added: number; skipped: number }
+  | { at: "saved"; account: string; from?: string; to?: string; added: number; skipped: number; filled: number }
 );
 export type FoundItem = Item & { at: "found" };
 
@@ -67,8 +68,8 @@ export function lookOf(found: Found): Look | null {
   return found.shown.counts.likely > 0 ? "likely" : null;
 }
 
-/** Everything in it is in the account already. */
-export const nothingNew = (found: Found): boolean => found.shown.counts.fresh === 0 && found.shown.counts.likely === 0;
+/** Everything in it is in the account already, and it says nothing more of what is. */
+export const nothingNew = (found: Found): boolean => found.shown.counts.fresh === 0 && found.shown.counts.likely === 0 && found.shown.fills.length === 0;
 
 /** One that can go in as it is, with the others. */
 export const isPlain = (item: Item): item is FoundItem => item.at === "found" && !nothingNew(item) && lookOf(item) === null;
@@ -133,8 +134,8 @@ export const saveFound = (store: Store, found: Found): Saved =>
   save(store, found.shown, { account: "held" in found.target ? found.target.held.id : { name: found.target.fresh.name, kind: found.target.fresh.kind }, ...(found.layout ? { layout: found.layout } : {}) });
 
 /** What saving it left in the list. */
-export const savedItem = (item: Item, account: string, statement: ParsedStatement, { added, skipped }: { added: number; skipped: number }): Item =>
-  ({ key: item.key, ...(item.drop ? { drop: item.drop } : {}), at: "saved", account, ...spanOf(statement), added, skipped });
+export const savedItem = (item: Item, account: string, statement: ParsedStatement, { added, skipped, filled }: { added: number; skipped: number; filled: number }): Item =>
+  ({ key: item.key, ...(item.drop ? { drop: item.drop } : {}), at: "saved", account, ...spanOf(statement), added, skipped, filled });
 
 /**
  * Saves every one that can go in as it is, oldest first, and makes the rest ready again. Each is made ready anew just

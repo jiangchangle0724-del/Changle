@@ -41,6 +41,7 @@ export function TubePlayer({
   tap,
   len,
   place,
+  hand,
   stopped = false,
   low = false,
 }: {
@@ -58,6 +59,8 @@ export function TubePlayer({
   len: (id: string, seconds: number) => void;
   /** the song really started at server time `at` here, not at `was` as the room has it (an ad before it, a slow start): the room's bar follows */
   place: (id: string, at: number, was: number) => void;
+  /** someone paused the video at this screen, or played it on: the room, and every phone's player, with it */
+  hand: (on: boolean) => void;
   /** this page's own sound stopped (a phone's screen locked, a call): it wants a tap too */
   stopped?: boolean;
   /** the song's sound down under something else (the year's last seconds) */
@@ -79,8 +82,8 @@ export function TubePlayer({
   const next = !target && up ? up : null;
   // 暂停 (the phones' player): the song held where it is, the DJ quiet with it, till 播放
   const held = !!d.paused;
-  const latest = useRef({ target, next, speaker, now, barTime, done, nosong, tap, held });
-  latest.current = { target, next, speaker, now, barTime, done, nosong, tap, held };
+  const latest = useRef({ target, next, speaker, now, barTime, done, nosong, tap, held, hand });
+  latest.current = { target, next, speaker, now, barTime, done, nosong, tap, held, hand };
   /** the song the DJ has given way to (or is set to, on its drop's bar) */
   const away = useRef<{ yt: string } | null>(null);
   /**
@@ -148,10 +151,14 @@ export function TubePlayer({
           refused(L.target);
         } else if (L.next?.yt === yt) L.nosong(L.next.id);
       },
+      hand: (on, yt) => {
+        const L = latest.current;
+        if (L.target?.room && L.target.yt === yt && L.held === on) L.hand(on);
+      },
     });
     if (slot.current) t.attach(slot.current);
     tube.current = t;
-    // local runs: what the checks read (scripts/dj_youtube_check.py)
+    // local runs: what the checks read
     if (import.meta.env.DEV) (window as unknown as { __tube: Tube }).__tube = t;
     setState({ status: t.status, armed: t.armed });
     // (the speaker lives as long as the page: back from any song an earlier screen gave way to)
@@ -164,6 +171,20 @@ export function TubePlayer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => tube.current?.low(low), [low]);
+  // a click on the video goes to YouTube's page inside it, and the keys would too from then on (F, M, a
+  // remote's OK): this page has them back, and hears of the hand on the mouse (its buttons come up)
+  useEffect(() => {
+    const out = () =>
+      window.setTimeout(() => {
+        const at = document.activeElement;
+        if (!(at instanceof HTMLIFrameElement) || !slot.current?.contains(at)) return;
+        at.blur();
+        window.focus();
+        window.dispatchEvent(new PointerEvent("pointermove"));
+      }, 0);
+    window.addEventListener("blur", out);
+    return () => window.removeEventListener("blur", out);
+  }, []);
 
   // YouTube's player loads as soon as a song from YouTube is asked for, not on its drop
   const asked = !!up || !!tubeSong || d.reqs.some((r) => !!r.yt);

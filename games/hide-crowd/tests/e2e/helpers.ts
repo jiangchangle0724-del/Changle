@@ -34,18 +34,19 @@ export async function newRoom(request: APIRequestContext, body: Record<string, u
 // (held sideways: the round is played that way; an upright phone is asked to turn then)
 const PHONE: BrowserContextOptions = { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
 const IPHONE_SAFARI = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
+const WECHAT = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 MicroMessenger/8.0.50(0x18003237) NetType/WIFI Language/zh_CN";
 const ANDROID_CHROME = "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36";
 
 /**
  * A phone with a name and a language, as the table leaves them for the game (an iPhone, as the
- * project's device says). `iphone`: Safari on an iPhone; `android`: not an iPhone at all. `first`: its
+ * project's device says). `iphone`: Safari on an iPhone; `wechat`: WeChat on one; `android`: not an iPhone at all. `first`: its
  * very first round (every other phone has had the first round's tips already).
  */
 export async function phone(
   browser: Browser,
   name: string,
   lang: "zh" | "en" = "zh",
-  extra: { cid?: string; size?: { width: number; height: number }; screen?: { width: number; height: number }; iphone?: boolean; android?: boolean; first?: boolean } = {}
+  extra: { cid?: string; size?: { width: number; height: number }; screen?: { width: number; height: number }; iphone?: boolean; wechat?: boolean; android?: boolean; first?: boolean } = {}
 ): Promise<Page> {
   const isWebkit = browser.browserType().name() === "webkit";
   const context = await browser.newContext({
@@ -53,7 +54,7 @@ export async function phone(
     ...(extra.size ? { viewport: extra.size } : {}),
     ...(extra.screen ? { screen: extra.screen } : {}),
     ...(isWebkit ? { isMobile: false } : {}),
-    ...(extra.iphone ? { userAgent: IPHONE_SAFARI } : extra.android ? { userAgent: ANDROID_CHROME } : {}),
+    ...(extra.iphone ? { userAgent: IPHONE_SAFARI } : extra.wechat ? { userAgent: WECHAT } : extra.android ? { userAgent: ANDROID_CHROME } : {}),
     locale: lang === "zh" ? "zh-CN" : "en-CA"
   });
   opened.push(context);
@@ -130,4 +131,39 @@ export async function shot(page: Page, name: string) {
   if (!dir) return;
   mkdirSync(dir, { recursive: true });
   await page.screenshot({ path: join(dir, `${name}.png`) });
+}
+
+interface Finger {
+  id: number;
+  x: number;
+  y: number;
+}
+
+/** A phone's glass: every finger on it is named each time, as the browser is told. (Chromium only: Input.dispatchTouchEvent.) */
+export async function glassOf(page: Page) {
+  const line = await page.context().newCDPSession(page);
+  const on: Finger[] = [];
+  let ids = 1;
+  const say = (type: string, touchPoints: Finger[]) => line.send("Input.dispatchTouchEvent" as never, { type, touchPoints } as never);
+  return {
+    on,
+    async down(x: number, y: number): Promise<Finger> {
+      const finger = { id: ids++, x, y };
+      on.push(finger);
+      await say("touchStart", on);
+      return finger;
+    },
+    async move(finger: Finger, x: number, y: number) {
+      Object.assign(finger, { x, y });
+      await say("touchMove", on);
+    },
+    async up(finger: Finger) {
+      on.splice(on.indexOf(finger), 1);
+      await say("touchEnd", [finger]);
+    },
+    async cancel() {
+      on.length = 0;
+      await say("touchCancel", []);
+    }
+  };
 }

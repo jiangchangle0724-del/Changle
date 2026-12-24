@@ -15,6 +15,7 @@ import type { BestLine, How, TitleId } from "./punchline";
 import type { SongCard } from "./songs";
 import type { StraightFaceView } from "./straightface/types";
 import type { Hat } from "./looks";
+import type { Season } from "./season";
 
 export const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 export const CODE_RE = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}$/;
@@ -244,6 +245,8 @@ export type TruthView = {
   rand?: boolean;
   /** the card on the table is one the table wrote */
   own?: boolean;
+  /** ...or one that only comes up on a feast (data/truthFestive.ts): which */
+  season?: Season;
   /** the table's own cards still to come, and how many this phone wrote (never their words) */
   slips?: { truth: number; dare: number; mine: number };
   /** this phone's player still has their one free swap */
@@ -1308,7 +1311,7 @@ export type DjView = {
 };
 
 /** The beginner deck as every phone and screen sees it (CONTRACTS.md, "The beginner deck"). */
-export type DeckView = Omit<DeckState, "pending" | "padAt" | "voteAt" | "reqAt" | "mixAt" | "gridFrom" | "speakerAt" | "decksAt" | "srcAt" | "crateAt" | "ctlAt" | "reqs" | "up" | "now" | "heard"> & {
+export type DeckView = Omit<DeckState, "pending" | "padAt" | "voteAt" | "reqAt" | "mixAt" | "gridFrom" | "speakerAt" | "goneAt" | "decksAt" | "srcAt" | "crateAt" | "ctlAt" | "reqs" | "up" | "now" | "heard"> & {
   reqs: ReqView[];
   up: ReqView | null;
   now: ReqView | null;

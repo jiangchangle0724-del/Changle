@@ -6,6 +6,7 @@ import { mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { chromium, type Page, type Route } from "playwright-core";
 import { makePdf } from "../tests/pdfmake";
+import { dayOnce } from "../tests/pdflayouts";
 import { CARD_SUMMARY, CARD_TABLE } from "../tests/pdfsamples";
 import { bankV1, cardV2, CHEQUING_NUMBER, SAVINGS_NUMBER } from "../tests/samples";
 import { MAIN, ORIGIN, peek, start } from "../tests/platform/run";
@@ -722,7 +723,7 @@ try {
   await page.getByText("文件里没有能对的余额，没法核对这些交易。").waitFor();
   // (money out, as the person said, and the date as it was read)
   const shownLines = await page.locator("ul.lines").innerText();
-  assert.match(shownLines, /CAFE MAPLE\n-\$4\.50/); // (what it is, then its amount: as the transactions read)
+  assert.match(shownLines, /Cafe Maple\n-\$4\.50/); // (what it is, then its amount: as the transactions read)
   assert.match(shownLines, /10 月 1 日/);
   await page.getByText("存进：新账户「支票账户 1」", { exact: true }).waitFor();
   await railLanguage(page, "English");
@@ -856,6 +857,24 @@ try {
   // the import screen gone, so is PDF.js's worker
   assert.equal(await Promise.race([ended, new Promise((resolve) => setTimeout(() => resolve("still running"), 5000))]), "ended");
   await screen(page, "open-accounts");
+  // a bank's PDF that prints each day once, and first how a line's money moved, then whom it went to: every line is
+  // there, the sums agree, and a line goes by whom, the statement's own words under it (looked at, and not saved)
+  await page.getByRole("button", { name: "导入账单" }).click();
+  await page.setInputFiles("#statement-file", { name: "bank.pdf", mimeType: "application/pdf", buffer: Buffer.from(makePdf(dayOnce())) });
+  await page.getByRole("heading", { name: "看一下再存" }).waitFor();
+  await page.getByText("新的 10 笔，没有重复。").waitFor();
+  await page.getByText("余额对上了：期初加上这些交易，正好是期末。").waitFor();
+  await page.getByText("存进：新账户「支票账户 ·1234」", { exact: true }).waitFor();
+  const bankLines = page.locator("ul.lines > li");
+  assert.match(await bankLines.nth(1).innerText(), /^Pearbell Grocer\n-\$12\.34\nContactless Interac purchase - 4821 PEARBELL GROCER\n12 月 3 日/);
+  // (three on one day, printed once; what says no more than the name is not said again; cash is called what it is)
+  assert.match(await bankLines.nth(2).innerText(), /^e-Transfer sent Mira\n-\$50\.00\n12 月 3 日/);
+  assert.match(await bankLines.nth(3).innerText(), /^Duskfog Coffee\n[\s\S]*\n12 月 3 日/);
+  assert.match(await bankLines.nth(7).innerText(), /^ATM withdrawal\n/);
+  await screen(page, "import-bank-pdf");
+  await page.getByRole("button", { name: "不存了" }).click();
+  await homeTitle(page).waitFor();
+  console.log("PDF: a bank's statement laid out another way read whole, its lines called by whom, not how");
   // The inbox (IMP-10, assessment 1.33): turned on on the Import screen; a PDF posted the way the iPhone Shortcut does
   // (no cookie needed: the secret is the header) waits sealed, is listed with its name, opens into the same preview as
   // a chosen file, and is deleted; then the inbox is turned off. Nothing is saved, so the rest of the walk is unchanged.
@@ -1079,6 +1098,13 @@ try {
   await searchBox.fill("4.00");
   await lines.filter({ hasText: "MONTHLY FEE" }).first().waitFor();
   assert.ok(!(await lines.allInnerTexts()).some((text) => /tim hortons/i.test(text)), "an amount search listed a line of another amount");
+  // pay goes by who pays it, and opened it says by which of the statement's own words it was filed
+  await searchBox.fill("acme foods");
+  await lines.first().filter({ hasText: "Acme Foods Ltd" }).filter({ hasText: "工资" }).click();
+  await page.getByText("账单上写着「PAYROLL」，按这个分的。", { exact: true }).waitFor();
+  await lines.first().filter({ hasText: "按账单上写的" }).filter({ hasText: "PAYROLL DEPOSIT · ACME FOODS LTD" }).waitFor();
+  await screen(page, "ledger-by-statement");
+  await lines.first().click();
   await searchBox.fill("tim hortons");
   await page.getByText("2 笔", { exact: true }).waitFor();
   // Send a finger through Chromium so pan/zoom, pointer capture and the trailing click all
@@ -4162,6 +4188,42 @@ try {
     for (const [name, lines] of [["Maple Test Bank 支票账户 ·4567", 33], ["Cedar Test Cards 信用卡 ·9012", 5], ["支票账户 1", 6]] as const)
       await demo.locator(".wallet-card").filter({ hasText: name }).filter({ hasText: `${lines} 笔交易` }).waitFor({ state: "attached" });
     console.log("C80: seven files chosen together, four saved with one press, a CSV's account looked at once, one named and left out");
+
+    // A bank that says what kind of merchant each is: lines saved from an export without it are filed when the same days
+    // come in again with it, and nothing is saved twice. A line filed so says by which of the bank's words.
+    const willow = (kinds: boolean) => `Date,Description${kinds ? ",Merchant Category Description" : ""},Amount\n${([["01", "WILLOW CORNER", '"Grocery Stores, Supermarkets"', "12.34"], ["03", "WILLOW NOOK", "Fast Food Restaurants", "6.25"], ["05", "WILLOW YARD", "Payment Service Provider", "31.00"]] as const).map(([day, who, kind, amount]) => `2026-10-${day},${who}${kinds ? `,${kind}` : ""},-${amount}`).join("\n")}\n`;
+    await demo.getByRole("button", { name: "导入账单", exact: true }).click();
+    await demo.setInputFiles("#statement-file", file("willow.csv", willow(false)));
+    await demo.getByRole("button", { name: "换一个账户", exact: true }).click();
+    await demo.getByLabel("叫它什么").fill("Willow 卡");
+    await demo.getByRole("button", { name: "用这个账户", exact: true }).click();
+    await demo.getByRole("button", { name: "存进保险库（3 笔）", exact: true }).click();
+    await demo.getByRole("button", { name: "好了", exact: true }).click();
+    await homeTitle(demo).waitFor();
+    await demo.getByRole("button", { name: "导入账单", exact: true }).click();
+    await demo.setInputFiles("#statement-file", file("willow-kinds.csv", willow(true)));
+    await demo.getByRole("button", { name: "换一个账户", exact: true }).click();
+    await demo.getByRole("radio", { name: /^Willow 卡/ }).check();
+    await demo.getByRole("button", { name: "用这个账户", exact: true }).click();
+    await demo.getByText("3 笔都已经有了。", { exact: true }).waitFor();
+    await demo.getByText("这份账单写着每家店是做什么的。以前存的 2 笔还没分类，可以照它补上。", { exact: true }).waitFor();
+    // (which lines, and what each becomes, before anything is changed)
+    assert.match(await demo.locator("ul.lines").innerText(), /Willow Corner[\s\S]*已经有了，补成「买菜」[\s\S]*Willow Nook[\s\S]*已经有了，补成「外食」[\s\S]*Willow Yard[\s\S]*10 月 5 日\s*已经有了\s*$/);
+    await screen(demo, "demo-import-fills-zh");
+    await demo.getByRole("button", { name: "补上 2 笔的分类", exact: true }).click();
+    await demo.getByText("给以前的 2 笔补上了分类。", { exact: true }).waitFor();
+    await screen(demo, "demo-import-filled-zh");
+    await demo.getByRole("button", { name: "好了", exact: true }).click();
+    await homeTitle(demo).waitFor();
+    await demo.locator(".wallet-card").filter({ hasText: "Willow 卡" }).filter({ hasText: "3 笔交易" }).waitFor({ state: "attached" });
+    await demo.getByRole("button", { name: "流水", exact: true }).click();
+    await demo.getByLabel("找一笔（描述或备注里的字，或者金额）").fill("willow");
+    const willows = demo.locator(".line-head");
+    await willows.filter({ hasText: "Willow Corner" }).filter({ hasText: "买菜" }).waitFor();
+    await willows.filter({ hasText: "Willow Yard" }).filter({ hasText: "未分类" }).waitFor();
+    await willows.filter({ hasText: "Willow Nook" }).filter({ hasText: "外食" }).click();
+    await demo.getByText("账单上写着「Fast Food Restaurants」，按这个分的。", { exact: true }).waitFor();
+    console.log("a bank's own kind of merchant files what an earlier export did not say, once");
 
     assert.deepEqual(demoRequests.filter((url) => new URL(url).pathname.startsWith("/api/")), [], "demo made an API request");
     assert.deepEqual(demoRequests.filter((url) => new URL(url).origin !== ORIGIN), [], "demo requested another origin");

@@ -1,7 +1,7 @@
 import { Crown, Eye, EyeOff, ImageDown, Layers, PenLine, Shuffle, SlidersHorizontal } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { seatColor } from "../../account/Avatar";
-import { packsFor, type Pack } from "../../data/superlatives";
+import { heatOf, packsFor, type Pack } from "../../data/superlatives";
 import { GameToy } from "../../games/GameToy";
 import { GAME_BY_ID } from "../../games/registry";
 import { Choice, Toggle } from "../../games/Setup";
@@ -21,6 +21,7 @@ import { Sheet } from "../../ui/Sheet";
 import { piece, seatArt, warm, warmNight } from "./art";
 import { hostTalks, letHostTalk, useNightHost } from "./host";
 import { bestOf, lastTitles, type Won } from "./last";
+import { meet, metLately } from "./met";
 import { useFreshTapGuard, useTopOfMoment } from "./moment";
 import { Cast } from "./night/Cast";
 import { Envelope, SlipBack, type EnvelopeHandle } from "./night/Envelope";
@@ -30,7 +31,7 @@ import { Sign } from "./night/Sign";
 import { SlipTitle, SlipWinner } from "./night/Slip";
 import { Theatre, type Scene } from "./night/Theatre";
 import type { WinnerHandle, WinnerStar } from "./night/Winner";
-import { Packs } from "./Packs";
+import { Packs, packsSay } from "./Packs";
 import { PosterSheet } from "./PosterSheet";
 import { Retune, samePacks, type Taste } from "./Retune";
 import { modeName, modeNote, Rules } from "./Rules";
@@ -192,6 +193,13 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
   const canChange = (v.phase === "vote" && isHost) || (v.phase === "ask" && (reads || isHost) && reads);
   const second = v.custom || v.title.zh === HIDDEN.zh ? undefined : zh ? v.title.en : v.title.zh;
 
+  // (this phone has met these titles: the next night it hosts starts with others. 偷偷问 gives its own away at the end)
+  const met = v.phase === "setup" ? "" : v.title.zh;
+  useEffect(() => {
+    if (met) meet(v.title);
+    if (v.phase === "ceremony") Object.values(v.awards).flat().forEach(meet);
+  }, [met, v.phase]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // the photograph: everyone at the table, and whoever left with a trophy
   const ids = [...players.map((p) => p.id), ...gone(Object.keys(v.awards).filter((id) => v.awards[id].length > 0))];
   const awards: Record<string, Won[]> = useMemo(() => Object.fromEntries(Object.entries(v.awards).map(([id, list]) => [id, list.map((a) => ({ ...a, by: a.by ? name(a.by) : undefined }))])), [v.awards]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -228,7 +236,7 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
   const foot: { line?: ReactNode; actions?: ReactNode } = (() => {
     switch (v.phase) {
       case "setup":
-        return isHost ? { actions: btn(zh ? "开始颁奖" : "Start the show", () => g("start")) } : { line: <Waiting>{zh ? "主人在后台准备，马上开场" : "The host is backstage. It starts in a moment"}</Waiting> };
+        return isHost ? { actions: btn(zh ? "开始颁奖" : "Start the show", () => g("start", { met: metLately() })) } : { line: <Waiting>{zh ? "主人在后台准备，马上开场" : "The host is backstage. It starts in a moment"}</Waiting> };
       case "vote":
         return {
           line:
@@ -309,7 +317,7 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
     }
   })();
 
-  const says = [modeName(v.mode === "whisper" ? "whisper" : "secret", zh), zh ? `${v.total} 个奖` : `${v.total} awards`, zh ? `${v.packs.length || packsFor(!!v.family).length} 个题库` : `${v.packs.length || packsFor(!!v.family).length} packs`].join(" · ");
+  const says = [modeName(v.mode === "whisper" ? "whisper" : "secret", zh), zh ? `${v.total} 个奖` : `${v.total} awards`, packsSay(v.packs, !!v.family, zh)].join(" · ");
   const status =
     v.phase === "setup" ? null : zh ? (
       `第 ${v.round} / ${v.total} 个奖`
@@ -347,7 +355,7 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
       follow={false}
       parting={wrapping ? (close) => <Parting {...wrapping} go={() => (close(), wrap())} /> : undefined}
     >
-      <Theatre scene={scene} shut={shut} inner={body} quiet={tv}>
+      <Theatre scene={scene} heat={heatOf(v.packs)} shut={shut} inner={body} quiet={tv}>
         {v.phase === "setup" && (
           <div className="aw-wait">
             <GameToy id="superlatives">{v.mode === "whisper" ? modeNote("whisper", zh, pen.isCustom) : zh ? "在自己手机上偷偷投票，再轮流上台拆信封颁奖" : "Vote in secret on your own phone, then take turns opening the envelopes"}</GameToy>

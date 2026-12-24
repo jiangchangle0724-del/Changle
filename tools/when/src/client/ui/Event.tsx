@@ -6,11 +6,12 @@
 import type { RefObject } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { BASE } from "../../base";
-import { activityOf, billText, callDeadline, counted, dayLabel, deadlineLabel, inviteText, linkCard, missing, nudgeText, parseSlot, readerOf, readerZone, reason, resultText, resultWords, rollText, sameName, setDay, slotOver, slotsOf, startWindow, vancouverDay, VANCOUVER, weatherSaid } from "../../engine";
-import type { Answer, Lang, SlotKey, Span, Tally } from "../../engine";
+import { activityOf, billText, callDeadline, counted, dayLabel, deadlineLabel, inviteText, isNamed, linkCard, missing, nudgeText, parseSlot, readerOf, readerZone, reason, resultText, resultWords, rollText, sameName, setDay, slotOver, slotsOf, startWindow, tableLink, vancouverDay, VANCOUVER, weatherSaid } from "../../engine";
+import type { Answer, Lang, Named, SlotKey, Span, Tally } from "../../engine";
 import type { HostAction } from "../../room/event";
-import { crews, looked, moveLink, recents, seated } from "../api";
+import { crews, looked, moveLink, recents, rememberSpot, seated } from "../api";
 import { landed } from "../carry";
+import { useTable } from "../eat";
 import { useGathering, type Row } from "../gathering";
 import { t, type Key } from "../i18n";
 import { useRoom } from "../room";
@@ -29,6 +30,7 @@ import { Plate } from "./Plate";
 import { inviteLine, invitePicture, PictureSheet, resultPicture } from "./Picture";
 import { usePings } from "./pings";
 import { QrSheet, ShareSheet } from "./Share";
+import { eatFrom, SpotSheet } from "./Spot";
 import { StartSheet } from "./Start";
 import { RoundTable } from "./Table";
 import { Ticket } from "./Ticket";
@@ -44,7 +46,7 @@ type Open =
   | { kind: "moveAsk"; key: string; here: string; there: string }
   | { kind: "share"; what: "made" | "invite" | "roll" | "nudge" | "result" | "bill" }
   | { kind: "qr"; link: string }
-  | { kind: "name" | "me" | "move" | "copy" | "say" | "claim" | "picture" | "invited" | "seats" | "deadline" | "proxy" | "starts" | "setTime" | "manage" | "admin" | "clock" }
+  | { kind: "name" | "me" | "move" | "copy" | "say" | "claim" | "picture" | "invited" | "seats" | "deadline" | "proxy" | "starts" | "setTime" | "spot" | "manage" | "admin" | "clock" }
   | null;
 
 /** 坐满就自动定: whoever was the last one in is seen sitting down before the time sets itself. */
@@ -154,7 +156,9 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   const zone = clockAt ?? own;
   // (nobody goes out for a call)
   const forecast = useForecast(state?.places ? undefined : state?.days);
-  const view = state ? viewOf(g, forecast, lang, Date.now(), zone) : null;
+  // where to eat, while (and once) it's chosen in 随便
+  const eating = useTable(state?.spot && !isNamed(state.spot) ? state.spot : null);
+  const view = state ? viewOf(g, forecast, lang, Date.now(), zone, eating) : null;
   const bill = useBill(code, g, view);
   /** the ticket counts me among those who are coming */
   const coming = !!g.me && !!view?.coming.some((p) => p.id === g.me!.id);
@@ -269,6 +273,19 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
     setOpen(null);
     void g.act(action).then((ok) => ok && (toTicket(), then?.()));
   };
+  /** 去哪儿, written by the host: up on the ticket, and the group can be told; or, while the time is still open, on the invitation. Null takes it off. */
+  const putSpot = (spot: Named | null) => {
+    const settled = !!state?.settled;
+    if (spot) rememberSpot(spot);
+    const said = () => {
+      if (!spot) return;
+      if (!settled) return say("spotDoneEarly");
+      say("spotDone", undefined, { label: t("afterTell"), run: () => (setToast(null), setOpen({ kind: "share", what: "result" })) }, 8000);
+    };
+    if (settled) return change({ do: "edit", spot }, said);
+    setOpen(null);
+    void g.act({ do: "edit", spot }).then((ok) => ok && said());
+  };
   // the host has just asked what time to start: a guest who's further down the page is told
   const asking = !!state?.starts.length;
   const asked = useRef<boolean | null>(null);
@@ -277,6 +294,14 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
     if (asked.current === false && asking && showTicket && !g.host && scrollY > 200) say("startLive", undefined, { label: t("liveSee"), run: () => (setToast(null), toTicket()) }, 8000);
     asked.current = asking;
   }, [state === undefined, asking]);
+  // or has opened a table in 随便 to choose where to eat
+  const voting = state?.spot && !isNamed(state.spot) ? state.spot.table : "";
+  const voted = useRef<string | null>(null);
+  useEffect(() => {
+    if (!state) return;
+    if (voted.current === "" && voting && showTicket && !g.host && scrollY > 200) say("spotLive", undefined, { label: t("spotVote"), run: () => location.assign(tableLink(code, voting)) }, 8000);
+    voted.current = voting;
+  }, [state === undefined, voting]);
   // and so is anyone, when somebody has said what it came to (算账)
   const billed = state?.ledger;
   const said = useRef<string | null>(null);
@@ -563,7 +588,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
     </>
   );
   const table = showTicket ? (
-    <Ticket g={g} view={view} fresh={fresh} counts={coming} wide={wide} busy={busy} bill={bill.slip} onCome={(start) => comeOrName({ start })} onBill={splitBill} onBook={openBook} titleRef={wide ? null : (title as RefObject<HTMLHeadingElement>)} onTell={() => setOpen({ kind: "share", what: news })} onPeople={() => setOpen({ kind: "slot", slot: view.settledSlot! })} onStarts={() => setOpen({ kind: "starts" })} onTime={() => setOpen({ kind: "setTime" })}>
+    <Ticket g={g} view={view} fresh={fresh} counts={coming} wide={wide} busy={busy} bill={bill.slip} onCome={(start) => comeOrName({ start })} onBill={splitBill} onBook={openBook} titleRef={wide ? null : (title as RefObject<HTMLHeadingElement>)} onTell={() => setOpen({ kind: "share", what: news })} onPeople={() => setOpen({ kind: "slot", slot: view.settledSlot! })} onStarts={() => setOpen({ kind: "starts" })} onTime={() => setOpen({ kind: "setTime" })} onSpot={() => setOpen({ kind: "spot" })}>
       <div class="set-more">
         <div class="set-more-top">
           {!wide && !view.done && (
@@ -608,6 +633,10 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
     </div>
   );
 
+  /** where it is, for the words that are passed on and the pictures; or that everyone can still have a say in it */
+  const whereSaid = view.where?.kind === "known" ? { where: view.where.name } : { vote: view.where?.kind === "choosing" && !view.where.asked };
+  /** and in what a picture is said to show */
+  const placed = whereSaid.where ? `${lang === "zh" ? "，" : ", "}${whereSaid.where}` : "";
   const settledTally = view.settledTally;
   const settledWeather = state.settled && view.weatherOf(state.settled.day, state.settled.part, state.settled.from, state.settled.to);
   const pictureOf = () => (state.settled && settledTally ? resultPicture(state, settledTally, view, link, lang, settledWeather) : invitePicture(state, view, link, lang));
@@ -707,8 +736,8 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
             }
             if (open.what === "bill" && bill.slip?.sum) return billText({ title: state.title, url, ...saidOf(bill.slip, inLang) }, tone, inLang, pick);
             if (open.what === "nudge") return nudgeText({ title: state.title, url, missing: view.waiting, deadline: answerBy(inLang), auto: state.auto }, tone, inLang, pick);
-            if (open.what === "result" && state.settled && settledTally) return resultText(resultWords({ title: state.title, ...state.settled, tally: settledTally, people, url, weather: settledWeather, starts: state.starts, missing: view.waiting, late: view.left, call }), tone, inLang, pick);
-            return inviteText({ title: state.title, url, days: state.days, deadline: answerBy(inLang), auto: state.auto, call }, tone, inLang, pick);
+            if (open.what === "result" && state.settled && settledTally) return resultText(resultWords({ title: state.title, ...state.settled, tally: settledTally, people, url, weather: settledWeather, starts: state.starts, missing: view.waiting, late: view.left, call, ...whereSaid }), tone, inLang, pick);
+            return inviteText({ title: state.title, url, days: state.days, deadline: answerBy(inLang), auto: state.auto, call, ...whereSaid }, tone, inLang, pick);
           }}
           // (its picture says when, and who's coming: that is over)
           onPicture={open.what === "bill" ? undefined : () => setOpen({ kind: "picture" })}
@@ -723,16 +752,16 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
           alt={
             state.settled && settledTally
               ? settledWeather
-                ? t("picAltResultWx", { title: state.title, when: view.say.full(state.settled.day, state.settled.part, state.settled.from, state.settled.to), who: reason(settledTally, people, lang), weather: weatherSaid(settledWeather, lang) })
-                : t("picAltResult", { title: state.title, when: view.say.full(state.settled.day, state.settled.part, state.settled.from, state.settled.to), who: reason(settledTally, people, lang) })
-              : t("picAltInvite", { title: state.title, days: inviteLine(state, lang) })
+                ? t("picAltResultWx", { title: state.title, when: view.say.full(state.settled.day, state.settled.part, state.settled.from, state.settled.to) + placed, who: reason(settledTally, people, lang), weather: weatherSaid(settledWeather, lang) })
+                : t("picAltResult", { title: state.title, when: view.say.full(state.settled.day, state.settled.part, state.settled.from, state.settled.to) + placed, who: reason(settledTally, people, lang) })
+              : t("picAltInvite", { title: state.title, days: inviteLine(state, lang) + placed })
           }
           file={`when-${state.code}-${state.settled ? "result" : "invite"}.jpg`}
           onClose={() => setOpen(null)}
         />
       )}
       {open?.kind === "qr" && <QrSheet link={open.link} activity={view.activity} onClose={() => setOpen(null)} />}
-      {open?.kind === "manage" && <ManageSheet state={state} say={view.say} late={late} onAct={(action) => void g.act(action)} onOpen={(kind) => setOpen({ kind: kind === "invited" && state.seats > 0 && state.invited.length === 0 ? "seats" : kind })} onClose={() => setOpen(null)} />}
+      {open?.kind === "manage" && <ManageSheet state={state} say={view.say} late={late} place={whereSaid.where ?? (view.where ? t("spotChoosing") : undefined)} onAct={(action) => void g.act(action)} onOpen={(kind) => setOpen({ kind: kind === "invited" && state.seats > 0 && state.invited.length === 0 ? "seats" : kind })} onClose={() => setOpen(null)} />}
       {open?.kind === "admin" && <AdminSheet code={code} onClose={() => setOpen(null)} />}
       {open?.kind === "person" && state.people.some((p) => p.id === open.id) && (
         <PersonSheet
@@ -758,6 +787,17 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
           asked={state.starts}
           onSend={(times) => change({ do: "starts", times }, () => say("startAsked", undefined, { label: t("afterTell"), run: () => (setToast(null), setOpen({ kind: "share", what: "result" })) }, 8000))}
           onStop={() => (setOpen(null), void g.act({ do: "starts", times: [] }))}
+          onClose={() => setOpen(null)}
+        />
+      )}
+      {open?.kind === "spot" && (
+        <SpotSheet
+          now={state.spot && isNamed(state.spot) ? state.spot : null}
+          onTicket={!!state.settled}
+          // (back to the table there is, to choose something else)
+          eat={state.spot && !isNamed(state.spot) && view.where ? tableLink(code, state.spot.table) : eatFrom(view)}
+          onSave={putSpot}
+          onClear={state.spot ? () => putSpot(null) : undefined}
           onClose={() => setOpen(null)}
         />
       )}

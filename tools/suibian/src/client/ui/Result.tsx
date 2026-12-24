@@ -16,6 +16,7 @@ import { buzz, play, reduced } from "../motion";
 import { api } from "../net";
 import { prefs } from "../prefs";
 import { send, serverNow, useApp } from "../store";
+import type { Ticket } from "../ticket";
 import { track } from "../track";
 import { opensLabel, whenInside, whenLabel } from "../when";
 import { Btn, Dock, Message, TableLimits, atTable, colorOf, memberName } from "./common";
@@ -36,7 +37,8 @@ function firstLook(v: RoomView): boolean {
   return true;
 }
 
-export function Result({ v }: { v: RoomView; home: () => void }) {
+/** `ticket`: the one in 约时间 this table is on: it has the answer now, for the calendar and the group. */
+export function Result({ v, ticket }: { v: RoomView; home: () => void; ticket: Ticket | null }) {
   const { me } = useApp();
   const r = v.result;
   const win = v.winner ?? v.cards.find((c) => c.place.id === r?.winner);
@@ -97,6 +99,12 @@ export function Result({ v }: { v: RoomView; home: () => void }) {
       </div>
       <Diners v={v} />
       <div class="won-tail" data-reveal-move="tail">
+      {ticket && (
+        <a class="nudge press" href={ticket.path}>
+          <span>{ticket.title ? t("onTicket", { title: ticket.title }) : t("onATicket")}</span>
+          <b>{t("seeTicket")} ›</b>
+        </a>
+      )}
       {v.winner?.unsafe === "budget" && <Message>{t("winnerOverBudget")}</Message>}
       {needsServer(v) && (
         <div class="tell">

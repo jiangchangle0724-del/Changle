@@ -100,7 +100,7 @@
   text-wrap: balance;
 }
 /* (two of them side by side on a narrow phone: 喝一口看题 stays on one line) */
-@media (max-width: 380px) {
+@media (max-width: 430px) {
   .game-screen:has(.aw) > .game-foot .btn,
   .aw-foot .btn {
     padding-inline: var(--space-3);
@@ -236,6 +236,61 @@
 }
 .aw[data-scene="win"] {
   --aw-dark: 0.3;
+}
+
+/* an 18+ night. 辣: red lamps from the wings. 特辣: neon, the sign's gold gone pink, and the room beats like a heart */
+.aw[data-heat="2"] {
+  --aw-hot: #ff3d2e;
+  --aw-hot-2: #ff8a1f;
+  --aw-lamp: #ffd0b0;
+}
+.aw[data-heat="3"] {
+  --aw-hot: #ff1464;
+  --aw-hot-2: #b01cff;
+  --aw-lamp: #ffc2dc;
+}
+.aw-heat {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(70% 46% at 0% 46%, color-mix(in oklab, var(--aw-hot) 62%, transparent), transparent 72%),
+    radial-gradient(70% 46% at 100% 46%, color-mix(in oklab, var(--aw-hot-2) 58%, transparent), transparent 72%),
+    radial-gradient(90% 34% at 50% 100%, color-mix(in oklab, var(--aw-hot) 60%, transparent), transparent 76%);
+  mix-blend-mode: screen;
+  opacity: 0.62;
+}
+.aw[data-heat="3"] .aw-heat {
+  animation: aw-heart 1.2s var(--ease-out) infinite;
+}
+@keyframes aw-heart {
+  0%,
+  100% {
+    opacity: 0.5;
+  }
+  9% {
+    opacity: 1;
+  }
+  20% {
+    opacity: 0.62;
+  }
+  30% {
+    opacity: 0.9;
+  }
+}
+/* (everything that is lit up, but for the trophies: gold is gold) */
+.aw[data-heat="2"] :is(.aw-sign-board > img, .aw-sign-lit, .aw-rope, .aw-ring, .aw-podium) {
+  filter: hue-rotate(-32deg) saturate(1.45);
+}
+.aw[data-heat="3"] :is(.aw-sign-board > img, .aw-sign-lit, .aw-rope, .aw-ring, .aw-podium) {
+  filter: hue-rotate(-68deg) saturate(1.35);
+}
+.aw[data-heat="2"] .aw-ribbon {
+  --aw-gold: #ff9a62;
+  --aw-gold-lo: #c2331c;
+}
+.aw[data-heat="3"] .aw-ribbon {
+  --aw-gold: #ff7fb4;
+  --aw-gold-lo: #b3176a;
 }
 
 /* the house curtain: two halves of one picture, drawn apart */
@@ -965,6 +1020,32 @@ button.aw-star:disabled {
   color: var(--color-text-2);
 }
 
+/* ------------------------------------------------------------------ before the show: the front row, waiting in front of the curtain */
+.aw-house.aw-front {
+  z-index: 5;
+  display: grid;
+  justify-items: center;
+  padding: 0;
+  touch-action: manipulation;
+}
+.aw-front .aw-house-row {
+  width: 100%;
+}
+.aw-front-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 var(--space-3);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-bg) 78%, transparent);
+  color: var(--aw-lamp);
+  font: 700 var(--text-sm) / 1 var(--font-text);
+}
+.aw-front:active .aw-back {
+  scale: 1.04 0.95;
+}
+
 /* ------------------------------------------------------------------ the house */
 .aw-house {
   position: relative;
@@ -1072,16 +1153,22 @@ button.aw-star:disabled {
 .aw-fan:active .aw-back {
   scale: 1.06 0.92;
 }
+/* (from one side of them to the other: their arms are outside it) */
 .aw-back-name {
   position: absolute;
-  left: 13%;
-  right: 13%;
+  left: 17%;
+  right: 17%;
   bottom: 15%;
+  display: flex;
   overflow: hidden;
   font: 800 var(--text-xs) / 1.2 var(--font-text);
-  text-align: center;
-  text-overflow: clip;
   white-space: nowrap;
+}
+/* in the middle while there is room, else from their side */
+.aw-back-name::before,
+.aw-back-name::after {
+  content: "";
+  margin: auto;
 }
 /* (in two rows the names of the ones behind are higher up, over the heads in front) */
 .aw-house[data-rows="2"] .aw-back-name {
@@ -1089,7 +1176,6 @@ button.aw-star:disabled {
 }
 /* (a long name runs round the side of them) */
 .aw-back-name.is-long {
-  text-align: left;
   -webkit-mask-image: linear-gradient(90deg, black 74%, transparent);
   mask-image: linear-gradient(90deg, black 74%, transparent);
 }
@@ -1553,6 +1639,12 @@ button.aw-star:disabled {
   flex: 1;
   place-content: center;
 }
+/* (the front row stands under it: the trophy gives up what they need, on a short phone most of all) */
+@media (orientation: portrait), (min-height: 521px) {
+  .aw-wait:has(+ .aw-front) .game-toy-art {
+    width: clamp(116px, 100svh - 440px, min(296px, 78vw));
+  }
+}
 .aw-wait .game-toy-line {
   padding: var(--space-2) var(--space-4);
   border-radius: var(--r-panel);
@@ -1761,6 +1853,7 @@ button.aw-star:disabled {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .aw[data-heat="3"] .aw-heat,
   .aw-sign-lit,
   .aw-ring > img,
   .aw-doll > img,
@@ -2019,6 +2112,14 @@ button.aw-last:active .aw-last-doll {
   }
   :where(.aw:not(.is-tv)) .aw-wait .game-toy-art {
     margin-block: auto;
+  }
+  /* (they sit under the line, in the middle of the right half) */
+  .aw:where(:not(.is-tv))[data-scene="wait"] {
+    flex-direction: column;
+  }
+  .aw > .aw-house.aw-front {
+    align-self: center;
+    margin: 0;
   }
   /* whose turn: them on the left, the words on the right */
   .aw:where(:not(.is-tv)) > .aw-pass {

@@ -7,6 +7,9 @@
  * parsing itself runs in PDF.js's Web Worker; the caller sets that up and hands the library in, so
  * the same code runs under Node in the tests.
  *
+ * A page's text is what reads the way most of it does: a code set up the margin and a stamp across the page would
+ * otherwise stand in the middle of a statement's lines. A page set on its side is turned upright.
+ *
  * Limits (IMP-4): 10 MB, 100 pages, 30 seconds. A file past one of them is refused, and so is a
  * PDF with no text in it (a scan: IN-1 leaves those out) and one that needs a password.
  */
@@ -68,7 +71,7 @@ export async function pdfPages(lib: PdfLib, bytes: Uint8Array, limits: PdfLimits
       const page = await doc.getPage(n);
       const view = page.getViewport({ scale: 1 });
       const content = await page.getTextContent({ includeMarkedContent: false });
-      const runs: PdfRun[] = [];
+      const placed: (PdfRun & { turn: number })[] = [];
       for (const item of content.items) {
         // (cut here, before it is posted out of this worker: a run longer than any line of a statement is no line of one; SEC-15, finding 6)
         const text = typeof item.str === "string" ? item.str.slice(0, MAX_RUN_CHARS) : "";
@@ -77,11 +80,13 @@ export async function pdfPages(lib: PdfLib, bytes: Uint8Array, limits: PdfLimits
         const [x, y] = view.convertToViewportPoint(t[4]!, t[5]!);
         const h = Math.hypot(t[2]!, t[3]!) || item.height || 0;
         if (![x, y, h, item.width ?? 0].every(Number.isFinite)) continue;
-        runs.push({ text, x: round(x!), y: round(y!), w: round(item.width ?? 0), h: round(h) });
+        const [aheadX, aheadY] = view.convertToViewportPoint(t[4]! + t[0]!, t[5]! + t[1]!);
+        const turn = turnOf(aheadX! - x!, aheadY! - y!);
         if (++count > (limits.runs ?? MAX_PDF_RUNS)) return { ok: false, error: "too-long" };
+        if (turn !== null) placed.push({ text, x: x!, y: y!, w: round(item.width ?? 0), h: round(h), turn });
       }
       page.cleanup();
-      pages.push({ width: round(view.width), height: round(view.height), runs });
+      pages.push(upright(placed, view.width, view.height));
     }
     return count === 0 ? { ok: false, error: "no-text" } : { ok: true, pages };
   };
@@ -100,6 +105,25 @@ export async function pdfPages(lib: PdfLib, bytes: Uint8Array, limits: PdfLimits
       .catch(() => undefined);
     await Promise.race([gone, new Promise((resolve) => setTimeout(resolve, LET_GO_MS))]);
   }
+}
+
+/** How many quarter turns to the right a text that goes this way is set at (0 reads across, 1 down the page, 3 up it); null for one that slants. */
+function turnOf(across: number, down: number): number | null {
+  const [long, short] = [Math.max(Math.abs(across), Math.abs(down)), Math.min(Math.abs(across), Math.abs(down))];
+  if (short > long * 0.1) return null;
+  return long === Math.abs(across) ? (across < 0 ? 2 : 0) : down > 0 ? 1 : 3;
+}
+
+/** The page as it is read: the runs that go the way most of its letters do, turned to read across. */
+function upright(placed: readonly (PdfRun & { turn: number })[], width: number, height: number): PdfPage {
+  const letters = [0, 0, 0, 0];
+  for (const run of placed) letters[run.turn]! += run.text.length;
+  const most = letters.indexOf(Math.max(...letters));
+  const runs = placed.filter((run) => run.turn === most).map(({ text, x, y, w, h }): PdfRun => {
+    const [left, top] = most === 1 ? [y, width - x] : most === 2 ? [width - x, height - y] : most === 3 ? [height - y, x] : [x, y];
+    return { text, x: round(left!), y: round(top!), w, h };
+  });
+  return most % 2 ? { width: round(height), height: round(width), runs } : { width: round(width), height: round(height), runs };
 }
 
 /** A tenth of a point is finer than any layout needs, and keeps a fixture small. */

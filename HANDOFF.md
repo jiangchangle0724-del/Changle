@@ -137,10 +137,8 @@ npx tsx scripts/account_check.ts   # 公仔, signing up, 名片, friends, chat, 
 python3 scripts/mail_door_check.py # the Mail entrypoint end to end (needs scripts/fake_mail.mjs and a stand-in Worker: see its header)
 python3 scripts/figure_check.py    # the 3D figure (/me/figure): loads, moves, props, faces, Zzz/tears/flash, turns; sculpting (sliders, skin, hair, the other body, kept after a reload); the owner's link
 python3 scripts/tune_quiz_check.py # Name That Tune's multiple choice, 20 songs, sound on, memory watched
-python3 scripts/dj_check.py        # the DJ booth's speaker in WebKit and Chromium, and a table of phones
+python3 scripts/dj_party_check.py  # the DJ booth: a TV and three phones through a whole night
 ```
-
-`dj_check.py` needs WebKit too: `playwright install webkit`.
 
 The other apps: `npm run typecheck`, `npm test`, `npm run test:e2e` in `tools/suibian` or
 `games/been-there`.
@@ -166,8 +164,10 @@ folder under `site/src/party/`. TypeScript flags most of what's missing.
    `site/src/games/how.ts` (loaded with the card, not with the home page) and its line icon, for the
    few places that still use one, in `site/src/games/icons.ts`. Its look is a 3D toy: model it and
    draw its three pictures as `docs/ART.md` says, before the game shows (a missing picture is
-   remembered by phones). `npm run build` then writes its page for search engines and share cards
-   (`site/scripts/postbuild.ts`).
+   remembered by phones). What a search result says of it, how a round goes and what people ask go in
+   `site/scripts/found.ts`, in each language. `npm run build` then writes its pages for search engines
+   and share cards (`site/scripts/postbuild.ts`): /g/<slug> follows the reader's phone, /en/g/<slug>
+   and /zh/g/<slug> are in one language each, with that guide under the card.
 4. **One-phone screen**: `site/src/games/<Name>.tsx` or `site/src/party/<id>/<Name>.tsx`; lazy-load it
    and add a `case` in `site/src/screens.tsx` (every screen but the front door, each a file of its own). It opens ready to play: `<GameShell setup={{ says, children }}
    actions roster>` puts what can be chosen in one line above the main button (`games/Setup.tsx` has the

@@ -1,7 +1,7 @@
 import { CODE_ALPHABET, CODE_RE } from "../shared/protocol";
 import type { Hat } from "../shared/looks";
 import { phoneId, read, write } from "./phone";
-export { lastRoom, phoneId, saveLastRoom } from "./phone";
+export { lastRoom, lastShown, phoneId, saveLastRoom, saveShown } from "./phone";
 
 /** Where the room server lives. Set VITE_ROOMS_URL at build time for a local server (ws://127.0.0.1:8787). */
 const ENV = ((import.meta.env.VITE_ROOMS_URL as string | undefined) ?? "").trim();

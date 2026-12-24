@@ -745,7 +745,9 @@ export class Room extends DurableObject<Env> {
     if (!att?.pid) return;
     const engine = await this.load();
     if (att.screen) {
-      engine.setScreens(this.screenCount(ws));
+      // (back on another line already: it never went)
+      const back = this.sockets().some((s) => s.screen && s.pid === att.pid && s.ws !== ws);
+      engine.setScreens(this.screenCount(ws), back ? undefined : att.pid);
       await this.commit(engine.flush());
       return;
     }

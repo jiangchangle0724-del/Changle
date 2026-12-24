@@ -5,6 +5,7 @@
  *   /tools, /wish     the other home tabs   /g/<slug>/play     the game, on one phone (?c=: a link
  *   /tools/<tool>     a tool on its page                         of the game's own, 猜歌名's challenges)
  *                     (currency, clock, price; ?t=&c=… : a time or a sum someone sent)
+ *                                                            /g/draw-and-guess/guess   画给朋友猜: a drawing that is its link (?c=)
  *   /games/<id>       games for an occasion
  *   /wish/<number>    the wish jar with that wish's star out   /wish/new: with a paper to write on
  *   /tools/finance    心里有数 · MoneyLens, which lives at money.changle.ca: the way in from there
@@ -21,6 +22,8 @@
  *   /split, /split/<id>   两清: the ledgers on this phone, and one of them (its card is on the Tools tab)
  *   /member           membership: what members get, the prices, your free uses left (docs/membership.md)
  *   /settings, /login open that sheet over home (the address then goes back to /)
+ *   /en/…, /zh/…      the same page in one language, whatever the phone's (`inTongues`): what search
+ *                     engines list, as a page whose language depends on the reader is read by them in one only
  *
  * Links from before (changle.ca/#/g/truth, /#/r/ABCD, /#/tv/ABCD) are rewritten on arrival, so
  * every link ever shared, and 到此一游's own links, still land in the right place.
@@ -32,7 +35,7 @@
 import { useEffect, useRef, useState } from "react";
 import { GAMES, GAME_BY_ID, isGameId, type GameId } from "./games/registry";
 import type { HomeTab } from "./home/Home";
-import type { Lang } from "./i18n";
+import { bare, langIn, type Lang } from "./i18n";
 import { isToolId, type ToolId } from "./tools/ids";
 
 // The router needs only these names. Intros, search copy and game lists load with CollectionPage.
@@ -51,7 +54,8 @@ export type AdminDesk = "now" | "numbers" | "content" | "members" | "settings";
 export type Route =
   /** `wish`: one wish's own address, on the wish tab, or a new one to write */
   | { kind: "home"; tab: HomeTab; game?: GameId; open?: "settings" | "login"; wish?: number | "new" }
-  | { kind: "game"; id: GameId; c?: string }
+  /** `guess`: 画给朋友猜, a drawing sent as a link (`c`), or one to be made (party/draw/friend) */
+  | { kind: "game"; id: GameId; c?: string; guess?: true }
   /** `q`: what a link sent round carries (a time and its cities; an amount), as the address has it */
   | { kind: "tool"; id: ToolId; q?: string }
   | { kind: "collection"; id: CollectionId }
@@ -138,7 +142,7 @@ function toolQuery(search: string) {
 }
 
 export function parse(pathname: string, search = ""): Route {
-  const p = pathname.replace(/\/+$/, "") || "/";
+  const p = bare(pathname).replace(/\/+$/, "") || "/";
   let m: RegExpExecArray | null;
   if (p === "/") return { kind: "home", tab: "party" };
   if ((m = /^\/(nye|cny)(\/tv)?$/.exec(p))) return { kind: m[1] as "nye" | "cny", tv: !!m[2] };
@@ -158,9 +162,12 @@ export function parse(pathname: string, search = ""): Route {
   if ((m = /^\/games\/([a-z]+)$/.exec(p)) && isCollectionId(m[1])) return { kind: "collection", id: m[1] };
   if (p === "/settings") return { kind: "home", tab: "party", open: "settings" };
   if (p === "/login") return { kind: "home", tab: "party", open: "login" };
-  if ((m = /^\/g\/([A-Za-z0-9-]+)(\/play)?$/.exec(p))) {
+  if ((m = /^\/g\/([A-Za-z0-9-]+)(\/play|\/guess)?$/.exec(p))) {
     const id = gameFrom(m[1]);
-    if (id) {
+    const guess = m[2] === "/guess";
+    // (what a chat took for part of the link comes off its end)
+    if (guess && id === "draw") return { kind: "game", id, guess, c: /^[\w-]{1,1600}/.exec(new URLSearchParams(search).get("c") ?? "")?.[0] };
+    if (id && !guess) {
       const g = GAME_BY_ID[id];
       // a game that plays from a big screen (the DJ booth) is played at that screen's address
       if (m[2] && g.speaker) return { kind: "tv", game: id };
@@ -218,7 +225,7 @@ export function pathOf(r: Route): string {
     case "home":
       return r.game ? `/g/${GAME_BY_ID[r.game].slug}` : r.tab === "party" ? "/" : `/${r.tab}${r.wish ? `/${r.wish}` : ""}`;
     case "game":
-      return `/g/${GAME_BY_ID[r.id].slug}/play${r.c ? `?c=${r.c}` : ""}`;
+      return `/g/${GAME_BY_ID[r.id].slug}/${r.guess ? "guess" : "play"}${r.c ? `?c=${r.c}` : ""}`;
     case "tool":
       return `/tools/${r.id}${r.q ? `?${r.q}` : ""}`;
     case "finance":
@@ -265,6 +272,10 @@ export function pathOf(r: Route): string {
       return `/dev/show${r.search}`;
   }
 }
+
+/** The pages that also have an address in each language (scripts/postbuild.ts writes them). */
+export const inTongues = (r: Route) => r.kind === "collection" || r.kind === "tool" || (r.kind === "home" && r.tab !== "wish" && !r.open) || ((r.kind === "nye" || r.kind === "cny") && !r.tv) || (r.kind === "split" && !r.id);
+export const pathIn = (lang: Lang, r: Route) => `/${lang}${pathOf(r).replace(/^\/$/, "")}`;
 
 /** The address an old #-link stands for, or null when the hash isn't one. #/g/<id> opened the game itself. */
 export function fromLegacyHash(hash: string): string | null {
@@ -463,7 +474,7 @@ export function goPlace(r: Route) {
   if (path === "/" && door) return goBackBy(closeAll() + 1);
   goBackBy(closeAll());
   settled(() => {
-    if (here() === "/") window.history.pushState({ inSite: true, door: true } satisfies HistoryMark, "", path);
+    if (bare(window.location.pathname) === "/") window.history.pushState({ inSite: true, door: true } satisfies HistoryMark, "", path);
     else window.history.replaceState({ inSite, door } satisfies HistoryMark, "", path);
     window.dispatchEvent(new Event(NAV));
   });
@@ -500,7 +511,9 @@ function current(first = false): Route {
   if (stage) window.location.replace(stage);
   const r = parse(window.location.pathname, window.location.search);
   // the address as the site writes it: a game's old id, a trailing slash, a page that isn't one
-  const canonical = pathOf(r);
+  // (with its language in front for as long as it's read in that one)
+  const tongue = langIn(window.location.pathname);
+  const canonical = tongue && inTongues(r) && (first || document.documentElement.lang.startsWith(tongue)) ? pathIn(tongue, r) : pathOf(r);
   // (an invitation to one of 两清's ledgers carries its key after the #: that stays on while the address is tidied)
   if (canonical !== here()) window.history.replaceState(mark(), "", r.kind === "split" ? canonical + window.location.hash : canonical);
   return r;
@@ -535,7 +548,8 @@ export function useRoute() {
       const a = (e.target as Element | null)?.closest?.("a");
       if (!a || (a.target && a.target !== "_self") || a.hasAttribute("download")) return;
       const url = new URL(a.href, window.location.href);
-      if (url.origin !== window.location.origin || elsewhere(url.pathname)) return;
+      // (a page in one language is a file of its own, with more on it than the app's)
+      if (url.origin !== window.location.origin || elsewhere(url.pathname) || langIn(url.pathname)) return;
       e.preventDefault();
       navigate(fromLegacyHash(url.hash) ?? url.pathname + url.search);
     };

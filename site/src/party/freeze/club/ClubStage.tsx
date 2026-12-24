@@ -11,22 +11,19 @@ import { reduced } from "../../../lib/anim";
 import { haptic } from "../../../lib/sfx";
 import type { Hat } from "../../../shared/looks";
 import { useStore } from "../../../store";
-import { isXmas, propsOf, type Prop } from "../../dj/crowd/moves";
 import type { Club, ClubEvent, Guest, Show, Tag } from "./club";
 import { Drawn } from "./Drawn";
-import { ratio, wants3d, watchFrames } from "./gl";
+import { ratio, resting, wants3d, watchFrames } from "./gl";
 import { insetsOf } from "./insets";
 import { clubNoise } from "./noise";
 import type { Sign } from "./screen";
+import { wear } from "./wear";
 import "./club.css";
 
 export type { Show, Sign };
 
 /** Someone on the floor: their name and colour, as everywhere else on the site. */
 export type ClubGuest = Omit<Guest, "prop"> & { name: string; /** what they picked to wear */ hat?: Hat };
-
-/** The hats people pick at the table (shared/looks.ts) that a 团子 on the floor has; any other, and it wears what propsOf gives it. */
-const WORN: Partial<Record<Hat, Prop>> = { party: "hat", phones: "phones", shades: "shades", bow: "bow", bunny: "bunny", cat: "cat", sprout: "sprout", beanie: "cap", santa: "santa" };
 
 export type ClubHandle = {
   /** a still of the floor as it is now (null from the drawn club) */
@@ -83,17 +80,9 @@ export function ClubStage(p: Props) {
     const id = window.setTimeout(() => setUnder(false), FADE_MS);
     return () => window.clearTimeout(id);
   }, [ready]);
-  const props = useMemo(
-    () =>
-      propsOf(
-        p.guests.map((g) => g.id),
-        p.host,
-        isXmas(new Date()),
-      ),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [p.guests.map((g) => g.id).join(), p.host],
-  );
-  const guests: Guest[] = p.guests.map((g) => ({ id: g.id, color: g.color, prop: (g.id !== p.host && g.hat && WORN[g.hat]) || (props.get(g.id) ?? "sprout"), out: g.out, moved: g.moved, me: g.me, asleep: g.asleep }));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const props = useMemo(() => wear(p.guests, p.host), [p.guests.map((g) => `${g.id}:${g.hat ?? ""}`).join(), p.host]);
+  const guests: Guest[] = p.guests.map((g, i) => ({ id: g.id, color: g.color, prop: props[i], out: g.out, moved: g.moved, me: g.me, asleep: g.asleep }));
   const box = useRef<HTMLDivElement>(null);
   const [tags, setTags] = useState<Tag[]>([]);
   const put = useRef<(t: Tag[]) => void>(() => {});
@@ -236,6 +225,13 @@ function Live({
           const t = performance.now();
           const gap = t - prev;
           prev = t;
+          if (resting.on) {
+            // (a film is being made: the graphics chip is all its own, film/film.ts)
+            from = 0;
+            gaps = [];
+            raf = requestAnimationFrame(frame);
+            return;
+          }
           if (watch && shown) {
             if (!from) from = t;
             else if (gap < 1000) gaps.push(gap);

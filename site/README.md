@@ -61,6 +61,7 @@
 - `src/data/tunes.ts` 猜歌名的旋律
 - `src/data/straightface.ts` 一本正经的词卡（规则见 `src/shared/straightface/cards.ts`，扩库的任务卡在 `docs/codex-tasks/straightface/`）
 - `src/i18n.ts` 界面上的按钮和提示文字
+- `scripts/found.ts` 搜索引擎里看到的标题和介绍，以及 `/zh/…`、`/en/…` 网页上的「一局怎么玩」「大家常问」（中英文各写各的，不是翻译）。游戏改了规则，这里跟着改；几道题、几个人由 `tests/found.test.ts` 对着游戏自己的数查
 - 公仔（/me/toy）：有哪些零件在 `src/shared/toy.ts`，动作在 `src/account/toy/moves.ts`，零件怎么做、怎么加见 `scripts/toy/README.md`
 - 以前的写实小人（/me/figure，没有入口了）：动作在 `src/account/figure/pose/keys.ts` 里编（页面现解，`pose/rig.ts`，手臂不穿身体；`tests/figure.test.ts` 查），页面上的名字、道具、特效、表情在 `src/account/figure/moves.ts`；捏脸的滑杆、肤色、发型在 `src/account/figure/look.ts`（滑杆也要在 `scripts/figure/human.mjs` 里有）；怎么重做模型见 `scripts/figure/README.md`
 
@@ -83,22 +84,14 @@ Resend，收下每封信），再在 `worker/.dev.vars` 里写 `DEV_MAIL_URL=htt
 戏精大赏的现编一出本地不连 Anthropic：在 `worker/.dev.vars` 里写 `DEV_FAKE_SCENE=1` 和随便一个 `ANTHROPIC_API_KEY=local`，
 它就照真的速度交一个内置剧本。
 打碟的 Lyria 本地不连 Google：先跑 `node scripts/fake_lyria.mjs`（一个假的 Lyria），再在 `worker/.dev.vars` 里写
-`DEV_LYRIA_URL=ws://127.0.0.1:8790` 和 `DEV_LYRIA_ANYONE=1`（任何桌子都能试），整条链路用
-`python3 scripts/dj_lyria_check.py` 检查。
-打碟手机上的播放键（上一曲、暂停、播放、切歌、快退快进 30 秒）和手机页面的顺序用 `python3 scripts/dj_player_check.py` 检查：
-它要试音版 DJ 放两个碟，所以 `worker/.dev.vars` 里 `DEV_LYRIA_ANYONE` 要关掉（不写，或写 0）。
-点歌放 YouTube 整首用 `python3 scripts/dj_youtube_check.py` 检查，主人从手机传歌到电视用
-`python3 scripts/dj_mine_check.py` 检查，主人自己的歌放一晚用 `python3 scripts/dj_local_check.py` 检查，
-❄️、读场、语音报幕、10 分钟一首和今晚回顾用 `python3 scripts/dj_floor_check.py` 检查，
-电视的布局和左边跳舞的女生用 `python3 scripts/dj_dancer_check.py` 检查，舞池的 3D 小机器人用
-`python3 scripts/dj_floor3d_check.py` 检查，公用手机当音箱用 `python3 scripts/dj_shared_check.py` 检查，同样都要关掉它。
+`DEV_LYRIA_URL=ws://127.0.0.1:8790` 和 `DEV_LYRIA_ANYONE=1`（任何桌子都能试）；跑别的打碟检查时把它关掉（不写，或写 0）。
+打碟的检查：电视的布局和左边跳舞的女生用 `python3 scripts/dj_dancer_check.py`，手机传歌和视频用 `python3 scripts/dj_film_check.py`，
+电视断网、刷新、开第二块屏用 `python3 scripts/dj_rough_check.py`，一整晚内存涨不涨用 `python3 scripts/dj_long_check.py`。
 新页面走完一整晚用 `python3 scripts/dj_party_check.py` 检查；跨年和春节的零点倒数用 `python3 scripts/dj_midnight_check.py`
 检查，服务器要加 `--var DEV_ANY_DAY:1` 启动（哪天都能过零点，只有本地认）。
 点歌页的歌（`src/data/djSongs.ts`）用 `npx tsx scripts/dj_songs/make.ts` 从 `scripts/dj_songs/wanted.txt` 做出来：加一行歌名再跑一遍，它去 YouTube 找视频，也会说哪首的视频没了（一个月跑一次）。在加拿大放不了的、不像一首歌那么长的（混进过十小时的合集）也会说。
-弹幕用 `python3 scripts/dj_danmu_check.py` 检查，音效板（先选分类再点音效）用 `python3 scripts/dj_sfx_check.py` 检查。
 音效的文件（`public/media/sfx/`）和清单（`src/shared/dj/sfx.ts`）从 Steve 的音效文件夹做出来：
 `python3 scripts/sfx_make.py <音效文件夹>`（要 ffmpeg 和 numpy；哪个文件是哪个音效、叫什么、在哪一类写在 `scripts/sfx_catalog.py`）。
-（11 月 12 日起手机上没有唱盘、混音台、推子、蓄力和 Drop 了，原来检查它们的三个脚本也一起拿掉了。）
 
 到此一游和 随便 各自是独立的 Worker（本仓库的 `games/been-there` 和 `tools/suibian`）。本地要连着试，在它们的文件夹里分别跑 `npx wrangler dev --port 8799` 和 `npx wrangler dev --port 8798`，网站的 `/trip` 和 `/eat` 会代理过去（`vite.config.ts`）。
 
@@ -133,7 +126,8 @@ npx tsx scripts/euchre_lab.ts       # 尤克牌电脑玩家的试验台：stats 
 npx tsx scripts/budget.ts           # 构建以后：首页第一次要下载多少（gzip），超过预算 CI 不让合并
 npx tsx scripts/split_check.ts      # 两清（npm run dev 在跑，旁边 tools/split 里再开 npm run dev -- --var ALLOW_TEST_SETTINGS:1）：每一屏拍图、axe、不超宽、按得到；记一笔在真手机的高度上放得下；后退键、两个标签页、动效；断网再连上、两部手机、没存上的那一笔；发邀请、点开、选自己是哪一位；锁账本、换邀请链接；从约时间的票上过来算账（table）；用别的货币记一笔、改汇率、没有汇率可查（walk、fits、behave 一次跑一种；ONLY=zh-320x568 只走一种大小）
 python3 scripts/webkit.py <地址> <图.png> [390x844] [zh|en] # 用 Safari 的引擎（WebKit）开一页拍下来，在脚本里还能点、打字、一帧一帧拍：只有 Safari 会画错的地方在这里就看得到，不用等苹果的机器。先用 apt-get 装两个包，命令在文件开头
-python3 scripts/film.py wish.mp4 http://127.0.0.1:5173 # 把一页拍成顺滑的竖屏视频（1080×1920，一秒 30 张，没有声音），发小红书、抖音用：页面的时间一张一张往前走，这台电脑画得再慢也不卡，3D 也一样。例子是许愿罐的 15 秒；拍别的页写一段「第几秒点哪里」就行，画面里不放编的票数、名字和消息
+python3 scripts/film.py wish.mp4 http://127.0.0.1:5173 # 把一页拍成顺滑的竖屏视频（1080×1920，一秒 30 张），发小红书、抖音用：页面的时间一张一张往前走，这台电脑画得再慢也不卡，3D 也一样。例子是许愿罐的 15 秒；拍别的页写一段「第几秒点哪里、手指怎么划、上面写什么字」就行，画面里不放编的票数和消息。`sound=True` 带上页面自己的声音（灯光要跟着音乐动的页用下面的 tape.py）；FILM_DRAFT=6 先出一条快的看看
+python3 scripts/film_truth.py xmas truth.mp4 # 真心话大冒险过节的 28 秒，带声音；cover.png 是封面（1242×1656）。xmas 圣诞、nye 跨年、cny 过年
 python3 scripts/tune_film/takes.py       # 要带上页面自己的声音，用 tune_film/tape.py（猜歌名那 18 秒就是它拍的，README 在同一个文件夹）
 python3 scripts/routes_check.py     # 浏览器里点一遍：游戏卡、后退键、旧链接、/settings、/login
 python3 scripts/dare_timer_check.py # 大冒险和国王命令的倒计时：开始、暂停、继续、时间到、重来
@@ -157,7 +151,7 @@ python3 scripts/drama_check.py      # 戏精大赏：每种玩法、整桌带电
 python3 scripts/drama_finale_check.py # 戏精大赏的谢幕：颁奖、合影、片尾字幕、战报（可加 en）；单机的是 drama_solo_finale_check.py
 python3 scripts/drama_toss_check.py # 戏精大赏台下扔玫瑰番茄；旁白和灯光是 drama_lights_check.py，录像回放是 drama_replay_check.py
 python3 scripts/tune_quiz_check.py  # 猜歌名选择题连玩 20 首（单机和联机），看报错和内存
-python3 scripts/dj_check.py         # 打碟：音箱在 WebKit（Safari 的内核）和 Chromium 里出声，一桌手机按 🔥
+python3 scripts/dj_party_check.py   # 打碟：一台电视三部手机走完一整晚（可加 en、webkit、--axe）
 ```
 
 ## 视觉回归与无障碍（ui-C6）

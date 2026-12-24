@@ -1,5 +1,6 @@
 import { lazy, useEffect } from "react";
 import { loadTools } from "./home/Home";
+import { langIn } from "./i18n";
 import { back, type Route } from "./router";
 import { useStore } from "./store";
 import { titleOf } from "./titles";
@@ -69,7 +70,8 @@ const Cny = lazy(() => import("./season/Cny"));
 export function Screen({ route }: { route: Route }) {
   const { lang } = useStore();
   useEffect(() => {
-    document.title = titleOf(route, lang);
+    // (a page in one language has a title of its own: App.tsx)
+    if (langIn(location.pathname) !== lang) document.title = titleOf(route, lang);
   }, [route, lang]);
   if (route.kind === "me") return <MePage tab={route.tab} />;
   if (route.kind === "admin") return <AdminPage next={route.next} desk={route.desk} onBack={back} />;
@@ -100,7 +102,7 @@ export function Screen({ route }: { route: Route }) {
       case "straightface":
         return <StraightFace onBack={back} />;
       case "draw":
-        return <DrawGuess onBack={back} alone={route.c === "solo"} />;
+        return <DrawGuess onBack={back} alone={route.c === "solo"} friend={route.guess && { code: route.c }} />;
       case "king":
         return <KingsGame onBack={back} />;
       case "prompts":

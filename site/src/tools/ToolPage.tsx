@@ -3,6 +3,7 @@ import { setLight } from "../lib/motion";
 import { back, go, mark } from "../router";
 import { useStore } from "../store";
 import { GameHeader } from "../ui/GameHeader";
+import { Guide } from "../ui/Guide";
 import "../ui/base.css";
 import { TOOLS, type ToolId } from "./ids";
 // the tools' styles come with the page, not with the home page
@@ -54,6 +55,7 @@ export function ToolPage({ id, q = "" }: { id: ToolId; q?: string }) {
     return (
       <Suspense fallback={null}>
         <PricePage onBack={leave} />
+        <Guide of={id} />
       </Suspense>
     );
   return <DayPage id={id} q={q} />;
@@ -67,6 +69,7 @@ function DayPage({ id, q }: { id: "currency" | "clock"; q: string }) {
     <div className="screen tool-page day ui-category-tool">
       <GameHeader title={TOOLS[id]} lang={lang} onBack={leave} onLang={() => setLang(lang === "zh" ? "en" : "zh")} />
       <Suspense fallback={<div className="day-wait" aria-busy="true" />}>{id === "currency" ? <Money q={q} /> : <Clock q={q} />}</Suspense>
+      <Guide of={id} />
     </div>
   );
 }
