@@ -233,16 +233,18 @@ write(
     head: [...filesOf(html, built, "Tune"), ...["base", "arm"].map((part) => `<link rel="preload" as="image" href="/art/v1/deck/${part}.webp" />`)],
   }),
 );
-// 一本正经's: the same, and 一个人当裁判 (?c=solo, where a post leads: /cidian) with its first page in it: openingSerious.ts
+// 一本正经's: 一个人当裁判 (?c=solo, where a post leads: /cidian) with its first page in it (openingSerious.ts). Whoever has
+// played it passes this address on, so what a chat shows of it is the question, with a picture of its own
+// (scripts/serious_og.mjs); a search engine finds the game's own page instead
 write(
   `g/${SERIOUS.slug}/play.html`,
   withOpening(
     page({
-      title: gameTitle("straightface"),
-      description: `${HOW.straightface.how.zh}${HOW.straightface.how.en}`,
-      path: `/g/${SERIOUS.slug}`,
-      image: picture(SERIOUS.slug) ?? picture("default"),
-      head: serious.head,
+      title: "谁没瞎编？你来当裁判 · Who isn’t making it up?",
+      description: "一个没听过的词，三个人都说自己知道，只有一个没瞎编。你来当裁判，每天五个词，一个人就能玩。不用下载，不用注册。A word you’ve never heard, and three people who all swear they know it. You’re the judge: five words a day, on your own. No app, no sign-up.",
+      path: null,
+      image: `${picture(`${SERIOUS.slug}-solo`)}?v=1`,
+      head: [`<meta name="robots" content="noindex" />`, ...serious.head],
     }),
     serious,
     SERIOUS.gel,

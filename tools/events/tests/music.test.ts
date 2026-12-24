@@ -72,6 +72,9 @@ describe("three kinds of music, one each", () => {
     expect(withMusic("concerts", "A Classical Christmas", [], "Heritage Hall", "2026-12-09T19:30:00-07:00")).toBe("shows");
     expect(withMusic("concerts", "CCR TRIBUTE LIVE @ WINGS PORT MOODY!", [], "WINGS Restaurants & Pub", "2026-12-04T19:00:00-07:00")).toBe("concerts");
     expect(withMusic("concerts", "Jann Arden and Her Holiday Orchestra", [], "Orpheum Theatre", "2026-12-15T19:30:00-07:00")).toBe("concerts");
+    // a jazz club's quartet isn't chamber music
+    expect(withMusic("concerts", "Jennifer Hayes Quartet", [], "Frankie's Jazz Club", "2026-12-26T19:00:00-07:00")).toBe("concerts");
+    expect(withMusic("concerts", "Borealis String Quartet", [], "Pyatt Hall", "2026-12-26T19:00:00-07:00")).toBe("shows");
   });
 
   it("leaves alone what the sources don't call music, and 求职就业 and 亲子家庭", () => {

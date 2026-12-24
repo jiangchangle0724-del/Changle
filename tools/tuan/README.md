@@ -19,14 +19,15 @@ pages a buyer sees (a group buy, the cart, checkout, the order); and the pages a
 has begun**: a merchant starts a group buy and changes one on their phone, from nothing or from
 their last one, and says who the shop is (its own page, with its group buys). Since 2026-11-18 a
 merchant asks for a shop themselves, on their home, and the site's owner answers there (the owner
-can still set one up by hand, from a panel on the same page). Since 2026-11-14 the tool has
+can still set one up by hand, from a form folded away at the end of 站长; 帮人开店, below, is the usual way). Since 2026-11-14 the tool has
 a card on the site's Tools tab (`site/src/tools/Tuan.tsx`), which opens home, `/tuan/`, which search
 engines may list (it's in the site's sitemap). Since 2026-11-29 (Steve's call) so may the page of a
 shop that's taking orders and shown on home: it carries its line as its description, its one
 address (`canonical`), and what it is as schema.org data (a store, a bakery or a kitchen; its
 picture, phone and Instagram where it gave them), and `/tuan/sitemap.xml` lists those shops and
 their own goods' pages (the site's `robots.txt` points at it). A shop taken off home is taken out of search. Every other page
-stays out of them: a group buy is for the people its link was sent to.
+stays out of them: a group buy is for the people its link was sent to. An example shop (示例店) isn't a store anyone can
+buy from, so it's in neither, and the card a link to it shows says that it's an example.
 
 | Address | What |
 | --- | --- |
@@ -168,6 +169,11 @@ whole page, a merchant's page now comes with its own script, as a buyer's does, 
 kept, where the sign-in is the one it was kept under (`pageNow` in `my.tsx`, `signedAsBefore` in `api.ts`). Someone who
 runs a shop goes to and fro all day, so each side brings in the other's usual pages once it has nothing else to do
 (`src/client/ahead.ts`), and the first time after a new version is as smooth as the next.
+
+The browser turns the one into the other itself (`@view-transition { navigation: auto }`). That one rule stands in the page
+(`src/client/index.html`) and not in the stylesheet: Chrome asks for it as the page begins, and where the stylesheet hadn't
+come yet, about one time in three, it didn't turn the page at all. The page's `style-src` lets in that line, by its
+hash, and no other.
 
 Going back goes the same way backwards. From a good's page, its picture shrinks back into its tile
 (`pageswap` keeps which good it was, `pagereveal` names that tile's picture, `main.tsx`); a picture
@@ -1091,7 +1097,10 @@ first knowing which group buy it came in.
   it that shows (`SHOWS` in `ui/ShopEdit.tsx`), and goes there. It can be scrolled, not tapped, and isn't counted.
 * **An example shop's** (示例店, `src/client/look.ts`) can be tried by anyone: a card is confirmed, paid and handed
   over on that phone alone, and nothing is sent. Read in the other language, its words are translated as they are
-  on its page (商家的话, below); a shop's own people see what they wrote.
+  on its page (商家的话, below); a shop's own people see what they wrote. It never goes stale: once a day
+  (`src/server/demo.ts`) its weekly group buy closes within the coming week again, what's 即将开团 stays a week off, a
+  sale runs on and what's running out is filled up; visitors' orders there go after a week. What it says of itself is in
+  the migrations (`0087_examples.sql`), and should agree with what it does: its hours are the times one can book.
 
 ## 商家的话，两种语言
 
@@ -1545,6 +1554,22 @@ The whole tool's growth, for the site's owner only (Steve's "继续", 2026-12-12
   by when it was made) and made a first sale (`first_order_at`), and the 12 stretches' totals; 新店 is
   the same count as 开了店. While applications wait, a button to the owner's home to answer them.
   How many people see `/tuan/sell` is in Cloudflare's visitor statistics, not here.
+
+## 帮人开店
+
+Someone wants a shop and doesn't know where to start (T122): the site's owner gets it ready and sends a link, and they take it.
+
+- **Getting it ready** (站长 → 帮人开一家店, `ui/Give.tsx`): its name and what it sells make a shop that waits, seen by nobody
+  else. The owner runs it as its merchant would: 今天 says it isn't its owner's yet, with what's still to do (goods, or what
+  else it takes; its looks) and the way to send it: a message ready to paste, its link, a code to scan. A list pasted from a
+  chat (把接龙搬过来) fills it in a minute. The owner sees when it was opened.
+- **The link** is the shop's page with a key (`/tuan/s/<shop>?take=<key>`): the whole of it as buyers will see it
+  (`ui/Take.tsx`), where a tap on its goods says that comes later, and 收下这家店 along the bottom. It works for 14 days and for
+  one person; a new one stops the last (`src/engine/give.ts`, the `gives` table). The page answers only to its key: without
+  it, or on home, in search and in 为你推荐, there's no such shop.
+- **Taking it** (`/tuan/my/take/<key>`, `ui/TakeShop.tsx`): they sign in with an email of their own, look its name, link and
+  ways to be paid over, and tick the same declaration an application has. In one batch it's theirs, open, and on record as
+  accepted, and both get an email.
 
 ## 店员账号
 

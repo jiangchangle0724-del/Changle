@@ -116,7 +116,57 @@ function shelvesOf(tiles: Tile[], kind: ShopPage["shop"]["kind"]): Shelf[] {
 const IconShopfront = () => svg(18, <path d="M4.500 10v9h15v-9M3.500 9.500L5 5h14l1.500 4.500M3.500 9.500a2.100 2.100 0 0 0 4.250 0 2.100 2.100 0 0 0 4.250 0 2.100 2.100 0 0 0 4.250 0 2.100 2.100 0 0 0 4.250 0M10 19v-4.500h4V19" />, 2);
 const IconTalk = () => svg(18, <path d="M5 5.500h14a1.500 1.500 0 0 1 1.500 1.500v8a1.500 1.500 0 0 1-1.500 1.500h-7L7.500 20v-3.500H5A1.500 1.500 0 0 1 3.500 15V7A1.500 1.500 0 0 1 5 5.500zM8 10h8M8 13h5" />, 2);
 
-export function ShopView({ slug, previewing, mirrored }: { slug: string; previewing: boolean; mirrored: boolean }) {
+/**
+ * 帮人开店 (T122): its page to whoever it was got ready for, by their link (`given`: "take=<key>"), before it's theirs. What's
+ * said around it, and the way to take it, come with ui/Take.tsx, and nothing's drawn before both are here.
+ */
+export function GivenShop({ slug, given }: { slug: string; given: string }) {
+  useLang();
+  const [part, setPart] = useState<typeof import("./Take") | null>(null);
+  const [state, setState] = useState<"coming" | "here" | "over" | "network" | "failed">("coming");
+  const load = () => {
+    setState("coming");
+    const around = import("./Take");
+    const there = getShop(slug, given).then(
+      () => "here" as const,
+      (e) => (!(e instanceof ApiFail) ? "failed" : e.code === "over" || e.code === "notfound" ? "over" : e.code === "network" ? "network" : "failed"),
+    );
+    Promise.all([around, there]).then(
+      ([part, state]) => {
+        setPart(part);
+        setState(state);
+      },
+      () => setState("network"),
+    );
+  };
+  useEffect(load, []);
+  if (!part || state === "coming" || state === "network" || state === "failed") return <Coming problem={state === "network" || state === "failed" ? state : null} onRetry={load} />;
+  if (state === "over") return <part.Over />;
+  const page = <ShopView slug={slug} previewing={false} mirrored={false} given={given} />;
+  // (taken already: it's a shop like any other)
+  return getShop.kept(slug, given)?.waiting ? <part.Take given={given}>{page}</part.Take> : page;
+}
+
+/** Its page while it's on its way, or why it isn't there. */
+function Coming({ problem, onRetry }: { problem: "network" | "failed" | null; onRetry: () => void }) {
+  return (
+    <div class={problem ? "page page-room page-mid" : "page page-cover page-room"}>
+      <TopBar />
+      {problem ? (
+        <div class="empty">
+          <p>{t(problem === "network" ? "netDown" : "failed")}</p>
+          <button type="button" class="btn btn-quiet" onClick={onRetry}>
+            {t("retry")}
+          </button>
+        </div>
+      ) : (
+        <Ghosts kind="shop" />
+      )}
+    </div>
+  );
+}
+
+export function ShopView({ slug, previewing, mirrored, given }: { slug: string; previewing: boolean; mirrored: boolean; /** (GivenShop) */ given?: string }) {
   useLang();
   const pickup = usePickup();
   const [preview, setPreview] = useState<(() => string) | null>(null);
@@ -131,9 +181,11 @@ export function ShopView({ slug, previewing, mirrored }: { slug: string; preview
     }).catch(() => {}); // If membership cannot be verified, show the ordinary buyer page.
     return () => { current = false; };
   }, [slug]);
+  const asked: [string, string?] = given ? [slug, given] : [slug];
+  const byLink = given ? Object.fromEntries(new URLSearchParams(given)) : {};
   const [page, setPage] = useState(() => {
-    const sent = booted<ShopPage>(`/shops/${slug}`);
-    return sent ? getShop.seed(sent, slug) : getShop.kept(slug);
+    const sent = given ? null : booted<ShopPage>(`/shops/${slug}`);
+    return sent ? getShop.seed(sent, slug) : getShop.kept(...asked);
   });
   const [problem, setProblem] = useState<"gone" | "network" | "failed" | null>(null);
   // 装修店铺 on a computer has this page beside its settings (T97, ui/Mirror.tsx): it wears what's picked there before
@@ -217,7 +269,7 @@ export function ShopView({ slug, previewing, mirrored }: { slug: string; preview
     setCatalog(query ? null : page?.store ?? null);
     if (!query || !storeId) return;
     const timer = setTimeout(() => {
-      getShopGoods(slug, { q: query }).then(
+      getShopGoods(slug, { q: query, ...byLink }).then(
         result => { if (current) setCatalog(result); },
         () => { if (current) setFailed(true); },
       );
@@ -232,7 +284,7 @@ export function ShopView({ slug, previewing, mirrored }: { slug: string; preview
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) return;
       observer.disconnect();
-      getShopGoods(slug, { after, q: query }).then(result => {
+      getShopGoods(slug, { after, q: query, ...byLink }).then(result => {
         if (!current) return;
         const unique = new Map([...catalog.goods, ...result.goods].map(good => [good.id, good]));
         setCatalog({ goods: [...unique.values()], next: result.next });
@@ -253,7 +305,7 @@ export function ShopView({ slug, previewing, mirrored }: { slug: string; preview
 
   async function load() {
     try {
-      setPage(await getShop(slug));
+      setPage(await getShop(...asked));
       setProblem(null);
     } catch (e) {
       const why = e instanceof ApiFail ? e.code : "failed";
@@ -285,23 +337,7 @@ export function ShopView({ slug, previewing, mirrored }: { slug: string; preview
       </div>
     );
   }
-  if (!page) {
-    return (
-      <div class={problem ? "page page-room page-mid" : "page page-cover page-room"}>
-        <TopBar />
-        {problem ? (
-          <div class="empty">
-            <p>{t(problem === "network" ? "netDown" : "failed")}</p>
-            <button type="button" class="btn btn-quiet" onClick={() => void load()}>
-              {t("retry")}
-            </button>
-          </div>
-        ) : (
-          <Ghosts kind="shop" />
-        )}
-      </div>
-    );
-  }
+  if (!page) return <Coming problem={problem} onRetry={() => void load()} />;
 
   const shop = mirror ? { ...page.shop, ...mirror.worn } : page.shop;
   // 卫生许可 (T75): 1 registered, 2 checked by Van Finds
@@ -490,7 +526,7 @@ export function ShopView({ slug, previewing, mirrored }: { slug: string; preview
   return (
     <>
     {shop.demo && <DemoBanner slug={shop.slug} books={!!page.booking && !page.store && !page.offers.length} />}
-    <div class={`page page-cover page-room shop-page ${look.theme === "warm" ? "theme-warm" : look.theme === "bold" ? "theme-bold" : "theme-clean"}${look.font === "serif" ? " font-serif" : ""}${inCart.length ? " page-with-dock" : ""}`} style={brandStyle(look.color)}>
+    <div class={`page page-cover page-room shop-page ${look.theme === "warm" ? "theme-warm" : look.theme === "bold" ? "theme-bold" : "theme-clean"}${look.font === "serif" ? " font-serif" : ""}${inCart.length || page.waiting ? " page-with-dock" : ""}`} style={brandStyle(look.color)}>
       <TopBar />
       {preview && <div class="preview-note" role="status">{preview()}</div>}
       {/* its cover across the top; where it has none, its goods' pictures; else its color */}
@@ -624,9 +660,11 @@ export function ShopView({ slug, previewing, mirrored }: { slug: string; preview
       )}
 
       <p class="foot">{t("footMoney")}</p>
-      <a class="link-btn foot-link" href={`${BASE}/sell`}>
-        {t("footOpen")}
-      </a>
+      {!page.waiting && (
+        <a class="link-btn foot-link" href={`${BASE}/sell`}>
+          {t("footOpen")}
+        </a>
+      )}
       </div>
 
       {/* the cart, as on their page: to it, or straight to checkout */}
@@ -732,4 +770,4 @@ function Buy({ offer }: { offer: Offer }) {
   );
 }
 
-came("shop", { ShopView, shopWindow });
+came("shop", { ShopView, GivenShop, shopWindow });

@@ -182,6 +182,7 @@ test("M05 · the owner retries just the group after a lost import reply", async 
   const check = await loseReply(page, `${slug}/offers`);
   await page.goto("/tuan/my/owner");
   const panel = page.locator(".panel", { hasText: "建店或改店" });
+  await panel.getByText("自己填：建店、改店、开团").click();
   const shop = { name: "松塔铺", slug };
   await panel.locator('input[type="file"]').setInputFiles({
     name: "pine.json", mimeType: "application/json",

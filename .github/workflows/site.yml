@@ -65,12 +65,14 @@ jobs:
       - run: npx tsx tests/drama-stage.test.ts
       - run: npx tsx tests/drama-follow.test.ts
       - run: npx tsx tests/straightface.test.ts
+      - run: npx tsx tests/orderup.test.ts
       - run: npx tsx tests/punchline.test.ts
       - run: npx tsx tests/superlatives-host.test.ts
       - run: npx tsx tests/superlatives-met.test.ts
       - run: npx tsx tests/superlatives-titles.test.ts
       - run: npx tsx tests/dj-presets.test.ts
       - run: npx tsx tests/dj-party.test.ts
+      - run: npx tsx tests/dj-relay.test.ts
       - run: npx tsx tests/dj-sound.test.ts
       - run: npx tsx tests/trip.test.ts
       - run: npx tsx tests/hide.test.ts

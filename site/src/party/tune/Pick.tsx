@@ -44,6 +44,8 @@ export function Picker({ ask, theme, taken = [], onPut, Act, other }: Props) {
   const [finder, setFinder] = useState<Finder | null>(null);
   const [lost, setLost] = useState(false);
   const [q, setQ] = useState("");
+  /** a Chinese keyboard is still spelling: these letters aren't what they'll ask for, and Apple isn't troubled with them */
+  const [spelling, setSpelling] = useState(false);
   const [seeds, setSeeds] = useState<Found[]>([]);
   const [page, setPage] = useState(0);
   const [chosen, setChosen] = useState<Found | null>(null);
@@ -90,8 +92,8 @@ export function Picker({ ask, theme, taken = [], onPut, Act, other }: Props) {
   const askRef = useRef(askNow);
   askRef.current = askNow;
   // (found by its first letters, or by that very title: Apple isn't troubled for more unless they ask)
-  const letters = zh && hits.length > 0 && /^[a-z]{2,6}$/i.test(typed);
-  const few = typed.length > 1 && hits.length < FEW && !letters && !hits.some((h) => h.known && fold(h.t) === fold(typed)) && (!!finder || lost);
+  const letters = zh && hits.length > 0 && /^(?:[a-z]{2,6}|[a-z](?:\s+[a-z])+)$/i.test(typed);
+  const few = !spelling && typed.length > 1 && hits.length < FEW && !letters && !hits.some((h) => h.known && fold(h.t) === fold(typed)) && (!!finder || lost);
   useEffect(() => {
     if (!few) return;
     const id = window.setTimeout(() => askRef.current(typed), STILL_MS);
@@ -156,7 +158,12 @@ export function Picker({ ask, theme, taken = [], onPut, Act, other }: Props) {
             type="search"
             inputMode="search"
             value={q}
-            onChange={(e) => setQ(e.target.value.slice(0, 80))}
+            onChange={(e) => {
+              setQ(e.target.value.slice(0, 80));
+              setSpelling((e.nativeEvent as InputEvent).isComposing === true);
+            }}
+            onCompositionEnd={() => setSpelling(false)}
+            onBlur={() => setSpelling(false)}
             onFocus={() => {
               // (a phone's keyboard takes half the screen: what it has to be and the field go to the top, what it finds has the rest)
               if (!matchMedia("(pointer: coarse)").matches || matchMedia("(orientation: landscape) and (max-height: 520px)").matches) return;
@@ -221,7 +228,8 @@ export function Picker({ ask, theme, taken = [], onPut, Act, other }: Props) {
             {waiting && <p className="pk-say" role="status">{zh ? "去 Apple Music 找…" : "Asking Apple Music…"}</p>}
             {refused && <p className="pk-say" role="status">{zh ? "Apple 这会儿忙不过来，等几秒再找一次" : "Apple is busy. Try again in a few seconds"}</p>}
             {askedIt && !more.length && !hits.length && <p className="pk-say" role="status">{zh ? "没找到。换个写法，或者只写歌名" : "Not found. Try the title alone"}</p>}
-            {!waiting && !askedIt && typed.length > 1 && (finder || lost) && !letters && (
+            {spelling && !hits.length && !more.length && <p className="pk-say">{zh ? "选好字，马上就找" : "Pick the word, and we'll look"}</p>}
+            {!waiting && !askedIt && !spelling && typed.length > 1 && (finder || lost) && !letters && (
               <button type="button" className="pk-apple" onClick={() => askNow(typed)}>
                 <Search size={17} aria-hidden="true" />
                 <span>{zh ? `去 Apple Music 找「${typed}」` : `Look on Apple Music for “${typed}”`}</span>

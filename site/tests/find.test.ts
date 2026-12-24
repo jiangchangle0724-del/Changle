@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { FIND } from "../src/data/find";
 import { OUR_THEMES } from "../src/data/ourThemes";
-import { typedAs } from "../src/data/pinyin";
+import { isSyllable, typedAs } from "../src/data/pinyin";
 import { RECORD_IDS } from "../src/data/recordIds";
 import { SONG_ROWS } from "../src/data/songs";
 import { toSimplified } from "../src/data/t2s";
@@ -14,7 +14,7 @@ const test = (name: string, f: () => void) => {
   n++;
   console.log("ok", name);
 };
-const f = makeFinder(FIND, typedAs, toSimplified);
+const f = makeFinder(FIND, { typedAs, isSyllable }, toSimplified);
 const top = (q: string, k = 1) => f.find(q, k).map((x) => `${x.t} ${x.a}`);
 const has = (q: string, t: string, a: string, k: number) => assert.ok(f.find(q, k).some((x) => x.t === t && x.a.includes(a)), `${q}: ${top(q, k).join(" / ")}`);
 
@@ -36,6 +36,29 @@ test("a title, a singer, both, either way round", () => {
   has("shape of you", "Shape of You", "Ed Sheeran", 1);
   has("taylor", "Love Story", "Taylor Swift", 40);
   has("jay chou", "晴天", "周杰伦", 40);
+});
+test("the way an iPhone's own Chinese keyboard writes it while a word is being spelled: apart", () => {
+  // (its spaces are narrow ones: U+2006, and U+2004 since iOS 18)
+  for (const q of ["q t", "q\u2006t", "q\u2004t", "Q T", "qing tian", "qing\u2006tian", "qing t", "q tian", "qing'tian", "q t "]) has(q, "晴天", "周杰伦", 1);
+  for (const q of ["g b q q", "gao bai qi qiu", "gao b q q", "gao bai qi", "g b q qiu"]) has(q, "告白气球", "周杰伦", 1);
+  has("z j l", "晴天", "周杰伦", 40);
+  assert.ok(f.find("z j l", 12).every((x) => x.a.includes("周杰伦")), top("z j l", 12).join(" / "));
+  has("g y z", "孤勇者", "陈奕迅", 1);
+  has("s n", "十年", "陈奕迅", 3);
+  // (on the way there: nothing by strangers with those letters somewhere in their names)
+  assert.ok(f.find("g b q", 3).every((x) => /[\u3400-\u9fff]/.test(x.t)), top("g b q", 3).join(" / "));
+});
+test("whose and which run together, and a word half chosen", () => {
+  for (const q of ["zjlqt", "z j l q t", "zjl qt", "周杰伦qt", "周杰伦 qt", "晴t", "晴tian", "晴 tian"]) has(q, "晴天", "周杰伦", 1);
+  has("告白q", "告白气球", "周杰伦", 1);
+});
+test("one letter that is a word in English stays one", () => {
+  has("a thousand years christina", "A Thousand Years", "Christina Perri", 1);
+  has("i want it that way", "I Want It That Way", "Backstreet Boys", 1);
+  has("all i want for christmas", "All I Want for Christmas Is You", "Mariah Carey", 1);
+  has("what a wonderful world", "多么美好的世界 · What a Wonderful World", "Louis Armstrong", 1);
+  has("i will always love you", "I Will Always Love You", "Whitney Houston", 1);
+  has("ed sheeran perfect", "Perfect", "Ed Sheeran", 1);
 });
 test("a song we have twice, once with its title in two languages, is found once", () => {
   assert.equal(f.find("bohemian rhapsody", 20).filter((x) => x.a === "Queen").length, 1);

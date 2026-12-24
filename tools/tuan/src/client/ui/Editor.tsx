@@ -2038,7 +2038,8 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   return (
     <div inert={guided && busy} class={guided ? "page page-grouped page-with-dock" : docked ? "page page-grouped page-wide page-with-dock" : "page page-grouped page-wide"}>
       <header class="bar">
-        <BackLink or={offerId ? `${BASE}/my/t/${offerId}` : `${BASE}/my/goods`} word="wbOrders" />
+        {/* (one still to put up has no orders to go back to) */}
+        <BackLink or={offerId && status !== "draft" ? `${BASE}/my/t/${offerId}` : `${BASE}/my/goods`} word="wbOrders" />
       </header>
       <section class="hero">
         {shop && <p class="shop-name">{shop.name}</p>}

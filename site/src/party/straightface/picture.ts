@@ -315,7 +315,7 @@ export async function drawNight(p: NightPage): Promise<HTMLCanvasElement> {
   ctx.fillRect(X, fy - 25, inner, 2);
   const qr = QRCode.create(p.url, { errorCorrectionLevel: "M" });
   const n = qr.modules.size;
-  const cell = Math.floor(196 / n);
+  const cell = Math.floor(198 / n);
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(X, fy, cell * n + 24, cell * n + 24);
   ctx.fillStyle = INK;

@@ -86,6 +86,7 @@ const STRINGS = {
   answered: { zh: "{n} 个人填好了", en: "{n} answered" },
   rangeTo: { zh: "{from} 到 {to}", en: "{from} to {to}" },
   deletedOn: { zh: "{day} 自动删除", en: "Deleted on {day}" },
+  deletedIdle: { zh: "60 天没人打开，就自动删除", en: "Deleted once nobody opens it for 60 days" },
   // who else has the page open is said by hereLine (src/engine/here.ts); one of them just done:
   hereDone: { zh: "{name} 填好了", en: "{name} has filled in" },
   hereChanged: { zh: "{name} 改了时间", en: "{name} changed their times" },
@@ -385,7 +386,6 @@ const STRINGS = {
   picResult: { zh: "结果图", en: "Result picture" },
   picAsk: { zh: "哪天有空？", en: "When are you free?" },
   picScanInvite: { zh: "长按识别，点你有空的时间", en: "Scan it and tap when you're free" },
-  picSet: { zh: "定了", en: "It's set" },
   picScanResult: { zh: "长按识别，看详情、加到日历", en: "Scan it for the details and your calendar" },
   picHint: { zh: "长按图片，保存或者发给朋友。", en: "Press and hold the picture to save it or send it on." },
   picShare: { zh: "发给朋友", en: "Share" },
@@ -452,6 +452,15 @@ const STRINGS = {
   spotLive: { zh: "去哪吃？来投一票", en: "Where to eat? Come and vote" },
   settledToday: { zh: "就是今天", en: "It's today" },
   settledNow: { zh: "正在聚", en: "On now" },
+  // a call that is every week (每周都这个时间): after "每周六 ·" on the ticket
+  weekly: { zh: "每周都这个时间", en: "Same time every week" },
+  weeklyWhy: { zh: "日历里每周重复，不用再约", en: "It repeats in calendars. No more planning" },
+  weeklyNext: { zh: "下一次", en: "next one" },
+  weeklyToday: { zh: "就是今天", en: "today" },
+  weeklyNow: { zh: "正在聊", en: "on now" },
+  weeklyLive: { zh: "以后{every}都是这个时间", en: "{every} from now on" },
+  weeklyAnew: { zh: "重新约个时间", en: "Find a new time" },
+  calWeekly: { zh: "加一次，日历里每周都有", en: "Add it once. It's there every week" },
   // 算账: what was spent, once it has begun
   billStart: { zh: "算账", en: "Split the bill" },
   billStartHint: { zh: "{n} 个人的名字都带过去，打个金额就行", en: "All {n} names come along. Just type the amount." },
