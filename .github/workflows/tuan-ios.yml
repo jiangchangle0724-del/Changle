@@ -2,7 +2,7 @@ name: tuan ios
 
 on:
   push:
-    branches: [claude/tuan-ios-steps]
+    branches: [claude/tuan-ios-cookie]
 
 permissions:
   contents: read
@@ -17,9 +17,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: xcode-27, tongues: "zh en tw hk" }
-          - { os: macos-26, tongues: "zh en" }
-          - { os: macos-15, tongues: "zh" }
+          - { os: xcode-27, tongues: "zh" }
+          - { os: macos-26, tongues: "zh" }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     defaults:

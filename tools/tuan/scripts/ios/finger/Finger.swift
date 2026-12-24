@@ -55,8 +55,7 @@ final class Finger: XCTestCase {
   }
 
   /// The page that says what the phone tells it (probe.mjs), then 温村好物 itself.
-  func test1Probe() { part = "probe"; walk(URL(string: "http://127.0.0.1:8799/?in=safari")!) }
-  func test2HomeScreen() { part = "tuan"; walk(address) }
+  func test1Probe() { part = "probe"; walk(URL(string: "http://changle.test:8799/?in=safari")!) }
 
   func walk(_ address: URL) {
     for _ in 1...3 { safari.launch(); if safari.wait(for: .runningForeground, timeout: 90) { break } }
@@ -115,5 +114,7 @@ final class Finger: XCTestCase {
     picture("opened from its icon")
     say("opened from its icon", "running by itself", webapp.state == .runningForeground ? "yes" : "state \(webapp.state.rawValue)", webapp.webViews.firstMatch.exists)
     names(webapp, "opened from its icon")
+    let out = webapp.webViews.firstMatch.links["去外面"].firstMatch
+    if part == "probe" && out.exists { out.tap(); sleep(4); picture("a page outside, from the app"); names(webapp, "outside") }
   }
 }

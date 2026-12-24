@@ -24,6 +24,7 @@ for runtime, devices in json.load(sys.stdin)["devices"].items():
         if n: found.append((int(m[1]), int(m[2]), int(n[1]), bool(n[2]), d["udid"], d["name"]))
 found.sort(); print(found[-1][4]); print(found[-1], file=sys.stderr)')
 stamp "starting"
+echo "127.0.0.1 changle.test rooms.changle.test" | sudo tee -a /etc/hosts > /dev/null
 xcrun simctl boot "$ID"
 (cd "$TUAN" && WRANGLER_SEND_METRICS=false CI=1 exec npx wrangler dev -c wrangler.jsonc -c tests/rooms/wrangler.jsonc --port 8793 --ip 127.0.0.1 --persist-to "$STATE") > "$OUT/server.log" 2>&1 &
 FINGER=(-project "$HERE/finger/Finger.xcodeproj" -scheme Finger -derivedDataPath "$WORK/built")

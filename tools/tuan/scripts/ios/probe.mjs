@@ -9,13 +9,15 @@ const page = `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name
 <title>探路</title><link rel="manifest" href="/m.webmanifest"><meta name="apple-mobile-web-app-title" content="温村好物商家"><meta name="apple-mobile-web-app-capable" content="yes">
 <style>body{margin:0;font:20px system-ui;background:#fff}i{position:absolute;visibility:hidden;width:1px;top:0}main{height:3000px;padding:60px 16px}footer{position:fixed;left:0;right:0;bottom:0;background:#fd8;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}</style>
 <i id="s" style="height:100svh"></i><i id="l" style="height:100lvh"></i><i id="d" style="height:100dvh"></i><i id="b" style="height:env(safe-area-inset-bottom)"></i>
-<main><h1>探路</h1><p id="t"></p></main><footer>底</footer>
+<main><h1>探路</h1><p id="t"></p><p><a href="/else">去外面</a></p></main><footer>底</footer>
 <script>
 const say = (what) => fetch("/said", { method: "POST", body: JSON.stringify({ at: location.pathname + location.search, ...what }), keepalive: true });
+const rooms = (path) => fetch("http://rooms.changle.test:8799/api/auth/" + path, { method: "POST", credentials: "include" }).then((r) => r.text(), (e) => "failed: " + e);
 const h = (id) => document.getElementById(id).offsetHeight;
 const room = () => ({ inner: innerHeight, wide: innerWidth, seen: Math.round(visualViewport.height), svh: h("s"), lvh: h("l"), dvh: h("d"), foot: h("b"), screen: screen.width + "x" + screen.height, scrolled: Math.round(scrollY) });
 const app = navigator.standalone === true;
 say({ app, ua: navigator.userAgent, lang: navigator.language, langs: navigator.languages, platform: navigator.platform, touch: navigator.maxTouchPoints, push: "PushManager" in window, note: "Notification" in window ? Notification.permission : "none", room: room(), cookies: document.cookie, server: "__COOKIE__", kept: localStorage.getItem("kept") });
+rooms(app ? "restore" : "code").then((is) => { say({ app, rooms: is }); document.getElementById("t").textContent += " · " + is; });
 if (!app) { document.cookie = "seen=here; path=/; max-age=8640000; SameSite=Lax"; localStorage.setItem("kept", "here"); }
 document.getElementById("t").textContent = app ? "从桌面打开" : "在浏览器里";
 let was = "";
@@ -25,6 +27,16 @@ document.addEventListener("visibilitychange", () => say({ app, seen: document.vi
 </script></html>`;
 
 createServer((q, s) => {
+  const host = String(q.headers.host ?? "");
+  if (host.startsWith("rooms.")) {
+    const cors = { "access-control-allow-origin": String(q.headers.origin ?? "*"), "access-control-allow-credentials": "true", "content-type": "text/plain", "cache-control": "no-store" };
+    q.resume().on("end", () => {
+      // (the site's own: host only, HttpOnly, its own path; and one for the whole of the site beside it)
+      if (q.url === "/api/auth/code") return s.writeHead(200, { ...cors, "set-cookie": ["cs=here; Max-Age=8640000; Path=/api/auth; HttpOnly; SameSite=Lax", "wide=here; Domain=changle.test; Max-Age=8640000; Path=/; HttpOnly; SameSite=Lax"] }).end("kept");
+      s.writeHead(200, cors).end("sent: " + (q.headers.cookie ?? "nothing"));
+    });
+    return;
+  }
   if (q.url === "/said") {
     let said = "";
     q.on("data", (d) => (said += d));
