@@ -2,11 +2,13 @@
 // 叫陪练走一遍（12-24，src/host/teacher.ts）：一个人在一个地方摔了三次，陪练从屏幕底下探头问；点了，这一局停着，他做一遍，
 // 两根拇指画在摇杆和手套上；放完换你，墙上留着手印；按着的手没松；再看一遍放慢；走过去了说一声。从暂停里也叫得出来，
 // 电脑上按 C，返回键收他；各种大小的手机、英文、两个人玩（不出来）都走到。
-// 用法：另一个终端 npm run dev（先 npm run build），然后 npm run lesson-check。截图放在系统的临时目录。
+// 用法：另一个终端 npm run dev（先 npm run build），然后 npm run lesson-check。SHOTS=1 才画画面，截图放在系统的临时目录。
 import { BASE, kit, phase, SIZES, sleep, text } from './check-kit.mjs';
 
 const { check, shot, device, everySize, run } = await kit('lesson');
 const LEVEL = 'table-04';
+// 没有显卡的机器（CI）画一帧要几百毫秒：平常不画，看截图的时候 SHOTS=1
+const Q = `${process.env.SHOTS ? '' : 'render=0&'}fest=none&level=${LEVEL}`;
 
 const lesson = (page) => page.evaluate(() => !!hangOn.teacher.lesson);
 const ended = (page, timeout = 40000) => page.waitForFunction(() => !hangOn.teacher.lesson, null, { timeout });
@@ -71,7 +73,7 @@ const quiet = (page) => page.evaluate(() => (hangOn.sfx.muted = true));
 await run('叫陪练', async () => {
   // ---------------------------------------------------------------- 手机：卡住了他自己来问
   const A = await device('小明');
-  const a = await A.open(`/hang-on/?fest=none&phone=1&level=${LEVEL}`);
+  const a = await A.open(`/hang-on/?${Q}&phone=1`);
   await quiet(a);
   await begin(a);
   await fall(a, 2);
@@ -110,7 +112,7 @@ await run('叫陪练', async () => {
   const seen = { push: false, tap: false, prints: 0, name: '', you: '' };
   while (await lesson(a)) {
     const s = await a.evaluate(() => ({
-      push: !!document.querySelector('.zones.demo .stick .tip.on'),
+      push: !!document.querySelector('.zones.demo .stick .cue.on'),
       tap: !!document.querySelector('.zones.demo .grab.tap'),
       prints: hangOn.stage.prints.length,
       name: hangOn.stage.styles[0].name,
@@ -203,7 +205,7 @@ await run('叫陪练', async () => {
 
   // ---------------------------------------------------------------- 电脑、英文、左手模式
   const C = await device('电脑', { w: 1280, h: 720, mobile: false });
-  const c = await C.open(`/hang-on/?fest=none&level=${LEVEL}`);
+  const c = await C.open(`/hang-on/?${Q}`);
   await c.evaluate(() => hangOn.setKeyboard());
   await c.waitForFunction(() => hangOn.home()?.menu.canStart, null, { timeout: 8000 });
   await begin(c);
@@ -227,7 +229,7 @@ await run('叫陪练', async () => {
   await C.ctx.close();
 
   const E = await device('English', { stored: { 'hang-on:lang': 'en' } });
-  const e = await E.open(`/hang-on/?fest=none&phone=1&level=${LEVEL}&lang=en`);
+  const e = await E.open(`/hang-on/?${Q}&phone=1&lang=en`);
   await quiet(e);
   await begin(e);
   await fall(e, 3);

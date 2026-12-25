@@ -72,9 +72,12 @@ export class Reach {
     this.at = Math.max(this.at, this.now);
   }
 
-  /** 要放了：你现在离跟到的那一张老远、又在他走过的后面那一截旁边（抄了别的路），就从那儿算。 */
+  /**
+   * 要放了：你现在离最远跟到的那一张、这一趟跟到的那一张都老远，又在他走过的后面那一截旁边（抄了别的路），就从那儿算。
+   * 摔回检查点站着的，就在这一趟的头上，不算抄了别的路。
+   */
   settle(me: Pt, world: World = {}): number {
-    if (this.leg && this.at >= 0 && this.far(this.at, me) > ASTRAY) this.at = this.later(this.at, me, NEAR * 1.5, world);
+    if (this.leg && this.at >= 0 && this.far(this.at, me) > ASTRAY && this.far(this.now, me) > NEAR * 1.5) this.at = this.later(this.at, me, NEAR * 1.5, world);
     return this.at;
   }
 

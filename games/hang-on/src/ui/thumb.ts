@@ -55,14 +55,14 @@ export function handStates(p: PlayerView, leads: readonly (Pt | null)[] | undefi
 /** 在 root 里放一套键（.zones），已经有就用现成的。要在 bindControls 之前调。 */
 export function mountThumb(root: HTMLElement): Thumb {
   const hand = (side: 'l' | 'r'): HTMLButtonElement => {
-    const b = h('button', { class: side === 'l' ? 'grab' : 'grab r' }, h('i', { class: 'halo' }), h('i', { class: 'tire' }), glove(side, false), glove(side, true), h('span', { class: 'side' }), h('i', { class: 'tip' }));
+    const b = h('button', { class: side === 'l' ? 'grab' : 'grab r' }, h('i', { class: 'halo' }), h('i', { class: 'tire' }), glove(side, false), glove(side, true), h('span', { class: 'side' }), h('i', { class: 'cue' }));
     return b;
   };
   const keys = [hand('l'), hand('r')] as const;
   const item = h('button', { class: 'itembtn', hidden: true });
   const summon = h('button', { class: 'summon', hidden: true, id: root.id === 'touch' ? 'touchSummon' : 'summonBtn' }, rescue(), h('span', { class: 'txt' }));
   const arrows = h('div', { class: 'arrows' }, h('i'), h('i'), h('i'), h('i'));
-  const push = h('i', { class: 'tip' });
+  const push = h('i', { class: 'cue' });
   const zones = h('div', { class: 'zones' }, h('div', { class: 'stickzone' }), h('div', { class: 'stick' }, arrows, h('div', { class: 'knob' }), push), h('div', { class: 'grabs' }, summon, item, ...keys));
   root.prepend(zones);
   let shownItem: ItemId | null = null;

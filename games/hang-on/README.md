@@ -53,6 +53,7 @@ C31 第三批机关同样由新字段单独启用：`peppers` 胡椒雾里攒满
 | `src/custom.ts` | 自制关（11-26）：码怎么压、怎么解，别人给的关怎么收拾（`cleanCustom`，只留编辑器放得出来的、数夹在范围里）；主机页 `?custom=码`、手机局的 `Cast.custom` 用。`src/custom.test.ts` 测它 |
 | `src/daily.ts` | 每日一关（11-26）：温哥华的日期、每天挑第几关、成绩怎么收拾和排（主机页和房间服务器共用）；挑哪关在 `src/levels.ts` 的 `dailyLevel`。`src/daily.test.ts`、`src/server/board.test.ts` 测它们 |
 | `src/today.ts`、`src/host/today.ts`、`src/ui/today.ts`、`src/climb.ts` | 追今天的第一名（12-24）：每日一关里和今天最快的那个人的影子一起跑，超过他就换成你。`climb.ts` 是影子怎么收拾、信不信得过（来追我也用）。CONTRACTS「追今天的第一名契约」 |
+| `src/lessons.ts` + `src/lessons/`、`src/host/lesson.ts`、`src/host/teacher.ts`、`src/ui/lesson.ts`、`src/render/prints.ts` | 叫陪练（12-24）：一个人卡住了，陪练从屏幕底下探头，把这一段做一遍给你看。示范是录好的单人回放整个局面（`npm run lessons`），什么时候问、放哪一段在 `lesson.ts`，规矩见 CONTRACTS「叫陪练契约」 |
 | `src/guides.ts` + `src/guides/`、`src/host/guide.ts`、`src/host/clockwork.ts` | 陪练（12-24）：每日一关第一名还空着的时候带路的那一个。`npm run guide` 把每关录好的回放在真的物理里跑一遍，存成他怎么爬、在哪儿停下来等、下一段照哪一样机关的钟；每日一关里的关改过就要再跑一次 |
 | `src/boot.js` + `src/again.ts` | 网站更新、断网的时候文件没下到：打开那一下归 `boot.js`（四个页面原样带着，最普通的写法），晚下的那几块归 `again.ts`。见 CONTRACTS「网站更新的时候」 |
 | `src/net/` | 链路（A2）：`protocol.ts` 房间和链路的消息，`host-link.ts` 主机这头（发 offer、不可靠无序的数据通道、每 250 ms 量往返、3 秒没通就绕路），`pad-link.ts` 手柄这头（答 offer、每帧发输入、断了自己回来），`latency.ts` 往返统计，`snap.ts` 手机局的画面快照（主机压、手机拼成 `RemoteSim`） |
@@ -65,7 +66,9 @@ C31 第三批机关同样由新字段单独启用：`peppers` 胡椒雾里攒满
 | `scripts/lobby-check.mjs` | 大厅检查：真点开始、切语言、到顶出结算、下一关、回大厅；手柄上选关、换难度、改名字；小屏幕上的键点得到 |
 | `scripts/party-check.mjs` | 派对夜检查：三部手机走一晚五局，每部手机上的分和主机的账一样，打到一半回大厅能接着打，皇冠落在分最高的人头上，五种大小的屏幕上键都点得到；电视上再看一局 |
 | `scripts/chase-check.mjs` | 来追我检查：一部手机发影子、另一部点开链接追，没追上、追上、改名、回敬、发的人回来看到有人追过；链接过期、来了别人、电脑上点开；长名字、英文、宽字体，七种大小的屏幕上键都点得到 |
+| `scripts/lesson-check.mjs` | 叫陪练检查：摔三次他探头问、这一局停着、两根拇指画在键上、抓着的手不松、手印、再看一遍放慢、过去了收掉；从暂停里叫、切出去、返回键、朋友进来、电脑按 C、英文、七种大小 |
 | `scripts/daily-check.mjs` | 追今天的第一名检查：第一名空着由陪练带路、坐上第一、改名、第二个人来追（慢了、断网、超过他）、原来的人看到被抢走了再抢回来；乱交的不收；第一次玩、来了别人、断网打开、电脑、长名字、英文、过了半夜。和 `chase-check` 合用的在 `scripts/check-kit.mjs` |
+| `scripts/lessons.mjs` | 示范（`npm run lessons`）：把一个人能过的每一关录好的回放在真的物理里跑一遍，整个局面一秒记 20 张，写 `src/lessons/`；改了关卡、换了回放就要再跑（`npm run lessons -- table-01` 只看不写） |
 | `scripts/guide.mjs` | 陪练怎么爬（`npm run guide`）：把每日一关里每一关录好的回放在真的物理里跑一遍，挑几处停下来等人的地方，写 `src/guides/`；这些关改过就要再跑 |
 | `scripts/phone-check.mjs` | 手机局检查：一部手机开房自己也玩，两部手机进来都有画面，倒数、到顶、结算、再来一次跟着走，直连 20 张一秒、绕路 10 张一秒，电视局的手柄不下载画面；锁着竖屏开局画面自己转过来、摇杆跟着转 |
 | `scripts/finger-fuzz.mjs` | 三根手指在真页面上乱按：手指按着手套手就得抓着，全抬起来就得松。改了摇杆、手套、菜单、补 click 以后跑几遍（`node scripts/finger-fuzz.mjs 2 120`、`… 3 120 tall`） |
@@ -97,6 +100,7 @@ npm run phone-check # 同上：手机局（RENDER=1 房主也画画面，看截�
 npm run party-check # 同上：派对夜（一分多钟）
 npm run chase-check # 同上：来追我（四分钟）
 npm run daily-check # 同上：每日一关、追今天的第一名（五分钟）
+npm run lesson-check # 同上：叫陪练（两分钟；SHOTS=1 画出来看截图）
                     # 背景音乐试听：npm run dev 以后开 http://localhost:8787/hang-on/music.html
 npm run safari-check # 同上：Safari 的引擎里走一遍每个界面（npx playwright install webkit）
 npm run play        # 只跑物理：http://localhost:5173/play.html（?level=table-03 选关，?players=6 放 6 个人量帧时间，?level=proto-02 / proto-03 是机关样板关，proto-04 是踩板门样板关，proto-05 是后厨样板关（蒸笼喷汽、端托盘），proto-06 是雪山样板关（缆车、冰溜子），proto-07 是老宅样板关（钥匙开门、黑屋子、灯笼、点灯），proto-08 是太空站样板关（失重区、拉杆，`&players=2` 两个人一起拉），proto-09 是新机关样板关（会塌的台阶、摆锤、阵风、涨潮），?stamina=1 不管关写没写都开手酸，?helper=1&helpLate=5 打开外卖无人机、卡 5 秒就来，

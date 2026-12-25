@@ -232,7 +232,7 @@
 .lefty #pad:not(.touch) .stick:not(.on) { left: 75cqw; }
 
 /* 陪练做给你看（12-24）：他的两根拇指，跟第一次玩的时候教的那根一个样（ui/coach.css） */
-.zones .tip {
+.zones .cue {
   display: none;
   position: absolute;
   left: 50%;
@@ -248,17 +248,17 @@
   opacity: 0;
   pointer-events: none;
 }
-.demo .tip { display: block; }
+.demo .cue { display: block; }
 .demo .stick { opacity: 1; }
 .demo .stick .knob { opacity: 0.3; }
-.demo .stick .tip { opacity: 0.4; transform: translate(calc(var(--ax, 0) * 40px), calc(var(--ay, 0) * 40px)); }
-.demo .stick .tip.on { opacity: 0.96; }
-.demo .grab .tip { transform: scale(1.5); }
-.demo .grab.tap .tip { opacity: 0.96; transform: none; }
+.demo .stick .cue { opacity: 0.4; transform: translate(calc(var(--ax, 0) * 40px), calc(var(--ay, 0) * 40px)); }
+.demo .stick .cue.on { opacity: 0.96; }
+.demo .grab .cue { transform: scale(1.5); }
+.demo .grab.tap .cue { opacity: 0.96; transform: none; }
 .demo .grab.tap { transform: translateY(4px) scale(0.97); }
 @media (prefers-reduced-motion: no-preference) {
-  .demo .stick .tip { transition: transform 0.07s linear, opacity 0.15s; }
-  .demo .grab .tip { transition: transform 0.09s ease-out, opacity 0.09s; }
+  .demo .stick .cue { transition: transform 0.07s linear, opacity 0.15s; }
+  .demo .grab .cue { transition: transform 0.09s ease-out, opacity 0.09s; }
 }
 
 /* 键正好盖着自己那个人：淡下去让人看得见，按着照样有用 */

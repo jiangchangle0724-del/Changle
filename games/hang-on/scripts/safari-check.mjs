@@ -221,6 +221,48 @@ async function fell(device, lang) {
 await fell('iPhone 15 Pro landscape', 'zh');
 await fell('iPhone SE landscape', 'en');
 
+/** 叫陪练（12-24）：在一个地方摔了三次，他从屏幕底下探头问；点了他做一遍，放完换你。 */
+async function lesson(device, lang) {
+  const who = lang === 'zh' ? device : `${device} 英文`;
+  const ctx = await browser.newContext({ ...devices[device], deviceScaleFactor: 1, locale: lang === 'zh' ? 'zh-CN' : 'en-CA' });
+  await ctx.addInitScript(() => localStorage.setItem('hang-on:taught', '1'));
+  const p = await ctx.newPage();
+  const errors = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  const see = async (name, k) => {
+    await snap(p, join(out, `${device.replaceAll(' ', '-')}-${lang}-lesson-${k}.png`));
+    const bad = await p.evaluate(trouble);
+    check(`${who}：${name}`, !bad.length, bad.join('；'));
+  };
+  await p.goto(`${BASE}/hang-on/?lang=${lang}&fest=none&level=table-04`);
+  await p.waitForFunction(() => window.hangOn?.link && !document.getElementById('home').hidden && !document.getElementById('boot'), null, { timeout: 40000 });
+  await p.locator('#startBtn').tap();
+  await p.waitForFunction(() => hangOn.phase === 'playing' && hangOn.teacher.can, null, { timeout: 40000 });
+  for (let k = 0; k < 3; k++) {
+    await p.evaluate(() => hangOn.sim.teleport(0, hangOn.sim.level.spawn.x, hangOn.sim.level.deathY + 30));
+    await p.waitForFunction((k) => hangOn.sim.players[0].deaths > k && !hangOn.sim.players[0].dead, k, { timeout: 20000 });
+  }
+  const asks = await p.waitForFunction(() => !document.getElementById('askCoach').hidden, null, { timeout: 8000 }).then(() => true, () => false);
+  check(`${who}：摔了三次，陪练探头问`, asks);
+  if (asks) {
+    await p.waitForTimeout(700);
+    await see('他探头问，不压着别的键', 'ask');
+    await p.locator('.ask-coach .say').tap();
+    const on = await p.waitForFunction(() => hangOn.teacher.lesson && document.querySelector('.zones.demo .cue.on'), null, { timeout: 8000 }).then(() => true, () => false);
+    check(`${who}：点了他就做一遍，拇指画在键上`, on);
+    await see('他正做着', 'show');
+    const done = await p.waitForFunction(() => !hangOn.teacher.lesson && hangOn.stage.prints.length > 0, null, { timeout: 60000 }).then(() => true, () => false);
+    check(`${who}：放完回到自己这一局，墙上留着手印`, done && (await p.locator('.lesson').isHidden()));
+    await p.waitForTimeout(900);
+    await see('看完接着玩', 'after');
+  }
+  check(`${who}：页面没报错`, !errors.length, errors.slice(0, 3).join('；'));
+  await ctx.close();
+}
+await lesson('iPhone 15 Pro landscape', 'zh');
+await lesson('iPhone SE landscape', 'en');
+await lesson('iPhone 15 Pro', 'zh');
+
 /** 派对夜（12-23）：大厅的卡片、记分板、领奖台、出的图。rounds：打几局（5 是一晚打完，看得到领奖台）。 */
 async function evening(device, lang, rounds) {
   const who = `${device}${lang === 'zh' ? '' : ' 英文'}：派对夜`;
