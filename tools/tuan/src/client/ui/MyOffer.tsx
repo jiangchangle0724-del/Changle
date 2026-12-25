@@ -8,6 +8,7 @@ import type { AmountChange, BulkMove, BulkMoved, CheckedPayment, OfferMove, Orde
 import { plainOf, useAlike } from "../alike";
 import { cents, centsText } from "../cents";
 import { clearPacking, packingFor } from "../kept";
+import { lookingAt } from "../look";
 import { replaceAddress } from "../nav";
 import { BASE } from "../../base";
 import { chainText, type ChainWords } from "../../engine/chain";
@@ -32,7 +33,7 @@ import { amountOf, inWeChat, slotDayWords, slotWords, t, unitName, whenText } fr
 import { saveCsv } from "../save";
 import { DealLines, multiText, spendText } from "./Deals";
 import { IssueAnswered, issueKindWord, IssueSaid } from "./Issue";
-import { ArrivedNote, Copyable, CopyButton, IconCheck, IconClock, IconCopy, IconSearch, Lines, MealNote, money, Sheet, Skeleton, TaxLines, Toast, TopBar, useLang, useTitle, IconTalk } from "./common";
+import { ArrivedNote, Copyable, CopyButton, IconCheck, IconClock, IconCopy, IconPlus, IconSearch, Lines, MealNote, money, Sheet, Skeleton, TaxLines, Toast, TopBar, useLang, useTitle, IconTalk } from "./common";
 import type { PosterParts } from "./poster";
 import { PosterView } from "./PosterView";
 import { posterHeading, posterItem, ShopPoster } from "./ShopPoster";
@@ -40,6 +41,8 @@ import { XhsButton, XhsSheet } from "./XhsSheet";
 import { IconAgain, IconBox, IconChat, IconDots, IconDownload, IconEdit, IconEye, IconLink, IconLock, IconOpen, IconPhone, IconPoster, IconPrint } from "./icons-my";
 import { onBody } from "./onbody";
 import { useShopTalk } from "./ShopTalk";
+import { notNews } from "./Desk";
+import { useWrite } from "./WriteDoor";
 import { useSoon } from "./soon";
 import { TalkStrip } from "./TalkStrip";
 import { BackLink, offerState, useMerchant, onReturn, stateLine, stateWord, troubleOf, TroublePanel } from "./My";
@@ -176,6 +179,22 @@ export function MyOfferView({ offerId }: { offerId: string }) {
     say: (text) => setToast(text),
     onRead: (code, got) => setPage((was) => was && { ...was, talks: { ...was.talks, ...(got.notes.length ? { [code]: { n: got.notes.length, last: got.notes[got.notes.length - 1], fresh: false } } : {}) } }),
   });
+  // 记一单 (T146): written into this list; what's said of it has a button of its own while it's shown
+  const [tell, setTell] = useState<{ text: string; act: { word: string; go: () => void } } | null>(null);
+  const write = useWrite({
+    shop: { slug: page?.shop.slug ?? "", name: page?.shop.name ?? "" },
+    offerId: page?.offer.id,
+    say: (text, act) => {
+      setToast(text);
+      setTell(text && act ? { text, act } : null);
+    },
+    onWrote: (order) => {
+      // (nobody has just ordered: it doesn't ring)
+      known.current?.add(order.code);
+      notNews(order.offerId);
+      void load();
+    },
+  });
   const talkOn = (order: Order) => talk.open({ code: order.code, status: order.status, how: order.how, pickedAt: order.pickedAt, paidAt: order.paidAt, name: orderLabel(order), phone: order.phone.length > 4 ? order.phone : undefined, last: page?.talks?.[order.code]?.last ?? null });
   useEffect(() => {
     const order = toTalk.current ? page?.orders.find((one) => one.code === alone) : undefined;
@@ -238,7 +257,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   useEffect(() => {
     if (!toast) return;
     // (the one that can be taken back stays a little longer)
-    const timer = setTimeout(() => setToast(null), undo === toast ? 5000 : 3500);
+    const timer = setTimeout(() => setToast(null), undo === toast || tell?.text === toast ? 6000 : 3500);
     return () => clearTimeout(timer);
   }, [toast]);
 
@@ -473,10 +492,11 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       onIssue={cancel ? () => setAnswering(order.code) : undefined}
       talk={page.talks?.[order.code] ?? null}
       talkComing={talk.coming}
-      onTalk={handle ? () => talkOn(order) : undefined}
+      // (with no number nobody can open it to read a message, or to follow it: 记一单)
+      onTalk={handle && order.phone ? () => talkOn(order) : undefined}
       onSteps={() => setTimeline(order.code)}
       brought={brought.get(order.code) ?? 0}
-      notice={order.how === "delivery" && order.pickedAt !== null && order.track ? t("trackNotice", { shop: page.shop.name, code: order.code, track: order.track, link: `${location.origin}${BASE}/o/${order.code}` }) : null}
+      notice={order.how === "delivery" && order.pickedAt !== null && order.track && order.phone ? t("trackNotice", { shop: page.shop.name, code: order.code, track: order.track, link: `${location.origin}${BASE}/o/${order.code}` }) : null}
       handle={handle && (detail || (!bulk && !reviewing))}
       onTrack={() => setTracking(order.code)}
       busy={busy !== null}
@@ -759,6 +779,13 @@ export function MyOfferView({ offerId }: { offerId: string }) {
               <IconAgain />
               <span>{t("editAgain")}</span>
             </a>
+          )}
+          {/* (an example shop's is tried on 订单, whose list takes it) */}
+          {handle && state !== "draft" && !lookingAt() && (
+            <button type="button" class="act" aria-busy={write.coming ? "true" : undefined} onClick={write.open}>
+              <IconPlus />
+              <span>{t("writeGo")}</span>
+            </button>
           )}
           {handle && unpicked.summary.orders > 0 && <LabelsButton page={unpicked} tile />}
           {numbers && (
@@ -1149,6 +1176,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
           )}
         </div>
       )}
+      {write.sheet}
       {goods && arriving && <ArriveSheet first={offer.arrived?.note ?? ""} busy={busy !== null} onSend={(note) => void arrive({ do: "arrived", note })} onClose={() => setArriving(false)} />}
       {numbers && elsewhere && (
         <Sheet title={t("csvWeChatTitle")} onClose={() => setElsewhere(false)}>
@@ -1157,8 +1185,9 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       )}
       <Toast
         text={toast}
-        action={see && see.text === toast ? t("dingSee") : goods && undo !== null && undo === toast ? t("undoButton") : undefined}
+        action={tell && tell.text === toast ? tell.act.word : see && see.text === toast ? t("dingSee") : goods && undo !== null && undo === toast ? t("undoButton") : undefined}
         onAction={() => {
+          if (tell && tell.text === toast) return tell.act.go();
           if (goods && undo !== null && undo === toast) {
             setToast(null);
             setUndo(null);
@@ -1247,6 +1276,8 @@ const compactMoney = (amount: number) => money(amount).replace(/\.00$/, "");
 const handAction = (order: Order, post: boolean) => t(post ? "markSent" : order.how === "delivery" ? "markDelivered" : "handOver");
 const handStatus = (order: Order, post: boolean) => t(post ? "statSent" : order.how === "delivery" ? "statDelivered" : "statPicked");
 
+/** As many of a name as are offered to choose from. */
+const NAMED_MOST = 8;
 function PickSheet({ page, first, placeName, busy, render, warning, onPaid, onPicked, onWeigh, onClose }: {
   page: MyOfferPage;
   first: string;
@@ -1263,6 +1294,7 @@ function PickSheet({ page, first, placeName, busy, render, warning, onPaid, onPi
   const [choice, setChoice] = useState<string | null>(null);
   const [more, setMore] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  useAlike(typed);
   const search = (value: string) => {
     setTyped(value);
     setChoice(null);
@@ -1270,14 +1302,17 @@ function PickSheet({ page, first, placeName, busy, render, warning, onPaid, onPi
   };
   const code = tidyOrderCode(typed);
   const digits = typed.replace(/[\s-]/g, "");
+  // (by name too, for whoever may see them: one the shop wrote down itself, 记一单, may have no number)
+  const names = page.orders.some(order => order.name);
+  const named = names && (/\p{Script=Han}/u.test(typed) || /\p{L}{2}/u.test(typed)) ? page.orders.filter(order => order.status !== "cancelled" && plainOf(order.name).includes(plainOf(typed.trim()))) : [];
   const found = ORDER_RE.test(code) && page.orders.some(order => order.code === code)
     ? page.orders.filter(order => order.code === code)
     : /^\d{4,}$/.test(digits)
       ? page.orders.filter(order => order.status !== "cancelled" && order.phone.endsWith(digits))
-      : null;
+      : named.length ? named.slice(0, NAMED_MOST) : null;
   const order = found?.length === 1 ? found[0] : found?.find(one => one.code === choice);
   useSeenHere(order);
-  const identity = (one: Order) => t("pickIdentity", { n: one.seq, place: placeName(one), tail: one.phone.slice(-4) });
+  const identity = (one: Order) => [`#${one.seq}`, placeName(one), (named.length || !one.phone) && one.name, one.phone && t("pickTail", { tail: one.phone.slice(-4) })].filter(Boolean).join(" · ");
   const post = !!order && wayOf(page, order.how, order.ruleId) === "post";
   return (
     <Sheet title={t("pickTitle")} onClose={onClose} footer={order && (
@@ -1308,13 +1343,13 @@ function PickSheet({ page, first, placeName, busy, render, warning, onPaid, onPi
       </div>
     )}>
       <label class="field">
-        {!order && <span class="field-label">{t("pickLabel")}</span>}
-        <input ref={input} type="text" name="pick" aria-label={t("pickLabel")} maxLength={12} autocomplete="off" autocapitalize="characters" value={typed} onInput={event => search(event.currentTarget.value)} />
+        {!order && <span class="field-label">{t(names ? "pickLabelName" : "pickLabel")}</span>}
+        <input ref={input} type="text" name="pick" aria-label={t(names ? "pickLabelName" : "pickLabel")} maxLength={12} autocomplete="off" autocapitalize="characters" value={typed} onInput={event => search(event.currentTarget.value)} />
         {!order && <span class="hint">{t("pickHint")}</span>}
       </label>
       {found && !order && (found.length ? (
         <>
-          <p>{t("choosePickup")}</p>
+          <p>{t(named.length ? "chooseNamed" : "choosePickup")}</p>
           {found.map(one => (
             <button type="button" key={one.code} class="btn btn-quiet" onClick={() => setChoice(one.code)}>
               {identity(one)} · {one.code} · {money(dueOf(one))}
@@ -1659,7 +1694,7 @@ function OrderCard({
         {!whole && <span class="order-n">{!order.name && "#"}{order.seq}</span>}
         <div class="order-who">
           {/* (on its own page, its name is the page's) */}
-          {!whole && <strong>{order.name || `···· ${order.phone.slice(-4)}`}</strong>}
+          {!whole && (order.name || order.phone) && <strong>{order.name || `···· ${order.phone.slice(-4)}`}</strong>}
           {here && (
             <span class="order-here">
               <span class="here-dot" aria-hidden="true" />
@@ -1701,7 +1736,7 @@ function OrderCard({
         <TalkStrip who={talk.fresh ? t("saidPart") : talk.last.byShop ? t("saidYou") : orderLabel(order)} last={talk.last} fresh={talk.fresh} busy={talkComing} none={t("saidHid")} onOpen={onTalk} />
       )}
 
-      {!brief && (order.phone.length > 4 || (onTalk && !talk?.last)) && <div class="row">
+      {!brief && (order.phone.length > 4 || order.wechat || (onTalk && !talk?.last)) && <div class="row">
         {order.phone.length > 4 && (
           <a class="btn btn-quiet btn-sm" href={phoneLink(order.phone)} aria-label={t("callPhone", { name: orderLabel(order), phone: phoneText(order.phone) })}>
             <IconPhone />
@@ -1714,7 +1749,7 @@ function OrderCard({
             {t("saidWrite")}
           </button>
         )}
-        {order.phone.length > 4 && order.wechat && <CopyButton text={order.wechat} label={t("copyWechat", { id: order.wechat })} />}
+        {order.wechat && <CopyButton text={order.wechat} label={t("copyWechat", { id: order.wechat })} />}
       </div>}
 
       {/* 订单有问题: what its buyer said went wrong, and what the shop answered */}
@@ -1773,13 +1808,11 @@ function OrderCard({
           <IconTalk />
         </button>
       )}
+      {brief && order.wechat && <CopyButton text={order.wechat} label={t("copyWechat", { id: order.wechat })} class="icon-btn" body={(done) => (done ? <IconCheck size={20} /> : <IconChat />)} />}
       {brief && order.phone.length > 4 && (
-        <>
-          {order.wechat && <CopyButton text={order.wechat} label={t("copyWechat", { id: order.wechat })} class="icon-btn" body={(done) => (done ? <IconCheck size={20} /> : <IconChat />)} />}
-          <a class="icon-btn" href={phoneLink(order.phone)} aria-label={t("callPhone", { name: orderLabel(order), phone: phoneText(order.phone) })}>
-            <IconPhone size={20} />
-          </a>
-        </>
+        <a class="icon-btn" href={phoneLink(order.phone)} aria-label={t("callPhone", { name: orderLabel(order), phone: phoneText(order.phone) })}>
+          <IconPhone size={20} />
+        </a>
       )}
       </div>
 
@@ -1907,7 +1940,7 @@ function stepWords(step: Step, post: boolean): string {
   const name = step.name || t("stepSomeone");
   switch (step.kind) {
     case "placed":
-      return t("stepPlaced");
+      return step.who === "shop" ? t("stepWritten", { name }) : t("stepPlaced");
     case "changed":
       return t("stepChanged");
     case "confirmed":

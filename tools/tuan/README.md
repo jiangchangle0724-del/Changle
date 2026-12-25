@@ -1471,6 +1471,31 @@ changes its answer or takes it away, and hides a question or a buyer's answer
 up to three questions about its goods it hasn't answered, the least answered first;
 `POST /tuan/api/orders/<code>/answers`), once an order, their name kept short (李*).
 
+## 记一单
+
+An order a shop got somewhere else, in a WeChat group, by phone or at the door, written down by its own people (Steve's
+"继续", 2026-12-25, T146; `src/engine/write.ts`, `src/server/write.ts`, `ui/WriteOrder.tsx`, `migrations/0093_written.sql`).
+Till then only half of what a small shop had to make was here, and its sheets, its labels and its round knew nothing of the
+rest. 定制 has had the same since T84.
+
+* **From 订单**, beside its search, or a group buy's 更多工具 (`ui/WriteDoor.tsx`). Two steps on one sheet
+  (`GET /tuan/api/my/shops/<slug>/write`: the shop's own goods, and its group buys still open or closed within two weeks):
+  what's in it, a tap a good; then whose it is, how they get it, paid or not, gone or not, and what the shop takes off for a
+  regular. It's priced on the phone by the rules the server keeps it by (`writeOrder`, which is a buyer's `takeOrder` with the
+  list as it stands for the shop itself). A number isn't asked for; what a shop asks of buyers (the least for delivery, the most
+  each may have, a day's notice, a list that has closed) doesn't hold it to itself. What's on the shelf does.
+* `POST /tuan/api/my/offers/<id>/write` keeps it (the right `handle`; sent twice, once): confirmed, with a
+  step in its 订单动态 by whoever wrote it, 已付款 and 已交货 too where they said so. From then on it's packed, labelled, brought
+  round, matched to the bank's notices and added up like any other. What the shop took off is a line of its own (店家少收), and
+  an order with one is the shop's to change, not the buyer's.
+* **With a number**, whoever it's for opens it with its last four digits, as any order; 复制给客人 has the words to send, which
+  say no digits, since they may well be pasted in a group. **Without one** nobody but the shop can open it, so nothing that
+  needs them to is offered (a message, tracking words); 查取货码 finds it by name.
+* **Buyers aren't told of it.** 已售, 回头客, 勋章, 热门 15 and 卖出第一单 leave these orders out (`source = 'shop'`, `own = 1`),
+  or a tap would make a shop look busy; the group buy's 接龙名单 has them without their names, since nobody was told theirs would
+  be shown. The report has them as 店里记的单.
+* **An example shop's** can be tried: it goes on that phone's list, and nothing is sent.
+
 ## 订单批量操作
 
 On a group buy's orders (Steve's "继续", 2026-12-04; `MyOffer.tsx`), 批量处理 puts a box on each order

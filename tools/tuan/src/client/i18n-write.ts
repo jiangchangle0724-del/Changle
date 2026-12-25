@@ -1,0 +1,48 @@
+// The words of 记一单 (T146): an order a shop writes down itself (src/client/ui/WriteOrder.tsx), in Chinese and in English.
+// They come with that sheet; the way to it is in i18n-my.ts.
+import { addStrings } from "./i18n";
+
+export const WRITE_STRINGS = {
+  wrLead: { zh: "微信里、电话里、当面定下的，记在这里，和别的单一起备货、收款、交货。", en: "For orders made on WeChat, by phone or in person. They're packed, paid for and handed over with the rest." },
+  wrWhich: { zh: "记到哪里", en: "Which list" },
+  wrFind: { zh: "找商品", en: "Find a good" },
+  wrFindNone: { zh: "没有找到，换个字试试。", en: "Nothing by that name. Try another word." },
+  wrNoList: { zh: "还没有上架的商品。先加商品，或开一个团，再来记。", en: "There's nothing on sale yet. Add goods or start a group buy first." },
+  wrLeft: { zh: "剩 {q}", en: "{q} left" },
+  wrPick: { zh: "先选商品", en: "Pick something first" },
+  wrNext: { zh: "下一步 · {m}", en: "Next · {m}" },
+  wrBack: { zh: "改商品", en: "Change the goods" },
+  wrName: { zh: "谁的", en: "Whose is it" },
+  wrNameHint: { zh: "楼下王太", en: "Mrs. Wang downstairs" },
+  wrPhone: { zh: "电话（选填）", en: "Phone (optional)" },
+  wrWechat: { zh: "微信（选填）", en: "WeChat (optional)" },
+  wrPhoneHint: { zh: "填了电话，客人就能在手机上打开这张单，看到上面的名字和备注。", en: "With a number, they can open it on their phone, with the name and note on it." },
+  wrHow: { zh: "怎么拿", en: "How they get it" },
+  wrAddress: { zh: "送到哪里", en: "Where to" },
+  wrSlot: { zh: "什么时候", en: "When" },
+  wrSlotNone: { zh: "先不定时间", en: "No time yet" },
+  wrMoney: { zh: "钱", en: "Money" },
+  wrOwed: { zh: "还没付", en: "Not paid yet" },
+  wrPaid: { zh: "付过了", en: "Paid" },
+  wrGoods: { zh: "货", en: "Goods" },
+  wrHere: { zh: "还没拿", en: "Not picked up" },
+  wrGone: { zh: "拿走了", en: "Picked up" },
+  wrToSend: { zh: "还没送", en: "Not delivered" },
+  wrSent: { zh: "送到了", en: "Delivered" },
+  wrLess: { zh: "少收（选填）", en: "Take off (optional)" },
+  wrLessHint: { zh: "熟客价、抹零头，写在这里。", en: "A regular's price, or rounding it down." },
+  wrNote: { zh: "备注（选填）", en: "Note (optional)" },
+  wrTotal: { zh: "一共", en: "Total" },
+  wrSave: { zh: "记下来 · {m}", en: "Add it · {m}" },
+  wrSaving: { zh: "正在记", en: "Adding it" },
+  wrErrName: { zh: "写一下是谁的", en: "Say whose it is" },
+  wrErrPhone: { zh: "电话要有 10 位数字，没有就空着", en: "A number has 10 digits. Leave it empty if you don't have it." },
+  wrErrAddress: { zh: "写一下送到哪里", en: "Say where it goes" },
+  wrErrLess: { zh: "少收的比商品还多", en: "That's more than the goods come to" },
+  wrErrGone: { zh: "{name} 只剩 {q}。去「商品」加库存，或者少记一点。", en: "Only {q} of {name} left. Add stock under Goods, or write down less." },
+  wrErrFull: { zh: "这个团的单子已经满了", en: "This group buy can't take any more orders" },
+  wrErrMany: { zh: "今天记得太多了，明天再来", en: "That's a lot for one day. Try again tomorrow." },
+  wrErrMoved: { zh: "商品刚刚改过，核对一下再记", en: "The goods have just changed. Check them and try again." },
+} as const;
+
+addStrings(WRITE_STRINGS);

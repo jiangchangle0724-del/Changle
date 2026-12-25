@@ -4,7 +4,7 @@
 // Their sample orders keep up with the days too (T145), and what's said of them moves by whole weeks (freshenTalk).
 // Nothing else about them changes, and nobody is told (push.ts leaves demo shops out of every reminder).
 import { sampleTimes, type PastOrder, type Sample } from "../engine/samples";
-import { SOURCES, type OfferKind, type OrderStatus, type Source, type Unit } from "../engine/types";
+import { keptSource, type OfferKind, type OrderStatus, type Unit } from "../engine/types";
 
 const DAY = 86_400_000;
 const WEEK = 7 * DAY;
@@ -161,7 +161,7 @@ export async function samplesSold(db: D1Database, shopId: string): Promise<PastO
     .all<{ code: string; how: string; source: string | null; fee: number; off: number; sales: number; name: string; unit: Unit; qty: number; amount: number }>();
   return [...each(results, (row) => row.code).values()].map(([one, ...more]) => ({
     how: one.how === "delivery" ? "delivery" : "pickup",
-    source: (SOURCES as readonly unknown[]).includes(one.source) ? (one.source as Source) : null,
+    source: keptSource(one.source),
     sales: one.sales,
     fee: one.fee,
     off: one.off,

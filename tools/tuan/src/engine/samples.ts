@@ -4,7 +4,7 @@
 // months before. Made up, every bit of it, and the same for the same day. Pure rules; src/server/demo.ts moves the orders.
 import type { ReportDay, ReportGood } from "./report";
 import { dayAfter, vancouverDay, vancouverHour, vancouverTime } from "./time";
-import type { How, OfferKind, OrderStatus, Source, Unit } from "./types";
+import type { How, KeptSource, OfferKind, OrderStatus, Unit } from "./types";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -104,7 +104,7 @@ export function sampleTimes(offerId: string, kind: OfferKind, samples: readonly 
 /** A sample as the report counts an order. */
 export interface PastOrder {
   how: How;
-  source: Source | null;
+  source: KeptSource | null;
   /** what it came to, and what of that was delivery; what deals took off */
   sales: number;
   fee: number;
@@ -114,7 +114,7 @@ export interface PastOrder {
 
 /** Where orders came in from (src/api.ts ReportSource): how many, how many of them picked up, and what they came to. */
 interface Way {
-  source: Source | null;
+  source: KeptSource | null;
   handed: number;
   orders: number;
   sales: number;
@@ -182,7 +182,7 @@ export function goodsTogether(goods: readonly ReportGood[]): ReportGood[] {
 }
 /** …and where orders came in from, the same: the most orders first. */
 export function waysTogether<T extends Way>(ways: readonly T[]): T[] {
-  const by = new Map<Source | null, T>();
+  const by = new Map<KeptSource | null, T>();
   for (const one of ways) {
     const had = by.get(one.source);
     by.set(one.source, had ? { ...had, handed: had.handed + one.handed, orders: had.orders + one.orders, sales: had.sales + one.sales } : { ...one });

@@ -189,6 +189,10 @@ export type How = "pickup" | "delivery";
  */
 export const SOURCES = ["poster", "friend", "home", "wechat", "xhs", "other"] as const;
 export type Source = (typeof SOURCES)[number];
+/** …or none of them: the shop wrote it down itself (记一单, T146). Only the server says so of an order. */
+export const WRITTEN = "shop";
+export type KeptSource = Source | typeof WRITTEN;
+export const keptSource = (value: unknown): KeptSource | null => (value === WRITTEN || (SOURCES as readonly unknown[]).includes(value) ? (value as KeptSource) : null);
 
 export interface OrderLine {
   itemId: string;

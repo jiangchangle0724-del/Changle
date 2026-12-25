@@ -46,7 +46,7 @@ import type { Applied, Coupon, Deal, SpendDeal } from "./engine/deals";
 import type { WordKind } from "./engine/words";
 import type { Multi } from "./engine/multi";
 import type { Sale } from "./engine/sale";
-import type { Arrived, DeliveryRule, How, Item, Offer, OfferStatus, Order, OrderLine, OrderStatus, PickupPoint, Roster, Shop, ShopKind, ShopStatus, Source, Unit } from "./engine/types";
+import type { Arrived, DeliveryRule, How, Item, KeptSource, Offer, OfferBook, OfferStatus, Order, OrderLine, OrderStatus, PickupPoint, Roster, Shop, ShopKind, ShopStatus, Source, Unit } from "./engine/types";
 
 /** The last four digits of the buyer's phone number ride in this header: with the order's code, they open the order. */
 export const TAIL_HEADER = "x-tail";
@@ -964,6 +964,16 @@ export interface GrowthPage {
   now: number;
 }
 
+/** 记一单 (T146, src/engine/write.ts): the lists a shop's own people may write an order into, its own goods first. Their codes stay with those who run the shop. */
+export interface WritePage {
+  books: OfferBook[];
+  now: number;
+}
+/** …and the order, as the shop's list has it. */
+export interface Wrote {
+  order: DeskOrder;
+}
+
 /** 销售报表, for those who run a shop (not its helpers): what came in a day, a week or a month at a time against the stretch before, and the goods that sold in it (src/engine/report.ts). */
 export interface ReportPage {
   name: string;
@@ -991,7 +1001,7 @@ export interface FloorSales extends FloorReport {
 /** 订单从哪来: how many orders came in one way, and what they came to (null: orders from before where they came from was kept) */
 export interface ReportSource {
   handed: number;
-  source: Source | null;
+  source: KeptSource | null;
   orders: number;
   sales: number;
 }

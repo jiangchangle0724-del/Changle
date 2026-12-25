@@ -3,6 +3,8 @@
 // only once something in it has changed, and kept (shop_facts, migrations/0077_tallies.sql, where the triggers count the
 // changes). What's a plain sum, how many orders a group buy has and what they come to, the triggers keep themselves
 // (offer_tally, review_tally).
+import { WRITTEN } from "../engine/types";
+
 type Row = Record<string, unknown>;
 const num = (v: unknown): number => (typeof v === "number" ? v : 0);
 const text = (v: unknown): string => (typeof v === "string" ? v : "");
@@ -55,7 +57,8 @@ const asKept = (facts: unknown): ShopPast | null => {
 
 async function workOut(db: D1Database, shopId: string): Promise<{ past: ShopPast; n: number }> {
   const theirs = "FROM offers f JOIN orders o ON o.offer_id = f.id";
-  const standing = "f.shop_id = ?1 AND o.status != 'cancelled'";
+  // (these are told to buyers: what a shop wrote down itself, 记一单, isn't among them)
+  const standing = `f.shop_id = ?1 AND o.status != 'cancelled' AND o.source IS NOT '${WRITTEN}'`;
   const lines = `${theirs} JOIN order_items l ON l.order_code = o.code WHERE ${standing}`;
   const [who, sold, whole, goods] = await db.batch<Row>([
     db.prepare(`SELECT COUNT(*) AS buyers, COALESCE(SUM(n >= 2), 0) AS again, COALESCE(SUM(n), 0) AS n FROM (SELECT COUNT(*) AS n FROM (

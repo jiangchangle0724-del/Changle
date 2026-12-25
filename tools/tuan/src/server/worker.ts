@@ -64,6 +64,7 @@
 //   GET  /tuan/api/owner/growth               站长 · 增长: whole-tool counts by week or month (?by=)
 //   GET  /tuan/api/my/shops/<slug>/report     销售报表: a day, week or month at a time (?by=), against the stretch before, and the goods sold (src/engine/report.ts)
 //   GET  /tuan/api/my/shops/<slug>/orders     订单: its orders of the last 30 days from all its group buys, on one list (src/engine/desk.ts); helpers too
+//   GET  /tuan/api/my/shops/<slug>/write      记一单: the lists an order made somewhere else can be written into (src/engine/write.ts); helpers too
 //   GET  /tuan/api/my/shops/<slug>/run        送货路线: what's to be brought to people's doors, and the round this account has on (src/engine/run.ts); POST { codes } sets off, in that order; helpers too
 //   POST /tuan/api/my/shops/<slug>/run/<id>   a door done with, put last, left for another day or taken back; those to go in another order; the round ended
 //   GET  /tuan/api/my/shops/<slug>/top        推上首页: what it has at the front of 为你推荐 (热门 15, src/server/top.ts) and may put there; POST { offerId, itemId, days } puts one there, POST …/top/off { offerId, name, days } takes it down
@@ -80,6 +81,7 @@
 //   GET  /tuan/api/my/offers/<id>             every order in it, and the sheets (src/engine/summary.ts)
 //   POST /tuan/api/my/offers/<id>             open it, close it, say the goods are in (a line on when and where) or take that back; opennow: 定时开团, open one put up ahead now
 //   POST /tuan/api/my/offers/<id>/orders      订单批量操作: one move on many of its orders ({ do: confirm | paid | picked, codes })
+//   POST /tuan/api/my/offers/<id>/write       记一单: one written down, once a key ({ key, lines, name, phone, how, …, less, paid, handed })
 //   GET  /tuan/api/my/offers/<id>/doc         the group buy as its document, each part under its id (to change it, or to start the next one from)
 //   POST /tuan/api/my/offers/<id>/doc         change it: the whole document again (src/engine/edit.ts)
 //   POST /tuan/api/my/orders/<code>           confirm, mark paid or handed over, cancel, weigh
@@ -115,7 +117,7 @@ import { KEEPS, readHas } from "../engine/has";
 import { BUYER_PAGES, buyerPage, merchantRoute, USUAL_PAGES } from "../engine/routes";
 import { GIVE_MS, GIVES_MAX, readGive, takenNotice, yoursNotice, type Give } from "../engine/give";
 import { hotRanks, repeatShare } from "../engine/hot";
-import { CODE_RE, codeDeal, typedCode } from "../engine/deals";
+import { CODE_RE, codeDeal, spendSteps, typedCode } from "../engine/deals";
 import { dollars, finalGoods, MILLI, WEIGHT_MAX } from "../engine/money";
 import { isArea, type PickupFilter, type PickupMatch } from "../engine/areas";
 import { ARRIVED_NOTE_MAX, ITEMS_MAX, readOffer } from "../engine/offer";
@@ -157,12 +159,14 @@ import { doorOf } from "./mail";
 import { describeItem, LISTING_MODEL, searchTerms, writeXhs } from "./claude";
 import { SHOP_KINDS } from "../engine/types";
 import { XHS_BODY_MAX, XHS_GOODS, XHS_TITLE_MAX, type XhsInput } from "../engine/xhs";
-import { contactHint, type AiItem, type AiXhs, type FaultsPage } from "../api";
+import { contactHint, type AiItem, type AiXhs, type FaultsPage, type WritePage, type Wrote } from "../api";
 import { copiesOf, customPhotoKey, mediumFits, photoId, photoKey, issuePhotoKey, readCapped, serveIssuePhoto, servePhoto, servePrivate, MEDIUM_MAX, type PhotoType } from "./photos";
 import { serveMedia } from "./media";
 import { flush, notify, notifyReviews } from "./notify";
 import { actPass, askReviews, askVisits, dropSub, keepGoodSub, keepOpenSub, keepShopSub, keepSub, pushKeys, readActPass, remindBack, remindOpens, remindSlots, sendPushes, tellGifts, subsOf, KEEPERS_PER_RUN, tellKeepers, tellMornings, tellShopKeepers, testHostOf, announceArrival, tellArrived, REVIEW_PHONES_PER_RUN, type PushKind } from "./push";
 import { goodsTogether, samplesDue, soldBefore, waysTogether } from "../engine/samples";
+import { writeOrder } from "../engine/write";
+import { everIn, keepWritten, listsToWrite } from "./write";
 import { clearDemoVisits, freshenDemos, freshenSamples, freshenTalk, samplesSold } from "./demo";
 import { addTalk, answeredOf, clearTalks, sawTalk, talkOf, talkPageOf, talksOfOffer } from "./talks";
 import { clearDemoBookings, newestOf, takenAtShops, bookingByCode, bookingByKey, bookingsBetween, bookingsByCodes, bookingsSoon, boardsToday, broughtOf, changeBooking, countsOf, floorHoursOf, floorRowsOf, heldOf, insertBooking, lastStay, markBookingsTold, pastOf, ownPlanOf, planAt, planOf, savePlan, stayOf, toComeOf, type BoardToday } from "./bookings";
@@ -440,6 +444,7 @@ const STATUS: Record<ApiErrorCode, number> = {
   itemname: 400, itemprice: 400, out: 409, already: 409,
   // (定制, T83)
   ask: 400, choices: 400, days: 400, ways: 400, answers: 409, words: 400, day: 409, gone: 409,
+  less: 400,
   demo: 409, closed: 409, soldout: 409, perbuyer: 409, many: 409, helper: 409, helpers: 409, full: 409, paid: 409, cancelled: 409, busy: 409, inuse: 409, sold: 409, taken: 409, applied: 409, decided: 409, given: 409, over: 409, notyet: 409, reviewed: 409, late: 409, issued: 409, photo: 400,
   limit: 429, locked: 429,
   failed: 500,
@@ -905,6 +910,8 @@ async function sendMyGifts(req: Request, db: D1Database, who: Who, slug: string,
 const CUSTOMERS_SHOWN = 500;
 /** 销售报表: the goods listed, at most. */
 const REPORT_GOODS = 50;
+/** 记一单: orders a shop may write down in a day. */
+const WRITTEN_A_DAY = 400;
 /** 收款对账: how far back, and how many, of a shop's orders a payment is matched against. */
 const PAY_DAYS = 90;
 const PAY_ORDERS_MAX = 3000;
@@ -1318,6 +1325,44 @@ async function myTop(req: Request, db: D1Database, who: Who, slug: string, off: 
   const { got, full } = await putUp(db, shop, who, good.offerId, good.name, days.filter((day) => !shut.includes(day)), now);
   if (!got.length) return refuse("full");
   return json({ page: await page(), got, full: [...full, ...shut].sort() } satisfies TopPut);
+}
+
+/** 记一单 (T146): the lists an order may be written into, for whoever handles the shop's orders. (Its codes aren't said: they'd have to be typed.) */
+async function writeLists(db: D1Database, who: Who, slug: string, now: number): Promise<Response> {
+  const at = await atShop(db, who, slug, "handle");
+  if (at instanceof Response) return at;
+  const books = await listsToWrite(db, at.shop.id, now);
+  return json({ books: books.map((book) => ({ ...book, deals: spendSteps(book.deals) })), now } satisfies WritePage);
+}
+/** …and one of them written down: checked and priced here as it was on the page, kept once however often it's sent. */
+async function writeDown(req: Request, db: D1Database, who: Who, offerId: string, now: number): Promise<Response> {
+  const [first, helping] = await Promise.all([loadBook(db, offerId), who.look || who.owner ? null : memberByOffer(db, offerId, who.email)]);
+  if (!first) return refuse("notfound");
+  const member = helping ?? (who.look || who.owner ? await roleAt(db, who, first.shop.id) : null);
+  if (!member || !can(member.rights, "handle") || first.offer.status === "draft") return refuse("forbidden");
+  const input = await body(req, ORDER_BODY_MAX);
+  if (Array.isArray(input?.lines) && input.lines.length > LINES_MAX) return refuse("lines");
+  if (!input || typeof input.key !== "string" || !KEY_RE.test(input.key)) return refuse("bad");
+  const kept = async (code: string, status: number) => {
+    const order = await orderByCode(db, code);
+    // (as the list has it: a name only for those who may see the shop's customers)
+    return order ? json({ order: deskOrder(order, can(member.rights, "customers") ? order.name : "", false) } satisfies Wrote, status) : refuse("busy");
+  };
+  const had = await orderByKey(db, offerId, input.key);
+  if (had) return kept(had.code, 200);
+  if ((await bump(db, `write:${first.shop.id}`, now)) > WRITTEN_A_DAY) return refuse("limit");
+  for (let tries = 0; tries < 3; tries++) {
+    const book = tries ? await loadBook(db, offerId) : first;
+    if (!book) return refuse("notfound");
+    const read = writeOrder(input, book, now);
+    if (!read.ok) return refused(read);
+    const code = makeCode(rand, ORDER_LENGTH);
+    if (await keepWritten(db, offerId, input.key, read, code, nameOf(who), orderLimits(book.offer.kind, now).max, now, !!book.shop.demo)) return kept(code, 201);
+    // (it's there already, sent twice at once; or something ran out a moment ago, which the next look says)
+    const twin = await orderByKey(db, offerId, input.key);
+    if (twin) return kept(twin.code, 200);
+  }
+  return refuse((orderLimits(first.offer.kind, now).max ?? Infinity) <= (await everIn(db, offerId)) ? "full" : "busy");
 }
 
 /** One of a shop's people as a step names them: their name, else their email. */
@@ -5087,6 +5132,9 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "customers" && get) return myCustomers(db, who, c, now);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "report" && get) return myReport(db, who, c, url, now);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "orders" && get) return myDesk(req, db, who, c, now);
+    // 记一单 (T146)
+    if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "write" && get) return writeLists(together(db), who, c, now);
+    if (n === 4 && b === "offers" && OFFER_RE.test(c ?? "") && d === "write" && post) return writeDown(req, db, who, c, now);
     // 送货路线 (T115)
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "run") return get ? myRun(db, who, c, url, now) : post ? startMyRun(req, env, ctx, who, c, now) : refuse("notfound");
     if (n === 5 && b === "shops" && SLUG_RE.test(c ?? "") && d === "run" && RUN_ID_RE.test(parts[4]) && post) return moveMyRun(req, env, ctx, who, c, parts[4], now);

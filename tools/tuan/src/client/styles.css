@@ -16483,9 +16483,72 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
 }
 
 /* 订单: what to look for, what to look at, and a card an order */
+.wb-find-row {
+  display: flex;
+  gap: var(--space-2);
+}
 .wb-find {
   position: relative;
+  flex: 1;
+  min-width: 0;
   padding-right: var(--space-1);
+}
+/* 记一单 (T146): the way to it beside the search; then what's in it, a row a good, and whose it is */
+.write-go {
+  flex-shrink: 0;
+  padding-inline: var(--space-3) var(--space-4);
+}
+.write-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 4rem;
+  padding: var(--space-2) 0;
+}
+.write-row + .write-row {
+  border-top: 1px solid var(--line-soft);
+}
+.write-row .step {
+  width: var(--tap);
+  height: var(--tap);
+}
+.write-row[data-in] .hint {
+  color: var(--color-text);
+}
+.write-add {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  border-radius: var(--r-pill);
+  background: var(--color-raised);
+}
+.write-add:disabled {
+  color: var(--color-text-3);
+}
+.write-got {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  padding: var(--space-3);
+  border-radius: var(--r-small);
+  background: var(--color-surface);
+  text-align: left;
+}
+.write-got > :nth-child(2) {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.write-got > .link-btn {
+  flex-shrink: 0;
+}
+.write-two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
 }
 .wb-find-clear {
   display: grid;
@@ -16494,6 +16557,9 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
   width: var(--tap);
   height: var(--tap);
   border-radius: var(--r-pill);
+}
+.wb-find input::placeholder {
+  text-overflow: ellipsis;
 }
 .wb-find input::-webkit-search-cancel-button {
   display: none;

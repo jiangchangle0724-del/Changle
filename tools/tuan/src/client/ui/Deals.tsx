@@ -49,6 +49,8 @@ export function DealLines({ deals }: { deals: readonly Applied[] }) {
               ? t("dealGiftLine", { terms: codeTerms(deal) })
               : deal.kind === "multi"
               ? t("dealMultiLine", { deal: multiText({ n: deal.min, pct: deal.percent }), name: deal.name })
+              : deal.kind === "shop"
+                ? t("dealShopLine")
               : deal.kind === "spend"
                 ? t("dealSpendLine", { deal: spendText(deal) })
                 : deal.code === STAMP_CODE

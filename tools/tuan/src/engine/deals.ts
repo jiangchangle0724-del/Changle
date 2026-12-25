@@ -67,9 +67,10 @@ export function bestCoupon(coupons: readonly Coupon[], claimed: readonly string[
 /**
  * A deal an order got: as it was set then, and the cents it took off this order. Its 多件优惠 are
  * among them (src/engine/multi.ts): kind "multi", the good's name, every `min`-th one `percent` off.
+ * "shop": what the shop itself took off an order it wrote down (src/engine/write.ts).
  */
 export interface Applied {
-  kind: "spend" | "code" | "multi";
+  kind: "spend" | "code" | "multi" | "shop";
   /** the code, for a code ("" for the others) */
   code: string;
   /** the good's name, for a 多件优惠 ("" for the others) */
@@ -222,7 +223,7 @@ export function appliedIn(kept: unknown): Applied[] {
     return list
       .filter((one): one is Record<string, unknown> => !!one && typeof one === "object")
       .map((one) => ({
-        kind: one.kind === "code" || one.kind === "multi" ? one.kind : ("spend" as const),
+        kind: one.kind === "code" || one.kind === "multi" || one.kind === "shop" ? one.kind : ("spend" as const),
         code: typeof one.code === "string" ? one.code : "",
         name: typeof one.name === "string" ? one.name : "",
         min: whole(one.min, 0, Number.MAX_SAFE_INTEGER) ? one.min : 0,
