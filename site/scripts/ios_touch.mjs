@@ -398,6 +398,7 @@ try {
       js: phone.js,
       hold: phone.hold,
       drag: phone.drag,
+      press: phone.finger && ((x, y) => phone.finger({ do: "tap", x, y })),
       type: phone.type,
       tap: (css, which = 0, off) => phone.tap(css, which, off),
       shot: (name) => phone.shot(`${game}-${name}`),
