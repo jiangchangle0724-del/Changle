@@ -1,4 +1,4 @@
-import { Disc3, ListMusic, Maximize2, Minimize2, Music4, Pause, PartyPopper, Play, SkipBack, SkipForward, type LucideIcon } from "lucide-react";
+import { Disc3, ListMusic, Maximize2, Minimize2, Music4, Pause, PartyPopper, PersonStanding, Play, SkipBack, SkipForward, UserRoundX, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useRoom } from "../../../online/RoomContext";
 import { DECK } from "../../../shared/dj/types";
@@ -216,12 +216,27 @@ export function NowBody({ v, me, g, zh, nameOf }: { v: DjView; me: string; g: G;
         <Keys v={v} g={g} zh={zh} big />
         <Jump back={false} zh={zh} on={live && !!d.song} press={() => jump(DECK.seekS)} />
       </div>
-      {(d.song?.yt || d.song?.video) && (
-        <button type="button" className="djr-wide" aria-pressed={v.full} onClick={() => g("full", { on: !v.full })}>
-          {v.full ? <Minimize2 size={20} aria-hidden="true" /> : <Maximize2 size={20} aria-hidden="true" />}
-          {v.full ? (zh ? "电视上缩回小窗" : "Back to the stage on the TV") : zh ? "视频铺满电视" : "Video over the whole TV"}
+      {/* what the TV shows: the video over all of it, the dancer or not (Steve on Dec 24, her switch here) */}
+      <div className="djr-wides">
+        {(d.song?.yt || d.song?.video) && (
+          <button type="button" className="djr-wide is-video" aria-pressed={v.full} onClick={() => g("full", { on: !v.full })}>
+            {v.full ? <Minimize2 size={20} aria-hidden="true" /> : <Maximize2 size={20} aria-hidden="true" />}
+            {v.full ? (zh ? "缩回小窗" : "Smaller video") : zh ? "视频铺满电视" : "Full-screen video"}
+          </button>
+        )}
+        <button
+          type="button"
+          className="djr-wide is-dancer"
+          aria-pressed={v.dancer === false}
+          onClick={() => {
+            haptic(8);
+            g("dancer", { on: v.dancer === false });
+          }}
+        >
+          {v.dancer === false ? <PersonStanding size={20} aria-hidden="true" /> : <UserRoundX size={20} aria-hidden="true" />}
+          {v.dancer === false ? (zh ? "请舞者回来" : "Dancer back on") : zh ? "关掉舞者" : "Hide the dancer"}
         </button>
-      )}
+      </div>
       <p className="djr-full-next">
         <Disc3 size={18} aria-hidden="true" />
         {next ? (zh ? `下一首：${next.text ?? "一首歌"}` : `Up next: ${next.text ?? "a song"}`) : zh ? "后面还没有歌" : "Nothing after this yet"}

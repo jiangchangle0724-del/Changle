@@ -67,7 +67,7 @@ export function NetDj({ v, onLeave }: { v: DjView; onLeave: () => void }) {
   );
 
   return (
-    <NetFrame title={GAME_BY_ID.dj.name} rules={rules} onLeave={onLeave} dock={false} follow={false}>
+    <NetFrame title={GAME_BY_ID.dj.name} rules={rules} onLeave={onLeave} dock={false} follow={false} tv>
       {v.phase === "end" ? (
         <div className="djr is-end">
           <PosterSave v={v} zh={zh} />

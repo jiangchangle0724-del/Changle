@@ -358,11 +358,11 @@ with sync_playwright() as p:
     was = at()
     ben.locator(".djr-key.is-jump").first.click()
     ok(until(lambda: at() < was - 22, 5000), "快退 30 秒")
-    ben.locator(".djr-wide").click()
+    ben.locator(".djr-wide.is-video").click()
     ok(until(lambda: tv.locator(".dj-tube.is-full").count() == 1, 5000), "视频铺满电视")
     tv.wait_for_timeout(700)
     shot(tv, "08-tv-full")
-    ben.locator(".djr-wide").click()
+    ben.locator(".djr-wide.is-video").click()
     ok(until(lambda: tv.locator(".dj-tube.is-full").count() == 0, 5000), "and back to the stage")
     shut(ben)
     cur = deck(tv)["song"]["id"]

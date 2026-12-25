@@ -222,7 +222,7 @@ card C4, the big screen's C5 (`docs/codex-tasks/dj/`).
 | `tap` `{ on }` | the speaker | It wants a tap (its YouTube player's on the video before it plays with sound, an iPhone's or Safari's, the night's first song; or its own sound stopped, a phone's screen locked or a call), or doesn't any more: `deck.tap`, which the phones pass on. Gone with the song. |
 | `still` | a big screen | Since Dec 23: the night's on and this screen plays nothing: its page was opened again (a browser plays no sound till it's pressed), or it takes the place of a TV that went. Taken from the screen that played (the same browser's id) at once, from another only once that one's line has been closed `DECK.goneMs` (8 s); never while one plays. `deck.still`: the music holds where it stopped (`paused`, from the moment the TV's line closed), nothing comes up, the phones' player rests and says to press 接着放. Over with `play` from that screen, or its `grid` (an older page). |
 | `voice` `{ on }` | the host | 报幕 on the big screen, on (the default) or off: `voice` in the view (below). |
-| `dancer` `{ on }` | the host | The dancer on the big screen (Steve on Nov 18: "需要有个按钮可以关闭模特跳舞"), on (the default) or off: `dancer` in the view; another set keeps it. Off, the big screen lets go of her (her model and its drawing). |
+| `dancer` `{ on }` | anyone (Dec 24: beside 视频铺满电视 in everybody's player; till then the host) | The dancer on the big screen (Steve on Nov 18: "需要有个按钮可以关闭模特跳舞"), on (the default) or off: `dancer` in the view; another set keeps it. Off, the big screen lets go of her (her model and its drawing). |
 | `shuffle` `{ on }` | the host, or the speaker | The 歌单 in a random order (随机) or first come, first played (按顺序, the default): `shuffle` in the view. Another set keeps it. |
 | `juke` `{ on }` | the speaker | 点歌模式 (the jukebox, Steve on Nov 5: "关闭 drop ... 当成一个点歌器，播放完一首歌，下一首歌就自动播放"), the booth's only way since Nov 12 ("不需要drop了": on in a new booth, and once in one saved before, `rev` 2). Off (the build-up and DROP, still in the engine) only from the speaker's word, which no page sends: the engine's tests use it, and the big screen switches a booth an older page turned off back on. Another set keeps it. |
 | `full` `{ on }` | anyone, or the speaker | The song's video over the whole TV, or back in its corner (the default): `full` in the view. Another set starts in the corner. |
@@ -291,6 +291,19 @@ PCM chunks → player (AudioWorklet) → master gain → glue compressor → lim
   stream (Lyria starts again by itself), the old one closed; what holds the speaker follows it (the
   sound board's player, a song from a phone carrying on from where the room is, the DJ giving way
   under a YouTube song).
+- **An iPhone's one sound** (Dec 24, Steve's iPhone mirrored to a TV: "为什么放一会会自动停下来"): an iPhone or
+  iPad gives its sound to one page at a time, YouTube's inside ours too. So while a song's video has it, no
+  sound of ours is started: the DJ's own (`speaker.lend`: no nudge, no wake, not called stopped), nor the
+  rest of the site's (`lendSound` in `lib/audio/core.ts`, as long as the TV page is up). Before, a tap, the
+  window's focus coming back from the video, or the little sound of someone sitting down started one, the
+  phone took the sound from the song, and the room took that for a hand on the video and paused.
+  `scripts/dj_iphone_sound_check.py` walks it.
+- **A song that stops by itself plays on** (`tube.ts`, `on`): paused with no click on the video and nothing
+  from the room (a call, another app, a browser saving power), it's asked to play on every second, the room
+  none the wiser. A click on the video (`touched`), or a stop within 6 s of playing on, is meant: the room
+  pauses. It won't play on (6 s on an iPhone, 45 s elsewhere: it may be an ad): the room pauses, and plays on
+  by itself once the page is seen again (a phone unlocked). Nothing moving for 45 s with nothing said:
+  loaded again from where it was, twice a song at most.
 - **One per page** (`useBooth.ts`): the speaker and the stand-in DJ (with what it has recorded)
   live as long as the page, not the screen showing them. When the host closes the booth and opens
   it again, the music comes back without another tap on the TV; a double tap on start makes one

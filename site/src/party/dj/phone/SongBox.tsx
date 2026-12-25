@@ -27,7 +27,7 @@ import { SendSongs } from "./SendSongs";
 import { FACES, SingerHead, Singers } from "./Singers";
 import { singerTyped, wordsFor } from "./songs";
 import { useSpeech } from "./speech";
-import { ytInfo, ytSearch } from "./youtube";
+import { cant, NOT_HERE, sameSong, ytInfo, ytSearch, type YtNot } from "./youtube";
 
 /** a mood's toy (docs/ART.md) and its light */
 const MOOD_LOOK: Record<MoodKey | "singers", { toy: string; gel: string }> = {
@@ -219,7 +219,7 @@ export function SongBox({ v, g, zh, ask, shared = false, near = null, plan }: { 
 
   // YouTube: a pasted link's video at once; a search by itself only when the list has nothing (each
   // one costs the day's allowance), or when asked for with its own button
-  const [tube, setTube] = useState<{ q: string; hits: YtHit[] } | null>(null);
+  const [tube, setTube] = useState<{ q: string; hits: YtHit[]; not?: YtNot } | null>(null);
   const [looking, setLooking] = useState(false);
   const [trouble, setTrouble] = useState<"nokey" | "quota" | "network" | null>(null);
   const seq = useRef(0);
@@ -227,12 +227,12 @@ export function SongBox({ v, g, zh, ask, shared = false, near = null, plan }: { 
     const n = ++seq.current;
     setLooking(true);
     setTrouble(null);
-    const job = isLink ? ytInfo(words).then((h) => (h ? [h] : [])) : ytSearch(words);
+    const job = isLink ? ytInfo(words) : ytSearch(words);
     void job
       .then((r) => {
         if (n !== seq.current) return;
         if (typeof r === "string") setTrouble(r);
-        else setTube({ q: typed, hits: r });
+        else setTube(Array.isArray(r) ? { q: typed, hits: r } : cant(r) ? { q: typed, hits: [], not: r } : { q: typed, hits: [r] });
       })
       .catch(() => n === seq.current && setTrouble("network"))
       .finally(() => n === seq.current && setLooking(false));
@@ -393,7 +393,8 @@ export function SongBox({ v, g, zh, ask, shared = false, near = null, plan }: { 
                   action={{ label: zh ? "去 YouTube 找" : "Open YouTube", onClick: () => window.open(`https://www.youtube.com/results?search_query=${encodeURIComponent(typed)}`, "_blank", "noopener") }}
                 />
               )}
-              {!looking && !trouble && !hits.length && tube?.q === typed && !tube.hits.length && <EmptyState title={link ? (zh ? "这个视频放不了，换一个链接试试" : "That video can't play here. Try another link") : zh ? "没搜到这首，换个说法试试" : "Nothing came up. Try other words"} />}
+              {/* (a link whose video can't play: why, and the same song from one that can; Steve on Dec 24) */}
+              {!looking && !trouble && !hits.length && tube?.q === typed && !tube.hits.length && (tube.not ? <EmptyState title={NOT_HERE[tube.not.no][zh ? "zh" : "en"]} body={tube.not.t || undefined} action={tube.not.t ? { label: zh ? "找一个能放的" : "Find one that plays", onClick: () => setQ(sameSong(tube.not!)) } : undefined} /> : <EmptyState title={zh ? "没搜到这首，换个说法试试" : "Nothing came up. Try other words"} />)}
               {failed && !using && <p className="djr-note">{zh ? "曲库没加载出来，等一下再试" : "The song list didn't load. Try again in a moment"}</p>}
             </>
           )}
