@@ -16093,9 +16093,9 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
 .wb-list-words strong:first-child {
   line-height: 1.35;
 }
-/* (words that stay together: they go to the next line whole) */
+/* (words that stay together: they go to the next line whole. A box of its own: kept on a line by nowrap, Safari lets them out by a pixel or two) */
 .whole {
-  white-space: nowrap;
+  display: inline-block;
 }
 .wb-list:active,
 .wb-row:active,
