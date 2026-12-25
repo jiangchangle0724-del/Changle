@@ -7937,8 +7937,10 @@ html[data-merchant] .rates button.tab[aria-pressed="true"]::before {
   color: var(--gel-ink);
   scroll-snap-align: start;
 }
+/* (alone in its row: it wraps rather than run past the screen's edge) */
 .perk:only-child {
-  max-width: none;
+  flex-shrink: 1;
+  max-width: 100%;
 }
 .hero .coupons {
   margin-top: var(--space-3);

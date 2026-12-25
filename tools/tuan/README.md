@@ -1572,6 +1572,27 @@ without (`MyShop.bare`), and one sheet gives them theirs without the editor (`ui
 
 `tests/pictures.test.ts`, `tests/e2e/bare.spec.ts`.
 
+## 出错了我们自己知道
+
+T135. A page that breaks on somebody's phone used to stand there blank, and nobody heard of it. Now:
+
+* **On the page** (`ui/Guard.tsx`, round every page of both sides): 这一页没打开好, 再试一次 (it's loaded afresh) and 回首页.
+* **The site is told** (`src/client/oops.ts`: an error nothing caught, a promise nobody answered for, a page that broke as it
+  was drawn): `POST /tuan/api/oops`, each fault once a visit, five at most. The part that works out what to tell (`tell.ts`)
+  is fetched only then.
+* **What's kept** (`src/engine/faults.ts`, table `faults`): the kind of error in the browser's own words, where in our own
+  scripts (`chunk-AB12CD34.js:1:20345`), which kind of page (`s/:/book`), which browser (WeChat 8.0 · iOS 17), and how many
+  times that day. Never who, which address or what was on the page: addresses, long numbers, what's in quotes and anything not
+  in plain letters are cut from the error's words, on the phone and again on the server. 隐私说明 says so. Kept 30 days, 200
+  kinds a day at most.
+* **What isn't told**: no network, a page left before its answer came, a browser extension's or WeChat's own script, a test's
+  browser, one that asks not to be counted, and Anthropic's cloud.
+* **What the server couldn't do and went round** (a reminder not sent, mail refused, an answer that never came) goes to the
+  same table by its kind alone, once the answer's out: `missed` in `src/server/faults.ts` instead of `console.error`.
+* **站长** has the last seven days, the latest first, with a button that copies them for whoever mends them. To find the line:
+  check out the commit that was live then, `npm run build` (the same commit always builds the same files), and look at that
+  file, line and column in `dist/client/tuan/assets/`.
+
 ## 改了还没保存
 
 Every settings page of the back office does the same with a change until it's saved (T98, `ui/Unsaved.tsx`): 装修店铺,
