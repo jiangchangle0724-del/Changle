@@ -110,8 +110,13 @@ export async function start(host, game) {
 /** The host takes everybody back to the table: 大厅, 带大家一起回. Whether they got there. */
 export async function back(host) {
   for (let i = 0; i < 6; i++) {
-    const shut = host.locator("dialog[open] button[aria-label=关闭], [role=dialog] button[aria-label=关闭], dialog[open] button[aria-label=Close]").last();
-    if (await shut.count()) await shut.click({ timeout: 1500 }).catch(() => {});
+    // (sheets on top of each other: the one in front first)
+    for (let n = 0; n < 4; n++) {
+      const shut = (await pressable(host).catch(() => [])).find((t) => t.dialog && /^(关闭|Close|×)$/.test(t.text));
+      if (!shut) break;
+      await host.touchscreen.tap(shut.x, shut.y).catch(() => {});
+      await host.waitForTimeout(500);
+    }
     // (a drink stands in front of everything until it's drunk)
     const drink = host.getByRole("button", { name: /我喝了|做到了|完成了|I drank|Done it/ });
     if (await drink.count()) await drink.last().click({ timeout: 1500 }).catch(() => {});
@@ -133,9 +138,15 @@ const pressable = (page) =>
   page.evaluate(() => {
     const W = innerWidth;
     const H = innerHeight;
-    const dialogs = [...document.querySelectorAll("dialog[open], [role=dialog], [role=alertdialog]")].filter((d) => d.getBoundingClientRect().height > 0);
+    // (a sheet can lie on another one, and the one in front needn't be the last on the page: whichever a finger would touch)
+    const front = (d) => {
+      const r = d.getBoundingClientRect();
+      const at = [0.5, 0.2, 0.8].map((k) => document.elementFromPoint((Math.max(r.left, 0) + Math.min(r.right, W)) / 2, Math.max(r.top, 0) + (Math.min(r.bottom, H) - Math.max(r.top, 0)) * k));
+      return r.height > 0 && at.some((hit) => hit && d.contains(hit));
+    };
+    const dialog = [...document.querySelectorAll("dialog[open], [role=dialog], [role=alertdialog]")].reverse().find(front);
     const out = [];
-    for (const e of (dialogs.pop() ?? document).querySelectorAll("button, a[href], [role=button], [role=radio], [role=tab], input, textarea, canvas")) {
+    for (const e of (dialog ?? document).querySelectorAll("button, a[href], [role=button], [role=radio], [role=tab], input, textarea, canvas")) {
       const r = e.getBoundingClientRect();
       const s = getComputedStyle(e);
       if (r.width < 8 || r.height < 8 || r.bottom < 4 || r.top > H - 4 || r.right < 4 || r.left > W - 4) continue;
@@ -152,6 +163,7 @@ const pressable = (page) =>
         y: Math.round(y),
         big: /primary/.test(e.className) || (r.width > W * 0.4 && r.height >= 44 && !/rgba\(.*, 0\)|transparent/.test(s.backgroundColor)),
         bar: !!e.closest("header"),
+        dialog: !!dialog,
         empty: /^(INPUT|TEXTAREA)$/.test(e.tagName) && !e.value,
       });
     }
@@ -247,7 +259,8 @@ export async function play(phones, ms, { watch = [], tried = new Map(), say = fa
   let last = "";
   let since = Date.now();
   let still = 0;
-  for (const end = Date.now() + ms; Date.now() < end; ) {
+  // (and five rounds of it at least: without a graphics card one of a 3D game's can take ten seconds)
+  for (let round = 0, end = Date.now() + ms; Date.now() < end || round < 5; round++) {
     await Promise.all(
       phones.map(async (p) => {
         if (!tried.has(p)) tried.set(p, new Map());
