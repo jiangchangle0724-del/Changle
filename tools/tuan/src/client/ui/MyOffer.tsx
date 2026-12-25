@@ -16,6 +16,7 @@ import type { CustomerNote } from "../../engine/customers";
 import { ordersCsv, type CsvWords } from "../../engine/csv";
 import { ORDER_RE, tidyOrderCode } from "../../engine/ids";
 import { ISSUE_REPLY_MAX, type Issue, type IssueAnswer } from "../../engine/issue";
+import { groupEarned } from "../../engine/cost";
 import { saidPaidIn, type TalkState } from "../../engine/talk";
 import { can, sheetOrder, type MerchantOrder } from "../../engine/helpers";
 import { hereFirst, waitingHere } from "../../engine/here";
@@ -40,6 +41,7 @@ import { posterHeading, posterItem, ShopPoster } from "./ShopPoster";
 import { XhsButton, XhsSheet } from "./XhsSheet";
 import { IconAgain, IconBox, IconChat, IconDots, IconDownload, IconEdit, IconEye, IconLink, IconLock, IconOpen, IconPhone, IconPoster, IconPrint } from "./icons-my";
 import { onBody } from "./onbody";
+import { EarnedCard, useCosts } from "./Earned";
 import { useOwed } from "./OwedDoor";
 import type { OwedList } from "./OwedSheet";
 import { useShopTalk } from "./ShopTalk";
@@ -210,6 +212,11 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   }, [page !== null]);
   // 催付款 (T148)
   const owed = useOwed({ likely: false, say: (text) => setToast(text) });
+  const costs = useCosts({
+    likely: tab === "goods" && !!page?.costs,
+    say: (text) => setToast(text),
+    onSaved: ({ goods }) => setPage((was) => was && { ...was, costs: Object.fromEntries(goods.flatMap((good) => (good.cost === null ? [] : [[good.id, good.cost]]))) }),
+  });
   const talkOn = (order: Order) => talk.open({ code: order.code, status: order.status, how: order.how, pickedAt: order.pickedAt, paidAt: order.paidAt, name: orderLabel(order), phone: order.phone.length > 4 ? order.phone : undefined, last: page?.talks?.[order.code]?.last ?? null });
   useEffect(() => {
     const order = toTalk.current ? page?.orders.find((one) => one.code === alone) : undefined;
@@ -1092,6 +1099,8 @@ export function MyOfferView({ offerId }: { offerId: string }) {
             <CopyButton text={goodsText(sheet)} label={t("copySheet")} />
           </section>
         ))}
+      {/* 赚了多少 (T151): a group buy is over, so it adds up; a shop's own goods do in 销售报表 */}
+      {tab === "goods" && page.costs && summary.orders > 0 && <EarnedCard earned={groupEarned(page.orders, page.costs)} coming={costs.coming} onFill={() => costs.show(offer.id)} />}
 
       {tab === "places" &&
         (sheet.summary.orders === 0 ? (
@@ -1202,6 +1211,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       )}
       {write.sheet}
       {owed.sheet}
+      {costs.sheet}
       {goods && arriving && <ArriveSheet first={offer.arrived?.note ?? ""} busy={busy !== null} onSend={(note) => void arrive({ do: "arrived", note })} onClose={() => setArriving(false)} />}
       {numbers && elsewhere && (
         <Sheet title={t("csvWeChatTitle")} onClose={() => setElsewhere(false)}>

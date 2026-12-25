@@ -107,8 +107,19 @@ describe("what an example shop sold before this week", () => {
     expect(tomorrow.length).toBeGreaterThan(same.length - 3);
   });
 
+  it("has what the goods cost as well, where the shop has said (T151)", () => {
+    const said = orders.map((order) => ({ ...order, lines: order.lines.map((line) => (line.name === "饺子" ? { ...line, cost: line.amount / 2 } : line)) }));
+    const past = soldBefore("shop1", said, "2026-01-01", "2026-11-20", now);
+    const [dumplings, soup] = ["饺子", "排骨汤"].map((name) => past.goods.find((one) => one.name === name)!);
+    expect(dumplings.known).toEqual({ sold: dumplings.amount, cost: dumplings.amount / 2 });
+    expect(soup).not.toHaveProperty("known");
+    const all = (what: "sold" | "cost" | "lackSold") => past.costs.reduce((sum, one) => sum + one[what], 0);
+    expect([all("sold"), all("cost"), all("lackSold")]).toEqual([dumplings.amount, dumplings.amount / 2, soup.amount]);
+    expect(past.costs.every((one) => one.day >= "2026-11-20")).toBe(true);
+  });
+
   it("is nothing without samples", () => {
-    expect(soldBefore("shop1", [], "2026-01-01", "2026-01-01", now)).toEqual({ days: [], goods: [], sources: [] });
+    expect(soldBefore("shop1", [], "2026-01-01", "2026-01-01", now)).toEqual({ days: [], costs: [], goods: [], sources: [] });
   });
 
   it("puts lists together", () => {

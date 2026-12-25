@@ -40,6 +40,7 @@ import type { DeskOrder } from "./engine/desk";
 import type { Pulse } from "./engine/pulse";
 import type { SeatWanted } from "./engine/seats";
 import type { StockGood } from "./engine/stock";
+import type { CostGood } from "./engine/cost";
 import type { BareGood } from "./engine/pictures";
 import type { FaultSeen } from "./engine/faults";
 import type { Applied, Coupon, Deal, SpendDeal } from "./engine/deals";
@@ -990,6 +991,8 @@ export interface ReportPage {
   report: Report;
   /** the goods sold in the report's periods, the most money first (REPORT_GOODS at most) */
   goods: ReportGood[];
+  /** 赚了多少 (T151): the list with the most of those whose cost nobody has said; absent: there's none */
+  lackIn?: string;
   /** 订单从哪来: the orders in the report's periods by where they came in from, the most first */
   sources: ReportSource[];
   /** what its tables came to; none where the shop never took bookings */
@@ -1633,6 +1636,13 @@ export interface StockPage {
   /** just changed: how many phones that waited are told, and whether at once or in the morning */
   told?: { phones: number; now: boolean };
 }
+/** 成本 (T151): what a list's goods cost its shop (GET /tuan/api/my/offers/<id>/costs), for those who see its numbers; the same answer once it's changed ({ changes: CostChange[], past }). */
+export interface CostPage {
+  offer: { id: string; kind: OfferKind; title: string };
+  goods: CostGood[];
+  /** a group buy's: cents its deals took off and that were given back */
+  less: number;
+}
 /** What a merchant's notification says once its button was pressed (POST /tuan/api/push/act). */
 export interface PushActed {
   t: string;
@@ -1657,6 +1667,8 @@ export interface MyOfferPage<T extends MerchantOrder = MerchantOrder> {
   issues: Record<string, Issue>;
   /** 订单留言 (T144): where the writing on its orders stands, by order code, for those with any */
   talks?: Record<string, TalkState>;
+  /** 成本 (T151): what a price unit of its goods costs, by their ids, for those who see the shop's numbers; absent for the rest, and for a shop's own goods */
+  costs?: Record<string, number>;
   /** 开团提醒: the phones that asked to be told when it opens, while it's still to open (else 0) */
   reminders: number;
   /** 店员账号: this account's part in its shop (a helper confirms, marks paid and handed over, weighs and gives tracking numbers; the rest isn't theirs) */
