@@ -60,7 +60,7 @@ test("a visitor orders at an example shop, told it's a demo, then sees the order
   const mine = page.locator(`#order-${code}`);
   await expect(mine).toContainText("林**");
   await expect(mine).not.toContainText("林小姐");
-  await expect(mine).toContainText("•••-•••-0142");
+  await expect(mine.getByRole("link", { name: /•••-•••-0142$/ })).toBeVisible();
   await expect(page.locator("li.order", { hasText: "王小明" })).toHaveCount(1);
 
   // a change isn't made, and says why

@@ -819,7 +819,7 @@ export function Stepper({ text, lessLabel, moreLabel, onLess, onMore, canLess = 
  * pressed, selected and copied by hand.
  */
 /** A button that copies `text`. With an `icon`, it's a tile in a grid of things to do (the merchant's group buy page). */
-export function CopyButton({ text, label, icon, short = false }: { text: string; label: string; icon?: ComponentChildren; /** beside the very thing it copies: 复制 is enough to read, and what it copies is said */ short?: boolean }) {
+export function CopyButton({ text, label, icon, class: className, body, short = false }: { text: string; label: string; icon?: ComponentChildren; /** drawn another way (a merchant's list): its class, and what's in it, copied or not; `label` is said */ class?: string; body?: (done: boolean) => ComponentChildren; /** beside the very thing it copies: 复制 is enough to read, and what it copies is said */ short?: boolean }) {
   useLang();
   const [state, setState] = useState<"idle" | "done" | "manual">("idle");
   useEffect(() => {
@@ -829,9 +829,9 @@ export function CopyButton({ text, label, icon, short = false }: { text: string;
   }, [state]);
   return (
     <div class="copy">
-      <button type="button" class={icon ? "act" : "btn btn-quiet btn-sm"} aria-label={short && state !== "done" ? label : undefined} onClick={async () => setState((await copyText(text)) ? "done" : "manual")}>
-        {state === "done" ? <IconCheck size={icon ? 22 : 18} /> : (icon ?? <IconCopy />)}
-        <span aria-live="polite">{state === "done" ? t("copied") : short ? t("copyShort") : label}</span>
+      <button type="button" class={className ?? (icon ? "act" : "btn btn-quiet btn-sm")} aria-label={(short || body) && state !== "done" ? label : undefined} onClick={async () => setState((await copyText(text)) ? "done" : "manual")}>
+        {body ? body(state === "done") : state === "done" ? <IconCheck size={icon ? 22 : 18} /> : (icon ?? <IconCopy />)}
+        <span class={body && "hidden-words"} aria-live="polite">{state === "done" ? t("copied") : body ? "" : short ? t("copyShort") : label}</span>
       </button>
       {state === "manual" && (
         <label class="copy-manual">
