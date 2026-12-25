@@ -111,7 +111,8 @@ on 10 December 2026) is published in the one its name says, if it says (`src/kin
 for children `family`; comedy, stand-up, improv, a musical, a choir `shows`; "vs", hockey, a hike, a
 run club `outdoors`; a tribute, live music, jazz `concerts`; a DJ, a rave `nightlife`; a tasting,
 brunch, dim sum `food`; a festival, a market, a parade `festivals`; an exhibition, a film, knitting,
-a book club `arts`; a language exchange, trivia, board games `social`). A class, a clinic or tech
+a book club `arts`; a language exchange, trivia, board games `social`), else in the one the Chinese
+name the AI wrote says (`kindFromChinese`, 25 December 2026: 「SHIELD / BRYNA MAEVE 音乐演出」). A class, a clinic or tech
 help says none and stays without; "holiday" and "Christmas" say nothing. And a story time or baby
 time filed elsewhere, by its source's labels or by the AI, is `family` (Steve's own choice stays). Nothing is written back: the stored category stays.
 `career` since 3 December 2026 (Steve, 2 December: career events, "WorkBC, MOSAIC…"; `src/career.ts`):
@@ -166,8 +167,8 @@ D1 (`migrations/`; the Worker applies new migration files itself, `src/schema.ts
 Where a venue is (0013, 3 December, `src/geo.ts`), for the map: a source's own coordinates stay
 (`geo_by` NULL); every other place the published list uses is asked once by the :05 cron, the most
 used first: a street address of the BC Address Geocoder (the province's, open data under the Open
-Government Licence - British Columbia; the street with its town, then alone; only a building or
-block, score 80 or more), otherwise its name, then the name alone, then an address that names a
+Government Licence - British Columbia; the street with its town, then alone; only a unit, a building
+or a block, score 80 or more), otherwise its name, then the name alone, then an address that names a
 building of OpenStreetMap's Nominatim (ODbL; one request a second, our user agent, bounded to the
 region; not a town, a road or a room). An answer counts only inside the region and in the venue's
 own area when that's known (a point in no area only for the Langley area, which reaches into the
@@ -176,7 +177,7 @@ written down (`KNOWN_PLACES` in `src/geo.ts`, 12 December 2026: Library Square P
 the Shipyards and its Pipe Shop, the Ferry Building Gallery, New Westminster's city hall,
 Metrotown, the Greater Vancouver Zoo, SFU's West Gym), each from the two geocoders' answers for its
 own name or street, and taken only where it fits as an answer would. `geo_by` 'bc', 'osm', 'known'
-or 'none' (asked again after 30 days; migration 0016 asked them all again once), `geo_at`. A published
+or 'none' (asked again after 30 days; migrations 0016 and 0019 asked them all again once), `geo_at`. A published
 event carries `lat`/`lon` when its place has them and they're inside the region (a merged event
 takes another listing's when it has none); `/go/api/status` counts `places` (used, located,
 notFound). On 3 December's list: 160 of 174 places found (131 by street, 29 by name).
@@ -287,6 +288,9 @@ VCC's (`vccPages`): part 0 reads its list of community events and keeps
 the pages of those coming up in KV (`vcc:pages:<date>`, 2 days) for the day's other parts, one page
 a part.
 
+A home game of a team here is called by its sport and both teams (`src/games.ts`, 25 December 2026):
+冰球赛：温哥华加人队对阵洛杉矶国王队. The home sides and the NHL's 32 are written down; a visitor that isn't keeps its
+own name. It's there from the morning's publish, before the AI has written anything.
 A film has the Chinese name it's known by, or its own (`src/films.ts`, 24 December 2026): what the cinemas (Rio,
 Cinematheque, Park, VIFF) file under `arts`, and another's "Film Screening: …". The AI made up names for those it didn't
 know. Applied when publishing, with three words of the stage it takes for others (哑剧, 素描喜剧, 脱衣舞).
@@ -398,7 +402,8 @@ row's note says how many ("held back 10: 8 passes or packages, 2 over a year"). 
 or strip night whoever lists it, what's only online, a ticket seller's own test, and what's
 at a public library on a day they're all shut (a circle that meets "every Friday", on Christmas Day). An end that can't
 be the night's is put right when it's stored (`nightsEnd`, `src/time.ts`): a party "till 31 January 00:30" is over the
-morning after, a club night a day long has no end said. A venue or an
+morning after, a club night a day long has no end said, a show or a concert "19:30 to 20:45" tomorrow ends
+tonight. A venue or an
 address that names no place ("-", "???", "TBA", "N/A") is published as none (`placeText`).
 
 ## The API
