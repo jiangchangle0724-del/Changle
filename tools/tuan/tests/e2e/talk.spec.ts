@@ -1,12 +1,16 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { SESSION } from "../accounts.ts";
-import { fits, order, phone, putAway, start } from "./help.ts";
+import { fits, order, phone, putAway, start, still } from "./help.ts";
 
 test.afterEach(putAway);
 
 /** Nothing about it a screen reader or a weak eye trips over. */
-const clean = async (page: Page, part: string) => expect((await new AxeBuilder({ page }).include(part).analyze()).violations.map((one) => `${one.id}: ${one.nodes.map((node) => node.target).join(" ")}`)).toEqual([]);
+const clean = async (page: Page, part: string) => {
+  // (a sheet still rising in reads too pale)
+  await still(page);
+  expect((await new AxeBuilder({ page }).include(part).analyze()).violations.map((one) => `${one.id}: ${one.nodes.map((node) => node.target).join(" ")}`)).toEqual([]);
+};
 
 // 订单留言 (T144): a buyer and the shop write to each other on an order.
 test("a buyer writes to the shop from their order, the shop answers over its list, and each sees it was read", async ({ browser, request }) => {
