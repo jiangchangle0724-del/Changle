@@ -662,7 +662,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
             {zh ? "放弃，认罚" : "Take the penalty"}
           </Button>
           <Button size="lg" disabled={!seen} onClick={() => setAsked(true)}>
-            {zh ? "看完了" : "I read it"}
+            {zh ? "看完了" : "I've read it"}
           </Button>
         </>
       )
@@ -733,7 +733,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
           ) : hotter ? (
             <button type="button" className="td-hotter" onClick={() => setHeat(hotter)}>
               <Flame aria-hidden="true" />
-              {hotter === 2 ? (zh ? "热身够了？升到辣" : "Warmed up? Go spicy") : zh ? "还不过瘾？升到特辣" : "Want more? Try Extreme"}
+              {hotter === 2 ? (zh ? "热身够了？升到辣" : "Ready for more? Try Spicy") : zh ? "还不过瘾？升到特辣" : "Want more? Try Extreme"}
             </button>
           ) : nudged ? (
             zh ? "再用力一点" : "A little harder"
@@ -757,8 +757,8 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
           >
             {!family && <HeatChoice heat={heat} onPick={setHeat} />}
             <div className="set-list">
-              <More icon={<UsersRound aria-hidden="true" />} label={zh ? "这桌的人" : "People"} note={zh ? "加人、先走了、换座位、每人底线" : "Who came, who left, seats and limits"} count={players.length} onOpen={() => setPeopleOpen(true)} />
-              <More icon={<PenLine aria-hidden="true" />} label={zh ? "加题" : "Add cards"} note={ai.status?.on && ai.status.left !== 0 ? (zh ? "说个主题让 AI 出，或者自己写" : "Name a theme for the AI, or write your own") : zh ? "你们写的先抽到" : "Your own cards come up first"} count={extra} onOpen={ai.show} />
+              <More icon={<UsersRound aria-hidden="true" />} label={zh ? "这桌的人" : "People"} note={zh ? "加人、先走了、换座位、每人底线" : "Add people, remove people, seats and limits"} count={players.length} onOpen={() => setPeopleOpen(true)} />
+              <More icon={<PenLine aria-hidden="true" />} label={zh ? "加题" : "Add cards"} note={ai.status?.on && ai.status.left !== 0 ? (zh ? "说个主题让 AI 出，或者自己写" : "Give the AI a topic, or write your own") : zh ? "你们写的先抽到" : "Your own cards come up first"} count={extra} onOpen={ai.show} />
             </div>
           </TruthSetup>
         )}

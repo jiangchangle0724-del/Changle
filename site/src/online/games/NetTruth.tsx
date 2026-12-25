@@ -505,7 +505,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
               {zh ? "放弃，认罚" : "Take the penalty"}
             </Button>
             <Button size="lg" disabled={!seen} onClick={() => setAsked(true)}>
-              {zh ? "看完了" : "I read it"}
+              {zh ? "看完了" : "I've read it"}
             </Button>
           </>
         )
