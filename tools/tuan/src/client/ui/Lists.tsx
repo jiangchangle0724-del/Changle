@@ -16,6 +16,8 @@ import { IconMade } from "./CustomCard";
 import { IconBox, IconEdit, IconHourglass, IconPodium } from "./icons-my";
 import { offerState, stateWord, whenLine } from "./My";
 
+/** Between two parts of a line: it stays with the first, and the next goes to a new line whole. */
+const DOT = "\u00a0· ";
 /** A group buy (or the shop's own goods) in a line: what it is, how it stands, what's come in, what waits; the way to its orders. `edit`: and to its goods. */
 export function OfferRow({ offer, now, came, away, edit = false }: { offer: MyOffer; now: number; came: ReadonlySet<string>; /** 休息几天 (T112): its shop's days off */ away?: Away; edit?: boolean }) {
   const state = offerState(offer, now);
@@ -35,15 +37,25 @@ export function OfferRow({ offer, now, came, away, edit = false }: { offer: MyOf
             {rests ? awayWords(away!, now) : offer.kind === "store" ? (state === "open" ? t("storeOpen") : stateWord(state)) : whenLine(offer, state)}
             {offer.weekly && state !== "closed" && (
               <>
-                {" · "}
+                {DOT}
                 <span class="whole">{t("weeklyTag")}</span>
               </>
             )}
           </span>
           <span class="hint">
             {state === "draft" || (!offer.orders && state !== "closed") ? t("wbGoodsN", { n: offer.goods }) : t(offer.unweighed ? "offerEstimate" : "offerRow", { n: offer.orders, m: money(offer.total) })}
-            {offer.fresh > 0 && <strong class="fresh"> · {t("offerFresh", { n: offer.fresh })}</strong>}
-            {offer.issues > 0 && <strong class="fresh"> · {t("offerIssues", { n: offer.issues })}</strong>}
+            {offer.fresh > 0 && (
+              <>
+                {DOT}
+                <strong class="fresh whole">{t("offerFresh", { n: offer.fresh })}</strong>
+              </>
+            )}
+            {offer.issues > 0 && (
+              <>
+                {DOT}
+                <strong class="fresh whole">{t("offerIssues", { n: offer.issues })}</strong>
+              </>
+            )}
           </span>
         </span>
         {!(edit && state !== "draft") && <IconNext />}

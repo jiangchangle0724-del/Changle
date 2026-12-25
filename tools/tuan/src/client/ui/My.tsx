@@ -109,9 +109,9 @@ export const offerState = (offer: Pick<MyOffer, "status" | "closesAt"> & { opens
 /** …and in a line: "接单中 · 截单 12月12日 周六 20:00", "即将开团 · 12月12日 周六 10:00 开团". */
 export const stateLine = (offer: Pick<MyOffer, "closesAt"> & { opensAt?: number | null }, state: "draft" | "soon" | "open" | "closed"): string =>
   `${stateWord(state)} · ${state === "soon" && offer.opensAt != null ? t("opensAt", { when: whenText(offer.opensAt) }) : t("closesAt", { when: whenText(offer.closesAt) })}`;
-/** …in a list, where the dot beside it says whether it takes orders: when it closes, or opens. */
+/** …in a list, where the dot beside it says whether it takes orders: when it closes (or did), or opens. */
 export const whenLine = (offer: Parameters<typeof stateLine>[0], state: Parameters<typeof stateLine>[1]): string =>
-  state === "open" ? t("closesAt", { when: whenText(offer.closesAt) }) : state === "soon" && offer.opensAt != null ? t("opensAt", { when: whenText(offer.opensAt) }) : stateLine(offer, state);
+  state === "open" || state === "closed" ? t("closesAt", { when: whenText(offer.closesAt) }) : state === "soon" && offer.opensAt != null ? t("opensAt", { when: whenText(offer.opensAt) }) : stateLine(offer, state);
 export const stateWord = (state: "draft" | "soon" | "open" | "closed"): string => t(state === "draft" ? "stateDraft" : state === "soon" ? "stateSoon" : state === "open" ? "stateOpen" : "stateClosed");
 
 /** The site's owner on a phone his key hasn't opened (Me.locked): the main site's back office opens it, and leads back here. */

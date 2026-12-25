@@ -881,8 +881,9 @@ usual cart). `ui/NextCart.tsx`, on the page of an order just placed (`?new=1`):
 
 ## 送礼物
 
-An order can be for somebody else (T158, 2026-12-25). At checkout a row says so (送给别人; what's asked of one is
-`ui/GiftPart.tsx`, a script of its own, fetched as it's ticked): who it's for, the card, the wrapping paper. Then either
+An order can be for somebody else (T158, 2026-12-25). At checkout a button on the ticket's head says so (送给别人; what's
+asked of one is `ui/GiftPart.tsx`, a script of its own, fetched as it's ticked): who it's for, the card, the wrapping paper. Then
+either
 
 * **让 TA 自己选**: its giver gets a link to send (`/tuan/g/<gift>`, `ui/Present.tsx`). Whoever it's for finds it wrapped,
   taps, and sees the card and what's in it, never a price. They say when and how they'd like it (brought too, where its giver
@@ -1150,7 +1151,7 @@ what they have in mind, the shop names a price, and only a yes to that price mak
 * **The shop's side** (`/tuan/my/s/<shop>/customs`, `ui/CustomDesk.tsx`, the right `handle`): what wants a price
   first, then what's to be made by the day it's for, each with its next step as its one button, then what waits for
   a yes. A helper who may not see customers sees no name, number or address. The way to it stands on 今天 and over 订单
-  (`CustomDoor`), whose place along the bottom counts what waits for the shop's word; a request that comes in, or an
+  (`Waits`), whose place along the bottom counts what waits for the shop's word; a request that comes in, or an
   answer, rings and is said on any of the back office's places, a tap away (T108).
 * **An example shop** answers a visitor by itself, a few seconds after each step (`exampleMove`), and shows made-up
   requests to try (`sampleCustoms`, nothing kept). A visitor's own go after seven days; what they wrote and sent is
@@ -1203,6 +1204,10 @@ first knowing which group buy it came in.
   from the list of them; how its tables stand, for a shop that takes bookings (台面, above); the next booked times to hand over; today's
   and the week's sales; what's on sale; what's running low and who waits for an answer. Nothing waiting: it says
   so. A shop still asking to open, or new, has that first.
+* **等你回的** (`ui/Waits.tsx`, T159): under the tiles, everything somebody waits for the shop's word on, in one list, a line each
+  and a tap from where it's answered: messages on orders, those who say they've paid, what it's asked to make, orders with a
+  problem, questions, reviews; and a group buy that put itself up, to be sent on. They stood in four places on the page, each
+  in a look of its own.
 * **订单** (`ui/MyOrders.tsx`; the rules, `src/engine/desk.ts`; `GET /tuan/api/my/shops/<slug>/orders`, the last 30
   days, 400 at most): every group buy's orders on one list. 要处理 puts the most pressing first: a buyer waiting at
   the pickup point, a problem, to be confirmed, to be weighed, handed over today, to be paid, later. A card has
@@ -1213,8 +1218,9 @@ first knowing which group buy it came in.
 * **商品** (`ui/MyGoods.tsx`) and **店铺** (`ui/MyShopTab.tsx`) hold what used to follow on the long page.
 * **几种卖法** (`SellWays` in `ui/Lists.tsx`, T108): its goods any day, a group buy, 定制 and 预约, a tile each. A new shop
   has all four on 今天, the likely ones for its kind first (`LIKELY`), and so has one still waiting for the site's owner,
-  to get ready meanwhile; one that's on says so and is the way to change it. 商品 has its goods and group buys and what
-  else is on, and what it hasn't tried in a line under them. A hall or a salon starts with its bookings alone.
+  to get ready meanwhile; one that's on says so and is the way to change it. 商品 has the same four while there's nothing
+  there; then its goods and group buys and what else is on, and what it hasn't tried in a line under them. A hall or a salon
+  starts with its bookings alone.
 * **开张三步** (`FirstSteps` in `ui/Today.tsx`): open one of them, have somebody order, ask or book, dress the shop; each
   way has its own thing to send out or put up next: the shop's poster, the link to 定制, the sign for the door.
 * **On a computer** (900 px and wider; T84): the places stand down the side and stay there, 今天, 商品 and 店铺 have
@@ -1652,7 +1658,8 @@ As a delivery app's order has a way to write to the other side (Steve's "继续"
 `src/server/talks.ts`, `migrations/0091_talks.sql`). Till then an order's buyer could only leave for WeChat or the phone, where
 the shop gave either.
 
-* **On the order's page** 给店家留言 stands under the ticket, with the map and the calendar. It opens a sheet
+* **On the order's page** 给店家留言 stands under the ticket, in one row with 通知我, the map and the calendar
+  (`ThereAndThen`; a booking's and a custom order's pages have the same row). It opens a sheet
   (`ui/OrderTalk.tsx`, a script of its own; `ui/Chat.tsx` is what it shares with 定制's messages): what's been written, the lines
   said most as a row of buttons (我会晚一点到, 可以换个时间取吗？), and a field for the rest. A tap on a line sends it, and each of the
   two reads it in their own language (`READY`); which are offered follows the order (`readyFor`: pickup or delivery, paid or not,
@@ -1693,6 +1700,11 @@ the slip (how few are left beside the time) and what it gives. 定制's door, wi
 shelf, and the first shelf's name is only read out: it's right under itself in the row of shelves (a group buy's first
 section too). In another language the way to the words as written (看原文) stands beside the shop's own name.
 
+Where some of its goods aren't had every day (哪几天有), the days are the first button of that row (T159, `DayPick` in
+`ui/Days.tsx`): the day picked, and behind it a sheet of the days, each with what's only had on some. They were a row of their
+own, 50 px over the first dish and gone once it was scrolled past; now the day can be changed all the way down. A menu with no
+parts has no such row, so its days still are one. A part tapped is the lit one also where the page ends before it can come up.
+
 ## 在店铺页就能看购物车，返回就是刚才那一页
 
 What's in the cart opens over the shop's own page (T141, `ui/ShopCart.tsx`, `tests/e2e/shop-cart.spec.ts`), as on a group
@@ -1720,10 +1732,12 @@ computer can open one", Claude doc「温村好物 升级与赚钱方案」; Stev
 (改商品和团, below).
 
 - **The steps**, across the top, each a tap away, the one being written lit and those before it
-  ticked: 商品 (its name, a note, the goods, or the last one to start from), 时间和取货 (when it
+  ticked: 商品 (the goods, one by one or a list pasted, or the last one to start from; then its name, which may be
+  left out, and a note), 时间和取货 (when it
   opens and closes, pickup points, delivery and post, 预约时间), 发布 (one look at what it comes to,
   each line back to its step; the deals, codes and who's in folded under 更多设置, none of it
   needed; 存成草稿 too).
+- **One button is the dark one** (T159): 加商品 while there's nothing on the list, then the one at the bottom.
 - **The thumb's button** stays at the bottom (下一步, 上一步, then 开始接单 or 发布预告). 下一步 says
   the first thing missing in this step or one before it and stays; the server's reasons for refusing
   (`STEP_OF`) take the page to their step.
@@ -1897,7 +1911,7 @@ A group buy that comes round every week puts up its next one by itself (T154, 20
   for six days), and three in a row that nobody ordered from. The page says which
   (`heldWhy`). A buyer never finds a group buy going on with nobody behind it.
 - **Its merchant's phones** hear 下一团开好了, and a tap opens it with the text, picture and link to send on (`?new`).
-  今天 says so too, for three days, until somebody has ordered or this phone has been there (`RolledDoor`).
+  今天 says so too, for three days, until somebody has ordered or this phone has been there (`Waits`).
 - **Buyers** see 每周都开 by the closing time. An old one's page (a link stays in a group chat for months)
   leads to the one of its series that's on now, whether the timer put it up or its merchant did with 再开一团
   (`from`, `seriesFrom`): 下一团开着, or when it opens; before it's up it says about when, with 开团提醒我, and the
@@ -1915,7 +1929,8 @@ group buy's goods are all had on its own days, so they have none.
   of the days can't be booked. A save that doesn't send `days` (an editor open since before) keeps them.
 - **Buyers** see them on the good's tile, its page and its line in the cart ("周二、周四有"; three or more in a row
   as a stretch, "周一至周五有"), and its pickup slip has the first time on one of them. Over the goods of a shop that has any
-  such stands a row of days: the ones a time can be booked for, or the next seven where none are. A tap shows what can be
+  such stand the days (a row of them, or the first button in the row of a menu's parts: 店铺的第一屏): the ones a time can be
+  booked for, or the next seven where none are. A tap shows what can be
   had that day, remembered while its goods are looked at, and checkout starts on it. A day asked for on home (哪天取)
   finds only what's had then, everywhere it narrows (`onDay` in `src/server/store.ts`).
 - **An order** is for a day everything in it is had: checkout offers only those days and says which goods aren't had

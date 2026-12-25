@@ -16495,10 +16495,13 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
 .wb-ranked li > :first-child {
   flex: 1 1 0;
 }
+/* (one width for them all, so the names line up) */
 .wb-ranked li::before {
   content: counter(rank);
+  width: 1ch;
   color: var(--color-text-2);
   font-weight: 800;
+  text-align: center;
 }
 
 /* what came in: ink, a bar a day, today's lit */
