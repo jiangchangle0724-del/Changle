@@ -601,7 +601,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   );
   const whole = useRef<HTMLDivElement>(null);
   useKeyFocus(whole, `${phase}-${showing}-${drawn}-${asked}-${flipping}-${table.spinning}`);
-  const doneWord = kind === "truth" ? (zh ? "答完了" : "Answered") : zh ? "做到了" : "Done it";
+  const doneWord = kind === "truth" ? (zh ? "答完了" : "I answered") : zh ? "做到了" : "I did it";
   const picture = phase === "card" ? cardNow() : null;
   /** 左边的人, 对面的人…: who that is */
   const whom = phase === "card" && kind !== "secret" && words && realSeats ? meant(words.zh, players, who?.id) : null;
@@ -614,7 +614,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
           {zh ? "加人" : "Add"}
         </Button>
         <Button size="lg" onClick={seated}>
-          {zh ? "坐好了" : "All seated"}
+          {zh ? "坐好了" : "Done"}
         </Button>
       </>
     ) : phase === "spin" ? (
@@ -633,7 +633,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
     ) : kind === "secret" ? (
       named ? (
         flipping ? (
-          <p className="td-says">{zh ? "看好了……" : "Here it goes…"}</p>
+          <p className="td-says">{zh ? "看好了……" : "Watch the coin…"}</p>
         ) : (
           <>
             {mayPay && (
@@ -646,7 +646,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
                   penalty.show({ who: [namedName], kind: "sip" }, () => setCoin("open"));
                 }}
               >
-                {zh ? "认罚看题" : "Pay to see it"}
+                {zh ? "认罚看题" : "Penalty to see it"}
               </Button>
             )}
             <Button tone={mayPay ? "quiet" : "primary"} size="lg" onClick={() => nextRound()}>
@@ -655,14 +655,14 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
           </>
         )
       ) : asked ? (
-        <p className="td-says">{zh ? `${who?.name} 大声说出一个名字，再点一下是谁` : `${who?.name} says a name out loud, then tap who`}</p>
+        <p className="td-says">{zh ? `${who?.name} 大声说出一个名字，再点一下是谁` : `${who?.name}, say a name out loud, then tap that person`}</p>
       ) : (
         <>
           <Button tone="danger" size="lg" onClick={pass}>
-            {ui("pass")}
+            {zh ? "放弃，认罚" : "Take the penalty"}
           </Button>
           <Button size="lg" disabled={!seen} onClick={() => setAsked(true)}>
-            {zh ? "看完了" : "Got it"}
+            {zh ? "看完了" : "I've read it"}
           </Button>
         </>
       )
@@ -676,7 +676,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
             pass();
           }}
         >
-          {ui("pass")}
+          {zh ? "放弃，认罚" : "Take the penalty"}
         </Button>
         <Button
           size="lg"
@@ -729,18 +729,18 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
         </div>
         <div className="td-hint" aria-live="polite">
           {phase !== "spin" ? null : arranging ? (
-            zh ? "手机放中间，瓶子就真的指着那个人" : "Then the bottle points at them"
+            zh ? "手机放中间，瓶子就真的指着那个人" : "Put the phone in the middle. The bottle points at the real person"
           ) : hotter ? (
             <button type="button" className="td-hotter" onClick={() => setHeat(hotter)}>
               <Flame aria-hidden="true" />
-              {hotter === 2 ? (zh ? "热身够了？升到辣" : "Warmed up? Go spicy") : zh ? "还不过瘾？升到特辣" : "Want more? Go extreme"}
+              {hotter === 2 ? (zh ? "热身够了？升到辣" : "Ready for more? Try Spicy") : zh ? "还不过瘾？升到特辣" : "Want more? Try Extreme"}
             </button>
           ) : nudged ? (
-            zh ? "再用力一点" : "Harder than that"
+            zh ? "再用力一点" : "A little harder"
           ) : askSeats ? (
             <button type="button" className="td-hotter td-ask-seats" onClick={() => setArranging(true)}>
               <Armchair aria-hidden="true" />
-              {zh ? "让小人坐到真实的位置" : "Match your real seats"}
+              {zh ? "让小人坐到真实的位置" : "Put everyone in their real seat"}
             </button>
           ) : landings < 3 && !table.spinning ? (
             zh ? "拨一下瓶子，或点一下" : "Flick the bottle, or tap it"
@@ -757,8 +757,8 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
           >
             {!family && <HeatChoice heat={heat} onPick={setHeat} />}
             <div className="set-list">
-              <More icon={<UsersRound aria-hidden="true" />} label={zh ? "这桌的人" : "People"} note={zh ? "加人、先走了、换座位、每人底线" : "Who came, who left, seats and limits"} count={players.length} onOpen={() => setPeopleOpen(true)} />
-              <More icon={<PenLine aria-hidden="true" />} label={zh ? "加题" : "Add cards"} note={ai.status?.on && ai.status.left !== 0 ? (zh ? "说个主题让 AI 出，或者自己写" : "Name a theme for the AI, or write your own") : zh ? "你们写的先抽到" : "The ones you write come up first"} count={extra} onOpen={ai.show} />
+              <More icon={<UsersRound aria-hidden="true" />} label={zh ? "这桌的人" : "People"} note={zh ? "加人、先走了、换座位、每人底线" : "Add people, remove people, seats and limits"} count={players.length} onOpen={() => setPeopleOpen(true)} />
+              <More icon={<PenLine aria-hidden="true" />} label={zh ? "加题" : "Add cards"} note={ai.status?.on && ai.status.left !== 0 ? (zh ? "说个主题让 AI 出，或者自己写" : "Give the AI a topic, or write your own") : zh ? "你们写的先抽到" : "Your own cards come up first"} count={extra} onOpen={ai.show} />
             </div>
           </TruthSetup>
         )}
@@ -774,10 +774,10 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
             >
               {rand && !feastCard && (
                 <Pill icon={Dices} tone="neutral">
-                  {zh ? "听天由命" : "Left to chance"}
+                  {zh ? "听天由命" : "Random pick"}
                 </Pill>
               )}
-              {own && <Pill tone="warning">{zh ? "你们出的" : "Your own"}</Pill>}
+              {own && <Pill tone="warning">{zh ? "你们出的" : "Your group's card"}</Pill>}
               {feastCard && <FeastPill season={feastCard} lang={lang} />}
               {aiCard && (
                 <Pill tone="accent" icon={Sparkles}>
@@ -798,7 +798,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
                 from={from.current}
                 text={own ? own.text : tr(words)}
                 yes={doneWord}
-                no={zh ? "认罚" : "I'll pay"}
+                no={zh ? "认罚" : "Penalty"}
                 onSwipe={kind === "secret" ? undefined : (dir) => (dir > 0 ? done() : pass())}
                 feast={feastCard}
                 corner={
@@ -834,13 +834,13 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
                     <div className="td-coin">
                       <WhisperNamed by={who.name} name={namedName} face={<Dumpling color={colorOf(named)} wear={wearOf(named)} face={flipping ? "near" : "picked"} />} lang={lang} />
                       {coin === "open" && !flipping ? <CardWords text={tr(words)} /> : <WhisperCoin landed={flipping ? null : coin} lang={lang} named={mayPay ? namedName : undefined} />}
-                      {coin === "open" && !flipping && <p className="td-note">{zh ? "问题公开了，大家都能看" : "Out in the open: everyone sees it"}</p>}
+                      {coin === "open" && !flipping && <p className="td-note">{zh ? "问题公开了，大家都能看" : "Now everyone can see the question"}</p>}
                     </div>
                   ) : asked ? (
                     <WhisperNames
                       people={players.map((p) => ({ id: p.id, name: p.name, face: <Dumpling color={colorOf(p.id)} wear={{ hat: p.h }} /> }))}
                       lang={lang}
-                      ask={zh ? `${who.name} 说的是谁？` : `Whom did ${who.name} name?`}
+                      ask={zh ? `${who.name} 说的是谁？` : `Who did ${who.name} name?`}
                       onPick={(id) => {
                         setNamed(id);
                         setCoin(Math.random() < 0.5 ? "open" : "hidden");
@@ -850,7 +850,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
                       }}
                     />
                   ) : (
-                    <WhisperRead text={tr(words)} says={zh ? `把手机给 ${who.name}，只让 TA 看` : `Hand the phone to ${who.name}. For their eyes only.`} lang={lang} onRead={() => setSeen(true)} />
+                    <WhisperRead text={tr(words)} says={zh ? `把手机给 ${who.name}，只让 TA 看` : `Give the phone to ${who.name}. Only they can look.`} lang={lang} onRead={() => setSeen(true)} />
                   )
                 ) : undefined}
               </TruthCard>

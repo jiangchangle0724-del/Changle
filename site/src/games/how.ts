@@ -12,7 +12,7 @@ const lcHow = (zh: string, en: string) =>
 /** `custom`: the same lines when this phone has its own penalty instead of drinking (games whose lines say drink); `family`: in 全家模式, for a game with an edition of its own for it */
 export const HOW: Record<GameId, { how: T; custom?: T; family?: T }> = {
   truth: {
-    how: t("瓶子停在谁面前，谁就选真心话或大冒险。不想答也不想做，就认罚。", "Whoever the bottle stops at picks truth or dare. Won't do either? Take the penalty."),
+    how: t("瓶子停在谁面前，谁就选真心话或大冒险。不想答也不想做，就认罚。", "The person the bottle points to picks truth or dare. Don't want to do it? Take the penalty."),
   },
   rogue: {
     how: t("轮流抽牌，A 到 K 每张都有一条规矩：指定喝、陪酒、厕所券、摸鼻子……赶时间就开快局，只用半副牌。", "Take turns drawing. Ace to King, every card carries a rule: make someone drink, a drinking buddy, a bathroom pass, touch your nose… In a hurry, play the quick one with half a deck."),

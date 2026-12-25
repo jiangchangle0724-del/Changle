@@ -56,10 +56,10 @@ export function HeatChoice({ heat, onPick }: { heat: Heat; onPick: (h: Heat) => 
         onPick={onPick}
         note={
           heat === 1
-            ? zh ? "谁都能玩，不尴尬" : "Fine for anyone"
+            ? zh ? "谁都能玩，不尴尬" : "Easy, for everyone"
             : heat === 2
-              ? zh ? "大胆一点，熟人局" : "Bolder, for friends"
-              : zh ? "只给成年人，更狠" : "Adults only, and it goes further"
+              ? zh ? "大胆一点，熟人局" : "Braver, for good friends"
+              : zh ? "只给成年人，更狠" : "Adults only, much bolder"
         }
         options={[
           { value: 1, label: heatName(1, zh) },

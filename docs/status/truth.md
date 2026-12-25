@@ -1,6 +1,7 @@
 # 真心话大冒险（truth）现状
 
-- 现状：12-22 整个重做的画面和操作上线（单机、联机、大屏同一张桌子、同两张牌），规则和题没动。玻璃瓶子躺在首页那张转桌上，每人一只 3D 团子（今晚全站同一个颜色），两张大牌，题目占满整屏，右滑做到了左滑认罚，悄悄话按住才看得到，一屏放得下不用滚。单机能换座位（瓶子真的指着人），能中途加人、走人、改名。联机时每个人都在自己手机的最下面，桌主拖一拖就把全桌排成真实的座位，题卡会写出「左边的人」是谁；大厅的帽子和自己的公仔都带进游戏（`TruthToy.tsx`）。题卡能存成图片（发给朋友的带二维码和名字，发小红书的都不带；能加现场照片）。题：真心话大冒险 325 张加悄悄话 91 张，三档尺度；圣诞、跨年、过年另有 173 张应景的，到日子自己混进来，桌子也跟着过节（`TruthFest.tsx`、`data/truthFestive.ts`、`shared/season.ts`）。12-24 在苹果的 iPhone 模拟器里拍过整场，修了主按钮被提示卡盖住、桌子变亮粉、手机忙时甩了不转三件事；画不动玻璃的手机换成同一只瓶子的照片（`art/v1/truth/bottle-*.webp`）。
-- 决定：真心话蓝、大冒险黄、悄悄话紫，红色只给认罚；按钮永远在最下面，尺度和加题收进按钮上面那一行；题目是一整段字（Steve 能长按改），断行靠看不见的记号；慢手机把瓶子画粗一点，画不动换图片；这个游戏的代码不许用正则后行断言（旧 iPhone 打不开）；转到一半有人来有人走，单机这一转作废；晚来的人从被指到最少的人那里算起；应景题按日子来，没有开关。
-- 待办：Steve 12-25 晚上和朋友用真手机玩（那天 17:00 到 26 号 03:00 不合并），听听哪里卡壳；小红书的圣诞、跨年、过年三条视频和文案在 Project 的 `claude/xiaohongshu-truth-2026-12.md`；加新题时看一眼 limitsOf 认得对不对、在哪儿断行（`truthRules.ts` 的 `KNOWN`）。
-- 详细档案：`docs/briefs/truth.md`。检查：`site/scripts/truth_check.py`（single、seats、online、chairs、toys、screens、small、cards、feasts、pictures），别的脚本用 `site/scripts/truth_play.py`；真 iPhone（模拟器）`site/scripts/ios_touch/truth.mjs`。
+- 现状：12-25 三件事（Steve 和朋友玩完说的）：被指到的人点不动，五种会卡住的情况都堵上了，再不行桌主 8 秒后能替 TA 点；卡片一翻开，电视上就看得到题（中英文都在，悄悄话要等硬币正面）；英文整个重写，589 张题和所有按钮、说明都用简单准确的话。那部手机当时到底怎么了，查不出来。
+- 画面和操作是 12-22 重做的：单机、联机、大屏同一张桌子、同两张牌，玻璃瓶真的指着人，每人一只 3D 团子或自己的公仔，右滑做到了左滑认罚，题卡能存成图片。题：真心话大冒险 325 张加悄悄话 91 张，三档尺度；圣诞、跨年、过年另有 173 张应景的，到日子自己混进来。
+- 决定：真心话蓝、大冒险黄、悄悄话紫，红色只给认罚；英文题中文说什么就说什么，最常见的词、短句子，同一件事永远同一个说法（写法在 `data/truthDare.ts` 开头）；题目是一整段字（Steve 能长按改）；这个游戏的代码不许用正则后行断言（旧 iPhone 打不开）；有人来有人走，单机这一转作废；应景题按日子来，没有开关。
+- 待办：问 Steve 12-25 晚上玩得怎么样，后台「数据 · 出错」里有没有 `motion's frames had stopped`、`a table that never came to rest`；英文没请母语的人看过；真 iPhone 没试过；小红书跨年、过年两条在 Project 的 `claude/xiaohongshu-truth-2026-12.md`。
+- 详细档案：`docs/briefs/truth.md`。检查：`site/scripts/truth_check.py`（single、seats、online、stuck、chairs、toys、screens、small、cards、feasts、pictures），电视 `watch_test.py truth`；真 iPhone（模拟器）`site/scripts/ios_touch/truth.mjs`。
