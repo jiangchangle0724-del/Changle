@@ -13,5 +13,5 @@ for name in sys.argv[1:]:
         import gzip, struct; b = gzip.open(SITE/f"public/models/dancer/dance/{t['dance']}.bin.gz").read(); beats = t.get('beats') or json.loads(b[4:4+struct.unpack('<I', b[:4])[0]])['beats']; t['secs'] = round(beats/bpm*60*t['fps'])/t['fps']
     if not take.exists(): run('take.py', name, json.dumps(t))
     if 'gown' in f and not (WORK/f'{name}.gown.npz').exists(): run('gown.py', name, json.dumps(f['gown']))
-    import numpy as np; m = json.loads(str(np.load(take, allow_pickle=True)['meta'])); d = WORK/f'{name}-{H}'; run('dance.py', name, d, W, H, SAMPLES, ':', json.dumps(f.get('look', {})))
+    import numpy as np; m = json.loads(str(np.load(take, allow_pickle=True)['meta'])); d = WORK/f'{name}-{H}'; run('dance.py', name, d, W, H, f.get('samples', SAMPLES), ':', json.dumps(f.get('look', {})))
     OUT.mkdir(exist_ok=True); run('develop.py', d, OUT/f'{name}.film', json.dumps(dict(id=name, dance=t['dance'], outfit=f['wears'], beats=m['beats'], bpm=bpm)), json.dumps(f.get('grade', {})))
