@@ -1431,11 +1431,22 @@ function fakeStripe(live: boolean) {
     ok("两清's reminder: not asked by an account, or by one shut out, or to an address shut out here: nothing goes");
     assert.deepEqual(await hub.notice({ ...reminder, app: "tuan", by: undefined }), { status: "failed", why: "to" });
     ok("跟一单's notices still go only to accounts here");
-    for (let i = 1; i < 20; i++) assert.deepEqual(await hub.notice(reminder), { status: "sent" });
-    assert.deepEqual(await hub.notice(reminder), { status: "full" });
+    // to whoever asked, at the address they sign in with
+    const told = { ...reminder, to: "self", subject: "生日：明天自动提醒还没转的人", link: "https://changle.ca/split/abc#settle" };
+    assert.deepEqual(await hub.notice(told), { status: "sent" });
+    assert.deepEqual([mails.length, mails[1].to, mails[1].reply_to], [2, ["steve@example.test"], undefined]);
+    assert.deepEqual(await hub.notice({ ...told, by: "unobody000000" }), { status: "failed", why: "by" });
+    s.db.prepare("INSERT INTO bans (k, at) VALUES (?, ?)").run("e:steve@example.test", Date.now());
+    assert.deepEqual(await hub.notice(told), { status: "failed", why: "to" });
+    s.db.prepare("DELETE FROM bans").run();
+    assert.deepEqual(await hub.notice({ ...told, app: "tuan" }), { status: "failed", why: "to" });
+    assert.equal(mails.length, 2);
+    ok("两清 tells the account itself: at its own address, with nobody to reply to, and nobody else's");
+    for (let i = 2; i < 20; i++) assert.deepEqual(await hub.notice(reminder), { status: "sent" });
+    assert.deepEqual([await hub.notice(reminder), await hub.notice(told)], [{ status: "full" }, { status: "full" }]);
     assert.equal(mails.length, 20);
-    assert.ok(!mails.some((m) => m.reply_to === undefined));
-    ok("两清's reminders: 20 a day, then full");
+    assert.equal(mails.filter((m) => m.reply_to === undefined).length, 1);
+    ok("两清's mails: 20 a day, all of them together, then full");
   } finally {
     globalThis.fetch = was;
   }

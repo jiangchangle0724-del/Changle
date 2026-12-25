@@ -2483,10 +2483,12 @@ html[data-split-turn="down"]::view-transition-new(root) {
   object-fit: contain;
 }
 /* 过几天没转加利息 (Late.tsx): one line under the list, as quiet as it is optional; late, its hourglass is the colour of what is owed.
-   And 提醒还没转的人 (RemindAll.tsx) over it and 大家的邮箱 (Mails.tsx) under it, lines like it */
+   And 提醒还没转的人 (RemindAll.tsx) over it, with 自动提醒一次 (AutoRemind.tsx) joined to it, and 大家的邮箱 (Mails.tsx)
+   under it, lines like it */
 .split-late,
 .split-mails-row,
-.split-all-row {
+.split-all-row,
+.split-auto-row {
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -2502,7 +2504,8 @@ html[data-split-turn="down"]::view-transition-new(root) {
 }
 .split-late:active:not(p),
 .split-mails-row:active,
-.split-all-row:active {
+.split-all-row:active,
+.split-auto-row:active {
   background: var(--color-raised);
 }
 /* (on 成员's sheet it stands out from the sheet, as it does from the page) */
@@ -2511,7 +2514,8 @@ html[data-split-turn="down"]::view-transition-new(root) {
 }
 .split-late > svg,
 .split-mails-row > svg,
-.split-all-row > svg {
+.split-all-row > svg,
+.split-auto-row > svg {
   flex: none;
   width: var(--space-6);
   height: var(--space-6);
@@ -5246,12 +5250,21 @@ a.split-send-link {
 .split-mails-look > .split-pair:not(:has(> :nth-child(2))) {
   grid-template-columns: 1fr;
 }
-/* 提醒还没转的人 (RemindAll.tsx): the same lines, with who and how much first, and a switch at the end of each */
+/* 提醒还没转的人 (RemindAll.tsx): the same lines, with who and how much first, and a switch at the end of each (or, for one
+   who has had theirs, the room of one, so the sums stay in line) */
+.split-all-list {
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-3);
+}
+.split-all-list:not(:has(.ui-switch)) {
+  column-gap: 0;
+}
 .split-all-list > li {
   display: grid;
+  grid-column: 1 / -1;
   grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: subgrid;
   align-items: center;
-  column-gap: var(--space-3);
 }
 .split-all-list > li > .split-note {
   grid-column: 1 / -1;
@@ -5282,8 +5295,26 @@ a.split-send-link {
 .split-all-list > .is-out .split-mail > input {
   color: var(--color-text-2);
 }
-.split-all-row > svg:first-child {
+.split-all-row > svg:first-child,
+.split-auto-row.is-on > svg:first-child {
   color: var(--gel);
+}
+/* (reminding now and reminding by itself are one thing: two lines of one panel) */
+.split-all-row:has(~ .split-auto-row) {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+.split-all-row ~ .split-auto-row {
+  margin-top: calc(1px - var(--space-3));
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
+/* 自动提醒: the day it comes to, over whom it goes to; and those who have had theirs, under that */
+.split-auto-day {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--text-md);
+  font-weight: 700;
 }
 .split-all-signin {
   display: grid;

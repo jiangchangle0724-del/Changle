@@ -21,16 +21,17 @@
 // through `Internal`, and its files go.
 import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
 import { cutOff, doorOf as whereFrom, mayPass, networkOf, Pace, sealed, tooFast, type Limiter } from "../../../../site/worker/guard";
-import { bcDay, MAX_MEMBERS, settlement, type Ledger } from "../../../../site/src/split/core";
+import { afresh, autoplan, nextLook, soundDays, toldNow, type Mark } from "../../../../site/src/split/autoplan";
+import { bcDay, changedAt, MAX_MEMBERS, settlement, type Ledger, type Member } from "../../../../site/src/split/core";
 import { money } from "../../../../site/src/split/format";
 import { NAME_MAX, tidy } from "../../../../site/src/split/ops";
-import { owingMe, reminderOf, stillOwing } from "../../../../site/src/split/owing";
+import { comingMail, owingMe, reminderOf, stillOwing, type Owing } from "../../../../site/src/split/owing";
 import { isEmail, mailOf, signedBy, thanksOf, type Address } from "../../../../site/src/split/remind";
 import { viewKeyOf, viewLink } from "../../../../site/src/split/viewKey";
 import { AccountRoom, INVITES_PER_DAY, STARTS_PER_DAY, type AccountFile, type AccountStore, type Invite, type Invited, type Kept, type Mine, type Reserved, type Storage } from "../room/account";
 import { ID_RE, LedgerRoom, SETTLING_MS, type Count, type ErrorCode, type Fail, type FileInfo, type Logged, type Meta, type Store, type StoredFile, type Usage } from "../room/ledger";
 import { nextNight } from "../room/nightly";
-import { standing, ThanksRoom, type Outcome, type Thank, type ThanksStore } from "../room/thanks";
+import { standing, ThanksRoom, type Auto, type Looked, type Outcome, type Thank, type ThanksStore } from "../room/thanks";
 import { doorOf, type Sent as Mailed } from "./mail";
 import { mayUseAi } from "./member";
 import { newPhone, PHONE_DAYS, phoneOf, saysWaiting, withPhone } from "./phone";
@@ -48,6 +49,7 @@ import {
   VIEW_HEADER,
   QUOTA,
   type ApiError,
+  type AutoReminds,
   type Files,
   type InviteSent,
   type MineBody,
@@ -114,6 +116,8 @@ const REMINDS_TO_ONE = 3;
 /** The same for 收到钱，发邮件谢谢, counted apart from them; those past a day's number go the next day. */
 const THANKS_PER_DAY = 15;
 const THANKS_TO_ONE = 5;
+/** How often in a day an account is told by mail that a ledger's automatic reminders go tomorrow. */
+const TOLD_PER_DAY = 5;
 /** How often in a day people of one ledger leave their own email, change it or take it back. */
 const OWN_MAILS_PER_DAY = 100;
 /** The most ledgers a phone names as those it left the same one in before. */
@@ -135,9 +139,9 @@ const KEY_CHANGED = 4403;
 /** The live connections of a ledger its owner deleted are closed with this. */
 const DELETED = 4404;
 const failed = (f: Fail) => refuse(f.error, STATUS[f.error]);
-const today = () => new Date().toISOString().slice(0, 10);
+const today = (now = Date.now()) => new Date(now).toISOString().slice(0, 10);
 /** The day in B.C.: once a day for a person is a day as they live it, not one that turns at five in the afternoon as the site's allowances do. */
-const dayHere = () => `here${bcDay(Date.now())}`;
+const dayHere = (now: number) => `here${bcDay(now)}`;
 
 async function body(req: Request): Promise<Record<string, unknown> | null> {
   if (Number(req.headers.get("content-length") ?? 0) > BODY_MAX) return null;
@@ -363,8 +367,8 @@ async function testOnly(req: Request, env: Env, what: string | undefined): Promi
     return json(await ledgerOf(env, ledger).nightlyAt(at));
   }
   if (what === "night" && typeof input.account === "string") return json({ used: await accountOf(env, input.account).check() });
-  // (an account's thank-yous due by a time to come go now; how many were due)
-  if (what === "thanks" && typeof input.account === "string") return json({ due: await thanksRoomOf(env, input.account).send(typeof input.at === "number" && Number.isFinite(input.at) ? input.at : Date.now()) });
+  // (an account's thank-yous due by a time to come go now, and its ledgers' automatic reminders; how many were due, and looked at)
+  if (what === "thanks" && typeof input.account === "string") return json(await thanksRoomOf(env, input.account).send(typeof input.at === "number" && Number.isFinite(input.at) ? input.at : Date.now()));
   // (a phone's own list, as if PHONE_DAYS had gone by without it; or an account's, which that is nothing to)
   if (what === "unused") {
     const phone = phoneOf(req);
@@ -451,7 +455,7 @@ async function remind(req: Request, env: Env, ctx: ExecutionContext, stub: Durab
   const input = await body(req);
   const several = input?.people !== undefined;
   const people = asToRemind(several ? input?.people : [{ member: input?.member, to: input?.to }]);
-  const lang = input?.lang === "zh" || input?.lang === "en" ? input.lang : null;
+  const lang: "zh" | "en" | null = input?.lang === "zh" || input?.lang === "en" ? input.lang : null;
   if (!people || !lang) return refuse("bad", 400);
   const got = await stub.read(keyHash);
   if (!got.ok) return failed(got);
@@ -462,44 +466,14 @@ async function remind(req: Request, env: Env, ctx: ExecutionContext, stub: Durab
   if (!mine || !from) return refuse("me", 409);
   const everyone = several && !!mine.owner && (await stub.owned(await sha256(mine.owner)));
   const owing = several ? stillOwing(l, from.id, everyone) : owingMe(l, from.id);
-  const now = Date.now();
-  let view: Promise<string | undefined> | undefined;
-  const link = async () => {
-    const made = await viewKeyOf(key);
-    return (await stub.view(keyHash, await sha256(made))).ok ? viewLink(SITE, ledger, made) : undefined;
-  };
+  const reminding = { by: who, ledger: l, from, lang, now: Date.now(), link: lookLink(stub, ledger, key, keyHash) };
   const one = async ({ member, to }: ToRemind): Promise<ReminderCame> => {
     const o = owing.find((x) => x.who.id === member);
     if (!o) return "settled";
-    const taken: [name: string, day: string][] = [];
-    const giveBack = () => Promise.all(taken.map(([name, day]) => gateOf(env, name).give("remind", day)));
-    const gates: [name: string, most: number, day: string, why: "again" | "limit"][] = [
-      [`remind:${ledger}:${member}`, 1, dayHere(), "again"],
-      [`remind:u:${who.id}`, REMINDS_PER_DAY, today(), "limit"],
-      [`remind:to:${await sha256(`split:${to}`)}`, REMINDS_TO_ONE, today(), "limit"],
-    ];
-    for (const [name, most, day, why] of gates) {
-      if (!(await gateOf(env, name).take("remind", most, day))) {
-        await giveBack();
-        return why;
-      }
-      taken.push([name, day]);
-    }
-    const signed = signedBy(from.name, who.name);
-    const { subject, text } = mailOf({ ...reminderOf(l, o, from.id, signed, now, lang), from: signed }, lang);
-    const page = await (view ??= link());
-    let sent: Mailed;
-    try {
-      sent = env.MAIL ? await doorOf(env.MAIL).send({ app: "split", to, by: who.id, subject, text, ...(page ? { link: page } : {}), lang }) : { status: "failed", why: "no-mail" };
-    } catch (e) {
-      console.error("split: a reminder didn't reach the mail door", e);
-      sent = { status: "failed", why: "down" };
-    }
-    if (sent.status === "sent") return "sent";
-    await giveBack();
-    if (sent.status === "full") return "today";
-    console.error("split: a reminder didn't go out", sent.why);
-    return sent.why === "to" ? "to" : "mail";
+    const came = await remindOne(env, reminding, o, to);
+    // (so that one that goes by itself waits from here: autoplan.ts)
+    if (came === "sent") await thanksRoomOf(env, who.id).reminded(ledger, member, "hand").catch(() => undefined);
+    return came;
   };
   if (!several) {
     const came = await one(people[0]);
@@ -517,6 +491,50 @@ async function remind(req: Request, env: Env, ctx: ExecutionContext, stub: Durab
   const work = all();
   ctx.waitUntil(work.catch(() => undefined));
   return json({ reminded: await work } satisfies RemindedAll);
+}
+
+/** A ledger's 查看链接 for the reminders that go from it, made once however many there are. */
+function lookLink(stub: DurableObjectStub<LedgerDO>, ledger: string, key: string, keyHash: string | null): () => Promise<string | undefined> {
+  let made: Promise<string | undefined> | undefined;
+  const make = async () => {
+    const view = await viewKeyOf(key);
+    return (await stub.view(keyHash, await sha256(view))).ok ? viewLink(SITE, ledger, view) : undefined;
+  };
+  return () => (made ??= make());
+}
+
+/** One reminder, to somebody of a ledger at an address: from the person the account (`by`) is there, by hand or, `after` so many days, by itself. The day's allowances are taken first, and given back when it doesn't go. */
+async function remindOne(env: Env, r: { by: { id: string; name: string }; ledger: Ledger; from: Member; lang: "zh" | "en"; now: number; link: () => Promise<string | undefined>; after?: number }, o: Owing, to: string): Promise<ReminderCame> {
+  const { by, ledger: l, from, lang, now, after } = r;
+  const taken: [name: string, day: string][] = [];
+  const giveBack = () => Promise.all(taken.map(([name, day]) => gateOf(env, name).give("remind", day)));
+  const gates: [name: string, most: number, day: string, why: "again" | "limit"][] = [
+    [`remind:${l.id}:${o.who.id}`, 1, dayHere(now), "again"],
+    [`remind:u:${by.id}`, REMINDS_PER_DAY, today(now), "limit"],
+    [`remind:to:${await sha256(`split:${to}`)}`, REMINDS_TO_ONE, today(now), "limit"],
+  ];
+  for (const [name, most, day, why] of gates) {
+    if (!(await gateOf(env, name).take("remind", most, day))) {
+      await giveBack();
+      return why;
+    }
+    taken.push([name, day]);
+  }
+  const signed = signedBy(from.name, by.name);
+  const { subject, text } = mailOf({ ...reminderOf(l, o, from.id, signed, now, lang), from: signed, ...(after === undefined ? {} : { after }) }, lang);
+  const page = await r.link();
+  let sent: Mailed;
+  try {
+    sent = env.MAIL ? await doorOf(env.MAIL).send({ app: "split", to, by: by.id, subject, text, ...(page ? { link: page } : {}), lang }) : { status: "failed", why: "no-mail" };
+  } catch (e) {
+    console.error("split: a reminder didn't reach the mail door", e);
+    sent = { status: "failed", why: "down" };
+  }
+  if (sent.status === "sent") return "sent";
+  await giveBack();
+  if (sent.status === "full") return "today";
+  console.error("split: a reminder didn't go out", sent.why);
+  return sent.why === "to" ? "to" : "mail";
 }
 
 /** What a reminder that didn't go out is refused with, when it was the only one asked for. */
@@ -633,6 +651,33 @@ async function thank(req: Request, env: Env, ctx: ExecutionContext, stub: Durabl
   if (!paid) return refuse("settled", 409);
   const asked = await room.ask({ account: who.id, name: who.name, ledger, transfer, payer: paid.payer, who: paid.who, lang, hand: input.hand === true });
   return asked ? json(asked satisfies Thanking) : refuse("to", 400);
+}
+
+/**
+ * 过几天没转，自动提醒一次 (Steve, 2026-12-24), as the signed-in account has it in a ledger: after how many days (0 switches it
+ * off), whom it leaves out, and who was last reminded when. It is the account's own: nobody else in the ledger is told.
+ * It reminds whoever the account would remind by hand (`remind`, above), once each, after a mail to the account the day
+ * before; when each goes is site/src/split/autoplan.ts's to say, and the sending ThanksDO's.
+ */
+async function autoRemind(req: Request, env: Env, ctx: ExecutionContext, stub: DurableObjectStub<LedgerDO>, ledger: string, keyHash: string | null): Promise<Response> {
+  const who = await signedIn(req, env, ctx);
+  if (who instanceof Response) return who;
+  if (!who) return refuse("signin", 401);
+  const room = thanksRoomOf(env, who.id);
+  if (req.method === "GET") return json((await room.auto(ledger)) satisfies AutoReminds);
+  if (req.method !== "PUT") return refuse("notfound", 404);
+  const input = await body(req);
+  if (input?.days === 0) return json((await room.autoOff(ledger)) satisfies AutoReminds);
+  const lang = input?.lang === "zh" || input?.lang === "en" ? input.lang : null;
+  const skip = Array.isArray(input?.skip) && input.skip.length <= MAX_MEMBERS && input.skip.every((m): m is string => typeof m === "string" && MEMBER_RE.test(m)) ? [...new Set(input.skip)] : null;
+  if (!soundDays(input?.days) || !lang || !skip) return refuse("bad", 400);
+  const got = await stub.read(keyHash);
+  if (!got.ok) return failed(got);
+  if (got.ledger.locked !== undefined) return refuse("locked", 423);
+  const mine = (await accountOf(env, who.id).list()).find((m) => m.id === ledger);
+  if (!mine || !got.ledger.members.some((m) => m.id === mine.me)) return refuse("me", 409);
+  const on = await room.autoOn({ account: who.id, name: who.name, ledger: got.ledger, mine, days: input.days, lang, skip });
+  return on ? json(on satisfies AutoReminds) : refuse("full", 409);
 }
 
 /** The invitations waiting for the signed-in account; and one it says no to (or has used), which goes. */
@@ -878,6 +923,7 @@ async function answer(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
   if (parts.length === 3 && parts[2] === "remind" && req.method === "POST") return remind(req, env, ctx, stub, parts[1], key, keyHash);
   if (parts.length === 3 && parts[2] === "thank") return thank(req, env, ctx, stub, parts[1], keyHash);
   if (parts.length === 3 && parts[2] === "mail") return ownMail(req, env, stub, parts[1], keyHash);
+  if (parts.length === 3 && parts[2] === "auto") return autoRemind(req, env, ctx, stub, parts[1], keyHash);
   if (parts.length === 3 && parts[2] === "view" && req.method === "PUT") {
     const view = req.headers.get(VIEW_HEADER) ?? "";
     if (!KEY_RE.test(view)) return refuse("bad", 400);
@@ -1555,6 +1601,9 @@ function thanksStore(sql: SqlStorage): ThanksStore {
   // (whether they left it themselves: an account from before that could be, 2026-12-24, gets the column here)
   if (!sql.exec("SELECT name FROM pragma_table_info('people')").toArray().some((c) => c.name === "self")) sql.exec("ALTER TABLE people ADD COLUMN self INTEGER NOT NULL DEFAULT 0");
   sql.exec("CREATE TABLE IF NOT EXISTS thanks (ledger TEXT NOT NULL, transfer TEXT NOT NULL, due INTEGER NOT NULL, json TEXT NOT NULL, PRIMARY KEY (ledger, transfer))");
+  // 过几天没转，自动提醒一次: the ledgers it is on in, and when each is to be looked at next; and when each person of a ledger was last reminded
+  sql.exec("CREATE TABLE IF NOT EXISTS autos (ledger TEXT PRIMARY KEY, look INTEGER NOT NULL, json TEXT NOT NULL)");
+  sql.exec("CREATE TABLE IF NOT EXISTS marks (ledger TEXT NOT NULL, member TEXT NOT NULL, json TEXT NOT NULL, PRIMARY KEY (ledger, member))");
   // whose they are, and what they are called on changle.ca (told with each thank-you); and whether they are switched off
   sql.exec("CREATE TABLE IF NOT EXISTS self (id INTEGER PRIMARY KEY CHECK (id = 1), account TEXT, name TEXT, off INTEGER NOT NULL DEFAULT 0)");
   const asPerson = (r: Record<string, SqlStorageValue>): Address => ({ ledger: String(r.ledger), member: String(r.member), name: String(r.name), email: String(r.email), ...(r.self === 1 ? { self: true } : {}) });
@@ -1582,18 +1631,33 @@ function thanksStore(sql: SqlStorage): ThanksStore {
       sql.exec("DELETE FROM thanks WHERE ledger = ? AND transfer = ?", ledger, transfer);
     },
     all: () => sql.exec("SELECT json FROM thanks ORDER BY due, rowid").toArray().map(asThank),
+    autos: () => sql.exec("SELECT json FROM autos ORDER BY look, rowid").toArray().map((r) => JSON.parse(String(r.json)) as Auto),
+    putAuto(a) {
+      sql.exec("INSERT INTO autos (ledger, look, json) VALUES (?, ?, ?) ON CONFLICT (ledger) DO UPDATE SET look = excluded.look, json = excluded.json", a.ledger, a.look, JSON.stringify(a));
+    },
+    dropAuto(ledger) {
+      sql.exec("DELETE FROM autos WHERE ledger = ?", ledger);
+    },
+    marks: () => sql.exec("SELECT ledger, member, json FROM marks").toArray().map((r) => ({ ledger: String(r.ledger), member: String(r.member), mark: JSON.parse(String(r.json)) as Mark })),
+    putMark(ledger, member, mark) {
+      sql.exec("INSERT INTO marks (ledger, member, json) VALUES (?, ?, ?) ON CONFLICT (ledger, member) DO UPDATE SET json = excluded.json", ledger, member, JSON.stringify(mark));
+    },
+    dropMark(ledger, member) {
+      sql.exec("DELETE FROM marks WHERE ledger = ? AND member = ?", ledger, member);
+    },
     // (the tables stay, empty)
     wipe() {
-      for (const t of ["people", "thanks", "self"]) sql.exec(`DELETE FROM ${t}`);
+      for (const t of ["people", "thanks", "autos", "marks", "self"]) sql.exec(`DELETE FROM ${t}`);
     },
   };
 }
 
 /**
- * One changle.ca account's people, and the thank-yous it has on their way (src/room/thanks.ts). Its alarm
- * is the next one's: it looks at the ledger as it then stands, and sends it through the rooms server's
- * mail door, as a reminder goes (remind, above). An object of its own, because an account's list
- * (AccountDO) has its one alarm for the nightly check.
+ * One changle.ca account's people, the thank-yous it has on their way, and the ledgers it has automatic
+ * reminders in (src/room/thanks.ts). Its alarm is the next one's: it looks at the ledger as it then
+ * stands, and sends what there is through the rooms server's mail door, as a reminder goes (remind,
+ * above). An object of its own, because an account's list (AccountDO) has its one alarm for the nightly
+ * check.
  */
 export class ThanksDO extends DurableObject<Env> {
   private room: ThanksRoom;
@@ -1641,19 +1705,49 @@ export class ThanksDO extends DurableObject<Env> {
   /** The account got this payment from this person of the ledger (called `who` there). Null when there is no email to thank them at (or thank-yous are switched off, and this isn't by hand). */
   async ask(a: { account: string; name: string; ledger: string; transfer: string; payer: string; who: string; lang: "zh" | "en"; hand: boolean }): Promise<Thanking | null> {
     if (!this.room.emailOf(a.ledger, a.payer, a.who, a.hand)) return null;
-    this.ctx.storage.sql.exec("INSERT INTO self (id, account, name) VALUES (1, ?, ?) ON CONFLICT (id) DO UPDATE SET account = excluded.account, name = excluded.name", a.account, a.name);
+    this.setSelf(a);
     let thank = this.room.ask(a.ledger, a.transfer, a.lang, Date.now(), a.hand);
     if (a.hand && thank.state === "waiting") thank = (await this.one(thank)) ?? thank;
     await this.wake();
     return standing(thank, Date.now());
   }
 
-  /** Those due by then go, one after the other. How many were due. */
-  async send(now: number): Promise<number> {
+  /** Those due by then go, one after the other; then the ledgers whose automatic reminders are to be looked at. How many there were of each. */
+  async send(now: number): Promise<{ due: number; looked: number }> {
     const due = this.room.due(now);
     for (const thank of due) await this.one(thank, now);
+    const looks = this.room.looks(now);
+    for (const auto of looks) await this.look(auto, now);
     await this.wake(now);
-    return due.length;
+    return { due: due.length, looked: looks.length };
+  }
+
+  /** Automatic reminders in a ledger, as its page shows them. */
+  async auto(ledger: string): Promise<AutoReminds> {
+    return this.room.auto(ledger);
+  }
+
+  /** Switched on, or changed; those they come to tomorrow the page has just named, so they count as told. Null when the account has them in too many ledgers. */
+  async autoOn(a: { account: string; name: string; ledger: Ledger; mine: Mine; days: number; lang: "zh" | "en"; skip: string[] }): Promise<AutoReminds | null> {
+    this.setSelf(a);
+    const now = Date.now();
+    const l = a.ledger;
+    const was = this.room.auto(l.id);
+    const { coming } = autoplan(l, (await this.toRemind(l, a.mine)).filter((o) => !a.skip.includes(o.who.id)), a.days, was.days === null ? afresh(was.marks) : was.marks, nextLook(now));
+    if (!this.room.autoOn({ ledger: l.id, days: a.days, lang: a.lang, skip: a.skip }, toldNow(coming, now), now)) return null;
+    await this.wake();
+    return this.room.auto(l.id);
+  }
+
+  async autoOff(ledger: string): Promise<AutoReminds> {
+    this.room.autoOff(ledger);
+    await this.wake();
+    return this.room.auto(ledger);
+  }
+
+  /** The account reminded somebody of a ledger by hand. */
+  async reminded(ledger: string, member: string, how: "hand"): Promise<void> {
+    this.room.reminded(ledger, member, how, Date.now());
   }
 
   async alarm(): Promise<void> {
@@ -1664,6 +1758,110 @@ export class ThanksDO extends DurableObject<Env> {
   async wipe(): Promise<void> {
     this.room.wipe();
     await this.ctx.storage.deleteAlarm();
+  }
+
+  /** Whose they are, for when a mail goes with nobody there. */
+  private setSelf(a: { account: string; name: string }): void {
+    this.ctx.storage.sql.exec("INSERT INTO self (id, account, name) VALUES (1, ?, ?) ON CONFLICT (id) DO UPDATE SET account = excluded.account, name = excluded.name", a.account, a.name);
+  }
+  private self(): { id: string; name: string } | null {
+    const row = this.ctx.storage.sql.exec("SELECT account, name FROM self WHERE id = 1").toArray()[0];
+    return typeof row?.account === "string" ? { id: row.account, name: String(row.name ?? "") } : null;
+  }
+
+  /** Whoever the account would remind in a ledger by hand (remind, above): everyone, when it started it. */
+  private async toRemind(l: Ledger, mine: Mine): Promise<Owing[]> {
+    return stillOwing(l, mine.me, !!mine.owner && (await ledgerOf(this.env, l.id).owned(await sha256(mine.owner))));
+  }
+
+  /** A ledger looked at for its automatic reminders, and when to look again. */
+  private async look(auto: Auto, now: number): Promise<void> {
+    let came: Looked;
+    try {
+      came = await this.lookAt(auto, now);
+    } catch (e) {
+      console.error("split: a ledger's automatic reminders couldn't be looked at now", e);
+      came = "down";
+    }
+    this.room.looked(auto.ledger, came, now);
+  }
+
+  /**
+   * As the ledger stands: whoever's day it is is reminded, and the account is told of those whose day is tomorrow. What
+   * went is written down as it goes, so a look that breaks off goes on from there. A ledger that is gone, or the account
+   * no longer in it, has no more of them; a locked one waits.
+   */
+  private async lookAt(auto: Auto, now: number): Promise<Looked> {
+    const by = this.self();
+    const mine = by && (await accountOf(this.env, by.id).list()).find((m) => m.id === auto.ledger);
+    if (!by || !mine) {
+      this.room.autoOff(auto.ledger);
+      return "done";
+    }
+    const stub = ledgerOf(this.env, auto.ledger);
+    const keyHash = await sha256(mine.key);
+    const got = await stub.read(keyHash);
+    // (its key was just changed: this account's phone brings the new one)
+    if (!got.ok && got.error === "key") return "done";
+    const from = got.ok ? got.ledger.members.find((m) => m.id === mine.me) : undefined;
+    if (!got.ok || !from) {
+      this.room.autoOff(auto.ledger);
+      return "done";
+    }
+    const l = got.ledger;
+    const day = bcDay(now);
+    const owing = await this.toRemind(l, mine);
+    // (as the account has it by now: it can have been changed, or switched off, while the ledger was asked for)
+    const { days, skip, marks } = this.room.auto(l.id);
+    if (days === null) return "done";
+    const last = l.entries.reduce((at, e) => Math.max(at, e.at, e.gone ?? 0), 0);
+    if (l.locked !== undefined) {
+      this.room.over(l.id, last, now);
+      return "done";
+    }
+    const { coming } = autoplan(l, owing.filter((o) => !skip.includes(o.who.id)), days, marks, day);
+    const go = coming.filter((c) => c.tell === null && c.day <= day);
+    const tell = coming.filter((c) => c.tell === day);
+    let looked: Looked = "done";
+    const reminding = { by, ledger: l, from, lang: auto.lang, now, link: lookLink(stub, l.id, mine.key, keyHash), after: day - bcDay(changedAt(l)) };
+    for (const c of go) {
+      const to = this.room.emailOf(l.id, c.who.id, c.who.name, true);
+      if (!to || this.room.auto(l.id).days === null) continue;
+      const came = await remindOne(this.env, reminding, c, to);
+      if (came === "sent") this.room.reminded(l.id, c.who.id, "self", now);
+      else if (came === "again") this.room.reminded(l.id, c.who.id, "hand", now);
+      else if (came === "to") this.room.reminded(l.id, c.who.id, "no", now);
+      else if (came === "mail") looked = "down";
+      else if (looked === "done") looked = "full";
+    }
+    if (tell.length) {
+      const told = await this.tellComing(by, l, from, tell, auto, now);
+      if (told === "sent") this.room.told(l.id, tell.map((c) => c.who.id), now);
+      else if (told === "down") looked = "down";
+      else if (looked === "done") looked = "full";
+    }
+    if (!coming.some((c) => this.room.emailOf(l.id, c.who.id, c.who.name, true))) this.room.over(l.id, last, now);
+    return looked;
+  }
+
+  /** The account is told by mail, at its own address, whom it reminds tomorrow, and where: somebody who has paid already only needs a tick, and an address known by a name alone can be somebody else's. */
+  private async tellComing(by: { id: string; name: string }, l: Ledger, from: Member, tell: Owing[], auto: Auto, now: number): Promise<"sent" | "full" | "down"> {
+    const gate = gateOf(this.env, `told:u:${by.id}`);
+    const day = today(now);
+    if (!(await gate.take("told", TOLD_PER_DAY, day))) return "full";
+    const { subject, text } = comingMail(l, tell, from.id, (m) => this.room.emailOf(l.id, m.id, m.name, true), now, auto.lang);
+    let sent: Mailed;
+    try {
+      sent = this.env.MAIL ? await doorOf(this.env.MAIL).send({ app: "split", to: "self", by: by.id, subject, text, link: `${SITE}/split/${l.id}#settle`, lang: auto.lang }) : { status: "failed", why: "no-mail" };
+    } catch (e) {
+      console.error("split: an account couldn't be told what goes tomorrow", e);
+      sent = { status: "failed", why: "down" };
+    }
+    if (sent.status === "sent") return "sent";
+    await gate.give("told", day);
+    if (sent.status === "full") return "full";
+    console.error("split: an account wasn't told what goes tomorrow", sent.why);
+    return "down";
   }
 
   private async wake(now = Date.now()): Promise<void> {
@@ -1691,9 +1889,9 @@ export class ThanksDO extends DurableObject<Env> {
   }
 
   private async mail(thank: Thank, now: number): Promise<Outcome> {
-    const self = this.ctx.storage.sql.exec("SELECT account, name FROM self WHERE id = 1").toArray()[0];
-    const account = self?.account;
-    if (typeof account !== "string") return { is: "gone" };
+    const by = this.self();
+    if (!by) return { is: "gone" };
+    const account = by.id;
     const mine = (await accountOf(this.env, account).list()).find((m) => m.id === thank.ledger);
     if (!mine) return { is: "gone" };
     const got = await ledgerOf(this.env, thank.ledger).read(await sha256(mine.key));
@@ -1716,7 +1914,7 @@ export class ThanksDO extends DurableObject<Env> {
       }
       taken.push(name);
     }
-    const { subject, text } = thanksOf({ who: paid.who, from: signedBy(paid.from, String(self.name ?? "")), ledger: l.name, amount: money(paid.amount, l.currency, thank.lang), square: paid.square }, thank.lang);
+    const { subject, text } = thanksOf({ who: paid.who, from: signedBy(paid.from, by.name), ledger: l.name, amount: money(paid.amount, l.currency, thank.lang), square: paid.square }, thank.lang);
     let sent: Mailed;
     try {
       sent = this.env.MAIL ? await doorOf(this.env.MAIL).send({ app: "split", to, by: account, subject, text, lang: thank.lang }) : { status: "failed", why: "no-mail" };

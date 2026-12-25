@@ -20,7 +20,7 @@ import { record } from "./syncing";
 import { say } from "./words";
 
 /** The days a − or a + goes through: one by one for a week, then the ones people say. */
-const DAYS = [1, 2, 3, 4, 5, 6, 7, 10, 14, 21, 30, 45, 60];
+export const DAYS = [1, 2, 3, 4, 5, 6, 7, 10, 14, 21, 30, 45, 60];
 /** How long after the last free day the example waits. */
 const MONTH = 30;
 

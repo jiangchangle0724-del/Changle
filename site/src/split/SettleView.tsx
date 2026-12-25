@@ -29,6 +29,7 @@ import { GRAPH } from "./graph";
 import { byKind } from "./kinds";
 import { whenText } from "./history";
 import { dayCounted, dueNow, lateDays } from "./interest";
+import { AutoRow } from "./AutoRemind";
 import { LateRow, useDay } from "./Late";
 import { CATEGORY_WORD, movedOf, paysLine, summaryLines } from "./lines";
 import { thankSoon, useThanks, type Soon } from "./mailbook";
@@ -131,6 +132,12 @@ export function SettleView({
     };
   }, [reminding, ledgerKey, onServer, ledger.id]);
   const [, setReminded] = useState(0);
+  /** how often somebody was reminded from here: how the automatic ones stand is asked again (AutoRemind.tsx) */
+  const [sent, setSent] = useState(0);
+  const onSent = () => {
+    setReminded((n) => n + 1);
+    setSent((n) => n + 1);
+  };
   // A paid row can move to "already paid" immediately when the core replans. At scrollY=0
   // there's no room to scroll back, and removing a middle row can put either neighbour under
   // the finger. Keep local ticks in their slots for this visit, just like ordinary paid steps.
@@ -393,9 +400,10 @@ export function SettleView({
             now={now}
             ledgerKey={onServer ? ledgerKey : undefined}
             mails={!!signedIn && !!onServer}
-            onSent={() => setReminded((n) => n + 1)}
+            onSent={onSent}
           />
         )}
+        {!square && mails && mayChange && me && asks.length > 0 && <AutoRow ledger={ledger} all={asks} me={me} lang={lang} now={now} sent={sent} onHeard={() => setReminded((n) => n + 1)} />}
         {!square && <LateRow ledger={ledger} plan={plan} me={me} lang={lang} now={now} mayChange={mayChange} />}
         {!square && mails && mayChange && onMails && shown.steps.some((s) => s.to === me) && <MailRow ledger={ledger} me={me} lang={lang} onOpen={onMails} />}
         {!square && ownMail}
@@ -487,7 +495,7 @@ export function SettleView({
                 now={now}
                 link={link}
                 mailKey={signedIn && onServer ? ledgerKey : undefined}
-                onSent={() => setReminded((n) => n + 1)}
+                onSent={onSent}
                 keepMail={keepMail}
               />
             )}

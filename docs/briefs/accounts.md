@@ -99,6 +99,7 @@
   - 只有具名入口 `Mail`（`WorkerEntrypoint`），从 Service Binding 调 `env.MAIL.send(notice)`。rooms.changle.ca 上没有对应的地址。
   - 给什么：`{ app, to, subject, text, link?, lang }`。`app` 先只认 `"tuan"`；`to` 必须是 changle.ca 注册过、没被拉黑的账号的登录邮箱，别人一律不发；标题一行、120 字以内；正文纯文字 2000 字以内，换行保留；链接只能是 https://changle.ca 下面的（本地跑可以是 localhost）；`lang` 是 zh 或 en。
   - 拿回什么，只有三种：`{ status: "sent" }`、`{ status: "full" }`（今天满了，当天别再试）、`{ status: "failed", why }`（why 是 app、to、subject、text、link、lang、no-mail、mail、down 之一，给调用方记日志用）。
+  - 两清的信（2026-11-27、12-24）：`TO_ANYONE` 里的 app 能发给没有账号的人，要写是哪个账号叫发的（`by`），回信到那个账号的邮箱；`to` 写 `"self"` 就是发给这个账号自己（app 不知道他的邮箱，也不用知道），没有回信地址。两种都要账号没被拉黑，都算在那个 app 当天的量里。
   - 每天的上限按 app 算，UTC 日：跟一单 60 封（Resend 免费版一天 100 封，剩下的留给登录验证码）。计数存在 hub 的 `mails` 表里，服务器重启也不清零；先计数再发，没发成就退回。
   - 信的样子和验证码邮件同一个框：正文、一个「打开 / Open」按钮带链接、一句「由 changle.ca 代「跟一单」发出」。发信人还是 `MAIL_FROM`。
   - 代发的信和验证码走同一个 `deliver()`；没有 `RESEND_API_KEY` 时回 failed / no-mail（本地没钥匙就用 `DEV_MAIL_URL`）。

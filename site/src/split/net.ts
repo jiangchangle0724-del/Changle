@@ -13,7 +13,7 @@
  */
 import { KINDS } from "./photos";
 import type { Address } from "./remind";
-import { asBook, asDone, asInvitations, asInviteSent, asItemsReply, asMine, asOwnMail, asPushed, asReadReply, asReminded, asRemindedAll, asSince, asSnapshot, asThanking, asThanks, isRecord, isText, type Mine, type Since } from "./shape";
+import { asAuto, asBook, asDone, asInvitations, asInviteSent, asItemsReply, asMine, asOwnMail, asPushed, asReadReply, asReminded, asRemindedAll, asSince, asSnapshot, asThanking, asThanks, isRecord, isText, type Mine, type Since } from "./shape";
 import type { Net, Reply } from "./syncer";
 
 const API = "/split/api";
@@ -333,3 +333,9 @@ export const bookNet = {
 export const thankNet = (id: string, key: string, transfer: string, lang: "zh" | "en", hand = false) =>
   fileAsk(`/ledgers/${id}/thank`, "POST", { ...signedIn(), [KEY_HEADER]: key }, read((x) => asThanking(x)), asJson({ transfer, lang, ...(hand ? { hand } : {}) }), "application/json");
 export const thanksNet = (id: string) => fileAsk(`/ledgers/${id}/thank`, "GET", signedIn(), read((x) => asThanks(x)));
+
+/** 过几天没转，自动提醒一次 (tools/split, autoRemind): how the signed-in account has it in a ledger; and switching it on, changing it, or off (days: 0), which answers with how it is then. */
+export const autoNet = {
+  read: (id: string) => fileAsk(`/ledgers/${id}/auto`, "GET", signedIn(), read(asAuto)),
+  write: (id: string, key: string, to: { days: number; skip: string[]; lang: "zh" | "en" } | { days: 0 }) => fileAsk(`/ledgers/${id}/auto`, "PUT", { ...signedIn(), [KEY_HEADER]: key }, read(asAuto), asJson(to), "application/json"),
+};

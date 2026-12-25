@@ -5,6 +5,7 @@
  * when it isn't that thing at all. Nothing here throws. (Whether an entry's sums are sound is the
  * core's business: it skips the ones that aren't.)
  */
+import { soundDays, type AutoState, type Mark } from "./autoplan";
 import { asLate, parseSent, type Sent, type Took } from "./changes";
 import type { Entry, Ledger, Member, Split } from "./core";
 import { isCategory, type Category } from "./categories";
@@ -210,6 +211,14 @@ export function asThanks(x: unknown, now = Date.now()): Record<string, Thanking>
     }),
   );
 }
+
+/** 过几天没转，自动提醒一次, as an account has it in a ledger (tools/split/src/room/protocol.ts, AutoReminds); null when what came isn't that. */
+export function asAuto(x: unknown): AutoState | null {
+  if (!isRecord(x) || !(x.days === null || soundDays(x.days)) || !Array.isArray(x.skip) || !isRecord(x.marks)) return null;
+  const marks = Object.entries(x.marks).flatMap(([who, m]): [string, Mark][] => (isRecord(m) ? [[who, Object.fromEntries(MARKED.flatMap((k) => (isSeq(m[k]) ? [[k, m[k]]] : [])))]] : []));
+  return { days: x.days, skip: x.skip.filter(isText), marks: Object.fromEntries(marks) };
+}
+const MARKED = ["hand", "self", "no", "told"] as const;
 
 /** Someone on changle.ca as the screens show them: their account, name, and photo (`av`: its version, 0 for none; `ac`: the colour of their letter). */
 export type Person = { id: string; name: string; av: number; ac?: number };
