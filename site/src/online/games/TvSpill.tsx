@@ -74,7 +74,7 @@ function Floor({ v, sound }: { v: SpillView; sound: boolean }) {
   return (
     <div className="sp-tv-floor" data-gear={beat.soon ?? beat.gear ?? undefined} key={v.phase === "play" ? "play" : v.phase}>
       {head ? <h2>{head}</h2> : <GearSign beat={beat} zh={zh} big />}
-      <ul className="sp-tv-bowls" data-many={shown.length > 5 || undefined}>
+      <ul className="sp-tv-bowls" data-many={shown.length > 5 || undefined} data-crowd={shown.length > 10 || undefined}>
         {shown.map((p) => {
           const seat = players.find((s) => s.id === p);
           const fell = v.phase === "play" ? v.fell.find((f) => f.pid === p) : v.phase === "result" ? last?.fell.find((f) => f.pid === p) : undefined;

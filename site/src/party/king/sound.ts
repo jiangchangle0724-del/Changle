@@ -8,6 +8,9 @@ import { burst, bus, crash, duck, kick, midiHz, note, snare, strike, tom, tone, 
 import { haptic as buzz } from "../../lib/sfx";
 import type { Cue } from "./stage/stage";
 
+/** The sounds of what this phone's own hand does. The rest is the show's: a big screen at the table has those to itself. */
+export const OWN: ReadonlySet<Cue> = new Set<Cue>(["tick", "notch", "drop", "pop", "flip", "stow"]);
+
 /** A tap in the hand, once a hand has touched the page (before that the browser won't, and complains). */
 const haptic = (pattern: number | number[]) => {
   if (navigator.userActivation?.hasBeenActive !== false) buzz(pattern);

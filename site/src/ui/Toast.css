@@ -2,7 +2,8 @@
   --ui-toast-tone: var(--color-text-2);
   position: fixed;
   z-index: 50;
-  top: calc(var(--safe-top) + var(--space-3));
+  /* (--screen-off: an iPhone whose screen is stuck where the keyboard had it draws what is pinned that much too high, lib/unstick.ts) */
+  top: calc(var(--safe-top) + var(--space-3) + var(--screen-off, 0px));
   left: 50%;
   transform: translateX(-50%);
   display: flex;

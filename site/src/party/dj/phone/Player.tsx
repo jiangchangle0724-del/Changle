@@ -21,7 +21,8 @@ function whose(v: DjView, zh: boolean, me: string, nameOf: (pid: string) => stri
   if (n.kind === "dj") return n.artist;
   if (n.kind === "wait" || n.kind === "end") return zh ? "电视上点「开始」就开场" : "Press Start on the TV";
   const by = n.r?.auto ? djBy(n.r, zh) : n.by === me ? (zh ? "你点的" : "Yours") : n.by ? (zh ? `${nameOf(n.by)} 点的` : `${nameOf(n.by)}'s`) : "";
-  return [n.artist, by].filter(Boolean).join(" · ");
+  // (a song on YouTube itself: the TV says it too, tv/OutScreen.tsx)
+  return [v.deck.song?.out ? (zh ? "在 YouTube 里放" : "On YouTube") : n.artist, by].filter(Boolean).join(" · ");
 }
 
 /** 上一曲, 暂停 or 播放, 切歌 (Steve on Nov 12: "手机上点完歌后可以直接在玩家手机上一键播放，切歌，暂停，上一曲"): what each can do now. */
@@ -35,7 +36,7 @@ function useKeys(v: DjView, g: G) {
     haptic(12);
     g(x);
   };
-  return { live, paused: !!d.paused, back: live && !moving && d.heard.length - (cur ? 1 : 0) > 0, skip: live && !moving && (!!d.song || !!d.up), press };
+  return { live, paused: !!d.paused, holds: live && (!d.song?.out || !!d.paused), back: live && !moving && d.heard.length - (cur ? 1 : 0) > 0, skip: live && !moving && (!!d.song || !!d.up), press };
 }
 
 function Keys({ v, g, zh, big = false }: { v: DjView; g: G; zh: boolean; big?: boolean }) {
@@ -46,7 +47,7 @@ function Keys({ v, g, zh, big = false }: { v: DjView; g: G; zh: boolean; big?: b
       <button type="button" className="djr-key" disabled={!k.back} onClick={() => k.press("prev")} aria-label={zh ? "上一曲" : "Previous"}>
         <SkipBack size={s} fill="currentColor" aria-hidden="true" />
       </button>
-      <button type="button" className="djr-key is-main" disabled={!k.live} onClick={() => k.press(k.paused ? "play" : "pause")} aria-label={k.paused ? (zh ? "播放" : "Play") : zh ? "暂停" : "Pause"}>
+      <button type="button" className="djr-key is-main" disabled={!k.holds} onClick={() => k.press(k.paused ? "play" : "pause")} aria-label={k.paused ? (zh ? "播放" : "Play") : zh ? "暂停" : "Pause"}>
         {k.paused ? <Play size={big ? 36 : 26} fill="currentColor" aria-hidden="true" /> : <Pause size={big ? 36 : 26} fill="currentColor" aria-hidden="true" />}
       </button>
       <button type="button" className="djr-key" disabled={!k.skip} onClick={() => k.press("next")} aria-label={zh ? "切歌" : "Next"}>
@@ -212,13 +213,13 @@ export function NowBody({ v, me, g, zh, nameOf }: { v: DjView; me: string; g: G;
       </div>
       <Scrub v={v} g={g} zh={zh} />
       <div className="djr-full-keys" role="group" aria-label={zh ? "播放控制" : "Playback"}>
-        <Jump back zh={zh} on={live && !!d.song} press={() => jump(-DECK.seekS)} />
+        <Jump back zh={zh} on={live && !!d.song && !d.song.out} press={() => jump(-DECK.seekS)} />
         <Keys v={v} g={g} zh={zh} big />
-        <Jump back={false} zh={zh} on={live && !!d.song} press={() => jump(DECK.seekS)} />
+        <Jump back={false} zh={zh} on={live && !!d.song && !d.song.out} press={() => jump(DECK.seekS)} />
       </div>
       {/* what the TV shows: the video over all of it, the dancer or not (Steve on Dec 24, her switch here) */}
       <div className="djr-wides">
-        {(d.song?.yt || d.song?.video) && (
+        {((d.song?.yt && !d.song.out) || d.song?.video) && (
           <button type="button" className="djr-wide is-video" aria-pressed={v.full} onClick={() => g("full", { on: !v.full })}>
             {v.full ? <Minimize2 size={20} aria-hidden="true" /> : <Maximize2 size={20} aria-hidden="true" />}
             {v.full ? (zh ? "缩回小窗" : "Smaller video") : zh ? "视频铺满电视" : "Full-screen video"}

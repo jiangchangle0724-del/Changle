@@ -484,10 +484,13 @@
   gap: 18px;
   width: 100%;
   height: 100%;
-  padding-top: 44px;
+  /* (under the game's name, which has the corner) */
+  padding: 92px 40px 16px;
 }
 .tio-tv-floor h2 {
-  font: 800 68px / 1.2 var(--font-display);
+  font: 800 60px / 1.2 var(--font-display);
+  text-align: center;
+  text-wrap: balance;
 }
 .tio-tv-floor h2[data-late] {
   color: var(--color-danger);
@@ -522,6 +525,13 @@
   gap: 40px;
   width: auto;
   font-size: 32px;
+}
+/* (five a side and more stand two by two) */
+.tio-tv-floor .tio-teams:has(li:nth-child(5)) {
+  grid-template-columns: repeat(2, 640px);
+}
+.tio-tv-floor .tio-teams ul:has(> :nth-child(5)) {
+  grid-template-columns: 1fr 1fr;
 }
 .tio-tv-floor .tio-teams h3 {
   font-size: 40px;

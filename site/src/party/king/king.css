@@ -60,6 +60,10 @@
   z-index: 61;
   overflow: hidden;
 }
+/* (a TV trying its 3D out behind the drawn court: the drawn one has the names) */
+.kg-court[data-mode="wait"] > .kg-tags {
+  visibility: hidden;
+}
 .kg-tag {
   position: absolute;
   left: 0;

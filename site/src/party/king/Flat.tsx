@@ -6,6 +6,7 @@ import litWide from "./art/lit-wide.webp";
 import tall from "./art/tall.webp";
 import wide from "./art/wide.webp";
 import type { Mood } from "./faceArt";
+import { placeOf } from "./place";
 import { hatSheet, paintGuest, paintHat, tallOf } from "./guestArt";
 import { paintSlip, PX, PY, SLIP_FACE, type SlipSide } from "./slipArt";
 import type { Cue, Guest, Show } from "./stage/stage";
@@ -68,11 +69,8 @@ export function Flat({
     const w = win.current;
     if (!el || !w) return;
     const read = () => {
-      const o = el.getBoundingClientRect();
-      const r = w.getBoundingClientRect();
-      const k = o.width / (el.clientWidth || o.width) || 1;
+      const n = placeOf(w, el, tv);
       setArea((a) => {
-        const n = { w: el.clientWidth, h: el.clientHeight, x: (r.left - o.left) / k, y: (r.top - o.top) / k, aw: r.width / k, ah: r.height / k };
         return Object.keys(n).every((x) => Math.abs(n[x as keyof typeof n] - a[x as keyof typeof a]) < 0.5) ? a : n;
       });
     };
@@ -85,7 +83,7 @@ export function Flat({
       watch.disconnect();
       window.removeEventListener("scroll", read);
     };
-  }, [win]);
+  }, [win, tv]);
 
   const mid = { x: area.x + area.aw / 2, y: area.y + area.ah / 2 };
   const land = area.w / area.h > 0.9;
@@ -165,12 +163,13 @@ export function Flat({
       const ids: number[] = [];
       // (the seal's heard as it touches the silk: kg-slam in king.css)
       const lag = at === "call" && !calm ? (show.lag ?? 0) * 1000 + 200 : 0;
+      const wait = calm || at === "cheer" ? 0 : (show.wait ?? 0) * 1000;
       if (at === "call") {
         ids.push(window.setTimeout(() => cue("seal"), lag));
-        if (!calm) ids.push(window.setTimeout(() => cue("found"), 900 + lag));
-      } else if (at === "toss") cue("toss");
+        if (!calm) ids.push(window.setTimeout(() => cue("found"), 900 + lag + wait));
+      } else if (at === "toss") ids.push(window.setTimeout(() => cue("toss"), wait));
       else cue("catch", 0.5);
-      const long = calm ? 60 : at === "call" ? 1300 + lag : at === "toss" ? 2300 : 1100;
+      const long = calm ? 60 : at === "call" ? 1300 + lag + wait : at === "toss" ? 2300 + wait : 1100;
       if (at === "toss") {
         // (told by the crown itself when it's down: a slow phone may start it late. The clock's only for one that never says)
         fallen.current = () => {
@@ -178,7 +177,7 @@ export function Flat({
           setLanded(true);
           cue("catch", show.wins ? 1 : 0);
         };
-        ids.push(window.setTimeout(() => fallen.current?.(), calm ? 40 : 1700));
+        ids.push(window.setTimeout(() => fallen.current?.(), calm ? 40 : 1700 + wait));
       }
       ids.push(window.setTimeout(() => onDone?.(at), long));
       return () => {
@@ -545,7 +544,7 @@ export function Flat({
             onAnimationEnd={() => fallen.current?.()}
             src={crownPic}
             alt=""
-            style={{ width: calledSize * 0.86, "--x": `${mid.x - calledSize * 0.43}px`, "--y": `${area.y + area.ah * 0.12}px`, "--to": `${mid.x + calledSize * (show.wins ? 0.72 : -0.72) - calledSize * 0.43}px`, "--down": `${frontY - calledSize * 1.52}px` } as CSSProperties}
+            style={{ width: calledSize * 0.86, animationDelay: `${show.wait ?? 0}s`, "--x": `${mid.x - calledSize * 0.43}px`, "--y": `${area.y + area.ah * 0.12}px`, "--to": `${mid.x + calledSize * (show.wins ? 0.72 : -0.72) - calledSize * 0.43}px`, "--down": `${frontY - calledSize * 1.52}px` } as CSSProperties}
           />
         </div>
       )}

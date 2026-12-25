@@ -4,13 +4,15 @@
  * YouTube by them (one search; of its videos, one that's a song: `songOf`) and tells the room (`found`); with
  * nothing found, or no key, it tells the room so too, and the song plays as the DJ's remix (the room
  * doesn't wait more than a few seconds either way: DECK.findMs). Only the songs that come up cost a
- * search. A song whose own video wouldn't play here gets another the same way (Dec 22: `lost`).
+ * search. A song whose own video wouldn't play here gets another the same way (Dec 22: `lost`). None that plays
+ * here, and one YouTube only plays itself is taken (Dec 25, out.ts): the big screen opens it there.
  */
 import { useEffect, useRef } from "react";
 import { firstOf, namesSong, starred, wordsOf } from "../../shared/dj/playlists";
 import { songOf, type YtHit } from "../../shared/dj/youtube";
 import type { DjView } from "../../shared/protocol";
-import { karaoke, ytSearch } from "./phone/youtube";
+import { THERES } from "./out";
+import { karaoke, playsThere, ytFind, ytNamed } from "./phone/youtube";
 
 export function useFindVideo(v: DjView, g: (x: string, data?: Record<string, unknown>) => void, speaking: boolean) {
   const up = v.deck?.up ?? null;
@@ -24,12 +26,19 @@ export function useFindVideo(v: DjView, g: (x: string, data?: Record<string, unk
     const text = want.text ?? "";
     const artist = firstOf(want.artist ?? "");
     const words = wordsOf({ t: text, a: artist });
-    void ytSearch(want.sing ? karaoke(words) : words).then(
-      (hits) => {
+    const is = (t: string) => namesSong(t, { t: text, a: artist });
+    // (the second look, for ones only YouTube plays, costs another search: when this one would leave the song with nothing)
+    void (want.sing ? ytFind(karaoke(words)) : ytNamed(words, starred(text) ? is : () => true)).then(
+      (r) => {
+        const hits = typeof r === "string" ? null : r.hits;
         // (one with the song's name on it first; a name 网易云 starred out a word of: only such a one, or it's any song of theirs)
         const of = (list: YtHit[]) => songOf(list, artist, want.lost);
-        const h = Array.isArray(hits) ? (of(hits.filter((x) => namesSong(x.t, { t: text, a: artist }))) ?? (starred(text) ? undefined : of(hits))) : undefined;
-        g("found", h ? { id, yt: [h.id, h.t, h.a] } : { id });
+        const h = Array.isArray(hits) ? (of(hits.filter((x) => is(x.t))) ?? (starred(text) ? undefined : of(hits))) : undefined;
+        if (h) return g("found", { id, yt: [h.id, h.t, h.a] });
+        const kept = typeof r === "string" ? [] : r.out.filter(playsThere);
+        const x = kept.find((o) => is(o.t)) ?? (starred(text) ? undefined : kept[0]);
+        const there = x ? [x.id, x.t, x.a] : want.lost && THERES.has(want.lost) ? [want.lost, text, artist] : null;
+        g("found", there ? { id, yt: there, out: true } : { id });
       },
       () => g("found", { id }),
     );

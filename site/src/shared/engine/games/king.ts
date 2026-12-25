@@ -3,8 +3,8 @@ import { fill, type T } from "../../../i18n";
 import type { KingOffer, KingView } from "../../protocol";
 import { clean, intIn, range, t, type Api, type GameDef } from "../api";
 
-/** The crown is in the air this long after a revolt before anyone's told to drink. */
-export const KING_TOSS_MS = 3400;
+/** The crown is in the air this long after a revolt before anyone's told to drink (with a big screen at the table it's down on the phones a second after that one: party/king/behind.ts). */
+export const KING_TOSS_MS = 4400;
 
 type S = {
   /** 2 since King's Game 2.0; a game saved before that has none (`mend`) */

@@ -17,6 +17,13 @@
   --gel: var(--ink);
 }
 
+/* (before it begins, the tap that begins it is the one that wakes the sound. The line that says there is none yet has
+   nothing to say then, and on a slow iPhone it would come into sight between the finger and the click, and Safari would
+   send no click: components/SoundNudge.tsx. A friend's first tap on the site is this one) */
+.game-screen:has(.dg.is-friend[data-phase="open"]) .sound-nudge {
+  display: none;
+}
+
 /* how many of its lines are up */
 .fr-lines {
   display: flex;
