@@ -209,9 +209,20 @@ export async function handOn({ dist, port, say, openUrl, blank = "/touch-setup.h
   /* ---------------- what a script asks for */
   const go = async (url) => {
     const was = now?.me;
-    if (now) await js(`(setTimeout(() => location.assign(${JSON.stringify(url)}), 0), 1)`).catch(() => {});
-    else await openUrl(url);
-    for (const end = Date.now() + 90_000; Date.now() < end; await wait(60)) if (now && now.me !== was) return;
+    const came = async (ms) => {
+      for (const end = Date.now() + ms; Date.now() < end; await wait(60)) if (now && now.me !== was) return true;
+      return false;
+    };
+    if (now) {
+      await js(`(setTimeout(() => location.assign(${JSON.stringify(url)}), 0), 1)`).catch(() => {});
+      if (await came(90_000 * Math.max(1, patience / 2))) return;
+    }
+    // (Safari has to start for the first page, and on a slow Mac it may forget what it was started for: told again)
+    for (let k = 0; !now && k < 4; k++) {
+      if (k) say("no page yet: once more");
+      await openUrl(url);
+      if (await came(90_000)) return;
+    }
     throw new Error(`${url} never came up`);
   };
   /** where the page lies on the glass */
