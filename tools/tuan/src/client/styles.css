@@ -9506,12 +9506,12 @@ html[data-step="back"]::view-transition-new(apply-step) {
   min-width: 0;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .invite-from {
+  .invite-from-words {
     animation: rise var(--dur-enter) var(--ease-out) both;
   }
 }
 
-/* 邀请有礼 (Stamps.tsx, Order.tsx): what a shop gives for a new friend, under 邀朋友一起拼's faces */
+/* 邀请有礼 (Order.tsx): what a shop gives for a new friend, under the faces of 邀朋友一起拼 */
 .invite-reward {
   display: flex;
   align-items: flex-start;
@@ -9521,12 +9521,14 @@ html[data-step="back"]::view-transition-new(apply-step) {
   font-size: var(--text-sm);
   font-weight: 700;
 }
-.invite-reward span {
+.invite-reward > :last-child {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.invite-reward svg {
+.invite-reward > :first-child {
   flex-shrink: 0;
+}
+.invite-reward svg {
   margin-top: var(--space-1);
 }
 

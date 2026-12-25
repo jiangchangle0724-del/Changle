@@ -39,7 +39,7 @@ import { BookCard } from "./BookCard";
 import { CustomCard, IconMade, leastFrom } from "./CustomCard";
 import { Announce, brandStyle, Ghosts, IconClock, IconNext, IconPhoto, IconSearch, initial, Keep, kindWord, Lines, money, PayHow, PermitsLine, Reach, Rests, Roll, Sheet, svg, TopBar, Translated, useLang, useTitle } from "./common";
 import { BadgeStack, HealthMark } from "./Badges";
-import { DemoBanner, SmallPicture } from "./ShopParts";
+import { DemoBanner, InviteFrom, SmallPicture, useInvite } from "./ShopParts";
 import type { Worn } from "./Mirror";
 
 /** The cover shown by the shop and warmed on the way in. */
@@ -237,6 +237,8 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
   const [pastName, setPastName] = useState(false);
   const nameRef = useRef<HTMLHeadingElement>(null);
   const storeId = page?.store?.id ?? null;
+  // 邀请有礼: opened from a friend's link, whose it is (T143)
+  const invite = useInvite(given || previewing || mirrored ? null : storeId);
   useEffect(() => {
     if (!storeId) return;
     setCart(savedCart(storeId));
@@ -615,6 +617,7 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
         {/* Group buys and a shelf hidden by the remembered filter still need a way to clear it. */}
         {(!store?.goods.length || !look.parts.includes("goods")) && (!page.booking || store || page.offers.length > 0) && <PickupLine {...pickup} choices={choices} />}
         {pickup.active && !store && !open.length && !page.booking && <p class="hint">{t("noPickupMatch")}</p>}
+        {invite !== null && <InviteFrom invite={invite} shop />}
         {shop.tagline && <p class="shop-tagline">{shop.tagline}</p>}
         {/* 店铺公告: the line the shop hung, while it hangs */}
         <Rests away={shop.away} now={page.now} />

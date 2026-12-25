@@ -1391,6 +1391,12 @@ that asked to hear of that order are told at once ("李* 跟你一起拼了"). T
 came, as faces with their names kept short; the friend's says whose link it was. The merchant's
 order cards say whose link each came from and how many each brought.
 
+An order of a shop's own goods sends the shop's page (`/tuan/s/<shop>?from=<ref>`, T143; `useInvite` in `ui/ShopParts.tsx`
+is both pages'), which says at its top who sent them (its place is there from the first, so nothing moves as the name comes);
+the words then are of the shop, not of a group buy (李* 从你的链接下单了, 是 王*美 推荐你来的). A shop has one front: the way back from such an order, and the link and
+the text its people copy for those goods, go there too, not to the goods' own page (`/tuan/t/<store>`), where old links
+still lead.
+
 ## 邀请有礼
 
 A shop may thank buyers whose link brings it a new customer (Steve's "继续", 2026-12-04; the shop's

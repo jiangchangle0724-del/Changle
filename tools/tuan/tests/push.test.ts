@@ -215,6 +215,10 @@ describe("what a phone is told", () => {
     expect(reviewAskMessage("en", book(), order)).toMatchObject({ t: "How was your order?", b: "大米团（测试） · 本周大米团 · 周五到货 · Tap to review it" });
     expect(joinMessage("zh", book(), "ABC123", "李*")).toEqual({ t: "李* 跟你一起拼了", b: "大米团（测试） · 本周大米团 · 周五到货", u: "/tuan/o/ABC123", g: "join-ABC123" });
     expect(joinMessage("en", book(), "ABC123", "李*").t).toBe("李* joined your group buy");
+    // (a shop's own goods: nobody 拼 anything, T143)
+    const shop = book();
+    shop.offer.kind = "store";
+    expect(["zh", "en"].map((lang) => joinMessage(lang as "zh" | "en", shop, "ABC123", "李*").t)).toEqual(["李* 从你的链接下单了", "李* ordered from your link"]);
   });
 
   it("a good someone kept (收藏提醒): what it costs now and what it cost, where it's sold, how long a sale has left; its page on a tap", () => {

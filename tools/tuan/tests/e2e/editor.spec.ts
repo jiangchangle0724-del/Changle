@@ -817,7 +817,7 @@ test("on a shop's page its goods go into the cart from their tiles and the cart 
   await expect(merchant.locator(".sheet-table tbody tr")).toContainText("土鸡蛋 30 枚");
   // its group-chat text: by its name, any day, no closing time
   await merchant.getByRole("button", { name: "复制商品文案" }).click();
-  expect(((await copied(merchant)) ?? "").split("\n").slice(0, 6)).toEqual(["五常大米 10kg · $38/袋", "随时下单", "3 个取货点，点链接选", `${baseURL}/tuan/t/${id}`, "", `【${name}】店里的商品`]);
+  expect(((await copied(merchant)) ?? "").split("\n").slice(0, 6)).toEqual(["五常大米 10kg · $38/袋", "随时下单", "3 个取货点，点链接选", `${baseURL}/tuan/s/${slug}`, "", `【${name}】店里的商品`]);
   // its poster is its shop's
   await merchant.getByRole("button", { name: "生成海报" }).click();
   await expect(merchant.locator("img.poster-img")).toBeVisible({ timeout: 15_000 });
