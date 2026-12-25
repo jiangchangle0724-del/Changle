@@ -13,7 +13,19 @@ import { say, SENTENCE_SAYS } from "./words";
 export type Contact = { phone: string; email: string };
 
 /** What a reminder says: the debt, then (when there are) what is added when it waits, how to pay and where the ledger is to look at. */
-export type Reminder = { who: string; ledger: string; amount: string; /** about 利息, when the ledger has it (interest.ts, lateAsk) */ late?: string; pay?: string; link?: string | null };
+export type Reminder = {
+  who: string;
+  ledger: string;
+  amount: string;
+  /** whom it is to be transferred to, when that isn't whoever sends the reminder (owing.ts) */
+  to?: string;
+  /** more than one transfer: each, to whom, how much, and how they take money (`amount` is all of it) */
+  each?: { to: string; amount: string; pay?: string }[];
+  /** about 利息, when the ledger has it (interest.ts, lateAsk) */
+  late?: string;
+  pay?: string;
+  link?: string | null;
+};
 
 const CONTACTS = "lazysusan.split.contacts.v1";
 const REMINDED = "lazysusan.split.reminded.v1";
@@ -116,10 +128,12 @@ export const dialOf = (s: string) => `${s.trim().startsWith("+") ? "+" : ""}${s.
 
 /** The reminder itself, friendly: the debt, then how to pay and where to look, each on a line of its own. */
 export function reminderText(r: Reminder, lang: Lang): string {
+  const said = { who: r.who, ledger: r.ledger, amount: r.amount };
   return [
-    say(lang, "remindText", { who: r.who, ledger: r.ledger, amount: r.amount }),
+    r.each ? say(lang, "remindTextMany", { ...said, n: r.each.length }) : r.to ? say(lang, "remindTextFor", { ...said, to: r.to }) : say(lang, "remindText", said),
+    ...(r.each ?? []).map(({ to, amount, pay }) => (pay ? say(lang, "remindTextEachPay", { to, amount, pay }) : say(lang, "remindTextEach", { to, amount }))),
     ...(r.late ? [r.late] : []),
-    ...(r.pay ? [say(lang, "remindTextPay", { pay: r.pay })] : []),
+    ...(r.pay ? [r.to ? say(lang, "planPay", { who: r.to, pay: r.pay }) : say(lang, "remindTextPay", { pay: r.pay })] : []),
     ...(r.link ? [say(lang, "remindTextLink", { link: r.link })] : []),
   ].join("\n");
 }

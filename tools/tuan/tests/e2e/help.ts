@@ -58,6 +58,22 @@ export async function shopOf(request: APIRequestContext, kind: string, names: st
   expect(saved.ok(), await saved.text()).toBe(true);
   return { slug, name, id };
 }
+/** Pictures that differ, as a phone's album has them: small squares, each of its own color. */
+export const pictures = (n: number) =>
+  Array.from({ length: n }, (_, at) => {
+    const side = 16;
+    const dots = Buffer.alloc(side * side * 3, Buffer.from([40 + at * 70, 200 - at * 60, 120]));
+    const head = Buffer.alloc(54);
+    head.write("BM");
+    head.writeUInt32LE(54 + dots.length, 2);
+    head.writeUInt32LE(54, 10);
+    head.writeUInt32LE(40, 14);
+    head.writeInt32LE(side, 18);
+    head.writeInt32LE(side, 22);
+    head.writeUInt16LE(1, 26);
+    head.writeUInt16LE(24, 28);
+    return { name: `${at}.bmp`, mimeType: "image/bmp", buffer: Buffer.concat([head, dots]) };
+  });
 /** Everything the merchant sees of a group buy. */
 export const sheets = async (request: APIRequestContext, id: string) => (await (await request.get(`/tuan/api/my/offers/${id}`, { headers: as(SESSION.leader) })).json()) as MyOfferPage;
 

@@ -35,6 +35,7 @@ import { thankSoon, useThanks, type Soon } from "./mailbook";
 import { MailRow } from "./Mails";
 import { tonesOf } from "./people";
 import { paidId } from "./ops";
+import { stillOwing } from "./owing";
 import { PaidSheet, useTakeBack } from "./Paid";
 import { copyText, FromTo, keepInSight, KindMark, Tick, tokenMs, useKeyboardUp } from "./parts";
 import { PayCodeSet, PayCodeShow } from "./PaymentCode";
@@ -43,6 +44,7 @@ import { makeViewLink } from "./ViewLink";
 import { HubChoice } from "./Hub";
 import { isStale, type Made } from "./picture";
 import { Remind, remindedWhen } from "./Reminder";
+import { RemindAllRow, worthAll } from "./RemindAll";
 import { change, timings } from "./reveal";
 import { throwLights } from "./lights";
 import { record } from "./syncing";
@@ -64,6 +66,7 @@ export function SettleView({
   ledgerKey,
   onServer,
   signedIn,
+  owner,
   onMails,
   onReview,
 }: {
@@ -79,6 +82,8 @@ export function SettleView({
   onServer?: boolean;
   /** a changle.ca account is signed in here: with the ledger on the server, the site sends a reminder's email, and a thank-you's */
   signedIn?: boolean;
+  /** this phone's owner started the ledger: they can remind everyone in it (RemindAll.tsx) */
+  owner?: boolean;
   /** 大家的邮箱: the page opens it (Mails.tsx) */
   onMails?: () => void;
   /** 账本回顾: the page opens it (a 查看链接 has none) */
@@ -147,6 +152,9 @@ export function SettleView({
   const mails = !!signedIn && !!onServer && !viewing;
   const thanked = useThanks(ledger.id, mails && !!me && ledger.entries.some((e) => e.kind === "transfer" && !e.gone && !e.moved && e.to === me));
   const keepMail = useRef<(() => void) | null>(null);
+  // 提醒还没转的人, in one go; then a line of the list needn't say it can be tapped for that
+  const asks = useMemo(() => (me && !viewing ? stillOwing(ledger, me, !!owner) : []), [ledger, me, viewing, owner]);
+  const askAll = worthAll(asks, me);
   // the stamp lands only when the last transfer is marked while this page is open; a ledger opened
   // already square just shows it
   // (with whoever has paid already in it, whether that was one of the plan's own transfers or not)
@@ -268,8 +276,8 @@ export function SettleView({
     if (went) return say(lang, "movedTo", { name: went.name });
     if (r.paid) return say(lang, thanked?.[r.paid]?.state === "sent" ? "paidThanked" : "paid");
     if (viewing || !me) return say(lang, "notPaid");
-    if (r.to === me) return remindedWhen(ledger.id, r.from, lang) || say(lang, "rowRemind");
-    if (r.from !== me) return "";
+    if (r.to === me) return remindedWhen(ledger.id, r.from, lang) || (askAll ? "" : say(lang, "rowRemind"));
+    if (r.from !== me) return owner ? remindedWhen(ledger.id, r.from, lang) : "";
     const to = ledger.members.find((m) => m.id === r.to);
     return to?.pay || say(lang, to?.code ? "rowScan" : "rowPay");
   };
@@ -373,6 +381,18 @@ export function SettleView({
           </header>
         )}
         {shown.steps.length > 0 && <ul className="split-rows">{shown.steps.map((s, i) => row(s, `${s.from}-${s.to}-${i}`))}</ul>}
+        {!square && me && !viewing && (
+          <RemindAllRow
+            ledger={ledger}
+            all={asks}
+            me={me}
+            lang={lang}
+            now={now}
+            ledgerKey={onServer ? ledgerKey : undefined}
+            mails={!!signedIn && !!onServer}
+            onSent={() => setReminded((n) => n + 1)}
+          />
+        )}
         {!square && <LateRow ledger={ledger} plan={plan} me={me} lang={lang} now={now} mayChange={mayChange} />}
         {!square && mails && mayChange && onMails && shown.steps.some((s) => s.to === me) && <MailRow ledger={ledger} me={me} lang={lang} onOpen={onMails} />}
       </div>

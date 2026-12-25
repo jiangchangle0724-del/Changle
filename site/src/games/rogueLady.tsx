@@ -30,8 +30,11 @@ const FILM: Record<LadyMove, { long: number; still: number }> = {
   dance: { long: 1.6, still: 5 },
   toast: { long: 2.6, still: 11 },
 };
-/** When a kiss leaves her lips, and when it lands (both in shares of the move). */
-const KISS = { goes: 0.44, lands: 0.67 };
+/** Where in the move a kiss leaves her lips; it is on its way for this long, in seconds. */
+const KISS = { goes: 0.42, flies: 0.6 };
+/** And in the line where she gives one, when it is heard (seconds in, on the tape of 12-24): her fingers stay on her lips until then. */
+const SMACK: Record<string, { zh: number; en: number }> = { kiss: { zh: 2.5, en: 2.2 } };
+const kissAt = (id: string, lang: "zh" | "en") => SMACK[id]?.[lang] ?? FILM.kiss.long * KISS.goes;
 
 const reels = new Map<LadyMove, HTMLImageElement>();
 function reel(move: LadyMove): HTMLImageElement {
@@ -51,8 +54,9 @@ export function warmMove(id: string) {
   reel(ladyLine(id)?.move ?? "wink");
 }
 
-/** One move, over and over. `onReady`: there is something of her to see. */
-function Film({ move, onReady }: { move: LadyMove; onReady: () => void }) {
+/** One move, over and over. `kiss`: when she lets one go, for the move that has one; it starts over with every line (`n`). `onReady`: there is something of her to see. */
+function Film({ move, kiss, n, onReady }: { move: LadyMove; kiss: number; n: number; onReady: () => void }) {
+  const turn = move === "kiss" ? n : 0;
   const ref = useRef<HTMLCanvasElement>(null);
   const ready = useRef(onReady);
   ready.current = onReady;
@@ -61,6 +65,8 @@ function Film({ move, onReady }: { move: LadyMove; onReady: () => void }) {
     const cx = cv?.getContext("2d");
     if (!cv || !cx) return;
     const { long, still } = FILM[move];
+    // (she is speaking already: her moves keep to that, however long the picture takes to come)
+    const from = performance.now();
     let raf = 0;
     let gone = false;
     let sheet: ImageBitmap | HTMLImageElement | null = null;
@@ -78,12 +84,14 @@ function Film({ move, onReady }: { move: LadyMove; onReady: () => void }) {
       show(reduced() ? still : 0);
       ready.current();
       if (reduced()) return;
-      const from = performance.now();
       let shown = 0;
       const tick = (now: number) => {
         raf = requestAnimationFrame(tick);
-        const n = Math.floor((Math.max(0, now - from) / 1000 / long) * FRAMES) % FRAMES;
-        if (n !== shown) show((shown = n));
+        const t = Math.max(0, now - from) / 1000;
+        // (the first time round, up to the kiss, she takes as long as she needs to say what comes before it)
+        const at = move !== "kiss" ? t / long : t < kiss ? (t / kiss) * KISS.goes : KISS.goes + (t - kiss) / long;
+        const f = Math.floor(at * FRAMES) % FRAMES;
+        if (f !== shown) show((shown = f));
       };
       raf = requestAnimationFrame(tick);
     })();
@@ -92,7 +100,7 @@ function Film({ move, onReady }: { move: LadyMove; onReady: () => void }) {
       cancelAnimationFrame(raf);
       if (sheet && "close" in sheet) sheet.close();
     };
-  }, [move]);
+  }, [move, kiss, turn]);
   return <canvas ref={ref} width={CELL.w} height={CELL.h} />;
 }
 
@@ -124,11 +132,11 @@ export function Lady({ id, n, lang }: { id: string; n: number; lang: "zh" | "en"
         ))}
         <div className="xj-in">
           <div className="xj-hop" key={n}>
-            <Film move={move} onReady={() => setHere(true)} />
+            <Film move={move} kiss={kissAt(id, lang)} n={n} onReady={() => setHere(true)} />
           </div>
         </div>
       </div>
-      {move === "kiss" && here && <img key={`k${n}`} className="xj-blown" src={`${HER}/lips.webp`} alt="" draggable={false} aria-hidden="true" style={{ "--at": `${FILM.kiss.long * KISS.goes}s` } as CSSProperties} />}
+      {move === "kiss" && here && <img key={`k${n}`} className="xj-blown" src={`${HER}/lips.webp`} alt="" draggable={false} aria-hidden="true" style={{ "--at": `${kissAt(id, lang)}s`, "--flies": `${KISS.flies}s` } as CSSProperties} />}
     </div>
   );
 }
@@ -179,7 +187,7 @@ export function useLady(pen: unknown) {
       if (aloud) sfx.whoosh(0.25);
       haptic([8, 30, 8]);
       timers.current.push(window.setTimeout(() => setNow((was) => was && { ...was, talking: false }), long * 1000 + 300));
-      if (line.move === "kiss") timers.current.push(window.setTimeout(() => setNow((was) => was && { ...was, kissed: true }), FILM.kiss.long * KISS.lands * 1000));
+      if (line.move === "kiss") timers.current.push(window.setTimeout(() => setNow((was) => was && { ...was, kissed: true }), (kissAt(id, lang) + KISS.flies) * 1000));
       return long;
     },
     [pen, lang],

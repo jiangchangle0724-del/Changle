@@ -6,8 +6,11 @@ She comes with the 2 (陪酒): `hi` when the card turns up, `come` when somebody
 rest (`more`, fetched when somebody first has to drink) when a table asks for her while they drink. A line
 that has to do with drinking is not said at a table with a penalty of its own.
 
-Her voice is no real person's: Kokoro (Apache-2.0, LICENSES.md), the lowest and airiest of its women
-(measured, all fifty-five), acted afterwards with a vocoder: a wider melody, the last syllable held and
+Her voice is no real person's. Since 12-24 it is MiniMax's (Steve: 用), recorded on his account by
+scripts/rogue_lady_voices.ts, which costs money; this puts the recordings on her tapes, which doesn't:
+  python scripts/rogue_lady.py --from <the run's folder> --take zhA,en1 [--check <SenseVoice's folder>]
+Without --from she is said by Kokoro (Apache-2.0, LICENSES.md), for nothing: the lowest and airiest of its
+women (measured, all fifty-five), acted afterwards with a vocoder: a wider melody, the last syllable held and
 bent, more breath in it, pauses to be looked at in. Set-up as for scripts/rogue_voice.py, and:
   pip install pyworld librosa "setuptools<81"
   python scripts/rogue_lady.py <the models' folder> [--check <SenseVoice's folder>] [--voice A|B|C] [--out <folder>]
@@ -24,6 +27,8 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(HERE, "public/sounds/rogue")
 TS = os.path.join(HERE, "src/games/rogueLadyLines.ts")
 GAP = 0.25
+# a new recording gets a new name: phones keep a sound for four hours, and the old one doesn't fit the new places
+TAKE = 2
 
 # id: (Chinese, English, what she does while she says it, does it speak of drinking). The moves: rogue_lady in scripts/art.
 LINES = {
@@ -35,7 +40,7 @@ LINES = {
         "hi5": ("谁受罚，我就陪谁。", "Whoever pays, I'm right beside them.", "", False),
         "come1": ("老板，我来啦。", "Right here, boss.", "", False),
         "come2": ("叫我呀？", "You called?", "", False),
-        "come3": ("我来陪你了。", "I'm coming, darling.", "", False),
+        "come3": ("我来陪你了。", "On my way, darling.", "", False),
     },
     "more": {
         "blush": ("脸红了？是酒，还是我呀？", "Are you blushing? Is it the drink, or is it me?", "wink", True),
@@ -166,16 +171,33 @@ def close(x):
         return sf.read(b, dtype="float32")[0]
 
 
-def main():
-    from kokoro_onnx import Kokoro
-    from misaki import zh
+def recorded(path):
+    """A line recorded for her: the quiet at both ends off, a little closer to the microphone, as loud as the host."""
+    rate = sf.info(path).samplerate
+    ends = "silenceremove=start_periods=1:start_threshold=-48dB:start_silence=0.03,areverse,silenceremove=start_periods=1:start_threshold=-48dB:start_silence=0.12,areverse"
+    chain = f"highpass=f=70,{ends},equalizer=f=170:t=q:w=0.9:g=2,highshelf=f=9000:g=1.5,deesser=i=0.2,acompressor=threshold=-20dB:ratio=2.2:attack=10:release=160:makeup=2"
+    with tempfile.TemporaryDirectory() as d:
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", path, "-af", chain, "-ar", str(rate), "-ac", "1", f"{d}/a.wav"], check=True)
+        # (loudnorm wants three seconds to judge by, and most lines are shorter: measured looped, then turned up by that much)
+        said = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-stream_loop", "3", "-i", f"{d}/a.wav", "-af", "ebur128", "-f", "null", "-"], capture_output=True, text=True).stderr
+        loud = float(said.rsplit("I:", 1)[1].split("LUFS")[0])
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", f"{d}/a.wav", "-af", f"volume={-16 - loud:.2f}dB,alimiter=limit=0.85:level=false", "-ar", str(rate), f"{d}/b.wav"], check=True)
+        return sf.read(f"{d}/b.wav", dtype="float32")[0], rate
 
-    models = sys.argv[1]
+
+def main():
     arg = lambda name, other: sys.argv[sys.argv.index(name) + 1] if name in sys.argv else other
     who, out, check = arg("--voice", "A"), arg("--out", OUT), arg("--check", None)
-    first = Kokoro(f"{models}/kokoro-v1.0.onnx", f"{models}/voices-v1.0.bin")
-    chinese = Kokoro(f"{models}/kokoro-v1.1-zh.onnx", f"{models}/voices-v1.1-zh.bin", vocab_config=f"{models}/config-zh.json")
-    new, old = zh.ZHG2P(version="1.1"), zh.ZHG2P()
+    folder, take = arg("--from", None), dict(zip(("zh", "en"), arg("--take", ",").split(",")))
+    rate = RATE
+    if not folder:
+        from kokoro_onnx import Kokoro
+        from misaki import zh
+
+        models = sys.argv[1]
+        first = Kokoro(f"{models}/kokoro-v1.0.onnx", f"{models}/voices-v1.0.bin")
+        chinese = Kokoro(f"{models}/kokoro-v1.1-zh.onnx", f"{models}/voices-v1.1-zh.bin", vocab_config=f"{models}/config-zh.json")
+        new, old = zh.ZHG2P(version="1.1"), zh.ZHG2P()
     hear = None
     if check:
         import sherpa_onnx
@@ -184,7 +206,7 @@ def main():
 
         def hear(x):
             s = ears.create_stream()
-            s.accept_waveform(RATE, np.concatenate([np.zeros(6000, np.float32), x, np.zeros(6000, np.float32)]))
+            s.accept_waveform(rate, np.concatenate([np.zeros(6000, np.float32), x, np.zeros(6000, np.float32)]))
             ears.decode_stream(s)
             return s.result.text
 
@@ -202,18 +224,21 @@ def main():
     files = {}
     for k, lang in enumerate(("zh", "en")):
         for part, lines in LINES.items():
-            rng, at, sound, table = np.random.default_rng(24), 0.1, [np.zeros(int(0.1 * RATE), np.float32)], {}
+            rng, sound, table = np.random.default_rng(24), [], {}
             for name, words in lines.items():
-                x = close(act(straight(lang, words[k]), words[k], rng))
+                if folder:
+                    x, rate = recorded(os.path.join(folder, take[lang], f"{name}.wav"))
+                else:
+                    x = close(act(straight(lang, words[k]), words[k], rng))
                 if hear:
-                    print(lang, name, round(len(x) / RATE, 2), words[k], "->", hear(x), flush=True)
-                table[name] = (round(at, 3), round(len(x) / RATE, 3))
-                sound += [x, np.zeros(int(GAP * RATE), np.float32)]
-                at += (len(x) + int(GAP * RATE)) / RATE
-            name = f"lady-{lang}{'' if part == 'hi' else '-more'}"
+                    print(lang, name, round(len(x) / rate, 2), words[k], "->", hear(x), flush=True)
+                sound += [np.zeros(int((GAP if sound else 0.1) * rate), np.float32), x]
+                table[name] = (round((sum(map(len, sound)) - len(x)) / rate, 3), round(len(x) / rate, 3))
+            sound.append(np.zeros(int(GAP * rate), np.float32))
+            name = f"lady{TAKE}-{lang}{'' if part == 'hi' else '-more'}"
             with tempfile.TemporaryDirectory() as d:
-                sf.write(f"{d}/a.wav", np.concatenate(sound), RATE)
-                subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", f"{d}/a.wav", "-c:a", "libmp3lame", "-b:a", "56k", "-ac", "1", f"{out}/{name}.mp3"], check=True)
+                sf.write(f"{d}/a.wav", np.concatenate(sound), rate)
+                subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", f"{d}/a.wav", "-c:a", "libmp3lame", "-b:a", "64k" if folder else "56k", "-ac", "1", f"{out}/{name}.mp3"], check=True)
             files[lang, part] = (f"/sounds/rogue/{name}.mp3", table)
     if out != OUT:
         return

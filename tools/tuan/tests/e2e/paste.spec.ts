@@ -4,29 +4,13 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { SESSION } from "../accounts.ts";
-import { as, fits, offerOf, phone, putAway, shopOnly, start } from "./help.ts";
+import { as, fits, offerOf, phone, pictures, putAway, shopOnly, start } from "./help.ts";
 
 test.afterEach(putAway);
 const merchant = { session: SESSION.leader };
 const headers = as(SESSION.leader);
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const field = (page: Page, name: string) => page.locator(`[name="${name}"]`);
-/** Pictures that differ, as a phone's album has them: small squares, each of its own color. */
-const pictures = (n: number) =>
-  Array.from({ length: n }, (_, at) => {
-    const side = 16;
-    const dots = Buffer.alloc(side * side * 3, Buffer.from([40 + at * 70, 200 - at * 60, 120]));
-    const head = Buffer.alloc(54);
-    head.write("BM");
-    head.writeUInt32LE(54 + dots.length, 2);
-    head.writeUInt32LE(54, 10);
-    head.writeUInt32LE(40, 14);
-    head.writeInt32LE(side, 18);
-    head.writeInt32LE(side, 22);
-    head.writeUInt16LE(1, 26);
-    head.writeUInt16LE(24, 28);
-    return { name: `${at}.bmp`, mimeType: "image/bmp", buffer: Buffer.concat([head, dots]) };
-  });
 const LIST = `【周末小厨房】周六自取🥟
 1️⃣ 手工猪肉白菜水饺（50个/袋）$22
 2️⃣ 梅菜扣肉 $18/份

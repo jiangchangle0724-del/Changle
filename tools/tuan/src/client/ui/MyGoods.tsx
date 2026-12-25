@@ -4,28 +4,48 @@
 // what's running low (库存, T126: a tap puts more of it there) and what sells best.
 import type { MyOffer } from "../../api";
 import { can } from "../../engine/helpers";
+import type { ComponentChildren } from "preact";
+import { useEffect, useState } from "preact/hooks";
 import { t, type Key } from "../i18n";
-import { IconNext } from "./common";
+import { replaceAddress } from "../nav";
+import { IconNext, IconPhoto } from "./common";
 import { IconBox } from "./icons-my";
 import { Columns, Desk, useWide, type DeskAt } from "./Desk";
 import { offerState } from "./My";
 import { OfferRow, SellWays, TopWay } from "./Lists";
+import { useSoon } from "./soon";
 import { LowRows, useStock } from "./StockBar";
 
 /** Those that are over are folded away once there are more than this many. */
 const OVER_SHOWN = 2;
 
 export function MyGoods() {
+  // (sent here to add photos, from 推上首页 with nothing it can put there: opened once, the address its own again)
+  const [asked] = useState(() => new URLSearchParams(location.search).get("open"));
+  useEffect(() => {
+    if (asked === null) return;
+    const url = new URL(location.href);
+    url.searchParams.delete("open");
+    replaceAddress(url.pathname + url.search);
+  }, []);
   return (
     <Desk at="goods" title={t("wbGoods")}>
-      {(desk) => <GoodsAt key={desk.shop.slug} desk={desk} />}
+      {(desk) => <GoodsAt key={desk.shop.slug} desk={desk} asked={asked === "pictures"} />}
     </Desk>
   );
 }
 
-function GoodsAt({ desk: { shop, now, came, looking, say, load } }: { desk: DeskAt }) {
+function GoodsAt({ desk: { shop, now, came, looking, say, load }, asked }: { desk: DeskAt; /** for the photos to add */ asked: boolean }) {
   const wide = useWide();
   const stock = useStock({ shop, looking, say, load });
+  // 一次加好照片 (T132): the goods that have none, while there are any
+  const bare = !looking && can(shop.rights, "goods") ? (shop.bare ?? 0) : 0;
+  const pictures = useSoon(() => import("./PictureSheet"), bare > 0);
+  const [adding, setAdding] = useState<typeof import("./PictureSheet") | null>(null);
+  const addPictures = () => pictures.get(setAdding, () => say(t("netDown")));
+  useEffect(() => {
+    if (asked && bare > 0) addPictures();
+  }, []);
   const shelf = shop.offers.find((offer) => offer.kind === "store");
   const groups = shop.offers.filter((offer) => offer !== shelf);
   const by = (state: ReturnType<typeof offerState>) => groups.filter((offer) => offerState(offer, now) === state);
@@ -48,13 +68,14 @@ function GoodsAt({ desk: { shop, now, came, looking, say, load } }: { desk: Desk
       {!looking && <SellWays shop={shop} />}
       {/* 推上首页 (MyTop.tsx): once there's something to sell */}
       {!looking && shop.status !== "pending" && can(shop.rights, "goods") && shop.offers.some((offer) => offerState(offer, now) === "open") && <TopWay slug={shop.slug} />}
+      {bare > 0 && <Chore icon={<IconPhoto />} title={t("picWay", { n: bare })} line={t("picWayLine")} onClick={addPictures} busy={pictures.coming} />}
       {shelf && (
         <section class="wb-part" aria-labelledby="wb-shelf">
           <h2 class="wb-part-title" id="wb-shelf">
             {t("firstShelf")}
           </h2>
           {list([shelf])}
-          {stock.may && shelf.goods > 0 && <StockWay onClick={() => stock.show(shelf.id)} busy={stock.coming} />}
+          {stock.may && shelf.goods > 0 && <Chore icon={<IconBox />} title={t("stockTitle")} line={t("stockWay")} onClick={() => stock.show(shelf.id)} busy={stock.coming} />}
         </section>
       )}
       {parts.map(
@@ -118,18 +139,29 @@ function GoodsAt({ desk: { shop, now, came, looking, say, load } }: { desk: Desk
     <>
       {wide && (low.length > 0 || best.length > 0) ? <Columns main={lists} side={numbers} /> : [lists, numbers]}
       {stock.sheet}
+      {adding && (
+        <adding.PictureSheet
+          slug={shop.slug}
+          onClose={() => setAdding(null)}
+          onSaved={(n) => {
+            setAdding(null);
+            say(t("picSaved", { n }));
+            void load();
+          }}
+        />
+      )}
     </>
   );
 }
 
-/** 库存: what's there now of all the shop sells any day, counted in one place. */
-function StockWay({ onClick, busy }: { onClick: () => void; busy: boolean }) {
+/** What's done to all of a shop's goods in one place, a card of its own: 库存, what's there now of each; 加照片, for those without. */
+function Chore({ icon, title, line, onClick, busy }: { icon: ComponentChildren; title: string; line: string; onClick: () => void; busy: boolean }) {
   return (
-    <button type="button" class="wb-row wb-stock" aria-busy={busy ? "true" : undefined} onClick={onClick}>
-      <IconBox />
+    <button type="button" class="wb-row wb-chore" aria-busy={busy ? "true" : undefined} onClick={onClick}>
+      {icon}
       <span>
-        {t("stockTitle")}
-        <span class="hint">{t("stockWay")}</span>
+        {title}
+        <span class="hint">{line}</span>
       </span>
       <IconNext size={16} />
     </button>

@@ -270,9 +270,9 @@ test.describe("13 · the shop's first screen", () => {
       // (no picture: a row is its words alone)
       await expect(first.locator(".good-pic")).toHaveCount(0);
       await expect(first.locator(".good-price")).toContainText("$8.50");
-      await first.locator("a.add").click();
-      await page.locator(".dock .detail-add").click();
-      await expect(page.getByRole("dialog")).toBeVisible();
+      await first.locator("button.add").click();
+      await expect(page.getByRole("dialog", { name: "Loose tea" })).toBeVisible();
+      await fits(page, "how much of it, at 320");
     });
   }
 

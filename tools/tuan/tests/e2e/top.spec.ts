@@ -191,6 +191,6 @@ test("a shop that can't is told why, and a shop with no pictures what to do firs
   const words = await start(request);
   await page.goto(`/tuan/my/s/${words.slug}/top`);
   await expect(page.locator(".panel")).toContainText("先加一张照片");
-  await expect(page.locator(".panel").getByRole("link", { name: "去加照片" })).toHaveAttribute("href", "/tuan/my/goods");
+  await expect(page.locator(".panel").getByRole("link", { name: "去加照片" })).toHaveAttribute("href", `/tuan/my/goods?shop=${words.slug}&open=pictures`);
   await fits(page, "推上首页, nothing to put there");
 });

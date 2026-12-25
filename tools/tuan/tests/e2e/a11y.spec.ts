@@ -50,6 +50,9 @@ test("a buyer's screens: home, a shop, a group buy, a good's details, kinds and 
   await buyer.locator(".good-buy button.add").first().click();
   await expect(buyer.locator(".dock")).toBeVisible();
   await scan("a shop's page, with a cart");
+  await buyer.getByRole("button", { name: "选重量：手切羊肉片" }).click();
+  await expect(buyer.getByRole("dialog", { name: "手切羊肉片" })).toBeVisible();
+  await scan("how much of one, asked over a shop's page");
   await buyer.goto(`/tuan/t/${at.id}`);
   await expect(buyer.locator(".items").first()).toBeVisible();
   await scan("a group buy");
@@ -117,6 +120,8 @@ test("a buyer's screens: home, a shop, a group buy, a good's details, kinds and 
   // the app's other two places: 我的, the carts
   await buyer.goto("/tuan/me");
   await expect(buyer.locator(".mine-ticket, .me-past .me-order").first()).toBeVisible();
+  // (its medals come a moment later, and rise in one after another)
+  await expect(buyer.locator(".badge-cell").last()).toBeVisible();
   await scan("我的");
   await buyer.goto("/tuan/cart");
   await expect(buyer.locator(".me-cart, .me-none").first()).toBeVisible();

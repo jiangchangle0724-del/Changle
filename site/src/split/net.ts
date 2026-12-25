@@ -13,7 +13,7 @@
  */
 import { KINDS } from "./photos";
 import type { Address } from "./remind";
-import { asBook, asDone, asInvitations, asInviteSent, asItemsReply, asMine, asPushed, asReadReply, asReminded, asSince, asSnapshot, asThanking, asThanks, isRecord, isText, type Mine, type Since } from "./shape";
+import { asBook, asDone, asInvitations, asInviteSent, asItemsReply, asMine, asPushed, asReadReply, asReminded, asRemindedAll, asSince, asSnapshot, asThanking, asThanks, isRecord, isText, type Mine, type Since } from "./shape";
 import type { Net, Reply } from "./syncer";
 
 const API = "/split/api";
@@ -309,6 +309,10 @@ export const inviteNet = {
  */
 export const remindNet = (id: string, key: string, member: string, to: string, lang: "zh" | "en") =>
   fileAsk(`/ledgers/${id}/remind`, "POST", { ...signedIn(), [KEY_HEADER]: key }, read(asReminded), asJson({ member, to, lang }), "application/json");
+
+/** 提醒所有还没转的人: the same for several at once, each at an address; what came of each. One after the other, so it can take a while. */
+export const remindAllNet = (id: string, key: string, people: { member: string; to: string }[], lang: "zh" | "en") =>
+  fileAsk(`/ledgers/${id}/remind`, "POST", { ...signedIn(), [KEY_HEADER]: key }, read(asRemindedAll), asJson({ people, lang }), "application/json", 60_000);
 
 /** 大家的邮箱: what the signed-in account has written down; and some of it written down, taken away ("") or thank-yous switched on or off, which answers with all of it. */
 export const bookNet = {
