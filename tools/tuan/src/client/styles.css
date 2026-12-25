@@ -713,6 +713,10 @@ html.has-sheet body {
 .sheet-foot {
   padding: var(--space-3) var(--space-4) calc(var(--safe-bottom) + var(--space-4));
 }
+/* (what's wrong, said over its button) */
+.sheet-foot > p + .btn {
+  margin-top: var(--space-2);
+}
 @keyframes fade {
   from {
     opacity: 0;
@@ -5819,12 +5823,19 @@ button.choice .choice-what {
   cursor: pointer;
 }
 .paste-left ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
   margin: var(--space-2) 0 0;
   padding: 0;
   list-style: none;
   color: var(--color-text-2);
   font-size: var(--text-sm);
   overflow-wrap: anywhere;
+}
+.paste-left ul + p {
+  margin-top: var(--space-2);
+  font-size: var(--text-sm);
 }
 /* on the merchant's home, under a shop's tiles: the way to its reviews, its stars on the right; and to 商家发券 */
 .how-chip .rating {

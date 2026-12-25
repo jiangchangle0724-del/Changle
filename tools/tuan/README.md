@@ -1774,7 +1774,7 @@ much there is of it, what changes most, near its foot.
 
 Whoever sells in a group chat already has the list: names, prices, until when, where to pick up. Typing it all again, a
 good at a time, is what kept a new shop empty (T120, after the "move your shop" tools of Taobao and Shopify). So the
-first thing an empty editor offers, a new group buy's and a shop's own goods', is to paste it whole
+second thing an empty editor offers, after 加商品, a new group buy's and a shop's own goods', is to paste it whole
 (`ui/PasteSheet.tsx`, which comes with its words, `i18n-paste.ts`, when it's wanted).
 
 - **The goods** (`src/engine/paste.ts`) are read by rules, on the phone, and the text is sent nowhere. It knows the ways
@@ -1784,6 +1784,12 @@ first thing an empty editor offers, a new group buy's and a shop's own goods', i
   售罄; 过敏原 and 规格 lines; headings as sections; rows copied from a spreadsheet, by their headings or without. Other
   people's orders after the list (WeChat's 接龙) are left alone (贴名单 reads those), and so is what isn't goods. What can't be made out is
   shown as left out, never guessed at.
+- **A menu that's a picture** (T160): the phone takes the words off it (WeChat's 提取文字 on any phone, the iPhone's own in its
+  photos; the sheet says how, and so does 先试试), and they're pasted like any list. What comes off has its prices on lines of
+  their own: under each name, over it, or a column of them after a column of names. `fromPicture` puts each back with its
+  name, knows the menu's own title and its parts (热菜, Soups), and leaves out the numbers that only count. Where there
+  aren't as many prices as names it can't tell which is missing, so none is used and the sheet says so: a price short
+  would otherwise put every other one on the wrong dish.
 - **What else it says** (`src/engine/terms.ts`), each a line with a tick: the group buy's name, when it closes (the next
   such day in Vancouver; the time that stands by the word), pickup places with their area and hours, what bringing it
   costs, area by area where the list says so. A home kitchen's street and number goes where only confirmed customers
