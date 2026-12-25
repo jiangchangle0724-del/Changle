@@ -109,8 +109,14 @@ export function onAudioState(f: () => void) {
   };
 }
 
-function onGesture() {
-  if (!enabled || lent) return;
+/**
+ * The finger scrolls: its lifting starts no sound on a phone, that takes a tap. Tried all the same, the sound was made and
+ * stood still, so "no sound yet" dropped in over a shelf somebody had only swiped along, and pushed it down.
+ */
+let swiping = false;
+
+function onGesture(e?: Event) {
+  if (!enabled || lent || (swiping && e?.type === "touchend")) return;
   askForPlaybackSession();
   startKeepAlive();
   // the last tap couldn't bring this context back: a new one, made inside this tap so it may start
@@ -156,10 +162,29 @@ function settle(p: Promise<void>, ms = 1500) {
   return Promise.race([p.catch(() => {}), new Promise<void>((ok) => window.setTimeout(ok, ms))]);
 }
 
+/** how many stops and starts of our own are under way: meanwhile the sound isn't lost, however it looks */
+let restarting = 0;
+/** Stop it and start it again. Settles when it runs, or after a moment. */
+function restart(c: AudioContext) {
+  restarting++;
+  const back = c.suspend().then(() => c.resume());
+  void settle(back).then(() => {
+    restarting--;
+    tell();
+  });
+  return back;
+}
+
 /** Whether the context plays: running, with a clock that moves (an iPhone can say running and stand still). */
-function ticking(c: AudioContext, then: (ok: boolean) => void) {
+function ticking(c: AudioContext, then: (ok: boolean) => void, looks = 5) {
   const t0 = c.currentTime;
-  window.setTimeout(() => then(c.state === "running" && c.currentTime > t0), 400);
+  window.setTimeout(() => {
+    const ok = c.state === "running" && c.currentTime > t0;
+    // (we're just starting it again, as every game does when it opens: that says nothing yet. It was taken for lost, and
+    // on an iPhone "no sound yet" stood over the game from the tap that opened it to the next one)
+    if (!ok && restarting && looks > 1) ticking(c, then, looks - 1);
+    else then(ok);
+  }, 400);
 }
 
 /** a tap tried and the context still doesn't play: the next tap makes a new one */
@@ -201,8 +226,7 @@ function park() {
  */
 export function refreshAudio(ms = 400): Promise<void> {
   if (lent || !A || A.c.state !== "running" || !isIOS() || as === "play-and-record" || document.visibilityState === "hidden") return Promise.resolve();
-  const { c } = A;
-  return settle(c.suspend().then(() => c.resume()), ms);
+  return settle(restart(A.c), ms);
 }
 
 /** when a sound was last asked for, and an ear at the speaker: whether anything is to be heard right now */
@@ -253,6 +277,9 @@ export function initAudio() {
   if (installed || typeof window === "undefined") return;
   installed = true;
   askForPlaybackSession();
+  // (a browser that takes a touch for a scroll takes it from the page: pointercancel, and then only its touchend)
+  window.addEventListener("pointerdown", () => (swiping = false), { capture: true, passive: true });
+  window.addEventListener("pointercancel", () => (swiping = true), { capture: true, passive: true });
   arm();
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") wake();
@@ -312,7 +339,7 @@ export function audioRunning() {
  * game started silent until a tap). Any tap brings it back (the gestures armed above).
  */
 export function soundBlocked() {
-  return enabled && !lent && !!A && (A.c.state !== "running" || stale);
+  return enabled && !lent && !!A && ((A.c.state !== "running" && !restarting) || stale);
 }
 
 /**

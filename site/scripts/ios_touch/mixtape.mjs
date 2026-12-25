@@ -39,6 +39,17 @@ export default async (h) => {
   h.check(await h.seen(".shf-crowd .guest", 15000), "the shelf");
   await h.calm(8000);
   await h.wait(800);
+  // the very first touch of a page, when it's a swipe along the shelf: the records go by, and nothing drops in over them
+  const top = "Math.round(document.querySelector('.crate-row').getBoundingClientRect().top)";
+  const [before, first] = [await h.js(top), await h.js("document.querySelector('.sl.is-now')?.innerText")];
+  await h.drag(".crate-row", [[-60, 0], [-120, 0], [-180, 0]], 260, [0.2, 0]);
+  h.check(await h.until(`document.querySelector('.sl.is-now')?.innerText !== ${JSON.stringify(first)}`, 3000), "a swipe turns the shelf");
+  await h.wait(1600);
+  h.check((await h.js(top)) === before && !(await h.js("!!document.querySelector('.sound-nudge')")), "and nothing drops in over it");
+  await h.open("/g/name-that-tune/play", { players: 4, store: { "changle.tune.how": { level: "easy", total: 5 } } });
+  await h.seen(".shf-crowd .guest", 15000);
+  await h.calm(8000);
+  await h.wait(800);
   // the sleeve that looks out at the left edge, where the post tells people to press: in three places, and back by the one on the right
   const isIt = "document.querySelector('.sl.is-now')?.innerText.includes('一人一首')";
   let there = false;
