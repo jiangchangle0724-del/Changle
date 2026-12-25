@@ -108,7 +108,7 @@ export function TryList({ text }: { text: string }) {
                 </span>
                 <strong>{options[0].name}</strong>
                 <span class="try-price">
-                  {options.length > 1 ? t("customFrom", { m: short(least.price) })
+                  {options.some((one) => one.price !== least.price) ? t("customFrom", { m: short(least.price) })
                     : pack ? short(least.price) + packPrice(unit, pack)
                     : priceText(least.price, unit).replace(/\.00(?!\d)/, "")}
                   {options.length === 1 && least.compareAt !== null && <s>{short(least.compareAt)}</s>}
