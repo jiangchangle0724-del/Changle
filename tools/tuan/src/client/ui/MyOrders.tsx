@@ -27,6 +27,8 @@ import { useShopTalk } from "./ShopTalk";
 import { useWrite } from "./WriteDoor";
 import { TalkStrip } from "./TalkStrip";
 import { ToBring } from "./ToBring";
+import { useOwed } from "./OwedDoor";
+import type { OwedList } from "./OwedSheet";
 
 export function MyOrders() {
   return (
@@ -211,6 +213,15 @@ function GoodsOrders({ desk }: { desk: DeskAt }) {
     },
   });
 
+  // 催付款 (T148): the ones still to pay, a list at a time
+  const owing = orders.filter((order) => order.status !== "cancelled" && order.paidAt === null && order.due > 0);
+  const owed = useOwed({ likely: view === "pay" && owing.length > 1, say });
+  const listsOf = (page: DeskPage): OwedList[] =>
+    [...new Set(owing.map((order) => order.offerId))].map((id) => ({
+      id, title: page.offers[id] ?? "", quiet: page.quiet.includes(id), whole: false,
+      orders: owing.filter((order) => order.offerId === id).sort((a, b) => a.seq - b.seq).map(({ seq, name, tail, due, weigh, lines }) => ({ n: seq, name, tail, due, weigh, paid: false, lines })),
+    }));
+
   if (trouble) return <TroublePanel trouble={trouble} onRetry={() => void load()} />;
   if (!page) return <Skeleton />;
 
@@ -344,6 +355,15 @@ function GoodsOrders({ desk }: { desk: DeskAt }) {
           <IconNext />
         </a>
       )}
+      {looked === "pay" && owing.length > 1 && (
+        <button type="button" class="wb-owed wb-ask" aria-busy={owed.coming ? "true" : undefined} onClick={() => owed.open({ slug: shop.slug, name: shop.name, ...page.paid }, listsOf(page))}>
+          <span>
+            <strong>{t("wbAsk", { n: owing.length })}</strong>
+            <span class="hint">{t("wbAskLine")}</span>
+          </span>
+          <IconNext />
+        </button>
+      )}
 
       {groups.map((group) => (
         <section key={group.key} class="wb-group" data-part={group.part} data-done={group.orders.every((order) => settling.has(order.code)) ? "" : undefined}>
@@ -406,6 +426,7 @@ function GoodsOrders({ desk }: { desk: DeskAt }) {
       {!typed.trim() && view === "all" && groups.length > 0 && <p class="hint center">{t(page.more ? "wbMostRecent" : "wbSince", { n: orders.length })}</p>}
       {talk.sheet}
       {write.sheet}
+      {owed.sheet}
     </>
   );
 }

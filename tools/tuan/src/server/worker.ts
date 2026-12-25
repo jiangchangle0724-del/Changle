@@ -1001,6 +1001,8 @@ async function deskOf(db: D1Database, shop: Shop, who: Who, { role, rights }: No
   return json({
     name: shop.name,
     offers: Object.fromEntries(offers.map((offer) => [offer.id, offer.kind === "store" ? "" : offer.title])),
+    quiet: offers.filter((offer) => offer.roster !== "names").map((offer) => offer.id),
+    paid: { pay: shop.pay, pays: shop.pays },
     orders: orders.map((order: BookedOrder) => {
       const place = places.get(order.pickupId ?? order.ruleId ?? "") ?? null;
       const kind = order.rule?.kind ?? place?.kind;

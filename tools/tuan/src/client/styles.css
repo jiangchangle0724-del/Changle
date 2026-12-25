@@ -16788,6 +16788,21 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
 .wb-owed > svg {
   flex-shrink: 0;
 }
+/* 催付款 (T148): the same row, quieter: it's the second thing to do about the money */
+.wb-ask {
+  width: 100%;
+  text-align: start;
+  background: var(--color-raised);
+  transition: transform var(--dur-enter) var(--ease-out);
+}
+.wb-ask:active {
+  transform: scale(0.985);
+}
+.field textarea.owe-text {
+  resize: none;
+  font-size: var(--text-sm);
+  line-height: var(--leading);
+}
 .wb-group {
   display: flex;
   flex-direction: column;

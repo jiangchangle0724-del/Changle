@@ -4,6 +4,7 @@
 // each under a key made of its own words: tapped again after the signal dropped, or pasted again tomorrow with more people
 // in it, nobody is written down twice. The text is read on this phone.
 import "../i18n-chain";
+import "../i18n-owe";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { inAlready, readChain, rowKeys, sameName, type Asked, type ChainRow, type InAlready } from "../../engine/chain-read";
 import type { DeskOrder } from "../../engine/desk";
@@ -13,6 +14,7 @@ import { fullName, weighed, WEIGHTS, type Item, type OfferBook } from "../../eng
 import { writeOrder, type WriteInput, type Written } from "../../engine/write";
 import { ApiFail, copyText, getWhoIsIn, newKey, writeOrderDown } from "../api";
 import { said, t } from "../i18n";
+import { oweText } from "./owing";
 import { IconCheck, IconCopy, IconNext, money, qtyText, Sheet } from "./common";
 import { tick as felt } from "./haptic";
 import { BLANK, comesTo, inputOf, placesOf, pretended, whyNot, WriteForm, type WriteDraft } from "./WriteOrder";
@@ -511,14 +513,12 @@ function Finished({ book, done, told, onTell, onClose }: { book: OfferBook; done
     const qty = fresh.reduce((total, entry) => total + (entry.draft.cart[item.id] ?? 0), 0);
     return qty ? [{ item, qty }] : [];
   });
-  const words = [
-    book.offer.kind === "store" ? t("crTellShop", { shop: book.shop.name }) : t("crTellHead", { shop: book.shop.name, title: book.offer.title }),
-    ...standing.map(({ draft, done: put }, at) => {
-      const { due, paidAt, lines } = put!.order;
-      return t(paidAt === null ? "crTellLine" : "crTellLinePaid", { n: at + 1, name: draft.name.trim(), m: money(due), goods: lines.map((line) => `${line.name} ×${qtyText(line.unit, line.qty)}`).join(t("homeAnd")) });
-    }),
-    ...(book.shop.pay.trim() ? [t("crTellPay", { pay: book.shop.pay.trim() })] : []),
-  ].join("\n");
+  // (numbered as they stand in the roster, which is how its group knows them)
+  const words = oweText(
+    { shop: book.shop.name, title: book.offer.kind === "store" ? "" : book.offer.title, pay: book.shop.pay, pays: book.shop.pays },
+    standing.map(({ draft, done: put }, at) => ({ n: at + 1, name: draft.name, due: put!.order.due, weigh: put!.order.weigh, paid: put!.order.paidAt !== null, lines: put!.order.lines })),
+    { unpaid: false },
+  );
   return (
     <Sheet
       title={t("crTitle")}

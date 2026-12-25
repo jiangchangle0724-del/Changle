@@ -619,13 +619,13 @@ export async function payOrdersOf(db: D1Database, shopId: string, since: number,
  * newest first, `limit` at most (`more`: there are more); which have a problem not settled; and where
  * the ones from before a place was kept with its order go, as their group buy has it now.
  */
-export async function deskOrdersOf(db: D1Database, shopId: string, since: number, limit: number): Promise<{ orders: Order[]; more: boolean; offers: { id: string; kind: OfferKind; title: string }[]; issues: Set<string>; said: Map<string, Said>; places: Map<string, { name: string; hours: string; kind?: RuleKind }> }> {
+export async function deskOrdersOf(db: D1Database, shopId: string, since: number, limit: number): Promise<{ orders: Order[]; more: boolean; offers: { id: string; kind: OfferKind; title: string; roster: Roster }[]; issues: Set<string>; said: Map<string, Said>; places: Map<string, { name: string; hours: string; kind?: RuleKind }> }> {
   // (each group buy's newest first, as its index has them, so a store with years of orders reads no more than a page of them)
   const newest = "SELECT o.code FROM offers f CROSS JOIN orders o ON o.code IN (SELECT code FROM orders WHERE offer_id = f.id AND created_at >= ?2 ORDER BY created_at DESC LIMIT ?3) WHERE f.shop_id = ?1";
   const [orders, offers, issues, said] = await db.batch<Row>([
     // (订单留言, T144: and any whose buyer wrote and waits, however old)
     db.prepare(`SELECT ${ORDER_COLS} FROM orders WHERE code IN (${newest} UNION SELECT code FROM order_talks WHERE shop_id = ?1 AND buyer_at > shop_seen) ORDER BY created_at DESC, seq DESC LIMIT ?3`).bind(shopId, since, limit + 1),
-    db.prepare("SELECT id, kind, title FROM offers WHERE shop_id = ?").bind(shopId),
+    db.prepare("SELECT id, kind, title, roster FROM offers WHERE shop_id = ?").bind(shopId),
     db.prepare("SELECT i.order_code FROM issues i JOIN offers f ON f.id = i.offer_id WHERE f.shop_id = ? AND i.closed_at IS NULL").bind(shopId),
     db.prepare(FRESH_TALKS).bind(shopId),
   ]);
@@ -642,7 +642,7 @@ export async function deskOrdersOf(db: D1Database, shopId: string, since: number
   return {
     orders: got.slice(0, limit),
     more: got.length > limit,
-    offers: offers.results.map((row) => ({ id: text(row.id), kind: row.kind === "store" ? "store" : "group", title: text(row.title) })),
+    offers: offers.results.map((row) => ({ id: text(row.id), kind: row.kind === "store" ? "store" : "group", title: text(row.title), roster: row.roster as Roster })),
     issues: new Set(issues.results.map((row) => text(row.order_code))),
     said: freshIn(said.results),
     places,

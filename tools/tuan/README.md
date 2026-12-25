@@ -1520,6 +1520,22 @@ roster, pasted (Steve's "继续", 2026-12-25, T147; `ui/ChainSheet.tsx`, a scrip
   ready, and 复制每人多少钱, the text a group's leader otherwise works out by hand.
 - **One read wrong** goes into `tests/chain-read.test.ts` first, with made-up names, then into the rules.
 
+## 催付款
+
+Whoever sells in a group chat asks there for the money too, and works out who still owes what by hand. 待收款 (and 发到群里催 on a
+group buy's own page) writes it for them (Steve's "继续", 2026-12-25, T148; `ui/OwedSheet.tsx`, opened by `ui/OwedDoor.tsx`, a script
+of its own with its words, `i18n-owe.ts`).
+
+- The text (`ui/owing.ts`): each person's place in the list, name and amount, how the shop is paid (its ways, the e-Transfer
+  address, and its own words), and that anyone who has just paid may ignore it. Somebody's several orders, by name and number, are
+  one line with what they come to together, since they pay once. What's still to be weighed says so instead of an amount.
+- A group buy's own page can write everybody out, with what they want and who has paid; 贴名单 ends with the same text.
+- **Names**: in full where the list shows them to buyers. A list that doesn't (`roster`, and a shop's own goods) starts with the
+  first character of each, since the chat would see what the page keeps to itself; the merchant may choose either. The number's
+  last four, which open an order, are never in it.
+- It's copied, and pasted by the merchant: nothing is sent from here. The phone keeps when each list was last copied
+  (`tuan.asked`), so nobody's asked twice in a day unawares.
+
 ## 订单批量操作
 
 On a group buy's orders (Steve's "继续", 2026-12-04; `MyOffer.tsx`), 批量处理 puts a box on each order

@@ -1,5 +1,5 @@
 // The words of 贴名单 (T147): a group chat's roster pasted whole and written down as orders (src/client/ui/ChainSheet.tsx), in
-// Chinese and in English. They come with that sheet; the way to it is in i18n-write.ts.
+// Chinese and in English. They come with that sheet; the way to it is in i18n-write.ts, and who owes what in i18n-owe.ts.
 import { addStrings } from "./i18n";
 
 export const CHAIN_STRINGS = {
@@ -58,11 +58,6 @@ export const CHAIN_STRINGS = {
   crMake: { zh: "要备的货", en: "What to get ready" },
   crTell: { zh: "复制每人多少钱，发回群里", en: "Copy who owes what for the group" },
   crTold: { zh: "复制好了，去群里粘贴", en: "Copied. Paste it in the group." },
-  crTellHead: { zh: "【{shop}】{title}，每人多少钱", en: "{shop}: {title}. Who owes what" },
-  crTellShop: { zh: "【{shop}】每人多少钱", en: "{shop}: who owes what" },
-  crTellLine: { zh: "{n}. {name} {m}：{goods}", en: "{n}. {name} {m}: {goods}" },
-  crTellLinePaid: { zh: "{n}. {name} {m}（已付）：{goods}", en: "{n}. {name} {m} (paid): {goods}" },
-  crTellPay: { zh: "付款：{pay}", en: "To pay: {pay}" },
   crBack: { zh: "好了", en: "Done" },
   crExample: { zh: "1. 王小美 {a}2 {b}1\n2. Linda {b}x1 已付\n3. 张姐 {a}一份 604-555-0123\n4. 小陈 {a} {b} 各1", en: "1. Amy {a} 2, {b} 1\n2. Linda {b} x1 paid\n3. Mrs. Zhang {a} 1 604-555-0123\n4. Ben {a} 1, {b} 1" },
 } as const;

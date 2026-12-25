@@ -2155,7 +2155,7 @@ test("店员账号: a shop's own people add a helper by their account's email; t
   // its orders without the buyers' names; 收款对账 too, since marking them paid is a helper's
   await shop.locator('.wb-tile[data-view="pay"]').click();
   await expect(shop.locator(".wb-order-who")).toHaveText(["···· 0134", "···· 0199"]);
-  await expect(shop.locator(".wb-owed")).toHaveAttribute("href", `/tuan/my/s/${slug}/pay`);
+  await expect(shop.locator("a.wb-owed")).toHaveAttribute("href", `/tuan/my/s/${slug}/pay`);
   await shop.locator(".tabbar-tab", { hasText: "今天" }).click();
   await shop.locator(".wb-lists a").click();
   await expect(helper).toHaveURL(new RegExp(`/tuan/my/t/${id}$`));
