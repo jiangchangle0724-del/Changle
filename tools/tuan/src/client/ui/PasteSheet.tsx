@@ -297,9 +297,21 @@ export function PasteSheet({ slug, shop, kind, had, wants, room, onAdd, onClose 
         title={t("psTitle")}
         onClose={onClose}
         footer={
-          <button type="button" class="btn btn-primary btn-block" disabled={!found} onClick={() => look(text)}>
-            {found ? t("psNext", { n: found }) : t("psFirst")}
-          </button>
+          <>
+            {/* (over the button, in sight however long the list is) */}
+            {read?.uneven ? (
+              <p class="problem" role="status">
+                {t("psUneven", { n: read.uneven.names, m: read.uneven.prices })}
+              </p>
+            ) : text.trim() && !found ? (
+              <p class="hint" role="status">
+                {t("psNone")}
+              </p>
+            ) : null}
+            <button type="button" class="btn btn-primary btn-block" disabled={!found} onClick={() => look(text)}>
+              {found ? t("psNext", { n: found }) : t("psFirst")}
+            </button>
+          </>
         }
       >
         <p class="hint">{t("psLead")}</p>
@@ -309,7 +321,7 @@ export function PasteSheet({ slug, shop, kind, had, wants, room, onAdd, onClose 
             ref={field}
             class="paste-text"
             name="paste"
-            rows={9}
+            rows={text.trim() ? 9 : 5}
             placeholder={t("psHint")}
             value={text}
             spellcheck={false}
@@ -337,7 +349,18 @@ export function PasteSheet({ slug, shop, kind, had, wants, room, onAdd, onClose 
           )}
         </div>
         {helped && !text.trim() && <p class="hint" role="status">{t("psNoPaste")}</p>}
-        {text.trim() && !found ? <p class="hint" role="status">{t("psNone")}</p> : null}
+        {/* (a menu that's a picture, T160: the phone takes the words off it, and they go in here as any list does) */}
+        {!text.trim() && (
+          <details class="paste-left" onToggle={(event) => event.currentTarget.open && event.currentTarget.lastElementChild!.scrollIntoView({ block: "nearest" })}>
+            <summary>{t("psPicture")}</summary>
+            <ul>
+              <li>{t("psPictureChat")}</li>
+              <li>{t("psPicturePhone")}</li>
+              <li>{t("psPicturePaper")}</li>
+            </ul>
+            <p>{t("psPictureThen")}</p>
+          </details>
+        )}
       </Sheet>
     );
   }
