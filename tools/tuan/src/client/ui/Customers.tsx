@@ -178,8 +178,10 @@ function CustomerRow({ customer: one, picked, onPick, onOpen }: { customer: Cust
           </span>
         </label>
       )}
-      <button type="button" class="customer-who" aria-label={t("custEdit", { name })} onClick={onOpen}>
+      <button type="button" class="customer-who" onClick={onOpen}>
         <strong>{name}</strong>
+        {/* (what a tap opens, for whoever hears it: the rest of the row is read out too) */}
+        <span class="hidden-words">{t("custEdit")}</span>
         <About note={{ tags: one.tags, note: "" }} />
         {(timesOf(one) > 1 || one.brought > 0 || one.coupons > 0) && (
           <span class="customer-tags">

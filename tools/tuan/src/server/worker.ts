@@ -108,7 +108,7 @@ import { HERE_NOTE_MAX, hereRings, hereShut } from "../engine/here";
 import { timelineOf, type StepKind } from "../engine/timeline";
 import { ASKER_RE, ASKS_PER_NETWORK, ORDER_QUESTIONS, QUESTION_ID_RE, QUESTIONS_KEPT, readAnswer, readQuestion } from "../engine/questions";
 import { GIFT_CODE, GIFT_SENDS_A_DAY, giftUntil, readGift } from "../engine/gifts";
-import { SINCE_HEADER, TAIL_HEADER, type ApiError, type AwayPage, type Same, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodsPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type SeatsPage, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type RunOrder, type RunPage, type PaymentsPage, type PublicQuestion, type PublicReview, type VisitSaid, type QuestionsPage, type AmountChange, type CheckedPayment, type BulkMoved, type StepsPage, type TalkPage, type AlsoPage, type BadgeMark, type PermitCheck, type BoardMoved, type BoardPage, type BookingCard, type BookingPage, type BookingNow, type LinePage, type LineMoved, type CustomCard, type CustomOffer, type CustomPage, type CustomSetup, type CustomsPage, type MyCustomsPage, type ShopCustom, type ShopCustomPage, type BookingSetup, type BookPage, type ScreenPage, type FloorSales, type MyShop, type ShopFloor, type MyBookingsPage, type Worded, type WordsPage, type CodesSetup, type TablePage, type WantMoved, type AccountOrders, type TopPage, type TopPut, type TakePage, type StockPage, type CostPage, type PicturesPage, type WaitState } from "../api";
+import { SINCE_HEADER, TAIL_HEADER, type ApiError, type AwayPage, type Same, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodsPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type SeatsPage, type ShopGood, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type RunOrder, type RunPage, type PaymentsPage, type PublicQuestion, type PublicReview, type VisitSaid, type QuestionsPage, type AmountChange, type CheckedPayment, type BulkMoved, type StepsPage, type TalkPage, type AlsoPage, type BadgeMark, type PermitCheck, type BoardMoved, type BoardPage, type BookingCard, type BookingPage, type BookingNow, type LinePage, type LineMoved, type CustomCard, type CustomOffer, type CustomPage, type CustomSetup, type CustomsPage, type MyCustomsPage, type ShopCustom, type ShopCustomPage, type BookingSetup, type BookPage, type ScreenPage, type FloorSales, type MyShop, type ShopFloor, type MyBookingsPage, type Worded, type WordsPage, type CodesSetup, type TablePage, type WantMoved, type AccountOrders, type TopPage, type TopPut, type TakePage, type StockPage, type CostPage, type PicturesPage, type WaitState } from "../api";
 import { BASE } from "../base";
 import { appliedNotice, decidedNotice, readApplication, readDecision, type NewApplication } from "../engine/apply";
 import { changedFields, planEdit, type Used } from "../engine/edit";
@@ -121,7 +121,7 @@ import { hotRanks, repeatShare } from "../engine/hot";
 import { CODE_RE, codeDeal, spendSteps, typedCode } from "../engine/deals";
 import { dollars, finalGoods, MILLI, WEIGHT_MAX } from "../engine/money";
 import { isArea, type PickupFilter, type PickupMatch } from "../engine/areas";
-import { hadOn } from "../engine/days";
+import { hadOn, perDay } from "../engine/days";
 import { weekdayOf } from "../engine/slots";
 import { ARRIVED_NOTE_MAX, ITEMS_MAX } from "../engine/offer";
 import { awayLeft, isAway, readAway } from "../engine/away";
@@ -273,6 +273,7 @@ import {
   goodTalk,
   forYouGoods,
   lookCoupons,
+  heldFor,
   slotsTaken,
   lookGoods,
   shopNews,
@@ -443,7 +444,7 @@ const STATUS: Record<ApiErrorCode, number> = {
   forbidden: 403,
   notfound: 404,
   // fine as a request, but not as things stand
-  codeused: 409, codeonce: 409, price: 409, slot: 400, slotfull: 409,
+  codeused: 409, codeonce: 409, price: 409, slot: 400, slotfull: 409, dayfull: 409,
   // (在线预约, T80)
   kinds: 400, kindname: 400, count: 400, hours: 400, length: 400, kind: 409, time: 409, people: 400, state: 409,
   // (排队等位, T85)
@@ -592,6 +593,26 @@ async function catalogPage(db: D1Database, { id, shopId }: { id: string; shopId:
   return { goods: goods.map(({ offerId, ...good }) => good), next };
 }
 
+/**
+ * 每天最多做几份 (T156): of a shop's own goods, the ones there's only so much of a day say which of these days (the ones that can
+ * be booked) have none left, and one with none left on any it's had on is out.
+ */
+async function byDays(db: D1Database, offerId: string, goods: ShopGood[], days: readonly string[], now: number): Promise<ShopGood[]> {
+  if (!days.length || !goods.some((good) => good.aDay)) return goods;
+  const held = await heldFor(db, offerId, true, now);
+  return goods.map((good) => {
+    if (!good.aDay) return good;
+    const had = days.filter((day) => hadOn(good, weekdayOf(day)));
+    const full = had.filter((day) => good.aDay! - (held.get(good.id)?.get(day) ?? 0) < good.least);
+    return full.length ? { ...good, full, ...(full.length === had.length ? { left: false } : {}) } : good;
+  });
+}
+/** The days with a time free at a list: all of them, or, where a day's asked for, that one. */
+const freeAt = (available: Awaited<ReturnType<typeof pickupAvailability>>, offerId: string): string[] => {
+  const slots = available.windows ? (available.windows[offerId]?.times ?? []) : [available.offers.get(offerId)?.slot];
+  return slots.flatMap((slot) => (slot ? [vancouverDay(slot.at)] : []));
+};
+
 async function seeShopGoods(db: D1Database, slug: string, url: URL, now: number) {
   const after = url.searchParams.get("after") ?? "";
   const ids = url.searchParams.get("ids")?.split(",");
@@ -608,9 +629,9 @@ async function seeShopGoods(db: D1Database, slug: string, url: URL, now: number)
   if (filter === "bad") return refuse("bad");
   const times = pickupAvailability(db, now, filter, shop.id);
   if (filter && !(await times).offers.get(own.id)) return json({ goods: [] });
-  const [{ offers }, page] = await Promise.all([times, catalogPage(db, { id: own.id, shopId: shop.id }, now, after, q, filter)]);
-  const pickup = offers.get(own.id);
-  return json({ ...page, goods: page.goods.map((good) => ({ ...good, pickup })) });
+  const [available, page] = await Promise.all([times, catalogPage(db, { id: own.id, shopId: shop.id }, now, after, q, filter)]);
+  const pickup = available.offers.get(own.id);
+  return json({ ...page, goods: (await byDays(db, own.id, page.goods, freeAt(available, own.id), now)).map((good) => ({ ...good, pickup })) });
 }
 
 /** A shop's page, or null when there's none to show (also sent inside the page itself: `boot` in `shell`). */
@@ -639,7 +660,7 @@ async function shopData(db: D1Database, slug: string, now: number, filter?: Pick
     const hot = hotRanks(goods, ways.orders);
     // (休息几天, T112: while it's away, only what's booked for a time after it's back can be had)
     const rests = isAway(shop.away, now) && !available.windows?.[own.id]?.times?.length && !pickup?.slot;
-    return { id: own.id, next, goods: goods.map(good => ({ ...good, pickup, hot: hot.get(good.id) })), points: ways.points, rules: ways.rules, deals: ways.deals, coupons: ways.coupons, ...(rests ? { rests } : {}) };
+    return { id: own.id, next, goods: (await byDays(db, own.id, goods, freeAt(available, own.id), now)).map(good => ({ ...good, pickup, hot: hot.get(good.id) })), points: ways.points, rules: ways.rules, deals: ways.deals, coupons: ways.coupons, ...(rests ? { rests } : {}) };
   };
   // 在线预约 (T80): what can be booked there, and what's taken
   const planned = live ? planOf(db, shop.id) : Promise.resolve(null);
@@ -1225,16 +1246,18 @@ async function offerData(db: D1Database, offerId: string, now: number, read?: Of
   // (a coupon that can be used up says so: its uses counted only then)
   const counted = book.deals.some((deal) => deal.kind === "code" && deal.shown && deal.uses !== null);
   const listed = book.offer.roster !== "off";
-  const [roster, orders, uses, taken, sold] = await Promise.all([
+  const [roster, orders, uses, taken, sold, held] = await Promise.all([
     listed ? rosterOf(db, offerId) : [],
     ordersIn(db, offerId),
     counted ? codeUses(db, offerId) : {},
     book.offer.slots ? slotsTaken(db, offerId, now) : new Map<number, number>(),
     // (已售: each item's name, at its shop)
     soldCounts(db, book.items.map((item) => ({ offerId, name: item.name })), new Map([[offerId, book.shop.id]])),
+    // (每天最多做几份, T156: what's left on each day)
+    heldFor(db, offerId, book.items.some(perDay), now),
   ]);
   const next = await nextOf(db, book, now);
-  return { ...offerPage(book, roster, now, uses, taken, new Map(book.items.map((item) => [item.name, sold.get(`${offerId}\n${item.name}`) ?? 0])), orders), ...(next && { next }) } satisfies OfferPage;
+  return { ...offerPage(book, roster, now, uses, taken, new Map(book.items.map((item) => [item.name, sold.get(`${offerId}\n${item.name}`) ?? 0])), orders, held), ...(next && { next }) } satisfies OfferPage;
 }
 
 /** 下一团 (T154): for a group buy that has closed, the one of its series that's on (or up, and still to open); or, where it comes every week and isn't up yet, when it will be. */
@@ -1438,7 +1461,7 @@ async function placeOrder(req: Request, env: Env, ctx: ExecutionContext | undefi
     const limits = orderLimits(book.offer.kind, now);
     // Both as of one moment (one trip, T125): the same order sent twice at once may just have taken the last coupon.
     const reads = together(db);
-    const [{ had, ever, stamp }, again] = await Promise.all([before(reads, offerId, limits, phone && phoneKey(phone), null, typed, kept, gift ? { id: gift, now } : null), orderByKey(reads, offerId, input.key)]);
+    const [{ had, ever, stamp }, again] = await Promise.all([before(reads, offerId, limits, phone && phoneKey(phone), null, typed, kept, gift ? { id: gift, now } : null, book.items.some(perDay), now), orderByKey(reads, offerId, input.key)]);
     if (again) {
       // A legacy key has no digest to verify. Never return an unverified order.
       if (again.client_key !== storedKey) return refuse("inuse");
@@ -2138,7 +2161,7 @@ async function changeOrder(req: Request, db: D1Database, code: string, now: numb
     const typedNow = typedCode(input.code);
     const gift = typedNow === GIFT_CODE ? (typeof input.gift === "string" && GIFT_ID_RE.test(input.gift) ? input.gift : (order.giftId ?? null)) : null;
     const limits = orderLimits(book.offer.kind, order.createdAt);
-    const { had } = await before(db, order.offerId, limits, phoneKey(order.phone), order.code, typedNow, order.code, gift ? { id: gift, now } : null);
+    const { had } = await before(db, order.offerId, limits, phoneKey(order.phone), order.code, typedNow, order.code, gift ? { id: gift, now } : null, book.items.some(perDay), now);
     // taken again, against the group buy as it would stand without this order; the phone number stays
     const taken = takeOrder({ ...input, phone: order.phone }, without(book, order), now, { ...had, previous: order });
     if (!taken.ok) return refused(taken);
@@ -2658,7 +2681,7 @@ async function saveDoc(req: Request, db: D1Database, who: Who, offerId: string, 
   if (!plan.ok) return refuse(plan.error, plan.at === undefined ? {} : { at: plan.at });
   // an order came in between the reading and the writing, and it names something this would drop or outgrow
   if (!readAreas(input, plan.edit.points)) return refuse("place");
-  if (!readPacks(input, plan.edit.items, book.items) || !readMeals(input, plan.edit.items, book.items) || !readTaxed(input, plan.edit.items, book.items) || !readDailies(input, plan.edit.items, book.items, book.offer.kind === "store") || !readOnDays(input, plan.edit.items, book.items, book.offer.kind === "store")) return refuse("item");
+  if (!readPacks(input, plan.edit.items, book.items) || !readMeals(input, plan.edit.items, book.items) || !readTaxed(input, plan.edit.items, book.items) || !readDailies(input, plan.edit.items, book.items, book.offer.kind === "store", plan.edit.slots !== null) || !readOnDays(input, plan.edit.items, book.items, book.offer.kind === "store")) return refuse("item");
   // (门牌, T111: kept apart from its point; one not said, by a page from before it was asked, stays as it is)
   const doors = await pointDoors(db, offerId);
   for (const point of plan.edit.points) point.door ??= (point.id && doors.get(point.id)) || "";
@@ -2673,12 +2696,12 @@ async function saveDoc(req: Request, db: D1Database, who: Who, offerId: string, 
 /** A list's shop, kind and name, for an account that may change what it sells; or why not. (Both asked for at once.) */
 async function listAt(db: D1Database, who: Who, offerId: string, right: Right = "goods"): Promise<{ shopId: string; offer: StockPage["offer"] } | Response> {
   const [row, helping] = await Promise.all([
-    db.prepare("SELECT shop_id, kind, title FROM offers WHERE id = ?").bind(offerId).first<{ shop_id: string; kind: string; title: string }>(),
+    db.prepare("SELECT shop_id, kind, title, slots FROM offers WHERE id = ?").bind(offerId).first<{ shop_id: string; kind: string; title: string; slots: string }>(),
     who.look || who.owner ? null : memberByOffer(db, offerId, who.email),
   ]);
   if (!row) return refuse("notfound");
   const member = helping ?? (who.look || who.owner ? await roleAt(db, who, row.shop_id) : null);
-  return member && can(member.rights, right) ? { shopId: row.shop_id, offer: { id: offerId, kind: row.kind === "store" ? "store" : "group", title: row.title } } : refuse("forbidden");
+  return member && can(member.rights, right) ? { shopId: row.shop_id, offer: { id: offerId, kind: row.kind === "store" ? "store" : "group", title: row.title, ...(row.kind === "store" && row.slots ? { times: true as const } : {}) } } : refuse("forbidden");
 }
 
 /** 成本 (T151, src/engine/cost.ts): what a list's goods cost its shop, for those who see its numbers; and said, or changed. */
@@ -2707,7 +2730,7 @@ async function countStock(req: Request, env: Env, ctx: ExecutionContext | undefi
   const [here, before] = await Promise.all([listAt(db, who, offerId), stockOf(db, offerId)]);
   if (here instanceof Response) return here;
   const input = await body(req, OFFER_BODY_MAX);
-  const changes = readChanges(input?.changes, new Map(before.map((good) => [good.id, good.step])));
+  const changes = readChanges(input?.changes, new Map(before.map((good) => [good.id, good.step])), !!here.offer.times);
   if (!changes) return refuse("bad");
   await setStock(db, offerId, changes, now);
   const back = (await stockOf(db, offerId)).filter((good) => good.waiting && !isOut(good)).map((good) => good.id);

@@ -2,12 +2,13 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { weekdayOf } from "../../src/engine/slots.ts";
 import { SESSION } from "../accounts.ts";
-import { fits, offerOf, phone, putAway, shopOf, still, typeWho, unfold } from "./help.ts";
+import { fits, offerOf, order, phone, putAway, shopOf, still, typeWho, unfold } from "./help.ts";
 
 test.afterEach(putAway);
 
 // 哪几天有 (T155): a home kitchen's soup is made on Tuesdays and Thursdays, its rice at the weekend, its pork any day. Buyers
-// see which, look at what a day has, and order for a day that has it all. Made-up people only.
+// see which, look at what a day has, and order for a day that has it all. And 每天最多做几份 (T156): there's only so much of it
+// a day, and a day that's full leaves the next as it was. Made-up people only.
 
 const [SOUP, RICE, PORK] = ["冬瓜排骨汤", "腊味糯米鸡", "梅菜扣肉"];
 const HOURLY = { days: [0, 1, 2, 3, 4, 5, 6], from: 0, to: 1440, length: 60, cap: 0, lead: 0, ahead: 8 };
@@ -25,6 +26,11 @@ async function dayOn(request: APIRequestContext, id: string, weekdays: number[])
   const { day } = slots![at];
   const [, month, date] = day.split("-").map(Number);
   return { day, label: at < 2 ? ["今天", "明天"][at] : `周${"日一二三四五六"[weekdayOf(day)]} ${month}/${date}` };
+}
+/** 保存 in the editor, and on the list's own page after it: gone on before then, a browser is still on its way there. */
+async function saved(page: Page, id: string): Promise<void> {
+  await page.getByRole("button", { name: "保存" }).click();
+  await expect(page).toHaveURL(new RegExp(`/tuan/my/t/${id}$`));
 }
 /** The days checkout offers, as weekdays. */
 const offered = async (page: Page) => (await page.locator(".slot-day span").allInnerTexts()).map((date) => {
@@ -125,8 +131,8 @@ test("a merchant taps the days a good is made; days no time can be booked for ar
   await fits(page, "the days a good is made");
   await sheet.getByRole("button", { name: "确定" }).click();
   await expect(row).toContainText("周五有");
-  await page.getByRole("button", { name: "保存" }).click();
-  await expect.poll(async () => (await offerOf(request, id)).items.map((item) => item.days)).toEqual([[2, 4], [0, 6], [5]]);
+  await saved(page, id);
+  expect((await offerOf(request, id)).items.map((item) => item.days)).toEqual([[2, 4], [0, 6], [5]]);
   await page.goto(`/tuan/s/${slug}`);
   await expect(tile(page, PORK)).toContainText("周五有");
 });
@@ -141,4 +147,78 @@ test("where no times are booked, the days are said, and the two of them settle o
   await page.goto(`/tuan/t/${id}?go=checkout`);
   await expect(page.locator("form")).toContainText(`不是每天都有：${SOUP}（周二、周四）、${RICE}（周六、周日）`);
   await expect(page.locator(".slot-day")).toHaveCount(0);
+});
+
+test("a shop writes how many it makes a day, once; buyers see which days are full, and checkout has only the others", async ({ browser, request }) => {
+  const { slug, id } = await kitchen(request, { ...HOURLY, ahead: 4 });
+  const shop = await phone(browser, { session: SESSION.leader });
+  await shop.goto(`/tuan/my/t/${id}/edit`);
+  await shop.locator(".row-btn", { hasText: PORK }).click();
+  const sheet = shop.getByRole("dialog");
+  await sheet.locator('input[name="item-stock"]').fill("3");
+  await sheet.locator("label.choice", { hasText: "每天都有这么多" }).click();
+  await expect(sheet.getByLabel("每天最多（个）")).toHaveValue("3");
+  await clean(shop, "[role='dialog']");
+  await fits(shop, "so many a day");
+  await sheet.getByRole("button", { name: "确定" }).click();
+  await expect(shop.locator(".row-btn", { hasText: PORK })).toContainText("每天 3 个");
+  await saved(shop, id);
+  expect((await offerOf(request, id)).items.find((item) => item.name === PORK)).toMatchObject({ left: null, daily: 3000 });
+  // (on the stock sheet it's the same one number)
+  await shop.goto(`/tuan/my/goods?shop=${slug}`);
+  await shop.getByRole("button", { name: /^库存/ }).click();
+  await expect(shop.getByLabel(`${PORK} 每天最多（个）`)).toHaveValue("3");
+  await clean(shop, "[role='dialog']");
+  await fits(shop, "so many a day, on the stock sheet");
+
+  // tomorrow's are all ordered, and one of the day after's
+  const { slots, items } = await offerOf(request, id);
+  const [, tomorrow, after] = slots!;
+  const at = (day: typeof tomorrow) => day.slots.at(-1)!.at;
+  await order(request, id, { name: "王小美", phone: "604 555 0101" }, [[PORK, 3000]], { slot: at(tomorrow) });
+  await order(request, id, { name: "李阿姨", phone: "604 555 0102" }, [[PORK, 1000]], { slot: at(after) });
+  const page = await phone(browser);
+  await page.goto(`/tuan/t/${id}/${items.find((item) => item.name === PORK)!.id}`);
+  await expect(page.locator(".detail-price")).toContainText("每天 3 个");
+  await expect(page.locator(".detail-info")).toContainText(/明天订满了 · .* 只剩 2 个/);
+  await fits(page, "a good with so many a day");
+  await page.locator(".detail-add").click();
+  await page.getByRole("button", { name: "多一点" }).or(page.locator(".detail-buy .step-more")).first().click();
+  await page.locator(".detail-buy .step-more").click();
+  // (three is all there is for a day)
+  await expect(page.locator(".detail-buy .step-more")).toBeDisabled();
+  await page.getByRole("button", { name: "去结算" }).click();
+  const when = page.locator("section[aria-labelledby='slot-title']");
+  await expect(when).toContainText("明天订满了");
+  await expect(when).toContainText("只剩 2 个");
+  await expect(page.locator(".slot-day")).toHaveCount(2);
+
+  // somebody else has the last of the day that's picked while this one types: it's said, and the days are as they are now
+  await page.locator("label.choice", { hasText: "温哥华西区" }).click();
+  await page.locator(".slot-day").nth(1).click();
+  await page.locator(".slot:enabled").last().click();
+  await typeWho(page, "测试", "604 555 0144");
+  await order(request, id, { name: "陈先生", phone: "604 555 0103" }, [[PORK, 1000]], { slot: at(slots![3]) });
+  await page.locator(".dock button[type='submit']").click();
+  await expect(when).toContainText("有的东西这天刚被订完");
+  await expect(page.locator(".slot-day")).toHaveCount(1);
+  await clean(page, "#app");
+  await fits(page, "a day that just filled up");
+});
+
+test("every day that can be booked is full: it can't be put in the cart, and says so", async ({ browser, request }) => {
+  const { slug, id } = await shopOf(request, "kitchen", [SOUP, PORK], { 0: { daily: 1000 } }, { slots: { ...HOURLY, ahead: 2 } });
+  const { slots, items } = await offerOf(request, id);
+  for (const [n, day] of slots!.entries()) await order(request, id, { name: "王小美", phone: `604 555 010${n}` }, [[SOUP, 1000]], { slot: day.slots.at(-1)!.at });
+  const page = await phone(browser);
+  await page.goto(`/tuan/s/${slug}`);
+  await expect(tile(page, SOUP)).toContainText("卖完了");
+  await expect(tile(page, SOUP).locator("button.add")).toHaveCount(0);
+  await expect(tile(page, PORK).locator("button.add")).toBeVisible();
+  await page.goto(`/tuan/t/${id}/${items[0].id}`);
+  await expect(page.locator(".detail-price")).toContainText("订满了");
+  await expect(page.locator(".detail-info")).toContainText("能约的日子都订满了");
+  await expect(page.locator(".detail-add")).toHaveCount(0);
+  await clean(page, "#app");
+  await fits(page, "a good that's full on every day");
 });

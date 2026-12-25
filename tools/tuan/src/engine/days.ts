@@ -28,26 +28,49 @@ export const hadOn = (good: OnDays, weekday: number): boolean => !good.days?.len
 export const hadAt = (good: OnDays, at: number): boolean => hadOn(good, weekdayOf(vancouverDay(at)));
 /** The days all of these can be had: none, and they're for two orders. */
 export const daysTogether = (goods: readonly OnDays[]): number[] => WEEK.filter((day) => goods.every((good) => hadOn(good, day)));
-/** Of these days (a shop's times, src/engine/slots.ts), those all of these can be had on. */
-export const timesFor = <T extends { day: string }>(days: readonly T[], goods: readonly OnDays[]): T[] => days.filter(({ day }) => goods.every((good) => hadOn(good, weekdayOf(day))));
 
-/** Goods to order together, `days` the days of the week that's for, and those left for another order. */
+/**
+ * 每天最多做几份 (T156): a shop whose buyers book a time may make only so much of a good a day. It's counted by the day it's
+ * for, not by the day it's ordered: a Saturday that's full leaves Sunday's as it was, and nobody restocks anything. Such
+ * a good has no stock (`left` null) and so much `daily`; one with stock and `daily` is restocked in the mornings
+ * (src/engine/stock.ts). `leftOn`: what's left on the days some of it is spoken for; the others have it all.
+ */
+export interface ADay extends OnDays {
+  left?: number | null;
+  daily?: number | null;
+  leftOn?: Readonly<Record<string, number>>;
+}
+/** The table's good is one of these (`stock`, not `left`, there). */
+export const perDay = (item: { stock: number | null; daily?: number | null }): boolean => item.stock === null && !!item.daily;
+/** What's left of it for a day; null: no limit by the day. */
+export const leftThen = (good: ADay, day: string): number | null => (good.left == null && good.daily ? (good.leftOn?.[day] ?? good.daily) : null);
+/** So much of it, or any (`want`), can be had that day. */
+export const hadThen = (good: ADay & { want?: number }, day: string): boolean => hadOn(good, weekdayOf(day)) && (leftThen(good, day) ?? Infinity) >= (good.want ?? 1);
+
+/** Of these days (a shop's times, src/engine/slots.ts), those all of these can be had on. */
+export const timesFor = <T extends { day: string }>(days: readonly T[], goods: readonly (ADay & { want?: number })[]): T[] => days.filter(({ day }) => goods.every((good) => hadThen(good, day)));
+
+/** Of these days, those it's had on with less left than is wanted of it: what's left on each. */
+export const shortOn = (days: readonly { day: string }[], good: ADay & { want?: number }): { day: string; left: number }[] =>
+  days.flatMap(({ day }) => (hadOn(good, weekdayOf(day)) && !hadThen(good, day) ? [{ day, left: leftThen(good, day) ?? 0 }] : []));
+
+/** Goods to order together, `days` the ones that's for, and those left for another order. */
 export interface Part<G> {
-  days: number[];
+  days: string[];
   goods: G[];
   rest: G[];
 }
 /**
- * Goods that are never had on the same day, of these days: what can go together, the most first (then the soonest). A part
+ * Goods that can't all be had on any one of these days: what can go together, the most first (then the soonest). A part
  * that's all in another isn't one. Empty where one day has them all, or none of the days has any.
  */
-export function apart<G extends OnDays>(days: readonly { day: string }[], goods: readonly G[]): Part<G>[] {
+export function apart<G extends ADay & { want?: number }>(days: readonly { day: string }[], goods: readonly G[]): Part<G>[] {
   const parts: Part<G>[] = [];
-  for (const weekday of [...new Set(days.map(({ day }) => weekdayOf(day)))]) {
-    const had = goods.filter((good) => hadOn(good, weekday));
+  for (const { day } of days) {
+    const had = goods.filter((good) => hadThen(good, day));
     const same = parts.find((part) => part.goods.length === had.length && part.goods.every((good) => had.includes(good)));
-    if (same) same.days.push(weekday);
-    else if (had.length) parts.push({ days: [weekday], goods: had, rest: goods.filter((good) => !had.includes(good)) });
+    if (same) same.days.push(day);
+    else if (had.length) parts.push({ days: [day], goods: had, rest: goods.filter((good) => !had.includes(good)) });
   }
   if (parts.some((part) => !part.rest.length)) return [];
   return parts.filter((part) => !parts.some((other) => other !== part && other.goods.length > part.goods.length && part.goods.every((good) => other.goods.includes(good)))).sort((a, b) => b.goods.length - a.goods.length);

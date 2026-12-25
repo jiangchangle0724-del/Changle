@@ -754,6 +754,11 @@ export const MY_STRINGS = {
   stockTold: { zh: "正在告诉等着的 {n} 部手机。", en: "Telling the {n} phone(s) that waited." },
   stockTell: { zh: "明早 9 点告诉等着的 {n} 部手机。", en: "The {n} phone(s) that waited will hear at 9 in the morning." },
   // 每天自动补 (T126), in the editor and on the stock sheet
+  perDayTick: { zh: "每天都有这么多", en: "This many for every day" },
+  perDayHint: { zh: "按顾客取货的那天算：一天订满了，还能约别的天，不用你补。", en: "Counted by pickup day. When a day is full, buyers can still book another, and there's nothing to restock." },
+  perDayStock: { zh: "每天最多（{unit}）", en: "Most a day ({unit})" },
+  perDayOf: { zh: "{name} 每天最多（{unit}）", en: "{name}: most a day ({unit})" },
+  perDayNote: { zh: "每天最多这么多", en: "The most for each day" },
   dailyTick: { zh: "每天早上自动补货", en: "Restock by itself every morning" },
   dailyTo: { zh: "补到", en: "Back to" },
   dailyHint: { zh: "半夜 12 点一过就补好，昨天剩多少都一样。", en: "Just after midnight, whatever was left the day before." },
@@ -1196,7 +1201,7 @@ export const MY_STRINGS = {
   askShow: { zh: "显示", en: "Show" },
   askHidden: { zh: "已隐藏", en: "Hidden" },
   // 顾客备注和标签: the shop's own word about a customer
-  custEdit: { zh: "{name} 的备注和标签", en: "{name}'s note and tags" },
+  custEdit: { zh: "的备注和标签", en: "note and tags" },
   custTags: { zh: "标签", en: "Tags" },
   custTagsAll: { zh: "全部", en: "All" },
   custTagsHint: { zh: "最多 {n} 个。在顾客名单里，按标签找一类顾客。", en: "Up to {n}. On the list of customers, a tag finds everybody with it." },

@@ -22,7 +22,7 @@ import { Good, tilesOf } from "./Good";
 import { BuyerShots, Rating, ReviewItem } from "./Reviews";
 import { pickupMatch } from "../../engine/areas";
 import { timesFor } from "../../engine/days";
-import { daysOf } from "./Days";
+import { daysLeft, daysOf } from "./Days";
 import { NextOne } from "./Opens";
 import { firstFree, Slip } from "./Slip";
 import { usePickup } from "./Ways";
@@ -45,6 +45,8 @@ export interface GoodPageProps {
   /** taking orders now; this one can't be had now */
   open: boolean;
   gone: boolean;
+  /** no day that can be booked has it: all are full, or its days aren't open yet (ui/Days.tsx) */
+  noDay: "full" | "later" | null;
   /** how much of it is in the cart; whether one more step fits */
   qty: number;
   canMore: boolean;
@@ -74,12 +76,14 @@ export interface GoodPageProps {
 }
 
 export function GoodPage(props: GoodPageProps) {
-  const { page, item, talk, talkDue, open, gone, qty } = props;
+  const { page, item, talk, talkDue, open, gone, noDay, qty } = props;
   const pickup = usePickup();
-  // (哪几天有, T155: its times are those of its own days)
-  const slots = page.slots && timesFor(page.slots, [item]);
+  // (哪几天有 and 每天最多做几份, T155, T156: its times are those of the days it can be had)
+  const least = { ...item, want: item.least };
+  const slots = page.slots && timesFor(page.slots, [least]);
   const soonest = firstFree(slots);
-  const thatDay = !pickup.filter.day || timesFor([{ day: pickup.filter.day }], [item]).length > 0;
+  const thatDay = !pickup.filter.day || timesFor([{ day: pickup.filter.day }], [least]).length > 0;
+  const few = open && !noDay && page.slots ? daysLeft(page.slots, item) : "";
   const match = thatDay ? pickupMatch({ ...page.offer, points: page.points, rules: page.rules, slots, inStock: !gone }, pickup.filter, page.now) : null;
   // Checkout supplies the time. Only the directory carries remaining capacity.
   // A direct link can show the good straight away while that count arrives.
@@ -121,8 +125,8 @@ export function GoodPage(props: GoodPageProps) {
   const canShare = typeof navigator.share === "function";
   // (a good with options is one tile; this one's own aren't among the rest)
   const tiles = tilesOf(props.more, (good) => `${good.section}\n${good.name}`).slice(0, MORE_MAX);
-  const dock = open;
-  const canBuy = open && !gone && qty === 0;
+  const dock = open && (!noDay || qty > 0 || props.pieces > 0);
+  const canBuy = open && !gone && !noDay && qty === 0;
   const buyNow = () => {
     props.onAdd();
     props.onCheckout();
@@ -176,6 +180,7 @@ export function GoodPage(props: GoodPageProps) {
           {!gone && item.multi && <span class="item-tag item-tag-deal">{multiText(item.multi)}</span>}
           {gone && <span class="item-tag item-tag-warn">{t(item.daily ? "soldOutToday" : "soldOut")}</span>}
           {item.days && <span class="item-tag">{daysOf(item)}</span>}
+          {!gone && noDay === "full" && <span class="item-tag item-tag-warn">{t("daysFull")}</span>}
           {!gone && item.daily && <span class="item-tag">{t("dailyEach", { n: amountOf(item.unit, item.daily) })}</span>}
           {(item.ordered ?? 0) >= SOLD_FROM && <span class="item-sold">{t("soldTile", { n: soldWords(item.ordered ?? 0) })}</span>}
         </p>
@@ -189,7 +194,8 @@ export function GoodPage(props: GoodPageProps) {
         {!match && pickup.active && <p class="hint">{t("noPickupMatch")}</p>}
         {props.options}
         <Slip points={page.points} rules={page.rules} slot={match?.slot ?? soonest} onOpen={props.onHow} />
-        {open && item.days && page.slots?.length && !soonest && <p class="hint">{t("daysNotYet")}</p>}
+        {open && noDay && <p class="hint">{t(noDay === "full" ? "daysFullHint" : "daysNotYet")}</p>}
+        {few && <p class="hint">{few}</p>}
         <div class="row-between">
           {/* whose it is, and what's said of them (the shop's own stars: this good's reviews are below) */}
           <a class="detail-by" href={shopHref} style={brandStyle(page.shop.look.color)} data-back>
@@ -277,7 +283,7 @@ export function GoodPage(props: GoodPageProps) {
           )}
           {qty === 0 && gone ? (
             <WaitButton key={item.id} offerId={page.offer.id} item={item} say={props.say} onKept={() => setSaved(keptGoods())} onBack={props.onBack} />
-          ) : qty === 0 ? (
+          ) : qty === 0 && !noDay ? (
             <button type="button" class={props.pieces > 0 ? "btn btn-primary" : canBuy ? "btn btn-quiet detail-add" : "btn btn-primary detail-add"} onClick={byWeight ? props.onPick : props.onAdd}>
               {byWeight ? t("pickWeight") : t("addToCart", { m: money(lineAmount(item.price, item.least)) })}
             </button>
