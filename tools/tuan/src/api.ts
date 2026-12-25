@@ -15,6 +15,7 @@ import type { Announcement } from "./engine/announce";
 import type { Away } from "./engine/away";
 import type { InviteTerms } from "./engine/invite";
 import type { Issue } from "./engine/issue";
+import type { TalkNote, TalkState } from "./engine/talk";
 import type { VisitKind } from "./engine/review";
 import type { Step } from "./engine/timeline";
 import type { StampState, StampTerms } from "./engine/stamps";
@@ -39,13 +40,14 @@ import type { DeskOrder } from "./engine/desk";
 import type { Pulse } from "./engine/pulse";
 import type { SeatWanted } from "./engine/seats";
 import type { StockGood } from "./engine/stock";
+import type { CostGood } from "./engine/cost";
 import type { BareGood } from "./engine/pictures";
 import type { FaultSeen } from "./engine/faults";
 import type { Applied, Coupon, Deal, SpendDeal } from "./engine/deals";
 import type { WordKind } from "./engine/words";
 import type { Multi } from "./engine/multi";
 import type { Sale } from "./engine/sale";
-import type { Arrived, DeliveryRule, How, Item, Offer, OfferStatus, Order, OrderLine, OrderStatus, PickupPoint, Roster, Shop, ShopKind, ShopStatus, Source, Unit } from "./engine/types";
+import type { Arrived, DeliveryRule, How, Item, KeptSource, Offer, OfferBook, OfferStatus, Order, OrderLine, OrderStatus, PickupPoint, Roster, Shop, ShopKind, ShopStatus, Source, Unit } from "./engine/types";
 
 /** The last four digits of the buyer's phone number ride in this header: with the order's code, they open the order. */
 export const TAIL_HEADER = "x-tail";
@@ -748,6 +750,8 @@ export interface MineCard {
   slot?: { at: number; end: number } | null;
   /** 送货路线 (T115): it's on its way: the doors the driver has been to, and those before this one */
   run?: { gone: number; ahead: number };
+  /** 订单留言 (T144): its shop wrote on it since its buyer looked */
+  told?: true;
 }
 
 /** 我的: the orders this phone holds, and for each number they were placed with: 集点卡, each shop's card; 店铺券, the coupons shops sent it. */
@@ -837,6 +841,8 @@ export interface PayOrder {
   due: number;
   state: "unpaid" | "paid" | "cancelled";
   createdAt: number;
+  /** 我付好了 (T150): when its buyer said they've paid, while it isn't marked so */
+  claimed?: number;
 }
 
 /** 送货路线 (T115): a round of deliveries that's on, in a line: how many of its doors have been gone to; `mine`: this account drives it. */
@@ -853,6 +859,9 @@ export interface DeskPage {
   name: string;
   /** what its group buys are called, by their ids ("" for the shop's own goods) */
   offers: Record<string, string>;
+  /** 催付款 (T148): the ones whose list keeps its buyers' names to itself; and how the shop is paid */
+  quiet: string[];
+  paid: Pick<ShopCard, "pay" | "pays">;
   orders: DeskOrder[];
   /** 送货路线 (T115): the rounds of deliveries on now; `mine`: this account drives it; `made`: how many made to order are to be brought too (T118) */
   runs?: RoundSaid[];
@@ -860,6 +869,18 @@ export interface DeskPage {
   /** there are older ones than the list holds: each group buy's own page has them */
   more: boolean;
   rights: readonly Right[];
+  now: number;
+}
+
+/** 订单留言 (T144, src/engine/talk.ts): what's written on an order, for whichever of the two asks, the oldest first. */
+export interface TalkPage {
+  notes: TalkNote[];
+  /** they may still write */
+  open: boolean;
+  /** the other of the two has looked since this one last wrote */
+  seen: boolean;
+  /** (for its shop) a phone of its buyer's is told as the shop writes */
+  hears?: boolean;
   now: number;
 }
 
@@ -949,16 +970,35 @@ export interface GrowthPage {
   now: number;
 }
 
+/** 记一单 (T146, src/engine/write.ts): the lists a shop's own people may write an order into, its own goods first. Their codes stay with those who run the shop. */
+export interface WritePage {
+  books: OfferBook[];
+  now: number;
+}
+/** …and the order, as the shop's list has it. `again`: it was there already, sent once before (a roster pasted twice, 贴名单). */
+export interface Wrote {
+  order: DeskOrder;
+  again?: true;
+}
+/** 贴名单 (T147): who's in a list already, each by name and by what's in their order, for a roster pasted again with more people in it. Only for those who may see the shop's customers; empty for the rest. */
+export interface WhoIsIn {
+  in: { seq: number; name: string; lines: [itemId: string, qty: number][] }[];
+}
+
 /** 销售报表, for those who run a shop (not its helpers): what came in a day, a week or a month at a time against the stretch before, and the goods that sold in it (src/engine/report.ts). */
 export interface ReportPage {
   name: string;
   report: Report;
   /** the goods sold in the report's periods, the most money first (REPORT_GOODS at most) */
   goods: ReportGood[];
+  /** 赚了多少 (T151): the list with the most of those whose cost nobody has said; absent: there's none */
+  lackIn?: string;
   /** 订单从哪来: the orders in the report's periods by where they came in from, the most first */
   sources: ReportSource[];
   /** what its tables came to; none where the shop never took bookings */
   floor?: FloorSales;
+  /** 示例店: all of it is made up, and the page says so */
+  demo?: true;
   now: number;
 }
 
@@ -974,7 +1014,7 @@ export interface FloorSales extends FloorReport {
 /** 订单从哪来: how many orders came in one way, and what they came to (null: orders from before where they came from was kept) */
 export interface ReportSource {
   handed: number;
-  source: Source | null;
+  source: KeptSource | null;
   orders: number;
   sales: number;
 }
@@ -1290,6 +1330,8 @@ export interface BuyerOrder {
   note: string;
   status: OrderStatus;
   paid: boolean;
+  /** when the shop marked it paid: its receipt's date (T149); absent in a copy a phone kept from before */
+  paidAt?: number | null;
   picked: boolean;
   /** when it was handed over (or sent), or null */
   pickedAt?: number | null;
@@ -1350,6 +1392,8 @@ export interface OrderPage {
   invited?: { count: number; names: string[]; rewarded?: number };
   /** 商品问答 (once in their hands): questions about its goods for its buyer to answer */
   asked?: AskedQuestion[];
+  /** 订单留言 (T144, on the buyer's own page): whether they and the shop may still write on it, and where that stands (null: nothing's been written) */
+  talk?: { open: boolean; state: TalkState | null };
   /** 订单有问题 (on the buyer's own page): the problem they raised with what the shop answered, or null; and whether they may raise one now */
   issue?: Issue | null;
   mayIssue?: boolean;
@@ -1450,6 +1494,10 @@ export interface MyShop {
   reviews: { stars: number | null; count: number; waiting: number };
   /** 商品问答: questions asked (not hidden), and how many the shop hasn't answered */
   questions: { count: number; waiting: number };
+  /** 订单留言 (T144): the orders whose buyer wrote something nobody at the shop has looked at, for whoever works its orders; absent: none */
+  talks?: number;
+  /** …of them, the ones that only say they've paid (我付好了, T150); absent: none */
+  claims?: number;
   /** the asking, when the shop came from an application not yet let in (or turned down) */
   application?: Application;
   /** 帮人开店 (T122): got ready for somebody who hasn't taken it yet: its link (the site's owner alone) */
@@ -1588,6 +1636,13 @@ export interface StockPage {
   /** just changed: how many phones that waited are told, and whether at once or in the morning */
   told?: { phones: number; now: boolean };
 }
+/** 成本 (T151): what a list's goods cost its shop (GET /tuan/api/my/offers/<id>/costs), for those who see its numbers; the same answer once it's changed ({ changes: CostChange[], past }). */
+export interface CostPage {
+  offer: { id: string; kind: OfferKind; title: string };
+  goods: CostGood[];
+  /** a group buy's: cents its deals took off and that were given back */
+  less: number;
+}
 /** What a merchant's notification says once its button was pressed (POST /tuan/api/push/act). */
 export interface PushActed {
   t: string;
@@ -1610,6 +1665,10 @@ export interface MyOfferPage<T extends MerchantOrder = MerchantOrder> {
   notes: Record<string, CustomerNote>;
   /** 订单有问题: the problems its buyers raised, by order code */
   issues: Record<string, Issue>;
+  /** 订单留言 (T144): where the writing on its orders stands, by order code, for those with any */
+  talks?: Record<string, TalkState>;
+  /** 成本 (T151): what a price unit of its goods costs, by their ids, for those who see the shop's numbers; absent for the rest, and for a shop's own goods */
+  costs?: Record<string, number>;
   /** 开团提醒: the phones that asked to be told when it opens, while it's still to open (else 0) */
   reminders: number;
   /** 店员账号: this account's part in its shop (a helper confirms, marks paid and handed over, weighs and gives tracking numbers; the rest isn't theirs) */

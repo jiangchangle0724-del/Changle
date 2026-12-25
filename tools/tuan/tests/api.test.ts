@@ -255,10 +255,10 @@ describe("a group buy from start to pickup", () => {
     expect(after).toMatchObject({ orders: 3, goods: 22009, paid: 2, paidTotal: 8950 + 5452, picked: 1, unweighed: 0 });
     expect(after.items.find((i) => i.name === "手切羊肉片")).toMatchObject({ qty: 1500, actual: 1620 });
 
-    // the buyer sees the same on their own page
+    // the buyer sees the same on their own page, each line as weighed (27.52 of lamb and 27.00 of eggs)
     const seen = await get<OrderPage>(`/orders/${chen.data.order.code}`, { tail: "0111" });
     expect(seen.data.order).toMatchObject({ paid: true, picked: false, final: 5452 });
-    expect(seen.data.order.lines.find((l) => l.unit === "lb")).toMatchObject({ qty: 1500, actual: 1620, amount: 2549 });
+    expect(seen.data.order.lines.find((l) => l.unit === "lb")).toMatchObject({ qty: 1500, actual: 1620, amount: 2752 });
     expect(seen.data.mayChange).toBe(false);
   });
 
@@ -6578,6 +6578,10 @@ describe("商家后台 · 订单 (T81)", () => {
     expect(data.offers).toMatchObject({ [at.id]: expect.any(String), [second.data.id]: "下周大米团" });
     expect(data.orders.map((order) => order.name).sort()).toEqual(["王阿姨", "陈先生"].sort());
     expect(data).toMatchObject({ more: false, name: "大米团（测试）" });
+    // (催付款, T148: how it's paid, and which lists keep their names to themselves: neither of these)
+    expect([data.quiet, data.paid.pay]).toEqual([[], "e-Transfer: pay@example.com\n备注订单号"]);
+    await env.DB.prepare("UPDATE offers SET roster = 'anon' WHERE id = ?").bind(second.data.id).run();
+    expect((await list(SESSION.leader)).data.quiet).toEqual([second.data.id]);
     const mine = data.orders.find((order) => order.code === one.data.order.code)!;
     expect(mine).toMatchObject({ offerId: at.id, tail: "0134", place: "温哥华西区", status: "new", paidAt: null, pickedAt: null, due: dueOf((await orderByCode(env.DB, one.data.order.code))!), weigh: false, issue: false, lines: [{ name: "五常大米 10kg", qty: 1000 }] });
     expect(JSON.stringify(data)).not.toMatch(/6045550134|604-555-0134/);

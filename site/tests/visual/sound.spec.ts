@@ -60,6 +60,82 @@ test.describe("an iPhone", () => {
   });
 });
 
+/** how many contexts the page has made, and whether it says there's no sound */
+async function counted(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as { made: number };
+    w.made = 0;
+    window.AudioContext = class extends AudioContext {
+      constructor(o?: AudioContextOptions) {
+        super(o);
+        w.made++;
+      }
+    };
+  });
+  return () => page.evaluate(() => (window as unknown as { made: number }).made);
+}
+
+test.describe("an iPhone, a game just opened", () => {
+  test.use({ userAgent: IPHONE });
+  test("the sound its first tap started isn't taken for lost while the game starts it again", async ({ page }) => {
+    const made = await counted(page);
+    // (stopping and starting takes a phone a while: longer than the look at whether it plays, which fell right in between)
+    await page.addInitScript(() => {
+      const { suspend } = AudioContext.prototype;
+      AudioContext.prototype.suspend = function () {
+        return suspend.call(this).then(() => new Promise((ok) => setTimeout(ok, 450)));
+      };
+    });
+    await page.goto("/g/name-that-tune");
+    await page.getByRole("button", { name: /马上开始|Start now/ }).tap();
+    await expect(page.locator(".game-body")).toBeVisible();
+    await page.waitForTimeout(2600);
+    await expect(page.locator(".sound-nudge")).toHaveCount(0);
+    // (nor is it thrown away and made anew at the next tap)
+    await page.locator(".game-foot .btn, .game-body button").last().tap();
+    await page.waitForTimeout(500);
+    expect(await made()).toBe(1);
+  });
+  test("a swipe is no tap: nothing drops in over what was swiped", async ({ page }) => {
+    const made = await counted(page);
+    await page.goto("/");
+    await page.locator("main").first().waitFor();
+    await page.evaluate(() => {
+      const at = document.querySelector("main") ?? document.body;
+      for (const what of ["pointerdown", "pointercancel"]) at.dispatchEvent(new PointerEvent(what, { bubbles: true, pointerType: "touch" }));
+      at.dispatchEvent(new Event("touchend", { bubbles: true }));
+    });
+    await page.waitForTimeout(200);
+    expect(await made()).toBe(0);
+    await page.evaluate(() => {
+      const at = document.querySelector("main") ?? document.body;
+      for (const what of ["pointerdown", "pointerup"]) at.dispatchEvent(new PointerEvent(what, { bubbles: true, pointerType: "touch" }));
+    });
+    await expect.poll(made).toBe(1);
+  });
+  test("nor does a shelf that turns under it ask for the page's first sound", async ({ page }) => {
+    const made = await counted(page);
+    await page.addInitScript(() => {
+      sessionStorage.setItem("lazysusan.entered", "1");
+      localStorage.setItem("lazysusan.settings.v1", JSON.stringify({ lang: "zh", sound: true, players: ["Steve", "Mia", "Jay"].map((name, i) => ({ id: `p${i}`, name })) }));
+    });
+    await page.goto("/g/name-that-tune/play");
+    const now = page.locator(".sl.is-now");
+    await now.waitFor();
+    // (the shelf lays itself out: until then a turn isn't the finger's)
+    await page.waitForTimeout(800);
+    const first = await now.innerText();
+    await page.evaluate(() => {
+      const row = document.querySelector(".crate-row")!;
+      for (const what of ["pointerdown", "pointercancel"]) row.dispatchEvent(new PointerEvent(what, { bubbles: true, pointerType: "touch" }));
+      row.scrollBy({ left: row.clientWidth * 0.6 });
+      row.dispatchEvent(new Event("touchend", { bubbles: true }));
+    });
+    await expect.poll(() => now.innerText()).not.toBe(first);
+    expect(await made()).toBe(0);
+  });
+});
+
 test("nowhere else is the sound ever stopped", async ({ page }) => {
   const { stops, tapAfter } = await listen(page);
   await tapAfter(25_000);

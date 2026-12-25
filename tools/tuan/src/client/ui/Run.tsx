@@ -42,7 +42,7 @@ const TRIES = 4;
 const IconGrip = () => svg(20, <path d="M5 9h14M5 15h14" />, 2.4);
 const IconWay = () => svg(20, <path d="M20.500 3.500L3.500 10.500l7.500 2.500 2.500 7.500z" />, 2.2);
 
-const whoOf = (order: RunOrder): string => order.name || `···· ${tailOf(order.phone)}`;
+const whoOf = (order: RunOrder): string => order.name || (order.phone ? `···· ${tailOf(order.phone)}` : `#${order.seq}`);
 const owes = (order: RunOrder): boolean => order.paidAt === null && !order.weigh && order.due > 0;
 /** The day it's wanted: its time's, or the one something made to order was promised for (T118); "" for no day in particular. */
 const dayOf = (order: RunOrder): string => order.made?.day ?? (order.slotAt === null ? "" : vancouverDay(order.slotAt));

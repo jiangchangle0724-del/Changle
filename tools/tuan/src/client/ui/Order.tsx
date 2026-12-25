@@ -1,4 +1,4 @@
-import type { ComponentChildren } from "preact";
+import type { ComponentChildren, Ref } from "preact";
 import { came } from "../came";
 import { track as trackEvent } from "../track";
 // An order's own page: where it is and what's next, its ticket (Ticket.tsx, T78: when, where, and the
@@ -8,18 +8,19 @@ import { track as trackEvent } from "../track";
 // asked. It keeps itself up to date while it can still move (asked again every 20 seconds it's in
 // sight, and as it comes back in sight): what changed is said, and its step fills in.
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { TAIL_HEADER, type OrderPage } from "../../api";
+import { TAIL_HEADER, type OrderPage, type TalkPage } from "../../api";
 import { BASE } from "../../base";
 import { TAIL_RE } from "../../engine/phone";
 import { weighed } from "../../engine/types";
-import { PushToggle } from "./push";
+import { PushChip, PushToggle, usePush } from "./push";
 import { lookHref } from "../look";
 import { ANSWER_MAX } from "../../engine/questions";
 import { whereTo } from "../../engine/place";
 import { dueOf } from "../../engine/summary";
+import { saidPaidIn } from "../../engine/talk";
 import { go, replaceAddress } from "../nav";
-import { answerQuestion, ApiFail, cancelOrder, copyText, getOrderHere, keepMyRef, photoUrl, pickupIcsUrl, rememberOrder, previewCart, reviewOrder, tailOf, uploadReviewPhoto } from "../api";
-import { amountOf, getLang, inviteRewardText, inviteValidity, paymentHint, pickupStage, slotWords, t, whenText, type Key } from "../i18n";
+import { answerQuestion, ApiFail, cancelOrder, copyText, getOrderHere, getTalk, keepMyRef, photoUrl, pickupIcsUrl, rememberOrder, previewCart, reviewOrder, sendTalk, tailOf, uploadReviewPhoto } from "../api";
+import { amountOf, getLang, inviteRewardText, inviteValidity, paymentHint, pickupStage, saidAt, slotWords, t, whenText, type Key } from "../i18n";
 import { confetti } from "./confetti";
 import { DealLines } from "./Deals";
 import { IconPresent } from "./Stamps";
@@ -28,8 +29,10 @@ import { JustBefore, NextCart, useLeft } from "./NextCart";
 import { HerePanel, mayHere } from "./Here";
 import { ReviewForm } from "./ReviewForm";
 import { ReviewItem } from "./Reviews";
+import { useSoon } from "./soon";
+import { TalkStrip } from "./TalkStrip";
 import { Road, Ticket, ThereAndThen } from "./Ticket";
-import { CopyButton, Ghosts, IconCheck, IconCopy, IconDown, IconShare, initial, Lines, MealNote, money, PayHow, qtyText, Reach, Rests, Sheet, TaxLines, Toast, TopBar, Translated, useLang, useTitle } from "./common";
+import { CopyButton, Ghosts, IconCheck, IconCopy, IconDown, IconShare, IconTalk, initial, Lines, MealNote, money, PayHow, qtyText, Reach, Rests, Sheet, TaxLines, Toast, TopBar, Translated, useLang, useTitle } from "./common";
 
 /** Keep the success announcement separate from the label that returns after two seconds. */
 function OrderCopy({ text, invite = false }: { text: string; invite?: boolean }) {
@@ -69,6 +72,8 @@ function OrderCopy({ text, invite = false }: { text: string; invite?: boolean })
 function InvitePanel({ page }: { page: OrderPage }) {
   const { order, offer, shop } = page;
   const open = offer.state === "open";
+  // (a shop's own goods: the shop is what's sent, and nobody 拼 anything, T143)
+  const store = offer.kind === "store";
   const invited = page.invited ?? { count: 0, names: [] };
   const rewarded = invited.rewarded ?? 0;
   const previous = useRef(rewarded);
@@ -79,7 +84,7 @@ function InvitePanel({ page }: { page: OrderPage }) {
   }, [rewarded]);
   const validity = inviteValidity(shop.invite?.days);
   if (!order.ref || (!open && !invited.count)) return null;
-  const link = `${location.origin}${BASE}/t/${offer.id}?from=${order.ref}`;
+  const link = `${location.origin}${BASE}${store ? `/s/${shop.slug}` : `/t/${offer.id}`}?from=${order.ref}`;
   const named = invited.names.slice(0, 3).join(t("homeAnd"));
   const share = async () => {
     try {
@@ -91,7 +96,7 @@ function InvitePanel({ page }: { page: OrderPage }) {
   };
   return (
     <section class="panel invite">
-      <h2 class="panel-title">{t(offer.kind === "store" ? "inviteShop" : "inviteTitle")}</h2>
+      <h2 class="panel-title">{t(store ? "inviteShop" : "inviteTitle")}</h2>
       <div class="invite-row">
         <span class="invite-faces" aria-hidden="true">
           <span class="invite-face invite-me">{t("inviteMe")}</span>
@@ -102,7 +107,7 @@ function InvitePanel({ page }: { page: OrderPage }) {
           ))}
           {open && <span class="invite-face invite-more">+</span>}
         </span>
-        <p class="invite-line">{!invited.count ? t(offer.kind === "store" ? "inviteShopNone" : "inviteNone") : invited.count > 3 ? t("invitedMore", { names: named, n: invited.count }) : t("invitedSome", { names: named })}</p>
+        <p class="invite-line">{!invited.count ? t(store ? "inviteShopNone" : "inviteNone") : invited.count > 3 ? t(store ? "invitedMoreShop" : "invitedMore", { names: named, n: invited.count }) : t(store ? "invitedSomeShop" : "invitedSome", { names: named })}</p>
       </div>
       {/* 邀请有礼: what the shop gives for a new friend, and the coupons friends brought */}
       {open && shop.invite && (
@@ -113,7 +118,7 @@ function InvitePanel({ page }: { page: OrderPage }) {
       )}
       {open && validity && <p class="hint">{validity}</p>}
       {invited.rewarded ? <p class="hint">{t("inviteRewarded", { n: invited.rewarded })}</p> : null}
-      {page.joined && <p class="hint">{t("joinedFrom", { name: page.joined })}</p>}
+      {page.joined && <p class="hint">{t(store ? "joinedFromShop" : "joinedFrom", { name: page.joined })}</p>}
       {open &&
         (typeof navigator.share === "function" ? (
           <button type="button" class="btn btn-primary btn-block" onClick={() => void share()}>
@@ -188,7 +193,7 @@ function AnswerItem({ question: one, code, tail, onPage }: { question: NonNullab
 }
 
 /** A part of the order with its amount beside its title; once it's done with, folded to that line. */
-function ReceiptPanel({ title, end, folded = false, children }: { title: string; end?: string; folded?: boolean; children: ComponentChildren }) {
+function ReceiptPanel({ title, end, folded = false, at, children }: { title: string; end?: string; folded?: boolean; /** where to go to for it */ at?: Ref<HTMLElement>; children: ComponentChildren }) {
   const head = (
     <>
       <h2 class="panel-title">{title}</h2>
@@ -197,7 +202,7 @@ function ReceiptPanel({ title, end, folded = false, children }: { title: string;
   );
   if (!folded)
     return (
-      <section class="panel">
+      <section class="panel receipt-panel" ref={at}>
         <div class="row-between">{head}</div>
         {children}
       </section>
@@ -213,7 +218,25 @@ function ReceiptPanel({ title, end, folded = false, children }: { title: string;
   );
 }
 
-export function OrderView({ code, fresh, asked = false }: { code: string; fresh: boolean; asked?: boolean }) {
+/** Their last message has been there this long and nobody at the shop has read it: another way to reach it is said. */
+const UNREAD_MS = 10 * 60_000;
+const unreadLong = ({ notes, seen, now }: TalkPage): boolean => {
+  const last = notes[notes.length - 1];
+  return !!last && !last.byShop && !seen && now - last.at > UNREAD_MS;
+};
+/** Under what they wrote: the phone told as the shop answers, where it isn't yet and can be. */
+function TalkTell({ code, tail, say }: { code: string; tail: string; say: (text: string) => void }) {
+  const push = usePush({ kind: "order", code, tail }, say);
+  if (push.on || push.can === "no") return null;
+  return (
+    <p class="talk-tell">
+      <span class="hint">{t("talkTell")}</span>
+      <PushChip push={push} label={t("pushMe")} />
+    </p>
+  );
+}
+
+export function OrderView({ code, fresh, asked = false, talking = false }: { code: string; fresh: boolean; asked?: boolean; /** opened from a notice that the shop wrote */ talking?: boolean }) {
   useLang();
   const [tail, setTail] = useState(tailOf(code) ?? "");
   const [typed, setTyped] = useState("");
@@ -224,6 +247,22 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const pay = useRef<HTMLElement>(null);
+  // 订单留言 (T144): its sheet, a script of its own
+  const [talk, setTalk] = useState<typeof import("./OrderTalk") | null>(null);
+  const { coming: talkComing, get: getTalkSheet } = useSoon(() => import("./OrderTalk"), !!page?.talk?.open);
+  const openTalk = () => getTalkSheet((part) => setTalk(part), () => setToast(t("netDown")));
+  // 收据 (T149): the same way
+  const [bill, setBill] = useState<typeof import("./BillSheet") | null>(null);
+  const { coming: billComing, get: getBill } = useSoon(() => import("./BillSheet"), false);
+  const toTalk = useRef(talking);
+  const reading = useRef(false);
+  reading.current = talk !== null;
+  useEffect(() => {
+    if (!toTalk.current || !page?.talk || !tail) return;
+    toTalk.current = false;
+    openTalk();
+  }, [!!page?.talk, tail]);
   // no network: the copy this phone kept of it (src/client/sw.js), said to be as it was
   const [kept, setKept] = useState(last?.kept ?? false);
   useTitle(t("orderTitle", { code }));
@@ -259,7 +298,7 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
 
   useLayoutEffect(() => {
     // ("just placed" is said once: the address loses its ?new=1, so a reload or a shared link doesn't say it again; 评价提醒's ?review=1 the same)
-    if (fresh || asked) replaceAddress(location.pathname + location.hash);
+    if (fresh || asked || talking) replaceAddress(location.pathname + location.hash);
     if (tail) void open(tail);
   }, []);
   useEffect(() => {
@@ -289,7 +328,8 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
         setKept(here);
         const said = shown.current && changeOf(shown.current, got);
         setPage(got);
-        if (said) setToast(t(said));
+        // (订单留言: with its sheet open, it's there already)
+        if (said && !(said === "talkNew" && reading.current)) setToast(t(said));
       } catch {
         // (quietly: the next time, or the next look)
       }
@@ -352,6 +392,10 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
   const stage = stageOf(page);
   const pickup = !gone && !order.picked && order.how === "pickup";
   const received = !gone && order.picked && (rule?.kind !== "post" || !!order.receivedAt);
+  // (still to be had, at a place or a time)
+  const toUse = !gone && !order.picked && !page.run && !(order.how === "delivery" && rule?.kind === "post");
+  const writable = !!page.talk?.open && !kept;
+  const said = page.talk?.state;
   function showPickup() {
     const title = document.getElementById("pickup-heading");
     title?.focus({ preventScroll: true });
@@ -371,6 +415,22 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
       setBusy(false);
     }
   }
+  // 我付好了 (T150): said by a tap, as a ready line of what they write to the shop (订单留言)
+  const claimed = !order.paid && !gone ? (said?.saidPaid ?? null) : null;
+  const sentAway = !shop.pays?.ways.length ? !!shop.pay : shop.pays.ways.some((way) => way !== "cash" && way !== "card");
+  const maySayPaid = writable && !order.paid && !gone && order.final !== null && sentAway;
+  async function sayPaid() {
+    setBusy(true);
+    try {
+      const got = await sendTalk(code, tail, { ready: "paid" });
+      setPage((had) => had && { ...had, talk: { open: got.open, state: { n: got.notes.length, last: got.notes[got.notes.length - 1], fresh: false, saidPaid: saidPaidIn(got.notes) } } });
+    } catch (e) {
+      setToast(t(e instanceof ApiFail && e.code === "network" ? "netDown" : "failed"));
+    } finally {
+      setBusy(false);
+    }
+  }
+  const strip = said?.last && !(claimed && said.last.ready === "paid") && <TalkStrip who={said.fresh ? t("talkNew") : said.last.byShop ? shop.name : t("talkYou")} last={said.last} fresh={said.fresh} busy={talkComing} onOpen={openTalk} />;
   const steps = track(order.status === "confirmed", order.paid, Boolean(offer.arrived), order.picked, order.how === "pickup" ? "trackPicked" : rule?.kind === "post" ? "trackSent" : "trackDelivered");
   const waits = order.final === null;
   // (as its shop counts it, src/engine/summary.ts: less what its deals took off, with its taxes and tip,
@@ -438,6 +498,13 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
           {!gone && rule?.kind === "post" && order.picked && !order.receivedAt && (
             <button type="button" class="btn btn-primary" disabled={busy || kept} onClick={() => void gotParcel()}>{t("gotParcel")}</button>
           )}
+          {/* (what's next is to pay, and how is a screen below on a phone: T150) */}
+          {maySayPaid && !claimed && !page.amountChanged && order.status === "confirmed" && (
+            <button type="button" class="btn btn-primary btn-sm stage-pay" onClick={() => pay.current?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })}>
+              {t("payHowMuch", { m: money(due) })}
+              <IconDown size={16} />
+            </button>
+          )}
         </div>
         {page.run && !order.picked && <Road {...page.run} />}
         {!gone && !received && !page.run && (
@@ -454,15 +521,27 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
         {pickup && <button type="button" class="btn btn-quiet btn-sm ticket-jump" onClick={showPickup}>{t("showPickup")}</button>}
       </section>
 
+      {/* (a word from the shop nobody here has read comes before anything else) */}
+      {said?.fresh && strip}
       {/* (休息几天, T112: nobody's there on those days, and this has no time of its own) */}
       <Rests away={shop.away} now={page.now} />
       <Ticket page={page} fresh={fresh}>
         {pickup && mayHere(page, page.now) && <HerePanel page={page} code={code} tail={tail} onPage={setPage} say={setToast} />}
       </Ticket>
       {/* (T110: still to be picked up, or brought at a time: where, and when; on its way, that's now) */}
-      {!gone && !order.picked && !page.run && !(order.how === "delivery" && rule?.kind === "post") && (
-        <ThereAndThen place={pickup && !page.door ? whereTo(point?.address) : ""} ics={order.slot ? pickupIcsUrl(shop.slug, order.slot, order.how, pickup ? (point?.id ?? "") : "", getLang()) : null} />
-      )}
+      {/* (订单留言, T144: what's been written; before that, the way to write, with these) */}
+      {!said?.fresh && strip}
+      <ThereAndThen
+        place={toUse && pickup && !page.door ? whereTo(point?.address) : ""}
+        ics={toUse && order.slot ? pickupIcsUrl(shop.slug, order.slot, order.how, pickup ? (point?.id ?? "") : "", getLang()) : null}
+      >
+        {writable && !said && !received && !gone && (
+          <button type="button" class="btn btn-quiet" aria-busy={talkComing ? "true" : undefined} onClick={openTalk}>
+            <IconTalk />
+            {t("talkShop")}
+          </button>
+        )}
+      </ThereAndThen>
       {/* (told on the phone, locked or not, as it moves: push.tsx) */}
       {live && !kept && !shop.demo && <PushToggle where={{ kind: "order", code: order.code, tail }} label={t("pushMe")} say={setToast} />}
       </div>
@@ -502,7 +581,7 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
       {offer.state === "open" && (gone || received) && again}
 
       {!gone && (
-        <ReceiptPanel folded={received || order.paid} title={t(page.amountChanged ? "orderAmount" : order.paid ? "stagePaid" : "payTitle")} end={waits ? `${t("estimate")} ${money(due)}` : money(due)}>
+        <ReceiptPanel at={pay} folded={received || order.paid} title={t(page.amountChanged ? "orderAmount" : order.paid ? "stagePaid" : "payTitle")} end={waits ? `${t("estimate")} ${money(due)}` : money(due)}>
           {page.amountChanged ? (
             received && <p class="hint">{t("checkWeightPayment")}</p>
           ) : (
@@ -516,6 +595,22 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
                   <CopyButton text={order.code} label={t("copyCode")} short />
                 </div>
               </div>
+              {/* 我付好了 (T150): sent away (cash is handed over as it's picked up), the shop is told to look for it */}
+              {claimed ? (
+                <div class="i-paid" role="status">
+                  <strong>
+                    <IconCheck size={18} />
+                    {t("iPaidSaid", { when: saidAt(claimed) })}
+                  </strong>
+                  <span class="hint">{t("iPaidLine")}</span>
+                </div>
+              ) : (
+                maySayPaid && (
+                  <button type="button" class={order.status === "confirmed" ? "btn btn-primary btn-block" : "btn btn-quiet btn-block"} disabled={busy} aria-busy={busy} onClick={() => void sayPaid()}>
+                    {t("iPaid")}
+                  </button>
+                )
+              )}
             </>
           )}
         </ReceiptPanel>
@@ -576,12 +671,25 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
         </dl>
         <p class="hint">{t("orderedAt", { when: whenText(order.createdAt) })}</p>
         {taxNumbers && <p class="hint">{taxNumbers}</p>}
+        {/* 收据 (T149): once it's paid, as a picture to keep */}
+        {order.paid && !gone && !waits && !page.amountChanged && (
+          <button type="button" class="btn btn-quiet btn-sm order-receipt" aria-busy={billComing ? "true" : undefined} onClick={() => getBill((part) => setBill(part), () => setToast(t("netDown")))}>
+            {t("orderReceipt")}
+          </button>
+        )}
       </ReceiptPanel>
 
       {(shop.look || shop.contact) && (
         <section class="panel">
           <Reach look={shop.look} contact={shop.contact} />
         </section>
+      )}
+      {/* (over with: the way to write waits down here, by how else to reach them) */}
+      {writable && !said && (received || gone) && (
+        <button type="button" class="btn btn-quiet btn-block" aria-busy={talkComing ? "true" : undefined} onClick={openTalk}>
+          <IconTalk />
+          {t("talkShop")}
+        </button>
       )}
 
       {offer.state === "open" && !gone && !received && !page.mayChange && again}
@@ -612,7 +720,7 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
         ) : (
           <p class="hint">{t("noChange")}</p>
         ))}
-      <a class="link-btn center" href={`${BASE}/t/${offer.id}`}>
+      <a class="link-btn center" href={`${BASE}${offer.kind === "store" ? `/s/${shop.slug}` : `/t/${offer.id}`}`}>
         {t(offer.kind === "store" ? "toShop" : "toOffer")}
       </a>
       <p class="foot">{t("footMoney")}</p>
@@ -652,6 +760,36 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
           <p>{t("cancelBody")}</p>
         </Sheet>
       )}
+      {bill && <bill.BuyerBill page={page} due={due} onClose={() => setBill(null)} />}
+      {talk && page.talk && (
+        <talk.OrderTalk
+          side="buyer"
+          name={shop.name}
+          order={{ status: order.status, how: order.how, pickedAt: order.picked ? page.now : null, paidAt: order.paid ? page.now : null }}
+          open={page.talk.open}
+          was={said?.last ?? null}
+          get={() => getTalk(code, tail)}
+          put={(note) => sendTalk(code, tail, note)}
+          onPage={(got) => setPage((had) => had && { ...had, talk: { open: got.open, state: got.notes.length ? { n: got.notes.length, last: got.notes[got.notes.length - 1], fresh: false, saidPaid: saidPaidIn(got.notes) } : null } })}
+          onClose={() => setTalk(null)}
+          foot={(got) =>
+            shop.demo ? null : unreadLong(got) && (shop.look?.phone || shop.look?.wechat) ? (
+              <p class="talk-tell">
+                <span class="hint">{t("talkUnread")}</span>
+                {shop.look.phone ? (
+                  <a class="btn btn-quiet btn-sm" href={`tel:${shop.look.phone}`}>
+                    {t("shopCall")}
+                  </a>
+                ) : (
+                  <CopyButton text={shop.look.wechat} label={t("shopWechat")} />
+                )}
+              </p>
+            ) : (
+              live && got.notes.some((note) => !note.byShop) && <TalkTell code={order.code} tail={tail} say={setToast} />
+            )
+          }
+        />
+      )}
       <Toast text={toast} />
       {/* (T131: another shop's goods still in the cart: straight to its checkout) */}
       {asksNext && <NextCart left={left} />}
@@ -664,25 +802,27 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
 const LIVE_MS = 20_000;
 
 /** Where an order is, in a line, and what's next: what to write, or where to go and when (the merchant's own words on it, once the goods are in). */
-function stageOf({ order, offer, rule, amountChanged, run }: OrderPage): { title: Key; line: string } {
+function stageOf({ order, offer, rule, amountChanged, run, talk }: OrderPage): { title: Key; line: string } {
+  // (说付过了, T150: it's the shop's turn)
+  const claimed = !order.paid && !!talk?.state?.saidPaid;
   if (order.status === "cancelled") return { title: "stageCancelled", line: "" };
   const post = order.how === "delivery" && rule?.kind === "post";
   if (order.picked && post) return order.receivedAt ? { title: "parcelDelivered", line: t("stageThanks") } : { title: "stageSent", line: "" };
   if (order.picked) return { title: order.how === "pickup" ? "stagePicked" : "stageDelivered", line: t("stageThanks") };
-  if (order.how === "pickup") return { title: pickupStage(order.status, !!offer.arrived), line: paymentHint(order, amountChanged) };
+  if (order.how === "pickup") return { title: pickupStage(order.status, !!offer.arrived), line: paymentHint(order, amountChanged, claimed) };
   // (送货路线, T115: the driver is on the way, and how many doors are before this one)
-  if (run) return { title: run.ahead ? "stageOut" : "stageNext", line: [run.ahead ? t("wayAhead", { n: run.ahead }) : t("stageNextLine"), paymentHint(order, amountChanged)].filter(Boolean).join(" · ") };
+  if (run) return { title: run.ahead ? "stageOut" : "stageNext", line: [run.ahead ? t("wayAhead", { n: run.ahead }) : t("stageNextLine"), paymentHint(order, amountChanged, claimed)].filter(Boolean).join(" · ") };
   if (offer.arrived) {
     const said = offer.arrived.note.trim();
     // (预约时间: the time booked, before the merchant's words; it says more than the hours)
     const booked = order.slot ? t("orderSlot", { when: slotWords(order.slot) }) : "";
-    return { title: post ? "stageArrivedPost" : "stageArrivedDelivery", line: [post ? "" : booked, said, paymentHint(order, amountChanged)].filter(Boolean).join(" · ") };
+    return { title: post ? "stageArrivedPost" : "stageArrivedDelivery", line: [post ? "" : booked, said, paymentHint(order, amountChanged, claimed)].filter(Boolean).join(" · ") };
   }
   if (amountChanged) return { title: "checkWeightPayment", line: "" };
   if (order.paid) return { title: "stageWaitGoods", line: t("stageWaitGoodsLine") };
   if (order.status === "confirmed" && order.final === null) return { title: "stageWaitWeight", line: "" };
   if (order.status === "confirmed" && order.lines.some(line => weighed(line.unit))) return { title: "stageWeightReady", line: "" };
-  if (order.status === "confirmed") return { title: "stagePay", line: "" };
+  if (order.status === "confirmed") return { title: claimed ? "stageClaimed" : "stagePay", line: "" };
   return { title: "stageWaitConfirm", line: t("stageWaitConfirmLine") };
 }
 
@@ -698,6 +838,8 @@ function changeOf(was: OrderPage, now: OrderPage): Key | null {
   if (now.order.status === "confirmed" && was.order.status !== "confirmed") return "liveConfirmed";
   // 订单有问题: its shop answered (or answered again)
   if (now.issue && was.issue && now.issue.repliedAt !== was.issue.repliedAt) return "liveIssue";
+  // 订单留言 (T144): it wrote
+  if (now.talk?.state?.fresh && now.talk.state.n !== was.talk?.state?.n) return "talkNew";
   return null;
 }
 

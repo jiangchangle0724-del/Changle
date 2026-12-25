@@ -26,7 +26,8 @@ import { say, type Word } from "./words";
 export function remindedWhen(ledger: string, member: string, lang: Lang): string {
   const at = remindedAt(ledger, member);
   if (at === null) return "";
-  const said = say(lang, "remindedOn", { when: whenText(at, Date.now(), lang).replace(/^./, (c) => (lang === "en" ? c.toLowerCase() : c)) });
+  // (in the middle of a line "today" is small, and a month isn't)
+  const said = say(lang, "remindedOn", { when: whenText(at, Date.now(), lang).replace(/^(Today|Yesterday)/, (w) => w.toLowerCase()) });
   return said.charAt(0).toUpperCase() + said.slice(1);
 }
 

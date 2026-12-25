@@ -72,6 +72,7 @@ it("rounds averages and percentage changes only for display", () => {
 const words: ReportWords = {
   periods: ["period", "orders", "sales", "average"],
   goods: ["item", "unit", "sold", "orders", "amount"],
+  costs: ["cost", "earned"],
   unit: { each: "件", box: "盒", bag: "袋", pack: "包", portion: "份", lb: "磅", kg: "公斤", g: "克", oz: "盎司" },
 };
 
@@ -104,4 +105,23 @@ it("quotes fields and protects spreadsheet formulas without changing goods order
   for (const prefix of ["+", "-", "@", "\t", "\r"]) {
     expect(goodsCsv([{ ...good, name: prefix + "x" }], words)).toContain("'" + prefix + "x");
   }
+});
+
+it("赚了多少 (T151): what stays of each period and of them all, of the goods with a cost; nothing till one has", () => {
+  const days: ReportDay[] = [{ ...row("2026-12-12"), sales: 5000, off: 300, refunded: 200 }, { ...row("2026-12-11"), sales: 900, off: 100, refunded: 0 }];
+  expect(reportOf(days, "day", now)).not.toHaveProperty("earned");
+  const costs = [{ day: "2026-12-12", sold: 4000, cost: 2500, lackSold: 1500 }, { day: "2026-12-10", sold: 0, cost: 0, lackSold: 700 }, { day: "2020-01-01", sold: 9, cost: 9, lackSold: 9 }];
+  const report = reportOf(days, "day", now, costs, 2);
+  // (a day whose goods have none says nothing, and its deals are nobody's loss)
+  expect(report.earned).toEqual({ sold: 4000, cost: 2500, less: 500, lacks: 2, lackSold: 2200 });
+  expect(report.periods.filter((one) => one.earned !== undefined).map((one) => [one.day, one.earned])).toEqual([["2026-12-12", 1000]]);
+  // (a week's deals count once, however many of its days have sales)
+  const week = reportOf(days, "week", now, [costs[0], { day: "2026-12-11", sold: 900, cost: 500, lackSold: 0 }]);
+  expect(week.periods.at(-1)!.earned).toBe(1500 - 500 + 400 - 100);
+});
+
+it("puts what goods cost, and what stayed, in the file once one has a cost", () => {
+  const goods = [{ name: "大米", unit: "bag" as const, qty: 2000, orders: 2, amount: 7600, known: { sold: 7600, cost: 5000 } }, { name: "饺子", unit: "bag" as const, qty: 1000, orders: 1, amount: 2200 }];
+  expect(goodsCsv(goods, words).split("\r\n").slice(0, 3)).toEqual(["\uFEFFitem,unit,sold,orders,amount,cost,earned", "大米,袋,2,2,76.00,50.00,26.00", "饺子,袋,1,1,22.00,,"]);
+  expect(goodsCsv([goods[1]], words).split("\r\n")[0]).toBe("\uFEFFitem,unit,sold,orders,amount");
 });

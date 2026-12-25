@@ -11,9 +11,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { after, before } from "node:test";
 import type { Sent } from "../../../site/src/split/changes";
-import { balances, type Expense } from "../../../site/src/split/core";
+import { autoTime } from "../../../site/src/split/autoplan";
+import { balances, bcDay, type Expense } from "../../../site/src/split/core";
+import { dayName } from "../../../site/src/split/format";
 import { viewKeyOf } from "../../../site/src/split/viewKey";
-import { FILE_MAX, KEY_HEADER, LIVE_PROTOCOL, NEXT_HEADER, OWNER_HEADER, VIEW_HEADER, type Files, type InviteSent, type MineBody, type MyFiles, type MyInvites, type MyLedgers, type MyPeople, type OwnMail, type ItemsReply, type Push, type Pushed, type ReadReply, type Reminded, type RemindedAll, type Since, type Snapshot, type Stored, type Thanking, type Thanks } from "../src/room/protocol";
+import { FILE_MAX, KEY_HEADER, LIVE_PROTOCOL, NEXT_HEADER, OWNER_HEADER, VIEW_HEADER, type AutoReminds, type Files, type InviteSent, type MineBody, type MyFiles, type MyInvites, type MyLedgers, type MyPeople, type OwnMail, type ItemsReply, type Push, type Pushed, type ReadReply, type Reminded, type RemindedAll, type Since, type Snapshot, type Stored, type Thanking, type Thanks } from "../src/room/protocol";
 import { SESSION, STRANGER } from "./accounts";
 
 const PORT = 8794;
@@ -1254,6 +1256,225 @@ test("收到钱，发邮件谢谢: a day's mails used up goes the next day; a do
   assert.deepEqual(await thanksIn(id, steve.headers), {});
   assert.equal(await sendAsOf(steve.id, 121_000), 0);
   assert.deepEqual(await mailsSent(), []);
+});
+
+/** 过几天没转，自动提醒一次: switched on or off, how it stands, and the day's look as if it were eleven in the morning so many days from now (and some minutes). */
+const auto = (id: string, key: string | null, body: unknown, headers: Record<string, string>) => call<AutoReminds>("PUT", `/ledgers/${id}/auto`, key, body, headers);
+const autoIn = async (id: string, headers: Record<string, string>) => (await call<AutoReminds>("GET", `/ledgers/${id}/auto`, null, undefined, headers)).data;
+const eleven = (days: number, minutes = 0) => autoTime(bcDay(Date.now()) + days) + minutes * 60_000;
+const lookAt = async (account: string, at: number) => (await call<{ looked: number }>("POST", "/test/thanks", null, { account, at })).data.looked;
+/** A day so many days from now, as a mail says it. */
+const dayOn = (days: number) => {
+  const day = new Date((bcDay(Date.now()) + days) * 86_400_000).toISOString().slice(0, 10);
+  return dayName(day, "zh", Number(day.slice(0, 4)), true);
+};
+const three_days = { days: 3, lang: "zh", skip: [] as string[] };
+/** The dinner, with an email for 阿美 and Jason (or for those named). */
+async function mailed(who = ["m", "j"]) {
+  const d = await dinner();
+  await people({ people: who.map((member) => ({ ledger: d.id, member, name: member === "m" ? "阿美" : "Jason", email: d.to(member) })) }, d.steve.headers);
+  return d;
+}
+
+/** Another one the same account starts: 小王 and 阿美 owe Steve $10 each, and 阿美's email is known by her name. */
+async function dinnerOf(steve: { headers: Record<string, string> }, at = Date.now()) {
+  const [id, key, owner] = [newId(), newKey(), newKey()];
+  assert.equal((await call("POST", "/ledgers", key, { id, name: "周末", currency: "CAD", members: three }, { [OWNER_HEADER]: owner, ...steve.headers })).status, 201);
+  await changing(id, key, { do: "expense", expense: { kind: "expense", id: "e1", at, payer: "s", amount: 3000, note: "晚饭", split: { how: "equal", among: ["s", "w", "m"] }, rot: 0 } });
+  assert.equal((await call("PUT", `/me/ledgers/${id}`, key, { me: "s" }, steve.headers)).status, 200);
+  return { id, key, owner };
+}
+
+test("过几天没转，自动提醒一次: off until it is switched on; then the account is told the day before, and each is reminded once", async () => {
+  await doorIs("open");
+  await mailsSent();
+  const { id, key, steve, to } = await mailed();
+  assert.deepEqual(await call("GET", `/ledgers/${id}/auto`, null, undefined, steve.headers), { status: 200, data: { days: null, skip: [], marks: {} } });
+  assert.equal(await lookAt(steve.id, eleven(30)), 0, "off: nothing is looked at");
+  assert.deepEqual(await auto(id, key, three_days, steve.headers), { status: 200, data: { days: 3, skip: [], marks: {} } });
+  assert.equal(await lookAt(steve.id, eleven(1)), 1);
+  assert.deepEqual(await mailsSent(), [], "the day after the dinner: nothing");
+  assert.equal(await lookAt(steve.id, eleven(1, 30)), 0, "once a day");
+  await lookAt(steve.id, eleven(2));
+  assert.deepEqual(await mailsSent(), [
+    {
+      app: "split",
+      to: "self",
+      by: steve.id,
+      subject: "圣诞大餐：明天自动提醒还没转的人",
+      text: `明天（${dayOn(3)}）上午 11 点，网站自动提醒：\n\n阿美 $20.00，发到 ${to("m")}\nJason $20.00（转给 你、小王），发到 ${to("j")}\n\n谁已经转了，打开账本勾一下，就不发了。\n不想自动提醒了，在「结清」里关掉就行。`,
+      link: `https://changle.ca/split/${id}#settle`,
+      lang: "zh",
+    },
+  ], "the day before: the account, at its own address, with no key in the link");
+  assert.deepEqual(Object.keys((await autoIn(id, steve.headers)).marks), ["m", "j"]);
+  await lookAt(steve.id, eleven(3, 1));
+  const by = "\n\n过了 3 天还没转，两清替 Steve 自动提醒一次。\n已经转了的话，直接回复告诉 Steve 一声就好。";
+  const same = { app: "split", by: steve.id, subject: "圣诞大餐的账", link: `https://changle.ca/split/${id}#v=${await viewKeyOf(key)}`, lang: "zh" };
+  assert.deepEqual(await mailsSent(), [
+    { ...same, to: to("m"), text: `Hi 阿美，圣诞大餐的账还有 $20.00 没转给我，方便的时候转一下就好，谢谢！${by}` },
+    { ...same, to: to("j"), text: `Hi Jason，圣诞大餐的账还有 2 笔没转，一共 $20.00，方便的时候转一下就好，谢谢！\n转给 Steve $10.00\n转给 小王 $10.00（收款方式：wang@example.com）${by}` },
+  ], "what a reminder by hand says, but for its end");
+  const { marks } = await autoIn(id, steve.headers);
+  assert.deepEqual([marks.m, marks.j], [{ told: eleven(2), self: eleven(3, 1) }, { told: eleven(2), self: eleven(3, 1) }]);
+  for (const days of [4, 5, 9]) assert.equal(await lookAt(steve.id, eleven(days)), 1);
+  assert.deepEqual(await mailsSent(), [], "once each, however long they take");
+  // off, and nothing is looked at; on again: afresh. The page says they are due now, so no mail tells the account
+  assert.deepEqual((await auto(id, key, { days: 0 }, steve.headers)).data.days, null);
+  assert.equal(await lookAt(steve.id, eleven(12)), 0);
+  assert.deepEqual(await mailsSent(), []);
+});
+
+test("过几天没转，自动提醒一次: whoever was ticked meanwhile isn't reminded; nor one left out, nor one reminded by hand a moment ago", async () => {
+  await doorIs("open");
+  await mailsSent();
+  const { id, key, steve, to } = await mailed();
+  await auto(id, key, three_days, steve.headers);
+  await lookAt(steve.id, eleven(2));
+  assert.equal((await mailsSent()).length, 1);
+  await paying(id, key, { id: "paid-m", from: "m", amount: 2000 });
+  await lookAt(steve.id, eleven(3));
+  assert.deepEqual((await mailsSent()).map((m) => m.to), [to("j")], "阿美 was ticked the evening before");
+  // left out: neither told of nor reminded; let in again: told of first
+  const next = await mailed();
+  assert.deepEqual((await auto(next.id, next.key, { ...three_days, skip: ["m", "m"] }, next.steve.headers)).data, { days: 3, skip: ["m"], marks: {} });
+  await lookAt(next.steve.id, eleven(2));
+  assert.ok(!String((await mailsSent())[0].text).includes("阿美"));
+  await lookAt(next.steve.id, eleven(3));
+  assert.deepEqual((await mailsSent()).map((m) => m.to), [next.to("j")]);
+  // an old bill, switched on today: the page has just named them, so they go tomorrow; by hand first, and it waits three days from that
+  const old = await dinnerOf(steve, Date.now() - 20 * 86_400_000);
+  await people({ people: [{ ledger: old.id, member: "w", name: "小王", email: to("wang") }] }, steve.headers);
+  await auto(id, key, { days: 0 }, steve.headers);
+  const justNow = (at?: number) => Math.abs((at ?? 0) - Date.now()) < 5000;
+  assert.deepEqual(Object.keys((await auto(old.id, old.key, { ...three_days, skip: ["w"] }, steve.headers)).data.marks), ["m"], "whoever is left out isn't told of");
+  const on = (await auto(old.id, old.key, three_days, steve.headers)).data;
+  assert.ok(["m", "w"].every((m) => justNow(on.marks[m]?.told)), "told by the page");
+  assert.deepEqual((await remindingAll(old.id, old.key, { people: [{ member: "m", to: to("mei") }], lang: "zh" }, steve.headers)).data, { reminded: { m: "sent" } });
+  await mailsSent();
+  assert.ok(justNow((await autoIn(old.id, steve.headers)).marks.m.hand), "a reminder by hand is known of");
+  await lookAt(steve.id, eleven(1));
+  const [wang, ...more] = await mailsSent();
+  assert.deepEqual([wang.to, more], [to("wang"), []]);
+  assert.match(String(wang.text), /过了 21 天还没转/, "as many days as it has been");
+  await lookAt(steve.id, eleven(2));
+  assert.deepEqual((await mailsSent()).map((m) => [m.to, String(m.text).split("\n\n")[1]]), [["self", `阿美 $10.00，发到 ${to("m")}`]], "(her address, known by her name from another ledger, is said)");
+  await lookAt(steve.id, eleven(3));
+  assert.deepEqual((await mailsSent()).map((m) => m.to), [to("m")]);
+  // both have had theirs. Off, and on again: afresh. The page has named 小王 again; 阿美 was reminded by hand today, so hers is a mail's to tell of
+  await auto(old.id, old.key, { days: 0 }, steve.headers);
+  const { marks } = (await auto(old.id, old.key, three_days, steve.headers)).data;
+  assert.ok(justNow(marks.w.told) && marks.w.self === undefined && Object.keys(marks.m).join() === "hand", JSON.stringify(marks));
+});
+
+test("过几天没转，自动提醒一次: no email yet, one there is no sending to, a day's mails used up, and a door that doesn't answer", async () => {
+  await doorIs("open");
+  await mailsSent();
+  const { id, key, steve, to } = await mailed(["m"]);
+  const write = (member: string, email: string) => people({ people: [{ ledger: id, member, name: member === "m" ? "阿美" : "Jason", email }] }, steve.headers);
+  await write("m", "mei@refused.example");
+  await auto(id, key, { ...three_days, lang: "en" }, steve.headers);
+  await lookAt(steve.id, eleven(2));
+  assert.equal(String((await mailsSent())[0].text).split("\n\n")[1], "阿美: $20.00, at mei@refused.example\nJason: $20.00 (to you, 小王), no email yet: add one and it can go");
+  await lookAt(steve.id, eleven(3));
+  assert.deepEqual(await mailsSent(), []);
+  assert.deepEqual((await autoIn(id, steve.headers)).marks, { m: { told: eleven(2), no: eleven(3) }, j: { told: eleven(2) } }, "that address is no good: not tried again");
+  await lookAt(steve.id, eleven(4));
+  // an email for each of them now: at the next look
+  await write("m", to("m"));
+  await write("j", to("j"));
+  assert.deepEqual((await autoIn(id, steve.headers)).marks.m, { told: eleven(2) });
+  // the day's mails used up: the first after five in the afternoon, when the day's allowance is new
+  await doorIs("full");
+  await lookAt(steve.id, eleven(5));
+  await doorIs("open");
+  assert.equal(await lookAt(steve.id, eleven(5, 5 * 60)), 0);
+  // (one of the two doesn't get an answer: it alone is tried again, ten minutes later)
+  await doorIs("once");
+  assert.equal(await lookAt(steve.id, eleven(5, 6 * 60 + 6)), 1);
+  assert.deepEqual((await mailsSent()).map((m) => m.to), [to("j")]);
+  assert.equal(await lookAt(steve.id, eleven(5, 6 * 60 + 15)), 0);
+  assert.equal(await lookAt(steve.id, eleven(5, 6 * 60 + 17)), 1);
+  const [mei, ...more] = await mailsSent();
+  assert.deepEqual([mei.to, more], [to("m"), []]);
+  assert.match(String(mei.text), /It's been 5 days, so All Square on changle\.ca sent this for Steve by itself, just once\.\nAlready paid\? Reply to this email and let Steve know\.$/);
+  // the account couldn't be told: nobody is reminded the next day either, but the day after it has been
+  const next = await mailed();
+  await auto(next.id, next.key, three_days, next.steve.headers);
+  await doorIs("full");
+  await lookAt(next.steve.id, eleven(2));
+  await lookAt(next.steve.id, eleven(2, 6 * 60 + 6));
+  await doorIs("open");
+  await lookAt(next.steve.id, eleven(3));
+  assert.deepEqual((await mailsSent()).map((m) => m.to), ["self"]);
+  await lookAt(next.steve.id, eleven(4));
+  assert.deepEqual((await mailsSent()).map((m) => m.to), [next.to("m"), next.to("j")]);
+});
+
+test("过几天没转，自动提醒一次: who may, for whom, and where it stops", async () => {
+  await doorIs("open");
+  await mailsSent();
+  const { id, key, steve, wang, to } = await mailed();
+  assert.deepEqual(await auto(id, key, three_days, {}), { status: 401, data: { error: "signin" } });
+  assert.deepEqual(await call("GET", `/ledgers/${id}/auto`, key), { status: 401, data: { error: "signin" } });
+  assert.deepEqual(await auto(id, newKey(), three_days, steve.headers), { status: 403, data: { error: "key" } });
+  assert.deepEqual(await auto(id, await viewKeyOf(key), three_days, steve.headers), { status: 403, data: { error: "key" } }, "a 查看链接 isn't enough");
+  const [stranger] = circle("Stranger");
+  assert.deepEqual(await auto(id, key, three_days, stranger.headers), { status: 409, data: { error: "me" } });
+  assert.equal((await call("PUT", `/me/ledgers/${id}`, key, {}, stranger.headers)).status, 200);
+  assert.deepEqual(await auto(id, key, three_days, stranger.headers), { status: 409, data: { error: "me" } }, "in their list, and they haven't said who they are in it");
+  for (const bad of [{ ...three_days, days: 61 }, { ...three_days, days: 1.5 }, { ...three_days, days: "3" }, { ...three_days, lang: "fr" }, { days: 3, lang: "zh" }, { ...three_days, skip: ["m m"] }, { ...three_days, skip: Array.from({ length: 31 }, (_, i) => `p${i}`) }, null]) {
+    assert.deepEqual(await auto(id, key, bad, steve.headers), { status: 400, data: { error: "bad" } }, JSON.stringify(bad)?.slice(0, 60));
+  }
+  assert.equal((await call("POST", `/ledgers/${id}/auto`, key, three_days, steve.headers)).status, 404);
+  // it is each account's own: 小王 has it on for whoever owes him, at the emails he has himself
+  await people({ people: [{ ledger: id, member: "j", name: "Jason", email: to("jason") }] }, wang.headers);
+  assert.equal((await auto(id, key, three_days, wang.headers)).data.days, 3);
+  assert.equal((await autoIn(id, steve.headers)).days, null, "and nobody else's");
+  await lookAt(wang.id, eleven(2));
+  assert.equal(String((await mailsSent())[0].text).split("\n\n")[1], `Jason $10.00，发到 ${to("jason")}`);
+  await lookAt(wang.id, eleven(3));
+  const [jason, ...more] = await mailsSent();
+  assert.deepEqual([jason.to, more], [to("jason"), []]);
+  assert.match(String(jason.text), /^Hi Jason，圣诞大餐的账还有 \$10\.00 没转给我，/);
+  // whoever is paid by everybody isn't chased before they have been (都转给一个人)
+  await changing(id, key, { do: "hub", member: "w" });
+  await auto(id, key, three_days, steve.headers);
+  await lookAt(steve.id, eleven(2));
+  assert.deepEqual(String((await mailsSent())[0].text).split("\n\n")[1], `阿美 $20.00（转给 小王），发到 ${to("m")}\nJason $20.00（转给 小王），发到 ${to("j")}`);
+  // locked: nothing goes and nothing is changed; open again, it goes on
+  const owned = await dinnerOf(steve);
+  await auto(owned.id, owned.key, three_days, steve.headers);
+  await lookAt(steve.id, eleven(2, 1));
+  await mailsSent();
+  assert.equal((await call("POST", `/ledgers/${owned.id}/lock`, null, { locked: true }, { [OWNER_HEADER]: owned.owner })).status, 200);
+  assert.deepEqual(await auto(owned.id, owned.key, { ...three_days, days: 5 }, steve.headers), { status: 423, data: { error: "locked" } });
+  assert.deepEqual((await autoIn(owned.id, steve.headers)).days, 3);
+  await auto(id, key, { days: 0 }, steve.headers);
+  await lookAt(steve.id, eleven(3));
+  assert.deepEqual(await mailsSent(), []);
+  await call("POST", `/ledgers/${owned.id}/lock`, null, { locked: false }, { [OWNER_HEADER]: owned.owner });
+  await lookAt(steve.id, eleven(4));
+  assert.equal((await mailsSent()).length, 1);
+  // (locked for good: after sixty days with nothing new in it, it isn't looked at any more)
+  const shut = await dinnerOf(steve);
+  await auto(shut.id, shut.key, { ...three_days, days: 60 }, steve.headers);
+  await call("POST", `/ledgers/${shut.id}/lock`, null, { locked: true }, { [OWNER_HEADER]: shut.owner });
+  await lookAt(steve.id, eleven(59));
+  assert.equal((await autoIn(shut.id, steve.headers)).days, 60);
+  await lookAt(steve.id, eleven(61));
+  assert.equal((await autoIn(shut.id, steve.headers)).days, null);
+  await mailsSent();
+  // deleted, taken off the account's list, or the account deleted: that is the end of it
+  const [a, b, c] = [await dinnerOf(steve), await dinnerOf(steve), await dinnerOf(steve)];
+  for (const l of [a, b, c]) assert.equal((await auto(l.id, l.key, { ...three_days, days: 9 }, steve.headers)).data.days, 9);
+  assert.equal((await call("DELETE", `/ledgers/${a.id}`, null, undefined, { [OWNER_HEADER]: a.owner })).status, 200);
+  assert.deepEqual(await autoIn(a.id, steve.headers), { days: null, skip: [], marks: {} });
+  assert.equal((await call("DELETE", `/me/ledgers/${b.id}`, null, undefined, steve.headers)).status, 200);
+  await lookAt(steve.id, eleven(5));
+  assert.deepEqual([(await autoIn(b.id, steve.headers)).days, (await autoIn(c.id, steve.headers)).days], [null, 9]);
+  assert.equal((await call("POST", "/test/account-gone", null, undefined, steve.headers)).status, 200);
+  assert.deepEqual([(await autoIn(c.id, steve.headers)).days, await lookAt(steve.id, eleven(20)), await mailsSent()], [null, 0, []]);
 });
 
 test("一起认领: an expense kept with its receipt's lines; claims sent from several phones at once all count", async () => {

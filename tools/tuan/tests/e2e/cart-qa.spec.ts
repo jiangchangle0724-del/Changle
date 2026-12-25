@@ -88,7 +88,10 @@ test("B03 · cart, offer and checkout agree after 满减, including weight estim
     await expect(page.locator(".sums-total dd")).toHaveText(price);
     if (estimate) await expect(page.locator(".sums-total dt")).toContainText("预估");
     else {
+      // (back from it is the carts, where it was tapped)
       await page.locator(".bar-back").click();
+      await expect(page).toHaveURL("/tuan/cart");
+      await page.goto(url);
       await page.getByRole("button", { name: "选重量：手切羊肉片" }).click();
       await page.getByRole("dialog").locator(".btn-primary").click();
     }

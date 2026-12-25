@@ -176,7 +176,7 @@ test("a group buy's orders: confirm, paid, weigh, cancel, and the sheets match a
   await expect(due).toHaveText("应收 $144.02 · 已收款 $89.50");
   await page.getByRole("button", { name: "已取消 1" }).click();
   await expect(card("Leo").locator(".chip")).toHaveText("已取消");
-  await expect(card("Leo").getByRole("button")).toHaveCount(2); // copy address and More
+  await expect(card("Leo").getByRole("button")).toHaveCount(3); // copy address, 留言 (T144) and More
   await card("Leo").getByRole("button", { name: "更多", exact: true }).click();
   await expect(card("Leo").getByRole("button", { name: "订单动态" })).toBeVisible();
   const theirs = await request.get(`/tuan/api/orders/${leo.order.code}`, { headers: { "x-tail": "0199" } });
@@ -2155,7 +2155,7 @@ test("店员账号: a shop's own people add a helper by their account's email; t
   // its orders without the buyers' names; 收款对账 too, since marking them paid is a helper's
   await shop.locator('.wb-tile[data-view="pay"]').click();
   await expect(shop.locator(".wb-order-who")).toHaveText(["···· 0134", "···· 0199"]);
-  await expect(shop.locator(".wb-owed")).toHaveAttribute("href", `/tuan/my/s/${slug}/pay`);
+  await expect(shop.locator("a.wb-owed")).toHaveAttribute("href", `/tuan/my/s/${slug}/pay`);
   await shop.locator(".tabbar-tab", { hasText: "今天" }).click();
   await shop.locator(".wb-lists a").click();
   await expect(helper).toHaveURL(new RegExp(`/tuan/my/t/${id}$`));
@@ -2367,7 +2367,7 @@ test.describe("T34 – weighing and payment", () => {
     await expect(card.getByText("已收款", { exact: true })).toBeVisible();
     await expect(card).not.toContainText(warning);
 
-    await card.getByRole("button", { name: "称重" }).click();
+    await card.getByRole("button", { name: /^先?称重/ }).click();
     const scale = page.getByRole("dialog", { name: /称重/ });
     await scale.locator("input").fill("1.62");
     await scale.getByRole("button", { name: "保存" }).click();

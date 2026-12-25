@@ -4,12 +4,14 @@
  * ask here, so what goes out is what was shown.
  *
  * Whoever started the ledger can remind everyone in it, whoever the money is for; anyone else, those who owe them.
+ * comingMail is what the account itself is told the day before its automatic ones go (autoplan.ts).
  */
 import type { Lang } from "../i18n";
-import { settlement, type Ledger, type Member, type Step } from "./core";
+import { bcDay, settlement, type Ledger, type Member, type Step } from "./core";
 import { money } from "./format";
-import { dueNow, lateAsk } from "./interest";
+import { dayCounted, dueNow, lateAsk } from "./interest";
 import type { Reminder } from "./remind";
+import { say } from "./words";
 
 /** Someone who still has something to transfer: each of their transfers, the one to me first. */
 export type Owing = { who: Member; steps: Step[] };
@@ -51,4 +53,32 @@ export function reminderOf(l: Ledger, o: Owing, me: string | undefined, from: st
   const [one, ...more] = o.steps;
   if (more.length) return { ...said, each: o.steps.map((s) => ({ to: name(s), amount: sum(dueNow(l, s, now)), pay: o.steps.length > PAYS_MOST ? undefined : payee(s)?.pay })) };
   return { ...said, pay: payee(one)?.pay, ...(one.to === me ? {} : { to: name(one) }) };
+}
+
+/** The most characters that mail has for its names, a line each: with what stands round them, no more than the site's mail door takes. */
+const NAMES_MOST = 1600;
+
+/** What an account is told the day before some of a ledger's automatic reminders go: who, how much they have left (and to whom, when that isn't the account), and at which address, or that there is none (`emailOf`); and how to stop one, or all of them. */
+export function comingMail(l: Ledger, all: Owing[], me: string, emailOf: (m: Member) => string | null, now: number, lang: Lang): { subject: string; text: string } {
+  const name = (id: string) => l.members.find((m) => m.id === id)?.name ?? "";
+  const day = bcDay(now) + 1;
+  const line = (o: Owing) => {
+    const said = { who: o.who.name, amount: money(leftOf(l, o, now), l.currency, lang) };
+    const mine = o.steps.every((s) => s.to === me);
+    const one = mine ? say(lang, "autoTellOne", said) : say(lang, "autoTellTo", { ...said, to: o.steps.map((s) => (s.to === me ? say(lang, "youInList") : name(s.to))).join(say(lang, "nameAnd")) });
+    const email = emailOf(o.who);
+    return email ? say(lang, "autoTellAt", { line: one, email }) : say(lang, "autoTellBare", { line: one });
+  };
+  const lines: string[] = [];
+  let room = NAMES_MOST;
+  for (const o of all) {
+    const next = line(o);
+    if ((room -= next.length + 1) < 0) break;
+    lines.push(next);
+  }
+  if (lines.length < all.length) lines.push(say(lang, "autoTellMore", { n: all.length - lines.length }));
+  return {
+    subject: say(lang, "autoTellSubject", { ledger: l.name }),
+    text: [say(lang, "autoTellText", { day: dayCounted(day, day * 86_400_000 + 43_200_000, lang, true) }), lines.join("\n"), `${say(lang, "autoTellTick")}\n${say(lang, "autoTellStop")}`].join("\n\n"),
+  };
 }

@@ -137,6 +137,11 @@
     pointer-events: none;
   }
 }
+/* 藏起工具栏，画面更大: the line that says so (ui/ScreenHints) stands where the records do, or the player's arm, and lay
+   half under them. There's room for all of this with Safari's bars up; the menu has 画面更大 for who wants more */
+:root:has(.shf, .tb, .ga, .pk, .fin, .ng, .nt) .ui-hint-line {
+  display: none;
+}
 /* a phone on its side with no home bar to keep the buttons off the screen's edge (an Android) */
 @media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   .game-screen:has(> .game-body > :is(.tb, .shf, .fin)) > .game-foot {

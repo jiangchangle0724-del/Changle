@@ -2,7 +2,7 @@ import { ChevronLeft, ChevronRight, LayoutGrid } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { isNewRec, labelArt, sleeveArt, type Rec } from "../../data/records";
 import { reduced } from "../../lib/motion";
-import { haptic, sfx } from "../../lib/sfx";
+import { audioRunning, haptic, sfx } from "../../lib/sfx";
 import { useStore } from "../../store";
 import { Sheet } from "../../ui/Sheet";
 import "../../ui/base.css";
@@ -122,7 +122,9 @@ export function Crate({ recs, at, onAt, onOpen, titles, discRef, disabled = fals
       if (k === undefined || k === shown.current) return;
       if (byHand.current) {
         shown.current = k;
-        sfx.tick(0.7);
+        // (never the page's first sound: a swipe can't start one on an iPhone, and one that's asked for and doesn't come
+        // is a sound that's stuck: "no sound yet" dropped in over the shelf)
+        if (audioRunning()) sfx.tick(0.7);
         haptic(6);
         onAt(recs[k].id);
       }

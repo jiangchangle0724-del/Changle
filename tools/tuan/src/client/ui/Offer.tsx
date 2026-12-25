@@ -6,7 +6,7 @@ import { track } from "../track";
 // from this phone (…/t/<group buy>?change=<order code>).
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { CodeCheck, GiftView, GoodTalk, InviteCard, OfferPage, OrderInput, OrderPage, PublicItem, ShopGood, StampView } from "../../api";
+import type { CodeCheck, GiftView, GoodTalk, OfferPage, OrderInput, OrderPage, PublicItem, ShopGood, StampView } from "../../api";
 import { BASE } from "../../base";
 import { useLookAgain } from "../back";
 import { bestCoupon, fillGoal, fillOrder, type Applied, type Coupon } from "../../engine/deals";
@@ -25,17 +25,17 @@ import { isAway } from "../../engine/away";
 import { clockOf, dayWords, type SlotDay } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import { shutLast, signedIn, signInAt, signInFirst } from "../../../../../site/src/lib/door";
-import { flip, go, replaceAddress } from "../nav";
+import { address, flip, go, replaceAddress } from "../nav";
 import { pushStep } from "../step";
 import { turnOf } from "../turn";
-import { ApiFail, booted, type Cart, mergeCart, most, settle, takePreview, changeOrder, claimCoupon, claimedCoupons, fromOf, getGood, getInvite, getOffer, getOrder, getOrderHere, handOver, keepFrom, keepSource, lookMine, myOrders, newKey, photoUrl, placeOrder, REF_RE, rememberOrder, removeOrdered, saveCart, savedCart, savedMe, saveMe, sourceOf, tailOf, fromTop } from "../api";
+import { ApiFail, booted, type Cart, mergeCart, most, settle, takePreview, changeOrder, claimCoupon, claimedCoupons, fromOf, getGood, getOffer, getOrder, getOrderHere, handOver, keepFrom, lookMine, myOrders, newKey, photoUrl, placeOrder, rememberOrder, removeOrdered, saveCart, savedCart, savedMe, saveMe, sourceOf, tailOf, fromTop } from "../api";
 import { amountOf, getLang, leftText, slotDayWords, slotWords, soldWords, t, whenText } from "../i18n";
 import { flyToCart, growInto } from "./fly";
 import { tick as felt } from "./haptic";
 import { CartLines } from "./CartLines";
 import { CodeField, codeTrouble, DealLines, FillUp, multiText, Perks, SpendNudge } from "./Deals";
 import { firstFree, Slip } from "./Slip";
-import { DemoBanner, SmallPicture } from "./ShopParts";
+import { DemoBanner, InviteFrom, SmallPicture, useInvite } from "./ShopParts";
 import { TicketHead } from "./Ticket";
 import { GoodGone, GoodPage } from "./GoodPage";
 import { Opening } from "./Opens";
@@ -71,21 +71,6 @@ const FILL_MAX = 8;
 
 /** A good with options, wherever its options are: its section and its name. */
 const goodOf = (item: PublicItem): string => `${item.section}\n${item.name}`;
-
-/** 拼单: opened from a friend's link: whose it is (kept short), and how many ordered from it. */
-function InviteFrom({ invite }: { invite: InviteCard }) {
-  return (
-    <p class="invite-from">
-      <span class="invite-face invite-me" aria-hidden="true">
-        {[...invite.name][0]}
-      </span>
-      <span class="invite-from-words">
-        <strong>{t("inviteFrom", { name: invite.name })}</strong>
-        <span class="hint">{invite.friends ? t("inviteFriends", { n: invite.friends }) : t("inviteFirst")}</span>
-      </span>
-    </p>
-  );
-}
 
 /**
  * A group buy's page (or a shop's goods'): its goods, the cart, checkout. With `goodId`, one of its
@@ -144,6 +129,13 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
     return resume ? "checkout" : "goods";
   });
   const direct = screen === "direct";
+  // 去结算 tapped on another of this app's pages (a shop's, the carts', an order's): checkout is that tap's own page, no list
+  // of goods nobody asked for behind it, and back from it is where it was tapped (T141)
+  const [tapped] = useState(() => {
+    const from: unknown = history.state?.previous;
+    return typeof from === "string" && from.split("?")[0] !== location.pathname;
+  });
+  const alone = direct && tapped;
   const checkout = screen !== "goods" && (!direct || !page ||
     (page.offer.state === "open" && page.now < page.offer.closesAt));
   /**
@@ -161,20 +153,10 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
       await Promise.resolve();
     });
   };
+  const leaveCheckout = () => (alone ? history.back() : setCheckout(false));
   const [toast, setToast] = useState<{ text: string; undo?: Cart } | null>(null);
-  // 拼单: opened from a friend's link (?from=): kept on this phone for this group buy, and whose it is
-  const [invite, setInvite] = useState<InviteCard | null>(null);
-  useEffect(() => {
-    const from = query.get("from");
-    if (from && REF_RE.test(from)) keepFrom(offerId, from);
-    // (订单从哪来: the way this phone first came to it, kept for its order)
-    keepSource(offerId);
-    const ref = changeCode ? null : fromOf(offerId);
-    if (ref)
-      getInvite(offerId, ref).then(setInvite, (e) => {
-        if (e instanceof ApiFail && e.code === "notfound") keepFrom(offerId, null);
-      });
-  }, []);
+  // 拼单: opened from a friend's link, whose it is (an order being changed asks nothing)
+  const invite = useInvite(changeCode ? null : offerId);
   const [tick, setTick] = useState(0);
   const skew = useRef(page ? page.now - Date.now() : 0);
   /** what's been typed at checkout: kept while the buyer goes back to the goods for one more thing */
@@ -280,8 +262,16 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
   useLayoutEffect(() => {
     if (!checkout || !page) return;
     const marker = direct ? "directCheckout" : "checkout";
+    if (alone) {
+      // (its own step, so reloaded it's checkout again; the goods shown in its place, it's their page's)
+      history.replaceState({ ...history.state, [marker]: true }, "");
+      window.scrollTo(0, 0);
+      return () => {
+        if (history.state?.[marker]) history.replaceState({ ...history.state, [marker]: undefined }, "");
+      };
+    }
     // A confirmed cart or repeat preview already gave its sheet step to checkout.
-    if (!history.state?.[marker]) pushStep({ ...history.state, [marker]: true });
+    if (!history.state?.[marker]) pushStep({ ...history.state, previous: address(), [marker]: true });
     if (screen !== "repeat") window.scrollTo(0, 0);
     let byBack = false;
     const back = (event: PopStateEvent) => {
@@ -339,7 +329,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
   if (direct && !page && !problem) {
     return (
       <div class="page page-grouped page-room page-mid" aria-busy="true">
-        <CheckoutHeader title={t("checkoutTitle")} onBack={() => setCheckout(false)} />
+        <CheckoutHeader title={t("checkoutTitle")} onBack={leaveCheckout} />
         {[0, 1].map(key => (
           <div key={key} class="panel checkout-wait" aria-hidden="true">
             <span class="ghost ghost-short" />
@@ -451,7 +441,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
   if (direct && checkout && !lines.length) {
     return (
       <div class="page page-grouped page-room page-mid">
-        <CheckoutHeader title={t("checkoutTitle")} onBack={() => setCheckout(false)} />
+        <CheckoutHeader title={t("checkoutTitle")} onBack={leaveCheckout} />
         <div class="empty">
           <EmptyArt />
           <h1>{t("checkoutEmpty")}</h1>
@@ -461,7 +451,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
     );
   }
   // (an example shop never asks: anyone may see how an order goes there)
-  if (checkout && !again && signFirst && !page.shop.demo) return <SignFirst offerId={offerId} pieces={basket.pieces} onBack={() => setCheckout(false)} />;
+  if (checkout && !again && signFirst && !page.shop.demo) return <SignFirst offerId={offerId} pieces={basket.pieces} onBack={leaveCheckout} />;
   if (again || checkout) {
     const summary = (
       <Checkout
@@ -478,7 +468,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
         changing={changing}
         typed={typed.current}
         onTyped={(now) => (typed.current = now)}
-        onBack={() => setCheckout(false)}
+        onBack={leaveCheckout}
         onAdjust={adjust}
         onClosed={async () => {
           setCheckout(false);
@@ -494,7 +484,8 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
             keepFrom(offerId, null);
           }
           handOver(order);
-          go(`${BASE}/o/${order.order.code}${changeCode ? "" : "?new=1"}`);
+          // (in checkout's own step: back from the order is the shop, or the group buy, not a checkout with nothing left in it)
+          go(`${BASE}/o/${order.order.code}${changeCode ? "" : "?new=1"}`, { replace: true });
         }}
       >
         {screen === "repeat" && notification}
@@ -656,7 +647,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
           <p class="hint">{t("cartEmpty")}</p>
         ) : (
           <>
-            <CartLines lines={lines} held={heldOf} onQty={setQty} />
+            <CartLines lines={lines} mostOf={(item) => most(item, heldOf(item))} onQty={setQty} />
             <SpendNudge deals={page.deals} goods={left} />
             {goal && <FillUp goal={goal} goods={fills.map((item) => ({ id: item.id, name: fullName(item), price: priceText(item.price, item.unit), photo: item.photo }))} onAdd={(id) => {
               const item = page.items.find((one) => one.id === id);
@@ -790,7 +781,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
         </div>
         <h1 ref={titleRef}>{changing ? t("changeTitle", { code: changing.order.code }) : store ? t("shopGoods") : page.offer.title}</h1>
         {changing && <p class="hint">{page.offer.title}</p>}
-        {invite && !changing && <InviteFrom invite={invite} />}
+        {invite !== null && !changing && <InviteFrom invite={invite} />}
         {changing && (
           <a class="link-btn" href={`${BASE}/o/${changing.order.code}`}>
             {t("leaveAsIs")}
@@ -826,7 +817,8 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
 
       {sections.map((name, at) => (
         <section key={name} id={`sec-${at}`} class="section">
-          {sections.length > 1 && <h2 class="section-title">{name || t("all")}</h2>}
+          {/* (the first is right under its own name in the row, T140) */}
+          {sections.length > 1 && <h2 class={at ? "section-title" : "hidden-words"}>{name || t("all")}</h2>}
           <ul class="items">
             {rowsOf(page.items.filter((item) => item.section === name)).map((row) => {
               // (a good with options shows the one chosen, else the first that can be had)

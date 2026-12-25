@@ -35,6 +35,20 @@ import { say, type Word } from "./words";
 /** Is it for this: more than one person, or money that isn't this phone's owner's? (One who owes them is reminded from the transfer itself.) */
 export const worthAll = (all: Owing[], me: string | undefined) => all.length > 1 || all.some((o) => o.steps.some((s) => s.to !== me));
 
+/** Whom one of them has to pay, when that isn't me, or not me alone: each with their part, when there are several. */
+export function partsOf(ledger: Ledger, o: Owing, me: string, now: number, lang: Lang): string {
+  if (o.steps.every((s) => s.to === me)) return "";
+  const to = o.steps.map((s) => {
+    const payee = s.to === me ? say(lang, "youInList") : nameFor(ledger, s.to, me, lang);
+    return o.steps.length > 1 ? `${payee}\u00a0${money(dueNow(ledger, s, now), ledger.currency, lang)}` : payee;
+  });
+  return say(lang, "askPart", { to: to.join(say(lang, "nameAnd")) });
+}
+/** What one of them has left to transfer, beside their name: in the colour of what is owed to me, when it all is. */
+export const SumOf = ({ ledger, o, me, now, lang }: { ledger: Ledger; o: Owing; me: string; now: number; lang: Lang }) => (
+  <b className={o.steps.every((s) => s.to === me) ? "is-owed" : undefined}>{money(leftOf(ledger, o, now), ledger.currency, lang)}</b>
+);
+
 /** Reminded on this phone today, by B.C.'s day: the server reminds each person once in one (tools/split, dayHere). */
 const today = (ledger: string, member: string) => {
   const at = remindedAt(ledger, member);
@@ -212,20 +226,10 @@ function RemindAllSheet({ ledger, all, me, lang, now, ledgerKey, mails: can, onS
       </div>
     </>
   );
-  /** Whom theirs is for, when that isn't me, or not me alone. */
-  const parts = (o: Owing) => {
-    if (o.steps.every((s) => s.to === me)) return "";
-    const to = o.steps.map((s) => {
-      const payee = s.to === me ? say(lang, "youInList") : nameFor(ledger, s.to, me, lang);
-      return o.steps.length > 1 ? `${payee}\u00a0${money(dueNow(ledger, s, now), ledger.currency, lang)}` : payee;
-    });
-    return say(lang, "askPart", { to: to.join(say(lang, "nameAnd")) });
-  };
   const line = (o: Owing) => {
     const { id, name } = o.who;
     const is = cameOf(o);
     const on = goes(o);
-    const part = parts(o);
     const said = is === "sent" ? say(lang, "remindSentTo", { to: came[id].to }) : is ? say(lang, NO[is], { who: name }) : today(ledger.id, id) ? remindedWhen(ledger.id, id, lang) : "";
     return (
       <MailLine
@@ -235,7 +239,7 @@ function RemindAllSheet({ ledger, all, me, lang, now, ledgerKey, mails: can, onS
         lang={lang}
         // (left out: quieter; one with no email yet isn't, there is something to fill in)
         className={on || is === "sent" || !mails.goodOf(o.who) ? undefined : "is-out"}
-        sum={<b className={o.steps.every((s) => s.to === me) ? "is-owed" : undefined}>{money(leftOf(ledger, o, now), ledger.currency, lang)}</b>}
+        sum={<SumOf ledger={ledger} o={o} me={me} now={now} lang={lang} />}
         beside={
           is === "sent" ? null : (
             <Switch
@@ -250,7 +254,7 @@ function RemindAllSheet({ ledger, all, me, lang, now, ledgerKey, mails: can, onS
             </Switch>
           )
         }
-        also={part}
+        also={partsOf(ledger, o, me, now, lang)}
         said={said}
         tone={is === "sent" ? "good" : is && is !== "again" ? "off" : undefined}
       />

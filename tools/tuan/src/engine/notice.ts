@@ -127,6 +127,21 @@ export function reviewsNotice(shop: string, fresh: readonly Parameters<typeof re
 }
 
 
+// ---------- 订单留言 (T144): what buyers wrote on their orders and nobody at the shop has read ----------
+
+/** The most of them a mail names. */
+export const TALKS_NOTICE_MAX = 5;
+/** The notice of them: whose orders, never what was written. */
+export function talksNotice(shop: string, orders: readonly { seq: number; name: string }[]): { subject: string; text: string } {
+  const n = orders.length;
+  const some = orders.slice(0, TALKS_NOTICE_MAX);
+  const rest = n - some.length;
+  const subject = clip(`温村好物 有 ${n} 位顾客留言 · ${n} customer${n === 1 ? "" : "s"} wrote to you · ${shop}`, SUBJECT_MAX);
+  const zh = [`「${shop}」有 ${n} 位顾客在订单上留言，等你回一句。`, "", ...some.map((one) => `第 ${one.seq} 单：${clip(one.name, 30)}`), ...(rest > 0 ? [`还有 ${rest} 位没列出来。`] : []), "", "打开就能看，常用的回复点一下就发。在手机上打开通知，下次马上就知道。"];
+  const en = [`${n} customer${n === 1 ? "" : "s"} wrote to ${shop} on their order${n === 1 ? "" : "s"}, and wait${n === 1 ? "s" : ""} for a word.`, "", ...some.map((one) => `Order ${one.seq}: ${clip(one.name, 30)}`), ...(rest > 0 ? [`${rest} more not listed here.`] : []), "", "Open it to read them; the usual answers are a tap away. Turn on notices on your phone to hear at once next time."];
+  return { subject, text: [...zh, "", ...en].join("\n").slice(0, TEXT_MAX) };
+}
+
 // ---------- 每日小结: yesterday's business, each morning, for a shop that asked for it ----------
 
 /** What's left of a good: "2 盒", "2 boxes" (by the pound: "1.5 磅", "1.5 lb"). */

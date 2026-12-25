@@ -11,10 +11,10 @@ import { say } from "./words";
 export const rateDay = (rate: number) => `${(rate / 100).toFixed(2)}%`;
 export const rateYear = (rate: number) => `${((rate * 365) / 100).toFixed(2)}%`;
 
-/** A day counted from 1970 (bcDay), as the page says it: 12月27日, Dec 27. */
-export function dayCounted(day: number, now: number, lang: Lang): string {
+/** A day counted from 1970 (bcDay), as the page says it: 12月27日, Dec 27; with its weekday when asked. */
+export function dayCounted(day: number, now: number, lang: Lang, weekday = false): string {
   const on = (n: number) => new Date(n * 86_400_000).toISOString().slice(0, 10);
-  return dayName(on(day), lang, Number(on(bcDay(now)).slice(0, 4)));
+  return dayName(on(day), lang, Number(on(bcDay(now)).slice(0, 4)), weekday);
 }
 
 /** "晚了 7 天". */

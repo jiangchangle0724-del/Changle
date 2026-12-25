@@ -145,12 +145,15 @@ export const signedBy = (there: string, account: string) => (SENTENCE_SAYS.me.so
  * The reminder as the site mails it (Steve, 2026-11-27: 两清's server sends it, tools/split, from
  * hello@changle.ca): the subject, then the reminder with a line saying who it is from and that a
  * reply reaches them. The 查看链接 isn't in the text: the mail has it as its button. `from`: their
- * name in the ledger, as the one reminded knows them.
+ * name in the ledger, as the one reminded knows them. `after`: it goes by itself, this many days on
+ * (autoplan.ts), and the line says so.
  */
-export function mailOf(r: Reminder & { from: string }, lang: Lang): { subject: string; text: string } {
+export function mailOf(r: Reminder & { from: string; after?: number }, lang: Lang): { subject: string; text: string } {
+  const { from, after } = r;
+  const by = after === undefined ? say(lang, "remindMailBy", { from }) : `${say(lang, "autoMailBy", { from, days: after === 1 ? say(lang, "lateDaysOne") : say(lang, "lateDaysMany", { n: after }) })}\n${say(lang, "autoMailPaid", { from })}`;
   return {
     subject: say(lang, "remindSubject", { ledger: r.ledger }),
-    text: `${reminderText({ ...r, link: null }, lang)}\n\n${say(lang, "remindMailBy", { from: r.from })}`,
+    text: `${reminderText({ ...r, link: null }, lang)}\n\n${by}`,
   };
 }
 

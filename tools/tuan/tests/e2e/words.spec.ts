@@ -45,11 +45,11 @@ test("a shop written in Chinese, read in English: home's search, its page, a goo
   const kitchen = `Granny ${slug.slice(7)}`;
   const made = await request.post("/tuan/api/admin/shops", { headers: as(SESSION.owner), data: { slug, name, about: "周末才开火的广东家常菜。", contact: "微信 granny_88", pay: "e-Transfer: pay@example.com\n备注里写订单号", members: ["leader@example.com"] } });
   expect(made.status(), await made.text()).toBe(200);
-  const store = await storeOf(request, slug);
+  const store = await storeOf(request, slug, 0, { "土鸡蛋 30 枚": { pack: "30 个装" } });
   const group = await request.post(`/tuan/api/my/shops/${slug}/offers`, { headers: as(SESSION.leader), data: { ...offerDoc(Date.now() + DAY), title: "周六家宴 · 每周五晚截单" } });
   expect(group.status(), await group.text()).toBe(201);
   const { id } = (await group.json()) as { id: string };
-  expect(await sayAll(request, slug, { [name]: kitchen, "五常大米 10kg": `Fragrant ${slug.slice(7)} rice 10kg`, 蛋: "egg", "土鸡蛋 30 枚": "Free-range eggs, 30" })).toBeGreaterThan(20);
+  expect(await sayAll(request, slug, { [name]: kitchen, "五常大米 10kg": `Fragrant ${slug.slice(7)} rice 10kg`, 蛋: "egg", "土鸡蛋 30 枚": "Free-range eggs, 30", "30 个装": "30 pack" })).toBeGreaterThan(20);
 
   const page = await phone(browser, { locale: "en-CA" });
   // home: the good found by its English name
@@ -61,14 +61,19 @@ test("a shop written in Chinese, read in English: home's search, its page, a goo
   await page.goto(`/tuan/s/${slug}`);
   await expect(page.locator(".shop-head h1")).toHaveText(kitchen);
   await expect(page.locator(".shop-own")).toHaveText(name);
+  // (how it's packed too, whose number and word stay on one line: "30 pack")
+  await expect(page.locator(".good-unit", { hasText: "per box" }).first()).toHaveText(/^\s*per box · 30\u00a0pack$/);
   expect(await chinese(page), "a shop's page").toEqual([]);
   await fits(page, "a shop read in English");
+  // (beside its own name, the way there alone; read out, all of it)
   const note = page.locator(".translated");
-  await expect(note).toHaveText("Translated from ChineseSee original");
+  await expect(note).toHaveText("See original");
+  await expect(note).toHaveAccessibleName("Translated from Chinese · See original");
   await note.click();
   await expect(page.locator(".shop-head h1")).toHaveText(name);
   await expect(page.locator(".shop-own")).toHaveCount(0);
-  await expect(note).toHaveText("As the shop wrote itTranslate");
+  await expect(note).toHaveText("Translate");
+  await expect(note).toHaveAccessibleName("As the shop wrote it · Translate");
   await note.click();
   await expect(page.locator(".shop-head h1")).toHaveText(kitchen);
   // …and the whole of it in the reader's own language at once, nothing asked again

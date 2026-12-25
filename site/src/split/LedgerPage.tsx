@@ -80,6 +80,9 @@ import { worldOf } from "./worldname";
 import { say } from "./words";
 
 type View = "list" | "settle";
+/** The button of the mail about tomorrow's automatic reminders leads to 结清 (#settle: tools/split, tellComing; the site's router drops what comes after a "?"). Read once, then off the address: this page opened again is this page. */
+const toSettle = () => window.location.hash === "#settle";
+const settleTaken = () => toSettle() && window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
 const NONE: readonly string[] = [];
 
 /** Longest a ledger's page waits to hear who its reader was here before. */
@@ -158,7 +161,8 @@ export function LedgerPage({ id }: { id: string }) {
   const failed = theirs.account === account && theirs.state === "failed";
   const unheard = patient && (status === "loading" || (account ? !heard && !failed : lost === "looking"));
   const onTheWay = patient && (status === "loading" || (account ? theirs.account !== account || theirs.state === "looking" : lost === "looking"));
-  const [view, setView] = useState<View>(seat?.view === "settle" ? "settle" : "list");
+  const [view, setView] = useState<View>(() => (seat?.view === "settle" || toSettle() ? "settle" : "list"));
+  useEffect(() => void settleTaken(), []);
   /** 再记一笔, tapped on the ticket: 记一笔 and nothing else, then the ticket again (FromTable.tsx) */
   const [more, setMore] = useState(seat?.view === "add");
   const graphPage = useRef({});

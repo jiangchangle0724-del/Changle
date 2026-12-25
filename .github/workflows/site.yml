@@ -147,6 +147,7 @@ jobs:
       - run: npx tsx tests/split-late.test.ts
       - run: npx tsx tests/split-owing.test.ts
       - run: npx tsx tests/split-own-mail.test.ts
+      - run: npx tsx tests/split-auto.test.ts
       - run: npx tsx tests/postit.test.ts
       - run: npx tsx tests/limbo-measure.test.ts
       - run: npx tsx tests/limbo-steps.test.ts

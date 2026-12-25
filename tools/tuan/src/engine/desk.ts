@@ -3,7 +3,9 @@
 // (src/server/desk.ts), the page draws them (src/client/ui/MyOrders.tsx). The list goes as far back as
 // the counts on 今天 do (src/engine/pulse.ts), so a tile's number is the number of cards behind it.
 import { waitingHere } from "./here";
+import type { MealLine } from "./meal";
 import type { BookedOrder } from "./order";
+import type { Said } from "./talk";
 import { tailOf } from "./phone";
 import { dueOf } from "./summary";
 import { asCompared } from "./text";
@@ -45,16 +47,24 @@ export interface DeskOrder {
   hereAt: number | null;
   /** 订单有问题: raised, and not settled yet */
   issue: boolean;
-  lines: { name: string; unit: Unit; qty: number }[];
+  /** 订单留言 (T144): the last its buyer wrote, while nobody at the shop has looked at it */
+  said?: Said;
+  /** 我付好了 (T150): when its buyer said they've paid, while the shop hasn't marked it */
+  claimed?: number;
+  /** what its buyer asked for with it (T152), as its reader may see it */
+  note?: string;
+  lines: { name: string; unit: Unit; qty: number; /** 套餐: what's in one */ meal?: MealLine[] }[];
 }
 
-/** An order as the list has it: `name` as its reader may see it; `place`: where it goes, for one from before that was kept with it. */
-export function deskOrder(order: BookedOrder & { post?: boolean; amountChanged?: boolean }, name: string, issue: boolean, place: { name: string; hours: string } | null = null): DeskOrder {
+/** An order as the list has it: `seen`, its name and what was asked for as its reader may see them; `place`: where it goes, for one from before that was kept with it. */
+export function deskOrder(order: BookedOrder & { post?: boolean; amountChanged?: boolean }, { name, note }: { name: string; note: string }, issue: boolean, place: { name: string; hours: string } | null = null, said?: Said, claimed?: number): DeskOrder {
   const at = order.point ? { name: order.point.name, hours: order.point.hours } : order.rule ? { name: order.rule.label, hours: order.rule.hours } : place;
   return {
     code: order.code, offerId: order.offerId, seq: order.seq, name, tail: tailOf(order.phone), how: order.how, post: order.post === true,
     place: at?.name ?? "", hours: at?.hours ?? "", slotAt: order.slotAt ?? null, slotEnd: order.slotEnd ?? null, createdAt: order.createdAt,
-    ...deskMoved(order), hereAt: order.hereAt ?? null, issue, lines: order.lines.map(({ name, unit, qty }) => ({ name, unit, qty })),
+    ...deskMoved(order), hereAt: order.hereAt ?? null, issue, lines: order.lines.map(({ name, unit, qty, meal }) => ({ name, unit, qty, ...(meal?.length && { meal }) })),
+    ...(note && { note }),
+    ...(said && { said }), ...(claimed && { claimed }),
   };
 }
 /** What a move changes in it. */
@@ -74,14 +84,21 @@ export function stepOf(order: Pick<DeskOrder, "status" | "weigh" | "paidAt" | "p
 
 /**
  * The part of the to-do list an order stands in, the most pressing first: its buyer is waiting at the
- * pickup point; something went wrong with it; it's to be confirmed; weighed; handed over today (or
- * should have been); paid; handed over later. null: nothing to do.
+ * pickup point; they wrote something (订单留言, T144); something went wrong with it; they say they've paid (T150); it's to be
+ * confirmed; weighed; handed over today (or should have been); paid; handed over later. null: nothing to do.
  */
-export const DESK_PARTS = ["here", "issue", "confirm", "weigh", "today", "paid", "later"] as const;
+export const DESK_PARTS = ["here", "said", "issue", "claimed", "confirm", "weigh", "today", "paid", "later"] as const;
 export type DeskPart = (typeof DESK_PARTS)[number];
+/** Its buyer says it's paid, and the shop still has to find it in the bank. */
+export const saysPaid = (order: Pick<DeskOrder, "claimed" | "status" | "paidAt" | "weigh">): boolean => !!order.claimed && order.paidAt === null && order.status !== "cancelled" && !order.weigh;
+/** What they wrote that waits to be read: not that they've paid, which is looked for instead, or was. */
+export const toRead = (order: Pick<DeskOrder, "said" | "claimed" | "status" | "paidAt" | "weigh">): Said | undefined =>
+  order.said?.ready === "paid" && order.status !== "cancelled" && (order.paidAt !== null || saysPaid(order)) ? undefined : order.said;
 export function partOf(order: DeskOrder, now: number): DeskPart | null {
   if (waitingHere(order, now)) return "here";
+  if (toRead(order)) return "said";
   if (order.issue) return "issue";
+  if (saysPaid(order)) return "claimed";
   const step = stepOf(order);
   if (step === null || step === "confirm" || step === "weigh") return step;
   if (order.pickedAt === null && order.slotAt !== null && vancouverDay(order.slotAt) <= vancouverDay(now)) return "today";
@@ -115,7 +132,9 @@ const oldest = (a: DeskOrder, b: DeskOrder) => a.createdAt - b.createdAt;
 const soonest = (a: DeskOrder, b: DeskOrder) => (a.slotAt ?? Infinity) - (b.slotAt ?? Infinity) || oldest(a, b);
 const IN_PART: Record<DeskPart, (a: DeskOrder, b: DeskOrder) => number> = {
   here: (a, b) => (a.hereAt ?? 0) - (b.hereAt ?? 0),
+  said: (a, b) => (a.said?.at ?? 0) - (b.said?.at ?? 0),
   issue: oldest,
+  claimed: (a, b) => (a.claimed ?? 0) - (b.claimed ?? 0),
   confirm: oldest,
   weigh: soonest,
   today: soonest,
@@ -154,7 +173,10 @@ export function deskGroups(orders: readonly DeskOrder[], view: DeskView, now: nu
       const day = vancouverDay(order.createdAt);
       return { key: day, day };
     });
-  return shown.length ? [{ key: view, orders: [...shown].sort(oldest) }] : [];
+  // (to be paid: those who say they have first, by when they said so)
+  const claims = view === "pay" ? shown.filter(saysPaid).sort(IN_PART.claimed) : [];
+  const rest = shown.filter((order) => !claims.includes(order)).sort(oldest);
+  return [...(claims.length ? [{ key: "claimed", part: "claimed" as const, orders: claims }] : []), ...(rest.length ? [{ key: view, orders: rest }] : [])];
 }
 
 /** Does an order answer what's typed: a name, the last four of a number, the order's code or its place in the list ("#12"), or something in it? `plain`: how texts are compared (陈 finds 陳: src/client/alike.ts). */

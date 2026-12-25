@@ -8,6 +8,8 @@ describe("T59 buyer wording", () => {
     paymentHint(order: Partial<BuyerOrder>, changed?: boolean): string;
     inviteRewardText(terms: { off: number; min: number }): string;
     inviteValidity(days?: number): string;
+    packPrice(unit: string, written: string, from?: boolean): string;
+    learn(more: Record<string, string>): void;
   };
   beforeAll(async () => {
     vi.stubGlobal("document", { documentElement: {} });
@@ -30,6 +32,16 @@ describe("T59 buyer wording", () => {
     expect(words.paymentHint({ ...confirmed, final: null })).toBe("先别转账，等店家称好");
     expect(words.paymentHint({ ...confirmed, paid: true })).toBe("已付款");
     expect(words.paymentHint(confirmed, true)).toBe("商家在核对金额");
+  });
+
+  it("T140: how a good is packed is read in the reader's language, its number and its word on one line", () => {
+    words.setLang("en");
+    expect(words.packPrice("box", "12 个装")).toBe(" per box · 12\u00a0个装");
+    words.learn({ "12 个装": "12 pack" });
+    expect(words.packPrice("box", "12 个装")).toBe(" per box · 12\u00a0pack");
+    expect(words.packPrice("each", "1 L")).toBe(" each · 1\u00a0L");
+    words.setLang("zh");
+    expect(words.packPrice("box", "12 个装")).toBe(" / 盒 · 12\u00a0个装");
   });
 
   it("05 no invented minimum or expiry and no lost cents", () => {

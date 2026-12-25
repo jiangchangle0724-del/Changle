@@ -20,7 +20,7 @@ import { Facts, unitCount, whenIn } from "./BookCard";
 import { Cheer, cheerDue } from "./Cheer";
 import { IconCalendar, IconCheck, IconNext, IconStar, money, Phrases } from "./common";
 import { BellCard } from "./BellCard";
-import { booksOnly, Columns, CustomDoor, Desk, FloorBar, floorWord, isTaking, sellsGoods, shutWord, timesText, useWide, type DeskAt } from "./Desk";
+import { booksOnly, Columns, CustomDoor, Desk, FloorBar, floorWord, isTaking, SaidDoor, sellsGoods, shutWord, timesText, useWide, type DeskAt } from "./Desk";
 import { DingRow } from "./ding";
 import { IconChat, IconCoins, IconPalette, IconPoster } from "./icons-my";
 import { offerState } from "./My";
@@ -138,7 +138,8 @@ function TodayAt({ desk }: { desk: DeskAt }) {
         </section>
       )}
       {!begun && steps}
-      {live && can(shop.rights, "handle") && (sold || (listed && !setup)) && <Todo pulse={shop.pulse} />}
+      {live && !!shop.talks && <SaidDoor shop={shop} />}
+      {live && can(shop.rights, "handle") && (sold || (listed && !setup)) && <Todo pulse={shop.pulse} more={!!shop.talks} />}
       {live && <Wanted shop={shop} stock={stock} />}
       {live && <Floor shop={shop} now={now} />}
       {live && <CustomDoor shop={shop} />}
@@ -225,11 +226,11 @@ function Given(props: Parameters<typeof import("./Give").GiveCard>[0]) {
   return part && <part.GiveCard {...props} />;
 }
 
-/** The three things orders wait for: how many of each, a tap from the list of them. All done: said so. */
-function Todo({ pulse }: { pulse: Pulse }) {
+/** The three things orders wait for: how many of each, a tap from the list of them. All done, and nothing else waits (`more`): said so. */
+function Todo({ pulse, more }: { pulse: Pulse; more: boolean }) {
   const { confirm, pay, hand } = pulse.todo;
   if (!confirm && !pay && !hand)
-    return (
+    return more ? null : (
       <div class="wb-clear">
         <span class="wb-clear-tick" aria-hidden="true">
           <IconCheck size={22} />
@@ -265,9 +266,14 @@ function Next({ next, now }: { next: Pulse["next"]; now: number }) {
   const today = vancouverDay(now);
   return (
     <section class="wb-part" aria-labelledby="wb-next">
-      <h2 class="wb-part-title" id="wb-next">
-        {t("wbNext")}
-      </h2>
+      <div class="row-between">
+        <h2 class="wb-part-title" id="wb-next">
+          {t("wbNext")}
+        </h2>
+        <a class="link-btn" href={`${BASE}/my/orders?show=hand&prep=1`}>
+          {t("prepRow")}
+        </a>
+      </div>
       <ul class="wb-next">
         {next.map((one) => {
           const { top, date } = slotDayWords(vancouverDay(one.at), today);

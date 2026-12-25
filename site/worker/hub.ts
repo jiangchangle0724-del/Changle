@@ -18,7 +18,7 @@ import { afterPause, cancelByLink, cancelPending, confirmEmail, dropEmail, EMAIL
 import { eraseArgs, eraseFull, eraseSent, eraseTables, forgetErase, noteErase, type EraseFacts, type EraseWhat } from "./eraseMail";
 import { askDelete, cancelDelete, cancelDeleteByLink, cancelDeleteOfGoneSession, deletePendingOf, deletesAfterPause, deleteTables, dueDeletes, nextDelete, postponeDeletes, putOffDelete } from "./deleteWait";
 import { mailTables, nextMail, queueMail, sendMail, type Mail } from "./mailOut";
-import { cleanNotice, esc, NOTICES_A_DAY, renderNotice, type Sent } from "./notice";
+import { cleanNotice, esc, NOTICES_A_DAY, renderNotice, SELF, type Sent } from "./notice";
 import { ask as askPasskey, check as checkPasskey, didOf, FRESH, hasKeys, holds, keep as keepPasskey, keysOf, lastNotes, LOCAL_PAGES, logTable, note, passkeyTables, remove as removePasskey, RP_ID, ticket, UNLOCKED_FOR, use as usePasskey } from "./passkeys";
 import { sfAdmin, sfPublic, sfSchema } from "./straightface";
 import { wishNews, wishRoute, wishTables, type Desk } from "./wishes";
@@ -1793,12 +1793,14 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
   async notice(raw: unknown): Promise<Sent> {
     const n = cleanNotice(raw, this.env.DEV_SHOW_CODES === "1");
     if (typeof n === "string") return { status: "failed", why: n };
+    let to = n.to;
     let replyTo: string | undefined;
     if (n.by) {
       const asker = this.one(`SELECT email, banned FROM users WHERE id = ?`, n.by);
       if (!asker || Number(asker.banned ?? 0) === 1) return { status: "failed", why: "by" };
-      if (this.isBanned(`e:${n.to}`)) return { status: "failed", why: "to" };
-      replyTo = String(asker.email);
+      if (n.to === SELF) to = String(asker.email);
+      else replyTo = String(asker.email);
+      if (this.isBanned(`e:${to}`)) return { status: "failed", why: "to" };
     } else {
       const who = this.one(`SELECT id, banned FROM users WHERE email = ?`, n.to);
       if (!who || Number(who.banned ?? 0) === 1) return { status: "failed", why: "to" };
@@ -1809,7 +1811,7 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
     // counted before it goes out (two at once can't both take the last one), given back if it didn't
     this.sql.exec(`INSERT INTO mails (k, day, n) VALUES (?, ?, 1) ON CONFLICT(k) DO UPDATE SET n = CASE WHEN day = excluded.day THEN n + 1 ELSE 1 END, day = excluded.day`, n.app, day);
     try {
-      await this.deliver({ to: n.to, ...renderNotice(n), ...(replyTo ? { replyTo } : {}) });
+      await this.deliver({ to, ...renderNotice(n), ...(replyTo ? { replyTo } : {}) });
     } catch (e) {
       console.error("notice", n.app, e);
       this.sql.exec(`UPDATE mails SET n = MAX(0, n - 1) WHERE k = ? AND day = ?`, n.app, day);
