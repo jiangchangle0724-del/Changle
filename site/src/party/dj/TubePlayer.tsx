@@ -94,7 +94,8 @@ export function TubePlayer({
   const tubeSong = d.song?.yt && !d.song.out ? { ...d.song, yt: d.song.yt } : null;
   const target: Target | null = tubeSong ? { ...tubeSong, room: true } : coming;
   // the song up next, got ready while the DJ plays
-  const next = !target && up ? up : null;
+  // (not under the button for a song on YouTube itself: an ad before it would play out of sight, and YouTube's rules are against that)
+  const next = !target && up && !d.song?.out ? up : null;
   // while one plays: the one the room puts on the moment it ends (点歌模式; dj.ts `straight`)
   const after = v.juke && d.song && up && !up.find && !d.drop ? up.yt! : null;
   // 暂停 (the phones' player): the song held where it is, the DJ quiet with it, till 播放

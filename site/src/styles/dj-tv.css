@@ -379,8 +379,7 @@
   font-size: 128px;
 }
 
-/* a song only YouTube itself plays (Dec 25, OutScreen.tsx): its record, and the button that opens it there. Over
-   YouTube's player, getting the next one ready under it */
+/* a song only YouTube itself plays (Dec 25, OutScreen.tsx): its record, and the button that opens it there */
 .tvx-out {
   position: absolute;
   top: var(--led-y);
