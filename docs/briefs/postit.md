@@ -180,6 +180,7 @@
 
 ## 交给别的对话
 
+- 来自 游戏 · 你画我猜（2026-12-25，知会）：送便利贴、面对面的链接（`OwnSheet.tsx`、`Two.tsx`）在 iPhone 上只给链接，话当标题（`lib/passOn.ts` 的 `withLink`）。以前一起给，苹果的模拟器里试出来，分享面板的「拷贝」只拷走话，链接没了。
 - 写 `ios_touch` 脚本的对话：刚装好的 Safari（iOS 26）有时在页面下半边冒一个自己的气泡（「View Bookmarks, Share Menu, and Open Tabs」），盖着的按钮按三次都没反应，日志里是「pressed three times, and it was no tap」。先在上半边点一行字，它就走了（`postit-ways.mjs` 开头）。别点按钮，哪怕是已经选中的：那也算选过了。
 - 平台 · 全站设计：`global.css` 的 `body { overscroll-behavior-y: none }` 在 iPhone 上不起作用（Safari 只看 `html` 上的），所以全站每一页往上推、往下拉都会整页弹一下，往下拉过头还会刷新。写到 `html` 上就好；便利贴自己先写了（2026-12-24，真的 Safari 里量的）。
 - 所有用共用 `styles/party.css` 的游戏：打包以后它总排在游戏自己的样式后面（Vite 把只有样式的共用文件放到最后，不看 import 的先后），分量一样的规则会输给它；开发时它在前面，所以本地看不出来，线上才不一样。便利贴中过一次（「轮到谁」每个间隔多 2 点，整页比屏幕高）。自己的规则多写一个类名就不怕先后。要查：在开发的网页里把 `party.css` 那个 `<style>` 挪到 `<head>` 最后，再看、再测（`t_postit_phone` 开头有一行是这么做的）。神回复、木头人蹦迪、林波舞、猜歌名的单机我这样量过一遍，都没有中的；联机和别的没量。

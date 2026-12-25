@@ -2,6 +2,7 @@ import { Check, Download, Link2, Share2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { recapDate, recapLink } from "../../games/recapPoster";
 import { GAME_BY_ID } from "../../games/registry";
+import { withLink } from "../../lib/passOn";
 import { haptic } from "../../lib/sfx";
 import { trackShare } from "../../lib/track";
 import { canShare, copyText } from "../../online/share";
@@ -135,7 +136,7 @@ function ShareBody({ r }: { r: Result }) {
     haptic(15);
     if (canShare()) {
       try {
-        await navigator.share({ title: zh ? "猜歌名" : "Name That Tune", text: words, url: to });
+        await navigator.share(withLink(words, to));
         trackShare("tune");
         return;
       } catch (e) {

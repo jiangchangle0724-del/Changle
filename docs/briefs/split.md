@@ -740,6 +740,7 @@
 
 ## 交给别的对话
 
+- 来自 游戏 · 你画我猜（2026-12-25，知会）：邀请和只看的链接（`Join.tsx`、`ViewLink.tsx`）在 iPhone 上只给链接，话当标题（`lib/passOn.ts` 的 `withLink`）。以前一起给，苹果的模拟器里试出来，分享面板的「拷贝」只拷走话，链接没了。
 - 全站设计（春节页，2026-12-20）：CI 的 visual 里 `tests/cny.test.ts` 英文那一遍的「48px touch targets」时过时不过：12-20 在两清的两个 PR 上各失败两次（同一提交重跑也失败），把最新的 main 合进来就过了，main 自己那几次是过的。像是和时间或字体加载有关，请看一下是哪个按钮不到 48。
 - 工具 · 生活小工具（2026-11-15，告诉你们一声）：工具页多了两清的卡片（`site/src/tools/Split.tsx`，`ToolsTab.tsx` 里一行，排在跟一单后面、汇率前面）。截图 `tools-zh`、`tools-en` 没变：它们只拍工具页第一屏，两清的卡片在下面（加了 `update-screenshots` 标签重拍过，没有不同）。`postbuild.ts` 里工具页 `tools.html` 的说明（随便吃什么、汇率、单价、世界时钟）没提两清，要不要加你们定。
 - 平台 · 首页与上线（2026-11-15）：`robots.txt` 加了 `Disallow: /split/api/`，`postbuild.ts` 加了 `split.html` 和站点地图里的 /split（都只加了两清自己的一行）。邀请链接 /split/<账本号> 在聊天软件里的预览原来是首页的标题和说明。2026-11-20 两清自己加了 `site/public/_redirects`（原来没有这个文件），只有两清一行 `/split/* /split 200`：账本的地址拿到的是两清的页面（`split.html`），地址不变。注意要写成 `/split`：写成 `/split.html` 的话 Pages 会 308 跳到 /split，账本号就丢了，邀请链接全坏（本地用 `wrangler pages dev` 试出来的，`tests/split-screens.test.ts` 查着）。以后往这个文件加规则请留着这一行。
