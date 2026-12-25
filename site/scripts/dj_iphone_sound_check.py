@@ -82,7 +82,44 @@ with sync_playwright() as p:
     ben.locator(".djr-mini .djr-key.is-main").click()
     ok(until(lambda: yt(tv)["state"] == 1 and not deck(ben).get("paused"), 6000), "播放 on a phone: it plays")
 
-    print("== the song over: the DJ's own sound is back")
+    print("== one song after another, nothing in between (Steve on Dec 24: \"不需要停顿\")")
+    ended = """() => { const y = window.__yt; window.__from = { heard: y.heard.length, taken: window.__phone.taken.length, at: performance.now() }; y.end(); }"""
+    heard = """() => { const y = window.__yt, f = window.__from, h = y.heard.slice(f.heard)[0]; return h && { video: h.video, ms: Math.round(h.at - f.at), t: y.t, muted: y.muted, state: y.state, taken: window.__phone.taken.slice(f.taken) }; }"""
+    ask(ben, "夜曲")
+    ask(amy, "稻香")
+    ok(until(lambda: deck(tv).get("up") and deck(tv)["reqs"], 8000), "two more on the 歌单")
+    second = deck(tv)["up"]["yt"]
+    tv.evaluate(ended)
+    until(lambda: tv.evaluate(heard), 6000)
+    h = tv.evaluate(heard) or {}
+    ok(h.get("video") == second and h.get("ms", 9999) < 1500, f"the first one ends: the next is heard as soon as YouTube has it ({h})")
+    ok(not h.get("taken"), "none of our own sound in between")
+    ok(until(lambda: (deck(ben).get("song") or {}).get("yt") == second, 3000) and not deck(ben).get("paused"), "the phones have it on too")
+    tv.wait_for_timeout(1500)
+    right_place(tv, "the next one on")
+    ok(not said(tv, ".dj-wake") and not said(ben, ".djr-nudge.is-warn"), "nobody's asked for a tap")
+    tv.evaluate("() => { window.__from = { heard: window.__yt.heard.length, taken: window.__phone.taken.length, at: performance.now() }; }")
+    third = deck(tv)["up"]["yt"]
+    ben.locator(".djr-mini .djr-key").last.click()
+    until(lambda: tv.evaluate(heard), 6000)
+    h = tv.evaluate(heard) or {}
+    ok(h.get("video") == third and h.get("ms", 9999) < 2000 and not h.get("taken"), f"切歌 on a phone: the next, as fast ({h})")
+    tv.wait_for_timeout(1500)
+    right_place(tv, "after 切歌")
+    # an ad before the next: not heard, and the song from its start after it
+    ask(ben, "七里香")
+    ok(until(lambda: deck(tv).get("up"), 8000), "one more")
+    fourth = deck(tv)["up"]["yt"]
+    tv.evaluate("(id) => { window.__yt.adLeft[id] = 3000; }", fourth)
+    tv.evaluate(ended)
+    tv.wait_for_timeout(2600)
+    ok(tv.evaluate("() => window.__yt.muted") and yt(tv)["video"] == fourth, "an ad first: out of earshot")
+    ok(until(lambda: not tv.evaluate("() => window.__yt.muted") and yt(tv)["state"] == 1, 6000), "then the song, heard")
+    tv.wait_for_timeout(1200)
+    ok(yt(tv)["t"] < 4, f"from its start ({yt(tv)['t']:.1f} s in)")
+    right_place(tv, "after the ad")
+
+    print("== the last song over: the DJ's own sound is back")
     tv.evaluate("() => window.__yt.end()")
     ok(until(lambda: not deck(tv).get("song") or (yt(tv) or {}).get("state") == 1, 15000), "the night goes on")
     ok(not tv._errs, f"no errors ({tv._errs[:3]})")

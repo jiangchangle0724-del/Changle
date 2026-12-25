@@ -1,7 +1,7 @@
 /**
  * 打碟 · DJ Booth: 报幕, the plan's "偶尔用语音报幕「下面这首来自 Jackie」". As the countdown into a
- * song asked for starts, the big screen says who it's from, over the build-up, with the music
- * dipping under its voice, and shows it across the floor. The browser's own voice, in the screen's
+ * song asked for starts (one straight after another: as it comes on), the big screen says who it's from,
+ * with the music dipping under its voice, and shows it across the floor. The browser's own voice, in the screen's
  * language; with no voice for that language the screen only shows it (another language's voice
  * would read it wrong). Once a song; the host can turn it off from their phone (`voice`).
  *
@@ -31,6 +31,8 @@ export function announceText(name: string, zh: boolean, gift: { to?: string; bda
   if (bday) return `${who}: ${to ? `happy birthday, ${to}!` : "a birthday song!"}`;
   return `${who}${to ? `, for ${to}` : ""}${sing ? "!" : ""}`;
 }
+/** A song on longer than this has been heard already: nothing said over it. */
+const LATE_MS = 3000;
 /** How long the words stay on the floor. */
 const SHOWN_MS = 3200;
 
@@ -61,8 +63,8 @@ export function primeVoice() {
   }
 }
 
-/** Said over the music, which dips under it. */
-function speakOver(text: string, voice: SpeechSynthesisVoice, speaker: Speaker | null) {
+/** Said over the music, which dips under it (`low`: a song playing whole too, as it comes on). */
+function speakOver(text: string, voice: SpeechSynthesisVoice, speaker: Speaker | null, low?: (on: boolean) => void) {
   const u = new SpeechSynthesisUtterance(text);
   u.voice = voice;
   u.lang = voice.lang;
@@ -70,8 +72,12 @@ function speakOver(text: string, voice: SpeechSynthesisVoice, speaker: Speaker |
   const done = () => {
     window.clearTimeout(back);
     speaker?.duck(false);
+    low?.(false);
   };
-  u.onstart = () => speaker?.duck(true);
+  u.onstart = () => {
+    speaker?.duck(true);
+    low?.(true);
+  };
   u.onend = done;
   u.onerror = done;
   // (a voice that never says it's done: the music comes back anyway)
@@ -111,15 +117,19 @@ export function usePlanLine(v: DjView, speaker: Speaker | null, zh: boolean, on:
 /**
  * The screen says who the song coming in is from, as the countdown into it starts (where its voice
  * can: above), and shows it: what to show now, numbered so the same words again show again. `line`:
- * when the DJ last said something about a list (usePlanLine).
+ * when the DJ last said something about a list (usePlanLine). One song straight after another (Dec 24)
+ * has no countdown: it's said over the new one's first moments, that one's sound down under it (`low`).
  */
-export function useAnnounce(v: DjView, speaker: Speaker | null, nameOf: (pid: string) => string, zh: boolean, on: boolean, line?: { current: number }): { text: string; n: number } | null {
+export function useAnnounce(v: DjView, speaker: Speaker | null, nameOf: (pid: string) => string, zh: boolean, on: boolean, line?: { current: number }, at?: () => number, low?: (on: boolean) => void): { text: string; n: number } | null {
   const said = useRef(new Set<string>());
   const [shown, setShown] = useState<{ text: string; n: number } | null>(null);
   const d = v.deck;
-  const up = d?.up ?? null;
   // the drop lands on the deck the song is on (one still loading: the drop stays where it is)
-  const into = !!d?.drop && !!up && d.drop.to !== onAir(d);
+  const coming = d?.drop && d.up && d.drop.to !== onAir(d) ? d.up : null;
+  // (this page opened, or its speaker started, in the middle of a song: too late for it)
+  const just = !coming && d?.song && d.now?.id === d.song.id && at && at() - d.song.at < LATE_MS ? d.now : null;
+  const up = coming ?? just;
+  const into = !!up;
   const id = up?.id ?? "";
   useEffect(() => {
     if (!on || !into || !up || said.current.has(up.id)) return;
@@ -130,7 +140,7 @@ export function useAnnounce(v: DjView, speaker: Speaker | null, nameOf: (pid: st
     setShown((x) => ({ text, n: (x?.n ?? 0) + 1 }));
     const voice = voiceSafe() ? voiceFor(zh) : null;
     if (import.meta.env.DEV) ((window as unknown as { __said?: unknown[] }).__said ??= []).push({ text, voice: voice?.name ?? null, at: Date.now() });
-    if (voice) speakOver(text, voice, speaker);
+    if (voice) speakOver(text, voice, speaker, coming ? undefined : low);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [on, into, id]);
   // shown for a few seconds

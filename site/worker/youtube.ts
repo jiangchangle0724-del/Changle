@@ -8,7 +8,8 @@
  *                              { error, why, t, a }, `why` as in shared/dj/youtube.ts `YtNo` (Dec 24)
  *   GET /api/yt/search?q=WORDS     up to 6 videos that can be embedded (the YouTube Data API: needs the
  *                              owner's YOUTUBE_API_KEY, a Cloudflare secret; { nokey: true } without it,
- *                              { quota: true } once the key's searches for the day are used up)
+ *                              { quota: true } once the key's searches for the day are used up); `out`, the
+ *                              ones found that can't play here, by name, and why (Dec 24)
  *   GET /api/yt/list?id=PLAYLIST   导入歌单 (Steve on Dec 2): a playlist's name and its first 50 videos that
  *                              can be embedded, in its order (three calls of the Data API, a unit each:
  *                              a search costs a hundred; { nokey } and { quota } as for a search)
@@ -47,11 +48,12 @@ async function dataApi(env: Env, what: string, params: Record<string, string>) {
   const why = JSON.stringify(await r.json().catch(() => null));
   return { ok: false as const, status: r.status, quota: r.status === 429 || /quota|dailyLimit|rateLimit/i.test(why), gone: r.status === 404 || /playlistNotFound|playlistItemsNotAccessible/i.test(why) };
 }
-/** The videos found, less what can't play here, with their lengths; as they are when YouTube doesn't say. */
-async function lookedAt(env: Env, hits: YtHit[]): Promise<YtHit[]> {
-  if (!hits.length) return hits;
+/** The videos found, less what can't play here (`out`: those, and why), with their lengths; as they are when YouTube doesn't say. */
+async function lookedAt(env: Env, hits: YtHit[]): Promise<{ hits: YtHit[]; out: { t: string; a: string; why: YtNo }[] }> {
+  if (!hits.length) return { hits, out: [] };
   const st = await dataApi(env, "videos", { part: "status,contentDetails", id: hits.map((h) => h.id).join(",") });
-  return st.ok ? timed(hits, playableOf(st.data, HERE)) : hits;
+  if (!st.ok) return { hits, out: [] };
+  return { hits: timed(hits, playableOf(st.data, HERE)), out: hits.flatMap((h) => ((why) => (why ? [{ t: h.t, a: h.a, why }] : []))(whyNot(st.data, h.id, HERE))) };
 }
 
 /** /yt/info and /yt/search: an answer, or null when the path is neither. */
@@ -105,7 +107,7 @@ export async function youtube(path: string, url: URL, env: Env, ctx: ExecutionCo
     if (![400, 403, 429].includes(r.status)) return send({ error: "search" }, 502);
     return new Response(JSON.stringify(r.quota ? { quota: true } : { nokey: true }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
   }
-  const res = send({ hits: await lookedAt(env, hitsOf(r.data)) });
+  const res = send(await lookedAt(env, hitsOf(r.data)));
   ctx.waitUntil(cache.put(key, res.clone()));
   return res;
 }
@@ -136,7 +138,7 @@ async function listOf(url: URL, env: Env, ctx: ExecutionContext): Promise<Respon
   const hits = listHitsOf((items as { data: unknown }).data);
   if (!name && !hits.length) return send({ error: "none" }, 404);
   // (only the ones YouTube lets play on another site, here, in the playlist's own order: the big screen's player)
-  const can = new Map((await lookedAt(env, hits)).map((h) => [h.id, h]));
+  const can = new Map((await lookedAt(env, hits)).hits.map((h) => [h.id, h]));
   const res = send({ name, hits: hits.flatMap((h) => can.get(h.id) ?? []) });
   ctx.waitUntil(cache.put(key, res.clone()));
   return res;

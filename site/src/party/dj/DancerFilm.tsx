@@ -19,6 +19,10 @@ const EASY = 0.62;
 /** How often it's looked at whether the TV keeps up, and what's too slow: this share of frames shown late. */
 const LOOK_MS = 5000;
 const LATE = 0.3;
+/** Her first seconds aren't judged: a page that has just opened has everything else to start too. */
+const SETTLE_MS = 10_000;
+/** Too slow twice running, she's shown every second frame, then every third, every fourth at the most (what's between is drawn all the same); still too slow, the drawn figure. */
+const EVERY = 4;
 /** How many films are kept (each four or five megabytes). */
 const KEEP = 4;
 
@@ -28,7 +32,7 @@ const KEEP = 4;
  * a file that can't be had, no film for this music, or a TV that can't read her frames fast enough. The figure drawn on the
  * page (Dancer3D) goes on from there.
  */
-export function DancerFilm({ clock, look, outfit, light = false, onReady, onFail }: { clock: Clock; look: () => Look; outfit: () => string; light?: boolean; onReady: () => void; onFail: () => void }) {
+export function DancerFilm({ clock, look, outfit, light = false, onReady, onFail }: { clock: Clock; look: () => Look; outfit: () => string; light?: boolean; onReady: () => void; onFail: (why: "slow" | "none" | "failed") => void }) {
   const box = useRef<HTMLDivElement>(null);
   const ready = useRef(onReady);
   const fail = useRef(onFail);
@@ -44,12 +48,14 @@ export function DancerFilm({ clock, look, outfit, light = false, onReady, onFail
     const gl = glOf();
     if (!FILMS.length || gl === "none" || (gl === "software" && !anyGl())) {
       tell("none");
-      fail.current();
+      fail.current("none");
       return;
     }
     tell("trying");
     let raf = 0;
     let over = false;
+    /** every how many of her frames are read (every film's) */
+    let every = 1;
     const canvas = document.createElement("canvas");
     const stop = (why?: Is) => {
       if (over) return;
@@ -60,7 +66,7 @@ export function DancerFilm({ clock, look, outfit, light = false, onReady, onFail
       canvas.remove();
       if (why) {
         tell(why);
-        fail.current();
+        fail.current(why === "slow" || why === "none" ? why : "failed");
       }
     };
     const reels = new Map<string, Reel>();
@@ -70,7 +76,10 @@ export function DancerFilm({ clock, look, outfit, light = false, onReady, onFail
       let p = loading.get(f.id);
       if (!p) {
         p = fetchFilm(filmFile(f.id)).then((file) => {
-          if (!over) reels.set(f.id, new Reel(file));
+          if (over) return;
+          const r = new Reel(file);
+          r.step = every;
+          reels.set(f.id, r);
         });
         loading.set(f.id, p);
         // (one that didn't come is asked for again in a while)
@@ -93,6 +102,7 @@ export function DancerFilm({ clock, look, outfit, light = false, onReady, onFail
       const v = parseFloat(getComputedStyle(stage).getPropertyValue(name));
       return Number.isFinite(v) ? v : or;
     };
+    let tall = 1;
     let gel = "";
     let lamps = gels("#b072ff");
     let beamK = 0.9;
@@ -108,6 +118,7 @@ export function DancerFilm({ clock, look, outfit, light = false, onReady, onFail
     let seen = 0;
     let late = 0;
     let slow = 0;
+    let bad = 0;
     const frame = () => {
       const t = performance.now();
       raf = requestAnimationFrame(frame);
@@ -124,6 +135,8 @@ export function DancerFilm({ clock, look, outfit, light = false, onReady, onFail
         const w = Math.round(el.clientWidth * k);
         const h = Math.round(el.clientHeight * k);
         if (w && h && (canvas.width !== w || canvas.height !== h)) Object.assign(canvas, { width: w, height: h });
+        // (her frame as high as her place on the stage; the canvas goes on below it, for the floor. Measured once a second: every frame it made the page lay itself out)
+        tall = (coach?.clientHeight || el.clientHeight) / (el.clientHeight || 1);
       }
       const b = clock.beat();
       const on = Number.isFinite(b) && b >= 0;
@@ -195,26 +208,28 @@ export function DancerFilm({ clock, look, outfit, light = false, onReady, onFail
         }
         if (cur.then === place.then) tween = place.on;
       }
-      // (a TV that can't read them all in time shows every other one; if that's too many too, she's drawn on the page instead)
+      // (a TV that can't read them all in time, or draws too few, reads fewer of them: what's between is drawn from them)
       if (gap < 1000) {
         seen++;
         if (!p || p.late > 1 + cur.reel.step) late++;
         if (gap > SLOW_MS) slow++;
       }
       if (t - lookAt > LOOK_MS) {
-        if (watchFrames() && seen > 20 && document.visibilityState === "visible" && t - shown > LOOK_MS) {
-          if (late > seen * LATE) {
-            if (cur.reel.step < 2) for (const r of reels.values()) r.step = 2;
-            else return stop("slow");
-          } else if (slow > seen * 0.6) return stop("slow");
+        if (watchFrames() && seen > 20 && document.visibilityState === "visible" && t - shown > SETTLE_MS) {
+          bad = late > seen * LATE || slow > seen * 0.6 ? bad + 1 : 0;
+          if (bad > 1) {
+            bad = 0;
+            if (every >= EVERY) return stop("slow");
+            every++;
+            for (const r of reels.values()) r.step = every;
+          }
         }
         lookAt = t;
         seen = late = slow = 0;
       }
       const lift = on && !still.matches ? Math.exp(-(b - Math.floor(b)) * 6) * Math.min(1, flashK) : 0;
       const { width: w } = canvas;
-      // (her frame as high as her place on the stage; the canvas goes on below it, for the floor)
-      const high = (canvas.height * (coach?.clientHeight || el.clientHeight)) / (el.clientHeight || 1);
+      const high = canvas.height * tall;
       const wide = (high * cur.reel.film.head.w) / cur.reel.film.head.h;
       screen!.draw({ frame: [(w - wide) / 2, 0, wide, high], foot: cur.reel.film.head.foot, tween, apart: cur.reel.step, far: cur.reel.film.head.far, lift, beam: beamK, flash, shows: Math.min(1, (t - shown) / 600), ...lamps, seconds: still.matches ? 0 : (t - start) / 1000 });
       if (import.meta.env.DEV) tell("on", { film: cur.film.id, frame: cur.frame, late: p?.late ?? -1, step: cur.reel.step, films: [...reels.keys()], next: next?.film.id ?? null });

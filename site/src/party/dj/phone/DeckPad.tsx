@@ -186,7 +186,7 @@ export function DeckPad({ v }: { v: DjView }) {
         <SongBox v={v} g={g} zh={zh} ask={ask} near={near} plan={plan} />
       </div>
       <div id="djr-panel-queue" role="tabpanel" aria-labelledby="djr-tab-queue" className="djr-panel" hidden={playing || tab !== "queue"}>
-        <QueueList v={v} me={me} g={g} zh={zh} ask={ask} host={isHost} open={(r) => setPick(r.id)} settings={isHost ? () => setSheet("party") : undefined} go={() => go("songs")} plan={plan} />
+        <QueueList v={v} me={me} g={g} zh={zh} ask={ask} host={isHost} open={(r) => setPick(r.id)} settings={() => setSheet("party")} go={() => go("songs")} plan={plan} />
       </div>
       <div id="djr-panel-vibe" role="tabpanel" aria-labelledby="djr-tab-vibe" className="djr-panel" hidden={playing || tab !== "vibe"}>
         {!relay && <RelayCard zh={zh} open={() => setSheet("relay")} />}
@@ -238,7 +238,7 @@ export function DeckPad({ v }: { v: DjView }) {
       </div>
 
       <NowSheet v={v} me={me} g={g} zh={zh} nameOf={nameOf} gel={lit} on={sheet === "now"} close={() => setSheet(null)} />
-      <PartySheet v={v} g={g} zh={zh} gel={lit} on={sheet === "party"} close={() => setSheet(null)} />
+      <PartySheet v={v} g={g} zh={zh} host={isHost} gel={lit} on={sheet === "party"} close={() => setSheet(null)} />
       <RelaySetup g={g} zh={zh} gel={gel} on={sheet === "relay"} close={() => setSheet(null)} was={relay?.teams} />
       <PlanSheet v={v} g={g} zh={zh} gel={lit} on={sheet === "plan"} close={() => setSheet(null)} sent={() => setPlanned((n) => n + 1)} />
       {near && <MidnightPhone near={near} v={v} zh={zh} gel={own ? colorOf(own) : gel} />}

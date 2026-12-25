@@ -12,7 +12,7 @@ import { useLookAgain } from "../back";
 import { priceCart } from "../../engine/order";
 import { ORDER_RE, tidyOrderCode } from "../../engine/ids";
 import { fullName } from "../../engine/types";
-import { accountOrders, keepAccountOrders, allCarts, ApiFail, BACK_MS, type Cart, claimedEvery, dropClaimed, getOffer, keepGood, keepStands, keptCards, type KeptGood, keptGoods, lookCoupons, lookGoods, lookMine, markLooked, myBookings, myCustoms, myOrders, photoUrl, saveCart, settle, shopNews, seatsHere } from "../api";
+import { accountOrders, keepAccountOrders, allCarts, ApiFail, BACK_MS, type Cart, claimedEvery, dropClaimed, getOffer, keepGood, keepStands, keptCards, type KeptGood, keptGoods, lookCoupons, lookGoods, lookMine, markLooked, myBookings, myCustoms, myOrders, photoUrl, saveCart, most, settle, shopNews, seatsHere } from "../api";
 import { signedIn, signInAt } from "../../../../../site/src/lib/door";
 import { CartLines } from "./CartLines";
 import { GiftTicket, MyCoupon, SpendNudge } from "./Deals";
@@ -537,6 +537,7 @@ function CartCard({ offerId, cart, onCart }: { offerId: string; cart: Cart; onCa
       </a>
       <CartLines
         lines={lines}
+        mostOf={(item) => most(item, 0)}
         onQty={(item, qty) => {
           const next = { ...cart };
           const fit = settle(item, qty, 0);

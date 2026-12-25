@@ -9958,7 +9958,7 @@ test("dj: 唱歌模式 (Steve on Dec 2): a song its player sings, its karaoke vi
   ok(dv("p2").deck.reqs.at(-1)?.sing === undefined, "a sing that isn't a yes: not taken");
 });
 
-test("dj: 歌单空了自动续歌 (Steve on Dec 2): the speaker's pick when the 歌单 runs out, one at a time, with its video, after every song asked for; the host's switch", () => {
+test("dj: 歌单空了自动续歌 (Steve on Dec 2): the speaker's pick when the 歌单 runs out, one at a time, with its video, after every song asked for; anyone's switch", () => {
   const e = new RoomEngine(freshRoom("DJAN", clock), host);
   e.screenHello("tv-an", true, "dj");
   for (const [p, n] of [
@@ -10006,10 +10006,9 @@ test("dj: 歌单空了自动续歌 (Steve on Dec 2): the speaker's pick when the
   g("p1", "shuffle", { on: true });
   g("p1", "unreq", { id: dv("p1").deck.up!.id });
   ok(dv("p1").deck.up?.by === "p1" && dv("p1").deck.reqs.length === 1 && dv("p1").deck.reqs[0].auto === true, "随机 on, Ben's taken back: Amy's goes up next, never the pick before a song asked for");
-  // the host's switch: only the host's; off, the pick waiting goes
-  ok(nothing(g("p2", "autonext", { on: false })), "not the host: not taken");
-  g("p1", "autonext", { on: false });
-  ok(dv("p2").autoNext === false && !dv("p1").deck.reqs.some((r) => r.auto), "the host turns it off: the pick waiting goes");
+  // its switch, anyone's (the host's till Dec 24); off, the pick waiting goes
+  g("p2", "autonext", { on: false });
+  ok(dv("p1").autoNext === false && !dv("p1").deck.reqs.some((r) => r.auto), "Ben turns it off: the pick waiting goes");
   ok(!sc("req", { yt: YT2, auto: true }), "and the speaker can't pick while it's off");
   g("p1", "autonext", { on: true });
   ok(dv("p2").autoNext === true, "back on");
@@ -10220,7 +10219,7 @@ test("dj: a song found on YouTube: every field checked, its name word-filtered f
   ok(dv("p1").deck.now?.id === dead!.id && dv("p1").deck.song === null, "it lands as the DJ's remix alone: no whole song to wait for");
 });
 
-test("dj: 点歌模式 (the jukebox), the booth's only way since Nov 12: no build-up, DROP or picks; the songs asked for one after another, the DJ a few seconds between them; the video over the whole TV on anyone's word", () => {
+test("dj: 点歌模式 (the jukebox), the booth's only way since Nov 12: no build-up, DROP or picks; the songs asked for one after another, nothing between them (Steve on Dec 24: \"不需要停顿\"); the video over the whole TV on anyone's word", () => {
   const e = new RoomEngine(freshRoom("DJJK", clock), host);
   e.screenHello("tv-jk", true, "dj");
   for (const [p, n] of [
@@ -10271,17 +10270,14 @@ test("dj: 点歌模式 (the jukebox), the booth's only way since Nov 12: no buil
   advance(sw!.at - clock + 5);
   const song = dv("p1").deck.song;
   ok(song?.by === "p2" && song.yt === "kJQP7kiw5Fk" && dv("p1").deck.last?.quiet === true && dv("p1").deck.last?.hits.length === 0, "on its bar the song plays whole, a quiet switch (no boom, no party)");
-  // the next one, asked for while it plays, follows a few seconds after it ends
+  // the next one, asked for while it plays, follows the moment it ends
   g("p3", "req", { yt: ["abcdefghijk", "Another", "Chan"] });
   ok(dv("p1").deck.up?.by === "p3" && dv("p1").deck.drop === null, "Cat's is up next, waiting for Ben's to end");
   advance(30_000);
   ok(dv("p1").deck.drop === null && dv("p1").deck.song?.by === "p2", "nothing cuts Ben's song short");
-  ok(sc("songdone", { id: song!.id }) && dv("p1").deck.song === null, "it ends: the DJ comes back");
-  advance(DECK.jukeGapMs + 10);
-  const sw2 = dv("p1").deck.drop;
-  ok(!!sw2 && sw2.quiet === true, "a second later the switch into Cat's is on its way");
-  advance(sw2!.at - clock + 5);
-  ok(dv("p1").deck.song?.by === "p3", "and it plays");
+  ok(sc("songdone", { id: song!.id }) && dv("p1").deck.song?.by === "p3" && dv("p1").deck.song.at === clock && dv("p1").deck.drop === null, "it ends: Cat's is on that very moment, no DJ in between");
+  ok(dv("p1").deck.last?.quiet === true && dv("p1").deck.now?.by === "p3" && dv("p1").deck.up === null, "a quiet switch, the screens name hers, nothing more up next");
+  ok(!sc("songdone", { id: song!.id }) && dv("p1").deck.song?.by === "p3", "Ben's over, said again: Cat's plays on");
   // the video over the whole TV: anyone's word, back in its corner the same way
   ok(!nothing(g("p2", "full", { on: true })) && dv("p1").full === true && dv("p3").full === true, "Ben puts the video over the whole TV");
   ok(nothing(g("p3", "full", { on: true })), "asked again: nothing more to do");
@@ -10323,11 +10319,11 @@ test("dj: the player on every phone (Steve on Nov 12: \"一键播放，切歌，
   };
   const nothing = (o: Output) => !o.changed && !o.light && !o.persist && o.events.length === 0;
   const ask = (pid: string, id: string) => g(pid, "req", { yt: [id, `Song ${id}`, "Chan"] });
-  const beat = 60_000 / 125;
-  /** the switch on its way into the next song lands; `soon`: it came on 切歌 or 上一曲 (a bar or so on) */
+  /** the switch on its way into the next song lands; `soon` (切歌, 上一曲): it's on already, nothing to wait for */
   const landed = (what: string, soon = false) => {
     const sw = dv("p1").deck.drop;
-    ok(!!sw && sw.quiet === true && (!soon || sw.at - clock <= (DECK.ctlBeats + 4) * beat), `${what}${sw ? ` (${Math.round(sw.at - clock)} ms on)` : ""}`);
+    if (soon) return ok(!sw && dv("p1").deck.song?.at === clock, what);
+    ok(!!sw && sw.quiet === true, `${what}${sw ? ` (${Math.round(sw.at - clock)} ms on)` : ""}`);
     if (sw) advance(sw.at - clock + 5);
   };
   const playing = () => dv("p2").deck.song?.yt ?? null;
@@ -10360,19 +10356,18 @@ test("dj: the player on every phone (Steve on Nov 12: \"一键播放，切歌，
   ok(nothing(g("p2", "play")), "playing: 播放 again does nothing");
 
   // 切歌: the next now
-  ok(!nothing(g("p3", "next")) && dv("p1").deck.song === null, "Cat skips Amy's song (anyone can)");
-  ok(nothing(g("p1", "next")) && dv("p1").deck.up?.yt === B, "the host's 切歌 a moment later skips nothing more (Ben's switch is on its way)");
+  ok(!nothing(g("p3", "next")) && playing() === B, "Cat skips Amy's song (anyone can)");
   landed("Ben's comes straight on", true);
+  ok(nothing(g("p1", "next")) && playing() === B, "the host's 切歌 a moment later skips nothing more (Ben's is on already)");
   ok(playing() === B && dv("p1").deck.up?.yt === C, "Ben's plays, Cat's up next");
 
   // 上一曲: Amy's again, Ben's and Cat's after it as they were
   advance(5000);
-  ok(!nothing(g("p2", "prev")) && dv("p1").deck.song === null, "Ben goes back a song");
-  let d = dv("p1").deck;
-  ok(d.up?.yt === A && d.up.by === "p1", "Amy's is up again, hers");
-  ok(d.reqs[0]?.yt === B && d.reqs[1]?.yt === C && !!d.reqs[0].back && !!d.reqs[1].back, "Ben's and Cat's back first on the 歌单, in their order");
-  ok(d.heard.length === 0, "the night's list of songs played steps back with them");
+  ok(!nothing(g("p2", "prev")), "Ben goes back a song");
   landed("Amy's comes on again", true);
+  const d = dv("p1").deck;
+  ok(d.song?.yt === A && d.song.by === "p1", "Amy's plays again, hers");
+  ok(d.up?.yt === B && d.reqs[0]?.yt === C && !!d.reqs[0].back, "Ben's and Cat's back first on the 歌单, in their order");
   ok(playing() === A && dv("p1").deck.up?.yt === B, "Amy's plays again, Ben's up next");
   ok(dv("p1").deck.heard.map((r) => r.yt).join() === A, "on the night's list once");
   advance(DECK.reqGapMs);
@@ -10388,7 +10383,7 @@ test("dj: the player on every phone (Steve on Nov 12: \"一键播放，切歌，
   ok(sc("pause") && dv("p2").deck.paused > 0, "the shared phone can");
   ok(sc("play") && dv("p2").deck.paused === 0, "and carry it on");
   ok(!sc("next", {}, "tv-py2"), "nor skip it");
-  ok(sc("next") && dv("p1").deck.song === null, "the shared phone skips it");
+  ok(sc("next"), "the shared phone skips it");
   landed("Ben's comes on", true);
   ok(playing() === B, "Ben's plays");
 
@@ -10398,22 +10393,23 @@ test("dj: the player on every phone (Steve on Nov 12: \"一键播放，切歌，
   ok(!sc("tap", { on: true }), "said again: nothing");
   ok(sc("tap", { on: false }) && dv("p3").deck.tap === false, "tapped: it doesn't any more");
   sc("tap", { on: true });
+  advance(DECK.ctlGapMs + 10);
   ok(!nothing(g("p3", "next")) && dv("p1").deck.tap === false, "切歌: the word goes with the song");
   landed("Cat's comes on", true);
   ok(playing() === C && dv("p1").deck.up?.yt === D, "Cat's plays, Amy's next");
 
-  // between two songs, 切歌 brings the next on now; on the last one, the DJ plays on
-  ok(sc("songdone", { id: dv("p1").deck.song!.id }) && dv("p1").deck.song === null && !dv("p1").deck.drop, "Cat's ends: the DJ's moment before the next");
-  ok(!nothing(g("p2", "next")) && !!dv("p1").deck.drop, "切歌 then: the next comes on now");
-  landed("Amy's comes on", true);
+  // a song that ends: the next at once; 切歌 on the last one, and the DJ plays on
+  ok(sc("songdone", { id: dv("p1").deck.song!.id }), "Cat's ends");
+  landed("Amy's is on that moment", true);
+  advance(DECK.ctlGapMs + 10);
   ok(playing() === D && !dv("p1").deck.up, "Amy's plays, nothing up next");
   ok(!nothing(g("p3", "next")) && dv("p1").deck.song === null && !dv("p1").deck.drop, "切歌 on the last one: the DJ plays on");
   advance(DECK.ctlGapMs + 10);
   ok(nothing(g("p3", "next")), "nothing playing, nothing up next: nothing to skip to");
 
   // 上一曲 with nothing playing: the last one again
-  ok(!nothing(g("p1", "prev")) && dv("p1").deck.up?.yt === D && !!dv("p1").deck.drop, "上一曲 with the DJ playing: Amy's last one again, now");
-  landed("it comes on", true);
+  ok(!nothing(g("p1", "prev")), "上一曲 with the DJ playing");
+  landed("Amy's last one again, now", true);
   ok(playing() === D, "it plays");
 
   // paused between songs, nothing comes up until 播放
@@ -10571,13 +10567,14 @@ test("dj: a song coming on (点歌模式's quiet switch): a speaker whose bars k
   ok(dv("p1").deck.drop?.at === sw!.at && dv("p1").deck.drop?.bar === sw!.bar, "the switch keeps its moment: new bars don't put it off (they did, for good, while a phone's sound was stopped)");
   land();
   ok(playing() === A, "and it lands: Amy's plays");
+
+  // (a song comes on over the DJ only: after another it's on at once, the test above)
+  // 切歌 while Ben's is coming on: Cat's goes in on that bar instead
+  ok(sc("songdone", { id: dv("p1").deck.song!.id }) && playing() === null, "Amy's ends, nothing up next: the DJ plays");
   ask("p2", B);
   ask("p3", C);
   ok(dv("p1").deck.up?.yt === B && dv("p1").deck.reqs[0]?.yt === C, "Ben's up next, Cat's after it");
-
-  // 切歌 while Ben's is coming on: Cat's goes in on that bar instead
-  ok(sc("songdone", { id: dv("p1").deck.song!.id }), "Amy's ends");
-  advance(DECK.jukeGapMs + 10);
+  advance(DECK.jukeWaitMs + 10);
   const sw2 = dv("p1").deck.drop;
   ok(!!sw2 && sw2.quiet === true && dv("p1").deck.up?.yt === B, "Ben's is coming on");
   ok(!nothing(g("p3", "next")), "切歌 while it's coming on: taken (the keys aren't grey then any more)");
@@ -10588,10 +10585,10 @@ test("dj: a song coming on (点歌模式's quiet switch): a speaker whose bars k
   ok(dv("p1").deck.heard.map((r) => r.yt).join() === [A, C].join(), "the night's list: Amy's, Cat's (Ben's never played)");
 
   // 上一曲 while the next is coming on: the last one played goes in instead
+  ok(sc("songdone", { id: dv("p1").deck.song!.id }) && playing() === null, "Cat's ends: the DJ plays");
   advance(DECK.reqGapMs + 10);
   ask("p1", D);
-  ok(sc("songdone", { id: dv("p1").deck.song!.id }), "Cat's ends");
-  advance(DECK.jukeGapMs + 10);
+  advance(DECK.jukeWaitMs + 10);
   const sw3 = dv("p1").deck.drop;
   ok(!!sw3 && dv("p1").deck.up?.yt === D, "Amy's next one is coming on");
   ok(!nothing(g("p2", "prev")), "上一曲 while it's coming on: taken");
@@ -10603,8 +10600,11 @@ test("dj: a song coming on (点歌模式's quiet switch): a speaker whose bars k
   ok(playing() === C && dv("p1").deck.up?.yt === D, "Cat's plays again, Amy's up next");
 
   // 切歌 while the last one is coming on: the switch goes to the DJ
-  ok(sc("songdone", { id: dv("p1").deck.song!.id }), "Cat's ends again");
-  advance(DECK.jukeGapMs + 10);
+  ok(sc("songdone", { id: dv("p1").deck.song!.id }) && playing() === D, "Cat's ends again: Amy's is on");
+  ok(sc("songdone", { id: dv("p1").deck.song!.id }) && playing() === null, "and ends");
+  advance(DECK.reqGapMs + 10);
+  ask("p1", D);
+  advance(DECK.jukeWaitMs + 10);
   ok(!!dv("p1").deck.drop && dv("p1").deck.up?.yt === D, "Amy's is coming on");
   advance(DECK.ctlGapMs);
   ok(!nothing(g("p3", "next")), "切歌 while the last one is coming on");
@@ -10678,13 +10678,14 @@ test("dj: the shared phone (公用手机): the big screen itself asks for songs 
   ok(sc("full", { on: true }) && tv().full === true && pv("p1").full === true, "the shared phone puts the video over the whole TV");
   ok(!sc("full", { on: true }), "asked again: nothing to do");
   ok(sc("full", { on: false }) && tv().full === false, "and back in its corner");
-  ok(sc("songskip") && tv().deck.song === null && !!tv().deck.drop?.quiet, "the shared phone skips it (an older page's 切歌): the next comes straight on");
+  const skipped = tv().deck.song!.id;
+  ok(sc("songskip") && !!tv().deck.song && tv().deck.song!.id !== skipped && !tv().deck.drop, "the shared phone skips it (an older page's 切歌): the next is on at once");
   ok(!sc("shuffle", { on: true }, "tv-other"), "another screen can't switch the playlist to 随机");
   ok(sc("shuffle", { on: true }) && tv().shuffle === true && !sc("shuffle", { on: true }), "the shared phone does (once)");
   ok(sc("shuffle", { on: false }) && tv().shuffle === false, "and back to 按顺序");
 });
 
-test("dj: the 歌单 (playlist): three songs each, thirty in all; the host's 随机 or 按顺序; after a whole song the DJ plays a minute before the next", () => {
+test("dj: the 歌单 (playlist): three songs each, thirty in all; anyone's 随机 or 按顺序; after a whole song the DJ plays a minute before the next", () => {
   const room = (code: string) => {
     const e = new RoomEngine(freshRoom(code, clock), host);
     e.screenHello(`tv-${code}`, true, "dj");
@@ -10726,9 +10727,8 @@ test("dj: the 歌单 (playlist): three songs each, thirty in all; the host's 随
   ok(dv("p2").deck.reqs.filter((r) => r.by === "p2").length === DECK.reqEach, `Ben puts ${DECK.reqEach} songs on the playlist, one after another`);
   advance(DECK.reqGapMs + 10);
   ok(nothing(g("p2", "req", { text: "one more" })), "one more waits till one has played");
-  // the host's switch
-  ok(nothing(g("p2", "shuffle", { on: true })) && dv("p1").shuffle === false, "only the host switches 随机: it starts 按顺序");
-  ok(!nothing(g("p1", "shuffle", { on: true })) && dv("p3").shuffle === true, "the host turns 随机 on: every phone sees it");
+  // anyone's switch (Steve on Dec 24: "为什么只有我能看到shuffle 和设置，应该所有人都能看到"; the host's till then)
+  ok(dv("p1").shuffle === false && !nothing(g("p2", "shuffle", { on: true })) && dv("p3").shuffle === true, "it starts 按顺序; Ben, not the host, turns 随机 on: every phone sees it");
   ok(nothing(g("p1", "shuffle", { on: true })), "on again: nothing");
   g("p1", "shuffle", { on: false });
   // in order: the oldest goes up first
@@ -10995,9 +10995,8 @@ test("dj: the plan's floor: ❄️ and reading the room (读场), one person's t
   ok(aired.map((a) => a.style).join() === "house,latin,techno,afro,trance" && aired.every((a, k) => k === 0 || a.style !== aired[k - 1].style), "the styles on the air, as they changed");
   ok(deck().heard.map((r) => r.by).join() === "p2,p3,p1,p2", "the four songs that played, in order");
   ok(["p1", "p2", "p3"].every((p) => dv(p).deck.heard[0].text === "reggaeton uno"), "a typed song's name in the recap, for everyone");
-  ok(nothing(g("p2", "voice", { on: false })) && dv("p1").voice === true, "报幕: only the host switches it");
-  g("p1", "voice", { on: false });
-  ok(dv("p3").voice === false, "the host turns it off");
+  ok(dv("p1").voice === true && !nothing(g("p2", "voice", { on: false })) && dv("p3").voice === false, "报幕: anyone switches it");
+  ok(nothing(g("p2", "voice", { on: false })), "off already: nothing");
   g("p1", "phase", { phase: "end" });
   ok(deck().aired.at(-1)!.style === "off", "the set ends: the recap notes the music stopped");
   const r = recapOf(dv("p1"), clock);
@@ -12816,7 +12815,7 @@ test("rogue: 每张牌可换玩法 (Steve, 11-26): the host picks a rank's way; 
   ok(t.pens().length === pk + 1 && t.pens()[t.pens().length - 1].kind === "everyone" && t.pens()[t.pens().length - 1].note?.zh === "国王请客", "the written king: everyone, under its own name");
 });
 
-test("dj: 弹幕 (Steve on Nov 13: \"玩家可以发弹幕…推荐几个弹幕表情之类的，也可以自定义\"): a ready line or one's own words for every screen, the worst masked, one a second and a half a phone, fresh ones only in the view, the host's switch", () => {
+test("dj: 弹幕 (Steve on Nov 13: \"玩家可以发弹幕…推荐几个弹幕表情之类的，也可以自定义\"): a ready line or one's own words for every screen, the worst masked, one a second and a half a phone, fresh ones only in the view, anyone's switch", () => {
   const e = new RoomEngine(freshRoom("DJDM", clock), host);
   e.screenHello("tv-dm", true, "dj");
   for (const [p, n] of [
@@ -12867,10 +12866,9 @@ test("dj: 弹幕 (Steve on Nov 13: \"玩家可以发弹幕…推荐几个弹幕�
   }
   ok(lines().length > 0 && lines().every((l) => clock - l.at < DANMU.freshMs) && lines().at(-1)!.n === 5 + DANMU.keep + 5, `the latest only, numbered on (${lines().length}, last ${lines().at(-1)!.n})`);
 
-  // the host's switch
+  // anyone's switch
   advance(DANMU.gapMs);
-  ok(nothing(g("p2", "danmu", { on: false })) && dv("p2").danmuOn === true, "only the host turns them off");
-  g("p1", "danmu", { on: false });
+  g("p2", "danmu", { on: false });
   ok(dv("p2").danmuOn === false && lines("p2").length === 0, "off: and the lines on their way go");
   advance(DANMU.gapMs);
   ok(nothing(g("p2", "say", { p: 0 })) && nothing(g("p1", "say", { t: "hi" })), "off: nobody's taken, the host's neither");
@@ -12966,16 +12964,12 @@ test("dj: songs from the phones (Steve on Nov 13: \"要允许所有玩家都可�
   ok(deck().up?.local === "scat1" && deck().reqs.map((r) => r.local).join() === "scat2", `Cat's two, sent at once, both on the 歌单 (${deck().up?.local}, ${deck().reqs.map((r) => r.local).join()})`);
   advance(30_000);
   ok(deck().song?.local === "sben1" && deck().drop === null, "nothing cuts Ben's short");
-  ok(sc("songdone", { id: deck().song!.id }) && deck().song === null, "it ends on the big screen: the DJ for a moment");
-  land();
-  ok(deck().song?.local === "scat1" && deck().song?.by === "p3", "then Cat's first, whole");
+  ok(sc("songdone", { id: deck().song!.id }) && deck().song?.local === "scat1" && deck().song?.by === "p3" && !deck().drop, "it ends on the big screen: Cat's first at once, whole");
   // 切歌 and 上一曲 as with any song
-  ok(!!g("p2", "next").changed || deck().song === null, "Ben skips it");
-  land();
+  ok(!!g("p2", "next").changed, "Ben skips it");
   ok(deck().song?.local === "scat2", "Cat's second comes on");
   advance(DECK.ctlGapMs);
   g("p1", "prev");
-  land();
   ok(deck().song?.local === "scat1" && deck().up?.local === "scat2", "上一曲: the one before again, the one that was on next after it");
   // the same file sent from Amy's phone: the big screen had it, it goes on her 歌单 too
   const before = deck().reqs.length;
@@ -12994,10 +12988,11 @@ test("dj: songs from the phones (Steve on Nov 13: \"要允许所有玩家都可�
   // (Dec 22: a video, its picture on the TV: the phones know, and it plays to its end, past 12 minutes)
   advance(DECK.gridGapMs);
   sc("crate", { songs: [["svid", "Birthday wish", "", 120, 20 * 60, "p2", 1], row("sben1", "Ben Song", "p2")] });
-  ok(deck().reqs.at(-1)!.local === "svid" && deck().reqs.at(-1)!.video === true && !deck().reqs.some((r) => r.local === "sben1" && r.video), "a video a phone sent: on the 歌单 as one");
+  const line = [deck().up, ...deck().reqs];
+  ok(line.at(-1)?.local === "svid" && line.at(-1)?.video === true && !line.some((r) => r?.local === "sben1" && r.video), "a video a phone sent: on the 歌单 as one");
   for (let i = 0; i < 6 && deck().song?.local !== "svid"; i++) {
     if (deck().song) sc("songdone", { id: deck().song!.id });
-    land();
+    else land();
   }
   ok(deck().song?.local === "svid" && deck().song?.video === true, "its turn: a video on the big screen");
   advance(15 * 60_000);
@@ -13414,10 +13409,9 @@ test("dj: 跨年 (Dec 21): the new year's first song put forward and voted for, 
   land();
   ok(deck().song?.yt === vid(8) && deck().heard.at(-1)?.first === "nye2027" && clock - at < 12_000, `on within seconds (${clock - at} ms), and the night's record knows`);
   ok(!sc("newyear", { key: "nye2027" }), "said again: once");
-  // the host's switch, and a night with nothing asked for
+  // its switch, and a night with nothing asked for
   const b = dec21("NY22", ["Amy", "Ben"]);
-  ok(b.nothing(b.g("p2", "midnight", { on: false })), "only the host turns it off");
-  b.g("p1", "midnight", { on: false });
+  ok(!b.nothing(b.g("p2", "midnight", { on: false })), "anyone turns it off");
   ok(b.nothing(b.g("p2", "first", { yt: [vid(1), "A", "B"] })) && !b.sc("newyear", { key: "nye2027" }), "off: nothing put forward, no midnight");
   b.g("p1", "midnight", { on: true });
   ok(b.sc("newyear", { key: "nye2027", yt: [vid(9), "Spare", "S"] }) && b.deck().up?.yt === vid(9) && b.deck().up?.auto === true && b.deck().up?.first === "nye2027", "nobody asked for anything: the speaker's own");

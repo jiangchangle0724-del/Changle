@@ -1,7 +1,7 @@
 /**
  * 打碟 · 歌单 on a phone (Dec 21): the songs coming up, their pictures and whose they are; a tap on one
  * of theirs (any, for the host) opens what can be done with it, a swipe to the left takes it off, with
- * a moment to put it back; 随机 for the host; then the songs played tonight, each a tap to ask for again.
+ * a moment to put it back; 随机; then the songs played tonight, each a tap to ask for again.
  */
 import { Gift, ListMusic, Mic, MoreHorizontal, RotateCcw, Settings2, Shuffle, Trash2 } from "lucide-react";
 import { useRef, useState, type PointerEvent } from "react";
@@ -182,7 +182,7 @@ export function QueueList({ v, me, g, zh, ask, host, open, settings, go, plan }:
           {zh ? "接下来" : "Up next"}
           {line.length > 0 && <span className="tabular">{line.length}</span>}
         </h2>
-        {host && line.length > 1 && (
+        {line.length > 1 && (
           <button
             type="button"
             className="djr-head-btn"

@@ -11,7 +11,10 @@ export async function countOnIcon(n: number): Promise<void> {
   if (!icon.setAppBadge || !onHomeScreen()) return;
   try {
     await (n > 0 ? icon.setAppBadge(n) : icon.clearAppBadge?.());
-    await (await caches.open("tuan-waiting")).put("/tuan/waiting", new Response(String(n)));
+    const cache = await caches.open("tuan-waiting");
+    // (taken out first: a private window of WebKit's, once every page that had it open is gone, puts nothing over it)
+    await cache.delete("/tuan/waiting");
+    await cache.put("/tuan/waiting", new Response(String(n)));
   } catch {
     // (not allowed, or nowhere to keep it: the pages say it themselves)
   }

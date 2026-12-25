@@ -49,17 +49,29 @@ export function sameSong(x: YtNot): string {
   return short.length < whole.length ? short : whole;
 }
 
+/** Its name and who sings it, by the video's. */
+export function named(x: YtNot): NamedSong {
+  const quoted = /["“](.{2,60}?)["”]/.exec(x.t)?.[1];
+  const { t, a } = tidy({ id: "", t: quoted ? "-" : x.t, a: x.a });
+  return { t: quoted ?? t, a };
+}
+
 /**
  * Up to six videos for some words; "nokey" until the owner sets YouTube's key; "quota" once the
  * key's searches for the day are used up; [] only for a successful, empty search.
  */
 export async function ytSearch(q: string): Promise<YtHit[] | "nokey" | "quota"> {
+  const r = await ytFind(q);
+  return typeof r === "string" ? r : r.hits;
+}
+/** The same, and `out`: the ones found that can't play on the TV, and why. */
+export async function ytFind(q: string): Promise<{ hits: YtHit[]; out: YtNot[] } | "nokey" | "quota"> {
   const r = await fetch(`${base()}/api/yt/search?q=${encodeURIComponent(q)}`);
   if (!r.ok) throw new Error("YouTube search unavailable");
-  const d = (await r.json()) as { hits?: YtHit[]; nokey?: boolean; quota?: boolean };
+  const d = (await r.json()) as { hits?: YtHit[]; out?: { t: string; a: string; why: YtNo }[]; nokey?: boolean; quota?: boolean };
   if (d.nokey) return "nokey";
   if (d.quota) return "quota";
-  return Array.isArray(d.hits) ? d.hits : [];
+  return { hits: Array.isArray(d.hits) ? d.hits : [], out: (Array.isArray(d.out) ? d.out : []).map((x) => ({ no: x.why, t: x.t, a: x.a })) };
 }
 
 /**

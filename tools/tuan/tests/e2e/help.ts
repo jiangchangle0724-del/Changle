@@ -78,14 +78,14 @@ export const pictures = (n: number) =>
 export const sheets = async (request: APIRequestContext, id: string) => (await (await request.get(`/tuan/api/my/offers/${id}`, { headers: as(SESSION.leader) })).json()) as MyOfferPage;
 
 /** A shop's own goods, to order any day, started and opened with the sample's goods (and so many more, 小料 1, 小料 2…: a big enough list has its best sellers and its own search): their group buy's id. */
-export async function storeOf(request: APIRequestContext, slug: string, more = 0): Promise<string> {
+export async function storeOf(request: APIRequestContext, slug: string, more = 0, /** what some of its goods have besides, by name */ also: Record<string, object> = {}): Promise<string> {
   const made = await request.post(`/tuan/api/my/shops/${slug}/store`, { headers: as(SESSION.leader), data: {} });
   expect(made.ok(), await made.text()).toBe(true);
   const { id } = (await made.json()) as Made;
   const doc = (await (await request.get(`/tuan/api/my/offers/${id}/doc`, { headers: as(SESSION.leader) })).json()) as MyOfferDoc;
   const sample = offerDoc(Date.now() + DAY);
   const extra = Array.from({ length: more }, (_, n) => ({ section: "小料", name: `小料 ${n + 1}`, price: 300, unit: "each" as const }));
-  const saved = await request.post(`/tuan/api/my/offers/${id}/doc`, { headers: as(SESSION.leader), data: { ...sample, items: [...sample.items, ...extra], title: doc.offer.title, open: true } });
+  const saved = await request.post(`/tuan/api/my/offers/${id}/doc`, { headers: as(SESSION.leader), data: { ...sample, items: [...sample.items, ...extra].map((one) => ({ ...one, ...also[one.name] })), title: doc.offer.title, open: true } });
   expect(saved.ok(), await saved.text()).toBe(true);
   return id;
 }

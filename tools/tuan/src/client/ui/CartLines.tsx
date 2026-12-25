@@ -1,16 +1,16 @@
 // What's in a cart, a line each (T79): its picture, what it is and costs, what so many of it come to,
-// and − how many +. The same lines in the cart of a group buy's page (Offer.tsx) and on the carts' own
-// page (Me.tsx), so what's there can be changed where it's read.
-import type { OfferPage } from "../../api";
+// and − how many +. The same lines in the cart of a group buy's page (Offer.tsx), over a shop's own (ShopCart.tsx)
+// and on the carts' own page (Me.tsx), so what's there can be changed where it's read.
+import type { PublicItem } from "../../api";
 import { type Multi, multiCents, multiNeed } from "../../engine/multi";
 import { fullName } from "../../engine/types";
-import { most, photoUrl } from "../api";
+import { photoUrl } from "../api";
 import { t } from "../i18n";
 import { initial, MealNote, money, priceText, qtyText, Stepper } from "./common";
 import { multiText } from "./Deals";
 import { tick } from "./haptic";
 
-type Item = OfferPage["items"][number];
+type Item = Pick<PublicItem, "id" | "name" | "variant" | "meal" | "photo" | "price" | "unit" | "multi" | "step" | "least">;
 
 /** Under a good with a 多件优惠: what it saves now, or how many more for it. */
 function MultiNote({ multi, price, qty }: { multi: Multi; price: number; qty: number }) {
@@ -18,8 +18,8 @@ function MultiNote({ multi, price, qty }: { multi: Multi; price: number; qty: nu
   return <span class={cents > 0 ? "cart-multi cart-multi-got" : "cart-multi"}>{cents > 0 ? t("multiGot", { deal: multiText(multi), m: money(cents) }) : t("multiMore", { n: multiNeed(multi, qty), deal: multiText(multi) })}</span>;
 }
 
-/** `held`: how much of a good the order being changed already has (it can be kept, whatever's left). */
-export function CartLines({ lines, held = () => 0, onQty }: { lines: readonly { item: Item; qty: number; amount: number }[]; held?: (item: Item) => number; onQty: (item: Item, qty: number) => void }) {
+/** `mostOf`: the most of a good this buyer can take now. */
+export function CartLines<T extends Item>({ lines, mostOf, onQty }: { lines: readonly { item: T; qty: number; amount: number }[]; mostOf: (item: T) => number; onQty: (item: T, qty: number) => void }) {
   return (
     <ul class="cart-lines">
       {lines.map(({ item, qty, amount }) => {
@@ -50,7 +50,7 @@ export function CartLines({ lines, held = () => 0, onQty }: { lines: readonly { 
               moreLabel={t("more", { name: fullName(item) })}
               onLess={() => set(qty - item.step)}
               onMore={() => set(next)}
-              canMore={next <= most(item, held(item))}
+              canMore={next <= mostOf(item)}
             />
           </li>
         );
