@@ -8,6 +8,8 @@ import XCTest
 final class Finger: XCTestCase {
   let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
   let table = ProcessInfo.processInfo.environment["PAGE"] ?? "http://127.0.0.1:4173/"
+  /// (what the page is called on the home screen: 两清 has a walk of its own, tools/split/scripts/phones/dock.mjs)
+  let icon = ProcessInfo.processInfo.environment["ICON"] ?? "打碟"
 
   override func setUp() {
     continueAfterFailure = true
@@ -81,11 +83,11 @@ final class Finger: XCTestCase {
     _ = ask("/__quit")
     XCUIDevice.shared.press(.home)
     sleep(4)
-    let icon = springboard.icons.matching(NSPredicate(format: "label CONTAINS %@", "打碟")).firstMatch
-    for _ in 1...4 where !(icon.waitForExistence(timeout: 8) && icon.isHittable) { springboard.swipeLeft(); sleep(2) }
+    let there = springboard.icons.matching(NSPredicate(format: "label CONTAINS %@", icon)).firstMatch
+    for _ in 1...4 where !(there.waitForExistence(timeout: 8) && there.isHittable) { springboard.swipeLeft(); sleep(2) }
     _ = ask("/__look", ["name": "B00 the home screen"])
-    guard icon.exists else { print("FINGER | from the home screen | its icon isn't there |"); XCTFail("no icon"); return }
-    icon.tap()
+    guard there.exists else { print("FINGER | from the home screen | its icon isn't there |"); XCTFail("no icon"); return }
+    there.tap()
     serve("from the home screen", minutes: 16)
   }
 }
