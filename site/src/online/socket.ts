@@ -113,7 +113,7 @@ export class RoomSocket {
   /**
    * Send now if the line is up; actions taken while reconnecting wait (a few) for it. `lost`: called when the line
    * turns out to have been down already, so this can't have got there. A line can die without a word (a phone between
-   * its Wi-Fi and mobile data): everything looked as ever, and what was tapped went nowhere (2026-12-25).
+   * its Wi-Fi and mobile data): everything looks as ever, and what is tapped goes nowhere.
    */
   send(msg: ClientMsg, lost?: () => void) {
     const ws = this.ws;

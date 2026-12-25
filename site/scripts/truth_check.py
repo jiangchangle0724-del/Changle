@@ -813,11 +813,21 @@ BROKEN = """(n) => {
 }"""
 
 
+# a page that can lose its frames for a while (`window.__still`): motion holds on to the browser's own from the start
+CAN_STAND_STILL = """(() => {
+  const real = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = (f) => (window.__still ? 0 : real(f));
+})()"""
+
+
 def stuck(browser):
     """Whoever the bottle picks has their two cards, whatever their phone goes through meanwhile (Steve, 2026-12-25: a friend
     picked twice, and nothing they tapped did anything); and if it stays silent all the same, the host picks for them."""
     host, guests, code = T.seat_table(browser, ["Steve", "Mia"], loud=True)
     mia = guests[0]
+    mia.add_init_script(CAN_STAND_STILL)
+    mia.reload()
+    ok(T.until(lambda: T.room(mia)), "Mia's phone, which can be made to stand still")
     T.start_game(host, [host, mia], "truth")
     for g in (host, mia):
         ready(g)
@@ -856,10 +866,11 @@ def stuck(browser):
     for n, what in ((6, "a sound that breaks once"), (None, "and the time after"), (-1, "a phone that can make no sound at all")):
         round_(what, lambda: mia.evaluate(BROKEN, n), picks(what))
     mia.evaluate(BROKEN, None)
-    no_frames = "() => { window.__raf = window.requestAnimationFrame; window.requestAnimationFrame = () => 0; }"
-    round_("a phone that stops drawing", lambda: mia.evaluate(no_frames), lambda: mia.evaluate("() => { window.requestAnimationFrame = window.__raf; }"))
-    picks("a phone that stops drawing")()
-    round_("its clock put back", lambda: mia.evaluate("() => { const was = Date.now; window.__was = was; Date.now = () => was() - 900000; }"), lambda: mia.evaluate("() => { Date.now = window.__was; }"), 12000)
+    # (standing still for the rest of the turn; once a frame is lost, motion's loop never asks for another)
+    round_("a phone that loses its frames", lambda: mia.evaluate("() => { window.__still = true; }"), lambda: mia.evaluate("() => { window.__still = false; }"))
+    picks("a phone that loses its frames")()
+    round_("and the time after", lambda: None, picks("and the time after"))
+    round_("its clock put back", lambda: mia.evaluate("() => { const was = Date.now; window.__was = was; Date.now = () => was() - 900000; }"), lambda: mia.evaluate("() => { if (window.__was) Date.now = window.__was; }"), 12000)
     picks("its clock put back")()
 
     # the network goes just before the tap, and is back a moment later: one tap is enough

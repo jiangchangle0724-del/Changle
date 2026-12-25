@@ -1,6 +1,6 @@
 import { animate, useMotionValue, type MotionValue } from "motion/react";
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import "./frames";
+import { mindFrames } from "./frames";
 import { oops } from "./oops";
 import { safely } from "./safely";
 
@@ -133,8 +133,8 @@ export function useTurntable(opts: TurntableOptions): Turntable {
 
   /**
    * What happens next in a game waits for the table to stand still, and a phone can stop drawing in the middle of a
-   * turn (its frames held back or gone). Its clock goes on: `seconds` and a moment later the table is where it was
-   * going, settled like any other time. Whoever the bottle picked has their two cards, whatever their phone draws.
+   * turn (frames.ts). Its clock goes on: `seconds` and a moment later the table is where it was going, settled like any
+   * other time. Whoever the bottle picked has their two cards, whatever their phone draws.
    */
   const inTheEnd = (target: number, seconds: number) => {
     window.clearTimeout(due.current);
@@ -143,7 +143,10 @@ export function useTurntable(opts: TurntableOptions): Turntable {
       anim.current?.stop();
       anim.current = null;
       // (a phone back from its lock screen is only late)
-      if (document.visibilityState === "visible" && performance.now() - at < 1000) oops("error", new Error("a table that never came to rest"));
+      if (document.visibilityState === "visible" && performance.now() - at < 1000) {
+        oops("error", new Error("a table that never came to rest"));
+        mindFrames();
+      }
       quiet.current = true;
       rotation.set(target);
       quiet.current = false;

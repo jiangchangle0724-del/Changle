@@ -94,8 +94,8 @@ const inGame = (a: Action) => a.a === "g" || (a.a === "spin" && a.scope !== "lob
 
 /**
  * The game as it looks, to tell whether a move can still be made. 真心话大冒险's `head` isn't part of it: it only makes
- * the bottle fair to whoever comes late, and it changes as this very phone drops and is back, so a tap made meanwhile
- * was thrown away (2026-12-25).
+ * the bottle fair to whoever comes late, and it can change as this very phone drops and is back (whoever has been picked
+ * least), which would throw away a tap made meanwhile.
  */
 const looks = (game: GameView | null) => JSON.stringify(game, game?.id === "truth" ? (k, x: unknown) => (k === "head" ? undefined : x) : undefined);
 
