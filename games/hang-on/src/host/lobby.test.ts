@@ -44,7 +44,7 @@ const harness = vi.hoisted(() => {
     opened: null as { hostPlays?: boolean } | null,
     bodyClasses: new Set<string>(),
     /** 最近一次打开的菜单（暂停那张纸）给了哪些键。 */
-    pause: null as { lobby(): void; restart?(): void; stopped(): boolean } | null,
+    pause: null as { lobby(): void; restart?(): void; watch?(): void; stopped(): boolean } | null,
     /** 大厅那块拿到的做法（开始、命令），结算页的几个键和它最近写的东西。 */
     front: null as unknown,
     keys: null as unknown,
@@ -57,6 +57,8 @@ const harness = vi.hoisted(() => {
     /** 会玩了没有；手把手教的那一层开着没有。 */
     taught: true,
     coach: { open: false, frame() {}, pass() {}, close() {} },
+    /** 叫陪练那一层：他在不在探头问、正放着没有；点「看我做一遍」、「我来」。 */
+    lesson: null as { asks: string | null; open: boolean; slow: boolean; call(): void; skip(): void } | null,
   };
 });
 vi.mock('../physics/world', async (importOriginal) => {
@@ -134,7 +136,21 @@ vi.mock('../guides', async (real) => {
   return { ...m, loadGuide: async (id: string) => (id === 'table-02' ? one : m.loadGuide(id)) };
 });
 vi.mock('../ui/hud', async (real) => ({ alongOf: (await real<typeof import('../ui/hud')>()).alongOf, mountHud: () => ({ pause: new harness.Element(), emote: new harness.Element(), back: new harness.Element(), set() {} }), hudOf: () => ({ show: true }), fallen: () => false, hitCount: (el: { textContent: string }, n: number) => (el.textContent = String(n)) }));
-vi.mock('../ui/thumb', () => ({ mountThumb: () => ({ set() {} }), handStates: () => [{ hold: false, can: false }, { hold: false, can: false }] }));
+// 示范也一样，先读好
+vi.mock('../lessons', async (real) => {
+  const m = await real<typeof import('../lessons')>();
+  const one = await m.loadLesson('table-04');
+  return { ...m, loadLesson: async (id: string) => (id === 'table-04' ? one : m.loadLesson(id)) };
+});
+vi.mock('../ui/lesson', () => ({
+  COACH_COLOR: '#cfe3ff',
+  mountLesson: (_el: unknown, o: { call(): void; skip(): void }) => {
+    const l: NonNullable<typeof harness.lesson> = { asks: null, open: false, slow: false, ...o };
+    harness.lesson = l;
+    return { ask: (k: string | null) => void (l.asks = k), open: (slow: boolean) => void ([l.open, l.slow] = [true, slow]), frame() {}, close: () => void (l.open = false) };
+  },
+}));
+vi.mock('../ui/thumb', () => ({ mountThumb: () => ({ set() {}, demo() {} }), handStates: () => [{ hold: false, can: false }, { hold: false, can: false }] }));
 vi.mock('../ui/settings', () => ({ enterFullscreen: async () => {} }));
 vi.mock('../ui/sheet', () => ({ sheetHost() {}, closeSheets() {}, guardBack() {}, onBack() {}, sheetOpen: () => false }));
 vi.mock('../ui/front', () => ({ mountFront: (_el: unknown, o: unknown) => ((harness.front = o), { set() {}, scene: () => null, spin() {}, openBoard() {}, openInvite() {}, refresh() {}, remove() {} }) }));
@@ -970,4 +986,88 @@ it('每日一关：问不到榜（断网）也照样玩，陪练带路', async (
   expect(host.home()!.menu.daily!.today).toEqual({ of: 0 });
   await frames(2);
   expect(ghostNow()).toMatchObject({ name: '陪练' });
+});
+
+/** 叫陪练（12-24）：一个人闯关、在一个地方摔了三次。 */
+async function stuckOn(level: string, falls = 3): Promise<void> {
+  await alone(`&level=${level}`);
+  front().start();
+  await settle();
+  harness.send({ type: 'PLAY' });
+  await frames(6);
+  for (let k = 0; k < falls; k++) {
+    const l = host.sim.level;
+    tp(0, l.spawn.x + 120, l.spawn.y);
+    await frames(4);
+    tp(0, l.spawn.x + 120, l.deathY + 30);
+    await frames(30);
+  }
+}
+const now = (): { time: number; won: boolean; teleport(i: number, x: number, y: number): void } => host.sim as unknown as { time: number; won: boolean; teleport(i: number, x: number, y: number): void };
+
+it('叫陪练：一个地方摔了三次他才探头问；点了这一局停着、换成他的样子，放完换回自己接着走，键变成再看一遍', async () => {
+  await stuckOn('table-04', 2);
+  expect(harness.lesson!.asks).toBeNull();
+  const l = host.sim.level;
+  tp(0, l.spawn.x + 120, l.deathY + 30);
+  await frames(30);
+  expect(harness.lesson!.asks).toBe('first');
+  const own = harness.hats[0];
+  const t = now().time;
+  harness.lesson!.call();
+  await frames(3);
+  expect(harness.lesson!).toMatchObject({ open: true, asks: null, slow: false });
+  expect(harness.hats[0]).toBe('chef');
+  // 自己停在原地，淡淡地留在画面里
+  expect(ghostNow()).toMatchObject({ name: '你' });
+  await frames(20);
+  expect(now().time).toBe(t);
+  for (let i = 0; i < 500 && harness.lesson!.open; i++) await frames(1);
+  expect(harness.lesson!.open).toBe(false);
+  expect(harness.hats[0]).toBe(own);
+  await frames(30);
+  expect(now().time).toBeGreaterThan(t);
+  expect(harness.lesson!.asks).toBe('again');
+  // 再看一遍放慢；看到一半点「我来」就收
+  harness.lesson!.call();
+  await frames(10);
+  expect(harness.lesson!).toMatchObject({ open: true, slow: true });
+  harness.lesson!.skip();
+  expect(harness.lesson!.open).toBe(false);
+  expect(harness.hats[0]).toBe(own);
+});
+
+it('叫陪练：他正做着的时候有朋友进来，这一局不能停着，马上收；回大厅也收；两个人玩不出来', async () => {
+  await stuckOn('table-04');
+  harness.lesson!.call();
+  await frames(3);
+  expect(harness.lesson!.open).toBe(true);
+  harness.addPad('pad-00000002');
+  await settle();
+  await frames(2);
+  expect(harness.lesson!.open).toBe(false);
+  const t = now().time;
+  await frames(40);
+  expect(now().time).toBeGreaterThan(t);
+  expect(harness.lesson!.asks).toBeNull();
+  harness.send({ type: 'KICK', seat: 'pad-00000002' });
+  await settle();
+  harness.send({ type: 'LOBBY' });
+  await settle();
+  await frames(2);
+  front().start();
+  await settle();
+  harness.send({ type: 'PLAY' });
+  await frames(6);
+  // 新的一局从头数；暂停那张纸里一直叫得出来
+  expect(harness.lesson!.asks).toBeNull();
+  host.openMenu();
+  expect(harness.pause!.watch).toBeTypeOf('function');
+  harness.pause!.watch!();
+  await frames(2);
+  expect(harness.lesson!.open).toBe(true);
+  harness.send({ type: 'LOBBY' });
+  await settle();
+  await frames(2);
+  expect(harness.lesson!.open).toBe(false);
 });

@@ -94,8 +94,8 @@ export function markReminded(ledger: string, member: string, at: number, store: 
 /** A phone number a text can go to: seven to fifteen digits, a + in front at most, spaces, dots, dashes and brackets between. */
 export const isPhone = (s: string) => /^\+?[\d\s().-]+$/.test(s.trim()) && /^\d{7,15}$/.test(s.replace(/\D/g, ""));
 
-/** 大家的邮箱: an email an account wrote down, for which person of which ledger, under which name there. "" says they have none, where one would be borrowed. */
-export type Address = { ledger: string; member: string; name: string; email: string };
+/** 大家的邮箱: an email an account wrote down, for which person of which ledger, under which name there. "" says they have none, where one would be borrowed. `self`: they left it themselves, as they came into the ledger (OwnMail.tsx). */
+export type Address = { ledger: string; member: string; name: string; email: string; self?: true };
 
 /**
  * Where to write to someone of a ledger, by an account's emails (`book`, the last one written down first): the one written
@@ -103,12 +103,12 @@ export type Address = { ledger: string; member: string; name: string; email: str
  * person, but Steve can know two Amys). Null when there is none. The phones and the server (tools/split,
  * src/room/thanks.ts) both ask here, so a mail goes where the page said it would.
  */
-export function addressOf(book: Address[], ledger: string, member: string, name: string): { email: string; borrowed: boolean } | null {
+export function addressOf(book: Address[], ledger: string, member: string, name: string): { email: string; borrowed: boolean; self?: true } | null {
   const own = book.find((a) => a.ledger === ledger && a.member === member);
-  if (own) return own.email ? { email: own.email, borrowed: false } : null;
+  if (own) return own.email ? { email: own.email, borrowed: false, ...(own.self ? { self: true } : {}) } : null;
   const key = nameKey(name);
   const other = book.find((a) => a.email && nameKey(a.name) === key);
-  return other ? { email: other.email, borrowed: true } : null;
+  return other ? { email: other.email, borrowed: true, ...(other.self ? { self: true } : {}) } : null;
 }
 
 /** An email address a mail can go to (no more than the plain kind: nothing an address line could take as something else). */

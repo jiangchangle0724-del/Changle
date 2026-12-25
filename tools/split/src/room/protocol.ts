@@ -11,6 +11,8 @@
 //   POST /split/api/ledgers/<id>/invites    invite a friend on changle.ca, signed in  InviteBody → InviteSent (201 for a new one; 200 when nothing new)
 //   PUT  /split/api/ledgers/<id>/view       make its 查看链接 (the link's key in the VIEW_HEADER)  → { ok: true }
 //   POST /split/api/ledgers/<id>/remind     remind someone who owes me by mail, signed in  RemindBody → Reminded; or several at once  RemindAllBody → RemindedAll
+//   GET  /split/api/ledgers/<id>/mail       whom a friend's own email would be left with, and whose are wanted → OwnMail
+//   PUT  /split/api/ledgers/<id>/mail       a friend leaves their own, or takes it back    OwnMailBody → { ok: true }
 //   POST /split/api/ledgers/<id>/thank      I got a payment: thank whoever made it by mail, signed in  ThankBody → Thanking
 //   GET  /split/api/ledgers/<id>/thank      how my thank-yous in it stand, signed in    → Thanks
 //
@@ -172,6 +174,14 @@ export type RemindAllBody = { people: ToRemind[]; lang: "zh" | "en" };
 export type ReminderCame = "sent" | "again" | "limit" | "today" | "settled" | "to" | "mail";
 /** What came of each, by person. */
 export type RemindedAll = { reminded: Record<string, ReminderCame> };
+/** 朋友自己留的邮箱: whom it would be left with, by name (null: nobody), and which people of the ledger's are wanted there, and which are left already. */
+export type OwnMail = { from: string | null; want: string[]; left: string[] };
+/**
+ * One left, by whoever they are in the ledger; "" takes it back. `was`: whom they had said they were when they left it,
+ * by mistake; it goes along. `before`: only if they left this same one for the same person before, in one of these
+ * ledgers (so that nobody has to leave theirs twice, and it never goes to anybody new by itself).
+ */
+export type OwnMailBody = { member: string; email: string; was?: string; before?: string[] };
 /** 大家的邮箱: emails to write down, each for a person of a ledger ("" takes theirs away), and whether thank-yous go by themselves; each left out stays as it is. */
 export type PeopleBody = { people?: Address[]; on?: boolean };
 /** The emails the account has written down, the last one first, and whether thank-yous go by themselves. */

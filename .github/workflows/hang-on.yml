@@ -94,6 +94,7 @@ jobs:
       - run: npm run party-check
       - run: npm run chase-check
       - run: npm run daily-check
+      - run: npm run lesson-check
       - run: cat wrangler.log
         if: failure()
 

@@ -229,6 +229,18 @@ test("a ledger has an owner: the key only the phone that made it holds", () => {
   const old = make();
   assert.ok(!old.room.owns("owner") && !old.room.owns("key") && !old.room.owns(null), "a ledger made with no owner's key has no owner: no key is one");
   assert.ok(!("ownerHash" in old.store.load()!.meta));
+  // whoever signed in with the owner's key: the account that started it. No phone is told
+  assert.ok(room.startedBy("owner", { id: "acct1", name: "Steve" }) && !room.startedBy("key", { id: "acct2", name: "Amy" }) && !old.room.startedBy("owner", { id: "acct2", name: "Amy" }));
+  const starter = room.starter("key");
+  assert.ok(starter.ok && starter.by?.id === "acct1" && starter.by.name === "Steve", "for whoever holds the ledger's key, by the server");
+  assert.deepEqual(room.starter("wrong"), { ok: false, error: "key" });
+  assert.ok(!JSON.stringify(room.snapshot()).includes("acct1") && !JSON.stringify(room.read("key")).includes("acct1"), "and never in the ledger");
+  assert.equal(store.load()?.meta.by?.id, "acct1");
+  assert.deepEqual([room.ownersOwn("owner"), room.ownersOwn("key"), room.ownersOwn(null), old.room.ownersOwn("owner")], [{ id: "ledger-0001", account: "acct1" }, null, null, null]);
+  room.leftBy("acct2");
+  assert.equal(store.load()?.meta.by?.id, "acct1");
+  room.leftBy("acct1");
+  assert.ok(!("by" in store.load()!.meta), "that account deleted: nobody's");
 });
 
 test("the owner changes the key: the old invitation is turned away", () => {
@@ -660,6 +672,63 @@ test("an account's people: an email each, for a person of a ledger, and by name 
   assert.equal(room.emailOf("ledger-A", "w", "小王"), null, "past the most one account keeps, the first written down go");
   room.wipe();
   assert.deepEqual(room.people(), { people: [], on: true }, "all of it goes with the account");
+});
+
+test("朋友自己留的邮箱: left by whoever it is, asked for only where there is none, and taken back everywhere they left it", () => {
+  const room = new ThanksRoom(memoryThanksStore());
+  const left = (ledger: string, member: string, name: string, email: string, now = NOW) => room.left({ ledger, member, name, email }, now);
+  assert.deepEqual(room.asks("dinner", ["w", "m"]), { want: ["w", "m"], left: [] }, "none yet: everybody's is wanted");
+  left("dinner", "w", "小王", "wang@example.com");
+  room.keep([{ ledger: "dinner", member: "m", name: "阿美", email: "mei@example.com" }], undefined, NOW + 1);
+  assert.deepEqual(room.asks("dinner", ["w", "m", "j"]), { want: ["j"], left: ["w"] }, "one left, one written down by the account: neither is asked again");
+  assert.deepEqual(room.people().people.find((a) => a.member === "w"), { ledger: "dinner", member: "w", name: "小王", email: "wang@example.com", self: true });
+  assert.equal(room.emailOf("dinner", "w", "小王"), "wang@example.com", "and it is thanked at it");
+  assert.equal(room.emailOf("skiing", "x", "小王"), "wang@example.com", "in the account's next ledger too, by the name");
+  assert.deepEqual(room.asks("skiing", ["x"]), { want: ["x"], left: [] }, "(where they are asked all the same: it may be another 小王)");
+  // changed, by them; then by the account, whose it is then
+  left("dinner", "w", "小王", "wang2@example.com", NOW + 2);
+  assert.equal(room.emailOf("dinner", "w", "小王"), "wang2@example.com");
+  room.keep([{ ledger: "dinner", member: "w", name: "小王", email: "wang3@example.com" }], undefined, NOW + 3);
+  assert.deepEqual(room.asks("dinner", ["w"]), { want: [], left: [] });
+  left("dinner", "w", "小王", "", NOW + 4);
+  assert.equal(room.emailOf("dinner", "w", "小王"), "wang3@example.com", "one the account wrote down is not theirs to take back");
+  // taken back: here, and in the account's other ledgers they left the same one in; nobody of the name lends theirs here
+  left("skiing", "x", "小王", "own@example.com", NOW + 5);
+  left("camping", "y", "小王", "own@example.com", NOW + 6);
+  left("camping", "z", "小李", "own@example.com", NOW + 7);
+  left("skiing", "x", "小王", "", NOW + 8);
+  assert.equal(room.emailOf("skiing", "x", "小王"), null, "wang3 is another ledger's 小王: not lent to one who took theirs back");
+  assert.ok(!room.people().people.some((a) => a.email === "own@example.com" && a.name === "小王"), "the same one, left in another ledger, goes too");
+  assert.equal(room.emailOf("camping", "z", "小李"), "own@example.com", "(somebody else's stays)");
+  assert.deepEqual(room.asks("skiing", ["x"]), { want: ["x"], left: [] }, "and they can leave one again");
+  // changed in one ledger: in the others they left it in, too; nobody else's, and none the account wrote down
+  left("hiking", "l", "小李", "own@example.com", NOW + 8);
+  room.keep([{ ledger: "movies", member: "l", name: "小李", email: "own@example.com" }], undefined, NOW + 8);
+  left("hiking", "l", "小李", "li@example.com", NOW + 8);
+  assert.deepEqual(["hiking", "camping", "movies"].map((l) => room.emailOf(l, l === "camping" ? "z" : "l", "小李")), ["li@example.com", "li@example.com", "own@example.com"]);
+  assert.ok(room.hasLeft("li@example.com", ["nowhere", "camping"]) && !room.hasLeft("li@example.com", ["movies"]) && !room.hasLeft("own@example.com", ["movies", "camping"]) && !room.hasLeft("li@example.com", []), "left before, for this account: this very one, by themselves");
+  // left as somebody else, by mistake: it goes along with whom they are, and leaves alone one that is there for them
+  const was = (member: string, name: string, email: string, whom: string) => room.left({ ledger: "trip", member, name, email, was: whom }, NOW + 8);
+  const trip = () => Object.fromEntries(room.people().people.filter((a) => a.ledger === "trip").map((a) => [a.member, a.email]));
+  left("trip", "a", "阿杰", "mei@example.com", NOW + 8);
+  was("b", "阿美", "mei@example.com", "a");
+  assert.deepEqual(trip(), { b: "mei@example.com" });
+  room.keep([{ ledger: "trip", member: "a", name: "阿杰", email: "jie@example.com" }], undefined, NOW + 8);
+  was("a", "阿杰", "mei@example.com", "b");
+  assert.deepEqual(trip(), { a: "jie@example.com" }, "阿杰 has his already: hers isn't put over it");
+  was("b", "阿美", "mei@example.com", "a");
+  assert.deepEqual(trip(), { a: "jie@example.com", b: "mei@example.com" }, "and back: hers is there again, his untouched");
+  was("b", "阿美", "mei@example.com", "b");
+  assert.deepEqual(trip(), { a: "jie@example.com", b: "mei@example.com" });
+  // the ledger deleted: what was left in it goes with it, what the account wrote down stays
+  room.ledgerGone("trip");
+  assert.deepEqual(trip(), { a: "jie@example.com" });
+  // switched off: nobody is asked; what was left can still be seen to be there
+  room.keep([], false, NOW + 9);
+  assert.deepEqual(room.asks("camping", ["y", "z"]), { want: [], left: ["z"] });
+  // no more than an account keeps
+  for (let i = 0; i < MAX_PEOPLE + 5; i++) left(`l${i}`, "w", `n${i}`, `n${i}@example.com`, NOW + 10 + i);
+  assert.equal(room.people().people.length, MAX_PEOPLE);
 });
 
 test("a thank-you: two minutes later, once, and what becomes of one that can't go", () => {

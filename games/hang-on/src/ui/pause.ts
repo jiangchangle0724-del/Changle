@@ -19,6 +19,8 @@ export interface PauseOptions {
   restart?: () => void;
   /** 自己回检查点（卡住了、掉到下面去了）；start：还没过检查点，回的是起点。这种玩法不能回就不给。 */
   back?: { start: boolean; go: () => void };
+  /** 看陪练把这一段做一遍（12-24）：一个人玩、这一关有示范才给。 */
+  watch?: () => void;
   lobby: () => void;
   /** 联机桌：回到桌上。 */
   table?: () => void;
@@ -56,6 +58,14 @@ export function openPause(o: PauseOptions): Sheet {
             o.restart ? h('button', { class: 'key', id: 'restartBtn', click: act(o.restart) }, icon('redo'), tr('重来', 'Restart')) : null,
             h('button', { class: 'key', id: 'lobbyBtn', click: act(o.lobby) }, icon('users'), tr('回房间', 'Room')),
           ),
+          o.watch
+            ? h(
+                'button',
+                { class: 'key small pause-back', id: 'watchBtn', click: act(o.watch) },
+                icon('film'),
+                h('span', {}, tr('看陪练做一遍', 'Watch the coach'), h('small', { text: tr('这一段怎么过', 'How to get past this part') })),
+              )
+            : null,
           o.back
             ? h(
                 'button',
