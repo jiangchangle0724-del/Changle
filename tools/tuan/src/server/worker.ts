@@ -108,7 +108,7 @@ import { HERE_NOTE_MAX, hereRings, hereShut } from "../engine/here";
 import { timelineOf, type StepKind } from "../engine/timeline";
 import { ASKER_RE, ASKS_PER_NETWORK, ORDER_QUESTIONS, QUESTION_ID_RE, QUESTIONS_KEPT, readAnswer, readQuestion } from "../engine/questions";
 import { GIFT_CODE, GIFT_SENDS_A_DAY, giftUntil, readGift } from "../engine/gifts";
-import { SINCE_HEADER, TAIL_HEADER, type ApiError, type AwayPage, type Same, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodsPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type SeatsPage, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type RunOrder, type RunPage, type PaymentsPage, type PublicQuestion, type PublicReview, type VisitSaid, type QuestionsPage, type AmountChange, type CheckedPayment, type BulkMoved, type StepsPage, type TalkPage, type AlsoPage, type BadgeMark, type PermitCheck, type BoardMoved, type BoardPage, type BookingCard, type BookingPage, type BookingNow, type LinePage, type LineMoved, type CustomCard, type CustomOffer, type CustomPage, type CustomSetup, type CustomsPage, type MyCustomsPage, type ShopCustom, type ShopCustomPage, type BookingSetup, type BookPage, type ScreenPage, type FloorSales, type MyShop, type ShopFloor, type MyBookingsPage, type Worded, type WordsPage, type CodesSetup, type TablePage, type WantMoved, type AccountOrders, type TopPage, type TopPut, type TakePage, type StockPage, type PicturesPage, type WaitState } from "../api";
+import { SINCE_HEADER, TAIL_HEADER, type ApiError, type AwayPage, type Same, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodsPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type SeatsPage, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type RunOrder, type RunPage, type PaymentsPage, type PublicQuestion, type PublicReview, type VisitSaid, type QuestionsPage, type AmountChange, type CheckedPayment, type BulkMoved, type StepsPage, type TalkPage, type AlsoPage, type BadgeMark, type PermitCheck, type BoardMoved, type BoardPage, type BookingCard, type BookingPage, type BookingNow, type LinePage, type LineMoved, type CustomCard, type CustomOffer, type CustomPage, type CustomSetup, type CustomsPage, type MyCustomsPage, type ShopCustom, type ShopCustomPage, type BookingSetup, type BookPage, type ScreenPage, type FloorSales, type MyShop, type ShopFloor, type MyBookingsPage, type Worded, type WordsPage, type CodesSetup, type TablePage, type WantMoved, type AccountOrders, type TopPage, type TopPut, type TakePage, type StockPage, type CostPage, type PicturesPage, type WaitState } from "../api";
 import { BASE } from "../base";
 import { appliedNotice, decidedNotice, readApplication, readDecision, type NewApplication } from "../engine/apply";
 import { changedFields, planEdit, type Used } from "../engine/edit";
@@ -172,10 +172,12 @@ import { clearDemoVisits, freshenDemos, freshenSamples, freshenTalk, samplesSold
 import { addTalk, answeredOf, clearTalks, sawPaid, sawTalk, talkOf, talkPageOf, talksOfOffer } from "./talks";
 import { clearDemoBookings, newestOf, takenAtShops, bookingByCode, bookingByKey, bookingsBetween, bookingsByCodes, bookingsSoon, boardsToday, broughtOf, changeBooking, countsOf, floorHoursOf, floorRowsOf, heldOf, insertBooking, lastStay, markBookingsTold, pastOf, ownPlanOf, planAt, planOf, savePlan, stayOf, toComeOf, type BoardToday } from "./bookings";
 import { giveAt, givesOf, givesWaiting, insertGive, renewGive, sawGive, takeGive } from "./give";
+import { costOrder, readCosts } from "../engine/cost";
 import { isOut, readChanges, stockOrder } from "../engine/stock";
 import { readPictured } from "../engine/pictures";
 import { addSeat, dropSeats, expireSeats, markSeats, seatsAt, seatsByToken, shopsWaitedAt, wireSeat, type SeatRow } from "./seats";
 import { bareGoods, putPictures } from "./pictures";
+import { costGoods, costsIn, setCosts } from "./costs";
 import { addWait, dropWait, expireWaits, fillDaily, goodStands, letGo, phonesWaiting, setStock, stillWaits, stockOf, tellBack, wireWait } from "./stock";
 import { addNote, changeCustom, clearDemoCustoms, customByCode, customByKey, customPlanAt, customPlanOf, customsBring, customsByCodes, customShops, customsOf, customsToBring, customDaysOf, customGoodsOf, customSums, insertCustom, insertWritten, keepCustomPhoto, notesOf, openAtShop, openOf, customPhotosOf, ownCustomPlanOf, saveCustomPlan, sawCustom, shopPhotos, takenDays, theirPhotos, THE_THING, type KeptCustom } from "./customs";
 import { bookingNotice, customNotice } from "../engine/notice";
@@ -296,6 +298,7 @@ import {
   deskOrdersOf,
   ownerTasks, growthRowsOf, expireEvents, saveEvents, eventCounts,
   reportDaysOf,
+  reportCostsOf,
   reportGoodsOf,
   reportSourcesOf,
   payOrdersOf,
@@ -1180,15 +1183,16 @@ async function myReport(db: D1Database, who: Who, slug: string, url: URL, now: n
   if (asked !== "day" && asked !== "week" && asked !== "month") return refuse("bad");
   const [since, from] = [reportSince(asked, now), reportFrom(asked, now)];
   // (定制, T84: a cake agreed on is a sale like any other, on the day of the yes)
-  const [days, made, goods, cakes, sources, floor, samples] = await Promise.all([
-    reportDaysOf(db, shop.id, since), customDaysOf(db, shop.id, since), reportGoodsOf(db, shop.id, from, REPORT_GOODS), customGoodsOf(db, shop.id, from, REPORT_GOODS), reportSourcesOf(db, shop.id, from), floorSales(db, shop, asked, now), shop.demo ? samplesSold(db, shop.id) : [],
+  const [days, made, sold, costs, cakes, sources, floor, samples] = await Promise.all([
+    reportDaysOf(db, shop.id, since), customDaysOf(db, shop.id, since), reportGoodsOf(db, shop.id, from, REPORT_GOODS), reportCostsOf(db, shop.id, from), customGoodsOf(db, shop.id, from, REPORT_GOODS), reportSourcesOf(db, shop.id, from), floorSales(db, shop, asked, now), shop.demo ? samplesSold(db, shop.id) : [],
   ]);
   // (示例店, T145: what an example shop sold before this week is made up, of its samples over again)
   const past = soldBefore(shop.id, samples, vancouverDay(since), vancouverDay(from), now);
   return json({
     name: shop.name,
-    report: reportOf([...days, ...made, ...past.days], asked, now),
-    goods: goodsTogether([...goods, ...cakes, ...past.goods]).slice(0, REPORT_GOODS),
+    report: reportOf([...days, ...made, ...past.days], asked, now, [...costs, ...past.costs], sold.lacks),
+    goods: goodsTogether([...sold.goods, ...cakes, ...past.goods]).slice(0, REPORT_GOODS),
+    ...(sold.lackIn ? { lackIn: sold.lackIn } : {}),
     sources: waysTogether([...sources, ...past.sources]),
     ...(floor ? { floor } : {}),
     ...(shop.demo ? { demo: true as const } : {}),
@@ -2535,8 +2539,9 @@ async function offerForShop(db: D1Database, who: Who, book: OfferBook, { role, r
   const goods = can(rights, "goods");
   if (!goods && book.offer.status === "draft") return refuse("forbidden");
   // (开团提醒: counted only while it's still to open)
-  const [orders, issues, reminders, talks] = await Promise.all([
+  const [orders, issues, reminders, talks, costs] = await Promise.all([
     ordersOf(db, offerId), issuesOfOffer(db, offerId), opensAhead(book.offer, now) === null ? 0 : remindersOf(db, offerId), can(rights, "handle") ? talksOfOffer(db, offerId) : ({} as Record<string, TalkState>),
+    can(rights, "numbers") && book.offer.kind === "group" ? costsIn(db, offerId) : undefined,
     // seen here is as good as told by mail (a visitor to an example shop's back office only looks)
     who.look ? null : markNoticed(db, offerId, null),
   ]);
@@ -2548,7 +2553,7 @@ async function offerForShop(db: D1Database, who: Who, book: OfferBook, { role, r
   const visible = orders.map((order: BookedOrder) => (who.look ? lookOrder(order, kindOf(order)) : merchantOrder(order, role, rights, kindOf(order))));
   // (示例店的商家后台: what a visitor wrote stays theirs, 订单留言)
   if (who.look) for (const order of orders) if (!order.sample && talks[order.code]?.last?.words) talks[order.code] = { ...talks[order.code], last: { ...talks[order.code].last!, words: "" } };
-  return json({ ...book, deals, orders: visible, repeats, notes, issues, talks, reminders, role, rights, summary: summarize({ ...book, ...kept }, kept.orders), now } satisfies MyOfferPage);
+  return json({ ...book, deals, orders: visible, repeats, notes, issues, talks, ...(costs && { costs }), reminders, role, rights, summary: summarize({ ...book, ...kept }, kept.orders), now } satisfies MyOfferPage);
 }
 
 /** The offer reader validates points in input order. Keep only a known area on each. */
@@ -2654,14 +2659,28 @@ async function saveDoc(req: Request, db: D1Database, who: Who, offerId: string, 
 }
 
 /** A list's shop, kind and name, for an account that may change what it sells; or why not. (Both asked for at once.) */
-async function listAt(db: D1Database, who: Who, offerId: string): Promise<{ shopId: string; offer: StockPage["offer"] } | Response> {
+async function listAt(db: D1Database, who: Who, offerId: string, right: Right = "goods"): Promise<{ shopId: string; offer: StockPage["offer"] } | Response> {
   const [row, helping] = await Promise.all([
     db.prepare("SELECT shop_id, kind, title FROM offers WHERE id = ?").bind(offerId).first<{ shop_id: string; kind: string; title: string }>(),
     who.look || who.owner ? null : memberByOffer(db, offerId, who.email),
   ]);
   if (!row) return refuse("notfound");
   const member = helping ?? (who.look || who.owner ? await roleAt(db, who, row.shop_id) : null);
-  return member && can(member.rights, "goods") ? { shopId: row.shop_id, offer: { id: offerId, kind: row.kind === "store" ? "store" : "group", title: row.title } } : refuse("forbidden");
+  return member && can(member.rights, right) ? { shopId: row.shop_id, offer: { id: offerId, kind: row.kind === "store" ? "store" : "group", title: row.title } } : refuse("forbidden");
+}
+
+/** 成本 (T151, src/engine/cost.ts): what a list's goods cost its shop, for those who see its numbers; and said, or changed. */
+async function costsOf(req: Request, db: D1Database, who: Who, offerId: string, put: boolean, now: number): Promise<Response> {
+  const here = await listAt(db, who, offerId, "numbers");
+  if (here instanceof Response) return here;
+  const shelf = here.offer.kind === "store";
+  const read = async () => json({ offer: here.offer, ...(await costGoods(db, offerId, shelf).then(({ goods, less }) => ({ goods: costOrder(goods), less }))) } satisfies CostPage);
+  if (!put) return read();
+  const input = await body(req, OFFER_BODY_MAX);
+  const changes = readCosts(input?.changes, new Set((await costGoods(db, offerId, true)).goods.map((good) => good.id)));
+  if (!changes) return refuse("bad");
+  await setCosts(db, { id: offerId, shopId: here.shopId, shelf }, changes, input?.past === true, now);
+  return read();
 }
 
 /** 现在有多少 (T126): what there is of each of a list's goods now, and how many wait for it. */
@@ -5171,6 +5190,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
       if (get) return seeStock(db, who, c);
       if (post) return countStock(req, env, ctx, who, c, now);
     }
+    if (n === 4 && b === "offers" && OFFER_RE.test(c ?? "") && d === "costs" && (get || post)) return costsOf(req, db, who, c, post, now);
     if (n === 3 && b === "orders" && post) return moveOrder(req, env, ctx, who, c, now);
     if (n === 4 && b === "orders" && d === "issue" && post) return answerIssueOf(req, env, ctx, who, c, now);
     if (n === 4 && b === "orders" && d === "steps" && get) return myOrderSteps(db, who, c);

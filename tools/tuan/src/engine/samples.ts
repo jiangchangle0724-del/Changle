@@ -2,7 +2,7 @@
 // minute, once, and its back office went stale by the day: nothing sold today, booked times long past. Here is when each of
 // them would have been placed had the shop been at work this week, the newest this very hour, and what its report has from the
 // months before. Made up, every bit of it, and the same for the same day. Pure rules; src/server/demo.ts moves the orders.
-import type { ReportDay, ReportGood } from "./report";
+import type { ReportCost, ReportDay, ReportGood } from "./report";
 import { dayAfter, vancouverDay, vancouverHour, vancouverTime } from "./time";
 import type { How, KeptSource, OfferKind, OrderStatus, Unit } from "./types";
 
@@ -109,7 +109,7 @@ export interface PastOrder {
   sales: number;
   fee: number;
   off: number;
-  lines: readonly { name: string; unit: Unit; qty: number; amount: number }[];
+  lines: readonly { name: string; unit: Unit; qty: number; amount: number; /** 成本 (T151): what it cost, where that's been said */ cost?: number }[];
 }
 
 /** Where orders came in from (src/api.ts ReportSource): how many, how many of them picked up, and what they came to. */
@@ -133,8 +133,9 @@ const GREW = 130;
  * further back, so its report has a line that climbs. `since`: the first day asked for; `from`: the first of the periods shown,
  * which the goods and where the orders came from are counted from.
  */
-export function soldBefore(shopId: string, orders: readonly PastOrder[], since: string, from: string, now: number): { days: ReportDay[]; goods: ReportGood[]; sources: Way[] } {
+export function soldBefore(shopId: string, orders: readonly PastOrder[], since: string, from: string, now: number): { days: ReportDay[]; costs: ReportCost[]; goods: ReportGood[]; sources: Way[] } {
   const days: ReportDay[] = [];
+  const costs: ReportCost[] = [];
   const goods: ReportGood[] = [];
   const sources: Way[] = [];
   const today = vancouverDay(now);
@@ -144,6 +145,7 @@ export function soldBefore(shopId: string, orders: readonly PastOrder[], since: 
     const noon = Date.parse(`${day}T12:00:00Z`);
     const busy = BUSY[new Date(noon).getUTCDay()] * Math.exp(-back / GREW);
     const sums = new Map<How, ReportDay>();
+    const spent: ReportCost = { day, sold: 0, cost: 0, lackSold: 0 };
     for (let n = 0; n < 4; n++) {
       const of = `${shopId} ${day} ${n}`;
       if (lot(of) >= busy) continue;
@@ -162,12 +164,20 @@ export function soldBefore(shopId: string, orders: readonly PastOrder[], since: 
       sum.off += one.off;
       sum.fee += one.fee;
       if (day < from) continue;
-      goods.push(...one.lines.map((line) => ({ ...line, orders: 1 })));
+      for (const { cost, ...line } of one.lines) {
+        if (cost === undefined) spent.lackSold += line.amount;
+        else {
+          spent.sold += line.amount;
+          spent.cost += cost;
+        }
+        goods.push({ ...line, orders: 1, ...(cost !== undefined && { known: { sold: line.amount, cost } }) });
+      }
       sources.push({ source: one.source, handed: one.how === "pickup" ? 1 : 0, orders: 1, sales: one.sales });
     }
     days.push(...sums.values());
+    if (spent.sold || spent.lackSold) costs.push(spent);
   }
-  return { days, goods: goodsTogether(goods), sources: waysTogether(sources) };
+  return { days, costs, goods: goodsTogether(goods), sources: waysTogether(sources) };
 }
 
 /** Goods from more than one list, each once: what's said of it added up; the most money first. */
@@ -176,7 +186,8 @@ export function goodsTogether(goods: readonly ReportGood[]): ReportGood[] {
   for (const one of goods) {
     const key = `${one.name}\n${one.unit}`;
     const had = by.get(key);
-    by.set(key, had ? { ...had, qty: had.qty + one.qty, orders: had.orders + one.orders, amount: had.amount + one.amount } : { ...one });
+    const known = had?.known && one.known ? { sold: had.known.sold + one.known.sold, cost: had.known.cost + one.known.cost } : (had?.known ?? one.known);
+    by.set(key, had ? { ...had, qty: had.qty + one.qty, orders: had.orders + one.orders, amount: had.amount + one.amount, ...(known && { known }) } : { ...one });
   }
   return [...by.values()].sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name));
 }

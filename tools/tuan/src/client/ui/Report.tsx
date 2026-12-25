@@ -14,8 +14,9 @@ import { UNITS, type KeptSource, type Unit } from "../../engine/types";
 import { getMyReport } from "../api";
 import { amountOf, t, unitName, type Key } from "../i18n";
 import { saveCsv } from "../save";
-import { money, Skeleton, useLang, useTitle } from "./common";
+import { money, Skeleton, Toast, useLang, useTitle } from "./common";
 import { floorWord, timesText, timesWord } from "./Desk";
+import { EarnedCard, stayed, useCosts } from "./Earned";
 import { IconDownload } from "./icons-my";
 import { BackLink, useMerchant, onReturn, TroublePanel } from "./My";
 
@@ -75,8 +76,16 @@ export function Report({ slug }: { slug: string }) {
   // the stretch tapped on the chart (null: the one now)
   const [picked, setPicked] = useState<number | null>(null);
 
+  const [toast, setToast] = useState<string | null>(null);
+  const costs = useCosts({ likely: !!page?.lackIn, say: setToast, onSaved: () => void load() });
+
   useEffect(() => onReturn(load), [load]);
   useEffect(() => setPicked(null), [by]);
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 3500);
+    return () => clearTimeout(timer);
+  }, [toast]);
 
   const report = page?.report.by === by ? page.report : null;
   const none = !!report && report.total.orders === 0 && report.before.orders === 0 && report.total.cancelled === 0;
@@ -138,8 +147,17 @@ export function Report({ slug }: { slug: string }) {
             </div>
           </section>
 
+          {page.goods.length > 0 && <EarnedCard earned={report.earned} coming={costs.coming} onFill={page.lackIn && !page.demo ? () => costs.show(page.lackIn!) : undefined} />}
+
           <section class="panel">
-            <Chart periods={report.periods} by={by} picked={picked ?? report.periods.length - 1} onPick={setPicked} />
+            <Chart
+              periods={report.periods}
+              by={by}
+              picked={picked ?? report.periods.length - 1}
+              onPick={setPicked}
+              said={(one) => [money(one.sales), [t("pulseOrders", { n: one.orders }), one.earned !== undefined && stayed(one.earned)].filter(Boolean).join(" · ")]}
+            />
+            {report.periods.some((one) => (one.earned ?? 0) > 0) && <p class="hint rep-green">{t("earnGreen")}</p>}
             <Split report={report} />
             {(report.total.off > 0 || report.total.refunded > 0 || report.total.fee > 0 || report.total.cancelled > 0) && (
               <p class="hint">{t("reportExtra", { off: money(report.total.off), back: money(report.total.refunded), fee: money(report.total.fee), n: report.total.cancelled })}</p>
@@ -162,7 +180,7 @@ export function Report({ slug }: { slug: string }) {
                     <li key={`${good.name} ${good.unit}`} style={{ "--w": good.amount / Math.max(1, page.goods[0].amount) }}>
                       <span class="rep-good">{good.name}</span>
                       <strong>{money(good.amount)}</strong>
-                      <span class="hint rep-good-line">{t("reportGoodsLine", { q: amountOf(good.unit, good.qty), n: good.orders })}</span>
+                      <span class="hint rep-good-line">{[t("reportGoodsLine", { q: amountOf(good.unit, good.qty), n: good.orders }), good.known && stayed(good.known.sold - good.known.cost)].filter(Boolean).join(" · ")}</span>
                       <span class="rep-good-bar" aria-hidden="true" />
                     </li>
                   ))}
@@ -181,6 +199,8 @@ export function Report({ slug }: { slug: string }) {
           {floor && <FloorPart floor={floor} by={by} name={page.name} now={page.now} />}
         </>
       )}
+      {costs.sheet}
+      <Toast text={toast} />
     </div>
   );
 }
@@ -339,7 +359,7 @@ export function Chart({ periods, by, picked, onPick, said = (one) => [money(one.
         onPointerMove={(event) => event.buttons && at(event)}
       >
         {periods.map((p, i) => (
-          <span key={p.day} class={i === picked ? "rep-bar rep-bar-on" : "rep-bar"} style={{ "--h": p.sales / top, "--i": i }} />
+          <span key={p.day} class={i === picked ? "rep-bar rep-bar-on" : "rep-bar"} style={{ "--h": p.sales / top, "--i": i, "--e": Math.max(0, Math.min(1, (p.earned ?? 0) / Math.max(1, p.sales))) }} />
         ))}
       </div>
       <p class="rep-ends hint" aria-hidden="true">
@@ -397,6 +417,7 @@ function Split({ report }: { report: ReportPage["report"] }) {
 const words = (): ReportWords => ({
   periods: [t("reportColPeriod"), t("reportColOrders"), t("reportColSales"), t("reportColAvg")],
   goods: [t("reportColItem"), t("reportColUnit"), t("reportColSold"), t("reportColOrders"), t("reportColAmount")],
+  costs: [t("reportColCost"), t("reportColEarned")],
   unit: Object.fromEntries(UNITS.map((unit) => [unit, unitName(unit)])) as Record<Unit, string>,
 });
 
