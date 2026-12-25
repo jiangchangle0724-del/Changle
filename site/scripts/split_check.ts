@@ -10123,18 +10123,24 @@ async function stuckScreen() {
   const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
   const a = await phone(393, 852, "zh", "reduce", undefined, devices["iPhone 15 Pro"].userAgent);
   await a.addInitScript(() => {
-    const v = Object.assign(new EventTarget(), { offsetLeft: 0, offsetTop: 0, pageLeft: 0, pageTop: 0, scale: 1, width: innerWidth, height: innerHeight, short: 0 });
+    // (`short`: kept over a reload, as an iPhone's app keeps it)
+    const from = Number(sessionStorage.getItem("short") ?? 0);
+    const v = Object.assign(new EventTarget(), { offsetLeft: 0, offsetTop: 0, pageLeft: 0, pageTop: 0, scale: 1, width: innerWidth, height: 0, short: from });
+    // (asked for each time: a page's first moments have another idea of how tall the screen is)
+    Object.defineProperty(v, "height", {
+      get() {
+        return innerHeight - v.short;
+      },
+    });
     Object.defineProperty(window, "visualViewport", { configurable: true, value: v });
     let was = 0;
     addEventListener("scroll", () => {
       v.offsetTop = Math.max(0, Math.min(v.short, v.offsetTop + scrollY - was));
-      v.height = innerHeight - v.short;
       v.pageTop = was = scrollY;
       v.dispatchEvent(new Event("scroll"));
     });
     (window as unknown as { keyboard: (px: number) => void }).keyboard = (px) => {
       v.short = px;
-      v.height = innerHeight - px;
       v.offsetTop = Math.min(v.offsetTop, px);
       v.dispatchEvent(new Event("resize"));
     };
@@ -10161,15 +10167,15 @@ async function stuckScreen() {
   await pa.locator("svg.split-graph").waitFor();
   await nap(300);
   await pa.evaluate("window.scrollTo(0, 300)");
-  await nap(60);
+  await nap(200);
   const down = await glass();
   await pa.evaluate("window.scrollTo(0, 230)");
-  await nap(60);
+  await nap(200);
   const some = await glass();
   await pa.locator(".split-due-ring").nth(1).evaluate((b: HTMLElement) => b.click());
   await pa.locator(".ui-toast").waitFor();
   await pa.evaluate("window.scrollTo(0, 420)");
-  await nap(60);
+  await nap(200);
   const told = await glass();
   ok(fine.dock === 0 && fine.off === 0 && down.off === 216 && down.dock === 0 && some.off > 0 && some.off < 216 && some.dock === 0, `an iPhone that thinks its keyboard is still up: 结清's buttons are at the foot of the glass all the same (${down.dock}, ${some.dock} from it, the screen hanging ${down.off} and ${some.off} down)`);
   ok(told.off > 100 && told.toast !== null && told.toast >= 0 && told.toast < 80, `and what is said, with its 撤销, is at the top of it, not above it (${told.toast})`);
@@ -10177,6 +10183,18 @@ async function stuckScreen() {
   await nap(200);
   const again = await glass();
   ok(again.dock === 0 && !(await pa.evaluate(() => document.documentElement.style.getPropertyValue("--screen-off"))), `the screen whole again: as ever (${again.dock})`);
+  // the page opened again with its screen short already, and nothing typed on it
+  await pa.evaluate(() => sessionStorage.setItem("short", "216"));
+  await pa.reload();
+  await pa.getByRole("tab", { name: t("settle") }).evaluate((b: HTMLElement) => b.click());
+  await pa.locator("svg.split-graph").waitFor();
+  await nap(1500);
+  await pa.evaluate("window.scrollTo(0, 0)");
+  await nap(200);
+  await pa.evaluate("window.scrollTo(0, 300)");
+  await nap(200);
+  const anew = await glass();
+  ok(anew.off === 216 && anew.dock === 0, `a page that comes up with the screen short already, nothing typed on it: at the foot all the same (${anew.dock}, the screen hanging ${anew.off} down)`);
   await a.close();
 }
 

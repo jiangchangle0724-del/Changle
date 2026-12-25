@@ -67,10 +67,22 @@ final class Finger: XCTestCase {
       }
       _ = ask("/__did", ["id": id])
       n += 1
+      if what == "away" { away(part) }
       if what == "end" { print("FINGER | \(part) | went through it, \(n) presses and pulls |"); return }
     }
     print("FINGER | \(part) | time ran out after \(n) presses and pulls |")
     XCTFail("\(part): time ran out after \(n)")
+  }
+
+  /// the page's icon on the home screen
+  var onHome: XCUIElement { springboard.icons.matching(NSPredicate(format: "label CONTAINS %@", icon)).firstMatch }
+
+  /// out to the home screen in the middle of something, and back in, as to another app and back
+  func away(_ part: String) {
+    XCUIDevice.shared.press(.home)
+    sleep(5)
+    if part == "in Safari" { XCUIApplication(bundleIdentifier: "com.apple.mobilesafari").activate() } else { onHome.tap() }
+    sleep(3)
   }
 
   func test1Safari() {
@@ -83,7 +95,7 @@ final class Finger: XCTestCase {
     _ = ask("/__quit")
     XCUIDevice.shared.press(.home)
     sleep(4)
-    let there = springboard.icons.matching(NSPredicate(format: "label CONTAINS %@", icon)).firstMatch
+    let there = onHome
     for _ in 1...4 where !(there.waitForExistence(timeout: 8) && there.isHittable) { springboard.swipeLeft(); sleep(2) }
     _ = ask("/__look", ["name": "B00 the home screen"])
     guard there.exists else { print("FINGER | from the home screen | its icon isn't there |"); XCTFail("no icon"); return }

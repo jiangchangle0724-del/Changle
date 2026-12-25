@@ -36,11 +36,12 @@ async function DRIVE() {
   window.scrollTo = (...a) => (alone && a[0]?.behavior === "instant" && /unstick/.test(new Error().stack) ? undefined : real(...a));
   const v = window.visualViewport;
   const r = (n) => Math.round(n * 10) / 10;
-  /** where the screen is, and how far from its foot the dock stands on the glass (0: where it should be) */
+  /** where the screen is, and how far from its foot the dock stands on the glass (0: where it should be; to Safari an
+   * element's place is told from the top of what is seen) */
   const room = () => {
     const dock = document.querySelector(".split-dock")?.getBoundingClientRect();
     const typing = document.activeElement?.matches("input, textarea");
-    return `inner ${innerHeight}, seen ${r(v.offsetTop)}+${r(v.height)} (page ${r(v.pageTop)}), scrolled ${r(scrollY)} of ${document.documentElement.scrollHeight}, off ${document.documentElement.style.getPropertyValue("--screen-off") || 0}${dock ? `, dock ${r(dock.bottom)}, from the foot ${r(innerHeight - (dock.bottom - v.offsetTop))}` : ""}${typing ? ", typing" : ""}${document.querySelector("dialog[open]") ? ", a sheet" : ""}`;
+    return `inner ${innerHeight}, seen ${r(v.offsetTop)}+${r(v.height)} (page ${r(v.pageTop)}), scrolled ${r(scrollY)} of ${document.documentElement.scrollHeight}, off ${document.documentElement.style.getPropertyValue("--screen-off") || 0}${dock ? `, dock ${r(dock.bottom)}, from the foot ${r(innerHeight - dock.bottom)}` : ""}${typing ? ", typing" : ""}${document.querySelector("dialog[open]") ? ", a sheet" : ""}`;
   };
   // every place it passes while the page moves, a line each
   let was = "";
@@ -79,7 +80,8 @@ async function DRIVE() {
     await want({ do: "shot", name: `${part}${String(n).padStart(2, "0")} ${name}` });
   };
 
-  const who = await till(() => called("小北"), 120000);
+  // (a Mac this slow answers late: 再试一次, as anyone would)
+  const who = await till(() => called("小北") ?? void called("再试一次")?.click(), 180000);
   if (!who) return say({ step: "never opened", says: document.body?.innerText.slice(0, 200) }), want({ do: "end" });
   await sleep(1500);
   // where this page lies on the glass: a press in the middle of it, on a sheet of nothing
@@ -102,7 +104,7 @@ async function DRIVE() {
   const tap = async (el, what) => {
     if (!shown(el)) return say({ missing: what }), false;
     const b = el.getBoundingClientRect();
-    return want({ do: "tap", x: Math.round(b.left + b.width / 2 - v.offsetLeft + off.x), y: Math.round(b.top + b.height / 2 - v.offsetTop + off.y), what });
+    return want({ do: "tap", x: Math.round(b.left + b.width / 2 + off.x), y: Math.round(b.top + b.height / 2 + off.y), what });
   };
   const pull = async (from, to, after = 1600) => {
     const at = (k) => Math.round(innerHeight * k + off.y);
@@ -129,7 +131,13 @@ async function DRIVE() {
     called("账目", "[role=tab]")?.click();
     await sleep(1200);
   };
-  const walk = async (name) => {
+  /** Out to the home screen with the keyboard up, and back in. */
+  const leave = async (name) => {
+    await want({ do: "away" });
+    await sleep(1500);
+    await shot(`${name}: back from another app`);
+  };
+  const walk = async (name, left) => {
     // a note typed on the phone's own keys, and the expense saved with them still up
     await tap(called("记一笔"), "记一笔");
     await till(() => called("详情"), 15000);
@@ -145,6 +153,7 @@ async function DRIVE() {
     await shot(`${name}: the keyboard for a note`);
     if (note) type(note, "汤圆");
     await sleep(500);
+    if (left) await leave(name);
     await tap(called("好了", "dialog[open] button"), "好了");
     await sleep(1500);
     await shot(`${name}: the note done`);
@@ -164,6 +173,7 @@ async function DRIVE() {
     if (words) type(words, "小李买了橘子 24");
     await sleep(1200);
     await shot(`${name}: a sentence`);
+    if (left) await leave(name);
     await tap(called("记好了", "dialog[open] button"), "记好了, the keyboard up");
     await sleep(1500);
     await shot(`${name}: a sentence recorded`);
@@ -176,13 +186,14 @@ async function DRIVE() {
     if (find) type(find, "橘子");
     await sleep(800);
     await shot(`${name}: searching`);
+    if (left) await leave(name);
     await tap(called("结清", "[role=tab]"), "结清, the keyboard up");
     await sleep(1500);
     await settle(`${name}, a search`);
   };
-  await walk("as it is");
+  await walk("left and back", true);
   alone = true;
-  await walk("never nudged");
+  await walk("never nudged", true);
   await say({ step: "the end" });
   await want({ do: "end" });
 }

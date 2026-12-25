@@ -283,6 +283,7 @@
     两样会坏事（iOS 27 上量到的）。一，盖满全屏的一层（`fixed`、`inset: 0`）压在它上面，Safari 就认那一层，头一回拍张照片，以后一直不换：彩纸的画布只在飞的时候才在（`lib/confetti.ts`），
     自己做全屏的一层，用不着时写 `visibility: hidden`。二，东西只是走了，Safari 不会再看一眼，弹层的颜色就留在页面上：两种弹层收走、换页、联机桌上菜的时候会告诉它（`ui/footEdge.ts` 的 `pageAgain()`），自己另做一层盖住页面的，收走时也叫它一声。
   - 顶上：弹层后面的暗幕往上多画 160 点（`.sheet-backdrop` 的 `--beyond`），时钟后面也一样暗、一样糊。它在 iPhone 上是铺在页面里的，画得出去；`fixed` 的不行。
+  - 键盘收起以后（2026-12-25）：iPhone 有时还当键盘在，屏幕少算一截，往下滑的时候 `fixed`、`sticky` 的东西都高出那一截，按钮跑到页面中间，顶上的提示跑到屏幕外面。`lib/unstick.ts` 会推一下让它重新量，推不动的时候把差多少写在 `<html>` 的 `--screen-off` 上（平常是 `0px`）。自己做的、一直钉在屏幕上的东西把它算进去就站得对：贴底的 `bottom: calc(-1 * var(--screen-off))`，贴顶的在 `top` 里加上它（两清底下的按钮、`ui/Toast.css` 已经有了；两种弹层自己会站）。看一遍：PR 贴 `ios-split-dock`。
   - 看一遍：`ios-touch: edges`（`site/scripts/ios_touch/edges.mjs`），它自己看照片上的颜色对不对。CI 里 `tests/visual/foot-edge.spec.ts` 看着最上面的那个是不是 `foot-edge`。
 - 网页上的字不能选、不能复制，双击不放大（Steve 2026-11-05）；输入框里的字照常能选、能粘贴，双指照常能放大。写在 `global.css` 最后的 `@layer page-defaults`：每个元素都带 `touch-action: manipulation`（iPhone 的 Safari 进了能滚动的框就不认外面的设置），别处写了 `touch-action` 或 `user-select` 的照样算数。iPhone 的 Safari 只在点到「有人听点击」的东西附近时才看 touch-action，所以 `main.tsx` 让整页（`<html>`）听着点击（Steve 2026-11-20：哪儿都不许双击放大）。独立应用（/trip /hide /eat /when /tuan /go /party /hang-on）也是这两样：每个元素 `touch-action: manipulation`，再加这一行监听；新应用照做。要复制的东西（邀请链接、打赏邮箱、个人页的 ID）给一个复制按钮。
 - 站长账号（MASTER_EMAIL）可以长按网站上的任何字直接改，所有人一分钟内看到（Steve 2026-11-21，`src/shared/copy.ts`、`account/CopyEditor.tsx`，后台「改字」能逐条恢复）。按原文一模一样地替换，中英文页面都算；代码里的字是原文，线上可能不一样，所以别靠读页面上的字做判断。站长自己的说明和后台的改字列表不跟着换（`data-copy-off`）。

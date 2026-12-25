@@ -9,7 +9,8 @@
  * say how far off: `--screen-off`, on <html>. What is pinned to the screen counts that in (ui/Toast.css, 两清's dock),
  * and stands where it should while a finger scrolls. (Steve, Dec 25: 两清's two buttons in the middle of its list,
  * a keyboard's height up: scrolled down, the short screen hangs at the foot of the one things are pinned to.)
- * Loaded the first time somebody types on an iPhone (oopsSend.ts, which every page loads once it's painted).
+ * Loaded the first time somebody types on an iPhone, or at once on a page that comes up with its screen stuck already
+ * (oopsSend.ts, which every page loads once it's painted).
  */
 
 /** what the keyboard comes up for */
