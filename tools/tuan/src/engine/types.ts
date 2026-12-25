@@ -11,6 +11,7 @@ import type { KeptWeekly } from "./rolls";
 import type { Applied, Deal } from "./deals";
 import type { ShopLook } from "./look";
 import type { PayWays } from "./pay";
+import type { PresentTo } from "./present";
 import type { Permits } from "./permits";
 import type { Multi } from "./multi";
 import type { Sale } from "./sale";
@@ -264,6 +265,8 @@ export interface Order {
   hereNote?: string;
   /** 示例店 (T72): placed there by the shop's own people, to show how orders look */
   sample?: true;
+  /** 送礼物 (T158, src/engine/present.ts): who it's for, where that isn't its buyer; absent for most */
+  to?: PresentTo;
   /** 税和小费 (T73, src/engine/tax.ts): cents of GST and PST, and the tip; with the rates it was charged at. Absent: none */
   gst?: number;
   pst?: number;

@@ -53,9 +53,9 @@ for (const [name, one, english] of [["manifest", app, "Van Finds"], ["my", offic
   await writeFile(`${out}/${name}-ios-en.webmanifest`, JSON.stringify({ ...iphone, lang: "en-CA", short_name: english }));
 }
 
-// the 开店 page's picture for a link sent on, and the halls' (src/server/worker.ts): plain names, as a card's picture wants
+// the 开店 page's picture for a link sent on, the halls' and a gift's (src/server/worker.ts): plain names, as a card's picture wants
 await mkdir(`${out}/share`, { recursive: true });
-for (const file of ["sell.jpg", "hall.jpg"]) await copyFile(`src/client/share/${file}`, `${out}/share/${file}`);
+for (const file of ["sell.jpg", "hall.jpg", "present.jpg"]) await copyFile(`src/client/share/${file}`, `${out}/share/${file}`);
 
 await mkdir(`${out}/demo`, { recursive: true });
 for (const file of await readdir("src/client/demo")) {
@@ -125,6 +125,7 @@ const PAGES = [
   { name: "line", from: "Line", rare: true },
   { name: "custom", from: "Custom", rare: true },
   { name: "table", from: "TableTop", rare: true },
+  { name: "present", from: "Present", rare: true },
   { name: "sell", from: "Sell", rare: true },
   { name: "hall", from: "Hall", rare: true },
 ];

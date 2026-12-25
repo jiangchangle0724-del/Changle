@@ -23,7 +23,7 @@ interface Pages<T> {
 // own; the usual pages'; every page's ("other"). A larger one goes in after the ones before it, and nothing looks
 // different for it. Never the other way round: a rule said again later on would win over one that's meant to follow it.
 type Sheet = "usual" | "other";
-const RARE: readonly string[] = ["book", "line", "custom", "table"];
+const RARE: readonly string[] = ["book", "line", "custom", "table", "present"];
 /** The page whose own styles came with it ("": the usual ones did); undefined where they're all in one sheet (npm run dev). */
 const own = document.querySelector<HTMLElement>('link[rel="stylesheet"][data-for]')?.dataset.for;
 const asked: Partial<Record<Sheet, Promise<void>>> = {};
@@ -108,8 +108,9 @@ export const { pages: bookPages, Lazy: LazyBook } = apart("book", () => import("
 export const { pages: linePages, Lazy: LazyLine } = apart("line", () => import("./Line"));
 export const { pages: customPages, Lazy: LazyCustom } = apart("custom", () => import("./Custom"));
 export const { pages: tablePages, Lazy: LazyTable } = apart("table", () => import("./TableTop"));
+export const { pages: presentPages, Lazy: LazyPresent } = apart("present", () => import("./Present"));
 
-const PAGES: { [K in AppPage]: Pages<PageScripts[K]> } = { home: homePages, shops: shopsPages, shop: shopPages, offer: offerPages, order: orderPages, me: mePages, privacy: privacyPages, book: bookPages, line: linePages, custom: customPages, table: tablePages };
+const PAGES: { [K in AppPage]: Pages<PageScripts[K]> } = { home: homePages, shops: shopsPages, shop: shopPages, offer: offerPages, order: orderPages, me: mePages, privacy: privacyPages, book: bookPages, line: linePages, custom: customPages, table: tablePages, present: presentPages };
 export const pagesOf = (name: AppPage): Pages<unknown> => PAGES[name];
 
 /** Which pages' scripts and styles are here, said to the server (src/engine/has.ts): it has those hold their first frame. The usual ones need the styles they share. */

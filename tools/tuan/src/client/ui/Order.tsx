@@ -16,6 +16,7 @@ import { PushChip, PushToggle, usePush } from "./push";
 import { lookHref } from "../look";
 import { ANSWER_MAX } from "../../engine/questions";
 import { whereTo } from "../../engine/place";
+import { cardIn } from "../../engine/present";
 import { dueOf } from "../../engine/summary";
 import { saidPaidIn } from "../../engine/talk";
 import { go, replaceAddress } from "../nav";
@@ -528,8 +529,22 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
       {/* (休息几天, T112: nobody's there on those days, and this has no time of its own) */}
       <Rests away={shop.away} now={page.now} />
       <Ticket page={page} fresh={fresh}>
-        {pickup && mayHere(page, page.now) && <HerePanel page={page} code={code} tail={tail} onPage={setPage} say={setToast} />}
+        {pickup && !order.to && mayHere(page, page.now) && <HerePanel page={page} code={code} tail={tail} onPage={setPage} say={setToast} />}
       </Ticket>
+      {/* 送礼物 (T158): who it's for, and what the card says */}
+      {order.to && (
+        <section class="panel gift-for">
+          <span class="gift-ask-mark" aria-hidden="true">
+            <IconPresent size={20} />
+          </span>
+          <div class="fact">
+            <h2>{t("presentFor", { name: order.to.name })}</h2>
+            {order.to.took && <p class="hint">{t("presentTook", { name: order.to.name })}</p>}
+            {order.to.took && order.how === "delivery" && <p class="hint">{t("presentHome")}</p>}
+            {order.to.words && <Lines text={t("presentCard", { words: cardIn(order.to.words, getLang()) })} />}
+          </div>
+        </section>
+      )}
       {/* (T110: still to be picked up, or brought at a time: where, and when; on its way, that's now) */}
       {/* (订单留言, T144: what's been written; before that, the way to write, with these) */}
       {!said?.fresh && strip}
@@ -712,9 +727,12 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
       {!gone && !received &&
         (page.mayChange ? (
           <div class="row">
-            <a class="btn btn-quiet grow" href={`${BASE}/t/${offer.id}?change=${order.code}`}>
-              {t("change")}
-            </a>
+            {/* (a gift somebody took by its link is theirs to say when and where) */}
+            {!order.to?.took && (
+              <a class="btn btn-quiet grow" href={`${BASE}/t/${offer.id}?change=${order.code}`}>
+                {t("change")}
+              </a>
+            )}
             <button type="button" class="btn btn-quiet" onClick={() => setAsking(true)}>
               {t("cancel")}
             </button>

@@ -19,6 +19,7 @@ import type { SELL_STRINGS } from "./i18n-sell";
 import type { BOOK_STRINGS } from "./i18n-book";
 import type { CUSTOM_STRINGS } from "./i18n-custom";
 import type { LINE_STRINGS } from "./i18n-line";
+import type { PRESENT_STRINGS } from "./i18n-present";
 import type { MAKE_STRINGS } from "./i18n-make";
 import type { RUN_STRINGS } from "./i18n-run";
 import type { SCREEN_STRINGS } from "./i18n-screen";
@@ -1024,6 +1025,20 @@ const STRINGS = {
   seatStop: { zh: "不等了", en: "Stop waiting" },
   pushOnBooking: { zh: "开始前一小时提醒你", en: "We'll remind you an hour before" },
 
+  // ---------- 送礼物 (T158): at checkout, on the giver's order and in 我的 (its own words: i18n-present.ts) ----------
+  presentToggle: { zh: "送给别人", en: "It's a gift" },
+  presentToggleLine: { zh: "写张卡片，发个链接让 TA 自己拆", en: "Add a card, send a link to unwrap" },
+  presentYou: { zh: "你的联系方式", en: "Your details" },
+  presentGo: { zh: "包好，拿链接", en: "Wrap it and get the link" },
+  presentGoing: { zh: "正在包…", en: "Wrapping…" },
+  presentLater: { zh: "TA 收下以后才下单、才付款。选送货的话，运费另加。", en: "Nothing is ordered or paid until they accept. Delivery, if they choose it, is added then." },
+  presentFor: { zh: "送给{name}", en: "A gift for {name}" },
+  presentTook: { zh: "{name}收下了，时间地点是 TA 自己选的。", en: "{name} accepted it, and chose when and where." },
+  presentCard: { zh: "卡片：{words}", en: "Card: {words}" },
+  presentHome: { zh: "送到 TA 填的地址", en: "To the address they gave the shop" },
+  presentMine: { zh: "送出的礼物", en: "Gifts you're sending" },
+  presentWaits: { zh: "等 TA 拆", en: "Not opened yet" },
+  presentSeen: { zh: "TA 打开了，还没收下", en: "Opened, not accepted yet" },
   // ---------- 排队等位 (T85): on a shop's page, home and 我的 (its own pages' words: i18n-line.ts) ----------
   lineTake: { zh: "取号排队", en: "Join the line" },
   lineAll: { zh: "现在去要等位", en: "There's a wait right now" },
@@ -1065,10 +1080,10 @@ const STRINGS = {
   myLink: { zh: "商家入口", en: "For merchants" },
 } as const;
 
-export type Key = keyof typeof STRINGS | keyof typeof MY_STRINGS | keyof typeof SELL_STRINGS | keyof typeof BOOK_STRINGS | keyof typeof LINE_STRINGS | keyof typeof CUSTOM_STRINGS | keyof typeof MAKE_STRINGS | keyof typeof SCREEN_STRINGS | keyof typeof TABLE_STRINGS | keyof typeof HALL_STRINGS | keyof typeof RUN_STRINGS | keyof typeof INSTALL_STRINGS | keyof typeof PASTE_STRINGS | keyof typeof GIVE_STRINGS | keyof typeof LABEL_STRINGS | keyof typeof WRITE_STRINGS | keyof typeof CHAIN_STRINGS | keyof typeof OWE_STRINGS | keyof typeof BILL_STRINGS | keyof typeof COST_STRINGS | keyof typeof PREP_STRINGS | keyof typeof WEEK_STRINGS | keyof typeof TALK_STRINGS;
+export type Key = keyof typeof STRINGS | keyof typeof MY_STRINGS | keyof typeof SELL_STRINGS | keyof typeof BOOK_STRINGS | keyof typeof LINE_STRINGS | keyof typeof CUSTOM_STRINGS | keyof typeof MAKE_STRINGS | keyof typeof SCREEN_STRINGS | keyof typeof TABLE_STRINGS | keyof typeof HALL_STRINGS | keyof typeof RUN_STRINGS | keyof typeof INSTALL_STRINGS | keyof typeof PASTE_STRINGS | keyof typeof GIVE_STRINGS | keyof typeof LABEL_STRINGS | keyof typeof WRITE_STRINGS | keyof typeof CHAIN_STRINGS | keyof typeof OWE_STRINGS | keyof typeof BILL_STRINGS | keyof typeof COST_STRINGS | keyof typeof PREP_STRINGS | keyof typeof WEEK_STRINGS | keyof typeof TALK_STRINGS | keyof typeof PRESENT_STRINGS;
 type Line = { readonly zh: string; readonly en: string };
 const lines: Record<string, Line> = { ...STRINGS };
-/** The merchant's pages bring their own words (src/client/i18n-my.ts), and so do the 开店 page (src/client/i18n-sell.ts) and 在线预约's (src/client/i18n-book.ts), 排队等位's (src/client/i18n-line.ts) and 定制's (src/client/i18n-custom.ts, and i18n-make.ts for the shop's side), and 送货路线's (src/client/i18n-run.ts). */
+/** The merchant's pages bring their own words (src/client/i18n-my.ts), and so do the 开店 page (src/client/i18n-sell.ts) and 在线预约's (src/client/i18n-book.ts), 排队等位's (src/client/i18n-line.ts), 送礼物's (src/client/i18n-present.ts) and 定制's (src/client/i18n-custom.ts, and i18n-make.ts for the shop's side), and 送货路线's (src/client/i18n-run.ts). */
 /** Whether a page's words have come (a merchant's are a script of their own). */
 export const knows = (key: Key): boolean => key in lines;
 export function addStrings(more: Record<string, Line>): void {

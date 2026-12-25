@@ -43,7 +43,8 @@ const IconGrip = () => svg(20, <path d="M5 9h14M5 15h14" />, 2.4);
 const IconWay = () => svg(20, <path d="M20.500 3.500L3.500 10.500l7.500 2.500 2.500 7.500z" />, 2.2);
 
 const whoOf = (order: RunOrder): string => order.name || (order.phone ? `···· ${tailOf(order.phone)}` : `#${order.seq}`);
-const owes = (order: RunOrder): boolean => order.paidAt === null && !order.weigh && order.due > 0;
+// (送礼物, T158: a gift is paid for by whoever gives it, never at the door)
+const owes = (order: RunOrder): boolean => !order.gift && order.paidAt === null && !order.weigh && order.due > 0;
 /** The day it's wanted: its time's, or the one something made to order was promised for (T118); "" for no day in particular. */
 const dayOf = (order: RunOrder): string => order.made?.day ?? (order.slotAt === null ? "" : vancouverDay(order.slotAt));
 const span = (order: RunOrder): string => (order.slotAt === null ? "" : `${clockOf(order.slotAt)}–${clockOf(order.slotEnd ?? order.slotAt)}`);
@@ -638,6 +639,7 @@ function Door({ order, shop, slug, id }: { order: RunOrder; shop: string; /** it
         <CopyButton text={inLine(order.address)} label={t("rnCopyDoor")} short />
       </div>
       {order.note && <Lines class="run-note" text={order.note} />}
+      {order.gift?.words && <Lines class="run-note" text={t("giftCard", { words: order.gift.words })} />}
       <div class="run-acts">
         <a class="btn btn-quiet" href={wayUrl(order.address)} target="_blank" rel="noopener noreferrer">
           <IconWay />
@@ -671,7 +673,8 @@ function Door({ order, shop, slug, id }: { order: RunOrder; shop: string; /** it
         </a>
       )}
       <p class="run-pay" data-owed={owes(order) ? "" : undefined}>
-        {order.weigh ? t("rnWeigh") : owes(order) ? t("rnCollect", { m: money(order.due) }) : t("rnPaid")}
+        {/* (送礼物, T158: nobody at the door is asked for money) */}
+        {order.gift ? t("giftPays", { name: order.gift.from || t("giftGiver") }) : order.weigh ? t("rnWeigh") : owes(order) ? t("rnCollect", { m: money(order.due) }) : t("rnPaid")}
       </p>
     </>
   );

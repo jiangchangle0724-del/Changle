@@ -17571,6 +17571,416 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
   }
 }
 
+/* ---------- 送礼物 (T158): a gift, wrapped, unwrapped, and its part of checkout (ui/Present.tsx, GiftBox.tsx, GiftPart.tsx) ----------
+   The room is in its paper's color. The box: a tap, the bow gives, the lid flies off, light comes up, and what's in it after
+   that, fanned out over where the box was. Only transforms and fades, and each from where it is, so nothing jumps. */
+.gift-page {
+  background: radial-gradient(120% 460px at 50% 0, color-mix(in oklab, var(--brand) 34%, var(--color-paper)), transparent 78%);
+}
+.gift-title {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: var(--leading-tight);
+  text-align: center;
+  text-wrap: balance;
+  outline: none;
+}
+.gift-hint {
+  color: var(--color-text-2);
+  text-align: center;
+  text-wrap: balance;
+}
+.gift-stage + .gift-hint,
+div:has(> .gift-stage) + .gift-hint {
+  color: var(--color-text);
+  font-weight: 700;
+}
+.gift-peek {
+  justify-content: center;
+  text-align: center;
+}
+.gift-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 236px;
+}
+.gift-glow {
+  position: absolute;
+  width: min(340px, 90vw);
+  aspect-ratio: 1;
+  border-radius: var(--r-pill);
+  background: radial-gradient(circle, color-mix(in oklab, var(--brand) 26%, var(--color-paper)), transparent 66%);
+  opacity: 0;
+  transform: scale(0.4);
+}
+.gift-stage[data-open] .gift-glow {
+  opacity: 1;
+  transform: none;
+}
+.gift-tap {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-tile);
+}
+.gift-stage[data-open] .gift-tap {
+  opacity: 0;
+  transform: translateY(40px) scale(0.72);
+}
+.gift-box {
+  --ribbon: var(--color-paper);
+  width: 208px;
+  height: auto;
+  overflow: visible;
+}
+.gift-box-small {
+  width: 58px;
+  margin: calc(var(--space-2) * -1) 0;
+}
+.gift-box[data-wrap="coral"],
+.gift-box[data-wrap="violet"] {
+  --ribbon: var(--gel-honey);
+}
+.gift-box[data-wrap="amber"] {
+  --ribbon: var(--gel-coral);
+}
+.gift-box[data-wrap="jade"] {
+  --ribbon: var(--gel-lemon);
+}
+.gift-paper {
+  fill: var(--brand);
+}
+.gift-over {
+  fill: color-mix(in oklab, var(--brand) 86%, var(--color-paper));
+}
+.gift-under {
+  fill: color-mix(in oklab, var(--night) 14%, transparent);
+}
+.gift-dots {
+  fill: none;
+  stroke: color-mix(in oklab, var(--color-paper) 48%, transparent);
+  stroke-width: 9;
+  stroke-linecap: round;
+}
+.gift-ribbon {
+  fill: var(--ribbon);
+}
+.gift-knot {
+  fill: color-mix(in oklab, var(--ribbon) 90%, var(--gel-coral));
+}
+.gift-loop {
+  fill: color-mix(in oklab, var(--ribbon) 76%, var(--night));
+}
+.gift-shade {
+  fill: color-mix(in oklab, var(--night) 13%, transparent);
+}
+.gift-lid,
+.gift-bow {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+.gift-box[data-open] .gift-bow {
+  transform: scale(1.16, 0.4);
+}
+.gift-box[data-open] .gift-lid {
+  opacity: 0;
+  transform: translate(54px, -108px) rotate(34deg);
+}
+.gift-goods {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.gift-good {
+  grid-area: 1 / 1;
+  display: grid;
+  place-items: center;
+  width: min(148px, 38vw);
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 5px solid var(--color-paper);
+  border-radius: var(--r-tile);
+  background: color-mix(in oklab, var(--brand) 26%, var(--color-paper));
+  box-shadow: var(--shadow-float);
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-size: var(--text-3xl);
+  font-weight: 800;
+  opacity: 0;
+  transform: translateY(44px) scale(0.18);
+}
+.gift-good img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.gift-stage[data-open] .gift-good {
+  opacity: 1;
+  transform: translate(calc(var(--at) * min(104px, 26vw)), calc(var(--at) * var(--at) * 12px)) rotate(calc(var(--at) * 8deg));
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* wrapping it: the box, what goes in it one after another, the lid, the bow */
+  .gift-glow {
+    transition:
+      opacity var(--dur-emphasis) var(--ease-out),
+      transform var(--dur-emphasis) var(--ease-out);
+  }
+  .gift-tap {
+    transition:
+      transform var(--dur-emphasis) var(--ease-out),
+      opacity var(--dur-enter) var(--ease-out);
+  }
+  .gift-good {
+    transition:
+      transform var(--dur-emphasis) var(--ease-out) calc(var(--dur-enter) + var(--n) * var(--dur-exit) / 2),
+      opacity var(--dur-exit) var(--ease-out) calc(var(--dur-emphasis) + var(--n) * var(--dur-exit) / 2);
+  }
+  .gift-lid {
+    transition:
+      transform calc(var(--dur-emphasis) * 1.2) var(--ease-out) calc(var(--dur-emphasis) * 1.6),
+      opacity var(--dur-enter) var(--ease-out) calc(var(--dur-emphasis) * 1.6);
+  }
+  .gift-bow {
+    transition: transform var(--dur-emphasis) var(--ease-pop) calc(var(--dur-emphasis) * 2.6);
+  }
+  /* unwrapping it: the other way round, and slower where there's something to see */
+  .gift-stage[data-open] .gift-glow {
+    transition:
+      opacity calc(var(--dur-emphasis) * 2) var(--ease-out) var(--dur-enter),
+      transform calc(var(--dur-emphasis) * 2) var(--ease-out) var(--dur-enter);
+  }
+  .gift-box[data-open] .gift-bow {
+    transition: transform var(--dur-enter) var(--ease-pop);
+  }
+  .gift-box[data-open] .gift-lid {
+    transition:
+      transform calc(var(--dur-emphasis) * 1.6) var(--ease-out) var(--dur-exit),
+      opacity var(--dur-emphasis) var(--ease-out) var(--dur-emphasis);
+  }
+  .gift-stage[data-open] .gift-tap {
+    transition:
+      transform calc(var(--dur-emphasis) * 1.2) var(--ease-out) calc(var(--dur-emphasis) * 1.4),
+      opacity var(--dur-emphasis) var(--ease-out) calc(var(--dur-emphasis) * 1.4);
+  }
+  .gift-stage[data-open] .gift-good {
+    transition:
+      transform calc(var(--dur-emphasis) * 1.6) var(--ease-pop) calc(var(--dur-emphasis) + var(--n) * var(--dur-exit) / 2),
+      opacity var(--dur-enter) var(--ease-out) calc(var(--dur-emphasis) + var(--n) * var(--dur-exit) / 2);
+  }
+  button.gift-tap .gift-box {
+    transform-origin: 50% 92%;
+    animation: gift-nudge calc(var(--dur-emphasis) * 7) var(--ease-out) var(--dur-emphasis) infinite;
+  }
+  button.gift-tap:active .gift-box {
+    animation: none;
+    transform: scale(0.96, 0.92);
+  }
+  .gift-rest:not([data-still]) > * {
+    animation: gift-rise var(--dur-emphasis) var(--ease-out) backwards;
+  }
+  .gift-rest:not([data-still]) > :nth-child(2) {
+    animation-delay: calc(var(--dur-exit) / 2);
+  }
+  .gift-rest:not([data-still]) > :nth-child(n + 3) {
+    animation-delay: var(--dur-exit);
+  }
+}
+@keyframes gift-nudge {
+  0%,
+  72%,
+  100% {
+    transform: none;
+  }
+  78% {
+    transform: rotate(-3.5deg);
+  }
+  84% {
+    transform: rotate(3deg) translateY(-4px);
+  }
+  90% {
+    transform: rotate(-1.5deg);
+  }
+}
+@keyframes gift-rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-6));
+  }
+}
+.gift-rest {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+/* the card: a slip of paper with an edge in the gift's color */
+.gift-note {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-6);
+  border-top: 6px solid var(--brand);
+  border-radius: var(--r-small);
+  background: var(--color-paper);
+  box-shadow: var(--shadow-float);
+}
+.gift-note-to,
+.gift-note-from {
+  color: var(--color-text-2);
+  font-weight: 700;
+}
+.gift-note-from {
+  align-self: flex-end;
+}
+.gift-note-words {
+  padding: var(--space-2) 0;
+  font-size: var(--text-xl);
+  font-weight: 700;
+  line-height: var(--leading);
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.gift-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.gift-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.gift-list .sum-pic {
+  width: 56px;
+  height: 56px;
+}
+.gift-list span {
+  min-width: 0;
+}
+.gift-list .hint {
+  display: block;
+}
+.gift-shop {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--tap-crowded);
+  color: var(--color-text);
+  text-decoration: none;
+}
+.gift-shop > strong {
+  flex: 1;
+}
+.gift-send {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+}
+.gift-send > :is(.btn-block, .copy) {
+  align-self: stretch;
+}
+.gift-stands {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-self: center;
+  gap: var(--space-2);
+}
+.gift-back-acts > .btn {
+  flex: 1;
+}
+.gift-take {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+/* …at checkout: the row that says it's one, and what's said of it */
+.gift-ask {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 72px;
+  margin: 0 var(--space-4);
+  padding: var(--space-3) 0;
+  border-bottom: 2px dashed var(--color-line);
+  cursor: pointer;
+}
+.gift-ask-mark {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--gel-rose) 34%, var(--color-paper));
+  color: color-mix(in oklab, var(--gel-pink) 58%, var(--night));
+}
+.gift-ask .choice-what {
+  flex: 1;
+}
+/* …on the shop's card of the order, and on its list */
+.gift-order {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--r-field);
+  background: color-mix(in oklab, var(--gel-rose) 24%, var(--color-paper));
+}
+.gift-order > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.wb-order-gift {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+.wb-order-gift > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+/* …and on its giver's order */
+.gift-for {
+  flex-direction: row;
+  gap: var(--space-3);
+}
+.gift-for > .fact {
+  flex: 1;
+  min-width: 0;
+}
+.gift-ask .tick {
+  order: 1;
+}
+.gift-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.gift-lines {
+  position: relative;
+  display: flex;
+  gap: var(--space-2);
+  margin: 0 calc(var(--space-4) * -1);
+  padding: var(--space-1) var(--space-4);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.gift-lines::-webkit-scrollbar {
+  display: none;
+}
+
 /* ---------- a buyer's pages on a computer (T99) ----------
    A page takes the width that what's on it can use (.page-room), under one header that stays: its name, the app's
    places, the other language. Home has its search under the sun, its rows three and five across, its shops two or

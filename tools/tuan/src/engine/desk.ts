@@ -7,6 +7,7 @@ import type { MealLine } from "./meal";
 import type { BookedOrder } from "./order";
 import type { Said } from "./talk";
 import { tailOf } from "./phone";
+import { askedOf, type PresentTo } from "./present";
 import { dueOf } from "./summary";
 import { asCompared } from "./text";
 import { vancouverDay } from "./time";
@@ -53,17 +54,21 @@ export interface DeskOrder {
   claimed?: number;
   /** what its buyer asked for with it (T152), as its reader may see it */
   note?: string;
+  /** 送礼物 (T158): who it's for ("" for someone who may not see it) with the end of their number, and the card */
+  to?: { name: string; tail: string; words: string };
   lines: { name: string; unit: Unit; qty: number; /** 套餐: what's in one */ meal?: MealLine[] }[];
 }
 
 /** An order as the list has it: `seen`, its name and what was asked for as its reader may see them; `place`: where it goes, for one from before that was kept with it. */
-export function deskOrder(order: BookedOrder & { post?: boolean; amountChanged?: boolean }, { name, note }: { name: string; note: string }, issue: boolean, place: { name: string; hours: string } | null = null, said?: Said, claimed?: number): DeskOrder {
+export function deskOrder(order: BookedOrder & { post?: boolean; amountChanged?: boolean }, { name, note: asked, to }: { name: string; note: string; to?: PresentTo }, issue: boolean, place: { name: string; hours: string } | null = null, said?: Said, claimed?: number): DeskOrder {
   const at = order.point ? { name: order.point.name, hours: order.point.hours } : order.rule ? { name: order.rule.label, hours: order.rule.hours } : place;
+  const note = askedOf({ note: asked, to });
   return {
     code: order.code, offerId: order.offerId, seq: order.seq, name, tail: tailOf(order.phone), how: order.how, post: order.post === true,
     place: at?.name ?? "", hours: at?.hours ?? "", slotAt: order.slotAt ?? null, slotEnd: order.slotEnd ?? null, createdAt: order.createdAt,
     ...deskMoved(order), hereAt: order.hereAt ?? null, issue, lines: order.lines.map(({ name, unit, qty, meal }) => ({ name, unit, qty, ...(meal?.length && { meal }) })),
     ...(note && { note }),
+    ...(to && { to: { name: to.name, tail: tailOf(to.phone), words: to.words } }),
     ...(said && { said }), ...(claimed && { claimed }),
   };
 }
@@ -186,9 +191,9 @@ export function deskFinds(order: DeskOrder, typed: string, plain: (text: string)
   const seq = /^#(\d+)$/.exec(wanted);
   if (seq) return order.seq === Number(seq[1]);
   const digits = wanted.replace(/[\s()+.\p{Pd}]/gu, "");
-  if (/^\d{4,}$/.test(digits) && order.tail === digits.slice(-4)) return true;
+  if (/^\d{4,}$/.test(digits) && [order.tail, order.to?.tail].includes(digits.slice(-4))) return true;
   if (/^\d{1,3}$/.test(wanted)) return order.seq === Number(wanted) || order.tail.includes(wanted);
-  return [order.name, order.code, order.place, ...order.lines.map((line) => line.name)].some((text) => plain(text).includes(wanted));
+  return [order.name, order.to?.name ?? "", order.code, order.place, ...order.lines.map((line) => line.name)].some((text) => plain(text).includes(wanted));
 }
 
 /** The next hand-overs with a time booked, the soonest first: how many wait at each. */

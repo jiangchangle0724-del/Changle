@@ -1,3 +1,4 @@
+import { askedOf } from "./present";
 import { clockOf } from "./slots";
 import { lineAmount } from "./money";
 import { dueOf } from "./summary";
@@ -38,6 +39,9 @@ function phone(value: string): string {
   return digits;
 }
 
+/** What was asked for with an order; and who it's for with the card, where it's a gift (送礼物, T158). */
+const noteOf = (order: Order): string => [order.to && [order.to.name, phone(order.to.phone)].filter(Boolean).join(" "), order.to?.words, askedOf(order)].filter(Boolean).join(" · ");
+
 /** The orders of a group buy as the text of a CSV file. */
 export function ordersCsv(book: OfferBook, orders: readonly Order[], words: CsvWords): string {
   const standing = orders.filter((order) => order.status !== "cancelled").sort((a, b) => a.seq - b.seq);
@@ -51,7 +55,7 @@ export function ordersCsv(book: OfferBook, orders: readonly Order[], words: CsvW
     order.lines.forEach((line, at) => {
       rows.push([
         String(order.seq), order.code, words.status[order.status], text(order.name),
-        ...(at === 0 ? [phone(order.phone), text(order.wechat), words.how[order.how === "delivery" && book.rules.find((rule) => rule.id === order.ruleId)?.kind === "post" ? "post" : order.how], text(place), text(order.how === "delivery" ? order.address : ""), text(order.note)] : Array<string>(6).fill("")),
+        ...(at === 0 ? [phone(order.phone), text(order.wechat), words.how[order.how === "delivery" && book.rules.find((rule) => rule.id === order.ruleId)?.kind === "post" ? "post" : order.how], text(place), text(order.how === "delivery" ? order.address : ""), text(noteOf(order))] : Array<string>(6).fill("")),
         // (a 套餐 with what's in it, as it was ordered)
         text(line.meal?.length ? `${line.name} (${mealText(line.meal)})` : line.name), words.unit[line.unit], line.unit === "g" ? `${money(line.price)}/${priceUnit(line.unit)}` : money(line.price), quantity(line.unit, line.qty),
         line.actual === null ? "" : quantity(line.unit, line.actual), money(lineAmount(line.price, line.actual ?? line.qty)),

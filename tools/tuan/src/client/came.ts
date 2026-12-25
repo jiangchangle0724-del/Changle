@@ -13,6 +13,7 @@ export interface PageScripts {
   line: typeof import("./ui/Line");
   custom: typeof import("./ui/Custom");
   table: typeof import("./ui/TableTop");
+  present: typeof import("./ui/Present");
   sell: typeof import("./ui/Sell");
   hall: typeof import("./ui/Hall");
 }

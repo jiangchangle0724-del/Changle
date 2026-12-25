@@ -95,8 +95,10 @@ export function buyerOrder(order: Order): BuyerOrder {
     tail: tailOf(order.phone),
     wechat: order.wechat,
     how: order.how,
-    address: order.address,
+    // (送礼物, T158: what whoever took it typed is between them and the shop)
+    address: order.to?.took ? "" : order.address,
     note: order.note,
+    ...(order.to ? { to: { name: order.to.name, words: order.to.words, phone: order.to.took ? "" : order.to.phone, took: order.to.took } } : {}),
     status: order.status,
     paid: order.paidAt !== null,
     paidAt: order.paidAt,

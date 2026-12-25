@@ -10,6 +10,7 @@ import type { CustomDay, CustomError, CustomMoveError, CustomNote, CustomPlan, C
 import type { Badge, BuyerBadgeId, ShopBadgeId } from "./engine/badges";
 import type { Permit } from "./engine/permits";
 import type { MealLine } from "./engine/meal";
+import type { PresentRefusal, PresentState, Wrap } from "./engine/present";
 import type { CustomerNote } from "./engine/customers";
 import type { Announcement } from "./engine/announce";
 import type { Away } from "./engine/away";
@@ -52,6 +53,8 @@ import type { Arrived, DeliveryRule, How, Item, KeptSource, Offer, OfferBook, Of
 
 /** The last four digits of the buyer's phone number ride in this header: with the order's code, they open the order. */
 export const TAIL_HEADER = "x-tail";
+/** 送礼物 (T158): a gift's giver's phone says so with the key it made for it. */
+export const KEY_HEADER = "x-key";
 /**
  * 下单先登录 (Steve, 2026-12-22): the buyer's changle.ca sign-in rides in this header with an order, and as this phone
  * asks for the orders of its account. (Not in `authorization`: that says a merchant's own page is asking.)
@@ -111,6 +114,7 @@ export type ApiErrorCode =
   | "reviewed" // this order has its review already
   | "late" // 订单有问题: in its buyer's hands too long for a problem to be raised now (src/engine/issue.ts)
   | "issued" // 订单有问题: this order has its problem raised already
+  | PresentRefusal // 送礼物: who it's for, or its card, that doesn't hold (src/engine/present.ts)
   | "photo" // not a picture this keeps: a JPEG or WebP, its two copies no bigger than allowed (src/server/photos.ts)
   | "down" // the accounts can't be reached just now
   | "failed"; // something went wrong on the server
@@ -923,6 +927,8 @@ export interface RunOrder {
   /** its group buy's goods are in (the shop's own always are); what was made to order is ready */
   here: boolean;
   lines: { name: string; unit: Unit; qty: number }[];
+  /** 送礼物 (T158): it's a gift: `name` and `phone` are whose door it is, and this is who gives it and pays, and the card */
+  gift?: { from: string; phone: string; words: string };
 }
 export interface RunPage {
   name: string;
@@ -1323,6 +1329,62 @@ export interface OrderInput {
   source?: Source;
   /** 热门 15: the goods in it that this phone opened from the front of 为你推荐 within the day (their ids), for its merchant's numbers */
   top?: string[];
+  /** 送礼物 (T158): it's for somebody else, and the card that goes with it */
+  to?: ToInput;
+}
+
+/**
+ * 送礼物 (T158, src/engine/present.ts): one to wrap (POST /tuan/api/offers/<id>/presents): an order without when and where, and who
+ * it's for. `door`: it may be brought or posted too, the giver paying for that. (One whose giver says when and where is an order
+ * with `to` in it.)
+ */
+export interface PresentInput extends Pick<OrderInput, "key" | "name" | "phone" | "wechat" | "note" | "lines" | "code" | "tip" | "proof" | "gift" | "source" | "top"> {
+  to: ToInput;
+  door: boolean;
+}
+export interface ToInput {
+  name: string;
+  words: string;
+  wrap?: Wrap;
+  phone?: string;
+}
+/** Taking one (POST /tuan/api/presents/<token>): when, where, and how the shop reaches them. */
+export interface PresentTake extends Pick<OrderInput, "phone" | "how" | "pickupId" | "ruleId" | "address" | "note" | "slot"> {
+  name: string;
+}
+/** A gift by its link: what's in it, never what it cost. */
+export interface PresentPage {
+  token: string;
+  state: PresentState;
+  from: string;
+  to: string;
+  words: string;
+  wrap: Wrap;
+  /** until when it can be taken */
+  until: number;
+  goods: { name: string; unit: Unit; qty: number; photo: string | null }[];
+  shop: Pick<ShopCard, "slug" | "name" | "demo"> & { color: Color; logo: string | null; look?: Pick<ShopLook, "wechat" | "phone" | "email" | "instagram"> };
+  offer: { id: string; kind: OfferKind };
+  /** while it can be taken: how, and when (null: no times are booked there); not what any of it costs */
+  take?: { points: PickupPoint[]; rules: Pick<DeliveryRule, "id" | "kind" | "label" | "hours">[]; slots: SlotDay[] | null };
+  /** …and why it can't just now: something in it has run out, or it isn't taking orders */
+  trouble?: "soldout" | "closed";
+  /** taken, for whoever did (x-tail: their number's last four): their ticket */
+  ticket?: PresentTicket;
+  /** for its giver (x-key): when it was opened and taken, its order, and cents its goods come to with what's off them */
+  mine?: { openedAt: number | null; takenAt: number | null; goods: number; order: { code: string; tail: string } | null };
+  now: number;
+}
+export interface PresentTicket extends Pick<BuyerOrder, "code" | "seq" | "status" | "how" | "address" | "slot" | "track" | "picked"> {
+  /** sent by post */
+  post: boolean;
+  name: string;
+  point: PickupPoint | null;
+  rule: { label: string; hours: string } | null;
+  /** a group buy's goods are in */
+  arrived: Arrived | null;
+  door?: string;
+  run?: OrderPage["run"];
 }
 
 /** An order as its buyer sees it. */
@@ -1370,6 +1432,8 @@ export interface BuyerOrder {
   here: number | null;
   /** 拼单: its public name, for the link that invites friends */
   ref?: string;
+  /** 送礼物 (T158): who it's for, and the card; `took`: they chose when and where themselves, and what they typed is between them and the shop */
+  to?: { name: string; words: string; phone: string; took: boolean };
 }
 
 export interface OrderPage {

@@ -8,6 +8,7 @@ import { PAPERS, PAPER_KINDS, pagesOf, type PaperKind, perPage } from "../../eng
 import { MILLI, plainDollars } from "../../engine/money";
 import type { BookedOrder } from "../../engine/order";
 import { tailOf } from "../../engine/phone";
+import { askedOf, comesFor } from "../../engine/present";
 import { slotOf } from "../../engine/slots";
 import { dueOf, type PlaceTotal } from "../../engine/summary";
 import { amountOf, slotWords, t, type Key } from "../i18n";
@@ -38,20 +39,23 @@ const line = (text: string): string => text.replace(/\s*\n\s*/g, " ").trim();
 function labelOf(page: MyOfferPage, order: BookedOrder): Label {
   const point = order.point ?? page.points.find((one) => one.id === order.pickupId);
   const rule = order.rule ?? page.rules.find((one) => one.id === order.ruleId);
+  const who = comesFor(order);
+  const note = askedOf(order);
   const slot = slotOf(order);
   const when = slot ? slotWords(slot) : (point ?? rule)?.hours ?? "";
   const place = order.how === "pickup" ? point?.name ?? "" : line(order.address) || rule?.label || "";
   return {
     no: String(order.seq),
-    name: order.name,
-    tail: tailOf(order.phone),
+    // (送礼物, T158: whose bag it is, and nothing on it of what it cost)
+    name: who.name,
+    tail: tailOf(who.phone),
     code: order.code,
     where: [t(wayOf(page, order.how, order.ruleId)), place, line(when)].filter(Boolean).join(" · "),
     // (a 套餐, with each thing in it under it: that's what goes in the bag)
     goods: order.lines.flatMap((one) => [{ name: one.name, qty: `× ${amountOf(one.unit, one.actual ?? one.qty)}` }, ...(one.meal ?? []).map((part) => ({ name: `· ${part.name}`, qty: `× ${(part.qty * one.qty) / MILLI}` }))]),
-    note: order.note ? line(t("orderNote", { note: order.note })) : "",
-    pay: order.paidAt !== null ? t("lbPaid") : order.final === null ? t("lbWeigh") : t("lbDue", { m: plainDollars(dueOf(order)) }),
-    owed: order.paidAt === null && order.final !== null,
+    note: [order.to?.words && line(t("giftCard", { words: order.to.words })), note && line(t("orderNote", { note }))].filter(Boolean).join(" · "),
+    pay: order.to ? t("giftHid") : order.paidAt !== null ? t("lbPaid") : order.final === null ? t("lbWeigh") : t("lbDue", { m: plainDollars(dueOf(order)) }),
+    owed: !order.to && order.paidAt === null && order.final !== null,
   };
 }
 
