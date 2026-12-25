@@ -113,6 +113,27 @@ test.describe("an iPhone, a game just opened", () => {
     });
     await expect.poll(made).toBe(1);
   });
+  test("nor does a shelf that turns under it ask for the page's first sound", async ({ page }) => {
+    const made = await counted(page);
+    await page.addInitScript(() => {
+      sessionStorage.setItem("lazysusan.entered", "1");
+      localStorage.setItem("lazysusan.settings.v1", JSON.stringify({ lang: "zh", sound: true, players: ["Steve", "Mia", "Jay"].map((name, i) => ({ id: `p${i}`, name })) }));
+    });
+    await page.goto("/g/name-that-tune/play");
+    const now = page.locator(".sl.is-now");
+    await now.waitFor();
+    // (the shelf lays itself out: until then a turn isn't the finger's)
+    await page.waitForTimeout(800);
+    const first = await now.innerText();
+    await page.evaluate(() => {
+      const row = document.querySelector(".crate-row")!;
+      for (const what of ["pointerdown", "pointercancel"]) row.dispatchEvent(new PointerEvent(what, { bubbles: true, pointerType: "touch" }));
+      row.scrollBy({ left: row.clientWidth * 0.6 });
+      row.dispatchEvent(new Event("touchend", { bubbles: true }));
+    });
+    await expect.poll(() => now.innerText()).not.toBe(first);
+    expect(await made()).toBe(0);
+  });
 });
 
 test("nowhere else is the sound ever stopped", async ({ page }) => {
