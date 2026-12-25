@@ -86,17 +86,20 @@ export function byDay<E extends Pick<Expense, "date" | "at">>(expenses: readonly
  * (how many expenses, or whose it is). Nothing while nothing has been spent; the tips and the tax
  * only when some expense has them. `me` is 你 on a page, and nobody on a picture the group reads.
  * When everyone in the ledger came to the most (a trip shared evenly throughout), naming them all
- * says nothing: it says 一样多, and what each came to.
+ * says nothing: it says 一样多, and what each came to; and of more than three, how many they are.
  */
 export function summaryLines(l: Ledger, me: string | undefined, lang: Lang): { term: string; value: string; more: string }[] {
   const s = summaryOf(l);
   if (!s.count) return [];
   const sum = (n: number) => money(n, l.currency, lang);
   const counted = (n: number, one: Word, many: Word) => (n === 1 ? say(lang, one) : say(lang, many, { n }));
+  const each = (m: Most) => say(lang, m.about ? "summaryEachAbout" : "summaryEach", { amount: sum(m.amount) });
   const most = (term: Word, m: Most) =>
     m.who.length > 1 && m.who.length === l.members.length
-      ? { term: say(lang, term), value: say(lang, "summaryAllSame"), more: say(lang, "summaryEach", { amount: sum(m.amount) }) }
-      : { term: say(lang, term), value: m.who.map((id) => nameFor(l, id, me, lang) || say(lang, "someone")).join(say(lang, "nameAnd")), more: sum(m.amount) };
+      ? { term: say(lang, term), value: say(lang, "summaryAllSame"), more: each(m) }
+      : m.who.length > 3
+        ? { term: say(lang, term), value: say(lang, "summarySomeSame", { n: m.who.length }), more: each(m) }
+        : { term: say(lang, term), value: m.who.map((id) => nameFor(l, id, me, lang) || say(lang, "someone")).join(say(lang, "nameAnd")), more: sum(m.amount) };
   return [
     { term: say(lang, "summarySpent"), value: signedMoney(s.spent, l.currency, lang), more: counted(s.count, "summaryCountOne", "summaryCount") },
     ...(s.refunded ? [{ term: say(lang, "summaryRefunds"), value: sum(s.refunds), more: counted(s.refunded, "summaryRefundCountOne", "summaryRefundCount") }] : []),

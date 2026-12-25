@@ -97,7 +97,8 @@
  *                                           has paid stays where they were in the picture, one paid past whoever collects
  *                                           goes round them; everyone square, the picture is under the seal
  *   npx tsx scripts/split_check.ts crowd    结清's picture of a table of fourteen: everybody in it and every transfer, nothing on
- *                                           anything else, by a view link too, through one person too, one pushed across
+ *                                           anything else, by a view link too, through one person too, one pushed across;
+ *                                           and 发结清图 of it on one screen
  *   npx tsx scripts/split_check.ts hub      都转给一个人: one tap, and it goes to who fronted the most (or has been collecting);
  *                                           换人 has only those who should collect; one paid already changes nothing
  *   npx tsx scripts/split_check.ts carry    what is unpaid in one ledger brought to the next (Carry.tsx): asked about over the
@@ -5997,7 +5998,7 @@ async function graphing() {
  * A big table (Steve, 2026-12-25: fourteen of them, and only the six who pay him in the picture). Everybody is in it,
  * whoever looks: names beside their faces, the amounts under each other, nothing on anything else, whole on a phone's
  * screen; an amount pushed across is paid and stays; through one person the same; by a 查看链接 the same; in English on
- * the narrowest phone; axe.
+ * the narrowest phone; axe. And what 发结清图 sends of it is about a screen long, where it was four and a half.
  */
 async function crowding() {
   if (!local) {
@@ -6051,6 +6052,24 @@ async function crowding() {
   await pa.screenshot({ path: join(out, "crowd-zh-393x852.png") });
   const found = (await new AxeBuilder({ page: pa }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${JSON.stringify(n.target)}`));
   ok(!found.length, `nothing found by axe${found.length ? `\n     ${found.slice(0, 4).join("\n     ")}` : ""}`);
+  /** 发结清图: how large what goes to the group comes out, and it kept beside the screens */
+  const sent = async (name: string) => {
+    await button(pa, "sendPicture").click();
+    const picture = pa.getByRole("dialog").locator(".split-picture img");
+    await picture.waitFor({ timeout: 15_000 });
+    const png = (await picture.evaluate((img) => {
+      const { naturalWidth: w, naturalHeight: h } = img as HTMLImageElement;
+      const canvas = Object.assign(document.createElement("canvas"), { width: w, height: h });
+      canvas.getContext("2d")?.drawImage(img as HTMLImageElement, 0, 0);
+      return { src: canvas.toDataURL("image/png"), w, h, alt: (img as HTMLImageElement).alt };
+    })) as { src: string; w: number; h: number; alt: string };
+    writeFileSync(join(out, name), Buffer.from(png.src.slice(png.src.indexOf(",") + 1), "base64"));
+    await pa.keyboard.press("Escape");
+    await closed(pa);
+    return png;
+  };
+  const group = await sent("crowd-sent-zh.png");
+  ok(group.w === 1080 && group.h < 2.35 * group.w, `what goes to the group has all thirteen on about one screen of a phone (${group.w}x${group.h}; it was four and a half)`);
   // someone who only looks, by the link: the same picture (it was none at all)
   await button(pa, "viewLink").click();
   await pa.getByRole("dialog").getByRole("button", { name: re(t("copyLink")) }).first().click();
@@ -6072,6 +6091,8 @@ async function crowding() {
   await nap(1200);
   const one = await seen(pa);
   ok(one.names.length === 14 && one.lines === 13 && !one.on.length && one.inside && one.small >= 10, `都转给一个人: all fourteen again${one.on.length ? `: ${one.on.slice(0, 4).join("; ")}` : ""}, nothing smaller than ${one.small}px`);
+  const all = await sent("crowd-one-sent-zh.png");
+  ok(all.w === 1080 && all.h < 2.35 * all.w, `and what goes to the group (${all.w}x${all.h})`);
   await pa.evaluate(() => window.scrollTo(0, 0));
   await pa.screenshot({ path: join(out, "crowd-one-zh-393x852.png") });
   await pa.setViewportSize({ width: 320, height: 568 });
