@@ -4668,6 +4668,8 @@ button.choice .choice-what {
 }
 .tabs-line .tab,
 .tabs-line .tab[aria-current="true"] {
+  /* (a part named in one word, 汤, is as wide as a finger) */
+  min-width: var(--tap);
   min-height: var(--tap-crowded);
   padding: 0 var(--space-3);
   border-radius: 0;
@@ -4679,6 +4681,58 @@ button.choice .choice-what {
 }
 .tabs-line .tab[aria-current="true"] {
   color: var(--color-text);
+}
+/* 哪天要 (T159, Days.tsx), first in the row of a menu's parts: the day picked, and the rest of them behind it. The parts go by under it */
+.tabs-line:has(> .day-pick) {
+  padding-left: 0;
+}
+.day-pick {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  min-height: var(--tap-crowded);
+  padding: 0 var(--space-1) 0 var(--side);
+  background: var(--color-bg);
+}
+/* (the names fade as they go under it; the line under the lit one doesn't) */
+.day-pick::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: var(--space-1);
+  left: 100%;
+  width: var(--space-3);
+  background: linear-gradient(to right, var(--color-bg), transparent);
+  pointer-events: none;
+}
+.day-pick-in {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 6px var(--space-3);
+  border-radius: var(--r-pill);
+  background: var(--color-sheet);
+  box-shadow: var(--shadow-flat);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+  transition:
+    transform var(--dur-press) var(--ease-out),
+    background-color var(--dur-exit) var(--ease-out),
+    color var(--dur-exit) var(--ease-out);
+}
+.day-pick:active .day-pick-in {
+  transform: scale(0.96);
+}
+.day-pick[aria-pressed="true"] .day-pick-in {
+  background: var(--press);
+  box-shadow: none;
+  color: var(--on-press);
 }
 .tab-ink {
   --ink-x: 0;
@@ -12936,7 +12990,15 @@ article[data-decided] {
 .book-acts[data-n="3"] {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-.book-acts[data-n="3"] > .btn {
+/* (the bell among them looks as they do; on, it's as any that's on) */
+.book-acts > .ding {
+  justify-content: center;
+  font-size: var(--text-md);
+}
+.book-acts > .ding[aria-pressed="false"] {
+  color: var(--color-text);
+}
+.book-acts[data-n="3"] > :is(.btn, .ding) {
   flex-direction: column;
   justify-content: flex-start;
   gap: var(--space-1);
@@ -16020,6 +16082,10 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
 .wb-list-words strong:first-child {
   line-height: 1.35;
 }
+/* (words that stay together: they go to the next line whole. A box of its own: kept on a line by nowrap, Safari lets them out by a pixel or two) */
+.whole {
+  display: inline-block;
+}
 .wb-list:active,
 .wb-row:active,
 .wb-pick:active,
@@ -16132,6 +16198,19 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
 }
 .wb-row > svg:last-child {
   color: var(--color-text-3);
+}
+/* 等你回的 (T159, Waits.tsx): the lines where somebody waits for the shop's word */
+.wb-row[data-hot] {
+  font-weight: 800;
+}
+.wb-row[data-hot] > svg:first-child {
+  color: var(--gel-ink);
+}
+.wb-row small {
+  display: block;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 500;
 }
 .wb-row-low {
   color: var(--gel-ink);
@@ -16416,10 +16495,13 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
 .wb-ranked li > :first-child {
   flex: 1 1 0;
 }
+/* (one width for them all, so the names line up) */
 .wb-ranked li::before {
   content: counter(rank);
+  width: 1ch;
   color: var(--color-text-2);
   font-weight: 800;
+  text-align: center;
 }
 
 /* what came in: ink, a bar a day, today's lit */
@@ -17923,16 +18005,45 @@ div:has(> .gift-stage) + .gift-hint {
   flex-direction: column;
   gap: var(--space-4);
 }
-/* …at checkout: the row that says it's one, and what's said of it */
-.gift-ask {
+/* …at checkout: the button that says it's one, on the ticket's head (T159), and what's said of it */
+.gift-pick {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  min-height: var(--tap);
+  margin-right: calc(var(--space-1) * -1);
+  cursor: pointer;
+}
+.gift-pick input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.gift-pick-in {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  min-height: 72px;
-  margin: 0 var(--space-4);
-  padding: var(--space-3) 0;
-  border-bottom: 2px dashed var(--color-line);
-  cursor: pointer;
+  gap: 6px;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-paper) 84%, var(--brand));
+  color: var(--night);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+  transition:
+    background-color var(--dur-exit) var(--ease-out),
+    color var(--dur-exit) var(--ease-out);
+}
+.gift-pick:has(input:checked) .gift-pick-in {
+  background: var(--press);
+  color: var(--on-press);
+}
+.gift-pick:has(input:focus-visible) .gift-pick-in {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
 }
 .gift-ask-mark {
   display: grid;
@@ -17943,9 +18054,6 @@ div:has(> .gift-stage) + .gift-hint {
   border-radius: var(--r-pill);
   background: color-mix(in oklab, var(--gel-rose) 34%, var(--color-paper));
   color: color-mix(in oklab, var(--gel-pink) 58%, var(--night));
-}
-.gift-ask .choice-what {
-  flex: 1;
 }
 /* …on the shop's card of the order, and on its list */
 .gift-order {
@@ -17983,9 +18091,6 @@ div:has(> .gift-stage) + .gift-hint {
 .gift-for > .fact {
   flex: 1;
   min-width: 0;
-}
-.gift-ask .tick {
-  order: 1;
 }
 .gift-head {
   display: flex;
@@ -18147,6 +18252,9 @@ div:has(> .gift-stage) + .gift-hint {
     top: var(--head);
     margin: 0;
     padding: 0;
+  }
+  .page-room .day-pick {
+    padding-left: 0;
   }
 
   /* home */
@@ -18642,9 +18750,6 @@ div:has(> .gift-stage) + .gift-hint {
   }
   .page-form > .checkout-ticket > .checkout-part {
     padding: var(--space-6) var(--space-8);
-  }
-  .page-form > .checkout-ticket > .gift-ask {
-    padding: var(--space-3) var(--space-8);
   }
   .page-form > .checkout-ticket > .ticket-head {
     margin-top: var(--space-2);

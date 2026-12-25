@@ -27,7 +27,7 @@ import { ApiFail, booted, getMy, session, getShop, getShopGoods, keepShop, keptS
 import { clearOfDock, flyToCart } from "./fly";
 import { keptShopToo } from "./push";
 import { CartGood } from "./choose";
-import { askDay, dayAsked, DayRow } from "./Days";
+import { askDay, dayAsked, DayPick, DayRow } from "./Days";
 import { tilesOf } from "./Good";
 import { Nowhere } from "./NotFound";
 import { SectionTabs } from "./Tabs";
@@ -387,6 +387,12 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
   const tiles = tilesOf(all.filter((good) => (!pickup.active || good.left) && (!day || (hadOn(good, weekdayOf(day)) && !good.full?.includes(day)))));
   // searching: what's found, on one shelf
   const shelves: Shelf[] = query ? [{ key: "found", name: "", tiles, as: "row" }] : shelvesOf(tiles, shop.kind);
+  /** Its menu has parts, whose names are a row of their own: the days go first in it (T159), else they're a row themselves. (By all it sells: a day with one part of it keeps the row.) */
+  const inParts = !query && (shelves.length > 1 || (menuDays.length > 1 && shelvesOf(tilesOf(all), shop.kind).length > 1));
+  const pickDay = (one: string | null) => {
+    setMenuDay(one);
+    askDay(slug, one);
+  };
 
   const parts: Record<Part, () => JSX.Element | null> = {
     // its own goods, while they're taking orders: by shelf, each to its own page, and into the cart from its picture's corner
@@ -394,7 +400,7 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
       ? () => (
           <section class="shop-part" key="goods" data-part="goods">
             {/* (among shelves each says its own name, and the row of them which is where) */}
-            <h2 class={shelves.length > 1 ? "hidden-words" : "shop-part-title"}>{t("shopGoods")}</h2>
+            <h2 class={inParts ? "hidden-words" : "shop-part-title"}>{t("shopGoods")}</h2>
             {/* its own search, once there are a good many to look through */}
             {(store.next || tilesOf(store.goods).length >= SEARCH_FROM) && (
               <label class="search">
@@ -404,19 +410,14 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
             )}
             {/* (a day or a way remembered from home still holds here: said, with the way to clear it) */}
             {pickup.active && <PickupLine {...pickup} choices={choices} />}
-            {menuDays.length > 1 && !query && (
-              <DayRow
-                days={menuDays}
-                day={day}
-                onDay={(one) => {
-                  setMenuDay(one);
-                  askDay(slug, one);
-                }}
-              />
+            {menuDays.length > 1 && !query && !inParts && <DayRow days={menuDays} day={day} onDay={pickDay} />}
+            {query && catalog && <p class="hint">{tiles.length ? t("shopFound", { n: tiles.length }) : t("shopNoneFound")}</p>}
+            {inParts && (
+              <SectionTabs names={shelves.map((shelf) => shelf.name)} ids={shelves.map((shelf) => `shelf-${shelf.key}`)} label={t("shopGoods")}>
+                {menuDays.length > 1 && <DayPick days={menuDays} day={day} goods={all} onDay={pickDay} />}
+              </SectionTabs>
             )}
             {day && !query && catalog && !catalog.next && !tiles.length && <p class="hint">{t("daysNone")}</p>}
-            {query && catalog && <p class="hint">{tiles.length ? t("shopFound", { n: tiles.length }) : t("shopNoneFound")}</p>}
-            {shelves.length > 1 && <SectionTabs names={shelves.map((shelf) => shelf.name)} ids={shelves.map((shelf) => `shelf-${shelf.key}`)} label={t("shopGoods")} />}
             {shelves.map((shelf, nth) => (
               <Fragment key={shelf.key}>
               <section id={`shelf-${shelf.key}`} class="shelf">

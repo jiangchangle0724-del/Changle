@@ -70,6 +70,62 @@ test("定制 beside goods: a pill on the first screen and a door after the first
   await expect(page).toHaveURL(`/tuan/s/${slug}/custom`);
 });
 
+// 哪天要 (T159): a menu in parts with goods that aren't had every day: the days are the first button of the row of its parts,
+// which stays at the top, and behind it is what each day alone has.
+test("a menu in parts, and days: one row for both, a day picked in its sheet, and the row stays in reach", async ({ browser, request }) => {
+  const [SOUP, RICE] = ["冬瓜排骨汤", "腊味糯米鸡"];
+  const slug = `parts-${word()}`;
+  const ok = async (res: APIResponse) => {
+    expect(res.ok(), await res.text()).toBe(true);
+    return res;
+  };
+  await ok(await request.post("/tuan/api/admin/shops", { headers: as(SESSION.owner), data: { slug, name: "阿婆家（测试）", kind: "kitchen", about: "", contact: "微信 apo-test", pay: "现金", members: ["leader@example.com"] } }));
+  const store = await storeOf(request, slug);
+  const { offer } = (await (await request.get(`/tuan/api/my/offers/${store}/doc`, { headers })).json()) as MyOfferDoc;
+  const doc = offerDoc(Date.now() + DAY);
+  const [one] = doc.items;
+  const items = [
+    { ...one, name: SOUP, section: "汤", days: [2, 4] },
+    { ...one, name: RICE, section: "点心", days: [0, 6] },
+    ...["梅菜扣肉", "红烧狮子头", "手工水饺", "葱油饼", "卤牛肉"].map((name, at) => ({ ...one, name, section: at < 3 ? "招牌" : "小菜" })),
+  ];
+  await ok(await request.post(`/tuan/api/my/offers/${store}/doc`, { headers, data: { ...doc, items, slots: { days: [0, 1, 2, 3, 4, 5, 6], from: 0, to: 1440, length: 60, cap: 0, lead: 0, ahead: 8 }, title: offer.title, open: true } }));
+  const page = await phone(browser, { viewport: { width: 390, height: 844 } });
+  await page.goto(`/tuan/s/${slug}`);
+  const row = page.getByRole("navigation", { name: "店里的商品" });
+  const pick = row.getByRole("button", { name: "哪天要 任何一天" });
+  await expect(pick).toBeVisible();
+  await expect(page.getByRole("group", { name: "哪天要" })).toHaveCount(0);
+  await expect(row.locator(".tab")).toHaveText(["汤", "点心", "招牌", "小菜"]);
+  // (the lit part isn't under it, and the line is under the lit part)
+  await still(page);
+  const [box, lit, ink] = [(await pick.boundingBox())!, (await row.locator('.tab[aria-current="true"]').boundingBox())!, (await row.locator(".tab-ink").boundingBox())!];
+  expect(lit.x).toBeGreaterThanOrEqual(box.x + box.width - 1);
+  expect(Math.abs(ink.x - lit.x)).toBeLessThan(2);
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  await fits(page, "a menu in parts, with days");
+
+  await pick.click();
+  const sheet = page.getByRole("dialog", { name: "哪天要" });
+  await expect(sheet.locator(".row-btn", { hasText: SOUP }).first()).toContainText(/周二|周四|今天|明天/);
+  await expect(sheet.locator(".row-btn", { hasText: RICE }).first()).toContainText(/周六|周日|今天|明天/);
+  await expect(sheet).not.toContainText("梅菜扣肉");
+  await fits(page, "the days, and what each alone has");
+  await sheet.locator(".row-btn", { hasText: SOUP }).first().click();
+  await expect(sheet).toHaveCount(0);
+  await expect(row.locator('.day-pick[aria-pressed="true"]')).toBeVisible();
+  await expect(row.locator(".tab")).toHaveText(["汤", "招牌", "小菜"]);
+  await expect(page.locator(".good-cell", { hasText: RICE })).toHaveCount(0);
+  // down the page the row is at the top, with the day in it
+  await row.locator(".tab", { hasText: "小菜" }).click();
+  await expect(row.locator(".tab", { hasText: "小菜" })).toHaveAttribute("aria-current", "true");
+  await still(page);
+  await expect(row.locator(".day-pick")).toBeInViewport();
+  await row.locator(".day-pick").click();
+  await sheet.getByRole("button", { name: "任何一天" }).click();
+  await expect(row.locator(".tab")).toHaveText(["汤", "点心", "招牌", "小菜"]);
+});
+
 test("a long notice shows three lines, and the rest where it's tapped; a short one is just read", async ({ browser, request }) => {
   const { slug } = await shopOnly(request);
   await storeOf(request, slug);

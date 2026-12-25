@@ -23,8 +23,8 @@ import { said, saidAt, slotDayWords, t, type Key } from "../i18n";
 import { replaceAddress } from "../nav";
 import { IconCheck, IconClock, IconClose, IconNext, IconPin, IconPlus, IconSearch, money, qtyText, Skeleton } from "./common";
 import { confetti } from "./confetti";
-import { Desk, makesNow, notNews, sellsGoods, type DeskAt } from "./Desk";
-import { goodsSaid, TroublePanel, useMerchant } from "./My";
+import { Desk, isTaking, makesNow, notNews, sellsGoods, type DeskAt } from "./Desk";
+import { goodsSaid, offerState, TroublePanel, useMerchant } from "./My";
 import { useShopTalk } from "./ShopTalk";
 import { useWrite } from "./WriteDoor";
 import { TalkStrip } from "./TalkStrip";
@@ -168,6 +168,8 @@ function GoodsOrders({ desk }: { desk: DeskAt }) {
   }, [sure]);
 
   const now = page?.now ?? home.now;
+  /** There's something to order: a list that's up, or things made to order. */
+  const selling = isTaking(shop, now) || shop.offers.some((offer) => offerState(offer, now) === "soon") || !!shop.custom?.on;
   const orders = page?.orders ?? [];
   // (a card settling stands where it was)
   const standing = useMemo(() => orders.map((order) => settling.get(order.code) ?? order), [orders, settling]);
@@ -423,9 +425,10 @@ function GoodsOrders({ desk }: { desk: DeskAt }) {
         ) : !counts.all ? (
           <div class="wb-done">
             <h2>{t("wbNoneYet")}</h2>
-            <p class="hint">{t("wbNoneYetLine")}</p>
-            <a class="btn btn-primary" href={`${BASE}/my/shop?open=poster`}>
-              {t("shopPoster")}
+            {/* (nothing to order yet: that comes first) */}
+            <p class="hint">{t(selling ? "wbNoneYetLine" : "wbNoneSell")}</p>
+            <a class="btn btn-primary" href={selling ? `${BASE}/my/shop?open=poster` : `${BASE}/my/goods`}>
+              {t(selling ? "shopPoster" : "firstSell")}
             </a>
           </div>
         ) : (
@@ -527,7 +530,7 @@ function Card({ order, list, several, act, view, now, busy, done, fresh, came, a
                   <span>
                     {slot && day && timed && `${day.top} ${clockOf(slot.at)}–${clockOf(slot.end)} · `}
                     {order.post ? t("post") : order.how === "delivery" ? `${t("delivery")}${order.place ? ` ${said(order.place)}` : ""}` : order.place}
-                    {several && ` · ${list ? said(list) : t("shopGoods")}`}
+                    {several && list && ` · ${said(list)}`}
                   </span>
                 </>
               )}
