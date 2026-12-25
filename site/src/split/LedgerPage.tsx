@@ -17,6 +17,7 @@ import { flushSync } from "react-dom";
 import { useAccount } from "../account/AccountContext";
 import type { Lang } from "../i18n";
 import { reduced } from "../lib/motion";
+import { pageY, scrollPage } from "../lib/ownScroll";
 import { track } from "../lib/track";
 import { back, go, mark, useBackCloses } from "../router";
 import { useStore } from "../store";
@@ -263,10 +264,11 @@ export function LedgerPage({ id }: { id: string }) {
   useLayoutEffect(() => {
     if (covered || choosing) return;
     const keep = () => {
-      left.current[view] = window.scrollY;
+      left.current[view] = pageY();
     };
-    window.addEventListener("scroll", keep, { passive: true });
-    return () => window.removeEventListener("scroll", keep);
+    // (on its way down: the page may be scrolling in a box of its own, lib/ownScroll.ts)
+    window.addEventListener("scroll", keep, { passive: true, capture: true });
+    return () => window.removeEventListener("scroll", keep, { capture: true });
   }, [covered, choosing, view]);
   useLayoutEffect(() => {
     if (choosing) {
@@ -275,7 +277,7 @@ export function LedgerPage({ id }: { id: string }) {
     } else if (covered) {
       setLanded(NONE); // don't replay a glow interrupted by opening another expense
     } else {
-      window.scrollTo(0, left.current[view]);
+      scrollPage(left.current[view]);
       rollFrom.current = null; // consumed on mount, never reuse it after opening a different sheet
     }
   }, [covered, choosing, view]);
