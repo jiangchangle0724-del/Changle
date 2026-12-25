@@ -235,7 +235,7 @@ export function clipAt(tape: Tape, at: number): [from: number, to: number] | nul
 const FAST = 5;
 const FAST_MOVING = 3;
 /** 开头：镜头飞过去要一会儿，他站着等；结尾：站稳了让人看清楚。 */
-const HOLD_IN = 0.75;
+const HOLD_IN = 0.6;
 const HOLD_OUT = 0.55;
 
 export class Lesson {
