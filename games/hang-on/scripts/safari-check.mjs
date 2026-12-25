@@ -7,7 +7,7 @@
  *
  *   npx playwright install webkit      # 头一次
  *   npm run dev                        # 另一个终端
- *   npm run safari-check
+ *   npm run safari-check               # ONLY=lesson 只走叫陪练那一样
  *
  * 截图留在系统的临时目录。真的 iPhone 上手指、声音、震动这些它看不出来。
  */
@@ -24,6 +24,8 @@ const pw = await import(process.env.PLAYWRIGHT ?? 'playwright');
 const { webkit, devices } = pw.default ?? pw;
 const out = await mkdtemp(join(tmpdir(), 'hang-on-safari-'));
 const failures = [];
+/** ONLY=lesson,daily：只走这几样（改一处的时候不用等全套）。 */
+const only = process.env.ONLY?.split(',');
 const check = (name, ok, detail = '') => {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? ` (${detail})` : ''}`);
   if (!ok) failures.push(name);
@@ -184,13 +186,13 @@ async function walk(device, full, lang = 'zh') {
   check(`${who}：页面没报错`, !errors.length, errors.slice(0, 3).join('；'));
   await ctx.close();
 }
-await walk('iPhone 15 Pro landscape', true);
-await walk('iPhone SE landscape', false);
-await walk('iPhone 15 Pro', false);
+if (!only || only.includes('walk')) await walk('iPhone 15 Pro landscape', true);
+if (!only || only.includes('walk')) await walk('iPhone SE landscape', false);
+if (!only || only.includes('walk')) await walk('iPhone 15 Pro', false);
 // 英文的字长，也走一遍
-await walk('iPhone 15 Pro landscape', true, 'en');
-await walk('iPhone SE landscape', false, 'en');
-await walk('iPhone 15 Pro', false, 'en');
+if (!only || only.includes('walk')) await walk('iPhone 15 Pro landscape', true, 'en');
+if (!only || only.includes('walk')) await walk('iPhone SE landscape', false, 'en');
+if (!only || only.includes('walk')) await walk('iPhone 15 Pro', false, 'en');
 
 /** 掉到下面几层、又没摔死（12-22 Steve 的第二张截图，汤圆填渠）：底下冒一个键，点一下回检查点，不压着别的键。 */
 async function fell(device, lang) {
@@ -218,8 +220,8 @@ async function fell(device, lang) {
   }
   await ctx.close();
 }
-await fell('iPhone 15 Pro landscape', 'zh');
-await fell('iPhone SE landscape', 'en');
+if (!only || only.includes('fell')) await fell('iPhone 15 Pro landscape', 'zh');
+if (!only || only.includes('fell')) await fell('iPhone SE landscape', 'en');
 
 /** 叫陪练（12-24）：在一个地方摔了三次，他从屏幕底下探头问；点了他做一遍，放完换你。 */
 async function lesson(device, lang) {
@@ -259,9 +261,9 @@ async function lesson(device, lang) {
   check(`${who}：页面没报错`, !errors.length, errors.slice(0, 3).join('；'));
   await ctx.close();
 }
-await lesson('iPhone 15 Pro landscape', 'zh');
-await lesson('iPhone SE landscape', 'en');
-await lesson('iPhone 15 Pro', 'zh');
+if (!only || only.includes('lesson')) await lesson('iPhone 15 Pro landscape', 'zh');
+if (!only || only.includes('lesson')) await lesson('iPhone SE landscape', 'en');
+if (!only || only.includes('lesson')) await lesson('iPhone 15 Pro', 'zh');
 
 /** 派对夜（12-23）：大厅的卡片、记分板、领奖台、出的图。rounds：打几局（5 是一晚打完，看得到领奖台）。 */
 async function evening(device, lang, rounds) {
@@ -326,9 +328,9 @@ async function evening(device, lang, rounds) {
   check(`${who}：页面没报错`, !errors.length, errors.slice(0, 3).join('；'));
   await ctx.close();
 }
-await evening('iPhone 15 Pro landscape', 'zh', 5);
-await evening('iPhone SE landscape', 'en', 1);
-await evening('iPhone 15 Pro', 'zh', 1);
+if (!only || only.includes('evening')) await evening('iPhone 15 Pro landscape', 'zh', 5);
+if (!only || only.includes('evening')) await evening('iPhone SE landscape', 'en', 1);
+if (!only || only.includes('evening')) await evening('iPhone 15 Pro', 'zh', 1);
 
 /** 来追我（12-24）：到顶、起名字、出图；朋友点开链接、看谁追过、追完、回敬的图；发的人回来看到有人追过。 */
 async function chase(device, lang) {
@@ -400,9 +402,9 @@ async function chase(device, lang) {
   await A.ctx.close();
   await B.ctx.close();
 }
-await chase('iPhone 15 Pro landscape', 'zh');
-await chase('iPhone SE landscape', 'en');
-await chase('iPhone 15 Pro', 'zh');
+if (!only || only.includes('chase')) await chase('iPhone 15 Pro landscape', 'zh');
+if (!only || only.includes('chase')) await chase('iPhone SE landscape', 'en');
+if (!only || only.includes('chase')) await chase('iPhone 15 Pro', 'zh');
 
 /** 追今天的第一名（12-24）：大厅那一条、陪练带路的卡片、坐上第一、排行榜、有第一名的卡片、没追上。榜是假的（真的归 daily-check 管）。 */
 async function daily(device, lang) {
@@ -478,9 +480,9 @@ async function daily(device, lang) {
   }
   check(`${who}：页面没报错`, !errors.length, errors.slice(0, 3).join('；'));
 }
-await daily('iPhone 15 Pro landscape', 'zh');
-await daily('iPhone SE landscape', 'en');
-await daily('iPhone 15 Pro', 'zh');
+if (!only || only.includes('daily')) await daily('iPhone 15 Pro landscape', 'zh');
+if (!only || only.includes('daily')) await daily('iPhone SE landscape', 'en');
+if (!only || only.includes('daily')) await daily('iPhone 15 Pro', 'zh');
 
 /** 网站刚更新：前面放一个小代理，头 `left` 次要 `re` 的都说没有（不用 page.route：WebKit 里它拦过的会自己记着）。 */
 async function updated() {
@@ -538,7 +540,7 @@ async function updated() {
   door.closeAllConnections();
   door.close();
 }
-await updated();
+if (!only || only.includes('updated')) await updated();
 await browser.close();
 console.log(failures.length ? `safari-check: FAIL\n  ${failures.join('\n  ')}` : 'safari-check: PASS');
 process.exit(failures.length ? 1 : 0);
