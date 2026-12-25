@@ -23,8 +23,8 @@ const NAMES = {
 };
 /** what each one asks of you, in a few words on the card itself */
 const ASKS = {
-  truth: { zh: "老实回答一个问题", en: "Answer one question, honestly" },
-  dare: { zh: "做一件小挑战", en: "Take on one little challenge" },
+  truth: { zh: "老实回答一个问题", en: "Answer one question honestly" },
+  dare: { zh: "做一件小挑战", en: "Do one small challenge" },
   secret: { zh: "只有你看得到问题", en: "Only you see the question" },
 };
 export const kindName = (k: CardKind, lang: Lang) => NAMES[k][lang];

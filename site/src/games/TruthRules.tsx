@@ -9,7 +9,7 @@ const rulesFor = (net: boolean): Rule[] => [
   {
     icon: Dices,
     zh: ["转瓶子", net ? "轮到谁，谁在自己手机上拨，所有手机一起转。指到谁，谁上，TA 接着转下一轮。" : "手机放桌子中间，用手拨或点按钮。指到谁，谁上，TA 接着转下一轮。"],
-    en: ["Spin", net ? "Whoever's turn it is flicks the bottle on their phone and every phone spins. The one it picks is up, and spins next." : "Phone in the middle of the table: flick the bottle or tap the button. The one it picks is up, and spins next."],
+    en: ["Spin", net ? "On your turn, flick the bottle on your phone. It spins on every phone. The person it points to plays, and then spins next." : "Put the phone in the middle of the table. Flick the bottle or tap the button. The person it points to plays, and then spins next."],
   },
   {
     icon: Armchair,
@@ -20,46 +20,46 @@ const rulesFor = (net: boolean): Rule[] => [
         : "按住桌边的小人，拖到 TA 坐的地方，瓶子就真的指着那个人，题卡也会写出「左边的人」是谁。有人来了、有人先走了，在右上角菜单的「这桌的人」里改。",
     ],
     en: [
-      "Match your real seats",
+      "Put everyone in their real seat",
       net
-        ? "You're at the bottom of your own phone. The host holds someone and drags them to where they really sit; then the bottle points right at them on every phone, and a card says who is on your left."
-        : "Hold someone at the table and drag them to where they really sit; then the bottle points at them, and a card says who is on your left. Someone comes or goes? The menu at the top right, People.",
+        ? "You are always at the bottom of your own phone. The host can hold a person and drag them to where they really sit. Then the bottle points at the real person on every phone, and cards say who is on your left."
+        : "Hold a person at the table and drag them to where they really sit. Then the bottle points at the real person, and cards say who is on your left. When someone comes or leaves, open the menu at the top right and tap People.",
     ],
   },
   {
     icon: Layers,
     zh: ["选一张", "真心话老实答，大冒险照着做。选不出来就听天由命。"],
-    en: ["Pick a card", "Truth: answer honestly. Dare: do it. Can't decide? Surprise me."],
+    en: ["Pick a card", "Truth: answer honestly. Dare: do what it says. Can't decide? Tap “Surprise me.”"],
   },
   {
     icon: RefreshCw,
     zh: ["做到，或认罚", "卡片往右滑是做到了，往左滑是认罚，按钮也一样。每人每局能换一次题。"],
-    en: ["Do it, or pay up", "Swipe the card right when it's done, left to take the penalty, or use the buttons. One swap each a game."],
+    en: ["Do it, or take the penalty", "Did it? Swipe the card right. Don't want to? Swipe it left and take the penalty. The buttons do the same. Everyone can swap one card per game."],
   },
   {
     icon: Hand,
     zh: ["碰到别人的题", "对方可以不愿意，那就问左边下一个。都不愿意，抽到的人认罚。"],
-    en: ["Dares that touch someone", "They can say no; ask the next person on your left. If everyone says no, whoever drew it pays."],
+    en: ["Dares that touch someone", "The other person can say no. Then ask the next person on your left. If everyone says no, you take the penalty."],
   },
   {
     icon: Ear,
     zh: ["悄悄话", "按住看题，只给自己看。大声说一个在座的名字，再抛硬币：正面公开问题，反面保密，被点名的人认罚才能看。"],
-    en: ["Whisper", "Hold to read it, just you. Say one name at the table out loud, then toss a coin: heads, everyone sees the question; tails, only the one named can, for a penalty."],
+    en: ["Whisper", "Hold the button to read the question. Only you can see it. Say one person's name out loud. Then a coin is tossed. Heads: everyone sees the question. Tails: it stays secret, but the person you named can take the penalty to see it."],
   },
   {
     icon: ImageDown,
     zh: ["存图", "哪张题好笑，点卡片上的「存图」，做成图片发给朋友或者小红书，还能加一张现场照片。这一轮玩完，刚才那张还在大按钮上面。图片和照片都只在你手机上，你发了才会出去。"],
-    en: ["Save", "A card worth sharing? Save makes it a picture to send, with a photo of the moment if you like. After the round it's still there, just above the main button. It all stays on your phone until you send it."],
+    en: ["Save", "Is a card funny? Tap “Save” on it to make a picture for your friends. You can add a photo too. After the round, the last card is still above the big button. Everything stays on your phone until you send it."],
   },
   {
     icon: Thermometer,
     zh: ["尺度", net ? "桌主定：温和、辣、特辣，每档只抽自己这档的题。" : "温和、辣、特辣，每档只抽自己这档的题。"],
-    en: ["Heat", `${net ? "The host sets it: mild" : "Mild"}, spicy or extreme. Each deals only its own cards.`],
+    en: ["Level", `${net ? "The host chooses: Mild" : "Mild"}, Spicy or Extreme. Each level has its own cards.`],
   },
   {
     icon: ShieldCheck,
     zh: [net ? "我的底线" : "每人底线", net ? "不想碰的题在自己手机上关掉，抽到你时会跳过，别人看不到。" : "谁有不想碰的题，在「这桌的人」里替 TA 关掉，抽到 TA 时会跳过。"],
-    en: [net ? "My limits" : "Limits", net ? "Switch off what you'd rather skip on your own phone. Your cards steer clear, and nobody else sees." : "Under People, switch off what someone would rather skip. Their cards steer clear."],
+    en: [net ? "My limits" : "Limits", net ? "On your own phone, turn off the kinds of cards you don't want. You will never get them, and nobody else can see this." : "If someone doesn't want some kinds of cards, open People and turn them off. That person will never get them."],
   },
 ];
 
