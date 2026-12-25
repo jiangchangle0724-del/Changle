@@ -101,6 +101,17 @@ describe("POST /go/api/handoff", () => {
     expect(await takeHandoff(env.CACHE, today(), "vpl", 0)).toBeNull();
   });
 
+  it("takes Aberdeen Centre's page, which isn't a feed, and the run reads it (Cloudflare can't fetch it itself)", async () => {
+    // (the job's first night, 25 December 2026: refused as "not a library's events feed", and the job failed)
+    const d = today();
+    const res = await post(`source=aberdeen-centre&date=${d}&part=0`, aberdeen);
+    expect([res.status, await res.json()]).toEqual([200, { ok: true, source: "aberdeen-centre", date: d, part: 0, bytes: aberdeen.length, read: false }]);
+    const asked = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("asked the site"));
+    const { log } = await fetchStep(keyed, { runId: d, source: "aberdeen-centre", part: 0 });
+    expect(log).toMatchObject({ via: "handoff", error: null, found: 3 });
+    expect(asked).not.toHaveBeenCalled();
+  });
+
   it("413 above the size limit, whether the body says its length or not", async () => {
     const d = today();
     const declared = await post(`source=vpl&date=${d}&part=0`, "{}", { authorization: `Bearer ${KEY}`, "content-length": String(HANDOFF_MAX_BYTES + 1) });
@@ -125,6 +136,8 @@ describe("POST /go/api/handoff", () => {
       [`source=vpl&date=${d}&part=0`, "", "body: not a library's events feed"],
       [`source=vpl&date=${d}&part=0`, JSON.stringify([vpl]), "body: not a library's events feed"],
       [`source=vpl&date=${d}&part=0`, '<?xml version="1.0"?><rss version="2.0"><channel><title>News</title></channel></rss>', "body: not a library's events feed"],
+      [`source=aberdeen-centre&date=${d}&part=0`, "<html>Checking your browser</html>", "body: not Aberdeen Centre's events page"],
+      [`source=aberdeen-centre&date=${d}&part=0`, vpl, "body: not Aberdeen Centre's events page"],
       [`source=luma-vancouver&date=${d}&part=0`, vpl, "source: one of vpl, rpl, aberdeen-centre"],
       [`source=constructor&date=${d}&part=0`, vpl, "source: one of vpl, rpl, aberdeen-centre"],
       [`date=${d}&part=0`, vpl, "source: one of vpl, rpl, aberdeen-centre"],

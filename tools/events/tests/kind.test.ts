@@ -1,7 +1,7 @@
 // A category from an event's own name (src/kind.ts), for the ones nobody gave one: the names are
 // the published list's on 10 December 2026, where 42 events had no category.
 import { describe, expect, it } from "vitest";
-import { kindFromName, withName } from "../src/kind";
+import { kindFromChinese, kindFromName, withName } from "../src/kind";
 import { placeText } from "../src/quality";
 
 describe("an event nobody gave a category", () => {
@@ -33,6 +33,26 @@ describe("an event nobody gave a category", () => {
     expect(said("Family Board Game Night")).toBe("family");
     expect(said("周末亲子手工市集")).toBe("family");
     expect(said("圣诞市集")).toBe("festivals");
+  });
+
+  it("or the one its Chinese name says, when its own name is a band's or says nothing", () => {
+    const said = (title: string, titleZh: string | null) => withName(null, title, null, titleZh);
+    expect(said("SHIELD / BRYNA MAEVE", "SHIELD / BRYNA MAEVE 音乐演出")).toBe("concerts");
+    expect(said("JM6", "JM6 爵士乐现场")).toBe("concerts");
+    expect(said("Open Mic", "脱口秀开放麦")).toBe("shows");
+    expect(said("🎍 Open English Conversation – New Year’s Day Special", "元旦英语对话专场")).toBe("social");
+    expect(said("Scrabble Club", "Scrabble 拼字游戏俱乐部")).toBe("social");
+    expect(said("Reading and Critiquing Session", "阅读与评论环节")).toBe("arts");
+    expect(said("FLAMES @ STEELERS", "FLAMES @ STEELERS 冰球比赛")).toBe("outdoors");
+    expect(said("MAN U VIEWING PARTY - THURSDAY JAN 7TH - 1PM", "曼联足球观赛派对")).toBe("social");
+    expect(said("New Year’s Eve Three Course Menu", "跨年三道菜晚宴")).toBe("food");
+    // its own name first
+    expect(said("Happy Hour Comedy", "欢乐时光音乐演出")).toBe("shows");
+    // help and services stay without; so does one with no Chinese yet
+    for (const zh of ["老年人技术辅导", "新移民安置服务", "移动图书馆", "青少年大使项目", "Imagination Station 创意站"]) expect(kindFromChinese(zh)).toBeNull();
+    expect(said("JM6", null)).toBeNull();
+    // one that has a category keeps it
+    expect(withName("food", "New Year’s Eve Gala", "ai", "跨年音乐演出")).toBe("food");
   });
 
   it("stays without when its name doesn't say: a class, a clinic, help, a bare name", () => {
