@@ -1025,7 +1025,6 @@ export const W = {
   undoLast: { zh: "撤销最后一笔", en: "Undo the last one" },
   // (under the picture, until an amount has been pushed across once; and when only your part of it is drawn)
   pushHint: { zh: "钱转了？把金额推到对方那边", en: "Paid? Push the amount across" },
-  graphMine: { zh: "图里只画和你有关的，全部在下面", en: "Only yours are drawn. All of them are below" },
   // (under a transfer in the list, what opening it is for)
   rowRemind: { zh: "点开提醒一下", en: "Tap to send a reminder" },
   rowPay: { zh: "点开看怎么付", en: "Tap to see how to pay" },
