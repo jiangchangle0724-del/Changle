@@ -1496,6 +1496,30 @@ rest. 定制 has had the same since T84.
   be shown. The report has them as 店里记的单.
 * **An example shop's** can be tried: it goes on that phone's list, and nothing is sent.
 
+## 贴名单
+
+A 接龙 in a group chat is a page of orders, and typing thirty of them out was an evening's work. 记一单's first line takes the whole
+roster, pasted (Steve's "继续", 2026-12-25, T147; `ui/ChainSheet.tsx`, a script of its own with its words, `i18n-chain.ts`).
+
+- **It's read on the phone, by rules** (`src/engine/chain-read.ts`), against the list's own goods, and sent nowhere: a roster is
+  people's names and numbers. It knows WeChat's numbered rows, the goods numbered over them, messages copied out of a chat, and a
+  spreadsheet's; a good by any part of its name, its other names and traditional characters (`alike.ts`), or the letter or number
+  the list above gave it; `大米2`, `2袋大米`, `大米x2 鸡蛋x1`, `各1份`, `全要`, `一磅半`, `半打`, `同上`; and beside them where
+  they'll get it, an address, a number, 已付, when they'll come, no onions. A number between two goods is whichever's it stands
+  closer to, or is counted by, or as the rest of the row is written (`isLast`).
+  Where a name may run into a good (`老孙头小贝 四份`) the row is read both ways, and the reading that leaves no number over is kept.
+- **What isn't clear is asked, never guessed at**: 饺子 where there are three kinds, 豆腐 where there's none (it's read as a
+  thing too, so its number doesn't go to the good beside it: `others`), 冬瓜排骨汤 where the soup is 玉米排骨汤, kilos of what's
+  sold by the pound. The rows to be asked about come first, a tap to answer; the words each person wrote stand under what was read in them;
+  any row opens as 记一单 does, to be put right. What the first ones take is off the shelf for the rest.
+- **Nobody is written down twice.** Each line is sent under a key made of its own words (`rowKeys`), so a second tap after the
+  signal dropped, or the same roster pasted tomorrow with more people in it, from any of the shop's phones, adds only what's new. Who's
+  in the list already (`GET /tuan/api/my/offers/<id>/write`, for those who may see the shop's customers) is left unticked. The same
+  name twice in a roster is offered as one order. A shop's own goods are sold for ever, so there the day is in the key too.
+- They're sent one after another through 记一单's own address, in the roster's order. At the end: how many, what there is to get
+  ready, and 复制每人多少钱, the text a group's leader otherwise works out by hand.
+- **One read wrong** goes into `tests/chain-read.test.ts` first, with made-up names, then into the rules.
+
 ## 订单批量操作
 
 On a group buy's orders (Steve's "继续", 2026-12-04; `MyOffer.tsx`), 批量处理 puts a box on each order
@@ -1643,7 +1667,7 @@ first thing an empty editor offers, a new group buy's and a shop's own goods', i
   line ends with); a name with its price on the line below; `原价$20 特价$16`, `$22→$18`; `50个/袋`, `2个一份`, `约2lb一块`,
   by the pound or the 100 g; sizes on one line or under one name, which are its options; 第二件半价, 买二送一; 限量, 每人限,
   售罄; 过敏原 and 规格 lines; headings as sections; rows copied from a spreadsheet, by their headings or without. Other
-  people's orders after the list (WeChat's 接龙) are left alone, and so is what isn't goods. What can't be made out is
+  people's orders after the list (WeChat's 接龙) are left alone (贴名单 reads those), and so is what isn't goods. What can't be made out is
   shown as left out, never guessed at.
 - **What else it says** (`src/engine/terms.ts`), each a line with a tick: the group buy's name, when it closes (the next
   such day in Vancouver; the time that stands by the word), pickup places with their area and hours, what bringing it

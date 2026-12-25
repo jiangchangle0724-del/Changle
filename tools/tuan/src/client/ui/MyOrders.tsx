@@ -197,18 +197,17 @@ function GoodsOrders({ desk }: { desk: DeskAt }) {
   const write = useWrite({
     shop,
     say,
-    onWrote: (order) => {
-      if (!looking) notNews(order.offerId);
-      setPage((was) => {
-        if (!was) return was;
+    onWrote: (orders, shown) => {
+      if (!looking) notNews(orders);
+      setPage((was) => was && orders.reduce((page, order) => {
         // (tried at an example shop, it's the next one of its list on this phone)
-        const seq = order.seq || 1 + Math.max(0, ...was.orders.map((one) => (one.offerId === order.offerId ? one.seq : 0)));
-        return { ...was, orders: [{ ...order, seq }, ...was.orders.filter((one) => one.code !== order.code)] };
-      });
-      setArrived((had) => new Set([...had, order.code]));
+        const seq = order.seq || 1 + Math.max(0, ...page.orders.map((one) => (one.offerId === order.offerId ? one.seq : 0)));
+        return { ...page, orders: [{ ...order, seq }, ...page.orders.filter((one) => one.code !== order.code)] };
+      }, was));
+      setArrived((had) => new Set([...had, ...orders.map((order) => order.code)]));
       follow();
       // (brought in sight, where this view has it: among many it would seem to have gone nowhere)
-      setTimeout(() => document.getElementById(`desk-${order.code}`)?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }), 60);
+      if (shown) setTimeout(() => document.getElementById(`desk-${orders[0].code}`)?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }), 60);
     },
   });
 

@@ -188,10 +188,10 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       setToast(text);
       setTell(text && act ? { text, act } : null);
     },
-    onWrote: (order) => {
+    onWrote: (orders) => {
       // (nobody has just ordered: it doesn't ring)
-      known.current?.add(order.code);
-      notNews(order.offerId);
+      for (const order of orders) known.current?.add(order.code);
+      notNews(orders);
       void load();
     },
   });

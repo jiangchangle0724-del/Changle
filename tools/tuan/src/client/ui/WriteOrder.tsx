@@ -2,6 +2,7 @@
 // first, a tap a thing; then whose it is, how they get it and whether it's paid for. It's priced on the phone by the server's
 // own rules (src/engine/write.ts), so what it says is what it comes to.
 import "../i18n-write";
+import type { ComponentChildren } from "preact";
 import { useMemo, useRef, useState } from "preact/hooks";
 import type { WritePage } from "../../api";
 import { deskOrder, type DeskOrder } from "../../engine/desk";
@@ -16,11 +17,12 @@ import { plainOf, useAlike } from "../alike";
 import { ApiFail, getWritable, newKey, photoUrl, writeOrderDown } from "../api";
 import { cents } from "../cents";
 import { amountOf, said, slotDayWords, t, type Key } from "../i18n";
-import { IconBack, IconPlus, IconSearch, money, priceText, qtyText, Sheet, Skeleton, Stepper } from "./common";
+import { IconBack, IconNext, IconPlus, IconSearch, IconTalk, money, priceText, qtyText, Sheet, Skeleton, Stepper } from "./common";
 import { DealLines } from "./Deals";
 import { tick as felt } from "./haptic";
 import { IconBox } from "./icons-my";
 import { TroublePanel, useMerchant } from "./My";
+import { useSoon } from "./soon";
 
 /** A list this long has a search over it. */
 const FIND_FROM = 9;
@@ -28,30 +30,81 @@ type Bad = "name" | "phone" | "address" | "less";
 type Why = ApiFail["code"];
 const PROBLEM: Partial<Record<Why, Key>> = { full: "wrErrFull", limit: "wrErrMany", network: "netDown", price: "wrErrMoved", item: "wrErrMoved", how: "wrErrMoved", slot: "wrErrMoved", busy: "wrErrMoved" };
 
-/** `offerId`: the list it's opened from; `example`: an example shop's, where nothing of it is sent. */
-export function WriteOrder({ slug, offerId, example, onClose, onWrote }: { slug: string; offerId?: string; example: boolean; onClose: () => void; onWrote: (order: DeskOrder, written: Written, book: OfferBook) => void }) {
+/** What's been typed of one: whose it is and the rest, as it stands in the fields. */
+export interface WriteDraft {
+  cart: Readonly<Record<string, number>>;
+  name: string;
+  phone: string;
+  wechat: string;
+  /** "p:<pickup point>", "r:<delivery area>", or "" for the list's first */
+  place: string;
+  address: string;
+  slot: string;
+  note: string;
+  less: string;
+  paid: boolean;
+  handed: boolean;
+}
+export const BLANK: WriteDraft = { cart: {}, name: "", phone: "", wechat: "", place: "", address: "", slot: "", note: "", less: "", paid: false, handed: false };
+
+/** The ways to get it, as they're picked. */
+export const placesOf = (book: OfferBook): { id: string; words: string }[] => [
+  ...book.points.map((point) => ({ id: `p:${point.id}`, words: said(point.name) })),
+  ...book.rules.map((rule) => ({ id: `r:${rule.id}`, words: `${t(rule.kind === "post" ? "post" : "delivery")} · ${said(rule.label)}` })),
+];
+/** …and what the server is sent of it. `less`: what's taken off, or null where it isn't an amount. */
+export function inputOf(draft: WriteDraft, book: OfferBook, now: number): { input: WriteInput; less: number | null; brought: boolean } {
+  const { lines } = priceCart(book.items.map((item) => ({ ...item, price: priceAt(item, now) })), draft.cart, []);
+  const places = placesOf(book);
+  const place = places.find((one) => one.id === draft.place)?.id ?? places[0]?.id ?? "";
+  const brought = place.startsWith("r:");
+  const less = draft.less.trim() ? cents(draft.less) : 0;
+  const input: WriteInput = {
+    lines: lines.map(({ item, qty }) => ({ itemId: item.id, qty })),
+    name: draft.name.trim(),
+    phone: draft.phone.trim(),
+    wechat: draft.wechat.trim(),
+    how: brought ? "delivery" : "pickup",
+    ...(brought ? { ruleId: place.slice(2) } : { pickupId: place.slice(2) }),
+    address: brought ? draft.address.trim() : "",
+    slot: draft.slot ? Number(draft.slot) : null,
+    note: draft.note.trim(),
+    less: less ?? 0,
+    paid: draft.paid,
+    handed: draft.handed,
+  };
+  return { input, less, brought };
+}
+/** What an order comes to, cents. */
+export const comesTo = ({ goods, fee, off, gst, pst }: Written["taken"]): number => goods + fee - off + gst + pst;
+/** Why one can't be written down, in words. */
+export function whyNot(why: Why, book: OfferBook, items?: readonly { id: string; left: number }[]): string {
+  const gone = items?.[0] && book.items.find((item) => item.id === items[0].id);
+  return why === "soldout" && gone ? t("wrErrGone", { name: fullName(gone), q: amountOf(gone.unit, items![0].left) }) : t(PROBLEM[why] ?? "failed");
+}
+/** An example shop's, on this phone's list alone. */
+export function pretended({ taken, paid, handed }: Written, { offer }: OfferBook, key: string): DeskOrder {
+  const at = Date.now();
+  return deskOrder(
+    {
+      code: key, offerId: offer.id, seq: 0, rev: 0, name: taken.name, phone: taken.phone, wechat: taken.wechat, how: taken.how, pickupId: taken.pickupId, ruleId: taken.ruleId, address: taken.address, note: taken.note,
+      status: "confirmed", paidAt: paid ? at : null, pickedAt: handed ? at : null, track: "", goods: taken.goods, fee: taken.fee, final: taken.final, refunded: 0, off: taken.off, deals: taken.deals, dealCode: "", pieces: taken.pieces,
+      createdAt: at, updatedAt: at, lines: taken.lines.map((line) => ({ ...line, actual: null })), slotAt: taken.slot?.at ?? null, slotEnd: taken.slot?.end ?? null, gst: taken.gst, pst: taken.pst, point: taken.point, rule: taken.rule,
+    },
+    taken.name,
+    false,
+  );
+}
+
+/** `offerId`: the list it's opened from; `example`: an example shop's, where nothing of it is sent; `onMany`: a whole roster of them (ChainSheet.tsx). */
+export function WriteOrder({ slug, offerId, example, onClose, onWrote, onMany }: { slug: string; offerId?: string; example: boolean; onClose: () => void; onWrote: (order: DeskOrder, written: Written, book: OfferBook) => void; onMany: (orders: DeskOrder[]) => void }) {
   const { page, trouble, load } = useMerchant<WritePage>(`/my/shops/${slug}/write`, () => getWritable(slug));
   const [chosen, setChosen] = useState(offerId ?? "");
-  const [cart, setCart] = useState<Readonly<Record<string, number>>>({});
-  const [who, setWho] = useState(false);
-  const [typed, setTyped] = useState("");
-  const alike = useAlike(typed);
-  const [form, setForm] = useState({ name: "", phone: "", wechat: "", place: "", address: "", slot: "", note: "", less: "", paid: false, handed: false });
-  const [bad, setBad] = useState<ReadonlySet<Bad>>(new Set());
-  const [busy, setBusy] = useState(false);
-  const [says, setSays] = useState<string | null>(null);
+  const [chain, setChain] = useState<typeof import("./ChainSheet") | null>(null);
+  const { coming, get } = useSoon(() => import("./ChainSheet"), true);
   // (sent twice, it's written down once)
   const key = useRef(newKey());
-  const box = useRef<HTMLDivElement>(null);
-
-  const now = page?.now ?? Date.now();
   const book = page?.books.find((one) => one.offer.id === chosen) ?? page?.books[0];
-  const goods = useMemo(() => {
-    if (!book) return [];
-    const wanted = plainOf(typed.trim());
-    return book.items.filter((item) => !wanted || plainOf(fullName(item)).includes(wanted) || asCompared(fullName(item)).includes(asCompared(typed)));
-  }, [book, typed, alike]);
-  const days = useMemo(() => (book ? writeDays(book, now) : null), [book, now]);
 
   if (!page || !book)
     return (
@@ -59,8 +112,70 @@ export function WriteOrder({ slug, offerId, example, onClose, onWrote }: { slug:
         {trouble ? <TroublePanel trouble={trouble} onRetry={() => void load()} /> : !page ? <Skeleton /> : <p class="hint">{t("wrNoList")}</p>}
       </Sheet>
     );
+  if (chain) return <chain.ChainSheet slug={slug} books={page.books} first={book.offer.id} now={page.now} example={example} onClose={onClose} onWrote={onMany} />;
+  return (
+    <WriteForm
+      title={t("writeGo")}
+      books={page.books}
+      book={book}
+      now={page.now}
+      word={(m) => t("wrSave", { m })}
+      above={
+        <button type="button" class="write-chain" aria-busy={coming ? "true" : undefined} onClick={() => get((part) => setChain(part), () => undefined)}>
+          <IconTalk size={20} />
+          <span>
+            <strong>{t("wrChain")}</strong>
+            <span class="hint">{t("wrChainHint")}</span>
+          </span>
+          <IconNext size={18} />
+        </button>
+      }
+      onBook={setChosen}
+      onClose={onClose}
+      onSave={async (input, read) => {
+        if (example) return onWrote(pretended(read, book, key.current), read, book);
+        try {
+          onWrote((await writeOrderDown(book.offer.id, { ...input, key: key.current })).order, read, book);
+        } catch (e) {
+          void load();
+          throw e;
+        }
+      }}
+    />
+  );
+}
 
-  const set = (more: Partial<typeof form>, ...fixed: Bad[]) => {
+/** The two steps on one sheet: what's in it, then whose it is. `start`: one that's half written already (a row of a roster); `onBook`: there's a choice of lists. */
+export function WriteForm({ title, books, book, now, start = BLANK, word, above, onBook, onClose, onSave }: {
+  title: string;
+  books: readonly OfferBook[];
+  book: OfferBook;
+  now: number;
+  start?: WriteDraft;
+  /** the last button, with what it comes to */
+  word: (m: string) => string;
+  above?: ComponentChildren;
+  onBook?: (offerId: string) => void;
+  onClose: () => void;
+  onSave: (input: WriteInput, read: Written, draft: WriteDraft) => void | Promise<void>;
+}) {
+  const [cart, setCart] = useState(start.cart);
+  const [who, setWho] = useState(false);
+  const [typed, setTyped] = useState("");
+  const alike = useAlike(typed);
+  const [form, setForm] = useState<WriteDraft>(start);
+  const [bad, setBad] = useState<ReadonlySet<Bad>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const [says, setSays] = useState<string | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+
+  const goods = useMemo(() => {
+    const wanted = plainOf(typed.trim());
+    return book.items.filter((item) => !wanted || plainOf(fullName(item)).includes(wanted) || asCompared(fullName(item)).includes(asCompared(typed)));
+  }, [book, typed, alike]);
+  const days = useMemo(() => writeDays(book, now), [book, now]);
+
+  const set = (more: Partial<WriteDraft>, ...fixed: Bad[]) => {
     setForm((was) => ({ ...was, ...more }));
     setSays(null);
     if (fixed.length) setBad((was) => new Set([...was].filter((one) => !fixed.includes(one))));
@@ -71,32 +186,18 @@ export function WriteOrder({ slug, offerId, example, onClose, onWrote }: { slug:
     setCart((had) => ({ ...had, [item.id]: qty }));
   };
   const priced = priceCart(book.items.map((item) => ({ ...item, price: priceAt(item, now) })), cart, book.deals.filter((deal) => deal.kind === "spend"));
-  const places = [...book.points.map((point) => ({ id: `p:${point.id}`, words: said(point.name) })), ...book.rules.map((rule) => ({ id: `r:${rule.id}`, words: `${t(rule.kind === "post" ? "post" : "delivery")} · ${said(rule.label)}` }))];
+  const places = placesOf(book);
+  const draft: WriteDraft = { ...form, cart };
+  const { input, less, brought } = inputOf(draft, book, now);
   const place = places.find((one) => one.id === form.place)?.id ?? places[0]?.id ?? "";
-  const brought = place.startsWith("r:");
-  const less = form.less.trim() ? cents(form.less) : 0;
-  const input: WriteInput = {
-    lines: priced.lines.map(({ item, qty }) => ({ itemId: item.id, qty })),
-    name: form.name.trim(),
-    phone: form.phone.trim(),
-    wechat: form.wechat.trim(),
-    how: brought ? "delivery" : "pickup",
-    ...(brought ? { ruleId: place.slice(2) } : { pickupId: place.slice(2) }),
-    address: brought ? form.address.trim() : "",
-    slot: form.slot ? Number(form.slot) : null,
-    note: form.note.trim(),
-    less: less ?? 0,
-    paid: form.paid,
-    handed: form.handed,
-  };
   // (what it comes to, before whose it is has been said)
   const shown = writeOrder({ ...input, name: input.name || "-", phone: "", address: input.address || "-" }, book, now);
-  const owed = shown.ok ? shown.taken.goods + shown.taken.fee - shown.taken.off + shown.taken.gst + shown.taken.pst : priced.total;
+  const owed = shown.ok ? comesTo(shown.taken) : priced.total;
   // (something in it goes on the scale first)
   const about = (amount: number) => `${priced.estimate ? "≈ " : ""}${money(amount)}`;
 
   async function save() {
-    const read = writeOrder(input, book!, now);
+    const read = writeOrder(input, book, now);
     const wrong = new Set<Bad>();
     if (!input.name) wrong.add("name");
     if (less === null || (!read.ok && read.error === "less")) wrong.add("less");
@@ -107,35 +208,15 @@ export function WriteOrder({ slug, offerId, example, onClose, onWrote }: { slug:
       setTimeout(() => box.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(), 0);
       return;
     }
-    if (!read.ok) return refuse(read.error, read.items);
+    if (!read.ok) return setSays(whyNot(read.error, book, read.items));
     felt();
-    if (example) return onWrote(pretended(read, book!), read, book!);
     setBusy(true);
     try {
-      onWrote((await writeOrderDown(book!.offer.id, { ...input, key: key.current })).order, read, book!);
+      await onSave(input, read, draft);
     } catch (e) {
-      if (e instanceof ApiFail) refuse(e.code, e.detail.items);
-      else setSays(t("failed"));
+      setSays(e instanceof ApiFail ? whyNot(e.code, book, e.detail.items) : t("failed"));
       setBusy(false);
-      void load();
     }
-  }
-  function refuse(why: Why, items?: readonly { id: string; left: number }[]) {
-    const gone = items?.[0] && book!.items.find((item) => item.id === items[0].id);
-    setSays(why === "soldout" && gone ? t("wrErrGone", { name: fullName(gone), q: amountOf(gone.unit, items![0].left) }) : t(PROBLEM[why] ?? "failed"));
-  }
-  /** An example shop's, on this phone's list alone. */
-  function pretended({ taken, paid, handed }: Written, { offer }: OfferBook): DeskOrder {
-    const at = Date.now();
-    return deskOrder(
-      {
-        code: key.current, offerId: offer.id, seq: 0, rev: 0, name: taken.name, phone: taken.phone, wechat: taken.wechat, how: taken.how, pickupId: taken.pickupId, ruleId: taken.ruleId, address: taken.address, note: taken.note,
-        status: "confirmed", paidAt: paid ? at : null, pickedAt: handed ? at : null, track: "", goods: taken.goods, fee: taken.fee, final: taken.final, refunded: 0, off: taken.off, deals: taken.deals, dealCode: "", pieces: taken.pieces,
-        createdAt: at, updatedAt: at, lines: taken.lines.map((line) => ({ ...line, actual: null })), slotAt: taken.slot?.at ?? null, slotEnd: taken.slot?.end ?? null, gst: taken.gst, pst: taken.pst, point: taken.point, rule: taken.rule,
-      },
-      taken.name,
-      false,
-    );
   }
 
   const problem = (which: Bad, words: Key) => bad.has(which) && <span class="problem">{t(words)}</span>;
@@ -147,7 +228,7 @@ export function WriteOrder({ slug, offerId, example, onClose, onWrote }: { slug:
   const n = priced.lines.length;
   return (
     <Sheet
-      title={t("writeGo")}
+      title={title}
       onClose={onClose}
       footer={
         <>
@@ -158,7 +239,7 @@ export function WriteOrder({ slug, offerId, example, onClose, onWrote }: { slug:
           )}
           {who ? (
             <button type="button" class="btn btn-primary btn-block" disabled={busy} aria-busy={busy} onClick={() => void save()}>
-              {busy ? t("wrSaving") : t("wrSave", { m: about(owed) })}
+              {busy ? t("wrSaving") : word(about(owed))}
             </button>
           ) : (
             <button
@@ -297,12 +378,12 @@ export function WriteOrder({ slug, offerId, example, onClose, onWrote }: { slug:
           </>
         ) : (
           <>
-            <p class="hint">{t("wrLead")}</p>
-            {page.books.length > 1 && (
+            {above}
+            {onBook && books.length > 1 && (
               <fieldset class="made-ask">
                 <legend class="field-label">{t("wrWhich")}</legend>
                 <div class="made-picks">
-                  {page.books.map(({ offer }) => (
+                  {books.map(({ offer }) => (
                     <button
                       type="button"
                       key={offer.id}
@@ -310,7 +391,7 @@ export function WriteOrder({ slug, offerId, example, onClose, onWrote }: { slug:
                       aria-pressed={offer.id === book.offer.id}
                       onClick={() => {
                         felt();
-                        setChosen(offer.id);
+                        onBook(offer.id);
                         setCart({});
                         set({ place: "", slot: "" });
                       }}

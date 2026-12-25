@@ -124,7 +124,8 @@ test("a class is said once: two things that share a name take on each other's lo
 // come with those pages' own), the shop's side of 定制 in src/client/i18n-make.ts, 店里的大屏's in src/client/i18n-screen.ts, and
 // 桌码's in src/client/i18n-table.ts, the halls' page's in src/client/i18n-hall.ts, 放到手机桌面's in src/client/i18n-install.ts, 送货路线's in
 // src/client/i18n-run.ts, 把接龙搬过来's in src/client/i18n-paste.ts, 帮人开店's in src/client/i18n-give.ts, 袋子标签's in
-// src/client/i18n-labels.ts, and 记一单's in src/client/i18n-write.ts.
+// src/client/i18n-labels.ts, 记一单's in src/client/i18n-write.ts, and 贴名单's in
+// src/client/i18n-chain.ts.
 const wordFiles = {
   buyer: ["../src/client/i18n.ts", "STRINGS"],
   merchant: ["../src/client/i18n-my.ts", "MY_STRINGS"],
@@ -143,6 +144,7 @@ const wordFiles = {
   give: ["../src/client/i18n-give.ts", "GIVE_STRINGS"],
   labels: ["../src/client/i18n-labels.ts", "LABEL_STRINGS"],
   write: ["../src/client/i18n-write.ts", "WRITE_STRINGS"],
+  chain: ["../src/client/i18n-chain.ts", "CHAIN_STRINGS"],
 };
 const words = Object.fromEntries(
   Object.entries(wordFiles).map(([who, [path, name]]) => {

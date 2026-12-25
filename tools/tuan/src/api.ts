@@ -969,9 +969,14 @@ export interface WritePage {
   books: OfferBook[];
   now: number;
 }
-/** …and the order, as the shop's list has it. */
+/** …and the order, as the shop's list has it. `again`: it was there already, sent once before (a roster pasted twice, 贴名单). */
 export interface Wrote {
   order: DeskOrder;
+  again?: true;
+}
+/** 贴名单 (T147): who's in a list already, each by name and by what's in their order, for a roster pasted again with more people in it. Only for those who may see the shop's customers; empty for the rest. */
+export interface WhoIsIn {
+  in: { seq: number; name: string; lines: [itemId: string, qty: number][] }[];
 }
 
 /** 销售报表, for those who run a shop (not its helpers): what came in a day, a week or a month at a time against the stretch before, and the goods that sold in it (src/engine/report.ts). */

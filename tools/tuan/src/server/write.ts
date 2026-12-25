@@ -4,7 +4,9 @@
 // `source`, WRITTEN). Its own books have them like any other.
 import { WRITE_AFTER, type Written } from "../engine/write";
 import { STEP_NOTE_MAX } from "../engine/timeline";
-import { WRITTEN, type OfferBook } from "../engine/types";
+import { WRITTEN, type Offer, type OfferBook } from "../engine/types";
+import { ORDERS_MAX } from "../engine/order";
+import type { WhoIsIn } from "../api";
 import { agreementOf, INSERT_LINES, linesJson, loadBook, moveStock, refusedByTable } from "./store";
 
 /** The lists a shop may write an order into: its own goods first, then its group buys, the last to close first; the drafts aside, and what closed long ago. */
@@ -43,6 +45,18 @@ export async function keepWritten(db: D1Database, offerId: string, key: string, 
   } catch (e) {
     return refusedByTable(e);
   }
+}
+
+/** 贴名单 (T147): who's in a list already, the newest first. A shop's own goods are sold for ever, so of theirs only the last two weeks'. */
+export async function whoIsIn(db: D1Database, { id, kind }: Offer, now: number): Promise<WhoIsIn["in"]> {
+  const { results } = await db
+    .prepare(
+      `SELECT o.seq, o.name, (SELECT json_group_array(json_array(l.item_id, l.qty)) FROM order_items l WHERE l.order_code = o.code) AS lines
+       FROM orders o WHERE o.offer_id = ?1 AND o.status != 'cancelled' AND o.created_at > ?2 ORDER BY o.seq DESC LIMIT ?3`,
+    )
+    .bind(id, kind === "store" ? now - WRITE_AFTER : 0, ORDERS_MAX)
+    .all<{ seq: number; name: string; lines: string }>();
+  return results.map(({ seq, name, lines }) => ({ seq, name, lines: JSON.parse(lines) as [string, number][] }));
 }
 
 /** How many orders a list has ever had (a group buy takes so many and no more). */

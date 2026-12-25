@@ -296,8 +296,8 @@ function Head({ shops, shop, came, onPick }: { shops: MyShop[]; shop: MyShop; ca
 // document lives, so an order that comes in while going from one place to another still rings.
 let counted: Map<string, number> | null = null;
 let rung: ReadonlySet<string> = new Set();
-/** 记一单 (T146): one this phone has just written into a list isn't news to it. */
-export const notNews = (offerId: string): void => void counted?.set(offerId, (counted.get(offerId) ?? 0) + 1);
+/** 记一单 (T146): what this phone has just written into a list isn't news to it. */
+export const notNews = (orders: readonly { offerId: string }[]): void => orders.forEach(({ offerId }) => counted?.set(offerId, (counted.get(offerId) ?? 0) + 1));
 
 export interface DeskAt {
   home: MyHome;
