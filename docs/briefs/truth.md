@@ -24,13 +24,14 @@
   - 瓶子公平不公平：`site/src/shared/truthFair.ts`（`fairSeats` 谁能被指到，`headStart` 晚来的人从哪里算起；单机和房间服务器都用）
   - 中文在哪里换行（`phrasesOf`、`marked`、`layLines`、`fitLines`）、手机上存的题 `site/src/games/truthRules.ts`；样式 `site/src/games/TruthDare.css`（只跟游戏一起加载）
 - 悄悄话的题 `SECRETS` 和底线标签 `limitsOf` 也在 `site/src/data/truthDare.ts`
-- 大屏：`site/src/online/games/TvTruth.tsx` 和 `site/src/styles/tv-truth.css`（舞台是 1600×900）：和手机同一张桌子、同两张牌，翻开的那张扣着放，题不上屏。测试是 `site/scripts/watch_test.py` 里的 `t_truth`
+- 大屏：`site/src/online/games/TvTruth.tsx` 和 `site/src/styles/tv-truth.css`（舞台是 1600×900）：和手机同一张桌子、同两张牌。翻开的那张 2026-12-25 起给全桌看：题目大字在桌子右边，另一种语言写在下面，「左边的人」是谁写在名字旁边；悄悄话要等硬币抛到正面才上屏（`tv/views.tsx` 的 `publicView`）。测试是 `site/scripts/watch_test.py` 里的 `t_truth`
 - 联机手机和大屏共用：`site/src/online/games/truthSeat.tsx`（画一个人用 `Sits`：自己的公仔、照片，都没有就是团子；颜色、戴什么 `wearOf`；公仔有多高 `useRises`；`useRing` 一圈人的顺序，桌主排座位；`useSway` 有人换座位时瓶子跟着转过去；瓶子平时停在谁面前 `useBottleAt`）
 - 自己的公仔（「我的」里打扮的那个）坐到瓶子旁边：`site/src/online/games/TruthToy.tsx` 和 `truthToy.css`（2026-12-22）。图是大厅那一张（`online/table/moods.ts`，十二个表情），表情和团子一一对应（`MOOD`）。桌子照旧在座位上写 `data-face`，平时再写 `data-look`（头转向瓶口：左、右、下、正面），它听着座位自己换画，React 不用重画
 - 内容：`site/src/data/truthDare.ts`；应景题 `site/src/data/truthFestive.ts`（圣诞、跨年、过年）
 - 过节的样子：`site/src/games/TruthFest.tsx` 和 `truthFest.css`（题卡的标签和灯串、房间里飘的东西），灯泡颜色和瓶子商标上的帽子在 `truthGlass.ts`（`BULB_COLORS`、`HATS`；画不动玻璃的手机用 `art/v1/table/bulbs-{xmas,nye,cny}.svg`，`scripts/art/inlay.py` 画的，颜色要一样），哪天算过节在 `site/src/shared/season.ts`（手机和房间服务器都用）
 - 首页卡片：`site/src/games/registry.ts` 里 id 是 `truth` 的那一项（共用文件，只改这一项）；卡片里「看图就会」的三张图和发链接时的大图用 `site/scripts/art/truth_how.py` 拍（游戏自己的瓶子、人和牌；画面大改了就重拍，图要换新名字）
 - 共用文件里只加了这个游戏的一行：`site/src/lib/useTurntable.ts` 和 `site/src/online/useNetSpin.ts` 的 `allow`（瓶子只停在允许的位置）和 `pointer`（转的是中间的瓶子，不是桌子：手指往哪边，瓶子就往哪边），`site/src/shared/protocol.ts` 的 `TruthView` 新字段和 `TRUTH_FLIP_MS`，`site/src/games/GameShell.tsx` 和 `GameTally.tsx` 的 `recap`（这局小结里放游戏自己的几行）
+- 2026-12-25 在共用文件里加的（为什么见「定过的事」）：`site/src/lib/frames.ts`（动画的总开关坏了或停了，页面自己接着跑）、`site/src/lib/safely.ts`（`safely` 出错只上报不打断，`quietly` 包住一整套音效，`sfx` 和 `truthSfx` 都包了）、`site/src/lib/useTurntable.ts` 的 `inTheEnd`（时间到了就算停下，画没画完都一样）、`site/src/online/socket.ts` 的 `lost` 和 `site/src/online/RoomContext.tsx` 的 `madeAgain`（点的那一下 4 秒没回音就换一条线再送一次，现在只有这个游戏开着）、`site/src/online/games/truthSeat.tsx` 的 `useRested`；按久了再松开也算点到，用的是两清的 `site/src/split/held.ts`
 - 2026-12-22 在共用文件里改的：`site/src/lib/copyPatch.ts` 比较文字时不看 `U+200B`（题卡里标了哪里能换行，Steve 长按改过的字照样对得上）；`site/src/online/RoomContext.tsx` 的 `useReached` 时间变了会重新等；`site/src/online/useRest.ts`（新）：有人来有人走的时候，瓶子停回对的位置，`useNetSpin.ts` 和 `tv/spin.ts` 用它（命运转盘 12-22 起有自己的 `useNetWheel.ts`，这两个只剩这个游戏在用）；`GameShell.tsx` 改名字时把认罚次数带过去；`Overlays.tsx` 和 `tv/moments.tsx`：这个游戏的认罚盖章也用流氓十三张那只喝酒的团子
 
 ## 测试
@@ -38,6 +39,7 @@
 - `site/tests/engine.test.ts` 里名字以 `truth` 开头的测试（计数、听天由命、换一张、自己出题）
 - `site/tests/truth.test.ts`（公平规则、换行、座位和颜色、手机上存的题和抽过的题；CI 里也跑）
 - `site/scripts/truth_check.py`：开着本地网站和房间服务器跑，分六段（single、seats、online、screens、small、cards）：手指方向、滑牌、悄悄话、换座位（2 到 15 人，每张脸从中间都抓得住）、转到一半有人来有人走、联机三部手机加大屏、七种屏幕、英文、589 张题（连应景的）在三种大小里都不断词，截图放 `/tmp/truth-shots`。改了 `src/data/` 里的题要先重开 Vite 再跑
+- `truth_check.py stuck`：被指到的人一定点得到（2026-12-25）。联机桌上让那部手机声音出错、没有声音、画面丢一格、时钟往回拨、线断了还不知道、断网时点一下，两张牌都要出来、点了要算数；再把一部手机弄没声息，看桌主能不能替 TA 点
 - `truth_check.py feasts`：圣诞、跨年、过年各玩一遍（`?now=` 假装是那天，中文 390 宽、英文 320 宽）：第一张是应景的，往后三张一张，只有它们挂灯；特辣只有火星；平常的日子什么都没有。单机的其他几段都假装是 11 月的一天；联机那几段用房间服务器的真日期，过节那几天跑就会抽到应景题
 - 小红书的视频和封面：`python3 scripts/film_truth.py xmas|nye|cny 视频.mp4`（28 秒，9 分钟拍完，带声音）或 `封面.png`；每个节的两张题、开头那句话、罚什么都写在文件开头的 `NIGHTS`。稿子在 Project 的 `claude/xiaohongshu-truth-2026-12.md`
 - 真的 iPhone（苹果的模拟器，真手指）：`site/scripts/ios_touch/truth.mjs`，PR 贴 `ios-touch` 标签、正文写一行 `ios-touch: truth` 就跑；在 Linux 上先用 Playwright 的 WebKit 试（那个文件夹的说明里写了怎么开）
@@ -119,6 +121,9 @@
 - 悄悄话点名用自己的一排名字（人少是“脸加名字”，人多才是一排排脸），不用全站的 `PlayerPicker`：点名的人是念出一个名字再点，名字要大过脸。
 - 说了自己名字的人不用认罚看题（TA 已经看过了），三种屏幕都不再给这个按钮。
 - 旧 iPhone：这个游戏的代码里不许用正则的后行断言（`(?<=`、`(?<!`），iOS 16.4 以前的手机读到就整个游戏打不开。没有容器单位和混色的手机走 `TruthDare.css` 末尾的两段 `@supports`。
+- 2026-12-25 Steve：「在玩家抽到卡片之后电视上没有显示真心话和大冒险的内容」。以前故意扣着（想让被指到的人自己念），现在一翻开就上大屏，中英文都有。悄悄话还是保密：硬币是正面才上屏。
+- 2026-12-25 Steve：「你的英文翻译的很不准确，听起来很难懂」。英文题的写法（也写在 `data/truthDare.ts` 开头）：中文说什么就说什么，不多不少；用最常见的词、短句子，一句一件事，不用俗语；同一件事永远用同一个说法（take the penalty、on your left、across from you、next to you）。按钮和说明也这样。加题照着写。
+- 2026-12-25 被指到的人的手机没反应，桌主不只能跳过：8 秒没点，桌主那边两张牌就能点，写着「X 的手机没反应？你替 TA 点一张」。
 
 ## 还剩什么
 
@@ -135,6 +140,8 @@
 
 ## 交给别的对话
 
+- 每个对话（2026-12-25）：动画库（motion）整个页面只有一个循环，里面随便哪个回调报一次错，这一页的动画就全停了，不会自己好；手机丢掉它要的那一格也一样。用转盘（`useTurntable`）的页面现在有网兜着（`lib/frames.ts`）；自己在 `rotation.on("change")`、`useTransform`、`onUpdate` 里放东西的，用 `lib/safely.ts` 的 `safely` 包一下；`sfx` 的声音都包好了。等动画结束才往下走的地方，另外放一个到点就走的计时器。
+- 命运转盘（2026-12-25）：这里的英文整个重写了，你们发的温和题跟着变好；你们自己还写着 “Over to X”、“Pass. Penalty.”（`i18n.ts` 的 `pass` 现在只有转盘在用），Steve 嫌这种英文听不懂，可以照着改成 “Watch X”、“Take the penalty”。
 - 你画我猜（2026-12-24）：`tests/visual/guess-opening.spec.ts` 在检查的机器忙的时候等不够（main 上和 PR #2339、#2361 都挂过），这边只把等的时间放长了，别的没动。
 - 首页（2026-12-24）：真心话大冒险到日子会混跨年题、过年题（温和档全家能玩，全家模式也有），`/nye`、`/cny` 那两页的「今晚玩什么」可以写上。
 - 命运转盘（2026-12-24）：应景题在 `site/src/data/truthFestive.ts`，想在那几天也发，用 `placesOf(种类, 尺度, seasonOf(现在))` 和 `cardAt` 拿。
@@ -159,6 +166,8 @@
 
 ## 最近的改动
 
+- 2026-12-25 Truth or Dare: every card and button in plain, accurate English (#2562)
+- 2026-12-25 Truth or Dare online: whoever is picked can always pick, whatever their phone goes through; the big screen shows the card (#2558)
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
 - 2026-12-24 Truth or Dare: a phone that can't keep up gets the same glass bottle photographed, on a table lit the same way
@@ -212,3 +221,8 @@
   - 手机画不动时，瓶子会从玻璃的变成首页那只又胖又平的，看着像坏了：下一条改了。
   查过：`truth_check.py` 的 single（多了「图晚到、画不上」三条）、screens、small、pictures。
 - 2026-12-24 画不动时的瓶子：换成游戏自己的玻璃瓶拍的照片（`art/v1/truth/bottle-1..3.webp`，每张 32 KB，用到才下载），大小位置和活的那只一样，当晚的商标（度数、应景的帽子）贴在上面，转起来照样指人，停下来瓶塞照样飞走。桌子的照片也按活的那张打光（`.td-laid-glow`、`.td-laid::after`），所以刚打开那一秒，照片换成活的也看不出来。刚打开的两秒半手机最忙，这时候只画粗一点，不放弃；过了再让酒晃一下试一次，还是不行才换照片，赶在有人转之前（`BUSY`）。查过：`truth_check.py` 的 single（多了「没有 WebGL」四条）、seats、feasts、chairs、online；Safari 的引擎；三档尺度、三个节都和活的并排看过。
+- 2026-12-25 Steve 和朋友玩完说的三件事（十五个人一桌加电视）：
+  - 「我朋友……卡了两次点什么都没有用，我只能跳过」（被指到的人在选牌那一屏）。**那部手机到底怎么了，查不出来**：十四部手机加一部 Safari 引擎的手机连玩 15 轮，自己不会卡。在昨晚那一版上一件一件弄坏试，会卡住的有五种：转的时候有一个声音出错，或者画面丢了一格（动画的总循环从此停掉，这部手机永远写着「转着呢」，两张牌不出来）；手机的时钟转到一半往回拨；Wi-Fi 换流量那几秒线已经断了手机还不知道（点了就丢）；手机没声息（桌主只能跳过）。五种都堵上了，再加两层：按久一点松开也算点到，桌主 8 秒后能替 TA 点。以后再有，后台「数据 · 出错」会记下来（`motion's frames had stopped`、`a table that never came to rest`）。
+  - 电视上看得到题了（见「定过的事」）。
+  - 英文整个重写：589 张对着中文一张一张看，大多数改了；按钮、说明、底线、硬币、大屏、存图、AI 出题、搜索页也改了，AI 出题的英文也照这个写法要（`worker/ai.ts`）。没有请母语的人看过。
+  查过：engine、truth（加了「循环里有人报错、丢一格」）、table-line（加了「一下没人回」）、duration、tokens、rules、found；`truth_check.py` 十一段；`watch_test.py truth`；十五个人一桌的大屏中英文。真 iPhone 和十五部真手机没试过。
