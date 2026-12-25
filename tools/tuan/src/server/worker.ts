@@ -1254,7 +1254,7 @@ async function bootOf(db: D1Database, what: () => Promise<{ path: string; data: 
 const GOOD_REVIEWS = 6;
 const GOOD_SHOTS = 12;
 
-/** What a good's own page shows besides its group buy: what buyers who had it say, how many orders had it, the shop's stars. */
+/** What a good's own page shows besides its group buy: what buyers who had it say, and the shop's stars. */
 async function seeGood(db: D1Database, url: URL, offerId: string, itemId: string): Promise<Response> {
   const book = await publicBook(db, offerId);
   const item = book?.items.find((one) => one.id === itemId);
@@ -1263,7 +1263,7 @@ async function seeGood(db: D1Database, url: URL, offerId: string, itemId: string
   const asker = url.searchParams.get("asker") ?? "";
   const [talk, sums, asked] = await Promise.all([goodTalk(db, book.shop.id, item.name, GOOD_REVIEWS, GOOD_SHOTS), reviewSums(db, [book.shop.id]), goodQuestions(db, book.shop.id, item.name, ASKER_RE.test(asker) ? asker : "", QUESTIONS_KEPT)]);
   const { stars, reviews: count } = sumsOf(sums.get(book.shop.id));
-  return json({ stars, count, reviews: talk.reviews, shots: talk.shots, shotCount: talk.shotCount, sold: talk.sold, questions: asked.questions, questionCount: asked.count } satisfies GoodTalk);
+  return json({ stars, count, reviews: talk.reviews, shots: talk.shots, shotCount: talk.shotCount, questions: asked.questions, questionCount: asked.count } satisfies GoodTalk);
 }
 
 /** 商品问答: a phone asks about a good (a few a day from one network); the shop's people that asked to be told are, at once. */

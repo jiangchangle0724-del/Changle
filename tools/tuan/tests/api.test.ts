@@ -1170,7 +1170,7 @@ describe("a good's own page", () => {
     const [short, long] = shown.items;
     const eggs = shown.items.find((item) => item.name.startsWith("土鸡蛋"))!;
     const talk = (item: string, offer = id) => get<GoodTalk>(`/offers/${offer}/goods/${item}`);
-    expect((await talk(long.id)).data).toEqual({ stars: null, count: 0, reviews: [], shots: [], shotCount: 0, sold: 0, questions: [], questionCount: 0 });
+    expect((await talk(long.id)).data).toEqual({ stars: null, count: 0, reviews: [], shots: [], shotCount: 0, questions: [], questionCount: 0 });
     const buy = async (lines: { itemId: string; qty: number }[], name: string, phone: string, offer = id) => {
       const points = offer === id ? shown.points : (await get<OfferPage>(`/offers/${offer}`)).data.points;
       const placed = await post<OrderPage>(`/offers/${offer}/orders`, { key: key(), name, phone, how: "pickup", pickupId: points[0].id, lines });
@@ -1193,12 +1193,13 @@ describe("a good's own page", () => {
     // the necklace: both its options' orders, newest first, and only theirs; the shop's stars from all four
     const necklace = (await talk(short.id)).data;
     expect(necklace.reviews.map((review) => [review.name, review.stars, review.words])).toEqual([["李*生", 4, "长度刚好"], ["王*美", 5, "项链很亮"]]);
-    expect(necklace).toMatchObject({ stars: 3.5, count: 4, sold: 2 });
+    expect(necklace).toMatchObject({ stars: 3.5, count: 4 });
     expect((await talk(long.id)).data).toEqual(necklace);
     // eggs: in both group buys
     const egg = (await talk(eggs.id)).data;
     expect(egg.reviews.map((review) => review.name)).toEqual(["赵*", "A*e", "王*美"]);
-    expect(egg.sold).toBe(3);
+    // 已售 beside its price: every option's orders together, in any of the shop's group buys, the one taken back aside
+    expect((await get<OfferPage>(`/offers/${id}`)).data.items.filter((item) => [short.id, long.id, eggs.id].includes(item.id)).map((item) => item.ordered)).toEqual([2, 2, 3]);
     // a review taken down isn't said
     expect(said(await post(`/my/reviews/${other}`, { hidden: true }, { session: SESSION.owner }))).toBe("ok");
     expect((await talk(eggs.id)).data.reviews.map((review) => review.name)).toEqual(["赵*", "王*美"]);
@@ -5748,7 +5749,7 @@ describe("long names, past what D1 lets a LIKE pattern be (50 bytes)", () => {
     expect(said(placed)).toBe("ok");
     const talk = await get<GoodTalk>(`/offers/${at.id}/goods/${big.id}`);
     expect(said(talk)).toBe("ok");
-    expect(talk.data.sold).toBe(1);
+    expect((await get<OfferPage>(`/offers/${at.id}`)).data.items.map((item) => item.ordered)).toEqual([1, 1]);
     // the whole long name typed, and a long part of it, find both of its options; so do Latin letters in any case
     const find = async (q: string) => (await get<SearchPage>(`/search?q=${encodeURIComponent(q)}`)).data;
     expect((await find(long)).goods.filter((good) => good.name === long).map((good) => good.variant)).toEqual(["10kg", "5kg"]);
