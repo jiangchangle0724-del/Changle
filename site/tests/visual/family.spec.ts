@@ -52,7 +52,7 @@ for (const lang of ['zh', 'en'] as const) {
     await expect(page.locator('.rule-strip ol li')).toHaveText(FRAMES.draw!.map(f => (f.custom ?? f).say[lang]));
     await page.goto('/g/truth-or-dare/play');
     // how spicy is in the sheet behind the line above the button
-    const heats = page.getByRole('group', { name: zh ? '尺度' : 'Heat' }).getByRole('button');
+    const heats = page.getByRole('group', { name: zh ? '尺度' : 'Level' }).getByRole('button');
     await expect(page.locator('.game-setup-says')).toContainText(zh ? '温和' : 'Mild');
     await page.locator('.game-setup').click();
     await expect(page.locator('.game-setup-body')).toBeVisible();
