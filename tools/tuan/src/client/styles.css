@@ -2250,7 +2250,7 @@ a.shop-name {
   flex-direction: column;
   gap: var(--space-1);
 }
-.fact :is(h3, h4) {
+.fact :is(h2, h3, h4) {
   color: var(--color-text-2);
   font-size: var(--text-sm);
   font-weight: 700;
@@ -2602,10 +2602,14 @@ html[data-merchant] .rates button.tab[aria-pressed="true"]::before {
   color: var(--color-text-2);
   text-decoration: none;
 }
-.sum-lines li > span:last-child,
+.sum-lines li > span:last-child:not(:only-child),
 .sums dd {
   flex-shrink: 0;
   font-weight: 700;
+}
+/* (what's in it and no more, on a merchant's list) */
+.sum-lines li > span:only-child {
+  font-weight: 600;
 }
 .sums {
   display: flex;
@@ -4187,7 +4191,7 @@ html[data-merchant] .rates button.tab[aria-pressed="true"]::before {
 @supports not (-webkit-nbsp-mode: space) {
   .orders > .order:nth-child(n + 4) {
     content-visibility: auto;
-    contain-intrinsic-block-size: auto calc(8 * var(--tap));
+    contain-intrinsic-block-size: auto calc(5 * var(--tap));
   }
 }
 .page-with-dock:has(.bulk-dock) {
@@ -4250,6 +4254,60 @@ html[data-merchant] .rates button.tab[aria-pressed="true"]::before {
 .order-who strong {
   font-size: var(--text-lg);
   line-height: 1.3;
+}
+/* in the list it's brief (T137): what it comes to at its top, over how it stands; the ways to reach its buyer at its side;
+   what's next in one row, 更多 at its end */
+.order-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+}
+.order-due {
+  font-size: var(--text-lg);
+  font-weight: 800;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+.order-facts {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.order-facts > .fact {
+  flex: 1 1 0;
+  flex-flow: row wrap;
+  align-items: baseline;
+  column-gap: var(--space-2);
+  min-width: 0;
+}
+.order-facts > .fact > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.order-facts > .fact > :is(.lines, .copy) {
+  flex: 1 0 100%;
+}
+/* (where it's brought: a tap on it copies it) */
+.order-address {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  text-align: left;
+}
+.order-address > svg {
+  flex-shrink: 0;
+  color: var(--color-text-2);
+}
+.order-acts {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.order-acts > .row {
+  flex: 1 1 0;
+  min-width: 0;
 }
 /* a buyer back again (an earlier order at this shop, by phone): a word under the name */
 .order-again {
@@ -9150,7 +9208,7 @@ html[data-step="back"]::view-transition-new(apply-step) {
   padding: var(--space-2) var(--space-1) 0;
   scroll-margin-top: var(--space-12);
 }
-.slot-head h3 {
+.slot-head h2 {
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -9159,7 +9217,7 @@ html[data-step="back"]::view-transition-new(apply-step) {
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
-.slot-head-past h3 {
+.slot-head-past h2 {
   color: var(--color-text-2);
 }
 .slot-next {

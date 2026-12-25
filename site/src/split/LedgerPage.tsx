@@ -44,8 +44,10 @@ import { CarriedSheet, CarryNudge, CarrySheet, useCarries, useSendBack } from ".
 import { endsOf } from "./carrying";
 import { dayCounted, lateDays, rateDay, rateYear } from "./interest";
 import { useDay } from "./Late";
-import { useBookOpen } from "./mailbook";
+import { lookAgain, startedHere, useBookOpen } from "./mailbook";
 import { MailSheet } from "./Mails";
+import { OwnMailRow, OwnMailSheet } from "./OwnMail";
+import { mayAsk, toldKnown, useOwnMail } from "./ownMail";
 import { PaidSheet, useTakeBack } from "./Paid";
 import { Bar, bringIntoSight, Face, useKeyboardUp, useRolling } from "./parts";
 import { PhotoPicker } from "./Photos";
@@ -199,6 +201,14 @@ export function LedgerPage({ id }: { id: string }) {
   /** 大家的邮箱 is open, from 结清 or from 成员 (Mails.tsx) */
   const [mails, setMails] = useState(false);
   useBookOpen(account);
+  // 朋友自己留的邮箱 (OwnMail.tsx): a friend's own, for whoever started the ledger; and, where that is this phone's owner, the server told so
+  const settled = !!held?.made && !held.next;
+  const own = useOwnMail(id, settled ? held?.key : undefined, me, !!held && !held.owner);
+  const [owning, setOwning] = useState<"ask" | "change" | null>(null);
+  const startedIt = !!account && !!held?.owner && settled;
+  useEffect(() => {
+    if (startedIt) startedHere(id);
+  }, [id, startedIt]);
   /** a payment open (已转), from its row in the list */
   const [paid, setPaid] = useState<string | null>(null);
   const takeBack = useTakeBack(ledger, lang);
@@ -276,6 +286,24 @@ export function LedgerPage({ id }: { id: string }) {
   const hasExpenses = !!ledger && expensesOf(ledger).length > 0;
   const monthly = useMonthly(ledger, id);
   const steps = useFirstSteps(id, held, hasExpenses, view === "settle");
+  // a friend is asked by itself until they have answered once: over the ledger they are in already, a moment after it is there
+  // (or after whatever they opened meanwhile), and not where nobody has anything to transfer any more
+  const free = !choosing && !covered && !owning;
+  const wanted = free && !!own?.wanted && mayAsk(id, me) && !!ledger && ledger.locked === undefined && (!hasExpenses || !!plan?.steps.some((s) => !s.paid));
+  useEffect(() => {
+    if (!wanted) return;
+    const timer = window.setInterval(() => {
+      if (document.querySelector("dialog[open]")) return;
+      window.clearInterval(timer);
+      setOwning("ask");
+    }, 500);
+    return () => window.clearInterval(timer);
+  }, [wanted, id]);
+  // (one who left theirs for the same person before isn't: it is there by itself, and they are told)
+  const known = free && own?.known ? own.from : "";
+  useEffect(() => {
+    if (known && toldKnown(id)) toast(say(lang, "ownKnown", { from: known }));
+  }, [known, id]);
   // the ledger's little world lights the room, and gives the page its colour
   const world = ledger && worldOf(ledger);
   const page = useWorldLight(world);
@@ -470,6 +498,8 @@ export function LedgerPage({ id }: { id: string }) {
           flew.current = remember(page.current);
           setLanded(NONE);
           setView(v);
+          // (a friend may have left their email since)
+          if (v === "settle") lookAgain();
         }}
       />
       <SyncNote ledger={ledger} lost={held.lost} line={line} lang={lang} />
@@ -514,7 +544,7 @@ export function LedgerPage({ id }: { id: string }) {
         </section>
       ) : (
         <section className={`split-panel${cameFrom.current ? ` is-from-${cameFrom.current}${flew.current ? " is-flying" : ""}` : ""}`} id="split-settle" role="tabpanel" aria-labelledby="split-settle-tab">
-          <SettleView ledger={ledger} me={me} lang={lang} plan={plan} graphPage={graphPage.current} made={saved.pictures?.[id]} ledgerKey={held.key} onServer={held.made && !held.next} signedIn={!!account} owner={!!held.owner} onMails={() => setMails(true)} onReview={() => setReviewing(true)} />
+          <SettleView ledger={ledger} me={me} lang={lang} plan={plan} graphPage={graphPage.current} made={saved.pictures?.[id]} ledgerKey={held.key} onServer={held.made && !held.next} signedIn={!!account} owner={!!held.owner} onMails={() => setMails(true)} ownMail={own && (own.left || (own.wanted && plan.steps.some((s) => !s.paid && s.from === me))) ? <OwnMailRow own={own} lang={lang} onOpen={() => setOwning("change")} /> : null} onReview={() => setReviewing(true)} />
         </section>
       )}
       {/* with nothing recorded there is no plan to send: both views lead to the first expense (and a locked ledger takes none: the page has no button then) */}
@@ -628,6 +658,7 @@ export function LedgerPage({ id }: { id: string }) {
       />
       <CarriedSheet ledger={ledger} id={carried} me={me} lang={lang} mayChange={!locked} onRemove={takeOut} onClose={() => setCarried(null)} />
       <MailSheet open={mails} onClose={() => setMails(false)} ledger={ledger} me={me} lang={lang} />
+      <OwnMailSheet open={!!owning} ask={owning === "ask"} onClose={() => setOwning(null)} ledger={ledger} me={me} own={own} lang={lang} />
       <LedgerMenu
         open={menu}
         onClose={() => setMenu(false)}
@@ -651,6 +682,8 @@ export function LedgerPage({ id }: { id: string }) {
         people={people}
         onPeople={setPeople}
         onMails={account && held.made && ledger.members.some((m) => m.id !== me) ? () => setMails(true) : undefined}
+        ownMail={own && (own.left || own.wanted) ? own : null}
+        onOwnMail={() => setOwning("change")}
         onWorlds={() => setWorlds(true)}
         onReview={reviewOf(ledger) ? () => setReviewing(true) : undefined}
         onCarry={!locked && anyCarry.length ? () => setCarrying("") : undefined}

@@ -31,12 +31,12 @@ import { amountOf, inWeChat, slotDayWords, slotWords, t, unitName, whenText } fr
 import { saveCsv } from "../save";
 import { DealLines, multiText, spendText } from "./Deals";
 import { IssueAnswered, issueKindWord, IssueSaid } from "./Issue";
-import { ArrivedNote, Copyable, CopyButton, IconCheck, IconClock, IconSearch, Lines, MealNote, money, Sheet, Skeleton, TaxLines, Toast, TopBar, useLang, useTitle } from "./common";
+import { ArrivedNote, Copyable, CopyButton, IconCheck, IconClock, IconCopy, IconSearch, Lines, MealNote, money, Sheet, Skeleton, TaxLines, Toast, TopBar, useLang, useTitle } from "./common";
 import type { PosterParts } from "./poster";
 import { PosterView } from "./PosterView";
 import { posterHeading, posterItem, ShopPoster } from "./ShopPoster";
 import { XhsButton, XhsSheet } from "./XhsSheet";
-import { IconAgain, IconBox, IconChat, IconDownload, IconEdit, IconEye, IconLink, IconLock, IconOpen, IconPhone, IconPoster } from "./icons-my";
+import { IconAgain, IconBox, IconChat, IconDots, IconDownload, IconEdit, IconEye, IconLink, IconLock, IconOpen, IconPhone, IconPoster } from "./icons-my";
 import { BackLink, offerState, useMerchant, onReturn, stateLine, stateWord, troubleOf, TroublePanel } from "./My";
 import { ding, DingRow } from "./ding";
 import { dingOn } from "../api";
@@ -864,7 +864,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
           )}
           {summary.places.length > 1 && (
             <label class="field">
-              <span class="field-label">{t("placeLabel")}</span>
+              <span class="hidden-words">{t("placeLabel")}</span>
               <select name="place" disabled={busy === "bulk"} value={place} onChange={(event) => change({ place: event.currentTarget.value })}>
                 <option value="">{t("placeAll")}</option>
                 {summary.places.map((one) => (
@@ -877,7 +877,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
           )}
           {(times.length > 1 || slot) && (
             <label class="field">
-              <span class="field-label">{t("ordersSlot")}</span>
+              <span class="hidden-words">{t("ordersSlot")}</span>
               <select name="slot" disabled={busy === "bulk"} value={slot} onChange={event => change({ slot: event.currentTarget.value })}>
                 <option value="">{t("ordersAnySlot")}</option>
                 {times.map(group => (
@@ -909,7 +909,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
             <p class="hint center">{t("noneMatch")}</p>
           ) : (
             <>
-              <p class="hint order-range" role="status">{t("ordersShowing", { end: drawn, n: listed.length })}</p>
+              <p class={drawn < listed.length ? "hint order-range" : "hidden-words"} role="status">{t("ordersShowing", { end: drawn, n: listed.length })}</p>
               {Array.from({ length: Math.ceil(drawn / PAGE_SIZE) }, (_, part) => (
                 <ul class="orders" key={part}>
                   {ordered.slice(part * PAGE_SIZE, (part + 1) * PAGE_SIZE).map(order => {
@@ -918,7 +918,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
                     const key = slotKey(head.slot);
                     return [
                       <li key={key} id={key} class={`slot-head${head.slot && head.slot.end <= now ? " slot-head-past" : ""}`}>
-                        <h3>{head.slot && <IconClock size={16} />}{timeName(head.slot)}</h3>
+                        <h2>{head.slot && <IconClock size={16} />}{timeName(head.slot)}</h2>
                         <span class="home-count">{head.count}</span>
                       </li>,
                       cardOf(order),
@@ -1571,9 +1571,15 @@ function OrderCard({
   now: number;
 }) {
   const [expanded, setExpanded] = useState(false);
+  // in the list it's brief (T137), as a card of 订单 is: who, what, where, what it comes to and what's next; 更多 has the rest
+  const listed = !detail && !whole;
+  const brief = listed && !expanded;
   const slot = slotOf(order);
   const gone = order.status === "cancelled";
   const byWeight = order.lines.some((line) => weighed(line.unit));
+  const amount = compactMoney(dueOf(order));
+  const Where = detail ? "h3" : "h2";
+  const wait = t(post ? "sendFirst" : order.how === "delivery" ? "deliverFirst" : "handFirst");
   return (
     <li id={detail ? undefined : `order-${order.code}`} class={`order${gone ? " order-gone" : order.status === "confirmed" ? " order-ok" : " order-new"}${here ? " order-waiting" : ""}`} data-came={came && order.status === "new" ? "" : undefined}>
       <div class={pick ? "order-head order-head-pick" : "order-head"}>
@@ -1612,12 +1618,20 @@ function OrderCard({
             {order.code} · {whenText(order.createdAt)}
           </span>
         </div>
-        <span class={`chip${gone ? " chip-bad" : order.status === "confirmed" ? " chip-good" : " chip-new"}`}>{t(gone ? "statusCancelled" : order.status === "confirmed" ? "doneConfirm" : "statFresh")}</span>
+        <div class="order-state">
+          {listed && (
+            <strong class="order-due">
+              {order.final === null && "≈ "}
+              {money(dueOf(order))}
+            </strong>
+          )}
+          <span class={`chip${gone ? " chip-bad" : order.status === "confirmed" ? " chip-good" : " chip-new"}`}>{t(gone ? "statusCancelled" : order.status === "confirmed" ? "doneConfirm" : "statFresh")}</span>
+        </div>
       </div>
       {/* 我到了: how its buyer said to find them */}
       {here?.note && <p class="order-here-note">{here.note}</p>}
 
-      {order.phone.length > 4 && <div class="row">
+      {!brief && order.phone.length > 4 && <div class="row">
         <a class="btn btn-quiet btn-sm" href={phoneLink(order.phone)} aria-label={t("callPhone", { name: orderLabel(order), phone: phoneText(order.phone) })}>
           <IconPhone />
           {phoneText(order.phone)}
@@ -1641,12 +1655,13 @@ function OrderCard({
         </div>
       )}
 
+      <div class={brief ? "order-facts" : undefined}>
       <div class="fact">
-        <h3>
+        <Where>
           {t(post ? "post" : order.how)} · {place}
-        </h3>
+        </Where>
         {/* 预约时间: the time the buyer booked */}
-        {order.point?.address && <Lines text={order.point.address} />}
+        {!brief && order.point?.address && <Lines text={order.point.address} />}
         {exact && !gone && order.pickedAt === null && (order.status === "new" || detail || whole) && <p class="hint">{t(order.status === "new" ? "doorNotYet" : "doorTold")}</p>}
         {!slot && (order.point?.hours || order.rule?.hours) && <p class="hint">{order.point?.hours || order.rule?.hours}</p>}
         {slot && (
@@ -1655,9 +1670,33 @@ function OrderCard({
             {slotWords(slot)}
           </p>
         )}
-        {order.address && <Copyable text={order.address} label={t("copyAddress")} />}
+        {order.address &&
+          (brief ? (
+            <CopyButton
+              text={order.address}
+              label={`${t("copyAddress")} ${order.address}`}
+              class="order-address"
+              body={(done) => (
+                <>
+                  <span class="lines">{order.address}</span>
+                  {done ? <IconCheck size={18} /> : <IconCopy />}
+                </>
+              )}
+            />
+          ) : (
+            <Copyable text={order.address} label={t("copyAddress")} />
+          ))}
         {order.how === "delivery" && order.track && <p class="hint">{t("trackShown", { track: order.track })}</p>}
         {order.note && <Lines text={t("orderNote", { note: order.note })} />}
+      </div>
+      {brief && order.phone.length > 4 && (
+        <>
+          {order.wechat && <CopyButton text={order.wechat} label={t("copyWechat", { id: order.wechat })} class="icon-btn" body={(done) => (done ? <IconCheck size={20} /> : <IconChat />)} />}
+          <a class="icon-btn" href={phoneLink(order.phone)} aria-label={t("callPhone", { name: orderLabel(order), phone: phoneText(order.phone) })}>
+            <IconPhone size={20} />
+          </a>
+        </>
+      )}
       </div>
 
       <ul class="sum-lines">
@@ -1670,11 +1709,11 @@ function OrderCard({
                 {line.actual !== null && ` · ${t("weighed", { w: amountOf(line.unit, line.actual) })}`}
               </span>
             </span>
-            <span>{money(lineAmount(line.price, line.actual ?? line.qty))}</span>
+            {!brief && <span>{money(lineAmount(line.price, line.actual ?? line.qty))}</span>}
           </li>
         ))}
       </ul>
-      <dl class="sums">
+      {!brief && <dl class="sums">
         {order.fee > 0 && (
           <div>
             <dt>{t(post ? "postFee" : "fee")}</dt>
@@ -1695,61 +1734,66 @@ function OrderCard({
           <dt>{t(order.final === null ? "dueEstimate" : "due")}</dt>
           <dd>{money(dueOf(order))}</dd>
         </div>
-      </dl>
+      </dl>}
 
       {!detail && warning && <p role="alert" class="problem">{warning}</p>}
       {!gone && amountChanged(order) && <p class="problem">{t("amountToCheck")}</p>}
-      {!gone && (
-        <div class="row">
-          {handle ? (
-            <>
-              {order.status === "new" && (
-                <button type="button" class="btn btn-primary btn-sm" disabled={busy} onClick={onConfirm}>
-                  {t("confirm")}
-                </button>
-              )}
-              {!detail && (order.paidAt !== null ? (
-                <span class="pick-paid"><IconCheck size={18} />{t("paidAmount", { amount: compactMoney(dueOf(order)) })}</span>
-              ) : order.final !== null && (
-                <button type="button" class="btn btn-quiet btn-sm" disabled={busy} onClick={onPaid}>
-                  {t("markPaid", { amount: compactMoney(dueOf(order)) })}
-                </button>
-              ))}
-              {!detail && (order.pickedAt !== null ? (
-                <span class="chip chip-good">{handStatus(order, post)}</span>
-              ) : order.final !== null && (
-                <button type="button" class="btn btn-quiet btn-sm" disabled={busy} onClick={onPicked}>
-                  {order.paidAt ? handAction(order, post) : t(post ? "sendFirst" : order.how === "delivery" ? "deliverFirst" : "handFirst")}
-                </button>
-              ))}
-              {post && order.pickedAt !== null && (
-                <button type="button" class="btn btn-quiet btn-sm" aria-pressed={!!order.receivedAt} disabled={busy || !!order.receivedAt} onClick={onReceived}>
-                  {order.receivedAt && <IconCheck size={18} />}
-                  {t("statReceived")}
-                </button>
-              )}
-              {order.how === "delivery" && (
-                <button type="button" class="btn btn-quiet btn-sm" disabled={busy} onClick={onTrack}>
-                  {t(order.track ? "trackButton" : "trackAdd")}
-                </button>
-              )}
-              {notice && <CopyButton text={notice} label={t("trackCopyNote")} />}
-              {byWeight && (
-                <button type="button" class="btn btn-quiet btn-sm" disabled={busy} onClick={onWeigh}>
-                  {t(order.final === null ? "weighFirst" : "weigh")}
-                </button>
-              )}
-            </>
-          ) : (
-            <>
-              {order.paidAt !== null && <span class="chip chip-good">{t("statPaid")}</span>}
-              {order.pickedAt !== null && <span class="chip chip-good">{handStatus(order, post)}</span>}
-            </>
+      {(!gone || listed) && (
+        <div class="order-acts">
+          <div class="row">
+            {gone ? null : handle ? (
+              <>
+                {order.status === "new" && (
+                  <button type="button" class="btn btn-primary btn-sm" disabled={busy} onClick={onConfirm}>
+                    {t("confirm")}
+                  </button>
+                )}
+                {!detail && (order.paidAt !== null ? (
+                  <span class="pick-paid"><IconCheck size={18} />{brief ? t("statPaid") : t("paidAmount", { amount })}</span>
+                ) : order.final !== null && (
+                  <button type="button" class="btn btn-quiet btn-sm" disabled={busy} aria-label={brief ? `${t("markPaidNow")} ${amount}` : undefined} onClick={onPaid}>
+                    {brief ? t("markPaidNow") : t("markPaid", { amount })}
+                  </button>
+                ))}
+                {!detail && (order.pickedAt !== null ? (
+                  <span class="chip chip-good">{handStatus(order, post)}</span>
+                ) : order.final !== null && (
+                  <button type="button" class="btn btn-quiet btn-sm" disabled={busy} aria-label={brief && !order.paidAt ? wait : undefined} onClick={onPicked}>
+                    {order.paidAt ? handAction(order, post) : brief ? t(post ? "sendNow" : order.how === "delivery" ? "deliverNow" : "handNow") : wait}
+                  </button>
+                ))}
+                {post && order.pickedAt !== null && (
+                  <button type="button" class="btn btn-quiet btn-sm" aria-pressed={!!order.receivedAt} disabled={busy || !!order.receivedAt} onClick={onReceived}>
+                    {order.receivedAt && <IconCheck size={18} />}
+                    {t("statReceived")}
+                  </button>
+                )}
+                {/* (a round the shop drives itself has a number only now and then: under 更多) */}
+                {order.how === "delivery" && (post || !brief) && (
+                  <button type="button" class="btn btn-quiet btn-sm" disabled={busy} onClick={onTrack}>
+                    {t(order.track ? "trackButton" : "trackAdd")}
+                  </button>
+                )}
+                {notice && <CopyButton text={notice} label={t("trackCopyNote")} />}
+                {byWeight && (
+                  <button type="button" class="btn btn-quiet btn-sm" disabled={busy} onClick={onWeigh}>
+                    {t(order.final === null ? "weighFirst" : "weigh")}
+                  </button>
+                )}
+              </>
+            ) : (
+              <>
+                {order.paidAt !== null && <span class="chip chip-good">{t("statPaid")}</span>}
+                {order.pickedAt !== null && <span class="chip chip-good">{handStatus(order, post)}</span>}
+              </>
+            )}
+          </div>
+          {listed && (
+            <button type="button" class="icon-btn" aria-label={t("orderMore")} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+              <IconDots />
+            </button>
           )}
         </div>
-      )}
-      {!detail && !whole && (
-        <button type="button" class="link-btn order-steps" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{t("orderMore")}</button>
       )}
       {(detail || whole || expanded) && (
         <div class="row">

@@ -10,7 +10,7 @@
  * what the ledger came to (summary.ts).
  */
 import { Check, Circle, CircleCheck, CornerUpRight, Copy, ImageOff, Scale, Sparkles, Undo2 } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Lang } from "../i18n";
 import { reduced } from "../lib/motion";
 import { haptic } from "../lib/sound";
@@ -67,6 +67,7 @@ export function SettleView({
   onServer,
   signedIn,
   owner,
+  ownMail,
   onMails,
   onReview,
 }: {
@@ -84,6 +85,8 @@ export function SettleView({
   signedIn?: boolean;
   /** this phone's owner started the ledger: they can remind everyone in it (RemindAll.tsx) */
   owner?: boolean;
+  /** a friend's own email, left for whoever started the ledger: its line (OwnMail.tsx) */
+  ownMail?: ReactNode;
   /** 大家的邮箱: the page opens it (Mails.tsx) */
   onMails?: () => void;
   /** 账本回顾: the page opens it (a 查看链接 has none) */
@@ -395,6 +398,7 @@ export function SettleView({
         )}
         {!square && <LateRow ledger={ledger} plan={plan} me={me} lang={lang} now={now} mayChange={mayChange} />}
         {!square && mails && mayChange && onMails && shown.steps.some((s) => s.to === me) && <MailRow ledger={ledger} me={me} lang={lang} onOpen={onMails} />}
+        {!square && ownMail}
       </div>
       {shown.others.length > 0 && (
         <>

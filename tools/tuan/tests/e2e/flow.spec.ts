@@ -1018,7 +1018,7 @@ test("预约时间: the merchant lets buyers book a time; a buyer picks a day an
   await merchant.goto(`/tuan/my/t/${booked}`);
   await expect(merchant.locator(".order .order-slot")).toHaveText(when);
   // the list is by time (each time heads its orders), and the next time with orders to hand over is a tap away
-  await expect(merchant.locator(".slot-head h3")).toHaveText(/^(今天|明天) 23:00–00:00$/);
+  await expect(merchant.locator(".slot-head h2")).toHaveText(/^(今天|明天) 23:00–00:00$/);
   await expect(merchant.locator(".slot-next")).toHaveText(/^接下来 (今天|明天) 23:00–00:00 · 1 单要交$/);
   await fits(merchant, "the merchant's orders by booked time");
   await merchant.getByRole("button", { name: "按下单顺序" }).click();
@@ -1785,8 +1785,12 @@ test.describe("T36 · confirm a changed quote", () => {
     const next = await order(request, id, { name: "Test Cedar", phone: "6045550145" }, [["五常大米", 1000]]);
     const merchant = await phone(browser, { session: SESSION.leader });
     await merchant.goto(`/tuan/my/t/${id}`);
-    await expect(merchant.locator(`#order-${code}`)).toContainText("下单后发具体门牌");
-    await expect(merchant.locator(`#order-${next.order.code}`)).toContainText("36 Example Lane");
+    for (const [one, name, address] of [[code, "自提 · 温哥华西区", "下单后发具体门牌"], [next.order.code, "自提 · Test East", "36 Example Lane"]]) {
+      const card = merchant.locator(`#order-${one}`);
+      await expect(card).toContainText(name);
+      await card.getByRole("button", { name: "更多", exact: true }).click();
+      await expect(card).toContainText(address);
+    }
     await merchant.getByRole("button", { name: "更多工具" }).click();
     await merchant.getByRole("button", { name: "分拣单" }).click();
     await merchant.getByRole("button", { name: "温哥华西区 1" }).click();

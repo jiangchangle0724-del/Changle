@@ -44,19 +44,21 @@ people, entries, and since when it is locked if it is), the SHA-256 fingerprints
 opens it and of its owner's key, the id of every change it has been sent with whether it counted,
 and the record of the ones that did (each with a number, the time it arrived, and who made it as
 the phone said: the person in the ledger its owner said they are, when it said; since 2026-11-14),
-which also has a line for each time the ledger was locked or opened again. A ledger its owner deleted keeps only
-the time it was deleted.
+which also has a line for each time the ledger was locked or opened again. And which changle.ca
+account started it, by its id and name, once somebody has signed in with the owner's key: for the
+emails friends leave that account alone (below). A ledger its owner deleted keeps only the time it
+was deleted.
 
-Each changle.ca account that has signed in here has one Durable Object too: its ledgers, each
-with the key that opens it, the owner's key for the ones it started, and which person in it the
-account is; and how many ledgers it started today. Unlike a ledger's, these keys are kept as they
-are: that is what lets a new phone signed in to the account open its ledgers, and still be the
-owner. Only that account's sign-in reads them. No email, no names, no addresses there: the account is
-its id at the rooms server. An account that writes down its people's emails (大家的邮箱) has one more
-object for those: each email with the ledger, the person in it and the name it is for; the name the
-account goes by on changle.ca, to sign a mail with; and which payments it has thanked for, or is about
-to, for 30 days, with no address. It goes with the account. A network's address is kept only as a fingerprint, for two days, to
-count the ledgers it made today.
+Each changle.ca account that has signed in here has one Durable Object too: its ledgers, each with
+the key that opens it, the owner's key for the ones it started, and which person in it the account
+is; and how many ledgers it started today. Unlike a ledger's, these keys are kept as they are: that
+is what lets a new phone signed in to the account open its ledgers, and still be the owner. Only
+that account's sign-in reads them. No email, no names, no addresses there: the account is its id at
+the rooms server. An account that writes down its people's emails (大家的邮箱) has one more object for
+those: each email with the ledger, the person in it and the name it is for, and whether they left it
+themselves; the name the account goes by on changle.ca, to sign a mail with; and which payments it
+has thanked for, or is about to, for 30 days, with no address. It goes with the account. A network's
+address is kept only as a fingerprint, for two days, to count the ledgers it made today.
 
 A phone nobody is signed in on that holds a ledger has a list of the same kind, a spare: Safari
 clears what a page has kept on an iPhone after a week without a visit, keys and all, and a cookie
@@ -277,6 +279,28 @@ Everyone's email is written down once, and whoever pays you is thanked by mail (
 - They are counted apart from reminders (`THANKS_PER_DAY`, `THANKS_TO_ONE`), and share the site's day
   with them (the rooms server's allowance).
 - Locally, `POST /test/thanks` `{ "account", "at" }` sends the ones due by a time to come.
+
+### 朋友自己留的邮箱
+
+A friend who comes into a ledger can leave their own email for whoever started it (Steve,
+2026-12-24), and it is one of that account's people from then on. No sign-in: the ledger's key.
+
+- The ledger keeps which account started it (`by` in its record): the one signed in with the owner's
+  key, as it is made or kept in the account's list. No phone is told; the account deleted, it goes.
+- `GET …/ledgers/<id>/mail`: `{ "from": "<whom it is for, as they are called>", "want": [people's ids],
+  "left": [ids] }`: whose are wanted (there is none for them in this ledger, and thank-yous are on),
+  and who left theirs. Never an address. `from` is null when there is nobody to leave it with: nobody
+  signed in started it, or they took it off their list.
+- `PUT …/ledgers/<id>/mail` `{ "member": "<id>", "email" }` leaves one, `"email": ""` takes it back: here
+  and in the same account's other ledgers they left the same one in; a changed one changes there too.
+  The last one written down counts, whoever wrote it. What the account wrote down itself isn't a
+  friend's to take away. 409 `me`: nobody to leave it with; `settled`: nobody of that id to leave one.
+- `"was": "<id>"` with it: they had said they were that person, and left it as them. It goes along, and
+  isn't put over one that is there.
+- `"before": [ledgers' ids]` with it: only if this very one was left for the same account in one of
+  those (409 `to` otherwise). A phone sends it in the account's next ledger instead of asking its
+  owner again; to anyone else, whatever they are called, it goes only by hand.
+- The ledger deleted, the ones left in it go.
 
 ### Limits
 

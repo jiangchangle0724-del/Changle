@@ -58,6 +58,8 @@ export const fits = (page, root) =>
     }
     return bad;
   }, root);
+/** 手机开局会全屏，全屏的窗口改不了大小（CI 的浏览器真的会全屏）：量各种大小以前先退出来。 */
+export const unfull = (page) => page.evaluate(() => (document.fullscreenElement ? document.exitFullscreen().catch(() => {}) : null));
 export const SIZES = [[932, 430], [844, 390], [812, 340], [667, 375], [568, 320], [390, 844], [320, 568]];
 
 export async function kit(name) {
@@ -109,7 +111,7 @@ export async function kit(name) {
   }
 
   async function everySize(page, what, root) {
-    await page.evaluate(() => (document.fullscreenElement ? document.exitFullscreen().catch(() => {}) : null));
+    await unfull(page);
     const was = page.viewportSize();
     const bad = [];
     for (const wide of [false, true]) {

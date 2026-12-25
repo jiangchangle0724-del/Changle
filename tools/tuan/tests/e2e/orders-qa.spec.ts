@@ -115,12 +115,15 @@ test("O05 partial weight updates the estimated total before final weighing", asy
   await button(page, "先称重").click();
   await page.getByPlaceholder("g", { exact: true }).fill("200");
   await button(page, "保存").click();
+  await expect(page.locator(".order .order-due")).toHaveText("≈ $16.00");
+  await page.getByRole("button", { name: "更多", exact: true }).click();
   await expect(page.locator(".order .sum-lines")).toContainText("$6.00");
   await expect(page.locator(".order .sums-total")).toContainText("应收（预估）$16.00");
   await button(page, "先称重").click();
   await page.getByPlaceholder("kg").fill("3");
   await button(page, "保存").click();
   await expect(page.locator(".order .sums-total")).toContainText("应收$36.00");
+  await expect(page.locator(".order .order-due")).toHaveText("$36.00");
 });
 
 test("O06 cancelling the only order at a pickup point clears its filter", async ({ page, request }) => {

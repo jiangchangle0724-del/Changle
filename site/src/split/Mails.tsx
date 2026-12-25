@@ -20,7 +20,7 @@ import { money } from "./format";
 import { whenText } from "./history";
 import { dueNow } from "./interest";
 import { enterGoesTo, doneLeaves } from "./keys";
-import { emailFor, thankNow, useBook, useThanks, writeDown } from "./mailbook";
+import { emailFor, lookAgain, thankNow, useBook, useThanks, writeDown } from "./mailbook";
 import { Face, keepInSight, Sentences, useKeyboardUp } from "./parts";
 import { addressOf, contactOf, isEmail, keepContact, signedBy, thanksOf, tidyEmail, type Address } from "./remind";
 import { heldOf } from "./store";
@@ -42,8 +42,12 @@ export function MailRow({ ledger, me, lang, onOpen }: { ledger: Ledger; me: stri
   );
 }
 
-/** Where an address in a field is from, when it wasn't written down for this very person of this ledger. */
+/** Where an address in a field is from, when this phone's owner didn't write it down for this very person of this ledger; "" when they did. */
 const FROM: Record<"name" | "phone" | "pay", Word> = { name: "mailFromName", phone: "mailFromPhone", pay: "mailFromPay" };
+const fromWhere = ({ from, self }: Pick<ReturnType<typeof emailFor>, "from" | "self">, who: string, lang: Lang): string => {
+  const word: Word | null = from === "book" ? (self ? "mailFromSelf" : null) : from === "name" && self ? "mailFromSelfThen" : from && FROM[from];
+  return word ? say(lang, word, { who }) : "";
+};
 
 /** Several people's emails as they are typed, a field each (大家的邮箱 here, and RemindAll.tsx). `open`: the sheet they are on; each time it opens they start from what is kept. */
 export function useMails(ledger: Ledger, who: Member[], open: boolean) {
@@ -57,6 +61,7 @@ export function useMails(ledger: Ledger, who: Member[], open: boolean) {
     if (!open) return;
     setTyped({});
     setWrong([]);
+    lookAgain();
   }, [open]);
   const valueOf = (m: Member) => typed[m.id] ?? emailFor(ledger, m, book).email;
   const isWrong = (m: Member) => !!tidyEmail(valueOf(m)) && !isEmail(tidyEmail(valueOf(m)));
@@ -106,7 +111,7 @@ export function MailLine({ mails, m, lang, sum, beside, also, said, tone, classN
   const next = who[i + 1];
   const was = emailFor(ledger, m, book);
   const bad = mails.badOf(m);
-  const about = bad ? say(lang, "mailWrong") : said || (mails.typed[m.id] === undefined && was.from && was.from !== "book" ? say(lang, FROM[was.from], { who: m.name }) : "");
+  const about = bad ? say(lang, "mailWrong") : said || (mails.typed[m.id] === undefined ? fromWhere(was, m.name, lang) : "");
   const how = bad ? "off" : said ? tone : undefined;
   return (
     <li className={className}>
@@ -287,7 +292,7 @@ export function useMail(ledger: Ledger, m: Member, kept: boolean) {
     return () => window.clearTimeout(timer);
   }, [typed]);
   useEffect(() => () => latest.current(), []);
-  return { value, email, good, book, keep, set: setTyped, from: typed === null ? was.from : null };
+  return { value, email, good, book, keep, set: setTyped, from: typed === null ? was : null };
 }
 type OneMail = ReturnType<typeof useMail>;
 
@@ -332,7 +337,7 @@ export function MailField({ mail, who, lang, hint }: { mail: OneMail; who: strin
           say(lang, "mailsAway")
         ) : (
           <>
-            {mail.from && mail.from !== "book" && <span className="split-sentence">{`${say(lang, FROM[mail.from], { who })} `}</span>}
+            {mail.from && fromWhere(mail.from, who, lang) && <span className="split-sentence">{`${fromWhere(mail.from, who, lang)} `}</span>}
             {hint}
           </>
         )}

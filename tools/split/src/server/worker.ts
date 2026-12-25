@@ -55,6 +55,7 @@ import {
   type MyInvites,
   type MyLedgers,
   type MyPeople,
+  type OwnMail,
   type Push,
   type Pushed,
   type Reminded,
@@ -113,6 +114,10 @@ const REMINDS_TO_ONE = 3;
 /** The same for 收到钱，发邮件谢谢, counted apart from them; those past a day's number go the next day. */
 const THANKS_PER_DAY = 15;
 const THANKS_TO_ONE = 5;
+/** How often in a day people of one ledger leave their own email, change it or take it back. */
+const OWN_MAILS_PER_DAY = 100;
+/** The most ledgers a phone names as those it left the same one in before. */
+const LEFT_BEFORE = 20;
 /** The most emails one request writes down: more than a ledger has people. */
 const PEOPLE_AT_ONCE = 100;
 /** Where the 查看链接 in a reminder leads. */
@@ -529,6 +534,42 @@ function asToRemind(x: unknown): ToRemind[] | null {
   return people;
 }
 
+/**
+ * 朋友自己留的邮箱 (Steve, 2026-12-24, 朋友点链接进来选名字的时候自己留邮箱): whoever comes into a ledger can leave their own
+ * email for the account that started it, which reminds them and thanks them with it (it goes among that account's
+ * people: room/thanks.ts). No sign-in, only the ledger's key: they are a friend with the link. GET says whom it would be
+ * left with, as they are called in the ledger, and whose are wanted and left (never an address). Nobody to leave it with:
+ * a ledger nobody signed in has started, one its starter took off their list, or thank-yous switched off there. A phone
+ * that left one in another ledger of the same account's says so (`before`), and need not ask its owner again; to anybody
+ * else it is left only by hand.
+ */
+async function ownMail(req: Request, env: Env, stub: DurableObjectStub<LedgerDO>, ledger: string, keyHash: string | null): Promise<Response> {
+  if (req.method !== "GET" && req.method !== "PUT") return refuse("notfound", 404);
+  const input = req.method === "PUT" ? await body(req) : null;
+  const member = typeof input?.member === "string" && MEMBER_RE.test(input.member) ? input.member : null;
+  const email = typeof input?.email === "string" && (!input.email.trim() || isEmail(input.email)) ? input.email.trim().toLowerCase() : null;
+  const was = typeof input?.was === "string" && MEMBER_RE.test(input.was) ? input.was : undefined;
+  const before = Array.isArray(input?.before) && input.before.length <= LEFT_BEFORE && input.before.every((l): l is string => typeof l === "string" && ID_RE.test(l)) ? input.before : undefined;
+  if (req.method === "PUT" && (!member || email === null || (input?.was !== undefined && (!was || !email)) || (input?.before !== undefined && (!before || !email)))) return refuse("bad", 400);
+  const got = await stub.starter(keyHash);
+  if (!got.ok) return failed(got);
+  const mine = got.by && (await accountOf(env, got.by.id).list()).find((m) => m.id === ledger);
+  const from = got.ledger.members.find((m) => m.id === mine?.me);
+  const nobody = () => (req.method === "GET" ? json({ from: null, want: [], left: [] } satisfies OwnMail) : refuse("me", 409));
+  if (!got.by || !from) return nobody();
+  const people = thanksRoomOf(env, got.by.id);
+  if (member === null || email === null) {
+    const asks = await people.asks(ledger, got.ledger.members.filter((m) => m.id !== from.id).map((m) => m.id));
+    return asks.want.length || asks.left.length ? json({ from: signedBy(from.name, got.by.name), ...asks } satisfies OwnMail) : nobody();
+  }
+  const who = got.ledger.members.find((m) => m.id === member);
+  if (!who || who.id === from.id) return refuse("settled", 409);
+  if (!(await gateOf(env, `mail:${ledger}`).take("mail", OWN_MAILS_PER_DAY, today()))) return refuse("limit", 429);
+  if (before && !(await people.hasLeft(email, before))) return refuse("to", 409);
+  await people.left({ ledger, member, name: who.name, email, ...(was ? { was } : {}) });
+  return json({ ok: true });
+}
+
 /** People and their emails as a phone sends them, tidied; null when something in it isn't that. An empty email takes that person's away. */
 function asPeople(x: unknown): Address[] | null {
   if (!Array.isArray(x) || x.length > PEOPLE_AT_ONCE) return null;
@@ -660,7 +701,7 @@ async function mine(req: Request, env: Env, ctx: ExecutionContext, id: string | 
   const who = await signedIn(req, env, ctx);
   if (who instanceof Response) return who;
   if (!who) return refuse("signin", 401);
-  const res = await listed(req, env, accountOf(env, who.id), id);
+  const res = await listed(req, env, accountOf(env, who.id), id, who);
   if (res.ok && id !== undefined && req.method === "PUT") await offPhone(req, env, id);
   return res.ok ? saysWaiting(res, await someLeft(req, res, accountOf(env, who.id)), req) : res;
 }
@@ -693,7 +734,7 @@ async function phoneList(req: Request, env: Env, id: string | undefined): Promis
 }
 
 /** A list of ledgers, an account's or a phone's own: all of it, one kept, or one let go. */
-async function listed(req: Request, env: Env, account: DurableObjectStub<AccountDO>, id: string | undefined): Promise<Response> {
+async function listed(req: Request, env: Env, account: DurableObjectStub<AccountDO>, id: string | undefined, who?: Who): Promise<Response> {
   if (id === undefined) {
     if (req.method !== "GET") return refuse("notfound", 404);
     return json({ ledgers: await account.list() } satisfies MyLedgers);
@@ -712,7 +753,7 @@ async function listed(req: Request, env: Env, account: DurableObjectStub<Account
   const stub = env.LEDGERS.get(env.LEDGERS.idFromName(id));
   const got = await stub.read(await sha256(key));
   if (!got.ok) return failed(got);
-  if (owner !== null && !(await stub.owned(await sha256(owner)))) return refuse("owner", 403);
+  if (owner !== null && !(await stub.owned(await sha256(owner), who && { id: who.id, name: who.name }))) return refuse("owner", 403);
   // (who they are only if they are someone in it: one taken out since is forgotten)
   const me = typeof input.me === "string" && MEMBER_RE.test(input.me) && got.ledger.members.some((m) => m.id === input.me) ? input.me : input.me === undefined ? undefined : null;
   const kept = await account.keep({ id, key, owner, me });
@@ -781,8 +822,9 @@ async function answer(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
     // a phone asking again for the ledger it has already made doesn't use up the day's allowance
     // (and its owner's key is kept only if it is the one the ledger was made with)
     const there = await stub.read(keyHash);
+    const mine = who ? { id: who.id, name: who.name } : undefined;
     if (there.ok) {
-      await keep(await stub.owned(ownerHash));
+      await keep(await stub.owned(ownerHash, mine));
       return json({ seq: there.seq, ledger: there.ledger } satisfies Snapshot);
     }
     if (there.error !== "gone") return refuse("exists", 409);
@@ -790,6 +832,7 @@ async function answer(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
     if (who && !(await accountOf(env, who.id).take(today(), STARTS_PER_DAY))) return refuse("limit", 429);
     const made = await stub.create({ id, name: input.name, currency: input.currency, members: input.members, keyHash, ownerHash, now: Date.now() });
     if (!made.ok) return failed(made);
+    if (mine) await stub.owned(ownerHash, mine);
     await keep(true);
     return json({ seq: made.seq, ledger: made.ledger } satisfies Snapshot, 201);
   }
@@ -834,6 +877,7 @@ async function answer(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
   if (parts.length === 3 && parts[2] === "invites" && req.method === "POST") return invite(req, env, ctx, stub, parts[1], key, keyHash);
   if (parts.length === 3 && parts[2] === "remind" && req.method === "POST") return remind(req, env, ctx, stub, parts[1], key, keyHash);
   if (parts.length === 3 && parts[2] === "thank") return thank(req, env, ctx, stub, parts[1], keyHash);
+  if (parts.length === 3 && parts[2] === "mail") return ownMail(req, env, stub, parts[1], keyHash);
   if (parts.length === 3 && parts[2] === "view" && req.method === "PUT") {
     const view = req.headers.get(VIEW_HEADER) ?? "";
     if (!KEY_RE.test(view)) return refuse("bad", 400);
@@ -1020,9 +1064,19 @@ export class LedgerDO extends DurableObject<Env> {
     return got;
   }
 
-  /** Is this the owner's key? */
-  async owned(ownerHash: string | null): Promise<boolean> {
-    return this.room.owns(ownerHash);
+  /** Is this the owner's key? (`account`: signed in with it, so it is theirs: room/ledger.ts, startedBy.) */
+  async owned(ownerHash: string | null, account?: { id: string; name: string }): Promise<boolean> {
+    return account ? this.room.startedBy(ownerHash, account) : this.room.owns(ownerHash);
+  }
+
+  /** Which account started it, and who is in it, for whoever holds its key. */
+  async starter(keyHash: string | null): Promise<ReturnType<LedgerRoom["starter"]>> {
+    return this.room.starter(keyHash);
+  }
+
+  /** That account is deleted. */
+  async leftBy(account: string): Promise<void> {
+    this.room.leftBy(account);
   }
 
   /**
@@ -1030,6 +1084,9 @@ export class LedgerDO extends DurableObject<Env> {
    * it comes back. Its files go from the bucket, and each sender's account has their room back.
    */
   async wipe(ownerHash: string | null): Promise<Fail | { ok: true }> {
+    // (the emails friends left in it go first: should that fail, the ledger is still there to be deleted again)
+    const mine = this.room.ownersOwn(ownerHash);
+    if (mine) await thanksRoomOf(this.env, mine.account).ledgerGone(mine.id);
     const got = this.room.wipe(ownerHash, Date.now());
     if (!got.ok) return got;
     this.letGo();
@@ -1446,6 +1503,8 @@ export class AccountDO extends DurableObject<Env> {
       }
     }
     try {
+      // (the ledgers it started stay, and are nobody's: nobody leaves an email for it there any more)
+      for (const m of this.room.list()) if (m.owner) await this.env.LEDGERS.get(this.env.LEDGERS.idFromName(m.id)).leftBy(account);
       await thanksRoomOf(this.env, account).wipe();
     } catch (e) {
       left += 1;
@@ -1493,15 +1552,17 @@ export class AccountDO extends DurableObject<Env> {
 /** An account's people and its thank-yous, in the Durable Object's own SQLite. */
 function thanksStore(sql: SqlStorage): ThanksStore {
   sql.exec("CREATE TABLE IF NOT EXISTS people (ledger TEXT NOT NULL, member TEXT NOT NULL, name TEXT NOT NULL, email TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (ledger, member))");
+  // (whether they left it themselves: an account from before that could be, 2026-12-24, gets the column here)
+  if (!sql.exec("SELECT name FROM pragma_table_info('people')").toArray().some((c) => c.name === "self")) sql.exec("ALTER TABLE people ADD COLUMN self INTEGER NOT NULL DEFAULT 0");
   sql.exec("CREATE TABLE IF NOT EXISTS thanks (ledger TEXT NOT NULL, transfer TEXT NOT NULL, due INTEGER NOT NULL, json TEXT NOT NULL, PRIMARY KEY (ledger, transfer))");
   // whose they are, and what they are called on changle.ca (told with each thank-you); and whether they are switched off
   sql.exec("CREATE TABLE IF NOT EXISTS self (id INTEGER PRIMARY KEY CHECK (id = 1), account TEXT, name TEXT, off INTEGER NOT NULL DEFAULT 0)");
-  const asPerson = (r: Record<string, SqlStorageValue>): Address => ({ ledger: String(r.ledger), member: String(r.member), name: String(r.name), email: String(r.email) });
+  const asPerson = (r: Record<string, SqlStorageValue>): Address => ({ ledger: String(r.ledger), member: String(r.member), name: String(r.name), email: String(r.email), ...(r.self === 1 ? { self: true } : {}) });
   const asThank = (r: Record<string, SqlStorageValue>) => JSON.parse(String(r.json)) as Thank;
   return {
-    people: () => sql.exec("SELECT ledger, member, name, email FROM people ORDER BY at DESC, rowid DESC").toArray().map(asPerson),
+    people: () => sql.exec("SELECT ledger, member, name, email, self FROM people ORDER BY at DESC, rowid DESC").toArray().map(asPerson),
     putPerson(p, at) {
-      sql.exec("INSERT INTO people (ledger, member, name, email, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (ledger, member) DO UPDATE SET name = excluded.name, email = excluded.email, at = excluded.at", p.ledger, p.member, p.name, p.email, at);
+      sql.exec("INSERT INTO people (ledger, member, name, email, at, self) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (ledger, member) DO UPDATE SET name = excluded.name, email = excluded.email, at = excluded.at, self = excluded.self", p.ledger, p.member, p.name, p.email, at, p.self ? 1 : 0);
     },
     dropPerson(ledger, member) {
       sql.exec("DELETE FROM people WHERE ledger = ? AND member = ?", ledger, member);
@@ -1551,6 +1612,26 @@ export class ThanksDO extends DurableObject<Env> {
   async keep(people: Address[], on: boolean | undefined): Promise<MyPeople> {
     this.room.keep(people, on, Date.now());
     return this.room.people();
+  }
+
+  /** Someone in a ledger the account started left their own email for it, or took it back (""). */
+  async left(p: Parameters<ThanksRoom["left"]>[0]): Promise<void> {
+    this.room.left(p, Date.now());
+  }
+
+  /** The account deleted this ledger: what its people left themselves goes with it. */
+  async ledgerGone(ledger: string): Promise<void> {
+    this.room.ledgerGone(ledger);
+  }
+
+  /** Did somebody leave this very one for the account, in one of these ledgers? */
+  async hasLeft(email: string, ledgers: string[]): Promise<boolean> {
+    return this.room.hasLeft(email, ledgers);
+  }
+
+  /** Whose email in a ledger the account would like to be left, and who left theirs. */
+  async asks(ledger: string, members: string[]): Promise<{ want: string[]; left: string[] }> {
+    return this.room.asks(ledger, members);
   }
 
   async of(ledger: string): Promise<Thanks["thanks"]> {

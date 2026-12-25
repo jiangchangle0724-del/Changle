@@ -179,11 +179,20 @@ export function asRemindedAll(x: unknown): Record<string, ReminderCame> | null {
   return Object.fromEntries(Object.entries(x.reminded).flatMap(([who, came]) => (REMINDER_CAME.some((c) => c === came) ? [[who, came as ReminderCame]] : [])));
 }
 
+/** 朋友自己留的邮箱 (OwnMail there): whom it would be left with, whose are wanted, whose are left; null when what came isn't that. */
+export function asOwnMail(x: unknown): { from: string | null; want: string[]; left: string[] } | null {
+  const ids = (list: unknown) => (Array.isArray(list) ? list.filter(isText) : null);
+  if (!isRecord(x) || !(x.from === null || isText(x.from))) return null;
+  const want = ids(x.want);
+  const left = ids(x.left);
+  return want && left ? { from: x.from, want, left } : null;
+}
+
 const isAddress = (x: unknown): x is Address => isRecord(x) && isText(x.ledger) && isText(x.member) && isText(x.name) && isText(x.email) && (!x.email || isEmail(x.email));
 /** 大家的邮箱: the emails the signed-in account wrote down, and whether it thanks for a payment by itself (tools/split/src/room/protocol.ts, MyPeople); null when what came isn't that. Any in it that isn't an email of someone's is left out. */
 export function asBook(x: unknown): { people: Address[]; on: boolean } | null {
   if (!isRecord(x) || !Array.isArray(x.people) || typeof x.on !== "boolean") return null;
-  return { people: x.people.filter(isAddress).map(({ ledger, member, name, email }) => ({ ledger, member, name, email })), on: x.on };
+  return { people: x.people.filter(isAddress).map(({ ledger, member, name, email, self }) => ({ ledger, member, name, email, ...(self === true ? { self } : {}) })), on: x.on };
 }
 
 /** A thank-you, as the server says it stands (tools/split/src/room/thanks.ts, ThankState): on its way, for another day, gone, or not going; and when it goes, by this phone's own clock. */

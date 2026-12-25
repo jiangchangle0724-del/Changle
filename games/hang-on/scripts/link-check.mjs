@@ -88,8 +88,10 @@ async function session(relay) {
   const seqB = await host.evaluate(() => hangOn.peers()[1].input?.seq ?? 0);
   check(`${label}：手柄 2 的输入在流`, t5 >= 0 && seqB > seqA, `seq ${seqA} → ${seqB}，${t5} ms`);
 
-  // 手柄给自己的小包：颜色、手、延迟
-  const st = await pads[0].page.evaluate(() => ({ direct: hangOnPad.status?.direct, rtt: hangOnPad.status?.rttMs, hold: document.querySelector('#pad .grab').classList.contains('hold') }));
+  // 手柄给自己的小包：颜色、手、延迟。拽着往前的时候手会松开再抓，小包又是隔一会儿一份，绕路还要晚一百多毫秒：等到握住的那一下
+  const packet = () => pads[0].page.evaluate(() => ({ direct: hangOnPad.status?.direct, rtt: hangOnPad.status?.rttMs, hold: document.querySelector('#pad .grab').classList.contains('hold') }));
+  let st;
+  await until(async () => (st = await packet()).hold, 4000);
   check(`${label}：手柄收到主机的小包，抓住的那只手套握成拳`, typeof st.rtt === 'number' && st.direct === !relay && st.hold, JSON.stringify(st));
 
   if (!relay) {
