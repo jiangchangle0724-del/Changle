@@ -4,6 +4,8 @@
 //  - Its people's emails, each for a person of a ledger; and by their name for the same person in the account's
 //    next one (addressOf, which the phones ask too). They are the account's alone. No ledger has them, and
 //    nobody else in one can read them. And whether thank-yous go out by themselves, on until it is switched off.
+//    Most of them the account needn't write down: a friend who comes into a ledger it started can leave their own
+//    (2026-12-24), for it alone.
 //  - The thank-yous on their way. The account says it got a payment; two minutes later whoever made it gets a
 //    mail. The two minutes are for a payment marked by mistake: one taken back by then is not thanked for. One
 //    asked for by hand, from the payment itself, goes at once. A day whose mails are used up sends the rest the
@@ -84,6 +86,48 @@ export class ThanksRoom {
     });
     for (const old of this.store.people().slice(MAX_PEOPLE)) this.store.dropPerson(old.ledger, old.member);
     if (on !== undefined) this.store.setOn(on);
+  }
+
+  /**
+   * Someone in a ledger the account started left their own email for it. Changed, or taken back (""), it is in the
+   * account's other ledgers they left the same one in, too; and one who took theirs back isn't lent another's of the
+   * same name here. (One the account wrote down itself is the account's to clear.) `was`: they had said they were
+   * somebody else in it, and left it as them: it goes along, unless there is one for who they are already.
+   */
+  left(p: { ledger: string; member: string; name: string; email: string; was?: string }, now: number): void {
+    const mine = (email: string): Address => ({ ledger: p.ledger, member: p.member, name: p.name, email, self: true });
+    if (p.was !== undefined && p.was !== p.member) {
+      const here = this.store.people().filter((a) => a.ledger === p.ledger);
+      if (here.some((a) => a.member === p.was && a.self && a.email === p.email)) this.store.dropPerson(p.ledger, p.was);
+      if (here.some((a) => a.member === p.member && a.email)) return;
+    }
+    const old = this.store.people().find((a) => a.self && a.email && a.ledger === p.ledger && a.member === p.member);
+    const same = old ? this.store.people().filter((a) => a.self && a.email === old.email && nameKey(a.name) === nameKey(p.name)) : [];
+    if (p.email) {
+      for (const a of same) this.store.putPerson({ ...a, email: p.email }, now);
+      this.store.putPerson(mine(p.email), now);
+      for (const past of this.store.people().slice(MAX_PEOPLE)) this.store.dropPerson(past.ledger, past.member);
+      return;
+    }
+    if (!old) return;
+    for (const a of same) this.store.dropPerson(a.ledger, a.member);
+    if (addressOf(this.store.people(), p.ledger, p.member, p.name)) this.store.putPerson(mine(""), now);
+  }
+
+  /** Of these people of a ledger, whose email the account would like to be left (there is none written down for them there; nobody's, with thank-yous switched off), and who left theirs. */
+  asks(ledger: string, members: string[]): { want: string[]; left: string[] } {
+    const here = this.store.people().filter((a) => a.ledger === ledger);
+    return { want: this.store.on() ? members.filter((id) => !here.some((a) => a.member === id && a.email)) : [], left: members.filter((id) => here.some((a) => a.member === id && a.self && a.email)) };
+  }
+
+  /** The account deleted a ledger: what its people left themselves goes with it (nobody could change theirs, or take it back, any more). What the account wrote down stays. */
+  ledgerGone(ledger: string): void {
+    for (const a of this.store.people()) if (a.self && a.ledger === ledger) this.store.dropPerson(a.ledger, a.member);
+  }
+
+  /** Was this very email left for the account by its owner, in one of these ledgers? */
+  hasLeft(email: string, ledgers: string[]): boolean {
+    return this.store.people().some((a) => a.self && a.email === email && ledgers.includes(a.ledger));
   }
 
   /** Where to thank someone of a ledger: null when no email is kept for them, or when thank-yous are switched off and this one isn't asked for by hand. */

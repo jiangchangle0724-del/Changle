@@ -13,7 +13,7 @@
  */
 import { KINDS } from "./photos";
 import type { Address } from "./remind";
-import { asBook, asDone, asInvitations, asInviteSent, asItemsReply, asMine, asPushed, asReadReply, asReminded, asRemindedAll, asSince, asSnapshot, asThanking, asThanks, isRecord, isText, type Mine, type Since } from "./shape";
+import { asBook, asDone, asInvitations, asInviteSent, asItemsReply, asMine, asOwnMail, asPushed, asReadReply, asReminded, asRemindedAll, asSince, asSnapshot, asThanking, asThanks, isRecord, isText, type Mine, type Since } from "./shape";
 import type { Net, Reply } from "./syncer";
 
 const API = "/split/api";
@@ -313,6 +313,12 @@ export const remindNet = (id: string, key: string, member: string, to: string, l
 /** 提醒所有还没转的人: the same for several at once, each at an address; what came of each. One after the other, so it can take a while. */
 export const remindAllNet = (id: string, key: string, people: { member: string; to: string }[], lang: "zh" | "en") =>
   fileAsk(`/ledgers/${id}/remind`, "POST", { ...signedIn(), [KEY_HEADER]: key }, read(asRemindedAll), asJson({ people, lang }), "application/json", 60_000);
+
+/** 朋友自己留的邮箱 (OwnMail.tsx): whom in a ledger it would be left with, and whose are wanted; one left, or taken back (""; `more`: tools/split/src/room/protocol.ts, OwnMailBody). No sign-in: the ledger's key. */
+export const ownMailNet = {
+  ask: (id: string, key: string) => fileAsk(`/ledgers/${id}/mail`, "GET", { [KEY_HEADER]: key }, read(asOwnMail)),
+  leave: (id: string, key: string, member: string, email: string, more: { was?: string; before?: string[] } = {}) => fileAsk(`/ledgers/${id}/mail`, "PUT", { [KEY_HEADER]: key }, read(asDone), asJson({ member, email, ...more }), "application/json"),
+};
 
 /** 大家的邮箱: what the signed-in account has written down; and some of it written down, taken away ("") or thank-yous switched on or off, which answers with all of it. */
 export const bookNet = {

@@ -5290,6 +5290,49 @@ a.split-send-link {
   justify-items: start;
   gap: var(--space-2);
 }
+/* 朋友自己留的邮箱 (OwnMail.tsx): one line like those, theirs, and the usual ends of an email under it */
+.split-own .split-note {
+  margin: 0;
+}
+.split-own .split-mail {
+  display: grid;
+  grid-template-columns: var(--space-8) minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--space-3);
+  border-bottom: 1px solid var(--color-line);
+  cursor: text;
+  scroll-margin: var(--space-4);
+}
+.split-own .split-mail:focus-within {
+  border-bottom-color: var(--gel);
+}
+.split-ends {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  margin-top: var(--space-3);
+}
+.split-ends > button {
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--color-raised);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-sm);
+}
+.split-ends > button:disabled {
+  color: var(--color-text-3);
+}
+.split-ends > button[aria-pressed="true"],
+.split-ends > button.is-near {
+  box-shadow: inset 0 0 0 1px var(--gel);
+}
+.split-ends > button:active:not(:disabled) {
+  background: var(--color-line);
+}
 /* one person's email, on a transfer and on a payment */
 .split-mail-one {
   display: grid;

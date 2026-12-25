@@ -13,7 +13,7 @@ import test, { after, before } from "node:test";
 import type { Sent } from "../../../site/src/split/changes";
 import { balances, type Expense } from "../../../site/src/split/core";
 import { viewKeyOf } from "../../../site/src/split/viewKey";
-import { FILE_MAX, KEY_HEADER, LIVE_PROTOCOL, NEXT_HEADER, OWNER_HEADER, VIEW_HEADER, type Files, type InviteSent, type MineBody, type MyFiles, type MyInvites, type MyLedgers, type MyPeople, type ItemsReply, type Push, type Pushed, type ReadReply, type Reminded, type RemindedAll, type Since, type Snapshot, type Stored, type Thanking, type Thanks } from "../src/room/protocol";
+import { FILE_MAX, KEY_HEADER, LIVE_PROTOCOL, NEXT_HEADER, OWNER_HEADER, VIEW_HEADER, type Files, type InviteSent, type MineBody, type MyFiles, type MyInvites, type MyLedgers, type MyPeople, type OwnMail, type ItemsReply, type Push, type Pushed, type ReadReply, type Reminded, type RemindedAll, type Since, type Snapshot, type Stored, type Thanking, type Thanks } from "../src/room/protocol";
 import { SESSION, STRANGER } from "./accounts";
 
 const PORT = 8794;
@@ -1278,3 +1278,109 @@ test("一起认领: an expense kept with its receipt's lines; claims sent from s
   assert.equal(look.status, 403);
 });
 
+/** 朋友自己留的邮箱: whom it would be left with; and one left, or taken back. No sign-in, only the ledger's key. */
+const askedOf = (id: string, key: string | null) => call<OwnMail>("GET", `/ledgers/${id}/mail`, key);
+const leaving = (id: string, key: string | null, member: unknown, email: unknown, more: { was?: unknown; before?: unknown } = {}) => call<{ ok: true } | { error: string }>("PUT", `/ledgers/${id}/mail`, key, { member, email, ...more });
+
+test("朋友自己留的邮箱: a friend with the link leaves theirs, for whoever started the ledger alone, and is thanked at it", async () => {
+  await doorIs("open");
+  await mailsSent();
+  const { id, key, steve } = await dinner();
+  const book = async () => (await call<MyPeople>("GET", "/me/people", null, undefined, steve.headers)).data.people;
+  assert.deepEqual(await askedOf(id, key), { status: 200, data: { from: "Steve", want: ["w", "m", "j"], left: [] } }, "whom it is for, and everyone's but his own");
+  assert.deepEqual(await leaving(id, key, "m", " Mei@Example.com "), { status: 200, data: { ok: true } });
+  assert.deepEqual((await askedOf(id, key)).data, { from: "Steve", want: ["w", "j"], left: ["m"] }, "there now, and not said which");
+  assert.deepEqual(await book(), [{ ledger: id, member: "m", name: "阿美", email: "mei@example.com", self: true }], "among Steve's people, as one she left herself");
+  assert.ok(!JSON.stringify((await call<Snapshot>("GET", `/ledgers/${id}`, key)).data).includes("mei@"), "nobody else in the ledger can read it");
+  // Steve marks her payment as received: she is thanked there, with nothing written down by him
+  await call("POST", `/ledgers/${id}/changes`, key, { changes: [{ id: `t-${randomUUID()}`, at: Date.now(), change: { do: "transfer", transfer: { id: "paid-m", at: Date.now(), from: "m", to: "s", amount: 2000 } } }] });
+  assert.equal((await thanking(id, key, { transfer: "paid-m", lang: "zh" }, steve.headers)).status, 200);
+  await call("POST", "/test/thanks", null, { account: steve.id, at: Date.now() + 121_000 });
+  assert.deepEqual((await mailsSent()).filter((m) => m.by === steve.id).map((m) => m.to), ["mei@example.com"]);
+  // one Steve wrote down: its owner isn't asked, and can still leave another; what is left last counts
+  await call("PUT", "/me/people", null, { people: [{ ledger: id, member: "j", name: "Jason", email: "jason@example.com" }] }, steve.headers);
+  assert.deepEqual((await askedOf(id, key)).data.want, ["w"]);
+  assert.equal((await leaving(id, key, "j", "")).status, 200);
+  assert.ok((await book()).some((a) => a.email === "jason@example.com"), "what Steve wrote down isn't theirs to take back");
+  assert.equal((await leaving(id, key, "j", "j2@example.com")).status, 200);
+  assert.deepEqual((await book()).filter((a) => a.member === "j").map((a) => [a.email, a.self]), [["j2@example.com", true]]);
+  // taken back
+  assert.equal((await leaving(id, key, "m", "")).status, 200);
+  assert.ok(!(await book()).some((a) => a.member === "m" && a.email));
+  assert.deepEqual((await askedOf(id, key)).data, { from: "Steve", want: ["w", "m"], left: ["j"] });
+  // switched off: nobody is asked any more
+  await call("PUT", "/me/people", null, { on: false }, steve.headers);
+  assert.deepEqual((await askedOf(id, key)).data.want, []);
+});
+
+test("朋友自己留的邮箱: once is enough for the same person's next ledger, and it goes along with whom they say they are", async () => {
+  const { id, key, steve } = await dinner();
+  const book = async (who = steve) => Object.fromEntries((await call<MyPeople>("GET", "/me/people", null, undefined, who.headers)).data.people.map((a) => [`${a.ledger === id ? "dinner" : "next"}/${a.member}`, a.email]));
+  // said she was Jason at first: put right, it goes along
+  assert.equal((await leaving(id, key, "j", "mei@example.com")).status, 200);
+  assert.deepEqual(await leaving(id, key, "m", "mei@example.com", { was: "j" }), { status: 200, data: { ok: true } });
+  assert.deepEqual([(await askedOf(id, key)).data, await book()], [{ from: "Steve", want: ["w", "j"], left: ["m"] }, { "dinner/m": "mei@example.com" }]);
+  // the next ledger, by a phone that says where it left the same one before
+  const start = async (who: typeof steve) => {
+    const next = { id: newId(), key: newKey(), owner: newKey() };
+    assert.equal((await call("POST", "/ledgers", next.key, { id: next.id, name: "跨年", currency: "CAD", members: [{ id: "s", name: "Steve" }, { id: "x", name: "阿美" }] }, { [OWNER_HEADER]: next.owner, ...who.headers })).status, 201);
+    assert.equal((await call("PUT", `/me/ledgers/${next.id}`, next.key, { me: "s" }, who.headers)).status, 200);
+    return next;
+  };
+  const next = await start(steve);
+  assert.deepEqual(await leaving(next.id, next.key, "x", "mei@example.com", { before: [newId()] }), { status: 409, data: { error: "to" } }, "not in one she never left it in");
+  assert.deepEqual(await leaving(next.id, next.key, "x", "other@example.com", { before: [id] }), { status: 409, data: { error: "to" } }, "nor another one");
+  assert.deepEqual((await askedOf(next.id, next.key)).data.want, ["x"]);
+  assert.equal((await leaving(next.id, next.key, "x", "mei@example.com", { before: [newId(), id] })).status, 200);
+  assert.deepEqual(await book(), { "next/x": "mei@example.com", "dinner/m": "mei@example.com" });
+  // somebody else's ledger, whatever they are called: never by itself
+  const [another] = circle("Steve");
+  const theirs = await start(another);
+  assert.deepEqual(await leaving(theirs.id, theirs.key, "x", "mei@example.com", { before: [id, next.id] }), { status: 409, data: { error: "to" } });
+  assert.deepEqual(await book(another), {});
+  // the ledger deleted: hers goes with it, from that one; and nobody else can have it done
+  assert.equal((await call("DELETE", `/ledgers/${next.id}`, null, undefined, { [OWNER_HEADER]: newKey(), ...steve.headers })).status, 403);
+  assert.deepEqual(await book(), { "next/x": "mei@example.com", "dinner/m": "mei@example.com" });
+  assert.equal((await call("DELETE", `/ledgers/${next.id}`, null, undefined, { [OWNER_HEADER]: next.owner, ...steve.headers })).status, 200);
+  assert.deepEqual(await book(), { "dinner/m": "mei@example.com" });
+  // nonsense
+  for (const more of [{ was: 5 }, { was: "m m" }, { before: "x" }, { before: [5] }, { before: ["short"] }, { before: Array.from({ length: 21 }, newId) }]) assert.equal((await leaving(id, key, "m", "mei@example.com", more)).status, 400, JSON.stringify(more).slice(0, 40));
+  for (const more of [{ was: "j" }, { before: [id] }]) assert.equal((await leaving(id, key, "m", "", more)).status, 400, "neither goes with taking it back");
+});
+
+test("朋友自己留的邮箱: whose ledger it has to be, and who may", async () => {
+  const { id, key, steve, wang } = await dinner();
+  for (const k of [null, newKey(), await viewKeyOf(key)]) {
+    assert.deepEqual(await askedOf(id, k), { status: 403, data: { error: "key" } }, "with the ledger's own key");
+    assert.deepEqual(await leaving(id, k, "m", "mei@example.com"), { status: 403, data: { error: "key" } });
+  }
+  assert.equal((await askedOf(newId(), key)).status, 404);
+  for (const [member, email] of [["m", "mei"], ["m", undefined], ["m", 5], ["m m", "mei@example.com"], [undefined, "mei@example.com"]]) assert.deepEqual(await leaving(id, key, member, email), { status: 400, data: { error: "bad" } }, JSON.stringify([member, email]));
+  for (const member of ["nobody", "s"]) assert.deepEqual(await leaving(id, key, member, "x@example.com"), { status: 409, data: { error: "settled" } }, "someone in it, and not whoever started it");
+  // somebody else who keeps the ledger without having started it is left nothing
+  assert.deepEqual((await call<MyPeople>("GET", "/me/people", null, undefined, wang.headers)).data.people, []);
+  // off his list: nobody to leave it with
+  assert.equal((await call("DELETE", `/me/ledgers/${id}`, null, undefined, steve.headers)).status, 200);
+  assert.deepEqual((await askedOf(id, key)).data, { from: null, want: [], left: [] });
+  assert.deepEqual(await leaving(id, key, "m", "mei@example.com"), { status: 409, data: { error: "me" } });
+
+  // a ledger nobody signed in has started: nobody to leave it with, until whoever started it signs in
+  const own = { id: newId(), key: newKey(), owner: newKey() };
+  assert.equal((await call("POST", "/ledgers", own.key, { id: own.id, name: "周末", currency: "CAD", members: [{ id: "s", name: "我" }, { id: "w", name: "小王" }] }, { [OWNER_HEADER]: own.owner })).status, 201);
+  assert.deepEqual((await askedOf(own.id, own.key)).data, { from: null, want: [], left: [] });
+  const [amy, bob] = circle("Amy", "Bob");
+  assert.equal((await call("PUT", `/me/ledgers/${own.id}`, own.key, { me: "w" }, bob.headers)).status, 200);
+  assert.deepEqual((await askedOf(own.id, own.key)).data.from, null, "one who only joined it isn't who started it");
+  assert.equal((await call("PUT", `/me/ledgers/${own.id}`, own.key, { me: "s" }, { ...amy.headers, [OWNER_HEADER]: own.owner })).status, 200);
+  assert.deepEqual((await askedOf(own.id, own.key)).data, { from: "Amy", want: ["w"], left: [] }, "by their name on changle.ca, where the ledger only has 我");
+  // so many a day in one ledger
+  let last = 200;
+  for (let i = 0; i < 101 && last === 200; i++) last = (await leaving(own.id, own.key, "w", `w${i}@example.com`)).status;
+  assert.equal(last, 429);
+  // the account deleted: the ledger stays, and is nobody's
+  await call("POST", "/test/account-gone", null, {}, amy.headers);
+  assert.deepEqual((await askedOf(own.id, own.key)).data, { from: null, want: [], left: [] });
+  assert.equal((await call("GET", `/ledgers/${own.id}`, own.key)).status, 200);
+  assert.equal((await call("PUT", `/me/ledgers/${own.id}`, own.key, { me: "s" }, amy.headers)).status, 200);
+  assert.deepEqual((await askedOf(own.id, own.key)).data.from, null, "also when somebody of that very id comes back to it");
+});
