@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { canTick } from "../../lib/switch";
 
+/** hands still coming down on the pads as the titles come up don't pick one, nor does a second slap to be sure (ms) */
+export const HANDS_OFF = 450;
 /** after the finger is up, Safari's click comes within this (ms) */
 const CLICKS = 400;
 /** a finger that just lies there holds nothing up for longer (ms) */
@@ -12,9 +14,9 @@ const RESTS = 1200;
  *  - the pad is there still: so it stays, unseen, over whatever comes in;
  *  - nothing new may be pressed until then. When something to press turns up between a finger's coming down and its
  *    lifting, Safari takes the tap for a look around (as a mouse passing over a menu) and sends no click.
- * `least`: how long it takes in any case (ms), for the other hands that are still on their way down.
+ * And no sooner than HANDS_OFF.
  */
-export function useLifting(least = 0): [lifting: boolean, slapped: () => void] {
+export function useLifting(): [lifting: boolean, slapped: () => void] {
   const [lifting, setLifting] = useState(false);
   useEffect(() => {
     if (!lifting) return;
@@ -22,11 +24,11 @@ export function useLifting(least = 0): [lifting: boolean, slapped: () => void] {
     let id = 0;
     const endIn = (ms: number) => {
       window.clearTimeout(id);
-      id = window.setTimeout(() => setLifting(false), Math.max(ms, from + least - performance.now()));
+      id = window.setTimeout(() => setLifting(false), Math.max(ms, from + HANDS_OFF - performance.now()));
     };
     const up = () => endIn(CLICKS);
     const done = () => endIn(0);
-    endIn(Math.max(RESTS, least));
+    endIn(RESTS);
     window.addEventListener("pointerup", up, true);
     window.addEventListener("pointercancel", done, true);
     window.addEventListener("click", done, true);
@@ -36,6 +38,6 @@ export function useLifting(least = 0): [lifting: boolean, slapped: () => void] {
       window.removeEventListener("pointercancel", done, true);
       window.removeEventListener("click", done, true);
     };
-  }, [lifting, least]);
+  }, [lifting]);
   return [lifting, useCallback(() => canTick() && setLifting(true), [])];
 }
