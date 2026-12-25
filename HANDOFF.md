@@ -49,6 +49,10 @@ installs on its own. Node 22, as in CI.
    previews and not one release. To have them back: Cloudflare, Workers & Pages, `changle`, Settings,
    Branch control, Preview branch (None now; "Custom branches" can name the few that need one). Look
    at a branch with `npm run build` and `npx vite preview`, as `site / visual` does.
+   The Workers build one after another too. One that hangs holds up the rest (the rooms server's, for
+   31 minutes on the night of 2026-12-24), and one that failed isn't run again by itself, so what was
+   merged isn't live: look at the merge commit's checks. It goes out with the next merge that touches
+   that Worker's files, or with Retry on the build's page in the Cloudflare dashboard.
 4. The rooms Worker's Cloudflare settings: root directory `/site`, no build command, deploy command
    `npx wrangler deploy -c worker/wrangler.jsonc`, build watch paths `site/worker/*`,
    `site/src/shared/*`, `site/src/data/*`, `site/src/i18n.ts`, `site/package-lock.json`. If the
