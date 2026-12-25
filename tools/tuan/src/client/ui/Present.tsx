@@ -143,7 +143,7 @@ function Inside({ page }: { page: PresentPage }) {
           </li>
         ))}
       </ul>
-      <a class="gift-shop" href={`${BASE}/s/${page.shop.slug}`} style={brandStyle(page.shop.color)} aria-label={t("gfMade", { shop: page.shop.name })}>
+      <a class="gift-shop" href={`${BASE}/s/${page.shop.slug}`} style={brandStyle(page.shop.color)}>
         <TicketHead name={page.shop.name} logo={page.shop.logo} end={<IconNext />} />
       </a>
     </section>

@@ -61,7 +61,6 @@ export const PRESENT_STRINGS = {
   gfTap: { zh: "点一下拆开", en: "Tap to unwrap" },
   gfNoteTo: { zh: "{name}：", en: "Dear {name}," },
   gfInside: { zh: "里面是", en: "Inside" },
-  gfMade: { zh: "来自{shop}", en: "From {shop}" },
   gfHow: { zh: "怎么拿", en: "How to get it" },
   gfReach: { zh: "怎么联系你", en: "How to reach you" },
   gfReachHint: { zh: "只有店家看得到，{name}看不到。", en: "Only the shop sees this. {name} doesn't." },

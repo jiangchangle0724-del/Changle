@@ -158,7 +158,7 @@ test("with when and where said by its giver: an order at once, in English on a s
   await page.getByRole("button", { name: "I'll choose" }).click();
   await expect(page.getByRole("heading", { name: "How they'll get it" })).toBeVisible();
   await page.locator('input[name="gift-phone"]').fill("778 555 0142");
-  await page.locator('input[name="pickup"]').first().check();
+  await page.locator(".checkout-part", { has: page.getByRole("heading", { name: "How they'll get it" }) }).getByRole("radio").first().click();
   await page.locator('input[name="name"]').fill("Tom");
   await page.locator('input[name="phone"]').fill("6045550167");
   const place = page.getByRole("button", { name: /^Place order/ });
