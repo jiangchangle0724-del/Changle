@@ -10,6 +10,7 @@ import type { ComponentChildren } from "preact";
 import type { ShopGood } from "../../api";
 import { BASE } from "../../base";
 import { SOLD_SHOWN } from "../../engine/hot";
+import { maskOf } from "../../engine/days";
 import type { Color } from "../../engine/look";
 import { MILLI } from "../../engine/money";
 import { multiKey } from "../../engine/multi";
@@ -18,6 +19,7 @@ import { inPlace } from "../alike";
 import { photoUrl } from "../api";
 import { getLang, packPrice, said, soldWords, t, unitName } from "../i18n";
 import { brandStyle, IconPlus, initial, lineIn, mealSaid, Price, priceSuffix, qtyText, Stepper, useDrawn, Was } from "./common";
+import { daysOf } from "./Days";
 import { multiText } from "./Deals";
 import { tick } from "./haptic";
 import { SaleTag } from "./Sale";
@@ -150,6 +152,8 @@ export function Good({ good, options = null, offerId, as = "tile", shop, qty = 0
         {/* (已售: once enough orders have had it, rounded as a shop window rounds it) */}
         {(good.ordered ?? 0) >= SOLD_SHOWN && <span class="good-sold">{t("soldTile", { n: soldWords(good.ordered ?? 0) })}</span>}
         {shop && <span class="good-shop">{shop}</span>}
+        {/* (哪几天有, T155: where every option of it is had on the same days) */}
+        {good.days && all.every((one) => maskOf(one.days) === maskOf(good.days)) && <span class="hint good-when">{daysOf(good)}</span>}
         {when.map((line) => (
           <span key={line} class="hint good-when">
             {line}

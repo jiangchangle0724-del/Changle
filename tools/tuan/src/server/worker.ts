@@ -121,6 +121,8 @@ import { hotRanks, repeatShare } from "../engine/hot";
 import { CODE_RE, codeDeal, spendSteps, typedCode } from "../engine/deals";
 import { dollars, finalGoods, MILLI, WEIGHT_MAX } from "../engine/money";
 import { isArea, type PickupFilter, type PickupMatch } from "../engine/areas";
+import { hadOn } from "../engine/days";
+import { weekdayOf } from "../engine/slots";
 import { ARRIVED_NOTE_MAX, ITEMS_MAX } from "../engine/offer";
 import { awayLeft, isAway, readAway } from "../engine/away";
 import { DOOR_DAYS, DOOR_MAX } from "../engine/place";
@@ -202,7 +204,7 @@ import {
   hasPhoto, noteMedium, photoMedium, photosWithoutMedium, ownsPhoto, takeAiUse, monthlyAiUses, itemSections, recordAiBulk, aiBulkCounts,
   homeBook, goodsInTurn, kindsSelling, shopTurns, GOODS_PAGE, pickupAvailability,
   insertApplication,
-  readDailies, readMeals, readPacks, readTaxed,
+  readDailies, readMeals, readOnDays, readPacks, readTaxed,
   offerByKey,
   insertOrder,
   keepAccount,
@@ -581,8 +583,8 @@ async function givenHere(db: D1Database, slug: string, url: URL): Promise<{ key:
 
 /** Use the merchant's order, with one extra row to tell whether to send a cursor. What's typed in the shop's own search is looked
  * for in what a good is called, in both languages (its translations, T82), and however it's written (T127, src/engine/alike.ts). */
-async function catalogPage(db: D1Database, { id, shopId }: { id: string; shopId: string }, now: number, after = "", q = "", filtered = false) {
-  const [rows, pasts, said] = await Promise.all([goodsOf(db, [id], q ? ITEMS_MAX : STORE_GOODS_MAX + 1, now, after, undefined, filtered), shopPasts(db, [shopId]), q ? goodWords(db, shopId) : null]);
+async function catalogPage(db: D1Database, { id, shopId }: { id: string; shopId: string }, now: number, after = "", q = "", asked?: PickupFilter) {
+  const [rows, pasts, said] = await Promise.all([goodsOf(db, [id], q ? ITEMS_MAX : STORE_GOODS_MAX + 1, now, after, undefined, asked), shopPasts(db, [shopId]), q ? goodWords(db, shopId) : null]);
   const found = seeker(q);
   const matches = said ? rows.filter((good) => found([good.name, good.variant, good.section].flatMap((one) => [one, said.get(one) ?? ""]).join(" "))) : rows;
   const goods = await withSold(db, matches.slice(0, STORE_GOODS_MAX), new Map([[id, shopId]]), pasts);
@@ -606,7 +608,7 @@ async function seeShopGoods(db: D1Database, slug: string, url: URL, now: number)
   if (filter === "bad") return refuse("bad");
   const times = pickupAvailability(db, now, filter, shop.id);
   if (filter && !(await times).offers.get(own.id)) return json({ goods: [] });
-  const [{ offers }, page] = await Promise.all([times, catalogPage(db, { id: own.id, shopId: shop.id }, now, after, q, !!filter)]);
+  const [{ offers }, page] = await Promise.all([times, catalogPage(db, { id: own.id, shopId: shop.id }, now, after, q, filter)]);
   const pickup = offers.get(own.id);
   return json({ ...page, goods: page.goods.map((good) => ({ ...good, pickup })) });
 }
@@ -633,7 +635,7 @@ async function shopData(db: D1Database, slug: string, now: number, filter?: Pick
     if (!own || own.status !== "open" || (filter && !available.offers.has(own.id))) return null;
     // (with how they get to the buyer, and its best sellers first: src/engine/hot.ts)
     const pickup = available.offers.get(own.id);
-    const [{ goods, next }, ways] = await Promise.all([catalogPage(db, { id: own.id, shopId: shop.id }, now, "", "", !!filter), storeWays(db, own.id, shop.id)]);
+    const [{ goods, next }, ways] = await Promise.all([catalogPage(db, { id: own.id, shopId: shop.id }, now, "", "", filter), storeWays(db, own.id, shop.id)]);
     const hot = hotRanks(goods, ways.orders);
     // (休息几天, T112: while it's away, only what's booked for a time after it's back can be had)
     const rests = isAway(shop.away, now) && !available.windows?.[own.id]?.times?.length && !pickup?.slot;
@@ -808,7 +810,7 @@ async function homeData(db: D1Database, now: number, filter?: PickupFilter, week
       weekly ? [] : kindsSelling(db, turns, now, narrow),
     ]);
     const shopOfStore = new Map(shown.map((store) => [store.id, { slug: store.slug, name: store.name }]));
-    const few = fewEach(goods.filter((good) => good.photo && good.left), HOME_GOODS_EACH);
+    const few = fewEach(goods.filter((good) => good.photo && good.left && (!filter?.day || hadOn(good, weekdayOf(filter.day)))), HOME_GOODS_EACH);
     // (已售: how many orders have had each)
     const sold = await withSold(db, few, new Map(shown.map((store) => [store.id, store.shopId])), pasts);
     const all = first && { goods: await withSold(db, first.goods, first.whose, pasts), ...pageOf(first.total, 0), kinds };
@@ -2656,7 +2658,7 @@ async function saveDoc(req: Request, db: D1Database, who: Who, offerId: string, 
   if (!plan.ok) return refuse(plan.error, plan.at === undefined ? {} : { at: plan.at });
   // an order came in between the reading and the writing, and it names something this would drop or outgrow
   if (!readAreas(input, plan.edit.points)) return refuse("place");
-  if (!readPacks(input, plan.edit.items, book.items) || !readMeals(input, plan.edit.items, book.items) || !readTaxed(input, plan.edit.items, book.items) || !readDailies(input, plan.edit.items, book.items, book.offer.kind === "store")) return refuse("item");
+  if (!readPacks(input, plan.edit.items, book.items) || !readMeals(input, plan.edit.items, book.items) || !readTaxed(input, plan.edit.items, book.items) || !readDailies(input, plan.edit.items, book.items, book.offer.kind === "store") || !readOnDays(input, plan.edit.items, book.items, book.offer.kind === "store")) return refuse("item");
   // (门牌, T111: kept apart from its point; one not said, by a page from before it was asked, stays as it is)
   const doors = await pointDoors(db, offerId);
   for (const point of plan.edit.points) point.door ??= (point.id && doors.get(point.id)) || "";

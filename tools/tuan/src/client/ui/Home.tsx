@@ -18,7 +18,9 @@ import type { ForYouPage, ForYouWhy, GoodsPage, HomeOffer, HomePage, HomeShop, S
 import { BASE } from "../../base";
 import { otherNames, plainOf, useAlike } from "../alike";
 import { useLookAgain } from "../back";
+import { hadOn } from "../../engine/days";
 import { homeRow, onceAShop } from "../../engine/foryou";
+import { weekdayOf } from "../../engine/slots";
 import { plainDollars } from "../../engine/money";
 import { SHOP_KINDS, type ShopKind } from "../../engine/types";
 import { booted, forgetSearches, getForYou, getGoods, getHome, goodsQuery, keptGoods, keptShops, myOrders, pickupArgs, recentSearches, rememberSearch, searchGoods, searchAlso } from "../api";
@@ -88,7 +90,7 @@ export function Home({ search }: { search: URLSearchParams }) {
   });
   const available = useMemo(() => matchesFor(raw?.windows, pickup.filter, raw?.now ?? Date.now()), [raw, pickup.filter]);
   const previewGoods = <G extends ShopGood & { offerId: string }>(goods: G[]) =>
-    goods.filter(good => good.left && available.offers.has(good.offerId)).map(good => ({ ...good, pickup: available.offers.get(good.offerId) }));
+    goods.filter(good => good.left && available.offers.has(good.offerId) && (!pickup.filter.day || hadOn(good, weekdayOf(pickup.filter.day)))).map(good => ({ ...good, pickup: available.offers.get(good.offerId) }));
   const tileTime = (good: ShopGood & { offerId: string }) => good.left ? good.pickup ?? available.offers.get(good.offerId) : undefined;
   const page = useMemo(() => {
     // While the server searches the entire directory, narrow the embedded preview.

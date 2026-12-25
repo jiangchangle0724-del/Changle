@@ -144,6 +144,8 @@ export interface Item {
   taxed?: number | null;
   /** 每天自动补 (T126): a shop's own good there's as much of again every morning (src/engine/stock.ts); absent: not */
   daily?: number | null;
+  /** 哪几天有 (T155): the days of the week a shop's own good can be had (src/engine/days.ts); absent: every day */
+  days?: number[];
 }
 
 export interface PickupPoint {

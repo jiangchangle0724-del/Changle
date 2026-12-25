@@ -21,6 +21,8 @@ import { DemoBanner, SmallPicture } from "./ShopParts";
 import { Good, tilesOf } from "./Good";
 import { BuyerShots, Rating, ReviewItem } from "./Reviews";
 import { pickupMatch } from "../../engine/areas";
+import { timesFor } from "../../engine/days";
+import { daysOf } from "./Days";
 import { NextOne } from "./Opens";
 import { firstFree, Slip } from "./Slip";
 import { usePickup } from "./Ways";
@@ -74,7 +76,11 @@ export interface GoodPageProps {
 export function GoodPage(props: GoodPageProps) {
   const { page, item, talk, talkDue, open, gone, qty } = props;
   const pickup = usePickup();
-  const match = pickupMatch({ ...page.offer, points: page.points, rules: page.rules, slots: page.slots, inStock: !gone }, pickup.filter, page.now);
+  // (哪几天有, T155: its times are those of its own days)
+  const slots = page.slots && timesFor(page.slots, [item]);
+  const soonest = firstFree(slots);
+  const thatDay = !pickup.filter.day || timesFor([{ day: pickup.filter.day }], [item]).length > 0;
+  const match = thatDay ? pickupMatch({ ...page.offer, points: page.points, rules: page.rules, slots, inStock: !gone }, pickup.filter, page.now) : null;
   // Checkout supplies the time. Only the directory carries remaining capacity.
   // A direct link can show the good straight away while that count arrives.
   const { slug } = page.shop;
@@ -169,6 +175,7 @@ export function GoodPage(props: GoodPageProps) {
           <Was price={item.price} compareAt={item.compareAt} tag={!gone} />
           {!gone && item.multi && <span class="item-tag item-tag-deal">{multiText(item.multi)}</span>}
           {gone && <span class="item-tag item-tag-warn">{t(item.daily ? "soldOutToday" : "soldOut")}</span>}
+          {item.days && <span class="item-tag">{daysOf(item)}</span>}
           {!gone && item.daily && <span class="item-tag">{t("dailyEach", { n: amountOf(item.unit, item.daily) })}</span>}
           {(item.ordered ?? 0) >= SOLD_FROM && <span class="item-sold">{t("soldTile", { n: soldWords(item.ordered ?? 0) })}</span>}
         </p>
@@ -181,7 +188,8 @@ export function GoodPage(props: GoodPageProps) {
         <Translated of={[item.name, item.variant, item.detail, item.allergens]} />
         {!match && pickup.active && <p class="hint">{t("noPickupMatch")}</p>}
         {props.options}
-        <Slip points={page.points} rules={page.rules} slot={match?.slot ?? firstFree(page.slots)} onOpen={props.onHow} />
+        <Slip points={page.points} rules={page.rules} slot={match?.slot ?? soonest} onOpen={props.onHow} />
+        {open && item.days && page.slots?.length && !soonest && <p class="hint">{t("daysNotYet")}</p>}
         <div class="row-between">
           {/* whose it is, and what's said of them (the shop's own stars: this good's reviews are below) */}
           <a class="detail-by" href={shopHref} style={brandStyle(page.shop.look.color)} data-back>

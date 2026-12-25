@@ -7,10 +7,11 @@ import { fullName } from "../../engine/types";
 import { photoUrl } from "../api";
 import { t } from "../i18n";
 import { initial, MealNote, money, priceText, qtyText, Stepper } from "./common";
+import { daysOf } from "./Days";
 import { multiText } from "./Deals";
 import { tick } from "./haptic";
 
-type Item = Pick<PublicItem, "id" | "name" | "variant" | "meal" | "photo" | "price" | "unit" | "multi" | "step" | "least">;
+type Item = Pick<PublicItem, "id" | "name" | "variant" | "meal" | "photo" | "price" | "unit" | "multi" | "step" | "least" | "days">;
 
 /** Under a good with a 多件优惠: what it saves now, or how many more for it. */
 function MultiNote({ multi, price, qty }: { multi: Multi; price: number; qty: number }) {
@@ -41,6 +42,7 @@ export function CartLines<T extends Item>({ lines, mostOf, onQty }: { lines: rea
               <span class="cart-name">{fullName(item)}</span>
               <MealNote meal={item.meal} />
               <span class="hint">{priceText(item.price, item.unit)}</span>
+              {item.days && <span class="hint">{daysOf(item)}</span>}
               {item.multi && <MultiNote multi={item.multi} price={item.price} qty={qty} />}
             </div>
             <span class="cart-amount">{money(amount)}</span>

@@ -197,6 +197,8 @@ export interface PublicItem {
   ordered?: number;
   /** 税 (T73): the taxes it's charged, GST 1, PST 2 (src/engine/tax.ts); absent: none */
   taxed?: number;
+  /** 哪几天有 (T155): the days of the week it can be had, 0 Sunday to 6 (src/engine/days.ts); absent: every day */
+  days?: number[];
   /** 每天自动补 (T126): as much of it again every morning; absent: not */
   daily?: number;
 }
@@ -405,6 +407,8 @@ export interface ShopGood {
   multi: Multi | null;
   unit: Unit;
   photo: string | null;
+  /** 哪几天有 (T155), as PublicItem's; absent: every day */
+  days?: number[];
   /** some left to order */
   left: boolean;
   /** thousandths of its unit: what one tap adds, the least an order takes, and the most one buyer can take now (what's left, the limit for each, 99) */

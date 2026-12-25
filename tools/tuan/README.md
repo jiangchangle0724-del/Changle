@@ -1869,6 +1869,27 @@ A group buy that comes round every week puts up its next one by itself (T154, 20
   phones that asked go over to the new one and hear as it opens. Where there's none, the way to the shop.
   再来一单 on an order of the last one opens the one that's on with the same goods, found by their names (`linesHere`).
 
+## 哪几天有
+
+A shop's own goods may be had on some days of the week only: the dish of each day at a home kitchen, a cake for
+the weekend (T155, 2026-12-25; the rules `src/engine/days.ts`, `items.days`, `0097_days.sql`; `ui/Days.tsx`). A
+group buy's goods are all had on its own days, so they have none.
+
+- **Its merchant** taps the days in the good's sheet (哪几天有); none tapped is every day. A day the shop takes no
+  booked times on is said there, and so is a plan that lets buyers book less than a week ahead, by which some
+  of the days can't be booked. A save that doesn't send `days` (an editor open since before) keeps them.
+- **Buyers** see them on the good's tile, its page and its line in the cart ("周二、周四有"; three or more in a row
+  as a stretch, "周一至周五有"), and its pickup slip has the first time on one of them. Over the goods of a shop that has any
+  such stands a row of days: the ones a time can be booked for, or the next seven where none are. A tap shows what can be
+  had that day, remembered while its goods are looked at, and checkout starts on it. A day asked for on home (哪天取)
+  finds only what's had then, everywhere it narrows (`onDay` in `src/server/store.ts`).
+- **An order** is for a day everything in it is had: checkout offers only those days and says which goods aren't had
+  every day; the server checks it again (`when` in `src/engine/order.ts`). An order that keeps its time keeps what it has
+  even if the days have changed since, and takes on only what's had then.
+- **Goods never had on the same day** make an order each: checkout asks which day's first (`apart`: what goes together,
+  the most first), the rest stays in the cart, and the order's page leads on to the next one.
+- **Where no times are booked** the days are said, in the cart and at checkout, and the shop and the buyer settle one.
+
 ## 收款对账
 
 A shop's people, helpers too, paste what the bank sent for the e-Transfers that came in, and each

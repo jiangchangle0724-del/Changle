@@ -66,6 +66,8 @@ export function offerPage(book: OfferBook, standing: readonly RosterEntry[], now
       ...taxedOf(goodTaxes(item.taxed, shop.pays?.tax, shop.kind)),
       // (每天自动补, T126: sold out today, it says when there's more)
       ...(item.daily && offer.kind === "store" && item.stock !== null ? { daily: item.daily } : {}),
+      // (哪几天有, T155)
+      ...(item.days && offer.kind === "store" ? { days: item.days } : {}),
       // (已售: the orders at its shop that had a good of its name, from any group buy)
       ordered: sold.get(item.name) ?? 0,
     })),
