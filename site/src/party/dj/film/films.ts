@@ -7,6 +7,8 @@ import { cutOf, DANCE_BEATS, danceRate, DANCER_DIR, DANCES, type Look } from "..
 export type FilmId = { id: string; dance: string; wears: string; looks: readonly Look[]; /** slowly, for when no song plays */ idle?: boolean };
 export const FILMS: readonly FilmId[] = [
   { id: "silk-ballet", dance: "ballet3", wears: "silk-red", looks: ["sweet"], idle: true },
+  { id: "cloud-ballet", dance: "ballet3", wears: "cloud", looks: ["sweet"] },
+  { id: "silk-shenyun", dance: "shenyun5", wears: "silk-red", looks: ["sweet"] },
   { id: "cloud-shenyun", dance: "shenyun5", wears: "cloud", looks: ["sweet"] },
   { id: "party-rumba", dance: "rumba", wears: "party", looks: ["party"] },
   { id: "party-salsa", dance: "salsa_side", wears: "party", looks: ["party"] },
