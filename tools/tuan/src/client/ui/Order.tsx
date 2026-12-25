@@ -69,6 +69,8 @@ function OrderCopy({ text, invite = false }: { text: string; invite?: boolean })
 function InvitePanel({ page }: { page: OrderPage }) {
   const { order, offer, shop } = page;
   const open = offer.state === "open";
+  // (a shop's own goods: the shop is what's sent, and nobody 拼 anything, T143)
+  const store = offer.kind === "store";
   const invited = page.invited ?? { count: 0, names: [] };
   const rewarded = invited.rewarded ?? 0;
   const previous = useRef(rewarded);
@@ -79,7 +81,7 @@ function InvitePanel({ page }: { page: OrderPage }) {
   }, [rewarded]);
   const validity = inviteValidity(shop.invite?.days);
   if (!order.ref || (!open && !invited.count)) return null;
-  const link = `${location.origin}${BASE}/t/${offer.id}?from=${order.ref}`;
+  const link = `${location.origin}${BASE}${store ? `/s/${shop.slug}` : `/t/${offer.id}`}?from=${order.ref}`;
   const named = invited.names.slice(0, 3).join(t("homeAnd"));
   const share = async () => {
     try {
@@ -91,7 +93,7 @@ function InvitePanel({ page }: { page: OrderPage }) {
   };
   return (
     <section class="panel invite">
-      <h2 class="panel-title">{t(offer.kind === "store" ? "inviteShop" : "inviteTitle")}</h2>
+      <h2 class="panel-title">{t(store ? "inviteShop" : "inviteTitle")}</h2>
       <div class="invite-row">
         <span class="invite-faces" aria-hidden="true">
           <span class="invite-face invite-me">{t("inviteMe")}</span>
@@ -102,7 +104,7 @@ function InvitePanel({ page }: { page: OrderPage }) {
           ))}
           {open && <span class="invite-face invite-more">+</span>}
         </span>
-        <p class="invite-line">{!invited.count ? t(offer.kind === "store" ? "inviteShopNone" : "inviteNone") : invited.count > 3 ? t("invitedMore", { names: named, n: invited.count }) : t("invitedSome", { names: named })}</p>
+        <p class="invite-line">{!invited.count ? t(store ? "inviteShopNone" : "inviteNone") : invited.count > 3 ? t(store ? "invitedMoreShop" : "invitedMore", { names: named, n: invited.count }) : t(store ? "invitedSomeShop" : "invitedSome", { names: named })}</p>
       </div>
       {/* 邀请有礼: what the shop gives for a new friend, and the coupons friends brought */}
       {open && shop.invite && (
@@ -113,7 +115,7 @@ function InvitePanel({ page }: { page: OrderPage }) {
       )}
       {open && validity && <p class="hint">{validity}</p>}
       {invited.rewarded ? <p class="hint">{t("inviteRewarded", { n: invited.rewarded })}</p> : null}
-      {page.joined && <p class="hint">{t("joinedFrom", { name: page.joined })}</p>}
+      {page.joined && <p class="hint">{t(store ? "joinedFromShop" : "joinedFrom", { name: page.joined })}</p>}
       {open &&
         (typeof navigator.share === "function" ? (
           <button type="button" class="btn btn-primary btn-block" onClick={() => void share()}>
@@ -612,7 +614,7 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
         ) : (
           <p class="hint">{t("noChange")}</p>
         ))}
-      <a class="link-btn center" href={`${BASE}/t/${offer.id}`}>
+      <a class="link-btn center" href={`${BASE}${offer.kind === "store" ? `/s/${shop.slug}` : `/t/${offer.id}`}`}>
         {t(offer.kind === "store" ? "toShop" : "toOffer")}
       </a>
       <p class="foot">{t("footMoney")}</p>

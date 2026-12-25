@@ -1573,7 +1573,6 @@ export const MY_STRINGS = {
   // ---------- sending it on: the 接龙 text and the poster ----------
   chainButton: { zh: "复制接龙文案", en: "Copy the group-chat text" },
   storeChain: { zh: "复制商品文案", en: "Copy the goods text" },
-  storeView: { zh: "看商品页", en: "See the goods' page" },
   storeEdit: { zh: "改商品", en: "Change the goods" },
   chainCloses: { zh: "{when} 前下单", en: "Order by {when}" },
   chainOpens: { zh: "开团：{when}（到点才能下单，可以先点链接设提醒）", en: "Opens: {when} (ordering starts then; tap the link to set a reminder)" },

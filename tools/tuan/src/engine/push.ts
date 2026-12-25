@@ -340,11 +340,12 @@ export function questionMessage(lang: PushLang, id: string, shop: string, _good:
   return { t: lang === "zh" ? "有人提问了" : "New product question", b: "", u: `/tuan/my/shop?shop=${shop}&open=questions`, g: `question-${id}` };
 }
 
-/** 拼单: a friend ordered from this order's link ("李* 跟你一起拼了", the shop and the group buy under it); a tap opens the order. */
+/** 拼单: a friend ordered from this order's link ("李* 跟你一起拼了", or a shop's own goods, "李* 从你的链接下单了"; the shop and the group buy under it); a tap opens the order. */
 export function joinMessage(lang: PushLang, book: OfferBook, code: string, friend: string): PushMessage {
   const zh = lang === "zh";
   const where = `${book.shop.name} · ${offerName(book, zh)}`;
-  return { t: zh ? `${friend} 跟你一起拼了` : `${friend} joined your group buy`, b: where, u: `/tuan/o/${code}`, g: `join-${code}` };
+  const said = book.offer.kind === "store" ? (zh ? `${friend} 从你的链接下单了` : `${friend} ordered from your link`) : zh ? `${friend} 跟你一起拼了` : `${friend} joined your group buy`;
+  return { t: said, b: where, u: `/tuan/o/${code}`, g: `join-${code}` };
 }
 
 export function giftMessage(lang: PushLang, gift: { id: string; off: number; min: number; until: number; note: string; name: string; invite?: boolean }): PushMessage {

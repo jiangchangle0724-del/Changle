@@ -417,7 +417,9 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   const working = page.orders.length > 0 && tab === "orders";
   const showTools = !working || tools;
   const reviewing = handle && preview !== null;
-  const link = `${location.origin}${BASE}/t/${offer.id}`;
+  // (its own goods are on the shop's page, which is what it sends people, T143)
+  const front = `${BASE}${offer.kind === "store" ? `/s/${page.shop.slug}` : `/t/${offer.id}`}`;
+  const link = `${location.origin}${front}`;
   const standing = page.orders.filter((order) => order.status !== "cancelled");
   const count: Record<Filter, number> = {
     all: standing.length,
@@ -704,9 +706,9 @@ export function MyOfferView({ offerId }: { offerId: string }) {
           )}
           {shared && <XhsButton onClick={() => setXhs(true)} />}
           {shared && (
-            <a class="act" href={`${BASE}/t/${offer.id}`}>
+            <a class="act" href={front}>
               <IconEye />
-              <span>{t(store ? "storeView" : "viewPublic")}</span>
+              <span>{t(store ? "shopViewPublic" : "viewPublic")}</span>
             </a>
           )}
           {goods && shared && !offer.arrived && !store && (

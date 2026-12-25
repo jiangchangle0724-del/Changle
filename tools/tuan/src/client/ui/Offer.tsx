@@ -6,7 +6,7 @@ import { track } from "../track";
 // from this phone (…/t/<group buy>?change=<order code>).
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { CodeCheck, GiftView, GoodTalk, InviteCard, OfferPage, OrderInput, OrderPage, PublicItem, ShopGood, StampView } from "../../api";
+import type { CodeCheck, GiftView, GoodTalk, OfferPage, OrderInput, OrderPage, PublicItem, ShopGood, StampView } from "../../api";
 import { BASE } from "../../base";
 import { useLookAgain } from "../back";
 import { bestCoupon, fillGoal, fillOrder, type Applied, type Coupon } from "../../engine/deals";
@@ -28,14 +28,14 @@ import { shutLast, signedIn, signInAt, signInFirst } from "../../../../../site/s
 import { address, flip, go, replaceAddress } from "../nav";
 import { pushStep } from "../step";
 import { turnOf } from "../turn";
-import { ApiFail, booted, type Cart, mergeCart, most, settle, takePreview, changeOrder, claimCoupon, claimedCoupons, fromOf, getGood, getInvite, getOffer, getOrder, getOrderHere, handOver, keepFrom, keepSource, lookMine, myOrders, newKey, photoUrl, placeOrder, REF_RE, rememberOrder, removeOrdered, saveCart, savedCart, savedMe, saveMe, sourceOf, tailOf, fromTop } from "../api";
+import { ApiFail, booted, type Cart, mergeCart, most, settle, takePreview, changeOrder, claimCoupon, claimedCoupons, fromOf, getGood, getOffer, getOrder, getOrderHere, handOver, keepFrom, lookMine, myOrders, newKey, photoUrl, placeOrder, rememberOrder, removeOrdered, saveCart, savedCart, savedMe, saveMe, sourceOf, tailOf, fromTop } from "../api";
 import { amountOf, getLang, leftText, slotDayWords, slotWords, soldWords, t, whenText } from "../i18n";
 import { flyToCart, growInto } from "./fly";
 import { tick as felt } from "./haptic";
 import { CartLines } from "./CartLines";
 import { CodeField, codeTrouble, DealLines, FillUp, multiText, Perks, SpendNudge } from "./Deals";
 import { firstFree, Slip } from "./Slip";
-import { DemoBanner, SmallPicture } from "./ShopParts";
+import { DemoBanner, InviteFrom, SmallPicture, useInvite } from "./ShopParts";
 import { TicketHead } from "./Ticket";
 import { GoodGone, GoodPage } from "./GoodPage";
 import { Opening } from "./Opens";
@@ -71,21 +71,6 @@ const FILL_MAX = 8;
 
 /** A good with options, wherever its options are: its section and its name. */
 const goodOf = (item: PublicItem): string => `${item.section}\n${item.name}`;
-
-/** 拼单: opened from a friend's link: whose it is (kept short), and how many ordered from it. */
-function InviteFrom({ invite }: { invite: InviteCard }) {
-  return (
-    <p class="invite-from">
-      <span class="invite-face invite-me" aria-hidden="true">
-        {[...invite.name][0]}
-      </span>
-      <span class="invite-from-words">
-        <strong>{t("inviteFrom", { name: invite.name })}</strong>
-        <span class="hint">{invite.friends ? t("inviteFriends", { n: invite.friends }) : t("inviteFirst")}</span>
-      </span>
-    </p>
-  );
-}
 
 /**
  * A group buy's page (or a shop's goods'): its goods, the cart, checkout. With `goodId`, one of its
@@ -170,19 +155,8 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
   };
   const leaveCheckout = () => (alone ? history.back() : setCheckout(false));
   const [toast, setToast] = useState<{ text: string; undo?: Cart } | null>(null);
-  // 拼单: opened from a friend's link (?from=): kept on this phone for this group buy, and whose it is
-  const [invite, setInvite] = useState<InviteCard | null>(null);
-  useEffect(() => {
-    const from = query.get("from");
-    if (from && REF_RE.test(from)) keepFrom(offerId, from);
-    // (订单从哪来: the way this phone first came to it, kept for its order)
-    keepSource(offerId);
-    const ref = changeCode ? null : fromOf(offerId);
-    if (ref)
-      getInvite(offerId, ref).then(setInvite, (e) => {
-        if (e instanceof ApiFail && e.code === "notfound") keepFrom(offerId, null);
-      });
-  }, []);
+  // 拼单: opened from a friend's link, whose it is (an order being changed asks nothing)
+  const invite = useInvite(changeCode ? null : offerId);
   const [tick, setTick] = useState(0);
   const skew = useRef(page ? page.now - Date.now() : 0);
   /** what's been typed at checkout: kept while the buyer goes back to the goods for one more thing */
@@ -807,7 +781,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
         </div>
         <h1 ref={titleRef}>{changing ? t("changeTitle", { code: changing.order.code }) : store ? t("shopGoods") : page.offer.title}</h1>
         {changing && <p class="hint">{page.offer.title}</p>}
-        {invite && !changing && <InviteFrom invite={invite} />}
+        {invite !== null && !changing && <InviteFrom invite={invite} />}
         {changing && (
           <a class="link-btn" href={`${BASE}/o/${changing.order.code}`}>
             {t("leaveAsIs")}
