@@ -133,7 +133,8 @@ export default async (h) => {
   const goes = moves.findIndex((m) => Math.abs(m[1] - from) > 2);
   // (told as it went: only the moments something changed)
   h.say("ms, down the page, the sheet's top, the star:", JSON.stringify(moves.filter((m, i) => !i || m.slice(1).join() !== moves[i - 1].slice(1).join()).filter((_, i) => i % 3 === 0)));
-  h.check(open > 0 && gone > 0, `the sheet stood at ${open}, and went (${moves[gone]?.[0]} ms)`);
+  // (with the keyboard up it may well stand at the very top: 0)
+  h.check(open >= 0 && gone > 0, `the sheet stood at ${open}, and went (${moves[gone]?.[0]} ms)`);
   h.check(goes < 0 ? !REAL || from < 25 : goes >= gone, `the page goes up after the sheet has gone (${moves[goes]?.[0]} ms, from ${from} down)`);
   h.check(moves.some((m) => m[3] > 0), "a star went up to the jar");
   h.check((await h.js("Math.round(scrollY)")) <= 1, "and ends at the jar");

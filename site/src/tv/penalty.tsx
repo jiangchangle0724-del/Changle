@@ -11,6 +11,7 @@ import { sfx } from "../lib/sfx";
 import { SeatFace } from "../online/People";
 import { useRoom, useRoomEvent } from "../online/RoomContext";
 import { useStampOf } from "../online/ownStamp";
+import { TvLady } from "./TvLady";
 import { timesOf, type PenaltyEvent, type RoomView, type SeatView } from "../shared/protocol";
 import { useStore } from "../store";
 
@@ -184,6 +185,7 @@ export function TvPenalties({ room, sound }: { room: RoomView; sound: boolean })
           {cur.note && <p className="tv-stamp-note">{t(lang, cur.note)}</p>}
         </div>
       )}
+      <TvLady room={room} sound={sound} />
     </>
   );
 }

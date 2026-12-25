@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { CATCH_MS, FOLLOW_DEG, LOST_MS, MOVE_LEAD_MS, barAngleAt, classicBar } from "../../shared/engine/games/limbo";
+import { CATCH_MS, FOLLOW_DEG, LOST_MS, MOVE_LEAD_MS, WALK_STEPS, barAngleAt, classicBar } from "../../shared/engine/games/limbo";
 import type { LimboBar } from "../../shared/protocol";
 import { useStore } from "../../store";
 import { degreesApart, leanAndSide, leanOf, upOf, useTilt } from "../sensors";
-import { BOW_DEG, FALL_MS, STAND_FREE, atBar, atSide, fallLine, followGapAfter, holdAfter, leanFrom, nearFall, pastAfter, standingOf, standingWatch } from "./measure";
+import { BOW_DEG, FALL_MS, STAND_FREE, WALK_HIT_MS, WALK_SETTLE_MS, atBar, atSide, fallLine, followGapAfter, hitAfter, holdAfter, leanFrom, nearFall, nearHit, pastAfter, riseFor, standingOf, standingWatch, underBar } from "./measure";
+import { STEP_RISE, pushOf, stepCounter } from "./steps";
 
 /** How long you hold the lean before it counts. */
 export const HOLD_MS = 1200;
@@ -282,6 +283,102 @@ export function usePose(on: boolean, ask: PoseAsk, onPass: (deg: number) => void
   }, [tilt]);
   const fall = body.onFall ? fallLine(target) : null;
   return { lean: pose.lean, side: pose.side, best, hold, over, sideOver, wobbleAt, fall, danger: fall === null ? 0 : nearFall(pose.lean, target), live: !!tilt };
+}
+
+/** A phone that has told nothing of how it moves this long after getting to the bar can't count steps... */
+const DEAF_MS = 1500;
+/** ...so on that one they go under by themselves, a step this often, for as long as they stay down. */
+const DEAF_STEP_MS = 900;
+
+/**
+ * Walk under (走过去) while `on`: lean back to `target`, then take `need` steps (steps.ts) without coming
+ * up. The first one puts them under the bar; from then on coming up into it for WALK_HIT_MS is `onHit`
+ * (with the lean, and how many steps they had), and the last step `onPass` with the lean. `onStep` gets
+ * each one as it's taken. The lean, the fall and `body` are as in `useLean`. Returns the live lean, the
+ * deepest so far, whether they're low enough to walk, the steps taken, how near they are to coming up
+ * into the bar (`low`, 0 to 1), when the last step was (performance time; 0 for none), and how near a fall.
+ */
+export function useWalk(on: boolean, target: number, onPass: (deg: number) => void, body: Body & { need?: number; onStep?: (n: number) => void; onHit?: (deg: number, n: number) => void } = {}) {
+  const tilt = useTilt(on, true);
+  const need = body.need ?? WALK_STEPS;
+  const [best, setBest] = useState(0);
+  const [over, setOver] = useState(false);
+  const [n, setN] = useState(0);
+  const [stepAt, setStepAt] = useState(0);
+  /** `since`: at the bar, or a step taken, since when; `up`: how long they have been up in the bar; `heard`: the motion sensor last told something */
+  const run = useRef({ ...fresh(), n: 0, lean: 0, since: 0, up: 0, heard: 0, there: false });
+  const done = useRef(false);
+  const cb = useRef({ onPass, body });
+  cb.current = { onPass, body };
+  useEffect(() => {
+    if (on) return;
+    setBest(0);
+    setOver(false);
+    setN(0);
+    setStepAt(0);
+    run.current = { ...fresh(), n: 0, lean: 0, since: 0, up: 0, heard: 0, there: false };
+    done.current = false;
+  }, [on, target]);
+
+  const step = useRef((_t: number) => {});
+  step.current = (t) => {
+    const r = run.current;
+    r.n += 1;
+    r.since = t;
+    setN(r.n);
+    setStepAt(t);
+    cb.current.body.onStep?.(r.n);
+    if (r.n < need) return;
+    done.current = true;
+    cb.current.onPass(Math.round(r.lean));
+  };
+  // every reading of the motion sensor, not only the twenty a second that get to the screen
+  useEffect(() => {
+    if (!on) return;
+    const count = stepCounter();
+    const read = (e: DeviceMotionEvent) => {
+      const t = performance.now();
+      const push = pushOf(e, t);
+      if (!push) return;
+      const r = run.current;
+      r.heard = t;
+      // (only just at the bar: how they got down there isn't a step)
+      if (r.there !== r.at) {
+        r.there = r.at;
+        count.calm();
+      }
+      const took = count.add(push, riseFor(STEP_RISE, r.at ? t - r.since : 0));
+      if (took && r.at && !done.current && t - r.since >= WALK_SETTLE_MS) step.current(t);
+    };
+    window.addEventListener("devicemotion", read);
+    return () => window.removeEventListener("devicemotion", read);
+  }, [on]);
+
+  const lean = tilt ? leanFrom(leanOf(tilt.beta), body.standing ?? 0) : 0;
+  useEffect(() => {
+    if (!on || done.current || !tilt) return;
+    setBest((b) => Math.max(b, lean));
+    const t = performance.now();
+    const r = run.current;
+    const dt = stepOf(r, t);
+    r.lean = lean;
+    const was = r.at;
+    r.at = underBar(r.at, lean, target);
+    if (r.at && !was) r.since = Math.max(r.since, t);
+    setOver(r.at);
+    r.past = cb.current.body.onFall ? pastAfter(r.past, lean, target, dt) : 0;
+    r.up = r.n ? hitAfter(r.up, lean, target, dt) : 0;
+    if (r.past >= FALL_MS) {
+      done.current = true;
+      cb.current.body.onFall?.(Math.round(lean));
+    } else if (r.up >= WALK_HIT_MS) {
+      done.current = true;
+      cb.current.body.onHit?.(Math.round(lean), r.n);
+    } else if (r.at && t - r.heard > DEAF_MS && t - r.since > (r.n ? DEAF_STEP_MS : DEAF_MS)) step.current(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tilt]);
+  const fall = body.onFall ? fallLine(target) : null;
+  return { lean, best, over, n, need, stepAt, low: over ? nearHit(lean, target) : 0, hold: n / need, fall, danger: fall === null ? 0 : nearFall(lean, target), live: !!tilt };
 }
 
 /**

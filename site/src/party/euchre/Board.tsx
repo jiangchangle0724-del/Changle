@@ -126,21 +126,6 @@ export function Table({
     return () => ro.disconnect();
   }, [tv, holds, deals]);
   useEffect(() => afterTable(() => warm(cardPics())), []);
-  // held upright the table is at its biggest: no hint to turn the phone (ui/ScreenHints.tsx); held sideways, the one about the toolbar may come
-  useEffect(() => {
-    if (tv) return;
-    const upright = window.matchMedia("(orientation: portrait)");
-    const say = () => {
-      if (upright.matches) document.documentElement.dataset.portrait = "";
-      else delete document.documentElement.dataset.portrait;
-    };
-    say();
-    upright.addEventListener("change", say);
-    return () => {
-      upright.removeEventListener("change", say);
-      delete document.documentElement.dataset.portrait;
-    };
-  }, [tv]);
 
   /* ---------------- what this phone has just thrown, before the table has answered */
   const [sent, setSent] = useState<{ card: ECard; at: string } | null>(null);

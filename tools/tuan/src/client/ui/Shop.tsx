@@ -25,7 +25,9 @@ import { weighed, type How } from "../../engine/types";
 import { ApiFail, booted, getMy, session, getShop, getShopGoods, keepShop, keptShops, photoUrl, saveCart, savedCart, type Cart } from "../api";
 import { clearOfDock, flyToCart } from "./fly";
 import { keptShopToo } from "./push";
-import { Good, tilesOf } from "./Good";
+import { CartGood } from "./choose";
+import { tilesOf } from "./Good";
+import { Nowhere } from "./NotFound";
 import { SectionTabs } from "./Tabs";
 import { HowSheet, matchesFor, PickupLine, PickupSheet, pickupText, usePickup } from "./Ways";
 import { Rating, ReviewItem, ReviewsSheet } from "./Reviews";
@@ -321,20 +323,7 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
     return () => clearTimeout(timer);
   }, [catalog, prices]);
 
-  if (problem === "gone") {
-    return (
-      <div class="page page-room page-mid">
-        <TopBar />
-        <div class="empty">
-          <h1>{t("shopGoneTitle")}</h1>
-          <p>{t("shopGoneBody")}</p>
-          <a class="btn btn-quiet" href={`${BASE}/`}>
-            {t("brand")}
-          </a>
-        </div>
-      </div>
-    );
-  }
+  if (problem === "gone") return <Nowhere title={t("shopGoneTitle")} line={t("shopGoneBody")} />;
   if (!page) return <Coming problem={problem} onRetry={() => void load()} />;
 
   const shop = mirror ? { ...page.shop, ...mirror.worn } : page.shop;
@@ -363,15 +352,16 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
     setCart(next);
     saveCart(store.id, next);
   };
+  /** The first of it flies into the cart. */
+  const land = (good: ShopGood, from: Element) => {
+    flyToCart(from, good.photo ? photoUrl(good.photo, true) : null);
+    clearOfDock(from);
+  };
   const more = (good: ShopGood, from: Element | null) => {
     const qty = Math.max(good.least, (cart[good.id] ?? 0) + good.step);
     if (qty > good.most) return;
     put(good, qty);
-    // (the first one flies into the cart)
-    if (from) {
-      flyToCart(from, good.photo ? photoUrl(good.photo, true) : null);
-      clearOfDock(from);
-    }
+    if (from) land(good, from);
   };
   const less = (good: ShopGood) => {
     const qty = (cart[good.id] ?? 0) - good.step;
@@ -409,7 +399,23 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
                 {shelves.length > 1 && <h3 class="shelf-title">{shelf.name}</h3>}
                 <ul class={shelf.as === "large" ? "goods goods-large" : shelf.as === "row" ? "goods goods-menu" : "goods"} data-scroll-row={shelf.as === "large" ? "large" : undefined}>
                   {shelf.tiles.map(({ good, options }, at) => (
-                    <Good key={good.id} as={shelf.as} good={good} options={options} offerId={store.id} first={nth === 0 && at < 2} qty={(options ?? [good]).reduce((sum, one) => sum + (cart[one.id] ?? 0), 0)} onMore={store.rests ? undefined : (from) => more(good, from)} onLess={() => less(good)} />
+                    <CartGood
+                      key={good.id}
+                      filtered={false}
+                      as={shelf.as}
+                      good={good}
+                      options={options}
+                      offerId={store.id}
+                      color={look.color}
+                      first={nth === 0 && at < 2}
+                      qtyOf={(one) => cart[one.id] ?? 0}
+                      onSet={(one, qty, from) => {
+                        put(one, qty);
+                        if (from) land(one, from);
+                      }}
+                      onMore={store.rests ? undefined : (from) => more(good, from)}
+                      onLess={() => less(good)}
+                    />
                   ))}
                 </ul>
               </section>

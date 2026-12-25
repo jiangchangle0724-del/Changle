@@ -104,9 +104,9 @@ async function page(js, cssName, { preload = [], file = "index.html", parts = []
 }
 
 /** The merchant's pages: none may be in what a buyer downloads. */
-const SIDE = ["Growth", "Weekly", "Report", "Payments", "Customers", "CustomerNote", "ShopEdit", "MyOffer", "Board", "BoardLine", "BoardParts", "BoardWants", "BookSetup", "Opened", "TellSheet", "AwaySheet", "StockSheet", "TableSetup", "Screen", "CustomDesk", "CustomSetup", "Words", "MyTop", "Run", "PasteSheet", "MyOrders", "MyGoods", "MyShopTab", "SiteTab", "Owner", "Review", "Talk", "Rail", "Mirror", "Unsaved", "Give", "TakeShop"].map(name => `src/client/ui/${name}.tsx`);
+const SIDE = ["Growth", "Weekly", "Report", "Payments", "Customers", "CustomerNote", "ShopEdit", "MyOffer", "Board", "BoardLine", "BoardParts", "BoardWants", "BookSetup", "Opened", "TellSheet", "AwaySheet", "StockSheet", "PictureSheet", "PhotoCells", "TableSetup", "Screen", "CustomDesk", "CustomSetup", "Words", "Faults", "MyTop", "Run", "PasteSheet", "MyOrders", "MyGoods", "MyShopTab", "SiteTab", "Owner", "Review", "Talk", "Rail", "Mirror", "Unsaved", "Give", "TakeShop"].map(name => `src/client/ui/${name}.tsx`);
 const MERCHANT = [
-  ...SIDE, "src/client/my.tsx", "src/client/i18n-my.ts", "src/client/ui/My.tsx", "src/client/ui/Desk.tsx", "src/client/ui/Today.tsx", "src/client/ui/Lists.tsx", "src/client/ui/Step.tsx", "src/client/ui/Editor.tsx", "src/client/ui/DoorField.tsx", "src/client/ui/AwayBar.tsx", "src/client/ui/StockBar.tsx", "src/client/ui/Daily.tsx", "src/client/ui/Frame.tsx",
+  ...SIDE, "src/client/my.tsx", "src/client/i18n-my.ts", "src/client/ui/My.tsx", "src/client/ui/Desk.tsx", "src/client/ui/Today.tsx", "src/client/ui/Lists.tsx", "src/client/ui/Step.tsx", "src/client/ui/Editor.tsx", "src/client/ui/DoorField.tsx", "src/client/ui/AwayBar.tsx", "src/client/ui/StockBar.tsx", "src/client/ui/photos-my.ts", "src/client/ui/Daily.tsx", "src/client/ui/Frame.tsx",
   "src/client/nav-my.ts", "src/client/waiting.ts", "src/client/api-run.ts", "src/client/i18n-run.ts", "src/client/i18n-paste.ts", "src/client/api-give.ts", "src/engine/paste.ts", "src/engine/terms.ts", "src/client/ui/arrange.ts", "src/client/ui/Apply.tsx", "src/client/ui/sheets.ts",
   "src/client/ui/poster.ts", "src/client/ui/icons-my.tsx", "src/client/ui/PosterView.tsx", "src/client/ui/ShopPoster.tsx",
   "node_modules/uqr/dist/index.mjs", "src/engine/chain.ts", "src/client/ui/SignIn.tsx", "src/client/ui/ding.tsx", "src/client/ui/Gifts.tsx", "src/client/ui/MyBadges.tsx",
@@ -115,6 +115,7 @@ const MERCHANT = [
 /** A buyer's pages and the script each is in (src/client/ui/lazy.tsx, src/engine/routes.ts); `rare`: one few people open. */
 const PAGES = [
   { name: "home", from: "Home" },
+  { name: "shops", from: "Shops" },
   { name: "shop", from: "Shop" },
   { name: "offer", from: "Offer" },
   { name: "order", from: "Order" },
@@ -141,9 +142,9 @@ const GROUPS = [
   // what every page has
   { of: ["nav.ts", "pictures.ts", "api.ts", "i18n.ts", "track.ts", "look.ts", "ui/common.tsx", "ui/install.tsx", "ui/push.tsx", "ui/Slip.tsx", "ui/Ticket.tsx", "ui/confetti.ts", "ui/haptic.ts", "ui/clock.ts"], into: ["main.tsx", ...PAGES.map((one) => `ui/${one.from}.tsx`), "ui/LineWatch.tsx", "ui/photos.ts", "i18n-my.ts"] },
   // goods: how they're shown, sold and spoken of
-  { of: ["ui/Good.tsx", "ui/Sale.tsx", "ui/Deals.tsx", "ui/Stamps.tsx", "ui/Ways.tsx", "ui/Tabs.tsx", "ui/fly.ts", "ui/ShopParts.tsx", "ui/CartLines.tsx", "ui/Reviews.tsx", "ui/PrivatePicture.tsx"], into: ["ui/Home.tsx", "ui/Shop.tsx", "ui/Offer.tsx", "ui/Order.tsx", "ui/Me.tsx", "ui/Custom.tsx"] },
+  { of: ["ui/Good.tsx", "ui/Sale.tsx", "ui/Deals.tsx", "ui/Stamps.tsx", "ui/Ways.tsx", "ui/Tabs.tsx", "ui/fly.ts", "ui/ShopParts.tsx", "ui/CartLines.tsx", "ui/Reviews.tsx", "ui/PrivatePicture.tsx"], into: ["ui/Home.tsx", "ui/Shops.tsx", "ui/Shop.tsx", "ui/Offer.tsx", "ui/Order.tsx", "ui/Me.tsx", "ui/Custom.tsx"] },
   // a shop's other sides: its tables, what it makes, its badges
-  { of: ["ui/BookCard.tsx", "ui/CustomCard.tsx", "ui/Badges.tsx"], into: ["ui/Home.tsx", "ui/Shop.tsx", "ui/Me.tsx", "ui/Book.tsx", "ui/Custom.tsx"] },
+  { of: ["ui/BookCard.tsx", "ui/CustomCard.tsx", "ui/Badges.tsx"], into: ["ui/Home.tsx", "ui/Shops.tsx", "ui/Shop.tsx", "ui/Me.tsx", "ui/Book.tsx", "ui/Custom.tsx"] },
 ];
 /** A merchant's pages each say that their script is here (src/client/came-my.ts), so the one that's opened is drawn with the first frame. */
 const theirPages = {

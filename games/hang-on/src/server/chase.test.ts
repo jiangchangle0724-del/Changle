@@ -1,6 +1,7 @@
 /** 来追我（12-24）存在服务器上的那一半：一条链接一个盒子，发上来就不变；一台设备留最快的一次；给出去的没有 who。 */
 import { describe, expect, test } from 'vitest';
-import { FRAME_BYTES, FRAME_HZ, type ChaseIn, type ChaseRun } from '../chase';
+import { FRAME_BYTES, FRAME_HZ } from '../climb';
+import type { ChaseIn, ChaseRun } from '../chase';
 import { DEFAULT_LOOK } from '../look';
 import type { BoardStore } from './board';
 import { addRun, KEEP_RUNS, makeChase, readChase, SHOW_RUNS } from './chase';

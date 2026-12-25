@@ -60,8 +60,9 @@ function Giant({ word, room, aside }: { word: Word; room: number; aside: number 
       const ink = inkOf(fit, css);
       // (clientWidth: the page may be turned against the phone, and a turned box still knows its own size)
       const wide = el.clientWidth * 0.9;
-      const tall = Math.max(48, Math.min(room, 300));
-      const px = Math.max(24, Math.min((wide / Math.max(1, ink.w)) * SAMPLE, (tall / Math.max(1, ink.up + Math.max(0, ink.down))) * SAMPLE));
+      // (a small phone with the standings under the stage: a smaller word, so that the sign over it stays off the page's buttons)
+      const tall = Math.max(34, Math.min(room, 300));
+      const px = Math.max(16, Math.min((wide / Math.max(1, ink.w)) * SAMPLE, (tall / Math.max(1, ink.up + Math.max(0, ink.down))) * SAMPLE));
       const k = px / SAMPLE;
       const drop = (ink.base + ink.down) * k;
       // (from the ink's own foot to its top: a Chinese character reaches below the line Latin letters stand on)
@@ -136,6 +137,18 @@ function Stars({ show }: { show: number }) {
       <canvas ref={b} />
     </div>
   );
+}
+
+/** A name short enough for the sign over the word, which has other things to say on its one line (a Chinese character counts for two letters). */
+export function brief(name: string, most = 14) {
+  let n = 0;
+  let out = "";
+  for (const c of name) {
+    n += c > "\u2e7f" ? 2 : 1;
+    if (n > most) return `${out}…`;
+    out += c;
+  }
+  return name;
 }
 
 export function Backdrop({

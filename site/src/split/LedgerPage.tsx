@@ -44,6 +44,8 @@ import { CarriedSheet, CarryNudge, CarrySheet, useCarries, useSendBack } from ".
 import { endsOf } from "./carrying";
 import { dayCounted, lateDays, rateDay, rateYear } from "./interest";
 import { useDay } from "./Late";
+import { useBookOpen } from "./mailbook";
+import { MailSheet } from "./Mails";
 import { PaidSheet, useTakeBack } from "./Paid";
 import { Bar, bringIntoSight, Face, useKeyboardUp, useRolling } from "./parts";
 import { PhotoPicker } from "./Photos";
@@ -194,6 +196,9 @@ export function LedgerPage({ id }: { id: string }) {
   const [inviting, setInviting] = useState<"send" | "change" | null>(() => (wasStarted(id) ? "send" : null));
   useEffect(() => doneStarting(id), [id]);
   const [people, setPeople] = useState(false);
+  /** 大家的邮箱 is open, from 结清 or from 成员 (Mails.tsx) */
+  const [mails, setMails] = useState(false);
+  useBookOpen(account);
   /** a payment open (已转), from its row in the list */
   const [paid, setPaid] = useState<string | null>(null);
   const takeBack = useTakeBack(ledger, lang);
@@ -509,7 +514,7 @@ export function LedgerPage({ id }: { id: string }) {
         </section>
       ) : (
         <section className={`split-panel${cameFrom.current ? ` is-from-${cameFrom.current}${flew.current ? " is-flying" : ""}` : ""}`} id="split-settle" role="tabpanel" aria-labelledby="split-settle-tab">
-          <SettleView ledger={ledger} me={me} lang={lang} plan={plan} graphPage={graphPage.current} made={saved.pictures?.[id]} ledgerKey={held.key} onServer={held.made && !held.next} signedIn={status === "in"} onReview={() => setReviewing(true)} />
+          <SettleView ledger={ledger} me={me} lang={lang} plan={plan} graphPage={graphPage.current} made={saved.pictures?.[id]} ledgerKey={held.key} onServer={held.made && !held.next} signedIn={!!account} owner={!!held.owner} onMails={() => setMails(true)} onReview={() => setReviewing(true)} />
         </section>
       )}
       {/* with nothing recorded there is no plan to send: both views lead to the first expense (and a locked ledger takes none: the page has no button then) */}
@@ -622,6 +627,7 @@ export function LedgerPage({ id }: { id: string }) {
         }}
       />
       <CarriedSheet ledger={ledger} id={carried} me={me} lang={lang} mayChange={!locked} onRemove={takeOut} onClose={() => setCarried(null)} />
+      <MailSheet open={mails} onClose={() => setMails(false)} ledger={ledger} me={me} lang={lang} />
       <LedgerMenu
         open={menu}
         onClose={() => setMenu(false)}
@@ -644,6 +650,7 @@ export function LedgerPage({ id }: { id: string }) {
         onInviting={(how) => how === "send" ? invite() : setInviting(how)}
         people={people}
         onPeople={setPeople}
+        onMails={account && held.made && ledger.members.some((m) => m.id !== me) ? () => setMails(true) : undefined}
         onWorlds={() => setWorlds(true)}
         onReview={reviewOf(ledger) ? () => setReviewing(true) : undefined}
         onCarry={!locked && anyCarry.length ? () => setCarrying("") : undefined}

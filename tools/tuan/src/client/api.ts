@@ -18,8 +18,8 @@ import type { SeatWanted } from "../engine/seats";
 import type { StockChange } from "../engine/stock";
 import { vancouverDay } from "../engine/time";
 import { lookingAt, lookToken } from "./look";
-import { SINCE_HEADER, TAIL_HEADER, type AiItem, type AwayPage, type SeatAsk, type SeatsPage, type StockPage, type WaitInput, type WaitState, type Same, type LinePage, type ApiError, type CodeCheck, type CouponsPage, type HelpersPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type AlsoPage, type Made, type MineCard, type MinePage, type BulkMove, type BulkMoved, type CheckedPayment, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopGoods, type ShopPage, type AiXhs, type OwnerTasks, type PermitCheck, type BookingCard, type BookingPage, type BookPage, type MyBookingsPage, type CustomCard, type CustomOffer, type CustomPage, type MyCustomsPage, type Worded, type WordsPage, ACCOUNT_HEADER, type AccountOrders, type TopPage, type TopPut } from "../api";
-import { keep, forget as forgetAnswers } from "./kept";
+import { SINCE_HEADER, TAIL_HEADER, type AiItem, type AwayPage, type SeatAsk, type SeatsPage, type StockPage, type WaitInput, type WaitState, type Same, type LinePage, type ApiError, type CodeCheck, type CouponsPage, type HelpersPage, type ForYouPage, type GoodsPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type AlsoPage, type Made, type MineCard, type MinePage, type BulkMove, type BulkMoved, type CheckedPayment, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopGoods, type ShopPage, type AiXhs, type OwnerTasks, type FaultsPage, type PermitCheck, type BookingCard, type BookingPage, type BookPage, type MyBookingsPage, type CustomCard, type CustomOffer, type CustomPage, type MyCustomsPage, type Worded, type WordsPage, ACCOUNT_HEADER, type AccountOrders, type TopPage, type TopPut } from "../api";
+import { keep, kept as keptAnswer, forget as forgetAnswers } from "./kept";
 import { BASE } from "../base";
 import { CODE_RE } from "../engine/deals";
 import { LINES_MAX } from "../engine/order";
@@ -334,7 +334,21 @@ export function allCarts(): { offerId: string; cart: Cart }[] {
     .filter(({ offerId, cart }) => OFFER_RE.test(offerId) && Object.values(cart).some((qty) => typeof qty === "number" && qty > 0));
 }
 export function saveCart(offerId: string, cart: Cart): void {
-  if (Object.keys(cart).length <= LINES_MAX) write(`tuan.cart.${offerId}`, JSON.stringify(cart));
+  if (Object.keys(cart).length > LINES_MAX) return;
+  write(`tuan.cart.${offerId}`, JSON.stringify(cart));
+  for (const hear of heedful) hear(offerId);
+}
+/** How many different goods are in this phone's carts, all together. */
+export const goodsInCarts = (): number => allCarts().reduce((sum, { cart }) => sum + Object.values(cart).filter((qty) => qty > 0).length, 0);
+/** Whoever shows a cart hears of each change to one on this phone, whose it is, or null: any of them (changed in another tab, or while this page was away). Returns how to stop. */
+const heedful = new Set<(offerId: string | null) => void>();
+const elsewhere = ({ key }: StorageEvent) => (key === null || key.startsWith("tuan.cart.")) && heedful.forEach((hear) => hear(null));
+const cameBack = ({ persisted }: PageTransitionEvent) => persisted && heedful.forEach((hear) => hear(null));
+export function hearCarts(hear: (offerId: string | null) => void): () => void {
+  addEventListener("storage", elsewhere);
+  addEventListener("pageshow", cameBack);
+  heedful.add(hear);
+  return () => void heedful.delete(hear);
 }
 
 /** The buyer may have gone back and added more while the order was on its way. */
@@ -625,10 +639,30 @@ export async function lookAgain<T>(path: string, signedIn = false, whole: (answe
   return answer;
 }
 
+/**
+ * What a press on a link asked for (nav-my.ts), for three seconds: the page it opens takes it once, as a buyer's does
+ * (`buyerRead`), rather than read the same again a moment later (T136: every page of 商家后台 was read twice).
+ */
+const pressed = new Map<string, number>();
+let pressing = false;
+export function asPressed<T>(read: () => T): T {
+  pressing = true;
+  try {
+    return read();
+  } finally {
+    pressing = false;
+  }
+}
+
 /** Pointer down and mount share one request. A write detaches older reads before they can refill the cache. */
 export function merchant<T>(path: string, fresh = false): Promise<T> {
+  const justRead = !fresh && (pressed.get(path) ?? 0) > Date.now();
+  if (pressing) pressed.set(path, Date.now() + 3000);
+  else pressed.delete(path);
   const underway = pending.get(path);
   if (!fresh && underway) return underway as Promise<T>;
+  const answer = justRead ? keptAnswer<T>(path) : null;
+  if (answer !== null) return Promise.resolve(answer);
   const token = session();
   // (one that's the same is kept already)
   const request = lookAgain<T>(path, true, (answer) => {
@@ -737,6 +771,16 @@ export function pickupArgs({ day, area, method }: PickupFilter): [] | [string] {
 }
 
 export const getHome = buyerRead((filters = ""): Promise<HomePage> => ask(filters ? `/home?${filters}` : "/home"));
+/** 全部商品's addresses (T129): one kind of shop's, or every one's; what home's day, area and way leave (`pickupArgs`); from the `from`th on. Written one way, so that a page is kept under one name. */
+export const goodsQuery = (kind: string | null, filters = "", from = 0): string => [kind ? `kind=${kind}` : "", filters, from ? `from=${from}` : ""].filter(Boolean).join("&");
+const goodsAt = new Map<string, number>();
+export const getGoods = buyerRead((query: string): Promise<GoodsPage> =>
+  ask<GoodsPage>(query ? `/goods?${query}` : "/goods").then((page) => {
+    goodsAt.set(query, Date.now());
+    return page;
+  }));
+/** When a page of them was read (0: not in this document). */
+export const goodsRead = (query: string): number => goodsAt.get(query) ?? 0;
 /** Goods found by what's typed on home, at the shops shown there. */
 export const searchGoods = buyerRead((q: string, filters = ""): Promise<SearchPage> => ask(`/search?q=${encodeURIComponent(q)}${filters ? "&" + filters : ""}`));
 export const searchAlso = buyerRead((q: string): Promise<AlsoPage> => ask(`/search/also?q=${encodeURIComponent(q)}`));
@@ -1030,6 +1074,8 @@ export const getMyGifts = (slug: string): Promise<GiftsPage> => ask(`/my/shops/$
 export const getWords = (slug: string): Promise<WordsPage> => merchant(`/my/shops/${slug}/words`);
 export const saveWord = (slug: string, text: string, said: string): Promise<WordsPage> => ask(`/my/shops/${slug}/words`, { method: "POST", body: { text, said }, signedIn: true });
 export const getMyCustomers = (slug: string): Promise<CustomersPage> => merchant(`/my/shops/${slug}/customers`);
+/** The site's owner only (T135): what broke on people's phones and on the server. */
+export const getFaults = (): Promise<FaultsPage> => ask("/owner/faults", { signedIn: true });
 export const getOwnerTasks = (): Promise<OwnerTasks> => ask("/owner/tasks", { signedIn: true });
 /** The site's owner only (T61): pictures still without a medium copy (up to 50 at a time), and how many in all. */
 export const getMissingMedium = (): Promise<{ ids: string[]; left: number }> => ask("/owner/photos/medium", { signedIn: true });

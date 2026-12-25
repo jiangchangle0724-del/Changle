@@ -1,5 +1,6 @@
 import { ChevronLeft, Compass, Copy, Ellipsis, EllipsisVertical, House, Lock, TextAlignStart, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { PageMenuBox } from "./PageMenuBox";
 import { tokenMs } from "./tokenTime";
 import type { ToolbarDemoKind, ToolbarDemoProps } from "./types";
 import "./ToolbarDemo.css";
@@ -10,7 +11,7 @@ type Frame = {
   at: Spot;
   /** pressing */
   down?: boolean;
-  /** 1: the menu (WeChat: its panel) is open; 2: Safari 26's More is open over it */
+  /** 1: the menu (WeChat: its panel) is open; 2: what its ⋯ opens is over it (Safari 18 and 26) */
   menu?: 1 | 2;
   /** it has worked: the toolbar is out of the way (WeChat: the page is in the browser) */
   done?: boolean;
@@ -33,8 +34,8 @@ const SAFARI: Frame[] = [
   { at: "mini", done: true, down: true, beats: 1, step: 2 },
   { at: "rest", beats: 3, step: 2 },
 ];
-// Safari 26 keeps Hide Toolbar behind the page menu's More
-const SAFARI_26: Frame[] = [
+// Safari 18 and 26 keep Hide Toolbar behind the page menu's ⋯
+const SAFARI_MORE: Frame[] = [
   { at: "rest", beats: 3, step: 0 },
   { at: "glyph", beats: 2, step: 0 },
   { at: "glyph", down: true, beats: 1, step: 0 },
@@ -71,8 +72,9 @@ const WECHAT: Frame[] = [
   { at: "rest", done: true, beats: 6, step: 2 },
 ];
 const FRAMES: Record<ToolbarDemoKind, Frame[]> = {
-  safari18: SAFARI,
-  safari26: SAFARI_26,
+  safari17: SAFARI,
+  safari18: SAFARI_MORE,
+  safari26: SAFARI_MORE,
   safari27: SAFARI,
   android: ANDROID,
   wechat: WECHAT,
@@ -80,7 +82,8 @@ const FRAMES: Record<ToolbarDemoKind, Frame[]> = {
 };
 /** with reduced motion it holds one picture: the menu open, the finger on what to tap */
 const STILL: Record<ToolbarDemoKind, Frame> = {
-  safari18: { at: "hide", menu: 1, beats: 0, step: -1 },
+  safari17: { at: "hide", menu: 1, beats: 0, step: -1 },
+  safari18: { at: "hide", menu: 2, beats: 0, step: -1 },
   safari26: { at: "hide", menu: 2, beats: 0, step: -1 },
   safari27: { at: "hide", menu: 1, beats: 0, step: -1 },
   android: { at: "full", beats: 0, step: -1 },
@@ -91,11 +94,11 @@ const STILL: Record<ToolbarDemoKind, Frame> = {
 const REDUCED = "(prefers-reduced-motion: reduce)";
 
 /**
- * A phone held sideways, drawn in 3D, that shows where to tap to hide this browser's toolbar: a
+ * A phone drawn in 3D, on its side or `upright`, that shows where to tap to hide this browser's toolbar: a
  * fingertip goes to each button in turn and the page grows when the bar goes. It loops, and says
  * which step it is at, for the steps written beside it. Only a picture: the steps are the words.
  */
-export function ToolbarDemo({ lang, kind, play = true, onStep }: ToolbarDemoProps) {
+export function ToolbarDemo({ lang, kind, upright = false, play = true, onStep }: ToolbarDemoProps) {
   const zh = lang === "zh";
   const frames = FRAMES[kind];
   const [n, setN] = useState(0);
@@ -148,7 +151,7 @@ export function ToolbarDemo({ lang, kind, play = true, onStep }: ToolbarDemoProp
       box.removeAttribute("data-jump");
       placed.current = true;
     }
-  }, [f, kind]);
+  }, [f, kind, upright]);
 
   // a spot the finger can be over (it's ringed) or pressing (it lights up)
   const spot = (s: Spot) => ({
@@ -157,17 +160,24 @@ export function ToolbarDemo({ lang, kind, play = true, onStep }: ToolbarDemoProp
     "data-hit": f.at === s && f.down ? "" : undefined,
   });
   const ios = kind !== "android" && kind !== "wechat-android";
-  const safari = kind === "safari18" || kind === "safari26" || kind === "safari27";
+  const safari = kind === "safari17" || kind === "safari18" || kind === "safari26" || kind === "safari27";
   const wechat = kind === "wechat" || kind === "wechat-android";
   const url = <span className="ui-demo-url">changle.ca</span>;
   const pageMenu = (
     <span className="ui-demo-glyph" {...spot("glyph")}>
-      <TextAlignStart />
+      {kind === "safari27" ? <TextAlignStart /> : <PageMenuBox />}
     </span>
   );
   const hide = (
     <span className="ui-demo-row" {...spot("hide")}>
       <b>{zh ? "隐藏工具栏" : "Hide Toolbar"}</b>
+    </span>
+  );
+  // (sideways, Safari showed the tabs under the address until 26)
+  const tabs = (
+    <span className="ui-demo-tabs" data-z="2">
+      <i />
+      <i />
     </span>
   );
   const skeleton = (key: string) => (
@@ -190,9 +200,12 @@ export function ToolbarDemo({ lang, kind, play = true, onStep }: ToolbarDemoProp
   );
 
   return (
-    <div className="ui-demo" data-kind={kind} aria-hidden="true">
+    <div className="ui-demo" data-kind={kind} data-upright={upright ? "" : undefined} aria-hidden="true">
       <i className="ui-demo-shadow" />
       <div className="ui-demo-phone">
+        {/* its back and its rim, behind the face; first, so that a browser that doesn't sort layers by depth paints them behind it too */}
+        <i className="ui-demo-back" />
+        <i className="ui-demo-rim" />
         <div
           ref={screen}
           className="ui-demo-screen"
@@ -216,7 +229,7 @@ export function ToolbarDemo({ lang, kind, play = true, onStep }: ToolbarDemoProp
             </span>
           </div>
 
-          {kind === "safari18" && (
+          {kind === "safari17" && (
             <>
               {bar(
                 <>
@@ -229,11 +242,7 @@ export function ToolbarDemo({ lang, kind, play = true, onStep }: ToolbarDemoProp
                 </>,
                 <Copy className="ui-demo-icon" />,
               )}
-              {/* sideways, Safari 18 shows the tabs under the address */}
-              <span className="ui-demo-tabs" data-z="2">
-                <i />
-                <i />
-              </span>
+              {tabs}
               <div className="ui-demo-menu" data-level="1" data-z="12">
                 <span className="ui-demo-row ui-demo-size">
                   <small>A</small>
@@ -245,20 +254,21 @@ export function ToolbarDemo({ lang, kind, play = true, onStep }: ToolbarDemoProp
               </div>
             </>
           )}
-          {kind === "safari26" && (
+          {(kind === "safari18" || kind === "safari26") && (
             <>
               {bar(
                 <>
                   <ChevronLeft className="ui-demo-icon" />
                   {field(pageMenu)}
                 </>,
-                <Ellipsis className="ui-demo-icon" />,
+                kind === "safari18" ? <Copy className="ui-demo-icon" /> : <Ellipsis className="ui-demo-icon" />,
               )}
+              {kind === "safari18" && tabs}
               <div className="ui-demo-menu" data-level="1" data-z="12">
                 {skeleton("a")}
                 {skeleton("b")}
                 <span className="ui-demo-row" {...spot("more")}>
-                  <b>{zh ? "更多" : "More"}</b>
+                  <Ellipsis className="ui-demo-icon" />
                 </span>
               </div>
               <div className="ui-demo-menu" data-level="2" data-z="18">

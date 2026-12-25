@@ -12,7 +12,8 @@
  * isn't the server.
  */
 import { KINDS } from "./photos";
-import { asDone, asInvitations, asInviteSent, asItemsReply, asMine, asPushed, asReadReply, asReminded, asSince, asSnapshot, isRecord, isText, type Mine, type Since } from "./shape";
+import type { Address } from "./remind";
+import { asBook, asDone, asInvitations, asInviteSent, asItemsReply, asMine, asPushed, asReadReply, asReminded, asRemindedAll, asSince, asSnapshot, asThanking, asThanks, isRecord, isText, type Mine, type Since } from "./shape";
 import type { Net, Reply } from "./syncer";
 
 const API = "/split/api";
@@ -34,7 +35,7 @@ const KEY_CHANGED = 4403;
 const DELETED = 4404;
 /** How the server says no (ErrorCode and ApiError in its protocol.ts). */
 const REFUSALS = ["gone", "exists", "bad", "key", "full", "limit", "notfound", "owner", "locked", "signin"];
-/** How the server says no to a reminder by mail (its protocol.ts, ApiError). */
+/** How the server says no to a reminder by mail, or a thank-you (its protocol.ts, ApiError). */
 const REMINDING = ["again", "today", "settled", "me", "to"];
 
 /**
@@ -308,3 +309,21 @@ export const inviteNet = {
  */
 export const remindNet = (id: string, key: string, member: string, to: string, lang: "zh" | "en") =>
   fileAsk(`/ledgers/${id}/remind`, "POST", { ...signedIn(), [KEY_HEADER]: key }, read(asReminded), asJson({ member, to, lang }), "application/json");
+
+/** 提醒所有还没转的人: the same for several at once, each at an address; what came of each. One after the other, so it can take a while. */
+export const remindAllNet = (id: string, key: string, people: { member: string; to: string }[], lang: "zh" | "en") =>
+  fileAsk(`/ledgers/${id}/remind`, "POST", { ...signedIn(), [KEY_HEADER]: key }, read(asRemindedAll), asJson({ people, lang }), "application/json", 60_000);
+
+/** 大家的邮箱: what the signed-in account has written down; and some of it written down, taken away ("") or thank-yous switched on or off, which answers with all of it. */
+export const bookNet = {
+  read: () => fileAsk("/me/people", "GET", signedIn(), read(asBook)),
+  write: (what: { people?: Address[]; on?: boolean }) => fileAsk("/me/people", "PUT", signedIn(), read(asBook), asJson(what), "application/json"),
+};
+/**
+ * 收到钱，发邮件谢谢: this payment came to the signed-in account's person (tools/split, thank). It goes in two minutes, or, `hand`,
+ * now. How it stands, or the error the server named ("to": no email for them; "settled": no such payment; "me"…). And how all
+ * of the account's in a ledger stand.
+ */
+export const thankNet = (id: string, key: string, transfer: string, lang: "zh" | "en", hand = false) =>
+  fileAsk(`/ledgers/${id}/thank`, "POST", { ...signedIn(), [KEY_HEADER]: key }, read((x) => asThanking(x)), asJson({ transfer, lang, ...(hand ? { hand } : {}) }), "application/json");
+export const thanksNet = (id: string) => fileAsk(`/ledgers/${id}/thank`, "GET", signedIn(), read((x) => asThanks(x)));

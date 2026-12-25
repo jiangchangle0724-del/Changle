@@ -72,7 +72,7 @@ test('the home page in English: every game in words at its end, and one tap back
   await expect(page).toHaveTitle(/^Free party games/);
   const guide = page.locator('.library #guide');
   await expect(guide).toBeVisible();
-  await expect(guide.locator('a[href^="/en/g/"]')).toHaveCount(27);
+  await expect(guide.locator('a[href^="/en/g/"]')).toHaveCount(28);
   // the bar at the bottom takes the tools on top of the games, as on the home page itself
   await page.locator('.dock-item', { hasText: 'Tools' }).tap();
   await expect(page).toHaveURL(/\/tools$/);
@@ -115,6 +115,8 @@ test('the three tools answer what people ask, in daylight', async ({ browser }) 
     const page = await open(browser, `/en/tools/${id}`);
     const guide = page.locator('#guide');
     await expect(guide).toBeVisible();
+    // it comes with the tool, and lies under it: before that it stood on the first screen for a moment, and then was gone from under the finger
+    expect(await guide.evaluate(el => el.getBoundingClientRect().top + scrollY), id).toBeGreaterThan(700);
     await guide.locator('summary').first().tap();
     await expect(guide.locator('details[open] p')).toBeVisible();
     // dark words on a bright page, and nothing against its edge

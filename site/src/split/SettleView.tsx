@@ -31,8 +31,11 @@ import { whenText } from "./history";
 import { dayCounted, dueNow, lateDays } from "./interest";
 import { LateRow, useDay } from "./Late";
 import { CATEGORY_WORD, movedOf, paysLine, summaryLines } from "./lines";
+import { thankSoon, useThanks, type Soon } from "./mailbook";
+import { MailRow } from "./Mails";
 import { tonesOf } from "./people";
 import { paidId } from "./ops";
+import { stillOwing } from "./owing";
 import { PaidSheet, useTakeBack } from "./Paid";
 import { copyText, FromTo, keepInSight, KindMark, Tick, tokenMs, useKeyboardUp } from "./parts";
 import { PayCodeSet, PayCodeShow } from "./PaymentCode";
@@ -41,6 +44,7 @@ import { makeViewLink } from "./ViewLink";
 import { HubChoice } from "./Hub";
 import { isStale, type Made } from "./picture";
 import { Remind, remindedWhen } from "./Reminder";
+import { RemindAllRow, worthAll } from "./RemindAll";
 import { change, timings } from "./reveal";
 import { throwLights } from "./lights";
 import { record } from "./syncing";
@@ -62,6 +66,8 @@ export function SettleView({
   ledgerKey,
   onServer,
   signedIn,
+  owner,
+  onMails,
   onReview,
 }: {
   ledger: Ledger;
@@ -74,8 +80,12 @@ export function SettleView({
   /** the ledger's key, and whether the server has it: a reminder then carries the 查看链接 */
   ledgerKey?: string;
   onServer?: boolean;
-  /** a changle.ca account is signed in here: with the ledger on the server, the site sends a reminder's email */
+  /** a changle.ca account is signed in here: with the ledger on the server, the site sends a reminder's email, and a thank-you's */
   signedIn?: boolean;
+  /** this phone's owner started the ledger: they can remind everyone in it (RemindAll.tsx) */
+  owner?: boolean;
+  /** 大家的邮箱: the page opens it (Mails.tsx) */
+  onMails?: () => void;
   /** 账本回顾: the page opens it (a 查看链接 has none) */
   onReview?: () => void;
 }) {
@@ -135,8 +145,16 @@ export function SettleView({
   // over the field on the little of the sheet the keyboard leaves (Steve, 2026-11-27), and the field
   // scrolls back into sight (parts.tsx: useKeyboardUp, keepInSight)
   const keyboard = useKeyboardUp(!!open);
-  // the last one, marked here a moment ago: its 撤销 stands under the seal
+  // the last one, marked here a moment ago: its 撤销 stands under the seal, with the thank-you that is on its way
   const [lastPaid, setLastPaid] = useState<string | null>(null);
+  const [lastSoon, setLastSoon] = useState<Soon | null>(null);
+  // 收到钱，发邮件谢谢 (mailbook.ts): only money that comes to this phone's owner, and in a ledger the server has
+  const mails = !!signedIn && !!onServer && !viewing;
+  const thanked = useThanks(ledger.id, mails && !!me && ledger.entries.some((e) => e.kind === "transfer" && !e.gone && !e.moved && e.to === me));
+  const keepMail = useRef<(() => void) | null>(null);
+  // 提醒还没转的人, in one go; then a line of the list needn't say it can be tapped for that
+  const asks = useMemo(() => (me && !viewing ? stillOwing(ledger, me, !!owner) : []), [ledger, me, viewing, owner]);
+  const askAll = worthAll(asks, me);
   // the stamp lands only when the last transfer is marked while this page is open; a ledger opened
   // already square just shows it
   // (with whoever has paid already in it, whether that was one of the plan's own transfers or not)
@@ -223,8 +241,11 @@ export function SettleView({
     if (from === "ring") anchor.current = { index: target, top };
     if (index >= 0) setTicks({ hub: ledger.hub, slots: [...active, { id, index, heights }] });
     just.current = { id, at: performance.now() };
-    if (left === 1) setLastPaid(id);
-    else toast(say(lang, "paidMarked"), { action: { label: say(lang, "undo"), onClick: () => record(ledger.id, { do: "out", entry: id, at: Date.now() }) } });
+    const soon = mails && r.to === me ? thankSoon(ledger, { id, from: r.from }, lang) : null;
+    if (left === 1) {
+      setLastPaid(id);
+      setLastSoon(soon);
+    } else toast(soon ? soonLine(soon, lang) : say(lang, "paidMarked"), { action: { label: say(lang, "undo"), onClick: () => record(ledger.id, { do: "out", entry: id, at: Date.now() }) } });
     return true;
   };
   const unmark = (id: string) => {
@@ -253,10 +274,10 @@ export function SettleView({
   const hint = (r: Line): string => {
     const went = movedOf(ledger, r.paid);
     if (went) return say(lang, "movedTo", { name: went.name });
-    if (r.paid) return say(lang, "paid");
+    if (r.paid) return say(lang, thanked?.[r.paid]?.state === "sent" ? "paidThanked" : "paid");
     if (viewing || !me) return say(lang, "notPaid");
-    if (r.to === me) return remindedWhen(ledger.id, r.from, lang) || say(lang, "rowRemind");
-    if (r.from !== me) return "";
+    if (r.to === me) return remindedWhen(ledger.id, r.from, lang) || (askAll ? "" : say(lang, "rowRemind"));
+    if (r.from !== me) return owner ? remindedWhen(ledger.id, r.from, lang) : "";
     const to = ledger.members.find((m) => m.id === r.to);
     return to?.pay || say(lang, to?.code ? "rowScan" : "rowPay");
   };
@@ -328,7 +349,7 @@ export function SettleView({
             </p>
           </div>
           <h2>{say(lang, "allSquare")}</h2>
-          <p>{wentTo ? say(lang, "movedAll", { name: wentTo }) : say(lang, "allSquareBody")}</p>
+          <p>{wentTo ? say(lang, "movedAll", { name: wentTo }) : lastPaid && lastSoon && mayChange ? (thanked?.[lastPaid]?.state === "sent" ? say(lang, "thanksSent", { who: lastSoon.who }) : soonLine(lastSoon, lang)) : say(lang, "allSquareBody")}</p>
           {lastPaid && mayChange && (
             <Button tone="quiet" size="sm" icon={Undo2} onClick={() => (record(ledger.id, { do: "out", entry: lastPaid, at: Date.now() }), setLastPaid(null))}>
               {say(lang, "undoLast")}
@@ -360,7 +381,20 @@ export function SettleView({
           </header>
         )}
         {shown.steps.length > 0 && <ul className="split-rows">{shown.steps.map((s, i) => row(s, `${s.from}-${s.to}-${i}`))}</ul>}
+        {!square && me && !viewing && (
+          <RemindAllRow
+            ledger={ledger}
+            all={asks}
+            me={me}
+            lang={lang}
+            now={now}
+            ledgerKey={onServer ? ledgerKey : undefined}
+            mails={!!signedIn && !!onServer}
+            onSent={() => setReminded((n) => n + 1)}
+          />
+        )}
         {!square && <LateRow ledger={ledger} plan={plan} me={me} lang={lang} now={now} mayChange={mayChange} />}
+        {!square && mails && mayChange && onMails && shown.steps.some((s) => s.to === me) && <MailRow ledger={ledger} me={me} lang={lang} onOpen={onMails} />}
       </div>
       {shown.others.length > 0 && (
         <>
@@ -388,7 +422,8 @@ export function SettleView({
               block
               icon={Check}
               onClick={() => {
-                // (the sheet is closing, so the page can say what came of it)
+                // (their email as it stands on the sheet, before it closes; then the page can say what came of it)
+                if (line.to === me) keepMail.current?.();
                 setOpen(null);
                 markPaid(line, "sheet");
               }}
@@ -409,6 +444,7 @@ export function SettleView({
                 tone="quiet"
                 size="sm"
                 onClick={() => {
+                  keepMail.current?.();
                   setOpen(null);
                   markPaid(line, "sheet", true);
                 }}
@@ -448,6 +484,7 @@ export function SettleView({
                 link={link}
                 mailKey={signedIn && onServer ? ledgerKey : undefined}
                 onSent={() => setReminded((n) => n + 1)}
+                keepMail={keepMail}
               />
             )}
             {/* 收款方式: how whoever is paid takes money (a 查看链接 never has it); with only a 收款码, that is how, and nothing says one is missing */}
@@ -464,6 +501,9 @@ export function SettleView({
     </>
   );
 }
+
+/** The thank-you on its way for a payment just marked: to whom; and at which address, when that is only by their name, from another ledger. */
+const soonLine = (soon: Soon, lang: Lang) => (soon.borrowed ? say(lang, "receivedThanksTo", { who: soon.who, to: soon.email }) : say(lang, "receivedThanks", { who: soon.who }));
 
 /** 总结: what the ledger came to, a line each (lines.ts, summaryLines): its name, the sum, and what it is over; then the way into 账本回顾. */
 function Summary({ ledger, me, lang, onReview }: { ledger: Ledger; me: string | undefined; lang: Lang; onReview?: () => void }) {

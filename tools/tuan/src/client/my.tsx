@@ -34,12 +34,14 @@ import { whenKept } from "./back";
 import { hasPages } from "./has";
 import { clearPacking, forget } from "./kept";
 import { knows, ownWords, t, type Key } from "./i18n";
+import "./oops";
 import "./saying";
 import { TopBar, useLang } from "./ui/common";
 import { startApp } from "./ui/install";
 import { enterLook, lookAgainAt, lookingAt, stopLooking } from "./look";
 import { LookBar } from "./ui/LookBar";
 import { Frame, useWide } from "./ui/Frame";
+import { Guard } from "./ui/Guard";
 
 // 示例店的商家后台 (T72): a page asked for with ?look=<shop> looks from here on, before anything asks who's signed in
 enterLook();
@@ -250,7 +252,9 @@ function MyApp() {
   return <>
     {looking && words && route !== "screen" && <LookBar slug={looking} play={["bookings", "list", "customs", "custom", "run"].includes(route ?? "")} />}
     <Frame rail={at && rail && <rail.Rail key="rail" at={at} id={parts[2]} />}>
-      <MyPage key={path} path={path} />
+      <Guard key={path} front={`${BASE}/my`}>
+        <MyPage path={path} />
+      </Guard>
     </Frame>
   </>;
 }

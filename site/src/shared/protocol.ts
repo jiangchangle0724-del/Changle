@@ -18,6 +18,7 @@ import type { SongCard } from "./songs";
 import type { Owner, Team, Three, Turn, WordLang } from "./passphrase/rules";
 import type { Fall as Laugh, RoundLog as LaughLog } from "./crack/rules";
 import type { Fall, RoundLog, Stretch } from "./spill/rules";
+import type { Awards as ShotAwards, Pic as ShotPic, Spot as ShotSpot, Standing as ShotStanding, Turn as ShotTurn } from "./shot/rules";
 import type { Awards as SaynextAwards, Kind as SaynextKind, Side as SaynextSide, Table as SaynextTable } from "./saynext/rules";
 import type { Awards as TopoffAwards, Glass, Pose as TopoffPose, Side as TopoffSide, Trip as TopoffTrip } from "./topoff/rules";
 import type { StraightFaceView } from "./straightface/types";
@@ -55,13 +56,14 @@ export type GameId =
   | "crack"
   | "topoff"
   | "saynext"
+  | "shot"
   | "dance"
   | "hangon";
 /**
  * Every game, in the same spectrum order as the front door's board. New games that aren't on the
  * board yet go on the end (a table's `front` is an index into this list).
  */
-export const ONLINE_GAMES: GameId[] = ["truth", "rogue", "trip", "superlatives", "king", "drama", "postit", "limbo", "prompts", "euchre", "dice", "freeze", "wheel", "undercover", "tune", "punchline", "draw", "dj", "hide", "lastcard", "straightface", "dance", "hangon", "passphrase", "spill", "crack", "topoff", "saynext"];
+export const ONLINE_GAMES: GameId[] = ["truth", "rogue", "trip", "superlatives", "king", "drama", "postit", "limbo", "prompts", "euchre", "dice", "freeze", "wheel", "undercover", "tune", "punchline", "draw", "dj", "hide", "lastcard", "straightface", "dance", "hangon", "passphrase", "spill", "crack", "topoff", "saynext", "shot"];
 export const ONLINE_MIN: Record<GameId, number> = {
   truth: 2,
   drama: 1,
@@ -89,6 +91,7 @@ export const ONLINE_MIN: Record<GameId, number> = {
   crack: 2,
   topoff: 2,
   saynext: 2,
+  shot: 4,
   dance: 1,
   hangon: 1,
 };
@@ -180,6 +183,8 @@ export type RoomEvent =
   | PenaltyEvent
   | { k: "drank"; pid: string; pen: string }
   | { k: "react"; pid: string; r: Reaction }
+  /** 流氓十三张's 小姐: `pid` has had her over to whoever `pen` landed on, and she says `line` (games/rogueLady.tsx) */
+  | { k: "lady"; pid: string; pen: string; line: string }
   /** 放烟花: over every screen at the table, from `at` (server time), for `pid` or for everyone */
   | { k: "fire"; by: string; say: FireSay; at: number; pid?: string; /** 跨年, 除夕: `at` is that midnight (shared/dj/midnight.ts names it), and the last ten seconds are counted out */ eve?: string }
   /** `pid`'s finger on the sky: a rocket of theirs goes up there (shares of the screen, from the top left) */
@@ -305,6 +310,28 @@ export type CrackView = {
   wins: Record<string, number>;
   champions: string[];
   nextAt: number;
+};
+
+/** 追着镜头跑: squads, a line of poses, and what one phone's three pictures showed (engine/games/shot.ts). Never the pictures. */
+export type ShotView = {
+  id: "shot";
+  squads: string[][];
+  /** how many squads these people can make */
+  range: { min: number; max: number };
+  rounds: number;
+  still: boolean;
+  phase: "ready" | "arrange" | "learn" | "shoot" | "judge" | "board" | "end";
+  /** the squad that is up (on the board: the one that just was) */
+  up: number;
+  /** null while the squad that is up mustn't know */
+  line: ShotSpot[] | null;
+  cam: string | null;
+  until: number;
+  snaps: number;
+  marks: ShotPic[] | null;
+  turns: ShotTurn[];
+  table: ShotStanding[];
+  awards: ShotAwards | null;
 };
 
 /** 接得上: a fuse between two teams (engine/games/saynext.ts). Times are the table's clock. */
@@ -918,8 +945,8 @@ export type FreezeView = {
   checkAt: number;
 };
 
-/** Limbo's variants of a bar: classic, hold steady (稳住), moving bar (跟着动的杆), tilt through (歪着过). */
-export type LimboKind = "classic" | "steady" | "moving" | "tilt";
+/** Limbo's variants of a bar: classic, hold steady (稳住), moving bar (跟着动的杆), tilt through (歪着过), walk under (走过去). */
+export type LimboKind = "classic" | "steady" | "moving" | "tilt" | "walk";
 
 /** One Limbo bar: which variant it is and what it asks for. The rules make it: shared/engine/games/limbo.ts. */
 export type LimboBar = {
@@ -933,14 +960,16 @@ export type LimboBar = {
   period: number;
   /** moving: how long it moves after the start, in ms; then each phone says whether it kept up */
   moveMs: number;
+  /** walk under: how many steps it takes to come out on the other side */
+  steps?: number;
 };
 
 export type LimboView = {
   id: "limbo";
   phase: "ready" | "go" | "result" | "end";
   /**
-   * classic: lean past the bar; steady, moving, tilt: those variants every bar; party: a random one
-   * of the four each bar; blind: lean to the target without seeing your own angle
+   * classic: lean past the bar; steady, moving, tilt, walk: those variants every bar; party: a random one
+   * of the first four each bar; blind: lean to the target without seeing your own angle
    */
   mode: LimboKind | "party" | "blind";
   /** the bar now (blind: a classic one) */
@@ -967,9 +996,13 @@ export type LimboView = {
   gap?: Record<string, number>;
   /** everyone's lean right now, this bar (degrees; a phone sends it a few times a second; none in blind lean) */
   leans: Record<string, number>;
+  /** walk under: how many steps each has taken under the bar now (a rooms server from before 2026-12-25 has no such bar) */
+  steps?: Record<string, number>;
   sensors: string[];
   /** the hairstyle each player picked for themselves (party/limbo/scene3d/looks.ts); none: their seat's. A rooms server from before 2026-12-22 sends none. */
   looks?: Record<string, number>;
+  /** whose own bar is two notches higher than `angle` (engine/games/limbo.ts `angleFor`; not in blind lean). A rooms server from before 2026-12-24 sends none. */
+  ease?: string[];
   winner: string | null;
 };
 
@@ -1601,6 +1634,7 @@ export type GameView =
   | CrackView
   | TopoffView
   | SaynextView
+  | ShotView
   | DrawView
   | KingView
   | PromptsView
@@ -1660,7 +1694,8 @@ export type Action =
   | { a: "kick"; pid: string }
   /** just watch (or play again): yourself, or the host for anyone */
   | { a: "watch"; pid?: string; on: boolean }
-  | { a: "leave" }
+  /** `hold`: the seat is kept for half a minute, in case it was a slip */
+  | { a: "leave"; hold?: boolean }
   | { a: "makeHost"; pid: string }
   /** the host: this is how the players really sit, clockwise as seen from above (every one of them; RoomView.placed) */
   | { a: "sit"; order: string[] }
@@ -1683,6 +1718,8 @@ export type Action =
   | { a: "turn"; g: GameId; f: number; v: number }
   | { a: "drank"; pen: string }
   | { a: "buddy"; pen: string }
+  /** 流氓十三张: have 小姐 over to whoever is drinking, with this to say (RoomEvent "lady") */
+  | { a: "lady"; pen: string; line: string }
   | { a: "penalty"; text: string }
   | { a: "g"; g: GameAction };
 

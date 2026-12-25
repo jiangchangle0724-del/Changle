@@ -19,12 +19,16 @@ let door = "open";
 /**
  * The rooms server's mail door (site/worker/mail.ts), as 两清's reminders use it: a notice from
  * "split" that says who asked, to any address. It sends nothing: it keeps what it was handed for the
- * tests to read (GET /test/mails), and answers as it is told to (GET /test/door?is=open|full|down).
+ * tests to read (GET /test/mails), and answers as it is told to (GET /test/door?is=open|full|down, or once: the next one fails, the rest go).
  */
 export class Mail extends WorkerEntrypoint {
   async send(notice: Notice | null): Promise<{ status: "sent" } | { status: "full" } | { status: "failed"; why: string }> {
     if (door === "full") return { status: "full" };
     if (door === "down") return { status: "failed", why: "mail" };
+    if (door === "once") {
+      door = "open";
+      return { status: "failed", why: "mail" };
+    }
     if (!notice || notice.app !== "split") return { status: "failed", why: "app" };
     if (typeof notice.by !== "string" || !notice.by) return { status: "failed", why: "by" };
     if (typeof notice.to !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(notice.to)) return { status: "failed", why: "to" };

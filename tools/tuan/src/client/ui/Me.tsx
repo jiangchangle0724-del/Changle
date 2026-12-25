@@ -5,11 +5,12 @@
 // a line each, those to review first; the shops kept; the reviews written. The carts: what's under way first
 // (T113, Steve 2026-12-22: orders, bookings and what's being made, on home before), then every group buy's and shop's cart with
 // something in it, what it holds and comes to, the way to checkout, and to empty it.
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { CouponsPage, GiftView, LookPage, MineCard, NewsPage, ShopNews, StampView } from "../../api";
 import { BASE } from "../../base";
 import { useLookAgain } from "../back";
 import { priceCart } from "../../engine/order";
+import { ORDER_RE, tidyOrderCode } from "../../engine/ids";
 import { fullName } from "../../engine/types";
 import { accountOrders, keepAccountOrders, allCarts, ApiFail, BACK_MS, type Cart, claimedEvery, dropClaimed, getOffer, keepGood, keepStands, keptCards, type KeptGood, keptGoods, lookCoupons, lookGoods, lookMine, markLooked, myBookings, myCustoms, myOrders, photoUrl, saveCart, settle, shopNews, seatsHere } from "../api";
 import { signedIn, signInAt } from "../../../../../site/src/lib/door";
@@ -18,6 +19,7 @@ import { GiftTicket, MyCoupon, SpendNudge } from "./Deals";
 import { came } from "../came";
 import { orderGoing, underWay } from "../going";
 import { dayText, t, whenText } from "../i18n";
+import { go } from "../nav";
 import { Good, tilesOf } from "./Good";
 import { brandStyle, EmptyArt, Ghosts, IconNext, initial, Keep, kindWord, money, priceText, qtyText, Stars, TabBar, Toast, TopBar, useLang, useTitle, Was } from "./common";
 import { BadgeCheer, BadgeWall, buyerHow, freshBadges, mayCheer, seeBadges, type BadgeView } from "./Badges";
@@ -480,6 +482,10 @@ function MePage() {
         </section>
       )}
 
+      <FindOrder />
+      <p class="foot">
+        <a class="link-btn" href={`${BASE}/privacy`}>{t("privacyLink")}</a>
+      </p>
       <Toast text={toast} />
       <TabBar at="me" />
     </div>
@@ -638,6 +644,8 @@ function CartsPage() {
       <TopBar at="cart" />
       <section class="me-head">
         <h1>{t("tabCart")}</h1>
+        {/* (T131: why there's a 去结算 for each) */}
+        {carts.length > 1 && <p>{t("eachPaid")}</p>}
       </section>
       {/* 进行中的 (T113): what's ordered, booked or being made, over what isn't ordered yet */}
       <MyNumbers />
@@ -681,6 +689,7 @@ function CartsPage() {
           </a>
         </div>
       )}
+      <FindOrder />
       <Toast
         text={undo && t("cleared")}
         action={t("undo")}
@@ -691,6 +700,44 @@ function CartsPage() {
       />
       <TabBar at="cart" />
     </div>
+  );
+}
+
+/** 用订单号查单: an order placed from another phone, by its code; a quiet link until it's wanted. */
+function FindOrder() {
+  const [finding, setFinding] = useState(false);
+  return finding ? (
+    <FindForm />
+  ) : (
+    <button type="button" class="link-btn home-find" onClick={() => setFinding(true)}>
+      {t("findOrder")}
+    </button>
+  );
+}
+function FindForm() {
+  const [code, setCode] = useState("");
+  const tidy = tidyOrderCode(code);
+  const field = useRef<HTMLInputElement>(null);
+  // (asked for just now: the field is ready to type in)
+  useEffect(() => field.current?.focus(), []);
+  return (
+    <form
+      class="panel"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (ORDER_RE.test(tidy)) go(`${BASE}/o/${tidy}`);
+      }}
+    >
+      <h2 class="panel-title">{t("findOrder")}</h2>
+      <label class="field">
+        <span class="field-label">{t("codeLabel")}</span>
+        <input ref={field} type="text" name="code" maxLength={8} autocomplete="off" autocapitalize="characters" class="code-input" value={code} onInput={(event) => setCode(event.currentTarget.value)} />
+        <span class="hint">{t("findHint")}</span>
+      </label>
+      <button type="submit" class="btn btn-quiet" disabled={!ORDER_RE.test(tidy)}>
+        {t("open")}
+      </button>
+    </form>
   );
 }
 

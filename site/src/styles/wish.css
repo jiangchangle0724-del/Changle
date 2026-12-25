@@ -867,7 +867,8 @@
   position: absolute;
   inset: auto 0 100%;
   height: var(--space-4);
-  background: linear-gradient(transparent, var(--color-sheet));
+  /* (gone before it gets to the button: with an iPhone's keyboard up the tops of a line's letters stuck out over it) */
+  background: linear-gradient(transparent, var(--color-sheet) 55%);
   pointer-events: none;
 }
 

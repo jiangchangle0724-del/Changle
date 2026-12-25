@@ -5,7 +5,7 @@
 // by itself over an iPhone's first lobby, before its owner had seen what they'd come to: 2026-12-21). In a round, while Safari's bars take part of
 // the screen, a line under the top bar says how to hide them.
 import { useEffect, useState } from "preact/hooks";
-import { browserBarsShowing, inAppBrowser, wantsHomeScreen } from "../device";
+import { browserBarsShowing, inAppBrowser, pageMenu, wantsHomeScreen } from "../device";
 import { t, type Key } from "../i18n";
 import { Icon, Sheet } from "./chrome";
 
@@ -99,6 +99,12 @@ function MiniPhone() {
   );
 }
 
+/** The button that opens Safari's page menu, as this iPhone's Safari draws it. */
+function PageMenu() {
+  const button = pageMenu();
+  return button === "aA" ? <b>aA</b> : <Icon name={button === "box" ? "pageBox" : "pageMenu"} size={18} />;
+}
+
 /** The guide itself (in its own sheet, or inside the menu's). */
 export function HomeGuideBody(props: { onDone: () => void; doneLabel?: string }) {
   const steps: { key: Key; scene: number }[] = [
@@ -114,10 +120,10 @@ export function HomeGuideBody(props: { onDone: () => void; doneLabel?: string })
       <div class="home-guide-text">
         <p class="sheet-text">{t("homeWhy")}</p>
         <h3 class="home-way">
-          <Icon name="pageMenu" size={18} />
+          <PageMenu />
           {t("homeQuickTitle")}
         </h3>
-        <p class="sheet-text home-quick">{t("homeQuick")}</p>
+        <p class="sheet-text home-quick">{t({ lines: "homeQuick", box: "homeQuickBox", aA: "homeQuickAa" }[pageMenu()] as Key)}</p>
         <h3 class="home-way">
           <Icon name="addSquare" size={18} />
           {t("homeFullTitle")}
@@ -165,8 +171,9 @@ function useBrowserBars(): boolean {
 /**
  * In a round on an iPhone in Safari, while its bars take part of the screen: how to hide them (and the
  * whole guide behind "more ways"). It goes when the bars do, after 15 s in a round, or for good with ×.
+ * `wait`: a first round's tip stands there now (Coach.tsx), and is said first.
  */
-export function BarsHint(props: { onMore: () => void }) {
+export function BarsHint(props: { onMore: () => void; wait: boolean }) {
   const showing = useBrowserBars();
   const [closed, setClosed] = useState(() => {
     try {
@@ -177,11 +184,11 @@ export function BarsHint(props: { onMore: () => void }) {
   });
   const [later, setLater] = useState(false);
   useEffect(() => {
-    if (!showing || closed) return;
+    if (!showing || closed || props.wait) return;
     const timer = window.setTimeout(() => setLater(true), 15_000);
     return () => window.clearTimeout(timer);
-  }, [showing, closed]);
-  if (!showing || closed || later) return null;
+  }, [showing, closed, props.wait]);
+  if (!showing || closed || later || props.wait) return null;
   const close = () => {
     setClosed(true);
     try {
@@ -195,9 +202,9 @@ export function BarsHint(props: { onMore: () => void }) {
       <p class="bars-hint-text">
         {t("barsHintA")}
         <span class="bars-hint-icon">
-          <Icon name="pageMenu" size={18} />
+          <PageMenu />
         </span>
-        {t("barsHintB")}
+        {t(pageMenu() === "box" ? "barsHintBox" : "barsHintB")}
       </p>
       <button type="button" class="bars-hint-more" onClick={props.onMore}>
         {t("barsMore")}

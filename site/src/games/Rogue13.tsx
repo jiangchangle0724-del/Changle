@@ -19,6 +19,8 @@ import { Hand, handSpot, type Held } from "./rogueHand";
 import { RogueRules, RogueSetup, setupSays, useHouseStorage } from "./rogueHouse";
 import { RogueLog, stockOf, type LogLine, type Person } from "./rogueLog";
 import { Drinkers } from "./rogueDrinkers";
+import { KissMark, useLadyHere } from "./rogueLady";
+import { hushLady, ladyComes, ladyHello, warmLady } from "./rogueLadyVoice";
 import { Faces, GardenPick, SevensStart } from "./rogueParts";
 import { useSoloRound } from "./rogueRound";
 import { ShakeHint, useShakeToShuffle } from "./rogueShake";
@@ -155,11 +157,14 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const me = turn.current;
 
   useWakeLock(true);
-  // the pictures this deck can turn up, and her voice, before they are needed
+  // the pictures this deck can turn up, and 小姐's voice, before they are needed
   useEffect(() => {
     warmHi();
     warmCards(house);
   }, [house]);
+  useEffect(() => {
+    if (sound) warmLady(lang, "hi");
+  }, [sound, lang]);
   // the host's voice, only with the sound on (rogueHost.ts); a table that has just sat down is welcomed
   const host = useHost();
   const table: Table = { lang, custom };
@@ -174,7 +179,7 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const cupOut = hasCup(house);
-  useEffect(() => Object.values(colors).forEach((c) => (["idle", "wow", "drink", ...(cupOut ? ["cup"] : [])] as Mood[]).forEach((m) => warm(seatArt(c, m)))), [colors, cupOut]);
+  useEffect(() => Object.values(colors).forEach((c) => (["idle", "wow", "drink", "cheer", ...(cupOut ? ["cup"] : [])] as Mood[]).forEach((m) => warm(seatArt(c, m)))), [colors, cupOut]);
 
   // The bottom button changes what it does as the screen moves on without moving from under the thumb,
   // so the second half of a quick double tap lands on the new button. That tap is the same tap.
@@ -260,9 +265,10 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       if (sting) playSting(sting);
       else {
         haptic([12, 30, 12]);
-        if (sound && r.power) playPower(r.power);
+        if (sound && r.power && r.power !== "buddy") playPower(r.power);
       }
-      if (sound) hostCalls(r, table, cupCall(more, cup));
+      // (she speaks for herself, and he waits until she has)
+      if (sound) hostCalls(r, table, cupCall(more, cup), r.power === "buddy" ? ladyHello(table) : undefined);
     }, TURN_MS);
   };
 
@@ -272,6 +278,7 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     moveOn();
     untouched.current = false;
     hushHost();
+    hushLady();
     setPlayed(true);
     if (coach) {
       setCoach(false);
@@ -329,6 +336,11 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
    * The stamp. With a drinking buddy at the table it carries the call: whoever is penalized can shout
    * for the buddy, who drinks too (on one phone that is said out loud, not tapped).
    */
+  const toCome = useRef(0);
+  const lady = useLadyHere(penalty.call, custom);
+  useEffect(() => {
+    if (!penalty.call || lady.now) window.clearTimeout(toCome.current);
+  }, [penalty.call, lady.now]);
   const punish = (call: PenaltyCall, endsTurn: boolean) => {
     // (everyone drinking already has the buddy in it)
     const withBuddy = buddy && call.kind !== "safe" && call.kind !== "everyone" && !call.who.includes(buddy.name);
@@ -357,8 +369,8 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       if (!custom) feel(ids, call.kind === "full" && cupOut ? "cup" : "drink", 2600);
       if (endsTurn) endTurn();
     });
-    // the buddy's toast, once the stamp has landed
-    if (line && sound) window.setTimeout(() => playPower("buddy", 0.9), 1400);
+    // she answers for the buddy, once the stamp has landed (unless she has been asked over by then)
+    if (line && sound) toCome.current = window.setTimeout(() => ladyComes(table), 1400);
   };
 
   /** Who a card with only one answer lands on. */
@@ -779,7 +791,15 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
         onPenaltyDone={penalty.done}
         roster={{ turn: me?.id, hidden: true }}
         actions={actions}
-        figure={victims.length ? <Drinkers colors={victims.map((p) => colorOf(p.id))} mood={custom ? "wow" : penalty.call?.kind === "full" && cupOut ? "cup" : "drink"} /> : undefined}
+        figure={
+          victims.length ? (
+            <>
+              <Drinkers colors={victims.map((p) => colorOf(p.id))} mood={lady.now?.talking ? "cheer" : custom ? "wow" : penalty.call?.kind === "full" && cupOut ? "cup" : "drink"} />
+              {lady.now?.kissed && <KissMark />}
+            </>
+          ) : undefined
+        }
+        company={lady.company}
         setup={fresh ? { says: setupSays(house, zh, quick), children: <RogueSetup house={house} onPick={pickWay} quick={quick} onQuick={resize} rules={rules} /> } : undefined}
       >
         <div ref={root} className={`rgp ${big_ ? "is-up" : ""} ${round.round ? "is-round" : ""}`}>
@@ -920,7 +940,7 @@ const ONE_PHONE_HOW_BY_ID: Record<string, T> = {
   cup: CUP_HOW,
 };
 const ONE_PHONE_HOW: Partial<Record<Power, T>> = {
-  buddy: { zh: "以后谁被罚，罚单上会提醒喊陪酒。", en: "From now on every penalty reminds the table to call the buddy." },
+  buddy: { zh: "以后谁被罚，罚单上会提醒喊陪酒。罚单上还能点“小姐”，她来说句好听的。", en: "From now on every penalty reminds the table to call the buddy. Tap Hostess on it, and she has something nice to say." },
   camera: { zh: "照相机牌摆在下面，只能用一次。点那张牌，对准大家，镜头一开都定住。咔嚓一下，谁动了，照片上用红笔圈出来，你点他。", en: "The camera card sits below, good for one shot. Tap it and point the phone at everyone: they hold still, click, and whoever moved is ringed in red on the photo. Touch them." },
   nose: { zh: "摸鼻子牌摆在下面，只能用一次。点那张牌，大家都摸鼻子，再点最后一个摸到的。", en: "The nose card sits below, good for one call. Tap it, everyone touches their nose, then touch whoever was last." },
   wc: { zh: "WC 票摆在下面。谁要去厕所，点那张牌，点自己。", en: "The pass sits below. Whoever needs to go taps it and touches themselves." },

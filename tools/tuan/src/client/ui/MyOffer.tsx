@@ -59,6 +59,12 @@ const placeKey = (order: Order): string => `${order.how}:${order.how === "pickup
 
 const paymentCheck = (order: Order): CheckedPayment => ({ code: order.code, expectedRev: order.rev, expectedDue: dueOf(order) });
 
+/** A row of chips opens with the chosen one in sight: on a narrow phone it can stand past the edge. */
+const chosenInSight = (row: HTMLElement | null) => {
+  const on = row?.querySelector<HTMLElement>('[aria-pressed="true"]');
+  if (row && on && on.offsetLeft + on.offsetWidth > row.clientWidth) row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
+};
+
 export function MyOfferView({ offerId }: { offerId: string }) {
   useLang();
   const { page: response, setPage, trouble, error, loading, load } = useMerchant(`/my/offers/${offerId}`, () => getMyOffer(offerId));
@@ -809,7 +815,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
               <input type="search" disabled={busy === "bulk"} name="find" enterKeyHint="search" autoComplete="off" aria-label={findLabel} placeholder={findLabel} value={find} onInput={(event) => change({ find: event.currentTarget.value })} />
             </label>
           )}
-          <div class="filters tabs" role="group" aria-label={t("tabOrders")}>
+          <div class="filters tabs" role="group" aria-label={t("tabOrders")} ref={chosenInSight}>
             {(["all", "new", "unpaid", "unpicked", "issue", "cancelled"] as const)
               .filter((one) => one === "all" || count[one] > 0 || filter === one)
               .map((one) => (
@@ -1831,7 +1837,7 @@ function StepsSheet({ order, post, onClose }: { order: Order; post: boolean; onC
         <Skeleton />
       ) : (
         <>
-          <ol class="timeline">
+          <ol class="timeline-steps">
             {steps.map((step, at) => (
               <li key={`${step.at}:${at}`} class="timeline-step" data-who={step.who}>
                 <span class="timeline-dot" aria-hidden="true" />

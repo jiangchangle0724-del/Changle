@@ -88,6 +88,7 @@
   谁是卧底的三张和它的分享图（`public/og/undercover.png`）是游戏自己的屋子、团子、词卡和笼子摆的（`scripts/art/undercover_how.py`，舞台在 `undercover_stage.tsx`，半分钟，2026-12-22）。
   接头暗号的三张是游戏自己的词卡和团子摆的（`scripts/art/passphrase_how.py`，舞台借额头便利贴的，十秒，2026-12-24）；红蓝两队的特工、平民和刺客在 `passphrase/`（`scripts/art/passphrase.py`）。
   端稳了的三张也一样（`scripts/art/spill_how.py`）；它的碗、金碗、团子和洒掉的那一碗在 `spill/`（`scripts/art/spill.py`）。
+  追着镜头跑的三张也一样（`scripts/art/shot_how.py`）；追镜头的和没入镜的团子在 `shot/`（`scripts/art/shot.py`）。
   接得上的三张也一样（`scripts/art/saynext_how.py`）；拿着引线话筒的和炸过的团子在 `saynext/`（`scripts/art/saynext.py`）。
   顶住了的三张也一样（`scripts/art/topoff_how.py`）；顶着水杯的、躺着的和摔了杯子的团子在 `topoff/`（`scripts/art/topoff.py`）。
   憋住别笑的三张也一样（`scripts/art/crack_how.py`）；它的几种脸、石头脸和立着的手机在 `crack/`（`scripts/art/crack.py`）。

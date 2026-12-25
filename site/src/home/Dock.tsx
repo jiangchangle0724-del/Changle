@@ -13,8 +13,10 @@ const OnlineSheet = lazy(() => import("../online/OnlineSheet").then((m) => ({ de
 // scan a table's QR code to join it: the camera and the decoder download when it first opens
 const ScanSheet = lazy(() => import("../online/ScanSheet").then((m) => ({ default: m.ScanSheet })));
 
-// the way back to a table this phone dropped out of: fetched only by a phone that was at one
+// the way back to a table this phone dropped out of, or to a room of a game with a page of its own
+// (online/roomLeft.ts): fetched only by a phone that was at one
 const BackToTable = lazy(() => import("../online/table/BackToTable"));
+const wasIn = () => lastRoom(undefined, true) || /\/(hide\/r|trip\/r|party\/join|hang-on\/pad)\b/.test(document.referrer);
 
 export type Place = "party" | "tools" | "wish" | "me";
 const ROUTES: Record<Place, Route> = {
@@ -58,7 +60,7 @@ export function Dock({ at }: { at: Place }) {
 
   return (
     <>
-      {lastRoom() && (
+      {wasIn() && (
         <Suspense fallback={null}>
           <BackToTable />
         </Suspense>

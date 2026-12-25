@@ -1,9 +1,9 @@
-// One settled gathering, for Apple Calendar or Google Calendar (task C2); or a call that is every
-// week from this one on (weekly.ts), which they repeat.
+// One settled gathering, for Apple Calendar or Google Calendar (task C2); or one that is every week
+// from this one on (weekly.ts), which they repeat.
 import { PART_HOURS } from "./slots";
 import { addDays, instant, weekday } from "./time";
 import type { Day, Part } from "./types";
-import { aheadAt, wallAt } from "./zone";
+import { aheadAt, momentAt, wallAt } from "./zone";
 
 /** What was set. */
 export type CalendarEntry = {
@@ -24,6 +24,10 @@ export type CalendarEntry = {
   where?: string;
   /** Every week from then on: at the same time by the clock in this zone (weekly.ts). */
   weekly?: string;
+  /** Those of them that are off, by how many weeks after this one they would be. */
+  off?: readonly number[];
+  /** One of those that are every week, for somebody who comes to that one alone: an entry of its own, beside any other they add. */
+  alone?: boolean;
   /** How often the gathering has changed: a calendar that has it already takes the newer one for the same event. */
   changes?: number;
 };
@@ -118,12 +122,18 @@ function fold(line: string): string {
 /**
  * The whole .ics file, with UTC times or an exclusive all-day end date. Every week is every week in
  * UTC too, so nothing depends on what a phone thinks of a zone; unless the clocks it goes by change:
- * then the times are that zone's own.
+ * then the times are that zone's own. Those that are off are left out of it.
  */
 export function toIcs(entry: CalendarEntry): string {
   const at = range(entry);
   const zone = at && entry.weekly && changes(entry.weekly, at[0]) ? entry.weekly : null;
-  const [start, end] = !at ? [`;VALUE=DATE:${date(entry.day)}`, `;VALUE=DATE:${date(addDays(entry.day, 1))}`] : at.map((ms) => (zone ? `;TZID=${zone}:${local(zone, ms)}` : `:${utc(ms)}`));
+  const said = (ms: number) => (zone ? `;TZID=${zone}:${local(zone, ms)}` : `:${utc(ms)}`);
+  const [start, end] = !at ? [`;VALUE=DATE:${date(entry.day)}`, `;VALUE=DATE:${date(addDays(entry.day, 1))}`] : at.map(said);
+  const off = (entry.weekly && entry.off ? entry.off : []).map((n) => {
+    if (!at) return `;VALUE=DATE:${date(addDays(entry.day, 7 * n))}`;
+    const { day, minutes } = wallAt(zone ?? "UTC", at[0]);
+    return said(momentAt(zone ?? "UTC", addDays(day, 7 * n), minutes));
+  });
   return [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -132,7 +142,7 @@ export function toIcs(entry: CalendarEntry): string {
     "METHOD:PUBLISH",
     ...(zone ? zoneRules(zone, at![0]) : []),
     "BEGIN:VEVENT",
-    `UID:${entry.code}@when.changle.ca`,
+    `UID:${entry.code}${entry.alone ? `-${date(entry.day)}` : ""}@when.changle.ca`,
     `DTSTAMP:${utc(entry.setAt)}`,
     ...(entry.changes === undefined ? [] : [`SEQUENCE:${entry.changes}`]),
     `SUMMARY:${text(entry.title)}`,
@@ -140,6 +150,7 @@ export function toIcs(entry: CalendarEntry): string {
     `DTSTART${start}`,
     `DTEND${end}`,
     ...(entry.weekly ? ["RRULE:FREQ=WEEKLY"] : []),
+    ...off.map((when) => `EXDATE${when}`),
     `URL:${address(entry)}`,
     `DESCRIPTION:${text(description(entry))}`,
     "END:VEVENT",

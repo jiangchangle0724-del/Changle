@@ -25,9 +25,10 @@ Builds), or a change there will publish the site and leave the server behind.
 | --- | --- |
 | `src/room/ledger.ts` | One ledger on the server: who may open it, who owns it, the order changes arrived in, the record of them, deleting it. Plain logic over a small store, so it is tested without Cloudflare. |
 | `src/room/account.ts` | One changle.ca account's ledgers ("my ledgers"), with their keys, and how many it started today; the room its files use. Plain logic too. |
+| `src/room/thanks.ts` | One account's people (their emails) and the thank-yous it has on their way: when one goes, what becomes of one that can't. Plain logic too. |
 | `src/room/nightly.ts` | When the nightly checks run: 10:00 UTC (2 or 3 a.m. in Vancouver), each ledger and account at a minute of its own. |
 | `src/room/protocol.ts` | What the phones and the server say to each other, address by address. |
-| `src/server/worker.ts` | The Worker: routes, the Durable Object that wraps a ledger (`LedgerDO`, SQLite), the one per account (`AccountDO`, SQLite), the daily allowance of new ledgers per network (`GateDO`), and `Internal`, the entrypoint only the rooms server reaches (an account deleted). |
+| `src/server/worker.ts` | The Worker: routes, the Durable Object that wraps a ledger (`LedgerDO`, SQLite), the one per account (`AccountDO`, SQLite) and the one for its people and thank-yous (`ThanksDO`, SQLite), the daily allowance of new ledgers per network (`GateDO`), and `Internal`, the entrypoint only the rooms server reaches (an account deleted). |
 | `src/server/who.ts` | Whose a sign-in is: asked of the rooms server over the `ROOMS` binding. |
 | `src/server/phone.ts` | A phone nobody is signed in on: the cookie it is known by, and why it has one. |
 | `tests/` | The room and the account (`npm test`), and the server itself on Cloudflare's own runtime (`npm run test:server`, which starts `wrangler dev` with the stand-in rooms server in `tests/rooms`, which knows the sessions in `tests/accounts.ts` and who is friends with whom, is bound back to `Internal` as the real one is, and says an account is deleted the way the real one does; and a bucket kept on disk; an account's room there is `TEST_QUOTA` bytes, small enough to fill). |
@@ -50,8 +51,11 @@ Each changle.ca account that has signed in here has one Durable Object too: its 
 with the key that opens it, the owner's key for the ones it started, and which person in it the
 account is; and how many ledgers it started today. Unlike a ledger's, these keys are kept as they
 are: that is what lets a new phone signed in to the account open its ledgers, and still be the
-owner. Only that account's sign-in reads them. No email, no names, no addresses: the account is
-its id at the rooms server. A network's address is kept only as a fingerprint, for two days, to
+owner. Only that account's sign-in reads them. No email, no names, no addresses there: the account is
+its id at the rooms server. An account that writes down its people's emails (大家的邮箱) has one more
+object for those: each email with the ledger, the person in it and the name it is for; the name the
+account goes by on changle.ca, to sign a mail with; and which payments it has thanked for, or is about
+to, for 30 days, with no address. It goes with the account. A network's address is kept only as a fingerprint, for two days, to
 count the ledgers it made today.
 
 A phone nobody is signed in on that holds a ledger has a list of the same kind, a spare: Safari
@@ -232,13 +236,47 @@ email. The Resend key stays on the rooms server.
   person's 收款方式, who it is from, and the ledger's 查看链接 as its button (made here as the phones
   make it, `site/src/split/viewKey.ts`). The address is passed to the door and kept nowhere (only a
   fingerprint of it, for its day's count).
-- A day (UTC): each person in a ledger once (429 `again`); 10 from one account, 3 to one address
-  from anyone (429 `limit`); 20 for the whole site, the rooms server's allowance (429 `today`). A
-  reminder that didn't go out gives back what it took. An address the site doesn't mail is 400
-  `to`; the door not sending, 503 `mail`.
+- A day: each person in a ledger once (429 `again`; B.C.'s day, UTC-7, so it doesn't turn at five
+  in the afternoon there); 10 from one account, 3 to one address from anyone (429 `limit`); 20 for
+  the whole site, the rooms server's allowance (429 `today`; these three by the UTC day, as the mail
+  service counts). A reminder that didn't go out gives back what it took. An address the site doesn't
+  mail is 400 `to`; the door not sending, 503 `mail`.
+- 提醒还没转的人, several in one go (Steve, 2026-12-24): the same address with `{ "people": [{ "member",
+  "to" }], "lang" }`, up to a ledger's worth, answers 200 `{ "reminded": { "<person's id>": "sent" |
+  "again" | "limit" | "today" | "settled" | "to" | "mail" } }`, what came of each. Asked this way by
+  the account that started the ledger (its list has the owner's key), it is anyone who still has
+  something to transfer, whoever that is for; by anyone else, those who owe them; `settled` for the
+  rest (`site/src/split/owing.ts`, `stillOwing`, which the page asks too). One mail each, with all of
+  theirs. They go one after the other, those the mail service didn't take once more at the end, and
+  all of them even if the phone goes away meanwhile.
 - Locally the stand-in rooms server's `Mail` keeps what it is handed: `POST /test/mails` reads it
-  (and empties it), `POST /test/door` `{ "is": "full" | "down" | "open" }` says how it answers
+  (and empties it), `POST /test/door` `{ "is": "full" | "down" | "once" | "open" }` says how it answers (`once`: the next one fails)
   (with `ALLOW_TEST_SETTINGS` only).
+
+### 收到钱，发邮件谢谢
+
+Everyone's email is written down once, and whoever pays you is thanked by mail (Steve, 2026-12-24).
+
+- `GET /split/api/me/people`, signed in: `{ "people": [{ "ledger", "member", "name", "email" }], "on": true }`,
+  the last one written down first; `PUT` the same shape (either part) to write some down, `"email": ""`
+  to take one away, `on` to switch thanking by itself off or on. An email belongs to a person of a
+  ledger; in another ledger the same name borrows the last one written down for it, until one is written
+  down there (`site/src/split/remind.ts`, `addressOf`, which the phones ask too, so a mail goes where
+  the page said). Only the account reads them: they are in no ledger.
+- `POST …/ledgers/<id>/thank`, signed in, with the key, `{ "transfer": "<payment's id>", "lang":
+  "zh" | "en" }`: this payment came to me. 200 `{ "state": "waiting", "in": 120000 }` (ms). It has to be a payment
+  to the person the account is in the ledger (409 `me`, `settled`), from someone there is an email for
+  (400 `to`, also when it is switched off). Two minutes later the object's alarm looks at the ledger
+  again, and mails whoever made it if it still stands: one marked by mistake and taken back is not
+  thanked for. The words are the server's own (`thanksOf`), and there is no link in the mail (a
+  namesake would see a ledger that isn't theirs). With `"hand": true`, from the payment itself, it
+  goes at once, switched on or not.
+- `GET …/ledgers/<id>/thank`: how the account's in that ledger stand, by payment: `waiting`, `later` (the
+  day's mails are used up: it goes the next day), `sent`, `failed`. A door that doesn't answer is tried
+  again a few times. One payment is thanked for once, also when it is taken back and marked again.
+- They are counted apart from reminders (`THANKS_PER_DAY`, `THANKS_TO_ONE`), and share the site's day
+  with them (the rooms server's allowance).
+- Locally, `POST /test/thanks` `{ "account", "at" }` sends the ones due by a time to come.
 
 ### Limits
 

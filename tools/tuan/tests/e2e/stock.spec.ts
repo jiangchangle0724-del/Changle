@@ -106,7 +106,7 @@ test("made every morning: ticked on the sheet, it's in the editor too; buyers re
   const { slug, id, eggs } = await soldOut(request);
   const page = await phone(browser, { session: SESSION.leader });
   await page.goto(`/tuan/my/goods?shop=${slug}`);
-  await page.locator(".wb-stock").click();
+  await page.getByRole("button", { name: /^库存/ }).click();
   const sheet = page.getByRole("dialog", { name: "库存" });
   const row = sheet.locator(".stock-row", { hasText: EGGS });
   await expect(sheet.locator(".daily"), "not offered of what nobody touched").toHaveCount(0);

@@ -215,22 +215,37 @@ export function aroundLine(l: Ledger, t: Transfer, me: string | undefined, lang:
  */
 export function planText(l: Ledger, plan: Settlement, lang: Lang, now = Date.now()): string {
   const lines = [say(lang, "planTitle", { name: l.name })];
-  const line = (s: Step) => {
-    const late = lateOn(l, s, now);
-    lines.push(say(lang, "planLine", { from: nameOf(l, s.from), to: nameOf(l, s.to), amount: money(s.amount + late, l.currency, lang) }) + (late ? say(lang, "planLate", { amount: money(late, l.currency, lang) }) : "") + (s.paid ? say(lang, movedOf(l, s.paid) ? "planMoved" : "planPaid") : ""));
-  };
-  for (const s of plan.steps) line(s);
-  for (const t of alongside(l, plan)) line({ ...t, paid: t.id });
+  for (const s of plan.steps) lines.push(stepText(l, s, lang, now));
+  for (const t of alongside(l, plan)) lines.push(stepText(l, { ...t, paid: t.id }, lang, now));
   if (plan.clear) lines.push(say(lang, "planSquare"));
   // (过几天没转加利息: by when there is none, or how late it is)
   else if (l.late) lines.push(lateTerms(l, now, lang));
-  // (how the people still to be paid take money, a line each, when they have said: so the group has it where the transfers are)
-  const owed = [...new Set(plan.steps.filter((s) => !s.paid).map((s) => s.to))];
-  for (const id of owed) {
+  return [...lines, ...payText(l, plan.steps, lang)].join("\n");
+}
+
+/** One transfer on a line of its own, with the interest in it, and marked when it has been paid. */
+function stepText(l: Ledger, s: Step, lang: Lang, now: number): string {
+  const late = lateOn(l, s, now);
+  return say(lang, "planLine", { from: nameOf(l, s.from), to: nameOf(l, s.to), amount: money(s.amount + late, l.currency, lang) }) + (late ? say(lang, "planLate", { amount: money(late, l.currency, lang) }) : "") + (s.paid ? say(lang, movedOf(l, s.paid) ? "planMoved" : "planPaid") : "");
+}
+
+/** How the people still to be paid take money, a line each, when they have said: so the group has it where the transfers are. */
+const payText = (l: Ledger, steps: Step[], lang: Lang): string[] =>
+  [...new Set(steps.filter((s) => !s.paid).map((s) => s.to))].flatMap((id) => {
     const pay = l.members.find((m) => m.id === id)?.pay;
-    if (pay) lines.push(say(lang, "planPay", { who: nameOf(l, id), pay }));
-  }
-  return lines.join("\n");
+    return pay ? [say(lang, "planPay", { who: nameOf(l, id), pay })] : [];
+  });
+
+/** 在群里说一声 (RemindAll.tsx): the transfers still to be made, for the group chat, said kindly; and where to look at the ledger. Real names, as in planText. */
+export function askText(l: Ledger, steps: Step[], lang: Lang, now: number, link: string | null): string {
+  return [
+    steps.length === 1 ? say(lang, "groupAskOne", { ledger: l.name }) : say(lang, "groupAsk", { ledger: l.name, n: steps.length }),
+    ...steps.map((s) => stepText(l, s, lang, now)),
+    ...(l.late ? [lateTerms(l, now, lang)] : []),
+    ...payText(l, steps, lang),
+    say(lang, "groupAskEnd"),
+    ...(link ? [say(lang, "remindTextLink", { link })] : []),
+  ].join("\n");
 }
 
 const TROUBLE: Record<Trouble, Word> = { limit: "troubleLimit", gone: "troubleGone", key: "troubleKey", taken: "troubleTaken", stuck: "troubleStuck" };

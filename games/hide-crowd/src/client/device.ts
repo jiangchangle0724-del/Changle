@@ -33,6 +33,16 @@ export const inWeChat = () => /MicroMessenger/i.test(agent());
 /** An iPhone or an iPod: Safari won't put a page full screen there (an iPad's will). */
 export const iPhone = () => /iPhone|iPod/i.test(agent());
 
+/**
+ * Safari's page menu as this version has it, for saying where Hide Toolbar is: its button at the left of the address bar
+ * was aA till iOS 17, a box over two lines in 18 and 26 (Hide Toolbar a step further in, behind its ···), and is three
+ * lines since 27.
+ */
+export function pageMenu(): "lines" | "box" | "aA" {
+  const version = Number(/Version\/(\d+)/.exec(agent())?.[1] ?? 27);
+  return version >= 27 ? "lines" : version >= 18 ? "box" : "aA";
+}
+
 /** The browser can put the page full screen itself (Android, iPads, computers). */
 export function fullscreenApi(): boolean {
   if (typeof document === "undefined") return false;

@@ -26,6 +26,7 @@ import { aiCards, aiLine, aiReport, aiSchema, closeCall, flagCard, gate, openCal
 import { aiPrompts } from "./aiPrompts";
 import { aiSongs } from "./aiSongs";
 import { aiWheel } from "./aiWheel";
+import { openFree, purseOf, type Free, type FreeOff } from "./aiFree";
 import { aiGloss } from "./aiGloss";
 import { aiWords } from "./aiWords";
 import { eventReport, eventSchema, recordEvent } from "./events";
@@ -1167,9 +1168,18 @@ export class Hub extends DurableObject<HubEnv> {
   /**
    * The same for a tool on its own address (tool.ts `aiOpen`): `session` is the site's sign-in or a
    * pass, and one that's over has to be brought again. Whose it is isn't told: the tool settles up
-   * with what it opened with (`toolClose`).
+   * with what it opened with (`toolClose`). Where a tool has some for everybody (`free`, aiFree.ts),
+   * whoever may not have a member's turn has one of those.
    */
-  async toolTurn(g: { phone: string; session: string }): Promise<{ off: Off | "signin" } | { ok: true }> {
+  async toolTurn(g: { phone: string; session: string; free?: Free }): Promise<{ off: Off | "signin" | FreeOff } | { ok: true; free?: string }> {
+    const theirs = await this.memberTurn(g);
+    if (!g.free || !("off" in theirs) || (theirs.off !== "limit" && theirs.off !== "signin")) return theirs;
+    if (this.paused) return { off: "error" };
+    const open = openFree(this.sql, this.env, g.free, Date.now(), 8_000, 60_000);
+    return "off" in open ? open : { ok: true, free: open.free };
+  }
+
+  private async memberTurn(g: { phone: string; session: string }): Promise<{ off: Off | "signin" } | { ok: true }> {
     // (nobody at all: not a member)
     if (!g.phone && !g.session) return { off: "limit" };
     const me = await this.toolUser(g.session);
@@ -1179,7 +1189,8 @@ export class Hub extends DurableObject<HubEnv> {
   }
 
   /** `aiSceneClose` for a tool's turn. One whose account signed out meanwhile has no use to count, but it was paid for. */
-  async toolClose(g: { phone: string; session: string; usage: Answer["usage"][]; ok: boolean }): Promise<{ left: number | null } | { off: Off }> {
+  async toolClose(g: { phone: string; session: string; free?: string; usage: Answer["usage"][]; ok: boolean }): Promise<{ left: number | null } | { off: Off }> {
+    if (g.free) return closeCall(this.sql, g.free, g.usage, g.ok, false, Date.now(), purseOf(g.free));
     const me = await this.toolUser(g.session);
     const lost = !!g.session && !me;
     const now = Date.now();

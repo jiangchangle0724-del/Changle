@@ -1,11 +1,12 @@
 import { expect, it } from "vitest";
 import { turnOf } from "../src/client/turn";
 
-const home = "/tuan/", cart = "/tuan/cart", me = "/tuan/me";
+const home = "/tuan/", shops = "/tuan/shops", cart = "/tuan/cart", me = "/tuan/me";
 const shop = "/tuan/s/rice-shop", good = "/tuan/t/aaaa2222/rice";
 
 it.each([
   ["ordinary link", home, shop, {}, "push"],
+  ["a shop from 商家, and back", shop, shops + "?kind=bakery", { back: true }, "pop"],
   ["another item", good, good + "2", {}, "push"],
   ["back link", good, shop, { back: true }, "pop"],
   ["history traversal", shop, home, { back: true }, "pop"],
@@ -23,7 +24,7 @@ it.each([
   expect(turnOf(from, to, flags)).toBe(turn);
 });
 
-it.each([[home, cart], [home, me], [cart, me]])("tabs %s and %s, both ways", (a, b) => {
+it.each([[home, shops], [shops, cart], [home, cart], [home, me], [cart, me]])("tabs %s and %s, both ways", (a, b) => {
   expect(turnOf(a + "?q=rice", b, {})).toBe("tab");
   expect(turnOf(b, a, { back: true })).toBe("tab");
 });

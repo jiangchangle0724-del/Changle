@@ -2,7 +2,7 @@
 // part of a period says which part; the best three then look for the stretch of each period that
 // suits the most people, and that stretch is the time that gets set. Only gatherings asked by the
 // period have this: a half day and a whole day have no stated hours.
-import { clock, dayLabel, parseSlot, partRange, slotLabel } from "./slots";
+import { clock, dayLabel, everyLabel, parseSlot, partLabel, partRange, slotLabel } from "./slots";
 import type { Answers, Day, Grain, Hours, Lang, Part, Person, SlotKey, Times } from "./types";
 
 /** The shortest stretch someone can give, and the shortest the best three count as a time to meet. */
@@ -126,4 +126,12 @@ export function whenLabel(day: Day, part: Part, lang: Lang, from?: number, to?: 
   if (from !== undefined && to === undefined) return lang === "zh" ? `${slotLabel(day, part, lang)} ${clock(from, lang)} 开始` : `${dayLabel(day, lang)}, from ${clock(from, lang)}`;
   if (from === undefined || to === undefined) return slotLabel(day, part, lang);
   return lang === "zh" ? `${slotLabel(day, part, lang)} ${spanLabel([from, to], lang)}` : `${dayLabel(day, lang)}, ${spanLabel([from, to], lang)}`;
+}
+/** The same time every week: "每周六 晚上 19:30–22:00", "every Saturday, 7:30–10 pm"; without minutes "每周六 晚上", "every Saturday evening". */
+export function everyWhen(day: Day, part: Part, lang: Lang, from?: number, to?: number): string {
+  const every = everyLabel(day, lang);
+  if (part === "day") return every;
+  const hours = from === undefined ? "" : to === undefined ? (lang === "zh" ? `${clock(from, lang)} 开始` : `from ${clock(from, lang)}`) : spanLabel([from, to], lang);
+  if (lang === "zh") return `${every} ${partLabel(part, lang)}${hours && ` ${hours}`}`;
+  return hours ? `${every}, ${hours}` : `${every} ${partLabel(part, lang)}`;
 }

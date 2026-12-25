@@ -4,6 +4,7 @@
 import { expect, type APIRequestContext, type APIResponse, type Browser, type BrowserContext, type Page, type Route, type Locator } from "@playwright/test";
 import type { Made, MyOfferDoc, MyOfferPage, OfferPage, OrderPage } from "../../src/api";
 import { SESSION } from "../accounts.ts";
+import { JPEG_BASE64 } from "../photo.ts";
 import { offerDoc } from "../sample.ts";
 
 export const DAY = 86_400_000;
@@ -42,6 +43,37 @@ export async function shopOnly(request: APIRequestContext): Promise<{ slug: stri
   return { slug, name };
 }
 
+/** A shop of this kind whose own goods, each with a picture, are called these (`more`: on top of each, by its place; `of`: on top of the list's own). Run by the leader's account. */
+export async function shopOf(request: APIRequestContext, kind: string, names: string[], more: Record<number, Record<string, unknown>> = {}, of: Record<string, unknown> = {}): Promise<{ slug: string; name: string; id: string }> {
+  const slug = `shops-${word()}`;
+  const name = `好好小店 ${slug.slice(6)}`;
+  const made = await request.post("/tuan/api/admin/shops", { headers: as(SESSION.owner), data: { slug, name, kind, contact: "微信 shops-test", pay: "现金", members: ["leader@example.com"] } });
+  expect(made.status(), await made.text()).toBe(200);
+  const headers = as(SESSION.leader);
+  const jpeg = { name: "a.jpg", mimeType: "image/jpeg", buffer: Buffer.from(JPEG_BASE64, "base64") };
+  const photo = ((await (await request.post(`/tuan/api/my/shops/${slug}/photos`, { headers, multipart: { large: jpeg, small: jpeg } })).json()) as { id: string }).id;
+  const { id } = (await (await request.post(`/tuan/api/my/shops/${slug}/store`, { headers, data: {} })).json()) as Made;
+  const { offer } = (await (await request.get(`/tuan/api/my/offers/${id}/doc`, { headers })).json()) as MyOfferDoc;
+  const saved = await request.post(`/tuan/api/my/offers/${id}/doc`, { headers, data: { ...offerDoc(Date.now() + DAY), title: offer.title, items: names.map((one, at) => ({ name: one, price: 1200, unit: "each", photo, ...more[at] })), ...of, open: true } });
+  expect(saved.ok(), await saved.text()).toBe(true);
+  return { slug, name, id };
+}
+/** Pictures that differ, as a phone's album has them: small squares, each of its own color. */
+export const pictures = (n: number) =>
+  Array.from({ length: n }, (_, at) => {
+    const side = 16;
+    const dots = Buffer.alloc(side * side * 3, Buffer.from([40 + at * 70, 200 - at * 60, 120]));
+    const head = Buffer.alloc(54);
+    head.write("BM");
+    head.writeUInt32LE(54 + dots.length, 2);
+    head.writeUInt32LE(54, 10);
+    head.writeUInt32LE(40, 14);
+    head.writeInt32LE(side, 18);
+    head.writeInt32LE(side, 22);
+    head.writeUInt16LE(1, 26);
+    head.writeUInt16LE(24, 28);
+    return { name: `${at}.bmp`, mimeType: "image/bmp", buffer: Buffer.concat([head, dots]) };
+  });
 /** Everything the merchant sees of a group buy. */
 export const sheets = async (request: APIRequestContext, id: string) => (await (await request.get(`/tuan/api/my/offers/${id}`, { headers: as(SESSION.leader) })).json()) as MyOfferPage;
 

@@ -419,6 +419,7 @@ function LobbyTable() {
             </p>
           </>
         )}
+        <i className="foot-edge" />
       </div>
 
       <EveCard />

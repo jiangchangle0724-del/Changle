@@ -70,6 +70,7 @@ jobs:
       - run: npx tsx tests/crack.test.ts
       - run: npx tsx tests/topoff.test.ts
       - run: npx tsx tests/saynext.test.ts
+      - run: npx tsx tests/shot.test.ts
       - run: npx tsx tests/punchline.test.ts
       - run: npx tsx tests/superlatives-host.test.ts
       - run: npx tsx tests/superlatives-met.test.ts
@@ -114,6 +115,7 @@ jobs:
       - run: npx tsx tests/whodid.test.ts
       - run: npx tsx tests/king.test.ts
       - run: npx tsx tests/rogue-eye.test.ts
+      - run: npx tsx tests/rogue-lady.test.ts
       - run: npx tsx tests/tune.test.ts
       - run: npx tsx tests/find.test.ts
       - run: npx tsx tests/ours.test.ts
@@ -143,8 +145,10 @@ jobs:
       - run: npx tsx tests/split-table.test.ts
       - run: npx tsx tests/split-carry.test.ts
       - run: npx tsx tests/split-late.test.ts
+      - run: npx tsx tests/split-owing.test.ts
       - run: npx tsx tests/postit.test.ts
       - run: npx tsx tests/limbo-measure.test.ts
+      - run: npx tsx tests/limbo-steps.test.ts
       - run: npx tsx tests/limbo-replay.test.ts
       - run: npx tsx tests/limbo-film.test.ts
       - run: npx tsx tests/handoff.test.ts

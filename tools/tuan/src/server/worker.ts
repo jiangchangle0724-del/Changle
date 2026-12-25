@@ -18,7 +18,8 @@
 //   /tuan/assets/…                            the script, the styles and the fonts: plain files
 //   /tuan/assets/media/…                      the 开店 page's films, a piece at a time as a phone asks (src/server/media.ts)
 // The API (the shapes are in src/api.ts). Anyone, no sign-in:
-//   GET  /tuan/api/home                       home: the group buys open now at the shops shown there, and those shops
+//   GET  /tuan/api/home                       home and 商家: the group buys open now at the shops shown there, those shops, and the first of all their goods
+//   GET  /tuan/api/goods                      全部商品: every good that can be had now at the shops shown, a page at a time (?kind=, ?from=<how many before it>; and home's ?day=, ?area=, ?method=)
 //   GET  /tuan/api/offers/<id>                a group buy: the goods, what's left, who's in
 //   GET  /tuan/api/shops/<slug>               a shop and its group buys
 //   GET  /tuan/api/shops/<slug>/screen        店里的大屏: how its tables stand, the numbers called and those that wait (src/engine/screen.ts)
@@ -52,11 +53,13 @@
 //   POST /tuan/api/my/shops/<slug>/ai-bulk    count draft use and record interest once per shop
 //   POST /tuan/api/my/shops/<slug>/ai/item    suggest listing text from a photo of the goods
 //   POST /tuan/api/my/shops/<slug>/photos     a picture of the goods, its two copies as a form (src/server/photos.ts)
+//   GET  /tuan/api/my/shops/<slug>/pictures   加照片: its goods without a picture, wherever it sells them; POST { pictures: [{ name, photo }] } gives them theirs (src/server/pictures.ts)
 //   POST /tuan/api/my/shops/<slug>/store      its own goods, to order any day: the id of the ones there are, or of new empty ones
 //   GET  /tuan/api/my/shops/<slug>/reviews    all of a shop's reviews, to answer them (taken down ones too)
 //   GET  /tuan/api/my/shops/<slug>/customers  顾客名单: its customers, each number once (src/server/store.ts customersOf)
 //   GET  /tuan/api/owner/tasks                open work for the owner, oldest first (?cursor=)
 //   GET  /tuan/api/owner/permits              卫生许可核实: the shops with health permits, the unchecked first; POST /owner/permits/<slug> checks one ({ checked, at: the statement read })
+//   GET  /tuan/api/owner/faults               出错的地方: what broke on people's phones and on the server, the last seven days (POST /tuan/api/oops tells of one)
 //   GET  /tuan/api/owner/growth               站长 · 增长: whole-tool counts by week or month (?by=)
 //   GET  /tuan/api/my/shops/<slug>/report     销售报表: a day, week or month at a time (?by=), against the stretch before, and the goods sold (src/engine/report.ts)
 //   GET  /tuan/api/my/shops/<slug>/orders     订单: its orders of the last 30 days from all its group buys, on one list (src/engine/desk.ts); helpers too
@@ -99,7 +102,7 @@ import { HERE_NOTE_MAX, hereRings, hereShut } from "../engine/here";
 import { timelineOf, type StepKind } from "../engine/timeline";
 import { ASKER_RE, ASKS_PER_NETWORK, ORDER_QUESTIONS, QUESTION_ID_RE, QUESTIONS_KEPT, readAnswer, readQuestion } from "../engine/questions";
 import { GIFT_CODE, GIFT_SENDS_A_DAY, giftUntil, readGift } from "../engine/gifts";
-import { SINCE_HEADER, TAIL_HEADER, type ApiError, type AwayPage, type Same, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type SeatsPage, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type RunOrder, type RunPage, type PaymentsPage, type PublicQuestion, type PublicReview, type VisitSaid, type QuestionsPage, type AmountChange, type CheckedPayment, type BulkMoved, type StepsPage, type AlsoPage, type BadgeMark, type PermitCheck, type BoardMoved, type BoardPage, type BookingCard, type BookingPage, type BookingNow, type LinePage, type LineMoved, type CustomCard, type CustomOffer, type CustomPage, type CustomSetup, type CustomsPage, type MyCustomsPage, type ShopCustom, type ShopCustomPage, type BookingSetup, type BookPage, type ScreenPage, type FloorSales, type MyShop, type ShopFloor, type MyBookingsPage, type Worded, type WordsPage, type CodesSetup, type TablePage, type WantMoved, type AccountOrders, type TopPage, type TopPut, type TakePage, type StockPage, type WaitState } from "../api";
+import { SINCE_HEADER, TAIL_HEADER, type ApiError, type AwayPage, type Same, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodsPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type SeatsPage, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type RunOrder, type RunPage, type PaymentsPage, type PublicQuestion, type PublicReview, type VisitSaid, type QuestionsPage, type AmountChange, type CheckedPayment, type BulkMoved, type StepsPage, type AlsoPage, type BadgeMark, type PermitCheck, type BoardMoved, type BoardPage, type BookingCard, type BookingPage, type BookingNow, type LinePage, type LineMoved, type CustomCard, type CustomOffer, type CustomPage, type CustomSetup, type CustomsPage, type MyCustomsPage, type ShopCustom, type ShopCustomPage, type BookingSetup, type BookPage, type ScreenPage, type FloorSales, type MyShop, type ShopFloor, type MyBookingsPage, type Worded, type WordsPage, type CodesSetup, type TablePage, type WantMoved, type AccountOrders, type TopPage, type TopPut, type TakePage, type StockPage, type PicturesPage, type WaitState } from "../api";
 import { BASE } from "../base";
 import { appliedNotice, decidedNotice, readApplication, readDecision, type NewApplication } from "../engine/apply";
 import { changedFields, planEdit, type Used } from "../engine/edit";
@@ -151,7 +154,7 @@ import { doorOf } from "./mail";
 import { describeItem, LISTING_MODEL, searchTerms, writeXhs } from "./claude";
 import { SHOP_KINDS } from "../engine/types";
 import { XHS_BODY_MAX, XHS_GOODS, XHS_TITLE_MAX, type XhsInput } from "../engine/xhs";
-import { contactHint, type AiItem, type AiXhs } from "../api";
+import { contactHint, type AiItem, type AiXhs, type FaultsPage } from "../api";
 import { copiesOf, customPhotoKey, mediumFits, photoId, photoKey, issuePhotoKey, readCapped, serveIssuePhoto, servePhoto, servePrivate, MEDIUM_MAX, type PhotoType } from "./photos";
 import { serveMedia } from "./media";
 import { flush, notify, notifyReviews } from "./notify";
@@ -160,7 +163,9 @@ import { clearDemoVisits, freshenDemos } from "./demo";
 import { clearDemoBookings, newestOf, takenAtShops, bookingByCode, bookingByKey, bookingsBetween, bookingsByCodes, bookingsSoon, boardsToday, broughtOf, changeBooking, countsOf, floorHoursOf, floorRowsOf, heldOf, insertBooking, lastStay, markBookingsTold, pastOf, ownPlanOf, planAt, planOf, savePlan, stayOf, toComeOf, type BoardToday } from "./bookings";
 import { giveAt, givesOf, givesWaiting, insertGive, renewGive, sawGive, takeGive } from "./give";
 import { isOut, readChanges, stockOrder } from "../engine/stock";
+import { readPictured } from "../engine/pictures";
 import { addSeat, dropSeats, expireSeats, markSeats, seatsAt, seatsByToken, shopsWaitedAt, wireSeat, type SeatRow } from "./seats";
+import { bareGoods, putPictures } from "./pictures";
 import { addWait, dropWait, expireWaits, fillDaily, goodStands, letGo, phonesWaiting, setStock, stillWaits, stockOf, tellBack, wireWait } from "./stock";
 import { addNote, changeCustom, clearDemoCustoms, customByCode, customByKey, customPlanAt, customPlanOf, customsBring, customsByCodes, customShops, customsOf, customsToBring, customDaysOf, customGoodsOf, customSums, insertCustom, insertWritten, keepCustomPhoto, notesOf, openAtShop, openOf, customPhotosOf, ownCustomPlanOf, saveCustomPlan, sawCustom, shopPhotos, takenDays, theirPhotos, THE_THING, type KeptCustom } from "./customs";
 import { bookingNotice, customNotice } from "../engine/notice";
@@ -173,6 +178,8 @@ import { addWant, carryWants, clearWants, codesOf, saveCodes, settleWant, wantBy
 import { CUSTOM_SENT_MAX, customDays, customFrom, customOver, customOwed, customPhotos, customRef, customSaid, customToBring, CUSTOMS_PER_PHONE, exampleMove, moveCustom, readCustom, readCustomMove, readCustomNote, readCustomPlan, readWritten, refCustom, type CustomChange, type CustomMove, type CustomPlan } from "../engine/custom";
 import { besides, billOf, boardDays, BOOKING_CLOSE_MAX, BOOKING_REMIND, BOOKING_REMIND_BOOKED, bookingDays, bookingIcs, bookingPrice, bookingRef, BOOKINGS_PER_PHONE, dayNow, dayOf, heldBy, labelOf, mayChangeBooking, momentOf, moveBooking, openAt, readBooking, readBookingPlan, readMove, readOwnBooking, roomOf, sampleBookings, samplePast, spareNow, standing, stretchOf, waitsFor, withExtras, type Booking, type BookingMove, type BookingPlan, type Held, type Past, type Room } from "../engine/booking";
 import { ensureSchema, reading } from "./schema";
+import { anyMissed, expireFaults, faultsOf, missed, saveFaults, saveMissed } from "./faults";
+import { browserOf, readFault } from "../engine/faults";
 import { goodWords, keepOwnWord, sayDue, sayWords, shopWords, wordsDue, wordsOn } from "./words";
 import {
   applicationAt,
@@ -180,7 +187,7 @@ import {
   cancelOrder,
   decideApplication,
   hasPhoto, noteMedium, photoMedium, photosWithoutMedium, ownsPhoto, takeAiUse, monthlyAiUses, itemSections, recordAiBulk, aiBulkCounts,
-  homeBook, pickupAvailability,
+  homeBook, goodsInTurn, kindsSelling, shopTurns, GOODS_PAGE, pickupAvailability,
   insertApplication,
   insertOffer, readDailies, readMeals, readPacks, readTaxed,
   offerByKey,
@@ -774,25 +781,32 @@ async function homeData(db: D1Database, now: number, filter?: PickupFilter, week
   const when = pickupAvailability(db, now, filter);
   const narrow = filter ? await when : undefined;
   const shelves = async () => {
-    const { stores, ...book } = await homeBook(db, now, when, narrow, weekly);
+    const { stores, turns, ...book } = await homeBook(db, now, when, narrow, weekly);
     // (each shop's card shows a few of its own goods: the ones with a picture that can be had, for the first shops on the page)
     const shown = stores.slice(0, HOME_STORES_MAX);
-    const [goods, pasts] = await Promise.all([goodsOf(db, shown.map((store) => store.id), HOME_STORES_MAX * STORE_GOODS_MAX, now), shopPasts(db, shown.map((store) => store.shopId))]);
+    const [goods, pasts, first, kinds] = await Promise.all([
+      goodsOf(db, shown.map((store) => store.id), HOME_STORES_MAX * STORE_GOODS_MAX, now),
+      shopPasts(db, turns.map((turn) => turn.id)),
+      // 全部商品, its first page (T129): the rest is asked for as it's scrolled to (seeGoods)
+      weekly ? null : goodsInTurn(db, turns, now, 0, narrow),
+      weekly ? [] : kindsSelling(db, turns, now, narrow),
+    ]);
     const shopOfStore = new Map(shown.map((store) => [store.id, { slug: store.slug, name: store.name }]));
     const few = fewEach(goods.filter((good) => good.photo && good.left), HOME_GOODS_EACH);
     // (已售: how many orders have had each)
     const sold = await withSold(db, few, new Map(shown.map((store) => [store.id, store.shopId])), pasts);
-    return { book, goods: sold.map(({ detail, ...good }) => ({ ...good, shop: shopOfStore.get(good.offerId) ?? { slug: "", name: "" } })) };
+    const all = first && { goods: await withSold(db, first.goods, first.whose, pasts), ...pageOf(first.total, 0), kinds };
+    return { book, all, goods: sold.map(({ detail, ...good }) => ({ ...good, shop: shopOfStore.get(good.offerId) ?? { slug: "", name: "" } })) };
   };
   // (限时特价: what's on sale now, a few a group buy, the soonest to end first)
   const bargains = async () => {
     const few = fewEach(await saleGoods(db, now, HOME_SALES_LOOKED, narrow), HOME_SALES_EACH).slice(0, HOME_SALES_MAX);
     return withSold(db, few);
   };
-  const [available, { book, goods: sold }, onSale, booked, makers, top] = await Promise.all([
+  const [available, { book, all, goods: sold }, onSale, booked, makers, top] = await Promise.all([
     when, shelves(), bargains(), takenAtShops(db, now, 30 * 60_000), customShops(db),
     // what stands at the front of 为你推荐 (热门 15, src/server/top.ts): with the whole of home, not a part of it; home stands without it
-    filter || weekly ? null : homeTop(db, now).catch((e) => (console.error("tuan top", e), null)),
+    filter || weekly ? null : homeTop(db, now).catch((e) => (missed("top", e), null)),
   ]);
   const goods = sold.map((good) => ({ ...good, pickup: available.offers.get(good.offerId) }));
   const sales = onSale.map((good) => ({ ...good, pickup: available.offers.get(good.offerId) }));
@@ -802,7 +816,26 @@ async function homeData(db: D1Database, now: number, filter?: PickupFilter, week
     const held = [...taken, ...made].map((one) => heldBy(one, now)).filter((one): one is Held => one !== null);
     return [slug, { unit: plan.unit, free: plan.live && openAt(plan, now).open ? spareNow(plan, held, now).free : null }];
   }));
-  return { ...(top ? { top } : {}), windows: available.windows, ...book, shops: book.shops.map((shop) => (books.has(shop.slug) || makers.has(shop.slug) ? { ...shop, ...(books.has(shop.slug) ? { books: books.get(shop.slug) } : {}), ...(makers.has(shop.slug) ? { makes: makers.get(shop.slug)!.kinds.map((kind) => kind.name) } : {}) } : shop)), goods, sales, now } satisfies HomePage;
+  return { ...(top ? { top } : {}), windows: available.windows, ...book, shops: book.shops.map((shop) => (books.has(shop.slug) || makers.has(shop.slug) ? { ...shop, ...(books.has(shop.slug) ? { books: books.get(shop.slug) } : {}), ...(makers.has(shop.slug) ? { makes: makers.get(shop.slug)!.kinds.map((kind) => kind.name) } : {}) } : shop)), goods, sales, ...(all ? { all: { ...all, goods: all.goods.map((good) => ({ ...good, pickup: available.offers.get(good.offerId) })) } } : {}), now } satisfies HomePage;
+}
+
+/** Where a page of 全部商品 that starts at `from` leaves off. */
+const pageOf = (total: number, from: number): Pick<GoodsPage, "total" | "next"> => ({ total, ...(from + GOODS_PAGE < total ? { next: from + GOODS_PAGE } : {}) });
+/** The most a page may start after: nobody scrolls past so many, and what comes before it is read each time. */
+const GOODS_FROM_MAX = 5000;
+/** 全部商品 on home (T129), a later page of it, or the first of one kind of shop's: goods in the shops' turn (goodsInTurn). */
+async function seeGoods(db: D1Database, url: URL, now: number): Promise<Response> {
+  const filter = pickupFilter(url);
+  const kind = url.searchParams.get("kind");
+  const start = url.searchParams.get("from") ?? "0";
+  if (filter === "bad" || (kind !== null && !(SHOP_KINDS as readonly string[]).includes(kind)) || !/^\d{1,4}$/.test(start) || Number(start) > GOODS_FROM_MAX) return refuse("bad");
+  const from = Number(start);
+  const when = pickupAvailability(db, now, filter);
+  const narrow = filter ? await when : undefined;
+  const turns = (await shopTurns(db, now, narrow)).filter((turn) => !kind || turn.kind === kind);
+  const [available, page] = await Promise.all([when, goodsInTurn(db, turns, now, from, narrow)]);
+  const goods = (await withSold(db, page.goods, page.whose)).map((good) => ({ ...good, pickup: available.offers.get(good.offerId) }));
+  return json({ goods, ...pageOf(page.total, from) } satisfies GoodsPage);
 }
 
 /** A few goods of each group buy, in their order (a good's options count as one good: home shows them as one tile). */
@@ -1182,7 +1215,7 @@ async function bootOf(db: D1Database, what: () => Promise<{ path: string; data: 
     const saying = boot.data && typeof boot.data === "object" ? await wordsOn(db, boot.data).catch(() => null) : null;
     return saying ? { ...boot, data: { ...(boot.data as object), saying } } : boot;
   } catch (e) {
-    console.error("tuan boot", where, errorKind(e));
+    missed(`boot ${where}`, e, errorKind(e));
     return undefined;
   }
 }
@@ -1241,7 +1274,7 @@ async function answerMine(req: Request, db: D1Database, code: string, now: numbe
 
 /** 订单动态: something that happened to an order is kept (by its buyer: `name` null); a step that can't be kept doesn't undo what happened. */
 async function stepped(db: D1Database, code: string, kind: StepKind, name: string | null, now: number, note = ""): Promise<void> {
-  await noteStep(db, code, kind, name, now, note).catch((e) => console.error("tuan step", code, kind, e));
+  await noteStep(db, code, kind, name, now, note).catch((e) => missed("order step", e, [code, kind, e]));
 }
 /**
  * 推上首页 (热门 15): what this shop has at the front of 为你推荐, and putting one of its goods there ({ offerId, itemId, days }) or
@@ -1341,14 +1374,14 @@ async function placeOrder(req: Request, env: Env, ctx: ExecutionContext | undefi
       const noted = async () => {
         // (its account's too, to be found from any phone signed in to it; without that it's still an order)
         // (热门 15: one of the shop's own people isn't somebody who wanted it)
-        if (account) await keepAccount(db, code, account.id, account.owner || (await memberRole(db, book.shop.id, account.email)) !== null).catch((e) => console.error("tuan account", code, e));
+        if (account) await keepAccount(db, code, account.id, account.owner || (await memberRole(db, book.shop.id, account.email)) !== null).catch((e) => missed("order account", e, [code, e]));
         // (and the goods in it that came of 热门 15, as the phone says)
         const top = Array.isArray(input.top) ? input.top.filter((id): id is string => typeof id === "string" && ITEM_RE.test(id)) : [];
-        if (top.length) await noteTopSale(db, code, top, now).catch((e) => console.error("tuan top sale", code, e));
+        if (top.length) await noteTopSale(db, code, top, now).catch((e) => missed("top sale", e, [code, e]));
       };
       // the merchant is told by mail, after the buyer has their answer; a mail that fails doesn't fail the order
       // (an example shop's orders tell nobody)
-      const told = book.shop.demo ? Promise.resolve() : notify(env, offerId, now).then(() => undefined, (e) => console.error("tuan notice", e));
+      const told = book.shop.demo ? Promise.resolve() : notify(env, offerId, now).then(() => undefined, (e) => missed("notice", e));
       if (ctx) ctx.waitUntil(told);
       else await told;
       // (none of these waits for another, T125)
@@ -1640,7 +1673,7 @@ async function reviewMine(req: Request, env: Env, ctx: ExecutionContext | undefi
 }
 /** Its shop's people hear of a review, after its buyer has their answer; a mail that fails doesn't fail the review. */
 async function tellReviewed(env: Env, ctx: ExecutionContext | undefined, shopId: string, now: number): Promise<void> {
-  const told = notifyReviews(env, shopId, now).catch((e) => console.error("tuan review notice", e));
+  const told = notifyReviews(env, shopId, now).catch((e) => missed("review notice", e));
   if (ctx) ctx.waitUntil(told);
   else await told;
 }
@@ -2503,6 +2536,19 @@ async function countStock(req: Request, env: Env, ctx: ExecutionContext | undefi
   const day = byDay(now);
   if (phones && day) await afterwards(ctx, tellBack(env, now, PUSH_SENDS_MAX, offerId).then(() => undefined));
   return json({ offer: here.offer, goods: stockOrder(goods), ...(phones ? { told: { phones, now: day } } : {}) } satisfies StockPage);
+}
+
+/** 一次加好照片 (T132): a shop's goods without a picture, and theirs put in ({ pictures }: src/server/pictures.ts). */
+async function myPictures(req: Request, db: D1Database, who: Who, slug: string, put: boolean, now: number): Promise<Response> {
+  const at = await atShop(db, who, slug, "goods");
+  if (at instanceof Response) return at;
+  if (put) {
+    const pictures = readPictured((await body(req, OFFER_BODY_MAX))?.pictures);
+    if (!pictures) return refuse("bad");
+    if (!(await knownPhotos(db, [...new Set(pictures.map((one) => one.photo))]))) return refuse("photo");
+    await putPictures(db, at.shop.id, pictures, now);
+  }
+  return json({ goods: await bareGoods(db, at.shop.id, now) } satisfies PicturesPage);
 }
 
 /** What a shop says about itself, for its own people to read and change. */
@@ -4021,17 +4067,17 @@ async function mailEach(env: Env, to: readonly string[], mail: { subject: string
     try {
       const sent = await doorOf(env).send({ app: "tuan", to: email, ...mail, link: `https://changle.ca${BASE}${page}`, lang: "zh" });
       if (sent.status === "sent") continue;
-      console.error("tuan mail", sent);
+      missed(`mail ${sent.status}`, "", sent);
       if (sent.status === "full") return;
     } catch (e) {
-      console.error("tuan mail", e);
+      missed("mail", e);
     }
   }
 }
 
 /** Work after the answer, which never fails it: the request doesn't wait for it, unless there's nothing to keep it going (the tests). */
 async function afterwards(ctx: ExecutionContext | undefined, work: Promise<void>): Promise<void> {
-  const done = work.catch((e) => console.error("tuan afterwards", e));
+  const done = work.catch((e) => missed("afterwards", e));
   if (ctx) ctx.waitUntil(done);
   else await done;
 }
@@ -4392,6 +4438,14 @@ function homeFirst(data: HomePage, now: number): string | null {
   return good?.photo && PHOTO_RE.test(good.photo) ? `${BASE}/img/${good.photo}/s` : null;
 }
 
+/** …and 商家: the first shop's first good on its card, or its cover. */
+function shopsFirst(data: HomePage): string | null {
+  const shop = data.shops[0];
+  const good = shop && data.goods.find((one) => one.shop.slug === shop.slug && one.photo)?.photo;
+  if (good && PHOTO_RE.test(good)) return `${BASE}/img/${good}/s`;
+  return shop?.cover && PHOTO_RE.test(shop.cover) ? `${BASE}/img/${shop.cover}/m` : null;
+}
+
 /** A shop as search engines read it (schema.org): what kind of place, its name, line, address, picture, and how to reach it where it says. */
 function storeData(shop: Shop, url: string, line: string, image: string | null, also?: string): Record<string, unknown> {
   const type = shop.kind === "bakery" ? "Bakery" : shop.kind === "kitchen" ? "FoodEstablishment" : "Store";
@@ -4442,6 +4496,9 @@ function productData(shop: Shop, item: Item, url: string, images: string[], avai
 // (the halls' page, T94, for whoever runs a place with tables, rooms or chairs)
 const HALL_TITLE = "台球厅、KTV、美甲的预约和开台 Bookings for halls, karaoke and salons";
 const HALL_LINE = "客人在手机上看空位、约时间、排号、点喝的，你点一下就开台、结账。现在免费，不抽成。People see what's free, book, wait in line and order from their table; you open it and close its bill with one tap. Free now, and no cut.";
+// (商家, T129: the shops, a place of the app's own)
+const SHOPS_TITLE = "大温的小店 Small shops in Greater Vancouver";
+const SHOPS_LINE = "私厨、烘焙、农场、手作，还有能约位的店，都在这里。Home kitchens, bakeries, farms, makers and places to book, all in one list.";
 const SELL_TITLE = "开一家自己的小店 Open a shop of your own";
 const SELL_LINE = "私厨、烘焙、手作、团购：手机上三步开店，顾客在微信里点开就能下单。不抽成，现在开店免费。Home kitchens, bakes, handmade and group buys: open a shop in three steps on your phone. No cut, and free to open now.";
 
@@ -4452,7 +4509,7 @@ const GIVEN_LINE = "给你开好的店，点开看看，喜欢就收下。A shop
 async function sitemap(env: Env, url: URL): Promise<Response> {
   await ensureSchema(env.DB);
   const [slugs, goods] = await Promise.all([listedShops(env.DB, 1000), listedGoods(env.DB, 4000)]);
-  const pages = [`${BASE}/sell`, `${BASE}/hall`, ...slugs.map((slug) => `${BASE}/s/${slug}`), ...goods.map((good) => `${BASE}/t/${good.offerId}/${good.itemId}`)];
+  const pages = [`${BASE}/shops`, `${BASE}/sell`, `${BASE}/hall`, ...slugs.map((slug) => `${BASE}/s/${slug}`), ...goods.map((good) => `${BASE}/t/${good.offerId}/${good.itemId}`)];
   const body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((page) => `  <url><loc>${url.origin}${page}</loc></url>`).join("\n")}\n</urlset>\n`;
   return new Response(body, { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=3600", "x-content-type-options": "nosniff" } });
 }
@@ -4468,14 +4525,17 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
   const n = parts.length;
   // home is at /tuan/; /tuan, and the preview it was until it went on the site's Tools tab, lead there
   if ((n === 0 && url.pathname === BASE) || (n === 1 && a === "preview")) return Response.redirect(new URL(`${BASE}/`, url).toString(), 301);
-  if (n === 0) {
+  // (home, and 商家 (T129): two pages of one answer, so going from one to the other asks for nothing)
+  if (n === 0 || (n === 1 && a === "shops")) {
     let home: HomePage | null = null;
     const boot = await bootOf(env.DB, async () => {
       await ensureSchema(env.DB);
       home = await homeData(env.DB, Date.now());
       return { path: "/home", data: home };
-    }, "/");
-    return shell(env, url, null, 200, true, undefined, undefined, boot, home ? homeFirst(home, Date.now()) : null);
+    }, n ? "/shops" : "/");
+    if (n === 0) return shell(env, url, null, 200, true, undefined, undefined, boot, home ? homeFirst(home, Date.now()) : null);
+    const address = `${url.origin}${BASE}/shops`;
+    return shell(env, url, SHOPS_TITLE, 200, true, { goods: [], photo: null, line: SHOPS_LINE }, { canonical: address, data: { "@context": "https://schema.org", "@type": "CollectionPage", name: SHOPS_TITLE, description: SHOPS_LINE, url: address, inLanguage: ["zh-CN", "en"] } }, boot, home ? shopsFirst(home) : null);
   }
   if (n === 1 && a === "sitemap.xml") return sitemap(env, url);
   // 开店: for whoever might open a shop, so search engines may list it, and a link to it shows its picture
@@ -4512,7 +4572,7 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
       const found = await customOffer(env.DB, b, Date.now());
       data = found instanceof Response ? null : found;
     } catch (e) {
-      console.error("tuan page", "/s/:slug/custom", errorKind(e));
+      missed("page /s/:slug/custom", e, errorKind(e));
       return shell(env, url, null, 200);
     }
     if (!data) return shell(env, url, null, 404);
@@ -4527,7 +4587,7 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
       await ensureSchema(env.DB);
       data = await bookData(env.DB, b, Date.now());
     } catch (e) {
-      console.error("tuan page", "/s/:slug/book", errorKind(e));
+      missed("page /s/:slug/book", e, errorKind(e));
       return shell(env, url, null, 200);
     }
     if (!data) return shell(env, url, null, 404);
@@ -4544,7 +4604,7 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
       const found = await tableIn(env.DB, b, parts[2]);
       data = found instanceof Response ? null : await tablePage(env.DB, found, Date.now());
     } catch (e) {
-      console.error("tuan page", "/s/:slug/:table", errorKind(e));
+      missed("page /s/:slug/:table", e, errorKind(e));
       return shell(env, url, null, 200);
     }
     // (an old code, or a shop that has turned its codes off: the page says so itself)
@@ -4564,7 +4624,7 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
       await ensureSchema(env.DB);
       shop = await shopBySlug(env.DB, b);
     } catch (e) {
-      console.error("tuan page", "/s/:slug", errorKind(e));
+      missed("page /s/:slug", e, errorKind(e));
       return shell(env, url, null, 200);
     }
     if (!shop || shop.status === "pending") {
@@ -4578,7 +4638,7 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
     const [listed, boot] = await Promise.all([
       // a shop that's taking orders and shown on home may be found by search engines (Steve 2026-11-29),
       // its phone and Instagram with it; one that isn't, isn't, and an example shop, made up, never is
-      shop.status === "live" && !shop.demo ? shopListed(env.DB, shop.id).catch((e) => (console.error("tuan page", "/s/:slug", errorKind(e)), false)) : false,
+      shop.status === "live" && !shop.demo ? shopListed(env.DB, shop.id).catch((e) => (missed("page /s/:slug", e, errorKind(e)), false)) : false,
       bootOf(env.DB, async () => {
         const data = await shopData(env.DB, shop.slug, Date.now());
         return data && { path: `/shops/${shop.slug}`, data };
@@ -4605,7 +4665,7 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
       }, "/t/:offer")]);
     } catch (e) {
       // the page still opens, and says what's wrong when it asks for the group buy itself
-      console.error("tuan page", "/t/:offer", errorKind(e));
+      missed("page /t/:offer", e, errorKind(e));
       return shell(env, url, null, 200);
     }
     if (!head) return shell(env, url, null, 404);
@@ -4620,7 +4680,7 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
       await ensureSchema(env.DB);
       book = await publicBook(env.DB, b);
     } catch (e) {
-      console.error("tuan page", "/t/:offer/:item", errorKind(e));
+      missed("page /t/:offer/:item", e, errorKind(e));
       return shell(env, url, null, 200);
     }
     const item = book?.items.find((one) => one.id === parts[2]);
@@ -4629,7 +4689,7 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
     const now = Date.now();
     const [listed, boot] = await Promise.all([
       // a shown shop's own goods may be found by search engines, as its page may; a group buy's are for the people it's sent to
-      book.offer.kind === "store" && book.shop.status === "live" && !book.shop.demo ? shopListed(env.DB, book.shop.id).catch((e) => (console.error("tuan page", "/t/:offer/:item", errorKind(e)), false)) : false,
+      book.offer.kind === "store" && book.shop.status === "live" && !book.shop.demo ? shopListed(env.DB, book.shop.id).catch((e) => (missed("page /t/:offer/:item", e, errorKind(e)), false)) : false,
       bootOf(env.DB, async () => {
         const data = await offerData(env.DB, book.offer.id, now, book);
         return data && { path: `/offers/${book.offer.id}`, data };
@@ -4672,6 +4732,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
   // the public half of this Worker's push key, which phones subscribe with (src/server/push.ts)
   if (n === 1 && a === "push" && get) return json({ key: (await pushKeys(db, now)).publicKey } satisfies PushKey);
   if (n === 1 && a === "search" && get) return seeSearch(db, url, now);
+  if (n === 1 && a === "goods" && get) return seeGoods(db, url, now);
   if (n === 2 && a === "goods" && b === "look" && post) return seeKept(req, db, now);
   if (n === 2 && a === "coupons" && b === "look" && post) return seeCoupons(req, db, now);
   if (n === 2 && a === "goods" && b === "push" && post) return goodsPush(req, env, now);
@@ -4793,6 +4854,13 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (typeof input?.checked !== "boolean" || (input.checked && (typeof input.at !== "number" || !Number.isSafeInteger(input.at) || input.at < 0))) return refuse("bad");
     const done = await checkPermits(db, parts[2], input.checked ? (input.at as number) : null);
     return done === "ok" ? json({ ok: true }) : refuse(done);
+  }
+  // 出错的地方 (T135): what broke on people's phones and on the server, the last seven days
+  if (n === 2 && a === "owner" && b === "faults" && get) {
+    const who = await signedIn(req, env, ctx, now);
+    if (who instanceof Response) return who;
+    if (!who.owner) return refuse("forbidden");
+    return json({ faults: await faultsOf(db, now) } satisfies FaultsPage);
   }
   if (n === 2 && a === "owner" && b === "tasks" && get) {
     const who = await signedIn(req, env, ctx, now);
@@ -4922,6 +4990,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "words" && (get || post)) return myWords(req, env, ctx, who, c, now);
     // 推上首页 (src/server/top.ts)
     if (b === "shops" && SLUG_RE.test(c ?? "") && d === "top" && ((n === 4 && (get || post)) || (n === 5 && parts[4] === "off" && post))) return myTop(req, db, who, c, n === 5, now);
+    if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "pictures" && (get || post)) return myPictures(req, db, who, c, post, now);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "customers" && get) return myCustomers(db, who, c, now);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "report" && get) return myReport(db, who, c, url, now);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "orders" && get) return myDesk(req, db, who, c, now);
@@ -4957,10 +5026,23 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
   return refuse("notfound");
 }
 
+/** A person's phone on our own page: not a test's browser, nor Anthropic's cloud, where changle.ca is built and tried. */
+function fromSomebody(req: Request, url: URL): boolean {
+  if (!sameSite(req, url) || /HeadlessChrome|Playwright/i.test(req.headers.get("user-agent") ?? "")) return false;
+  return !/^(?:160\.79\.10[4-9]|160\.79\.11[01]|153\.61\.20[89]|153\.61\.21\d|153\.61\.22[0-3])\./.test(req.headers.get("cf-connecting-ip") ?? "");
+}
+
+/** 出错了我们自己知道 (T135, src/client/oops.ts): what broke, where in our scripts, on which kind of page and in which browser. Not who. */
+async function heard(req: Request, env: Env, url: URL) {
+  if (!fromSomebody(req, url)) return;
+  const fault = readFault(await body(req, 2_048));
+  if (!fault) return;
+  await ensureSchema(env.DB);
+  await saveFaults(env.DB, [fault], browserOf(req.headers.get("user-agent") ?? ""), Date.now());
+}
+
 async function beacon(req: Request, env: Env, url: URL) {
-  if (!sameSite(req, url) || /HeadlessChrome|Playwright/i.test(req.headers.get("user-agent") ?? "")) return;
-  const ip = req.headers.get("cf-connecting-ip") ?? "";
-  if (/^(?:160\.79\.10[4-9]|160\.79\.11[01]|153\.61\.20[89]|153\.61\.21\d|153\.61\.22[0-3])\./.test(ip)) return;
+  if (!fromSomebody(req, url)) return;
   const data = await body(req, 16_384);
   if (!data) return;
   const { device, session, lang, source } = data;
@@ -5007,43 +5089,55 @@ const ACCOUNT_RE = /^[A-Za-z0-9_-]{4,40}$/;
 /** What a phone only looks at, though it's sent as a POST: the orders, shops and goods it remembers aren't for an address. */
 const LOOKS = new Set(["api/goods/look", "api/coupons/look", "api/shops/news", "api/orders/mine", "api/orders/account", "api/bookings/mine", "api/customs/mine", "api/foryou"]);
 
+async function served(req: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
+  const url = new URL(req.url);
+  if (url.pathname !== BASE && !url.pathname.startsWith(`${BASE}/`)) return plain("not found", 404);
+  const parts = url.pathname.slice(BASE.length).split("/").filter(Boolean).map(unescaped);
+  // a picture of the goods: /tuan/img/<id>, /tuan/img/<id>/m for the medium one (cards and tiles), /tuan/img/<id>/s for the small one
+  if (parts[0] === "img") {
+    const [, id, size] = parts;
+    if ((req.method !== "GET" && req.method !== "HEAD") || !PHOTO_RE.test(id ?? "") || parts.length > 3 || (parts.length === 3 && size !== "s" && size !== "m")) return plain("not found", 404);
+    return servePhoto(req, env, ctx, id, size === "s" ? "s" : size === "m" ? "m" : "l");
+  }
+  // 出错了我们自己知道 (T135): a page that broke on somebody's phone
+  if (url.pathname === `${BASE}/api/oops` && req.method === "POST") {
+    if (await mayPass(env.WRITES, whereFrom(req))) await heard(req, env, url).catch((e) => missed("fault told", e));
+    return new Response(null, { status: 204 });
+  }
+  if (url.pathname === `${BASE}/api/e` && req.method === "POST") {
+    if (await mayPass(env.WRITES, whereFrom(req))) await beacon(req, env, url).catch((e) => missed("event batch", e, "failed"));
+    return new Response(null, { status: 204 });
+  }
+  if (parts[0] !== "api") return stays(req, held(req, url, await reading(env.DB, (DB) => page(req, { ...env, DB }, url, parts))));
+  // the guard at the door (site/worker/guard.ts): how often one network may ask, and change something
+  const net = whereFrom(req);
+  if (!(await mayPass(env.ASKS, net)) || (req.method !== "GET" && !(await mayPass(env.WRITES, net)))) return tooFast();
+  const answer = async (DB: D1Database) => {
+    const res = await api(req, { ...env, DB }, ctx, url, parts.slice(1));
+    const saved = res.ok && req.method === "POST" ? savedBy(parts.slice(1), answered.get(res)) : null;
+    if (saved) await afterwards(ctx, sayAfter(env, saved));
+    // (a shop's own people read what they wrote; a visitor to an example shop's back office, what it says in their language)
+    if (parts[1] === "admin" || parts[1] === "owner" || parts[1] === "push" || (parts[1] === "my" && !lookSlug(tokenOf(req) ?? ""))) return sealed(res);
+    return sealed(await worded(DB, res));
+  };
+  try {
+    if (req.method === "GET") return await reading(env.DB, answer);
+    // (what's sent is read once: the tables are looked at first)
+    await ensureSchema(env.DB);
+    return await answer(LOOKS.has(parts.join("/")) ? together(env.DB) : env.DB);
+  } catch (e) {
+    missed(`${req.method} ${apiRoute(parts)}`, e, errorKind(e));
+    return refuse("failed");
+  }
+}
+
 export default {
   // (ctx is optional for the tests, which call fetch without one)
   async fetch(req: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
-    const url = new URL(req.url);
-    if (url.pathname !== BASE && !url.pathname.startsWith(`${BASE}/`)) return plain("not found", 404);
-    const parts = url.pathname.slice(BASE.length).split("/").filter(Boolean).map(unescaped);
-    // a picture of the goods: /tuan/img/<id>, /tuan/img/<id>/m for the medium one (cards and tiles), /tuan/img/<id>/s for the small one
-    if (parts[0] === "img") {
-      const [, id, size] = parts;
-      if ((req.method !== "GET" && req.method !== "HEAD") || !PHOTO_RE.test(id ?? "") || parts.length > 3 || (parts.length === 3 && size !== "s" && size !== "m")) return plain("not found", 404);
-      return servePhoto(req, env, ctx, id, size === "s" ? "s" : size === "m" ? "m" : "l");
-    }
-    if (url.pathname === `${BASE}/api/e` && req.method === "POST") {
-      if (await mayPass(env.WRITES, whereFrom(req))) await beacon(req, env, url).catch(() => console.error("tuan event batch failed"));
-      return new Response(null, { status: 204 });
-    }
-    if (parts[0] !== "api") return stays(req, held(req, url, await reading(env.DB, (DB) => page(req, { ...env, DB }, url, parts))));
-    // the guard at the door (site/worker/guard.ts): how often one network may ask, and change something
-    const net = whereFrom(req);
-    if (!(await mayPass(env.ASKS, net)) || (req.method !== "GET" && !(await mayPass(env.WRITES, net)))) return tooFast();
-    const answer = async (DB: D1Database) => {
-      const res = await api(req, { ...env, DB }, ctx, url, parts.slice(1));
-      const saved = res.ok && req.method === "POST" ? savedBy(parts.slice(1), answered.get(res)) : null;
-      if (saved) await afterwards(ctx, sayAfter(env, saved));
-      // (a shop's own people read what they wrote; a visitor to an example shop's back office, what it says in their language)
-      if (parts[1] === "admin" || parts[1] === "owner" || parts[1] === "push" || (parts[1] === "my" && !lookSlug(tokenOf(req) ?? ""))) return sealed(res);
-      return sealed(await worded(DB, res));
-    };
-    try {
-      if (req.method === "GET") return await reading(env.DB, answer);
-      // (what's sent is read once: the tables are looked at first)
-      await ensureSchema(env.DB);
-      return await answer(LOOKS.has(parts.join("/")) ? together(env.DB) : env.DB);
-    } catch (e) {
-      console.error("tuan", req.method, apiRoute(parts), errorKind(e));
-      return refuse("failed");
-    }
+    const res = await served(req, env, ctx);
+    // (what failed on the way and was gone round is counted, once the answer's out: T135)
+    if (anyMissed()) await afterwards(ctx, saveMissed(env.DB, Date.now()));
+    return res;
   },
 
   // every ten minutes (wrangler.jsonc): mail for orders that came in while a group buy's half hour was running
@@ -5053,56 +5147,58 @@ export default {
       // One ten-minute tick per day. Manual runs also sweep expired events.
       const daily = !_event.scheduledTime || _event.scheduledTime % 86_400_000 < 600_000;
       if (daily) {
-        await expireEvents(env.DB, Date.now()).catch(() => console.error("tuan event cleanup failed"));
-        await expireTerms(env.DB, Date.now()).catch(() => console.error("tuan search cleanup failed"));
-        await expireTop(env.DB, Date.now()).catch(() => console.error("tuan top cleanup failed"));
-        await expireRuns(env.DB, Date.now()).catch(() => console.error("tuan runs cleanup failed"));
-        await expireWaits(env.DB, Date.now()).catch(() => console.error("tuan waits cleanup failed"));
-        await expireSeats(env.DB, Date.now()).catch(() => console.error("tuan seats cleanup failed"));
+        await expireEvents(env.DB, Date.now()).catch((e) => missed("event cleanup", e, "failed"));
+        await expireTerms(env.DB, Date.now()).catch((e) => missed("search cleanup", e, "failed"));
+        await expireTop(env.DB, Date.now()).catch((e) => missed("top cleanup", e, "failed"));
+        await expireRuns(env.DB, Date.now()).catch((e) => missed("runs cleanup", e, "failed"));
+        await expireWaits(env.DB, Date.now()).catch((e) => missed("waits cleanup", e, "failed"));
+        await expireFaults(env.DB, Date.now()).catch((e) => missed("faults cleanup", e, "failed"));
+        await expireSeats(env.DB, Date.now()).catch((e) => missed("seats cleanup", e, "failed"));
         // 示例店不过期: their group buys, 定时开团 and sales move forward (src/server/demo.ts)
-        await freshenDemos(env.DB, Date.now()).catch(() => console.error("tuan demo refresh failed"));
+        await freshenDemos(env.DB, Date.now()).catch((e) => missed("demo refresh", e, "failed"));
         // (and the orders visitors placed there a week ago and more go: Steve, 2026-12-20)
-        await clearDemoVisits(env.DB, Date.now()).catch(() => console.error("tuan demo clearing failed"));
-        await clearDemoBookings(env.DB, Date.now() - 7 * 86_400_000).catch(() => console.error("tuan demo bookings failed"));
-        await clearDemoLine(env.DB, Date.now() - 7 * 86_400_000).catch(() => console.error("tuan demo line failed"));
-        await clearDemoCustoms(env.DB, Date.now() - 7 * 86_400_000).catch(() => console.error("tuan demo customs failed"));
+        await clearDemoVisits(env.DB, Date.now()).catch((e) => missed("demo clearing", e, "failed"));
+        await clearDemoBookings(env.DB, Date.now() - 7 * 86_400_000).catch((e) => missed("demo bookings", e, "failed"));
+        await clearDemoLine(env.DB, Date.now() - 7 * 86_400_000).catch((e) => missed("demo line", e, "failed"));
+        await clearDemoCustoms(env.DB, Date.now() - 7 * 86_400_000).catch((e) => missed("demo customs", e, "failed"));
       }
       // 休息几天 (T112): whose days off end today, told once, at four in the afternoon (23:00 UTC), in time to take one more
-      if (_event.scheduledTime && Math.floor((_event.scheduledTime % 86_400_000) / 600_000) === 138) await remindBack(env, _event.scheduledTime).catch((e) => console.error("tuan back tomorrow", e));
+      if (_event.scheduledTime && Math.floor((_event.scheduledTime % 86_400_000) / 600_000) === 138) await remindBack(env, _event.scheduledTime).catch((e) => missed("back tomorrow", e));
       // 热门 15: the best sellers, counted once a day, and each hour there's been an order while a month isn't a busy one
-      if (daily || _event.scheduledTime % 3_600_000 < 600_000) await countBest(env.DB, Date.now(), !daily).catch((e) => console.error("tuan best sellers", e));
+      if (daily || _event.scheduledTime % 3_600_000 < 600_000) await countBest(env.DB, Date.now(), !daily).catch((e) => missed("best sellers", e));
       // 每天自动补 (T126): the first run of the day, on Vancouver's clock, puts back what's made every morning
-      await fillDaily(env.DB, Date.now()).catch((e) => console.error("tuan daily stock", e));
+      await fillDaily(env.DB, Date.now()).catch((e) => missed("daily stock", e));
       await flush(env, Date.now());
       // 预约提醒: booked times within the hour, any time of day (an order's own words)
-      const slots = (await remindSlots(env, Date.now()).catch((e) => (console.error("tuan slots soon", e), 10)))
+      const slots = (await remindSlots(env, Date.now()).catch((e) => (missed("slots soon", e), 10)))
         // (在线预约, T80: a booking an hour away, the same)
-        + (await remindBookings(env, Date.now(), 10).catch((e) => (console.error("tuan bookings soon", e), 10)))
+        + (await remindBookings(env, Date.now(), 10).catch((e) => (missed("bookings soon", e), 10)))
         // (有位告诉我, T128: a place freed up for a time somebody waits for)
-        + (await tellSeats(env, Date.now(), 10).catch((e) => (console.error("tuan seats", e), 10)));
+        + (await tellSeats(env, Date.now(), 10).catch((e) => (missed("seats", e), 10)));
       // 开团提醒: the group buys put up ahead that open now, any time of day too. A run that told of
       // one leaves what can wait (below) to the next: a run may make only so many requests of its own
-      const opened = await remindOpens(env, Date.now()).catch((e) => (console.error("tuan opens", e), 0));
+      const opened = await remindOpens(env, Date.now()).catch((e) => (missed("opens", e), 0));
       // Arrival retries share this tick's push budget with booked slots and openings.
-      const arrivals = await tellArrived(env, Date.now(), undefined, PUSH_SENDS_MAX - slots - opened).catch((e) => (console.error("tuan arrivals", e), PUSH_SENDS_MAX));
+      const arrivals = await tellArrived(env, Date.now(), undefined, PUSH_SENDS_MAX - slots - opened).catch((e) => (missed("arrivals", e), PUSH_SENDS_MAX));
       // 早上一条 (T119): from eight, what's due today; a run that has told many others leaves it to the next
-      if (slots + opened + arrivals <= 10) await tellMornings(env, Date.now()).catch((e) => console.error("tuan mornings", e));
+      if (slots + opened + arrivals <= 10) await tellMornings(env, Date.now()).catch((e) => missed("mornings", e));
       // 商家的话 (T82): what shops wrote and nobody has put into the other language yet, two shops a run
-      if (!slots && !opened && !arrivals) await sayDue(env, Date.now(), 2).catch((e) => console.error("tuan words", e));
+      if (!slots && !opened && !arrivals) await sayDue(env, Date.now(), 2).catch((e) => missed("words", e));
       // 收藏提醒 and 上新提醒: the goods and the shops phones kept, a few each run, by day only (what
       // comes in the night waits for the morning); a failure here doesn't stop the mail, nor the mail this
       if (byDay(Date.now()) && !opened && !arrivals) {
         // 到货告诉我 (T126): the goods somebody waited for that are back, from the same few phones a run
-        const back = await tellBack(env, Date.now(), KEEPERS_PER_RUN).catch((e) => (console.error("tuan back in stock", e), KEEPERS_PER_RUN));
-        await tellKeepers(env, Date.now(), KEEPERS_PER_RUN - back).catch((e) => console.error("tuan kept goods", e));
-        await tellShopKeepers(env, Date.now()).catch((e) => console.error("tuan kept shops", e));
+        const back = await tellBack(env, Date.now(), KEEPERS_PER_RUN).catch((e) => (missed("back in stock", e), KEEPERS_PER_RUN));
+        await tellKeepers(env, Date.now(), KEEPERS_PER_RUN - back).catch((e) => missed("kept goods", e));
+        await tellShopKeepers(env, Date.now()).catch((e) => missed("kept shops", e));
         // 商家发券: the coupons shops sent, told by day like the rest of what isn't an order's own
-        await tellGifts(env, Date.now()).catch((e) => console.error("tuan gifts", e));
+        await tellGifts(env, Date.now()).catch((e) => missed("gifts", e));
         // 评价提醒: orders in their buyers' hands a few hours, asked about once
-        const asked = await askReviews(env, Date.now()).catch((e) => (console.error("tuan review ask", e), REVIEW_PHONES_PER_RUN));
+        const asked = await askReviews(env, Date.now()).catch((e) => (missed("review ask", e), REVIEW_PHONES_PER_RUN));
         // (T100: and visits that are over, with what's left of the same few phones a run)
-        await askVisits(env, Date.now(), REVIEW_PHONES_PER_RUN - asked).catch((e) => console.error("tuan visit ask", e));
+        await askVisits(env, Date.now(), REVIEW_PHONES_PER_RUN - asked).catch((e) => missed("visit ask", e));
       }
+      if (anyMissed()) await saveMissed(env.DB, Date.now()).catch(() => undefined);
     })();
     if (ctx) ctx.waitUntil(run);
     await run;

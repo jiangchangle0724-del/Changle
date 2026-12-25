@@ -3444,7 +3444,7 @@ describe("the pages", () => {
 
   it("brings the opened page's own script and styles, and no other page's (T93)", async () => {
     const at = await start();
-    const opened = { "/tuan/": "home", [`/tuan/t/${at.id}`]: "offer", [`/tuan/t/${at.id}?go=checkout`]: "offer", "/tuan/o/k7m2pq": "order", [`/tuan/s/${at.slug}`]: "shop", "/tuan/me": "me", "/tuan/cart": "me", "/tuan/b/K7M2PQ": "book", "/tuan/q/K7M2PQ": "line", "/tuan/c/K7M2PQ": "custom", "/tuan/sell": "sell", "/tuan/privacy": "privacy", "/tuan/nothing/here": "" };
+    const opened = { "/tuan/": "home", "/tuan/shops": "shops", [`/tuan/t/${at.id}`]: "offer", [`/tuan/t/${at.id}?go=checkout`]: "offer", "/tuan/o/k7m2pq": "order", [`/tuan/s/${at.slug}`]: "shop", "/tuan/me": "me", "/tuan/cart": "me", "/tuan/b/K7M2PQ": "book", "/tuan/q/K7M2PQ": "line", "/tuan/c/K7M2PQ": "custom", "/tuan/sell": "sell", "/tuan/privacy": "privacy", "/tuan/nothing/here": "" };
     for (const [path, name] of Object.entries(opened)) {
       const { html } = await open(path);
       const marked = [...html.matchAll(/<(link|script)[^>]* data-for="([^"]*)"[^>]*>/g)];
@@ -5880,8 +5880,12 @@ describe("T35 private customer notes", () => {
         log.mockClear();
         const result = await post(`/my/shops/${at.slug}/customers${suffix}`, { phone, note: "private", tags: [] }, { session: SESSION.leader });
         expect(said(result)).toBe("500 failed");
-        expect(log.mock.calls).toEqual([["tuan", "POST", "/api/my/shops/:slug/customers", "Error"]]);
+        expect(log.mock.calls).toEqual([["tuan", "POST /api/my/shops/:slug/customers", "Error"]]);
       }
+      // (T135: the owner's 出错的地方 is told the same, and no more)
+      const { results } = await env.DB.prepare("SELECT what, place, page, browser, n FROM faults WHERE place LIKE '%customers'").all();
+      expect(results).toEqual([{ what: "Error", place: "POST /api/my/shops/:slug/customers", page: "server", browser: "", n: 2 }]);
+      expect(JSON.stringify((await env.DB.prepare("SELECT * FROM faults").all()).results)).not.toMatch(new RegExp(`${phone}|private`));
     } finally {
       log.mockRestore();
       await env.DB.prepare("DROP TRIGGER fail_note").run();

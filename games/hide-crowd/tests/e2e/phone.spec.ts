@@ -265,7 +265,8 @@ test("in a round on an iPhone, while Safari's bars take part of the screen, a li
   await steve.goto("/hide/practice?arena=plaza&flat=1");
   await until(steve, (v) => v.phase === "playing" && !!v.game?.me);
   const hint = steve.locator(".bars-hint");
-  await expect(hint).toContainText("隐藏工具栏");
+  // (its Safari is iOS 18's: a box over two lines, and Hide Toolbar behind the menu's ···)
+  await expect(hint).toContainText("再点 ···，选「隐藏工具栏」");
   await expect(hint.locator(".icon")).toHaveCount(2);
   await bigTargets(steve);
   await noSideScroll(steve);
@@ -291,6 +292,25 @@ test("in a round on an iPhone, while Safari's bars take part of the screen, a li
   await full.waitForTimeout(800);
   await expect(full.locator(".bars-hint")).toHaveCount(0);
   noErrors(steve, full);
+});
+
+test("in someone's first round the tips are said first, then the line about Safari's bars: never one on the other", async ({ browser }) => {
+  const steve = await phone(browser, "Steve", "zh", { iphone: true, first: true, size: { width: 852, height: 283 }, screen: { width: 393, height: 852 } });
+  await steve.goto("/hide/practice?arena=plaza&flat=1");
+  await until(steve, (v) => v.phase === "playing" && !!v.game?.me && v.game.readyMs <= 0);
+  await expect(steve.locator(".tip")).toBeVisible();
+  const both = () => steve.evaluate(() => [!!document.querySelector(".tip"), !!document.querySelector(".bars-hint")]);
+  const seen: string[] = [];
+  // (nobody pushes the stick, so each tip stays its time)
+  for (const end = Date.now() + 40_000; Date.now() < end && !seen.includes("line"); await steve.waitForTimeout(150)) {
+    const [tip, line] = await both();
+    expect(tip && line, "one thing said at a time").toBe(false);
+    if (tip) seen.push("tip");
+    if (line) seen.push("line");
+  }
+  expect(seen[0]).toBe("tip");
+  expect(seen.at(-1)).toBe("line");
+  noErrors(steve);
 });
 
 test("in WeChat, no button that would do nothing: the link goes by its own menu, the result's picture by a long press", async ({ browser, request }) => {

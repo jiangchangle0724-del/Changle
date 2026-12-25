@@ -1,8 +1,8 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 
-/* /tools/jian (src/tools/Jian.tsx): where jian.changle.ca sends someone who wants Claude to write there. A member
-   is taken back with a code, with nothing to press; anyone else reads whose it is, and has the way back. */
+/* /tools/jian (src/tools/Jian.tsx): where jian.changle.ca sends a member once the free ones from Claude are used up
+   there. They are taken back with a code, with nothing to press; anyone else reads who goes on, and has the way back. */
 
 const JIAN = 'https://jian.changle.ca';
 const nonce = 'n'.repeat(43);
@@ -45,9 +45,9 @@ test("the owner is, too; without a nonce the page only leads to 见山", async (
   await expect(page).toHaveURL(`${JIAN}/`);
 });
 
-test("anyone else reads that it is the members', and goes back to their mountain", async ({ page }) => {
+test('anyone else reads that members go on, and goes back to their mountain', async ({ page }) => {
   const asked = await open(page, ann);
-  await expect(page.getByRole('heading', { name: '让 Claude 写，会员专用' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '会员接着写，不限次' })).toBeVisible();
   await expect(page.getByRole('link', { name: '看看会员' })).toHaveAttribute('href', '/member');
   await expect(page.getByRole('button', { name: '我是会员，登录' })).toHaveCount(0);
   await page.getByRole('link', { name: '回到我的山' }).click();

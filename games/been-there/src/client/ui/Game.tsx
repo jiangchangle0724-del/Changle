@@ -23,6 +23,7 @@ import { CardFace, MoneyFx, RollMoment, cardThisTurn, useFresh } from "./Moments
 import { Police, doublesKind } from "./Doubles";
 import { SetCall } from "./Sets";
 import { DealCall } from "./Deal";
+import { Turn, useTurn } from "./Turn";
 import { NewsBanner } from "./News";
 import { RulesNow } from "./RulesOn";
 import { ArrivalHello, ArrivalLocal, ArrivalSay, LocalSong, NowPlaying } from "./Local";
@@ -119,7 +120,9 @@ export function Game({ v }: { v: RoomView }) {
   const sheetUp = panel !== null || rival !== null || place;
   // (a new player's tips, one at a time, while nothing else is up)
   const quiet = riding || !!ride || sheetUp || menu || fsGuide || (open && !bare) || g.paused || !!g.auction || !!g.trivia?.open;
-  const [tip, hideTip] = useTip(s, mySeat, quiet);
+  // (a phone held upright is first told that the board is bigger sideways)
+  const [turn, hideTurn] = useTurn();
+  const [tip, hideTip] = useTip(s, mySeat, quiet || turn);
   const card = useRef<HTMLElement>(null);
   useSheetDrag(card, () => setAway(askKey), open && !bare && !side);
   // Rio: the dancing team's phone shows the lesson full screen while it dances.
@@ -200,6 +203,7 @@ export function Game({ v }: { v: RoomView }) {
         <div class="under-top">
           <InForce v={v} onPick={() => show("now")} />
           <NowPlaying v={v} />
+          {turn && <Turn onClose={hideTurn} />}
         </div>
       </header>
       <div class="status">

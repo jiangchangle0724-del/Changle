@@ -108,9 +108,12 @@ person's voice cloned, the site's own words. To check them, each line was read b
 
 The host's lines (`site/public/sounds/rogue/host-*.mp3`, since 2026-12-22) were made by
 `site/scripts/rogue_voice.py` the same way as 木头人蹦迪's above: the same two Kokoro models (Apache
-License 2.0), their own stock voices, the site's own words. `hi.mp3` beside them is a CC0 recording (the
-README there). The game's pictures (`site/public/art/v1/rogue/`) are the site's own, modelled and
-rendered in Blender by `site/scripts/art/rogue.py` and `rogue_table.py`: nothing bought, nothing borrowed.
+License 2.0), their own stock voices, the site's own words. 小姐's lines beside them (`lady2-*.mp3`,
+since 2026-12-24) were recorded with MiniMax's speech model on Steve's own account, two voices from its library
+(`wumei_yujie`, `English_AttractiveGirl`): the words are the site's, `site/scripts/rogue_lady_voices.ts` asks for
+them and `rogue_lady.py` puts them together (`lady-*.mp3`, her first afternoon, are the models' above). `hi.mp3` is a CC0 recording (the
+README there). The game's pictures (`site/public/art/v1/rogue/`, and 小姐 in `site/public/art/v2/rogue/`) are the site's own, modelled and
+rendered in Blender by `site/scripts/art/rogue.py`, `rogue_table.py` and `rogue_lady.py`: nothing bought, nothing borrowed.
 
 # 戏精大赏 · Drama Queens: the narrator
 

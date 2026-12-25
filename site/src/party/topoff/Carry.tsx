@@ -16,6 +16,8 @@ type Stage = "place" | "count" | "run" | "pour" | "tell" | "over";
 const POUR_MS = 800;
 /** nobody tipped it: it pours itself */
 const TIP_MS = 4500;
+/** a phone that doesn't find itself flat and still by then (a forehead that slopes, a head on a pillow) asks a friend */
+const UNSURE_MS = 8000;
 /** a phone that can't feel, and nobody pressed: the table is asked how much is left (shares of a glass) */
 const TELL = [1, 0.75, 0.5, 0.25, 0];
 
@@ -75,6 +77,13 @@ export function Carry({ zh, glass, side, team, name, limit, goAt, onSettle, onLe
     took.current = performance.now() - goAt;
     finish(end, 0);
   };
+
+  const [unsure, setUnsure] = useState(false);
+  useEffect(() => {
+    if (!feels || stage !== "place" || still) return setUnsure(false);
+    const id = window.setTimeout(() => setUnsure(true), UNSURE_MS);
+    return () => window.clearTimeout(id);
+  }, [feels, stage, still]);
 
   // 3, 2, 1, 起！
   useEffect(() => {
@@ -198,9 +207,11 @@ export function Carry({ zh, glass, side, team, name, limit, goAt, onSettle, onLe
     stage === "place"
       ? still
         ? zh ? "放稳了，等一下另一个人" : "Steady. Waiting for the other one"
-        : feels
-          ? zh ? "平放在额头，手拿开" : "Flat on your forehead. Hands off"
-          : zh ? "平放在额头，旁边的人来点" : "Flat on your forehead. A friend taps"
+        : unsure
+          ? zh ? "放好了？旁边的人点一下" : "Steady? A friend taps"
+          : feels
+            ? zh ? "平放在额头，手拿开" : "Flat on your forehead. Hands off"
+            : zh ? "平放在额头，旁边的人来点" : "Flat on your forehead. A friend taps"
       : stage === "run"
         ? warned
           ? zh ? "别碰屏幕！再碰就算扶" : "Off the screen! Once more counts as holding"
@@ -239,11 +250,12 @@ export function Carry({ zh, glass, side, team, name, limit, goAt, onSettle, onLe
         </b>
       )}
       <footer>
-        {stage === "place" && !feels && !still && (
+        {stage === "place" && (!feels || unsure) && !still && (
           <button
             type="button"
             className="tio-home"
             onClick={() => {
+              cup.current.trust();
               setStill(true);
               if (sound) settledSound(true);
               onSettle(true);

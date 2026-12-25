@@ -105,7 +105,7 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
       <div className="settings-row">
         <Switch block on={music && sound} disabled={!sound} onChange={setMusic}>
           {ui("music")}
-          <span className="hint settings-line">{ui("musicHint")}</span>
+          <span className="hint settings-line">{zh ? "跟着时间换风格，早上轻松、晚上热闹；同一时刻每台手机和电视放的都一样。" : "It follows the time of day, easy in the morning and livelier at night, and every phone and TV plays the same song at once."}</span>
         </Switch>
       </div>
       <div className="settings-row">
@@ -118,7 +118,7 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
             {zh ? "听不到声音？" : "No sound?"}
             <ChevronDown size={18} aria-hidden="true" />
           </summary>
-          <p className="hint">{ui("silentHint")}</p>
+          <p className="hint">{zh ? "听不到的话，把手机音量调大。在微信里打开也可以。" : "Nothing? Turn the volume up. Works inside WeChat too."}</p>
           <div className="picker">
             {previews.map((p) => (
               <button
@@ -145,7 +145,7 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
       )}
       {/* (in the hint color like the line above: fog on the sheet was 4.38:1, under the 4.5 text needs) */}
       <p className="hint" style={{ marginTop: 6 }}>
-        {ui("madeBy")}
+        {zh ? "Steve Jiang 做的" : "Made by Steve Jiang"}
       </p>
     </Sheet>
   );

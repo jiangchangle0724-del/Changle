@@ -39,6 +39,8 @@ import type { DeskOrder } from "./engine/desk";
 import type { Pulse } from "./engine/pulse";
 import type { SeatWanted } from "./engine/seats";
 import type { StockGood } from "./engine/stock";
+import type { BareGood } from "./engine/pictures";
+import type { FaultSeen } from "./engine/faults";
 import type { Applied, Coupon, Deal, SpendDeal } from "./engine/deals";
 import type { WordKind } from "./engine/words";
 import type { Multi } from "./engine/multi";
@@ -355,7 +357,21 @@ export interface HomePage {
   goods: (ShopGood & { offerId: string; shop: { slug: string; name: string } })[];
   /** 限时特价: goods on sale now at the shops shown on home (a group buy's, or a shop's own), the soonest to end first; a group buy's sale ends when it closes, if that's sooner */
   sales: (ShopGood & { offerId: string; store: boolean; shop: { slug: string; name: string } })[];
+  /** 全部商品 (T129): the first page of every good that can be had now; not where home is read for the week's summary */
+  all?: GoodsPage & { /** the kinds of shop that have goods to be had now */ kinds: ShopKind[] };
   now: number;
+}
+
+/**
+ * 全部商品 on home, a page at a time (GET /tuan/api/goods?kind=&from=, and home's day, area and way): one of each shop's in
+ * turn, whole goods (a good's options together).
+ */
+export interface GoodsPage {
+  goods: SearchPage["goods"];
+  /** how many there are in all, a good with its options one */
+  total: number;
+  /** where the next page starts (`from`), while there's more */
+  next?: number;
 }
 
 /** One of a shop's own goods, as its page and home show it: a tile with its picture and price, the way to its details (and on its page, into the cart). */
@@ -1442,6 +1458,8 @@ export interface MyShop {
   badges?: Badge<ShopBadgeId>[];
   /** 在线预约 (T80): how its floor stands, for whoever works it; absent: it never set bookings up */
   booking?: ShopFloor;
+  /** 一次加好照片 (T132): how many of its goods have no picture, for whoever may change what it sells; absent: none */
+  bare?: number;
   /** 定制 (T83): whether it makes things to order, how many wait for its word, how many are to be made or handed over by tomorrow, and how many aren't over; absent: it never set it up */
   /** 送货路线 (T115): what's agreed to and to be brought to people's doors, for whoever may handle orders, and the rounds of it on now; absent: nothing */
   bring?: { n: number; runs?: RoundSaid[] };
@@ -1492,6 +1510,11 @@ export interface OwnerTask {
   href: string;
   since: number;
   ageMs: number;
+}
+
+/** 出错的地方 (T135), for the site's owner: what broke, the latest first. */
+export interface FaultsPage {
+  faults: FaultSeen[];
 }
 
 export interface OwnerTasks {
@@ -1553,6 +1576,10 @@ export type SeatAsk = ({ do: "on"; sub?: PushInput["sub"]; lang?: "zh" | "en" } 
 /** How the times a phone waits for stand, in the order it asked ({ tokens }, POST /tuan/api/seats): null where there's nothing to wait for any more. */
 export interface SeatsPage {
   seats: ("full" | "free" | null)[];
+}
+/** 一次加好照片 (T132): the goods of a shop that have no picture (GET /tuan/api/my/shops/<slug>/pictures), and what's left of them once some are put in ({ pictures: Pictured[] }). */
+export interface PicturesPage {
+  goods: BareGood[];
 }
 /** 现在有多少 (T126): a list's goods and what there is of each now (GET /tuan/api/my/offers/<id>/stock), the same answer once it's changed ({ changes: StockChange[] }). */
 export interface StockPage {

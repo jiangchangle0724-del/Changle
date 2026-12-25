@@ -1,5 +1,5 @@
 import { Check } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { GAME_BY_ID } from "../../games/registry";
 import { haptic, sfx } from "../../lib/sfx";
 import { useStore } from "../../store";
@@ -13,9 +13,10 @@ const SEEN_MS = 190;
 /**
  * The way to play, as every game offers its choices (GameShell.tsx `setup`): one line over the button,
  * what is on and what it is about, and the others in a sheet, a picture and a few words each. One tap
- * there is the whole of it: it's chosen, the sheet goes, and the stage behind plays it.
+ * there is the whole of it: it's chosen, the sheet goes, and the stage behind plays it. Under them,
+ * whatever else there is to choose (`children`: whose bar is higher), and the line says it (`also`).
  */
-export function ModeLine({ modes, value, off = [], onPick }: { modes: LimboPick[]; value: LimboPick; /** can't be played just now (blind lean alone) */ off?: LimboPick[]; onPick: (m: LimboPick) => void }) {
+export function ModeLine({ modes, value, off = [], also, children, onPick }: { modes: LimboPick[]; value: LimboPick; /** can't be played just now (blind lean alone) */ off?: LimboPick[]; also?: string; children?: ReactNode; onPick: (m: LimboPick) => void }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const [open, setOpen] = useState(false);
@@ -31,7 +32,7 @@ export function ModeLine({ modes, value, off = [], onPick }: { modes: LimboPick[
     <>
       <button type="button" className="game-setup lb-set" aria-haspopup="dialog" onClick={() => setOpen(true)}>
         <span className="game-setup-says">
-          <b>{modeName(value, zh)}</b> · {modeSays(value, zh)}
+          <b>{modeName(value, zh)}</b> · {also || modeSays(value, zh)}
         </span>
         <span className="game-setup-change">{zh ? "换" : "Change"}</span>
       </button>
@@ -51,6 +52,7 @@ export function ModeLine({ modes, value, off = [], onPick }: { modes: LimboPick[
             );
           })}
         </div>
+        {children}
       </Sheet>
     </>
   );

@@ -98,6 +98,8 @@ export type Output = {
 };
 
 const HOST_GRACE = 25_000;
+/** A seat left by 回大厅 is kept this long, as if its phone had only dropped: sometimes it was a slip (Steve, 2026-12-24). */
+const LEAVE_GRACE = 30_000;
 /** Coordinates (two per point) kept for one drawing: about 240 KB of JSON at most. */
 const MAX_INK = 40_000;
 const REUSE_AFTER = 10 * 60_000;
@@ -168,6 +170,7 @@ export function freshRoom(code: string, now: number): RoomData {
 export class RoomEngine {
   private out: Output = blankOut();
   private lastReact = new Map<string, number>();
+  private lastLady = 0;
   private lastPoke = new Map<string, number>();
   /** phones with 叫人 open, and since when */
   private calling = new Map<string, number>();
@@ -252,6 +255,8 @@ export class RoomEngine {
       const g = this.gameDef();
       if (g && d.game) g.def.join?.(d.game.s, pid, this.api());
     } else {
+      // (back within the half minute after 回大厅: they never left)
+      this.clearTimer(`leave:${pid}`);
       back = !seat.on;
       seat.on = true;
       seat.name = uniqueName(d.seats, pid, name);
@@ -428,6 +433,27 @@ export class RoomEngine {
     return true;
   }
 
+  /** Off the table on purpose: the seat goes, the game hears of it, and a host hands the table on. */
+  private goodbye(pid: string) {
+    const d = this.d;
+    const g = this.gameDef();
+    d.seats = d.seats.filter((s) => s.id !== pid);
+    if (g && d.game) g.def.leave?.(d.game.s, pid, this.api());
+    this.event({ k: "left", pid });
+    if (d.host === pid) {
+      const next = this.nextHost(true);
+      d.host = next?.id ?? "";
+      this.clearTimer("host-away");
+      if (next) this.event({ k: "host", pid: next.id });
+    }
+    // the last one out ends the game, except one a big screen runs (the DJ booth plays on)
+    if (!d.seats.length && !this.screenRun()) {
+      this.finishPlay();
+      d.game = null;
+      this.clearGameTimers();
+    }
+  }
+
   /* ---------------- actions ---------------- */
 
   act(pid: string, a: Action) {
@@ -499,23 +525,11 @@ export class RoomEngine {
         return;
       }
       case "leave": {
-        // a player gives up their seat (not banned: the link still works later)
-        const g = this.gameDef();
-        d.seats = d.seats.filter((s) => s.id !== pid);
-        if (g && d.game) g.def.leave?.(d.game.s, pid, this.api());
-        this.event({ k: "left", pid });
-        if (d.host === pid) {
-          const next = this.nextHost(true);
-          d.host = next?.id ?? "";
-          this.clearTimer("host-away");
-          if (next) this.event({ k: "host", pid: next.id });
-        }
-        // the last one out ends the game, except one a big screen runs (the DJ booth plays on)
-        if (!d.seats.length && !this.screenRun()) {
-          this.finishPlay();
-          d.game = null;
-          this.clearGameTimers();
-        }
+        // a player gives up their seat (not banned: the link still works later). With `hold` it is theirs a little
+        // longer, their part in the game and the table they host with it; the phone hangs up right after, so the
+        // others see them away (hello takes the seat back, due() lets it go)
+        if (a.hold) this.setTimer(`leave:${pid}`, this.h.now() + LEAVE_GRACE);
+        else this.goodbye(pid);
         this.out.changed = true;
         return;
       }
@@ -646,6 +660,16 @@ export class RoomEngine {
         this.fx("buddy", pen.buddy);
         this.penalty([pen.buddy], "sip", (d.penalty ?? "").trim() ? BUDDY_NOTE_CUSTOM : BUDDY_NOTE);
         this.out.persist = true;
+        return;
+      }
+      case "lady": {
+        // anyone at the table may have her over, one line at a time; every screen says the same one
+        const pen = d.pens.find((p) => p.id === a.pen);
+        const now = this.h.now();
+        if (d.game?.id !== "rogue" || !pen || typeof a.line !== "string" || !/^[a-z0-9]{2,12}$/.test(a.line) || now - this.lastLady < 600) return;
+        this.lastLady = now;
+        this.out.soon = true;
+        this.event({ k: "lady", pid, pen: pen.id, line: a.line });
         return;
       }
       case "penalty": {
@@ -797,6 +821,11 @@ export class RoomEngine {
         }
         continue;
       }
+      if (ready.key.startsWith("leave:")) {
+        const pid = ready.key.slice(6);
+        if (this.d.seats.some((s) => s.id === pid && !s.on)) this.goodbye(pid);
+        continue;
+      }
       if (ready.key.startsWith("pen:")) {
         const p = ready.data as { who: string[]; kind: PenaltyKind; note?: T; buddy?: string; say?: T; times?: number; much?: T; glass?: [number, number]; quiet?: boolean };
         this.penalty(p.who, p.kind, p.note, { buddy: p.buddy, say: p.say, times: p.times, much: p.much, glass: p.glass, quiet: p.quiet });
@@ -860,6 +889,7 @@ export class RoomEngine {
     const d = this.d;
     const hostSeat = d.seats.find((s) => s.id === d.host);
     // `table`: who is there as they look, without their names, for the place card of someone who only has the code
+    // `out`: they are in a game with a page of its own, so nobody's line here is open: how long since anything happened (ms)
     return {
       exists: this.exists,
       seated: d.seats.length,
@@ -868,6 +898,7 @@ export class RoomEngine {
       game: d.game?.id ?? null,
       full: d.seats.length >= MAX_SEATS,
       screens: d.screens ?? 0,
+      ...(this.gameDef()?.def.out ? { out: this.h.now() - d.touched } : {}),
       table: d.seats.map((s) => ({ c: s.c ?? 0, on: s.on, ...(s.h ? { h: s.h } : {}), ...(s.id === d.host ? { host: true } : {}) })),
     };
   }

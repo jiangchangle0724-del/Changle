@@ -57,6 +57,8 @@ export interface GameDef<S> {
   min: number;
   /** a big screen opening a table for this game starts it straight away (the DJ booth) */
   auto?: boolean;
+  /** it's played on a page of its own: nobody's line to this table is open meanwhile, and they are all still in the game */
+  out?: boolean;
   /** moves someone just watching may still make (木头人蹦迪: a phone on the table judging through its camera) */
   watcherActs?: readonly string[];
   init(api: Api): S;

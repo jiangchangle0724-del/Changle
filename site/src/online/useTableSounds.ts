@@ -1,6 +1,8 @@
 import { ROGUE_MS } from "../data/rogue13";
+import { ladyComes } from "../games/rogueLadyVoice";
 import { playPower } from "../games/rogueSounds";
 import { haptic, sfx } from "../lib/sfx";
+import { useStore } from "../store";
 import { useRoom, useRoomEvent } from "./RoomContext";
 
 /**
@@ -9,6 +11,7 @@ import { useRoom, useRoomEvent } from "./RoomContext";
  */
 export function useTableSounds() {
   const { me, room } = useRoom();
+  const { lang } = useStore();
   // the DJ booth's phones stay silent: the only sound is the speaker's
   const booth = room?.game?.id === "dj";
   useRoomEvent((e) => {
@@ -77,8 +80,8 @@ export function useTableSounds() {
         playPower("trouble", mine ? 1 : 0.8);
         return;
       case "buddy":
-        // after the stamp has landed on the one who called
-        window.setTimeout(() => playPower("buddy"), 1400);
+        // after the stamp has landed on the one who called: 小姐 answers, from the phone of whoever was called (or the big screen)
+        if (mine && !room?.screens) window.setTimeout(() => ladyComes({ lang, custom: !!room?.penalty.trim() }), 1400);
         return;
       case "reveal":
         sfx.reveal();
