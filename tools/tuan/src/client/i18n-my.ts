@@ -699,8 +699,8 @@ export const MY_STRINGS = {
   gdMeal: { zh: "套餐", en: "Set" },
   // 把接龙搬过来 (T120): the way to it, in the editor (its own words are in i18n-paste.ts)
   pasteOpen: { zh: "群里有现成的接龙？贴进来", en: "Got a list already? Paste it" },
-  pasteOpenLine: { zh: "接龙、菜单、表格整段贴，一次加好所有商品", en: "A group-chat list, a menu or spreadsheet rows, all at once" },
-  pasteGroupLine: { zh: "商品、截单时间、自提点、运费，一次填好", en: "Goods, closing time, pickup and fees, filled in at once" },
+  pasteOpenLine: { zh: "接龙、菜单、表格整段贴，一次加好所有商品。菜单是图片也行", en: "A group-chat list, a menu or a spreadsheet, all at once. A menu that's a picture works too" },
+  pasteGroupLine: { zh: "商品、截单时间、自提点、运费，一次填好。菜单是图片也行", en: "Goods, closing time, pickup and fees, filled in at once. A menu that's a picture works too" },
   pasteWays: { zh: "你贴过的接龙记着呢，选一种卖法，商品直接放好", en: "Your list is here: pick how to sell, and the goods go in" },
   pasteMore: { zh: "贴一段接龙，一次加好几样", en: "Paste a list to add several" },
   gdMealNone: { zh: "几样东西一起卖", en: "Several things sold as one" },
