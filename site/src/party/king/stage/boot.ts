@@ -4,17 +4,41 @@
  */
 import * as THREE from "three";
 import { fontsReady } from "./kit";
+import { makePace } from "./pace";
 import { makeStage, type Stage } from "./stage";
 
-export type Booted = { stage: Stage; canvas: HTMLCanvasElement; resize: () => void; /** something's happening: every frame */ wake: () => void; /** it's on */ start: () => void; stop: () => void };
+export type Booted = {
+  stage: Stage;
+  canvas: HTMLCanvasElement;
+  resize: () => void;
+  /** something's happening: every frame */
+  wake: () => void;
+  /** drawn for a moment where nobody sees it (the drawn court is still up): can this screen keep up? */
+  tryOut: () => Promise<boolean>;
+  /** it's on */
+  start: () => void;
+  stop: () => void;
+};
 
-/** a frame this long (ms), on average, and it's drawn less sharp; at its least sharp, this long and it's given up */
-const SLOW = 25;
-const TOO_SLOW = 62;
-/** nobody has touched it and nothing has happened for this long (ms): half the frames, for a phone that lies on the table all evening */
+/** nobody has touched it and nothing has happened for this long (ms): fewer frames, for a phone that lies on the table (or is the TV) all evening */
 const IDLE = 9000;
+/** trying a screen out: the first few pictures are its own affair, then so many, or this long (ms); slower than this and it can't */
+const TRY = { skip: 3, frames: 12, ms: 1400, slow: 66 };
 
-export async function boot(o: Omit<Parameters<typeof makeStage>[0], "renderer"> & { box: HTMLElement; sharp: () => number; onLost: (why: "slow" | "taken") => void; gone: () => boolean; /** never given up on for being slow (a check drawing it with the processor) */ patient?: boolean }): Promise<Booted | null> {
+export async function boot(
+  o: Omit<Parameters<typeof makeStage>[0], "renderer"> & {
+    box: HTMLElement;
+    sharp: () => number;
+    onLost: (why: "slow" | "taken") => void;
+    gone: () => boolean;
+    /** never given up on for being slow (a check drawing it with the processor) */
+    patient?: boolean;
+    /** a big screen: seen from across the room, it may get less sharp than a phone in the hand before it's given up on */
+    big?: boolean;
+    /** half the pictures: thirty a second, and twenty while nothing happens */
+    half?: boolean;
+  },
+): Promise<Booted | null> {
   await fontsReady();
   if (o.gone()) return null;
   const canvas = document.createElement("canvas");
@@ -51,39 +75,31 @@ export async function boot(o: Omit<Parameters<typeof makeStage>[0], "renderer"> 
   let last = 0;
   let until = 0;
   let busy = 0;
-  let sum = 0;
-  let n = 0;
-  let warm = 0;
+  const pace = makePace(o.half);
+  const least = Math.min(ratio, o.big ? 0.75 : 1);
+  const sharpen = (to: number) => {
+    ratio = to;
+    renderer.setPixelRatio(ratio);
+    size();
+  };
   const frame = (now: number) => {
     const ms = last ? now - last : 16;
     const idle = now > busy;
     // (and a screen that runs at 120 gets 60: the same show, half the heat)
-    if (ms < (idle ? 30 : 10)) return;
+    if (last && ms < (o.half ? (idle ? 46 : 30) : idle ? 30 : 10)) return;
     last = now;
     // (with nothing moving, a still court is drawn only while something has just changed)
     if (o.calm && now > until) return;
     // a slow phone draws fewer pictures of the same show, not a slower one
     for (let rest = Math.min(ms, 700); rest > 0; rest -= 34) stage.step(Math.min(rest, 34) / 1000);
     stage.render();
-    // a hidden page or a sheet opening isn't a slow phone
-    if (ms > 400 || idle || document.hidden) {
-      sum = 0;
-      n = 0;
-      return;
-    }
-    if (++warm < 40) return;
-    sum += ms;
-    if (++n < 45) return;
-    const mean = sum / n;
-    sum = 0;
-    n = 0;
-    if (mean <= SLOW) return;
-    if (ratio > 1) {
-      ratio = Math.max(1, ratio * (mean > 40 ? 0.62 : 0.8));
-      renderer.setPixelRatio(ratio);
-      size();
-      warm = 20;
-    } else if (mean > TOO_SLOW && !o.patient) o.onLost("slow");
+    if (idle || document.hidden) return pace.rest();
+    const slow = pace.took(ms);
+    if (!slow) return;
+    if (ratio > least) {
+      sharpen(slow === "far" ? least : Math.max(least, ratio * (slow === "much" ? 0.62 : 0.8)));
+      pace.changed();
+    } else if (slow === "far" && !o.patient) o.onLost("slow");
   };
   const wake = () => {
     until = performance.now() + 1400;
@@ -97,6 +113,46 @@ export async function boot(o: Omit<Parameters<typeof makeStage>[0], "renderer"> 
       wake();
     },
     wake,
+    tryOut: () =>
+      new Promise((tell) => {
+        const gaps: number[] = [];
+        let was = 0;
+        let from = 0;
+        let skip = TRY.skip;
+        let crawl = 0;
+        renderer.setAnimationLoop((now: number) => {
+          const ms = now - was;
+          was = now;
+          if (o.gone()) {
+            renderer.setAnimationLoop(null);
+            return tell(false);
+          }
+          stage.step(0.016);
+          stage.render();
+          // (the better part of a second for one picture, three times running: no need to look any longer)
+          crawl = from && ms > 700 ? crawl + 1 : 0;
+          if (crawl === 3) {
+            renderer.setAnimationLoop(null);
+            return tell(false);
+          }
+          if (skip-- > 0) {
+            from = now;
+            return;
+          }
+          // (one long gap is the page's own, or it was away; nothing but long ones is this screen)
+          if (ms < 1000 || now - from > 4000) gaps.push(ms);
+          if (gaps.length < TRY.frames && (now - from < TRY.ms || gaps.length < 4)) return;
+          const mid = gaps.sort((a, b) => a - b)[gaps.length >> 1];
+          if (mid > TRY.slow && ratio > least) {
+            sharpen(least);
+            gaps.length = 0;
+            skip = TRY.skip;
+            return;
+          }
+          renderer.setAnimationLoop(null);
+          tell(mid <= TRY.slow);
+        });
+      }),
     start() {
       wake();
       renderer.setAnimationLoop(frame);

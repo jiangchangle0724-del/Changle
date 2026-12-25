@@ -98,6 +98,14 @@ def ready(pg):
     pg.wait_for_timeout(1500)
 
 
+def lit(pg):
+    """The 3D court is really drawn: the middle of the page isn't the night behind it."""
+    import io
+    from PIL import Image
+    im = Image.open(io.BytesIO(pg.screenshot(timeout=60000))).convert("RGB").resize((9, 9))
+    return sum(im.getpixel((4, 5))) > 130
+
+
 def give(pg, tag=None):
     """The king: an order for two if there is one, its numbers, the seal."""
     pg.wait_for_selector(".kg-offers", timeout=60000)
@@ -302,6 +310,8 @@ def net(browser):
     for g in players[:1] + [tv]:
         ready(g)
     ok(view(host)["slips"] == n + 1, f"{n} play, {n + 1} slips")
+    if THREE:
+        ok(until(lambda: lit(tv) and lit(watcher), 30000), "the court's drawn on the TV, and on the phone that only watches")
     shot(tv, "n1")
 
     for g in players:
@@ -323,6 +333,9 @@ def net(browser):
     ok(re.search(L("谁是国王", "Who's the king"), tv.locator(".tvk2-say").last.inner_text()) is not None, "nobody's named yet on the TV")
     K.drum(players[0], 5)
     king = next(g for g in players if me(g) == view(host)["king"])
+    # with a big screen at the table that's where they find out: the phones say it after (behind.ts)
+    named = lambda g, at: re.search(L("(是|连任)国王！", "king( again)?!"), g.locator(at).last.inner_text())
+    ok(until(lambda: "tv" if named(tv, ".tvk2-say") else "phone" if any(named(g, ".kg-say") for g in players) else None, 20000) == "tv", "the TV says who's king before any phone does")
     ok(until(lambda: re.search(L("你(连任|是)国王|下旨", "You're king|Your Majesty"), king.locator(".kg-say").last.inner_text()), 20000), "the king's phone says so")
     shot(tv, "n2-crown")
     want = give(king, "n3")
