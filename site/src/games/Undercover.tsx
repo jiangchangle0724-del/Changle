@@ -1,9 +1,10 @@
 import { AnimatePresence, motion } from "motion/react";
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { usePenaltyText, useStore, type Player } from "../store";
 import { pick, shuffle } from "../lib/random";
 import { BANKS, isWords, type Bank, type WordPair, type Words } from "../data/undercover";
-import { defaultUc, isPair, maxSide, maxUc } from "../shared/engine/games/undercover";
+import { tipsFor } from "../data/ucTips";
+import { isPair, maxSide, maxUc, paceOf, toCatch, usualUc, type Pace } from "../shared/engine/games/undercover";
 import { haptic, sfx } from "../lib/sfx";
 import { confetti } from "../lib/confetti";
 import { reduced } from "../lib/motion";
@@ -15,12 +16,13 @@ import type { FaceName } from "../party/undercover/Face";
 import { HoldButton } from "../party/undercover/HoldButton";
 import type { Look } from "../party/undercover/Puppet";
 import { SecretCard } from "../party/undercover/SecretCard";
+import { tellQuick } from "../party/undercover/quick";
 import { ShareCase } from "../party/undercover/ShareCase";
 import { ucSfx } from "../party/undercover/sounds";
 import { Stage, type Light } from "../party/undercover/Stage";
 import { Stamp } from "../party/undercover/Stamp";
 import { useTruth } from "../party/undercover/useTruth";
-import { brief, CountIn, Name, Say, useFree, WordPairCards } from "../party/undercover/Words";
+import { brief, CountIn, Hints, Name, Say, useFree, WordPairCards } from "../party/undercover/Words";
 import { NO_PAIR, WriteWords, type OwnPair } from "../party/undercover/WriteWords";
 import { GameShell, usePenalty } from "./GameShell";
 import { GameToy } from "./GameToy";
@@ -41,6 +43,9 @@ const MAX_REDEALS = 3;
 /** the bulbs round the table: how long one speaker has, and the talk after it. Nothing happens when they're out. */
 const TALK_MS = 40_000;
 const OPEN_MS = 120_000;
+/** 快局: a line is a few seconds' work; the last three tick, and a knock says it's time */
+const QUICK_TALK_MS = 15_000;
+const QUICK_OPEN_MS = 60_000;
 
 /**
  * The pairs this phone has dealt tonight (a night ends after 12 hours without a deal), kept on the
@@ -105,6 +110,11 @@ type Kept = {
   /** the blank's last guess: right, wrong, or not yet made */
   guessed: boolean | null;
   redeals: number;
+  /** 快局 or not, if somebody chose (none: the table's size decides); whether this game is one */
+  pace?: Pace | null;
+  quick?: boolean;
+  /** 快局: arrested together, and waiting for their turn under the lamp */
+  held?: string[];
 };
 
 export function Undercover({ onBack }: { onBack: () => void }) {
@@ -153,8 +163,11 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
   const [winner, setWinner] = useState<Winner | null>(saved?.winner ?? null);
   const [guessed, setGuessed] = useState<boolean | null>(saved?.guessed ?? null);
   const [redeals, setRedeals] = useState(saved?.redeals ?? 0);
+  const [pace, setPace] = useState<Pace | null>(saved?.pace ?? null);
+  const [quick, setQuick] = useState(saved?.quick ?? false);
+  const [held, setHeld] = useState<string[]>(saved?.held ?? []);
   // kept from the deal to the end (a word half-read comes back with its card face down again)
-  useKeepProgress<Kept>({ undercovers: chosen, withBlank, words: picked, judge, phase, pair, flip, seats, dealIndex, round, order, turn, tied, eliminated, winner, guessed, redeals }, phase !== "setup" && phase !== "write" && phase !== "end");
+  useKeepProgress<Kept>({ undercovers: chosen, withBlank, words: picked, judge, phase, pair, flip, seats, dealIndex, round, order, turn, tied, eliminated, winner, guessed, redeals, pace, quick, held }, phase !== "setup" && phase !== "write" && phase !== "end");
 
   /* ---- what only this screen knows, and a reload may forget ---- */
   /** the word on the card has been seen; someone is looking at it now */
@@ -165,6 +178,8 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
   /** three, two, one, point */
   const [count, setCount] = useState<number | null>(null);
   const [suspect, setSuspect] = useState<string | null>(null);
+  /** 快局: everyone picked out for the arrest so far */
+  const [suspects, setSuspects] = useState<string[]>([]);
   /** 平票: picking everyone who tied */
   const [tying, setTying] = useState<string[] | null>(null);
   const [holding, setHolding] = useState(false);
@@ -194,7 +209,8 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
   const blankFits = maxSide(inIt) >= 2;
   const blankIn = withBlank && blankFits;
   const maxUndercovers = blankIn ? Math.min(3, maxSide(inIt) - 1) : maxUc(inIt);
-  const undercovers = Math.min(chosen ?? defaultUc(inIt), maxUndercovers);
+  const paceNow = paceOf(pace, inIt);
+  const undercovers = Math.min(chosen ?? usualUc(inIt, paceNow, blankIn), maxUndercovers);
   const dealt = useRef(-1);
   const moved = useRef("");
 
@@ -235,6 +251,9 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
     // regular would know their side from the word alone
     setFlip(!own && Math.random() < 0.5);
     setSeats(dealtIn.map((pl) => ({ player: pl, role: byId.get(pl.id)!, alive: true })));
+    setQuick(paceNow === "quick");
+    setHeld([]);
+    setSuspects([]);
     dealt.current = -1;
     moved.current = "";
     setDealIndex(0);
@@ -263,6 +282,7 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
     setOrder(ids);
     setTurn(0);
     setSuspect(null);
+    setSuspects([]);
     setTying(null);
     setChoosing(true);
     setPhase("talk");
@@ -293,6 +313,37 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
     else if (side >= civ) setWinner("undercovers");
   };
 
+  /* ---- 快局: as many arrested at once as there are undercovers, then one after another under the lamp ---- */
+  const sideIn = seats.filter((s) => s.role !== "civilian").length;
+  /** how many are arrested together; with only one to catch, it goes as in any other round */
+  const together = quick && sideIn > 1 ? Math.min(sideIn, seats.length - 1) : 1;
+  /** how many of them have been under the lamp, or are waiting to be */
+  const nabbed = seats.filter((s) => !s.alive).length + held.length;
+  const decideQuick = (list: Seat[]) => {
+    const caught = list.filter((s) => !s.alive && s.role !== "civilian").length;
+    setWinner(caught >= toCatch(sideIn) ? "civilians" : "undercovers");
+  };
+  const under = (id: string, rest: string[], list: Seat[]) => {
+    const next = list.map((s) => (s.player.id === id ? { ...s, alive: false } : s));
+    const out = next.find((s) => s.player.id === id)!;
+    setSeats(next);
+    setEliminated(out);
+    setHeld(rest);
+    setGuessed(null);
+    if (!rest.length && out.role !== "blank") decideQuick(next);
+    setPhase("reveal");
+  };
+  const arrest = (ids: string[]) => {
+    if (phase !== "vote" || !ids.length) return;
+    ucSfx.cuffs();
+    setSuspects([]);
+    setHolding(false);
+    // those who had nothing to do with it come first, and a blank, who still has a guess, last
+    const rank = { civilian: 0, undercover: 1, blank: 2 };
+    const queue = seats.filter((s) => ids.includes(s.player.id)).sort((a, b) => rank[a.role] - rank[b.role]).map((s) => s.player.id);
+    under(queue[0], queue.slice(1), seats);
+  };
+
   const eliminate = (id: string) => {
     if (phase !== "vote") return;
     const next = seats.map((s) => (s.player.id === id ? { ...s, alive: false } : s));
@@ -306,7 +357,10 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
     setHolding(false);
     setGuessed(null);
     // a blank has one last chance before anything is decided: guess the civilians' word
-    if (out.role !== "blank") decide(next);
+    if (out.role !== "blank") {
+      if (quick) decideQuick(next);
+      else decide(next);
+    }
     setPhase("reveal");
   };
 
@@ -319,7 +373,8 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
       setWinner("blank");
       sfx.win();
     } else {
-      decide(seats);
+      if (!quick) decide(seats);
+      else if (!held.length) decideQuick(seats);
       ucSfx.oops();
     }
     setPhase("reveal");
@@ -337,6 +392,12 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
     startTalk(alive);
   };
 
+  // 快局 has a single lap; a table that isn't sure yet takes another
+  const anotherLap = () => {
+    setRound((r) => r + 1);
+    startTalk(alive);
+  };
+
   const afterReveal = () => {
     // once per reveal: a double tap must not skip a round
     const key = `${round}:${eliminated?.player.id}:${guessed}`;
@@ -347,6 +408,7 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
       setPhase("guess");
       return;
     }
+    if (held.length) return under(held[0], held.slice(1), seats);
     if (winner) {
       setPhase("end");
       return;
@@ -397,7 +459,14 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
   // the pair's two words, as dealt this game
   const civWord = pair ? (flip ? pair.b : pair.a) : null;
   const ucWord = pair ? (flip ? pair.a : pair.b) : null;
-  const cardOf = (s: Seat) => {
+  // (a blank's hints would say what kind of thing the others' word is: with one in the game they're the same for all)
+  const hintsOf = (id: string) => {
+    const at = seats.findIndex((s) => s.player.id === id);
+    if (!pair || at < 0) return [];
+    return tipsFor(seats.some((s) => s.role === "blank") ? "any" : pair.k, `${pair.a.zh}|${pair.b.zh}`, at).map(tr);
+  };
+  const cardOf = (s: Seat) => ({ ...faceOf(s), tips: hintsOf(s.player.id) });
+  const faceOf = (s: Seat) => {
     if (s.role === "blank") return { title: zh ? "你是白板" : "You're the blank", word: zh ? "没有词" : "No word", second: null, note: zh ? "听别人说，跟着演" : "Listen, and play along" };
     const w = s.role === "undercover" ? ucWord! : civWord!;
     return { title: zh ? "你的词" : "Your word", word: tr(w), second: zh ? w.en : w.zh, note: null };
@@ -448,7 +517,22 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
   /* ---- the talk: whose turn it is, and what a push of the table does ---- */
   const speaker = phase === "talk" && !choosing ? order[turn] : undefined;
   const open = phase === "talk" && !choosing && turn >= order.length;
-  const clock = useMemo(() => (speaker ? { from: Date.now(), ms: TALK_MS } : open ? { from: Date.now(), ms: OPEN_MS } : null), [speaker, open]);
+  const clock = useMemo(() => (speaker ? { from: Date.now(), ms: quick ? QUICK_TALK_MS : TALK_MS } : open ? { from: Date.now(), ms: quick ? QUICK_OPEN_MS : OPEN_MS } : null), [speaker, open, quick]);
+  // 快局: the last seconds of a line can be heard; nobody is cut off
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    setLate(false);
+    if (!quick || !speaker) return;
+    const ts = [3, 2, 1].map((n, i) => window.setTimeout(() => sfx.countdown(n), QUICK_TALK_MS - 3000 + i * 1000));
+    ts.push(
+      window.setTimeout(() => {
+        setLate(true);
+        sfx.woodblock(0.8, 0.9);
+        haptic([18, 40, 18]);
+      }, QUICK_TALK_MS),
+    );
+    return () => ts.forEach((t) => window.clearTimeout(t));
+  }, [quick, speaker]);
   const toSpeaker = (k: number) => {
     setTurn(Math.max(0, Math.min(order.length, k)));
     sfx.whoosh(0.28);
@@ -491,6 +575,14 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
       const s = seatOf(id);
       if (!s?.alive || (tied.length && !tied.includes(id))) return;
       haptic(10);
+      if (together > 1) {
+        const on = !suspects.includes(id);
+        if (on) sfx.vote(alive.findIndex((x) => x.player.id === id));
+        else sfx.pop();
+        // (one too many: the first one picked is let go)
+        setSuspects(on ? [...suspects, id].slice(-together) : suspects.filter((x) => x !== id));
+        return;
+      }
       if (tying) {
         sfx.pop();
         setTying(tying.includes(id) ? tying.filter((x) => x !== id) : [...tying, id]);
@@ -541,10 +633,14 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
     each((x, i) => (x === speaker ? { face: "talk", pose: "talk" } : { face: choosing ? "shock" : IDLE[(i + turn + round) % IDLE.length], pose: "rest" }));
   } else if (phase === "vote") {
     const ids = alive.filter((s) => !tied.length || tied.includes(s.player.id)).map((s) => s.player.id);
-    shot = { kind: "line", ids, pick: tying ? null : suspect, head: tying ? 24 : 0 };
+    shot = { kind: "line", ids, pick: tying ? null : suspect, head: tying || together > 1 ? 24 : 0 };
     watch = suspect;
     each((x, i) =>
-      tying
+      together > 1
+        ? suspects.includes(x)
+          ? { face: holding ? "shock" : "worry", pose: holding ? "cheer" : "shy", badge: { text: zh ? "嫌疑人" : "Sus", tone: "doubt" } }
+          : { face: suspects.length ? "calm" : IDLE[(i * 5 + round) % IDLE.length] }
+        : tying
         ? { face: tying.includes(x) ? "worry" : "calm", badge: tying.includes(x) ? { text: zh ? "平票" : "Tied", tone: "doubt" } : null }
         : x === suspect
           ? { face: holding ? "shock" : "worry", pose: holding ? "cheer" : "shy" }
@@ -564,7 +660,7 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
     light = "party";
     seats.forEach((s) => {
       const bad = lost(s);
-      looks[s.player.id] = { role: SIDE[s.role], face: bad ? "cry" : s.role === "undercover" ? "sly" : "happy", pose: bad ? "slump" : "cheer", tag: s.role === "civilian" ? null : roleName(s.role), tone: SIDE[s.role] };
+      looks[s.player.id] = { role: SIDE[s.role], face: bad ? "cry" : s.role === "undercover" ? "sly" : "happy", pose: bad ? "slump" : "cheer", tag: s.role === "civilian" ? null : quick && s.alive && sideIn > 1 ? (zh ? "漏网" : "Got away") : roleName(s.role), tone: SIDE[s.role] };
     });
     if (judge) looks[judge.player.id] = { role: "judge", face: "happy", tag: zh ? "法官" : "Judge", tone: "judge" };
   }
@@ -576,6 +672,17 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
     const x = who(id);
     return x ? <Name who={x} /> : null;
   };
+  /** 小明、小红 和 小刚 */
+  const all = (ids: string[]) =>
+    ids.map((id, i) => (
+      <Fragment key={id}>
+        {i > 0 && (i === ids.length - 1 ? (zh ? " 和 " : " and ") : zh ? "、" : ", ")}
+        {m(id)}
+      </Fragment>
+    ));
+  // 快局: how it went, once the last of the arrested has been under the lamp
+  const caught = sideIn - left;
+  const underLamp = (role: "uc" | "civ" | "blank") => tellQuick(zh, { role, held: held.length, caught, side: sideIn, civWon: winner === "civilians" });
   const next = order[turn + 1];
   const forgot = (
     <button type="button" className="uc-quiet" onClick={() => setPeekOpen(true)}>
@@ -646,15 +753,29 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
           k={`talk-${round}-${turn}`}
           over={
             <>
-              <span>{tied.length ? (zh ? "平票加赛，再说一句" : "Run-off: one more line") : `${turn + 1} / ${order.length}`}</span>
+              <span>{late ? (zh ? "时间到，说完就传给下一个" : "Time's up: finish and pass it on") : tied.length ? (zh ? "平票加赛，再说一句" : "Run-off: one more line") : `${turn + 1} / ${order.length}`}</span>
               {forgot}
             </>
           }
           head={zh ? <>{m(speaker)}，用一句话描述你的词</> : <>{m(speaker)}, describe your word in one sentence</>}
           sub={turn === 0 && round === 1 ? (zh ? "不能说出词里的字。太准会暴露，太虚像卧底。" : "Don't say the word itself. Too exact gives it away, too vague looks undercover.") : undefined}
-        />
+        >
+          <Hints tips={hintsOf(speaker)} lang={lang} />
+        </Say>
       );
     if (phase === "talk") return <Say k={`open-${round}`} over={forgot} head={zh ? "都说完了，谁最可疑？" : "That's everyone. Who sounds off?"} sub={zh ? "随便聊，差不多了就一起指" : "Talk it over, then point together"} />;
+    if (phase === "vote" && together > 1) {
+      const more = together - suspects.length;
+      return more > 0 ? (
+        <Say
+          k={`suspects-${suspects.length ? "more" : "none"}`}
+          head={suspects.length ? (zh ? <>{all(suspects)}，还差 {more} 个</> : <>{all(suspects)}, and {more} more</>) : zh ? `被指最多的 ${together} 个人是谁？` : `Which ${together} have the most fingers?`}
+          sub={zh ? "点一下他们。票数一样，就再指一次" : "Tap them. A tie? Point again"}
+        />
+      ) : (
+        <Say k="suspects-all" head={zh ? <>逮捕 {all(suspects)}？</> : <>Arrest {all(suspects)}?</>} sub={zh ? "按住下面的按钮，一起带走" : "Hold the button to take them in together"} />
+      );
+    }
     if (phase === "vote" && tying) return <Say k="tying" head={zh ? "谁和谁平票？" : "Who's tied?"} sub={zh ? "把票数一样多的都点上" : "Tap everyone with the same number of fingers"} />;
     if (phase === "vote" && suspect) return <Say k={`suspect-${suspect}`} head={zh ? <>逮捕 {m(suspect)}？</> : <>Arrest {m(suspect)}?</>} sub={zh ? "按住下面的按钮，松手就算了" : "Hold the button; let go and nothing happens"} />;
     if (phase === "vote")
@@ -666,13 +787,13 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
           sub={zh ? "点一下" : "Tap them"}
         />
       );
-    if (phase === "reveal" && dark) return <Say k="dark" head={zh ? <>{m(outId)} 的真实身份是…</> : <>{m(outId)} is really…</>} />;
+    if (phase === "reveal" && dark) return <Say k={`dark-${outId}`} over={together > 1 && nabbed > 1 ? `${nabbed - held.length} / ${nabbed}` : undefined} head={zh ? <>{m(outId)} 的真实身份是…</> : <>{m(outId)} is really…</>} />;
     if (phase === "reveal" && eliminated && guessed !== null)
       return (
         <Say
           k={`guessed-${guessed}`}
-          head={guessed ? (zh ? <>猜中了！{m(outId)} 一个人赢</> : <>Got it! {m(outId)} wins alone</>) : zh ? "没猜中，游戏接着玩" : "Wrong. The game goes on"}
-          sub={guessed ? undefined : winner ? undefined : zh ? `还剩 ${alive.length} 人，里面藏着 ${left} 个` : `${alive.length} left, ${left} of them hiding`}
+          head={guessed ? (zh ? <>猜中了！{m(outId)} 一个人赢</> : <>Got it! {m(outId)} wins alone</>) : quick ? (zh ? "没猜中" : "Wrong") : zh ? "没猜中，游戏接着玩" : "Wrong. The game goes on"}
+          sub={guessed ? undefined : quick ? underLamp("blank") : winner ? undefined : zh ? `还剩 ${alive.length} 人，里面藏着 ${left} 个` : `${alive.length} left, ${left} of them hiding`}
         />
       );
     if (phase === "reveal" && eliminated) {
@@ -688,6 +809,8 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
                 ? zh
                   ? "还有最后一搏：猜中平民的词，就一个人赢"
                   : "One last shot: guess the civilians' word and win alone"
+                : quick
+                  ? underLamp(side)
                 : winner === "civilians"
                   ? zh
                     ? "一个不剩，全抓到了"
@@ -786,9 +909,41 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
         </button>
       </>
     ) : phase === "talk" ? (
-      <button type="button" className={big} onClick={countIn} disabled={count !== null}>
-        {zh ? "三二一，一起指" : "Three, two, one, point"}
-      </button>
+      <>
+        {quick && (
+          <button type="button" className={`${quiet} uc-narrow`} onClick={anotherLap} disabled={count !== null}>
+            {zh ? "再说一圈" : "Another lap"}
+          </button>
+        )}
+        <button type="button" className={big} onClick={countIn} disabled={count !== null}>
+          {zh ? "三二一，一起指" : quick ? "3, 2, 1, point" : "Three, two, one, point"}
+        </button>
+      </>
+    ) : phase === "vote" && together > 1 && suspects.length === together ? (
+      <>
+        <button type="button" className={`${quiet} uc-narrow`} onClick={() => setSuspects([])}>
+          {zh ? "重选" : "Start over"}
+        </button>
+        <HoldButton key={suspects.join()} again={zh ? "再点一次确认" : "Tap again to confirm"} onDone={() => arrest(suspects)} onHold={setHolding}>
+          {zh ? "按住，一起逮捕" : "Hold to arrest"}
+        </HoldButton>
+      </>
+    ) : phase === "vote" && together > 1 ? (
+      <>
+        <button
+          type="button"
+          className={quiet}
+          onClick={() => {
+            setTurn(order.length);
+            setPhase("talk");
+          }}
+        >
+          {zh ? "再聊聊" : "Talk more"}
+        </button>
+        <button type="button" className={quiet} onClick={countIn} disabled={count !== null}>
+          {zh ? "再指一次" : "Point again"}
+        </button>
+      </>
     ) : phase === "vote" && tying ? (
       <>
         <button type="button" className={quiet} onClick={() => setTying(null)}>
@@ -839,7 +994,7 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
       </button>
     ) : phase === "reveal" && eliminated ? (
       <button type="button" className={big} onClick={afterReveal}>
-        {eliminated.role === "blank" && guessed === null ? (zh ? "猜平民的词" : "Guess the word") : winner ? (zh ? "看结案" : "Close the case") : zh ? "下一轮" : "Next round"}
+        {eliminated.role === "blank" && guessed === null ? (zh ? "猜平民的词" : "Guess the word") : held.length ? (zh ? "下一个是谁？" : "Who's next?") : winner ? (zh ? "看结案" : "Close the case") : zh ? "下一轮" : "Next round"}
       </button>
     ) : phase === "end" ? (
       <>
@@ -855,12 +1010,30 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
     ) : undefined;
 
   // before the words are dealt: one line says how, a sheet changes it (as in every game)
-  const now = { people: players.length, uc: undercovers, blank: blankIn, words: from };
-  const setup = phase === "setup" ? { says: saysOf(now, zh), children: <Choices now={now} max={maxUndercovers} blankFits={blankFits} zh={zh} family={family} onUc={setChosen} onBlank={setWithBlank} onWords={setPicked} /> } : undefined;
+  const now = { people: players.length, uc: undercovers, blank: blankIn, words: from, pace: paceNow };
+  const choosePace = (p: Pace) => {
+    setPace(p);
+    // how many undercovers goes with it, until somebody says otherwise again
+    setChosen(null);
+  };
+  const setup = phase === "setup" ? { says: saysOf(now, zh), children: <Choices now={now} max={maxUndercovers} blankFits={blankFits} zh={zh} family={family} onUc={setChosen} onBlank={setWithBlank} onWords={setPicked} onPace={choosePace} /> } : undefined;
 
+  const brisk = inGame ? quick : paceNow === "quick";
   const lines = zh
-    ? ["每人按住卡片看一个词。大多数人的词一样，卧底的差一点点。", "轮流用一句话描述自己的词，不能说出词里的字。", "数三二一，一起指最可疑的人，被指最多的出局。平票就加赛一轮，又平了就没人出局。", `卧底全部出局，平民赢；卧底人数追平平民，卧底赢。输的一方${custom ? "受罚" : "喝"}。`, "加了白板：白板没有词，跟卧底一伙。白板出局时能猜一次平民的词，猜中他一个人赢。"]
-    : ["Everyone holds the card to see a word. Most share the same one; the undercover's is a little off.", "Take turns describing your word in one sentence. Don't say the word itself.", "Three, two, one: everyone points at a suspect. Most fingers is out. A tie means a run-off; tied again and nobody goes.", `All undercovers out: civilians win. Undercovers as many as civilians: undercovers win. The losing side ${custom ? "takes the penalty" : "drinks"}.`, "With a blank: it has no word and sides with the undercover. Voted out, it gets one guess at the civilians' word and wins alone if it's right."];
+    ? [
+        "每人按住卡片看一个词。大多数人的词一样，卧底的差一点点。卡片上还有三个小问题，不知道说什么就答一个。",
+        ...(brisk
+          ? ["快局：只说一圈，每人用一句话描述自己的词，不能说出词里的字。", "数三二一，一起指最可疑的人。有几个卧底，就抓被指最多的几个，一个一个揭晓。", `抓到一半以上（两个里抓到一个也算），平民赢；不然卧底赢。输的一方${custom ? "受罚" : "喝"}。`]
+          : ["轮流用一句话描述自己的词，不能说出词里的字。", "数三二一，一起指最可疑的人，被指最多的出局。平票就加赛一轮，又平了就没人出局。", `卧底全部出局，平民赢；卧底人数追平平民，卧底赢。输的一方${custom ? "受罚" : "喝"}。`]),
+        `加了白板：白板没有词，跟卧底一伙${brisk ? "，也算一个" : ""}。白板${brisk ? "被抓" : "出局"}时能猜一次平民的词，猜中他一个人赢。`,
+      ]
+    : [
+        "Everyone holds the card to see a word. Most share the same one; the undercover's is a little off. The card has three small questions too: stuck for a line, answer one.",
+        ...(brisk
+          ? ["Quick game: once round the table, one sentence each about your word. Don't say the word itself.", "Three, two, one: everyone points at a suspect. As many are arrested as there are undercovers, and you see who they were one by one.", `Catch half of them or more (one of two will do): civilians win. If not, the undercovers do. The losing side ${custom ? "takes the penalty" : "drinks"}.`]
+          : ["Take turns describing your word in one sentence. Don't say the word itself.", "Three, two, one: everyone points at a suspect. Most fingers is out. A tie means a run-off; tied again and nobody goes.", `All undercovers out: civilians win. Undercovers as many as civilians: undercovers win. The losing side ${custom ? "takes the penalty" : "drinks"}.`]),
+        `With a blank: it has no word and sides with the undercover${brisk ? ", and counts as one" : ""}. ${brisk ? "Arrested" : "Voted out"}, it gets one guess at the civilians' word and wins alone if it's right.`,
+      ];
   if (from === "own" || judge) lines.push(zh ? "自己出题：一个人写两个像又不一样的词，当法官，这局不玩。下一局轮到下一个人写。" : "Your own words: one of you writes two similar words, judges, and sits the game out. Next game, the next person writes.");
   const rules = (
     <ol className="rule-list">
@@ -874,7 +1047,7 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
   );
 
   return (
-    <GameShell title={UI.gameUndercover} rules={rules} onBack={onBack} penalty={penalty.call} onPenaltyDone={penalty.done} status={inGame && phase !== "end" ? { kind: "round", current: round } : undefined} actions={actions} setup={setup}>
+    <GameShell title={UI.gameUndercover} rules={rules} onBack={onBack} penalty={penalty.call} onPenaltyDone={penalty.done} status={inGame && phase !== "end" && !(quick && round === 1) ? { kind: "round", current: round } : undefined} actions={actions} setup={setup}>
       <div className="uc-fill" style={{ "--below": `${free.bottom}px` } as CSSProperties} onClick={dark ? truth.skip : undefined}>
         <Stage
           cast={onStage}
@@ -889,7 +1062,7 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
           onOpen={() => setToy(false)}
           onWhirl={whirled}
           onTap={dark || phase === "end" ? undefined : tap}
-          tapLabel={(id) => (phase === "vote" ? (suspect === id ? (zh ? "已选" : "chosen") : zh ? "点他" : "choose") : phase === "setup" && writing ? (writing.id === id ? (zh ? "这局出题" : "writes this game") : zh ? "换他出题" : "let them write") : undefined)}
+          tapLabel={(id) => (phase === "vote" ? (suspect === id || suspects.includes(id) ? (zh ? "已选" : "chosen") : zh ? "点他" : "choose") : phase === "setup" && writing ? (writing.id === id ? (zh ? "这局出题" : "writes this game") : zh ? "换他出题" : "let them write") : undefined)}
           bulbs={clock}
           label={zh ? "圆桌" : "The table"}
         />
@@ -915,7 +1088,7 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
  * 忘词了: the phone goes to whoever forgot, they tap their own name and hold the card once more,
  * the way the words were dealt. The phone's back button closes it.
  */
-function PeekSheet({ open, onClose, cast, seats, card, first }: { open: boolean; onClose: () => void; cast: Member[]; seats: Seat[]; card: (s: Seat) => { title: string; word: string; second: string | null; note: string | null }; first?: string }) {
+function PeekSheet({ open, onClose, cast, seats, card, first }: { open: boolean; onClose: () => void; cast: Member[]; seats: Seat[]; card: (s: Seat) => { title: string; word: string; second: string | null; note: string | null; tips: string[] }; first?: string }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const [id, setId] = useState<string | null>(null);

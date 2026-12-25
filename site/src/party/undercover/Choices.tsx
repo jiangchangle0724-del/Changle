@@ -2,11 +2,12 @@ import { SlidersHorizontal } from "lucide-react";
 import type { Words } from "../../data/undercover";
 import { Stepper, Toggle, Ways } from "../../games/Setup";
 import type { T } from "../../i18n";
+import { QUICK_FROM, type Pace } from "../../shared/engine/games/undercover";
 import { Sheet } from "../../ui/Sheet";
 import "../../games/GameShell.css";
 
 /** What can be chosen before the words are dealt, on one phone and online. */
-export type Chosen = { people: number; uc: number; blank: boolean; words: Words };
+export type Chosen = { people: number; uc: number; blank: boolean; words: Words; pace?: Pace };
 
 const t = (zh: string, en: string): T => ({ zh, en });
 
@@ -30,9 +31,22 @@ export function wordsFor(picked: Words, people: number, family: boolean): Words 
   return (picked === "own" && people < OWN_MIN) || (picked === "adult" && family) ? "daily" : picked;
 }
 
+/**
+ * About how long a game on one phone takes, for so many players: 9 seconds each to look at a word, 12 for
+ * a line, 45 to point and see who it was, played through a few thousand times (2026-12-25; from 4 to 15).
+ */
+const FULL_MIN = [3, 4, 5, 7, 8, 9, 12, 13, 15, 16, 18, 19];
+const minutes = (people: number, pace: Pace) => (pace === "quick" ? Math.round((21 * people + 60) / 60) : FULL_MIN[Math.max(0, Math.min(FULL_MIN.length - 1, people - 4))]);
+
 /** All of it in a line, the words first (on a small phone the end of the line is cut off): 温哥华的词 · 7 人，2 个卧底 · 加一个白板 */
-export function saysOf({ people, uc, blank, words }: Chosen, zh: boolean): (string | false)[] {
-  return [NAME[words].line[zh ? "zh" : "en"], zh ? `${people} 人，${uc} 个卧底` : `${people} players, ${uc} undercover${uc > 1 ? "s" : ""}`, blank && (zh ? "加一个白板" : "One blank")];
+export function saysOf({ people, uc, blank, words, pace }: Chosen, zh: boolean): (string | false | undefined)[] {
+  return [
+    NAME[words].line[zh ? "zh" : "en"],
+    zh ? `${people} 人，${uc} 个卧底` : `${people} players, ${uc} undercover${uc > 1 ? "s" : ""}`,
+    // (a small table's game is a full one anyway: not worth the room)
+    pace === "quick" ? (zh ? "快局" : "Quick game") : pace && people >= QUICK_FROM && (zh ? "整局" : "Full game"),
+    blank && (zh ? "加一个白板" : "One blank"),
+  ];
 }
 
 /** The choices themselves, for the sheet. `blankFits`: enough people that a blank may take the place of one undercover. */
@@ -46,6 +60,7 @@ export function Choices({
   onUc,
   onBlank,
   onWords,
+  onPace,
 }: {
   now: Chosen;
   max: number;
@@ -58,6 +73,8 @@ export function Choices({
   onUc: (n: number) => void;
   onBlank: (on: boolean) => void;
   onWords: (w: Words) => void;
+  /** (none from a rooms server that knows no quick game) */
+  onPace?: (p: Pace) => void;
 }) {
   const own = now.people >= OWN_MIN;
   const note: Record<Words, string> = zh
@@ -76,6 +93,37 @@ export function Choices({
   return (
     <>
       <Ways label={zh ? "词从哪来" : "The words"} value={now.words} options={offered(family).map((w) => ({ value: w, label: NAME[w].name[zh ? "zh" : "en"], note: note[w], off: w === "own" && !own }))} onPick={onWords} />
+      {now.pace && onPace && (
+        <Ways<Pace>
+          label={zh ? "玩多久" : "How long"}
+          value={now.pace}
+          options={[
+            {
+              value: "quick",
+              label: zh ? "快局" : "Quick game",
+              note: net
+                ? zh
+                  ? "大家同时写一句，投一次票，当场揭晓。没人提前出局"
+                  : "Everyone writes at once, one vote, and the truth. Nobody is out early"
+                : zh
+                  ? `说一圈，一起指一次，当场揭晓。没人提前出局。大约 ${minutes(now.people, "quick")} 分钟`
+                  : `Once round the table, point once, and the truth. Nobody is out early. About ${minutes(now.people, "quick")} minutes`,
+            },
+            {
+              value: "full",
+              label: zh ? "整局" : "Full game",
+              note: net
+                ? zh
+                  ? "轮流写，一轮抓一个，抓完为止"
+                  : "In turn, one out each round, until one side has won"
+                : zh
+                  ? `一轮抓一个，抓完为止。大约 ${minutes(now.people, "full")} 分钟`
+                  : `One out each round, until one side has won. About ${minutes(now.people, "full")} minutes`,
+            },
+          ]}
+          onPick={onPace}
+        />
+      )}
       <Stepper label={zh ? "卧底人数" : "Undercovers"} value={now.uc} min={1} max={max} onChange={onUc} />
       <Toggle
         label={zh ? "加一个白板" : "Add a blank"}
@@ -116,7 +164,7 @@ export function WordsRow({ now, people, family = false, zh, onPick }: { now: Wor
 }
 
 /** Online, on the host's phone: the same line and the same sheet as a game on one phone has over its buttons (GameShell `setup`). */
-export function ChoicesLine({ says, lang, onOpen }: { says: (string | false)[]; lang: "zh" | "en"; onOpen: () => void }) {
+export function ChoicesLine({ says, lang, onOpen }: { says: (string | false | undefined)[]; lang: "zh" | "en"; onOpen: () => void }) {
   return (
     <button type="button" className="game-setup" aria-haspopup="dialog" onClick={onOpen}>
       <SlidersHorizontal aria-hidden="true" />

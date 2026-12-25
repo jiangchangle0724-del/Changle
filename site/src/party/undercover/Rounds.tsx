@@ -51,7 +51,24 @@ export function Rounds({ said, who, lang, roles }: { said: UndercoverView["said"
                 ))}
             {roles && r.votes && (
               <p>
-                {r.out ? (
+                {r.outs ? (
+                  // 快局: everyone who was arrested, together
+                  r.outs.length ? (
+                    <>
+                      {zh ? "被捕：" : "Arrested: "}
+                      {r.outs.map((id, i) => (
+                        <span key={id}>
+                          {i > 0 && (zh ? "、" : ", ")}
+                          {name(id)}
+                        </span>
+                      ))}
+                    </>
+                  ) : zh ? (
+                    "没人投票"
+                  ) : (
+                    "Nobody voted"
+                  )
+                ) : r.out ? (
                   <>
                     {zh ? "出局：" : "Out: "}
                     {name(r.out)}
