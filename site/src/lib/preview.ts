@@ -31,6 +31,13 @@ function decode(c: BaseAudioContext, data: ArrayBuffer): Promise<AudioBuffer> {
   });
 }
 
+/** Decoded, or an error if that takes for ever. (The clock is stopped after it: one left running keeps the song alive) */
+function opened(c: BaseAudioContext, data: ArrayBuffer): Promise<AudioBuffer> {
+  let id = 0;
+  const never = new Promise<never>((_, no) => (id = window.setTimeout(() => no(new Error("it won't open")), OPENS)));
+  return Promise.race([decode(c, data), never]).finally(() => window.clearTimeout(id));
+}
+
 /** nothing at all comes for this long: it's stuck (ms). The browser would wait a minute, and the table with it */
 const STUCK = 6000;
 /** a phone opens a song in a tenth of a second: one that takes this long never will (ms) */
@@ -98,7 +105,7 @@ export function loadPreview(url: string): Promise<AudioBuffer | null> {
       });
     lost.delete(url);
     row = 0;
-    return await Promise.race([decode(b.c, data), new Promise<never>((_, no) => setTimeout(() => no(new Error("it won't open")), OPENS))]);
+    return await opened(b.c, data);
   })().catch(() => null);
   loads.set(url, p);
   // one that didn't work isn't kept: asked for again, it's tried again
