@@ -116,6 +116,11 @@
  *                                           once, over the ledger; left, on the phone of whoever started it, mailed at;
  *                                           先不用; changed and taken back; whose aren't asked for; no signal; in English
  *                                           on the narrowest phone, and over a keyboard
+ *   npx tsx scripts/split_check.ts auto     过几天没转，自动提醒一次 (AutoRemind.tsx): off until switched on; the day it comes to and
+ *                                           to whom; the account told the day before, by a mail that opens 结清; whoever is
+ *                                           ticked by then left alone, the rest mailed once; an old bill, one left out, one
+ *                                           reminded by hand, an address that is no good; changed, off, no signal; whose it
+ *                                           isn't; in English on the narrowest phone, and on a phone in China
  *   npx tsx scripts/split_check.ts friends  friends on changle.ca: picked while starting a ledger and invited
  *                                           as it is made, invited from the invitation, told in the chat; their
  *                                           invitations joined, turned down, and out of date once the link
@@ -148,14 +153,17 @@ import jsQR from "jsqr";
 import QRCode from "qrcode";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { autoTime } from "../src/split/autoplan";
+import { bcDay } from "../src/split/core";
 import { dayName, localDay } from "../src/split/format";
+import { dayCounted } from "../src/split/interest";
 import { dayLabel } from "../src/split/lines";
 import { say, W, type Word } from "../src/split/words";
 
 type Lang = "zh" | "en";
 const args = process.argv.slice(2);
 const flag = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "members", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "say", "monthly", "count", "table", "movein", "trips", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "own", "begin", "ticket", "place", "kept", "tick", "held", "undo", "hub", "carry", "late", "thanks", "everyone", "ownmail", "worst", "faces", "push", "turn", "speed"].includes(a)) ?? "all";
+const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "members", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "say", "monthly", "count", "table", "movein", "trips", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "own", "begin", "ticket", "place", "kept", "tick", "held", "undo", "hub", "carry", "late", "thanks", "everyone", "ownmail", "auto", "worst", "faces", "push", "turn", "speed"].includes(a)) ?? "all";
 const base = flag("--base") ?? "http://127.0.0.1:5173";
 const out = flag("--out") ?? join(tmpdir(), "split-check");
 mkdirSync(out, { recursive: true });
@@ -733,6 +741,14 @@ async function walk(lang: Lang, width: number, height: number) {
   await shot("09a-remind-everyone");
   await page.keyboard.press("Escape");
   await closed(page);
+  // 过几天没转，自动提醒一次 (the site's to do: signed in, with the ledger on the server)
+  if (local) {
+    await page.locator("#split-settle .split-auto-row").click();
+    await page.getByRole("dialog").getByRole("heading", { name: t("autoRow") }).waitFor();
+    await shot("09b-remind-itself");
+    await page.keyboard.press("Escape");
+    await closed(page);
+  }
   // (one to send: money for you has a reminder in its place)
   const toSend = page.locator(".split-rows").first().locator("button.split-row:not(:has(.split-row-amount.is-owed))").first();
   const sum = ((await toSend.locator(".split-row-amount").innerText()).match(/[\d.,]+/)?.[0] ?? "").replace(/,/g, "");
@@ -7812,6 +7828,334 @@ async function askingEveryone() {
   await a.close();
 }
 
+// ---------- auto: 过几天没转，自动提醒一次 ----------
+/**
+ * 过几天没转，自动提醒一次 (Steve, 2026-12-24; AutoRemind.tsx): off until it is switched on, on a line of its own; the day it
+ * comes to and whom it goes to; the account told by mail the day before, whoever is ticked by then left alone, and everybody
+ * else mailed once. The days go by on the server alone: it is asked to look at the ledgers as of eleven in the morning in
+ * B.C. so many days from now (POST /test/thanks), and what its stand-in mail door was handed is read back.
+ */
+async function remindingItself() {
+  if (!local) {
+    console.log("auto: skipped (it starts ledgers, so it needs the server on this machine)");
+    return;
+  }
+  const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const flat = (x: string) => x.replace(/\s+/g, " ").trim();
+  await doorSays("open");
+  await mailsSent();
+  // (on B.C.'s time, whatever this machine's is)
+  const a = await phone(390, 844, "zh", "reduce", undefined, undefined, "Etc/GMT+7");
+  await a.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const pa = await open(a, true);
+  const me = (await signedAs(pa))!;
+  const signed = me.slice(me.indexOf("_") + 1);
+  const tag = me.replace(/[^a-z0-9]/gi, "").toLowerCase().slice(-8);
+  const at = (name: string) => `${name}.${tag}@example.com`;
+  const today = bcDay(Date.now());
+  const day = (n: number, weekday = false, lang: Lang = "zh") => dayCounted(today + n, Date.now(), lang, weekday);
+  /** The server's look, as of eleven (and a minute) so many days from now; and the mails it then sent for this account (a thank-you to somebody ticked meanwhile goes as well, and isn't this check's). */
+  const elevenOn = async (n: number) => {
+    await serverTest("thanks", { account: me, at: autoTime(today + n) + 60_000 });
+    return ((await mailsSent(me)) as { to: string; subject: string; text: string; link?: string; lang: string }[]).filter((m) => m.subject !== say("zh", "thanksSubject", { ledger: "圣诞大餐" }));
+  };
+  const synced = (page = pa) => page.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held.every((h) => h.made && !h.waiting.length)`);
+  const axe = async (where: string, page = pa) => {
+    const found = (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${JSON.stringify(n.target)}`));
+    ok(!found.length, `${where}: nothing found by axe${found.length ? `\n     ${found.join("\n     ")}` : ""}`);
+  };
+  const shot = async (name: string, page = pa) => {
+    await nap(300);
+    await page.screenshot({ path: join(out, `auto-${name}.png`) });
+  };
+  const line = (page = pa) => page.locator("#split-settle .split-auto-row");
+  const says = async (page = pa) => flat(await line(page).innerText());
+  /** The line, once it says this. */
+  const until = async (want: string, page = pa) => {
+    const end = Date.now() + 10_000;
+    while (((await line(page).count()) ? await says(page) : "") !== want && Date.now() < end) await nap(100);
+    return (await line(page).count()) ? says(page) : "no line";
+  };
+  const sheet = pa.getByRole("dialog");
+  const field = (name: string, lang: Lang = "zh") => sheet.getByLabel(say(lang, "mailOf", { who: name }), { exact: true });
+  const flip = (name: string) => sheet.getByRole("button", { name: say("zh", "remindTitle", { who: name }), exact: true });
+  const on = async (name: string) => ((await flip(name).count()) ? await flip(name).getAttribute("aria-pressed") : "gone");
+  const lineOf = async (name: string) => flat(await sheet.locator(".split-all-list > li", { hasText: name }).innerText());
+  const goes = async () => ((await sheet.locator(".split-auto-day[aria-live]").count()) ? flat(await sheet.locator(".split-auto-day[aria-live]").innerText()) : "");
+  const goesOn = (d: string) => say("zh", "autoGoes", { day: d, hour: t("autoHour") });
+  const press = (w: Word) => sheet.getByRole("button", { name: t(w), exact: true }).click();
+  const isOff = (w: Word) => sheet.getByRole("button", { name: t(w), exact: true }).isDisabled();
+  const openSheet = async () => {
+    await line().click();
+    await sheet.getByRole("heading", { name: t("autoRow") }).waitFor();
+    await nap(300);
+  };
+  const toast = async (text: string) => {
+    await pa.locator(".ui-toast-message", { hasText: text }).waitFor();
+    return flat(await pa.locator(".ui-toast-message").innerText());
+  };
+  const settle = async (page = pa) => {
+    await page.getByRole("tab", { name: t("settle") }).click();
+    await page.locator("svg.split-graph").waitFor();
+    await nap(400);
+  };
+  const again = async () => {
+    await pa.reload();
+    await pa.locator(".split-standing").waitFor();
+    await settle();
+  };
+  const here = () => path(pa).split("/").pop()!;
+  type Has = { days: number | null; skip: string[]; marks: Record<string, Record<string, number>> };
+  const kept = async (id = here()) => (await pa.evaluate(`fetch("/split/api/ledgers/${id}/auto", { headers: { authorization: "Bearer " + localStorage.getItem(${JSON.stringify(SESSION)}) } }).then((r) => r.json())`)) as Has;
+
+  // ----- off, on a line of its own; opened, what it would do in this very ledger -----
+  await start(pa, "圣诞大餐", ["小美", "阿杰", "小林"]);
+  await synced();
+  await spend(pa, "120");
+  await synced();
+  await settle();
+  const off = `${t("autoRow")} ${t("autoRowOff")} ${t("lateOff")}`;
+  const boxes = [await pa.locator("#split-settle .split-all-row").boundingBox(), await line().boundingBox()];
+  ok((await until(off)) === off && (boxes[1]?.height ?? 0) >= 44 && Math.abs(boxes[1]!.y - (boxes[0]!.y + boxes[0]!.height) - 1) < 0.6, `off to begin with, a line of its own joined to 提醒还没转的人 (${await says()})`);
+  await line().scrollIntoViewIfNeeded();
+  await shot("row-off-zh-390x844");
+  await openSheet();
+  const days = async () => flat(await sheet.locator(".split-late-set output").innerText());
+  ok((await days()) === "3 天" && (await goes()) === goesOn(day(3, true)) && (await sheet.locator(".split-all-list > li").count()) === 3 && (await on("小美")) === "false" && !(await isOff("lateTurnOn")) && flat(await sheet.innerText()).includes(t("autoTold")), `opened: three days, and the day that is; nobody's email yet (${await goes()})`);
+  await shot("empty-zh-390x844");
+  await axe("no emails yet");
+  await press("lateMore");
+  const four = await goes();
+  for (let i = 0; i < 3; i++) await press("lateFewer");
+  ok(four === goesOn(day(4, true)) && (await days()) === "1 天" && (await isOff("lateFewer")) && (await goes()) === goesOn(t("autoTomorrow")) && flat(await sheet.innerText()).includes(t("autoToldSoon")), `a day more, a day later; one day is tomorrow, and then there is no mail before it: whoever has paid is to be ticked now (${four}; ${await goes()})`);
+  await press("lateMore");
+  await press("lateMore");
+  await field("小美").fill(at("mei"));
+  await field("阿杰").fill(`阿杰 <${at("jie").toUpperCase()}>`);
+  await field("阿杰").blur();
+  ok((await on("小美")) === "true" && (await on("阿杰")) === "true" && (await flip("小林").isDisabled()), "an email typed switches theirs on by itself");
+  await press("mailsLook");
+  const letter = await sheet.locator("#split-auto-look .split-remind-text").innerText();
+  const by = (n: number) => `${say("zh", "autoMailBy", { from: signed, days: say("zh", "lateDaysMany", { n }) })}\n${say("zh", "autoMailPaid", { from: signed })}`;
+  const asks = (who: string, amount = "$30.00", ledger = "圣诞大餐") => say("zh", "remindText", { who, ledger, amount });
+  ok(solid(letter) === solid(`${say("zh", "remindSubject", { ledger: "圣诞大餐" })}${asks("小美")}${by(3)}`), `the mail to look at: 小美's, as it will read on the day (${flat(letter)})`);
+  await sheet.locator("#split-auto-look").scrollIntoViewIfNeeded();
+  await shot("letter-zh-390x844");
+  await axe("filled in, the mail open");
+  await press("lateTurnOn");
+  await closed(pa);
+  const said = await toast(say("zh", "autoIsOn", { day: day(3), hour: t("autoHour") }));
+  const isOn = `${say("zh", "autoOnDay", { day: day(3) })} ${say("zh", "autoOnWho", { hour: t("autoHour"), who: "小美、阿杰" })} ${say("zh", "autoOnBare", { who: "小林" })}`;
+  ok((await until(isOn)) === isOn, `on: said, and the line says when, to whom, and who has no email (${said}; ${await says()})`);
+  await shot("row-on-zh-390x844");
+  await axe("结清 with it on");
+  const has = await kept();
+  ok(has.days === 3 && !has.skip.length && !Object.keys(has.marks).length && !(await mailsSent(me)).length, "the server has it, and nothing has gone to anybody");
+
+  // ----- the days go by -----
+  const id = here();
+  const early = await elevenOn(1);
+  const [told, ...others] = await elevenOn(2);
+  ok(
+    !early.length && !others.length && told?.to === "self" && told.subject === say("zh", "autoTellSubject", { ledger: "圣诞大餐" }) && told.text.includes(`（${day(3, true)}）`) && told.text.includes(`\n${say("zh", "autoTellAt", { line: "小美 $30.00", email: at("mei") })}\n${say("zh", "autoTellAt", { line: "阿杰 $30.00", email: at("jie") })}\n${say("zh", "autoTellBare", { line: "小林 $30.00" })}\n`) && told.link === `https://changle.ca/split/${here()}#settle`,
+    `the day before, a mail to the account itself: who, how much, where to, and who has no email (${flat(String(told?.text))})`,
+  );
+  await pa.goto("about:blank");
+  await pa.goto(`${base}/split/${id}#settle`);
+  await pa.locator("#split-settle svg.split-graph").waitFor();
+  ok((await pa.getByRole("tab", { name: t("settle") }).getAttribute("aria-selected")) === "true" && !new URL(pa.url()).hash, `its button opens the ledger on 结清, and the address is the ledger's again (${new URL(pa.url()).pathname})`);
+  const ring = (name: string) => pa.locator(".split-due", { hasText: name }).locator(".split-due-ring");
+  await ring("小美").click();
+  await synced();
+  const went = await elevenOn(3);
+  ok(went.length === 1 && went[0].to === at("jie") && went[0].text === `${asks("阿杰")}\n\n${by(3)}` && /\/split\/[A-Za-z0-9_-]{22}#v=/.test(String(went[0].link)), `小美 was ticked in time: only 阿杰 gets one, saying it went by itself (${went.map((m) => m.to).join(", ")}: ${flat(String(went[0]?.text))})`);
+  await again();
+  const bare = `${t("autoRow")} ${say("zh", "autoOnBare", { who: "小林" })}`;
+  ok((await until(bare)) === bare && flat(await pa.locator(".split-due", { hasText: "阿杰" }).innerText()).includes("提醒过"), `the list says 阿杰 was reminded, from any phone of yours; and 小林 still has no email (${await says()})`);
+  await openSheet();
+  const heads = (await sheet.locator(".split-auto-day").allInnerTexts()).map(flat);
+  const lists = await Promise.all((await sheet.locator(".split-all-list").all()).map(async (l) => (await l.locator("li input").all()).length));
+  ok((await lineOf("阿杰")).includes(say("zh", "autoSent", { day: day(3) })) && (await on("阿杰")) === "gone" && (await isOff("lateSave")) && heads.at(-1) === t("autoGone") && lists.join() === "1,1", `阿杰 has had his: under the rest, said on his line, with nothing to switch (${heads.join(" | ")}; ${await lineOf("阿杰")})`);
+  await shot("gone-zh-390x844");
+  await axe("one gone, one without an email");
+  await field("小林").fill(at("lin"));
+  await field("小林").blur();
+  ok(!(await isOff("lateSave")), "an email for 小林: there is something to save");
+  await press("lateSave");
+  await closed(pa);
+  const next = `${say("zh", "autoOnDay", { day: day(3) })} ${say("zh", "autoOnWho", { hour: t("autoHour"), who: "小林" })}`;
+  ok((await until(next)) === next, `and theirs is the next to go (${await says()})`);
+  const late = await elevenOn(4);
+  const more = [...(await elevenOn(5)), ...(await elevenOn(9))];
+  await again();
+  const allGone = `${t("autoGone")} ${say("zh", "autoGoneWho", { day: day(4), who: "小林" })}`;
+  ok(late.map((m) => m.to).join() === at("lin") && late[0].text.includes(say("zh", "lateDaysMany", { n: 4 })) && !more.length && (await until(allGone)) === allGone, `小林 the day after, and nobody twice (${await says()})`);
+
+  // ----- an old bill: tomorrow; one left out, one reminded by hand meanwhile, an address that is no good -----
+  await pa.goto(`${base}/split`);
+  await button(pa, "start").waitFor();
+  await start(pa, "滑雪", ["小美", "阿杰", "小林"]);
+  await synced();
+  const h = (await keptBy(pa)).held.find((x) => x.server.name === "滑雪")!;
+  const ids = Object.fromEntries(h.server.members.map((m) => [m.name, m.id]));
+  const ago = Date.now() - 5 * 86_400_000;
+  const pushed = await fetch(`${base}/split/api/ledgers/${h.server.id}/changes`, { method: "POST", headers: { "content-type": "application/json", "x-split-key": h.key }, body: JSON.stringify({ changes: [{ id: `c-${randomBytes(12).toString("hex")}`, at: ago, change: { do: "expense", expense: { kind: "expense", id: "x1", at: ago, payer: ids["我"], amount: 40_000, note: "缆车票", split: { how: "equal", among: Object.values(ids) }, rot: 0 } } }] }) });
+  ok(pushed.ok, "(a ledger whose last expense is five days old)");
+  await pa.locator(".split-standing", { hasText: "$300.00" }).waitFor();
+  await settle();
+  await until(off);
+  await openSheet();
+  ok((await goes()) === goesOn(t("autoTomorrow")) && (await lineOf("小美")).includes(say("zh", "mailFromName", { who: "小美" })) && flat(await sheet.innerText()).includes(t("autoToldSoon")), `long due: tomorrow, not at once, and their emails are known from the other ledger (${await goes()})`);
+  await flip("阿杰").click();
+  await shot("tomorrow-zh-390x844");
+  await press("lateTurnOn");
+  await closed(pa);
+  const both = (who: string) => `${say("zh", "autoOnDay", { day: t("autoTomorrow") })} ${say("zh", "autoOnWho", { hour: t("autoHour"), who })}`;
+  ok((await until(both("小美、小林"))) === both("小美、小林") && (await kept()).skip.join() === ids["阿杰"], `阿杰 is left out (${await says()})`);
+  await pa.locator(".split-due", { hasText: "小美" }).locator("button.split-row").click();
+  await sheet.getByRole("button", { name: t("remindMail"), exact: true }).click();
+  await sheet.getByText(say("zh", "remindSentTo", { to: at("mei") })).waitFor();
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  await mailsSent(me);
+  ok((await until(both("小林"))) === both("小林"), `小美 reminded by hand just now: not tomorrow as well (${await says()})`);
+  await openSheet();
+  ok((await lineOf("小美")).includes("提醒过") && (await lineOf("小美")).includes(`${day(3)}再发`) && (await on("小美")) === "true" && (await on("阿杰")) === "false", `hers is three days from now, and her line says why (${await lineOf("小美")})`);
+  await shot("by-hand-zh-390x844");
+  await axe("one later than the rest");
+  await flip("阿杰").click();
+  await field("阿杰").fill("jie@refused.example");
+  await press("lateSave");
+  await closed(pa);
+  await until(both("阿杰、小林"));
+  const some = await elevenOn(1);
+  await again();
+  const refused = `${say("zh", "autoOnDay", { day: day(3) })} ${say("zh", "autoOnWho", { hour: t("autoHour"), who: "小美" })} ${say("zh", "autoNo", { who: "阿杰" })}`;
+  ok(some.map((m) => m.to).join() === at("lin") && (await until(refused)) === refused, `阿杰's address is no good: the line says so (${await says()})`);
+  await openSheet();
+  ok((await lineOf("阿杰")).includes(say("zh", "autoSentNo", { day: t("autoTomorrow") })), `and so does his (${await lineOf("阿杰")})`);
+  await shot("refused-zh-390x844");
+  await field("阿杰").fill(at("jie"));
+  await field("阿杰").blur();
+  ok(!(await lineOf("阿杰")).includes(say("zh", "autoSentNo", { day: t("autoTomorrow") })) && (await on("阿杰")) === "true" && !(await isOff("lateSave")), "another one typed: his is to go again");
+  await press("lateSave");
+  await closed(pa);
+  ok((await elevenOn(2)).map((m) => m.to).sort().join() === [at("jie"), "self"].sort().join(), "and it does, at the next look (and the account is told of 小美, the day before hers)");
+
+  // ----- changed, and off -----
+  await again();
+  await openSheet();
+  await press("lateMore");
+  await press("lateMore");
+  const five = await goes();
+  await press("lateSave");
+  await closed(pa);
+  ok(five === goesOn(day(5, true)) && (await kept()).days === 5, `five days instead: 小美's goes two days later (${five})`);
+  await openSheet();
+  await press("lateTurnOff");
+  await closed(pa);
+  await toast(t("autoIsOff"));
+  ok((await until(off)) === off && (await kept()).days === null && !(await elevenOn(5)).length && !(await elevenOn(6)).length, `off: nothing more goes (${await says()})`);
+
+  // ----- no signal -----
+  await openSheet();
+  await a.setOffline(true);
+  await press("lateTurnOn");
+  await sheet.locator(".split-note.is-off", { hasText: t("autoNot") }).waitFor({ timeout: 20_000 });
+  await shot("away-zh-390x844");
+  await a.setOffline(false);
+  await pa.evaluate(() => window.dispatchEvent(new Event("online")));
+  await nap(800);
+  ok((await kept()).days === null, "no signal: said, the sheet stays, and nothing has changed");
+  await press("lateTurnOn");
+  await closed(pa);
+  ok((await kept()).days === 3, "back again: on");
+
+  // ----- on a phone in China: whose eleven o'clock it is -----
+  const c = await phone(390, 844, "zh", "reduce", undefined, undefined, "Asia/Shanghai");
+  await signIn(c, me);
+  const pc = await c.newPage();
+  watch(pc);
+  await pc.goto(`${base}/split/${here()}`);
+  await pc.locator(".split-standing").waitFor();
+  await settle(pc);
+  await line(pc).locator("strong", { hasText: /月/ }).waitFor();
+  ok((await says(pc)).includes(t("autoHourBc")) && !(await says(pc)).includes(t("autoTomorrow")), `your other phone, in China: the same, with the date and that it is Vancouver's hour (${await says(pc)})`);
+  await shot("row-china-zh-390x844", pc);
+  await c.close();
+  // (and on a small phone with its keyboard up for the last of them: what is at the foot steps aside, and the field is in sight over it)
+  const k = await phone(390, 664, "zh", "reduce", undefined, WEBKIT ? undefined : devices["Pixel 7"].userAgent, "Etc/GMT+7");
+  await signIn(k, me);
+  const pk = await k.newPage();
+  watch(pk);
+  await pk.goto(`${base}/split/${here()}`);
+  await pk.locator(".split-standing").waitFor();
+  await settle(pk);
+  await line(pk).click();
+  const lin = pk.getByRole("dialog").getByLabel(say("zh", "mailOf", { who: "小林" }), { exact: true });
+  await lin.waitFor();
+  await nap(400);
+  await lin.focus();
+  await pk.evaluate(() => {
+    const vv = window.visualViewport!;
+    Object.defineProperty(vv, "height", { configurable: true, value: document.documentElement.clientHeight - 300 });
+    vv.dispatchEvent(new Event("resize"));
+  });
+  await nap(800);
+  const over = await pk.evaluate(() => {
+    const [box, body] = [document.activeElement!.closest("label")!.getBoundingClientRect(), document.querySelector("dialog[open] .ui-sheet-body")!.getBoundingClientRect()];
+    const vv = window.visualViewport!;
+    return { ok: box.top >= body.top - 0.5 && box.bottom <= Math.min(body.bottom, vv.offsetTop + vv.height) + 0.5, at: `${Math.round(box.top)}–${Math.round(box.bottom)} of ${Math.round(vv.height)}` };
+  });
+  ok(over.ok && (await pk.locator("dialog[open] .ui-sheet-footer").count()) === 0, `a small phone's keyboard up: the field is in sight over it, and the buttons step aside (${over.at})`);
+  await shot("keyboard-zh-390x664", pk);
+  await k.close();
+
+  // ----- who doesn't have it: 小美 with nobody owing her, a 查看链接, a locked ledger, nobody signed in -----
+  const b = await phone(390, 844, "zh");
+  await signIn(b);
+  const pb = await b.newPage();
+  watch(pb, true);
+  await pb.goto(`${base}/split/${h.server.id}#k=${h.key}`);
+  await pb.locator(".split-who").getByRole("button", { name: re("小美") }).click();
+  await pb.locator(".split-standing").waitFor();
+  await settle(pb);
+  await nap(500);
+  ok((await line(pb).count()) === 0, "on 小美's phone there is nobody to remind, and no line for it");
+  await b.close();
+  await signTo(pa, null);
+  await pa.locator(".split-standing").waitFor();
+  await settle();
+  ok((await line().count()) === 0, "signed out: no line, the site has nobody to send for");
+
+  // ----- in English on the narrowest phone -----
+  await signTo(pa, me);
+  await pa.setViewportSize({ width: 320, height: 568 });
+  await pa.evaluate(() => {
+    const was = JSON.parse(localStorage.getItem("lazysusan.settings.v1") ?? "{}");
+    localStorage.setItem("lazysusan.settings.v1", JSON.stringify({ ...was, lang: "en" }));
+  });
+  await pa.reload();
+  await pa.locator(".split-standing").waitFor();
+  await pa.getByRole("tab", { name: say("en", "settle") }).click();
+  await line().waitFor();
+  await line().scrollIntoViewIfNeeded();
+  await shot("row-en-320x568");
+  await line().click();
+  await field("小林", "en").waitFor();
+  await shot("sheet-en-320x568");
+  const fits = () => pa.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && [...document.querySelectorAll("dialog[open] *")].every((e) => e.getBoundingClientRect().right <= window.innerWidth + 0.5));
+  ok(await fits(), "in English on a 320 phone it fits");
+  await axe("in English");
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  // locked: nothing goes while it is, and there is no line for it
+  const lock = await fetch(`${base}/split/api/ledgers/${h.server.id}/lock`, { method: "POST", headers: { "content-type": "application/json", "x-split-owner": h.owner! }, body: JSON.stringify({ locked: true }) });
+  await line().waitFor({ state: "detached" });
+  ok(lock.ok && !(await elevenOn(1)).length && !(await elevenOn(2)).length, "locked: no line, and nothing goes");
+  await a.close();
+}
+
 // ---------- ownmail: 朋友自己留的邮箱 ----------
 /**
  * 朋友自己留的邮箱 (Steve, 2026-12-24; OwnMail.tsx): a friend who comes in by the link is asked once, over the ledger they are
@@ -10708,6 +11052,7 @@ if (what === "all" || what === "remind") await upToAFinger(reminding);
 if (what === "all" || what === "thanks") await upToAFinger(thanking);
 if (what === "all" || what === "everyone") await upToAFinger(askingEveryone);
 if (what === "all" || what === "ownmail") await upToAFinger(leavingMail);
+if (what === "all" || what === "auto") await upToAFinger(remindingItself);
 if (what === "all" || what === "remind" || what === "keyboard") await upToAFinger(keyboarding);
 if (what === "all" || what === "sheet") await upToAFinger(sheeting);
 if (what === "all" || what === "keys") await upToAFinger(keysing);

@@ -5,7 +5,7 @@
  *   npx tsx tests/mail.test.ts
  */
 import assert from "node:assert/strict";
-import { cleanNotice, NOTICES_A_DAY, renderNotice, SUBJECT_MAX, TEXT_MAX, TO_ANYONE, type Notice } from "../worker/notice";
+import { cleanNotice, NOTICES_A_DAY, renderNotice, SELF, SUBJECT_MAX, TEXT_MAX, TO_ANYONE, type Notice } from "../worker/notice";
 
 const good = { app: "tuan", to: "Leader@Example.com ", subject: "  新订单 · 大米团  ", text: "小明下了一单：\n牛腩 2 磅\n\n合计约 $36。", link: "https://changle.ca/tuan/o/ABCDEF", lang: "zh" } as const;
 
@@ -53,6 +53,11 @@ const reminder = { app: "split", to: "Koto@Example.com", by: "uAbCdEf123456", su
   assert.ok(m.html.includes("代「两清」发出") && m.text.endsWith("由 changle.ca 代「两清」发出。"), "the footer names 两清");
   const e = renderNotice(cleanNotice({ ...reminder, lang: "en" }) as Notice);
   assert.ok(e.text.endsWith("Sent by changle.ca for All Square."), "and in English, All Square");
+  // to the account that asks itself, at the address only the rooms server knows
+  const self = cleanNotice({ ...reminder, to: SELF });
+  assert.ok(typeof self !== "string" && self.to === SELF && self.by === "uAbCdEf123456", "to whoever asked: let through, the hub finds the address");
+  assert.equal(cleanNotice({ ...reminder, to: SELF, by: undefined }), "by", "nobody asked: there is no self");
+  assert.equal(cleanNotice({ ...good, to: SELF, by: "uAbCdEf123456" }), "to", "跟一单 can't: its notices say whom they are for");
 }
 
 // ---- what is turned away, and why ----

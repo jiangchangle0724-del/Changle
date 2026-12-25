@@ -15,6 +15,8 @@
 //   PUT  /split/api/ledgers/<id>/mail       a friend leaves their own, or takes it back    OwnMailBody → { ok: true }
 //   POST /split/api/ledgers/<id>/thank      I got a payment: thank whoever made it by mail, signed in  ThankBody → Thanking
 //   GET  /split/api/ledgers/<id>/thank      how my thank-yous in it stand, signed in    → Thanks
+//   GET  /split/api/ledgers/<id>/auto       how I have automatic reminders in it, signed in  → AutoReminds
+//   PUT  /split/api/ledgers/<id>/auto       switch them on, change them, or off (days: 0), signed in  AutoBody → AutoReminds
 //
 //   GET    /split/api/ledgers/<id>/files         its receipt photos and files      → Files
 //   PUT    /split/api/ledgers/<id>/files/<file>  store one, signed in; the body is the file (a FILE_TYPES type, at most FILE_MAX) → Stored (201; 200 when it was stored already)
@@ -106,6 +108,16 @@
 // is in that ledger), the server waits two minutes, looks whether the payment still stands, and mails
 // whoever made it, through the same door as a reminder. The mail is the server's own words: how much,
 // for which ledger, thank you. It has no link: a namesake would see a ledger that isn't theirs.
+//
+// Reminding by itself (Steve, 2026-12-24; src/room/thanks.ts, site/src/split/autoplan.ts): a signed-in
+// account can have whoever still has a transfer to make reminded once, so many days after the last expense,
+// at eleven in the morning in B.C. Off until it is switched on, in one ledger, by one account, for itself:
+// it reminds whoever that account could by hand (everyone for whoever started it, or else those who owe them;
+// "me", 409, when the account's list doesn't say who they are there), at the emails it has, in a mail that
+// says it went by itself. The day before, the account is told by mail who is next, so that one who has paid
+// can be ticked; nobody is reminded whom it wasn't told of. In a locked ledger ("locked") nothing goes and
+// nothing is changed, and an account has them in so many ledgers at most ("full", 409).
+import type { AutoState } from "../../../../site/src/split/autoplan";
 import type { Sent, Took } from "../../../../site/src/split/changes";
 import type { Ledger, Member } from "../../../../site/src/split/core";
 import type { Address } from "../../../../site/src/split/remind";
@@ -192,6 +204,13 @@ export type ThankBody = { transfer: string; lang: "zh" | "en"; hand?: boolean };
 export type Thanking = { state: ThankState; in: number };
 /** How the account's thank-yous in a ledger stand, by payment. */
 export type Thanks = { thanks: Record<string, Thanking> };
+/**
+ * 过几天没转，自动提醒一次: switched on in a ledger after so many days (0: off), in which language, and whom it leaves out
+ * (their ids); and how the account has it there, with when each person was last reminded (site/src/split/autoplan.ts, which
+ * says from it when each goes).
+ */
+export type AutoBody = { days: number; lang: "zh" | "en"; skip: string[] } | { days: 0 };
+export type AutoReminds = AutoState;
 export type { Address, Count, FileInfo, Invite, Invited, Items, ItemsReply, Mine, Read, ReadReply, Snapshot, Storage, ThankState };
 
 /**

@@ -7,15 +7,15 @@
 export interface Notice {
   /** which app is asking: the rooms server keeps a day's allowance for each (20 a day for this one, by the UTC day) */
   app: "split";
-  /** whoever the reminder is for: any address */
+  /** whoever it is for: any address; or "self", the account that asks, at the address it signs in with (which only the rooms server knows) */
   to: string;
-  /** the changle.ca account that asked for it (its id): a reply goes to its email */
+  /** the changle.ca account that asked for it (its id): a reply goes to its email (none to itself) */
   by: string;
   /** one line, up to 120 characters */
   subject: string;
   /** plain text, up to 2,000 characters */
   text: string;
-  /** a page on changle.ca, shown as the mail's button (the ledger's 查看链接) */
+  /** a page on changle.ca, shown as the mail's button (the ledger's 查看链接; to the account itself, the ledger) */
   link?: string;
   /** the language of the frame around the text */
   lang: "zh" | "en";

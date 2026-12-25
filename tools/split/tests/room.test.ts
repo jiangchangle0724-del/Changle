@@ -10,7 +10,7 @@ import type { Expense } from "../../../site/src/split/core";
 import { AccountRoom, INVITE_DAYS, MAX_INVITES, MAX_MINE, memoryAccountStore, UPLOADS_PER_DAY, type Invite } from "../src/room/account";
 import { LedgerRoom, MAX_BATCH, MAX_LEDGER_FILES, MAX_SENT, memoryStore, SETTLING_MS, UNUSED_DAYS, usedFiles, type StoredFile } from "../src/room/ledger";
 import { nextNight } from "../src/room/nightly";
-import { MAX_PEOPLE, memoryThanksStore, THANK_AFTER, ThanksRoom, type Outcome } from "../src/room/thanks";
+import { MAX_AUTOS, MAX_PEOPLE, memoryThanksStore, THANK_AFTER, ThanksRoom, type Outcome } from "../src/room/thanks";
 import { base64, costOf, fakeItems, fakeRead, itemsAnswer, itemsRequest, MAX_ITEMS, monthOf, readAnswer, readRequest, READ_MODELS } from "../src/server/read";
 
 const NOW = Date.UTC(2026, 10, 13, 19, 0);
@@ -784,6 +784,103 @@ test("a thank-you: two minutes later, once, and what becomes of one that can't g
   room.settle(last, sent, later);
   assert.deepEqual(room.of("ledger-0001", later), {});
   assert.equal(room.next(later), null, "nothing to wake for");
+});
+
+test("过几天没转，自动提醒一次: off until switched on, looked at once a day at eleven, and what becomes of a look that broke off", () => {
+  /** A moment in B.C. (UTC-7). */
+  const at = (day: string, hour = 11) => Date.parse(`${day}T${String(hour).padStart(2, "0")}:00:00-07:00`);
+  const room = new ThanksRoom(memoryThanksStore());
+  const on = (ledger: string, days: number, now: number, told: string[] = [], skip: string[] = []) => room.autoOn({ ledger, days, lang: "zh", skip }, told, now);
+  assert.deepEqual(room.auto("dinner"), { days: null, skip: [], marks: {} }, "off to begin with");
+  assert.equal(room.next(NOW), null, "and nothing wakes for it");
+  // switched on in the evening: looked at tomorrow at eleven; in the morning, today
+  assert.ok(on("dinner", 3, at("2026-12-24", 21), ["w"], ["m"]));
+  assert.deepEqual(room.auto("dinner"), { days: 3, skip: ["m"], marks: { w: { told: at("2026-12-24", 21) } } }, "whom the page named is told of");
+  assert.equal(room.next(NOW), at("2026-12-25"));
+  assert.deepEqual([room.looks(at("2026-12-25") - 1).length, room.looks(at("2026-12-25")).map((a) => a.ledger)], [0, ["dinner"]]);
+  assert.ok(on("skiing", 5, at("2026-12-24", 9)));
+  assert.equal(room.next(NOW), at("2026-12-24"));
+  // what came of a look: all of it went, or there was nothing to send
+  room.looked("skiing", "done", at("2026-12-24"));
+  assert.equal(room.next(NOW), at("2026-12-25"), "again the next day");
+  // the day's mails used up: when there are new ones (the UTC day turns at 17:00 in B.C.), or the next day's hour, whichever is first
+  room.looked("dinner", "full", at("2026-12-25"));
+  assert.equal(room.next(at("2026-12-25")), at("2026-12-25"), "(the other one is due now)");
+  room.looked("skiing", "done", at("2026-12-25"));
+  assert.equal(room.next(at("2026-12-25")), at("2026-12-25", 17) + 5 * 60_000);
+  room.looked("dinner", "full", at("2026-12-25", 17) + 5 * 60_000);
+  assert.equal(room.next(at("2026-12-25", 18)), at("2026-12-26"), "still none: tomorrow at eleven");
+  // something didn't answer: again in ten minutes, a few times, then the next day; and afresh from there
+  room.looked("skiing", "done", at("2026-12-26"));
+  let now = at("2026-12-26");
+  for (let i = 0; i < 3; i++) {
+    room.looked("dinner", "down", now);
+    assert.equal(room.next(now), now + 10 * 60_000);
+    now += 10 * 60_000;
+  }
+  room.looked("dinner", "down", now);
+  assert.equal(room.next(now), at("2026-12-27"));
+  room.looked("dinner", "down", at("2026-12-27"));
+  assert.equal(room.looks(at("2026-12-27") + 10 * 60_000).filter((a) => a.ledger === "dinner").length, 1);
+  // changed: the same one, with what went kept
+  room.reminded("dinner", "w", "self", at("2026-12-27"));
+  assert.ok(on("dinner", 7, at("2026-12-27", 12), ["j"]));
+  assert.deepEqual(room.auto("dinner"), { days: 7, skip: [], marks: { w: { told: at("2026-12-24", 21), self: at("2026-12-27") }, j: { told: at("2026-12-27", 12) } } });
+  // off: what went is known still; on again: afresh, but for who was reminded by hand
+  room.reminded("dinner", "m", "hand", at("2026-12-27", 13));
+  room.autoOff("dinner");
+  assert.deepEqual([room.auto("dinner").days, Object.keys(room.auto("dinner").marks)], [null, ["w", "j", "m"]]);
+  assert.equal(room.next(at("2026-12-27", 13)), at("2026-12-27"), "(only the other ledger is looked at)");
+  room.looked("dinner", "done", at("2026-12-27", 13));
+  assert.equal(room.auto("dinner").days, null, "switched off while it was being looked at: it stays off");
+  assert.ok(on("dinner", 3, at("2026-12-28")));
+  assert.deepEqual(room.auto("dinner").marks, { m: { hand: at("2026-12-27", 13) } });
+  // the ledger deleted, and the account
+  room.ledgerGone("dinner");
+  assert.deepEqual(room.auto("dinner"), { days: null, skip: [], marks: {} });
+  assert.equal(room.auto("skiing").days, 5);
+  room.wipe();
+  assert.deepEqual([room.auto("skiing").days, room.next(NOW)], [null, null]);
+});
+
+test("过几天没转，自动提醒一次: who was reminded when, an address there was no sending to, and a ledger that is over", () => {
+  const DAY = 86_400_000;
+  const room = new ThanksRoom(memoryThanksStore());
+  const marks = (ledger = "dinner") => room.auto(ledger).marks;
+  const mail = (member: string, email: string, ledger = "dinner") => room.keep([{ ledger, member, name: member, email }], undefined, NOW);
+  room.autoOn({ ledger: "dinner", days: 3, lang: "zh", skip: [] }, [], NOW);
+  room.told("dinner", ["w", "m"], NOW);
+  room.reminded("dinner", "w", "no", NOW + 1);
+  room.reminded("dinner", "m", "self", NOW + 2);
+  assert.deepEqual(marks(), { w: { told: NOW, no: NOW + 1 }, m: { told: NOW, self: NOW + 2 } });
+  // another address for them, from the account or left by themselves: that the last one was no good says nothing of it
+  mail("m", "m@example.com");
+  mail("w", "w@example.com", "skiing");
+  assert.deepEqual(marks().w, { told: NOW, no: NOW + 1 }, "(somebody else's, or another ledger's, isn't)");
+  mail("w", "w@example.com");
+  assert.deepEqual(marks(), { w: { told: NOW }, m: { told: NOW, self: NOW + 2 } });
+  room.reminded("dinner", "w", "no", NOW + 3);
+  room.left({ ledger: "dinner", member: "w", name: "w", email: "w2@example.com" }, NOW + 4);
+  assert.deepEqual(marks().w, { told: NOW });
+  room.reminded("dinner", "w", "no", NOW + 5);
+  room.reminded("dinner", "w", "hand", NOW + 6);
+  assert.deepEqual(marks().w, { told: NOW, hand: NOW + 6 }, "reminded by hand: there was sending to them");
+  // in a ledger where it isn't on, it is forgotten after ninety days, and nowhere else
+  room.reminded("skiing", "x", "hand", NOW);
+  room.reminded("dinner", "m", "hand", NOW + 89 * DAY);
+  assert.deepEqual(marks("skiing"), { x: { hand: NOW } });
+  room.reminded("camping", "y", "hand", NOW + 90 * DAY);
+  assert.deepEqual([marks("skiing"), Object.keys(marks())], [{}, ["w", "m"]]);
+  // over: sixty days with nothing new in it, nor since it was switched on
+  assert.ok(!room.over("dinner", NOW + DAY, NOW + 60 * DAY) && room.auto("dinner").days === 3);
+  assert.ok(!room.over("dinner", 0, NOW + 60 * DAY - 1) && room.auto("dinner").days === 3);
+  assert.ok(room.over("dinner", NOW, NOW + 60 * DAY) && room.auto("dinner").days === null);
+  assert.ok(!room.over("dinner", 0, NOW + 99 * DAY), "(off already)");
+  // no more ledgers than an account has them in; changing one of them still goes
+  for (let i = 0; i < MAX_AUTOS; i++) assert.ok(room.autoOn({ ledger: `l${i}`, days: 3, lang: "zh", skip: [] }, [], NOW));
+  assert.ok(!room.autoOn({ ledger: "one-more", days: 3, lang: "zh", skip: [] }, ["w"], NOW));
+  assert.deepEqual(room.auto("one-more"), { days: null, skip: [], marks: {} });
+  assert.ok(room.autoOn({ ledger: "l0", days: 9, lang: "en", skip: ["w"] }, [], NOW) && room.auto("l0").days === 9);
 });
 
 test("an account has so many receipts read a day", () => {

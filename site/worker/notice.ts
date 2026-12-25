@@ -19,9 +19,12 @@ const APP_NAMES: Record<string, { zh: string; en: string }> = { tuan: { zh: "跟
 /**
  * Apps whose notices may go to someone with no account here: 两清's reminders, to whoever still owes
  * a friend (Steve, 2026-11-27). Such a notice names the account here that asked for it (`by`); that
- * account has to be one in good standing, and a reply goes to its email.
+ * account has to be one in good standing, and a reply goes to its email. It can be to that account
+ * itself, too (`to: SELF`): the app doesn't know the address, and needn't (两清 tells whoever has
+ * automatic reminders on whom they go to tomorrow, 2026-12-24). There is nobody to reply to then.
  */
 export const TO_ANYONE: ReadonlySet<string> = new Set(["split"]);
+export const SELF = "self";
 /** An account's id here (hub.ts makes them "u" and twelve letters; kept loose). */
 const ACCOUNT_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -29,7 +32,7 @@ const ACCOUNT_RE = /^[A-Za-z0-9_-]{1,64}$/;
 export type Notice = {
   /** which app is asking: one of NOTICES_A_DAY's keys */
   app: string;
-  /** the recipient: the sign-in email of a changle.ca account (nobody else gets mail from here), or anyone's for an app in TO_ANYONE */
+  /** the recipient: the sign-in email of a changle.ca account (nobody else gets mail from here); for an app in TO_ANYONE anyone's, or SELF for the account that asks */
   to: string;
   /** an app in TO_ANYONE only, which has to say it: the account here that asked for the notice (its id); a reply goes to its email */
   by?: string;
@@ -69,7 +72,7 @@ export function cleanNotice(raw: unknown, dev = false): Notice | Why {
   const app = typeof r.app === "string" ? r.app : "";
   if (!(app in NOTICES_A_DAY)) return "app";
   const to = typeof r.to === "string" ? r.to.trim().toLowerCase() : "";
-  if (!EMAIL_RE.test(to)) return "to";
+  if (!EMAIL_RE.test(to) && !(to === SELF && TO_ANYONE.has(app))) return "to";
   // (who asked: said by an app that mails anyone, and only by one; another's `by` is passed by)
   const by = TO_ANYONE.has(app) ? (typeof r.by === "string" && ACCOUNT_RE.test(r.by) ? r.by : null) : undefined;
   if (by === null) return "by";

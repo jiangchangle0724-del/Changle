@@ -25,10 +25,10 @@ Builds), or a change there will publish the site and leave the server behind.
 | --- | --- |
 | `src/room/ledger.ts` | One ledger on the server: who may open it, who owns it, the order changes arrived in, the record of them, deleting it. Plain logic over a small store, so it is tested without Cloudflare. |
 | `src/room/account.ts` | One changle.ca account's ledgers ("my ledgers"), with their keys, and how many it started today; the room its files use. Plain logic too. |
-| `src/room/thanks.ts` | One account's people (their emails) and the thank-yous it has on their way: when one goes, what becomes of one that can't. Plain logic too. |
+| `src/room/thanks.ts` | One account's people (their emails), the thank-yous it has on their way (when one goes, what becomes of one that can't), and the ledgers it has automatic reminders in. Plain logic too. |
 | `src/room/nightly.ts` | When the nightly checks run: 10:00 UTC (2 or 3 a.m. in Vancouver), each ledger and account at a minute of its own. |
 | `src/room/protocol.ts` | What the phones and the server say to each other, address by address. |
-| `src/server/worker.ts` | The Worker: routes, the Durable Object that wraps a ledger (`LedgerDO`, SQLite), the one per account (`AccountDO`, SQLite) and the one for its people and thank-yous (`ThanksDO`, SQLite), the daily allowance of new ledgers per network (`GateDO`), and `Internal`, the entrypoint only the rooms server reaches (an account deleted). |
+| `src/server/worker.ts` | The Worker: routes, the Durable Object that wraps a ledger (`LedgerDO`, SQLite), the one per account (`AccountDO`, SQLite) and the one for its people, thank-yous and automatic reminders (`ThanksDO`, SQLite), the daily allowance of new ledgers per network (`GateDO`), and `Internal`, the entrypoint only the rooms server reaches (an account deleted). |
 | `src/server/who.ts` | Whose a sign-in is: asked of the rooms server over the `ROOMS` binding. |
 | `src/server/phone.ts` | A phone nobody is signed in on: the cookie it is known by, and why it has one. |
 | `tests/` | The room and the account (`npm test`), and the server itself on Cloudflare's own runtime (`npm run test:server`, which starts `wrangler dev` with the stand-in rooms server in `tests/rooms`, which knows the sessions in `tests/accounts.ts` and who is friends with whom, is bound back to `Internal` as the real one is, and says an account is deleted the way the real one does; and a bucket kept on disk; an account's room there is `TEST_QUOTA` bytes, small enough to fill). |
@@ -278,7 +278,32 @@ Everyone's email is written down once, and whoever pays you is thanked by mail (
   again a few times. One payment is thanked for once, also when it is taken back and marked again.
 - They are counted apart from reminders (`THANKS_PER_DAY`, `THANKS_TO_ONE`), and share the site's day
   with them (the rooms server's allowance).
-- Locally, `POST /test/thanks` `{ "account", "at" }` sends the ones due by a time to come.
+- Locally, `POST /test/thanks` `{ "account", "at" }` sends the ones due by a time to come (`due`: how many).
+
+### 过几天没转，自动提醒一次
+
+Whoever still has a transfer to make can be reminded once by itself, so many days after the last
+expense (Steve, 2026-12-24). Off until a signed-in account switches it on, in one ledger, for itself.
+
+- `GET …/ledgers/<id>/auto`, signed in: `{ "days": 3 | null, "skip": [people's ids], "marks": { "<id>":
+  { "hand", "self", "no", "told" } } }`: after how many days (null: off), whom it leaves out, and when
+  each person was last reminded by hand, or by itself, when their address couldn't be mailed, and when the
+  account was last told that theirs is coming (ms).
+- `PUT` the same address, with the key, `{ "days": 1..60, "lang", "skip" }` switches it on or changes it,
+  `{ "days": 0 }` off; it answers as `GET` does. 409 `me` when the account's list doesn't say who it is there,
+  423 `locked`, 409 `full` past so many ledgers.
+- When each goes, `site/src/split/autoplan.ts` says, for the page and the server alike: `days` after the
+  last thing that changed what is owed, or after a reminder by hand since, at eleven in the morning in
+  B.C.; once each; never to anybody the account hasn't been told of the day before. The page tells it of
+  whoever is due by the next day as it switches it on, and a mail to the account itself (`to: "self"`: the
+  rooms server knows its address) of everybody after that: who, how much, and at which address.
+- The object's alarm looks at each such ledger once a day at that hour, as it then stands: whom the
+  account could remind by hand (`stillOwing`), left out those it leaves out. The mail is a reminder's, but
+  for its last lines (`mailOf`, `after`). A day's mails used up: again when there are new ones. No
+  answer: again a few times, then the next day. A locked ledger waits; one that is gone, or off the account's list, or
+  has had nothing new and nobody to remind for sixty days, isn't looked at any more.
+- Locally, `POST /test/thanks` `{ "account", "at" }` looks as of a time to come as well (`looked`: how many
+  ledgers).
 
 ### 朋友自己留的邮箱
 
