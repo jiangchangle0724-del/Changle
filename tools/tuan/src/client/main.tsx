@@ -7,6 +7,7 @@
 //   /tuan/s/<shop>/line          排队等位 (T85): taking a number when every table is taken; /tuan/q/<code>, that number
 //   /tuan/s/<shop>/<x7k2-pool-3> 桌码 (T91): a table's own page, by the code on it
 //   /tuan/s/<shop>/custom        定制 (T83): asking for something to be made there; /tuan/c/<code>, that request
+//   /tuan/g/<gift>               送礼物 (T158): a gift by its link, to unwrap and take, or to see how it stands
 //   /tuan/cart, /tuan/me         the carts on this phone; 我的: its orders, kept shops, reviews (with home and 商家, the tabs along the bottom)
 // The merchant pages (/tuan/my…) start in src/client/my.tsx. 开店 (/tuan/sell, ui/Sell.tsx) and the halls' page
 // (/tuan/hall, ui/Hall.tsx) come with their own words, and films.
@@ -27,7 +28,7 @@ import { hasPages } from "./has";
 import { track } from "./track";
 import { Guard } from "./ui/Guard";
 import { NotFound } from "./ui/NotFound";
-import { bookPages, customPages, homePages, LazyBook, LazyCustom, LazyHome, LazyLine, LazyMe, LazyOffer, LazyOrder, LazyPrivacy, LazyShop, LazyShops, LazyTable, linePages, mePages, offerPages, orderPages, pagesOf, privacyPages, restOfPages, shopPages, shopsPages, tablePages } from "./ui/lazy";
+import { bookPages, customPages, goodPages, homePages, LazyBook, LazyCustom, LazyGood, LazyHome, LazyLine, LazyMe, LazyOffer, LazyOrder, LazyPresent, LazyPrivacy, LazyShop, LazyShops, LazyTable, linePages, mePages, offerPages, orderPages, pagesOf, presentPages, privacyPages, restOfPages, shopPages, shopsPages, tablePages } from "./ui/lazy";
 import { startApp } from "./ui/install";
 import { stopLooking } from "./look";
 import { atTheDoor, shutLast, signedIn } from "../../../../site/src/lib/door";
@@ -137,6 +138,7 @@ async function warm(url: URL) {
     }
     case "ask": return Promise.all([customPages(), getCustomOffer.warm(id)]);
     case "table": return tablePages();
+    case "present": return presentPages().then(({ getPresent }) => getPresent.warm(id));
     case "privacy": return privacyPages();
     case "custom": {
       const code = tidyOrderCode(id);
@@ -160,7 +162,7 @@ async function warm(url: URL) {
         const photo = page.items.find(one => one.id === item)?.photo;
         if (photo) void preload(photoUrl(photo, false));
       });
-      return Promise.all([offerPages(), offer, getGood.warm(id, item)]);
+      return Promise.all([goodPages(), offer, getGood.warm(id, item)]);
     }
   }
 }
@@ -175,7 +177,7 @@ function drawable(url: URL) {
     case "me": return !!mePages.ready();
     case "shop": return !!shopPages.ready() && !!getShop.kept(id);
     case "offer": return !!offerPages.ready() && !!getOffer.kept(id);
-    case "good": return !!offerPages.ready() && !!getOffer.kept(id) && !!getGood.kept(id, item);
+    case "good": return !!goodPages.ready() && !!getOffer.kept(id) && !!getGood.kept(id, item);
     case "book": return !!bookPages.ready() && !!getBook.kept(id);
     case "booking": {
       const code = tidyOrderCode(id);
@@ -190,6 +192,7 @@ function drawable(url: URL) {
     }
     case "ask": return !!customPages.ready() && !!getCustomOffer.kept(id);
     case "table": return false;
+    case "present": return !!presentPages.ready()?.getPresent.kept(id);
     case "privacy": return !!privacyPages.ready();
     case "custom": {
       const code = tidyOrderCode(id);
@@ -227,7 +230,7 @@ function Page({ path, query }: { path: string; query: URLSearchParams }) {
     case "cart": return <LazyMe render={({ Carts }) => <Carts />} />;
     case "me": return <LazyMe render={({ Me }) => <Me />} />;
     case "offer": return <LazyOffer render={({ OfferView }) => <OfferView offerId={id} changeCode={changeOf(query)} query={query} />} />;
-    case "good": return <LazyOffer render={({ OfferView }) => <OfferView offerId={id} changeCode={null} goodId={item} query={query} />} />;
+    case "good": return <LazyGood render={({ OfferView }) => <OfferView offerId={id} changeCode={null} goodId={item} query={query} />} />;
     case "order": return <LazyOrder render={({ OrderView }) => <OrderView code={tidyOrderCode(id)} fresh={query.get("new") === "1"} asked={query.get("review") === "1"} talking={query.get("talk") === "1"} />} />;
     case "shop": return <LazyShop render={({ ShopView, GivenShop }) => (given && !mirrored ? <GivenShop slug={id} given={given} /> : <ShopView slug={id} previewing={query.has("preview")} mirrored={mirrored} given={given} />)} />;
     case "book": return <LazyBook render={({ BookView }) => <BookView slug={id} query={query} />} />;
@@ -236,6 +239,7 @@ function Page({ path, query }: { path: string; query: URLSearchParams }) {
     case "number": return <LazyLine render={({ NumberView }) => <NumberView code={tidyOrderCode(id)} fresh={query.get("new") === "1"} />} />;
     case "ask": return <LazyCustom render={({ CustomView }) => <CustomView slug={id} query={query} />} />;
     case "table": return <LazyTable render={({ TableView }) => <TableView slug={id} spot={item} />} />;
+    case "present": return <LazyPresent render={({ PresentView }) => <PresentView token={id} />} />;
     case "custom": return <LazyCustom render={({ CustomTicket }) => <CustomTicket code={tidyOrderCode(id)} fresh={query.get("new") === "1"} lost={Number(query.get("lost")) || 0} asked={query.get("review") === "1"} />} />;
     default: return <NotFound />;
   }

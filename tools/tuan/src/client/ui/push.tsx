@@ -34,7 +34,7 @@ async function promo(where: Promo, input: PushInput, action: PushInput["do"] | "
   return state;
 }
 
-export type PushWhere = Promo | { kind: "merchant" } | { kind: "order"; code: string; tail: string } | { kind: "booking"; code: string; tail: string } | { kind: "custom"; code: string; tail: string } | { kind: "line"; code: string; tail: string } | { kind: "mine"; orders: { code: string; tail: string }[] } | { kind: "goods"; goods: Kept[] } | ({ kind: "good" } & Kept) | { kind: "shops"; shops: string[] } | { kind: "shop"; slug: string } | { kind: "opens"; offerId: string };
+export type PushWhere = Promo | { kind: "merchant" } | { kind: "order"; code: string; tail: string } | { kind: "booking"; code: string; tail: string } | { kind: "custom"; code: string; tail: string } | { kind: "line"; code: string; tail: string } | /** (送礼物, T158: its link's end, and how its own page sends it) */ { kind: "present"; code: string; send: (input: PushInput) => Promise<PushState> } | { kind: "mine"; orders: { code: string; tail: string }[] } | { kind: "goods"; goods: Kept[] } | ({ kind: "good" } & Kept) | { kind: "shops"; shops: string[] } | { kind: "shop"; slug: string } | { kind: "opens"; offerId: string };
 
 /** This phone: can be told; can once the app is on its home screen, or out of WeChat; can't (a browser without push, an iPhone too old for it). */
 export function pushCan(): "yes" | "install" | "no" {
@@ -50,8 +50,8 @@ const asked = (where: Exclude<PushWhere, Promo>): boolean => {
   return where.kind === "merchant" ? kept.merchant : where.kind === "mine" ? kept.all : where.kind === "goods" || where.kind === "good" ? kept.goods : kept.orders.includes(refOf(where));
 };
 /** A booking (T80), something made to order (T83) and a number in a line (T85) are noted beside the orders, under names no order's code can be. */
-type Coded = Extract<PushWhere, { kind: "order" | "booking" | "custom" | "line" }>;
-const REFS = { order: "", booking: "b:", custom: "c:", line: "q:" } as const;
+type Coded = Extract<PushWhere, { kind: "order" | "booking" | "custom" | "line" | "present" }>;
+const REFS = { order: "", booking: "b:", custom: "c:", line: "q:", present: "g:" } as const;
 const refOf = (where: Coded): string => REFS[where.kind] + where.code;
 const coded = (where: PushWhere): where is Coded => where.kind in REFS;
 function note(where: PushWhere, on: boolean): void {
@@ -102,6 +102,7 @@ function tell(where: PushWhere, input: PushInput) {
   if (where.kind === "booking") return setBookingPush(where.code, where.tail, input);
   if (where.kind === "custom") return setCustomPush(where.code, where.tail, input);
   if (where.kind === "line") return setLinePush(where.code, where.tail, input);
+  if (where.kind === "present") return where.send(input);
   return setOrderPush(where.code, where.tail, input);
 }
 

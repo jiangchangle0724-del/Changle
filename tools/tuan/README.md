@@ -289,8 +289,9 @@ One HTML file for every page; the address decides what shows. A buyer's pages st
 which address is which page, `src/engine/routes.ts`): the page opened first brings its own, put in by
 the Worker before the app's, so it's drawn whole with the first frame; the other usual ones are
 fetched once the phone has nothing else to do, so going on to them waits for nothing; those few people
-open (在线预约, 排队等位, 定制, a table's own page, the 开店 page), as a link to one is pressed. The build
-(`scripts/build.mjs`) sorts out the rest:
+open (在线预约, 排队等位, 定制, a gift, a table's own page, the 开店 page), as a link to one is pressed. A good's
+own page is drawn by its group buy's (`OfferView`), so its script (`ui/GoodPage.tsx`) brings that one; a group
+buy's page and its checkout do without it (T158). The build (`scripts/build.mjs`) sorts out the rest:
 
 - what several pages share goes in a few files, not a crumb for every pair of them (`GROUPS`);
 - the words are written in one list (`src/client/i18n.ts`) and each goes with the code that says it
@@ -878,6 +879,34 @@ usual cart). `ui/NextCart.tsx`, on the page of an order just placed (`?new=1`):
   tap from its page and how to pay that one (这次一共 3 单).
 * 购物车 says over two carts or more that they're ordered and paid for separately. `tests/e2e/next.spec.ts`.
 
+## 送礼物
+
+An order can be for somebody else (T158, 2026-12-25). At checkout a row says so (送给别人; what's asked of one is
+`ui/GiftPart.tsx`, a script of its own, fetched as it's ticked): who it's for, the card, the wrapping paper. Then either
+
+* **让 TA 自己选**: its giver gets a link to send (`/tuan/g/<gift>`, `ui/Present.tsx`). Whoever it's for finds it wrapped,
+  taps, and sees the card and what's in it, never a price. They say when and how they'd like it (brought too, where its giver
+  said they'd pay for that) and how the shop reaches them. Only then is there an order: in its giver's name, theirs to pay,
+  priced as it stands then (`takePresent` in `src/server/worker.ts`, by the same `putIn` as every order). A code that was used
+  up meanwhile is let go rather than keep them from having it.
+* **我来定**: an order like any other, with who it's for, their number if that's given, and the card.
+
+The rules are `src/engine/present.ts`. Gifts by a link are kept in `presents` (`migrations/0099_presents.sql`,
+`src/server/presents.ts`), who an order is for in `orders.present`. One waits for so long, or until its group buy closes, and is
+gone altogether some time after. If two take it at once, the first has it. Nothing is held for it: what has sold out meanwhile
+is said on both sides, and it's still there once there's more. How much one number may buy (每人限购) is looked at as it's
+wrapped, with what it gave that's still waiting counted, so nobody unwraps what they can't have; and one that's been taken isn't
+one more of its giver's own orders.
+
+Who sees what: anybody with the link, who it's from, the card and what's in it. The number, address and note of whoever takes it
+are for the shop alone; its giver's order says "To the address they gave the shop". Its giver is known by a key only their phone
+has (`x-key`), whoever took it by their number's last four digits, as on an order. The card takes no links, isn't translated and
+never goes to an AI. While nobody has it, its giver can see it as they'll see it, take it back, and ask to be told once it's taken.
+
+The shop reads whose it is, how to reach them and what goes on the card: on its list and the order's card, the packing list, the
+label (their name, and 礼物 where what's owed would be) and the driver's stop, which never asks for money at the door. Its giver's
+name still finds the order, and so does theirs. At an example shop one can be tried like an order: nobody is told.
+
 ## 预约时间
 
 A group buy, or a shop's own goods, may let buyers book the time they pick up or get their order,
@@ -907,8 +936,8 @@ has orders to hand over above it, a tap away (`slotGroups`, `nextSlot`).
 只选哪天 (T157, 2026-12-25): a kitchen that's home all afternoon doesn't mind when somebody comes. 每段多长 has 只选哪天:
 the plan then has one time a day, from its first hour to its last (`oneADay`: its length is the whole stretch), 每段最多 is
 每天最多, and buyers pick the day and nothing else ("选哪天取 · 14:00–18:00 之间来都行"). A full day says 已满 on its own
-button. Today can still be booked after its first hour, while there's as long left as the shop's notice; it's then said
-from when (`Slot.from`, on the quarter hour). The order, the ticket, the calendar file and the pushes keep the whole stretch.
+button. Today can still be booked after its first hour, while there's as long left as the shop's notice; once it's picked, it's
+said from when (`Slot.from`, on the quarter hour). The order, the ticket, the calendar file and the pushes keep the whole stretch.
 
 ## 在线预约
 

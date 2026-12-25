@@ -6,6 +6,7 @@ export interface PageScripts {
   shops: typeof import("./ui/Shops");
   shop: typeof import("./ui/Shop");
   offer: typeof import("./ui/Offer");
+  good: typeof import("./ui/GoodPage");
   order: typeof import("./ui/Order");
   me: typeof import("./ui/Me");
   privacy: typeof import("./ui/Privacy");
@@ -13,6 +14,7 @@ export interface PageScripts {
   line: typeof import("./ui/Line");
   custom: typeof import("./ui/Custom");
   table: typeof import("./ui/TableTop");
+  present: typeof import("./ui/Present");
   sell: typeof import("./ui/Sell");
   hall: typeof import("./ui/Hall");
 }

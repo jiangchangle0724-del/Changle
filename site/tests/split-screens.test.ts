@@ -2034,7 +2034,7 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   eq(
     [graphOf(plan([]), roster, w), graphOf(plan(Array.from({ length: GRAPH.full + 1 }, (_, i) => ({ from: `p${i}`, to: "x", amount: 1 }))), roster, w)],
     [null, null],
-    "nobody pays anybody, or more pay than a picture can hold, paid ones and all: no picture",
+    "nobody pays anybody, or more lines than a ledger's thirty people can have: no picture",
   );
   const one = graphOf(plan([{ from: "a", to: "x", amount: 1 }]), roster, w)!;
   eq([one.nodes.map((n) => [n.id, n.y]), one.edges.length, one.edges[0].label.x > one.nodes[0].x && one.edges[0].label.x < one.nodes[1].x], [[["a", 40], ["x", 40]], 1, true], "one pays one: the two of them level, and the amount between them (there is something to push)");
@@ -2065,34 +2065,118 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   const lop = graphOf(plan([{ from: "a", to: "y", amount: 1 }, { from: "b", to: "y", amount: 1 }, { from: "x", to: "y", amount: 1 }]), roster, w)!;
   const two = graphOf(plan([{ from: "a", to: "x", amount: 1 }, { from: "b", to: "x", amount: 1 }]), roster, w)!;
   eq([lop.nodes.filter((n) => n.side === "to").map((n) => n.y), two.nodes.filter((n) => n.side === "to").map((n) => n.y)], [[112], [76]], "the shorter side sits in the middle of the taller: one paid by three level with the second, one paid by two halfway between them");
-  // your own first, in the plan's order among themselves; and past what a picture holds, only yours are drawn
+  // your own first, in the plan's order among themselves
   const mixed = plan([{ from: "a", to: "x", amount: 1 }, { from: "b", to: "y", amount: 2 }, { from: "y", to: "x", amount: 3 }, { from: "b", to: "x", amount: 4 }]);
   eq([mineFirst(mixed, "b"), mineFirst(mixed, "x"), mineFirst(mixed, undefined)].map((p) => p.steps.map((s) => s.amount)), [[2, 4, 1, 3], [1, 3, 4, 2], [1, 2, 3, 4]], "结清 lists what you pay first, then what comes to you, then the rest");
+  // everybody is in it, however many (Steve, 2026-12-25: the six who pay him were drawn, of fourteen)
   const crowd = plan([...Array.from({ length: 9 }, (_, i) => ({ from: `p${i}`, to: "x", amount: 1 })), { from: "a", to: "y", amount: 5 }]);
-  eq([pictured(crowd, "a").steps.map((s) => s.amount), pictured(crowd, undefined).steps, pictured(mixed, "a") === mixed], [[5], [], true], "ten transfers: only yours are drawn (someone only looking has the list); four: all of them");
+  eq([pictured(crowd) === crowd, pictured(mixed) === mixed, graphOf(crowd, [...roster, ...crowd.steps.map((s) => s.from)], w)!.edges.length], [true, true, 10], "ten transfers, or four: all of them drawn, whoever looks");
+  /** What is wrong with a picture, whatever its kind: `called` says how wide a name is. */
+  const faults = (gr: NonNullable<ReturnType<typeof graphOf>>, called: (id: string) => number = () => 0): string => {
+    const half = GRAPH.labelH / 2;
+    // (where each name is: under its face, or beside it)
+    const names = gr.nodes.map((n) => {
+      const wide = called(n.id);
+      if (n.name === "under") return { l: n.x - wide / 2, r: n.x + wide / 2, t: n.y + n.r + 4, b: n.y + n.r + 18 };
+      return n.name === "before" ? { l: n.x - n.r - 6 - wide, r: n.x - n.r - 6, t: n.y - 7, b: n.y + 7 } : { l: n.x + n.r + 6, r: n.x + n.r + 6 + wide, t: n.y - 7, b: n.y + 7 };
+    });
+    if (gr.nodes.some((n) => n.x - n.r < 0 || n.x + n.r > gr.width || n.y - n.r < 0 || n.y + n.r + (n.name === "under" ? 13.9 : 0) > gr.height)) return "a face outside the picture";
+    if (gr.edges.some(({ label: e }) => e.x - e.w / 2 < 0 || e.x + e.w / 2 > gr.width || e.y - half < 0 || e.y + half > gr.height)) return "an amount outside the picture";
+    if (clashes(gr)) return "two amounts on each other";
+    if (over(gr)) return "an amount on a face";
+    if (gr.edges.some(({ label: e }) => names.some((n) => n.r > n.l && e.x + e.w / 2 > n.l && e.x - e.w / 2 < n.r && e.y + half > n.t && e.y - half < n.b))) return "an amount on a name";
+    if (gr.nodes.some((n, i) => gr.nodes.some((m, k) => k > i && Math.hypot(n.x - m.x, n.y - m.y) < n.r + m.r))) return "a face on another";
+    if (gr.nodes.some((n, i) => names.some((m, k) => k !== i && m.r > m.l && n.x + n.r > m.l && n.x - n.r < m.r && n.y + n.r > m.t && n.y - n.r < m.b))) return "a face on a name";
+    if (names.some((n, i) => names.some((m, k) => k > i && Math.min(n.r, m.r) > Math.max(n.l, m.l) && Math.min(n.b, m.b) > Math.max(n.t, m.t)))) return "a name on another";
+    return "";
+  };
+  const over = (gr: NonNullable<ReturnType<typeof graphOf>>) => gr.edges.some((e) => gr.nodes.some((n) => Math.abs(e.label.x - n.x) < e.label.w / 2 + n.r && Math.abs(e.label.y - n.y) < GRAPH.labelH / 2 + n.r));
+  // a crowd's (Steve, 2026-12-25): fourteen people, two of whom paid for the table. Everybody is there, whoever looks
+  {
+    const fourteen = ["me", "li", "xm", "aj", "lw", "xl", "aq", "af", "kv", "js", "em", "xz", "xy", "le"];
+    const owed = [6660, 5166, 5167, 5166, 5167, 4316];
+    const few = plan([
+      ...owed.map((amount, i) => ({ from: fourteen[2 + i], to: "me", amount })),
+      ...["af", "kv", "js", "em", "xz", "xy", "le"].map((from, i) => ({ from, to: "li", amount: i ? 5100 + i : 218 })),
+    ]);
+    const called = (id: string) => nameWide(id === "me" ? "你" : id === "kv" ? "Bartholomew" : "小美");
+    const gr = graphOf(few, fourteen, () => 61, "me", called)!;
+    const rows = gr.edges.map((e) => e.label.y).sort((a, b) => a - b);
+    const from = (id: string) => gr.nodes.find((n) => n.id === id)!;
+    eq([gr.nodes.length, gr.edges.length, new Set(gr.edges.map((e) => e.label.x + e.label.w / 2)).size, rows.every((v, i) => !i || v - rows[i - 1] >= GRAPH.labelH + 2), crosses(gr), faults(gr, called)], [14, 13, 1, true, 0, ""], "fourteen people, thirteen transfers: all of them drawn, the amounts under each other, no line crossing another");
+    eq([gr.width, gr.height < 560, from("me").y < from("li").y, gr.nodes.filter((n) => n.side === "from").every((n) => n.name === "before"), from("me").name], [GRAPH.width, true, true, true, "under"], "as wide as any picture and no taller than a phone; those who pay you at the top; a name beside its face, and under whoever is paid");
+    const his = gr.edges.filter((e) => e.from.id === "af").map((e) => [e.to.id, e.label.y - e.from.y]);
+    eq(his, [["me", -14], ["li", 14]], "one who pays both has a line to each, over and under the middle of his face, and stands between the two lots");
+    // through one person
+    const one = plan([{ from: "li", to: "me", amount: 31648 }, ...fourteen.slice(2).map((from) => ({ from, to: "li", amount: 5166 }))]);
+    const hub = graphOf(one, fourteen, () => 61, "me", called)!;
+    const [a, h, m] = ["xm", "li", "me"].map((id) => hub.nodes.find((n) => n.id === id)!);
+    eq([hub.nodes.length, hub.edges.length, a.x < h.x && h.x < m.x, h.y === m.y, hub.width < 430, faults(hub, called)], [14, 13, true, true, true, ""], "through one person: twelve on the left, them in the middle, you on the right, all in one picture");
+    // the third of them has paid: his amount has its check, and nobody has moved for it
+    const then = graphOf(plan(one.steps.map((x, i) => (i === 3 ? { ...x, paid: "t0" } : x))), fourteen, (i) => (i === 3 ? 74 : 61), "me", called)!;
+    eq([then.width, then.nodes.map((n) => [n.id, n.x, n.y])], [hub.width, hub.nodes.map((n) => [n.id, n.x, n.y])], "one of them marked as paid: everybody stays where they were");
+    // two have paid you straight, past them: their lines go round, on nobody's face or name
+    const past = plan([...one.steps.slice(0, -2), { from: "xy", to: "me", amount: 5166, paid: "t1" }, { from: "le", to: "me", amount: 5166, paid: "t2" }]);
+    const round = graphOf(past, fourteen, () => 74, "me", called)!;
+    eq([round.edges.filter((e) => e.paid).length, faults(round, called)], [2, ""], "two who paid you straight are still in it, past whoever collects");
+    // one who owes everybody
+    const owes = plan(fourteen.slice(1).map((to) => ({ from: "me", to, amount: 5166 })));
+    const out = graphOf(owes, fourteen, () => 61, "me", called)!;
+    eq([out.edges.length, out.nodes.filter((n) => n.name === "after").length, out.height < 560, crosses(out), faults(out, called)], [13, 13, true, 0, ""], "one who owes thirteen: thirteen on the right, their names beside them too");
+  }
+  // 1,500 big tables, nine to thirty people, some with payments of every kind in them: nobody left out, nothing on anything
+  let lost = "";
+  let big = 0;
+  let longest = 0;
+  for (let seed = 1; seed <= 1500 && !lost; seed++) {
+    const r = rng(seed * 77);
+    const any = <X>(xs: X[]) => xs[Math.floor(r() * xs.length)];
+    const ids = Array.from({ length: 9 + Math.floor(r() * 22) }, (_, i) => `m${i}`);
+    let l = startLedger(`crowd${seed}`, "x", "CAD", ids.map((id) => ({ id, name: id })));
+    const payers = ids.slice(0, 1 + Math.floor(r() * (r() < 0.3 ? ids.length : 5)));
+    let at = 1;
+    for (let i = 2 + Math.floor(r() * 9); i > 0; i--) {
+      const among = r() < 0.6 ? ids : ids.filter(() => r() < 0.6);
+      l = addExpense(l, { id: `e${i}`, at: at++, payer: any(payers), amount: 100 + Math.floor(r() * 90000), note: "", split: { how: "equal", among: among.length ? among : ids } });
+    }
+    if (r() < 0.5) l = { ...l, hub: any(ids) };
+    for (let i = Math.floor(r() * 12); i > 0; i--) {
+      const due = settlement(r() < 0.6 ? l : { ...l, hub: undefined }).steps.filter((x) => !x.paid);
+      const d = due.length && r() < 0.8 ? any(due) : { from: any(ids), to: any(ids), amount: 1 + Math.floor(r() * 9000) };
+      if (d.from !== d.to) l = addTransfer(l, { id: `x${i}`, at: at++, from: d.from, to: d.to, amount: r() < 0.7 ? d.amount : Math.max(1, Math.floor(d.amount * r())) });
+    }
+    const whole = settlement(l);
+    const p = pictured(whole, l);
+    const called = (id: string) => nameWide(["小王", "欧阳娜娜娜", "Bartholomew", "Li", "Haruka"][(ids.indexOf(id) + seed) % 5]);
+    const began = performance.now();
+    const gr = graphOf(p, ids, (i) => 18 + [...money(p.steps[i].amount * (seed % 5 ? 1 : 997), l.currency, "zh")].length * 7.2 + (p.steps[i].paid ? 13 : 0), r() < 0.8 ? any(ids) : undefined, called);
+    longest = Math.max(longest, performance.now() - began);
+    if (p.steps.length > GRAPH.most) big++;
+    if (!gr ? p.steps.length > 0 : gr.edges.length !== p.steps.length || !whole.steps.every((x) => p.steps.includes(x)) || new Set(gr.nodes.map((n) => n.id)).size !== new Set(p.steps.flatMap((x) => [x.from, x.to])).size) lost = `seed ${seed}: somebody left out`;
+    else if (gr && faults(gr, called)) lost = `seed ${seed}: ${faults(gr, called)} (${p.steps.length} lines)`;
+    else if (gr && p.steps.length > GRAPH.most && gr.edges.some((e) => (e.path.match(/-?[\d.]+ -?[\d.]+/g) ?? []).some((x, i, all) => i % 3 === 0 && i && Number(x.split(" ")[0]) < Number(all[i - 3].split(" ")[0])))) lost = `seed ${seed}: a line that turns back (an amount is pushed across by how far right the finger is)`;
+  }
+  eq(lost, "", `1,500 tables of nine to thirty (${big} a crowd's picture): everybody in it, every one of the plan's lines, nothing on anything else`);
+  ok(longest < 250, `the slowest worked out in ${Math.round(longest)} ms`);
   // the plans of 2,000 random ledgers: every face and curve inside the box, every transfer drawn, and amounts clear of each other
   let bad = "";
   let drawn = 0;
   for (let seed = 1; seed <= 2000 && !bad; seed++) {
     const l = randomLedger(seed);
-    const p = pictured(settlement(l), undefined);
+    const p = pictured(settlement(l));
     const gr = graphOf(p, l.members.map((m) => m.id), (i) => 18 + String(p.steps[i].amount).length * 7.2);
-    if (!p.steps.length || p.steps.length > GRAPH.most) {
+    if (!p.steps.length) {
       if (gr) bad = `seed ${seed}: ${p.steps.length} transfers, yet a picture`;
       continue;
     }
     drawn++;
     if (!gr || gr.edges.length !== p.steps.length) bad = `seed ${seed}: a transfer not drawn`;
-    else if (gr.nodes.some((n) => n.x - GRAPH.r < 0 || n.x + GRAPH.r > gr.width || n.y - GRAPH.r < 0 || n.y + GRAPH.r + 14 > gr.height)) bad = `seed ${seed}: a face outside the picture`;
-    else if (gr.edges.some((e) => e.label.y < 0 || e.label.y > gr.height || e.label.x - e.label.w / 2 < 0 || e.label.x + e.label.w / 2 > gr.width)) bad = `seed ${seed}: an amount outside the picture`;
     else if (p.steps.length <= 5 && crosses(gr)) bad = `seed ${seed}: two curves crossing (${p.steps.length} transfers)`;
-    else if (clashes(gr)) bad = `seed ${seed}: two amounts on each other (${p.steps.length} transfers)`;
+    else if (faults(gr)) bad = `seed ${seed}: ${faults(gr)} (${p.steps.length} transfers)`;
   }
   eq(bad, "", `2,000 random ledgers' plans (${drawn} pictured): everything inside the picture, every transfer drawn, no curves crossing up to five transfers (past that some must), no amount on another`);
   // 都转给一个人 (2026-12-20): through one person, with amounts as the page writes them up to the
   // biggest there can be, the one in the middle and the box wide enough that no amount sits on a face
-  const over = (gr: NonNullable<ReturnType<typeof graphOf>>) =>
-    gr.edges.some((e) => gr.nodes.some((n) => Math.abs(e.label.x - n.x) < e.label.w / 2 + GRAPH.r && Math.abs(e.label.y - n.y) < GRAPH.labelH / 2 + GRAPH.r));
   let wrong = "";
   let through = 0;
   for (let seed = 1; seed <= 2000 && !wrong; seed++) {
@@ -2104,12 +2188,8 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
     const width = (i: number) => 18 + [...money(big ? Math.min(p.steps[i].amount * 997, MAX_AMOUNT) : p.steps[i].amount, l.currency, "zh")].length * 7.2;
     const gr = graphOf(p, l.members.map((m) => m.id), width);
     if (!gr) continue;
-    const middle = gr.nodes.filter((n) => Math.abs(n.x - gr.width / 2) < 1);
-    if (middle.length) through++;
-    if (gr.nodes.some((n) => n.x - GRAPH.r < 0 || n.x + GRAPH.r > gr.width)) wrong = `seed ${seed}: a face outside the picture`;
-    else if (gr.edges.some((e) => e.label.x - e.label.w / 2 < 0 || e.label.x + e.label.w / 2 > gr.width)) wrong = `seed ${seed}: an amount outside the picture`;
-    else if (clashes(gr)) wrong = `seed ${seed}: two amounts on each other`;
-    else if (middle.length && over(gr)) wrong = `seed ${seed}: an amount on a face (${gr.width} wide)`;
+    if (p.steps.some((x) => p.steps.some((z) => z.to === x.from))) through++;
+    if (faults(gr)) wrong = `seed ${seed}: ${faults(gr)} (${gr.width} wide)`;
   }
   eq(wrong, "", `2,000 random ledgers settled through one of them (${through} with someone in the middle, a quarter of them in millions): everything inside, no amount on another or on a face`);
   // Whoever has paid stays in it (Steve, 2026-12-22). A ledger the shape of his, eight of them, everyone settling through him: Ben has
@@ -2119,7 +2199,7 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   trip8 = addExpense(trip8, { id: "e1", at: 1, payer: "gu", amount: 9900, note: "蛋糕", split: { how: "exact", amounts: { an: 4200, be: 4100, de: 1600 } } });
   trip8 = { ...addExpense(trip8, { id: "e2", at: 2, payer: "s", amount: 10800, note: "晚饭", split: { how: "exact", amounts: { ca: 1800, de: 4700, ev: 2500, fa: 1800 } } }), hub: "s" };
   const drawnOf = (l: Ledger, me?: string) => {
-    const p = pictured(mineFirst(settlement(l), me), me, l);
+    const p = pictured(mineFirst(settlement(l), me), l);
     const amount = (i: number) => money(p.steps[i].amount, l.currency, "zh");
     const gr = graphOf(p, l.members.map((m) => m.id), (i) => 18 + [...amount(i)].length * 7.2 + (p.steps[i].paid ? 13 : 0), me);
     return { gr, lines: p.steps.map((s, i) => `${nameFor(l, s.from, undefined, "en")}>${nameFor(l, s.to, undefined, "en")} ${amount(i)}${s.paid ? " ✓" : ""}`), column: (side: "from" | "to", x: "side" | "middle") => (gr?.nodes ?? []).filter((n) => n.side === side && Math.abs(n.x - gr!.width / 2) < 1 === (x === "middle")).map((n) => n.id) };
@@ -2167,14 +2247,14 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   eq([sinceSquare(paid).map((t) => t.id), sinceSquare(done).length, sinceSquare(later).length, alongside(later, settlement(later)).length, drawnOf(later, "s").lines.length, drawnOf(later, "s").lines.some((x) => x.endsWith("✓"))], [["t-ev", "t-be"], 7, 0, 0, 7, false], "everyone square, then something new: a new round, with nothing paid in it yet");
   // several from one to the same other: one line, their sum, opened by the latest; paid back by someone who owes again: only in the list
   const twice = addTransfer(addTransfer(trip8, { id: "p1", at: 3, from: "an", to: "s", amount: 1000 }), { id: "p2", at: 4, from: "an", to: "s", amount: 500 });
-  const sums = pictured(settlement(twice), "s", twice);
+  const sums = pictured(settlement(twice), twice);
   eq([sums.steps.filter((x) => x.from === "an").map((x) => [x.amount, x.paid])], [[[2700, undefined], [1500, "p2"]]], "Ann paid in two goes: what he still owes, and beside it one line for both");
   {
     const gr = drawnOf(twice, "s").gr!;
     const [a, b] = gr.edges.filter((e) => e.from.id === "an");
     eq([a.path !== b.path, clashes(gr)], [true, 0], "…the two side by side, each amount clear");
   }
-  const ring = pictured({ steps: [{ from: "a", to: "b", amount: 5 }, { from: "b", to: "x", amount: 5 }], others: [{ kind: "transfer", id: "t1", at: 1, from: "x", to: "a", amount: 5 }], clear: false }, undefined, { ...startLedger("ring01", "x", "CAD", ["a", "b", "x"].map((id) => ({ id, name: id }))), entries: [{ kind: "transfer", id: "t1", at: 1, from: "x", to: "a", amount: 5 }] });
+  const ring = pictured({ steps: [{ from: "a", to: "b", amount: 5 }, { from: "b", to: "x", amount: 5 }], others: [{ kind: "transfer", id: "t1", at: 1, from: "x", to: "a", amount: 5 }], clear: false }, { ...startLedger("ring01", "x", "CAD", ["a", "b", "x"].map((id) => ({ id, name: id }))), entries: [{ kind: "transfer", id: "t1", at: 1, from: "x", to: "a", amount: 5 }] });
   eq(ring.steps.length, 2, "one that would send the picture round in a circle is left to the list under it");
   // 2,000 random ledgers with payments of every kind in them: the plan's own, straight past whoever collects, part of what is owed, anything at all
   let off = "";
@@ -2198,7 +2278,7 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
     const whole = settlement(l);
     const pinned = r() < 0.33 ? whole.others.filter(() => r() < 0.7) : [];
     const plan0 = pinned.length ? { ...whole, steps: pinned.reduce((all, t) => all.toSpliced(Math.floor(r() * (all.length + 1)), 0, { from: t.from, to: t.to, amount: t.amount, paid: t.id }), whole.steps), others: whole.others.filter((t) => !pinned.includes(t)) } : whole;
-    const p = pictured(plan0, me, l);
+    const p = pictured(plan0, l);
     // (names of every length a face can have under it)
     const called = (id: string) => nameWide(["小王", "欧阳娜娜娜", "Bartholomew", "Li", "Haruka"][(ids.indexOf(id) + seed) % 5]);
     const gr = graphOf(p, ids, (i) => 18 + [...money(p.steps[i].amount, l.currency, "zh")].length * 7.2 + (p.steps[i].paid ? 13 : 0), me, called);
@@ -2209,12 +2289,8 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
     pictures++;
     if (p.steps.some((x) => x.paid)) checked++;
     if (gr.edges.length !== p.steps.length) off = `seed ${seed}: a transfer not drawn`;
-    else if (plan0.steps.length <= GRAPH.most && !whole.steps.every((x) => p.steps.includes(x))) off = `seed ${seed}: one of the plan's own left out`;
-    else if (gr.nodes.some((n) => n.x - GRAPH.r < 0 || n.x + GRAPH.r > gr.width || n.y - GRAPH.r < 0 || n.y + GRAPH.r + 13.9 > gr.height)) off = `seed ${seed}: a face outside the picture`;
-    else if (gr.edges.some((e) => e.label.x - e.label.w / 2 < 0 || e.label.x + e.label.w / 2 > gr.width || e.label.y - GRAPH.labelH / 2 < 0 || e.label.y + GRAPH.labelH / 2 > gr.height)) off = `seed ${seed}: an amount outside the picture`;
-    else if (clashes(gr)) off = `seed ${seed}: two amounts on each other (${p.steps.length})`;
-    else if (over(gr)) off = `seed ${seed}: an amount on a face`;
-    else if (gr.edges.some((e) => gr.nodes.some((n) => Math.abs(e.label.x - n.x) < (e.label.w + called(n.id)) / 2 && e.label.y + GRAPH.labelH / 2 > n.y + GRAPH.r + 4 && e.label.y - GRAPH.labelH / 2 < n.y + GRAPH.r + 18))) off = `seed ${seed}: an amount on a name`;
+    else if (!whole.steps.every((x) => p.steps.includes(x))) off = `seed ${seed}: one of the plan's own left out`;
+    else if (faults(gr, called)) off = `seed ${seed}: ${faults(gr, called)} (${p.steps.length})`;
   }
   eq(off, "", `2,000 random ledgers with payments of every kind, a third with ticks kept from another way (${pictures} pictured, ${checked} with some paid): every one of the plan's in it, everything inside, no amount on another, on a face or on a name`);
   eq(

@@ -5846,6 +5846,21 @@ a.split-send-link {
 .split-plan.is-narrow .split-graph-name {
   font-size: var(--text-sm);
 }
+/* (a crowd's: a smaller face with the name beside it, your own the one you see first) */
+.split-graph-mark.is-small {
+  font-size: var(--text-xs);
+}
+.split-graph-node .is-before {
+  text-anchor: end;
+}
+.split-graph-node .is-after {
+  text-anchor: start;
+}
+.split-graph-name.is-me {
+  fill: var(--color-text);
+  color: var(--color-text);
+  font-weight: 800;
+}
 .split-graph-label rect {
   fill: var(--color-raised);
   background: var(--color-raised);

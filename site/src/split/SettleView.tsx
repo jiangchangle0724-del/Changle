@@ -25,7 +25,6 @@ import { CATEGORY_GEL } from "./categories";
 import { alongside, daysLate, expensesOf, graceDay, lateOn, sinceSquare, type Ledger, type Settlement } from "./core";
 import { mineFirst, pictured, SettleGraph, stepKey, useGraph, usePlanLayout, type Line } from "./Flow";
 import { money, percent } from "./format";
-import { GRAPH } from "./graph";
 import { byKind } from "./kinds";
 import { whenText } from "./history";
 import { dayCounted, dueNow, lateDays } from "./interest";
@@ -168,7 +167,7 @@ export function SettleView({
   // the stamp lands only when the last transfer is marked while this page is open; a ledger opened
   // already square just shows it
   // (with whoever has paid already in it, whether that was one of the plan's own transfers or not)
-  const drawn = useMemo(() => pictured(shown, me, ledger), [shown, me, ledger]);
+  const drawn = useMemo(() => pictured(shown, ledger), [shown, ledger]);
   const { graph, pushed, picture, square, stamping } = useGraph(drawn, graphPage);
   usePlanLayout(area, graph, picture, ledger.hub);
   useLayoutEffect(() => {
@@ -379,7 +378,6 @@ export function SettleView({
           lang={lang}
           now={now}
           live={mayChange}
-          part={!!me && shown.steps.length > GRAPH.most}
           onPush={(r) => markPaid(r, "picture")}
           onTap={openLine}
         />

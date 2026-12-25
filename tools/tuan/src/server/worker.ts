@@ -24,6 +24,9 @@
 //   GET  /tuan/api/shops/<slug>               a shop and its group buys
 //   GET  /tuan/api/shops/<slug>/screen        店里的大屏: how its tables stand, the numbers called and those that wait (src/engine/screen.ts)
 //   POST /tuan/api/offers/<id>/orders         place an order (拼单: { from } the public name of the order whose link it came from)
+//   POST /tuan/api/offers/<id>/presents       送礼物: wrap one to give by its link ({ to: { name, words, wrap }, door } and an order without when and where): nothing is ordered yet (src/engine/present.ts)
+//   GET  /tuan/api/presents/<token>           what's in it, never what it cost; its giver's phone (x-key) sees how it stands, whoever took it (x-tail) their ticket
+//   POST /tuan/api/presents/<token>           whoever it's for takes it ({ name, phone, how, pickupId | ruleId, address, slot, note }): an order now; …/open: unwrapped; …/back: its giver takes it back (x-key); …/push: tell the giver's phone
 //   POST /tuan/api/offers/<id>/push           开团提醒我: tell this phone when a group buy put up ahead opens ({ do, sub, lang }), or not any more (src/engine/opens.ts)
 //   GET  /tuan/api/offers/<id>/opens.ics      加到日历: its opening as a calendar file (?lang=en), while it's still to open
 //   GET  /tuan/api/shops/<slug>/pickup.ics    …and when something's to be picked up there (?at=&end=, or ?day=; ?point=): T110
@@ -108,12 +111,12 @@ import { HERE_NOTE_MAX, hereRings, hereShut } from "../engine/here";
 import { timelineOf, type StepKind } from "../engine/timeline";
 import { ASKER_RE, ASKS_PER_NETWORK, ORDER_QUESTIONS, QUESTION_ID_RE, QUESTIONS_KEPT, readAnswer, readQuestion } from "../engine/questions";
 import { GIFT_CODE, GIFT_SENDS_A_DAY, giftUntil, readGift } from "../engine/gifts";
-import { SINCE_HEADER, TAIL_HEADER, type ApiError, type AwayPage, type Same, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodsPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type SeatsPage, type ShopGood, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type RunOrder, type RunPage, type PaymentsPage, type PublicQuestion, type PublicReview, type VisitSaid, type QuestionsPage, type AmountChange, type CheckedPayment, type BulkMoved, type StepsPage, type TalkPage, type AlsoPage, type BadgeMark, type PermitCheck, type BoardMoved, type BoardPage, type BookingCard, type BookingPage, type BookingNow, type LinePage, type LineMoved, type CustomCard, type CustomOffer, type CustomPage, type CustomSetup, type CustomsPage, type MyCustomsPage, type ShopCustom, type ShopCustomPage, type BookingSetup, type BookPage, type ScreenPage, type FloorSales, type MyShop, type ShopFloor, type MyBookingsPage, type Worded, type WordsPage, type CodesSetup, type TablePage, type WantMoved, type AccountOrders, type TopPage, type TopPut, type TakePage, type StockPage, type CostPage, type PicturesPage, type WaitState } from "../api";
+import { KEY_HEADER, SINCE_HEADER, TAIL_HEADER, type ApiError, type AwayPage, type Same, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodsPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type SeatsPage, type ShopGood, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type RunOrder, type RunPage, type PaymentsPage, type PublicQuestion, type PublicReview, type VisitSaid, type QuestionsPage, type AmountChange, type CheckedPayment, type BulkMoved, type StepsPage, type TalkPage, type AlsoPage, type BadgeMark, type PermitCheck, type BoardMoved, type BoardPage, type BookingCard, type BookingPage, type BookingNow, type LinePage, type LineMoved, type CustomCard, type CustomOffer, type CustomPage, type CustomSetup, type CustomsPage, type MyCustomsPage, type ShopCustom, type ShopCustomPage, type BookingSetup, type BookPage, type ScreenPage, type FloorSales, type MyShop, type ShopFloor, type MyBookingsPage, type Worded, type WordsPage, type CodesSetup, type TablePage, type WantMoved, type AccountOrders, type TopPage, type TopPut, type TakePage, type StockPage, type CostPage, type PicturesPage, type WaitState, type PresentPage } from "../api";
 import { BASE } from "../base";
 import { appliedNotice, decidedNotice, readApplication, readDecision, type NewApplication } from "../engine/apply";
 import { changedFields, planEdit, type Used } from "../engine/edit";
 import { looksPersonal } from "../engine/personal";
-import { GIVE_LENGTH, GIVE_RE, ITEM_RE, makeCode, OFFER_LENGTH, OFFER_RE, ORDER_LENGTH, ORDER_RE, PHOTO_RE, SLUG_RE, SPOT_RE, tidyOrderCode } from "../engine/ids";
+import { GIVE_LENGTH, GIVE_RE, ITEM_RE, makeCode, OFFER_LENGTH, OFFER_RE, ORDER_LENGTH, ORDER_RE, PHOTO_RE, PRESENT_LENGTH, PRESENT_RE, SLUG_RE, SPOT_RE, tidyOrderCode } from "../engine/ids";
 import { KEEPS, readHas } from "../engine/has";
 import { BUYER_PAGES, buyerPage, merchantRoute, USUAL_PAGES } from "../engine/routes";
 import { GIVE_MS, GIVES_MAX, readGive, takenNotice, yoursNotice, type Give } from "../engine/give";
@@ -121,15 +124,17 @@ import { hotRanks, repeatShare } from "../engine/hot";
 import { CODE_RE, codeDeal, spendSteps, typedCode } from "../engine/deals";
 import { dollars, finalGoods, MILLI, WEIGHT_MAX } from "../engine/money";
 import { isArea, type PickupFilter, type PickupMatch } from "../engine/areas";
-import { hadOn, perDay } from "../engine/days";
+import { hadOn, perDay, timesFor } from "../engine/days";
 import { weekdayOf } from "../engine/slots";
 import { ARRIVED_NOTE_MAX, ITEMS_MAX } from "../engine/offer";
 import { awayLeft, isAway, readAway } from "../engine/away";
 import { DOOR_DAYS, DOOR_MAX } from "../engine/place";
-import { bookedPlaces, type BookedOrder, isOpen, KEY_RE, leftOf, LINES_MAX, onSale, orderLimits, quoteOf, sameQuote, takeOrder, TRACK_MAX, without, type Refused } from "../engine/order";
-import { talkMessage, runMessage, seatMessage, shopBookingMessage, shopCustomMessage, customMessage, bookingMessage, lineMessage, shopLineMessage, shopTableMessage, actedMessage, byDay, hereMessage, issueAnswerMessage, issueMessage, joinMessage, newOrderMessage, orderMessage, PUSH_SENDS_MAX, questionMessage, readLang, readSub, type OrderEvent } from "../engine/push";
+import { bookedPlaces, type BookedOrder, isOpen, KEY_RE, leftOf, LINES_MAX, NOTE_MAX, onSale, orderLimits, quoteOf, sameQuote, takeGoods, takeOrder, taxesOn, TRACK_MAX, without, type Refused } from "../engine/order";
+import { talkMessage, runMessage, seatMessage, shopBookingMessage, shopCustomMessage, customMessage, bookingMessage, lineMessage, shopLineMessage, shopTableMessage, actedMessage, byDay, hereMessage, issueAnswerMessage, issueMessage, joinMessage, newOrderMessage, orderMessage, presentMessage, PUSH_SENDS_MAX, questionMessage, readLang, readSub, type OrderEvent } from "../engine/push";
 import { labelAt } from "../engine/label";
 import { phoneDigits, phoneKey, TAIL_RE, tailOf } from "../engine/phone";
+import { askedOf, comesFor, PRESENT_NAME, presentRef, presentState, presentUntil, PRESENTS_PER_PHONE, readTo, type PresentTo } from "../engine/present";
+import { readTip } from "../engine/tax";
 import { vancouverHour, vancouverDay, vancouverTime } from "../engine/time";
 import { pickedDays } from "../engine/top";
 import { photosOf, readLook } from "../engine/look";
@@ -140,7 +145,7 @@ import { cleanLine, cleanLines } from "../engine/text";
 import { revOf, revOfAccount, shopPasts, type ShopPast } from "./past";
 import { askedLang, inLang, langOf, WORD_MAX } from "../engine/words";
 import { suggestSlug } from "../engine/slug";
-import { SOURCES, weighed, type Item, type OfferBook, type Order, type Shop, type Source } from "../engine/types";
+import { fullName, SOURCES, weighed, type DeliveryRule, type Item, type OfferBook, type Order, type Shop, type Source } from "../engine/types";
 import { awayOf, cardOf, offerPage, orderPage, stateOf } from "../engine/view";
 import { buyerBadges, healthOf, shopBadges } from "../engine/badges";
 import { opensAhead, opensIcs, OPENS_PER_OFFER } from "../engine/opens";
@@ -174,6 +179,7 @@ import { everIn, keepWritten, listsToWrite, whoIsIn } from "./write";
 import { clearDemoVisits, freshenDemos, freshenSamples, freshenTalk, samplesSold } from "./demo";
 import { addTalk, answeredOf, clearTalks, sawPaid, sawTalk, talkOf, talkPageOf, talksOfOffer } from "./talks";
 import { clearDemoBookings, newestOf, takenAtShops, bookingByCode, bookingByKey, bookingsBetween, bookingsByCodes, bookingsSoon, boardsToday, broughtOf, changeBooking, countsOf, floorHoursOf, floorRowsOf, heldOf, insertBooking, lastStay, markBookingsTold, pastOf, ownPlanOf, planAt, planOf, savePlan, stayOf, toComeOf, type BoardToday } from "./bookings";
+import { insertPresent, presentAt, presentBack, presentByKey, presentsWaiting, presentOpened, presentTaken, clearPresents, type Present, type PresentOrder } from "./presents";
 import { giveAt, givesOf, givesWaiting, insertGive, renewGive, sawGive, takeGive } from "./give";
 import { costOrder, readCosts } from "../engine/cost";
 import { isOut, readChanges, stockOrder } from "../engine/stock";
@@ -454,6 +460,8 @@ const STATUS: Record<ApiErrorCode, number> = {
   // (定制, T83)
   ask: 400, choices: 400, days: 400, ways: 400, answers: 409, words: 400, day: 409, gone: 409,
   less: 400,
+  // (送礼物, T158)
+  to: 400, cardlink: 400, tophone: 400,
   demo: 409, closed: 409, soldout: 409, perbuyer: 409, many: 409, helper: 409, helpers: 409, full: 409, paid: 409, cancelled: 409, busy: 409, inuse: 409, sold: 409, taken: 409, applied: 409, decided: 409, given: 409, over: 409, notyet: 409, reviewed: 409, late: 409, issued: 409, photo: 400,
   limit: 429, locked: 429,
   failed: 500,
@@ -1035,8 +1043,8 @@ async function deskOf(db: D1Database, shop: Shop, who: Who, { role, rights }: No
       const place = places.get(order.pickupId ?? order.ruleId ?? "") ?? null;
       const kind = order.rule?.kind ?? place?.kind;
       const wrote = said.get(order.code);
-      const { name = "", note } = who.look ? lookOrder(order, kind) : merchantOrder(order, role, rights, kind);
-      return deskOrder(order, { name, note }, issues.has(order.code), place, wrote && who.look && !order.sample ? { ...wrote, words: "" } : wrote, claimed.get(order.code));
+      const { name = "", note, to } = who.look ? lookOrder(order, kind) : merchantOrder(order, role, rights, kind);
+      return deskOrder(order, { name, note, to }, issues.has(order.code), place, wrote && who.look && !order.sample ? { ...wrote, words: "" } : wrote, claimed.get(order.code));
     }),
     ...(runs.length ? { runs: runs.map((run) => ({ ...howFar(run), mine: run.account === who.id })) } : {}),
     ...(made ? { made } : {}),
@@ -1090,8 +1098,9 @@ async function runPage(db: D1Database, shop: Shop, who: Who, { role, rights }: M
     })), ...orders.map((order: BookedOrder): RunOrder => {
       const kind = order.rule?.kind ?? "area";
       const seen = who.look ? lookOrder(order, kind) : merchantOrder(order, role, rights, kind);
+      const { name = "", phone = "", to } = seen;
       return {
-        code: order.code, offerId: order.offerId, seq: order.seq, rev: order.rev, name: seen.name ?? "", phone: seen.phone ?? "", address: seen.address ?? "", note: seen.note, area: order.rule?.label ?? "",
+        code: order.code, offerId: order.offerId, seq: order.seq, rev: order.rev, ...comesFor({ name, phone, to }), ...(to ? { gift: { from: name, phone, words: to.words } } : {}), address: seen.address ?? "", note: askedOf(seen), area: order.rule?.label ?? "",
         slotAt: order.slotAt ?? null, slotEnd: order.slotEnd ?? null, due: dueOf(order), weigh: order.final === null, paidAt: order.paidAt, pickedAt: order.pickedAt, gone: order.status === "cancelled",
         here: offers.get(order.offerId)?.here ?? true, lines: order.lines.map(({ name, unit, qty, actual }) => ({ name, unit, qty: actual ?? qty })),
       };
@@ -1443,6 +1452,31 @@ async function placeOrder(req: Request, env: Env, ctx: ExecutionContext | undefi
   // (a code is guessed at no faster here than at checkout's check)
   const typed = typedCode(input.code);
   if (typed !== null && (await used(db, `code:${net}`, now)) >= WRONG_PER_NETWORK) return refuse("limit");
+  // 送礼物 (T158): for somebody else, when and where said here by whoever gives it
+  const to = input.to === undefined || input.to === null ? null : readTo(input.to);
+  if (to && !to.ok) return refuse(to.error);
+  const placed = await putIn(env, ctx, offerId, input as PlacedInput, {
+    initial, net, sample, to: to && { ...to.to, took: false, note: "" },
+    whose: account && { id: account.id, own: async (shopId) => account.owner || (await memberRole(db, shopId, account.email)) !== null },
+  }, now);
+  return placed instanceof Response ? placed : json(placed.page satisfies OrderPage, placed.fresh ? 201 : 200);
+}
+
+type PlacedInput = Record<string, unknown> & { key: string };
+interface Placing {
+  /** the group buy, as it was read a moment ago */
+  initial: OfferBook | null;
+  net: string;
+  sample: boolean;
+  /** the account it's placed from, if any; and whether that's one of the shop's own people */
+  whose: { id: string; own: (shopId: string) => Promise<boolean> } | null;
+  to: PresentTo | null;
+}
+/** An order put in, with everybody told who should be; what's wrong with it, as the phone hears it, else. */
+async function putIn(env: Env, ctx: ExecutionContext | undefined, offerId: string, input: PlacedInput, { initial, net, sample, whose, to }: Placing, now: number): Promise<{ page: OrderPage; fresh: boolean } | Response> {
+  const db = env.DB;
+  const phone = phoneDigits(input.phone);
+  const typed = typedCode(input.code);
 
   // Keep the original request digest with its key in the same insert, even if the order is later edited.
   // Object member order doesn't matter. Arrays keep their order.
@@ -1466,9 +1500,10 @@ async function placeOrder(req: Request, env: Env, ctx: ExecutionContext | undefi
       // A legacy key has no digest to verify. Never return an unverified order.
       if (again.client_key !== storedKey) return refuse("inuse");
       const order = await orderByCode(db, again.code);
-      return order ? json((await withOwn(db, book, order, now)) satisfies OrderPage) : refuse("busy");
+      return order ? { page: await withOwn(db, book, order, now), fresh: false } : refuse("busy");
     }
-    const taken = takeOrder(input, book, now, had);
+    // (送礼物, T158: how much one number may have was looked at as it was wrapped)
+    const taken = takeOrder(input, book, now, to?.took ? { ...had, orders: 0, items: new Map() } : had);
     if (!taken.ok && taken.error === "code") await bump(db, `code:${net}`, now);
     if (!taken.ok) return refused(taken);
     // Cached checkouts omit quote. An explicit null or incomplete quote still needs confirmation.
@@ -1485,12 +1520,12 @@ async function placeOrder(req: Request, env: Env, ctx: ExecutionContext | undefi
 
     const code = makeCode(rand, ORDER_LENGTH);
     // (a code's uses are kept to as the order goes in: two orders at once can't both have its last)
-    const { inserted, first } = await insertOrder(db, offerId, storedKey, taken, code, limits, now, taken.dealCode ? codeDeal(book.deals, taken.dealCode) : null, book.offer.slots?.cap ?? 0, taken.dealCode === STAMP_CODE ? stamp : null, taken.dealCode === GIFT_CODE ? gift : null, invitedBy, source, book, sample);
+    const { inserted, first } = await insertOrder(db, offerId, storedKey, taken, code, limits, now, taken.dealCode ? codeDeal(book.deals, taken.dealCode) : null, book.offer.slots?.cap ?? 0, taken.dealCode === STAMP_CODE ? stamp : null, taken.dealCode === GIFT_CODE ? gift : null, invitedBy, source, book, sample, to);
     if (inserted) {
       const noted = async () => {
         // (its account's too, to be found from any phone signed in to it; without that it's still an order)
         // (热门 15: one of the shop's own people isn't somebody who wanted it)
-        if (account) await keepAccount(db, code, account.id, account.owner || (await memberRole(db, book.shop.id, account.email)) !== null).catch((e) => missed("order account", e, [code, e]));
+        if (whose) await keepAccount(db, code, whose.id, await whose.own(book.shop.id)).catch((e) => missed("order account", e, [code, e]));
         // (and the goods in it that came of 热门 15, as the phone says)
         const top = Array.isArray(input.top) ? input.top.filter((id): id is string => typeof id === "string" && ITEM_RE.test(id)) : [];
         if (top.length) await noteTopSale(db, code, top, now).catch((e) => missed("top sale", e, [code, e]));
@@ -1506,7 +1541,7 @@ async function placeOrder(req: Request, env: Env, ctx: ExecutionContext | undefi
         // (and the phones of the shop's people that asked are told at once, the same way; and the friend's whose link it was)
         if (!book.shop.demo) await afterwards(ctx, tellMerchants(env, book, order, now, first));
         if (invitedBy && !book.shop.demo) await afterwards(ctx, tellInviter(env, book, invitedBy, order, now));
-        return json((await withOwn(db, book, order, now)) satisfies OrderPage, 201);
+        return { page: await withOwn(db, book, order, now), fresh: true };
       }
     }
     // it didn't go in (something ran out a moment ago, or it arrived twice at once): read again and say which
@@ -1552,6 +1587,201 @@ async function seeAccountOrders(req: Request, env: Env, ctx: ExecutionContext | 
   if (held.length) await claimOrders(env.DB, held.map((card) => card.code), asked.who.id);
   const orders = await ordersOfAccount(env.DB, asked.who.id, MINE_MAX);
   return json({ orders: orders.map(({ phone, ...order }) => ({ ...order, tail: tailOf(phone) })) } satisfies AccountOrders);
+}
+
+// ---------- 送礼物 (T158): a gift given by its link (src/engine/present.ts, src/server/presents.ts) ----------
+
+/** The areas and the post a gift may go by: what its goods come to enough for, where its giver pays for that. */
+const presentRules = (book: OfferBook, goods: number, door: boolean): DeliveryRule[] => (door ? book.rules.filter((rule) => goods >= rule.min) : []);
+
+/** One is wrapped: nothing is ordered yet. Checked as an order is, when and where aside. */
+async function wrapPresent(req: Request, env: Env, ctx: ExecutionContext | undefined, offerId: string, now: number): Promise<Response> {
+  const db = env.DB;
+  const book = await publicBook(db, offerId);
+  if (!book) return refuse("notfound");
+  // 下单先登录: as for an order (nobody's at an example shop)
+  const account = book.shop.demo ? null : await buyerOf(req, env, ctx, now);
+  if (account instanceof Response) return account;
+  const input = await body(req, ORDER_BODY_MAX);
+  if (!input || typeof input.key !== "string" || !KEY_RE.test(input.key)) return refuse("bad");
+  const net = await networkOf(req);
+  if ((await bump(db, `order:${net}`, now)) > ORDERS_PER_NETWORK) return refuse("limit");
+  const giver = async (one: Present, status: number) => {
+    const page = await presentPage(db, one, "giver", now);
+    return page ? json(page satisfies PresentPage, status) : refuse("notfound");
+  };
+  const again = await presentByKey(db, input.key);
+  if (again) return again.offerId === offerId ? giver(again, 200) : refuse("inuse");
+  const to = readTo(input.to);
+  if (!to.ok) return refuse(to.error);
+  const typed = typedCode(input.code);
+  if (typed !== null && (await used(db, `code:${net}`, now)) >= WRONG_PER_NETWORK) return refuse("limit");
+  const phone = phoneDigits(input.phone);
+  const proof = typed === STAMP_CODE || typed === GIFT_CODE ? proofOf(input) : null;
+  const coupon = typed === GIFT_CODE && typeof input.gift === "string" && GIFT_ID_RE.test(input.gift) ? input.gift : null;
+  const [{ had }, waiting] = await Promise.all([before(db, offerId, orderLimits(book.offer.kind, now), phone && phoneKey(phone), null, typed, proof, coupon ? { id: coupon, now } : null, false, now), presentsWaiting(db, offerId, phone ?? "", now)]);
+  if (waiting.n >= PRESENTS_PER_PHONE) return refuse("many");
+  // (its own orders are no reason not to give one; what it gave that's still to be taken counts toward 每人限购, so nobody unwraps what they can't have)
+  const taken = takeGoods(input, book, now, { ...had, orders: 0, items: new Map([...had.items, ...waiting.items].map(([id]) => [id, (had.items.get(id) ?? 0) + (waiting.items.get(id) ?? 0)])) });
+  if (!taken.ok) {
+    if (taken.error === "code") await bump(db, `code:${net}`, now);
+    return refused(taken);
+  }
+  const { basics, tax } = taken;
+  const tip = readTip(input.tip, tax, basics.goods - basics.off);
+  if (tip === "bad") return refuse("bad");
+  const door = input.door === true;
+  if (!book.points.length && !presentRules(book, basics.goods, door).length) return refuse("how");
+  const { gst, pst } = taxesOn(basics, tax, 0);
+  const kept: PresentOrder = {
+    name: basics.name, phone: basics.phone, wechat: basics.wechat, note: basics.note,
+    lines: basics.lines.map(({ itemId, qty }) => ({ itemId, qty })),
+    // (what it comes to as it's wrapped, to say so; it's charged as it stands once it's taken)
+    about: basics.goods - basics.off + gst + pst + tip,
+    ...(tip ? { tip } : {}),
+    ...(basics.dealCode ? { code: basics.dealCode, ...(proof ? { proof } : {}), ...(coupon ? { gift: coupon } : {}) } : {}),
+    ...(typeof input.source === "string" && (SOURCES as readonly string[]).includes(input.source) ? { source: input.source } : {}),
+    ...(Array.isArray(input.top) ? { top: input.top.filter((id) => typeof id === "string" && ITEM_RE.test(id)).slice(0, LINES_MAX) } : {}),
+  };
+  const own = !!account && (account.owner || (await memberRole(db, book.shop.id, account.email)) !== null);
+  const token = makeCode(rand, PRESENT_LENGTH, true);
+  await insertPresent(db, { token, key: input.key, offerId, account: account?.id ?? null, own, input: kept, giver: basics.name, toName: to.to.name, words: to.to.words, wrap: to.wrap, door }, now);
+  // (sent twice at once, it's the first)
+  const one = await presentByKey(db, input.key);
+  return one ? giver(one, 201) : refuse("busy");
+}
+
+/** Who asks after a gift: its giver's phone, by the key it made; whoever took it, by their number's last four; or anybody with its link. */
+async function presentFor(req: Request, db: D1Database, one: Present, now: number): Promise<"giver" | "taker" | null | Response> {
+  if (req.headers.get(KEY_HEADER) === one.key) return "giver";
+  const tail = req.headers.get(TAIL_HEADER);
+  if (!tail || !one.orderCode) return null;
+  const network = `find:${await networkOf(req)}`;
+  if ((await used(db, network, now)) >= WRONG_PER_NETWORK) return refuse("limit");
+  const error = await checkTail(db, network, one.orderCode, tail, (await orderByCode(db, one.orderCode))?.to?.phone, now);
+  return error ? refuse(error) : "taker";
+}
+
+/** A gift's page, as whoever asks may see it: what's in it, never what it cost. */
+async function presentPage(db: D1Database, one: Present, as: "giver" | "taker" | null, now: number): Promise<PresentPage | null> {
+  const [book, order] = await Promise.all([loadBook(db, one.offerId), one.orderCode ? orderByCode(db, one.orderCode) : null]);
+  if (!book) return null;
+  const { shop, offer } = book;
+  const { wechat, phone, email, instagram, color, logo } = shop.look;
+  const until = presentUntil(one.createdAt, offer.kind === "group" ? offer.closesAt : null);
+  const state = presentState(one, until, now);
+  const items = new Map(book.items.map((item) => [item.id, item]));
+  const goods = order
+    ? order.lines.map(({ itemId, name, unit, qty }) => ({ name, unit, qty, photo: items.get(itemId)?.photo ?? null }))
+    : one.input.lines.flatMap(({ itemId, qty }) => {
+        const item = items.get(itemId);
+        return item ? [{ name: fullName(item), unit: item.unit, qty, photo: item.photo }] : [];
+      });
+  // (still to be taken: can it be, just now? A code used up meanwhile doesn't stop it)
+  const priced = state === "wrapped" ? takeGoods({ ...one.input, code: "" }, book, now) : null;
+  const can = priced?.ok && as !== "giver" ? await offerData(db, offer.id, now, book) : null;
+  const wants = new Map(one.input.lines.map(({ itemId, qty }) => [itemId, qty]));
+  const mine = order && as === "taker" ? await withOwn(db, book, order, now) : null;
+  return {
+    token: one.token, state, from: one.giver, to: one.toName, words: one.words, wrap: one.wrap, until, goods,
+    shop: { slug: shop.slug, name: shop.name, demo: !!shop.demo, color, logo, ...(wechat || phone || email || instagram ? { look: { wechat, phone, email, instagram } } : {}) },
+    offer: { id: offer.id, kind: offer.kind },
+    ...(can && priced?.ok
+      ? {
+          take: {
+            points: can.points,
+            rules: presentRules(book, priced.basics.goods, one.door).map(({ id, kind, label, hours }) => ({ id, kind, label, hours })),
+            slots: can.slots && timesFor(can.slots, can.items.flatMap((item) => (wants.has(item.id) ? [{ ...item, want: wants.get(item.id) }] : []))),
+          },
+        }
+      : {}),
+    ...(priced && !priced.ok ? { trouble: priced.error === "closed" ? ("closed" as const) : ("soldout" as const) } : {}),
+    ...(mine && order
+      ? {
+          ticket: {
+            code: order.code, seq: order.seq, status: order.status, how: order.how, post: mine.rule?.kind === "post", address: order.address, slot: mine.order.slot, track: order.track, picked: order.pickedAt !== null,
+            name: order.to?.name ?? one.toName, point: mine.point, rule: mine.rule && { label: mine.rule.label, hours: mine.rule.hours }, arrived: offer.arrived,
+            ...(mine.door === undefined ? {} : { door: mine.door }), ...(mine.run ? { run: mine.run } : {}),
+          },
+        }
+      : {}),
+    ...(as === "giver"
+      ? { mine: { openedAt: one.openedAt, takenAt: one.takenAt, goods: typeof one.input.about === "number" ? one.input.about : 0, order: order && { code: order.code, tail: tailOf(order.phone) } } }
+      : {}),
+    now,
+  };
+}
+
+async function seePresent(req: Request, db: D1Database, token: string, now: number): Promise<Response> {
+  const one = await presentAt(db, token);
+  if (!one) return refuse("notfound");
+  const as = await presentFor(req, db, one, now);
+  if (as instanceof Response) return as;
+  const page = await presentPage(db, one, as, now);
+  return page ? json(page satisfies PresentPage) : refuse("notfound");
+}
+
+/** Unwrapped (`open`), or taken back by its giver (`back`: only while nobody has taken it). */
+async function movePresent(req: Request, db: D1Database, token: string, move: "open" | "back", now: number): Promise<Response> {
+  const one = await presentAt(db, token);
+  if (!one) return refuse("notfound");
+  const giver = req.headers.get(KEY_HEADER) === one.key;
+  if (move === "back") {
+    if (!giver) return refuse("forbidden");
+    if (!(await presentBack(db, token, now))) return refuse("taken");
+  } else if (!giver && one.backAt === null) await presentOpened(db, token, now);
+  return seePresent(req, db, token, now);
+}
+
+/** Taken by whoever it's for, who says when and where: from here on it's an order, its giver's to pay, and both are told. */
+async function takePresent(req: Request, env: Env, ctx: ExecutionContext | undefined, token: string, now: number): Promise<Response> {
+  const db = env.DB;
+  const input = await body(req, ORDER_BODY_MAX);
+  if (!input) return refuse("bad");
+  const net = await networkOf(req);
+  if ((await bump(db, `order:${net}`, now)) > ORDERS_PER_NETWORK) return refuse("limit");
+  const one = await presentAt(db, token);
+  const book = one && (await publicBook(db, one.offerId));
+  if (!one || !book) return refuse("notfound");
+  const state = presentState(one, presentUntil(one.createdAt, book.offer.kind === "group" ? book.offer.closesAt : null), now);
+  if (state !== "wrapped") return refuse(state === "taken" ? "taken" : "over");
+  const name = cleanLine(input.name, PRESENT_NAME);
+  const phone = phoneDigits(input.phone);
+  if (!name) return refuse("name");
+  if (!phone) return refuse("phone");
+  if (input.how === "delivery" && !one.door) return refuse("how");
+  const { how, pickupId, ruleId, address, slot } = input;
+  const { about: _about, ...order } = one.input;
+  const put = (code: unknown) =>
+    putIn(env, ctx, one.offerId, { ...order, code, key: `present-${token}`, how, pickupId, ruleId, address, slot }, {
+      initial: book, net, sample: false, whose: one.account ? { id: one.account, own: async () => one.own } : null,
+      to: { name, phone, words: one.words, took: true, note: cleanLines(input.note, NOTE_MAX) },
+    }, now);
+  let placed = await put(order.code);
+  // (its coupon was used up, or withdrawn, while it lay there: that's no reason for them not to have it)
+  if (placed instanceof Response && order.code && ((await placed.clone().json()) as ApiError).error.startsWith("code")) placed = await put("");
+  if (placed instanceof Response) return ((await placed.clone().json()) as ApiError).error === "inuse" ? refuse("taken") : placed;
+  const { code } = placed.page.order;
+  const made = await orderByCode(db, code);
+  // (its link was sent on, and two took it at once: whoever was first has it. One who sent it twice has it too)
+  if (made?.to?.phone !== phone || made.to.name !== name) return refuse("taken");
+  if (placed.fresh || !(await presentAt(db, token))?.orderCode) await presentTaken(db, token, code, presentRef(token), now);
+  if (placed.fresh && !book.shop.demo) await afterwards(ctx, tellGiver(env, book, made, now));
+  const fresh = await presentAt(db, token);
+  const page = fresh && (await presentPage(db, fresh, "taker", now));
+  return page ? json(page satisfies PresentPage, 201) : refuse("busy");
+}
+/** The giver's phones that asked: it's been taken. */
+async function tellGiver(env: Env, book: OfferBook, order: Order, now: number): Promise<void> {
+  const subs = await subsOf(env.DB, "order", [order.code]);
+  await sendPushes(env, subs.map((sub) => ({ sub, message: presentMessage(sub.lang, book, order.code, shortName(order.to?.name ?? "")) })), now);
+}
+/** 收下了就告诉我: the giver's phone hears once it's taken (and of its order after that, as its own page would have it). */
+async function presentPush(req: Request, env: Env, token: string, now: number): Promise<Response> {
+  const one = await presentAt(env.DB, token);
+  if (!one || req.headers.get(KEY_HEADER) !== one.key) return refuse("notfound");
+  const book = await loadBook(env.DB, one.offerId);
+  return book?.shop.demo ? refuse("demo") : pushSwitch(req, env, "order", one.orderCode ?? presentRef(token), now);
 }
 
 /** The most a code check's body may be. */
@@ -2157,6 +2387,8 @@ async function changeOrder(req: Request, db: D1Database, code: string, now: numb
     const { book, order } = at;
     const why = shut(book, order, now);
     if (why) return refuse(why);
+    // (送礼物, T158: when and where are whose it is to say; its giver may still call it off)
+    if (order.to?.took) return refuse("forbidden");
     // (集点卡 and 店铺券: the order itself shows this phone holds one of the number's orders; a coupon it has stays its own)
     const typedNow = typedCode(input.code);
     const gift = typedNow === GIFT_CODE ? (typeof input.gift === "string" && GIFT_ID_RE.test(input.gift) ? input.gift : (order.giftId ?? null)) : null;
@@ -4774,6 +5006,26 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
   if (n === 2 && (a === "b" || a === "q") && ORDER_RE.test(tidyOrderCode(b))) return shell(env, url, null, 200);
   // 定制 (T83): the same of a request; and the page to ask on, with what the shop makes in it
   if (n === 2 && a === "c" && ORDER_RE.test(tidyOrderCode(b))) return shell(env, url, null, 200);
+  // 送礼物 (T158): sent on, its link's card says who it's from and shows it wrapped, not what's in it
+  if (n === 2 && a === "g" && PRESENT_RE.test(b)) {
+    let one: Present | null = null;
+    let boot: Awaited<ReturnType<typeof bootOf>>;
+    try {
+      await ensureSchema(env.DB);
+      one = await presentAt(env.DB, b);
+      if (one) boot = await bootOf(env.DB, async () => {
+        const data = await presentPage(env.DB, one!, null, Date.now());
+        return data && { path: `/presents/${b}`, data };
+      }, "/g/:present");
+    } catch (e) {
+      missed("page /g/:present", e, errorKind(e));
+      return shell(env, url, null, 200);
+    }
+    if (!one) return shell(env, url, null, 404);
+    const lang = askedLang(req.headers.get("accept-language"));
+    const [title, line] = lang === "en" ? [`A gift from ${one.giver}`, "Tap to open it"] : [`${one.giver} 送你一份礼物`, "点开拆礼物 · Tap to open"];
+    return shell(env, url, title, 200, false, { goods: [], photo: null, line, image: `${url.origin}${BASE}/share/present.jpg` }, undefined, boot);
+  }
   if (n === 3 && a === "s" && SLUG_RE.test(b) && parts[2] === "custom") {
     let data: CustomOffer | null = null;
     try {
@@ -4993,6 +5245,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
   if (a === "offers" && OFFER_RE.test(b ?? "")) {
     if (n === 2 && get) return seeOffer(db, b, now);
     if (n === 3 && c === "orders" && post) return placeOrder(req, env, ctx, b, now);
+    if (n === 3 && c === "presents" && post) return wrapPresent(req, env, ctx, b, now);
     if (n === 3 && c === "push" && post) return opensPush(req, env, b, now);
     if (n === 3 && c === "opens.ics" && get) return opensCalendar(db, url, b, now);
     if (n === 4 && c === "goods" && ITEM_RE.test(d ?? "") && get) return seeGood(db, url, b, d);
@@ -5000,6 +5253,12 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (n === 5 && c === "goods" && ITEM_RE.test(d ?? "") && parts[4] === "wait" && post) return waitFor(req, env, b, d, now);
     if (n === 3 && c === "code" && post) return checkCode(req, db, b, now);
     if (n === 4 && c === "invites" && ORDER_REF_RE.test(d ?? "") && get) return seeInvite(db, b, d);
+  }
+  // 送礼物 (T158)
+  if (a === "presents" && PRESENT_RE.test(b ?? "")) {
+    if (n === 2) return get ? seePresent(req, db, b, now) : takePresent(req, env, ctx, b, now);
+    if (n === 3 && post && (c === "open" || c === "back")) return movePresent(req, db, b, c, now);
+    if (n === 3 && post && c === "push") return presentPush(req, env, b, now);
   }
   if (n === 2 && a === "orders" && b === "mine" && post) return seeMine(req, db, now);
   if (n === 2 && a === "orders" && b === "account" && post) return seeAccountOrders(req, env, ctx, now);
@@ -5383,6 +5642,8 @@ export default {
       // 示例店每天都像在开门 (T145): their sample orders are this week's, the newest this hour's
       if (!_event.scheduledTime || samplesDue(_event.scheduledTime)) await freshenSamples(env.DB, Date.now()).catch((e) => missed("demo samples", e, "failed"));
       // 休息几天 (T112): whose days off end today, told once, at four in the afternoon (23:00 UTC), in time to take one more
+      // 送礼物 (T158): those nobody took go, a month after their time (at twenty to seven in the morning, UTC: the day's first run has the most to do)
+      if (_event.scheduledTime && Math.floor((_event.scheduledTime % 86_400_000) / 600_000) === 40) await clearPresents(env.DB, Date.now()).catch((e) => missed("gifts cleanup", e, "failed"));
       if (_event.scheduledTime && Math.floor((_event.scheduledTime % 86_400_000) / 600_000) === 138) await remindBack(env, _event.scheduledTime).catch((e) => missed("back tomorrow", e));
       // 热门 15: the best sellers, counted once a day, and each hour there's been an order while a month isn't a busy one
       const hourly = !daily && _event.scheduledTime % 3_600_000 < 600_000;

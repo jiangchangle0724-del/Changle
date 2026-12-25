@@ -13,6 +13,7 @@ import { lineAmount } from "../../engine/money";
 import { fullName, weighed } from "../../engine/types";
 import { QUESTION_MAX } from "../../engine/questions";
 import { ApiFail, askQuestion, getHome, getShop, keepGood, keptGoods, photoUrl } from "../api";
+import { came } from "../came";
 import { keptToo } from "./push";
 import { amountOf, leftText, packPrice, soldWords, t, whenText } from "../i18n";
 import { multiText, Perks } from "./Deals";
@@ -27,6 +28,7 @@ import { NextOne } from "./Opens";
 import { firstFree, Slip } from "./Slip";
 import { usePickup } from "./Ways";
 import { WaitButton } from "./Wait";
+import { OfferView } from "./Offer";
 import { Allergens, brandStyle, CopyButton, IconCheck, IconClock, IconNext, IconShare, initial, Keep, KindIcon, kindWord, money, Note, Price, priceSuffix, qtyText, Roll, Sheet, Stepper, TopBar, Translated, Was } from "./common";
 
 /** Orders a good needs before its page says how many it has had. */
@@ -531,3 +533,7 @@ function AskSheet({ offerId, itemId, name, onClose, onAsked }: { offerId: string
     </Sheet>
   );
 }
+
+// (drawn by its group buy's page, whose cart and checkout it has: OfferView with a good to show)
+came("good", { GoodPage, GoodGone, OfferView });
+export { OfferView };

@@ -272,3 +272,19 @@ test("a shop whose buyers pick only the day: set once, a day tapped is all there
   await expect(next.locator(".slot-day").last()).toBeDisabled();
   await expect(next.locator(".slot-day").last()).toContainText("已满");
 });
+
+test("今天已经开始了：先写的是每天的时间，选了今天，两处都从现在写起", async ({ browser, request }) => {
+  const { slug } = await kitchen(request, { days: [0, 1, 2, 3, 4, 5, 6], from: 0, to: 1425, length: 1425, cap: 0, lead: 0, ahead: 3 });
+  const page = await phone(browser);
+  await page.goto(`/tuan/s/${slug}`);
+  await tile(page, PORK).locator("button.add").click();
+  await page.locator(".dock").getByRole("link", { name: "去结算" }).click();
+  const when = page.locator(".checkout-part", { has: page.locator(".slot-days") });
+  await expect(when).toContainText("00:00–23:45 之间来都行");
+  const today = page.locator(".slot-day", { hasText: "今天" });
+  test.skip((await today.count()) === 0, "too late in the day for any of it to be left");
+  await today.click();
+  await expect(when).not.toContainText("00:00–23:45");
+  const from = /(\d\d:\d\d)–23:45/.exec(await when.innerText())![1];
+  await expect(page.locator(".dock-when")).toContainText(`今天 ${from}–23:45`);
+});

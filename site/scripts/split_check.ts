@@ -96,6 +96,8 @@
  *                                           aside), from 结清's picture and from its list, each with a way back; whoever
  *                                           has paid stays where they were in the picture, one paid past whoever collects
  *                                           goes round them; everyone square, the picture is under the seal
+ *   npx tsx scripts/split_check.ts crowd    结清's picture of a table of fourteen: everybody in it and every transfer, nothing on
+ *                                           anything else, by a view link too, through one person too, one pushed across
  *   npx tsx scripts/split_check.ts hub      都转给一个人: one tap, and it goes to who fronted the most (or has been collecting);
  *                                           换人 has only those who should collect; one paid already changes nothing
  *   npx tsx scripts/split_check.ts carry    what is unpaid in one ledger brought to the next (Carry.tsx): asked about over the
@@ -164,7 +166,7 @@ import { say, W, type Word } from "../src/split/words";
 type Lang = "zh" | "en";
 const args = process.argv.slice(2);
 const flag = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "members", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "say", "monthly", "count", "table", "movein", "trips", "moment", "graph", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "own", "begin", "ticket", "place", "kept", "tick", "held", "undo", "hub", "carry", "late", "thanks", "everyone", "ownmail", "auto", "worst", "faces", "push", "turn", "speed"].includes(a)) ?? "all";
+const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "members", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "say", "monthly", "count", "table", "movein", "trips", "moment", "graph", "crowd", "next", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "own", "begin", "ticket", "place", "kept", "tick", "held", "undo", "hub", "carry", "late", "thanks", "everyone", "ownmail", "auto", "worst", "faces", "push", "turn", "speed"].includes(a)) ?? "all";
 const base = flag("--base") ?? "http://127.0.0.1:5173";
 const out = flag("--out") ?? join(tmpdir(), "split-check");
 mkdirSync(out, { recursive: true });
@@ -5990,6 +5992,115 @@ async function graphing() {
   await a.close();
 }
 
+// ---------- crowd: 结清关系图 of a big table ----------
+/**
+ * A big table (Steve, 2026-12-25: fourteen of them, and only the six who pay him in the picture). Everybody is in it,
+ * whoever looks: names beside their faces, the amounts under each other, nothing on anything else, whole on a phone's
+ * screen; an amount pushed across is paid and stays; through one person the same; by a 查看链接 the same; in English on
+ * the narrowest phone; axe.
+ */
+async function crowding() {
+  if (!local) {
+    console.log("crowd: skipped (it starts a ledger, so it needs the server on this machine)");
+    return;
+  }
+  const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const a = await phone(393, 852, "zh");
+  await a.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const pa = await open(a, true);
+  const others = ["小美", "阿杰", "老王", "小林", "阿强", "阿芳", "Kevin", "Jason", "Bartholomew", "欧阳娜娜", "小雨", "Leo", "小周"];
+  await start(pa, "跨年大餐", others);
+  await pa.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held[0].made === true`);
+  await spend(pa, "723");
+  await button(pa, "addExpense").click();
+  await pa.locator(".split-add-hint", { hasText: t("sentenceOpen") }).click();
+  await pa.getByRole("dialog").locator("textarea").fill("晚饭 516.60 小美付的 大家平分");
+  await pa.getByRole("dialog").locator("textarea").press("Enter");
+  await closed(pa);
+  await button(pa, "done").click();
+  await pa.locator(".split-keys").waitFor({ state: "hidden" });
+  await pa.getByRole("tab", { name: t("settle") }).click();
+  /** who is drawn, the lines, and whatever lies on something else (as it is on the glass) */
+  const seen = (page: Page) =>
+    page.locator("svg.split-graph").evaluate((svg) => {
+      const boxes = [...svg.querySelectorAll(".split-graph-dot, .split-graph-name, .split-graph-label > rect:first-child")].map((e) => ({ e, r: e.getBoundingClientRect() }));
+      const on: string[] = [];
+      for (let i = 0; i < boxes.length; i++)
+        for (let j = i + 1; j < boxes.length; j++) {
+          const [p, q] = [boxes[i].r, boxes[j].r];
+          if (Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1) on.push(`${boxes[i].e.textContent || boxes[i].e.getAttribute("class")} / ${boxes[j].e.textContent || boxes[j].e.getAttribute("class")}`);
+        }
+      const all = svg.getBoundingClientRect();
+      return {
+        names: [...svg.querySelectorAll(".split-graph-name")].map((n) => n.textContent ?? ""),
+        lines: svg.querySelectorAll(".split-graph-edge").length,
+        paid: svg.querySelectorAll(".split-graph-label.is-paid").length,
+        on,
+        inside: boxes.every(({ r }) => r.left >= -0.5 && r.right <= window.innerWidth + 0.5),
+        tall: Math.round(all.height),
+        small: Math.round(Math.min(...[...svg.querySelectorAll("text")].map((x) => (parseFloat(getComputedStyle(x).fontSize) * all.width) / (svg as SVGSVGElement).viewBox.baseVal.width)) * 10) / 10,
+      };
+    });
+  await pa.locator("svg.split-graph").waitFor();
+  await nap(400);
+  const few = await seen(pa);
+  const rows = await pa.locator(".split-due").count();
+  ok(few.names.length === 14 && new Set(few.names).size === 14 && few.lines === rows && rows === 13, `fourteen at the table: all of them in the picture (${few.names.length}), and every one of its ${rows} transfers (${few.lines})`);
+  ok(!few.on.length && few.inside && few.tall < 600, `nothing on anything else${few.on.length ? `: ${few.on.slice(0, 4).join("; ")}` : ""}, inside the page, and whole on a phone's screen (${few.tall}px tall)`);
+  ok((await pa.getByText("图里只画").count()) === 0, "nothing under it says that somebody was left out");
+  await pa.screenshot({ path: join(out, "crowd-zh-393x852.png") });
+  const found = (await new AxeBuilder({ page: pa }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${JSON.stringify(n.target)}`));
+  ok(!found.length, `nothing found by axe${found.length ? `\n     ${found.slice(0, 4).join("\n     ")}` : ""}`);
+  // someone who only looks, by the link: the same picture (it was none at all)
+  await button(pa, "viewLink").click();
+  await pa.getByRole("dialog").getByRole("button", { name: re(t("copyLink")) }).first().click();
+  const link = (await pa.evaluate(() => navigator.clipboard.readText())).split("\n").pop() ?? "";
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  const b = await phone(360, 740, "zh");
+  const pb = await b.newPage();
+  watch(pb, true);
+  await pb.goto(link);
+  await pb.getByRole("tab", { name: t("settle") }).click();
+  await pb.locator("svg.split-graph").waitFor();
+  await nap(400);
+  const looked = await seen(pb);
+  ok(looked.names.length === 14 && looked.lines === 13 && !looked.on.length && looked.inside, `by a 查看链接, on a smaller phone: the same fourteen and thirteen (${looked.names.length}, ${looked.lines})${looked.on.length ? `: ${looked.on.slice(0, 4).join("; ")}` : ""}`);
+  await b.close();
+  // through one person
+  await pa.getByRole("button", { name: t("wayHub"), exact: true }).or(pa.getByRole("radio", { name: t("wayHub"), exact: true })).or(pa.getByRole("tab", { name: t("wayHub"), exact: true })).first().click();
+  await nap(1200);
+  const one = await seen(pa);
+  ok(one.names.length === 14 && one.lines === 13 && !one.on.length && one.inside && one.small >= 10, `都转给一个人: all fourteen again${one.on.length ? `: ${one.on.slice(0, 4).join("; ")}` : ""}, nothing smaller than ${one.small}px`);
+  await pa.evaluate(() => window.scrollTo(0, 0));
+  await pa.screenshot({ path: join(out, "crowd-one-zh-393x852.png") });
+  await pa.setViewportSize({ width: 320, height: 568 });
+  await nap(400);
+  const narrow = await seen(pa);
+  ok(!narrow.on.length && narrow.inside, `on the narrowest phone too${narrow.on.length ? `: ${narrow.on.slice(0, 4).join("; ")}` : ""}`);
+  await pa.screenshot({ path: join(out, "crowd-one-zh-320x568.png") });
+  await pa.setViewportSize({ width: 393, height: 852 });
+  await nap(300);
+  // an amount in the middle of them, pushed across by a finger: that one is paid, and everybody stays
+  const pill = pa.locator(".split-graph-label[data-push]").nth(6);
+  const key = await pill.getAttribute("data-push");
+  await pa.evaluate(() => window.scrollTo(0, 0));
+  const at = (await pill.locator("rect").first().boundingBox())!;
+  const f = await finger(pa);
+  const [x, y] = [at.x + at.width / 2, at.y + at.height / 2];
+  await f.down(x, y);
+  await f.to(x + 12, y, 2, 16);
+  await f.to(x + 118, y + 4, 9, 16);
+  await pa.screenshot({ path: join(out, "crowd-push-zh-393x852.png") });
+  await nap(120);
+  await f.up();
+  await nap(900);
+  const after = await seen(pa);
+  ok(after.paid === 1 && after.names.length === 14 && after.lines === 13 && !after.on.length && (await pa.locator(`.split-graph-label[data-push='${key}']`).count()) === 0, `one of them pushed across: paid, checked, and all fourteen still there (${after.paid} paid, ${after.names.length})`);
+  await pa.screenshot({ path: join(out, "crowd-paid-zh-393x852.png") });
+  await a.close();
+}
+
 // ---------- hub: 都转给一个人 ----------
 /**
  * 都转给一个人 (Steve, 2026-12-20): under 结清's heading, 最少几笔 or 都转给一个人. One tap on the second and
@@ -11149,6 +11260,7 @@ if (what === "all" || what === "movein") await movingIn();
 if (what === "all" || what === "trips") await trips();
 if (what === "all" || what === "moment") await upToAFinger(momenting);
 if (what === "all" || what === "graph") await upToAFinger(graphing);
+if (what === "all" || what === "crowd") await upToAFinger(crowding);
 if (what === "all" || what === "next") await upToAFinger(nexting);
 if (what === "all" || what === "code") await upToAFinger(coding);
 if (what === "all" || what === "review") await upToAFinger(reviewing);

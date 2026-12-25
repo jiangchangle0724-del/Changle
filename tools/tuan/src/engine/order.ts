@@ -165,11 +165,12 @@ export const TRACK_MAX = 60;
 /** What a merchant typed to find an order is in its name or its code, or, with no letters and three
  * digits or more, in its phone: a code's digits never find someone else's phone. `plain`: how texts are compared
  * (陈 finds 陳: src/client/alike.ts). */
-export function orderFound(typed: string, order: { name: string; code: string; phone: string }, plain: (text: string) => string = asCompared): boolean {
+export function orderFound(typed: string, order: { name: string; code: string; phone: string; /** 送礼物 (T158): or who it's for */ to?: { name: string; phone: string } }, plain: (text: string) => string = asCompared): boolean {
   const words = plain(typed).trim();
-  if (!words || plain(order.name).includes(words) || order.code.toLowerCase().includes(words)) return true;
+  const [names, phones] = [[order.name, order.to?.name ?? ""], [order.phone, order.to?.phone ?? ""]];
+  if (!words || names.some((name) => plain(name).includes(words)) || order.code.toLowerCase().includes(words)) return true;
   const digits = words.replace(/\D/g, "");
-  return !/\p{L}/u.test(words) && digits.length >= 3 && order.phone.replace(/\D/g, "").includes(digits);
+  return !/\p{L}/u.test(words) && digits.length >= 3 && phones.some((phone) => phone.replace(/\D/g, "").includes(digits));
 }
 
 /** A Canadian postal code, in any case, with or without its space: what a mailing address can't do without. */
@@ -263,10 +264,10 @@ export const deliveryFee = (rule: Pick<DeliveryRule, "fee" | "freeFrom">, goods:
 export const leftOf = (item: Pick<Item, "stock" | "sold">): number | null => (item.stock === null ? null : Math.max(0, item.stock - item.sold));
 
 /**
- * Check and price what a phone sent. `had`: what this buyer (by phone number) already has in
- * orders that stand, for the limits on one buyer (the server looks it up: src/server/store.ts).
+ * The first half of taking an order: who's ordering, what, and what it comes to before how it gets there. Enough for a gift
+ * (送礼物, T158) as it's wrapped, whose when and where are still to be said.
  */
-export function takeOrder(input: unknown, book: OfferBook, now: number, had: Before = NOTHING): Taken | Refused {
+export function takeGoods(input: unknown, book: OfferBook, now: number, had: Before = NOTHING) {
   if (!input || typeof input !== "object" || Array.isArray(input)) return refuse("bad");
   const raw = input as Record<string, unknown>;
   if (!isOpen(book, now)) return refuse("closed");
@@ -341,18 +342,36 @@ export function takeOrder(input: unknown, book: OfferBook, now: number, had: Bef
     if (code.once && uses.mine > 0) return refuse("codeonce");
   }
   const { off, applied } = dealsFor(book.deals, left, code);
+  const basics = { name, phone, phoneKey: phoneKey(phone), wechat, note, lines, goods, off: goods - left + off, deals: [...multi, ...applied], dealCode: code?.code ?? "", pieces: piecesOf(lines) };
+  return { ok: true as const, raw, basics, ordered, want, weighedGoods, tax };
+}
+
+/** 税 (T73): what's charged on goods like these, brought for `fee`, and the rates it's charged at. */
+export function taxesOn({ lines, off }: Pick<Taken, "lines" | "off">, tax: Parameters<typeof ratesOf>[0], fee: number) {
+  const rates = ratesOf(tax);
+  return { ...taxesOf(lines.map((line) => ({ amount: lineAmount(line.price, line.qty), taxed: line.taxed ?? 0 })), off, fee, rates), rates };
+}
+
+/**
+ * Check and price what a phone sent. `had`: what this buyer (by phone number) already has in
+ * orders that stand, for the limits on one buyer (the server looks it up: src/server/store.ts).
+ */
+export function takeOrder(input: unknown, book: OfferBook, now: number, had: Before = NOTHING): Taken | Refused {
+  const read = takeGoods(input, book, now, had);
+  if (!read.ok) return read;
+  const { raw, basics, ordered, want, weighedGoods, tax } = read;
+  const { goods, lines } = basics;
 
   // ---- how it gets to the buyer, and when (预约时间: none for what's mailed) ----
   const previous = had.previous;
   const kept = !!previous && raw.how === previous.how
     && (raw.how === "pickup" ? raw.pickupId === previous.pickupId : raw.ruleId === previous.ruleId)
     && (raw.slot === undefined || raw.slot === (previous.slotAt ?? null));
-  const taken = { kept, ok: true as const, name, phone, phoneKey: phoneKey(phone), wechat, note, lines, goods, off: goods - left + off, deals: [...multi, ...applied], dealCode: code?.code ?? "", pieces: piecesOf(lines) };
+  const taken = { kept, ok: true as const, ...basics };
   // 小费 (T73): whole cents, at a shop that takes them, no more than the goods after what comes off
   const tip = readTip(raw.tip, tax, goods - taken.off);
   if (tip === "bad") return refuse("bad");
-  const rates = ratesOf(tax);
-  const charged = (fee: number) => ({ ...taxesOf(lines.map((line) => ({ amount: lineAmount(line.price, line.qty), taxed: line.taxed ?? 0 })), taken.off, fee, rates), tip, rates });
+  const charged = (fee: number) => ({ ...taxesOn(basics, tax, fee), tip });
   const when = (mailed: boolean): { at: number; end: number } | null | Refused => {
     // 哪几天有 (T155): a day all of it can be had; an order that keeps its time keeps what it has, and takes more of what's had then
     const items = new Map(book.items.map((item) => [item.id, item]));
