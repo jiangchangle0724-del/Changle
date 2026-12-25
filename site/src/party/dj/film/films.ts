@@ -7,11 +7,15 @@ import { cutOf, DANCE_BEATS, danceRate, DANCER_DIR, DANCES, type Look } from "..
 export type FilmId = { id: string; dance: string; wears: string; looks: readonly Look[]; /** slowly, for when no song plays */ idle?: boolean };
 export const FILMS: readonly FilmId[] = [
   { id: "silk-ballet", dance: "ballet3", wears: "silk-red", looks: ["sweet"], idle: true },
+  { id: "cloud-ballet", dance: "ballet3", wears: "cloud", looks: ["sweet"] },
+  { id: "silk-shenyun", dance: "shenyun5", wears: "silk-red", looks: ["sweet"] },
   { id: "cloud-shenyun", dance: "shenyun5", wears: "cloud", looks: ["sweet"] },
   { id: "party-rumba", dance: "rumba", wears: "party", looks: ["party"] },
   { id: "party-salsa", dance: "salsa_side", wears: "party", looks: ["party"] },
+  { id: "party-samba", dance: "samba", wears: "party", looks: ["party"] },
   { id: "club-wave", dance: "bodywave", wears: "club", looks: ["club"] },
   { id: "club-itsme", dance: "itsme4", wears: "club", looks: ["club"] },
+  { id: "club-itsme5", dance: "itsme5", wears: "club", looks: ["club"] },
 ];
 /** Which making of the films this is, in their addresses (tests/dancer-film.test.ts says what to write when they've changed). */
 export const FILMS_MADE = "afd7d416";
