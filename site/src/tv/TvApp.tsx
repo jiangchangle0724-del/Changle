@@ -5,6 +5,7 @@ import { track } from "../lib/track";
 import { holdBackground, startBackground, stopBackground } from "../lib/music";
 import { audioRunning, onAudioState, soundBlocked, tryAudio, unlockAudio } from "../lib/sfx";
 import { fetchInfo, isCode, lastShown, newCode, saveShown } from "../online/config";
+import { howToMirror } from "../online/mirror";
 import { SeatFace } from "../online/People";
 import { NetGame } from "../online/games/NetGame";
 import { RoomProvider, useRoom } from "../online/RoomContext";
@@ -258,7 +259,8 @@ function TvUpright({ gate, play, turn, onWay }: { gate: Gate; play: boolean; /**
         <div className="tv-turn">
           <Smartphone className="tv-turn-icon" size={24} strokeWidth={2} aria-hidden="true" />
           <span className="tv-turn-text">
-            <strong>{zh ? "横过来拿，画面才够大" : "Hold it sideways for the full picture"}</strong>
+            <strong>{zh ? "投到电视，再横过来拿" : "Put it on the TV, then hold it sideways"}</strong>
+            <small>{howToMirror(zh)}</small>
             <small>{zh ? "锁了屏幕方向的话，先解开" : "If rotation is locked, unlock it first"}</small>
           </span>
         </div>

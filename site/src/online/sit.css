@@ -68,6 +68,7 @@
 /* ---------- pressed, and the table's own file isn't here yet: a slow line (door.ts) ---------- */
 .join[data-going="code"] .code-boxes span,
 .join[data-going="new"] .join-open,
+.join[data-going="tv"] .join-tv,
 .join[data-going="back"] .sit-back {
   opacity: 0.6;
   transition: opacity var(--dur-enter) var(--dur-emphasis);
@@ -75,6 +76,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .join[data-going="code"] .code-boxes span,
   .join[data-going="new"] .join-open,
+  .join[data-going="tv"] .join-tv,
   .join[data-going="back"] .sit-back {
     animation: sit-wait calc(2 * var(--dur-emphasis)) ease-in-out var(--dur-emphasis) infinite alternate;
   }
@@ -114,7 +116,8 @@
   text-decoration: none;
 }
 .sit-back,
-.join-open {
+.join-open,
+.join-tv {
   position: relative;
 }
 .sit-back {
