@@ -170,6 +170,15 @@ export const asDone = (x: unknown): true | null => (isRecord(x) && x.ok === true
 /** 催一下 by mail: the server's "it went out" (tools/split/src/room/protocol.ts, Reminded). */
 export const asReminded = (x: unknown): true | null => (isRecord(x) && x.sent === true ? true : null);
 
+/** What came of a reminder to one of several (tools/split/src/room/protocol.ts, ReminderCame). */
+const REMINDER_CAME = ["sent", "again", "limit", "today", "settled", "to", "mail"] as const;
+export type ReminderCame = (typeof REMINDER_CAME)[number];
+/** 提醒所有还没转的人: what came of each, by person (RemindedAll there); null when what came isn't that. */
+export function asRemindedAll(x: unknown): Record<string, ReminderCame> | null {
+  if (!isRecord(x) || !isRecord(x.reminded)) return null;
+  return Object.fromEntries(Object.entries(x.reminded).flatMap(([who, came]) => (REMINDER_CAME.some((c) => c === came) ? [[who, came as ReminderCame]] : [])));
+}
+
 const isAddress = (x: unknown): x is Address => isRecord(x) && isText(x.ledger) && isText(x.member) && isText(x.name) && isText(x.email) && (!x.email || isEmail(x.email));
 /** 大家的邮箱: the emails the signed-in account wrote down, and whether it thanks for a payment by itself (tools/split/src/room/protocol.ts, MyPeople); null when what came isn't that. Any in it that isn't an email of someone's is left out. */
 export function asBook(x: unknown): { people: Address[]; on: boolean } | null {

@@ -2483,9 +2483,10 @@ html[data-split-turn="down"]::view-transition-new(root) {
   object-fit: contain;
 }
 /* 过几天没转加利息 (Late.tsx): one line under the list, as quiet as it is optional; late, its hourglass is the colour of what is owed.
-   And 大家的邮箱 (Mails.tsx), a line like it */
+   And 提醒还没转的人 (RemindAll.tsx) over it and 大家的邮箱 (Mails.tsx) under it, lines like it */
 .split-late,
-.split-mails-row {
+.split-mails-row,
+.split-all-row {
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -2500,7 +2501,8 @@ html[data-split-turn="down"]::view-transition-new(root) {
   text-align: start;
 }
 .split-late:active:not(p),
-.split-mails-row:active {
+.split-mails-row:active,
+.split-all-row:active {
   background: var(--color-raised);
 }
 /* (on 成员's sheet it stands out from the sheet, as it does from the page) */
@@ -2508,7 +2510,8 @@ html[data-split-turn="down"]::view-transition-new(root) {
   background: var(--color-raised);
 }
 .split-late > svg,
-.split-mails-row > svg {
+.split-mails-row > svg,
+.split-all-row > svg {
   flex: none;
   width: var(--space-6);
   height: var(--space-6);
@@ -5236,6 +5239,55 @@ a.split-send-link {
 }
 .split-mails-look:not([hidden]) {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+/* (one button when there is no share sheet to hand it to: as wide as the two) */
+.split-mails-look > .split-pair:not(:has(> :nth-child(2))) {
+  grid-template-columns: 1fr;
+}
+/* 提醒还没转的人 (RemindAll.tsx): the same lines, with who and how much first, and a switch at the end of each */
+.split-all-list > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-3);
+}
+.split-all-list > li > .split-note {
+  grid-column: 1 / -1;
+}
+.split-all-list .split-mail-name {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  color: var(--color-text);
+  font-size: var(--text-md);
+  font-weight: 700;
+}
+.split-all-list .split-mail-name > b {
+  flex: none;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.split-all-list .split-mail-name > .is-owed {
+  color: var(--color-success);
+}
+.split-all-list .split-mail > input {
+  font-weight: 400;
+}
+/* (one whose mail won't go: quieter, and still theirs to read) */
+.split-all-list > .is-out .split-mail-name,
+.split-all-list > .is-out .split-mail-name > b,
+.split-all-list > .is-out .split-mail > input {
+  color: var(--color-text-2);
+}
+.split-all-row > svg:first-child {
+  color: var(--gel);
+}
+.split-all-signin {
+  display: grid;
+  justify-items: start;
   gap: var(--space-2);
 }
 /* one person's email, on a transfer and on a payment */
