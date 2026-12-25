@@ -13,7 +13,7 @@ export const DRUM_MS = 3600;
 /** and by then, whatever a phone was doing, it's on the throne */
 const CROWN_MS = DRUM_MS + 9500;
 /** a phone that came to it after the big screen (behind.ts) is there with it again by then: the king is waited for */
-const CAUGHT_UP_MS = DRUM_MS + 7500;
+const CAUGHT_UP_MS = DRUM_MS + 7900;
 const TOSS_MS = 5200;
 
 export type Beat = "deal" | "drum" | "crown" | "order" | "call" | "toss";
@@ -92,7 +92,7 @@ export function useKingShow(v: KingView, me: string | null, behind = 0) {
             : beat === "toss" && v.revolt
               ? { at: "toss", king, rebel: v.revolt.who, wins: v.revolt.wins, wait: late / 1000 }
               : // (the king sealed it himself, a moment before anyone read it: his lamps wait for the big screen's)
-                { at: "call", king, called, lag: me === king ? 0 : UNROLL, wait: me === king ? late / 1000 : 0 };
+                { at: "call", king, called, lag: me === king ? 0 : UNROLL, wait: me === king && late ? UNROLL + late / 1000 : 0 };
 
   return {
     guests: guests.filter((g) => v.inRound.includes(g.id)),

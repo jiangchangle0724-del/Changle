@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { reduced } from "../../lib/anim";
 import { feelOn, type Feel } from "../../lib/feel";
 import { Flat, type FlatRef } from "./Flat";
-import { giveUp3D, testSharp, want3D } from "./gl";
+import { giveUp3D, struggled3D, testSharp, want3D } from "./gl";
 import { placeOf } from "./place";
 import { playCue, playDrum } from "./sound";
 import type { Booted } from "./stage/boot";
@@ -184,7 +184,7 @@ export function Court({
           if (!(await mine.tryOut())) {
             mine.stop();
             if (gone) return;
-            giveUp3D();
+            struggled3D();
             return setMode("flat");
           }
         }
