@@ -130,7 +130,7 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
-- 2026-12-25 猜歌名: a song that's stuck on its way no longer stops the table; three covers that were missing (#2528)
+- 2026-12-25 猜歌名: a song that's stuck on its way no longer stops the table; three covers that were missing (#2530)
 - 2026-12-25 猜歌名 on an iPhone: the pad ticks at a table too, however long the finger rests; a swipe asks for no sound (#2527)
 - 2026-12-25 The iPhone's finger: a Mac that stalls no longer ends the walk (#2525)
 - 2026-12-25 猜歌名: a tap on the record beside the middle one turns to it, and doesn't start the one in the middle (#2522)
