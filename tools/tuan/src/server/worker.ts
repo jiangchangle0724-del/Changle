@@ -162,7 +162,8 @@ import { copiesOf, customPhotoKey, mediumFits, photoId, photoKey, issuePhotoKey,
 import { serveMedia } from "./media";
 import { flush, notify, notifyReviews } from "./notify";
 import { actPass, askReviews, askVisits, dropSub, keepGoodSub, keepOpenSub, keepShopSub, keepSub, pushKeys, readActPass, remindBack, remindOpens, remindSlots, sendPushes, tellGifts, subsOf, KEEPERS_PER_RUN, tellKeepers, tellMornings, tellShopKeepers, testHostOf, announceArrival, tellArrived, REVIEW_PHONES_PER_RUN, type PushKind } from "./push";
-import { clearDemoVisits, freshenDemos } from "./demo";
+import { goodsTogether, samplesDue, soldBefore, waysTogether } from "../engine/samples";
+import { clearDemoVisits, freshenDemos, freshenSamples, freshenTalk, samplesSold } from "./demo";
 import { addTalk, answeredOf, clearTalks, sawTalk, talkOf, talkPageOf, talksOfOffer } from "./talks";
 import { clearDemoBookings, newestOf, takenAtShops, bookingByCode, bookingByKey, bookingsBetween, bookingsByCodes, bookingsSoon, boardsToday, broughtOf, changeBooking, countsOf, floorHoursOf, floorRowsOf, heldOf, insertBooking, lastStay, markBookingsTold, pastOf, ownPlanOf, planAt, planOf, savePlan, stayOf, toComeOf, type BoardToday } from "./bookings";
 import { giveAt, givesOf, givesWaiting, insertGive, renewGive, sawGive, takeGive } from "./give";
@@ -1169,11 +1170,20 @@ async function myReport(db: D1Database, who: Who, slug: string, url: URL, now: n
   if (asked !== "day" && asked !== "week" && asked !== "month") return refuse("bad");
   const [since, from] = [reportSince(asked, now), reportFrom(asked, now)];
   // (定制, T84: a cake agreed on is a sale like any other, on the day of the yes)
-  const [days, made, goods, cakes, sources, floor] = await Promise.all([
-    reportDaysOf(db, shop.id, since), customDaysOf(db, shop.id, since), reportGoodsOf(db, shop.id, from, REPORT_GOODS), customGoodsOf(db, shop.id, from, REPORT_GOODS), reportSourcesOf(db, shop.id, from), floorSales(db, shop, asked, now),
+  const [days, made, goods, cakes, sources, floor, samples] = await Promise.all([
+    reportDaysOf(db, shop.id, since), customDaysOf(db, shop.id, since), reportGoodsOf(db, shop.id, from, REPORT_GOODS), customGoodsOf(db, shop.id, from, REPORT_GOODS), reportSourcesOf(db, shop.id, from), floorSales(db, shop, asked, now), shop.demo ? samplesSold(db, shop.id) : [],
   ]);
-  const sold = [...goods, ...cakes].sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name)).slice(0, REPORT_GOODS);
-  return json({ name: shop.name, report: reportOf([...days, ...made], asked, now), goods: sold, sources, ...(floor ? { floor } : {}), now } satisfies ReportPage);
+  // (示例店, T145: what an example shop sold before this week is made up, of its samples over again)
+  const past = soldBefore(shop.id, samples, vancouverDay(since), vancouverDay(from), now);
+  return json({
+    name: shop.name,
+    report: reportOf([...days, ...made, ...past.days], asked, now),
+    goods: goodsTogether([...goods, ...cakes, ...past.goods]).slice(0, REPORT_GOODS),
+    sources: waysTogether([...sources, ...past.sources]),
+    ...(floor ? { floor } : {}),
+    ...(shop.demo ? { demo: true as const } : {}),
+    now,
+  } satisfies ReportPage);
 }
 
 async function myStore(db: D1Database, who: Who, slug: string, now: number): Promise<Response> {
@@ -5241,12 +5251,15 @@ export default {
         await clearTalks(env.DB, Date.now() - TALK_KEPT).catch((e) => missed("talks cleanup", e, "failed"));
         // 示例店不过期: their group buys, 定时开团 and sales move forward (src/server/demo.ts)
         await freshenDemos(env.DB, Date.now()).catch((e) => missed("demo refresh", e, "failed"));
+        await freshenTalk(env.DB, Date.now()).catch((e) => missed("demo talk", e, "failed"));
         // (and the orders visitors placed there a week ago and more go: Steve, 2026-12-20)
         await clearDemoVisits(env.DB, Date.now()).catch((e) => missed("demo clearing", e, "failed"));
         await clearDemoBookings(env.DB, Date.now() - 7 * 86_400_000).catch((e) => missed("demo bookings", e, "failed"));
         await clearDemoLine(env.DB, Date.now() - 7 * 86_400_000).catch((e) => missed("demo line", e, "failed"));
         await clearDemoCustoms(env.DB, Date.now() - 7 * 86_400_000).catch((e) => missed("demo customs", e, "failed"));
       }
+      // 示例店每天都像在开门 (T145): their sample orders are this week's, the newest this hour's
+      if (!_event.scheduledTime || samplesDue(_event.scheduledTime)) await freshenSamples(env.DB, Date.now()).catch((e) => missed("demo samples", e, "failed"));
       // 休息几天 (T112): whose days off end today, told once, at four in the afternoon (23:00 UTC), in time to take one more
       if (_event.scheduledTime && Math.floor((_event.scheduledTime % 86_400_000) / 600_000) === 138) await remindBack(env, _event.scheduledTime).catch((e) => missed("back tomorrow", e));
       // 热门 15: the best sellers, counted once a day, and each hour there's been an order while a month isn't a busy one

@@ -68,6 +68,12 @@ test("a visitor orders at an example shop, told it's a demo, then sees the order
   await expect(page.getByText("示例后台只能看，不能改", { exact: false }).first()).toBeVisible();
   expect((await sheets(request, id)).orders.find((one) => one.code === code)?.status).toBe("new");
 
+  // its report has the months before, made up of its samples, and says so (T145)
+  await page.goto(`/tuan/my/s/${slug}/report`);
+  await expect(page.getByText("示例店的数字是编的")).toBeVisible();
+  await expect(page.locator(".rep-top")).toContainText("比前一段多");
+  await expect(page.locator(".rep-goods li")).not.toHaveCount(0);
+
   // back to the shop: this tab's back office is its own again
   await page.locator(".look-bar").getByRole("link", { name: "回到示例店" }).click();
   await expect(page).toHaveURL(`/tuan/s/${slug}`);

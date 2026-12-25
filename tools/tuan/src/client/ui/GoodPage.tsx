@@ -301,6 +301,7 @@ export function GoodPage(props: GoodPageProps) {
           <h2 class="panel-title">{t("goodReviews")}</h2>
           {talk && <Rating stars={talk.stars} count={talk.count} />}
         </div>
+        {page.shop.demo && talk && talk.count > 0 && <p class="hint">{t("reviewsDemo")}</p>}
         {!talk ? (
           <a class="link-btn" href={`${shopHref}#reviews`}>{t("goodVisitShop")}</a>
         ) : talk.reviews.length ? (
@@ -318,7 +319,7 @@ export function GoodPage(props: GoodPageProps) {
       </section>}
 
       {/* 问大家: what's been asked about it and answered, and a question of one's own */}
-      <AskPanel offerId={page.offer.id} itemId={item.id} name={name} talk={talk} quiet={quiet} />
+      <AskPanel offerId={page.offer.id} itemId={item.id} name={name} talk={talk} quiet={quiet} demo={page.shop.demo} />
 
       </div>
 
@@ -365,7 +366,7 @@ const ASKED_SHOWN = 3;
  * 商品问答 (问大家): the questions about this good that have an answer, and this phone's own waiting,
  * the latest first: a few here, all of them in a sheet; and the way to ask one.
  */
-function AskPanel({ offerId, itemId, name, talk, quiet }: { offerId: string; itemId: string; name: string; talk: GoodTalk | null; /** no reviews of it either */ quiet: boolean }) {
+function AskPanel({ offerId, itemId, name, talk, quiet, demo }: { offerId: string; itemId: string; name: string; talk: GoodTalk | null; /** no reviews of it either */ quiet: boolean; demo?: boolean }) {
   const [mine, setMine] = useState<PublicQuestion[]>([]);
   const [asking, setAsking] = useState(false);
   const [all, setAll] = useState(false);
@@ -387,6 +388,7 @@ function AskPanel({ offerId, itemId, name, talk, quiet }: { offerId: string; ite
           {t("askSent")}
         </p>
       )}
+      {demo && known.length > 0 && <p class="hint">{t("askDemo")}</p>}
       {list.length ? (
         <ul class="questions">
           {list.slice(0, ASKED_SHOWN).map((one) => (

@@ -1,7 +1,10 @@
 // 示例店不过期 (T71; Steve, 2026-12-20). Once a day, for the shops marked 示例店 (`demo = 1`) only: a group buy about
 // to close, a 定时开团 about to open and a 限时特价 about to end move forward, so the demo shops always show them.
 // Since T72 anyone may order there, so a good running out gets more (LOW_LEFT, FILL_TO, in its own least orders).
+// Their sample orders keep up with the days too (T145), and what's said of them moves by whole weeks (freshenTalk).
 // Nothing else about them changes, and nobody is told (push.ts leaves demo shops out of every reminder).
+import { sampleTimes, type PastOrder, type Sample } from "../engine/samples";
+import { SOURCES, type OfferKind, type OrderStatus, type Source, type Unit } from "../engine/types";
 
 const DAY = 86_400_000;
 const WEEK = 7 * DAY;
@@ -69,6 +72,102 @@ export async function freshenDemos(db: D1Database, now: number): Promise<void> {
 
 /** A good with a count that has little of it left. (Not the one that's sold out to show what 到货告诉我 is, with its made-up few who wait, nor one that's back every morning by itself: 0088_waits.sql.) */
 const low = `stock IS NOT NULL AND stock - sold < ${LOW_LEFT} * least AND daily IS NULL AND id NOT IN (SELECT item_id FROM waits)`;
+
+/** Rows that go together, by what they have in common, in the order they came. */
+function each<T>(rows: readonly T[], key: (row: T) => string): Map<string, T[]> {
+  const out = new Map<string, T[]>();
+  for (const row of rows) out.set(key(row), [...(out.get(key(row)) ?? []), row]);
+  return out;
+}
+
+/** A list of rows to change, one of them each, as the statements below join it. */
+const moves = (columns: readonly string[]) => `(SELECT ${columns.map((column) => `json_extract(value, '$.${column}') AS ${column}`).join(", ")} FROM json_each(?1)) AS t`;
+
+/**
+ * 示例店每天都像在开门 (T145): the demo shops' sample orders are placed, paid for, handed over and booked for again, as of
+ * now (src/engine/samples.ts), and all that's written down about one goes along: its steps, and what its buyer and the shop
+ * wrote. Only the ones whose times have changed: the newest two of each list every time, the rest once a day. Returns how many.
+ */
+export async function freshenSamples(db: D1Database, now: number): Promise<number> {
+  const { results } = await db
+    .prepare(
+      `SELECT o.code, o.offer_id, o.status, o.paid_at, o.picked_at, o.slot_at, o.slot_end, o.created_at, f.kind FROM offers f JOIN orders o ON o.offer_id = f.id
+       WHERE f.shop_id IN (${DEMO}) AND o.sample = 1 ORDER BY o.offer_id, o.seq DESC`,
+    )
+    .all<{ code: string; offer_id: string; status: OrderStatus; paid_at: number | null; picked_at: number | null; slot_at: number | null; slot_end: number | null; created_at: number; kind: OfferKind }>();
+  const lists = each(results, (row) => row.offer_id);
+  const was = new Map(results.map((row) => [row.code, row]));
+  const moved = [...lists].flatMap(([offerId, rows]) =>
+    sampleTimes(offerId, rows[0].kind, rows.map((row): Sample => ({ code: row.code, status: row.status, paid: row.paid_at !== null, handed: row.picked_at !== null, slotAt: row.slot_at, slotEnd: row.slot_end })), now)
+      .map((one) => ({ ...one, by: one.at - was.get(one.code)!.created_at }))
+      .filter((one) => {
+        const row = was.get(one.code)!;
+        return one.by !== 0 || one.slotAt !== row.slot_at || (row.paid_at !== null && one.paid !== row.paid_at) || (row.picked_at !== null && one.handed !== row.picked_at);
+      }),
+  );
+  if (!moved.length) return 0;
+  const list = JSON.stringify(moved);
+  await db.batch([
+    db
+      .prepare(
+        `UPDATE orders SET created_at = t.at, updated_at = t.updated, slot_at = t.slotAt, slot_end = t.slotEnd,
+           paid_at = CASE WHEN orders.paid_at IS NULL THEN NULL ELSE t.paid END, picked_at = CASE WHEN orders.picked_at IS NULL THEN NULL ELSE t.handed END
+         FROM ${moves(["code", "at", "updated", "slotAt", "slotEnd", "paid", "handed"])} WHERE orders.code = t.code`,
+      )
+      .bind(list),
+    db
+      .prepare(
+        `UPDATE order_steps SET at = CASE order_steps.kind WHEN 'placed' THEN t.at WHEN 'confirmed' THEN t.confirmed WHEN 'paid' THEN t.paid WHEN 'picked' THEN t.handed WHEN 'cancelled' THEN t.cancelled ELSE order_steps.at + t.by END
+         FROM ${moves(["code", "at", "confirmed", "paid", "handed", "cancelled", "by"])} WHERE order_steps.order_code = t.code`,
+      )
+      .bind(list),
+    db.prepare(`UPDATE order_notes SET at = order_notes.at + t.by FROM ${moves(["code", "by"])} WHERE order_notes.code = t.code`).bind(list),
+    db
+      .prepare(
+        `UPDATE order_talks SET at = order_talks.at + t.by, ${["buyer_at", "shop_at", "buyer_seen", "shop_seen"].map((column) => `${column} = CASE order_talks.${column} WHEN 0 THEN 0 ELSE order_talks.${column} + t.by END`).join(", ")}
+         FROM ${moves(["code", "by"])} WHERE order_talks.code = t.code`,
+      )
+      .bind(list),
+    // (whoever has the back office open sees them where they are now)
+    db.prepare(`UPDATE shop_revs SET rev = rev + 1 WHERE shop_id IN (SELECT shop_id FROM offers WHERE id IN (SELECT offer_id FROM orders WHERE code IN (SELECT json_extract(value, '$.code') FROM json_each(?1))))`).bind(list),
+  ]);
+  return moved.length;
+}
+
+/** What's said of a demo shop, and asked of its goods, is never more than a week old: all of it moves by whole weeks, once the newest is. */
+export async function freshenTalk(db: D1Database, now: number): Promise<void> {
+  const [reviews, questions] = await db.batch<{ shop_id: string; at: number }>(["reviews", "questions"].map((table) => db.prepare(`SELECT shop_id, MAX(created_at) AS at FROM ${table} WHERE shop_id IN (${DEMO}) GROUP BY shop_id`)));
+  const late = (rows: readonly { shop_id: string; at: number }[]) => rows.map(({ shop_id, at }) => ({ shop: shop_id, by: Math.floor((now - at) / WEEK) * WEEK })).filter(({ by }) => by > 0);
+  const all = [
+    ...late(reviews.results).map(({ shop, by }) => db.prepare("UPDATE reviews SET created_at = created_at + ?2, replied_at = replied_at + ?2 WHERE shop_id = ?1").bind(shop, by)),
+    ...late(questions.results).flatMap(({ shop, by }) => [
+      db.prepare("UPDATE answers SET created_at = created_at + ?2 WHERE question_id IN (SELECT id FROM questions WHERE shop_id = ?1)").bind(shop, by),
+      db.prepare("UPDATE questions SET created_at = created_at + ?2 WHERE shop_id = ?1").bind(shop, by),
+    ]),
+  ];
+  if (all.length) await db.batch(all);
+}
+
+/** A demo shop's samples that stand, as its report counts orders: what the months before this week are made of (src/engine/samples.ts soldBefore). */
+export async function samplesSold(db: D1Database, shopId: string): Promise<PastOrder[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT o.code, o.how, o.source, o.fee, o.off, MAX(0, COALESCE(o.final, o.goods + o.fee) - o.off - o.refunded) AS sales, l.name, l.unit, COALESCE(l.actual, l.qty) AS qty,
+              CAST(ROUND(l.price * COALESCE(l.actual, l.qty) / 1000.0) AS INTEGER) AS amount
+       FROM offers f JOIN orders o ON o.offer_id = f.id JOIN order_items l ON l.order_code = o.code
+       WHERE f.shop_id = ? AND o.sample = 1 AND o.status != 'cancelled' ORDER BY o.code, l.pos`,
+    )
+    .bind(shopId)
+    .all<{ code: string; how: string; source: string | null; fee: number; off: number; sales: number; name: string; unit: Unit; qty: number; amount: number }>();
+  return [...each(results, (row) => row.code).values()].map(([one, ...more]) => ({
+    how: one.how === "delivery" ? "delivery" : "pickup",
+    source: (SOURCES as readonly unknown[]).includes(one.source) ? (one.source as Source) : null,
+    sales: one.sales,
+    fee: one.fee,
+    off: one.off,
+    lines: [one, ...more].map(({ name, unit, qty, amount }) => ({ name, unit, qty, amount })),
+  }));
+}
 
 /** A visitor's order at a demo shop is kept this long (Steve, 2026-12-20: 每天删掉 7 天前访客下的示例订单，样例单保留). */
 export const VISITS_KEPT = 7 * DAY;
