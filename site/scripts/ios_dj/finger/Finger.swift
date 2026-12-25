@@ -8,6 +8,8 @@ import XCTest
 final class Finger: XCTestCase {
   let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
   let table = ProcessInfo.processInfo.environment["PAGE"] ?? "http://127.0.0.1:4173/"
+  /// (what the page is called on the home screen: 两清 has a walk of its own, tools/split/scripts/phones/dock.mjs)
+  let icon = ProcessInfo.processInfo.environment["ICON"] ?? "打碟"
 
   override func setUp() {
     continueAfterFailure = true
@@ -65,10 +67,22 @@ final class Finger: XCTestCase {
       }
       _ = ask("/__did", ["id": id])
       n += 1
+      if what == "away" { away(part) }
       if what == "end" { print("FINGER | \(part) | went through it, \(n) presses and pulls |"); return }
     }
     print("FINGER | \(part) | time ran out after \(n) presses and pulls |")
     XCTFail("\(part): time ran out after \(n)")
+  }
+
+  /// the page's icon on the home screen
+  var onHome: XCUIElement { springboard.icons.matching(NSPredicate(format: "label CONTAINS %@", icon)).firstMatch }
+
+  /// out to the home screen in the middle of something, and back in, as to another app and back
+  func away(_ part: String) {
+    XCUIDevice.shared.press(.home)
+    sleep(5)
+    if part == "in Safari" { XCUIApplication(bundleIdentifier: "com.apple.mobilesafari").activate() } else { onHome.tap() }
+    sleep(3)
   }
 
   func test1Safari() {
@@ -81,11 +95,11 @@ final class Finger: XCTestCase {
     _ = ask("/__quit")
     XCUIDevice.shared.press(.home)
     sleep(4)
-    let icon = springboard.icons.matching(NSPredicate(format: "label CONTAINS %@", "打碟")).firstMatch
-    for _ in 1...4 where !(icon.waitForExistence(timeout: 8) && icon.isHittable) { springboard.swipeLeft(); sleep(2) }
+    let there = onHome
+    for _ in 1...4 where !(there.waitForExistence(timeout: 8) && there.isHittable) { springboard.swipeLeft(); sleep(2) }
     _ = ask("/__look", ["name": "B00 the home screen"])
-    guard icon.exists else { print("FINGER | from the home screen | its icon isn't there |"); XCTFail("no icon"); return }
-    icon.tap()
+    guard there.exists else { print("FINGER | from the home screen | its icon isn't there |"); XCTFail("no icon"); return }
+    there.tap()
     serve("from the home screen", minutes: 16)
   }
 }

@@ -379,6 +379,88 @@
   font-size: 128px;
 }
 
+/* a song only YouTube itself plays (Dec 25, OutScreen.tsx): its record, and the button that opens it there */
+.tvx-out {
+  position: absolute;
+  top: var(--led-y);
+  left: var(--led-x);
+  z-index: 13;
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr);
+  align-items: center;
+  gap: 36px;
+  width: var(--led-w);
+  height: var(--led-h);
+  padding: 0 36px;
+  overflow: hidden;
+  border-radius: 22px;
+  background: radial-gradient(70% 100% at 18% 50%, color-mix(in oklab, var(--gel) 46%, var(--night)), var(--night) 88%);
+  color: var(--color-text);
+  box-shadow:
+    0 0 0 3px color-mix(in oklab, var(--gel) 70%, white 10%),
+    0 0 0 9px rgba(7, 4, 12, 0.72),
+    0 0 110px color-mix(in oklab, var(--gel) 42%, transparent);
+  --rec: 250px;
+}
+.tvx-out-say {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.tvx-out-say small {
+  color: var(--gel-honey);
+  font: 800 26px / 1.3 var(--font-text);
+}
+.tvx-out-say h2 {
+  margin: 0;
+  font: 900 46px / 1.16 var(--font-display);
+}
+.tvx-out-say p {
+  margin: 0;
+  color: var(--color-text-2);
+  font: 600 25px / 1.45 var(--font-text);
+  text-wrap: balance;
+}
+.tvx-out-ways {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin-top: 10px;
+}
+.tvx-out-ways .tvx-start {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  gap: 14px;
+  padding: 0 24px;
+  font-size: 32px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.tvx-out-more {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 132px;
+  min-height: 116px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-text) 14%, transparent);
+  color: var(--color-text);
+  font: 800 27px / 1.2 var(--font-text);
+  text-decoration: none;
+  cursor: pointer;
+}
+.tvx-out-more:active {
+  transform: scale(0.97);
+}
+.tvx-out-more:focus-visible {
+  outline: 6px solid var(--color-text);
+  outline-offset: 6px;
+}
+
 /* a phone's own video, with its picture (Dec 22, PhoneVideo.tsx): where a YouTube one plays, or over
    the whole TV; an upright one's own colours either side of it */
 .tvx-film {

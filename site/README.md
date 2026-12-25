@@ -93,7 +93,7 @@ Resend，收下每封信），再在 `worker/.dev.vars` 里写 `DEV_MAIL_URL=htt
 打碟的 Lyria 本地不连 Google：先跑 `node scripts/fake_lyria.mjs`（一个假的 Lyria），再在 `worker/.dev.vars` 里写
 `DEV_LYRIA_URL=ws://127.0.0.1:8790` 和 `DEV_LYRIA_ANYONE=1`（任何桌子都能试）；跑别的打碟检查时把它关掉（不写，或写 0）。
 打碟的检查：电视的布局和左边跳舞的女生用 `python3 scripts/dj_dancer_check.py`，手机传歌和视频用 `python3 scripts/dj_film_check.py`，
-电视断网、刷新、开第二块屏用 `python3 scripts/dj_rough_check.py`，iPhone 当电视时歌会不会自己停、一首接一首中间空多久用 `python3 scripts/dj_iphone_sound_check.py`，一整晚内存涨不涨用 `python3 scripts/dj_long_check.py`。
+电视断网、刷新、开第二块屏用 `python3 scripts/dj_rough_check.py`，iPhone 当电视时歌会不会自己停、一首接一首中间空多久用 `python3 scripts/dj_iphone_sound_check.py`，只能在 YouTube 里放的歌用 `python3 scripts/dj_out_check.py`，一整晚内存涨不涨用 `python3 scripts/dj_long_check.py`。
 新页面走完一整晚用 `python3 scripts/dj_party_check.py` 检查；跨年和春节的零点倒数用 `python3 scripts/dj_midnight_check.py`
 检查，服务器要加 `--var DEV_ANY_DAY:1` 启动（哪天都能过零点，只有本地认）。
 点歌页的歌（`src/data/djSongs.ts`）用 `npx tsx scripts/dj_songs/make.ts` 从 `scripts/dj_songs/wanted.txt` 做出来：加一行歌名再跑一遍，它去 YouTube 找视频，也会说哪首的视频没了（一个月跑一次）。在加拿大放不了的、不像一首歌那么长的（混进过十小时的合集）也会说。

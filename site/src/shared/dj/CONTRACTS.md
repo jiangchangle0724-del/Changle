@@ -229,7 +229,7 @@ card C4, the big screen's C5 (`docs/codex-tasks/dj/`).
 | `dance` `{ bar, n, of }` | anyone | 跟着跳's bar, until Nov 14 when Steve took 跟着跳 out: an older phone's is taken as nothing. |
 | `songbeat` `{ id, off, bpm, slow }` | the speaker | Where a whole song's beats fall for 跟着跳, until Nov 14: an older speaker's is taken as nothing, nothing stored. |
 | `song` `{ by, id, code, local? }` | the speaker | How a song file sent from a player's phone went (below): an `fx` event `song` for that phone; one the TV had already (`there`, `local` its id): on that player's 歌单 too. |
-| `nosong` `{ id }` | the speaker | YouTube won't play a song's video here, getting it ready or as it came on: it comes off that song (`lost`) and another is found by its name (`find`, then `found`), once a song (Dec 22); one that had already come on goes back up next, off tonight's record. None found, that one refused too, or a song from another app's playlist: up next it plays as the DJ's remix (`ytNo`), on the air it's over. Said again, nothing more. |
+| `nosong` `{ id, out? }` | the speaker | YouTube won't play a song's video here, getting it ready or as it came on: it comes off that song (`lost`) and another is found by its name (`find`, then `found`), once a song (Dec 22); one that had already come on goes back up next, off tonight's record. None found, that one refused too, or a song from another app's playlist: with `out` (YouTube's 101 and 150: it keeps the video to its own site) it plays there (Dec 25, "Songs only YouTube itself plays" below); else up next it plays as the DJ's remix (`ytNo`), on the air it's over. Said again, nothing more. |
 | `req` `{ text, song?, yt? }`, `unreq` `{ id }` | the speaker | The shared phone's own 点歌 (below): a song asked for as the table's (`SHARED_BY`), up to the table's 30 (not three); only its own taken back. |
 
 - **Nothing a player types reaches anyone else unchecked.** In a phone's or screen's view, a song's
@@ -370,7 +370,7 @@ styles' prompts (C1's presets) instead, a few seconds behind.
 | `charge` `{ n }` | Taps on the build-up (a phone sends what it has every 250 ms, 8 at most, and a last `0` once its taps stop, so nothing is left waiting). Added a few times a second (`foldMs`), and only then told (quiet in between): 0.03 a tap, never faster than 0.25 a second for the room, falling back 0.12 a second after 1.5 s without a tap (`chargeNow`). Light, except the tap that fills it: that arms the drop and sets its timer, a real change. |
 | `vote` `{ style }` | A phone's pick for what plays next (the same again takes it back; one per 300 ms a phone; none while a drop is on its way, which lands on the deck the floor had cued, and the phones show the picks waiting). The most picked (a tie: the one picked last) goes on the deck **off the air** (the one the fader leans away from), unless it's what's on the air. Picks start over whenever the decks swap. |
 | `fader` `{ value }` | 0 (all A) to 1 (all B), on a 0.01 grid, only while deck B has a style. Whoever moves it holds it for 1.2 s after their last move (`faderBy`, `faderAt`); the others' moves are quiet till then. A phone sends at most every 120 ms while a finger drags, and the last on release. Light. `mix.weights` follows the decks and the fader (`deckWeights`). |
-| `req` `{ text, song?, yt?, to?, note?, bday?, sing? }` | A song asked for by name (below); `to`, `note` and `bday`: 点给谁 and 生日模式, `sing`: 唱歌模式, and from the speaker `auto`: 歌单空了自动续歌 (below): `song`, the song list's id when they picked it from the suggestions (then the list's title and artist, not what was typed); `yt`, its video on YouTube, `[video id, title, channel]`, every field checked (the whole song plays on the big screen after its drop: 真歌时间, below). Together they are the night's **歌单** (playlist; Steve on Nov 2: "很多人点歌要把它们放到一个playlist，可选择随机排序或按顺序"): 30 each (`DECK.reqEach`, waiting or up next; three until Nov 12, Steve: "一个人一次性可以至少点24首歌"), 100 waiting for the table (`reqMax`), a phone's taken once a second, none after the end. First come, first played, but one player's two songs 10 minutes apart (the plan): a player whose song came on the air in the last 10 minutes (`reqOn`) waits behind the others' songs, and alone theirs still plays (`reqOrder`; the phone says why it waits). The host's 随机 (`shuffle`): the next is any of the waiting ones (of the rested players', while there are some). Every phone shows the list (`phone/DeckPad.tsx`, `Playlist`): up next, then the waiting ones in their order; its player or the host takes one out (`unreq`); the big screen says how many more. An `fx` event `req`. |
+| `req` `{ text, song?, yt?, to?, note?, bday?, sing?, out? }` | A song asked for by name (below); `to`, `note` and `bday`: 点给谁 and 生日模式, `sing`: 唱歌模式, and from the speaker `auto`: 歌单空了自动续歌 (below): `song`, the song list's id when they picked it from the suggestions (then the list's title and artist, not what was typed); `yt`, its video on YouTube, `[video id, title, channel]`, every field checked (the whole song plays on the big screen after its drop: 真歌时间, below). Together they are the night's **歌单** (playlist; Steve on Nov 2: "很多人点歌要把它们放到一个playlist，可选择随机排序或按顺序"): 30 each (`DECK.reqEach`, waiting or up next; three until Nov 12, Steve: "一个人一次性可以至少点24首歌"), 100 waiting for the table (`reqMax`), a phone's taken once a second, none after the end. First come, first played, but one player's two songs 10 minutes apart (the plan): a player whose song came on the air in the last 10 minutes (`reqOn`) waits behind the others' songs, and alone theirs still plays (`reqOrder`; the phone says why it waits). The host's 随机 (`shuffle`): the next is any of the waiting ones (of the rested players', while there are some). Every phone shows the list (`phone/DeckPad.tsx`, `Playlist`): up next, then the waiting ones in their order; its player or the host takes one out (`unreq`); the big screen says how many more. An `fx` event `req`. |
 | `unreq` `{ id }` | Its player, or the host: takes back a song waiting or up next (the next one comes up). One whose remix plays already stays. |
 | `import` `{ yt }` | A player: 导入歌单 (below), a YouTube playlist's songs (each `[video id, title, channel]`, checked as a `req` of its own) onto the 歌单 at once, in its order, as many as they have room for (`reqEach`); one a second, as for a song; one chip on the TV. |
 | `autonext` `{ on }` | Anyone (since Dec 24): 歌单空了自动续歌 on or off (below; on in a new booth and one saved before). Off: the speaker's pick waiting goes. |
@@ -1158,6 +1158,28 @@ why, for whoever works here next:
 - **The page opened at /dj is the page at /tv/CODE** (`router.ts` `readdress`). Till Dec 21 the first
   sheet closed on it (the shared phone's 点歌) took the page for another one and started it over, the
   music with it.
+
+## Songs only YouTube itself plays (Dec 25)
+
+Steve on Dec 25: "想办法，我希望这个网站可以放所有的音乐，不需要自己上传的那种". Nearly every song has a video that plays in the
+booth's player. The rest YouTube shows on its own site or in its app alone: to signed-in adults (`age`), or because the
+owner keeps it off other sites (`site`). The booth doesn't get round that. It hands the song over: `SongReq.out`, and
+`deck.song.out` when its turn comes.
+
+- **On the phones.** A link of such a video says why, and 照样点 puts it on the 歌单 (or 找同一首歌, a video of it that plays
+  here). A named song (another app's link) with no video that plays here is looked for once more, with nothing left out
+  (`/yt/search?…&any=1`, another hundred units: `ytNamed` in `phone/youtube.ts`), and offered the same way; so are songs
+  picked from the site's list and an imported playlist's (`find.ts`), only when there'd be nothing for them otherwise. A
+  search of YouTube lists two of them at most, last, saying what they are, and has a button for that second look.
+- **On the TV** (`out.ts`, `tv/OutScreen.tsx`): in the video's place, a button that is a plain link to
+  `https://www.youtube.com/watch?v=…` in a new tab, so a phone opens its YouTube app with whatever account is signed in
+  there, and this page stays as it was. The DJ plays on till the tap, and is quiet after it. Back on the page (`visibilitychange`)
+  10 s or more later (`OUT_BACK_MS`), it's over: `songdone`, and the next song goes straight on, with none of the DJ
+  between; sooner, the button's there again. A page the phone dropped meanwhile remembers it (`sessionStorage`), and goes
+  on after 接着放. Nobody taps for a minute (`OUT_WAIT_S`): on to the next.
+- **In the room.** 暂停 and ±30 s do nothing (nothing of it is here); 切歌 and 上一曲 work. `deck.tap` while it waits for its
+  tap, which the phones pass on; after it they say where it plays, and not that the TV is gone.
+- `scripts/dj_out_check.py` goes through all of it.
 
 ## 禁词接歌 · Don't Sing It (Dec 24)
 

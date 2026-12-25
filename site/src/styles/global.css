@@ -86,6 +86,10 @@
   --cream: var(--moon);
   --cream-soft: var(--haze);
   --cream-faint: var(--fog);
+
+  /* how much too high an iPhone draws what is pinned to its screen, once its keyboard has been up: nothing, until
+     lib/unstick.ts says so on <html>. Whatever is pinned counts it in (ui/Toast.css, 两清's dock) */
+  --screen-off: 0px;
 }
 
 * {
