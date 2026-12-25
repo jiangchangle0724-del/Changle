@@ -4,7 +4,8 @@ With a TV: the host's phone opens a room at /hang-on, every phone goes in as a c
 (no form, with its name), the TV opens the big screen and takes over the table's room (no new one); a
 phone that only watches can't start a second big screen and is sent back; a phone that comes back to
 the table finds the game still on and goes back in; the big screen ends it ("回到桌上" twice) and
-everyone is back in the table's lobby by themselves. Phones only: the host's phone is the big screen
+everyone is back in the table's lobby by themselves; the host goes back alone and ends it at the table, and
+the big screen and the others follow. Phones only: the host's phone is the big screen
 and plays; it ends the game the same way.
 
 usage: python3 scripts/hangon_table_check.py [base_url]
@@ -143,6 +144,26 @@ with sync_playwright() as p:
     ok(until(lambda: room(host) and room(host)["game"] is None, 10000), "the table ended the game: back in the lobby")
     ok(until(lambda: room(kev) and room(kev)["game"] is None, 10000), "...the seat that watched too")
     shot(host, "lobby")
+
+    # once more, and this time the host goes back to the table alone and ends it there: the big screen and Mia follow
+    # (it asks the table on the live rooms server what it plays: here, the one on this computer)
+    tv.route("https://rooms.changle.ca/room/**", lambda r: r.fulfill(status=200, headers={"access-control-allow-origin": "*", "content-type": "application/json"}, body=NO_PROXY.open(r.request.url.replace("https://rooms.changle.ca", "http://127.0.0.1:8787")).read()))
+    host.locator(".lobby-actions .btn-primary").click()
+    tv.wait_for_url(HOST, timeout=15000)
+    second = HOST.search(tv.url).group(2)
+    for g in (host, mia):
+        g.wait_for_url(PAD, timeout=10000)
+        ok(until(lambda g=g: pad_in(g), 10000), f"{g._name} is in again, in {second}")
+    ok(until(lambda: hang_code(tv) == second, 10000), "the big screen has the new room")
+    tv.wait_for_timeout(11000)
+    ok(HOST.search(tv.url) and status(second)["phase"] == "lobby", "while the table is on it, the big screen stays")
+    host.goto(T.BASE + f"t/{code}", wait_until="networkidle")
+    ok(until(lambda: host.get_by_role("button", name="结束这局").count() == 1), "the host is back at the table alone: 结束这局")
+    ok(HOST.search(tv.url) and PAD.search(mia.url), "...and the others play on")
+    host.get_by_role("button", name="结束这局").click()
+    ok(until(lambda: room(host) and room(host)["game"] is None, 10000), "the host ended it at the table")
+    ok(back_at(tv, f"/tv/{code}", 25000), "the big screen came back to the table by itself")
+    ok(back_at(mia, f"/t/{code}", 15000), "and Mia's phone too")
     T.errors([host, mia, kev, tv])
     for g in (host, mia, kev, tv):
         g.context.close()
