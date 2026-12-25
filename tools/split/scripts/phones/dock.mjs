@@ -38,10 +38,13 @@ async function DRIVE() {
   const r = (n) => Math.round(n * 10) / 10;
   /** where the screen is, and how far from its foot the dock stands on the glass (0: where it should be; to Safari an
    * element's place is told from the top of what is seen) */
+  const pin = document.createElement("i");
+  pin.style.cssText = "position:fixed;top:0;left:0;width:0;height:0;visibility:hidden";
   const room = () => {
+    if (!pin.isConnected) document.body?.append(pin);
     const dock = document.querySelector(".split-dock")?.getBoundingClientRect();
     const typing = document.activeElement?.matches("input, textarea");
-    return `inner ${innerHeight}, seen ${r(v.offsetTop)}+${r(v.height)} (page ${r(v.pageTop)}), scrolled ${r(scrollY)} of ${document.documentElement.scrollHeight}, off ${document.documentElement.style.getPropertyValue("--screen-off") || 0}${dock ? `, dock ${r(dock.bottom)}, from the foot ${r(innerHeight - dock.bottom)}` : ""}${typing ? ", typing" : ""}${document.querySelector("dialog[open]") ? ", a sheet" : ""}`;
+    return `inner ${innerHeight}, seen ${r(v.offsetTop)}+${r(v.height)} (page ${r(v.pageTop)}), scrolled ${r(scrollY)} of ${document.documentElement.scrollHeight}, what is pinned to the top at ${r(pin.getBoundingClientRect().top)}, off ${document.documentElement.style.getPropertyValue("--screen-off") || 0}${dock ? `, dock ${r(dock.bottom)}, from the foot ${r(innerHeight - dock.bottom)}` : ""}${typing ? ", typing" : ""}${document.querySelector("dialog[open]") ? ", a sheet" : ""}`;
   };
   // every place it passes while the page moves, a line each
   let was = "";

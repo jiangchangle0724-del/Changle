@@ -10247,6 +10247,9 @@ async function stuckScreen() {
     let was = 0;
     addEventListener("scroll", () => {
       v.offsetTop = Math.max(0, Math.min(v.short, v.offsetTop + scrollY - was));
+      // (and what is pinned to its top is that far above it: what lib/unstick.ts goes by)
+      const pin = document.querySelector<HTMLElement>(".screen-top");
+      if (pin) pin.style.marginTop = `${-v.offsetTop}px`;
       v.pageTop = was = scrollY;
       v.dispatchEvent(new Event("scroll"));
     });

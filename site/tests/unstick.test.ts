@@ -16,11 +16,13 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 // a phone 852 tall and a page of 3,000, as much of them as the module looks at
 const field = { matches: () => true };
-const body = { matches: () => false, style: { minHeight: "" } };
+const body = { matches: () => false, style: { minHeight: "" }, append: () => {} };
 const said = new Map<string, string>();
 const doc = Object.assign(new EventTarget(), {
   activeElement: body as { matches: () => boolean },
   body,
+  // (what is pinned to the top of the screen: as far above it as the screen hangs down)
+  createElement: () => ({ className: "", style: { cssText: "" }, getBoundingClientRect: () => ({ top: -view.offsetTop }) }),
   documentElement: { scrollHeight: 3000, style: { setProperty: (k: string, v: string) => void said.set(k, v), removeProperty: (k: string) => void said.delete(k) } },
 });
 const view = Object.assign(new EventTarget(), { offsetTop: 0, height: 852, scale: 1, pageTop: 0 });
@@ -44,11 +46,14 @@ const { offBy, startUnstick, stuck } = await import("../src/lib/unstick");
 // ---------- 1. how far off ----------
 const end = () => 3000 - 852;
 const at = (offsetTop: number, height: number, pageTop: number, scale = 1) => ({ offsetTop, height, pageTop, scale });
-eq([offBy(at(0, 852, 0), 852, false, end), offBy(at(0, 852, 900), 852, false, end)], [0, 0], "a screen as it should be: nothing is off, wherever the page is");
-eq([offBy(at(215.67, 636.33, 297), 852, false, end), offBy(at(0, 636.33, 297), 852, false, end), offBy(at(90.4, 636.33, 200), 852, false, end)], [216, 0, 90], "still short as if the keyboard were up: scrolled down, what is pinned is that much too high (Steve's two buttons); scrolled up again, nothing is; on the way, as far as it has come");
-eq([offBy(at(80, 852, 84), 852, false, end)], [80], "whole again but still pushed down: that much too high");
-eq([offBy(at(252, 376, 252), 852, true, end), offBy(at(60, 400, 60, 1.8), 852, false, end)], [0, 0], "somebody typing, or the page zoomed by hand: that is how it should be");
-eq([offBy(at(40, 852, end() + 40), 852, false, end), offBy(at(216, 636, end() + 200), 852, false, end)], [0, 216], "a page pulled past its end by a finger isn't off; a short screen there is");
+/** as Safari has it: what is pinned to the top is as far above the glass as the screen hangs down */
+const off = (v: ReturnType<typeof at>, inner: number, typed: boolean) => offBy(v, inner, typed, end, () => -v.offsetTop);
+eq([off(at(0, 852, 0), 852, false), off(at(0, 852, 900), 852, false)], [0, 0], "a screen as it should be: nothing is off, wherever the page is");
+eq([off(at(215.67, 636.33, 297), 852, false), off(at(0, 636.33, 297), 852, false), off(at(90.4, 636.33, 200), 852, false)], [216, 0, 90], "still short as if the keyboard were up: scrolled down, what is pinned is that much too high (Steve's two buttons); scrolled up again, nothing is; on the way, as far as it has come");
+eq([off(at(80, 852, 84), 852, false)], [80], "whole again but still pushed down: that much too high");
+eq([off(at(252, 376, 252), 852, true), off(at(60, 400, 60, 1.8), 852, false)], [0, 0], "somebody typing, or the page zoomed by hand: that is how it should be");
+eq([off(at(40, 852, end() + 40), 852, false), off(at(216, 636, end() + 200), 852, false)], [0, 216], "a page pulled past its end by a finger isn't off; a short screen there is");
+eq(offBy(at(312, 471, 300), 852, false, end, () => 0), 0, "a screen that says it hangs down while what is pinned to its top is at its top: nothing is moved on its word alone");
 eq([stuck(at(0, 852, 0), 852, false), stuck(at(0, 636, 0), 852, false), stuck(at(24, 852, 24), 852, false), stuck(at(252, 376, 0), 852, true)], [false, true, true, false], "stuck: short or pushed down with nobody typing");
 
 // ---------- 2. what a page is told, as it happens ----------

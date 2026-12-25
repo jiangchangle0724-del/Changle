@@ -24,12 +24,13 @@ export function stuck(v: Screen, inner: number, typed: boolean): boolean {
   return v.offsetTop > 1 || inner - v.height > 4;
 }
 
-/** How far too high whatever is pinned to the screen is drawn: how far down the screen hangs on the one it is pinned to.
- * Nothing while somebody types or with the page zoomed by hand; and past the page's last line (`end`), where a finger
- * can pull any page for a moment, only while the screen is short too. */
-export function offBy(v: Screen & { pageTop: number }, inner: number, typed: boolean, end: () => number): number {
+/** How far too high whatever is pinned to the screen is drawn: nothing, unless the screen says it hangs further down than
+ * what it is pinned to, and something pinned to its top (`top`: where that is) is above it indeed. Nothing while somebody
+ * types or with the page zoomed by hand; and past the page's last line (`end`), where a finger can pull any page for a
+ * moment, only while the screen is short too. */
+export function offBy(v: Screen & { pageTop: number }, inner: number, typed: boolean, end: () => number, top: () => number): number {
   if (typed || Math.abs(v.scale - 1) > 0.01 || v.offsetTop <= 1) return 0;
-  return inner - v.height > 4 || v.pageTop <= end() + 1 ? Math.round(v.offsetTop) : 0;
+  return inner - v.height > 4 || v.pageTop <= end() + 1 ? Math.max(0, Math.round(-top())) : 0;
 }
 
 /** The page a pixel on and back. One too short to scroll is made a little taller for that moment. */
@@ -62,8 +63,13 @@ export function startUnstick() {
   let held = false;
   let typed = typing();
   let off = 0;
+  // (something pinned to the top of the screen, to see where that is. It counts nothing in)
+  const pin = document.createElement("i");
+  pin.className = "screen-top";
+  pin.style.cssText = "position:fixed;top:0;left:0;width:0;height:0;visibility:hidden;pointer-events:none";
+  document.body.append(pin);
   const say = () => {
-    const now = offBy(v, window.innerHeight, typing(), () => root.scrollHeight - window.innerHeight);
+    const now = offBy(v, window.innerHeight, typing(), () => root.scrollHeight - window.innerHeight, () => pin.getBoundingClientRect().top);
     if (now === off) return;
     off = now;
     if (now) root.style.setProperty("--screen-off", `${now}px`);
