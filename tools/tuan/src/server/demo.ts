@@ -124,7 +124,7 @@ export async function freshenSamples(db: D1Database, now: number): Promise<numbe
     db.prepare(`UPDATE order_notes SET at = order_notes.at + t.by FROM ${moves(["code", "by"])} WHERE order_notes.code = t.code`).bind(list),
     db
       .prepare(
-        `UPDATE order_talks SET at = order_talks.at + t.by, ${["buyer_at", "shop_at", "buyer_seen", "shop_seen"].map((column) => `${column} = CASE order_talks.${column} WHEN 0 THEN 0 ELSE order_talks.${column} + t.by END`).join(", ")}
+        `UPDATE order_talks SET at = order_talks.at + t.by, ${["buyer_at", "shop_at", "buyer_seen", "shop_seen", "said_paid_at"].map((column) => `${column} = CASE order_talks.${column} WHEN 0 THEN 0 ELSE order_talks.${column} + t.by END`).join(", ")}
          FROM ${moves(["code", "by"])} WHERE order_talks.code = t.code`,
       )
       .bind(list),

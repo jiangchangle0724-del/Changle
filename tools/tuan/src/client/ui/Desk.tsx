@@ -175,15 +175,17 @@ export function FloorBar({ now: { free, soon, busy } }: { now: FloorNow }) {
 
 /** It makes things to order (or still has some to finish), and this account works them. */
 export const makesNow = (shop: MyShop): boolean => !!shop.custom && (shop.custom.on || shop.custom.open > 0) && can(shop.rights, "handle");
-/** 订单留言 (T144), on 今天: the way to the orders whose buyer wrote and waits for a word. */
-export const SaidDoor = ({ n }: { n: number }) => (
+/** Whoever waits for a word, and whoever says they've paid (T150), in a line. */
+const saidLine = ({ talks = 0, claims = 0 }: MyShop): string => [talks > claims && t("saidDoorLine", { n: talks - claims }), claims > 0 && t("claimDoorLine", { n: claims })].filter(Boolean).join(" · ");
+/** 订单留言 (T144), on 今天: the way to the orders whose buyer wrote and waits for a word, or for their payment to be found. */
+export const SaidDoor = ({ shop }: { shop: MyShop }) => (
   <a class="book-door" data-fresh="" href={`${BASE}/my/orders`}>
     <span class="book-door-n" aria-hidden="true">
-      {n}
+      {shop.talks}
     </span>
     <span class="book-door-what">
-      <strong>{t("saidDoor")}</strong>
-      <span class="hint">{t("saidDoorLine", { n })}</span>
+      <strong>{t(shop.talks === shop.claims ? "claimDoor" : "saidDoor")}</strong>
+      <span class="hint">{shop.talks === shop.claims ? t("claimDoorCheck") : saidLine(shop)}</span>
     </span>
     <IconNext size={18} />
   </a>
@@ -225,7 +227,7 @@ function shopLine(shop: MyShop): string {
   const shut = shutWord(shop);
   if (shut) return t(shut);
   if (fresh) return t("offerFresh", { n: fresh });
-  if (shop.talks) return t("saidDoorLine", { n: shop.talks });
+  if (shop.talks) return saidLine(shop);
   if (shop.booking?.wants) return t("doorWants", { n: shop.booking.wants });
   if (shop.booking?.fresh) return t("doorFresh", { n: shop.booking.fresh });
   if (shop.booking?.waiting) return t("doorWaiting", { n: shop.booking.waiting });
@@ -362,7 +364,8 @@ export function Desk({ at, title, line, children, without }: { at: Place; title:
     const n = more.reduce((sum, offer) => sum + offer.orders - (was?.get(offer.id) ?? 0), 0);
     // (T108: and what's asked for to order, or written about it; and the bookings that wait for a yes. T144: what buyers write on their orders)
     const waits = home.shops.flatMap((shop) => [
-      { key: `said:${shop.slug}`, n: shop.talks ?? 0, word: "dingSaid", href: `${BASE}/my/orders?shop=${shop.slug}` } as const,
+      { key: `claim:${shop.slug}`, n: shop.claims ?? 0, word: "dingClaim", href: `${BASE}/my/orders?shop=${shop.slug}` } as const,
+      { key: `said:${shop.slug}`, n: (shop.talks ?? 0) - (shop.claims ?? 0), word: "dingSaid", href: `${BASE}/my/orders?shop=${shop.slug}` } as const,
       { key: `custom:${shop.slug}`, n: shop.custom?.fresh ?? 0, word: "dingMade", href: `${BASE}/my/s/${shop.slug}/customs` } as const,
       { key: `book:${shop.slug}`, n: shop.booking?.fresh ?? 0, word: "dingBooked", href: `${BASE}/my/s/${shop.slug}/bookings` } as const,
     ]);

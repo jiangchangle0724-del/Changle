@@ -8,7 +8,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { AmountChange, DeskPage, OrderMove } from "../../api";
 import { BASE } from "../../base";
-import { deskCounts, deskFinds, deskGroups, deskMoved, DESK_VIEWS, isView, partOf, stepOf, type DeskGroup, type DeskOrder, type DeskPart, type DeskView } from "../../engine/desk";
+import { deskCounts, deskFinds, deskGroups, deskMoved, DESK_VIEWS, isView, partOf, saysPaid, stepOf, toRead, type DeskGroup, type DeskOrder, type DeskPart, type DeskView } from "../../engine/desk";
+import { saidPaidIn } from "../../engine/talk";
 import { plainDollars } from "../../engine/money";
 import { waitingHere } from "../../engine/here";
 import { ORDER_RE } from "../../engine/ids";
@@ -17,7 +18,7 @@ import { vancouverDay } from "../../engine/time";
 import { weighed } from "../../engine/types";
 import { plainOf, useAlike } from "../alike";
 import { ApiFail, deskPath, getDesk, moveOrder, moveOrders } from "../api";
-import { said, slotDayWords, t, type Key } from "../i18n";
+import { said, saidAt, slotDayWords, t, type Key } from "../i18n";
 import { replaceAddress } from "../nav";
 import { IconCheck, IconClock, IconClose, IconNext, IconPin, IconPlus, IconSearch, money, qtyText, Skeleton } from "./common";
 import { confetti } from "./confetti";
@@ -39,7 +40,7 @@ export function MyOrders() {
 }
 
 const VIEW_WORDS: Record<DeskView, Key> = { do: "wbDo", confirm: "wbConfirm", pay: "wbPay", hand: "wbHand", all: "wbEvery" };
-const PART_WORDS: Record<DeskPart, Key> = { here: "wbPartHere", said: "saidPart", issue: "issueChipOpen", confirm: "wbConfirm", weigh: "wbPartWeigh", today: "wbPartToday", paid: "wbPay", later: "wbPartLater" };
+const PART_WORDS: Record<DeskPart, Key> = { here: "wbPartHere", said: "saidPart", issue: "issueChipOpen", claimed: "wbPartClaimed", confirm: "wbConfirm", weigh: "wbPartWeigh", today: "wbPartToday", paid: "wbPay", later: "wbPartLater" };
 const NONE_WORDS: Record<Exclude<DeskView, "do">, Key> = { confirm: "wbNoneConfirm", pay: "wbNonePay", hand: "wbNoneHand", all: "wbNoneYet" };
 
 /** What a card's one button does. `both`: paid and handed over at once, for someone paying as they pick up. */
@@ -47,6 +48,7 @@ type Act = "confirm" | "paid" | "hand" | "both";
 /** …for an order in this view: at a pickup, handing over comes before anything else. null: nothing here (an open problem, or a weight to enter, is done on its own page; a message is answered over the list). */
 function actOf(order: DeskOrder, view: DeskView, part: DeskPart | null): Act | "weigh" | "issue" | "said" | null {
   if (part === "said") return "said";
+  if (part === "claimed") return "paid";
   if (order.status === "cancelled") return order.issue ? "issue" : null;
   const handing = order.pickedAt === null && (view === "hand" || part === "here" || part === "today");
   if (view === "do" && part === "issue") return "issue";
@@ -189,8 +191,9 @@ function GoodsOrders({ desk }: { desk: DeskAt }) {
   const talk = useShopTalk({
     likely: orders.some((order) => order.said),
     say,
-    onRead: (code) => {
-      setPage((was) => was && { ...was, orders: was.orders.map((order) => (order.code === code && order.said ? { ...order, said: undefined } : order)) });
+    onRead: (code, { notes }) => {
+      const claimed = saidPaidIn(notes);
+      setPage((was) => was && { ...was, orders: was.orders.map((order) => (order.code === code && (order.said || order.claimed !== claimed) ? { ...order, said: undefined, claimed } : order)) });
       follow();
     },
   });
@@ -215,11 +218,12 @@ function GoodsOrders({ desk }: { desk: DeskAt }) {
 
   // 催付款 (T148): the ones still to pay, a list at a time
   const owing = orders.filter((order) => order.status !== "cancelled" && order.paidAt === null && order.due > 0);
-  const owed = useOwed({ likely: view === "pay" && owing.length > 1, say });
+  const toAsk = owing.filter((order) => !saysPaid(order)).length;
+  const owed = useOwed({ likely: view === "pay" && toAsk > 1, say });
   const listsOf = (page: DeskPage): OwedList[] =>
     [...new Set(owing.map((order) => order.offerId))].map((id) => ({
       id, title: page.offers[id] ?? "", quiet: page.quiet.includes(id), whole: false,
-      orders: owing.filter((order) => order.offerId === id).sort((a, b) => a.seq - b.seq).map(({ seq, name, tail, due, weigh, lines }) => ({ n: seq, name, tail, due, weigh, paid: false, lines })),
+      orders: owing.filter((order) => order.offerId === id).sort((a, b) => a.seq - b.seq).map((order) => ({ n: order.seq, name: order.name, tail: order.tail, due: order.due, weigh: order.weigh, paid: false, claimed: saysPaid(order), lines: order.lines })),
     }));
 
   if (trouble) return <TroublePanel trouble={trouble} onRetry={() => void load()} />;
@@ -355,10 +359,10 @@ function GoodsOrders({ desk }: { desk: DeskAt }) {
           <IconNext />
         </a>
       )}
-      {looked === "pay" && owing.length > 1 && (
+      {looked === "pay" && toAsk > 1 && (
         <button type="button" class="wb-owed wb-ask" aria-busy={owed.coming ? "true" : undefined} onClick={() => owed.open({ slug: shop.slug, name: shop.name, ...page.paid }, listsOf(page))}>
           <span>
-            <strong>{t("wbAsk", { n: owing.length })}</strong>
+            <strong>{t("wbAsk", { n: toAsk })}</strong>
             <span class="hint">{t("wbAskLine")}</span>
           </span>
           <IconNext />
@@ -483,6 +487,8 @@ function Card({ order, list, several, act, view, now, busy, done, fresh, came, a
   const slot = order.slotAt !== null && order.slotEnd !== null ? { at: order.slotAt, end: order.slotEnd } : null;
   const day = slot && slotDayWords(vancouverDay(slot.at), vancouverDay(now));
   const word = act && actWord(order, act);
+  const claims = saysPaid(order);
+  const read = toRead(order);
   return (
     <li class="wb-order" id={`desk-${order.code}`} data-done={done ? "" : undefined} data-in={fresh && !done ? "" : undefined} data-came={came && !done ? "" : undefined} onAnimationEnd={(event) => done && event.target === event.currentTarget && onGone()}>
       <div class="wb-order-in">
@@ -515,7 +521,18 @@ function Card({ order, list, several, act, view, now, busy, done, fresh, came, a
               )}
             </span>
           </a>
-          {order.said && <TalkStrip who={whoOf(order)} last={order.said} fresh none={t("saidHid")} onOpen={onSaid} />}
+          {/* (我付好了, T150: that's looked for in the bank, and the button says it's in) */}
+          {claims && (
+            <p class="wb-claimed">
+              <span>{t("wbClaimed", { when: saidAt(order.claimed!) })}</span>
+              {!done && (
+                <button type="button" class="link-btn" aria-busy={answering ? "true" : undefined} onClick={onSaid}>
+                  {t("wbNotSeen")}
+                </button>
+              )}
+            </p>
+          )}
+          {read && <TalkStrip who={whoOf(order)} last={read} fresh none={t("saidHid")} onOpen={onSaid} />}
           <div class="wb-order-foot">
             <span class="wb-order-states">
               {order.issue && <span class="chip chip-bad">{t("issueChipOpen")}</span>}

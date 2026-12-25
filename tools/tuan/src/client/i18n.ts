@@ -438,6 +438,11 @@ const STRINGS = {
   againReview: { zh: "库存或价格有变，请再看一眼。", en: "Stock or prices changed. Please review the updates." },
   orderAgain: { zh: "再来一单", en: "Order again" },
   orderReceipt: { zh: "收据", en: "Receipt" },
+  payHowMuch: { zh: "怎么付 {m}", en: "How to pay {m}" },
+  iPaid: { zh: "我付好了，告诉店家", en: "I've paid, tell the shop" },
+  iPaidSaid: { zh: "{when} 告诉店家你付了", en: "You told the shop you paid, {when}" },
+  iPaidLine: { zh: "店家收到钱会在这里标上，手机开了通知也会响。", en: "They'll mark it here once it's in, and your phone hears if you turned that on." },
+  stageClaimed: { zh: "等店家收到钱", en: "Waiting for the shop to get your payment" },
   starsLabel: { zh: "{n} 星", en: "{n} star(s)" },
   ratingLabel: { zh: "{stars} 星，{n} 条评价", en: "{stars} stars, {n} review(s)" },
   reviewsCount: { zh: "{n} 条评价", en: "{n} review(s)" },
@@ -1134,9 +1139,11 @@ export function pickupStage(status: OrderStatus, arrived: boolean): Key {
   return arrived ? "stageArrivedPickup" : status === "confirmed" ? "stageConfirmed" : "stageWaitConfirm";
 }
 
-export function paymentHint(order: Pick<BuyerOrder, "status" | "paid" | "final" | "lines">, changed = false): string {
+/** (`claimed`: they've told the shop they paid, T150) */
+export function paymentHint(order: Pick<BuyerOrder, "status" | "paid" | "final" | "lines">, changed = false, claimed = false): string {
   if (changed) return t("checkWeightPayment");
   if (order.paid) return t("stagePaid");
+  if (claimed && order.final !== null) return t("stageClaimed");
   if (order.status !== "confirmed") return t("stageWaitConfirmLine");
   if (order.final === null) return t("stageWaitWeight");
   return t(order.lines.some(line => weighed(line.unit)) ? "stageWeightReady" : "stagePay");

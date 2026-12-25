@@ -34,6 +34,7 @@ export const READY = {
   way: { zh: "在路上了，快到了", en: "On the way, nearly there" },
   left: { zh: "放在门口了", en: "It's at your door" },
   pay: { zh: "麻烦付一下款，备注写订单号", en: "Please pay when you can, with the order number in the note" },
+  nopay: { zh: "还没看到你的钱，麻烦看看发到哪里了", en: "I haven't seen your payment yet. Could you check where it was sent?" },
   got: { zh: "钱收到了，谢谢", en: "Payment received, thank you" },
   out: { zh: "有一样没货了，换成别的可以吗？", en: "One item is out of stock. Could we swap it for something else?" },
   bye: { zh: "谢谢，欢迎再来！", en: "Thank you, see you again!" },
@@ -41,7 +42,7 @@ export const READY = {
 } as const;
 export type ReadyLine = keyof typeof READY;
 const BUYERS: readonly ReadyLine[] = ["ok", "paid", "late", "time", "where", "when", "door", "change", "thanks"];
-const SHOPS: readonly ReadyLine[] = ["yes", "no", "ready", "way", "left", "pay", "got", "out", "bye"];
+const SHOPS: readonly ReadyLine[] = ["yes", "no", "ready", "way", "left", "pay", "nopay", "got", "out", "bye"];
 export const isReady = (key: unknown): key is ReadyLine => typeof key === "string" && Object.hasOwn(READY, key);
 
 /** What was written: a line that was ready (`ready`), or words. */
@@ -61,6 +62,15 @@ export interface TalkState {
   n: number;
   last: Said | null;
   fresh: boolean;
+  /** 我付好了 (T150): when its buyer last said they've paid, unless the shop has answered that it isn't in */
+  saidPaid?: number;
+}
+
+/** 我付好了 (T150): when their buyer said they've paid, as these messages have it; the shop saying it isn't in takes that back. */
+export function saidPaidIn(notes: readonly Pick<Said, "byShop" | "ready" | "at">[]): number | undefined {
+  let at: number | undefined;
+  for (const note of notes) at = note.byShop ? (note.ready === "nopay" ? undefined : at) : note.ready === "paid" ? note.at : at;
+  return at;
 }
 
 export const readyWords = (key: ReadyLine, lang: "zh" | "en"): string => READY[key][lang];
@@ -83,7 +93,8 @@ export function readyFor(side: TalkSide, order: Pick<Standing, "status" | "how" 
     if (had) return ["thanks"];
     return [...(asked ? (["ok"] as const) : []), ...(order.status === "confirmed" && order.paidAt === null ? (["paid"] as const) : []), ...(pickup ? (["late", "time", "where"] as const) : (["when", "door"] as const)), "change"];
   }
-  const answers: ReadyLine[] = asked ? ["yes", "no"] : [];
+  // (说付过了, and the shop doesn't see it: that's what it would ask)
+  const answers: ReadyLine[] = asked ? (last.ready === "paid" && order.paidAt === null ? ["nopay", "yes"] : ["yes", "no"]) : [];
   if (gone) return answers;
   if (had) return [...answers, ...(pickup ? [] : (["left"] as const)), "bye"];
   return [...answers, ...(pickup ? (["ready"] as const) : (["way", "left"] as const)), order.paidAt === null ? "pay" : "got", "out"];

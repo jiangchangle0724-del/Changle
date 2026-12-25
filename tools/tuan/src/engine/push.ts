@@ -342,6 +342,8 @@ export function talkMessage(to: TalkSide, lang: PushLang, book: OfferBook, order
   const zh = lang === "zh";
   const b = note.ready ? readyWords(note.ready, lang) : zh ? "点开看看" : "Tap to read it";
   const g = `talk-${order.code}`;
+  // (我付好了, T150: looked for in the bank, then marked on its order)
+  if (to === "shop" && note.ready === "paid") return { t: zh ? `第 ${order.seq} 单说付过了` : `Order ${order.seq} says it's paid`, b: zh ? "看看钱到了没有，到了标一下已收" : "Check it's in, then mark it paid", u: `/tuan/my/t/${book.offer.id}?order=${order.code}`, g, w: 1 };
   return to === "shop"
     ? { t: zh ? `第 ${order.seq} 单的顾客留言了` : `A message on order ${order.seq}`, b, u: `/tuan/my/t/${book.offer.id}?order=${order.code}&talk=1`, g, w: 1 }
     : { t: zh ? `${book.shop.name} 给你留言了` : `${book.shop.name} wrote to you`, b, u: `/tuan/o/${order.code}?talk=1`, g };

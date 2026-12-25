@@ -7,8 +7,9 @@ import { deskCounts, deskGroups, partOf, type DeskOrder } from "../src/engine/de
 import { makeCode } from "../src/engine/ids";
 import { talksNotice } from "../src/engine/notice";
 import { talkMessage } from "../src/engine/push";
-import { isReady, READY, readTalk, readyFor, TALK_AFTER, TALK_A_DAY, TALK_KEPT, TALK_UNTICKED, TALK_WORDS, talkOpen, type Said } from "../src/engine/talk";
+import { isReady, READY, readTalk, readyFor, saidPaidIn, TALK_AFTER, TALK_A_DAY, TALK_KEPT, TALK_UNTICKED, TALK_WORDS, talkOpen, type Said } from "../src/engine/talk";
 import m0091 from "../migrations/0091_talks.sql";
+import m0094 from "../migrations/0094_said_paid.sql";
 import { statements } from "../src/server/schema";
 import worker from "../src/server/worker";
 import { notifyTalks, TALK_WAIT_MS } from "../src/server/notify";
@@ -55,6 +56,9 @@ describe("a message on an order", () => {
     expect(readyFor("shop", { ...order, how: "delivery", paidAt: NOW }, null)).toEqual(["way", "left", "got", "out"]);
     expect(readyFor("shop", { ...order, how: "delivery", pickedAt: NOW }, null)).toEqual(["left", "bye"]);
     expect(readyFor("shop", { ...order, status: "cancelled" }, null)).toEqual([]);
+    // (they say they've paid: what the shop asks if it isn't in; once it is, that's as any answer)
+    expect(readyFor("shop", order, said(false, { ready: "paid", words: "" }))).toEqual(["nopay", "yes", "ready", "pay", "out"]);
+    expect(readyFor("shop", { ...order, paidAt: NOW }, said(false, { ready: "paid", words: "" }))).toEqual(["yes", "no", "ready", "got", "out"]);
     // every one of them is that side's to send
     for (const how of ["pickup", "delivery"] as const)
       for (const status of ["new", "confirmed", "cancelled"] as const)
@@ -63,11 +67,18 @@ describe("a message on an order", () => {
             for (const side of ["buyer", "shop"] as const) for (const ready of readyFor(side, { how, status, pickedAt, paidAt: null }, last)) expect(readTalk({ ready }, side), `${side} ${ready}`).not.toBeNull();
   });
 
+  it("has a buyer saying they've paid till the shop answers that it isn't in (T150)", () => {
+    const paid = said(false, { ready: "paid", words: "" });
+    expect([[], [said(false)], [paid], [paid, said(false, { at: NOW + 1 })], [paid, said(true, { ready: "yes" })]].map(saidPaidIn)).toEqual([undefined, undefined, NOW, NOW, NOW]);
+    expect([[paid, said(true, { ready: "nopay" })], [paid, said(true, { ready: "nopay" }), { ...paid, at: NOW + 9 }]].map(saidPaidIn)).toEqual([undefined, NOW + 9]);
+  });
+
   it("is said on a phone, a ready line in its own language, words of somebody's never", () => {
     const book = sampleBook(NOW);
     const order = { code: "K7M2QX", seq: 8 };
     expect(talkMessage("shop", "zh", book, order, { ready: "late" })).toEqual({ t: "第 8 单的顾客留言了", b: "我会晚一点到", u: `/tuan/my/t/${book.offer.id}?order=K7M2QX&talk=1`, g: "talk-K7M2QX", w: 1 });
     expect(talkMessage("shop", "en", book, order, { ready: null })).toMatchObject({ t: "A message on order 8", b: "Tap to read it" });
+    expect(talkMessage("shop", "zh", book, order, { ready: "paid" })).toMatchObject({ t: "第 8 单说付过了", u: `/tuan/my/t/${book.offer.id}?order=K7M2QX`, g: "talk-K7M2QX" });
     expect(talkMessage("buyer", "en", book, order, { ready: "ready" })).toEqual({ t: "大米团（测试） wrote to you", b: "It's ready to pick up", u: "/tuan/o/K7M2QX?talk=1", g: "talk-K7M2QX" });
     expect(talkMessage("buyer", "zh", book, order, { ready: null })).toMatchObject({ t: "大米团（测试） 给你留言了", b: "点开看看" });
   });
@@ -81,6 +92,21 @@ describe("a message on an order", () => {
     const list = [order, { ...order, code: "B", said: said(false, { at: NOW }) }, { ...order, code: "C", said: said(false, { at: NOW - HOUR }) }];
     expect(deskGroups(list, "do", NOW).map((group) => [group.part, group.orders.map((one) => one.code)])).toEqual([["said", ["C", "B"]], ["paid", ["A"]]]);
     expect(deskCounts(list, NOW).do).toBe(3);
+  });
+
+  it("我付好了 (T150): is looked for before anything's confirmed, first among those to be paid, till the shop marks it", () => {
+    const order = { code: "A", status: "confirmed", paidAt: null, pickedAt: null, hereAt: null, slotAt: null, slotEnd: null, issue: false, weigh: false, createdAt: NOW } as unknown as DeskOrder;
+    const claims = { ...order, claimed: NOW, said: said(false, { ready: "paid", words: "" }) };
+    expect(partOf(claims, NOW)).toBe("claimed");
+    // (read already, or placed only just: the same; with words of theirs after it, it's to be answered)
+    expect([partOf({ ...claims, said: undefined }, NOW), partOf({ ...claims, status: "new" }, NOW), partOf({ ...claims, said: said(false) }, NOW)]).toEqual(["claimed", "claimed", "said"]);
+    // paid, called off or still to be weighed, it isn't waiting for that
+    expect([{ paidAt: NOW }, { status: "cancelled" as const, said: undefined }, { weigh: true, said: undefined }].map((more) => partOf({ ...claims, ...more }, NOW))).toEqual(["later", null, "weigh"]);
+    // (…but somebody has to read that, of one called off, or with no sum yet)
+    expect([{ status: "cancelled" as const }, { weigh: true }].map((more) => partOf({ ...claims, ...more }, NOW))).toEqual(["said", "said"]);
+    const list = [{ ...order, createdAt: NOW - HOUR }, { ...claims, code: "B", claimed: NOW }, { ...claims, code: "C", claimed: NOW - HOUR }];
+    expect(deskGroups(list, "pay", NOW).map((group) => [group.key, group.orders.map((one) => one.code)])).toEqual([["claimed", ["C", "B"]], ["pay", ["A"]]]);
+    expect(deskGroups(list, "do", NOW).map((group) => group.part)).toEqual(["claimed", "paid"]);
   });
 });
 
@@ -196,6 +222,41 @@ describe("a buyer and a shop writing to each other", () => {
     expect((await theirs(one.code)).data.seen).toBe(true);
   });
 
+  it("我付好了 (T150): the shop hears it, its lists say so till it's marked paid, and that's the answer", async () => {
+    const { slug, id } = await group();
+    const [one, two] = [await placed(id), await placed(id)];
+    const desk = async () => (await call<DeskPage>("GET", `/my/shops/${slug}/orders`, undefined, LEADER)).data.orders.find((order) => order.code === one.code)!;
+    const home = async () => (await call<MyHome>("GET", "/my", undefined, LEADER)).data.shops.find((each) => each.slug === slug)!.talks;
+    expect(how(await write(one, { ready: "paid" }))).toBe("ok");
+    const claimed = (await desk()).claimed!;
+    expect(claimed).toBeGreaterThan(Date.now() - HOUR);
+    expect((await call<OrderPage>("GET", `/orders/${one.code}`, undefined, { tail: one.tail })).data.talk!.state).toMatchObject({ saidPaid: claimed, last: { ready: "paid" } });
+    // (what's written after it doesn't hide it; and the other order says nothing of the kind)
+    expect(how(await write(one, { words: "名字是我先生的" }))).toBe("ok");
+    expect((await desk()).claimed).toBe(claimed);
+    expect((await call<MyOfferPage>("GET", `/my/offers/${id}`, undefined, LEADER)).data.talks![one.code].saidPaid).toBe(claimed);
+    expect(how(await write(two, { ready: "late" }))).toBe("ok");
+    expect((await call<MyOfferPage>("GET", `/my/offers/${id}`, undefined, LEADER)).data.talks![two.code]).not.toHaveProperty("saidPaid");
+    // said again, and marked paid: nothing of it waits any more
+    expect(how(await write(one, { ready: "paid" }))).toBe("ok");
+    expect(await home()).toBe(2);
+    const order = await desk();
+    expect(how(await call("POST", `/my/orders/${one.code}`, { do: "paid", on: true, expectedRev: order.rev, expectedDue: order.due }, LEADER))).toBe("ok");
+    expect([await home(), (await desk()).claimed, (await desk()).said]).toEqual([1, undefined, undefined]);
+    // …and not marked after all: they still say so, till the shop answers that it isn't in
+    const again = await desk();
+    expect(how(await call("POST", `/my/orders/${one.code}`, { do: "paid", on: false, expectedRev: again.rev, expectedDue: again.due }, LEADER))).toBe("ok");
+    expect((await desk()).claimed).toBeGreaterThanOrEqual(claimed);
+    expect(how(await answer(one.code, { ready: "nopay" }))).toBe("ok");
+    expect((await desk()).claimed).toBeUndefined();
+    const state = async () => (await call<OrderPage>("GET", `/orders/${one.code}`, undefined, { tail: one.tail })).data.talk!.state;
+    expect(await state()).toMatchObject({ fresh: true, last: { byShop: true, ready: "nopay" } });
+    expect(await state()).not.toHaveProperty("saidPaid");
+    // (and they say it again, once it's mended)
+    expect(how(await write(one, { ready: "paid" }))).toBe("ok");
+    expect((await desk()).claimed).toBeGreaterThanOrEqual(claimed);
+  });
+
   it("is only theirs: the order's own number, and whoever works the shop's orders", async () => {
     const { id } = await group();
     const one = await placed(id);
@@ -277,14 +338,19 @@ describe("a buyer and a shop writing to each other", () => {
     expect(talksNotice("小店", Array.from({ length: 7 }, (_, n) => ({ seq: n + 1, name: `顾客${n}` })))).toMatchObject({ subject: "温村好物 有 7 位顾客留言 · 7 customers wrote to you · 小店", text: expect.stringMatching(/第 5 单：顾客4\n还有 2 位没列出来。[\s\S]*2 more not listed here\./) });
   });
 
-  it("two of an example shop's own sample orders come with something written on them (0091_talks)", async () => {
+  /** An example shop with goods of its own on its shelf. */
+  async function example(): Promise<{ slug: string; id: string }> {
     const { slug } = await group(true);
     const made = await call<Made>("POST", `/my/shops/${slug}/store`, {}, LEADER);
     expect(how(made)).toBe("ok");
     const { offer, revision } = (await call<MyOfferDoc>("GET", `/my/offers/${made.data.id}/doc`, undefined, LEADER)).data;
     expect(how(await call("POST", `/my/offers/${made.data.id}/doc`, { ...offerDoc(Date.now()), title: offer.title, note: "", deals: [], slots: null, revision, open: true }, LEADER))).toBe("ok");
+    return { slug, id: made.data.id };
+  }
+  it("two of an example shop's own sample orders come with something written on them (0091_talks)", async () => {
+    const { slug, id } = await example();
     // (a sample is one its own people place there; a visitor's isn't one, wherever it stands)
-    const orders = [await placed(made.data.id, LEADER), await placed(made.data.id, LEADER), await placed(made.data.id, LEADER), await placed(made.data.id)];
+    const orders = [await placed(id, LEADER), await placed(id, LEADER), await placed(id, LEADER), await placed(id)];
     for (const one of statements(m0091).filter((sql) => /^\s*INSERT/.test(sql))) await env.DB.prepare(one).run();
     const look: Sent = { session: `tuan-look--${slug}` };
     const desk = (await call<DeskPage>("GET", `/my/shops/${slug}/orders`, undefined, look)).data.orders;
@@ -292,5 +358,19 @@ describe("a buyer and a shop writing to each other", () => {
     expect((await call<MyHome>("GET", "/my", undefined, look)).data.shops[0].talks).toBe(1);
     expect((await Promise.all(orders.map(async (one) => words((await theirs(one.code, look)).data))))).toEqual([[], ["buyer: late"], ["buyer: 我大概到得早一点，可以先来取吗？", "shop: yes"], []]);
     expect((await theirs(orders[2].code, look)).data.seen).toBe(true);
+  });
+
+  it("…and one whose buyer says they've paid (0094_said_paid): the last that waits for its money, with nothing written on it", async () => {
+    const { slug, id } = await example();
+    const orders = [await placed(id, LEADER), await placed(id, LEADER), await placed(id, LEADER), await placed(id, LEADER), await placed(id)];
+    // (the third has been written on, the fourth isn't confirmed, the fifth is a visitor's)
+    for (const at of [0, 1, 2, 4]) expect(how(await call("POST", `/my/orders/${orders[at].code}`, { do: "confirm" }, LEADER))).toBe("ok");
+    expect(how(await write(orders[2], { ready: "late" }))).toBe("ok");
+    for (const one of statements(m0094).filter((sql) => /^\s*INSERT/.test(sql))) await env.DB.prepare(one).run();
+    const look: Sent = { session: `tuan-look--${slug}` };
+    const desk = (await call<DeskPage>("GET", `/my/shops/${slug}/orders`, undefined, look)).data.orders;
+    expect(desk.flatMap((one) => (one.claimed ? [one.seq] : []))).toEqual([2]);
+    expect(words((await theirs(orders[1].code, look)).data)).toEqual(["buyer: paid"]);
+    expect((await call<MyHome>("GET", "/my", undefined, look)).data.shops[0].claims).toBe(1);
   });
 });

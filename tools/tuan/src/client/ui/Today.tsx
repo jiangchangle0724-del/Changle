@@ -138,7 +138,7 @@ function TodayAt({ desk }: { desk: DeskAt }) {
         </section>
       )}
       {!begun && steps}
-      {live && !!shop.talks && <SaidDoor n={shop.talks} />}
+      {live && !!shop.talks && <SaidDoor shop={shop} />}
       {live && can(shop.rights, "handle") && (sold || (listed && !setup)) && <Todo pulse={shop.pulse} more={!!shop.talks} />}
       {live && <Wanted shop={shop} stock={stock} />}
       {live && <Floor shop={shop} now={now} />}
