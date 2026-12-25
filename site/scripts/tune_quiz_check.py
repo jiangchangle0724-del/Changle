@@ -13,6 +13,8 @@ Name That Tune on the record player (the screens of 2026-12-22), played long wit
              out, a reload carries on, the record turned by hand; the phone on its side, the screen kept on,
              the last screen and another game from there.
 `iphone`     what an iPhone feels: each tap that should tick flips its hidden switch.
+`reach`      every button of the shelf, of a song playing and of the four titles, pressed in fifteen places: does the
+             finger come down on it, or on something nobody sees? Four sizes of phone, and a computer.
 `online`     a table of three phones where everyone picks, songs then the music box, memory sampled.
 `buzz`       the same table in a race: who's first, a miss is out and everyone else's buzzer stays live.
 `stress`     a phone locks mid-song and wakes up, a player walks off and another sits down, answers and
@@ -36,7 +38,7 @@ real one. Today's charts are left out, so every song is in src/data/songs.ts and
 knows the right title. Works against the dev server (a table's state is read from window.__room);
 `solo`, `race`, `iphone` and `daily` work against a production build too (`vite preview`, or changle.ca).
 
-  python3 scripts/tune_quiz_check.py [base_url] [solo|people|race|iphone|online|buzz|stress|levels|snap|specials|challenge|daily|own|ours|offline ...]
+  python3 scripts/tune_quiz_check.py [base_url] [solo|people|race|iphone|reach|online|buzz|stress|levels|snap|specials|challenge|daily|own|ours|offline ...]
   (both local servers running; needs ffmpeg and pip's playwright, psutil and requests; ROUNDS=8
   for a shorter run; SHOTS=dir for screenshots and the audio cache; HTTPS_PROXY is passed to the
   browser when set)
@@ -649,6 +651,56 @@ def iphone(browser):
 
 
 # ------------------------------------------------------------------ online
+
+# Fifteen places on every button, six times over (a record turns): how much of it something else takes, and what. The
+# corners of a picture count, though nobody sees them: turning, they swept over the sleeve beside the record, and three
+# taps in four meant for that one started the one in the middle (2026-12-25).
+REACH = """async () => {
+  const name = (x) => (x ? x.tagName.toLowerCase() + '.' + (x.getAttribute('class') ?? '').trim().split(/\\s+/).slice(0, 2).join('.') : 'nothing');
+  const all = new Map();
+  for (let n = 0; n < 6; n++) {
+    for (const e of document.querySelectorAll('button:not(:disabled), a[href], input, .bz-pad')) {
+      const r = e.getBoundingClientRect(), of = getComputedStyle(e), row = e.closest('.crate-row')?.getBoundingClientRect();
+      if (of.visibility === 'hidden' || of.opacity === '0') continue;
+      // (what is to be seen of it)
+      const [l, t, w, h] = [Math.max(0, r.left, row?.left ?? 0), Math.max(0, r.top), Math.min(innerWidth, r.right, row?.right ?? 1e9), Math.min(innerHeight, r.bottom)];
+      if (w - l < 8 || h - t < 8) continue;
+      const mine = all.get(e) ?? { what: name(e) + ' ' + (e.getAttribute('aria-label') || e.innerText || '').trim().replace(/\\s+/g, ' ').slice(0, 14), of: 0, lost: 0, to: {} };
+      all.set(e, mine);
+      for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) {
+        const at = document.elementFromPoint(l + (w - l) * (0.1 + 0.2 * i), t + (h - t) * (0.15 + 0.35 * j));
+        mine.of++;
+        if (at && (e.contains(at) || at.contains(e))) continue;
+        mine.lost++;
+        mine.to[name(at)] = (mine.to[name(at)] ?? 0) + 1;
+      }
+    }
+    await new Promise((go) => setTimeout(go, 430));
+  }
+  return [...all.values()].filter((x) => x.lost / x.of > 0.3).map((x) => `${x.what}: ${x.lost} of ${x.of} to ${Object.keys(x.to).join(', ')}`);
+}"""
+
+
+def reach(browser):
+    for w, h in ((402, 702), (375, 553), (320, 568), (844, 390), (1280, 720)):
+        pg = phone(browser, "reach", players=CREW)
+        pg.set_viewport_size({"width": w, "height": h})
+        pg.goto(BASE + "g/name-that-tune/play", wait_until="networkidle")
+        until(lambda: pg.locator(".crate-pick").count() > 0, 15000)
+        pg.wait_for_timeout(1200)
+        lost = pg.evaluate(REACH)
+        ok(not lost, f"[reach] {w}x{h}, the shelf: a finger comes down on what it aims at {lost}")
+        main_button(pg).click()
+        step(pg, "play", 25000)
+        pg.wait_for_timeout(900)
+        lost = pg.evaluate(REACH)
+        ok(not lost, f"[reach] {w}x{h}, a song playing {lost}")
+        pg.locator(".bz-pad").first.tap()
+        pg.wait_for_timeout(900)
+        lost = pg.evaluate(REACH)
+        ok(not lost, f"[reach] {w}x{h}, the four titles {lost}")
+        pg.context.close()
+
 
 def view(pg):
     return pg.evaluate("() => window.__room && window.__room.game")
@@ -1662,6 +1714,7 @@ ALL = {
     "solo": [lambda b: solo(b, False), lambda b: solo(b, True)],
     "people": [people],
     "race": [race],
+    "reach": [reach],
     "iphone": [iphone],
     "online": [online],
     "buzz": [buzz],
