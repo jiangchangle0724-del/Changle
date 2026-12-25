@@ -31,7 +31,7 @@ Name That Tune on the record player (the screens of 2026-12-22), played long wit
 `ours`       一人一首: on one phone, passed round, everyone sneaks a song in (by its first letters, or from
              Apple's search, answered here), then who knows it, then whose it was; a reload in the middle.
              And a table of three with a TV: no phone is told more than it should be.
-`offline`    the connection dies mid-game and comes back.
+`offline`    the connection dies mid-game and comes back; and a song that is on its way and never comes.
 
 Apple's previews are AAC, which the open-source Chromium can't decode, so each one is fetched
 and turned into MP3 on the fly (ffmpeg): the phone loads, decodes, analyses and plays it like a
@@ -1430,6 +1430,28 @@ def offline(browser):
     pg.context.close()
 
 
+def stalled(browser):
+    """A song on its way that never comes, on a connection that says nothing: another one goes on in its place."""
+    pg = open_shelf(browser, "stalled", players=CREW[:3])
+    asked, left = [], []
+
+    def quiet(r):
+        asked.append(path_of(r.request.url))
+        left.append(r) if asked[-1] == asked[0] else serve_preview(r)
+
+    pg.context.unroute("https://audio-ssl.itunes.apple.com/**")
+    pg.context.route("https://audio-ssl.itunes.apple.com/**", quiet)
+    t0 = time.time()
+    main_button(pg).click()
+    ok(until(lambda: "歌在路上" in pg.locator(".tb-line").inner_text(), 6000) is not None, "[offline] a song that takes its time: it says so")
+    on = step(pg, "play", 25000)
+    now = kept(pg)["tracks"][kept(pg)["table"]["round"]]["url"]
+    ok(on is not None and path_of(now) != asked[0] and asked.count(asked[0]) == 2, f"[offline] one that never comes is asked for twice, then another is on ({time.time() - t0:.0f} s)")
+    for r in left:
+        r.abort()
+    pg.context.close()
+
+
 SESSION = "if (!navigator.audioSession) Object.defineProperty(navigator, 'audioSession', { value: { type: 'auto' } });"
 
 
@@ -1802,7 +1824,7 @@ ALL = {
     "daily": [daily],
     "own": [own_one, own],
     "ours": [ours_one, ours_net],
-    "offline": [offline],
+    "offline": [offline, stalled],
 }
 
 
