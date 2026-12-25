@@ -170,6 +170,7 @@
 }
 .tvtd-word .tvtd-up {
   gap: 30px;
+  max-width: 100%;
 }
 .tvtd-word .tvtd-name {
   flex: 0 1 auto;
@@ -179,8 +180,8 @@
 .tvtd-word .td-whom {
   --who: 60px;
   --tap: 56px;
-  flex: none;
-  max-width: 46%;
+  /* (on one line, unless two long names leave it no room) */
+  flex: 0 1 auto;
   margin: 0 0 0 6px;
   padding: 0 24px 0 16px;
   background: color-mix(in oklab, var(--moon) 14%, transparent);

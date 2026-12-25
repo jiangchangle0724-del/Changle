@@ -631,7 +631,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
         ) : (
           <TruthSetup
             away={v.phase !== "spin" || table.spinning}
-            says={[heatName(v.heat, zh), amongThem(feast, lang), waiting > 0 ? (zh ? `加了 ${waiting} 题` : `${waiting} ${waiting === 1 ? "card" : "cards"} added`) : !!v.slips && (zh ? "能自己加题" : "add your own")]}
+            says={[heatName(v.heat, zh), amongThem(feast, lang), waiting > 0 ? (zh ? `加了 ${waiting} 题` : `${waiting} ${waiting === 1 ? "card" : "cards"} added`) : !!v.slips && (zh ? "能自己加题" : "add cards")]}
           >
             {isHost ? (
               <HeatChoice heat={v.heat} onPick={(h) => g("heat", { heat: h })} />
