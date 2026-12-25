@@ -162,6 +162,79 @@ test("room basics: join, errors, host transfer, kick", () => {
   ok(t.eng.hello("p2", "back", false) === "kicked", "the site owner's ban keeps them out");
 });
 
+test("over: five hours after the last play, with nobody there", () => {
+  const H = 3_600_000;
+  const t = setup(2);
+  const off = () => {
+    for (const p of ["p0", "p1"]) t.eng.setOnline(p, false);
+    t.eng.flush();
+  };
+  t.act("p0", { a: "react", r: "cheers" });
+  off();
+  t.advance(4.9 * H);
+  ok(t.eng.exists && t.eng.info().exists, "still theirs just before");
+  // the phone on the table's page wakes up and goes back to sleep, now and then: that isn't playing
+  for (let i = 0; i < 3; i++) {
+    ok(t.eng.hello("p0", "A", false) === null, "back in its seat");
+    t.act("p0", { a: "call", on: true });
+    t.eng.setOnline("p0", false);
+    t.eng.flush();
+    t.advance(0.02 * H);
+  }
+  t.advance(0.1 * H);
+  ok(!t.eng.exists && !t.eng.info().exists, "five hours: over, however often a phone looked in");
+  ok(t.eng.hello("p0", "A", false) === "no-room" && t.eng.hello("x", "X", false) === "no-room", "nobody sits down at it any more");
+  ok(t.eng.claim("y", "A", false) === null, "nor takes a seat there back");
+  ok(t.eng.hello("p0", "A", true) === null && t.eng.d.seats.length === 1 && t.eng.exists, "its code opens a new table");
+  t.eng.setOnline("p0", false);
+  t.eng.flush();
+  t.advance(1 * H);
+  ok(t.eng.exists, "and that one has its own five hours");
+});
+
+test("over: not while somebody plays, or a phone or a big screen is there", () => {
+  const H = 3_600_000;
+  const t = setup(3);
+  // a long evening: something is done every couple of hours
+  for (let i = 0; i < 4; i++) {
+    t.advance(2 * H);
+    t.act("p1", { a: "react", r: "cheers" });
+  }
+  for (const p of t.ids) t.eng.setOnline(p, false);
+  t.eng.flush();
+  t.advance(4.5 * H);
+  ok(t.eng.exists, "eight hours in and four and a half after the last cheer");
+  ok(t.eng.hello("p2", "C", false) === null, "one is back");
+  t.eng.flush();
+  t.advance(3 * H);
+  ok(t.eng.exists && !t.eng.over, "somebody is there: not over, played or not");
+  t.eng.setOnline("p2", false);
+  t.eng.setScreens(1);
+  t.eng.flush();
+  ok(t.eng.exists && t.eng.hello("p1", "B", false) === null, "a big screen shows it: whoever scans it sits down");
+  t.eng.setOnline("p1", false);
+  t.eng.setScreens(0);
+  t.eng.flush();
+  ok(!t.eng.exists, "the screen off and nobody there: over at once");
+  // a game goes on by itself with its players there (nobody has to touch a phone)
+  const g = setup(4);
+  g.act("p0", { a: "start", game: "undercover" });
+  const from = g.eng.d.played!;
+  g.advance(20 * 60_000);
+  for (let i = 0; i < 12; i++) g.advance(30 * 60_000);
+  ok(g.eng.d.played! >= from, "the clock of play never runs backwards");
+  // stored before this was kept: when anything last changed
+  const old = setup(2);
+  for (const p of ["p0", "p1"]) old.eng.setOnline(p, false);
+  old.eng.flush();
+  old.advance(60_000);
+  delete old.eng.d.played;
+  old.advance(4 * H);
+  ok(old.eng.exists, "an older table has its five hours too");
+  old.advance(1.1 * H);
+  ok(!old.eng.exists, "and no more");
+});
+
 test("looks: a colour nobody else at the table has, a hat from the list", () => {
   const eng = new RoomEngine(freshRoom("ABCD", clock), host);
   const seat = (id: string) => eng.view(id).seats.find((s) => s.id === id)!;
