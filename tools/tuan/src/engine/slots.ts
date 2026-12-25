@@ -13,7 +13,7 @@ export interface SlotPlan {
   /** minutes into the day the first time starts, and the last one ends */
   from: number;
   to: number;
-  /** each time's length, in minutes */
+  /** each time's length, in minutes; from the first hour to the last, there's one a day (oneADay) */
   length: number;
   /** the most orders one time takes (0: no limit) */
   cap: number;
@@ -30,6 +30,8 @@ export interface Slot {
   full: boolean;
   /** Spots remaining when requested for discovery and the plan has a cap. */
   left?: number;
+  /** one that has begun and can still be come to (只选哪天): from when */
+  from?: number;
 }
 
 /** A day's times (its date on Vancouver's clock: "2026-12-05"). */
@@ -39,6 +41,10 @@ export interface SlotDay {
 }
 
 export const SLOT_LENGTHS = [15, 30, 60, 120] as const;
+/** 只选哪天 (T157): a plan whose one time runs from its first hour to its last. Buyers pick the day, and come any time between. */
+export const oneADay = (plan: Pick<SlotPlan, "from" | "to" | "length">): boolean => plan.length === plan.to - plan.from;
+/** A time longer than these is a stretch to come in, and is said whole: "14:00–18:00", not "from 14:00". */
+export const isStretch = (slot: { at: number; end: number }): boolean => slot.end - slot.at > Math.max(...SLOT_LENGTHS) * 60_000;
 /** 预约提醒: a buyer's phone is told this long before their time starts (src/server/push.ts remindSlots)... */
 export const REMIND_MS = 60 * 60_000;
 /** ...where they booked at least this long before it (one who booked nearer knows already). */
@@ -46,6 +52,7 @@ export const REMIND_BOOKED_MS = 90 * 60_000;
 export const SLOT_CAP_MAX = 99;
 export const SLOT_LEAD_MAX = 48 * 60;
 export const SLOT_AHEAD_MAX = 14;
+const QUARTER = 15 * 60_000;
 /** The most times a plan makes in a day (fifteen minutes from midnight to midnight). */
 const DAY_MINUTES = 24 * 60;
 
@@ -58,8 +65,8 @@ export function readSlotPlan(input: unknown): SlotPlan | null | "bad" {
   const raw = input as Record<string, unknown>;
   const days = Array.isArray(raw.days) ? [...new Set(raw.days)] : null;
   if (!days || !days.length || !days.every((day) => whole(day, 0, 6))) return "bad";
-  if (!whole(raw.length, 15, 120) || !(SLOT_LENGTHS as readonly number[]).includes(raw.length)) return "bad";
-  if (!whole(raw.from, 0, DAY_MINUTES) || !whole(raw.to, 0, DAY_MINUTES) || raw.to - raw.from < raw.length || raw.from % 15 || raw.to % 15) return "bad";
+  if (!whole(raw.from, 0, DAY_MINUTES) || !whole(raw.to, 0, DAY_MINUTES) || raw.from % 15 || raw.to % 15) return "bad";
+  if (!whole(raw.length, 15, DAY_MINUTES) || raw.to - raw.from < raw.length || !((SLOT_LENGTHS as readonly number[]).includes(raw.length) || raw.length === raw.to - raw.from)) return "bad";
   if (!whole(raw.cap, 0, SLOT_CAP_MAX) || !whole(raw.lead, 0, SLOT_LEAD_MAX) || !whole(raw.ahead, 1, SLOT_AHEAD_MAX)) return "bad";
   return { days: (days as number[]).sort((a, b) => a - b), from: raw.from, to: raw.to, length: raw.length, cap: raw.cap, lead: raw.lead, ahead: raw.ahead };
 }
@@ -174,7 +181,8 @@ export function pickupDays(now: number): string[] {
 
 /**
  * The times that can be booked now, by day: from today for `ahead` days, on the plan's days of the
- * week, each starting at least `lead` minutes from now; a time with as many orders as it takes is
+ * week, each starting at least `lead` minutes from now (with one a day, oneADay, there's still so long until it ends); a time
+ * with as many orders as it takes is
  * full (`taken`: how many orders that stand each time has, by its start). Days with none are left out, and so are the days
  * its shop is away (`away`, src/engine/away.ts: a shop's own goods only).
  */
@@ -189,9 +197,14 @@ export function slotDays(plan: SlotPlan, now: number, taken: ReadonlyMap<number,
       const wall = vancouverTime(day, Math.floor(start / 60), start % 60);
       const at = onClock(wall) === wall ? wall : wall + 3600000;
       if (onClock(at) !== wall) continue; // skipped spring hour
-      if (at < now + plan.lead * 60_000) continue;
+      const soonest = now + plan.lead * 60_000;
+      const end = at + plan.length * 60_000;
+      const begun = at < soonest;
+      if (begun && (!oneADay(plan) || end <= soonest)) continue;
       const left = plan.cap ? Math.max(0, plan.cap - (taken.get(at) ?? 0)) : undefined;
-      slots.push({ at, end: at + plan.length * 60_000, full: left === 0, ...(showSpots && left !== undefined ? { left } : {}) });
+      // (come any time from then, on the quarter)
+      const from = Math.min(Math.ceil(soonest / QUARTER) * QUARTER, end - QUARTER);
+      slots.push({ at, end, full: left === 0, ...(showSpots && left !== undefined ? { left } : {}), ...(begun ? { from } : {}) });
     }
     if (slots.length) out.push({ day, slots });
   }

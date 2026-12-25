@@ -27,7 +27,7 @@ import { aloneCents, MEAL_LINES_MAX, MEAL_NAME_MAX, MEAL_QTY_MAX, type MealLine 
 import { SALE_MAX_MS, type Sale } from "../../engine/sale";
 import type { Weekly } from "../../engine/rolls";
 import { daysText, perDay } from "../../engine/days";
-import { readSlotPlan, SLOT_LENGTHS, slotDays, type SlotPlan } from "../../engine/slots";
+import { oneADay, readSlotPlan, SLOT_LENGTHS, slotDays, type SlotPlan } from "../../engine/slots";
 import { fromField, toField } from "../../engine/time";
 import { autoTitle, isAutoTitle } from "../../engine/title";
 import { leftText, nowOf, readLeft, totalOf } from "../../engine/stock";
@@ -282,7 +282,12 @@ function slotsLine(on: boolean, plan: SlotPlan): string {
   return `${days.length === 7 ? t("fdEveryDay") : days.map(weekName).join(" ")} · ${clockText(plan.from)}–${clockText(plan.to)}`;
 }
 function SlotsPart({ on, plan, onChange }: { on: boolean; plan: SlotPlan; onChange: (on: boolean, plan: SlotPlan) => void }) {
-  const set = (change: Partial<SlotPlan>) => onChange(on, { ...plan, ...change });
+  // 只选哪天 (T157): one time a day, as long as the hours are, however they're changed
+  const [single, setSingle] = useState(() => oneADay(plan) && !(SLOT_LENGTHS as readonly number[]).includes(plan.length));
+  const set = (change: Partial<SlotPlan>, whole = single) => {
+    const next = { ...plan, ...change };
+    onChange(on, whole ? { ...next, length: next.to - next.from } : next);
+  };
   const held = readSlotPlan(plan);
   const soon = held === "bad" || held === null ? null : (slotDays(held, Date.now(), new Map())[0]?.slots[0] ?? null);
   const perDay = Math.max(0, Math.floor((plan.to - plan.from) / plan.length));
@@ -320,7 +325,16 @@ function SlotsPart({ on, plan, onChange }: { on: boolean; plan: SlotPlan; onChan
             </div>
             <div class="fields-two">
               <Field label={t("editSlotsLength")}>
-                <select name="slots-length" value={plan.length} onChange={(event) => set({ length: Number(event.currentTarget.value) })}>
+                <select
+                  name="slots-length"
+                  value={single ? 0 : plan.length}
+                  onChange={(event) => {
+                    const length = Number(event.currentTarget.value);
+                    setSingle(length === 0);
+                    set(length ? { length } : {}, length === 0);
+                  }}
+                >
+                  <option value={0}>{t("editSlotsWhole")}</option>
                   {SLOT_LENGTHS.map((length) => (
                     <option key={length} value={length}>
                       {spanText(length)}
@@ -328,7 +342,7 @@ function SlotsPart({ on, plan, onChange }: { on: boolean; plan: SlotPlan; onChan
                   ))}
                 </select>
               </Field>
-              <Field label={t("editSlotsCap")}>
+              <Field label={t(single ? "editSlotsCapDay" : "editSlotsCap")}>
                 <select name="slots-cap" value={plan.cap} onChange={(event) => set({ cap: Number(event.currentTarget.value) })}>
                   {(CAPS.includes(plan.cap) ? CAPS : [...CAPS, plan.cap].sort((a, b) => a - b)).map((cap) => (
                     <option key={cap} value={cap}>
@@ -362,7 +376,7 @@ function SlotsPart({ on, plan, onChange }: { on: boolean; plan: SlotPlan; onChan
               <p class="problem">{t("editErrSlots")}</p>
             ) : (
               <p class="hint">
-                {t("editSlotsPerDay", { n: perDay })}
+                {single ? t("editSlotsWholeSays", { from: clockText(plan.from), to: clockText(plan.to) }) : t("editSlotsPerDay", { n: perDay })}
                 {" · "}
                 {soon ? t("editSlotsSoonest", { when: slotWords(soon) }) : t("editSlotsNoneSoon")}
               </p>

@@ -222,3 +222,53 @@ test("every day that can be booked is full: it can't be put in the cart, and say
   await clean(page, "#app");
   await fits(page, "a good that's full on every day");
 });
+
+test("a shop whose buyers pick only the day: set once, a day tapped is all there is to it, and a day with its orders is full", async ({ browser, request }) => {
+  const { slug, id } = await kitchen(request, null);
+  const shop = await phone(browser, { session: SESSION.leader });
+  await shop.goto(`/tuan/my/t/${id}/edit`);
+  await unfold(shop, "预约时间");
+  await shop.locator("label.choice", { hasText: "让顾客预约取货或送达时间" }).click();
+  await shop.locator('select[name="slots-length"]').selectOption({ label: "只选哪天" });
+  await shop.locator('input[name="slots-from"]').fill("14:00");
+  await shop.locator('input[name="slots-to"]').fill("18:00");
+  await expect(shop.locator("details.fold", { hasText: "预约时间" })).toContainText("顾客只选哪天，14:00–18:00 之间来都行");
+  await shop.getByLabel("每天最多").selectOption({ label: "1 单" });
+  await clean(shop, "#app");
+  await fits(shop, "a plan of days");
+  await saved(shop, id);
+  expect((await offerOf(request, id)).slots!.every(({ slots }) => slots.length === 1 && slots[0].end - slots[0].at === 4 * 3_600_000)).toBe(true);
+
+  const page = await phone(browser);
+  await page.goto(`/tuan/s/${slug}`);
+  await expect(page.locator(".slip-when")).toHaveText(/^\d\d:\d\d–18:00 可取$/);
+  await tile(page, PORK).locator("button.add").click();
+  await page.locator(".dock").getByRole("link", { name: "去结算" }).click();
+  const when = page.locator("section[aria-labelledby='slot-title']");
+  await expect(when.getByRole("heading")).toContainText("选哪天取");
+  await expect(page.locator(".slot-times")).toHaveCount(0);
+  await page.locator("label.choice", { hasText: "温哥华西区" }).click();
+  await typeWho(page, "测试", "604 555 0145");
+  // (a day has to be picked)
+  await page.locator(".dock button[type='submit']").click();
+  await expect(when).toContainText("选一下哪天");
+  const last = page.locator(".slot-day").last();
+  const named = (await last.innerText()).split("\n")[0];
+  await last.click();
+  await expect(last).toHaveAttribute("aria-pressed", "true");
+  await expect(when).toContainText("14:00–18:00 之间来都行");
+  await expect(page.locator(".dock-when")).toContainText(`${named} 14:00–18:00`);
+  await clean(page, "#app");
+  await fits(page, "a day to pick");
+  await page.locator(".dock button[type='submit']").click();
+  await expect(page).toHaveURL(/\/tuan\/o\/[2-9A-HJKMNP-Z]{6}/);
+  await expect(page.locator("#app")).toContainText("14:00–18:00");
+
+  // one order a day: that day is taken
+  const next = await phone(browser);
+  await next.goto(`/tuan/s/${slug}`);
+  await tile(next, PORK).locator("button.add").click();
+  await next.locator(".dock").getByRole("link", { name: "去结算" }).click();
+  await expect(next.locator(".slot-day").last()).toBeDisabled();
+  await expect(next.locator(".slot-day").last()).toContainText("已满");
+});

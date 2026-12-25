@@ -1636,7 +1636,7 @@ export async function pickupAvailability(db: D1Database, now: number, filter?: P
       EXISTS (SELECT 1 FROM delivery_rules WHERE offer_id = f.id AND kind = 'area') AS delivery,
       (SELECT json_group_object(slot_at, n) FROM (
         SELECT slot_at, COUNT(*) AS n FROM orders
-        WHERE offer_id = f.id AND slot_at >= ?1 AND status != 'cancelled' GROUP BY slot_at
+        WHERE offer_id = f.id AND slot_at >= ${vancouverTime(vancouverDay(now), 0)} AND status != 'cancelled' GROUP BY slot_at
       )) AS taken
     FROM offers f JOIN shops s ON s.id = f.shop_id
     WHERE s.status = 'live' AND ${shopId ? "s.id = ?2" : "s.listed = 1"}
@@ -2781,7 +2781,7 @@ export async function insertOffer(db: D1Database, shopId: string, offer: NewOffe
 /** How many orders that stand have each of a group buy's codes. */
 /** 预约时间: how many orders that stand each time still to come has, by its start. */
 export async function slotsTaken(db: D1Database, offerId: string, now: number): Promise<Map<number, number>> {
-  const { results } = await db.prepare("SELECT slot_at, COUNT(*) AS n FROM orders WHERE offer_id = ? AND slot_at >= ? AND status != 'cancelled' GROUP BY slot_at").bind(offerId, now).all<Row>();
+  const { results } = await db.prepare("SELECT slot_at, COUNT(*) AS n FROM orders WHERE offer_id = ? AND slot_at >= ? AND status != 'cancelled' GROUP BY slot_at").bind(offerId, vancouverTime(vancouverDay(now), 0)).all<Row>();
   return new Map(results.map((row) => [num(row.slot_at), num(row.n)]));
 }
 
