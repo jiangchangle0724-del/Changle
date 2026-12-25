@@ -442,6 +442,11 @@ export const MY_STRINGS = {
   handFirst: { zh: "先交货，稍后收款", en: "Hand over before payment" },
   deliverFirst: { zh: "先送达，稍后收款", en: "Deliver before payment" },
   sendFirst: { zh: "先寄出，稍后收款", en: "Ship before payment" },
+  // (the same on a card in the list, where the words above are what's read out)
+  markPaidNow: { zh: "记为已收", en: "Mark paid" },
+  handNow: { zh: "先交货", en: "Hand over" },
+  deliverNow: { zh: "先送达", en: "Deliver" },
+  sendNow: { zh: "先寄出", en: "Ship" },
   undoPaid: { zh: "撤销收款", en: "Undo payment" },
   undoHand: { zh: "撤销交付", en: "Undo handover" },
   pickTitle: { zh: "取货核销", en: "Pickups" },

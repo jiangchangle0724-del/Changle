@@ -1197,6 +1197,12 @@ first knowing which group buy it came in.
   sale runs on and what's running out is filled up; visitors' orders there go after a week. What it says of itself is in
   the migrations (`0087_examples.sql`), and should agree with what it does: its hours are the times one can book.
 
+**An order's card on its group buy's page is brief** (T137, `OrderCard` in `ui/MyOffer.tsx`), as a card of 订单 is: who and
+when, what it comes to and how it stands at its top; where, any note, and the ways to reach its buyer (called or their WeChat
+copied at a tap, a delivery's address copied by tapping on it); what's in it; and what's next in one row. 更多 (the three dots)
+opens the rest: the number to read, the pickup point's own address, each line's price and how it adds up, a tracking number,
+undoing, cancelling, 订单动态. It was twice as tall. In a sheet (取货核销) and on a page of its own (`?order=`) it's whole, as before.
+
 ## 商家的话，两种语言
 
 Steve, 2026-12-21: "我选的是英文，但是里面商家填写的信息还是只有中文，你需要翻译" (T82). A merchant writes
