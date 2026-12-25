@@ -16083,6 +16083,91 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
   display: block;
   font-weight: 400;
 }
+/* 要备的货 (T152, PrepSheet.tsx): a thing a row, its amount large at the end, ticked off as it's ready */
+.prep-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+  margin: 0;
+}
+.prep-thing {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: calc(var(--tap) + var(--space-2));
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line-soft);
+  text-align: start;
+  transition: transform var(--dur-enter) var(--ease-out);
+}
+.prep-thing:active {
+  transform: scale(0.985);
+}
+.prep-thing .tick {
+  width: 26px;
+  height: 26px;
+}
+.prep-thing .tick svg {
+  opacity: 0;
+  transform: scale(0.6);
+  transition:
+    opacity var(--dur-exit) var(--ease-out),
+    transform var(--dur-enter) var(--ease-pop);
+}
+.prep-thing[aria-pressed="true"] .tick {
+  border-color: var(--success-ink);
+  background: var(--success-ink);
+  color: var(--color-paper);
+}
+.prep-thing[aria-pressed="true"] .tick svg {
+  opacity: 1;
+  transform: none;
+}
+.prep-thing[aria-pressed="true"] strong,
+.prep-thing[aria-pressed="true"] .prep-n {
+  color: var(--color-text-2);
+  text-decoration: line-through;
+}
+.prep-what {
+  display: grid;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.prep-more {
+  color: var(--gel-ink);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.prep-n {
+  flex-shrink: 0;
+  font-size: var(--text-lg);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.prep-part {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+.prep-set {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+}
+.prep-asked {
+  display: grid;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--r-field);
+  background: color-mix(in oklab, var(--type-tool) 20%, var(--color-paper));
+}
+.prep-asked + .prep-asked {
+  margin-top: var(--space-2);
+}
 /* 赚了多少 (T151, Earned.tsx): what stayed, large, and its share of what came in; and 成本's sheet (CostSheet.tsx) */
 .earn-sum {
   display: flex;
@@ -16929,14 +17014,16 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
 }
 /* 催付款 (T148): the same row, quieter: it's the second thing to do about the money */
 .wb-ask,
-.earn-ask {
+.earn-ask,
+.wb-prep {
   width: 100%;
   text-align: start;
   background: var(--color-raised);
   transition: transform var(--dur-enter) var(--ease-out);
 }
 .wb-ask:active,
-.earn-ask:active {
+.earn-ask:active,
+.wb-prep:active {
   transform: scale(0.985);
 }
 .field textarea.owe-text {
@@ -17019,6 +17106,16 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
   font-size: var(--text-lg);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
+}
+.wb-order-note {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--gel-ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 .wb-order-goods {
   display: -webkit-box;

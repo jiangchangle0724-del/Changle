@@ -1010,7 +1010,8 @@ async function deskOf(db: D1Database, shop: Shop, who: Who, { role, rights }: No
       const place = places.get(order.pickupId ?? order.ruleId ?? "") ?? null;
       const kind = order.rule?.kind ?? place?.kind;
       const wrote = said.get(order.code);
-      return deskOrder(order, (who.look ? lookOrder(order, kind) : merchantOrder(order, role, rights, kind)).name ?? "", issues.has(order.code), place, wrote && who.look && !order.sample ? { ...wrote, words: "" } : wrote, claimed.get(order.code));
+      const { name = "", note } = who.look ? lookOrder(order, kind) : merchantOrder(order, role, rights, kind);
+      return deskOrder(order, { name, note }, issues.has(order.code), place, wrote && who.look && !order.sample ? { ...wrote, words: "" } : wrote, claimed.get(order.code));
     }),
     ...(runs.length ? { runs: runs.map((run) => ({ ...howFar(run), mine: run.account === who.id })) } : {}),
     ...(made ? { made } : {}),
@@ -1353,7 +1354,7 @@ async function writeDown(req: Request, db: D1Database, who: Who, offerId: string
   const kept = async (code: string, status: number) => {
     const order = await orderByCode(db, code);
     // (as the list has it: a name only for those who may see the shop's customers)
-    return order ? json({ order: deskOrder(order, can(member.rights, "customers") ? order.name : "", false), ...(status === 200 && { again: true }) } satisfies Wrote, status) : refuse("busy");
+    return order ? json({ order: deskOrder(order, { name: can(member.rights, "customers") ? order.name : "", note: order.note }, false), ...(status === 200 && { again: true }) } satisfies Wrote, status) : refuse("busy");
   };
   const had = await orderByKey(db, offerId, input.key);
   if (had) return kept(had.code, 200);

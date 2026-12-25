@@ -266,9 +266,14 @@ function Next({ next, now }: { next: Pulse["next"]; now: number }) {
   const today = vancouverDay(now);
   return (
     <section class="wb-part" aria-labelledby="wb-next">
-      <h2 class="wb-part-title" id="wb-next">
-        {t("wbNext")}
-      </h2>
+      <div class="row-between">
+        <h2 class="wb-part-title" id="wb-next">
+          {t("wbNext")}
+        </h2>
+        <a class="link-btn" href={`${BASE}/my/orders?show=hand&prep=1`}>
+          {t("prepRow")}
+        </a>
+      </div>
       <ul class="wb-next">
         {next.map((one) => {
           const { top, date } = slotDayWords(vancouverDay(one.at), today);
