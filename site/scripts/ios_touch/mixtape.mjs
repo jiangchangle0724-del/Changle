@@ -1,7 +1,8 @@
 /**
  * 猜歌名's 一人一首 in Safari with a real finger (../ios_touch.mjs): four round one phone, each finds a song their own way
  * (first letters, a title, from the list, from Apple's search), with the iPhone's keyboard up; then it's played, and
- * guessed whose. What to look for: can the songs be seen over the keyboard, does Apple's search answer an iPhone.
+ * guessed whose. What to look for: can the songs be seen over the keyboard, does Apple's search answer an iPhone, does
+ * every press that should be felt tick.
  */
 const step = (x) => `.tb[data-step="${x}"]`;
 const line = `document.querySelector(".tb-line")?.innerText ?? ""`;
@@ -33,6 +34,14 @@ const BY_HAND = `((window.pkSong = {}), (async () => {
   const a = await new OfflineAudioContext(2, 44100, 44100).decodeAudioData(b);
   p.opened = [Math.round(a.duration), ms()];
 })().catch((e) => (window.pkSong.error = String(e))), 1)`;
+
+/** a tone for every song: to open one of Apple's takes a slow Mac minutes. (That Safari can, the walk `tune` hears) */
+const TONE = `((window.BaseAudioContext ?? AudioContext).prototype.decodeAudioData = function (data, ok) {
+  const b = this.createBuffer(1, 30 * 22050, 22050), x = b.getChannelData(0);
+  for (let i = 0; i < x.length; i++) x[i] = Math.sin(i * 0.08) * 0.3 * (1 - ((i / 11025) % 1) * 0.8);
+  ok?.(b);
+  return Promise.resolve(b);
+}, 1)`;
 
 /** somebody drinks, and it's said over everything: on with it */
 const drunk = async (h, ms) => {
@@ -69,6 +78,7 @@ export default async (h) => {
   await h.seen(".shf-crowd .guest", 15000);
   await h.calm(8000);
   await h.wait(800);
+  await h.js(TONE);
   // the sleeve that looks out at the left edge, where the post tells people to press: in three places, and back by the one on the right
   const isIt = "document.querySelector('.sl.is-now')?.innerText.includes('一人一首')";
   let there = false;

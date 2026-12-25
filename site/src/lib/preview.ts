@@ -16,7 +16,7 @@ const loads = new Map<string, Promise<AudioBuffer | null>>();
 /** previews Apple's server says it no longer has */
 const dead = new Set<string>();
 export const isDead = (url: string) => dead.has(url);
-/** previews this phone asked for twice with no answer at all, and how many of those in a row */
+/** previews this phone asked for twice and never got, and how many of those in a row */
 const lost = new Set<string>();
 let row = 0;
 export const isLost = (url: string) => lost.has(url);
@@ -31,6 +31,43 @@ function decode(c: BaseAudioContext, data: ArrayBuffer): Promise<AudioBuffer> {
   });
 }
 
+/** nothing at all comes for this long: it's stuck (ms). The browser would wait a minute, and the table with it */
+const STUCK = 6000;
+/** a phone opens a song in a tenth of a second: one that takes this long never will (ms) */
+const OPENS = 15_000;
+
+/** the server's answer, when that isn't a song */
+class Answer extends Error {
+  constructor(readonly status: number) {
+    super(String(status));
+  }
+}
+
+/** The whole of it, however slowly it comes. An error when there's no connection, or one that has gone quiet. */
+async function bytesOf(url: string): Promise<ArrayBuffer> {
+  const quiet = new AbortController();
+  let id = 0;
+  const heard = () => {
+    window.clearTimeout(id);
+    id = window.setTimeout(() => quiet.abort(), STUCK);
+  };
+  heard();
+  try {
+    const r = await fetch(url, { mode: "cors", credentials: "omit", signal: quiet.signal });
+    if (!r.ok) throw new Answer(r.status);
+    if (!r.body) return await r.arrayBuffer();
+    const from = r.body.getReader();
+    const all: BlobPart[] = [];
+    for (let bit = await from.read(); !bit.done; bit = await from.read()) {
+      heard();
+      all.push(bit.value);
+    }
+    return await new Blob(all).arrayBuffer();
+  } finally {
+    window.clearTimeout(id);
+  }
+}
+
 /** Fetch and decode a preview (once per URL). Resolves null when it can't be played this way. */
 export function loadPreview(url: string): Promise<AudioBuffer | null> {
   let p = loads.get(url);
@@ -43,22 +80,25 @@ export function loadPreview(url: string): Promise<AudioBuffer | null> {
   p = (async () => {
     const b = bus();
     if (!b) return null;
-    const ask = () => fetch(url, { mode: "cors", credentials: "omit" });
     // (a phone between two cell towers: once more, a moment later)
-    const r = await ask()
-      .catch(() => new Promise((go) => setTimeout(go, 700)).then(ask))
+    const data = await bytesOf(url)
       .catch((e: unknown) => {
-        lost.add(url);
-        row++;
+        if (e instanceof Answer) throw e;
+        return new Promise((go) => setTimeout(go, 700)).then(() => bytesOf(url));
+      })
+      .catch((e: unknown) => {
+        if (e instanceof Answer) {
+          row = 0;
+          if (e.status === 403 || e.status === 404 || e.status === 410) dead.add(url);
+        } else {
+          lost.add(url);
+          row++;
+        }
         throw e;
       });
     lost.delete(url);
     row = 0;
-    if (!r.ok) {
-      if (r.status === 403 || r.status === 404 || r.status === 410) dead.add(url);
-      throw new Error(String(r.status));
-    }
-    return await decode(b.c, await r.arrayBuffer());
+    return await Promise.race([decode(b.c, data), new Promise<never>((_, no) => setTimeout(() => no(new Error("it won't open")), OPENS))]);
   })().catch(() => null);
   loads.set(url, p);
   // one that didn't work isn't kept: asked for again, it's tried again
