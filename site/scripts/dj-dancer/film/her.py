@@ -95,7 +95,13 @@ class Film:
         ring = np.concatenate([np.linspace(P[A[i]], P[A[(i+1) % len(A)]], 6) for i in range(len(A))]+[np.linspace(P[B[i]], P[B[(i+1) % len(B)]], 6) for i in range(len(B))]); w_ = np.clip((.013-cKDTree(ring).query(X)[0])/.007, 0, 1)*.8; St = diags(1-w_)+diags(w_)@Ad; K_ = identity(len(X), format='csr')
         for _ in range(14): K_ = St@K_
         s.sub['person'] = (K_@Sm).tocsr(); s.pose_person(0)
-    def pose_person(s, t): s.move('person', *s.both(lambda t: np.concatenate([s.at(n, t) for n in ('face', 'back', 'body')])[s.pfi], t))
+    def pose_person(s, t): s.move('person', *s.both(lambda t: s.tucked(np.concatenate([s.at(n, t) for n in ('face', 'back', 'body')])[s.pfi], t), t))
+    def tucked(s, X, t):
+        """where a silk gown falls open to her hip, her shorts under it show (look: shorts): her leg goes in under their hem, not through it"""
+        if s.G is None or not s.O.get('shorts'): return X
+        k = s.names.index('shorts'); Y, f = s.at(k, t), s.Z[f'{k}_idx'].astype(int)
+        if not hasattr(s, 'tuck'): from scipy.spatial import cKDTree; d, j = cKDTree(s.Z[f'{k}_rest'].astype(float)).query(np.concatenate([s.get(n, 'rest').astype(float) for n in ('face', 'back', 'body')])[s.pfi]); s.tuck = np.where(d < .012)[0], j, np.clip((.012-d)/.006, 0, 1)*.0028
+        i, j, w = s.tuck; N = np.zeros_like(Y); c = np.cross(Y[f[:, 1]]-Y[f[:, 0]], Y[f[:, 2]]-Y[f[:, 0]]); [np.add.at(N, f[:, z], c) for z in range(3)]; N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12); X = X.copy(); X[i] -= N[j[i]]*w[i, None]; return X
     def eyes(s):
         L, A = eyeball(); s.eL = L; zi = 1.361*.905; I = L.copy(); rho = np.hypot(L[:, 0], L[:, 1]); k = A < 29.; ri = rho[A < 29.].max(); I[k, 2] = np.minimum(I[k, 2], zi-.055*(1-(rho[k]/ri)**2)-.012); s.eI = I; k = s.names.index('eye'); f = s.Z[f'{k}_idx'].astype(int); uv = s.Z[f'{k}_uv']; ok = A[f].max(1) < 62; s.eyeP = [i for i, n in enumerate(s.names) if n == 'eye']
         for e in range(2): s.obs[f'eye{e}'] = s.mesh(f'eye{e}', I*.0100, f, uv[f.ravel()], mats=[s.mat('eye')], sub=0); s.obs[f'wet{e}'] = s.mesh(f'wet{e}', L*.01, f[ok], mats=[s.mat('wet')], sub=0)
@@ -110,7 +116,7 @@ class Film:
         s.simple = []
         for k, x in enumerate(s.M['parts']):
             n = x['name']
-            if n in ('face', 'back', 'body', 'eye', 'hair', 'under', 'occ') or (s.G is not None and n in ('skirt0', 'shorts')): continue
+            if n in ('face', 'back', 'body', 'eye', 'hair', 'under', 'occ') or (s.G is not None and (n == 'skirt0' or n == 'shorts' and not s.O.get('shorts'))): continue
             p = s.at(k, 0); q = s.Z.get(f'{k}_rest'); f = s.Z[f'{k}_idx'].astype(int); P, G, fi = weld((q if q is not None else p).astype(float), f, 2e-5); ok = (G[:, 0] != G[:, 1]) & (G[:, 1] != G[:, 2]) & (G[:, 0] != G[:, 2]); uv = s.Z.get(f'{k}_uv'); ob = s.mesh(f'{n}#{k}', p[fi], G[ok], uv[f[ok].ravel()] if uv is not None else None, {'rest': ('POINT', P)}, [s.mat(x['mat'])], sub=0 if n in ('lash',) else s.O.get('subcloth', 1)); s.obs[f'{n}#{k}'] = ob; s.simple.append((f'{n}#{k}', k, fi))
             if n == 'tear': ob.visible_shadow = False
     # ------------------------------------------------------------ stuffs

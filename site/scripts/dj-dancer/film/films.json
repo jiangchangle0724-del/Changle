@@ -8,7 +8,7 @@
   "silk-shenyun": {
     "take": {"outfit": "gown", "dance": "shenyun5", "fps": 24, "blinks": [1.2, 3.6, 6.3, 8.1], "smile": 0.35, "wide": 0.08},
     "gown": {},
-    "look": {"dress": "8e1029", "eye": 1.08},
+    "look": {"dress": "8e1029", "eye": 1.08, "shorts": true},
     "wears": "silk-red"
   },
   "cloud-shenyun": {
