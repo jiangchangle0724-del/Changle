@@ -101,7 +101,7 @@ const WHO = `
       })();
     `;
 
-/** After the card: a tap that came before the app is kept for it, and the card makes way for the app's own. */
+/** After the card: a tap that came before the app is kept for it, and the card makes way for the app's own (or for another page, when it is that which comes up). */
 const HANDOVER = `
         (function () {
           var shell = document.getElementById("shell"), wanted = -1;
@@ -116,7 +116,9 @@ const HANDOVER = `
           };
           new MutationObserver(function (_, watch) {
             var card = document.querySelector("body > .sheet-backdrop");
-            if (!card && !document.querySelector(".closed-sign")) return;
+            // (back pressed again before the app was here: it comes up at / and brings no card, and this one lay dead over the front page)
+            var elsewhere = !/^(?:[/](?:zh|en))?[/]g[/][^/]+[/]?$/.test(location.pathname) && document.querySelector("#root > *");
+            if (!card && !elsewhere && !document.querySelector(".closed-sign")) return;
             watch.disconnect();
             var down = 0;
             shell.querySelectorAll(".sheet-body").forEach(function (body) { down += body.scrollTop; });

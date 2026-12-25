@@ -75,6 +75,31 @@ test("a new shop's whole shelf from one paste: looked over, its photos picked at
   await expect(page.locator(".mine li")).toHaveText([/手工猪肉白菜水饺\$23\.50/, /红烧狮子头\$16\.00/, /巴斯克芝士蛋糕 · 6寸\$36\.00/, /巴斯克芝士蛋糕 · 8寸\$48\.00/]);
 });
 
+// (T160) most home kitchens have their menu as a picture: the phone takes the words off it, names in one column, prices in the other
+test("a menu that's a picture: how its words get here, two columns matched up, and nothing put on the wrong name", async ({ browser, request }) => {
+  const { slug } = await shopOnly(request);
+  const page = await phone(browser, { ...merchant, viewport: { width: 320, height: 640 } });
+  await page.goto(`/tuan/my/new/${slug}`);
+  await page.getByRole("button", { name: /群里有现成的接龙/ }).click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByText("菜单是张图片？").click();
+  await expect(sheet.getByText("选「提取文字」", { exact: false })).toBeVisible();
+  await expect(sheet.getByText("点「全选」", { exact: false })).toBeVisible();
+  await fits(page, "how a picture's words get here");
+  // a price short: which one can't be told, so none is used
+  await field(page, "paste").fill("红烧肉\n糖醋排骨\n清蒸鲈鱼\n$18\n$16");
+  await expect(sheet.getByRole("status")).toHaveText(/^3 行名字、2 个价钱，对不上/);
+  await expect(button(page, "先把接龙贴进来")).toBeDisabled();
+  await fits(page, "names and prices that don't match up");
+  await field(page, "paste").fill("周末菜单\n红烧肉\n糖醋排骨\n清蒸鲈鱼\n$18\n$16\n$28");
+  await expect(sheet.getByRole("status")).toHaveText("认出 3 样");
+  await button(page, "看看这 3 样").click();
+  for (const [at, [name, price]] of [["红烧肉", "18"], ["糖醋排骨", "16"], ["清蒸鲈鱼", "28"]].entries()) {
+    await expect(field(page, `paste-name-${at}`)).toHaveValue(name);
+    await expect(field(page, `paste-price-${at}-0`)).toHaveValue(price);
+  }
+});
+
 test("the sheet closed by a slip is as it was when it's opened again", async ({ browser, request }) => {
   const { slug } = await shopOnly(request);
   const page = await phone(browser, merchant);

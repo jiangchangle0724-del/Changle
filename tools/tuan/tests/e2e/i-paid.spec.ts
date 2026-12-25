@@ -48,7 +48,7 @@ test("a buyer says they've paid: the shop looks for it, says it isn't in, and ma
   // the shop: on 今天, then first of what's to be done, with the way to say it's in
   const shop = await phone(browser, { session: SESSION.leader });
   await shop.goto(`/tuan/my?shop=${slug}`);
-  await shop.locator(".book-door", { hasText: "有人说付过了" }).click();
+  await shop.getByRole("navigation", { name: "等你回的" }).getByRole("link", { name: "说付过了 · 1 单要核对" }).click();
   const claims = shop.locator('.wb-group[data-part="claimed"]');
   await expect(claims.getByRole("heading", { level: 2 })).toHaveText(/说付过了，核对一下\s*1/);
   await expect(claims.getByRole("button", { name: /^收到 \$/ })).toBeVisible();

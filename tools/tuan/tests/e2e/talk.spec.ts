@@ -47,8 +47,8 @@ test("a buyer writes to the shop from their order, the shop answers over its lis
   // the shop: on 今天, over 订单, and first of what's to be done there
   const shop = await phone(browser, { session: SESSION.leader });
   await shop.goto(`/tuan/my?shop=${slug}`);
-  await expect(shop.locator(".book-door", { hasText: "顾客留言" })).toContainText("1 位顾客等你回一句");
-  await shop.locator(".book-door", { hasText: "顾客留言" }).click();
+  const said = shop.getByRole("navigation", { name: "等你回的" }).getByRole("link", { name: "顾客留言 · 1 位等你回" });
+  await said.click();
   await expect(shop).toHaveURL(/\/tuan\/my\/orders$/);
   const wrote = shop.locator('.wb-group[data-part="said"]');
   await expect(wrote.getByRole("heading", { level: 2 })).toHaveText(/顾客留言了\s*1/);
@@ -69,7 +69,7 @@ test("a buyer writes to the shop from their order, the shop answers over its lis
   await expect(shop.locator(".wb-order", { hasText: "王小美" })).toHaveCount(1);
   await shop.goto(`/tuan/my?shop=${slug}`);
   await expect(shop.locator(".wb-todo")).toBeVisible();
-  await expect(shop.locator(".book-door", { hasText: "顾客留言" })).toHaveCount(0);
+  await expect(said).toHaveCount(0);
 
   // the buyer: it's on 我的, first on the order's page, and in their own language
   await buyer.goto("/tuan/me");

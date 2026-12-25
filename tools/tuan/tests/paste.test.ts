@@ -181,6 +181,53 @@ Free delivery over $60`)).toEqual([
   });
 });
 
+// a menu that's a picture (T160): the phone takes its words off it, and the prices come on lines of their own
+describe("words read off a picture", () => {
+  it("each price under its name, over it, or all of them after all the names", () => {
+    const four = ["招牌红烧肉 | $18", "糖醋排骨 | $16", "清蒸鲈鱼 | $28", "蒜蓉西兰花 | $10"];
+    const [a, b, c, d] = ["招牌红烧肉", "糖醋排骨", "清蒸鲈鱼", "蒜蓉西兰花"];
+    expect(goods(`${a}\n$18\n${b}\n$16\n${c}\n$28\n${d}\n$10`)).toEqual(four);
+    expect(goods(`$18\n${a}\n$16\n${b}\n$28\n${c}\n$10\n${d}`)).toEqual(four);
+    expect(goods(`${a}\n${b}\n${c}\n${d}\n$18\n$16\n$28\n$10`)).toEqual(four);
+    // (no money sign: the numbers on their own are the prices)
+    expect(goods(`${a}\n18\n${b}\n16\n${c}\n28\n${d}\n10`)).toEqual(four);
+    expect(goods(`${a}\n${b}\n${c}\n${d}\n18\n16\n28\n10`)).toEqual(four);
+    // (…but 1, 2, 3 down the side count them)
+    expect(goods(`1\n${a}\n$18\n2\n${b}\n$16\n3\n${c}\n$28\n4\n${d}\n$10`)).toEqual(four);
+  });
+
+  it("what the menu calls itself isn't the first of its goods, and its parts are their sections", () => {
+    const own = readList("阿珍私房菜\n红烧肉\n$18\n糖醋排骨\n$16\n微信：azhen_kitchen\n电话 604-555-0142");
+    expect(own.goods.map(said)).toEqual(["红烧肉 | $18", "糖醋排骨 | $16"]);
+    expect(own).toMatchObject({ title: "阿珍私房菜", left: ["微信：azhen_kitchen", "电话 604-555-0142"] });
+    const parts = ["[热菜] 红烧肉 | $18", "[热菜] 糖醋排骨 | $16", "[汤类] 冬瓜排骨汤 | $12", "[汤类] 罗宋汤 | $10"];
+    const under = readList("私房菜单\n热菜\n红烧肉\n$18\n糖醋排骨\n$16\n汤类\n冬瓜排骨汤\n$12\n罗宋汤\n$10");
+    expect(under.goods.map(said)).toEqual(parts);
+    expect(under.title).toBe("私房菜单");
+    expect(goods("热菜\n红烧肉\n糖醋排骨\n汤类\n冬瓜排骨汤\n罗宋汤\n$18\n$16\n$12\n$10")).toEqual(parts);
+    const english = readList("Granny's Kitchen\nMains\nBraised Pork Belly\nSweet and Sour Ribs\n$18.00\n$16.00\nSoups\nWinter Melon Soup\nWonton Soup\n$8.00\n$9.50");
+    expect(english.goods.map(said)).toEqual(["[Mains] Braised Pork Belly | $18", "[Mains] Sweet and Sour Ribs | $16", "[Soups] Winter Melon Soup | $8", "[Soups] Wonton Soup | $9.5"]);
+    expect(english.title).toBe("Granny's Kitchen");
+  });
+
+  it("a line about it, or its name in another language, goes with it", () => {
+    expect(goods("红烧肉\n五花肉慢炖\n18\n糖醋排骨\n酸甜口\n16\n清蒸鲈鱼\n当天现杀\n28")).toEqual(["红烧肉 | $18 «五花肉慢炖»", "糖醋排骨 | $16 «酸甜口»", "清蒸鲈鱼 | $28 «当天现杀»"]);
+    expect(goods("红烧肉\nBraised Pork\n糖醋排骨\nSweet Sour Ribs\n$18\n$16")).toEqual(["红烧肉 | $18 «Braised Pork»", "糖醋排骨 | $16 «Sweet Sour Ribs»"]);
+    expect(goods("手工水饺\n$24/袋\n牛腱\n$18.99/磅")).toEqual(["手工水饺 | $24 /bag", "牛腱 | $18.99 /lb"]);
+    expect(goods("珍珠奶茶\n$5\n$6\n芋泥波波\n$6\n$7")).toEqual(["珍珠奶茶 <标准> | $5", "珍珠奶茶 <2> | $6", "芋泥波波 <标准> | $6", "芋泥波波 <2> | $7"]);
+  });
+
+  it("a price too few: none of them is put on the wrong name, and it's said", () => {
+    const read = readList("红烧肉\n糖醋排骨\n清蒸鲈鱼\n蒜蓉西兰花\n$18\n$16\n$28");
+    expect(read.goods).toEqual([]);
+    expect(read.uneven).toEqual({ names: 4, prices: 3 });
+    expect(read.left).toEqual(["红烧肉", "糖醋排骨", "清蒸鲈鱼", "蒜蓉西兰花", "$18", "$16", "$28"]);
+    // (one name more than prices is fine where it's plainly the menu's own)
+    const titled = readList("周末菜单\n红烧肉\n糖醋排骨\n清蒸鲈鱼\n$18\n$16\n$28");
+    expect([titled.title, titled.uneven, titled.goods.map(said)]).toEqual(["周末菜单", undefined, ["红烧肉 | $18", "糖醋排骨 | $16", "清蒸鲈鱼 | $28"]]);
+  });
+});
+
 it("rows copied from a spreadsheet, with headings and without", () => {
   expect(goods("品名\t规格\t价格\t库存\t说明\n水饺\t50个/袋\t22\t30\t冷冻\n扣肉\t1份\t$18.50\t12\t\n合计\t\t\t\t")).toEqual(["水饺 | $22 /bag · 50 个 {30} «冷冻»", "扣肉 | $18.5 /portion {12}"]);
   expect(goods("水饺\t22\n扣肉\t18\n鸡汤\t14")).toEqual(["水饺 | $22", "扣肉 | $18", "鸡汤 | $14"]);

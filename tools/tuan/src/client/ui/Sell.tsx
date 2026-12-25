@@ -290,6 +290,7 @@ function Try({ onList, onNear }: { onList: (list: { text: string; n: number } | 
         )}
         {text.trim() && mod && !n ? <span class="hint" role="status">{t("sellTryNone")}</span> : null}
       </div>
+      {!text.trim() && <p class="hint">{t("sellTryPicture")}</p>}
       {seen && mod && (
         <div ref={shown} class="try-made">
           <mod.TryList text={text} />

@@ -15,6 +15,13 @@ export const PASTE_STRINGS = {
   psFound: { zh: "认出 {n} 样", en: "{n} good(s) found" },
   psNone: { zh: "没认出商品。每样后面写上价钱，比如「水饺 $22」。", en: "No goods found. Put a price after each one, like Dumplings $22." },
   psFirst: { zh: "先把接龙贴进来", en: "Paste your list first" },
+  // …or it's a picture, whose words the phone can take off it (T160)
+  psPicture: { zh: "菜单是张图片？", en: "Is your menu a picture?" },
+  psPictureChat: { zh: "微信里：点开图片，长按，选「提取文字」，把字选上，复制。", en: "In WeChat: open the picture, press and hold it, tap Extract Text, pick the words and copy them." },
+  psPicturePhone: { zh: "iPhone 相册里：按住图上的一个字，点「全选」，再点「拷贝」。", en: "In iPhone Photos: press and hold a word in it, tap Select All, then Copy." },
+  psPicturePaper: { zh: "印在纸上的：先拍一张。", en: "On paper: take a photo of it first." },
+  psPictureThen: { zh: "回到这里点「粘贴」。名字一列、价钱一列的菜单也对得上。", en: "Then come back and tap Paste. Names in one column and prices in another are matched up." },
+  psUneven: { zh: "{n} 行名字、{m} 个价钱，对不上，怕放错就都没放。把不是商品的行删掉，或者补上少的价钱。", en: "{n} line(s) of names but {m} price(s), so none were matched. Take out lines that aren't goods, or add the missing prices." },
   psNext: { zh: "看看这 {n} 样", en: "Look over {n} good(s)" },
 
   // ---------- what was read out of it ----------

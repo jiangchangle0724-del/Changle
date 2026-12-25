@@ -27,7 +27,7 @@ import { longText, priceLine, unitCount, useClock, WaitHere, whenIn } from "./Bo
 import { brandStyle, Ghosts, IconBack, IconCheck, IconPin, IconPlus, initial, LangSwitch, Lines, money, Reach, Rests, Sheet, Toast, TopBar, Translated, useLang, useTitle, useWide } from "./common";
 import { confetti } from "./confetti";
 import { tick as felt } from "./haptic";
-import { PushToggle } from "./push";
+import { pushCan, PushToggle } from "./push";
 import { ReviewForm } from "./ReviewForm";
 import { FullTime, SeatButton } from "./SeatWait";
 import { Door, QrCode, Stamp, StubDay, ThereAndThen, TicketHead } from "./Ticket";
@@ -684,10 +684,11 @@ export function BookingView({ code, fresh, moved, asked = false }: { code: strin
             {t("bkTable")}
           </a>
         )}
-        {coming && (
-          <ThereAndThen place={page.door ? "" : whereTo(page.address) || page.address} ics={bookingIcsUrl(shop.slug, booking, getLang())} />
-        )}
-        {live && !shop.demo && <PushToggle where={{ kind: "booking", code: booking.code, tail }} label={t("pushMe")} say={setToast} />}
+        <ThereAndThen
+          place={coming && !page.door ? whereTo(page.address) || page.address : ""}
+          ics={coming ? bookingIcsUrl(shop.slug, booking, getLang()) : null}
+          bell={live && !shop.demo && pushCan() !== "no" && <PushToggle where={{ kind: "booking", code: booking.code, tail }} label={t("pushMe")} say={setToast} />}
+        />
 
         {!over && (
           <section class="panel">

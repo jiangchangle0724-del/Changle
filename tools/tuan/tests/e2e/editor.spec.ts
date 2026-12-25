@@ -203,13 +203,13 @@ test("a merchant starts a group buy from nothing, and buyers see it as it was wr
   await page.goto("/tuan/my");
   const shop = page.locator(".page-desk", { hasText: name });
   await shop.locator(".tabbar-tab", { hasText: "商品" }).click();
-  await expect(shop.getByText("还没有开过团。")).toBeVisible();
-  await shop.locator(".tabbar-tab", { hasText: "今天" }).click();
+  // (nothing yet: the same ways to sell as on 今天)
   await shop.getByRole("link", { name: "周末卖一批" }).click();
   await expect(page).toHaveURL(new RegExp(`/tuan/my/new/${slug}$`));
   await expect(page.locator(".hero h1")).toHaveText("开一个团");
   await expect(page.locator(".shop-name")).toHaveText(name);
-  await expect(page.getByText("还没有商品。")).toBeVisible();
+  // nothing on it yet: adding something is what the page asks for
+  await expect(page.locator(".btn-primary")).toHaveText(["加商品"]);
   // nothing to start from: this shop has had no group buy
   await expect(page.getByRole("button", { name: /照上一团/ })).toHaveCount(0);
 

@@ -42,6 +42,8 @@ export interface Pasted {
   title: string;
   /** the lines that say something and became nothing: how to pay, where to pick up, what couldn't be made out */
   left: string[];
+  /** A column of names beside a column of prices, and not as many of one as of the other: none of them was read. */
+  uneven?: { names: number; prices: number };
 }
 
 // ---------- a line made plain ----------
@@ -666,7 +668,7 @@ function pass(lines: readonly string[], loose: boolean): Pasted {
         for (const one of more) tell(goods[goods.length - row.entries.length], one.text);
       } else if (lastName) {
         const before: PastedGood | undefined = goods.at(-1);
-        for (const entry of row.entries) put({ ...entry, name: entry.name || lastName, variant: entry.variant || entry.pack || String(goods.length), ...(entry.variant ? {} : { pack: "" }) });
+        for (const entry of row.entries) put({ ...entry, name: entry.name || lastName, variant: entry.variant || entry.pack || String(goods.filter((one) => one.name === lastName).length + 1), ...(entry.variant ? {} : { pack: "" }) });
         // (the one before it has a size too, or it couldn't be told from this one)
         if (before && !before.variant) {
           before.variant = before.pack || (CJK.test(before.name) ? "标准" : "Regular");
@@ -726,6 +728,150 @@ function pass(lines: readonly string[], loose: boolean): Pasted {
   return { goods: [...once.values()].slice(0, ITEMS_MAX), title, left: left.filter((line) => /[\p{L}\d]/u.test(line)) };
 }
 
+// ---------- words read off a picture ----------
+
+/** A price with nothing else on its line: "$18", "18 刀", "$24/袋". */
+const PRICE_ALONE = new RegExp(String.raw`^[^\p{L}\d$¥]*(?:(?:(?:ca|cad|c|us|usd) ?)?[$¥] ?(?:${NUM})|(?:${NUM}) ?(?:\$|刀|加币|加元|加幣|元|圆|cad|dollars?))(?: ?(?:${PER}))? ?起?[^\p{L}\d]*$`, "iu");
+const NUMBER_ALONE = new RegExp(`^(?:${NUM})$`);
+/** What menus call their parts, where one stands on a line of its own over the first of its goods. */
+const PART = new RegExp(
+  `^(?:(?:招牌|特色|家常|私房|今日|精选)?(?:热菜|凉菜|冷菜|冷盘|前菜|头盘|开胃菜|主菜|大菜|小菜|小炒|炒菜|素菜|蔬菜|青菜|荤菜|肉类|海鲜|河鲜|鱼类|汤|汤类|汤羹|煲类|砂锅|火锅|烧烤|烤串|卤味|卤菜|烧腊|点心|小吃|早餐|早点|午餐|晚餐|套餐|主食|盖饭|饭类|面食|面类|粉面|粥类|甜品|甜点|糖水|蛋糕|面包|饼干|西点|烘焙|咖啡|茶|奶茶|果茶|饮料|饮品|酒水|果汁|冰品|水果|零食|酱料|冷冻|半成品|其他|其它)|招牌|招牌菜|特色菜|家常菜|推荐` +
+    `|(?:house |chef'?s )?(?:appetizers?|starters?|small plates|mains?|main dishes|entr[eé]es?|soups?|salads?|noodles?|rice(?: dishes)?|congee|dim sum|hot pot|bbq|seafood|meats?|poultry|vegetables?|vegetarian|sides?|side dishes|desserts?|sweets|cakes|breads?|pastries|cookies|drinks?|beverages?|coffee|teas?|bubble tea|milk tea|juices?|smoothies|specials?|combos?|sets|set meals|breakfast|lunch|dinner|sandwiches|burgers|others?|extras?))$`,
+  "i",
+);
+/** What a menu is called, or whose it is: "周末菜单", "阿珍私房菜", "Granny's Kitchen". */
+const TITLE = /菜单|菜單|菜牌|餐单|餐單|价目|價目|价格表|价单|私房菜?$|厨房|廚房|小厨|餐厅|餐廳|饭店|飯店|酒楼|酒樓|食堂|工作室|(?:坊|铺|鋪|店|屋|馆|館|家|记|記|居|阁|园|堂)$|\bmenus?\b|price ?list|\b(?:kitchen|bakery|caf[eé]|restaurant|bistro|eatery|deli|studio|farms?)\b/i;
+interface Seen {
+  raw: string;
+  text: string;
+}
+/**
+ * A menu that's a picture, once the phone has taken the words off it (WeChat's 提取文字, the iPhone's own): prices are on
+ * lines of their own, under each name, over it, or all of them after all the names, as its columns were read. Here they're
+ * put together again, a good a line, as somebody would have typed it. What doesn't come out even is left out (`lost`), not
+ * guessed at: a wrong price is worse than none. Null: it isn't one of these.
+ */
+function fromPicture(lines: readonly string[]): { lines: string[]; lost: string[]; uneven?: Pasted["uneven"] } | null {
+  const rows = lines.map((raw): Seen => ({ raw: raw.trim(), text: plain(raw.slice(0, 400)) }));
+  const priced = rows.some(({ text }) => pricesIn(text, false).length > 0);
+  const numbers = rows.flatMap(({ text }) => (NUMBER_ALONE.test(text) ? [Number(text.replace(/,/g, ""))] : []));
+  // ("1", "2", "3" down the side count the goods: they're no prices)
+  const counted = numbers.length > 1 && numbers.every((n, at) => at === 0 || n === numbers[at - 1] + 1);
+  const bare = !priced && !counted && numbers.length > 1 && numbers.length * 4 >= rows.filter(({ text }) => text).length;
+  const kindOf = ({ raw, text }: Seen): "price" | "words" | "count" | "other" | "none" =>
+    !raw ? "none"
+    : !text ? "count"
+    : PRICE_ALONE.test(text) || (bare && NUMBER_ALONE.test(text)) ? "price"
+    : NUMBER_ALONE.test(text) ? "count"
+    : pricesIn(text, false).length || NOT_GOODS.test(text) || REACH.test(text) || NO_PRICE.test(text) || JOINING.test(text) ? "other"
+    : "words";
+  const seen = rows.map((row) => ({ row, kind: kindOf(row) }));
+  const order = seen.filter(({ kind }) => kind === "price" || kind === "words").map(({ kind }) => kind);
+  const prices = order.filter((kind) => kind === "price").length;
+  const whole = seen.filter(({ row, kind }) => kind === "other" && pricesIn(row.text, false).length > 0).length;
+  if (prices < 2 || whole >= prices) return null;
+
+  // the names and the prices that go together, as they come: names then prices, or, where it begins with one, a price then its name
+  const led = order[0] === "price" && order.at(-1) === "words";
+  type Block = { names: Seen[]; costs: Seen[] } | { as: Seen };
+  const blocks: Block[] = [];
+  let names: Seen[] = [];
+  let costs: Seen[] = [];
+  const settle = () => {
+    if (names.length || costs.length) blocks.push({ names, costs });
+    [names, costs] = [[], []];
+  };
+  let gap = false;
+  for (const { row, kind } of seen) {
+    if (kind === "count") continue;
+    if (kind === "none") {
+      gap = true;
+      continue;
+    }
+    if (kind === "other") {
+      settle();
+      blocks.push({ as: row });
+    } else if (kind === "price") {
+      if (led && names.length) settle();
+      costs.push(row);
+    } else {
+      // (words, an empty line, words: what stands first is a heading or a note, not half of a name)
+      if ((!led && costs.length) || (gap && names.length && !costs.length)) settle();
+      names.push(row);
+    }
+    gap = false;
+  }
+  settle();
+
+  const singles = blocks.flatMap((one) => ("names" in one && one.costs.length === 1 && one.names.length ? [one.names.length] : []));
+  /** How many lines a good has over its price, most of the time. */
+  const usual = [1, 2, 3].reduce((best, n) => (singles.filter((one) => one === n).length > singles.filter((one) => one === best).length ? n : best), 1);
+  const heading = ({ text }: Seen): string => {
+    const said = trimmed(text);
+    return PART.test(said) ? said : headIn(text);
+  };
+  const out: string[] = [];
+  const lost: string[] = [];
+  let uneven: Pasted["uneven"];
+  const cost = ({ text }: Seen): string => (NUMBER_ALONE.test(text) ? `$${text}` : text);
+  const good = ([name, ...more]: readonly Seen[], price: Seen) => out.push(`${name.raw} ${cost(price)}`, ...more.map((one) => one.raw));
+  /** What the list calls itself, over the first of its goods: a line of its own. */
+  const titled = (list: readonly Seen[], n = 1): Seen[] => {
+    out.push(...list.slice(0, n).map((one) => one.raw), "");
+    return list.slice(n);
+  };
+  let first = true;
+  for (const block of blocks) {
+    if ("as" in block) {
+      out.push(block.as.raw);
+      continue;
+    }
+    const { names: said, costs: asked } = block;
+    if (!asked.length) out.push(...said.map((one) => one.raw), "");
+    else if (!said.length) lost.push(...asked.map((one) => one.raw));
+    else if (asked.length === 1) {
+      let rest = said;
+      if (first && rest.length > 1 && !heading(rest[0])) {
+        // (it stands over a heading, reads as one, or is the one line more than the other goods have)
+        const part = rest.slice(0, -1).findIndex((one) => heading(one));
+        if (part > 0) rest = titled(rest, part);
+        else if (TITLE.test(rest[0].text) || (rest.length === usual + 1 && singles.length > 2)) rest = titled(rest);
+      }
+      while (rest.length > 1 && heading(rest[0])) {
+        out.push(`【${heading(rest[0])}】`);
+        rest = rest.slice(1);
+      }
+      good(rest, asked[0]);
+    } else if (said.length === 1) out.push(said[0].raw, ...asked.map(cost));
+    else {
+      // columns: as many names as prices, once the headings and the list's own name are out of them; or two lines to each, one in another language
+      const pairs = (list: readonly Seen[]): Seen[][] | null => {
+        if (list.length === asked.length) return list.map((one) => [one]);
+        const two = Array.from({ length: list.length / 2 }, (_, at) => [list[at * 2], list[at * 2 + 1]]);
+        return list.length === asked.length * 2 && two.every(([a, b]) => CJK.test(a.text) && !CJK.test(b.text)) ? two : null;
+      };
+      const goods = said.filter((one) => !heading(one));
+      const whole = pairs(said) ?? pairs(goods);
+      // (one name more than there are prices: only where the first of them is plainly no good. A price that went missing would put every other on the wrong one)
+      const under = !whole && first && goods.length && TITLE.test(goods[0].text) ? pairs(goods.slice(1)) : null;
+      const found = whole ?? under;
+      if (!found) {
+        lost.push(...said.map((one) => one.raw), ...asked.map((one) => one.raw));
+        uneven ??= { names: goods.length, prices: asked.length };
+      } else {
+        if (under) titled(goods);
+        for (const one of said) {
+          const at = found.findIndex(([name]) => name === one);
+          if (at >= 0) good(found[at], asked[at]);
+          else if (heading(one) && !found.some((pair) => pair.includes(one))) out.push(`【${heading(one)}】`);
+        }
+      }
+    }
+    first = false;
+  }
+  return { lines: out, lost, uneven };
+}
+
 /** Read a pasted list into goods. */
 export function readList(text: string): Pasted {
   let lines = text.slice(0, PASTE_MAX).split(/\r?\n|\u2028|\u2029/);
@@ -735,6 +881,11 @@ export function readList(text: string): Pasted {
   const full = lines.filter((line) => line.trim()).length;
   const alone = lines.filter((line, at) => line.trim() && !lines[at + 1]?.trim()).length;
   if (full > 3 && alone >= full * 0.9) lines = lines.filter((line) => line.trim());
+  const picture = fromPicture(lines);
+  if (picture) {
+    const put = pass(picture.lines, false);
+    return { ...put, left: [...put.left, ...picture.lost], ...(picture.uneven && { uneven: picture.uneven }) };
+  }
   const read = pass(lines, false);
   if (read.goods.length * 2 >= full) return read;
   // no money sign on most of them: the number a line ends with is its price, where that's how the list goes

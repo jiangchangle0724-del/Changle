@@ -84,8 +84,10 @@ export default async (h) => {
   await h.shot("2-lighting-up");
   await fits("the letters");
 
+  // (it is said for a good half second: too short to be looked for from a slow Mac, so the page keeps it)
+  await h.js(`(new MutationObserver(() => { const e = document.querySelector(".dg-echo"); if (e) window.echoed = e.innerText; }).observe(document, { subtree: true, childList: true }), 1)`);
   for (let k = 0; k < word.length; k++) await h.tap(LETTERS, await h.js(wrong));
-  h.check(await h.seen(".dg-echo", 1500), `a wrong guess: ${await h.js(text(".dg-echo"))}`);
+  h.check(await h.until("!!window.echoed", 3000), `a wrong guess: ${await h.js("window.echoed ?? ''")}`);
   h.check(await h.until(`!document.querySelector(".dg-echo")`, 3000), "and it is gone again");
   await h.tap(".fr-hint");
   h.check(await h.until(`!!(${text(".dg-kind")})`, 1500), `the light bulb says what kind of thing it is: ${await h.js(text(".dg-kind"))}`);
@@ -156,7 +158,14 @@ export default async (h) => {
   await h.tap(".dg-foot .btn-primary");
   await h.seen(phase("ready"), 4000);
   await h.wait(3000);
+  h.say("this Safari can share, and may:", await h.js("[typeof navigator.share, isSecureContext].join(', ')"));
+  await h.js(watch);
   await h.tap(".dg-foot .btn-primary");
-  await h.wait(3500);
-  await h.shot("11-sent-from-here");
+  // (the first sheet of a phone that has just been switched on takes its time)
+  for (const ms of [4000, 9000, 15000]) {
+    await h.wait(ms);
+    await h.shot(`11-sent-from-here-${ms / 1000}`);
+  }
+  h.say("what the page says of it:", await h.js(text(".fr-says")));
+  for (const line of (await h.js("window.tapped")).slice(0, 14)) h.say(`     ${line}`);
 };

@@ -4,13 +4,15 @@
 // day, and which days have too little left of what; and, of goods that can't be had on any one day, which day's to order
 // first: the rest wait in the cart for an order of their own.
 import type { OfferPage, PublicItem } from "../../api";
-import { apart, daysText, leftThen, shortOn, timesFor, type ADay, type OnDays } from "../../engine/days";
+import { useState } from "preact/hooks";
+import { apart, daysText, hadOn, leftThen, shortOn, timesFor, type ADay, type OnDays } from "../../engine/days";
 import { MILLI } from "../../engine/money";
 import { weekdayOf, type SlotDay } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import { fullName, type Unit } from "../../engine/types";
 import { amountOf, getLang, pickupDayLabel, said, t } from "../i18n";
-import { IconNext } from "./common";
+import { IconCheck, IconDown, IconNext, Sheet } from "./common";
+import { onBody } from "./onbody";
 import { tick } from "./haptic";
 
 /** A good at checkout, and how much of it is `want`ed. */
@@ -46,6 +48,55 @@ export function DayRow({ days, day, onDay }: { days: readonly string[]; day: str
         </button>
       ))}
     </div>
+  );
+}
+
+/** Goods named under a day, at most. */
+const NAMED = 4;
+/**
+ * …over a menu in parts (T159), where the row of their names is there already: first in that row, the day picked, and
+ * behind it the days, each with what's only had on some of them.
+ */
+export function DayPick({ days, day, goods, onDay }: { days: readonly string[]; day: string | undefined; goods: readonly (OnDays & { name: string; variant?: string; full?: readonly string[] })[]; onDay: (day: string | null) => void }) {
+  const [open, setOpen] = useState(false);
+  const pick = (one: string | null) => {
+    tick();
+    onDay(one);
+    setOpen(false);
+  };
+  const row = (one: string | null, name: string, line = "") => {
+    const on = (day ?? null) === one;
+    return (
+      <li key={one ?? ""}>
+        <button type="button" class="row-btn" aria-pressed={on} onClick={() => pick(one)}>
+          <span class="mine-what">
+            {on ? <strong>{name}</strong> : name}
+            {line && <span class="hint">{line}</span>}
+          </span>
+          {on && <IconCheck />}
+        </button>
+      </li>
+    );
+  };
+  return (
+    <>
+      <button type="button" class="day-pick" aria-haspopup="dialog" aria-expanded={open} aria-pressed={!!day} onClick={() => setOpen(true)}>
+        <span class="hidden-words">{t("daysMenu")} </span>
+        <span class="day-pick-in">
+          {day ? dayName(day) : t("anyDay")}
+          <IconDown size={14} />
+        </span>
+      </button>
+      {open &&
+        onBody(
+          <Sheet title={t("daysMenu")} onClose={() => setOpen(false)}>
+            <ul class="mine">
+              {row(null, t("anyDay"))}
+              {days.map((one) => row(one, dayName(one), listed([...new Set(goods.filter((good) => good.days?.length && hadOn(good, weekdayOf(one)) && !good.full?.includes(one)).map((good) => said(good.name)))].slice(0, NAMED))))}
+            </ul>
+          </Sheet>,
+        )}
+    </>
   );
 }
 

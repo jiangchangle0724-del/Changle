@@ -1805,24 +1805,25 @@ function Checkout({
 
       <div class="checkout-ticket" style={brandStyle(page.shop.look.color)}>
       <div class="ticket-head">
-        <TicketHead name={page.shop.name} logo={page.shop.look.logo} end={<span class="ticket-seq">{t("cartCount", { n: basket.pieces })}</span>} />
+        <TicketHead
+          name={page.shop.name}
+          logo={page.shop.look.logo}
+          end={
+            // 送礼物 (T158): it may be for somebody else. (Most aren't: a small button at the top, T159, and nothing to read past)
+            !was && !review ? (
+              <label class="gift-pick" onPointerDown={() => void giftSoon().catch(() => undefined)}>
+                <input type="checkbox" name="gift" checked={!!gifted} onChange={(event) => giftIs(event.currentTarget.checked)} />
+                <span class="gift-pick-in">
+                  {gifted ? <IconCheck size={14} /> : <IconPresent size={16} />}
+                  {t("presentToggle")}
+                </span>
+              </label>
+            ) : (
+              <span class="ticket-seq">{t("cartCount", { n: basket.pieces })}</span>
+            )
+          }
+        />
       </div>
-      {/* 送礼物 (T158): it may be for somebody else */}
-      {!was && !review && (
-        <label class="gift-ask choice-tick" onPointerDown={() => void giftSoon().catch(() => undefined)}>
-          <input type="checkbox" name="gift" checked={!!gifted} onChange={(event) => giftIs(event.currentTarget.checked)} />
-          <span class="tick" aria-hidden="true">
-            <IconCheck size={14} />
-          </span>
-          <span class="gift-ask-mark" aria-hidden="true">
-            <IconPresent size={20} />
-          </span>
-          <span class="choice-what">
-            <strong>{t("presentToggle")}</strong>
-            {!gifted && <span class="hint">{t("presentToggleLine")}</span>}
-          </span>
-        </label>
-      )}
       {gifted && !review && !giftPart && (
         <div class="checkout-part">
           <Ghosts kind="list" />
@@ -2022,11 +2023,14 @@ function Checkout({
         <SpendNudge deals={page.deals} goods={left} />
         {shopTax?.tips && <TipPick base={tipBase} pick={tipPick} own={form.tipOwn ?? ""} onPick={(pick) => set({ tip: pick })} onOwn={(typed) => set({ tip: "own", tipOwn: typed })} />}
         <dl class="sums">
-          <div>
-            <dt>{t(estimate ? "goodsEstimate" : "goods")}</dt>
-            {/* (at the prices before, where the next line takes off what they save: the lines add up to the total) */}
-            <dd>{money(goods + saved)}</dd>
-          </div>
+          {/* (nothing taken off or put on: the total says it) */}
+          {(saved > 0 || discounts.length > 0 || (how !== "pickup" && !!rule) || !!(quote.gst || quote.pst || quote.tip)) && (
+            <div>
+              <dt>{t(estimate ? "goodsEstimate" : "goods")}</dt>
+              {/* (at the prices before, where the next line takes off what they save: the lines add up to the total) */}
+              <dd>{money(goods + saved)}</dd>
+            </div>
+          )}
           {/* what its prices before save (src/client/ui/common.tsx Was) */}
           {saved > 0 && (
             <div class="sums-saved">

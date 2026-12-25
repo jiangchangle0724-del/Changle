@@ -57,7 +57,7 @@ test("who gets in: signed out, a sign-in that's no good, an account with no shop
   await expect(page.locator(".wb-title h1")).toHaveText("今天");
   const mine = page.locator(`a[href="/tuan/my/t/${id}"]`);
   await expect(mine).toContainText("本周大米团 · 周五到货");
-  await expect(mine).toContainText("接单中");
+  await expect(mine).toContainText("截单");
   await expect(mine).toContainText("2 单 · 应收 $65.00 · 2 单待确认");
   await expect(page.locator("form.stack"), "the owner's panel is the owner's").toHaveCount(0);
   await mine.click();

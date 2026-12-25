@@ -1460,12 +1460,13 @@ function CodeSheet({ deal, used, taken, onSave, onRemove, onClose }: { deal: Cod
   );
 }
 
-/** A list of parts, one a row, each opening its sheet; and the button that adds one. */
-function Rows<T>({ list, what, more, photo, empty, add, full, onOpen }: { list: T[]; what: (one: T) => string; more: (one: T) => string; photo?: (one: T) => string | null | undefined; empty: string; add: string; full: boolean; onOpen: (at: number | null) => void }) {
+/** A list of parts, one a row, each opening its sheet; and the button that adds one. `empty`: what's said while there's none (without it, adding one is what the page is waiting for: that's its button). */
+function Rows<T>({ list, what, more, photo, empty, add, full, onOpen }: { list: T[]; what: (one: T) => string; more: (one: T) => string; photo?: (one: T) => string | null | undefined; empty?: string; add: string; full: boolean; onOpen: (at: number | null) => void }) {
+  const main = !empty && !list.length;
   return (
     <>
       {list.length === 0 ? (
-        <p class="hint">{empty}</p>
+        empty && <p class="hint">{empty}</p>
       ) : (
         <ul class="mine">
           {list.map((one, at) => (
@@ -1482,7 +1483,7 @@ function Rows<T>({ list, what, more, photo, empty, add, full, onOpen }: { list: 
           ))}
         </ul>
       )}
-      <button type="button" class="btn btn-quiet btn-block" disabled={full} onClick={() => onOpen(null)}>
+      <button type="button" class={main ? "btn btn-primary btn-block" : "btn btn-quiet btn-block"} disabled={full} onClick={() => onOpen(null)}>
         <IconPlus size={18} />
         {add}
       </button>
@@ -1952,24 +1953,24 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
       () => setToast(t("netDown")),
     );
   // a list that's in a group chat already comes over whole: the quickest way to a first shelf, and to a group buy with its times and places
-  const pasteWay = draft && draft.items.length === 0 && <StepRow next step={{ name: "pasteOpen", line: guided ? "pasteGroupLine" : "pasteOpenLine", icon: <IconCopy />, onClick: openPaste, busy: pasteComing }} />;
+  // (for those who have one: under the way to add a good)
+  const pasteWay = draft && draft.items.length === 0 && <StepRow step={{ name: "pasteOpen", line: guided ? "pasteGroupLine" : "pasteOpenLine", icon: <IconCopy />, onClick: openPaste, busy: pasteComing }} />;
   // (one pasted on the 开店 page before there was a shop is put in as soon as there's somewhere to put it: list.ts)
   useEffect(() => {
     if (empty && listWaits()) openPaste();
   }, [empty]);
   const goods = draft && (
     <>
-      {!guided && pasteWay}
       <Rows
         list={draft.items}
         what={(item) => fullName({ name: item.name, variant: item.variant ?? "" })}
         more={(item) => [priceText(item.price, item.unit), item.compareAt ? t("editRowCompare", { m: money(item.compareAt) }) : "", item.sale && item.sale.until > Date.now() ? t("editRowSale", { m: money(item.sale.price) }) : "", item.multi ? multiText(item.multi) : "", item.section, item.stock === null ? "" : t("editRowStock", { n: amountOf(item.unit, nowOf(item.stock, item.sold ?? 0) ?? 0) }), item.daily ? t("dailyEach", { n: amountOf(item.unit, item.daily) }) : "", daysOf(item), item.case == null ? "" : t("editRowCase", { n: qtyText(item.unit, item.case) })].filter(Boolean).join(" · ")}
         photo={(item) => item.photo}
-        empty={t("editNoItems")}
         add={t("editAddItem")}
         full={draft.items.length >= ITEMS_MAX}
         onOpen={(at) => setSheet({ kind: "item", at })}
       />
+      {pasteWay}
       {/* every price and how much there is, in one list */}
       {draft.items.length >= 2 && (
         <button type="button" class="btn btn-quiet btn-block" onClick={() => setSheet({ kind: "bulk", at: null })}>
@@ -2225,23 +2226,17 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
             </p>
           )}
 
-          {pasteWay && (
-            <section class="panel">
-              {pasteWay}
-            </section>
-          )}
-          <section class="panel">
-            <div class="stack">
-              {/* (the bar above says where: the name needs no heading of its own) */}
-              {titleField}
-              {note}
-            </div>
-          </section>
-
+          {/* (what it sells first; its name may be left out: the goods' and the day's are taken) */}
           <section class="panel">
             <div class="stack">
               <h2 class="panel-title">{t("wizGoodsStep")}</h2>
               {goods}
+            </div>
+          </section>
+          <section class="panel">
+            <div class="stack">
+              {titleField}
+              {note}
             </div>
           </section>
           </>
@@ -2328,7 +2323,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
                   </button>
                 )}
                 {step < 3 ? (
-                  <button type="button" class="btn btn-primary grow" disabled={busy} onClick={next}>
+                  <button type="button" class={draft.items.length ? "btn btn-primary grow" : "btn btn-quiet grow"} disabled={busy} onClick={next}>
                     {t("wizNext")}
                   </button>
                 ) : (
@@ -2364,8 +2359,9 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
               )}
               {docked && !conflict && (
                 <div class="dock">
+                  {/* (nothing on it yet: adding something is what the page asks for) */}
                   {status === "draft" ? (
-                    <button type="button" class="btn btn-primary grow" aria-busy={pending === "open"} disabled={busy} onClick={() => void send(true)}>
+                    <button type="button" class={draft.items.length ? "btn btn-primary grow" : "btn btn-quiet grow"} aria-busy={pending === "open"} disabled={busy} onClick={() => void send(true)}>
                       {t(draft.opens ? "editAnnounce" : waits ? "openWhenIn" : "openDraft")}
                     </button>
                   ) : (

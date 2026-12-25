@@ -50,6 +50,8 @@ function GoodsAt({ desk: { shop, now, came, looking, say, load }, asked }: { des
   }, []);
   const shelf = shop.offers.find((offer) => offer.kind === "store");
   const groups = shop.offers.filter((offer) => offer !== shelf);
+  /** It sells by no way yet (a shelf begun with nothing on it is none). */
+  const none = !groups.length && (!shelf || (shelf.status === "draft" && !shelf.goods)) && !shop.custom?.on && !shop.booking?.on;
   const by = (state: ReturnType<typeof offerState>) => groups.filter((offer) => offerState(offer, now) === state);
   const over = by("closed");
   const list = (offers: MyOffer[]) => (
@@ -67,11 +69,12 @@ function GoodsAt({ desk: { shop, now, came, looking, say, load }, asked }: { des
   const { low, best } = shop.pulse;
   const lists = (
     <>
-      {!looking && <SellWays shop={shop} />}
+      {/* (nothing yet: every way to sell, as 今天 has them) */}
+      {!looking && <SellWays shop={shop} first={none} />}
       {/* 推上首页 (MyTop.tsx): once there's something to sell */}
       {!looking && shop.status !== "pending" && can(shop.rights, "goods") && shop.offers.some((offer) => offerState(offer, now) === "open") && <TopWay slug={shop.slug} />}
       {bare > 0 && <Chore icon={<IconPhoto />} title={t("picWay", { n: bare })} line={t("picWayLine")} onClick={addPictures} busy={pictures.coming} />}
-      {shelf && (
+      {shelf && !none && (
         <section class="wb-part" aria-labelledby="wb-shelf">
           <h2 class="wb-part-title" id="wb-shelf">
             {t("firstShelf")}
@@ -107,7 +110,6 @@ function GoodsAt({ desk: { shop, now, came, looking, say, load }, asked }: { des
           )}
         </section>
       )}
-      {!shelf && !groups.length && <p class="hint">{t("noOffers")}</p>}
     </>
   );
   const numbers = (
