@@ -34,7 +34,23 @@ const BY_HAND = `((window.pkSong = {}), (async () => {
   p.opened = [Math.round(a.duration), ms()];
 })().catch((e) => (window.pkSong.error = String(e))), 1)`;
 
+/** somebody drinks, and it's said over everything: on with it */
+const drunk = async (h, ms) => {
+  if (!(await h.seen(".stamp-foot button", ms))) return;
+  await h.wait(900);
+  await h.tap(".stamp-foot button");
+  await h.wait(900);
+};
+
 export default async (h) => {
+  /** something pressed that the hand should feel, once. (The browser that stands in for an iPhone has nothing to tick with) */
+  const feel = async (what, press) => {
+    const was = await h.js("window.ticks");
+    await press();
+    if (process.platform !== "darwin") return;
+    const once = await h.until(`window.ticks > ${was}`, 1500);
+    h.check(once && (await h.js("window.ticks")) === was + 1, `the hand feels it: ${what} (${await h.js("(window.touchStory?.() ?? []).at(-1) ?? ''")})`);
+  };
   await h.open("/g/name-that-tune/play", { players: 4, store: { "changle.tune.how": { level: "easy", total: 5 } } });
   h.check(await h.seen(".shf-crowd .guest", 15000), "the shelf");
   await h.calm(8000);
@@ -47,7 +63,8 @@ export default async (h) => {
   // (the browser that stands in for an iPhone has a mouse, and a mouse doesn't pull a shelf along)
   if (process.platform === "darwin" || turned) h.check(turned, "a swipe turns the shelf");
   await h.wait(1600);
-  h.check((await h.js(top)) === before && !(await h.js("!!document.querySelector('.sound-nudge')")), "and nothing drops in over it");
+  const [after, nudge] = [await h.js(top), await h.js("!!document.querySelector('.sound-nudge')")];
+  h.check(after === before && !nudge, `and nothing drops in over it (${before}, ${after}${nudge ? ": no sound yet, it says" : ""})`);
   await h.open("/g/name-that-tune/play", { players: 4, store: { "changle.tune.how": { level: "easy", total: 5 } } });
   await h.seen(".shf-crowd .guest", 15000);
   await h.calm(8000);
@@ -118,6 +135,9 @@ export default async (h) => {
   h.check(await h.until("document.querySelector('.ga-ask')?.innerText.includes('收齐了')", 4000), `all in: ${songs.join(", ")}`);
   await h.wait(900);
   await h.shot("7-all-in");
+  // (ten seconds for a title: from here on they last as long as the finger needs)
+  await h.slow();
+  await h.js(TICKS);
   await h.tap(".tb-acts .btn-primary");
   for (let n = 1; n <= 4; n++) {
     if (!h.check(await h.seen(step("play"), 25000), `song ${n}: it's on`)) {
@@ -130,36 +150,34 @@ export default async (h) => {
     h.check(l > 0.002, `song ${n}: and it can be heard (${l})`);
     const { right, from, t } = await h.js(now);
     const who = [0, 1, 2, 3].find((i) => !from.includes(i));
-    if (n === 1) await h.js(TICKS);
-    await h.tap(".bz-pad", who);
-    h.check(await h.seen(step("answer"), 2500), `song ${n}: a finger on a pad has it`);
-    // (the browser that stands in for an iPhone has nothing to tick with)
-    if (n === 1 && process.platform === "darwin") h.check((await h.js("window.ticks")) === 1, `and the hand feels it: ${await h.js("(window.touchStory?.() ?? []).at(-1) ?? ''")}`);
-    // (the titles take nothing in the first half second: the hand that slapped may still be there. Then ten seconds to
-    // pick one, and on a slow Mac the finger may need them all: the record has gone on by then)
-    await h.wait(600);
-    const picked = await h.tap(".fo-one", right).then(() => true, () => false);
+    await feel("the pad", async () => {
+      await h.tap(".bz-pad", who);
+      h.check(await h.seen(step("answer"), 2500), `song ${n}: a finger on a pad has it`);
+    });
+    // (the titles take nothing in the first half second, by the game's clock: the hand that slapped may still be there)
+    await h.wait(1300);
+    let picked = false;
+    await feel("the title", async () => (picked = await h.tap(".fo-one", right).then(() => true, () => false)));
     if (picked && (await h.until(`(${line}).includes("谁放的")`, 6000))) {
       h.check(true, `song ${n}: ${t}. Whose is it?`);
       await h.wait(900);
       if (n === 1) await h.shot("8-whose");
-      await h.tap(".bz-pad", n % 2 ? from[0] : [0, 1, 2, 3].find((i) => i !== who && !from.includes(i)));
+      await feel("the one it's thought to be", () => h.tap(".bz-pad", n % 2 ? from[0] : [0, 1, 2, 3].find((i) => i !== who && !from.includes(i))));
     } else {
       h.say(`song ${n}: the ten seconds were gone before the finger came down:`, await h.js(line));
-      if (await h.seen(".tb-hold", 12000)) await h.hold(".tb-hold", 1500);
+      await drunk(h, 6000);
+      if (await h.seen(".tb-hold:not([disabled])", 12000)) await h.hold(".tb-hold", 5000);
     }
-    h.check(await h.until(`(${line}).includes("放的")`, 3000), `song ${n}: ${await h.js(line)}`);
+    h.check(await h.until(`(${line}).includes("放的")`, 6000), `song ${n}: ${await h.js(line)}`);
+    if (!picked) await drunk(h, 3000);
     await h.wait(1200);
     if (n === 1) await h.shot("9-told");
     // (the table goes on by itself after eight seconds: on a slow Mac, before the finger is there)
     if (await h.seen(".tb-next:not([disabled])", 5000)) await h.tap(".tb-next").catch(() => h.say(`song ${n}: it had gone on by itself`));
   }
   h.check(await h.seen(".fin-podium li", 8000), "the podium");
-  if (await h.seen(".stamp-foot button", 6000)) {
-    await h.wait(700);
-    await h.tap(".stamp-foot button");
-    await h.wait(900);
-  }
+  await h.slow(1);
+  await drunk(h, 12000);
   await h.shot("10-end");
   await h.tap(".tb-acts .btn-ghost");
   h.check(await h.seen(".shr-pic img", 15000), "the poster of the four songs");

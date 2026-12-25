@@ -15,6 +15,23 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const page = () => {
   if (window.top !== window) return;
   const me = Math.random().toString(36).slice(2);
+  // `touchSlow(5)`: from then on the page's own clock runs five times slower, for a finger that needs seconds where a hand
+  // needs none. (What takes no longer than a third of a second stays as it is: Safari itself has an eye on those)
+  const [real, later, every, frame] = [performance.now.bind(performance), setTimeout.bind(window), setInterval.bind(window), requestAnimationFrame.bind(window)];
+  const zero = Date.now() - real();
+  let [slow, from, was] = [1, 0, 0];
+  const clock = (t) => was + (t - from) / slow;
+  const long = (ms) => (ms > 350 ? ms * slow : ms);
+  window.touchSlow = (n) => {
+    const t = real();
+    [was, from, slow] = [clock(t), t, n];
+    return n;
+  };
+  performance.now = () => clock(real());
+  Date.now = () => Math.round(zero + clock(real()));
+  window.setTimeout = (f, ms, ...a) => later(f, long(ms), ...a);
+  window.setInterval = (f, ms, ...a) => every(f, long(ms), ...a);
+  window.requestAnimationFrame = (f) => frame((t) => f(clock(t)));
   window.touchDowns = 0;
   addEventListener("pointerdown", (e) => ((window.touchDowns += 1), (window.touchAt = [e.clientX, e.clientY])), { capture: true, passive: true });
   // (what became of the last presses, and on what: a phone too busy to notice the finger lifting takes a tap for a long
@@ -51,11 +68,11 @@ const page = () => {
       try {
         // (the runner answers within 5 s. A question that hangs longer is lost on the way, on a Mac with too much to do)
         const lost = new AbortController();
-        const late = setTimeout(() => lost.abort(), 9000);
+        const late = later(() => lost.abort(), 9000);
         job = await (await fetch("/__ear", { method: "POST", signal: lost.signal, body: JSON.stringify({ me, at: location.href, ...back }) })).json();
         clearTimeout(late);
       } catch {
-        await new Promise((r) => setTimeout(r, 250));
+        await new Promise((r) => later(r, 250));
         continue;
       }
       back = {};

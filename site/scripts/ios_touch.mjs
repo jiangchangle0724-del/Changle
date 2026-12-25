@@ -24,6 +24,8 @@
  *   hand.loud(ms)      how loud the page has been over this long (0: nothing came out)
  *   hand.fps(ms)       pictures a second over this long
  *   hand.calm(ms)      once the page draws ten of them or more (it has loaded, and has time for a finger), or after this long
+ *   hand.slow(n)       from here on this page's own clock runs so many times slower (left out: as slow as the Mac): for
+ *                      a game that gives ten seconds to answer, when the finger on a slow Mac takes longer than that
  *   hand.errors()      every error the page has had since it opened
  *
  * On anything but a Mac, Playwright's WebKit stands in (PLAYWRIGHT=<where it is>), to try a script out before
@@ -429,6 +431,7 @@ try {
         for (const end = Date.now() + ms; Date.now() < end; await wait(60)) most = Math.max(most, await phone.js("window.touchHeard ? touchHeard.now() : 0"));
         return Math.round(most * 1000) / 1000;
       },
+      slow: (n = MAC ? PATIENCE : 2) => phone.js(`window.touchSlow?.(${n})`),
       errors: () => phone.js("window.touchErrors ?? ['the page never loaded']"),
     };
     try {
