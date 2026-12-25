@@ -272,7 +272,7 @@ function capacity(n: number) {
 }
 
 export function pickupText({ closesAt, slot }: PickupMatch, cutoff = true, compact = false) {
-  const when = slot && (compact ? `${shortWeekday(vancouverDay(slot.at))} ${clockOf(slot.at)}` : slotWords(slot));
+  const when = slot && (compact ? `${shortWeekday(vancouverDay(slot.at))} ${clockOf(slot.from ?? slot.at)}` : slotWords(slot));
   return (
     <>
       {cutoff && closesAt < STORE_CLOSES && `${t("orderBefore", { when: momentText(closesAt, getLang()) })} · `}
@@ -311,7 +311,7 @@ export function TimedGood({ pickup, filtered, ...props }: Parameters<typeof Good
   // (its first time free, in a few words; where the shop sets none, nothing: the good's own page says to ask. One that's had
   // on some days only says which, T155)
   const when = [
-    pickup.slot && !props.good.days && t("pickupAt", { when: `${shortWeekday(vancouverDay(pickup.slot.at))} ${clockOf(pickup.slot.at)}` }),
+    pickup.slot && !props.good.days && t("pickupAt", { when: `${shortWeekday(vancouverDay(pickup.slot.at))} ${clockOf(pickup.slot.from ?? pickup.slot.at)}` }),
     soon && t("orderBefore", { when: `${day} ${clockOf(closesAt)}` }),
   ].filter((line): line is string => !!line);
   return Good({ ...props, when });

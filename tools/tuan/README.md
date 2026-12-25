@@ -904,6 +904,12 @@ booked rather than the point's hours. The merchant's list of orders goes by book
 are some (each time heads its orders, those with none last; or 按下单顺序), with the next time that
 has orders to hand over above it, a tap away (`slotGroups`, `nextSlot`).
 
+只选哪天 (T157, 2026-12-25): a kitchen that's home all afternoon doesn't mind when somebody comes. 每段多长 has 只选哪天:
+the plan then has one time a day, from its first hour to its last (`oneADay`: its length is the whole stretch), 每段最多 is
+每天最多, and buyers pick the day and nothing else ("选哪天取 · 14:00–18:00 之间来都行"). A full day says 已满 on its own
+button. Today can still be booked after its first hour, while there's as long left as the shop's notice; it's then said
+from when (`Slot.from`, on the quarter hour). The order, the ticket, the calendar file and the pushes keep the whole stretch.
+
 ## 在线预约
 
 A shop may let people book a table, a room, a court or someone's time (T80; Steve, 2026-12-21: a

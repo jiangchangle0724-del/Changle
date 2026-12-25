@@ -1316,12 +1316,16 @@ function StepTitle({ id, done, children }: { id?: string; done: boolean; childre
  * picked day's times in a grid; a full one can't be picked, nor one found taken up a moment ago. An
  * order being changed keeps its own time, even one too soon to book now. No days: it says so.
  */
-function SlotPicker({ title, days, now, first, none, picked, kept, takenUp, problem, onPick, children }: { title: string; days: readonly SlotDay[]; now: number; /** the day to start at, where it's one of them */ first: string | null; /** in place of the words for no days */ none: ComponentChildren; picked: number | null; kept: { at: number; end: number } | null; takenUp: ReadonlySet<number>; problem: string | null; onPick: (at: number) => void; children: ComponentChildren }) {
+function SlotPicker({ door, days, now, first, none, picked, kept, takenUp, problem, onPick, children }: { /** it's brought, not picked up */ door: boolean; days: readonly SlotDay[]; now: number; /** the day to start at, where it's one of them */ first: string | null; /** in place of the words for no days */ none: ComponentChildren; picked: number | null; kept: { at: number; end: number } | null; takenUp: ReadonlySet<number>; problem: string | null; onPick: (at: number) => void; children: ComponentChildren }) {
   const today = vancouverDay(now);
   const keptShown = kept && !days.some((day) => day.slots.some((slot) => slot.at === kept.at)) ? kept : null;
   const [day, setDay] = useState(() => days.find((one) => one.slots.some((slot) => slot.at === picked))?.day ?? first ?? "");
   const shown = days.find((one) => one.day === day) ?? days[0];
   const isFull = (slot: SlotDay["slots"][number]) => (slot.full && slot.at !== kept?.at) || takenUp.has(slot.at);
+  // 只选哪天 (T157): with one time a day, its day is all there is to pick
+  const single = days.length > 0 && days.every((one) => one.slots.length === 1);
+  const [open] = (days.find((one) => one.slots[0]?.at === picked) ?? days[0])?.slots ?? [];
+  const title = t(single ? (door ? "slotDeliveryDay" : "slotPickupDay") : door ? "slotDelivery" : "slotPickup");
   return (
     <section class="checkout-part" aria-labelledby="slot-title">
       <StepTitle id="slot-title" done={picked !== null}>
@@ -1341,16 +1345,33 @@ function SlotPicker({ title, days, now, first, none, picked, kept, takenUp, prob
             <div class="slot-days" role="group" aria-label={t("slotDays")}>
               {days.map((one) => {
                 const words = slotDayWords(one.day, today);
+                const [only] = one.slots;
+                const full = single && isFull(only) && picked !== only.at;
                 return (
-                  <button type="button" key={one.day} class="slot-day" aria-pressed={one.day === shown?.day} onClick={() => setDay(one.day)}>
+                  <button
+                    type="button"
+                    key={one.day}
+                    class="slot-day"
+                    aria-pressed={single ? picked === only.at : one.day === shown?.day}
+                    disabled={full}
+                    onClick={() => {
+                      setDay(one.day);
+                      if (single) onPick(only.at);
+                    }}
+                  >
                     <strong>{words.top}</strong>
-                    <span>{words.date}</span>
+                    <span>{full ? t("slotFull") : words.date}</span>
                   </button>
                 );
               })}
             </div>
-            {shown?.slots.every(isFull) && <p role="status" class="hint">{t("slotDayFull")}</p>}
-            <div class="slot-times" role="group" aria-label={title}>
+            {single && (
+              <p class="hint" role="status">
+                {days.every((one) => isFull(one.slots[0])) && picked === null ? t("slotNone") : t(door ? "slotAnyDoor" : "slotAnyTime", { from: clockOf(open.from ?? open.at), to: clockOf(open.end) })}
+              </p>
+            )}
+            {!single && shown?.slots.every(isFull) && <p role="status" class="hint">{t("slotDayFull")}</p>}
+            {!single && <div class="slot-times" role="group" aria-label={title}>
               {shown?.slots.map((time) => {
                 // (an order being changed holds its own time: that one's never full for it)
                 const slot = time.at === kept?.at ? { ...time, end: kept.end } : time;
@@ -1364,7 +1385,7 @@ function SlotPicker({ title, days, now, first, none, picked, kept, takenUp, prob
                   </button>
                 );
               })}
-            </div>
+            </div>}
           </>
         )
       )}
@@ -1429,6 +1450,8 @@ function CheckoutHeader({ title, onBack }: { title: string; onBack: () => void }
   );
 }
 
+/** The first time to pick; with one a day (只选哪天), the first day. */
+const timeToPick = (form: HTMLFormElement): string => (form.querySelector(".slot-times") ? ".slot:enabled" : ".slot-day:enabled");
 // Focus without letting the browser scroll the heading away or hide the choice behind the dock.
 function focusNext(form: HTMLFormElement, selector: string) {
   const next = form.querySelector<HTMLElement>(selector) ?? form.querySelector<HTMLElement>('.slot-day[aria-pressed="true"]');
@@ -1608,8 +1631,8 @@ function Checkout({
   };
   useLayoutEffect(() => {
     if (!folded || !sheet.current) return;
-    const times = how === "pickup" && booking && sheet.current.querySelector(".slot");
-    focusNext(sheet.current, times ? ".slot:enabled" : whoOpen ? ".checkout-name" : 'button[type="submit"]');
+    const times = how === "pickup" && booking && sheet.current.querySelector(".slot, .slot-day");
+    focusNext(sheet.current, times ? timeToPick(sheet.current) : whoOpen ? ".checkout-name" : 'button[type="submit"]');
   }, [folded]);
 
   const turnBack = (found: Problems) => {
@@ -1635,7 +1658,7 @@ function Checkout({
     if (!repeat || !sheet.current) return;
     const target = !chosen ? 'input[type="radio"]'
       : how !== "pickup" && !address.trim() ? "textarea"
-      : booking ? ".slot:enabled"
+      : booking ? timeToPick(sheet.current)
       : whoOpen ? ".checkout-name" : ".who-card";
     focusNext(sheet.current, target);
   }, [repeat]);
@@ -1684,7 +1707,7 @@ function Checkout({
     if (how !== "pickup" && rule && short > 0) found.where = t("short", { m: money(short) });
     if (how !== "pickup" && !address.trim()) found.address = t("needAddress");
     else if (how === "post" && !POSTCODE_RE.test(address)) found.address = t("needPostcode");
-    if (booking && !keeping && !slot && !review) found.slot = t("needSlot");
+    if (booking && !keeping && !slot && !review) found.slot = t(times.length && times.every((day) => day.slots.length === 1) ? "needDay" : "needSlot");
     if (Object.keys(found).length) return turnBack(found);
     setProblems({});
 
@@ -1870,7 +1893,7 @@ function Checkout({
       {/* 预约时间: a day, then a time (full ones can't be picked); what's mailed books none */}
       {!review && booking && (
         <SlotPicker
-          title={t(how === "pickup" ? "slotPickup" : "slotDelivery")}
+          door={how !== "pickup"}
           days={times}
           now={page.now}
           first={dayAsked(page.shop.slug)}
