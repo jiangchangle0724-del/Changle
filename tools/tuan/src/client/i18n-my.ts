@@ -198,6 +198,8 @@ export const MY_STRINGS = {
   costWayLine: { zh: "填了就知道赚多少，只有你看得到", en: "Add it to see what you earn. Only you see it" },
   reportColCost: { zh: "成本", en: "Cost" },
   reportColEarned: { zh: "赚", en: "Earned" },
+  prepRow: { zh: "要备的货", en: "What to get ready" },
+  prepRowLine: { zh: "每样一共多少，备好一样勾一样", en: "How much of each, ticked off as you go" },
   wbPartClaimed: { zh: "说付过了，核对一下", en: "Say they've paid: check" },
   wbClaimed: { zh: "{when} 说付过了", en: "Said they paid, {when}" },
   wbNotSeen: { zh: "没看到，问一下", en: "Not here yet? Ask" },

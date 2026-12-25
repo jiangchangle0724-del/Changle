@@ -33,6 +33,7 @@ import type { CHAIN_STRINGS } from "./i18n-chain";
 import type { OWE_STRINGS } from "./i18n-owe";
 import type { BILL_STRINGS } from "./i18n-bill";
 import type { COST_STRINGS } from "./i18n-cost";
+import type { PREP_STRINGS } from "./i18n-prep";
 import type { TALK_STRINGS } from "./i18n-talk";
 import { lookingAt } from "./look";
 import { inLang, langOf, LISTED } from "../engine/words";
@@ -1035,7 +1036,7 @@ const STRINGS = {
   myLink: { zh: "商家入口", en: "For merchants" },
 } as const;
 
-export type Key = keyof typeof STRINGS | keyof typeof MY_STRINGS | keyof typeof SELL_STRINGS | keyof typeof BOOK_STRINGS | keyof typeof LINE_STRINGS | keyof typeof CUSTOM_STRINGS | keyof typeof MAKE_STRINGS | keyof typeof SCREEN_STRINGS | keyof typeof TABLE_STRINGS | keyof typeof HALL_STRINGS | keyof typeof RUN_STRINGS | keyof typeof INSTALL_STRINGS | keyof typeof PASTE_STRINGS | keyof typeof GIVE_STRINGS | keyof typeof LABEL_STRINGS | keyof typeof WRITE_STRINGS | keyof typeof CHAIN_STRINGS | keyof typeof OWE_STRINGS | keyof typeof BILL_STRINGS | keyof typeof COST_STRINGS | keyof typeof TALK_STRINGS;
+export type Key = keyof typeof STRINGS | keyof typeof MY_STRINGS | keyof typeof SELL_STRINGS | keyof typeof BOOK_STRINGS | keyof typeof LINE_STRINGS | keyof typeof CUSTOM_STRINGS | keyof typeof MAKE_STRINGS | keyof typeof SCREEN_STRINGS | keyof typeof TABLE_STRINGS | keyof typeof HALL_STRINGS | keyof typeof RUN_STRINGS | keyof typeof INSTALL_STRINGS | keyof typeof PASTE_STRINGS | keyof typeof GIVE_STRINGS | keyof typeof LABEL_STRINGS | keyof typeof WRITE_STRINGS | keyof typeof CHAIN_STRINGS | keyof typeof OWE_STRINGS | keyof typeof BILL_STRINGS | keyof typeof COST_STRINGS | keyof typeof PREP_STRINGS | keyof typeof TALK_STRINGS;
 type Line = { readonly zh: string; readonly en: string };
 const lines: Record<string, Line> = { ...STRINGS };
 /** The merchant's pages bring their own words (src/client/i18n-my.ts), and so do the 开店 page (src/client/i18n-sell.ts) and 在线预约's (src/client/i18n-book.ts), 排队等位's (src/client/i18n-line.ts) and 定制's (src/client/i18n-custom.ts, and i18n-make.ts for the shop's side), and 送货路线's (src/client/i18n-run.ts). */

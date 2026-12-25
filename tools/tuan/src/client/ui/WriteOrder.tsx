@@ -91,7 +91,7 @@ export function pretended({ taken, paid, handed }: Written, { offer }: OfferBook
       status: "confirmed", paidAt: paid ? at : null, pickedAt: handed ? at : null, track: "", goods: taken.goods, fee: taken.fee, final: taken.final, refunded: 0, off: taken.off, deals: taken.deals, dealCode: "", pieces: taken.pieces,
       createdAt: at, updatedAt: at, lines: taken.lines.map((line) => ({ ...line, actual: null })), slotAt: taken.slot?.at ?? null, slotEnd: taken.slot?.end ?? null, gst: taken.gst, pst: taken.pst, point: taken.point, rule: taken.rule,
     },
-    taken.name,
+    taken,
     false,
   );
 }

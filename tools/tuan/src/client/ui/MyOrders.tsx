@@ -27,6 +27,7 @@ import { goodsSaid, TroublePanel, useMerchant } from "./My";
 import { useShopTalk } from "./ShopTalk";
 import { useWrite } from "./WriteDoor";
 import { TalkStrip } from "./TalkStrip";
+import { PrepRow } from "./PrepDoor";
 import { ToBring } from "./ToBring";
 import { useOwed } from "./OwedDoor";
 import type { OwedList } from "./OwedSheet";
@@ -350,6 +351,8 @@ function GoodsOrders({ desk }: { desk: DeskAt }) {
       {!typed.trim() && <Views view={view} counts={counts} onPick={show} />}
 
       {!typed.trim() && (view === "do" || view === "hand") && <ToBring slug={shop.slug} n={page.orders.filter((order) => order.status === "confirmed" && order.how === "delivery" && !order.post && order.pickedAt === null).length + (page.made ?? 0)} runs={page.runs} looking={looking && sellsGoods(shop)} />}
+      {/* 要备的货 (T152): how much of each thing, a day at a time */}
+      {looked === "hand" && <PrepRow shop={shop} orders={orders} lists={page.offers} most={page.more} now={now} say={say} />}
       {looked === "pay" && counts.pay > 0 && (
         <a class="wb-owed" href={`${BASE}/my/s/${shop.slug}/pay`}>
           <span>
@@ -503,6 +506,7 @@ function Card({ order, list, several, act, view, now, busy, done, fresh, came, a
               </span>
             </span>
             <span class="wb-order-goods">{goodsSaid(order.lines)}</span>
+            {order.note && <span class="wb-order-note">{t("orderNote", { note: order.note })}</span>}
             <span class="wb-order-where">
               {here ? (
                 <span class="wb-order-here">

@@ -1572,6 +1572,20 @@ list who had (Steve's "继续", 2026-12-25, T150).
 - 收款对账 lists those who say they've paid and whose payment isn't in what was pasted.
 - One sample order of each example shop has a buyer who says so, to be tried from its back office.
 
+## 要备的货
+
+What a kitchen's prep sheet says (Steve's "继续", 2026-12-25, T152; `src/engine/prep.ts`, `ui/PrepSheet.tsx`, a script of its own with
+its words, `i18n-prep.ts`). A group buy has its 备货单, but a shop that sells every day has orders for many days on one list, and
+added up tomorrow's in its head.
+
+- 要备的货, on 订单's 待交货 (`ui/PrepDoor.tsx`) and beside 接下来交货 on 今天 (`?prep=1`): the orders still to be handed over, by the day
+  they're booked for, then a list at a time for the ones with no time, and at the end those nobody ticked off on their day.
+- Each has how much of every good, those inside the 套餐 counted in; the 套餐 to put together; and what people asked for.
+- A thing is ticked as it's ready. The tick remembers how much there was (`readiness`), so what's ordered after it takes it off again and
+  says 勾完又来了 2 袋. Ticks stay on the phone (`tuan.prep`, the last forty lists).
+- It's worked out from the list the page has already (`DESK_MAX` orders), which now carries each order's note and what's in its 套餐;
+  the note stands on its card as well. A visitor to an example shop's back office sees only the samples' notes.
+
 ## 订单批量操作
 
 On a group buy's orders (Steve's "继续", 2026-12-04; `MyOffer.tsx`), 批量处理 puts a box on each order
