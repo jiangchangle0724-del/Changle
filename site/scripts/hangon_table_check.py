@@ -91,7 +91,11 @@ with sync_playwright() as p:
     mia, kev = guests
     tv = browser.new_context(viewport={"width": 1920, "height": 1080}).new_page()
     tv._errs, tv._name = [], "tv"
-    tv.on("pageerror", lambda e: tv._errs.append(str(e)))
+    # (between two pages the browser gives up its own turn, and says so: nothing of ours, as in split_check.ts)
+    tv.on("pageerror", lambda e: "ViewTransition" in str(e) or tv._errs.append(str(e)))
+    # (抓紧了's big screen asks the live rooms server what its table plays: here, the one on this computer)
+    for g in (tv, kev):
+        g.route("https://rooms.changle.ca/room/**", lambda r: r.fulfill(status=200, headers={"access-control-allow-origin": "*", "content-type": "application/json"}, body=NO_PROXY.open(r.request.url.replace("https://rooms.changle.ca", "http://127.0.0.1:8787")).read()))
     tv.goto(T.BASE + f"tv/{code}", wait_until="networkidle")
     until(lambda: room(tv))
     ok(until(lambda: room(host)["screens"] == 1), "the TV shows the table")
@@ -153,8 +157,6 @@ with sync_playwright() as p:
     ok(until(lambda: room(kev) and room(kev)["game"] is None, 10000), "...the seat that watched too")
     shot(host, "lobby")
 
-    # (the big screen asks the live rooms server what its table plays: here, the one on this computer)
-    tv.route("https://rooms.changle.ca/room/**", lambda r: r.fulfill(status=200, headers={"access-control-allow-origin": "*", "content-type": "application/json"}, body=NO_PROXY.open(r.request.url.replace("https://rooms.changle.ca", "http://127.0.0.1:8787")).read()))
     ok(until(lambda: hosts(host) == "Steve", 5000), "the table is Steve's again, though Mia kept it for a moment")
     # Kev plays again
     host.locator(".table-btn").first.click()
