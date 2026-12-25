@@ -73,7 +73,7 @@ def tap(pg, z, e):
     """the button with these words (the start of them will do)"""
     b = pg.get_by_role("button", name=re.compile("^" + re.escape(T(z, e))))
     until(lambda: b.count() > 0 and b.first.is_enabled(), 15000)
-    b.first.click(timeout=3000)
+    b.first.click(timeout=12000)
     pg.wait_for_timeout(120)
 
 

@@ -87,7 +87,7 @@ export const HOW: Record<GameId, { how: T; custom?: T; family?: T }> = {
     how: t("轮到谁谁甩转盘，指针停在哪格就做哪格。五套现成的，也能自己做一个发给朋友。", "Take turns flinging the wheel and do what the pointer says. Five ready-made wheels, or make your own and send it to friends."),
   },
   undercover: {
-    how: t("每人拿到一个词，卧底的词和大家不同。轮流描述，投票找出卧底。词有日常的、温哥华的，也能自己出题。", "Everyone gets a word; the undercover's is slightly different. Describe yours in turn, then vote out the undercover. Play with everyday words, Vancouver ones, or your own."),
+    how: t("每人拿到一个词，卧底的词和大家不同。轮流描述，投票找出卧底。人多就玩快局：说一圈、投一次，当场揭晓。词有日常的、温哥华的，也能自己出题。", "Everyone gets a word; the undercover's is slightly different. Describe yours in turn, then vote out the undercover. A big group plays the quick game: once round, one vote, and the truth. Play with everyday words, Vancouver ones, or your own."),
   },
   passphrase: {
     how: t(

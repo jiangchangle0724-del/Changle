@@ -479,7 +479,7 @@ export type UndercoverView = {
    * every round already voted on, oldest first (pk: a run-off between tied players): the typed
    * lines, then once counted the votes and who went (null: nobody)
    */
-  said: { round: number; pk?: boolean; desc: Record<string, string>; votes?: Record<string, string>; out?: string | null }[];
+  said: { round: number; pk?: boolean; desc: Record<string, string>; votes?: Record<string, string>; out?: string | null; outs?: string[] }[];
   /** 平票加赛: the players tied at the top; at the reveal they are about to go again, in talk and vote they are */
   pk: string[];
   /** who votes this time: everyone still in, or everyone but a run-off's players */
@@ -498,6 +498,20 @@ export type UndercoverView = {
   isBlank: boolean;
   roles: Record<string, UcRole> | null;
   pair: { civ: T; uc: T } | null;
+  /* ---- since 2026-12-25 (a rooms server from before it says none of these) ---- */
+  /** 快局 or a round at a time: what the next deal will be */
+  pace?: "quick" | "full";
+  /** the game under way is a quick one: one lap, everyone writes at once, one vote, and that's it */
+  quick?: boolean;
+  /** 快局: who has handed in their line; nobody sees anyone else's before they're all in */
+  wrote?: string[];
+  /** 快局: how many are on the undercovers' side, as many are arrested, and how many of them turned out to be; how many arrested still wait for the lamp, and which this one is (1, 2…) */
+  side?: number;
+  caught?: number;
+  held?: number;
+  nth?: number;
+  /** the hints on this phone's card */
+  tips?: T[];
 };
 
 /** 你画我猜's awards at a lap's end: 神笔马良, 火眼金睛, 闪电手 (`n` seconds), 差一点先生, 抽象派大师 (`word` nobody got). */
