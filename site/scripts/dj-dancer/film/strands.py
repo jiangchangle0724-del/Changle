@@ -55,9 +55,18 @@ CH = json.load(open(BODY/'web/person.json'))['hair']['chains']
 ys = np.array([[ (bn['at'][1]-_HO[1])/_HS for bn in ch]+[(ch[-1]['at'][1]+ch[-1]['tail'][1]-_HO[1])/_HS] for ch in CH]); J = 6; K = 16
 y = X[...,1]; k_ = own[ki]; Y0 = ys[k_,0][:,None]; Y1 = ys[k_,-1][:,None]; t_ = np.clip((Y0-y)/(Y0-Y1)*J, -1.2, J-.5001); a_ = t_-.5; j = np.floor(a_).astype(int); f_ = a_-j; f_ = f_*f_*(3-2*f_); lng = X[...,1].min(1) < -9
 B0 = np.where((j < 0)|~lng[:,None], 0, 1+k_[:,None]*J+np.clip(j,0,J-1)); B1 = np.where((j+1 < 0)|~lng[:,None], 0, 1+k_[:,None]*J+np.clip(j+1,0,J-1))     # (0: her head)
-# ---- the top of it rounder: taken in at its corners and up a little at her crown, all the layers together, each hair still from its own root (from across a room the corners looked like ears)
-def rounder(p, up=.004, corner=.008, snap=.02):
+# ---- the top of it round, each hair still from its own root: a little off its corners (from across a room they looked like ears), the dent at her parting
+# filled behind her forehead (a ball rolled over the top of it), her crown a few millimetres higher; a place more at each root, so it goes up first and then its own way
+def crowned(p, b0, b1, w, corner=.003, up=.004, high=.007, ball=.060, cell=.002, n=121, x0=-.12, z0=-.13):
+    from scipy.ndimage import grey_closing, gaussian_filter, distance_transform_edt
     ss = lambda a, b, x: (lambda t: t*t*(3-2*t))(np.clip((x-a)/(b-a), 0, 1)); v = p-np.array([0, 1.60, .01]); phi = np.degrees(np.arctan2(v[..., 0], np.maximum(v[..., 1], 1e-4)))
-    g = up*np.exp(-(phi/38)**2)*(ss(.110, .02, p[..., 2])*.7+.3)*ss(-.14, -.05, p[..., 2])-corner*np.exp(-((np.abs(phi)-50)/19)**2)*ss(-.10, -.03, p[..., 2]); d = v/(np.linalg.norm(v, axis=-1, keepdims=True)+1e-9)*(g*ss(1.60, 1.66, p[..., 1]))[..., None]
-    return p+d-d[:, :1]*np.interp(np.linspace(0, 1, p.shape[1]), [0, snap], [1, 0])[None, :, None]
-np.savez(FILM_WORK/'strands.npz', p=rounder(X*_HS+_HO).astype(np.float32), b0=B0.astype(np.uint8), b1=B1.astype(np.uint8), w=f_.astype(np.float32), names=np.array(['Head']+[f'Hair{k}_{j}' for k in range(K) for j in range(J)])); print(X.shape, round(time.time()-t0), 's')
+    g = up*np.exp(-(phi/38)**2)*(ss(.110, .02, p[..., 2])*.7+.3)*ss(-.14, -.05, p[..., 2])-corner*np.exp(-((np.abs(phi)-50)/19)**2)*ss(-.10, -.03, p[..., 2]); d = v/(np.linalg.norm(v, axis=-1, keepdims=True)+1e-9)*(g*ss(1.60, 1.66, p[..., 1]))[..., None]; p = p+d-d[:, :1]*np.interp(np.linspace(0, 1, p.shape[1]), [0, .02], [1, 0])[None, :, None]
+    q = p.reshape(-1, 3); q = q[q[:, 1] > 1.60]; ix, iz = [((q[:, k]-o)/cell).round().astype(int) for k, o in ((0, x0), (2, z0))]; ok = (ix >= 0) & (ix < n) & (iz >= 0) & (iz < n); k = iz[ok]*n+ix[ok]; y = q[ok, 1]; o = np.lexsort((y, k)); k, y = k[o], y[o]; at, first, many = np.unique(k, return_index=True, return_counts=True)
+    top = np.full(n*n, np.nan); top[at] = y[first+np.maximum(0, (many*.97).astype(int)-1)]; top[at[many < 4]] = np.nan; top = top.reshape(n, n); a = distance_transform_edt(np.isnan(top), return_indices=True)[1]; top = gaussian_filter(top[a[0], a[1]], 1.)
+    r = int(ball/cell); yy, xx = np.mgrid[-r:r+1, -r:r+1]; B = np.sqrt(np.maximum(0, ball**2-(xx*cell)**2-(yy*cell)**2))-ball; xs, zs = x0+np.arange(n)*cell, z0+np.arange(n)*cell
+    D = gaussian_filter(np.maximum(grey_closing(top, footprint=xx**2+yy**2 <= r*r, structure=B)-top, 0), 1.2)*(np.abs(xs) < .06)[None]*(1-ss(.05, .085, zs))[:, None]+high*np.exp(-(xs/.052)**2)[None]*np.exp(-((zs+.012)/.060)**2)[:, None]
+    def on(G, q): fx, fz = [np.clip((q[..., k]-o)/cell, 0, n-1.001) for k, o in ((0, x0), (2, z0))]; a, b = fx.astype(int), fz.astype(int); s, t = fx-a, fz-b; return (G[b, a]*(1-s)+G[b, a+1]*s)*(1-t)+(G[b+1, a]*(1-s)+G[b+1, a+1]*s)*t
+    more = lambda a, k=.14: np.concatenate([a[:, :1], a[:, :1]*(1-k)+a[:, 1:2]*k, a[:, 1:]], 1); same = lambda a: np.concatenate([a[:, :1], a[:, 1:2], a[:, 1:]], 1); p = more(p); d = on(D, p)*np.clip(1-(on(top, p)-p[..., 1])/.030, 0, 1)*ss(1.60, 1.645, p[..., 1]); d[:, 0] = 0; p[..., 1] += d
+    np.save(FILM_WORK/'crown.npy', D); return p, same(b0), same(b1), more(w)
+p_, B0, B1, f_ = crowned(X*_HS+_HO, B0, B1, f_)
+np.savez(FILM_WORK/'strands.npz', p=p_.astype(np.float32), b0=B0.astype(np.uint8), b1=B1.astype(np.uint8), w=f_.astype(np.float32), names=np.array(['Head']+[f'Hair{k}_{j}' for k in range(K) for j in range(J)])); print(X.shape, round(time.time()-t0), 's')
