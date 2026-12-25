@@ -686,7 +686,7 @@ export const W = {
   autoMailPaid: { zh: "已经转了的话，直接回复告诉 {from} 一声就好。", en: "Already paid? Reply to this email and let {from} know." },
   /** what the account is told the day before */
   autoTellSubject: { zh: "{ledger}：明天自动提醒还没转的人", en: "{ledger}: reminders go tomorrow" },
-  autoTellText: { zh: "明天（{day}）上午 11 点，该自动提醒还没转的人了：", en: "Tomorrow ({day}) at 11 am, whoever still hasn't paid gets a reminder:" },
+  autoTellText: { zh: "明天（{day}）上午 11 点，网站自动提醒：", en: "Tomorrow ({day}) at 11 am, a reminder goes to whoever still hasn't paid:" },
   autoTellOne: { zh: "{who} {amount}", en: "{who}: {amount}" },
   autoTellTo: { zh: "{who} {amount}（转给 {to}）", en: "{who}: {amount} (to {to})" },
   autoTellAt: { zh: "{line}，发到 {email}", en: "{line}, at {email}" },

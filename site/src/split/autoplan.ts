@@ -59,7 +59,8 @@ export function autoplan(l: Ledger, all: Owing[], days: number, marks: Marks, lo
       }
     }
     const due = Math.max(bcDay(changed), m.hand === undefined ? 0 : bcDay(m.hand)) + days;
-    const told = m.told !== undefined && m.told > (m.self ?? 0) && bcDay(m.told) >= due - 1 ? bcDay(m.told) : null;
+    // (told for the last time it was due says nothing of this one)
+    const told = m.told !== undefined && bcDay(m.told) >= due - 1 ? bcDay(m.told) : null;
     const tell = told === null ? Math.max(due - 1, look) : null;
     coming.push({ ...o, due, tell, day: tell === null ? Math.max(due, (told ?? 0) + 1, look) : tell + 1 });
   }

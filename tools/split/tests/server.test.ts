@@ -1302,7 +1302,7 @@ test("过几天没转，自动提醒一次: off until it is switched on; then th
       to: "self",
       by: steve.id,
       subject: "圣诞大餐：明天自动提醒还没转的人",
-      text: `明天（${dayOn(3)}）上午 11 点，该自动提醒还没转的人了：\n\n阿美 $20.00，发到 ${to("m")}\nJason $20.00（转给 你、小王），发到 ${to("j")}\n\n谁已经转了，打开账本勾一下，就不发了。\n不想自动提醒了，在「结清」里关掉就行。`,
+      text: `明天（${dayOn(3)}）上午 11 点，网站自动提醒：\n\n阿美 $20.00，发到 ${to("m")}\nJason $20.00（转给 你、小王），发到 ${to("j")}\n\n谁已经转了，打开账本勾一下，就不发了。\n不想自动提醒了，在「结清」里关掉就行。`,
       link: `https://changle.ca/split/${id}#settle`,
       lang: "zh",
     },
@@ -1346,11 +1346,13 @@ test("过几天没转，自动提醒一次: whoever was ticked meanwhile isn't r
   const old = await dinnerOf(steve, Date.now() - 20 * 86_400_000);
   await people({ people: [{ ledger: old.id, member: "w", name: "小王", email: to("wang") }] }, steve.headers);
   await auto(id, key, { days: 0 }, steve.headers);
+  const justNow = (at?: number) => Math.abs((at ?? 0) - Date.now()) < 5000;
+  assert.deepEqual(Object.keys((await auto(old.id, old.key, { ...three_days, skip: ["w"] }, steve.headers)).data.marks), ["m"], "whoever is left out isn't told of");
   const on = (await auto(old.id, old.key, three_days, steve.headers)).data;
-  assert.ok(["m", "w"].every((m) => Math.abs((on.marks[m]?.told ?? 0) - Date.now()) < 5000), "told by the page");
+  assert.ok(["m", "w"].every((m) => justNow(on.marks[m]?.told)), "told by the page");
   assert.deepEqual((await remindingAll(old.id, old.key, { people: [{ member: "m", to: to("mei") }], lang: "zh" }, steve.headers)).data, { reminded: { m: "sent" } });
   await mailsSent();
-  assert.ok(Math.abs(((await autoIn(old.id, steve.headers)).marks.m.hand ?? 0) - Date.now()) < 5000, "a reminder by hand is known of");
+  assert.ok(justNow((await autoIn(old.id, steve.headers)).marks.m.hand), "a reminder by hand is known of");
   await lookAt(steve.id, eleven(1));
   const [wang, ...more] = await mailsSent();
   assert.deepEqual([wang.to, more], [to("wang"), []]);
@@ -1359,6 +1361,10 @@ test("过几天没转，自动提醒一次: whoever was ticked meanwhile isn't r
   assert.deepEqual((await mailsSent()).map((m) => [m.to, String(m.text).split("\n\n")[1]]), [["self", `阿美 $10.00，发到 ${to("m")}`]], "(her address, known by her name from another ledger, is said)");
   await lookAt(steve.id, eleven(3));
   assert.deepEqual((await mailsSent()).map((m) => m.to), [to("m")]);
+  // both have had theirs. Off, and on again: afresh. The page has named 小王 again; 阿美 was reminded by hand today, so hers is a mail's to tell of
+  await auto(old.id, old.key, { days: 0 }, steve.headers);
+  const { marks } = (await auto(old.id, old.key, three_days, steve.headers)).data;
+  assert.ok(justNow(marks.w.told) && marks.w.self === undefined && Object.keys(marks.m).join() === "hand", JSON.stringify(marks));
 });
 
 test("过几天没转，自动提醒一次: no email yet, one there is no sending to, a day's mails used up, and a door that doesn't answer", async () => {
@@ -1413,7 +1419,10 @@ test("过几天没转，自动提醒一次: who may, for whom, and where it stop
   assert.deepEqual(await call("GET", `/ledgers/${id}/auto`, key), { status: 401, data: { error: "signin" } });
   assert.deepEqual(await auto(id, newKey(), three_days, steve.headers), { status: 403, data: { error: "key" } });
   assert.deepEqual(await auto(id, await viewKeyOf(key), three_days, steve.headers), { status: 403, data: { error: "key" } }, "a 查看链接 isn't enough");
-  assert.deepEqual(await auto(id, key, three_days, circle("Stranger")[0].headers), { status: 409, data: { error: "me" } });
+  const [stranger] = circle("Stranger");
+  assert.deepEqual(await auto(id, key, three_days, stranger.headers), { status: 409, data: { error: "me" } });
+  assert.equal((await call("PUT", `/me/ledgers/${id}`, key, {}, stranger.headers)).status, 200);
+  assert.deepEqual(await auto(id, key, three_days, stranger.headers), { status: 409, data: { error: "me" } }, "in their list, and they haven't said who they are in it");
   for (const bad of [{ ...three_days, days: 61 }, { ...three_days, days: 1.5 }, { ...three_days, days: "3" }, { ...three_days, lang: "fr" }, { days: 3, lang: "zh" }, { ...three_days, skip: ["m m"] }, { ...three_days, skip: Array.from({ length: 31 }, (_, i) => `p${i}`) }, null]) {
     assert.deepEqual(await auto(id, key, bad, steve.headers), { status: 400, data: { error: "bad" } }, JSON.stringify(bad)?.slice(0, 60));
   }

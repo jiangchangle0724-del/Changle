@@ -865,11 +865,11 @@ test("过几天没转，自动提醒一次: who was reminded when, an address th
   room.reminded("dinner", "w", "no", NOW + 5);
   room.reminded("dinner", "w", "hand", NOW + 6);
   assert.deepEqual(marks().w, { told: NOW, hand: NOW + 6 }, "reminded by hand: there was sending to them");
-  // in a ledger where it isn't on, it is forgotten after ninety days, and nowhere else
+  // in a ledger where it isn't on, it is forgotten after ninety days, and nowhere else (or they would be reminded once more)
   room.reminded("skiing", "x", "hand", NOW);
   room.reminded("dinner", "m", "hand", NOW + 89 * DAY);
   assert.deepEqual(marks("skiing"), { x: { hand: NOW } });
-  room.reminded("camping", "y", "hand", NOW + 90 * DAY);
+  room.reminded("camping", "y", "hand", NOW + 91 * DAY);
   assert.deepEqual([marks("skiing"), Object.keys(marks())], [{}, ["w", "m"]]);
   // over: sixty days with nothing new in it, nor since it was switched on
   assert.ok(!room.over("dinner", NOW + DAY, NOW + 60 * DAY) && room.auto("dinner").days === 3);

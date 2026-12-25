@@ -7806,6 +7806,8 @@ async function askingEveryone() {
 
   // ----- in English on the narrowest phone -----
   await signTo(pa, me);
+  // (the page writes down its settings as it starts: what is set before that is written over)
+  await pa.locator(".split-standing").waitFor();
   await pa.setViewportSize({ width: 320, height: 568 });
   await pa.evaluate(() => {
     const was = JSON.parse(localStorage.getItem("lazysusan.settings.v1") ?? "{}");
@@ -7963,7 +7965,10 @@ async function remindingItself() {
   await pa.goto("about:blank");
   await pa.goto(`${base}/split/${id}#settle`);
   await pa.locator("#split-settle svg.split-graph").waitFor();
-  ok((await pa.getByRole("tab", { name: t("settle") }).getAttribute("aria-selected")) === "true" && !new URL(pa.url()).hash, `its button opens the ledger on 结清, and the address is the ledger's again (${new URL(pa.url()).pathname})`);
+  // (asked of the page itself: Safari's engine tells of an address changed in place a little late)
+  const address = () => pa.evaluate(() => window.location.pathname + window.location.search + window.location.hash);
+  for (const end = Date.now() + 3_000; (await address()) !== `/split/${id}` && Date.now() < end; ) await nap(100);
+  ok((await pa.getByRole("tab", { name: t("settle") }).getAttribute("aria-selected")) === "true" && (await address()) === `/split/${id}`, `its button opens the ledger on 结清, and the address is the ledger's again (${await address()})`);
   const ring = (name: string) => pa.locator(".split-due", { hasText: name }).locator(".split-due-ring");
   await ring("小美").click();
   await synced();
@@ -8130,6 +8135,8 @@ async function remindingItself() {
 
   // ----- in English on the narrowest phone -----
   await signTo(pa, me);
+  // (the page writes down its settings as it starts: what is set before that is written over)
+  await pa.locator(".split-standing").waitFor();
   await pa.setViewportSize({ width: 320, height: 568 });
   await pa.evaluate(() => {
     const was = JSON.parse(localStorage.getItem("lazysusan.settings.v1") ?? "{}");
@@ -8149,6 +8156,17 @@ async function remindingItself() {
   await axe("in English");
   await pa.keyboard.press("Escape");
   await closed(pa);
+  // (this page can be a few minutes newer than the server: one that doesn't know of it yet has no line for it)
+  await pa.route("**/split/api/ledgers/*/auto", (r) => r.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: "notfound" }) }));
+  await pa.reload();
+  await pa.getByRole("tab", { name: say("en", "settle") }).click();
+  await pa.locator("#split-settle .split-all-row").waitFor();
+  await line().waitFor({ state: "detached" });
+  await pa.unroute("**/split/api/ledgers/*/auto");
+  await pa.reload();
+  await pa.getByRole("tab", { name: say("en", "settle") }).click();
+  await line().waitFor();
+  ok(true, "a server from before there was this: no line, until it is there");
   // locked: nothing goes while it is, and there is no line for it
   const lock = await fetch(`${base}/split/api/ledgers/${h.server.id}/lock`, { method: "POST", headers: { "content-type": "application/json", "x-split-owner": h.owner! }, body: JSON.stringify({ locked: true }) });
   await line().waitFor({ state: "detached" });

@@ -156,12 +156,12 @@ eq(mailOf({ ...reminderOf(dinner, mei, "s", "Steve", now, "en"), from: "Steve", 
 ok(!mailOf({ ...reminderOf(dinner, mei, "s", "Steve", now, "zh"), from: "Steve" }, "zh").text.includes("自动"), "(one sent by hand says nothing of that)");
 eq(
   comingMail(dinner, [mei, jason], "s", (m) => (m.id === "j" ? null : "mei@example.com"), now, "zh"),
-  { subject: "圣诞大餐：明天自动提醒还没转的人", text: "明天（12月23日周三）上午 11 点，该自动提醒还没转的人了：\n\n阿美 $20.00，发到 mei@example.com\nJason $20.00（转给 你、小王），还没有邮箱，填上才发得出去\n\n谁已经转了，打开账本勾一下，就不发了。\n不想自动提醒了，在「结清」里关掉就行。" },
+  { subject: "圣诞大餐：明天自动提醒还没转的人", text: "明天（12月23日周三）上午 11 点，网站自动提醒：\n\n阿美 $20.00，发到 mei@example.com\nJason $20.00（转给 你、小王），还没有邮箱，填上才发得出去\n\n谁已经转了，打开账本勾一下，就不发了。\n不想自动提醒了，在「结清」里关掉就行。" },
   "the day before, to the account: who, how much, to whom when it isn't all theirs, where the mail goes, and who has no email",
 );
 eq(
   comingMail(dinner, [jason], "s", () => "jason@example.com", now, "en"),
-  { subject: "圣诞大餐: reminders go tomorrow", text: 'Tomorrow (Wed, Dec 23) at 11 am, whoever still hasn\'t paid gets a reminder:\n\nJason: $20.00 (to you, 小王), at jason@example.com\n\nIf someone has paid, open the ledger and tick them, and theirs won\'t go.\nTo stop these, turn them off under "Settle up".' },
+  { subject: "圣诞大餐: reminders go tomorrow", text: 'Tomorrow (Wed, Dec 23) at 11 am, a reminder goes to whoever still hasn\'t paid:\n\nJason: $20.00 (to you, 小王), at jason@example.com\n\nIf someone has paid, open the ledger and tick them, and theirs won\'t go.\nTo stop these, turn them off under "Settle up".' },
   "and in English",
 );
 eq(comingMail(setLate(dinner, { days: 1, rate: 9, since: at("2026-12-20") }), [mei], "s", () => "mei@example.com", at("2026-12-31", 11), "zh").text.split("\n")[2], "阿美 $20.18，发到 mei@example.com", "with 利息 on, what they would pay that day; and over a new year");
