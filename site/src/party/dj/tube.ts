@@ -192,9 +192,14 @@ const GIVE_UP_MS = 6000;
 const GIVE_UP_AD_MS = 45_000;
 /** Going straight on with its sound up: no time passing for this long is an ad, muted till it's over. */
 const AD_MS = 700;
-/** A start asked for and nothing seen: this browser wants a tap; one that has played a song with its sound here is more likely on a slow network, and gets longer. */
+/** A start asked for and nothing seen: this browser wants a tap. */
 const BLOCKED_MS = 2500;
-const BLOCKED_PROVED_MS = 8000;
+/**
+ * Straight on with its sound up, and nothing seen for this long: once more, muted till its picture moves, as the night's
+ * first song starts (a browser that lets this player play may still not have that; or the network's slow). Twice, or
+ * the browser saying no itself: muted first from then on.
+ */
+const LOUD_MS = 3500;
 /** No picture moving, nothing said, for this long in the middle of a song (its connection went, its player fell over): loaded again from where it was, this many times a song. */
 const STUCK_MS = 45_000;
 const STUCK_TIMES = 2;
@@ -205,6 +210,9 @@ export class Tube {
   armed: boolean;
   /** a song's been heard from this very player: the next may start with its sound on by itself */
   private proved = false;
+  /** this start was asked for with its sound up (`load`); and how often one of those didn't come (LOUD_MS) */
+  private loudStart = false;
+  private loudNo = 0;
   /** just loaded: the player's words come late, and may still be the video before's */
   private stale = false;
   /** someone tapped the video while it was held ready (Safari's one tap): it can start by itself now */
@@ -436,9 +444,9 @@ export class Tube {
   }
 
   /** The video on, from its start: with its sound at once where this player has been heard before; else, or from the middle, muted till its own picture moves. */
-  private load() {
+  private load(muted = false) {
     const p = this.p!;
-    this.quiet = !(this.proved && this.armed && !this.from);
+    this.quiet = muted || !(this.proved && this.armed && !this.from && this.loudNo < 2);
     if (this.quiet) p.mute();
     else {
       p.unMute();
@@ -447,6 +455,14 @@ export class Tube {
     p.loadVideoById(this.video);
     this.to("start", "starting");
     this.stale = true;
+    this.loudStart = !this.quiet;
+  }
+
+  /** It didn't start with its sound up: the way the night's first song does, muted till its picture moves. */
+  private quieter(times = 1) {
+    this.loudNo += times;
+    this.note("nothing yet with its sound up: muted first");
+    this.load(true);
   }
 
   /** The song ended: straight on with the one up next, if it's a video too; the room hears of the end, and puts that one on (`play`, asked for it then, finds it going). */
@@ -540,7 +556,7 @@ export class Tube {
       if (this.log.length > 80) this.log.splice(0, 40);
     }
     this.step = step;
-    this.stale = false;
+    this.stale = this.loudStart = false;
     this.stepAt = performance.now();
     this.stillAt = 0;
     this.mutedAt = 0;
@@ -595,7 +611,9 @@ export class Tube {
             },
             onError: (e) => this.failed(e.data),
             onAutoplayBlocked: () => {
-              if (this.step === "start") this.blocked();
+              if (this.step !== "start") return;
+              if (this.loudStart) this.quieter(2);
+              else this.blocked();
             },
           },
         });
@@ -863,6 +881,7 @@ export class Tube {
         if (this.stale) {
           // (it ended, or it plays further in than this one can have got: the video before's, still)
           if (st === ENDED || (st === PLAYING && t > age / 1000 + 1)) {
+            if (this.loudStart && age > LOUD_MS) return this.quieter();
             if (age > 20_000) this.blocked();
             return;
           }
@@ -903,7 +922,9 @@ export class Tube {
           return;
         }
         // asked, and nothing: the browser won't start it by itself (a slow network gets longer)
-        if (this.step === "start" && ((age > (this.proved ? BLOCKED_PROVED_MS : BLOCKED_MS) && st !== BUFFERING) || age > 20_000)) this.blocked();
+        if (this.step !== "start") return;
+        if (this.loudStart && age > LOUD_MS && st !== BUFFERING) return this.quieter();
+        if ((age > BLOCKED_MS && st !== BUFFERING && !this.loudStart) || age > 20_000) this.blocked();
         return;
       }
       case "on": {

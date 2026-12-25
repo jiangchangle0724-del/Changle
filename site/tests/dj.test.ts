@@ -1636,6 +1636,36 @@ await test("tube: one song straight after another (Steve on Dec 24: 我要每首
   b.t.dispose();
 });
 
+await test("tube: a browser that won't start the next song with its sound up: muted till its picture moves, as the night's first one, and so from then on; nobody's asked for a tap", async () => {
+  const { t, said, at, p } = await readied("ttttttttt01");
+  t.play("ttttttttt01", Date.now(), performance.now());
+  ok(await until(() => t.status === "playing"), "a song's on");
+  FakeYt.conf.sound = false;
+  const unMute = p.unMute.bind(p);
+  // (its sound may come on once it plays)
+  p.unMute = () => {
+    p.activated = p.state === 1;
+    unMute();
+  };
+  try {
+    p.activated = false;
+    at.next = "ttttttttt02";
+    p.heard.length = 0;
+    p.end();
+    ok(await until(() => p.heard.length > 0, 2000) && p.heard[0].video === "ttttttttt02" && p.t < 0.3, "the next one is heard all the same, from its start");
+    ok(await until(() => t.status === "playing") && !said.some((x) => x.startsWith("blocked")) && !said.includes("status:tap"), `nobody's asked for a tap (${said.slice(-5).join(" ")})`);
+    p.activated = false;
+    at.next = "ttttttttt03";
+    p.heard.length = 0;
+    p.end();
+    ok(p.muted, "the one after it: muted first right away");
+    ok(await until(() => p.heard.length > 0, 2000) && p.heard[0].video === "ttttttttt03" && (await until(() => t.status === "playing")), "and heard");
+  } finally {
+    FakeYt.conf.sound = true;
+    t.dispose();
+  }
+});
+
 await test("tube: a song that stops by itself plays on (Steve on Dec 24: 为什么放一会会自动停下来); stopped by a hand, the room's told", async () => {
   const { t, said, p } = await readied("ccccccccc11");
   const playing = () => until(() => p.state === 1 && t.status === "playing");

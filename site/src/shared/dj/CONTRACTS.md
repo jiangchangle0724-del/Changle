@@ -767,7 +767,9 @@ moment (`straight` in `games/dj.ts`; Steve on Dec 24: "我要每首歌结束后�
 to hear of it: the moment a video ends it goes on with the one up next (`Tube`'s `next`), its sound on from
 its first moment, so what's left between them is YouTube's own second or so of loading; the room, told the
 first is over (`songdone`, said again every 4 s while the room still has it on), puts the same one on and
-finds it going. An ad before it is muted within 0.7 s, and the song starts over after it. The DJ still comes
+finds it going. An ad before it is muted within 0.7 s, and the
+song starts over after it. A browser that won't start it with its sound up (nothing in 3.5 s, or it says so) gets it
+muted till its picture moves, as the night's first song, and so from then on. The DJ still comes
 between two (`DECK.jukeGapMs`, then a switch as above) when the next one's video isn't known yet or the last
 one never played, and at midnight. 报幕 is said over the new song's first moments, its sound down under the
 voice; 唱完了 (唱歌模式) goes small to the top while the next one plays. With none waiting the DJ plays on. A song with no video (the DJ's
