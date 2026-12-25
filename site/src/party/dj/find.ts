@@ -7,7 +7,8 @@
  * search. A song whose own video wouldn't play here gets another the same way (Dec 22: `lost`).
  */
 import { useEffect, useRef } from "react";
-import { songOf } from "../../shared/dj/youtube";
+import { firstOf, namesSong, starred, wordsOf } from "../../shared/dj/playlists";
+import { songOf, type YtHit } from "../../shared/dj/youtube";
 import type { DjView } from "../../shared/protocol";
 import { karaoke, ytSearch } from "./phone/youtube";
 
@@ -20,10 +21,14 @@ export function useFindVideo(v: DjView, g: (x: string, data?: Record<string, unk
     asked.current = want.id;
     const id = want.id;
     // (an answer for a song no longer up next: the room lets it go)
-    const words = `${want.text} ${want.artist ?? ""}`.trim();
+    const text = want.text ?? "";
+    const artist = firstOf(want.artist ?? "");
+    const words = wordsOf({ t: text, a: artist });
     void ytSearch(want.sing ? karaoke(words) : words).then(
       (hits) => {
-        const h = Array.isArray(hits) ? songOf(hits, want.artist ?? "", want.lost) : undefined;
+        // (one with the song's name on it first; a name 网易云 starred out a word of: only such a one, or it's any song of theirs)
+        const of = (list: YtHit[]) => songOf(list, artist, want.lost);
+        const h = Array.isArray(hits) ? (of(hits.filter((x) => namesSong(x.t, text))) ?? (starred(text) ? undefined : of(hits))) : undefined;
         g("found", h ? { id, yt: [h.id, h.t, h.a] } : { id });
       },
       () => g("found", { id }),

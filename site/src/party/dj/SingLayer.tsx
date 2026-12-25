@@ -80,8 +80,9 @@ export function SingLayer({ v, zh, nameOf }: { v: DjView; zh: boolean; nameOf: (
           ))}
         </div>
       )}
-      {done && !song && v.phase !== "end" && (
-        <div className="dj-sung" role="status" style={{ ["--done-ms" as string]: `${done.left}ms` }}>
+      {/* (straight on with the next song: at the top, smaller, that one's picture in sight) */}
+      {done && v.phase !== "end" && (
+        <div className={`dj-sung${d?.song ? " is-next" : ""}`} role="status" style={{ ["--done-ms" as string]: `${done.left}ms` }}>
           <span className="dj-sung-card">
             <span className="dj-sung-mic" aria-hidden="true">
               <Toy name="mic" />

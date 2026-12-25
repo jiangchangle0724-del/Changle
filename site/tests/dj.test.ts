@@ -12,7 +12,7 @@ import { readdirSync, statSync } from "node:fs";
 import { SFX, SFX_CATS, sfxOf, sfxUrl } from "../src/shared/dj/sfx";
 import { previewOk, type SongRow } from "../src/shared/songs";
 import { pickNext } from "../src/shared/dj/autonext";
-import { listIdOf, listLinkOf, neList, neSongs, qqSongs, sharedSong, spSongs, thingOf } from "../src/shared/dj/playlists";
+import { firstOf, listIdOf, listLinkOf, namesSong, neList, neSongs, qqSongs, sharedSong, spSongs, thingOf, wordsOf } from "../src/shared/dj/playlists";
 import { otherList } from "../worker/playlists";
 import { posterOf } from "../src/party/dj/poster";
 import { SHARED_BY } from "../src/shared/dj/types";
@@ -1513,10 +1513,10 @@ const until = async (fn: () => boolean, ms = 3000) => {
   }
   return fn();
 };
-/** A TV's player: what it said (in order), and when it set a start and said the song was heard. */
+/** A TV's player: what it said (in order), and when it set a start and said the song was heard; `at.next`: the song up next. */
 function tvTube() {
   const said: string[] = [];
-  const at: { timed?: number; playing?: number } = {};
+  const at: { timed?: number; playing?: number; next?: string } = {};
   const t = new Tube({
     now: () => Date.now(),
     status: (s) => said.push(`status:${s}`),
@@ -1530,6 +1530,7 @@ function tvTube() {
     },
     blocked: (v) => said.push(`blocked:${v}`),
     ended: (v) => said.push(`ended:${v}`),
+    next: () => at.next ?? null,
     bad: (v) => said.push(`bad:${v}`),
     hand: (on, v) => said.push(`hand:${on}:${v}`),
   });
@@ -1578,6 +1579,60 @@ await test("tube: a drop that may come into it rolls the video muted just before
   b.t.expect("bbbbbbbbbb2", Date.now() + 150, when2);
   await sleep(150 + 700 + 400);
   ok(b.t.status === "ready" && b.p.state === 2 && b.p.t < 0.5 && !b.p.muted && b.p.heard.length === 0, `nobody pressed: back at its start, ready, never heard (state ${b.p.state}, ${b.p.t.toFixed(2)} s)`);
+  b.t.dispose();
+});
+
+await test("tube: one song straight after another (Steve on Dec 24: 我要每首歌结束后就自动放下一首歌，不需要停顿): the next one loaded the moment it ends, its sound on, the room asked for nothing; an ad before it out of earshot; 切歌 the same", async () => {
+  const { t, said, at, p } = await readied("sssssssss01");
+  t.play("sssssssss01", Date.now(), performance.now());
+  ok(await until(() => t.status === "playing"), "a song's on");
+  await sleep(60);
+  at.next = "sssssssss02";
+  p.heard.length = 0;
+  let ended = performance.now();
+  p.end();
+  ok(t.playingNow("sssssssss02") && p.video === "sssssssss02" && !p.muted, "it ends: the next is loading at once, its sound on");
+  ok(said.at(-1) === "ended:sssssssss01" && !said.slice(-3).includes("status:idle"), `the room's told the first one's over; never idle in between (${said.slice(-4).join(" ")})`);
+  // (the room puts it on a moment later: it's going already)
+  t.play("sssssssss02", Date.now(), performance.now());
+  ok(await until(() => p.heard.length > 0), "heard");
+  ok(p.heard[0].video === "sssssssss02" && p.heard[0].at - ended < FakeYt.conf.bufferMs + 60 && p.t < 0.2, `after its loading and no more (${Math.round(p.heard[0].at - ended)} ms; YouTube's ${FakeYt.conf.bufferMs}), from its start`);
+  ok(await until(() => t.status === "playing") && p.heard.length === 1, "once, not started over");
+  // the player's words come late: the video before's, playing far in, isn't this one heard
+  at.next = undefined;
+  p.t = 95;
+  const state = p.getPlayerState.bind(p);
+  const time = p.getCurrentTime.bind(p);
+  p.getPlayerState = () => 1;
+  p.getCurrentTime = () => 95;
+  const before = said.length;
+  p.heard.length = 0;
+  t.play("sssssssss03", Date.now(), performance.now());
+  await sleep(250);
+  ok(t.status === "starting" && !said.slice(before).some((x) => x.startsWith("playing")), "切歌 in the middle of a song: the old one's last words aren't taken for the new one's");
+  p.getPlayerState = state;
+  p.getCurrentTime = time;
+  ok(await until(() => said.includes("playing:sssssssss03")) && !p.muted, "then it's heard, from its start");
+  // an ad first
+  at.next = "sssssssss04";
+  p.adLeft.sssssssss04 = 1400;
+  await sleep(60);
+  p.heard.length = 0;
+  ended = performance.now();
+  p.end();
+  ok(await until(() => p.video === "sssssssss04" && p.state === 1 && p.muted, 1500), `an ad before the next: its sound off soon (${Math.round(performance.now() - ended)} ms)`);
+  at.next = undefined;
+  ok(await until(() => p.heard.length > 0, 3000) && p.heard[0].video === "sssssssss04" && p.t < 0.5 && !p.muted, "the song after it, heard from its start");
+  ok(await until(() => said.includes("playing:sssssssss04")), "and it says so");
+  p.end();
+  ok(await until(() => said.at(-1) === "ended:sssssssss04") && t.status === "idle", "nothing after it: over, and quiet");
+  t.dispose();
+  // a player nobody's heard yet waits for the room, as before
+  const b = await readied("sssssssss05");
+  b.at.next = "sssssssss06";
+  b.p.end();
+  await sleep(150);
+  ok(!b.t.playingNow("sssssssss06"), "one held ready that never played: nothing follows it");
   b.t.dispose();
 });
 
@@ -1762,6 +1817,17 @@ await test("one song shared from another app (Steve on Dec 22: 网易云的歌�
   is("分享张学友的歌曲《吻别 (Live)》https://t1.kugou.com/abc (来自@酷狗音乐)", "吻别 (Live)", "张学友");
   is("《海屿你》@汽水音乐 https://qishui.douyin.com/s/iABC/", "海屿你", "");
   is("Share Groove Coverage's single “She”: https://163cn.tv/aBcD12e (@NetEase Cloud Music)", "She", "Groove Coverage");
+  // (Dec 24, the text Steve pasted: a long line of singers, the first of them; 网易云 stars out the rude word itself)
+  const starred = "分享Richard Cheese/Richard Cheese & Lounge Against The Machine的单曲《**** The World》https://y.music.163.com/m/song?id=1466774084&fx-wxqd= (@网易云音乐)";
+  is(starred, "**** The World", "Richard Cheese");
+  ok(wordsOf(sharedSong(starred)!) === "Richard Cheese The World" && wordsOf({ t: "Redbone", a: "Childish Gambino / Someone" }) === "Redbone Childish Gambino" && wordsOf({ t: "晴天", a: "" }) === "晴天", "looked for by its name and its first singer, less a starred word");
+  ok(firstOf("KAROL G / Judeline / rusowsky") === "KAROL G" && firstOf("Simon & Garfunkel") === "Simon" && firstOf("陈奕迅、王菲") === "陈奕迅" && firstOf("Jay-Z feat. Alicia Keys") === "Jay-Z", "the first of several singers");
+  const has = (title: string, t: string) => namesSong(title, t, (x) => x.replace(/風/g, "风").replace(/愛/g, "爱"));
+  ok(has('Richard Cheese "Funk The World" from the album "X" (2006)', "**** The World") && has("Funk the World", "**** The World"), "a starred word is any word");
+  ok(!has("Richard Cheese - Another Brick In The Wall", "**** The World") && !has('Richard Cheese "We Are The World" from the album "Aperitif"', "**** The World's End"), "and the rest of the name has to be there");
+  ok(has("【Official】因為愛情 陳奕迅 王菲", "因为爱情") === false && has("因为愛情 (Live)", "因为爱情") && has("周杰伦《东風破》MV", "东风破"), "Chinese names, folded as the page folds them, with no spaces round them");
+  ok(has("Mr. Brightside (Official Video)", "Mr Brightside") && has("The Killers - Mr Brightside", "Mr. Brightside") && has("Don't Stop Me Now (Remastered)", "Don’t Stop Me Now - 2011 Mix"), "marks don't matter, nor what comes after a dash or in brackets");
+  ok(!has("Redboned", "Redbone") && !has("She Will Be Loved", "He Will Be Loved"), "a word is a whole word");
   for (const other of ["分享Steve创建的歌单「派对」: https://163cn.tv/abc12XY (来自@网易云音乐)", "分享Steve的歌单《派对》: https://163cn.tv/abc12XY (来自@网易云音乐)", "分享周杰伦的专辑《叶惠美》: https://163cn.tv/abc12XY (来自@网易云音乐)", "https://163cn.tv/abc12XY", "《晴天》 周杰伦", "晴天"]) ok(sharedSong(other) === null, `not one song: ${other}`);
   const at = (from: "ne" | "qq" | "sp" | "am", link: string) => {
     const x = thingOf(from, link);

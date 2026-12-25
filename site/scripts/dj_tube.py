@@ -9,7 +9,7 @@ from party_test import view  # noqa: E402
 # plays an ad first (__ytConf.ads), errors on a video it won't play (__ytConf.bad), and with
 # __ytConf.sound false wants a tap on the video before it plays with sound (muted is fine)
 FAKE_YT = r"""(() => {
-const C = (window.__ytConf = Object.assign({ readyMs: 500, bufferMs: 900, againMs: 180, ads: {}, bad: {}, sound: true }, window.__ytConf || {}));
+const C = (window.__ytConf = Object.assign({ readyMs: 500, bufferMs: 900, againMs: 180, lateMs: 250, ads: {}, bad: {}, sound: true }, window.__ytConf || {}));
 window.YT = { Player: function (el, o) {
   const f = document.createElement('iframe'); f.className = 'fake-yt'; f.title = 'YouTube';
   f.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0;background:#14223a';
@@ -57,9 +57,12 @@ window.YT = { Player: function (el, o) {
   this.isMuted = () => S.muted;
   this.setVolume = () => {};
   this.cueVideoById = (id) => { halt(); S.video = id; S.t = 0; set(-1); setTimeout(() => set(5), 80); };
-  this.loadVideoById = (id) => { this.cueVideoById(id); setTimeout(() => play(false), 100); };
-  this.getPlayerState = () => S.state;
-  this.getCurrentTime = () => (inAd() ? 0 : S.t);
+  // (what it says comes late, as the real one's messages do: for a moment it's still the video before's)
+  let late = null;
+  const said = () => (late && performance.now() < late.till ? late : { state: S.state, t: inAd() ? 0 : S.t });
+  this.loadVideoById = (id) => { late = { ...said(), till: performance.now() + C.lateMs }; note('load', id); this.cueVideoById(id); setTimeout(() => play(false), 100); };
+  this.getPlayerState = () => said().state;
+  this.getCurrentTime = () => said().t;
   this.getDuration = () => (inAd() || S.state < 0 ? 0 : C.length || 269);
   this.destroy = () => { halt(); f.remove(); window.__yt = null; };
   S.end = () => { halt(); set(0); };

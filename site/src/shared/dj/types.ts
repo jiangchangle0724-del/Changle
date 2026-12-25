@@ -550,10 +550,10 @@ export const DECK = {
   /** after a whole song, the DJ plays at least this long before it drops into the next one by
    *  itself (Steve: "歌和 DJ 轮流"); the table can build up and drop into it sooner */
   songGapMs: 60_000,
-  /** 点歌模式: a song up next starts this soon (a moment for the big screen to load it), after a
-   *  song the DJ comes back for `jukeGapMs`, and the switch lands on the first bar at least
-   *  `jukeBeats` beats on (about 5 seconds of DJ between two songs at 125 BPM); `ctlBeats` after
-   *  切歌 or 上一曲 (2 to 4 seconds), the room taking one of those per `ctlGapMs` */
+  /** 点歌模式, a song coming on over the DJ: it starts this soon (a moment for the big screen to load it), and
+   *  the switch lands on the first bar at least `jukeBeats` beats on; `ctlBeats` after 上一曲. After another
+   *  song it's on at once (dj.ts `straight`, Dec 24), unless its video isn't known yet or the last one never
+   *  played: the DJ comes back for `jukeGapMs`, and the switch is set then. 切歌 and 上一曲: one per `ctlGapMs` */
   jukeWaitMs: 1500,
   jukeGapMs: 1000,
   jukeBeats: 8,
