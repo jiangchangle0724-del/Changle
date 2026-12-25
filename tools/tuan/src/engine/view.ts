@@ -94,6 +94,7 @@ export function buyerOrder(order: Order): BuyerOrder {
     note: order.note,
     status: order.status,
     paid: order.paidAt !== null,
+    paidAt: order.paidAt,
     picked: order.pickedAt !== null,
     pickedAt: order.pickedAt,
     track: order.track,
@@ -105,7 +106,8 @@ export function buyerOrder(order: Order): BuyerOrder {
     deals: order.deals,
     createdAt: order.createdAt,
     updatedAt: order.updatedAt,
-    lines: order.lines.map((line) => ({ ...line, amount: lineAmount(line.price, line.qty) })),
+    // (weighed, it's what the scale says: its lines add up to what's due, T149)
+    lines: order.lines.map((line) => ({ ...line, amount: lineAmount(line.price, line.actual ?? line.qty) })),
     slot: slotOf(order),
     // (我到了: when its buyer said they were at the pickup point, or null)
     here: order.hereAt ?? null,

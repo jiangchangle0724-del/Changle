@@ -99,8 +99,11 @@ test("a good that has run out can't be put in, going back keeps what was picked,
   const card = page.locator("li.order", { hasText: "李雷" });
   await card.getByRole("button", { name: /^更多/ }).first().click();
   await expect(card.getByRole("button", { name: /写一句/ })).toHaveCount(0);
-  // no number: another can be written down from the toast, and there's nobody to send it to
-  await page.locator(".toast").getByRole("button", { name: "再记一单" }).click();
+  // …and they're sent a picture of it instead of the way to it (单子图, T149: receipt.spec.ts)
+  await expect(page.locator(".toast").getByRole("button", { name: "发单子图" })).toBeVisible();
+  // another one: what the first took is off the shelf
+  if (!(await page.getByRole("button", { name: "记一单", exact: true }).isVisible())) await page.getByRole("button", { name: "更多工具" }).click();
+  await page.getByRole("button", { name: "记一单", exact: true }).click();
   await expect(sheet.locator(".write-row", { hasText: "土鸡蛋" })).toContainText("卖完了");
   const desk = (await (await request.get(`/tuan/api/my/shops/${slug}/orders`, { headers: as(SESSION.leader) })).json()) as DeskPage;
   expect(desk.orders).toHaveLength(1);

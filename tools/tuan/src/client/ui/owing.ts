@@ -24,9 +24,9 @@ export interface OweList extends Pick<ShopCard, "pay" | "pays"> {
   title: string;
 }
 
-/** How a shop is paid, on one line: "e-Transfer（pay@example.com）、现金", and what it has written about it under that. */
+/** How a shop is paid, on one line: "e-Transfer pay@example.com、现金", and what it has written about it under that. */
 export function payWords({ pay, pays }: Pick<ShopCard, "pay" | "pays">): string {
-  const ways = (pays?.ways ?? []).map((way) => (way === "etransfer" && pays!.email ? t("owWay", { way: t(payLabels[way]), to: pays!.email }) : way === "card" && pays!.cardFee ? t("payCardFee", { fee: pays!.cardFee / 100 }) : t(payLabels[way])));
+  const ways = (pays?.ways ?? []).map((way) => (way === "etransfer" && pays!.email ? `${t(payLabels[way])} ${pays!.email}` : way === "card" && pays!.cardFee ? t("payCardFee", { fee: pays!.cardFee / 100 }) : t(payLabels[way])));
   return [ways.join(t("homeAnd")), pay.trim()].filter(Boolean).join("\n");
 }
 

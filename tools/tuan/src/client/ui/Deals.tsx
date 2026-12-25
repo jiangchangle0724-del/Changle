@@ -38,25 +38,26 @@ export function multiText(multi: Multi): string {
   return t("multiOff", { zh: ZH[multi.n], nth: NTH[multi.n], zhe: String((100 - multi.pct) / 10), pct: multi.pct });
 }
 
+/** What a deal an order got is called among its sums. */
+export const dealWords = (deal: Applied): string =>
+  deal.kind === "code" && deal.code === GIFT_CODE
+    ? t("dealGiftLine", { terms: codeTerms(deal) })
+    : deal.kind === "multi"
+      ? t("dealMultiLine", { deal: multiText({ n: deal.min, pct: deal.percent }), name: deal.name })
+      : deal.kind === "shop"
+        ? t("dealShopLine")
+        : deal.kind === "spend"
+          ? t("dealSpendLine", { deal: spendText(deal) })
+          : deal.code === STAMP_CODE
+            ? t("dealStampLine", { terms: codeTerms(deal) })
+            : t("dealCodeLine", { code: deal.code, terms: codeTerms(deal) });
 /** What an order got, a line each, among its sums (inside <dl class="sums">). */
 export function DealLines({ deals }: { deals: readonly Applied[] }) {
   return (
     <>
       {deals.map((deal) => (
         <div key={`${deal.kind}:${deal.code}:${deal.name}`} class="sums-saved">
-          <dt>
-            {deal.kind === "code" && deal.code === GIFT_CODE
-              ? t("dealGiftLine", { terms: codeTerms(deal) })
-              : deal.kind === "multi"
-              ? t("dealMultiLine", { deal: multiText({ n: deal.min, pct: deal.percent }), name: deal.name })
-              : deal.kind === "shop"
-                ? t("dealShopLine")
-              : deal.kind === "spend"
-                ? t("dealSpendLine", { deal: spendText(deal) })
-                : deal.code === STAMP_CODE
-                  ? t("dealStampLine", { terms: codeTerms(deal) })
-                  : t("dealCodeLine", { code: deal.code, terms: codeTerms(deal) })}
-          </dt>
+          <dt>{dealWords(deal)}</dt>
           <dd>−{money(deal.cents)}</dd>
         </div>
       ))}

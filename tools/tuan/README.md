@@ -1520,6 +1520,23 @@ roster, pasted (Steve's "继续", 2026-12-25, T147; `ui/ChainSheet.tsx`, a scrip
   ready, and 复制每人多少钱, the text a group's leader otherwise works out by hand.
 - **One read wrong** goes into `tests/chain-read.test.ts` first, with made-up names, then into the rules.
 
+## 单子图和收据
+
+An order as a picture (Steve's "继续", 2026-12-25, T149; `ui/bill.ts` draws it, `ui/BillSheet.tsx` shows it, a script of its own with
+its words, `i18n-bill.ts`): a bill until it's paid, a receipt from then on.
+
+- **The shop's**: 单子图 or 收据图 under an order's 更多 (`?order=<code>&bill=1` opens it at once), for whoever ordered in a chat. An
+  order written down with no number can't be opened by anybody, so its toast offers the picture in place of the link. Until the
+  goods are in their hands it has the pickup code, the ticket's own, which the shop scans; and until it's paid, how to pay.
+- **The buyer's**: 收据 under the sums on their order's page, once the shop has marked it paid and nothing is left to weigh.
+- What's on it is what a GST registrant's receipt is asked for ([SOR/91-45](https://laws-lois.justice.gc.ca/eng/regulations/SOR-91-45/section-3.html),
+  section 3): the shop's name, the date (paid, or placed), the total; its GST number and the tax; the buyer's name, whether it's
+  paid, and each thing with how many at how much. PST has a line of its own. The labels stand in both languages, and a good's
+  translation under its name. No phone number and no address is on it.
+- It says the shop issued it, and an example shop's says, across the top, that it isn't real.
+- Drawn on the phone, 1080 dots wide and as long as the order, and kept by 存图, by the phone's own share sheet or by a long press.
+- A weighed line on the buyer's page now comes to what the scale says, as its total did (`buyerOrder`).
+
 ## 催付款
 
 Whoever sells in a group chat asks there for the money too, and works out who still owes what by hand. 待收款 (and 发到群里催 on a

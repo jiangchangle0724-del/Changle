@@ -1325,6 +1325,8 @@ export interface BuyerOrder {
   note: string;
   status: OrderStatus;
   paid: boolean;
+  /** when the shop marked it paid: its receipt's date (T149); absent in a copy a phone kept from before */
+  paidAt?: number | null;
   picked: boolean;
   /** when it was handed over (or sent), or null */
   pickedAt?: number | null;

@@ -25,7 +25,7 @@ test("who hasn't paid, written out for the group: somebody's two orders on one l
   await page.getByRole("button", { name: /把没付的 3 单发到群里/ }).click();
   const sheet = page.getByRole("dialog", { name: "发到群里催一下" });
   await expect(sheet).toBeVisible();
-  const words = ["【大米团（测试）】本周大米团 · 周五到货，还没付的 2 位", "1、3. 王小美 $76.00", "2. 李雷 $76.00", "付款：现金、e-Transfer（pay@example.com）", "转账请备注名字。刚付的不用管，我还没对上账。"];
+  const words = ["【大米团（测试）】本周大米团 · 周五到货，还没付的 2 位", "1、3. 王小美 $76.00", "2. 李雷 $76.00", "付款：现金、e-Transfer pay@example.com", "转账请备注名字。刚付的不用管，我还没对上账。"];
   expect((await text(page)).split("\n")).toEqual(words);
   await still(page);
   expect((await new AxeBuilder({ page }).include(".sheet").analyze()).violations.map(({ id: rule, nodes }) => `${rule}: ${nodes.map((node) => node.target).join(" ")}`)).toEqual([]);

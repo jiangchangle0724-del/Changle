@@ -16788,6 +16788,10 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
 .wb-owed > svg {
   flex-shrink: 0;
 }
+/* 收据 (T149): the way to it, under an order's sums */
+.order-receipt {
+  align-self: flex-start;
+}
 /* 催付款 (T148): the same row, quieter: it's the second thing to do about the money */
 .wb-ask {
   width: 100%;

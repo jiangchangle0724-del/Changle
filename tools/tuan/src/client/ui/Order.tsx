@@ -250,6 +250,9 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
   const [talk, setTalk] = useState<typeof import("./OrderTalk") | null>(null);
   const { coming: talkComing, get: getTalkSheet } = useSoon(() => import("./OrderTalk"), !!page?.talk?.open);
   const openTalk = () => getTalkSheet((part) => setTalk(part), () => setToast(t("netDown")));
+  // 收据 (T149): the same way
+  const [bill, setBill] = useState<typeof import("./BillSheet") | null>(null);
+  const { coming: billComing, get: getBill } = useSoon(() => import("./BillSheet"), false);
   const toTalk = useRef(talking);
   const reading = useRef(false);
   reading.current = talk !== null;
@@ -628,6 +631,12 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
         </dl>
         <p class="hint">{t("orderedAt", { when: whenText(order.createdAt) })}</p>
         {taxNumbers && <p class="hint">{taxNumbers}</p>}
+        {/* 收据 (T149): once it's paid, as a picture to keep */}
+        {order.paid && !gone && !waits && !page.amountChanged && (
+          <button type="button" class="btn btn-quiet btn-sm order-receipt" aria-busy={billComing ? "true" : undefined} onClick={() => getBill((part) => setBill(part), () => setToast(t("netDown")))}>
+            {t("orderReceipt")}
+          </button>
+        )}
       </ReceiptPanel>
 
       {(shop.look || shop.contact) && (
@@ -711,6 +720,7 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
           <p>{t("cancelBody")}</p>
         </Sheet>
       )}
+      {bill && <bill.BuyerBill page={page} due={due} onClose={() => setBill(null)} />}
       {talk && page.talk && (
         <talk.OrderTalk
           side="buyer"
