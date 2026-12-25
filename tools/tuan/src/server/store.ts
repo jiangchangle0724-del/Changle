@@ -53,7 +53,7 @@ import { NO_PAY, readPayWays } from "../engine/pay";
 import { mealFits, mealOf, readMeal, type MealLine } from "../engine/meal";
 import { readPermitKinds } from "../engine/permits";
 import type { NewShop, ShopPatch, ShopWords } from "../engine/shop";
-import { legacyKind, SOURCES, weighed, type Arrived, type DeliveryRule, type How, type Item, type Offer, type OfferBook, type OfferKind, type OfferStatus, type Order, type OrderLine, type OrderStatus, type PickupPoint, type Roster, type RuleKind, type Shop, type ShopKind, type Source, type Unit } from "../engine/types";
+import { keptSource, legacyKind, WRITTEN, weighed, type Arrived, type DeliveryRule, type How, type Item, type Offer, type OfferBook, type OfferKind, type OfferStatus, type Order, type OrderLine, type OrderStatus, type PickupPoint, type Roster, type RuleKind, type Shop, type ShopKind, type Source, type Unit } from "../engine/types";
 import { ROSTER_SHOWN, type RosterEntry } from "../engine/view";
 
 import { bestLately, shopPasts, soldIn, type Best, type ShopPast } from "./past";
@@ -479,9 +479,9 @@ export const orderByKey = (db: D1Database, offerId: string, key: string) =>
     .bind(offerId, key)
     .first<{ code: string; client_key: string }>();
 
-/** The public list: the orders that stand, in the order they came. */
+/** The public list: the orders that stand, in the order they came. (One the shop wrote down itself, 记一单, has no name in it: whoever orders is told theirs is shown, and they weren't.) */
 export async function rosterOf(db: D1Database, offerId: string): Promise<RosterEntry[]> {
-  const rows = await db.prepare("SELECT seq, name, pieces FROM orders WHERE offer_id = ? AND status != 'cancelled' ORDER BY seq DESC LIMIT ?").bind(offerId, ROSTER_SHOWN).all<Row>();
+  const rows = await db.prepare(`SELECT seq, CASE WHEN source = '${WRITTEN}' THEN '' ELSE name END AS name, pieces FROM orders WHERE offer_id = ? AND status != 'cancelled' ORDER BY seq DESC LIMIT ?`).bind(offerId, ROSTER_SHOWN).all<Row>();
   return rows.results.map((r) => ({ seq: num(r.seq), name: text(r.name), pieces: num(r.pieces) })).reverse();
 }
 
@@ -720,7 +720,7 @@ export async function reportSourcesOf(db: D1Database, shopId: string, since: num
     )
     .bind(shopId, since)
     .all<Row>();
-  return results.map((r) => ({ source: (SOURCES as readonly unknown[]).includes(r.source) ? (r.source as Source) : null, handed: num(r.handed), orders: num(r.orders), sales: num(r.sales) }));
+  return results.map((r) => ({ source: keptSource(r.source), handed: num(r.handed), orders: num(r.orders), sales: num(r.sales) }));
 }
 
 /** 销售报表: the goods sold since `since` in a shop's orders that stand, each name and unit once: how much (what the scale said where weighed), in how many orders, and what it came to before deals; the most money first. */
@@ -1104,7 +1104,7 @@ export async function setShopStamps(db: D1Database, shopId: string, terms: Stamp
 }
 
 /** Only server-priced values reach this snapshot, never the phone's copy. */
-const agreementOf = (taken: Taken) => JSON.stringify({
+export const agreementOf = (taken: Taken) => JSON.stringify({
   point: taken.point,
   rule: taken.rule,
   slotWords: taken.slot ? slotWords(taken.slot) : null,
@@ -1151,11 +1151,11 @@ const stillPriced = (offer: string, inputs: string) => `EXISTS (
 )`;
 
 /** The lines of an order as one JSON value, for the statements below. */
-const linesJson = (taken: Taken): string => JSON.stringify(taken.lines);
-const INSERT_LINES =
+export const linesJson = (taken: Taken): string => JSON.stringify(taken.lines);
+export const INSERT_LINES =
   "INSERT INTO order_items (order_code, item_id, pos, name, unit, price, qty, meal, taxed) SELECT ?1, json_extract(j.value, '$.itemId'), j.key, json_extract(j.value, '$.name'), json_extract(j.value, '$.unit'), json_extract(j.value, '$.price'), json_extract(j.value, '$.qty'), COALESCE(json_extract(j.value, '$.meal'), ''), COALESCE(json_extract(j.value, '$.taxed'), 0) FROM json_each(?2) AS j";
 /** Stock follows the order's lines: `+` takes what they hold off the shelf, `-` puts it back. */
-const moveStock = (sign: "+" | "-") =>
+export const moveStock = (sign: "+" | "-") =>
   `UPDATE items SET sold = sold ${sign} (SELECT oi.qty FROM order_items oi WHERE oi.order_code = ?1 AND oi.item_id = items.id) WHERE id IN (SELECT item_id FROM order_items WHERE order_code = ?1)`;
 /** The order is still as it was read: not changed since, and not cancelled. (`rev`: where the statement binds the reading's rev.) */
 const asRead = (rev = "?2") => `EXISTS (SELECT 1 FROM orders WHERE code = ?1 AND rev = ${rev} AND status != 'cancelled')`;
@@ -1214,11 +1214,12 @@ export async function insertOrder(db: D1Database, offerId: string, key: string, 
         .bind(code, offerId, key, taken.name, taken.phone, taken.phoneKey, taken.wechat, taken.how, taken.pickupId, taken.ruleId, taken.address, taken.note, taken.goods, taken.fee, taken.final, taken.pieces, now, limits.max, taken.off, JSON.stringify(taken.deals), taken.dealCode, deal?.uses ?? null, deal?.once ? 1 : 0, taken.slot?.at ?? null, taken.slot?.end ?? null, slotCap, stamp?.since ?? null, stamp?.earned ?? 0, giftId, invitedBy, source, linesJson(taken), limits.day?.from ?? null, limits.day?.until ?? null, agreementOf(taken), pricingInputs(book, taken), sample ? 1 : 0, taken.gst, taken.pst, taken.tip, taken.rates.gst, taken.rates.pst),
       // 卖出第一单: only a successful insert can be the shop's first. Count in this batch,
       // before another order can arrive. Shops with older sales keep their null timestamp.
+      // (What a shop wrote down itself, 记一单, isn't its first here.)
       db.prepare(
         `UPDATE shops SET first_order_at = ?2
          WHERE id = (SELECT f.shop_id FROM offers f JOIN orders o ON o.offer_id = f.id WHERE o.code = ?1)
            AND first_order_at IS NULL
-           AND (SELECT COUNT(*) FROM (SELECT 1 FROM orders o JOIN offers f ON f.id = o.offer_id WHERE f.shop_id = shops.id LIMIT 2)) = 1`,
+           AND (SELECT COUNT(*) FROM (SELECT 1 FROM orders o JOIN offers f ON f.id = o.offer_id WHERE f.shop_id = shops.id AND o.source IS NOT '${WRITTEN}' LIMIT 2)) = 1`,
       ).bind(code, now),
       db.prepare(`${INSERT_LINES} WHERE EXISTS (SELECT 1 FROM orders WHERE code = ?1)`).bind(code, linesJson(taken)),
       db.prepare(moveStock("+")).bind(code),
@@ -3025,16 +3026,19 @@ export async function shopFactsOf(
   if (!shops.length) return new Map();
   const ids = shops.map((shop) => shop.id);
   const marks = ids.map(() => "?").join(", ");
-  const [[handed, listed, came], reviews, pasts] = await Promise.all([db.batch<Row>([
+  const [[handed, listed, came, written], reviews, pasts] = await Promise.all([db.batch<Row>([
     db.prepare(`SELECT f.shop_id, SUM(t.handed) AS orders, SUM(t.sales) AS sales FROM offers f JOIN offer_tally t ON t.offer_id = f.id WHERE f.shop_id IN (${marks}) GROUP BY f.shop_id`).bind(...ids),
     db.prepare(`SELECT f.shop_id, COUNT(DISTINCT i.name) AS goods, COUNT(DISTINCT CASE WHEN i.photo IS NOT NULL AND i.photo != '' THEN i.name END) AS pictured
       FROM offers f JOIN items i ON i.offer_id = f.id WHERE f.shop_id IN (${marks}) AND f.status = 'open' AND f.closes_at > ? AND i.price > 0 GROUP BY f.shop_id`).bind(...ids, now),
     // (预约和定制, T105: what it's there for, and what came of it)
     db.prepare(`SELECT c.shop_id, c.visits, c.took, c.made, c.made_for, s.demo, json_extract(NULLIF(s.booking, ''), '$.on') AS books, json_extract(NULLIF(s.custom, ''), '$.on') AS makes
       FROM came_tally c JOIN shops s ON s.id = c.shop_id WHERE c.shop_id IN (${marks})`).bind(...ids),
+    // (记一单, T146: among the first, and no badge comes of what a shop wrote down itself)
+    db.prepare(`SELECT f.shop_id, COUNT(*) AS orders, SUM(MAX(0, COALESCE(o.final, o.goods + o.fee) - o.off - o.refunded)) AS sales FROM offers f JOIN orders o INDEXED BY orders_written ON o.offer_id = f.id
+      WHERE f.shop_id IN (${marks}) AND o.source = '${WRITTEN}' AND o.status != 'cancelled' AND o.picked_at IS NOT NULL GROUP BY f.shop_id`).bind(...ids),
   ]), said ?? reviewSums(db, ids), shopPasts(db, ids, now)]);
   const by = (rows: { results: Row[] }) => new Map(rows.results.map((row) => [text(row.shop_id), row]));
-  const [h, l, c] = [by(handed), by(listed), by(came)];
+  const [h, l, c, w] = [by(handed), by(listed), by(came), by(written)];
   return new Map(shops.map((shop) => {
     const said = sumsOf(reviews.get(shop.id));
     const been = c.get(shop.id);
@@ -3042,8 +3046,8 @@ export async function shopFactsOf(
     const sample = books && num(been?.demo) === 1 ? SAMPLE_PAST : { visits: 0, took: 0, again: 0 };
     return [shop.id, {
       health: healthOf(shop.permits, shop.permit, shop.checkedAt),
-      sales: num(h.get(shop.id)?.sales ?? 0) + num(been?.took) + num(been?.made_for) + sample.took,
-      orders: num(h.get(shop.id)?.orders ?? 0),
+      sales: num(h.get(shop.id)?.sales ?? 0) - num(w.get(shop.id)?.sales ?? 0) + num(been?.took) + num(been?.made_for) + sample.took,
+      orders: num(h.get(shop.id)?.orders ?? 0) - num(w.get(shop.id)?.orders ?? 0),
       visits: num(been?.visits) + sample.visits,
       made: num(been?.made),
       books,
@@ -3448,7 +3452,7 @@ export async function growthRowsOf(db: D1Database, since: number, now: number): 
     opened: opened.results.map(daily),
     sold: sold.results.map(daily),
     now: { live: num(counts.live), listed: num(counts.listed), sold: num(counts.sold), waiting: num(counts.waiting) },
-    sources: sources.results.map(r => ({ source: (SOURCES as readonly unknown[]).includes(r.source) ? r.source as Source : null, handed: num(r.handed), orders: num(r.orders), sales: num(r.sales) })),
+    sources: sources.results.map(r => ({ source: keptSource(r.source), handed: num(r.handed), orders: num(r.orders), sales: num(r.sales) })),
   };
 }
 

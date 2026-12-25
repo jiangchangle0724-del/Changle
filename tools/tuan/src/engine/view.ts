@@ -36,7 +36,7 @@ const taxedOf = (taxed: number) => (taxed ? { taxed } : {});
 /** The group buy's own page. `standing`: its orders that stand, the latest of them at least (ROSTER_SHOWN), in the order they came; `uses`: how many of them have each code; `orders`: how many stand in all. */
 export function offerPage(book: OfferBook, standing: readonly RosterEntry[], now: number, uses: Readonly<Record<string, number>> = {}, slotTaken: ReadonlyMap<number, number> = new Map(), sold: ReadonlyMap<string, number> = new Map(), orders = standing.length): OfferPage {
   const { shop, offer } = book;
-  const roster: RosterRow[] = offer.roster === "off" ? [] : standing.map((order) => ({ seq: order.seq, name: offer.roster === "names" ? order.name : null, pieces: order.pieces }));
+  const roster: RosterRow[] = offer.roster === "off" ? [] : standing.map((order) => ({ seq: order.seq, name: (offer.roster === "names" && order.name) || null, pieces: order.pieces }));
   return {
     shop: cardOf(shop, now),
     offer: { id: offer.id, kind: offer.kind, title: offer.title, note: offer.note, closesAt: offer.closesAt, opensAt: opensAhead(offer, now), state: stateOf(book, now), roster: offer.roster, arrived: offer.arrived },

@@ -154,7 +154,8 @@ export type RefusalCode =
   | "codeonce" // the code goes once a phone number, and this one has had it
   | "price" // a price that isn't what the phone showed: a sale started or over, or the merchant changed it (prices: what they are now)
   | "slot" // 预约时间: no time picked, or one the group buy doesn't have now
-  | "slotfull"; // 预约时间: a time that took as many orders as it takes
+  | "slotfull" // 预约时间: a time that took as many orders as it takes
+  | "less"; // 记一单 (write.ts): more taken off than its goods come to
 
 /** A tracking number and its carrier, as a merchant writes it on a sent order: "加拿大邮政 7012 3456 7890 1234". */
 export const TRACK_MAX = 60;
@@ -392,9 +393,9 @@ export function without(book: OfferBook, order: Pick<Order, "status" | "lines">)
   return { ...book, items: book.items.map((item) => (held.has(item.id) ? { ...item, sold: Math.max(0, item.sold - held.get(item.id)!) } : item)) };
 }
 
-/** May the buyer still change or cancel this order themselves? Until the group buy closes, and until it's paid for or handed over. (Its shop being away is no reason to keep it.) */
-export const buyerMayChange = (book: Pick<OfferBook, "shop" | "offer">, order: Pick<Order, "status" | "paidAt" | "pickedAt">, now: number): boolean =>
-  onSale(book, now) && order.status !== "cancelled" && order.paidAt === null && order.pickedAt === null;
+/** May the buyer still change or cancel this order themselves? Until the group buy closes, and until it's paid for or handed over. (Its shop being away is no reason to keep it. One the shop wrote down at a price of its own is the shop's to change: 记一单, T146.) */
+export const buyerMayChange = (book: Pick<OfferBook, "shop" | "offer">, order: Pick<Order, "status" | "paidAt" | "pickedAt"> & Partial<Pick<Order, "deals">>, now: number): boolean =>
+  onSale(book, now) && order.status !== "cancelled" && order.paidAt === null && order.pickedAt === null && !order.deals?.some((deal) => deal.kind === "shop");
 
 /** The line amounts of an order, for showing: each line's cents as ordered. */
 export const amountOf = (line: Pick<PricedLine, "price" | "qty">): number => lineAmount(line.price, line.qty);

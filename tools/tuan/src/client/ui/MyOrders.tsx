@@ -11,6 +11,7 @@ import { BASE } from "../../base";
 import { deskCounts, deskFinds, deskGroups, deskMoved, DESK_VIEWS, isView, partOf, stepOf, type DeskGroup, type DeskOrder, type DeskPart, type DeskView } from "../../engine/desk";
 import { plainDollars } from "../../engine/money";
 import { waitingHere } from "../../engine/here";
+import { ORDER_RE } from "../../engine/ids";
 import { clockOf } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import { weighed } from "../../engine/types";
@@ -18,11 +19,12 @@ import { plainOf, useAlike } from "../alike";
 import { ApiFail, deskPath, getDesk, moveOrder, moveOrders } from "../api";
 import { said, slotDayWords, t, type Key } from "../i18n";
 import { replaceAddress } from "../nav";
-import { IconCheck, IconClock, IconClose, IconNext, IconPin, IconSearch, money, qtyText, Skeleton } from "./common";
+import { IconCheck, IconClock, IconClose, IconNext, IconPin, IconPlus, IconSearch, money, qtyText, Skeleton } from "./common";
 import { confetti } from "./confetti";
-import { Desk, makesNow, sellsGoods, type DeskAt } from "./Desk";
+import { Desk, makesNow, notNews, sellsGoods, type DeskAt } from "./Desk";
 import { goodsSaid, TroublePanel, useMerchant } from "./My";
 import { useShopTalk } from "./ShopTalk";
+import { useWrite } from "./WriteDoor";
 import { TalkStrip } from "./TalkStrip";
 import { ToBring } from "./ToBring";
 
@@ -64,8 +66,9 @@ function actWord(order: DeskOrder, act: Act | "weigh" | "issue" | "said"): strin
   if (act === "both") return t(order.how === "delivery" ? "wbGotSent" : "wbGotHanded", { m: amount });
   return t(order.post ? "wbPosted" : order.how === "delivery" ? "wbSent" : "wbHanded");
 }
-const orderHref = (order: DeskOrder): string => `${BASE}/my/t/${order.offerId}?${order.issue ? "issue" : "order"}=${order.code}`;
-const whoOf = (order: DeskOrder): string => order.name || `···· ${order.tail}`;
+// (one written down at an example shop, only to try it, has no page: its list)
+const orderHref = (order: DeskOrder): string => `${BASE}/my/t/${order.offerId}${ORDER_RE.test(order.code) ? `?${order.issue ? "issue" : "order"}=${order.code}` : ""}`;
+const whoOf = (order: DeskOrder): string => order.name || (order.tail ? `···· ${order.tail}` : `#${order.seq}`);
 
 /** How long a card done with stays, ticked, before it folds away (the fold itself ends it: this is for when no animation runs). */
 const SETTLE_MS = 1100;
@@ -190,6 +193,25 @@ function GoodsOrders({ desk }: { desk: DeskAt }) {
     },
   });
 
+  // 记一单 (T146): at the top of the list as it's put in, in whichever view it belongs to
+  const write = useWrite({
+    shop,
+    say,
+    onWrote: (order) => {
+      if (!looking) notNews(order.offerId);
+      setPage((was) => {
+        if (!was) return was;
+        // (tried at an example shop, it's the next one of its list on this phone)
+        const seq = order.seq || 1 + Math.max(0, ...was.orders.map((one) => (one.offerId === order.offerId ? one.seq : 0)));
+        return { ...was, orders: [{ ...order, seq }, ...was.orders.filter((one) => one.code !== order.code)] };
+      });
+      setArrived((had) => new Set([...had, order.code]));
+      follow();
+      // (brought in sight, where this view has it: among many it would seem to have gone nowhere)
+      setTimeout(() => document.getElementById(`desk-${order.code}`)?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }), 60);
+    },
+  });
+
   if (trouble) return <TroublePanel trouble={trouble} onRetry={() => void load()} />;
   if (!page) return <Skeleton />;
 
@@ -295,16 +317,22 @@ function GoodsOrders({ desk }: { desk: DeskAt }) {
   const waiting = groups.find((group) => group.part === "confirm" || looked === "confirm")?.orders.filter((order) => !settling.has(order.code)) ?? [];
   return (
     <>
-      <label class="search wb-find">
-        <IconSearch />
-        <span class="hidden-words">{t("wbFind")}</span>
-        <input type="search" value={typed} placeholder={t("wbFind")} autocomplete="off" enterkeyhint="search" onInput={(event) => setTyped(event.currentTarget.value)} />
-        {typed && (
-          <button type="button" class="wb-find-clear" aria-label={t("wbFindClear")} onClick={() => setTyped("")}>
-            <IconClose size={18} />
-          </button>
-        )}
-      </label>
+      <div class="wb-find-row">
+        <label class="search wb-find">
+          <IconSearch />
+          <span class="hidden-words">{t("wbFind")}</span>
+          <input type="search" value={typed} placeholder={t("wbFind")} autocomplete="off" enterkeyhint="search" onInput={(event) => setTyped(event.currentTarget.value)} />
+          {typed && (
+            <button type="button" class="wb-find-clear" aria-label={t("wbFindClear")} onClick={() => setTyped("")}>
+              <IconClose size={18} />
+            </button>
+          )}
+        </label>
+        <button type="button" class="btn btn-quiet write-go" aria-busy={write.coming ? "true" : undefined} onClick={write.open}>
+          <IconPlus size={18} />
+          {t("writeGo")}
+        </button>
+      </div>
       {!typed.trim() && <Views view={view} counts={counts} onPick={show} />}
 
       {!typed.trim() && (view === "do" || view === "hand") && <ToBring slug={shop.slug} n={page.orders.filter((order) => order.status === "confirmed" && order.how === "delivery" && !order.post && order.pickedAt === null).length + (page.made ?? 0)} runs={page.runs} looking={looking && sellsGoods(shop)} />}
@@ -378,6 +406,7 @@ function GoodsOrders({ desk }: { desk: DeskAt }) {
         ))}
       {!typed.trim() && view === "all" && groups.length > 0 && <p class="hint center">{t(page.more ? "wbMostRecent" : "wbSince", { n: orders.length })}</p>}
       {talk.sheet}
+      {write.sheet}
     </>
   );
 }
@@ -435,7 +464,7 @@ function Card({ order, list, several, act, view, now, busy, done, fresh, came, a
   const day = slot && slotDayWords(vancouverDay(slot.at), vancouverDay(now));
   const word = act && actWord(order, act);
   return (
-    <li class="wb-order" data-done={done ? "" : undefined} data-in={fresh && !done ? "" : undefined} data-came={came && !done ? "" : undefined} onAnimationEnd={(event) => done && event.target === event.currentTarget && onGone()}>
+    <li class="wb-order" id={`desk-${order.code}`} data-done={done ? "" : undefined} data-in={fresh && !done ? "" : undefined} data-came={came && !done ? "" : undefined} onAnimationEnd={(event) => done && event.target === event.currentTarget && onGone()}>
       <div class="wb-order-in">
         <div class="wb-order-card" data-gone={gone ? "" : undefined}>
           <a class="wb-order-main" href={orderHref(order)}>

@@ -10,7 +10,7 @@ import { BASE } from "../../base";
 import { floorCsv } from "../../engine/floor";
 import { averageOf, changeOf, goodsCsv, periodsCsv, type ReportBy, type ReportPeriod, type ReportWords } from "../../engine/report";
 import { vancouverClock } from "../../engine/time";
-import { UNITS, type Source, type Unit } from "../../engine/types";
+import { UNITS, type KeptSource, type Unit } from "../../engine/types";
 import { getMyReport } from "../api";
 import { amountOf, t, unitName, type Key } from "../i18n";
 import { saveCsv } from "../save";
@@ -351,7 +351,7 @@ export function Chart({ periods, by, picked, onPick, said = (one) => [money(one.
   );
 }
 
-const SOURCE_WORDS: Record<Source | "none", Key> = { poster: "srcPoster", friend: "srcFriend", home: "srcHome", wechat: "srcWechat", xhs: "srcXhs", other: "srcOther", none: "srcNone" };
+const SOURCE_WORDS: Record<KeptSource | "none", Key> = { shop: "srcShop", poster: "srcPoster", friend: "srcFriend", home: "srcHome", wechat: "srcWechat", xhs: "srcXhs", other: "srcOther", none: "srcNone" };
 
 /** 订单从哪来: the stretch's orders by how their buyers came in, the most first (those from before it was kept, last), each with a bar of its share and what it came to; none till one has been kept. */
 export function Sources({ sources }: { sources: ReportSource[] }) {
