@@ -100,6 +100,7 @@ import m0096 from "../../migrations/0096_weekly.sql";
 import m0097 from "../../migrations/0097_days.sql";
 import m0098 from "../../migrations/0098_example_portions.sql";
 import m0099 from "../../migrations/0099_presents.sql";
+import m0100 from "../../migrations/0100_talk_pictures.sql";
 
 // (a file that has been applied on the live database is never edited again: a change is a new file, added here)
 const MIGRATIONS: [name: string, sql: string][] = [
@@ -202,6 +203,7 @@ const MIGRATIONS: [name: string, sql: string][] = [
   ["0097_days", m0097],
   ["0098_example_portions", m0098],
   ["0099_presents", m0099],
+  ["0100_talk_pictures", m0100],
 ];
 
 /** A migration file as statements: comments dropped, split at each ";", a trigger whole, up to its END. (No ";" inside a string or a comment in these files.) */

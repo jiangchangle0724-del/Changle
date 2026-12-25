@@ -10,10 +10,18 @@ import { t } from "../i18n";
 /** The last few drawn, so one opened large, or drawn again as its page changes, is there at once. */
 const drawn = new Map<string, string>();
 const DRAWN_MOST = 40;
+const keepDrawn = (url: string, data: string) => {
+  drawn.delete(url);
+  drawn.set(url, data);
+  for (const old of [...drawn.keys()].slice(0, Math.max(0, drawn.size - DRAWN_MOST))) drawn.delete(old);
+};
+const urlOf = (path: string, small: boolean): string => `${BASE}/api${path}${small ? "/s" : ""}`;
+/** One this phone has just sent: its small copy needn't be fetched back. */
+export const drewSmall = (path: string, data: string): void => keepDrawn(urlOf(path, true), data);
 
 /** `path`: under /tuan/api, ending in its id; its small copy is at `/s` after it. */
 export function PrivatePicture({ path, tail, small, alt }: { path: string; tail?: string; small: boolean; alt: string }) {
-  const url = `${BASE}/api${path}${small ? "/s" : ""}`;
+  const url = urlOf(path, small);
   const [attempt, setAttempt] = useState(0);
   const [src, setSrc] = useState<string | null>(() => drawn.get(url) ?? null);
   const [failed, setFailed] = useState(false);
@@ -37,9 +45,7 @@ export function PrivatePicture({ path, tail, small, alt }: { path: string; tail?
       reader.onerror = fail;
       reader.onload = () => {
         if (signal.aborted) return;
-        drawn.delete(url);
-        drawn.set(url, String(reader.result));
-        for (const old of [...drawn.keys()].slice(0, Math.max(0, drawn.size - DRAWN_MOST))) drawn.delete(old);
+        keepDrawn(url, String(reader.result));
         setSrc(String(reader.result));
       };
       reader.readAsDataURL(await response.blob());
@@ -80,5 +86,5 @@ export function PrivatePicture({ path, tail, small, alt }: { path: string; tail?
     );
   // (a small one is a square of its own while it comes; a large one says so)
   if (!src) return small ? <span class="photo-coming" /> : <span class="hint" role="status">{t("loading")}</span>;
-  return <img class={small ? undefined : "look-photo"} src={src} alt={alt} onError={() => setFailed(true)} />;
+  return <img class={small ? undefined : "look-photo look-whole"} src={src} alt={alt} onError={() => setFailed(true)} />;
 }

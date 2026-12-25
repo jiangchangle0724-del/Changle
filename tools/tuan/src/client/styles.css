@@ -496,6 +496,16 @@ button[aria-busy="true"]::after {
   border: 2px solid currentColor;
   border-right-color: transparent;
 }
+/* (a round one has no padding to spare: it's in its picture's place) */
+:is(.icon-btn, .talk-send)[aria-busy="true"]::after {
+  inset: 0;
+  width: var(--space-4);
+  height: var(--space-4);
+  margin: auto;
+}
+:is(.icon-btn, .talk-send)[aria-busy="true"] svg {
+  visibility: hidden;
+}
 @media (prefers-reduced-motion: no-preference) {
   button[aria-busy="true"]::after {
     animation: spinning calc(var(--dur-emphasis) * 2) linear infinite;
@@ -5023,6 +5033,11 @@ button.choice .choice-what {
   max-height: 52vh;
   border-radius: 0;
   background: none;
+}
+/* (one only some may see is there to be read, a phone's own screenshot too: whole, and as tall as there's room for) */
+.look-frame .look-whole {
+  max-height: 68vh;
+  aspect-ratio: auto;
 }
 /* a good with more pictures: a row to swipe through, one at a time, edge to edge as one picture is,
    which one of how many on its corner */
@@ -13782,6 +13797,16 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
 .talk-mine .review-photos {
   justify-content: flex-end;
 }
+/* (a picture in a message is there to be read: large when it comes alone) */
+.talk .review-photo {
+  width: 6rem;
+  height: 6rem;
+  border-radius: var(--r-field);
+}
+.talk li:only-child > .review-photo {
+  width: 9rem;
+  height: 9rem;
+}
 .talk-words {
   margin: 0;
   padding: var(--space-2) var(--space-4);
@@ -13864,7 +13889,7 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
   color: var(--on-press);
   transition: opacity var(--dur-exit) var(--ease-out);
 }
-.talk-send:disabled {
+.talk-send:disabled:not([aria-busy="true"]) {
   opacity: 0.35;
 }
 /* 订单留言 (T144, OrderTalk.tsx): the room of its sheet, as tall whatever's in it, so nothing moves as it's read; the newest by the field */
