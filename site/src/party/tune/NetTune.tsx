@@ -29,7 +29,7 @@ import { Finale } from "./Finale";
 import { leaveShelf, useFlight, type From } from "./flight";
 import { Four } from "./Four";
 import { HowLine, type How } from "./How";
-import { useLifting } from "./lifting";
+import { HANDS_OFF, useLifting } from "./lifting";
 import { looksOfSeats, type Look } from "./looks";
 import { NetGather } from "./NetGather";
 import { netResult } from "./netResult";
@@ -317,8 +317,10 @@ function Play({ v, rec, song, looks, playing, told, from }: { v: TuneView; rec: 
   const iWon = winners.includes(me);
   const titles = !judging && !dj && (v.quiz || answering);
   const open = inGame && !reveal && (v.quiz ? song.started && mine === null : answering && iBuzzed);
+  const slapAt = useRef(-HANDS_OFF);
   const pick = (id: number) => {
-    if (!open) return;
+    // (slapped twice, to be sure: the second one came down on whichever title was there by then)
+    if (!open || performance.now() - slapAt.current < HANDS_OFF) return;
     g("answer", { choice: id });
     haptic(20);
   };
@@ -327,6 +329,7 @@ function Play({ v, rec, song, looks, playing, told, from }: { v: TuneView; rec: 
   const [lifting, slapped] = useLifting();
   const buzz = () => {
     if (!canBuzz) return;
+    slapAt.current = performance.now();
     g("buzz");
     haptic(25);
     slapped();

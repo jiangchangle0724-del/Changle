@@ -18,7 +18,7 @@ import { Deck, type DeckLive, type DeckMood } from "./Deck";
 import { needleDrop, scratchVoice } from "./deckSound";
 import { FLIGHT, useFlight, type From } from "./flight";
 import { Four } from "./Four";
-import { useLifting } from "./lifting";
+import { HANDS_OFF, useLifting } from "./lifting";
 import type { Dressed } from "./looks";
 import { clipSeconds, hookOf, playClip, tuneChoice, useSongAudio } from "./parts";
 import { SongPlayer } from "./player";
@@ -47,8 +47,6 @@ const WHOSE_MS = 1300;
 const NOBODY_MS = 1700;
 /** the arm on its way over */
 const ARM_MS = 520;
-/** hands still coming down on the pads as the titles come up don't pick one */
-const HANDS_OFF = 450;
 
 type Props = {
   rec: Rec;
@@ -301,7 +299,7 @@ export function Table({ rec, tracks, rounds, dealt, theme, way, people, scores, 
     slapped();
   };
   // (an iPhone's pads stay under the finger till it lifts, unseen, over the titles coming in)
-  const [lifting, slapped] = useLifting(HANDS_OFF);
+  const [lifting, slapped] = useLifting();
   const due = useRef(0);
   useEffect(() => {
     if (step !== "answer") return;
