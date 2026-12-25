@@ -2,7 +2,7 @@
 // finger comes down on a link to it, and whether this phone already has enough of it to draw it whole.
 import type { MyHome } from "../api";
 import { OFFER_RE, SLUG_RE } from "../engine/ids";
-import { deskPath, getDesk, getGrowth, getHelpers, getMy, getMyCustomers, getMyDoc, getMyOffer, getMyPayments, getMyReport, getMyShop, getMyTop, session, shopShown } from "./api";
+import { asPressed, deskPath, getDesk, getGrowth, getHelpers, getMy, getMyCustomers, getMyDoc, getMyOffer, getMyPayments, getMyReport, getMyShop, getMyTop, session, shopShown } from "./api";
 import { boardPath, getBoard, getBookSetup } from "./api-book";
 import { getCustoms, getCustomSetup, getShopCustom } from "./api-custom";
 import { getRun, runPath } from "./api-run";
@@ -11,15 +11,18 @@ import { partsOf } from "./nav";
 
 export async function warmMerchant(url: URL) {
   if (!session()) return;
+  if (partsOf(url.pathname)[1] === "orders") {
+    const home = await asPressed(getMy);
+    const shop = shopShown(home.shops, url.searchParams.get("shop") ?? "");
+    return shop && asPressed(() => getDesk(shop.slug));
+  }
+  return asPressed(() => readFor(url));
+}
+function readFor(url: URL): Promise<unknown> | undefined {
   const [, kind, id, sub, one] = partsOf(url.pathname);
   if (kind === "new") {
     const from = url.searchParams.get("from");
     return from && OFFER_RE.test(from) ? Promise.all([getMy(), getMyDoc(from)]) : getMy();
-  }
-  if (kind === "orders") {
-    const home = await getMy();
-    const shop = shopShown(home.shops, url.searchParams.get("shop") ?? "");
-    return shop && getDesk(shop.slug);
   }
   if (!kind || kind === "apply" || kind === "goods" || kind === "shop" || (kind === "owner" && id !== "growth")) return getMy();
   if (kind === "owner") return getGrowth("week");

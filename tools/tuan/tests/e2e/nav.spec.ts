@@ -295,6 +295,41 @@ test("changing an order starts with its quantities and a slow refresh leaves edi
   await expect(qty).toHaveText("2");
 });
 
+// (T136: a merchant's page read everything again a moment after the press on its link had)
+test("商家后台: a page opened by a tap reads each thing once; asked to look again, it does", async ({ browser, request }) => {
+  const { slug, id } = await start(request);
+  const page = await phone(browser, { session: SESSION.leader });
+  const reads: string[] = [];
+  page.on("request", r => {
+    const { pathname, search } = new URL(r.url());
+    if (r.method() === "GET" && pathname.startsWith("/tuan/api/my")) reads.push(pathname.replace("/tuan/api", "") + search);
+  });
+  await page.goto(`/tuan/my?shop=${slug}`);
+  await expect(page.locator(`.wb-lists a[href="/tuan/my/t/${id}"]`)).toBeVisible();
+  // the finger stays down until what it asked for is in, as it does on a quick line
+  const open = async (link: string, last: string, heading: string) => {
+    reads.length = 0;
+    const read = page.waitForResponse(r => r.url().endsWith("/tuan/api" + last));
+    await page.locator(link).first().dispatchEvent("pointerdown", { button: 0 });
+    await (await read).finished();
+    await page.locator(link).first().evaluate((el: HTMLAnchorElement) => el.click());
+    await expect(page.locator("h1").first()).toHaveText(heading);
+    await settled(page);
+    await still(page);
+  };
+  const orders = `/my/offers/${id}`;
+  await open(`.wb-lists a[href="/tuan/my/t/${id}"]`, orders, "本周大米团 · 周五到货");
+  expect(reads).toEqual([orders]);
+  await page.getByRole("button", { name: "刷新" }).click();
+  await expect.poll(() => reads).toEqual([orders, orders]);
+  await page.goBack();
+  await expect(page.locator(`.wb-lists a[href="/tuan/my/t/${id}"]`)).toBeVisible();
+  await settled(page);
+  const desk = `/my/shops/${slug}/orders`;
+  await open('.tabbar a[href^="/tuan/my/orders"]', desk, "订单");
+  expect(reads).toEqual(["/my", desk]);
+});
+
 test.describe("T66 #14 merchant startup", () => {
   test("cold and refreshed merchant shells preload hashed dependencies, never on buyer pages", async ({ browser, request }) => {
     const { url, id } = await start(request);
