@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { SESSION } from "../accounts.ts";
-import { catchCopies, copied, fits, order, phone, putAway, sheets, shopOnly, start, word } from "./help.ts";
+import { catchCopies, copied, fits, order, phone, putAway, sheets, shopOnly, start, still, word } from "./help.ts";
 
 test.afterEach(putAway);
 
@@ -276,6 +276,8 @@ test.describe("T67 #11 · order pages", () => {
     for (const row of orders) {
       row.slotAt = data.now + (row.seq > 50 ? 2 : 1) * hour;
       row.slotEnd = row.slotAt + hour;
+      // (some cards are taller than others)
+      if (row.seq % 3 === 0) row.note = "到了请发微信，放在侧门的蓝色箱子里就行，门禁按 123，不要按门铃，家里有小朋友在睡觉。谢谢！";
     }
     orders[46].hereAt = data.now;
     await page.goto(url);
@@ -296,14 +298,25 @@ test.describe("T67 #11 · order pages", () => {
     await more.click();
     await more.click();
     await expect(page.locator(".slot-head .home-count")).toHaveText(["50", "30"]);
+    // (gone through by hand: each card has been drawn, and is as tall as it is)
+    await page.evaluate(async () => {
+      for (let y = 0; y < document.documentElement.scrollHeight; y += 400) {
+        scrollTo(0, y);
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      }
+    });
     await cards.nth(41).scrollIntoViewIfNeeded();
-    const y = await page.evaluate(() => scrollY);
+    await still(page);
+    const at = (await cards.nth(41).boundingBox())!.y;
     // Navigate without scrolling the link into view first.
     await page.locator(".bulk-bar a").evaluate((a: HTMLAnchorElement) => a.click());
     await expect(page).toHaveURL(/\/pay$/);
+    // (that page drawn, or the list never went)
+    await expect(cards).toHaveCount(0);
     await page.goBack();
     await expect(cards).toHaveCount(60);
-    await expect.poll(() => page.evaluate(() => scrollY)).toBeCloseTo(y, -1);
+    // (the same card, where it was on the screen: how far down that is can differ, the cards out of sight are guessed at)
+    await expect.poll(async () => Math.abs((await cards.nth(41).boundingBox())!.y - at)).toBeLessThan(5);
     await more.click();
     await expect(cards).toHaveCount(80);
     await expect(more).toHaveCount(0);

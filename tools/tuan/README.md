@@ -208,7 +208,9 @@ first picture of its goods runs across the top and drifts slower than the page a
 past the title a slim bar at the top says which group buy it is and how long is left. The sections
 are words in a row with a line under the one in view that slides along to the next. Each row is
 words on the left and the picture on the right, the way into the cart a paper circle on its corner
-that opens out into a pill of ink; an item without a picture has none, as on a menu. The cart is a
+that opens out into a pill of ink; an item without a picture has none, as on a menu. What's sold is in the first
+screen (T139): whose it is and how many are in share a line, and what only matters once somebody has ordered (邀请有礼)
+waits under the goods. The cart is a
 bar of ink floating above the foot of the page. Motion, all of it skipped with reduced motion:
 what's added flies to the cart on a round copy of its picture (`ui/fly.ts`), only the characters of
 the count and the total that changed roll in (`Roll`, the text stays whole for screen readers and

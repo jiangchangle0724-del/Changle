@@ -774,11 +774,20 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
       </div>
 
       <section class="hero hero-offer">
-        <a class={page.shop.look.logo ? "shop-name shop-name-logo" : "shop-name"} href={`${BASE}/s/${page.shop.slug}`}>
-          {page.shop.look.logo && <img class="shop-name-pic" src={photoUrl(page.shop.look.logo, true)} alt="" width={28} height={28} decoding="async" />}
-          {page.shop.name}
-          <IconNext size={14} />
-        </a>
+        {/* (whose it is and how many are in, on one line, T139: what's sold comes into the first screen) */}
+        <div class="hero-top">
+          <a class={page.shop.look.logo ? "shop-name shop-name-logo" : "shop-name"} href={`${BASE}/s/${page.shop.slug}`}>
+            {page.shop.look.logo && <img class="shop-name-pic" src={photoUrl(page.shop.look.logo, true)} alt="" width={28} height={28} decoding="async" />}
+            {page.shop.name}
+            <IconNext size={14} />
+          </a>
+          {page.offer.roster !== "off" && page.orders > 0 && !changing && (
+            <button type="button" class="joined" aria-label={t("joined", { n: page.orders })} onClick={() => document.getElementById("roster")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" })}>
+              <Faces rows={page.roster} />
+              {t("joinedCount", { n: page.orders })}
+            </button>
+          )}
+        </div>
         <h1 ref={titleRef}>{changing ? t("changeTitle", { code: changing.order.code }) : store ? t("shopGoods") : page.offer.title}</h1>
         {changing && <p class="hint">{page.offer.title}</p>}
         {invite && !changing && <InviteFrom invite={invite} />}
@@ -805,17 +814,10 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
         {/* 店铺公告: the line its shop hung, while it hangs */}
         {!changing && <Announce notice={page.shop.notice} />}
         {page.offer.arrived && !changing && <ArrivedNote line={t("arrivedTitle")} note={page.offer.arrived.note} />}
-        {page.offer.roster !== "off" && page.orders > 0 && !changing && (
-          <button type="button" class="joined" onClick={() => document.getElementById("roster")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" })}>
-            <Faces rows={page.roster} />
-            {t("joined", { n: page.orders })}
-            <IconNext size={14} />
-          </button>
-        )}
         {page.offer.note && !changing && <Note text={page.offer.note} />}
         <Translated of={[page.shop.name, page.offer.title, page.offer.note, store ? page.shop.away?.say : "", ...page.items.map((item) => item.name)]} />
         <Slip points={page.points} rules={page.rules} slot={firstFree(page.slots)} now={now} onOpen={() => setHowOpen(true)} />
-        <Perks offerId={page.offer.id} coupons={page.coupons} deals={page.deals} stamps={page.shop.stamps} invite={page.shop.invite} />
+        <Perks offerId={page.offer.id} coupons={page.coupons} deals={page.deals} stamps={page.shop.stamps} />
       </section>
 
       {/* (on a computer beside what it is and how it's had, which stay in sight: T99) */}
@@ -838,6 +840,8 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
         </section>
       ))}
 
+      {/* 邀请有礼: for whoever has ordered; it waits for them under the goods */}
+      {!changing && <Perks invite={page.shop.invite} />}
       {page.offer.roster !== "off" && !changing && (
         <section class="panel" id="roster">
           <div class="row-between">
@@ -1161,7 +1165,7 @@ function Picker({ item, qty, max, onSet, onClose }: { item: PublicItem; qty: num
   );
 }
 
-const FACES = 4;
+const FACES = 3;
 const FACE_GELS = ["--gel-amber", "--gel-mint", "--gel-rose", "--gel-cyan"];
 /** The last few in, as rounds with the start of each name, one over the next (none where the list keeps names back). */
 function Faces({ rows }: { rows: OfferPage["roster"] }) {

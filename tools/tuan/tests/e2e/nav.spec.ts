@@ -142,8 +142,9 @@ test("reduced motion fades without any sliding or scaling", async ({ browser, re
     const brand = document.querySelector(".bar-brand")!;
     const box = brand.getBoundingClientRect();
     if (!brand.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))) return;
+    // (a rise of no height, as a list just come has with reduced motion, only fades)
     return all.filter(a => a.effect instanceof KeyframeEffect && a.effect.getKeyframes()
-      .some(frame => frame.transform && frame.transform !== "none")).map(a => a instanceof CSSAnimation ? a.animationName : a.id);
+      .some(frame => frame.transform && !/^(none|translate[XY]\(0(px)?\))$/.test(String(frame.transform)))).map(a => a instanceof CSSAnimation ? a.animationName : a.id);
   }, null, { timeout: 15_000 });
   await page.locator(`a.store[href="/tuan/s/${slug}"]`).last().click();
   expect(await (await fading).jsonValue()).toEqual([]);

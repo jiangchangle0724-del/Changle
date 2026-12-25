@@ -811,6 +811,21 @@ test("a long note folds, every item opens its details, the top says how many hav
   await expect(page.locator("#roster")).toBeInViewport();
 });
 
+// (T139: whoever comes from a group chat sees what's sold before they scroll)
+for (const [locale, width] of [["zh-CN", 390], ["en-CA", 390], ["zh-CN", 320]] as const)
+  test(`what a group buy sells is in the first screen, with whose it is and how many are in on one line (${locale}, ${width})`, async ({ browser, request }) => {
+    const { id, url } = await start(request);
+    for (const [name, phone] of [["王阿姨", "604-555-0134"], ["Leo", "604-555-0135"]]) await order(request, id, { name, phone }, [["五常大米", 1000]]);
+    const page = await phone(browser, { locale, viewport: { width, height: 700 } });
+    await page.goto(url);
+    const joined = page.locator(".hero .joined");
+    await expect(joined).toHaveText(locale === "zh-CN" ? "王L2 单跟团" : "王L2 joined");
+    const [shop, many] = await Promise.all([page.locator(".hero a.shop-name").boundingBox(), joined.boundingBox()]);
+    expect(Math.abs(shop!.y + shop!.height / 2 - (many!.y + many!.height / 2))).toBeLessThan(2);
+    await expect(page.locator(".item").first()).toBeInViewport({ ratio: 0.9 });
+    await fits(page, "a group buy's first screen");
+  });
+
 test("a shop with no cover of its own wears its goods' pictures across the top, and so does its card in 商家; its color where there are none", async ({ browser, request }) => {
   const { id, slug } = await start(request);
   const page = await phone(browser);
@@ -1016,13 +1031,14 @@ test("预约时间: the merchant lets buyers book a time; a buyer picks a day an
 
   // the merchant's card has it, under where it goes
   await merchant.goto(`/tuan/my/t/${booked}`);
-  await expect(merchant.locator(".order .order-slot")).toHaveText(when);
-  // the list is by time (each time heads its orders), and the next time with orders to hand over is a tap away
+  // the list is by time (each time heads its orders, which don't say it again), and the next time with orders to hand over is a tap away
+  await expect(merchant.locator(".order .order-slot")).toHaveCount(0);
   await expect(merchant.locator(".slot-head h2")).toHaveText(/^(今天|明天) 23:00–00:00$/);
   await expect(merchant.locator(".slot-next")).toHaveText(/^接下来 (今天|明天) 23:00–00:00 · 1 单要交$/);
   await fits(merchant, "the merchant's orders by booked time");
   await merchant.getByRole("button", { name: "按下单顺序" }).click();
   await expect(merchant.locator(".slot-head")).toHaveCount(0);
+  await expect(merchant.locator(".order .order-slot")).toHaveText(when);
   await merchant.locator(".slot-next").click();
   await expect(merchant.getByRole("button", { name: "按预约时间" })).toHaveAttribute("aria-pressed", "true");
   await expect(merchant.locator(".slot-head")).toHaveCount(1);
