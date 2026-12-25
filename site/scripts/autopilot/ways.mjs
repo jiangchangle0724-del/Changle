@@ -54,9 +54,12 @@ async function hall(page) {
 }
 for (const game of games) {
   const said = [];
-  const check = (what, why) => {
+  const check = async (what, why) => {
     said.push(`${what}: ${why || "ok"}`);
-    if (why && !bad.includes(game)) bad.push(game);
+    if (!why) return;
+    // (as it is at that moment: a minute later it may be fine again)
+    if (!bad.includes(game)) await p.screenshot({ path: `local-shots/autopilot/ways-${game}.png` }).catch(() => {});
+    if (!bad.includes(game)) bad.push(game);
   };
   const p = await phone(browser, "phone", { players: ["阿杰", "小美", "老王", "Kevin", "思思"] });
   try {
@@ -84,18 +87,17 @@ for (const game of games) {
       const yes = p.locator("dialog[open]").getByRole("button", { name: /回大厅|离开|不玩了|Leave|^Home/ }).last();
       if (/\/play/.test(p.url()) && (await yes.count())) await yes.click({ timeout: 1500 }).catch(() => {});
     }
-    check(`${steps} times back`, await alive(p));
+    await check(`${steps} times back`, await alive(p));
     await p.goto(`${BASE}/g/${game}/play`);
     await p.waitForTimeout(2200);
-    if ((await reads(p)).length < 4) check("opened again", "an empty page");
+    if ((await reads(p)).length < 4) await check("opened again", "an empty page");
     await some();
     await hall(p);
-    check("大厅", await alive(p));
-    for (const e of errorsOf(p)) check(e, "an error");
+    await check("大厅", await alive(p));
+    for (const e of errorsOf(p)) await check(e, "an error");
   } catch (e) {
-    check("stopped", e.message.split("\n")[0]);
+    await check("stopped", e.message.split("\n")[0]);
   }
-  if (bad.includes(game)) await p.screenshot({ path: `local-shots/autopilot/ways-${game}.png` }).catch(() => {});
   console.log(`${bad.includes(game) ? "FAIL" : "ok  "} ${game.padEnd(20)} ${said.join(" | ")}`);
   await p.context().close();
 }
