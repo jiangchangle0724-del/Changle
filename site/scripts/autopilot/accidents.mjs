@@ -18,6 +18,8 @@ const wire = async (p) => {
     server.onClose((code, reason) => (p.lines.delete(line), line.close({ code, reason })));
   });
 };
+/** Still at the door, being asked who they are (a game's own words can say 坐下 too). */
+const outside = async (p) => (await p.locator(".door").count()) > 0;
 const bad = [];
 for (const game of games) {
   console.log(`== ${game}`);
@@ -52,17 +54,17 @@ for (const game of games) {
       await second.waitForTimeout(500);
       there = !/重连|连不上|断/.test(await reads(second));
     }
-    check(there && !/坐下/.test(await reads(second)), "and is back in its seat once there is one", await reads(second));
+    check(there && !(await outside(second)), "and is back in its seat once there is one", await reads(second));
 
     await third.reload();
     await third.waitForTimeout(5000);
-    check(!/坐下|叫什么/.test(await reads(third)), "a phone that reloads is in its seat", await reads(third));
+    check(!(await outside(third)), "a phone that reloads is in its seat", await reads(third));
     await tv.reload();
     await tv.waitForTimeout(7000);
     check(tv.url().endsWith(code), "the big screen that reloads is at its table", await reads(tv));
     const late = await sit(browser, code, "晚来的", wire);
     await late.waitForTimeout(2500);
-    check(!/坐下/.test(await reads(late)), "somebody who comes late has a seat", await reads(late));
+    check(!(await outside(late)), "somebody who comes late has a seat", await reads(late));
     await goOn([...people, late], 12_000, "all five go on");
 
     await first.context().close();
