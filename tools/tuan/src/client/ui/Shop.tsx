@@ -16,16 +16,18 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ShopGood, ShopGoods, ShopPage } from "../../api";
 import { BASE } from "../../base";
 import { onReturn, useLookAgain } from "../back";
+import { hadOn } from "../../engine/days";
 import type { Part } from "../../engine/look";
 import { lineAmount, MILLI, plainDollars } from "../../engine/money";
 import { centsOf, multiFor } from "../../engine/multi";
-import { pickupDays } from "../../engine/slots";
+import { pickupDays, weekdayOf } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import { weighed, type How } from "../../engine/types";
 import { ApiFail, booted, getMy, session, getShop, getShopGoods, keepShop, keptShops, photoUrl, saveCart, savedCart, type Cart } from "../api";
 import { clearOfDock, flyToCart } from "./fly";
 import { keptShopToo } from "./push";
 import { CartGood } from "./choose";
+import { askDay, dayAsked, DayRow } from "./Days";
 import { tilesOf } from "./Good";
 import { Nowhere } from "./NotFound";
 import { SectionTabs } from "./Tabs";
@@ -214,6 +216,8 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
   const [cart, setCart] = useState<Cart>(() => page?.store ? savedCart(page.store.id) : {});
   const [howOpen, setHowOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
+  // 哪几天有 (T155): the day its goods are looked at for (its checkout starts there: ui/Days.tsx)
+  const [menuDay, setMenuDay] = useState(() => dayAsked(slug));
   // 店铺介绍: its about, photos, hours and ways to reach it, in a sheet from the first screen, open at the part tapped
   const [introAt, setIntroAt] = useState<Told | null>(null);
   // what's typed in its own search: a name, an option, a part of its list
@@ -375,7 +379,12 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
   const cartTotal = inCart.reduce((sum, good) => sum + lineAmount(good.price, cart[good.id]), 0) - centsOf(multiFor(inCart, (id) => cart[id] ?? 0));
   const pieces = inCart.reduce((sum, good) => sum + (weighed(good.unit) ? 1 : cart[good.id] / MILLI), 0);
   const estimate = inCart.some((good) => weighed(good.unit));
-  const tiles = tilesOf(catalog?.goods.filter(good => !pickup.active || good.left) ?? []);
+  // 哪几天有 (T155): where some of its goods are had on some days only, the days as a row over them (a day picked on home already is said there instead)
+  const all = catalog?.goods ?? [];
+  const times = store ? page.windows?.[store.id]?.times : null;
+  const menuDays = store && !pickup.filter.day && all.some((good) => good.days) ? (times ? times.map((slot) => vancouverDay(slot.at)) : pickupDays(page.now).slice(0, 7)) : [];
+  const day = pickup.filter.day ?? menuDays.find((one) => one === menuDay);
+  const tiles = tilesOf(all.filter((good) => (!pickup.active || good.left) && (!day || hadOn(good, weekdayOf(day)))));
   // searching: what's found, on one shelf
   const shelves: Shelf[] = query ? [{ key: "found", name: "", tiles, as: "row" }] : shelvesOf(tiles, shop.kind);
 
@@ -395,6 +404,17 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
             )}
             {/* (a day or a way remembered from home still holds here: said, with the way to clear it) */}
             {pickup.active && <PickupLine {...pickup} choices={choices} />}
+            {menuDays.length > 1 && !query && (
+              <DayRow
+                days={menuDays}
+                day={day}
+                onDay={(one) => {
+                  setMenuDay(one);
+                  askDay(slug, one);
+                }}
+              />
+            )}
+            {day && !query && catalog && !catalog.next && !tiles.length && <p class="hint">{t("daysNone")}</p>}
             {query && catalog && <p class="hint">{tiles.length ? t("shopFound", { n: tiles.length }) : t("shopNoneFound")}</p>}
             {shelves.length > 1 && <SectionTabs names={shelves.map((shelf) => shelf.name)} ids={shelves.map((shelf) => `shelf-${shelf.key}`)} label={t("shopGoods")} />}
             {shelves.map((shelf, nth) => (

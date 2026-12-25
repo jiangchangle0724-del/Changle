@@ -3,6 +3,7 @@
 import { isAway, type Away } from "./away";
 import type { MealLine } from "./meal";
 import { vancouverDay, vancouverTime } from "./time";
+import { hadAt } from "./days";
 import { slotDays, slotFor, slotOf } from "./slots";
 import { STAMP_CODE, stampDeal, type StampTerms } from "./stamps";
 import { GIFT_CODE, giftDeal, type Gift } from "./gifts";
@@ -350,11 +351,17 @@ export function takeOrder(input: unknown, book: OfferBook, now: number, had: Bef
   const rates = ratesOf(tax);
   const charged = (fee: number) => ({ ...taxesOf(lines.map((line) => ({ amount: lineAmount(line.price, line.qty), taxed: line.taxed ?? 0 })), taken.off, fee, rates), tip, rates });
   const when = (mailed: boolean): { at: number; end: number } | null | Refused => {
-    if (kept) return slotOf(previous);
+    // 哪几天有 (T155): a day all of it can be had; an order that keeps its time keeps what it has, and takes more of what's had then
+    const items = new Map(book.items.map((item) => [item.id, item]));
+    const fits = (at: number) => lines.every((line) => (kept && previous.lines.some((one) => one.itemId === line.itemId)) || hadAt(items.get(line.itemId) ?? {}, at));
+    if (kept) {
+      const slot = slotOf(previous);
+      return slot && !fits(slot.at) ? refuse("slot") : slot;
+    }
     const plan = book.offer.slots;
     if (!plan || mailed) return null;
     const got = slotFor(plan, raw.slot, now, had.slots ?? NO_SLOTS, null, awayFor(book));
-    return typeof got === "string" ? refuse(got) : got;
+    return typeof got === "string" ? refuse(got) : fits(got.at) ? got : refuse("slot");
   };
   if (raw.how === "pickup") {
     const point = (kept && previous.point) || book.points.find((p) => p.id === raw.pickupId);

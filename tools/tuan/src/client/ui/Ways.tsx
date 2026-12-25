@@ -308,9 +308,10 @@ export function TimedGood({ pickup, filtered, ...props }: Parameters<typeof Good
   const now = Date.now();
   const soon = closesAt > now && closesAt - now <= 86_400_000;
   const day = slotDayWords(vancouverDay(closesAt), vancouverDay(now)).top;
-  // (its first time free, in a few words; where the shop sets none, nothing: the good's own page says to ask)
+  // (its first time free, in a few words; where the shop sets none, nothing: the good's own page says to ask. One that's had
+  // on some days only says which, T155)
   const when = [
-    pickup.slot && t("pickupAt", { when: `${shortWeekday(vancouverDay(pickup.slot.at))} ${clockOf(pickup.slot.at)}` }),
+    pickup.slot && !props.good.days && t("pickupAt", { when: `${shortWeekday(vancouverDay(pickup.slot.at))} ${clockOf(pickup.slot.at)}` }),
     soon && t("orderBefore", { when: `${day} ${clockOf(closesAt)}` }),
   ].filter((line): line is string => !!line);
   return Good({ ...props, when });

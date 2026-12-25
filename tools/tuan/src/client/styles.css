@@ -2507,6 +2507,15 @@ html[data-merchant] .rates button.tab[aria-pressed="true"]::before {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* …a choice that's a button, and goes on (哪几天有, T155: which day's to order first) */
+button.choice {
+  align-items: center;
+  width: 100%;
+  text-align: start;
+}
+button.choice .choice-what {
+  flex: 1;
+}
 .sum-lines {
   display: flex;
   flex-direction: column;

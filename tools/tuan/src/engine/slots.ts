@@ -154,6 +154,8 @@ export function momentText(at: number, lang: "zh" | "en"): string {
   return lang === "zh" ? `${month}月${date}日 周${WEEK_ZH[week]} ${clockOf(at)}` : `${WEEK_EN[week]} ${MONTH_EN[month - 1]} ${date}, ${clockOf(at)}`;
 }
 
+/** A day of the week, 0 Sunday to 6: "周六", "Sat". */
+export const weekdayName = (day: number, lang: "zh" | "en"): string => (lang === "zh" ? `周${WEEK_ZH[day]}` : WEEK_EN[day]);
 /** A Vancouver day: "12月12日 周六", "Sat Dec 12". */
 export function dayWords(day: string, lang: "zh" | "en"): string {
   const [, month, date] = day.split("-").map(Number);

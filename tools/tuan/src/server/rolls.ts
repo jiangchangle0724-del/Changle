@@ -9,7 +9,7 @@ import { nextUpMessage } from "../engine/push";
 import { heldWhy, nextInput, nextTimes, QUIET_MAX, ROLL_WITHIN, weeklyIn, type HeldWhy, type KeptWeekly } from "../engine/rolls";
 import { missed } from "./faults";
 import { sendPushes, subsOf } from "./push";
-import { insertOffer, loadBook, membersOf, offerByKey, pointDoors, readDailies, readMeals, readPacks, readTaxed } from "./store";
+import { insertOffer, loadBook, membersOf, offerByKey, pointDoors, readDailies, readMeals, readOnDays, readPacks, readTaxed } from "./store";
 import { wordsDue } from "./words";
 
 type Row = Record<string, unknown>;
@@ -35,7 +35,7 @@ export function readNew(input: Record<string, unknown> | null, now: number): { o
   const read = readOffer(input, now);
   if (!read.ok) return read;
   if (!readAreas(input, read.offer.points)) return { ok: false, error: "place" };
-  if (!readPacks(input, read.offer.items) || !readMeals(input, read.offer.items) || !readTaxed(input, read.offer.items) || !readDailies(input, read.offer.items, [], false)) return { ok: false, error: "item" };
+  if (!readPacks(input, read.offer.items) || !readMeals(input, read.offer.items) || !readTaxed(input, read.offer.items) || !readDailies(input, read.offer.items, [], false) || !readOnDays(input, read.offer.items, [], false)) return { ok: false, error: "item" };
   return read;
 }
 

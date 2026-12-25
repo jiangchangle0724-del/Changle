@@ -26,6 +26,7 @@ import { MULTI_CHOICES, multiKey, type Multi } from "../../engine/multi";
 import { aloneCents, MEAL_LINES_MAX, MEAL_NAME_MAX, MEAL_QTY_MAX, type MealLine } from "../../engine/meal";
 import { SALE_MAX_MS, type Sale } from "../../engine/sale";
 import type { Weekly } from "../../engine/rolls";
+import { daysText } from "../../engine/days";
 import { readSlotPlan, SLOT_LENGTHS, slotDays, type SlotPlan } from "../../engine/slots";
 import { fromField, toField } from "../../engine/time";
 import { autoTitle, isAutoTitle } from "../../engine/title";
@@ -38,6 +39,7 @@ import { soldBy } from "../i18n-my";
 import { shopLink } from "./ShopPoster";
 import { IconBell, IconCheck, IconClose, IconCopy, IconNext, IconPhoto, IconPlus, money, priceText, qtyText, Sheet, Skeleton, svg, Toast, useLang, useTitle } from "./common";
 import { DailyTick } from "./Daily";
+import { daysOf } from "./Days";
 import { codeTerms, multiText, spendText } from "./Deals";
 import { DoorField } from "./DoorField";
 import { WeeklyPart } from "./EveryWeek";
@@ -102,6 +104,8 @@ interface ItemDraft {
   meal?: MealLine[];
   /** 税 (T73): GST 1, PST 2 as ticked; null or none: the shop's usual way */
   taxed?: number | null;
+  /** 哪几天有 (T155, src/engine/days.ts): of a shop's own goods; none or empty: every day */
+  days?: number[];
   /** 每天自动补 (T126): as much of it again every morning (a shop's own goods only), or null */
   daily?: number | null;
 }
@@ -609,10 +613,12 @@ const USUAL_WORDS = { each: "sellEach", box: "sellBox", portion: "sellPortion" }
  * One item. `from`: a new one written from another (its next option): everything but the option and
  * what its orders hold. `onAgain`: keep this one, and write the next option of the same good.
  */
-function ItemSheet({ slug, tax, kind, ai, cover, daily, item, from, previous, sections, goods, canUp, canDown, onSave, onAgain, onNext, onRemove, onMove, onClose }: {
+function ItemSheet({ slug, tax, kind, ai, cover, daily, plan, item, from, previous, sections, goods, canUp, canDown, onSave, onAgain, onNext, onRemove, onMove, onClose }: {
   slug: string;
-  /** what's sold any day: as much of it may be there again every morning (T126) */
+  /** what's sold any day: as much of it may be there again every morning (T126), or it's had on some days only (T155) */
   daily: boolean;
+  /** …and the times buyers book, null where they book none */
+  plan: SlotPlan | null;
   /** 税 (T73): what the shop charges, and its kind for its usual way */
   tax?: ShopTax;
   kind: ShopKind;
@@ -665,6 +671,10 @@ function ItemSheet({ slug, tax, kind, ai, cover, daily, item, from, previous, se
   const [taxed, setTaxed] = useState<number | null>(() => was?.taxed ?? null);
   // 每天自动补 (T126), for what the shop sells any day
   const [dailyOn, setDailyOn] = useState(() => was?.daily != null);
+  // 哪几天有 (T155): the days tapped; none (or all): every day
+  const [onDays, setOnDays] = useState<number[]>(() => was?.days ?? []);
+  const someDays = onDays.length > 0 && onDays.length < 7;
+  const shutDays = plan ? onDays.filter((day) => !plan.days.includes(day)) : [];
   const taxBits = goodTaxes(taxed, tax, kind);
   // asked for the next option while this one has none: it needs one first
   const [noOption, setNoOption] = useState(false);
@@ -848,7 +858,7 @@ function ItemSheet({ slug, tax, kind, ai, cover, daily, item, from, previous, se
       });
       return null;
     }
-    return { ...(item?.id ? { id: item.id, used: item.used, sold: item.sold } : {}), section: typed.section.trim(), name: typed.name.trim(), variant: typed.variant.trim(), pack: typed.pack.trim(), detail: typed.detail.trim(), photo, photos: more, price, compareAt, sale: selling && salePrice !== null && saleFrom !== null && saleUntil !== null ? { price: salePrice, from: saleFrom, until: saleUntil } : null, multi: byWeight ? null : (MULTI_CHOICES.find((one) => multiKey(one) === typed.multi) ?? (typed.multi === multiKey(was?.multi ?? null) ? (was?.multi ?? null) : null)), unit: typed.unit, step, least, stock, perBuyer, case: size, allergens: typed.allergens.trim(), meal: mealOn && !byWeight && mealLines ? mealLines : [], taxed, daily: each ?? null };
+    return { ...(item?.id ? { id: item.id, used: item.used, sold: item.sold } : {}), section: typed.section.trim(), name: typed.name.trim(), variant: typed.variant.trim(), pack: typed.pack.trim(), detail: typed.detail.trim(), photo, photos: more, price, compareAt, sale: selling && salePrice !== null && saleFrom !== null && saleUntil !== null ? { price: salePrice, from: saleFrom, until: saleUntil } : null, multi: byWeight ? null : (MULTI_CHOICES.find((one) => multiKey(one) === typed.multi) ?? (typed.multi === multiKey(was?.multi ?? null) ? (was?.multi ?? null) : null)), unit: typed.unit, step, least, stock, perBuyer, case: size, allergens: typed.allergens.trim(), meal: mealOn && !byWeight && mealLines ? mealLines : [], taxed, daily: each ?? null, days: someDays ? onDays : [] };
   }
   function saveItem(one: ItemDraft, save: (item: ItemDraft) => void) {
     if (!one.id && aiKey.current) one.aiKey = aiKey.current;
@@ -1038,6 +1048,22 @@ function ItemSheet({ slug, tax, kind, ai, cover, daily, item, from, previous, se
             {t("editAgainOption")}
           </button>
         </Fold>
+        {/* 哪几天有 (T155): what's made on some days only, of what's sold any day */}
+        {daily && (
+          <Fold title={t("gdDays")} says={someDays ? daysText(onDays, getLang()) : t("gdDaysAll")}>
+            <div class="week" role="group" aria-label={t("gdDays")}>
+              {WEEK.map((day) => (
+                <button type="button" key={day} class="week-day" aria-pressed={onDays.includes(day)} onClick={() => setOnDays(onDays.includes(day) ? onDays.filter((one) => one !== day) : [...onDays, day].sort((a, b) => a - b))}>
+                  {weekName(day)}
+                </button>
+              ))}
+            </div>
+            <p class="hint">{t("gdDaysHint")}</p>
+            {someDays && !plan && <p class="hint">{t("gdDaysNoTimes")}</p>}
+            {someDays && plan && shutDays.length > 0 && <p class="problem">{t("gdDaysShut", { days: daysText(shutDays, getLang()) })}</p>}
+            {someDays && plan && !shutDays.length && plan.ahead < 7 && <p class="hint">{t("gdDaysAhead", { n: plan.ahead })}</p>}
+          </Fold>
+        )}
         <Fold title={t("gdDeals")} says={says.deals} wrong={!!(wrong.compareAt || wrong.salePrice || wrong.saleTimes)}>
           {/* its price before (划线价): buyers see it struck through, and what they save */}
           <Field label={t("editCompareAt")} problem={wrong.compareAt} hint={t("editCompareAtHint")}>
@@ -1916,7 +1942,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
       <Rows
         list={draft.items}
         what={(item) => fullName({ name: item.name, variant: item.variant ?? "" })}
-        more={(item) => [priceText(item.price, item.unit), item.compareAt ? t("editRowCompare", { m: money(item.compareAt) }) : "", item.sale && item.sale.until > Date.now() ? t("editRowSale", { m: money(item.sale.price) }) : "", item.multi ? multiText(item.multi) : "", item.section, item.stock === null ? "" : t("editRowStock", { n: amountOf(item.unit, nowOf(item.stock, item.sold ?? 0) ?? 0) }), item.daily ? t("dailyEach", { n: amountOf(item.unit, item.daily) }) : "", item.case == null ? "" : t("editRowCase", { n: qtyText(item.unit, item.case) })].filter(Boolean).join(" · ")}
+        more={(item) => [priceText(item.price, item.unit), item.compareAt ? t("editRowCompare", { m: money(item.compareAt) }) : "", item.sale && item.sale.until > Date.now() ? t("editRowSale", { m: money(item.sale.price) }) : "", item.multi ? multiText(item.multi) : "", item.section, item.stock === null ? "" : t("editRowStock", { n: amountOf(item.unit, nowOf(item.stock, item.sold ?? 0) ?? 0) }), item.daily ? t("dailyEach", { n: amountOf(item.unit, item.daily) }) : "", daysOf(item), item.case == null ? "" : t("editRowCase", { n: qtyText(item.unit, item.case) })].filter(Boolean).join(" · ")}
         photo={(item) => item.photo}
         empty={t("editNoItems")}
         add={t("editAddItem")}
@@ -2345,6 +2371,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
               ai={home.page?.ai}
               cover={mine?.cover}
               daily={store}
+              plan={draft.slotsOn ? planOf(draft) : null}
               key={`${sheet.at}:${sheet.after}`}
               item={sheet.at === null ? null : draft.items[sheet.at]}
               from={sheet.from}

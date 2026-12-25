@@ -22,6 +22,7 @@ import { SOLD_SHOWN } from "../../engine/hot";
 import { POSTCODE_RE } from "../../engine/order";
 import { fullName, weighed, type How } from "../../engine/types";
 import { isAway } from "../../engine/away";
+import { timesFor } from "../../engine/days";
 import { clockOf, dayWords, type SlotDay } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import { shutLast, signedIn, signInAt, signInFirst } from "../../../../../site/src/lib/door";
@@ -34,6 +35,7 @@ import { flyToCart, growInto } from "./fly";
 import { tick as felt } from "./haptic";
 import { CartLines } from "./CartLines";
 import { CodeField, codeTrouble, DealLines, FillUp, multiText, Perks, SpendNudge } from "./Deals";
+import { Apart, dayAsked, daysOf, LeftOut, SomeDays } from "./Days";
 import { firstFree, Slip } from "./Slip";
 import { DemoBanner, InviteFrom, SmallPicture, useInvite } from "./ShopParts";
 import { TicketHead } from "./Ticket";
@@ -158,6 +160,11 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
     });
   };
   const leaveCheckout = () => (alone ? history.back() : setCheckout(false));
+  // 哪几天有 (T155): goods left out of the order being made, that are never had on the days of the rest: they stay in the cart
+  const [later, setLater] = useState<readonly string[]>([]);
+  useEffect(() => {
+    if (!checkout) setLater([]);
+  }, [checkout]);
   const [toast, setToast] = useState<{ text: string; undo?: Cart } | null>(null);
   // 拼单: opened from a friend's link, whose it is (an order being changed asks nothing)
   const invite = useInvite(changeCode ? null : offerId);
@@ -377,7 +384,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
   const requested = again ? Object.fromEntries(again.map((line) => [line.itemId, line.qty])) : {};
   const available = again && open ? mergeCart({}, requested, page.items) : {};
   const proposed = again || direct ? mergeCart(cart, available, page.items) : cart;
-  const basket = priceCart(page.items, proposed, page.deals);
+  const basket = priceCart(page.items, later.length ? Object.fromEntries(Object.entries(proposed).filter(([id]) => !later.includes(id))) : proposed, page.deals);
   const { lines, left, total: pay, pieces, estimate } = basket;
   const heldOf = (item: PublicItem) => held.get(item.id) ?? 0;
 
@@ -463,6 +470,8 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
       <Checkout
         page={page}
         basket={basket}
+        later={page.items.filter((item) => later.includes(item.id))}
+        onLater={changeCode ? undefined : setLater}
         direct={direct}
         repeat={screen === "repeat"}
         onSubmitOrder={() => setToast(null)}
@@ -995,6 +1004,7 @@ function ItemRow({ item, store, options, qtyOf, onChoose, qty, before, room, ope
           <Was price={item.price} compareAt={item.compareAt} tag={!gone} />
           {!gone && <SaleTag sale={item.sale} />}
           {!gone && item.multi && <span class="item-tag item-tag-deal">{multiText(item.multi)}</span>}
+          {item.days && <span class="item-tag">{daysOf(item)}</span>}
           {item.least > item.step && <span class="item-tag">{t("leastLine", { n: qtyText(item.unit, item.least) })}</span>}
           {item.perBuyer !== null && <span class="item-tag">{t(store ? "perBuyerDay" : "perBuyer", { n: qtyText(item.unit, item.perBuyer) })}</span>}
           {gone ? <span class="item-tag item-tag-warn">{t(item.daily ? "soldOutToday" : "soldOut")}</span> : item.left !== null && item.left <= 5 * MILLI && <span class="item-tag item-tag-warn">{t("left", { n: qtyText(item.unit, item.left) })}</span>}
@@ -1102,6 +1112,7 @@ function Look({ from, item, options, qtyOf, onChoose, qty, before, open, gone, c
           </strong>
         <span>{priceSuffix(item.unit)}</span>
         <Was price={item.price} compareAt={item.compareAt} tag={!gone} />
+        {item.days && <span class="item-tag">{daysOf(item)}</span>}
         {gone && <span class="item-tag item-tag-warn">{t(item.daily ? "soldOutToday" : "soldOut")}</span>}
         {!gone && item.daily && <span class="item-tag">{t("dailyEach", { n: amountOf(item.unit, item.daily) })}</span>}
       </p>
@@ -1303,10 +1314,10 @@ function StepTitle({ id, done, children }: { id?: string; done: boolean; childre
  * picked day's times in a grid; a full one can't be picked, nor one found taken up a moment ago. An
  * order being changed keeps its own time, even one too soon to book now. No days: it says so.
  */
-function SlotPicker({ title, days, now, picked, kept, takenUp, problem, onPick }: { title: string; days: readonly SlotDay[]; now: number; picked: number | null; kept: { at: number; end: number } | null; takenUp: ReadonlySet<number>; problem: string | null; onPick: (at: number) => void }) {
+function SlotPicker({ title, days, now, first, none, picked, kept, takenUp, problem, onPick, children }: { title: string; days: readonly SlotDay[]; now: number; /** the day to start at, where it's one of them */ first: string | null; /** in place of the words for no days */ none: ComponentChildren; picked: number | null; kept: { at: number; end: number } | null; takenUp: ReadonlySet<number>; problem: string | null; onPick: (at: number) => void; children: ComponentChildren }) {
   const today = vancouverDay(now);
   const keptShown = kept && !days.some((day) => day.slots.some((slot) => slot.at === kept.at)) ? kept : null;
-  const [day, setDay] = useState(() => days.find((one) => one.slots.some((slot) => slot.at === picked))?.day ?? days[0]?.day ?? "");
+  const [day, setDay] = useState(() => days.find((one) => one.slots.some((slot) => slot.at === picked))?.day ?? first ?? "");
   const shown = days.find((one) => one.day === day) ?? days[0];
   const isFull = (slot: SlotDay["slots"][number]) => (slot.full && slot.at !== kept?.at) || takenUp.has(slot.at);
   return (
@@ -1314,13 +1325,14 @@ function SlotPicker({ title, days, now, picked, kept, takenUp, problem, onPick }
       <StepTitle id="slot-title" done={picked !== null}>
         {title}
       </StepTitle>
+      {children}
       {keptShown && (
         <button type="button" class="slot slot-kept" aria-pressed={picked === keptShown.at} onClick={() => onPick(keptShown.at)}>
           {t("slotKept", { when: slotWords(keptShown) })}
         </button>
       )}
       {days.length === 0 && !keptShown ? (
-        <p class="problem">{t("slotNone")}</p>
+        none || <p class="problem">{t("slotNone")}</p>
       ) : (
         days.length > 0 && (
           <>
@@ -1460,6 +1472,8 @@ function Checkout({
   onSubmitOrder,
   page,
   basket,
+  later,
+  onLater,
   onPrivacy,
   changing,
   typed,
@@ -1476,6 +1490,9 @@ function Checkout({
   repeat: boolean;
   onSubmitOrder: () => void;
   basket: ReturnType<typeof priceCart<PublicItem>>;
+  /** 哪几天有 (T155): the goods of the cart left for another order; leaving these for one (an order being changed can't) */
+  later: readonly PublicItem[];
+  onLater?: (ids: readonly string[]) => void;
   onPrivacy: (form: Typed) => void;
   changing: OrderPage | null;
   typed: Typed | null;
@@ -1629,7 +1646,10 @@ function Checkout({
   const toFree = rule && fee > 0 && rule.freeFrom !== null ? rule.freeFrom - goods : 0;
   // what comes off, as the server will reckon it: each good's 多件优惠 (above), then on what's left the 满减 it reaches and the code (from its minimum)
   const discounts = basket.discounts(code ? { kind: "code", ...code, uses: null, once: false, shown: false } : null);
-  const selected = page.slots?.flatMap((day) => day.slots).find((slot) => slot.at === form.slot);
+  // (哪几天有, T155: the times all of it can be had at)
+  const items = lines.map(({ item }) => item);
+  const times = timesFor(page.slots ?? [], items);
+  const selected = times.flatMap((day) => day.slots).find((slot) => slot.at === form.slot);
   const slot = keeping ? kept : booking && selected ? { at: selected.at, end: selected.end } : null;
   // 税和小费 (T73): as the server will reckon them, on the goods after what comes off
   const shopTax = page.shop.pays?.tax;
@@ -1833,15 +1853,19 @@ function Checkout({
           </p>
         )}
         {how !== "pickup" && rule && short > 0 && !problems.where && <p class="problem">{t("short", { m: money(short) })}</p>}
+        {/* (no times to book here: which days, to go by when they settle one) */}
+        {!booking && how !== "post" && <SomeDays goods={items} />}
       </section>}
 
       {/* 预约时间: a day, then a time (full ones can't be picked); what's mailed books none */}
       {!review && booking && (
         <SlotPicker
           title={t(how === "pickup" ? "slotPickup" : "slotDelivery")}
-          days={page.slots ?? []}
+          days={times}
           now={page.now}
-          picked={form.slot}
+          first={dayAsked(page.shop.slug)}
+          none={page.slots?.length && !times.length ? <Apart days={page.slots.filter((day) => day.slots.some((slot) => !slot.full))} goods={items} onLeave={onLater} /> : null}
+          picked={selected || kept ? form.slot : null}
           kept={kept}
           takenUp={takenUp}
           problem={problems.slot ?? null}
@@ -1850,7 +1874,10 @@ function Checkout({
             felt();
             if (how === "pickup" && sheet.current) focusNext(sheet.current, ".checkout-name, .who-card");
           }}
-        />
+        >
+          <SomeDays goods={items} />
+          <LeftOut goods={later} onBack={() => onLater?.([])} />
+        </SlotPicker>
       )}
 
       <section class="checkout-part">

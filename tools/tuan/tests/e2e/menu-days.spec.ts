@@ -1,0 +1,144 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { weekdayOf } from "../../src/engine/slots.ts";
+import { SESSION } from "../accounts.ts";
+import { fits, offerOf, phone, putAway, shopOf, still, typeWho, unfold } from "./help.ts";
+
+test.afterEach(putAway);
+
+// 哪几天有 (T155): a home kitchen's soup is made on Tuesdays and Thursdays, its rice at the weekend, its pork any day. Buyers
+// see which, look at what a day has, and order for a day that has it all. Made-up people only.
+
+const [SOUP, RICE, PORK] = ["冬瓜排骨汤", "腊味糯米鸡", "梅菜扣肉"];
+const HOURLY = { days: [0, 1, 2, 3, 4, 5, 6], from: 0, to: 1440, length: 60, cap: 0, lead: 0, ahead: 8 };
+const kitchen = (request: APIRequestContext, slots: unknown = HOURLY) => shopOf(request, "kitchen", [SOUP, RICE, PORK], { 0: { days: [2, 4] }, 1: { days: [0, 6] } }, { slots });
+const clean = async (page: Page, part: string) => {
+  await still(page);
+  expect((await new AxeBuilder({ page }).include(part).analyze()).violations.map((one) => `${one.id}: ${one.nodes.map((node) => node.target).join(" ")}`)).toEqual([]);
+};
+const tile = (page: Page, name: string) => page.locator(".good-cell", { has: page.locator(".good-name", { hasText: name }) });
+const days = (page: Page) => page.getByRole("group", { name: "哪天要" });
+/** The first day that can be booked that's one of these weekdays, and what its button says. */
+async function dayOn(request: APIRequestContext, id: string, weekdays: number[]): Promise<{ day: string; label: string }> {
+  const { slots } = await offerOf(request, id);
+  const at = slots!.findIndex(({ day }) => weekdays.includes(weekdayOf(day)));
+  const { day } = slots![at];
+  const [, month, date] = day.split("-").map(Number);
+  return { day, label: at < 2 ? ["今天", "明天"][at] : `周${"日一二三四五六"[weekdayOf(day)]} ${month}/${date}` };
+}
+/** The days checkout offers, as weekdays. */
+const offered = async (page: Page) => (await page.locator(".slot-day span").allInnerTexts()).map((date) => {
+  const [month, day] = date.match(/\d+/g)!.map(Number);
+  const year = new Date(Date.now() - 7 * 3_600_000).getUTCFullYear();
+  return weekdayOf(`${month < 3 && new Date().getUTCMonth() > 9 ? year + 1 : year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`);
+});
+
+test("a menu by the day: each good says when it's had, a day tapped shows what that day has, and checkout is for the days of what's picked", async ({ browser, request }) => {
+  const { slug, id } = await kitchen(request);
+  const { label } = await dayOn(request, id, [2, 4]);
+  const page = await phone(browser);
+  await page.goto(`/tuan/s/${slug}`);
+  await expect(tile(page, SOUP)).toContainText("周二、周四有");
+  await expect(tile(page, RICE)).toContainText("周六、周日有");
+  await expect(tile(page, PORK)).not.toContainText("有");
+  await clean(page, "#app");
+  await fits(page, "a shop whose goods are had on some days");
+  await days(page).getByRole("button", { name: label, exact: true }).click();
+  await expect(tile(page, RICE)).toHaveCount(0);
+  await expect(tile(page, SOUP)).toBeVisible();
+  await expect(tile(page, PORK)).toBeVisible();
+
+  // its page: when it's had, and the first time on one of those days; back, the day is still the one picked
+  await tile(page, SOUP).locator("a.good").click();
+  await expect(page.locator(".detail-price")).toContainText("周二、周四有");
+  await expect(page.locator(".slip-date")).toHaveText(new RegExp(`^${Number((await dayOn(request, id, [2, 4])).day.split("-")[1])}月`));
+  await fits(page, "a good that's had on some days");
+  await page.goBack();
+  await expect(days(page).getByRole("button", { name: label, exact: true })).toHaveAttribute("aria-pressed", "true");
+  for (const name of [SOUP, PORK]) await tile(page, name).locator("button.add").click();
+  await page.locator(".dock-cart").click();
+  await expect(page.locator(".cart-line", { hasText: SOUP })).toContainText("周二、周四有");
+  await page.getByRole("dialog").getByRole("link", { name: /^去结算/ }).click();
+
+  // only its days, the one picked on the menu first
+  await expect(page.locator(".slot-day").first()).toBeVisible();
+  expect(new Set(await offered(page))).toEqual(new Set([2, 4]));
+  await expect(page.locator('.slot-day[aria-pressed="true"]')).toContainText(label.split(" ")[0]);
+  await expect(page.locator("section[aria-labelledby='slot-title']")).toContainText(`不是每天都有：${SOUP}（周二、周四）`);
+  await fits(page, "checkout for some days");
+  await page.locator("label.choice", { hasText: "温哥华西区" }).click();
+  await page.locator(".slot:enabled").last().click();
+  await typeWho(page, "测试", "604 555 0142");
+  await page.locator(".dock button[type='submit']").click();
+  await expect(page).toHaveURL(/\/tuan\/o\/[2-9A-HJKMNP-Z]{6}/);
+});
+
+test("never had on the same day: which day first, the rest wait in the cart, and are next", async ({ browser, request }) => {
+  const { slug, id } = await kitchen(request);
+  const page = await phone(browser);
+  await page.goto(`/tuan/s/${slug}`);
+  for (const name of [SOUP, RICE, PORK]) await tile(page, name).locator("button.add").click();
+  await page.locator(".dock").getByRole("link", { name: "去结算" }).click();
+  const when = page.locator("section[aria-labelledby='slot-title']");
+  await expect(when).toContainText("没有哪天能同时有这几样");
+  const parts = when.locator("button.choice");
+  await expect(parts).toHaveCount(2);
+  await clean(page, "#app");
+  await fits(page, "goods for two orders");
+  await parts.filter({ hasText: RICE }).click();
+  await expect(when).toContainText(`${SOUP} 留在购物车里，下一单再订。`);
+  expect(new Set(await offered(page))).toEqual(new Set([0, 6]));
+  // (put back, it's as it was)
+  await when.getByRole("button", { name: "放回这单" }).click();
+  await expect(parts).toHaveCount(2);
+  await parts.filter({ hasText: RICE }).click();
+  await clean(page, "#app");
+  await fits(page, "one of two orders");
+  await page.locator("label.choice", { hasText: "温哥华西区" }).click();
+  await page.locator(".slot:enabled").last().click();
+  await typeWho(page, "测试", "604 555 0143");
+  await page.locator(".dock button[type='submit']").click();
+  await expect(page).toHaveURL(/\/tuan\/o\/[2-9A-HJKMNP-Z]{6}/);
+  await expect(page.locator("#app")).toContainText(RICE);
+  // the soup is still in the cart, a tap from its own order
+  await page.locator(".dock-ink").getByRole("link", { name: "接着下单" }).click();
+  await expect(page.locator(".slot-day").first()).toBeVisible();
+  expect(new Set(await offered(page))).toEqual(new Set([2, 4]));
+  await expect(page.locator("form")).not.toContainText(PORK);
+});
+
+test("a merchant taps the days a good is made; days no time can be booked for are said, and buyers see the rest", async ({ browser, request }) => {
+  const { slug, id } = await kitchen(request, { ...HOURLY, days: [1, 2, 3, 4, 5], ahead: 3 });
+  const page = await phone(browser, { session: SESSION.leader });
+  await page.goto(`/tuan/my/t/${id}/edit`);
+  const row = page.locator(".row-btn", { hasText: PORK });
+  await row.click();
+  const sheet = page.getByRole("dialog");
+  await unfold(page, "哪几天有");
+  await expect(sheet.locator("details.fold", { hasText: "哪几天有" })).toContainText("每天都有");
+  await sheet.getByRole("button", { name: "周五", exact: true }).click();
+  await expect(sheet).toContainText("现在顾客最多只能约到 3 天内");
+  await sheet.getByRole("button", { name: "周六", exact: true }).click();
+  await expect(sheet).toContainText("你的预约时间没有周六，顾客约不到");
+  await sheet.getByRole("button", { name: "周六", exact: true }).click();
+  await clean(page, "[role='dialog']");
+  await fits(page, "the days a good is made");
+  await sheet.getByRole("button", { name: "确定" }).click();
+  await expect(row).toContainText("周五有");
+  await page.getByRole("button", { name: "保存" }).click();
+  await expect.poll(async () => (await offerOf(request, id)).items.map((item) => item.days)).toEqual([[2, 4], [0, 6], [5]]);
+  await page.goto(`/tuan/s/${slug}`);
+  await expect(tile(page, PORK)).toContainText("周五有");
+});
+
+test("where no times are booked, the days are said, and the two of them settle one", async ({ browser, request }) => {
+  const { slug, id } = await kitchen(request, null);
+  const page = await phone(browser);
+  await page.goto(`/tuan/s/${slug}`);
+  // (a week of days to look at)
+  await expect(days(page).getByRole("button")).toHaveCount(8);
+  for (const name of [SOUP, RICE]) await tile(page, name).locator("button.add").click();
+  await page.goto(`/tuan/t/${id}?go=checkout`);
+  await expect(page.locator("form")).toContainText(`不是每天都有：${SOUP}（周二、周四）、${RICE}（周六、周日）`);
+  await expect(page.locator(".slot-day")).toHaveCount(0);
+});
