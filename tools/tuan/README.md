@@ -1165,6 +1165,15 @@ what they have in mind, the shop names a price, and only a yes to that price mak
   One said yes to is a sale on that day (`customs.agreed_at`), in the sales report, among its goods and in the week's
   numbers. Once it's collected, whoever asked for it can say how it was.
 
+## 字调大了
+
+Many people here have made the words bigger in WeChat (设置 → 字体大小, or 关怀模式), older ones most of all. On an iPhone WeChat
+writes a percentage on the page's body, on Android it does the same to every font from outside: each font grows, and
+nothing else does. A line of ours used to take the iPhone's back; since T161 (2026-12-25) both are let be, and the pages
+hold: at 140% nothing is cut off, no word lies over another and no page is wider than the phone, in both languages
+(`tests/e2e/big-text.spec.ts`, which puts the percentage where WeChat does). So a box that holds words has no height or
+width of its own that counts on their size: `min-width`, `min-height` and wrapping, and `white-space: nowrap` only where it may end in "…".
+
 ## 买家页在电脑上
 
 Every buyer's page was a phone's, 560 px down the middle of a white screen. From 900 px (T99, the last section of
@@ -2327,7 +2336,8 @@ on home: `ui/Top.tsx`; the merchant's page, **推上首页**: `ui/MyTop.tsx` at 
   and those placed by the shop's own people don't count (`orders.own`, set as an order goes in). One that's sold out,
   not taking orders or without a picture stands aside for the next. Up to three lead the row, each with its place on a
   medal and how many bought it.
-- **What's promoted** comes next: twelve places a day, each marked 推广. Any shop shown on home takes them up to 14 days ahead (today the
+- **What's promoted** comes next: twelve places a day, each marked 推广 beside its shop's name (as an example shop's goods are
+  marked 示例, in every row on home: `asideOf`). Any shop shown on home takes them up to 14 days ahead (today the
   first), two goods a shop a day, only goods with a picture that can be had. Nine are anybody's; three are kept for
   members, who may use three a month when a day is full; what's left on the day itself is anybody's. A place is taken
   in the statement that counts them, so two merchants can't both have the last.

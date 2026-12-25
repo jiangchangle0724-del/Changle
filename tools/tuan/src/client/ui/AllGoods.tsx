@@ -11,7 +11,7 @@ import { getGoods, goodsRead } from "../api";
 import { t } from "../i18n";
 import { tilesOf } from "./Good";
 import { QuickGood } from "./Quick";
-import { TileMark } from "./Top";
+import { asideOf } from "./Top";
 
 type OneGood = GoodsPage["goods"][number];
 /** How long a page that came is good for when home is opened again: its prices, what's left. */
@@ -114,7 +114,7 @@ export function AllGoods({ first, coming, failed, onRetry, query, above, timed, 
             options={options}
             offerId={good.offerId}
             shop={good.store ? good.shop.name : `${good.shop.name} · ${t("searchGroup")}`}
-            badge={<TileMark said={undefined} demo={demo.has(good.shop.slug)} />}
+            aside={asideOf(undefined, demo.has(good.shop.slug))}
             color={colors.get(good.shop.slug)}
             wide
           />
