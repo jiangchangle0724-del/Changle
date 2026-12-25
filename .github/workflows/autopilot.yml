@@ -1,8 +1,9 @@
 # The autopilot (site/scripts/autopilot) on GitHub's machines, many tables at once: put the label `autopilot` on a pull
 # request, or run it by hand on main (Actions > autopilot > Run workflow). Every game at a table of ten with an iPhone
 # mirrored to the TV, again in English on the smallest phone, every game with things going wrong in the middle of it,
-# every one-phone game, a whole evening at one table, and the styles a screen asks for and never loads. What each game
-# did is in the job's log, pictures of the big screen and the host's phone in the run's artifacts (`gh run download`).
+# every one-phone game and every way out of it, a whole evening at one table, and the styles a screen asks for and never
+# loads. What each game did is in the job's log, pictures of the big screen and the host's phone in the run's artifacts
+# (`gh run download`).
 # It plays on servers of its own, never on changle.ca. Nothing here blocks a merge.
 name: autopilot
 
@@ -46,6 +47,8 @@ jobs:
           - SHARD=2/2 node scripts/autopilot/solo.mjs 60
           - SHARD=1/2 IN=en PHONE=320x568 ENGINE=chromium node scripts/autopilot/solo.mjs 60
           - SHARD=2/2 IN=en PHONE=320x568 ENGINE=chromium node scripts/autopilot/solo.mjs 60
+          - node scripts/autopilot/ways.mjs 4
+          - ENGINE=chromium node scripts/autopilot/ways.mjs 4
           - SIT=6 node scripts/autopilot/evening.mjs 35
           - SHARD=1/2 node scripts/autopilot/bare.mjs 40
           - SHARD=2/2 node scripts/autopilot/bare.mjs 40

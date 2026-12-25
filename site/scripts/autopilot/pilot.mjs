@@ -102,7 +102,9 @@ export async function start(host, game) {
   // (the one that is on the table already only has 开始 on its card, or 再来一局)
   const this_ = host.getByRole("button", { name: /^就玩这个|^Let's play this/ });
   if (await this_.count()) await this_.click({ timeout: 6000 }).catch(() => {});
+  // (the table turns to it first, past the others)
   await host.waitForTimeout(700);
+  await host.waitForFunction((name) => !document.querySelector(".lobby-pick.is-turning") && document.querySelector(".lobby-pick .pick-name")?.innerText.trim() === name, game, { timeout: 8000 }).catch(() => {});
   await host.getByRole("button", { name: /^(开始|再来一局|Start|Play again)/ }).last().click({ timeout: 6000 });
   await host.waitForTimeout(2500);
 }

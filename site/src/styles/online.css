@@ -35,6 +35,13 @@
     display: none;
   }
 }
+/* a phone 320 wide (an iPhone with its display zoomed, too): an English name, in letters this wide, went under the people's button */
+@media (max-width: 359px) {
+  .net-screen > .topbar .bi-title > :first-child:lang(en) {
+    font-size: var(--text-xs);
+    letter-spacing: -0.04em;
+  }
+}
 .table-btn {
   display: inline-flex;
   align-items: center;

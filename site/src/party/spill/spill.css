@@ -435,14 +435,16 @@
 }
 
 /* ------------------------------------------------------------------ the big screen */
+/* (the game's name has the corner above: with ten people the words used to climb into it) */
 .sp-tv-floor {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 26px;
+  gap: 22px;
   width: 100%;
   height: 100%;
+  padding: 96px 40px 24px;
 }
 .sp-tv-floor::before {
   content: "";
@@ -452,8 +454,10 @@
   background: radial-gradient(90% 80% at 50% 60%, color-mix(in oklab, var(--sp-now, transparent) 44%, transparent), transparent);
 }
 .sp-tv-floor h2 {
-  font-size: 68px;
-  line-height: 1.25;
+  font-size: 64px;
+  line-height: 1.2;
+  text-align: center;
+  text-wrap: balance;
 }
 .sp-gear[data-big] {
   min-height: 190px;
@@ -476,9 +480,20 @@
   width: 236px;
   font-size: 30px;
 }
+/* two rows at most: up to ten people, and up to fifteen; and before the start there are the words below as well */
 .sp-tv-bowls[data-many] li {
   width: 200px;
   font-size: 26px;
+}
+.sp-tv[data-phase="ready"] .sp-tv-bowls[data-many] li {
+  width: 164px;
+}
+.sp-tv .sp-tv-bowls[data-crowd] {
+  gap: 14px 18px;
+}
+.sp-tv .sp-tv-bowls[data-crowd] li {
+  width: 158px;
+  font-size: 23px;
 }
 .sp-tv-bowl {
   position: relative;

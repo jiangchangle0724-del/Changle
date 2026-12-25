@@ -384,7 +384,9 @@ function LobbyTable() {
               {zh ? "随便转" : "Surprise us"}
               <Tick />
             </button>
-            {need ? (
+            {/* (while the table turns it goes past games that want more people: 开始 waits, and is nothing else for that moment.
+                It changed into 叫人来 under the finger of whoever was already pressing it, and the QR code came up) */}
+            {need && still ? (
               <button type="button" className="btn btn-primary btn-lg is-short" onClick={frame.openInvite}>
                 <UserPlus size={19} aria-hidden="true" />
                 {zh ? `还差 ${need} 人，叫人来` : `${need} more to play. Invite`}
