@@ -1318,6 +1318,9 @@ before (T104, 2026-12-22, `migrations/0077_tallies.sql`):
   minutes anyway, for what goes by the clock. `onlyNew` in `worker.ts`, `lookAgain` in
   `src/client/api.ts`. Something new that such a page shows, kept in a table of its own, needs a
   trigger of its own.
+* **按下去读过的就算数** (T136): a link of 商家后台 asks for its page's reading as the finger comes down on it, and the
+  page takes that answer, once, within three seconds (`asPressed` in `src/client/api.ts`), as a buyer's page always has
+  (`buyerRead`). Where the answer was in before the finger was up, every page of 商家后台 used to be read twice.
 * **Indexes of only what matters now**: bookings that stand, orders still to be paid or handed over,
   not yet told of, with a code. SQLite takes such an index only when the query says its condition
   word for word; where it might choose another, the query names it (`INDEXED BY`).
