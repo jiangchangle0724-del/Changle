@@ -39,7 +39,7 @@ import { addExpense, addMember, addTransfer, editExpense, inAnyEntry, LEDGER_NAM
 import { asRateText, lastPaidIn, paidInOf, rateText, RECENT, settled, startingRate, todaysRate } from "../src/split/rates";
 import { SESSION_KEY } from "../src/split/net";
 import { historyOf, RESTORE_DAYS, whenText, type Logged } from "../src/split/history";
-import { dayText, isStale, pictureOf, POSTER_URL, stepsPrint, type Made } from "../src/split/picture";
+import { dayText, gathered, isStale, pictureOf, POSTER_URL, stepsPrint, type Made, type Picture } from "../src/split/picture";
 import { FACE_GELS } from "../src/split/paint";
 import { momentOf } from "../src/split/moment";
 import { ticketOf } from "../src/split/ticket";
@@ -852,8 +852,8 @@ const bare = (p: string) => read(p).replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^
     ok(!times.length, `${p}: timings come from tokens${times.length ? ` (found ${times.slice(0, 3).join(", ")})` : ""}`);
     const fonts = (rules.match(/font(-size)?\s*:[^;]+;/g) ?? []).filter((f) => !/var\(--text-/.test(f) && !/font\s*:\s*inherit/.test(f));
     ok(!fonts.length, `${p}: every font size is a step of the scale${fonts.length ? ` (found ${fonts.slice(0, 2).join(" ")})` : ""}`);
-    // (or one the file sets itself, from tokens: split.css's --tone, each person's colour)
-    const unknown = [...new Set([...rules.matchAll(/var\((--[\w-]+)/g)].map((m) => m[1]))].filter((v) => !new RegExp(`${v}\\s*:`).test(read("src/styles/tokens.css")) && !new RegExp(`${v}\\s*:[^;]*var\\(--`).test(rules));
+    // (or one the file sets itself, from tokens: split.css's --tone, each person's colour; or what an iPhone's screen is off by, lib/unstick.ts)
+    const unknown = [...new Set([...rules.matchAll(/var\((--[\w-]+)/g)].map((m) => m[1]))].filter((v) => !new RegExp(`${v}\\s*:`).test(read("src/styles/tokens.css")) && !new RegExp(`${v}\\s*:[^;]*var\\(--`).test(rules) && v !== "--screen-off");
     ok(!unknown.length, `${p}: every token it uses is one tokens.css defines${unknown.length ? ` (not ${unknown.join(", ")})` : ""}`);
     ok(/prefers-reduced-motion/.test(css), `${p}: says what happens with reduced motion`);
     const classes = [...new Set([...rules.matchAll(/\.([a-zA-Z][\w-]*)/g)].map((m) => m[1]))].filter((c) => !/^(split|is|ui)-|^(split|field|field-label)$/.test(c));
@@ -1167,6 +1167,32 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   const pair = addExpense(startLedger("p", "两个人", "CAD", five.members.slice(0, 2)), { id: "x", at: 1, payer: "s", amount: 1000, note: "", split: { how: "equal", among: ["s", "w"] } });
   eq(pictureOf(pair, settlement(pair), "en", at).head, "One transfer and everyone is square", "one transfer");
 
+  // a table of many, by who is paid (Steve's Christmas, 2026-12-25: a row each was four and a half screens for fourteen people)
+  const said = (x: Picture) => [...x.groups.map((g) => `${[g.before, g.who.name, g.after].filter(Boolean).join(" ")} ${g.total}: ${g.rows.map((r) => `${(g.pays ? r.to : r.from).name} ${r.amount}`).join("、")}`), ...x.alone.map((r) => `${r.from.name} > ${r.to.name} ${r.amount}`)];
+  eq(said(p), ["转给 小王 $108.50: Jason $77.50、小李 $31.00", "小李 > Steve $42.50", "小李 > 阿美 $4.00"], "whoever is paid by several, with all they get over who pays it; the others alone");
+  const table = Array.from({ length: 9 }, (_, i) => ({ id: `p${i}`, name: `客${i}` }));
+  const shared = (l: Ledger, id: string, payer: string, amount: number) => addExpense(l, { id, at: 1, payer, amount, note: id, split: { how: "equal", among: table.map((m) => m.id) } });
+  let big: Ledger = startLedger("big", "大桌", "CAD", table);
+  for (const [i, amount] of [36000, 9900, 9000, 8100].entries()) big = shared(big, `e${i}`, `p${i}`, amount);
+  const hub: Ledger = { ...big, hub: "p0" };
+  eq(said(pictureOf(hub, settlement(hub), "zh", at)), ["转给 客0 $350.00: 客4 $70.00、客5 $70.00、客6 $70.00、客7 $70.00、客8 $70.00", "客0 转给 $60.00: 客1 $29.00、客2 $20.00、客3 $11.00"], "都转给一个人: everyone to the one who collects, and what that one passes on");
+  eq(said(pictureOf(hub, settlement(hub), "en", at))[1].slice(0, 14), "客0 pays $60.00", "in English");
+  let [alike, kept, whole] = [0, 0, 0];
+  const dice = (() => { let n = 7; return () => (n = (n * 1103515245 + 12345) % 2147483648) / 2147483648; })();
+  for (let k = 0; k < 400; k++) {
+    let l = startLedger(`r${k}`, "随便", "CAD", table.slice(0, 3 + Math.floor(dice() * 7)));
+    const ids = l.members.map((m) => m.id);
+    for (let i = 0; i < 1 + dice() * 6; i++) l = addExpense(l, { id: `e${i}`, at: 1, payer: ids[Math.floor(dice() * ids.length)], amount: 100 + Math.floor(dice() * 30000), note: "", split: { how: "equal", among: ids } });
+    if (dice() < 0.3) l = { ...l, hub: ids[Math.floor(dice() * ids.length)] };
+    const { steps } = settlement(l);
+    const { groups, alone } = gathered(steps);
+    const line = (s: { from: string; to: string; amount: number }) => `${s.from}>${s.to}:${s.amount}`;
+    if ([...groups.flatMap((g) => g.steps), ...alone].map(line).sort().join() === steps.map(line).sort().join()) alike++;
+    if (groups.every((g) => g.steps.length > 1 && g.steps.every((s) => (g.pays ? s.from : s.to) === g.id))) kept++;
+    if (groups.every((g) => g.pays || steps.filter((s) => s.to === g.id).length === g.steps.length)) whole++;
+  }
+  eq([alike, kept, whole], [400, 400, 400], "four hundred tables: every transfer in one place, under the one it has in common with the rest, and over whoever is paid all that they get");
+
   // out of date: once who pays whom, or how much, is no longer what the picture says
   const made: Made = { at, print: stepsPrint(plan) };
   eq([isStale(made, plan), isStale(undefined, plan)], [false, false], "just made: up to date; never made: nothing to be out of date");
@@ -1338,6 +1364,13 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   eq(sum.spentMost, { who: ["w"], amount: shares("w") }, `whose share came to the most (小王 ${shares("w")}, against 阿美 ${shares("m")} and Steve ${shares("s")})`);
   const pair = summaryOf({ ...start, entries: [{ ...tickets, payer: "w", split: { how: "equal", among: ["m", "w"] } }, { ...tickets, id: "e5", payer: "s", split: { how: "equal", among: ["w", "m"] } }] });
   eq([pair.paidMost, pair.spentMost], [{ who: ["s", "w"], amount: 6000 }, { who: ["w", "m"], amount: 6000 }], "two who came to the same: both, in the roster's order");
+  // fourteen share $1,239.90: odd cents make nobody the one who spent the most
+  const crowd = Array.from({ length: 14 }, (_, i) => ({ id: `c${i}`, name: `客${i}` }));
+  const all14 = { how: "equal" as const, among: crowd.map((m) => m.id) };
+  const big: Ledger = { ...start, members: crowd, entries: [{ ...tickets, payer: "c0", amount: 51660, split: all14 }, { ...tickets, id: "e6", payer: "c1", amount: 72330, split: all14, rot: 1 }] };
+  eq([summaryOf(big).spentMost!.who.length, summaryOf(big).spentMost!.about, summaryLines(big, undefined, "zh").at(-1), summaryLines(big, undefined, "en").at(-1)!.more], [14, true, { term: "花得最多", value: "一样多", more: "每人约 $88.57" }, "about $88.57 each"], "a cent apart is the same: 一样多, about so much each");
+  const dozen: Ledger = { ...big, entries: [...big.entries, { ...tickets, id: "e7", payer: "c0", amount: 12000, split: { how: "equal", among: crowd.slice(2).map((m) => m.id) } }] };
+  eq([summaryLines(dozen, undefined, "zh").at(-1), summaryLines(dozen, undefined, "en").at(-1)!.value], [{ term: "花得最多", value: "12 个人一样多", more: "每人约 $98.57" }, "12 people, the same"], "twelve of them: how many, not a dozen names");
   eq(summaryOf(start), { spent: 0, count: 0, refunds: 0, refunded: 0, tips: 0, tipped: 0, tax: 0, taxed: 0, paidMost: null, spentMost: null }, "nothing spent: nothing to say of anyone");
 }
 

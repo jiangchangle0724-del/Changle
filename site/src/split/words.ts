@@ -366,7 +366,9 @@ export const W = {
   summaryPaidMost: { zh: "付得最多", en: "Paid the most" },
   summarySpentMost: { zh: "花得最多", en: "Spent the most" },
   summaryAllSame: { zh: "一样多", en: "All the same" },
+  summarySomeSame: { zh: "{n} 个人一样多", en: "{n} people, the same" },
   summaryEach: { zh: "每人 {amount}", en: "{amount} each" },
+  summaryEachAbout: { zh: "每人约 {amount}", en: "about {amount} each" },
   nameAnd: { zh: "、", en: ", " },
 
   // inviting friends on changle.ca: from the ledger, and while starting one
@@ -1120,6 +1122,9 @@ export const W = {
   viewGoneBody: { zh: "链接可能不完整，或者换过了，\n也可能账本已经删了。\n请账本里的人再发一个。", en: "The link may be incomplete or changed,\nor the ledger was deleted.\nAsk someone in it to send a new one." },
   picture: { zh: "结清图", en: "The plan" },
   pictureWho: { zh: "{from} 给 {to}", en: "{from} pays {to}" },
+  // on a picture of many transfers: over everyone who pays the same person, and over everyone the same person pays
+  groupTo: { zh: "转给 {who}", en: "To {who}" },
+  groupFrom: { zh: "{who} 转给", en: "{who} pays" },
   posterScan: { zh: "扫码，下回一起记", en: "Scan to split the next one" },
   pictureAsOf: { zh: "{when} 的方案。之后又记了账的话，以两清里的为准。", en: "The plan as of {when}; if more has been recorded since, All Square has the latest." },
   pictureShare: { zh: "发给朋友", en: "Share" },

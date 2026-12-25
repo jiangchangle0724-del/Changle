@@ -44,13 +44,14 @@ export const clockOf = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${Stri
 export function usePlace(v: DjView, now: () => number, every = 500): { at: number; len: number | null } | null {
   const song = v.deck.song;
   const [, tick] = useState(0);
-  const on = !!song && !v.deck.paused;
+  const on = !!song && !song.out && !v.deck.paused;
   useEffect(() => {
     if (!on) return;
     const id = window.setInterval(() => tick((n) => n + 1), every);
     return () => window.clearInterval(id);
   }, [on, every]);
-  if (!song) return null;
+  // (one on YouTube itself, out.ts: it doesn't say)
+  if (!song || song.out) return null;
   const at = Math.max(0, ((v.deck.paused || now()) - song.at) / 1000);
   return { at: song.len ? Math.min(at, song.len) : at, len: song.len ?? null };
 }

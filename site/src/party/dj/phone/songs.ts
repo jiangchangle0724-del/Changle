@@ -8,7 +8,8 @@ import type { YtHit } from "../../../shared/dj/youtube";
 
 /** A song a phone can ask for: `yt`, its video, when it's known; `song`, its number on the site's list;
  *  `local`, a file on the big screen's computer; `again`, one played tonight (its id there). */
-export type Pick = { t: string; a: string; yt?: string; song?: number; local?: string; again?: string };
+/** `out`: YouTube plays it only on its own site or in its app (SongReq `out`) */
+export type Pick = { t: string; a: string; yt?: string; song?: number; local?: string; again?: string; out?: true };
 export const pickId = (p: Pick) => (p.local ? `f:${p.local}` : p.yt ? `y:${p.yt}` : p.song !== undefined ? `s:${p.song}` : `t:${p.t}|${p.a}`);
 
 /** A song on the site's list (or a file on the big screen's computer: `local`), folded for searching. */

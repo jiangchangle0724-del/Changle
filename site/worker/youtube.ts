@@ -9,7 +9,9 @@
  *   GET /api/yt/search?q=WORDS     up to 6 videos that can be embedded (the YouTube Data API: needs the
  *                              owner's YOUTUBE_API_KEY, a Cloudflare secret; { nokey: true } without it,
  *                              { quota: true } once the key's searches for the day are used up); `out`, the
- *                              ones found that can't play here, by name, and why (Dec 24)
+ *                              ones found that can't play here, by id and name, and why (Dec 24). With
+ *                              `&any=1` (Dec 25) the ones kept to YouTube's own site are looked for too
+ *                              (the phones ask it when none that plays here came up: src/party/dj/out.ts)
  *   GET /api/yt/list?id=PLAYLIST   导入歌单 (Steve on Dec 2): a playlist's name and its first 50 videos that
  *                              can be embedded, in its order (three calls of the Data API, a unit each:
  *                              a search costs a hundred; { nokey } and { quota } as for a search)
@@ -49,11 +51,11 @@ async function dataApi(env: Env, what: string, params: Record<string, string>) {
   return { ok: false as const, status: r.status, quota: r.status === 429 || /quota|dailyLimit|rateLimit/i.test(why), gone: r.status === 404 || /playlistNotFound|playlistItemsNotAccessible/i.test(why) };
 }
 /** The videos found, less what can't play here (`out`: those, and why), with their lengths; as they are when YouTube doesn't say. */
-async function lookedAt(env: Env, hits: YtHit[]): Promise<{ hits: YtHit[]; out: { t: string; a: string; why: YtNo }[] }> {
+async function lookedAt(env: Env, hits: YtHit[]): Promise<{ hits: YtHit[]; out: { id: string; t: string; a: string; why: YtNo }[] }> {
   if (!hits.length) return { hits, out: [] };
   const st = await dataApi(env, "videos", { part: "status,contentDetails", id: hits.map((h) => h.id).join(",") });
   if (!st.ok) return { hits, out: [] };
-  return { hits: timed(hits, playableOf(st.data, HERE)), out: hits.flatMap((h) => ((why) => (why ? [{ t: h.t, a: h.a, why }] : []))(whyNot(st.data, h.id, HERE))) };
+  return { hits: timed(hits, playableOf(st.data, HERE)), out: hits.flatMap((h) => ((why) => (why ? [{ id: h.id, t: h.t, a: h.a, why }] : []))(whyNot(st.data, h.id, HERE))) };
 }
 
 /** /yt/info and /yt/search: an answer, or null when the path is neither. */
@@ -97,9 +99,12 @@ export async function youtube(path: string, url: URL, env: Env, ctx: ExecutionCo
   // (no key yet: an answer, not an error, so the phones' consoles stay quiet)
   if (!env.YOUTUBE_API_KEY) return new Response(JSON.stringify({ nokey: true }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
   if (q.length < 2) return send({ error: "q" }, 400);
-  const hit = await cache.match(key);
-  if (hit) return hit;
-  const r = await dataApi(env, "search", { part: "snippet", type: "video", videoEmbeddable: "true", videoSyndicated: "true", maxResults: "6", safeSearch: "moderate", q });
+  const any = url.searchParams.get("any") === "1";
+  const at = any ? new Request(`${key.url}&any=1`) : key;
+  const hit = await cache.match(at);
+  // (kept before Dec 25, one that left some out didn't say their ids: asked again)
+  if (hit && !((await hit.clone().json().catch(() => null)) as { out?: { id?: string }[] } | null)?.out?.some((x) => !x.id)) return hit;
+  const r = await dataApi(env, "search", { part: "snippet", type: "video", ...(any ? { safeSearch: "none" } : { videoEmbeddable: "true", videoSyndicated: "true", safeSearch: "moderate" }), maxResults: "6", q });
   if (!r.ok) {
     // the key's searches for the day are used up ({ quota }), or the key can't search at all (not a
     // key, or the YouTube Data API not switched on for it: as good as no key): answers the phones can
@@ -108,7 +113,7 @@ export async function youtube(path: string, url: URL, env: Env, ctx: ExecutionCo
     return new Response(JSON.stringify(r.quota ? { quota: true } : { nokey: true }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
   }
   const res = send(await lookedAt(env, hitsOf(r.data)));
-  ctx.waitUntil(cache.put(key, res.clone()));
+  ctx.waitUntil(cache.put(at, res.clone()));
   return res;
 }
 

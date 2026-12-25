@@ -79,8 +79,13 @@ function watch() {
 /** After the first paint: this visit is counted, and from here on trouble is told of. */
 export function begin(landing: string) {
   visit(landing);
-  // (an iPhone loses track of its screen once the keyboard has been up)
-  if (IOS) document.addEventListener("focusin", () => void import("./unstick").then((m) => m.startUnstick()).catch(() => {}), { once: true });
+  // (an iPhone loses track of its screen once the keyboard has been up; it may have on the page before this one already,
+  // and stays so until the app is opened afresh)
+  if (IOS) {
+    const watchScreen = () => void import("./unstick").then((m) => m.startUnstick()).catch(() => {});
+    if (window.visualViewport && window.innerHeight - window.visualViewport.height > 4) watchScreen();
+    else document.addEventListener("focusin", watchScreen, { once: true });
+  }
   if (navigator.webdriver || location.hostname !== "changle.ca") return hear(() => {});
   hear((w) => {
     const t = told(w);

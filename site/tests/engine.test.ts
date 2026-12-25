@@ -162,6 +162,79 @@ test("room basics: join, errors, host transfer, kick", () => {
   ok(t.eng.hello("p2", "back", false) === "kicked", "the site owner's ban keeps them out");
 });
 
+test("over: five hours after the last play, with nobody there", () => {
+  const H = 3_600_000;
+  const t = setup(2);
+  const off = () => {
+    for (const p of ["p0", "p1"]) t.eng.setOnline(p, false);
+    t.eng.flush();
+  };
+  t.act("p0", { a: "react", r: "cheers" });
+  off();
+  t.advance(4.9 * H);
+  ok(t.eng.exists && t.eng.info().exists, "still theirs just before");
+  // the phone on the table's page wakes up and goes back to sleep, now and then: that isn't playing
+  for (let i = 0; i < 3; i++) {
+    ok(t.eng.hello("p0", "A", false) === null, "back in its seat");
+    t.act("p0", { a: "call", on: true });
+    t.eng.setOnline("p0", false);
+    t.eng.flush();
+    t.advance(0.02 * H);
+  }
+  t.advance(0.1 * H);
+  ok(!t.eng.exists && !t.eng.info().exists, "five hours: over, however often a phone looked in");
+  ok(t.eng.hello("p0", "A", false) === "no-room" && t.eng.hello("x", "X", false) === "no-room", "nobody sits down at it any more");
+  ok(t.eng.claim("y", "A", false) === null, "nor takes a seat there back");
+  ok(t.eng.hello("p0", "A", true) === null && t.eng.d.seats.length === 1 && t.eng.exists, "its code opens a new table");
+  t.eng.setOnline("p0", false);
+  t.eng.flush();
+  t.advance(1 * H);
+  ok(t.eng.exists, "and that one has its own five hours");
+});
+
+test("over: not while somebody plays, or a phone or a big screen is there", () => {
+  const H = 3_600_000;
+  const t = setup(3);
+  // a long evening: something is done every couple of hours
+  for (let i = 0; i < 4; i++) {
+    t.advance(2 * H);
+    t.act("p1", { a: "react", r: "cheers" });
+  }
+  for (const p of t.ids) t.eng.setOnline(p, false);
+  t.eng.flush();
+  t.advance(4.5 * H);
+  ok(t.eng.exists, "eight hours in and four and a half after the last cheer");
+  ok(t.eng.hello("p2", "C", false) === null, "one is back");
+  t.eng.flush();
+  t.advance(3 * H);
+  ok(t.eng.exists && !t.eng.over, "somebody is there: not over, played or not");
+  t.eng.setOnline("p2", false);
+  t.eng.setScreens(1);
+  t.eng.flush();
+  ok(t.eng.exists && t.eng.hello("p1", "B", false) === null, "a big screen shows it: whoever scans it sits down");
+  t.eng.setOnline("p1", false);
+  t.eng.setScreens(0);
+  t.eng.flush();
+  ok(!t.eng.exists, "the screen off and nobody there: over at once");
+  // a game goes on by itself with its players there (nobody has to touch a phone)
+  const g = setup(4);
+  g.act("p0", { a: "start", game: "undercover" });
+  const from = g.eng.d.played!;
+  g.advance(20 * 60_000);
+  for (let i = 0; i < 12; i++) g.advance(30 * 60_000);
+  ok(g.eng.d.played! >= from, "the clock of play never runs backwards");
+  // stored before this was kept: when anything last changed
+  const old = setup(2);
+  for (const p of ["p0", "p1"]) old.eng.setOnline(p, false);
+  old.eng.flush();
+  old.advance(60_000);
+  delete old.eng.d.played;
+  old.advance(4 * H);
+  ok(old.eng.exists, "an older table has its five hours too");
+  old.advance(1.1 * H);
+  ok(!old.eng.exists, "and no more");
+});
+
 test("looks: a colour nobody else at the table has, a hat from the list", () => {
   const eng = new RoomEngine(freshRoom("ABCD", clock), host);
   const seat = (id: string) => eng.view(id).seats.find((s) => s.id === id)!;
@@ -13418,6 +13491,63 @@ test("dj: 跨年 (Dec 21): the new year's first song put forward and voted for, 
   const c = dec21("NY23", ["Amy", "Ben"]);
   c.g("p2", "req", { yt: [vid(4), "Next", "B"] });
   ok(c.sc("newyear", { key: "nye2027", yt: [vid(9), "Spare", "S"] }) && c.deck().up?.yt === vid(4) && c.deck().up?.first === "nye2027", "none put forward: the next on the 歌单 is it");
+});
+
+test("dj: a song only YouTube itself plays (Dec 25): asked for like any other, opened there from the big screen, the next straight after it", () => {
+  const { g, sc, v, deck, land, advance, nothing } = dec21("OUTS", ["Amy", "Ben", "Cat"]);
+  sc("juke", { on: true });
+  g("p2", "req", { yt: [vid(1), "One", "Band"], out: true, to: "Amy" });
+  ok(deck().up?.out === true && deck().up?.to === "Amy", "on the 歌单, marked");
+  land();
+  ok(deck().song?.yt === vid(1) && deck().song?.out === true && deck().heard.at(-1)?.out === true, "its turn: the big screen has a button for it");
+  sc("tap", { on: true });
+  ok(deck().tap === true, "the phones say to tap it");
+  // nothing of it here: no 暂停, no ±30 s
+  advance(1000);
+  ok(nothing(g("p1", "pause")) && !deck().paused, "no 暂停");
+  ok(nothing(g("p1", "seek", { by: 30 })), "no ±30 s");
+  ok(sc("tap", { on: false }), "opened there");
+  g("p1", "req", { yt: [vid(2), "Two", "Band"] });
+  ok(deck().up?.text === "Two" && !deck().up?.out, "the next, an ordinary one, up meanwhile");
+  advance(200_000);
+  ok(deck().song?.yt === vid(1), "it takes as long as it takes");
+  ok(sc("songdone", { id: deck().song!.id }) && deck().song?.yt === vid(2) && !deck().song?.out && !deck().drop && !deck().tap, "back on the page: the next is on at once");
+  // 上一曲 and 再点一次 keep the mark
+  advance(DECK.ctlGapMs + 100);
+  g("p1", "prev");
+  land();
+  ok(deck().song?.yt === vid(1) && deck().song?.out === true, "上一曲: it's there again");
+  advance(DECK.ctlGapMs + 100);
+  g("p1", "next");
+  land();
+  ok(deck().song?.yt === vid(2) && !deck().song?.out, "切歌: on without it");
+  // 我来唱: its karaoke video plays here
+  advance(DECK.reqGapMs);
+  g("p3", "req", { yt: [vid(3), "Three", "Band"], out: true });
+  const three = deck().up!;
+  g("p3", "dress", { id: three.id, sing: true, yt: [vid(13), "Three", "Band"] });
+  ok(deck().up?.yt === vid(13) && deck().up?.sing === true && !deck().up?.out, "sung: from its karaoke video, here");
+  sc("songdone", { id: deck().song!.id });
+  // a video YouTube refuses here but plays itself: another that plays here first, else there
+  advance(DECK.reqGapMs);
+  g("p2", "req", { yt: [vid(4), "Four", "Band"] });
+  const four = deck().up!;
+  ok(sc("nosong", { id: four.id, out: true }) && deck().up?.find === true && deck().up?.lost === vid(4) && !deck().up?.out, "refused: another looked for first");
+  ok(sc("found", { id: four.id, yt: [vid(4), "Four", "Band"], out: true }) && deck().up?.yt === vid(4) && deck().up?.out === true && !deck().up?.ytNo && !deck().up?.find, "none: it plays there");
+  sc("songdone", { id: deck().song!.id });
+  ok(deck().song?.yt === vid(4) && deck().song?.out === true, "not a remix, not skipped");
+  sc("songdone", { id: deck().song!.id });
+  // one from another app's playlist, its first video refused: straight there
+  advance(DECK.reqGapMs);
+  g("p1", "import", { from: "ne", names: [["Five", "Band"]] });
+  for (let i = 0; i < 20 && !deck().up; i++) advance(500);
+  const five = deck().up!;
+  ok(five?.find === true && sc("found", { id: five.id, yt: [vid(5), "Five", "Band"] }) && sc("nosong", { id: five.id, out: true }) && deck().up?.yt === vid(5) && deck().up?.out === true && !deck().up?.ytNo, "one from a playlist too");
+  land();
+  // refused as it comes on, for good
+  ok(deck().song?.out === true, "it's on");
+  ok(!sc("nosong", { id: deck().song!.id, out: true }) || deck().up?.out === true || deck().song === null, "nothing of it to refuse");
+  ok(v().phase !== "end", "the night goes on");
 });
 
 test("dj: a video that won't play here (Dec 22): another is found by the song's name, once, getting it ready or as it comes on; none, and the night goes on", () => {

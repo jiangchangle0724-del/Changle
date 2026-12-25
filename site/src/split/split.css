@@ -59,7 +59,9 @@
 }
 .split-dock {
   position: sticky;
-  bottom: 0;
+  /* (at the thumb on an iPhone whose screen is stuck where the keyboard had it, too: lib/unstick.ts. Steve's stood in
+     the middle of the list, 2026-12-25) */
+  bottom: calc(-1 * var(--screen-off));
   z-index: 5;
   margin: auto calc(-1 * var(--gutter)) calc(-1 * (var(--safe-bottom) + var(--space-4)));
   padding: var(--space-6) var(--gutter) calc(var(--safe-bottom) + var(--space-4));
