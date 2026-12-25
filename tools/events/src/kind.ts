@@ -34,6 +34,31 @@ export function kindFromName(title: string): Category | null {
 }
 
 /**
+ * The same of the name the AI wrote in Chinese, which says what a band's bare name doesn't: it wrote
+ * 「SHIELD / BRYNA MAEVE 音乐演出」 and 「日语与英语交流活动」, and answered no category for either
+ * (25 December 2026: 78 of 990 events had none, some 30 of them with one of these words). Only words
+ * that went one way in the rest of that day's list (the same category for 359 of 385).
+ */
+const KINDS_ZH: readonly (readonly [Category, RegExp])[] = [
+  ["family", /亲子|儿童|宝宝|幼儿|故事时间/],
+  ["shows", /喜剧|脱口秀|开放麦|音乐剧|话剧|舞剧|舞蹈|合唱|艺术表演/],
+  // (a match on a pub's screen, before the game itself)
+  ["social", /观赛/],
+  ["outdoors", /冰球|篮球|足球|球赛|滑雪|溜冰|徒步|健行/],
+  ["concerts", /音乐演出|音乐现场|现场演出|现场音乐|爵士乐|演唱会|乐队/],
+  ["social", /语言交换|英语交流|英语对话|英语练习|口语|会话|对话圈|对话小组|拼字|桌游|英语学习者游戏/],
+  ["food", /晚宴|晚餐|自助餐|品酒/],
+  ["festivals", /市集|灯会|嘉年华/],
+  ["arts", /读书|阅读|写作|展览|电影/],
+];
+
+/** The category an event's Chinese name says, or none. */
+export function kindFromChinese(titleZh: string | null): Category | null {
+  if (titleZh) for (const [kind, words] of KINDS_ZH) if (words.test(titleZh)) return kind;
+  return null;
+}
+
+/**
  * A story time, a baby time: for families, whatever its labels made of it. Richmond's library files
  * its "Family Storytime" under a type our reading of its labels takes for 文化展览 (12 of them on
  * 10 December 2026, among 88 story times in 亲子家庭).
@@ -48,13 +73,13 @@ const STORY_TIME = /\b(story ?times?|baby ?times?|toddler ?times?)\b|故事时�
 const NIGHT_OUT: Partial<Record<Category, readonly Category[]>> = { food: ["shows", "nightlife", "social"], outdoors: ["nightlife"] };
 
 /**
- * The category an event with none gets from its name; one that has one keeps it, but a story time
+ * The category an event with none gets from its name, else from its Chinese one; one that has one keeps it, but a story time
  * filed elsewhere, by its source's labels or by the AI, is 亲子家庭, and a night out filed under food is what its
  * name says. Steve's own choice (`by`
  * "steve") always stays.
  */
-export function withName(category: Category | null, title: string, by: string | null = null): Category | null {
-  if (category === null) return kindFromName(title);
+export function withName(category: Category | null, title: string, by: string | null = null, titleZh: string | null = null): Category | null {
+  if (category === null) return kindFromName(title) ?? kindFromChinese(titleZh);
   if (by === "rule" && NIGHT_OUT[category]) {
     const said = kindFromName(title);
     if (said && NIGHT_OUT[category].includes(said)) return said;

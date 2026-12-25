@@ -153,8 +153,11 @@
   .shf-crate .crate-row {
     --slot: clamp(140px, min(60vw, 28svh), 320px);
   }
+  /* (right under the top bar's buttons, and not over their lower third) */
   .shf-crate .crate-all {
-    top: -38px;
+    top: -24px;
+    align-items: flex-start;
+    line-height: 16px;
   }
   .shf-peek {
     min-height: 112px;

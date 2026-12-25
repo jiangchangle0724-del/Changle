@@ -20,14 +20,18 @@
 .crate-row::-webkit-scrollbar {
   display: none;
 }
+/* (its box stays where the sleeve would lie flat, over the ones further out that have moved in behind it: those are to be
+   pressed too) */
 .crate-slot {
   position: relative;
   flex: 0 0 var(--slot);
+  pointer-events: none;
   scroll-snap-align: center;
   scroll-snap-stop: normal;
 }
 .crate-pick {
   display: block;
+  pointer-events: auto;
   width: 100%;
   padding: 0;
   border: 0;
@@ -149,7 +153,13 @@
 .sl-disc {
   position: absolute;
   inset: 3%;
+  border-radius: 50%;
   transform: translateX(calc(var(--sl-out, 0) * 25%));
+}
+/* (a finger is on the record where it's to be seen. Its picture is a square that turns, and the corners nobody sees swept
+   over the sleeve on the right: three taps in four there came down on the one in the middle, and started that) */
+.sl-disc > * {
+  pointer-events: none;
 }
 .sl-turn {
   position: absolute;

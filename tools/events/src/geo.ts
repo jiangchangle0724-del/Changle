@@ -127,13 +127,14 @@ export function osmQueries(v: VenueRow): string[] {
   return [...new Set(qs)].slice(0, 3);
 }
 
-/** The BC geocoder's answer, when it is the building or its block, sure enough (score 80 or more). */
+/** The BC geocoder's answer, when it is the unit, the building or its block, sure enough (score 80 or more). */
+const PRECISE: ReadonlySet<unknown> = new Set(["UNIT", "CIVIC_NUMBER", "BLOCK"]);
 export function readBc(body: unknown): { lat: number; lon: number } | null {
   const f = (body as { features?: { geometry?: { coordinates?: unknown }; properties?: { score?: unknown; matchPrecision?: unknown } }[] } | null)?.features?.[0];
   const c = f?.geometry?.coordinates;
   const p = f?.properties;
   if (!Array.isArray(c) || typeof c[0] !== "number" || typeof c[1] !== "number" || !p) return null;
-  if (p.matchPrecision !== "CIVIC_NUMBER" && p.matchPrecision !== "BLOCK") return null;
+  if (!PRECISE.has(p.matchPrecision)) return null;
   if (typeof p.score !== "number" || p.score < 80) return null;
   return { lat: c[1], lon: c[0] };
 }

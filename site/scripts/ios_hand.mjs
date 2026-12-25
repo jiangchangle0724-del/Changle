@@ -15,6 +15,23 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const page = () => {
   if (window.top !== window) return;
   const me = Math.random().toString(36).slice(2);
+  // `touchSlow(5)`: from then on the page's own clock runs five times slower, for a finger that needs seconds where a hand
+  // needs none. (What takes no longer than a third of a second stays as it is: Safari itself has an eye on those)
+  const [real, later, every, frame] = [performance.now.bind(performance), setTimeout.bind(window), setInterval.bind(window), requestAnimationFrame.bind(window)];
+  const zero = Date.now() - real();
+  let [slow, from, was] = [1, 0, 0];
+  const clock = (t) => was + (t - from) / slow;
+  const long = (ms) => (ms > 350 ? ms * slow : ms);
+  window.touchSlow = (n) => {
+    const t = real();
+    [was, from, slow] = [clock(t), t, n];
+    return n;
+  };
+  performance.now = () => clock(real());
+  Date.now = () => Math.round(zero + clock(real()));
+  window.setTimeout = (f, ms, ...a) => later(f, long(ms), ...a);
+  window.setInterval = (f, ms, ...a) => every(f, long(ms), ...a);
+  window.requestAnimationFrame = (f) => frame((t) => f(clock(t)));
   window.touchDowns = 0;
   addEventListener("pointerdown", (e) => ((window.touchDowns += 1), (window.touchAt = [e.clientX, e.clientY])), { capture: true, passive: true });
   // (what became of the last presses, and on what: a phone too busy to notice the finger lifting takes a tap for a long
@@ -49,9 +66,13 @@ const page = () => {
     for (;;) {
       let job;
       try {
-        job = await (await fetch("/__ear", { method: "POST", body: JSON.stringify({ me, at: location.href, ...back }) })).json();
+        // (the runner answers within 5 s. A question that hangs longer is lost on the way, on a Mac with too much to do)
+        const lost = new AbortController();
+        const late = later(() => lost.abort(), 9000);
+        job = await (await fetch("/__ear", { method: "POST", signal: lost.signal, body: JSON.stringify({ me, at: location.href, ...back }) })).json();
+        clearTimeout(late);
       } catch {
-        await new Promise((r) => setTimeout(r, 250));
+        await new Promise((r) => later(r, 250));
         continue;
       }
       back = {};
@@ -77,6 +98,7 @@ export async function handOn({ dist, port, say, openUrl, blank = "/touch-setup.h
   const jobs = []; // { id, code, me, ok, no }
   const out = new Map(); // given to the page, not back yet
   let ear = null; // its question, waiting for a job
+  let asked = 0; // when it last had one
   const give = () => {
     if (!ear || !jobs.length) return;
     const job = jobs.shift();
@@ -98,21 +120,25 @@ export async function handOn({ dist, port, say, openUrl, blank = "/touch-setup.h
       out.clear();
       now = { me: w.me, at: w.at, since: Date.now() };
     }
+    // (it does one thing at a time: what it was given and says nothing of never got there. Once more)
+    for (const job of [...out.values()].reverse()) jobs.unshift(job);
+    out.clear();
     if (ear) ear.end("{}");
     ear = s;
+    asked = Date.now();
     // (asked again now and then, so that a line that broke is noticed)
     const mine = s;
-    setTimeout(() => ear === mine && ((ear = null), mine.end("{}")), 15_000);
+    setTimeout(() => ear === mine && ((ear = null), mine.end("{}")), 5000);
     give();
   };
-  const js = (code, most = 30_000) =>
+  const js = (code, most = 30_000 * Math.max(1, patience / 2)) =>
     new Promise((ok, no) => {
       const id = ++ids;
       const late = setTimeout(() => {
         out.delete(id);
         const i = jobs.findIndex((j) => j.id === id);
         if (i >= 0) jobs.splice(i, 1);
-        no(new Error(`the page didn't answer in ${most / 1000} s: ${code.slice(0, 80)}`));
+        no(new Error(`the page didn't answer in ${most / 1000} s (it last asked ${((Date.now() - asked) / 1000).toFixed(0)} s ago): ${code.slice(0, 80)}`));
       }, most);
       const done = (f) => (x) => (clearTimeout(late), f(x));
       jobs.push({ id, code, ok: done(ok), no: done(no) });
@@ -183,9 +209,20 @@ export async function handOn({ dist, port, say, openUrl, blank = "/touch-setup.h
   /* ---------------- what a script asks for */
   const go = async (url) => {
     const was = now?.me;
-    if (now) await js(`(setTimeout(() => location.assign(${JSON.stringify(url)}), 0), 1)`).catch(() => {});
-    else await openUrl(url);
-    for (const end = Date.now() + 90_000; Date.now() < end; await wait(60)) if (now && now.me !== was) return;
+    const came = async (ms) => {
+      for (const end = Date.now() + ms; Date.now() < end; await wait(60)) if (now && now.me !== was) return true;
+      return false;
+    };
+    if (now) {
+      await js(`(setTimeout(() => location.assign(${JSON.stringify(url)}), 0), 1)`).catch(() => {});
+      if (await came(90_000 * Math.max(1, patience / 2))) return;
+    }
+    // (Safari has to start for the first page, and on a slow Mac it may forget what it was started for: told again)
+    for (let k = 0; !now && k < 4; k++) {
+      if (k) say("no page yet: once more");
+      await openUrl(url);
+      if (await came(90_000)) return;
+    }
     throw new Error(`${url} never came up`);
   };
   /** where the page lies on the glass */

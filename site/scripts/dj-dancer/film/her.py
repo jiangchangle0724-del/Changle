@@ -95,7 +95,28 @@ class Film:
         ring = np.concatenate([np.linspace(P[A[i]], P[A[(i+1) % len(A)]], 6) for i in range(len(A))]+[np.linspace(P[B[i]], P[B[(i+1) % len(B)]], 6) for i in range(len(B))]); w_ = np.clip((.013-cKDTree(ring).query(X)[0])/.007, 0, 1)*.8; St = diags(1-w_)+diags(w_)@Ad; K_ = identity(len(X), format='csr')
         for _ in range(14): K_ = St@K_
         s.sub['person'] = (K_@Sm).tocsr(); s.pose_person(0)
-    def pose_person(s, t): s.move('person', *s.both(lambda t: np.concatenate([s.at(n, t) for n in ('face', 'back', 'body')])[s.pfi], t))
+    def pose_person(s, t): s.move('person', *s.both(lambda t: s.tucked(np.concatenate([s.at(n, t) for n in ('face', 'back', 'body')])[s.pfi], t), t))
+    def off_her(s, n, k, X, t, by=.0034):
+        """a short skirt pushed out where her thigh comes through it (a leg lifted high, faster than the page's skirt follows)"""
+        if not n.startswith('skirt0') or s.G is not None or s.names.count('skirt1'): return X
+        from scipy.spatial import cKDTree; b = s.names.index('body')
+        if not hasattr(s, 'legs'):
+            r = s.get('body', 'rest'); on = (r[:, 1] > .5) & (r[:, 1] < .99) & (np.abs(r[:, 0]) < .26); f = s.Z[f'{b}_idx'].astype(int); s.legs = f[on[f].all(1)]
+            g = s.Z[f'{k}_idx'].astype(int); _, G, _ = weld(s.at(k, 0), g, 2e-5); e = np.concatenate([G[:, [0, 1]], G[:, [1, 2]], G[:, [2, 0]]]); e = np.unique(np.concatenate([e, e[:, ::-1]]), axis=0); s.near = e[e[:, 0] != e[:, 1]]
+        P, f = s.at(b, t), s.legs; A, B, C = P[f[:, 0]], P[f[:, 1]], P[f[:, 2]]; c = np.cross(B-A, C-A); N = np.zeros_like(P); [np.add.at(N, f[:, z], c) for z in range(3)]; N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12)
+        _, j = cKDTree((A+B+C)/3).query(X, k=12); T = f[j]; A, B, C = P[T[..., 0]], P[T[..., 1]], P[T[..., 2]]; ab, ac, ap = B-A, C-A, X[:, None]-A; d1, d2, a, b_, c = [(x*y).sum(-1) for x, y in ((ab, ap), (ac, ap), (ab, ab), (ab, ac), (ac, ac))]; q = np.maximum(a*c-b_*b_, 1e-18); v, w = np.clip((c*d1-b_*d2)/q, 0, 1), np.clip((a*d2-b_*d1)/q, 0, 1); h = np.maximum(v+w, 1); v, w = v/h, w/h
+        Y = A+ab*v[..., None]+ac*w[..., None]; e = np.linalg.norm(X[:, None]-Y, axis=-1); i = e.argmin(1); r = np.arange(len(X)); T, v, w, Y = T[r, i], v[r, i], w[r, i], Y[r, i]; n_ = N[T[:, 0]]*(1-v-w)[:, None]+N[T[:, 1]]*v[:, None]+N[T[:, 2]]*w[:, None]; n_ /= np.maximum(np.linalg.norm(n_, axis=1, keepdims=True), 1e-12)
+        d = ((X-Y)*n_).sum(1); aside = np.linalg.norm(X-Y-d[:, None]*n_, axis=1); out = np.where((aside < .004) & (d > -.03) & (d < by), by-d, 0.); s.pushed = float(out.max(initial=0.)); s.through = int((out > by).sum())
+        if s.through == 0: return X     # (it only lies on her: that's how it hangs)
+        i, j = s.near.T; m = out
+        for _ in range(5): m = np.maximum(out, np.bincount(i, m[j], len(X))/np.maximum(np.bincount(i, minlength=len(X)), 1))
+        return X+n_*m[:, None]
+    def tucked(s, X, t):
+        """where a silk gown falls open to her hip, her shorts under it show (look: shorts): her leg goes in under their hem, not through it"""
+        if s.G is None or not s.O.get('shorts'): return X
+        k = s.names.index('shorts'); Y, f = s.at(k, t), s.Z[f'{k}_idx'].astype(int)
+        if not hasattr(s, 'tuck'): from scipy.spatial import cKDTree; d, j = cKDTree(s.Z[f'{k}_rest'].astype(float)).query(np.concatenate([s.get(n, 'rest').astype(float) for n in ('face', 'back', 'body')])[s.pfi]); s.tuck = np.where(d < .012)[0], j, np.clip((.012-d)/.006, 0, 1)*.0028
+        i, j, w = s.tuck; N = np.zeros_like(Y); c = np.cross(Y[f[:, 1]]-Y[f[:, 0]], Y[f[:, 2]]-Y[f[:, 0]]); [np.add.at(N, f[:, z], c) for z in range(3)]; N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12); X = X.copy(); X[i] -= N[j[i]]*w[i, None]; return X
     def eyes(s):
         L, A = eyeball(); s.eL = L; zi = 1.361*.905; I = L.copy(); rho = np.hypot(L[:, 0], L[:, 1]); k = A < 29.; ri = rho[A < 29.].max(); I[k, 2] = np.minimum(I[k, 2], zi-.055*(1-(rho[k]/ri)**2)-.012); s.eI = I; k = s.names.index('eye'); f = s.Z[f'{k}_idx'].astype(int); uv = s.Z[f'{k}_uv']; ok = A[f].max(1) < 62; s.eyeP = [i for i, n in enumerate(s.names) if n == 'eye']
         for e in range(2): s.obs[f'eye{e}'] = s.mesh(f'eye{e}', I*.0100, f, uv[f.ravel()], mats=[s.mat('eye')], sub=0); s.obs[f'wet{e}'] = s.mesh(f'wet{e}', L*.01, f[ok], mats=[s.mat('wet')], sub=0)
@@ -110,7 +131,7 @@ class Film:
         s.simple = []
         for k, x in enumerate(s.M['parts']):
             n = x['name']
-            if n in ('face', 'back', 'body', 'eye', 'hair', 'under', 'occ') or (s.G is not None and n in ('skirt0', 'shorts')): continue
+            if n in ('face', 'back', 'body', 'eye', 'hair', 'under', 'occ') or (s.G is not None and (n == 'skirt0' or n == 'shorts' and not s.O.get('shorts'))): continue
             p = s.at(k, 0); q = s.Z.get(f'{k}_rest'); f = s.Z[f'{k}_idx'].astype(int); P, G, fi = weld((q if q is not None else p).astype(float), f, 2e-5); ok = (G[:, 0] != G[:, 1]) & (G[:, 1] != G[:, 2]) & (G[:, 0] != G[:, 2]); uv = s.Z.get(f'{k}_uv'); ob = s.mesh(f'{n}#{k}', p[fi], G[ok], uv[f[ok].ravel()] if uv is not None else None, {'rest': ('POINT', P)}, [s.mat(x['mat'])], sub=0 if n in ('lash',) else s.O.get('subcloth', 1)); s.obs[f'{n}#{k}'] = ob; s.simple.append((f'{n}#{k}', k, fi))
             if n == 'tear': ob.visible_shadow = False
     # ------------------------------------------------------------ stuffs
@@ -254,9 +275,12 @@ class Film:
         return s.cloth(f'{kind} {r}', body, (lambda t: s.gathers(t, .60)) if kind != 'veil' else None, see)
     # ------------------------------------------------------------ hair
     def hair(s):
-        O = s.O; X = np.load(WORK/'strands.npz', allow_pickle=True); thin = O.get('thin', 4); take = slice(None, None, thin); s.hp, s.b0, s.b1, s.hw = X['p'][take], X['b0'][take], X['b1'][take], X['w'][take][..., None]; nm = list(s.M['bones']); s.hb = [nm.index(q) for q in X['names']]; n, k = s.hp.shape[:2]; hc = bpy.data.hair_curves.new('hair'); hc.add_curves([k]*n); u = np.linspace(0, 1, k); rad = O.get('hair_mm', .05)*math.sqrt(thin)/1000*np.interp(u, [0, .04, .7, 1.], [.75, 1., .85, .25]); r = np.random.default_rng(4); R_ = rad[None]*r.uniform(.8, 1.2, (n, 1)); hc.points.foreach_set('radius', R_.astype(np.float32).ravel())
+        O = s.O; X = np.load(WORK/'strands.npz', allow_pickle=True); thin = O.get('thin', 4); p0 = X['p'][:, 0]; r = np.random.default_rng(4)
+        # (one in `thin` of them drawn, thicker by as much; more of them where few would show as lines: over her forehead, and on top of her head)
+        each = np.where(p0[:, 2] > O.get('front', .055), 1., np.where(p0[:, 1] > 1.655, max(1., thin/2), float(thin))); take = np.where((np.arange(len(p0)) % 24+r.random(len(p0)//24+1)[np.arange(len(p0))//24]*4) % each < 1)[0]; each = each[take]
+        s.hp, s.b0, s.b1, s.hw = X['p'][take], X['b0'][take], X['b1'][take], X['w'][take][..., None]; nm = list(s.M['bones']); s.hb = [nm.index(q) for q in X['names']]; n, k = s.hp.shape[:2]; hc = bpy.data.hair_curves.new('hair'); hc.add_curves([k]*n); u = np.linspace(0, 1, k); rad = O.get('hair_mm', .05)/1000*np.interp(u, [0, .04, .7, 1.], [.75, 1., .85, .25]); R_ = rad[None]*np.sqrt(each)[:, None]*r.uniform(.8, 1.2, (n, 1)); hc.points.foreach_set('radius', R_.astype(np.float32).ravel())
         # (a guide's hairs are nearly of one colour and the next guide's a little darker or lighter: from across a room that's what says hair)
-        at = np.arange(len(X['p']))[take]//24; lk = r.random(at.max()+1)[at]*.7+r.random((at.max()+1)*4)[at*4+np.arange(n) % 4]*.3; q_ = hc.attributes.new('lock', 'FLOAT', 'CURVE'); q_.data.foreach_set('value', lk.astype(np.float32))
+        at = take//24; lk = r.random(at.max()+1)[at]*.7+r.random((at.max()+1)*4)[at*4+np.arange(n) % 4]*.3; q_ = hc.attributes.new('lock', 'FLOAT', 'CURVE'); q_.data.foreach_set('value', lk.astype(np.float32))
         m, t, o = nodes('hair'); lk = add(t, 'Attribute', attribute_name='lock').outputs['Fac']; way = lambda mid, by: add(t, 'MapRange', i={0: lk, 1: 0., 2: 1., 3: mid-by, 4: mid+by}).outputs[0]; ml = O.get('melanin', .93); st = O.get('streak', .15)
         h = add(t, 'BsdfHairPrincipled', model='CHIANG', parametrization='MELANIN', i={'Melanin': way(ml-st*.35, st), 'Melanin Redness': O.get('red', .30), 'Roughness': way(O.get('hr', .18), st*.25), 'Radial Roughness': O.get('hrr', .30), 'Random Color': .22, 'Random Roughness': .2, 'IOR': 1.55, 'Offset': math.radians(2.6)}); t.links.new(h.outputs[0], o.inputs[0]); hc.materials.append(m); s.hob = bpy.data.objects.new('hair', hc); s.S.collection.objects.link(s.hob); s.S.cycles_curves.shape = 'RIBBONS'; s.S.cycles_curves.subdivisions = 2; s.pose_hair(0)
     def pose_hair(s, t):
@@ -307,7 +331,7 @@ class Film:
     def frame(s, t):
         """her at frame t of the take"""
         s.pose_person(t); s.pose_eyes(t); s.pose_hair(t)
-        for n, k, fi in s.simple: s.move(n, *s.both(lambda t: s.at(k, t)[fi], t))
+        for n, k, fi in s.simple: s.move(n, *s.both(lambda t: s.off_her(n, k, s.at(k, t)[fi], t), t))
         if s.G is not None: s.move('gown', *s.both(lambda t: s.G['P'][t].astype(float), t))
     def where(s):
         """the part of the picture she's in, with room for what's soft round her, in pixels from its left and its top (whole eights: what's drawn is the same cut or not)"""
