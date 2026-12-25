@@ -408,7 +408,8 @@ try {
       },
       seen: (css, ms) => hand.until(`!!document.querySelector(${JSON.stringify(css)})`, ms),
       async until(code, ms = 10000) {
-        for (const end = Date.now() + ms * PATIENCE; Date.now() < end; await wait(120)) if (await phone.js(code).catch(() => false)) return true;
+        // (three looks at least: a slow Mac may need all that time for one answer)
+        for (let k = 0, end = Date.now() + ms * PATIENCE; k < 3 || Date.now() < end; k++, await wait(120)) if (await phone.js(code).catch(() => false)) return true;
         return false;
       },
       async fps(ms = 1500) {
@@ -418,7 +419,8 @@ try {
       },
       async calm(ms = 12000) {
         let fps = 0;
-        for (const end = Date.now() + ms * PATIENCE; Date.now() < end; ) if ((fps = await hand.fps(700)) >= 10) return true;
+        // (a page that says nothing for half a minute is as busy as can be, and that's no reason to give up)
+        for (let k = 0, end = Date.now() + ms * PATIENCE; k < 3 || Date.now() < end; k++) if ((fps = await hand.fps(700).catch(() => 0)) >= 10) return true;
         say("still busy:", fps, "pictures a second");
         return false;
       },

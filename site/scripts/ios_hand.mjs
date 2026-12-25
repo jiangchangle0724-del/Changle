@@ -49,7 +49,11 @@ const page = () => {
     for (;;) {
       let job;
       try {
-        job = await (await fetch("/__ear", { method: "POST", body: JSON.stringify({ me, at: location.href, ...back }) })).json();
+        // (the runner answers within 5 s. A question that hangs longer is lost on the way, on a Mac with too much to do)
+        const lost = new AbortController();
+        const late = setTimeout(() => lost.abort(), 9000);
+        job = await (await fetch("/__ear", { method: "POST", signal: lost.signal, body: JSON.stringify({ me, at: location.href, ...back }) })).json();
+        clearTimeout(late);
       } catch {
         await new Promise((r) => setTimeout(r, 250));
         continue;
@@ -77,6 +81,7 @@ export async function handOn({ dist, port, say, openUrl, blank = "/touch-setup.h
   const jobs = []; // { id, code, me, ok, no }
   const out = new Map(); // given to the page, not back yet
   let ear = null; // its question, waiting for a job
+  let asked = 0; // when it last had one
   const give = () => {
     if (!ear || !jobs.length) return;
     const job = jobs.shift();
@@ -98,21 +103,25 @@ export async function handOn({ dist, port, say, openUrl, blank = "/touch-setup.h
       out.clear();
       now = { me: w.me, at: w.at, since: Date.now() };
     }
+    // (it does one thing at a time: what it was given and says nothing of never got there. Once more)
+    for (const job of [...out.values()].reverse()) jobs.unshift(job);
+    out.clear();
     if (ear) ear.end("{}");
     ear = s;
+    asked = Date.now();
     // (asked again now and then, so that a line that broke is noticed)
     const mine = s;
-    setTimeout(() => ear === mine && ((ear = null), mine.end("{}")), 15_000);
+    setTimeout(() => ear === mine && ((ear = null), mine.end("{}")), 5000);
     give();
   };
-  const js = (code, most = 30_000) =>
+  const js = (code, most = 30_000 * Math.max(1, patience / 2)) =>
     new Promise((ok, no) => {
       const id = ++ids;
       const late = setTimeout(() => {
         out.delete(id);
         const i = jobs.findIndex((j) => j.id === id);
         if (i >= 0) jobs.splice(i, 1);
-        no(new Error(`the page didn't answer in ${most / 1000} s: ${code.slice(0, 80)}`));
+        no(new Error(`the page didn't answer in ${most / 1000} s (it last asked ${((Date.now() - asked) / 1000).toFixed(0)} s ago): ${code.slice(0, 80)}`));
       }, most);
       const done = (f) => (x) => (clearTimeout(late), f(x));
       jobs.push({ id, code, ok: done(ok), no: done(no) });
