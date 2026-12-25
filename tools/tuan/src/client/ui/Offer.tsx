@@ -1787,7 +1787,7 @@ function Checkout({
         {/* (when and where, as picked: the parts that say it have scrolled away by now) */}
         {!review && (slot || chosen) && (
           <p class="dock-when">
-            {slot && <strong>{`${slotDayWords(vancouverDay(slot.at), vancouverDay(page.now)).top} ${clockOf(slot.at)}–${clockOf(slot.end)}`}</strong>}
+            {slot && <strong>{`${slotDayWords(vancouverDay(slot.at), vancouverDay(page.now)).top} ${clockOf(keeping ? slot.at : (selected?.from ?? slot.at))}–${clockOf(slot.end)}`}</strong>}
             {chosen && <span>{chosen}</span>}
           </p>
         )}

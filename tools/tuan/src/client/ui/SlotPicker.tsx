@@ -29,7 +29,8 @@ export function SlotPicker({ door, days, now, first, none, picked, kept, takenUp
   const isFull = (slot: SlotDay["slots"][number]) => (slot.full && slot.at !== kept?.at) || takenUp.has(slot.at);
   // 只选哪天 (T157): with one time a day, its day is all there is to pick
   const single = days.length > 0 && days.every((one) => one.slots.length === 1);
-  const [open] = (days.find((one) => one.slots[0]?.at === picked) ?? days[0])?.slots ?? [];
+  // (none picked yet: the hours any day has, not what's left of today's)
+  const [open] = (days.find((one) => one.slots[0]?.at === picked) ?? days.find((one) => one.slots[0]?.from === undefined) ?? days[0])?.slots ?? [];
   const title = t(single ? (door ? "slotDeliveryDay" : "slotPickupDay") : door ? "slotDelivery" : "slotPickup");
   return (
     <section class="checkout-part" aria-labelledby="slot-title">

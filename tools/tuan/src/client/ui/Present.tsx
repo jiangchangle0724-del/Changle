@@ -349,7 +349,7 @@ function Take({ page, take, onPage, onAgain }: { page: PresentPage; take: NonNul
       )}
       <div class="dock">
         <p class="dock-when">
-          {picked && <strong>{`${slotDayWords(vancouverDay(picked.at), vancouverDay(page.now)).top} ${clockOf(picked.at)}–${clockOf(picked.end)}`}</strong>}
+          {picked && <strong>{`${slotDayWords(vancouverDay(picked.at), vancouverDay(page.now)).top} ${clockOf(picked.from ?? picked.at)}–${clockOf(picked.end)}`}</strong>}
           <span>{t("gfFree", { name: page.from })}</span>
         </p>
         <button type="submit" class="btn btn-primary btn-block" disabled={busy}>
