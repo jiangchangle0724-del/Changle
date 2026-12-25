@@ -345,9 +345,9 @@ export function issueAnswerMessage(lang: PushLang, _book: OfferBook, order: Orde
 }
 
 /** 订单留言 (T144): the shop's phones hear that a buyer wrote on an order, and the buyer's that the shop did. A line that was ready is said, each in their own language; words somebody typed never are. */
-export function talkMessage(to: TalkSide, lang: PushLang, book: OfferBook, order: Pick<Order, "code" | "seq">, note: Pick<Said, "ready">): PushMessage {
+export function talkMessage(to: TalkSide, lang: PushLang, book: OfferBook, order: Pick<Order, "code" | "seq">, note: Pick<Said, "ready"> & { words?: string; photos?: readonly string[] }): PushMessage {
   const zh = lang === "zh";
-  const b = note.ready ? readyWords(note.ready, lang) : zh ? "点开看看" : "Tap to read it";
+  const b = note.ready ? readyWords(note.ready, lang) : note.photos && !note.words ? (zh ? "发来了图片，点开看看" : "Sent a picture: tap to see it") : zh ? "点开看看" : "Tap to read it";
   const g = `talk-${order.code}`;
   // (我付好了, T150: looked for in the bank, then marked on its order)
   if (to === "shop" && note.ready === "paid") return { t: zh ? `第 ${order.seq} 单说付过了` : `Order ${order.seq} says it's paid`, b: zh ? "看看钱到了没有，到了标一下已收" : "Check it's in, then mark it paid", u: `/tuan/my/t/${book.offer.id}?order=${order.code}`, g, w: 1 };

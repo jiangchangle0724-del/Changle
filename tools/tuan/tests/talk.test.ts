@@ -7,14 +7,16 @@ import { deskCounts, deskGroups, partOf, type DeskOrder } from "../src/engine/de
 import { makeCode } from "../src/engine/ids";
 import { talksNotice } from "../src/engine/notice";
 import { talkMessage } from "../src/engine/push";
-import { isReady, READY, readTalk, readyFor, saidPaidIn, TALK_AFTER, TALK_A_DAY, TALK_KEPT, TALK_UNTICKED, TALK_WORDS, talkOpen, type Said } from "../src/engine/talk";
+import { hushed, isReady, READY, readThrough, readTalk, readyFor, saidPaidIn, TALK_AFTER, TALK_A_DAY, TALK_KEPT, TALK_PICTURES, TALK_UNTICKED, TALK_WORDS, talkOpen, type Said } from "../src/engine/talk";
 import m0091 from "../migrations/0091_talks.sql";
 import m0094 from "../migrations/0094_said_paid.sql";
 import { statements } from "../src/server/schema";
 import worker from "../src/server/worker";
 import { notifyTalks, TALK_WAIT_MS } from "../src/server/notify";
-import { clearTalks } from "../src/server/talks";
+import { dropTalkPhotos, talkPhotoKey } from "../src/server/photos";
+import { clearTalks, clearUnsent } from "../src/server/talks";
 import { SESSION } from "./accounts";
+import { JPEG_BASE64 } from "./photo";
 import { offerDoc, sampleBook } from "./sample";
 
 const HOUR = 3_600_000;
@@ -32,6 +34,22 @@ describe("a message on an order", () => {
     expect(readTalk({ words: "长".repeat(400) }, "buyer")?.words).toHaveLength(TALK_WORDS);
     expect([isReady("demo"), isReady("nothing"), isReady(null)]).toEqual([true, false, false]);
     for (const line of Object.values(READY)) expect(line.zh && line.en).toBeTruthy();
+  });
+
+  it("may be pictures, a few at a time, with words or without (T162)", () => {
+    const ids = Array.from({ length: TALK_PICTURES + 1 }, (_, n) => String(n).repeat(32));
+    expect(readTalk({ words: "", photos: ids.slice(0, 1) }, "buyer")).toEqual({ ready: null, words: "", photos: ids.slice(0, 1) });
+    expect(readTalk({ words: " 转了 ", photos: [ids[0], ids[0], ids[1]] }, "shop")).toEqual({ ready: null, words: "转了", photos: ids.slice(0, 2) });
+    expect(readTalk({ words: "转了", photos: [] }, "buyer")).toEqual({ ready: null, words: "转了" });
+    // (a line that was ready goes by itself)
+    expect(readTalk({ ready: "late", photos: ids.slice(0, 1) }, "buyer")).toEqual({ ready: "late", words: "" });
+    for (const photos of [ids, ["x"], [5], "x", {}, ["../".repeat(10)]]) expect(readTalk({ words: "看", photos }, "buyer"), JSON.stringify(photos)).toBeNull();
+    expect(readTalk({ photos: [] }, "buyer")).toBeNull();
+    const last = said(false, { words: "" });
+    expect(readThrough([])).toBeNull();
+    expect(readThrough([{ id: "a", ...said(true) }, { id: "b", ...last, photos: ids.slice(0, 2) }])).toMatchObject({ n: 2, fresh: false, last: { byShop: false, pics: 2 } });
+    // (somebody else's, in an example shop: that there's something, not what)
+    expect(hushed({ ...last, words: "我家的事", pics: 2 })).toEqual({ byShop: false, ready: null, words: "", at: NOW });
   });
 
   it("can be written while the order's on, and for two weeks after", () => {
@@ -81,6 +99,7 @@ describe("a message on an order", () => {
     expect(talkMessage("shop", "zh", book, order, { ready: "paid" })).toMatchObject({ t: "第 8 单说付过了", u: `/tuan/my/t/${book.offer.id}?order=K7M2QX`, g: "talk-K7M2QX" });
     expect(talkMessage("buyer", "en", book, order, { ready: "ready" })).toEqual({ t: "大米团（测试） wrote to you", b: "It's ready to pick up", u: "/tuan/o/K7M2QX?talk=1", g: "talk-K7M2QX" });
     expect(talkMessage("buyer", "zh", book, order, { ready: null })).toMatchObject({ t: "大米团（测试） 给你留言了", b: "点开看看" });
+    expect([{ words: "" }, { words: "门口这里" }].map((more) => talkMessage("buyer", "zh", book, order, { ready: null, photos: ["a"], ...more }).b)).toEqual(["发来了图片，点开看看", "点开看看"]);
   });
 
   it("is what the shop does first after whoever's at the door", () => {
@@ -125,10 +144,18 @@ async function call<T>(method: "GET" | "POST", path: string, body?: unknown, { s
   const headers = new Headers({ "cf-connecting-ip": network });
   if (session) headers.set("authorization", `Bearer ${session}`);
   if (tail) headers.set(TAIL_HEADER, tail);
-  if (body !== undefined) headers.set("content-type", "application/json");
-  const res = await worker.fetch(new Request(`https://changle.ca/tuan/api${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }), env);
+  if (body !== undefined && !(body instanceof FormData)) headers.set("content-type", "application/json");
+  const res = await worker.fetch(new Request(`https://changle.ca/tuan/api${path}`, { method, headers, body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body) }), env);
+  // (a picture: how it came, and how it's kept on the way)
+  if (res.headers.get("content-type")?.startsWith("image/")) return { status: res.status, data: `${res.headers.get("cache-control")} ${(await res.arrayBuffer()).byteLength > 0}` as T };
   return { status: res.status, data: (await res.json()) as T };
 }
+const picture = () => {
+  const bytes = Uint8Array.from(atob(JPEG_BASE64), (c) => c.charCodeAt(0));
+  const form = new FormData();
+  for (const size of ["large", "small"]) form.set(size, new File([bytes], `${size}.jpg`, { type: "image/jpeg" }));
+  return form;
+};
 const how = (res: { status: number; data: unknown }) => (res.status < 400 ? "ok" : `${res.status} ${(res.data as ApiError).error}`);
 const LEADER: Sent = { session: SESSION.leader };
 const key = () => makeCode(() => Math.random(), 24);
@@ -274,6 +301,88 @@ describe("a buyer and a shop writing to each other", () => {
     expect(words((await theirs(one.code)).data)).toEqual(["buyer: 只有店家看得到"]);
   });
 
+  it("a picture is kept before it's sent, seen by the two of them alone, and goes with one message (T162)", async () => {
+    const { slug, id } = await group();
+    const [one, other] = [await placed(id), await placed(id)];
+    const shop = await phone("pictures");
+    expect(how(await call("POST", "/my/push", { do: "on", sub: shop.sub, lang: "zh" }, LEADER))).toBe("ok");
+    const keep = (order = one) => call<Made>("POST", `/orders/${order.code}/pictures`, picture(), { tail: order.tail });
+    const see = (photo: string, who: Sent, order = one, small = "/s") => call<string>("GET", `/orders/${order.code}/pictures/${photo}${small}`, undefined, who);
+    const [first, second] = [(await keep()).data.id, (await keep()).data.id];
+    expect(first).toMatch(/^[0-9a-f]{32}$/);
+    // (not sent yet: its sender's alone)
+    expect((await see(first, { tail: one.tail })).data).toBe("private, no-store true");
+    expect(how(await see(first, LEADER))).toBe("404 notfound");
+    expect((await mine(one)).data.notes).toEqual([]);
+
+    // sent, without a word: both see it, and the lists say it's a picture
+    const sent = await write(one, { words: "", photos: [first] });
+    expect(sent.status).toBe(201);
+    expect(sent.data.notes).toMatchObject([{ byShop: false, words: "", photos: [first] }]);
+    for (const small of ["", "/s"]) expect((await see(first, LEADER, one, small)).data).toBe("private, no-store true");
+    const desk = (await call<DeskPage>("GET", `/my/shops/${slug}/orders`, undefined, LEADER)).data.orders.find((order) => order.code === one.code)!;
+    expect(desk.said).toMatchObject({ words: "", pics: 1 });
+    expect((await call<MyOfferPage>("GET", `/my/offers/${id}`, undefined, LEADER)).data.talks![one.code].last).toMatchObject({ pics: 1 });
+    expect((await call<OrderPage>("GET", `/orders/${one.code}`, undefined, { tail: one.tail })).data.talk!.state).toMatchObject({ n: 1, last: { pics: 1 } });
+    // …till something else is
+    expect(how(await write(one, { words: "转了，看截图" }))).toBe("ok");
+    expect((await call<OrderPage>("GET", `/orders/${one.code}`, undefined, { tail: one.tail })).data.talk!.state!.last).not.toHaveProperty("pics");
+
+    // nobody else's: another order, a wrong number, a stranger, no sign-in, a name that isn't one
+    expect(how(await see(first, { tail: other.tail }, other))).toBe("404 notfound");
+    expect(how(await see(first, { tail: "9999" }))).toBe("404 notfound");
+    expect(how(await see(first, { session: SESSION.visitor }))).toBe("404 notfound");
+    expect(how(await see(first, {}))).toBe("401 signin");
+    expect(how(await see("f".repeat(32), LEADER))).toBe("404 notfound");
+    expect(how(await see("nothing", LEADER))).toBe("404 notfound");
+    // once each, on its own order, by whoever kept it
+    expect(how(await write(one, { words: "", photos: [first] }))).toBe("400 photo");
+    expect(how(await write(other, { words: "", photos: [second] }))).toBe("400 photo");
+    expect(how(await answer(one.code, { words: "", photos: [second] }))).toBe("400 photo");
+    expect((await mine(one)).data.notes).toHaveLength(2);
+
+    // the shop sends some of its own
+    const door = (await call<Made>("POST", `/my/orders/${one.code}/pictures`, picture(), LEADER)).data.id;
+    expect(how(await see(door, { tail: one.tail }))).toBe("404 notfound");
+    expect((await answer(one.code, { words: "从这个门进", photos: [door] })).data.notes.at(-1)).toMatchObject({ byShop: true, words: "从这个门进", photos: [door] });
+    expect((await see(door, { tail: one.tail })).data).toBe("private, no-store true");
+    expect(how(await call("POST", `/my/orders/${one.code}/pictures`, picture(), { session: SESSION.visitor }))).toBe("404 notfound");
+    expect(how(await call("POST", `/orders/${one.code}/pictures`, picture(), { tail: "9999" }))).toBe("404 notfound");
+    // (what isn't a picture)
+    const text = picture();
+    text.set("large", new File(["<svg/>"], "large.jpg", { type: "image/jpeg" }));
+    expect(how(await call("POST", `/orders/${one.code}/pictures`, text, { tail: one.tail }))).toBe("400 photo");
+
+    // one that never went with a message goes the next day; the rest with what was written
+    expect(await clearUnsent(env.DB, Date.now())).toEqual([]);
+    expect((await see(second, { tail: one.tail })).data).toBe("private, no-store true");
+    expect(await clearUnsent(env.DB, Date.now() + 25 * HOUR)).toContain(second);
+    expect(how(await see(second, { tail: one.tail }))).toBe("404 notfound");
+    expect((await see(first, LEADER)).data).toBe("private, no-store true");
+    await env.DB.prepare("UPDATE order_talks SET at = ? WHERE code = ?").bind(Date.now() - TALK_KEPT - 1, one.code).run();
+    const gone = await clearTalks(env.DB, Date.now() - TALK_KEPT);
+    expect(gone.sort()).toEqual([first, door].sort());
+    expect(how(await see(first, LEADER))).toBe("404 notfound");
+    const kept = async () => Promise.all([false, true].map(async (small) => (await env.PHOTOS.get(talkPhotoKey(first, small), "arrayBuffer")) !== null));
+    expect(await kept()).toEqual([true, true]);
+    await dropTalkPhotos(env, gone);
+    expect(await kept()).toEqual([false, false]);
+  });
+
+  it("so many pictures a day, and none once the order's over with (T162)", async () => {
+    const { id } = await group();
+    const one = await placed(id);
+    const keep = () => call<Made>("POST", `/orders/${one.code}/pictures`, picture(), { tail: one.tail });
+    let kept = 0;
+    while (kept < 100 && (await keep()).status === 201) kept++;
+    expect(kept).toBeGreaterThanOrEqual(TALK_PICTURES);
+    expect(how(await keep())).toBe("429 limit");
+    expect(how(await call("POST", `/my/orders/${one.code}/pictures`, picture(), LEADER))).toBe("ok");
+    expect(how(await call("POST", `/orders/${one.code}/cancel`, {}, { tail: one.tail }))).toBe("ok");
+    await env.DB.prepare("UPDATE orders SET updated_at = ? WHERE code = ?").bind(Date.now() - TALK_AFTER, one.code).run();
+    expect(how(await call("POST", `/my/orders/${one.code}/pictures`, picture(), LEADER))).toBe("409 closed");
+  });
+
   it("goes on for so much a day, and ends two weeks after the order does", async () => {
     const { id } = await group();
     const one = await placed(id);
@@ -307,6 +416,14 @@ describe("a buyer and a shop writing to each other", () => {
     expect(seen.notes.map((note) => [note.words, note.ready, note.hid ?? false])).toEqual([["", null, true], ["", "demo", false], ["", "late", false], ["", "demo", false]]);
     expect(JSON.stringify((await call("GET", `/my/offers/${id}`, undefined, look)).data)).not.toContain("我家的事");
     expect(how(await answer(one.code, { ready: "yes" }, look))).toBe("409 demo");
+    // (nor sees what they sent, T162)
+    const photo = (await call<Made>("POST", `/orders/${one.code}/pictures`, picture(), { tail: one.tail })).data.id;
+    expect(how(await write(one, { words: "", photos: [photo] }))).toBe("ok");
+    const { notes } = (await theirs(one.code, look)).data;
+    expect(notes.find((note) => note.hid && note.at === notes.at(-2)!.at)).toMatchObject({ words: "", hid: true });
+    for (const path of [`/my/orders/${one.code}/talk`, `/my/offers/${id}`, `/my/shops/${slug}/orders`]) expect(JSON.stringify((await call("GET", path, undefined, look)).data), path).not.toMatch(new RegExp(`${photo}|"pics"`));
+    expect(how(await call("GET", `/orders/${one.code}/pictures/${photo}`, undefined, look))).toBe("409 demo");
+    expect(how(await call("POST", `/my/orders/${one.code}/pictures`, picture(), look))).toBe("409 demo");
   });
 
   it("mails a shop whose phones are told of nothing, once a message has been unread ten minutes: once a day, and never the words", async () => {

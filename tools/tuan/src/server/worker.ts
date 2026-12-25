@@ -40,7 +40,8 @@
 //   POST /tuan/api/orders/<code>/photos       a picture for that review (x-tail), before it goes in: its two copies as a form (src/server/photos.ts)
 //   POST /tuan/api/orders/<code>/issue        订单有问题: its buyer says what went wrong (x-tail; { kind, items, words, photos }), once, within two weeks of having it (src/engine/issue.ts)
 //   POST /tuan/api/orders/<code>/issue/photos a picture of what went wrong (x-tail), before the problem goes in
-//   GET  /tuan/api/orders/<code>/talk         订单留言: what's written on it (x-tail), and it's seen; POST: write ({ ready } or { words }; src/engine/talk.ts)
+//   GET  /tuan/api/orders/<code>/talk         订单留言: what's written on it (x-tail), and it's seen; POST: write ({ ready } or { words, photos }; src/engine/talk.ts)
+//   POST /tuan/api/orders/<code>/pictures     a picture for a message (T162), kept until it's sent; GET …/<id>, …/<id>/s: one of them, to its buyer (x-tail) or its shop's people
 //   POST /tuan/api/orders/<code>/here         我到了: a pickup's buyer is at the pickup point (x-tail; { note }: how to find them), and its shop's phones ring (src/engine/here.ts)
 //   GET  /tuan/api/shops/<slug>/reviews       more of a shop's reviews, older than ?before=<ms> (?photos=1: those with pictures; ?sort=helpful&skip=<n>: the most helpful first)
 //   POST /tuan/api/reviews/<ref>/helpful      有用: this phone says a review helped it, or takes that back ({ voter, on })
@@ -92,6 +93,7 @@
 //   POST /tuan/api/my/orders/<code>/issue     订单有问题: answer its problem ({ reply, refund, closed }: words, cents given back or null, settled or not)
 //   GET  /tuan/api/my/orders/<code>/steps     订单动态: what happened to it, when, and who did it (src/engine/timeline.ts)
 //   GET  /tuan/api/my/orders/<code>/talk      订单留言: what's written on it, and it's seen; POST: write to its buyer
+//   POST /tuan/api/my/orders/<code>/pictures  a picture for a message to its buyer (T162), kept until it's sent
 // The site's owner:
 //   POST /tuan/api/admin/shops                set a shop up, or change one
 //   POST /tuan/api/admin/applications/<shop>  answer an application: let the shop in, send it back, or say no
@@ -106,7 +108,7 @@ import { seeker } from "../engine/alike";
 import { readAnnouncement } from "../engine/announce";
 import { readCustomerNote, type CustomerNote } from "../engine/customers";
 import { inHandsAt, issueShut, readIssue, readIssueAnswer, type Issue } from "../engine/issue";
-import { readTalk, TALK_A_DAY, TALK_KEPT, talkOpen, type Said, type TalkNote, type TalkSide, type TalkState } from "../engine/talk";
+import { hushed, readTalk, TALK_A_DAY, TALK_KEPT, TALK_UNTICKED, talkOpen, type Said, type TalkNote, type TalkSide, type TalkState } from "../engine/talk";
 import { HERE_NOTE_MAX, hereRings, hereShut } from "../engine/here";
 import { timelineOf, type StepKind } from "../engine/timeline";
 import { ASKER_RE, ASKS_PER_NETWORK, ORDER_QUESTIONS, QUESTION_ID_RE, QUESTIONS_KEPT, readAnswer, readQuestion } from "../engine/questions";
@@ -169,7 +171,7 @@ import { describeItem, LISTING_MODEL, searchTerms, writeXhs } from "./claude";
 import { SHOP_KINDS } from "../engine/types";
 import { XHS_BODY_MAX, XHS_GOODS, XHS_TITLE_MAX, type XhsInput } from "../engine/xhs";
 import { contactHint, type AiItem, type AiXhs, type FaultsPage, type WhoIsIn, type WritePage, type Wrote } from "../api";
-import { copiesOf, customPhotoKey, mediumFits, photoId, photoKey, issuePhotoKey, readCapped, serveIssuePhoto, servePhoto, servePrivate, MEDIUM_MAX, type PhotoType } from "./photos";
+import { copiesOf, customPhotoKey, dropTalkPhotos, talkPhotoKey, mediumFits, photoId, photoKey, issuePhotoKey, readCapped, serveIssuePhoto, servePhoto, servePrivate, MEDIUM_MAX, type PhotoType } from "./photos";
 import { serveMedia } from "./media";
 import { flush, notify, notifyReviews } from "./notify";
 import { actPass, askReviews, askVisits, dropSub, keepGoodSub, keepOpenSub, keepShopSub, keepSub, pushKeys, readActPass, remindBack, remindOpens, remindSlots, sendPushes, tellGifts, subsOf, KEEPERS_PER_RUN, tellKeepers, tellMornings, tellShopKeepers, testHostOf, announceArrival, tellArrived, REVIEW_PHONES_PER_RUN, type PushKind } from "./push";
@@ -177,7 +179,7 @@ import { goodsTogether, samplesDue, soldBefore, waysTogether } from "../engine/s
 import { writeOrder } from "../engine/write";
 import { everIn, keepWritten, listsToWrite, whoIsIn } from "./write";
 import { clearDemoVisits, freshenDemos, freshenSamples, freshenTalk, samplesSold } from "./demo";
-import { addTalk, answeredOf, clearTalks, sawPaid, sawTalk, talkOf, talkPageOf, talksOfOffer } from "./talks";
+import { addTalk, answeredOf, clearTalks, clearUnsent, hasPicture, keepPicture, sawPaid, sawTalk, talkOf, talkPageOf, talksOfOffer, unsentPictures } from "./talks";
 import { clearDemoBookings, newestOf, takenAtShops, bookingByCode, bookingByKey, bookingsBetween, bookingsByCodes, bookingsSoon, boardsToday, broughtOf, changeBooking, countsOf, floorHoursOf, floorRowsOf, heldOf, insertBooking, lastStay, markBookingsTold, pastOf, ownPlanOf, planAt, planOf, savePlan, stayOf, toComeOf, type BoardToday } from "./bookings";
 import { insertPresent, presentAt, presentBack, presentByKey, presentsWaiting, presentOpened, presentTaken, clearPresents, type Present, type PresentOrder } from "./presents";
 import { giveAt, givesOf, givesWaiting, insertGive, renewGive, sawGive, takeGive } from "./give";
@@ -1044,7 +1046,7 @@ async function deskOf(db: D1Database, shop: Shop, who: Who, { role, rights }: No
       const kind = order.rule?.kind ?? place?.kind;
       const wrote = said.get(order.code);
       const { name = "", note, to } = who.look ? lookOrder(order, kind) : merchantOrder(order, role, rights, kind);
-      return deskOrder(order, { name, note, to }, issues.has(order.code), place, wrote && who.look && !order.sample ? { ...wrote, words: "" } : wrote, claimed.get(order.code));
+      return deskOrder(order, { name, note, to }, issues.has(order.code), place, wrote && who.look && !order.sample ? hushed(wrote) : wrote, claimed.get(order.code));
     }),
     ...(runs.length ? { runs: runs.map((run) => ({ ...howFar(run), mine: run.account === who.id })) } : {}),
     ...(made ? { made } : {}),
@@ -2295,6 +2297,7 @@ async function writeTalk(req: Request, env: Env, ctx: ExecutionContext | undefin
   if (found instanceof Response) return found;
   const { book, order } = found;
   if (!talkOpen(order, now)) return refuse("closed");
+  if (note.photos && !(await unsentPictures(db, order.code, "buyer", note.photos))) return refuse("photo");
   if ((await bump(db, `talk:${order.code}`, now)) > TALK_A_DAY) return refuse("limit");
   const was = await talkOf(db, order.code, "shop");
   if (!(await addTalk(db, order, book.shop.id, "buyer", note, now))) return refuse("limit");
@@ -2318,7 +2321,7 @@ async function shopTalk(db: D1Database, who: Who, codeText: string, now: number)
   const { order } = found;
   const [page, subs] = await Promise.all([talkFor(db, order, "shop", now), subsOf(db, "order", [order.code])]);
   // (示例店的商家后台: what a visitor wrote in their own words is nobody else's to read)
-  if (who.look) return json({ ...page, notes: page.notes.map((note): TalkNote => (order.sample || note.byShop || note.ready ? note : { ...note, words: "", hid: true })) } satisfies TalkPage);
+  if (who.look) return json({ ...page, notes: page.notes.map((note): TalkNote => (order.sample || note.byShop || note.ready ? note : { id: note.id, ...hushed(note), hid: true })) } satisfies TalkPage);
   await sawTalk(db, order.code, "shop", now);
   return json({ ...page, hears: subs.length > 0 } satisfies TalkPage);
 }
@@ -2330,14 +2333,56 @@ async function writeShopTalk(req: Request, env: Env, ctx: ExecutionContext | und
   if (found instanceof Response) return found;
   const { book, order } = found;
   if (!talkOpen(order, now)) return refuse("closed");
+  if (note.photos && !(await unsentPictures(db, order.code, "shop", note.photos))) return refuse("photo");
   if ((await bump(db, `talk:shop:${order.code}`, now)) > TALK_A_DAY) return refuse("limit");
   const [was, subs] = await Promise.all([talkOf(db, order.code, "buyer"), subsOf(db, "order", [order.code])]);
   if (!(await addTalk(db, order, book.shop.id, "shop", note, now))) return refuse("limit");
   if (worthTelling(was, now) && subs.length) await afterwards(ctx, sendPushes(env, subs.map((sub) => ({ sub, message: talkMessage("buyer", sub.lang, book, order, note) })), now).then(() => undefined));
   return json({ ...(await talkFor(db, order, "shop", now)), hears: subs.length > 0 } satisfies TalkPage, 201);
 }
+/** A picture for a message on an order (T162), kept before it's sent, for the two of them alone. */
+async function keepTalkPicture(req: Request, env: Env, order: Order, demo: boolean, side: TalkSide, now: number): Promise<Response> {
+  const db = env.DB;
+  if (!talkOpen(order, now)) return refuse("closed");
+  const copies = await copiesOf(req);
+  if (!copies) return refuse("photo");
+  const gate = `tphoto:${side}:${order.code}`;
+  if ((await used(db, gate, now)) >= TALK_PICTURES_A_DAY || (await used(db, PHOTOS_ALL, now)) >= PHOTOS_PER_DAY) return refuse("limit");
+  await bump(db, gate, now);
+  const id = crypto.randomUUID().replaceAll("-", "");
+  const expirationTtl = demo ? DEMO_PHOTO_KEPT : TALK_PICTURE_KEPT;
+  await env.PHOTOS.put(talkPhotoKey(id, false), copies.large, { metadata: { type: copies.types[0] }, expirationTtl });
+  await env.PHOTOS.put(talkPhotoKey(id, true), copies.small, { metadata: { type: copies.types[1] }, expirationTtl });
+  await keepPicture(db, order.code, id, side, now);
+  await bump(db, PHOTOS_ALL, now);
+  return json({ id } satisfies Made, 201);
+}
+async function talkPhoto(req: Request, env: Env, code: string, now: number): Promise<Response> {
+  const found = await findMine(req, env.DB, code, now);
+  if (found instanceof Response) return found;
+  if ((await bump(env.DB, `tphotos:${await networkOf(req)}`, now)) > TALK_PICTURES_PER_NETWORK) return refuse("limit");
+  return keepTalkPicture(req, env, found.order, !!found.book.shop.demo, "buyer", now);
+}
+async function shopTalkPhoto(req: Request, env: Env, who: Who, code: string, now: number): Promise<Response> {
+  const found = await talkOrder(env.DB, who, code);
+  return found instanceof Response ? found : keepTalkPicture(req, env, found.order, !!found.book.shop.demo, "shop", now);
+}
+/** One of them, to its buyer (their last four), or to whoever works the shop's orders (a visitor to an example shop's back office reads only what's under /my: signedIn). */
+async function talkPicture(req: Request, env: Env, ctx: ExecutionContext | undefined, codeText: string, id: string, small: boolean, now: number): Promise<Response> {
+  if (!PHOTO_RE.test(id)) return refuse("notfound");
+  const buyer = req.headers.has(TAIL_HEADER);
+  let found: { order: Order } | Response;
+  if (buyer) found = await findMine(req, env.DB, codeText, now);
+  else {
+    const who = await signedIn(req, env, ctx, now);
+    if (who instanceof Response) return who;
+    found = await talkOrder(env.DB, who, codeText);
+  }
+  if (found instanceof Response) return found;
+  return (await hasPicture(env.DB, found.order.code, id, buyer ? "buyer" : "shop")) ? servePrivate(env, talkPhotoKey(id, small)) : refuse("notfound");
+}
 /** The phones of a shop's people that asked to be told hear that a buyer wrote. */
-async function tellTalk(env: Env, book: OfferBook, order: Order, note: Pick<Said, "ready">, now: number): Promise<void> {
+async function tellTalk(env: Env, book: OfferBook, order: Order, note: Parameters<typeof talkMessage>[4], now: number): Promise<void> {
   const subs = await subsOf(env.DB, "merchant", await membersOf(env.DB, book.shop.id, MEMBERS_PUSHED, true));
   await sendPushes(env, subs.map((sub) => ({ sub, message: talkMessage("shop", sub.lang, book, order, note) })), now);
 }
@@ -2828,7 +2873,7 @@ async function offerForShop(db: D1Database, who: Who, book: OfferBook, { role, r
   const kindOf = (order: BookedOrder) => order.rule?.kind ?? book.rules.find((rule) => rule.id === order.ruleId)?.kind;
   const visible = orders.map((order: BookedOrder) => (who.look ? lookOrder(order, kindOf(order)) : merchantOrder(order, role, rights, kindOf(order))));
   // (示例店的商家后台: what a visitor wrote stays theirs, 订单留言)
-  if (who.look) for (const order of orders) if (!order.sample && talks[order.code]?.last?.words) talks[order.code] = { ...talks[order.code], last: { ...talks[order.code].last!, words: "" } };
+  if (who.look) for (const { code, sample } of orders) if (!sample && talks[code]?.last) talks[code] = { ...talks[code], last: hushed(talks[code].last) };
   return json({ ...book, deals, orders: visible, repeats, notes, issues, talks, ...(costs && { costs }), ...(next ? { next } : comingOf(book, now)), reminders, role, rights, summary: summarize({ ...book, ...kept }, kept.orders), now } satisfies MyOfferPage);
 }
 
@@ -4133,6 +4178,10 @@ const CUSTOM_SHOWN_MS = 60 * 86_400_000;
 /** Pictures only the two of them see leave after thirteen months (the same cake again next birthday is easy to find); a visitor's at an example shop with what they asked for. */
 const CUSTOM_PHOTO_KEPT = 400 * 86_400;
 const DEMO_PHOTO_KEPT = 8 * 86_400;
+/** Pictures for the messages on one order, by each of the two, in a day (T162), and by buyers on one network; they outlast what's written with them (clearTalks). */
+const TALK_PICTURES_A_DAY = 12;
+const TALK_PICTURES_PER_NETWORK = 60;
+const TALK_PICTURE_KEPT = (TALK_UNTICKED + TALK_KEPT) / 1000;
 /** What an example shop's price starts from where its kind doesn't say. */
 const EXAMPLE_PRICE = 6_800;
 
@@ -5275,6 +5324,8 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (n === 3 && c === "photos" && post) return reviewPhoto(req, env, b, now);
     if (n === 3 && c === "issue" && post) return issueMine(req, env, ctx, b, now);
     if (n === 3 && c === "talk") return get ? seeTalk(req, db, b, now) : post ? writeTalk(req, env, ctx, b, now) : refuse("notfound");
+    if (n === 3 && c === "pictures" && post) return talkPhoto(req, env, b, now);
+    if (get && c === "pictures" && (n === 4 || (n === 5 && parts[4] === "s"))) return talkPicture(req, env, ctx, b, d ?? "", n === 5, now);
     if (n === 3 && c === "received" && post) return receivedMine(req, env.DB, b, now);
     if (n === 3 && c === "here" && post) return hereMine(req, env, ctx, b, now);
     if (n === 3 && c === "promo" && post) return promoPush(req, env, b, now);
@@ -5493,6 +5544,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (n === 4 && b === "orders" && d === "issue" && post) return answerIssueOf(req, env, ctx, who, c, now);
     if (n === 4 && b === "orders" && d === "steps" && get) return myOrderSteps(db, who, c);
     if (n === 4 && b === "orders" && d === "talk") return get ? shopTalk(db, who, c, now) : post ? writeShopTalk(req, env, ctx, who, c, now) : refuse("notfound");
+    if (n === 4 && b === "orders" && d === "pictures" && post) return shopTalkPhoto(req, env, who, c, now);
     if (n === 4 && b === "offers" && OFFER_RE.test(c ?? "") && d === "orders" && post) return moveOrders(req, env, ctx, who, c, now);
     if (n === 2 && b === "push" && post) return pushSwitch(req, env, "merchant", who.email, now);
     if (n === 5 && b === "shops" && SLUG_RE.test(c ?? "") && d === "ai" && parts[4] === "xhs" && post) return xhsOf(req, env, who, c, now);
@@ -5629,7 +5681,7 @@ export default {
         await expireWaits(env.DB, Date.now()).catch((e) => missed("waits cleanup", e, "failed"));
         await expireFaults(env.DB, Date.now()).catch((e) => missed("faults cleanup", e, "failed"));
         await expireSeats(env.DB, Date.now()).catch((e) => missed("seats cleanup", e, "failed"));
-        await clearTalks(env.DB, Date.now() - TALK_KEPT).catch((e) => missed("talks cleanup", e, "failed"));
+        await Promise.all([clearTalks(env.DB, Date.now() - TALK_KEPT), clearUnsent(env.DB, Date.now())]).then((gone) => dropTalkPhotos(env, gone.flat())).catch((e) => missed("talks cleanup", e, "failed"));
         // 示例店不过期: their group buys, 定时开团 and sales move forward (src/server/demo.ts)
         await freshenDemos(env.DB, Date.now()).catch((e) => missed("demo refresh", e, "failed"));
         await freshenTalk(env.DB, Date.now()).catch((e) => missed("demo talk", e, "failed"));
