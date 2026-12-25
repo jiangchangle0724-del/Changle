@@ -33,6 +33,7 @@ import { HowSheet, matchesFor, PickupLine, PickupSheet, pickupText, usePickup } 
 import { Rating, ReviewItem, ReviewsSheet } from "./Reviews";
 import { asWritten, type Key, said, t, translated, whenText } from "../i18n";
 import { DockGoal, Perks } from "./Deals";
+import { ShopCart } from "./ShopCart";
 import { Slip } from "./Slip";
 import { BookCard } from "./BookCard";
 import { CustomCard, IconMade, leastFrom } from "./CustomCard";
@@ -213,6 +214,7 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
   // the cart of its own goods: the one their page keeps on this phone
   const [cart, setCart] = useState<Cart>(() => page?.store ? savedCart(page.store.id) : {});
   const [howOpen, setHowOpen] = useState(false);
+  const [cartOpen, setCartOpen] = useState(false);
   // 店铺介绍: its about, photos, hours and ways to reach it, in a sheet from the first screen, open at the part tapped
   const [introAt, setIntroAt] = useState<Told | null>(null);
   // what's typed in its own search: a name, an option, a part of its list
@@ -694,10 +696,10 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
       )}
       </div>
 
-      {/* the cart, as on their page: to it, or straight to checkout */}
+      {/* the cart, as on a group buy's page: what's in it, or straight to checkout */}
       {store && !store.rests && inCart.length > 0 && (
         <div class="dock dock-ink">
-          <a class="dock-cart" href={`${BASE}/t/${store.id}`} aria-label={`${t("cartCount", { n: pieces })} ${estimate ? `${t("estimate")} ` : ""}${money(cartTotal)}`}>
+          <button type="button" class="dock-cart" aria-label={`${t("cartCount", { n: pieces })} ${estimate ? `${t("estimate")} ` : ""}${money(cartTotal)}`} onClick={() => setCartOpen(true)}>
             <span class="dock-count">
               <Roll text={t("cartCount", { n: pieces })} />
             </span>
@@ -705,11 +707,26 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
               <Roll text={`${estimate ? `${t("estimate")} ` : ""}${money(cartTotal)}`} />
             </span>
             <DockGoal deals={store.deals} goods={cartTotal} />
-          </a>
+          </button>
           <a class="btn btn-primary" href={`${BASE}/t/${store.id}?go=checkout`}>
             {t("checkout")}
           </a>
         </div>
+      )}
+
+      {cartOpen && store && !store.rests && (
+        <ShopCart
+          store={store}
+          goods={prices}
+          shelf={catalog?.goods ?? store.goods}
+          cart={cart}
+          onQty={(good, qty) => put(good, qty < good.least ? 0 : Math.min(qty, good.most))}
+          onCart={(next) => {
+            setCart(next);
+            saveCart(store.id, next);
+          }}
+          onClose={() => setCartOpen(false)}
+        />
       )}
 
       <PickupSheet {...pickup} choices={choices} />

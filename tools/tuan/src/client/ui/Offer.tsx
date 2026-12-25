@@ -25,7 +25,7 @@ import { isAway } from "../../engine/away";
 import { clockOf, dayWords, type SlotDay } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import { shutLast, signedIn, signInAt, signInFirst } from "../../../../../site/src/lib/door";
-import { flip, go, replaceAddress } from "../nav";
+import { address, flip, go, replaceAddress } from "../nav";
 import { pushStep } from "../step";
 import { turnOf } from "../turn";
 import { ApiFail, booted, type Cart, mergeCart, most, settle, takePreview, changeOrder, claimCoupon, claimedCoupons, fromOf, getGood, getInvite, getOffer, getOrder, getOrderHere, handOver, keepFrom, keepSource, lookMine, myOrders, newKey, photoUrl, placeOrder, REF_RE, rememberOrder, removeOrdered, saveCart, savedCart, savedMe, saveMe, sourceOf, tailOf, fromTop } from "../api";
@@ -144,6 +144,13 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
     return resume ? "checkout" : "goods";
   });
   const direct = screen === "direct";
+  // 去结算 tapped on another of this app's pages (a shop's, the carts', an order's): checkout is that tap's own page, no list
+  // of goods nobody asked for behind it, and back from it is where it was tapped (T141)
+  const [tapped] = useState(() => {
+    const from: unknown = history.state?.previous;
+    return typeof from === "string" && from.split("?")[0] !== location.pathname;
+  });
+  const alone = direct && tapped;
   const checkout = screen !== "goods" && (!direct || !page ||
     (page.offer.state === "open" && page.now < page.offer.closesAt));
   /**
@@ -161,6 +168,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
       await Promise.resolve();
     });
   };
+  const leaveCheckout = () => (alone ? history.back() : setCheckout(false));
   const [toast, setToast] = useState<{ text: string; undo?: Cart } | null>(null);
   // 拼单: opened from a friend's link (?from=): kept on this phone for this group buy, and whose it is
   const [invite, setInvite] = useState<InviteCard | null>(null);
@@ -280,8 +288,16 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
   useLayoutEffect(() => {
     if (!checkout || !page) return;
     const marker = direct ? "directCheckout" : "checkout";
+    if (alone) {
+      // (its own step, so reloaded it's checkout again; the goods shown in its place, it's their page's)
+      history.replaceState({ ...history.state, [marker]: true }, "");
+      window.scrollTo(0, 0);
+      return () => {
+        if (history.state?.[marker]) history.replaceState({ ...history.state, [marker]: undefined }, "");
+      };
+    }
     // A confirmed cart or repeat preview already gave its sheet step to checkout.
-    if (!history.state?.[marker]) pushStep({ ...history.state, [marker]: true });
+    if (!history.state?.[marker]) pushStep({ ...history.state, previous: address(), [marker]: true });
     if (screen !== "repeat") window.scrollTo(0, 0);
     let byBack = false;
     const back = (event: PopStateEvent) => {
@@ -339,7 +355,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
   if (direct && !page && !problem) {
     return (
       <div class="page page-grouped page-room page-mid" aria-busy="true">
-        <CheckoutHeader title={t("checkoutTitle")} onBack={() => setCheckout(false)} />
+        <CheckoutHeader title={t("checkoutTitle")} onBack={leaveCheckout} />
         {[0, 1].map(key => (
           <div key={key} class="panel checkout-wait" aria-hidden="true">
             <span class="ghost ghost-short" />
@@ -451,7 +467,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
   if (direct && checkout && !lines.length) {
     return (
       <div class="page page-grouped page-room page-mid">
-        <CheckoutHeader title={t("checkoutTitle")} onBack={() => setCheckout(false)} />
+        <CheckoutHeader title={t("checkoutTitle")} onBack={leaveCheckout} />
         <div class="empty">
           <EmptyArt />
           <h1>{t("checkoutEmpty")}</h1>
@@ -461,7 +477,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
     );
   }
   // (an example shop never asks: anyone may see how an order goes there)
-  if (checkout && !again && signFirst && !page.shop.demo) return <SignFirst offerId={offerId} pieces={basket.pieces} onBack={() => setCheckout(false)} />;
+  if (checkout && !again && signFirst && !page.shop.demo) return <SignFirst offerId={offerId} pieces={basket.pieces} onBack={leaveCheckout} />;
   if (again || checkout) {
     const summary = (
       <Checkout
@@ -478,7 +494,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
         changing={changing}
         typed={typed.current}
         onTyped={(now) => (typed.current = now)}
-        onBack={() => setCheckout(false)}
+        onBack={leaveCheckout}
         onAdjust={adjust}
         onClosed={async () => {
           setCheckout(false);
@@ -494,7 +510,8 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
             keepFrom(offerId, null);
           }
           handOver(order);
-          go(`${BASE}/o/${order.order.code}${changeCode ? "" : "?new=1"}`);
+          // (in checkout's own step: back from the order is the shop, or the group buy, not a checkout with nothing left in it)
+          go(`${BASE}/o/${order.order.code}${changeCode ? "" : "?new=1"}`, { replace: true });
         }}
       >
         {screen === "repeat" && notification}
@@ -656,7 +673,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
           <p class="hint">{t("cartEmpty")}</p>
         ) : (
           <>
-            <CartLines lines={lines} held={heldOf} onQty={setQty} />
+            <CartLines lines={lines} mostOf={(item) => most(item, heldOf(item))} onQty={setQty} />
             <SpendNudge deals={page.deals} goods={left} />
             {goal && <FillUp goal={goal} goods={fills.map((item) => ({ id: item.id, name: fullName(item), price: priceText(item.price, item.unit), photo: item.photo }))} onAdd={(id) => {
               const item = page.items.find((one) => one.id === id);

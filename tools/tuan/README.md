@@ -260,9 +260,9 @@ closes. Its goods are the first part of the shop's page (a look saved before goo
 shows them first: looks carry a version), as a grid of tiles that each open the goods' page with
 that item's details (`?item=`) and go into the cart from their picture's corner, a paper + and then
 a pill of ink with − and + (goods sold by weight: the + opens their details, where the weight is
-chosen). It's the goods' page's own cart, kept on the phone, so the cart bar on the shop's page goes
-to that page or straight to its checkout (`?go=checkout`), and back from either finds the cart as it
-was. Home's finds are goods with pictures from the shops shown there, a few a shop: a grid, or past four a row that scrolls sideways so the shops and group buys stay near. The
+chosen). It's the goods' page's own cart, kept on the phone, so the cart bar on the shop's page opens
+what's in it there (`ui/ShopCart.tsx`, below) or goes straight to its checkout (`?go=checkout`), and
+back from that finds the cart as it was. Home's finds are goods with pictures from the shops shown there, a few a shop: a grid, or past four a row that scrolls sideways so the shops and group buys stay near. The
 goods' page says 随时下单 where a group buy says when it closes. For the merchant, its orders open on
 the ones still to hand over and its two sheets count only those (a group buy's count every order);
 its group-chat text says 随时下单 where a group buy's says when it closes, and its poster is its
@@ -1503,6 +1503,17 @@ it's tapped), one row of pills (定制 first, in the shop's color; then what vou
 the slip (how few are left beside the time) and what it gives. 定制's door, with its pictures, comes after its first
 shelf, and the first shelf's name is only read out: it's right under itself in the row of shelves (a group buy's first
 section too). In another language the way to the words as written (看原文) stands beside the shop's own name.
+
+## 在店铺页就能看购物车，返回就是刚才那一页
+
+What's in the cart opens over the shop's own page (T141, `ui/ShopCart.tsx`, `tests/e2e/shop-cart.spec.ts`), as on a group
+buy's: more or less of each, what a little more would take off and the goods on the page that fill it, all of it out and back
+in, and checkout. Before, the bar went to another page of the same goods, whose own bar had to be tapped to see it.
+
+Back goes where a person came from. 去结算 tapped on another of this app's pages (a shop's, the carts', an order's) is that
+tap's own step (`tapped` in `ui/Offer.tsx`: the step says which page was before it), so back from checkout is that page; a link
+from outside still has the goods behind it. An order placed takes checkout's step: back from it is the shop or the group buy,
+not a checkout with nothing left in it.
 
 ## 店铺封面
 

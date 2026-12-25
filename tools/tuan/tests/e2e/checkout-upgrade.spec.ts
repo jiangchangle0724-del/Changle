@@ -222,10 +222,12 @@ test("11 · cold checkout and refresh skip the catalog, including its pictures a
   await page.getByRole("link", { name: "去结算" }).click();
   await expect(page.locator("form.page")).toBeVisible();
   expect(pictures).toEqual([]);
-  await page.goBack();
-  await expect(page.locator(".page-offer")).toBeVisible();
+  // (and back from it is the carts at once: no list of the goods nobody asked for between, T141)
+  await page.reload();
+  await expect(page.locator("form.page")).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL("/tuan/cart");
+  await expect(page.getByRole("link", { name: "去结算" })).toBeVisible();
 });
 
 test("11 · waiting, empty, browse, Buy now, then edit the placed order", async ({ page, request }) => {
