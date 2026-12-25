@@ -17,7 +17,7 @@ import { flushSync } from "react-dom";
 import { useAccount } from "../account/AccountContext";
 import type { Lang } from "../i18n";
 import { reduced } from "../lib/motion";
-import { pageY, scrollPage } from "../lib/ownScroll";
+import { pageY, scrollPage, scrollPageBy } from "../lib/ownScroll";
 import { track } from "../lib/track";
 import { back, go, mark, useBackCloses } from "../router";
 import { useStore } from "../store";
@@ -1056,7 +1056,7 @@ export function ExpenseSearch({ field, value, onChange, onDone, lang }: { field:
   // Let the field rise as the summary folds away. When it returns, keep the cursor under the finger.
   useLayoutEffect(() => {
     if (!field.current || top.current === null) return;
-    window.scrollBy(0, field.current.getBoundingClientRect().top - Math.max(0, top.current));
+    scrollPageBy(field.current.getBoundingClientRect().top - Math.max(0, top.current));
     top.current = null;
   }, [searching]);
   return (

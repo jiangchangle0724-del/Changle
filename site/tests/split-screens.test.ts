@@ -841,6 +841,9 @@ const bare = (p: string) => read(p).replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^
     const inline = src.match(/\bstyle=\{/g) ?? [];
     ok(!inline.length, `${p}: no styles written on an element`);
   }
+  // (the page may be scrolling in a box of its own, on an iPhone stuck where its keyboard had it: lib/ownScroll.ts)
+  const windows = code.filter((p) => /window\.scroll(To|By|Y)\b|\bscrollingElement\b|pageYOffset/.test(read(p)));
+  ok(!windows.length, `nobody moves the window or asks it how far down it is, but through lib/ownScroll.ts${windows.length ? ` (${windows.join(", ")})` : ""}`);
   for (const p of source.filter((x) => x.endsWith(".css"))) {
     const css = bare(p);
     // every length is a token, but for hairlines and rings (1 to 3px), the heights a phone's screen is asked about,
