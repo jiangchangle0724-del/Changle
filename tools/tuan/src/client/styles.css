@@ -12823,6 +12823,21 @@ article[data-decided] {
   grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
   gap: var(--space-2);
 }
+/* (three of them: side by side, each its drawing over its word) */
+.book-acts[data-n="3"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.book-acts[data-n="3"] > .btn {
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: var(--space-1);
+  min-height: 72px;
+  padding: var(--space-3) var(--space-2);
+  border-radius: var(--r-tile);
+  font-size: var(--text-sm);
+  line-height: 1.25;
+  text-align: center;
+}
 
 /* ---------- 定制 (T83): on a shop's page (CustomCard.tsx) ---------- */
 /* beside goods to sell: one line high, what it made before at its head */
@@ -13641,6 +13656,143 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
 }
 .talk-send:disabled {
   opacity: 0.35;
+}
+/* 订单留言 (T144, OrderTalk.tsx): the room of its sheet, as tall whatever's in it, so nothing moves as it's read; the newest by the field */
+.talk-room {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  min-height: 36vh;
+  min-height: 36dvh;
+}
+.talk-room > .hint {
+  margin-block: auto;
+  text-align: center;
+  text-wrap: balance;
+}
+.talk-note[data-going] {
+  opacity: 0.6;
+}
+/* what's said most: a row to slide along, each sent by a tap */
+.talk-lines {
+  position: relative;
+  display: flex;
+  gap: var(--space-2);
+  margin-inline: calc(var(--space-4) * -1);
+  padding-inline: var(--space-4);
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.talk-lines::-webkit-scrollbar {
+  display: none;
+}
+/* (a mouse has nothing to slide it with) */
+@media (min-width: 900px) {
+  .talk-lines {
+    flex-wrap: wrap;
+  }
+}
+.talk-ready {
+  flex-shrink: 0;
+  min-height: var(--tap);
+  padding-inline: var(--space-4);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--type-tool) 16%, var(--color-paper));
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.talk-ready:disabled {
+  opacity: 0.5;
+}
+.talk-tell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--tap);
+  margin: var(--space-2) 0 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .talk-note[data-new] {
+    animation: rise var(--dur-enter) var(--ease-out) both;
+  }
+  .talk-ready {
+    transition: transform var(--dur-press) var(--ease-out);
+  }
+  .talk-ready:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+}
+/* …and the last of it, on the order's page and the shop's cards of it (TalkStrip.tsx) */
+.talk-strip {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 60px;
+  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-3);
+  border-radius: var(--r-panel);
+  background: var(--color-paper);
+  box-shadow: var(--shadow-flat);
+  text-align: left;
+}
+.talk-strip[data-fresh] {
+  background: color-mix(in oklab, var(--type-tool) 16%, var(--color-paper));
+}
+.talk-strip-face {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-pill);
+  background: var(--color-surface);
+}
+.talk-strip[data-fresh] .talk-strip-face {
+  background: var(--type-tool);
+  color: var(--night);
+}
+.talk-strip-words,
+.talk-strip-last {
+  display: block;
+  min-width: 0;
+}
+.talk-strip-who {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.talk-strip-who strong {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.talk-strip-who .hint {
+  flex-shrink: 0;
+  font-size: var(--text-xs);
+}
+.talk-strip-last {
+  overflow: hidden;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.talk-strip[data-fresh] .talk-strip-last {
+  color: var(--color-text);
+  font-weight: 700;
+}
+/* (on a shop's card it stands on the card's own paper) */
+:is(.order, .wb-order-card) .talk-strip:not([data-fresh]) {
+  background: var(--color-surface);
+  box-shadow: none;
 }
 
 /* ---------- 排队等位 (T85, Line.tsx): a number in a line, as a paper one from the dispenser ---------- */

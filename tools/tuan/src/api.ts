@@ -15,6 +15,7 @@ import type { Announcement } from "./engine/announce";
 import type { Away } from "./engine/away";
 import type { InviteTerms } from "./engine/invite";
 import type { Issue } from "./engine/issue";
+import type { TalkNote, TalkState } from "./engine/talk";
 import type { VisitKind } from "./engine/review";
 import type { Step } from "./engine/timeline";
 import type { StampState, StampTerms } from "./engine/stamps";
@@ -748,6 +749,8 @@ export interface MineCard {
   slot?: { at: number; end: number } | null;
   /** 送货路线 (T115): it's on its way: the doors the driver has been to, and those before this one */
   run?: { gone: number; ahead: number };
+  /** 订单留言 (T144): its shop wrote on it since its buyer looked */
+  told?: true;
 }
 
 /** 我的: the orders this phone holds, and for each number they were placed with: 集点卡, each shop's card; 店铺券, the coupons shops sent it. */
@@ -860,6 +863,18 @@ export interface DeskPage {
   /** there are older ones than the list holds: each group buy's own page has them */
   more: boolean;
   rights: readonly Right[];
+  now: number;
+}
+
+/** 订单留言 (T144, src/engine/talk.ts): what's written on an order, for whichever of the two asks, the oldest first. */
+export interface TalkPage {
+  notes: TalkNote[];
+  /** they may still write */
+  open: boolean;
+  /** the other of the two has looked since this one last wrote */
+  seen: boolean;
+  /** (for its shop) a phone of its buyer's is told as the shop writes */
+  hears?: boolean;
   now: number;
 }
 
@@ -1350,6 +1365,8 @@ export interface OrderPage {
   invited?: { count: number; names: string[]; rewarded?: number };
   /** 商品问答 (once in their hands): questions about its goods for its buyer to answer */
   asked?: AskedQuestion[];
+  /** 订单留言 (T144, on the buyer's own page): whether they and the shop may still write on it, and where that stands (null: nothing's been written) */
+  talk?: { open: boolean; state: TalkState | null };
   /** 订单有问题 (on the buyer's own page): the problem they raised with what the shop answered, or null; and whether they may raise one now */
   issue?: Issue | null;
   mayIssue?: boolean;
@@ -1450,6 +1467,8 @@ export interface MyShop {
   reviews: { stars: number | null; count: number; waiting: number };
   /** 商品问答: questions asked (not hidden), and how many the shop hasn't answered */
   questions: { count: number; waiting: number };
+  /** 订单留言 (T144): the orders whose buyer wrote something nobody at the shop has looked at, for whoever works its orders; absent: none */
+  talks?: number;
   /** the asking, when the shop came from an application not yet let in (or turned down) */
   application?: Application;
   /** 帮人开店 (T122): got ready for somebody who hasn't taken it yet: its link (the site's owner alone) */
@@ -1610,6 +1629,8 @@ export interface MyOfferPage<T extends MerchantOrder = MerchantOrder> {
   notes: Record<string, CustomerNote>;
   /** 订单有问题: the problems its buyers raised, by order code */
   issues: Record<string, Issue>;
+  /** 订单留言 (T144): where the writing on its orders stands, by order code, for those with any */
+  talks?: Record<string, TalkState>;
   /** 开团提醒: the phones that asked to be told when it opens, while it's still to open (else 0) */
   reminders: number;
   /** 店员账号: this account's part in its shop (a helper confirms, marks paid and handed over, weighs and gives tracking numbers; the rest isn't theirs) */

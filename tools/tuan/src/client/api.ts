@@ -9,6 +9,7 @@ import type { Announcement } from "../engine/announce";
 import type { Away } from "../engine/away";
 import type { InviteTerms } from "../engine/invite";
 import type { Issue, IssueAnswer, NewIssue } from "../engine/issue";
+import type { ReadyLine } from "../engine/talk";
 import type { StampTerms } from "../engine/stamps";
 import type { Right } from "../engine/helpers";
 import type { GiftTerms } from "../engine/gifts";
@@ -18,7 +19,7 @@ import type { SeatWanted } from "../engine/seats";
 import type { StockChange } from "../engine/stock";
 import { vancouverDay } from "../engine/time";
 import { lookingAt, lookToken } from "./look";
-import { SINCE_HEADER, TAIL_HEADER, type AiItem, type AwayPage, type SeatAsk, type SeatsPage, type StockPage, type WaitInput, type WaitState, type Same, type LinePage, type ApiError, type CodeCheck, type CouponsPage, type HelpersPage, type ForYouPage, type GoodsPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type AlsoPage, type Made, type MineCard, type MinePage, type BulkMove, type BulkMoved, type CheckedPayment, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopGoods, type ShopPage, type AiXhs, type OwnerTasks, type FaultsPage, type PermitCheck, type BookingCard, type BookingPage, type BookPage, type MyBookingsPage, type CustomCard, type CustomOffer, type CustomPage, type MyCustomsPage, type Worded, type WordsPage, ACCOUNT_HEADER, type AccountOrders, type TopPage, type TopPut } from "../api";
+import { SINCE_HEADER, TAIL_HEADER, type AiItem, type AwayPage, type SeatAsk, type SeatsPage, type TalkPage, type StockPage, type WaitInput, type WaitState, type Same, type LinePage, type ApiError, type CodeCheck, type CouponsPage, type HelpersPage, type ForYouPage, type GoodsPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type AlsoPage, type Made, type MineCard, type MinePage, type BulkMove, type BulkMoved, type CheckedPayment, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopGoods, type ShopPage, type AiXhs, type OwnerTasks, type FaultsPage, type PermitCheck, type BookingCard, type BookingPage, type BookPage, type MyBookingsPage, type CustomCard, type CustomOffer, type CustomPage, type MyCustomsPage, type Worded, type WordsPage, ACCOUNT_HEADER, type AccountOrders, type TopPage, type TopPut } from "../api";
 import { keep, kept as keptAnswer, forget as forgetAnswers } from "./kept";
 import { BASE } from "../base";
 import { CODE_RE } from "../engine/deals";
@@ -752,6 +753,9 @@ export const askQuestion = (offerId: string, itemId: string, words: string): Pro
 export const answerQuestion = (code: string, tail: string, question: string, words: string): Promise<OrderPage> => ask(`/orders/${code}/answers`, { method: "POST", body: { question, words }, tail });
 /** 订单有问题: say what went wrong with an order in their hands (its pictures sent first, as a review's); the order's page again. */
 export const raiseIssue = (code: string, tail: string, issue: NewIssue): Promise<OrderPage> => ask(`/orders/${code}/issue`, { method: "POST", body: issue, tail });
+/** 订单留言 (T144): what's written on an order, which its shop's part of is seen by that; and a message to the shop (a ready line, or words). */
+export const getTalk = (code: string, tail: string): Promise<TalkPage> => ask(`/orders/${code}/talk`, { tail });
+export const sendTalk = (code: string, tail: string, note: { ready: ReadyLine } | { words: string }): Promise<TalkPage> => ask(`/orders/${code}/talk`, { method: "POST", body: note, tail });
 /** 我到了: its buyer is at the pickup point, with a line on how to find them ("" for none). */
 export const sayHere = (code: string, tail: string, note: string): Promise<OrderPage> => ask(`/orders/${code}/here`, { method: "POST", body: { note }, tail });
 /** A shop's own page. */
@@ -1123,6 +1127,9 @@ export const moveOrder = (code: string, move: OrderMove): Promise<Moved> => ask(
 export const getOrderSteps = (code: string): Promise<StepsPage> => ask(`/my/orders/${code}/steps`, { signedIn: true });
 /** 订单有问题: the shop's answer to an order's problem: words, cents given back (or null), settled or not; the problem as it stands. */
 export const answerIssue = (code: string, answer: IssueAnswer): Promise<Issue> => ask(`/my/orders/${code}/issue`, { method: "POST", body: answer, signedIn: true });
+/** 订单留言 (T144), as whoever works the shop's orders reads it, and writes. */
+export const getShopTalk = (code: string): Promise<TalkPage> => ask(`/my/orders/${code}/talk`, { signedIn: true });
+export const sendShopTalk = (code: string, note: { ready: ReadyLine } | { words: string }): Promise<TalkPage> => ask(`/my/orders/${code}/talk`, { method: "POST", body: note, signedIn: true });
 /** 订单批量操作: one move on many of a group buy's orders: how many moved, how many were passed by. */
 export const moveOrders = (offerId: string, move: BulkMove, codes: string[], rows?: CheckedPayment[], reconcile?: boolean): Promise<BulkMoved> => ask(`/my/offers/${offerId}/orders`, { method: "POST", body: { do: move, codes, rows, reconcile }, signedIn: true });
 /** A group buy as its document, each part under its id: to change it, or to start the next one from. */

@@ -28,6 +28,7 @@ import type { INSTALL_STRINGS } from "./i18n-install";
 import type { PASTE_STRINGS } from "./i18n-paste";
 import type { GIVE_STRINGS } from "./i18n-give";
 import type { LABEL_STRINGS } from "./i18n-labels";
+import type { TALK_STRINGS } from "./i18n-talk";
 import { lookingAt } from "./look";
 import { inLang, langOf, LISTED } from "../engine/words";
 
@@ -52,6 +53,7 @@ const STRINGS = {
   privacyOrders: { zh: "搜索词与访问记录分开保存 30 天，不向任何人显示谁搜过什么。疑似电话号码、邮箱、地址或订单码的词一律不保存，不写入地址栏或最近搜索，也不发给 Claude。其他词可能交给 Claude 查找近义词，至少有 5 台设备搜过才会列在增长报告里。过滤可能遗漏，请勿搜索个人信息。订单、预约和排队取号会另行保留你填写的内容，方便店家交货和叫你。登录下单时，订单还会记着是哪个 changle.ca 账号下的，换了手机才找得到；店家看不到这个账号。", en: "We keep search terms separately from visits for 30 days. We never show anyone who searched for what. We never save terms that look like phone numbers, email addresses, street addresses or order codes, put them in the address bar or recent searches, or send them to Claude. We may send other terms to Claude for synonyms. Only terms searched on at least 5 devices appear in growth reports. The filter can miss details, so keep personal information out of searches. Orders, bookings and numbers in a line separately keep what you enter, so the shop can deliver or call you. An order placed while signed in also keeps which changle.ca account it's from, so you can find it on another phone. The shop doesn't see that account." },
   privacyPhotos: { zh: "新上传的售后照片仅供凭订单号和手机尾号验证的买家及有处理权限的本店成员查看。旧照片的原链接仍可访问。", en: "Only buyers verified by order code and the last four phone digits and shop members with handling rights can view new problem photos. Old photo links still work." },
   privacyCustom: { zh: "定制时你发的图和留言，只有你和那家店看得到，也不会交给 AI。图片 13 个月后自动删除。", en: "The pictures and messages you send for something made to order are seen by you and that shop alone, and never go to an AI. Pictures are deleted after 13 months." },
+  privacyTalk: { zh: "你和店家在订单上的留言，只有你和那家店看得到，不翻译，也不会交给 AI。最后一句写下 180 天后，整段自动删除。", en: "What you and a shop write to each other on an order is seen by the two of you alone. It isn't translated and never goes to an AI, and all of it is deleted 180 days after the last message." },
   privacyDoor: { zh: "有的店只写大概位置。它的具体门牌只给确认过的客人看，写在他自己的票上，取完货或结束后就不再显示。门牌不翻译，不进搜索，也不会交给 AI。", en: "Some shops show only a rough area. Their exact address appears on the ticket of someone they've said yes to, until it's picked up or over. It's never translated, searched or sent to an AI." },
   privacyRun: { zh: "商家送货时，路线的顺序只按邮编前三位排，地址不会为此交给地图公司；司机自己点「导航」才会打开他手机上的地图。你能看到前面还有几家，看不到是谁家。每趟的记录 60 天后删掉。", en: "When a shop delivers, stops are put in order by the first three characters of each postal code; no address goes to a map company for that. Only when the driver taps Directions does their own phone's map open it. You see how many stops are before yours, never whose. A run's record is deleted after 60 days." },
   privacyWait: { zh: "点了「到货告诉我」，我们只记这部手机的通知地址和是哪样商品，不记你是谁。商家只看到有几个人在等。通知过、你取消了，或者满 90 天，就删掉。预约时点「有位告诉我」也一样，只记你等的是哪家店、哪个时间，过后一天之内删掉。", en: "When you ask to hear that an item is back, we keep only where this phone can be told and which item, not who you are. The shop sees how many are waiting. It's deleted once you're told, if you change your mind, or after 90 days. The same goes for asking to hear when a booking time opens up: only which shop and what time, deleted within a day after it." },
@@ -704,6 +706,12 @@ const STRINGS = {
   issueRefund: { zh: "商家记下：退回 {amount}", en: "The shop noted {amount} back to you" },
   issueYourReply: { zh: "你的回复", en: "Your answer" },
   issueRefundNoted: { zh: "记下退了 {amount}", en: "Noted: {amount} given back" },
+  // ---------- 订单留言 (T144): what the order's page and 我的 say of it (the sheet's own words are in i18n-talk.ts) ----------
+  talkShop: { zh: "给店家留言", en: "Message the shop" },
+  talkYou: { zh: "我", en: "You" },
+  talkNew: { zh: "店家给你留言了", en: "The shop wrote to you" },
+  talkTell: { zh: "店家回了，手机马上告诉你", en: "Hear the moment the shop answers" },
+  talkUnread: { zh: "店家还没看到，急事直接联系", en: "Not read yet. If it can't wait, reach them directly" },
   liveIssue: { zh: "商家回复了你反馈的问题", en: "The shop answered about your order" },
   // 退款入账: what the shop gave back for a problem, in an order's sums
   refundedLine: { zh: "商家已退回", en: "Given back by the shop" },
@@ -1014,7 +1022,7 @@ const STRINGS = {
   myLink: { zh: "商家入口", en: "For merchants" },
 } as const;
 
-export type Key = keyof typeof STRINGS | keyof typeof MY_STRINGS | keyof typeof SELL_STRINGS | keyof typeof BOOK_STRINGS | keyof typeof LINE_STRINGS | keyof typeof CUSTOM_STRINGS | keyof typeof MAKE_STRINGS | keyof typeof SCREEN_STRINGS | keyof typeof TABLE_STRINGS | keyof typeof HALL_STRINGS | keyof typeof RUN_STRINGS | keyof typeof INSTALL_STRINGS | keyof typeof PASTE_STRINGS | keyof typeof GIVE_STRINGS | keyof typeof LABEL_STRINGS;
+export type Key = keyof typeof STRINGS | keyof typeof MY_STRINGS | keyof typeof SELL_STRINGS | keyof typeof BOOK_STRINGS | keyof typeof LINE_STRINGS | keyof typeof CUSTOM_STRINGS | keyof typeof MAKE_STRINGS | keyof typeof SCREEN_STRINGS | keyof typeof TABLE_STRINGS | keyof typeof HALL_STRINGS | keyof typeof RUN_STRINGS | keyof typeof INSTALL_STRINGS | keyof typeof PASTE_STRINGS | keyof typeof GIVE_STRINGS | keyof typeof LABEL_STRINGS | keyof typeof TALK_STRINGS;
 type Line = { readonly zh: string; readonly en: string };
 const lines: Record<string, Line> = { ...STRINGS };
 /** The merchant's pages bring their own words (src/client/i18n-my.ts), and so do the 开店 page (src/client/i18n-sell.ts) and 在线预约's (src/client/i18n-book.ts), 排队等位's (src/client/i18n-line.ts) and 定制's (src/client/i18n-custom.ts, and i18n-make.ts for the shop's side), and 送货路线's (src/client/i18n-run.ts). */
@@ -1178,6 +1186,8 @@ export function whenText(ms: number): string {
   const time = `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
   return lang === "zh" ? `${dayText(ms)} ${time}` : `${dayText(ms)}, ${time}`;
 }
+/** When somebody wrote: the hour alone today ("23:43"), else the day with it. */
+export const saidAt = (ms: number, now = Date.now()): string => (dayText(ms) === dayText(now) ? whenText(ms).slice(-5) : whenText(ms));
 /** How long is left: "2 天 3 小时", "45 分钟". */
 export function leftText(ms: number): string {
   const minutes = Math.max(1, Math.ceil(ms / 60_000));

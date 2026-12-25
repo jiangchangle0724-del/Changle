@@ -36,6 +36,9 @@ export function useLang() {
   return getLang();
 }
 
+/** A speech bubble: writing to somebody, or a word from a shop. */
+export const IconTalk = ({ size = 20 }: { size?: number }) => svg(size, <path d="M5 5.500h14a1.500 1.500 0 0 1 1.500 1.500v8a1.500 1.500 0 0 1-1.500 1.500h-7L7.500 20v-3.500H5A1.500 1.500 0 0 1 3.500 15V7A1.500 1.500 0 0 1 5 5.500zM8 10h8M8 13h5" />, 2);
+
 /** A name's first letter, where there's no picture of it: of the name as it's read here. */
 export const initial = (name: string): string => ([...said(name).trim()][0] ?? "").toUpperCase();
 /** What's in a 套餐 on one line, each thing's name as it's read here. */

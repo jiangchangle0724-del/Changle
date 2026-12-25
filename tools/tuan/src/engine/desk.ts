@@ -4,6 +4,7 @@
 // the counts on 今天 do (src/engine/pulse.ts), so a tile's number is the number of cards behind it.
 import { waitingHere } from "./here";
 import type { BookedOrder } from "./order";
+import type { Said } from "./talk";
 import { tailOf } from "./phone";
 import { dueOf } from "./summary";
 import { asCompared } from "./text";
@@ -45,16 +46,19 @@ export interface DeskOrder {
   hereAt: number | null;
   /** 订单有问题: raised, and not settled yet */
   issue: boolean;
+  /** 订单留言 (T144): the last its buyer wrote, while nobody at the shop has looked at it */
+  said?: Said;
   lines: { name: string; unit: Unit; qty: number }[];
 }
 
 /** An order as the list has it: `name` as its reader may see it; `place`: where it goes, for one from before that was kept with it. */
-export function deskOrder(order: BookedOrder & { post?: boolean; amountChanged?: boolean }, name: string, issue: boolean, place: { name: string; hours: string } | null = null): DeskOrder {
+export function deskOrder(order: BookedOrder & { post?: boolean; amountChanged?: boolean }, name: string, issue: boolean, place: { name: string; hours: string } | null = null, said?: Said): DeskOrder {
   const at = order.point ? { name: order.point.name, hours: order.point.hours } : order.rule ? { name: order.rule.label, hours: order.rule.hours } : place;
   return {
     code: order.code, offerId: order.offerId, seq: order.seq, name, tail: tailOf(order.phone), how: order.how, post: order.post === true,
     place: at?.name ?? "", hours: at?.hours ?? "", slotAt: order.slotAt ?? null, slotEnd: order.slotEnd ?? null, createdAt: order.createdAt,
     ...deskMoved(order), hereAt: order.hereAt ?? null, issue, lines: order.lines.map(({ name, unit, qty }) => ({ name, unit, qty })),
+    ...(said && { said }),
   };
 }
 /** What a move changes in it. */
@@ -74,13 +78,14 @@ export function stepOf(order: Pick<DeskOrder, "status" | "weigh" | "paidAt" | "p
 
 /**
  * The part of the to-do list an order stands in, the most pressing first: its buyer is waiting at the
- * pickup point; something went wrong with it; it's to be confirmed; weighed; handed over today (or
- * should have been); paid; handed over later. null: nothing to do.
+ * pickup point; they wrote something (订单留言, T144); something went wrong with it; it's to be confirmed;
+ * weighed; handed over today (or should have been); paid; handed over later. null: nothing to do.
  */
-export const DESK_PARTS = ["here", "issue", "confirm", "weigh", "today", "paid", "later"] as const;
+export const DESK_PARTS = ["here", "said", "issue", "confirm", "weigh", "today", "paid", "later"] as const;
 export type DeskPart = (typeof DESK_PARTS)[number];
 export function partOf(order: DeskOrder, now: number): DeskPart | null {
   if (waitingHere(order, now)) return "here";
+  if (order.said) return "said";
   if (order.issue) return "issue";
   const step = stepOf(order);
   if (step === null || step === "confirm" || step === "weigh") return step;
@@ -115,6 +120,7 @@ const oldest = (a: DeskOrder, b: DeskOrder) => a.createdAt - b.createdAt;
 const soonest = (a: DeskOrder, b: DeskOrder) => (a.slotAt ?? Infinity) - (b.slotAt ?? Infinity) || oldest(a, b);
 const IN_PART: Record<DeskPart, (a: DeskOrder, b: DeskOrder) => number> = {
   here: (a, b) => (a.hereAt ?? 0) - (b.hereAt ?? 0),
+  said: (a, b) => (a.said?.at ?? 0) - (b.said?.at ?? 0),
   issue: oldest,
   confirm: oldest,
   weigh: soonest,

@@ -200,7 +200,7 @@ export async function unfold(page: Page, name: string): Promise<void> {
  * its own strip: the section chips, this phone's orders on home, home's finds once there are more
  * than a few, demo shops, the cart's 凑单, checkout's days to book, on a shop's page its chips, its
  * first shelf, its latest reviews and its next times to book, a hall's day across its tables, the
- * views of a merchant's orders, and what a shop made before).
+ * views of a merchant's orders, what a shop made before, and the lines ready to send on an order).
  */
 export async function fits(page: Page, where: string): Promise<void> {
   // (sizes are measured when nothing is still moving: a stepper popping in is smaller for a moment)
@@ -218,7 +218,7 @@ export async function fits(page: Page, where: string): Promise<void> {
     }
     const wide: string[] = [];
     // (what slides under a finger, and the road a van goes along: each cuts off what's past its own edge)
-    const strips = ".tabs, .again, .goods-row, .goods-large, .stores-row, .gallery-track, .coupons, .fill-row, .slot-days, .shop-chips, .reviews-row, .deck-row, .when-days, .book-next-times, .timeline, .wb-views, .made-shots, .made-like-row, .road-way";
+    const strips = ".tabs, .again, .goods-row, .goods-large, .stores-row, .gallery-track, .coupons, .fill-row, .slot-days, .shop-chips, .reviews-row, .deck-row, .when-days, .book-next-times, .timeline, .wb-views, .made-shots, .made-like-row, .talk-lines, .road-way";
     for (const el of document.querySelectorAll("#app *")) {
       if (el.closest(strips) && !el.matches(strips)) continue;
       const box = el.getBoundingClientRect();

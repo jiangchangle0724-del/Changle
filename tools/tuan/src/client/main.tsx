@@ -228,7 +228,7 @@ function Page({ path, query }: { path: string; query: URLSearchParams }) {
     case "me": return <LazyMe render={({ Me }) => <Me />} />;
     case "offer": return <LazyOffer render={({ OfferView }) => <OfferView offerId={id} changeCode={changeOf(query)} query={query} />} />;
     case "good": return <LazyOffer render={({ OfferView }) => <OfferView offerId={id} changeCode={null} goodId={item} query={query} />} />;
-    case "order": return <LazyOrder render={({ OrderView }) => <OrderView code={tidyOrderCode(id)} fresh={query.get("new") === "1"} asked={query.get("review") === "1"} />} />;
+    case "order": return <LazyOrder render={({ OrderView }) => <OrderView code={tidyOrderCode(id)} fresh={query.get("new") === "1"} asked={query.get("review") === "1"} talking={query.get("talk") === "1"} />} />;
     case "shop": return <LazyShop render={({ ShopView, GivenShop }) => (given && !mirrored ? <GivenShop slug={id} given={given} /> : <ShopView slug={id} previewing={query.has("preview")} mirrored={mirrored} given={given} />)} />;
     case "book": return <LazyBook render={({ BookView }) => <BookView slug={id} query={query} />} />;
     case "booking": return <LazyBook render={({ BookingView }) => <BookingView code={tidyOrderCode(id)} fresh={query.get("new") === "1"} moved={query.get("moved") === "1"} asked={query.get("review") === "1"} />} />;

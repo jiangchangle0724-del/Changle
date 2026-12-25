@@ -13,7 +13,7 @@ import { vancouverDay } from "../../engine/time";
 import { photoUrl } from "../api";
 import { orderGoing } from "../going";
 import { dayText, inWeChat, pickupStage, slotDayWords, t, type Key } from "../i18n";
-import { brandStyle, Copyable, CopyButton, IconCalendar, IconNext, IconPin, initial, Lines, money, svg } from "./common";
+import { Copyable, CopyButton, IconCalendar, IconNext, IconPin, IconTalk, Lines, brandStyle, initial, money, svg } from "./common";
 import { QR_OPTIONS, qrPath } from "./qr";
 import { IconParcel, IconVan } from "./Slip";
 
@@ -159,13 +159,14 @@ export function Door({ door, place, soon }: { door: string | undefined; /** what
 
 /**
  * 怎么去、加到日历 (T110), under a ticket still to be used: the map, where its place is an address, and its time on the
- * phone's calendar (WeChat's own browser can't take a calendar file). Neither: nothing.
+ * phone's calendar (WeChat's own browser can't take a calendar file). `children`: another button beside them (订单留言, T144).
+ * None of them: nothing.
  */
-export function ThereAndThen({ place, ics }: { /** what a map can be asked for; "" for none, or where its 门牌 leads there */ place: string; ics: string | null }) {
+export function ThereAndThen({ place, ics, children }: { /** what a map can be asked for; "" for none, or where its 门牌 leads there */ place: string; ics: string | null; children?: ComponentChildren }) {
   const then = ics !== null && !inWeChat();
-  if (!place && !then) return null;
+  if (!place && !then && !children) return null;
   return (
-    <div class="book-acts">
+    <div class="book-acts" data-n={[place, then, children].filter(Boolean).length}>
       {then && (
         <a class="btn btn-quiet" href={ics}>
           <IconCalendar />
@@ -173,6 +174,7 @@ export function ThereAndThen({ place, ics }: { /** what a map can be asked for; 
         </a>
       )}
       {place && <Directions place={place} />}
+      {children}
     </div>
   );
 }
@@ -242,7 +244,15 @@ export function MineTicket({ card, now = Date.now() }: { card: MineCard; now?: n
         </span>
         <span class="mine-ticket-what">{what || (card.store ? t("shopGoods") : card.title)}</span>
         <span class="mine-ticket-end">
-          <span class={card.arrived || card.run ? "chip chip-good" : card.status === "new" ? "chip chip-new" : "chip"}>{standing(card)}</span>
+          {/* (订单留言, T144: a word from the shop comes before where it stands) */}
+          {card.told ? (
+            <span class="chip chip-new">
+              <IconTalk size={14} />
+              {t("talkNew")}
+            </span>
+          ) : (
+            <span class={card.arrived || card.run ? "chip chip-good" : card.status === "new" ? "chip chip-new" : "chip"}>{standing(card)}</span>
+          )}
           {/* (on its way: how many doors are before theirs takes the room, and nobody asks for the code) */}
           {!card.run && <span class="code">{card.code}</span>}
         </span>
