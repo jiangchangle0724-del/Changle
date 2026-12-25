@@ -11,7 +11,9 @@ import { BASE } from "../../base";
 import { useLookAgain } from "../back";
 import { priceCart } from "../../engine/order";
 import { ORDER_RE, tidyOrderCode } from "../../engine/ids";
+import { PRESENT_MS } from "../../engine/present";
 import { fullName } from "../../engine/types";
+import { dropPresent, getPresent, myPresents, presentOrdered } from "../presents";
 import { accountOrders, keepAccountOrders, allCarts, ApiFail, BACK_MS, type Cart, claimedEvery, dropClaimed, getOffer, keepGood, keepStands, keptCards, type KeptGood, keptGoods, lookCoupons, lookGoods, lookMine, markLooked, myBookings, myCustoms, myOrders, photoUrl, saveCart, most, settle, shopNews, seatsHere } from "../api";
 import { signedIn, signInAt } from "../../../../../site/src/lib/door";
 import { CartLines } from "./CartLines";
@@ -24,7 +26,7 @@ import { Good, tilesOf } from "./Good";
 import { brandStyle, EmptyArt, Ghosts, IconNext, initial, Keep, kindWord, money, priceText, qtyText, Stars, TabBar, Toast, TopBar, useLang, useTitle, Was } from "./common";
 import { BadgeCheer, BadgeWall, buyerHow, freshBadges, mayCheer, seeBadges, type BadgeView } from "./Badges";
 import { SaleTag } from "./Sale";
-import { StampCard } from "./Stamps";
+import { IconPresent, StampCard } from "./Stamps";
 import { MineTicket, stageOf, standing, toCome } from "./Ticket";
 import { MyBookings, MyNumbers, MySeats } from "./BookCard";
 import { MyCustoms } from "./CustomCard";
@@ -69,10 +71,57 @@ export function Me() {
   }, []);
   // (looked at again after a while: how its orders stand now)
   useLookAgain(() => setRound((n) => n + 1));
-  return <MePage key={round} />;
+  return <MePage key={round} onOrder={() => setRound((n) => n + 1)} />;
 }
 
-function MePage() {
+/** 送礼物 (T158): the gifts given from this phone that nobody has taken yet. One taken since is an order, and goes with the others (`onOrder`). */
+function MyPresents({ onOrder }: { onOrder: () => void }) {
+  const [list] = useState(() => myPresents().filter((one) => one.key && Date.now() - one.at < PRESENT_MS + 86_400_000).slice(0, 6));
+  const [stands, setStands] = useState(() => new Map(list.map(({ token }) => [token, getPresent.kept(token)])));
+  useEffect(() => {
+    for (const { token } of list)
+      getPresent(token).then(
+        (page) => {
+          setStands((was) => new Map(was).set(token, page));
+          if (presentOrdered(page)) onOrder();
+        },
+        (e) => void (e instanceof ApiFail && e.code === "notfound" && dropPresent(token)),
+      );
+  }, []);
+  const waiting = list.filter(({ token }) => (stands.get(token)?.state ?? "wrapped") === "wrapped");
+  if (!waiting.length) return null;
+  return (
+    <section class="home-block" aria-labelledby="me-gifts">
+      <h2 class="home-title" id="me-gifts">
+        {t("presentMine")}
+      </h2>
+      <ul class="mine-tickets">
+        {waiting.map(({ token, to, shop }) => {
+          const page = stands.get(token);
+          return (
+            <li key={token}>
+              <a class="ticket mine-ticket" style={brandStyle(page?.wrap ?? "coral")} href={`${BASE}/g/${token}`}>
+                <span class="ticket-day">
+                  <IconPresent size={26} />
+                </span>
+                <span class="mine-ticket-words">
+                  <strong class="mine-ticket-shop">{t("presentFor", { name: to })}</strong>
+                  <span class="mine-ticket-what">{shop}</span>
+                  <span class="mine-ticket-end">
+                    <span class={page?.mine?.openedAt ? "chip chip-good" : "chip chip-new"}>{t(page?.mine?.openedAt ? "presentSeen" : "presentWaits")}</span>
+                  </span>
+                </span>
+                <IconNext size={16} />
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+function MePage({ onOrder }: { onOrder: () => void }) {
   useLang();
   useTitle(t("tabMe"));
   const [input] = useState(inputs);
@@ -254,6 +303,7 @@ function MePage() {
       </section>
       {savedFirst && saved}
       <MyNumbers />
+      <MyPresents onOrder={onOrder} />
       <MyBookings />
       <MySeats />
       <MyCustoms />

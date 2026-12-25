@@ -53,9 +53,9 @@ for (const [name, one, english] of [["manifest", app, "Van Finds"], ["my", offic
   await writeFile(`${out}/${name}-ios-en.webmanifest`, JSON.stringify({ ...iphone, lang: "en-CA", short_name: english }));
 }
 
-// the 开店 page's picture for a link sent on, and the halls' (src/server/worker.ts): plain names, as a card's picture wants
+// the 开店 page's picture for a link sent on, the halls' and a gift's (src/server/worker.ts): plain names, as a card's picture wants
 await mkdir(`${out}/share`, { recursive: true });
-for (const file of ["sell.jpg", "hall.jpg"]) await copyFile(`src/client/share/${file}`, `${out}/share/${file}`);
+for (const file of ["sell.jpg", "hall.jpg", "present.jpg"]) await copyFile(`src/client/share/${file}`, `${out}/share/${file}`);
 
 await mkdir(`${out}/demo`, { recursive: true });
 for (const file of await readdir("src/client/demo")) {
@@ -118,6 +118,7 @@ const PAGES = [
   { name: "shops", from: "Shops" },
   { name: "shop", from: "Shop" },
   { name: "offer", from: "Offer" },
+  { name: "good", from: "GoodPage" },
   { name: "order", from: "Order" },
   { name: "me", from: "Me" },
   { name: "privacy", from: "Privacy" },
@@ -125,6 +126,7 @@ const PAGES = [
   { name: "line", from: "Line", rare: true },
   { name: "custom", from: "Custom", rare: true },
   { name: "table", from: "TableTop", rare: true },
+  { name: "present", from: "Present", rare: true },
   { name: "sell", from: "Sell", rare: true },
   { name: "hall", from: "Hall", rare: true },
 ];
@@ -142,7 +144,7 @@ const GROUPS = [
   // what every page has
   { of: ["nav.ts", "pictures.ts", "api.ts", "i18n.ts", "track.ts", "look.ts", "ui/common.tsx", "ui/install.tsx", "ui/push.tsx", "ui/Slip.tsx", "ui/Ticket.tsx", "ui/confetti.ts", "ui/haptic.ts", "ui/clock.ts"], into: ["main.tsx", ...PAGES.map((one) => `ui/${one.from}.tsx`), "ui/LineWatch.tsx", "ui/photos.ts", "i18n-my.ts"] },
   // goods: how they're shown, sold and spoken of
-  { of: ["ui/Good.tsx", "ui/Sale.tsx", "ui/Deals.tsx", "ui/Stamps.tsx", "ui/Ways.tsx", "ui/Tabs.tsx", "ui/fly.ts", "ui/ShopParts.tsx", "ui/CartLines.tsx", "ui/Reviews.tsx", "ui/PrivatePicture.tsx"], into: ["ui/Home.tsx", "ui/Shops.tsx", "ui/Shop.tsx", "ui/Offer.tsx", "ui/Order.tsx", "ui/Me.tsx", "ui/Custom.tsx"] },
+  { of: ["ui/Good.tsx", "ui/Sale.tsx", "ui/Deals.tsx", "ui/Stamps.tsx", "ui/Ways.tsx", "ui/Tabs.tsx", "ui/fly.ts", "ui/ShopParts.tsx", "ui/CartLines.tsx", "ui/Reviews.tsx", "ui/PrivatePicture.tsx"], into: ["ui/Home.tsx", "ui/Shops.tsx", "ui/Shop.tsx", "ui/Offer.tsx", "ui/GoodPage.tsx", "ui/Order.tsx", "ui/Me.tsx", "ui/Custom.tsx"] },
   // a shop's other sides: its tables, what it makes, its badges
   { of: ["ui/BookCard.tsx", "ui/CustomCard.tsx", "ui/Badges.tsx"], into: ["ui/Home.tsx", "ui/Shops.tsx", "ui/Shop.tsx", "ui/Me.tsx", "ui/Book.tsx", "ui/Custom.tsx"] },
 ];

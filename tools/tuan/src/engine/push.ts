@@ -368,6 +368,12 @@ export function joinMessage(lang: PushLang, book: OfferBook, code: string, frien
   return { t: said, b: where, u: `/tuan/o/${code}`, g: `join-${code}` };
 }
 
+/** 送礼物 (T158): the giver's phone, once whoever it's for has taken it: it's an order now, and theirs to pay. (`name`: kept short, as anyone near may read it.) */
+export function presentMessage(lang: PushLang, book: OfferBook, code: string, name: string): PushMessage {
+  const zh = lang === "zh";
+  return { t: zh ? `${name} 收下了你的礼物` : `${name} accepted your gift`, b: zh ? `${book.shop.name} · 可以付款了` : `${book.shop.name} · Ready for you to pay`, u: `/tuan/o/${code}`, g: `present-${code}` };
+}
+
 export function giftMessage(lang: PushLang, gift: { id: string; off: number; min: number; until: number; note: string; name: string; invite?: boolean }): PushMessage {
   return { t: lang === "zh" ? "收到一张优惠券" : "You received a coupon", b: "", u: "/tuan/me", g: `gift-${gift.id}` };
 }

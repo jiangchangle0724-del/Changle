@@ -2,6 +2,8 @@
 // goes, what it comes to), with the merchant's marks (confirmed, paid, handed over, cancelled,
 // what the scale said), and the two sheets: what to get ready, and what goes where. Opening it
 // counts as having been told of its new orders (the server stops the mail for them).
+import { IconPresent } from "./Stamps";
+import { comesFor, type PresentTo } from "../../engine/present";
 import type { JSX } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { AmountChange, BulkMove, BulkMoved, CheckedPayment, OfferMove, OrderMove } from "../../api";
@@ -1272,6 +1274,28 @@ const LOOK_MS = 30_000;
 const BULK_LIMIT = 200; // BULK_MAX in the Worker
 
 const orderLabel = (order: Order): string => order.name || `#${order.seq}`;
+/** Whose it is as it's handed over: who it's for, and who gives it, where it's a gift (送礼物, T158). */
+const handLabel = (order: Order): string => (order.to?.name ? `${order.to.name} · ${t("giftBy", { name: order.name })}` : order.name);
+
+/** 送礼物 (T158): it's for somebody else: who, how to reach them, the card to write, what they asked for; and no price in it. */
+function GiftNote({ to }: { to: PresentTo }) {
+  return (
+    <div class="gift-order">
+      <IconPresent size={18} />
+      <div class="fact">
+        <strong>{to.name ? t("giftFor", { name: to.name }) : t("giftHid")}</strong>
+        {to.phone && (
+          <a class="link-btn" href={phoneLink(to.phone)} aria-label={t("giftCall", { phone: phoneText(to.phone) })}>
+            {phoneText(to.phone)}
+          </a>
+        )}
+        {to.words && <Lines text={t("giftCard", { words: to.words })} />}
+        {to.note && <Lines text={t("orderNote", { note: to.note })} />}
+        <span class="hint">{t("giftNoPrice")}</span>
+      </div>
+    </div>
+  );
+}
 
 /** 催付款: its list, as the text for its group is written from (a shop's own goods are sold for ever: only who's still to pay). */
 const owesOf = ({ offer, orders, talks }: Pick<MyOfferPage, "offer" | "orders" | "talks">): OwedList => ({
@@ -1369,15 +1393,15 @@ function PickSheet({ page, first, placeName, busy, render, warning, onPaid, onPi
   const digits = typed.replace(/[\s-]/g, "");
   // (by name too, for whoever may see them: one the shop wrote down itself, 记一单, may have no number)
   const names = page.orders.some(order => order.name);
-  const named = names && (/\p{Script=Han}/u.test(typed) || /\p{L}{2}/u.test(typed)) ? page.orders.filter(order => order.status !== "cancelled" && plainOf(order.name).includes(plainOf(typed.trim()))) : [];
+  const named = names && (/\p{Script=Han}/u.test(typed) || /\p{L}{2}/u.test(typed)) ? page.orders.filter(order => order.status !== "cancelled" && [order.name, order.to?.name ?? ""].some(name => plainOf(name).includes(plainOf(typed.trim())))) : [];
   const found = ORDER_RE.test(code) && page.orders.some(order => order.code === code)
     ? page.orders.filter(order => order.code === code)
     : /^\d{4,}$/.test(digits)
-      ? page.orders.filter(order => order.status !== "cancelled" && order.phone.endsWith(digits))
+      ? page.orders.filter(order => order.status !== "cancelled" && [order.phone, order.to?.phone].some(phone => phone?.endsWith(digits)))
       : named.length ? named.slice(0, NAMED_MOST) : null;
   const order = found?.length === 1 ? found[0] : found?.find(one => one.code === choice);
   useSeenHere(order);
-  const identity = (one: Order) => [`#${one.seq}`, placeName(one), (named.length || !one.phone) && one.name, one.phone && t("pickTail", { tail: one.phone.slice(-4) })].filter(Boolean).join(" · ");
+  const identity = (one: Order) => [`#${one.seq}`, placeName(one), (named.length || !one.phone || one.to) && handLabel(one), one.phone && t("pickTail", { tail: one.phone.slice(-4) })].filter(Boolean).join(" · ");
   const post = !!order && wayOf(page, order.how, order.ruleId) === "post";
   return (
     <Sheet title={t("pickTitle")} onClose={onClose} footer={order && (
@@ -1612,10 +1636,12 @@ function PackingList({ page, now }: { page: MyOfferPage; now: number }) {
               </button>
             </div>
             <div class="who-what">
-              <strong>{order.name} <span class="hint">{orderPhone(order, true)}</span></strong>
+              <strong>{handLabel(order)} <span class="hint">{orderPhone({ ...order, ...comesFor(order) }, true)}</span></strong>
               {order.lines.map(line => <span key={line.itemId}>{line.name} ×{amountOf(line.unit, line.qty)}</span>)}
               {order.how === "delivery" && order.address && <span class="hint">{order.address}</span>}
               {order.note && <span>{t("orderNote", { note: order.note })}</span>}
+              {order.to?.note && <span>{t("orderNote", { note: order.to.note })}</span>}
+              {order.to && <span>{[order.to.words && t("giftCard", { words: order.to.words }), t("giftNoPrice")].filter(Boolean).join(" · ")}</span>}
               {!done(order) && packed.ticks[order.code] != null && <strong role="status">{t("packCheck")}</strong>}
             </div>
           </li>
@@ -1883,6 +1909,7 @@ function OrderCard({
           ))}
         {order.how === "delivery" && order.track && <p class="hint">{t("trackShown", { track: order.track })}</p>}
         {order.note && <Lines text={t("orderNote", { note: order.note })} />}
+        {order.to && <GiftNote to={order.to} />}
       </div>
       {/* (订单留言, T144: two ways to reach them at the most; one who left their WeChat has the message under 更多) */}
       {brief && onTalk && !unread && !order.wechat && (

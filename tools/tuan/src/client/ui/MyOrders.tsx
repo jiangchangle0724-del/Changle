@@ -5,6 +5,7 @@
 // over (by place and time), or all of them; or whatever is typed. A card opens its order (MyOffer.tsx,
 // ?order=). In an example shop's back office it can all be tried: nothing of it is sent. What's asked for to order (定制)
 // is the page's other list (T108), a tap at the top.
+import { IconPresent } from "./Stamps";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { AmountChange, DeskPage, OrderMove } from "../../api";
 import { BASE } from "../../base";
@@ -507,6 +508,13 @@ function Card({ order, list, several, act, view, now, busy, done, fresh, came, a
             </span>
             <span class="wb-order-goods">{goodsSaid(order.lines)}</span>
             {order.note && <span class="wb-order-note">{t("orderNote", { note: order.note })}</span>}
+            {/* 送礼物 (T158) */}
+            {order.to && (
+              <span class="wb-order-note wb-order-gift">
+                <IconPresent size={16} />
+                {[order.to.name ? t("giftFor", { name: order.to.name }) : t("giftHid"), order.to.words && t("giftCard", { words: order.to.words })].filter(Boolean).join(" · ")}
+              </span>
+            )}
             <span class="wb-order-where">
               {here ? (
                 <span class="wb-order-here">

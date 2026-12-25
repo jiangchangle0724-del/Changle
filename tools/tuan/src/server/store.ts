@@ -54,6 +54,7 @@ import { CUSTOMS_SOLD } from "./customs";
 import { NO_PAY, readPayWays } from "../engine/pay";
 import { mealFits, mealOf, readMeal, type MealLine } from "../engine/meal";
 import { readPermitKinds } from "../engine/permits";
+import { toIn, type PresentTo } from "../engine/present";
 import type { NewShop, ShopPatch, ShopWords } from "../engine/shop";
 import { keptSource, legacyKind, WRITTEN, weighed, type Arrived, type DeliveryRule, type How, type Item, type Offer, type OfferBook, type OfferKind, type OfferStatus, type Order, type OrderLine, type OrderStatus, type PickupPoint, type Roster, type RuleKind, type Shop, type ShopKind, type Source, type Unit } from "../engine/types";
 import { ROSTER_SHOWN, type RosterEntry } from "../engine/view";
@@ -328,7 +329,7 @@ export async function offerHead(db: D1Database, offerId: string): Promise<{ titl
 // The last unpaid step distinguishes a scale correction from an intentional unmark.
 // Both are recorded in the same transaction as the mark itself.
 const recheck = (code: string) => `(SELECT note FROM order_steps WHERE order_code = ${code} AND kind = 'unpaid' ORDER BY id DESC LIMIT 1) = 'weighed'`;
-const ORDER_COLS = `code, offer_id, seq, name, phone, wechat, how, pickup_id, rule_id, address, note, status, paid_at, picked_at, track, goods, fee, final, off, deals, deal_code, pieces, rev, created_at, updated_at, slot_at, slot_end, agreement, gift_id, ref, invited_by, refunded, here_at, here_note, received_at, here_seen_at, sample, gst, pst, tip, gst_rate, pst_rate, COALESCE(json_extract(agreement, '$.rule.kind') = 'post', EXISTS (SELECT 1 FROM delivery_rules d WHERE d.id = rule_id AND d.kind = 'post')) AS is_post, CASE WHEN paid_at IS NULL THEN ${recheck("code")} END AS recheck`;
+const ORDER_COLS = `code, offer_id, seq, name, phone, wechat, how, pickup_id, rule_id, address, note, status, paid_at, picked_at, track, goods, fee, final, off, deals, deal_code, pieces, rev, created_at, updated_at, slot_at, slot_end, agreement, gift_id, ref, invited_by, refunded, here_at, here_note, received_at, here_seen_at, sample, gst, pst, tip, gst_rate, pst_rate, present, COALESCE(json_extract(agreement, '$.rule.kind') = 'post', EXISTS (SELECT 1 FROM delivery_rules d WHERE d.id = rule_id AND d.kind = 'post')) AS is_post, CASE WHEN paid_at IS NULL THEN ${recheck("code")} END AS recheck`;
 const LINE_COLS = "order_code, item_id, name, unit, price, qty, actual, meal, taxed";
 /** …read order by order, for many at once: `l`, after the orders they're of, however they come (withLines puts them in their places). */
 const LINES_OF = `${LINE_COLS}, pos`.replace(/\w+/g, "l.$&");
@@ -374,6 +375,7 @@ const orderOf = (r: Row, lines: OrderLine[]): Order => ({
   receivedAt: numOrNull(r.received_at),
   post: num(r.is_post) === 1,
   ...(num(r.sample ?? 0) === 1 ? { sample: true } : {}),
+  ...(r.present ? { to: toIn(r.present) ?? undefined } : {}),
   // (税和小费, T73: only where there are any)
   ...(num(r.gst ?? 0) || num(r.pst ?? 0) || num(r.tip ?? 0) || num(r.gst_rate ?? 0) || num(r.pst_rate ?? 0)
     ? { gst: num(r.gst), pst: num(r.pst), tip: num(r.tip), rates: { gst: num(r.gst_rate), pst: num(r.pst_rate) } }
@@ -499,6 +501,8 @@ export const ordersIn = async (db: D1Database, offerId: string): Promise<number>
 
 // Keep the preflight and the conditional writes on exactly the same set of orders.
 const standing = (limits: OrderLimits) => limits.outstandingOnly ? " AND o.picked_at IS NULL" : "";
+/** (送礼物, T158: one somebody took by its link isn't one more of its giver's own) */
+const OWN_ORDER = "COALESCE(json_extract(o.present, '$.took'), 0) = 0";
 const inPeriod = (from: string, until: string) => `(${from} IS NULL OR (o.created_at >= ${from} AND o.created_at < ${until}))`;
 
 /** Orders that are posted need no time: they count on the day they were placed. (One the shop wrote down without a time counts for no day: nobody said which.) */
@@ -530,7 +534,7 @@ export async function heldFor(db: D1Database, offerId: string, any: boolean, now
 /** Counts for this phone, excluding the order being edited. Coupons and slots span all days. `daily`: some of its goods there's only so much of a day. */
 export async function before(db: D1Database, offerId: string, limits: OrderLimits, phoneKey: string | null, except: string | null, dealCode: string | null = null, stampProof: string | null = null, gift: { id: string; now: number } | null = null, daily = false, now = Date.now()): Promise<{ had: Before; ever: number; stamp: StampGuard | null }> {
   const [count, items, last, code, slots, card, sent, held] = await db.batch<Row>([
-    db.prepare(`SELECT COUNT(*) AS n FROM orders o WHERE offer_id = ?1 AND phone_key = ?2 AND status != 'cancelled' AND code != ?3 ${standing(limits)}`).bind(offerId, phoneKey ?? "", except ?? ""),
+    db.prepare(`SELECT COUNT(*) AS n FROM orders o WHERE offer_id = ?1 AND phone_key = ?2 AND status != 'cancelled' AND code != ?3 AND ${OWN_ORDER} ${standing(limits)}`).bind(offerId, phoneKey ?? "", except ?? ""),
     db
       .prepare(
         `SELECT oi.item_id, SUM(oi.qty) AS qty FROM order_items oi JOIN orders o ON o.code = oi.order_code WHERE o.offer_id = ?1 AND o.phone_key = ?2 AND o.status != 'cancelled' AND o.code != ?3 AND ${inPeriod("?4", "?5")} GROUP BY oi.item_id`,
@@ -1247,7 +1251,7 @@ const roomAt = (slot: string, cap: string) =>
 // both passed before(). A replacement's old lines never count against itself.
 const withinLimits = (offer: string, phone: string, lines: string, from: string, until: string, limits: OrderLimits, except?: string) => {
   const mine = `o.offer_id = ${offer} AND o.phone_key = ${phone} AND o.status != 'cancelled'${except ? ` AND o.code != ${except}` : ""}`;
-  return `(SELECT COUNT(*) FROM orders o WHERE ${mine}${standing(limits)}) < ${ORDERS_PER_PHONE}
+  return `(SELECT COUNT(*) FROM orders o WHERE ${mine} AND ${OWN_ORDER}${standing(limits)}) < ${ORDERS_PER_PHONE}
     AND NOT EXISTS (
       SELECT 1 FROM json_each(${lines}) j JOIN items i ON i.id = json_extract(j.value, '$.itemId')
       WHERE i.per_buyer IS NOT NULL AND json_extract(j.value, '$.qty') + (
@@ -1270,17 +1274,17 @@ export function refusedByTable(e: unknown): false {
  * buy filled up, the same order arrived twice at once, or (once in a great while) its code was
  * taken. Nothing is kept then, and the caller reads again to say which.
  */
-export async function insertOrder(db: D1Database, offerId: string, key: string, taken: Taken, code: string, limits: OrderLimits, now: number, deal: Pick<CodeDeal, "uses" | "once"> | null = null, slotCap = 0, stamp: StampGuard | null = null, giftId: string | null = null, invitedBy: string | null = null, source: Source | null = null, book: OfferBook, sample = false): Promise<{ inserted: boolean; first: boolean }> {
+export async function insertOrder(db: D1Database, offerId: string, key: string, taken: Taken, code: string, limits: OrderLimits, now: number, deal: Pick<CodeDeal, "uses" | "once"> | null = null, slotCap = 0, stamp: StampGuard | null = null, giftId: string | null = null, invitedBy: string | null = null, source: Source | null = null, book: OfferBook, sample = false, to: PresentTo | null = null): Promise<{ inserted: boolean; first: boolean }> {
   // (asked on its own, it's the last one of an index)
   const last = "(SELECT COALESCE(MAX(seq), 0) FROM orders WHERE offer_id = ?2)";
   try {
     const done = await db.batch([
       db
         .prepare(
-          `INSERT INTO orders (code, offer_id, seq, client_key, name, phone, phone_key, wechat, how, pickup_id, rule_id, address, note, status, goods, fee, final, pieces, rev, created_at, updated_at, off, deals, deal_code, slot_at, slot_end, gift_id, ref, invited_by, source, agreement, sample, gst, pst, tip, gst_rate, pst_rate)
-           SELECT ?1, ?2, ${last} + 1, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 'new', ?13, ?14, ?15, ?16, 0, ?17, ?17, ?19, ?20, ?21, ?24, ?25, ?29, lower(hex(randomblob(6))), ?30, ?31, ?35, ?37, ?38, ?39, ?40, ?41, ?42
+          `INSERT INTO orders (code, offer_id, seq, client_key, name, phone, phone_key, wechat, how, pickup_id, rule_id, address, note, status, goods, fee, final, pieces, rev, created_at, updated_at, off, deals, deal_code, slot_at, slot_end, gift_id, ref, invited_by, source, agreement, sample, gst, pst, tip, gst_rate, pst_rate, present)
+           SELECT ?1, ?2, ${last} + 1, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 'new', ?13, ?14, ?15, ?16, 0, ?17, ?17, ?19, ?20, ?21, ?24, ?25, ?29, lower(hex(randomblob(6))), ?30, ?31, ?35, ?37, ?38, ?39, ?40, ?41, ?42, ?43
            WHERE (?18 IS NULL OR ${last} < ?18)
-             AND ${withinLimits("?2", "?6", "?32", "?33", "?34", limits)}
+             AND ${/* (a gift's was looked at as it was wrapped, T158) */ to?.took ? "1" : withinLimits("?2", "?6", "?32", "?33", "?34", limits)}
              AND ${stillPriced("?2", "?36")}
              AND ${roomThatDay("?2", "?32", "?36")}
              AND (?21 = '' OR ((?22 IS NULL OR (SELECT COUNT(*) FROM orders WHERE offer_id = ?2 AND deal_code = ?21 AND deal_code != '' AND status != 'cancelled') < ?22)
@@ -1288,7 +1292,7 @@ export async function insertOrder(db: D1Database, offerId: string, key: string, 
              AND (?24 IS NULL OR ?26 = 0 OR (SELECT COUNT(*) FROM orders WHERE offer_id = ?2 AND slot_at = ?24 AND status != 'cancelled') < ?26)
              AND (?27 IS NULL OR (SELECT COUNT(*) FROM offers g JOIN orders o ON o.offer_id = g.id WHERE g.shop_id = (SELECT shop_id FROM offers WHERE id = ?2) AND o.phone_key = ?6 AND o.deal_code = ?21 AND o.status != 'cancelled' AND o.created_at >= ?27) < ?28)`,
         )
-        .bind(code, offerId, key, taken.name, taken.phone, taken.phoneKey, taken.wechat, taken.how, taken.pickupId, taken.ruleId, taken.address, taken.note, taken.goods, taken.fee, taken.final, taken.pieces, now, limits.max, taken.off, JSON.stringify(taken.deals), taken.dealCode, deal?.uses ?? null, deal?.once ? 1 : 0, taken.slot?.at ?? null, taken.slot?.end ?? null, slotCap, stamp?.since ?? null, stamp?.earned ?? 0, giftId, invitedBy, source, linesJson(taken), limits.day?.from ?? null, limits.day?.until ?? null, agreementOf(taken), pricingInputs(book, taken, now), sample ? 1 : 0, taken.gst, taken.pst, taken.tip, taken.rates.gst, taken.rates.pst),
+        .bind(code, offerId, key, taken.name, taken.phone, taken.phoneKey, taken.wechat, taken.how, taken.pickupId, taken.ruleId, taken.address, taken.note, taken.goods, taken.fee, taken.final, taken.pieces, now, limits.max, taken.off, JSON.stringify(taken.deals), taken.dealCode, deal?.uses ?? null, deal?.once ? 1 : 0, taken.slot?.at ?? null, taken.slot?.end ?? null, slotCap, stamp?.since ?? null, stamp?.earned ?? 0, giftId, invitedBy, source, linesJson(taken), limits.day?.from ?? null, limits.day?.until ?? null, agreementOf(taken), pricingInputs(book, taken, now), sample ? 1 : 0, taken.gst, taken.pst, taken.tip, taken.rates.gst, taken.rates.pst, to && JSON.stringify(to)),
       // 卖出第一单: only a successful insert can be the shop's first. Count in this batch,
       // before another order can arrive. Shops with older sales keep their null timestamp.
       // (What a shop wrote down itself, 记一单, isn't its first here.)
@@ -1322,6 +1326,7 @@ export async function forgetAccount(db: D1Database, account: string): Promise<nu
   const [orders] = await db.batch([
     db.prepare("UPDATE orders SET account = NULL WHERE account = ?1").bind(account),
     db.prepare("UPDATE promos SET account = '' WHERE account = ?1").bind(account),
+    db.prepare("UPDATE presents SET account = NULL WHERE account = ?1").bind(account),
     db.prepare("UPDATE runs SET account = '', who = '', ended_at = COALESCE(ended_at, ?2) WHERE account = ?1").bind(account, Date.now()),
   ]);
   return orders.meta.changes;
