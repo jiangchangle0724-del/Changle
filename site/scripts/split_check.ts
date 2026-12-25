@@ -82,7 +82,8 @@
  *   npx tsx scripts/split_check.ts ticket   邀请图 (ticket.ts): the invitation as a picture, its code read back as the
  *                                           invitation itself; after 换邀请链接 a new one; shared, held in WeChat
  *   npx tsx scripts/split_check.ts place    a long list keeps its place: back from an expense opened at the bottom, back
- *                                           from 结清, and a new expense still comes into sight
+ *                                           from 结清, and a new expense still comes into sight; on an iPhone that thinks
+ *                                           its keyboard is still up, the buttons at the foot stay there
  *   npx tsx scripts/split_check.ts kept     记一笔 closed unsaved keeps what was typed: back again it's there, said, with
  *                                           重新来; nothing kept when nothing changed; saved, it's gone
  *   npx tsx scripts/split_check.ts tick     标成已转 from a transfer's row: a ring each, a finger ticks one (nothing opens),
@@ -10220,6 +10221,94 @@ async function placing() {
   const tall = (await pa.evaluate("innerHeight")) as number;
   // (to the pixel: scrolled to its top, a row can sit a fraction of a pixel above the screen's edge)
   ok(!!box && box.y >= -1 && box.y + box.height <= tall, `an expense recorded from down there is in sight where it lands (${box ? Math.round(box.y) : "none"} of ${tall}, the page at ${await y()})`);
+  await a.close();
+  await stuckScreen();
+}
+
+/**
+ * An iPhone that goes on thinking its keyboard is up (lib/unstick.ts; Steve, 2026-12-25: 结清's two buttons in the middle of
+ * the list). No browser here has a keyboard, so the screen as Safari then says it is, is made up: 216 short, hanging at the
+ * foot of the page's own on the way down and at its top on the way up. What the glass shows is worked out from that.
+ */
+async function stuckScreen() {
+  const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const a = await phone(393, 852, "zh", "reduce", undefined, devices["iPhone 15 Pro"].userAgent);
+  await a.addInitScript(() => {
+    // (`short`: kept over a reload, as an iPhone's app keeps it)
+    const from = Number(sessionStorage.getItem("short") ?? 0);
+    const v = Object.assign(new EventTarget(), { offsetLeft: 0, offsetTop: 0, pageLeft: 0, pageTop: 0, scale: 1, width: innerWidth, height: 0, short: from });
+    // (asked for each time: a page's first moments have another idea of how tall the screen is)
+    Object.defineProperty(v, "height", {
+      get() {
+        return innerHeight - v.short;
+      },
+    });
+    Object.defineProperty(window, "visualViewport", { configurable: true, value: v });
+    let was = 0;
+    addEventListener("scroll", () => {
+      v.offsetTop = Math.max(0, Math.min(v.short, v.offsetTop + scrollY - was));
+      // (and what is pinned to its top is that far above it: what lib/unstick.ts goes by)
+      const pin = document.querySelector<HTMLElement>(".screen-top");
+      if (pin) pin.style.marginTop = `${-v.offsetTop}px`;
+      v.pageTop = was = scrollY;
+      v.dispatchEvent(new Event("scroll"));
+    });
+    (window as unknown as { keyboard: (px: number) => void }).keyboard = (px) => {
+      v.short = px;
+      v.offsetTop = Math.min(v.offsetTop, px);
+      v.dispatchEvent(new Event("resize"));
+    };
+  });
+  const pa = await open(a, true);
+  await start(pa, "长单", ["小美", "阿杰", "老王", "小林", "阿强", "阿芳"]);
+  for (let i = 1; i <= 9; i++) await spend(pa, String(10 + i));
+  /** on the glass: how far the dock's foot is from the screen's, and the toast's top from its top */
+  const glass = () =>
+    pa.evaluate(() => {
+      const v = window.visualViewport!;
+      const [dock, toast] = [".split-dock", ".ui-toast"].map((q) => document.querySelector(q)?.getBoundingClientRect());
+      return { dock: Math.round(innerHeight - (dock!.bottom - v.offsetTop)), toast: toast ? Math.round(toast.top - v.offsetTop) : null, off: Math.round(v.offsetTop) };
+    });
+  await pa.evaluate("window.scrollTo(0, 400)");
+  await nap(100);
+  const fine = await glass();
+  // typed in the search, the keyboard up; then 结清, with the field gone while it was being typed in
+  await pa.evaluate("window.scrollTo(0, 0)");
+  await button(pa, "search").click();
+  await pa.locator(".split-search input").fill("1");
+  await pa.evaluate("window.keyboard(216)");
+  await pa.getByRole("tab", { name: t("settle") }).evaluate((b: HTMLElement) => b.click());
+  await pa.locator("svg.split-graph").waitFor();
+  await nap(300);
+  await pa.evaluate("window.scrollTo(0, 300)");
+  await nap(200);
+  const down = await glass();
+  await pa.evaluate("window.scrollTo(0, 230)");
+  await nap(200);
+  const some = await glass();
+  await pa.locator(".split-due-ring").nth(1).evaluate((b: HTMLElement) => b.click());
+  await pa.locator(".ui-toast").waitFor();
+  await pa.evaluate("window.scrollTo(0, 420)");
+  await nap(200);
+  const told = await glass();
+  ok(fine.dock === 0 && fine.off === 0 && down.off === 216 && down.dock === 0 && some.off > 0 && some.off < 216 && some.dock === 0, `an iPhone that thinks its keyboard is still up: 结清's buttons are at the foot of the glass all the same (${down.dock}, ${some.dock} from it, the screen hanging ${down.off} and ${some.off} down)`);
+  ok(told.off > 100 && told.toast !== null && told.toast >= 0 && told.toast < 80, `and what is said, with its 撤销, is at the top of it, not above it (${told.toast})`);
+  await pa.evaluate("window.keyboard(0)");
+  await nap(200);
+  const again = await glass();
+  ok(again.dock === 0 && !(await pa.evaluate(() => document.documentElement.style.getPropertyValue("--screen-off"))), `the screen whole again: as ever (${again.dock})`);
+  // the page opened again with its screen short already, and nothing typed on it
+  await pa.evaluate(() => sessionStorage.setItem("short", "216"));
+  await pa.reload();
+  await pa.getByRole("tab", { name: t("settle") }).evaluate((b: HTMLElement) => b.click());
+  await pa.locator("svg.split-graph").waitFor();
+  await nap(1500);
+  await pa.evaluate("window.scrollTo(0, 0)");
+  await nap(200);
+  await pa.evaluate("window.scrollTo(0, 300)");
+  await nap(200);
+  const anew = await glass();
+  ok(anew.off === 216 && anew.dock === 0, `a page that comes up with the screen short already, nothing typed on it: at the foot all the same (${anew.dock}, the screen hanging ${anew.off} down)`);
   await a.close();
 }
 
