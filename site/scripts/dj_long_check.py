@@ -1,11 +1,11 @@
 """打碟 · DJ Booth, a long night: a TV's page stays open five hours, and a TV has little memory. Sixty songs one after
-another (each asked for on a phone, faces, lines and sounds thrown in, then skipped), and every outfit she has put on
-twice: what the page keeps grows at first, then stays where it is.
+another (each asked for on a phone, faces, lines and sounds thrown in, then skipped), every outfit she has put on twice,
+every film of hers shown twice: what the page keeps grows at first, then stays where it is.
 
 Needs the two local servers (site/README.md). YouTube's player stands in (dj_night.py).
 usage: python3 scripts/dj_long_check.py [songs]
 """
-import os, sys, time
+import os, re, sys, time
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(__file__))
@@ -13,6 +13,8 @@ from dj_night import ask, deck, fails, new_tv, ok, open_tv, sit, tell, until  # 
 
 SONGS = next((int(a) for a in sys.argv[1:] if a.isdigit()), 60)
 OUTFITS = ["party/gold", "qipao/red", "gown/wine", "club/black", "sweet/pink", "party/ice", "qipao/jade", "gown/midnight", "club/red", "sweet/sky", "party/ruby", "qipao/pink", "gown/emerald", "club/violet", "sweet/rose"]
+# her films (src/party/dj/film/films.ts)
+FILMS = re.findall(r'\{ id: "([\w-]+)", dance:', open(os.path.join(os.path.dirname(__file__), "../src/party/dj/film/films.ts"), encoding="utf-8").read())
 
 
 def watch(pg):
@@ -71,7 +73,7 @@ with sync_playwright() as p:
     gl = p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--autoplay-policy=no-user-gesture-required"])
     tv = new_tv(gl)
     tv.set_viewport_size({"width": 960, "height": 540})
-    tv.add_init_script("window.__djAnyGl = true;")
+    tv.add_init_script("window.__djAnyGl = true; window.__djFilms = false;")
     open_tv(tv)
     tv.locator(".tvx-start").click()
     her = lambda: tv.evaluate("() => window.__coach3d") or {}
@@ -89,6 +91,30 @@ with sync_playwright() as p:
         h = her()
         rounds.append({**keep(), "geometries": h["geometries"], "textures": h["textures"]})
     level("her wardrobe", rounds[0], rounds[1], {"MB": 4, "nodes": 80, "geometries": 0, "textures": 0})
+    ok(not tv._errs, f"no errors {tv._errs[:3]}")
+    tv.close()
+
+    print("== every film of hers, twice")
+    tv = new_tv(gl)
+    tv.set_viewport_size({"width": 960, "height": 540})
+    tv.add_init_script("window.__djAnyGl = true;")
+    open_tv(tv)
+    tv.locator(".tvx-start").click()
+    film = lambda: tv.evaluate("() => window.__film") or {}
+    ok(until(lambda: film().get("is") == "on", 60000), "her film's on")
+    keep = watch(tv)
+    rounds = []
+    for n in range(2):
+        slow, most = [], 0
+        for f in FILMS:
+            tv.evaluate("(f) => { window.__djFilm = f; }", f)
+            if not until(lambda: film().get("film") == f and not film().get("next"), 30000):
+                slow.append(f)
+            most = max(most, len(film().get("films") or []))
+            time.sleep(0.8)
+        ok(not slow and most <= 5, f"round {n + 1}: each of them shown, no more than four kept and the one coming in {slow or most}")
+        rounds.append(keep())
+    level("her films", rounds[0], rounds[1], {"MB": 4, "nodes": 80})
     ok(not tv._errs, f"no errors {tv._errs[:3]}")
 print("\n" + ("all passed" if not fails else f"{len(fails)} FAILED:\n  " + "\n  ".join(fails)))
 sys.exit(1 if fails else 0)

@@ -13,6 +13,7 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import { Cloth, Drape, type SkirtData } from "./cloth";
 import { COLOURS, FIG_DIR, figFile, MADE } from "./dances";
 import { danceMoves, fetchZipped, type Her } from "./her";
+import { softJoin } from "./join";
 import { easeShoulders, makeRolls } from "./limbs";
 import { Field, type FieldFile, type Shape } from "./solid";
 import { makeSprings, type HairJoint, type Round } from "./springs";
@@ -399,7 +400,10 @@ export function dressed(me: Self, wear: Fig, outfit: string): Her {
   const springs = locks ? makeSprings(locks.chains, locks.off, bones, file.rest, new Field(locks.on)) : null;
   // (she's kept in her canvas's middle while the dance takes her about: her hair feels where the dance takes her)
   const was = root.position.clone();
-  const moves = danceMoves(body, bones.get("Hips")!.position.clone(), (d) => easeShoulders(d, file.rest));
+  const moves = danceMoves(body, bones.get("Hips")!.position.clone(), (d) => {
+    softJoin(d, file.rest);
+    easeShoulders(d, file.rest);
+  });
   const rolls = makeRolls(bones, file.rest);
 
   const say = (name: string, k: number) => {

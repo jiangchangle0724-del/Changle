@@ -123,7 +123,14 @@ wait ──speaker: live──▶ warm ──15 min──▶ build ──15 min�
   robot made in code (`coach/robot.ts`, `coach/poses.ts`) where she can't be shown; Name That Tune's
   drawn performer while they load and on a screen with no graphics chip for them (no WebGL, WebGL
   drawn in software, where three.js isn't even downloaded, or frames under 20 a second in the first
-  seconds). She dances on the speaker's own beat (a whole song's own beat while one plays, found on
+  seconds). **Since Dec 24 she's a film first** (`DancerFilm.tsx`, `film/`; Steve: "人物模特还可以优化，
+  我要这是你见过最逼真惊艳的模特，长相造型细节人物还原度要大幅提升"): the same figure in the same dances, drawn ahead of time by a
+  path tracer (`site/scripts/dj-dancer/film`), one file a dance and outfit (`public/models/dancer/film/`),
+  its frames small pictures, not a video (many TVs play one video at a time, and that's the song's), picked
+  by the speaker's beat, she being drawn between two of them from how far each place goes to the next. Which
+  film when: `film/films.ts` (the look's dances near the song's tempo, never one all song, eight bars each; a
+  song keeps one outfit). No WebGL, a film that can't be had, or a TV that can't read the pictures in time
+  (every other one first): the figure drawn on the page, `Dancer3D.tsx`, as before. She dances on the speaker's own beat (a whole song's own beat while one plays, found on
   the TV; nothing about it goes to the room now), a beat of the song a beat of the dance: in 3D one
   of her dances (`dancer/dances.ts`: those of her look within a quarter of the song's tempo, at
   least two, eight bars each, the same on every screen; with no song, standing easy). **Her looks**

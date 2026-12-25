@@ -46,7 +46,8 @@ function SAID() {
 /* the phone's own way through it (WALK: "" the whole evening, "sheets" only what comes up from the foot of the screen, seen
    three times each: a sheet that's open and not drawn is what this is after, Dec 24) */
 async function DRIVE(walk) {
-  if (!/iPhone/.test(navigator.userAgent) || window.top !== window) return;
+  // (WALK "film": the page is film.tsx's, and needs nobody)
+  if (walk === "film" || !/iPhone/.test(navigator.userAgent) || window.top !== window) return;
   const part = navigator.standalone ? "B" : "A";
   const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
   const send = async (to, what) => {

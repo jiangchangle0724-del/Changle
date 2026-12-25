@@ -79,6 +79,7 @@ jobs:
       - run: npx tsx tests/dj-party.test.ts
       - run: npx tsx tests/dj-relay.test.ts
       - run: npx tsx tests/dj-sound.test.ts
+      - run: npx tsx tests/dancer-film.test.ts
       - run: npx tsx tests/trip.test.ts
       - run: npx tsx tests/hide.test.ts
       - run: npx tsx tests/stage.test.ts
