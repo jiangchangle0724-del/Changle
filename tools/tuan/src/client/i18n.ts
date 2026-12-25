@@ -437,6 +437,7 @@ const STRINGS = {
   reviewsCount: { zh: "{n} 条评价", en: "{n} review(s)" },
   reviewsTitle: { zh: "评价", en: "Reviews" },
   reviewsDemo: { zh: "示例店的评价是编的，给你看看样子。", en: "An example shop's reviews are made up, to show how they look." },
+  askDemo: { zh: "示例店的问答是编的，给你看看样子。", en: "An example shop's questions are made up, to show how they look." },
   reviewsOf: { zh: "{shop} 的评价（{n}）", en: "Reviews of {shop} ({n})" },
   reviewsAll: { zh: "看全部 {n} 条评价", en: "All {n} reviews" },
   reviewsMore: { zh: "再看一些", en: "More" },

@@ -92,6 +92,7 @@ export function Report({ slug }: { slug: string }) {
         {page && <p class="shop-name">{page.name}</p>}
         <h1>{t("reportTitle")}</h1>
         <p>{t("reportLead")}</p>
+        {page?.demo && <p class="hint">{t("reportDemo")}</p>}
       </section>
       <div class="seg" role="group" aria-label={t("reportTitle")}>
         {BYS.map((one) => (

@@ -974,6 +974,8 @@ export interface ReportPage {
   sources: ReportSource[];
   /** what its tables came to; none where the shop never took bookings */
   floor?: FloorSales;
+  /** 示例店: all of it is made up, and the page says so */
+  demo?: true;
   now: number;
 }
 

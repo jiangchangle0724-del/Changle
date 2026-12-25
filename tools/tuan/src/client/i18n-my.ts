@@ -839,6 +839,7 @@ export const MY_STRINGS = {
   reportTile: { zh: "销售报表", en: "Sales report" },
   reportTitle: { zh: "销售报表", en: "Sales report" },
   reportLead: { zh: "一天、一周、一个月收了多少，和前一段比一比。", en: "What came in by day, week or month, next to the period before." },
+  reportDemo: { zh: "示例店的数字是编的，给你看看报表长什么样。", en: "An example shop's numbers are made up, to show how a report looks." },
   reportByDay: { zh: "按天", en: "Days" },
   reportByWeek: { zh: "按周", en: "Weeks" },
   reportByMonth: { zh: "按月", en: "Months" },

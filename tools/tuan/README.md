@@ -1198,6 +1198,13 @@ first knowing which group buy it came in.
   (`src/server/demo.ts`) its weekly group buy closes within the coming week again, what's 即将开团 stays a week off, a
   sale runs on and what's running out is filled up; visitors' orders there go after a week. What it says of itself is in
   the migrations (`0087_examples.sql`), and should agree with what it does: its hours are the times one can book.
+* **Its sample orders are this week's** (T145, `src/engine/samples.ts`): from nine in the morning to nine at night, every two
+  hours, `freshenSamples` moves them, the newest to this very hour and the oldest to last week, each with when it was paid
+  for and handed over, its steps, what was written on it, and its booked time by whole weeks (still to come, or the last
+  one gone where it was handed over). The last number of a list is its newest. What's said of it and asked moves by whole
+  weeks, so the newest is never older than one (`freshenTalk`, once a day). Before this week its 销售报表 is made up, of the
+  samples over again (`soldBefore`: the same for the same day, fewer the further back), and the page says so. Its reviews
+  and questions are in `0092_example_days.sql`, in both languages.
 
 **An order's card on its group buy's page is brief** (T137, `OrderCard` in `ui/MyOffer.tsx`), as a card of 订单 is: who and
 when, what it comes to and how it stands at its top; where, any note, and the ways to reach its buyer (called or their WeChat
