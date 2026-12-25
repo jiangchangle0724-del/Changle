@@ -225,7 +225,7 @@ export function SongBox({ v, g, zh, ask, shared = false, near = null, plan }: { 
   // (its characters as the list has them, simplified; the spaces between words stay)
   const fold = (x: string) => (using ? x.replace(/\p{Script=Han}/gu, (c) => using.fold(c)) : x);
   // (the song list has it: no search for it)
-  const ours = theOne ? (hits.find((e) => (e.yt || e.local) && namesSong(e.t, theOne.t, fold) && (!theOne.a || namesSong(e.a, firstOf(theOne.a), fold))) ?? null) : null;
+  const ours = theOne ? (hits.find((e) => (e.yt || e.local) && namesSong(e.t, theOne, fold) && (!theOne.a || namesSong(e.a, firstOf(theOne.a), fold))) ?? null) : null;
   const list: ListSource | null = useMemo(() => {
     if (d.local) return null;
     const id = ytListOf(typed);
@@ -270,9 +270,10 @@ export function SongBox({ v, g, zh, ask, shared = false, near = null, plan }: { 
   }, [typed, link, !!list, d.local, !!book, failed, hits.length > 0 || theirs.length > 0, !!ours]);
   // (a named song's: the videos with its name on them first, the others only when there are some; none, and it's said)
   const found = tube && tube.q === typed ? tube.hits.map((h) => ({ h, ...tidy(h) })) : [];
-  const its = theOne ? found.filter((x) => namesSong(x.h.t, theOne.t, fold)) : [];
-  const tubeRows = theOne ? [...its, ...(its.length ? found.filter((x) => !its.includes(x) && namesSong(`${x.h.t} ${x.h.a}`, firstOf(theOne.a) || "-", fold)) : [])] : found;
-  const missed = theOne && tube?.q === typed && !its.length && !ours ? (tube.out?.find((x) => namesSong(x.t, theOne.t, fold)) ?? null) : null;
+  const sung = (x: YtHit) => !!theOne?.a && namesSong(`${x.t} ${x.a}`, firstOf(theOne.a), fold);
+  const its = theOne ? found.filter((x) => namesSong(x.h.t, theOne, fold)).sort((x, y) => Number(sung(y.h)) - Number(sung(x.h))) : [];
+  const tubeRows = theOne ? [...its, ...(its.length ? found.filter((x) => !its.includes(x) && sung(x.h)) : [])] : found;
+  const missed = theOne && tube?.q === typed && !its.length && !ours ? (tube.out?.find((x) => namesSong(x.t, theOne, fold)) ?? null) : null;
   // it's found: asked for, once
   const asked = useRef("");
   const pickIt: Pick | null = link && found[0] ? { t: found[0].t, a: found[0].a, yt: found[0].h.id } : ours ? pickOf(ours) : theOne && its[0] ? { t: its[0].t, a: its[0].a, yt: its[0].h.id } : null;

@@ -88,18 +88,27 @@ export const starred = (t: string) => STARS.test(t);
 /** What to look a named song up by on YouTube: its name and who sings it first (less a starred word: it's nobody's name for it). */
 export function wordsOf(s: NamedSong): string {
   const a = firstOf(s.a);
-  return starred(s.t) ? `${a} ${s.t.replace(new RegExp(STARS, "g"), " ")}`.replace(/\s+/g, " ").trim() : `${s.t} ${a}`.trim();
+  return `${starred(s.t) ? s.t.replace(new RegExp(STARS, "g"), " ") : s.t} ${a}`.replace(/\s+/g, " ").trim();
 }
+/** What stands round a song's name in a video's title: quotes, brackets, dashes. */
+const ROUND = "[\"“”'‘’《》「」【】()（）\\[\\]|:：,，–—-]";
 /**
  * Whether a video's title has this song's name in it, however it's written round it (Steve on Dec 24: a search for
- * "**** The World" offered the news): a starred word is any word, what a name carries ((Live), feat. …, - Remastered)
- * doesn't matter. `fold`: traditional characters as simplified ones, where a page can.
+ * "**** The World" offered the news): what a name carries ((Live), feat. …, - Remastered) doesn't matter. A starred
+ * word is any word, so there the name has to stand by itself, after who sings it or between quotes or dashes: "We Are
+ * The World" isn't it. `fold`: traditional characters as simplified ones, where a page can.
  */
-export function namesSong(title: string, t: string, fold: (x: string) => string = (x) => x): boolean {
+export function namesSong(title: string, song: NamedSong | string, fold: (x: string) => string = (x) => x): boolean {
+  const { t, a } = typeof song === "string" ? { t: song, a: "" } : song;
   const flat = (x: string) => fold(x.normalize("NFKC").toLowerCase());
+  const loose = (x: string) => flat(x).replace(/[^\p{L}\p{N}]+/gu, "[^\\p{L}\\p{N}]*");
   const core = t.replace(/\s*[(（[【].*$/, "").replace(/\s+[-–—]\s+.*$/, "").trim() || t;
-  const words = core.split(/\s+/).map((w) => (starred(w) ? "\\S+" : flat(w).replace(/[^\p{L}\p{N}]+/gu, "[^\\p{L}\\p{N}]*")));
-  return new RegExp(`(?:^|[^\\p{L}\\p{N}]|\\p{Script=Han})${words.join("[^\\p{L}\\p{N}]*")}(?:$|[^\\p{L}\\p{N}]|\\p{Script=Han})`, "u").test(` ${flat(title)} `);
+  const name = core.split(/\s+/).map((w) => (starred(w) ? "\\S+" : loose(w))).join("[^\\p{L}\\p{N}]*");
+  const who = loose(firstOf(a));
+  const [before, after] = starred(core)
+    ? [`(?:^\\s*|${ROUND}\\s*${who ? `|${who}\\s+` : ""})`, `\\s*(?:$|${ROUND})`]
+    : ["(?:^|[^\\p{L}\\p{N}]|\\p{Script=Han})", "(?:$|[^\\p{L}\\p{N}]|\\p{Script=Han})"];
+  return new RegExp(`${before}${name}${after}`, "u").test(flat(title).trim());
 }
 
 /** What one of the apps' page links opens (after any share link's redirects), and its id there; or null. */

@@ -28,7 +28,7 @@ export function useFindVideo(v: DjView, g: (x: string, data?: Record<string, unk
       (hits) => {
         // (one with the song's name on it first; a name 网易云 starred out a word of: only such a one, or it's any song of theirs)
         const of = (list: YtHit[]) => songOf(list, artist, want.lost);
-        const h = Array.isArray(hits) ? (of(hits.filter((x) => namesSong(x.t, text))) ?? (starred(text) ? undefined : of(hits))) : undefined;
+        const h = Array.isArray(hits) ? (of(hits.filter((x) => namesSong(x.t, { t: text, a: artist }))) ?? (starred(text) ? undefined : of(hits))) : undefined;
         g("found", h ? { id, yt: [h.id, h.t, h.a] } : { id });
       },
       () => g("found", { id }),
