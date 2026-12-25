@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import type { MotionValue } from "motion/react";
 import type { Heat } from "../data/truthDare";
+import { safely } from "../lib/safely";
 import { haptic } from "../lib/sfx";
 import { FeastAir, useFeast } from "./TruthFest";
 import type { Bed } from "./truthMusic";
@@ -76,7 +77,7 @@ export function useSpinMood(rotation: MotionValue<number>, onBeat?: () => void):
       now = m;
       setMood(m);
     };
-    const unsub = rotation.on("change", (r) => {
+    const follow = (r: number) => {
       const t = performance.now();
       const dt = Math.max(1, t - lastT);
       // a jump (a phone catching up) isn't motion
@@ -95,7 +96,8 @@ export function useSpinMood(rotation: MotionValue<number>, onBeat?: () => void):
       }
       if (idle !== null) window.clearTimeout(idle);
       idle = window.setTimeout(() => set("still"), 180);
-    });
+    };
+    const unsub = rotation.on("change", safely(follow));
     return () => {
       unsub();
       if (idle !== null) window.clearTimeout(idle);

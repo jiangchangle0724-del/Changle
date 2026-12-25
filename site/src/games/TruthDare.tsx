@@ -8,6 +8,7 @@ import { useSpinSound } from "../lib/useSpinSound";
 import { useTurntable } from "../lib/useTurntable";
 import { useWakeLock } from "../party/sensors";
 import { useBackCloses } from "../router";
+import { heldCounts } from "../split/held";
 import { heatFor, limitsOf, promptText, SAY_NO, saysNo, type Heat, type Limit } from "../data/truthDare";
 import { cardAt, dealsNow, placesOf, type Card } from "../data/truthFestive";
 import { TRUTH_FLIP_MS, type TruthTally } from "../shared/protocol";
@@ -201,6 +202,8 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   const custom = usePenaltyText().isCustom;
   // the phone lies on the table through a whole evening of this: it mustn't go dark between spins
   useWakeLock(true);
+  // (a card held a while and let go is taken: some phones say nothing of a long press)
+  useEffect(() => heldCounts(), []);
 
   const [firstPiles] = useState(() => pilesFrom(saved));
   const piles = useRef(firstPiles);

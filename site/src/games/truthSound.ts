@@ -4,6 +4,7 @@
  * and a hotter version of each at a hotter table. Nothing to download.
  */
 import { bus, burst, clave, crash, duck, kick, midiHz, note, strike, tone } from "../lib/audio/engine";
+import { quietly } from "../lib/safely";
 import { sfx } from "../lib/sfx";
 import type { Heat } from "../data/truthDare";
 import type { Season } from "../shared/season";
@@ -37,7 +38,7 @@ function crackle(seconds: number, peak: number, at = 0) {
   }
 }
 
-export const truthSfx = {
+export const truthSfx = /* @__PURE__ */ quietly({
   /** The cork comes out: a round pop with the gas behind it. */
   cork() {
     const b = bus();
@@ -230,4 +231,4 @@ export const truthSfx = {
     if (!b) return;
     strike(b, 3300, [1, 1.52, 2.4], [1, 0.45, 0.25], [0.9, 0.6, 0.3], { at: 0.03, peak: 0.07, wet: 0.4 });
   },
-};
+});

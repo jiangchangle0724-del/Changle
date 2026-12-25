@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { Action, PenaltyEvent, RoomEvent, RoomView, ServerMsg, Stroke, StrokeOp } from "../shared/protocol";
+import type { Action, GameView, PenaltyEvent, RoomEvent, RoomView, ServerMsg, Stroke, StrokeOp } from "../shared/protocol";
 import { clearIntent, isCode, keepTablePid, lastRoom, saveLastRoom, saveName, screenId, tablePid } from "./config";
 import { useAccount } from "../account/AccountContext";
 import { track } from "../lib/track";
@@ -92,6 +92,16 @@ const HOLD_MS = 6000;
  */
 const inGame = (a: Action) => a.a === "g" || (a.a === "spin" && a.scope !== "lobby");
 
+/**
+ * The game as it looks, to tell whether a move can still be made. 真心话大冒险's `head` isn't part of it: it only makes
+ * the bottle fair to whoever comes late, and it changes as this very phone drops and is back, so a tap made meanwhile
+ * was thrown away (2026-12-25).
+ */
+const looks = (game: GameView | null) => JSON.stringify(game, game?.id === "truth" ? (k, x: unknown) => (k === "head" ? undefined : x) : undefined);
+
+/** A move here that went down a dead line is made again on the next one (socket.ts, `lost`), if the game still looks the same. */
+const madeAgain = (game: GameView | null) => game?.id === "truth";
+
 export function RoomProvider({ code, name, create, children, screen = false, game, onShow }: { code: string; name: string; create: boolean; children: ReactNode; screen?: boolean; game?: string; /** a big screen: somebody at that table scanned this one, to have their table on it */ onShow?: (code: string) => void }) {
   // (a phone the table recognised as a seat that dropped takes that seat's id: onMessage, adopt)
   const [me, setMe] = useState(() => (screen ? screenId() : tablePid(code)));
@@ -120,8 +130,7 @@ export function RoomProvider({ code, name, create, children, screen = false, gam
   // current they go out only if the game still looks the same, else they're dropped (the screen
   // has changed under the tap, and the player sees the new one).
   const fresh = useRef(true);
-  const held = useRef<{ a: Action; game: string; at: number }[]>([]);
-  const gameNow = () => JSON.stringify(roomRef.current?.game ?? null);
+  const held = useRef<{ a: Action; game: GameView | null; at: number }[]>([]);
 
   const onMessage = useCallback(
     (m: ServerMsg) => {
@@ -188,8 +197,8 @@ export function RoomProvider({ code, name, create, children, screen = false, gam
             if (!f) return;
             const waiting = held.current.splice(0);
             const now = Date.now();
-            const game = gameNow();
-            for (const w of waiting) if (w.game === game && now - w.at < HOLD_MS) sock.current?.send({ t: "act", a: w.a });
+            const game = looks(roomRef.current?.game ?? null);
+            for (const w of waiting) if (now - w.at < HOLD_MS && looks(w.game) === game) sock.current?.send({ t: "act", a: w.a });
           },
         },
         { screen, game },
@@ -246,11 +255,11 @@ export function RoomProvider({ code, name, create, children, screen = false, gam
   }, [seated, color]);
 
   const act = useCallback((a: Action) => {
-    if (!fresh.current && inGame(a)) {
-      held.current.push({ a, game: gameNow(), at: Date.now() });
-      return;
-    }
-    sock.current?.send({ t: "act", a });
+    if (!inGame(a)) return void sock.current?.send({ t: "act", a });
+    const game = roomRef.current?.game ?? null;
+    const later = () => void held.current.push({ a, game, at: Date.now() });
+    if (!fresh.current) return later();
+    sock.current?.send({ t: "act", a }, madeAgain(game) ? later : undefined);
   }, []);
   const g = useCallback(
     (x: string, rest: Record<string, unknown> = {}) => {

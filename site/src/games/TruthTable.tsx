@@ -5,6 +5,7 @@ import type { Lang } from "../i18n";
 import { art } from "../lib/art";
 import { landing } from "../lib/flight";
 import { EASE, play, reduced } from "../lib/motion";
+import { safely } from "../lib/safely";
 import { haptic } from "../lib/sfx";
 import type { Season } from "../shared/season";
 import { bottlePicture, LaidBottle, LaidTable } from "./TruthBottle";
@@ -362,7 +363,7 @@ function DrawnBottle({ rotation, sway, points, turn, host, ...looks }: { rotatio
       }, 60);
     };
     show();
-    const turns = [rotation.on("change", show), sway?.on("change", show)];
+    const turns = [rotation.on("change", safely(show)), sway?.on("change", safely(show))];
     return () => {
       for (const off of turns) off?.();
       window.clearTimeout(idle);
@@ -631,7 +632,7 @@ export function TruthTable({
     // (someone came or left: whatever the last table was doing is over)
     calm();
     look(last);
-    const off = rotation.on("change", (r) => {
+    const follow = (r: number) => {
       const t = performance.now();
       const dt = Math.max(1, t - lastT);
       const speed = Math.abs(r - last) > 90 && dt < 40 ? 0 : (Math.abs(r - last) / dt) * 1000;
@@ -652,7 +653,8 @@ export function TruthTable({
       }
       window.clearTimeout(idle);
       idle = window.setTimeout(calm, 170);
-    });
+    };
+    const off = rotation.on("change", safely(follow));
     return () => {
       off();
       window.clearTimeout(idle);

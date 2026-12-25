@@ -29,6 +29,8 @@ const SILENT_MS = 40_000;
 // answer costs the table nothing). No answer for this long: it's down, whatever the phone thinks.
 const ASK_MS = 4_000;
 const LOST_MS = 9_500;
+// The table says something back to every move. Not a word in this long, to it or anything else: down as well.
+const ANSWER_MS = 4_000;
 // with those answers coming, the clock needs setting only now and then
 const CLOCK_MS = 60_000;
 // Nobody says when an attempt to connect has come to nothing (a phone at the edge of its Wi-Fi, or
@@ -65,6 +67,8 @@ export class RoomSocket {
   private bestRtt = Infinity;
   private lastHeard = 0;
   private queue: ClientMsg[] = [];
+  /** moves sent down this line, and nothing heard since */
+  private unheard: (() => void)[] = [];
   /** the ping whose answer makes the view current again (see Handlers.onFresh), while one is wanted */
   private freshAsk: number | null = null;
   private fresh = true;
@@ -106,10 +110,22 @@ export class RoomSocket {
     if (why) this.h.onStop(why);
   }
 
-  /** Send now if the line is up; actions taken while reconnecting wait (a few) for it. */
-  send(msg: ClientMsg) {
-    if (this.ws && this.ws.readyState === WebSocket.OPEN && this.status === "open") {
-      this.ws.send(JSON.stringify(msg));
+  /**
+   * Send now if the line is up; actions taken while reconnecting wait (a few) for it. `lost`: called when the line
+   * turns out to have been down already, so this can't have got there. A line can die without a word (a phone between
+   * its Wi-Fi and mobile data): everything looked as ever, and what was tapped went nowhere (2026-12-25).
+   */
+  send(msg: ClientMsg, lost?: () => void) {
+    const ws = this.ws;
+    if (ws && ws.readyState === WebSocket.OPEN && this.status === "open") {
+      ws.send(JSON.stringify(msg));
+      if (lost) {
+        const at = Date.now();
+        this.unheard.push(lost);
+        window.setTimeout(() => {
+          if (!this.stopped && this.ws === ws && this.lastHeard < at) this.drop();
+        }, ANSWER_MS);
+      }
       return true;
     }
     if (msg.t === "act" && this.queue.length < 8) this.queue.push(msg);
@@ -223,6 +239,7 @@ export class RoomSocket {
     ws.onmessage = (e) => {
       if (this.ws !== ws) return;
       this.lastHeard = Date.now();
+      this.unheard = [];
       if (e.data === LINE_OK) {
         this.quick = true;
         return;
@@ -315,6 +332,7 @@ export class RoomSocket {
     this.attempts += 1;
     this.setStatus("reconnecting");
     this.setFresh(false);
+    this.unheard.splice(0).forEach((lost) => lost());
     const delay = now ? 150 : Math.min(8000, 300 * Math.pow(1.9, this.attempts - 1)) * (0.8 + Math.random() * 0.4);
     this.clearRetry();
     this.retryTimer = window.setTimeout(() => this.open(), delay);

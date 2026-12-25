@@ -60,6 +60,10 @@
   margin: 0;
   text-wrap: balance;
 }
+/* (a sentence each: a line ends between them) */
+.td-bit {
+  display: inline-block;
+}
 .td-dock > :is(.host-btn, .own-open) {
   flex: none;
   align-self: center;

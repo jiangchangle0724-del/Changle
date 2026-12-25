@@ -1,20 +1,23 @@
-import { Flame } from "lucide-react";
+import { Dices, Flame } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { CardArt, TruthPicks, type CardKind, type Slots } from "../../games/TruthCard";
+import { CardArt, TruthCard, TruthPicks, type CardKind, type Slots } from "../../games/TruthCard";
 import type { Face } from "../../games/TruthDumpling";
-import { Garland } from "../../games/TruthFest";
+import { FeastPill } from "../../games/TruthFest";
 import { TruthRoom, useSpinMood, type RoomMood } from "../../games/TruthRoom";
 import { TruthTable } from "../../games/TruthTable";
 import { WhisperCoin } from "../../games/TruthWhisper";
+import { meant, meantSays } from "../../games/truthRules";
 import { truthSfx } from "../../games/truthSound";
+import { SAY_NO, saysNo } from "../../data/truthDare";
 import { reduced } from "../../lib/motion";
 import type { TruthView } from "../../shared/protocol";
 import { usePenaltyText } from "../../store";
+import { Pill } from "../../ui";
 import { Bi, RoundTag, TvShow, useLang, useSeats } from "../../tv/show";
 import { useScreenSpin } from "../../tv/spin";
 import type { TvViewProps } from "../../tv/views";
 import { useReached, useRoom } from "../RoomContext";
-import { hueOf, Sits, sitting, useBottleAt, useRises, useSway } from "./truthSeat";
+import { hueOf, Sits, sitting, useBottleAt, useRested, useRises, useSway } from "./truthSeat";
 import "../../styles/tv-truth.css";
 
 const NOTHING = { onPointerDown: () => {}, onPointerMove: () => {}, onPointerUp: () => {}, onPointerCancel: () => {} };
@@ -22,21 +25,23 @@ const NOTHING = { onPointerDown: () => {}, onPointerMove: () => {}, onPointerUp:
 /**
  * 真心话大冒险 on the big screen: the phones' own table (games/TruthTable.tsx), as large as the screen
  * allows: the glass bottle, everyone round it with their eyes on it, the cork on whoever it picked;
- * beside it, whose turn it is, then truth or dare as the same two cards. The card itself stays face
- * down here: the one picked turns it over on their own phone and reads it out, and the room hears it
- * from them first. A whisper's name and coin play out here too.
+ * beside it, whose turn it is, then truth or dare as the same two cards, and then the card itself, turned
+ * over as on every phone and large enough to read from the sofa, in the screen's language and under it in
+ * the other (Steve, 2026-12-25; until then it lay face down here, to be read out). A whisper's name and
+ * coin play out here too, and the question only once the coin has opened it.
  */
 export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
-  const { zh, tx } = useLang();
+  const { zh, tx, tr, other } = useLang();
   const lang = zh ? "zh" : "en";
   const { players, name } = useSeats();
-  const host = useRoom().room?.host;
+  const { room } = useRoom();
+  const host = room?.host;
   const custom = usePenaltyText().isCustom;
   const count = Math.max(2, players.length);
 
   // the bottle rests where it last pointed. A screen that comes on in the middle of a spin hasn't seen
   // it turn: there it waits at whoever spins it, or it would give away who it picks
-  const stopped = useReached(v.revealAt);
+  const stopped = useRested(v.revealAt);
   const watched = useRef(false);
   const rest = useBottleAt(players, v.phase === "choose" && !stopped && !watched.current ? v.spinner : v.chosen, v.spinner);
   const table = useScreenSpin({ scope: "truth", count, rest, sound, friction: 1.1, tick: 0.55 });
@@ -113,10 +118,20 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
   const slots = useRef<Slots>({});
   /** the card that's up only comes up on this feast (TruthFest.tsx): not before the light has stopped jumping */
   const feast = fating ? undefined : v.season;
+  /** the card turned over, for the whole room */
+  const words = v.phase === "card" && !fating && up && (kind !== "secret" || coin === "open") ? v.prompt : null;
+  // the kind's own sting as it can be read, as on the phones
+  const readAt = useRef(words?.zh);
   useEffect(() => {
-    if (feast && sound) truthSfx.feast(feast);
+    if (!words || readAt.current === words.zh) return;
+    readAt.current = words.zh;
+    if (!sound) return;
+    truthSfx.revealed(kind, v.heat);
+    if (feast) truthSfx.feast(feast);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [feast, v.chosen]);
+  }, [words?.zh]);
+  /** 左边的人, 对面的人…: who that is, once the table knows how they really sit (with two there's only the other one) */
+  const whom = words && kind !== "secret" && (room?.placed || players.length === 2) ? meant(words.zh, players, v.chosen) : null;
 
   const rises = useRises(players, host);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -131,6 +146,16 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
     );
   };
   const mood: RoomMood = v.phase === "spin" || (v.phase === "choose" && !landed) ? spinMood : v.phase === "choose" ? "picked" : v.kind === "secret" && !v.named ? "secret" : "card";
+
+  /** 悄悄话: who said whose name */
+  const named = v.kind === "secret" && v.named && (
+    <p className="tvtd-line tvtd-named">
+      {who(v.chosen, "idle", 84)}
+      {tx(`${name(v.chosen)} 说的是`, `${name(v.chosen)} named`)}
+      {who(v.named, coin ? "picked" : "near", 84)}
+      <strong>{name(v.named)}</strong>
+    </p>
+  );
 
   let side;
   if (v.phase === "spin" || !up || (v.phase === "choose" && !choosing))
@@ -156,25 +181,65 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
         <p className="tvtd-line">{fating ? tx("听天由命……", "Left to chance…") : tx("在自己的手机上选一张", "Picking a card on their phone")}</p>
       </div>
     );
+  else if (words)
+    side = (
+      <div className="tvtd-side tvtd-word" key={`word-${v.chosen}-${words.zh}`} data-kind={kind}>
+        {kind === "secret" ? (
+          named
+        ) : (
+          <p className="tvtd-up">
+            {who(v.chosen, kind === "dare" ? "phew" : "picked", 84)}
+            <strong className="tvtd-name is-small">{name(v.chosen)}</strong>
+            {!whom && <span className="tvtd-line">{kind === "truth" ? tx("老实回答", "has to answer") : tx("来做", "has to do this")}</span>}
+            {whom && (
+              <span className="td-whom">
+                <span className="td-whom-faces">
+                  {whom.who.map((s) => (
+                    <span key={s.id}>
+                      <Sits seat={s} host={host} />
+                    </span>
+                  ))}
+                </span>
+                {meantSays(whom, zh)}
+              </span>
+            )}
+          </p>
+        )}
+        <TruthCard
+          kind={kind}
+          heat={v.heat}
+          lang={lang}
+          from={null}
+          text={tr(words)}
+          feast={feast}
+          tags={
+            <>
+              {v.rand && !feast && (
+                <Pill icon={Dices} tone="neutral">
+                  {tx("听天由命", "Left to chance")}
+                </Pill>
+              )}
+              {v.own && <Pill tone="warning">{tx("大家出的", "From the table")}</Pill>}
+              {feast && <FeastPill season={feast} lang={lang} />}
+            </>
+          }
+          note={kind === "dare" && saysNo(words.zh) ? tr(SAY_NO) : undefined}
+          foot={other(words) !== tr(words) ? <p className="tvtd-also" lang={zh ? "en" : "zh"}>{other(words)}</p> : undefined}
+        />
+      </div>
+    );
   else if (v.kind === "secret" && v.named)
     side = (
       <div className="tvtd-side" key={`named-${v.chosen}-${v.named}`}>
-        <p className="tvtd-line tvtd-named">
-          {who(v.chosen, "idle", 84)}
-          {tx(`${name(v.chosen)} 说的是`, `${name(v.chosen)} named`)}
-          {who(v.named, coin ? "picked" : "near", 84)}
-          <strong>{name(v.named)}</strong>
-        </p>
+        {named}
         <div className="tvtd-coin">
           <WhisperCoin landed={coin} lang={lang} />
         </div>
         {coin && (
           <p className="tvtd-line">
-            {coin === "open"
-              ? tx("问题在每个人的手机上", "The question is on everyone's phone")
-              : v.named === v.chosen
-                ? tx(`问题只有 ${name(v.chosen)} 知道`, `Only ${name(v.chosen)} knows the question`)
-                : tx(`${name(v.named)} 认罚就能看到问题`, `${name(v.named)} can take a penalty to see it`)}
+            {v.named === v.chosen
+              ? tx(`问题只有 ${name(v.chosen)} 知道`, `Only ${name(v.chosen)} knows the question`)
+              : tx(`${name(v.named)} 认罚就能看到问题`, `${name(v.named)} can take the penalty to see it`)}
           </p>
         )}
       </div>
@@ -184,24 +249,19 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
       <div className="tvtd-side" key={`card-${v.chosen}-${v.kind}`} data-kind={kind}>
         <div className={`td-card tvtd-card is-${kind}`} data-kind={kind} data-heat={v.heat}>
           <CardArt kind={kind} lang={lang} />
-          {feast && <Garland season={feast} />}
         </div>
         <p className="tvtd-up">
-          {who(v.chosen, kind === "dare" ? "phew" : kind === "truth" ? "picked" : "idle", 80)}
+          {who(v.chosen, "idle", 80)}
           <strong className="tvtd-name is-small">{name(v.chosen)}</strong>
         </p>
-        <p className="tvtd-line">
-          {kind === "secret"
-            ? tx("自己看题，再大声说出一个名字", "Reads it alone, then says one name out loud")
-            : tx("念出来。做不到就认罚", "Reads it out. Refuse, and take the penalty")}
-        </p>
+        <p className="tvtd-line">{tx("自己看题，再大声说出一个名字", "Reads it alone, then says one name out loud")}</p>
       </div>
     );
 
   return (
     <TvShow
       game="truth"
-      className={`tvtd is-${v.phase}`}
+      className={`tvtd is-${v.phase}${words ? " has-word" : ""}`}
       phase={v.phase}
       set={<TruthRoom inline className="is-tv" heat={v.heat} mood={mood} flash={pop} />}
       round={

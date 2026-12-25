@@ -103,8 +103,8 @@ export function publicView(v: GameView): GameView {
       // the word only at the round's end (the drawer's own phone has it before)
       return { ...v, word: v.phase === "result" ? v.word : null };
     case "truth":
-      // (not one phone's, but not the room's yet either: the card is read out at the table first)
-      return { ...v, prompt: null };
+      // the card is everybody's (Steve, 2026-12-25); a whisper only once the coin has opened it
+      return { ...v, prompt: v.kind === "secret" && v.coin !== "open" ? null : v.prompt };
     case "punchline":
       return { ...v, mine: [], match: v.match ? { ...v.match, mine: null, myVotes: [], canVote: false, maxVotes: 0 } : null };
     case "lastcard":
