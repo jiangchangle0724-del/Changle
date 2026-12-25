@@ -1431,17 +1431,21 @@ $('fatalTableBtn').addEventListener('click', () => backToTable(false));
 /**
  * 桌上把这局收了（主人在自己手机上回了桌子，按「结束这局」）：大屏和还在这儿的手机跟着回去。以前只有他一个人回去，
  * 电视和别人还在大厅里等他（12-25 照着线上的桌子走才看到）。五秒问一次桌子在玩什么，连着两次都不是抓紧了才算；
- * 没问到的、桌子没了的不算。手机局不问：主人的手机就是主机，他按「回桌上」本来就是大家一起回。
+ * 没问到的、桌子没了的不算。十个人一桌，坐不下的留在桌上，主人不在时桌子临时归他们：他们按的也不算，这边还在玩。
+ * 手机局不问：主人的手机就是主机，他按「回桌上」本来就是大家一起回。
  */
 if (tableNo && !phoneMode) {
+  let owner: unknown;
   let moved = 0;
   setInterval(() => {
     void fetch(`https://rooms.changle.ca/room/${tableNo}/info`, { cache: 'no-store', credentials: 'omit' })
-      .then((r) => (r.ok ? (r.json() as Promise<{ exists?: unknown; game?: unknown }>) : null))
+      .then((r) => (r.ok ? (r.json() as Promise<{ exists?: unknown; game?: unknown; host?: unknown }>) : null))
       .then((t) => {
-        if (!t || lastFatal) return;
-        moved = t.exists === true && t.game !== 'hangon' ? moved + 1 : 0;
-        if (moved === 2) backToTable(true);
+        if (!t || t.exists !== true || lastFatal) return;
+        if (t.game === 'hangon') {
+          owner ??= t.host;
+          moved = 0;
+        } else if (t.host === owner && ++moved === 2) backToTable(true);
       })
       .catch(() => undefined);
   }, 5000);
