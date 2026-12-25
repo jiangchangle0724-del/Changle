@@ -1,0 +1,98 @@
+# The autopilot (site/scripts/autopilot) on GitHub's machines, many tables at once: put the label `autopilot` on a pull
+# request, or run it by hand on main (Actions > autopilot > Run workflow). Every game at a table of ten with an iPhone
+# mirrored to the TV, again in English on the smallest phone, every game with things going wrong in the middle of it,
+# every one-phone game and every way out of it, a whole evening at one table, and the styles a screen asks for and never
+# loads. What each game did is in the job's log, pictures of the big screen and the host's phone in the run's artifacts
+# (`gh run download`).
+# It plays on servers of its own, never on changle.ca. Nothing here blocks a merge.
+name: autopilot
+
+on:
+  pull_request:
+    types: [labeled]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: autopilot-${{ github.event.pull_request.number || github.ref }}-${{ github.event.label.name }}
+  cancel-in-progress: true
+
+jobs:
+  play:
+    if: github.event_name == 'workflow_dispatch' || (github.event.label.name == 'autopilot' && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      # (an account has twenty machines at a time, and every other pull request waits for one of them)
+      max-parallel: 12
+      matrix:
+        what:
+          - SHARD=1/4 SIT=6 TV=852x342 node scripts/autopilot/tables.mjs 60
+          - SHARD=2/4 SIT=6 TV=852x342 node scripts/autopilot/tables.mjs 60
+          - SHARD=3/4 SIT=6 TV=852x342 node scripts/autopilot/tables.mjs 60
+          - SHARD=4/4 SIT=6 TV=852x342 node scripts/autopilot/tables.mjs 60
+          - SHARD=1/4 SIT=6 IN=en PHONE=320x568 ENGINE=chromium node scripts/autopilot/tables.mjs 60
+          - SHARD=2/4 SIT=6 IN=en PHONE=320x568 ENGINE=chromium node scripts/autopilot/tables.mjs 60
+          - SHARD=3/4 SIT=6 IN=en PHONE=320x568 ENGINE=chromium node scripts/autopilot/tables.mjs 60
+          - SHARD=4/4 SIT=6 IN=en PHONE=320x568 ENGINE=chromium node scripts/autopilot/tables.mjs 60
+          - SHARD=1/5 SIT=6 node scripts/autopilot/accidents.mjs all
+          - SHARD=2/5 SIT=6 node scripts/autopilot/accidents.mjs all
+          - SHARD=3/5 SIT=6 node scripts/autopilot/accidents.mjs all
+          - SHARD=4/5 SIT=6 node scripts/autopilot/accidents.mjs all
+          - SHARD=5/5 SIT=6 node scripts/autopilot/accidents.mjs all
+          - SHARD=1/2 node scripts/autopilot/solo.mjs 60
+          - SHARD=2/2 node scripts/autopilot/solo.mjs 60
+          - SHARD=1/2 IN=en PHONE=320x568 ENGINE=chromium node scripts/autopilot/solo.mjs 60
+          - SHARD=2/2 IN=en PHONE=320x568 ENGINE=chromium node scripts/autopilot/solo.mjs 60
+          - node scripts/autopilot/ways.mjs 4
+          - ENGINE=chromium node scripts/autopilot/ways.mjs 4
+          - SIT=6 node scripts/autopilot/evening.mjs 35
+          - SHARD=1/2 node scripts/autopilot/bare.mjs 40
+          - SHARD=2/2 node scripts/autopilot/bare.mjs 40
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps webkit chromium
+      # (the Chinese font, kept after the first time, as in site.yml)
+      - uses: actions/cache@v4
+        with:
+          path: ~/fonts
+          key: fonts-noto-cjk-1
+      - run: |
+          mkdir -p ~/fonts && cd ~/fonts
+          ls *.deb 2>/dev/null || { sudo apt-get update && apt-get download fonts-noto-cjk; }
+          sudo dpkg -i *.deb
+      # (a build that talks to this machine's own rooms server: without the address it would play on the live one)
+      - run: npm run build
+        env:
+          VITE_ROOMS_URL: ws://127.0.0.1:8787
+      - name: Play
+        run: |
+          mkdir -p local-shots/autopilot
+          npx wrangler dev -c worker/wrangler.jsonc --port 8787 --ip 127.0.0.1 > local-shots/rooms.log 2>&1 &
+          npx vite preview --port 5173 --host 127.0.0.1 --strictPort > local-shots/site.log 2>&1 &
+          curl -s --retry 60 --retry-connrefused --retry-delay 1 -o /dev/null http://127.0.0.1:8787/room/ZZZZ/info
+          curl -s --retry 60 --retry-connrefused --retry-delay 1 -o /dev/null http://127.0.0.1:5173/
+          env ${{ matrix.what }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: autopilot-${{ strategy.job-index }}
+          path: |
+            site/local-shots/autopilot/
+            site/local-shots/rooms.log
+          retention-days: 7
+          if-no-files-found: ignore
