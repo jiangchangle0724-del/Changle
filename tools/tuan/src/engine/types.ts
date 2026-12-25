@@ -7,6 +7,7 @@ import type { Away } from "./away";
 import type { InviteTerms } from "./invite";
 import type { StampTerms } from "./stamps";
 import type { SlotPlan } from "./slots";
+import type { KeptWeekly } from "./rolls";
 import type { Applied, Deal } from "./deals";
 import type { ShopLook } from "./look";
 import type { PayWays } from "./pay";
@@ -94,6 +95,9 @@ export interface Offer {
   arrived: Arrived | null;
   /** 预约时间: the times buyers book to pick up or get their order (src/engine/slots.ts), or none */
   slots?: SlotPlan | null;
+  /** 每周都开 (T154): how the one after it comes by itself (src/engine/rolls.ts), or null; and the first of those that came one after another ("": it's by itself) */
+  weekly?: KeptWeekly | null;
+  series?: string;
 }
 
 /** The merchant's word that the goods are in, for pickup or on their way: when they said it, and a line on when and where. */

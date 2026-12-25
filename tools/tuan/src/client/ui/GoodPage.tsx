@@ -21,6 +21,7 @@ import { DemoBanner, SmallPicture } from "./ShopParts";
 import { Good, tilesOf } from "./Good";
 import { BuyerShots, Rating, ReviewItem } from "./Reviews";
 import { pickupMatch } from "../../engine/areas";
+import { NextOne } from "./Opens";
 import { firstFree, Slip } from "./Slip";
 import { usePickup } from "./Ways";
 import { WaitButton } from "./Wait";
@@ -245,6 +246,7 @@ export function GoodPage(props: GoodPageProps) {
           </p>
         )}
         {!open && <p class="hint">{props.shutLine}</p>}
+        {!open && page.next && <NextOne offerId={page.offer.id} next={page.next} say={props.say} />}
         {!store && (
           <a class="link-btn detail-group" href={`${BASE}/t/${page.offer.id}`}>
             {t("goodGroup", { title: page.offer.title })}

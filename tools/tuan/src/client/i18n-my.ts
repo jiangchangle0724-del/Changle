@@ -163,6 +163,7 @@ export const MY_STRINGS = {
   saidDeaf: { zh: "对方没开通知，打开订单才看得到。急事打电话。", en: "They have no notices on, and read it when they open their order. Call if it can't wait." },
   saidDoor: { zh: "顾客留言", en: "Messages" },
   claimDoor: { zh: "有人说付过了", en: "Said they've paid" },
+  rolledDoor: { zh: "下一团开好了，发到群里", en: "The next group buy is up: send it on" },
   claimDoorCheck: { zh: "看看钱到了没有", en: "Check the money's in" },
   claimDoorLine: { zh: "{n} 位说付过了", en: "{n} payment(s) to look for" },
   saidDoorLine: { zh: "{n} 位顾客等你回一句", en: "{n} customer(s) waiting for a word from you" },

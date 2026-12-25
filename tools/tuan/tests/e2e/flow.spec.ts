@@ -807,7 +807,7 @@ test("a long note folds, every item opens its details, the top says how many hav
 
   // the group buy now says how many have joined, and leads down to the list
   await page.goto(url);
-  await page.getByRole("button", { name: "已有 1 单跟团 · 看名单" }).click();
+  await page.getByRole("button", { name: /1 单跟团\s*，看名单/ }).click();
   await expect(page.locator("#roster")).toBeInViewport();
 });
 
@@ -819,7 +819,7 @@ for (const [locale, width] of [["zh-CN", 390], ["en-CA", 390], ["zh-CN", 320]] a
     const page = await phone(browser, { locale, viewport: { width, height: 700 } });
     await page.goto(url);
     const joined = page.locator(".hero .joined");
-    await expect(joined).toHaveText(locale === "zh-CN" ? "王L2 单跟团" : "王L2 joined");
+    await expect(joined).toHaveText(locale === "zh-CN" ? "王L2 单跟团，看名单" : "王L2 joined, see the list");
     const [shop, many] = await Promise.all([page.locator(".hero a.shop-name").boundingBox(), joined.boundingBox()]);
     expect(Math.abs(shop!.y + shop!.height / 2 - (many!.y + many!.height / 2))).toBeLessThan(2);
     await expect(page.locator(".item").first()).toBeInViewport({ ratio: 0.9 });

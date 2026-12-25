@@ -34,6 +34,7 @@ import type { OWE_STRINGS } from "./i18n-owe";
 import type { BILL_STRINGS } from "./i18n-bill";
 import type { COST_STRINGS } from "./i18n-cost";
 import type { PREP_STRINGS } from "./i18n-prep";
+import type { WEEK_STRINGS } from "./i18n-week";
 import type { TALK_STRINGS } from "./i18n-talk";
 import { lookingAt } from "./look";
 import { inLang, langOf, LISTED } from "../engine/words";
@@ -185,7 +186,7 @@ const STRINGS = {
   details: { zh: "详情：{name}", en: "Details: {name}" },
   noteMore: { zh: "展开全部", en: "Show all" },
   noteLess: { zh: "收起", en: "Show less" },
-  joined: { zh: "已有 {n} 单跟团 · 看名单", en: "{n} joined · see the list" },
+  joinedSee: { zh: "，看名单", en: ", see the list" },
   joinedCount: { zh: "{n} 单跟团", en: "{n} joined" },
   footOpen: { zh: "想开一家自己的小店？温村好物不抽成", en: "Want a shop of your own? Van Finds takes no cut" },
   notFoundTitle: { zh: "没有这一页", en: "No such page" },
@@ -198,6 +199,11 @@ const STRINGS = {
   closesIn: { zh: "还剩 {left}", en: "{left} left" },
   closed: { zh: "已截单", en: "Closed" },
   closedLine: { zh: "这个团已经截单，不再接新订单。", en: "This group buy has closed and takes no more orders." },
+  weeklyTag: { zh: "每周都开", en: "Every week" },
+  nextOn: { zh: "下一团开着", en: "The next one is open" },
+  nextSoon: { zh: "下一团 {when} 开", en: "The next one opens {when}" },
+  nextShop: { zh: "去店里看看现在卖什么", en: "See what the shop sells now" },
+  nextAny: { zh: "每周都开，下一团马上就来", en: "There's one every week. The next is on its way" },
   paused: { zh: "暂停接单", en: "Not taking orders" },
   opensSoon: { zh: "即将开团", en: "Opening soon" },
   opensAt: { zh: "{when} 开团", en: "Opens {when}" },
@@ -1035,7 +1041,7 @@ const STRINGS = {
   myLink: { zh: "商家入口", en: "For merchants" },
 } as const;
 
-export type Key = keyof typeof STRINGS | keyof typeof MY_STRINGS | keyof typeof SELL_STRINGS | keyof typeof BOOK_STRINGS | keyof typeof LINE_STRINGS | keyof typeof CUSTOM_STRINGS | keyof typeof MAKE_STRINGS | keyof typeof SCREEN_STRINGS | keyof typeof TABLE_STRINGS | keyof typeof HALL_STRINGS | keyof typeof RUN_STRINGS | keyof typeof INSTALL_STRINGS | keyof typeof PASTE_STRINGS | keyof typeof GIVE_STRINGS | keyof typeof LABEL_STRINGS | keyof typeof WRITE_STRINGS | keyof typeof CHAIN_STRINGS | keyof typeof OWE_STRINGS | keyof typeof BILL_STRINGS | keyof typeof COST_STRINGS | keyof typeof PREP_STRINGS | keyof typeof TALK_STRINGS;
+export type Key = keyof typeof STRINGS | keyof typeof MY_STRINGS | keyof typeof SELL_STRINGS | keyof typeof BOOK_STRINGS | keyof typeof LINE_STRINGS | keyof typeof CUSTOM_STRINGS | keyof typeof MAKE_STRINGS | keyof typeof SCREEN_STRINGS | keyof typeof TABLE_STRINGS | keyof typeof HALL_STRINGS | keyof typeof RUN_STRINGS | keyof typeof INSTALL_STRINGS | keyof typeof PASTE_STRINGS | keyof typeof GIVE_STRINGS | keyof typeof LABEL_STRINGS | keyof typeof WRITE_STRINGS | keyof typeof CHAIN_STRINGS | keyof typeof OWE_STRINGS | keyof typeof BILL_STRINGS | keyof typeof COST_STRINGS | keyof typeof PREP_STRINGS | keyof typeof WEEK_STRINGS | keyof typeof TALK_STRINGS;
 type Line = { readonly zh: string; readonly en: string };
 const lines: Record<string, Line> = { ...STRINGS };
 /** The merchant's pages bring their own words (src/client/i18n-my.ts), and so do the 开店 page (src/client/i18n-sell.ts) and 在线预约's (src/client/i18n-book.ts), 排队等位's (src/client/i18n-line.ts) and 定制's (src/client/i18n-custom.ts, and i18n-make.ts for the shop's side), and 送货路线's (src/client/i18n-run.ts). */

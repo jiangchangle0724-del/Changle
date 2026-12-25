@@ -79,7 +79,7 @@
 //   POST /tuan/api/my/shops/<slug>/offers     start a group buy
 //   GET,POST /tuan/api/my/shops/<slug>/helpers 店员权限: list helpers, add, remove or change rights
 //   GET  /tuan/api/my/offers/<id>             every order in it, and the sheets (src/engine/summary.ts)
-//   POST /tuan/api/my/offers/<id>             open it, close it, say the goods are in (a line on when and where) or take that back; opennow: 定时开团, open one put up ahead now
+//   POST /tuan/api/my/offers/<id>             open it, close it, say the goods are in (a line on when and where) or take that back; opennow: 定时开团, open one put up ahead now; weekly: 每周都开, whether the next comes by itself and when (src/engine/rolls.ts)
 //   POST /tuan/api/my/offers/<id>/orders      订单批量操作: one move on many of its orders ({ do: confirm | paid | picked, codes })
 //   POST /tuan/api/my/offers/<id>/write       记一单: one written down, once a key ({ key, lines, name, phone, how, …, less, paid, handed })
 //   GET  /tuan/api/my/offers/<id>/write       贴名单: who's in it already, by name and what's in it, for a roster pasted again (src/engine/chain-read.ts)
@@ -121,7 +121,7 @@ import { hotRanks, repeatShare } from "../engine/hot";
 import { CODE_RE, codeDeal, spendSteps, typedCode } from "../engine/deals";
 import { dollars, finalGoods, MILLI, WEIGHT_MAX } from "../engine/money";
 import { isArea, type PickupFilter, type PickupMatch } from "../engine/areas";
-import { ARRIVED_NOTE_MAX, ITEMS_MAX, readOffer } from "../engine/offer";
+import { ARRIVED_NOTE_MAX, ITEMS_MAX } from "../engine/offer";
 import { awayLeft, isAway, readAway } from "../engine/away";
 import { DOOR_DAYS, DOOR_MAX } from "../engine/place";
 import { bookedPlaces, type BookedOrder, isOpen, KEY_RE, leftOf, LINES_MAX, onSale, orderLimits, quoteOf, sameQuote, takeOrder, TRACK_MAX, without, type Refused } from "../engine/order";
@@ -142,6 +142,7 @@ import { SOURCES, weighed, type Item, type OfferBook, type Order, type Shop, typ
 import { awayOf, cardOf, offerPage, orderPage, stateOf } from "../engine/view";
 import { buyerBadges, healthOf, shopBadges } from "../engine/badges";
 import { opensAhead, opensIcs, OPENS_PER_OFFER } from "../engine/opens";
+import { nextTimes, nextTitle, readWeekly, ROLL_WITHIN, weeklyOut } from "../engine/rolls";
 import { DESK_MAX, deskOrder } from "../engine/desk";
 import { placeOf } from "../engine/route";
 import { moveRun, readRunMove, RUN_MAX, runOver, settledRun, standsAt, startRun, toGo, type Run } from "../engine/run";
@@ -201,7 +202,7 @@ import {
   hasPhoto, noteMedium, photoMedium, photosWithoutMedium, ownsPhoto, takeAiUse, monthlyAiUses, itemSections, recordAiBulk, aiBulkCounts,
   homeBook, goodsInTurn, kindsSelling, shopTurns, GOODS_PAGE, pickupAvailability,
   insertApplication,
-  insertOffer, readDailies, readMeals, readPacks, readTaxed,
+  readDailies, readMeals, readPacks, readTaxed,
   offerByKey,
   insertOrder,
   keepAccount,
@@ -348,6 +349,7 @@ import {
   shopDoorOf,
   shopFactsOf,
 } from "./store";
+import { cameAfter, keepNew, onNow, readAreas, readNew, rollOffers, seriesFrom, setWeekly, whyHeld } from "./rolls";
 import { beginRun, expireRuns, mayBeOut, roundsAt, runsOn, runsWith, runsWithMade, saveRun, someGoods } from "./runs";
 import { countBest, expireTop, homeTop, noteTopSale, putUp, takeDown, topPage } from "./top";
 import { buyerToken, lookSlug, orderDoor, tokenOf, whoIs, type Who } from "./who";
@@ -1229,7 +1231,19 @@ async function offerData(db: D1Database, offerId: string, now: number, read?: Of
     // (已售: each item's name, at its shop)
     soldCounts(db, book.items.map((item) => ({ offerId, name: item.name })), new Map([[offerId, book.shop.id]])),
   ]);
-  return offerPage(book, roster, now, uses, taken, new Map(book.items.map((item) => [item.name, sold.get(`${offerId}\n${item.name}`) ?? 0])), orders) satisfies OfferPage;
+  const next = await nextOf(db, book, now);
+  return { ...offerPage(book, roster, now, uses, taken, new Map(book.items.map((item) => [item.name, sold.get(`${offerId}\n${item.name}`) ?? 0])), orders), ...(next && { next }) } satisfies OfferPage;
+}
+
+/** 下一团 (T154): for a group buy that has closed, the one of its series that's on (or up, and still to open); or, where it comes every week and isn't up yet, when it will be. */
+async function nextOf(db: D1Database, book: OfferBook, now: number): Promise<OfferPage["next"] | null> {
+  const { offer, shop } = book;
+  if (stateOf(book, now) !== "closed" || !offer.series) return null;
+  const on = await onNow(db, offer.series, offer.id, now);
+  if (on) return { id: on.id, closesAt: on.closesAt, opensAt: opensAhead(on, now) };
+  if (!offer.weekly || now < offer.closesAt || now >= offer.closesAt + ROLL_WITHIN || shop.demo || (await whyHeld(db, offer.id, offer.weekly)) === "quiet") return null;
+  const { closesAt, opensAt } = nextTimes(offer.closesAt, offer.weekly, now, shop.away);
+  return { id: null, closesAt, opensAt };
 }
 
 /**
@@ -1632,6 +1646,7 @@ async function withOwn(db: D1Database, book: OfferBook, order: BookedOrder, now:
     mayBeOut(order) ? runsWith(db, [order.code], now) : null,
   ]);
   const page = orderPage(book, order, now);
+  const next = page.offer.state === "closed" ? await onNow(db, offer.series ?? "", offer.id, now) : null;
   return {
     ...page,
     order: { ...page.order, receivedAt: order.receivedAt, hereSeen: order.hereSeen },
@@ -1647,6 +1662,7 @@ async function withOwn(db: D1Database, book: OfferBook, order: BookedOrder, now:
     mayIssue: !issue && issueShut(order, now) === null,
     // 订单留言 (T144)
     talk: { open: talkOpen(order, now), state: talk },
+    ...(next && opensAhead(next, now) === null ? { next: next.id } : {}),
     ...outNow(runs, order.code, now),
     ...door,
   };
@@ -2189,7 +2205,9 @@ async function opensPush(req: Request, env: Env, offerId: string, now: number): 
   if (!input || (input.do !== "on" && input.do !== "off") || !sub) return refuse("bad");
   const book = await publicBook(env.DB, offerId);
   if (!book) return refuse("notfound");
-  const on = input.do === "on" && stateOf(book, now) === "soon" && (await remindersOf(env.DB, offerId)) < OPENS_PER_OFFER;
+  // (…or one that has closed, whose next comes by itself, T154: this phone goes over to that one, src/server/rolls.ts)
+  const waits = stateOf(book, now) === "soon" || (await nextOf(env.DB, book, now))?.id === null;
+  const on = input.do === "on" && waits && (await remindersOf(env.DB, offerId)) < OPENS_PER_OFFER;
   if (on) await keepOpenSub(env.DB, offerId, sub, readLang(input.lang), now);
   else await dropSub(env.DB, "offer", offerId, sub.endpoint);
   return json({ on } satisfies PushState);
@@ -2546,7 +2564,7 @@ async function offerForShop(db: D1Database, who: Who, book: OfferBook, { role, r
     // seen here is as good as told by mail (a visitor to an example shop's back office only looks)
     who.look ? null : markNoticed(db, offerId, null),
   ]);
-  const [repeats, notes] = await Promise.all([repeatsOf(db, offerId, orders), can(rights, "customers") ? notesAbout(db, book.shop.id, orders.map((order) => phoneKey(order.phone))) : {}]);
+  const [repeats, notes, next] = await Promise.all([repeatsOf(db, offerId, orders), can(rights, "customers") ? notesAbout(db, book.shop.id, orders.map((order) => phoneKey(order.phone))) : {}, cameAfter(db, book.offer.series ?? "", offerId)]);
   // (…and of its 满减 and codes, the ones buyers see on its page: a code handed out by hand stays with those who run the shop)
   const deals = !goods ? book.deals.filter((deal) => deal.kind !== "code" || deal.shown) : book.deals;
   const kept = bookedPlaces(book, orders);
@@ -2554,19 +2572,7 @@ async function offerForShop(db: D1Database, who: Who, book: OfferBook, { role, r
   const visible = orders.map((order: BookedOrder) => (who.look ? lookOrder(order, kindOf(order)) : merchantOrder(order, role, rights, kindOf(order))));
   // (示例店的商家后台: what a visitor wrote stays theirs, 订单留言)
   if (who.look) for (const order of orders) if (!order.sample && talks[order.code]?.last?.words) talks[order.code] = { ...talks[order.code], last: { ...talks[order.code].last!, words: "" } };
-  return json({ ...book, deals, orders: visible, repeats, notes, issues, talks, ...(costs && { costs }), reminders, role, rights, summary: summarize({ ...book, ...kept }, kept.orders), now } satisfies MyOfferPage);
-}
-
-/** The offer reader validates points in input order. Keep only a known area on each. */
-function readAreas(input: Record<string, unknown> | null, points: { area?: string }[]): boolean {
-  const raw = input?.points;
-  if (!Array.isArray(raw)) return !points.length;
-  return points.every((point, i) => {
-    const area = raw[i]?.area;
-    if (area !== undefined && area !== "" && !isArea(area)) return false;
-    point.area = area || undefined;
-    return true;
-  });
+  return json({ ...book, deals, orders: visible, repeats, notes, issues, talks, ...(costs && { costs }), ...(next ? { next } : comingOf(book, now)), reminders, role, rights, summary: summarize({ ...book, ...kept }, kept.orders), now } satisfies MyOfferPage);
 }
 
 async function startOffer(req: Request, db: D1Database, who: Who, slug: string, now: number): Promise<Response> {
@@ -2579,17 +2585,20 @@ async function startOffer(req: Request, db: D1Database, who: Who, slug: string, 
   // Replay before checking the clock: the original group may already have closed.
   const previous = key && await offerByKey(db, shop.id, key);
   if (previous) return json({ id: previous } satisfies Made, 201);
-  const read = readOffer(input, now);
+  const read = readNew(input, now);
   if (!read.ok) return refuse(read.error, read.at === undefined ? {} : { at: read.at });
-  if (!readAreas(input, read.offer.points)) return refuse("place");
-  if (!readPacks(input, read.offer.items) || !readMeals(input, read.offer.items) || !readTaxed(input, read.offer.items) || !readDailies(input, read.offer.items, [], false)) return refuse("item");
-  for (let tries = 0; tries < 3; tries++) {
-    const id = makeCode(rand, OFFER_LENGTH, true);
-    if (await insertOffer(db, shop.id, read.offer, id, () => makeCode(rand, 10, true), now, key ?? null)) return json({ id } satisfies Made, 201);
-    const winner = key && await offerByKey(db, shop.id, key);
-    if (winner) return json({ id: winner } satisfies Made, 201);
-  }
-  return refuse("failed");
+  // (再开一团, T154: the one it started from leads to this one from now on)
+  const from = input?.from;
+  const id = await keepNew(db, shop.id, typeof from === "string" && OFFER_RE.test(from) ? { ...read.offer, series: await seriesFrom(db, shop.id, from) } : read.offer, now, key ?? null);
+  return id ? json({ id } satisfies Made, 201) : refuse("failed");
+}
+
+/** 每周都开 (T154): what the next one will be, where it comes by itself and isn't up. */
+function comingOf(book: OfferBook, now: number): Pick<MyOfferPage, "coming"> {
+  const { offer, shop } = book;
+  if (!offer.weekly || now >= offer.closesAt + ROLL_WITHIN) return {};
+  const { closesAt, opensAt } = nextTimes(offer.closesAt, offer.weekly, now, shop.away);
+  return { coming: { title: nextTitle(offer.title, book.items.map((item) => item.name), offer.closesAt, closesAt), closesAt, opensAt } };
 }
 
 /** A group buy as the document it was made from, each part under its id, for its merchant to change (or to start the next one from). */
@@ -2599,7 +2608,7 @@ function docOf(book: OfferBook, used: Used, uses: Record<string, number>, now: n
     revision,
     // (税, T73: what the shop charges, for each good's choice)
     shop: { slug: shop.slug, name: shop.name, kind: shop.kind, status: shop.status, ...(shop.pays?.tax ? { tax: shop.pays.tax } : {}) },
-    offer: { id: offer.id, kind: offer.kind, status: offer.status, title: offer.title, note: offer.note, closesAt: offer.closesAt, opensAt: offer.opensAt ?? null, roster: offer.roster, slots: offer.slots ?? null },
+    offer: { id: offer.id, kind: offer.kind, status: offer.status, title: offer.title, note: offer.note, closesAt: offer.closesAt, opensAt: offer.opensAt ?? null, roster: offer.roster, slots: offer.slots ?? null, weekly: weeklyOut(offer.weekly) },
     items: book.items.map((item) => ({ ...item, used: used.items.has(item.id) })),
     points: book.points.map(({ exact: _exact, ...point }) => ({ ...point, door: doors.get(point.id) ?? "", used: used.points.has(point.id) })),
     rules: book.rules.map((rule) => ({ ...rule, used: used.rules.has(rule.id) })),
@@ -2819,7 +2828,9 @@ async function saveAway(req: Request, db: D1Database, who: Who, slug: string, ur
 async function moveOffer(req: Request, env: Env, ctx: ExecutionContext | undefined, who: Who, offerId: string, now: number): Promise<Response> {
   const db = env.DB;
   const input = await body(req, ORDER_BODY_MAX);
-  if (!input || !["open", "close", "opennow", "arrived", "unarrived"].includes(input.do as string)) return refuse("bad");
+  if (!input || !["open", "close", "opennow", "arrived", "unarrived", "weekly"].includes(input.do as string)) return refuse("bad");
+  const weekly = input.do === "weekly" ? readWeekly(input.weekly) : null;
+  if (weekly === "bad") return refuse("bad");
   // (the goods are in: a line on when and where, as typed, or none)
   const note = input.do === "arrived" ? cleanLines(input.note ?? "", ARRIVED_NOTE_MAX) : "";
   if (input.do === "arrived" && input.note !== undefined && typeof input.note !== "string") return refuse("bad");
@@ -2832,6 +2843,8 @@ async function moveOffer(req: Request, env: Env, ctx: ExecutionContext | undefin
   } else if (input.do === "opennow") {
     // 现在就开团: one put up ahead opens now, and the phones that asked hear at once (one that wasn't waiting stays as it is)
     if (await openNow(db, offerId, now)) await afterwards(ctx, remindOpens(env, now).then(() => undefined));
+  } else if (input.do === "weekly") {
+    await setWeekly(db, offerId, weekly);
   } else await setOfferStatus(db, offerId, input.do === "open" ? "open" : "closed");
   return myOffer(db, who, offerId, now);
 }
@@ -5347,7 +5360,8 @@ export default {
       // 休息几天 (T112): whose days off end today, told once, at four in the afternoon (23:00 UTC), in time to take one more
       if (_event.scheduledTime && Math.floor((_event.scheduledTime % 86_400_000) / 600_000) === 138) await remindBack(env, _event.scheduledTime).catch((e) => missed("back tomorrow", e));
       // 热门 15: the best sellers, counted once a day, and each hour there's been an order while a month isn't a busy one
-      if (daily || _event.scheduledTime % 3_600_000 < 600_000) await countBest(env.DB, Date.now(), !daily).catch((e) => missed("best sellers", e));
+      const hourly = !daily && _event.scheduledTime % 3_600_000 < 600_000;
+      if (daily || hourly) await countBest(env.DB, Date.now(), !daily).catch((e) => missed("best sellers", e));
       // 每天自动补 (T126): the first run of the day, on Vancouver's clock, puts back what's made every morning
       await fillDaily(env.DB, Date.now()).catch((e) => missed("daily stock", e));
       await flush(env, Date.now());
@@ -5357,9 +5371,12 @@ export default {
         + (await remindBookings(env, Date.now(), 10).catch((e) => (missed("bookings soon", e), 10)))
         // (有位告诉我, T128: a place freed up for a time somebody waits for)
         + (await tellSeats(env, Date.now(), 10).catch((e) => (missed("seats", e), 10)));
+      // 每周都开 (T154): the next of those that closed, before the phones that asked are told of what opens now. (Each is some
+      // fourteen queries, and a run may make only so many: one on the hour, none in the day's first run, which has the most to do)
+      const next = daily ? 0 : await rollOffers(env, Date.now(), hourly ? 1 : 2).catch((e) => (missed("weekly", e), 0));
       // 开团提醒: the group buys put up ahead that open now, any time of day too. A run that told of
       // one leaves what can wait (below) to the next: a run may make only so many requests of its own
-      const opened = await remindOpens(env, Date.now()).catch((e) => (missed("opens", e), 0));
+      const opened = next + (await remindOpens(env, Date.now()).catch((e) => (missed("opens", e), 0)));
       // Arrival retries share this tick's push budget with booked slots and openings.
       const arrivals = await tellArrived(env, Date.now(), undefined, PUSH_SENDS_MAX - slots - opened).catch((e) => (missed("arrivals", e), PUSH_SENDS_MAX));
       // 早上一条 (T119): from eight, what's due today; a run that has told many others leaves it to the next

@@ -437,14 +437,16 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
   // less what the shop gave back for a problem with it)
   const due = dueOf({ goods: order.goods, fee: order.fee, final: order.final, off: order.off, gst: order.gst, pst: order.pst, tip: order.tip, refunded: order.refunded });
 
-  const again = (
+  // (再来一单: from its own group buy while that's on, else from the one of its series that is, T154)
+  const again = offer.state === "open" ? offer.id : page.next;
+  const orderAgain = again && (
     <button
       type="button"
       class={gone || received ? "btn btn-primary btn-block" : "btn btn-quiet btn-block"}
       onClick={() => {
         try {
-          previewCart(offer.id, order.lines);
-          go(`${BASE}/t/${offer.id}?go=again`);
+          previewCart(again, order.lines);
+          go(`${BASE}/t/${again}?go=again`);
         } catch {
           setToast(t("failed"));
         }
@@ -578,7 +580,7 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
       />}
 
       {/* done with, one way or the other: again, in one tap */}
-      {offer.state === "open" && (gone || received) && again}
+      {(gone || received) && orderAgain}
 
       {!gone && (
         <ReceiptPanel at={pay} folded={received || order.paid} title={t(page.amountChanged ? "orderAmount" : order.paid ? "stagePaid" : "payTitle")} end={waits ? `${t("estimate")} ${money(due)}` : money(due)}>
@@ -692,7 +694,7 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
         </button>
       )}
 
-      {offer.state === "open" && !gone && !received && !page.mayChange && again}
+      {!gone && !received && !page.mayChange && orderAgain}
       {/* 拼单: the group buy, sent to friends from this order's own link */}
       {!gone && <InvitePanel page={page} />}
 

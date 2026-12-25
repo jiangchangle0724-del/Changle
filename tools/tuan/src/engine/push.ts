@@ -269,6 +269,13 @@ export function backMessage(lang: PushLang, shop: { slug: string; name: string }
   return { t: zh ? "明天恢复营业" : "You're open again tomorrow", b: `${shop.name} · ${zh ? "想多休几天，点开改" : "Tap to take more days off"}`, u: `/tuan/my?shop=${shop.slug}`, g: `away-${shop.slug}` };
 }
 
+/** 每周都开 (T154): the next one put itself up, and its people send it on. A tap opens it with what there is to send. */
+export function nextUpMessage(lang: PushLang, offer: { id: string; title: string; shop: string; closesAt: number; opensAt: number | null }): PushMessage {
+  const zh = lang === "zh";
+  const when = offer.opensAt ? (zh ? `${momentText(offer.opensAt, lang)} 开` : `Opens ${momentText(offer.opensAt, lang)}`) : zh ? `${momentText(offer.closesAt, lang)} 截单` : `Closes ${momentText(offer.closesAt, lang)}`;
+  return { t: zh ? `下一团开好了：${offer.title}` : `The next one is up: ${offer.title}`, b: `${offer.shop} · ${when}${zh ? "，点开发到群里" : ". Tap to send it on"}`, u: `/tuan/my/t/${offer.id}?new`, g: `weekly-${offer.id}` };
+}
+
 /** 早上一条 (T119): what's due today, in one line: how much there is to hand over, or what else the day holds, then what it's made of. Nobody's name. */
 export function morningMessage(lang: PushLang, day: Morning): PushMessage {
   const zh = lang === "zh";

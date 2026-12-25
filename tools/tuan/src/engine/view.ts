@@ -39,7 +39,7 @@ export function offerPage(book: OfferBook, standing: readonly RosterEntry[], now
   const roster: RosterRow[] = offer.roster === "off" ? [] : standing.map((order) => ({ seq: order.seq, name: (offer.roster === "names" && order.name) || null, pieces: order.pieces }));
   return {
     shop: cardOf(shop, now),
-    offer: { id: offer.id, kind: offer.kind, title: offer.title, note: offer.note, closesAt: offer.closesAt, opensAt: opensAhead(offer, now), state: stateOf(book, now), roster: offer.roster, arrived: offer.arrived },
+    offer: { id: offer.id, kind: offer.kind, title: offer.title, note: offer.note, closesAt: offer.closesAt, opensAt: opensAhead(offer, now), state: stateOf(book, now), roster: offer.roster, arrived: offer.arrived, ...(offer.weekly ? { weekly: true as const } : {}) },
     items: book.items.map((item) => ({
       id: item.id,
       section: item.section,

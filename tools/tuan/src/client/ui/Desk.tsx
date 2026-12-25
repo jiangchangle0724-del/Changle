@@ -19,7 +19,8 @@ import { countOnIcon } from "../waiting";
 import { brandStyle, IconCheck, IconDown, IconNext, LangSwitch, Sheet, Skeleton, svg, Toast, TopBar, useLang, useTitle } from "./common";
 import { IconMade } from "./CustomCard";
 import { ding } from "./ding";
-import { offerState, onReturn, OwnerLocked, shutOut, TroublePanel, useMerchant } from "./My";
+import { IconChat } from "./icons-my";
+import { offerState, onReturn, OwnerLocked, shutOut, stateLine, TroublePanel, useMerchant } from "./My";
 import { useSoundReady } from "./sound";
 
 export { useWide } from "./Frame";
@@ -190,6 +191,43 @@ export const SaidDoor = ({ shop }: { shop: MyShop }) => (
     <IconNext size={18} />
   </a>
 );
+const SENT = "tuan.rolled";
+function sentOf(): string[] {
+  try {
+    const kept: unknown = JSON.parse(localStorage.getItem(SENT) ?? "[]");
+    return Array.isArray(kept) ? kept.filter((one): one is string => typeof one === "string") : [];
+  } catch {
+    return [];
+  }
+}
+/** 每周都开 (T154), on 今天: a group buy that put itself up has nobody in it yet: the way to send it to its group chat, till this phone has been there. */
+export function RolledDoor({ shop, now }: { shop: MyShop; now: number }) {
+  const [sent, setSent] = useState(sentOf);
+  const offer = can(shop.rights, "goods") ? shop.offers.find((one) => one.rolled && !one.orders && !sent.includes(one.id) && ["open", "soon"].includes(offerState(one, now))) : undefined;
+  if (!offer) return null;
+  const going = () => {
+    const kept = [offer.id, ...sent].slice(0, 20);
+    setSent(kept);
+    try {
+      localStorage.setItem(SENT, JSON.stringify(kept));
+    } catch {
+      // (a phone that keeps nothing: it's said again)
+    }
+  };
+  return (
+    <a class="book-door" data-fresh="" href={`${BASE}/my/t/${offer.id}?new`} onClick={going}>
+      <span class="book-door-n" aria-hidden="true">
+        <IconChat />
+      </span>
+      <span class="book-door-what">
+        <strong>{t("rolledDoor")}</strong>
+        <span class="hint">{`${offer.title} · ${stateLine(offer, offerState(offer, now))}`}</span>
+      </span>
+      <IconNext size={18} />
+    </a>
+  );
+}
+
 /** 定制 (T83), on 今天: the way to what the shop's been asked to make (订单's other list): how many wait for its price or an answer, how many are due by tomorrow. */
 export function CustomDoor({ shop }: { shop: MyShop }) {
   const { custom } = shop;

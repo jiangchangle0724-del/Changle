@@ -10055,6 +10055,29 @@ html[data-step="back"]::view-transition-new(apply-step) {
   color: var(--color-text-2);
   font-size: var(--text-sm);
 }
+/* 下一团 (T154): on the page of one that has closed, the way to the one that's on */
+.next-one {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--tap-crowded);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-panel);
+  background: color-mix(in oklab, var(--color-success) 24%, var(--color-paper));
+  color: var(--color-text);
+  text-decoration: none;
+}
+.next-one > span {
+  display: flex;
+  flex-direction: column;
+}
+.next-one .hint {
+  color: color-mix(in oklab, var(--night) 72%, var(--color-paper));
+}
+.next-one > svg {
+  flex-shrink: 0;
+}
 /* (a shop's page: a group buy put up ahead says when it opens, where the others say when they close) */
 .buy-soon {
   color: var(--gel-ink);
@@ -17009,6 +17032,15 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
 }
 .wb-owed > svg {
   flex-shrink: 0;
+}
+/* 每周都开 (T154): what the next one will be called, and when */
+.week-next {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-field);
+  background: var(--color-surface);
+  overflow-wrap: anywhere;
 }
 /* 收据 (T149): the way to it, under an order's sums */
 .order-receipt {

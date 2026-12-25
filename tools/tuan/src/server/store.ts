@@ -33,6 +33,7 @@ import { phoneKey } from "../engine/phone";
 import { REVIEW_ASK_AFTER_MS, REVIEW_ASK_WITHIN_MS, reviewPhotosIn, reviewShut, starsOf, visitKind, type NewReview, type VisitKind } from "../engine/review";
 import { baseName, forYouOrder, type Remembered } from "../engine/foryou";
 import { pickupMatch, type PickupFilter, type PickupMatch, type PickupWindow } from "../engine/areas";
+import { weeklyIn } from "../engine/rolls";
 import { slotDays, REMIND_BOOKED_MS, REMIND_MS, slotOf, slotPlanIn, slotWords } from "../engine/slots";
 import { STAMP_CODE, stampState, stampTermsIn, type StampState, type StampTerms } from "../engine/stamps";
 import { GIFT_CODE, GIFT_SENDS_A_DAY, GIFT_RECENT_DAYS, GIFT_TO_MAX, giftUntil, type Gift, type GiftTerms } from "../engine/gifts";
@@ -170,7 +171,7 @@ export async function loadBook(db: D1Database, of: string | { order: string }): 
   const [offers, items, points, rules] = await db.batch<Row>([
     db
       .prepare(
-        `SELECT f.id AS offer_id, f.kind AS offer_kind, f.title, f.note, f.status AS offer_status, f.closes_at, f.opens_at, f.roster, f.arrived_at, f.arrived_note, f.deals, f.slots, s.id, s.slug, s.name, ${S_KIND}, s.about, s.contact, s.pay, s.permit, s.pays, s.permits, s.status, s.tagline, s.look, s.stamps, s.invite_gift, s.notice, s.away_from, s.away_until, s.away_say, s.demo, s.permit_checked_at FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.id = ${which}`,
+        `SELECT f.id AS offer_id, f.kind AS offer_kind, f.title, f.note, f.status AS offer_status, f.closes_at, f.opens_at, f.roster, f.arrived_at, f.arrived_note, f.deals, f.slots, f.weekly, f.series, s.id, s.slug, s.name, ${S_KIND}, s.about, s.contact, s.pay, s.permit, s.pays, s.permits, s.status, s.tagline, s.look, s.stamps, s.invite_gift, s.notice, s.away_from, s.away_until, s.away_say, s.demo, s.permit_checked_at FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.id = ${which}`,
       )
       .bind(id),
     db.prepare(`SELECT id, section, name, variant, detail, photo, more_photos, price, compare_at, sale_price, sale_from, sale_until, multi_n, multi_pct, COALESCE(weight_unit, unit) AS unit, step, least, stock, per_buyer, case_qty, sold, allergens, pack, meal, taxed, daily FROM items WHERE offer_id = ${which} ORDER BY pos`).bind(id),
@@ -180,7 +181,7 @@ export async function loadBook(db: D1Database, of: string | { order: string }): 
   const row = offers.results[0];
   if (!row) return null;
   const shop = shopOf(row);
-  const offer: Offer = { id: text(row.offer_id), shopId: shop.id, kind: row.offer_kind === "store" ? "store" : "group", title: text(row.title), note: text(row.note), status: row.offer_status as Offer["status"], closesAt: num(row.closes_at), opensAt: numOrNull(row.opens_at), roster: row.roster as Offer["roster"], arrived: arrivedOf(row), slots: slotPlanIn(row.slots) };
+  const offer: Offer = { id: text(row.offer_id), shopId: shop.id, kind: row.offer_kind === "store" ? "store" : "group", title: text(row.title), note: text(row.note), status: row.offer_status as Offer["status"], closesAt: num(row.closes_at), opensAt: numOrNull(row.opens_at), roster: row.roster as Offer["roster"], arrived: arrivedOf(row), slots: slotPlanIn(row.slots), weekly: weeklyIn(row.weekly), series: text(row.series) };
   return {
     shop,
     offer,
@@ -2208,7 +2209,7 @@ export async function markSummary(db: D1Database, shopId: string, today: string)
   await db.prepare("UPDATE shops SET summary_day = ? WHERE id = ?").bind(today, shopId).run();
 }
 
-const myOfferOf = (r: Row): MyOffer => ({ id: text(r.id), kind: r.kind === "store" ? "store" : "group", title: text(r.title), status: r.status as MyOffer["status"], closesAt: num(r.closes_at), opensAt: numOrNull(r.opens_at), orders: num(r.orders), fresh: num(r.fresh), issues: num(r.issues), total: num(r.total), unweighed: num(r.unweighed), orderable: num(r.orderable) === 1, photo: typeof r.photo === "string" && PHOTO_RE.test(r.photo) ? r.photo : null, goods: num(r.n_goods) });
+const myOfferOf = (r: Row): MyOffer => ({ id: text(r.id), kind: r.kind === "store" ? "store" : "group", title: text(r.title), status: r.status as MyOffer["status"], closesAt: num(r.closes_at), opensAt: numOrNull(r.opens_at), ...(r.weekly ? { weekly: true as const } : {}), ...(r.rolled ? { rolled: true as const } : {}), orders: num(r.orders), fresh: num(r.fresh), issues: num(r.issues), total: num(r.total), unweighed: num(r.unweighed), orderable: num(r.orderable) === 1, photo: typeof r.photo === "string" && PHOTO_RE.test(r.photo) ? r.photo : null, goods: num(r.n_goods) });
 
 /**
  * The shops an account runs or helps at, as its home shows them. `look`: 示例店的商家后台 (T72), the one example shop a visitor
@@ -2239,7 +2240,7 @@ export async function shopsOf<More>(db: D1Database, email: string, all: boolean,
     shops.flatMap((shop) => [
       db
         .prepare(
-          `SELECT f.id, f.kind, f.title, f.status, f.closes_at, f.opens_at,
+          `SELECT f.id, f.kind, f.title, f.status, f.closes_at, f.opens_at, f.weekly != '' AS weekly, f.client_key GLOB 'weekly:*' AND f.created_at > ${now - 3 * DAY_MS} AS rolled,
              t.orders,
              (SELECT COUNT(*) FROM orders o INDEXED BY orders_new WHERE o.offer_id = f.id AND o.status = 'new') AS fresh,
              (SELECT COUNT(*) FROM issues i WHERE i.offer_id = f.id AND i.closed_at IS NULL) AS issues,
@@ -2674,8 +2675,8 @@ export async function insertOffer(db: D1Database, shopId: string, offer: NewOffe
   try {
     await db.batch([
       db
-        .prepare("INSERT INTO offers (id, shop_id, title, note, status, closes_at, opens_at, roster, deals, slots, created_at, client_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-        .bind(id, shopId, offer.title, offer.note, offer.open ? "open" : "draft", offer.closesAt, opensForNew(offer.opensAt, now), offer.roster, JSON.stringify(offer.deals), offer.slots ? JSON.stringify(offer.slots) : "", now, key),
+        .prepare("INSERT INTO offers (id, shop_id, title, note, status, closes_at, opens_at, roster, deals, slots, created_at, client_key, weekly, series) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        .bind(id, shopId, offer.title, offer.note, offer.open ? "open" : "draft", offer.closesAt, opensForNew(offer.opensAt, now), offer.roster, JSON.stringify(offer.deals), offer.slots ? JSON.stringify(offer.slots) : "", now, key, offer.weekly ? JSON.stringify(offer.weekly) : "", offer.series || (offer.weekly ? id : "")),
       db
         .prepare(
           `INSERT INTO items (id, offer_id, pos, section, name, variant, detail, photo, more_photos, price, compare_at, sale_price, sale_from, sale_until, multi_n, multi_pct, unit, weight_unit, step, least, stock, per_buyer, case_qty, allergens, pack, meal, taxed, daily, daily_on, created_at)
@@ -2737,8 +2738,8 @@ export async function saveEdit(db: D1Database, offerId: string, edit: Edit, newI
         // (定时开团: an opening time that moved is one its phones haven't been told of yet)
         // A stale writer must abort the entire batch, including the subsequent part upserts.
         // The doc_rev CHECK makes a failed comparison roll back even on a concurrent save.
-        .prepare("UPDATE offers SET doc_rev = CASE WHEN doc_rev = ?10 THEN doc_rev + 1 ELSE -1 END, doc_fields = json_patch(doc_fields, ?11), title = ?2, note = ?3, closes_at = ?4, roster = ?5, deals = ?7, slots = ?8, opens_told = CASE WHEN opens_at IS ?9 THEN opens_told ELSE 0 END, opens_at = ?9, status = CASE WHEN ?6 = 1 AND status = 'draft' THEN 'open' ELSE status END WHERE id = ?1")
-        .bind(offerId, edit.title, edit.note, edit.closesAt, edit.roster, edit.publish ? 1 : 0, JSON.stringify(edit.deals), edit.slots ? JSON.stringify(edit.slots) : "", edit.opensAt, revision, JSON.stringify(Object.fromEntries(changes.map((key) => [key, revision + 1])))),
+        .prepare("UPDATE offers SET doc_rev = CASE WHEN doc_rev = ?10 THEN doc_rev + 1 ELSE -1 END, doc_fields = json_patch(doc_fields, ?11), title = ?2, note = ?3, closes_at = ?4, roster = ?5, deals = ?7, slots = ?8, opens_told = CASE WHEN opens_at IS ?9 THEN opens_told ELSE 0 END, opens_at = ?9, weekly = ?12, series = CASE WHEN ?12 != '' AND series = '' THEN id ELSE series END, status = CASE WHEN ?6 = 1 AND status = 'draft' THEN 'open' ELSE status END WHERE id = ?1")
+        .bind(offerId, edit.title, edit.note, edit.closesAt, edit.roster, edit.publish ? 1 : 0, JSON.stringify(edit.deals), edit.slots ? JSON.stringify(edit.slots) : "", edit.opensAt, revision, JSON.stringify(Object.fromEntries(changes.map((key) => [key, revision + 1]))), edit.weekly ? JSON.stringify(edit.weekly) : ""),
       gone("items", edit.gone.items),
       gone("pickup_points", edit.gone.points),
       gone("delivery_rules", edit.gone.rules),
@@ -2776,12 +2777,12 @@ export async function saveEdit(db: D1Database, offerId: string, edit: Edit, newI
   }
 }
 
-/** Open a group buy for orders, or close it. */
 /** The merchant's word that the goods are in (a time and a line), or its taking back (null). */
 export async function setArrived(db: D1Database, offerId: string, arrived: Arrived | null): Promise<void> {
   await db.prepare("UPDATE offers SET arrived_at = ?, arrived_note = ? WHERE id = ?").bind(arrived?.at ?? null, arrived?.note ?? "", offerId).run();
 }
 
+/** Open a group buy for orders, or close it. */
 export async function setOfferStatus(db: D1Database, offerId: string, status: "open" | "closed"): Promise<void> {
   await db.prepare("UPDATE offers SET status = ? WHERE id = ?").bind(status, offerId).run();
 }
