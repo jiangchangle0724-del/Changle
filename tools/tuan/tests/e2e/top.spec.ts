@@ -138,10 +138,10 @@ for (const [lang, width] of [["zh-CN", 320], ["zh-CN", 393], ["en-CA", 393], ["e
     await expect(row.nth(0)).toContainText(zh ? "12 人买过" : "12 bought");
     await expect(row.nth(2)).toContainText(zh ? "6 人买过" : "6 bought");
     await expect(row.nth(1).locator(".medal-place")).toContainText(zh ? "卖得第 2 好" : "No. 2 best seller");
-    await expect(row.nth(3).locator(".good-tag-said")).toHaveText(zh ? "推广" : "Promoted");
+    await expect(row.nth(3).locator(".good-aside")).toHaveText(zh ? "推广" : "Promoted");
     await expect(row.nth(3).locator(".medal-place")).toHaveCount(0);
     await expect(row.nth(4)).toContainText("蝴蝶酥");
-    await expect(row.nth(4).locator(".good-tag-said")).toHaveCount(0);
+    await expect(row.nth(4).locator(".good-tag-said, .good-aside")).toHaveCount(0);
     await expect(row.nth(5).getByRole("link", { name: zh ? "放你的商品" : "Put yours here" })).toHaveAttribute("href", "/tuan/sell");
     await still(page);
     await fits(page, `home's first row at ${width}`);
@@ -167,7 +167,8 @@ test("an example shop's goods say they are, and count for nobody", async ({ brow
   await page.goto("/tuan/");
   const tiles = page.locator(".goods-picks > li");
   await expect(tiles).toHaveCount(3);
-  await expect(tiles.first()).toContainText("示例");
+  // (beside its shop's name: on the picture, what's off it lay over it)
+  await expect(tiles.first().locator(".good-shop .good-aside")).toHaveText("示例");
   await expect(page.locator(".goods-picks")).not.toContainText("推广");
   await expect(page.locator(".medal-place")).toHaveCount(0);
   await fits(page, "home with the examples in its first row");

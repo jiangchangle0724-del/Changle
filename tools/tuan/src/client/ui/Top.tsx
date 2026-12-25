@@ -43,10 +43,12 @@ export function useFront(top: HomeTop | undefined, now: number): Front {
   }, [top, day]);
 }
 
-/** What stands on a tile's picture: a best seller's medal and its buyers, 推广, or (an example shop's) 示例. */
-export function TileMark({ said, demo }: { said: Said | undefined; demo: boolean }) {
-  if (said === "ad" || (!said && demo)) return <span class="good-tag good-tag-said good-tag-far">{t(said ? "topAd" : "topExample")}</span>;
-  if (!said) return null;
+/** What's said beside a tile's shop: 推广, or (an example shop's) 示例. (On its picture they ran into what's off it, T161: "Every 2nd half price" lay over "Example".) */
+export const asideOf = (said: Said | undefined, demo: boolean): string | undefined => (said === "ad" ? t("topAd") : demo && !said ? t("topExample") : undefined);
+
+/** What stands on a tile's picture: a best seller's medal and its buyers. */
+export function TileMark({ said }: { said: Said | undefined }) {
+  if (!said || said === "ad") return null;
   return (
     <>
       <span class="medal-place" data-place={said.place}>

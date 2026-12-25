@@ -90,15 +90,15 @@ html {
   text-size-adjust: 100%;
 }
 /* Nothing but a field can be selected, pressing and holding brings up no menu, and a double tap
-   never zooms (as on changle.ca); two fingers still zoom. WeChat's own text-size setting is kept
-   from stretching the layout: the type sizes are rem, so the browser's setting still applies. */
+   never zooms (as on changle.ca); two fingers still zoom. Whoever has made the words bigger in WeChat
+   (设置 → 字体大小, 关怀模式) has them bigger here too (T161): WeChat writes it on the body, and nothing
+   here takes it back. Every font grows and nothing else does, so no box may count on a size of its words. */
 body {
   margin: 0;
   min-height: 100vh;
   min-height: 100dvh;
   font-size: var(--text-md);
   line-height: var(--leading);
-  -webkit-text-size-adjust: 100% !important;
   -webkit-tap-highlight-color: transparent;
   -webkit-touch-callout: none;
   -webkit-user-select: none;
@@ -225,6 +225,15 @@ h1[tabindex="-1"]:focus {
   font-size: var(--text-lg);
   font-weight: 800;
   letter-spacing: -0.02em;
+}
+/* (its name on one line, whatever size the words are) */
+.bar-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bar:has(> .bar-hall) > .bar-brand {
+  min-width: 0;
 }
 /* the way back to changle.ca's front page: the house and its word */
 .bar-hall {
@@ -1071,7 +1080,7 @@ a.shop-name {
 }
 /* ("Tomorrow": a wider stub, and a size down) */
 .slip-day[data-long] {
-  font-size: var(--text-md);
+  font-size: var(--text-sm);
 }
 .slip:has(.slip-day[data-long]) {
   --slip-tear: 5.5rem;
@@ -1081,6 +1090,7 @@ a.shop-name {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: var(--leading-tight);
+  white-space: nowrap;
 }
 .slip-body {
   display: flex;
@@ -1372,9 +1382,9 @@ a.shop-name {
   align-items: center;
   justify-content: center;
   gap: 2px;
-  width: 3.25rem;
+  min-width: 3.25rem;
   height: 4rem;
-  padding-bottom: 6px;
+  padding: 0 6px 6px;
   border-radius: var(--r-field);
   background: var(--color-surface);
   color: var(--color-text-2);
@@ -7538,6 +7548,25 @@ button.choice .choice-what {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+/* (推广, 示例 beside it: the name is what gets shorter) */
+.good-shop-said {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.good-shop-said > :first-child {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.good-aside {
+  flex-shrink: 0;
+  padding: 0 6px;
+  border: 1px solid var(--type-tool);
+  border-radius: var(--r-pill);
+  color: var(--color-text);
+  font-weight: 700;
+}
 .goods-also > li:nth-child(2) { --at: 1; }
 .goods-also > li:nth-child(3) { --at: 2; }
 .goods-also > li:nth-child(4) { --at: 3; }
@@ -7659,23 +7688,20 @@ button.choice .choice-what {
 .good-tag-sale {
   top: var(--space-2);
   bottom: auto;
+  overflow: hidden;
+  max-width: calc(100% - var(--space-4));
   background: var(--stop);
   color: var(--color-on-danger);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-/* what's said of a tile in 为你推荐 (Top.tsx): a best seller's place on a medal and how many bought it; 推广 and 示例, small, at
-   the picture's other end, over the + (T130) */
+/* what's said of a tile in 为你推荐 (Top.tsx): a best seller's place on a medal and how many bought it */
 .good-tag-said {
   background: var(--color-paper);
   color: var(--color-text);
 }
-.good-tag-far {
-  top: var(--space-2);
-  right: var(--space-2);
-  bottom: auto;
-  left: auto;
-}
 /* (− 1 + stands along the picture's foot: nothing looks out from behind it) */
-.good-cell:has(.stepper) .good-tag-said:not(.good-tag-far) {
+.good-cell:has(.stepper) .good-tag-said {
   display: none;
 }
 .medal-place {
@@ -7704,6 +7730,7 @@ button.choice .choice-what {
 .good:has(.medal-place) :is(.good-tag-sale, .good-note) {
   right: var(--space-2);
   left: auto;
+  max-width: calc(100% - var(--space-4) - var(--space-8) - var(--space-1));
 }
 /* (the row's last tile: the way there for a merchant) */
 .good-yours .good-pic {
@@ -8545,7 +8572,8 @@ html:has(.page-grouped) {
 /* a page of its own that only goes back and has a name (checkout): its name in the middle, as a phone's are */
 .page-grouped .bar:has(.bar-back):has(.bar-brand) {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  /* (as wide as what's in them at least: at large text sizes the name moves over, not under the button) */
+  grid-template-columns: minmax(min-content, 1fr) auto minmax(min-content, 1fr);
 }
 .page-grouped .bar:has(.bar-back):has(.bar-brand) .bar-brand {
   grid-column: 2;
@@ -17272,6 +17300,7 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
   flex: 1 1 auto;
   color: var(--color-text-2);
   font-size: var(--text-sm);
+  white-space: nowrap;
 }
 .wb-order-due {
   flex-shrink: 0;
