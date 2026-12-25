@@ -5,7 +5,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { ApiError, DeskPage, Made, MinePage, MyOfferDoc, MyOfferPage, OfferPage, OrderPage, PresentPage, RunPage } from "../src/api";
 import { deskFinds } from "../src/engine/desk";
 import { makeCode, PRESENT_LENGTH, PRESENT_RE } from "../src/engine/ids";
-import { askedOf, cardIn, comesFor, PRESENT_MS, presentRef, presentState, presentUntil, readTo, toIn } from "../src/engine/present";
+import { ORDERS_PER_PHONE } from "../src/engine/order";
+import { askedOf, cardIn, comesFor, PRESENT_MS, PRESENTS_PER_PHONE, presentRef, presentState, presentUntil, readTo, toIn } from "../src/engine/present";
 import { orderByCode } from "../src/server/store";
 import { clearPresents, presentAt } from "../src/server/presents";
 import worker from "../src/server/worker";
@@ -286,6 +287,58 @@ describe("a gift by its link", () => {
     expect((await env.DB.prepare("SELECT account, own FROM orders WHERE code = ?").bind(code).first())).toEqual({ account: "uvisit01", own: 0 });
     // its page on a phone's home: where every order stands
     expect((await call<MinePage>("POST", "/orders/mine", { orders: [{ code, tail: "0100" }] })).data.orders).toHaveLength(1);
+  });
+
+  it("goes to as many as its giver likes, and none of them is one more of the giver's own orders", async () => {
+    const at = await bakery();
+    const { points } = await at.page();
+    const bread = [{ itemId: at.bread, qty: 1000 }];
+    const own = () => call<OrderPage>("POST", `/offers/${at.id}/orders`, { key: newKey(), name: "王小明", phone: "604-555-0100", how: "pickup", pickupId: points[0].id, lines: bread });
+    // (more than one number may order here for itself)
+    const given = [];
+    for (let n = 0; n <= ORDERS_PER_PHONE; n++) given.push(await at.wrap({ lines: bread }));
+    for (const [n, one] of given.entries()) {
+      expect(said(one)).toBe("ok");
+      expect(said(await at.take(one.data.token, { phone: `778-555-01${n + 10}` })), `the ${n + 1}th to take one`).toBe("ok");
+    }
+    for (let n = 0; n < ORDERS_PER_PHONE; n++) expect(said(await own()), `the giver's own ${n + 1}th`).toBe("ok");
+    expect(said(await own())).toBe("409 many");
+    // …which is no reason not to give one more, and for them to have it
+    const last = await at.wrap({ lines: bread });
+    expect(said(last)).toBe("ok");
+    expect(said(await at.take(last.data.token))).toBe("ok");
+  });
+
+  it("counts toward what one may buy as it's wrapped, so nobody unwraps what they can't have", async () => {
+    const at = await bakery();
+    const { items } = await at.doc();
+    expect(said(await at.save(items.map((item) => (item.id === at.cake ? { ...item, perBuyer: 2000 } : item))))).toBe("ok");
+    const first = await at.wrap();
+    const second = await at.wrap();
+    expect([said(first), said(second)]).toEqual(["ok", "ok"]);
+    const third = await at.wrap();
+    expect(said(third)).toBe("409 perbuyer");
+    // the giver takes one for themselves meanwhile: what was promised is still theirs
+    const { points } = await at.page();
+    await call<OrderPage>("POST", `/offers/${at.id}/orders`, { key: newKey(), name: "王小明", phone: "604-555-0100", how: "pickup", pickupId: points[0].id, lines: at.lines() });
+    expect(said(await at.take(first.data.token))).toBe("ok");
+    expect(said(await at.take(second.data.token, { phone: "778-555-0124" }))).toBe("ok");
+  });
+
+  it("has only so many waiting at once from one number: taken back, or taken, there's room again", async () => {
+    const at = await bakery();
+    const bread = [{ itemId: at.bread, qty: 1000 }];
+    const given = [];
+    for (let n = 0; n < PRESENTS_PER_PHONE; n++) given.push(await at.wrap({ lines: bread }));
+    expect(given.every((one) => said(one) === "ok")).toBe(true);
+    expect(said(await at.wrap({ lines: bread }))).toBe("409 many");
+    // (somebody else's number has its own)
+    expect(said(await at.wrap({ lines: bread, phone: "604-555-0101" }))).toBe("ok");
+    expect(said(await call("POST", `/presents/${given[0].data.token}/back`, {}, { key: given[0].key }))).toBe("ok");
+    expect(said(await at.wrap({ lines: bread }))).toBe("ok");
+    expect(said(await at.wrap({ lines: bread }))).toBe("409 many");
+    expect(said(await at.take(given[1].data.token))).toBe("ok");
+    expect(said(await at.wrap({ lines: bread }))).toBe("ok");
   });
 
   it("goes a month past its time, or with its order", async () => {

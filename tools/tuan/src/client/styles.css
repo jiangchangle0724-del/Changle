@@ -340,6 +340,7 @@ h1[tabindex="-1"]:focus {
 }
 /* under a group buy's page and a shop's: the way in for other merchants */
 .foot-link {
+  justify-content: center;
   text-align: center;
   align-self: center;
   margin-top: calc(-1 * var(--space-3));
@@ -4014,9 +4015,13 @@ button.choice .choice-what {
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
 }
+/* (how it stands comes first: on a narrow phone its number goes under it) */
+.mine-ticket-end {
+  flex-wrap: wrap;
+  gap: 2px var(--space-2);
+}
 .mine-ticket-end .chip {
-  flex: 0 1 auto;
-  min-width: 0;
+  max-width: 100%;
   overflow: hidden;
   padding-block: 2px;
   text-overflow: ellipsis;
@@ -17575,7 +17580,21 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
    The room is in its paper's color. The box: a tap, the bow gives, the lid flies off, light comes up, and what's in it after
    that, fanned out over where the box was. Only transforms and fades, and each from where it is, so nothing jumps. */
 .gift-page {
-  background: radial-gradient(120% 460px at 50% 0, color-mix(in oklab, var(--brand) 34%, var(--color-paper)), transparent 78%);
+  position: relative;
+  isolation: isolate;
+}
+/* (as wide as the screen, however wide the page is) */
+.gift-page::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  z-index: -1;
+  width: 100vw;
+  height: 460px;
+  background: radial-gradient(120% 100% at 50% 0, color-mix(in oklab, var(--brand) 34%, var(--color-paper)), transparent 78%);
+  transform: translateX(-50%);
+  pointer-events: none;
 }
 .gift-title {
   font-family: var(--font-display);
@@ -17615,6 +17634,8 @@ div:has(> .gift-stage) + .gift-hint {
   background: radial-gradient(circle, color-mix(in oklab, var(--brand) 26%, var(--color-paper)), transparent 66%);
   opacity: 0;
   transform: scale(0.4);
+  /* (it reaches past the box, over what comes after it) */
+  pointer-events: none;
 }
 .gift-stage[data-open] .gift-glow {
   opacity: 1;
@@ -17939,6 +17960,11 @@ div:has(> .gift-stage) + .gift-hint {
 .gift-order > svg {
   flex-shrink: 0;
   margin-top: 2px;
+}
+.gift-order .link-btn {
+  justify-self: start;
+  align-self: flex-start;
+  margin-left: calc(var(--space-2) * -1);
 }
 .wb-order-gift {
   display: flex;
@@ -18544,6 +18570,13 @@ div:has(> .gift-stage) + .gift-hint {
     margin-right: auto;
     margin-left: auto;
   }
+  .page-room.page-mid.gift-page > .gift-stands {
+    width: fit-content;
+  }
+  .gift-take > .dock {
+    max-width: 38rem;
+    border-radius: var(--r-tile) var(--r-tile) 0 0;
+  }
   .page-room > .ghosts > .cover {
     height: 17rem;
     margin: 0;
@@ -18609,6 +18642,9 @@ div:has(> .gift-stage) + .gift-hint {
   }
   .page-form > .checkout-ticket > .checkout-part {
     padding: var(--space-6) var(--space-8);
+  }
+  .page-form > .checkout-ticket > .gift-ask {
+    padding: var(--space-3) var(--space-8);
   }
   .page-form > .checkout-ticket > .ticket-head {
     margin-top: var(--space-2);

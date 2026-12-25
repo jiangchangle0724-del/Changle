@@ -18,7 +18,7 @@ import { quoteOf, type Quote, deliveryFee, LINES_MAX, ORDERS_PER_PHONE, priceCar
 import { phoneDigits, phoneText, tailOf as lastFour } from "../../engine/phone";
 import { STAMP_CODE } from "../../engine/stamps";
 import { GIFT_CODE } from "../../engine/gifts";
-import type { PresentRefusal } from "../../engine/present";
+import { PRESENTS_PER_PHONE, type PresentRefusal } from "../../engine/present";
 import { SOLD_SHOWN } from "../../engine/hot";
 import { POSTCODE_RE } from "../../engine/order";
 import { fullName, weighed, type How } from "../../engine/types";
@@ -1763,7 +1763,7 @@ function Checkout({
                 ? { where: t("short", { m: money((detail.min ?? goods) - goods) }) }
                 : why === "how"
                   ? { where: t(how === "pickup" ? "needWhere" : how === "post" ? "needPost" : "needArea") }
-                  : { form: why === "many" && page.offer.kind === "store" ? t("errManyStore", { n: ORDERS_PER_PHONE }) : t(why === "many" ? "errMany" : why === "full" ? "errFull" : why === "paid" ? "errPaid" : why === "cancelled" ? "errCancelled" : why === "busy" ? "errBusy" : why === "limit" ? "limit" : why === "network" ? "netDown" : "failed") };
+                  : { form: why === "many" && asks ? t("presentMany", { n: PRESENTS_PER_PHONE }) : why === "many" && page.offer.kind === "store" ? t("errManyStore", { n: ORDERS_PER_PHONE }) : t(why === "many" ? "errMany" : why === "full" ? "errFull" : why === "paid" ? "errPaid" : why === "cancelled" ? "errCancelled" : why === "busy" ? "errBusy" : why === "limit" ? "limit" : why === "network" ? "netDown" : "failed") };
       turnBack(words);
   }
 
@@ -1824,9 +1824,9 @@ function Checkout({
       {gifted && !review && giftPart && <giftPart.GiftPart gift={gifted} brought={page.points.length ? brought : null} problem={problems.gift ?? null} onChange={(change) => set({ gift: { ...gifted, ...change } })} />}
 
       {!review && !asks && <section class="checkout-part">
-        <StepTitle done={how === "pickup" ? point !== null : rule !== null && short <= 0 && (how === "post" ? POSTCODE_RE.test(address) : !!address.trim())}>{t("howLabel")}</StepTitle>
+        <StepTitle done={how === "pickup" ? point !== null : rule !== null && short <= 0 && (how === "post" ? POSTCODE_RE.test(address) : !!address.trim())}>{t(gifted ? "howTheirs" : "howLabel")}</StepTitle>
         {ways.length > 1 && (
-          <div class="seg" role="group" aria-label={t("howLabel")}>
+          <div class="seg" role="group" aria-label={t(gifted ? "howTheirs" : "howLabel")}>
             {ways.map((way) => (
               <button type="button" key={way} class="seg-btn" aria-pressed={how === way} onClick={() => {
                 setFolded(false);

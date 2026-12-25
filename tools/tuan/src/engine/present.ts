@@ -12,6 +12,8 @@ export const PRESENT_MS = 14 * 86_400_000;
 export const PRESENT_KEPT = 30 * 86_400_000;
 export const PRESENT_WORDS = 120;
 export const PRESENT_NAME = 30;
+/** Gifts one phone number may have waiting to be taken in one offer. (Those taken are no longer counted, nor as its own orders.) */
+export const PRESENTS_PER_PHONE = 20;
 
 /** The papers it can be wrapped in: some of the shops' colors. */
 export const WRAPS = ["coral", "amber", "rose", "jade", "violet"] as const satisfies readonly Color[];

@@ -501,6 +501,8 @@ export const ordersIn = async (db: D1Database, offerId: string): Promise<number>
 
 // Keep the preflight and the conditional writes on exactly the same set of orders.
 const standing = (limits: OrderLimits) => limits.outstandingOnly ? " AND o.picked_at IS NULL" : "";
+/** (送礼物, T158: one somebody took by its link isn't one more of its giver's own) */
+const OWN_ORDER = "COALESCE(json_extract(o.present, '$.took'), 0) = 0";
 const inPeriod = (from: string, until: string) => `(${from} IS NULL OR (o.created_at >= ${from} AND o.created_at < ${until}))`;
 
 /** Orders that are posted need no time: they count on the day they were placed. (One the shop wrote down without a time counts for no day: nobody said which.) */
@@ -532,7 +534,7 @@ export async function heldFor(db: D1Database, offerId: string, any: boolean, now
 /** Counts for this phone, excluding the order being edited. Coupons and slots span all days. `daily`: some of its goods there's only so much of a day. */
 export async function before(db: D1Database, offerId: string, limits: OrderLimits, phoneKey: string | null, except: string | null, dealCode: string | null = null, stampProof: string | null = null, gift: { id: string; now: number } | null = null, daily = false, now = Date.now()): Promise<{ had: Before; ever: number; stamp: StampGuard | null }> {
   const [count, items, last, code, slots, card, sent, held] = await db.batch<Row>([
-    db.prepare(`SELECT COUNT(*) AS n FROM orders o WHERE offer_id = ?1 AND phone_key = ?2 AND status != 'cancelled' AND code != ?3 ${standing(limits)}`).bind(offerId, phoneKey ?? "", except ?? ""),
+    db.prepare(`SELECT COUNT(*) AS n FROM orders o WHERE offer_id = ?1 AND phone_key = ?2 AND status != 'cancelled' AND code != ?3 AND ${OWN_ORDER} ${standing(limits)}`).bind(offerId, phoneKey ?? "", except ?? ""),
     db
       .prepare(
         `SELECT oi.item_id, SUM(oi.qty) AS qty FROM order_items oi JOIN orders o ON o.code = oi.order_code WHERE o.offer_id = ?1 AND o.phone_key = ?2 AND o.status != 'cancelled' AND o.code != ?3 AND ${inPeriod("?4", "?5")} GROUP BY oi.item_id`,
@@ -1249,7 +1251,7 @@ const roomAt = (slot: string, cap: string) =>
 // both passed before(). A replacement's old lines never count against itself.
 const withinLimits = (offer: string, phone: string, lines: string, from: string, until: string, limits: OrderLimits, except?: string) => {
   const mine = `o.offer_id = ${offer} AND o.phone_key = ${phone} AND o.status != 'cancelled'${except ? ` AND o.code != ${except}` : ""}`;
-  return `(SELECT COUNT(*) FROM orders o WHERE ${mine}${standing(limits)}) < ${ORDERS_PER_PHONE}
+  return `(SELECT COUNT(*) FROM orders o WHERE ${mine} AND ${OWN_ORDER}${standing(limits)}) < ${ORDERS_PER_PHONE}
     AND NOT EXISTS (
       SELECT 1 FROM json_each(${lines}) j JOIN items i ON i.id = json_extract(j.value, '$.itemId')
       WHERE i.per_buyer IS NOT NULL AND json_extract(j.value, '$.qty') + (
@@ -1282,7 +1284,7 @@ export async function insertOrder(db: D1Database, offerId: string, key: string, 
           `INSERT INTO orders (code, offer_id, seq, client_key, name, phone, phone_key, wechat, how, pickup_id, rule_id, address, note, status, goods, fee, final, pieces, rev, created_at, updated_at, off, deals, deal_code, slot_at, slot_end, gift_id, ref, invited_by, source, agreement, sample, gst, pst, tip, gst_rate, pst_rate, present)
            SELECT ?1, ?2, ${last} + 1, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 'new', ?13, ?14, ?15, ?16, 0, ?17, ?17, ?19, ?20, ?21, ?24, ?25, ?29, lower(hex(randomblob(6))), ?30, ?31, ?35, ?37, ?38, ?39, ?40, ?41, ?42, ?43
            WHERE (?18 IS NULL OR ${last} < ?18)
-             AND ${withinLimits("?2", "?6", "?32", "?33", "?34", limits)}
+             AND ${/* (a gift's was looked at as it was wrapped, T158) */ to?.took ? "1" : withinLimits("?2", "?6", "?32", "?33", "?34", limits)}
              AND ${stillPriced("?2", "?36")}
              AND ${roomThatDay("?2", "?32", "?36")}
              AND (?21 = '' OR ((?22 IS NULL OR (SELECT COUNT(*) FROM orders WHERE offer_id = ?2 AND deal_code = ?21 AND deal_code != '' AND status != 'cancelled') < ?22)

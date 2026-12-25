@@ -20,6 +20,8 @@ CREATE TABLE presents (
   back_at INTEGER
 );
 CREATE INDEX presents_age ON presents (created_at);
+-- (those still to be taken: what one phone number has given here so far)
+CREATE INDEX presents_waiting ON presents (offer_id, created_at) WHERE order_code IS NULL AND back_at IS NULL;
 CREATE UNIQUE INDEX presents_order ON presents (order_code) WHERE order_code IS NOT NULL;
 CREATE INDEX presents_account ON presents (account) WHERE account IS NOT NULL;
 -- Who an order is for, where that isn't whoever pays for it (JSON, src/engine/present.ts PresentTo; none for most).

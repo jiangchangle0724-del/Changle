@@ -674,7 +674,7 @@ function Door({ order, shop, slug, id }: { order: RunOrder; shop: string; /** it
       )}
       <p class="run-pay" data-owed={owes(order) ? "" : undefined}>
         {/* (送礼物, T158: nobody at the door is asked for money) */}
-        {order.gift ? t("giftPays", { name: order.gift.from || t("giftGiver") }) : order.weigh ? t("rnWeigh") : owes(order) ? t("rnCollect", { m: money(order.due) }) : t("rnPaid")}
+        {order.gift && order.paidAt === null && order.due > 0 ? t("giftPays", { name: order.gift.from || t("giftGiver") }) : order.weigh ? t("rnWeigh") : owes(order) ? t("rnCollect", { m: money(order.due) }) : t("rnPaid")}
       </p>
     </>
   );

@@ -133,7 +133,7 @@ import { bookedPlaces, type BookedOrder, isOpen, KEY_RE, leftOf, LINES_MAX, NOTE
 import { talkMessage, runMessage, seatMessage, shopBookingMessage, shopCustomMessage, customMessage, bookingMessage, lineMessage, shopLineMessage, shopTableMessage, actedMessage, byDay, hereMessage, issueAnswerMessage, issueMessage, joinMessage, newOrderMessage, orderMessage, presentMessage, PUSH_SENDS_MAX, questionMessage, readLang, readSub, type OrderEvent } from "../engine/push";
 import { labelAt } from "../engine/label";
 import { phoneDigits, phoneKey, TAIL_RE, tailOf } from "../engine/phone";
-import { askedOf, comesFor, PRESENT_NAME, presentRef, presentState, presentUntil, readTo, type PresentTo } from "../engine/present";
+import { askedOf, comesFor, PRESENT_NAME, presentRef, presentState, presentUntil, PRESENTS_PER_PHONE, readTo, type PresentTo } from "../engine/present";
 import { readTip } from "../engine/tax";
 import { vancouverHour, vancouverDay, vancouverTime } from "../engine/time";
 import { pickedDays } from "../engine/top";
@@ -179,7 +179,7 @@ import { everIn, keepWritten, listsToWrite, whoIsIn } from "./write";
 import { clearDemoVisits, freshenDemos, freshenSamples, freshenTalk, samplesSold } from "./demo";
 import { addTalk, answeredOf, clearTalks, sawPaid, sawTalk, talkOf, talkPageOf, talksOfOffer } from "./talks";
 import { clearDemoBookings, newestOf, takenAtShops, bookingByCode, bookingByKey, bookingsBetween, bookingsByCodes, bookingsSoon, boardsToday, broughtOf, changeBooking, countsOf, floorHoursOf, floorRowsOf, heldOf, insertBooking, lastStay, markBookingsTold, pastOf, ownPlanOf, planAt, planOf, savePlan, stayOf, toComeOf, type BoardToday } from "./bookings";
-import { insertPresent, presentAt, presentBack, presentByKey, presentOpened, presentTaken, clearPresents, type Present, type PresentOrder } from "./presents";
+import { insertPresent, presentAt, presentBack, presentByKey, presentsWaiting, presentOpened, presentTaken, clearPresents, type Present, type PresentOrder } from "./presents";
 import { giveAt, givesOf, givesWaiting, insertGive, renewGive, sawGive, takeGive } from "./give";
 import { costOrder, readCosts } from "../engine/cost";
 import { isOut, readChanges, stockOrder } from "../engine/stock";
@@ -1502,7 +1502,8 @@ async function putIn(env: Env, ctx: ExecutionContext | undefined, offerId: strin
       const order = await orderByCode(db, again.code);
       return order ? { page: await withOwn(db, book, order, now), fresh: false } : refuse("busy");
     }
-    const taken = takeOrder(input, book, now, had);
+    // (送礼物, T158: how much one number may have was looked at as it was wrapped)
+    const taken = takeOrder(input, book, now, to?.took ? { ...had, orders: 0, items: new Map() } : had);
     if (!taken.ok && taken.error === "code") await bump(db, `code:${net}`, now);
     if (!taken.ok) return refused(taken);
     // Cached checkouts omit quote. An explicit null or incomplete quote still needs confirmation.
@@ -1618,8 +1619,10 @@ async function wrapPresent(req: Request, env: Env, ctx: ExecutionContext | undef
   const phone = phoneDigits(input.phone);
   const proof = typed === STAMP_CODE || typed === GIFT_CODE ? proofOf(input) : null;
   const coupon = typed === GIFT_CODE && typeof input.gift === "string" && GIFT_ID_RE.test(input.gift) ? input.gift : null;
-  const { had } = await before(db, offerId, orderLimits(book.offer.kind, now), phone && phoneKey(phone), null, typed, proof, coupon ? { id: coupon, now } : null, false, now);
-  const taken = takeGoods(input, book, now, had);
+  const [{ had }, waiting] = await Promise.all([before(db, offerId, orderLimits(book.offer.kind, now), phone && phoneKey(phone), null, typed, proof, coupon ? { id: coupon, now } : null, false, now), presentsWaiting(db, offerId, phone ?? "", now)]);
+  if (waiting.n >= PRESENTS_PER_PHONE) return refuse("many");
+  // (its own orders are no reason not to give one; what it gave that's still to be taken counts toward 每人限购, so nobody unwraps what they can't have)
+  const taken = takeGoods(input, book, now, { ...had, orders: 0, items: new Map([...had.items, ...waiting.items].map(([id]) => [id, (had.items.get(id) ?? 0) + (waiting.items.get(id) ?? 0)])) });
   if (!taken.ok) {
     if (taken.error === "code") await bump(db, `code:${net}`, now);
     return refused(taken);

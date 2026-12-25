@@ -193,8 +193,13 @@ function Unwrap({ page, onPage, onAgain, peek }: { page: PresentPage; onPage: (p
       {out && (
         <div class="gift-rest" data-still={had ? "" : undefined}>
           <Card page={page} />
+          {!peek && !page.take && (
+            <p class="demo-note gift-peek" role="status">
+              {t(page.trouble === "closed" ? "gfShut" : "gfOut", { name: page.from })}
+            </p>
+          )}
           <Inside page={page} />
-          {!peek && (page.take ? <Take page={page} take={page.take} onPage={onPage} onAgain={onAgain} /> : <p class="problem center" role="status">{t(page.trouble === "closed" ? "gfShut" : "gfOut", { name: page.from })}</p>)}
+          {!peek && page.take && <Take page={page} take={page.take} onPage={onPage} onAgain={onAgain} />}
         </div>
       )}
     </Room>
@@ -259,7 +264,7 @@ function Take({ page, take, onPage, onAgain }: { page: PresentPage; take: NonNul
       }
       // (taken, taken back, run out or shut meanwhile: the page says so)
       if (why === "taken" || why === "over" || why === "soldout" || why === "closed" || why === "item" || why === "notfound") return void onAgain();
-      turnBack(why === "address" || why === "postcode" ? { address: why === "postcode" ? "needPostcode" : "needAddress" } : why === "how" || why === "min" ? { where: "needWhere" } : why === "name" ? { name: "needName" } : why === "phone" ? { phone: "needPhone" } : { form: why === "network" ? "netDown" : why === "limit" ? "limit" : why === "busy" ? "errBusy" : "failed" });
+      turnBack(why === "address" || why === "postcode" ? { address: why === "postcode" ? "needPostcode" : "needAddress" } : why === "how" || why === "min" ? { where: "needWhere" } : why === "name" ? { name: "needName" } : why === "phone" ? { phone: "needPhone" } : { form: why === "network" ? "netDown" : why === "limit" ? "limit" : why === "busy" ? "errBusy" : why === "full" ? "gfShut" : "failed" });
     }
   }
   const choice = (id: string, group: string, on: boolean, title: string, lines: (string | false | undefined)[], pick: () => void) => (
@@ -272,7 +277,7 @@ function Take({ page, take, onPage, onAgain }: { page: PresentPage; take: NonNul
     </label>
   );
   return (
-    <form class="gift-take page-form" onSubmit={submit} noValidate ref={sheet}>
+    <form class="gift-take" onSubmit={submit} noValidate ref={sheet}>
       <div class="checkout-ticket" style={brandStyle(page.wrap)}>
         <section class="checkout-part">
           <StepTitle done={how === "pickup" ? !!pickupId : !!ruleId && (how === "post" ? POSTCODE_RE.test(address) : !!address.trim())}>{t("gfHow")}</StepTitle>
@@ -482,7 +487,7 @@ function Giver({ page, onPage, onAgain }: { page: PresentPage; onPage: (page: Pr
   return (
     <Room page={page}>
       <h1 class="gift-title">{t(line, { name: page.to })}</h1>
-      <p class="gift-hint">{order ? t("gfPayLine") : waiting ? t("gfReadyLine", { name: page.to }) : page.state === "lapsed" ? t("gfGiverLapsed", { name: page.to }) : t("gfBackSure")}</p>
+      <p class="gift-hint">{order ? t("gfPayLine") : waiting ? t("gfReadyLine", { name: page.to }) : page.state === "lapsed" ? t("gfGiverLapsed", { name: page.to }) : t("gfBackLine")}</p>
       <Stage page={page} open={!!order || (waiting && !shut)} />
       {order && (
         <a class="btn btn-primary btn-block" href={`${BASE}/o/${order.code}`}>

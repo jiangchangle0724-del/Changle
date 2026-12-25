@@ -41,8 +41,16 @@ const one = async (db: D1Database, where: string, bind: string): Promise<Present
 };
 export const presentAt = (db: D1Database, token: string): Promise<Present | null> => one(db, "token", token);
 export const presentByKey = (db: D1Database, key: string): Promise<Present | null> => one(db, "giver_key", key);
-/** The one an order came of, or null. */
-export const presentOfOrder = (db: D1Database, code: string): Promise<Present | null> => one(db, "order_code", code);
+/** What a phone number has given here that's still to be taken: how many, and how much of each good in them. */
+export async function presentsWaiting(db: D1Database, offerId: string, phone: string, now: number): Promise<{ n: number; items: Map<string, number> }> {
+  const { results } = await db
+    .prepare("SELECT input FROM presents WHERE offer_id = ?1 AND order_code IS NULL AND back_at IS NULL AND created_at > ?2 AND json_extract(input, '$.phone') = ?3")
+    .bind(offerId, now - PRESENT_MS, phone)
+    .all<Row>();
+  const items = new Map<string, number>();
+  for (const { lines } of results.map((row) => JSON.parse(text(row.input)) as PresentOrder)) for (const { itemId, qty } of lines) items.set(itemId, (items.get(itemId) ?? 0) + qty);
+  return { n: results.length, items };
+}
 
 /** False when the same one was sent twice at once: the first is there. */
 export async function insertPresent(db: D1Database, given: Omit<Present, "orderCode" | keyof PresentTimes>, now: number): Promise<boolean> {

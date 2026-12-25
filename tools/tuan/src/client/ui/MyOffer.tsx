@@ -3,7 +3,7 @@
 // what the scale said), and the two sheets: what to get ready, and what goes where. Opening it
 // counts as having been told of its new orders (the server stops the mail for them).
 import { IconPresent } from "./Stamps";
-import type { PresentTo } from "../../engine/present";
+import { comesFor, type PresentTo } from "../../engine/present";
 import type { JSX } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { AmountChange, BulkMove, BulkMoved, CheckedPayment, OfferMove, OrderMove } from "../../api";
@@ -1636,7 +1636,7 @@ function PackingList({ page, now }: { page: MyOfferPage; now: number }) {
               </button>
             </div>
             <div class="who-what">
-              <strong>{handLabel(order)} <span class="hint">{orderPhone(order, true)}</span></strong>
+              <strong>{handLabel(order)} <span class="hint">{orderPhone({ ...order, ...comesFor(order) }, true)}</span></strong>
               {order.lines.map(line => <span key={line.itemId}>{line.name} ×{amountOf(line.unit, line.qty)}</span>)}
               {order.how === "delivery" && order.address && <span class="hint">{order.address}</span>}
               {order.note && <span>{t("orderNote", { note: order.note })}</span>}

@@ -54,7 +54,8 @@ export const PRESENT_STRINGS = {
   gfAgain: { zh: "再去挑一份", en: "Pick something else" },
   gfGiverOut: { zh: "里面有东西卖完了，TA 暂时收不了。等店里补货，或者收回来换一样。", en: "Something in it has sold out, so it can't be accepted now. Wait for more, or take it back and pick something else." },
   gfGiverShut: { zh: "店家现在不接单，TA 暂时收不了。", en: "The shop isn't taking orders now, so it can't be accepted yet." },
-  gfGiverLapsed: { zh: "{name}没有收下，已经过期了。没有下单，也不用付款。", en: "{name} didn't accept it in time. Nothing was ordered, and there's nothing to pay." },
+  gfGiverLapsed: { zh: "{name}没有收下。没有下单，也不用付款。", en: "{name} didn't accept it. Nothing was ordered and there's nothing to pay." },
+  gfBackLine: { zh: "链接已经打不开了。没有下单，也不用付款。", en: "The link no longer opens it. Nothing was ordered and there's nothing to pay." },
   // ---------- …and for whoever it's for ----------
   gfFrom: { zh: "{name}送你一份礼物", en: "{name} sent you a gift" },
   gfTap: { zh: "点一下拆开", en: "Tap to unwrap" },
