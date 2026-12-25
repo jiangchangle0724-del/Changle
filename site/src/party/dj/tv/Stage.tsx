@@ -207,6 +207,8 @@ export function NowStrip({ v, zh, nameOf }: { v: DjView; zh: boolean; nameOf: (p
             <Pause size={22} fill="currentColor" aria-hidden="true" />
             {L(zh, "暂停了，手机上点播放", "Paused. Press play on a phone")}
           </span>
+        ) : h.on && v.deck.song?.out ? (
+          <span className="tvx-now-time">{L(zh, "在 YouTube 里放", "On YouTube")}</span>
         ) : !h.on || !place ? (
           <span className="tvx-now-time">{L(zh, "马上放", "Coming up")}</span>
         ) : fresh ? null : (

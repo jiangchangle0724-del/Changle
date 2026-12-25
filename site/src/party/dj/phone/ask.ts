@@ -9,10 +9,9 @@ import { dataUrl } from "../../../online/config";
 import { haptic } from "../../../lib/sfx";
 import { reqOrder } from "../../../shared/dj/deck";
 import { DECK, type CrateSong } from "../../../shared/dj/types";
-import type { YtHit } from "../../../shared/dj/youtube";
 import type { DjView, ReqView } from "../../../shared/protocol";
 import { folder, pickId, type Book, type Entry, type Pick } from "./songs";
-import { karaoke, ytSearch } from "./youtube";
+import { karaoke, playsThere, ytNamed, type Found } from "./youtube";
 
 export { pickId, pickOf, searchBook, tidy, type Book, type Entry, type Pick } from "./songs";
 
@@ -33,14 +32,14 @@ const GAP_MS = DECK.reqGapMs + 60;
 const WAIT_MS = 3500;
 const LOOK_MS = 6000;
 
-/** YouTube's videos for some words, or why none. */
-export async function look(words: string): Promise<{ hits: YtHit[] } | { why: NoTube }> {
+/** YouTube's videos for some words, or why none. (None that plays here, and the ones YouTube only plays itself: `out`, party/dj/out.ts) */
+export async function look(words: string): Promise<Found | { why: NoTube }> {
   const late = new Promise<"late">((ok) => window.setTimeout(() => ok("late"), LOOK_MS));
   try {
-    const r = await Promise.race([ytSearch(words), late]);
+    const r = await Promise.race([ytNamed(words, () => true), late]);
     if (r === "late") return { why: "network" };
     if (r === "nokey" || r === "quota") return { why: r };
-    return r.length ? { hits: r } : { why: "none" };
+    return r.hits.length || r.out.some(playsThere) ? r : { why: "none" };
   } catch {
     return { why: "network" };
   }
@@ -133,7 +132,7 @@ export function useAsk({ v, me, g, each = DECK.reqEach }: { v: DjView; me: strin
     haptic(15);
     if (p.again) return send(p, { id: p.again }, id, "redo");
     if (p.local) return send(p, { local: p.local }, id);
-    if (p.yt) return send(p, { ...(p.song !== undefined ? { song: p.song, text: p.t } : {}), yt: [p.yt, p.t, p.a] }, id);
+    if (p.yt) return send(p, { ...(p.song !== undefined ? { song: p.song, text: p.t } : {}), yt: [p.yt, p.t, p.a], ...(p.out ? { out: true } : {}) }, id);
     // (the DJ's remix alone: no video, said so by whoever asked)
     if (opts.remix) return send(p, p.song !== undefined ? { song: p.song, text: p.t } : { text: p.t }, id);
     mark1(id, "finding");
@@ -143,9 +142,10 @@ export function useAsk({ v, me, g, each = DECK.reqEach }: { v: DjView; me: strin
         setNeed({ pick: p, why: r.why });
         return;
       }
-      const h = r.hits[0];
-      const found: Pick = { ...p, yt: h.id };
-      send(found, { ...(p.song !== undefined ? { song: p.song, text: p.t } : {}), yt: p.song !== undefined ? [h.id, h.t, h.a] : [h.id, p.t || h.t, p.a || h.a] }, id);
+      const x = r.hits.length ? undefined : r.out.find(playsThere);
+      const h = x ? { id: x.id!, t: x.t, a: x.a } : r.hits[0];
+      const found: Pick = { ...p, yt: h.id, ...(x ? { out: true } : {}) };
+      send(found, { ...(p.song !== undefined ? { song: p.song, text: p.t } : {}), yt: p.song !== undefined ? [h.id, h.t, h.a] : [h.id, p.t || h.t, p.a || h.a], ...(x ? { out: true } : {}) }, id);
     });
   };
 

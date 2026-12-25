@@ -91,6 +91,8 @@ export function tapFirst(): boolean {
 /** YouTube's errors that mean this video won't play here whatever we do: a bad id (2), removed or
  *  private (100), its owner doesn't allow it outside YouTube (101, 150). */
 const FOR_GOOD = new Set([2, 100, 101, 150]);
+/** the ones of a video it keeps to its own site (its owner's wish, or it's for signed-in adults) */
+const THERE = new Set([101, 150]);
 
 /** What the player is doing, for the screen. */
 export type TubeStatus =
@@ -157,8 +159,8 @@ type Hooks = {
   ended(video: string): void;
   /** `video` just ended: the one to go straight on with (null: the room says what's next) */
   next(video: string): string | null;
-  /** YouTube won't play it here */
-  bad(video: string): void;
+  /** YouTube won't play it here; `there`: on its own site or in its app it does (out.ts) */
+  bad(video: string, there: boolean): void;
   /** someone at this screen paused YouTube's own player, or played it on (a click on the video, a key): the room does the same */
   hand(on: boolean, video: string): void;
 };
@@ -267,6 +269,7 @@ export class Tube {
   private timer = 0;
   private tick = 0;
   private broken = new Set<string>();
+  private there = new Set<string>();
   private retried = new Set<string>();
   private gone = false;
 
@@ -330,6 +333,11 @@ export class Tube {
 
   isBad(video: string) {
     return this.broken.has(video);
+  }
+
+  /** Won't play here, but does on YouTube itself. */
+  playsThere(video: string) {
+    return this.there.has(video);
   }
 
   /**
@@ -415,7 +423,7 @@ export class Tube {
     if (this.broken.has(video)) {
       this.video = video;
       this.to("none", "bad");
-      this.h.bad(video);
+      this.h.bad(video, this.there.has(video));
       return;
     }
     if (this.video === video && this.p && this.live) {
@@ -661,8 +669,9 @@ export class Tube {
       return;
     }
     this.broken.add(v);
+    if (THERE.has(code)) this.there.add(v);
     this.to("none", "bad");
-    this.h.bad(v);
+    this.h.bad(v, this.there.has(v));
   }
 
   /** Retry a connection failure without marking a playable video as forbidden. */
