@@ -282,12 +282,13 @@ export function keepShop(slug: string, keep: boolean, card: Omit<KeptShop, "slug
 
 /** A cart: how much of each item, in thousandths of its unit. */
 export type Cart = Record<string, number>;
-type CartItem = Pick<OfferPage["items"][number], "id" | "left" | "perBuyer" | "least" | "step">;
+type CartItem = Pick<OfferPage["items"][number], "id" | "left" | "perBuyer" | "least" | "step" | "daily">;
 
-/** The most of an item this buyer can take: what's left (plus what their own order already holds), the limit per buyer, 99. */
+/** The most of an item this buyer can take: what's left (plus what their own order already holds), or all there is of it for a day (每天最多做几份, T156), the limit per buyer, 99. */
 export function most(item: CartItem, held: number): number {
   let max = QTY_MAX;
   if (item.left !== null) max = Math.min(max, item.left + held);
+  else if (item.daily) max = Math.min(max, item.daily);
   if (item.perBuyer !== null) max = Math.min(max, item.perBuyer);
   return Math.floor(max / item.step) * item.step;
 }

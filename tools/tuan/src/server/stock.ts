@@ -59,9 +59,9 @@ export async function setStock(db: D1Database, offerId: string, changes: readonl
   ]);
 }
 
-/** 每天自动补: each morning (the first run of the timer after midnight, Vancouver's clock), as much again of each good that asks for it, whatever was left. */
+/** 每天自动补: each morning (the first run of the timer after midnight, Vancouver's clock), as much again of each good that asks for it, whatever was left. (One that isn't counted is so much for each day by itself: 每天最多做几份, T156.) */
 export async function fillDaily(db: D1Database, now: number): Promise<void> {
-  const due = "daily IS NOT NULL AND daily_on < ?1";
+  const due = "daily IS NOT NULL AND stock IS NOT NULL AND daily_on < ?1";
   const today = vancouverDay(now);
   await db.batch([
     db.prepare(`UPDATE offers SET ${STOCK_MOVED} WHERE id IN (SELECT offer_id FROM items WHERE ${due})`).bind(today),

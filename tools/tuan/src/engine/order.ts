@@ -3,7 +3,7 @@
 import { isAway, type Away } from "./away";
 import type { MealLine } from "./meal";
 import { vancouverDay, vancouverTime } from "./time";
-import { hadAt } from "./days";
+import { hadAt, perDay } from "./days";
 import { slotDays, slotFor, slotOf } from "./slots";
 import { STAMP_CODE, stampDeal, type StampTerms } from "./stamps";
 import { GIFT_CODE, giftDeal, type Gift } from "./gifts";
@@ -156,6 +156,7 @@ export type RefusalCode =
   | "price" // a price that isn't what the phone showed: a sale started or over, or the merchant changed it (prices: what they are now)
   | "slot" // 预约时间: no time picked, or one the group buy doesn't have now
   | "slotfull" // 预约时间: a time that took as many orders as it takes
+  | "dayfull" // 每天最多做几份: more of something than is left for that day (items: which, and how much is left of each)
   | "less"; // 记一单 (write.ts): more taken off than its goods come to
 
 /** A tracking number and its carrier, as a merchant writes it on a sent order: "加拿大邮政 7012 3456 7890 1234". */
@@ -228,6 +229,8 @@ export interface Before {
   /** 预约时间: how many orders that stand each time has (by its start), the order being changed aside; and the time that order has */
   slots?: ReadonlyMap<number, number>;
   previous?: BookedOrder;
+  /** 每天最多做几份 (T156): how much of each good the orders that stand hold for a day, the order being changed aside (heldFor, src/server/store.ts) */
+  held?: ReadonlyMap<string, ReadonlyMap<string, number>>;
   /** 集点卡: the terms of the coupon this number has to use at the shop (the order being changed aside), or none */
   stamp?: StampTerms | null;
   /** 商家发券: the shop's coupon this number was sent and asks to use (not used by another order, not run out), or none */
@@ -354,14 +357,23 @@ export function takeOrder(input: unknown, book: OfferBook, now: number, had: Bef
     // 哪几天有 (T155): a day all of it can be had; an order that keeps its time keeps what it has, and takes more of what's had then
     const items = new Map(book.items.map((item) => [item.id, item]));
     const fits = (at: number) => lines.every((line) => (kept && previous.lines.some((one) => one.itemId === line.itemId)) || hadAt(items.get(line.itemId) ?? {}, at));
+    // 每天最多做几份 (T156): by the day it's for; one that's posted, which has no time, by the day it's placed
+    const room = (slot: { at: number; end: number } | null) => {
+      const day = vancouverDay(slot?.at ?? now);
+      const short = ordered.flatMap((item) => {
+        const left = perDay(item) ? Math.max(0, item.daily! - (had.held?.get(item.id)?.get(day) ?? 0)) : Infinity;
+        return want(item) > left ? [{ id: item.id, left }] : [];
+      });
+      return short.length ? refuse("dayfull", { items: short }) : slot;
+    };
     if (kept) {
       const slot = slotOf(previous);
-      return slot && !fits(slot.at) ? refuse("slot") : slot;
+      return slot && !fits(slot.at) ? refuse("slot") : room(slot);
     }
     const plan = book.offer.slots;
-    if (!plan || mailed) return null;
+    if (!plan || mailed) return room(null);
     const got = slotFor(plan, raw.slot, now, had.slots ?? NO_SLOTS, null, awayFor(book));
-    return typeof got === "string" ? refuse(got) : fits(got.at) ? got : refuse("slot");
+    return typeof got === "string" ? refuse(got) : fits(got.at) ? room(got) : refuse("slot");
   };
   if (raw.how === "pickup") {
     const point = (kept && previous.point) || book.points.find((p) => p.id === raw.pickupId);

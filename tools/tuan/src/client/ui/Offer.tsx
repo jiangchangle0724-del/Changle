@@ -35,7 +35,7 @@ import { flyToCart, growInto } from "./fly";
 import { tick as felt } from "./haptic";
 import { CartLines } from "./CartLines";
 import { CodeField, codeTrouble, DealLines, FillUp, multiText, Perks, SpendNudge } from "./Deals";
-import { Apart, dayAsked, daysOf, LeftOut, SomeDays } from "./Days";
+import { Apart, dayAsked, dayless, daysOf, LeftOut, SomeDays } from "./Days";
 import { firstFree, Slip } from "./Slip";
 import { DemoBanner, InviteFrom, SmallPicture, useInvite } from "./ShopParts";
 import { TicketHead } from "./Ticket";
@@ -491,6 +491,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
           await load();
         }}
         onSignIn={() => setSignFirst(true)}
+        onLook={load}
         onDone={(order) => {
           rememberOrder(order, order.order.tail);
           // (拼单: the friend's link has done its part)
@@ -699,7 +700,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
     // the rest of the group buy's goods, as tiles take them
     const others: ShopGood[] = page.items
       .filter((one) => goodOf(one) !== goodOf(item))
-      .map((one) => ({ id: one.id, name: one.name, variant: one.variant, section: one.section, price: one.price, compareAt: one.compareAt, sale: one.sale, multi: one.multi, unit: one.unit, photo: one.photo, left: most(one, heldOf(one)) >= one.least, step: one.step, least: one.least, most: most(one, heldOf(one)) }));
+      .map((one) => ({ id: one.id, name: one.name, variant: one.variant, section: one.section, price: one.price, compareAt: one.compareAt, sale: one.sale, multi: one.multi, unit: one.unit, photo: one.photo, days: one.days, left: most(one, heldOf(one)) >= one.least && dayless(page, one) !== "full", step: one.step, least: one.least, most: most(one, heldOf(one)) }));
     return (
       <GoodPage
         page={page}
@@ -708,6 +709,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
         talkDue={talkDue}
         open={open}
         gone={gone}
+        noDay={changing ? null : dayless(page, item)}
         qty={cart[item.id] ?? 0}
         canMore={canMore(item)}
         stateLine={stateLine}
@@ -1482,6 +1484,7 @@ function Checkout({
   onAdjust,
   onClosed,
   onSignIn,
+  onLook,
   onDone,
 }: {
   page: OfferPage;
@@ -1502,6 +1505,8 @@ function Checkout({
   onClosed: () => Promise<void>;
   /** the sign-in on this phone is no longer good, or one is asked for since the page opened */
   onSignIn: () => void;
+  /** the page is read again: something ran out for the day picked (每天最多做几份) */
+  onLook: () => Promise<unknown>;
   onDone: (order: OrderPage) => void;
 }) {
   const { lines, goods, left, estimate } = basket;
@@ -1646,8 +1651,8 @@ function Checkout({
   const toFree = rule && fee > 0 && rule.freeFrom !== null ? rule.freeFrom - goods : 0;
   // what comes off, as the server will reckon it: each good's 多件优惠 (above), then on what's left the 满减 it reaches and the code (from its minimum)
   const discounts = basket.discounts(code ? { kind: "code", ...code, uses: null, once: false, shown: false } : null);
-  // (哪几天有, T155: the times all of it can be had at)
-  const items = lines.map(({ item }) => item);
+  // (哪几天有 and 每天最多做几份, T155, T156: the times all of it can be had at)
+  const items = lines.map(({ item, qty }) => ({ ...item, want: qty }));
   const times = timesFor(page.slots ?? [], items);
   const selected = times.flatMap((day) => day.slots).find((slot) => slot.at === form.slot);
   const slot = keeping ? kept : booking && selected ? { at: selected.at, end: selected.end } : null;
@@ -1732,6 +1737,11 @@ function Checkout({
         if (form.slot !== null) setTakenUp((had) => new Set([...had, form.slot as number]));
         set({ slot: null });
         return turnBack({ slot: t(why === "slotfull" ? "errSlotFull" : "errSlot") });
+      }
+      if (why === "dayfull") {
+        await onLook();
+        set({ slot: null });
+        return turnBack({ slot: t("errDayFull") });
       }
       // (a code it can't have: said by it, and taken back unless it only needs more goods)
       if (why === "code" || why === "codeused" || why === "codeonce" || why === "codemin") {
@@ -1875,7 +1885,7 @@ function Checkout({
             if (how === "pickup" && sheet.current) focusNext(sheet.current, ".checkout-name, .who-card");
           }}
         >
-          <SomeDays goods={items} />
+          <SomeDays goods={items} days={page.slots ?? []} />
           <LeftOut goods={later} onBack={() => onLater?.([])} />
         </SlotPicker>
       )}

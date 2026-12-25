@@ -201,6 +201,8 @@ export interface PublicItem {
   days?: number[];
   /** 每天自动补 (T126): as much of it again every morning; absent: not */
   daily?: number;
+  /** 每天最多做几份 (T156): with no `left`, `daily` is the most of it for each day; what's left on the days some of it is spoken for ("2026-12-26": 2000), the others have it all */
+  leftOn?: Record<string, number>;
 }
 
 /** One line of the public list of who's in. */
@@ -409,6 +411,9 @@ export interface ShopGood {
   photo: string | null;
   /** 哪几天有 (T155), as PublicItem's; absent: every day */
   days?: number[];
+  /** 每天最多做几份 (T156): the most of it there is for one day; and, on its shop's page, the days that can be booked with none left */
+  aDay?: number;
+  full?: string[];
   /** some left to order */
   left: boolean;
   /** thousandths of its unit: what one tap adds, the least an order takes, and the most one buyer can take now (what's left, the limit for each, 99) */
@@ -1641,7 +1646,7 @@ export interface PicturesPage {
 }
 /** 现在有多少 (T126): a list's goods and what there is of each now (GET /tuan/api/my/offers/<id>/stock), the same answer once it's changed ({ changes: StockChange[] }). */
 export interface StockPage {
-  offer: { id: string; kind: OfferKind; title: string };
+  offer: { id: string; kind: OfferKind; title: string; /** a shop's own goods whose buyers book a time: so much a day is by the day they're for (T156) */ times?: true };
   goods: StockGood[];
   /** just changed: how many phones that waited are told, and whether at once or in the morning */
   told?: { phones: number; now: boolean };

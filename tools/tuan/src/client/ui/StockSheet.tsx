@@ -18,11 +18,16 @@ interface Typed {
   dailyOn: boolean;
   daily: string;
 }
-const typedOf = (good: StockGood): Typed => ({ left: leftText(good.unit, good.left), dailyOn: good.daily !== null, daily: leftText(good.unit, good.daily) });
+/** `times`: buyers book a time, so what's there every day is one number, for each day (每天最多做几份, T156). */
+const typedOf = (good: StockGood, times: boolean): Typed => ({ left: leftText(good.unit, times && good.daily !== null ? good.daily : good.left), dailyOn: good.daily !== null, daily: leftText(good.unit, good.daily) });
 
 /** What a row says, read: its change, none, or what's wrong with it. */
-function rowOf(good: StockGood, typed: Typed, shelf: boolean): { change: StockChange | null; wrongLeft: boolean; wrongDaily: boolean } {
+function rowOf(good: StockGood, typed: Typed, shelf: boolean, times: boolean): { change: StockChange | null; wrongLeft: boolean; wrongDaily: boolean } {
   const left = readLeft(typed.left, good.unit, good.step);
+  if (times && typed.dailyOn && left)
+    return { change: good.left === null && good.daily === left ? null : { id: good.id, sold: good.sold, left: null, daily: left }, wrongLeft: false, wrongDaily: false };
+  // (none a day is none there is)
+  if (times && typed.dailyOn && left !== undefined) return { change: { id: good.id, sold: good.sold, left, daily: null }, wrongLeft: false, wrongDaily: false };
   const asked = shelf && typed.dailyOn && left !== null ? readLeft(typed.daily, good.unit, good.step) : null;
   const wrongDaily = asked === undefined || (shelf && typed.dailyOn && left !== null && !asked);
   if (left === undefined || wrongDaily) return { change: null, wrongLeft: left === undefined, wrongDaily };
@@ -45,15 +50,16 @@ export function StockSheet({ offerId, focus, onClose, onSaved }: { offerId: stri
         // (the one it was opened for first, whatever stands before it)
         const goods = focus ? [...got.goods].sort((a, b) => Number(b.id === focus) - Number(a.id === focus)) : got.goods;
         setPage({ ...got, goods });
-        setTyped(Object.fromEntries(goods.map((good) => [good.id, typedOf(good)])));
+        setTyped(Object.fromEntries(goods.map((good) => [good.id, typedOf(good, !!got.offer.times)])));
       },
       (e) => setTrouble(troubleOf(e)),
     );
   };
   useEffect(load, []);
   const shelf = page?.offer.kind === "store";
-  const rows = page?.goods.map((good) => ({ good, typed: typed[good.id], ...rowOf(good, typed[good.id], shelf) })) ?? [];
-  const changes = rows.flatMap((row) => row.change ?? []);
+  const times = !!page?.offer.times;
+  const rows = page?.goods.map((good) => ({ good, typed: typed[good.id], ...rowOf(good, typed[good.id], shelf, times) })) ?? [];
+  const changes = rows.flatMap((row) => (row.change && touched.has(row.good.id) ? row.change : []));
   const bad = rows.some((row) => row.wrongLeft || row.wrongDaily);
   const set = (id: string, more: Partial<Typed>) => {
     setTyped((was) => ({ ...was, [id]: { ...was[id], ...more } }));
@@ -105,6 +111,7 @@ export function StockSheet({ offerId, focus, onClose, onSaved }: { offerId: stri
               const name = fullName(good);
               const left = readLeft(one.left, good.unit, good.step);
               const inSteps = t(weighed(good.unit) ? "editErrSteps" : "editErrWhole", { step: quantity(good.unit, good.step) });
+              const aDay = times && one.dailyOn;
               return (
                 <li key={good.id} class="stock-row">
                   <div class="stock-line">
@@ -114,7 +121,7 @@ export function StockSheet({ offerId, focus, onClose, onSaved }: { offerId: stri
                     <div class="stock-what">
                       <strong>{name}</strong>
                       <span class="hint">
-                        {[good.sold > 0 && t("stockSold", { n: amountOf(good.unit, good.sold) }), isOut(good) && !good.waiting && t("soldOut")].filter(Boolean).join(" · ")}
+                        {[aDay && t("perDayNote"), !aDay && good.sold > 0 && t("stockSold", { n: amountOf(good.unit, good.sold) }), isOut(good) && !good.waiting && t("soldOut")].filter(Boolean).join(" · ")}
                       </span>
                       {isOut(good) && good.waiting > 0 && <span class="stock-wait">{t("stockWaiting", { n: good.waiting })}</span>}
                     </div>
@@ -128,7 +135,7 @@ export function StockSheet({ offerId, focus, onClose, onSaved }: { offerId: stri
                         inputMode="decimal"
                         maxLength={9}
                         autocomplete="off"
-                        aria-label={t("stockLeftOf", { name, unit: unitName(good.unit) })}
+                        aria-label={t(aDay ? "perDayOf" : "stockLeftOf", { name, unit: unitName(good.unit) })}
                         placeholder={t("bulkNoLimit")}
                         value={one.left}
                         aria-invalid={(tried || touched.has(good.id)) && wrongLeft ? "true" : undefined}
@@ -146,6 +153,7 @@ export function StockSheet({ offerId, focus, onClose, onSaved }: { offerId: stri
                   {shelf && left !== null && (one.dailyOn || touched.has(good.id)) && (
                     <DailyTick
                       unit={good.unit}
+                      times={times}
                       on={one.dailyOn}
                       typed={one.daily}
                       problem={wrongDaily && (tried || touched.has(good.id)) ? inSteps : null}

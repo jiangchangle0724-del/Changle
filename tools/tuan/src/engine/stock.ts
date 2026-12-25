@@ -1,7 +1,8 @@
 // 现在有多少 (T126): how much there is of a good, as whoever sells it counts. The table keeps how much there ever was
 // (`stock`) and how much the orders hold (`sold`), so that two buyers can't both have the last one (README, Stock). A
 // merchant with the shelf in front of them knows one number, what's there now: that's what their pages say and ask
-// everywhere, and here is the sum between the two. And 每天自动补, a good there's as much of again every morning; and
+// everywhere, and here is the sum between the two. And 每天自动补, a good there's as much of again every morning (one that's
+// so much for each day it's picked up on isn't counted here: 每天最多做几份, days.ts); and
 // 到货告诉我, who of those who wait for a good hears first that it's back. Pure rules (src/server/stock.ts keeps it).
 import { MILLI } from "./money";
 import { STOCK_MAX } from "./offer";
@@ -55,8 +56,8 @@ export interface StockChange {
 export const STOCK_CHANGES_MAX = 200;
 const amount = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= STOCK_MAX;
 
-/** What a merchant's phone sent, checked against the goods as they stand (`steps`: each one's smallest change); null for what isn't a change to these. */
-export function readChanges(input: unknown, steps: ReadonlyMap<string, number>): StockChange[] | null {
+/** What a merchant's phone sent, checked against the goods as they stand (`steps`: each one's smallest change); null for what isn't a change to these. `times`: buyers book a time, so a good may be so much for each day (T156), and isn't counted. */
+export function readChanges(input: unknown, steps: ReadonlyMap<string, number>, times = false): StockChange[] | null {
   if (!Array.isArray(input) || !input.length || input.length > STOCK_CHANGES_MAX) return null;
   const seen = new Set<string>();
   const changes: StockChange[] = [];
@@ -69,7 +70,7 @@ export function readChanges(input: unknown, steps: ReadonlyMap<string, number>):
     if (typeof id !== "string" || !step || seen.has(id) || !amount(sold)) return null;
     if (left !== null && (!amount(left) || left % step !== 0 || sold + left > STOCK_MAX)) return null;
     // (each morning's amount goes with one that's counted: without a limit there's nothing to put back)
-    if (daily !== null && (!amount(daily) || daily < step || daily % step !== 0 || left === null)) return null;
+    if (daily !== null && (!amount(daily) || daily < step || daily % step !== 0 || (left === null && !times))) return null;
     seen.add(id);
     changes.push({ id, sold, left, daily });
   }

@@ -384,7 +384,7 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
   const times = store ? page.windows?.[store.id]?.times : null;
   const menuDays = store && !pickup.filter.day && all.some((good) => good.days) ? (times ? times.map((slot) => vancouverDay(slot.at)) : pickupDays(page.now).slice(0, 7)) : [];
   const day = pickup.filter.day ?? menuDays.find((one) => one === menuDay);
-  const tiles = tilesOf(all.filter((good) => (!pickup.active || good.left) && (!day || hadOn(good, weekdayOf(day)))));
+  const tiles = tilesOf(all.filter((good) => (!pickup.active || good.left) && (!day || (hadOn(good, weekdayOf(day)) && !good.full?.includes(day)))));
   // searching: what's found, on one shelf
   const shelves: Shelf[] = query ? [{ key: "found", name: "", tiles, as: "row" }] : shelvesOf(tiles, shop.kind);
 

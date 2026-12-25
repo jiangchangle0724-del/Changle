@@ -26,7 +26,7 @@ import { MULTI_CHOICES, multiKey, type Multi } from "../../engine/multi";
 import { aloneCents, MEAL_LINES_MAX, MEAL_NAME_MAX, MEAL_QTY_MAX, type MealLine } from "../../engine/meal";
 import { SALE_MAX_MS, type Sale } from "../../engine/sale";
 import type { Weekly } from "../../engine/rolls";
-import { daysText } from "../../engine/days";
+import { daysText, perDay } from "../../engine/days";
 import { readSlotPlan, SLOT_LENGTHS, slotDays, type SlotPlan } from "../../engine/slots";
 import { fromField, toField } from "../../engine/time";
 import { autoTitle, isAutoTitle } from "../../engine/title";
@@ -380,7 +380,8 @@ function SlotsPart({ on, plan, onChange }: { on: boolean; plan: SlotPlan; onChan
  * reached goes; how much there is can't go under what's ordered.
  */
 function BulkSheet({ items, onSave, onClose }: { items: ItemDraft[]; onSave: (items: ItemDraft[]) => void; onClose: () => void }) {
-  const [typed, setTyped] = useState(() => items.map((item) => ({ price: centsText(item.price), stock: leftText(item.unit, nowOf(item.stock, item.sold ?? 0)) })));
+  // (one there's only so much of a day, T156: its number is for each day)
+  const [typed, setTyped] = useState(() => items.map((item) => ({ price: centsText(item.price), stock: leftText(item.unit, perDay(item) ? item.daily! : nowOf(item.stock, item.sold ?? 0)) })));
   const [tried, setTried] = useState(false);
   const rows = items.map((item, at) => {
     const price = cents(typed[at].price);
@@ -388,14 +389,17 @@ function BulkSheet({ items, onSave, onClose }: { items: ItemDraft[]; onSave: (it
     // (what's there now: src/engine/stock.ts)
     const left = readLeft(typed[at].stock, unit, item.step);
     const per = weighed(unit) ? priceUnit(unit).replace(unit, unitName(unit)) : unitName(unit);
-    const sold = item.sold ?? 0;
+    const aDay = perDay(item);
+    const sold = aDay ? 0 : (item.sold ?? 0);
     const problem =
       price === null
         ? t("editErrPrice")
         : left === undefined || (left !== null && left + sold > STOCK_MAX)
           ? t(weighed(item.unit) ? "editErrSteps" : "editErrWhole", { step: quantity(item.unit, item.step) })
           : null;
-    return { price, stock: totalOf(sold, left ?? null), problem, per };
+    // (none a day is none there is; without a count there's nothing to put back in the mornings)
+    const stock = aDay ? (left === 0 ? (item.sold ?? 0) : null) : totalOf(sold, left ?? null);
+    return { price, stock, daily: aDay ? left || null : stock === null ? null : (item.daily ?? null), problem, per, aDay };
   });
   const set = (at: number, more: Partial<(typeof typed)[number]>) => setTyped(typed.map((one, n) => (n === at ? { ...one, ...more } : one)));
   function done() {
@@ -404,7 +408,7 @@ function BulkSheet({ items, onSave, onClose }: { items: ItemDraft[]; onSave: (it
       const price = rows[at].price ?? item.price;
       const compareAt = item.compareAt != null && item.compareAt > price ? item.compareAt : null;
       const sale = item.sale && item.sale.price < price ? item.sale : null;
-      return { ...item, price, compareAt, sale, stock: rows[at].stock, ...(rows[at].stock === null ? { daily: null } : {}) };
+      return { ...item, price, compareAt, sale, stock: rows[at].stock, daily: rows[at].daily };
     }));
   }
   return (
@@ -420,7 +424,7 @@ function BulkSheet({ items, onSave, onClose }: { items: ItemDraft[]; onSave: (it
                 <input type="text" name={`bulk-price-${at}`} inputMode="decimal" maxLength={9} autocomplete="off" value={typed[at].price} aria-invalid={tried && rows[at].problem ? "true" : undefined} onInput={(event) => set(at, { price: event.currentTarget.value })} />
               </label>
               <label class="field">
-                <span class="field-label">{t("bulkStock", { unit: unitName(item.unit) })}</span>
+                <span class="field-label">{t(rows[at].aDay ? "perDayStock" : "bulkStock", { unit: unitName(item.unit) })}</span>
                 <input type="text" name={`bulk-stock-${at}`} inputMode="decimal" maxLength={9} autocomplete="off" placeholder={t("bulkNoLimit")} value={typed[at].stock} aria-invalid={tried && rows[at].problem ? "true" : undefined} onInput={(event) => set(at, { stock: event.currentTarget.value })} />
               </label>
             </div>
@@ -658,7 +662,8 @@ function ItemSheet({ slug, tax, kind, ai, cover, daily, plan, item, from, previo
     step: was?.step ?? previous?.step ?? WEIGHED_STEPS.lb[0],
     least: was && weighed(was.unit) && was.least !== was.step ? quantity(was.unit, was.least) : "",
     // (what's there now: what's ordered of it is off already)
-    stock: was ? leftText(was.unit, nowOf(was.stock, was.sold ?? 0)) : "",
+    // (or, where buyers book a time, how much there is for each day: 每天最多做几份, T156)
+    stock: was ? leftText(was.unit, plan && was.daily != null ? was.daily : nowOf(was.stock, was.sold ?? 0)) : "",
     daily: was?.daily == null ? "" : quantity(was.unit, was.daily),
     perBuyer: was?.perBuyer == null ? "" : quantity(was.unit, was.perBuyer),
     case: was?.case == null ? "" : quantity(was.unit, was.case),
@@ -794,9 +799,11 @@ function ItemSheet({ slug, tax, kind, ai, cover, daily, plan, item, from, previo
   // counted things come one at a time; a counted item that was made needing more keeps that
   const least = byWeight ? (typed.least.trim() ? readAmount(typed.least) : step) : item && !weighed(item.unit) ? item.least : MILLI;
   const left = readLeft(typed.stock, unit, step);
-  const stock = totalOf(sold, left ?? null);
   const everyDay = daily && dailyOn && left != null;
-  const each = everyDay ? readLeft(typed.daily, unit, step) : null;
+  // (每天最多做几份, T156: what's written is for each day, by the day it's picked up; it isn't counted down)
+  const aDay = everyDay && plan !== null;
+  const stock = aDay ? null : totalOf(sold, left ?? null);
+  const each = aDay ? left : everyDay ? readLeft(typed.daily, unit, step) : null;
   const perBuyer = typed.perBuyer.trim() ? readAmount(typed.perBuyer) : null;
   const size = typed.case.trim() ? readAmount(typed.case) : null;
   const inSteps = t(byWeight ? "editErrSteps" : "editErrWhole", { step: quantity(unit, step) });
@@ -814,8 +821,8 @@ function ItemSheet({ slug, tax, kind, ai, cover, daily, plan, item, from, previo
     salePrice: !selling ? null : salePrice === null || salePrice < 1 ? t("editErrPrice") : price !== null && salePrice >= price ? t("editErrSale") : null,
     saleTimes: !selling ? null : saleFrom === null || saleUntil === null ? t("editErrSaleTimes") : saleUntil <= saleFrom ? t("editErrSaleOrder") : saleUntil - saleFrom > SALE_MAX_MS ? t("editErrSaleLong") : saleUntil <= Date.now() ? t("editErrSalePast") : null,
     least: least !== null && least >= step && least <= QTY_MAX && least % step === 0 ? null : inSteps,
-    stock: left === undefined || (stock !== null && stock > STOCK_MAX) ? inSteps : null,
-    daily: !everyDay || (each && each >= step) ? null : inSteps,
+    stock: left === undefined || (aDay && !left) || (stock !== null && stock > STOCK_MAX) ? inSteps : null,
+    daily: !everyDay || aDay || (each && each >= step) ? null : inSteps,
     perBuyer: !typed.perBuyer.trim() ? null : perBuyer === null || perBuyer > QTY_MAX || perBuyer % step !== 0 ? inSteps : least !== null && perBuyer < least ? t("editErrPerBuyerLow") : null,
     case: !typed.case.trim() ? null : size === null || size > STOCK_MAX || size % step !== 0 ? inSteps : size <= step ? t("editErrCaseSmall") : null,
     meal: !mealOn || byWeight || mealLines !== null ? null : t("editErrMeal"),
@@ -927,7 +934,7 @@ function ItemSheet({ slug, tax, kind, ai, cover, daily, plan, item, from, previo
         <Field label={unit === "g" ? t("priceGrams") : unit === "each" ? t("priceEach") : t("pricePer", { per: unitName(unit) })} problem={wrong.price}>
           <input type="text" name="item-price" inputMode="decimal" maxLength={9} autocomplete="off" placeholder="12.50" value={typed.price} aria-invalid={wrong.price ? "true" : undefined} onInput={(event) => set({ price: event.currentTarget.value })} />
         </Field>
-        <Field label={unit === "each" ? t("gdStock") : t("editStock", { unit: unitName(unit) })} problem={wrong.stock} hint={sold > 0 ? t("editStockSold", { sold: amountOf(unit, sold) }) : t("editStockHint")}>
+        <Field label={aDay ? t("perDayStock", { unit: unitName(unit) }) : unit === "each" ? t("gdStock") : t("editStock", { unit: unitName(unit) })} problem={wrong.stock} hint={aDay ? undefined : sold > 0 ? t("editStockSold", { sold: amountOf(unit, sold) }) : t("editStockHint")}>
           <input type="text" name="item-stock" inputMode="decimal" maxLength={10} autocomplete="off" value={typed.stock} aria-invalid={wrong.stock ? "true" : undefined} onInput={(event) => set({ stock: event.currentTarget.value })} />
         </Field>
       </div>
@@ -938,7 +945,7 @@ function ItemSheet({ slug, tax, kind, ai, cover, daily, plan, item, from, previo
       )}
       {/* 每天自动补 (T126): once how much there is has been written, and only of what's sold any day */}
       {daily && left != null && !paused && (
-        <DailyTick unit={unit} on={dailyOn} typed={typed.daily} problem={wrong.daily} onTick={(on) => {
+        <DailyTick unit={unit} times={plan !== null} on={dailyOn} typed={typed.daily} problem={wrong.daily} onTick={(on) => {
           setDailyOn(on);
           if (on && !typed.daily.trim()) set({ daily: left ? typed.stock.trim() : "" });
         }} onType={(text) => set({ daily: text })} />

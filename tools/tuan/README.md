@@ -496,7 +496,7 @@ from it and the `sold` it saw, so an order that comes in while they type comes o
 * **每天早上自动补货** (`items.daily`, `0088_waits.sql`): a shop's own good that's made every morning is there
   again every morning, as much of it as ticked, whatever was left: the timer's first run of the day on
   Vancouver's clock (`fillDaily`). Sold out before then, its page says 今天的卖完了 and how much there is
-  tomorrow. 先不卖 stops it.
+  tomorrow. 先不卖 stops it. (Where buyers book a time it's so much for each day instead: 每天最多做几份, below.)
 * **到货告诉我** (`ui/Wait.tsx`, `src/server/stock.ts`, the table `waits`): where the + was, on what's sold out. A row
   a phone, with where it can be told if it said yes, and nobody's name. When it can be had again (the stock
   sheet says so at once, by day; else the timer's next run), the phones that asked first are told, as many as
@@ -1889,6 +1889,25 @@ group buy's goods are all had on its own days, so they have none.
 - **Goods never had on the same day** make an order each: checkout asks which day's first (`apart`: what goes together,
   the most first), the rest stays in the cart, and the order's page leads on to the next one.
 - **Where no times are booked** the days are said, in the cart and at checkout, and the shop and the buyer settle one.
+
+### 每天最多做几份
+
+Where buyers book a time, a shop can say how much of a good it makes for each day (T156, 2026-12-25), and it's counted by the
+day an order is **for**, not by the day it's placed: ten pots of soup for Saturday are gone when ten are ordered for
+Saturday, and Sunday's ten are still there. Nobody restocks anything.
+
+- **One number and a tick** (每天都有这么多, `ui/Daily.tsx`), in the good's sheet, on the stock sheet and in 一起改: the number is
+  for each day. In the table such a good has no `stock` and so much `daily` (`perDay` in `src/engine/days.ts`). One that has both is
+  restocked in the mornings (T126), which is what the tick means where no times are booked: there an order has no day.
+  A good that was restocked in the mornings before its shop took bookings goes on so until its merchant saves it again. When a
+  shop stops taking bookings, each such good has its day's amount there now, and again every morning (`readDailies`).
+- **What's counted** (`heldFor`): the orders that stand, by the day of their time; one that's posted needs no time and counts on
+  the day it was placed; one the shop wrote down without a time counts for no day. The order being changed is left out.
+  It's checked before an order goes in (`dayfull`, with what's left) and again as it does (`roomThatDay`), so two at once
+  can't both have the last.
+- **Buyers** see 每天 10 份 and, on the good's page, the days with few left or none; checkout offers the days with enough of
+  everything for the amounts in the cart, and says which days are short of what. A day that fills up while somebody types is
+  said, and the days are read again. A good that's full on every day that can be booked can't be put in the cart.
 
 ## 收款对账
 

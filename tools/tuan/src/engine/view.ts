@@ -5,6 +5,7 @@ import { goodTaxes } from "./tax";
 import { announcedNow } from "./announce";
 import { awaySaid, type Away } from "./away";
 import { healthOf } from "./badges";
+import { perDay } from "./days";
 import { slotDays, slotOf } from "./slots";
 import type { BuyerOrder, OfferPage, OfferState, OrderPage, RosterRow, ShopCard } from "../api";
 import { couponsOf, hasCodes, spendSteps } from "./deals";
@@ -34,8 +35,9 @@ export const ROSTER_SHOWN = 100;
 const taxedOf = (taxed: number) => (taxed ? { taxed } : {});
 
 /** The group buy's own page. `standing`: its orders that stand, the latest of them at least (ROSTER_SHOWN), in the order they came; `uses`: how many of them have each code; `orders`: how many stand in all. */
-export function offerPage(book: OfferBook, standing: readonly RosterEntry[], now: number, uses: Readonly<Record<string, number>> = {}, slotTaken: ReadonlyMap<number, number> = new Map(), sold: ReadonlyMap<string, number> = new Map(), orders = standing.length): OfferPage {
+export function offerPage(book: OfferBook, standing: readonly RosterEntry[], now: number, uses: Readonly<Record<string, number>> = {}, slotTaken: ReadonlyMap<number, number> = new Map(), sold: ReadonlyMap<string, number> = new Map(), orders = standing.length, /** how much of each such good its orders hold for a day (T156) */ held: ReadonlyMap<string, ReadonlyMap<string, number>> = new Map()): OfferPage {
   const { shop, offer } = book;
+  const shelf = offer.kind === "store";
   const roster: RosterRow[] = offer.roster === "off" ? [] : standing.map((order) => ({ seq: order.seq, name: (offer.roster === "names" && order.name) || null, pieces: order.pieces }));
   return {
     shop: cardOf(shop, now),
@@ -64,10 +66,11 @@ export function offerPage(book: OfferBook, standing: readonly RosterEntry[], now
       ...(item.meal?.length ? { meal: item.meal } : {}),
       // (税, T73: what it's charged, as the merchant ticked it or as the shop's way has it)
       ...taxedOf(goodTaxes(item.taxed, shop.pays?.tax, shop.kind)),
-      // (每天自动补, T126: sold out today, it says when there's more)
-      ...(item.daily && offer.kind === "store" && item.stock !== null ? { daily: item.daily } : {}),
+      // (每天自动补, T126: sold out today, it says when there's more; 每天最多做几份, T156: what's left on the days some is spoken for)
+      ...(item.daily && shelf ? { daily: item.daily } : {}),
+      ...(shelf && perDay(item) && held.has(item.id) ? { leftOn: Object.fromEntries([...held.get(item.id)!].map(([day, qty]) => [day, Math.max(0, item.daily! - qty)])) } : {}),
       // (哪几天有, T155)
-      ...(item.days && offer.kind === "store" ? { days: item.days } : {}),
+      ...(item.days && shelf ? { days: item.days } : {}),
       // (已售: the orders at its shop that had a good of its name, from any group buy)
       ordered: sold.get(item.name) ?? 0,
     })),

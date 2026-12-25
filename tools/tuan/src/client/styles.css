@@ -1957,9 +1957,10 @@ a.shop-name {
   font-weight: 700;
   white-space: nowrap;
 }
+/* (small words on a tint: an ink a little deeper than on paper, so they can be read, 4.5 to 1) */
 .item-tag-warn {
   background: color-mix(in oklab, var(--color-warning) 18%, var(--color-surface));
-  color: var(--gel-ink);
+  color: color-mix(in oklab, var(--gel-ink) 92%, var(--night));
 }
 /* a kept good come back in stock (Me.tsx): good news, in green */
 .item-tag-back {
@@ -5865,7 +5866,7 @@ button.choice .choice-what {
 }
 .item-tag-deal {
   background: color-mix(in oklab, var(--stop) 14%, var(--color-surface));
-  color: var(--danger-ink);
+  color: color-mix(in oklab, var(--danger-ink) 90%, var(--night));
 }
 /* 限时特价 (Sale.tsx): its word on a row and on a tile's picture, and a band on a good's page and in
    its details counting down to the second; one to come is said quietly */
