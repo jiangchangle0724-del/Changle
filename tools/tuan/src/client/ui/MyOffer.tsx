@@ -17,6 +17,7 @@ import { ordersCsv, type CsvWords } from "../../engine/csv";
 import { ORDER_RE, tidyOrderCode } from "../../engine/ids";
 import { ISSUE_REPLY_MAX, type Issue, type IssueAnswer } from "../../engine/issue";
 import { groupEarned } from "../../engine/cost";
+import type { Weekly } from "../../engine/rolls";
 import { saidPaidIn, type TalkState } from "../../engine/talk";
 import { can, sheetOrder, type MerchantOrder } from "../../engine/helpers";
 import { hereFirst, waitingHere } from "../../engine/here";
@@ -39,7 +40,7 @@ import type { PosterParts } from "./poster";
 import { PosterView } from "./PosterView";
 import { posterHeading, posterItem, ShopPoster } from "./ShopPoster";
 import { XhsButton, XhsSheet } from "./XhsSheet";
-import { IconAgain, IconBox, IconChat, IconDots, IconDownload, IconEdit, IconEye, IconLink, IconLock, IconOpen, IconPhone, IconPoster, IconPrint } from "./icons-my";
+import { IconAgain, IconBox, IconChat, IconDots, IconDownload, IconEdit, IconEye, IconLink, IconLock, IconOpen, IconPhone, IconPoster, IconPrint, IconWeekly } from "./icons-my";
 import { onBody } from "./onbody";
 import { EarnedCard, useCosts } from "./Earned";
 import { useOwed } from "./OwedDoor";
@@ -49,6 +50,7 @@ import { notNews } from "./Desk";
 import { useWrite } from "./WriteDoor";
 import { useSoon } from "./soon";
 import { TalkStrip } from "./TalkStrip";
+import { WeeklyStrip, weekToast } from "./EveryWeek";
 import { BackLink, offerState, useMerchant, onReturn, stateLine, stateWord, troubleOf, TroublePanel } from "./My";
 import { ding, DingRow } from "./ding";
 import { dingOn } from "../api";
@@ -457,6 +459,19 @@ export function MyOfferView({ offerId }: { offerId: string }) {
     setOpening(false);
     return done;
   }
+  /** 每周都开 (T154): turned on, a week left out, or no more of them. */
+  async function everyWeek(weekly: Weekly | null) {
+    setBusy("offer");
+    try {
+      const got = await moveOffer(offerId, { do: "weekly", weekly });
+      skew.current = got.now - Date.now();
+      setPage(got);
+      setToast(weekToast(got, !!page?.offer.weekly));
+    } catch (e) {
+      setToast(t(e instanceof ApiFail && e.code === "network" ? "netDown" : "failed"));
+    }
+    setBusy(null);
+  }
   /** 现在截单 (暂停接单): done at once, and the toast takes it back for five seconds (it tells no one: open again, it's as it was). */
   async function closeNow() {
     if (!(await turn("close"))) return;
@@ -806,6 +821,12 @@ export function MyOfferView({ offerId }: { offerId: string }) {
               <span>{t("editAgain")}</span>
             </a>
           )}
+          {goods && !store && !offer.weekly && (state === "open" || state === "soon") && (
+            <button type="button" class="act" disabled={busy !== null} onClick={() => void everyWeek({ opens: null })}>
+              <IconWeekly />
+              <span>{t("weeklyTag")}</span>
+            </button>
+          )}
           {/* (an example shop's is tried on 订单, whose list takes it) */}
           {handle && state !== "draft" && !lookingAt() && (
             <button type="button" class="act" aria-busy={write.coming ? "true" : undefined} onClick={write.open}>
@@ -823,6 +844,8 @@ export function MyOfferView({ offerId }: { offerId: string }) {
         </div>
         </>}
       </section>
+
+      {!store && <WeeklyStrip page={{ ...page, now }} may={goods} full={showTools} busy={busy !== null} onSet={(weekly) => void everyWeek(weekly)} />}
 
       {showTools && <>
       {/* buyers were told the goods are in: what they read, a note for the group, a change of words, or taking it back */}

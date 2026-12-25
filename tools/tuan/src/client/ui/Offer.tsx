@@ -28,7 +28,7 @@ import { shutLast, signedIn, signInAt, signInFirst } from "../../../../../site/s
 import { address, flip, go, replaceAddress } from "../nav";
 import { pushStep } from "../step";
 import { turnOf } from "../turn";
-import { ApiFail, booted, type Cart, mergeCart, most, settle, takePreview, changeOrder, claimCoupon, claimedCoupons, fromOf, getGood, getOffer, getOrder, getOrderHere, handOver, keepFrom, lookMine, myOrders, newKey, photoUrl, placeOrder, rememberOrder, removeOrdered, saveCart, savedCart, savedMe, saveMe, sourceOf, tailOf, fromTop } from "../api";
+import { ApiFail, booted, type Cart, mergeCart, most, settle, takePreview, changeOrder, claimCoupon, claimedCoupons, fromOf, getGood, getOffer, getOrder, getOrderHere, handOver, keepFrom, linesHere, lookMine, myOrders, newKey, photoUrl, placeOrder, rememberOrder, removeOrdered, saveCart, savedCart, savedMe, saveMe, sourceOf, tailOf, fromTop } from "../api";
 import { amountOf, getLang, leftText, slotDayWords, slotWords, soldWords, t, whenText } from "../i18n";
 import { flyToCart, growInto } from "./fly";
 import { tick as felt } from "./haptic";
@@ -38,7 +38,7 @@ import { firstFree, Slip } from "./Slip";
 import { DemoBanner, InviteFrom, SmallPicture, useInvite } from "./ShopParts";
 import { TicketHead } from "./Ticket";
 import { GoodGone, GoodPage } from "./GoodPage";
-import { Opening } from "./Opens";
+import { NextOne, Opening } from "./Opens";
 import { Nowhere } from "./NotFound";
 import { Options } from "./Options";
 import { heardNow, SaleBand, SaleTag } from "./Sale";
@@ -108,7 +108,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
     if (!changeCode) return savedCart(offerId);
     return resume?.cart ?? (changing ? quantities(changing) : {});
   });
-  const [again, setAgain] = useState(() => !changeCode && query.get("go") === "again" ? takePreview(offerId) : null);
+  const [sent, setAgain] = useState(() => !changeCode && query.get("go") === "again" ? takePreview(offerId) : null);
   const previewClosed = useRef(false);
   const [checking, setChecking] = useState(false);
   const [notice, setNotice] = useState<"failed" | "againReview" | "againPriceReview" | null>(null);
@@ -245,7 +245,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
 
   // what the cart holds is kept to what can be ordered now (something may have sold out since)
   useEffect(() => {
-    if (!page || again) return;
+    if (!page || sent) return;
     const fit = mergeCart(cart, {}, page.items, held);
     if (JSON.stringify(fit) !== JSON.stringify(cart)) setCart(fit);
   }, [page, held]);
@@ -373,6 +373,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
   const away = store && !open && isAway(page.shop.away, now) ? page.shop.away : null;
   const stateLine = page.offer.state === "paused" ? t("paused") : away ? awayWords(away, now) : store ? t(open ? "storeOpen" : "storePaused") : open ? `${t("closesAt", { when: whenText(page.offer.closesAt) })} · ${t("closesIn", { left: leftText(page.offer.closesAt - now) })}` : soon !== null ? `${t("opensSoon")} · ${t("opensAt", { when: whenText(soon) })}` : t("closed");
   const shutLine = page.offer.state === "paused" ? t("pausedLine") : away ? t("restShelf") : store ? t("storePausedLine") : soon !== null ? t("opensLine") : t("closedLine");
+  const again = sent && linesHere(sent, page.items);
   const requested = again ? Object.fromEntries(again.map((line) => [line.itemId, line.qty])) : {};
   const available = again && open ? mergeCart({}, requested, page.items) : {};
   const proposed = again || direct ? mergeCart(cart, available, page.items) : cart;
@@ -779,9 +780,10 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
             <IconNext size={14} />
           </a>
           {page.offer.roster !== "off" && page.orders > 0 && !changing && (
-            <button type="button" class="joined" aria-label={t("joined", { n: page.orders })} onClick={() => document.getElementById("roster")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" })}>
+            <button type="button" class="joined" onClick={() => document.getElementById("roster")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" })}>
               <Faces rows={page.roster} />
               {t("joinedCount", { n: page.orders })}
+              <span class="hidden-words">{t("joinedSee")}</span>
             </button>
           )}
         </div>
@@ -802,8 +804,16 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
             <p class={`state ${open ? "state-open" : "state-shut"}`}>
               <IconClock />
               {stateLine}
+              {open && page.offer.weekly && <span class="item-tag">{t("weeklyTag")}</span>}
             </p>
             {!open && <p class="hint">{shutLine}</p>}
+            {!changing && page.next && <NextOne offerId={page.offer.id} next={page.next} say={(text) => setToast({ text })} />}
+            {/* (an old link in a group chat: nothing to order here, so on to where there may be) */}
+            {!changing && !store && page.offer.state === "closed" && !page.next && (
+              <a class="btn btn-quiet btn-block" href={`${BASE}/s/${page.shop.slug}`}>
+                {t("nextShop")}
+              </a>
+            )}
           </>
         )}
         {/* (days off to come, T112: it takes orders till then) */}

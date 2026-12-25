@@ -25,6 +25,7 @@ import { ITEMS_MAX, MONEY_MAX, OFFER_NOTE_MAX, OPEN_FOR_MAX_MS, PHOTOS_MORE, PLA
 import { MULTI_CHOICES, multiKey, type Multi } from "../../engine/multi";
 import { aloneCents, MEAL_LINES_MAX, MEAL_NAME_MAX, MEAL_QTY_MAX, type MealLine } from "../../engine/meal";
 import { SALE_MAX_MS, type Sale } from "../../engine/sale";
+import type { Weekly } from "../../engine/rolls";
 import { readSlotPlan, SLOT_LENGTHS, slotDays, type SlotPlan } from "../../engine/slots";
 import { fromField, toField } from "../../engine/time";
 import { autoTitle, isAutoTitle } from "../../engine/title";
@@ -39,6 +40,7 @@ import { IconBell, IconCheck, IconClose, IconCopy, IconNext, IconPhoto, IconPlus
 import { DailyTick } from "./Daily";
 import { codeTerms, multiText, spendText } from "./Deals";
 import { DoorField } from "./DoorField";
+import { WeeklyPart } from "./EveryWeek";
 import { sendPhoto } from "./photos";
 import { photoProblem } from "./photos-my";
 import { useSoon } from "./soon";
@@ -139,6 +141,9 @@ interface Draft {
   /** 预约时间 (src/engine/slots.ts): whether buyers book a time; the plan stays while it's off, for turning it on again */
   slotsOn?: boolean;
   slotPlan?: SlotPlan;
+  /** 每周都开 (T154, src/engine/rolls.ts), or none; and the one it was started from (再开一团), whose page leads to it */
+  weekly?: Weekly | null;
+  from?: string;
 }
 
 function changeName(field: string): string {
@@ -178,6 +183,9 @@ function draftFrom(doc: MyOfferDoc, fresh: boolean): Draft {
     deals: doc.deals,
     slotsOn: doc.offer.slots != null,
     slotPlan: doc.offer.slots ?? undefined,
+    // (a week left out was left out after that one)
+    weekly: doc.offer.weekly && fresh ? { opens: doc.offer.weekly.opens } : doc.offer.weekly ?? null,
+    ...(fresh && doc.offer.kind === "group" ? { from: doc.offer.id } : {}),
   };
 }
 
@@ -192,7 +200,7 @@ const wordsOf = (draft: Draft | null): string =>
   );
 
 const written = (draft: Draft): boolean => draft.title.trim() !== "" || draft.note.trim() !== "" || draft.items.length + draft.points.length + draft.rules.length > 0 ||
-  !!draft.opens || !!draft.slotsOn || !!draft.deals?.length || draft.roster !== "names";
+  !!draft.opens || !!draft.slotsOn || !!draft.weekly || !!draft.deals?.length || draft.roster !== "names";
 /** What this phone kept of a group buy that wasn't sent, if it still looks like one. */
 function kept(slug: string): Draft | null {
   const draft = savedDraft<Draft>(slug);
@@ -1747,6 +1755,8 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
       rules: draft.rules.map(({ used: _used, ...rule }) => rule),
       deals: draft.deals,
       slots,
+      weekly: draft.weekly ?? null,
+      ...(draft.from && { from: draft.from }),
     };
     return { doc };
   }
@@ -1953,6 +1963,10 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
         </>
       )}
       {!mayTime(Date.now()) && originalOpen !== null && <p class="hint">{t("opensOpened", { when: whenText(originalOpen) })}</p>}
+      {/* 每周都开 (T154); one that has closed has had its next, or gets it from its own page */}
+      {(fresh || status === "draft" || (originalClose ?? 0) > Date.now()) && (
+        <WeeklyPart weekly={draft.weekly ?? null} onChange={(weekly) => setDraft({ ...draft, weekly })} title={titleOf(draft)} goods={draft.items.map((item) => item.name)} closesAt={fromField(draft.closes)} now={Date.now()} />
+      )}
     </>
   );
   const places = draft && (
@@ -2224,7 +2238,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
                   <li>
                     <button type="button" class="row-btn" onClick={() => go(2)}>
                       <span class="mine-what">
-                        <strong>{[draft.opens && fromField(draft.opens) !== null ? t("wizOpens", { when: whenText(fromField(draft.opens)!) }) : "", fromField(draft.closes) !== null ? t("wizCloses", { when: whenText(fromField(draft.closes)!) }) : t("wizNoCloses")].filter(Boolean).join(" · ")}</strong>
+                        <strong>{[draft.opens && fromField(draft.opens) !== null ? t("wizOpens", { when: whenText(fromField(draft.opens)!) }) : "", fromField(draft.closes) !== null ? t("wizCloses", { when: whenText(fromField(draft.closes)!) }) : t("wizNoCloses"), draft.weekly ? t("weeklyTag") : ""].filter(Boolean).join(" · ")}</strong>
                         <span class="hint">{t("wizWays", { p: draft.points.length, r: draft.rules.length })}</span>
                       </span>
                       <IconNext />

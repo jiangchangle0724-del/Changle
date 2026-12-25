@@ -126,7 +126,7 @@ test("a class is said once: two things that share a name take on each other's lo
 // src/client/i18n-run.ts, 把接龙搬过来's in src/client/i18n-paste.ts, 帮人开店's in src/client/i18n-give.ts, 袋子标签's in
 // src/client/i18n-labels.ts, 记一单's in src/client/i18n-write.ts, 贴名单's in
 // src/client/i18n-chain.ts, 催付款's in src/client/i18n-owe.ts, an order's as a picture (T149) in src/client/i18n-bill.ts, 成本's (T151) in
-// src/client/i18n-cost.ts, and 要备的货's (T152) in src/client/i18n-prep.ts.
+// src/client/i18n-cost.ts, 要备的货's (T152) in src/client/i18n-prep.ts, and 每周都开's (T154) in src/client/i18n-week.ts.
 const wordFiles = {
   buyer: ["../src/client/i18n.ts", "STRINGS"],
   merchant: ["../src/client/i18n-my.ts", "MY_STRINGS"],
@@ -150,6 +150,7 @@ const wordFiles = {
   bill: ["../src/client/i18n-bill.ts", "BILL_STRINGS"],
   cost: ["../src/client/i18n-cost.ts", "COST_STRINGS"],
   prep: ["../src/client/i18n-prep.ts", "PREP_STRINGS"],
+  week: ["../src/client/i18n-week.ts", "WEEK_STRINGS"],
 };
 const words = Object.fromEntries(
   Object.entries(wordFiles).map(([who, [path, name]]) => {
@@ -256,6 +257,7 @@ test("a buyer's page asks only for words it downloads, and a merchant's word is 
   assert.deepEqual(asked(words.paste.keys, but("ui/PasteSheet.tsx", "ui/PhotoCells.tsx", "ui/PictureSheet.tsx")), [], "move these: they come with the sheet that says them");
   assert.deepEqual(asked(words.cost.keys, but("ui/CostSheet.tsx")), [], "move these to i18n-my.ts: they come with the sheet that says them");
   assert.deepEqual(asked(words.prep.keys, but("ui/PrepSheet.tsx")), [], "move these to i18n-my.ts: they come with the sheet that says them");
+  assert.deepEqual(asked(words.week.keys, but("ui/EveryWeek.tsx")), [], "move these to i18n-my.ts: they come with the parts that say them");
   assert.deepEqual(asked(words.give.keys, but("ui/Give.tsx", "ui/Take.tsx", "ui/TakeShop.tsx")), [], "move these: they come with 帮人开店's own pages");
   assert.deepEqual(asked(Object.entries(words).filter(([who]) => who !== "buyer" && who !== "table").flatMap(([, { keys }]) => keys), table), [], "a table's page asks for a word it never downloads");
 });

@@ -36,6 +36,7 @@ import type { Growth } from "./engine/growth";
 import type { Report, ReportGood } from "./engine/report";
 import type { PickupMatch, PickupWindow } from "./engine/areas";
 import type { SlotDay } from "./engine/slots";
+import type { Weekly } from "./engine/rolls";
 import type { DeskOrder } from "./engine/desk";
 import type { Pulse } from "./engine/pulse";
 import type { SeatWanted } from "./engine/seats";
@@ -211,7 +212,7 @@ export interface RosterRow {
 export interface OfferPage {
   shop: ShopCard;
   /** `opensAt`: 定时开团, when it starts taking orders, while that's still ahead (else null) */
-  offer: { id: string; kind: OfferKind; title: string; note: string; closesAt: number; opensAt: number | null; state: OfferState; roster: Roster; arrived: Arrived | null };
+  offer: { id: string; kind: OfferKind; title: string; note: string; closesAt: number; opensAt: number | null; state: OfferState; roster: Roster; arrived: Arrived | null; /** 每周都开 (T154): there's one every week */ weekly?: true };
   items: PublicItem[];
   points: PickupPoint[];
   rules: DeliveryRule[];
@@ -226,6 +227,8 @@ export interface OfferPage {
   orders: number;
   /** 预约时间: the times that can be booked now, by day (full ones said so); null when there are none to pick */
   slots: SlotDay[] | null;
+  /** 下一团 (T154): one that has closed says where to go on: the one of its series that's on, or up and still to open (`opensAt`); `id` null: it comes by itself, about then */
+  next?: { id: string | null; closesAt: number; opensAt: number | null };
   /** the server's clock, for the countdown */
   now: number;
 }
@@ -1392,6 +1395,8 @@ export interface OrderPage {
   asked?: AskedQuestion[];
   /** 订单留言 (T144, on the buyer's own page): whether they and the shop may still write on it, and where that stands (null: nothing's been written) */
   talk?: { open: boolean; state: TalkState | null };
+  /** 下一团 (T154): its group buy has closed, and the one of the same series that takes orders now (its id), to order from again */
+  next?: string;
   /** 订单有问题 (on the buyer's own page): the problem they raised with what the shop answered, or null; and whether they may raise one now */
   issue?: Issue | null;
   mayIssue?: boolean;
@@ -1418,6 +1423,9 @@ export interface MyOffer {
   closesAt: number;
   /** 定时开团: when it starts taking orders (as kept: it may have come), or null */
   opensAt: number | null;
+  /** 每周都开 (T154); and it put itself up in the last three days */
+  weekly?: true;
+  rolled?: true;
   /** orders that stand, and how many of them nobody has confirmed yet */
   orders: number;
   fresh: number;
@@ -1667,6 +1675,10 @@ export interface MyOfferPage<T extends MerchantOrder = MerchantOrder> {
   talks?: Record<string, TalkState>;
   /** 成本 (T151): what a price unit of its goods costs, by their ids, for those who see the shop's numbers; absent for the rest, and for a shop's own goods */
   costs?: Record<string, number>;
+  /** 每周都开 (T154, src/engine/rolls.ts): what the next one will be, for one that comes every week and whose next isn't up (why it waits, once this one has closed: heldOf) */
+  coming?: { title: string; closesAt: number; opensAt: number | null };
+  /** the one that came after it, by itself or by hand */
+  next?: { id: string; title: string; closesAt: number; opensAt: number | null };
   /** 开团提醒: the phones that asked to be told when it opens, while it's still to open (else 0) */
   reminders: number;
   /** 店员账号: this account's part in its shop (a helper confirms, marks paid and handed over, weighs and gives tracking numbers; the rest isn't theirs) */
@@ -1684,7 +1696,7 @@ export interface MyOfferDoc {
   revision: number;
   /** `tax`: 税和小费 (T73), what the shop charges, where it charges anything */
   shop: Pick<Shop, "slug" | "name" | "kind" | "status"> & { tax?: ShopTax };
-  offer: Pick<Offer, "id" | "kind" | "status" | "title" | "note" | "closesAt" | "opensAt" | "roster" | "slots">;
+  offer: Pick<Offer, "id" | "kind" | "status" | "title" | "note" | "closesAt" | "opensAt" | "roster" | "slots"> & { /** 每周都开 (T154) */ weekly?: Weekly | null };
   items: (Item & { used: boolean; pack?: string })[];
   /** `door`: 门牌 (T111), what only the ticket of a confirmed order says */
   points: (PickupPoint & { used: boolean; door: string })[];
@@ -1719,7 +1731,7 @@ export type OrderMove =
 
 /** What a merchant does to a group buy. */
 /** What a merchant does to a group buy: open it, close it, say the goods are in (with a line on when and where), or take that back; `opennow`: 定时开团, open one put up ahead without waiting for its time. */
-export type OfferMove = { do: "open" } | { do: "close" } | { do: "opennow" } | { do: "arrived"; note: string } | { do: "unarrived" };
+export type OfferMove = { do: "open" } | { do: "close" } | { do: "opennow" } | { do: "arrived"; note: string } | { do: "unarrived" } | { do: "weekly"; weekly: Weekly | null };
 
 /** 订单动态: an order's timeline, the oldest first, for its shop's people (src/engine/timeline.ts). */
 export interface StepsPage {

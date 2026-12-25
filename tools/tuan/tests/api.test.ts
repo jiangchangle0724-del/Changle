@@ -1124,7 +1124,7 @@ describe("changing a group buy", () => {
     // read, then someone orders the eggs, then the change that drops the eggs arrives: as the tables see it
     const { saveEdit } = await import("../src/server/store");
     await place(at, [["土鸡蛋", 1000]]);
-    const plan = { title: doc.offer.title, note: doc.offer.note, closesAt: doc.offer.closesAt, opensAt: null, roster: doc.offer.roster, publish: false, items: [], points: [], rules: [], deals: [], slots: null, gone: { items: [at.item("土鸡蛋")], points: [], rules: [] } };
+    const plan = { title: doc.offer.title, note: doc.offer.note, closesAt: doc.offer.closesAt, opensAt: null, roster: doc.offer.roster, publish: false, items: [], points: [], rules: [], deals: [], slots: null, weekly: null, gone: { items: [at.item("土鸡蛋")], points: [], rules: [] } };
     expect(await saveEdit(env.DB, at.id, plan, () => makeCode(rand, 10, true), Date.now())).toBe(false);
     expect((await page(at)).items).toHaveLength(5);
     // …and a limit set below what has just been ordered

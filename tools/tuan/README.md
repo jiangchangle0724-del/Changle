@@ -53,7 +53,7 @@ buy from, so it's in neither, and the card a link to it shows says that it's an 
 | `/tuan/my/owner` | 站长: the site's owner alone. The shops asking to open, the panel that sets a shop up and starts a group buy from a document, growth and the week's roundup. |
 | `/tuan/my/apply` | Asking to open a shop, a step at a time, the way delivery apps take a new shop in: what it does (a tile a kind, one tap and on; from the halls' page, `?book`, places people come to stand first), its name and link (the card buyers will see drawn as it's typed; a name in Latin letters gives a link to start from), how buyers reach it and pay (all of it can wait), and last a word for the site's owner and the declaration (its line, and its small print under it). A bar along the top fills a segment a step; going on, the step slides off to the left as the next comes in (a view transition), going back the other way. What's typed is kept on this phone until it's sent, the step with it. It can be filled in signed out: signing in comes last, where it's sent, and then it's sent. Sent: a tick drawn in a green circle, a burst of paper, where it stands, and the way to a first group buy (to its bookings, for a hall or a salon). An asking sent back opens at its last step, with the owner's word; an account with a shop is sent home. |
 | `/tuan/my/t/<group buy>` | A group buy for its merchant: every order (who, how to reach them, what, where it goes), marking it confirmed, paid, handed over or cancelled, writing down what the scale said, and the two sheets (what to get ready, what goes where) with a button that copies each, and every order as a spreadsheet to download (CSV: one row a line, `src/engine/csv.ts`; WeChat can't save files, so there the page says to open it in a browser). Two ways to send it on: the 接龙 text for a group chat to copy (what it is, when it closes, the link, what can still be had, and the orders so far, with names only when the group buy's page shows them: `src/engine/chain.ts`), and a poster (`src/client/ui/poster.ts`: drawn on the phone, 1080 by 1440, the first goods that fit as cards and a QR code of the link, made with `uqr`, always ink on paper whatever the page's colors; fetched only when asked for; shown by `ui/PosterView.tsx`, where in WeChat it's saved or sent by a long press, elsewhere also by a button). The new-order mail's button leads here. At the pickup point, 取货核销 finds an order by its code or its phone's last digits and shows its card, to mark it paid and handed over; a scanned pickup code opens it on that order, and the address forgets the code. |
-| `/tuan/my/new/<shop>` | Starting a group buy in a shop: its name, the goods, when it closes, where the goods go. With `?from=<group buy>` it starts from that one. What's typed is kept on the phone until it's sent. |
+| `/tuan/my/new/<shop>` | Starting a group buy in a shop: its name, the goods, when it closes, where the goods go. With `?from=<group buy>` it starts from that one, whose page then leads to it (每周都开 below). What's typed is kept on the phone until it's sent. |
 | `/tuan/my/t/<group buy>/edit` | Changing a group buy: the same page, filled in. What an order names (an item, a pickup point, a delivery area) can change but not go. Its 满减 and codes are set here too (below). |
 | `/tuan/my/s/<shop>` | What a shop says about itself, for its merchant to change: its name, what kind it is, the introduction, how to reach it, how to pay, the permit, and whether home shows the shop and its open group buys. Its address and who runs it stay with the site's owner. |
 | `/tuan/my/s/<shop>/run` | 送货: which deliveries go out this time and in what order, then a door at a time (送货路线, below). |
@@ -1836,6 +1836,38 @@ or 淘宝's 预售: `src/engine/opens.ts`, `offers.opens_at`, `0041_opens.sql`).
   one (`exact`). It's never in a calendar file, a push, a poster, the search or what's sent to be translated
   (`tests/door.test.ts` looks for it in all that anybody can read). The example shops have made-up ones.
 - **上新提醒** says one put up ahead as that: "你收藏的店有新团预告 · … · 12月12日 周六 10:00 开团".
+
+## 每周都开
+
+A group buy that comes round every week puts up its next one by itself (T154, 2026-12-25; the rules
+`src/engine/rolls.ts`, the timer's part `src/server/rolls.ts`, `offers.weekly` and `offers.series`,
+`0096_weekly.sql`; `ui/EveryWeek.tsx`, `i18n-week.ts`).
+
+- **Its merchant** ticks 每周都开 in the editor under the closing time, or taps the tile of that name on
+  the group buy's page (`{ do: "weekly", weekly: { opens, skip? } | null }`). The next one takes orders as
+  soon as this one closes, or from a day and an hour they choose (`opens`: minutes into the week on
+  Vancouver's clock); what it'll be called and when it closes and opens is shown there before it's
+  ever put up. 下周歇一次 leaves a week out, once; 不再每周开 stops it.
+- **What the next one is** (`nextInput`): the document its merchant would have sent with 再开一团, read by the
+  same readers (`readNew`, `keepNew`): the goods with their pictures, prices and limits (full again), the
+  places with their 门牌, the deals and the booking plan; a sale's days and the closing time so many weeks
+  on. The dates in its words move with it (`shiftDates`: 12月27日, 12/27, 12/27-28, 12.27周六, Dec 27,
+  2026-12-27, only those within three weeks of its closing; "1/2 磅", "$12.27" and "24/7" stay), a name
+  nobody wrote is made again from its goods and its own day, and 第 8 期 becomes 第 9 期 (`nextTitle`). A shop
+  that's off (休息几天) on the day it would close has it the week after.
+- **The timer** (`rollOffers`, every ten minutes, a couple a run) puts up the next of those that have
+  closed: once (its key is the one before it, `weekly:<id>`), at live shops, never at an example shop, and
+  not where its merchant already started one from it. Two things hold it: orders of the last one that
+  nobody has confirmed, marked paid or handed over (it's put up within ten minutes of the first that is,
+  for six days), and three in a row that nobody ordered from. The page says which
+  (`heldWhy`). A buyer never finds a group buy going on with nobody behind it.
+- **Its merchant's phones** hear 下一团开好了, and a tap opens it with the text, picture and link to send on (`?new`).
+  今天 says so too, for three days, until somebody has ordered or this phone has been there (`RolledDoor`).
+- **Buyers** see 每周都开 by the closing time. An old one's page (a link stays in a group chat for months)
+  leads to the one of its series that's on now, whether the timer put it up or its merchant did with 再开一团
+  (`from`, `seriesFrom`): 下一团开着, or when it opens; before it's up it says about when, with 开团提醒我, and the
+  phones that asked go over to the new one and hear as it opens. Where there's none, the way to the shop.
+  再来一单 on an order of the last one opens the one that's on with the same goods, found by their names (`linesHere`).
 
 ## 收款对账
 

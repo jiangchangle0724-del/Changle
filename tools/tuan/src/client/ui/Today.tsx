@@ -20,7 +20,7 @@ import { Facts, unitCount, whenIn } from "./BookCard";
 import { Cheer, cheerDue } from "./Cheer";
 import { IconCalendar, IconCheck, IconNext, IconStar, money, Phrases } from "./common";
 import { BellCard } from "./BellCard";
-import { booksOnly, Columns, CustomDoor, Desk, FloorBar, floorWord, isTaking, SaidDoor, sellsGoods, shutWord, timesText, useWide, type DeskAt } from "./Desk";
+import { booksOnly, Columns, CustomDoor, Desk, FloorBar, floorWord, isTaking, RolledDoor, SaidDoor, sellsGoods, shutWord, timesText, useWide, type DeskAt } from "./Desk";
 import { DingRow } from "./ding";
 import { IconChat, IconCoins, IconPalette, IconPoster } from "./icons-my";
 import { offerState } from "./My";
@@ -139,6 +139,7 @@ function TodayAt({ desk }: { desk: DeskAt }) {
       )}
       {!begun && steps}
       {live && !!shop.talks && <SaidDoor shop={shop} />}
+      {live && <RolledDoor shop={shop} now={now} />}
       {live && can(shop.rights, "handle") && (sold || (listed && !setup)) && <Todo pulse={shop.pulse} more={!!shop.talks} />}
       {live && <Wanted shop={shop} stock={stock} />}
       {live && <Floor shop={shop} now={now} />}

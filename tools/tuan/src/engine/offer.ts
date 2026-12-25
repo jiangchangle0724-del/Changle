@@ -1,6 +1,7 @@
 // Starting a group buy: the document a merchant sends, checked and tidied. Pure rules; the server
 // gives the parts their ids and keeps them (src/server/store.ts).
 import { readDeals, type Deal } from "./deals";
+import { readWeekly, type KeptWeekly } from "./rolls";
 import { readSlotPlan, type SlotPlan } from "./slots";
 import { readMulti } from "./multi";
 import { readSale } from "./sale";
@@ -62,6 +63,9 @@ export interface NewOffer {
   deals: Deal[];
   /** 预约时间 (src/engine/slots.ts), or none */
   slots: SlotPlan | null;
+  /** 每周都开 (src/engine/rolls.ts), or none; and the first of the ones it comes after ("" or absent: it's the first) */
+  weekly: KeptWeekly | null;
+  series?: string;
 }
 
 export type OfferError =
@@ -199,5 +203,7 @@ export function readOffer(input: unknown, now: number): ReadOffer {
   if (!Array.isArray(deals)) return { ok: false, error: "deal", at: deals.at };
   const slots = readSlotPlan(raw.slots);
   if (slots === "bad") return { ok: false, error: "slots" };
-  return { ok: true, offer: { title, note: cleanLines(raw.note, OFFER_NOTE_MAX), closesAt: raw.closesAt, opensAt, roster, open: raw.open !== false, items, points, rules, deals, slots } };
+  const weekly = readWeekly(raw.weekly);
+  if (weekly === "bad") return { ok: false, error: "bad" };
+  return { ok: true, offer: { title, note: cleanLines(raw.note, OFFER_NOTE_MAX), closesAt: raw.closesAt, opensAt, roster, open: raw.open !== false, items, points, rules, deals, slots, weekly } };
 }
