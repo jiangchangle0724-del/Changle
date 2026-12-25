@@ -594,7 +594,8 @@ export async function payOrdersOf(db: D1Database, shopId: string, since: number,
   const { results } = await db
     .prepare(
       `SELECT o.code, o.offer_id, f.kind, f.title, o.seq, o.name, o.status, o.paid_at, o.rev, o.final,
-              CASE WHEN o.paid_at IS NULL THEN ${recheck("o.code")} END AS recheck, MAX(0, MAX(0, COALESCE(o.final, o.goods + o.fee) - o.off) + o.gst + o.pst + o.tip - o.refunded) AS due, o.created_at
+              CASE WHEN o.paid_at IS NULL THEN ${recheck("o.code")} END AS recheck, MAX(0, MAX(0, COALESCE(o.final, o.goods + o.fee) - o.off) + o.gst + o.pst + o.tip - o.refunded) AS due, o.created_at,
+              (SELECT said_paid_at FROM order_talks t WHERE o.paid_at IS NULL AND t.code = o.code) AS claimed
        FROM offers f JOIN orders o ON o.offer_id = f.id WHERE f.shop_id = ? AND o.created_at >= ? ORDER BY o.created_at DESC, o.seq DESC LIMIT ?`,
     )
     .bind(shopId, since, limit)
@@ -611,6 +612,7 @@ export async function payOrdersOf(db: D1Database, shopId: string, since: number,
     amountChanged: Boolean(r.recheck),
     state: r.status === "cancelled" ? "cancelled" : r.paid_at === null ? "unpaid" : "paid",
     createdAt: num(r.created_at),
+    ...(num(r.claimed) && { claimed: num(r.claimed) }),
   }));
 }
 
@@ -619,12 +621,13 @@ export async function payOrdersOf(db: D1Database, shopId: string, since: number,
  * newest first, `limit` at most (`more`: there are more); which have a problem not settled; and where
  * the ones from before a place was kept with its order go, as their group buy has it now.
  */
-export async function deskOrdersOf(db: D1Database, shopId: string, since: number, limit: number): Promise<{ orders: Order[]; more: boolean; offers: { id: string; kind: OfferKind; title: string; roster: Roster }[]; issues: Set<string>; said: Map<string, Said>; places: Map<string, { name: string; hours: string; kind?: RuleKind }> }> {
+export async function deskOrdersOf(db: D1Database, shopId: string, since: number, limit: number): Promise<{ orders: Order[]; more: boolean; offers: { id: string; kind: OfferKind; title: string; roster: Roster }[]; issues: Set<string>; said: Map<string, Said>; claimed: Map<string, number>; places: Map<string, { name: string; hours: string; kind?: RuleKind }> }> {
   // (each group buy's newest first, as its index has them, so a store with years of orders reads no more than a page of them)
   const newest = "SELECT o.code FROM offers f CROSS JOIN orders o ON o.code IN (SELECT code FROM orders WHERE offer_id = f.id AND created_at >= ?2 ORDER BY created_at DESC LIMIT ?3) WHERE f.shop_id = ?1";
   const [orders, offers, issues, said] = await db.batch<Row>([
     // (订单留言, T144: and any whose buyer wrote and waits, however old)
-    db.prepare(`SELECT ${ORDER_COLS} FROM orders WHERE code IN (${newest} UNION SELECT code FROM order_talks WHERE shop_id = ?1 AND buyer_at > shop_seen) ORDER BY created_at DESC, seq DESC LIMIT ?3`).bind(shopId, since, limit + 1),
+    // (我付好了, T150: when the buyer of one that isn't paid said it is)
+    db.prepare(`SELECT ${ORDER_COLS}, (SELECT said_paid_at FROM order_talks t WHERE orders.paid_at IS NULL AND t.code = orders.code) AS claimed FROM orders WHERE code IN (${newest} UNION SELECT code FROM order_talks WHERE shop_id = ?1 AND buyer_at > shop_seen) ORDER BY created_at DESC, seq DESC LIMIT ?3`).bind(shopId, since, limit + 1),
     db.prepare("SELECT id, kind, title, roster FROM offers WHERE shop_id = ?").bind(shopId),
     db.prepare("SELECT i.order_code FROM issues i JOIN offers f ON f.id = i.offer_id WHERE f.shop_id = ? AND i.closed_at IS NULL").bind(shopId),
     db.prepare(FRESH_TALKS).bind(shopId),
@@ -645,6 +648,7 @@ export async function deskOrdersOf(db: D1Database, shopId: string, since: number
     offers: offers.results.map((row) => ({ id: text(row.id), kind: row.kind === "store" ? "store" : "group", title: text(row.title), roster: row.roster as Roster })),
     issues: new Set(issues.results.map((row) => text(row.order_code))),
     said: freshIn(said.results),
+    claimed: new Map(orders.results.flatMap((row) => (num(row.claimed) ? [[text(row.code), num(row.claimed)] as const] : []))),
     places,
   };
 }
@@ -2264,7 +2268,7 @@ export async function shopsOf<More>(db: D1Database, email: string, all: boolean,
       reviews: ((sum) => ({ stars: starsOf(sum?.count ?? 0, sum?.total ?? 0), count: sum?.count ?? 0, waiting: sum?.waiting ?? 0 }))(talk ? said.get(text(shop.id)) : undefined),
       questions: (talk && asked.get(text(shop.id))) || { count: 0, waiting: 0 },
       // (订单留言, T144)
-      ...((n) => (n && can(rights, "handle") ? { talks: n } : {}))(wrote.get(text(shop.id)) ?? 0),
+      ...((one) => (one && can(rights, "handle") ? { talks: one.n, ...(one.paid && { claims: one.paid }) } : {}))(wrote.get(text(shop.id))),
       // (送货路线, T115)
       ...((n) => (n && can(rights, "handle") ? { bring: { n } } : {}))(offers[at].results.reduce((sum, offer) => sum + num(offer.bring), 0)),
       ...((n) => (n && can(rights, "goods") ? { bare: n } : {}))(bare.get(text(shop.id)) ?? 0),

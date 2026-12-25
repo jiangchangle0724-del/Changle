@@ -1,4 +1,4 @@
-import type { ComponentChildren } from "preact";
+import type { ComponentChildren, Ref } from "preact";
 import { came } from "../came";
 import { track as trackEvent } from "../track";
 // An order's own page: where it is and what's next, its ticket (Ticket.tsx, T78: when, where, and the
@@ -17,9 +17,10 @@ import { lookHref } from "../look";
 import { ANSWER_MAX } from "../../engine/questions";
 import { whereTo } from "../../engine/place";
 import { dueOf } from "../../engine/summary";
+import { saidPaidIn } from "../../engine/talk";
 import { go, replaceAddress } from "../nav";
 import { answerQuestion, ApiFail, cancelOrder, copyText, getOrderHere, getTalk, keepMyRef, photoUrl, pickupIcsUrl, rememberOrder, previewCart, reviewOrder, sendTalk, tailOf, uploadReviewPhoto } from "../api";
-import { amountOf, getLang, inviteRewardText, inviteValidity, paymentHint, pickupStage, slotWords, t, whenText, type Key } from "../i18n";
+import { amountOf, getLang, inviteRewardText, inviteValidity, paymentHint, pickupStage, saidAt, slotWords, t, whenText, type Key } from "../i18n";
 import { confetti } from "./confetti";
 import { DealLines } from "./Deals";
 import { IconPresent } from "./Stamps";
@@ -192,7 +193,7 @@ function AnswerItem({ question: one, code, tail, onPage }: { question: NonNullab
 }
 
 /** A part of the order with its amount beside its title; once it's done with, folded to that line. */
-function ReceiptPanel({ title, end, folded = false, children }: { title: string; end?: string; folded?: boolean; children: ComponentChildren }) {
+function ReceiptPanel({ title, end, folded = false, at, children }: { title: string; end?: string; folded?: boolean; /** where to go to for it */ at?: Ref<HTMLElement>; children: ComponentChildren }) {
   const head = (
     <>
       <h2 class="panel-title">{title}</h2>
@@ -201,7 +202,7 @@ function ReceiptPanel({ title, end, folded = false, children }: { title: string;
   );
   if (!folded)
     return (
-      <section class="panel">
+      <section class="panel receipt-panel" ref={at}>
         <div class="row-between">{head}</div>
         {children}
       </section>
@@ -246,6 +247,7 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const pay = useRef<HTMLElement>(null);
   // 订单留言 (T144): its sheet, a script of its own
   const [talk, setTalk] = useState<typeof import("./OrderTalk") | null>(null);
   const { coming: talkComing, get: getTalkSheet } = useSoon(() => import("./OrderTalk"), !!page?.talk?.open);
@@ -413,7 +415,22 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
       setBusy(false);
     }
   }
-  const strip = said?.last && <TalkStrip who={said.fresh ? t("talkNew") : said.last.byShop ? shop.name : t("talkYou")} last={said.last} fresh={said.fresh} busy={talkComing} onOpen={openTalk} />;
+  // 我付好了 (T150): said by a tap, as a ready line of what they write to the shop (订单留言)
+  const claimed = !order.paid && !gone ? (said?.saidPaid ?? null) : null;
+  const sentAway = !shop.pays?.ways.length ? !!shop.pay : shop.pays.ways.some((way) => way !== "cash" && way !== "card");
+  const maySayPaid = writable && !order.paid && !gone && order.final !== null && sentAway;
+  async function sayPaid() {
+    setBusy(true);
+    try {
+      const got = await sendTalk(code, tail, { ready: "paid" });
+      setPage((had) => had && { ...had, talk: { open: got.open, state: { n: got.notes.length, last: got.notes[got.notes.length - 1], fresh: false, saidPaid: saidPaidIn(got.notes) } } });
+    } catch (e) {
+      setToast(t(e instanceof ApiFail && e.code === "network" ? "netDown" : "failed"));
+    } finally {
+      setBusy(false);
+    }
+  }
+  const strip = said?.last && !(claimed && said.last.ready === "paid") && <TalkStrip who={said.fresh ? t("talkNew") : said.last.byShop ? shop.name : t("talkYou")} last={said.last} fresh={said.fresh} busy={talkComing} onOpen={openTalk} />;
   const steps = track(order.status === "confirmed", order.paid, Boolean(offer.arrived), order.picked, order.how === "pickup" ? "trackPicked" : rule?.kind === "post" ? "trackSent" : "trackDelivered");
   const waits = order.final === null;
   // (as its shop counts it, src/engine/summary.ts: less what its deals took off, with its taxes and tip,
@@ -480,6 +497,13 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
           {stage.line && <Lines key={stage.line} class="stage-line" text={stage.line} />}
           {!gone && rule?.kind === "post" && order.picked && !order.receivedAt && (
             <button type="button" class="btn btn-primary" disabled={busy || kept} onClick={() => void gotParcel()}>{t("gotParcel")}</button>
+          )}
+          {/* (what's next is to pay, and how is a screen below on a phone: T150) */}
+          {maySayPaid && !claimed && !page.amountChanged && order.status === "confirmed" && (
+            <button type="button" class="btn btn-primary btn-sm stage-pay" onClick={() => pay.current?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })}>
+              {t("payHowMuch", { m: money(due) })}
+              <IconDown size={16} />
+            </button>
           )}
         </div>
         {page.run && !order.picked && <Road {...page.run} />}
@@ -557,7 +581,7 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
       {offer.state === "open" && (gone || received) && again}
 
       {!gone && (
-        <ReceiptPanel folded={received || order.paid} title={t(page.amountChanged ? "orderAmount" : order.paid ? "stagePaid" : "payTitle")} end={waits ? `${t("estimate")} ${money(due)}` : money(due)}>
+        <ReceiptPanel at={pay} folded={received || order.paid} title={t(page.amountChanged ? "orderAmount" : order.paid ? "stagePaid" : "payTitle")} end={waits ? `${t("estimate")} ${money(due)}` : money(due)}>
           {page.amountChanged ? (
             received && <p class="hint">{t("checkWeightPayment")}</p>
           ) : (
@@ -571,6 +595,22 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
                   <CopyButton text={order.code} label={t("copyCode")} short />
                 </div>
               </div>
+              {/* 我付好了 (T150): sent away (cash is handed over as it's picked up), the shop is told to look for it */}
+              {claimed ? (
+                <div class="i-paid" role="status">
+                  <strong>
+                    <IconCheck size={18} />
+                    {t("iPaidSaid", { when: saidAt(claimed) })}
+                  </strong>
+                  <span class="hint">{t("iPaidLine")}</span>
+                </div>
+              ) : (
+                maySayPaid && (
+                  <button type="button" class={order.status === "confirmed" ? "btn btn-primary btn-block" : "btn btn-quiet btn-block"} disabled={busy} aria-busy={busy} onClick={() => void sayPaid()}>
+                    {t("iPaid")}
+                  </button>
+                )
+              )}
             </>
           )}
         </ReceiptPanel>
@@ -730,7 +770,7 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
           was={said?.last ?? null}
           get={() => getTalk(code, tail)}
           put={(note) => sendTalk(code, tail, note)}
-          onPage={(got) => setPage((had) => had && { ...had, talk: { open: got.open, state: got.notes.length ? { n: got.notes.length, last: got.notes[got.notes.length - 1], fresh: false } : null } })}
+          onPage={(got) => setPage((had) => had && { ...had, talk: { open: got.open, state: got.notes.length ? { n: got.notes.length, last: got.notes[got.notes.length - 1], fresh: false, saidPaid: saidPaidIn(got.notes) } : null } })}
           onClose={() => setTalk(null)}
           foot={(got) =>
             shop.demo ? null : unreadLong(got) && (shop.look?.phone || shop.look?.wechat) ? (
@@ -762,25 +802,27 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
 const LIVE_MS = 20_000;
 
 /** Where an order is, in a line, and what's next: what to write, or where to go and when (the merchant's own words on it, once the goods are in). */
-function stageOf({ order, offer, rule, amountChanged, run }: OrderPage): { title: Key; line: string } {
+function stageOf({ order, offer, rule, amountChanged, run, talk }: OrderPage): { title: Key; line: string } {
+  // (说付过了, T150: it's the shop's turn)
+  const claimed = !order.paid && !!talk?.state?.saidPaid;
   if (order.status === "cancelled") return { title: "stageCancelled", line: "" };
   const post = order.how === "delivery" && rule?.kind === "post";
   if (order.picked && post) return order.receivedAt ? { title: "parcelDelivered", line: t("stageThanks") } : { title: "stageSent", line: "" };
   if (order.picked) return { title: order.how === "pickup" ? "stagePicked" : "stageDelivered", line: t("stageThanks") };
-  if (order.how === "pickup") return { title: pickupStage(order.status, !!offer.arrived), line: paymentHint(order, amountChanged) };
+  if (order.how === "pickup") return { title: pickupStage(order.status, !!offer.arrived), line: paymentHint(order, amountChanged, claimed) };
   // (送货路线, T115: the driver is on the way, and how many doors are before this one)
-  if (run) return { title: run.ahead ? "stageOut" : "stageNext", line: [run.ahead ? t("wayAhead", { n: run.ahead }) : t("stageNextLine"), paymentHint(order, amountChanged)].filter(Boolean).join(" · ") };
+  if (run) return { title: run.ahead ? "stageOut" : "stageNext", line: [run.ahead ? t("wayAhead", { n: run.ahead }) : t("stageNextLine"), paymentHint(order, amountChanged, claimed)].filter(Boolean).join(" · ") };
   if (offer.arrived) {
     const said = offer.arrived.note.trim();
     // (预约时间: the time booked, before the merchant's words; it says more than the hours)
     const booked = order.slot ? t("orderSlot", { when: slotWords(order.slot) }) : "";
-    return { title: post ? "stageArrivedPost" : "stageArrivedDelivery", line: [post ? "" : booked, said, paymentHint(order, amountChanged)].filter(Boolean).join(" · ") };
+    return { title: post ? "stageArrivedPost" : "stageArrivedDelivery", line: [post ? "" : booked, said, paymentHint(order, amountChanged, claimed)].filter(Boolean).join(" · ") };
   }
   if (amountChanged) return { title: "checkWeightPayment", line: "" };
   if (order.paid) return { title: "stageWaitGoods", line: t("stageWaitGoodsLine") };
   if (order.status === "confirmed" && order.final === null) return { title: "stageWaitWeight", line: "" };
   if (order.status === "confirmed" && order.lines.some(line => weighed(line.unit))) return { title: "stageWeightReady", line: "" };
-  if (order.status === "confirmed") return { title: "stagePay", line: "" };
+  if (order.status === "confirmed") return { title: claimed ? "stageClaimed" : "stagePay", line: "" };
   return { title: "stageWaitConfirm", line: t("stageWaitConfirmLine") };
 }
 

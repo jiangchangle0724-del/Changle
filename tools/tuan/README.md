@@ -1553,6 +1553,25 @@ of its own with its words, `i18n-owe.ts`).
 - It's copied, and pasted by the merchant: nothing is sent from here. The phone keeps when each list was last copied
   (`tuan.asked`), so nobody's asked twice in a day unawares.
 
+- Whoever says they've paid (below) isn't asked: they stand on a line of their own, 说付过的，我在核对.
+
+## 我付好了
+
+No payment goes through this site, so a buyer who has sent an e-Transfer had nobody to tell, and the shop couldn't see from its
+list who had (Steve's "继续", 2026-12-25, T150).
+
+- **The buyer** taps 我付好了，告诉店家 under how to pay, on a confirmed order (怎么付 $X at the top of the page goes there). It's
+  订单留言's ready line `paid`, kept beside the messages as well (`order_talks.said_paid_at`, `0094_said_paid.sql`), so what's
+  written after it doesn't hide it. The page then says when the shop was told. Where a shop takes only cash or cards there's no
+  button, nor while the goods are still to be weighed.
+- **The shop** has it first in 订单, after whoever's at the door, wrote or has a problem: 说付过了，核对一下
+  (`desk.ts` `saysPaid`, part `claimed`), with 收到 $X as the button. 今天 counts them apart from messages, and the phone says 第 N 单说付过了.
+  Marked paid, the message counts as answered (`sawPaid`).
+- **Not in?** 没看到，问一下 opens the messages with 还没看到你的钱，麻烦看看发到哪里了 first. Sending that takes the claim back: the order is to be paid
+  again, and the buyer's button returns.
+- 收款对账 lists those who say they've paid and whose payment isn't in what was pasted.
+- One sample order of each example shop has a buyer who says so, to be tried from its back office.
+
 ## 订单批量操作
 
 On a group buy's orders (Steve's "继续", 2026-12-04; `MyOffer.tsx`), 批量处理 puts a box on each order

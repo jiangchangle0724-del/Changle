@@ -16,6 +16,8 @@ export interface Owes {
   /** something in it is still to be weighed: what it comes to isn't known */
   weigh: boolean;
   paid: boolean;
+  /** they say they've paid, and the shop is still to find it (T150): nobody asks them again */
+  claimed?: boolean;
   lines: readonly { name: string; unit: Unit; qty: number }[];
 }
 export interface OweList extends Pick<ShopCard, "pay" | "pays"> {
@@ -41,11 +43,12 @@ function together(its: readonly Owes[]): (Omit<Owes, "n"> & { n: string })[] {
 }
 
 /** How many people that is. */
-export const unpaidIn = (its: readonly Owes[]): number => together(its.filter((one) => !one.paid)).length;
+export const unpaidIn = (its: readonly Owes[]): number => together(its.filter((one) => !one.paid && !one.claimed)).length;
 
 /** `unpaid`: only those who still have to pay, who and how much. Else everybody, with what they want and who has paid. `full`: names as they were given; or the first character of each. */
 export function oweText(list: OweList, its: readonly Owes[], { unpaid, full = true }: { unpaid: boolean; full?: boolean }): string {
-  const some = unpaid ? together(its.filter((one) => !one.paid)) : its.map((one) => ({ ...one, n: String(one.n) }));
+  const some = unpaid ? together(its.filter((one) => !one.paid && !one.claimed)) : its.map((one) => ({ ...one, n: String(one.n) }));
+  const claims = unpaid ? together(its.filter((one) => !one.paid && one.claimed)) : [];
   const pay = payWords(list);
   const head = list.title ? t(unpaid ? "owHead" : "owHeadAll", { shop: list.shop, title: list.title, n: some.length }) : t(unpaid ? "owHeadShop" : "owHeadShopAll", { shop: list.shop, n: some.length });
   return [
@@ -54,6 +57,7 @@ export function oweText(list: OweList, its: readonly Owes[], { unpaid, full = tr
       const who = { n, name: full ? name.trim() : maskName(name), m: weigh ? t("owWeigh") : money(due), goods: lines.map((line) => `${line.name} ×${qtyText(line.unit, line.qty)}`).join(t("homeAnd")) };
       return t(unpaid ? "owLine" : paid ? "owLinePaid" : "owLineGoods", who).replace(/ {2,}/g, " ");
     }),
+    ...(claims.length ? [t("owClaims", { who: claims.map(({ n, name }) => `${n}. ${full ? name.trim() : maskName(name)}`).join(t("homeAnd")) })] : []),
     ...(pay ? [t("owPay", { pay })] : []),
     ...(unpaid ? [t("owNote")] : []),
   ].join("\n");

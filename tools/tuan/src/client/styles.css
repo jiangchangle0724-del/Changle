@@ -2845,6 +2845,19 @@ html[data-merchant] .rates button.tab[aria-pressed="true"]::before {
   margin: 0;
   color: var(--color-text-2);
 }
+/* (T150: down to how it's paid, a screen below on a phone; beside it on a computer) */
+.stage-pay {
+  align-self: flex-start;
+  margin-top: var(--space-2);
+}
+.receipt-panel {
+  scroll-margin-top: calc(var(--safe-top) + var(--space-4));
+}
+@media (min-width: 900px) {
+  .stage-pay {
+    display: none;
+  }
+}
 /* kept up to date while it can still move: a small green light that beats */
 .live {
   display: inline-flex;
@@ -10139,6 +10152,17 @@ html[data-step="back"]::view-transition-new(apply-step) {
   gap: var(--space-1);
   min-width: 0;
 }
+.pay-claim {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--tap);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-tile);
+  background: color-mix(in oklab, var(--color-success) 24%, var(--color-paper));
+  color: var(--color-text);
+}
 .pay-why {
   color: var(--color-text-2);
   font-size: var(--text-sm);
@@ -16791,6 +16815,32 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
 /* 收据 (T149): the way to it, under an order's sums */
 .order-receipt {
   align-self: flex-start;
+}
+/* 我付好了 (T150): on the shop's cards, and on the buyer's own page */
+.wb-claimed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--r-field);
+  background: color-mix(in oklab, var(--color-success) 24%, var(--color-paper));
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.i-paid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-field);
+  background: color-mix(in oklab, var(--color-success) 24%, var(--color-paper));
+}
+.i-paid strong {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 /* 催付款 (T148): the same row, quieter: it's the second thing to do about the money */
 .wb-ask {
