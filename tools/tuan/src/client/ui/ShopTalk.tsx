@@ -48,6 +48,7 @@ export function useShopTalk({ likely, say, onRead }: { likely: boolean; say: (te
         onRead(on.one.code, page);
       }}
       onClose={() => setOn(null)}
+      pictures={looking ? undefined : {}}
       foot={(page) =>
         !looking && (
           <p class="talk-tell">

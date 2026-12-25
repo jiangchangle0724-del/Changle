@@ -18,7 +18,7 @@ import { ANSWER_MAX } from "../../engine/questions";
 import { whereTo } from "../../engine/place";
 import { cardIn } from "../../engine/present";
 import { dueOf } from "../../engine/summary";
-import { saidPaidIn } from "../../engine/talk";
+import { readThrough } from "../../engine/talk";
 import { go, replaceAddress } from "../nav";
 import { answerQuestion, ApiFail, cancelOrder, copyText, getOrderHere, getTalk, keepMyRef, photoUrl, pickupIcsUrl, rememberOrder, previewCart, reviewOrder, sendTalk, tailOf, uploadReviewPhoto } from "../api";
 import { amountOf, getLang, inviteRewardText, inviteValidity, paymentHint, pickupStage, saidAt, slotWords, t, whenText, type Key } from "../i18n";
@@ -33,7 +33,7 @@ import { ReviewItem } from "./Reviews";
 import { useSoon } from "./soon";
 import { TalkStrip } from "./TalkStrip";
 import { Road, Ticket, ThereAndThen } from "./Ticket";
-import { CopyButton, Ghosts, IconCheck, IconCopy, IconDown, IconShare, IconTalk, initial, Lines, MealNote, money, PayHow, qtyText, Reach, Rests, Sheet, TaxLines, Toast, TopBar, Translated, useLang, useTitle } from "./common";
+import { CopyButton, Ghosts, IconCheck, IconCopy, IconDown, IconPhoto, IconShare, IconTalk, initial, Lines, MealNote, money, PayHow, qtyText, Reach, Rests, Sheet, TaxLines, Toast, TopBar, Translated, useLang, useTitle } from "./common";
 
 /** Keep the success announcement separate from the label that returns after two seconds. */
 function OrderCopy({ text, invite = false }: { text: string; invite?: boolean }) {
@@ -253,6 +253,8 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
   const [talk, setTalk] = useState<typeof import("./OrderTalk") | null>(null);
   const { coming: talkComing, get: getTalkSheet } = useSoon(() => import("./OrderTalk"), !!page?.talk?.open);
   const openTalk = () => getTalkSheet((part) => setTalk(part), () => setToast(t("netDown")));
+  // (T162: a screenshot of what they sent, picked on this page, is in the sheet as it opens)
+  const [shots, setShots] = useState<File[]>([]);
   // 收据 (T149): the same way
   const [bill, setBill] = useState<typeof import("./BillSheet") | null>(null);
   const { coming: billComing, get: getBill } = useSoon(() => import("./BillSheet"), false);
@@ -424,7 +426,7 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
     setBusy(true);
     try {
       const got = await sendTalk(code, tail, { ready: "paid" });
-      setPage((had) => had && { ...had, talk: { open: got.open, state: { n: got.notes.length, last: got.notes[got.notes.length - 1], fresh: false, saidPaid: saidPaidIn(got.notes) } } });
+      setPage((had) => had && { ...had, talk: { open: got.open, state: readThrough(got.notes) } });
     } catch (e) {
       setToast(t(e instanceof ApiFail && e.code === "network" ? "netDown" : "failed"));
     } finally {
@@ -613,13 +615,33 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
               </div>
               {/* 我付好了 (T150): sent away (cash is handed over as it's picked up), the shop is told to look for it */}
               {claimed ? (
-                <div class="i-paid" role="status">
-                  <strong>
-                    <IconCheck size={18} />
-                    {t("iPaidSaid", { when: saidAt(claimed) })}
-                  </strong>
-                  <span class="hint">{t("iPaidLine")}</span>
-                </div>
+                <>
+                  <div class="i-paid" role="status">
+                    <strong>
+                      <IconCheck size={18} />
+                      {t("iPaidSaid", { when: saidAt(claimed) })}
+                    </strong>
+                    <span class="hint">{t("iPaidLine")}</span>
+                  </div>
+                  {writable && said?.last?.ready === "paid" && (
+                    <label class="btn btn-quiet btn-block photo-pick" aria-busy={talkComing ? "true" : undefined}>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        aria-label={t("iPaidShot")}
+                        onChange={(event) => {
+                          const files = [...(event.currentTarget.files ?? [])];
+                          event.currentTarget.value = "";
+                          if (!files.length) return;
+                          setShots(files);
+                          openTalk();
+                        }}
+                      />
+                      <IconPhoto size={20} />
+                      {t("iPaidShot")}
+                    </label>
+                  )}
+                </>
               ) : (
                 maySayPaid && (
                   <button type="button" class={order.status === "confirmed" ? "btn btn-primary btn-block" : "btn btn-quiet btn-block"} disabled={busy} aria-busy={busy} onClick={() => void sayPaid()}>
@@ -787,13 +809,17 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
         <talk.OrderTalk
           side="buyer"
           name={shop.name}
-          order={{ status: order.status, how: order.how, pickedAt: order.picked ? page.now : null, paidAt: order.paid ? page.now : null }}
+          order={{ code: order.code, status: order.status, how: order.how, pickedAt: order.picked ? page.now : null, paidAt: order.paid ? page.now : null }}
           open={page.talk.open}
           was={said?.last ?? null}
           get={() => getTalk(code, tail)}
           put={(note) => sendTalk(code, tail, note)}
-          onPage={(got) => setPage((had) => had && { ...had, talk: { open: got.open, state: got.notes.length ? { n: got.notes.length, last: got.notes[got.notes.length - 1], fresh: false, saidPaid: saidPaidIn(got.notes) } : null } })}
-          onClose={() => setTalk(null)}
+          onPage={(got) => setPage((had) => had && { ...had, talk: { open: got.open, state: readThrough(got.notes) } })}
+          pictures={{ tail, first: shots }}
+          onClose={() => {
+            setTalk(null);
+            setShots([]);
+          }}
           foot={(got) =>
             shop.demo ? null : unreadLong(got) && (shop.look?.phone || shop.look?.wechat) ? (
               <p class="talk-tell">

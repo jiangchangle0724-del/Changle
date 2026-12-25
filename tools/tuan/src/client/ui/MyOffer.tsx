@@ -20,7 +20,7 @@ import { ORDER_RE, tidyOrderCode } from "../../engine/ids";
 import { ISSUE_REPLY_MAX, type Issue, type IssueAnswer } from "../../engine/issue";
 import { groupEarned } from "../../engine/cost";
 import type { Weekly } from "../../engine/rolls";
-import { saidPaidIn, type TalkState } from "../../engine/talk";
+import { type TalkState, readThrough } from "../../engine/talk";
 import { can, sheetOrder, type MerchantOrder } from "../../engine/helpers";
 import { hereFirst, waitingHere } from "../../engine/here";
 import type { Step } from "../../engine/timeline";
@@ -185,7 +185,10 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   const talk = useShopTalk({
     likely: !!page && Object.values(page.talks ?? {}).some((one) => one.fresh),
     say: (text) => setToast(text),
-    onRead: (code, got) => setPage((was) => was && { ...was, talks: { ...was.talks, ...(got.notes.length ? { [code]: { n: got.notes.length, last: got.notes[got.notes.length - 1], fresh: false, saidPaid: saidPaidIn(got.notes) } } : {}) } }),
+    onRead: (code, got) => {
+      const state = readThrough(got.notes);
+      if (state) setPage((was) => was && { ...was, talks: { ...was.talks, [code]: state } });
+    },
   });
   // 记一单 (T146): written into this list; what's said of it has a button of its own while it's shown
   const [tell, setTell] = useState<{ text: string; act: { word: string; go: () => void } } | null>(null);

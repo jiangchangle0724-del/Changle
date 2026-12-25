@@ -1685,6 +1685,15 @@ the shop gave either.
 * It's open till two weeks after the order was handed over or called off (120 days for one nobody ticked off), 100 messages an
   order, 40 a day from each side. `order_talks` holds where each order's writing stands, a row for each that has any: the lists
   read only that. All of it goes 180 days after the last word.
+* **Pictures** (T162, 2026-12-25; `0100_talk_pictures.sql`): either of the two may send up to three with a message, with words or
+  without: what a transfer came to, what's wrong with something, which door to come in by. Once a buyer has said they've paid,
+  their order's page has 发转账截图给店家: the picture picked there is in the sheet as it opens, a tap from being sent. The phone
+  makes them ready (`ui/photos.ts`: smaller, and nothing of where they were taken goes along). Each is kept before its message
+  goes (`POST …/pictures`, in KV under `talk/`) and belongs to one order, its sender and one message (`order_pictures`). No
+  address opens one: the buyer asks with their order's last four, the shop's people with their sign-in (`ui/PrivatePicture.tsx`).
+  The lists say [图片] and a notice says 发来了图片; neither shows it. They go with the messages, out of KV too, and one whose
+  message was never sent goes the next day. Tapped, a picture opens over the whole page (`PhotoSheet` is drawn on `<body>`), and
+  a private one is as tall as there's room for: a phone's screenshot is there to be read.
 * **An example shop** answers a visitor by itself. In its back office two sample orders have something written on them; whoever
   looks around may answer, and nothing is sent; what a visitor typed on an order of their own isn't shown there.
 
