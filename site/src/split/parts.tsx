@@ -8,6 +8,7 @@ import { axis } from "./gesture";
 import { reduced } from "../lib/motion";
 import { pageFits, scrollPageBy } from "../lib/ownScroll";
 import { haptic } from "../lib/sound";
+import { typing } from "../lib/unstick";
 import { useRates, type FxState } from "../tools/fx";
 import { Button } from "../ui/Button";
 import { HallButton } from "../ui/HallButton";
@@ -396,13 +397,17 @@ export function bringIntoSight(rows: (HTMLElement | null)[]) {
 
 /** A keyboard takes at least this much of the screen (a phone's is about half of it). */
 const KEYBOARD_MIN = 150;
+/** The field left, it is gone by now, whatever the screen says. */
+const KEYBOARD_GOES = 900;
 
 /**
  * Whether the phone's keyboard is up, while `on` (a sheet with fields is open): the screen it leaves
  * the page is much shorter than the page's own (the visual viewport against the layout viewport,
  * which a keyboard doesn't change, and as they are with two fingers zoomed in too). On a computer
  * there is none, so never. It goes down after whatever tap put it away is over, so what changes
- * with it doesn't move under a finger.
+ * with it doesn't move under a finger. An iPhone can go on saying the screen is that short with the
+ * keyboard long gone (lib/unstick.ts), and a transfer then opened without its 收到了 (2026-12-25): so
+ * with nobody typing, only for the moment it takes to go.
  */
 export function useKeyboardUp(on: boolean): boolean {
   const [up, setUp] = useState(false);
@@ -412,10 +417,22 @@ export function useKeyboardUp(on: boolean): boolean {
       setUp(false);
       return;
     }
-    const check = () => setUp(document.documentElement.clientHeight - vv.height * vv.scale > KEYBOARD_MIN);
+    let timer = 0;
+    const check = () => {
+      window.clearTimeout(timer);
+      const short = document.documentElement.clientHeight - vv.height * vv.scale > KEYBOARD_MIN;
+      if (!short || typing()) setUp(short);
+      else timer = window.setTimeout(() => setUp(false), KEYBOARD_GOES);
+    };
     check();
-    vv.addEventListener("resize", check);
-    return () => vv.removeEventListener("resize", check);
+    const off = new AbortController();
+    const { signal } = off;
+    vv.addEventListener("resize", check, { signal });
+    for (const t of ["focusin", "focusout"]) document.addEventListener(t, check, { signal });
+    return () => {
+      off.abort();
+      window.clearTimeout(timer);
+    };
   }, [on]);
   return up;
 }
