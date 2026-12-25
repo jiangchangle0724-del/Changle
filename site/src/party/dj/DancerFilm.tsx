@@ -11,9 +11,9 @@ const tell = (is: Is, more = {}) => {
   if (import.meta.env.DEV) (window as unknown as { __film?: unknown }).__film = { is, ...more };
 };
 
-/** One dance flowing into the next, and changing outfits in a flash of light, in seconds. */
-const BLEND_S = 0.45;
-const CHANGE_S = 0.5;
+/** The flash of light one dance goes over to the next in, and the longer one she changes outfits in: seconds, and how bright. (Faded into each other, there were two of her for half a second.) */
+const NEXT = { s: 0.36, k: 0.8 };
+const CHANGE = { s: 0.5, k: 0.95 };
 /** With no song, how much slower than danced she goes. */
 const EASY = 0.62;
 /** How often it's looked at whether the TV keeps up, and what's too slow: this share of frames shown late. */
@@ -102,7 +102,7 @@ export function DancerFilm({ clock, look, outfit, light = false, onReady, onFail
     let readAt = -1e9;
     let shown = 0;
     let cur: { film: FilmId; reel: Reel; /** the frames on the screen: where she is, and the one after */ frame: number; then: number } | null = null;
-    let next: { film: FilmId; reel: Reel; at: number; flash: boolean; swapped: boolean } | null = null;
+    let next: { film: FilmId; reel: Reel; at: number; flash: typeof NEXT; swapped: boolean } | null = null;
     // whether the TV keeps up
     let lookAt = start;
     let seen = 0;
@@ -132,11 +132,12 @@ export function DancerFilm({ clock, look, outfit, light = false, onReady, onFail
       const want = (only && FILMS.find((f) => f.id === only)) || (on ? filmAt(Math.floor(b), lookNow.current(), bpm, outfitNow.current()) : idleFilm());
       if (!want && !cur) return stop("failed");
       if (want) {
-        void load(want).catch(() => {
-          if (!cur) stop("failed");
-        });
+        if (!reels.has(want.id))
+          void load(want).catch(() => {
+            if (!cur) stop("failed");
+          });
         const then = on ? filmAt(Math.floor(b) + DANCE_BEATS, lookNow.current(), bpm, outfitNow.current()) : null;
-        if (then && cur) void load(then).catch(() => {});
+        if (then && cur && !reels.has(then.id)) void load(then).catch(() => {});
       }
       /** where a film is now: on the song's beat (half-time to one too fast for it), or slowly at its own tempo */
       const beatOf = (f: FilmId, r: Reel) => (on ? b * filmRate(f, bpm).rate : (((t - start) / 60_000) * r.film.head.bpm) * EASY);
@@ -148,33 +149,22 @@ export function DancerFilm({ clock, look, outfit, light = false, onReady, onFail
             shown = t;
             tell("on");
             ready.current();
-          } else next = { film: want, reel: r, at: t, flash: want.wears !== cur.film.wears, swapped: false };
+          } else next = { film: want, reel: r, at: t, flash: want.wears === cur.film.wears ? NEXT : CHANGE, swapped: false };
         }
       }
       if (!cur) return;
       let flash = 0;
-      let mixed = 0;
       if (next) {
-        const k = (t - next.at) / 1000 / (next.flash ? CHANGE_S : BLEND_S);
-        if (next.flash) {
-          flash = Math.sin(Math.min(1, k) * Math.PI) * 0.95;
-          if (k >= 0.5 && !next.swapped) {
-            next.swapped = true;
-            cur.reel.rest();
-            cur = { film: next.film, reel: next.reel, frame: -1, then: -1 };
-          }
-        } else {
-          const i = next.reel.frameAt(beatOf(next.film, next.reel));
-          const p = next.reel.at(i);
-          if (p) screen!.put(2, p.picture);
-          mixed = Math.min(1, k) ** 2 * (3 - 2 * Math.min(1, k));
+        const k = (t - next.at) / 1000 / next.flash.s;
+        flash = Math.sin(Math.min(1, k) * Math.PI) * next.flash.k * (still.matches ? 0.4 : 1);
+        // (its frames kept coming till it's on)
+        if (!next.swapped) next.reel.at(next.reel.frameAt(beatOf(next.film, next.reel)));
+        if (k >= 0.5 && !next.swapped) {
+          next.swapped = true;
+          cur.reel.rest();
+          cur = { film: next.film, reel: next.reel, frame: -1, then: -1 };
         }
         if (k >= 1) {
-          if (!next.flash) {
-            cur.reel.rest();
-            cur = { film: next.film, reel: next.reel, frame: -1, then: -1 };
-            mixed = 0;
-          }
           next = null;
           // (the ones longest not worn let go)
           for (const id of [...reels.keys()].slice(0, Math.max(0, reels.size - (light ? 2 : KEEP))))
@@ -195,9 +185,9 @@ export function DancerFilm({ clock, look, outfit, light = false, onReady, onFail
         } else screen!.put(0, p.picture);
         cur.frame = p.frame;
       }
-      // between two frames she's drawn between them (while a film comes in over this one, that's enough to do)
+      // between two frames she's drawn between them
       let tween = 0;
-      if (p && !p.late && !mixed) {
+      if (p && !p.late) {
         const then = cur.then === place.then ? null : cur.reel.get(place.then);
         if (then) {
           screen!.put(1, then);
@@ -226,7 +216,7 @@ export function DancerFilm({ clock, look, outfit, light = false, onReady, onFail
       // (her frame as high as her place on the stage; the canvas goes on below it, for the floor)
       const high = (canvas.height * (coach?.clientHeight || el.clientHeight)) / (el.clientHeight || 1);
       const wide = (high * cur.reel.film.head.w) / cur.reel.film.head.h;
-      screen!.draw({ frame: [(w - wide) / 2, 0, wide, high], foot: cur.reel.film.head.foot, tween, apart: cur.reel.step, far: cur.reel.film.head.far, mixed, lift, beam: beamK, flash, shows: Math.min(1, (t - shown) / 600), ...lamps, seconds: still.matches ? 0 : (t - start) / 1000 });
+      screen!.draw({ frame: [(w - wide) / 2, 0, wide, high], foot: cur.reel.film.head.foot, tween, apart: cur.reel.step, far: cur.reel.film.head.far, lift, beam: beamK, flash, shows: Math.min(1, (t - shown) / 600), ...lamps, seconds: still.matches ? 0 : (t - start) / 1000 });
       if (import.meta.env.DEV) tell("on", { film: cur.film.id, frame: cur.frame, late: p?.late ?? -1, step: cur.reel.step, films: [...reels.keys()], next: next?.film.id ?? null });
     };
     raf = requestAnimationFrame(frame);

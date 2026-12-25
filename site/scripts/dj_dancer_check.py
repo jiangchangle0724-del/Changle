@@ -106,7 +106,8 @@ with sync_playwright() as p:
         tv.wait_for_timeout(120)
     ok(len(seen) > 8 and sorted(late)[len(late) // 2] <= 2, f"moving, and its frames ready in time ({len(seen)} different of 24, late {late})")
     tv.screenshot(path=os.path.join(OUT, "dancer-0-film.png"))
-    for phase, look in (("cool", "sweet"), ("warm", "party"), ("peak", "club")):
+    # (the DJ's warm-up with no song on is the ballad's look too: the party's comes with a song)
+    for phase, look in (("cool", "sweet"), ("peak", "club")):
         tell(ben, "phase", phase=phase)
         f = until(lambda: (lambda f: f if look in FILMS.get(f.get("film"), []) and not f.get("next") else None)(film()), 90000, 300)
         ok(f, f"{phase}: a film of her {look} look ({f or film()})")
@@ -114,6 +115,15 @@ with sync_playwright() as p:
         tv.screenshot(path=os.path.join(OUT, f"dancer-0-film-{look}.png"))
     one = film().get("film")
     ok(until(lambda: film().get("film") not in (None, one), 60000, 300), f"after eight bars another ({one}, then {film().get('film')})")
+    each = []
+    for name in FILMS:
+        tv.evaluate("(f) => { window.__djFilm = f }", name)
+        if not until(lambda: film().get("film") == name and not film().get("next"), 30000, 100):
+            each.append(name)
+        tv.wait_for_timeout(700)
+        tv.screenshot(path=os.path.join(OUT, f"dancer-1-{name}.png"))
+    ok(not each, f"every one of them can be shown ({', '.join(FILMS)}; not: {each})")
+    tv.evaluate("() => { delete window.__djFilm }")
     tell(ben, "dancer", on=False)
     ok(until(lambda: tv.locator(".dj-coach").count() == 0, 5000), "the host's switch off: she leaves the TV")
     tell(ben, "dancer", on=True)

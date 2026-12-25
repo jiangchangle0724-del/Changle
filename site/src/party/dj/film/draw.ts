@@ -15,7 +15,7 @@ const VERT = `#version 300 es
 in vec2 at; out vec2 uv; void main() { uv = vec2( at.x * .5 + .5, .5 - at.y * .5 ); gl_Position = vec4( at, 0., 1. ); }`;
 const FRAG = `#version 300 es
 precision highp float; in vec2 uv; out vec4 o;
-uniform sampler2D a, b, c; uniform vec2 size; uniform vec4 frame; uniform vec2 tex; uniform float tween, apart, far, mixed, lift, beam, flash, foot, span, time, shows; uniform vec3 left, right, spot;
+uniform sampler2D a, b; uniform vec2 size; uniform vec4 frame; uniform vec2 tex; uniform float tween, apart, far, lift, beam, flash, foot, span, time, shows; uniform vec3 left, right, spot;
 // a picture's strips (scripts/dj-dancer/film/develop.py): her; half as big, the lights behind her and how solid she is; a quarter as big, how far each place goes
 const vec3 cut = vec3( 4., 2., 1. ) / 7.;
 // her frame at p (0 to 1 each way): c what she adds to the screen, w how solid she is there
@@ -33,11 +33,10 @@ vec2 goes( vec2 p ) {
   vec2 h = .75 / tex; vec2 q = vec2( clamp( p.x * .25, h.x, .25 - h.x ), clamp( cut.x + cut.y + p.y * cut.z, cut.x + cut.y + h.y, 1. - h.y ) );
   vec2 u = ( vec2( texture( a, q ).g, texture( a, q + vec2( .25, 0. ) ).g ) * 255. - 128. ) / 127.; return sign( u ) * u * u * far * apart / ( tex * vec2( 1., cut.x ) );
 }
-// her now: between two frames, each brought to where she is by then; and the next film's coming in over it
+// her now: between two frames, each brought to where she is by then
 vec4 now( vec2 p ) {
-  vec4 x;
-  if ( tween > 0. ) { vec2 v = goes( p ); v = goes( p - tween * v ); x = mix( her( a, p - tween * v ), her( b, p + ( 1. - tween ) * v ), tween ); } else x = her( a, p );
-  return mixed > 0. ? mix( x, her( c, p ), mixed ) : x;
+  if ( tween <= 0. ) return her( a, p );
+  vec2 v = goes( p ); v = goes( p - tween * v ); return mix( her( a, p - tween * v ), her( b, p + ( 1. - tween ) * v ), tween );
 }
 void main() {
   vec2 px = uv * size; vec2 p = ( px - frame.xy ) / frame.zw; float mid = frame.x + frame.z * .5; float m = frame.w / ${HIGH_M};   // (m: pixels to a metre)
@@ -93,8 +92,6 @@ export type Light = {
   tween: number;
   apart: number;
   far: number;
-  /** the third picture's share (the next film coming in) */
-  mixed: number;
   /** the lights' lift on this beat, the beam's strength, the flash she changes in (0 to 1 each) */
   lift: number;
   beam: number;
@@ -107,8 +104,8 @@ export type Light = {
   spot: readonly number[];
   seconds: number;
 };
-/** Three pictures: where she is, the frame after it, the next film's. `swap`: the second is the first now. */
-export type Screen = { put(which: 0 | 1 | 2, p: Picture): void; swap(): void; draw(l: Light): void; dispose(): void };
+/** Two pictures: the frame she's at, and the one after it. `swap`: the second is the first now. */
+export type Screen = { put(which: 0 | 1, p: Picture): void; swap(): void; draw(l: Light): void; dispose(): void };
 
 /** The canvas her film is drawn on; throws where it can't be. */
 export function makeScreen(canvas: HTMLCanvasElement): Screen {
@@ -134,8 +131,8 @@ export function makeScreen(canvas: HTMLCanvasElement): Screen {
   gl.enableVertexAttribArray(at);
   gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
   const u = (name: string) => gl.getUniformLocation(prog, name);
-  const at_ = Object.fromEntries(["a", "b", "c", "size", "frame", "tex", "tween", "apart", "far", "mixed", "lift", "beam", "flash", "foot", "span", "time", "shows", "left", "right", "spot"].map((n) => [n, u(n)])) as Record<string, WebGLUniformLocation | null>;
-  const tex = [0, 1, 2].map(() => {
+  const at_ = Object.fromEntries(["a", "b", "size", "frame", "tex", "tween", "apart", "far", "lift", "beam", "flash", "foot", "span", "time", "shows", "left", "right", "spot"].map((n) => [n, u(n)])) as Record<string, WebGLUniformLocation | null>;
+  const tex = [0, 1].map(() => {
     const t = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, t);
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]] as const) gl.texParameteri(gl.TEXTURE_2D, k, v);
@@ -144,7 +141,6 @@ export function makeScreen(canvas: HTMLCanvasElement): Screen {
   });
   gl.uniform1i(at_.a, 0);
   gl.uniform1i(at_.b, 1);
-  gl.uniform1i(at_.c, 2);
   return {
     put(which, p) {
       const x = tex[which];
@@ -160,7 +156,7 @@ export function makeScreen(canvas: HTMLCanvasElement): Screen {
       }
     },
     swap() {
-      [tex[0], tex[1]] = [tex[1], tex[0]];
+      tex.reverse();
     },
     draw(l) {
       const { width: w, height: h } = canvas;
@@ -176,7 +172,6 @@ export function makeScreen(canvas: HTMLCanvasElement): Screen {
       gl.uniform1f(at_.tween, l.tween);
       gl.uniform1f(at_.apart, l.apart);
       gl.uniform1f(at_.far, l.far);
-      gl.uniform1f(at_.mixed, l.mixed);
       gl.uniform1f(at_.lift, l.lift);
       gl.uniform1f(at_.beam, l.beam);
       gl.uniform1f(at_.flash, l.flash);
