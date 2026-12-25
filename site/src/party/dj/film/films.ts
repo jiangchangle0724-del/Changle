@@ -18,7 +18,7 @@ export const FILMS: readonly FilmId[] = [
   { id: "club-itsme5", dance: "itsme5", wears: "club", looks: ["club"] },
 ];
 /** Which making of the films this is, in their addresses (tests/dancer-film.test.ts says what to write when they've changed). */
-export const FILMS_MADE = "2ebf414a";
+export const FILMS_MADE = "72719841";
 export const filmFile = (id: string) => `${DANCER_DIR}/film/${id}.film?v=${FILMS_MADE}`;
 /** What she wears in the films for each cut of the figure drawn on the page (the song's: dances.ts outfitFor). */
 const WEARS: Record<string, string> = { gown: "silk-red", qipao: "silk-red" };
