@@ -46,13 +46,13 @@ export function look() {
   const app = document.getElementById("app") ?? document.documentElement;
   const css = getComputedStyle(app);
   const v = (name: string) => css.getPropertyValue(name).trim();
-  return { bg: v("--color-bg"), sheet: v("--color-sheet"), raised: v("--color-raised"), line: v("--color-line"), text: v("--color-text"), text2: v("--color-text-2"), gel: v("--gel"), paper: v("--color-paper"), night: v("--night"), display: v("--font-display"), body: v("--font-text") || v("--font-zh") };
+  return { bg: v("--color-bg"), sheet: v("--color-sheet"), raised: v("--color-raised"), line: v("--color-line"), text: v("--color-text"), text2: v("--color-text-2"), gel: v("--gel"), paper: v("--color-paper"), night: v("--night"), success: v("--color-success"), display: v("--font-display"), body: v("--font-text") || v("--font-zh") };
 }
 
 const rgb = (hex: string) => (/^#[0-9a-f]{6}$/i.test(hex) ? [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)) : null);
 /** `color` taken `share` of the way to `toward` (both "#rrggbb", as the tokens are): a colour's deep
     shade, for words in it on paper, or its pale one. Anything else, and it's `toward` itself. */
-function deepen(color: string, toward: string, share: number): string {
+export function deepen(color: string, toward: string, share: number): string {
   const [a, b] = [rgb(color), rgb(toward)];
   if (!a || !b) return toward;
   return `rgb(${a.map((part, at) => Math.round(part + (b[at] - part) * share)).join(" ")})`;
@@ -109,7 +109,7 @@ export function rounded(ctx: CanvasRenderingContext2D, x: number, y: number, w: 
   ctx.roundRect(x, y, w, h, r);
 }
 
-function picture(id: string): Promise<HTMLImageElement | null> {
+export function picture(id: string): Promise<HTMLImageElement | null> {
   return new Promise((done) => {
     const img = new Image();
     img.decoding = "async";

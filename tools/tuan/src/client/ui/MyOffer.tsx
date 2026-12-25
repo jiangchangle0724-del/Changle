@@ -197,6 +197,17 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       void load();
     },
   });
+  // 单子图 (T149): an order as a picture, to send to whoever it's for; asked for by its address, right after it was written down
+  const [bill, setBill] = useState<{ part: typeof import("./BillSheet"); code: string } | null>(null);
+  const { get: getBill } = useSoon(() => import("./BillSheet"), false);
+  const openBill = (code: string) => getBill((part) => setBill({ part, code }), () => setToast(t("netDown")));
+  const toBill = useRef(new URLSearchParams(location.search).get("bill") === "1");
+  useEffect(() => {
+    const order = toBill.current ? page?.orders.find((one) => one.code === alone) : undefined;
+    if (!order) return;
+    toBill.current = false;
+    if (order.final !== null) openBill(order.code);
+  }, [page !== null]);
   // 催付款 (T148)
   const owed = useOwed({ likely: false, say: (text) => setToast(text) });
   const talkOn = (order: Order) => talk.open({ code: order.code, status: order.status, how: order.how, pickedAt: order.pickedAt, paidAt: order.paidAt, name: orderLabel(order), phone: order.phone.length > 4 ? order.phone : undefined, last: page?.talks?.[order.code]?.last ?? null });
@@ -499,6 +510,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       // (with no number nobody can open it to read a message, or to follow it: 记一单)
       onTalk={handle && order.phone ? () => talkOn(order) : undefined}
       onSteps={() => setTimeline(order.code)}
+      onBill={() => openBill(order.code)}
       brought={brought.get(order.code) ?? 0}
       notice={order.how === "delivery" && order.pickedAt !== null && order.track && order.phone ? t("trackNotice", { shop: page.shop.name, code: order.code, track: order.track, link: `${location.origin}${BASE}/o/${order.code}` }) : null}
       handle={handle && (detail || (!bulk && !reviewing))}
@@ -595,6 +607,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   const cancellingOrder = page.orders.find((order) => order.code === cancelling) ?? null;
 
   // what an order's card opens: its weights, its tracking number, its timeline, the answer to its problem, cancelling it
+  const billed = bill && page.orders.find((order) => order.code === bill.code);
   const orderSheets = (
     <>
       {handle && weighingOrder && (
@@ -624,6 +637,8 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       )}
 
       {talk.sheet}
+
+      {bill && billed && <bill.part.ShopBill page={page} order={billed} place={placeName(billed)} onClose={() => setBill(null)} />}
 
       {timelineOrder && <StepsSheet order={timelineOrder} post={wayOf(page, timelineOrder.how, timelineOrder.ruleId) === "post"} onClose={() => setTimeline(null)} />}
 
@@ -1624,6 +1639,7 @@ function OrderCard({
   talkComing,
   onTalk,
   onSteps,
+  onBill,
   pick,
   notice,
   handle,
@@ -1668,6 +1684,7 @@ function OrderCard({
   onTalk?: () => void;
   /** 订单动态: opening its timeline */
   onSteps: () => void;
+  onBill: () => void;
   /** 订单批量操作: picked or not, while picking; null when not */
   pick: { locked: boolean; on: boolean; set: (on: boolean) => void } | null;
   /** a delivery with its tracking number: the words to send its buyer, or null */
@@ -1931,6 +1948,9 @@ function OrderCard({
       )}
       {(detail || whole || expanded) && (
         <div class="row">
+          {!gone && order.final !== null && (
+            <button type="button" class="btn btn-quiet btn-sm" onClick={onBill}>{t(order.paidAt === null ? "orderBill" : "orderReceiptMake")}</button>
+          )}
           {!gone && handle && order.paidAt !== null && (
             <button type="button" class="btn btn-quiet btn-sm" disabled={busy} onClick={onPaid}>{t("undoPaid")}</button>
           )}

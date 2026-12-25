@@ -255,10 +255,10 @@ describe("a group buy from start to pickup", () => {
     expect(after).toMatchObject({ orders: 3, goods: 22009, paid: 2, paidTotal: 8950 + 5452, picked: 1, unweighed: 0 });
     expect(after.items.find((i) => i.name === "手切羊肉片")).toMatchObject({ qty: 1500, actual: 1620 });
 
-    // the buyer sees the same on their own page
+    // the buyer sees the same on their own page, each line as weighed (27.52 of lamb and 27.00 of eggs)
     const seen = await get<OrderPage>(`/orders/${chen.data.order.code}`, { tail: "0111" });
     expect(seen.data.order).toMatchObject({ paid: true, picked: false, final: 5452 });
-    expect(seen.data.order.lines.find((l) => l.unit === "lb")).toMatchObject({ qty: 1500, actual: 1620, amount: 2549 });
+    expect(seen.data.order.lines.find((l) => l.unit === "lb")).toMatchObject({ qty: 1500, actual: 1620, amount: 2752 });
     expect(seen.data.mayChange).toBe(false);
   });
 

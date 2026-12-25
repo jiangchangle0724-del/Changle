@@ -181,6 +181,8 @@ export const MY_STRINGS = {
   wbOwedLine: { zh: "把银行的到账通知贴进来，自动对上订单。", en: "Paste your bank's notices, and they're matched to orders." },
   wbAsk: { zh: "把没付的 {n} 单发到群里", en: "Ask the group about {n} unpaid orders" },
   wbAskLine: { zh: "每人多少钱、怎么付，都写好了，复制就行。", en: "Who owes what and how to pay, ready to copy." },
+  orderBill: { zh: "单子图", en: "Bill" },
+  orderReceiptMake: { zh: "收据图", en: "Receipt" },
   wbAskShort: { zh: "发到群里催", en: "Ask to pay" },
   wbNoneYet: { zh: "还没有订单", en: "No orders yet" },
   wbNoneYetLine: { zh: "把店铺海报发到群里，订单一来就在这里。", en: "Send your shop's poster to your groups. Orders show up here as they come." },
@@ -844,6 +846,7 @@ export const MY_STRINGS = {
   writeDone: { zh: "{name} 的单记好了 · {m}", en: "{name}'s order is in · {m}" },
   writeAgain: { zh: "再记一单", en: "Add another" },
   writeCopy: { zh: "复制给客人", en: "Copy for them" },
+  writeBill: { zh: "发单子图", en: "Send the bill" },
   writeTell: { zh: "{shop}：你的单记好了，一共 {m}。点开就能看到进度：{link}（打开时填你电话的后四位）", en: "{shop}: your order is in, {m} in all. Follow it here: {link} (it asks for the last 4 digits of your phone number)" },
   srcShop: { zh: "店里记的单", en: "Written down by the shop" },
   // 顾客名单: a shop's customers, each number once

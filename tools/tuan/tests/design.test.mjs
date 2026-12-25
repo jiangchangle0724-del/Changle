@@ -125,7 +125,7 @@ test("a class is said once: two things that share a name take on each other's lo
 // 桌码's in src/client/i18n-table.ts, the halls' page's in src/client/i18n-hall.ts, 放到手机桌面's in src/client/i18n-install.ts, 送货路线's in
 // src/client/i18n-run.ts, 把接龙搬过来's in src/client/i18n-paste.ts, 帮人开店's in src/client/i18n-give.ts, 袋子标签's in
 // src/client/i18n-labels.ts, 记一单's in src/client/i18n-write.ts, 贴名单's in
-// src/client/i18n-chain.ts, and 催付款's in src/client/i18n-owe.ts.
+// src/client/i18n-chain.ts, 催付款's in src/client/i18n-owe.ts, and an order's as a picture (T149) in src/client/i18n-bill.ts.
 const wordFiles = {
   buyer: ["../src/client/i18n.ts", "STRINGS"],
   merchant: ["../src/client/i18n-my.ts", "MY_STRINGS"],
@@ -146,6 +146,7 @@ const wordFiles = {
   write: ["../src/client/i18n-write.ts", "WRITE_STRINGS"],
   chain: ["../src/client/i18n-chain.ts", "CHAIN_STRINGS"],
   owe: ["../src/client/i18n-owe.ts", "OWE_STRINGS"],
+  bill: ["../src/client/i18n-bill.ts", "BILL_STRINGS"],
 };
 const words = Object.fromEntries(
   Object.entries(wordFiles).map(([who, [path, name]]) => {
@@ -172,6 +173,8 @@ const lineFiles = ["ui/Line.tsx"];
 const customFiles = ["ui/Custom.tsx", "ui/CustomTalk.tsx", "ui/Calendar.tsx"];
 /** Writing to each other: on something made to order, and on an order (订单留言, T144), whose sheet both sides open. */
 const talkFiles = ["ui/Chat.tsx", "ui/OrderTalk.tsx"];
+/** An order as a picture (T149): both sides open it too. */
+const billFiles = ["ui/BillSheet.tsx", "ui/bill.ts", "ui/drawing.ts"];
 const makeFiles = ["ui/CustomDesk.tsx", "ui/CustomWrite.tsx", "ui/CustomSetup.tsx"];
 /** 桌码 (T91): a table's own page, a script of its own; the shop's side of it is on its board and in its settings. */
 const tableFiles = ["ui/TableTop.tsx"];
@@ -242,6 +245,8 @@ test("a buyer's page asks only for words it downloads, and a merchant's word is 
   assert.deepEqual(asked([...words.merchant.keys, ...words.sell.keys, ...words.book.keys, ...words.make.keys], making), [], "定制 asks for a word it never downloads");
   assert.deepEqual(asked(words.table.keys, but(...tableFiles)), [], "move these: a page that isn't a table's uses them");
   assert.deepEqual(asked(words.hall.keys, but(...hallFiles)), [], "move these: a page that isn't the halls' uses them");
+  assert.deepEqual(asked(words.bill.keys, but(...billFiles)), [], "move these to i18n.ts: another page uses them");
+  assert.deepEqual(asked(Object.entries(words).filter(([who]) => who !== "buyer" && who !== "bill").flatMap(([, { keys }]) => keys), billFiles.map(client).join("\n")), [], "the picture of an order asks for a word it never downloads");
   assert.deepEqual(asked(words.talk.keys, but(...talkFiles, ...customFiles, "ui/CustomDesk.tsx")), [], "move these to i18n.ts: another page uses them");
   assert.deepEqual(asked(Object.entries(words).filter(([who]) => who !== "buyer" && who !== "talk").flatMap(([, { keys }]) => keys), talkFiles.map(client).join("\n")), [], "the messages ask for a word they never download");
   assert.deepEqual(asked(words.install.keys, but("ui/InstallSheet.tsx")), [], "move these: they come with the sheet that says them");

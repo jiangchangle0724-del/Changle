@@ -6,6 +6,7 @@ import type { DeskOrder } from "../../engine/desk";
 import { copyText } from "../api";
 import { t } from "../i18n";
 import { lookingAt } from "../look";
+import { go } from "../nav";
 import { money } from "./common";
 import type { DeskAt } from "./Desk";
 import { onBody } from "./onbody";
@@ -34,7 +35,9 @@ export function useWrite({ shop, offerId, say, onWrote }: { shop: { slug: string
           setPart(null);
           onWrote([order], true);
           const done = t("writeDone", { name: taken.name, m: money(order.due) });
-          if (!taken.phone || looking) return say(done, { word: t("writeAgain"), go: () => (say(null), open()) });
+          if (looking || (!taken.phone && order.weigh)) return say(done, { word: t("writeAgain"), go: () => (say(null), open()) });
+          // (with no number they can't open it: they're sent a picture of it, 单子图, T149)
+          if (!taken.phone) return say(done, { word: t("writeBill"), go: () => go(`${BASE}/my/t/${order.offerId}?order=${order.code}&bill=1`) });
           // (they open it with the last four digits of their own number, as anyone's order is opened. Which those are isn't
           // said: many a shop will paste this in its group chat)
           const words = t("writeTell", { shop: shop.name, m: money(order.due), link: `${location.origin}${BASE}/o/${order.code}` });
