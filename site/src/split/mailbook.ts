@@ -95,14 +95,17 @@ export function bookOf(account: string | null) {
   void tellThanks();
 }
 
-function look(): Promise<void> {
+/** Asked for; false when nothing answered. */
+function look(): Promise<boolean> {
   const who = whose;
+  looked = Date.now();
   return inTurn(async () => {
-    if (!who || whose !== who) return;
+    if (!who || whose !== who) return false;
     const got = await bookNet.read();
-    if (whose !== who || got.status !== 200 || !got.data) return;
+    if (whose !== who || got.status !== 200 || !got.data) return false;
     heard = got.data;
     tell();
+    return true;
   });
 }
 
@@ -116,6 +119,7 @@ export function useBookOpen(account: string | null) {
       if (document.visibilityState !== "visible") return;
       void send();
       void tellThanks();
+      lookAgain();
     };
     window.addEventListener("online", wake);
     document.addEventListener("visibilitychange", wake);
@@ -124,6 +128,24 @@ export function useBookOpen(account: string | null) {
       document.removeEventListener("visibilitychange", wake);
     };
   }, [account]);
+}
+/** When it was last asked for. */
+let looked = 0;
+/** Friends leave theirs as they come in (OwnMail.tsx): the book is asked for again where it is about to be used. Not within a few seconds of the last time. */
+export function lookAgain() {
+  if (!whose || Date.now() - looked < 4_000) return;
+  void look();
+}
+/** Ledgers this visit has said who started them. */
+const said = new Set<string>();
+/** A ledger this phone's owner started is open, signed in: the server hears whose it is, once a visit, so that friends can leave their emails for them there. */
+export function startedHere(ledger: string) {
+  const h = heldOf(ledger);
+  if (!whose || !h?.owner || !h.made || (h.acct && h.acct !== whose) || said.has(`${whose}/${ledger}`)) return;
+  const as = `${whose}/${ledger}`;
+  said.add(as);
+  // (no answer: the next time it is opened)
+  void mineNet.put(ledger, h.key, h.owner, meOf(ledger)).then((got) => got.status !== 200 && said.delete(as));
 }
 /** The book, as it is now; null while it isn't known (nobody signed in, no answer yet). */
 export const useBook = (): Book | null => useSyncExternalStore(subscribe, () => book);
@@ -172,9 +194,9 @@ function send(): Promise<boolean> {
  * name in another ledger ("name"). Or it is only offered, until somebody says so: what this phone alone kept for a reminder
  * ("phone"), or their 收款方式, when that is an email ("pay").
  */
-export function emailFor(ledger: Ledger, m: Member, now: Book | null): { email: string; from: "book" | "name" | "phone" | "pay" | null } {
+export function emailFor(ledger: Ledger, m: Member, now: Book | null): { email: string; from: "book" | "name" | "phone" | "pay" | null; /** they left it themselves (OwnMail.tsx) */ self?: true } {
   const at = now && addressOf(now.people, ledger.id, m.id, m.name);
-  if (at) return { email: at.email, from: at.borrowed ? "name" : "book" };
+  if (at) return { email: at.email, from: at.borrowed ? "name" : "book", ...(at.self ? { self: true } : {}) };
   const phone = tidyEmail(contactOf(m.name).email);
   if (isEmail(phone)) return { email: phone, from: "phone" };
   const pay = tidyEmail(m.pay ?? "");
@@ -197,13 +219,13 @@ export async function remindAll(ledger: string, people: { member: string; to: st
 
 // ---------- the payments that came in ----------
 
-/** One to tell the server of: whose account, which payment, and when it was marked. */
-type Told = { who: string; ledger: string; transfer: string; lang: Lang; at: number };
+/** One to tell the server of: whose account, which payment, and when it was marked. `unsure`: no email of theirs was known here then, and they may have left it since the book was asked for. */
+type Told = { who: string; ledger: string; transfer: string; lang: Lang; at: number; unsure?: true };
 const KEPT = "changle.split.thanks.v1";
 /** Not told within this, it isn't any more: a thank-you a week late is no news to anyone. */
 const TOO_LATE = 3 * 86_400_000;
 let told: Told[] | null = null;
-const isTold = (x: unknown): x is Told => isRecord(x) && isText(x.who) && isText(x.ledger) && isText(x.transfer) && (x.lang === "zh" || x.lang === "en") && typeof x.at === "number";
+const isTold = (x: unknown): x is Told => isRecord(x) && isText(x.who) && isText(x.ledger) && isText(x.transfer) && (x.lang === "zh" || x.lang === "en") && typeof x.at === "number" && (x.unsure === undefined || x.unsure === true);
 function toTell(): Told[] {
   if (told) return told;
   try {
@@ -232,11 +254,13 @@ export function thankSoon(ledger: Ledger, payment: { id: string; from: string },
   const payer = ledger.members.find((m) => m.id === payment.from);
   if (!whose || !payer || (book && !book.on)) return null;
   const at = book && addressOf(book.people, ledger.id, payer.id, payer.name);
+  // (friends leave theirs with whoever started the ledger)
+  const unsure = !!book && !at;
+  if (unsure && !heldOf(ledger.id)?.owner) return null;
   // (the book not heard yet: told all the same, and the server knows whether there is anywhere to send it)
-  if (book && !at) return null;
-  keep([...toTell(), { who: whose, ledger: ledger.id, transfer: payment.id, lang, at: Date.now() }]);
+  keep([...toTell(), { who: whose, ledger: ledger.id, transfer: payment.id, lang, at: Date.now(), ...(unsure ? { unsure } : {}) }]);
   void tellThanks();
-  return at && { who: payer.name, ...at };
+  return at && { who: payer.name, email: at.email, borrowed: at.borrowed };
 }
 
 let telling: Promise<void> | null = null;
@@ -265,6 +289,11 @@ async function tellOne(t: Told): Promise<boolean> {
   const h = heldOf(t.ledger);
   const entry = h && shown(h).entries.find((e) => e.id === t.transfer);
   if (!h || !entry || entry.gone) return true;
+  if (t.unsure) {
+    if (!(await look())) return false;
+    const payer = entry.kind === "transfer" ? shown(h).members.find((m) => m.id === entry.from) : undefined;
+    if (!payer || !book || !addressOf(book.people, t.ledger, payer.id, payer.name)) return true;
+  }
   const got = await thank(t.ledger, h.key, t.transfer, t.lang, false);
   // (no answer, signed out meanwhile, or a server from before there was this: another time)
   return got.status !== 0 && got.error !== "signin" && got.error !== "notfound";
