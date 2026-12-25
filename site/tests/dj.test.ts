@@ -1850,11 +1850,13 @@ await test("one song shared from another app (Steve on Dec 22: 网易云的歌�
   // (Dec 24, the text Steve pasted: a long line of singers, the first of them; 网易云 stars out the rude word itself)
   const starred = "分享Richard Cheese/Richard Cheese & Lounge Against The Machine的单曲《**** The World》https://y.music.163.com/m/song?id=1466774084&fx-wxqd= (@网易云音乐)";
   is(starred, "**** The World", "Richard Cheese");
-  ok(wordsOf(sharedSong(starred)!) === "Richard Cheese The World" && wordsOf({ t: "Redbone", a: "Childish Gambino / Someone" }) === "Redbone Childish Gambino" && wordsOf({ t: "晴天", a: "" }) === "晴天", "looked for by its name and its first singer, less a starred word");
+  ok(wordsOf(sharedSong(starred)!) === "The World Richard Cheese" && wordsOf({ t: "Redbone", a: "Childish Gambino / Someone" }) === "Redbone Childish Gambino" && wordsOf({ t: "晴天", a: "" }) === "晴天", "looked for by its name and its first singer, less a starred word");
   ok(firstOf("KAROL G / Judeline / rusowsky") === "KAROL G" && firstOf("Simon & Garfunkel") === "Simon" && firstOf("陈奕迅、王菲") === "陈奕迅" && firstOf("Jay-Z feat. Alicia Keys") === "Jay-Z", "the first of several singers");
-  const has = (title: string, t: string) => namesSong(title, t, (x) => x.replace(/風/g, "风").replace(/愛/g, "爱"));
-  ok(has('Richard Cheese "Funk The World" from the album "X" (2006)', "**** The World") && has("Funk the World", "**** The World"), "a starred word is any word");
-  ok(!has("Richard Cheese - Another Brick In The Wall", "**** The World") && !has('Richard Cheese "We Are The World" from the album "Aperitif"', "**** The World's End"), "and the rest of the name has to be there");
+  const has = (title: string, t: string, a = "") => namesSong(title, { t, a }, (x) => x.replace(/風/g, "风").replace(/愛/g, "爱"));
+  const star = (title: string) => has(title, "**** The World", "Richard Cheese / Richard Cheese & Lounge Against The Machine");
+  ok(star('Richard Cheese "Funk The World" from the 2020 album "NUMBERS"') && star("Funk the World") && star("Richard Cheese - Funk The World (Live)") && star("Richard Cheese Funk The World") && star("Funk The World | Richard Cheese"), "a starred word is any word");
+  // (the two that came up for it, live)
+  ok(!star("We Are the World (2005)") && !star('Richard Cheese "We Are The World" from the album "Aperitif For Destruction" (2005)') && !star(`Richard Cheese "It's The End Of The World As We Know It" from the album`) && !star("Richard Cheese - Another Brick In The Wall"), "but the name stands by itself: We Are The World isn't it");
   ok(has("【Official】因為愛情 陳奕迅 王菲", "因为爱情") === false && has("因为愛情 (Live)", "因为爱情") && has("周杰伦《东風破》MV", "东风破"), "Chinese names, folded as the page folds them, with no spaces round them");
   ok(has("Mr. Brightside (Official Video)", "Mr Brightside") && has("The Killers - Mr Brightside", "Mr. Brightside") && has("Don't Stop Me Now (Remastered)", "Don’t Stop Me Now - 2011 Mix"), "marks don't matter, nor what comes after a dash or in brackets");
   ok(!has("Redboned", "Redbone") && !has("She Will Be Loved", "He Will Be Loved"), "a word is a whole word");

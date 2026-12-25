@@ -49,8 +49,8 @@ def yt_api(route):
         searched.append(words)
         if mode["search"] == "quota":
             return route.fulfill(status=200, body=json.dumps({"quota": True}), headers=hdr)
-        if words == "Richard Cheese The World":  # (网易云 stars out a word of it; YouTube has it for signed-in adults only, and others of his)
-            other = [{"id": vid(t), "t": f'Richard Cheese "{t}" from the album "Aperitif"', "a": "Richard Cheese"} for t in ("We Are The Wall", "Down With It")]
+        if words == "The World Richard Cheese":  # (网易云 stars out a word of it; YouTube has it for signed-in adults only, and others of his)
+            other = [{"id": vid(t), "t": f'Richard Cheese "{t}" from the album "Aperitif"', "a": "Richard Cheese"} for t in ("We Are The World", "Down With It")]
             return route.fulfill(status=200, body=json.dumps({"hits": other, "out": [{"t": 'Richard Cheese "Funk The World" (2006)', "a": "Richard Cheese", "why": "age"}]}), headers=hdr)
         hits = [] if mode["search"] == "none" else [{"id": vid(words + str(i)), "t": f"{words} {k}", "a": a} for i, (k, a) in enumerate([("(Official MV)", "Official"), ("Live", "Live Channel")])]
         return route.fulfill(status=200, body=json.dumps({"hits": hits}), headers=hdr)
