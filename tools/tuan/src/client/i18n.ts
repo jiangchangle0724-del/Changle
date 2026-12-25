@@ -989,6 +989,7 @@ const STRINGS = {
   customLine: { zh: "发几张图，说说想要的样子。店家报价，你点头才算数。", en: "Send pictures and say what you'd like. The shop names a price, and nothing is fixed until you say yes." },
   customDoor: { zh: "发图给店家，做你想要的样子", en: "Send a picture, have it made" },
   customFrom: { zh: "{m} 起", en: "From {m}" },
+  customPill: { zh: "定制 {m} 起", en: "Made to order from {m}" },
   customDays: { zh: "提前 {n} 天", en: "{n} day(s) ahead" },
   customGo: { zh: "说说我想要的", en: "Say what you'd like" },
   customChip: { zh: "可定制", en: "Custom orders" },
@@ -1132,8 +1133,8 @@ export const unitName = (unit: Unit): string => unitNames[unit][lang];
 /** "2 袋", "2 bags", "1.5 lb" */
 export const amountOf = (unit: Unit, qty: number): string => amountIn(unit, qty, lang);
 export function packPrice(unit: Unit, written: string, from = false): string {
-  // ("1 L" stays on one line)
-  const pack = written.replace(/(\d) (?=\p{L}{1,3}(?!\p{L}))/gu, "$1\u00a0");
+  // (in the reader's language first, T140: its translation is kept by the words as written; then "1 L" and "12 pack" stay on one line)
+  const pack = said(written).replace(/(\d) (?=\p{L}{1,5}(?!\p{L}))/gu, "$1\u00a0");
   const per = unit === "g" ? (lang === "zh" ? "100 克" : "100 g") : unitName(unit);
   return t(unit === "each" ? (from ? "packFromEach" : "packEach") : (from ? "packFrom" : "packUnit"), { m: "\u0000", unit: per, pack });
 }

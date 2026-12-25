@@ -826,7 +826,8 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
 
       {sections.map((name, at) => (
         <section key={name} id={`sec-${at}`} class="section">
-          {sections.length > 1 && <h2 class="section-title">{name || t("all")}</h2>}
+          {/* (the first is right under its own name in the row, T140) */}
+          {sections.length > 1 && <h2 class={at ? "section-title" : "hidden-words"}>{name || t("all")}</h2>}
           <ul class="items">
             {rowsOf(page.items.filter((item) => item.section === name)).map((row) => {
               // (a good with options shows the one chosen, else the first that can be had)

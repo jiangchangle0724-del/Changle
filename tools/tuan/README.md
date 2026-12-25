@@ -1494,6 +1494,16 @@ sums (应收, 已收款, with 已退回 said beside them; `Summary.refunded`), t
 shop's 生意 numbers and its morning mail (on the order's own day), what a customer has spent (顾客名单),
 the export (a 退回 column before 应收), and the buyer's own page (商家已退回) and list.
 
+## 店铺的第一屏
+
+What a shop sells is on the first screen of its page, however much else it has to say (T140, `ui/Shop.tsx`,
+`tests/e2e/shop-first.spec.ts`; a bakery with everything had its first loaf 833 px down in Chinese and 923 in English).
+Over its goods stand, a row each and no taller than it needs: its name, its tagline, its notice (three lines, the rest where
+it's tapped), one row of pills (定制 first, in the shop's color; then what vouches for it, then what it tells of itself),
+the slip (how few are left beside the time) and what it gives. 定制's door, with its pictures, comes after its first
+shelf, and the first shelf's name is only read out: it's right under itself in the row of shelves (a group buy's first
+section too). In another language the way to the words as written (看原文) stands beside the shop's own name.
+
 ## 店铺封面
 
 A shop's page opens on its cover (店铺装修). One with no cover of its own now wears its goods'

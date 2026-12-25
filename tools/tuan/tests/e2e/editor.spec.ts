@@ -844,7 +844,7 @@ test("a shop's page reads like a delivery app's store: how its goods reach you u
   const buyer = await phone(browser);
   await buyer.goto(`/tuan/s/${slug}`);
   // how they get to the buyer, before the goods; all of it in a sheet
-  await expect(buyer.locator(".shop-head .slip-where")).toHaveText(/另有 2 处 · 也送货$/);
+  await expect(buyer.locator(".shop-head .slip-where")).toHaveText(/另有 2 处\s· 也送货$/);
   await buyer.locator(".shop-head .slip").click();
   await expect(buyer.locator(".sheet h2")).toHaveText("怎么拿");
   await expect(buyer.locator(".sheet .places li")).toHaveCount(6);
@@ -853,7 +853,9 @@ test("a shop's page reads like a delivery app's store: how its goods reach you u
   await expect(buyer.locator(".sheet")).toHaveCount(0);
   // its parts, its best sellers first, in a row
   await expect(buyer.locator(".tabs-line .tab")).toHaveText(["热卖", "米面", "蛋肉", "小料"]);
-  await expect(buyer.locator(".shelf-title")).toHaveText(["热卖", "米面", "蛋肉", "小料"]);
+  // (each part under its name; the first is right under it in the row already: read, not seen, T140)
+  await expect(buyer.locator(".shelf h3")).toHaveText(["热卖", "米面", "蛋肉", "小料"]);
+  await expect(buyer.locator(".shelf-title")).toHaveText(["米面", "蛋肉", "小料"]);
   await expect(buyer.locator(".shelf").first().locator(".good-name")).toHaveText(["五常大米 10kg", "土鸡蛋 30 枚"]);
   await expect(buyer.locator(".shelf").nth(2).locator(".good-name")).toHaveText(["土鸡蛋 30 枚", "手切羊肉片"]);
   // tapped, a part comes up under the row, which lights it; past its name, a slim bar says which shop this is
@@ -1686,7 +1688,7 @@ test("sending by post: the merchant adds a way of posting; a buyer picks it and 
 
   const buyer = await phone(browser);
   await buyer.goto(`/tuan/t/${id}`);
-  await expect(buyer.locator(".slip-where")).toHaveText(/ · 可邮寄$/);
+  await expect(buyer.locator(".slip-where")).toHaveText(/\s· 可邮寄$/);
   await buyer.getByRole("button", { name: "加一份 淡水珍珠项链" }).click();
   await buyer.locator(".dock").getByRole("button", { name: "去结算" }).click();
   await buyer.getByRole("button", { name: "邮寄" }).click();

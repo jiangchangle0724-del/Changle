@@ -17,7 +17,7 @@ import type { ShopGood, ShopGoods, ShopPage } from "../../api";
 import { BASE } from "../../base";
 import { onReturn, useLookAgain } from "../back";
 import type { Part } from "../../engine/look";
-import { lineAmount, MILLI } from "../../engine/money";
+import { lineAmount, MILLI, plainDollars } from "../../engine/money";
 import { centsOf, multiFor } from "../../engine/multi";
 import { pickupDays } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
@@ -35,7 +35,7 @@ import { asWritten, type Key, said, t, translated, whenText } from "../i18n";
 import { DockGoal, Perks } from "./Deals";
 import { Slip } from "./Slip";
 import { BookCard } from "./BookCard";
-import { CustomCard } from "./CustomCard";
+import { CustomCard, IconMade, leastFrom } from "./CustomCard";
 import { Announce, brandStyle, Ghosts, IconClock, IconNext, IconPhoto, IconSearch, initial, Keep, kindWord, Lines, money, PayHow, PermitsLine, Reach, Rests, Roll, Sheet, svg, TopBar, Translated, useLang, useTitle } from "./common";
 import { BadgeStack, HealthMark } from "./Badges";
 import { DemoBanner, SmallPicture } from "./ShopParts";
@@ -395,8 +395,10 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
             {query && catalog && <p class="hint">{tiles.length ? t("shopFound", { n: tiles.length }) : t("shopNoneFound")}</p>}
             {shelves.length > 1 && <SectionTabs names={shelves.map((shelf) => shelf.name)} ids={shelves.map((shelf) => `shelf-${shelf.key}`)} label={t("shopGoods")} />}
             {shelves.map((shelf, nth) => (
-              <section key={shelf.key} id={`shelf-${shelf.key}`} class="shelf">
-                {shelves.length > 1 && <h3 class="shelf-title">{shelf.name}</h3>}
+              <Fragment key={shelf.key}>
+              <section id={`shelf-${shelf.key}`} class="shelf">
+                {/* (the first is right under its own name in the row, T140) */}
+                {shelves.length > 1 && <h3 class={nth ? "shelf-title" : "hidden-words"}>{shelf.name}</h3>}
                 <ul class={shelf.as === "large" ? "goods goods-large" : shelf.as === "row" ? "goods goods-menu" : "goods"} data-scroll-row={shelf.as === "large" ? "large" : undefined}>
                   {shelf.tiles.map(({ good, options }, at) => (
                     <CartGood
@@ -419,6 +421,9 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
                   ))}
                 </ul>
               </section>
+              {/* 定制: after its first goods, which are what the first screen is for; its pill is up there (T140) */}
+              {nth === 0 && !query && page.custom && <CustomCard slug={slug} plan={page.custom} small />}
+              </Fragment>
             ))}
             {failed || priceFailed ? (
               <button type="button" class="btn btn-quiet" onClick={() => setRetry(n => n + 1)}>{t("retry")}</button>
@@ -500,6 +505,8 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
         : () => null,
   };
   const shown = look.parts.map((part) => parts[part]()).filter((part): part is JSX.Element => part !== null);
+  /** its own words on this page, any of which may be translated */
+  const words = [shop.name, shop.tagline, shop.about, shop.away?.say, shop.notice?.text, ...(store?.goods ?? []).map((good) => good.name), ...page.offers.map((offer) => offer.title)];
   // 店铺介绍 (Steve 2026-12-20: 相册、营业时间、关于我们、联系付款 sat below every good): what it tells of itself, a
   // button each on the first screen, whole in a sheet; the ones its order puts after its goods (the ones before
   // them are on the first screen already)
@@ -508,6 +515,10 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
   const later = told.filter((part) => look.parts.indexOf(part) > goodsAt && goodsAt >= 0);
   const next = store ? available.offers.get(store.id)?.slot : null;
 
+  /** 定制: what it costs from */
+  const madeFrom = page.custom ? leastFrom(page.custom) : null;
+  /** Its own goods are on its page now, 定制 among them. */
+  const shelved = !!store?.goods.length && look.parts.includes("goods");
   /** It has goods to sell now: what buyers say comes after them. A place that's only booked, or only makes to order, says it right after that. */
   const sells = !!page.store?.goods.length || page.offers.length > 0;
   /** what buyers say: the latest, and the way to the rest */
@@ -565,10 +576,15 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
           </span>
           <div class="shop-who">
             <h1 ref={nameRef}>{shop.name}</h1>
-            {/* (said in another language, its own name beside it: what its sign and its WeChat say) */}
-            {translated(shop.name) && !asWritten() && (
-              <p class="shop-own" translate={false}>
-                {shop.name}
+            {/* (said in another language, its own name beside it: what its sign and its WeChat say; and the way to all of it as written) */}
+            {translated(...words) && (
+              <p class="shop-said">
+                {translated(shop.name) && !asWritten() && (
+                  <span class="shop-own" translate={false}>
+                    {shop.name}
+                  </span>
+                )}
+                <Translated of={words} brief />
               </p>
             )}
             {/* what buyers say (the way to their reviews), its kind, how many come back */}
@@ -601,9 +617,16 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
         {/* 店铺公告: the line the shop hung, while it hangs */}
         <Rests away={shop.away} now={page.now} />
         <Announce notice={shop.notice} />
-        <Translated of={[shop.name, shop.tagline, shop.about, shop.away?.say, shop.notice?.text, ...(store?.goods ?? []).map((good) => good.name), ...page.offers.map((offer) => offer.title)]} />
         {/* what vouches for it (its permits, 卫生许可 checked or on file; the badges it has earned), then what it tells of itself */}
         <ul class="shop-chips" data-scroll-row="chips">
+          {page.custom && shelved && (
+            <li>
+              <a class="shop-chip shop-chip-made" href={`${BASE}/s/${slug}/custom`}>
+                <IconMade />
+                {madeFrom === null ? t("customTitle") : t("customPill", { m: plainDollars(madeFrom) })}
+              </a>
+            </li>
+          )}
           {(health > 0 || !!shop.permits?.kinds.length || !!shop.permit) && (
             <li>
               <HealthMark level={health}>
@@ -635,8 +658,8 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
       <div class="room-main">
       {/* 在线预约 (T80): what's free now, and the next times, before all it sells */}
       {page.booking && <BookCard slug={slug} booking={page.booking} now={page.now} />}
-      {/* 定制 (T83): with goods to show, one line high; for a shop that only makes to order, all of it */}
-      {page.custom && <CustomCard slug={slug} plan={page.custom} small={sells} />}
+      {/* 定制 (T83): beside group buys, one line high; for a shop that only makes to order, all of it (among its own goods: after the first of them) */}
+      {page.custom && !shelved && <CustomCard slug={slug} plan={page.custom} small={sells} />}
 
       {!sells && reviews}
 

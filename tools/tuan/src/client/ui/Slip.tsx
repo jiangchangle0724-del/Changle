@@ -3,6 +3,7 @@
 // it. The one thing a buyer asks before anything else, so it says it itself (最早 14:00 可取 · 列治文 ·
 // No. 3 Rd 附近 · 也送货) instead of counting the ways. The same slip on a shop's page, on a group buy's
 // and on a good's; tapped, every way with its terms (HowSheet, Ways.tsx).
+import { Fragment } from "preact";
 import type { Slot, SlotDay } from "../../engine/slots";
 import { clockOf } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
@@ -47,10 +48,10 @@ export function Slip({ points, rules, slot, now = Date.now(), onOpen }: { points
   const time = slot ? clockOf(slot.at) : "";
   // when: the first time free; else the hours the shop wrote for its first place
   const when = slot ? t(first ? "slipFrom" : "slipDoorFrom", { time }) : first ? first.hours || t("askTimes") : doors.length ? doors[0].hours || t("delivery") : t("post");
-  // where: the first place (and how many more), and the other ways
-  const where = first
-    ? [points.length > 1 ? `${said(first.name)} ${t("slipMore", { n: points.length - 1 })}` : first.name, doors.length ? t("slipDoorToo") : "", posts.length ? t("postCount") : ""]
-    : [doors.length ? (doors.length > 1 ? `${said(doors[0].label)} ${t("slipMore", { n: doors.length - 1 })}` : doors[0].label) : "", posts.length ? (doors.length ? t("postCount") : posts[0].label) : ""];
+  // where: the first place (and how many more), and the other ways, each of these whole on its line
+  const more = (name: string, n: number) => (n > 1 ? `${said(name)} ${t("slipMore", { n: n - 1 })}` : name);
+  const where = first ? more(first.name, points.length) : doors.length ? more(doors[0].label, doors.length) : posts[0].label;
+  const also = [first && doors.length ? t("slipDoorToo") : "", (first || doors.length) && posts.length ? t("postCount") : ""].filter(Boolean);
   return (
     <button type="button" class="slip" onClick={onOpen}>
       <span class="slip-stub">
@@ -70,9 +71,19 @@ export function Slip({ points, rules, slot, now = Date.now(), onOpen }: { points
         )}
       </span>
       <span class="slip-body">
-        <strong class="slip-when">{when}</strong>
-        <span class="slip-where">{where.filter(Boolean).join(" · ")}</span>
-        {slot?.left != null && slot.left <= FEW && <span class="slip-few">{t("spotsLeft", { n: slot.left })}</span>}
+        <span class="slip-top">
+          <strong class="slip-when">{when}</strong>
+          {slot?.left != null && slot.left <= FEW && <span class="slip-few">{t("spotsLeft", { n: slot.left })}</span>}
+        </span>
+        <span class="slip-where">
+          {where}
+          {also.map((one) => (
+            <Fragment key={one}>
+              {"\u00a0· "}
+              <span class="phrase">{one}</span>
+            </Fragment>
+          ))}
+        </span>
       </span>
       <IconNext size={16} />
     </button>

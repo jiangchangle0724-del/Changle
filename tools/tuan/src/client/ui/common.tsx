@@ -1065,10 +1065,17 @@ export const IconTongues = ({ size = 18 }: IconProps) => svg(size, <path d="M3.5
  * written (and back). It changes every page's at once, until the language is changed. Nothing where none of these
  * is translated.
  */
-export function Translated({ of }: { of: (string | null | undefined)[] }) {
+export function Translated({ of, brief = false }: { of: (string | null | undefined)[]; /** the way there alone, on a line with something else (a shop's own name, T140) */ brief?: boolean }) {
   useLang();
   if (!translated(...of)) return null;
   const on = asWritten();
+  if (brief)
+    return (
+      <button type="button" class="translated translated-brief" aria-pressed={on} aria-label={`${t(on ? "sayWritten" : "saySaid")} · ${t(on ? "sayAgain" : "sayOriginal")}`} onClick={() => showWritten(!on)}>
+        <IconTongues size={16} />
+        <span class="translated-go">{t(on ? "sayAgain" : "sayOriginal")}</span>
+      </button>
+    );
   return (
     <button type="button" class="translated" aria-pressed={on} onClick={() => showWritten(!on)}>
       <IconTongues size={16} />
@@ -1091,13 +1098,27 @@ export function Allergens({ text }: { text: string }) {
   );
 }
 
-/** 店铺公告: the line a shop hangs at the top of its page and of its group buys' (src/engine/announce.ts). Nothing when it has none. */
+/** 店铺公告: the line a shop hangs at the top of its page and of its group buys' (src/engine/announce.ts). Nothing when it has none. A long one shows three lines, and the rest where it's tapped (T140). */
 export function Announce({ notice }: { notice: Announcement | null | undefined }) {
+  const words = useRef<HTMLParagraphElement>(null);
+  const [all, setAll] = useState(false);
+  const [long, setLong] = useState(false);
+  useLayoutEffect(() => {
+    const el = words.current;
+    if (el && !all) setLong(el.scrollHeight > el.clientHeight + 1);
+  }, [notice?.text, all]);
   if (!notice) return null;
   return (
     <div class="announce" role="note" aria-label={t("announceLabel")}>
       <IconHorn />
-      <Lines class="announce-words" text={notice.text} />
+      <p ref={words} class={all ? "lines announce-words" : "lines announce-words announce-short"}>
+        {notice.text}
+      </p>
+      {long && (
+        <button type="button" class="announce-more" aria-expanded={all} aria-label={t(all ? "noteLess" : "noteMore")} onClick={() => setAll(!all)}>
+          <IconNext size={16} />
+        </button>
+      )}
     </div>
   );
 }
