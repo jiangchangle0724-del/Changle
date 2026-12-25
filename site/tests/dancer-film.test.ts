@@ -51,7 +51,7 @@ for (const f of FILMS) {
   const fps = h.frames / secs;
   const sizes = h.sizes.map((s, i) => webp(film.bytes.subarray(film.at[i], film.at[i] + s)));
   const right = sizes.every((s) => s && s[0] === h.w && s[1] === (h.h / 4) * 7);
-  ok(h.id === f.id && h.dance === f.dance && h.outfit === f.wears && !!d && Math.abs(d.bpm - h.bpm) < 0.5 && h.beats % 4 === 0 && fps > 19 && fps < 31 && h.foot > 0.8 && h.foot < 0.95 && right, `${f.id}: ${h.dance} in ${h.outfit}, ${h.beats} beats at ${h.bpm}, ${h.frames} frames (${fps.toFixed(1)} a second) of ${h.w} by ${h.h}, ${(u.length / 1e6).toFixed(1)} MB`);
+  ok(h.id === f.id && h.dance === f.dance && h.outfit === f.wears && !!d && Math.abs(d.bpm - h.bpm) < 0.5 && h.beats % 4 === 0 && fps > 19 && fps < 31 && h.foot > 0.8 && h.foot < 0.95 && h.far > 40 && right, `${f.id}: ${h.dance} in ${h.outfit}, ${h.beats} beats at ${h.bpm}, ${h.frames} frames (${fps.toFixed(1)} a second) of ${h.w} by ${h.h}, ${(u.length / 1e6).toFixed(1)} MB`);
 }
 ok(heaviest < 9e6, `none heavier than a TV should fetch for one dance (the heaviest ${(heaviest / 1e6).toFixed(1)} MB)`);
 const there = existsSync(dir) ? readdirSync(dir) : [];
@@ -95,7 +95,7 @@ ok(FILMS_MADE === now, `their addresses are this making of them (films.ts: FILMS
 /* ---- 3 ---- */
 {
   const n = 48;
-  const film: FilmFile = { head: { id: "t", dance: "rumba", outfit: "x", beats: 8, bpm: 100, w: 4, h: 4, frames: n, foot: 0.9, sizes: Array(n).fill(2) }, bytes: new Uint8Array(n * 2).map((_, i) => i >> 1), at: Array.from({ length: n }, (_, i) => i * 2) };
+  const film: FilmFile = { head: { id: "t", dance: "rumba", outfit: "x", beats: 8, bpm: 100, w: 4, h: 4, frames: n, foot: 0.9, far: 64, sizes: Array(n).fill(2) }, bytes: new Uint8Array(n * 2).map((_, i) => i >> 1), at: Array.from({ length: n }, (_, i) => i * 2) };
   const open = new Set<number>();
   const waiting: (() => void)[] = [];
   const read = async (b: Blob) => {

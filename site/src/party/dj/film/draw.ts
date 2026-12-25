@@ -10,14 +10,12 @@ import type { Picture } from "./reel";
 
 /** How many metres high her frame is (the film's camera: scripts/dj-dancer/film). */
 export const HIGH_M = 2.453;
-/** The farthest a place goes from one frame to the next, in a frame's pixels (as scripts/dj-dancer/film/develop.py has it). */
-const FAR = 64;
 
 const VERT = `#version 300 es
 in vec2 at; out vec2 uv; void main() { uv = vec2( at.x * .5 + .5, .5 - at.y * .5 ); gl_Position = vec4( at, 0., 1. ); }`;
 const FRAG = `#version 300 es
 precision highp float; in vec2 uv; out vec4 o;
-uniform sampler2D a, b, c; uniform vec2 size; uniform vec4 frame; uniform vec2 tex; uniform float tween, apart, mixed, lift, beam, flash, foot, span, time, shows; uniform vec3 left, right, spot;
+uniform sampler2D a, b, c; uniform vec2 size; uniform vec4 frame; uniform vec2 tex; uniform float tween, apart, far, mixed, lift, beam, flash, foot, span, time, shows; uniform vec3 left, right, spot;
 // a picture's strips (scripts/dj-dancer/film/develop.py): her; half as big, the lights behind her and how solid she is; a quarter as big, how far each place goes
 const vec3 cut = vec3( 4., 2., 1. ) / 7.;
 // her frame at p (0 to 1 each way): c what she adds to the screen, w how solid she is there
@@ -33,7 +31,7 @@ vec4 her( sampler2D t, vec2 p ) {
 // how far what's at p goes till the next frame (in frames' widths and heights)
 vec2 goes( vec2 p ) {
   vec2 h = .75 / tex; vec2 q = vec2( clamp( p.x * .25, h.x, .25 - h.x ), clamp( cut.x + cut.y + p.y * cut.z, cut.x + cut.y + h.y, 1. - h.y ) );
-  vec2 u = ( vec2( texture( a, q ).g, texture( a, q + vec2( .25, 0. ) ).g ) * 255. - 128. ) / 127.; return sign( u ) * u * u * ${FAR.toFixed(1)} * apart / ( tex * vec2( 1., cut.x ) );
+  vec2 u = ( vec2( texture( a, q ).g, texture( a, q + vec2( .25, 0. ) ).g ) * 255. - 128. ) / 127.; return sign( u ) * u * u * far * apart / ( tex * vec2( 1., cut.x ) );
 }
 // her now: between two frames, each brought to where she is by then; and the next film's coming in over it
 vec4 now( vec2 p ) {
@@ -91,9 +89,10 @@ export type Light = {
   frame: readonly [number, number, number, number];
   /** the line she stands on in it, from its top (0 to 1) */
   foot: number;
-  /** how far she is from the first picture to the second (0: at the first), and how many frames apart they are */
+  /** how far she is from the first picture to the second (0: at the first), how many frames apart they are, and the film's `far` */
   tween: number;
   apart: number;
+  far: number;
   /** the third picture's share (the next film coming in) */
   mixed: number;
   /** the lights' lift on this beat, the beam's strength, the flash she changes in (0 to 1 each) */
@@ -135,7 +134,7 @@ export function makeScreen(canvas: HTMLCanvasElement): Screen {
   gl.enableVertexAttribArray(at);
   gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
   const u = (name: string) => gl.getUniformLocation(prog, name);
-  const at_ = Object.fromEntries(["a", "b", "c", "size", "frame", "tex", "tween", "apart", "mixed", "lift", "beam", "flash", "foot", "span", "time", "shows", "left", "right", "spot"].map((n) => [n, u(n)])) as Record<string, WebGLUniformLocation | null>;
+  const at_ = Object.fromEntries(["a", "b", "c", "size", "frame", "tex", "tween", "apart", "far", "mixed", "lift", "beam", "flash", "foot", "span", "time", "shows", "left", "right", "spot"].map((n) => [n, u(n)])) as Record<string, WebGLUniformLocation | null>;
   const tex = [0, 1, 2].map(() => {
     const t = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, t);
@@ -176,6 +175,7 @@ export function makeScreen(canvas: HTMLCanvasElement): Screen {
       gl.uniform2f(at_.tex, tex[0].w, tex[0].h);
       gl.uniform1f(at_.tween, l.tween);
       gl.uniform1f(at_.apart, l.apart);
+      gl.uniform1f(at_.far, l.far);
       gl.uniform1f(at_.mixed, l.mixed);
       gl.uniform1f(at_.lift, l.lift);
       gl.uniform1f(at_.beam, l.beam);

@@ -6,7 +6,7 @@ A header first: its length, then JSON (site/src/party/dj/film/reel.ts reads it).
 import glob, io, json, struct, sys, os, numpy as np, cv2
 from PIL import Image
 from look import exr, curve, srgb
-FAR = 64.     # (the farthest a place can go, in pixels; draw.ts has it too)
+FAR = 96     # (the farthest a place can go, in pixels; the page reads it from the header)
 def develop(d, o):
     """(her, premultiplied; what the lights behind add; how solid), as shown on a screen, 0 to 1"""
     b, r = exr(d+'.base.exr'), exr(d+'.rim.exr'); a = np.clip(b[..., 3:4], 0, 1); g = o.get('gain', .92)*2**o.get('ev', 0.); warm = np.array(o.get('warm', (1.02, 1., .97)), np.float32); s = max(2., b.shape[1]/70)
@@ -48,6 +48,6 @@ def film(F, out, head, o):
     n = len(F); B, low = [], []; first = one(F[0]); before, now = one(F[-1]), first
     for i in range(n):
         after = one(F[i+1]) if i+1 < n else first; im, l = sheet(calm(now, before, after, o) if n > 2 and o.get('calm', 1) else now); q = io.BytesIO(); Image.fromarray(im).save(q, 'WEBP', quality=o.get('q', 86), method=6); B.append(q.getvalue()); low.append(l); before, now = now, after
-    h = im.shape[0]*4//7; head = {**head, 'w': im.shape[1], 'h': h, 'frames': n, 'foot': round(float(np.percentile(low, 70)), 4), 'sizes': [len(x) for x in B]}; j = json.dumps(head, separators=(',', ':')).encode(); open(out, 'wb').write(struct.pack('<I', len(j))+j+b''.join(B)); print(out, n, 'frames', round(os.path.getsize(out)/1e6, 2), 'MB, a frame', round(np.mean(head['sizes'])/1000, 1), 'KB')
+    h = im.shape[0]*4//7; head = {**head, 'w': im.shape[1], 'h': h, 'frames': n, 'foot': round(float(np.percentile(low, 70)), 4), 'far': FAR, 'sizes': [len(x) for x in B]}; j = json.dumps(head, separators=(',', ':')).encode(); open(out, 'wb').write(struct.pack('<I', len(j))+j+b''.join(B)); print(out, n, 'frames', round(os.path.getsize(out)/1e6, 2), 'MB, a frame', round(np.mean(head['sizes'])/1000, 1), 'KB')
 if __name__ == '__main__':
     d, out, head = sys.argv[1], sys.argv[2], json.loads(sys.argv[3]); film(sorted(x[:-9] for x in glob.glob(d+'/*.base.exr')), out, head, json.loads(sys.argv[4]) if len(sys.argv) > 4 else {})

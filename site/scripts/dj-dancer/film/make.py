@@ -2,7 +2,7 @@
 goes on where it was. FILMS_MADE in site/src/party/dj/film/films.ts has to change with the files: tests/dancer-film.test.ts says to what."""
 import json, re, subprocess, sys
 from where import *
-W, H, SAMPLES = 576, 752, 20; F = json.load(open(HERE/'films.json'))
+W, H, SAMPLES = 720, 940, 28; F = json.load(open(HERE/'films.json'))
 own = {m[0]: float(m[1]) for m in re.findall(r'id: "(\w+)", bpm: ([\d.]+)', open(SITE/'src/party/dj/dancer/dances.ts').read())}
 def run(*a): print('--', *a, flush=True); subprocess.run([sys.executable, *map(str, a)], check=True, cwd=HERE)
 if not (WORK/'strands.npz').exists(): run('strands.py')
@@ -13,5 +13,5 @@ for name in sys.argv[1:]:
         import gzip, struct; b = gzip.open(SITE/f"public/models/dancer/dance/{t['dance']}.bin.gz").read(); beats = t.get('beats') or json.loads(b[4:4+struct.unpack('<I', b[:4])[0]])['beats']; t['secs'] = round(beats/bpm*60*t['fps'])/t['fps']
     if not take.exists(): run('take.py', name, json.dumps(t))
     if 'gown' in f and not (WORK/f'{name}.gown.npz').exists(): run('gown.py', name, json.dumps(f['gown']))
-    import numpy as np; m = json.loads(str(np.load(take, allow_pickle=True)['meta'])); run('dance.py', name, WORK/name, W, H, SAMPLES, ':', json.dumps(f.get('look', {})))
-    OUT.mkdir(exist_ok=True); run('develop.py', WORK/name, OUT/f'{name}.film', json.dumps(dict(id=name, dance=t['dance'], outfit=f['wears'], beats=m['beats'], bpm=bpm)), json.dumps(f.get('grade', {})))
+    import numpy as np; m = json.loads(str(np.load(take, allow_pickle=True)['meta'])); d = WORK/f'{name}-{H}'; run('dance.py', name, d, W, H, SAMPLES, ':', json.dumps(f.get('look', {})))
+    OUT.mkdir(exist_ok=True); run('develop.py', d, OUT/f'{name}.film', json.dumps(dict(id=name, dance=t['dance'], outfit=f['wears'], beats=m['beats'], bpm=bpm)), json.dumps(f.get('grade', {})))

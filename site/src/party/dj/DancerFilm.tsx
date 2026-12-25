@@ -226,7 +226,7 @@ export function DancerFilm({ clock, look, outfit, light = false, onReady, onFail
       // (her frame as high as her place on the stage; the canvas goes on below it, for the floor)
       const high = (canvas.height * (coach?.clientHeight || el.clientHeight)) / (el.clientHeight || 1);
       const wide = (high * cur.reel.film.head.w) / cur.reel.film.head.h;
-      screen!.draw({ frame: [(w - wide) / 2, 0, wide, high], foot: cur.reel.film.head.foot, tween, apart: cur.reel.step, mixed, lift, beam: beamK, flash, shows: Math.min(1, (t - shown) / 600), ...lamps, seconds: still.matches ? 0 : (t - start) / 1000 });
+      screen!.draw({ frame: [(w - wide) / 2, 0, wide, high], foot: cur.reel.film.head.foot, tween, apart: cur.reel.step, far: cur.reel.film.head.far, mixed, lift, beam: beamK, flash, shows: Math.min(1, (t - shown) / 600), ...lamps, seconds: still.matches ? 0 : (t - start) / 1000 });
       if (import.meta.env.DEV) tell("on", { film: cur.film.id, frame: cur.frame, late: p?.late ?? -1, step: cur.reel.step, films: [...reels.keys()], next: next?.film.id ?? null });
     };
     raf = requestAnimationFrame(frame);

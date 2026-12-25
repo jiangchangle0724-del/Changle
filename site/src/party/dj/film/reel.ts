@@ -25,6 +25,8 @@ export type FilmHead = {
   frames: number;
   /** the line her feet stand on, from the top of her frame (0 to 1) */
   foot: number;
+  /** the farthest a place goes till the next frame, in pixels: what the strip that says so is measured in */
+  far: number;
   /** each picture's bytes, in order */
   sizes: number[];
 };
