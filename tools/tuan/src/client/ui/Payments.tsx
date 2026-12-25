@@ -10,8 +10,8 @@ import type { CheckedPayment, PaymentsPage, PayOrder } from "../../api";
 import { BASE } from "../../base";
 import { matchNotices, PASTE_MAX, readNotices, type Match, type Notice } from "../../engine/reconcile";
 import { ApiFail, getMyPayments, moveOrders } from "../api";
-import { t } from "../i18n";
-import { IconCheck, money, Toast, Skeleton, useLang, useTitle } from "./common";
+import { saidAt, t } from "../i18n";
+import { IconCheck, IconNext, money, Toast, Skeleton, useLang, useTitle } from "./common";
 import { useWide } from "./Frame";
 import { sold } from "./ding";
 import { BackLink, useMerchant, onReturn, troubleOf, TroublePanel, type Trouble } from "./My";
@@ -234,6 +234,9 @@ export function Payments({ slug }: { slug: string }) {
     none: found.filter((one) => one.matches.every((m) => m.kind === "none")).length,
   };
 
+  // (我付好了, T150: whoever said they've paid, and none of what was pasted is theirs)
+  const claims = (page?.orders ?? []).filter((order) => order.claimed && order.state === "unpaid" && !found?.some((one) => one.matches.some((m) => m.code === order.code))).sort((a, b) => a.claimed! - b.claimed!);
+
   return (
     <div class={chosen.size ? "page page-grouped page-wide page-with-dock" : "page page-grouped page-wide"}>
       <header class="bar">
@@ -333,6 +336,26 @@ export function Payments({ slug }: { slug: string }) {
                   </ul>
                 </>
               )}
+            </section>
+          )}
+          {claims.length > 0 && (
+            <section class="panel">
+              <h2 class="panel-title">
+                {t("reconClaims")} <span class="wb-part-n">{claims.length}</span>
+              </h2>
+              <ul class="pay-list">
+                {claims.map((order) => (
+                  <li key={order.code}>
+                    <a class="pay-claim" href={`${BASE}/my/t/${order.offerId}?order=${order.code}`}>
+                      <span class="pay-match-words">
+                        <span>{t("reconOrderLine", { seq: order.seq, name: order.name, due: money(order.due), title: order.title || t("shopGoods") })}</span>
+                        <span class="pay-why">{t("wbClaimed", { when: saidAt(order.claimed!) })}</span>
+                      </span>
+                      <IconNext />
+                    </a>
+                  </li>
+                ))}
+              </ul>
             </section>
           )}
           </div>

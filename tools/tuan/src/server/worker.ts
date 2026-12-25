@@ -169,7 +169,7 @@ import { goodsTogether, samplesDue, soldBefore, waysTogether } from "../engine/s
 import { writeOrder } from "../engine/write";
 import { everIn, keepWritten, listsToWrite, whoIsIn } from "./write";
 import { clearDemoVisits, freshenDemos, freshenSamples, freshenTalk, samplesSold } from "./demo";
-import { addTalk, answeredOf, clearTalks, sawTalk, talkOf, talkPageOf, talksOfOffer } from "./talks";
+import { addTalk, answeredOf, clearTalks, sawPaid, sawTalk, talkOf, talkPageOf, talksOfOffer } from "./talks";
 import { clearDemoBookings, newestOf, takenAtShops, bookingByCode, bookingByKey, bookingsBetween, bookingsByCodes, bookingsSoon, boardsToday, broughtOf, changeBooking, countsOf, floorHoursOf, floorRowsOf, heldOf, insertBooking, lastStay, markBookingsTold, pastOf, ownPlanOf, planAt, planOf, savePlan, stayOf, toComeOf, type BoardToday } from "./bookings";
 import { giveAt, givesOf, givesWaiting, insertGive, renewGive, sawGive, takeGive } from "./give";
 import { isOut, readChanges, stockOrder } from "../engine/stock";
@@ -997,7 +997,7 @@ async function myDesk(req: Request, db: D1Database, who: Who, slug: string, now:
   return who.look ? deskOf(db, shop, who, member, now) : onlyNew(req, revOf(db, shop.id), () => deskOf(db, shop, who, member, now));
 }
 async function deskOf(db: D1Database, shop: Shop, who: Who, { role, rights }: NonNullable<Awaited<ReturnType<typeof roleAt>>>, now: number): Promise<Response> {
-  const [{ orders, more, offers, issues, said, places }, runs, made] = await Promise.all([deskOrdersOf(db, shop.id, pulseSince(now), DESK_MAX), runsOn(db, shop.id, now), who.look ? 0 : customsBring(db, shop.id, vancouverDay(now))]);
+  const [{ orders, more, offers, issues, said, claimed, places }, runs, made] = await Promise.all([deskOrdersOf(db, shop.id, pulseSince(now), DESK_MAX), runsOn(db, shop.id, now), who.look ? 0 : customsBring(db, shop.id, vancouverDay(now))]);
   return json({
     name: shop.name,
     offers: Object.fromEntries(offers.map((offer) => [offer.id, offer.kind === "store" ? "" : offer.title])),
@@ -1007,7 +1007,7 @@ async function deskOf(db: D1Database, shop: Shop, who: Who, { role, rights }: No
       const place = places.get(order.pickupId ?? order.ruleId ?? "") ?? null;
       const kind = order.rule?.kind ?? place?.kind;
       const wrote = said.get(order.code);
-      return deskOrder(order, (who.look ? lookOrder(order, kind) : merchantOrder(order, role, rights, kind)).name ?? "", issues.has(order.code), place, wrote && who.look && !order.sample ? { ...wrote, words: "" } : wrote);
+      return deskOrder(order, (who.look ? lookOrder(order, kind) : merchantOrder(order, role, rights, kind)).name ?? "", issues.has(order.code), place, wrote && who.look && !order.sample ? { ...wrote, words: "" } : wrote, claimed.get(order.code));
     }),
     ...(runs.length ? { runs: runs.map((run) => ({ ...howFar(run), mine: run.account === who.id })) } : {}),
     ...(made ? { made } : {}),
@@ -2923,6 +2923,7 @@ async function moveOrder(req: Request, env: Env, ctx: ExecutionContext | undefin
       const fresh = await orderByCode(db, code);
       if (!fresh) return refuse("notfound");
       if (!moved.has(code)) return json({ order: visible(fresh), changed: { code, expectedDue: row.expectedDue, due: dueOf(fresh) } } satisfies Moved);
+      if (input.on) await sawPaid(db, [code], now);
       if (input.on && fresh.paidAt === now) await afterwards(ctx, tellBuyer(env, book, fresh, "paid", now));
       return json({ order: visible(fresh) } satisfies Moved);
     }
@@ -2969,6 +2970,7 @@ async function moveOrders(req: Request, env: Env, ctx: ExecutionContext | undefi
     const reconcile = input.reconcile === true;
     if (!Array.isArray(rows) || rows.length !== codes.length || !rows.every((row, i) => checkedPayment(row, codes[i]))) return refuse("bad");
     const moved = await markPayments(db, book.shop.id, reconcile ? null : offerId, rows, true, now, nameOf(who));
+    await sawPaid(db, [...moved], now);
     const changed: AmountChange[] = [];
     // Read only for feedback and notifications. Never retry a refused mark.
     for (const row of rows as CheckedPayment[]) {

@@ -30,6 +30,7 @@ export const OWE_STRINGS = {
   owLineGoods: { zh: "{n}. {name} {m}：{goods}", en: "{n}. {name} {m}: {goods}" },
   owLinePaid: { zh: "{n}. {name} {m}（已付）：{goods}", en: "{n}. {name} {m} (paid): {goods}" },
   owWeigh: { zh: "称好再告诉你", en: "to be weighed" },
+  owClaims: { zh: "说付过的，我在核对：{who}", en: "Said they've paid, being checked: {who}" },
   owPay: { zh: "付款：{pay}", en: "To pay: {pay}" },
   owNote: { zh: "转账请备注名字。刚付的不用管，我还没对上账。", en: "Please put your name in the payment note. Just paid? Ignore this, it isn't matched yet." },
 } as const;

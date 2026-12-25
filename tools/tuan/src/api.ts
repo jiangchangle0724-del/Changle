@@ -840,6 +840,8 @@ export interface PayOrder {
   due: number;
   state: "unpaid" | "paid" | "cancelled";
   createdAt: number;
+  /** 我付好了 (T150): when its buyer said they've paid, while it isn't marked so */
+  claimed?: number;
 }
 
 /** 送货路线 (T115): a round of deliveries that's on, in a line: how many of its doors have been gone to; `mine`: this account drives it. */
@@ -1491,6 +1493,8 @@ export interface MyShop {
   questions: { count: number; waiting: number };
   /** 订单留言 (T144): the orders whose buyer wrote something nobody at the shop has looked at, for whoever works its orders; absent: none */
   talks?: number;
+  /** …of them, the ones that only say they've paid (我付好了, T150); absent: none */
+  claims?: number;
   /** the asking, when the shop came from an application not yet let in (or turned down) */
   application?: Application;
   /** 帮人开店 (T122): got ready for somebody who hasn't taken it yet: its link (the site's owner alone) */
