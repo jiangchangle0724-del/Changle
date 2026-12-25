@@ -372,7 +372,8 @@ export default function TvDj({ v }: { v: DjView }) {
   // 报幕: who the song coming in is from, as its switch starts (said out loud; TitleCard shows it)
   // (and what the DJ has to say about a list someone had it pick; PlanCard shows that)
   const line = usePlanLine(v, speaker, zh, live && v.voice !== false, now);
-  useAnnounce(v, speaker, nameOf, zh, live && v.voice !== false, line);
+  const [talking, setTalking] = useState(false);
+  useAnnounce(v, speaker, nameOf, zh, live && v.voice !== false, line, now, setTalking);
 
   // the room in the song's colours, from its picture (tint.ts)
   // (a rooms server a moment behind the site, mid-deploy, sends no deck yet)
@@ -515,13 +516,13 @@ export default function TvDj({ v }: { v: DjView }) {
           hand={(on) => g(on ? "play" : "pause")}
           sounds={setSongOn}
           stopped={booth.stopped}
-          low={counting}
+          low={counting || talking}
         />
       )}
       {/* a song file a phone sent, whole, in this page's own sound */}
-      {live && v.deck && <PhoneSong v={v} crate={booth.crate} speaker={speaker} now={now} muted={mutedFilm} done={(id) => g("songdone", { id })} len={(id, s) => g("len", { id, s })} />}
+      {live && v.deck && <PhoneSong v={v} crate={booth.crate} speaker={speaker} now={now} muted={mutedFilm} low={counting || talking} done={(id) => g("songdone", { id })} len={(id, s) => g("len", { id, s })} />}
       {/* a video a phone sent, with its picture */}
-      {live && v.deck && <PhoneVideo v={v} crate={booth.crate} speaker={speaker} now={now} muted={mutedFilm} onMute={setMutedFilm} low={counting} done={(id) => g("songdone", { id })} len={(id, s) => g("len", { id, s })} />}
+      {live && v.deck && <PhoneVideo v={v} crate={booth.crate} speaker={speaker} now={now} muted={mutedFilm} onMute={setMutedFilm} low={counting || talking} done={(id) => g("songdone", { id })} len={(id, s) => g("len", { id, s })} />}
       {live && v.deck && v.phase !== "end" && covered && <OverVideo v={v} code={code} zh={zh} nameOf={nameOf} />}
       {/* (YouTube's page has the mouse all over the screen: at its top edge this page has it, for the buttons up there) */}
       {covered && <div className="tvx-reach" aria-hidden="true" />}

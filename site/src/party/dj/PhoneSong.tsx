@@ -8,6 +8,8 @@ const LET_GO_S = 0.15;
 const BACK_S = 3;
 /** a song's sound fading in, and out when it's skipped or paused */
 const FADE_S = 0.05;
+/** how loud it plays under something else (`low`) */
+const LOW = 0.2;
 
 type Playing = { key: string; src: AudioBufferSourceNode; gain: GainNode; stopped: boolean };
 
@@ -27,7 +29,7 @@ function told(x: { id: string; local?: string; from: number; length: number } | 
  * the room is in it. 暂停 stops it where it is; 播放 carries it on from there. The stage shows its record
  * and its name, as any other song's (tv/Stage.tsx).
  */
-export function PhoneSong({ v, crate, speaker, now, done, len, muted }: { v: DjView; crate: LocalSong[]; speaker: Speaker | null; now: () => number; done: (id: string) => void; len: (id: string, seconds: number) => void; muted: string | null }) {
+export function PhoneSong({ v, crate, speaker, now, done, len, muted, low = false }: { v: DjView; crate: LocalSong[]; speaker: Speaker | null; now: () => number; done: (id: string) => void; len: (id: string, seconds: number) => void; muted: string | null; /** its sound down under something else */ low?: boolean }) {
   const d = v.deck;
   // (a video plays with its own sound, PhoneVideo.tsx; one this browser plays muted gives its sound to this page)
   const song = d.song?.local && (!d.song.video || d.song.id === muted) ? d.song : null;
@@ -39,8 +41,8 @@ export function PhoneSong({ v, crate, speaker, now, done, len, muted }: { v: DjV
   const decoded = useRef(new Map<string, Promise<AudioBuffer | null>>());
   const playing = useRef<Playing | null>(null);
   const away = useRef(false);
-  const latest = useRef({ done, now, len });
-  latest.current = { done, now, len };
+  const latest = useRef({ done, now, len, low });
+  latest.current = { done, now, len, low };
 
   const decode = (s: LocalSong): Promise<AudioBuffer | null> => {
     let p = decoded.current.get(s.id);
@@ -86,7 +88,8 @@ export function PhoneSong({ v, crate, speaker, now, done, len, muted }: { v: DjV
       stop();
       if (!song && away.current) {
         away.current = false;
-        if (!held) speaker?.giveWay(false, BACK_S);
+        // (straight on with another song, a video: the DJ stays away)
+        if (!held && !d.song) speaker?.giveWay(false, BACK_S);
       }
       return;
     }
@@ -111,7 +114,7 @@ export function PhoneSong({ v, crate, speaker, now, done, len, muted }: { v: DjV
       const gain = ctx.createGain();
       const t = ctx.currentTime;
       gain.gain.setValueAtTime(0, t);
-      gain.gain.setTargetAtTime(1, t, FADE_S);
+      gain.gain.setTargetAtTime(latest.current.low ? LOW : 1, t, FADE_S);
       src.connect(gain).connect(ctx.destination);
       const p: Playing = { key, src, gain, stopped: false };
       src.onended = () => {
@@ -131,6 +134,12 @@ export function PhoneSong({ v, crate, speaker, now, done, len, muted }: { v: DjV
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, held, ctx, speaker, !!file]);
+
+  // its sound down under something else (报幕, the year's last seconds), and back up
+  useEffect(() => {
+    const g = playing.current?.gain;
+    if (g) g.gain.setTargetAtTime(low ? LOW : 1, g.context.currentTime, 0.12);
+  }, [low]);
 
   // the page going: its song with it
   useEffect(

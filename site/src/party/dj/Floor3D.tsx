@@ -6,6 +6,7 @@ import { makeDumpling, makeKit, type Dumpling } from "./crowd/dumpling3d";
 import { isXmas, jumpAt, moveAt, poseAt, propsOf, REST, type Prop } from "./crowd/moves";
 import { colorOf } from "./crowd/who";
 import type { Flame, Say } from "./Floor";
+import { appleTouch } from "./device";
 import { anyGl, glOf, ratioFor, SLOW_MS, WATCH_FRAMES, WATCH_MS, watchFrames } from "./robot3d";
 import { Toy } from "./toys";
 
@@ -16,6 +17,8 @@ type Clock = {
 
 /** How tall one stands along the front of the stage, by how many there are (the stage's pixels); bigger with no song on. */
 const tallFor = (n: number, roomy: boolean) => (n <= 4 ? (roomy ? 176 : 126) : n <= 6 ? (roomy ? 158 : 122) : n <= 8 ? (roomy ? 140 : 114) : roomy ? 92 : 79);
+/** on an iPhone or iPad as the TV: this long after it's opened */
+const LATER_MS = 3000;
 /** more than this many: two rows, the back one on a step */
 const ONE_ROW = 8;
 /** from the box's foot up to the floor they stand on: room for their names (smaller ones in two rows) */
@@ -124,6 +127,10 @@ export function Floor3D({
     let stop = () => {};
     void (async () => {
       try {
+        // (an iPhone or iPad that has just become the TV has the music, the dancer and the mirroring to start: the drawn
+        // floor stands in a moment longer; Steve on Dec 24, "会有一点卡顿，尤其是刚连上的时候")
+        if (appleTouch()) await new Promise((ok) => setTimeout(ok, LATER_MS));
+        if (gone) return;
         const [THREE, { RoundedBoxGeometry }] = await Promise.all([import("three"), import("three/examples/jsm/geometries/RoundedBoxGeometry.js")]);
         if (gone) return;
         const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -443,9 +450,6 @@ export function Floor3D({
           seen.beat = b;
           seen.beatAt = t;
         };
-        tell(watch ? "watching" : "on");
-        frame();
-        ready.current();
         stop = () => {
           cancelAnimationFrame(raf);
           window.removeEventListener("resize", onResize);
@@ -466,6 +470,13 @@ export function Floor3D({
           renderer.domElement.remove();
           if (import.meta.env.DEV) delete (window as unknown as { __floor3d?: unknown }).__floor3d;
         };
+        // (its programs made ready off the page's own thread, where the browser can: nothing stands still for them; Dec 24)
+        await renderer.compileAsync(scene, camera).catch(() => {});
+        if (gone) return;
+        last = performance.now();
+        tell(watch ? "watching" : "on");
+        frame();
+        ready.current();
       } catch (e) {
         if (!gone) {
           if (import.meta.env.DEV) console.error("floor3d", e);

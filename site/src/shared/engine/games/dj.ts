@@ -281,10 +281,11 @@ function wholeMs(s: RoomState) {
 /**
  * 真歌时间 is over (the big screen says the song ended, someone skipped it, or the time ran out): the
  * DJ comes back, and plays a while before it drops into the next song asked for by itself (songs and
- * the DJ take turns); the table can build up and drop into it sooner. 点歌模式: the next song in a
- * few seconds, the DJ just between them; `soon` (切歌): the switch into it starts now.
+ * the DJ take turns); the table can build up and drop into it sooner. 点歌模式: the next song at once
+ * (`straight`); where it can't be yet (its video still looked for) or shouldn't (`between`: this one never played, or
+ * it's midnight), in a few seconds, the DJ just between them, or, `soon` (切歌), the switch into it starts now.
  */
-function songOver(s: RoomState, api: Api, soon = false) {
+function songOver(s: RoomState, api: Api, soon = false, between = false) {
   const d = s.deck;
   // 唱歌模式: the big screen's 唱完了 (who sang, the cheers); the video back in its corner
   const was = d.song;
@@ -300,8 +301,23 @@ function songOver(s: RoomState, api: Api, soon = false) {
   api.clear("song");
   if (!d.up) nextReq(s, api);
   if (!d.up || d.drop) return;
+  if (!between && straight(s, api)) return;
   if (soon) autoDrop(s, api, "req", DECK.ctlBeats);
   else api.timer("req", api.now + (s.juke ? DECK.jukeGapMs : DECK.songGapMs));
+}
+
+/**
+ * 点歌模式: the song up next is on, now (Steve on Dec 24: "我要每首歌结束后就自动放下一首歌，不需要停顿"; till then about five seconds
+ * of the DJ in between, which an iPhone as the TV played as silence). Only one that plays whole, its video known; the
+ * DJ's remix waits for its deck. False: it isn't on.
+ */
+function straight(s: RoomState, api: Api): boolean {
+  const d = s.deck;
+  if (!s.juke || !playing(s.phase) || d.song || d.drop || d.paused || !d.up || d.up.find || !(d.up.yt || (d.up.local && !d.local))) return false;
+  d.drop = { ...aim(d.grid, api.now, 0, 1), at: api.now, cue: api.now, misses: 0, auto: true, hits: [], to: offAir(d), quiet: true };
+  api.clear("drop");
+  land(s, api);
+  return true;
 }
 
 /** The recap's record (今晚回顾): what's on the air, kept each time it changes. */
@@ -747,7 +763,7 @@ function skip(s: RoomState, api: Api): boolean {
   if (!d.song && !d.up) return false;
   d.paused = 0;
   if (d.song) songOver(s, api, true);
-  else autoDrop(s, api, "req", DECK.ctlBeats);
+  else if (!straight(s, api)) autoDrop(s, api, "req", DECK.ctlBeats);
   return true;
 }
 
@@ -777,7 +793,7 @@ function stepBack(s: RoomState, api: Api): boolean {
   }
   putUp(s, { ...again, id: trackId(s, api) }, api);
   if (d.song) songOver(s, api, true);
-  else autoDrop(s, api, "req", DECK.ctlBeats);
+  else if (!straight(s, api)) autoDrop(s, api, "req", DECK.ctlBeats);
   return true;
 }
 
@@ -933,7 +949,8 @@ function newYear(s: RoomState, g: { [k: string]: unknown }, api: Api): boolean {
   }
   if (!d.up) return true;
   d.paused = 0;
-  if (d.song) songOver(s, api, true);
+  // (the DJ under the cheers and the fireworks for a moment first)
+  if (d.song) songOver(s, api, true, true);
   else if (!d.drop) autoDrop(s, api, "req", DECK.ctlBeats);
   return true;
 }
@@ -1322,9 +1339,9 @@ export const dj: GameDef<RoomState> = {
         return;
       }
       case "midnight": {
-        // the host, from their phone: the countdown on or off
+        // anyone: the countdown on or off
         const on = g.on === true;
-        if (!host || s.first.on === on) return api.quiet();
+        if (s.first.on === on) return api.quiet();
         s.first = { ...s.first, on };
         return;
       }
@@ -1536,16 +1553,17 @@ export const dj: GameDef<RoomState> = {
         return;
       }
       case "voice": {
-        // the host, from their phone: 报幕 on the big screen, on or off
+        // anyone: 报幕 on the big screen, on or off
         const on = g.on === true;
-        if (!host || s.voice === on) return api.quiet();
+        if (s.voice === on) return api.quiet();
         s.voice = on;
         return;
       }
       case "shuffle": {
-        // the host, from their phone: the 歌单 in a random order, or first come, first played
+        // anyone at the table (Steve on Dec 24: "为什么只有我能看到shuffle 和设置，应该所有人都能看到"; the host till then): the 歌单 in a
+        // random order, or first come, first played
         const on = g.on === true;
-        if (!host || s.shuffle === on) return api.quiet();
+        if (s.shuffle === on) return api.quiet();
         s.shuffle = on;
         return;
       }
@@ -1591,9 +1609,9 @@ export const dj: GameDef<RoomState> = {
         api.light();
         return;
       case "danmu": {
-        // the host, from their phone: 弹幕 on or off (off: the lines on their way go too)
+        // anyone: 弹幕 on or off (off: the lines on their way go too)
         const on = g.on === true;
-        if (!host || s.danmuOn === on) return api.quiet();
+        if (s.danmuOn === on) return api.quiet();
         s.danmuOn = on;
         if (!on) s.danmu = [];
         return;
@@ -1607,9 +1625,9 @@ export const dj: GameDef<RoomState> = {
         return;
       }
       case "autonext": {
-        // the host, from their phone: 歌单空了自动续歌 on or off (off: the speaker's pick waiting goes)
+        // anyone: 歌单空了自动续歌 on or off (off: the speaker's pick waiting goes)
         const on = g.on === true;
-        if (!host || s.autoNext === on) return api.quiet();
+        if (s.autoNext === on) return api.quiet();
         s.autoNext = on;
         if (!on) {
           const d = s.deck;
@@ -1942,7 +1960,8 @@ export const dj: GameDef<RoomState> = {
           if (d.up) d.reqs.unshift({ ...d.up, back: true });
           putUp(s, { ...rest, find: true, lost: yt }, api);
         }
-        songOver(s, api);
+        // (one that never played: not straight on, or a TV YouTube plays nothing on would go through the whole list)
+        songOver(s, api, false, true);
         if (d.up?.find && !d.drop) api.timer("req", api.now + DECK.findMs);
         return true;
       }

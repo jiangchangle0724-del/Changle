@@ -18,6 +18,8 @@ const SAME_HELD_S = 2.5;
 /** The video this far from where the room has it: the room's told, at most this often. */
 const APART_MS = 600;
 const PLACE_GAP_MS = 3000;
+/** The room still has a song on this long after it ended here: said again. */
+const OVER_AGAIN_MS = 4000;
 
 /** The song playing or about to: its server time, and (a drop's) the bar it starts on. */
 type Target = { id: string; yt: string; by: string; at: number; bar?: number; room: boolean };
@@ -27,7 +29,8 @@ type Target = { id: string; yt: string; by: string; at: number; bar?: number; ro
  * from YouTube plays in YouTube's own player (never downloaded, never mixed). While it's up next it
  * waits in a corner of the TV, loaded and ready (tube.ts); on its drop's bar it starts and comes to
  * the middle, the DJ letting go with the drop's boom (Steve on Nov 4: the drop and the song should
- * meet). When it ends, or can't be played, the screen tells the room and the DJ comes back; any
+ * meet). When it ends, it goes straight on with the next (Steve on Dec 24: "不需要停顿"), or, none or one that
+ * can't be played, the screen tells the room and the DJ comes back; any
  * phone can pause it, carry it on, skip it or go back (the phones' player, Steve on Nov 12), and
  * hears from here when this browser wants a tap on the video first.
  */
@@ -84,10 +87,12 @@ export function TubePlayer({
   const target: Target | null = tubeSong ? { ...tubeSong, room: true } : coming;
   // the song up next, got ready while the DJ plays
   const next = !target && up ? up : null;
+  // while one plays: the one the room puts on the moment it ends (点歌模式; dj.ts `straight`)
+  const after = v.juke && d.song && up && !up.find && !d.drop ? up.yt! : null;
   // 暂停 (the phones' player): the song held where it is, the DJ quiet with it, till 播放
   const held = !!d.paused;
-  const latest = useRef({ target, next, speaker, now, barTime, done, nosong, tap, held, hand });
-  latest.current = { target, next, speaker, now, barTime, done, nosong, tap, held, hand };
+  const latest = useRef({ target, next, after, speaker, now, barTime, done, nosong, tap, held, hand, file: false });
+  latest.current = { target, next, after, speaker, now, barTime, done, nosong, tap, held, hand, file: !!d.song?.local };
   /** the song the DJ has given way to (or is set to, on its drop's bar) */
   const away = useRef<{ yt: string } | null>(null);
   /**
@@ -107,9 +112,18 @@ export function TubePlayer({
   const back = (seconds: number) => {
     if (!away.current) return;
     away.current = null;
-    // (paused: the DJ stays quiet till 播放)
-    if (latest.current.held) return;
+    // (paused: the DJ stays quiet till 播放; straight on with a song from a phone: it stays away)
+    if (latest.current.held || latest.current.file) return;
     latest.current.speaker?.giveWay(false, seconds);
+  };
+  /** The song's over here: the room's told, and again while it still has it on (the word lost with a connection). */
+  const over = (id: string, times = 5) => {
+    latest.current.done(id);
+    if (times > 1)
+      window.setTimeout(() => {
+        const on = latest.current.target;
+        if (tube.current && on?.room && on.id === id && !tube.current.playingNow(on.yt)) over(id, times - 1);
+      }, OVER_AGAIN_MS);
   };
   /** YouTube won't play this one here. (Still on a moment later, a rooms server that only knows it of a song up next: it's over.) */
   const refused = (t: Target) => {
@@ -145,7 +159,12 @@ export function TubePlayer({
       blocked: () => back(0.6),
       ended: (yt) => {
         const L = latest.current;
-        if (L.target?.yt === yt && L.target.room) L.done(L.target.id);
+        if (L.target?.yt === yt && L.target.room) over(L.target.id);
+      },
+      // straight on with the next, not waiting to hear it from the room (which puts the same one on)
+      next: (yt) => {
+        const L = latest.current;
+        return L.target?.room && L.target.yt === yt && !L.held ? L.after : null;
       },
       bad: (yt) => {
         const L = latest.current;

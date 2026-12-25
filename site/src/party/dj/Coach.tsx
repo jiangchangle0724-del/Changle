@@ -34,7 +34,8 @@ export function Coach({ clock, mood, look, outfit = "club", roam = false, light 
   // the dancer in 3D once she's loaded; the robot where she can't be (her files didn't come, her
   // frames too slow); the drawn one till then, and on a screen without WebGL
   // (local runs: a check of something else can leave her drawn: in software she's heavy)
-  // (Dec 24: her film first, DancerFilm; the figure drawn on the page where it can't be played)
+  // (Dec 24: her film first, DancerFilm; the figure drawn on the page where it can't be played. A TV too slow for
+  // the film is far too slow for that one: the drawn figure)
   const [three, setThree] = useState<"film" | "film-on" | "try" | "on" | "robot" | "robot-on" | "off">(() => (import.meta.env.DEV && (window as unknown as { __djDancerOff?: boolean }).__djDancerOff === true ? "off" : filmsHere() ? "film" : "try"));
   // (while she loads, where she can be shown: an empty spot of light, not the drawn one for a few seconds and then her;
   // the drawn one comes if she's still not here after a while)
@@ -97,7 +98,7 @@ export function Coach({ clock, mood, look, outfit = "club", roam = false, light 
     <div className={`dj-coach ${over ? "is-over" : ""}`} aria-hidden="true">
       <div className="dj-coach-stage">
         <svg className={`dj-coach-svg ${threeOn.current || ((three === "try" || three === "film") && waiting) ? "is-off" : ""}`} viewBox={VIEWBOX} ref={svg} aria-hidden="true" />
-        {(three === "film" || three === "film-on") && <DancerFilm clock={clock} look={getLook} outfit={getOutfit} light={light} onReady={() => setThree("film-on")} onFail={() => setThree("try")} />}
+        {(three === "film" || three === "film-on") && <DancerFilm clock={clock} look={getLook} outfit={getOutfit} light={light} onReady={() => setThree("film-on")} onFail={(why) => setThree(why === "slow" ? "off" : "try")} />}
         {(three === "try" || three === "on") && <Dancer3D clock={clock} mood={getMood} look={getLook} outfit={getOutfit} roam={getRoam} light={light} onReady={() => setThree("on")} onFail={() => setThree("robot")} />}
         {(three === "robot" || three === "robot-on") && <Coach3D clock={clock} mood={getMood} onReady={() => setThree("robot-on")} onFail={() => setThree("off")} />}
       </div>

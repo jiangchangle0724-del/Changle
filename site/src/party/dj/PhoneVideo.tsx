@@ -91,7 +91,8 @@ export function PhoneVideo({
     if (!song || !file) {
       if (away.current) {
         away.current = false;
-        if (!latest.current.held) speaker?.giveWay(false, BACK_S);
+        // (straight on with another song: the DJ stays away)
+        if (!latest.current.held && !d.song) speaker?.giveWay(false, BACK_S);
       }
       return;
     }

@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { useRoom } from "../../../online/RoomContext";
 import { DECK } from "../../../shared/dj/types";
 import { hasSongs, moodsOn, singersOf, songsOf, type MoodKey } from "../../../shared/dj/moods";
-import { listLinkOf, sharedSong, type NamedSong } from "../../../shared/dj/playlists";
+import { firstOf, listLinkOf, namesSong, sharedSong, wordsOf, type NamedSong } from "../../../shared/dj/playlists";
 import { ytIdOf, ytListOf, type YtHit } from "../../../shared/dj/youtube";
 import type { DjView } from "../../../shared/protocol";
 import type { DjSong } from "../../../data/djSongs";
@@ -27,7 +27,7 @@ import { SendSongs } from "./SendSongs";
 import { FACES, SingerHead, Singers } from "./Singers";
 import { singerTyped, wordsFor } from "./songs";
 import { useSpeech } from "./speech";
-import { cant, NOT_HERE, sameSong, ytInfo, ytSearch, type YtNot } from "./youtube";
+import { cant, named, NOT_HERE, sameSong, ytFind, ytInfo, type YtNot } from "./youtube";
 
 /** a mood's toy (docs/ART.md) and its light */
 const MOOD_LOOK: Record<MoodKey | "singers", { toy: string; gel: string }> = {
@@ -201,7 +201,19 @@ export function SongBox({ v, g, zh, ask, shared = false, near = null, plan }: { 
 
   // (one song shared from another app: looked for by its name, like any other; its link plays nothing here.
   // Steve, Dec 22: "单曲不能播放")
-  const byName = (s: NamedSong) => setQ(`${s.t} ${s.a}`.trim());
+  // one song's own link pasted (网易云's, QQ 音乐's, Spotify's, Apple Music's; YouTube's is `link`), or an app's share
+  // text of one: it's asked for as soon as its video's found, no + to look for (Steve on Dec 24: "Spotify的链接放进来也听不了？")
+  const [one, setOne] = useState<(NamedSong & { q: string }) | null>(null);
+  const byName = (s: NamedSong, words = wordsOf(s)) => {
+    setOne({ ...s, q: words });
+    setQ(words);
+  };
+  // (no video of it plays here: its file from this phone does; the button for that, at the page's foot)
+  const sendIt = () => {
+    setQ("");
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.setTimeout(() => document.querySelector(".djr-send")?.scrollIntoView({ block: "center", behavior: calm ? "instant" : "smooth" }), 80);
+  };
   const put = (text: string) => {
     const s = d.local ? null : ytIdOf(text) ? null : sharedSong(text);
     if (s) byName(s);
@@ -209,6 +221,11 @@ export function SongBox({ v, g, zh, ask, shared = false, near = null, plan }: { 
   };
 
   const link = ytIdOf(typed);
+  const theOne = one && one.q === typed && !d.local ? one : null;
+  // (its characters as the list has them, simplified; the spaces between words stay)
+  const fold = (x: string) => (using ? x.replace(/\p{Script=Han}/gu, (c) => using.fold(c)) : x);
+  // (the song list has it: no search for it)
+  const ours = theOne ? (hits.find((e) => (e.yt || e.local) && namesSong(e.t, theOne.t, fold) && (!theOne.a || namesSong(e.a, firstOf(theOne.a), fold))) ?? null) : null;
   const list: ListSource | null = useMemo(() => {
     if (d.local) return null;
     const id = ytListOf(typed);
@@ -219,7 +236,7 @@ export function SongBox({ v, g, zh, ask, shared = false, near = null, plan }: { 
 
   // YouTube: a pasted link's video at once; a search by itself only when the list has nothing (each
   // one costs the day's allowance), or when asked for with its own button
-  const [tube, setTube] = useState<{ q: string; hits: YtHit[]; not?: YtNot } | null>(null);
+  const [tube, setTube] = useState<{ q: string; hits: YtHit[]; not?: YtNot; out?: YtNot[] } | null>(null);
   const [looking, setLooking] = useState(false);
   const [trouble, setTrouble] = useState<"nokey" | "quota" | "network" | null>(null);
   const seq = useRef(0);
@@ -227,12 +244,12 @@ export function SongBox({ v, g, zh, ask, shared = false, near = null, plan }: { 
     const n = ++seq.current;
     setLooking(true);
     setTrouble(null);
-    const job = isLink ? ytInfo(words) : ytSearch(words);
+    const job = isLink ? ytInfo(words).then((r) => (cant(r) ? { hits: [], not: r } : { hits: [r] })) : ytFind(words);
     void job
       .then((r) => {
         if (n !== seq.current) return;
         if (typeof r === "string") setTrouble(r);
-        else setTube(Array.isArray(r) ? { q: typed, hits: r } : cant(r) ? { q: typed, hits: [], not: r } : { q: typed, hits: [r] });
+        else setTube({ q: typed, ...r });
       })
       .catch(() => n === seq.current && setTrouble("network"))
       .finally(() => n === seq.current && setLooking(false));
@@ -246,12 +263,26 @@ export function SongBox({ v, g, zh, ask, shared = false, near = null, plan }: { 
       searchTube(link, true);
       return;
     }
-    if (!book || hits.length || theirs.length || Array.from(typed).length < 2) return;
-    const id = window.setTimeout(() => searchTube(typed), 900);
+    if (!(book || (theOne && failed)) || (theOne ? ours : hits.length || theirs.length) || Array.from(typed).length < 2) return;
+    const id = window.setTimeout(() => searchTube(typed), theOne ? 0 : 900);
     return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [typed, link, !!list, d.local, !!book, hits.length > 0 || theirs.length > 0]);
-  const tubeRows = tube && tube.q === typed ? tube.hits.map((h) => ({ h, ...tidy(h) })) : [];
+  }, [typed, link, !!list, d.local, !!book, failed, hits.length > 0 || theirs.length > 0, !!ours]);
+  // (a named song's: the videos with its name on them first, the others only when there are some; none, and it's said)
+  const found = tube && tube.q === typed ? tube.hits.map((h) => ({ h, ...tidy(h) })) : [];
+  const its = theOne ? found.filter((x) => namesSong(x.h.t, theOne.t, fold)) : [];
+  const tubeRows = theOne ? [...its, ...(its.length ? found.filter((x) => !its.includes(x) && namesSong(`${x.h.t} ${x.h.a}`, firstOf(theOne.a) || "-", fold)) : [])] : found;
+  const missed = theOne && tube?.q === typed && !its.length && !ours ? (tube.out?.find((x) => namesSong(x.t, theOne.t, fold)) ?? null) : null;
+  // it's found: asked for, once
+  const asked = useRef("");
+  const pickIt: Pick | null = link && found[0] ? { t: found[0].t, a: found[0].a, yt: found[0].h.id } : ours ? pickOf(ours) : theOne && its[0] ? { t: its[0].t, a: its[0].a, yt: its[0].h.id } : null;
+  useEffect(() => {
+    if (!typed) asked.current = "";
+    if (!pickIt || picking || ask.shut || asked.current === typed) return;
+    asked.current = typed;
+    if (!ask.inLine(pickIt)) ask.add(pickIt);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pickIt && pickId(pickIt), typed, picking]);
   const words = wordsFor(typed, hits[0], whose, using);
 
   const speech = useSpeech(zh, (words) => {
@@ -368,10 +399,10 @@ export function SongBox({ v, g, zh, ask, shared = false, near = null, plan }: { 
             />
           ) : (
             <>
-              {theirs.length + hits.length + tubeRows.length > 0 && (
+              {(theOne ? (ours ? 1 : 0) : theirs.length + hits.length) + tubeRows.length > 0 && (
                 <ul className="djr-songs">
-                  {!link && theirs.map(([yt, t, a]) => <SongRow key={yt} p={{ t, a, yt }} ask={ask} zh={zh} wish={wish} />)}
-                  {!link && hits.map((e) => <SongRow key={e.local ?? e.id} p={pickOf(e)} ask={ask} zh={zh} wish={wish} />)}
+                  {!link && !theOne && theirs.map(([yt, t, a]) => <SongRow key={yt} p={{ t, a, yt }} ask={ask} zh={zh} wish={wish} />)}
+                  {!link && (theOne ? (ours ? [ours] : []) : hits).map((e) => <SongRow key={e.local ?? e.id} p={pickOf(e)} ask={ask} zh={zh} wish={wish} />)}
                   {tubeRows.map(({ h, t, a }) => (
                     <SongRow key={h.id} p={{ t, a, yt: h.id }} s={h.s} ask={ask} zh={zh} wish={wish} />
                   ))}
@@ -393,8 +424,16 @@ export function SongBox({ v, g, zh, ask, shared = false, near = null, plan }: { 
                   action={{ label: zh ? "去 YouTube 找" : "Open YouTube", onClick: () => window.open(`https://www.youtube.com/results?search_query=${encodeURIComponent(typed)}`, "_blank", "noopener") }}
                 />
               )}
+              {/* (one song's link, and no video of it plays here: why, and the way it still can) */}
+              {!looking && !trouble && theOne && !ours && tube?.q === typed && !its.length && (
+                <EmptyState
+                  title={missed ? NOT_HERE[missed.no][zh ? "zh" : "en"] : zh ? "YouTube 上没找到这首能放的视频" : "No video of this one that can play came up on YouTube"}
+                  body={`${missed?.t ?? [theOne.t, firstOf(theOne.a)].filter(Boolean).join(" · ")}${shared ? "" : zh ? "。手机里有这首歌的文件，传上去电视照样放" : ". Have its file on your phone? Send it, and the TV plays it"}`}
+                  action={shared ? undefined : { label: zh ? "从手机传这首歌" : "Send it from this phone", onClick: sendIt }}
+                />
+              )}
               {/* (a link whose video can't play: why, and the same song from one that can; Steve on Dec 24) */}
-              {!looking && !trouble && !hits.length && tube?.q === typed && !tube.hits.length && (tube.not ? <EmptyState title={NOT_HERE[tube.not.no][zh ? "zh" : "en"]} body={tube.not.t || undefined} action={tube.not.t ? { label: zh ? "找一个能放的" : "Find one that plays", onClick: () => setQ(sameSong(tube.not!)) } : undefined} /> : <EmptyState title={zh ? "没搜到这首，换个说法试试" : "Nothing came up. Try other words"} />)}
+              {!looking && !trouble && !theOne && !hits.length && tube?.q === typed && !tube.hits.length && (tube.not ? <EmptyState title={NOT_HERE[tube.not.no][zh ? "zh" : "en"]} body={tube.not.t || undefined} action={tube.not.t ? { label: zh ? "找一个能放的" : "Find one that plays", onClick: () => byName(named(tube.not!), sameSong(tube.not!)) } : undefined} /> : <EmptyState title={zh ? "没搜到这首，换个说法试试" : "Nothing came up. Try other words"} />)}
               {failed && !using && <p className="djr-note">{zh ? "曲库没加载出来，等一下再试" : "The song list didn't load. Try again in a moment"}</p>}
             </>
           )}

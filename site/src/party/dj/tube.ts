@@ -12,6 +12,10 @@
  * a song is heard, the DJ plays on: a song that can't start by itself asks for a tap instead of
  * leaving the room silent. TubePlayer.tsx shows it and tells the speaker when to give way.
  *
+ * One song after another (Steve on Dec 24: "我要每首歌结束后就自动放下一首歌，不需要停顿"): the moment a video ends
+ * it goes straight on with the one up next, its sound on from its first moment, without waiting to hear it
+ * from the room (`next`, `straightOn`): what's left between them is YouTube's own second or so of loading.
+ *
  * The player's calls are messages to another page and answer late, so this doesn't trust them: it
  * looks at the player every tenth of a second and moves on from what it sees.
  */
@@ -151,6 +155,8 @@ type Hooks = {
   /** it couldn't start by itself (the browser wants a tap on the video): the DJ plays on */
   blocked(video: string): void;
   ended(video: string): void;
+  /** `video` just ended: the one to go straight on with (null: the room says what's next) */
+  next(video: string): string | null;
   /** YouTube won't play it here */
   bad(video: string): void;
   /** someone at this screen paused YouTube's own player, or played it on (a click on the video, a key): the room does the same */
@@ -184,6 +190,16 @@ const MEANT_MS = 6000;
 /** It won't play on for this long: the room's paused after all. A browser that wants a tap says so soon; elsewhere it may be an ad, which takes its time. */
 const GIVE_UP_MS = 6000;
 const GIVE_UP_AD_MS = 45_000;
+/** Going straight on with its sound up: no time passing for this long is an ad, muted till it's over. */
+const AD_MS = 700;
+/** A start asked for and nothing seen: this browser wants a tap. */
+const BLOCKED_MS = 2500;
+/**
+ * Straight on with its sound up, and nothing seen for this long: once more, muted till its picture moves, as the night's
+ * first song starts (a browser that lets this player play may still not have that; or the network's slow). Twice, or
+ * the browser saying no itself: muted first from then on.
+ */
+const LOUD_MS = 3500;
 /** No picture moving, nothing said, for this long in the middle of a song (its connection went, its player fell over): loaded again from where it was, this many times a song. */
 const STUCK_MS = 45_000;
 const STUCK_TIMES = 2;
@@ -192,6 +208,13 @@ export class Tube {
   status: TubeStatus = "idle";
   /** a video has played with sound here, or this browser lets one start after the speaker's start tap */
   armed: boolean;
+  /** a song's been heard from this very player: the next may start with its sound on by itself */
+  private proved = false;
+  /** this start was asked for with its sound up (`load`); and how often one of those didn't come (LOUD_MS) */
+  private loudStart = false;
+  private loudNo = 0;
+  /** just loaded: the player's words come late, and may still be the video before's */
+  private stale = false;
   /** someone tapped the video while it was held ready (Safari's one tap): it can start by itself now */
   tapped = false;
   /** how long a ready video takes to play once asked, ms (the middle of the last few starts) */
@@ -300,6 +323,11 @@ export class Tube {
     this.slot = el;
   }
 
+  /** Whether this is the song going here (loading, playing or held). */
+  playingNow(video: string) {
+    return this.going && this.video === video;
+  }
+
   isBad(video: string) {
     return this.broken.has(video);
   }
@@ -404,14 +432,58 @@ export class Tube {
       }
       if (this.step === "cue" || this.step === "buffer" || this.step === "hold") return;
     }
-    // not got ready (a page opened mid-song, a song that came on another way): from cold, muted
+    // not got ready: 切歌 or 上一曲 in the middle of a song, from this one's start with its sound on, as
+    // `straightOn`; else (a page opened mid-song, the night's first come on another way) from cold, muted
     // till its own picture moves (an ad first plays out of earshot while the DJ plays on)
     this.video = video;
-    this.quiet = true;
-    if (!this.p || !this.live) return this.make(video, "start");
-    this.p.mute();
-    this.p.loadVideoById(video);
+    if (!this.p || !this.live) {
+      this.quiet = true;
+      return this.make(video, "start");
+    }
+    this.load();
+  }
+
+  /** The video on, from its start: with its sound at once where this player has been heard before; else, or from the middle, muted till its own picture moves. */
+  private load(muted = false) {
+    const p = this.p!;
+    this.quiet = muted || !(this.proved && this.armed && !this.from && this.loudNo < 2);
+    if (this.quiet) p.mute();
+    else {
+      p.unMute();
+      p.setVolume(this.loud);
+    }
+    p.loadVideoById(this.video);
     this.to("start", "starting");
+    this.stale = true;
+    this.loudStart = !this.quiet;
+  }
+
+  /** It didn't start with its sound up: the way the night's first song does, muted till its picture moves. */
+  private quieter(times = 1) {
+    this.loudNo += times;
+    this.note("nothing yet with its sound up: muted first");
+    this.load(true);
+  }
+
+  /** The song ended: straight on with the one up next, if it's a video too; the room hears of the end, and puts that one on (`play`, asked for it then, finds it going). */
+  private over() {
+    const was = this.video;
+    this.going = false;
+    window.clearTimeout(this.timer);
+    const next = this.live && this.proved ? this.h.next(was) : null;
+    if (next && next !== was && !this.broken.has(next)) {
+      this.video = next;
+      this.tapped = false;
+      this.going = true;
+      this.goAt = performance.now();
+      this.from = 0;
+      this.reloads = 0;
+      this.carriedAt = -Infinity;
+      this.blockedSaid = false;
+      this.note("straight on");
+      this.load();
+    } else this.to("none", "idle");
+    this.h.ended(was);
   }
 
   /** 暂停 (the room's, from a phone): the song held where it is, quiet; `play` carries it on. */
@@ -484,6 +556,7 @@ export class Tube {
       if (this.log.length > 80) this.log.splice(0, 40);
     }
     this.step = step;
+    this.stale = this.loudStart = false;
     this.stepAt = performance.now();
     this.stillAt = 0;
     this.mutedAt = 0;
@@ -538,7 +611,9 @@ export class Tube {
             },
             onError: (e) => this.failed(e.data),
             onAutoplayBlocked: () => {
-              if (this.step === "start") this.blocked();
+              if (this.step !== "start") return;
+              if (this.loudStart) this.quieter(2);
+              else this.blocked();
             },
           },
         });
@@ -557,13 +632,7 @@ export class Tube {
     this.live = true;
     const p = this.p;
     // made with its first video; carry on with whatever's wanted now
-    if (this.going) {
-      p.mute();
-      p.loadVideoById(this.video);
-      this.quiet = true;
-      this.to("start", "starting");
-      return;
-    }
+    if (this.going) return this.load();
     if (this.video) {
       p.cueVideoById(this.video);
       this.to("cue", "buffering");
@@ -578,12 +647,8 @@ export class Tube {
       this.retried.add(v);
       window.setTimeout(() => {
         if (this.gone || this.video !== v || !this.p) return;
-        if (this.going) {
-          this.quiet = true;
-          this.p.mute();
-          this.p.loadVideoById(v);
-          this.to("start", "starting");
-        } else {
+        if (this.going) this.load();
+        else {
           this.p.cueVideoById(v);
           this.to("cue", "buffering");
         }
@@ -605,12 +670,8 @@ export class Tube {
     if (this.gone || this.status !== "offline" || !this.video) return;
     this.retried.delete(this.video);
     if (!this.p || !this.live) return this.make(this.video, this.going ? "start" : "cue");
-    if (this.going) {
-      this.quiet = true;
-      this.p.mute();
-      this.p.loadVideoById(this.video);
-      this.to("start", "starting");
-    } else {
+    if (this.going) this.load();
+    else {
       this.p.cueVideoById(this.video);
       this.to("cue", "buffering");
     }
@@ -687,7 +748,7 @@ export class Tube {
   private blocked() {
     const p = this.p;
     if (!p || this.step === "tap") return;
-    this.armed = false;
+    this.armed = this.proved = false;
     this.quiet = false;
     p.pauseVideo();
     p.unMute();
@@ -702,7 +763,7 @@ export class Tube {
   private heard(t: number, now: number) {
     this.learn(t, now);
     this.note(`heard ${Math.round(now - t * 1000 - this.goAt)} ms off its moment`);
-    this.armed = true;
+    this.armed = this.proved = true;
     this.to("on", "playing");
     this.h.playing(this.video);
   }
@@ -817,17 +878,25 @@ export class Tube {
       }
       case "start":
       case "tap": {
-        if (st === ENDED && age > 1500) {
-          this.going = false;
-          this.to("none", "idle");
-          this.h.ended(this.video);
-          return;
+        if (this.stale) {
+          // (it ended, or it plays further in than this one can have got: the video before's, still)
+          if (st === ENDED || (st === PLAYING && t > age / 1000 + 1)) {
+            if (this.loudStart && age > LOUD_MS) return this.quieter();
+            if (age > 20_000) this.blocked();
+            return;
+          }
+          this.stale = false;
         }
+        if (st === ENDED && age > 1500) return this.over();
         if (st === PLAYING && t < 0.05) {
           // playing, no time passing yet: its first moment, or an ad (out of earshot when from cold)
           if (this.step === "start") {
             if (!this.stillAt) this.stillAt = now;
-            else if (now - this.stillAt > 1500) this.say("ad");
+            else if (!this.quiet && this.proved && now - this.stillAt > AD_MS) {
+              // (an ad before it, its sound on: out of earshot, and the song from its start after)
+              this.quiet = true;
+              p.mute();
+            } else if (now - this.stillAt > 1500) this.say("ad");
           }
           return;
         }
@@ -853,16 +922,13 @@ export class Tube {
           return;
         }
         // asked, and nothing: the browser won't start it by itself (a slow network gets longer)
-        if (this.step === "start" && ((age > 2500 && st !== BUFFERING) || age > 20_000)) this.blocked();
+        if (this.step !== "start") return;
+        if (this.loudStart && age > LOUD_MS && st !== BUFFERING) return this.quieter();
+        if ((age > BLOCKED_MS && st !== BUFFERING && !this.loudStart) || age > 20_000) this.blocked();
         return;
       }
       case "on": {
-        if (st === ENDED) {
-          this.going = false;
-          this.to("none", "idle");
-          this.h.ended(this.video);
-          return;
-        }
+        if (st === ENDED) return this.over();
         if (st === PAUSED) {
           if (!this.handAt) this.handAt = now;
           const stopped = now - this.handAt;
@@ -890,11 +956,7 @@ export class Tube {
           this.reloads++;
           this.note(`stuck (${st}): loaded again`);
           this.from = Math.max(0, this.lastT);
-          this.quiet = true;
-          p.mute();
-          p.loadVideoById(this.video);
-          this.to("start", "starting");
-          return;
+          return this.load();
         }
         // where it is, each time it says so anew (an ad in the middle, a stall: it stands still)
         if (st !== PLAYING || t === this.lastT) return;

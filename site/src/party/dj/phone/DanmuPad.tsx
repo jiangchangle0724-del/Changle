@@ -78,7 +78,7 @@ export function Composer({ v, g, zh }: { v: DjView; g: G; zh: boolean }) {
           type="text"
           value={text}
           maxLength={DANMU.chars * 2}
-          placeholder={note ? note.said : on ? (zh ? "说一句，飘过电视" : "Say something on the TV") : zh ? "主人关了弹幕，照片还能发" : "Lines are off; photos still work"}
+          placeholder={note ? note.said : on ? (zh ? "说一句，飘过电视" : "Say something on the TV") : zh ? "弹幕关着，照片还能发" : "Lines are off; photos still work"}
           aria-label={zh ? "说一句，飘过电视" : "A line across the TV"}
           enterKeyHint="send"
           autoComplete="off"
