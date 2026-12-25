@@ -1029,7 +1029,6 @@ const STRINGS = {
 
   // ---------- 送礼物 (T158): at checkout, on the giver's order and in 我的 (its own words: i18n-present.ts) ----------
   presentToggle: { zh: "送给别人", en: "It's a gift" },
-  presentToggleLine: { zh: "写张卡片，发个链接让 TA 自己拆", en: "Add a card, send a link to unwrap" },
   presentYou: { zh: "你的联系方式", en: "Your details" },
   presentGo: { zh: "包好，拿链接", en: "Wrap it and get the link" },
   presentGoing: { zh: "正在包…", en: "Wrapping…" },

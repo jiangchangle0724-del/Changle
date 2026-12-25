@@ -12,7 +12,7 @@ import { TAIL_HEADER, type OrderPage, type TalkPage } from "../../api";
 import { BASE } from "../../base";
 import { TAIL_RE } from "../../engine/phone";
 import { weighed } from "../../engine/types";
-import { PushChip, PushToggle, usePush } from "./push";
+import { pushCan, PushChip, PushToggle, usePush } from "./push";
 import { lookHref } from "../look";
 import { ANSWER_MAX } from "../../engine/questions";
 import { whereTo } from "../../engine/place";
@@ -551,6 +551,7 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
       <ThereAndThen
         place={toUse && pickup && !page.door ? whereTo(point?.address) : ""}
         ics={toUse && order.slot ? pickupIcsUrl(shop.slug, order.slot, order.how, pickup ? (point?.id ?? "") : "", getLang()) : null}
+        bell={live && !kept && !shop.demo && pushCan() !== "no" && <PushToggle where={{ kind: "order", code: order.code, tail }} label={t("pushMe")} say={setToast} />}
       >
         {writable && !said && !received && !gone && (
           <button type="button" class="btn btn-quiet" aria-busy={talkComing ? "true" : undefined} onClick={openTalk}>
@@ -559,8 +560,6 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
           </button>
         )}
       </ThereAndThen>
-      {/* (told on the phone, locked or not, as it moves: push.tsx) */}
-      {live && !kept && !shop.demo && <PushToggle where={{ kind: "order", code: order.code, tail }} label={t("pushMe")} say={setToast} />}
       </div>
 
       <div class="room-main">
@@ -661,10 +660,13 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
         </ul>
         <Translated of={[shop.name, ...order.lines.map((line) => line.name), point?.name, point?.address, rule?.label]} />
         <dl class="sums">
-          <div>
-            <dt>{t(waits ? "goodsEstimate" : "goods")}</dt>
-            <dd>{money(order.final === null ? order.goods : order.final - order.fee)}</dd>
-          </div>
+          {/* (nothing taken off or put on: the total says it) */}
+          {(order.how === "delivery" || order.deals.length > 0 || !!(order.gst || order.pst || order.tip || order.refunded)) && (
+            <div>
+              <dt>{t(waits ? "goodsEstimate" : "goods")}</dt>
+              <dd>{money(order.final === null ? order.goods : order.final - order.fee)}</dd>
+            </div>
+          )}
           {order.how === "delivery" && (
             <div>
               <dt>{t("fee")}</dt>

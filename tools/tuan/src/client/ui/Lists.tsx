@@ -14,7 +14,7 @@ import { go } from "../nav";
 import { awayWords, IconCalendar, IconCheck, IconCopy, IconNext, IconPlus, money } from "./common";
 import { IconMade } from "./CustomCard";
 import { IconBox, IconEdit, IconHourglass, IconPodium } from "./icons-my";
-import { offerState, stateLine, stateWord } from "./My";
+import { offerState, stateWord, whenLine } from "./My";
 
 /** A group buy (or the shop's own goods) in a line: what it is, how it stands, what's come in, what waits; the way to its orders. `edit`: and to its goods. */
 export function OfferRow({ offer, now, came, away, edit = false }: { offer: MyOffer; now: number; came: ReadonlySet<string>; /** 休息几天 (T112): its shop's days off */ away?: Away; edit?: boolean }) {
@@ -32,7 +32,7 @@ export function OfferRow({ offer, now, came, away, edit = false }: { offer: MyOf
           <strong>{name}</strong>
           <span class="hint">
             <span class={state === "open" && !rests ? "mine-dot mine-on" : "mine-dot"} />
-            {rests ? awayWords(away!, now) : offer.kind === "store" ? (state === "open" ? t("storeOpen") : stateWord(state)) : stateLine(offer, state)}
+            {rests ? awayWords(away!, now) : offer.kind === "store" ? (state === "open" ? t("storeOpen") : stateWord(state)) : whenLine(offer, state)}
             {offer.weekly && state !== "closed" && ` · ${t("weeklyTag")}`}
           </span>
           <span class="hint">
@@ -90,7 +90,7 @@ export function SellWays({ shop, first = false }: { shop: MyShop; first?: boolea
     shelf: shelf ? (
       <WayTile key="shelf" way="shelf" href={`${BASE}/my/t/${shelf.id}/edit`} on={first && shelf.goods > 0} name={first ? "firstShelf" : "wbShelfAdd"} line={first && shelf.goods > 0 ? t(shop.status === "pending" ? "wayShelfReady" : "wayShelfHeld", { n: shelf.goods }) : t("wbShelfLine")} />
     ) : (
-      <StoreWay key="shelf" slug={shop.slug} first={first} />
+      <StoreWay key="shelf" slug={shop.slug} />
     ),
     group: <WayTile key="group" way="group" href={group.href} name={group.begun ? "resumeGroup" : first ? "firstGroup" : "editNew"} line={t("wbGroupLine")} />,
     custom: page && <WayTile key="custom" way="custom" href={`${at}/custom`} {...(shop.custom?.on ? ({ on: true, name: "wayCustomOn", line: on } as const) : ({ name: "wayCustom", line: t("wayCustomLine") } as const))} />,
@@ -159,7 +159,7 @@ export const TopWay = ({ slug }: { slug: string }) => (
 );
 
 /** Listing a shop's own goods, to order any day: made empty on the server, then filled in the editor. */
-function StoreWay({ slug, first }: { slug: string; first: boolean }) {
+function StoreWay({ slug }: { slug: string }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Key | null>(null);
   async function start() {
@@ -178,7 +178,7 @@ function StoreWay({ slug, first }: { slug: string; first: boolean }) {
       <span class="wb-way-icon" aria-hidden="true">
         <IconPlus size={22} />
       </span>
-      <strong>{t(first ? "firstShelf" : "storeStart")}</strong>
+      <strong>{t("firstShelf")}</strong>
       <span class="hint">{t("wbShelfLine")}</span>
       {problem && (
         <span class="problem" role="alert">

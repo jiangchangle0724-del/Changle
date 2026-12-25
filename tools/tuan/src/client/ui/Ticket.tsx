@@ -159,14 +159,16 @@ export function Door({ door, place, soon }: { door: string | undefined; /** what
 
 /**
  * 怎么去、加到日历 (T110), under a ticket still to be used: the map, where its place is an address, and its time on the
- * phone's calendar (WeChat's own browser can't take a calendar file). `children`: another button beside them (订单留言, T144).
- * None of them: nothing.
+ * phone's calendar (WeChat's own browser can't take a calendar file). `bell`: being told as it moves (push.tsx, T159), first.
+ * `children`: another button beside them (订单留言, T144). None of them: nothing.
  */
-export function ThereAndThen({ place, ics, children }: { /** what a map can be asked for; "" for none, or where its 门牌 leads there */ place: string; ics: string | null; children?: ComponentChildren }) {
+export function ThereAndThen({ place, ics, bell, children }: { /** what a map can be asked for; "" for none, or where its 门牌 leads there */ place: string; ics: string | null; bell?: ComponentChildren; children?: ComponentChildren }) {
   const then = ics !== null && !inWeChat();
-  if (!place && !then && !children) return null;
+  const n = [place, then, bell, children].filter(Boolean).length;
+  if (!n) return null;
   return (
-    <div class="book-acts" data-n={[place, then, children].filter(Boolean).length}>
+    <div class="book-acts" data-n={n}>
+      {bell}
       {then && (
         <a class="btn btn-quiet" href={ics}>
           <IconCalendar />

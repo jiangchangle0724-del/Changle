@@ -1,7 +1,8 @@
 // 今天 (T81), the first of 商家后台's places (Desk.tsx): what to do now and how it's going. The three
-// things orders wait for, each a tile with how many, a tap from the list of them; how its tables stand
-// and who comes next, where the shop takes bookings (T86); the next times to hand orders over; what came
-// in today and this week; what's on sale; and what wants a look (stock running low, words to answer). A
+// things orders wait for, each a tile with how many, a tap from the list of them; under them, who waits
+// for the shop's word (Waits.tsx, T159); how its tables stand and who comes next, where the shop takes
+// bookings (T86); the next times to hand orders over; what came in today and this week; what's on sale;
+// and what's running low. A
 // new shop has its first steps here, and a shop still asking to open, where its asking stands.
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
@@ -18,11 +19,11 @@ import { AwayBar } from "./AwayBar";
 import { LowRows, useStock } from "./StockBar";
 import { Facts, unitCount, whenIn } from "./BookCard";
 import { Cheer, cheerDue } from "./Cheer";
-import { IconCalendar, IconCheck, IconNext, IconStar, money, Phrases } from "./common";
+import { IconCalendar, IconCheck, IconNext, money, Phrases } from "./common";
 import { BellCard } from "./BellCard";
-import { booksOnly, Columns, CustomDoor, Desk, FloorBar, floorWord, isTaking, RolledDoor, SaidDoor, sellsGoods, shutWord, timesText, useWide, type DeskAt } from "./Desk";
+import { booksOnly, Columns, Desk, FloorBar, floorWord, isTaking, sellsGoods, shutWord, timesText, useWide, type DeskAt } from "./Desk";
 import { DingRow } from "./ding";
-import { IconChat, IconCoins, IconPalette, IconPoster } from "./icons-my";
+import { IconCoins, IconPalette, IconPoster } from "./icons-my";
 import { offerState } from "./My";
 import { ShopBadges } from "./MyBadges";
 import { OfferRow, SellWays } from "./Lists";
@@ -30,6 +31,7 @@ import { ShopPoster } from "./ShopPoster";
 import { useSoon } from "./soon";
 import { Step, type NextStep } from "./Step";
 import { ToBring } from "./ToBring";
+import { anyWaits, Waits } from "./Waits";
 
 const DAY = 24 * 60 * 60 * 1000;
 /** Keep the 新店 window in step with Home.tsx. */
@@ -138,12 +140,10 @@ function TodayAt({ desk }: { desk: DeskAt }) {
         </section>
       )}
       {!begun && steps}
-      {live && !!shop.talks && <SaidDoor shop={shop} />}
-      {live && <RolledDoor shop={shop} now={now} />}
-      {live && can(shop.rights, "handle") && (sold || (listed && !setup)) && <Todo pulse={shop.pulse} more={!!shop.talks} />}
+      {live && can(shop.rights, "handle") && (sold || (listed && !setup)) && <Todo pulse={shop.pulse} more={anyWaits(shop)} />}
+      {live && <Waits shop={shop} now={now} />}
       {live && <Wanted shop={shop} stock={stock} />}
       {live && <Floor shop={shop} now={now} />}
-      {live && <CustomDoor shop={shop} />}
       {live && can(shop.rights, "handle") && (shop.bring || (looking && sellsGoods(shop))) && <ToBring slug={shop.slug} n={shop.bring?.n ?? 0} runs={shop.bring?.runs} looking={looking} />}
       {live && can(shop.rights, "handle") && shop.pulse.next.length > 0 && <Next next={shop.pulse.next} now={now} />}
     </>
@@ -180,7 +180,7 @@ function TodayAt({ desk }: { desk: DeskAt }) {
   );
   const mind = (
     <>
-      {live && <Minding shop={shop} stock={stock} />}
+      {live && <Low shop={shop} stock={stock} />}
       {live && way && shop.status === "live" && page && !owner && !looking && <Boost shop={shop} now={now} onShare={() => setPoster(true)} />}
       {live && !looking && (shop.custom?.on || shop.offers.some((offer) => offerState(offer, now) === "open")) && <DingRow say={say} />}
       {/* 店铺勋章 (T75): a new one is cheered here, once (not while the first order is); they're all under 店铺 */}
@@ -367,43 +367,16 @@ function Wanted({ shop, stock }: { shop: MyShop; stock: ReturnType<typeof useSto
   );
 }
 
-/** What wants a look: a problem with an order, words waiting for an answer, goods running low. */
-function Minding({ shop, stock }: { shop: MyShop; stock: ReturnType<typeof useStock> }) {
-  const issues = can(shop.rights, "handle") ? shop.offers.reduce((n, offer) => n + offer.issues, 0) : 0;
-  const talk = can(shop.rights, "talk");
-  const asked = talk ? shop.questions.waiting : 0;
-  const reviewed = talk ? shop.reviews.waiting : 0;
-  // (what people wait for is higher up: Wanted)
+/** Goods running low (库存, T126: a tap puts more of it there). What people wait for is higher up: Wanted. */
+function Low({ shop, stock }: { shop: MyShop; stock: ReturnType<typeof useStock> }) {
   const low = shop.pulse.low.filter((good) => !good.out || !good.waiting);
-  if (!issues && !asked && !reviewed && !low.length) return null;
+  if (!low.length) return null;
   return (
-    <section class="wb-part" aria-labelledby="wb-minding">
-      <h2 class="wb-part-title" id="wb-minding">
-        {t("wbMinding")}
+    <section class="wb-part" aria-labelledby="wb-low">
+      <h2 class="wb-part-title" id="wb-low">
+        {t("pulseLow")}
       </h2>
       <div class="wb-rows">
-        {issues > 0 && (
-          <a class="wb-row" href={`${BASE}/my/orders`}>
-            <IconCoins />
-            <span>{t("offerIssues", { n: issues })}</span>
-            <IconNext size={16} />
-          </a>
-        )}
-        {asked > 0 && (
-          <a class="wb-row" href={`${BASE}/my/shop?open=questions`}>
-            <IconChat />
-            <span>{t("askTileWaiting", { n: asked })}</span>
-            <IconNext size={16} />
-          </a>
-        )}
-        {reviewed > 0 && (
-          <a class="wb-row" href={`${BASE}/my/shop?open=reviews`}>
-            <IconStar filled={false} />
-            <span>{t("deskTileWaiting", { n: reviewed })}</span>
-            <IconNext size={16} />
-          </a>
-        )}
-        {/* (库存, T126: a tap puts more of it there) */}
         <LowRows low={low} stock={stock} />
       </div>
     </section>

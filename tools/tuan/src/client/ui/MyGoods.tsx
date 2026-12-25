@@ -67,7 +67,8 @@ function GoodsAt({ desk: { shop, now, came, looking, say, load }, asked }: { des
   const { low, best } = shop.pulse;
   const lists = (
     <>
-      {!looking && <SellWays shop={shop} />}
+      {/* (nothing yet: every way to sell, as 今天 has them) */}
+      {!looking && <SellWays shop={shop} first={!shelf && !groups.length} />}
       {/* 推上首页 (MyTop.tsx): once there's something to sell */}
       {!looking && shop.status !== "pending" && can(shop.rights, "goods") && shop.offers.some((offer) => offerState(offer, now) === "open") && <TopWay slug={shop.slug} />}
       {bare > 0 && <Chore icon={<IconPhoto />} title={t("picWay", { n: bare })} line={t("picWayLine")} onClick={addPictures} busy={pictures.coming} />}
@@ -107,7 +108,6 @@ function GoodsAt({ desk: { shop, now, came, looking, say, load }, asked }: { des
           )}
         </section>
       )}
-      {!shelf && !groups.length && <p class="hint">{t("noOffers")}</p>}
     </>
   );
   const numbers = (

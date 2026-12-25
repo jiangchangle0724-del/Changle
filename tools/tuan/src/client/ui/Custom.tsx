@@ -33,7 +33,7 @@ import { PickPictures, readyAll, type Ready } from "./Chat";
 import { MadeTrack, Talk, Wanted } from "./CustomTalk";
 import { tick as felt } from "./haptic";
 import { PrivatePicture } from "./PrivatePicture";
-import { PushToggle } from "./push";
+import { pushCan, PushToggle } from "./push";
 import { ReviewForm } from "./ReviewForm";
 import { ReviewItem } from "./Reviews";
 import { Door, QrCode, Road, Stamp, StubDay, TicketHead, ThereAndThen } from "./Ticket";
@@ -813,8 +813,11 @@ export function CustomTicket({ code, fresh, lost, asked = false }: { code: strin
         <Translated of={[shop.name, custom.what, page.place, page.words, ...custom.answers.flatMap((answer) => [answer.name, answer.own ? "" : answer.value])]} />
 
         {/* (T110: agreed, and still to come: where, and which day) */}
-        {coming && !run && <ThereAndThen place={custom.how === "pickup" && !page.door ? whereTo(page.place) : ""} ics={pickupIcsUrl(shop.slug, { day: custom.day }, custom.how, "", getLang())} />}
-        {live && !shop.demo && <PushToggle where={{ kind: "custom", code: custom.code, tail }} label={t("pushMe")} say={setToast} />}
+        <ThereAndThen
+          place={coming && !run && custom.how === "pickup" && !page.door ? whereTo(page.place) : ""}
+          ics={coming && !run ? pickupIcsUrl(shop.slug, { day: custom.day }, custom.how, "", getLang()) : null}
+          bell={live && !shop.demo && pushCan() !== "no" && <PushToggle where={{ kind: "custom", code: custom.code, tail }} label={t("pushMe")} say={setToast} />}
+        />
 
         {/* (T100) they have it: how it turned out, with a picture of it if they like */}
         <ReviewForm mine={page.review ?? null} may={page.mayReview === true} ask="reviewAskMade" asked={asked} send={async (review) => take(await reviewCustom(code, tail, review))} photo={(large, small, medium) => sendCustomShot(code, tail, large, small, medium)}>

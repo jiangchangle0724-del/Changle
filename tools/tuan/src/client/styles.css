@@ -12936,7 +12936,10 @@ article[data-decided] {
 .book-acts[data-n="3"] {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-.book-acts[data-n="3"] > .btn {
+.book-acts > .ding {
+  justify-content: center;
+}
+.book-acts[data-n="3"] > :is(.btn, .ding) {
   flex-direction: column;
   justify-content: flex-start;
   gap: var(--space-1);
@@ -16133,6 +16136,19 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
 .wb-row > svg:last-child {
   color: var(--color-text-3);
 }
+/* 等你回的 (T159, Waits.tsx): the lines where somebody waits for the shop's word */
+.wb-row[data-hot] {
+  font-weight: 800;
+}
+.wb-row[data-hot] > svg:first-child {
+  color: var(--gel-ink);
+}
+.wb-row small {
+  display: block;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
 .wb-row-low {
   color: var(--gel-ink);
   font-size: var(--text-sm);
@@ -17923,16 +17939,45 @@ div:has(> .gift-stage) + .gift-hint {
   flex-direction: column;
   gap: var(--space-4);
 }
-/* …at checkout: the row that says it's one, and what's said of it */
-.gift-ask {
+/* …at checkout: the button that says it's one, on the ticket's head (T159), and what's said of it */
+.gift-pick {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  min-height: var(--tap);
+  margin-right: calc(var(--space-1) * -1);
+  cursor: pointer;
+}
+.gift-pick input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.gift-pick-in {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  min-height: 72px;
-  margin: 0 var(--space-4);
-  padding: var(--space-3) 0;
-  border-bottom: 2px dashed var(--color-line);
-  cursor: pointer;
+  gap: 6px;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-paper) 84%, var(--brand));
+  color: var(--night);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+  transition:
+    background-color var(--dur-exit) var(--ease-out),
+    color var(--dur-exit) var(--ease-out);
+}
+.gift-pick:has(input:checked) .gift-pick-in {
+  background: var(--press);
+  color: var(--on-press);
+}
+.gift-pick:has(input:focus-visible) .gift-pick-in {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
 }
 .gift-ask-mark {
   display: grid;
@@ -17943,9 +17988,6 @@ div:has(> .gift-stage) + .gift-hint {
   border-radius: var(--r-pill);
   background: color-mix(in oklab, var(--gel-rose) 34%, var(--color-paper));
   color: color-mix(in oklab, var(--gel-pink) 58%, var(--night));
-}
-.gift-ask .choice-what {
-  flex: 1;
 }
 /* …on the shop's card of the order, and on its list */
 .gift-order {
@@ -17983,9 +18025,6 @@ div:has(> .gift-stage) + .gift-hint {
 .gift-for > .fact {
   flex: 1;
   min-width: 0;
-}
-.gift-ask .tick {
-  order: 1;
 }
 .gift-head {
   display: flex;
@@ -18642,9 +18681,6 @@ div:has(> .gift-stage) + .gift-hint {
   }
   .page-form > .checkout-ticket > .checkout-part {
     padding: var(--space-6) var(--space-8);
-  }
-  .page-form > .checkout-ticket > .gift-ask {
-    padding: var(--space-3) var(--space-8);
   }
   .page-form > .checkout-ticket > .ticket-head {
     margin-top: var(--space-2);
