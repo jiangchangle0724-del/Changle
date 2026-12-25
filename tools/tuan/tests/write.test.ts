@@ -2,7 +2,7 @@
 // Worker with a local D1. Made-up people only.
 import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TAIL_HEADER, type ApiError, type DeskPage, type Made, type MyOfferDoc, type MyOfferPage, type OfferPage, type OrderPage, type ReportPage, type ShopPage, type StepsPage, type WritePage, type Wrote } from "../src/api";
+import { TAIL_HEADER, type ApiError, type DeskPage, type Made, type MyOfferDoc, type MyOfferPage, type OfferPage, type OrderPage, type ReportPage, type ShopPage, type StepsPage, type WhoIsIn, type WritePage, type Wrote } from "../src/api";
 import { makeCode } from "../src/engine/ids";
 import { buyerMayChange, takeOrder } from "../src/engine/order";
 import type { OfferBook } from "../src/engine/types";
@@ -144,7 +144,7 @@ describe("written down through the Worker", () => {
     expect(order).toMatchObject({ offerId: id, seq: 1, name: "楼下王太", tail: "", status: "confirmed", due: 1300, how: "pickup", place: "温哥华西区" });
     expect(order.paidAt !== null && order.pickedAt !== null).toBe(true);
     const again = await write(id, sent);
-    expect([again.status, again.data.order.code]).toEqual([200, order.code]);
+    expect([again.status, again.data.order.code, first.data.again, again.data.again]).toEqual([200, order.code, undefined, true]);
 
     const desk = (await call<DeskPage>("GET", `/my/shops/${slug}/orders`, undefined, LEADER)).data;
     expect(desk.orders.map((one) => [one.code, one.name, one.due])).toEqual([[order.code, "楼下王太", 1300]]);
@@ -215,6 +215,24 @@ describe("written down through the Worker", () => {
     expect([seen.offer.roster, seen.orders, seen.roster]).toEqual(["names", 2, [{ seq: 1, name: null, pieces: 1 }, { seq: 2, name: "王小美", pieces: 1 }]]);
     // (the shop has it)
     expect((await call<MyOfferPage>("GET", `/my/offers/${id}`, undefined, LEADER)).data.orders.map((one) => one.name).sort()).toEqual(["楼下王太", "王小美"]);
+  });
+
+  it("who's in a list already, for a roster pasted again (贴名单): by name and what's in it, for those who may see the shop's customers", async () => {
+    const { slug, id, page } = await group();
+    expect(how(await write(id, body(page)))).toBe("ok");
+    const bought = await buys(id, page);
+    expect(how(await buys(id, page, "604 555 0199", { name: "李雷" }))).toBe("ok");
+    expect(how(await call("POST", `/my/orders/${bought.data.order.code}`, { do: "cancel" }, LEADER))).toBe("ok");
+    const there = async (who: Sent) => (await call<WhoIsIn>("GET", `/my/offers/${id}/write`, undefined, who)).data.in;
+    const egg = eggs(page)[0].itemId;
+    expect(await there(LEADER)).toEqual([{ seq: 3, name: "李雷", lines: [[egg, 1000]] }, { seq: 1, name: "楼下王太", lines: [[egg, 1000]] }]);
+    expect(how(await call("POST", `/my/shops/${slug}/helpers`, { do: "add", email: "helper@example.com", rights: ["handle"] }, LEADER))).toBe("ok");
+    expect(await there({ session: SESSION.helper })).toEqual([]);
+    expect(how(await call("GET", `/my/offers/${id}/write`, undefined, { session: SESSION.visitor }))).toBe("403 forbidden");
+    // (a shop's own goods are sold for ever: the last two weeks')
+    await env.DB.prepare("UPDATE offers SET kind = 'store' WHERE id = ?").bind(id).run();
+    await env.DB.prepare("UPDATE orders SET created_at = ?2 WHERE offer_id = ?1 AND seq = 1").bind(id, Date.now() - WRITE_AFTER - DAY).run();
+    expect((await there(LEADER)).map((one) => one.name)).toEqual(["李雷"]);
   });
 
   it("may be written by a helper who handles orders, and shows them no more of it than any other", async () => {

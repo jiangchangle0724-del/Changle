@@ -23,7 +23,7 @@ import type { Step } from "../../engine/timeline";
 import { lineAmount, WEIGHT_MAX } from "../../engine/money";
 import { ARRIVED_NOTE_MAX } from "../../engine/offer";
 import { bookedPlaces, type BookedOrder, leftOf, orderFound, TRACK_MAX } from "../../engine/order";
-import { phoneKey } from "../../engine/phone";
+import { phoneKey, tailOf } from "../../engine/phone";
 import { amountChanged, dueOf, grossOf, stopQuantities, summarize, weighPreview, type PlaceTotal } from "../../engine/summary";
 import { clockOf, nextSlot, slotGroups, slotOf } from "../../engine/slots";
 import { vancouverClock, vancouverDay } from "../../engine/time";
@@ -40,6 +40,8 @@ import { posterHeading, posterItem, ShopPoster } from "./ShopPoster";
 import { XhsButton, XhsSheet } from "./XhsSheet";
 import { IconAgain, IconBox, IconChat, IconDots, IconDownload, IconEdit, IconEye, IconLink, IconLock, IconOpen, IconPhone, IconPoster, IconPrint } from "./icons-my";
 import { onBody } from "./onbody";
+import { useOwed } from "./OwedDoor";
+import type { OwedList } from "./OwedSheet";
 import { useShopTalk } from "./ShopTalk";
 import { notNews } from "./Desk";
 import { useWrite } from "./WriteDoor";
@@ -188,13 +190,15 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       setToast(text);
       setTell(text && act ? { text, act } : null);
     },
-    onWrote: (order) => {
+    onWrote: (orders) => {
       // (nobody has just ordered: it doesn't ring)
-      known.current?.add(order.code);
-      notNews(order.offerId);
+      for (const order of orders) known.current?.add(order.code);
+      notNews(orders);
       void load();
     },
   });
+  // 催付款 (T148)
+  const owed = useOwed({ likely: false, say: (text) => setToast(text) });
   const talkOn = (order: Order) => talk.open({ code: order.code, status: order.status, how: order.how, pickedAt: order.pickedAt, paidAt: order.paidAt, name: orderLabel(order), phone: order.phone.length > 4 ? order.phone : undefined, last: page?.talks?.[order.code]?.last ?? null });
   useEffect(() => {
     const order = toTalk.current ? page?.orders.find((one) => one.code === alone) : undefined;
@@ -914,6 +918,11 @@ export function MyOfferView({ offerId }: { offerId: string }) {
                       {t("reconTile")}
                     </a>
                   )}
+                  {count.unpaid > 1 && (
+                    <button type="button" class="link-btn" aria-busy={owed.coming ? "true" : undefined} onClick={() => owed.open(page.shop, [owesOf(page)])}>
+                      {t("wbAskShort")}
+                    </button>
+                  )}
                   <button type="button" class="link-btn" onClick={() => setChoosing(true)}>
                     {t("bulkStart")}
                   </button>
@@ -1177,6 +1186,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
         </div>
       )}
       {write.sheet}
+      {owed.sheet}
       {goods && arriving && <ArriveSheet first={offer.arrived?.note ?? ""} busy={busy !== null} onSend={(note) => void arrive({ do: "arrived", note })} onClose={() => setArriving(false)} />}
       {numbers && elsewhere && (
         <Sheet title={t("csvWeChatTitle")} onClose={() => setElsewhere(false)}>
@@ -1214,6 +1224,13 @@ const LOOK_MS = 30_000;
 const BULK_LIMIT = 200; // BULK_MAX in the Worker
 
 const orderLabel = (order: Order): string => order.name || `#${order.seq}`;
+
+/** 催付款: its list, as the text for its group is written from (a shop's own goods are sold for ever: only who's still to pay). */
+const owesOf = ({ offer, orders }: Pick<MyOfferPage, "offer" | "orders">): OwedList => ({
+  id: offer.id, title: offer.kind === "store" ? "" : offer.title, quiet: offer.roster !== "names", whole: offer.kind !== "store",
+  orders: orders.filter((order) => order.status !== "cancelled" && (order.paidAt !== null || dueOf(order) > 0)).sort((a, b) => a.seq - b.seq)
+    .map((order) => ({ n: order.seq, name: order.name, tail: tailOf(order.phone), due: dueOf(order), weigh: order.final === null, paid: order.paidAt !== null, lines: order.lines })),
+});
 
 function GroupMessage({ text }: { text: string }) {
   const [copied, setCopied] = useState<boolean | null>(null);

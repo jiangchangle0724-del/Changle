@@ -11,8 +11,8 @@ import type { DeskAt } from "./Desk";
 import { onBody } from "./onbody";
 import { useSoon } from "./soon";
 
-/** `offerId`: the list it's opened from; `onWrote`: it's on the shop's list now (at an example shop, on this phone's alone). */
-export function useWrite({ shop, offerId, say, onWrote }: { shop: { slug: string; name: string }; offerId?: string; say: DeskAt["say"]; onWrote: (order: DeskOrder) => void }) {
+/** `offerId`: the list it's opened from; `onWrote`: they're on the shop's list now, one or a whole roster of them (at an example shop, on this phone's alone); `shown`: with the sheet gone, the list is in sight. */
+export function useWrite({ shop, offerId, say, onWrote }: { shop: { slug: string; name: string }; offerId?: string; say: DeskAt["say"]; onWrote: (orders: DeskOrder[], shown: boolean) => void }) {
   const [part, setPart] = useState<typeof import("./WriteOrder") | null>(null);
   const { coming, get } = useSoon(() => import("./WriteOrder"), true);
   const looking = !!lookingAt();
@@ -29,9 +29,10 @@ export function useWrite({ shop, offerId, say, onWrote }: { shop: { slug: string
         offerId={offerId}
         example={looking}
         onClose={() => setPart(null)}
+        onMany={(orders) => onWrote(orders, false)}
         onWrote={(order, { taken }) => {
           setPart(null);
-          onWrote(order);
+          onWrote([order], true);
           const done = t("writeDone", { name: taken.name, m: money(order.due) });
           if (!taken.phone || looking) return say(done, { word: t("writeAgain"), go: () => (say(null), open()) });
           // (they open it with the last four digits of their own number, as anyone's order is opened. Which those are isn't

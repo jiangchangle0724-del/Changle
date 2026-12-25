@@ -3,7 +3,8 @@
 import { addStrings } from "./i18n";
 
 export const WRITE_STRINGS = {
-  wrLead: { zh: "微信里、电话里、当面定下的，记在这里，和别的单一起备货、收款、交货。", en: "For orders made on WeChat, by phone or in person. They're packed, paid for and handed over with the rest." },
+  wrChain: { zh: "有接龙？整段贴进来", en: "Have a roster? Paste it whole" },
+  wrChainHint: { zh: "谁要什么自动分好，一次记完", en: "Everyone's order is sorted out at once" },
   wrWhich: { zh: "记到哪里", en: "Which list" },
   wrFind: { zh: "找商品", en: "Find a good" },
   wrFindNone: { zh: "没有找到，换个字试试。", en: "Nothing by that name. Try another word." },

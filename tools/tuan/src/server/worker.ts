@@ -82,6 +82,7 @@
 //   POST /tuan/api/my/offers/<id>             open it, close it, say the goods are in (a line on when and where) or take that back; opennow: 定时开团, open one put up ahead now
 //   POST /tuan/api/my/offers/<id>/orders      订单批量操作: one move on many of its orders ({ do: confirm | paid | picked, codes })
 //   POST /tuan/api/my/offers/<id>/write       记一单: one written down, once a key ({ key, lines, name, phone, how, …, less, paid, handed })
+//   GET  /tuan/api/my/offers/<id>/write       贴名单: who's in it already, by name and what's in it, for a roster pasted again (src/engine/chain-read.ts)
 //   GET  /tuan/api/my/offers/<id>/doc         the group buy as its document, each part under its id (to change it, or to start the next one from)
 //   POST /tuan/api/my/offers/<id>/doc         change it: the whole document again (src/engine/edit.ts)
 //   POST /tuan/api/my/orders/<code>           confirm, mark paid or handed over, cancel, weigh
@@ -159,14 +160,14 @@ import { doorOf } from "./mail";
 import { describeItem, LISTING_MODEL, searchTerms, writeXhs } from "./claude";
 import { SHOP_KINDS } from "../engine/types";
 import { XHS_BODY_MAX, XHS_GOODS, XHS_TITLE_MAX, type XhsInput } from "../engine/xhs";
-import { contactHint, type AiItem, type AiXhs, type FaultsPage, type WritePage, type Wrote } from "../api";
+import { contactHint, type AiItem, type AiXhs, type FaultsPage, type WhoIsIn, type WritePage, type Wrote } from "../api";
 import { copiesOf, customPhotoKey, mediumFits, photoId, photoKey, issuePhotoKey, readCapped, serveIssuePhoto, servePhoto, servePrivate, MEDIUM_MAX, type PhotoType } from "./photos";
 import { serveMedia } from "./media";
 import { flush, notify, notifyReviews } from "./notify";
 import { actPass, askReviews, askVisits, dropSub, keepGoodSub, keepOpenSub, keepShopSub, keepSub, pushKeys, readActPass, remindBack, remindOpens, remindSlots, sendPushes, tellGifts, subsOf, KEEPERS_PER_RUN, tellKeepers, tellMornings, tellShopKeepers, testHostOf, announceArrival, tellArrived, REVIEW_PHONES_PER_RUN, type PushKind } from "./push";
 import { goodsTogether, samplesDue, soldBefore, waysTogether } from "../engine/samples";
 import { writeOrder } from "../engine/write";
-import { everIn, keepWritten, listsToWrite } from "./write";
+import { everIn, keepWritten, listsToWrite, whoIsIn } from "./write";
 import { clearDemoVisits, freshenDemos, freshenSamples, freshenTalk, samplesSold } from "./demo";
 import { addTalk, answeredOf, clearTalks, sawTalk, talkOf, talkPageOf, talksOfOffer } from "./talks";
 import { clearDemoBookings, newestOf, takenAtShops, bookingByCode, bookingByKey, bookingsBetween, bookingsByCodes, bookingsSoon, boardsToday, broughtOf, changeBooking, countsOf, floorHoursOf, floorRowsOf, heldOf, insertBooking, lastStay, markBookingsTold, pastOf, ownPlanOf, planAt, planOf, savePlan, stayOf, toComeOf, type BoardToday } from "./bookings";
@@ -1000,6 +1001,8 @@ async function deskOf(db: D1Database, shop: Shop, who: Who, { role, rights }: No
   return json({
     name: shop.name,
     offers: Object.fromEntries(offers.map((offer) => [offer.id, offer.kind === "store" ? "" : offer.title])),
+    quiet: offers.filter((offer) => offer.roster !== "names").map((offer) => offer.id),
+    paid: { pay: shop.pay, pays: shop.pays },
     orders: orders.map((order: BookedOrder) => {
       const place = places.get(order.pickupId ?? order.ruleId ?? "") ?? null;
       const kind = order.rule?.kind ?? place?.kind;
@@ -1346,7 +1349,7 @@ async function writeDown(req: Request, db: D1Database, who: Who, offerId: string
   const kept = async (code: string, status: number) => {
     const order = await orderByCode(db, code);
     // (as the list has it: a name only for those who may see the shop's customers)
-    return order ? json({ order: deskOrder(order, can(member.rights, "customers") ? order.name : "", false) } satisfies Wrote, status) : refuse("busy");
+    return order ? json({ order: deskOrder(order, can(member.rights, "customers") ? order.name : "", false), ...(status === 200 && { again: true }) } satisfies Wrote, status) : refuse("busy");
   };
   const had = await orderByKey(db, offerId, input.key);
   if (had) return kept(had.code, 200);
@@ -1363,6 +1366,15 @@ async function writeDown(req: Request, db: D1Database, who: Who, offerId: string
     if (twin) return kept(twin.code, 200);
   }
   return refuse((orderLimits(first.offer.kind, now).max ?? Infinity) <= (await everIn(db, offerId)) ? "full" : "busy");
+}
+
+/** 贴名单 (T147): who's in it already. */
+async function writtenIn(db: D1Database, who: Who, offerId: string, now: number): Promise<Response> {
+  const book = await loadBook(db, offerId);
+  if (!book) return refuse("notfound");
+  const member = await roleAt(db, who, book.shop.id);
+  if (!member || !can(member.rights, "handle")) return refuse("forbidden");
+  return json({ in: can(member.rights, "customers") && !who.look ? await whoIsIn(db, book.offer, now) : [] } satisfies WhoIsIn);
 }
 
 /** One of a shop's people as a step names them: their name, else their email. */
@@ -5135,6 +5147,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     // 记一单 (T146)
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "write" && get) return writeLists(together(db), who, c, now);
     if (n === 4 && b === "offers" && OFFER_RE.test(c ?? "") && d === "write" && post) return writeDown(req, db, who, c, now);
+    if (n === 4 && b === "offers" && OFFER_RE.test(c ?? "") && d === "write" && get) return writtenIn(db, who, c, now);
     // 送货路线 (T115)
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "run") return get ? myRun(db, who, c, url, now) : post ? startMyRun(req, env, ctx, who, c, now) : refuse("notfound");
     if (n === 5 && b === "shops" && SLUG_RE.test(c ?? "") && d === "run" && RUN_ID_RE.test(parts[4]) && post) return moveMyRun(req, env, ctx, who, c, parts[4], now);

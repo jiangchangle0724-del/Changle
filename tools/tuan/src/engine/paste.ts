@@ -3,6 +3,7 @@
 // much there is, its options, its section. Only rules, on the merchant's own phone, and nothing is sent anywhere: every
 // one of them is looked over before it goes into the shop (src/client/ui/PasteSheet.tsx), and a line that can't be made
 // out is shown as left out, not guessed at.
+import { numberOf } from "./numbers";
 import { ITEMS_MAX, MONEY_MAX, STOCK_MAX, VARIANT_MAX, WEIGHED_STEPS } from "./offer";
 import { MILLI, QTY_MAX } from "./money";
 import type { Multi } from "./multi";
@@ -135,15 +136,6 @@ const LETTER = /^\s*[/|,]?\s*(?:xs|s|m|l|xl|xxl)\s*(?:\(\d{1,3}\)\s*)?[:=]?\s*$/
 const AMOUNT_ALONE = new RegExp(`^\\s*[/|,]?\\s*(?:${AMOUNT}|[x×*] ?\\d{1,3})\\s*[:=]?\\s*$`, "i");
 const BITS = new RegExp(`(${OF})|(\\/ ?|每 ?|per |)(${COUNT})? ?(${WORD})( ?装)?`, "gi");
 
-const DIGITS: Record<string, number> = { 一: 1, 二: 2, 两: 2, 兩: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10, 半: 0.5, a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, six: 6, twelve: 12, "half a": 0.5, "half an": 0.5 };
-/** "50", "两", "十二": what number it is, or null. */
-function numberOf(text: string): number | null {
-  const said = text.trim().toLowerCase();
-  if (/^\d+(?:\.\d+)?$/.test(said)) return Number(said);
-  if (said in DIGITS) return DIGITS[said];
-  const m = /^([一二两三四五六七八九])?十([一二三四五六七八九])?$/.exec(said);
-  return m ? (m[1] ? DIGITS[m[1]] : 1) * 10 + (m[2] ? DIGITS[m[2]] : 0) : null;
-}
 /** One amount said of a thing: how many (null: none said), of what; `per`: what the price is for. */
 interface Amount {
   per: boolean;
