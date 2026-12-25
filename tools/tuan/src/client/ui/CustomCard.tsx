@@ -18,12 +18,15 @@ export const IconMade = ({ size = 18 }: { size?: number }) => svg(size, <path d=
 /** What it costs from, as its card says it; "" where the shop doesn't. */
 export const fromText = (from: number | null): string => (from === null ? "" : t("customFrom", { m: plainDollars(from) }));
 
+/** The least any of what it makes costs from; null where it says none. */
+export const leastFrom = (plan: CustomPlan): number | null => plan.kinds.reduce<number | null>((least, kind) => (kind.from === null ? least : Math.min(least ?? kind.from, kind.from)), null);
+
 /** `small`: beside goods to sell, a door one line high; else what it makes, whole. */
 export function CustomCard({ slug, plan, small }: { slug: string; plan: CustomPlan; small: boolean }) {
   const ask = `${BASE}/s/${slug}/custom`;
   const shots = plan.kinds.flatMap((kind) => kind.photos.map((id) => ({ id, kind: kind.id, name: kind.name })));
   if (small) {
-    const from = plan.kinds.reduce<number | null>((least, kind) => (kind.from === null ? least : Math.min(least ?? kind.from, kind.from)), null);
+    const from = leastFrom(plan);
     return (
       <a class="made-door" href={ask}>
         <span class="made-door-pics" aria-hidden="true">

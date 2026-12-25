@@ -568,6 +568,15 @@ button[aria-busy="true"]::after {
 .translated > svg {
   flex-shrink: 0;
 }
+/* (on a line with something else: as tall to the finger as any button, over the line it stands on) */
+.translated-brief {
+  position: relative;
+  z-index: 1;
+  gap: var(--space-1);
+  min-width: var(--tap);
+  margin-block: calc((var(--space-4) + var(--space-1)) * -1) calc(var(--space-1) * -1);
+  padding-block: calc(var(--space-4) + var(--space-1)) var(--space-1);
+}
 .translated-go {
   color: var(--color-text);
   font-weight: 700;
@@ -577,7 +586,13 @@ button[aria-busy="true"]::after {
 .item-note-own {
   display: block;
 }
-/* a shop's own name, under the one it's read by here */
+/* a shop's own name, under the one it's read by here, and the way to all its words as written */
+.shop-said {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-3);
+}
 .shop-own {
   color: var(--color-text-2);
   font-size: var(--text-sm);
@@ -1015,7 +1030,7 @@ a.shop-name {
   grid-template-columns: var(--slip-tear) minmax(0, 1fr) auto;
   align-items: stretch;
   width: 100%;
-  min-height: 68px;
+  min-height: 60px;
   padding-right: var(--space-3);
   border-radius: var(--r-field);
   background:
@@ -1071,7 +1086,15 @@ a.shop-name {
   padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
   border-left: 2px dashed color-mix(in oklab, var(--slip-ink) 46%, var(--color-paper));
 }
+/* (how few are left beside the time, where there's room) */
+.slip-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+}
 .slip-when {
+  min-width: 0;
   overflow-wrap: anywhere;
   font-size: var(--text-md);
   font-weight: 800;
@@ -6792,6 +6815,10 @@ html[data-merchant] .rates button.tab[aria-pressed="true"]::before {
 .shop-chip-good::before {
   background: color-mix(in oklab, var(--gel-mint) 24%, var(--color-paper));
 }
+/* (定制: something to buy, not to read: in the shop's color) */
+.shop-chip-made::before {
+  background: color-mix(in oklab, var(--brand, var(--type-tool)) 26%, var(--color-paper));
+}
 /* its goods by the parts of its list (its best sellers first), as a delivery app's store: a title
    a step under the part's, then the goods */
 .shelf {
@@ -6800,7 +6827,7 @@ html[data-merchant] .rates button.tab[aria-pressed="true"]::before {
   gap: var(--space-3);
   scroll-margin-top: calc(var(--safe-top) + var(--bar-h) + var(--tap-crowded));
 }
-.tabs-line + .shelf .shelf-title {
+.tabs-line + .shelf {
   padding-top: var(--space-2);
 }
 .shelf-title {
@@ -6901,7 +6928,7 @@ html[data-merchant] .rates button.tab[aria-pressed="true"]::before {
   background: var(--color-bg);
 }
 /* (what's grey on a white page is paper on the tint) */
-.theme-warm .shop-chip:not(.shop-chip-good)::before,
+.theme-warm .shop-chip:not(.shop-chip-good):not(.shop-chip-made)::before,
 .theme-warm .buy,
 .theme-warm .reviews-row > .review {
   background: var(--color-paper);
@@ -6947,10 +6974,10 @@ html[data-merchant] .rates button.tab[aria-pressed="true"]::before {
 .theme-bold .shop-again {
   color: var(--gel-mint);
 }
-.theme-bold .shop-chip {
+.theme-bold .shop-chip:not(.shop-chip-made) {
   color: var(--color-paper);
 }
-.theme-bold .shop-chip::before {
+.theme-bold .shop-chip:not(.shop-chip-made)::before {
   background: color-mix(in oklab, var(--color-paper) 16%, var(--night));
 }
 .theme-bold .shop-head .hint {
@@ -7999,7 +8026,7 @@ html[data-merchant] .rates button.tab[aria-pressed="true"]::before {
   flex: 0 0 auto;
   align-items: center;
   gap: var(--space-3);
-  max-width: 17rem;
+  max-width: 20rem;
   padding: var(--space-2) var(--space-3);
   border-radius: var(--r-small);
   background: color-mix(in oklab, var(--type-tool) 18%, var(--color-paper));
@@ -8083,6 +8110,7 @@ html[data-merchant] .rates button.tab[aria-pressed="true"]::before {
   padding-bottom: var(--space-2);
   font-size: var(--text-xs);
   font-weight: 600;
+  line-height: 1.35;
   white-space: nowrap;
 }
 .coupon-take {
@@ -9815,11 +9843,12 @@ html[data-step="back"]::view-transition-new(apply-step) {
 /* 店铺公告 (common.tsx Announce): the line a shop hung, at the top of its page and of its group
    buys': amber, a megaphone before it, the shop's own words as it broke them */
 .announce {
+  position: relative;
   display: flex;
   align-items: flex-start;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--r-panel);
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--r-field);
   background: color-mix(in oklab, var(--type-tool) 20%, var(--color-surface));
   box-shadow: var(--shadow-flat);
 }
@@ -9834,10 +9863,39 @@ html[data-step="back"]::view-transition-new(apply-step) {
   max-width: none;
   margin-top: 0;
   color: var(--color-text);
-  font-size: var(--text-md);
+  font-size: var(--text-sm);
   font-weight: 700;
   white-space: pre-line;
   overflow-wrap: anywhere;
+}
+/* (a long one: its first three lines, and an arrow; tapped anywhere it opens) */
+.announce .announce-short {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.announce-more {
+  flex-shrink: 0;
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  margin: calc(var(--space-2) * -1);
+  color: var(--color-text-2);
+}
+.announce-more::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.announce-more > svg {
+  transform: rotate(90deg);
+  transition: transform var(--dur-enter) var(--ease-out);
+}
+.announce-more[aria-expanded="true"] > svg {
+  transform: rotate(-90deg);
 }
 
 /* 休息几天 (T112): the shop's days off, in the colors of an evening */
@@ -12785,6 +12843,10 @@ article[data-decided] {
 .made-door > svg {
   flex-shrink: 0;
   color: var(--color-text-2);
+}
+/* (between two shelves) */
+.shelf + .made-door {
+  margin-top: var(--space-3);
 }
 .made-door-pics {
   display: flex;
@@ -17243,7 +17305,7 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
     background: var(--color-paper);
   }
   /* (on paper its pills and its slip are as on a white page) */
-  .page-room.theme-warm > .shop-head .shop-chip:not(.shop-chip-good)::before {
+  .page-room.theme-warm > .shop-head .shop-chip:not(.shop-chip-good):not(.shop-chip-made)::before {
     background: var(--color-surface);
   }
   .page-room.theme-warm > .shop-head .slip {
