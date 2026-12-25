@@ -18,7 +18,7 @@ import { quoteOf, type Quote, deliveryFee, LINES_MAX, ORDERS_PER_PHONE, priceCar
 import { phoneDigits, phoneText, tailOf as lastFour } from "../../engine/phone";
 import { STAMP_CODE } from "../../engine/stamps";
 import { GIFT_CODE } from "../../engine/gifts";
-import { PRESENTS_PER_PHONE, type PresentRefusal } from "../../engine/present";
+import { NEW_GIFT, PRESENTS_PER_PHONE, type Gift, type PresentRefusal } from "../../engine/present";
 import { SOLD_SHOWN } from "../../engine/hot";
 import { POSTCODE_RE } from "../../engine/order";
 import { fullName, weighed, type How } from "../../engine/types";
@@ -38,7 +38,6 @@ import { CartLines } from "./CartLines";
 import { CodeField, codeTrouble, DealLines, FillUp, multiText, Perks, SpendNudge } from "./Deals";
 import { Apart, dayAsked, dayless, daysOf, LeftOut, SomeDays } from "./Days";
 import { firstFree, Slip } from "./Slip";
-import type { Gift } from "./GiftPart";
 import { SlotPicker, StepTitle, timeToPick } from "./SlotPicker";
 import { IconPresent } from "./Stamps";
 import { DemoBanner, InviteFrom, SmallPicture, useInvite } from "./ShopParts";
@@ -1490,15 +1489,15 @@ function Checkout({
   useEffect(() => {
     if (gifted) void giftSoon().catch(() => undefined);
   }, []);
-  const [wrapping, setWrapping] = useState(false);
-  /** Said to be a gift, or not any more. (Whose door it goes to isn't its giver's.) */
+  /** Said to be a gift, or not any more, at once: what's asked of one comes a moment after. (Whose door it goes to isn't its giver's.) */
   const giftIs = (on: boolean) => {
     felt();
-    if (!on) return set({ gift: null, address: address || me.address });
-    setWrapping(true);
-    giftSoon()
-      .then(({ NEW_GIFT }) => set({ gift: NEW_GIFT, address: "" }), () => setProblems({ form: t("netDown") }))
-      .finally(() => setWrapping(false));
+    set(on ? { gift: NEW_GIFT, address: "" } : { gift: null, address: address || me.address });
+    if (on)
+      giftSoon().catch(() => {
+        set({ gift: null, address: me.address });
+        setProblems({ form: t("netDown") });
+      });
   };
   // 预约时间: this group buy has times to book, and they're not for what's mailed
   const samePlace = wasWay === how && (how === "pickup" ? pickupId === changing?.point?.id : ruleId === changing?.rule?.id);
@@ -1807,8 +1806,8 @@ function Checkout({
       </div>
       {/* 送礼物 (T158): it may be for somebody else */}
       {!was && !review && (
-        <label class="gift-ask choice-tick">
-          <input type="checkbox" name="gift" checked={!!gifted} disabled={wrapping} onChange={(event) => giftIs(event.currentTarget.checked)} />
+        <label class="gift-ask choice-tick" onPointerDown={() => void giftSoon().catch(() => undefined)}>
+          <input type="checkbox" name="gift" checked={!!gifted} onChange={(event) => giftIs(event.currentTarget.checked)} />
           <span class="tick" aria-hidden="true">
             <IconCheck size={14} />
           </span>
@@ -1820,6 +1819,11 @@ function Checkout({
             {!gifted && <span class="hint">{t("presentToggleLine")}</span>}
           </span>
         </label>
+      )}
+      {gifted && !review && !giftPart && (
+        <div class="checkout-part">
+          <Ghosts kind="list" />
+        </div>
       )}
       {gifted && !review && giftPart && <giftPart.GiftPart gift={gifted} brought={page.points.length ? brought : null} problem={problems.gift ?? null} onChange={(change) => set({ gift: { ...gifted, ...change } })} />}
 

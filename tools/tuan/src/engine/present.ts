@@ -43,6 +43,17 @@ export interface PresentTo {
   note: string;
 }
 
+/** One as it's being filled in at checkout. `ask`: they choose when and where; `door`: they may have it brought, the giver paying. */
+export interface Gift {
+  name: string;
+  words: string;
+  wrap: Wrap;
+  phone: string;
+  ask: boolean;
+  door: boolean;
+}
+export const NEW_GIFT: Gift = { name: "", words: "", wrap: WRAPS[0], phone: "", ask: true, door: true };
+
 // (the page says who it's from and what they wrote: nobody is to be sent somewhere else from it)
 const LINK_RE = /(?:https?:|www\.|:\/\/|[a-z0-9-]\.(?:com|ca|cn|net|org|co|io|me|cc|xyz|top|shop|app|link|ly)(?![a-z]))/i;
 

@@ -3,27 +3,17 @@
 // it's a gift (Offer.tsx).
 import "../i18n-present";
 import { useEffect, useRef } from "preact/hooks";
-import { CARDS, PRESENT_NAME, PRESENT_WORDS, readTo, WRAPS, type PresentRefusal, type Wrap } from "../../engine/present";
+import { CARDS, PRESENT_NAME, PRESENT_WORDS, readTo, WRAPS, type Gift, type PresentRefusal, type Wrap } from "../../engine/present";
 import { getLang, t, type Key } from "../i18n";
 import { brandStyle, IconCheck, money } from "./common";
 import { GiftBox } from "./GiftBox";
 import { StepTitle } from "./SlotPicker";
 
-/** A gift as it's being filled in. `ask`: they choose when and where; `door`: they may have it brought, the giver paying. */
-export interface Gift {
-  name: string;
-  words: string;
-  wrap: Wrap;
-  phone: string;
-  ask: boolean;
-  door: boolean;
-}
 /** What's wrong with it as it stands, or null. */
 export function giftTrouble(gift: Gift): PresentRefusal | null {
   const read = readTo({ ...gift, phone: gift.ask ? "" : gift.phone });
   return read.ok ? null : read.error;
 }
-export const NEW_GIFT: Gift = { name: "", words: "", wrap: WRAPS[0], phone: "", ask: true, door: true };
 
 const WRAP_WORDS: Record<Wrap, Key> = { coral: "gfWrapCoral", amber: "gfWrapAmber", rose: "gfWrapRose", jade: "gfWrapJade", violet: "gfWrapViolet" };
 
