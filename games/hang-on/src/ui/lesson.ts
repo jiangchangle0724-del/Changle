@@ -21,8 +21,8 @@ const TALK_S = 8;
 export type Ask = 'first' | 'again';
 
 export interface LessonUi {
-  /** 底下要不要他探头；每帧给。 */
-  ask(kind: Ask | null, dt: number): void;
+  /** 底下要不要他探头；每帧给。nudge 变了：话收起来了的再说一遍。 */
+  ask(kind: Ask | null, dt: number, nudge?: number): void;
   /** 开始放；slow：放慢着看第二遍。 */
   open(slow: boolean): void;
   /** 每帧：放到几成了、是不是在快进、手底下按着什么。 */
@@ -56,6 +56,7 @@ export function mountLesson(parent: HTMLElement, o: { keys: boolean; call: () =>
 
   let kind: Ask | null = null;
   let talked = 0;
+  let nudged = 0;
   let slow = false;
   let was = '';
   const words = (): void => {
@@ -70,7 +71,12 @@ export function mountLesson(parent: HTMLElement, o: { keys: boolean; call: () =>
   onLang(words);
 
   return {
-    ask(next, dt) {
+    ask(next, dt, nudge = 0) {
+      if (nudge !== nudged) {
+        nudged = nudge;
+        talked = 0;
+        ask.classList.remove('mini');
+      }
       if (next !== kind) {
         // 头一回冒出来、看完了换一句：话重新说一遍
         const fresh = !!next;

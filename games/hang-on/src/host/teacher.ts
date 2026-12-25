@@ -78,6 +78,11 @@ export class Teacher {
     return this.can && this.stuck?.on ? (this.seen ? 'again' : 'first') : null;
   }
 
+  /** 他等着的时候你又摔了几轮：变了就把话再说一遍。 */
+  get nudge(): number {
+    return this.stuck?.nudge ?? 0;
+  }
+
   /** 这一局走了 dt 秒。返回 true：刚过了看过示范的那一处。 */
   step(dt: number, me: Pt, cp: number, world: World): boolean {
     this.clock += dt;

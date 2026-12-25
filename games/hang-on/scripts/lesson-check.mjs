@@ -141,6 +141,10 @@ await run('叫陪练', async () => {
   await a.locator('#lessonSkip').click();
   check('点「我来」马上收', !(await lesson(a)) && !(await a.locator('.lesson').isVisible()));
   await sleep(9000);
+  const small = await a.evaluate(() => document.getElementById('askCoach').classList.contains('mini'));
+  await fall(a, 3);
+  check('他等着，又摔了三次：话再说一遍', small && (await a.evaluate(() => !document.getElementById('askCoach').classList.contains('mini'))));
+  await sleep(9000);
   check('话说完了只剩一个头，点他还是一样', (await a.evaluate(() => document.getElementById('askCoach').classList.contains('mini'))) && (await a.locator('#askCoach').isVisible()));
   await shot(a, 'mini');
   const face = await a.locator('.ask-coach .ava').boundingBox();
@@ -203,7 +207,25 @@ await run('叫陪练', async () => {
   await B.ctx.close();
   await A.ctx.close();
 
-  // ---------------------------------------------------------------- 电脑、英文、左手模式
+  // ---------------------------------------------------------------- 每日一关：带路的那个也是他，不能一个画面里两个
+  const D = await device('每日一关', { ready: (ctx) => ctx.route('**/hang-on/api/daily*', (r) => r.abort()) });
+  const d = await D.open(`/hang-on/?${process.env.SHOTS ? '' : 'render=0&'}fest=none&phone=1&daily=1`);
+  await quiet(d);
+  await d.waitForFunction(() => hangOn.stage.ghost?.name === '陪练', null, { timeout: 10000 });
+  await begin(d);
+  await d.waitForFunction(() => hangOn.stage.ghost?.fade === 1, null, { timeout: 10000 });
+  await fall(d, 3, 0);
+  await d.locator('#askCoach').waitFor({ state: 'visible', timeout: 5000 });
+  await sleep(200);
+  check('每日一关：他从底下探头的时候，前面带路的那个先淡掉', (await d.evaluate(() => hangOn.stage.ghost?.fade)) === 0);
+  await shot(d, 'daily');
+  await d.locator('.ask-coach .say').click();
+  await d.waitForFunction(() => hangOn.teacher.lesson, null, { timeout: 3000 });
+  check('每日一关也叫得出来', (await d.evaluate(() => hangOn.stage.ghost.name)) === '你');
+  await d.locator('#lessonSkip').click();
+  await D.ctx.close();
+
+  // ---------------------------------------------------------------- 电脑、英文
   const C = await device('电脑', { w: 1280, h: 720, mobile: false });
   const c = await C.open(`/hang-on/?${Q}`);
   await c.evaluate(() => hangOn.setKeyboard());

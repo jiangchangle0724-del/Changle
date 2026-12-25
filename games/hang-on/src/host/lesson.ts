@@ -111,6 +111,8 @@ export class Stuck {
   /** 该问了。往前走了一截、过了检查点就收回去。 */
   on = false;
   falls = 0;
+  /** 键一直在、又在这儿摔了三次：话再说一遍（数变了就说）。 */
+  nudge = 0;
   private idle = 0;
   /** 上一次算「往前走了」的时候最远跟到第几张、这一趟跟到第几张。 */
   private mark = -1;
@@ -124,6 +126,7 @@ export class Stuck {
   /** 摔了一次。 */
   fell(): void {
     this.falls++;
+    if (this.on && this.falls % FALLS === 0) this.nudge++;
     this.trip = -1;
   }
   /** 每一步（这一局真在走的时候），reach 走过以后叫。返回这一下是不是刚过了卡住的地方。 */

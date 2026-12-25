@@ -91,6 +91,10 @@ describe('什么时候问', () => {
     stuck.fell();
     tick(0.1);
     expect(stuck.on).toBe(true);
+    // 他等着，又在这儿摔了三次：话再说一遍
+    const said = stuck.nudge;
+    for (let k = 0; k < FALLS; k++) stuck.fell();
+    expect(stuck.nudge).toBe(said + 1);
     let j = 0;
     while (t.road(reach.at, j) < 200) j++;
     for (let i = 0; i <= j; i++) reach.step(at(t, i), -1);

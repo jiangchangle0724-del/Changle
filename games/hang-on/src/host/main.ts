@@ -2677,7 +2677,7 @@ function showHud(dt: number): void {
     ...(low ? { back: { start: sim.checkpoint < 0 } } : {}),
   });
   // 卡住了：陪练从底下探头问。掉到下面几层了先问要不要回检查点；第一次玩、正有人手把手教的时候他不出来
-  lessonUi.ask(phase === 'playing' && alone() && !sim.won && !low && !coach?.open && !warming ? teacher.asking : null, dt);
+  lessonUi.ask(phase === 'playing' && alone() && !sim.won && !low && !coach?.open && !warming ? teacher.asking : null, dt, teacher.nudge);
 }
 function sendStatus(): void {
   if (!link) return;
@@ -3144,14 +3144,14 @@ function frameBody(now: number): void {
   const coachNow = guide && !replay && phase !== 'lobby' ? guide.look() : null;
   // 来追我、每日一关：大厅里、教新来的人的时候，他站在旁边等着
   const host = (phase === 'lobby' || (warming && !sim.won)) && ghostSpot ? mate() : null;
-  // 陪练在做给你看：你自己停在哪儿，淡淡地留在那儿
+  // 陪练在做给你看：你自己停在哪儿，淡淡地留在那儿。他从底下探头的时候，前面带路的那个（每日一关）先淡掉，别一个画面里两个他
   const me = teacher.lesson ? sim.players[0] : undefined;
   stage.ghost = me
     ? { p: me, name: tr('你', 'You'), look: dress(0, localLook()), rival: true }
     : host && ghostSpot
       ? { p: beckon(ghostSpot, now / 1000, stage.reduced), name: host.name, look: host.look, rival: true, stand: true }
       : coachNow && ghostOf
-        ? { p: coachNow.p, name: ghostOf.name, look: ghostOf.look, rival: true, fade: coachNow.fade, ...(coachNow.stand ? { stand: true } : {}) }
+        ? { p: coachNow.p, name: ghostOf.name, look: ghostOf.look, rival: true, fade: teacher.asking ? 0 : coachNow.fade, ...(coachNow.stand ? { stand: true } : {}) }
         : ghost
           ? { p: ghost, name: ghostOf?.name ?? tr('最快的你', 'Your best'), look: ghostOf?.look ?? playerLook(0), ...(ghostOf ? { rival: true } : {}) }
           : null;
