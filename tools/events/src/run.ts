@@ -9,7 +9,7 @@ import { readCapped } from "./body";
 import { takeHandoff } from "./handoff";
 import { ensureSchema } from "./schema";
 import { MAX_BYTES, nextPart, requestOf, SOURCE_BY_ID, SOURCES, type SourceDef, type Window } from "./sources";
-import { endMs, seenAgain, startMs, storeEvents } from "./store";
+import { endMs, startMs, storeEvents } from "./store";
 import { vanParts, windowOf } from "./time";
 import type { FetchLog, NormalizedEvent } from "./types";
 
@@ -55,10 +55,10 @@ async function everyPartBefore(db: D1Database, runId: string, source: string, pa
 async function writeLog(db: D1Database, l: FetchLog): Promise<void> {
   await db
     .prepare(
-      `INSERT INTO fetch_log (run_id, source, part, started_at, ms, via, http_status, not_modified, bytes, raw_key, found, in_window, added, updated, error, note)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)`,
+      `INSERT INTO fetch_log (run_id, source, part, started_at, ms, via, http_status, bytes, raw_key, found, in_window, added, updated, error, note)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)`,
     )
-    .bind(l.runId, l.source, l.part, l.startedAt, l.ms, l.via, l.httpStatus, l.notModified ? 1 : 0, l.bytes, l.rawKey, l.found, l.inWindow, l.added, l.updated, l.error, l.note)
+    .bind(l.runId, l.source, l.part, l.startedAt, l.ms, l.via, l.httpStatus, l.bytes, l.rawKey, l.found, l.inWindow, l.added, l.updated, l.error, l.note)
     .run();
 }
 
@@ -157,7 +157,7 @@ async function refusal(res: Response, env: Env): Promise<string> {
  */
 export async function fetchStep(env: Env, args: StepArgs): Promise<StepResult> {
   const started = Date.now();
-  const log: FetchLog = { runId: args.runId, source: args.source, part: args.part, startedAt: new Date(started).toISOString(), ms: 0, via: null, note: null, httpStatus: null, notModified: false, bytes: 0, rawKey: null, found: 0, inWindow: 0, added: 0, updated: 0, error: null };
+  const log: FetchLog = { runId: args.runId, source: args.source, part: args.part, startedAt: new Date(started).toISOString(), ms: 0, via: null, note: null, httpStatus: null, bytes: 0, rawKey: null, found: 0, inWindow: 0, added: 0, updated: 0, error: null };
   let next: number | null = null;
   let keys: string[] | null = null;
   await ensureSchema(env.DB);
@@ -178,8 +178,6 @@ export async function fetchStep(env: Env, args: StepArgs): Promise<StepResult> {
     keys = src.keys ? await src.keys(env, args.part) : null;
     const mine = keys?.slice(args.part * per, (args.part + 1) * per) ?? null;
     let raw: string | null = null;
-    let etag: string | null = null;
-    let lastModified: string | null = null;
     const store = async (events: NormalizedEvent[]) => {
       log.found = events.length;
       const inWindow = events.filter((e) => startMs(e) < win.toMs && endMs(e) >= win.fromMs);
@@ -215,26 +213,13 @@ export async function fetchStep(env: Env, args: StepArgs): Promise<StepResult> {
       log.via = "fetch";
       if (src.handoff) log.note = "nothing handed over for this page today: fetched directly";
       const { url, headers } = requestOf(src, args.part, env, win);
-      // A single-part source answers "not changed" when it hasn't (ETag / Last-Modified).
-      const single = src.maxParts === 1;
-      if (single) {
-        const prev = await env.DB.prepare("SELECT etag, last_modified, last_ok_run FROM sources WHERE id = ?1").bind(src.id).first<{ etag: string | null; last_modified: string | null; last_ok_run: string | null }>();
-        if (prev?.etag) headers["if-none-match"] = prev.etag;
-        if (prev?.last_modified) headers["if-modified-since"] = prev.last_modified;
-      }
+      // (the whole page every morning, never "only if it has changed": an unchanged page still has the
+      // day that comes into the two weeks this morning. Until 25 December 2026 a page that answered
+      // "not changed" kept the events it had in the list and got no new ones.)
       const res = await fetch(url, { headers, redirect: "follow", signal: AbortSignal.timeout(FETCH_MS) });
       log.httpStatus = res.status;
-      if (res.status === 304) {
-        log.notModified = true;
-        await seenAgain(env.DB, src.id, args.runId, win.fromMs);
-      } else {
-        if (!res.ok) throw new Error(`HTTP ${res.status}${await refusal(res, env)}`);
-        raw = await readCapped(res, MAX_BYTES, src.enough && ((newest) => src.enough!(newest, win)));
-      }
-      if (single) {
-        etag = res.headers.get("etag");
-        lastModified = res.headers.get("last-modified");
-      }
+      if (!res.ok) throw new Error(`HTTP ${res.status}${await refusal(res, env)}`);
+      raw = await readCapped(res, MAX_BYTES, src.enough && ((newest) => src.enough!(newest, win)));
     }
     if (raw !== null) {
       log.bytes = raw.length;
@@ -250,13 +235,7 @@ export async function fetchStep(env: Env, args: StepArgs): Promise<StepResult> {
     // otherwise everything on the pages it couldn't read would drop off the list for the day.
     const done = next === null && log.error === null && (await everyPartBefore(env.DB, args.runId, src.id, args.part));
     if (log.error) await env.DB.prepare("UPDATE sources SET last_error = ?2 WHERE id = ?1").bind(src.id, log.error).run();
-    await env.DB.prepare(
-      `UPDATE sources SET etag = coalesce(?3, etag), last_modified = coalesce(?4, last_modified),
-         last_ok_run = CASE WHEN ?5 THEN ?2 ELSE last_ok_run END, last_error = CASE WHEN ?5 THEN NULL ELSE last_error END
-       WHERE id = ?1`,
-    )
-      .bind(src.id, args.runId, etag, lastModified, done ? 1 : 0)
-      .run();
+    if (done) await env.DB.prepare("UPDATE sources SET last_ok_run = ?2, last_error = NULL WHERE id = ?1").bind(src.id, args.runId).run();
   } catch (e) {
     log.error = (e instanceof Error ? e.message : String(e)).slice(0, 300);
     if (src && keys) next = nextKey(keys, src, args.part);

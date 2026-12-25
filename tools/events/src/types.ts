@@ -129,8 +129,6 @@ export interface FetchLog {
   note: string | null;
   /** The source's answer to the Worker's request (null when it made none). */
   httpStatus: number | null;
-  /** The source said nothing changed (304). */
-  notModified: boolean;
   bytes: number;
   /** Where the raw response is kept (KV, 30 days). */
   rawKey: string | null;

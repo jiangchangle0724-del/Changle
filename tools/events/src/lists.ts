@@ -53,7 +53,7 @@ function site(s: Site): SourceDef {
     url: s.url,
     maxParts: s.pages?.parts ?? 1,
     ...(s.pages && s.pages.perPart > 1 ? { perStep: s.pages.perPart } : {}),
-    ...(s.handedOver ? { handoff: (raw: string) => [raw] } : {}),
+    ...(s.handedOver ? { handoff: (raw: string) => [raw], isPage: (raw: string) => raw.includes(s.recipe.after ?? s.recipe.each) } : {}),
     request(page, _env, w) {
       return s.pages ? s.pages.at(page, w) : s.url;
     },
@@ -216,7 +216,8 @@ const CITIES: SourceDef[] = [
       title: /<h3[^>]*><a [^>]*>([\s\S]*?)<\/a>/,
       when: /events__item-date">([\s\S]*?)<\/div>/,
       about: /<\/h3>\s*<p>([\s\S]*?)<\/p>/,
-      where: /<div class="tags">([\s\S]*?)<\/div>/,
+      // (two spaces in the page's own markup: "<div  class")
+      where: /<div\s+class="tags">([\s\S]*?)<\/div>/,
     },
   }),
   site({

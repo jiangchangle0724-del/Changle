@@ -522,8 +522,10 @@ address that names no place ("-", "???", "TBA", "N/A") is published as none (`pl
   read to the end, and `lastError`) and `history` (the last 8 runs, newest first: `run`, `count`
   published) for the daily health check (`src/health.ts`), which reads it on the Worker's own address;
   `counts` (for those runs, each source's events found, its parts added up: `run`, `source`, `found`;
-  a run in which its page said "not changed" (304) or a step of it failed has no row: it wasn't
-  counted, and "0" there opened issue #1343 for Fortune and Harbour on 7 and 8 December),
+  a run in which a step of it failed has no row: it wasn't counted. Up to 25 December 2026 nor has
+  one in which its page said "not changed" (304), "0" there having opened issue #1343 for Fortune and
+  Harbour on 7 and 8 December; since then every page is asked for whole, so an unchanged one gives
+  the list the day that comes into the two weeks),
   which the check sets against the source's own usual: one read to the end that usually finds 8 or
   more and found under a quarter of its median of the 7 runs before is named ("few:<id>"; at least 3
   runs before it are needed); and `merged` (the last publish's merges, below, each with why).
@@ -538,7 +540,8 @@ address that names no place ("-", "???", "TBA", "N/A") is published as none (`pl
   401 without a token that passes every check above, or the key, saying which check failed
   (`GitHub token: wrong ref`, `wrong key`, ...; never anything of the credential); 503 while GitHub's
   keys can't be fetched; 400 for another source, a date that isn't today in Vancouver, a part out of
-  range or a body that isn't an events page; 413 over 2 MB; otherwise kept (200), replacing that
+  range or a body that isn't the source's events page (a library's feed; Aberdeen Centre's page, `isPage`
+  in `src/sources.ts`); 413 over 2 MB; otherwise kept (200), replacing that
   day's page.
 
 ## The page

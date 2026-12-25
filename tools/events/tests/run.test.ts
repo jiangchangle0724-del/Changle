@@ -142,19 +142,22 @@ describe("a morning run", () => {
     expect(hunt).toMatchObject({ start: "2026-10-28", end: "2026-11-03", allDay: true, area: "richmond", sourceName: "Richmond Public Library" });
   });
 
-  it("run again: nothing new, nothing changed; Luma says not modified", async () => {
+  it("run again: nothing new, nothing changed, but for the day that comes into the two weeks", async () => {
     sources();
     await runDay(steps, env.DB, "2026-10-31");
+    const luma = async () => (await env.CACHE.get<Published>(LIVE_KEY, "json"))!.events.filter((e) => e.sourceName === "Luma").map((e) => `${e.start.slice(0, 10)} ${e.title}`);
+    expect((await luma()).at(-1)).toBe("2026-11-12 Defence in 2027: From Commitment to Capability");
     sources();
     await runDay(steps, env.DB, "2026-11-01");
     const log = (await env.DB.prepare("SELECT source, part, added, updated FROM fetch_log WHERE run_id = '2026-11-01' AND source = 'vpl' AND part = 0").first())!;
     expect(log).toMatchObject({ added: 0, updated: 0 });
-    // the day Luma's calendar said "not changed" it wasn't counted: no "0 events" for the health check
-    // to take for a broken site (Fortune and Harbour, 7 and 8 December 2026); a day it was read has its number
-    expect(await env.DB.prepare("SELECT not_modified, found FROM fetch_log WHERE run_id = '2026-11-01' AND source = 'luma-vancouver'").first()).toEqual({ not_modified: 1, found: 0 });
+    // Luma's calendar is the same as yesterday, and says so to whoever asks: it's read all the same, and
+    // 14 November's two are in (a page that hadn't changed gave nothing new until 25 December 2026)
+    expect(await env.DB.prepare("SELECT http_status, found, added FROM fetch_log WHERE run_id = '2026-11-01' AND source = 'luma-vancouver'").first()).toEqual({ http_status: 200, found: 15, added: 2 });
+    expect((await luma()).slice(-2)).toEqual(["2026-11-14 Ladies Cafe Chat", "2026-11-14 Vol. 004: One Day Choir x Vancouver"]);
+    // every source read to the end has its number for the health check, each day
     const counts = (await api("/go/api/status")).body.counts as { run: string; source: string; found: number }[];
-    expect(counts.filter((c) => c.source === "luma-vancouver").map((c) => c.run)).toEqual(["2026-10-31"]);
-    expect(counts.filter((c) => c.source === "vpl").map((c) => c.run).sort()).toEqual(["2026-10-31", "2026-11-01"]);
+    for (const source of ["luma-vancouver", "vpl"]) expect(counts.filter((c) => c.source === source).map((c) => c.run).sort()).toEqual(["2026-10-31", "2026-11-01"]);
   });
 
   it("takes turns at 06:xx and 07:xx in Vancouver; from 07:40 (14:40 UTC) on, they publish what it has", () => {
