@@ -1,9 +1,9 @@
-// What a party does to a table: node scripts/autopilot/accidents.mjs [谁是卧底,你画我猜]
+// What a party does to a table: node scripts/autopilot/accidents.mjs [谁是卧底,你画我猜], or all of them: accidents.mjs all
 // In the middle of the game a phone has no signal for a while, another reloads, so does the big screen, somebody
 // comes late, and then the host's phone is gone for good. The others go on every time.   (README.md)
-import { NAMES, bigScreen, errorsOf, finish, open, play, reads, sit, sitters, start } from "./pilot.mjs";
+import { NAMES, TABLE_GAMES, bigScreen, errorsOf, finish, open, play, reads, shard, sit, sitters, start } from "./pilot.mjs";
 
-const games = process.argv[2]?.split(",") ?? ["谁是卧底", "流氓十三张", "你画我猜", "神回复"];
+const games = shard(process.argv[2] === "all" ? TABLE_GAMES : (process.argv[2]?.split(",") ?? ["谁是卧底", "流氓十三张", "你画我猜", "神回复"]));
 const browser = await open();
 /** The way to the rooms server of a phone that can lose its signal. */
 const wire = async (p) => {
