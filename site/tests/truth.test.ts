@@ -6,6 +6,7 @@
  *  4. Each player's limits: which cards they skip.
  *  5. The table's soundtrack on one phone: a slow, quiet groove for each heat.
  *  8. Christmas, New Year's and Lunar New Year: when, how their cards are dealt, and what's on them.
+ *  9. What breaks along the way doesn't stop what moves: the bottle comes to rest on every phone.
  */
 const store = new Map<string, string>();
 (globalThis as { localStorage?: unknown }).localStorage = {
@@ -298,6 +299,48 @@ const both = (p: { zh: string; en: string }) => p.zh + p.en;
 ok(!festive.some((p) => p.season === "nye" && /今年|明年|去年|\b(this|next|last) year\b/i.test(both(p))), "New Year's cards are right on both sides of midnight");
 ok(!festive.some((p) => p.heat === 1 && /喝|酒|干杯|前任|亲|\b(ex|kiss|drink)\b/i.test(both(p).replace(/亲戚|亲手/g, ""))), "the mild ones are for the whole family");
 ok(!festive.some((p) => /圣诞老人.{0,6}(不存在|假的)|Santa.{0,12}(isn't real|not real|doesn't exist)/i.test(both(p))), "and none gives Santa away");
+
+// 9. one loop moves everything on the page, and used to be over for good as soon as anything in it threw, or a frame it
+// had asked for never came: then the bottle never came to rest, and whoever it picked had nothing to press
+{
+  const frames: ((t: number) => void)[] = [];
+  Object.assign(globalThis, { requestAnimationFrame: (f: (t: number) => void) => frames.push(f) });
+  const { frame, cancelFrame, frameData } = await import("motion/react");
+  const { mindFrames } = await import("../src/lib/frames");
+  const { quietly } = await import("../src/lib/safely");
+  const next = () => frames.splice(0).forEach((f) => f(performance.now()));
+  let broke = 0;
+  let ran = 0;
+  const breaks = () => {
+    broke++;
+    if (broke === 2) throw new Error("made up");
+  };
+  const goes = () => void ran++;
+  frame.update(breaks, true);
+  frame.update(goes, true);
+  for (let i = 0; i < 6; i++) next();
+  ok(broke === 6 && ran === 6 && !frameData.isProcessing, `something throws in one frame: every other one is drawn (${broke}, ${ran})`);
+  cancelFrame(breaks);
+  cancelFrame(goes);
+  for (let i = 0; i < 3; i++) next();
+  ok(broke === 6 && ran === 6, "and it can still be stopped");
+  let moved = 0;
+  const moves = () => void moved++;
+  frame.update(moves, true);
+  next();
+  frames.length = 0;
+  for (let i = 0; i < 3; i++) next();
+  ok(moved === 1, "a frame that never comes: nothing moves any more");
+  mindFrames();
+  for (let i = 0; i < 6; i++) next();
+  ok(moved >= 3 && !frameData.isProcessing, `...until somebody looks, and it all goes on (${moved})`);
+  const heard: string[] = [];
+  const cues = quietly({ ding: (n: number) => heard.push(`ding ${n}`), broken: () => { throw new Error("made up"); } });
+  cues.ding(1);
+  cues.broken();
+  cues.ding(2);
+  ok(heard.join() === "ding 1,ding 2", "a sound that can't be made is only a sound missing");
+}
 
 console.log(failed ? `\n${failed} failed` : "\nall passed");
 process.exit(failed ? 1 : 0);

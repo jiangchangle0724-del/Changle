@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import type { MotionValue } from "motion/react";
+import { safely } from "./safely";
 import { sfx } from "./sfx";
 
 /**
@@ -15,7 +16,7 @@ export function useSpinSound(rotation: MotionValue<number>) {
       loop?.stop();
       loop = null;
     };
-    const unsub = rotation.on("change", (r) => {
+    const follow = (r: number) => {
       const now = performance.now();
       const dt = Math.max(1, now - lastT);
       const jumped = Math.abs(r - last) > 90 && dt < 40;
@@ -23,12 +24,13 @@ export function useSpinSound(rotation: MotionValue<number>) {
       last = r;
       lastT = now;
       if (speed > 40) {
-        if (!loop) loop = sfx.spinLoop();
-        loop.set(speed);
+        loop ??= sfx.spinLoop() ?? null;
+        loop?.set(speed);
       } else loop?.set(speed);
       if (idle !== null) window.clearTimeout(idle);
       idle = window.setTimeout(stop, 140);
-    });
+    };
+    const unsub = rotation.on("change", safely(follow));
     return () => {
       unsub();
       if (idle !== null) window.clearTimeout(idle);

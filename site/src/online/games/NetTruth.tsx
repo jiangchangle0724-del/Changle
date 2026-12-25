@@ -9,6 +9,7 @@ import { haptic } from "../../lib/sfx";
 import { UI } from "../../i18n";
 import { useWakeLock } from "../../party/sensors";
 import { useBackCloses } from "../../router";
+import { heldCounts } from "../../split/held";
 import type { TruthTally, TruthView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
 import { Button, Pill, Sheet } from "../../ui";
@@ -34,11 +35,13 @@ import { NetFrame } from "../NetFrame";
 import { useReached, useRoom } from "../RoomContext";
 import { useNetSpin } from "../useNetSpin";
 import { HostButton, useYourTurn, Waiting } from "./common";
-import { hueOf, Sits, sitting, toyOf, useBottleAt, useRing, useRises, useSway, wearOf } from "./truthSeat";
+import { hueOf, Sits, sitting, toyOf, useBottleAt, useRested, useRing, useRises, useSway, wearOf } from "./truthSeat";
 import "../../games/TruthDare.css";
 
 /** The cork's way up and down (TruthTable), after which the two cards come up. */
 const CORK_MS = 430;
+/** Whoever was picked has pressed nothing for this long: the host can pick for them (their phone may be dark, flat or lost). */
+const FOR_THEM_MS = 8000;
 
 /**
  * 真心话大冒险 online: the same table, cards and whisper as on one phone (games/TruthDare.tsx), on
@@ -52,6 +55,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
   const custom = usePenaltyText().isCustom;
   const feast = useFeast();
   useWakeLock(true);
+  useEffect(() => heldCounts(), []);
   // the ring is the players, slot for slot as the server counts them (someone just watching isn't on it).
   // Whoever holds this phone is at the bottom of it, as at the real table: the others are where they are
   const { seats, placed, sit } = useRing();
@@ -61,7 +65,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
 
   // the bottle rests where it last pointed. A phone that comes back in the middle of a spin hasn't
   // seen it turn: there it waits at whoever spins it, or it would know before everyone else
-  const stopped = useReached(v.revealAt);
+  const stopped = useRested(v.revealAt);
   const watched = useRef(false);
   const chosenAt = v.chosen ? seats.findIndex((s) => s.id === v.chosen) : -1;
   const rest = useBottleAt(seats, v.phase === "choose" && !stopped && !watched.current && !reduced() ? v.spinner : v.chosen, v.spinner);
@@ -88,6 +92,16 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
   const choosing = v.phase === "choose" && landed;
   useYourTurn(mySpin);
   useYourTurn(choosing && chosenMe);
+
+  /** the host may pick for whoever the bottle picked: their own phone hasn't, for a good while */
+  const [forThem, setForThem] = useState(false);
+  const waitsOn = choosing && isHost && !chosenMe ? v.chosen : null;
+  useEffect(() => {
+    setForThem(false);
+    if (!waitsOn) return;
+    const id = window.setTimeout(() => setForThem(true), FOR_THEM_MS);
+    return () => window.clearTimeout(id);
+  }, [waitsOn]);
 
   /* ---------- everyone where they really sit (the host puts them there, for the whole table) ---------- */
   const mayArrange = isHost && mySeat >= 0 && seats.length > 2 && v.phase === "spin" && !table.spinning;
@@ -342,7 +356,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
   );
   const whole = useRef<HTMLDivElement>(null);
   useKeyFocus(whole, `${v.phase}-${showing}-${open}-${asked}-${!!coin}`);
-  const { early, guard } = useNoDoubleTap(`${v.phase}-${open}-${cardKey}-${asked}-${v.named}-${!!coin}-${arranging}`);
+  const { early, guard } = useNoDoubleTap(`${v.phase}-${open}-${cardKey}-${asked}-${v.named}-${!!coin}-${arranging}-${forThem}`);
   const seconds = v.prompt && !secret ? durationOf(v.prompt) : null;
   const doneWord = v.kind === "truth" ? (zh ? "答完了" : "Answered") : zh ? "做到了" : "Done it";
   const pass = () => {
@@ -433,8 +447,18 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
       </>
     ) : v.phase === "choose" ? (
       <>
-        <Waiting>{zh ? `等 ${nameOf(v.chosen)} 选一张` : `${nameOf(v.chosen)} is picking a card`}</Waiting>
-        {addCards}
+        <Waiting>
+          {forThem ? (
+            <span>
+              <span className="td-bit">{zh ? `${nameOf(v.chosen)} 的手机没反应？` : `${nameOf(v.chosen)}'s phone isn't working?`}</span> <span className="td-bit">{zh ? "你替 TA 点一张" : "Tap a card for them"}</span>
+            </span>
+          ) : zh ? (
+            `等 ${nameOf(v.chosen)} 选一张`
+          ) : (
+            `Waiting for ${nameOf(v.chosen)} to pick a card`
+          )}
+        </Waiting>
+        {!forThem && addCards}
         {skip("skip", `choose:${v.chosen}`)}
       </>
     ) : fating ? (
@@ -644,7 +668,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
             </WhoUp>
           )}
           {showing && !open && (
-            <TruthPicks lang={lang} slots={slots} onPick={chosenMe && v.phase === "choose" ? (k) => g("pick", { kind: k }) : undefined} fate={fating ? (kind as "truth" | "dare") : null} onFate={() => setFated(true)} />
+            <TruthPicks lang={lang} slots={slots} onPick={(chosenMe || forThem) && v.phase === "choose" ? (k) => g("pick", { kind: k }) : undefined} fate={fating ? (kind as "truth" | "dare") : null} onFate={() => setFated(true)} />
           )}
           <AnimatePresence>
             {open && (v.prompt || secret) && (

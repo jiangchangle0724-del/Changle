@@ -62,6 +62,8 @@ export function WhisperRead({ text, says, lang, onRead }: { text: string; says: 
         }}
         onPointerUp={() => show(false)}
         onPointerCancel={() => show(false)}
+        // (letting go covers it, and is no tap besides: split/held.ts)
+        onTouchEnd={(e) => e.preventDefault()}
         onContextMenu={(e) => e.preventDefault()}
         onClick={(e) => e.detail === 0 && show(!open)}
       >
