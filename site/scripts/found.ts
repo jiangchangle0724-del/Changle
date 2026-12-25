@@ -73,12 +73,12 @@ const WORDS: Partial<Record<GameId, Found>> = {
     },
     en: {
       title: `Truth or Dare online: spin the bottle, ${questions}+ cards`,
-      about: `Put the phone in the middle and spin the bottle: whoever it points at picks truth or dare. ${questions}+ cards in three heats. Free, no app, {min} to {max} players.`,
-      steps: ["Put the phone in the middle of the table and flick the bottle.", "Whoever it stops at picks truth or dare. Can't decide? Tap Surprise me.", "Done it? Swipe the card right. Won't? Swipe left and take the penalty. Everyone can swap one card a game.", "Whoever was up spins next."],
+      about: `Put the phone in the middle and spin the bottle. The person it points to picks truth or dare. ${questions}+ cards in three levels. Free, no app, {min} to {max} players.`,
+      steps: ["Put the phone in the middle of the table and flick the bottle.", "The person it points to picks truth or dare. Can't decide? Tap Surprise me.", "Did it? Swipe the card right. Don't want to? Swipe it left and take the penalty. Everyone can swap one card per game.", "The same person spins next."],
       asks: [
-        ["What if somebody doesn't want the risky ones?", "Pick the heat first: mild, spicy or extreme, and each deals only its own cards. Then, under People, switch off the kind of card they'd rather skip."],
-        ["Can we add our own?", "Yes. What you write goes into the pile with the rest."],
-        ["Are there Christmas and New Year's truth or dare questions?", `Yes, ${festive}+ that only come up then, one card in three. Christmas, December 17 to 26: “${feasts("xmas", "en")}” New Year's, December 27 to January 3: “${feasts("nye", "en")}” And Lunar New Year, up to the Lantern Festival: “${feasts("cny", "en")}”`],
+        ["What if someone doesn't want the bold cards?", "First choose the level: Mild, Spicy or Extreme. Each level has its own cards. Then open People and turn off the kinds of cards that person doesn't want."],
+        ["Can we add our own cards?", "Yes. The cards you write are mixed in with the others."],
+        ["Are there Christmas and New Year's truth or dare questions?", `Yes, more than ${festive}. They only come up on those days, one card in three. Christmas, December 17 to 26: “${feasts("xmas", "en")}” New Year's, December 27 to January 3: “${feasts("nye", "en")}” And Lunar New Year, up to the Lantern Festival: “${feasts("cny", "en")}”`],
       ],
     },
     like: ["prompts", "king", "superlatives"],

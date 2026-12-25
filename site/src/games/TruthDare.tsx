@@ -659,7 +659,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
       ) : (
         <>
           <Button tone="danger" size="lg" onClick={pass}>
-            {ui("pass")}
+            {zh ? "放弃，认罚" : "Take the penalty"}
           </Button>
           <Button size="lg" disabled={!seen} onClick={() => setAsked(true)}>
             {zh ? "看完了" : "I read it"}
@@ -676,7 +676,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
             pass();
           }}
         >
-          {ui("pass")}
+          {zh ? "放弃，认罚" : "Take the penalty"}
         </Button>
         <Button
           size="lg"
