@@ -788,13 +788,10 @@ test("on a shop's page its goods go into the cart from their tiles and the cart 
   await expect(buyer.getByRole("dialog", { name: "手切羊肉片" }).getByRole("link", { name: "看详情" })).toHaveAttribute("href", `/tuan/t/${id}/${(await offerOf(request, id)).items.find((item) => item.name === "手切羊肉片")?.id}`);
   await buyer.keyboard.press("Escape");
   await fits(buyer, "a shop's page with a cart");
-  // the cart is the goods' page's own: checkout opens there; back is the goods, then the shop, the cart as it was
+  // checkout; back from it is the shop, the cart as it was (T141)
   await buyer.locator(".dock").getByRole("link", { name: "去结算" }).click();
   await expect(buyer.locator(".bar-brand")).toHaveText("确认订单");
   await expect(buyer).toHaveURL(new RegExp(`/tuan/t/${id}$`));
-  await buyer.goBack();
-  await expect(buyer.locator(".hero h1")).toHaveText("店里的商品");
-  await expect(buyer.locator(".dock-count")).toHaveText("2 件");
   await buyer.goBack();
   await expect(buyer).toHaveURL(new RegExp(`/tuan/s/${slug}$`));
   await expect(buyer.locator(".dock-count")).toHaveText("2 件");
