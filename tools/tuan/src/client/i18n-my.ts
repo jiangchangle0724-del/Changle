@@ -603,7 +603,6 @@ export const MY_STRINGS = {
   editTitleAuto: { zh: "可以不写，就用商品名和截单的日子。", en: "Optional: without one it's called by its goods and the day it closes." },
   editNote: { zh: "说明（选填）", en: "Note (optional)" },
   editNoteHint: { zh: "写在开团页最上面：什么时候到货、要注意什么。", en: "Shown at the top of the group buy's page: when it arrives, what to know." },
-  editNoItems: { zh: "还没有商品。", en: "No goods yet." },
   editAddItem: { zh: "加商品", en: "Add an item" },
   editItem: { zh: "改商品", en: "Change the item" },
   editRowStock: { zh: "还有 {n}", en: "{n} left" },

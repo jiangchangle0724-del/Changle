@@ -33,7 +33,12 @@ export function OfferRow({ offer, now, came, away, edit = false }: { offer: MyOf
           <span class="hint">
             <span class={state === "open" && !rests ? "mine-dot mine-on" : "mine-dot"} />
             {rests ? awayWords(away!, now) : offer.kind === "store" ? (state === "open" ? t("storeOpen") : stateWord(state)) : whenLine(offer, state)}
-            {offer.weekly && state !== "closed" && ` · ${t("weeklyTag")}`}
+            {offer.weekly && state !== "closed" && (
+              <>
+                {" · "}
+                <span class="whole">{t("weeklyTag")}</span>
+              </>
+            )}
           </span>
           <span class="hint">
             {state === "draft" || (!offer.orders && state !== "closed") ? t("wbGoodsN", { n: offer.goods }) : t(offer.unweighed ? "offerEstimate" : "offerRow", { n: offer.orders, m: money(offer.total) })}

@@ -4668,6 +4668,8 @@ button.choice .choice-what {
 }
 .tabs-line .tab,
 .tabs-line .tab[aria-current="true"] {
+  /* (a part named in one word, 汤, is as wide as a finger) */
+  min-width: var(--tap);
   min-height: var(--tap-crowded);
   padding: 0 var(--space-3);
   border-radius: 0;
@@ -4679,6 +4681,58 @@ button.choice .choice-what {
 }
 .tabs-line .tab[aria-current="true"] {
   color: var(--color-text);
+}
+/* 哪天要 (T159, Days.tsx), first in the row of a menu's parts: the day picked, and the rest of them behind it. The parts go by under it */
+.tabs-line:has(> .day-pick) {
+  padding-left: 0;
+}
+.day-pick {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  min-height: var(--tap-crowded);
+  padding: 0 var(--space-1) 0 var(--side);
+  background: var(--color-bg);
+}
+/* (the names fade as they go under it; the line under the lit one doesn't) */
+.day-pick::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: var(--space-1);
+  left: 100%;
+  width: var(--space-3);
+  background: linear-gradient(to right, var(--color-bg), transparent);
+  pointer-events: none;
+}
+.day-pick-in {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 6px var(--space-3);
+  border-radius: var(--r-pill);
+  background: var(--color-sheet);
+  box-shadow: var(--shadow-flat);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+  transition:
+    transform var(--dur-press) var(--ease-out),
+    background-color var(--dur-exit) var(--ease-out),
+    color var(--dur-exit) var(--ease-out);
+}
+.day-pick:active .day-pick-in {
+  transform: scale(0.96);
+}
+.day-pick[aria-pressed="true"] .day-pick-in {
+  background: var(--press);
+  box-shadow: none;
+  color: var(--on-press);
 }
 .tab-ink {
   --ink-x: 0;
@@ -12936,8 +12990,13 @@ article[data-decided] {
 .book-acts[data-n="3"] {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
+/* (the bell among them looks as they do; on, it's as any that's on) */
 .book-acts > .ding {
   justify-content: center;
+  font-size: var(--text-md);
+}
+.book-acts > .ding[aria-pressed="false"] {
+  color: var(--color-text);
 }
 .book-acts[data-n="3"] > :is(.btn, .ding) {
   flex-direction: column;
@@ -16023,6 +16082,10 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
 .wb-list-words strong:first-child {
   line-height: 1.35;
 }
+/* (words that stay together: they go to the next line whole) */
+.whole {
+  white-space: nowrap;
+}
 .wb-list:active,
 .wb-row:active,
 .wb-pick:active,
@@ -18186,6 +18249,9 @@ div:has(> .gift-stage) + .gift-hint {
     top: var(--head);
     margin: 0;
     padding: 0;
+  }
+  .page-room .day-pick {
+    padding-left: 0;
   }
 
   /* home */

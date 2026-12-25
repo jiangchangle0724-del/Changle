@@ -175,16 +175,16 @@ function ShopAt({ desk, asked }: { desk: DeskAt; asked: SheetName | null }) {
               <span>{t("reportTile")}</span>
             </Row>
           )}
-          {/* 在线预约 (T80): what can be booked at it */}
-          {may("page") && (
-            <Row icon={<IconCalendar size={20} />} href={`${at}/booking`}>
-              <span>{t(shop.booking ? "doorSet" : "doorTile")}</span>
-            </Row>
-          )}
           {/* 休息几天 (T112) */}
           {may("page") && shop.status === "live" && (
             <Row icon={<IconMoon size={20} />} busy={rest.coming} onClick={() => rest.show()}>
               <span>{shop.away ? awayWords(shop.away, now) : t("awayTitle")}</span>
+            </Row>
+          )}
+          {/* 在线预约 (T80): what can be booked at it */}
+          {may("page") && (
+            <Row icon={<IconCalendar size={20} />} href={`${at}/booking`}>
+              <span>{t(shop.booking ? "doorSet" : "doorTile")}</span>
             </Row>
           )}
           {/* 定制 (T83): what it's been asked to make; where it never said what it makes, the way to say so */}

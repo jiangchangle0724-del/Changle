@@ -1460,13 +1460,13 @@ function CodeSheet({ deal, used, taken, onSave, onRemove, onClose }: { deal: Cod
   );
 }
 
-/** A list of parts, one a row, each opening its sheet; and the button that adds one (`first`: the page is waiting for it, while there's none). */
-function Rows<T>({ list, what, more, photo, empty, add, full, first = false, onOpen }: { list: T[]; what: (one: T) => string; more: (one: T) => string; photo?: (one: T) => string | null | undefined; empty: string; add: string; full: boolean; first?: boolean; onOpen: (at: number | null) => void }) {
-  const main = first && list.length === 0;
+/** A list of parts, one a row, each opening its sheet; and the button that adds one. `empty`: what's said while there's none (without it, adding one is what the page is waiting for: that's its button). */
+function Rows<T>({ list, what, more, photo, empty, add, full, onOpen }: { list: T[]; what: (one: T) => string; more: (one: T) => string; photo?: (one: T) => string | null | undefined; empty?: string; add: string; full: boolean; onOpen: (at: number | null) => void }) {
+  const main = !empty && !list.length;
   return (
     <>
-      {main ? null : list.length === 0 ? (
-        <p class="hint">{empty}</p>
+      {list.length === 0 ? (
+        empty && <p class="hint">{empty}</p>
       ) : (
         <ul class="mine">
           {list.map((one, at) => (
@@ -1953,7 +1953,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
       () => setToast(t("netDown")),
     );
   // a list that's in a group chat already comes over whole: the quickest way to a first shelf, and to a group buy with its times and places
-  // (for those who have one: under the way to add a good, or over a group buy's title, which it fills in too)
+  // (for those who have one: under the way to add a good)
   const pasteWay = draft && draft.items.length === 0 && <StepRow step={{ name: "pasteOpen", line: guided ? "pasteGroupLine" : "pasteOpenLine", icon: <IconCopy />, onClick: openPaste, busy: pasteComing }} />;
   // (one pasted on the 开店 page before there was a shop is put in as soon as there's somewhere to put it: list.ts)
   useEffect(() => {
@@ -1962,17 +1962,15 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   const goods = draft && (
     <>
       <Rows
-        first
         list={draft.items}
         what={(item) => fullName({ name: item.name, variant: item.variant ?? "" })}
         more={(item) => [priceText(item.price, item.unit), item.compareAt ? t("editRowCompare", { m: money(item.compareAt) }) : "", item.sale && item.sale.until > Date.now() ? t("editRowSale", { m: money(item.sale.price) }) : "", item.multi ? multiText(item.multi) : "", item.section, item.stock === null ? "" : t("editRowStock", { n: amountOf(item.unit, nowOf(item.stock, item.sold ?? 0) ?? 0) }), item.daily ? t("dailyEach", { n: amountOf(item.unit, item.daily) }) : "", daysOf(item), item.case == null ? "" : t("editRowCase", { n: qtyText(item.unit, item.case) })].filter(Boolean).join(" · ")}
         photo={(item) => item.photo}
-        empty={t("editNoItems")}
         add={t("editAddItem")}
         full={draft.items.length >= ITEMS_MAX}
         onOpen={(at) => setSheet({ kind: "item", at })}
       />
-      {!guided && pasteWay}
+      {pasteWay}
       {/* every price and how much there is, in one list */}
       {draft.items.length >= 2 && (
         <button type="button" class="btn btn-quiet btn-block" onClick={() => setSheet({ kind: "bulk", at: null })}>
@@ -2228,23 +2226,17 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
             </p>
           )}
 
-          {pasteWay && (
-            <section class="panel">
-              {pasteWay}
-            </section>
-          )}
-          <section class="panel">
-            <div class="stack">
-              {/* (the bar above says where: the name needs no heading of its own) */}
-              {titleField}
-              {note}
-            </div>
-          </section>
-
+          {/* (what it sells first; its name may be left out: the goods' and the day's are taken) */}
           <section class="panel">
             <div class="stack">
               <h2 class="panel-title">{t("wizGoodsStep")}</h2>
               {goods}
+            </div>
+          </section>
+          <section class="panel">
+            <div class="stack">
+              {titleField}
+              {note}
             </div>
           </section>
           </>
