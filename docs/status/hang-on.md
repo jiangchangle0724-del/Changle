@@ -4,6 +4,7 @@
 - 派对夜（12-24）：两个人以上，大厅「开始」旁边，一晚五局、每局记分、领先的戴皇冠、最后领奖台。规矩在 `src/party.ts`，CONTRACTS「派对夜契约」，`npm run party-check`。
 - 来追我（12-24）：一个人到顶以后把自己最快一次的影子换成一条链接 `/hang-on/c/编号`，朋友点开就追，追上了「回敬」。`src/chase.ts`、`src/host/chaser.ts`，CONTRACTS「来追我契约」，`npm run chase-check`。30 天没人追就清掉。
 - 追今天的第一名（12-24）：一个人在每日一关上，和今天最快的那个人的影子一起跑，超过他，皇冠和影子就换成你；第一名还空着由「陪练」带路（上线前半个月，单人榜一天都没有人）：每一关都停下来等人，要坐台子的等台子来了才上。`src/today.ts`、`src/host/today.ts`、`src/host/guide.ts`，CONTRACTS「追今天的第一名契约」，`npm run daily-check`。改了每日一关里的关要跑 `npm run guide`。
+- 叫陪练（12-24）：一个人闯关，在一个地方摔了三次或者十八秒没往前，陪练从屏幕底下探头问；点了这一局停着，他把过不去的那一下做一遍，拇指画在你自己的键上，留下手印。放的是录好的回放整个局面（`src/lessons/`，改了关卡、换了回放要跑 `npm run lessons`）。`src/lessons.ts`、`src/host/lesson.ts`、`src/host/teacher.ts`，CONTRACTS「叫陪练契约」，`npm run lesson-check`。
 - 有人来有人走（12-24）：玩到一半进来的加到最后、走了的只收他自己的身体，谁都不换身体；6 秒没消息算走开了，过关不等他。CONTRACTS「玩到一半有人来、有人走」。
 - 断线（12-24）：没有人说断了的线（Wi-Fi 边上、Wi-Fi 换流量）十来秒自己看得出来、自己重连，`src/net/socket.ts`，数和主站的 `site/src/online/socket.ts` 一样；`link-check` 里有一道会哑的门。
 - 不迷路（12-22）：升降台有路线和到站的牌子（`src/render/rails.ts`）、6 秒没往前走边上指路（`wayfind.ts`）、掉到下面几层底下冒「回检查点」（`#fellBtn`）、升降台压下来人站到上面（`hopOn`）、按「回检查点」会记一份在哪儿卡的（`npm run reports` 里 `stuck` 开头的）。
@@ -11,5 +12,5 @@
 - 派活：Codex 优先（Steve 换了 Pro）；DeepSeek 暂时不用（余额没了，12-13）；WorkBuddy、豆包多用（WorkBuddy 机器上没有 gh，补丁经 Downloads 交回）；Antigravity 不到万不得已不用。
 - CI：`safari` 那一项用 Safari 的引擎把每个界面走一遍（`npm run safari-check`，这台机器上也跑得了：`npx playwright install webkit`）。v2 探针并行（#1510）后 checks 约 16 分钟；时限 45 分钟（同样的东西有一次跑了 37 分钟）。phone-check 的「房主是 0 号颜色」偶尔失败，重跑就过。
 - 待办（要 Steve）：找几个人玩一晚派对夜，看五局的先后、一局多长、分数公不公平；发一条「来追我」给朋友，看他点开以后会不会玩；在 iPhone 上玩一局，看摇杆还卡不卡、抓上去手机震不震；玩一下 2.0 的新困难关，说哪关手感不对。
-- 待办（自己）：过几天看后台 `hangon-daily` 有没有人点进来、`npm run reports` 里有没有 `daily run refused`（冤枉了真玩的人）；每日一关还是没人玩的话，想办法把它送到人眼前（主站首页、来追我的链接）。
+- 待办（自己）：过几天看后台 `hangon-coach`（叫了几次、看完过去了几次、到顶几次）和 `npm run reports` 里 `stuck` 开头的，看哪几处最难；看 `hangon-daily` 有没有人点进来、`npm run reports` 里有没有 `daily run refused`（冤枉了真玩的人）；每日一关还是没人玩的话，想办法把它送到人眼前（主站首页、来追我的链接）。
 - 详细历史在 docs/briefs/hang-on.md。

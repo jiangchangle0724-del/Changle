@@ -7,7 +7,7 @@
  *
  *   npx playwright install webkit      # 头一次
  *   npm run dev                        # 另一个终端
- *   npm run safari-check
+ *   npm run safari-check               # ONLY=lesson 只走叫陪练那一样
  *
  * 截图留在系统的临时目录。真的 iPhone 上手指、声音、震动这些它看不出来。
  */
@@ -24,6 +24,8 @@ const pw = await import(process.env.PLAYWRIGHT ?? 'playwright');
 const { webkit, devices } = pw.default ?? pw;
 const out = await mkdtemp(join(tmpdir(), 'hang-on-safari-'));
 const failures = [];
+/** ONLY=lesson,daily：只走这几样（改一处的时候不用等全套）。 */
+const only = process.env.ONLY?.split(',');
 const check = (name, ok, detail = '') => {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? ` (${detail})` : ''}`);
   if (!ok) failures.push(name);
@@ -95,8 +97,25 @@ const trouble = () => {
   return bad;
 };
 
-const browser = await webkit.launch();
+let browser = await webkit.launch();
 console.log(`WebKit ${browser.version()}，截图在 ${out}`);
+/**
+ * 走一样。半路断了（CI 上的 WebKit 偶尔拍着拍着整页没反应，本地怎么也弄不出来，12-24）：换一个浏览器从头再走这一样，
+ * 两遍都断才算坏——真卡死的，再走一遍还是卡死。
+ */
+async function part(name, walk, ...args) {
+  if (only && !only.includes(name)) return;
+  const had = failures.length;
+  try {
+    await walk(...args);
+  } catch (e) {
+    console.log(`     （${name} ${args.join(' ')} 半路断了，换一个浏览器再走一遍：${String(e.message).split('\n')[0]}）`);
+    failures.length = had;
+    await Promise.race([browser.close().catch(() => {}), new Promise((r) => setTimeout(r, 8000))]);
+    browser = await webkit.launch();
+    await walk(...args);
+  }
+}
 /** full：每张纸都打开看；不是的话只看大厅、邀请、玩和结算。 */
 async function walk(device, full, lang = 'zh') {
   const who = lang === 'zh' ? device : `${device} 英文`;
@@ -184,13 +203,13 @@ async function walk(device, full, lang = 'zh') {
   check(`${who}：页面没报错`, !errors.length, errors.slice(0, 3).join('；'));
   await ctx.close();
 }
-await walk('iPhone 15 Pro landscape', true);
-await walk('iPhone SE landscape', false);
-await walk('iPhone 15 Pro', false);
+await part('walk', walk, 'iPhone 15 Pro landscape', true);
+await part('walk', walk, 'iPhone SE landscape', false);
+await part('walk', walk, 'iPhone 15 Pro', false);
 // 英文的字长，也走一遍
-await walk('iPhone 15 Pro landscape', true, 'en');
-await walk('iPhone SE landscape', false, 'en');
-await walk('iPhone 15 Pro', false, 'en');
+await part('walk', walk, 'iPhone 15 Pro landscape', true, 'en');
+await part('walk', walk, 'iPhone SE landscape', false, 'en');
+await part('walk', walk, 'iPhone 15 Pro', false, 'en');
 
 /** 掉到下面几层、又没摔死（12-22 Steve 的第二张截图，汤圆填渠）：底下冒一个键，点一下回检查点，不压着别的键。 */
 async function fell(device, lang) {
@@ -218,8 +237,50 @@ async function fell(device, lang) {
   }
   await ctx.close();
 }
-await fell('iPhone 15 Pro landscape', 'zh');
-await fell('iPhone SE landscape', 'en');
+await part('fell', fell, 'iPhone 15 Pro landscape', 'zh');
+await part('fell', fell, 'iPhone SE landscape', 'en');
+
+/** 叫陪练（12-24）：在一个地方摔了三次，他从屏幕底下探头问；点了他做一遍，放完换你。 */
+async function lesson(device, lang) {
+  const who = lang === 'zh' ? device : `${device} 英文`;
+  const ctx = await browser.newContext({ ...devices[device], deviceScaleFactor: 1, locale: lang === 'zh' ? 'zh-CN' : 'en-CA' });
+  await ctx.addInitScript(() => localStorage.setItem('hang-on:taught', '1'));
+  const p = await ctx.newPage();
+  const errors = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  const see = async (name, k) => {
+    await snap(p, join(out, `${device.replaceAll(' ', '-')}-${lang}-lesson-${k}.png`));
+    const bad = await p.evaluate(trouble);
+    check(`${who}：${name}`, !bad.length, bad.join('；'));
+  };
+  await p.goto(`${BASE}/hang-on/?lang=${lang}&fest=none&level=table-04`);
+  await p.waitForFunction(() => window.hangOn?.link && !document.getElementById('home').hidden && !document.getElementById('boot'), null, { timeout: 40000 });
+  await p.locator('#startBtn').tap();
+  await p.waitForFunction(() => hangOn.phase === 'playing' && hangOn.teacher.can, null, { timeout: 40000 });
+  for (let k = 0; k < 3; k++) {
+    await p.evaluate(() => hangOn.sim.teleport(0, hangOn.sim.level.spawn.x, hangOn.sim.level.deathY + 30));
+    await p.waitForFunction((k) => hangOn.sim.players[0].deaths > k && !hangOn.sim.players[0].dead, k, { timeout: 20000 });
+  }
+  const asks = await p.waitForFunction(() => !document.getElementById('askCoach').hidden, null, { timeout: 8000 }).then(() => true, () => false);
+  check(`${who}：摔了三次，陪练探头问`, asks);
+  if (asks) {
+    await p.waitForTimeout(700);
+    await see('他探头问，不压着别的键', 'ask');
+    await p.locator('.ask-coach .say').tap();
+    const on = await p.waitForFunction(() => hangOn.teacher.lesson && document.querySelector('.zones.demo .cue.on'), null, { timeout: 8000 }).then(() => true, () => false);
+    check(`${who}：点了他就做一遍，拇指画在键上`, on);
+    await see('他正做着', 'show');
+    const done = await p.waitForFunction(() => !hangOn.teacher.lesson && hangOn.stage.prints.length > 0, null, { timeout: 60000 }).then(() => true, () => false);
+    check(`${who}：放完回到自己这一局，墙上留着手印`, done && (await p.locator('.lesson').isHidden()));
+    await p.waitForTimeout(900);
+    await see('看完接着玩', 'after');
+  }
+  check(`${who}：页面没报错`, !errors.length, errors.slice(0, 3).join('；'));
+  await ctx.close();
+}
+await part('lesson', lesson, 'iPhone 15 Pro landscape', 'zh');
+await part('lesson', lesson, 'iPhone SE landscape', 'en');
+await part('lesson', lesson, 'iPhone 15 Pro', 'zh');
 
 /** 派对夜（12-23）：大厅的卡片、记分板、领奖台、出的图。rounds：打几局（5 是一晚打完，看得到领奖台）。 */
 async function evening(device, lang, rounds) {
@@ -284,9 +345,9 @@ async function evening(device, lang, rounds) {
   check(`${who}：页面没报错`, !errors.length, errors.slice(0, 3).join('；'));
   await ctx.close();
 }
-await evening('iPhone 15 Pro landscape', 'zh', 5);
-await evening('iPhone SE landscape', 'en', 1);
-await evening('iPhone 15 Pro', 'zh', 1);
+await part('evening', evening, 'iPhone 15 Pro landscape', 'zh', 5);
+await part('evening', evening, 'iPhone SE landscape', 'en', 1);
+await part('evening', evening, 'iPhone 15 Pro', 'zh', 1);
 
 /** 来追我（12-24）：到顶、起名字、出图；朋友点开链接、看谁追过、追完、回敬的图；发的人回来看到有人追过。 */
 async function chase(device, lang) {
@@ -358,9 +419,9 @@ async function chase(device, lang) {
   await A.ctx.close();
   await B.ctx.close();
 }
-await chase('iPhone 15 Pro landscape', 'zh');
-await chase('iPhone SE landscape', 'en');
-await chase('iPhone 15 Pro', 'zh');
+await part('chase', chase, 'iPhone 15 Pro landscape', 'zh');
+await part('chase', chase, 'iPhone SE landscape', 'en');
+await part('chase', chase, 'iPhone 15 Pro', 'zh');
 
 /** 追今天的第一名（12-24）：大厅那一条、陪练带路的卡片、坐上第一、排行榜、有第一名的卡片、没追上。榜是假的（真的归 daily-check 管）。 */
 async function daily(device, lang) {
@@ -436,9 +497,9 @@ async function daily(device, lang) {
   }
   check(`${who}：页面没报错`, !errors.length, errors.slice(0, 3).join('；'));
 }
-await daily('iPhone 15 Pro landscape', 'zh');
-await daily('iPhone SE landscape', 'en');
-await daily('iPhone 15 Pro', 'zh');
+await part('daily', daily, 'iPhone 15 Pro landscape', 'zh');
+await part('daily', daily, 'iPhone SE landscape', 'en');
+await part('daily', daily, 'iPhone 15 Pro', 'zh');
 
 /** 网站刚更新：前面放一个小代理，头 `left` 次要 `re` 的都说没有（不用 page.route：WebKit 里它拦过的会自己记着）。 */
 async function updated() {
@@ -496,7 +557,7 @@ async function updated() {
   door.closeAllConnections();
   door.close();
 }
-await updated();
+await part('updated', updated);
 await browser.close();
 console.log(failures.length ? `safari-check: FAIL\n  ${failures.join('\n  ')}` : 'safari-check: PASS');
 process.exit(failures.length ? 1 : 0);

@@ -50,6 +50,7 @@ import { h } from '../ui/dom';
 import { star } from '../ui/glyphs';
 import { setRich } from '../ui/pics';
 import { alongOf, fallen, hitCount, hudOf, mountHud } from '../ui/hud';
+import { COACH_COLOR, mountLesson } from '../ui/lesson';
 import { handStates, mountThumb } from '../ui/thumb';
 import { openPause } from '../ui/pause';
 import { openCoach, taught, teachAgain, wayIn, type Coach } from '../ui/coach';
@@ -71,7 +72,7 @@ import { enterFullscreen } from '../ui/settings';
 import { closeSheets, guardBack, onBack, sheetHost, sheetOpen, type Sheet } from '../ui/sheet';
 import { PLATES } from '../render/plates';
 import { Stage } from '../render/stage';
-import type { PlayerView } from '../render/view';
+import type { PlayerView, SimView } from '../render/view';
 import { awayTag, awayText, resultsOf, resultsTitle, sitText } from '../results';
 import { goalsOf, goalTargets, starLine, type Goal } from '../goals';
 import { goalText } from '../goal-text';
@@ -81,6 +82,7 @@ import { besideSpots, clearAbove, DROP, idleInput, standSpots, waitSpot } from '
 import { arrived } from './chase-net';
 import { Chaser, linksOf } from './chaser';
 import { Guide } from './guide';
+import { Teacher } from './teacher';
 import { beckon, bestRun, keepRun, Recorder, Shadow, stamp, type Run } from './shadow';
 import { Today } from './today';
 import type { Results } from '../net/protocol';
@@ -379,6 +381,9 @@ function syncMusic(): void {
 sheetHost($('frame'));
 const hud = mountHud($('frame'), { tv: !phoneMode, emote: true });
 const thumb = mountThumb($('touch'));
+/** 卡住了叫陪练（12-24，teacher.ts）：一个人闯关才有。他做的时候自己这一局停着。 */
+const teacher = new Teacher();
+const lessonUi = mountLesson($('frame'), { keys: !phoneMode, call: callTeacher, skip: endLesson });
 /** 暂停那张纸开着；真停下来只有一个人玩的时候（有别人在玩，菜单开着大家照玩）。 */
 let pauseSheet: Sheet | null = null;
 const alone = (): boolean => localOn() && !(room?.seats.length ?? 0);
@@ -403,6 +408,7 @@ function openMenu(): void {
     },
     ...(phase === 'playing' && alone() ? { restart: () => void resetSim() } : {}),
     ...(phase === 'playing' && localOn() && sim.canBack ? { back: { start: sim.checkpoint < 0, go: () => void sim.back(localIndex()) } } : {}),
+    ...(phase === 'playing' && alone() && !sim.won && !coach?.open && teacher.can ? { watch: callTeacher } : {}),
     lobby: () => link?.act({ type: 'LOBBY' }),
     ...(localOn()
       ? {
@@ -419,9 +425,13 @@ function openMenu(): void {
 }
 hud.pause.addEventListener('click', openMenu);
 hud.back.addEventListener('click', () => void sim.back(localIndex()));
-// 返回键：玩着就打开菜单，不会一下子离开这一局
+// 返回键：玩着就打开菜单，不会一下子离开这一局；陪练正做着，就收了他
 onBack(() => {
   if (phase !== 'playing' && phase !== 'countdown') return false;
+  if (teacher.lesson && !pauseSheet) {
+    endLesson();
+    return true;
+  }
   openMenu();
   return true;
 });
@@ -1638,7 +1648,11 @@ function armShadow(): void {
   ghostHome = false;
   warming = false;
   guide = null;
-  if (sim.rules.mode !== 'climb' || sim.players.length !== 1 || sim.escort || isCustom(sim.level)) return;
+  const solo = sim.rules.mode === 'climb' && sim.players.length === 1 && !sim.escort && !isCustom(sim.level);
+  // 卡住了叫得到陪练（teacher.ts）：真开局了才去下这一关的示范
+  if (teacher.lesson) closeLesson();
+  teacher.arm(solo && alone() && !sim.level.arena && (phase === 'countdown' || phase === 'playing') ? sim.level : null);
+  if (!solo) return;
   recorder = new Recorder();
   const best = bestRun(sim.level);
   bestWas = best?.t ?? null;
@@ -1669,6 +1683,7 @@ function scoreGoals(): void {
   if (sim.late) return;
   // 自制关（11-26）：没有星、没有红包
   if (isCustom(sim.level)) return;
+  if (teacher.called) track('set', whereNow(), 'hangon-coach');
   const got = sim.envelopes.flatMap((e, k) => (e.got ? [k] : []));
   const goals = goalsOf(sim.level, sim.players.length, { time: sim.time, deaths: sim.players.map((p) => p.deaths), envelopes: got.length });
   const rec = record(sim.level.id, goals, got);
@@ -2427,6 +2442,12 @@ addEventListener('keydown', (e) => {
     if (em) emoteFrom(localIndex(), em.id);
   }
   if (e.code === 'KeyP' && !e.repeat && !typing && localOn()) fartFrom(localIndex());
+  // 叫陪练（12-24）：他探头问的时候按 C；他正做着，按 C、回车、Esc 都是「我来」
+  if (!e.repeat && !typing && !sheetOpen() && teacher.lesson && /^(KeyC|Enter|Escape)$/.test(e.code)) {
+    endLesson();
+    return;
+  }
+  if (e.code === 'KeyC' && !e.repeat && !typing && !sheetOpen() && teacher.asking && !(e.ctrlKey || e.metaKey || e.altKey)) callTeacher();
   if (e.code === 'Escape' && !e.repeat && !e.defaultPrevented) openMenu();
   if (e.repeat || typing || phase !== 'lobby' || sheetOpen() || e.ctrlKey || e.metaKey || e.altKey) return;
   // 还没人的时候，按游戏用的键就进来，再按回车开始
@@ -2559,6 +2580,55 @@ function goChase(): void {
     setTimeout(() => phase === 'playing' && sfx.countdown(0), 1300);
   });
 }
+// ---------- 叫陪练（12-24，src/host/teacher.ts）----------
+/** 点了「看我做一遍」：这一局停下来，画面、声音、手指底下都换成他的。 */
+function callTeacher(): void {
+  const p = sim.players[0];
+  if (!p || phase !== 'playing' || !alone() || sim.won) return;
+  const l = teacher.call(p.dead ? null : p.body, sim.checkpoint, sim);
+  if (!l) return;
+  l.view.rules = sim.rules;
+  emotes.close();
+  // 抓着的手先替他抓着，等看完了再还给他
+  keep.start(myGrips());
+  stage.reset();
+  stage.setPlayerStyle(0, { name: coachName(), color: COACH_COLOR, look: COACH_LOOK });
+  $('banner').className = 'banner';
+  lessonUi.open(l.rate < 1);
+  if (teacher.spot) reportStuck(teacher.spot, [], sim.time);
+  track('open', whereNow(), 'hangon-coach');
+}
+/** 放完了、点了「我来」、有朋友进来了：回到自己这一局。镜头飞回来的这一下先停着，抓着的手再替他抓一会儿。 */
+function endLesson(): void {
+  if (!teacher.lesson) return;
+  teacher.end();
+  closeLesson();
+  stage.reset();
+  syncPlayers();
+  if (phase !== 'playing') return;
+  const back = performance.now() + (stage.reduced ? 250 : BACK_MS);
+  holdUntil = back;
+  keep.start(myGrips());
+  keep.end(back);
+  banner(tr('换你了！', 'Your turn!'));
+}
+const BACK_MS = 650;
+function closeLesson(): void {
+  lessonUi.close();
+  thumb.demo(null);
+}
+function lessonFrame(dt: number): void {
+  const l = teacher.lesson;
+  if (!l || paused()) return;
+  if (phase !== 'playing' || !alone() || l.done) return endLesson();
+  const evs = l.step(dt);
+  if (evs.length) {
+    stage.handleEvents(l.view, evs);
+    sfx.handleEvents(l.view, evs);
+  }
+  teacher.stamp();
+  lessonUi.frame(l.progress, l.fast, l.fingers);
+}
 function coachFrame(dt: number): void {
   const p = sim.players[localIndex()];
   if (coach?.open && sim.won) return coach.pass();
@@ -2571,6 +2641,12 @@ function showThumb(): void {
   const me = localIndex();
   const p = sim.players[me];
   if (!p) return;
+  const l = teacher.lesson;
+  if (l) {
+    thumb.set({ hands: handStates(l.view.players[0] as PlayerView, undefined, false), summon: false });
+    thumb.demo(l.fingers);
+    return;
+  }
   const id = localItem();
   thumb.set({
     hands: handStates(p, sim.leads[me], sim.rules.mode === 'last'),
@@ -2582,10 +2658,11 @@ function showThumb(): void {
 /** 顶上那一条。 */
 /** 影子到这时候过了第几个检查点（一个没过是 -1）。 */
 const passed = (cp: readonly number[], t: number): number => cp.reduce((n, at, i) => (at !== null && at <= t ? i : n), -1);
-function showHud(): void {
-  const on = phase === 'countdown' || phase === 'playing';
+function showHud(dt: number): void {
+  const on = (phase === 'countdown' || phase === 'playing') && !teacher.lesson;
   if (!on) {
     hud.set({ show: false });
+    lessonUi.ask(null, dt);
     return;
   }
   const bar = hudOf(sim, { playing: phase === 'playing', mode, me: localIndex(), gold: { round: goldRound, wins: goldWins() }, limit: limitNow(), name });
@@ -2593,11 +2670,14 @@ function showHud(): void {
   if (bar.trail && stage.ghost && shadow) bar.trail = { ...bar.trail, ghost: sim.time >= shadow.t ? 1 : alongOf(sim.level, stage.ghost.p.body, passed(shadow.cp, sim.time)) };
   else if (bar.trail && guide) bar.trail = { ...bar.trail, ghost: guide.along };
   const mine = localOn() && sim.canBack ? sim.players[localIndex()] : undefined;
+  const low = !!mine && !mine.dead && fallen(sim.level, mine.body, sim.checkpoint, stage.stalled);
   hud.set({
     ...bar,
     ...(phoneMode ? {} : { code: link?.code ?? '', crowd: audienceNow().length }),
-    ...(mine && !mine.dead && fallen(sim.level, mine.body, sim.checkpoint, stage.stalled) ? { back: { start: sim.checkpoint < 0 } } : {}),
+    ...(low ? { back: { start: sim.checkpoint < 0 } } : {}),
   });
+  // 卡住了：陪练从底下探头问。掉到下面几层了先问要不要回检查点；第一次玩、正有人手把手教的时候他不出来
+  lessonUi.ask(phase === 'playing' && alone() && !sim.won && !low && !coach?.open && !warming ? teacher.asking : null, dt, teacher.nudge);
 }
 function sendStatus(): void {
   if (!link) return;
@@ -2660,6 +2740,7 @@ function onEvents(): void {
       }, 2600);
     }
     if (ev.type === 'death' || ev.type === 'out') music.duck();
+    if (ev.type === 'death') teacher.fell();
     // 观众（11-26）：这一局第一个掉的，押中没有；投出来的那一样过去了
     if (ev.type === 'death' || ev.type === 'out') crowdFell(ev.player);
     if (ev.type === 'crowdfx' && !ev.on) crowdFxOff(ev.fx);
@@ -3020,7 +3101,8 @@ function frameBody(now: number): void {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   feedInputs(dt);
-  if (phase === 'playing' && !paused() && !resetting && now >= holdUntil) {
+  if (teacher.lesson) lessonFrame(dt);
+  if (phase === 'playing' && !paused() && !resetting && now >= holdUntil && !teacher.lesson) {
     // 观众投的慢动作（11-26）、大厅里开的「慢一点」（长辈小孩模式）：大屏自己放慢
     acc += dt * stage.timeScale * (now < slowUntil ? SLOW_SCALE : 1) * (slowMode ? SLOW_MODE : 1);
     while (acc >= DT) {
@@ -3033,6 +3115,12 @@ function frameBody(now: number): void {
       }
       const climber = sim.players[0];
       if (guide && climber && !sim.won) guide.step(DT, sim.time, climber.body, alongOf(sim.level, climber.body, sim.checkpoint));
+      // 正有人手把手教着的时候不算他卡住
+      if (climber && !sim.won && !coach?.open && !warming && teacher.step(DT, climber.body, sim.checkpoint, sim)) {
+        banner(tr('过去了！', 'You made it!'));
+        sfx.star(1);
+        track('fill', whereNow(), 'hangon-coach');
+      }
       stage.handleEvents(sim, sim.events);
       sfx.handleEvents(sim, heard(sim.events));
       tension.events(sim.events);
@@ -3049,16 +3137,21 @@ function frameBody(now: number): void {
   stage.home = phase === 'lobby' ? front.scene() : null;
   stage.podium = phase === 'results' && !replay ? results.scene() : null;
   // 好一会儿没往前走就指路；手把手教的时候先不插嘴
-  stage.guide = phase === 'playing' && !replay && !coach?.open;
+  stage.guide = phase === 'playing' && !replay && !coach?.open && !teacher.lesson;
+  stage.prints = phase === 'playing' && !sim.won ? teacher.prints : [];
+  stage.printsLead = !teacher.lesson;
   const ghost = shadow && !replay && phase !== 'lobby' ? shadow.at(sim.time) : null;
   const coachNow = guide && !replay && phase !== 'lobby' ? guide.look() : null;
   // 来追我、每日一关：大厅里、教新来的人的时候，他站在旁边等着
   const host = (phase === 'lobby' || (warming && !sim.won)) && ghostSpot ? mate() : null;
-  stage.ghost =
-    host && ghostSpot
+  // 陪练在做给你看：你自己停在哪儿，淡淡地留在那儿。他从底下探头的时候，前面带路的那个（每日一关）先淡掉，别一个画面里两个他
+  const me = teacher.lesson ? sim.players[0] : undefined;
+  stage.ghost = me
+    ? { p: me, name: tr('你', 'You'), look: dress(0, localLook()), rival: true }
+    : host && ghostSpot
       ? { p: beckon(ghostSpot, now / 1000, stage.reduced), name: host.name, look: host.look, rival: true, stand: true }
       : coachNow && ghostOf
-        ? { p: coachNow.p, name: ghostOf.name, look: ghostOf.look, rival: true, fade: coachNow.fade, ...(coachNow.stand ? { stand: true } : {}) }
+        ? { p: coachNow.p, name: ghostOf.name, look: ghostOf.look, rival: true, fade: teacher.asking ? 0 : coachNow.fade, ...(coachNow.stand ? { stand: true } : {}) }
         : ghost
           ? { p: ghost, name: ghostOf?.name ?? tr('最快的你', 'Your best'), look: ghostOf?.look ?? playerLook(0), ...(ghostOf ? { rival: true } : {}) }
           : null;
@@ -3077,14 +3170,15 @@ function frameBody(now: number): void {
     const k = phase === 'results' && partyOn ? 4 : 1;
     under = (under + 1) % k;
     if (!under) {
-      stage.updateCamera(sim, dt * k);
-      stage.draw(sim, dt * k);
+      const shown: SimView = teacher.lesson?.view ?? sim;
+      stage.updateCamera(shown, dt * k);
+      stage.draw(shown, dt * k);
     }
   }
   trayHint(now);
-  showHud();
+  showHud(dt);
   if (phoneMode) showThumb();
-  if (phase === 'playing') coachFrame(dt);
+  if (phase === 'playing' && !teacher.lesson) coachFrame(dt);
   if (now - statusAt >= STATUS_MS) {
     statusAt = now;
     sendStatus();
@@ -3136,6 +3230,8 @@ requestAnimationFrame(frame);
   },
   stage,
   sfx,
+  /** 叫陪练（12-24）：卡没卡住、在放哪一段。 */
+  teacher,
   CFG,
   get LEVELS() {
     return listNow();
