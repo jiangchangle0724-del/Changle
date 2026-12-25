@@ -12,14 +12,13 @@ import { MENU_MAX, spotRef, tablesOf, type MenuItem, type TableCodes } from "../
 import { ApiFail } from "../api";
 import { getCodes, saveCodes } from "../api-book";
 import { cents, centsText } from "../cents";
-import { inWeChat, t, type Key } from "../i18n";
-import { saveFile } from "../save";
+import { t, type Key } from "../i18n";
 import { placeOf } from "./BoardParts";
 import { Facts } from "./BookCard";
 import { BRAND_TOKENS, IconCheck, IconNext, IconPlus, Sheet, Skeleton, Toast, useLang, useTitle } from "./common";
 import { tick as felt } from "./haptic";
 import { BackLink, onReturn, TroublePanel, useMerchant } from "./My";
-import { PosterPicture } from "./PosterView";
+import { PrintPages } from "./PosterView";
 import { SaveBar, useEdits, useLeaving } from "./Unsaved";
 
 const newItem = (): string => `m${Math.random().toString(36).slice(2, 9).padEnd(7, "0")}`;
@@ -253,15 +252,9 @@ const PER_PAGE = 6;
 function Codes({ slug, page, plan, codes, onRenewed }: { slug: string; page: CodesSetup; plan: BookingPlan; codes: TableCodes; onRenewed: (saved: CodesSetup) => void }) {
   const tables = useMemo(() => tablesOf(plan), [plan]);
   const pages = Math.ceil(tables.length / PER_PAGE);
-  const [at, setAt] = useState(0);
-  // the page it's drawing, while it makes the PDF; then the file, to send on
-  const [drawing, setDrawing] = useState<number | null>(null);
-  const [file, setFile] = useState<File | null>(null);
-  const [wrong, setWrong] = useState<Key | null>(null);
   const [renewing, setRenewing] = useState(false);
   const link = (one: (typeof tables)[number]) => `${location.origin}${BASE}/s/${slug}/${spotRef(codes.mark, one)}`;
   const printed = `${codes.mark}/${plan.kinds.map((kind) => `${kind.name}${kind.count}${kind.labels?.join()}`).join()}`;
-  useEffect(() => setFile(null), [printed]);
   const draw = async (n: number, fine = false) =>
     (await import("./poster")).drawCodes(
       {
@@ -275,61 +268,13 @@ function Codes({ slug, page, plan, codes, onRenewed }: { slug: string; page: Cod
       },
       fine,
     );
-  async function print() {
-    if (drawing !== null) return;
-    if (file) return saveFile(file.name, file);
-    setWrong(null);
-    setDrawing(0);
-    try {
-      const [{ CODES_PAGE }, { pdfOf }] = await Promise.all([import("./poster"), import("../pdf")]);
-      const drawn: Uint8Array<ArrayBuffer>[] = [];
-      for (let n = 0; n < pages; n++) {
-        setDrawing(n);
-        drawn.push(new Uint8Array(await (await draw(n, true)).arrayBuffer()));
-      }
-      const made = new File([pdfOf(drawn, CODES_PAGE[0] * 2, CODES_PAGE[1] * 2)], `${page.name} ${t("tsTitle")}.pdf`, { type: "application/pdf" });
-      setFile(made);
-      saveFile(made.name, made);
-    } catch (e) {
-      console.error("tuan codes", e);
-      setWrong("tsPdfFailed");
-    }
-    setDrawing(null);
-  }
-  const sendable = file !== null && typeof navigator.canShare === "function" && navigator.canShare({ files: [file] });
   return (
     <section class="panel" aria-labelledby="codes-print">
       <h2 class="panel-title" id="codes-print">
         {t("tsPrint")}
       </h2>
       <p class="hint">{t("tsPrintLead", { n: PER_PAGE })}</p>
-      {!inWeChat() && (
-        <div class="row">
-          <button type="button" class="btn btn-primary grow" disabled={drawing !== null} aria-busy={drawing !== null} onClick={() => void print()}>
-            {drawing !== null ? t("tsPdfBusy", { n: drawing + 1, of: pages }) : t(file ? "tsPdfAgain" : "tsPdf", { n: pages })}
-          </button>
-          {sendable && (
-            <button type="button" class="btn btn-quiet" onClick={() => void navigator.share({ files: [file], title: file.name }).catch(() => undefined)}>
-              {t("posterShare")}
-            </button>
-          )}
-        </div>
-      )}
-      {wrong && (
-        <p class="problem" role="alert">
-          {t(wrong)}
-        </p>
-      )}
-      {pages > 1 && (
-        <div class="row" role="group" aria-label={t("tsPrint")}>
-          {Array.from({ length: pages }, (_, n) => (
-            <button type="button" key={n} class="tab" aria-pressed={n === at} onClick={() => setAt(n)}>
-              {t("tsPage", { n: n + 1 })}
-            </button>
-          ))}
-        </div>
-      )}
-      <PosterPicture key={`${at}/${printed}`} name={`${page.name} ${t("tsTitle")} ${at + 1}`} size={[1275, 1650]} quiet draw={() => draw(at)} />
+      <PrintPages name={`${page.name} ${t("tsTitle")}`} pages={pages} printed={printed} size={[1275, 1650]} paper={[8.5, 11]} draw={draw} />
       <a class="btn btn-quiet btn-block" href={link(tables[0]).slice(location.origin.length)}>
         {t("tsSee")}
       </a>

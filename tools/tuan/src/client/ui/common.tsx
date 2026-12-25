@@ -296,6 +296,8 @@ export function useWide(from: 900 | 1200 = 900): boolean {
     const query = matchMedia(wanted);
     const again = () => setWide(query.matches);
     query.addEventListener("change", again);
+    // (made narrow or wide between the first drawing and now: nothing says so again)
+    again();
     return () => query.removeEventListener("change", again);
   }, []);
   return wide;
