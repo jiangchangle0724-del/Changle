@@ -96,6 +96,21 @@ class Film:
         for _ in range(14): K_ = St@K_
         s.sub['person'] = (K_@Sm).tocsr(); s.pose_person(0)
     def pose_person(s, t): s.move('person', *s.both(lambda t: s.tucked(np.concatenate([s.at(n, t) for n in ('face', 'back', 'body')])[s.pfi], t), t))
+    def off_her(s, n, k, X, t, by=.0034):
+        """a short skirt pushed out where her thigh comes through it (a leg lifted high, faster than the page's skirt follows)"""
+        if not n.startswith('skirt0') or s.G is not None or s.names.count('skirt1'): return X
+        from scipy.spatial import cKDTree; b = s.names.index('body')
+        if not hasattr(s, 'legs'):
+            r = s.get('body', 'rest'); on = (r[:, 1] > .5) & (r[:, 1] < .99) & (np.abs(r[:, 0]) < .26); f = s.Z[f'{b}_idx'].astype(int); s.legs = f[on[f].all(1)]
+            g = s.Z[f'{k}_idx'].astype(int); _, G, _ = weld(s.at(k, 0), g, 2e-5); e = np.concatenate([G[:, [0, 1]], G[:, [1, 2]], G[:, [2, 0]]]); e = np.unique(np.concatenate([e, e[:, ::-1]]), axis=0); s.near = e[e[:, 0] != e[:, 1]]
+        P, f = s.at(b, t), s.legs; A, B, C = P[f[:, 0]], P[f[:, 1]], P[f[:, 2]]; c = np.cross(B-A, C-A); N = np.zeros_like(P); [np.add.at(N, f[:, z], c) for z in range(3)]; N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12)
+        _, j = cKDTree((A+B+C)/3).query(X, k=12); T = f[j]; A, B, C = P[T[..., 0]], P[T[..., 1]], P[T[..., 2]]; ab, ac, ap = B-A, C-A, X[:, None]-A; d1, d2, a, b_, c = [(x*y).sum(-1) for x, y in ((ab, ap), (ac, ap), (ab, ab), (ab, ac), (ac, ac))]; q = np.maximum(a*c-b_*b_, 1e-18); v, w = np.clip((c*d1-b_*d2)/q, 0, 1), np.clip((a*d2-b_*d1)/q, 0, 1); h = np.maximum(v+w, 1); v, w = v/h, w/h
+        Y = A+ab*v[..., None]+ac*w[..., None]; e = np.linalg.norm(X[:, None]-Y, axis=-1); i = e.argmin(1); r = np.arange(len(X)); T, v, w, Y = T[r, i], v[r, i], w[r, i], Y[r, i]; n_ = N[T[:, 0]]*(1-v-w)[:, None]+N[T[:, 1]]*v[:, None]+N[T[:, 2]]*w[:, None]; n_ /= np.maximum(np.linalg.norm(n_, axis=1, keepdims=True), 1e-12)
+        d = ((X-Y)*n_).sum(1); aside = np.linalg.norm(X-Y-d[:, None]*n_, axis=1); out = np.where((aside < .004) & (d > -.03) & (d < by), by-d, 0.); s.pushed = float(out.max(initial=0.)); s.through = int((out > by).sum())
+        if s.through == 0: return X     # (it only lies on her: that's how it hangs)
+        i, j = s.near.T; m = out
+        for _ in range(5): m = np.maximum(out, np.bincount(i, m[j], len(X))/np.maximum(np.bincount(i, minlength=len(X)), 1))
+        return X+n_*m[:, None]
     def tucked(s, X, t):
         """where a silk gown falls open to her hip, her shorts under it show (look: shorts): her leg goes in under their hem, not through it"""
         if s.G is None or not s.O.get('shorts'): return X
@@ -316,7 +331,7 @@ class Film:
     def frame(s, t):
         """her at frame t of the take"""
         s.pose_person(t); s.pose_eyes(t); s.pose_hair(t)
-        for n, k, fi in s.simple: s.move(n, *s.both(lambda t: s.at(k, t)[fi], t))
+        for n, k, fi in s.simple: s.move(n, *s.both(lambda t: s.off_her(n, k, s.at(k, t)[fi], t), t))
         if s.G is not None: s.move('gown', *s.both(lambda t: s.G['P'][t].astype(float), t))
     def where(s):
         """the part of the picture she's in, with room for what's soft round her, in pixels from its left and its top (whole eights: what's drawn is the same cut or not)"""
