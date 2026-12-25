@@ -1533,6 +1533,11 @@ much there is of it, what changes most, near its foot.
 - **A good's sheet** the same way: its picture and name, how it's sold, its price beside how much there is, a line
   about it, allergens where the shop sells food (`sellsFood`); then 份量、分类、更多照片, 款式, 优惠, 套餐 and
   限购、整箱、税. Once it's ordered how it's sold can't change, so nothing about that is asked.
+- **It starts with the likely answer** (T138): a good is first sold by what its shop's kind mostly sells by (`usualUnit`: dishes
+  by the portion, cakes, soap and beads by the piece, the rest by the box), the price typed holds from one such unit to another,
+  and a pickup point's name or address says which area it's in (`src/engine/area-of.ts`: "本拿比 Metrotown", "V6Y 2B6"), until
+  one is picked by hand. A group buy nobody named is called by its goods and the day it closes (`src/engine/title.ts`:
+  "红烧狮子头等 3 样 · 12月31日截单"), and one started from it by its own.
 - **先不卖** takes a good off sale without taking it out: there's as much of it as is ordered already, so buyers see
   卖完了. Tapped again, it has back what it had.
 - **The save stays under the thumb** once anything has changed, with 不要了 beside it. Changes are kept on the phone

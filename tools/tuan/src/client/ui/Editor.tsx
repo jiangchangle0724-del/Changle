@@ -10,6 +10,7 @@
 // part an order names can change, but it can't go.
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { areaOf } from "../../engine/area-of";
 import { areas } from "../../engine/areas";
 import { replayFields, replayParts } from "../../engine/edit";
 import { contactHint, type AiBulkEvent, type AiItem, type MyOfferDoc } from "../../api";
@@ -26,11 +27,12 @@ import { aloneCents, MEAL_LINES_MAX, MEAL_NAME_MAX, MEAL_QTY_MAX, type MealLine 
 import { SALE_MAX_MS, type Sale } from "../../engine/sale";
 import { readSlotPlan, SLOT_LENGTHS, slotDays, type SlotPlan } from "../../engine/slots";
 import { fromField, toField } from "../../engine/time";
+import { autoTitle, isAutoTitle } from "../../engine/title";
 import { leftText, nowOf, readLeft, totalOf } from "../../engine/stock";
 import { fullName, priceUnit, quantity, UNITS, weighed, WEIGHTS, type WeightUnit, type OfferStatus, type Roster, type RuleKind, type ShopKind, type ShopStatus, type Unit } from "../../engine/types";
 import { goodTaxes, sellsFood, TAX_GST, TAX_PST, type ShopTax } from "../../engine/tax";
 import { ApiFail, dropDraft, getMy, getMyDoc, newKey, photoUrl, saveDraft, savedDraft, saveMyDoc, session, startOffer, writeItem } from "../api";
-import { amountOf, slotWords, t, unitName, whenText, type Key } from "../i18n";
+import { amountOf, getLang, slotWords, t, unitName, whenText, type Key } from "../i18n";
 import { soldBy } from "../i18n-my";
 import { shopLink } from "./ShopPoster";
 import { IconBell, IconCheck, IconClose, IconCopy, IconNext, IconPhoto, IconPlus, money, priceText, qtyText, Sheet, Skeleton, svg, Toast, useLang, useTitle } from "./common";
@@ -153,12 +155,17 @@ const SLOT_START: SlotPlan = { days: [0, 1, 2, 3, 4, 5, 6], from: 600, to: 1200,
 const planOf = (draft: Draft): SlotPlan => draft.slotPlan ?? SLOT_START;
 const blank = (now: number): Draft => ({ title: "", note: "", closes: `${toField(now + 7 * DAY).slice(0, 11)}20:00`, roster: "names", items: [], points: [], rules: [], deals: [] });
 
+/** What it's called: what its merchant wrote, else by what's in it and the day it closes (T138, src/engine/title.ts). */
+const ownTitle = (draft: Draft): string => autoTitle(draft.items.map((one) => one.name), fromField(draft.closes), getLang());
+const titleOf = (draft: Draft): string => draft.title.trim() || ownTitle(draft);
+
 /** What the server read out, as the page holds it. `fresh`: for a new group buy, so no part carries an id, and the closing time moves on a week at a time until it is ahead. */
 function draftFrom(doc: MyOfferDoc, fresh: boolean): Draft {
   let closesAt = doc.offer.closesAt;
   if (fresh) while (closesAt < doc.now + DAY) closesAt += 7 * DAY;
   return {
-    title: doc.offer.title,
+    // (nobody wrote it: the new one is called by its own goods and day)
+    title: fresh && isAutoTitle(doc.offer.title, doc.items.map((one) => one.name), doc.offer.closesAt) ? "" : doc.offer.title,
     note: doc.offer.note,
     closes: toField(closesAt),
     // (定时开团: a time still ahead; a new one from an old one starts with none)
@@ -586,6 +593,10 @@ async function bulkEvent(slug: string, input: AiBulkEvent): Promise<boolean> {
   }
 }
 
+/** What a kind of shop mostly sells by (T138): dishes by the portion, cakes, soap and beads by the piece; its first good starts with it, a tap away from the others. */
+const usualUnit = (kind: ShopKind): "each" | "box" | "portion" => (kind === "kitchen" ? "portion" : kind === "leader" || kind === "farm" ? "box" : "each");
+const USUAL_WORDS = { each: "sellEach", box: "sellBox", portion: "sellPortion" } as const satisfies Record<ReturnType<typeof usualUnit>, Key>;
+
 /**
  * One item. `from`: a new one written from another (its next option): everything but the option and
  * what its orders hold. `onAgain`: keep this one, and write the next option of the same good.
@@ -629,7 +640,7 @@ function ItemSheet({ slug, tax, kind, ai, cover, daily, item, from, previous, se
     // (a sale that's over starts empty here: kept, the good goes without it)
     ...(was?.sale && was.sale.until > Date.now() ? { salePrice: centsText(was.sale.price), saleFrom: toField(was.sale.from), saleUntil: toField(was.sale.until) } : { salePrice: "", saleFrom: "", saleUntil: "" }),
     multi: multiKey(was?.multi ?? null),
-    unit: was?.unit ?? previous?.unit ?? ("box" as Unit),
+    unit: was?.unit ?? previous?.unit ?? usualUnit(kind),
     step: was?.step ?? previous?.step ?? WEIGHED_STEPS.lb[0],
     least: was && weighed(was.unit) && was.least !== was.step ? quantity(was.unit, was.least) : "",
     // (what's there now: what's ordered of it is off already)
@@ -740,10 +751,12 @@ function ItemSheet({ slug, tax, kind, ai, cover, daily, item, from, previous, se
   }
 
   const unit = typed.unit;
+  const usual = usualUnit(kind);
   const byWeight = weighed(unit);
   function chooseUnit(next: Unit) {
     if (item?.used || next === unit) return;
-    set({ unit: next, price: "", step: weighed(next) ? WEIGHED_STEPS[next][0] : MILLI, least: "" });
+    // (by the piece whatever it comes in, the price typed holds; by weight it's another price)
+    set({ unit: next, ...(byWeight || weighed(next) ? { price: "" } : {}), step: weighed(next) ? WEIGHED_STEPS[next][0] : MILLI, least: "" });
   }
   const readAmount = (text: string) => {
     const value = amount(text);
@@ -867,15 +880,15 @@ function ItemSheet({ slug, tax, kind, ai, cover, daily, item, from, previous, se
           <fieldset class="choices">
             <legend class="field-label">{t("soldHow")}</legend>
             <div class="sell-modes">
-              <button type="button" class="btn btn-quiet" aria-pressed={unit === "box"} onClick={() => chooseUnit("box")}>{t("sellBox")}</button>
+              <button type="button" class="btn btn-quiet" aria-pressed={unit === usual} onClick={() => chooseUnit(usual)}>{t(USUAL_WORDS[usual])}</button>
               <button type="button" class="btn btn-quiet" aria-pressed={byWeight} onClick={() => !byWeight && chooseUnit("lb")}>{t("sellWeight")}</button>
-              <button type="button" class="btn btn-quiet" aria-pressed={!byWeight && unit !== "box"} onClick={() => (byWeight || unit === "box") && chooseUnit("each")}>{t("sellOther")}</button>
+              <button type="button" class="btn btn-quiet" aria-pressed={!byWeight && unit !== usual} onClick={() => (byWeight || unit === usual) && chooseUnit(usual === "each" ? "box" : "each")}>{t("sellOther")}</button>
             </div>
           </fieldset>
-          {!byWeight && unit !== "box" && (
+          {!byWeight && unit !== usual && (
             <Field label={t("editUnit")}>
               <select name="item-unit" value={unit} onChange={(event) => chooseUnit(event.currentTarget.value as Unit)}>
-                {UNITS.map(one => !weighed(one) && one !== "box" && <option key={one} value={one}>{soldBy(one)}</option>)}
+                {UNITS.map(one => !weighed(one) && one !== usual && <option key={one} value={one}>{soldBy(one)}</option>)}
               </select>
             </Field>
           )}
@@ -1214,13 +1227,19 @@ function PickupReview({ draft, edit }: { draft: Draft; edit: (at: number) => voi
 }
 
 const emptyPoint: PointDraft = { name: "", address: "", hours: "" };
+const whereIs = (point: PointDraft) => areaOf(`${point.address}\n${point.name}`);
 
 function PointFields({ typed, setTyped, focus, hoursFocus, invalid }: { typed: PointDraft; setTyped: (point: PointDraft) => void; focus?: boolean; hoursFocus?: boolean; invalid: boolean }) {
   const lang = useLang();
+  // the name and the address say which area it's in ("本拿比 Metrotown", T138), until one is picked by hand
+  const say = (change: Partial<PointDraft>) => {
+    const next = { ...typed, ...change };
+    setTyped(!typed.area || typed.area === whereIs(typed) ? { ...next, area: whereIs(next) } : next);
+  };
   return (
     <>
       <Field label={t("editName")} problem={invalid ? t("editErrName") : null} hint={t("editPointHint")}>
-        <input type="text" name="point-name" maxLength={40} autocomplete="off" data-autofocus={focus ? "" : undefined} value={typed.name} aria-invalid={invalid ? "true" : undefined} onInput={(event) => setTyped({ ...typed, name: event.currentTarget.value })} />
+        <input type="text" name="point-name" maxLength={40} autocomplete="off" data-autofocus={focus ? "" : undefined} value={typed.name} aria-invalid={invalid ? "true" : undefined} onInput={(event) => say({ name: event.currentTarget.value })} />
       </Field>
       <Field label={t("pickupArea")}>
         <select name="point-area" value={typed.area ?? ""} onChange={(event) => setTyped({ ...typed, area: event.currentTarget.value || undefined })}>
@@ -1229,7 +1248,7 @@ function PointFields({ typed, setTyped, focus, hoursFocus, invalid }: { typed: P
         </select>
       </Field>
       <Field label={t("editAddress")}>
-        <textarea name="point-address" rows={2} maxLength={200} value={typed.address} onInput={(event) => setTyped({ ...typed, address: event.currentTarget.value })} />
+        <textarea name="point-address" rows={2} maxLength={200} value={typed.address} onInput={(event) => say({ address: event.currentTarget.value })} />
       </Field>
       <DoorField door={typed.door ?? ""} onDoor={(door) => setTyped({ ...typed, door })} />
       <Field label={t("editHours")} hint={t("editHoursHint")}>
@@ -1713,11 +1732,11 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
     const timed = current ? current.offer.status === "draft" || (openedAt !== null && openedAt > now) : mayTime(now);
     const opensAt = !timed ? openedAt : !draft.opens ? null : openedAt !== null && draft.opens === toField(openedAt) ? openedAt : fromField(draft.opens);
     const opensOk = !timed || !draft.opens || (opensAt !== null && opensAt > now && closesAt !== null && opensAt < closesAt);
-    const missing: [Step, Key] | null = !draft.title.trim() ? [1, "editErrTitle"] : draft.items.length === 0 ? [1, "editErrItems"] : !ahead || closesAt === null ? [2, "editErrCloses"] : !opensOk ? [2, "editErrOpens"] : draft.points.length + draft.rules.length === 0 ? [2, "editErrPlaces"] : slots === "bad" ? [2, "editErrSlots"] : null;
+    const missing: [Step, Key] | null = draft.items.length === 0 ? [1, "editErrItems"] : !titleOf(draft) ? [1, "editErrTitle"] : !ahead || closesAt === null ? [2, "editErrCloses"] : !opensOk ? [2, "editErrOpens"] : draft.points.length + draft.rules.length === 0 ? [2, "editErrPlaces"] : slots === "bad" ? [2, "editErrSlots"] : null;
     if (missing || closesAt === null || slots === "bad") return { problem: missing ?? [2, "editErrCloses"] };
     if (draft.points.some((point) => !point.name.trim())) return { problem: [2, "editErrPlace"] };
     const doc = {
-      title: draft.title.trim(),
+      title: titleOf(draft),
       note: draft.note,
       closesAt,
       opensAt,
@@ -1852,8 +1871,8 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   const shows = (n: Step) => guided && step === n;
   // the parts, each written once: a new one shows them a step at a time, one put up already on one page
   const titleField = draft && (
-    <Field label={t("editTitle")}>
-      <input type="text" name="title" maxLength={TITLE_MAX} autocomplete="off" placeholder={t("editTitleHint")} value={draft.title} onInput={(event) => setDraft({ ...draft, title: event.currentTarget.value })} />
+    <Field label={t("editTitle")} hint={draft.title.trim() ? undefined : t("editTitleAuto")}>
+      <input type="text" name="title" maxLength={TITLE_MAX} autocomplete="off" placeholder={ownTitle(draft) || t("editTitleHint")} value={draft.title} onInput={(event) => setDraft({ ...draft, title: event.currentTarget.value })} />
     </Field>
   );
   const note = draft && (
@@ -1910,6 +1929,9 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   );
   const timing = draft && (
     <>
+      <Field label={t("ownerCloses")}>
+        <input type="datetime-local" name="closes" value={draft.closes} onInput={(event) => setDraft({ ...draft, closes: event.currentTarget.value })} />
+      </Field>
       {/* 定时开团: put up now, taking orders from a set time (src/engine/opens.ts); once it has opened, the time stays */}
       {mayTime(Date.now()) && (
         <>
@@ -1931,9 +1953,6 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
         </>
       )}
       {!mayTime(Date.now()) && originalOpen !== null && <p class="hint">{t("opensOpened", { when: whenText(originalOpen) })}</p>}
-      <Field label={t("ownerCloses")}>
-        <input type="datetime-local" name="closes" value={draft.closes} onInput={(event) => setDraft({ ...draft, closes: event.currentTarget.value })} />
-      </Field>
     </>
   );
   const places = draft && (
@@ -2196,7 +2215,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
                   <li>
                     <button type="button" class="row-btn" onClick={() => go(1)}>
                       <span class="mine-what">
-                        <strong>{draft.title.trim() || t("wizNoTitle")}</strong>
+                        <strong>{titleOf(draft) || t("wizNoTitle")}</strong>
                         <span class="hint">{t("wizGoods", { n: draft.items.length })}</span>
                       </span>
                       <IconNext />
