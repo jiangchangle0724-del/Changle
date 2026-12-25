@@ -1167,7 +1167,7 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   const pair = addExpense(startLedger("p", "两个人", "CAD", five.members.slice(0, 2)), { id: "x", at: 1, payer: "s", amount: 1000, note: "", split: { how: "equal", among: ["s", "w"] } });
   eq(pictureOf(pair, settlement(pair), "en", at).head, "One transfer and everyone is square", "one transfer");
 
-  // a table of many, by who is paid (Steve's Christmas, 2026-12-25: a row each was four and a half screens for fourteen people)
+  // a table of many, by who is paid (Steve's Christmas, 2026-12-25: a row each was more than two screens for fourteen people)
   const said = (x: Picture) => [...x.groups.map((g) => `${[g.before, g.who.name, g.after].filter(Boolean).join(" ")} ${g.total}: ${g.rows.map((r) => `${(g.pays ? r.to : r.from).name} ${r.amount}`).join("、")}`), ...x.alone.map((r) => `${r.from.name} > ${r.to.name} ${r.amount}`)];
   eq(said(p), ["转给 小王 $108.50: Jason $77.50、小李 $31.00", "小李 > Steve $42.50", "小李 > 阿美 $4.00"], "whoever is paid by several, with all they get over who pays it; the others alone");
   const table = Array.from({ length: 9 }, (_, i) => ({ id: `p${i}`, name: `客${i}` }));

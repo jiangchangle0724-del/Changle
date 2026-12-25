@@ -5998,7 +5998,7 @@ async function graphing() {
  * A big table (Steve, 2026-12-25: fourteen of them, and only the six who pay him in the picture). Everybody is in it,
  * whoever looks: names beside their faces, the amounts under each other, nothing on anything else, whole on a phone's
  * screen; an amount pushed across is paid and stays; through one person the same; by a 查看链接 the same; in English on
- * the narrowest phone; axe. And what 发结清图 sends of it is about a screen long, where it was four and a half.
+ * the narrowest phone; axe. And what 发结清图 sends of it is about a screen long, where it was more than two.
  */
 async function crowding() {
   if (!local) {
@@ -6069,7 +6069,7 @@ async function crowding() {
     return png;
   };
   const group = await sent("crowd-sent-zh.png");
-  ok(group.w === 1080 && group.h < 2.35 * group.w, `what goes to the group has all thirteen on about one screen of a phone (${group.w}x${group.h}; it was four and a half)`);
+  ok(group.w === 1080 && group.h < 2.35 * group.w, `what goes to the group has all thirteen on about one screen of a phone (${group.w}x${group.h}; it was more than two)`);
   // someone who only looks, by the link: the same picture (it was none at all)
   await button(pa, "viewLink").click();
   await pa.getByRole("dialog").getByRole("button", { name: re(t("copyLink")) }).first().click();

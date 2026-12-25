@@ -450,7 +450,7 @@ function flow(ctx: Ctx, look: Look, row: PictureRow, y: number, quiet: boolean) 
 }
 
 /**
- * A table of many: a row each was four and a half screens for fourteen people (Steve's Christmas,
+ * A table of many: a row each was more than two screens for fourteen people (Steve's Christmas,
  * 2026-12-25), and nobody scrolls a chat's picture that far to find their own name. Past `FEW`
  * transfers they stand by who is paid, that one at the top of a panel and everyone who pays them under
  * it, each a face, a name and an amount, three side by side: the same fourteen on one screen. Those
