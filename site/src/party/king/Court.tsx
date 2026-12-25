@@ -4,6 +4,7 @@ import { reduced } from "../../lib/anim";
 import { feelOn, type Feel } from "../../lib/feel";
 import { Flat, type FlatRef } from "./Flat";
 import { giveUp3D, testSharp, want3D } from "./gl";
+import { placeOf } from "./place";
 import { playCue, playDrum } from "./sound";
 import type { Booted } from "./stage/boot";
 import type { Mark } from "./stage/deal";
@@ -45,6 +46,7 @@ export function Court({
   mark = null,
   drums = false,
   sound = true,
+  hush,
   tv = false,
   onOut,
   onFace,
@@ -63,6 +65,8 @@ export function Court({
   /** the whole window is a drum */
   drums?: boolean;
   sound?: boolean;
+  /** left to the big screen: felt here, not heard */
+  hush?: (c: Cue) => boolean;
   /** inside the TV's 1600x900 picture instead of behind a phone's page */
   tv?: boolean;
   onOut?: (slot: number) => void;
@@ -95,8 +99,8 @@ export function Court({
   useEffect(() => {
     held.current = null;
   }, [hand]);
-  const live = useRef({ guests, show, open, mark, sound, drums, onOut: took, onFace, onDone, onDrum, onCue });
-  live.current = { guests, show, open, mark, sound, drums, onOut: took, onFace, onDone, onDrum, onCue };
+  const live = useRef({ guests, show, open, mark, sound, hush, drums, onOut: took, onFace, onDone, onDrum, onCue });
+  live.current = { guests, show, open, mark, sound, hush, drums, onOut: took, onFace, onDone, onDrum, onCue };
   const calm = reduced();
   /** an iPhone's ticks under the finger (null: it isn't one) */
   const feel = useRef<Feel | null>(null);
@@ -112,7 +116,7 @@ export function Court({
   /** what either court calls out: only the one that's showing is heard */
   const cueOf = (from: "3d" | "flat") => (c: Cue, k?: number) => {
     if ((from === "3d") !== !!booted.current) return;
-    playCue(c, k, live.current.sound);
+    playCue(c, k, live.current.sound && !live.current.hush?.(c));
     // (from slip to slip, up notch by notch, and free with a pop)
     if (c === "tick" || c === "notch" || c === "pop") feel.current?.tick(c === "pop" ? 2 : 1);
     live.current.onCue?.(c, k);
@@ -124,16 +128,13 @@ export function Court({
     const w = win.current;
     const s = booted.current?.stage;
     if (!b || !w || !s) return;
-    const o = b.getBoundingClientRect();
-    const r = w.getBoundingClientRect();
-    if (!o.width || !r.height) return;
-    const k = o.width / (b.clientWidth || o.width);
+    const at = placeOf(w, b, tv);
+    if (!at.w || !at.ah) return;
     // side to side the court has the whole width, however narrow the page's own column; unless the
     // window is off to one side (a phone on its side, the words on the right): then it's that
-    const l = (r.left - o.left) / k;
-    const rr = (o.right - r.right) / k;
-    const aside = Math.abs(l - rr) > (o.width / k) * 0.12;
-    s.inset({ t: Math.max(0, (r.top - o.top) / k), b: Math.max(0, (o.bottom - r.bottom) / k), l: aside ? l : 14, r: aside ? rr : 14 }, now);
+    const right = at.w - at.x - at.aw;
+    const aside = Math.abs(at.x - right) > at.w * 0.12;
+    s.inset({ t: Math.max(0, at.y), b: Math.max(0, at.h - at.y - at.ah), l: aside ? at.x : 14, r: aside ? right : 14 }, now);
     booted.current?.wake();
   };
 
@@ -143,6 +144,8 @@ export function Court({
     void (async () => {
       try {
         const { boot } = await import("./stage/boot");
+        // (a phone that sends its screen on to a TV has that to do as well, and a TV's own browser is no computer)
+        const lean = tv && !window.matchMedia("(pointer: fine)").matches;
         if (document.hidden) await new Promise((back) => document.addEventListener("visibilitychange", back, { once: true }));
         if (gone || !box.current || !tags.current) return;
         const mine = await boot({
@@ -150,12 +153,17 @@ export function Court({
           tags: tags.current,
           calm,
           gone: () => gone,
-          // (the TV's picture is scaled to the screen: as sharp as what's really shown)
+          // (the TV's picture is scaled to the screen: as sharp as what's really shown, and no sharper than it takes
+          // to look right from the sofa. Every point more is work that makes a TV late)
           sharp: () => {
             const el = box.current!;
-            const scale = el.getBoundingClientRect().width / (el.clientWidth || 1) || 1;
-            return testSharp() ?? Math.max(0.8, Math.min(2, (window.devicePixelRatio || 1) * scale));
+            const shown = el.getBoundingClientRect();
+            const scale = Math.max(shown.width, shown.height) / (Math.max(el.clientWidth, el.clientHeight) || 1) || 1;
+            const most = !tv ? 2 : lean ? 1 : 1.25;
+            return testSharp() ?? Math.max(0.8, Math.min(most, (window.devicePixelRatio || 1) * scale));
           },
+          big: tv,
+          half: lean,
           cue: cueOf("3d"),
           onOut: (slot) => live.current.onOut(slot),
           onFace: (up) => live.current.onFace?.(up),
@@ -169,6 +177,17 @@ export function Court({
           patient: testSharp() !== undefined,
         });
         if (!mine) return;
+        // a TV shows what it can do behind the drawn court first: everyone is looking at it, nobody should see it struggle
+        if (tv && !gone && testSharp() === undefined) {
+          mine.stage.guests(live.current.guests);
+          mine.stage.show(live.current.show);
+          if (!(await mine.tryOut())) {
+            mine.stop();
+            if (gone) return;
+            giveUp3D();
+            return setMode("flat");
+          }
+        }
         if (gone) return mine.stop();
         ready.current = mine;
         comeOn();

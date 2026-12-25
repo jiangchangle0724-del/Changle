@@ -12,16 +12,19 @@ import { dress, letters } from "./who";
 export const DRUM_MS = 3600;
 /** and by then, whatever a phone was doing, it's on the throne */
 const CROWN_MS = DRUM_MS + 9500;
+/** a phone that came to it after the big screen (behind.ts) is there with it again by then: the king is waited for */
+const CAUGHT_UP_MS = DRUM_MS + 7500;
 const TOSS_MS = 5200;
 
 export type Beat = "deal" | "drum" | "crown" | "order" | "call" | "toss";
 
 /**
  * An online table's King's Game as one show: the server says which moment it is and when it began, and
- * every phone and the TV play it from there, so the crown lands everywhere at once. A phone that comes
- * late (or back from another app) finds things as they stand, not from the start.
+ * every phone and the TV play it from there, so the crown lands everywhere at once; with a TV, on it first
+ * and in the hands `behind` ms later. A phone that comes late (or back from another app) finds things as they
+ * stand, not from the start.
  */
-export function useKingShow(v: KingView, me: string | null) {
+export function useKingShow(v: KingView, me: string | null, behind = 0) {
   const { now } = useRoom();
   const players = usePlayers();
   const colors = useMemo(() => colorsOf(players), [players]);
@@ -31,15 +34,18 @@ export function useKingShow(v: KingView, me: string | null) {
   const colorOf = (id: string | null | undefined) => colors[id ?? ""];
 
   // when this moment began, as this phone sees it (an older server doesn't say: from now)
-  const seen = useRef({ key: "", at: 0 });
+  const seen = useRef({ key: "", at: 0, behind: 0 });
   const key = `${v.phase}:${v.deal ?? v.round}:${v.at ?? ""}`;
-  if (seen.current.key !== key) seen.current = { key, at: v.at || now() };
+  // (how far behind stays what it was when the moment began: a TV coming or going doesn't start it over)
+  if (seen.current.key !== key) seen.current = { key, at: v.at || now(), behind };
   const at = seen.current.at;
+  const late = seen.current.behind;
+  const drum = DRUM_MS + late;
 
   const find = (): Beat => {
     if (v.phase === "deal") return "deal";
     const t = now() - at;
-    if (v.phase === "crown") return t < DRUM_MS ? "drum" : t < DRUM_MS + 1200 ? "crown" : "order";
+    if (v.phase === "crown") return t < drum ? "drum" : t < drum + 1200 ? "crown" : "order";
     if (v.revolt && now() - v.revolt.at < 1500) return "toss";
     return "call";
   };
@@ -53,16 +59,17 @@ export function useKingShow(v: KingView, me: string | null) {
     if (v.phase !== "crown") return;
     const t = now() - at;
     const ids: number[] = [];
-    if (t < DRUM_MS) ids.push(window.setTimeout(() => setBeat("crown"), DRUM_MS - t));
+    if (t < drum) ids.push(window.setTimeout(() => setBeat("crown"), drum - t));
     // (should the stage never say it's done)
-    if (t < CROWN_MS) ids.push(window.setTimeout(() => setBeat("order"), CROWN_MS - t));
+    const by = late ? CAUGHT_UP_MS : CROWN_MS;
+    if (t < by) ids.push(window.setTimeout(() => setBeat("order"), by - t));
     return () => ids.forEach((id) => window.clearTimeout(id));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   useEffect(() => {
     if (!revoltAt || v.phase !== "command" || now() - revoltAt > 1500) return;
     setBeat("toss");
-    const id = window.setTimeout(() => setBeat("call"), TOSS_MS);
+    const id = window.setTimeout(() => setBeat("call"), TOSS_MS + late);
     return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [revoltAt]);
@@ -83,8 +90,9 @@ export function useKingShow(v: KingView, me: string | null) {
           : beat === "order"
             ? { at: "order", king }
             : beat === "toss" && v.revolt
-              ? { at: "toss", king, rebel: v.revolt.who, wins: v.revolt.wins }
-              : { at: "call", king, called, lag: me === king ? 0 : UNROLL };
+              ? { at: "toss", king, rebel: v.revolt.who, wins: v.revolt.wins, wait: late / 1000 }
+              : // (the king sealed it himself, a moment before anyone read it: his lamps wait for the big screen's)
+                { at: "call", king, called, lag: me === king ? 0 : UNROLL, wait: me === king ? late / 1000 : 0 };
 
   return {
     guests: guests.filter((g) => v.inRound.includes(g.id)),

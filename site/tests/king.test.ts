@@ -7,10 +7,12 @@
  *  4. Three to choose from: never two alike, at the table's own heat, none again too soon.
  *  5. An order's words with numbers and with names in them, in both languages.
  *  6. Fifteen people, fifteen colours.
+ *  7. A screen that can't keep up is found out in seconds, and one hiccup isn't one.
  */
 import { existsSync } from "node:fs";
 import { COMMANDS, commandText, HEATS, offerThree, ownText, poolFor, seasonOf, type Season } from "../src/data/king";
 import { bitsOf, linesOf, plainWords } from "../src/party/king/words";
+import { makePace } from "../src/party/king/stage/pace";
 import { dealHand, holderOf, kingOf, most } from "../src/party/king/table";
 import { byHat, dress, letters, PEOPLE, spread, WEARS } from "../src/party/king/who";
 import { HATS } from "../src/shared/looks";
@@ -171,6 +173,33 @@ for (const lang of ["zh", "en"] as const) {
   const all = byHat(Array.from({ length: 15 }, (_, i) => ({ id: `p${i}`, name: `${i + 1}号` })), lang).map((p) => p.name);
   ok(new Set(all).size === 15 && all.every((x) => !/\d/.test(x) && x.length <= 9), `${lang}: fifteen of them, all different: ${all.join()}`);
 }
+
+// 7. a slow screen
+/** pictures `every(i)` ms apart, until it says something (or a minute's gone by): what it says, and after how long */
+const paced = (every: (i: number) => number, half = false) => {
+  const pace = makePace(half);
+  let t = 0;
+  for (let i = 0; t < 60_000; i++) {
+    const ms = every(i);
+    t += ms;
+    const says = pace.took(ms);
+    if (says) return { says, t: Math.round(t) };
+  }
+  return { says: null, t: Math.round(t) };
+};
+ok(paced(() => 16.7).says === null && paced(() => 33.4, true).says === null && paced(() => 40, true).says === null, "sixty a second is fine, and so are thirty (a TV's fifty: twenty-five) where that's all that's asked");
+ok(paced((i) => (i % 50 === 10 ? 700 : 16.7)).says === null, "a sheet opening now and then isn't a slow phone");
+ok(paced(() => 30).says === "some" && paced(() => 50).says === "much" && paced(() => 50, true).says === "some", "a little slow, and a lot");
+for (const ms of [90, 200, 450, 900]) {
+  const x = paced(() => ms);
+  ok(x.says === "far" && x.t < (ms < 500 ? 3700 : 6000), `one picture every ${ms} ms: found out after ${x.t} ms`);
+}
+const known = makePace();
+for (let i = 0; i < 40; i++) known.took(16);
+known.changed();
+let took = 0;
+while (took < 9000 && !known.took(200)) took += 200;
+ok(took < 2600, `drawn less sharp and still five a second: that's known ${took} ms later`);
 
 console.log(failed ? `\n${failed} failed` : "\nall passed");
 process.exit(failed ? 1 : 0);
