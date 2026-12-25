@@ -3,7 +3,7 @@
 // 两根拇指画在摇杆和手套上；放完换你，墙上留着手印；按着的手没松；再看一遍放慢；走过去了说一声。从暂停里也叫得出来，
 // 电脑上按 C，返回键收他；各种大小的手机、英文、两个人玩（不出来）都走到。
 // 用法：另一个终端 npm run dev（先 npm run build），然后 npm run lesson-check。SHOTS=1 才画画面，截图放在系统的临时目录。
-import { BASE, kit, phase, SIZES, sleep, text } from './check-kit.mjs';
+import { BASE, kit, phase, SIZES, sleep, text, unfull } from './check-kit.mjs';
 
 const { check, shot, device, everySize, run } = await kit('lesson');
 const LEVEL = 'table-04';
@@ -52,6 +52,7 @@ const clear = (page) =>
   });
 async function askFits(page, what) {
   const bad = [];
+  await unfull(page);
   for (const [width, height] of SIZES) {
     await page.setViewportSize({ width, height });
     await sleep(220);
