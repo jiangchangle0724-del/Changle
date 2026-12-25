@@ -68,6 +68,8 @@ function rowsOf(items: PublicItem[]): PublicItem[][] {
 }
 /** 凑单: the most goods suggested under the cart. */
 const FILL_MAX = 8;
+/** How long a good's page holds what's under its reviews for them, at most (ms). */
+const TALK_WAIT = 4_000;
 
 /** A good with options, wherever its options are: its section and its name. */
 const goodOf = (item: PublicItem): string => `${item.section}\n${item.name}`;
@@ -87,6 +89,8 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
   // a good's own page: the good on show (an option chosen there takes its place), what buyers who had it say
   const [shown, setShown] = useState<string | null>(goodId);
   const [talk, setTalk] = useState<GoodTalk | null>(() => goodId ? getGood.kept(offerId, goodId) : null);
+  // (still on its way: what stands under it waits for it, so nothing in sight moves as it comes)
+  const [talkDue, setTalkDue] = useState(() => !!goodId && !talk);
   const [problem, setProblem] = useState<"gone" | "network" | "failed" | null>(null);
   // When editing, both the heading and quantities can come straight from the order just shown.
   const [changing, setChanging] = useState(() => {
@@ -205,8 +209,9 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
     })();
     const timer = setInterval(() => setTick((n) => n + 1), 30_000);
     // (what's said of a good is a page's extra: without it, the page is still the good's)
-    if (goodId) getGood(offerId, goodId).then(setTalk, () => undefined);
-    return () => { active = false; clearInterval(timer); };
+    if (goodId) getGood(offerId, goodId).then(setTalk, () => undefined).then(() => setTalkDue(false));
+    const enough = setTimeout(() => setTalkDue(false), TALK_WAIT);
+    return () => { active = false; clearInterval(timer); clearTimeout(enough); };
   }, []);
 
   // (looked at again after a while: what's left, and for how much)
@@ -690,6 +695,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
         page={page}
         item={item}
         talk={talk}
+        talkDue={talkDue}
         open={open}
         gone={gone}
         qty={cart[item.id] ?? 0}

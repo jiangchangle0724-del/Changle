@@ -746,7 +746,7 @@ export function booted<T>(path: string): T | null {
     return null;
   }
 }
-/** What a good's own page shows besides its group buy: what buyers who had it say, how many orders had it. */
+/** What a good's own page shows besides its group buy: what buyers who had it say, and its shop's stars. */
 /** A good's own page's talk; with this phone's word for itself, its own questions waiting (商品问答). */
 export const getGood = buyerRead((offerId: string, itemId: string): Promise<GoodTalk> => ask(`/offers/${offerId}/goods/${itemId}?asker=${voterId()}`));
 /** 商品问答: a question about a good, from this phone. */

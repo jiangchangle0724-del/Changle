@@ -762,10 +762,11 @@ test("a shop lists its own goods to order any day: started from its card, no nam
   await buyer.goto(`/tuan/s/${slug}`);
   await expect(buyer.locator(".shop-part-title").first()).toHaveText("店里的商品");
   await buyer.locator(".goods .good", { hasText: "薰衣草手工皂" }).click();
-  // its own page, which says it takes orders any day; added there, it's in the cart along the bottom
+  // its own page (that it can be had any day needs no line of its own); added there, it's in the cart along the bottom
   await expect(buyer).toHaveURL(/\/tuan\/t\/[a-z0-9]{8}\/[a-z0-9]+$/);
   await expect(buyer.locator(".detail-name")).toHaveText("薰衣草手工皂");
-  await expect(buyer.locator(".state")).toHaveText("随时下单");
+  await expect(buyer.locator(".detail-info .slip")).toBeVisible();
+  await expect(buyer.locator(".state")).toHaveCount(0);
   await buyer.locator(".dock").getByRole("button", { name: /^加入/ }).click();
   await expect(buyer.locator(".dock-count")).toHaveText("1 件");
   await fits(buyer, "a shop's own good");
@@ -1168,7 +1169,8 @@ test("a good's own page: its price, options and what buyers say; added there it'
   await expect(buyer.locator(".detail-price strong")).toHaveText("$58.00");
   await expect(buyer.locator(".detail-price .was")).toHaveText("原价 $68.00");
   await expect(buyer.locator(".detail-info .offer-note")).toContainText("每条附收纳袋");
-  await expect(buyer.locator(".detail-meta")).toHaveText("1 条评价");
+  await expect(buyer.locator(".detail-by")).toContainText(name);
+  await expect(buyer.locator(".detail-meta .rating")).toHaveText("1 条评价");
   await expect(buyer.locator("#good-reviews .review-words")).toHaveText("长度刚好");
   // the other length: chosen, its price, and the address follows it
   await buyer.getByRole("radio", { name: "45cm" }).click();

@@ -3177,29 +3177,29 @@ export async function shopsWithNewReviews(db: D1Database, day: string, max: numb
 
 /**
  * What a shop's buyers made of one of its goods, known by its name (every option of it, in every
- * group buy of the shop): the latest reviews of orders that had it, and how many orders had it,
- * cancelled ones aside. (An order's line keeps the good's name, with its option after " · ".)
+ * group buy of the shop): the latest reviews of orders that had it. (An order's line keeps the
+ * good's name, with its option after " · ".)
  */
-export async function goodTalk(db: D1Database, shopId: string, name: string, limit: number, shots: number): Promise<{ reviews: PublicReview[]; shots: PublicReview[]; shotCount: number; sold: number }> {
+export async function goodTalk(db: D1Database, shopId: string, name: string, limit: number, shots: number): Promise<{ reviews: PublicReview[]; shots: PublicReview[]; shotCount: number }> {
   // (its name, or its name and " · " and an option: compared as text, not with LIKE, which D1 refuses
-  // past 50 bytes, a name of 16 Chinese characters; soldCounts below does the same)
+  // past 50 bytes, a name of 16 Chinese characters)
   const had = "(l.name = ?2 OR substr(l.name, 1, length(?2) + 3) = ?2 || ' · ')";
   const theirs = `r.shop_id = ?1 AND r.hidden = 0 AND EXISTS (SELECT 1 FROM order_items l WHERE l.order_code = r.order_code AND ${had})`;
-  const [[said, shown, counted], pasts] = await Promise.all([db.batch<Row>([
+  const [said, shown, counted] = await db.batch<Row>([
     db.prepare(`SELECT ${REVIEW_COLUMNS} FROM reviews r WHERE ${theirs} ORDER BY r.created_at DESC LIMIT ?3`).bind(shopId, name, limit),
     // (大家晒的图: those with pictures)
     db.prepare(`SELECT ${REVIEW_COLUMNS} FROM reviews r INDEXED BY reviews_shown WHERE ${theirs} AND r.photos != '[]' ORDER BY r.created_at DESC LIMIT ?3`).bind(shopId, name, shots),
     db.prepare(`SELECT COUNT(*) AS n FROM reviews r INDEXED BY reviews_shown WHERE ${theirs} AND r.photos != '[]'`).bind(shopId, name),
-  ]), shopPasts(db, [shopId])]);
+  ]);
   const read = (rows: Row[]) => rows.map((row) => publicReview(myReviewOf(row)));
-  return { reviews: read(said.results), shots: read(shown.results), shotCount: num(counted.results[0]?.n ?? 0), sold: soldIn(pasts.get(shopId), name) };
+  return { reviews: read(said.results), shots: read(shown.results), shotCount: num(counted.results[0]?.n ?? 0) };
 }
 
 /**
  * 已售: for each good (its group buy, and its name), how many orders that stand at its shop have had
- * a good of that name (an option of it too), from any of the shop's group buys: what goodTalk says
- * for one, for many at once. Keyed `${offerId}\n${name}`. `whose`: the shop of each group buy, where it's known;
- * `pasts`: those shops' pasts, where they've been read.
+ * a good of that name (an option of it too), from any of the shop's group buys. Keyed
+ * `${offerId}\n${name}`. `whose`: the shop of each group buy, where it's known; `pasts`: those
+ * shops' pasts, where they've been read.
  */
 export async function soldCounts(db: D1Database, goods: readonly { offerId: string; name: string }[], whose?: ReadonlyMap<string, string>, pasts?: ReadonlyMap<string, ShopPast>): Promise<Map<string, number>> {
   const wanted = [...new Map(goods.map((good) => [`${good.offerId}\n${good.name}`, [good.offerId, good.name]])).values()];

@@ -7690,30 +7690,62 @@ html[data-merchant] .rates button.tab[aria-pressed="true"]::before {
 .detail-price strong {
   font-size: var(--text-2xl);
   letter-spacing: -0.02em;
+  line-height: var(--leading-tight);
+}
+/* (their room to the finger is over the lines beside them, not between them) */
+.detail-info > .detail-group,
+.detail-info > .translated {
+  margin-block: calc(var(--space-2) * -1);
 }
 .slot-left {
   font-variant-numeric: tabular-nums;
   animation: fade var(--dur-enter) var(--ease-out);
 }
-.detail-meta {
+/* whose it is: their face, their name, and what buyers say of them once that's come (the line keeps its place till then) */
+.detail-by {
   display: flex;
+  flex: 1 1 10rem;
   align-items: center;
-  height: var(--tap);
-  color: var(--color-text-2);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.detail-meta > * {
-  animation: fade var(--dur-enter) var(--ease-out);
-}
-.detail-rating {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
   min-height: var(--tap);
   color: var(--color-text);
   text-decoration: none;
+}
+.detail-by .store-logo {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-width: 0;
+}
+.detail-by-what {
+  display: grid;
+  min-width: 0;
+}
+.detail-by-what strong {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  overflow-wrap: anywhere;
+  line-height: var(--leading-tight);
+}
+.detail-by-what strong svg {
+  flex-shrink: 0;
+}
+.detail-meta {
+  overflow: hidden;
+  height: calc(var(--text-sm) * 1.5);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.detail-meta > span {
+  animation: fade var(--dur-enter) var(--ease-out);
+}
+.detail-meta .rating {
+  vertical-align: top;
+  margin-inline-end: var(--space-2);
 }
 /* in the cart already: how much, to change here */
 .detail-buy {
