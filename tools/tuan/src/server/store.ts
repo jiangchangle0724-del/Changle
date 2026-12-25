@@ -18,7 +18,7 @@ import { dayAfter, vancouverDay, vancouverTime } from "../engine/time";
 import { appliedIn, codeDeal, couponsOf, dealsIn, spendSteps, type CodeDeal, type Coupon, type SpendDeal } from "../engine/deals";
 import type { Application, ApplicationState, AskedQuestion, CouponsPage, Customer, ForYouPage, PayOrder, MyQuestion, PublicAnswer, PublicQuestion, HomeOffer, HomeShop, LookedGood, MineCard, MyOffer, MyReview, MyShop, PublicReview, ReportSource, ShopGood, ShopNews } from "../api";
 import type { Decision, NewApplication } from "../engine/apply";
-import { periodOf, reportFrom, type ReportDay, type ReportGood } from "../engine/report";
+import { periodOf, reportFrom, type ReportCost, type ReportDay, type ReportGood } from "../engine/report";
 import type { Edit, Used } from "../engine/edit";
 import { PHOTO_RE } from "../engine/ids";
 import { LOOK_VERSION, lookOf, type ShopLook } from "../engine/look";
@@ -58,6 +58,7 @@ import { ROSTER_SHOWN, type RosterEntry } from "../engine/view";
 
 import { bestLately, shopPasts, soldIn, type Best, type ShopPast } from "./past";
 import { bareCounts } from "./pictures";
+import { COST_THEN } from "./costs";
 import { FRESH_TALKS, freshCounts, freshIn } from "./talks";
 
 type Row = Record<string, unknown>;
@@ -727,17 +728,39 @@ export async function reportSourcesOf(db: D1Database, shopId: string, since: num
   return results.map((r) => ({ source: keptSource(r.source), handed: num(r.handed), orders: num(r.orders), sales: num(r.sales) }));
 }
 
-/** 销售报表: the goods sold since `since` in a shop's orders that stand, each name and unit once: how much (what the scale said where weighed), in how many orders, and what it came to before deals; the most money first. */
-export async function reportGoodsOf(db: D1Database, shopId: string, since: number, limit: number): Promise<ReportGood[]> {
+/** 销售报表: the lines of a shop's (?1) orders that stand since then (?2), each with what it came to and what a price unit of it cost when it was ordered (T151; null: not said). */
+const LINES_SOLD = `SELECT date((o.created_at - 25200000) / 1000, 'unixepoch') AS day, o.code, o.offer_id, l.name, l.unit, COALESCE(l.actual, l.qty) AS q,
+    CAST(ROUND(l.price * COALESCE(l.actual, l.qty) / 1000.0) AS INTEGER) AS amount, ${COST_THEN} AS each
+  FROM offers f JOIN orders o ON o.offer_id = f.id JOIN order_items l ON l.order_code = o.code WHERE f.shop_id = ?1 AND o.created_at >= ?2 AND o.status != 'cancelled'`;
+const SPENT = "SUM(CASE WHEN each IS NULL THEN 0 ELSE amount END) AS sold, SUM(CAST(ROUND(COALESCE(each, 0) * q / 1000.0) AS INTEGER)) AS cost";
+
+/** …the goods in them, each name and unit once: how much (what the scale said where weighed), in how many orders, and what it came to before deals; the most money first. And 赚了多少: how many goods have no cost said (`lacks`), and the list with the most of those. */
+export async function reportGoodsOf(db: D1Database, shopId: string, since: number, limit: number): Promise<{ goods: ReportGood[]; lacks: number; lackIn?: string }> {
+  const [sold, lists] = await db.batch<Row>([
+    db
+      .prepare(`SELECT name, unit, SUM(q) AS qty, COUNT(DISTINCT code) AS orders, SUM(amount) AS amount, COUNT(each) AS known, ${SPENT}, SUM(COUNT(each) < COUNT(*)) OVER () AS lacks FROM (${LINES_SOLD}) GROUP BY name, unit ORDER BY amount DESC, name LIMIT ?3`)
+      .bind(shopId, since, limit),
+    db
+      .prepare(
+        `SELECT f.id FROM offers f JOIN items i ON i.offer_id = f.id WHERE f.shop_id = ?1 AND NOT EXISTS (SELECT 1 FROM item_costs c WHERE c.item_id = i.id)
+           AND EXISTS (SELECT 1 FROM order_items l JOIN orders o ON o.code = l.order_code WHERE l.item_id = i.id AND o.created_at >= ?2 AND o.status != 'cancelled')
+         GROUP BY f.id ORDER BY COUNT(*) DESC, f.created_at DESC LIMIT 1`,
+      )
+      .bind(shopId, since),
+  ]);
+  return {
+    goods: sold.results.map((r) => ({ name: text(r.name), unit: r.unit as Unit, qty: num(r.qty), orders: num(r.orders), amount: num(r.amount), ...(num(r.known) && { known: { sold: num(r.sold), cost: num(r.cost) } }) })),
+    lacks: num(sold.results[0]?.lacks),
+    ...(lists.results[0] && { lackIn: text(lists.results[0].id) }),
+  };
+}
+/** …and a day at a time (T151): nothing at all until the shop has said what something costs. */
+export async function reportCostsOf(db: D1Database, shopId: string, since: number): Promise<ReportCost[]> {
   const { results } = await db
-    .prepare(
-      `SELECT l.name, l.unit, SUM(COALESCE(l.actual, l.qty)) AS qty, COUNT(DISTINCT o.code) AS orders, SUM(CAST(ROUND(l.price * COALESCE(l.actual, l.qty) / 1000.0) AS INTEGER)) AS amount
-       FROM offers f JOIN orders o ON o.offer_id = f.id JOIN order_items l ON l.order_code = o.code
-       WHERE f.shop_id = ? AND o.created_at >= ? AND o.status != 'cancelled' GROUP BY l.name, l.unit ORDER BY amount DESC, l.name LIMIT ?`,
-    )
-    .bind(shopId, since, limit)
+    .prepare(`SELECT day, ${SPENT}, SUM(CASE WHEN each IS NULL THEN amount ELSE 0 END) AS lack FROM (${LINES_SOLD} AND EXISTS (SELECT 1 FROM item_costs WHERE shop_id = ?1)) GROUP BY day`)
+    .bind(shopId, since)
     .all<Row>();
-  return results.map((r) => ({ name: text(r.name), unit: r.unit as Unit, qty: num(r.qty), orders: num(r.orders), amount: num(r.amount) }));
+  return results.map((r) => ({ day: text(r.day), sold: num(r.sold), cost: num(r.cost), lackSold: num(r.lack) }));
 }
 
 /**

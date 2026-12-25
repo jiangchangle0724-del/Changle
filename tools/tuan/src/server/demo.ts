@@ -5,6 +5,7 @@
 // Nothing else about them changes, and nobody is told (push.ts leaves demo shops out of every reminder).
 import { sampleTimes, type PastOrder, type Sample } from "../engine/samples";
 import { keptSource, type OfferKind, type OrderStatus, type Unit } from "../engine/types";
+import { COST_THEN } from "./costs";
 
 const DAY = 86_400_000;
 const WEEK = 7 * DAY;
@@ -153,19 +154,20 @@ export async function samplesSold(db: D1Database, shopId: string): Promise<PastO
   const { results } = await db
     .prepare(
       `SELECT o.code, o.how, o.source, o.fee, o.off, MAX(0, COALESCE(o.final, o.goods + o.fee) - o.off - o.refunded) AS sales, l.name, l.unit, COALESCE(l.actual, l.qty) AS qty,
-              CAST(ROUND(l.price * COALESCE(l.actual, l.qty) / 1000.0) AS INTEGER) AS amount
+              CAST(ROUND(l.price * COALESCE(l.actual, l.qty) / 1000.0) AS INTEGER) AS amount,
+              CAST(ROUND(${COST_THEN} * COALESCE(l.actual, l.qty) / 1000.0) AS INTEGER) AS cost
        FROM offers f JOIN orders o ON o.offer_id = f.id JOIN order_items l ON l.order_code = o.code
        WHERE f.shop_id = ? AND o.sample = 1 AND o.status != 'cancelled' ORDER BY o.code, l.pos`,
     )
     .bind(shopId)
-    .all<{ code: string; how: string; source: string | null; fee: number; off: number; sales: number; name: string; unit: Unit; qty: number; amount: number }>();
+    .all<{ code: string; how: string; source: string | null; fee: number; off: number; sales: number; name: string; unit: Unit; qty: number; amount: number; cost: number | null }>();
   return [...each(results, (row) => row.code).values()].map(([one, ...more]) => ({
     how: one.how === "delivery" ? "delivery" : "pickup",
     source: keptSource(one.source),
     sales: one.sales,
     fee: one.fee,
     off: one.off,
-    lines: [one, ...more].map(({ name, unit, qty, amount }) => ({ name, unit, qty, amount })),
+    lines: [one, ...more].map(({ name, unit, qty, amount, cost }) => ({ name, unit, qty, amount, ...(cost !== null && { cost }) })),
   }));
 }
 

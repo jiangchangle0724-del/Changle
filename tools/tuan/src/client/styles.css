@@ -10391,14 +10391,29 @@ html[data-step="back"]::view-transition-new(apply-step) {
 .rep-bar {
   --h: 0; /* its stretch's share of the best: Report.tsx sets it */
   --i: 0;
+  --e: 0; /* 赚了多少 (T151): how much of it stayed */
+  --stays: color-mix(in oklab, var(--color-success) 60%, var(--color-surface));
   height: max(var(--space-1), calc(var(--h) * 100%));
   border-radius: var(--r-small) var(--r-small) 0 0;
-  background: color-mix(in oklab, var(--color-text) 16%, var(--color-surface));
+  background: linear-gradient(to top, var(--stays) calc(var(--e) * 100%), transparent 0) color-mix(in oklab, var(--color-text) 16%, var(--color-surface));
   transform-origin: bottom;
   transition: background-color var(--dur-exit) var(--ease-out);
 }
 .rep-bar-on {
-  background: var(--color-text);
+  --stays: var(--color-success);
+  background-color: var(--color-text);
+}
+.rep-green {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.rep-green::before {
+  content: "";
+  width: var(--space-3);
+  height: var(--space-3);
+  border-radius: var(--r-small);
+  background: var(--color-success);
 }
 @media (prefers-reduced-motion: no-preference) {
   .rep-bar {
@@ -16068,6 +16083,72 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
   display: block;
   font-weight: 400;
 }
+/* 赚了多少 (T151, Earned.tsx): what stayed, large, and its share of what came in; and 成本's sheet (CostSheet.tsx) */
+.earn-sum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+}
+.earn-sum strong {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: var(--leading-tight);
+}
+.earn-sum[data-lost] strong {
+  color: var(--danger-ink);
+}
+.earn-bar {
+  --w: 0;
+  display: block;
+  height: var(--space-2);
+  border-radius: var(--r-pill);
+  background: linear-gradient(to right, var(--color-success) calc(var(--w) * 100%), color-mix(in oklab, var(--color-text) 14%, var(--color-surface)) 0);
+}
+.cost-field {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
+  border-radius: var(--r-field);
+  background: var(--color-raised);
+  font-weight: 700;
+}
+.cost-field:focus-within {
+  outline: 2px solid var(--color-text);
+}
+.cost-field input {
+  width: 4rem;
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  font-size: var(--text-lg);
+  font-weight: 700;
+  text-align: right;
+}
+.cost-each {
+  color: var(--success-ink);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.cost-each[data-lost] {
+  color: var(--danger-ink);
+}
+.cost-sum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+  margin: 0;
+}
 /* the sheet: a good a row, its number in the middle of − and + */
 .stock-row {
   display: grid;
@@ -16829,6 +16910,10 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
   font-size: var(--text-sm);
   font-weight: 600;
 }
+/* (a longer date takes the line to itself: the button keeps to the right under it) */
+.wb-claimed .link-btn {
+  margin-inline-start: auto;
+}
 .i-paid {
   display: flex;
   flex-direction: column;
@@ -16843,13 +16928,15 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
   gap: var(--space-2);
 }
 /* 催付款 (T148): the same row, quieter: it's the second thing to do about the money */
-.wb-ask {
+.wb-ask,
+.earn-ask {
   width: 100%;
   text-align: start;
   background: var(--color-raised);
   transition: transform var(--dur-enter) var(--ease-out);
 }
-.wb-ask:active {
+.wb-ask:active,
+.earn-ask:active {
   transform: scale(0.985);
 }
 .field textarea.owe-text {

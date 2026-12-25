@@ -1870,6 +1870,24 @@ What came in a day, a week or a month at a time, as a shop admin's sales report 
 - **The way in**: a tile on the merchant's home for each shop.
 - **A shop that takes bookings** has what its tables came to there too (台面, above).
 
+### 成本和赚了多少
+
+Whoever runs a group buy knows what came in, and works out what's left of it on paper (Steve's "继续", 2026-12-25, T151;
+`src/engine/cost.ts`, `ui/CostSheet.tsx`, a script of its own with its words, `i18n-cost.ts`; `ui/Earned.tsx`).
+
+- **每样的成本**, one sheet for a whole list: what a price unit of each good costs its shop, what that leaves of each, and of the
+  group buy, as it's typed. From a group buy's 备货单, from 商品 for the shop's own goods, and from 销售报表 where something sold has none.
+  复制进货单 there is what the orders hold, times what it costs.
+- **赚了多少**: what the goods with a cost came to, less every deal and refund, less what they cost. Delivery fees, taxes and tips
+  aren't in it, nor is 定制. Goods with no cost said are left out on both sides, and the card says how many. In the report it's there for
+  the stretch, for each bar (the green part), for each good, and in the goods' file.
+- **When a cost counts** (`item_costs`, `0095_costs.sql`): a group buy's good has one, for all of its orders. On a shelf the first counts for
+  every order, and one said on a later day for the orders from that day on, unless the merchant ticks that the old one was wrong.
+  A good put on another list starts with what the shop last said of that name and unit (a trigger, so every way of adding goods has it).
+- **Nobody else is told**: it's a table of its own that no buyer's query reads, and only those with the right to the shop's numbers get
+  `costs` or the sheet (`listAt(…, "numbers")`). `tests/cost.test.ts` looks for it in the buyers' pages.
+- An example shop's costs are made up, from four to six tenths of each price.
+
 ### 订单从哪来
 
 Where each order's buyer came in from (Steve's "继续，按你推荐的", 2026-12-12; `orders.source`,

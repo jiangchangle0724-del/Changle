@@ -1,5 +1,6 @@
 import { vancouverDay, vancouverTime } from "./time";
 import { quantity, type How, type Unit } from "./types";
+import { earnedOf, type Earned } from "./cost";
 
 export type ReportBy = "day" | "week" | "month";
 /** How many periods a report shows: 30 days, 12 weeks, 12 months. The one now is the last. */
@@ -23,11 +24,21 @@ export interface ReportDay {
   cancelled: number;
 }
 
+/** 赚了多少 (T151, src/engine/cost.ts): a day's goods whose cost was known, what they came to before deals and what they cost; and what the rest came to. */
+export interface ReportCost {
+  day: string;
+  sold: number;
+  cost: number;
+  lackSold: number;
+}
+
 export interface ReportPeriod {
   /** its first day: the day itself, the week's Monday, the month's first ("2026-12-12", "2026-12-07", "2026-12-01") */
   day: string;
   sales: number;
   orders: number;
+  /** cents that stayed, of the goods whose cost is known; absent where none of those were sold */
+  earned?: number;
 }
 
 export interface Report {
@@ -39,6 +50,8 @@ export interface Report {
   /** the same number of periods just before them */
   before: { sales: number; orders: number };
   how: Record<How, { sales: number; orders: number }>;
+  /** 赚了多少 (T151): the periods' `earned` together, and the goods left out of it; absent till the shop has said what something costs */
+  earned?: Earned;
 }
 
 /** One of the goods sold in the report's periods, as the server adds it up. */
@@ -51,14 +64,17 @@ export interface ReportGood {
   orders: number;
   /** cents, before deals and what was given back */
   amount: number;
+  /** 赚了多少 (T151): what the ones whose cost is known came to, and what they cost; absent: nobody has said */
+  known?: { sold: number; cost: number };
 }
 
 /** The words the files are written in. */
 export interface ReportWords {
   /** 4 column names: period, orders, sales, average */
   periods: readonly string[];
-  /** 5 column names: item, unit, sold, orders, comes to */
+  /** 5 column names: item, unit, sold, orders, comes to; and two more where costs are known: what they cost, what stayed */
   goods: readonly string[];
+  costs: readonly string[];
   unit: Record<Unit, string>;
 }
 
@@ -90,10 +106,11 @@ export function stretchesOf(by: ReportBy, now: number): { today: string; first: 
 export const reportFrom = (by: ReportBy, now: number): number => vancouverTime(startOf(by, now, 1), 0);
 export const reportSince = (by: ReportBy, now: number): number => vancouverTime(startOf(by, now, 2), 0);
 
-export function reportOf(days: readonly ReportDay[], by: ReportBy, now: number): Report {
+export function reportOf(days: readonly ReportDay[], by: ReportBy, now: number, costs: readonly ReportCost[] = [], lacks = 0): Report {
   const { today, first, since, starts } = stretchesOf(by, now);
-  const periods = starts.map(day => ({ day, sales: 0, orders: 0 }));
+  const periods = starts.map((day): ReportPeriod => ({ day, sales: 0, orders: 0 }));
   const byDay = new Map(periods.map(period => [period.day, period]));
+  const lessBy = new Map<string, number>();
   const total = { sales: 0, orders: 0, paid: 0, off: 0, refunded: 0, fee: 0, cancelled: 0 };
   const before = { sales: 0, orders: 0 };
   const how = { pickup: { sales: 0, orders: 0 }, delivery: { sales: 0, orders: 0 } };
@@ -110,13 +127,28 @@ export function reportOf(days: readonly ReportDay[], by: ReportBy, now: number):
       sum.sales += row.sales;
       sum.orders += row.orders;
     }
+    lessBy.set(period.day, (lessBy.get(period.day) ?? 0) + row.off + row.refunded);
     total.paid += row.paid;
     total.off += row.off;
     total.refunded += row.refunded;
     total.fee += row.fee;
     total.cancelled += row.cancelled;
   }
-  return { by, periods, total, before, how };
+  if (!costs.length) return { by, periods, total, before, how };
+  // (what stayed of a period: its goods with a cost, less what its deals took off and what was given back)
+  const earned: Earned = { sold: 0, cost: 0, less: 0, lacks, lackSold: 0 };
+  for (const row of costs) {
+    const period = row.day >= first && row.day <= today ? byDay.get(periodOf(row.day, by)) : undefined;
+    if (!period) continue;
+    earned.lackSold += row.lackSold;
+    if (!row.sold) continue;
+    const less = period.earned === undefined ? (lessBy.get(period.day) ?? 0) : 0;
+    period.earned = (period.earned ?? 0) + earnedOf({ ...row, less });
+    earned.sold += row.sold;
+    earned.cost += row.cost;
+    earned.less += less;
+  }
+  return { by, periods, total, before, how, earned };
 }
 
 export const averageOf = (sales: number, orders: number): number => orders ? Math.round(sales / orders) : 0;
@@ -142,7 +174,9 @@ export function periodsCsv(report: Report, words: ReportWords): string {
 }
 
 export function goodsCsv(goods: readonly ReportGood[], words: ReportWords): string {
-  return csv(words.goods, goods.map(good => [
+  const costs = goods.some(good => good.known);
+  return csv([...words.goods, ...(costs ? words.costs : [])], goods.map(({ known, ...good }) => [
     text(good.name), words.unit[good.unit], quantity(good.unit, good.qty), String(good.orders), moneyCell(good.amount),
+    ...(costs ? (known ? [moneyCell(known.cost), moneyCell(known.sold - known.cost)] : ["", ""]) : []),
   ]));
 }
