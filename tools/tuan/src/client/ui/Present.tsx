@@ -14,10 +14,11 @@ import { POSTCODE_RE } from "../../engine/order";
 import { clockOf } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import type { How } from "../../engine/types";
-import { ApiFail, booted, getPresent, justWrapped, myPresents, noteUnwrapped, openPresent, photoUrl, presentOrdered, savedMe, saveMe, seeMyPresent, takeBackPresent, takePresent, unwrapped } from "../api";
+import { ApiFail, booted, photoUrl, savedMe, saveMe } from "../api";
 import { useLookAgain } from "../back";
 import { came } from "../came";
 import { getLang, inWeChat, slotDayWords, t, whenText, type Key } from "../i18n";
+import { getPresent, justWrapped, myPresents, noteUnwrapped, openPresent, presentOrdered, seeMyPresent, setPresentPush, takeBackPresent, takePresent, unwrapped } from "../presents";
 import { brandStyle, CopyButton, Ghosts, IconCheck, IconCopy, IconNext, IconShare, initial, Lines, money, qtyText, Reach, Sheet, Toast, TopBar, Translated, useLang, useTitle } from "./common";
 import { confetti } from "./confetti";
 import { GiftBox } from "./GiftBox";
@@ -586,8 +587,9 @@ function Giver({ page, onPage, onAgain }: { page: PresentPage; onPage: (page: Pr
 }
 function Bell({ token, say }: { token: string; say: (text: string) => void }) {
   const key = useMemo(() => myPresents().find((one) => one.token === token)?.key ?? "", [token]);
-  const push = usePush({ kind: "present", code: token, tail: key }, say);
+  const push = usePush({ kind: "present", code: token, send: (input) => setPresentPush(token, key, input) }, say);
   return <PushChip push={push} label={t("gfTell")} />;
 }
 
-came("present", { PresentView });
+came("present", { PresentView, getPresent });
+export { getPresent };

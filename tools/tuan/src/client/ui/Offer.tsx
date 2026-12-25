@@ -1,4 +1,4 @@
-import { came } from "../came";
+import { came, script } from "../came";
 import { preload } from "../pictures";
 import { track } from "../track";
 // A group buy's own page: the goods by section, a picker for anything sold by weight, the cart at
@@ -18,7 +18,7 @@ import { quoteOf, type Quote, deliveryFee, LINES_MAX, ORDERS_PER_PHONE, priceCar
 import { phoneDigits, phoneText, tailOf as lastFour } from "../../engine/phone";
 import { STAMP_CODE } from "../../engine/stamps";
 import { GIFT_CODE } from "../../engine/gifts";
-import { NEW_GIFT, PRESENTS_PER_PHONE, type Gift, type PresentRefusal } from "../../engine/present";
+import type { Gift, PresentRefusal } from "../../engine/present";
 import { SOLD_SHOWN } from "../../engine/hot";
 import { POSTCODE_RE } from "../../engine/order";
 import { fullName, weighed, type How } from "../../engine/types";
@@ -30,7 +30,7 @@ import { shutLast, signedIn, signInAt, signInFirst } from "../../../../../site/s
 import { address, flip, go, replaceAddress } from "../nav";
 import { pushStep } from "../step";
 import { turnOf } from "../turn";
-import { ApiFail, booted, type Cart, mergeCart, most, settle, takePreview, changeOrder, claimCoupon, claimedCoupons, fromOf, getGood, getOffer, getOrder, getOrderHere, handOver, keepFrom, linesHere, lookMine, myOrders, newKey, photoUrl, placeOrder, wrapPresent, rememberOrder, removeOrdered, saveCart, savedCart, savedMe, saveMe, sourceOf, tailOf, fromTop } from "../api";
+import { ApiFail, booted, type Cart, mergeCart, most, settle, takePreview, changeOrder, claimCoupon, claimedCoupons, fromOf, getGood, getOffer, getOrder, getOrderHere, handOver, keepFrom, linesHere, lookMine, myOrders, newKey, photoUrl, placeOrder, rememberOrder, removeOrdered, saveCart, savedCart, savedMe, saveMe, sourceOf, tailOf, fromTop } from "../api";
 import { amountOf, getLang, leftText, slotDayWords, slotWords, soldWords, t, whenText } from "../i18n";
 import { flyToCart, growInto } from "./fly";
 import { tick as felt } from "./haptic";
@@ -42,7 +42,6 @@ import { SlotPicker, StepTitle, timeToPick } from "./SlotPicker";
 import { IconPresent } from "./Stamps";
 import { DemoBanner, InviteFrom, SmallPicture, useInvite } from "./ShopParts";
 import { TicketHead } from "./Ticket";
-import { GoodGone, GoodPage } from "./GoodPage";
 import { NextOne, Opening } from "./Opens";
 import { Nowhere } from "./NotFound";
 import { Options } from "./Options";
@@ -700,6 +699,8 @@ export function OfferView({ offerId, changeCode, query, goodId = null }: { query
   );
 
   if (shown) {
+    // (its page is a script of its own, which brought this one: a group buy's page and checkout do without it)
+    const { GoodGone, GoodPage } = script("good")!;
     if (!shownItem) return <GoodGone page={page} />;
     const item = shownItem;
     const gone = most(item, heldOf(item)) < item.least;
@@ -1237,6 +1238,7 @@ function Roster({ page }: { page: OfferPage }) {
 type Problems = Partial<Record<"name" | "phone" | "where" | "slot" | "address" | "code" | "form" | "pending", string>> & { /** 送礼物: what's wrong with who it's for, or its card */ gift?: PresentRefusal };
 /** 送礼物 (T158): its part of checkout, a script of its own, once it's here. */
 let giftPart: typeof import("./GiftPart") | null = null;
+const NEW_GIFT: Gift = { name: "", words: "", wrap: "coral", phone: "", ask: true, door: true };
 const giftPartComes = () => import("./GiftPart").then((part) => (giftPart = part));
 
 /** What a code takes off so much goods (none under its minimum). */
@@ -1699,6 +1701,7 @@ function Checkout({
     saveMe({ ...me, name: name.trim(), phone, wechat: wechat.trim() });
     const byTop = fromTop(page.offer.id, lines.map(({ item }) => item));
     try {
+      const { wrapPresent } = await giftSoon();
       const wrapped = await wrapPresent(page.offer.id, {
         key: newKey(), name, phone, wechat, note,
         lines: lines.map(({ item, qty }) => ({ itemId: item.id, qty, price: item.price, multi: multiKey(item.multi) })),
@@ -1762,7 +1765,7 @@ function Checkout({
                 ? { where: t("short", { m: money((detail.min ?? goods) - goods) }) }
                 : why === "how"
                   ? { where: t(how === "pickup" ? "needWhere" : how === "post" ? "needPost" : "needArea") }
-                  : { form: why === "many" && asks ? t("presentMany", { n: PRESENTS_PER_PHONE }) : why === "many" && page.offer.kind === "store" ? t("errManyStore", { n: ORDERS_PER_PHONE }) : t(why === "many" ? "errMany" : why === "full" ? "errFull" : why === "paid" ? "errPaid" : why === "cancelled" ? "errCancelled" : why === "busy" ? "errBusy" : why === "limit" ? "limit" : why === "network" ? "netDown" : "failed") };
+                  : { form: why === "many" && asks && giftPart ? giftPart.tooMany() : why === "many" && page.offer.kind === "store" ? t("errManyStore", { n: ORDERS_PER_PHONE }) : t(why === "many" ? "errMany" : why === "full" ? "errFull" : why === "paid" ? "errPaid" : why === "cancelled" ? "errCancelled" : why === "busy" ? "errBusy" : why === "limit" ? "limit" : why === "network" ? "netDown" : "failed") };
       turnBack(words);
   }
 

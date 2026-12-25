@@ -52,19 +52,26 @@ export interface Gift {
   ask: boolean;
   door: boolean;
 }
-export const NEW_GIFT: Gift = { name: "", words: "", wrap: WRAPS[0], phone: "", ask: true, door: true };
 
 // (the page says who it's from and what they wrote: nobody is to be sent somewhere else from it)
 const LINK_RE = /(?:https?:|www\.|:\/\/|[a-z0-9-]\.(?:com|ca|cn|net|org|co|io|me|cc|xyz|top|shop|app|link|ly)(?![a-z]))/i;
 
+const linked = (...texts: string[]): boolean => texts.some((text) => LINK_RE.test(text));
+
 export type PresentRefusal = "to" | "cardlink" | "tophone";
+/** What's wrong with one as it's being filled in, or null: what readTo would turn down, said before it's sent. */
+export function giftTrouble({ name, words, phone, ask }: Gift): PresentRefusal | null {
+  if (!name.trim()) return "to";
+  if (linked(words, name)) return "cardlink";
+  return !ask && phone.trim() && phoneDigits(phone) === null ? "tophone" : null;
+}
 /** Who it's for and the card, as the giver's phone sent them. */
 export function readTo(input: unknown): { ok: true; to: Pick<PresentTo, "name" | "phone" | "words">; wrap: Wrap } | { ok: false; error: PresentRefusal } {
   const raw = input && typeof input === "object" && !Array.isArray(input) ? (input as Record<string, unknown>) : {};
   const name = cleanLine(raw.name, PRESENT_NAME);
   if (!name) return { ok: false, error: "to" };
   const words = cleanLines(raw.words, PRESENT_WORDS);
-  if (LINK_RE.test(words) || LINK_RE.test(name)) return { ok: false, error: "cardlink" };
+  if (linked(words, name)) return { ok: false, error: "cardlink" };
   const typed = typeof raw.phone === "string" && raw.phone.trim() !== "";
   const phone = typed ? phoneDigits(raw.phone) : "";
   if (phone === null) return { ok: false, error: "tophone" };

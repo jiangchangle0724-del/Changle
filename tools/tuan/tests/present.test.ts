@@ -6,7 +6,7 @@ import type { ApiError, DeskPage, Made, MinePage, MyOfferDoc, MyOfferPage, Offer
 import { deskFinds } from "../src/engine/desk";
 import { makeCode, PRESENT_LENGTH, PRESENT_RE } from "../src/engine/ids";
 import { ORDERS_PER_PHONE } from "../src/engine/order";
-import { askedOf, cardIn, comesFor, PRESENT_MS, PRESENTS_PER_PHONE, presentRef, presentState, presentUntil, readTo, toIn } from "../src/engine/present";
+import { askedOf, cardIn, comesFor, giftTrouble, PRESENT_MS, PRESENTS_PER_PHONE, presentRef, presentState, presentUntil, readTo, toIn } from "../src/engine/present";
 import { orderByCode } from "../src/server/store";
 import { clearPresents, presentAt } from "../src/server/presents";
 import worker from "../src/server/worker";
@@ -21,6 +21,16 @@ describe("a gift's rules", () => {
     for (const words of ["去 https://x.test 领奖", "www.x.test", "加我 free-money.shop", "点 abc.com/1"]) expect(readTo({ name: "Tom", words }), words).toEqual({ ok: false, error: "cardlink" });
     for (const words of ["Merry X.mas... see you at 5.30", "爱你。妈妈", "No.1 mum, co. of three"]) expect(readTo({ name: "Tom", words }).ok, words).toBe(true);
     expect(readTo({ name: "Tom", phone: "12" })).toEqual({ ok: false, error: "tophone" });
+  });
+
+  it("say what's wrong as it's typed, the same as once it's sent", () => {
+    const gift = { name: "妈妈", words: "生日快乐！", wrap: "rose", phone: "", ask: false, door: true } as const;
+    for (const change of [{}, { name: "  " }, { words: "看 www.example.com" }, { name: "a.com" }, { phone: "12" }, { phone: "778-555-0123" }, { phone: "  " }, { name: "", words: "http://x.y", phone: "1" }]) {
+      const sent = readTo({ ...gift, ...change });
+      expect(giftTrouble({ ...gift, ...change }), JSON.stringify(change)).toBe(sent.ok ? null : sent.error);
+    }
+    // (whoever it's for gives their own number: what's left in the field isn't asked about)
+    expect(giftTrouble({ ...gift, ask: true, phone: "12" })).toBeNull();
   });
 
   it("say a card that's one of the usual in its reader's language, and any other as it was written", () => {

@@ -1,5 +1,5 @@
-// A buyer's pages, each a script of its own (T93): home, 商家 (T129), a shop, a group buy with its goods and its checkout, an
-// order, 我的 with the carts; and those few people ever open, with their words: 在线预约's (T80, ui/Book.tsx), 排队等位's
+// A buyer's pages, each a script of its own (T93): home, 商家 (T129), a shop, a group buy with its checkout, a good's own page
+// (T158: what draws it, over the group buy's, whose cart and checkout it has), an order, 我的 with the carts; and those few people ever open, with their words: 在线预约's (T80, ui/Book.tsx), 排队等位's
 // (T85, ui/Line.tsx), 定制's (T83, ui/Custom.tsx) and a table's own (桌码, T91, ui/TableTop.tsx). The page opened first
 // comes with its script and its styles: the server puts them in before the app's own (src/server/worker.ts shell), so
 // it's drawn whole with the first frame. The other usual ones are fetched after that, while the phone has nothing else
@@ -28,7 +28,8 @@ const RARE: readonly string[] = ["book", "line", "custom", "table", "present"];
 const own = document.querySelector<HTMLElement>('link[rel="stylesheet"][data-for]')?.dataset.for;
 const asked: Partial<Record<Sheet, Promise<void>>> = {};
 const worn = new Set<Sheet>();
-const dressed = (name: AppPage): boolean => own === undefined || own === name || worn.has("other") || (!RARE.includes(name) && (own === "" || worn.has("usual")));
+// (a good's own have all of its group buy's page's)
+const dressed = (name: AppPage): boolean => own === undefined || own === name || (own === "good" && name === "offer") || worn.has("other") || (!RARE.includes(name) && (own === "" || worn.has("usual")));
 function wear(name: AppPage | "usual"): Promise<void> {
   const sheet: Sheet = RARE.includes(name) || asked.other || RARE.includes(own ?? "") ? "other" : "usual";
   return (asked[sheet] ??= new Promise<void>((done, fail) => {
@@ -101,6 +102,7 @@ export const { pages: homePages, Lazy: LazyHome } = apart("home", () => import("
 export const { pages: shopsPages, Lazy: LazyShops } = apart("shops", () => import("./Shops"));
 export const { pages: shopPages, Lazy: LazyShop } = apart("shop", () => import("./Shop"));
 export const { pages: offerPages, Lazy: LazyOffer } = apart("offer", () => import("./Offer"));
+export const { pages: goodPages, Lazy: LazyGood } = apart("good", () => import("./GoodPage"));
 export const { pages: orderPages, Lazy: LazyOrder } = apart("order", () => import("./Order"));
 export const { pages: mePages, Lazy: LazyMe } = apart("me", () => import("./Me"));
 export const { pages: privacyPages, Lazy: LazyPrivacy } = apart("privacy", () => import("./Privacy"));
@@ -110,7 +112,7 @@ export const { pages: customPages, Lazy: LazyCustom } = apart("custom", () => im
 export const { pages: tablePages, Lazy: LazyTable } = apart("table", () => import("./TableTop"));
 export const { pages: presentPages, Lazy: LazyPresent } = apart("present", () => import("./Present"));
 
-const PAGES: { [K in AppPage]: Pages<PageScripts[K]> } = { home: homePages, shops: shopsPages, shop: shopPages, offer: offerPages, order: orderPages, me: mePages, privacy: privacyPages, book: bookPages, line: linePages, custom: customPages, table: tablePages, present: presentPages };
+const PAGES: { [K in AppPage]: Pages<PageScripts[K]> } = { home: homePages, shops: shopsPages, shop: shopPages, offer: offerPages, good: goodPages, order: orderPages, me: mePages, privacy: privacyPages, book: bookPages, line: linePages, custom: customPages, table: tablePages, present: presentPages };
 export const pagesOf = (name: AppPage): Pages<unknown> => PAGES[name];
 
 /** Which pages' scripts and styles are here, said to the server (src/engine/has.ts): it has those hold their first frame. The usual ones need the styles they share. */
@@ -123,7 +125,7 @@ function tell(): void {
 export function restOfPages(then: () => void = () => {}): void {
   const { connection } = navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } };
   if (connection?.saveData || connection?.effectiveType?.includes("2g")) return;
-  const rest: (() => Promise<unknown>)[] = [...(own ? [() => wear("usual")] : []), offerPages, shopPages, homePages, shopsPages, orderPages, mePages];
+  const rest: (() => Promise<unknown>)[] = [...(own ? [() => wear("usual")] : []), offerPages, goodPages, shopPages, homePages, shopsPages, orderPages, mePages];
   const next = () => {
     const one = rest.shift();
     tell();

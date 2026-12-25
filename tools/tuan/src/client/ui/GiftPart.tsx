@@ -3,17 +3,18 @@
 // it's a gift (Offer.tsx).
 import "../i18n-present";
 import { useEffect, useRef } from "preact/hooks";
-import { CARDS, PRESENT_NAME, PRESENT_WORDS, readTo, WRAPS, type Gift, type PresentRefusal, type Wrap } from "../../engine/present";
+import { CARDS, giftTrouble, PRESENT_NAME, PRESENT_WORDS, PRESENTS_PER_PHONE, WRAPS, type Gift, type PresentRefusal, type Wrap } from "../../engine/present";
 import { getLang, t, type Key } from "../i18n";
+import { wrapPresent } from "../presents";
 import { brandStyle, IconCheck, money } from "./common";
 import { GiftBox } from "./GiftBox";
 import { StepTitle } from "./SlotPicker";
 
-/** What's wrong with it as it stands, or null. */
-export function giftTrouble(gift: Gift): PresentRefusal | null {
-  const read = readTo({ ...gift, phone: gift.ask ? "" : gift.phone });
-  return read.ok ? null : read.error;
-}
+// (what checkout asks of it: Offer.tsx has none of this until it's a gift)
+export { giftTrouble, wrapPresent };
+
+/** Said where one more can't be wrapped here for now. */
+export const tooMany = (): string => t("gfMany", { n: PRESENTS_PER_PHONE });
 
 const WRAP_WORDS: Record<Wrap, Key> = { coral: "gfWrapCoral", amber: "gfWrapAmber", rose: "gfWrapRose", jade: "gfWrapJade", violet: "gfWrapViolet" };
 

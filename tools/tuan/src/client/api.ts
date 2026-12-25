@@ -21,7 +21,7 @@ import type { StockChange } from "../engine/stock";
 import type { CostChange } from "../engine/cost";
 import { vancouverDay } from "../engine/time";
 import { lookingAt, lookToken } from "./look";
-import { KEY_HEADER, SINCE_HEADER, TAIL_HEADER, type PresentInput, type PresentPage, type PresentTake, type AiItem, type AwayPage, type PublicItem, type SeatAsk, type SeatsPage, type TalkPage, type StockPage, type CostPage, type WaitInput, type WaitState, type Same, type LinePage, type ApiError, type CodeCheck, type CouponsPage, type HelpersPage, type ForYouPage, type GoodsPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type AlsoPage, type Made, type MineCard, type MinePage, type BulkMove, type BulkMoved, type CheckedPayment, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type WhoIsIn, type WritePage, type Wrote, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopGoods, type ShopPage, type AiXhs, type OwnerTasks, type FaultsPage, type PermitCheck, type BookingCard, type BookingPage, type BookPage, type MyBookingsPage, type CustomCard, type CustomOffer, type CustomPage, type MyCustomsPage, type Worded, type WordsPage, ACCOUNT_HEADER, type AccountOrders, type TopPage, type TopPut } from "../api";
+import { KEY_HEADER, SINCE_HEADER, TAIL_HEADER, type PresentInput, type AiItem, type AwayPage, type PublicItem, type SeatAsk, type SeatsPage, type TalkPage, type StockPage, type CostPage, type WaitInput, type WaitState, type Same, type LinePage, type ApiError, type CodeCheck, type CouponsPage, type HelpersPage, type ForYouPage, type GoodsPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type AlsoPage, type Made, type MineCard, type MinePage, type BulkMove, type BulkMoved, type CheckedPayment, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type WhoIsIn, type WritePage, type Wrote, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopGoods, type ShopPage, type AiXhs, type OwnerTasks, type FaultsPage, type PermitCheck, type BookingCard, type BookingPage, type BookPage, type MyBookingsPage, type CustomCard, type CustomOffer, type CustomPage, type MyCustomsPage, type Worded, type WordsPage, ACCOUNT_HEADER, type AccountOrders, type TopPage, type TopPut } from "../api";
 import { keep, kept as keptAnswer, forget as forgetAnswers } from "./kept";
 import { BASE } from "../base";
 import { CODE_RE } from "../engine/deals";
@@ -135,7 +135,7 @@ export const claimedEvery = (): { offerId: string; codes: string[] }[] =>
  * order tails). A pointer-down may finish before the page mounts: let that mount take the
  * fresh answer once. A cancelled tap mustn't suppress a refresh much later.
  */
-function buyerRead<Args extends unknown[], T>(load: (...args: Args) => Promise<T>) {
+export function buyerRead<Args extends unknown[], T>(load: (...args: Args) => Promise<T>) {
   type Entry = { answer?: T; pending?: Promise<T>; freshUntil?: number };
   const cache = new Map<string, Entry>();
   function read(...args: Args) {
@@ -824,7 +824,7 @@ export const fromTop = (offerId: string, goods: readonly { id: string; name: str
   return goods.filter((good) => opened[`${offerId} ${good.name}`]).map((good) => good.id);
 };
 /** Keep only a digest and the key while the answer is uncertain, across checkout remounts: the same thing sent again is sent under the same key. */
-async function sentOnce<T>(name: string, contents: object, fresh: string, send: (body: object) => Promise<T>): Promise<T> {
+export async function sentOnce<T>(name: string, contents: object, fresh: string, send: (body: object) => Promise<T>): Promise<T> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(contents)));
   const fingerprint = btoa(String.fromCharCode(...new Uint8Array(digest, 0, 16)));
   const pending = readJson<Partial<{ key: string; fingerprint: string; at: number }>>(name, {});
@@ -839,76 +839,10 @@ async function sentOnce<T>(name: string, contents: object, fresh: string, send: 
   if (read(name) === sent) forget(name);
   return answer;
 }
-const tidied = (order: Omit<OrderInput, "quote" | "how"> | PresentInput) => ({ ...order, key: undefined, name: order.name.trim(), wechat: order.wechat?.trim() });
+export const tidied = (order: Omit<OrderInput, "quote" | "how"> | PresentInput) => ({ ...order, key: undefined, name: order.name.trim(), wechat: order.wechat?.trim() });
 export const placeOrder = (offerId: string, order: OrderInput): Promise<OrderPage> =>
   sentOnce(`tuan.pending.${offerId}`, { ...tidied(order), address: order.address?.trim() }, order.key, (body) => ask<OrderPage>(`/offers/${offerId}/orders`, { method: "POST", body, account: true }));
 
-// ---------- 送礼物 (T158) ----------
-/** A gift this phone gave (`key`: what shows it did) or took (`tail`: the last four of the number it gave), as it was then. */
-export interface HeldPresent {
-  token: string;
-  key?: string;
-  tail?: string;
-  /** who it's for, the shop it's from, and when */
-  to: string;
-  shop: string;
-  at: number;
-}
-export const myPresents = (): HeldPresent[] => readJson<HeldPresent[]>("tuan.presents", []).filter((one) => one && typeof one.token === "string" && typeof one.at === "number");
-const presentHeld = (token: string): HeldPresent | undefined => myPresents().find((one) => one.token === token);
-function holdPresent(one: HeldPresent): void {
-  write("tuan.presents", JSON.stringify([one, ...myPresents().filter((other) => other.token !== one.token)].slice(0, 30)));
-}
-export const dropPresent = (token: string): void => write("tuan.presents", JSON.stringify(myPresents().filter((one) => one.token !== token)));
-const proofFor = (token: string): { key?: string; tail?: string } => {
-  const held = presentHeld(token);
-  return held?.key ? { key: held.key } : held?.tail ? { tail: held.tail } : {};
-};
-export const getPresent = buyerRead((token: string): Promise<PresentPage> => ask(`/presents/${token}`, proofFor(token)));
-export async function wrapPresent(offerId: string, present: PresentInput): Promise<PresentPage> {
-  let key = "";
-  const page = await sentOnce(`tuan.wrapping.${offerId}`, tidied(present), present.key, (body) => {
-    key = (body as { key: string }).key;
-    return ask<PresentPage>(`/offers/${offerId}/presents`, { method: "POST", body, account: true });
-  });
-  holdPresent({ token: page.token, key, to: page.to, shop: page.shop.name, at: page.now });
-  wrappedNow = page.token;
-  return getPresent.seed(page, page.token);
-}
-/** Wrapped a moment ago, in this document: true once, for its page to show it being wrapped. */
-let wrappedNow = "";
-export function justWrapped(token: string): boolean {
-  const now = wrappedNow === token;
-  if (now) wrappedNow = "";
-  return now;
-}
-/** Unwrapped here: said to its giver, once. Nothing waits for it. */
-export const openPresent = (token: string): Promise<unknown> => ask(`/presents/${token}/open`, { method: "POST", body: {}, ...proofFor(token) }).catch(() => undefined);
-export async function takePresent(token: string, take: PresentTake): Promise<PresentPage> {
-  const page = await ask<PresentPage>(`/presents/${token}`, { method: "POST", body: take });
-  holdPresent({ token, tail: take.phone.replace(/\D/g, "").slice(-4), to: page.to, shop: page.shop.name, at: page.now });
-  return getPresent.seed(page, token);
-}
-/** Theirs, said with the last four of the number they gave as they took it. */
-export async function seeMyPresent(token: string, tail: string): Promise<PresentPage> {
-  const page = await ask<PresentPage>(`/presents/${token}`, { tail });
-  holdPresent({ token, tail, to: page.to, shop: page.shop.name, at: page.now });
-  return page;
-}
-/** One this phone gave has been taken: it's an order now, kept with this phone's own from here on (and told of as it was asked to be). True when it wasn't there yet. */
-export function presentOrdered({ token, offer, shop, mine, now }: PresentPage): boolean {
-  if (!mine?.order) return false;
-  const { code, tail } = mine.order;
-  const kept = pushedHere();
-  const ref = `g:${token}`;
-  if (kept.orders.includes(ref)) notePushed({ ...kept, orders: [code, ...kept.orders.filter((one) => one !== ref && one !== code)] });
-  return keepAccountOrders([{ code, tail, offerId: offer.id, title: "", shop: shop.name, at: mine.takenAt ?? now }]);
-}
-export const takeBackPresent = (token: string): Promise<PresentPage> => ask(`/presents/${token}/back`, { method: "POST", body: {}, ...proofFor(token) });
-export const setPresentPush = (token: string, key: string, input: PushInput): Promise<PushState> => ask(`/presents/${token}/push`, { method: "POST", body: input, key });
-/** Unwrapped on this phone before: it isn't wrapped again. */
-export const unwrapped = (token: string): boolean => readJson<string[]>("tuan.unwrapped", []).includes(token);
-export const noteUnwrapped = (token: string): void => write("tuan.unwrapped", JSON.stringify([token, ...readJson<string[]>("tuan.unwrapped", []).filter((one) => one !== token)].slice(0, 30)));
 /** The orders of the account signed in on this phone, placed from any phone; the ones placed here before signing in join them. */
 export const accountOrders = (): Promise<AccountOrders> => ask("/orders/account", { method: "POST", body: { orders: myOrders().map(({ code, tail }) => ({ code, tail })) }, account: true });
 /** A code typed at checkout: what it takes off, from how much goods (checked again as the order goes in). */

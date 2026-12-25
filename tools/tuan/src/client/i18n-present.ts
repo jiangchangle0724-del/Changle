@@ -28,6 +28,7 @@ export const PRESENT_STRINGS = {
   gfPhoneHint: { zh: "方便店家联系 TA。不填就联系你。", en: "So the shop can reach them. Without it, they'll reach you." },
   gfNeedTo: { zh: "写一下送给谁", en: "Say who it's for" },
   gfNoLinks: { zh: "名字和卡片上不能放链接", en: "No links in the name or on the card" },
+  gfMany: { zh: "你在这里已经有 {n} 份礼物等人收。有人收下，或者你收回几份以后，再接着送。", en: "You have {n} gifts here still to be accepted. You can send more once some are, or once you take some back." },
   gfNeedPhone: { zh: "电话号码不对，不想填就空着", en: "That phone number isn't right. You can leave it empty." },
   // ---------- its page, for whoever gives it ----------
   gfReady: { zh: "包好了", en: "It's wrapped" },

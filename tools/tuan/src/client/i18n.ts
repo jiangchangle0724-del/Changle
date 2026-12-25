@@ -835,7 +835,6 @@ const STRINGS = {
   errPerbuyerDay: { zh: "有东西超过了每人每天的限购，已经改好，请再看一眼。", en: "Some things passed the limit per person a day. Your order was adjusted: please look again." },
   errLines: { zh: "每单最多选 {n} 种商品，其他商品请分开下单。", en: "Choose up to {n} different items per order. Place a separate order for the rest." },
   errMany: { zh: "这个电话在这个团里的订单已经到上限了。可以改之前的单。", en: "This phone number has as many orders here as one may. You can change an earlier one." },
-  presentMany: { zh: "你在这里已经有 {n} 份礼物等人收。有人收下，或者你收回几份以后，再接着送。", en: "You have {n} gifts here still to be accepted. You can send more once some are, or once you take some back." },
   errManyStore: { zh: "这个电话在这家店已经有 {n} 单还没交付。可以改其中一单，或者等交付了再下。", en: "This phone number already has {n} orders here waiting to be handed over. You can change one of them, or order again after one is handed over." },
   errFull: { zh: "这个团的订单满了。", en: "This group buy is full." },
   errBusy: { zh: "这会儿下单的人多，没排上。请再点一次。", en: "Lots of orders came in at once and yours didn't get through. Please tap again." },

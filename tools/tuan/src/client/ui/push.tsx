@@ -14,7 +14,7 @@ import { useEffect, useState } from "preact/hooks";
 import { TAIL_HEADER, type PushInput, type PushState } from "../../api";
 import { BASE } from "../../base";
 import { toldFrom } from "../../engine/install";
-import { getPushKey, notePushed, pushedHere, setGoodsPush, setMinePush, setBookingPush, setCustomPush, setLinePush, setMyPush, setPresentPush, setOpensPush, setOrderPush, setShopsPush } from "../api";
+import { getPushKey, notePushed, pushedHere, setGoodsPush, setMinePush, setBookingPush, setCustomPush, setLinePush, setMyPush, setOpensPush, setOrderPush, setShopsPush } from "../api";
 import { getLang, inWeChat, t } from "../i18n";
 import { IconBell } from "./common";
 import { onHomeScreen, onIPhone, useGuide } from "./install";
@@ -34,7 +34,7 @@ async function promo(where: Promo, input: PushInput, action: PushInput["do"] | "
   return state;
 }
 
-export type PushWhere = Promo | { kind: "merchant" } | { kind: "order"; code: string; tail: string } | { kind: "booking"; code: string; tail: string } | { kind: "custom"; code: string; tail: string } | { kind: "line"; code: string; tail: string } | /** (送礼物, T158: its link's end, and its giver's key) */ { kind: "present"; code: string; tail: string } | { kind: "mine"; orders: { code: string; tail: string }[] } | { kind: "goods"; goods: Kept[] } | ({ kind: "good" } & Kept) | { kind: "shops"; shops: string[] } | { kind: "shop"; slug: string } | { kind: "opens"; offerId: string };
+export type PushWhere = Promo | { kind: "merchant" } | { kind: "order"; code: string; tail: string } | { kind: "booking"; code: string; tail: string } | { kind: "custom"; code: string; tail: string } | { kind: "line"; code: string; tail: string } | /** (送礼物, T158: its link's end, and how its own page sends it) */ { kind: "present"; code: string; send: (input: PushInput) => Promise<PushState> } | { kind: "mine"; orders: { code: string; tail: string }[] } | { kind: "goods"; goods: Kept[] } | ({ kind: "good" } & Kept) | { kind: "shops"; shops: string[] } | { kind: "shop"; slug: string } | { kind: "opens"; offerId: string };
 
 /** This phone: can be told; can once the app is on its home screen, or out of WeChat; can't (a browser without push, an iPhone too old for it). */
 export function pushCan(): "yes" | "install" | "no" {
@@ -102,7 +102,7 @@ function tell(where: PushWhere, input: PushInput) {
   if (where.kind === "booking") return setBookingPush(where.code, where.tail, input);
   if (where.kind === "custom") return setCustomPush(where.code, where.tail, input);
   if (where.kind === "line") return setLinePush(where.code, where.tail, input);
-  if (where.kind === "present") return setPresentPush(where.code, where.tail, input);
+  if (where.kind === "present") return where.send(input);
   return setOrderPush(where.code, where.tail, input);
 }
 
