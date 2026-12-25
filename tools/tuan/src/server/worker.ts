@@ -59,6 +59,7 @@
 //   GET  /tuan/api/my/shops/<slug>/customers  顾客名单: its customers, each number once (src/server/store.ts customersOf)
 //   GET  /tuan/api/owner/tasks                open work for the owner, oldest first (?cursor=)
 //   GET  /tuan/api/owner/permits              卫生许可核实: the shops with health permits, the unchecked first; POST /owner/permits/<slug> checks one ({ checked, at: the statement read })
+//   GET  /tuan/api/owner/faults               出错的地方: what broke on people's phones and on the server, the last seven days (POST /tuan/api/oops tells of one)
 //   GET  /tuan/api/owner/growth               站长 · 增长: whole-tool counts by week or month (?by=)
 //   GET  /tuan/api/my/shops/<slug>/report     销售报表: a day, week or month at a time (?by=), against the stretch before, and the goods sold (src/engine/report.ts)
 //   GET  /tuan/api/my/shops/<slug>/orders     订单: its orders of the last 30 days from all its group buys, on one list (src/engine/desk.ts); helpers too
@@ -153,7 +154,7 @@ import { doorOf } from "./mail";
 import { describeItem, LISTING_MODEL, searchTerms, writeXhs } from "./claude";
 import { SHOP_KINDS } from "../engine/types";
 import { XHS_BODY_MAX, XHS_GOODS, XHS_TITLE_MAX, type XhsInput } from "../engine/xhs";
-import { contactHint, type AiItem, type AiXhs } from "../api";
+import { contactHint, type AiItem, type AiXhs, type FaultsPage } from "../api";
 import { copiesOf, customPhotoKey, mediumFits, photoId, photoKey, issuePhotoKey, readCapped, serveIssuePhoto, servePhoto, servePrivate, MEDIUM_MAX, type PhotoType } from "./photos";
 import { serveMedia } from "./media";
 import { flush, notify, notifyReviews } from "./notify";
@@ -177,6 +178,8 @@ import { addWant, carryWants, clearWants, codesOf, saveCodes, settleWant, wantBy
 import { CUSTOM_SENT_MAX, customDays, customFrom, customOver, customOwed, customPhotos, customRef, customSaid, customToBring, CUSTOMS_PER_PHONE, exampleMove, moveCustom, readCustom, readCustomMove, readCustomNote, readCustomPlan, readWritten, refCustom, type CustomChange, type CustomMove, type CustomPlan } from "../engine/custom";
 import { besides, billOf, boardDays, BOOKING_CLOSE_MAX, BOOKING_REMIND, BOOKING_REMIND_BOOKED, bookingDays, bookingIcs, bookingPrice, bookingRef, BOOKINGS_PER_PHONE, dayNow, dayOf, heldBy, labelOf, mayChangeBooking, momentOf, moveBooking, openAt, readBooking, readBookingPlan, readMove, readOwnBooking, roomOf, sampleBookings, samplePast, spareNow, standing, stretchOf, waitsFor, withExtras, type Booking, type BookingMove, type BookingPlan, type Held, type Past, type Room } from "../engine/booking";
 import { ensureSchema, reading } from "./schema";
+import { anyMissed, expireFaults, faultsOf, missed, saveFaults, saveMissed } from "./faults";
+import { browserOf, readFault } from "../engine/faults";
 import { goodWords, keepOwnWord, sayDue, sayWords, shopWords, wordsDue, wordsOn } from "./words";
 import {
   applicationAt,
@@ -803,7 +806,7 @@ async function homeData(db: D1Database, now: number, filter?: PickupFilter, week
   const [available, { book, all, goods: sold }, onSale, booked, makers, top] = await Promise.all([
     when, shelves(), bargains(), takenAtShops(db, now, 30 * 60_000), customShops(db),
     // what stands at the front of 为你推荐 (热门 15, src/server/top.ts): with the whole of home, not a part of it; home stands without it
-    filter || weekly ? null : homeTop(db, now).catch((e) => (console.error("tuan top", e), null)),
+    filter || weekly ? null : homeTop(db, now).catch((e) => (missed("top", e), null)),
   ]);
   const goods = sold.map((good) => ({ ...good, pickup: available.offers.get(good.offerId) }));
   const sales = onSale.map((good) => ({ ...good, pickup: available.offers.get(good.offerId) }));
@@ -1212,7 +1215,7 @@ async function bootOf(db: D1Database, what: () => Promise<{ path: string; data: 
     const saying = boot.data && typeof boot.data === "object" ? await wordsOn(db, boot.data).catch(() => null) : null;
     return saying ? { ...boot, data: { ...(boot.data as object), saying } } : boot;
   } catch (e) {
-    console.error("tuan boot", where, errorKind(e));
+    missed(`boot ${where}`, e, errorKind(e));
     return undefined;
   }
 }
@@ -1271,7 +1274,7 @@ async function answerMine(req: Request, db: D1Database, code: string, now: numbe
 
 /** 订单动态: something that happened to an order is kept (by its buyer: `name` null); a step that can't be kept doesn't undo what happened. */
 async function stepped(db: D1Database, code: string, kind: StepKind, name: string | null, now: number, note = ""): Promise<void> {
-  await noteStep(db, code, kind, name, now, note).catch((e) => console.error("tuan step", code, kind, e));
+  await noteStep(db, code, kind, name, now, note).catch((e) => missed("order step", e, [code, kind, e]));
 }
 /**
  * 推上首页 (热门 15): what this shop has at the front of 为你推荐, and putting one of its goods there ({ offerId, itemId, days }) or
@@ -1371,14 +1374,14 @@ async function placeOrder(req: Request, env: Env, ctx: ExecutionContext | undefi
       const noted = async () => {
         // (its account's too, to be found from any phone signed in to it; without that it's still an order)
         // (热门 15: one of the shop's own people isn't somebody who wanted it)
-        if (account) await keepAccount(db, code, account.id, account.owner || (await memberRole(db, book.shop.id, account.email)) !== null).catch((e) => console.error("tuan account", code, e));
+        if (account) await keepAccount(db, code, account.id, account.owner || (await memberRole(db, book.shop.id, account.email)) !== null).catch((e) => missed("order account", e, [code, e]));
         // (and the goods in it that came of 热门 15, as the phone says)
         const top = Array.isArray(input.top) ? input.top.filter((id): id is string => typeof id === "string" && ITEM_RE.test(id)) : [];
-        if (top.length) await noteTopSale(db, code, top, now).catch((e) => console.error("tuan top sale", code, e));
+        if (top.length) await noteTopSale(db, code, top, now).catch((e) => missed("top sale", e, [code, e]));
       };
       // the merchant is told by mail, after the buyer has their answer; a mail that fails doesn't fail the order
       // (an example shop's orders tell nobody)
-      const told = book.shop.demo ? Promise.resolve() : notify(env, offerId, now).then(() => undefined, (e) => console.error("tuan notice", e));
+      const told = book.shop.demo ? Promise.resolve() : notify(env, offerId, now).then(() => undefined, (e) => missed("notice", e));
       if (ctx) ctx.waitUntil(told);
       else await told;
       // (none of these waits for another, T125)
@@ -1670,7 +1673,7 @@ async function reviewMine(req: Request, env: Env, ctx: ExecutionContext | undefi
 }
 /** Its shop's people hear of a review, after its buyer has their answer; a mail that fails doesn't fail the review. */
 async function tellReviewed(env: Env, ctx: ExecutionContext | undefined, shopId: string, now: number): Promise<void> {
-  const told = notifyReviews(env, shopId, now).catch((e) => console.error("tuan review notice", e));
+  const told = notifyReviews(env, shopId, now).catch((e) => missed("review notice", e));
   if (ctx) ctx.waitUntil(told);
   else await told;
 }
@@ -4064,17 +4067,17 @@ async function mailEach(env: Env, to: readonly string[], mail: { subject: string
     try {
       const sent = await doorOf(env).send({ app: "tuan", to: email, ...mail, link: `https://changle.ca${BASE}${page}`, lang: "zh" });
       if (sent.status === "sent") continue;
-      console.error("tuan mail", sent);
+      missed(`mail ${sent.status}`, "", sent);
       if (sent.status === "full") return;
     } catch (e) {
-      console.error("tuan mail", e);
+      missed("mail", e);
     }
   }
 }
 
 /** Work after the answer, which never fails it: the request doesn't wait for it, unless there's nothing to keep it going (the tests). */
 async function afterwards(ctx: ExecutionContext | undefined, work: Promise<void>): Promise<void> {
-  const done = work.catch((e) => console.error("tuan afterwards", e));
+  const done = work.catch((e) => missed("afterwards", e));
   if (ctx) ctx.waitUntil(done);
   else await done;
 }
@@ -4569,7 +4572,7 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
       const found = await customOffer(env.DB, b, Date.now());
       data = found instanceof Response ? null : found;
     } catch (e) {
-      console.error("tuan page", "/s/:slug/custom", errorKind(e));
+      missed("page /s/:slug/custom", e, errorKind(e));
       return shell(env, url, null, 200);
     }
     if (!data) return shell(env, url, null, 404);
@@ -4584,7 +4587,7 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
       await ensureSchema(env.DB);
       data = await bookData(env.DB, b, Date.now());
     } catch (e) {
-      console.error("tuan page", "/s/:slug/book", errorKind(e));
+      missed("page /s/:slug/book", e, errorKind(e));
       return shell(env, url, null, 200);
     }
     if (!data) return shell(env, url, null, 404);
@@ -4601,7 +4604,7 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
       const found = await tableIn(env.DB, b, parts[2]);
       data = found instanceof Response ? null : await tablePage(env.DB, found, Date.now());
     } catch (e) {
-      console.error("tuan page", "/s/:slug/:table", errorKind(e));
+      missed("page /s/:slug/:table", e, errorKind(e));
       return shell(env, url, null, 200);
     }
     // (an old code, or a shop that has turned its codes off: the page says so itself)
@@ -4621,7 +4624,7 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
       await ensureSchema(env.DB);
       shop = await shopBySlug(env.DB, b);
     } catch (e) {
-      console.error("tuan page", "/s/:slug", errorKind(e));
+      missed("page /s/:slug", e, errorKind(e));
       return shell(env, url, null, 200);
     }
     if (!shop || shop.status === "pending") {
@@ -4635,7 +4638,7 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
     const [listed, boot] = await Promise.all([
       // a shop that's taking orders and shown on home may be found by search engines (Steve 2026-11-29),
       // its phone and Instagram with it; one that isn't, isn't, and an example shop, made up, never is
-      shop.status === "live" && !shop.demo ? shopListed(env.DB, shop.id).catch((e) => (console.error("tuan page", "/s/:slug", errorKind(e)), false)) : false,
+      shop.status === "live" && !shop.demo ? shopListed(env.DB, shop.id).catch((e) => (missed("page /s/:slug", e, errorKind(e)), false)) : false,
       bootOf(env.DB, async () => {
         const data = await shopData(env.DB, shop.slug, Date.now());
         return data && { path: `/shops/${shop.slug}`, data };
@@ -4662,7 +4665,7 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
       }, "/t/:offer")]);
     } catch (e) {
       // the page still opens, and says what's wrong when it asks for the group buy itself
-      console.error("tuan page", "/t/:offer", errorKind(e));
+      missed("page /t/:offer", e, errorKind(e));
       return shell(env, url, null, 200);
     }
     if (!head) return shell(env, url, null, 404);
@@ -4677,7 +4680,7 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
       await ensureSchema(env.DB);
       book = await publicBook(env.DB, b);
     } catch (e) {
-      console.error("tuan page", "/t/:offer/:item", errorKind(e));
+      missed("page /t/:offer/:item", e, errorKind(e));
       return shell(env, url, null, 200);
     }
     const item = book?.items.find((one) => one.id === parts[2]);
@@ -4686,7 +4689,7 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
     const now = Date.now();
     const [listed, boot] = await Promise.all([
       // a shown shop's own goods may be found by search engines, as its page may; a group buy's are for the people it's sent to
-      book.offer.kind === "store" && book.shop.status === "live" && !book.shop.demo ? shopListed(env.DB, book.shop.id).catch((e) => (console.error("tuan page", "/t/:offer/:item", errorKind(e)), false)) : false,
+      book.offer.kind === "store" && book.shop.status === "live" && !book.shop.demo ? shopListed(env.DB, book.shop.id).catch((e) => (missed("page /t/:offer/:item", e, errorKind(e)), false)) : false,
       bootOf(env.DB, async () => {
         const data = await offerData(env.DB, book.offer.id, now, book);
         return data && { path: `/offers/${book.offer.id}`, data };
@@ -4852,6 +4855,13 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     const done = await checkPermits(db, parts[2], input.checked ? (input.at as number) : null);
     return done === "ok" ? json({ ok: true }) : refuse(done);
   }
+  // 出错的地方 (T135): what broke on people's phones and on the server, the last seven days
+  if (n === 2 && a === "owner" && b === "faults" && get) {
+    const who = await signedIn(req, env, ctx, now);
+    if (who instanceof Response) return who;
+    if (!who.owner) return refuse("forbidden");
+    return json({ faults: await faultsOf(db, now) } satisfies FaultsPage);
+  }
   if (n === 2 && a === "owner" && b === "tasks" && get) {
     const who = await signedIn(req, env, ctx, now);
     if (who instanceof Response) return who;
@@ -5016,10 +5026,23 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
   return refuse("notfound");
 }
 
+/** A person's phone on our own page: not a test's browser, nor Anthropic's cloud, where changle.ca is built and tried. */
+function fromSomebody(req: Request, url: URL): boolean {
+  if (!sameSite(req, url) || /HeadlessChrome|Playwright/i.test(req.headers.get("user-agent") ?? "")) return false;
+  return !/^(?:160\.79\.10[4-9]|160\.79\.11[01]|153\.61\.20[89]|153\.61\.21\d|153\.61\.22[0-3])\./.test(req.headers.get("cf-connecting-ip") ?? "");
+}
+
+/** 出错了我们自己知道 (T135, src/client/oops.ts): what broke, where in our scripts, on which kind of page and in which browser. Not who. */
+async function heard(req: Request, env: Env, url: URL) {
+  if (!fromSomebody(req, url)) return;
+  const fault = readFault(await body(req, 2_048));
+  if (!fault) return;
+  await ensureSchema(env.DB);
+  await saveFaults(env.DB, [fault], browserOf(req.headers.get("user-agent") ?? ""), Date.now());
+}
+
 async function beacon(req: Request, env: Env, url: URL) {
-  if (!sameSite(req, url) || /HeadlessChrome|Playwright/i.test(req.headers.get("user-agent") ?? "")) return;
-  const ip = req.headers.get("cf-connecting-ip") ?? "";
-  if (/^(?:160\.79\.10[4-9]|160\.79\.11[01]|153\.61\.20[89]|153\.61\.21\d|153\.61\.22[0-3])\./.test(ip)) return;
+  if (!fromSomebody(req, url)) return;
   const data = await body(req, 16_384);
   if (!data) return;
   const { device, session, lang, source } = data;
@@ -5066,43 +5089,55 @@ const ACCOUNT_RE = /^[A-Za-z0-9_-]{4,40}$/;
 /** What a phone only looks at, though it's sent as a POST: the orders, shops and goods it remembers aren't for an address. */
 const LOOKS = new Set(["api/goods/look", "api/coupons/look", "api/shops/news", "api/orders/mine", "api/orders/account", "api/bookings/mine", "api/customs/mine", "api/foryou"]);
 
+async function served(req: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
+  const url = new URL(req.url);
+  if (url.pathname !== BASE && !url.pathname.startsWith(`${BASE}/`)) return plain("not found", 404);
+  const parts = url.pathname.slice(BASE.length).split("/").filter(Boolean).map(unescaped);
+  // a picture of the goods: /tuan/img/<id>, /tuan/img/<id>/m for the medium one (cards and tiles), /tuan/img/<id>/s for the small one
+  if (parts[0] === "img") {
+    const [, id, size] = parts;
+    if ((req.method !== "GET" && req.method !== "HEAD") || !PHOTO_RE.test(id ?? "") || parts.length > 3 || (parts.length === 3 && size !== "s" && size !== "m")) return plain("not found", 404);
+    return servePhoto(req, env, ctx, id, size === "s" ? "s" : size === "m" ? "m" : "l");
+  }
+  // 出错了我们自己知道 (T135): a page that broke on somebody's phone
+  if (url.pathname === `${BASE}/api/oops` && req.method === "POST") {
+    if (await mayPass(env.WRITES, whereFrom(req))) await heard(req, env, url).catch((e) => missed("fault told", e));
+    return new Response(null, { status: 204 });
+  }
+  if (url.pathname === `${BASE}/api/e` && req.method === "POST") {
+    if (await mayPass(env.WRITES, whereFrom(req))) await beacon(req, env, url).catch((e) => missed("event batch", e, "failed"));
+    return new Response(null, { status: 204 });
+  }
+  if (parts[0] !== "api") return stays(req, held(req, url, await reading(env.DB, (DB) => page(req, { ...env, DB }, url, parts))));
+  // the guard at the door (site/worker/guard.ts): how often one network may ask, and change something
+  const net = whereFrom(req);
+  if (!(await mayPass(env.ASKS, net)) || (req.method !== "GET" && !(await mayPass(env.WRITES, net)))) return tooFast();
+  const answer = async (DB: D1Database) => {
+    const res = await api(req, { ...env, DB }, ctx, url, parts.slice(1));
+    const saved = res.ok && req.method === "POST" ? savedBy(parts.slice(1), answered.get(res)) : null;
+    if (saved) await afterwards(ctx, sayAfter(env, saved));
+    // (a shop's own people read what they wrote; a visitor to an example shop's back office, what it says in their language)
+    if (parts[1] === "admin" || parts[1] === "owner" || parts[1] === "push" || (parts[1] === "my" && !lookSlug(tokenOf(req) ?? ""))) return sealed(res);
+    return sealed(await worded(DB, res));
+  };
+  try {
+    if (req.method === "GET") return await reading(env.DB, answer);
+    // (what's sent is read once: the tables are looked at first)
+    await ensureSchema(env.DB);
+    return await answer(LOOKS.has(parts.join("/")) ? together(env.DB) : env.DB);
+  } catch (e) {
+    missed(`${req.method} ${apiRoute(parts)}`, e, errorKind(e));
+    return refuse("failed");
+  }
+}
+
 export default {
   // (ctx is optional for the tests, which call fetch without one)
   async fetch(req: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
-    const url = new URL(req.url);
-    if (url.pathname !== BASE && !url.pathname.startsWith(`${BASE}/`)) return plain("not found", 404);
-    const parts = url.pathname.slice(BASE.length).split("/").filter(Boolean).map(unescaped);
-    // a picture of the goods: /tuan/img/<id>, /tuan/img/<id>/m for the medium one (cards and tiles), /tuan/img/<id>/s for the small one
-    if (parts[0] === "img") {
-      const [, id, size] = parts;
-      if ((req.method !== "GET" && req.method !== "HEAD") || !PHOTO_RE.test(id ?? "") || parts.length > 3 || (parts.length === 3 && size !== "s" && size !== "m")) return plain("not found", 404);
-      return servePhoto(req, env, ctx, id, size === "s" ? "s" : size === "m" ? "m" : "l");
-    }
-    if (url.pathname === `${BASE}/api/e` && req.method === "POST") {
-      if (await mayPass(env.WRITES, whereFrom(req))) await beacon(req, env, url).catch(() => console.error("tuan event batch failed"));
-      return new Response(null, { status: 204 });
-    }
-    if (parts[0] !== "api") return stays(req, held(req, url, await reading(env.DB, (DB) => page(req, { ...env, DB }, url, parts))));
-    // the guard at the door (site/worker/guard.ts): how often one network may ask, and change something
-    const net = whereFrom(req);
-    if (!(await mayPass(env.ASKS, net)) || (req.method !== "GET" && !(await mayPass(env.WRITES, net)))) return tooFast();
-    const answer = async (DB: D1Database) => {
-      const res = await api(req, { ...env, DB }, ctx, url, parts.slice(1));
-      const saved = res.ok && req.method === "POST" ? savedBy(parts.slice(1), answered.get(res)) : null;
-      if (saved) await afterwards(ctx, sayAfter(env, saved));
-      // (a shop's own people read what they wrote; a visitor to an example shop's back office, what it says in their language)
-      if (parts[1] === "admin" || parts[1] === "owner" || parts[1] === "push" || (parts[1] === "my" && !lookSlug(tokenOf(req) ?? ""))) return sealed(res);
-      return sealed(await worded(DB, res));
-    };
-    try {
-      if (req.method === "GET") return await reading(env.DB, answer);
-      // (what's sent is read once: the tables are looked at first)
-      await ensureSchema(env.DB);
-      return await answer(LOOKS.has(parts.join("/")) ? together(env.DB) : env.DB);
-    } catch (e) {
-      console.error("tuan", req.method, apiRoute(parts), errorKind(e));
-      return refuse("failed");
-    }
+    const res = await served(req, env, ctx);
+    // (what failed on the way and was gone round is counted, once the answer's out: T135)
+    if (anyMissed()) await afterwards(ctx, saveMissed(env.DB, Date.now()));
+    return res;
   },
 
   // every ten minutes (wrangler.jsonc): mail for orders that came in while a group buy's half hour was running
@@ -5112,56 +5147,58 @@ export default {
       // One ten-minute tick per day. Manual runs also sweep expired events.
       const daily = !_event.scheduledTime || _event.scheduledTime % 86_400_000 < 600_000;
       if (daily) {
-        await expireEvents(env.DB, Date.now()).catch(() => console.error("tuan event cleanup failed"));
-        await expireTerms(env.DB, Date.now()).catch(() => console.error("tuan search cleanup failed"));
-        await expireTop(env.DB, Date.now()).catch(() => console.error("tuan top cleanup failed"));
-        await expireRuns(env.DB, Date.now()).catch(() => console.error("tuan runs cleanup failed"));
-        await expireWaits(env.DB, Date.now()).catch(() => console.error("tuan waits cleanup failed"));
-        await expireSeats(env.DB, Date.now()).catch(() => console.error("tuan seats cleanup failed"));
+        await expireEvents(env.DB, Date.now()).catch((e) => missed("event cleanup", e, "failed"));
+        await expireTerms(env.DB, Date.now()).catch((e) => missed("search cleanup", e, "failed"));
+        await expireTop(env.DB, Date.now()).catch((e) => missed("top cleanup", e, "failed"));
+        await expireRuns(env.DB, Date.now()).catch((e) => missed("runs cleanup", e, "failed"));
+        await expireWaits(env.DB, Date.now()).catch((e) => missed("waits cleanup", e, "failed"));
+        await expireFaults(env.DB, Date.now()).catch((e) => missed("faults cleanup", e, "failed"));
+        await expireSeats(env.DB, Date.now()).catch((e) => missed("seats cleanup", e, "failed"));
         // 示例店不过期: their group buys, 定时开团 and sales move forward (src/server/demo.ts)
-        await freshenDemos(env.DB, Date.now()).catch(() => console.error("tuan demo refresh failed"));
+        await freshenDemos(env.DB, Date.now()).catch((e) => missed("demo refresh", e, "failed"));
         // (and the orders visitors placed there a week ago and more go: Steve, 2026-12-20)
-        await clearDemoVisits(env.DB, Date.now()).catch(() => console.error("tuan demo clearing failed"));
-        await clearDemoBookings(env.DB, Date.now() - 7 * 86_400_000).catch(() => console.error("tuan demo bookings failed"));
-        await clearDemoLine(env.DB, Date.now() - 7 * 86_400_000).catch(() => console.error("tuan demo line failed"));
-        await clearDemoCustoms(env.DB, Date.now() - 7 * 86_400_000).catch(() => console.error("tuan demo customs failed"));
+        await clearDemoVisits(env.DB, Date.now()).catch((e) => missed("demo clearing", e, "failed"));
+        await clearDemoBookings(env.DB, Date.now() - 7 * 86_400_000).catch((e) => missed("demo bookings", e, "failed"));
+        await clearDemoLine(env.DB, Date.now() - 7 * 86_400_000).catch((e) => missed("demo line", e, "failed"));
+        await clearDemoCustoms(env.DB, Date.now() - 7 * 86_400_000).catch((e) => missed("demo customs", e, "failed"));
       }
       // 休息几天 (T112): whose days off end today, told once, at four in the afternoon (23:00 UTC), in time to take one more
-      if (_event.scheduledTime && Math.floor((_event.scheduledTime % 86_400_000) / 600_000) === 138) await remindBack(env, _event.scheduledTime).catch((e) => console.error("tuan back tomorrow", e));
+      if (_event.scheduledTime && Math.floor((_event.scheduledTime % 86_400_000) / 600_000) === 138) await remindBack(env, _event.scheduledTime).catch((e) => missed("back tomorrow", e));
       // 热门 15: the best sellers, counted once a day, and each hour there's been an order while a month isn't a busy one
-      if (daily || _event.scheduledTime % 3_600_000 < 600_000) await countBest(env.DB, Date.now(), !daily).catch((e) => console.error("tuan best sellers", e));
+      if (daily || _event.scheduledTime % 3_600_000 < 600_000) await countBest(env.DB, Date.now(), !daily).catch((e) => missed("best sellers", e));
       // 每天自动补 (T126): the first run of the day, on Vancouver's clock, puts back what's made every morning
-      await fillDaily(env.DB, Date.now()).catch((e) => console.error("tuan daily stock", e));
+      await fillDaily(env.DB, Date.now()).catch((e) => missed("daily stock", e));
       await flush(env, Date.now());
       // 预约提醒: booked times within the hour, any time of day (an order's own words)
-      const slots = (await remindSlots(env, Date.now()).catch((e) => (console.error("tuan slots soon", e), 10)))
+      const slots = (await remindSlots(env, Date.now()).catch((e) => (missed("slots soon", e), 10)))
         // (在线预约, T80: a booking an hour away, the same)
-        + (await remindBookings(env, Date.now(), 10).catch((e) => (console.error("tuan bookings soon", e), 10)))
+        + (await remindBookings(env, Date.now(), 10).catch((e) => (missed("bookings soon", e), 10)))
         // (有位告诉我, T128: a place freed up for a time somebody waits for)
-        + (await tellSeats(env, Date.now(), 10).catch((e) => (console.error("tuan seats", e), 10)));
+        + (await tellSeats(env, Date.now(), 10).catch((e) => (missed("seats", e), 10)));
       // 开团提醒: the group buys put up ahead that open now, any time of day too. A run that told of
       // one leaves what can wait (below) to the next: a run may make only so many requests of its own
-      const opened = await remindOpens(env, Date.now()).catch((e) => (console.error("tuan opens", e), 0));
+      const opened = await remindOpens(env, Date.now()).catch((e) => (missed("opens", e), 0));
       // Arrival retries share this tick's push budget with booked slots and openings.
-      const arrivals = await tellArrived(env, Date.now(), undefined, PUSH_SENDS_MAX - slots - opened).catch((e) => (console.error("tuan arrivals", e), PUSH_SENDS_MAX));
+      const arrivals = await tellArrived(env, Date.now(), undefined, PUSH_SENDS_MAX - slots - opened).catch((e) => (missed("arrivals", e), PUSH_SENDS_MAX));
       // 早上一条 (T119): from eight, what's due today; a run that has told many others leaves it to the next
-      if (slots + opened + arrivals <= 10) await tellMornings(env, Date.now()).catch((e) => console.error("tuan mornings", e));
+      if (slots + opened + arrivals <= 10) await tellMornings(env, Date.now()).catch((e) => missed("mornings", e));
       // 商家的话 (T82): what shops wrote and nobody has put into the other language yet, two shops a run
-      if (!slots && !opened && !arrivals) await sayDue(env, Date.now(), 2).catch((e) => console.error("tuan words", e));
+      if (!slots && !opened && !arrivals) await sayDue(env, Date.now(), 2).catch((e) => missed("words", e));
       // 收藏提醒 and 上新提醒: the goods and the shops phones kept, a few each run, by day only (what
       // comes in the night waits for the morning); a failure here doesn't stop the mail, nor the mail this
       if (byDay(Date.now()) && !opened && !arrivals) {
         // 到货告诉我 (T126): the goods somebody waited for that are back, from the same few phones a run
-        const back = await tellBack(env, Date.now(), KEEPERS_PER_RUN).catch((e) => (console.error("tuan back in stock", e), KEEPERS_PER_RUN));
-        await tellKeepers(env, Date.now(), KEEPERS_PER_RUN - back).catch((e) => console.error("tuan kept goods", e));
-        await tellShopKeepers(env, Date.now()).catch((e) => console.error("tuan kept shops", e));
+        const back = await tellBack(env, Date.now(), KEEPERS_PER_RUN).catch((e) => (missed("back in stock", e), KEEPERS_PER_RUN));
+        await tellKeepers(env, Date.now(), KEEPERS_PER_RUN - back).catch((e) => missed("kept goods", e));
+        await tellShopKeepers(env, Date.now()).catch((e) => missed("kept shops", e));
         // 商家发券: the coupons shops sent, told by day like the rest of what isn't an order's own
-        await tellGifts(env, Date.now()).catch((e) => console.error("tuan gifts", e));
+        await tellGifts(env, Date.now()).catch((e) => missed("gifts", e));
         // 评价提醒: orders in their buyers' hands a few hours, asked about once
-        const asked = await askReviews(env, Date.now()).catch((e) => (console.error("tuan review ask", e), REVIEW_PHONES_PER_RUN));
+        const asked = await askReviews(env, Date.now()).catch((e) => (missed("review ask", e), REVIEW_PHONES_PER_RUN));
         // (T100: and visits that are over, with what's left of the same few phones a run)
-        await askVisits(env, Date.now(), REVIEW_PHONES_PER_RUN - asked).catch((e) => console.error("tuan visit ask", e));
+        await askVisits(env, Date.now(), REVIEW_PHONES_PER_RUN - asked).catch((e) => missed("visit ask", e));
       }
+      if (anyMissed()) await saveMissed(env.DB, Date.now()).catch(() => undefined);
     })();
     if (ctx) ctx.waitUntil(run);
     await run;

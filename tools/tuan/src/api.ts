@@ -40,6 +40,7 @@ import type { Pulse } from "./engine/pulse";
 import type { SeatWanted } from "./engine/seats";
 import type { StockGood } from "./engine/stock";
 import type { BareGood } from "./engine/pictures";
+import type { FaultSeen } from "./engine/faults";
 import type { Applied, Coupon, Deal, SpendDeal } from "./engine/deals";
 import type { WordKind } from "./engine/words";
 import type { Multi } from "./engine/multi";
@@ -1509,6 +1510,11 @@ export interface OwnerTask {
   href: string;
   since: number;
   ageMs: number;
+}
+
+/** 出错的地方 (T135), for the site's owner: what broke, the latest first. */
+export interface FaultsPage {
+  faults: FaultSeen[];
 }
 
 export interface OwnerTasks {

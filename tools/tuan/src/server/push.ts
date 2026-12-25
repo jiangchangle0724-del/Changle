@@ -13,6 +13,7 @@ import { backMessage, giftMessage, GOODS_PER_PHONE, keptMessage, morningMessage,
 import { OPENS_EARLY_MS, OPENS_PER_PHONE, OPENS_PHONES_PER_RUN } from "../engine/opens";
 import type { OfferBook } from "../engine/types";
 import { lineIn } from "../engine/words";
+import { missed } from "./faults";
 import { backTomorrow, loadBook, lookGoods, markGiftsTold, markReviewsAsked, markSlotsTold, markVisitsAsked, membersOf, opensDue, ordersOf, promoPhones, reviewsDue, slotsSoon, untoldGifts, visitsDue } from "./store";
 import { vancouverDay } from "../engine/time";
 import { demoGoods } from "./demo";
@@ -290,7 +291,7 @@ export async function tellArrived(env: Env, now: number, offerId?: string, limit
  */
 export async function sendPushes(env: Env, sends: readonly Send[], now: number, urgent = false): Promise<void> {
   const once = [...new Map(sends.map((send) => [send.sub.endpoint, send])).values()].slice(0, PUSH_SENDS_MAX);
-  if (sends.length > PUSH_SENDS_MAX) console.error("tuan push: more phones than one go takes", sends.length);
+  if (sends.length > PUSH_SENDS_MAX) missed("push: more phones than one go takes", "", sends.length);
   await deliver(env, once, now, urgent);
 }
 
@@ -329,11 +330,11 @@ async function deliver(env: Env, made: readonly (Send & { id?: number })[], now:
         if (res.status === 404 || res.status === 410) gone.push(sub.endpoint);
         else if (!res.ok) {
           if (id !== undefined) retry.add(id);
-          console.error("tuan push", res.status, new URL(sub.endpoint).host);
+          missed(`push ${res.status} ${new URL(sub.endpoint).host}`);
         }
       } catch (e) {
         if (id !== undefined) retry.add(id);
-        console.error("tuan push", e);
+        missed("push", e);
       }
     }),
   );
