@@ -123,6 +123,13 @@ export async function back(host) {
     const drink = host.getByRole("button", { name: /我喝了|做到了|完成了|I drank|Done it/ });
     if (await drink.count()) await drink.last().click({ timeout: 1500 }).catch(() => {});
     await host.waitForTimeout(500);
+    // (a glass on the forehead has the whole screen, 大厅 under it: its arrow first)
+    const seen = await pressable(host).catch(() => []);
+    const arrow = seen.find((t) => /^(返回|Back|先不走了|Not this time)$/.test(t.text));
+    if (arrow && !seen.some((t) => /^(回?大厅|Home|Back to the home page)$/.test(t.text))) {
+      await host.touchscreen.tap(arrow.x, arrow.y).catch(() => {});
+      await host.waitForTimeout(700);
+    }
     await host.getByRole("button", { name: /^回大厅|^Back to the home page|^Home$/ }).first().click({ timeout: 4000 }).catch(() => {});
     await host.waitForTimeout(700);
     const table = host.getByRole("button", { name: /带大家一起回|Bring everyone back/ });
@@ -136,7 +143,7 @@ export async function back(host) {
 /* ---------------- looking and pressing ---------------- */
 
 /** What a finger could press right now: on top, in sight, switched on. */
-const pressable = (page) =>
+export const pressable = (page) =>
   page.evaluate(() => {
     const W = innerWidth;
     const H = innerHeight;
