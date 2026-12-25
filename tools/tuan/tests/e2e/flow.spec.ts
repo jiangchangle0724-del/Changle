@@ -1730,9 +1730,11 @@ test.describe("T42 · this week's pickups", () => {
     await expect(page.locator(".slip")).toContainText("Pickup from 11:00");
     await expect(page.locator(".slip")).toContainText("2 slots left");
     await dock(page).getByRole("button", { name: "Buy now" }).click();
-    // On Saturday both today and next Saturday can be offered.
+    // On Saturday both today and next Saturday can be offered. (T157: with one time a day, its day is all there is to pick, and its hours are said)
+    await expect(page.locator(".slot")).toHaveCount(0);
     await page.locator(".slot-day").last().click();
-    await page.locator(".slot", { hasText: "11:00–11:30" }).click();
+    await expect(page.locator(".slot-day").last()).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator(".checkout-part", { has: page.locator(".slot-days") }).getByRole("status")).toContainText(/11:00.*11:30/);
     await typeWho(page, "Sky", "6045550167");
     await send(page);
     await expect(page).toHaveURL(ORDER_URL);
