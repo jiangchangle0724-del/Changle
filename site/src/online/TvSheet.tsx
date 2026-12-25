@@ -8,6 +8,7 @@ import type { SeatView } from "../shared/protocol";
 import { useStore } from "../store";
 import { CodeBoxes } from "./CodeBoxes";
 import { showOn } from "./config";
+import { useBeTv } from "./beTv";
 import { howToMirror } from "./mirror";
 import { useRoom } from "./RoomContext";
 import { readScan } from "./scan";
@@ -170,12 +171,15 @@ export function TvSheet({ open, onClose }: { open: boolean; onClose: () => void 
   const { room, me, isHost, act } = useRoom();
   const { lang } = useStore();
   const zh = lang === "zh";
+  const beTv = useBeTv();
   if (!room) return null;
   const mine = room.seats.find((s) => s.id === me);
   const phones = isHost ? room.seats : mine ? [mine] : [];
   const pick = (s: SeatView) => {
     sfx.tap();
     haptic(10);
+    // (the DJ booth's big screen is its speaker, a page of its own: this phone goes straight there)
+    if (s.id === me && !s.watch && room.game?.id === "dj") return beTv();
     act(s.id === me ? { a: "watch", on: !s.watch } : { a: "watch", pid: s.id, on: !s.watch });
   };
   return (

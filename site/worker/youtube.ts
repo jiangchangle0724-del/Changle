@@ -4,7 +4,8 @@
  * phones, from the edge:
  *
  *   GET /api/yt/info?id=VIDEO      a link's video by its id: title and channel (YouTube's oEmbed, no key)
- *                              and, with the key, its length (one unit)
+ *                              and, with the key, its length (one unit). One that can't play here: 404,
+ *                              { error, why, t, a }, `why` as in shared/dj/youtube.ts `YtNo` (Dec 24)
  *   GET /api/yt/search?q=WORDS     up to 6 videos that can be embedded (the YouTube Data API: needs the
  *                              owner's YOUTUBE_API_KEY, a Cloudflare secret; { nokey: true } without it,
  *                              { quota: true } once the key's searches for the day are used up)
@@ -28,7 +29,7 @@
  * the rest say how long they are (可惜没如果's first hit was a twelve-minute film).
  */
 import { otherList } from "./playlists";
-import { hitsOf, listHitsOf, playableOf, songQueries, timed, tracksOf, unescape, YT_ID, YT_LIST, type YtHit } from "../src/shared/dj/youtube";
+import { hitsOf, listHitsOf, playableOf, songQueries, timed, tracksOf, unescape, whyNot, YT_ID, YT_LIST, type YtHit, type YtNo } from "../src/shared/dj/youtube";
 
 const clip = (s: unknown, n: number) => (typeof s === "string" ? unescape(s).replace(/\s+/g, " ").trim().slice(0, n) : "");
 
@@ -71,14 +72,23 @@ export async function youtube(path: string, url: URL, env: Env, ctx: ExecutionCo
     const hit = await cache.match(key);
     if (hit) return hit;
     const r = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${id}`)}`);
-    // (a private, removed or unembeddable video has no oEmbed)
-    if (!r.ok) return send({ error: "none" }, 404);
-    const d = (await r.json()) as { title?: unknown; author_name?: unknown };
-    const it: YtHit = { id, t: clip(d.title, 120), a: clip(d.author_name, 80) };
-    // (it has one, and still can't play here: kept from Canada, or for signed-in adults)
-    const [can] = env.YOUTUBE_API_KEY ? await lookedAt(env, [it]) : [it];
-    const res = can ? send(can) : send({ error: "none" }, 404);
-    if (can) ctx.waitUntil(cache.put(key, res.clone()));
+    const d = r.ok ? ((await r.json()) as { title?: unknown; author_name?: unknown }) : null;
+    let it: YtHit = { id, t: clip(d?.title, 120), a: clip(d?.author_name, 80) };
+    // (a private, removed or unembeddable video has no oEmbed: 401 for one its owner keeps to YouTube)
+    let no: YtNo | null = d ? null : r.status === 401 ? "site" : "gone";
+    // (it may have one, and still not play here: kept from Canada, or for signed-in adults)
+    const st = env.YOUTUBE_API_KEY ? await dataApi(env, "videos", { part: "snippet,status,contentDetails", id }) : null;
+    if (st?.ok) {
+      no = whyNot(st.data, id, HERE) ?? no;
+      const about = (st.data as { items?: { snippet?: { title?: unknown; channelTitle?: unknown } }[] }).items?.[0]?.snippet;
+      if (!it.t) it = { id, t: clip(about?.title, 120), a: clip(about?.channelTitle, 80) };
+      const s = playableOf(st.data, HERE).get(id);
+      if (s) it = { ...it, s };
+    }
+    // (it can't: why, and its name, so the phone can look for the same song somewhere it can)
+    if (no || !it.t) return send({ error: "none", why: no ?? "gone", ...(it.t ? { t: it.t, a: it.a } : {}) }, 404);
+    const res = send(it);
+    ctx.waitUntil(cache.put(key, res.clone()));
     return res;
   }
   const q = (url.searchParams.get("q") ?? "").trim().slice(0, 100);

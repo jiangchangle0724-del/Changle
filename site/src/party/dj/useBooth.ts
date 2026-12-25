@@ -615,6 +615,14 @@ export function useBooth({
     const id = window.setInterval(() => {
       const t = speaker.ctx.currentTime;
       const p = performance.now();
+      // (a song's video has an iPhone's sound: this one stopped under it is as it should be)
+      if (speaker.lent) {
+        last = t;
+        still = off = marks.length = 0;
+        stuck.current = false;
+        setStopped(false);
+        return;
+      }
       const looking = document.visibilityState === "visible";
       still = speaker.running && looking && t === last ? still + 1 : 0;
       last = t;
@@ -641,7 +649,7 @@ export function useBooth({
     const sp = booth.speaker;
     // (one tap is a touch and a click: once)
     const t = performance.now();
-    if (!sp || t - lastWake.current < WAKE_ONCE_MS) return;
+    if (!sp || sp.lent || t - lastWake.current < WAKE_ONCE_MS) return;
     lastWake.current = t;
     wakes.current += 1;
     if ((sp.ctx.state as string) === "interrupted" || stuck.current || tried.current > 0) renew(booth);

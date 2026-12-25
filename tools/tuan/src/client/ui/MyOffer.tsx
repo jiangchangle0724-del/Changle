@@ -437,6 +437,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       key={order.code}
       detail={detail}
       whole={alone !== null}
+      headed={grouped && !detail}
       order={order}
       warning={conflicts.get(order.code)}
       place={placeName(order)}
@@ -1501,6 +1502,7 @@ function changedLine(row: AmountChange): string {
 function OrderCard({
   detail,
   whole,
+  headed,
   order,
   warning,
   place,
@@ -1531,6 +1533,8 @@ function OrderCard({
   detail: boolean;
   /** on a page of its own: everything it can do is out */
   whole: boolean;
+  /** in the list by time: its time stands over it already */
+  headed: boolean;
   order: BookedOrder;
   warning?: string;
   place: string;
@@ -1664,7 +1668,7 @@ function OrderCard({
         {!brief && order.point?.address && <Lines text={order.point.address} />}
         {exact && !gone && order.pickedAt === null && (order.status === "new" || detail || whole) && <p class="hint">{t(order.status === "new" ? "doorNotYet" : "doorTold")}</p>}
         {!slot && (order.point?.hours || order.rule?.hours) && <p class="hint">{order.point?.hours || order.rule?.hours}</p>}
-        {slot && (
+        {slot && !(brief && headed) && (
           <p class="order-slot">
             <IconClock size={14} />
             {slotWords(slot)}

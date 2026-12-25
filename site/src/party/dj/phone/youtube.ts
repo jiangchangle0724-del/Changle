@@ -5,7 +5,8 @@
  */
 import { ROOMS_URL } from "../../../online/config";
 import type { ListFrom, NamedSong } from "../../../shared/dj/playlists";
-import type { YtHit } from "../../../shared/dj/youtube";
+import { tidy } from "./songs";
+import { songQueries, type YtHit, type YtNo } from "../../../shared/dj/youtube";
 
 const base = () => ROOMS_URL.replace(/^ws/, "http");
 
@@ -20,13 +21,32 @@ export function karaoke(words: string): string {
   return `${w} ${/\p{Script=Han}/u.test(w) ? "KTV" : "karaoke"}`;
 }
 
-/** A video's title and channel, or null for a real missing video. Network failures reject. */
-export async function ytInfo(id: string): Promise<YtHit | null> {
+/** A video that can't play on the TV: why, and its name when YouTube says it (the same song may play from another). */
+export type YtNot = { no: YtNo; t: string; a: string };
+export const cant = (x: YtHit | YtNot): x is YtNot => "no" in x;
+
+/** A video's title and channel, or why it can't play on the TV. Network failures reject. */
+export async function ytInfo(id: string): Promise<YtHit | YtNot> {
   const r = await fetch(`${base()}/api/yt/info?id=${encodeURIComponent(id)}`);
-  if (r.status === 404) return null;
-  if (!r.ok) throw new Error("YouTube info unavailable");
-  const d = (await r.json()) as YtHit;
-  return d && d.id === id && d.t ? d : null;
+  if (!r.ok && r.status !== 404) throw new Error("YouTube info unavailable");
+  const d = (await r.json().catch(() => null)) as (Partial<YtHit> & { why?: YtNo }) | null;
+  if (r.ok && d && d.id === id && d.t) return d as YtHit;
+  return { no: d?.why ?? "gone", t: d?.t ?? "", a: d?.a ?? "" };
+}
+
+/** Said to whoever pasted it. */
+export const NOT_HERE: Record<YtNo, { zh: string; en: string }> = {
+  age: { zh: "YouTube 只给登录的成年人看这个视频，电视上放不了", en: "YouTube only shows this video to signed-in adults, so the TV can't play it" },
+  country: { zh: "这个视频在加拿大看不了", en: "This video isn't available in Canada" },
+  site: { zh: "上传的人只让它在 YouTube 上放，电视上放不了", en: "Its owner only lets it play on YouTube, so the TV can't" },
+  gone: { zh: "这个视频没有了，或者是私人的。换一个链接试试", en: "This video is gone, or private. Try another link" },
+};
+/** What to look for instead: who sings it and the song, by the video's name (a song's name in quotes is the song). */
+export function sameSong(x: YtNot): string {
+  const [whole = "", short = whole] = songQueries(x.t, x.a);
+  const quoted = /["“](.{2,60}?)["”]/.exec(x.t)?.[1];
+  if (quoted) return `${tidy({ id: "", t: "-", a: x.a }).a} ${quoted}`.trim();
+  return short.length < whole.length ? short : whole;
 }
 
 /**

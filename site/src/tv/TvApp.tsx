@@ -1,5 +1,5 @@
 import { Crown, Maximize, Minimize, Smartphone, Volume2, VolumeX } from "lucide-react";
-import { lazy, Suspense, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { GAME_BY_ID, type GameId } from "../games/registry";
 import { track } from "../lib/track";
 import { holdBackground, startBackground, stopBackground } from "../lib/music";
@@ -127,11 +127,13 @@ function TvScreen({ create, back, onFresh, onJoin, onAgain }: { create: boolean;
   }, [stopped]);
   // the DJ's night on here: the table this screen goes back to, till it's over (`lastShown`)
   const night = room?.game?.id === "dj" ? (room.game.phase === "end" ? "over" : "on") : null;
+  // (left on purpose: a slow TV takes a moment to open the hall, and kept the table again meanwhile)
+  const off = useRef(false);
   useEffect(() => {
     if (!night) return;
     if (night === "over") return saveShown(null);
     saveShown(code);
-    const id = window.setInterval(() => saveShown(code), SHOWN_MS);
+    const id = window.setInterval(() => !off.current && saveShown(code), SHOWN_MS);
     return () => window.clearInterval(id);
   }, [night, code]);
   // once the table is up, a reload of this page comes back to the same table
@@ -188,6 +190,7 @@ function TvScreen({ create, back, onFresh, onJoin, onAgain }: { create: boolean;
   const [way, setWay] = useState<Way | null>(null);
   const live = !!room && !stopped;
   const take = (w: Way) => {
+    off.current = true;
     saveShown(null);
     if (w === "exit") return toHall();
     full.leave();

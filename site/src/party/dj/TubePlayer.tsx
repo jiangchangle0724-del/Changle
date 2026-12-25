@@ -2,6 +2,7 @@ import { Hand, Loader2, Pause } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { onAir } from "../../shared/dj/deck";
 import type { DjView } from "../../shared/protocol";
+import { appleTouch } from "./device";
 import type { Speaker } from "./speaker/speaker";
 import { loadYt, Tube, type TubeStatus } from "./tube";
 import { EmptyState } from "../../ui/EmptyState";
@@ -42,6 +43,7 @@ export function TubePlayer({
   len,
   place,
   hand,
+  sounds,
   stopped = false,
   low = false,
 }: {
@@ -61,6 +63,8 @@ export function TubePlayer({
   place: (id: string, at: number, was: number) => void;
   /** someone paused the video at this screen, or played it on: the room, and every phone's player, with it */
   hand: (on: boolean) => void;
+  /** a song's video is heard here now, or isn't any more */
+  sounds?: (on: boolean) => void;
   /** this page's own sound stopped (a phone's screen locked, a call): it wants a tap too */
   stopped?: boolean;
   /** the song's sound down under something else (the year's last seconds) */
@@ -178,6 +182,8 @@ export function TubePlayer({
       window.setTimeout(() => {
         const at = document.activeElement;
         if (!(at instanceof HTMLIFrameElement) || !slot.current?.contains(at)) return;
+        // (a click on it: a stop right now is theirs, tube.ts)
+        tube.current?.touched();
         at.blur();
         window.focus();
         window.dispatchEvent(new PointerEvent("pointermove"));
@@ -281,10 +287,23 @@ export function TubePlayer({
     else if (!fileSong) speaker.giveWay(false, 0.8);
   }, [held, speaker, fileSong]);
 
+  const said = useRef(sounds);
+  said.current = sounds;
+  useEffect(() => said.current?.(status === "playing"), [status]);
+  useEffect(() => () => said.current?.(false), []);
+  // an iPhone's or iPad's one sound is the video's while it plays (speaker.ts `lend`)
+  const theirs = appleTouch() && (status === "playing" || status === "starting" || status === "ad");
+  useEffect(() => {
+    if (!speaker) return;
+    speaker.lend(theirs);
+    return () => speaker.lend(false);
+  }, [speaker, theirs]);
+
   // this browser wants a tap on the video (Safari, an iPhone: the night's first song), or this
   // page's sound stopped: the room keeps it, the phones say so (said again whenever the room has it
   // otherwise)
-  const wants = stopped || status === "tap" || (status === "ready" && !armed && !!(next || target));
+  // (a song that's heard needs no tap, whatever this page's own sound, quiet under it, is doing)
+  const wants = (stopped && status !== "playing") || status === "tap" || (status === "ready" && !armed && !!(next || target));
   const roomTap = !!d.tap;
   useEffect(() => {
     if (wants !== roomTap) latest.current.tap(wants);

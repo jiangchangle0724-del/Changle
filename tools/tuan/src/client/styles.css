@@ -866,6 +866,20 @@ textarea {
 .hero-offer h1 {
   font-size: var(--text-2xl);
 }
+/* a group buy's: whose it is, and how many are in at the row's end */
+.hero-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: var(--space-3);
+}
+.hero-top > .shop-name {
+  min-width: 0;
+}
+.page-offer:not(.page-cover) > .hero {
+  padding-top: 0;
+}
 .hero > * + * {
   margin-top: var(--space-3);
 }
@@ -936,9 +950,6 @@ a.shop-name {
   color: var(--color-text);
   font-size: var(--text-sm);
   font-weight: 700;
-}
-.joined > svg {
-  color: var(--color-text-2);
 }
 .joined-faces {
   display: flex;

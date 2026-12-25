@@ -16,6 +16,9 @@
  * tab made one of its own (WebKit bugs 283419, 276687): still "running", and nothing tells the page.
  * Stopped and started it is back, so that is done whenever nobody would hear it: as a game opens, when
  * the window has the focus again, and before the first sound after a while of silence (`refreshAudio`).
+ *
+ * An iPhone gives its sound to one of two pages at a time, a page inside this one too: while YouTube's
+ * player has it (打碟's big screen), ours isn't started at all, or its song would stop (`lendSound`).
  */
 
 export type Bus = { c: AudioContext; out: GainNode; verb: GainNode; music: GainNode; dry: GainNode };
@@ -93,6 +96,8 @@ function startKeepAlive() {
 
 const GESTURES = ["touchend", "pointerup", "click", "keydown"] as const;
 let armed = false;
+/** another page's player inside this one has the phone's sound (`lendSound`): ours keeps quiet */
+let lent = false;
 
 /** Who wants to know when sound can or can't play (the "tap for sound" line, the TV's gate). */
 const watchers = new Set<() => void>();
@@ -105,7 +110,7 @@ export function onAudioState(f: () => void) {
 }
 
 function onGesture() {
-  if (!enabled) return;
+  if (!enabled || lent) return;
   askForPlaybackSession();
   startKeepAlive();
   // the last tap couldn't bring this context back: a new one, made inside this tap so it may start
@@ -195,7 +200,7 @@ function park() {
  * `ms`. For a moment when nothing plays, or when somebody says there is no sound: a game's next round, say.
  */
 export function refreshAudio(ms = 400): Promise<void> {
-  if (!A || A.c.state !== "running" || !isIOS() || as === "play-and-record" || document.visibilityState === "hidden") return Promise.resolve();
+  if (lent || !A || A.c.state !== "running" || !isIOS() || as === "play-and-record" || document.visibilityState === "hidden") return Promise.resolve();
   const { c } = A;
   return settle(c.suspend().then(() => c.resume()), ms);
 }
@@ -222,6 +227,7 @@ function wake() {
   const now = Date.now();
   if (now - wakeAt < 300) return;
   wakeAt = now;
+  if (lent) return;
   askForPlaybackSession();
   if (!A || !enabled) return;
   const c = A.c;
@@ -280,6 +286,22 @@ export function unlockAudio() {
   onGesture();
 }
 
+/**
+ * On an iPhone or iPad: the sound is YouTube's player's from now on (打碟 on the phone that is the TV), ours stays
+ * stopped till it's given back. Steve on Dec 24, his iPhone on the TV: "为什么放一会会自动停下来": a tap on the
+ * page, the window's focus coming back, or the little sound of someone sitting down started ours again, the
+ * phone took the sound from the song, and the song stopped. Elsewhere both play, and nothing changes.
+ */
+export function lendSound(on: boolean) {
+  if (lent === on || (on && !isIOS())) return;
+  lent = on;
+  if (on) {
+    disarm();
+    park();
+  } else if (document.visibilityState === "visible") wake();
+  tell();
+}
+
 export function audioRunning() {
   return !!A && A.c.state === "running";
 }
@@ -290,7 +312,7 @@ export function audioRunning() {
  * game started silent until a tap). Any tap brings it back (the gestures armed above).
  */
 export function soundBlocked() {
-  return enabled && !!A && (A.c.state !== "running" || stale);
+  return enabled && !lent && !!A && (A.c.state !== "running" || stale);
 }
 
 /**
@@ -315,7 +337,7 @@ export function setEnabled(on: boolean) {
   if (!A) return;
   if (!on) {
     if (A.c.state === "running") void settle(A.c.suspend());
-  } else if (A.c.state !== "running") {
+  } else if (A.c.state !== "running" && !lent) {
     void settle(A.c.resume());
     arm();
   }
@@ -343,7 +365,7 @@ export function impulse(c: BaseAudioContext, seconds: number, decay: number) {
 }
 
 export function bus(): Bus | null {
-  if (!enabled || typeof window === "undefined") return null;
+  if (!enabled || lent || typeof window === "undefined") return null;
   try {
     if (!A) {
       const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -388,7 +410,7 @@ export function bus(): Bus | null {
       music.gain.value = 0.8;
       music.connect(out);
       c.onstatechange = () => {
-        if (c.state !== "running") arm();
+        if (c.state !== "running" && !lent) arm();
         tell();
       };
       A = { c, out, verb, music, dry };
