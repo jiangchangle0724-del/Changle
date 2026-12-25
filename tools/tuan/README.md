@@ -1891,6 +1891,18 @@ through its last day), amber with a megaphone. Its people still read one whose d
 (`MyShopPage.notice`), unticked, its words kept to hang again. Saved with the rest of the shop
 (`{ notice: { text, until } | null }`; left out, it stays as it is); one that doesn't hold is `notice` (400).
 
+## 袋子标签
+
+One label for each order, to stick on its bag (T142; `ui/LabelSheet.tsx`, `ui/labels.ts`, `src/engine/labels.ts`), as Shopify
+prints packing slips. 打印标签 is on the 分拣单 (one pickup point's orders, or all of them) and among a group buy's tools: only
+what's still to hand over. On a label: the order's number as large as it goes, whose it is and the last four of their phone
+(never more: a bag stands where anyone reads it), what's still owed or that it's paid, where and when it goes (a delivery's
+address), what's in the bag (a 套餐, each thing in it) and what the buyer wrote. Black on white. Three papers, the one picked
+kept on this phone: sheets of ten 2 by 4 inch labels (Avery 5163, 8163 and the like; a sheet partly used can be finished),
+the same on plain paper to cut apart, and a label printer's 4 by 6 inches, one to a page. All of it is drawn on the phone or
+the computer and saved as a PDF (`client/pdf.ts`, whose pages can be any size); in WeChat, which keeps no files, a page at a
+time as a picture. `PrintPages` (`ui/PosterView.tsx`) does the pages, the PDF and the way to send it, for 桌码's codes too.
+
 ## 送货路线
 
 A round of deliveries (T115, 2026-12-23, after Shopify's Local Delivery): 订单 says how many there are to bring and leads to

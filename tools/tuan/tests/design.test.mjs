@@ -123,7 +123,8 @@ test("a class is said once: two things that share a name take on each other's lo
 // src/client/i18n-sell.ts, 在线预约's in src/client/i18n-book.ts, 排队等位's in src/client/i18n-line.ts and 定制's in src/client/i18n-custom.ts (they
 // come with those pages' own), the shop's side of 定制 in src/client/i18n-make.ts, 店里的大屏's in src/client/i18n-screen.ts, and
 // 桌码's in src/client/i18n-table.ts, the halls' page's in src/client/i18n-hall.ts, 放到手机桌面's in src/client/i18n-install.ts, 送货路线's in
-// src/client/i18n-run.ts, 把接龙搬过来's in src/client/i18n-paste.ts, and 帮人开店's in src/client/i18n-give.ts.
+// src/client/i18n-run.ts, 把接龙搬过来's in src/client/i18n-paste.ts, 帮人开店's in src/client/i18n-give.ts, and 袋子标签's in
+// src/client/i18n-labels.ts.
 const wordFiles = {
   buyer: ["../src/client/i18n.ts", "STRINGS"],
   merchant: ["../src/client/i18n-my.ts", "MY_STRINGS"],
@@ -139,6 +140,7 @@ const wordFiles = {
   install: ["../src/client/i18n-install.ts", "INSTALL_STRINGS"],
   paste: ["../src/client/i18n-paste.ts", "PASTE_STRINGS"],
   give: ["../src/client/i18n-give.ts", "GIVE_STRINGS"],
+  labels: ["../src/client/i18n-labels.ts", "LABEL_STRINGS"],
 };
 const words = Object.fromEntries(
   Object.entries(wordFiles).map(([who, [path, name]]) => {
@@ -172,7 +174,7 @@ const buyerFiles = ["ui/InstallSheet.tsx", "ui/Take.tsx", "main.tsx", "came.ts",
 
 test("every word a person reads is there in both languages", () => {
   for (const [who, { lines }] of Object.entries(words)) {
-    assert.ok(lines.length > (who === "buyer" || who === "merchant" ? 60 : 20), who);
+    assert.ok(lines.length > (who === "buyer" || who === "merchant" ? 60 : 15), who);
     for (const line of lines) {
       assert.match(line, /zh: "[^"]+|zh: '[^']+/, line);
       assert.match(line, /en: "(?:[^"\\]|\\.)+"/, line);

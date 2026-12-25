@@ -36,7 +36,9 @@ import type { PosterParts } from "./poster";
 import { PosterView } from "./PosterView";
 import { posterHeading, posterItem, ShopPoster } from "./ShopPoster";
 import { XhsButton, XhsSheet } from "./XhsSheet";
-import { IconAgain, IconBox, IconChat, IconDots, IconDownload, IconEdit, IconEye, IconLink, IconLock, IconOpen, IconPhone, IconPoster } from "./icons-my";
+import { IconAgain, IconBox, IconChat, IconDots, IconDownload, IconEdit, IconEye, IconLink, IconLock, IconOpen, IconPhone, IconPoster, IconPrint } from "./icons-my";
+import { onBody } from "./onbody";
+import { useSoon } from "./soon";
 import { BackLink, offerState, useMerchant, onReturn, stateLine, stateWord, troubleOf, TroublePanel } from "./My";
 import { ding, DingRow } from "./ding";
 import { dingOn } from "../api";
@@ -540,6 +542,8 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   // their sheets count the orders still to hand over, not every one there has ever been
   const store = offer.kind === "store";
   const sheet = store && tab !== "orders" ? pendingOf(page) : page;
+  // 打印标签: a shop's own goods, the orders still to hand over
+  const unpicked = store ? pendingOf(page) : page;
   const cancellingOrder = page.orders.find((order) => order.code === cancelling) ?? null;
 
   // what an order's card opens: its weights, its tracking number, its timeline, the answer to its problem, cancelling it
@@ -730,6 +734,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
               <span>{t("editAgain")}</span>
             </a>
           )}
+          {handle && unpicked.summary.orders > 0 && <LabelsButton page={unpicked} tile />}
           {numbers && (
             <button type="button" class="act" onClick={() => (inWeChat() ? setElsewhere(true) : download(page))}>
               <IconDownload />
@@ -1380,6 +1385,26 @@ window.addEventListener("storage", (event) => {
   if (event.key === "tuan.myshop" && event.newValue) clearPacking(event.newValue);
 });
 
+/** 打印标签 (T142): a label for each bag, of one place or (`place` left out) of them all; the sheet is a script of its own. */
+function LabelsButton({ page, place, tile = false }: { page: MyOfferPage; place?: PlaceTotal; tile?: boolean }) {
+  const [part, setPart] = useState<typeof import("./LabelSheet") | null>(null);
+  const [lost, setLost] = useState(false);
+  const { coming, get } = useSoon(() => import("./LabelSheet"), !tile);
+  return (
+    <>
+      <button type="button" class={tile ? "act" : "btn btn-quiet btn-sm"} aria-busy={coming} onClick={() => {
+        setLost(false);
+        get(setPart, () => setLost(true));
+      }}>
+        <IconPrint size={tile ? 24 : 18} />
+        <span>{t("labelsButton")}</span>
+      </button>
+      {lost && <p class="problem" role="alert">{t("netDown")}</p>}
+      {part && onBody(<part.LabelSheet page={page} place={place} onClose={() => setPart(null)} />)}
+    </>
+  );
+}
+
 const stopKey = (place: PlaceTotal) => place.how + ":" + place.id;
 
 function PackingList({ page, now }: { page: MyOfferPage; now: number }) {
@@ -1441,7 +1466,10 @@ function PackingList({ page, now }: { page: MyOfferPage; now: number }) {
           </li>
         ))}
       </ul>
-      <CopyButton key={stopKey(place)} text={placeText(page, place)} label={t("copySheet")} />
+      <div class="row">
+        <CopyButton key={stopKey(place)} text={placeText(page, place)} label={t("copySheet")} />
+        <LabelsButton page={page} place={place} />
+      </div>
       <ol class="who">
         {orders.map(order => (
           <li key={order.code} data-packed={done(order) || undefined}>

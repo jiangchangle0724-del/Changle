@@ -42,7 +42,7 @@ const H = 1440;
 const PAD = 72;
 
 /** The page's own colours and fonts (tokens.css), as the canvas needs them: plain values. */
-function look() {
+export function look() {
   const app = document.getElementById("app") ?? document.documentElement;
   const css = getComputedStyle(app);
   const v = (name: string) => css.getPropertyValue(name).trim();
@@ -76,7 +76,7 @@ function addressLine(ctx: CanvasRenderingContext2D, address: string, x: number, 
 }
 
 /** Lines that fit `width`: Chinese breaks between any two characters, other words at their spaces; past `most` lines the last ends in "…". */
-function lines(ctx: CanvasRenderingContext2D, text: string, width: number, most: number): string[] {
+export function lines(ctx: CanvasRenderingContext2D, text: string, width: number, most: number): string[] {
   const units = text.match(/[⺀-鿿豈-﫿＀-￯　-〿]|[^\s⺀-鿿豈-﫿＀-￯　-〿]+\s*|\s+/g) ?? [];
   const out: string[] = [];
   let line = "";
@@ -104,7 +104,7 @@ function lines(ctx: CanvasRenderingContext2D, text: string, width: number, most:
   return kept;
 }
 
-function rounded(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+export function rounded(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, r);
 }
