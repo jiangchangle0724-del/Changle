@@ -10,6 +10,7 @@
 //   /tuan/cart, /tuan/me         the carts on this phone; 我的: its orders, kept shops, reviews (with home and 商家, the tabs along the bottom)
 // The merchant pages (/tuan/my…) start in src/client/my.tsx. 开店 (/tuan/sell, ui/Sell.tsx) and the halls' page
 // (/tuan/hall, ui/Hall.tsx) come with their own words, and films.
+import "./oops";
 import "./saying";
 import "./back";
 import { render } from "preact";
@@ -24,6 +25,7 @@ import { preload, remember, seen } from "./pictures";
 import { getLang, t } from "./i18n";
 import { hasPages } from "./has";
 import { track } from "./track";
+import { Guard } from "./ui/Guard";
 import { NotFound } from "./ui/NotFound";
 import { bookPages, customPages, homePages, LazyBook, LazyCustom, LazyHome, LazyLine, LazyMe, LazyOffer, LazyOrder, LazyPrivacy, LazyShop, LazyShops, LazyTable, linePages, mePages, offerPages, orderPages, pagesOf, privacyPages, restOfPages, shopPages, shopsPages, tablePages } from "./ui/lazy";
 import { startApp } from "./ui/install";
@@ -247,7 +249,11 @@ function BuyerApp() {
     if (numbersNow().length) void import("./ui/LineWatch").then(({ watchLine }) => watchLine(), () => undefined);
   }, [path]);
   const url = new URL(path, location.origin);
-  return <Page key={path} path={url.pathname} query={url.searchParams} />;
+  return (
+    <Guard key={path} front={`${BASE}/`}>
+      <Page path={url.pathname} query={url.searchParams} />
+    </Guard>
+  );
 }
 
 // The way into the app is recorded once, views are recorded on each mount.

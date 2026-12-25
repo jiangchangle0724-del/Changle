@@ -3,7 +3,7 @@ import { came } from "../came";
 import { t, type Key } from "../i18n";
 import { TopBar, useLang, useTitle } from "./common";
 
-const SAYS: readonly Key[] = ["privacyCount", "privacyOrders", "privacyWords", "privacyPhotos", "privacyCustom", "privacyDoor", "privacyRun", "privacyWait", "privacyPromo", "privacyKeep", "privacyCookie", "privacyStop"];
+const SAYS: readonly Key[] = ["privacyCount", "privacyOrders", "privacyWords", "privacyPhotos", "privacyCustom", "privacyDoor", "privacyRun", "privacyWait", "privacyPromo", "privacyKeep", "privacyFaults", "privacyCookie", "privacyStop"];
 
 export function Privacy() {
   useLang();

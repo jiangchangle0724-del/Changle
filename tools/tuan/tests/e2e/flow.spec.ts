@@ -1277,6 +1277,12 @@ test("邀请有礼: the merchant thanks buyers who bring new friends; the order'
   const page = await phone(browser);
   await page.goto(url);
   await expect(page.locator(".perk")).toHaveText("邀请有礼朋友首单拿到货，你得 $5 券 · 满 $30 可用");
+  // (in English it's longer than a narrow phone is wide: alone in its row, it wraps)
+  const narrow = await phone(browser, { viewport: { width: 320, height: 700 }, locale: "en-CA" });
+  await narrow.goto(url);
+  await expect(narrow.locator(".perk")).toContainText("Invite reward");
+  const perk = (await narrow.locator(".perk").boundingBox())!;
+  expect(perk.x + perk.width).toBeLessThanOrEqual(320);
   const code = await orderRice(page, url, { name: "王小美", phone: "604 555 0171" });
   const invite = page.locator(".invite");
   await expect(invite.locator(".invite-reward")).toHaveText("朋友首单拿到货，你得 $5 券 · 满 $30 可用");

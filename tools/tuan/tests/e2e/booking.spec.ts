@@ -306,6 +306,31 @@ test("an example hall's board can be played with: tables opened and closed, and 
   await expect(page.getByRole("alert")).toHaveText("示例店的设置只能看，不能保存。");
 });
 
+test("writing a booking down on another day: the day tapped shows at once, its times can be taken once what's booked on it is known", async ({ browser, request }) => {
+  const slug = await hall(request, {}, true);
+  const page = await phone(browser);
+  await page.goto(`/tuan/my/s/${slug}/bookings?look=${slug}`);
+  let release!: () => void;
+  const gate = new Promise<void>((done) => { release = done; });
+  await page.route(/\/bookings\?day=/, async (route) => { await gate; await route.continue(); });
+  await page.locator(".dock").getByRole("button", { name: "记一笔预约" }).click();
+  const add = page.getByRole("dialog", { name: "记一笔预约" });
+  const tomorrow = add.locator(".slot-day", { hasText: "明天" });
+  try {
+    await tomorrow.click();
+    await expect(tomorrow).toHaveAttribute("aria-pressed", "true");
+    await expect(add.locator(".board-view")).toHaveAttribute("inert", "");
+    await expect(add.getByRole("button", { name: "记下来" })).toBeDisabled();
+  } finally {
+    release();
+  }
+  await expect(add.locator(".board-view")).not.toHaveAttribute("inert", "");
+  await add.locator(".book-slot:not([disabled])").first().click();
+  await add.locator('input[name="name"]').fill("周老师");
+  await add.getByRole("button", { name: "记下来" }).click();
+  await expect(page.locator(".toast")).toContainText("记好了：周老师");
+});
+
 test("every page of it fits the narrowest phone, in both languages", async ({ browser, request }) => {
   test.slow();
   const slug = await hall(request, {

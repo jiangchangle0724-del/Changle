@@ -6,11 +6,11 @@ import { getLang, t } from "./i18n";
 const queue: NewEvent[] = [];
 let timer: number | undefined;
 
+/** A test's browser, or one that asks not to be counted. */
+export const uncounted = (): boolean =>
+  navigator.webdriver || navigator.doNotTrack === "1" || (navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl === true;
 // (a shop's own phones aren't counted either: their visits would crowd out the buyers')
-function disabled() {
-  return navigator.webdriver || navigator.doNotTrack === "1" || staffPhone() ||
-    (navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl === true;
-}
+const disabled = () => uncounted() || staffPhone();
 
 function id(prefix: string) {
   return prefix + Array.from(crypto.getRandomValues(new Uint8Array(16)), b => String.fromCharCode(97 + b % 26)).join("");

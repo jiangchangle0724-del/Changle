@@ -14,6 +14,7 @@ import { BASE } from "../base";
 import { NOTICE_GAP_MS, NOTICE_ORDERS_MAX, ordersNotice, REVIEWS_NOTICE_MAX, reviewsNotice, summaryNotice } from "../engine/notice";
 import { vancouverDay, vancouverTime } from "../engine/time";
 import { bump, used } from "./gate";
+import { missed } from "./faults";
 import { doorOf, forGood, type Sent } from "./mail";
 import { claimNotice, loadBook, mailedAt, markNoticed, markReviewsNoticed, markSummary, membersOf, shopPulse, shopsWithNewReviews, summaryDue, unclaimNotice, unnoticed, unnoticedReviews, waitingOffers } from "./store";
 
@@ -60,7 +61,7 @@ export async function notify(env: Env, offerId: string, now: number): Promise<To
     try {
       reply = await doorOf(env).send({ app: "tuan", to: email, subject, text, link, lang: "zh" });
     } catch (e) {
-      console.error("tuan notice", e);
+      missed("notice mail", e);
       reply = { status: "failed", why: "down" };
     }
     if (reply.status === "sent") sent = true;
@@ -110,7 +111,7 @@ export async function notifyReviews(env: Env, shopId: string, now: number): Prom
     try {
       reply = await doorOf(env).send({ app: "tuan", to: email, subject, text, link: `https://changle.ca${BASE}/my/shop?shop=${fresh.slug}&open=reviews`, lang: "zh" });
     } catch (e) {
-      console.error("tuan review notice", e);
+      missed("review mail", e);
       reply = { status: "failed", why: "down" };
     }
     if (reply.status === "sent") {
@@ -163,7 +164,7 @@ export async function sendSummaries(env: Env, now: number): Promise<Told> {
       try {
         reply = await doorOf(env).send({ app: "tuan", to: email, subject: notice.subject, text: notice.text, link: `https://changle.ca${BASE}/my`, lang: "zh" });
       } catch (e) {
-        console.error("tuan summary", e);
+        missed("summary mail", e);
         reply = { status: "failed", why: "down" };
       }
       if (reply.status === "full") {
