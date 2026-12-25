@@ -10,6 +10,8 @@ const LEVEL = 'table-04';
 // 没有显卡的机器（CI）画一帧要几百毫秒：平常不画，看截图的时候 SHOTS=1
 const Q = `${process.env.SHOTS ? '' : 'render=0&'}fest=none&level=${LEVEL}`;
 
+/** 等到 fn 成立（一帧以后才换过来的、慢机器上晚一点的都等一等）；等不到是 false。 */
+const comes = (page, fn, arg = null, timeout = 5000) => page.waitForFunction(fn, arg, { timeout }).then(() => true, () => false);
 const lesson = (page) => page.evaluate(() => !!hangOn.teacher.lesson);
 const ended = (page, timeout = 40000) => page.waitForFunction(() => !hangOn.teacher.lesson, null, { timeout });
 /** 开局，等示范下好。 */
@@ -103,7 +105,7 @@ await run('叫陪练', async () => {
   await a.evaluate(() => document.getElementById('askCoach').click());
   await a.waitForFunction(() => hangOn.teacher.lesson, null, { timeout: 3000 });
   const t0 = await a.evaluate(() => hangOn.sim.time);
-  await sleep(500);
+  await a.locator('.lesson').waitFor({ state: 'visible', timeout: 5000 });
   check('点了：套上一圈框，顶上写着陪练做给你看，底下一个「我来」', (await a.locator('.lesson').isVisible()) && (await text(a, '.lesson .tab b')) === '陪练做给你看' && (await text(a, '#lessonSkip')) === '我来' && !(await a.locator('#askCoach').isVisible()) && !(await a.locator('#pauseBtn').isVisible()));
   await sleep(500);
   await hold(a, true);
@@ -140,20 +142,19 @@ await run('叫陪练', async () => {
   await sleep(1200);
   check('再看一遍放慢', (await lesson(a)) && (await text(a, '.lesson .rate')) === '慢放' && (await a.evaluate(() => hangOn.teacher.lesson.rate < 1)));
   await a.locator('#lessonSkip').click();
-  check('点「我来」马上收', !(await lesson(a)) && !(await a.locator('.lesson').isVisible()));
-  await sleep(9000);
-  const small = await a.evaluate(() => document.getElementById('askCoach').classList.contains('mini'));
+  check('点「我来」马上收', (await comes(a, () => !hangOn.teacher.lesson)) && !(await a.locator('.lesson').isVisible()));
+  // 他说八秒就只剩一个头；慢机器上的八秒比墙上的钟长
+  const mini = (want) => comes(a, (want) => document.getElementById('askCoach').classList.contains('mini') === want, want, 40000);
+  const small = await mini(true);
   await fall(a, 3);
-  check('他等着，又摔了三次：话再说一遍', small && (await a.evaluate(() => !document.getElementById('askCoach').classList.contains('mini'))));
-  await sleep(9000);
-  check('话说完了只剩一个头，点他还是一样', (await a.evaluate(() => document.getElementById('askCoach').classList.contains('mini'))) && (await a.locator('#askCoach').isVisible()));
+  check('他等着，又摔了三次：话再说一遍', small && (await mini(false)));
+  check('话说完了只剩一个头，点他还是一样', (await mini(true)) && (await a.locator('#askCoach').isVisible()));
   await shot(a, 'mini');
   const face = await a.locator('.ask-coach .ava').boundingBox();
   await a.touchscreen.tap(face.x + face.width / 2, Math.min(385, face.y + face.height * 0.6));
   await a.waitForFunction(() => hangOn.teacher.lesson, null, { timeout: 3000 });
   await a.goBack();
-  await sleep(200);
-  check('手机的返回键：收了他，还在这一局里', !(await lesson(a)) && (await a.evaluate(() => hangOn.phase)) === 'playing' && !(await a.locator('.sheet').isVisible()));
+  check('手机的返回键：收了他，还在这一局里', (await comes(a, () => !hangOn.teacher.lesson)) && (await a.evaluate(() => hangOn.phase)) === 'playing' && !(await a.locator('.sheet').isVisible()));
 
   // 照着他走过去：说一声「过去了」，手印收掉
   await a.evaluate(async () => {
@@ -176,7 +177,7 @@ await run('叫陪练', async () => {
   await shot(a, 'pause');
   await a.locator('#watchBtn').click();
   await a.waitForFunction(() => hangOn.teacher.lesson, null, { timeout: 3000 });
-  check('没卡住也能从暂停里叫', !(await a.locator('.sheet').isVisible()));
+  check('没卡住也能从暂停里叫', await comes(a, () => !document.querySelector('.sheet')));
   await a.evaluate(() => {
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
     document.dispatchEvent(new Event('visibilitychange'));
@@ -187,8 +188,7 @@ await run('叫陪练', async () => {
   await sleep(700);
   check('放着的时候切出去：暂停，他也停着等', (await a.locator('.sheet').isVisible()) && (await a.evaluate((f) => hangOn.teacher.lesson.frame === f, stood)));
   await a.locator('#resumeBtn').click();
-  await sleep(1300);
-  check('回来接着放', await a.evaluate((f) => (hangOn.teacher.lesson?.frame ?? Infinity) > f, stood));
+  check('回来接着放', await comes(a, (f) => (hangOn.teacher.lesson?.frame ?? Infinity) > f, stood));
   await ended(a);
 
   // ---------------------------------------------------------------- 来了第二个人：不停着，也叫不出来
@@ -200,10 +200,9 @@ await run('叫陪练', async () => {
   await b.goto(`${BASE}/hang-on/pad/?render=0&code=${code}`);
   await b.locator('#joinBtn').click({ timeout: 10000 });
   await a.waitForFunction(() => hangOn.sim.players.length === 2, null, { timeout: 20000 });
-  await sleep(300);
-  check('放着的时候朋友进来：马上收，这一局接着走', !(await lesson(a)));
+  check('放着的时候朋友进来：马上收，这一局接着走', await comes(a, () => !hangOn.teacher.lesson));
   await a.evaluate(() => hangOn.openMenu());
-  await sleep(300);
+  await a.locator('#resumeBtn').waitFor({ state: 'visible' });
   check('两个人玩：暂停里没有这一行', !(await a.locator('#watchBtn').isVisible()));
   await B.ctx.close();
   await A.ctx.close();
@@ -217,12 +216,11 @@ await run('叫陪练', async () => {
   await d.waitForFunction(() => hangOn.stage.ghost?.fade === 1, null, { timeout: 10000 });
   await fall(d, 3, 0);
   await d.locator('#askCoach').waitFor({ state: 'visible', timeout: 5000 });
-  await sleep(200);
-  check('每日一关：他从底下探头的时候，前面带路的那个先淡掉', (await d.evaluate(() => hangOn.stage.ghost?.fade)) === 0);
+  check('每日一关：他从底下探头的时候，前面带路的那个先淡掉', await comes(d, () => hangOn.stage.ghost?.fade === 0));
   await shot(d, 'daily');
   await d.locator('.ask-coach .say').click();
   await d.waitForFunction(() => hangOn.teacher.lesson, null, { timeout: 3000 });
-  check('每日一关也叫得出来', (await d.evaluate(() => hangOn.stage.ghost.name)) === '你');
+  check('每日一关也叫得出来', await comes(d, () => hangOn.stage.ghost?.name === '你'));
   await d.locator('#lessonSkip').click();
   await D.ctx.close();
 
@@ -247,8 +245,7 @@ await run('叫陪练', async () => {
   }
   check('电脑上画的是他按着哪几个键', ['Q', 'E'].some((k) => keys.has(k)) && ['W', 'A', 'S', 'D'].some((k) => keys.has(k)), [...keys].join());
   if (await lesson(c)) await c.keyboard.press('Escape');
-  await sleep(200);
-  check('Esc 收了他，不是打开菜单', !(await lesson(c)) && !(await c.locator('.sheet').isVisible()));
+  check('Esc 收了他，不是打开菜单', (await comes(c, () => !hangOn.teacher.lesson)) && !(await c.locator('.sheet').isVisible()));
   await C.ctx.close();
 
   const E = await device('English', { stored: { 'hang-on:lang': 'en' } });
