@@ -88,9 +88,12 @@ test("the phone's back button closes it; from a link in it, back is the list whe
   await expect(sheet).toHaveCount(0);
   expect(page.url()).toBe(home);
   await ask.click();
+  await sheet.getByRole("radio", { name: "薄荷" }).click();
   await sheet.getByRole("link", { name: "看详情" }).click();
   await expect(page).toHaveURL(new RegExp(`/tuan/t/${id}/`));
   await expect(page.getByRole("heading", { level: 1 })).toContainText(`香皂 ${w}`);
+  // (the option that was on show)
+  await expect(page.getByRole("radio", { name: "薄荷" })).toBeChecked();
   await page.goBack();
   await expect(ask).toBeVisible();
   await expect(sheet).toHaveCount(0);

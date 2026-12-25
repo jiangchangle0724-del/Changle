@@ -357,7 +357,8 @@ site's own files (and Cloudflare's visitor statistics).
   tokens (`src/client/tokens.css` is a copy; `tests/design.test.mjs` fails if it differs or if
   `styles.css` writes a color, a type size, a shadow or a duration out). A tool's color is amber.
   The same test checks that every class a page uses has styles, that no styles or lines of text
-  are left over, and that every line exists in both languages. Class names are written out whole
+  are left over, that a class's own rule is written once (two things under one name take on each
+  other's look), and that every line exists in both languages. Class names are written out whole
   in the pages (never built from parts) so the test can find them.
 
 ### Numbers

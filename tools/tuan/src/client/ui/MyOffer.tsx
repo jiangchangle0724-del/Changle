@@ -1831,7 +1831,7 @@ function StepsSheet({ order, post, onClose }: { order: Order; post: boolean; onC
         <Skeleton />
       ) : (
         <>
-          <ol class="timeline">
+          <ol class="timeline-steps">
             {steps.map((step, at) => (
               <li key={`${step.at}:${at}`} class="timeline-step" data-who={step.who}>
                 <span class="timeline-dot" aria-hidden="true" />

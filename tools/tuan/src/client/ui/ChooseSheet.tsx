@@ -18,14 +18,14 @@ import { SaleTag } from "./Sale";
 const AMOUNTS = [1000, 1500, 2000, 3000, 5000];
 const isGone = (good: ShopGood): boolean => !good.left || good.most < good.least;
 
-export function ChooseSheet({ good, options, shop, color, href, qtyOf, onSet, onClose }: {
+export function ChooseSheet({ good, options, shop, color, pageOf, qtyOf, onSet, onClose }: {
   good: ShopGood;
   options: ShopGood[] | null;
   /** whose it is, where the list has several shops', and its color, for one with no picture */
   shop?: string;
   color?: Color;
-  /** its own page: more pictures, all that's said of it */
-  href: string;
+  /** the page of the one on show: more pictures, all that's said of it */
+  pageOf: (good: ShopGood) => string;
   qtyOf: (good: ShopGood) => number;
   onSet: (good: ShopGood, qty: number) => void;
   onClose: () => void;
@@ -82,7 +82,7 @@ export function ChooseSheet({ good, options, shop, color, href, qtyOf, onSet, on
             {item.least > item.step && <span class="item-tag">{t("leastLine", { n: qtyText(item.unit, item.least) })}</span>}
           </p>
           {shop && <span class="hint">{shop}</span>}
-          <a class="link-btn choose-more" href={href}>
+          <a class="link-btn choose-more" href={pageOf(item)}>
             {t("chooseMore")}
           </a>
         </div>
