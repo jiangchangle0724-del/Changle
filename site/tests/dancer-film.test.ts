@@ -12,7 +12,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { DANCE_BEATS, DANCES, LOOKS, OUTFITS } from "../src/party/dj/dancer/dances";
+import { DANCE_BEATS, DANCES, lookOf, LOOKS, OUTFITS } from "../src/party/dj/dancer/dances";
 import { filmAt, filmFile, type FilmId, filmRate, FILMS, FILMS_MADE, idleFilm } from "../src/party/dj/film/films";
 import { readFilm, Reel, type FilmFile, type Picture } from "../src/party/dj/film/reel";
 
@@ -66,9 +66,12 @@ ok(FILMS_MADE === now, `their addresses are this making of them (films.ts: FILMS
 {
   const bad = new Set<string>();
   const seen = new Set<string>();
+  // (a song's look is its tempo's; the DJ plays at 125, whichever stretch of the night it is)
+  const played = new Set(Array.from({ length: 61 }, (_, i) => 60 + i * 2).map((bpm) => `${lookOf(bpm, "warm")} ${bpm}`));
+  for (const look of LOOKS) played.add(`${look} 125`);
   for (const look of LOOKS)
     for (const outfit of OUTFITS[look])
-      for (let bpm = 60; bpm <= 180; bpm += 2) {
+      for (const bpm of [...played].filter((x) => x.startsWith(`${look} `)).map((x) => Number(x.split(" ")[1]))) {
         const song = Array.from({ length: 12 }, (_, k) => filmAt(k * DANCE_BEATS, look, bpm, outfit));
         if (song.some((f) => !f)) {
           bad.add(`${look} ${bpm}: none`);
@@ -77,8 +80,9 @@ ok(FILMS_MADE === now, `their addresses are this making of them (films.ts: FILMS
         const on = song as FilmId[];
         for (const f of on) {
           seen.add(f.id);
-          // (as good as natural from 72 up; a slower song than that has the nearest there is)
-          if (bpm >= 72 && filmRate(f, bpm).off > 0.37) bad.add(`${f.id} at ${bpm}`);
+          const own = DANCES.find((d) => d.id === f.dance)!.bpm;
+          const speed = (bpm * filmRate(f, bpm).rate) / own;
+          if (speed > 1.18 || speed < 0.55 || !f.looks.includes(look)) bad.add(`${f.id} at ${bpm}: ${speed.toFixed(2)} of how it was danced`);
         }
         if (new Set(on.map((f) => f.dance)).size < 2) bad.add(`${look} ${bpm}: one dance all song`);
         if (on.some((f, k) => k && f.dance === on[k - 1].dance)) bad.add(`${look} ${bpm}: ${on[0].dance} twice running`);
@@ -87,7 +91,7 @@ ok(FILMS_MADE === now, `their addresses are this making of them (films.ts: FILMS
         if (wears.length > 1 && wears.some((w) => on.every((f) => FILMS.some((x) => x.dance === f.dance && x.wears === w)))) bad.add(`${look} ${bpm} ${outfit}: changes into ${wears.join(", ")}`);
         for (const b of [1, 31, 33, 100, 640.5]) if (filmAt(b, look, bpm, outfit)?.id !== filmAt(b - (b % DANCE_BEATS), look, bpm, outfit)?.id) bad.add(`${look} ${bpm}: changes inside eight bars`);
       }
-  ok(!bad.size, `every song from 60 to 180 in every look has films: two dances or more, near how they were danced, one outfit all song (${[...bad].slice(0, 6).join("; ") || "all"})`);
+  ok(!bad.size, `every song from 60 to 180, and the DJ in every stretch, has films: two dances or more of the look's own, near how they were danced, one outfit all song (${[...bad].slice(0, 6).join("; ") || "all"})`);
   ok(FILMS.every((f) => seen.has(f.id)), `every film is on some time (${FILMS.filter((f) => !seen.has(f.id)).map((f) => f.id).join(", ") || "all"})`);
   ok(idleFilm(), "one for when no song plays");
 }
