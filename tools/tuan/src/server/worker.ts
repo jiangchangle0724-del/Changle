@@ -37,6 +37,7 @@
 //   POST /tuan/api/orders/<code>/photos       a picture for that review (x-tail), before it goes in: its two copies as a form (src/server/photos.ts)
 //   POST /tuan/api/orders/<code>/issue        订单有问题: its buyer says what went wrong (x-tail; { kind, items, words, photos }), once, within two weeks of having it (src/engine/issue.ts)
 //   POST /tuan/api/orders/<code>/issue/photos a picture of what went wrong (x-tail), before the problem goes in
+//   GET  /tuan/api/orders/<code>/talk         订单留言: what's written on it (x-tail), and it's seen; POST: write ({ ready } or { words }; src/engine/talk.ts)
 //   POST /tuan/api/orders/<code>/here         我到了: a pickup's buyer is at the pickup point (x-tail; { note }: how to find them), and its shop's phones ring (src/engine/here.ts)
 //   GET  /tuan/api/shops/<slug>/reviews       more of a shop's reviews, older than ?before=<ms> (?photos=1: those with pictures; ?sort=helpful&skip=<n>: the most helpful first)
 //   POST /tuan/api/reviews/<ref>/helpful      有用: this phone says a review helped it, or takes that back ({ voter, on })
@@ -84,6 +85,7 @@
 //   POST /tuan/api/my/orders/<code>           confirm, mark paid or handed over, cancel, weigh
 //   POST /tuan/api/my/orders/<code>/issue     订单有问题: answer its problem ({ reply, refund, closed }: words, cents given back or null, settled or not)
 //   GET  /tuan/api/my/orders/<code>/steps     订单动态: what happened to it, when, and who did it (src/engine/timeline.ts)
+//   GET  /tuan/api/my/orders/<code>/talk      订单留言: what's written on it, and it's seen; POST: write to its buyer
 // The site's owner:
 //   POST /tuan/api/admin/shops                set a shop up, or change one
 //   POST /tuan/api/admin/applications/<shop>  answer an application: let the shop in, send it back, or say no
@@ -98,11 +100,12 @@ import { seeker } from "../engine/alike";
 import { readAnnouncement } from "../engine/announce";
 import { readCustomerNote, type CustomerNote } from "../engine/customers";
 import { inHandsAt, issueShut, readIssue, readIssueAnswer, type Issue } from "../engine/issue";
+import { readTalk, TALK_A_DAY, TALK_KEPT, talkOpen, type Said, type TalkNote, type TalkSide, type TalkState } from "../engine/talk";
 import { HERE_NOTE_MAX, hereRings, hereShut } from "../engine/here";
 import { timelineOf, type StepKind } from "../engine/timeline";
 import { ASKER_RE, ASKS_PER_NETWORK, ORDER_QUESTIONS, QUESTION_ID_RE, QUESTIONS_KEPT, readAnswer, readQuestion } from "../engine/questions";
 import { GIFT_CODE, GIFT_SENDS_A_DAY, giftUntil, readGift } from "../engine/gifts";
-import { SINCE_HEADER, TAIL_HEADER, type ApiError, type AwayPage, type Same, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodsPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type SeatsPage, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type RunOrder, type RunPage, type PaymentsPage, type PublicQuestion, type PublicReview, type VisitSaid, type QuestionsPage, type AmountChange, type CheckedPayment, type BulkMoved, type StepsPage, type AlsoPage, type BadgeMark, type PermitCheck, type BoardMoved, type BoardPage, type BookingCard, type BookingPage, type BookingNow, type LinePage, type LineMoved, type CustomCard, type CustomOffer, type CustomPage, type CustomSetup, type CustomsPage, type MyCustomsPage, type ShopCustom, type ShopCustomPage, type BookingSetup, type BookPage, type ScreenPage, type FloorSales, type MyShop, type ShopFloor, type MyBookingsPage, type Worded, type WordsPage, type CodesSetup, type TablePage, type WantMoved, type AccountOrders, type TopPage, type TopPut, type TakePage, type StockPage, type PicturesPage, type WaitState } from "../api";
+import { SINCE_HEADER, TAIL_HEADER, type ApiError, type AwayPage, type Same, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodsPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type SeatsPage, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type RunOrder, type RunPage, type PaymentsPage, type PublicQuestion, type PublicReview, type VisitSaid, type QuestionsPage, type AmountChange, type CheckedPayment, type BulkMoved, type StepsPage, type TalkPage, type AlsoPage, type BadgeMark, type PermitCheck, type BoardMoved, type BoardPage, type BookingCard, type BookingPage, type BookingNow, type LinePage, type LineMoved, type CustomCard, type CustomOffer, type CustomPage, type CustomSetup, type CustomsPage, type MyCustomsPage, type ShopCustom, type ShopCustomPage, type BookingSetup, type BookPage, type ScreenPage, type FloorSales, type MyShop, type ShopFloor, type MyBookingsPage, type Worded, type WordsPage, type CodesSetup, type TablePage, type WantMoved, type AccountOrders, type TopPage, type TopPut, type TakePage, type StockPage, type PicturesPage, type WaitState } from "../api";
 import { BASE } from "../base";
 import { appliedNotice, decidedNotice, readApplication, readDecision, type NewApplication } from "../engine/apply";
 import { changedFields, planEdit, type Used } from "../engine/edit";
@@ -119,7 +122,7 @@ import { ARRIVED_NOTE_MAX, ITEMS_MAX, readOffer } from "../engine/offer";
 import { awayLeft, isAway, readAway } from "../engine/away";
 import { DOOR_DAYS, DOOR_MAX } from "../engine/place";
 import { bookedPlaces, type BookedOrder, isOpen, KEY_RE, leftOf, LINES_MAX, onSale, orderLimits, quoteOf, sameQuote, takeOrder, TRACK_MAX, without, type Refused } from "../engine/order";
-import { runMessage, seatMessage, shopBookingMessage, shopCustomMessage, customMessage, bookingMessage, lineMessage, shopLineMessage, shopTableMessage, actedMessage, byDay, hereMessage, issueAnswerMessage, issueMessage, joinMessage, newOrderMessage, orderMessage, PUSH_SENDS_MAX, questionMessage, readLang, readSub, type OrderEvent } from "../engine/push";
+import { talkMessage, runMessage, seatMessage, shopBookingMessage, shopCustomMessage, customMessage, bookingMessage, lineMessage, shopLineMessage, shopTableMessage, actedMessage, byDay, hereMessage, issueAnswerMessage, issueMessage, joinMessage, newOrderMessage, orderMessage, PUSH_SENDS_MAX, questionMessage, readLang, readSub, type OrderEvent } from "../engine/push";
 import { labelAt } from "../engine/label";
 import { phoneDigits, phoneKey, TAIL_RE, tailOf } from "../engine/phone";
 import { vancouverHour, vancouverDay, vancouverTime } from "../engine/time";
@@ -160,6 +163,7 @@ import { serveMedia } from "./media";
 import { flush, notify, notifyReviews } from "./notify";
 import { actPass, askReviews, askVisits, dropSub, keepGoodSub, keepOpenSub, keepShopSub, keepSub, pushKeys, readActPass, remindBack, remindOpens, remindSlots, sendPushes, tellGifts, subsOf, KEEPERS_PER_RUN, tellKeepers, tellMornings, tellShopKeepers, testHostOf, announceArrival, tellArrived, REVIEW_PHONES_PER_RUN, type PushKind } from "./push";
 import { clearDemoVisits, freshenDemos } from "./demo";
+import { addTalk, answeredOf, clearTalks, sawTalk, talkOf, talkPageOf, talksOfOffer } from "./talks";
 import { clearDemoBookings, newestOf, takenAtShops, bookingByCode, bookingByKey, bookingsBetween, bookingsByCodes, bookingsSoon, boardsToday, broughtOf, changeBooking, countsOf, floorHoursOf, floorRowsOf, heldOf, insertBooking, lastStay, markBookingsTold, pastOf, ownPlanOf, planAt, planOf, savePlan, stayOf, toComeOf, type BoardToday } from "./bookings";
 import { giveAt, givesOf, givesWaiting, insertGive, renewGive, sawGive, takeGive } from "./give";
 import { isOut, readChanges, stockOrder } from "../engine/stock";
@@ -984,14 +988,15 @@ async function myDesk(req: Request, db: D1Database, who: Who, slug: string, now:
   return who.look ? deskOf(db, shop, who, member, now) : onlyNew(req, revOf(db, shop.id), () => deskOf(db, shop, who, member, now));
 }
 async function deskOf(db: D1Database, shop: Shop, who: Who, { role, rights }: NonNullable<Awaited<ReturnType<typeof roleAt>>>, now: number): Promise<Response> {
-  const [{ orders, more, offers, issues, places }, runs, made] = await Promise.all([deskOrdersOf(db, shop.id, pulseSince(now), DESK_MAX), runsOn(db, shop.id, now), who.look ? 0 : customsBring(db, shop.id, vancouverDay(now))]);
+  const [{ orders, more, offers, issues, said, places }, runs, made] = await Promise.all([deskOrdersOf(db, shop.id, pulseSince(now), DESK_MAX), runsOn(db, shop.id, now), who.look ? 0 : customsBring(db, shop.id, vancouverDay(now))]);
   return json({
     name: shop.name,
     offers: Object.fromEntries(offers.map((offer) => [offer.id, offer.kind === "store" ? "" : offer.title])),
     orders: orders.map((order: BookedOrder) => {
       const place = places.get(order.pickupId ?? order.ruleId ?? "") ?? null;
       const kind = order.rule?.kind ?? place?.kind;
-      return deskOrder(order, (who.look ? lookOrder(order, kind) : merchantOrder(order, role, rights, kind)).name ?? "", issues.has(order.code), place);
+      const wrote = said.get(order.code);
+      return deskOrder(order, (who.look ? lookOrder(order, kind) : merchantOrder(order, role, rights, kind)).name ?? "", issues.has(order.code), place, wrote && who.look && !order.sample ? { ...wrote, words: "" } : wrote);
     }),
     ...(runs.length ? { runs: runs.map((run) => ({ ...howFar(run), mine: run.account === who.id })) } : {}),
     ...(made ? { made } : {}),
@@ -1543,13 +1548,14 @@ async function withOwn(db: D1Database, book: OfferBook, order: BookedOrder, now:
   const { offer, points } = book;
   const point = order.how === "pickup" && order.pickedAt === null ? points.find((one) => one.id === order.pickupId) : undefined;
   const toCome = !!point?.exact && now < Math.max(order.createdAt, order.slotEnd ?? 0, offer.kind === "store" ? 0 : offer.closesAt) + DOOR_FOR;
-  const [review, invites, inviter, asked, issue, door, runs] = await Promise.all([
+  const [review, invites, inviter, asked, issue, door, talk, runs] = await Promise.all([
     reviewOf(db, { order: order.code }),
     invitesOf(db, order.code, INVITES_SHOWN),
     order.invitedBy ? nameOfOrder(db, order.invitedBy) : null,
     reviewReady(order, now) === null ? orderQuestions(db, order.code, ORDER_QUESTIONS) : [],
     orderIssue(db, order.code),
     doorSaid(toCome && order.status === "confirmed", toCome && order.status === "new", () => pointDoorOf(db, point!.id)),
+    talkOf(db, order.code, "buyer"),
     // 送货路线 (T115): on its way, and how many doors before theirs
     mayBeOut(order) ? runsWith(db, [order.code], now) : null,
   ]);
@@ -1567,6 +1573,8 @@ async function withOwn(db: D1Database, book: OfferBook, order: BookedOrder, now:
     asked,
     issue,
     mayIssue: !issue && issueShut(order, now) === null,
+    // 订单留言 (T144)
+    talk: { open: talkOpen(order, now), state: talk },
     ...outNow(runs, order.code, now),
     ...door,
   };
@@ -1589,10 +1597,12 @@ async function seeMine(req: Request, db: D1Database, now: number): Promise<Respo
     const key = `${card.shop.slug} ${phoneKey(card.phone)}`;
     if (!pairs.has(key)) pairs.set(key, { slug: card.shop.slug, phoneKey: phoneKey(card.phone), tail: tailOf(card.phone), proof: card.code });
   }
-  const [cards, sent, runs, done] = await Promise.all([
+  const [cards, sent, runs, told, done] = await Promise.all([
     stampsOf(db, [...pairs.values()]), giftsOf(db, [...pairs.values()], now),
     // 送货路线 (T115): the ones on their way, and how many doors before theirs
     runsWith(db, held.filter((card) => card.how === "delivery" && card.status === "confirmed" && !card.picked).map((card) => card.code), now),
+    // 订单留言 (T144): the ones their shop wrote on since
+    answeredOf(db, held.map((card) => card.code)),
     // 我的勋章: what these numbers have done at real shops
     buyerFactsOf(db, held.map((card) => phoneKey(card.phone))),
   ]);
@@ -1605,7 +1615,7 @@ async function seeMine(req: Request, db: D1Database, now: number): Promise<Respo
     const pair = pairs.get(`${slug} ${key}`)!;
     return { ...gift, shop: { slug, name }, tail: pair.tail, proof: pair.proof };
   });
-  const orders = held.map(({ phone: _phone, ...card }): MineCard => ({ ...card, ...outNow(runs, card.code, now) })).sort((a, b) => b.createdAt - a.createdAt);
+  const orders = held.map(({ phone: _phone, ...card }): MineCard => ({ ...card, ...outNow(runs, card.code, now), ...(told.has(card.code) ? { told: true } : {}) })).sort((a, b) => b.createdAt - a.createdAt);
   return json({ orders, stamps, gifts, badges: buyerBadges(done) } satisfies MinePage);
 }
 
@@ -1917,6 +1927,76 @@ async function answerIssueOf(req: Request, env: Env, ctx: ExecutionContext | und
 async function tellIssueAnswer(env: Env, book: OfferBook, order: Order, issue: Issue, now: number): Promise<void> {
   const subs = await subsOf(env.DB, "order", [order.code]);
   await sendPushes(env, subs.map((sub) => ({ sub, message: issueAnswerMessage(sub.lang, book, order, issue) })), now);
+}
+
+// ---------- 订单留言 (T144): what a buyer and the shop write to each other on an order (src/engine/talk.ts, src/server/talks.ts) ----------
+
+const talkFor = async (db: D1Database, order: Order, side: TalkSide, now: number): Promise<TalkPage> => ({ ...(await talkPageOf(db, order.code, side)), open: talkOpen(order, now), now });
+/** What's written on their order, to its buyer: what the shop wrote is seen by that. */
+async function seeTalk(req: Request, db: D1Database, code: string, now: number): Promise<Response> {
+  const found = await findMine(req, db, code, now);
+  if (found instanceof Response) return found;
+  const page = await talkFor(db, found.order, "buyer", now);
+  await sawTalk(db, found.order.code, "buyer", now);
+  return json(page satisfies TalkPage);
+}
+/** The other of the two is told of a message where there's nothing they haven't read, or it's been a while since the last of it. */
+const TALK_AGAIN = 5 * 60_000;
+const worthTelling = (was: TalkState | null, now: number): boolean => !was?.fresh || now - (was.last?.at ?? 0) > TALK_AGAIN;
+/** A message from an order's buyer. An example shop answers it by itself. */
+async function writeTalk(req: Request, env: Env, ctx: ExecutionContext | undefined, codeText: string, now: number): Promise<Response> {
+  const db = env.DB;
+  const note = readTalk(await body(req, REVIEW_BODY_MAX), "buyer");
+  if (!note) return refuse("bad");
+  const found = await findMine(req, db, codeText, now);
+  if (found instanceof Response) return found;
+  const { book, order } = found;
+  if (!talkOpen(order, now)) return refuse("closed");
+  if ((await bump(db, `talk:${order.code}`, now)) > TALK_A_DAY) return refuse("limit");
+  const was = await talkOf(db, order.code, "shop");
+  if (!(await addTalk(db, order, book.shop.id, "buyer", note, now))) return refuse("limit");
+  const page = await talkFor(db, order, "buyer", now);
+  if (book.shop.demo) await afterwards(ctx, addTalk(db, order, book.shop.id, "shop", { ready: "demo", words: "" }, now + 1).then(() => undefined));
+  else if (worthTelling(was, now)) await afterwards(ctx, tellTalk(env, book, order, note, now));
+  return json(page satisfies TalkPage, 201);
+}
+/** An order for whoever at its shop works its orders (one that isn't theirs is answered as none at all is). */
+async function talkOrder(db: D1Database, who: Who, codeText: string): Promise<{ book: OfferBook; order: Order } | Response> {
+  const code = tidyOrderCode(codeText);
+  const order = ORDER_RE.test(code) ? await orderByCode(db, code) : null;
+  const book = order && (await loadBook(db, order.offerId));
+  const member = book && (await roleAt(db, who, book.shop.id));
+  if (!order || !book || !member) return refuse("notfound");
+  return can(member.rights, "handle") ? { book, order } : refuse("forbidden");
+}
+async function shopTalk(db: D1Database, who: Who, codeText: string, now: number): Promise<Response> {
+  const found = await talkOrder(db, who, codeText);
+  if (found instanceof Response) return found;
+  const { order } = found;
+  const [page, subs] = await Promise.all([talkFor(db, order, "shop", now), subsOf(db, "order", [order.code])]);
+  // (示例店的商家后台: what a visitor wrote in their own words is nobody else's to read)
+  if (who.look) return json({ ...page, notes: page.notes.map((note): TalkNote => (order.sample || note.byShop || note.ready ? note : { ...note, words: "", hid: true })) } satisfies TalkPage);
+  await sawTalk(db, order.code, "shop", now);
+  return json({ ...page, hears: subs.length > 0 } satisfies TalkPage);
+}
+async function writeShopTalk(req: Request, env: Env, ctx: ExecutionContext | undefined, who: Who, codeText: string, now: number): Promise<Response> {
+  const db = env.DB;
+  const note = readTalk(await body(req, REVIEW_BODY_MAX), "shop");
+  if (!note) return refuse("bad");
+  const found = await talkOrder(db, who, codeText);
+  if (found instanceof Response) return found;
+  const { book, order } = found;
+  if (!talkOpen(order, now)) return refuse("closed");
+  if ((await bump(db, `talk:shop:${order.code}`, now)) > TALK_A_DAY) return refuse("limit");
+  const [was, subs] = await Promise.all([talkOf(db, order.code, "buyer"), subsOf(db, "order", [order.code])]);
+  if (!(await addTalk(db, order, book.shop.id, "shop", note, now))) return refuse("limit");
+  if (worthTelling(was, now) && subs.length) await afterwards(ctx, sendPushes(env, subs.map((sub) => ({ sub, message: talkMessage("buyer", sub.lang, book, order, note) })), now).then(() => undefined));
+  return json({ ...(await talkFor(db, order, "shop", now)), hears: subs.length > 0 } satisfies TalkPage, 201);
+}
+/** The phones of a shop's people that asked to be told hear that a buyer wrote. */
+async function tellTalk(env: Env, book: OfferBook, order: Order, note: Pick<Said, "ready">, now: number): Promise<void> {
+  const subs = await subsOf(env.DB, "merchant", await membersOf(env.DB, book.shop.id, MEMBERS_PUSHED, true));
+  await sendPushes(env, subs.map((sub) => ({ sub, message: talkMessage("shop", sub.lang, book, order, note) })), now);
 }
 
 /** All of a shop's reviews, for its people to answer. */
@@ -2388,8 +2468,8 @@ async function offerForShop(db: D1Database, who: Who, book: OfferBook, { role, r
   const goods = can(rights, "goods");
   if (!goods && book.offer.status === "draft") return refuse("forbidden");
   // (开团提醒: counted only while it's still to open)
-  const [orders, issues, reminders] = await Promise.all([
-    ordersOf(db, offerId), issuesOfOffer(db, offerId), opensAhead(book.offer, now) === null ? 0 : remindersOf(db, offerId),
+  const [orders, issues, reminders, talks] = await Promise.all([
+    ordersOf(db, offerId), issuesOfOffer(db, offerId), opensAhead(book.offer, now) === null ? 0 : remindersOf(db, offerId), can(rights, "handle") ? talksOfOffer(db, offerId) : ({} as Record<string, TalkState>),
     // seen here is as good as told by mail (a visitor to an example shop's back office only looks)
     who.look ? null : markNoticed(db, offerId, null),
   ]);
@@ -2399,7 +2479,9 @@ async function offerForShop(db: D1Database, who: Who, book: OfferBook, { role, r
   const kept = bookedPlaces(book, orders);
   const kindOf = (order: BookedOrder) => order.rule?.kind ?? book.rules.find((rule) => rule.id === order.ruleId)?.kind;
   const visible = orders.map((order: BookedOrder) => (who.look ? lookOrder(order, kindOf(order)) : merchantOrder(order, role, rights, kindOf(order))));
-  return json({ ...book, deals, orders: visible, repeats, notes, issues, reminders, role, rights, summary: summarize({ ...book, ...kept }, kept.orders), now } satisfies MyOfferPage);
+  // (示例店的商家后台: what a visitor wrote stays theirs, 订单留言)
+  if (who.look) for (const order of orders) if (!order.sample && talks[order.code]?.last?.words) talks[order.code] = { ...talks[order.code], last: { ...talks[order.code].last!, words: "" } };
+  return json({ ...book, deals, orders: visible, repeats, notes, issues, talks, reminders, role, rights, summary: summarize({ ...book, ...kept }, kept.orders), now } satisfies MyOfferPage);
 }
 
 /** The offer reader validates points in input order. Keep only a known area on each. */
@@ -4806,6 +4888,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (n === 3 && c === "answers" && post) return answerMine(req, db, b, now);
     if (n === 3 && c === "photos" && post) return reviewPhoto(req, env, b, now);
     if (n === 3 && c === "issue" && post) return issueMine(req, env, ctx, b, now);
+    if (n === 3 && c === "talk") return get ? seeTalk(req, db, b, now) : post ? writeTalk(req, env, ctx, b, now) : refuse("notfound");
     if (n === 3 && c === "received" && post) return receivedMine(req, env.DB, b, now);
     if (n === 3 && c === "here" && post) return hereMine(req, env, ctx, b, now);
     if (n === 3 && c === "promo" && post) return promoPush(req, env, b, now);
@@ -5018,6 +5101,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (n === 3 && b === "orders" && post) return moveOrder(req, env, ctx, who, c, now);
     if (n === 4 && b === "orders" && d === "issue" && post) return answerIssueOf(req, env, ctx, who, c, now);
     if (n === 4 && b === "orders" && d === "steps" && get) return myOrderSteps(db, who, c);
+    if (n === 4 && b === "orders" && d === "talk") return get ? shopTalk(db, who, c, now) : post ? writeShopTalk(req, env, ctx, who, c, now) : refuse("notfound");
     if (n === 4 && b === "offers" && OFFER_RE.test(c ?? "") && d === "orders" && post) return moveOrders(req, env, ctx, who, c, now);
     if (n === 2 && b === "push" && post) return pushSwitch(req, env, "merchant", who.email, now);
     if (n === 5 && b === "shops" && SLUG_RE.test(c ?? "") && d === "ai" && parts[4] === "xhs" && post) return xhsOf(req, env, who, c, now);
@@ -5154,6 +5238,7 @@ export default {
         await expireWaits(env.DB, Date.now()).catch((e) => missed("waits cleanup", e, "failed"));
         await expireFaults(env.DB, Date.now()).catch((e) => missed("faults cleanup", e, "failed"));
         await expireSeats(env.DB, Date.now()).catch((e) => missed("seats cleanup", e, "failed"));
+        await clearTalks(env.DB, Date.now() - TALK_KEPT).catch((e) => missed("talks cleanup", e, "failed"));
         // 示例店不过期: their group buys, 定时开团 and sales move forward (src/server/demo.ts)
         await freshenDemos(env.DB, Date.now()).catch((e) => missed("demo refresh", e, "failed"));
         // (and the orders visitors placed there a week ago and more go: Steve, 2026-12-20)

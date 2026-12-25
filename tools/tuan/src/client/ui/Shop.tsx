@@ -37,7 +37,7 @@ import { ShopCart } from "./ShopCart";
 import { Slip } from "./Slip";
 import { BookCard } from "./BookCard";
 import { CustomCard, IconMade, leastFrom } from "./CustomCard";
-import { Announce, brandStyle, Ghosts, IconClock, IconNext, IconPhoto, IconSearch, initial, Keep, kindWord, Lines, money, PayHow, PermitsLine, Reach, Rests, Roll, Sheet, svg, TopBar, Translated, useLang, useTitle } from "./common";
+import { Announce, brandStyle, Ghosts, IconClock, IconNext, IconPhoto, IconSearch, IconTalk, initial, Keep, kindWord, Lines, money, PayHow, PermitsLine, Reach, Rests, Roll, Sheet, svg, TopBar, Translated, useLang, useTitle } from "./common";
 import { BadgeStack, HealthMark } from "./Badges";
 import { DemoBanner, InviteFrom, SmallPicture, useInvite } from "./ShopParts";
 import type { Worn } from "./Mirror";
@@ -116,9 +116,8 @@ function shelvesOf(tiles: Tile[], kind: ShopPage["shop"]["kind"]): Shelf[] {
   return shelves;
 }
 
-/** What a shop tells of itself, each with its drawing on the first screen's row: a shopfront; a speech bubble. */
+/** What a shop tells of itself has a drawing on the first screen's row: a shopfront. */
 const IconShopfront = () => svg(18, <path d="M4.500 10v9h15v-9M3.500 9.500L5 5h14l1.500 4.500M3.500 9.500a2.100 2.100 0 0 0 4.250 0 2.100 2.100 0 0 0 4.250 0 2.100 2.100 0 0 0 4.250 0 2.100 2.100 0 0 0 4.250 0M10 19v-4.500h4V19" />, 2);
-const IconTalk = () => svg(18, <path d="M5 5.500h14a1.500 1.500 0 0 1 1.500 1.500v8a1.500 1.500 0 0 1-1.500 1.500h-7L7.500 20v-3.500H5A1.500 1.500 0 0 1 3.500 15V7A1.500 1.500 0 0 1 5 5.500zM8 10h8M8 13h5" />, 2);
 
 /**
  * 帮人开店 (T122): its page to whoever it was got ready for, by their link (`given`: "take=<key>"), before it's theirs. What's
@@ -647,7 +646,7 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
           {later.map((part) => (
             <li key={part}>
               <button type="button" class="shop-chip" onClick={() => setIntroAt(part)}>
-                {part === "gallery" ? <IconPhoto size={18} /> : part === "hours" ? <IconClock size={18} /> : part === "about" ? <IconShopfront /> : <IconTalk />}
+                {part === "gallery" ? <IconPhoto size={18} /> : part === "hours" ? <IconClock size={18} /> : part === "about" ? <IconShopfront /> : <IconTalk size={18} />}
                 {t(TOLD_WORDS[part])}
               </button>
             </li>

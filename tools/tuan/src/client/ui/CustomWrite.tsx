@@ -16,7 +16,7 @@ import { cents, centsText } from "../cents";
 import { getLang, t, type Key } from "../i18n";
 import { Calendar } from "./Calendar";
 import { IconClose, IconPhoto, Sheet } from "./common";
-import { PickPictures, readyAll, type Ready } from "./CustomTalk";
+import { PickPictures, readyAll, type Ready } from "./Chat";
 import { tick as felt } from "./haptic";
 
 const GOT: Record<WrittenInput["got"], Key> = { none: "cwGotNone", deposit: "cwGotSome", all: "cwGotAll" };

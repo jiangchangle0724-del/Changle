@@ -1489,6 +1489,32 @@ both sides read (no more than the order came to): the money itself goes however 
 comes off what the order comes to (退款入账, below). The buyer's page shows the problem with its answer,
 and keeps itself up to date while it waits.
 
+## 订单留言
+
+As a delivery app's order has a way to write to the other side (Steve's "继续", 2026-12-24, T144; `src/engine/talk.ts`,
+`src/server/talks.ts`, `migrations/0091_talks.sql`). Till then an order's buyer could only leave for WeChat or the phone, where
+the shop gave either.
+
+* **On the order's page** 给店家留言 stands under the ticket, with the map and the calendar. It opens a sheet
+  (`ui/OrderTalk.tsx`, a script of its own; `ui/Chat.tsx` is what it shares with 定制's messages): what's been written, the lines
+  said most as a row of buttons (我会晚一点到, 可以换个时间取吗？), and a field for the rest. A tap on a line sends it, and each of the
+  two reads it in their own language (`READY`); which are offered follows the order (`readyFor`: pickup or delivery, paid or not,
+  the answer first where one's waited for). Words somebody typed stay as they were written: nobody translates them, and no AI
+  sees them. After that the last message stands there instead (`ui/TalkStrip.tsx`), and one from the shop nobody has read goes
+  over everything else on the page, onto 我的's ticket, and to the phone that asked to be told of the order.
+* **The shop** finds it first on 订单's 要处理 (顾客留言了, `partOf`), with the message on the card and 回一句 as its button; on 今天, in
+  the count over 订单 and on the app's icon; and on the order's own card, where it may write first too. The sheet says whether the
+  buyer's phone will be told, or that a call is faster. It's the right `handle`.
+* Whoever writes has looked. Opening it is reading it, and the other sees 对方看过了. A phone is told once while there's something
+  unread, again after five minutes; a ready line is in the notice, typed words never are. A shop none of whose phones is told
+  gets a mail once a message has been unread ten minutes (`notifyTalks`: one a shop a day, 12 of the day's in all, whose orders
+  and never the words).
+* It's open till two weeks after the order was handed over or called off (120 days for one nobody ticked off), 100 messages an
+  order, 40 a day from each side. `order_talks` holds where each order's writing stands, a row for each that has any: the lists
+  read only that. All of it goes 180 days after the last word.
+* **An example shop** answers a visitor by itself. In its back office two sample orders have something written on them; whoever
+  looks around may answer, and nothing is sent; what a visitor typed on an order of their own isn't shown there.
+
 ## 退款入账
 
 What a shop wrote down as given back for an order's problem counts (Steve's "继续", 2026-12-10, as a

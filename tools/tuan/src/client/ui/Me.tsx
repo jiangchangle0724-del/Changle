@@ -331,6 +331,7 @@ function MePage() {
                     </span>
                     <span class="me-order-end">
                       <span class={stageOf(card) === "review" ? "me-state me-state-review" : stageOf(card) === "cancelled" ? "me-state me-state-bad" : "me-state"}>{standing(card)}</span>
+                      {card.told && <span class="chip chip-new">{t("talkNew")}</span>}
                       <span class="code">{card.code}</span>
                     </span>
                   </span>

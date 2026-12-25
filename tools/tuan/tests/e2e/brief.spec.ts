@@ -31,6 +31,10 @@ for (const [width, locale] of [[390, "zh-CN"], [320, "en-CA"]] as const)
     await expect(card("王阿姨").getByRole("link", { name: /604-555-0134$/ })).toHaveAttribute("href", "tel:+16045550134");
     await card("王阿姨").getByRole("button", { name: /wang-ayi$/ }).click();
     expect(await copied(page)).toBe("wang-ayi");
+    // (订单留言, T144: who left no WeChat has a message there instead; the other's is under 更多)
+    const write = (name: string) => card(name).getByRole("button", { name: en ? `Message ${name}` : `给 ${name} 留言` });
+    await expect(write("Leo")).toBeVisible();
+    await expect(write("王阿姨")).toHaveCount(0);
     await card("Leo").getByText("8888 No. 3 Rd").click();
     expect(await copied(page)).toBe("8888 No. 3 Rd, Richmond, BC V6X 2C2");
 
@@ -43,6 +47,7 @@ for (const [width, locale] of [[390, "zh-CN"], [320, "en-CA"]] as const)
     await more("王阿姨").click();
     await expect(more("王阿姨")).toHaveAttribute("aria-expanded", "true");
     await expect(card("王阿姨").getByText("604-555-0134", { exact: true })).toBeVisible();
+    await expect(write("王阿姨")).toBeVisible();
     await expect(card("王阿姨").locator(".sum-lines li").first()).toContainText("$76.00");
     await expect(card("王阿姨").locator(".sums-total")).toContainText("$89.50");
     await fits(page, "an order opened up");

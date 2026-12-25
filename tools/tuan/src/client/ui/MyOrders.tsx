@@ -22,6 +22,8 @@ import { IconCheck, IconClock, IconClose, IconNext, IconPin, IconSearch, money, 
 import { confetti } from "./confetti";
 import { Desk, makesNow, sellsGoods, type DeskAt } from "./Desk";
 import { goodsSaid, TroublePanel, useMerchant } from "./My";
+import { useShopTalk } from "./ShopTalk";
+import { TalkStrip } from "./TalkStrip";
 import { ToBring } from "./ToBring";
 
 export function MyOrders() {
@@ -33,13 +35,14 @@ export function MyOrders() {
 }
 
 const VIEW_WORDS: Record<DeskView, Key> = { do: "wbDo", confirm: "wbConfirm", pay: "wbPay", hand: "wbHand", all: "wbEvery" };
-const PART_WORDS: Record<DeskPart, Key> = { here: "wbPartHere", issue: "issueChipOpen", confirm: "wbConfirm", weigh: "wbPartWeigh", today: "wbPartToday", paid: "wbPay", later: "wbPartLater" };
+const PART_WORDS: Record<DeskPart, Key> = { here: "wbPartHere", said: "saidPart", issue: "issueChipOpen", confirm: "wbConfirm", weigh: "wbPartWeigh", today: "wbPartToday", paid: "wbPay", later: "wbPartLater" };
 const NONE_WORDS: Record<Exclude<DeskView, "do">, Key> = { confirm: "wbNoneConfirm", pay: "wbNonePay", hand: "wbNoneHand", all: "wbNoneYet" };
 
 /** What a card's one button does. `both`: paid and handed over at once, for someone paying as they pick up. */
 type Act = "confirm" | "paid" | "hand" | "both";
-/** …for an order in this view: at a pickup, handing over comes before anything else. null: nothing here (an open problem, or a weight to enter, is done on its own page). */
-function actOf(order: DeskOrder, view: DeskView, part: DeskPart | null): Act | "weigh" | "issue" | null {
+/** …for an order in this view: at a pickup, handing over comes before anything else. null: nothing here (an open problem, or a weight to enter, is done on its own page; a message is answered over the list). */
+function actOf(order: DeskOrder, view: DeskView, part: DeskPart | null): Act | "weigh" | "issue" | "said" | null {
+  if (part === "said") return "said";
   if (order.status === "cancelled") return order.issue ? "issue" : null;
   const handing = order.pickedAt === null && (view === "hand" || part === "here" || part === "today");
   if (view === "do" && part === "issue") return "issue";
@@ -51,11 +54,12 @@ function actOf(order: DeskOrder, view: DeskView, part: DeskPart | null): Act | "
 /** The moves it takes: an order paid for or handed over is confirmed along the way. */
 const movesOf = (order: DeskOrder, act: Act): ("confirm" | "paid" | "hand")[] => [...(order.status === "new" ? (["confirm"] as const) : []), ...(act === "paid" || act === "both" ? (["paid"] as const) : []), ...(act === "hand" || act === "both" ? (["hand"] as const) : [])];
 
-function actWord(order: DeskOrder, act: Act | "weigh" | "issue"): string {
+function actWord(order: DeskOrder, act: Act | "weigh" | "issue" | "said"): string {
   const amount = plainDollars(order.due);
   if (act === "confirm") return t("confirm");
   if (act === "weigh") return t("wbWeigh");
   if (act === "issue") return t("wbAnswer");
+  if (act === "said") return t("saidReply");
   if (act === "paid") return t("wbGot", { m: amount });
   if (act === "both") return t(order.how === "delivery" ? "wbGotSent" : "wbGotHanded", { m: amount });
   return t(order.post ? "wbPosted" : order.how === "delivery" ? "wbSent" : "wbHanded");
@@ -74,7 +78,7 @@ function OrdersAt({ desk }: { desk: DeskAt }) {
   const makes = makesNow(shop);
   const both = makes && sellsGoods(shop);
   const of: Of = both ? asked : makes ? "made" : "goods";
-  const n: Record<Of, number> = { goods: shop.pulse.todo.confirm, made: shop.custom?.fresh ?? 0 };
+  const n: Record<Of, number> = { goods: shop.pulse.todo.confirm + (shop.talks ?? 0), made: shop.custom?.fresh ?? 0 };
   return (
     <>
       {both && (
@@ -175,6 +179,16 @@ function GoodsOrders({ desk }: { desk: DeskAt }) {
     clearTimeout(soon.current);
     if (!looking) soon.current = setTimeout(() => void readHome(), SETTLE_MS + 200);
   };
+
+  // 订单留言 (T144): answered over the list. Read, it goes to whatever its order needs next, once the sheet's closed
+  const talk = useShopTalk({
+    likely: orders.some((order) => order.said),
+    say,
+    onRead: (code) => {
+      setPage((was) => was && { ...was, orders: was.orders.map((order) => (order.code === code && order.said ? { ...order, said: undefined } : order)) });
+      follow();
+    },
+  });
 
   if (trouble) return <TroublePanel trouble={trouble} onRetry={() => void load()} />;
   if (!page) return <Skeleton />;
@@ -331,6 +345,8 @@ function GoodsOrders({ desk }: { desk: DeskAt }) {
                 fresh={arrived.has(order.code)}
                 came={came.has(order.offerId) && order.status === "new"}
                 onAct={(act) => void move(order, act)}
+                answering={talk.coming}
+                onSaid={() => talk.open({ code: order.code, status: order.status, how: order.how, pickedAt: order.pickedAt, paidAt: order.paidAt, name: whoOf(order), last: order.said ?? null })}
                 onGone={() => settled(order.code)}
               />
             ))}
@@ -361,6 +377,7 @@ function GoodsOrders({ desk }: { desk: DeskAt }) {
           <p class="hint center">{t(NONE_WORDS[view as Exclude<DeskView, "do">])}</p>
         ))}
       {!typed.trim() && view === "all" && groups.length > 0 && <p class="hint center">{t(page.more ? "wbMostRecent" : "wbSince", { n: orders.length })}</p>}
+      {talk.sheet}
     </>
   );
 }
@@ -409,7 +426,7 @@ function Views({ view, counts, onPick }: { view: DeskView; counts: Record<DeskVi
 }
 
 /** An order in the list: whose it is, what's in it, where and when it goes, what it comes to; and its one button. */
-function Card({ order, list, several, act, view, now, busy, done, fresh, came, onAct, onGone }: { order: DeskOrder; list: string; several: boolean; act: ReturnType<typeof actOf>; view: DeskView; now: number; busy: boolean; done: boolean; fresh: boolean; came: boolean; onAct: (act: Act) => void; onGone: () => void }) {
+function Card({ order, list, several, act, view, now, busy, done, fresh, came, answering, onAct, onSaid, onGone }: { order: DeskOrder; list: string; several: boolean; act: ReturnType<typeof actOf>; view: DeskView; now: number; busy: boolean; done: boolean; fresh: boolean; came: boolean; answering: boolean; onAct: (act: Act) => void; /** 订单留言: read what they wrote, and answer it */ onSaid: () => void; onGone: () => void }) {
   const here = waitingHere(order, now);
   // (to hand over: the heading says when; to be paid: every one of them isn't)
   const timed = view !== "hand";
@@ -449,6 +466,7 @@ function Card({ order, list, several, act, view, now, busy, done, fresh, came, o
               )}
             </span>
           </a>
+          {order.said && <TalkStrip who={whoOf(order)} last={order.said} fresh none={t("saidHid")} onOpen={onSaid} />}
           <div class="wb-order-foot">
             <span class="wb-order-states">
               {order.issue && <span class="chip chip-bad">{t("issueChipOpen")}</span>}
@@ -464,7 +482,11 @@ function Card({ order, list, several, act, view, now, busy, done, fresh, came, o
               )}
             </span>
             {word &&
-              (act === "weigh" || act === "issue" ? (
+              (act === "said" ? (
+                <button type="button" class="btn btn-primary btn-sm wb-order-act" aria-busy={answering ? "true" : undefined} aria-label={t("wbActOf", { act: word, name: whoOf(order) })} onClick={onSaid}>
+                  {word}
+                </button>
+              ) : act === "weigh" || act === "issue" ? (
                 <a class="btn btn-quiet btn-sm wb-order-act" href={orderHref(order)}>
                   {word}
                   <IconNext size={16} />

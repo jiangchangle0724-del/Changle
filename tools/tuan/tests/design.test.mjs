@@ -138,6 +138,7 @@ const wordFiles = {
   hall: ["../src/client/i18n-hall.ts", "HALL_STRINGS"],
   run: ["../src/client/i18n-run.ts", "RUN_STRINGS"],
   install: ["../src/client/i18n-install.ts", "INSTALL_STRINGS"],
+  talk: ["../src/client/i18n-talk.ts", "TALK_STRINGS"],
   paste: ["../src/client/i18n-paste.ts", "PASTE_STRINGS"],
   give: ["../src/client/i18n-give.ts", "GIVE_STRINGS"],
   labels: ["../src/client/i18n-labels.ts", "LABEL_STRINGS"],
@@ -165,12 +166,14 @@ const boardFiles = ["ui/Board.tsx", "ui/BoardLine.tsx", "ui/BoardParts.tsx", "ui
 const lineFiles = ["ui/Line.tsx"];
 /** 定制 (T83): the same way. Asking for one, and one's own page; and the shop's side of it. */
 const customFiles = ["ui/Custom.tsx", "ui/CustomTalk.tsx", "ui/Calendar.tsx"];
+/** Writing to each other: on something made to order, and on an order (订单留言, T144), whose sheet both sides open. */
+const talkFiles = ["ui/Chat.tsx", "ui/OrderTalk.tsx"];
 const makeFiles = ["ui/CustomDesk.tsx", "ui/CustomWrite.tsx", "ui/CustomSetup.tsx"];
 /** 桌码 (T91): a table's own page, a script of its own; the shop's side of it is on its board and in its settings. */
 const tableFiles = ["ui/TableTop.tsx"];
 /** 店里的大屏 (T87): opened from the merchant's pages, or by its address on a TV; its words are its own. */
 const screenFiles = ["ui/Screen.tsx"];
-const buyerFiles = ["ui/InstallSheet.tsx", "ui/Take.tsx", "main.tsx", "came.ts", "api.ts", "going.ts", "ui/Privacy.tsx", "ui/ShopParts.tsx", "ui/NotFound.tsx", "ui/clock.ts", "ui/lazy.tsx", "ui/arrows.ts", "ui/Offer.tsx", "ui/Order.tsx", "ui/Home.tsx", "ui/AllGoods.tsx", "ui/Quick.tsx", "ui/Guard.tsx", "ui/choose.tsx", "ui/ChooseSheet.tsx", "ui/Options.tsx", "ui/NextCart.tsx", "ui/Cards.tsx", "ui/Shops.tsx", "ui/Top.tsx", "ui/Shop.tsx", "ui/Good.tsx", "ui/Ways.tsx", "ui/Slip.tsx", "ui/Ticket.tsx", "ui/CartLines.tsx", "ui/ShopCart.tsx", "ui/Tabs.tsx", "ui/Reviews.tsx", "ui/ReviewForm.tsx", "ui/Visits.tsx", "ui/Issue.tsx", "ui/Me.tsx", "ui/GoodPage.tsx", "ui/Wait.tsx", "ui/Deals.tsx", "ui/Sale.tsx", "ui/Stamps.tsx", "ui/common.tsx", "ui/install.tsx", "ui/push.tsx", "ui/Opens.tsx", "ui/Here.tsx", "ui/Badges.tsx", "ui/BookCard.tsx", "ui/CustomCard.tsx", "ui/PrivatePicture.tsx", "ui/lazy.tsx", "ui/LineWatch.tsx", "ui/sound.ts", "ui/onbody.tsx"];
+const buyerFiles = ["ui/InstallSheet.tsx", "ui/Take.tsx", "main.tsx", "came.ts", "api.ts", "going.ts", "ui/Privacy.tsx", "ui/ShopParts.tsx", "ui/NotFound.tsx", "ui/clock.ts", "ui/lazy.tsx", "ui/arrows.ts", "ui/Offer.tsx", "ui/Order.tsx", "ui/Home.tsx", "ui/AllGoods.tsx", "ui/Quick.tsx", "ui/Guard.tsx", "ui/choose.tsx", "ui/ChooseSheet.tsx", "ui/Options.tsx", "ui/NextCart.tsx", "ui/Cards.tsx", "ui/Shops.tsx", "ui/Top.tsx", "ui/Shop.tsx", "ui/Good.tsx", "ui/Ways.tsx", "ui/Slip.tsx", "ui/Ticket.tsx", "ui/CartLines.tsx", "ui/ShopCart.tsx", "ui/Tabs.tsx", "ui/Reviews.tsx", "ui/ReviewForm.tsx", "ui/Visits.tsx", "ui/Issue.tsx", "ui/Me.tsx", "ui/GoodPage.tsx", "ui/Wait.tsx", "ui/Deals.tsx", "ui/Sale.tsx", "ui/Stamps.tsx", "ui/common.tsx", "ui/install.tsx", "ui/push.tsx", "ui/Opens.tsx", "ui/Here.tsx", "ui/Badges.tsx", "ui/BookCard.tsx", "ui/CustomCard.tsx", "ui/PrivatePicture.tsx", "ui/TalkStrip.tsx", "ui/soon.ts", "ui/lazy.tsx", "ui/LineWatch.tsx", "ui/sound.ts", "ui/onbody.tsx"];
 
 test("every word a person reads is there in both languages", () => {
   for (const [who, { lines }] of Object.entries(words)) {
@@ -235,6 +238,8 @@ test("a buyer's page asks only for words it downloads, and a merchant's word is 
   assert.deepEqual(asked([...words.merchant.keys, ...words.sell.keys, ...words.book.keys, ...words.make.keys], making), [], "定制 asks for a word it never downloads");
   assert.deepEqual(asked(words.table.keys, but(...tableFiles)), [], "move these: a page that isn't a table's uses them");
   assert.deepEqual(asked(words.hall.keys, but(...hallFiles)), [], "move these: a page that isn't the halls' uses them");
+  assert.deepEqual(asked(words.talk.keys, but(...talkFiles, ...customFiles, "ui/CustomDesk.tsx")), [], "move these to i18n.ts: another page uses them");
+  assert.deepEqual(asked(Object.entries(words).filter(([who]) => who !== "buyer" && who !== "talk").flatMap(([, { keys }]) => keys), talkFiles.map(client).join("\n")), [], "the messages ask for a word they never download");
   assert.deepEqual(asked(words.install.keys, but("ui/InstallSheet.tsx")), [], "move these: they come with the sheet that says them");
   assert.deepEqual(asked(words.paste.keys, but("ui/PasteSheet.tsx", "ui/PhotoCells.tsx", "ui/PictureSheet.tsx")), [], "move these: they come with the sheet that says them");
   assert.deepEqual(asked(words.give.keys, but("ui/Give.tsx", "ui/Take.tsx", "ui/TakeShop.tsx")), [], "move these: they come with 帮人开店's own pages");

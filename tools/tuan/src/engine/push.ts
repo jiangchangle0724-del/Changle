@@ -7,6 +7,7 @@ import { bookingClock, bookingWhen, labelOf, type Booking, type BookingPlan, typ
 import { refCustom, type CustomRequest } from "./custom";
 import type { SeatWanted } from "./seats";
 import type { Issue } from "./issue";
+import { readyWords, type Said, type TalkSide } from "./talk";
 import { visitKind } from "./review";
 import type { Waiter } from "./line";
 import type { TableWant } from "./table";
@@ -334,6 +335,16 @@ export function issueAnswerMessage(lang: PushLang, _book: OfferBook, order: Orde
     u: `/tuan/o/${order.code}`,
     g: `order-${order.code}`,
   };
+}
+
+/** 订单留言 (T144): the shop's phones hear that a buyer wrote on an order, and the buyer's that the shop did. A line that was ready is said, each in their own language; words somebody typed never are. */
+export function talkMessage(to: TalkSide, lang: PushLang, book: OfferBook, order: Pick<Order, "code" | "seq">, note: Pick<Said, "ready">): PushMessage {
+  const zh = lang === "zh";
+  const b = note.ready ? readyWords(note.ready, lang) : zh ? "点开看看" : "Tap to read it";
+  const g = `talk-${order.code}`;
+  return to === "shop"
+    ? { t: zh ? `第 ${order.seq} 单的顾客留言了` : `A message on order ${order.seq}`, b, u: `/tuan/my/t/${book.offer.id}?order=${order.code}&talk=1`, g, w: 1 }
+    : { t: zh ? `${book.shop.name} 给你留言了` : `${book.shop.name} wrote to you`, b, u: `/tuan/o/${order.code}?talk=1`, g };
 }
 
 export function questionMessage(lang: PushLang, id: string, shop: string, _good: string, _words: string): PushMessage {

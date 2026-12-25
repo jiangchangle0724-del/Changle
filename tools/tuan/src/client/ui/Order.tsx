@@ -8,17 +8,17 @@ import { track as trackEvent } from "../track";
 // asked. It keeps itself up to date while it can still move (asked again every 20 seconds it's in
 // sight, and as it comes back in sight): what changed is said, and its step fills in.
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { TAIL_HEADER, type OrderPage } from "../../api";
+import { TAIL_HEADER, type OrderPage, type TalkPage } from "../../api";
 import { BASE } from "../../base";
 import { TAIL_RE } from "../../engine/phone";
 import { weighed } from "../../engine/types";
-import { PushToggle } from "./push";
+import { PushChip, PushToggle, usePush } from "./push";
 import { lookHref } from "../look";
 import { ANSWER_MAX } from "../../engine/questions";
 import { whereTo } from "../../engine/place";
 import { dueOf } from "../../engine/summary";
 import { go, replaceAddress } from "../nav";
-import { answerQuestion, ApiFail, cancelOrder, copyText, getOrderHere, keepMyRef, photoUrl, pickupIcsUrl, rememberOrder, previewCart, reviewOrder, tailOf, uploadReviewPhoto } from "../api";
+import { answerQuestion, ApiFail, cancelOrder, copyText, getOrderHere, getTalk, keepMyRef, photoUrl, pickupIcsUrl, rememberOrder, previewCart, reviewOrder, sendTalk, tailOf, uploadReviewPhoto } from "../api";
 import { amountOf, getLang, inviteRewardText, inviteValidity, paymentHint, pickupStage, slotWords, t, whenText, type Key } from "../i18n";
 import { confetti } from "./confetti";
 import { DealLines } from "./Deals";
@@ -28,8 +28,10 @@ import { JustBefore, NextCart, useLeft } from "./NextCart";
 import { HerePanel, mayHere } from "./Here";
 import { ReviewForm } from "./ReviewForm";
 import { ReviewItem } from "./Reviews";
+import { useSoon } from "./soon";
+import { TalkStrip } from "./TalkStrip";
 import { Road, Ticket, ThereAndThen } from "./Ticket";
-import { CopyButton, Ghosts, IconCheck, IconCopy, IconDown, IconShare, initial, Lines, MealNote, money, PayHow, qtyText, Reach, Rests, Sheet, TaxLines, Toast, TopBar, Translated, useLang, useTitle } from "./common";
+import { CopyButton, Ghosts, IconCheck, IconCopy, IconDown, IconShare, IconTalk, initial, Lines, MealNote, money, PayHow, qtyText, Reach, Rests, Sheet, TaxLines, Toast, TopBar, Translated, useLang, useTitle } from "./common";
 
 /** Keep the success announcement separate from the label that returns after two seconds. */
 function OrderCopy({ text, invite = false }: { text: string; invite?: boolean }) {
@@ -215,7 +217,25 @@ function ReceiptPanel({ title, end, folded = false, children }: { title: string;
   );
 }
 
-export function OrderView({ code, fresh, asked = false }: { code: string; fresh: boolean; asked?: boolean }) {
+/** Their last message has been there this long and nobody at the shop has read it: another way to reach it is said. */
+const UNREAD_MS = 10 * 60_000;
+const unreadLong = ({ notes, seen, now }: TalkPage): boolean => {
+  const last = notes[notes.length - 1];
+  return !!last && !last.byShop && !seen && now - last.at > UNREAD_MS;
+};
+/** Under what they wrote: the phone told as the shop answers, where it isn't yet and can be. */
+function TalkTell({ code, tail, say }: { code: string; tail: string; say: (text: string) => void }) {
+  const push = usePush({ kind: "order", code, tail }, say);
+  if (push.on || push.can === "no") return null;
+  return (
+    <p class="talk-tell">
+      <span class="hint">{t("talkTell")}</span>
+      <PushChip push={push} label={t("pushMe")} />
+    </p>
+  );
+}
+
+export function OrderView({ code, fresh, asked = false, talking = false }: { code: string; fresh: boolean; asked?: boolean; /** opened from a notice that the shop wrote */ talking?: boolean }) {
   useLang();
   const [tail, setTail] = useState(tailOf(code) ?? "");
   const [typed, setTyped] = useState("");
@@ -226,6 +246,18 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  // 订单留言 (T144): its sheet, a script of its own
+  const [talk, setTalk] = useState<typeof import("./OrderTalk") | null>(null);
+  const { coming: talkComing, get: getTalkSheet } = useSoon(() => import("./OrderTalk"), !!page?.talk?.open);
+  const openTalk = () => getTalkSheet((part) => setTalk(part), () => setToast(t("netDown")));
+  const toTalk = useRef(talking);
+  const reading = useRef(false);
+  reading.current = talk !== null;
+  useEffect(() => {
+    if (!toTalk.current || !page?.talk || !tail) return;
+    toTalk.current = false;
+    openTalk();
+  }, [!!page?.talk, tail]);
   // no network: the copy this phone kept of it (src/client/sw.js), said to be as it was
   const [kept, setKept] = useState(last?.kept ?? false);
   useTitle(t("orderTitle", { code }));
@@ -261,7 +293,7 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
 
   useLayoutEffect(() => {
     // ("just placed" is said once: the address loses its ?new=1, so a reload or a shared link doesn't say it again; 评价提醒's ?review=1 the same)
-    if (fresh || asked) replaceAddress(location.pathname + location.hash);
+    if (fresh || asked || talking) replaceAddress(location.pathname + location.hash);
     if (tail) void open(tail);
   }, []);
   useEffect(() => {
@@ -291,7 +323,8 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
         setKept(here);
         const said = shown.current && changeOf(shown.current, got);
         setPage(got);
-        if (said) setToast(t(said));
+        // (订单留言: with its sheet open, it's there already)
+        if (said && !(said === "talkNew" && reading.current)) setToast(t(said));
       } catch {
         // (quietly: the next time, or the next look)
       }
@@ -354,6 +387,10 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
   const stage = stageOf(page);
   const pickup = !gone && !order.picked && order.how === "pickup";
   const received = !gone && order.picked && (rule?.kind !== "post" || !!order.receivedAt);
+  // (still to be had, at a place or a time)
+  const toUse = !gone && !order.picked && !page.run && !(order.how === "delivery" && rule?.kind === "post");
+  const writable = !!page.talk?.open && !kept;
+  const said = page.talk?.state;
   function showPickup() {
     const title = document.getElementById("pickup-heading");
     title?.focus({ preventScroll: true });
@@ -373,6 +410,7 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
       setBusy(false);
     }
   }
+  const strip = said?.last && <TalkStrip who={said.fresh ? t("talkNew") : said.last.byShop ? shop.name : t("talkYou")} last={said.last} fresh={said.fresh} busy={talkComing} onOpen={openTalk} />;
   const steps = track(order.status === "confirmed", order.paid, Boolean(offer.arrived), order.picked, order.how === "pickup" ? "trackPicked" : rule?.kind === "post" ? "trackSent" : "trackDelivered");
   const waits = order.final === null;
   // (as its shop counts it, src/engine/summary.ts: less what its deals took off, with its taxes and tip,
@@ -456,15 +494,27 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
         {pickup && <button type="button" class="btn btn-quiet btn-sm ticket-jump" onClick={showPickup}>{t("showPickup")}</button>}
       </section>
 
+      {/* (a word from the shop nobody here has read comes before anything else) */}
+      {said?.fresh && strip}
       {/* (休息几天, T112: nobody's there on those days, and this has no time of its own) */}
       <Rests away={shop.away} now={page.now} />
       <Ticket page={page} fresh={fresh}>
         {pickup && mayHere(page, page.now) && <HerePanel page={page} code={code} tail={tail} onPage={setPage} say={setToast} />}
       </Ticket>
       {/* (T110: still to be picked up, or brought at a time: where, and when; on its way, that's now) */}
-      {!gone && !order.picked && !page.run && !(order.how === "delivery" && rule?.kind === "post") && (
-        <ThereAndThen place={pickup && !page.door ? whereTo(point?.address) : ""} ics={order.slot ? pickupIcsUrl(shop.slug, order.slot, order.how, pickup ? (point?.id ?? "") : "", getLang()) : null} />
-      )}
+      {/* (订单留言, T144: what's been written; before that, the way to write, with these) */}
+      {!said?.fresh && strip}
+      <ThereAndThen
+        place={toUse && pickup && !page.door ? whereTo(point?.address) : ""}
+        ics={toUse && order.slot ? pickupIcsUrl(shop.slug, order.slot, order.how, pickup ? (point?.id ?? "") : "", getLang()) : null}
+      >
+        {writable && !said && !received && !gone && (
+          <button type="button" class="btn btn-quiet" aria-busy={talkComing ? "true" : undefined} onClick={openTalk}>
+            <IconTalk />
+            {t("talkShop")}
+          </button>
+        )}
+      </ThereAndThen>
       {/* (told on the phone, locked or not, as it moves: push.tsx) */}
       {live && !kept && !shop.demo && <PushToggle where={{ kind: "order", code: order.code, tail }} label={t("pushMe")} say={setToast} />}
       </div>
@@ -585,6 +635,13 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
           <Reach look={shop.look} contact={shop.contact} />
         </section>
       )}
+      {/* (over with: the way to write waits down here, by how else to reach them) */}
+      {writable && !said && (received || gone) && (
+        <button type="button" class="btn btn-quiet btn-block" aria-busy={talkComing ? "true" : undefined} onClick={openTalk}>
+          <IconTalk />
+          {t("talkShop")}
+        </button>
+      )}
 
       {offer.state === "open" && !gone && !received && !page.mayChange && again}
       {/* 拼单: the group buy, sent to friends from this order's own link */}
@@ -654,6 +711,35 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
           <p>{t("cancelBody")}</p>
         </Sheet>
       )}
+      {talk && page.talk && (
+        <talk.OrderTalk
+          side="buyer"
+          name={shop.name}
+          order={{ status: order.status, how: order.how, pickedAt: order.picked ? page.now : null, paidAt: order.paid ? page.now : null }}
+          open={page.talk.open}
+          was={said?.last ?? null}
+          get={() => getTalk(code, tail)}
+          put={(note) => sendTalk(code, tail, note)}
+          onPage={(got) => setPage((had) => had && { ...had, talk: { open: got.open, state: got.notes.length ? { n: got.notes.length, last: got.notes[got.notes.length - 1], fresh: false } : null } })}
+          onClose={() => setTalk(null)}
+          foot={(got) =>
+            shop.demo ? null : unreadLong(got) && (shop.look?.phone || shop.look?.wechat) ? (
+              <p class="talk-tell">
+                <span class="hint">{t("talkUnread")}</span>
+                {shop.look.phone ? (
+                  <a class="btn btn-quiet btn-sm" href={`tel:${shop.look.phone}`}>
+                    {t("shopCall")}
+                  </a>
+                ) : (
+                  <CopyButton text={shop.look.wechat} label={t("shopWechat")} />
+                )}
+              </p>
+            ) : (
+              live && got.notes.some((note) => !note.byShop) && <TalkTell code={order.code} tail={tail} say={setToast} />
+            )
+          }
+        />
+      )}
       <Toast text={toast} />
       {/* (T131: another shop's goods still in the cart: straight to its checkout) */}
       {asksNext && <NextCart left={left} />}
@@ -700,6 +786,8 @@ function changeOf(was: OrderPage, now: OrderPage): Key | null {
   if (now.order.status === "confirmed" && was.order.status !== "confirmed") return "liveConfirmed";
   // 订单有问题: its shop answered (or answered again)
   if (now.issue && was.issue && now.issue.repliedAt !== was.issue.repliedAt) return "liveIssue";
+  // 订单留言 (T144): it wrote
+  if (now.talk?.state?.fresh && now.talk.state.n !== was.talk?.state?.n) return "talkNew";
   return null;
 }
 
