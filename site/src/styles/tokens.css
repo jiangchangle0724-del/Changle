@@ -152,6 +152,7 @@
   --dock-h: 72px; /* a game's bottom actions, plus the bottom safe area */
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --screen-off: 0px; /* how much too high an iPhone draws what is pinned to the screen, once its keyboard has been up (lib/unstick.ts sets it) */
 }
 
 /* the language switch sets <html lang> (store.tsx); English pages read at the English line height */

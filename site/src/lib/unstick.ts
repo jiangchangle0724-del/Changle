@@ -55,7 +55,7 @@ export function startUnstick() {
   on = true;
   const root = document.documentElement;
   let timer = 0;
-  // (nudged three times in a row without its giving in: left alone until something changes)
+  // (nudged three times in a row without its giving in: left alone, but for once more at each later look)
   let tries = 0;
   // (a finger on the glass is let finish: a nudge would take the page out from under it)
   let held = false;
@@ -89,7 +89,7 @@ export function startUnstick() {
     // (the keyboard takes a quarter of a second to go, more on a busy phone, and Safari says nothing once it has)
     for (const ms of [420, 1000, 2000])
       window.setTimeout(() => {
-        tries = 0;
+        tries = Math.min(tries, 2);
         look();
       }, ms);
   };
