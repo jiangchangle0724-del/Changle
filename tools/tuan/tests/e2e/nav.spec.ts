@@ -223,10 +223,10 @@ test("the shop link pops to the kept shelves and scroll while the refresh is hel
   expect(left).toBeGreaterThan(0);
   await tile.click();
   await expect(page).toHaveURL(good);
-  await expect(page.locator(".page-good .shop-name")).toBeVisible();
+  await expect(page.locator(".page-good .detail-by")).toBeVisible();
   await settled(page);
   try {
-    await page.locator(".page-good .shop-name").click();
+    await page.locator(".page-good .detail-by").click();
     await expect(page).toHaveURL(shop);
     await expect(strip).toBeVisible();
     await settled(page);

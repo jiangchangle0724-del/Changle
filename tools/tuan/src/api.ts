@@ -1085,7 +1085,7 @@ export interface InviteCard {
 /** More of a shop's reviews, older than the last shown. */
 /**
  * What a good's own page shows besides its group buy (GET /offers/<group buy>/goods/<good>): what
- * buyers who had it say, how many orders had it, the shop's stars. A good is known by its name, so
+ * buyers who had it say, and the shop's stars. A good is known by its name, so
  * every option of it counts, in every one of the shop's group buys.
  */
 /** 商品问答 (src/engine/questions.ts): an answer as anyone sees it: the shop's, or a buyer's who got the good (their name kept short). */
@@ -1154,8 +1154,6 @@ export interface GoodTalk {
   /** 大家晒的图: the latest of those reviews with pictures, newest first, and how many there are */
   shots: PublicReview[];
   shotCount: number;
-  /** how many orders had it, cancelled ones aside */
-  sold: number;
 }
 
 /**

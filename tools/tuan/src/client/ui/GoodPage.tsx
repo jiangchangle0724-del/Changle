@@ -24,7 +24,7 @@ import { pickupMatch } from "../../engine/areas";
 import { firstFree, Slip } from "./Slip";
 import { usePickup } from "./Ways";
 import { WaitButton } from "./Wait";
-import { Allergens, brandStyle, CopyButton, IconCheck, IconClock, IconNext, IconShare, Keep, KindIcon, money, Note, Price, priceSuffix, qtyText, Roll, Sheet, Stepper, TopBar, Translated, Was } from "./common";
+import { Allergens, brandStyle, CopyButton, IconCheck, IconClock, IconNext, IconShare, initial, Keep, KindIcon, kindWord, money, Note, Price, priceSuffix, qtyText, Roll, Sheet, Stepper, TopBar, Translated, Was } from "./common";
 
 /** Orders a good needs before its page says how many it has had. */
 const SOLD_FROM = 3;
@@ -37,6 +37,8 @@ export interface GoodPageProps {
   item: PublicItem;
   /** what buyers who had it say (null until it's come, or if it doesn't) */
   talk: GoodTalk | null;
+  /** …and it's still on its way */
+  talkDue: boolean;
   /** taking orders now; this one can't be had now */
   open: boolean;
   gone: boolean;
@@ -69,7 +71,7 @@ export interface GoodPageProps {
 }
 
 export function GoodPage(props: GoodPageProps) {
-  const { page, item, talk, open, gone, qty } = props;
+  const { page, item, talk, talkDue, open, gone, qty } = props;
   const pickup = usePickup();
   const match = pickupMatch({ ...page.offer, points: page.points, rules: page.rules, slots: page.slots, inStock: !gone }, pickup.filter, page.now);
   // Checkout supplies the time. Only the directory carries remaining capacity.
@@ -107,10 +109,6 @@ export function GoodPage(props: GoodPageProps) {
   const shopHref = `${BASE}/s/${page.shop.slug}`;
   const byWeight = weighed(item.unit);
   const link = `${location.origin}${BASE}/t/${page.offer.id}/${item.id}`;
-  const summary = talk && [
-    talk.count ? t("reviewsCount", { n: talk.count }) : t("goodNoReviews"),
-    talk.sold >= SOLD_FROM && t("soldTile", { n: soldWords(talk.sold) }),
-  ].filter(Boolean).join(" · ");
   // (nobody has said or asked anything of it yet: one line says both, not two empty panels)
   const quiet = talk !== null && !talk.count && !talk.questionCount;
   const canShare = typeof navigator.share === "function";
@@ -171,7 +169,10 @@ export function GoodPage(props: GoodPageProps) {
           {!gone && item.multi && <span class="item-tag item-tag-deal">{multiText(item.multi)}</span>}
           {gone && <span class="item-tag item-tag-warn">{t(item.daily ? "soldOutToday" : "soldOut")}</span>}
           {!gone && item.daily && <span class="item-tag">{t("dailyEach", { n: amountOf(item.unit, item.daily) })}</span>}
+          {(item.ordered ?? 0) >= SOLD_FROM && <span class="item-sold">{t("soldTile", { n: soldWords(item.ordered ?? 0) })}</span>}
         </p>
+        {/* (why it costs that, and how long it does) */}
+        <SaleBand sale={item.sale} />
         {gone && open && item.daily && <p class="hint">{t("dailyAgain", { n: amountOf(item.unit, item.daily) })}</p>}
         {/* what it is, in its shop's words, before anything else to do with it */}
         {item.detail && <Note text={item.detail} />}
@@ -180,22 +181,26 @@ export function GoodPage(props: GoodPageProps) {
         {!match && pickup.active && <p class="hint">{t("noPickupMatch")}</p>}
         {props.options}
         <Slip points={page.points} rules={page.rules} slot={match?.slot ?? firstFree(page.slots)} onOpen={props.onHow} />
-        <p class="detail-meta" aria-live="polite">
-          {talk ? (
-            talk.reviews.length ? (
-              <a class="detail-rating" href="#good-reviews">
-                {summary}
-                <IconNext size={16} />
-              </a>
-            ) : <span>{summary}</span>
-          ) : t("goodReviews")}
-        </p>
-        <SaleBand sale={item.sale} />
         <div class="row-between">
-          <a class={page.shop.look.logo ? "shop-name shop-name-logo" : "shop-name"} href={shopHref} data-back>
-            {page.shop.look.logo && <img class="shop-name-pic" src={photoUrl(page.shop.look.logo, true)} alt="" width={28} height={28} decoding="async" />}
-            {page.shop.name}
-            <IconNext size={14} />
+          {/* whose it is, and what's said of them (the shop's own stars: this good's reviews are below) */}
+          <a class="detail-by" href={shopHref} style={brandStyle(page.shop.look.color)} data-back>
+            <span class="store-logo" aria-hidden="true">
+              {page.shop.look.logo ? <img src={photoUrl(page.shop.look.logo, true)} alt="" decoding="async" /> : initial(page.shop.name)}
+            </span>
+            <span class="detail-by-what">
+              <strong>
+                {page.shop.name}
+                <IconNext size={14} />
+              </strong>
+              <span class="detail-meta">
+                {!talkDue && (
+                  <span>
+                    {talk && talk.count > 0 && <Rating stars={talk.stars} count={talk.count} />}
+                    {kindWord(page.shop.kind)}
+                  </span>
+                )}
+              </span>
+            </span>
           </a>
           <div class="detail-acts" onClickCapture={e => { if (e.target instanceof Element && e.target.closest(".copy button")) watchLink(e.currentTarget, "good"); }}>
             <Keep
@@ -210,9 +215,8 @@ export function GoodPage(props: GoodPageProps) {
               }}
             />
             {canShare ? (
-              <button type="button" class="btn btn-quiet btn-sm" onClick={() => void share()}>
-                <IconShare />
-                {t("goodShare")}
+              <button type="button" class="keep" aria-label={t("goodShare")} onClick={() => void share()}>
+                <IconShare size={20} />
               </button>
             ) : (
               <CopyButton text={link} label={t("goodCopyLink")} />
@@ -233,10 +237,13 @@ export function GoodPage(props: GoodPageProps) {
             )}
           </div>
         )}
-        <p class={`state ${open ? "state-open" : "state-shut"}`}>
-          <IconClock />
-          {stateLine}
-        </p>
+        {/* (a shop's own goods can be had any day: when is said above) */}
+        {(!store || !open) && (
+          <p class={`state ${open ? "state-open" : "state-shut"}`}>
+            <IconClock />
+            {stateLine}
+          </p>
+        )}
         {!open && <p class="hint">{props.shutLine}</p>}
         {!store && (
           <a class="link-btn detail-group" href={`${BASE}/t/${page.offer.id}`}>
@@ -302,7 +309,13 @@ export function GoodPage(props: GoodPageProps) {
           {talk && <Rating stars={talk.stars} count={talk.count} />}
         </div>
         {page.shop.demo && talk && talk.count > 0 && <p class="hint">{t("reviewsDemo")}</p>}
-        {!talk ? (
+        {talkDue ? (
+          <div class="ghosts" role="status" aria-busy="true" aria-label={t("loading")} data-waiting>
+            <span class="ghost ghost-short" />
+            <span class="ghost ghost-title" />
+            <span class="ghost ghost-line" />
+          </div>
+        ) : !talk ? (
           <a class="link-btn" href={`${shopHref}#reviews`}>{t("goodVisitShop")}</a>
         ) : talk.reviews.length ? (
           <ul class="reviews">
@@ -319,11 +332,11 @@ export function GoodPage(props: GoodPageProps) {
       </section>}
 
       {/* 问大家: what's been asked about it and answered, and a question of one's own */}
-      <AskPanel offerId={page.offer.id} itemId={item.id} name={name} talk={talk} quiet={quiet} demo={page.shop.demo} />
+      {!talkDue && <AskPanel offerId={page.offer.id} itemId={item.id} name={name} talk={talk} quiet={quiet} demo={page.shop.demo} />}
 
       </div>
 
-      {tiles.length > 0 && (
+      {!talkDue && tiles.length > 0 && (
         <section class="detail-more">
           <h2 class="section-title">{t(store ? "goodMoreShop" : "goodMoreGroup")}</h2>
           <ul class={tiles.length > 2 ? "goods goods-row" : "goods"}>
@@ -334,7 +347,7 @@ export function GoodPage(props: GoodPageProps) {
         </section>
       )}
 
-      <p class="foot">{t("footMoney")}</p>
+      {!talkDue && <p class="foot">{t("footMoney")}</p>}
 
       {props.children}
     </div>
