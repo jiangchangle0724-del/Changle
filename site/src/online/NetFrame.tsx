@@ -30,8 +30,8 @@ import { canGrow } from "../lib/toolbar";
 
 const BiggerSheet = lazy(() => import("../components/BiggerSheet"));
 
-type Frame = { openInvite: () => void; openTable: () => void; /** 换装: this phone's own look and name */ openDress: () => void; openPerson: (s: SeatView) => void; /** 放烟花, for the whole table */ openFire: () => void };
-const FrameCtx = createContext<Frame>({ openInvite: () => {}, openTable: () => {}, openDress: () => {}, openPerson: () => {}, openFire: () => {} });
+type Frame = { openInvite: () => void; openTable: () => void; /** 换装: this phone's own look and name */ openDress: () => void; openPerson: (s: SeatView) => void; /** 投到电视 */ openTv: () => void; /** 放烟花, for the whole table */ openFire: () => void };
+const FrameCtx = createContext<Frame>({ openInvite: () => {}, openTable: () => {}, openDress: () => {}, openPerson: () => {}, openTv: () => {}, openFire: () => {} });
 export const useFrame = () => useContext(FrameCtx);
 
 /**
@@ -109,7 +109,7 @@ export function NetFrame({
   }, [isHost, gid, bigScreen, lang]);
 
   return (
-    <FrameCtx.Provider value={{ openInvite: () => setInviteOpen(true), openTable: () => setTableOpen(true), openDress: () => setDressOpen(true), openPerson: setPerson, openFire: () => setFireFor(null) }}>
+    <FrameCtx.Provider value={{ openInvite: () => setInviteOpen(true), openTable: () => setTableOpen(true), openDress: () => setDressOpen(true), openPerson: setPerson, openTv: () => setTvOpen(true), openFire: () => setFireFor(null) }}>
       <div
         ref={screenRef}
         className={`screen net-screen ${className}`}

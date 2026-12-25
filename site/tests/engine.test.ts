@@ -12907,10 +12907,11 @@ test("dj: the dancer on the big screen, the host's switch (Steve on Nov 18: \"�
   };
   const nothing = (o: Output) => !o.changed && !o.light && !o.persist && o.events.length === 0;
   ok(dv("p2").dancer === true, "on from the start, every view reads it");
-  ok(nothing(g("p2", "dancer", { on: false })) && dv("p1").dancer === true, "only the host turns her off");
+  ok(!nothing(g("p2", "dancer", { on: false })) && dv("p1").dancer === false, "anyone turns her off (Steve on Dec 24: the button beside 视频铺满电视)");
+  ok(!nothing(g("p2", "dancer", { on: true })) && dv("p1").dancer === true, "and on");
   ok(!nothing(g("p1", "dancer", { on: false })) && dv("p2").dancer === false, "the host does: every view reads it");
   ok(nothing(g("p1", "dancer", { on: false })), "off again: nothing");
-  ok(nothing(g("p2", "dancer", { on: true })) && dv("p1").dancer === false, "nor on again, but the host");
+  ok(nothing(g("p2", "dancer", { on: false })) && dv("p1").dancer === false, "off already: nothing, whoever asks");
   e.screenAct("tv-dn", { x: "live", source: "fake" });
   e.flush();
   g("p1", "phase", { phase: "end" });

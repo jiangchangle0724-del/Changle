@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from party_test import until, ok, fails, phone  # noqa: E402
 from dj_tube import FAKE_YT, deck  # noqa: E402
 
-BASE = "http://127.0.0.1:5173/"
+BASE = os.environ.get("BASE", "http://127.0.0.1:5173/")
 LANG = next((a for a in sys.argv[1:] if a in ("zh", "en")), "zh")
 OUT = os.environ.get("SHOTS", os.path.join(tempfile.gettempdir(), "dj-night"))
 os.makedirs(OUT, exist_ok=True)

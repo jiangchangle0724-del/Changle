@@ -17,6 +17,7 @@ import { LocalPanel } from "./local/LocalPanel";
 import { FloorGrid, useHeardPhase } from "./parts";
 import { SharedPhone } from "./SharedPhone";
 import { useBooth } from "./useBooth";
+import { lendSound } from "../../lib/audio/core";
 import { takePrimed } from "../../lib/primeAudio";
 import { primeVoice, useAnnounce, usePlanLine } from "./announce";
 import { useWakeLock } from "../sensors";
@@ -167,10 +168,16 @@ export default function TvDj({ v }: { v: DjView }) {
     // (once, on the page's first look)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // (an iPhone as the TV: the sounds the rest of the site makes stay out of the songs' way; the DJ's own is TubePlayer's to lend)
+  useEffect(() => {
+    lendSound(true);
+    return () => lendSound(false);
+  }, []);
   // its sound stopped (a phone's screen locked, a call, a song's video taking the sound): any tap on
   // the page wakes it, not only its button (the shared phone's 点歌 button, its sheet, the video's
   // corner). The tap only wakes the sound: a voice primed in it stopped an iPhone's again at once
   // (Steve on Nov 14: "点开始也没用")
+  const [songOn, setSongOn] = useState(false);
   const stopped = booth.status === "on" && booth.stopped;
   const wakeSound = booth.wake;
   useEffect(() => {
@@ -506,6 +513,7 @@ export default function TvDj({ v }: { v: DjView }) {
           len={(id, s) => g("len", { id, s })}
           place={(id, at, was) => g("place", { id, at, was })}
           hand={(on) => g(on ? "play" : "pause")}
+          sounds={setSongOn}
           stopped={booth.stopped}
           low={counting}
         />
@@ -554,7 +562,8 @@ export default function TvDj({ v }: { v: DjView }) {
       <LocalPanel booth={booth} v={v} />
       {/* the big screen's own 点歌 (the shared phone), and a phone held upright asked to turn sideways */}
       <SharedPhone v={v} shown={tools} />
-      {live && booth.stopped && (
+      {/* (not while a song is heard: this page's own sound is quiet under it anyway) */}
+      {live && booth.stopped && !songOn && (
         <button
           type="button"
           className="dj-wake"

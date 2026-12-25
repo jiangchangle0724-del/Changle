@@ -169,9 +169,24 @@ const LEAD_MAX = 900;
 const ROLL_MS = 120;
 /** The player says where it is a little late (a few times a second): its start is the earliest of this many ms of its words. */
 const STARTS_MS = 2500;
-/** Stopped this long in the middle of a song, and nobody here asked it to (a jump stops it for a moment): someone paused it at the screen. Said again as often as this till the room has it. */
+/** Stopped this long in the middle of a song by someone at the screen (a jump stops it for a moment): the room's paused too. Said again as often as this till the room has it. */
 const HAND_MS = 700;
 const HAND_AGAIN_MS = 2000;
+/** A click on the video reaches this page as its focus gone into YouTube's (`touched`), about when it stops. */
+const TOUCH_MS = 1500;
+/**
+ * Stopped with nobody's hand on it (Steve on Dec 24: "为什么放一会会自动停下来": a phone's call or its screen
+ * locked, another app's sound, a browser saving power): it's asked to play on, as often as this.
+ */
+const ON_AGAIN_MS = 1000;
+/** Stopped again this soon after it was played on: it's meant (a remote's or a headset's pause, which no page is told of). */
+const MEANT_MS = 6000;
+/** It won't play on for this long: the room's paused after all. A browser that wants a tap says so soon; elsewhere it may be an ad, which takes its time. */
+const GIVE_UP_MS = 6000;
+const GIVE_UP_AD_MS = 45_000;
+/** No picture moving, nothing said, for this long in the middle of a song (its connection went, its player fell over): loaded again from where it was, this many times a song. */
+const STUCK_MS = 45_000;
+const STUCK_TIMES = 2;
 
 export class Tube {
   status: TubeStatus = "idle";
@@ -217,6 +232,15 @@ export class Tube {
   /** since when it's paused though its song plays, and when the room was last told */
   private handAt = 0;
   private handSaid = 0;
+  /** when someone here last clicked the video; when it was last asked to play on, and last did */
+  private touchedAt = -Infinity;
+  private onAgainAt = 0;
+  private carriedAt = -Infinity;
+  /** the room was paused for a stop nobody meant: seen again, it plays on */
+  private lost = false;
+  /** when its picture last moved in this song, and how often it's been loaded again */
+  private movedAt = 0;
+  private reloads = 0;
   private timer = 0;
   private tick = 0;
   private broken = new Set<string>();
@@ -225,7 +249,22 @@ export class Tube {
 
   constructor(private h: Hooks) {
     this.armed = !tapFirst();
+    document.addEventListener("visibilitychange", this.seen);
   }
+
+  /** Someone clicked the video here (a stop right then is theirs). */
+  touched() {
+    this.touchedAt = performance.now();
+  }
+
+  /** The page in sight again (a phone unlocked, back from another app): what stopped meanwhile plays on. */
+  private seen = () => {
+    if (this.gone || document.visibilityState !== "visible") return;
+    this.handAt = this.onAgainAt = 0;
+    this.movedAt = performance.now();
+    if (this.lost && this.step === "paused") this.h.hand(true, this.video);
+    this.lost = false;
+  };
 
   /** Its sound down under something else for a while (the last seconds of the year), or back up. An iPhone's player has no volume of its own: nothing there. */
   low(on: boolean) {
@@ -337,6 +376,8 @@ export class Tube {
       return;
     }
     window.clearTimeout(this.timer);
+    this.reloads = 0;
+    this.carriedAt = -Infinity;
     // (the bar a rolling video was started for, before this song's moment takes its place)
     const rolledFor = this.goAt;
     this.going = true;
@@ -421,6 +462,7 @@ export class Tube {
 
   dispose() {
     this.gone = true;
+    document.removeEventListener("visibilitychange", this.seen);
     window.clearTimeout(this.timer);
     window.clearInterval(this.tick);
     try {
@@ -449,6 +491,9 @@ export class Tube {
     this.lastT = -1;
     this.handAt = 0;
     this.handSaid = 0;
+    this.onAgainAt = 0;
+    this.movedAt = this.stepAt;
+    if (step !== "paused") this.lost = false;
     if (status && status !== this.status) {
       this.status = status;
       this.h.status(status, this.armed);
@@ -820,16 +865,41 @@ export class Tube {
         }
         if (st === PAUSED) {
           if (!this.handAt) this.handAt = now;
-          if (now - this.handAt > HAND_MS && now - this.handSaid > HAND_AGAIN_MS) {
+          const stopped = now - this.handAt;
+          const meant = this.touchedAt > this.handAt - TOUCH_MS || this.handAt - this.carriedAt < MEANT_MS;
+          const given = stopped > (tapFirst() ? GIVE_UP_MS : GIVE_UP_AD_MS);
+          if (!meant && !given) {
+            if (stopped < HAND_MS || now - this.onAgainAt < ON_AGAIN_MS) return;
+            this.onAgainAt = now;
+            this.note("stopped by itself: asked to play on");
+            p.playVideo();
+            return;
+          }
+          if (stopped > HAND_MS && now - this.handSaid > HAND_AGAIN_MS) {
             this.handSaid = now;
+            this.lost = !meant;
             this.h.hand(false, this.video);
           }
           return;
         }
-        this.handAt = 0;
+        // (played on by itself: stopped again at once, it's someone's doing)
+        if (st === PLAYING && this.handAt && this.onAgainAt) this.carriedAt = now;
+        if (st === PLAYING) this.handAt = this.onAgainAt = 0;
+        // (nothing moves and nothing's said: from where it was, muted till its picture moves)
+        if (st !== PLAYING && now - this.movedAt > STUCK_MS && this.reloads < STUCK_TIMES && document.visibilityState === "visible") {
+          this.reloads++;
+          this.note(`stuck (${st}): loaded again`);
+          this.from = Math.max(0, this.lastT);
+          this.quiet = true;
+          p.mute();
+          p.loadVideoById(this.video);
+          this.to("start", "starting");
+          return;
+        }
         // where it is, each time it says so anew (an ad in the middle, a stall: it stands still)
         if (st !== PLAYING || t === this.lastT) return;
         this.lastT = t;
+        this.movedAt = now;
         const start = now - t * 1000;
         // (it jumped, or stood still a while: what it said before is no use)
         const last = this.starts[this.starts.length - 1];

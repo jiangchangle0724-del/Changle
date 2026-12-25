@@ -1,4 +1,4 @@
-import { Hand, Mic, MonitorSpeaker } from "lucide-react";
+import { Hand, Mic } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { GAME_BY_ID } from "../../../games/registry";
 import { confetti } from "../../../lib/confetti";
@@ -28,6 +28,7 @@ import { Composer } from "./DanmuPad";
 import { GiftSheet } from "./GiftFields";
 import { NeedSheet } from "./NeedSheet";
 import { PlanSheet } from "./PlanSheet";
+import { NoTv } from "./NoTv";
 import { PartySheet } from "./PartySheet";
 import { Dock, NowSheet, type Tab } from "./Player";
 import { QueueList } from "./QueueList";
@@ -179,16 +180,7 @@ export function DeckPad({ v }: { v: DjView }) {
   return (
     <div className={`djr${tint ? " is-tinted" : ""}${playing ? " is-relay" : ""}`} style={style}>
       <div className="djr-sky" aria-hidden="true" />
-      {noTv && (
-        <p className="djr-tv" role="status">
-          <MonitorSpeaker size={22} aria-hidden="true" />
-          <span>
-            {live ? (zh ? "连不上电视了，歌单给你们留着。在电视上打开 " : "Can't reach the TV. Your playlist is safe: on the TV, open ") : zh ? "还没有电视：在电视或电脑上打开 " : "No TV yet: on a TV or computer, open "}
-            <b>changle.ca/tv/{code}</b>
-            {live && (zh ? " 就接着放" : " to carry on")}
-          </span>
-        </p>
-      )}
+      {noTv && <NoTv code={code} live={live} zh={zh} />}
       {playing && relay && <RelayPad r={relay} g={g} zh={zh} nameOf={nameOf} gel={gel} aside={() => setAside((a) => ({ ...a, [relay.id]: true }))} again={() => setSheet("relay")} />}
       <div id="djr-panel-songs" role="tabpanel" aria-labelledby="djr-tab-songs" className="djr-panel" hidden={playing || tab !== "songs"}>
         <SongBox v={v} g={g} zh={zh} ask={ask} near={near} plan={plan} />

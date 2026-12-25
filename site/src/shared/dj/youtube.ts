@@ -90,13 +90,31 @@ export function playableOf(data: unknown, country: string): Map<string, number> 
   const items = (data as { items?: unknown[] })?.items;
   const out = new Map<string, number>();
   for (const it of Array.isArray(items) ? items : []) {
-    const x = it as { id?: unknown; status?: { embeddable?: unknown }; contentDetails?: { duration?: unknown; regionRestriction?: { allowed?: unknown; blocked?: unknown }; contentRating?: { ytRating?: unknown } } };
-    const { allowed, blocked } = x.contentDetails?.regionRestriction ?? {};
-    const here = Array.isArray(allowed) ? allowed.includes(country) : !(Array.isArray(blocked) && blocked.includes(country));
-    if (typeof x.id !== "string" || x.status?.embeddable === false || !here || x.contentDetails?.contentRating?.ytRating === "ytAgeRestricted") continue;
+    const x = it as Told;
+    if (typeof x.id !== "string" || noOf(x, country)) continue;
     out.set(x.id, secondsOf(x.contentDetails?.duration));
   }
   return out;
+}
+type Told = { id?: unknown; status?: { embeddable?: unknown }; contentDetails?: { duration?: unknown; regionRestriction?: { allowed?: unknown; blocked?: unknown }; contentRating?: { ytRating?: unknown } } };
+
+/**
+ * Why a video can't play on the big screen (Steve on Dec 24: "这个链接为什么打不开"): YouTube shows it to signed-in
+ * adults only (`age`), keeps it from the TV's country (`country`), its owner only lets it play on YouTube
+ * (`site`), or it's gone, or somebody's own (`gone`).
+ */
+export type YtNo = "age" | "country" | "site" | "gone";
+function noOf(x: Told, country: string): YtNo | null {
+  const { allowed, blocked } = x.contentDetails?.regionRestriction ?? {};
+  if (x.contentDetails?.contentRating?.ytRating === "ytAgeRestricted") return "age";
+  if (Array.isArray(allowed) ? !allowed.includes(country) : Array.isArray(blocked) && blocked.includes(country)) return "country";
+  return x.status?.embeddable === false ? "site" : null;
+}
+/** The same, of one video, from a videos.list answer (null: it can play). */
+export function whyNot(data: unknown, id: string, country: string): YtNo | null {
+  const items = (data as { items?: unknown[] })?.items;
+  const x = (Array.isArray(items) ? items : []).find((it) => (it as Told)?.id === id) as Told | undefined;
+  return x ? noOf(x, country) : "gone";
 }
 
 /** Longer than a song: a film, a concert, an hour of one song over. */

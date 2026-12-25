@@ -1599,9 +1599,10 @@ export const dj: GameDef<RoomState> = {
         return;
       }
       case "dancer": {
-        // the host, from their phone: the dancer on the big screen, on or off
+        // the dancer on the big screen, on or off: anyone at the table (Steve on Dec 24: the button beside
+        // 视频铺满电视, in everybody's player), the host's 派对设置 too
         const on = g.on === true;
-        if (!host || s.dancer === on) return api.quiet();
+        if (s.dancer === on) return api.quiet();
         s.dancer = on;
         return;
       }

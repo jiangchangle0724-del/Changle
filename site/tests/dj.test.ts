@@ -7,7 +7,7 @@ import type { Rendered } from "../src/party/dj/fake/render";
 import { beatFrames, SECTIONS, sectionFrames, type Section } from "../src/party/dj/fake/sections";
 import { ALL_SECTIONS, ANY_SECTION, BED, KITS, sectionById, sectionOf } from "../src/party/dj/fake/styles";
 import { CLIP_DB, ClipDeck, clipOf, loadClip, type Clip } from "../src/party/dj/clip/clip";
-import { danceBpm, hitsOf, lengthOf, listHitsOf, playableOf, secondsOf, songOf, songQueries, songQuery, timed, trackOf, tracksOf, unescape, ytIdOf, ytListOf } from "../src/shared/dj/youtube";
+import { danceBpm, hitsOf, lengthOf, listHitsOf, playableOf, secondsOf, songOf, songQueries, songQuery, timed, trackOf, tracksOf, unescape, whyNot, ytIdOf, ytListOf } from "../src/shared/dj/youtube";
 import { readdirSync, statSync } from "node:fs";
 import { SFX, SFX_CATS, sfxOf, sfxUrl } from "../src/shared/dj/sfx";
 import { previewOk, type SongRow } from "../src/shared/songs";
@@ -1278,6 +1278,7 @@ await test("youtube: how long a found video is, and only what plays in Canada (D
   const can = playableOf(about, "CA");
   ok([...can.keys()].join() === "aaaaaaaaaaa,ccccccccccc,ggggggggggg" && can.get("ccccccccccc") === 298, `not kept from Canada, from other sites, or for adults signed in (${[...can.keys()]})`);
   ok(playableOf(null, "CA").size === 0, "no answer: none");
+  ok(["aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc", "zzzzzzzzzzz"].map((id) => whyNot(about, id, "CA")).join() === ",country,,gone", "why one can't: kept from Canada, or gone");
   const found = "abcdefgh".split("").map((c) => ({ id: c.repeat(11), t: c, a: "" }));
   ok(JSON.stringify(timed(found, can).map((h) => [h.t, h.s])) === JSON.stringify([["c", 298], ["g", null], ["a", 724]]), `the songs first, what's longer after them, one that's live without a length (${JSON.stringify(timed(found, can))})`);
 
@@ -1327,7 +1328,13 @@ test("a song nobody picks a video for: one of a song's length, its singer's if t
   ok((await ask("/yt/search?q=if+only", "k", full)).body?.quota === true && (await ask("/yt/search?q=if+only", undefined, fine)).body?.nokey === true, "the day used up, or no key: said so");
   const i1 = await ask("/yt/info?id=ccccccccccc", "k", fine);
   ok(i1.body?.s === 298 && i1.asked.join() === "oembed,videos", "a pasted link's length");
-  ok((await ask("/yt/info?id=bbbbbbbbbbb", "k", fine)).status === 404, "one kept from Canada: it can't play");
+  const i0 = (await ask("/yt/info?id=bbbbbbbbbbb", "k", fine)) as unknown as { status: number; body: { why?: string; t?: string; a?: string } };
+  ok(i0.status === 404 && i0.body.why === "country" && i0.body.t === "Song" && i0.body.a === "Band", `one kept from Canada: it can't play, why, and what it was (Steve on Dec 24) (${JSON.stringify(i0.body)})`);
+  const shut = (what: string) => (what === "oembed" ? new Response("Unauthorized", { status: 401 }) : Response.json({ items: [{ ...video("eeeeeeeeeee", "PT3M", {}, { embeddable: false }), snippet: { title: "Song &amp; Dance", channelTitle: "Band" } }] }));
+  const i3 = (await ask("/yt/info?id=eeeeeeeeeee", "k", shut)) as unknown as { status: number; body: { why?: string; t?: string } };
+  ok(i3.status === 404 && i3.body.why === "site" && i3.body.t === "Song & Dance", "one its owner keeps to YouTube: its name all the same");
+  const i4 = (await ask("/yt/info?id=fffffffffff", "k", (what) => (what === "oembed" ? new Response("", { status: 404 }) : Response.json({ items: [] })))) as unknown as { status: number; body: { why?: string } };
+  ok(i4.status === 404 && i4.body.why === "gone", "gone, or somebody's own");
   const i2 = await ask("/yt/info?id=bbbbbbbbbbb", undefined, fine);
   ok(i2.status === 200 && i2.asked.join() === "oembed", "without a key: as before");
   const l1 = await ask("/yt/look?ids=aaaaaaaaaaa,bbbbbbbbbbb,ccccccccccc", "k", fine);
@@ -1493,9 +1500,10 @@ class FakeYt {
     this.go(true);
   }
 }
+const seenBy = new Set<() => void>();
 const gw = globalThis as unknown as Record<string, unknown>;
 gw.window ??= globalThis;
-gw.document ??= { createElement: () => ({ remove() {} }), head: { appendChild() {} } };
+gw.document ??= { createElement: () => ({ remove() {} }), head: { appendChild() {} }, visibilityState: "visible", addEventListener: (k: string, f: () => void) => k === "visibilitychange" && seenBy.add(f), removeEventListener: (_k: string, f: () => void) => seenBy.delete(f) };
 gw.YT = { Player: FakeYt };
 const until = async (fn: () => boolean, ms = 3000) => {
   const end = performance.now() + ms;
@@ -1523,6 +1531,7 @@ function tvTube() {
     blocked: (v) => said.push(`blocked:${v}`),
     ended: (v) => said.push(`ended:${v}`),
     bad: (v) => said.push(`bad:${v}`),
+    hand: (on, v) => said.push(`hand:${on}:${v}`),
   });
   t.attach({ appendChild() {} } as unknown as HTMLElement);
   return { t, said, at };
@@ -1570,6 +1579,47 @@ await test("tube: a drop that may come into it rolls the video muted just before
   await sleep(150 + 700 + 400);
   ok(b.t.status === "ready" && b.p.state === 2 && b.p.t < 0.5 && !b.p.muted && b.p.heard.length === 0, `nobody pressed: back at its start, ready, never heard (state ${b.p.state}, ${b.p.t.toFixed(2)} s)`);
   b.t.dispose();
+});
+
+await test("tube: a song that stops by itself plays on (Steve on Dec 24: 为什么放一会会自动停下来); stopped by a hand, the room's told", async () => {
+  const { t, said, p } = await readied("ccccccccc11");
+  const playing = () => until(() => p.state === 1 && t.status === "playing");
+  const stop = () => (p.halt(), p.set(2));
+  t.play("ccccccccc11", Date.now(), performance.now());
+  ok(await playing(), "a song's on");
+  stop();
+  ok(await until(() => p.state === 1, 2500), "stopped, nobody's hand on it: it plays on");
+  ok(!said.some((x) => x.startsWith("hand")), "and the room hears nothing of it");
+  await sleep(300);
+  stop();
+  ok(await until(() => said.includes("hand:false:ccccccccc11"), 2500) && p.state === 2, "stopped again at once: it's meant (a remote's key), so the room's paused");
+  t.pause();
+  t.play("ccccccccc11", Date.now(), performance.now());
+  ok(await playing(), "播放: on it goes");
+  // (long past the last time it was played on)
+  (t as unknown as { carriedAt: number }).carriedAt = -Infinity;
+  said.length = 0;
+  t.touched();
+  stop();
+  ok(await until(() => said.includes("hand:false:ccccccccc11"), 1500) && p.state === 2, "a click on the video: the room's paused at once, and it stays stopped");
+  t.pause();
+  t.play("ccccccccc11", Date.now(), performance.now());
+  ok(await playing(), "and on again");
+  // a phone locked: nothing plays till it's seen again
+  gw.__tubeTapFirst = true;
+  const go = p.playVideo;
+  p.playVideo = () => {};
+  (t as unknown as { carriedAt: number; touchedAt: number }).touchedAt = -Infinity;
+  (t as unknown as { carriedAt: number }).carriedAt = -Infinity;
+  said.length = 0;
+  stop();
+  ok(await until(() => said.includes("hand:false:ccccccccc11"), 8000), "it won't play on (a phone locked): the room's paused after a few seconds, so nobody's song goes by unheard");
+  t.pause();
+  p.playVideo = go;
+  for (const f of seenBy) f();
+  ok(said.includes("hand:true:ccccccccc11"), "seen again: the room plays on by itself");
+  delete gw.__tubeTapFirst;
+  t.dispose();
 });
 
 await test("tube: an ad first plays out muted, then it's ready; a video YouTube won't play here says so", async () => {
