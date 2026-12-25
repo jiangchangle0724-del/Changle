@@ -18,6 +18,38 @@ const wrong = `${letters}.findIndex((t) => !t.disabled && !${JSON.stringify(word
 const text = (css) => `document.querySelector(${JSON.stringify(css)})?.innerText.replace(/\\s+/g, " ").trim() ?? ""`;
 /** what sticks out of the phone, or is too small for a finger */
 const misfits = `[...document.querySelectorAll(".is-friend button, .is-friend .dg-line")].filter((e) => e.getClientRects().length && !e.matches(".dg-skip")).map((e) => [e, e.getBoundingClientRect()]).filter(([e, r]) => r.left < 0 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5 || (e.matches("button") && Math.min(r.width, r.height) < 43.5)).map(([e, r]) => (e.innerText || e.className) + " " + [r.left, r.top, r.width, r.height].map(Math.round).join(" "))`;
+/** in the page: what Safari sends, and what goes from hidden to seen (by WebKit's own rule, ContentChangeObserver.cpp) */
+const watch = `(() => {
+  const out = (window.tapped = []);
+  const name = (e) => (e?.nodeType === 1 ? [e.tagName.toLowerCase(), ...(e.getAttribute("class") ?? "").trim().split(/\\s+/).filter(Boolean).slice(0, 2)].join(".") : String(e?.nodeName ?? e));
+  const hidden = (e) => {
+    const s = getComputedStyle(e);
+    if (s.display === "none" || s.visibility === "hidden" || s.opacity === "0") return true;
+    if (s.width === "0px" || s.height === "0px" || (s.maxHeight === "0px" && s.overflow === "hidden")) return true;
+    for (let p = e.parentElement, i = 0; p && i < 4; p = p.parentElement, i++) if (getComputedStyle(p).opacity === "0") return true;
+    return false;
+  };
+  const all = () => new Map([...document.querySelectorAll("body, body *")].map((e) => [e, hidden(e)]));
+  let was = null, t0 = 0;
+  const look = (when) => {
+    if (!was) return;
+    const now = all();
+    const came = [...now].filter(([e, h]) => !h && was.get(e) !== false).map(([e]) => name(e) + (was.has(e) ? "" : " (new)"));
+    if (came.length) out.push(when + ": into sight " + came.slice(0, 12).join(", "));
+    was = now;
+  };
+  for (const what of ["touchstart", "touchend", "touchcancel", "pointerdown", "pointerup", "pointercancel", "mouseover", "mousemove", "mousedown", "mouseup", "click", "contextmenu", "selectstart"])
+    addEventListener(what, (e) => {
+      if (what === "touchstart") (t0 = e.timeStamp), (out.length = 0);
+      out.push(what + " +" + Math.round(e.timeStamp - t0) + " " + name(e.target) + (e.defaultPrevented ? " (prevented)" : ""));
+      if (what === "touchstart") was = all();
+      if (what === "touchend" || what === "mousemove" || what === "click") look(what);
+    }, { capture: true, passive: true });
+  for (const what of ["touchstart", "touchend"]) addEventListener(what, (e) => e.defaultPrevented && out.push(what + " was prevented"), { passive: true });
+  new MutationObserver((l) => t0 && performance.now() - t0 < 900 && out.push("changed +" + Math.round(performance.now() - t0) + ": " + l.slice(0, 6).map((m) => name(m.target) + (m.type === "attributes" ? "@" + m.attributeName : " children")).join(", "))).observe(document, { subtree: true, childList: true, attributes: true });
+  addEventListener("scroll", (e) => out.push("scroll +" + Math.round(e.timeStamp - t0) + " " + name(e.target)), { capture: true, passive: true });
+  return document.getAnimations().map((a) => name(a.effect?.target) + ":" + (a.animationName ?? a.transitionProperty ?? "?") + ":" + a.playState).slice(0, 30);
+})()`;
 const ring = (x, y, r, n = 26) => Array.from({ length: n + 1 }, (_, i) => [Math.round(x + r * Math.cos((i / n) * 6.283)), Math.round(y + r * Math.sin((i / n) * 6.283))]);
 
 export default async (h) => {
@@ -36,8 +68,16 @@ export default async (h) => {
 
   const cut = h.film("film");
   await h.wait(900);
+  await h.js(watch);
   await h.tap(".dg-foot .btn-primary");
-  h.check(await h.seen(phase("watch"), 4000), "one tap, and it begins");
+  const begun = h.check(await h.seen(phase("watch"), 4000), "one tap, and it begins");
+  if (!begun) {
+    // (what became of that tap; and somebody whose tap did nothing taps again)
+    for (const line of (await h.js("window.tapped")).slice(0, 30)) h.say(`     ${line}`);
+    await h.shot("2-not-begun");
+    await h.tap(".dg-foot .btn-primary");
+    h.check(await h.seen(phase("watch"), 6000), "a second tap does it");
+  }
   const loud = await h.loud(2200);
   h.check(loud > 0.002, `and it can be heard (${loud})`);
   h.say("lighting up:", await h.fps(), "fps");
