@@ -6,7 +6,7 @@ import { typedAs } from "../src/data/pinyin";
 import { toSimplified } from "../src/data/t2s";
 import { albumOf } from "../src/party/dj/album";
 import { isXmas, JUMP_MS, jumpAt, moveAt, poseAt, propsOf, STEP_BEATS } from "../src/party/dj/crowd/moves";
-import { isKaraoke } from "../src/shared/dj/youtube";
+import { isKaraoke, plainTitle, standIns } from "../src/shared/dj/youtube";
 import { clockOf } from "../src/party/dj/now";
 import { FACE_FROM } from "../src/party/dj/phone/faces";
 import { folder, pickOf, saidSong, searchBook, singerTyped, tidy, tidySung, wordsFor, type Book, type Entry } from "../src/party/dj/phone/songs";
@@ -140,6 +140,35 @@ test("a video's title as people say the song", () => {
     ["Flowers", "Miley Cyrus - Topic", ["Flowers", "Miley Cyrus"]],
   ] as const)
     eq(Object.values(tidy({ id: "x", t, a })), want, t);
+});
+
+test("a video YouTube keeps to signed-in adults (Steve on Dec 26): its song's own name, and which of its other videos plays in its place", () => {
+  for (const [t, want] of [
+    ["Robin Thicke - Blurred Lines (Unrated Version) ft. T.I., Pharrell", "Robin Thicke - Blurred Lines"],
+    ["Miley Cyrus - Wrecking Ball (Director's Cut)", "Miley Cyrus - Wrecking Ball"],
+    ["Eminem ft. Rihanna - Love The Way You Lie (Explicit)", "Eminem - Love The Way You Lie"],
+    ["Cardi B - WAP feat. Megan Thee Stallion [Official Music Video]", "Cardi B - WAP [Official Music Video]"],
+    ["Eminem - Superman Uncensored", "Eminem - Superman"],
+    ["某某《某首歌》（未删减版）MV", "某某《某首歌》 MV"],
+    ["Michael Jackson - Dirty Diana (Official Video)", "Michael Jackson - Dirty Diana (Official Video)"],
+    ["Explicit", "Explicit"],
+    ["周杰伦 - 晴天", "周杰伦 - 晴天"],
+  ] as const)
+    eq(plainTitle(t), want, t);
+  const h = (id: string, t: string, a = "", s?: number) => ({ id, t, a, ...(s ? { s } : {}) });
+  const hits = [
+    h("cover", "Wrecking Ball (Miley Cyrus cover)", "Somebody", 200),
+    h("react", "Miley Cyrus - Wrecking Ball REACTION", "Two Guys", 500),
+    h("teaser", "Miley Cyrus - Wrecking Ball", "MileyCyrusVEVO", 30),
+    h("hours", "Miley Cyrus - Wrecking Ball (1 hour)", "Loops", 3600),
+    h("words", "Miley Cyrus - Wrecking Ball (Lyrics)", "Lyrics", 222),
+    h("audio", "Miley Cyrus - Wrecking Ball (Audio)", "MileyCyrusVEVO", 222),
+  ];
+  const by = (x: { t: string; a: string }) => /miley/i.test(x.t + x.a);
+  eq(standIns(hits, "Miley Cyrus - Wrecking Ball (Director's Cut)", by).map((x) => x.id).slice(0, 2), ["words", "audio"], "the song itself, in the search's order, before anyone's take on it");
+  eq(standIns(hits, "Miley Cyrus - Wrecking Ball (Director's Cut)", by).length, 6, "none of them lost");
+  eq(standIns([h("live", "Band - Song (Live)", "Band", 300), h("studio", "Band - Song", "Band", 200)], "Band - Song (Live, Uncensored)", () => true)[0].id, "live", "a live one's stand-in may be live");
+  eq(standIns([], "x", () => true), [], "none");
 });
 
 test("KTV 模式 (Steve on Dec 25): which videos are made to be sung to, and what song one is", () => {

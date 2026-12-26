@@ -14,7 +14,7 @@
 - 联机画面：`site/src/online/`（大厅、入座、邀请、桌子）
 - 给有自己网址的工具开的门（问 Claude、计数，只能用 service binding 进来）：`site/worker/tool.ts`，规矩在 `docs/membership.md` 的「已经有的（第 1 步，平台）」
 - 有自己舞台的游戏在桌上的接法（一起跳、抓紧了）：`site/src/party/stage/`（共用的进出、手机画面、电视卡片）、`site/src/party/dance/link.ts`、`site/src/party/hangon/link.ts`、`site/src/shared/engine/games/stage.ts`
-- 联机画面里各是什么：大厅 `Lobby.tsx`、门口 `JoinScreen.tsx`、入座 `OnlineSheet.tsx`、投到电视 `TvSheet.tsx`（相机 `Viewfinder.tsx`，和首页的扫码共用）、扫了一块大屏的码 `ScreenDoor.tsx`、桌子菜单 `TableSheet.tsx`、一条线 `socket.ts`、桌子的文件到了再换页 `door.ts`、亮屏 `useLit.ts`
+- 联机画面里各是什么：大厅 `Lobby.tsx`、门口 `JoinScreen.tsx`、开局和入座 `StartSheet.tsx`（全站唯一的开始，2026-12-26）、投到电视 `TvSheet.tsx`（相机 `Viewfinder.tsx`，和首页的扫码共用）、扫了一块大屏的码 `ScreenDoor.tsx`、桌子菜单 `TableSheet.tsx`、一条线 `socket.ts`、桌子的文件到了再换页 `door.ts`、亮屏 `useLit.ts`
 - 程序还没到时的第一张画面：`site/scripts/openings.ts`（`/t/桌号` 和 `/tv`，`postbuild.ts` 写进 `dist/t.html`、`dist/tv.html`），画的就是 `table/TablePage.tsx` 和 `tv/TvLoading.tsx` 那一屏
 - 桌子本身：`site/src/online/table/`（手机和电视同一份）：`RoundTable.tsx` 转桌加一圈人，`layout.ts` 谁坐哪、多大，`Sitter.tsx` 桌边的一个人（有公仔的 `Mini.tsx`，没有的 `Guest.tsx` 一个团子；要画人就用它，别直接用 `Guest`），`CallFriends.tsx` 点一下叫好友来（账号那个对话的，一个人时的大厅和「叫人」里），`useTurning.ts` 大家一起转，
   `useCrowd.ts` 表情和头上的话，`Serve.tsx` 上菜，`Shouts.tsx` 游戏里喊话，`DressUp.tsx` 换装，`Night.tsx` `nightAwards.ts` `nightPoster.ts` 今晚战绩和战绩图，`BackToTable.tsx` 首页的回桌。

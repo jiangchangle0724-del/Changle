@@ -595,6 +595,13 @@
     - 能撤销：新账本里点开那一笔（或左滑）、旧账本里点开那一笔、刚导入完的提示上都有，两边一起变回去；单独转过的那几份，旧账本里标成已转。手机上没有旧那本的人撤销不了，能删掉，弹层里说清楚删了那本不会变回没转的；另一本锁着就说先打开。开账本的人把新账本删了，导入的自动回到原来那本，问的时候先说。
     - 发出去的图和文字、改动记录、导出的表格都写「已导入下一本」，不写「已转」。
     - 哪里：`carry.ts`（怎么算，不碰存储）、`carrying.ts`（两本各记一笔、撤销）、`Import.tsx`（按钮、弹层、什么时候自己上来）、`alike.ts`（两个名字像不像，用到才下载）、`Carry.tsx`（账目上面那一行、点开导入的那一笔）。服务器用同一套规则，`carried`、`moved`、`part` 写坏了的整个改动不收。
+  - 使用说明「怎么用」（Steve 2026-12-25 20:46：「做一个 user manual 来给新用户引导该怎么用这个软件，介绍每个功能的用法，目的等」）：changle.ca/split/guide，中英文一页，谁都能打开，不用账本也不用登录。
+    - 上面三步就会（开账本、记一笔、看结清），下面按「想做什么」分六段，三十三个功能一行一个：名字和「做什么用」不用点就读得到，点开是一步一步怎么点（最多三步）和真画面的图，要点的地方套一个圈。最后是常见问题、「开一个试试」和示例。
+    - 从哪里进：两清首页、账本列表下面、刚开的账本的头几步下面、⋯ 里。记过一笔以后，账本页上就不放了。
+    - 每个功能有自己的网址（/split/guide#cover），点右上角发给朋友，打开就停在那一条。聊天里的预览有它自己的标题和图，搜索也搜得到（账本的网址还是不让搜）。
+    - 说到按钮，一律照按钮上的字写，加引号。**改了按钮上的字、改了一个画面、加了一个功能，说明要一起改**：`tests/split-manual.test.ts` 会查引号里的字是不是真有这个按钮（中英文指的是同一个）、每一条都有图；画面变了，重拍图：`scripts/split_manual_shots.ts`（怎么跑写在文件开头；只拍几张用 `--only`）。
+    - 图是在真的页面上拍的，桌上的人和账是编的，什么都不发到服务器。图不提前下载，点开哪一条才取哪几张。
+    - 哪里：`Manual.tsx`、`manual.css`、`manualWords.ts`（说什么）、`manualShots.ts`（脚本写的）、`manualAt.ts`、`public/art/split-manual/`；进去的那一行是 `FirstTime.tsx` 的 `HowTo`。
   - 代付（Steve 2026-12-25：「一个用户他愿意把别人的一起付了，可不可以也设计一个这个功能上去」）：结清里点开一笔转账，或者点一个人的头像，「代付」：他替别人付（勾上谁），或者别人替他付（选谁）。你该收的，还能选「不用 TA 转了」。
     - 那几笔合成一笔，下面写「含阿杰的 $50.00」；结清图上，付的人头像旁边挂着被他付了的人的小头像；账目里一行「阿甲替阿杰付」，点开能去掉，各付各的。之后他们俩还不还，自己商量，这里不记。
     - 记成 `Expense.offset` 加 `covers`：`payer` 是被替的人，`split` 是替他付的那一个。计划先按花销排好，再把被替的人那几笔交给替他付的人（`settle.ts` 的 `takeOver`），别人的转账一分不动（四千多桌随机的，一桌也没动）。
@@ -1201,3 +1208,4 @@
 - 2026-12-25 一句话能记谁欠谁（PR #2575）：`sentence.ts`（`owings`、`Said.owed`、`readLines` 里的 `debts`）、`SayIt.tsx`、`offset.ts`（`owedLine`）、`lines.ts`（`offsetSaid`）、`words.ts`；顺手，转账弹层里改过的金额，不是这两个人之间的会写清楚是谁补给谁（`Adjust.tsx` 的 `Changed`）。测试：`split-sentence` 第 1a 节三十多句，`split_check.ts say` 多四条。
 - 2026-12-25 代付，导入的那份能单独标已转，「退回上一本」改叫「撤销导入」（PR #2586 服务器先认得，#2589 放出按钮）：新文件 `cover.ts`、`Cover.tsx`、`Picks.tsx`、`tests/split-cover.test.ts`；`core/settle.ts`（`takeOver`）、`core/ledger.ts`（`squaredSince`、`Transfer.part` 怎么算）、`core/types.ts`、`changes.ts`、`shape.ts`、`carry.ts`（按转账带，不再按净额）、`carrying.ts`、`Carry.tsx`、`graph.ts`（`companions`）、`Flow.tsx`、`SettleView.tsx`、`People.tsx`、`Row.tsx`、`Paid.tsx`、`history.ts`、`csv.ts`、`picture.ts`。测试：`split-cover`（四千一百二十桌随机的）、`split-carry`（两千对账本、两千五百多份单独转的）、房间一条、`split_check.ts cover`（新的，两种引擎）、`carry`。
 - 2026-12-25 导入账单的按钮、弹窗，名字不一样先问（这一个 PR）：新文件 `Import.tsx`、`alike.ts`、`tests/split-alike.test.ts`；`carry.ts`（`lookOver`、`How`、`Told`、`leftIn`、`fromBefore`、`isNew`）、`carrying.ts`、`Carry.tsx`（弹层搬走了）、`LedgerPage.tsx`、`Sheets.tsx`、`store.ts`（`look`）、`words.ts`、`split.css`。单独转给你的那份也发谢谢的邮件。顺手：改金额的时候手机浏览器的栏收起来，数字不再往下跳（`Adjust.tsx`）。测试：`split-alike`（一百零四个人的一百六十九种写法、一万七千对两个人）、`split-carry`、`split_check.ts import`（新的：名字不一样、不在的人、说过一次、都结清了、十个人、英文 320）、`carry`（自己弹出来的那次、朋友看到的那一行）。`split_check.ts` 里的 `start` 会把自己弹出来的那张关掉，要看它就传 `came`。
+- 2026-12-26 使用说明「怎么用」（这一个 PR）：新文件 `Manual.tsx`、`manual.css`、`manualWords.ts`、`manualShots.ts`、`manualAt.ts`、`scripts/split_manual_shots.ts`、`tests/split-manual.test.ts`、`public/art/split-manual/`（中英文各三十五张）、`public/og/split/guide.jpg`；`router.ts`、`titles.ts`、`postbuild.ts`、`_redirects`、`_headers`（那一页自己的标题、预览图、能搜到）；`SplitApp.tsx`、`FirstTime.tsx`、`Ledgers.tsx`、`Sheets.tsx`、`words.ts`、`split.css`；点自己的头像再点「改名字、收款方式」，直接打开自己那一行（`People.tsx`、`Seats.tsx`、`LedgerPage.tsx`、`Sheets.tsx`）。测试：`split-manual`、`split_check.ts manual`（中文 390、英文 320：每一条都点开，图都在，按网址打开，返回一步就出去，没信号）。走的时候查到两个毛病：Chrome 的 `scrollTo` 现在会回一个 promise，放在 effect 里返回会让页面离开时出错（`lib/ownScroll.ts` 不再往外给）；信号回来以后 iPhone 要重开四次（PR #2635，全站的）。`split_check.ts place` 里假的 iPhone 屏幕有一个带名字的函数在页面里跑不了，改了。

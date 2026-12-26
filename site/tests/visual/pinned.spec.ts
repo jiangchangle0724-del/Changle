@@ -134,7 +134,8 @@ test('the front page, a finger all over it: the bar at its foot stays at its foo
   for (const back of ['hall', 'phone'] as const) {
     await still(page);
     await page.locator('.ui-tile').filter({ hasText: '真心话大冒险' }).first().tap();
-    await page.locator('.sheet').getByRole('button', { name: /一部手机|开始/ }).first().tap();
+    await page.locator('.sheet .way.is-one').tap();
+    await page.locator('.start-go').tap();
     await expect(page).toHaveURL(/\/play$/);
     await expect(page.locator('.ui-hall').first()).toBeVisible();
     if (back === 'hall') await page.locator('.ui-hall').first().tap();
@@ -200,7 +201,7 @@ test('a sheet stands on the foot of the screen, and on the keyboard while somebo
   await page.goto('/');
   await expect(page.locator('html')).toHaveClass(boxed);
   await page.evaluate(() => window.scrollTo(0, 260));
-  await page.getByRole('button', { name: /改名单/ }).first().evaluate((el: HTMLElement) => el.click());
+  await page.locator('.dock-join').evaluate((el: HTMLElement) => el.click());
   const foot = () => page.locator('.sheet').evaluate(el => Math.round(el.getBoundingClientRect().bottom));
   await expect.poll(foot).toBe(852);
   await page.locator('.sheet input').first().focus();

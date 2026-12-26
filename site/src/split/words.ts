@@ -20,6 +20,9 @@ export const W = {
   firstStep2: { zh: "朋友扫码加入", en: "Friends hop in" },
   firstStep3: { zh: "最后转一次", en: "Settle in one go" },
   trySample: { zh: "先看看示例", en: "See an example" },
+  // 怎么用, its own manual (Manual.tsx, manualWords.ts): the way there, and what stands at its top
+  guide: { zh: "怎么用", en: "How it works" },
+  guideHint: { zh: "每个功能怎么点", en: "Every feature, step by step" },
   sampleBand: { zh: "这是示例，随便点", en: "An example: tap around" },
   sampleStart: { zh: "照这样开一个", en: "Start one like it" },
   sampleWang: { zh: "小王", en: "Wang" },

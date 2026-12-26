@@ -54,9 +54,19 @@
   display: grid;
   gap: var(--space-2);
 }
-.ts-penalty h3 {
+.ts-penalty h3,
+.ts-heir h3 {
   margin: 0;
   font-size: var(--text-md);
+}
+/* 换主人: everybody else at the table, waving */
+.ts-heir {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--r-panel);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
 }
 .ts-chips {
   display: flex;

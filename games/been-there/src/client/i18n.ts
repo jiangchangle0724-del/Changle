@@ -51,9 +51,16 @@ const S = {
   copyLink: ["复制链接给好友", "Copy the link"],
   waitFriend: ["等好友", "For a friend"],
   giveWay: ["好友进来，就顶替一个电脑队", "Friends who join take a computer's place"],
-  // (邀请好友 in the one-phone game)
-  inviteNew: ["给你们开一间新房，每人用自己的手机，离得多远都行。队伍和玩法跟这局一样，从头开始；这局给你留着。", "Opens a room for you all, each on their own phone, however far apart. Same teams and rules, from the start. This game is kept for you."],
+  // (邀请好友 in the middle of a one-phone game)
+  inviteMove: ["把这一局搬进房间，钱和城市都不变。好友点开链接，接手一个电脑队接着玩，每人用自己的手机，离得多远都行。", "Moves this game into a room, money, cities and all. Friends open the link and take over a computer team, each on their own phone, however far apart."],
+  inviteOthers: ["在房间里，这部手机只管「{team}」这一队，另外几队用自己的手机扫码进来。", "In the room this phone plays for {team} only. The other teams on it scan their way in, each on a phone of their own."],
   inviteGo: ["开房间，发链接", "Open it and send the link"],
+  // (the game in that room, waiting for its people)
+  gatherTitle: ["等好友进来", "Waiting for friends"],
+  gatherHint: ["好友挑一个电脑队，人到了就接着玩", "Friends take over a computer team"],
+  gatherOwn: ["每人挑一队，人到了就接着玩", "Everyone picks a team to play on for"],
+  notYet: ["还没到", "On the way"],
+  gatherWait: ["等房主接着玩…", "Waiting for the host…"],
   openFailed: ["房间没开成，过一会儿再试一次", "Couldn't open a room. Try again in a moment"],
   // (opening the one-phone game with one left unfinished)
   keptTitle: ["上次没玩完", "Unfinished game"],

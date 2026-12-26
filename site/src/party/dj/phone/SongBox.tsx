@@ -6,13 +6,13 @@
  * + turns to ✓ and its place in the line, and what else to do with it comes after (AskedCard.tsx).
  * Also on the shared phone's sheet (`me`: the table's own, SHARED_BY).
  */
-import { Check, ChevronDown, ChevronRight, ListPlus, Loader2, Mic, Plus, Search, X } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, ExternalLink, ListPlus, Loader2, Mic, Plus, Search, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useRoom } from "../../../online/RoomContext";
 import { DECK } from "../../../shared/dj/types";
 import { hasSongs, moodsOn, singersOf, songsOf, type MoodKey } from "../../../shared/dj/moods";
 import { firstOf, listLinkOf, namesSong, sharedSong, wordsOf, type NamedSong } from "../../../shared/dj/playlists";
-import { isKaraoke, ytIdOf, ytListOf, type YtHit } from "../../../shared/dj/youtube";
+import { isKaraoke, standIns, ytIdOf, ytListOf, type YtHit } from "../../../shared/dj/youtube";
 import type { DjView } from "../../../shared/protocol";
 import type { DjSong } from "../../../data/djSongs";
 import { EmptyState } from "../../../ui/EmptyState";
@@ -234,9 +234,11 @@ export function SongBox({ v, g, zh, ask, shared = false, near = null, plan }: { 
   // Steve, Dec 22: "单曲不能播放")
   // one song's own link pasted (网易云's, QQ 音乐's, Spotify's, Apple Music's; YouTube's is `link`), or an app's share
   // text of one: it's asked for as soon as its video's found, no + to look for (Steve on Dec 24: "Spotify的链接放进来也听不了？")
-  const [one, setOne] = useState<(NamedSong & { q: string }) | null>(null);
-  const byName = (s: NamedSong, words = wordsOf(s)) => {
-    setOne({ ...s, q: words });
+  // (`kept`: a YouTube link whose own video can't play here. YouTube's reason isn't got round: the same song from another
+  // video goes on in its place, by itself; Steve on Dec 26: "得帮我想个办法饶过youtube 成人类视频的限制")
+  const [one, setOne] = useState<(NamedSong & { q: string; kept?: YtNot }) | null>(null);
+  const byName = (s: NamedSong, words = wordsOf(s), kept?: YtNot) => {
+    setOne({ ...s, q: words, ...(kept ? { kept } : {}) });
     setQ(words);
   };
   // (no video of it plays here: its file from this phone does; the button for that, at the page's foot)
@@ -277,11 +279,12 @@ export function SongBox({ v, g, zh, ask, shared = false, near = null, plan }: { 
     const n = ++seq.current;
     setLooking(true);
     setTrouble(null);
-    const job = isLink ? ytInfo(words).then((r) => (cant(r) ? { hits: [], not: r } : { hits: [r] })) : theOne ? ytNamed(words, (t) => namesSong(t, theOne, fold)) : ytFind(ktv ? karaoke(words) : words, any);
+    const job = isLink ? ytInfo(words).then((r) => (cant(r) ? { hits: [], not: r } : { hits: [r] })) : theOne && !theOne.kept ? ytNamed(words, (t) => namesSong(t, theOne, fold)) : ytFind(ktv ? karaoke(words) : words, any);
     void job
       .then((r) => {
         if (n !== seq.current) return;
         if (typeof r === "string") setTrouble(r);
+        else if ("not" in r && r.not?.t && !picking) byName(named(r.not), sameSong(r.not), r.not);
         else setTube({ q: typed, any, ...(ktv && !isLink ? { ktv: true } : {}), ...r });
       })
       .catch(() => n === seq.current && setTrouble("network"))
@@ -308,10 +311,11 @@ export function SongBox({ v, g, zh, ask, shared = false, near = null, plan }: { 
   const toSing = !!got?.ktv && got.hits.some(isKaraoke);
   const found = got ? got.hits.filter((h) => !toSing || isKaraoke(h)).map((h) => ({ h, ...(toSing ? tidySung(h) : tidy(h)) })) : [];
   const sung = (x: YtHit) => !!theOne?.a && namesSong(`${x.t} ${x.a}`, firstOf(theOne.a), fold);
-  const its = theOne ? found.filter((x) => namesSong(x.h.t, theOne, fold)).sort((x, y) => Number(sung(y.h)) - Number(sung(x.h))) : [];
+  const ofIt = theOne ? found.filter((x) => namesSong(x.h.t, theOne, fold)) : [];
+  const its = theOne?.kept ? standIns(ofIt.map((x) => x.h), theOne.kept.t, (h) => !theOne.a || sung(h)).map((h) => ofIt.find((x) => x.h === h)!) : ofIt.sort((x, y) => Number(sung(y.h)) - Number(sung(x.h)));
   const tubeRows = theOne ? [...its, ...(its.length ? found.filter((x) => !its.includes(x) && sung(x.h)) : [])] : found;
   const none = theOne && tube?.q === typed && !its.length && !ours ? (tube.out ?? []).filter((x) => namesSong(x.t, theOne, fold)) : [];
-  const missed = none.find((x) => playsThere(x) && !!theOne?.a && namesSong(`${x.t} ${x.a}`, firstOf(theOne.a), fold)) ?? none.find(playsThere) ?? none[0] ?? null;
+  const missed = theOne?.kept ?? none.find((x) => playsThere(x) && !!theOne?.a && namesSong(`${x.t} ${x.a}`, firstOf(theOne.a), fold)) ?? none.find(playsThere) ?? none[0] ?? null;
   // what YouTube only plays itself: asked for all the same, and opened there from the TV when its turn comes (out.ts;
   // Steve on Dec 25: "我希望这个网站可以放所有的音乐，不需要自己上传的那种"). Under the ones that play here, two at most
   const outs = (link || theOne || !tube || tube.q !== typed ? [] : (tube.out ?? [])).filter(playsThere).slice(0, 2);
@@ -322,7 +326,16 @@ export function SongBox({ v, g, zh, ask, shared = false, near = null, plan }: { 
   };
   // it's found: asked for, once
   const asked = useRef("");
-  const pickIt: Pick | null = link && found[0] ? { t: found[0].t, a: found[0].a, yt: found[0].h.id, ktv: true } : ktv && theOne && (ours || book || failed) ? (ours ? pickOf(ours) : { t: theOne.t, a: firstOf(theOne.a) }) : ours ? pickOf(ours) : theOne && its[0] ? { t: its[0].t, a: its[0].a, yt: its[0].h.id } : null;
+  const picked: Pick | null = link && found[0] ? { t: found[0].t, a: found[0].a, yt: found[0].h.id, ktv: true } : ktv && theOne && (ours || book || failed) ? (ours ? pickOf(ours) : { t: theOne.t, a: firstOf(theOne.a) }) : ours ? pickOf(ours) : theOne && its[0] ? { ...(theOne.kept ? { t: theOne.t, a: theOne.a } : { t: its[0].t, a: its[0].a }), yt: its[0].h.id } : null;
+  const pickIt = picked && theOne?.kept ? { ...picked, kept: theOne.kept.no } : picked;
+  /** the link's own video, when YouTube itself plays it */
+  const own = theOne?.kept && playsThere(theOne.kept) ? theOne.kept : null;
+  // (that very video after all: the one in its place comes off the 歌单 again, if it's still on it)
+  const askKept = (x: YtNot) => {
+    const r = pickIt && ask.inLine(pickIt)?.r;
+    if (r?.by === me) g("unreq", { id: r.id });
+    askThere(x);
+  };
   useEffect(() => {
     if (!typed) asked.current = "";
     if (!pickIt || picking || ask.shut || asked.current === typed) return;
@@ -509,8 +522,18 @@ export function SongBox({ v, g, zh, ask, shared = false, near = null, plan }: { 
                   <ChevronRight size={18} aria-hidden="true" />
                 </button>
               )}
+              {/* (a link's own video can't play here, and another of the song does: that one's asked for) */}
+              {!looking && own && !ktv && (!!ours || its.length > 0) && (
+                <button type="button" className="djr-more" onClick={() => askKept(own)}>
+                  <ExternalLink size={20} aria-hidden="true" />
+                  <span>{zh ? "要原来那个？轮到时去 YouTube 放" : "Want that very video? Add it, and it opens on YouTube in its turn"}</span>
+                  <ChevronRight size={18} aria-hidden="true" />
+                </button>
+              )}
               {!looking && trouble === "network" && <EmptyState tone="error" title={zh ? "没搜成，检查一下网络" : "The search didn't go through. Check your connection"} action={{ label: zh ? "再试一次" : "Try again", onClick: () => searchTube(link ?? typed, !!link) }} />}
-              {!looking && (trouble === "quota" || trouble === "nokey") && (
+              {/* (no search left to find another with: that very video can still be asked for) */}
+              {!looking && own && (trouble === "quota" || trouble === "nokey") && <EmptyState title={NOT_HERE[own.no][zh ? "zh" : "en"]} body={<ThereBody name={own.t} zh={zh} />} action={{ label: zh ? "照样点" : "Add it anyway", onClick: () => askThere(own) }} />}
+              {!looking && !own && (trouble === "quota" || trouble === "nokey") && (
                 <EmptyState
                   title={zh ? "今天的 YouTube 搜索用完了" : "Today's YouTube searches are used up"}
                   body={zh ? "去 YouTube 找到这首，复制链接贴到上面，照样放。下面的热门歌也都能点。" : "Find it on YouTube, copy its link and paste it above: it still plays. The songs below work too."}

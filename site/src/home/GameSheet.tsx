@@ -16,18 +16,9 @@ let here: Modes | undefined;
 export const loadModes = () => import("./GameModes").then((m) => ((here = m.default), m));
 const LateModes = lazy(loadModes);
 
-/** How many seats a quick start fills: as many as there are people (4 when nobody has said), within the game's range. */
-export const quickSeats = (g: GameMeta, n = 4) => Math.min(g.maxPlayers, Math.max(g.solo?.min ?? g.minPlayers, n));
-
 export type ModeProps = {
-  need: number;
-  /** how many people the home page was told about */
-  seats?: number;
-  onPlay: (id: GameId) => void;
-  /** not enough people yet: numbered seats added (names kept), and the game starts (the plan's 两下开局) */
-  onQuickStart: (id: GameId) => void;
-  onOnline: (id: GameId) => void;
-  onAddPeople: () => void;
+  /** everybody round one phone, or each with their own: the start sheet goes on from there (online/StartSheet.tsx) */
+  onWay: (id: GameId, at: "one" | "own") => void;
   onWishlist: () => void;
 };
 

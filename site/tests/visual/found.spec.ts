@@ -53,7 +53,7 @@ test('its language is the address\'s for this visit, and nobody\'s own is change
   const page = await open(browser, '/zh/g/kings-game', { locale: 'en-CA', saved: { lang: 'en', sound: false, players: [] } });
   await up(page);
   expect(await lang(page)).toBe('zh-CN');
-  await expect(page.locator('.sheet .mode-primary')).toContainText('马上开始');
+  await expect(page.locator('.sheet .way.is-one')).toContainText('多人用一部手机玩');
   // closed, it is the site as ever: still in Chinese for now, and English again next time
   await page.locator('.sheet-close').tap();
   await expect(page).toHaveURL('http://127.0.0.1:4173/');
@@ -94,7 +94,8 @@ test('from one guide to the next game\'s, each a page of its own', async ({ brow
   await up(page);
   await expect(page.locator('#guide[data-of="prompts"]')).toBeVisible();
   // a game started from there is at its usual address
-  await page.locator('.sheet .mode-primary').tap();
+  await page.locator('.sheet .way.is-one').tap();
+  await page.locator('.start-go').tap();
   await expect(page).toHaveURL(/\/g\/never-have-i-ever\/play$/);
   expect(new URL(page.url()).pathname).toBe('/g/never-have-i-ever/play');
   expect(await lang(page)).toBe('en');
