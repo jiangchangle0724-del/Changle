@@ -5994,6 +5994,34 @@ button.choice .choice-what {
 .bulk-row:last-child {
   border-bottom: 0;
 }
+/* the name, and what it was before all of them went up or down together (T194) */
+.bulk-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+}
+.bulk-head .hint {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.bulk-raise {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: var(--space-3) 0 0;
+  padding: 0 0 var(--space-4);
+  border: 0;
+  border-bottom: 1px solid var(--color-line-soft);
+}
+.bulk-raise .seg-btn {
+  font-variant-numeric: tabular-nums;
+}
+.bulk-raise .hint {
+  margin: 0;
+}
 .bulk-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -1234,6 +1234,41 @@ test("prices and stock together: the merchant changes them in one list, what's w
   expect(items[0].left).toBe(30_000);
 });
 
+test("everything up or down together: by so many percent, one part of the shop by another, one typed by hand left as it is", async ({ browser, request }) => {
+  const { slug } = await shopOnly(request);
+  const id = await storeOf(request, slug);
+  const page = await phone(browser, { session: SESSION.leader, viewport: { width: 320, height: 640 } });
+  await page.goto(`/tuan/my/t/${id}/edit`);
+  await page.getByRole("button", { name: "一起改价钱和库存" }).click();
+  const [sheet, prices] = [page.locator(".sheet"), page.locator('[name^="bulk-price-"]')];
+  const now = () => prices.evaluateAll((all) => all.map((one) => (one as HTMLInputElement).value));
+  const before = await now();
+  expect(before).toEqual(["38", "22.50", "8.80", "9.50", "16.99"]);
+  const by = (name: string) => sheet.getByRole("button", { name, exact: true });
+  await by("+5%").click();
+  expect(await now()).toEqual(["40", "23.50", "9.20", "10", "17.99"]);
+  await expect(sheet.locator(".bulk-row").first()).toContainText("原来 $38.00");
+  await fits(page, "every price up together");
+  expect((await new AxeBuilder({ page }).include(".sheet").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.map((one) => one.id)).toEqual([]);
+  // the same again puts them back; one's own number, down; what's typed by hand stays
+  await by("+5%").click();
+  expect(await now()).toEqual(before);
+  await field(page, "bulk-price-0").fill("39");
+  await by("自己填").click();
+  await field(page, "raise-own").fill("-7");
+  expect(await now()).toEqual(["39", "21", "8.20", "8.75", "15.99"]);
+  // one part of the shop by another
+  await field(page, "raise-part").selectOption({ index: 1 });
+  await by("+10%").click();
+  const mixed = await now();
+  expect(mixed[0]).toBe("39");
+  expect(mixed.slice(1)).not.toEqual(["21", "8.20", "8.75", "15.99"]);
+  await done(page).click();
+  await page.getByRole("button", { name: "保存" }).click();
+  await expect(page).toHaveURL(new RegExp(`/tuan/my/t/${id}$`));
+  expect((await offerOf(request, id)).items.map((item) => item.price)).toEqual(mixed.map((price) => Math.round(Number(price) * 100)));
+});
+
 test("goods kept on a phone: a heart on a good's page, 我的 lists them as they are now, cheaper ones said so, gone ones cleared", async ({ browser, request }) => {
   const { slug } = await shopOnly(request);
   const id = await storeOf(request, slug);

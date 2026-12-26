@@ -31,6 +31,7 @@ import { daysText, perDay } from "../../engine/days";
 import { oneADay, readSlotPlan, SLOT_LENGTHS, slotDays, type SlotPlan } from "../../engine/slots";
 import { fromField, toField } from "../../engine/time";
 import { autoTitle, isAutoTitle } from "../../engine/title";
+import { percentIn, raised } from "../../engine/raise";
 import { leftText, nowOf, readLeft, totalOf } from "../../engine/stock";
 import { fullName, priceUnit, quantity, UNITS, weighed, WEIGHTS, type WeightUnit, type OfferStatus, type Roster, type RuleKind, type ShopKind, type ShopStatus, type Unit } from "../../engine/types";
 import { goodTaxes, sellsFood, TAX_GST, TAX_PST, type ShopTax } from "../../engine/tax";
@@ -45,6 +46,7 @@ import { codeTerms, multiText, spendText } from "./Deals";
 import { DoorField } from "./DoorField";
 import { WeeklyPart } from "./EveryWeek";
 import { LitLine } from "./PhotoLight";
+import { tick as felt } from "./haptic";
 import { sendPhoto } from "./photos";
 import { photoProblem, sendGood } from "./photos-my";
 import { useSoon } from "./soon";
@@ -390,6 +392,63 @@ function SlotsPart({ on, plan, onChange }: { on: boolean; plan: SlotPlan; onChan
 }
 
 /** The foot of a part's sheet: take it out of the list (when it may go), and keep what was typed. */
+/** 一起涨价或降价 (T194): all of them, or one part of the shop at a time; the same again puts them back as they were. */
+function Raise({ parts, by, onRaise }: { parts: readonly string[]; by: Readonly<Record<string, number>>; onRaise: (part: string, percent: number) => void }) {
+  const [part, setPart] = useState("");
+  const [typed, setTyped] = useState("");
+  const [open, setOpen] = useState(false);
+  const now = by[part] ?? by[""] ?? 0;
+  const choices = [-10, -5, 5, 10];
+  return (
+    <fieldset class="bulk-raise">
+      <legend class="field-label">{t("raiseTitle")}</legend>
+      {parts.length > 1 && (
+        <label class="field">
+          <span class="field-label">{t("raiseWhich")}</span>
+          <select name="raise-part" value={part} onChange={(event) => {
+            setPart(event.currentTarget.value);
+            setOpen(false);
+          }}>
+            <option value="">{t("raiseAll")}</option>
+            {parts.map((one) => (
+              <option key={one} value={one}>
+                {one}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <div class="seg">
+        {choices.map((choice) => (
+          <button type="button" key={choice} class="seg-btn" aria-pressed={!open && now === choice} onClick={() => {
+            setOpen(false);
+            onRaise(part, !open && now === choice ? 0 : choice);
+            felt();
+          }}>
+            {`${choice > 0 ? "+" : "−"}${Math.abs(choice)}%`}
+          </button>
+        ))}
+        <button type="button" class="seg-btn" aria-pressed={open || (now !== 0 && !choices.includes(now))} aria-expanded={open} onClick={() => {
+            setTyped(now ? String(now) : "");
+            setOpen(!open);
+          }}>
+          {t("raiseOwn")}
+        </button>
+      </div>
+      {open && (
+        <label class="field">
+          <span class="field-label">{t("raiseOwnLabel")}</span>
+          <input type="text" name="raise-own" inputMode="text" maxLength={6} autocomplete="off" placeholder="7" value={typed} onInput={(event) => {
+            setTyped(event.currentTarget.value);
+            onRaise(part, percentIn(event.currentTarget.value) ?? 0);
+          }} />
+        </label>
+      )}
+      <p class="hint">{t("raiseHint")}</p>
+    </fieldset>
+  );
+}
+
 /**
  * Every good's price and how much there is, in one list, as a shop admin's bulk editor: changed here
  * together, kept with the rest when the group buy is saved. A price before (划线价) the new price has
@@ -399,6 +458,14 @@ function BulkSheet({ items, onSave, onClose }: { items: ItemDraft[]; onSave: (it
   // (one there's only so much of a day, T156: its number is for each day)
   const [typed, setTyped] = useState(() => items.map((item) => ({ price: centsText(item.price), stock: leftText(item.unit, perDay(item) ? item.daily! : nowOf(item.stock, item.sold ?? 0)) })));
   const [tried, setTried] = useState(false);
+  /** 一起涨价或降价 (T194): by how much each part goes up or down ("": all of them), and the prices typed by hand, which stay as typed */
+  const [by, setBy] = useState<Readonly<Record<string, number>>>({});
+  const [own, setOwn] = useState<ReadonlySet<number>>(new Set());
+  function raise(part: string, percent: number) {
+    const next: Record<string, number> = part ? { ...by, [part]: percent } : { "": percent };
+    setBy(next);
+    setTyped(typed.map((one, at) => (own.has(at) ? one : { ...one, price: centsText(raised(items[at].price, next[items[at].section] ?? next[""] ?? 0)) })));
+  }
   const rows = items.map((item, at) => {
     const price = cents(typed[at].price);
     const { unit } = item;
@@ -430,14 +497,21 @@ function BulkSheet({ items, onSave, onClose }: { items: ItemDraft[]; onSave: (it
   return (
     <Sheet title={t("bulkTitle")} onClose={onClose} footer={<SheetFoot canRemove={false} onRemove={onClose} onDone={done} />}>
       <p class="hint">{t("bulkHint")}</p>
+      <Raise parts={[...new Set(items.map((item) => item.section).filter(Boolean))]} by={by} onRaise={raise} />
       <ul class="bulk">
         {items.map((item, at) => (
           <li key={item.id ?? `new-${at}`} class="bulk-row">
-            <strong>{fullName({ name: item.name, variant: item.variant ?? "" })}</strong>
+            <div class="bulk-head">
+              <strong>{fullName({ name: item.name, variant: item.variant ?? "" })}</strong>
+              {rows[at].price !== null && rows[at].price !== item.price && <span class="hint">{t("raiseWas", { m: money(item.price) })}</span>}
+            </div>
             <div class="bulk-fields">
               <label class="field">
-                <span class="field-label">{t("bulkPrice", { unit: rows[at].per })}</span>
-                <input type="text" name={`bulk-price-${at}`} inputMode="decimal" maxLength={9} autocomplete="off" value={typed[at].price} aria-invalid={tried && rows[at].problem ? "true" : undefined} onInput={(event) => set(at, { price: event.currentTarget.value })} />
+                <span class="field-label">{t("bulkPrice", { unit: getLang() === "zh" && /^\d/.test(rows[at].per) ? ` ${rows[at].per}` : rows[at].per })}</span>
+                <input type="text" name={`bulk-price-${at}`} inputMode="decimal" maxLength={9} autocomplete="off" value={typed[at].price} aria-invalid={tried && rows[at].problem ? "true" : undefined} onInput={(event) => {
+                  set(at, { price: event.currentTarget.value });
+                  setOwn(new Set([...own, at]));
+                }} />
               </label>
               <label class="field">
                 <span class="field-label">{t(rows[at].aDay ? "perDayStock" : "bulkStock", { unit: unitName(item.unit) })}</span>
