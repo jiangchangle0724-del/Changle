@@ -88,8 +88,11 @@ export function craft(canvas: HTMLCanvasElement, high: number, { begin, step, pl
   garden.view = { high, far: FAR, wide: WIDE, at: [0, 0, 0] };
   garden.middle = [0, 0, 0];
   let live = true, begun = false, asked = false, visible = false, frame = 0, last = 0, time = 0, fresh = true;
-  // (a phone that cannot keep up draws fewer points, and then only what the finger asks for)
-  let fine = 1, calm = false, gap = 0, frames = 0, sharp = false;
+  // (a phone that cannot keep up draws fewer points, and then only what the finger asks for. How long a picture takes it
+  // is the middle one of its last five, so that one that was held up says nothing; and the first two are not counted,
+  // while what draws them is still being made ready)
+  let fine = 1, calm = false, gap = 0, frames = -2, sharp = false;
+  const lately: number[] = [];
 
   const there = (x: number, y: number, near: number): [number, number, number] => {
     const s = size.per * (FAR - near) / FAR, across = (x - size.w / 2) * s, up = (size.h / 2 - y) * s;
@@ -113,14 +116,19 @@ export function craft(canvas: HTMLCanvasElement, high: number, { begin, step, pl
   const tick = (now: number): void => {
     frame = 0;
     if (!live) return;
-    const past = fresh ? 16 : now - last, slow = gap > 120;
+    const past = fresh ? 16 : now - last;
+    if (!fresh && frames >= 0) {
+      if (lately.push(past) > 5) lately.shift();
+      gap = [...lately].sort((a, b) => a - b)[lately.length >> 1]!;
+    }
+    const slow = gap > 120;
     fresh = false;
     last = now;
     if (sharp) (sharp = false), fit();
-    if (past < 1500) gap = gap ? gap * 0.86 + past * 0.14 : past;
     if (++frames > (slow ? 3 : 16) && gap > 42) {
       frames = 0;
-      if (fine > 0.6) (fine *= slow ? 0.6 : 0.72), fit(); else calm = true;
+      if (slow || fine <= 0.6) calm = true;
+      if (fine > 0.6) (fine *= slow ? 0.6 : 0.72), fit();
     }
     // (as far as the time that has passed, in small steps: where a picture takes long there are fewer of them, but it
     // is all over as soon as anywhere)

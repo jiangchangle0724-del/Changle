@@ -8,8 +8,18 @@
   const notes = [], say = (zh, en) => (lang === "zh" ? zh : en);
   let at = "start";
   const note = (what, where) => { if (!notes.some((n) => n.what === what && n.where === where)) notes.push({ at, what, where }); };
-  addEventListener("error", (e) => note("an error", String(e.message)));
+  // (a size that changed while sizes were being told is told with the next picture: the browser says so as an error)
+  addEventListener("error", (e) => { if (!/^ResizeObserver loop/.test(e.message)) note("an error", String(e.message)); });
   addEventListener("unhandledrejection", (e) => note("an error", String(e.reason)));
+  // (how long each picture of a flower took while one moved, on every screen: what a phone will do no worse than)
+  const pace = {};
+  let before = 0;
+  requestAnimationFrame(function count(now) {
+    if (before && document.querySelector("canvas[data-moving]")) (pace[at] ??= []).push(Math.round(now - before));
+    before = now;
+    requestAnimationFrame(count);
+  });
+  const paces = () => Object.fromEntries(Object.entries(pace).map(([where, took]) => [where, { frames: took.length, middle: [...took].sort((a, b) => a - b)[took.length >> 1], longest: Math.max(...took) }]));
   const pause = (ms) => new Promise((done) => setTimeout(done, ms * slow));
   const until = async (find, what) => {
     for (let i = 0; i < 80; i++) { const found = find(); if (found) return found; await pause(100); }
@@ -88,5 +98,5 @@
     await step("import", async () => { await tab("导入账单", "Import"); await picture("import"); await choose(new File([await (await fetch("/__statement.pdf")).blob()], "statement.pdf", { type: "application/pdf" })); await until(() => document.querySelector("ul.lines"), "lines of the PDF"); await picture("import-pdf"); });
     await step("import-many", async () => { await tab("首页", "Home"); await tab("导入账单", "Import"); await choose(csv("a.csv", "10"), csv("b.csv", "11")); await until(() => document.querySelector(".many-list .many-row"), "list of statements"); await picture("import-many"); });
   }
-  addEventListener("load", () => tour().catch((e) => note("stopped", String(e.message ?? e))).then(() => fetch("/__report", { method: "POST", body: JSON.stringify({ lang, screen: `${innerWidth}x${innerHeight} (${devicePixelRatio}x)`, agent: navigator.userAgent, notes }, null, 1) })));
+  addEventListener("load", () => tour().catch((e) => note("stopped", String(e.message ?? e))).then(() => fetch("/__report", { method: "POST", body: JSON.stringify({ lang, screen: `${innerWidth}x${innerHeight} (${devicePixelRatio}x)`, agent: navigator.userAgent, pace: paces(), notes }, null, 1) })));
 })();
