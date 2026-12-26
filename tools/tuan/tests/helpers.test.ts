@@ -1,6 +1,6 @@
 // 店员账号 (src/engine/helpers.ts): the rules alone. No database, no network.
 import { describe, expect, it } from "vitest";
-import { orderDetails, HELPERS_MAX, readRights, rightForMove, helperShut } from "../src/engine/helpers";
+import { orderDetails, CLERK, HELPERS_MAX, MANAGER, RIGHTS, given, readRights, rightForMove, helperShut } from "../src/engine/helpers";
 import { readEmail } from "../src/engine/shop";
 
 describe("helper rights", () => {
@@ -14,6 +14,36 @@ describe("helper rights", () => {
     for (const move of ["confirm", "paid", "picked", "weigh", "track"]) expect(rightForMove(move)).toBe("handle");
     expect(rightForMove("cancel")).toBe("cancel");
     for (const move of ["refund", "", "toString"]) expect(rightForMove(move)).toBeNull();
+  });
+});
+
+describe("只能给自己有的 (T173)", () => {
+  it("whoever has them all gives and takes any", () => {
+    expect(given(RIGHTS, CLERK)).toEqual(CLERK);
+    expect(given(RIGHTS, ["talk", "goods"], MANAGER)).toEqual(["goods", "talk"]);
+    expect(given(RIGHTS, [], MANAGER)).toEqual([]);
+  });
+
+  it("a helper gives what they have, and nothing else, whatever is asked", () => {
+    expect(given(["handle", "people"], MANAGER)).toEqual(["handle", "people"]);
+    expect(given(["people"], CLERK)).toEqual([]);
+    expect(given(["handle", "people"], ["customers", "numbers"])).toEqual([]);
+  });
+
+  it("what they haven't got stays as it was: they don't take it either", () => {
+    expect(given(["handle", "people"], [], ["handle", "customers", "people"])).toEqual(["customers"]);
+    expect(given(["handle", "people"], ["handle", "numbers"], ["customers"])).toEqual(["handle", "customers"]);
+  });
+
+  it("no way of giving, however often and through whomever, gets anybody a right the givers together haven't got", () => {
+    // (every pair of helpers, each giving the other all there is, over and over)
+    const sets = Array.from({ length: 2 ** RIGHTS.length }, (_, bits) => RIGHTS.filter((_, at) => bits & (1 << at)));
+    for (const one of sets.filter((_, at) => at % 7 === 0))
+      for (const two of sets.filter((_, at) => at % 5 === 0)) {
+        let [mine, theirs] = [one, two];
+        for (let turn = 0; turn < 3; turn++) [mine, theirs] = [given(theirs, RIGHTS, mine), given(mine, RIGHTS, theirs)];
+        for (const right of [...mine, ...theirs]) expect(one.includes(right) || two.includes(right)).toBe(true);
+      }
   });
 });
 

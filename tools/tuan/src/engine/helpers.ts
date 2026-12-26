@@ -78,6 +78,13 @@ export function readRights(input: unknown): Right[] | null {
   return RIGHTS.filter((right) => input.includes(right));
 }
 
+/**
+ * 只能给自己有的 (T173): what a helper may do, as somebody whose own rights are `mine` would have it (`asked`). The ones they
+ * have are as asked; the others stay as they were, neither given nor taken. (Whoever runs the shop has them all.)
+ */
+export const given = (mine: readonly Right[], asked: readonly Right[], was: readonly Right[] = []): Right[] =>
+  RIGHTS.filter((right) => can(can(mine, right) ? asked : was, right));
+
 export function rightForMove(move: string): Right | null {
   if (move === "cancel") return "cancel";
   return ["confirm", "paid", "picked", "weigh", "track"].includes(move) ? "handle" : null;

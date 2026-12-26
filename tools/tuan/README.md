@@ -2197,6 +2197,11 @@ A shop's own people add helpers (Steve's "继续", 2026-12-10, as a shop admin's
   buyer does). Each change of them is told to everyone who runs the shop, at once on their phones and by mail with what
   buyers see now and whose account made it (`tellPaid`, `paidNotice`), six times a day at most: money sent to somebody
   else's account doesn't come back.
+- **A helper who manages the others gives only what they have** (T173, Steve's call, 2026-12-26: 「只能给别人自己有的权限」).
+  Each right of 管理店员's own goes both ways; one they haven't got stays as the owner left it, neither given nor taken
+  (`given`, the same on the page and in `moveHelper`), and nobody changes their own. Such a page says whose it is
+  (`HelpersPage.me`): the rights that aren't theirs are grey, 经理 reads 你有的都给, and their own row has no 权限.
+  Whoever runs the shop gives any. Two changes to one helper at once are one after the other (`changeHelper`).
 
 ## 店认人，不认邮箱
 

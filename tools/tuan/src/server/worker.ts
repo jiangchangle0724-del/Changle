@@ -162,7 +162,7 @@ import { placeOf } from "../engine/route";
 import { moveRun, readRunMove, RUN_MAX, runOver, settledRun, standsAt, startRun, toGo, type Run } from "../engine/run";
 import { pickupIcs } from "../engine/ics";
 import { pulseSince } from "../engine/pulse";
-import { CLERK, RIGHTS, can, lookOrder, maskName, maskPhone, merchantOrder, helperShut, readRights, rightForMove, type Right } from "../engine/helpers";
+import { CLERK, RIGHTS, can, given, lookOrder, maskName, maskPhone, merchantOrder, helperShut, readRights, rightForMove, type Right } from "../engine/helpers";
 import { readEvents } from "../engine/events";
 import { growthOf } from "../engine/growth";
 import { reportFrom, reportOf, reportSince, stretchesOf } from "../engine/report";
@@ -3257,15 +3257,19 @@ async function myShop(db: D1Database, who: Who, slug: string): Promise<Response>
   const [listed, summary, helpers, gives] = await Promise.all([
     shopListed(db, shop.id), shopSummary(db, shop.id), can(member.rights, "people") ? helpersOf(db, shop.id) : undefined, who.owner && shop.status === "pending" ? givesOf(db) : null,
   ]);
-  return json({ shop: cardOf(shop, Date.now()), status: shop.status, listed, summary, stamps: shop.stamps ?? null, invite: shop.invite ?? null, notice: shop.notice ?? null, helpers, ...(member.role === "full" ? {} : { helps: true as const }), ...(gives ? { give: gives.get(slug) } : {}) } satisfies MyShopPage);
+  return json({ shop: cardOf(shop, Date.now()), status: shop.status, listed, summary, stamps: shop.stamps ?? null, invite: shop.invite ?? null, notice: shop.notice ?? null, helpers, ...(helpers && giver(who, member)), ...(member.role === "full" ? {} : { helps: true as const }), ...(gives ? { give: gives.get(slug) } : {}) } satisfies MyShopPage);
 }
 
-/** 店员权限: list and manage helpers independently of access to shop settings. */
+/** 只能给自己有的 (T173): whose rights bound what's given here, for a helper; whoever runs the shop gives any. */
+const giver = (who: Who, { role, rights }: Member): Pick<HelpersPage, "me"> => (role === "full" ? {} : { me: { email: who.email, rights } });
+
+/** 店员权限: list and manage helpers independently of access to shop settings. A helper who does gives only what they have, and nobody changes their own (T173). */
 async function moveHelper(req: Request, db: D1Database, who: Who, slug: string, now: number): Promise<Response> {
   const here = await atShop(db, who, slug, "people");
   if (here instanceof Response) return here;
-  const { shop } = here;
-  if (req.method === "GET") return json({ helpers: await helpersOf(db, shop.id) } satisfies HelpersPage);
+  const { shop, member } = here;
+  const list = async () => json({ helpers: await helpersOf(db, shop.id), ...giver(who, member) } satisfies HelpersPage);
+  if (req.method === "GET") return list();
   const input = await body(req, ORDER_BODY_MAX);
   if (!input || (input.do !== "add" && input.do !== "remove" && input.do !== "rights")) return refuse("bad");
   // (one already there is named as the list has it: an email, or one put aside, src/server/whose.ts)
@@ -3279,9 +3283,10 @@ async function moveHelper(req: Request, db: D1Database, who: Who, slug: string, 
   else if (input.do === "add") {
     const shut = helperShut(email, await fullMembers(db, shop.id), (await helpersOf(db, shop.id)).map((one) => one.email));
     if (shut) return refuse(shut);
-    await addHelper(db, shop.id, email, now, rights);
-  } else if (!(await changeHelper(db, shop.id, email, rights))) return refuse("notfound");
-  return json({ helpers: await helpersOf(db, shop.id) } satisfies HelpersPage);
+    await addHelper(db, shop.id, email, now, given(member.rights, rights));
+  } else if (member.role !== "full" && email === who.email) return refuse("forbidden");
+  else if (!(await changeHelper(db, shop.id, email, (was) => given(member.rights, rights, was)))) return refuse("notfound");
+  return list();
 }
 
 /** The times a day a shop's people are told that how it's paid was changed. */

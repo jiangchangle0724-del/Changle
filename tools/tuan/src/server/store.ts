@@ -2182,12 +2182,20 @@ export async function addHelper(db: D1Database, shopId: string, email: string, n
   await db.prepare("INSERT OR IGNORE INTO shop_members (shop_id, email, added_at, role, rights) VALUES (?, ?, ?, 'helper', ?)").bind(shopId, email, now, JSON.stringify(rights)).run();
 }
 
-/** Match the role in the write itself, even if the account was just promoted. */
-export async function changeHelper(db: D1Database, shopId: string, email: string, rights: readonly Right[] | null): Promise<boolean> {
-  const statement = rights === null
-    ? db.prepare("DELETE FROM shop_members WHERE shop_id = ? AND email = ? AND role = 'helper'").bind(shopId, email)
-    : db.prepare("UPDATE shop_members SET rights = ? WHERE shop_id = ? AND email = ? AND role = 'helper'").bind(JSON.stringify(rights), shopId, email);
-  return (await statement.run()).meta.changes > 0;
+/**
+ * A helper taken out (null), or what they may do as `say` has it, given what it was. The role is matched in the write itself,
+ * even if the account was just promoted; so is what it was, so that of two changes at once neither undoes the other.
+ */
+export async function changeHelper(db: D1Database, shopId: string, email: string, say: ((was: readonly Right[]) => readonly Right[]) | null): Promise<boolean> {
+  const one = "WHERE shop_id = ? AND email = ? AND role = 'helper'";
+  if (!say) return (await db.prepare(`DELETE FROM shop_members ${one}`).bind(shopId, email).run()).meta.changes > 0;
+  for (let tries = 0; tries < 5; tries++) {
+    const was = await db.prepare(`SELECT rights FROM shop_members ${one}`).bind(shopId, email).first<string>("rights");
+    if (was === null) return false;
+    const rights = JSON.stringify(say(storedRights(was)));
+    if ((await db.prepare(`UPDATE shop_members SET rights = ? ${one} AND rights = ?`).bind(rights, shopId, email, was).run()).meta.changes > 0) return true;
+  }
+  return false;
 }
 
 // A shop with the application it came from, shared by the merchant and owner lists.
