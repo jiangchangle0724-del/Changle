@@ -46,8 +46,9 @@ async function alive(page) {
 const OUT = [/^(回大厅|大厅|Home|Back to the home page)$/, /^(这轮到这儿|End this turn)$/, /回大厅|离开|不玩了|Leave/, /^(暂停|Pause|先停一下|Stop for now|返回|Back|先不走了|Not this time)$/, /^(关闭|Close)$/];
 async function hall(page) {
   for (let i = 0; i < 30 && !(await page.locator(".home").count()); i++) {
-    const seen = await pressable(page).catch(() => []);
-    const way = OUT.map((words) => seen.find((t) => words.test(t.text))).find(Boolean);
+    // (a question can be up with no way out of its own, 接得上's 算吗: the game's arrow is beside it)
+    const out = async (how) => pressable(page, how).then((seen) => OUT.map((words) => seen.find((t) => words.test(t.text))).find(Boolean)).catch(() => {});
+    const way = (await out()) ?? (await out({ beside: true }));
     if (way) await page.touchscreen.tap(way.x, way.y).catch(() => {});
     await page.waitForTimeout(900);
   }
@@ -87,8 +88,9 @@ for (const game of games) {
       await p.waitForTimeout(900);
       const yes = p.locator("dialog[open]").getByRole("button", { name: /回大厅|离开|不玩了|Leave|^Home/ }).last();
       if (/\/play/.test(p.url()) && (await yes.count())) await yes.click({ timeout: 1500 }).catch(() => {});
-      // (a word on somebody's forehead: back is a pause, and back again goes on with the turn)
+      // (a word on somebody's forehead: back is a pause, and back again goes on with the turn. It can be a moment on its way.)
       const over = p.getByRole("button", { name: /^(这轮到这儿|End this turn)$/ });
+      if (/\/play/.test(p.url())) await over.waitFor({ timeout: 1200 }).catch(() => {});
       if (await over.count()) await over.click({ timeout: 1500 }).catch(() => {});
     }
     await check(`${steps} times back`, await alive(p));

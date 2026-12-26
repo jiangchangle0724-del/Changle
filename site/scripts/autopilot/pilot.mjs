@@ -101,7 +101,11 @@ export async function sitters(code, count) {
 /** A drink stands in front of everything until it's drunk. */
 const drinks = async (page) => {
   const glass = page.getByRole("button", { name: /我喝了|做到了|完成了|I drank|Done it/ });
-  if (await glass.count()) await glass.last().click({ timeout: 1500 }).catch(() => {});
+  // (it fills for a moment before it can be pressed, and another may stand behind it)
+  for (let i = 0; i < 4 && (await glass.count()); i++) {
+    await glass.last().click({ timeout: 1500 }).catch(() => {});
+    await page.waitForTimeout(400);
+  }
 };
 
 /** The host puts a game on the table and starts it. */
@@ -155,8 +159,8 @@ export async function back(host) {
 /* ---------------- looking and pressing ---------------- */
 
 /** What a finger could press right now: on top, in sight, switched on. */
-export const pressable = (page) =>
-  page.evaluate(() => {
+export const pressable = (page, { beside = false } = {}) =>
+  page.evaluate((beside) => {
     const W = innerWidth;
     const H = innerHeight;
     // (a sheet can lie on another one, and the one in front needn't be the last on the page: whichever a finger would touch)
@@ -165,7 +169,8 @@ export const pressable = (page) =>
       const at = [0.5, 0.2, 0.8].map((k) => document.elementFromPoint((Math.max(r.left, 0) + Math.min(r.right, W)) / 2, Math.max(r.top, 0) + (Math.min(r.bottom, H) - Math.max(r.top, 0)) * k));
       return r.height > 0 && at.some((hit) => hit && d.contains(hit));
     };
-    const dialog = [...document.querySelectorAll("dialog[open], [role=dialog], [role=alertdialog]")].reverse().find(front);
+    // (`beside`: what can be touched next to it as well)
+    const dialog = beside ? null : [...document.querySelectorAll("dialog[open], [role=dialog], [role=alertdialog]")].reverse().find(front);
     const out = [];
     for (const e of (dialog ?? document).querySelectorAll("button, a[href], [role=button], [role=radio], [role=tab], input, textarea, canvas")) {
       const r = e.getBoundingClientRect();
@@ -189,7 +194,7 @@ export const pressable = (page) =>
       });
     }
     return out;
-  });
+  }, beside);
 
 /** The ways out of a game, and what isn't the game: the sound, the camera, saving, sharing, signing in. */
 const NOT_THE_GAME = /大厅|退出|^Home|^Back to|Bring everyone|Share|Save|Download|Copy|Big screen|To the TV|Sign (in|up)|Settings|How to play|Rules|Mute|Sound|Camera|Mic|Record|Photo|中文|离开|结束这局|换个游戏|不玩了|关闭|English|^EN$|^中$|分享|存|下载|复制|投到电视|打赏|反馈|登录|注册|Leave|Exit|Close|设置|怎么玩|规则|静音|声音|相机|摄像|麦克风|录|拍照/;
