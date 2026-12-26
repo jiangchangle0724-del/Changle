@@ -1,0 +1,99 @@
+/**
+ * 流氓十三张 in Safari with a real finger (../ios_touch.mjs): 小姐, who has to be heard. Steve on his iPhone, 12-26:
+ * 「我听不到这些声音，线上也没有」. What to look for: does Apple's own decoder read every tape; is she heard the first
+ * time she is asked, each time after that, after the page has been left and come back to; and who may be her.
+ */
+const NAMES = ["阿强", "小美", "老王", "Kelly"];
+const HER = `document.querySelector(".xj-says")?.textContent ?? ""`;
+/** four at the table, the cards to come (the last is drawn first), and who holds the 2 */
+const kept = (next, two) => ({
+  v: 2,
+  at: Date.now(),
+  table: NAMES.map((n, i) => `p${i}:${n}`).join("|"),
+  data: {
+    cards: [...Array.from({ length: 52 }, (_, i) => i).filter((i) => !next.includes(i) && i % 13 !== 1).slice(0, 26 - next.length), ...[...next].reverse()],
+    card: null,
+    phase: "idle",
+    holders: two === null ? {} : { 2: { id: `p${two}`, name: NAMES[two] } },
+    turn: 0,
+    log: [],
+    tally: {},
+    decks: 1,
+  },
+});
+
+export default async (h) => {
+  const quiet = async () => h.check((await h.errors()).length === 0, `no errors (${JSON.stringify(await h.errors())})`);
+  /** the page keeps every stretch of tape it plays, and how loud the loudspeaker is ten times a second */
+  const listen = () =>
+    h.js(`(() => {
+      const log = (window.rogueLog = { said: [], loud: [] });
+      const start = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function (t, from, long) {
+        if (long) log.said.push({ at: performance.now(), tape: Math.round(this.buffer.duration), from, long, state: this.context.state });
+        return start.apply(this, arguments);
+      };
+      addEventListener("click", () => (window.rogueTap = performance.now()), true);
+      const see = () => (log.loud.push([performance.now(), window.touchHeard?.now() ?? 0]), log.loud.splice(0, log.loud.length - 900), setTimeout(see, 100));
+      see();
+      return 1;
+    })()`);
+  const count = () => h.js("rogueLog.said.length");
+  /** she was asked, `had` stretches of tape ago: what was played since, and what came out of the loudspeaker while it was */
+  const heard = async (what, had) => {
+    const it = await h.until(`rogueLog.said.length > ${had} && performance.now() > rogueLog.said.at(-1).at + rogueLog.said.at(-1).long * 1000`, 9000);
+    const last = await h.js(`(() => { const s = rogueLog.said.at(-1); if (!s || rogueLog.said.length <= ${had}) return null;
+      const l = rogueLog.loud.filter(([t]) => t > s.at && t < s.at + s.long * 1000 + 400).map(([, x]) => x);
+      return { tape: s.tape, from: s.from, long: s.long, state: s.state, after: Math.round(s.at - rogueTap), most: Math.round(Math.max(0, ...l) * 1000) / 1000, sounds: l.filter((x) => x > 0.02).length + "/" + l.length }; })()`);
+    h.check(it && last?.most > 0.05, `${what}: 「${await h.js(HER)}」 ${JSON.stringify(last)} ${JSON.stringify(await h.js("touchHeard.states()"))}`);
+  };
+  const press = async () => {
+    await h.tap(".game-actions .btn-lg", -1);
+    await h.wait(600);
+  };
+
+  // ---- 小美 holds the 2, 阿强 draws a jack: he drinks, she may come
+  await h.open("/g/rogue-thirteen/play", { players: 4, store: { "changle.game.rogue": kept([10, 23, 36], 1) } });
+  h.check(await h.seen(".game-resume .ui-button-primary", 20000), "a game half way");
+  // Apple's own decoder on every tape of hers and the host's: is it all there?
+  const tapes = await h.js(`(async () => {
+    const c = new OfflineAudioContext(1, 1, 48000), out = [];
+    for (const f of ["lady2-zh", "lady2-zh-more", "lady2-en", "lady2-en-more", "host-zh", "host-en", "hi"]) {
+      const t = performance.now();
+      try {
+        const r = await fetch("/sounds/rogue/" + f + ".mp3");
+        const b = await c.decodeAudioData(await r.arrayBuffer());
+        const d = b.getChannelData(0);
+        let most = 0;
+        for (let i = 0; i < d.length; i += 5) most = Math.max(most, Math.abs(d[i]));
+        out.push([f, Math.round(b.duration * 100) / 100, Math.round(most * 100) / 100, Math.round(performance.now() - t)]);
+      } catch (e) {
+        out.push([f, String(e), 0, 0]);
+      }
+    }
+    return out;
+  })()`);
+  for (const [f, long, most, ms] of tapes) h.check(most > 0.2, `${f}.mp3: ${long} s, as loud as ${most}, read in ${ms} ms`);
+  await listen();
+  await h.tap(".game-resume .ui-button-primary");
+  await h.calm();
+  await h.wait(500);
+  await press();
+  await h.until(`document.querySelector(".game-actions .btn-lg") && !document.querySelector(".stamp-layer")`, 5000);
+  await h.wait(1200);
+  await press();
+  h.check(await h.seen(".stamp-layer .xj-ask", 8000), "阿强 drinks, and 小姐 can be asked over");
+  await h.shot("1-stamp");
+  h.say("before she is asked:", JSON.stringify(await h.js("rogueLog.said")), "sound:", JSON.stringify(await h.js("touchHeard.states()")));
+
+  let had = await count();
+  await h.tap(".xj-ask");
+  await heard("asked for the first time", had);
+  await h.shot("2-she-is-here");
+  for (let k = 2; k < 5; k++) {
+    had = await count();
+    await h.tap(".xj-ask");
+    await heard(`asked again (${k})`, had);
+  }
+  await quiet();
+};
