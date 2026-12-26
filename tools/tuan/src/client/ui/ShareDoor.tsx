@@ -26,7 +26,7 @@ export function ShareDoor({ parts, class: look, children, ...of }: Omit<SheetPro
   }, [down]);
   return (
     <>
-      <button type="button" class={look ?? "bar-lang bar-share"} aria-label={children ? undefined : t("goodShare")} aria-busy={coming} onClick={() => get(setOpen, () => setDown(true))}>
+      <button type="button" class={look ?? "bar-share"} aria-label={children ? undefined : t("goodShare")} aria-busy={coming} onClick={() => get(setOpen, () => setDown(true))}>
         {children ?? <IconShare size={20} />}
       </button>
       {sheet && words && drawing && onBody(<sheet.ShareSheet {...of} draw={async () => drawing.drawFlyer(await parts(words))} onClose={() => setOpen(null)} />)}

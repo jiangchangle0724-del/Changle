@@ -144,7 +144,9 @@ const GROUPS = [
   // what every page has
   { of: ["nav.ts", "pictures.ts", "api.ts", "i18n.ts", "track.ts", "look.ts", "ui/common.tsx", "ui/install.tsx", "ui/push.tsx", "ui/Slip.tsx", "ui/Ticket.tsx", "ui/confetti.ts", "ui/haptic.ts", "ui/clock.ts"], into: ["main.tsx", ...PAGES.map((one) => `ui/${one.from}.tsx`), "ui/LineWatch.tsx", "ui/photos.ts", "ui/ShareSheet.tsx", "ui/flyer.ts", "ui/flyers.ts", "i18n-my.ts"] },
   // goods: how they're shown, sold and spoken of
-  { of: ["ui/Good.tsx", "ui/Sale.tsx", "ui/Deals.tsx", "ui/Stamps.tsx", "ui/Ways.tsx", "ui/Tabs.tsx", "ui/fly.ts", "ui/ShopParts.tsx", "ui/CartLines.tsx", "ui/Reviews.tsx", "ui/PrivatePicture.tsx"], into: ["ui/Home.tsx", "ui/Shops.tsx", "ui/Shop.tsx", "ui/Offer.tsx", "ui/GoodPage.tsx", "ui/Order.tsx", "ui/Me.tsx", "ui/Custom.tsx", "ui/flyers.ts"] },
+  { of: ["ui/Good.tsx", "ui/Sale.tsx", "ui/Deals.tsx", "ui/Stamps.tsx", "ui/Ways.tsx", "ui/Tabs.tsx", "ui/fly.ts", "ui/ShopParts.tsx", "ui/CartLines.tsx"], into: ["ui/Home.tsx", "ui/Shops.tsx", "ui/Shop.tsx", "ui/Offer.tsx", "ui/GoodPage.tsx", "ui/Order.tsx", "ui/Me.tsx", "ui/Custom.tsx", "ui/flyers.ts"] },
+  // what buyers said of them, and the pictures sent with it (not on a group buy's own page, T167)
+  { of: ["ui/Reviews.tsx", "ui/PrivatePicture.tsx"], into: ["ui/Shops.tsx", "ui/Shop.tsx", "ui/GoodPage.tsx", "ui/Order.tsx", "ui/Custom.tsx"] },
   // a shop's other sides: its tables, what it makes, its badges
   { of: ["ui/BookCard.tsx", "ui/CustomCard.tsx", "ui/Badges.tsx"], into: ["ui/Home.tsx", "ui/Shops.tsx", "ui/Shop.tsx", "ui/Me.tsx", "ui/Book.tsx", "ui/Custom.tsx"] },
 ];

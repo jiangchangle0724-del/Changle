@@ -274,7 +274,8 @@ h1[tabindex="-1"]:focus {
 .mark-sea {
   stroke: var(--color-paper);
 }
-.bar-lang {
+.bar-lang,
+.bar-share {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -4732,7 +4733,8 @@ button.choice .choice-what {
   z-index: 2;
 }
 .page-cover .bar-brand,
-.page-cover .bar-lang {
+.page-cover .bar-lang,
+.page-cover .bar-share {
   padding: 0 var(--space-3);
   border-radius: var(--r-pill);
   background: color-mix(in oklab, var(--night) 62%, transparent);
@@ -18387,7 +18389,8 @@ div:has(> .gift-stage) + .gift-hint {
     color: var(--color-text);
     font-size: var(--text-lg);
   }
-  .page-room > .bar .bar-lang {
+  .page-room > .bar .bar-lang,
+  .page-room > .bar .bar-share {
     background: var(--color-surface);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
