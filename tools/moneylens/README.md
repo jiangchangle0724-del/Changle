@@ -821,11 +821,17 @@ be counted. The rules they keep:
 * `--petal` (styles.css) is each category's hue at its brightest, for areas: petals, bars, rings, a key's ground. Signs
   and words keep the darker ink.
 * Nothing moves by itself for long: a flower sways for five seconds after the last touch, then the clock stops. Reduced
-  motion puts everything where it is going at once. A phone that cannot keep up draws fewer points, then stops swaying.
+  motion puts everything where it is going at once. A machine that cannot keep up draws fewer points, then stops swaying;
+  its moves take as long as anywhere, in fewer pictures, and at rest there is one as sharp as the screen.
+* One canvas goes from screen to screen (`onStage`), ready to draw, so that the home has its flower from the first moment
+  one comes back to it.
+* What the light sees is kept as a colour and compared in our own shader, not by the graphics chip (`sampler2DShadow`):
+  in Apple's simulator that found everything in the dark.
 * No picture is loaded and no library: `flower3d.ts` comes after the first paint, into a room kept for it.
 
 To look at them without a graphics card: Chrome with `--use-angle=swiftshader --enable-unsafe-swiftshader`; a few frames
-a second is right there. `data-moving` on the canvas goes when everything has come to rest.
+a second is right there. `data-moving` on the canvas goes when everything has come to rest. On an iPhone: the label
+`ios-moneylens` on a pull request (`scripts/ios/tour.js` goes through the year's story and a month's picture too).
 
 ## Optional spending statistics (group averages only), C58–C60
 

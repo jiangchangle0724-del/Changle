@@ -75,7 +75,7 @@ function Told({ story, store, lang, close }: { story: YearStory; store: Store; l
     const worth = worthOf([whole]), made = yearBloom(whole, months, worth);
     return { worth, ...made, order: made.bloom.parts.map((p) => p.category) };
   }, [story]);
-  const steps = useMemo((): Step[] => ["fall", "months", ...(most ? ["month" as const] : []), "year", ...(place ? ["place" as const] : []), ...(week ? ["week" as const] : []), ...(bloom.seeds > 0 ? ["kept" as const] : []), "back", "poster"], [story]);
+  const steps = useMemo((): Step[] => ["fall", "months", ...(most ? ["month" as const] : []), "year", ...(place ? ["place" as const] : []), ...(week ? ["week" as const] : []), ...(bloom.seeds > 0 ? ["kept" as const] : []), "back", ...(flat ? [] : ["poster" as const])], [story, flat]);
   const step = steps[at]!, amount = (n: number): string => amountText(n, currency);
 
   useEffect(() => {
@@ -202,7 +202,8 @@ function Told({ story, store, lang, close }: { story: YearStory; store: Store; l
     </div>
     {step !== "poster" && <div class="year-ways">
       <button type="button" class="year-way" aria-label={t("yearBefore")} disabled={at === 0} onClick={() => go(-1)}><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg></button>
-      <button type="button" class="btn btn-primary btn-lg" data-on onClick={() => go(1)}>{t(at === 0 ? "yearBegin" : "yearNext")}</button>
+      {at < steps.length - 1 ? <button type="button" class="btn btn-primary btn-lg" data-on onClick={() => go(1)}>{t(at === 0 ? "yearBegin" : "yearNext")}</button>
+        : <button type="button" class="btn btn-primary btn-lg" onClick={close}>{t("yearClose")}</button>}
     </div>}
   </div>;
 }

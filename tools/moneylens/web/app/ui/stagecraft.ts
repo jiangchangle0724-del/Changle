@@ -125,8 +125,8 @@ export function craft(canvas: HTMLCanvasElement, high: number, { begin, step, pl
     garden.draw();
     if (moving) return wake();
     canvas.removeAttribute("data-moving");
-    // (at rest it is as sharp as the screen, whatever it took to move)
-    if (fine < 1 && gap < 250) (sharp = true), fit(), draw();
+    // (at rest it is as sharp as the screen, unless that would hold the page up)
+    if (fine < 1 && gap < 120) (sharp = true), fit(), draw();
   };
   const wake = (): void => {
     if (frame || !visible || !begun || document.hidden || !live) return;
