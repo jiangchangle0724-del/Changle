@@ -341,7 +341,7 @@ function Goods({ goods }: { goods: PartView["goods"] }) {
               </span>
             )}
             <span>
-              {said(good.name)} <span class="hint">× {qtyText(good.unit, good.qty)}</span>
+              {said(good.name)} <span class="hint">{`×\u00a0${qtyText(good.unit, good.qty)}`}</span>
               {good.short && <span class="item-tag item-tag-warn">{t("ptShort")}</span>}
             </span>
           </span>

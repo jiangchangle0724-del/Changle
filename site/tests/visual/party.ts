@@ -7,8 +7,8 @@ import { NOW } from './fixtures';
 export const ME = 'visual-phone';
 /**
  * A table of four that goes by the real rules (src/shared/engine), for a phone or a TV of the tests: `does` is somebody at it
- * doing something on their own phone, `asked` what this one has asked for (that part isn't played: a test does it if it wants).
- * `tv`: there is one at the table too.
+ * doing something on their own phone, `asked` what this one has asked for (that part isn't played: a test does it if it wants),
+ * `says` what a big screen opened by the test tells the room. `tv`: there is one at the table already.
  */
 export async function table(page: Page, CODE: string, { tv = false } = {}) {
   let seed = 7;
@@ -21,6 +21,7 @@ export async function table(page: Page, CODE: string, { tv = false } = {}) {
   room.flush();
   const lines = new Map<WebSocketRoute, string>();
   const asked: Action[] = [];
+  let big = '';
   const tell = (out = room.flush()) => {
     for (const [ws, pid] of lines) {
       for (const e of out.events) ws.send(JSON.stringify({ t: 'event', e, now: clock() }));
@@ -35,7 +36,10 @@ export async function table(page: Page, CODE: string, { tv = false } = {}) {
       if (m.t === 'ping') ws.send(JSON.stringify({ t: 'pong', c: m.c, s: clock() }));
       if (m.t === 'act' && m.a) asked.push(m.a);
       if (m.t !== 'hello') return;
-      if (m.screen) room.screenHello(m.pid, false);
+      if (m.screen) {
+        room.screenHello(m.pid, false);
+        big = m.pid;
+      }
       lines.set(ws, m.pid);
       tell();
     });
@@ -51,5 +55,11 @@ export async function table(page: Page, CODE: string, { tv = false } = {}) {
     room.act(pid, a);
     tell();
   };
-  return { does, asked };
+  /** the big screen tells the room something */
+  const says = (g: { x: string; [k: string]: unknown }) => {
+    more += 200;
+    room.screenAct(big, g);
+    tell();
+  };
+  return { does, asked, says };
 }

@@ -60,17 +60,17 @@ def night(br, any_gl, films=False):
     ben.locator(".join-card input").fill("Ben")
     ben.locator(".join-card button[type=submit]").click()
     ok(until(lambda: ben.locator(".djr-tabs").count() == 1, 20000), f"Ben sits down ({code})")
-    tv.locator(".tvx-start").click()
-    ok(until(lambda: deck(tv).get("grid"), 30000), "the night starts")
-    # (no songs of the DJ's own choosing from the real YouTube)
+    ok(until(lambda: deck(tv).get("grid"), 30000), "the night's on")
+    # (no songs of the DJ's own choosing from the real YouTube, the one it opens with neither)
     tell(ben, "autonext", on=False)
+    tell(ben, "next")
     return tv, ben
 
 
 now = lambda tv: tv.evaluate("() => window.__coach3d") or {}
 errs, three = [], []
 with sync_playwright() as p:
-    br = p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+    br = p.chromium.launch(args=["--autoplay-policy=no-user-gesture-required", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
 
     print("== a TV with no graphics chip")
     tv, ben = night(br, False)
@@ -154,7 +154,6 @@ with sync_playwright() as p:
     print("== a TV with no graphics chip: the small picture")
     pg = br.new_context(viewport={"width": 1600, "height": 900}).new_page()
     pg.goto(BASE + "dj", wait_until="domcontentloaded")
-    pg.locator(".tvx-start").click(timeout=30000)
     ok(until(lambda: pg.locator(".dj-coach-loop.is-here").count() == 1, 15000) and old(pg) == 0, f"there, and nothing older ({pg.evaluate('() => window.__film')})")
     pg.context.close()
 

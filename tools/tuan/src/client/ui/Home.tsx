@@ -33,7 +33,8 @@ import { brandStyle, kindWord, TabBar, TopBar, useLang, useTitle } from "./commo
 import { DayStrip, freeDays, matchesFor, pickupHere, PickupLine, PickupSheet, usePickup } from "./Ways";
 import { tilesOf } from "./Good";
 import { QuickGood } from "./Quick";
-import { asideOf, countedAs, openedTop, saidOf, TileMark, useFront, useSeen, YoursTile, type Front } from "./Top";
+import { countedAs, openedAt, useSeen } from "./seen";
+import { asideOf, saidOf, TileMark, useFront, YoursTile, type Front } from "./Top";
 import { heardNow, SaleClock, saleNow, saleState } from "./Sale";
 
 /** How long typing rests before the server is asked for goods. */
@@ -549,7 +550,7 @@ function ForYou({ page, front, demo }: { page: HomePage; front: Front; demo: Rea
     [front, mine, page],
   );
   const row = useRef<HTMLUListElement>(null);
-  useSeen(row, front);
+  useSeen(row, "home", front, front.goods.length > 0);
   if (mine && !tiles.length) return null;
   return (
     <section class="home-block" aria-labelledby="home-for-you" aria-busy={mine === null}>
@@ -572,7 +573,7 @@ function ForYou({ page, front, demo }: { page: HomePage; front: Front; demo: Rea
               first={at < 3}
               aside={asideOf(said, demo.has(good.shop.slug))}
               badge={<TileMark said={said} />}
-              {...(said ? { mine: countedAs(good), onOpen: () => openedTop(good), onAdd: () => openedTop(good) } : {})}
+              {...(said ? { mine: countedAs(good), onOpen: () => openedAt("home", good), onAdd: () => openedAt("home", good) } : {})}
             />
           );
         })}
