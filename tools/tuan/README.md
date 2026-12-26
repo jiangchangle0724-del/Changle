@@ -1943,10 +1943,15 @@ second thing an empty editor offers, after 加商品, a new group buy's and a sh
   would otherwise put every other one on the wrong dish.
 - **A price list that's a file** (T190, 2026-12-26): 选文件, or dropped on the box on a computer, here and on the 开店 page. Excel's
   .xlsx, Word's .docx, a .csv in any of the characters Excel writes one in, and the web pages many a system calls .xls. It becomes
-  the text its rows would be if they had been copied (`src/engine/table-file.ts`: no library, a zip of XML files; fetched
+  the text its rows would be if they had been copied (`src/engine/table-file.ts`: no library, a zip of XML files, `office.ts`; fetched
   with its words, `ui/table-text.ts` and `i18n-file.ts`, once a file's been chosen), and goes on from there. Nothing of it is sent.
   What's hidden in it stays hidden, a column, a row or a sheet. An old .xls, a PDF, a picture, Numbers and a file with a password each say
   what to do instead.
+- **The photos in it** (T191, 2026-12-26) go to their goods, and from there are sent as the ones picked by hand are. Excel keeps one
+  floating over the cells, by the corners it's held at (it belongs to the row its middle is in), or in a cell, which it and WPS
+  each write in their own way (`src/engine/table-pictures.ts`); Word's are in its table's cells. In the text one is 〔3〕, where it
+  stands: `readTable` gives a good its number. One in a hidden column stays hidden; one that would be blurry is said to be. On the 开店
+  page they're in the shop it would be, and wait on that phone with the list (`keepPictures` in `src/client/list.ts`).
 - **Which column is which** (`readTable`, `COLUMNS` in `paste.ts`): by its heading, in either language, or by what's in it where
   there's none. The heading may stand under a title; a line across the table, a kind said once, or the heading over the names
   (`热菜 | 价格`) is a part of the shop; sizes may each have a column, also under one `价格`; two lists side by side are read one after the

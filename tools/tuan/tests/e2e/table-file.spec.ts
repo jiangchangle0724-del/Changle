@@ -129,9 +129,16 @@ test("the photos of a file tried on the 开店 page wait on the phone with the l
   }))).toBe(0);
 });
 
-test("a picture that can be seen through isn't black where it was, whatever this phone writes pictures as", async ({ browser, request }) => {
+test("a picture that can be seen through isn't black where it was, on a phone that can't write WebP", async ({ browser, request }) => {
   const { slug } = await shopOnly(request);
   const page = await phone(browser, merchant);
+  // (an iPhone hands back a PNG when it's asked for one, so the picture is sent as a JPEG)
+  await page.addInitScript(() => {
+    const own = HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob = function (done, type, quality) {
+      own.call(this, done, type === "image/webp" ? "image/png" : type, quality);
+    };
+  });
   await page.goto(`/tuan/my/new/${slug}`);
   await page.getByRole("button", { name: /群里有现成的接龙/ }).click();
   await field(page, "paste").fill("水饺 $22\n扣肉 $18");
@@ -148,8 +155,7 @@ test("a picture that can be seen through isn't black where it was, whatever this
   const shown = ".paste-row:nth-child(1) .paste-pic img[src*='/img/']";
   await expect(page.locator(shown)).toHaveCount(1);
   expect(near(await colorOf(page, shown), PORK)).toBe(true);
-  // (see-through still, over the red; or on white)
-  expect((await colorOf(page, shown, true))[0], "the corner").toBeGreaterThan(240);
+  expect(near(await colorOf(page, shown, true), [255, 255, 255]), "the corner is white").toBe(true);
 });
 
 test("a file that can't be read says what to do instead, and the box is still there to paste into", async ({ browser, request }) => {
