@@ -1,10 +1,13 @@
-import { ArrowRightLeft, ChevronRight, CircleCheck, NotebookPen, QrCode } from "lucide-react";
+import { ArrowRightLeft, BookOpenText, ChevronRight, CircleCheck, NotebookPen, QrCode } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { Lang } from "../i18n";
 import { reduced } from "../lib/motion";
+import { go } from "../router";
+import { GUIDE } from "./manualAt";
 import { askedOf, pickedOf, useInvites } from "./invites";
 import type { Held } from "./sync";
 import { firstWorlds } from "./season";
+import { turn } from "./turns";
 import { say } from "./words";
 import { WorldPicture } from "./World";
 
@@ -54,6 +57,19 @@ export function FirstTime({ lang }: { lang: Lang }) {
         <li><ArrowRightLeft aria-hidden="true" />{say(lang, "firstStep3")}</li>
       </ol>
     </section>
+  );
+}
+
+/** To the manual (Manual.tsx). */
+export const toGuide = () => turn("next", () => go({ kind: "split", id: GUIDE }), true);
+
+/** 怎么用, quiet, under whatever a new hand is looking at: their ledgers, a ledger with nothing in it yet. (The first page has it among its buttons: Ledgers.tsx) */
+export function HowTo({ lang }: { lang: Lang }) {
+  return (
+    <button type="button" className="split-howto" onClick={toGuide}>
+      <BookOpenText aria-hidden="true" />
+      {say(lang, "guide")}
+    </button>
   );
 }
 
@@ -129,10 +145,13 @@ export function Checklist({ lang, expense, invite, settle }: { lang: Lang; expen
     </li>
   );
   return (
-    <ol className="split-checklist">
-      {step("doFirst", expense, 1)}
-      {step("doInvite", invite, 2)}
-      {step("doSettle", settle, 3)}
-    </ol>
+    <>
+      <ol className="split-checklist">
+        {step("doFirst", expense, 1)}
+        {step("doInvite", invite, 2)}
+        {step("doSettle", settle, 3)}
+      </ol>
+      <HowTo lang={lang} />
+    </>
   );
 }

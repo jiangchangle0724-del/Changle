@@ -44,8 +44,10 @@ export const windowTo = (y: number) => (own ? own.to(y) : window.scrollTo({ top:
 
 /** How far down the page is, wherever it scrolls. */
 export const pageY = () => window.scrollY;
-export const scrollPage = (y: number) => window.scrollTo(0, y);
-export const scrollPageBy = (y: number) => window.scrollBy(0, y);
+// (nothing comes back from these two: Chrome's own answer with a promise by now, and an effect that returned one broke as its page was left)
+/** `smooth`: it is seen going there (never with less motion asked for: the caller's to know). */
+export const scrollPage = (y: number, smooth = false) => void window.scrollTo({ top: y, left: 0, behavior: smooth ? "smooth" : "auto" });
+export const scrollPageBy = (y: number) => void window.scrollBy(0, y);
 /** Is the page no taller than the screen? */
 export const pageFits = () => {
   const page = document.scrollingElement;
