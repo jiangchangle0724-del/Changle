@@ -2,6 +2,7 @@ import { useEffect, useMemo, type CSSProperties, type ReactNode } from "react";
 import { art } from "../../lib/art";
 import { canTick } from "../../lib/switch";
 import { Tick } from "../../lib/tick";
+import { useFeel } from "../../online/table/feel";
 import { fetchFaces, Guest, type Mood } from "../../online/table/Guest";
 import { useStore } from "../../store";
 import "../../ui/base.css";
@@ -28,9 +29,10 @@ const FACE: Record<BuddyMood, Mood> = { easy: "idle", bop: "idle", up: "wave", w
 
 /** Someone as a 骰子团子, feet at the foot of its box and as tall as it. `small`: one of many, its pictures may come a moment later. */
 export function Buddy({ look, mood = "easy", i = 0, className = "", small }: { look: Look; mood?: BuddyMood; i?: number; className?: string; small?: boolean }) {
+  const feel = useFeel(look.feel);
   return (
     <span className={`bd is-${mood} ${className}`} style={{ ["--tc" as string]: look.color, ["--i" as string]: i } as CSSProperties} aria-hidden="true">
-      <Guest c={look.c} hat={look.hat} crown={look.crown} mood={FACE[mood]} later={small} />
+      <Guest c={look.c} hat={look.hat} crown={look.crown} mood={FACE[mood]} feel={feel} later={small} />
     </span>
   );
 }

@@ -25,6 +25,7 @@ import type { Awards as ShotAwards, Pic as ShotPic, Spot as ShotSpot, Standing a
 import type { Awards as SaynextAwards, Kind as SaynextKind, Side as SaynextSide, Table as SaynextTable } from "./saynext/rules";
 import type { Awards as TopoffAwards, Glass, Pose as TopoffPose, Side as TopoffSide, Trip as TopoffTrip } from "./topoff/rules";
 import type { StraightFaceView } from "./straightface/types";
+import type { Feel, Style } from "./loud";
 import type { Hat } from "./looks";
 import type { Season } from "./season";
 
@@ -109,7 +110,8 @@ export type SpinScope = "lobby" | "truth" | "wheel";
 /** `fr`: a reward frame round their face ("gold": a game they wished for went live). */
 /** `c`: the seat's own colour, by number (shared/looks.ts); nobody else at the table has it. `h`: what their 团子 wears. */
 /** `want`: the game they'd like next (in the lobby, over their head). */
-export type SeatView = { id: string; name: string; on: boolean; uid?: string; av?: number; ac?: number; fg?: number; fr?: string; watch?: boolean; c?: number; h?: Hat; want?: GameId };
+/** `feel`: the mood they've put on, until when (server time): shared/loud.ts, FEELS. */
+export type SeatView = { id: string; name: string; on: boolean; uid?: string; av?: number; ac?: number; fg?: number; fr?: string; watch?: boolean; c?: number; h?: Hat; want?: GameId; feel?: { f: Feel; until: number } };
 
 export type Fx =
   | "start"
@@ -189,6 +191,10 @@ export type RoomEvent =
   | PenaltyEvent
   | { k: "drank"; pid: string; pen: string }
   | { k: "react"; pid: string; r: Reaction }
+  /** 弹幕 (shared/loud.ts): somebody's own words (`t`), a ready line (`r`: its group, and its place there) or one with a voice (`v`), which every screen with the sound says at `at` (server time) */
+  | { k: "loud"; pid: string; s: Style; t?: string; r?: [string, number]; v?: string; at?: number }
+  /** `pid` has put a mood on (SeatView.feel keeps it) */
+  | { k: "feel"; pid: string; f: Feel }
   /** 流氓十三张's 小姐: `pid` has had her over to whoever `pen` landed on, and she says `line` (games/rogueLady.tsx) */
   | { k: "lady"; pid: string; pen: string; line: string }
   /** 放烟花: over every screen at the table, from `at` (server time), for `pid` or for everyone */
@@ -1712,6 +1718,8 @@ export type RoomView = {
   placed?: boolean;
   /** big screens (a TV or computer) showing this table right now */
   screens: number;
+  /** the host has turned 弹幕 and sounds off for now */
+  hush?: boolean;
   /** the evening so far; in the lobby only, and only once a game has been finished */
   night?: NightView;
   v: number;
@@ -1745,6 +1753,14 @@ export type Action =
   | { a: "sit"; order: string[] }
   | { a: "rename"; name: string }
   | { a: "react"; r: Reaction }
+  /** 弹幕: `t` their own words, `r` a ready line, `v` one with a voice; `s` how it comes across the screen */
+  | { a: "loud"; s?: Style; t?: string; r?: [string, number]; v?: string }
+  /** one of 打碟's sounds, by its place in SFX (shared/dj/sfx.ts), at any table: RoomEvent "fx" "sfx", [i, when] */
+  | { a: "sound"; i: number }
+  /** the mood their 团子 is in (null: as it was) */
+  | { a: "feel"; f: Feel | null }
+  /** the host: no 弹幕 and no sounds for now (RoomView.hush) */
+  | { a: "hush"; on: boolean }
   /** 放烟花, for somebody at the table (`pid`) or for all of it: between games only */
   | { a: "fire"; say: FireSay; pid?: string }
   | { a: "spark"; x: number; y: number; w?: Throw }

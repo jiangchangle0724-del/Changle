@@ -1,0 +1,528 @@
+/* A mood somebody has put on (feel.ts, Bits.tsx). Everything is a share of their own box, so it is the same on a face of 40px and on a TV. */
+.feel-bits {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  container-type: size;
+  pointer-events: none;
+}
+.guest-body > img.feel-behind {
+  z-index: -1;
+}
+.guest[data-feel] > .guest-body {
+  isolation: isolate;
+}
+.feel-bits > img,
+.feel-bits > i {
+  position: absolute;
+  height: auto;
+}
+
+/* ---------- 暴怒: red all over, on fire, steam out of both ears ---------- */
+.feel-bits.is-rage > img {
+  top: 34%;
+  width: 26%;
+  opacity: 0;
+}
+.feel-bits.is-rage > img:nth-child(odd) {
+  left: 3%;
+}
+.feel-bits.is-rage > img:nth-child(even) {
+  left: 71%;
+}
+/* ---------- 大哭: two fountains ---------- */
+.feel-bits.is-cry > img {
+  top: 62%;
+  left: 43%;
+  width: 13%;
+  opacity: 0;
+}
+/* ---------- 恋爱了 ---------- */
+.feel-bits.is-love > img {
+  top: 30%;
+  width: 21%;
+  opacity: 0;
+}
+.feel-bits.is-love > img:nth-child(1) {
+  left: 8%;
+}
+.feel-bits.is-love > img:nth-child(2) {
+  left: 70%;
+}
+.feel-bits.is-love > img:nth-child(3) {
+  left: 40%;
+  top: 14%;
+}
+/* ---------- 得意: something about them glints ---------- */
+.feel-bits.is-smug > img {
+  width: 24%;
+  opacity: 0;
+}
+.feel-bits.is-smug > img:nth-child(1) {
+  left: 72%;
+  top: 28%;
+}
+.feel-bits.is-smug > img:nth-child(2) {
+  left: 4%;
+  top: 44%;
+  width: 15%;
+}
+/* ---------- 发财了: it rains coins ---------- */
+.feel-bits.is-rich > img {
+  top: -6%;
+  left: calc(4% + 24% * var(--n));
+  width: 21%;
+  opacity: 0;
+}
+/* ---------- 打鸡血 ---------- */
+.feel-bits.is-hyped > img {
+  width: 24%;
+  opacity: 0;
+}
+.feel-bits.is-hyped > img:nth-child(1) {
+  left: 0;
+  top: 26%;
+  rotate: -24deg;
+}
+.feel-bits.is-hyped > img:nth-child(2) {
+  left: 76%;
+  top: 22%;
+  rotate: 22deg;
+}
+.feel-bits.is-hyped > img:nth-child(3) {
+  left: 38%;
+  top: 2%;
+}
+/* ---------- 冻住了 ---------- */
+.feel-bits.is-frozen > img {
+  left: calc(8% + 34% * var(--n));
+  top: 6%;
+  width: 15%;
+  opacity: 0;
+}
+/* ---------- 灵魂出窍: out it goes, on a string ---------- */
+.feel-bits.is-ghost > img {
+  left: 50%;
+  top: -6%;
+  width: 44%;
+}
+/* ---------- 石化: ……, one dot after another ---------- */
+.feel-bits.is-stone > i {
+  top: 20%;
+  width: 6%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--color-text-2);
+}
+.feel-bits.is-stone > i:nth-child(1) {
+  left: 38%;
+}
+.feel-bits.is-stone > i:nth-child(2) {
+  left: 47%;
+}
+.feel-bits.is-stone > i:nth-child(3) {
+  left: 56%;
+}
+/* ---------- 喝高了: bubbles. 害羞: heat. 困了: a bubble at the nose ---------- */
+.feel-bits.is-drunk > i {
+  left: calc(72% - 4%);
+  top: 32%;
+  width: 11%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 30%, var(--color-text), color-mix(in srgb, var(--gel-honey) 60%, transparent) 34%, color-mix(in srgb, var(--gel-honey) 22%, transparent) 70%);
+  opacity: 0;
+}
+.feel-bits.is-drunk > i:nth-child(2) {
+  left: 78%;
+  width: 7%;
+}
+.feel-bits.is-drunk > i:nth-child(3) {
+  left: 62%;
+  width: 8%;
+}
+.feel-bits.is-shy > i {
+  display: none;
+}
+.feel-bits.is-sleepy > i:nth-child(1) {
+  left: 52%;
+  top: 60%;
+  width: 24%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 30%, var(--color-text), color-mix(in srgb, var(--gel-aqua) 45%, transparent) 26%, color-mix(in srgb, var(--gel-aqua) 26%, transparent) 72%, color-mix(in srgb, var(--color-text) 60%, transparent) 78%);
+  transform: scale(0.5);
+  transform-origin: 0 60%;
+}
+.feel-bits.is-sleepy > i:nth-child(n + 2) {
+  display: none;
+}
+
+/* (as they stand, for whoever asked for less motion: the first of each is there) */
+.feel-bits > img:nth-child(1),
+.feel-bits > img:nth-child(2) {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .feel-bits:not(.is-ghost) > img {
+    opacity: 0;
+  }
+  /* a mood comes over somebody: the new body goes up them like a thermometer */
+  .guest[data-feel] .guest-tint {
+    animation: feel-up var(--dur-emphasis) var(--ease-out);
+  }
+  .guest[data-feel="rage"] > .guest-body {
+    animation: feel-shake calc(var(--dur-enter) * 0.8) linear infinite;
+  }
+  .guest[data-feel="rage"] .feel-behind {
+    transform-origin: 50% 80%;
+    animation: feel-burn calc(var(--dur-enter) * 2.1) ease-in-out infinite alternate;
+  }
+  .feel-bits.is-rage > img {
+    animation: feel-steam 1.1s ease-out calc(var(--n) * var(--dur-enter) * 1.35) infinite;
+  }
+  .feel-bits.is-rage > img:nth-child(odd) {
+    --dx: -34cqw;
+  }
+  .feel-bits.is-rage > img:nth-child(even) {
+    --dx: 34cqw;
+  }
+  .guest[data-feel="cry"] > .guest-body {
+    animation: feel-sob calc(var(--dur-enter) * 2.5) ease-in-out infinite;
+  }
+  .feel-bits.is-cry > img {
+    animation: feel-tear 0.9s cubic-bezier(0.3, 0, 0.7, 1) calc(var(--n) * var(--dur-enter) * 0.75) infinite;
+  }
+  .feel-bits.is-cry > img:nth-child(odd) {
+    --dx: -44cqw;
+  }
+  .feel-bits.is-cry > img:nth-child(even) {
+    --dx: 44cqw;
+  }
+  .guest[data-feel="love"] > .guest-body {
+    animation: feel-sway 1.5s ease-in-out infinite;
+  }
+  .feel-bits.is-love > img {
+    animation: feel-rise 1.9s ease-out calc(var(--n) * 0.62s) infinite;
+  }
+  .guest[data-feel="shy"] > .guest-body {
+    animation: feel-squirm 1.5s ease-in-out infinite;
+  }
+  .guest[data-feel="smug"] > .guest-body {
+    animation: feel-nod 1.9s ease-in-out infinite;
+  }
+  .feel-bits.is-smug > img {
+    animation: feel-glint 1.9s ease-in-out calc(var(--dur-enter) * 2.5 + var(--n) * var(--dur-enter) * 1.5) infinite;
+  }
+  .guest[data-feel="rich"] > .guest-body {
+    animation: guest-laugh calc(var(--dur-enter) * 1.5) ease-in-out infinite alternate;
+  }
+  .feel-bits.is-rich > img {
+    animation: feel-fall 1.15s cubic-bezier(0.45, 0, 0.9, 0.6) calc(var(--n) * var(--dur-enter) * 1.55) infinite;
+  }
+  .guest[data-feel="drunk"] > .guest-body {
+    animation: feel-reel 2.3s ease-in-out infinite;
+  }
+  .feel-bits.is-drunk > i {
+    animation: feel-rise 1.7s ease-out infinite;
+  }
+  .feel-bits.is-drunk > i:nth-child(2) {
+    animation-delay: calc(var(--dur-enter) * 2.75);
+  }
+  .feel-bits.is-drunk > i:nth-child(3) {
+    animation-delay: 1.1s;
+  }
+  .guest[data-feel="hyped"] > .guest-body {
+    animation: feel-jump calc(var(--dur-enter) * 1.8) cubic-bezier(0.3, 0, 0.4, 1) infinite alternate;
+  }
+  .feel-bits.is-hyped > img {
+    animation: feel-zap 0.72s steps(1) calc(var(--n) * var(--dur-enter) * 1.2) infinite;
+  }
+  .guest[data-feel="frozen"] > .guest-body {
+    animation: feel-shiver calc(var(--dur-enter) * 0.45) linear infinite;
+  }
+  .feel-bits.is-frozen > img {
+    animation: feel-drift 2.4s linear calc(var(--n) * 0.8s) infinite;
+  }
+  .guest[data-feel="stone"] > .guest-body {
+    animation: none;
+  }
+  .feel-bits.is-stone > i {
+    animation: feel-dots 1.8s steps(1) infinite;
+  }
+  .feel-bits.is-stone > i:nth-child(2) {
+    animation-name: feel-dots-2;
+  }
+  .feel-bits.is-stone > i:nth-child(3) {
+    animation-name: feel-dots-3;
+  }
+  .guest[data-feel="ghost"] > .guest-body {
+    animation: feel-limp 3s ease-in-out infinite;
+  }
+  .feel-bits.is-ghost > img {
+    animation: feel-soul 2.6s ease-in-out infinite;
+  }
+  .guest[data-feel="sleepy"] > .guest-body {
+    animation: feel-doze 3.4s ease-in-out infinite;
+  }
+  .feel-bits.is-sleepy > i:nth-child(1) {
+    animation: feel-snore 3.4s ease-in-out infinite;
+  }
+}
+@keyframes feel-up {
+  from {
+    clip-path: inset(100% 0 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes feel-shake {
+  0%,
+  100% {
+    transform: translateX(-1.6%) rotate(-1.4deg);
+  }
+  50% {
+    transform: translateX(1.6%) rotate(1.4deg) scale(1.03, 0.98);
+  }
+}
+@keyframes feel-burn {
+  from {
+    transform: scale(0.94, 0.86);
+  }
+  to {
+    transform: scale(1.03, 1.1);
+  }
+}
+@keyframes feel-steam {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  22% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), -26cqw) scale(1.25);
+  }
+}
+@keyframes feel-sob {
+  50% {
+    transform: scale(1.05, 0.93);
+  }
+}
+@keyframes feel-tear {
+  0% {
+    opacity: 0;
+    transform: translate(calc(var(--dx) * 0.42), 0) scale(0.5);
+  }
+  14% {
+    opacity: 1;
+  }
+  46% {
+    transform: translate(calc(var(--dx) * 0.78), -17cqw) scale(1);
+  }
+  82% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), 22cqw) scale(0.9);
+  }
+}
+@keyframes feel-sway {
+  0%,
+  100% {
+    transform: rotate(-5deg);
+  }
+  50% {
+    transform: rotate(5deg) translateY(-2%);
+  }
+}
+@keyframes feel-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(12cqw) scale(0.4);
+  }
+  24% {
+    opacity: 1;
+  }
+  60% {
+    opacity: 1;
+    transform: translate(3cqw, -12cqw) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-3cqw, -30cqw) scale(1.05);
+  }
+}
+@keyframes feel-squirm {
+  0%,
+  100% {
+    transform: rotate(4deg) translateX(1.5%);
+  }
+  50% {
+    transform: rotate(-3deg) translateX(-1.5%) scale(0.97, 1.02);
+  }
+}
+@keyframes feel-nod {
+  0%,
+  100% {
+    transform: rotate(-4deg);
+  }
+  50% {
+    transform: rotate(-7deg) translateY(-3%);
+  }
+}
+@keyframes feel-glint {
+  0%,
+  45%,
+  100% {
+    opacity: 0;
+    transform: scale(0.2) rotate(-40deg);
+  }
+  20% {
+    opacity: 1;
+    transform: scale(1) rotate(10deg);
+  }
+}
+@keyframes feel-fall {
+  0% {
+    opacity: 0;
+    transform: translateY(-8cqw) rotate(-30deg);
+  }
+  16% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(78cqw) rotate(200deg);
+  }
+}
+@keyframes feel-reel {
+  0%,
+  100% {
+    transform: rotate(-11deg) translateX(-3%);
+  }
+  46% {
+    transform: rotate(10deg) translateX(3%);
+  }
+  54% {
+    transform: rotate(10deg) translateX(3%) translateY(-5%);
+  }
+}
+@keyframes feel-jump {
+  from {
+    transform: scale(1.07, 0.9);
+  }
+  to {
+    transform: translateY(-13%) scale(0.96, 1.06);
+  }
+}
+@keyframes feel-zap {
+  0%,
+  22%,
+  44% {
+    opacity: 1;
+  }
+  11%,
+  33%,
+  56%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes feel-shiver {
+  0%,
+  100% {
+    transform: translateX(-0.9%);
+  }
+  50% {
+    transform: translateX(0.9%);
+  }
+}
+@keyframes feel-drift {
+  0% {
+    opacity: 0;
+    transform: translateY(-4cqw) rotate(0);
+  }
+  20%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(7cqw, 70cqw) rotate(150deg);
+  }
+}
+@keyframes feel-dots {
+  0% {
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+}
+@keyframes feel-dots-2 {
+  0% {
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+}
+@keyframes feel-dots-3 {
+  0% {
+    opacity: 0;
+  }
+  55% {
+    opacity: 1;
+  }
+}
+@keyframes feel-limp {
+  0%,
+  100% {
+    transform: rotate(6deg) scale(1.02, 0.96);
+  }
+  50% {
+    transform: rotate(8deg) scale(1.03, 0.94);
+  }
+}
+@keyframes feel-soul {
+  0%,
+  100% {
+    transform: translate(0, 5cqw) rotate(-8deg) scale(0.94);
+  }
+  50% {
+    transform: translate(9cqw, -7cqw) rotate(10deg) scale(1.04);
+  }
+}
+@keyframes feel-doze {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  70% {
+    transform: rotate(9deg) translateY(2%);
+  }
+  78% {
+    transform: rotate(-2deg) translateY(-2%);
+  }
+}
+@keyframes feel-snore {
+  0%,
+  100% {
+    transform: scale(0.35);
+  }
+  50% {
+    transform: scale(1.12);
+  }
+  76% {
+    transform: scale(0.6);
+  }
+}
