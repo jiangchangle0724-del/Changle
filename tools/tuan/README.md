@@ -809,7 +809,7 @@ scrolls sideways.
 * A good with options is there once, by the one looked at last, and opens at that one.
 * Each stands as it is now: 我的 asks once for the goods kept and the ones seen (`POST /tuan/api/goods/look`, 60 at most;
   nothing is written down). Sold out says so; less than when it was last looked at says 比上次看便宜; one that's gone
-  isn't there. An example shop's says 示例, there and among the goods kept (`LookedGood.shop.demo`, which is also how the
+  isn't there, nor one that's kept, which stands on the same page already. An example shop's says 示例, there and among the goods kept (`LookedGood.shop.demo`, which is also how the
   timer knows whose goods have no news).
 * A word at the foot of 我的 and of the carts stands over the tabs, not on them (`.page-tabs .toast-wrap`).
 

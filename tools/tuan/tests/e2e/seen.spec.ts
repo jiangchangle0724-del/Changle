@@ -64,11 +64,18 @@ test("the goods looked at are on 我的, the latest first, as they stand now", a
   await page.goto("/tuan/me");
   await expect(tiles.nth(0)).toContainText("牛奶吐司");
   await expect(tiles.nth(0)).not.toContainText("比上次看");
+  // kept, it's among the goods kept, and not here as well
+  await tiles.nth(0).locator("a").click();
+  await page.locator(".detail-acts .keep").click();
+  await page.goto("/tuan/me");
+  await expect(page.locator(".saved-list")).toContainText("牛奶吐司");
+  await expect(tiles).toHaveCount(2);
+  await expect(row).not.toContainText("牛奶吐司");
 
   // cleared for good
   await row.getByRole("button", { name: "清除" }).click();
   await expect(page.locator("#me-seen")).toHaveCount(0);
   await page.reload();
-  await expect(page.locator(".me-none")).toBeVisible();
+  await expect(page.locator(".saved-list")).toContainText("牛奶吐司");
   await expect(page.locator("#me-seen")).toHaveCount(0);
 });

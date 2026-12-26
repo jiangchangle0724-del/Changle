@@ -212,10 +212,10 @@ function MePage({ onOrder }: { onOrder: () => void }) {
       );
   }, []);
   const gone = goods.filter(one => current(one) === null);
-  // 最近看过 (T177): as they stand now; what's gone isn't there
+  // 最近看过 (T177): as they stand now; what's gone isn't there, nor what's among the goods kept, on this same page
   const lately = seen.flatMap((one) => {
     const now = current(one);
-    return now === null ? [] : [{ one, now }];
+    return now === null || goods.some((other) => isAt(one, other)) ? [] : [{ one, now }];
   });
   async function removeSaved(one: KeptGood, row: HTMLLIElement) {
     keepGood(one, false);
