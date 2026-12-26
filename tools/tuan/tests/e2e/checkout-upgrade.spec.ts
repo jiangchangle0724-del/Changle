@@ -302,15 +302,19 @@ test("12 · a group buy comes without its checkout, which is there once the cart
   }
   const first = scripts.length;
   const script = /\/tuan\/assets\/[^/]+\.js/;
-  await page.route(script, (route) => route.abort());
+  const failed = new Set<string>();
+  await page.route(script, (route) => {
+    failed.add(route.request().url());
+    return route.abort();
+  });
   await page.getByRole("button", { name: /^加一份 五常大米/ }).click();
   await expect.poll(() => scripts.length).toBeGreaterThan(first);
   await page.locator(".dock").getByRole("button", { name: "去结算" }).click();
   await expect(page.locator(".bar-brand")).toHaveText("确认订单");
   await expect(page.getByText("连不上，看看网络再试一次")).toBeVisible();
-  // (with the network back, most browsers still say no to the address that failed, and ask nobody: so this one does)
   await page.unroute(script);
-  await page.route(/\/tuan\/assets\/[^/?]+\.js$/, (route) => route.abort());
+  // (most browsers go on saying no to an address that failed, network or none, and ask nobody: so this one does. Safari asks again)
+  if (browserName === "chromium") await page.route((url) => failed.has(url.href), (route) => route.abort());
   await page.getByRole("button", { name: "再试一次" }).click();
   await expect(page.locator("form .sums-total")).toContainText("$38.00");
 });
