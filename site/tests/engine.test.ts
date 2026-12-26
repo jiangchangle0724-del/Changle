@@ -989,6 +989,54 @@ test("truth: each heat deals only its own cards", () => {
   ({ seed, clock } = was);
 });
 
+test("truth: the host ends it, everyone sees how it went, and it goes on or starts over", () => {
+  type TV = Extract<GameView, { id: "truth" }>;
+  const was = { seed, clock };
+  const t = setup(3);
+  t.act("p0", { a: "start", game: "truth" });
+  const round = (by: number, to: number) => {
+    t.act(`p${by}`, { a: "spin", scope: "truth", index: to, delta: 720, duration: 1 });
+    clock += 1200;
+    t.g(`p${to}`, "pick", { kind: "truth" });
+    t.g(`p${to}`, "done");
+  };
+  round(0, 1);
+  round(1, 2);
+  round(2, 1);
+  t.g("p1", "end");
+  ok(t.view<TV>("p1").phase === "spin", "only the host can end it");
+  t.g("p0", "end");
+  const at = clock;
+  let v = t.view<TV>("p2");
+  ok(v.phase === "end" && v.endAt === at && v.picked?.p1 === 2 && v.tally?.p2?.t === 1, "every phone hears when, and has the count");
+  clock += 5000;
+  t.g("p0", "end");
+  ok(t.view<TV>("p2").endAt === at, "a second tap doesn't start it over");
+  t.act("p1", { a: "spin", scope: "truth", index: 2, delta: 720, duration: 1 });
+  t.g("p0", "skip");
+  ok(t.view<TV>("p1").phase === "end" && t.view<TV>("p1").picked?.p2 === 1, "nobody spins meanwhile, and there's nothing to skip");
+  t.g("p1", "back");
+  ok(t.view<TV>("p1").phase === "end", "nor goes back to it but the host");
+  t.g("p0", "back");
+  v = t.view<TV>("p1");
+  ok(v.phase === "spin" && v.spinner === "p1" && v.picked?.p1 === 2 && v.endAt === undefined, "接着玩: the same game, whoever was up spins");
+  // in the middle of a card (somebody's phone is dead): it ends all the same, and nobody pays for it
+  t.act("p1", { a: "spin", scope: "truth", index: 2, delta: 720, duration: 1 });
+  clock += 1200;
+  t.g("p2", "pick", { kind: "dare" });
+  const left = () => (t.eng.d.game!.s as { decks: Record<string, number[]> }).decks.truth1.length;
+  const had = left();
+  t.g("p0", "end");
+  v = t.view<TV>("p2");
+  ok(v.phase === "end" && v.prompt === null && v.chosen === null && !v.tally?.p2?.p, "with a card on the table too");
+  t.act("p1", { a: "leave" });
+  t.g("p0", "again");
+  v = t.view<TV>("p2");
+  ok(v.phase === "spin" && Object.keys(v.picked ?? {}).length === 0 && Object.keys(v.tally ?? {}).length === 0 && v.swapLeft === true && t.eng.d.seats.some((s) => s.id === v.spinner), "再来一局: the count starts over, with whoever is still here");
+  ok(left() === had, "and the pile goes on: nobody gets a card they've had tonight");
+  ({ seed, clock } = was);
+});
+
 test("truth: a table that was going when cards went up gets them too", () => {
   const was = { seed, clock };
   const t = setup(3);

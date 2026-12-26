@@ -342,5 +342,74 @@ ok(!festive.some((p) => /圣诞老人.{0,6}(不存在|假的)|Santa.{0,12}(isn't
   ok(heard.join() === "ding 1,ding 2", "a sound that can't be made is only a sound missing");
 }
 
+// 结算: who earned what (games/truthScores.ts), and the film that gives it to them (games/truthFilm.ts)
+{
+  const { board, scoresOf, shown, totals, winners } = await import("../src/games/truthScores");
+  const ids = ["a", "b", "c", "d", "e"];
+  const picked = { a: 4, b: 2, c: 4, d: 1 };
+  const tally = { a: { t: 3, d: 1 }, b: { d: 1, s: 1 }, c: { t: 1, p: 3 }, d: { p: 1, n: 1 }, e: { n: 0 } };
+  const scores = scoresOf(ids, picked, tally);
+  const won = winners(scores);
+  const of = (key: string) => won.find((w) => w.award.key === key)?.who.join() ?? "";
+  ok(of("picked") === "a,c" && of("t") === "a" && of("d") === "a,b" && of("n") === "d" && of("p") === "c", `each title goes to whoever has most of it, shared when it's a tie (${won.map((w) => `${w.award.key}:${w.who}`)})`);
+  ok(shown(scores).map((w) => w.award.key).join() === "t,d,n,p,picked", "the bottle's own favourite is given last");
+  const lines = board(scores);
+  ok(lines.map((l) => l.id).join() === "a,c,b,d,e", `the board goes by how often the bottle picked them (${lines.map((l) => l.id)})`);
+  ok(lines.every((l) => l.titles.length && l.titles.every((t) => t.zh && t.en)) && lines.find((l) => l.id === "e")!.titles[0].zh === "瓶子没找到 TA" && !lines.find((l) => l.id === "e")!.won, "nobody goes home without a line, whoever was never picked too");
+  const all = totals(scores);
+  ok(all.spins === 11 && all.t === 4 && all.d === 2 && all.s === 1 && all.p === 4, `and it all adds up (${JSON.stringify(all)})`);
+  const many = scoresOf(["a", "b", "c", "d", "e", "f", "g"], { a: 2, b: 2, c: 2, d: 2, e: 2, f: 1 }, { a: { t: 1 }, b: { t: 1 }, c: { t: 1 }, d: { t: 1 } });
+  ok(shown(many).map((w) => `${w.award.key}${w.who.length}`).join() === "picked5" && winners(many).length === 2, "four with the same title are only on the board; the bottle's own is given to up to five");
+  const even = scoresOf(["a", "b", "c", "d"], { a: 1, b: 1, c: 1, d: 1 }, {});
+  ok(winners(even).length === 0 && shown(even).length === 0 && board(even).every((l) => l.titles.length === 1), "a title everybody shares is nobody's");
+
+  Object.assign(globalThis, { document: { createElement: () => ({ getContext: () => null }) } });
+  const { beatAt, nextBeat, scriptOf, TruthFilm } = await import("../src/games/truthFilm");
+  for (const n of [0, 1, 3, 5]) {
+    const s = scriptOf(n);
+    const beats: unknown[] = [];
+    for (let t = 0; t < s.clear; t += 10) if (beats.at(-1) !== beatAt(s, t)) beats.push(beatAt(s, t));
+    ok(beats.join() === ["shake", "pour", ...Array.from({ length: n }, (_, i) => i), ...(n ? ["tide"] : []), "board"].join(), `${n} titles: ${beats.join(" ")}`);
+    let on = 0;
+    let taps = 0;
+    while (on < s.cover && taps < 20) {
+      const to = nextBeat(s, on);
+      if (!(to > on)) break;
+      on = to;
+      taps++;
+    }
+    ok(on === s.cover && taps <= n + 3, `...and ${taps} taps from the table to the scoreboard`);
+  }
+  const colors = { night: "#0e0c22", moon: "#f5f4fd", honey: "#ffcf6b", gel: "#ff4d6d", gel2: "#ff8a3d" };
+  const bad: string[] = [];
+  let looked = 0;
+  for (const [w, h] of [[390, 844], [390, 664], [320, 480], [667, 331], [1024, 768], [1600, 900]])
+    for (const n of [2, 3, 6, 10, 15]) {
+      const winners = [[0], [n - 1, 0], n > 3 ? [1, 2, 3] : [1], n > 5 ? [0, 1, 3, 4, 5] : [0]];
+      const needs = { low: 0.12, above: h * 0.09 + Math.min(w, h) * 0.385 + 6, below: 66 };
+      const film = new TruthFilm(winners, n, w, h, colors, { x: w / 2, y: h / 2, angle: 130, long: h * 0.3 }, needs);
+      let was = Array.from({ length: n }, (_, i) => film.pose(i, film.script.full));
+      for (let t = film.script.full; t < film.script.cover; t += 16) {
+        for (let i = 0; i < n; i++) {
+          const p = film.pose(i, t);
+          const step = Math.hypot(p.x - was[i].x, p.y - was[i].y);
+          looked++;
+          if (![p.x, p.y, p.size, p.turn].every(Number.isFinite)) bad.push(`${w}x${h} ${n}: no place for ${i} at ${t}`);
+          if (p.x < p.size * 0.2 || p.x > w - p.size * 0.2) bad.push(`${w}x${h} ${n}: ${i} is off the side at ${t}`);
+          if (step > h * 0.22) bad.push(`${w}x${h} ${n}: ${i} jumps ${Math.round(step)} at ${t}`);
+          was[i] = p;
+        }
+        const move = Math.abs(film.level(t + 16) - film.level(t));
+        if (move > 0.07) bad.push(`${w}x${h} ${n}: the pool jumps ${move.toFixed(2)} at ${t}`);
+      }
+      was = [];
+      // whoever has a title stands between it and everyone's heads
+      const { high, crowd } = film.stage;
+      if (high.y + high.size / 2 > crowd + high.size * 0.12) bad.push(`${w}x${h} ${n}: in front of the others`);
+      if (high.y - high.size / 2 < 0) bad.push(`${w}x${h} ${n}: over the top`);
+    }
+  ok(!bad.length && looked > 50_000, `on six screens, two to fifteen people: nobody jumps, leaves the screen or stands before the others (${looked} places) ${bad.slice(0, 5).join("; ")}`);
+}
+
 console.log(failed ? `\n${failed} failed` : "\nall passed");
 process.exit(failed ? 1 : 0);
